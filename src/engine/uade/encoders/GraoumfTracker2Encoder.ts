@@ -97,7 +97,7 @@ export function encodeGTK4Cell(cell: TrackerCell): Uint8Array {
 
   // Byte 0: note (24-83 range, 0=empty)
   if (note > 0 && note <= 96) {
-    const raw = note - 37;
+    const raw = note - 1; // decode: grid = data0 + 1
     if (raw >= 24 && raw < 84) out[0] = raw;
   }
 
@@ -120,7 +120,7 @@ export function encodeGTK5Cell(cell: TrackerCell): Uint8Array {
   const note = cell.note ?? 0;
 
   if (note > 0 && note <= 96) {
-    const raw = note - 37;
+    const raw = note - 1; // decode: grid = data0 + 1
     if (raw >= 24 && raw < 84) out[0] = raw;
   }
 
@@ -147,9 +147,9 @@ export function encodeGT2Cell(cell: TrackerCell): Uint8Array {
   const out = new Uint8Array(5);
   const note = cell.note ?? 0;
 
-  // Byte 0: note (1-120, 0=empty). Reverse: data0 = xmNote - 1
-  if (note > 0 && note <= 120) {
-    out[0] = note - 1;
+  // Byte 0: note (0=empty). Decode: grid = data0 - 11 (FT2 naming), so data0 = grid + 11
+  if (note > 0 && note <= 96) {
+    out[0] = note + 11;
   }
 
   // Byte 1: instrument

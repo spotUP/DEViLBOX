@@ -76,7 +76,7 @@ export async function exportGraoumfTracker2(song: TrackerSong): Promise<GT2Expor
       written.set(slot, key(cur));
       const note = cur?.note ?? 0;
       let nb = 0;
-      if (note >= 2 && note <= 121) nb = note - 1;
+      if (note >= 1 && note <= 96) nb = note + 11; // grid is FT2 naming, GT2 byte = OpenMPT note - 1
       else if (note) warn(`note ${note} is outside GT2's range and was dropped`);
       let fx = 0, fp = 0;
       const t = cur?.effTyp ?? 0, e = cur?.eff ?? 0;

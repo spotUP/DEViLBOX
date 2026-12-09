@@ -371,7 +371,7 @@ function parseGTKFile(buf: Uint8Array, filename: string): TrackerSong | null {
         // XM: C-0=1, C-1=13, C-2=25, C-3=37... data[0]+13 where data[0]=24 → note=37=C-2
         let note = 0;
         if (data0 >= 24 && data0 < 84) {
-          note = data0 + 13;  // OpenMPT: data[0] + NOTE_MIN + 12 = data[0] + 13
+          note = data0 + 1;  // OpenMPT note data[0] + 13, FT2 naming 12 lower
         }
 
         const instr = data1;
@@ -451,7 +451,7 @@ function parseGTKFile(buf: Uint8Array, filename: string): TrackerSong | null {
     const loopEnd   = meta.hasLoop ? meta.loopEnd   : 0;
     const rate      = meta.sampleRate > 0 ? meta.sampleRate : 8363;
     const _gtkChipRam: UADEChipRamInfo = { moduleBase: 0, moduleSize: buf.length, instrBase: GTK_HEADER_SIZE + i * sampleHeaderSize, instrSize: sampleHeaderSize, sections: {} };
-    const _gtkInst = createSamplerInstrument(id, meta.name || '', mono8, vol, rate, loopStart, loopEnd);
+    const _gtkInst = createSamplerInstrument(id, meta.name || '', mono8, vol, rate, loopStart, loopEnd, true);
     instruments.push({ ..._gtkInst, uadeChipRam: _gtkChipRam });
 
   }
@@ -530,7 +530,7 @@ function parseGTKFile(buf: Uint8Array, filename: string): TrackerSong | null {
       // Note: data[0] >= 24 && data[0] < 84 → note = data[0] + 13
       let note = 0;
       if (data0 >= 24 && data0 < 84) {
-        note = data0 + 13;
+        note = data0 + 1;
       }
 
       const instr = data1;
@@ -556,7 +556,7 @@ function parseGTKFile(buf: Uint8Array, filename: string): TrackerSong | null {
 
   return {
     name:            songName || filename.replace(/\.[^/.]+$/, ''),
-    format:          'MOD' as TrackerFormat,
+    format:          'XM' as TrackerFormat,
     patterns,
     instruments,
     songPositions:   patterns.map((_, i) => i),
@@ -783,7 +783,9 @@ function parseGT2File(buf: Uint8Array, filename: string): TrackerSong | null {
     const volume      = u16be(buf, b + 40);
     const loopType    = u16be(buf, b + 44);
     const sampleCoding = u16be(buf, b + 48);
-    const sampleFreq  = u32be(buf, b + 54) * 2;  // nC5Speed = sampleFreq * 2
+    const finetune    = (u16be(buf, b + 42) << 16) >> 16;  // int16, -8..7 eighth-semitones
+    // nC5Speed = sampleFreq * 2, then OpenMPT Transpose(finetune / 96)
+    const sampleFreq  = Math.round(u32be(buf, b + 54) * 2 * Math.pow(2, finetune / 96));
     const length      = u32be(buf, b + 58);
     const loopStart   = u32be(buf, b + 62);
     const loopLen     = u32be(buf, b + 66);
@@ -835,7 +837,9 @@ function parseGT2File(buf: Uint8Array, filename: string): TrackerSong | null {
     const name        = readString(buf, b + 2, 28);
     const flags       = u16be(buf, b + 30);
     const bits        = u16be(buf, b + 34);
-    const sampleFreq  = u16be(buf, b + 36) * 2;  // nC5Speed = file_sampleFreq * 2
+    const finetune    = (u16be(buf, b + 52) << 16) >> 16;  // int16, -8..7 eighth-semitones
+    // nC5Speed = file_sampleFreq * 2, then OpenMPT Transpose(finetune / 96)
+    const sampleFreq  = Math.round(u16be(buf, b + 36) * 2 * Math.pow(2, finetune / 96));
     const length      = u32be(buf, b + 38);
     const loopStart   = u32be(buf, b + 42);
     const loopLen     = u32be(buf, b + 46);
@@ -941,7 +945,7 @@ function parseGT2File(buf: Uint8Array, filename: string): TrackerSong | null {
       const vol   = smpData.volume > 0 ? Math.min(smpData.volume / 4, 64) : 64;
       const rate  = smpData.sampleFreq > 0 ? smpData.sampleFreq : 8363;
 
-      const _gt2iInst = createSamplerInstrument(insNum, instr.name || '', mono8, vol, rate, smpData.hasLoop ? smpData.loopStart : 0, smpData.hasLoop ? smpData.loopEnd : 0);
+      const _gt2iInst = createSamplerInstrument(insNum, instr.name || '', mono8, vol, rate, smpData.hasLoop ? smpData.loopStart : 0, smpData.hasLoop ? smpData.loopEnd : 0, true);
       instruments.push({ ..._gt2iInst, uadeChipRam: { moduleBase: 0, moduleSize: buf.length, instrBase: instr.instrBase, instrSize: 308 } as UADEChipRamInfo });
     }
   } else {
@@ -963,7 +967,7 @@ function parseGT2File(buf: Uint8Array, filename: string): TrackerSong | null {
       const vol   = smpData.volume > 0 ? Math.min(smpData.volume / 4, 64) : 64;
       const rate  = smpData.sampleFreq > 0 ? smpData.sampleFreq : 8363;
 
-      const _gt2sInst = createSamplerInstrument(smpNum, smpData.name || '', mono8, vol, rate, smpData.hasLoop ? smpData.loopStart : 0, smpData.hasLoop ? smpData.loopEnd : 0);
+      const _gt2sInst = createSamplerInstrument(smpNum, smpData.name || '', mono8, vol, rate, smpData.hasLoop ? smpData.loopStart : 0, smpData.hasLoop ? smpData.loopEnd : 0, true);
       instruments.push({ ..._gt2sInst, uadeChipRam: { moduleBase: 0, moduleSize: buf.length, instrBase: smpData.instrBase, instrSize: smpData.instrSize } as UADEChipRamInfo });
     }
   }
@@ -1010,8 +1014,9 @@ function parseGT2File(buf: Uint8Array, filename: string): TrackerSong | null {
         // In OpenMPT: m.note = data.note + NOTE_MIN = data.note + 1
         // XM note 1 = C-0, note 13 = C-1, note 37 = C-2, etc.
         let note = 0;
-        if (data0 > 0 && data0 <= 120) {
-          note = data0 + 1;
+        // OpenMPT note data0 + 1; the grid names it in FT2 naming, 12 lower.
+        if (data0 > 11 && data0 <= 107) {
+          note = data0 - 11;
         }
 
         const instr = data1;
@@ -1131,8 +1136,8 @@ function parseGT2File(buf: Uint8Array, filename: string): TrackerSong | null {
 
       // Note: data0 > 0 && data0 <= 120 → data0 + 1
       let note = 0;
-      if (data0 > 0 && data0 <= 120) {
-        note = data0 + 1;
+      if (data0 > 11 && data0 <= 107) {
+        note = data0 - 11;
       }
 
       const { effTyp, eff } = translateEffect(data2, data3, false /* not GTK */);
@@ -1168,7 +1173,7 @@ function parseGT2File(buf: Uint8Array, filename: string): TrackerSong | null {
 
   return {
     name:            songName || filename.replace(/\.[^/.]+$/, ''),
-    format:          'MOD' as TrackerFormat,
+    format:          'XM' as TrackerFormat,
     patterns,
     instruments,
     songPositions:   patterns.map((_, i) => i),
