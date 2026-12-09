@@ -358,6 +358,7 @@ struct MixerState {
     u32 samples_per_tick;   // output_rate / 50
     u32 samples_until_tick; // countdown
     i32 solo_channel;       // -1 = all channels, 0-3 = solo that channel
+    f32 channel_gain[NUM_CHANNELS]; // user mute/volume; applied before the scopes so isolation slots honour it
     f32 stereo_mix;         // 0.0 = full stereo (Amiga hard-pan), 1.0 = mono
     u8 interp_mode;         // PreInterpMode: 0=BLEP, 1=sinc
     u32 haas_delay_samples; // Haas cross-feed delay in samples (0 = disabled)

@@ -626,9 +626,10 @@ class HivelyProcessor extends AudioWorkletProcessor {
       // Restore voice positions for re-render
       this.wasm._hively_restore_voice_positions();
 
-      // Set gains: only channels in this slot's mask are audible
+      // Set gains: only channels in this slot's mask are audible, and a
+      // user-muted channel stays muted here too (the slot reaches the mix).
       for (let ch = 0; ch < numChannels; ch++) {
-        const shouldPlay = (slot.channelMask & (1 << ch)) !== 0;
+        const shouldPlay = (slot.channelMask & (1 << ch)) !== 0 && this.channelGains[ch] !== 0;
         this.wasm._hively_set_channel_gain(ch, shouldPlay ? 1.0 : 0.0);
       }
 

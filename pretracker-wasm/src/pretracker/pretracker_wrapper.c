@@ -80,6 +80,8 @@ EXPORT int player_render(float* buf, int frames) {
     }
 
     ensure_scope_bufs(frames);
+    /* Every block: pre_song_start re-inits the mixer, so gains set before a restart must be re-applied. */
+    for (int ch = 0; ch < 4; ch++) pre_song_set_channel_gain(g_song, ch, g_channel_gains[ch]);
     int rendered = pre_song_decode_with_scopes(g_song, buf, frames, g_scope_bufs, 4);
     if (rendered > 0) {
         update_channel_levels(rendered);

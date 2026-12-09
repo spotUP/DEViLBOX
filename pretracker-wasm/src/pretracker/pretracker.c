@@ -2676,6 +2676,7 @@ void pre_play_init(MixerState* mixer, u32 output_rate) {
     mixer->samples_until_tick = 0;
     mixer->solo_channel = -1;
     mixer->stereo_mix = 0.0f;
+    for (int i = 0; i < NUM_CHANNELS; i++) mixer->channel_gain[i] = 1.0f;
 
     for (int i = 0; i < NUM_CHANNELS; i++) {
         mixer->channels[i].active = false;
@@ -2940,7 +2941,7 @@ int pre_play_render(MyPlayer* player, MixerState* mixer, f32* buffer, int num_fr
                 volume_f += blep_drain(mc->vol_blep_buf, &mc->vol_blep_read_idx, &mc->vol_blep_count);
 
                 // Mix to stereo
-                f32 mixed = sample_f * volume_f;
+                f32 mixed = sample_f * volume_f * mixer->channel_gain[ch];
                 if (scopes && ch < num_scopes && scopes[ch])
                     scopes[ch][frames_written + i] = mixed;
 
@@ -3166,6 +3167,10 @@ void pre_song_set_sample_rate(PreSong* song, u32 rate) {
 
 void pre_song_set_solo_channel(PreSong* song, i32 channel) {
     song->solo_channel = channel;
+}
+
+void pre_song_set_channel_gain(PreSong* song, i32 channel, f32 gain) {
+    if (channel >= 0 && channel < NUM_CHANNELS) song->mixer.channel_gain[channel] = gain;
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
