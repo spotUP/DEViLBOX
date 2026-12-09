@@ -22,6 +22,13 @@ class PaulaVoice {
 
     static const uword VOLUME_MAX = 64;
 
+    // DEViLBOX extension: note starts so far on this voice, for the channel
+    // VU meters. The decoders count them where a note begins (Hippel:
+    // setInstrument restarts the envelope; TFMX: the StartSample macro).
+    // Paula DMA-on is not it: Hippel turns DMA on again whenever a sound
+    // sequence switches sample, mid-note.
+    udword noteStarts = 0;
+
     virtual ~PaulaVoice() { };
     virtual void on();
     virtual void off();

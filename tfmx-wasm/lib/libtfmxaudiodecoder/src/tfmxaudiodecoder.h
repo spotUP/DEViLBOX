@@ -161,6 +161,8 @@ extern "C" {
 
     /* Returns: 0 to 100 */
     unsigned short int tfmxdec_get_voice_volume(void* decoder, unsigned int voice);
+    /* DEViLBOX extension: the voice's note starts so far (its DMA-on count). */
+    uint32_t tfmxdec_voice_note_starts(void* decoder, unsigned int voice);
 
     /* Not recommended and ought not be on by default, because Paula's
        external low-pass filter is applied to the whole output and creates

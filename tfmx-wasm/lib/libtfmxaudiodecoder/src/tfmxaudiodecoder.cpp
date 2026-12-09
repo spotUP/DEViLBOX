@@ -156,6 +156,12 @@ uint16_t tfmxdec_get_voice_volume(void* decoder, unsigned int voice) {
     }
 }
 
+uint32_t tfmxdec_voice_note_starts(void* decoder, unsigned int voice) {
+    TFMX_DECLARE_DECODER;
+    tfmxaudiodecoder::PaulaVoice* v = p->mixer.getVoice(voice);
+    return v ? v->noteStarts : 0;
+}
+
 int tfmxdec_load(void* decoder, const char* path, int songNumber) {
     TFMX_DECLARE_DECODER;
     return p->dec.load( path, songNumber );

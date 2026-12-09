@@ -10,6 +10,7 @@
 
 import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
+import { ChannelMeterFeed } from '../tone/channelMeterFeed';
 import {
   WASMChannelOutputsEngine,
   channelOutputNodeOptions,
@@ -39,6 +40,9 @@ export interface TFMXModulePosition {
   /** TFMX decoder: ticks the playing command still waits (Note+wait ee, F3 bb count down); Hippel COSO: steps of the playing event still to come; -1 otherwise. */
   wait?: number;
 }
+
+/** Channel VU feed: the worklet's per-channel note starts (Paula DMA-on) and levels. */
+const tfmxMeterFeed = new ChannelMeterFeed();
 
 export class TFMXEngine extends WASMChannelOutputsEngine {
   private static instance: TFMXEngine | null = null;
@@ -142,6 +146,10 @@ export class TFMXEngine extends WASMChannelOutputsEngine {
           this.settleModuleLoad();
           break;
 
+        case 'chLevels':
+          tfmxMeterFeed.reportFromWorklet(data, this.audioContext);
+          break;
+
         case 'oscData':
           useOscilloscopeStore.getState().updateChannelData(data.channels, data.frame, data.sampleRate);
           break;
@@ -203,6 +211,7 @@ export class TFMXEngine extends WASMChannelOutputsEngine {
     if (smplCopy) transfers.push(smplCopy);
 
     const promise = this.beginModuleLoad();
+    tfmxMeterFeed.clearHeld();
 
     this.workletNode.port.postMessage({
       type: 'loadModule',
@@ -260,6 +269,7 @@ export class TFMXEngine extends WASMChannelOutputsEngine {
   }
 
   stop(): void {
+    tfmxMeterFeed.clearHeld();
     this.sendMessage({ type: 'moduleStop' });
     this.sendMessage({ type: 'resetPlayers' });
     this._positionCallbacks = [];

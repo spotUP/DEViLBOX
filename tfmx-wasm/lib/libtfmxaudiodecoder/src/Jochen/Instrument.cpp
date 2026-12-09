@@ -27,6 +27,7 @@ namespace tfmxaudiodecoder {
 // Compatible with all players.
 void HippelDecoder::setInstrument(VoiceVars& voiceX, ubyte instr) {
     voiceX.currentVolSeq = instr;
+    voiceX.ch->noteStarts++;  // DEViLBOX: a note starts here (envelope restart)
     udword seqOffs = getVolSeq(instr);
     
     voiceX.envelopeSpeed = voiceX.envelopeCount = fcBuf[seqOffs++];

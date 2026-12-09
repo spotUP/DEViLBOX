@@ -414,6 +414,13 @@ static int16_t gScope[8 * SCOPE_LEN];
 // channel it plays for (tfmxdec_voice_channel), so a TFMX track column shows
 // the voices its own notes drive. Channel c at c*SCOPE_LEN.
 static int16_t gChannelScope[8 * SCOPE_LEN];
+// Per editor-grid channel, for the channel VU meters: note starts so far (the
+// decoder-counted note starts of the voices its notes drive, added up as they happen, so a
+// voice moving to another TFMX track counts there from then on) and the level
+// now (the loudest of those voices' Paula volumes, 0..1; 0 while muted).
+static uint32_t gChannelNoteStarts[8];
+static uint32_t gVoiceStartsSeen[8];
+static float gChannelLevels[8];
 
 /**
  * Load a full TFMX module (mdat + smpl) for streaming playback.
@@ -488,6 +495,9 @@ int tfmx_load_module(void* /*ctx*/, const uint8_t* mdatData, uint32_t mdatLen,
   tfmxdec_set_loop_mode(dec, 1);
   memset(gScope, 0, sizeof(gScope));
   tfmxdec_set_scope_capture(dec, gScope, SCOPE_LEN);
+  memset(gChannelNoteStarts, 0, sizeof(gChannelNoteStarts));
+  memset(gVoiceStartsSeen, 0, sizeof(gVoiceStartsSeen));
+  memset(gChannelLevels, 0, sizeof(gChannelLevels));
 
   p.decoder = dec;
   p.loaded = true;
@@ -539,12 +549,19 @@ void tfmx_module_render(void* /*ctx*/, float* outL, float* outR, int numSamples)
   }
 
   memset(gChannelScope, 0, sizeof(gChannelScope));
+  memset(gChannelLevels, 0, sizeof(gChannelLevels));
   const int voices = tfmxdec_voices(p.decoder);
   const int channels = tfmxdec_scope_channels(p.decoder);
   const int n = numSamples < (int)SCOPE_LEN ? numSamples : (int)SCOPE_LEN;
   for (int v = 0; v < voices && v < 8; v++) {
     const int c = tfmxdec_voice_channel(p.decoder, (unsigned int)v);
+    const uint32_t starts = tfmxdec_voice_note_starts(p.decoder, (unsigned int)v);
+    const uint32_t newStarts = starts - gVoiceStartsSeen[v];
+    gVoiceStartsSeen[v] = starts;
     if (c < 0 || c >= channels || c >= 8) continue;
+    gChannelNoteStarts[c] += newStarts;
+    const float level = tfmxdec_get_voice_volume(p.decoder, (unsigned int)v) / 100.0f;
+    if (level > gChannelLevels[c]) gChannelLevels[c] = level;
     // A track's notes may name several voices: its channel is their sum.
     int16_t* dst = gChannelScope + c * SCOPE_LEN;
     const int16_t* src = gScope + v * SCOPE_LEN;
@@ -650,6 +667,24 @@ int tfmx_module_scope_channels(void* /*ctx*/) {
 EMSCRIPTEN_KEEPALIVE
 int16_t* tfmx_module_channel_scope(void* /*ctx*/) {
   return gChannelScope;
+}
+
+/**
+ * DEViLBOX extension: each editor-grid channel's note starts so far, uint32,
+ * one per tfmx_module_scope_channels() channel; 0 again after a module load.
+ */
+EMSCRIPTEN_KEEPALIVE
+uint32_t* tfmx_module_channel_note_starts(void* /*ctx*/) {
+  return gChannelNoteStarts;
+}
+
+/**
+ * DEViLBOX extension: each editor-grid channel's level after the last module
+ * render, float 0..1 (the loudest Paula volume of the voices it drives).
+ */
+EMSCRIPTEN_KEEPALIVE
+float* tfmx_module_channel_levels(void* /*ctx*/) {
+  return gChannelLevels;
 }
 
 /**

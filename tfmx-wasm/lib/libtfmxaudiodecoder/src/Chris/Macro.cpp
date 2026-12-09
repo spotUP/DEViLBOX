@@ -153,6 +153,7 @@ void TFMXDecoder::macroFunc_StartSample(VoiceVars& voice) {
     // are not needed because we don't emulate access to Amiga
     // custom chip registers like DMACON, INTENA and INTREQ.
     voice.ch->on();
+    voice.ch->noteStarts++;  // DEViLBOX: a note starts here, for the VU meters
     voice.effectsMode = (sbyte)cmd.bb;
     voice.macro.step++;
     macroEvalAgain = true;

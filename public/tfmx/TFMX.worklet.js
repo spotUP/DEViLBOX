@@ -437,6 +437,26 @@ class TFMXProcessor extends AudioWorkletProcessor {
         if (this._outs) this._outs.write(outputs, views, numSamples, (v) => (v % 4 === 1 || v % 4 === 2 ? 1 : 0), TFMX_VOICE_GAIN);
       }
 
+      // Channel VU meters: each grid channel's level and note starts so far
+      // (counted by the decoder per voice), posted at ~20 Hz and in any block where a
+      // note started, so ChannelMeterFeed triggers on the real note-ons.
+      if (this.wasm._tfmx_module_channel_note_starts && this._scopeChannels > 0) {
+        const n = this._scopeChannels;
+        const startsPtr = this.wasm._tfmx_module_channel_note_starts(this.ctx);
+        const levelsPtr = this.wasm._tfmx_module_channel_levels(this.ctx);
+        const starts = new Uint32Array(this.wasm.HEAPU8.buffer, startsPtr, n);
+        if (!this._lastNoteStarts || this._lastNoteStarts.length !== n) this._lastNoteStarts = new Uint32Array(n);
+        let changed = false;
+        for (let c = 0; c < n; c++) if (starts[c] !== this._lastNoteStarts[c]) { changed = true; break; }
+        this._meterCounter = (this._meterCounter || 0) + numSamples;
+        if (changed || this._meterCounter >= (this._sampleRate || 44100) / 20) {
+          this._meterCounter = 0;
+          this._lastNoteStarts.set(starts);
+          const levels = new Float32Array(this.wasm.HEAPU8.buffer, levelsPtr, n).slice();
+          this.port.postMessage({ type: 'chLevels', levels, noteStarts: Array.from(starts), audioTime: currentTime });
+        }
+      }
+
       // Report the position every 1024 samples (~21 ms at 48 kHz). The
       // pattern editor moves on these reports, so they must come more often
       // than rows do: at every ~100 ms a Hippel row (~65 ms) was sometimes
