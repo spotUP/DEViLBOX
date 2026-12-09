@@ -806,7 +806,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
     let pendCut = -1;
     let dacH = -1, dacT = 0; // the DAC header playing and its start tick: a looped sample is unrolled for its longest note (pcmNeed)
     const dacEnd = () => { if (dacH >= 0) pcmNeed.set(dacH, Math.max(pcmNeed.get(dacH) ?? 0, (tick - dacT) / rate)); dacH = -1; };
-    let envPh: HitPhase | undefined, trs = 0, kb = 0, ins = 0, vol = kind === 'fm' ? 127 : 15, pan = 0xc0, dtn = 0, noise = 3, sounding = false, any = false, tick = 0, slideEnd = 0, prevKey = -1, pegDirty = false, portaXx = 0, legato = 0, arpBase = 0;
+    let envPh: HitPhase | undefined, trs = 0, kb = 0, ins = 0, vol = kind === 'fm' ? 127 : 15, pan = 0xc0, dtn = 0, noise = 3, sounding = false, any = false, tick = 0, slideEnd = 0, prevKey = -1, retN = -1, retNv = 0, pegDirty = false, portaXx = 0, legato = 0, arpBase = 0;
     // 01xx/02xx (linear pitch): rate in 1/128 semitone per Furnace tick, poff = offset after the last tick so far. Furnace keeps the slide
     // running across notes and note offs (playback.cpp 0x01/0x02 leave inPorta false; NOTE_ON resets baseFreq, the slide goes on), so each
     // key-on restarts the envelope from 0 and only 01 00 / 02 00 / 03xx stop it, holding the reached offset until the next note.
@@ -1244,7 +1244,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
             else if (outV !== vol && !(kind === 'fm' && macOn)) cmds.push(...volCmd(outV = vol));
             continue;
           }
-          if (e.type === 0xec || e.type === 0xed) continue;
+          if (e.type === 0xec || e.type === 0xed || e.type === 0x0c) continue;
           // 17xx sets dacMode; the next note-on sets it again from the instrument, so only 1700 over a playing sample is heard (it stops).
           if (e.type === 0x17 && kind === 'fm') { if (fm6) dacMode = !!e.value; if (!e.value && pcmOn && sounding) dacOff = true; continue; }
           if (e.type === 0xe3 && !e.value) continue; // E3 00: Furnace's default vibrato direction (up and down), what vibratoEnvelope plays
@@ -1282,6 +1282,20 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
           }
           lossy.add(`effect ${e.type.toString(16).padStart(2, '0').toUpperCase()}`);
         }
+        // 0Cxx: Furnace re-keys the playing note (NOTE_ON null: macros restart, pitch kept) on row ticks 0, xx, 2xx..., this row only
+        // (playback.cpp 1304, 2301). A note byte of the last note does the same in MDSDRV, but it also restarts an E8 envelope.
+        const rtSp = fpt === 1 && !delay ? fxv(0x0c) : 0;
+        if (fxv(0x0c) && !rtSp) lossy.add('0Cxx retrigger with EDxx or virtual tempo (dropped)');
+        // The re-keyed E8 starts over: vibrato is restated at its running phase, an ended slide envelope goes back to the instrument's.
+        const reKey = (t: number): number[] => {
+          macT = pmF0 = fTick(t); macK = prK = -1; macOn = !!mac; keyOns.push({ tick: t, ch, note: retNv });
+          if (vDepth) return vibCmd(t);
+          if (!pegDirty) return [];
+          if (prate || nrate || t < slideEnd) { lossy.add('0Cxx retrigger under a pitch slide envelope (the driver restarts it)'); return []; }
+          pegDirty = false; return [0xe8, insRef(kind, ins).peg + 1];
+        };
+        const rt0 = rtSp > 0 && nv === NO_NOTE && !dacOff && sounding && retN >= 0;
+        if (rt0) cmds.push(...reKey(tick));
         const vs = volStep();
         if (vs) cmds.push(...vs);
         const ms = macStep(tick + delay);
@@ -1373,7 +1387,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         const rowCut = cutHere(delay), cutRow = rowCut && !isNote;
         if (rowCut && isNote) lossy.add('ECxx timer ending on a note row (Furnace keys the note off at once)');
         if (cutRow) sounding = false;
-        if (isNote || isOff || cutRow || cmds.length || i === 0) {
+        if (isNote || isOff || cutRow || cmds.length || i === 0 || rt0) {
           if (tok.length) emit(tok.pop()!);
           if (isNote) {
             // 03xx: slur into the note (no key-off, envelope keeps running) and slide from the previous key; E7 00 turns it off again.
@@ -1471,13 +1485,19 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
               if (!keepSlide) { cmds.push(...vibCmd(tick + delay, fresh)); pegDirty = true; }
             }
             prevKey = kind === 'psg' || kind === 'fm' ? nv : -1;
-            tok.push({ cmd: 'note', n, t: 0, pre: cmds }); sounding = true; any = true;
+            tok.push({ cmd: 'note', n, t: 0, pre: cmds }); sounding = true; any = true; retN = n; retNv = nv;
             keyOns.push({ tick: tick + delay, ch, note: nv });
           } else if (isOff) { tok.push({ cmd: 'rest', n: 0, t: 0, pre: cmds }); if (sounding) sTail = Infinity; sounding = false; }
-          else { tok.push({ cmd: sounding ? 'tie' : 'rest', n: 0, t: 0, pre: cmds }); if (i === 0) tieStart = sounding; }
+          else { tok.push({ cmd: rt0 && sounding ? 'note' : sounding ? 'tie' : 'rest', n: retN, t: 0, pre: cmds }); if (i === 0) tieStart = sounding; }
         }
         tok[tok.length - 1].t += 1;
-        for (let k = delay + 1; k < c.ticks[i]; k++) addTick(tickPre(tick + k), cutHere(k));
+        for (let k = delay + 1; k < c.ticks[i]; k++) {
+          if (rtSp && k % rtSp === 0 && sounding && retN >= 0 && tick + k !== pendCut) {
+            const env = reKey(tick + k), pre = [...(tickPre(tick + k) ?? []), ...env];
+            if (tok.length) emit(tok.pop()!);
+            tok.push({ cmd: 'note', n: retN, t: 1, pre });
+          } else addTick(tickPre(tick + k), cutHere(k));
+        }
         if (prate && curNv >= 0) {
           const lim = pLimit();
           poff += prate * c.ticks[i] * fpt;

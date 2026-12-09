@@ -790,6 +790,24 @@ describe('furnaceToMds', () => {
     const trem = (i: number) => Math.trunc(255 * 0.5 * (1 - Math.cos((i / 128) * 2 * Math.PI)));
     expect(e2).toEqual([1, 2, 3].map((t) => [t, Math.max(0, (0x60 << 8) - trem(8 * (t + 1)) * 15) >> 8]));
   });
+  it('Solar_Man: 0Cxx retrigger re-keys the row note every xx ticks, not a lossy effect', async () => {
+    const notes = async (rt: boolean) => {
+      const m = await parse('Solar_Man.fur');
+      const o = m.subsongs[0].orders;
+      const cell = m.patterns.get(`0_0_${o[0][0]}`)!.rows[0]!;
+      if (rt) cell.effects = [...(cell.effects ?? []), { type: 0x0c, value: 2 }];
+      const r = furnaceToMds(m);
+      return { lossy: r.lossy, keyOns: r.keyOns, ch0: decode(r.seq).filter((k) => k.ch === 0) };
+    };
+    const off = await notes(false), on = await notes(true);
+    expect(on.lossy.filter((l) => /0C/.test(l))).toEqual([]);
+    const t0 = off.ch0[0].tick, next = off.ch0[1].tick;
+    const extra = on.ch0.filter((k) => k.tick > t0 && k.tick < next);
+    expect(extra.length).toBeGreaterThan(0);
+    expect(extra.map((k) => k.tick)).toEqual(extra.map((_, j) => t0 + 2 * (j + 1)));
+    expect(new Set(extra.map((k) => k.n))).toEqual(new Set([off.ch0[0].n]));
+    expect(on.keyOns.filter((k) => k.ch === 0 && k.tick > t0 && k.tick < next).map((k) => k.tick)).toEqual(extra.map((k) => k.tick));
+  });
   it('macroStep: step 0 on the note-on tick, step 1 after delay+1 ticks, then one per speed; a non-looping macro holds its last value', () => {
     const mc = { code: 0, length: 3, loop: -1, release: -1, delay: 16, speed: 2, type: 0, data: [127, 100, 80] } as unknown as Parameters<typeof macroStep>[0];
     expect([0, 16, 17, 18, 19, 40].map((f) => macroStep(mc, f).v)).toEqual([127, 127, 100, 100, 80, 80]);
