@@ -290,11 +290,13 @@ function macro(ins: FurnaceInstrument | undefined, code: number, version: number
 
 /** Macro steps as per-tick values; `loop` is a tick index or -1. */
 function ticksOf(m: FurnaceMacro, lossy: Lossy, what: string): { vals: number[]; loop: number } {
-  const sp = Math.max(1, m.speed);
-  if (m.delay > 0) lossy.add(`${what} macro delay (ignored)`);
+  const sp = Math.max(1, m.speed), first = m.delay > 0 ? m.delay + 1 : sp; // step 0 lasts delay+1 ticks, as macroStep
   if (m.release >= 0 && m.release < m.length) lossy.add(`${what} macro release point (ignored)`);
-  const vals = m.data.slice(0, m.length).flatMap((v) => Array<number>(sp).fill(v));
-  return { vals, loop: m.loop >= 0 && m.loop < m.length && m.loop !== 255 ? m.loop * sp : -1 };
+  const data = m.data.slice(0, m.length), loop = m.loop >= 0 && m.loop < m.length && m.loop !== 255 ? m.loop : -1;
+  const vals = data.flatMap((v, k) => Array<number>(k ? sp : first).fill(v));
+  if (loop !== 0 || first === sp) return { vals, loop: loop > 0 ? first + (loop - 1) * sp : loop };
+  // A loop back to step 0 plays it for speed ticks, not delay+1 (the delay applies only once): loop onto a plain copy.
+  return { vals: [...vals, ...data.flatMap((v) => Array<number>(sp).fill(v))], loop: vals.length };
 }
 
 /** Furnace macro step at engine tick f after macroInit (macroInt.cpp doMacro): step 0 on the first tick, step 1 after delay+1 ticks
@@ -1483,7 +1485,8 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
             // slideCmd adds kb to every E4 it writes.
             if (kind === 'fm') {
               kb = n < 0 ? Math.max(-60, n) : Math.max(0, Math.min(119, n) - MAX_NOTE); n -= kb;
-              if (kb && (baked || (slur && insRef(kind, ins).mtab >= 0 && !hasFixedArp(ins)))) lossy.add('FM note outside C-0..A-7 under an arp macro (the table transpose replaces the key offset)');
+              // A keyed note gets its own kb table below (ownKb), or rides kb on E4 without a table; only a slur keeps the running one.
+              if (kb && slur && insRef(kind, ins).mtab >= 0 && !hasFixedArp(ins)) lossy.add('FM note outside C-0..A-7 under an arp macro (the table transpose replaces the key offset)');
               if (ci === loopChunk && i === firstNote) trsOut = NaN; // the loop pass enters with the song-end E4
             }
             if (n < 0 || n > MAX_NOTE) { lossy.add(`${kind.toUpperCase()} note out of range (clamped)`); n = Math.max(0, Math.min(MAX_NOTE, n)); }

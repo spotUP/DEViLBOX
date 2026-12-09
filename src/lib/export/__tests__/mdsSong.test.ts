@@ -206,6 +206,16 @@ describe('pitch macro rate', () => {
   it('an on-frame (60 Hz) macro keeps one frame per tick', () => {
     expect(pitchEnvelope(pm, new Lossy())).toEqual([0, 20, 0, 12, 0, 40, 0, 12, 0x7f, 0]);
   });
+  // Furnace macroInt.cpp doMacro: with delay d, step 0 lasts d+1 ticks, later steps one per speed; a loop to step 0 skips the delay.
+  const dm = { ...pm, speed: 2, delay: 3, loop: -1 } as typeof pm;
+  it('a pitch macro delay holds step 0 for delay+1 ticks, not lossy', () => {
+    const lossy = new Lossy();
+    expect(pitchEnvelope(dm, lossy)).toEqual([0, 20, 0, 3, 0, 40, 0, 255, 0x7f, 1]);
+    expect(lossy.list()).toEqual([]);
+  });
+  it('a delayed pitch macro looping to step 0 replays step 0 for speed ticks only', () => {
+    expect(pitchEnvelope({ ...dm, loop: 0 } as typeof pm, new Lossy())).toEqual([0, 20, 0, 3, 0, 40, 0, 1, 0, 20, 0, 1, 0, 40, 0, 1, 0x7f, 2]);
+  });
 });
 
 describe('virtual tempo', () => {
@@ -872,6 +882,13 @@ describe('furnaceToMds', () => {
   it('FM note outside C-0..A-7 under a relative arp macro gets its own table with the key offset (Shovel_Knight_Title)', async () => {
     const r = await convert('Shovel_Knight_Title.fur');
     expect(r.lossy.filter((l) => /outside C-0/.test(l))).toEqual([]);
+  });
+
+  it('a keyed FM note outside C-0..A-7 after an arp table rides its key offset on E4, not lossy (Electric Keet, golden_shit)', async () => {
+    for (const f of ['Electric Keet - Imperfectionist.fur', 'golden_shit.fur']) {
+      const r = await convert(f);
+      expect(r.lossy.filter((l) => /outside C-0|macro delay/.test(l))).toEqual([]);
+    }
   });
 
   it('Solar_Man: 0Cxx retrigger re-keys the row note every xx ticks, not a lossy effect', async () => {
