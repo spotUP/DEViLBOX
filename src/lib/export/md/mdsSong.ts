@@ -800,6 +800,8 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
       continue;
     }
     const kind = kinds[ch], op = opOf?.[ch] ?? 0, pcm2 = dual && ids[ch] === 0x0a, fm6 = ids[ch] === 5 || pcm2;
+    // ECxx timer (playback.cpp chan.cut): under delayBehavior 2 it runs on across rows until it fires or another ECxx replaces it.
+    let pendCut = -1;
     let dacH = -1, dacT = 0; // the DAC header playing and its start tick: a looped sample is unrolled for its longest note (pcmNeed)
     const dacEnd = () => { if (dacH >= 0) pcmNeed.set(dacH, Math.max(pcmNeed.get(dacH) ?? 0, (tick - dacT) / rate)); dacH = -1; };
     let envPh: HitPhase | undefined, trs = 0, kb = 0, ins = 0, vol = kind === 'fm' ? 127 : 15, pan = 0xc0, dtn = 0, noise = 3, sounding = false, any = false, tick = 0, slideEnd = 0, prevKey = -1, pegDirty = false, portaXx = 0, legato = 0, arpBase = 0;
@@ -1154,9 +1156,11 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         let delay = fxv(0xed) ? Math.max(0, seqAt(edF)) : 0, cutAt = fxv(0xec);
         if (delay >= c.ticks[i]) { lossy.add('EDxx delay not shorter than the row (played on the row)'); delay = 0; }
         cutAt = cutAt ? Math.max(delay + 1, seqAt((fxv(0xed) ? edF : fTick(tick)) + cutAt)) : 0;
-        if (cutAt >= c.ticks[i]) { lossy.add('ECxx cut not inside the row (ignored)'); cutAt = 0; }
+        // Strict policies (0, 1) drop a cut that does not fit the row, as Furnace does.
+        if (cutAt && (cutAt < c.ticks[i] || m.compatFlags.delayBehavior === 2)) pendCut = tick + cutAt;
+        const cutHere = (k: number) => { if (tick + k !== pendCut) return false; pendCut = -1; return true; };
         i0 = i === 0;
-        for (let k = 0; k < delay; k++) addTick(tickPre(tick + k));
+        for (let k = 0; k < delay; k++) addTick(tickPre(tick + k), cutHere(k));
         if (cell && cell.volume >= 0) { vol = cell.volume; vol256 = vol << 8; if (!(kind === 'fm' && macOn)) cmds.push(...volCmd(outV = vol)); }
         for (const e of cell?.effects ?? []) {
           if (e.type < 0 || FX_FLOW.has(e.type)) continue;
@@ -1304,7 +1308,11 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
           for (const k of opEd.reverse()) cmds.splice(k, 3);
           curIns = ins; envPh = hitPh; cmds.unshift(...insCmd());
         }
-        if (isNote || isOff || cmds.length || i === 0) {
+        // A carried ECxx timer ending on this row's tick fires after the row runs (playback.cpp ticks cut after nextRow), so it keys off this row's note too.
+        const rowCut = cutHere(delay), cutRow = rowCut && !isNote;
+        if (rowCut && isNote) lossy.add('ECxx timer ending on a note row (Furnace keys the note off at once)');
+        if (cutRow) sounding = false;
+        if (isNote || isOff || cutRow || cmds.length || i === 0) {
           if (tok.length) emit(tok.pop()!);
           if (isNote) {
             // 03xx: slur into the note (no key-off, envelope keeps running) and slide from the previous key; E7 00 turns it off again.
@@ -1408,7 +1416,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
           else { tok.push({ cmd: sounding ? 'tie' : 'rest', n: 0, t: 0, pre: cmds }); if (i === 0) tieStart = sounding; }
         }
         tok[tok.length - 1].t += 1;
-        for (let k = delay + 1; k < c.ticks[i]; k++) addTick(tickPre(tick + k), k === cutAt);
+        for (let k = delay + 1; k < c.ticks[i]; k++) addTick(tickPre(tick + k), cutHere(k));
         if (prate && curNv >= 0) {
           const lim = pLimit();
           poff += prate * c.ticks[i] * fpt;

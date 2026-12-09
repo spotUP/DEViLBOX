@@ -909,3 +909,19 @@ describe('FM6 sample loop', () => {
     expect(s.lossy.some((l) => l.startsWith('FM6 sample loop unrolled past the 4 MB ROM'))).toBe(true);
   });
 });
+
+describe('ECxx past the row', () => {
+  it('ChocolateFactory: an ECxx longer than its row still keys the note off under lax delay policy, as Furnace\'s cut timer runs on', async () => {
+    const m = await parse('ChocolateFactory.fur');
+    expect(m.compatFlags.delayBehavior).toBe(2);
+    const s = furnaceToMds(m);
+    expect(s.lossy.some((l) => l.startsWith('ECxx'))).toBe(false);
+    // Strict policy drops those cuts (playback.cpp 0xec: effectVal < nextSpeed), so the sequence must differ.
+    m.compatFlags.delayBehavior = 0;
+    expect(Buffer.from(furnaceToMds(m).seq).equals(Buffer.from(s.seq))).toBe(false);
+  });
+  it('Puyopuyo: strict delay policy drops an ECxx past the row like Furnace, not lossy', async () => {
+    const s = await convert('Puyopuyo~n_DopplegangerArle-TsuuStyle.fur');
+    expect(s.lossy.some((l) => l.startsWith('ECxx'))).toBe(false);
+  });
+});
