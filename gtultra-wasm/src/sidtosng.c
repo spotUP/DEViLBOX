@@ -1118,10 +1118,12 @@ static void usedAdd(Used *u, int pid, int fp, int gate, int delta) {
   if (before == 0 && u->e[i].count > 0) u->size++;
   if (before > 0 && u->e[i].count == 0) u->size--;
 }
-/* fills playSrc/playProg per note; 0 when the fallback programs do not fit */
+/* fills playSrc/playProg per note; 0 when the fallback programs do not fit. fpOf is each note's filter pointer, in and out:
+ * with fpWant, a note's wanted filter pointer competes with the wave/pulse programs for the
+ * 63 instruments, by the register changes each keeps (fpGain vs cluster gain). */
 static int clusterPrograms(const SidTrace *tr, const NoteVec *nv, const int *nextStart, int maxLen, int fpr,
-                           Table *wtbl, Table *ptbl, Table *stbl, const int *fpOf, const int *gateOf,
-                           const Note **playSrc, const Prog **playProg) {
+                           Table *wtbl, Table *ptbl, Table *stbl, int *fpOf, const int *fpWant, const int *fpGain,
+                           const int *gateOf, const Note **playSrc, const Prog **playProg) {
   int N = nv->n;
   Cluster *cl = (Cluster *)amalloc(sizeof(Cluster) * (size_t)(N + 1));
   int nc = 0;
@@ -1203,8 +1205,23 @@ static int clusterPrograms(const SidTrace *tr, const NoteVec *nv, const int *nex
     while (b >= 0 && gain[rest[b]] < gain[x]) { rest[b + 1] = rest[b]; b--; }
     rest[b + 1] = x;
   }
-  for (int ri = 0; ri < nr; ri++) {
-    int k = rest[ri];
+  /* filter items: notes whose wanted pointer differs, by fpGain; a tie goes to the wave program */
+  int *fit = (int *)amalloc(sizeof(int) * (size_t)(N + 1)), nf = 0;
+  for (int i = 0; fpWant && i < N; i++) if (fpWant[i] != fpOf[i] && fpGain[i] > 0) fit[nf++] = i;
+  for (int a = 1; a < nf; a++) {
+    int x = fit[a], b = a - 1;
+    while (b >= 0 && fpGain[fit[b]] < fpGain[x]) { fit[b + 1] = fit[b]; b--; }
+    fit[b + 1] = x;
+  }
+  for (int ri = 0, fi = 0; ri < nr || fi < nf;) {
+    if (fi < nf && (ri == nr || fpGain[fit[fi]] > gain[rest[ri]])) {
+      int i = fit[fi++], pid = cl[playing[i]].pid;
+      usedAdd(&used, pid, fpOf[i], gateOf[i], -1); usedAdd(&used, pid, fpWant[i], gateOf[i], 1);
+      if (used.size <= 63) fpOf[i] = fpWant[i];
+      else { usedAdd(&used, pid, fpWant[i], gateOf[i], -1); usedAdd(&used, pid, fpOf[i], gateOf[i], 1); }
+      continue;
+    }
+    int k = rest[ri++];
     Cluster *c = &cl[k];
     for (int j = 0; j < c->nn; j++) MOVE(c->nl[j], playing[c->nl[j]], k);
     int fits = 0;
@@ -1217,9 +1234,9 @@ static int clusterPrograms(const SidTrace *tr, const NoteVec *nv, const int *nex
     for (int j = 0; j < c->nn; j++) playing[c->nl[j]] = k;
   }
   for (int i = 0; i < N; i++) { playSrc[i] = SRC(playing[i]); playProg[i] = &cl[playing[i]].prog; }
+  (void)clusterOf;
 #undef MOVE
 #undef SRC
-  (void)clusterOf;
   return 1;
 }
 /* The whole-song filter program from the first routed frame, owned by the note that starts
@@ -1444,28 +1461,38 @@ static uint8_t *convertTrace(const SidTrace *tr, const char *name, int *outLen) 
     if (fp) for (int q = 1; q < 256; q++) rank += fpUse[q] > fpUse[fp] || (fpUse[q] == fpUse[fp] && q < fp);
     fpRank[i] = rank;
   }
-  /* Wave/pulse program each note plays under shared clustering with only the whole-song
-   * filter program (it carries eco-fog and proton; dropping it costs more than merges). */
-  const Note **baseSrc = (const Note **)amalloc(sizeof(void *) * (size_t)N);
-  int *noFp = (int *)amalloc(sizeof(int) * (size_t)N);
-  for (int i = 0; i < N; i++) noFp[i] = gEnd > 0 && fpAll[i] == 1 ? 1 : 0;
+  /* Shared clustering with only the whole-song filter program is the baseline (it carries
+   * eco-fog and proton; dropping it costs more than merges). fpGain: register changes a note's filter
+   * program plays (counted like pulse rows), what dropping its pointer loses. */
+  int *noFp = (int *)amalloc(sizeof(int) * (size_t)N), *fpGain = (int *)amalloc(sizeof(int) * (size_t)N);
+  for (int i = 0; i < N; i++) {
+    noFp[i] = gEnd > 0 && fpAll[i] == 1 ? 1 : 0;
+    fpGain[i] = 0;
+    for (int e = 0; fpAll[i] && e < ftab->nent; e++) {
+      if (ftab->ent[e].ptr != fpAll[i]) continue;
+      Rows fr = { ftab->ent[e].rows, ftab->ent[e].n, ftab->ent[e].n };
+      for (int j = 0; j < fr.n; j++) fpGain[i] += rowChanges(&fr, j, 1);
+    }
+  }
   for (int mi = 0; mi < 7 && !built; mi++) {
     for (int shared = 0; shared < 2 && !built; shared++) {
     /* Filter pointers split instruments, so under the 63-instrument budget shared clustering
-     * merges more wave programs when they are kept (tel-fc lost heard notes that way). A
-     * filter budget is accepted only when every note keeps the wave program it plays
-     * with only the whole-song program; otherwise the next smaller budget is tried. */
+     * merges more wave programs when they are kept (tel-fc lost heard notes that way). When
+     * the baseline fits, each per-note filter pointer competes with the wave/pulse programs
+     * inside the clustering, by the register changes it keeps; fl 7 (none) is the fallback. */
     int baseOk = 0;
     if (shared) {
       ArenaMark bm = amark();
       Table *bw = newTable(), *bp = newTable(), *bs = newTable();
-      baseOk = clusterPrograms(tr, &nv, nextStart, MAXLENS[mi], fpr, bw, bp, bs, noFp, gateOf, playSrc, playProg);
-      if (baseOk) memcpy(baseSrc, playSrc, sizeof(void *) * (size_t)N);
+      memcpy(fpOf, noFp, sizeof(int) * (size_t)N);
+      baseOk = clusterPrograms(tr, &nv, nextStart, MAXLENS[mi], fpr, bw, bp, bs, fpOf, NULL, NULL, gateOf, playSrc, playProg);
       arelease(bm);
     }
     for (int fl = shared && !baseOk ? 7 : 0; fl < 8 && !built; fl++) {
+      int joint = shared && baseOk && fl == 0;
+      if (shared && baseOk && fl > 0 && fl < 7) continue;
       int keep = fl == 0 ? 256 : fl == 7 ? 0 : 64 >> fl;
-      for (int i = 0; i < N; i++) fpOf[i] = fpAll[i] && fpRank[i] < keep ? fpAll[i] : 0;
+      for (int i = 0; i < N; i++) fpOf[i] = joint ? noFp[i] : fpAll[i] && fpRank[i] < keep ? fpAll[i] : 0;
       int maxLen = MAXLENS[mi];
       ArenaMark m = amark();
       Table *w = newTable(), *p = newTable(), *ft = ftab, *st = newTable();
@@ -1473,8 +1500,7 @@ static uint8_t *convertTrace(const SidTrace *tr, const char *name, int *outLen) 
       nins = 1;
       int ok = 1;
       int clustered = 0;
-      if (ok && shared) { clustered = clusterPrograms(tr, &nv, nextStart, maxLen, fpr, w, p, st, fpOf, gateOf, playSrc, playProg); if (!clustered) ok = 0; }
-      if (ok && shared && fl < 7 && memcmp(baseSrc, playSrc, sizeof(void *) * (size_t)N) != 0) ok = 0;
+      if (ok && shared) { clustered = clusterPrograms(tr, &nv, nextStart, maxLen, fpr, w, p, st, fpOf, joint ? fpAll : NULL, fpGain, gateOf, playSrc, playProg); if (!clustered) ok = 0; }
       for (int i = 0; ok && i < N; i++) {
         const Note *src; const Prog *prog; Prog local;
         if (clustered) { src = playSrc[i]; prog = playProg[i]; }

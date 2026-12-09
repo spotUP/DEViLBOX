@@ -272,7 +272,7 @@ describe('GoatTracker instrument vibrato', () => {
 const FLOORS: Record<string, { score: number; heard: number }> = {
   'abaddon-starfish-test.sid': { score: 0.60, heard: 0.18 },
   'bax-hc-dmc4.sid': { score: 0.79, heard: 0.54 },
-  'cmp-dns-jchnewplayer20.sid': { score: 0.57, heard: 0.28 },
+  'cmp-dns-jchnewplayer20.sid': { score: 0.59, heard: 0.28 },
   'eco-fog-goattracker2.sid': { score: 0.52, heard: 0.87 },
   'galway-wizball.sid': { score: 0.72, heard: 0.97 },
   'hubbard-commando.sid': { score: 0.50, heard: 0.63 },
@@ -280,7 +280,7 @@ const FLOORS: Record<string, { score: number; heard: number }> = {
   'jch-tyne-cheesecutter2.sid': { score: 0.72, heard: 0.05 },
   'lees-last-ninja.sid': { score: 0.35, heard: 0.53 },
   'proton-cybernoid-goattracker2.sid': { score: 0.64, heard: 0.60 },
-  'tel-cybernoid-futurecomposer.sid': { score: 0.46, heard: 0.61 },
+  'tel-cybernoid-futurecomposer.sid': { score: 0.49, heard: 0.61 },
 };
 
 describe('GoatTracker conversion of a SID trace replays in the GTUltra core', () => {
