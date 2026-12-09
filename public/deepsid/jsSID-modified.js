@@ -611,7 +611,9 @@ function jsSID (bufferlen, background_noise, asid_enable = false, webusb_enable 
     asidSend(chip);
    }
   }
-  if (loaded && initialized) jsSID_scriptNode.disconnect(jsSID_audioCtx.destination);
+  // DEViLBOX: disconnect every output. With an external context the host rewires the node into its own
+  // graph, so disconnect(destination) threw InvalidAccessError and the node kept playing into that graph.
+  if (loaded && initialized) { try { jsSID_scriptNode.disconnect(); } catch (e) { /* not connected */ } }
  }
  //(Checking state before disconnecting is a workaround for Opera: gave error when code tried disconnecting what is not connected. 
  //Checking inner state variables here, but maybe audioContext status info could be more reliable. I just didn't want to rely too many Audio API function.)
