@@ -421,6 +421,15 @@ describe('furnaceToMds', () => {
     const hdr = q.findIndex((b, i) => b === 8 && q[i + 4] === 0 && q[i + 5] === 0 && q[i + 6] === n >> 8 && q[i + 7] === (n & 255));
     expect(hdr).toBeGreaterThan(0);
   });
+  it('RaveOfDoom: 30xx hard reset releases one tick before the note with SL_RR 0x0F on all four operators, then the note restores the instrument SL_RR', async () => {
+    // genesis.cpp tick(): key-off, SL_RR 0x0f per operator, hardResetCycles, key-on, instrument SL_RR. MDSDRV keys off and on in one update.
+    const s = await convert('RaveOfDoom.fur');
+    const hex = Buffer.from(s.seq).toString('hex');
+    expect(hex).toContain('ed800fed840fed880fed8c0f00'); // ED SL_RR x4, then a one-tick rest
+    expect(s.lossy.some((l) => l.includes('no command'))).toBe(false);
+    const want = s.keyOns.filter((k) => k.ch < 6).map((k) => key({ ch: k.ch, tick: k.tick, n: k.note })).sort();
+    expect(decode(s.seq).filter((k) => k.ch < 6).map(key).sort()).toEqual(want);
+  });
   it('SpareHalloween2: an OP2-OP4 instrument on extended channel 3 loads its own operator (driver E1 on the operator track), not lossy', async () => {
     // Furnace genesisext.cpp commitStateExt: an ext operator's instrument writes only that operator's registers. MDSDRV took only the
     // transpose from an operator track's E1, so FM3 played OP1's voice; the driver now loads the unmasked operators (mds_fm3_skip_tab).

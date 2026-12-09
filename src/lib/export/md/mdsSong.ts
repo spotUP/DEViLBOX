@@ -808,7 +808,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
     let pendCut = -1;
     let dacH = -1, dacT = 0; // the DAC header playing and its start tick: a looped sample is unrolled for its longest note (pcmNeed)
     const dacEnd = () => { if (dacH >= 0) pcmNeed.set(dacH, Math.max(pcmNeed.get(dacH) ?? 0, (tick - dacT) / rate)); dacH = -1; };
-    let envPh: HitPhase | undefined, trs = 0, kb = 0, ins = 0, vol = kind === 'fm' ? 127 : 15, pan = 0xc0, dtn = 0, noise = 3, sounding = false, any = false, tick = 0, slideEnd = 0, prevKey = -1, retN = -1, retNv = 0, pegDirty = false, portaXx = 0, legato = 0, arpBase = 0;
+    let envPh: HitPhase | undefined, trs = 0, kb = 0, ins = 0, vol = kind === 'fm' ? 127 : 15, pan = 0xc0, dtn = 0, noise = 3, sounding = false, any = false, tick = 0, slideEnd = 0, prevKey = -1, retN = -1, retNv = 0, pegDirty = false, portaXx = 0, legato = 0, arpBase = 0, hardRst = false;
     // 01xx/02xx (linear pitch): rate in 1/128 semitone per Furnace tick, poff = offset after the last tick so far. Furnace keeps the slide
     // running across notes and note offs (playback.cpp 0x01/0x02 leave inPorta false; NOTE_ON resets baseFreq, the slide goes on), so each
     // key-on restarts the envelope from 0 and only 01 00 / 02 00 / 03xx stop it, holding the reached offset until the next note.
@@ -1078,6 +1078,9 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
     // (Fancy_Promenard 3.86 s PSG2 +4.1 ms); Furnace writes nothing there.
     let drvVoice = -1;
     let dacMode = false, furnaceDac = false, sOff = 0; // sOff: 90xx-92xx offset bytes (playback.cpp chan.sampleOff, kept across rows)
+    type Tok = { cmd: 'note' | 'tie' | 'rest'; n: number; t: number; pre: number[] };
+    // A chunk's last token waits for the next chunk's first row: a 30xx note there keys it off one tick early (bytes stay the chunk's own).
+    let carry: { t: Tok; emit: (t: Tok) => void } | undefined;
     for (const [ci, c] of (lc ? [...chunks, lc] : chunks).entries()) {
       const wrapPass = ci === chunks.length;
       let faAt = -1;
@@ -1126,7 +1129,6 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
       // One sequence tick's mid-row commands: 0Axy volume step and the per-tick slide.
       const tickPre = (t: number): number[] | null => { const v = [...(volStep() ?? []), ...(macStep(t) ?? []), ...(prStep(t) ?? [])], sl = (sA && (sounding || fTick(t) <= sTail)) || ((rOn || pm || fxRow.length) && sounding) ? slideCmd(t) : []; return v.length || sl.length ? [...v, ...sl] : null; };
       let curIns = held ? lastIns : dacMode && !isDac(ins) ? -1 : ins; // a compat-DAC head sends no E1, so the next FM note must
-      type Tok = { cmd: 'note' | 'tie' | 'rest'; n: number; t: number; pre: number[] };
       const tok: Tok[] = [];
       const emit = (t: Tok) => {
         bytes.push(...t.pre);
@@ -1234,7 +1236,8 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
           }
           // EAxx legato: a note keys no new note-on and restarts no macro, only the pitch moves (playback.cpp DIV_CMD_LEGATO), as E0.
           if (e.type === 0xea) { legato = e.value; continue; }
-          if (e.type === 0x30 && kind === 'fm') { lossy.add('effect 30 (FM hard reset: MDSDRV has no command for it)'); continue; }
+          // 30xx: hard reset on every later key-on (genesis.cpp DIV_CMD_FM_HARD_RESET); not on extended channel 3, as Furnace (tick(): extMode skip).
+          if (e.type === 0x30 && kind === 'fm') { hardRst = e.value > 0 && !op; continue; }
           // 0Axy slides 64/256 of a volume step per tick; FAxy is the same with four times the speed (playback.cpp case 0xfa).
           if (e.type === 0x0a || e.type === 0xfa) { const u = e.type === 0xfa ? 256 : 64; vspeed = !e.value ? 0 : e.value & 15 ? -(e.value & 15) * u : (e.value >> 4) * u; if (vspeed) trDepth = trRate = 0; continue; }
           // F3xx/F4xx: fine volume slide up/down, volSpeed = +-xx (64 times slower than 0Axy, playback.cpp case 0xf3/0xf4).
@@ -1392,7 +1395,10 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         if (rowCut && isNote) lossy.add('ECxx timer ending on a note row (Furnace keys the note off at once)');
         if (cutRow) sounding = false;
         if (isNote || isOff || cutRow || cmds.length || i === 0 || rt0) {
-          if (tok.length) emit(tok.pop()!);
+          const prev = tok.length ? { t: tok.pop()!, emit } : carry;
+          if (carry && prev !== carry) carry.emit(carry.t);
+          carry = undefined;
+          if (!isNote && prev) prev.emit(prev.t);
           if (isNote) {
             // 03xx: slur into the note (no key-off, envelope keeps running) and slide from the previous key; E7 00 turns it off again.
             // 03xx on a keyed-off channel is a plain note-on in Furnace (playback.cpp keeps doNote, NOTE_ON sets baseFreq to the target): no slide, PSG too.
@@ -1493,6 +1499,17 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
               if (!keepSlide) { cmds.push(...vibCmd(tick + delay, fresh)); pegDirty = true; }
             }
             prevKey = kind === 'psg' || kind === 'fm' ? nv : -1;
+            // 30xx (genesis.cpp tick()): Furnace keys off, writes SL_RR 0x0F to all four operators, waits hardResetCycles (~2.4 ms), keys on and
+            // rewrites the instrument SL_RR. MDSDRV keys off and on in one update, so the RR 15 release gets the tick before the note.
+            if (hardRst && !slur && !dac && prev) {
+              const ed = (v: (r: number) => number) => [0, 1, 2, 3].flatMap((r) => [0xed, 0x80 + 4 * r, v(r)]);
+              lossy.add('effect 30 (FM hard reset: released one tick before the note, Furnace 2.4 ms)');
+              if (prev.t.cmd === 'rest' && prev.t.t === 1) prev.t.pre.push(...ed(() => 0x0f));
+              else if (prev.t.t > 1) { prev.t.t -= 1; prev.emit(prev.t); prev.t = { cmd: 'rest', n: 0, t: 1, pre: ed(() => 0x0f) }; }
+              else lossy.add('effect 30 after a one-tick note (no tick to release in)');
+              cmds.push(...ed((r) => items[insRef(kind, ins).ins][16 + r]));
+            }
+            if (prev) prev.emit(prev.t);
             tok.push({ cmd: 'note', n, t: 0, pre: cmds }); sounding = true; any = true; retN = n; retNv = nv;
             keyOns.push({ tick: tick + delay, ch, note: nv });
           } else if (isOff) { tok.push({ cmd: 'rest', n: 0, t: 0, pre: cmds }); if (sounding) sTail = Infinity; sounding = false; }
@@ -1518,12 +1535,15 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
           }
         }
         tick += c.ticks[i];
+        if (carry) { carry.emit(carry.t); carry = undefined; }
       });
-      if (tok.length) emit(tok.pop()!);
+      if (carry) carry.emit(carry.t);
+      carry = tok.length ? { t: tok.pop()!, emit } : undefined;
       lastIns = curIns;
       if (wrapPass) wrap = bytes;
       else out.push({ bytes, tieStart, head: ci === loopChunk ? (faAt >= 0 ? faAt : bytes.length) : headLen });
     }
+    if (carry) { carry.emit(carry.t); carry = undefined; }
     dacEnd(); // shortcut: the last note is unrolled to the song end, not on through a loop wrap; upgrade if a pad rings across the wrap
     if (any) tracks.push({ ch, op, chunks: out, wrap });
   }
