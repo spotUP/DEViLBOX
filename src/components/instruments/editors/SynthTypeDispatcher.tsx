@@ -179,6 +179,7 @@ const SidMonControls = lazy(() => import('../controls/SidMonControls').then(m =>
 const RonKlarenControls = lazy(() => import('../controls/RonKlarenControls').then(m => ({ default: m.RonKlarenControls })));
 const DigMugControls = lazy(() => import('../controls/DigMugControls').then(m => ({ default: m.DigMugControls })));
 const FCControls = lazy(() => import('../controls/FCControls').then(m => ({ default: m.FCControls })));
+const SonixSampledControls = lazy(() => import('../controls/SonixControls').then(m => ({ default: m.SonixSampledControls })));
 const SoundFactoryControls = lazy(() => import('../controls/SoundFactoryControls').then(m => ({ default: m.SoundFactoryControls })));
 const FredControls = lazy(() => import('../controls/FredControls').then(m => ({ default: m.FredControls })));
 const TFMXControls = lazy(() => import('../controls/TFMXControls').then(m => ({ default: m.TFMXControls })));
@@ -1042,6 +1043,11 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           {instrument.metadata?.soundFactoryInstrument && (
             <Suspense fallback={<LoadingControls />}>
               <SoundFactoryControls instrument={instrument} onChange={handleChange} />
+            </Suspense>
+          )}
+          {(instrument.parameters as Record<string, unknown> | undefined)?.sonixSampled !== undefined && (
+            <Suspense fallback={<LoadingControls />}>
+              <SonixSampledControls instrument={instrument} onChange={handleChange} />
             </Suspense>
           )}
         </div>

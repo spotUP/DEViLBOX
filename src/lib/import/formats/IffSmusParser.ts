@@ -84,6 +84,31 @@ export function sonixSampledVolume64(instr: Uint8Array | undefined): number {
   return (v * 64) / 255;
 }
 
+/** SampledSound `.instr` fields the Sonix engine reads beyond volume: base period (0x20, q24.8) and the 4-stage envelope (targets 0x6A.., speeds 0x72..). */
+export interface SonixSampledParams {
+  /** Integer part of the q24.8 period at 0x20; the engine uses it as the c4 period of a FORM `.ss` when 100..1200. */
+  basePeriod: number;
+  /** Envelope target levels 1-4 (0-255), u16BE at 0x6A + 2*j. */
+  egLevels: number[];
+  /** Envelope rates 1-4 (same encoding as the Synthesis voice), u16BE at 0x72 + 2*j. */
+  egRates: number[];
+}
+
+export const SONIX_SAMPLED_PERIOD_OFFSET = 0x20;
+export const SONIX_SAMPLED_EG_LEVEL_OFFSET = 0x6A;
+export const SONIX_SAMPLED_EG_RATE_OFFSET = 0x72;
+
+/** Read the editable SampledSound fields, or undefined when the `.instr` is not a full SampledSound file. */
+export function readSonixSampledParams(instr: Uint8Array | undefined): SonixSampledParams | undefined {
+  if (!instr || !isSonixSampledInstr(instr)) return undefined;
+  const p = SONIX_SAMPLED_PERIOD_OFFSET;
+  return {
+    basePeriod: (instr[p] << 16) | (instr[p + 1] << 8) | instr[p + 2],
+    egLevels: [0, 1, 2, 3].map((j) => u16BE(instr, SONIX_SAMPLED_EG_LEVEL_OFFSET + 2 * j)),
+    egRates: [0, 1, 2, 3].map((j) => u16BE(instr, SONIX_SAMPLED_EG_RATE_OFFSET + 2 * j)),
+  };
+}
+
 function readFourCC(buf: Uint8Array, off: number): string {
   return String.fromCharCode(buf[off], buf[off + 1], buf[off + 2], buf[off + 3]);
 }
@@ -528,10 +553,13 @@ export async function parseIffSmusFile(
     if (companion?.ss) {
       const parsed = parseSonixSampleFile(companion.ss);
       if (parsed && parsed.pcm.length > 2) {
-        instrConfigs.push(createSamplerInstrument(
+        const cfg = createSamplerInstrument(
           id, instr.name || '',
           parsed.pcm, sonixSampledVolume64(companion.instr), parsed.sampleRate, parsed.loopStart, parsed.loopEnd,
-        ));
+        );
+        const sonixSampled = readSonixSampledParams(companion.instr);
+        if (sonixSampled) cfg.parameters = { ...(cfg.parameters as Record<string, unknown> | undefined), sonixSampled };
+        instrConfigs.push(cfg);
         continue;
       }
     }

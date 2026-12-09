@@ -12,7 +12,7 @@ import { join } from 'path';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { WASM_ENGINES } from '@engine/replayer/wasmEngineRegistry';
 import { withStoreEdits } from '@engine/sonix/SonixEngine';
-import { parseSonixSampleFile, sonixSampledVolume64 } from '@lib/import/formats/IffSmusParser';
+import { parseSonixSampleFile, sonixSampledVolume64, readSonixSampledParams } from '@lib/import/formats/IffSmusParser';
 import { createSamplerInstrument } from '@lib/import/formats/AmigaUtils';
 
 const SS = 'public/data/songs/iff-smus/Ken Holland/Instruments/Saxophone.ss';
@@ -55,5 +55,23 @@ describe('Sonix sample edit reaches the WASM load', () => {
     expect(Array.from(load(sonixSampledVolume64(instr)))).toEqual(Array.from(instr));
     const half = load(32); // -6 dB
     expect([half[0x68], half[0x69], sonixSampledVolume64(half)]).toEqual([0, 128, (128 * 64) / 255]);
+  });
+
+  it('envelope and base period edits are written into the SampledSound .instr, unedited values keep its bytes', () => {
+    const instr = new Uint8Array(readFileSync(join(process.cwd(), SS.replace(/\.ss$/, '.instr'))));
+    const sc = [{ path: 'sonix/Instruments/Saxophone.instr', data: instr.slice().buffer as ArrayBuffer }];
+    const orig = readSonixSampledParams(instr)!;
+    expect(orig.egLevels).toHaveLength(4);
+    const load = (sonixSampled: typeof orig) => {
+      const inst = createSamplerInstrument(1, 'Saxophone', parsed.pcm, sonixSampledVolume64(instr), parsed.sampleRate, parsed.loopStart, parsed.loopEnd);
+      inst.parameters = { ...inst.parameters, sonixSampled };
+      return new Uint8Array(engineSidecars({ sonixSidecarFiles: sc, instruments: [inst] })[0].data);
+    };
+    expect(Array.from(load(orig))).toEqual(Array.from(instr));
+    const edited = { basePeriod: 300, egLevels: [255, 200, 100, 0], egRates: [0x10, 0x20, 0x30, 0x40] };
+    const out = load(edited);
+    expect(readSonixSampledParams(out)).toEqual(edited);
+    expect(out[0x23]).toBe(instr[0x23]); // period fraction byte kept
+    expect(Array.from(out.slice(0x7A))).toEqual(Array.from(instr.slice(0x7A)));
   });
 });

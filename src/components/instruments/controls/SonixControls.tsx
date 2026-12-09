@@ -37,6 +37,7 @@ import {
   SONIX_PARAM_META,
 } from '@/engine/sonix/sonixInstrument';
 import type { SonixSynthParams } from '@/engine/sonix/SonixEngine';
+import type { SonixSampledParams } from '@lib/import/formats/IffSmusParser';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -160,6 +161,113 @@ const Panel: React.FC<{
 );
 
 // ─── SonixControls ─────────────────────────────────────────────────────────────
+
+type EgBank = 'egLevels' | 'egRates';
+
+/** The 4-stage Sonix envelope (levels 0-255, encoded rates); shared by Synthesis and SampledSound voices, which the engine runs identically. */
+const SonixEnvelopeKnobs: React.FC<{
+  levels: number[];
+  rates: number[];
+  color: string;
+  onChange: (bank: EgBank, slot: number, value: number) => void;
+}> = ({ levels, rates, color, onChange }) => (
+  <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-1">
+      <span className="text-[10px] font-mono text-text-secondary">Levels</span>
+      <div className="flex gap-3 flex-wrap items-center">
+        {([0, 1, 2, 3] as const).map((i) => (
+          <Knob
+            key={`egLevel-${i}`}
+            value={levels[i] ?? 0}
+            min={0}
+            max={255}
+            step={1}
+            onChange={(v: number) => onChange('egLevels', i, v)}
+            color={color}
+            label={`Level ${i + 1}`}
+            formatValue={(v: number) => String(Math.round(v))}
+          />
+        ))}
+      </div>
+    </div>
+    <div className="flex flex-col gap-1">
+      <span className="text-[10px] font-mono text-text-secondary">Rates</span>
+      <div className="flex gap-3 flex-wrap items-center">
+        {([0, 1, 2, 3] as const).map((i) => (
+          <Knob
+            key={`egRate-${i}`}
+            value={rates[i] ?? 0}
+            min={0}
+            max={255}
+            step={1}
+            onChange={(v: number) => onChange('egRates', i, v)}
+            color={color}
+            label={`Rate ${i + 1}`}
+            formatValue={(v: number) => String(decodeRateStep(Math.round(v)))}
+          />
+        ))}
+      </div>
+    </div>
+  </div>
+);
+
+/**
+ * Aegis Sonix SampledSound voice: the `.instr` fields the engine reads besides PCM and volume
+ * (base period, 4-stage envelope). Shown under the sample editor for Sonix sampled instruments;
+ * edits land in `parameters.sonixSampled`, which applyStoreEditsToSonixSidecars writes into the
+ * `.instr` for the load / live 'engine-swap' path. Same configRef pattern as SonixControls.
+ */
+export const SonixSampledControls: React.FC<{
+  instrument: InstrumentConfig;
+  onChange: (updates: Partial<InstrumentConfig>) => void;
+}> = ({ instrument, onChange }) => {
+  const { accent, knob } = useInstrumentColors('#33cc99', { knob: '#66ddbb', dim: '#002419' });
+  const sampled = (instrument.parameters as { sonixSampled?: SonixSampledParams } | undefined)?.sonixSampled;
+  const instRef = useRef(instrument);
+  useEffect(() => { instRef.current = instrument; }, [instrument]);
+
+  const commit = useCallback((patch: Partial<SonixSampledParams>) => {
+    const cur = instRef.current;
+    const params = cur.parameters as Record<string, unknown> | undefined;
+    const prev = params?.sonixSampled as SonixSampledParams | undefined;
+    if (!prev) return;
+    const next = { ...prev, ...patch };
+    const parameters = { ...params, sonixSampled: next };
+    instRef.current = { ...cur, parameters };
+    onChange({ parameters });
+  }, [onChange]);
+
+  const handleEg = useCallback((bank: EgBank, slot: number, value: number) => {
+    const prev = (instRef.current.parameters as { sonixSampled?: SonixSampledParams } | undefined)?.sonixSampled;
+    if (!prev) return;
+    const arr = prev[bank].slice();
+    arr[slot] = Math.round(value);
+    commit({ [bank]: arr });
+  }, [commit]);
+
+  if (!sampled) return null;
+  return (
+    <div className="flex flex-col gap-2 p-2">
+      <Panel label="Sonix Sampled Sound" accent={accent}>
+        <div className="flex gap-3 flex-wrap items-center">
+          <Knob
+            value={sampled.basePeriod}
+            min={100}
+            max={1200}
+            step={1}
+            onChange={(v: number) => commit({ basePeriod: Math.round(v) })}
+            color={knob}
+            label="Base Period"
+            formatValue={(v: number) => String(Math.round(v))}
+          />
+        </div>
+      </Panel>
+      <Panel label="Envelope Generator" accent={accent}>
+        <SonixEnvelopeKnobs levels={sampled.egLevels} rates={sampled.egRates} color={knob} onChange={handleEg} />
+      </Panel>
+    </div>
+  );
+};
 
 interface SonixControlsProps {
   instrument: InstrumentConfig;
@@ -538,49 +646,12 @@ export const SonixControls: React.FC<SonixControlsProps> = ({ instrument }) => {
 
       {/* ── Envelope Generator ────────────────────────────────────────────── */}
       <Panel label="Envelope Generator" accent={accent}>
-        <div className="flex flex-col gap-2">
-          {/* Levels row */}
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-mono text-text-secondary">Levels</span>
-            <div className="flex gap-3 flex-wrap items-center">
-              {([0, 1, 2, 3] as const).map((i) => (
-                <Knob
-                  key={`egLevel-${i}`}
-                  value={params.egLevels[i] ?? 0}
-                  min={0}
-                  max={255}
-                  step={1}
-                  onChange={(v: number) => handleEgChange('egLevels', i, v)}
-                  color={knob}
-                  label={`Level ${i + 1}`}
-                  formatValue={(v: number) => String(Math.round(v))}
-                />
-              ))}
-            </div>
-          </div>
-          {/* Rates row */}
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] font-mono text-text-secondary">Rates</span>
-            <div className="flex gap-3 flex-wrap items-center">
-              {([0, 1, 2, 3] as const).map((i) => {
-                const raw = params.egRates[i] ?? 0;
-                return (
-                  <Knob
-                    key={`egRate-${i}`}
-                    value={raw}
-                    min={0}
-                    max={255}
-                    step={1}
-                    onChange={(v: number) => handleEgChange('egRates', i, v)}
-                    color={knob}
-                    label={`Rate ${i + 1}`}
-                    formatValue={(v: number) => String(decodeRateStep(Math.round(v)))}
-                  />
-                );
-              })}
-            </div>
-          </div>
-        </div>
+        <SonixEnvelopeKnobs
+          levels={params.egLevels}
+          rates={params.egRates}
+          color={knob}
+          onChange={handleEgChange}
+        />
       </Panel>
     </div>
   );

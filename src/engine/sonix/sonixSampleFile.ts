@@ -11,6 +11,7 @@
 import type { InstrumentConfig } from '@typedefs/instrument';
 import {
   isSonixSynthInstr, isSonixSampledInstr, parseSonixSampleFile, SONIX_SAMPLED_VOLUME_OFFSET,
+  SONIX_SAMPLED_PERIOD_OFFSET, SONIX_SAMPLED_EG_LEVEL_OFFSET, SONIX_SAMPLED_EG_RATE_OFFSET, type SonixSampledParams,
 } from '@lib/import/formats/IffSmusParser';
 import { readSonixSynthParams, serializeSonixSynthInstr } from '@engine/sonix/sonixInstrument';
 import { samplePcm8 } from '@lib/export/chipRamSamplePatch';
@@ -81,10 +82,29 @@ function editedSampleFile(orig: Uint8Array, inst: InstrumentConfig): Uint8Array 
  */
 function editedSampledInstr(orig: Uint8Array, inst: InstrumentConfig): Uint8Array {
   const v = Math.max(0, Math.min(255, Math.round(255 * Math.pow(10, (inst.volume ?? 0) / 20))));
-  const at = SONIX_SAMPLED_VOLUME_OFFSET;
-  if (((orig[at] << 8) | orig[at + 1]) === v) return orig;
-  const out = orig.slice();
-  out[at] = v >> 8; out[at + 1] = v & 0xFF;
+  const writes: Array<[number, number]> = [[SONIX_SAMPLED_VOLUME_OFFSET, v]];
+  const sampled = (inst.parameters as { sonixSampled?: SonixSampledParams } | undefined)?.sonixSampled;
+  if (sampled) {
+    for (let j = 0; j < 4; j++) {
+      writes.push([SONIX_SAMPLED_EG_LEVEL_OFFSET + 2 * j, sampled.egLevels[j]]);
+      writes.push([SONIX_SAMPLED_EG_RATE_OFFSET + 2 * j, sampled.egRates[j]]);
+    }
+  }
+  let out = orig;
+  const put = (at: number, bytes: number[]) => {
+    if (bytes.every((b, k) => orig[at + k] === b)) return;
+    if (out === orig) out = orig.slice();
+    bytes.forEach((b, k) => { out[at + k] = b; });
+  };
+  for (const [at, raw] of writes) {
+    const val = Math.max(0, Math.min(0xFFFF, Math.round(raw ?? 0)));
+    put(at, [val >> 8, val & 0xFF]);
+  }
+  // Period is q24.8 at 0x20: write the integer part, keep the original fraction byte.
+  if (sampled) {
+    const p = Math.max(0, Math.min(0xFFFFFF, Math.round(sampled.basePeriod)));
+    put(SONIX_SAMPLED_PERIOD_OFFSET, [(p >> 16) & 0xFF, (p >> 8) & 0xFF, p & 0xFF]);
+  }
   return out;
 }
 
