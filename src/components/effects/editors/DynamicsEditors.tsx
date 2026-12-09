@@ -47,8 +47,8 @@ export const NoiseGateEditor: React.FC<VisualEffectEditorProps> = ({ effect, onU
         <div className="flex justify-around items-end flex-wrap gap-y-4">
           <Knob value={threshold} min={-80} max={0} onChange={(v) => onUpdateParameter('threshold', v)}
             label="Threshold" color={DYN_PRIMARY} formatValue={(v) => `${v.toFixed(0)} dB`} />
-          <Knob value={range} min={-80} max={0} onChange={(v) => onUpdateParameter('range', v)}
-            label="Range" color={DYN_PRIMARY} formatValue={(v) => `${v.toFixed(0)} dB`} />
+          <Knob value={range} min={0} max={100} onChange={(v) => onUpdateParameter('range', v)}
+            label="Range" color={DYN_PRIMARY} formatValue={(v) => `${v.toFixed(0)}%`} />
         </div>
       </Section>
       <Section>

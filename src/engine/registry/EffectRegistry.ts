@@ -8,6 +8,7 @@
 
 import type { EffectDescriptor } from './EffectDescriptor';
 import type { EffectPreset } from '@typedefs/instrument';
+import { EXTRA_EFFECT_PRESETS } from './effects/extraEffectPresets';
 
 export class EffectRegistry {
   private static descriptors = new Map<string, EffectDescriptor>();
@@ -20,7 +21,12 @@ export class EffectRegistry {
   static register(desc: EffectDescriptor | EffectDescriptor[]): void {
     const descriptors = Array.isArray(desc) ? desc : [desc];
     for (const d of descriptors) {
-      this.descriptors.set(d.id, d);
+      const extra = EXTRA_EFFECT_PRESETS[d.id];
+      if (!extra) { this.descriptors.set(d.id, d); continue; }
+      // Append the shared preset bank; skip names already present so re-registration stays idempotent.
+      const own = d.presets ?? [];
+      const names = new Set(own.map((pr) => pr.name));
+      this.descriptors.set(d.id, { ...d, presets: [...own, ...extra.filter((pr) => !names.has(pr.name))] });
     }
   }
 

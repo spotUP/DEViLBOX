@@ -150,7 +150,7 @@ const tonejs: EffectDescriptor[] = [
     },
     getDefaultParameters: () => ({ cutoff: 20, resonance: 30, gain: 1 }),
     presets: [
-      { name: 'Deep Bass', params: { cutoff: 10, resonance: 60, gain: 1.5 } },
+      { name: 'Deep Bass', params: { cutoff: 20, resonance: 60, gain: 1.5 } },
       { name: 'Reggae', params: { cutoff: 35, resonance: 45, gain: 1.2 } },
       { name: 'Clean', params: { cutoff: 50, resonance: 15, gain: 0.8 } },
     ],
@@ -170,7 +170,7 @@ const tonejs: EffectDescriptor[] = [
     presets: [
       { name: 'Small Room', params: { decay: 1.5, preDelay: 0.01 } },
       { name: 'Large Hall', params: { decay: 5.0, preDelay: 0.1 } },
-      { name: 'Cathedral', params: { decay: 12.0, preDelay: 0.3 } },
+      { name: 'Cathedral', params: { decay: 10.0, preDelay: 0.3 } },
       { name: 'Plate', params: { decay: 2.5, preDelay: 0.005 } },
       { name: 'Dub Plate Room', params: { decay: 3.5, preDelay: 0.04 } },
       { name: 'Sound System Hall', params: { decay: 7.0, preDelay: 0.08 } },
@@ -354,7 +354,7 @@ const tonejs: EffectDescriptor[] = [
     getDefaultParameters: () => ({ frequency: 0.5, octaves: 3, baseFrequency: 1000, Q: 10 }),
     presets: [
       { name: 'Slow Sweep', params: { frequency: 0.2, octaves: 4, baseFrequency: 800, Q: 8 } },
-      { name: 'Jet', params: { frequency: 1.5, octaves: 5, baseFrequency: 1200, Q: 15 } },
+      { name: 'Jet', params: { frequency: 1.5, octaves: 5, baseFrequency: 1000, Q: 15 } },
       { name: 'Subtle', params: { frequency: 0.3, octaves: 1.5, baseFrequency: 1000, Q: 5 } },
     ],
   },
@@ -534,7 +534,7 @@ const tonejs: EffectDescriptor[] = [
         // Research: -6 dB @ 700 Hz (Q 1.4) — the Scientist "hollow dub" signature.
         // Extreme mid-cut so vocals + horns pop through the echo tail.
         low: 1, mid: -8, high: 2,
-        lowFrequency: 200, highFrequency: 700,
+        lowFrequency: 200, highFrequency: 1000,
       }},
     ],
   },
@@ -634,11 +634,11 @@ const tonejs: EffectDescriptor[] = [
     },
     getDefaultParameters: () => ({ time: 375, feedback: 55, taps: 2, filterType: 'lowpass', filterFreq: 2500, filterQ: 1.5, modRate: 30, modDepth: 15, stereoSpread: 50, diffusion: 20 }),
     presets: [
-      { name: 'Ethereal', params: { time: 500, feedback: 70, taps: 4, filterType: 'lowpass', filterFreq: 2000, filterQ: 2, modRate: 20, modDepth: 25, stereoSpread: 80, diffusion: 40 } },
+      { name: 'Ethereal', params: { time: 500, feedback: 70, taps: 3, filterType: 'lowpass', filterFreq: 2000, filterQ: 2, modRate: 20, modDepth: 25, stereoSpread: 80, diffusion: 40 } },
       { name: 'Subtle Space', params: { time: 250, feedback: 35, taps: 2, filterType: 'lowpass', filterFreq: 3500, filterQ: 1, modRate: 15, modDepth: 8, stereoSpread: 40, diffusion: 15 } },
-      { name: 'Infinite', params: { time: 600, feedback: 85, taps: 4, filterType: 'lowpass', filterFreq: 1800, filterQ: 2.5, modRate: 40, modDepth: 30, stereoSpread: 90, diffusion: 50 } },
+      { name: 'Infinite', params: { time: 600, feedback: 85, taps: 3, filterType: 'lowpass', filterFreq: 1800, filterQ: 2.5, modRate: 40, modDepth: 30, stereoSpread: 90, diffusion: 50 } },
       { name: 'Midnight Dub', params: { time: 500, feedback: 72, taps: 3, filterType: 'lowpass', filterFreq: 2200, filterQ: 1.8, modRate: 12, modDepth: 18, stereoSpread: 70, diffusion: 35 } },
-      { name: 'Dub Atmosphere', params: { time: 666, feedback: 68, taps: 4, filterType: 'lowpass', filterFreq: 1600, filterQ: 2.2, modRate: 25, modDepth: 22, stereoSpread: 85, diffusion: 45 } },
+      { name: 'Dub Atmosphere', params: { time: 666, feedback: 68, taps: 3, filterType: 'lowpass', filterFreq: 1600, filterQ: 2.2, modRate: 25, modDepth: 22, stereoSpread: 85, diffusion: 45 } },
     ],
   },
 ];

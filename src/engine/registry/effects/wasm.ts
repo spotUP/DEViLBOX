@@ -32,9 +32,9 @@ const wasmEffects: EffectDescriptor[] = [
     getDefaultParameters: () => ({ cutoff: 1000, resonance: 10, drive: 1.0, model: 0, filterMode: 0 }),
     presets: [
       { name: 'Fat Bass', params: { cutoff: 300, resonance: 60, drive: 3 } },
-      { name: 'Acid Squelch', params: { cutoff: 800, resonance: 90, drive: 5 } },
+      { name: 'Acid Squelch', params: { cutoff: 800, resonance: 90, drive: 3.5 } },
       { name: 'Dark Pad', params: { cutoff: 500, resonance: 30, drive: 1 } },
-      { name: 'Screaming', params: { cutoff: 2000, resonance: 95, drive: 7 } },
+      { name: 'Screaming', params: { cutoff: 2000, resonance: 95, drive: 4 } },
     ],
   },
   {
