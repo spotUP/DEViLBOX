@@ -40,7 +40,7 @@ function perfNotes(pairs: [number, number][]) {
   };
 }
 
-/** A performance list of the given waveform numbers. 3 is noise. */
+/** A performance list of the given waveform numbers. 4 is noise, 0 keeps the previous one. */
 function perf(waveforms: number[]) {
   return {
     performanceList: {
@@ -62,18 +62,21 @@ describe('Hively parameter evidence', () => {
   });
 
   it('measures noise content from the performance list', () => {
-    const allNoise = extractSynthTimbre(hively({ hively: perf([3, 3, 3, 3]) }))!;
+    const allNoise = extractSynthTimbre(hively({ hively: perf([4, 4, 4, 4]) }))!;
     expect(allNoise.noisiness).toBe(1);
-    const halfNoise = extractSynthTimbre(hively({ hively: perf([3, 0, 3, 0]) }))!;
+    const halfNoise = extractSynthTimbre(hively({ hively: perf([4, 1, 4, 1]) }))!;
     expect(halfNoise.noisiness).toBe(0.5);
     const noNoise = extractSynthTimbre(hively({ hively: perf([0, 1, 2, 0]) }))!;
     expect(noNoise.noisiness).toBe(0);
   });
 
-  it('treats the filtered waveform variants as the same waveforms', () => {
-    // +4 is the same wave through the filter, so 7 is filtered noise.
-    const t = extractSynthTimbre(hively({ hively: perf([7, 7]) }))!;
-    expect(t.noisiness).toBe(1);
+  it('reads waveform numbers the way the replayer does', () => {
+    // vc_Waveform = ple_Waveform - 1 (hvl_replay.c): 3 is square, 4 is noise,
+    // and 0 holds the previous waveform. aces_high's square arpeggios were
+    // called drums and its noise snare a bass under the old off-by-one.
+    expect(extractSynthTimbre(hively({ hively: perf([3, 3]) }))!.noisiness).toBe(0);
+    expect(extractSynthTimbre(hively({ hively: perf([4, 0, 0, 3]) }))!.noisiness).toBe(0.75);
+    expect(extractSynthTimbre(hively({ hively: perf([0, 4]) }))!.noisiness).toBe(1);
   });
 
   it('calls a 60 ms sound percussive even when its sustain level is high', () => {
@@ -84,7 +87,7 @@ describe('Hively parameter evidence', () => {
     const t = extractSynthTimbre(hively({
       hively: {
         envelope: { aFrames: 1, aVolume: 60, dFrames: 1, dVolume: 60, sFrames: 1, rFrames: 1, rVolume: 0 },
-        ...perf([3, 3]),
+        ...perf([4, 4]),
       },
     }))!;
     expect(t.attackMs + t.decayMs + t.releaseMs).toBe(60);
@@ -110,7 +113,7 @@ describe('what the parameters settle on their own', () => {
     const t = extractSynthTimbre(hively({
       hively: {
         envelope: { aFrames: 1, aVolume: 60, dFrames: 1, dVolume: 60, sFrames: 1, rFrames: 1, rVolume: 0 },
-        ...perf([3, 3]),
+        ...perf([4, 4]),
       },
     }))!;
     const c = classifyBySynthParams(t);
@@ -124,13 +127,13 @@ describe('what the parameters settle on their own', () => {
     const bright = classifyBySynthParams(extractSynthTimbre(hively({
       hively: {
         envelope: { aFrames: 1, aVolume: 60, dFrames: 1, dVolume: 60, sFrames: 1, rFrames: 1, rVolume: 0 },
-        ...perf([3, 3]),
+        ...perf([4, 4]),
       },
     }))!);
     const darker = classifyBySynthParams(extractSynthTimbre(hively({
       hively: {
         envelope: { aFrames: 1, aVolume: 60, dFrames: 1, dVolume: 60, sFrames: 1, rFrames: 1, rVolume: 0 },
-        ...perf([3, 0]),
+        ...perf([4, 1]),
       },
     }))!);
     expect(bright.subrole).toBe('hat');
@@ -206,7 +209,7 @@ describe('pitch drop — how a chip kick is actually built', () => {
     const t = extractSynthTimbre(hively({
       hively: {
         envelope: { aFrames: 1, aVolume: 60, dFrames: 3, dVolume: 20, sFrames: 1, rFrames: 3, rVolume: 0 },
-        ...perfNotes([[49, 0], [22, 3], [10, 0]]),
+        ...perfNotes([[49, 1], [22, 4], [10, 1]]),
       },
     }))!;
     const c = classifyBySynthParams(t);
@@ -221,7 +224,7 @@ describe('pitch drop — how a chip kick is actually built', () => {
     const t = extractSynthTimbre(hively({
       hively: {
         envelope: { aFrames: 1, aVolume: 60, dFrames: 1, dVolume: 60, sFrames: 1, rFrames: 2, rVolume: 0 },
-        ...perfNotes([[58, 3], [30, 3], [3, 0]]),
+        ...perfNotes([[58, 4], [30, 4], [3, 1]]),
       },
     }))!;
     expect(classifyBySynthParams(t).subrole).toBe('kick');
@@ -233,7 +236,7 @@ describe('pitch drop — how a chip kick is actually built', () => {
     const t = extractSynthTimbre(hively({
       hively: {
         envelope: { aFrames: 1, aVolume: 60, dFrames: 3, dVolume: 20, sFrames: 1, rFrames: 3, rVolume: 0 },
-        ...perfNotes([[15, 3], [3, 2], [6, 2], [10, 2]]),
+        ...perfNotes([[15, 4], [3, 3], [6, 3], [10, 3]]),
       },
     }))!;
     expect(t.pitchDropSemitones).toBe(12);
@@ -283,7 +286,7 @@ describe('reaching classifyInstrument', () => {
     const inst = hively({
       hively: {
         envelope: { aFrames: 1, aVolume: 60, dFrames: 1, dVolume: 60, sFrames: 1, rFrames: 1, rVolume: 0 },
-        ...perf([3, 3]),
+        ...perf([4, 4]),
       },
     });
     (inst as { name: string }).name = 'for Revision 2017';
@@ -297,7 +300,7 @@ describe('reaching classifyInstrument', () => {
     const inst = hively({
       hively: {
         envelope: { aFrames: 1, aVolume: 60, dFrames: 1, dVolume: 60, sFrames: 1, rFrames: 1, rVolume: 0 },
-        ...perf([3, 3]),
+        ...perf([4, 4]),
       },
     });
     (inst as unknown as { drumMachine: unknown }).drumMachine = { drumType: 'kick' };

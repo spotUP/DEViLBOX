@@ -60,12 +60,18 @@ export interface SynthTimbreEvidence {
 }
 
 /**
- * Waveform numbers as HivelyPerfEntryConfig defines them: 0=triangle,
- * 1=sawtooth, 2=square, 3=noise, +4 for the filtered variants. Brightness is
- * ordinal, not measured — a square is brighter than a triangle, and noise is
- * broadband.
+ * Performance-list waveform numbers as the replayer reads them: 0 keeps the
+ * previous waveform, 1=triangle, 2=sawtooth, 3=square, 4=noise
+ * (`vc_Waveform = ple_Waveform - 1`, hvl_replay.c:1532; noise is `4-1` at
+ * :1690). Indexed by `ple_Waveform - 1`. Brightness is ordinal, not measured —
+ * a square is brighter than a triangle, and noise is broadband.
+ *
+ * Reading 3 as noise (the old table) called square arpeggios drums and missed
+ * the noise heads of AHX drum instruments: aces_high.ahx channel 1 carries the
+ * snare (inst 6, noise on every other frame) and came back bass and lead.
  */
 const WAVEFORM_BRIGHTNESS = [0.2, 0.6, 0.75, 1.0];
+const HIVELY_NOISE = 4;
 
 /**
  * How far a sound must fall to read as a drum rather than a melodic gesture.
@@ -136,11 +142,15 @@ function fromHively(inst: InstrumentConfig): SynthTimbreEvidence | null {
   let noise = 0;
   let brightnessSum = 0;
   let counted = 0;
+  // Each entry is one frame. Waveform 0 holds the previous one; frames before
+  // the first set waveform are left out.
+  let current = 0;
   for (const e of entries) {
-    // The +4 variants are the same waveforms through the filter.
-    const w = (e?.waveform ?? 0) % 4;
-    brightnessSum += WAVEFORM_BRIGHTNESS[w] ?? 0.5;
-    if (w === 3) noise++;
+    const w = e?.waveform ?? 0;
+    if (w !== 0) current = w;
+    if (current === 0) continue;
+    brightnessSum += WAVEFORM_BRIGHTNESS[current - 1] ?? 0.5;
+    if (current === HIVELY_NOISE) noise++;
     counted++;
   }
   const noisiness = counted > 0 ? noise / counted : 0;

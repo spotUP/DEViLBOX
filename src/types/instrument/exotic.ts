@@ -31,7 +31,7 @@ export interface HivelyEnvelopeConfig {
 
 export interface HivelyPerfEntryConfig {
   note: number;
-  waveform: number;        // 0=triangle, 1=sawtooth, 2=square, 3=noise (+4 for filtered variants)
+  waveform: number;        // 0=keep previous, 1=triangle, 2=sawtooth, 3=square, 4=noise (vc_Waveform = waveform - 1)
   fixed: boolean;
   fx: [number, number];
   fxParam: [number, number];

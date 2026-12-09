@@ -582,7 +582,14 @@ function timbreEvidence(inst: InstrumentConfig, sound: ReturnType<typeof timbreO
   if (timbre) {
     const v = classifyBySynthParams(timbre);
     const r = roleFromLegacy(v.role);
-    if (r && v.confidence >= 0.5) {
+    if (r === 'drums' && v.confidence >= 0.8) {
+      // Owner decision 2026-12-09: a synth set to play noise (or a swept
+      // kick) on a short envelope is a drum, whatever pitches it is played
+      // at. aces_high.ahx ch1 plays its noise snare at 18 pitches and its
+      // kick at 16; the pitch-count vote made the drum channel a lead.
+      ev.push({ source: 'explicit', scores: { drums: v.confidence }, note: `synth parameters: ${v.subrole ?? 'perc'}` });
+      hints.drumPart ??= drumPartOf(v.subrole);
+    } else if (r && v.confidence >= 0.5) {
       ev.push({ source: 'synth', scores: { [r]: v.confidence * 0.7 }, note: 'synth parameters' });
       if (r === 'drums') hints.drumPart ??= drumPartOf(v.subrole);
     }
