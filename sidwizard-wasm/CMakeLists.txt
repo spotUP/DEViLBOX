@@ -28,7 +28,7 @@ set_target_properties(SIDWizard PROPERTIES
 target_link_options(SIDWizard PRIVATE
     "-sMODULARIZE=1"
     "-sEXPORT_NAME=createSIDWizard"
-    "-sEXPORTED_FUNCTIONS=['_swm_to_sid','_swm_result_ptr','_malloc','_free']"
+    "-sEXPORTED_FUNCTIONS=['_swm_to_sid','_swm_result_ptr','_swm_decode','_swm_set_cell','_swm_encode','_malloc','_free']"
     "-sEXPORTED_RUNTIME_METHODS=['HEAPU8']"
     "-sALLOW_MEMORY_GROWTH=1"
     "-sENVIRONMENT=web,worker"
