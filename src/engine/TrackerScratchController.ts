@@ -621,6 +621,7 @@ export class TrackerScratchController {
     this.scratchPatternLength = (patterns && patterns[this.scratchStartPattern]?.length) || 64;
 
     // Smooth scrolling during a scratch is a transient override (effectiveSmoothScrolling), never a write to the saved preference
+    this.smoothReleaseToken++;
     useUIStore.getState().setScratchActive(true);
 
     // Sync physics to platter mass setting
@@ -733,7 +734,37 @@ export class TrackerScratchController {
     // Reset physics to normal state
     this.physics.reset();
 
-    useUIStore.getState().setScratchActive(false);
+    this.releaseSmoothScrollAtRowLine(replayer);
+  }
+
+  /** Bumped per scratch start, so a pending release never ends the override of a later scratch. */
+  private smoothReleaseToken = 0;
+
+  /**
+   * With Smooth Scrolling off, dropping the scratch override mid-row snapped the view to the whole
+   * row: a visible jump at settle. Keep the override until the heard song crosses its next row line.
+   */
+  private releaseSmoothScrollAtRowLine(replayer: TrackerReplayer): void {
+    const token = ++this.smoothReleaseToken;
+    const ctx = Tone.getContext().rawContext as AudioContext;
+    // The row the view shows: a WASM engine's own row when one plays; peek, the canvas owns the display ring.
+    const heardRow = (): number | undefined => {
+      const wasm = useWasmPositionStore.getState();
+      return wasm.active ? wasm.row : replayer.getStateAtTime(heardContextTime(ctx), true)?.row;
+    };
+    const startRow = heardRow();
+    const deadline = performance.now() + 2000;
+    const check = (): void => {
+      if (token !== this.smoothReleaseToken || this._isActive) return;
+      const row = heardRow();
+      if (startRow === undefined || row !== startRow || !useTransportStore.getState().isPlaying
+        || performance.now() > deadline) {
+        useUIStore.getState().setScratchActive(false);
+        return;
+      }
+      requestAnimationFrame(check);
+    };
+    check();
   }
 
   /**

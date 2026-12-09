@@ -53,6 +53,7 @@ import { haptics } from '@/utils/haptics';
 import { getTrackerReplayer } from '@engine/TrackerReplayer';
 import { getTrackerScratchController } from '@engine/TrackerScratchController';
 import { getFormatPlaybackState, getClockPosition } from '@engine/FormatPlaybackState';
+import { createRowProgressClock } from '@engine/rowProgressClock';
 import * as Tone from 'tone';
 import { heardContextTime } from '@engine/audioLatency';
 import { useSettingsStore } from '@stores/useSettingsStore';
@@ -250,6 +251,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
    * and `currentPattern` pinned at 0 while `currentRow` advanced normally.
    */
   const wasmPatternRef      = useRef<number | null>(null);
+  // A WASM engine reports whole rows; this measures their length for Smooth Scrolling.
+  const wasmRowClockRef     = useRef(createRowProgressClock());
   const formatCurrentRowRef = useRef(formatCurrentRow ?? 0);
   const formatIsPlayingRef  = useRef(formatIsPlaying ?? false);
   const formatRowsArePositionsRef = useRef(formatRowsArePositions);
@@ -2885,8 +2888,11 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         currentRow = scratchState.row;
         activePatternIdx = scratchState.pattern;
         smoothOffset = scratchState.smoothOffset;
+        wasmRowClockRef.current.hold(scratchState.row, scratchState.smoothOffset / rowHeightRef.current, performance.now());
       } else if (wasmPos.active) {
         currentRow = wasmPos.row;
+        const progress = wasmRowClockRef.current.update(wasmPos.row, performance.now());
+        if (getEffectiveSmoothScrolling()) smoothOffset = progress * rowHeightRef.current;
         // Row and pattern come from the SAME clock — see wasmPatternHold.ts.
         const resolved = resolveWasmPattern({
           songPos: wasmPos.songPos,
