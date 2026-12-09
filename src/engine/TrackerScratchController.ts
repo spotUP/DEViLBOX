@@ -38,6 +38,22 @@ import { TurntablePhysics } from './turntable/TurntablePhysics';
 import { globalSingleton } from '@/utils/globalSingleton';
 
 /** The tape read head is back at the needle moving forward at a speed the live song can carry. */
+/**
+ * Whether a scroll event during an active scratch is an inertia tail to swallow.
+ * After IDLE_TIMEOUT_MS without a significant event the motor brings the record
+ * back to tempo, and the trackpad's decaying tail must not disturb it. A
+ * significant delta after that gap is a new gesture: an inertia stream is
+ * continuous, so it cannot come back above the threshold after going quiet.
+ * Swallowing every event made the scratch dead for as long as the mode stayed
+ * active - seconds while the tape plays back up to the needle after a backward
+ * scratch ("it still gets stuck so nothing happens when i try to scratch",
+ * owner 2026-12-09; measured: a scroll 400 ms after a backspin moved nothing
+ * for 3 s).
+ */
+export function scratchScrollIsInertiaTail(idleMs: number, absDelta: number): boolean {
+  return idleMs > IDLE_TIMEOUT_MS && absDelta < SCROLL_SIGNIFICANT_THRESHOLD;
+}
+
 export function scratchTapeReachedNeedle(tapeRows: number, rate: number): boolean {
   return tapeRows >= 0 && rate >= LIVE_MIN_RATE;
 }
@@ -246,10 +262,10 @@ export class TrackerScratchController {
     }
 
     // When active and the idle timer has expired (no significant input for 300ms),
-    // consume the event but DON'T apply impulses. This lets the motor bring the
-    // rate back to 1.0 without interference from inertial scroll events —
-    // matching how the DJ vinyl view works after pointer release.
-    if (this._isActive && (timestamp - this.lastEventTime) > IDLE_TIMEOUT_MS) {
+    // consume inertia tails but DON'T apply impulses. This lets the motor bring the
+    // rate back to 1.0 without interference from inertial scroll events.
+    // A significant delta is a new gesture and goes through.
+    if (this._isActive && scratchScrollIsInertiaTail(timestamp - this.lastEventTime, absDelta)) {
       return true; // consume event, no impulse
     }
 
@@ -616,7 +632,11 @@ export class TrackerScratchController {
     // anchor left the display up to one row off the song when the scratch ended.
     this.scratchRowOffset = audioState && audioState.duration > 0
       ? Math.min(Math.max((heardTime - audioState.time) / audioState.duration, 0), 0.999) : 0;
-    this.tapeEngaged = true;
+    // With the tape ready the live song keeps playing until the record drops below
+    // LIVE_MIN_RATE; the physics loop engages the tape then. Engaging it on every
+    // enter parked the tape at the needle (no audio there) with the live gate
+    // closed: a 30-60 ms hole at the start of every forward nudge (measured 2026-12-09).
+    this.tapeEngaged = !this.scratchBufferReady;
     this.tapeRows = 0;
     const patterns = useTrackerStore.getState().patterns;
     this.scratchPatternLength = (patterns && patterns[this.scratchStartPattern]?.length) || 64;
@@ -655,8 +675,6 @@ export class TrackerScratchController {
         replayer.resumeNativeEnginesAfterScratch();
         replayer.setSuppressNotes(this._priorSuppressNotes);
       });
-    } else {
-      this.engageScratchAudio(replayer);
     }
 
     // Start the physics rAF loop

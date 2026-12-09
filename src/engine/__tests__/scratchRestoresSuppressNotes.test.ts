@@ -39,9 +39,10 @@ describe('scratch and note suppression', () => {
       };
       sc.scratchBufferReady = true;            // skip the audio buffer init
       sc.startPhysicsLoop = () => {};           // no rAF in the test
-      (sc as unknown as { engageScratchAudio: (r: ReturnType<typeof fakeReplayer>) => void }).engageScratchAudio = (r) => { r.setSuppressNotes(true); };
+      (sc as unknown as { engageScratchAudio: (r: ReturnType<typeof fakeReplayer>) => void }).engageScratchAudio = (r) => { r.setSuppressNotes(true); (sc as unknown as { tapeEngaged: boolean }).tapeEngaged = true; };
       const r = fakeReplayer(before);
       sc.enterScratchMode(r);
+      (sc as unknown as { engageScratchAudio: (r: ReturnType<typeof fakeReplayer>) => void }).engageScratchAudio(r); // the tape engages below live speed
       expect(r.isSuppressNotes).toBe(true);     // silent while scratching
       sc.exitScratchMode(r);
       expect(r.isSuppressNotes).toBe(before);

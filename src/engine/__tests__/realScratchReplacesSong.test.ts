@@ -33,7 +33,7 @@ vi.mock('../dj/DeckScratchBuffer', () => ({
     snapScratchRate() {}
   },
 }));
-import { TrackerScratchController, scratchTapeReachedNeedle } from '../TrackerScratchController';
+import { TrackerScratchController, scratchTapeReachedNeedle, scratchScrollIsInertiaTail } from '../TrackerScratchController';
 
 describe('real scratch: the tape replaces the song', () => {
   it('records at the song merge point and plays back after the live gate', async () => {
@@ -49,7 +49,7 @@ describe('real scratch: the tape replaces the song', () => {
     calls.length = 0;
     const sc = new TrackerScratchController() as unknown as {
       enterScratchMode(r: unknown): void; exitScratchMode(r: unknown): void;
-      scratchBufferReady: boolean; scratchBuffer: unknown; startPhysicsLoop(): void;
+      scratchBufferReady: boolean; scratchBuffer: unknown; startPhysicsLoop(): void; engageScratchAudio(r: unknown): void;
     };
     sc.scratchBufferReady = true;
     sc.scratchBuffer = { startScratch: () => calls.push('startScratch'), snapScratchRate() {} };
@@ -61,6 +61,8 @@ describe('real scratch: the tape replaces the song', () => {
       setTempoMultiplier: vi.fn(), setPitchMultiplier: vi.fn(), resyncSchedulerToNow: vi.fn(), seekTo: vi.fn(),
     };
     sc.enterScratchMode(r);
+    expect(calls).toEqual([]); // entering leaves the live song audible: no hole on a forward nudge
+    sc.engageScratchAudio(r);
     expect(calls).toEqual(['startScratch', 'gate:false']);
     sc.scratchBuffer = null;
     sc.exitScratchMode(r);
@@ -84,7 +86,7 @@ describe('a settled nudge or backspin glides into the song without a jump', () =
     const anchors: unknown[] = [];
     const sc = new TrackerScratchController() as unknown as {
       enterScratchMode(r: unknown): void; exitScratchMode(r: unknown): void; scratchRowOffset: number;
-      scratchBufferReady: boolean; scratchBuffer: unknown; startPhysicsLoop(): void;
+      scratchBufferReady: boolean; scratchBuffer: unknown; startPhysicsLoop(): void; engageScratchAudio(r: unknown): void;
     };
     sc.scratchBufferReady = true;
     sc.scratchBuffer = { startScratch: (_rate: number, anchor?: string) => anchors.push(anchor), snapScratchRate() {} };
@@ -96,6 +98,11 @@ describe('a settled nudge or backspin glides into the song without a jump', () =
       setTempoMultiplier: vi.fn(), setPitchMultiplier: vi.fn(), resyncSchedulerToNow: vi.fn(), seekTo: vi.fn(),
     };
     sc.enterScratchMode(r);
+    // Tape ready: the live song plays on until the record slows below the live range. Engaging the
+    // tape on every enter left a 30-60 ms hole at the start of each forward nudge (2026-12-09).
+    expect(anchors).toEqual([]);
+    expect(r.pauseNativeEnginesForScratch).not.toHaveBeenCalled();
+    sc.engageScratchAudio(r);
     expect(anchors).toEqual(['write']);
     // The record moved: the song still resumes where it paused, which is where the tape now is.
     sc.scratchRowOffset = -5.4;
@@ -109,5 +116,27 @@ describe('a settled nudge or backspin glides into the song without a jump', () =
     expect(scratchTapeReachedNeedle(-3.2, 1)).toBe(false); // backspin: tape still plays the past
     expect(scratchTapeReachedNeedle(0.01, 1.2)).toBe(true); // forward nudge reaches the needle
     expect(scratchTapeReachedNeedle(0.5, 0.05)).toBe(false); // nearly stopped: the tape holds
+  });
+});
+
+describe('scratch input is never swallowed while the mode stays active', () => {
+  it('lets a new gesture through after the idle gap and still swallows the inertia tail', () => {
+    // "it still gets stuck so nothing happens when i try to scratch" (owner, 2026-12-09): the mode
+    // stays active for seconds while the tape plays back up to the needle, and every scroll was dropped.
+    expect(scratchScrollIsInertiaTail(400, 40)).toBe(false); // new gesture after the gap
+    expect(scratchScrollIsInertiaTail(400, 1.5)).toBe(true); // decaying trackpad tail
+    expect(scratchScrollIsInertiaTail(100, 1.5)).toBe(false); // inside a gesture: everything counts
+  });
+});
+
+describe('the scratch tape records from the first play', () => {
+  it('starts the tape before any engine branch of play() returns', () => {
+    // The LibOpenMPT and WASM-sequencer branches return early; below them the tape never started,
+    // so the first scratch had no tape and later ones no history behind them.
+    const src = readFileSync(resolve(__dirname, '../TrackerReplayer.ts'), 'utf8');
+    const init = src.indexOf('getTrackerScratchController().initScratchBuffer()');
+    expect(init).toBeGreaterThan(src.indexOf("_playLog('AudioContext running')"));
+    expect(init).toBeLessThan(src.indexOf('ensureWASMSynthsReady(this.song.instruments)'));
+    expect(init).toBeLessThan(src.indexOf('Using libopenmpt for playback'));
   });
 });

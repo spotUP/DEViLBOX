@@ -2130,14 +2130,34 @@ export class TrackerReplayer {
     this.coordinator.stateRing.clear();
   }
 
+  /** LibOpenMPT was paused by the scratch and is owed a resume. */
+  private scratchPausedLibopenmpt = false;
+
   /** Pause all active WASM engines (for scratch mode) */
   pauseNativeEnginesForScratch(): void {
     pauseNativeEngines(this.routedNativeEngines);
+    // LibOpenMPT is not a routed native engine. Held only by tempo/pitch factor
+    // 0.001 it rendered on at a crawl, and after the hand-over the live song was
+    // low rumble until its stretched tick ran out (measured ~230 ms, 2026-12-09:
+    // the noise when a backward scratch settles). A real pause holds it at the needle.
+    if (this.useLibopenmptPlayback && !this.scratchPausedLibopenmpt) {
+      this.scratchPausedLibopenmpt = true;
+      void import('@engine/libopenmpt/LibopenmptEngine').then(({ LibopenmptEngine }) => {
+        if (this.scratchPausedLibopenmpt && LibopenmptEngine.hasInstance()) LibopenmptEngine.getInstance().pause();
+      }).catch(() => { /* engine not loadable here */ });
+    }
   }
 
   /** Resume all active WASM engines (after scratch mode) */
   resumeNativeEnginesAfterScratch(): void {
     resumeNativeEngines(this.routedNativeEngines, this._muted);
+    if (this.scratchPausedLibopenmpt) {
+      this.scratchPausedLibopenmpt = false;
+      const muted = this._muted;
+      void import('@engine/libopenmpt/LibopenmptEngine').then(({ LibopenmptEngine }) => {
+        if (!muted && !this.scratchPausedLibopenmpt && LibopenmptEngine.hasInstance()) LibopenmptEngine.getInstance().resume();
+      }).catch(() => { /* engine not loadable here */ });
+    }
   }
 
   /** Set per-deck synth detune in cents */
@@ -2702,6 +2722,18 @@ export class TrackerReplayer {
     }
     _playLog('AudioContext running');
 
+    // Eagerly initialize the scratch buffer so it starts capturing audio from
+    // the moment playback begins. Without this, the first scratch attempt would
+    // lazily init the buffer and immediately freeze it — resulting in silence
+    // because no audio has accumulated yet. Fire-and-forget (non-blocking).
+    // The init promise is returned so the catch also covers a failed worklet load.
+    // Here, before any engine branch: the LibOpenMPT and WASM-sequencer paths
+    // return early, and below them this never ran for those songs - no tape on
+    // the first scratch, and no history behind any later one (2026-12-09).
+    import('@/engine/TrackerScratchController')
+      .then(({ getTrackerScratchController }) => getTrackerScratchController().initScratchBuffer())
+      .catch(() => { /* scratch not available */ });
+
     // Ensure WASM synths (Open303, etc.) are initialized before starting playback.
     const engine = getToneEngine();
     await engine.ensureWASMSynthsReady(this.song.instruments);
@@ -3262,15 +3294,6 @@ export class TrackerReplayer {
         this.useAdPlugStreaming = false;
       }
     }
-
-    // Eagerly initialize the scratch buffer so it starts capturing audio from
-    // the moment playback begins. Without this, the first scratch attempt would
-    // lazily init the buffer and immediately freeze it — resulting in silence
-    // because no audio has accumulated yet. Fire-and-forget (non-blocking).
-    // The init promise is returned so the catch also covers a failed worklet load.
-    import('@/engine/TrackerScratchController')
-      .then(({ getTrackerScratchController }) => getTrackerScratchController().initScratchBuffer())
-      .catch(() => { /* scratch not available */ });
 
     // Phase 5.3: WASM-backed formats no longer need the TS scheduler.
     // Display state, hybrid notes, VU meters, and automation curves all
