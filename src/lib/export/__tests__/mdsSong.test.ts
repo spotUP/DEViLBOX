@@ -402,7 +402,7 @@ describe('furnaceToMds', () => {
     // genesis.cpp 0.6.8.3: dacMode from 17xx holds over non-sample notes (only a sample instrument's note sets furnaceDac and can clear it);
     // such a note plays sample 12*sampleBank+note%12, or nothing when that sample does not exist. Kobito has 3 samples and no 17 00.
     const s = await convert('Kobito_of_the_Shining_Needle.fur');
-    expect(s.lossy.some((l) => l.startsWith('FM6 compat DAC note'))).toBe(true);
+    expect(s.lossy.some((l) => l.startsWith('FM6 compat DAC'))).toBe(false);
     const cmds: Array<[number, number]> = [];
     const notes = decode(s.seq, false, false, 5, (_ch, c, _a, _b, tick) => cmds.push([c, tick])).filter((k) => k.ch === 5);
     const firstPcm = cmds.findIndex(([c]) => c === 0xf0);
@@ -413,6 +413,13 @@ describe('furnaceToMds', () => {
     expect(cmds.some(([c, t]) => c === 0xe1 && t >= 5126)).toBe(true); // 17 00 hands FM6 back to FM
     expect(notes.length).toBeGreaterThan(0);
     expect(notes.filter((k) => k.tick < 5126).every((k) => (k.n + 60) % 12 < 3)).toBe(true); // out-of-range notes became key-offs
+  });
+  it('Kobito FM6: a compat DAC note plays its sample at the sample\'s own rate (genesis.cpp 0.6.8.3 dacRate = sample->rate), not at note pitch', async () => {
+    // Sample 0: 8107 frames at rate 32000 (c4Rate 8363). MDSDRV rate 8 (8 * 2190 Hz) gets floor(8107 / (32000 / 17520)) frames.
+    const s = await convert('Kobito_of_the_Shining_Needle.fur');
+    const n = Math.floor(8107 / (32000 / 17520)), q = s.seq;
+    const hdr = q.findIndex((b, i) => b === 8 && q[i + 4] === 0 && q[i + 5] === 0 && q[i + 6] === n >> 8 && q[i + 7] === (n & 255));
+    expect(hdr).toBeGreaterThan(0);
   });
   it('SpareHalloween2: an OP2-OP4 instrument on extended channel 3 loads its own operator (driver E1 on the operator track), not lossy', async () => {
     // Furnace genesisext.cpp commitStateExt: an ext operator's instrument writes only that operator's registers. MDSDRV took only the

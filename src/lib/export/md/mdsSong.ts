@@ -1327,10 +1327,11 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         const dac = (noteOn && isDac(ins)) || compatDac;
         let dacHdr = -1;
         if (compatDac) {
-          // shortcut: sampleBank (EBxx) taken as 0 and the sample plays at note pitch; upgrade if a song banks or relies on native rate.
-          const smp = ((nv + 60) % 12 + 12) % 12;
-          if (smp < m.samples.length && m.samples[smp].length > 0) dacHdr = pcmRef(smp, Math.max(0, Math.min(179, nv + 60)), dacVol(vol), Math.max(0, rowOff));
-          lossy.add('FM6 compat DAC note (17xx, non-sample instrument): sample bank 0, played at note pitch');
+          // The rate is the sample's own `rate` (dacRate = sample->rate), expressed as the freq note that steps it at that rate.
+          // shortcut: sampleBank (EBxx) taken as 0 (no song in the corpus sets it); upgrade with per-song EB tracking if one does.
+          const smp = ((nv + 60) % 12 + 12) % 12, sm = m.samples[smp];
+          if (smp < m.samples.length && sm.length > 0) dacHdr = pcmRef(smp, 108 + 12 * Math.log2(Math.max(1, sm.compatRate) / (sm.c4Rate || 8363)), dacVol(vol), Math.max(0, rowOff));
+          if (cell?.effects?.some((e) => e.type === 0xeb)) lossy.add('FM6 compat DAC sample bank EBxx (bank 0 played)');
         } else if (dac) {
           furnaceDac = true;
           const a = m.instruments[ins].amiga, fn = Math.max(0, Math.min(179, nv + 60));
