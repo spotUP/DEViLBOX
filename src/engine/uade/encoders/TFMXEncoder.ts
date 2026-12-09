@@ -19,7 +19,7 @@
 
 import type { TrackerCell } from '@/types';
 import { registerPatternEncoder } from '../UADEPatternEncoder';
-import { TFMX_NOP_EFFTYP } from '@/types/tfmxNative';
+import { TFMX_NOP_EFFTYP, TFMX_STOP_EFFTYP, TFMX_FADE_EFFTYP, TFMX_FLAG_EFFTYP } from '@/types/tfmxNative';
 
 function encodeTFMXCell(cell: TrackerCell): Uint8Array {
   const out = new Uint8Array(4);
@@ -58,6 +58,24 @@ function encodeTFMXCell(cell: TrackerCell): Uint8Array {
       // Speed effect with no note → F3 (Wait command)
       out[0] = 0xF3;
       out[1] = Math.max(0, eff - 1) & 0xFF; // F3 waits b1+1 jiffies
+      return out;
+    }
+    if (effTyp === TFMX_STOP_EFFTYP) { out[0] = 0xF4; return out; }
+    if (effTyp === TFMX_FADE_EFFTYP) { out[0] = 0xFA; out[1] = eff & 0xFF; return out; }
+    if (effTyp === TFMX_FLAG_EFFTYP) { out[0] = 0xFD; out[1] = eff & 0xFF; return out; }
+    if (effTyp === 0x04) {
+      // Grid vibrato (parser F6: rate nibble << 4 | depth nibble) → F6 rate, depth
+      out[0] = 0xF6; out[1] = eff >> 4; out[3] = eff & 0x0F;
+      return out;
+    }
+    if (effTyp === 0x0A) {
+      // Grid envelope (parser F7: target volume b3) → F7
+      out[0] = 0xF7; out[3] = eff & 0xFF;
+      return out;
+    }
+    if (effTyp >= 0x01 && effTyp <= 0x0E && effTyp !== 0x03 && effTyp !== 0x05) {
+      // Raw command nibble (F1 LOOP, F2 CONT, F6/F7 from decodeCell, F8, F9, FB, FC, FE) → F<n> with its parameter
+      out[0] = 0xF0 | effTyp; out[1] = eff & 0xFF;
       return out;
     }
   }

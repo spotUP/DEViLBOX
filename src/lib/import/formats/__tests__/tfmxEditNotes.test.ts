@@ -48,6 +48,49 @@ describe('TFMX note edits', { timeout: 120000 }, () => {
     expect(layout.encodeCell!(bare(wait))[0]).toBe(0xF3);
   });
 
+  it('FD (FLAG) is not F0 (END): its own grid code, name, and an FD byte back', async () => {
+    const layout = (await parseTFMXFile(bytes.slice(0), 'mdat.hbtitle')).uadePatternLayout!;
+    const flag = layout.decodeCell!(new Uint8Array([0xFD, 0x03, 0x00, 0x00]));
+    const end = layout.decodeCell!(new Uint8Array([0xF0, 0x00, 0x00, 0x00]));
+    expect(flag.effTyp).not.toBe(end.effTyp);
+    expect(tfmxDescribeCell(flag, 0)?.name).toBe('FLAG (FD)');
+    const bare = (c: typeof flag) => ({ ...c, period: undefined, pan: undefined, cutoff: undefined }) as never;
+    expect(Array.from(layout.encodeCell!(bare(flag)))).toEqual([0xFD, 0x03, 0x00, 0x00]);
+  });
+
+  it('F4 (STOP) is not F6 (VIBR): its own grid code, name, and an F4 byte back', async () => {
+    const layout = (await parseTFMXFile(bytes.slice(0), 'mdat.hbtitle')).uadePatternLayout!;
+    const stop = layout.decodeCell!(new Uint8Array([0xF4, 0x00, 0x00, 0x00]));
+    expect(stop.effTyp).not.toBe(0x04);
+    expect(tfmxDescribeCell(stop, 0)?.name).toBe('STOP (F4)');
+    expect(tfmxDescribeCell({ note: 0, effTyp: 0x04, eff: 0x23 }, 0)?.name).toBe('VIBR (F6)');
+    const bare = (c: typeof stop) => ({ ...c, period: undefined, pan: undefined, cutoff: undefined }) as never;
+    expect(layout.encodeCell!(bare(stop))[0]).toBe(0xF4);
+  });
+
+  it('FA (FADE) is not F7 (ENVE, grid code 0x0A): its own grid code, name, and an FA byte back', async () => {
+    const layout = (await parseTFMXFile(bytes.slice(0), 'mdat.hbtitle')).uadePatternLayout!;
+    const fade = layout.decodeCell!(new Uint8Array([0xFA, 0x05, 0x00, 0x40]));
+    expect(fade.effTyp).not.toBe(0x0A);
+    expect(tfmxDescribeCell(fade, 0)?.name).toBe('FADE (FA)');
+    expect(tfmxDescribeCell({ note: 0, effTyp: 0x0A, eff: 0x40 }, 0)?.name).toBe('ENVE (F7)');
+    const bare = (c: typeof fade) => ({ ...c, period: undefined, pan: undefined, cutoff: undefined }) as never;
+    expect(layout.encodeCell!(bare(fade))[0]).toBe(0xFA);
+  });
+
+  it('every pattern command F0-FF gets a distinct grid code and exports back to its own command byte', async () => {
+    const layout = (await parseTFMXFile(bytes.slice(0), 'mdat.hbtitle')).uadePatternLayout!;
+    const bare = (c: object) => ({ ...c, period: undefined, pan: undefined, cutoff: undefined }) as never;
+    const keys = new Map<string, number>();
+    for (let b0 = 0xF0; b0 <= 0xFF; b0++) {
+      const cell = layout.decodeCell!(new Uint8Array([b0, 0x01, 0x00, 0x00]));
+      const key = `${cell.note}:${cell.effTyp}`;
+      expect(keys.get(key), `F${(b0 & 0xF).toString(16).toUpperCase()} shares a grid code with another command`).toBeUndefined();
+      keys.set(key, b0);
+      expect(layout.encodeCell!(bare(cell))[0], `F${(b0 & 0xF).toString(16).toUpperCase()} exports as itself`).toBe(b0);
+    }
+  });
+
   it('exported unedited it is the file; a note on a wait row keeps the size and the wait', async () => {
     const song = await parseTFMXFile(bytes.slice(0), 'mdat.hbtitle') as unknown as Parameters<typeof exportTFMX>[0];
     (song as { tfmxFileData?: ArrayBuffer }).tfmxFileData = bytes.slice(0);

@@ -7,7 +7,7 @@
 
 import type { ColumnDef, FormatCell, FormatChannel } from '@/components/shared/format-editor-types';
 import type { TFMXNativeData, TFMXPatternCommand, TFMXTrackstepEntry } from '@/types/tfmxNative';
-import { TFMX_NOP_EFFTYP } from '@/types/tfmxNative';
+import { TFMX_NOP_EFFTYP, TFMX_STOP_EFFTYP, TFMX_FADE_EFFTYP, TFMX_FLAG_EFFTYP } from '@/types/tfmxNative';
 import { headerChars } from '@/lib/tracker/caretGeometry';
 import type { EffectCellDescription } from '@/utils/effectCellDescription';
 
@@ -373,9 +373,9 @@ export function tfmxTrackstepCellEdit(
 interface TFMXGridCell { note?: number; effTyp?: number; eff?: number; effTyp2?: number; eff2?: number }
 
 const TFMX_CELL_MEANINGS: Record<number, string> = {
-  0x1: 'Loop back in the pattern.', 0x2: 'Continue in another pattern.', 0x4: 'Stop this voice.',
+  0x1: 'Loop back in the pattern.', 0x2: 'Continue in another pattern.',
   0x8: 'Glide the pitch (GSPT).', 0x9: 'Portamento to a note offset (ROPT).', 0xB: 'Play a pattern (PPAT).',
-  0xC: 'Lock the note (FXPR).', 0xD: 'Set a flag (FLAG).', 0xE: 'Stop a custom pattern.',
+  0xC: 'Lock the note (FXPR).', 0xE: 'Stop a custom pattern.',
 };
 
 /**
@@ -398,7 +398,10 @@ export function tfmxDescribeCell(cell: object | undefined, slot: number): Effect
   if (typ === TFMX_NOP_EFFTYP) return { command: `N${hex(val)}`, name: 'NOP (FF)', meaning: 'No operation; takes no time.', value: 'None' };
   if (typ === 0x0F) return { command, name: 'WAIT (F3)', meaning: 'Waits before the next pattern step.', value: `${val} jiffies` };
   if (typ === 0x04) return { command, name: 'VIBR (F6)', meaning: 'Vibrato.', value: `Speed ${val >> 4}, depth ${val & 0x0F}` };
-  if (typ === 0x0A) return { command, name: 'ENVE (F7) or FADE (FA)', meaning: 'ENVE: volume envelope. FADE: fade the master volume.', value: `Value ${val}` };
+  if (typ === TFMX_STOP_EFFTYP) return { command: `S${hex(val)}`, name: 'STOP (F4)', meaning: 'Stop this voice.', value: 'None' };
+  if (typ === TFMX_FADE_EFFTYP) return { command: `V${hex(val)}`, name: 'FADE (FA)', meaning: 'Fade the master volume.', value: `Value ${val}` };
+  if (typ === TFMX_FLAG_EFFTYP) return { command: `G${hex(val)}`, name: 'FLAG (FD)', meaning: 'Set a flag.', value: `Parameter ${val}` };
+  if (typ === 0x0A) return { command, name: 'ENVE (F7)', meaning: 'Volume envelope.', value: `Target volume ${val}` };
   if (typ === 0x0D) return { command, name: 'END (F0)', meaning: 'Ends the pattern; the trackstep advances.', value: 'None' };
   const name = TFMX_PATTERN_COMMAND_NAMES[typ];
   return name ? { command, name: `${name} (F${typ.toString(16).toUpperCase()})`, meaning: TFMX_CELL_MEANINGS[typ] ?? '', value: `Parameter ${val}` } : null;

@@ -253,3 +253,20 @@ export interface TFMXNativeData {
 
 /** Grid effTyp for TFMX FF (NOP): base-36 'N', so it never shares 0x0F ("F", F3 WAIT). */
 export const TFMX_NOP_EFFTYP = 23;
+/** Grid effTyp for TFMX F4 (STOP): base-36 'S'; the raw nibble 4 is the F6 vibrato code. */
+export const TFMX_STOP_EFFTYP = 28;
+/** Grid effTyp for TFMX FA (FADE): base-36 'V' (master volume); the raw nibble 0x0A is the F7 envelope code. */
+export const TFMX_FADE_EFFTYP = 31;
+/** Grid effTyp for TFMX FD (FLAG): base-36 'G'; the raw nibble 0x0D is the F0 END code. */
+export const TFMX_FLAG_EFFTYP = 16;
+
+/** Grid effTyp of a TFMX pattern command byte (F0-FF) shown as its raw nibble, with the colliding ones moved to their own codes. */
+export function tfmxCommandEffTyp(b0: number): number {
+  switch (b0) {
+    case 0xF4: return TFMX_STOP_EFFTYP;
+    case 0xFA: return TFMX_FADE_EFFTYP;
+    case 0xFD: return TFMX_FLAG_EFFTYP;
+    case 0xFF: return TFMX_NOP_EFFTYP;
+    default: return b0 & 0x0F;
+  }
+}
