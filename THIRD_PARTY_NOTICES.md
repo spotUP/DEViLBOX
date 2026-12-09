@@ -203,6 +203,7 @@ All third-party components are compatible with GPL-3.0-or-later.
   - Anders 0land
   - Art and Magic
   - Ashley Hogg
+  - Audio Sculpture
   - Beathoven Synthesizer
   - Ben Daglish SID
   - BP SoundMon
@@ -210,7 +211,9 @@ All third-party components are compatible with GPL-3.0-or-later.
   - Darius Zendeh
   - Dave Lowe
   - David Hanney
+  - DeltaMusic 1
   - Digital Sonix & Chrome
+  - Dirk Bialluch
   - EarAche
   - EMS (Editeur Musical Sequentiel)
   - Fashion Tracker
@@ -218,6 +221,7 @@ All third-party components are compatible with GPL-3.0-or-later.
   - InStereo! 1.0
   - Janko Mrsic-Flogel
   - Jason C. Brooke
+  - Jason Page
   - Jeroen Tel
   - Jochen Hippel COSO
   - Maniacs of Noise
@@ -229,7 +233,10 @@ All third-party components are compatible with GPL-3.0-or-later.
   - Paul Shields
   - Paul Summers
   - Peter Verswyvelen
+  - Pierre Adane Packer
+  - Pokeynoise
   - Professional Sound Artists
+  - Richard Joseph Player
   - Riff Raff
   - Rob Hubbard
   - Scott Johnston (Sound Player)
@@ -243,6 +250,8 @@ All third-party components are compatible with GPL-3.0-or-later.
   - Sound Programming Language
   - Speedy A1 System
   - Speedy System
+  - Synth Dream
+  - Synth Pack
   - SynTracker
   - The Musical Enlightenment
   - Tim Follin

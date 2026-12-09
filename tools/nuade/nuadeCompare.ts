@@ -25,6 +25,7 @@ import { createHash } from 'node:crypto';
 import { NuadeHeadless } from '../../src/engine/nuade/nuadeHeadless';
 import { renderFileToSamples, type Companion } from '../uade-audit/uadeRenderCore';
 import { correlation } from '../eagleplayer/eagleCompare';
+import { companionFilesFromDir } from '../uade-audit/listingFromDir';
 import type { NuadeFormat } from '../../src/engine/nuade/nuadeFormats';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -48,9 +49,15 @@ export function levelOf(x: Float32Array): { peak: number; rms: number } {
   return { peak, rms: Math.sqrt(sum / Math.max(1, x.length)) };
 }
 
-/** Companion files of one corpus song, named as the player opens them. */
+/**
+ * Companion files of one corpus song, named as the player opens them: the row's explicit list, else what the app's
+ * companion resolver finds beside the song (smp./.ins/.as/songplay...). Without the fallback every two-file format
+ * whose row lists none failed as "_uade_wasm_load failed (ret=-1)" and was never compared.
+ */
 export function companionsOf(row: NuadeFormat, song: string): Companion[] {
-  return (row.companions?.[song] ?? []).map((p) => ({ name: basename(p), data: new Uint8Array(readFileSync(join(ROOT, p))) }));
+  const listed = row.companions?.[song];
+  if (listed) return listed.map((p) => ({ name: basename(p), data: new Uint8Array(readFileSync(join(ROOT, p))) }));
+  return companionFilesFromDir(dirname(join(ROOT, song)), basename(song)).map((c) => ({ name: c.name, data: new Uint8Array(c.data) }));
 }
 
 /** Render `seconds` of `bytes` on the forced player. Errors are returned, never thrown (a bad module is a row, not a crash). */
