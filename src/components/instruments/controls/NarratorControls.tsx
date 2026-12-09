@@ -38,12 +38,14 @@ export const NarratorAdfUpload: React.FC<{ onLoaded?: () => void }> = ({ onLoade
       notify.error(e instanceof Error ? e.message : String(e));
     }
   };
+  // Voice already unlocked (this browser or the account): nothing left to upload.
+  if (amigaVoice) return null;
   return (
     <>
       <input ref={inputRef} type="file" accept=".adf" className="hidden"
         onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
       <Button variant="primary" size="sm" onClick={() => inputRef.current?.click()}
-        title={amigaVoice ? `Amiga voice: ${amigaVoice.source}` : 'Unlocks the Amiga 33.2 voice (Workbench 1.2 or 1.3 disk)'}>
+        title="Unlocks the Amiga 33.2 voice (Workbench 1.2 or 1.3 disk)">
         Load Workbench Disk (ADF)
       </Button>
     </>
