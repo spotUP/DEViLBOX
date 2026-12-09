@@ -39,14 +39,14 @@ export const NarratorAdfUpload: React.FC<{ onLoaded?: () => void }> = ({ onLoade
     }
   };
   return (
-    <div className="flex items-center gap-2">
+    <>
       <input ref={inputRef} type="file" accept=".adf" className="hidden"
         onChange={(e) => { void onFile(e.target.files?.[0]); e.target.value = ''; }} />
-      <Button variant="default" size="sm" onClick={() => inputRef.current?.click()}>Load Workbench Disk (ADF)</Button>
-      <span className="text-[10px] font-mono text-text-muted">
-        {amigaVoice ? `Amiga voice: ${amigaVoice.source}` : 'Amiga voice not loaded (Workbench 1.2 or 1.3 disk)'}
-      </span>
-    </div>
+      <Button variant="primary" size="sm" onClick={() => inputRef.current?.click()}
+        title={amigaVoice ? `Amiga voice: ${amigaVoice.source}` : 'Unlocks the Amiga 33.2 voice (Workbench 1.2 or 1.3 disk)'}>
+        Load Workbench Disk (ADF)
+      </Button>
+    </>
   );
 };
 
@@ -117,9 +117,6 @@ export const NarratorControls: React.FC<NarratorControlsProps> = ({ config, onCh
             onChange={(v) => set({ voice: v === 'amiga' ? 'amiga' : 'free' })}
             className="bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs px-2 py-1" />
         </div>
-      </div>
-
-      <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <NarratorAdfUpload onLoaded={() => set({ voice: 'amiga' })} />
       </div>
     </div>
