@@ -72,6 +72,29 @@ describe('IFF SMUS edit write-back', () => {
     expect(notesOf(again)).toEqual(notesOf(song));
   });
 
+  // The tracker stamps the selected instrument on a typed note; it used to be dropped when that differed from the track's.
+  it('writes an added note with another instrument and keeps the instruments of later notes', async () => {
+    const song = await load();
+    const { p, c, r } = tail(song);
+    const used = new Set<number>();
+    for (const pat of song.patterns) for (const ch of pat.channels) for (const cell of ch.rows) if (cell.instrument > 0) used.add(cell.instrument);
+    const gov = song.patterns[p].channels[c].rows[r].instrument;
+    const other = [...used].find((i) => i !== gov)!;
+    const insOf = (s: TrackerSong) => s.patterns.map((pat) => pat.channels.map((ch) => ch.rows.map((cell) => cell.instrument)));
+    const before = insOf(song);
+    song.patterns[p].channels[c].rows[r + 2].note = 40;
+    song.patterns[p].channels[c].rows[r + 2].instrument = other;
+    const res = await exportIffSmus(song);
+    expect(res.warnings.filter((w) => w.includes('row') || w.includes('instrument'))).toEqual([]);
+    const out = new Uint8Array(await res.data.arrayBuffer());
+    const again = await parseIffSmusFile(out.buffer.slice(0) as ArrayBuffer, 'Alanko1.smus');
+    expect(again.patterns[p].channels[c].rows[r + 2].note).toBe(40);
+    expect(again.patterns[p].channels[c].rows[r + 2].instrument).toBe(other);
+    expect(notesOf(again)).toEqual(notesOf(song));
+    before[p][c][r + 2] = other;
+    expect(insOf(again)).toEqual(before);
+  });
+
   it('refuses a note one row after a note (no 1-row SMUS duration) and keeps the source', async () => {
     const song = await load();
     const { p, c, r } = tail(song);

@@ -15,6 +15,8 @@
  * A note added inside a note's tail or a rest splits that event: the part before the new note keeps its type, the new note
  * runs to the next event, each part a note of the longest duration that fits plus rests (durations come from DURATION_TABLE,
  * so a part of 1 row cannot be written). The TRAK chunk grows by 2 bytes per added event; its size and the FORM size follow.
+ * An added note typed with another instrument than the track's current one is wrapped in instrument events (129 to its
+ * register before it, 129 back to the track's register after it): they take no time, so later notes keep their instrument.
  *
  * Not written, and named in `warnings`, never half-applied: a note moved to another row, a split with a 1-row part, a note
  * leaving 0-127, an instrument edit that does not cover its whole event or names an instrument
@@ -111,7 +113,17 @@ export function applyIffSmusGridEdits(
   let patched = 0;
   const poke = (o: number, v: number) => { if (out[o] !== v) { out[o] = v; patched++; } };
   // Events split by a note added inside them: replaced after every in-place edit, so the parts read the edited type byte.
-  const splits: { ch: number; ev: NoteEv; adds: { k: number; type: number }[] }[] = [];
+  const splits: { ch: number; ev: NoteEv; adds: { k: number; type: number; reg?: number; restore?: number }[] }[] = [];
+  // A typed note carries the selected instrument. Same as the track's current one (or none): no register change ({}).
+  // Another instrument: the register to set before the note and the one to restore after it, so later notes keep theirs.
+  // Null (warned) when that instrument has no INS1 register or the track has no register event to restore.
+  const instrumentChange = (want: number, gov: number, insAt: number, where: string): { reg?: number; restore?: number } | null => {
+    if (want === 0 || want === gov) return {};
+    const reg = regs.indexOf(want);
+    if (reg < 0) { warnings.push(`${where}: instrument ${want} has no register; not written`); return null; }
+    if (insAt < 0) { warnings.push(`${where}: a new instrument before the track's first instrument event cannot be written; not written`); return null; }
+    return { reg, restore: source[insAt + 1] };
+  };
 
   for (let ch = 0; ch < blockRows.length; ch++) {
     const base = blockRows[ch];
@@ -132,18 +144,22 @@ export function applyIffSmusGridEdits(
       if (!noteRows.has(r) && add > 0 && add < 97 && rest) {
         // A rest event becomes a note event of the same duration: same length, stream stays as loaded.
         const gov = rest.insAt < 0 ? 0 : regs[source[rest.insAt + 1]] ?? 0;
-        if (now[r].instrument !== 0 && now[r].instrument !== gov) warnings.push(`${label} row ${r}: the new note's instrument differs from the track's current instrument; not written`);
-        else if (add + 11 > 127) warnings.push(`${label} row ${r}: note outside 0-127; not written`);
+        const ins = instrumentChange(now[r].instrument, gov, rest.insAt, `${label} row ${r}`);
+        if (ins === null) continue;
+        if (add + 11 > 127) warnings.push(`${label} row ${r}: note outside 0-127; not written`);
+        // Another instrument: the rest becomes an inserted register event, the note, and the restored register (a split at row 0).
+        else if (ins) (splits.find((x) => x.ev === rest) ?? splits[splits.push({ ch, ev: rest, adds: [] }) - 1]).adds.push({ k: 0, type: add + 11, ...ins });
         else { poke(rest.at, add + 11); poke(rest.at + 1, source[rest.at + 1] & 0x0f); }
       } else if (!noteRows.has(r) && add > 0 && add < 97) {
         const ev = events.find((e) => e.row < r && r < e.row + e.dur);
         const gov = !ev || ev.insAt < 0 ? 0 : regs[source[ev.insAt + 1]] ?? 0;
-        if (!ev) warnings.push(`${label} row ${r}: a note added past the end of the track changes its length; not written`);
-        else if (now[r].instrument !== 0 && now[r].instrument !== gov) warnings.push(`${label} row ${r}: the new note's instrument differs from the track's current instrument; not written`);
-        else if (add + 11 > 127) warnings.push(`${label} row ${r}: note outside 0-127; not written`);
+        if (!ev) { warnings.push(`${label} row ${r}: a note added past the end of the track changes its length; not written`); continue; }
+        const ins = instrumentChange(now[r].instrument, gov, ev.insAt, `${label} row ${r}`);
+        if (ins === null) continue;
+        if (add + 11 > 127) warnings.push(`${label} row ${r}: note outside 0-127; not written`);
         else {
           const sp = splits.find((x) => x.ev === ev) ?? splits[splits.push({ ch, ev, adds: [] }) - 1];
-          sp.adds.push({ k: r - ev.row, type: add + 11 });
+          sp.adds.push({ k: r - ev.row, type: add + 11, ...ins });
         }
       } else if (!noteRows.has(r) && add !== 0) warnings.push(`${label} row ${r}: a note-off where the track has no note is not written`);
     }
@@ -192,7 +208,12 @@ export function applyIffSmusGridEdits(
     const cuts = [0, ...adds.map((a) => a.k), ev.dur];
     const types = [out[ev.at], ...adds.map((a) => a.type)];
     const high = out[ev.at + 1] & 0xf0;
-    const parts = types.map((t, q) => encodePart(t, cuts[q + 1] - cuts[q], q === 0 ? high : 0));
+    const parts = types.map((t, q) => {
+      const part = encodePart(t, cuts[q + 1] - cuts[q], q === 0 ? high : 0);
+      const a = q > 0 ? adds[q - 1] : undefined;
+      // Register events take no time: set the note's instrument, play it, restore the track's.
+      return part && a?.reg !== undefined && a.restore !== undefined ? [EVENT_INSTRUMENT, a.reg, ...part, EVENT_INSTRUMENT, a.restore] : part;
+    });
     if (parts.some((x) => !x)) {
       warnings.push(`voice ${ch + 1} row ${ev.row + adds[0].k}: a 1-row part has no SMUS duration; not written`);
       continue;
