@@ -1804,8 +1804,9 @@ export async function tryRouteFormat(
   // Matched by: "sng." prefix (UADE convention) OR ".sng" extension (non-RJP files;
   // Richard Joseph .sng files are caught earlier by the RJP magic check).
   // Detection: computed offset from bytes[0..1], then "df?:" or "?amp" tag check.
-  if (matchesExt(filename, ['sng'])) {
-    const { isZoundMonitorFormat, parseZoundMonitorFile } = await import('@lib/import/formats/ZoundMonitorParser');
+  // Extension-less songs (modland AJ/AJSong/AJSong) are matched by content.
+  const { isZoundMonitorFormat, parseZoundMonitorFile } = await import('@lib/import/formats/ZoundMonitorParser');
+  if (matchesExt(filename, ['sng']) || isZoundMonitorFormat(buffer, filename)) {
     return withNativeThenUADE('zoundMonitor', ctx,
       (buf: Uint8Array | ArrayBuffer, name: string) => { if (isZoundMonitorFormat(buf as ArrayBuffer, name)) return parseZoundMonitorFile(buf as ArrayBuffer, name, companionFiles); return null; },
       'ZoundMonitorParser', { injectUADE: true });
