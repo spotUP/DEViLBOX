@@ -218,7 +218,7 @@ describe('wiring contract — the session is actually mounted', () => {
 
   it('names the tune from the project, not from a constant', () => {
     expect(hook).toContain('useProjectStore(s => s.metadata.name)');
-    expect(hook).toContain('mediaSessionInfo({ name, author }, sourceFormat)');
+    expect(hook).toContain('mediaSessionInfo({ name, author, info }, sourceFormat)');
   });
 
   it('disposes on unmount', () => {

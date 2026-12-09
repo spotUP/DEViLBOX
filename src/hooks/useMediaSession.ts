@@ -28,6 +28,7 @@ export function useMediaSession(): void {
   const isPaused = useTransportStore(s => s.isPaused);
   const name = useProjectStore(s => s.metadata.name);
   const author = useProjectStore(s => s.metadata.author);
+  const info = useProjectStore(s => s.metadata.info);
   const sourceFormat = useTrackerStore(s => s.patterns[0]?.importMetadata?.sourceFormat);
 
   // One controller for the life of the app. Built lazily so a browser without
@@ -59,6 +60,6 @@ export function useMediaSession(): void {
   }, [isPlaying, isPaused]);
 
   useEffect(() => {
-    controller.current?.setMetadata(mediaSessionInfo({ name, author }, sourceFormat));
-  }, [name, author, sourceFormat]);
+    controller.current?.setMetadata(mediaSessionInfo({ name, author, info }, sourceFormat));
+  }, [name, author, info, sourceFormat]);
 }

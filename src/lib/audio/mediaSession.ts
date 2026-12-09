@@ -66,6 +66,7 @@ function silentWavUrl(): string {
   return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
 }
 
+import type { SongInfo } from '@typedefs/project';
 export interface MediaSessionHandlers {
   play: () => void;
   pause: () => void;
@@ -78,6 +79,8 @@ export interface MediaSessionInfo {
   title: string;
   artist: string;
   album: string;
+  /** Cover as a data: URL, when the song has one. */
+  artwork?: { src: string; type: string };
 }
 
 /**
@@ -87,15 +90,17 @@ export interface MediaSessionInfo {
  * than a blank line, and blank is what an untitled tracker module would give.
  */
 export function mediaSessionInfo(
-  metadata: { name?: string; author?: string } | null | undefined,
+  metadata: { name?: string; author?: string; info?: SongInfo } | null | undefined,
   formatLabel?: string | null,
 ): MediaSessionInfo {
   const name = metadata?.name?.trim();
   const author = metadata?.author?.trim();
+  const cover = metadata?.info?.cover;
   return {
     title: name && name.length > 0 ? name : 'DEViLBOX',
     artist: author && author.length > 0 ? author : 'DEViLBOX',
-    album: formatLabel?.trim() || 'Tracker',
+    album: metadata?.info?.album?.trim() || formatLabel?.trim() || 'Tracker',
+    ...(cover?.base64 ? { artwork: { src: `data:${cover.mime};base64,${cover.base64}`, type: cover.mime } } : {}),
   };
 }
 
@@ -142,6 +147,7 @@ export class MediaSessionController {
         title: info.title,
         artist: info.artist,
         album: info.album,
+        ...(info.artwork ? { artwork: [info.artwork] } : {}),
       });
     } catch { /* metadata is a nicety; never break playback for it */ }
   }
