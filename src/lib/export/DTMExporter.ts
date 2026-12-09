@@ -60,10 +60,9 @@ function magic(s: string): number {
   ) >>> 0;
 }
 
-/** Build an IFF chunk: 4-byte id + 4-byte length + data. Pads to even length. */
+/** Build a DTM chunk: 4-byte id + 4-byte length + data. No even padding: OpenMPT reads DTM chunks with alignment 1. */
 function iffChunk(id: string, data: Uint8Array): Uint8Array {
-  const padded = data.length & 1 ? data.length + 1 : data.length;
-  const result = new Uint8Array(8 + padded);
+  const result = new Uint8Array(8 + data.length);
   for (let i = 0; i < 4; i++) result[i] = id.charCodeAt(i) & 0xFF;
   const view = new DataView(result.buffer);
   view.setUint32(4, data.length, false);

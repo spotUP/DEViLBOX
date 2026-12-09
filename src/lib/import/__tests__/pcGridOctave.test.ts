@@ -95,6 +95,36 @@ describe('PC native grid octave matches libopenmpt', () => {
   }, 60000);
 });
 
+// DTM chunks are not IFF-padded: an odd-length DAIT chunk (sample 2, 25185 bytes) used to skew the chunk walk,
+// so every later sample chunk was lost. Each of these instruments must carry libopenmpt's sample, same length.
+describe('DTM sample chunks match libopenmpt', () => {
+  const wavFrames = (buf: ArrayBuffer | undefined) => (buf ? new DataView(buf).getUint32(40, true) / 2 : 0);
+  it('sonic subspace.dtm i3 i5 i14 i20 have samples of libopenmpt length', async () => {
+    shimOpenMptScriptTag();
+    const name = 'sonic subspace.dtm';
+    const b = readFileSync(join(process.cwd(), 'public/data/songs/digital-tracker-dtm', name));
+    const { parseModuleToSong } = await import('@lib/import/parseModuleToSong');
+    const native = await parseModuleToSong(new File([b], name));
+    const { parseWithOpenMPT } = await import('@lib/import/wasm/OpenMPTConverter');
+    const omp = await parseWithOpenMPT(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, name);
+    for (const id of [3, 5, 14, 20]) {
+      const ni = native.instruments.find(i => i.id === id);
+      const oi = omp.instruments.find(i => i.id === id);
+      expect(oi?.sample?.audioBuffer, `libopenmpt i${id}`).toBeTruthy();
+      expect(wavFrames(ni?.sample?.audioBuffer), `i${id} frames`).toBe(wavFrames(oi?.sample?.audioBuffer));
+    }
+    // The exporter writes unpadded chunks too: libopenmpt reads every sample back from our export.
+    const { exportDTM } = await import('@lib/export/DTMExporter');
+    const out = await (await exportDTM(native)).data.arrayBuffer();
+    const back = await parseWithOpenMPT(out, name);
+    for (const id of [3, 5, 14, 20]) {
+      const bi = back.instruments.find(i => i.id === id);
+      const oi = omp.instruments.find(i => i.id === id);
+      expect(wavFrames(bi?.sample?.audioBuffer), `export i${id} frames`).toBe(wavFrames(oi?.sample?.audioBuffer));
+    }
+  }, 60000);
+});
+
 // Grid 49 (C-4) is OpenMPT C-5: the file byte each loader turns into C-5.
 describe('PC encoders write grid C-4 as the loader byte for OpenMPT C-5', () => {
   const c4 = { note: 49, instrument: 1, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 } as TrackerCell;

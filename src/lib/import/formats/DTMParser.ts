@@ -98,9 +98,8 @@ function readChunks(v: DataView, startOffset: number): Chunk[] {
     const id     = u32(v, pos);
     const length = u32(v, pos + 4);
     chunks.push({ id, offset: pos + 8, length });
+    // No IFF even-padding: OpenMPT reads DTM chunks with alignment 1 (Load_dtm.cpp ReadChunks<DTMChunk>(1)).
     pos += 8 + length;
-    // Pad to even boundary (IFF convention)
-    if (length & 1) pos++;
   }
   return chunks;
 }
