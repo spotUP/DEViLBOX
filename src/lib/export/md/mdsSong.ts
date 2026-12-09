@@ -825,6 +825,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
     // note-on after an instrument change (genesis.cpp commitState), so E1 restates them: EE for TL, a patched voice for MUL.
     const tlOv = [-1, -1, -1, -1], mulOv = [-1, -1, -1, -1];
     let arOv = -1; // 19xx: attack rate of all four operators, until the instrument changes
+    const drOv = [-1, -1, -1, -1]; // 56xx-5Axx: decay rate per register-order operator, until the instrument changes
     // all: restate every overridden TL (E1 reloads t_fm_tl from the voice); only: the one operator a 12xx-15xx just set.
     const kvsCmd = (v: number, all = false, only = -1): number[] => {
       const ops = kind === 'fm' ? m.instruments[kvsIns]?.fm?.operators : undefined;
@@ -1080,8 +1081,8 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         kvsIns = ins;
         // E1 loads DT/MUL later in the frame (nf_ins), over any ED, so 16xy overrides travel in the voice itself.
         let vIns = r.ins;
-        if (kind === 'fm' && (arOv >= 0 || mulOv.some((x) => x >= 0))) {
-          const v = items[r.ins].map((b, j) => (j < 4 && mulOv[j] >= 0 ? (b & 0xf0) | mulOv[j] : j >= 4 && j < 8 && arOv >= 0 ? (b & 0xc0) | arOv : b)), k = v.join();
+        if (kind === 'fm' && (arOv >= 0 || mulOv.some((x) => x >= 0) || drOv.some((x) => x >= 0))) {
+          const v = items[r.ins].map((b, j) => (j < 4 && mulOv[j] >= 0 ? (b & 0xf0) | mulOv[j] : j >= 4 && j < 8 && arOv >= 0 ? (b & 0xc0) | arOv : j >= 8 && j < 12 && drOv[j - 8] >= 0 ? (b & 0x80) | drOv[j - 8] : b)), k = v.join();
           vIns = mulItems.get(k) ?? (k === items[r.ins].join() ? r.ins : item(v));
           mulItems.set(k, vIns);
         }
@@ -1149,7 +1150,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         const opEd: number[] = []; // cmds index of each 19xx/16xy ED register write: dropped when this row loads the voice
         let pChanged = false, nChanged = false, vChanged = false, dacOff = false, rowOff = -1;
         // Furnace commits the instrument's operators at a note-on after an instrument change, before the row's post effects (12xx-16xy).
-        if (kind === 'fm' && nv > NO_NOTE && nv < 253 && ins !== curIns) { tlOv.fill(-1); mulOv.fill(-1); arOv = -1; }
+        if (kind === 'fm' && nv > NO_NOTE && nv < 253 && ins !== curIns) { tlOv.fill(-1); mulOv.fill(-1); arOv = -1; drOv.fill(-1); }
         // EDxx runs the whole row xx ticks late; ECxx keys off xx ticks after the row runs (playback.cpp rowDelay / cut, delayBehavior 2).
         // Both count Furnace engine ticks (hz), so under virtual tempo they land on the nearest sequence tick.
         const fxv = (t: number) => cell?.effects?.find((e) => e.type === t && e.value > 0)?.value ?? 0;
@@ -1172,6 +1173,15 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
           if (e.type === 0x19 && kind === 'fm' && !op) {
             arOv = e.value & 31;
             if (kvsIns >= 0 && !isDac(ins)) for (let r = 0; r < 4; r++) opEd.push(cmds.length), cmds.push(0xed, 0x50 + 4 * r, (items[insRef(kind, kvsIns).ins][4 + r] & 0xc0) | arOv);
+            continue;
+          }
+          // 56xx: decay rate of all operators, 57xx-5Axx: of operator 1-4 (genesis.cpp DIV_CMD_FM_DR, orderedOps), AM kept. In the voice like 19xx.
+          // On an extended channel 3 operator these still write FM3's operator by number (genesisext.cpp DIV_CMD_FM_DR); ED from an op track targets FM3.
+          if (e.type >= 0x56 && e.type <= 0x5a && kind === 'fm') {
+            for (const r of e.type === 0x56 ? [0, 1, 2, 3] : [FM_ORDER[e.type - 0x57]]) {
+              drOv[r] = e.value & 31;
+              if (kvsIns >= 0 && !isDac(ins)) opEd.push(cmds.length), cmds.push(0xed, 0x60 + 4 * r, (items[insRef(kind, kvsIns).ins][8 + r] & 0x80) | drOv[r]);
+            }
             continue;
           }
           // 12xx-15xx: operator TL xx (DIV_CMD_FM_TL); 16xy: operator x (1..4, else ignored) multiplier y (DIV_CMD_FM_MULT), DT kept.

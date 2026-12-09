@@ -732,6 +732,15 @@ describe('furnaceToMds', () => {
     expect(ee).toBeGreaterThan(0);
     expect(mul).toBeGreaterThan(0);
   });
+  // ChocolateFactory 58xx 375, SpareHalloween2 56xx-5Axx: operator decay rate (genesis.cpp DIV_CMD_FM_DR), before the lossy catch-all.
+  it('ChocolateFactory: 56xx-5Axx decay rate reaches the stream as ED 6x, not a lossy effect', async () => {
+    const r = await convert('ChocolateFactory.fur');
+    let dr = 0;
+    decode(r.seq, false, false, -1, (_ch, c, a) => { if (c === 0xed && (a & 0xf0) === 0x60) dr++; });
+    expect(r.lossy.filter((l) => /^effect 5[6-9A]/.test(l))).toEqual([]);
+    expect(dr).toBeGreaterThan(0);
+  });
+  // Plok_Beach F4xx 22 / F3xx 15: fine volume slide, volSpeed +-xx per tick (playback.cpp case 0xf3/0xf4).
   it('macroStep: step 0 on the note-on tick, step 1 after delay+1 ticks, then one per speed; a non-looping macro holds its last value', () => {
     const mc = { code: 0, length: 3, loop: -1, release: -1, delay: 16, speed: 2, type: 0, data: [127, 100, 80] } as unknown as Parameters<typeof macroStep>[0];
     expect([0, 16, 17, 18, 19, 40].map((f) => macroStep(mc, f).v)).toEqual([127, 127, 100, 100, 80, 80]);
