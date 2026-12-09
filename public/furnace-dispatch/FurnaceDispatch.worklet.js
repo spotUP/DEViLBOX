@@ -119,7 +119,7 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
     this.port.onmessage = (event) => {
       // handleMessage is async: a throw would otherwise vanish and leave the caller waiting.
       this.handleMessage(event.data).catch((e) => {
-        this.port.postMessage({ type: 'error', message: `${event.data && event.data.type} failed: ${(e && e.message) || e}` });
+        this.port.postMessage({ type: 'error', message: `${event.data && event.data.type} failed: ${(e && e.message) || e}`, stack: e && e.stack });
       });
     };
   }

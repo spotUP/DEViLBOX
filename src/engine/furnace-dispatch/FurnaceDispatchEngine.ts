@@ -1197,7 +1197,7 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
         break;
 
       case 'error':
-        console.error('[FurnaceDispatch] Worklet error:', data.message);
+        console.error('[FurnaceDispatch] Worklet error:', data.message, data.stack ?? '');
         if (this._wasmReadyReject) {
           this._wasmReadyReject(new Error(data.message as string));
           this._wasmReadyReject = null;
@@ -2135,6 +2135,7 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
   /** Initialize the WASM sequencer with song dimensions */
   async seqLoadSong(numChannels: number, patLen: number, ordersLen: number): Promise<void> {
     if (!this.workletNode) throw new Error('Worklet not initialized');
+    meterFeed.clearHeld();
     return new Promise((resolve, reject) => {
       this._seqLoadResolve = resolve;
       this._seqLoadReject = reject;
