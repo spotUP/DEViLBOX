@@ -244,35 +244,38 @@ export function portaEnvelope(fromNv: number, toNv: number, xx: number, fm = fal
 }
 
 /**
- * MDSDRV keycode for a noise note in a PSG3-rate mode (20xy, x=1). Furnace "easy noise" (sms.cpp snCalcFreq / NOTE_SN):
- * above the threshold each semitone steps the PSG3 period down by one from 16, and with snNoLowPeriods any
- * note above 153 writes period 1. Below the threshold the tone mapping applies (key = nv).
+ * MDSDRV pitch (key * 256 + fraction) for a noise note in a PSG3-rate mode (20xy, x=1); f = converter key * 128 + a 1/128-semitone
+ * offset (01xx/02xx). Furnace "easy noise" (sms.cpp snCalcFreq / NOTE_SN): above the threshold each semitone steps the PSG3 period
+ * down by one from 16 (linear pitch: (16<<7 - (curFreq - threshold)) >> 7, so a slide moves in whole period steps), and with
+ * snNoLowPeriods any note above 153 writes period 1. Below the threshold the tone mapping applies (pitch = 2 * f).
  * shortcut: assumes noiseDivider 64 (Sega PSG chipType 0) and no pitch/arp offset; upgrade when a song uses chipType 1/2.
  */
-function noiseKey(m: FurnaceModule, nv: number): number {
-  const N = nv + 60; // FurnacePatternParser drops the +60 of splitNoteToNote; actualNote is the full note.
+function noisePitch(m: FurnaceModule, f: number): number {
+  const F = f + 60 * 128, N = Math.floor(F / 128); // FurnacePatternParser drops the +60 of splitNoteToNote; actualNote is the full note.
   const oct = Math.log2(3579545 / (16 * 64) / (0.0625 * (m.tuning || 440)));
   let p: number;
   if (m.compatFlags.linearPitch) { // snCalcFreq, 1/128-semitone units
     const thr = Math.round(128 * 12 * oct) - 384 + 64 + 60 * 128;
-    if ((N << 7) <= thr) return nv;
-    p = Math.max(0, (2048 - ((N << 7) - thr)) >> 7);
+    if (F <= thr) return 2 * f;
+    p = Math.max(0, (2048 - (F - thr)) >> 7);
   } else { // NOTE_SN, whole notes
     const thr = Math.round(12 * oct) - 3 + 60;
-    if (N <= thr) return nv;
+    if (N <= thr) return 2 * f;
     p = Math.max(0, 16 - (N - thr));
   }
   if (m.compatFlags.snNoLowPeriods && N > 153) p = 1;
   // Sega VDP PSG plays a period-0 register as 0x400 (sn76496.cpp segapsg write, MAME the same); key 9 (period 1017) is the
   // nearest key under the 10-bit register limit, 12 cents off.
-  if (p < 1) return 9;
-  for (let k = 119; k >= 0; k--) if (psgPeriod(k) >= p) return k; // highest key at or above the period: exact for 1..16
+  if (p < 1) return 9 * 256;
+  for (let k = 119; k >= 0; k--) if (psgPeriod(k) >= p) return k * 256; // highest key at or above the period: exact for 1..16
   return 0;
 }
+/** MDSDRV keycode for a noise note in a PSG3-rate mode (see noisePitch). */
+const noiseKey = (m: FurnaceModule, nv: number): number => noisePitch(m, nv * 128) >> 8;
 
-// Easy noise (sms.cpp snCalcFreq) steps the PSG3 period once per semitone, so a slide there moves in period steps, not in the
-// semitones of an MDSDRV E8 envelope. shortcut: dropped and reported; upgrade by mapping each slide tick through noiseKey.
-const EASY_SLIDE = '01xx/02xx on an easy-noise note (period steps, not semitones)';
+// Non-linear pitch: Furnace slides the easy-noise period itself (sms.cpp NOTE_PORTA on NOTE_SN), not semitones.
+// shortcut: dropped and reported; upgrade by stepping the period per tick through noisePitch's period-to-key search.
+const EASY_SLIDE = '01xx/02xx on an easy-noise note without linear pitch (period steps, not semitones)';
 
 export class Lossy {
   private counts = new Map<string, number>();
@@ -1035,7 +1038,9 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
     };
     // tpf: sequence ticks per frame; fpf: Furnace ticks per frame (what per-frame pitch envelopes step through).
     const pss = Number(m.compatFlags.pitchSlideSpeed) || 1, tpf = (tempo + 1) / 128, fpf = tpf * fpt;
-    const pLimit = () => (prate > 0 ? Math.min(119 - curNv, MAX_NOTE - curKey) : -Math.min(curNv + 60, curKey)) * 128;
+    // PSG3-rate noise maps every offset through noisePitch, so its driver key never passes MAX_NOTE (the easy region tops out at period 1).
+    const easyMap = () => kind === 'noise' && !!(noise & 2);
+    const pLimit = () => (prate > 0 ? Math.min(119 - curNv, easyMap() ? 119 : MAX_NOTE - curKey) : -Math.min(curNv + 60, curKey)) * 128;
     // MDSDRV extended node: frame k of a node is init + (k+1)*delta, held len+1 frames (mdsdrv.68k @extended).
     // Node 0 runs the slide up to the frame before the target, node 1 holds the target.
     const npNow = (f: number) => (npPath.length ? npPath[Math.min(npPath.length - 1, Math.max(0, f - npF0))] : curNv);
@@ -1049,22 +1054,27 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
       const node = (v: number, dv: number, len: number, next: number) => { const a = w(v), d = w(dv); return [a >> 8, a & 0xff, d >> 8, d & 0xff, len, next]; };
       pInit = poff !== 0; pegDirty = true; pLimWas = prate ? pLimit() : NaN;
       let env: number[];
-      if (!prate) env = node(2 * poff, 0, 255, 0);
+      // Easy noise (noisePitch): Furnace writes a PSG3 period per semitone above the threshold, so each frame's offset goes through
+      // noisePitch (driver pitch relative to the note's own). A slide that touches that region follows it frame by frame.
+      const nz = easyMap() ? noisePitch(m, curNv * 128) : 0, pv = (v: number) => (easyMap() ? noisePitch(m, curNv * 128 + v) - nz : 2 * v);
+      if (!prate) env = node(pv(poff), 0, 255, 0);
       else {
         // Furnace steps the offset once per engine tick, not per frame: frame k plays tick round((k + 1) * fpf), so the first 64 frames
         // follow that staircase (Solar_Man FM4 68.77 s, 02 20 at 56 Hz: a smooth per-frame ramp ran up to 50 cents off). Runs of
         // equal steps share a node; `next` is the node index the driver goes to after len + 1 frames. Beyond 64 frames the ramp goes on linearly.
         const lim = pLimit(), past = (v: number) => (prate > 0 ? v >= lim : v <= lim), vals: number[] = [];
-        for (let k = 0; k < 64 && !past(poff + prate * Math.round((k + 1) * fpf)); k++) vals.push(poff + prate * Math.round((k + 1) * fpf));
+        // shortcut: an easy-noise slide follows up to 200 frames (3.3 s at 60 Hz), then the end value holds; upgrade if a song slides slower.
+        const mapped = pv(poff) !== 2 * poff || pv(lim) !== 2 * lim, cap = mapped ? 200 : 64;
+        for (let k = 0; k < cap && !past(poff + prate * Math.round((k + 1) * fpf)); k++) vals.push(poff + prate * Math.round((k + 1) * fpf));
         const nodes: Array<[number, number, number]> = [];
-        for (let i = 0, prev = poff; i < vals.length; ) {
-          const dv = vals[i] - prev; let j = i;
-          while (j + 1 < vals.length && vals[j + 1] - vals[j] === dv && j - i < 254) j++;
-          nodes.push([2 * prev, 2 * dv, j - i]); prev = vals[j]; i = j + 1;
+        for (let i = 0, prev = pv(poff); i < vals.length; ) {
+          const dv = pv(vals[i]) - prev; let j = i;
+          while (j + 1 < vals.length && pv(vals[j + 1]) - pv(vals[j]) === dv && j - i < 254) j++;
+          nodes.push([prev, dv, j - i]); prev = pv(vals[j]); i = j + 1;
         }
         const last = vals.length ? vals[vals.length - 1] : poff, d = 2 * prate * fpf, j = Math.ceil((2 * (lim - last)) / d) - 1;
-        if (vals.length === 64 && j >= 1) nodes.push([2 * last, d, Math.min(254, j - 1)]);
-        env = [...nodes.flatMap(([v, dv, len], i) => node(v, dv, len, i + 1)), ...node(2 * lim, 0, 255, nodes.length)];
+        if (!mapped && vals.length === 64 && j >= 1) nodes.push([2 * last, d, Math.min(254, j - 1)]);
+        env = [...nodes.flatMap(([v, dv, len], i) => node(v, dv, len, i + 1)), ...node(pv(lim), 0, 255, nodes.length)];
       }
       return [0xe8, extItem(env) + 1];
     };
@@ -1280,7 +1290,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
           if ((e.type === 0x01 || e.type === 0x02) && kind === 'noise') {
             if (!(noise & 2)) continue;
             const k = nv > NO_NOTE && nv < 253 ? nv : curNv;
-            if (e.value > 0 && k >= 0 && noiseKey(m, k) !== k) { lossy.add(EASY_SLIDE); prate = nrate = 0; continue; }
+            if (e.value > 0 && k >= 0 && noiseKey(m, k) !== k && !m.compatFlags.linearPitch) { lossy.add(EASY_SLIDE); prate = nrate = 0; continue; }
           }
           if ((e.type === 0x01 || e.type === 0x02) && !m.compatFlags.linearPitch) {
             nrate = (e.type === 0x01 ? 1 : -1) * Math.max(0, e.value); nChanged = true; portaXx = 0; continue;
@@ -1464,7 +1474,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
               if (ms0) cmds.push(...ms0);
             }
             let n = kind === 'fm' ? nv : kind === 'noise' && noise & 2 ? noiseKey(m, nv) : nv;
-            if (kind === 'noise' && n !== nv && (prate || nrate)) { lossy.add(EASY_SLIDE); prate = nrate = 0; }
+            if (kind === 'noise' && n !== nv && nrate) { lossy.add(EASY_SLIDE); nrate = 0; }
             // Keys above the note-byte range go through track transpose (E4). shortcut: trs state is linear, not re-set at the loop point.
             if (kind === 'noise' && !(n - trs >= 0 && n - trs <= MAX_NOTE)) { trs = n > MAX_NOTE ? n - MAX_NOTE : 0; cmds.push(0xe4, trs); }
             n -= trs;
