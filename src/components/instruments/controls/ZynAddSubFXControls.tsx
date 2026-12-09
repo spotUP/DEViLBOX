@@ -45,7 +45,7 @@ const VoiceControls: React.FC<VoiceControlsProps> = React.memo(({
       <div className="flex flex-col items-center gap-1">
         <span className="text-[10px] text-text-muted">Wave</span>
         <SegmentButton labels={WAVE_LABELS} value={merged[waveKey] as number}
-          onChange={(v) => update(waveKey, v)} activeClass="bg-accent-success text-text-primary" />
+          onChange={(v) => update(waveKey, v)} activeClass="bg-accent-success text-text-inverse" />
       </div>
       <Knob label="Volume" value={merged[volKey] as number} min={0} max={1} defaultValue={0}
         onChange={(v) => update(volKey, v)} color="var(--color-error)" />
@@ -227,7 +227,7 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
             <div className="flex flex-col gap-1 mb-3">
               <span className="text-[10px] text-text-muted">Type</span>
               <SegmentButton labels={FILTER_LABELS} value={merged.filterType}
-                onChange={(v) => updateParam('filterType', v)} activeClass="bg-accent-primary text-text-primary" />
+                onChange={(v) => updateParam('filterType', v)} activeClass="bg-accent-primary text-text-inverse" />
             </div>
             <div className="flex flex-wrap gap-4">
               <Knob label="Cutoff" value={merged.filterCutoff} min={0} max={1} defaultValue={0.8}

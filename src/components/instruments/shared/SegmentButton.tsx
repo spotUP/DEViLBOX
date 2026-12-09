@@ -11,7 +11,7 @@ interface SegmentButtonProps {
   labels: string[];
   value: number;
   onChange: (value: number) => void;
-  /** Active button color class (default: 'bg-amber-600 text-black') */
+  /** Active button color class (default: the theme warning accent) */
   activeClass?: string;
 }
 

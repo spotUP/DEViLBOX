@@ -17,19 +17,6 @@ interface UndoHistoryPanelProps {
   onClose: () => void;
 }
 
-const ACTION_TYPE_BG_COLORS: Record<string, string> = {
-  'text-blue-400': 'bg-blue-400',
-  'text-green-400': 'bg-green-400',
-  'text-yellow-400': 'bg-yellow-400',
-  'text-red-400': 'bg-red-400',
-  'text-purple-400': 'bg-purple-400',
-  'text-orange-400': 'bg-orange-400',
-  'text-accent-highlight': 'bg-accent-highlight',
-  'text-text-secondary': 'bg-neutral-400',
-};
-
-const getBgColor = (textColor: string) => ACTION_TYPE_BG_COLORS[textColor] || 'bg-neutral-400';
-
 export const UndoHistoryPanel: React.FC<UndoHistoryPanelProps> = ({ isOpen, onClose }) => {
   const { undoStack, redoStack } = useHistoryStore();
   const { undoEdit, redoEdit } = useTrackerStore();
@@ -93,7 +80,7 @@ export const UndoHistoryPanel: React.FC<UndoHistoryPanelProps> = ({ isOpen, onCl
                 onClick={() => redoEdit()}
                 title="Redo one step"
               >
-                <div className={`w-1.5 h-1.5 rounded-full ${getBgColor(getActionTypeColor(action.type))}`} />
+                <div className={`w-1.5 h-1.5 rounded-full bg-current ${getActionTypeColor(action.type)}`} />
                 <div className="flex-1 min-w-0">
                   <div className="text-[10px] text-text-secondary truncate">
                     {getActionTypeName(action.type)}
@@ -123,7 +110,7 @@ export const UndoHistoryPanel: React.FC<UndoHistoryPanelProps> = ({ isOpen, onCl
                 onClick={() => undoEdit()}
                 title="Undo one step"
               >
-                <div className={`w-1.5 h-1.5 rounded-full ${getBgColor(getActionTypeColor(action.type))}`} />
+                <div className={`w-1.5 h-1.5 rounded-full bg-current ${getActionTypeColor(action.type)}`} />
                 <div className="flex-1 min-w-0">
                   <div className="text-[10px] text-text-secondary truncate">
                     {getActionTypeName(action.type)}

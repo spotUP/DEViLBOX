@@ -11,6 +11,7 @@ import {
   type RegisterWrite,
 } from './ChipExporter';
 import type { VGMDataBlock } from './VGMExporter';
+import { Button } from '@components/ui/Button';
 
 interface ChipExportPanelProps {
   handlerRef: React.MutableRefObject<(() => Promise<false | void>) | null>;
@@ -212,13 +213,10 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
           </div>
           <div className="flex gap-2">
             {!isChipRecording ? (
-              <button
-                onClick={startChipRecording}
-                className="flex-1 px-4 py-2 rounded-lg bg-red-500 text-text-primary font-mono text-sm hover:bg-red-600 transition-colors flex items-center justify-center gap-2"
-              >
-                <span className="w-3 h-3 rounded-full bg-white" />
+              <Button variant="danger" onClick={startChipRecording} className="flex-1 justify-center gap-2">
+                <span className="w-3 h-3 rounded-full bg-current" />
                 Record
-              </button>
+              </Button>
             ) : (
               <button
                 onClick={stopChipRecording}
