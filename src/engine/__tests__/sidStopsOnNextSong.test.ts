@@ -76,4 +76,17 @@ describe('a SID stops when the next song plays', () => {
     expect(replayer.getC64SIDEngine()).toBeNull();
     replayer.stop();
   });
+
+  it('load SID, play, load MOD: the SID stops at the load, before the next play', async () => {
+    const replayer = getTrackerReplayer();
+    replayer.loadSong(songOf('SID'));
+    await replayer.play().catch(() => {});
+    const stoppedBefore = fakeSid.stopped;
+
+    replayer.loadSong(songOf('MOD'));        // a different tune: nothing of the old one may sound
+
+    expect(fakeSid.stopped).toBeGreaterThan(stoppedBefore);
+    expect(replayer.getC64SIDEngine()).toBeNull();
+    replayer.stop();
+  });
 });

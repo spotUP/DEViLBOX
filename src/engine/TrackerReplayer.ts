@@ -683,6 +683,7 @@ export type { DisplayState } from './PlaybackCoordinator';
 import { PlaybackCoordinator, type DisplayState } from './PlaybackCoordinator';
 import { cellPeriod, songUsesAmigaPeriods } from '@/lib/amiga/periodNotes';
 import { isTrackerScratchCommand } from './dj/DJScratchEngine';
+import { heldModuleBytes } from './formatFileDataFields';
 
 export class TrackerReplayer {
   // Song data
@@ -2299,9 +2300,12 @@ export class TrackerReplayer {
     // user-initiated stop. The user's stop already saved the correct position
     // via stop(true). Without this, the effect's loadSong → stop → setCurrentRow(0)
     // overwrites the saved position for WASM singleton engines (JamCracker etc.).
-    // Skip native engine stop — startNativeEngines will handle reload. Stopping
-    // them here destroys WASM state that the subsequent play() needs.
-    this.stop(false, true);
+    // A reload of the same tune (play rebuilds the song from the stores, same module
+    // bytes) skips the native stop: startNativeEngines handles the reload and a stop
+    // here destroys WASM state the following play() needs. A different tune stops
+    // them: SID / HVL / UADE etc. play on their own engines and would sound under it.
+    const oldBytes = this.song ? heldModuleBytes(this.song) : null;
+    this.stop(false, oldBytes === null || oldBytes === heldModuleBytes(song));
     // A different tune: the module engine stops answering for its channels
     // (a reload of the same tune keeps it, the module is the same).
     if (!this.isDJDeck && (song !== this.song && (!song.libopenmptFileData || song.libopenmptFileData !== this._isolationTune))) {
@@ -3263,9 +3267,10 @@ export class TrackerReplayer {
     // the moment playback begins. Without this, the first scratch attempt would
     // lazily init the buffer and immediately freeze it — resulting in silence
     // because no audio has accumulated yet. Fire-and-forget (non-blocking).
-    import('@/engine/TrackerScratchController').then(({ getTrackerScratchController }) => {
-      void getTrackerScratchController().initScratchBuffer();
-    }).catch(() => { /* scratch not available */ });
+    // The init promise is returned so the catch also covers a failed worklet load.
+    import('@/engine/TrackerScratchController')
+      .then(({ getTrackerScratchController }) => getTrackerScratchController().initScratchBuffer())
+      .catch(() => { /* scratch not available */ });
 
     // Phase 5.3: WASM-backed formats no longer need the TS scheduler.
     // Display state, hybrid notes, VU meters, and automation curves all
