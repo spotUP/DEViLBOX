@@ -43,13 +43,13 @@ export type TFMXCommandType =
   | 'portamento'  // byte0 0xC0-0xEF: portamento to note
   | 'end'         // F0: end pattern
   | 'loop'        // F1: loop
-  | 'jump'        // F2: jump to pattern
+  | 'cont'        // F2: CONT, continue at pattern/step
   | 'wait'        // F3: wait N jiffies
   | 'stop'        // F4: stop player
   | 'keyup'       // F5: key-up (note off)
   | 'vibrato'     // F6: vibrato
   | 'envelope'    // F7: envelope
-  | 'command';    // F8-FF: other commands (gosub, return, fade, etc.)
+  | 'command';    // F8-FF: GSPT ROPT FADE PPAT FXPR FLAG STOP NOP! (TFMX_PATTERN_COMMAND_NAMES)
 
 export interface TFMXPatternCommand {
   /** Original 4-byte big-endian command as u32 */

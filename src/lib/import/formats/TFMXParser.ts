@@ -433,7 +433,7 @@ function decodeTFMXPatternNative(buf: Uint8Array, patDataOffset: number): TFMXPa
     if (b0 >= 0xF0) {
       const cmdNibble = b0 & 0x0F;
       const typeMap: Record<number, TFMXCommandType> = {
-        0: 'end', 1: 'loop', 2: 'jump', 3: 'wait', 4: 'stop',
+        0: 'end', 1: 'loop', 2: 'cont', 3: 'wait', 4: 'stop',
         5: 'keyup', 6: 'vibrato', 7: 'envelope',
       };
       const type: TFMXCommandType = typeMap[cmdNibble] ?? 'command';

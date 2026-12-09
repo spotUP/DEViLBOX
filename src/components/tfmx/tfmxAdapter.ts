@@ -26,20 +26,44 @@ function hex2(val: number): string {
   return val.toString(16).toUpperCase().padStart(2, '0');
 }
 
-// ── EFFE command names ───────────────────────────────────────────────────────
+// ── Source command names (TFMX editor manual, checked against libtfmxaudiodecoder) ──
 
-const EFFE_NAMES: Record<number, string> = {
-  0x0000: 'STOP',
-  0x0001: 'LOOP',
-  0x0002: 'TEMPO',
-  0x0003: 'FADE DN',
-  0x0004: 'FADE UP',
-};
-
-export function effeCommandToString(cmd: number, param: number): string {
-  const name = EFFE_NAMES[cmd] ?? `CMD ${hex2(cmd >> 8)}${hex2(cmd & 0xFF)}`;
-  return param > 0 ? `${name} ${hex2(param >> 8)}${hex2(param & 0xFF)}` : name;
+/**
+ * Trackstep EFFE commands. 3 is TIMESHARE in the 4-voice player and 7-VOICE in the 7-voice
+ * player (the decoder runs both as trackCmd_7V); any command above 4 plays as STOP.
+ */
+export function tfmxTrackstepCommandName(cmd: number, sevenVoice: boolean): string {
+  switch (cmd) {
+    case 0: return 'STOP';
+    case 1: return 'LOOP';
+    case 2: return 'SPEED';
+    case 3: return sevenVoice ? '7-VOICE' : 'TIMESHARE';
+    case 4: return 'FADE';
+    default: return 'STOP';
+  }
 }
+
+/**
+ * An EFFE step in source words with its parameters. word1/word2 are the step's third and
+ * fourth 16-bit words. LOOP: target step, count (0 = forever). SPEED: speed, rate.
+ * FADE: speed and target volume in the low bytes. 7-VOICE: signed fine speed in word2's low byte.
+ */
+export function effeCommandToString(cmd: number, word1: number, word2 = 0, sevenVoice = false): string {
+  const name = tfmxTrackstepCommandName(cmd, sevenVoice);
+  switch (cmd) {
+    case 1: return `${name} to step ${word1} ${word2 === 0 ? 'forever' : `${word2} times`}`;
+    case 2: return `${name} ${word1} rate ${word2}`;
+    case 3: { const x = (word2 & 0xFF) > 127 ? (word2 & 0xFF) - 256 : (word2 & 0xFF); return `${name} fine ${x}`; }
+    case 4: return `${name} to ${word2 & 0xFF} speed ${word1 & 0xFF}`;
+    default: return name;
+  }
+}
+
+/** Pattern commands $F0-$FF by low nibble, names as in the TFMX editor. */
+export const TFMX_PATTERN_COMMAND_NAMES: readonly string[] = [
+  'END', 'LOOP', 'CONT', 'WAIT', 'STOP', 'KUP^', 'VIBR', 'ENVE',
+  'GSPT', 'ROPT', 'FADE', 'PPAT', 'FXPR', 'FLAG', 'STOP', 'NOP!',
+];
 
 // ── Pattern command type descriptions ────────────────────────────────────────
 
@@ -47,26 +71,19 @@ const CMD_NAMES: Record<string, string> = {
   note: 'Note',
   noteWait: 'Note+Wait',
   portamento: 'Porta',
-  end: 'End',
-  loop: 'Loop',
-  jump: 'Jump',
-  wait: 'Wait',
-  stop: 'Stop',
-  keyup: 'Key Up',
-  vibrato: 'Vibrato',
-  envelope: 'Envelope',
-  command: 'Cmd',
 };
 
 function commandEffectString(cmd: TFMXPatternCommand): string {
-  const base = CMD_NAMES[cmd.type] ?? cmd.type;
-  if (cmd.type === 'wait' && cmd.wait !== undefined) return `Wait ${cmd.wait}`;
-  if (cmd.type === 'loop') return `Loop ${hex2(cmd.byte1)}`;
-  if (cmd.type === 'jump') return `Jump ${hex2(cmd.byte1)}`;
-  if (cmd.type === 'vibrato') return `Vib ${hex2(cmd.byte1)}:${hex2(cmd.byte3)}`;
-  if (cmd.type === 'envelope') return `Env ${hex2(cmd.byte1)}:${hex2(cmd.byte3)}`;
-  if (cmd.type === 'command') return `F${cmd.byte0.toString(16).toUpperCase().slice(-1)} ${hex2(cmd.byte1)}`;
-  return base;
+  if (cmd.byte0 >= 0xF0) {
+    const name = TFMX_PATTERN_COMMAND_NAMES[cmd.byte0 & 0x0F];
+    if (cmd.type === 'wait') return `${name} ${cmd.byte1}`;
+    if (cmd.type === 'vibrato' || cmd.type === 'envelope' || cmd.type === 'loop' || cmd.type === 'cont'
+      || cmd.byte0 === 0xF8 || cmd.byte0 === 0xFA || cmd.byte0 === 0xFB) {
+      return `${name} ${hex2(cmd.byte1)}:${hex2(cmd.byte3)}`;
+    }
+    return name;
+  }
+  return CMD_NAMES[cmd.type] ?? cmd.type;
 }
 
 // ── Trackstep Matrix Columns ─────────────────────────────────────────────────
