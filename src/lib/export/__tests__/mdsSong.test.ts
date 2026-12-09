@@ -790,6 +790,12 @@ describe('furnaceToMds', () => {
     const trem = (i: number) => Math.trunc(255 * 0.5 * (1 - Math.cos((i / 128) * 2 * Math.PI)));
     expect(e2).toEqual([1, 2, 3].map((t) => [t, Math.max(0, (0x60 << 8) - trem(8 * (t + 1)) * 15) >> 8]));
   });
+  it('Solar_Man: a PSG3 period-0 noise note plays period 0x400 like the Sega PSG, not clamped to period 1', async () => {
+    // sn76496.cpp segapsg: a zero period register counts 0x400. Key 9 (period 1017) is the nearest key the driver can write.
+    const r = furnaceToMds(await parse('Solar_Man.fur'));
+    expect(r.lossy.filter((l) => /PSG3 period 0/.test(l))).toEqual([]);
+  });
+
   it('Solar_Man: 0Cxx retrigger re-keys the row note every xx ticks, not a lossy effect', async () => {
     const notes = async (rt: boolean) => {
       const m = await parse('Solar_Man.fur');

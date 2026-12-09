@@ -249,7 +249,7 @@ export function portaEnvelope(fromNv: number, toNv: number, xx: number, fm = fal
  * note above 153 writes period 1. Below the threshold the tone mapping applies (key = nv).
  * shortcut: assumes noiseDivider 64 (Sega PSG chipType 0) and no pitch/arp offset; upgrade when a song uses chipType 1/2.
  */
-function noiseKey(m: FurnaceModule, nv: number, lossy: { add(s: string): void }): number {
+function noiseKey(m: FurnaceModule, nv: number): number {
   const N = nv + 60; // FurnacePatternParser drops the +60 of splitNoteToNote; actualNote is the full note.
   const oct = Math.log2(3579545 / (16 * 64) / (0.0625 * (m.tuning || 440)));
   let p: number;
@@ -263,7 +263,9 @@ function noiseKey(m: FurnaceModule, nv: number, lossy: { add(s: string): void })
     p = Math.max(0, 16 - (N - thr));
   }
   if (m.compatFlags.snNoLowPeriods && N > 153) p = 1;
-  if (p < 1) { lossy.add('noise PSG3 period 0 (MDSDRV minimum 1)'); p = 1; }
+  // Sega VDP PSG plays a period-0 register as 0x400 (sn76496.cpp segapsg write, MAME the same); key 9 (period 1017) is the
+  // nearest key under the 10-bit register limit, 12 cents off.
+  if (p < 1) return 9;
   for (let k = 119; k >= 0; k--) if (psgPeriod(k) >= p) return k; // highest key at or above the period: exact for 1..16
   return 0;
 }
@@ -1418,7 +1420,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
               const ms0 = macStep(tick + delay);
               if (ms0) cmds.push(...ms0);
             }
-            let n = kind === 'fm' ? nv : kind === 'noise' && noise & 2 ? noiseKey(m, nv, lossy) : nv;
+            let n = kind === 'fm' ? nv : kind === 'noise' && noise & 2 ? noiseKey(m, nv) : nv;
             // Keys above the note-byte range go through track transpose (E4). shortcut: trs state is linear, not re-set at the loop point.
             if (kind === 'noise' && !(n - trs >= 0 && n - trs <= MAX_NOTE)) { trs = n > MAX_NOTE ? n - MAX_NOTE : 0; cmds.push(0xe4, trs); }
             n -= trs;
@@ -1438,7 +1440,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
             // lost under any arp table, see above). Under a slur the running table keeps the old note's transpose.
             const easyNoise = kind === 'noise' && !!(noise & 2), am = macro(m.instruments[ins], MACRO_ARP, m.version), fixedArp = hasFixedArp(ins);
             if (am && (easyNoise || fixedArp) && insRef(kind, ins).mtab >= 0) {
-              const nb = n, key = (f: number) => (easyNoise ? noiseKey(m, f, lossy) : f) - nb;
+              const nb = n, key = (f: number) => (easyNoise ? noiseKey(m, f) : f) - nb;
               if (slur && fixedArp) lossy.add('fixed arpeggio macro under a legato or 03xx note (keeps the previous note\'s table)');
               // Relative steps keep the FM key offset kb here (the table is this note's own).
               const t = slur && fixedArp ? undefined : arpTable(am, lossy, (v) => (easyNoise ? key(nv + v) : v + kb), 1 / fpt, key);
