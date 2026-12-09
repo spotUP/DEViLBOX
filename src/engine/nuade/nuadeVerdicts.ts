@@ -47,7 +47,7 @@ export const NUADE_VERDICTS: Readonly<Record<string, NuadeVerdict>> = {
   earache: {"uadeEnvelopeCorrelation":0.9653,"endAgrees":true,"defaultEngine":"nuade"},
   ems: {"uadeEnvelopeCorrelation":0.9747,"endAgrees":true,"defaultEngine":"nuade"},
   emsv6: {"uadeEnvelopeCorrelation":0.4081,"endAgrees":true,"defaultEngine":"uade","heldBecause":"perception.ems: RMS 0.011 <= 0.02; perception.ems: correlation 0.408 < 0.9; mean correlation 0.408 < 0.95"},
-  facethemusic: {"uadeEnvelopeCorrelation":0,"endAgrees":true,"defaultEngine":"native","ownNote":"not comparable: _uade_wasm_load failed (ret=-1)"},
+  facethemusic: {"uadeEnvelopeCorrelation":0,"endAgrees":true,"defaultEngine":"nuade","ownerDecision":"owner 2026-12-09: Face The Music moves to nuade unchecked; UADE 3.05 has no FTM player, so no compare reference exists","ownNote":"not comparable: _uade_wasm_load failed (ret=-1)"},
   fashiontracker: {"uadeEnvelopeCorrelation":0.9889,"endAgrees":true,"defaultEngine":"nuade"},
   fcbsi: {"uadeEnvelopeCorrelation":0.7845,"endAgrees":true,"defaultEngine":"uade","ownNote":"no headless render of Future Composer BSI's own engine (it is not driven through the shared worklet protocol)"},
   forgottenworlds: {"uadeEnvelopeCorrelation":-0.0166,"endAgrees":true,"defaultEngine":"uade","heldBecause":"forgotten worlds intro.fw: correlation -2.000 < 0.9; mean correlation -0.017 < 0.95"},

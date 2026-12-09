@@ -65,6 +65,7 @@ export function songFailures(m: SongMeasure): string[] {
  */
 const BETA = 'owner 2026-10-14: nuade is a beta that emoon will fix; default by decision, not by score (nuade for all)';
 export const OWNER_PREFERS_NUADE: Readonly<Record<string, string>> = {
+  facethemusic: 'owner 2026-12-09: Face The Music moves to nuade unchecked; UADE 3.05 has no FTM player, so no compare reference exists',
   andersoland: BETA, beathoven: BETA, bendaglishsid: BETA, coredesign: BETA, davelowe: BETA, scottjohnston: BETA, wallybeben: BETA,
 };
 

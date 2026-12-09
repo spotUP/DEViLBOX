@@ -216,6 +216,7 @@ All third-party components are compatible with GPL-3.0-or-later.
   - Dirk Bialluch
   - EarAche
   - EMS (Editeur Musical Sequentiel)
+  - Face The Music
   - Fashion Tracker
   - Howie Davies
   - InStereo! 1.0

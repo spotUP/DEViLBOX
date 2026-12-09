@@ -85,7 +85,7 @@ describe('NS-4 nuade format table', () => {
       }
       // A held replace row stays on UADE; a held dual row (nuade scores better, our engine keeps the live edit path) stays ours.
       if (f.heldBecause) expect(f.defaultEngine, f.id).toBe(f.legacyEngine);
-      if (f.role === 'dual' && f.ownEnvelopeCorrelation == null) expect(f.defaultEngine, `${f.id}: our engine stays the default until it is measured against nuade`).toBe(f.legacyEngine);
+      if (f.role === 'dual' && f.ownEnvelopeCorrelation == null && !f.ownerDecision) expect(f.defaultEngine, `${f.id}: our engine stays the default until it is measured against nuade`).toBe(f.legacyEngine);
     }
   });
 
