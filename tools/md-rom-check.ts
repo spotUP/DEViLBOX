@@ -62,7 +62,7 @@ for (const name of names) {
     const got = all.filter((e) => e.ev === 'KEYON' && e.ch !== 'DAC');
     v = { inputHash, pass: got.length > 0, seconds: SECONDS, romBytes: rom.length, lossy: song.lossy, mameKeyOns: got.length };
     if (existsSync(FURNACE)) try {
-      execFileSync(FURNACE, ['-console', '-nostatus', '-nocontrols', '-noreport', '-loglevel', 'error', '-loops', '0', '-vgmout', path.join(dir, 'f.vgm'), path.join(SONGS, `${name}.fur`)], { stdio: 'ignore', timeout: 120000 });
+      execFileSync(FURNACE, ['-console', '-nostatus', '-nocontrols', '-noreport', '-loglevel', 'error', '-loops', '0', '-vgmout', path.join(dir, 'f.vgm'), path.join(SONGS, `${name}.fur`)], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, LC_ALL: 'C' }, timeout: 120000, maxBuffer: 1 << 26 });
       const ref = starts(decode(path.join(dir, 'f.vgm'))), want = ref.filter((e) => e.t < SECONDS - 1);
       const have = all.filter((e) => e.t < SECONDS - 1); // same window as want; edge partners are found in the other side's unclipped list
       const near = (a: Ev, b: Ev[]) => b.some((x) => x.ch === a.ch && Math.abs(x.t - a.t) < 0.03);
@@ -78,7 +78,10 @@ for (const name of names) {
       Object.assign(v, { furnaceKeyOns: w2.length, mameStarts: h2.length, keyOnMatch: denom ? Math.round((hit / denom) * 10000) / 100 : 0 });
     } catch (e) {
       // The ROM ran; only the reference is missing (e.g. the Furnace CLI is older than the .fur format version): keep the ROM verdict.
-      v.error = `no reference: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`;
+      // Keep Furnace's own [ERROR] lines (it logs to stdout and stderr), e.g. 'invalid info header!' = .fur format newer than the CLI.
+      const out = e && typeof e === 'object' ? `${(e as { stdout?: unknown }).stdout ?? ''}${(e as { stderr?: unknown }).stderr ?? ''}` : '';
+      const furErr = [...new Set(out.replace(/\x1b\[[0-9;]*m/g, '').split('\n').filter((l) => l.includes('[ERROR]')).map((l) => l.trim()))].join(' | ');
+      v.error = `no reference: ${furErr || (e instanceof Error ? e.message.split('\n')[0] : String(e))}`;
     }
   } catch (e) {
     v = { inputHash, pass: false, seconds: SECONDS, error: e instanceof Error ? e.message : String(e) };
