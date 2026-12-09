@@ -107,6 +107,7 @@ target_link_options(OpenMPTSoundlib PRIVATE
 '_osl_get_num_orders',\
 '_osl_get_num_instruments',\
 '_osl_get_num_samples',\
+'_osl_get_instrument_sample',\
 '_osl_get_order_pattern',\
 '_osl_get_pattern_num_rows',\
 '_osl_get_pattern_data',\

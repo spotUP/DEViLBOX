@@ -252,19 +252,15 @@ export async function readOpenMPTSampleConfig(sampleIdx: number): Promise<Sample
         ? `data:audio/wav;base64,${arrayBufferToBase64(audioBuffer)}`
         : '';
 
-      // Compute Tone.js base note from relativeTone.
       // The sample plays at c5Speed on OpenMPT C-5 (note 61), which mapNote
-      // shows as grid note 49 = C-4 = MIDI 60 (XM/S3M/IT). relativeTone shifts
-      // semitones from there. Tone.js uses 'C4', 'C#4' - NOT tracker 'C-4'.
-      const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-      const rootMidi = 60 + (smpInfo.relativeTone || 0);
-      const toneBaseNote = `${NOTE_NAMES[((rootMidi % 12) + 12) % 12]}${Math.floor(rootMidi / 12) - 1}`;
-
+      // shows as grid note 49 = C-4 = MIDI 60. c5Speed is GetSampleRate, which
+      // already holds an XM/MOD sample's RelativeTone and FineTune: base C4,
+      // no detune, or both count twice.
       return {
         audioBuffer,
         url: sampleUrl,
-        baseNote: toneBaseNote,
-        detune: smpInfo.fineTune || 0,
+        baseNote: 'C4',
+        detune: 0,
         loop: smpInfo.hasLoop,
         loopType: smpInfo.pingPongLoop ? 'pingpong' : (smpInfo.hasLoop ? 'forward' : 'off'),
         loopStart: smpInfo.loopStart,
@@ -331,7 +327,7 @@ async function attachSamples(song: TrackerSong, samplers: InstrumentConfig[]): P
   // The soundlib now holds this module: the edit bridge must not keep a previous song's state.
   (await import('@engine/libopenmpt/OpenMPTEditBridge')).reset();
   for (const inst of samplers) {
-    const sample = await readOpenMPTSampleConfig(inst.id);
+    const sample = await readOpenMPTSampleConfig(await osl.getInstrumentSample(inst.id));
     if (sample) inst.sample = sample;
   }
 }
@@ -446,8 +442,8 @@ async function parseLoaded(buffer: ArrayBuffer, filename: string): Promise<Track
         ? (instrumentNames[i] || '')
         : (sampleNames[i] || '');
 
-      // Extract sample PCM data (1-indexed in OpenMPT)
-      const sampleConfig = await readOpenMPTSampleConfig(i + 1);
+      // XM/IT instrument n is not sample n: read the sample its keyboard plays on C-4.
+      const sampleConfig = await readOpenMPTSampleConfig(await osl.getInstrumentSample(i + 1));
 
       instruments.push({
         id: i + 1,

@@ -161,6 +161,12 @@ export async function getInstrumentNames(): Promise<string[]> {
   return JSON.parse(m.UTF8ToString(ptr));
 }
 
+/** The sample (1-based) instrument `instrIdx` plays on grid C-4; 0 for none. Module without instruments: the same index. */
+export async function getInstrumentSample(instrIdx: number): Promise<number> {
+  const m = await getModule();
+  return m._osl_get_instrument_sample(instrIdx);
+}
+
 export async function getSampleNames(): Promise<string[]> {
   const m = await getModule();
   const ptr = m._osl_get_sample_names_json();

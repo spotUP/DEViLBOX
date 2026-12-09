@@ -396,6 +396,24 @@ int32_t osl_get_num_samples(void) {
     return g_sf ? g_sf->GetNumSamples() : 0;
 }
 
+/**
+ * The sample instrument instrIdx (1-based) plays on OpenMPT C-5 (grid C-4):
+ * an XM/IT instrument maps notes to samples through its keyboard table, so
+ * its index is not a sample index. A module without instruments plays sample
+ * instrIdx itself. 0 when the instrument has no sample there.
+ */
+EMSCRIPTEN_KEEPALIVE
+int32_t osl_get_instrument_sample(int32_t instrIdx) {
+    if (!g_sf || instrIdx < 1) return 0;
+    if (g_sf->GetNumInstruments() == 0)
+        return instrIdx <= static_cast<int32_t>(g_sf->GetNumSamples()) ? instrIdx : 0;
+    if (instrIdx > static_cast<int32_t>(g_sf->GetNumInstruments())) return 0;
+    const ModInstrument *ins = g_sf->Instruments[instrIdx];
+    if (!ins) return 0;
+    const SAMPLEINDEX smp = ins->Keyboard[NOTE_MIDDLEC - NOTE_MIN];
+    return smp <= g_sf->GetNumSamples() ? smp : 0;
+}
+
 EMSCRIPTEN_KEEPALIVE
 const char *osl_get_instrument_names_json(void) {
     if (!g_sf) return "[]";
