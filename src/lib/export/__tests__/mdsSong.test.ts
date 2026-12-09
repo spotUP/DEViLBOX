@@ -892,3 +892,20 @@ describe('PSG 04xy without linear pitch', () => {
     expect(s.lossy.some((l) => l.startsWith('effect 04'))).toBe(false);
   });
 });
+
+describe('FM6 sample loop', () => {
+  it('MegadriveOverdrive: a looped FM6 sample keeps looping for the note (MDSDRV has no PCM loop, the copy is unrolled), not played once', async () => {
+    const m = await parse('MegadriveOverdrive.fur');
+    const s = furnaceToMds(m);
+    expect(s.lossy.some((l) => l.startsWith('FM6 sample loop'))).toBe(false);
+    // Sample 0 (27905 frames, loop 21905-25905): each copy runs as long as its longest note (note off stops the DAC, genesis.cpp
+    // dacSample = -1), so the notes here, all shorter than one pass, take less PCM than one pass per copy did.
+    for (const sm of m.samples) { sm.loop = false; }
+    expect(s.pcm.length).toBeLessThan(furnaceToMds(m).pcm.length);
+  });
+  it('Equinox Intro: unrolled loops past the 4 MB ROM fall back to one pass for the longest notes and say so', async () => {
+    const s = await convert('Equinox Intro.fur');
+    expect(s.pcm.length).toBeLessThanOrEqual(0x400000 - 0x18000);
+    expect(s.lossy.some((l) => l.startsWith('FM6 sample loop unrolled past the 4 MB ROM'))).toBe(true);
+  });
+});

@@ -635,26 +635,55 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
   // vol: the FM6 volume at note-on; its residual to the driver's 2 dB PCM step is baked into this copy of the sample (pcmDacScale).
   // off: 90xx-92xx sample offset in source frames. MDSDRV has no offset command, so the header points at a copy that starts there
   // (deduped per offset); an offset at or past the end plays nothing (genesis.cpp: dacPos >= samples ends the sample), as -1.
+  // A looped sample: MDSDRV headers have no loop (mdsseq.md "PCM header format"), so the copy is unrolled through the loop for the
+  // longest note that plays it (pcmNeed, seconds); genesis.cpp loops forward only (dacPos >= loopEnd -> loopStart).
+  const pcmJobs: { i: number; smp: number; freqNote: number; vol: number; off: number }[] = [], pcmNeed = new Map<number, number>();
+  const pcmLoops = (sm: { loop: boolean; loopStart: number; loopEnd: number; length: number }) => sm.loop && sm.loopStart >= 0 && sm.loopStart < sm.loopEnd && sm.loopEnd <= sm.length;
   const pcmRef = (smp: number, freqNote: number, vol: number, off = 0): number => {
-    const k = `${smp}:${freqNote}:${vol}:${off}`, sc = pcmDacScale(vol);
+    const k = `${smp}:${freqNote}:${vol}:${off}`;
     if (pcmItems.has(k)) return pcmItems.get(k)!;
     const sm = m.samples[smp];
-    if (off >= sm.length) return -1;
-    const src = (sm.depth === 16 ? Array.from(sm.data, (v) => v >> 8) : Array.from(sm.data)).slice(off);
+    if (off >= (pcmLoops(sm) ? Math.max(sm.loopEnd, sm.length) : sm.length)) return -1;
     if (sm.depth !== 8 && sm.depth !== 16) lossy.add(`FM6 sample depth ${sm.depth} (played as 8-bit data)`);
-    if (sm.loop) lossy.add('FM6 sample loop (played once)');
-    const step = (sm.c4Rate || 8363) * 2 ** ((freqNote - 108) / 12) / PCM_HZ;
-    const data = Array.from({ length: Math.max(1, Math.floor(src.length / step)) }, (_, j) => (Math.max(-128, Math.min(127, Math.round(src[Math.floor(j * step)] * sc))) + 128) & 0xff);
-    // MDSDRV volume tables take unsigned samples (mdsdrv.68k: -128 + byte before the multiply); Furnace data is signed.
-    // 2-channel mode at rate 8 reads 32-byte blocks (mdssub.z80 alignment table); keep each sample inside one 32 KiB bank when it fits.
-    while (pcm.length & 31) pcm.push(0);
-    if (data.length <= 0x8000 && (pcm.length & 0x7fff) + data.length > 0x8000) while (pcm.length & 0x7fff) pcm.push(0);
-    const at = pcm.length;
-    for (const b of data) pcm.push(b); // no spread: a long sample overflows the argument stack
-    pcm.push(...new Array(32).fill(0)); // the driver reads a few bytes past the end
-    const i = item([8, (at >> 16) & 0xff, (at >> 8) & 0xff, at & 0xff, ...be16(data.length >>> 16), ...be16(data.length & 0xffff)]);
+    const i = item([]);
+    pcmJobs.push({ i, smp, freqNote, vol, off });
     pcmItems.set(k, i);
     return i;
+  };
+  // PCM blob budget: a 4 MB ROM less the player and a 64 KiB sequence, rounded to the 32 KiB PCM alignment (mdRom.ts buildMdRom).
+  const PCM_BUDGET = 0x400000 - 0x18000;
+  const pcmBuild = () => {
+    const plan = pcmJobs.map((j) => {
+      const sm = m.samples[j.smp], step = (sm.c4Rate || 8363) * 2 ** ((j.freqNote - 108) / 12) / PCM_HZ;
+      const once = Math.max(1, Math.floor((sm.length - j.off) / step));
+      return { ...j, step, once, n: pcmLoops(sm) ? Math.max(1, Math.ceil((pcmNeed.get(j.i) ?? 0) * PCM_HZ)) : once };
+    });
+    const lay = () => {
+      pcm.length = 0;
+      for (const { i, smp, vol, off, step, n } of plan) {
+        const sm = m.samples[smp], sc = pcmDacScale(vol), lp = pcmLoops(sm);
+        const src = sm.depth === 16 ? Array.from(sm.data, (v) => v >> 8) : Array.from(sm.data);
+        const at = (j: number) => { const q = off + Math.floor(j * step); return lp && q >= sm.loopEnd ? sm.loopStart + ((q - sm.loopEnd) % (sm.loopEnd - sm.loopStart)) : q; };
+        // MDSDRV volume tables take unsigned samples (mdsdrv.68k: -128 + byte before the multiply); Furnace data is signed.
+        // 2-channel mode at rate 8 reads 32-byte blocks (mdssub.z80 alignment table); keep each sample inside one 32 KiB bank when it fits.
+        while (pcm.length & 31) pcm.push(0);
+        if (n <= 0x8000 && (pcm.length & 0x7fff) + n > 0x8000) while (pcm.length & 0x7fff) pcm.push(0);
+        const a = pcm.length;
+        for (let j = 0; j < n; j++) pcm.push((Math.max(-128, Math.min(127, Math.round(src[at(j)] * sc))) + 128) & 0xff);
+        for (let j = 0; j < 32; j++) pcm.push(0); // the driver reads a few bytes past the end
+        items[i] = [8, (a >> 16) & 0xff, (a >> 8) & 0xff, a & 0xff, ...be16(n >>> 16), ...be16(n & 0xffff)];
+      }
+    };
+    lay();
+    // Over budget: the longest unrolls go back to one pass through the sample (measured Equinox Intro: 4.79 MB fully unrolled).
+    while (pcm.length > PCM_BUDGET) {
+      const byExtra = plan.filter((p) => p.n > p.once).sort((x, y) => (y.n - y.once) - (x.n - x.once));
+      if (!byExtra.length) break;
+      let cut = 0;
+      for (const p of byExtra) { if (cut >= pcm.length - PCM_BUDGET) break; cut += p.n - p.once; p.n = p.once; }
+      lossy.add('FM6 sample loop unrolled past the 4 MB ROM (the longest notes play the sample once)');
+      lay();
+    }
   };
   // Conductor track on dummy channel 0f. F9 is one byte in 1/128 NTSC frames, so 60 Hz falls between 7f (59.92 Hz) and 80 (60.39 Hz);
   // one fixed value drifts 0.13 percent (measured: highscorefollin 40 ms late at 31.6 s). Dither both per 128-tick block so tick k
@@ -771,6 +800,8 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
       continue;
     }
     const kind = kinds[ch], op = opOf?.[ch] ?? 0, pcm2 = dual && ids[ch] === 0x0a, fm6 = ids[ch] === 5 || pcm2;
+    let dacH = -1, dacT = 0; // the DAC header playing and its start tick: a looped sample is unrolled for its longest note (pcmNeed)
+    const dacEnd = () => { if (dacH >= 0) pcmNeed.set(dacH, Math.max(pcmNeed.get(dacH) ?? 0, (tick - dacT) / rate)); dacH = -1; };
     let envPh: HitPhase | undefined, trs = 0, kb = 0, ins = 0, vol = kind === 'fm' ? 127 : 15, pan = 0xc0, dtn = 0, noise = 3, sounding = false, any = false, tick = 0, slideEnd = 0, prevKey = -1, pegDirty = false, portaXx = 0, legato = 0, arpBase = 0;
     // 01xx/02xx (linear pitch): rate in 1/128 semitone per Furnace tick, poff = offset after the last tick so far. Furnace keeps the slide
     // running across notes and note offs (playback.cpp 0x01/0x02 leave inPorta false; NOTE_ON resets baseFreq, the slide goes on), so each
@@ -1246,6 +1277,8 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         // shortcut: a 90xx without a sample note (Furnace jumps the playing sample and the next note keeps setPos) is dropped; upgrade with a header at the jump.
         if (rowOff >= 0 && !dac) lossy.add('90xx-92xx sample offset without a sample note (ignored)');
         if (pcmOn && !isNote && cell && cell.volume >= 0 && isDac(ins) && !m.compatFlags.noOPN2Vol) lossy.add('FM6 DAC volume change mid-note (driver 2 dB step only)');
+        if (isNote || isOff) dacEnd();
+        if (dac && isNote) { dacH = dacHdr; dacT = tick; }
         if (dac && isNote) { curIns = compatDac ? -1 : ins; drvVoice = -1; pcmOn = true; if (dacHdr !== curPcm) { curPcm = dacHdr; cmds.unshift(0xf0, dacHdr); } }
         else if (isNote) { pcmOn = false; curPcm = -1; }
         if (!isNote && sounding) {
@@ -1394,8 +1427,10 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
       if (wrapPass) wrap = bytes;
       else out.push({ bytes, tieStart, head: ci === loopChunk ? (faAt >= 0 ? faAt : bytes.length) : headLen });
     }
+    dacEnd(); // shortcut: the last note is unrolled to the song end, not on through a loop wrap; upgrade if a pad rings across the wrap
     if (any) tracks.push({ ch, op, chunks: out, wrap });
   }
+  pcmBuild();
 
   if (tracks.some((t) => t.op > 1) && !tracks.some((t) => t.op === 1)) lossy.add('extended channel 3: OP1 never plays, so no FM3 voice is loaded');
 
