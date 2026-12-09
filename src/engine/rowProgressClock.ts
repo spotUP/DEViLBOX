@@ -58,3 +58,13 @@ export function createChannelRowsClock(maxMs = 50): (rows: readonly number[], no
     return rows.map((r, ch) => (r >= 0 ? r + (speed[ch] ?? 0) * ahead : r));
   };
 }
+
+/**
+ * The shared play row for a view whose columns report fractional rows on one clock (TFMX):
+ * the furthest column, since a live column cannot pass the song's tick and an ended or
+ * looped one only falls behind. Whole row plus sub-row progress; null when no column plays.
+ */
+export function sharedRowOfChannels(rows: readonly number[]): { row: number; progress: number } | null {
+  const top = Math.max(-1, ...rows);
+  return top < 0 ? null : { row: Math.floor(top), progress: top - Math.floor(top) };
+}

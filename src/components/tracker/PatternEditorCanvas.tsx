@@ -55,7 +55,7 @@ import { haptics } from '@/utils/haptics';
 import { getTrackerReplayer } from '@engine/TrackerReplayer';
 import { getTrackerScratchController } from '@engine/TrackerScratchController';
 import { getFormatPlaybackState, getClockPosition } from '@engine/FormatPlaybackState';
-import { createChannelRowsClock, createRowProgressClock } from '@engine/rowProgressClock';
+import { createChannelRowsClock, createRowProgressClock, sharedRowOfChannels } from '@engine/rowProgressClock';
 import * as Tone from 'tone';
 import { heardContextTime } from '@engine/audioLatency';
 import { useSettingsStore } from '@stores/useSettingsStore';
@@ -2888,6 +2888,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       if (!wasmPos.active) wasmPatternRef.current = null;
       // A scratch pauses the WASM engines, so their position freezes; the
       // scratch clock is the play head while it runs, whatever engine plays.
+      const channelRows = wasmPos.active && wasmPos.channelRows.length > 0 && useFormatStore.getState().tfmxNative
+        ? (getEffectiveSmoothScrolling() ? wasmChannelRowsClockRef.current(wasmPos.channelRows, performance.now()) : wasmPos.channelRows.map(Math.floor)) : undefined;
       const scratch = getTrackerScratchController();
       const scratchState = scratch.isActive && useEditorStore.getState().followPlayback
         ? scratch.getScratchDisplayState(rowHeightRef.current) : null;
@@ -2900,6 +2902,12 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         currentRow = wasmPos.row;
         const progress = wasmRowClockRef.current.update(wasmPos.row, performance.now());
         if (getEffectiveSmoothScrolling()) smoothOffset = progress * rowHeightRef.current;
+        // Column rows on the tick clock (TFMX): the centre row reads the same rows, or it lags the columns.
+        const shared = channelRows && sharedRowOfChannels(channelRows);
+        if (shared) {
+          currentRow = shared.row;
+          smoothOffset = getEffectiveSmoothScrolling() ? shared.progress * rowHeightRef.current : 0;
+        }
         // Row and pattern come from the SAME clock — see wasmPatternHold.ts.
         const resolved = resolveWasmPattern({
           songPos: wasmPos.songPos,
@@ -2957,8 +2965,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           smoothOffset, // Send the accurately computed offset
           patternIndex: activePatternIdx,
           isPlaying:    effectiveIsPlaying,
-          channelRows:  wasmPos.active && wasmPos.channelRows.length > 0 && useFormatStore.getState().tfmxNative
-            ? (getEffectiveSmoothScrolling() ? wasmChannelRowsClockRef.current(wasmPos.channelRows, performance.now()) : wasmPos.channelRows.map(Math.floor)) : undefined,
+          channelRows,
           bpm:          transportState.bpm,
           speed:        transportState.speed,
           smoothScrolling: getEffectiveSmoothScrolling(),
