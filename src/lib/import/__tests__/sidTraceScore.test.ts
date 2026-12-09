@@ -235,6 +235,24 @@ describe('GoatTracker instrument vibrato', () => {
   });
 });
 
+/**
+ * Measured 2026-12-09 (first 3000 frames, MagSID root-note port), each 0.02 under the measured score and
+ * heard share, so a decode change that loses notes fails here. DMC4 was 0.2186 before the root-note port.
+ */
+const FLOORS: Record<string, { score: number; heard: number }> = {
+  'abaddon-starfish-test.sid': { score: 0.60, heard: 0.18 },
+  'bax-hc-dmc4.sid': { score: 0.66, heard: 0.54 },
+  'cmp-dns-jchnewplayer20.sid': { score: 0.56, heard: 0.28 },
+  'eco-fog-goattracker2.sid': { score: 0.52, heard: 0.87 },
+  'galway-wizball.sid': { score: 0.44, heard: 0.97 },
+  'hubbard-commando.sid': { score: 0.50, heard: 0.63 },
+  'jch-awry-sidfactory2.sid': { score: 0.66, heard: 0.67 },
+  'jch-tyne-cheesecutter2.sid': { score: 0.65, heard: 0.05 },
+  'lees-last-ninja.sid': { score: 0.34, heard: 0.53 },
+  'proton-cybernoid-goattracker2.sid': { score: 0.64, heard: 0.60 },
+  'tel-cybernoid-futurecomposer.sid': { score: 0.45, heard: 0.61 },
+};
+
 describe('GoatTracker conversion of a SID trace replays in the GTUltra core', () => {
   for (const file of readdirSync(DIR).filter((f) => f.endsWith('.sid')).sort()) {
     it(`${file}: replay score`, async () => {
@@ -255,6 +273,11 @@ describe('GoatTracker conversion of a SID trace replays in the GTUltra core', ()
         misses: s.firstMisses.slice(0, 6),
       };
       console.log('SIDSCORE ' + JSON.stringify(row));
+      const floor = FLOORS[file];
+      if (floor) {
+        expect(s.score).toBeGreaterThanOrEqual(floor.score);
+        expect(s.heard).toBeGreaterThanOrEqual(floor.heard);
+      }
       if (RESULTS) {
         const all = existsSync(RESULTS) ? JSON.parse(readFileSync(RESULTS, 'utf8')) as Array<{ file: string }> : [];
         writeFileSync(RESULTS, JSON.stringify([...all.filter((r) => r.file !== file), row], null, 1));
