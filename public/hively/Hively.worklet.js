@@ -484,6 +484,30 @@ class HivelyProcessor extends AudioWorkletProcessor {
     }
   }
 
+  /**
+   * Read an isolation or dub ring with the main ring's read pattern. These rings
+   * are filled frame for frame with the main one, so read at 1x while the tune
+   * plays at a scratch / tape-stop / slider rate they starved or piled up: the
+   * channel-routed master effects and dub sends played out of time with the mix
+   * (AHX scratch, 2026-12-09).
+   */
+  readSideRing(ring, outL, outR, count, fracs, steps) {
+    const size = this.ringSize;
+    let consumed = 0;
+    for (let i = 0; i < count; i++) {
+      if (ring.ringAvailable - consumed < 2) break;
+      const a = ring.ringReadPos;
+      const b = (a + 1) % size;
+      const f = fracs[i];
+      outL[i] = ring.ringL[a] + (ring.ringL[b] - ring.ringL[a]) * f;
+      outR[i] = ring.ringR[a] + (ring.ringR[b] - ring.ringR[a]) * f;
+      const step = Math.min(steps[i], ring.ringAvailable - consumed - 1);
+      ring.ringReadPos = (a + step) % size;
+      consumed += step;
+    }
+    ring.ringAvailable -= consumed;
+  }
+
   seekToRow(position, row) {
     const w = this.wasm;
     if (!w || !this.tuneLoaded) return;
@@ -806,7 +830,16 @@ class HivelyProcessor extends AudioWorkletProcessor {
 
       // Add ring buffer samples into output, reading at `rate` with linear
       // interpolation between neighbouring stored samples.
+      // The read pattern (frac + step per output sample) is kept, so the isolation
+      // and dub rings, written frame for frame with this one, are read at the same rate.
+      if (!this.readFracs || this.readFracs.length < numSamples) {
+        this.readFracs = new Float32Array(numSamples);
+        this.readSteps = new Uint32Array(numSamples);
+      }
+      const fracs = this.readFracs;
+      const steps = this.readSteps;
       let consumed = 0;
+      let readCount = 0;
       for (let i = 0; i < numSamples; i++) {
         // One whole sample must remain beyond the one being read, because the
         // interpolation needs its neighbour.
@@ -816,6 +849,9 @@ class HivelyProcessor extends AudioWorkletProcessor {
         const f = this.ringReadFrac;
         outputL[i] = this.ringL[a] + (this.ringL[b] - this.ringL[a]) * f;
         outputR[i] = this.ringR[a] + (this.ringR[b] - this.ringR[a]) * f;
+        fracs[i] = f;
+        steps[i] = 0;
+        readCount = i + 1;
 
         this.ringReadFrac += rate;
         const whole = Math.floor(this.ringReadFrac);
@@ -825,6 +861,7 @@ class HivelyProcessor extends AudioWorkletProcessor {
           const step = Math.min(whole, this.ringAvailable - consumed - 1);
           this.ringReadPos = (this.ringReadPos + step) % this.ringSize;
           consumed += step;
+          steps[i] = step;
         }
       }
       this.ringAvailable -= consumed;
@@ -839,13 +876,7 @@ class HivelyProcessor extends AudioWorkletProcessor {
         const slotR = slotOutput[1] || slotOutput[0];
         slotL.fill(0);
         slotR.fill(0);
-        const isoAvail = Math.min(numSamples, ring.ringAvailable);
-        for (let i = 0; i < isoAvail; i++) {
-          slotL[i] = ring.ringL[ring.ringReadPos];
-          slotR[i] = ring.ringR[ring.ringReadPos];
-          ring.ringReadPos = (ring.ringReadPos + 1) % this.ringSize;
-        }
-        ring.ringAvailable -= isoAvail;
+        this.readSideRing(ring, slotL, slotR, readCount, fracs, steps);
       }
 
       // ── Dub-send outputs (one per active dub channel) ──
@@ -860,13 +891,7 @@ class HivelyProcessor extends AudioWorkletProcessor {
         const slotR = slotOutput[1] || slotOutput[0];
         slotL.fill(0);
         slotR.fill(0);
-        const dubAvail = Math.min(numSamples, ring.ringAvailable);
-        for (let i = 0; i < dubAvail; i++) {
-          slotL[i] = ring.ringL[ring.ringReadPos];
-          slotR[i] = ring.ringR[ring.ringReadPos];
-          ring.ringReadPos = (ring.ringReadPos + 1) % this.ringSize;
-        }
-        ring.ringAvailable -= dubAvail;
+        this.readSideRing(ring, slotL, slotR, readCount, fracs, steps);
       }
     }
 
