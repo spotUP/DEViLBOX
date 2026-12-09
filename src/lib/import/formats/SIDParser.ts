@@ -1,20 +1,31 @@
 /**
  * SIDParser.ts — Commodore 64 SID file format parser (PSID/RSID)
  *
- * Parses the 124–128 byte header to extract metadata and runs 6502 CPU
- * emulation to intercept SID chip register writes for real note extraction.
+ * Parses the 124–128 byte header to extract metadata. The tune is traced and
+ * decoded to notes in C (gtultra-wasm/src/sidtosng.c), the same decoder the
+ * GoatTracker converter uses.
  */
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, ChannelData, InstrumentConfig } from '@/types';
-import { Cpu6502, type MemoryMap } from '@/lib/import/cpu/Cpu6502';
 import { getCachedPatterns, cachePatterns } from '@/lib/import/formats/SIDPatternCache';
 import { parseSIDHeader } from '@/lib/sid/SIDHeaderParser';
 import { DEFAULT_FURNACE } from '@/types/instrument/defaults';
-import {
-  segmentNotes, inferInstruments, fitGrid, rowOfFrame,
-  type VoiceFrame, type DecodedNote,
-} from '@/lib/import/formats/sidTraceDecode';
+import { sidDecodeNotesWith, sidTraceDumpWith, type SidDecodedNote } from '@/lib/import/formats/sidToSng';
+import { loadGTUltraModule, type GTUltraModule } from '@/engine/gtultra/gtUltraModule';
+
+/** One voice's registers at one frame. */
+export interface VoiceFrame {
+  freq: number;     // 16 bit
+  pulse: number;    // 12 bit
+  control: number;  // $D404 style control register
+  ad: number;
+  sr: number;
+  /** Chip-wide filter state at this frame: cutoff high byte, resonance/route, mode/volume. */
+  cutoff: number;
+  resRoute: number;
+  modeVol: number;
+}
 
 function emptyCell(): TrackerCell {
   return { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
@@ -26,10 +37,7 @@ function readStr(buf: Uint8Array, off: number, len: number): string {
   return s.trim();
 }
 
-/** Per-frame register snapshot of every voice (chips * 3). */
-type FrameState = VoiceFrame[];
-
-/** The per-frame register trace of a SID tune: what `traceSid` returns. */
+/** The per-frame register trace of a SID tune: what `traceSidWith` returns. */
 export interface SidTrace {
   /** [voice][frame], voice = chip * 3 + voice-in-chip. */
   voices: VoiceFrame[][];
@@ -71,145 +79,39 @@ function readSidSetup(buf: Uint8Array): SidSetup {
 }
 
 /**
- * Run the tune's 6502 code and return the per-frame SID register trace.
- * Pure: no cache, no song building. Null when the file is not a PSID/RSID or
- * has no init/play code to run. The one trace loop (parseSIDFile and the
- * GoatTracker builder both read it).
+ * The per-frame SID register trace of a tune, traced in C (sid_trace_dump).
+ * Null when the file is not a PSID/RSID or has no init/play code to run.
  */
-export function traceSid(buffer: ArrayBuffer): SidTrace | null {
-  if (!isSIDFormat(buffer)) return null;
-  const buf = new Uint8Array(buffer);
+export function traceSidWith(m: GTUltraModule, buf: Uint8Array): SidTrace | null {
+  if (!isSIDFormat(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer)) return null;
   const st = readSidSetup(buf);
   if (!(st.loadAddr > 0 && st.initAddr > 0)) return null;
-  const run = runSIDEmulation(buf, st.loadAddr, st.initAddr, st.playAddr, st.codeOffset, st.chipBases);
-  if (run.frameStates.length === 0) return null;
-  const numVoices = st.chipBases.length * 3;
+  const t = sidTraceDumpWith(m, buf);
+  if (!t || t.frames === 0) return null;
   return {
-    voices: Array.from({ length: numVoices }, (_, v) => run.frameStates.map((fs) => fs[v])),
-    chipRegs: run.chipRegs,
-    frameRate: st.isNTSC ? 60 : 50,
-    chips: st.chipBases.length,
-    chipBases: st.chipBases,
-    chipModels: st.chipModels,
-    clock: st.isNTSC ? 1022727 : 985248,
-    frames: run.frameStates.length,
+    voices: t.voices, chipRegs: t.chipRegs,
+    frameRate: st.isNTSC ? 60 : 50, chips: t.chips, chipBases: st.chipBases, chipModels: st.chipModels,
+    clock: t.clock, frames: t.frames,
   };
 }
 
-function runSIDEmulation(
-  buf: Uint8Array,
-  loadAddr: number, initAddr: number, playAddr: number,
-  dataOffset: number, chipBases: number[],
-): { frameStates: FrameState[]; chipRegs: Uint8Array[] } {
-  const numVoices = chipBases.length * 3;
-  // 18000 frames ≈ 6 min PAL / 5 min NTSC — covers most SID tunes
-  const FRAMES = 18000;
-  const MAX_TOTAL_CYCLES = 80_000_000; // safety budget
-
-  const ram = new Uint8Array(0x10000);
-  const code = buf.subarray(dataOffset);
-  const codeLen = Math.min(code.length, 0x10000 - loadAddr);
-  ram.set(code.subarray(0, codeLen), loadAddr);
-
-  // One 32-byte register window per chip, at the chip's base address.
-  const sidRegs = new Uint8Array(0x20 * chipBases.length);
-  const chipOf = (addr: number): number => chipBases.findIndex((b) => addr >= b && addr < b + 0x20);
-
-  let ciaTimerA = 0x4025; // PAL default
-  let ciaTimerACycles = 0;
-
-  // KERNAL ROM stubs — RTS at common entry points
-  const KERNAL_STUBS = [
-    0xEA31, 0xEA81, 0xFE47, 0xFF48, 0xFF81, 0xFF84, 0xFF87,
-    0xFFE1, 0xFFE4, 0xFFD2, 0xFFCF, 0xFFC0, 0xFFC3, 0xFFC6, 0xFFC9, 0xFFCC,
-  ];
-  for (const addr of KERNAL_STUBS) ram[addr] = 0x60;
-
-  ram[0xFFFA] = 0x48; ram[0xFFFB] = 0xFF; // NMI
-  ram[0xFFFC] = 0x00; ram[0xFFFD] = 0x00; // RESET
-  ram[0xFFFE] = 0x47; ram[0xFFFF] = 0xFE; // IRQ
-
-  ram[0x0314] = 0x31; ram[0x0315] = 0xEA; // IRQ → $EA31
-  ram[0x0316] = 0x66; ram[0x0317] = 0xFE;
-  ram[0x0318] = 0x47; ram[0x0319] = 0xFE;
-
-  const mem: MemoryMap = {
-    read(addr) {
-      addr &= 0xFFFF;
-      if ((addr >= 0xD400 && addr < 0xD800) || addr >= 0xDE00) { const c = chipOf(addr); if (c >= 0) return sidRegs[c * 0x20 + addr - chipBases[c]]; }
-      if (addr === 0xDC04) return ciaTimerA & 0xFF;
-      if (addr === 0xDC05) return (ciaTimerA >> 8) & 0xFF;
-      if (addr === 0xDC0D) return 0x01;
-      if (addr === 0xD012) return (ciaTimerACycles >> 6) & 0xFF;
-      if (addr === 0xD011) return 0x1B;
-      return ram[addr];
-    },
-    write(addr, val) {
-      addr &= 0xFFFF;
-      ram[addr] = val;
-      if ((addr >= 0xD400 && addr < 0xD800) || addr >= 0xDE00) { const c = chipOf(addr); if (c >= 0) sidRegs[c * 0x20 + addr - chipBases[c]] = val; }
-      if (addr === 0xDC04) ciaTimerA = (ciaTimerA & 0xFF00) | val;
-      if (addr === 0xDC05) ciaTimerA = (ciaTimerA & 0x00FF) | (val << 8);
-    },
-  };
-
-  const cpu = new Cpu6502(mem);
-  cpu.reset(initAddr);
-  cpu.setA(0);
-  cpu.callSubroutine(initAddr);
-
-  // Resolve play address for RSID files (playAddr === 0)
-  let effectivePlayAddr = playAddr;
-  if (effectivePlayAddr === 0) {
-    const irqAddr = ram[0x0314] | (ram[0x0315] << 8);
-    if (irqAddr !== 0xEA31 && irqAddr >= loadAddr && irqAddr < loadAddr + codeLen) {
-      effectivePlayAddr = irqAddr;
-    }
-  }
-  if (effectivePlayAddr === 0) return { frameStates: [], chipRegs: [] };
-
-  const frameStates: FrameState[] = [];
-  const chipRegs: Uint8Array[] = [];
-  let totalCycles = 0;
-
-  for (let f = 0; f < FRAMES && totalCycles < MAX_TOTAL_CYCLES; f++) {
-    ciaTimerACycles += 20000;
-    cpu.callSubroutine(effectivePlayAddr);
-    totalCycles += 5000; // approximate
-
-    const voiceFrames: VoiceFrame[] = [];
-    for (let v = 0; v < numVoices; v++) {
-      const chip = Math.floor(v / 3) * 0x20;
-      const base = chip + (v % 3) * 7;
-      voiceFrames.push({
-        freq: (sidRegs[base + 1] << 8) | sidRegs[base + 0],
-        pulse: ((sidRegs[base + 3] & 0x0F) << 8) | sidRegs[base + 2],
-        control: sidRegs[base + 4],
-        ad: sidRegs[base + 5],
-        sr: sidRegs[base + 6],
-        cutoff: sidRegs[chip + 22],
-        resRoute: sidRegs[chip + 23],
-        modeVol: sidRegs[chip + 24],
-      });
-    }
-    frameStates.push(voiceFrames);
-    chipRegs.push(sidRegs.slice());
-  }
-
-  return { frameStates, chipRegs };
+/** Row of a frame on the fitted grid (one frame of slack for player jitter at 4+ frames per row). */
+function rowOfFrame(grid: { framesPerRow: number; origin: number }, frame: number): number {
+  const tolerance = grid.framesPerRow >= 4 ? 1 : 0;
+  return Math.max(0, Math.floor((frame - grid.origin + tolerance) / grid.framesPerRow));
 }
 
 // ── Notes on the fitted row grid ──
 
 /** Lay gate-segmented notes on rows of `framesPerRow` frames from `origin`. */
 function notesToRows(
-  notes: DecodedNote[], grid: { framesPerRow: number; origin: number },
+  notes: SidDecodedNote[], grid: { framesPerRow: number; origin: number },
   frameCount: number, numCh: number,
 ): TrackerCell[][] {
   const totalRows = rowOfFrame(grid, frameCount - 1) + 1;
   const rows: TrackerCell[][] = Array.from({ length: totalRows }, () =>
     Array.from({ length: numCh }, emptyCell));
-  const byVoice: DecodedNote[][] = Array.from({ length: numCh }, () => []);
+  const byVoice: SidDecodedNote[][] = Array.from({ length: numCh }, () => []);
   for (const n of notes) if (n.voice < numCh) byVoice[n.voice].push(n);
   for (let v = 0; v < numCh; v++) {
     const list = byVoice[v];
@@ -352,9 +254,8 @@ function detectLoop(positions: number[]): { trimEnd: number; restartPos: number 
   return { trimEnd: len, restartPos: 0 };
 }
 
-function makeSidInstrument(id: number, n: DecodedNote, model: string): InstrumentConfig {
-  const p = n.program;
-  const wave = (bit: number) => p.waves.some((w) => (w & bit) !== 0);
+function makeSidInstrument(id: number, p: SidDecodedNote, model: string): InstrumentConfig {
+  const wave = (bit: number) => (p.waves & bit) !== 0;
   return {
     id,
     name: '',
@@ -365,13 +266,13 @@ function makeSidInstrument(id: number, n: DecodedNote, model: string): Instrumen
       chipType: 3,
       c64: {
         triOn: wave(1), sawOn: wave(2), pulseOn: wave(4), noiseOn: wave(8),
-        a: n.frame.ad >> 4, d: n.frame.ad & 15, s: n.frame.sr >> 4, r: n.frame.sr & 15,
+        a: p.ad >> 4, d: p.ad & 15, s: p.sr >> 4, r: p.sr & 15,
         duty: p.pulseStart,
         ringMod: (p.ringSync & 4) !== 0, oscSync: (p.ringSync & 2) !== 0,
         toFilter: p.toFilter,
         filterLP: (p.filterMode & 1) !== 0, filterBP: (p.filterMode & 2) !== 0, filterHP: (p.filterMode & 4) !== 0,
         filterResonance: p.resonance,
-        filterCutoff: n.frame.cutoff << 3,
+        filterCutoff: p.cutoff << 3,
       },
     },
     metadata: { sidModel: model },
@@ -415,7 +316,6 @@ export async function parseSIDFile(buffer: ArrayBuffer, filename: string): Promi
   const numCh = voiceInstruments.length;
   const channelNames = voiceInstruments.map((i) => i.name);
   let instruments: InstrumentConfig[] = voiceInstruments;
-  const sidClock = isNTSC ? 1022727 : 985248;
 
   // ── Try cache first ──
   let patterns: Pattern[];
@@ -446,22 +346,20 @@ export async function parseSIDFile(buffer: ArrayBuffer, filename: string): Promi
 
     if (setup.loadAddr > 0 && setup.initAddr > 0) {
       try {
-        const trace = traceSid(buffer);
+        // Gate-segmented notes, one instrument per distinct sound, rows fitted to the note starts (C decoder).
+        const dec = sidDecodeNotesWith(await loadGTUltraModule(), buf);
 
-        if (trace) {
+        if (dec) {
           bpm = Math.round(frameRate * 5 / 2);
-
-          // Gate-segmented notes, one instrument per distinct sound, rows fitted to the note starts.
-          const voices = trace.voices;
-          const decoded = segmentNotes(voices, sidClock);
-          const reps = inferInstruments(decoded);
+          // The instrument's sound = its first note.
+          const reps: SidDecodedNote[] = [];
+          for (const n of dec.notes) if (n.instrument > 0 && !reps[n.instrument - 1]) reps[n.instrument - 1] = n;
           if (reps.length > 0) {
             instruments = reps.map((n, i) => makeSidInstrument(i + 1, n, chipModels[Math.floor(n.voice / 3)] === '8580' ? '8580' : '6581'));
           }
-          const grid = fitGrid(decoded);
-          speed = grid.framesPerRow;
+          speed = dec.framesPerRow;
 
-          let rows = notesToRows(decoded, grid, trace.frames, numCh);
+          let rows = notesToRows(dec.notes, dec, dec.frames, numCh);
           rows = trimTrailingSilence(rows);
 
           if (rows.length > 0) {

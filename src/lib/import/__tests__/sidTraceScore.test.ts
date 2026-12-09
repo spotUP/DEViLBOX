@@ -1,8 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync, readdirSync, existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { traceSid, type SidTrace } from '../formats/SIDParser';
-import type { VoiceFrame } from '../formats/sidTraceDecode';
+import { traceSidWith, type SidTrace, type VoiceFrame } from '../formats/SIDParser';
 import { parseGoatTrackerSng } from '../formats/GoatTrackerSid';
 import { scoreSidTrace, createHeadlessGT, loadGTUltraNode, type HeadlessGT } from '../formats/sidTraceScore';
 import { sidToSngWith, traceToSngWith, type SidToSng } from '../formats/sidToSng';
@@ -45,7 +44,7 @@ const RESULTS = process.env.SID_SCORE_RESULTS;
 
 function traceOf(file: string) {
   const bytes = readFileSync(join(DIR, file));
-  const trace = traceSid(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
+  const trace = traceSidWith(M, new Uint8Array(bytes));
   expect(trace).not.toBeNull();
   return trace!;
 }

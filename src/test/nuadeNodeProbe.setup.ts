@@ -8,6 +8,11 @@
  * same Nuade.wasm, loaded by Node, once per test file and only when a test asks.
  */
 import { setNuadeImportModule, setNuadeProbe, setNuadeVoiceCounter } from '@/engine/nuade/nuadeProbe';
+import { setGTUltraModuleLoader, type GTUltraModule } from '@/engine/gtultra/gtUltraModule';
+
+// The SID importer decodes in GTUltra.wasm (sidtosng.c); in node it loads from public/gtultra, once per test file.
+let gtultra: Promise<GTUltraModule> | null = null;
+setGTUltraModuleLoader(() => (gtultra ??= import('@/lib/import/formats/sidTraceScore').then((m) => m.loadGTUltraNode())));
 
 let headless: Promise<import('@/engine/nuade/nuadeHeadless').NuadeHeadless> | null = null;
 const nu = (): Promise<import('@/engine/nuade/nuadeHeadless').NuadeHeadless> => {

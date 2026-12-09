@@ -375,6 +375,7 @@ typedef struct {
 typedef struct {
   VoiceFrame *voice[9]; /* [voice][frame] */
   int voices, frames, clock;
+  uint8_t *regs; /* [frame][chip * 32 + reg]: raw register windows; NULL for trace_* inputs */
 } SidTrace;
 
 static int isChipAddress(int b) { return (b & 1) == 0 && ((b >= 0x42 && b <= 0x7E) || (b >= 0xE0 && b <= 0xFE)); }
@@ -382,6 +383,7 @@ static int be16(const uint8_t *b, int o) { return (b[o] << 8) | b[o + 1]; }
 
 static void freeTrace(SidTrace *t) {
   for (int v = 0; v < t->voices; v++) free(t->voice[v]);
+  free(t->regs);
   memset(t, 0, sizeof(*t));
 }
 
@@ -441,6 +443,7 @@ static int traceSid(const uint8_t *buf, int len, int subsong, int maxFrames, Sid
   int voices = g_chips * 3;
   for (int v = 0; v < voices; v++) out->voice[v] = (VoiceFrame *)malloc(sizeof(VoiceFrame) * FRAMES);
   out->voices = voices;
+  out->regs = (uint8_t *)malloc((size_t)FRAMES * (size_t)g_chips * 32);
   int frames = 0;
   long long totalCycles = 0;
   for (int f = 0; f < FRAMES && totalCycles < MAX_TOTAL_CYCLES; f++) {
@@ -459,6 +462,7 @@ static int traceSid(const uint8_t *buf, int len, int subsong, int maxFrames, Sid
       fr->resRoute = g_sidRegs[chip + 23];
       fr->modeVol = g_sidRegs[chip + 24];
     }
+    memcpy(out->regs + (size_t)frames * (size_t)g_chips * 32, g_sidRegs, (size_t)g_chips * 32);
     frames++;
   }
   free(g_ram); g_ram = NULL;
@@ -469,26 +473,28 @@ static int traceSid(const uint8_t *buf, int len, int subsong, int maxFrames, Sid
 }
 
 /*
- * Debug export for the trace parity check: header int32 LE [frames, voices, clock]
- * then frames * voices records of 10 bytes (freq lo/hi, pulse lo/hi, control, ad,
- * sr, cutoff, resRoute, modeVol), frame-major. Null when traceSid returns null.
+ * The register trace: header int32 LE [frames, voices, clock, chips] then
+ * frames * voices records of 10 bytes (freq lo/hi, pulse lo/hi, control, ad,
+ * sr, cutoff, resRoute, modeVol), frame-major, then frames * chips * 32 raw
+ * register bytes. Null when traceSid returns null.
  * Free the result with free().
  */
 EMSCRIPTEN_KEEPALIVE uint8_t *sid_trace_dump(const uint8_t *sid, int len, int *outLen) {
   SidTrace t;
   *outLen = 0;
   if (!traceSid(sid, len, -1, 0, &t)) return NULL;
-  int n = 12 + t.frames * t.voices * 10;
+  int chips = t.voices / 3, n = 16 + t.frames * t.voices * 10 + t.frames * chips * 32;
   uint8_t *o = (uint8_t *)malloc(n);
-  int hdr[3] = { t.frames, t.voices, t.clock };
-  memcpy(o, hdr, 12);
-  uint8_t *p = o + 12;
+  int hdr[4] = { t.frames, t.voices, t.clock, chips };
+  memcpy(o, hdr, 16);
+  uint8_t *p = o + 16;
   for (int f = 0; f < t.frames; f++)
     for (int v = 0; v < t.voices; v++) {
       VoiceFrame *fr = &t.voice[v][f];
       *p++ = fr->freq & 0xFF; *p++ = fr->freq >> 8; *p++ = fr->pulse & 0xFF; *p++ = fr->pulse >> 8;
       *p++ = fr->control; *p++ = fr->ad; *p++ = fr->sr; *p++ = fr->cutoff; *p++ = fr->resRoute; *p++ = fr->modeVol;
     }
+  memcpy(p, t.regs, (size_t)t.frames * (size_t)chips * 32);
   freeTrace(&t);
   *outLen = n;
   return o;
@@ -1513,10 +1519,9 @@ EMSCRIPTEN_KEEPALIVE uint8_t *sid_to_sng(const uint8_t *sid, int len, int subson
 /* Convert a register trace (the TS SidTrace voices) instead of a .sid: frames
  * is [voice][frame] of 10 bytes (freq lo/hi, pulse lo/hi, control, ad, sr,
  * cutoff, resRoute, modeVol). Same result contract as sid_to_sng. */
-EMSCRIPTEN_KEEPALIVE uint8_t *trace_to_sng(const uint8_t *frames, int voices, int nframes, int clock, const char *name, int *outLen) {
-  SidTrace t = { { 0 }, voices, nframes, clock };
-  *outLen = 0;
-  if (voices < 1 || voices > 9 || nframes < 1) return NULL;
+static int unpackTrace(const uint8_t *frames, int voices, int nframes, int clock, SidTrace *out) {
+  SidTrace t = { { 0 }, voices, nframes, clock, NULL };
+  if (voices < 1 || voices > 9 || nframes < 1) return 0;
   for (int v = 0; v < voices; v++) {
     t.voice[v] = (VoiceFrame *)malloc(sizeof(VoiceFrame) * (size_t)nframes);
     for (int f = 0; f < nframes; f++) {
@@ -1526,10 +1531,66 @@ EMSCRIPTEN_KEEPALIVE uint8_t *trace_to_sng(const uint8_t *frames, int voices, in
       o->control = b[4]; o->ad = b[5]; o->sr = b[6]; o->cutoff = b[7]; o->resRoute = b[8]; o->modeVol = b[9];
     }
   }
+  *out = t;
+  return 1;
+}
+EMSCRIPTEN_KEEPALIVE uint8_t *trace_to_sng(const uint8_t *frames, int voices, int nframes, int clock, const char *name, int *outLen) {
+  SidTrace t;
+  *outLen = 0;
+  if (!unpackTrace(frames, voices, nframes, clock, &t)) return NULL;
   uint8_t *out = convertTrace(&t, name ? name : "Imported SID", outLen);
   freeTrace(&t);
   arelease((ArenaMark){ NULL, 0 });
   return out;
+}
+
+/*
+ * Decoded notes for the pattern grid (SIDParser.ts): int32 LE header
+ * [framesPerRow, origin, frames, notes] then 15 ints per note: voice, start,
+ * end (-1 = held to the trace end), note, instrument, ad, sr, wave mask (OR of
+ * the program's waveform nibbles), ringSync, pulseStart, toFilter, filterMode,
+ * resonance, cutoff, restrike. Same decoder as sid_to_sng, before its GT
+ * note-range filter. NULL when the trace fails. Caller free()s.
+ */
+static int32_t *decodeNotes(const SidTrace *tp, int *outLen) {
+  const SidTrace t = *tp;
+  NoteVec nv = segmentNotes(&t);
+  inferInstruments(&nv);
+  int fpr, origin;
+  fitGrid(&nv, &fpr, &origin);
+  int n = 4 + nv.n * 15;
+  int32_t *o = (int32_t *)malloc(sizeof(int32_t) * (size_t)n), *p = o + 4;
+  o[0] = fpr; o[1] = origin; o[2] = t.frames; o[3] = nv.n;
+  for (int i = 0; i < nv.n; i++) {
+    const Note *x = &nv.a[i];
+    int mask = 0;
+    for (int w = 0; w < x->nwaves; w++) mask |= x->waves[w];
+    *p++ = x->voice; *p++ = x->start; *p++ = x->end; *p++ = x->note; *p++ = x->instrument;
+    *p++ = x->frame->ad; *p++ = x->frame->sr; *p++ = mask; *p++ = x->ringSync; *p++ = x->pulseStart;
+    *p++ = x->toFilter; *p++ = x->filterMode; *p++ = t.voice[x->voice][x->start].resRoute >> 4;
+    *p++ = x->frame->cutoff; *p++ = x->restrike;
+  }
+  arelease((ArenaMark){ NULL, 0 });
+  *outLen = n * 4;
+  return o;
+}
+EMSCRIPTEN_KEEPALIVE int32_t *sid_decode_notes(const uint8_t *sid, int len, int *outLen) {
+  SidTrace t;
+  *outLen = 0;
+  if (!traceSid(sid, len, -1, 0, &t)) return NULL;
+  int32_t *o = decodeNotes(&t, outLen);
+  freeTrace(&t);
+  return o;
+}
+
+/* sid_decode_notes for a register trace (trace_to_sng input layout). */
+EMSCRIPTEN_KEEPALIVE int32_t *trace_decode_notes(const uint8_t *frames, int voices, int nframes, int clock, int *outLen) {
+  SidTrace t;
+  *outLen = 0;
+  if (!unpackTrace(frames, voices, nframes, clock, &t)) return NULL;
+  int32_t *o = decodeNotes(&t, outLen);
+  freeTrace(&t);
+  return o;
 }
 
 /* The 8 ints of gInfo for the last sid_to_sng / trace_to_sng call. */
@@ -1544,6 +1605,15 @@ int main(int argc, char **argv) {
   int len = (int)fread(buf, 1, sizeof buf, f);
   fclose(f);
   int n = 0;
+  if (argc > 3) { /* argv[3] given: write sid_decode_notes instead */
+    int32_t *notes = sid_decode_notes(buf, len, &n);
+    if (!notes) return 1;
+    f = fopen(argv[2], "wb");
+    fwrite(notes, 1, (size_t)n, f);
+    fclose(f);
+    free(notes);
+    return 0;
+  }
   uint8_t *out = sid_to_sng(buf, len, -1, 0, NULL, &n);
   if (!out) { fprintf(stderr, "null\n"); return 1; }
   f = fopen(argv[2], "wb");

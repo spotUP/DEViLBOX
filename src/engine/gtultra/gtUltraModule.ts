@@ -7,7 +7,12 @@ export interface GTUltraModule {
   heap: () => Uint8Array;
 }
 
+let override: (() => Promise<GTUltraModule>) | null = null;
+/** Tests (node, no fetch): load the bundle another way. */
+export function setGTUltraModuleLoader(load: () => Promise<GTUltraModule>): void { override = load; }
+
 export async function loadGTUltraModule(): Promise<GTUltraModule> {
+  if (override) return override();
   const base = import.meta.env.BASE_URL || '/';
   const [jsText, wasmBinary] = await Promise.all([
     fetch(`${base}gtultra/GTUltra.js`).then((r) => r.text()),

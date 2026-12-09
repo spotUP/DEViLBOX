@@ -1,11 +1,10 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync } from 'node:fs';
-import type { SidTrace } from '../formats/SIDParser';
+import type { SidTrace, VoiceFrame } from '../formats/SIDParser';
 import { parseGoatTrackerSng, type GTSongData } from '../formats/GoatTrackerSid';
 import { loadGTUltraNode } from '../formats/sidTraceScore';
-import { sidToSngWith, traceToSngWith, type SidToSng } from '../formats/sidToSng';
+import { sidToSngWith, traceToSngWith, traceDecodeNotesWith, type SidToSng } from '../formats/sidToSng';
 import type { GTUltraModule } from '@/engine/gtultra/gtUltraModule';
-import { segmentNotes, type VoiceFrame } from '../formats/sidTraceDecode';
 
 const CLOCK = 985248;
 /** SID freq value for a MIDI note at the PAL clock. */
@@ -105,7 +104,11 @@ describe('segmentNotes restrike', () => {
     const frames: VoiceFrame[] = [];
     for (const m of midis) for (let i = 0; i < 400; i++) frames.push(frame({ freq: freqOf(m), control: 0x41, ad: 0x08, sr: 0xf0 }));
     for (let i = 0; i < 4000; i++) frames.push(frame({ freq: freqOf(60), control: 0x41, ad: 0x08, sr: 0xf0 }));
-    const notes = segmentNotes([frames], CLOCK);
+    const silent = frames.map(() => frame({}));
+    const trace: SidTrace = {
+      voices: [frames, silent, silent], chipRegs: [], frameRate: 50, chips: 1, chipBases: [0xd400], chipModels: ['6581'], clock: CLOCK, frames: frames.length,
+    };
+    const notes = traceDecodeNotesWith(M, trace)!.notes;
     expect(notes.map((n) => n.start)).toEqual([0, 400, 800, 1200]);
     expect(notes.slice(1).every((n) => n.restrike)).toBe(true);
   });
