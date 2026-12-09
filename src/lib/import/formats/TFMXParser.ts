@@ -49,6 +49,7 @@ import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import type { TFMXNativeData, TFMXTrackstepEntry, TFMXPatternCommand, TFMXCommandType, TFMXVoiceAssignment, TFMXMacro, TFMXMacroCommand } from '@/types/tfmxNative';
 import { TFMX_STOP_EFFTYP, tfmxCommandEffTyp } from '@/types/tfmxNative';
 import { encodeTFMXCell } from '@/engine/uade/encoders/TFMXEncoder';
+import { tfmxColumnRuns } from '@/engine/tfmx/tfmxPlayPosition';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -758,19 +759,8 @@ export function parseTFMXFile(
     }));
     stepTicks.push(stepLen);
 
-    // Per-column playhead: every time a track reads a command (loop passes too), that command's column
-    // moves to its row, so each voice scrolls on its own time instead of following voice 0.
-    const rowOf = new Map<number, [number, number]>();
-    offsetMap.forEach((offs, ch) => offs.forEach((o, row) => { if (o >= 0 && !rowOf.has(o)) rowOf.set(o, [ch, row]); }));
-    const colRuns: [number, number][][] = Array.from({ length: NUM_CHANNELS }, () => []);
-    for (const t of timings) {
-      if (!t) continue;
-      for (let i = 0; i < t.runs.length; i += 2) {
-        const at = rowOf.get(t.runs[i]);
-        if (at && t.runs[i + 1] < stepLen) colRuns[at[0]].push([t.runs[i + 1], at[1]]);
-      }
-    }
-    gridChannelRuns.push(colRuns.map((r) => r.sort((a, b) => a[0] - b[0]).flat()));
+    // Per-column playhead: only the track reaching furthest down a column drives it (voice != track).
+    gridChannelRuns.push(tfmxColumnRuns(timings.map((t) => t?.runs ?? null), offsetMap, stepLen));
 
     channelOffsetMaps.push(offsetMap);
     gridSteps.push(stepIdx);
