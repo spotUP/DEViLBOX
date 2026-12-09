@@ -446,14 +446,12 @@ const PadEffectsSection: React.FC<PadEffectsSectionProps> = ({ pad, onEffectsCha
             key={fx.id}
             className="flex items-center justify-between px-2 py-1 border border-dark-borderLight rounded bg-dark-bgTertiary"
           >
-            <label className="flex items-center gap-1 text-[10px] font-mono text-text-secondary">
-              <input
-                type="checkbox"
-                checked={fx.enabled}
-                onChange={(e) => updateEffect(idx, { enabled: e.target.checked })}
-              />
-              {fx.type}
-            </label>
+            <Toggle
+              label={fx.type}
+              value={fx.enabled}
+              onChange={(v) => updateEffect(idx, { enabled: v })}
+              size="sm"
+            />
             <button
               onClick={() => removeEffect(idx)}
               className="p-1 text-text-muted hover:text-accent-error"

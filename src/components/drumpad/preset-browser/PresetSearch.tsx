@@ -3,6 +3,7 @@
  */
 
 import React from 'react';
+import { CustomSelect } from '@components/common/CustomSelect';
 
 interface PresetSearchProps {
   searchQuery: string;
@@ -46,17 +47,16 @@ export const PresetSearch: React.FC<PresetSearchProps> = ({
       </div>
 
       {/* Sort Dropdown */}
-      <select
+      <CustomSelect
         value={sortBy}
-        onChange={(e) => onSortChange(e.target.value as 'name' | 'category' | 'synth')}
-        className="px-2 py-1.5 bg-dark-bgTertiary border border-dark-borderLight text-text-primary 
-                   text-xs font-mono rounded cursor-pointer
-                   focus:outline-none focus:ring-1 focus:ring-accent-primary"
-      >
-        <option value="name">Name</option>
-        <option value="category">Category</option>
-        <option value="synth">Synth Type</option>
-      </select>
+        onChange={(v) => onSortChange(v as 'name' | 'category' | 'synth')}
+        options={[
+          { value: 'name', label: 'Name' },
+          { value: 'category', label: 'Category' },
+          { value: 'synth', label: 'Synth Type' },
+        ]}
+        className="px-2 py-1.5 text-xs font-mono"
+      />
     </div>
   );
 };
