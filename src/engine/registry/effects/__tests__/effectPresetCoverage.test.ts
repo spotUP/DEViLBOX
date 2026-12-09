@@ -11,6 +11,7 @@ import * as path from 'path';
 import { EffectRegistry } from '../../EffectRegistry';
 import '../index';
 import { AVAILABLE_EFFECTS } from '@constants/unifiedEffects';
+import { getDefaultEffectParameters } from '@engine/factories/effectDefaultParameters';
 
 const MIN_PRESETS = 6;
 
@@ -37,6 +38,9 @@ const EXEMPT: Record<string, string> = {
   WAMGraphicEQ: 'WAM plugin, parameters live in the plugin',
   WAMPedalboard: 'WAM plugin, parameters live in the plugin',
 };
+
+/** Editors whose knobs run 0..1 while the stored parameter runs 0..100. */
+const KNOB_SCALE: Record<string, number> = { ToneArm: 100 };
 
 /** effect type -> { key -> [min, max] } read from the editor Knob literals. */
 function editorKnobRanges(): Record<string, Record<string, [number, number]>> {
@@ -74,8 +78,12 @@ describe('master effect presets', () => {
 
     for (const type of types) {
       const desc = await EffectRegistry.ensure(type).catch(() => undefined);
-      if (!desc) continue; // picker entry without a descriptor (not selectable as a card)
-      const presets = desc.presets ?? [];
+      // No descriptor: EffectFactory builds it, the picker reads EffectRegistry.getPresets()
+      // and the EffectFactory defaults. Skipped when it has no store parameters at all
+      // (Fil4EQ: bands live on the node, its card has its own genre-curve picker).
+      const defaults = desc ? desc.getDefaultParameters() : getDefaultEffectParameters(type);
+      if (!desc && Object.keys(defaults).length === 0) continue;
+      const presets = desc ? desc.presets ?? [] : EffectRegistry.getPresets(type);
 
       if (EXEMPT[type]) {
         if (presets.length >= MIN_PRESETS) problems.push(`${type}: has ${presets.length} presets, remove it from EXEMPT`);
@@ -86,14 +94,15 @@ describe('master effect presets', () => {
       const names = presets.map((pr) => pr.name);
       if (new Set(names).size !== names.length) problems.push(`${type}: duplicate preset names`);
 
-      const defaults = desc.getDefaultParameters();
-      const defRanges = Object.fromEntries((desc.parameters ?? []).map((d) => [d.key, [d.min, d.max] as const]));
+      const defRanges = Object.fromEntries((desc?.parameters ?? []).map((d) => [d.key, [d.min, d.max] as const]));
+      const scale = KNOB_SCALE[type] ?? 1;
       for (const preset of presets) {
         for (const [key, value] of Object.entries(preset.params)) {
           if (!(key in defaults)) { problems.push(`${type} / ${preset.name}: unknown key ${key}`); continue; }
           if (typeof value !== typeof defaults[key]) { problems.push(`${type} / ${preset.name}: ${key} has wrong type`); continue; }
           if (typeof value !== 'number') continue;
-          const range = defRanges[key] ?? knobRanges[type]?.[key];
+          const knob = knobRanges[type]?.[key];
+          const range = defRanges[key] ?? (knob && [knob[0] * scale, knob[1] * scale]);
           const [min, max] = range ?? [undefined, undefined];
           if ((min !== undefined && value < min) || (max !== undefined && value > max)) {
             problems.push(`${type} / ${preset.name}: ${key}=${value} outside ${min}..${max}`);

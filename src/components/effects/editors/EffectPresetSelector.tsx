@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { EffectRegistry } from '@engine/registry/EffectRegistry';
+import { getDefaultEffectParameters } from '@engine/factories/effectDefaultParameters';
 import { getUserPresets, saveUserPreset, deleteUserPreset } from '@lib/effectPresetStorage';
 import type { EffectPreset, EffectConfig } from '@typedefs/instrument';
 import { Save, Trash2, X } from 'lucide-react';
@@ -64,7 +65,7 @@ export const EffectPresetSelector: React.FC<Props> = ({ effect, onApply, onUpdat
     // Merge preset over defaults so all params are reset — prevents stale values
     // from a previously applied preset leaking through (e.g. scFilterType: 'highpass'
     // persisting when switching to a preset that doesn't specify it)
-    const defaults = EffectRegistry.getDefaultParameters(effectType);
+    const defaults = getDefaultEffectParameters(effectType); // registry, else the EffectFactory defaults
     const merged = { ...defaults, ...params };
     if (onApply) {
       onApply(merged);

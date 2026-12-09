@@ -135,7 +135,8 @@ export class EffectRegistry {
    */
   static getPresets(type: string): EffectPreset[] {
     const desc = EffectRegistry.get(type);
-    return desc?.presets ?? [];
+    // Effects built only in EffectFactory (no descriptor) still get their shared preset bank.
+    return desc ? desc.presets ?? [] : EXTRA_EFFECT_PRESETS[type] ?? [];
   }
 
   static getDefaultParameters(type: string): Record<string, number | string> {

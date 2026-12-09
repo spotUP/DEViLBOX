@@ -477,6 +477,29 @@ export const EXTRA_EFFECT_PRESETS: Record<string, EffectPreset[]> = {
   ],
 
   // ── Reverb ────────────────────────────────────────────────────────────────
+  // No descriptor: EffectFactory builds these; the picker reads them through
+  // EffectRegistry.getPresets(). Plate knobs run 0..1 (predelay 1 = 250 ms on
+  // MadProfessorPlate, 100 ms on DattorroPlate).
+  MadProfessorPlate: [
+    p('Studio Plate', { decay: 0.7, size: 0.65, damping: 0.6, density: 0.8, predelay: 0.12, hpfHz: 180, lpfHz: 7000 }),
+    p('Vocal Plate', { decay: 0.6, size: 0.55, damping: 0.5, density: 0.85, predelay: 0.32, hpfHz: 250, lpfHz: 9000 }),
+    p('Snare Crack', { decay: 0.45, size: 0.4, damping: 0.4, density: 0.9, predelay: 0.04, hpfHz: 350, lpfHz: 11000 }),
+    p('Dub Spring Plate', { decay: 0.85, size: 0.75, damping: 0.85, density: 0.6, predelay: 0.4, hpfHz: 120, lpfHz: 3500 }),
+    p('Eighties Gloss', { decay: 0.8, size: 0.8, damping: 0.25, density: 0.95, predelay: 0.08, hpfHz: 200, lpfHz: 14000 }),
+    p('Dark Ambient Wash', { decay: 0.97, size: 1, damping: 0.9, density: 0.7, predelay: 0.6, hpfHz: 60, lpfHz: 2500 }),
+    p('Chiptune Shimmer', { decay: 0.55, size: 0.45, damping: 0.15, density: 0.5, predelay: 0.02, hpfHz: 500, lpfHz: 16000 }),
+    p('Metal Drum Room', { decay: 0.35, size: 0.3, damping: 0.55, density: 1, predelay: 0, hpfHz: 400, lpfHz: 8000 }),
+  ],
+  DattorroPlate: [
+    p('Classic Plate', { predelay: 0.1, preFilter: 0.7, inputDiffusion: 0.75, decayDiffusion: 0.5, decay: 0.7, damping: 0.35 }),
+    p('Bright Vocal', { predelay: 0.3, preFilter: 0.9, inputDiffusion: 0.7, decayDiffusion: 0.55, decay: 0.6, damping: 0.15 }),
+    p('Tight Drums', { predelay: 0, preFilter: 0.8, inputDiffusion: 0.85, decayDiffusion: 0.7, decay: 0.35, damping: 0.45 }),
+    p('Dub Tank', { predelay: 0.5, preFilter: 0.4, inputDiffusion: 0.6, decayDiffusion: 0.4, decay: 0.9, damping: 0.75 }),
+    p('Endless Ambient', { predelay: 0.7, preFilter: 0.55, inputDiffusion: 0.8, decayDiffusion: 0.7, decay: 0.98, damping: 0.6 }),
+    p('Grainy Lo-Fi', { predelay: 0.2, preFilter: 0.2, inputDiffusion: 0.3, decayDiffusion: 0.25, decay: 0.6, damping: 0.9 }),
+    p('Metallic Echo', { predelay: 0.9, preFilter: 1, inputDiffusion: 0.1, decayDiffusion: 0.1, decay: 0.75, damping: 0 }),
+    p('Techno Snap', { predelay: 0.05, preFilter: 0.85, inputDiffusion: 0.9, decayDiffusion: 0.6, decay: 0.5, damping: 0.3 }),
+  ],
   JCReverb: [
     p('Tiny Booth', { roomSize: 0.1 }),
     p('Snare Room', { roomSize: 0.35 }),
@@ -520,6 +543,28 @@ export const EXTRA_EFFECT_PRESETS: Record<string, EffectPreset[]> = {
   ],
 
   // ── Lo-Fi / Texture / Granular ────────────────────────────────────────────
+  // No descriptor (see MadProfessorPlate). Values 0..100 except VinylNoise
+  // speed (5.5 / 7.5 / 13 = 33 / 45 / 78 RPM) and ToneArm rpm (raw RPM).
+  VinylNoise: [
+    p('Fresh Pressing 33', { speed: 5.5, hiss: 20, dust: 15, age: 10, riaa: 30, stylusResonance: 25, wornStylus: 0, pinch: 10, innerGroove: 0, ghostEcho: 0, dropout: 0, warp: 0, eccentricity: 5 }),
+    p('Crate Digger 45', { speed: 7.5, hiss: 45, dust: 60, age: 40, riaa: 50, stylusResonance: 45, wornStylus: 25, pinch: 30, innerGroove: 20, ghostEcho: 15, dropout: 5, warp: 8, eccentricity: 15 }),
+    p('Lo-Fi Hip-Hop Crackle', { speed: 5.5, hiss: 35, dust: 75, age: 55, riaa: 60, stylusResonance: 40, wornStylus: 35, pinch: 25, innerGroove: 30, ghostEcho: 10, dropout: 0, warp: 15, eccentricity: 20 }),
+    p('Dub Plate Wear', { speed: 5.5, hiss: 55, dust: 50, age: 60, riaa: 70, stylusResonance: 55, wornStylus: 50, pinch: 45, innerGroove: 40, ghostEcho: 45, dropout: 15, warp: 20, eccentricity: 25 }),
+    p('Shellac 78', { speed: 13, hiss: 86, dust: 86, age: 86, riaa: 84, stylusResonance: 80, wornStylus: 84, pinch: 72, innerGroove: 76, ghostEcho: 58, dropout: 62, warp: 46, eccentricity: 52 }),
+    p('Haunted Ballroom', { speed: 13, hiss: 70, dust: 65, age: 95, riaa: 90, stylusResonance: 70, wornStylus: 70, pinch: 60, innerGroove: 85, ghostEcho: 80, dropout: 40, warp: 60, eccentricity: 45 }),
+    p('Warped Thrift Store', { speed: 5.5, hiss: 50, dust: 55, age: 50, riaa: 55, stylusResonance: 50, wornStylus: 40, pinch: 50, innerGroove: 35, ghostEcho: 25, dropout: 20, warp: 90, eccentricity: 85 }),
+    p('Broken Turntable', { speed: 7.5, hiss: 90, dust: 100, age: 80, riaa: 75, stylusResonance: 90, wornStylus: 100, pinch: 90, innerGroove: 100, ghostEcho: 60, dropout: 100, warp: 70, eccentricity: 70 }),
+  ],
+  ToneArm: [
+    p('Clean Deck 33', { rpm: 33.333, wow: 5, coil: 40, flutter: 5, riaa: 50, stylus: 15, hiss: 5, pops: 0 }),
+    p('Club Deck 45', { rpm: 45, wow: 10, coil: 55, flutter: 10, riaa: 55, stylus: 25, hiss: 10, pops: 5 }),
+    p('Dusty Sample Source', { rpm: 33.333, wow: 30, coil: 60, flutter: 25, riaa: 65, stylus: 45, hiss: 35, pops: 40 }),
+    p('Gramophone 78', { rpm: 78, wow: 45, coil: 80, flutter: 40, riaa: 90, stylus: 80, hiss: 70, pops: 60 }),
+    p('Seasick Wow', { rpm: 33.333, wow: 90, coil: 50, flutter: 60, riaa: 50, stylus: 30, hiss: 20, pops: 10 }),
+    p('Dub Sound System', { rpm: 33.333, wow: 15, coil: 75, flutter: 10, riaa: 70, stylus: 35, hiss: 15, pops: 20 }),
+    p('Worn Needle', { rpm: 45, wow: 20, coil: 65, flutter: 20, riaa: 60, stylus: 95, hiss: 50, pops: 55 }),
+    p('Broadcast Transfer', { rpm: 33.333, wow: 3, coil: 30, flutter: 3, riaa: 40, stylus: 10, hiss: 25, pops: 2 }),
+  ],
   Bitta: [
     p('Subtle', { crush: 14 }),
     p('Chiptune', { crush: 6 }),
