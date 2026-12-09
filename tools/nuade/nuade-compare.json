@@ -4116,23 +4116,6 @@
    "ms": 1067
   },
   {
-   "error": "_uade_wasm_load failed (ret=-1)",
-   "peak": 0,
-   "rms": 0,
-   "correlation": null,
-   "lagMs": 0,
-   "uadeEndAt": -1,
-   "nuadeEndAt": -1,
-   "windowSecs": 0,
-   "voices": 0,
-   "player": "",
-   "format": "zoundmonitor",
-   "song": "public/data/songs/zoundmonitor/sonjavanveen.sng",
-   "songPass": false,
-   "sha": "9c790f0fa33566b212bf4e02",
-   "ms": 22
-  },
-  {
    "correlation": 0.9914251307655774,
    "lagMs": -20,
    "windowSecs": 5.2,
@@ -4167,6 +4150,23 @@
    "songPass": false,
    "sha": "e7c7ad648fb666b212bf4e02noown",
    "ms": 619
+  },
+  {
+   "error": "nuade open failed (-2): sample \"AWCPiano1\" not found in Samples/",
+   "peak": 0,
+   "rms": 0,
+   "correlation": null,
+   "lagMs": 0,
+   "uadeEndAt": -1,
+   "nuadeEndAt": -1,
+   "windowSecs": 0,
+   "voices": 0,
+   "player": "",
+   "format": "zoundmonitor",
+   "song": "public/data/songs/zoundmonitor/sonjavanveen.sng",
+   "songPass": false,
+   "sha": "9c790f0fa33566b212bf4e02",
+   "ms": 612
   }
  ]
 }
