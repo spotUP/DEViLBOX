@@ -80,6 +80,8 @@ export class C64SIDEngine {
   /** The register dump the hardware bridge runs after each audio-process callback (null = bridge off). */
   private hwProcess: (() => void) | null = null;
   private readonly meterFeed = new ChannelMeterFeed();
+  /** Scope slices held until they are heard (tapVoices); cleared on stop. */
+  private readonly scopeTimers = new Set<ReturnType<typeof setTimeout>>();
 
   constructor(sidData: Uint8Array) {
     this.sidData = sidData;
@@ -264,9 +266,17 @@ export class C64SIDEngine {
         for (let i = start; i < end && i < f.length; i++) { const a = Math.abs(f[i]); if (a > peak) peak = a; }
         return Math.min(1, peak / 32768);
       });
-      this.meterFeed.reportAt(levels, null, heard + end / ctx.sampleRate, now);
+      const at = heard + end / ctx.sampleRate;
+      this.meterFeed.reportAt(levels, null, at, now);
+      // The scopes drop frames older than SCOPE_FRAME_MAX_AGE_MS: one frame per buffer blanked them
+      // between buffers (flicker). Each slice goes to the scopes when it is heard.
+      const scope = frames.map((f) => f?.subarray(start, end) ?? null);
+      const timer = setTimeout(() => {
+        this.scopeTimers.delete(timer);
+        useOscilloscopeStore.getState().updateChannelData(scope);
+      }, Math.max(0, (at - now) * 1000));
+      this.scopeTimers.add(timer);
     }
-    useOscilloscopeStore.getState().updateChannelData(frames);
   }
 
   /**
@@ -274,6 +284,8 @@ export class C64SIDEngine {
    */
   stop(): void {
     this.meterFeed.clearHeld();
+    for (const t of this.scopeTimers) clearTimeout(t);
+    this.scopeTimers.clear();
     if (this.engine) {
       this.engine.stop();
     }
@@ -770,6 +782,8 @@ export class C64SIDEngine {
    * Cleanup
    */
   dispose(): void {
+    for (const t of this.scopeTimers) clearTimeout(t);
+    this.scopeTimers.clear();
     this.unsubscribeChipModel?.();
     this.unsubscribeChipModel = null;
     this.disconnectDubSend();
