@@ -108,6 +108,17 @@ describe('TFMX per-column playhead (mdat.turrican_bonus)', () => {
     expect(tfmxChannelRowsAt([[], [3, 1]], 1)).toEqual([0, 0]); // no row ticks: row 0 until the first run
   });
 
+  it('UADE route: column rows come from the timing table entry playing, measured from its step start', async () => {
+    const { tfmxTimingChannelRows } = await import('@/engine/tfmx/tfmxPlayPosition');
+    // Step 0 lasts 10 jiffies; step 1 starts at jiffy 10, 2 jiffies per tick, rows on ticks 0, 2, 4.
+    const table = [{ patternIndex: 0, cumulativeJiffies: 0 }, { patternIndex: 1, cumulativeJiffies: 10 }, { patternIndex: 1, cumulativeJiffies: 14 }, { patternIndex: 1, cumulativeJiffies: 18 }];
+    const grid = { gridRowTicks: [[0], [0, 2, 4]], gridChannelRuns: [[], [[0, 0, 2, 1], [4, 2]]], gridJiffiesPerTick: [1, 2] };
+    expect(tfmxTimingChannelRows(table, 2, 15, grid)).toEqual([1.25, 1.25]); // tick 2.5: column 1 runs from row 0 to its first command
+    expect(tfmxTimingChannelRows(table, 3, 18, grid)).toEqual([2, 2]);
+    expect(tfmxTimingChannelRows(table, 0, 5, grid)).toEqual([]); // a step with no columns
+    expect(tfmxTimingChannelRows(table, 1, 10, { ...grid, gridChannelRuns: undefined })).toBeUndefined();
+  });
+
   it('every column run lands on a command of that column, in tick order', async () => {
     const mdatBytes = readFileSync(resolve(DIR, 'mdat.turrican_bonus'));
     const smplBytes = readFileSync(resolve(DIR, 'smpl.turrican_bonus'));

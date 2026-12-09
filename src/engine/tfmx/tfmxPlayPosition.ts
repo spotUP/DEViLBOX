@@ -9,6 +9,7 @@
  * the command's tick plus the ticks of its wait already played; no time is guessed.
  */
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
+import type { TFMXNativeData } from '@/types/tfmxNative';
 
 export interface TFMXGridPosition {
   /** Grid pattern index (= song position: the TFMX grid order is 0..n-1). */
@@ -77,6 +78,28 @@ export function tfmxChannelRowsAt(runs: readonly (readonly number[])[], tick: nu
     const span = at + 1 < rowTicks.length ? rowTicks[at + 1] - rowTicks[at] : 0;
     return span > 0 ? at + Math.min(1, (local - rowTicks[at]) / span) : at;
   });
+}
+
+/**
+ * Column rows for the UADE route, which has no decoder position: only the parser's timing table
+ * (TrackerSong.tfmxTimingTable, rows in time order with their 50 Hz jiffy) and the audio time in
+ * jiffies. `at` is the table entry playing; its step starts at the step's first entry. Same model as
+ * the native route (tfmxChannelRowsAt on the step's decoder tick); undefined when the step has no runs.
+ */
+export function tfmxTimingChannelRows(
+  table: readonly { patternIndex: number; cumulativeJiffies: number }[],
+  at: number,
+  jiffies: number,
+  grid: Pick<TFMXNativeData, 'gridRowTicks' | 'gridChannelRuns' | 'gridJiffiesPerTick'>,
+): number[] | undefined {
+  const pattern = table[at].patternIndex;
+  // shortcut: step start = its row 0 entry, exact while row 0 plays on decoder tick 0 (a step's first command); store the step start jiffy in the table if a step ever starts later
+  let first = at;
+  while (first > 0 && table[first - 1].patternIndex === pattern) first--;
+  const runs = grid.gridChannelRuns?.[pattern];
+  const jiffiesPerTick = grid.gridJiffiesPerTick?.[pattern];
+  if (!runs || !jiffiesPerTick) return undefined;
+  return tfmxChannelRowsAt(runs, (jiffies - table[first].cumulativeJiffies) / jiffiesPerTick, grid.gridRowTicks[pattern]);
 }
 
 /**

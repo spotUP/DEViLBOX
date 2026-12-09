@@ -1079,11 +1079,23 @@ export class UADEEngine extends WASMSingletonBase implements IsolationCapableEng
         setFormatPlaybackRow = mod.setFormatPlaybackRow;
         setFormatPlaybackPlaying = mod.setFormatPlaybackPlaying;
       }).catch(() => { /* store unavailable */ });
+      // Per-column rows (each voice column scrolls on its own row, as on the native route): the
+      // canvas reads them from the WASM position store; the grid model follows matrix edits.
+      let reportColumns: ((row: number, position: number, at: number, jiffies: number) => void) | null = null;
+      void Promise.all([import('@stores/useFormatStore'), import('@stores/useWasmPositionStore'), import('@engine/tfmx/tfmxPlayPosition')])
+        .then(([{ useFormatStore }, { useWasmPositionStore }, { tfmxTimingChannelRows }]) => {
+          reportColumns = (row, position, at, jiffies) => {
+            const grid = useFormatStore.getState().tfmxNative;
+            const channelRows = grid ? tfmxTimingChannelRows(tt, at, jiffies, grid) : undefined;
+            if (channelRows) useWasmPositionStore.getState().setPosition(row, position, channelRows);
+          };
+        }).catch(() => { /* stores unavailable */ });
 
       const tfmxUnsub = this.onChannelData((_channels, totalFrames) => {
         if (!isPlaying()) return;
         // Convert totalFrames to jiffies (PAL VBlank = 50 Hz = 882 samples at 44100)
-        const jiffies = Math.floor(totalFrames / 882);
+        const exactJiffies = totalFrames / 882;
+        const jiffies = Math.floor(exactJiffies);
 
         // Binary search the timing table
         let lo = 0, hi = tt.length - 1;
@@ -1096,6 +1108,8 @@ export class UADEEngine extends WASMSingletonBase implements IsolationCapableEng
         const entry = tt[lo];
         const position = entry.patternIndex;
         const row = entry.row;
+        // Every callback: the columns move between rows too.
+        reportColumns?.(row, position, lo, exactJiffies);
         if (row === lastRow && position === lastPosition) return;
         lastRow = row;
         lastPosition = position;
