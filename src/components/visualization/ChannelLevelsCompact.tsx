@@ -225,7 +225,7 @@ export const ChannelLevelsCompact: React.FC<ChannelLevelsCompactProps> = ({
 
       const labelColor = 'rgba(255, 255, 255, 0.4)';
       const bgBarColor = 'rgba(255, 255, 255, 0.1)';
-      const peakColor = '#ff4444';
+      const peakColor = resolveColor('var(--color-error)');
 
       ctx.font = '9px monospace';
       ctx.textAlign = 'left';

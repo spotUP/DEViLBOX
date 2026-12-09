@@ -11,6 +11,7 @@ import { useRef, useCallback, useMemo } from 'react';
 import { useOscilloscopeStore, liveScopeFrame } from '@stores/useOscilloscopeStore';
 import { useVisualizationAnimation } from '@hooks/useVisualizationAnimation';
 import { useTransportStore } from '@stores';
+import { resolveColor } from '@components/ui/controlColor';
 
 /** Channel colors by type */
 const CHANNEL_COLORS: Record<string, string> = {
@@ -58,11 +59,11 @@ export function ChannelOscilloscope({
   const isPlaying = useTransportStore((s) => s.isPlaying);
 
   // Theme-dependent colors
-  const bgColor = '#0a0a0b';
+  const bgColor = resolveColor('var(--color-bg)');
   const gridColor = 'rgba(100, 100, 120, 0.1)';
   const centerLineColor = 'rgba(100, 100, 120, 0.2)';
-  const labelColor = '#888';
-  const panelBg = 'linear-gradient(180deg, #252525 0%, #1a1a1a 100%)';
+  const labelColor = 'var(--color-text-muted)';
+  const panelBg = 'linear-gradient(180deg, var(--color-bg-tertiary) 0%, var(--color-bg-secondary) 100%)';
 
   const effectiveChannels = numChannels || channelNames.length || 4;
   const names = useMemo(

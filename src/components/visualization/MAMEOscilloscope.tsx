@@ -7,6 +7,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { getToneEngine } from '@engine/ToneEngine';
+import { resolveColor } from '@components/ui/controlColor';
 
 interface MAMEOscilloscopeProps {
   instrumentId: number;
@@ -29,11 +30,11 @@ export function MAMEOscilloscope({
 
 
   // Theme-dependent colors
-  const bgColor = '#0a0a0b';
+  const bgColor = resolveColor('var(--color-bg)');
   const gridColor = 'rgba(100, 100, 120, 0.1)';
   const centerLineColor = 'rgba(100, 100, 120, 0.2)';
   const waveColor = color || ('#00d4aa');
-  const panelBg = 'linear-gradient(180deg, #252525 0%, #1a1a1a 100%)';
+  const panelBg = 'linear-gradient(180deg, var(--color-bg-tertiary) 0%, var(--color-bg-secondary) 100%)';
 
   // Refs for values needed inside the animation loop
   const bgColorRef = useRef(bgColor);
@@ -189,7 +190,7 @@ export function MAMEOscilloscope({
       <div className="px-2 py-1 flex items-center justify-between border-b"
         style={{ borderColor: 'rgba(255, 255, 255, 0.05)'}}>
         <span className="text-[10px] font-mono uppercase tracking-wider"
-          style={{ color: '#888'}}>
+          style={{ color: 'var(--color-text-muted)'}}>
           Oscilloscope
         </span>
       </div>

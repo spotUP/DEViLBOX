@@ -4,6 +4,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useAudioStore, useTransportStore } from '@stores';
+import { resolveColor } from '@components/ui/controlColor';
 
 interface OscilloscopeProps {
   width?: number | 'auto';
@@ -64,8 +65,8 @@ export const Oscilloscope: React.FC<OscilloscopeProps> = ({
     // PERF: Don't run animation loop when not playing - just draw static background
     if (!isPlaying) {
       // Draw static empty state
-      const bgColor = '#0a0a0b';
-      const gridColor = '#1a1a1d';
+      const bgColor = resolveColor('var(--color-bg)');
+      const gridColor = resolveColor('var(--color-border)');
       const centerLineColor = 'rgba(0, 212, 170, 0.2)';
 
       ctx.fillStyle = bgColor;
@@ -98,8 +99,8 @@ export const Oscilloscope: React.FC<OscilloscopeProps> = ({
     const FRAME_INTERVAL = 1000 / 30; // PERF: Limit to 30fps - oscilloscope doesn't need 60fps
 
     // Theme-aware colors (cached once, not recreated per frame)
-    const bgColor = '#0a0a0b';
-    const gridColor = '#1a1a1d';
+    const bgColor = resolveColor('var(--color-bg)');
+    const gridColor = resolveColor('var(--color-border)');
     const waveColor1 = '#00d4aa';
     const waveColor2 = '#7c3aed';
     const centerLineColor = 'rgba(0, 212, 170, 0.2)';
