@@ -7,6 +7,7 @@ import { assembleMasterFxGraph } from './masterFxGraph';
 import { refreshChannelIsolation, getChannelIsolationSnapshot, getChannelRoutedEffectsManager } from './ChannelRoutedEffects';
 import { SIDECHAIN_KEY_DRUMS, resolveDrumKeyChannel, channelRoleTargets, onSongChange } from './sidechainKey';
 import { tapWhileSounding } from '../audio/signalPresence';
+import { setEffectWet } from './EffectParameterEngine';
 
 export interface MasterEffectsContext {
   masterEffectsInput: Tone.Gain;
@@ -543,6 +544,8 @@ export function getMasterEffectAnalysers(ctx: MasterEffectsContext, id: string):
 export function updateMasterEffectParams(ctx: MasterEffectsContext, effectId: string, config: EffectConfig): void {
   const effectData = ctx.masterEffectConfigs.get(effectId);
   if (!effectData) {
+    // Aimed at channels: it runs in the isolation slots, not this chain.
+    if (getChannelRoutedEffectsManager()?.updateRoutedMasterEffect(config)) return;
     // Suppress during async chain rebuild — the effect will appear once the rebuild completes.
     // Only warn when no rebuild is in progress (version stable) and the map is non-empty.
     if (ctx.masterEffectConfigs.size > 0) {
@@ -560,12 +563,7 @@ export function updateMasterEffectParams(ctx: MasterEffectsContext, effectId: st
     // Only update wet if it actually changed
     if (config.wet !== prevConfig.wet) {
       const wetValue = config.wet / 100;
-      if ('wet' in innerNode && innerNode.wet instanceof Tone.Signal) {
-        innerNode.wet.rampTo(wetValue, 0.02);
-      } else if ('wet' in innerNode && typeof (innerNode as Record<string, unknown>).wet === 'number') {
-        // Custom WASM effects (MoogFilter, MVerb, Leslie, SpringReverb) use a plain setter
-        (innerNode as Record<string, unknown>).wet = wetValue;
-      }
+      setEffectWet(innerNode, wetValue);
     }
 
     // Compute which parameters actually changed
@@ -636,11 +634,7 @@ function updateOneInstrumentEffectNode(
     // Only update wet if it actually changed
     if (config.wet !== prevConfig.wet) {
       const wetValue = config.wet / 100;
-      if ('wet' in innerNode && innerNode.wet instanceof Tone.Signal) {
-        innerNode.wet.rampTo(wetValue, 0.02);
-      } else if ('wet' in innerNode && typeof (innerNode as Record<string, unknown>).wet === 'number') {
-        (innerNode as Record<string, unknown>).wet = wetValue;
-      }
+      setEffectWet(innerNode, wetValue);
     }
 
     // Compute which parameters actually changed

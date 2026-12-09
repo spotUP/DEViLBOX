@@ -75,6 +75,18 @@ import { applyRebirthEffectParams, type RebirthParams } from '@engine/rebirtheff
 
 export const EFFECT_RAMP_TIME = 0.02;
 
+/**
+ * Set an effect's wet level (0-1). Tone.js effects carry a wet Signal; the
+ * custom WASM effects (SwedishChainsaw, MoogFilter, MVerb...) a plain number
+ * setter. Reaches through the gain-compensation wrapper to the real effect.
+ */
+export function setEffectWet(node: object, wet: number): void {
+  const inner = ((node as { _innerEffect?: object })._innerEffect ?? node) as { wet?: unknown };
+  if (!('wet' in inner)) return;
+  if (inner.wet instanceof Tone.Signal) inner.wet.rampTo(wet, EFFECT_RAMP_TIME);
+  else if (typeof inner.wet === 'number') inner.wet = wet;
+}
+
 export function applyEffectParametersDiff(
   rawNode: Tone.ToneAudioNode,
   type: string,

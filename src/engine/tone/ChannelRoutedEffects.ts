@@ -23,7 +23,7 @@ import type { EffectConfig } from '@typedefs/instrument';
 import { createEffect } from '../factories/EffectFactory';
 import { dubSendToGain, storedDubSendGains } from '@/lib/dub/dubSendCurve';
 import { getNativeAudioNode } from '@utils/audio-context';
-import { applyEffectParametersDiff } from './EffectParameterEngine';
+import { applyEffectParametersDiff, setEffectWet } from './EffectParameterEngine';
 import { PerChannelDubFx } from '../dub/PerChannelDubFx';
 import { DubChannelLifecycle, type DubChannelAction } from '@/lib/dub/dubChannelLifecycle';
 import { getMixerStoreRefOrNull, getTrackerStoreRef, registerRebuildDubConnections } from '@stores/storeAccess';
@@ -1042,9 +1042,7 @@ export class ChannelRoutedEffectsManager {
           const node = await createEffect(config) as Tone.ToneAudioNode | { input: AudioNode; output: AudioNode; dispose(): void };
           if (node) {
             if (i < enabledInserts.length) insertNodeCount++;
-            if ('wet' in node && (node as any).wet instanceof Tone.Signal) {
-              ((node as any).wet as Tone.Signal).value = config.wet / 100;
-            }
+            setEffectWet(node, config.wet / 100);
             effectNodes.push(node);
             const source = config.sidechainSource ?? Number(config.parameters?.sidechainSource);
             if ('getSidechainInput' in node && Number.isFinite(source)) {
@@ -1144,12 +1142,31 @@ export class ChannelRoutedEffectsManager {
     const slot = this.slots.find(s => s && s.channels.includes(channelIndex));
     if (!slot || effectIndex >= slot.effectNodes.length) return;
 
-    const node = slot.effectNodes[effectIndex];
+    this.applyEffectUpdate(slot, effectIndex, config);
+  }
 
-    // Update wet
-    if ('wet' in node && (node as any).wet instanceof Tone.Signal) {
-      ((node as any).wet as Tone.Signal).rampTo(config.wet / 100, 0.02);
+  /**
+   * Update a master effect aimed at channels (selectedChannels / channelRole)
+   * in every slot that runs it, without a rebuild. The master chain only holds
+   * the whole-mix effects, so this is the routed effects' update path.
+   * Returns whether any slot runs the effect.
+   */
+  updateRoutedMasterEffect(config: EffectConfig): boolean {
+    let found = false;
+    for (const slot of this.slots) {
+      if (!slot) continue;
+      slot.effectConfigs.forEach((c, i) => {
+        if (c.id !== config.id || i >= slot.effectNodes.length) return;
+        this.applyEffectUpdate(slot, i, config);
+        found = true;
+      });
     }
+    return found;
+  }
+
+  private applyEffectUpdate(slot: IsolationSlot, effectIndex: number, config: EffectConfig): void {
+    const node = slot.effectNodes[effectIndex];
+    if (config.wet !== slot.effectConfigs[effectIndex].wet) setEffectWet(node, config.wet / 100);
 
     // Apply parameter diff
     const prevConfig = slot.effectConfigs[effectIndex];
