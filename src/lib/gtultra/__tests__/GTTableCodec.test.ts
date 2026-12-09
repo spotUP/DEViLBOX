@@ -33,7 +33,7 @@ describe('GTTableCodec — Wave Table', () => {
   it('decodes delays', () => {
     // 3-frame delay, then SAW+gate, then end
     const left  = makeTable([0x03, 0x21, 0xFF]);
-    const right = makeTable([0x00, 0x80, 0x00]);
+    const right = makeTable([0x80, 0x80, 0x00]);
     const steps = decodeWaveSequence(left, right, 1);
 
     expect(steps).toHaveLength(1);

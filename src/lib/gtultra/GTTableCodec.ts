@@ -35,6 +35,8 @@ export interface WaveStep {
   delay: number;
   /** Right column: note value. 0x80 = no note change, <0x80 = relative, >=0x80 raw */
   noteOffset: number;
+  /** Row 0x00-0x0F: keep the current waveform, wait `delay` frames (0 = none), then apply the note */
+  keepWaveform?: boolean;
   /** True if this is an advanced command (F0-FE) rather than a waveform */
   isCommand?: boolean;
   /** Raw left byte for commands */
@@ -44,85 +46,84 @@ export interface WaveStep {
 }
 
 /**
- * Decode a wave table sequence starting at a given pointer.
- * Walks through until 0xFF (end/jump) or 255 entries.
+ * Decode a wave table program starting at a given 1-based pointer.
+ * One table row = one step, so decode/encode round-trips byte-exact (gplay.c WAVEEXEC:
+ * rows 0x00-0x0F keep the waveform, wait that many frames, then apply the right-column note).
+ * `loopStep` is the step a final 0xFF row jumps to, or null when the program stops.
  */
-export function decodeWaveSequence(
+export function decodeWaveProgram(
   left: Uint8Array,
   right: Uint8Array,
   startPtr: number,
-): WaveStep[] {
+): { steps: WaveStep[]; loopStep: number | null } {
   const steps: WaveStep[] = [];
-  if (startPtr <= 0 || startPtr > 254) return steps;
+  if (startPtr <= 0 || startPtr > 255) return { steps, loopStep: null };
 
+  const rowToStep = new Map<number, number>();
+  let loopStep: number | null = null;
   let pendingDelay = 0;
-  let i = startPtr - 1; // GoatTracker uses 1-based pointers
-
-  for (let safety = 0; safety < 255 && i < 255; safety++) {
+  let pendingRows: number[] = [];
+  for (let i = startPtr - 1; i < 255 && steps.length < 255; i++) {
     const l = left[i];
     const r = right[i];
-
-    // End/jump marker
-    if (l === 0xFF) break;
-
-    // Delay (0x01-0x0F)
-    if (l >= 0x01 && l <= 0x0F) {
-      pendingDelay += l;
-      i++;
-      continue;
+    if (l === 0xFF) {
+      // shortcut: wait rows right before the end row are dropped (no step to carry them)
+      if (r !== 0) loopStep = rowToStep.get(r - 1) ?? null;
+      break;
     }
-
-    // Waveform value (0x10-0xDF) or silent (0xE0-0xEF)
-    if (l >= 0x10 && l <= 0xEF) {
-      const isSilent = l >= 0xE0;
-      const waveBits = isSilent ? 0 : (l & 0xF0);
+    pendingRows.push(i);
+    // A pure wait row (0x01-0x0F, no note change) folds into the next step's delay;
+    // encodeWaveSequence writes the same rows back.
+    if (l >= 0x01 && l <= 0x0F && r === 0x80) { pendingDelay += l; continue; }
+    for (const pr of pendingRows) rowToStep.set(pr, steps.length);
+    pendingRows = [];
+    const delay = pendingDelay;
+    pendingDelay = 0;
+    if (l <= 0x0F) {
+      steps.push({ waveform: 0, gate: false, sync: false, ring: false, delay: delay + l, noteOffset: r, keepWaveform: true });
+    } else if (l <= 0xEF) {
       steps.push({
-        waveform: waveBits,
-        gate: !!(l & 0x01),
-        sync: !!(l & 0x02),
-        ring: !!(l & 0x04),
-        delay: pendingDelay,
-        noteOffset: r,
+        waveform: l >= 0xE0 ? 0 : (l & 0xF0),
+        gate: !!(l & 0x01), sync: !!(l & 0x02), ring: !!(l & 0x04),
+        delay, noteOffset: r,
       });
-      pendingDelay = 0;
-      i++;
-      continue;
-    }
-
-    // Command (0xF0-0xFE)
-    if (l >= 0xF0 && l <= 0xFE) {
+    } else {
       steps.push({
-        waveform: 0,
-        gate: false,
-        sync: false,
-        ring: false,
-        delay: pendingDelay,
-        noteOffset: 0,
-        isCommand: true,
-        cmdByte: l,
-        cmdParam: r,
+        waveform: 0, gate: false, sync: false, ring: false, delay, noteOffset: 0,
+        isCommand: true, cmdByte: l, cmdParam: r,
       });
-      pendingDelay = 0;
-      i++;
-      continue;
     }
-
-    // Shouldn't reach here (0x00 is unused)
-    i++;
   }
+  return { steps, loopStep };
+}
 
-  return steps;
+/** Decode a wave table sequence (steps only). See decodeWaveProgram. */
+export function decodeWaveSequence(left: Uint8Array, right: Uint8Array, startPtr: number): WaveStep[] {
+  return decodeWaveProgram(left, right, startPtr).steps;
 }
 
 /**
  * Encode a wave step sequence back to left/right table bytes.
  * Returns arrays to write starting at the instrument's wavePtr.
  */
-export function encodeWaveSequence(steps: WaveStep[]): { left: number[]; right: number[] } {
+export function encodeWaveSequence(
+  steps: WaveStep[],
+  loopStep: number | null = null,
+  basePtr = 0,
+): { left: number[]; right: number[] } {
   const left: number[] = [];
   const right: number[] = [];
+  const stepRow: number[] = [];
 
   for (const step of steps) {
+    stepRow.push(left.length);
+    if (step.keepWaveform) {
+      let wait = Math.max(0, step.delay);
+      while (wait > 15) { left.push(15); right.push(0x80); wait -= 15; }
+      left.push(wait);
+      right.push(step.noteOffset & 0xFF);
+      continue;
+    }
     // Write delay first if > 0
     if (step.delay > 0) {
       // Split delays > 15 into multiple entries
@@ -130,7 +131,7 @@ export function encodeWaveSequence(steps: WaveStep[]): { left: number[]; right: 
       while (remaining > 0) {
         const d = Math.min(15, remaining);
         left.push(d);
-        right.push(0);
+        right.push(0x80);
         remaining -= d;
       }
     }
@@ -144,16 +145,17 @@ export function encodeWaveSequence(steps: WaveStep[]): { left: number[]; right: 
       if (step.gate) wave |= 0x01;
       if (step.sync) wave |= 0x02;
       if (step.ring) wave |= 0x04;
-      // Ensure we're in the valid waveform range (0x10-0xDF)
-      if (wave < 0x10) wave = 0x10;
+      // No waveform bits = inaudible row (0xE0-0xEF keeps gate/sync/ring)
+      if (wave < 0x10) wave |= 0xE0;
       left.push(wave);
       right.push(step.noteOffset);
     }
   }
 
-  // End marker
+  // End marker: jump to the loop step (1-based row) or stop
   left.push(0xFF);
-  right.push(0x00);
+  right.push(loopStep !== null && loopStep >= 0 && loopStep < steps.length && basePtr > 0
+    ? basePtr + stepRow[loopStep] : 0x00);
 
   return { left, right };
 }

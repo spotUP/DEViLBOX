@@ -134,6 +134,9 @@ export interface GTUltraState {
   // Table data (wave/pulse/filter/speed)
   tableData: Record<string, GTTableData>;
 
+  /** Sound Designer: show the raw table bytes and instrument bytes under the visual editor */
+  designerShowBytes: boolean;
+
   // Pattern data cache (pattern# → {length, data})
   patternData: Map<number, { length: number; data: Uint8Array }>;
 
@@ -178,6 +181,7 @@ export interface GTUltraState {
   updatePlaybackPos: (pos: Partial<GTPlaybackPosition>) => void;
   setRecordMode: (record: boolean) => void;
   setKeyHelpOpen: (open: boolean) => void;
+  setDesignerShowBytes: (show: boolean) => void;
   setJamMode: (jam: boolean) => void;
   setClipboardInstrument: (inst: number) => void;
   toggleChannelMute: (ch: number) => void;
@@ -304,6 +308,7 @@ export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
     filter: emptyTable(),
     speed: emptyTable(),
   },
+  designerShowBytes: false,
   patternData: new Map(),
   sidRegisters: [new Uint8Array(25), new Uint8Array(25)],
   orderCursor: 0,
@@ -417,6 +422,7 @@ export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
   })),
   setRecordMode: (recordMode) => set({ recordMode }),
   setKeyHelpOpen: (keyHelpOpen) => set({ keyHelpOpen }),
+  setDesignerShowBytes: (designerShowBytes) => set({ designerShowBytes }),
   setJamMode: (jamMode) => set({ jamMode }),
   setClipboardInstrument: (clipboardInstrument) => set({ clipboardInstrument }),
   toggleChannelMute: (ch) => {
