@@ -46,13 +46,13 @@ const XM_TO_GDM: Map<number, number> = new Map([
 
 /**
  * Convert XM note back to GDM raw note byte.
- * Parser: xmNote = octave * 12 + semitone + 13
- * Reverse: semi = xmNote - 13; octave = floor(semi / 12); noteInOctave = semi % 12
+ * Parser: grid = octave * 12 + semitone + 13 - gridOffset (36 MOD-origin, 12 others)
+ * Reverse: semi = grid + gridOffset - 13; octave = floor(semi / 12); noteInOctave = semi % 12
  * GDM byte: ((octave << 4) | noteInOctave) + 1
  */
-function xmNoteToGDM(xmNote: number): number {
+function xmNoteToGDM(xmNote: number, gridOffset: number): number {
   if (xmNote <= 0) return 0;
-  const semi = xmNote - 13;
+  const semi = xmNote + gridOffset - 13;
   if (semi < 0 || semi >= 120) return 0;
   const octave = Math.floor(semi / 12);
   const noteInOctave = semi % 12;
@@ -90,7 +90,8 @@ function reverseGDMEffect(effTyp: number, eff: number): { gdmCmd: number; param:
   return { gdmCmd, param };
 }
 
-export const gdmEncoder: VariableLengthEncoder = {
+function makeGdmEncoder(gridOffset: number): VariableLengthEncoder {
+  return {
   formatId: 'gdm',
 
   encodePattern(rows: TrackerCell[], channel: number): Uint8Array {
@@ -129,7 +130,7 @@ export const gdmEncoder: VariableLengthEncoder = {
       buf.push(channelByte);
 
       if (hasNote) {
-        buf.push(xmNoteToGDM(note));
+        buf.push(xmNoteToGDM(note, gridOffset));
         buf.push(instr & 0xFF);
       }
 
@@ -155,6 +156,12 @@ export const gdmEncoder: VariableLengthEncoder = {
 
     return new Uint8Array(buf);
   },
-};
+  };
+}
+
+/** Grid in FT2 naming (non-MOD-origin GDM). */
+export const gdmEncoder = makeGdmEncoder(12);
+/** Grid in ProTracker naming (MOD-origin GDM). */
+export const gdmModEncoder = makeGdmEncoder(36);
 
 registerVariableEncoder(gdmEncoder);

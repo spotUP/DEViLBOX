@@ -55,7 +55,7 @@ import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { createSamplerInstrument } from './AmigaUtils';
-import { gdmEncoder } from '@/engine/uade/encoders/GDMEncoder';
+import { gdmEncoder, gdmModEncoder } from '@/engine/uade/encoders/GDMEncoder';
 
 // ── Binary helpers ─────────────────────────────────────────────────────────────
 
@@ -373,6 +373,8 @@ export async function parseGDMFile(
   const tempo         = u8(v, 114); // initial speed (ticks per row)
   const bpm           = u8(v, 115); // initial BPM
   const originalFormat = u16le(v, 116);
+  const modOrigin = originalFormat === 1;
+  const gridOffset = modOrigin ? 36 : 12;
 
   const orderOffset         = u32le(v, 118);
   const lastOrder           = u8(v, 122);
@@ -550,6 +552,7 @@ export async function parseGDMFile(
         sampleRate,
         hasLoop ? loopStart : 0,
         hasLoop ? loopEnd   : 0,
+        !modOrigin,
       ),
     );
   }
@@ -637,10 +640,12 @@ export async function parseGDMFile(
             //
             // For S3M-origin GDM (originalFormat=3), OpenMPT plays these notes
             // using S3M/linear period calculation.  During MOD export the exporter
-            // applies noteExportOffset=-60 (see TrackerSong.noteExportOffset) so
+            // applies noteExportOffset=-48 (see TrackerSong.noteExportOffset) so
             // that S3M octave 5 → ProTracker octave 0 (period 1712 = FreqS3MTable[0]).
-            const xmNote = octave * 12 + semitone + 13;  // OpenMPT formula (all formats)
-            cell = { ...cell, note: xmNote };
+            // Grid = OpenMPT note in libopenmpt naming: ProTracker naming (-36)
+            // for MOD-origin songs, FT2 naming (-12) for the rest.
+            const xmNote = octave * 12 + semitone + 13 - gridOffset;
+            cell = { ...cell, note: xmNote >= 1 && xmNote <= 120 ? xmNote : 0 };
           }
           if (instr !== 0) {
             cell = { ...cell, instrument: instr };
@@ -736,8 +741,11 @@ export async function parseGDMFile(
     8: 'MED',
     9: 'MOD', // PSM
   };
-  const trackerFormat: TrackerFormat = formatMap[originalFormat] ?? 'MOD';
-  const linearPeriods = trackerFormat === 'S3M' || trackerFormat === 'IT';
+  const originFormat: TrackerFormat = formatMap[originalFormat] ?? 'MOD';
+  const linearPeriods = originFormat === 'S3M' || originFormat === 'IT';
+  // Only a MOD-origin song keeps format MOD (ProTracker naming, edit bridge +36);
+  // the other MOD-mapped origins are FT2-named, so the bridge must add 12.
+  const trackerFormat: TrackerFormat = originalFormat === 1 || originFormat !== 'MOD' ? originFormat : 'XM';
 
   void ORIGINAL_FORMAT_NAMES; // available if metadata is needed
 
@@ -746,7 +754,7 @@ export async function parseGDMFile(
   // For S3M-origin GDM files the notes use OpenMPT numbering (C-0=1, C-5=61).
   // When exporting to ProTracker MOD we must subtract 60 semitones so that
   // S3M C-5 (note=61) → ProTracker C-0 (period=1712 = FreqS3MTable[0]).
-  const noteExportOffset = (originalFormat === 3) ? -60 : undefined;
+  const noteExportOffset = (originalFormat === 3) ? -48 : undefined;
 
   // Build trackMap: all channels of each pattern share the same file-pattern index
   const trackMap: number[][] = patterns.map((_, patIdx) =>
@@ -773,7 +781,7 @@ export async function parseGDMFile(
     numFilePatterns: patterns.length,
     rowsPerPattern: ROWS_PER_PATTERN,
     moduleSize: buffer.byteLength,
-    encoder: gdmEncoder,
+    encoder: modOrigin ? gdmModEncoder : gdmEncoder,
     filePatternAddrs,
     filePatternSizes,
     trackMap,
