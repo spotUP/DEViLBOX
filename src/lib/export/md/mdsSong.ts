@@ -1169,7 +1169,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         else if (op > 1 && nv > NO_NOTE && op1Algs.size && !op1Algs.has(algOf(ins))) lossy.add('extended channel 3: OP2-OP4 instrument algorithm differs from OP1\'s (FM3 keeps OP1\'s)');
         const cmds: number[] = [];
         const opEd: number[] = []; // cmds index of each 19xx/16xy ED register write: dropped when this row loads the voice
-        let pChanged = false, nChanged = false, vChanged = false, dacOff = false, rowOff = -1;
+        let pChanged = false, pDrop = false, nChanged = false, vChanged = false, dacOff = false, rowOff = -1;
         // Furnace commits the instrument's operators at a note-on after an instrument change, before the row's post effects (12xx-16xy).
         if (kind === 'fm' && nv > NO_NOTE && nv < 253 && ins !== curIns) { tlOv.fill(-1); mulOv.fill(-1); arOv = -1; drOv.fill(-1); }
         // EDxx runs the whole row xx ticks late; ECxx keys off xx ticks after the row runs (playback.cpp rowDelay / cut, delayBehavior 2).
@@ -1368,10 +1368,17 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
           const held = (j: number) => porta || (!isNote && fly(fTick(tick) + j - 1)) || (!!prate &&(nv0 < 0 || !m.compatFlags.targetResetsSlides || (prate > 0 ? p0 + prate * j < pL : p0 + prate * j > pL)));
           if (fxArp && porta) lossy.add('00xy under a 03xx porta or non-linear 01xx/02xx (held for the row)');
           fxF0 = fTick(tick);
+          let fxLeg = -1;
           for (let f = fxF0; f < fTick(tick + c.ticks[i]); f++) {
-            if (fxArp && !fxYield && !held(f - fxF0 + 1)) { if (--fxTk < 1) { fxTk = fxSp; fxSt = fxSt >= 2 ? 0 : fxSt + 1; fxO = [0, fxArp >> 4, fxArp & 15][fxSt]; } }
+            if (fxArp && !fxYield && !held(f - fxF0 + 1)) { if (--fxTk < 1) { fxTk = fxSp; fxSt = fxSt >= 2 ? 0 : fxSt + 1; fxO = [0, fxArp >> 4, fxArp & 15][fxSt]; if (fxLeg < 0) fxLeg = f; } }
             else fxYield = false;
             fxRow.push(fxO);
+          }
+          // Each arp step is a LEGATO, which sets baseFreq from the note (genesis.cpp), so the offset a 01xx/02xx left (after 0100/0200
+          // or on reaching its target) is gone from the first step on (SpareHalloween2 FM1 o46 r8: 0100 under 00 37).
+          if (fxLeg >= 0 && !isNote && (poff || prate)) {
+            if (fxLeg === fxF0 && !prate) { poff = 0; pDrop = true; }
+            else lossy.add('00xy step after a 01xx/02xx mid-row (slide offset kept to the row end)');
           }
         }
         // shortcut: a 90xx without a sample note (Furnace jumps the playing sample and the next note keeps setPos) is dropped; upgrade with a header at the jump.
@@ -1382,7 +1389,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         if (dac && isNote) { curIns = compatDac ? -1 : ins; drvVoice = -1; pcmOn = true; if (dacHdr !== curPcm) { curPcm = dacHdr; cmds.unshift(0xf0, dacHdr); } }
         else if (isNote) { pcmOn = false; curPcm = -1; }
         if (!isNote && sounding) {
-          if (pChanged || (vChanged && rOn !== (vDepth > 0 && (prate !== 0 || poff !== 0)))) setRamp(tick + delay, poff);
+          if (pChanged || pDrop || (vChanged && rOn !== (vDepth > 0 && (prate !== 0 || poff !== 0)))) setRamp(tick + delay, poff);
           if (vChanged) setPm();
         }
         const rowPoff = poff; // 01xx/02xx offset reached so far: a slide from the playing pitch starts there (baseFreq holds it)
@@ -1391,6 +1398,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         // (playback.cpp NOTE_PORTA == 2): the next note keys on. shortcut: a 03xx row that retunes a slide still in flight is not kept.
         else if (portaXx && m.compatFlags.targetResetsSlides) portaXx = 0;
         else if (pChanged && sounding && (prate || poff) && !rOn) cmds.push(...pslideCmd());
+        else if (pDrop && sounding && !rOn) { cmds.push(0xe8, insRef(kind, ins).peg + 1); pInit = false; pegDirty = true; }
         // 01xx/02xx on a held note slides on from the pitch it has now; 0100/0200 holds that pitch.
         if (!isNote && nChanged && sounding && curNv >= 0 && (nrate || npPath.length)) cmds.push(...nslideCmd(npNow(fTick(tick + delay)), fTick(tick + delay)));
         if (!isNote && sounding && (sA || trsOut !== kb || rOn || pm || rEnd || fxRow.length)) cmds.push(...slideCmd(tick + delay));

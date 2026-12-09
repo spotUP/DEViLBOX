@@ -51,7 +51,7 @@ function decode(seq: Uint8Array, rests = false, slurs = false, onlyCh = -1, arg2
         else if (c === 0xe0) slur = true; // E0: the next note slurs (no key-on)
         else if (c === 0xfa) depth++;
         else if (c === 0xe4) { trs = (sd[p++] << 24) >> 24; arg2?.(ch, c, sd[p - 1], -1, tick); }
-        else if (c === 0xe8) peg = sd[p++]; // slurs: the E8 pitch envelope the note plays
+        else if (c === 0xe8) { peg = sd[p++]; arg2?.(ch, c, peg, -1, tick); } // slurs: the E8 pitch envelope the note plays
         else if (ARG1.has(c)) { const v = sd[p++]; arg2?.(ch, c, v, -1, tick); }
         else if (CMD_LEN[c - 0xe0] === 3) { arg2?.(ch, c, sd[p], sd[p + 1], tick); p += 2; }
         else if (c === 0xec) p++;
@@ -443,6 +443,14 @@ describe('furnaceToMds', () => {
     // note -60 / 119 inside the row, so the arp holds exactly as Furnace holds it. Only 03xx / non-linear slides stay row-level.
     const s = await convert('SpareHalloween2.fur');
     expect(s.lossy.some((l) => l.startsWith('00xy under a pitch slide'))).toBe(false);
+  });
+  it('SpareHalloween2: a 00xy step after 0100 drops the 01xx offset (FM1 o46 r8), so the instrument pitch envelope plays again', async () => {
+    // playback.cpp nextTick: 0100 sets portaSpeed -1, the arp steps on the next tick, and each step is a LEGATO that sets baseFreq
+    // from the note (genesis.cpp), so the slide offset is gone. The converter kept it as a constant E8 node until the next note.
+    const s = await convert('SpareHalloween2.fur');
+    const e8: number[] = [];
+    decode(s.seq, false, false, 0, (_ch, c, a, _b, tick) => { if (c === 0xe8 && a === 0) e8.push(tick); });
+    expect([8460, 8640, 8820, 9000].every((t) => e8.includes(t))).toBe(true);
   });
   it('SpareHalloween2: a 03xx that already reached its target does not hold a later 00xy (FM5 o50 r0), not lossy', async () => {
     // playback.cpp nextTick: the porta sets portaSpeed 0 on reaching the target (targetResetsSlides), so the arp steps again.
