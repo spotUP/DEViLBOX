@@ -511,7 +511,7 @@ export async function parseULTFile(
         // (OpenMPT: note + 23 + NOTE_MIN, where NOTE_MIN = 1, so note + 24)
         let xmNote = 0;
         if (noteByte > 0 && noteByte < 97) {
-          xmNote = noteByte + 24;
+          xmNote = noteByte + 12;
         }
 
         // Translate both effects
@@ -720,7 +720,7 @@ export async function parseULTFile(
         sample: {
           audioBuffer: wavBuf,
           url:         dataUrl,
-          baseNote:    'C3',
+          baseNote:    'C4',
           detune:      0,
           loop:        hasLoop,
           loopType:    hasLoop ? loopType : 'off' as const,
@@ -735,7 +735,7 @@ export async function parseULTFile(
       // 8-bit: use createSamplerInstrument (encodes to 16-bit WAV internally)
       const loopEnd = (loop && loopEndFrames > loopStartFrames) ? loopEndFrames : 0;
       instruments.push(
-        createSamplerInstrument(id, hdr.name, pcm, vol64, c5Speed, loopStartFrames, loopEnd),
+        createSamplerInstrument(id, hdr.name, pcm, vol64, c5Speed, loopStartFrames, loopEnd, true),
       );
     }
   }
@@ -836,7 +836,7 @@ export async function parseULTFile(
 
   return {
     name:            songName,
-    format:          'MOD' as TrackerFormat,  // closest XM-style format for replayer
+    format:          'XM' as TrackerFormat,
     patterns,
     instruments,
     songPositions:   orderList,

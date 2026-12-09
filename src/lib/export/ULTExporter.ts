@@ -60,7 +60,7 @@ export function encodeULTEffect(effTyp: number, eff: number, version: number, wa
 export function encodeULTCell(c: TrackerCell, version: number, warn: (m: string) => void): number[] {
   const note = c.note ?? 0;
   let noteByte = 0;
-  if (note >= 25 && note <= 120) noteByte = note - 24;
+  if (note >= 13 && note <= 120) noteByte = note - 12;
   else if (note !== 0 && note !== KEYOFF) warn(`note ${note} is outside ULT's range and was dropped`);
   if (c.volume) warn('the volume column does not exist in ULT and was dropped');
   const one = (t: number, e: number, n: number): [number, number] => {

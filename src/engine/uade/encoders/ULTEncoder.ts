@@ -121,13 +121,13 @@ export const ultEncoder: VariableLengthEncoder = {
       const note = cell.note ?? 0;
       const instr = cell.instrument ?? 0;
 
-      // Note byte: 0=empty, 1-96=note (XM note - 24)
+      // Note byte: 0=empty, 1-96=note (XM note - 12)
       let noteByte = 0;
       if (note === XM_KEYOFF_NOTE) {
         // ULT handles key-off via effect 5, not via note byte
         noteByte = 0;
-      } else if (note > 24 && note <= 120) {
-        noteByte = note - 24;
+      } else if (note > 12 && note <= 120) {
+        noteByte = note - 12;
       }
 
       // Encode both effects into cmd nibbles + param bytes

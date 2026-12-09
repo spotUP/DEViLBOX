@@ -39,7 +39,7 @@ describe('parseULTFile — seasons.ult (Beavis/coop-DiPo)', () => {
   it('returns correct format and basic metadata', async () => {
     const ab = loadFile(ULT_FILE);
     const song = await parseULTFile(ab, 'seasons.ult');
-    expect(song.format).toBe('MOD');
+    expect(song.format).toBe('XM');
     expect(song.numChannels).toBeGreaterThan(0);
     expect(song.initialBPM).toBeGreaterThan(0);
     expect(song.initialSpeed).toBeGreaterThan(0);
