@@ -79,9 +79,9 @@ const checked = cards.filter((c) => !c.chromeOf && slugOf(c.name.replace(/^Amiga
 
 describe('design card coverage', () => {
   it('reads the whole card array', () => {
-    expect(cards.length).toBeGreaterThan(140);
+    expect(cards.length).toBeGreaterThan(125); // 131 since 573c631ea8 (editorless formats left the sheet; was 145)
     // Not a draft count: cards leave draft as they are measured (49 on 2026-12-07, 24 after df318de95b).
-    expect(checked.length).toBeGreaterThan(130);
+    expect(checked.length).toBeGreaterThan(120);
   });
 
   it('carries every chrome and style key of every card', () => {
