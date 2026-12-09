@@ -598,6 +598,8 @@ export async function tryRouteFormat(
   // Native TFMXParser provides patterns; TFMXEngine WASM handles audio playback.
   // Companion smpl.* file is passed to the WASM engine for sample data.
   if (matchesExt(filename, ['tfmx', 'mdat', 'tfx'])) {
+    // The user's engine choice: 'uade' plays the whole song on UADE (this block used to ignore it).
+    if (prefs.tfmx === 'uade') return callUADE(ctx);
     try {
       const { parseTFMXFile } = await import('@lib/import/formats/TFMXParser');
       const nativeSong = parseTFMXFile(buffer, originalFileName, subsong);
@@ -623,8 +625,7 @@ export async function tryRouteFormat(
       };
     } catch (err) {
       console.warn(`[TFMX] Native parse failed, falling back to UADE:`, err);
-      const { parseUADEFile } = await import('@lib/import/formats/UADEParser');
-      return await parseUADEFile(buffer, originalFileName, prefs.uade ?? 'enhanced', subsong, preScannedMeta, companionFiles, uadeEngine);
+      return callUADE(ctx);
     }
   }
 
