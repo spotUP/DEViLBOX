@@ -13,6 +13,7 @@ import { Copy, Trash2, Plus, ArrowUpDown } from 'lucide-react';
 
 export const PatternOrderSidebar: React.FC = () => {
   const patternOrder = useTrackerStore(s => s.patternOrder);
+  const orderIsIdentity = patternOrder.every((p, i) => p === i);
   const patterns = useTrackerStore(s => s.patterns);
   const currentPositionIndex = useTrackerStore(s => s.currentPositionIndex);
   const setCurrentPosition = useTrackerStore(s => s.setCurrentPosition);
@@ -335,10 +336,13 @@ export const PatternOrderSidebar: React.FC = () => {
               {isSelected && !isCurrent && (
                 <div className="absolute right-0 top-0 bottom-0 w-[2px] bg-accent-primary/40" />
               )}
-              {/* Position index */}
-              <div className={`text-[8px] leading-none ${isCurrent || isSelected ? 'text-accent-primary/60' : 'text-ft2-textDim'}`}>
-                {String(posIdx).padStart(2, '0')}
-              </div>
+              {/* Position index: dropped when every position plays its own-numbered pattern
+                  (flattened formats such as TFMX), where it would repeat the pattern number */}
+              {!orderIsIdentity && (
+                <div className={`text-[8px] leading-none ${isCurrent || isSelected ? 'text-accent-primary/60' : 'text-ft2-textDim'}`}>
+                  {String(posIdx).padStart(2, '0')}
+                </div>
+              )}
               {/* Pattern index */}
               <div className={`text-[11px] leading-tight font-bold ${isCurrent || isSelected ? 'text-accent-primary' : ''}`}>
                 {String(patIdx).padStart(2, '0')}
