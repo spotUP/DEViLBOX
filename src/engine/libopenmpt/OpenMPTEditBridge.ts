@@ -68,6 +68,15 @@ function enqueue<T>(op: () => Promise<T>): Promise<T> {
 }
 
 /**
+ * Queue a module write at once, with the soundlib import inside the op: an
+ * await before enqueue let a flush or play issued right after the edit run
+ * ahead of the write and play the unedited bytes.
+ */
+function queueWrite<T>(op: (osl: Soundlib) => Promise<T>): Promise<T> {
+  return enqueue(async () => op(await import('@lib/import/wasm/OpenMPTSoundlib')));
+}
+
+/**
  * True once an edit the playing modules cannot take in place is pending: a
  * channel-count change or sample data (a playing channel points into the old
  * sample buffer, so freeing it in place is a use-after-free). Only then does
@@ -337,13 +346,10 @@ export function clearSampleSlot(id: number): void {
   _heldAtLoad.delete(id);
   _samplerSlots.delete(id);
   _samplerSeen.delete(id);
-  void enqueue(async () => {
-    if (_moduleHasInstruments) return false;
-    const osl = await import('@lib/import/wasm/OpenMPTSoundlib');
-    if (((await osl.getSampleInfo(id))?.length ?? 0) === 0) return false;
-    return osl.clearSample(id);
-  }).then((changed) => {
-    if (changed) { _needsRebuild = true; markEdited(); }
+  void queueWrite(async (osl) => {
+    if (_moduleHasInstruments) return;
+    if (((await osl.getSampleInfo(id))?.length ?? 0) === 0) return;
+    if (await osl.clearSample(id)) { _needsRebuild = true; markEdited(); }
   }).catch(() => undefined);
 }
 
@@ -420,16 +426,13 @@ export async function syncCellEdit(
   fullCell: TrackerCell,
 ): Promise<void> {
   if (!_loaded) return;
-
-  const osl = await import('@lib/import/wasm/OpenMPTSoundlib');
-
-  await enqueue(async () => {
+  const done = queueWrite(async (osl) => {
     const ops: number[] = [];
     await writeCell(osl, patternIndex, rowIndex, channelIndex, fullCell, ops);
     await postOps(ops);
   });
-
   markEdited();
+  await done;
 }
 
 /**
@@ -441,16 +444,14 @@ export async function syncCellClear(
   rowIndex: number,
 ): Promise<void> {
   if (!_loaded) return;
-
-  const osl = await import('@lib/import/wasm/OpenMPTSoundlib');
-  await enqueue(async () => {
+  const done = queueWrite(async (osl) => {
     const ops: number[] = [];
     await writeModuleCell(osl, patternIndex, rowIndex, channelIndex,
       { note: 0, instrument: 0, volcmd: 0, vol: 0, command: 0, param: 0 }, ops);
     await postOps(ops);
   });
-
   markEdited();
+  await done;
 }
 
 /**
@@ -463,16 +464,13 @@ export async function syncFullPattern(
   channels: { rows: TrackerCell[] }[],
 ): Promise<void> {
   if (!_loaded) return;
-
-  const osl = await import('@lib/import/wasm/OpenMPTSoundlib');
-
-  await enqueue(async () => {
+  const done = queueWrite(async (osl) => {
     const ops: number[] = [];
     await writePatternCells(osl, patternIndex, channels, ops);
     await postOps(ops);
   });
-
   markEdited();
+  await done;
 }
 
 /** The song shape the module must match. */
@@ -551,18 +549,17 @@ export async function syncSongStructure(song: SongStructure): Promise<boolean> {
   // A song sharing no pattern with the module is another song being loaded
   // (the store takes its patterns before the replayer releases this module).
   if (_slotIds && song.patterns.length > 0 && !song.patterns.some(p => p.id !== undefined && _slotIds!.includes(p.id))) return false;
-  const osl = await import('@lib/import/wasm/OpenMPTSoundlib');
-  const changed = await enqueue(async () => {
+  return queueWrite(async (osl) => {
     const ops: number[] = [];
     const { stale, changed: shaped } = await shapeModule(osl, song, ops);
     for (const p of stale) await writePatternCells(osl, p, song.patterns[p].channels, ops);
     _slotIds = patternIdsOf(song);
     // A channel-count change rebuilds the player; the ops would hit the old layout.
     if (!_needsRebuild) await postOps(ops);
+    // Marked inside the op, so a flush queued after it sees the edit.
+    if (shaped) markEdited();
     return shaped;
   });
-  if (changed) markEdited();
-  return changed;
 }
 
 /**
@@ -831,14 +828,12 @@ export async function syncSamplerInstruments(instruments: readonly InstrumentCon
     && !!inst.sample && samplerSource(inst.sample) !== null
     && !sameSeen(_samplerSeen.get(inst.id), samplerSource(inst.sample), inst.volume));
   if (pending.length === 0) return false;
-  const osl = await import('@lib/import/wasm/OpenMPTSoundlib');
-  const changed = await enqueue(async () => {
+  return queueWrite(async (osl) => {
     let any = false;
     for (const inst of pending) if (await writeSamplerInstrument(osl, inst)) any = true;
+    if (any) { _needsRebuild = true; markEdited(); }
     return any;
   });
-  if (changed) { _needsRebuild = true; markEdited(); }
-  return changed;
 }
 
 function sameSeen(seen: { source: ArrayBuffer | string; volume: number | undefined } | undefined,
@@ -854,27 +849,31 @@ function sameSeen(seen: { source: ArrayBuffer | string; volume: number | undefin
  */
 export async function syncSampleEdit(instrumentId: number, sample: SampleConfig, edit: SampleEdit): Promise<void> {
   if (!_loaded) return;
-  const osl = await import('@lib/import/wasm/OpenMPTSoundlib');
   if (_samplerSlots.has(instrumentId)) {
     // A slot this bridge filled from a Sampler: write it the same way again, at the Sampler's pitch.
     const config = { id: instrumentId, synthType: 'Sampler', sample, volume: _samplerSeen.get(instrumentId)?.volume } as InstrumentConfig;
-    if (await enqueue(() => writeSamplerInstrument(osl, config))) { _needsRebuild = true; markEdited(); }
-    return;
+    return queueWrite(async (osl) => {
+      if (await writeSamplerInstrument(osl, config)) { _needsRebuild = true; markEdited(); }
+    });
   }
-  if (edit.data && sample.audioBuffer && sample.audioBuffer.byteLength > 0) {
-    const { decodeWavBytes } = await import('@/bridge/analysis/SampleSpectrum');
-    const wav = decodeWavBytes(new Uint8Array(sample.audioBuffer));
-    if (wav && wav.pcm.length > 0) {
-      const pcm = Int16Array.from(wav.pcm, (x) => Math.max(-32768, Math.min(32767, Math.round(x * 32767))));
-      await osl.setSampleData(instrumentId, pcm, sample.sampleRate || 8363, false);
-    }
-  }
-  // The loop is written after the data: replacing the data leaves the old loop flags on the new length.
-  const type = sample.loop ? (sample.loopType === 'pingpong' ? 'pingpong' : 'forward') : 'off';
-  await osl.setSampleLoop(instrumentId, sample.loopStart || 0, sample.loopEnd || 0, type);
+  // Marked before the write: a flush now must not return early on a clean bridge.
   _dirty = true;
   _needsRebuild = true;
-  scheduleHotReload();
+  return queueWrite(async (osl) => {
+    if (edit.data && sample.audioBuffer && sample.audioBuffer.byteLength > 0) {
+      const { decodeWavBytes } = await import('@/bridge/analysis/SampleSpectrum');
+      const wav = decodeWavBytes(new Uint8Array(sample.audioBuffer));
+      if (wav && wav.pcm.length > 0) {
+        const pcm = Int16Array.from(wav.pcm, (x) => Math.max(-32768, Math.min(32767, Math.round(x * 32767))));
+        await osl.setSampleData(instrumentId, pcm, sample.sampleRate || 8363, false);
+      }
+    }
+    // The loop is written after the data: replacing the data leaves the old loop flags on the new length.
+    const type = sample.loop ? (sample.loopType === 'pingpong' ? 'pingpong' : 'forward') : 'off';
+    await osl.setSampleLoop(instrumentId, sample.loopStart || 0, sample.loopEnd || 0, type);
+    _dirty = true;
+    scheduleHotReload();
+  });
 }
 
 /**
@@ -912,12 +911,12 @@ export async function flush(): Promise<void> {
     clearTimeout(_hotReloadTimer);
     _hotReloadTimer = null;
   }
-  if (!_loaded || !_dirty) return;
+  if (!_loaded) return;
   try {
     const { LibopenmptEngine } = await import('@engine/libopenmpt/LibopenmptEngine');
     if (!LibopenmptEngine.hasInstance()) return;
-    const osl = await import('@lib/import/wasm/OpenMPTSoundlib');
-    const data = await enqueue(() => osl.saveModule(_format));
+    // Dirtiness is read in the queue, after every write queued before this flush.
+    const data = await queueWrite((osl) => _loaded && _dirty ? osl.saveModule(_format) : Promise.resolve(null));
     if (data) {
       deliver(LibopenmptEngine.getInstance(), data);
       _dirty = false;
