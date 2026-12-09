@@ -40,6 +40,8 @@ import { MASTER_FX_PRESETS, type MasterFxPreset } from '@constants/fxPresets';
 import { useClickOutside } from '@hooks/useClickOutside';
 import { EffectParameterEditor } from './EffectParameterEditor';
 import { sidechainKeyOptions } from './sidechainKeyOptions';
+import { useDetectedDrumChannels } from './useDetectedDrumChannels';
+import { SIDECHAIN_KEY_DRUMS } from '@engine/tone/sidechainKey';
 import { MasterPresetMenu } from './MasterPresetMenu';
 import { useMasterFxUserPresetStore, type UserMasterFxPreset } from '@stores/useMasterFxUserPresetStore';
 import { matchMasterPresetName, masterPresetButtonLabel } from './masterPresetSearch';
@@ -485,6 +487,7 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
   const nonDrums = effect.channelRole === 'nonDrums';
   const allChannels = !nonDrums && !Array.isArray(effect.selectedChannels);
   const keySource = Math.round(Number(effect.parameters?.sidechainSource ?? -1));
+  const detected = useDetectedDrumChannels(showChannelRouting && nonDrums, showChannelRouting && sidechainKeyed && keySource === SIDECHAIN_KEY_DRUMS);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: effect.id,
   });
@@ -647,7 +650,7 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
           <CustomSelect
             value={String(keySource)}
             onChange={(v) => onKeyChange(Number(v))}
-            options={sidechainKeyOptions(numChannels, channelNames)}
+            options={sidechainKeyOptions(numChannels, channelNames, detected.drumKey)}
             className="w-full bg-dark-bgTertiary border border-dark-borderLight rounded px-2 py-0.5 text-[10px] font-mono text-text-primary"
           />
           </span>
@@ -705,7 +708,9 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
         </div>
         <div className="flex flex-wrap items-center gap-1">
           {Array.from({ length: numChannels }, (_, i) => {
-            const sel = effect.selectedChannels;
+            // NO DRUMS lights the channels the classifier left in; a click
+            // turns that set into an explicit selection.
+            const sel = nonDrums ? (detected.nonDrumChannels ?? undefined) : effect.selectedChannels;
             const isOn = !Array.isArray(sel) || sel.includes(i);
             return (
               <Button variant="ghost" size="sm"
