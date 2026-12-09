@@ -3693,31 +3693,6 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "uade_mkiio"
     ]
   },
-  "professional-music-artist": {
-    "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
-    },
-    "structure": {
-      "font": "topaz"
-    },
-    "formats": [
-      "psa"
-    ]
-  },
   "axs": {
     "card": {
       "chrome": "#2c2c2c",
@@ -4839,10 +4814,6 @@ export const CARD_LOGOS: Readonly<Record<string, readonly string[]>> = {
     "amiga-checkmark.svg"
   ],
   "mark-ii-sound-system": [
-    "commodore-amiga.svg",
-    "amiga-checkmark.svg"
-  ],
-  "professional-music-artist": [
     "commodore-amiga.svg",
     "amiga-checkmark.svg"
   ],
