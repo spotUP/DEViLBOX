@@ -73,7 +73,7 @@ function encodeSTMCell(cell: TrackerCell): Uint8Array {
     out[0] = 0xFE; // note cut
   } else {
     // Reverse: xmNote = octave*12 + semitone + 37, so xmNote - 37 = octave*12 + semitone
-    const n = note - 37;
+    const n = note - 25;
     if (n >= 0 && n < 96) {
       const octave = Math.floor(n / 12);
       const semitone = n % 12;

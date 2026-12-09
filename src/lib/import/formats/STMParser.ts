@@ -281,7 +281,7 @@ function decodeSTMBytes(bytes: Uint8Array): TrackerCell {
   } else if (noteByte < 0x60) {
     const octave   = (noteByte >> 4) & 0x0F;
     const semitone = noteByte & 0x0F;
-    note = octave * 12 + semitone + 36 + NOTE_MIN;
+    note = octave * 12 + semitone + 24 + NOTE_MIN;
   }
 
   // Instrument (upper 5 bits of insVol)
@@ -433,7 +433,7 @@ export async function parseSTMFile(
         } else if (noteByte < 0x60) {
           const octave   = (noteByte >> 4) & 0x0F;
           const semitone = noteByte & 0x0F;
-          note = octave * 12 + semitone + 36 + NOTE_MIN;
+          note = octave * 12 + semitone + 24 + NOTE_MIN;
         }
 
         // Decode instrument (upper 5 bits of insVol)
@@ -638,8 +638,7 @@ export async function parseSTMFile(
       hdr.volume,
       sampleRate,
       loopStart,
-      loopEnd,
-    );
+      loopEnd, true);
   });
 
   const uadePatternLayout: UADEPatternLayout = {
@@ -664,7 +663,7 @@ export async function parseSTMFile(
 
   return {
     name:            songName.replace(/\0/g, '').trim() || filename.replace(/\.[^/.]+$/, ''),
-    format:          'MOD' as TrackerFormat,
+    format:          'XM' as TrackerFormat,
     patterns,
     instruments,
     songPositions,

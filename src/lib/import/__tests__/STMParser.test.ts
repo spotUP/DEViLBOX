@@ -39,7 +39,7 @@ describe('parseSTMFile — slideshow i.stm (BIG)', () => {
   it('returns correct format and basic metadata', async () => {
     const ab = loadFile(STM_FILE);
     const song = await parseSTMFile(ab, 'slideshow i.stm');
-    expect(song.format).toBe('MOD');
+    expect(song.format).toBe('XM');
     expect(song.numChannels).toBeGreaterThan(0);
     expect(song.initialBPM).toBeGreaterThan(0);
     expect(song.initialSpeed).toBeGreaterThan(0);
