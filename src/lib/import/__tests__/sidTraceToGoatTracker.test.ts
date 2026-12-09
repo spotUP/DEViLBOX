@@ -1,8 +1,10 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { traceSid, type SidTrace } from '../formats/SIDParser';
-import { sidTraceToGoatTracker } from '../formats/sidTraceToGoatTracker';
-import { parseGoatTrackerSng, writeGoatTrackerSng } from '../formats/GoatTrackerSid';
+import type { SidTrace } from '../formats/SIDParser';
+import { parseGoatTrackerSng, type GTSongData } from '../formats/GoatTrackerSid';
+import { loadGTUltraNode } from '../formats/sidTraceScore';
+import { sidToSngWith, traceToSngWith, type SidToSng } from '../formats/sidToSng';
+import type { GTUltraModule } from '@/engine/gtultra/gtUltraModule';
 import { segmentNotes, type VoiceFrame } from '../formats/sidTraceDecode';
 
 const CLOCK = 985248;
@@ -30,9 +32,24 @@ function syntheticTrace(): SidTrace {
   };
 }
 
-describe('sidTraceToGoatTracker', () => {
+/** The C converter in gtultra-wasm (sid_to_sng / trace_to_sng); song = the .sng parsed back. */
+let M: GTUltraModule;
+beforeAll(async () => { M = await loadGTUltraNode(); }, 60_000);
+type Converted = SidToSng & { song: GTSongData };
+function withSong(r: SidToSng | null): Converted {
+  expect(r).not.toBeNull();
+  const song = parseGoatTrackerSng(r!.sng);
+  expect(song).not.toBeNull();
+  return { ...r!, song: song! };
+}
+const fromTrace = (t: SidTrace) => withSong(traceToSngWith(M, t));
+const fromFile = (path: string) => withSong(sidToSngWith(M, readFileSync(path)));
+/** writeGoatTrackerSng tail: 6 setting bytes, adparam le32, multiplier le32, 3 le32, 0. */
+const adparamOf = (sng: Uint8Array) => new DataView(sng.buffer, sng.byteOffset, sng.byteLength).getUint32(sng.length - 13, true);
+
+describe('trace_to_sng / sid_to_sng (gtultra-wasm)', () => {
   it('turns an arpeggio with a pulse sweep into wave and pulse table rows', () => {
-    const r = sidTraceToGoatTracker(syntheticTrace());
+    const r = fromTrace(syntheticTrace());
     expect(r.framesPerRow).toBe(6);
     expect(r.noteCount).toBe(12);
     const wave = r.song.tables[0];
@@ -53,44 +70,25 @@ describe('sidTraceToGoatTracker', () => {
     expect(r.song.patterns[0][0][3]).toBe(6);
   });
 
-  it('round-trips through the .sng writer and parser', () => {
-    const r = sidTraceToGoatTracker(syntheticTrace());
-    const back = parseGoatTrackerSng(writeGoatTrackerSng(r.song, r.settings));
-    expect(back).not.toBeNull();
-    expect(back!.orderlists).toEqual(r.song.orderlists);
-    expect(back!.tables).toEqual(r.song.tables);
-    expect(back!.patterns).toEqual(r.song.patterns);
-    expect(back!.instruments.slice(0, r.song.instruments.length)).toEqual(r.song.instruments);
-  });
-
   it('converts a real compiled SID trace', () => {
-    const bytes = readFileSync('public/data/songs/sid/eco-fog-goattracker2.sid');
-    const trace = traceSid(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
-    expect(trace).not.toBeNull();
-    const r = sidTraceToGoatTracker(trace!);
+    const r = fromFile('public/data/songs/sid/eco-fog-goattracker2.sid');
     expect(r.noteCount).toBeGreaterThan(8);
-    expect(r.song.orderlists[0]).toHaveLength(trace!.voices.length);
+    expect(r.song.orderlists[0]).toHaveLength(3);
   });
 
   it('models the GoatTracker 2 hard restart and finds the filter owner of a real GT2 tune', () => {
-    const bytes = readFileSync('public/data/songs/sid/eco-fog-goattracker2.sid');
-    const trace = traceSid(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer)!;
-    const r = sidTraceToGoatTracker(trace);
+    const r = fromFile('public/data/songs/sid/eco-fog-goattracker2.sid');
     // The trace gates off with AD 0f SR 00 before each note: GT2's default hard restart.
-    expect(r.settings.adparam).toBe(0x0f00);
+    expect(adparamOf(r.sng)).toBe(0x0f00);
     const used = r.song.instruments.slice(1).filter((i) => i.ptr[0] > 0);
     expect(used.some((i) => (i.gatetimer & 0xc0) === 0 && (i.gatetimer & 0x3f) > 0)).toBe(true);
     // Routing starts a frame after the owner's gate rise: the filter program is kept.
-    expect(r.warnings.some((w) => w.includes('filter'))).toBe(false);
     expect(r.song.instruments.some((i) => i.ptr[2] > 0)).toBe(true);
   });
 
   it('picks a pattern length that fits every row of a tune whose repeats do not align to 32 rows', () => {
     // At 32 rows this tune needs more than the 208 unique patterns GT allows.
-    const bytes = readFileSync('public/data/songs/sid/jch-tyne-cheesecutter2.sid');
-    const trace = traceSid(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer)!;
-    const r = sidTraceToGoatTracker(trace);
-    expect(r.warnings.some((w) => w.includes('limit reached'))).toBe(false);
+    const r = fromFile('public/data/songs/sid/jch-tyne-cheesecutter2.sid');
     expect(r.song.patterns.length).toBeLessThanOrEqual(208);
     const patRows = r.song.patterns[0].length;
     for (const order of r.song.orderlists[0]) {
@@ -114,12 +112,10 @@ describe('segmentNotes restrike', () => {
 });
 
 describe('sidToGoatTrackerSng (import wiring)', () => {
-  it('turns a real SID into .sng bytes that parse back as the converted song', async () => {
-    const { sidToGoatTrackerSng } = await import('../formats/sidTraceToGoatTracker');
-    const bytes = readFileSync('public/data/songs/sid/eco-fog-goattracker2.sid');
-    const conv = sidToGoatTrackerSng(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
-    expect(conv).not.toBeNull();
-    expect(conv!.result.noteCount).toBeGreaterThan(0);
-    expect(parseGoatTrackerSng(conv!.sng)!.patterns).toEqual(conv!.result.song.patterns);
+  it('turns a real SID into .sng bytes that parse back, named like the TS converter', () => {
+    const r = withSong(sidToSngWith(M, readFileSync('public/data/songs/sid/eco-fog-goattracker2.sid'), 'Fog'));
+    expect(r.noteCount).toBeGreaterThan(0);
+    expect(r.song.name).toBe('Fog');
+    expect(withSong(sidToSngWith(M, readFileSync('public/data/songs/sid/eco-fog-goattracker2.sid'))).song.name).toBe('Imported SID');
   });
 });

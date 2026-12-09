@@ -1315,7 +1315,13 @@ static void bText(Bytes *o, const char *s, int len) {
   for (int i = 0; i < len; i++) bpush(o, i < sl ? (uint8_t)s[i] : 0);
 }
 
+/* Facts of the last conversion, read by sid_to_sng_info: framesPerRow, frameOffset
+ * (trace frame of GT replay frame 0), rows, noteCount, instrumentCount,
+ * programFrames, sharedPrograms, ntsc. */
+static int gInfo[8];
+
 static uint8_t *convertTrace(const SidTrace *tr, const char *name, int *outLen) {
+  memset(gInfo, 0, sizeof gInfo);
   NoteVec raw = segmentNotes(tr);
   NoteVec nv = {0};
   for (int i = 0; i < raw.n; i++) if (raw.a[i].note - 12 >= 0 && raw.a[i].note - 12 <= 95) *npush(&nv) = raw.a[i];
@@ -1388,7 +1394,7 @@ static uint8_t *convertTrace(const SidTrace *tr, const char *name, int *outLen) 
         }
         assign[i] = idx;
       }
-      if (ok) { built = 1; T[0] = w; T[1] = p; T[2] = ft; T[3] = st; }
+      if (ok) { built = 1; T[0] = w; T[1] = p; T[2] = ft; T[3] = st; gInfo[5] = maxLen; gInfo[6] = shared; }
       else arelease(m);
     }
   }
@@ -1398,6 +1404,9 @@ static uint8_t *convertTrace(const SidTrace *tr, const char *name, int *outLen) 
   int x = tr->frames - origin;
   int totalRows = x > 0 ? (x + fpr - 1) / fpr : 1;
   if (totalRows < 1) totalRows = 1;
+  gInfo[0] = fpr; gInfo[1] = origin - 5; gInfo[2] = totalRows; gInfo[3] = N;
+  gInfo[7] = tr->clock > 1000000;
+  for (int i = 0; i < nins; i++) if (ins[i].ad || ins[i].sr || ins[i].ptr[0] || ins[i].ptr[1] || ins[i].ptr[2] || ins[i].ptr[3]) gInfo[4]++;
   int *grids[9];
   for (int c = 0; c < channels; c++) {
     grids[c] = (int *)amalloc(sizeof(int) * 4 * (size_t)totalRows);
@@ -1500,6 +1509,31 @@ EMSCRIPTEN_KEEPALIVE uint8_t *sid_to_sng(const uint8_t *sid, int len, int subson
   arelease((ArenaMark){ NULL, 0 });
   return out;
 }
+
+/* Convert a register trace (the TS SidTrace voices) instead of a .sid: frames
+ * is [voice][frame] of 10 bytes (freq lo/hi, pulse lo/hi, control, ad, sr,
+ * cutoff, resRoute, modeVol). Same result contract as sid_to_sng. */
+EMSCRIPTEN_KEEPALIVE uint8_t *trace_to_sng(const uint8_t *frames, int voices, int nframes, int clock, const char *name, int *outLen) {
+  SidTrace t = { { 0 }, voices, nframes, clock };
+  *outLen = 0;
+  if (voices < 1 || voices > 9 || nframes < 1) return NULL;
+  for (int v = 0; v < voices; v++) {
+    t.voice[v] = (VoiceFrame *)malloc(sizeof(VoiceFrame) * (size_t)nframes);
+    for (int f = 0; f < nframes; f++) {
+      const uint8_t *b = frames + ((size_t)v * (size_t)nframes + (size_t)f) * 10;
+      VoiceFrame *o = &t.voice[v][f];
+      o->freq = (uint16_t)(b[0] | b[1] << 8); o->pulse = (uint16_t)(b[2] | b[3] << 8);
+      o->control = b[4]; o->ad = b[5]; o->sr = b[6]; o->cutoff = b[7]; o->resRoute = b[8]; o->modeVol = b[9];
+    }
+  }
+  uint8_t *out = convertTrace(&t, name ? name : "Imported SID", outLen);
+  freeTrace(&t);
+  arelease((ArenaMark){ NULL, 0 });
+  return out;
+}
+
+/* The 8 ints of gInfo for the last sid_to_sng / trace_to_sng call. */
+EMSCRIPTEN_KEEPALIVE const int *sid_to_sng_info(void) { return gInfo; }
 
 #ifdef SIDTOSNG_TEST
 int main(int argc, char **argv) {

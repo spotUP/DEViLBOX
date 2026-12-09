@@ -124,8 +124,8 @@ export function useSIDInfoDialog({ onClose }: UseSIDInfoDialogOptions) {
   const handleEditAsGoatTracker = useCallback(async () => {
     const sid = useFormatStore.getState().c64SidFileData;
     if (!sid || !sidMetadata) { notify.error('No SID loaded'); return; }
-    const { sidToGoatTrackerSng } = await import('@/lib/import/formats/sidTraceToGoatTracker');
-    const conv = sidToGoatTrackerSng(sid.slice().buffer, sidMetadata.title);
+    const { sidToGoatTrackerSng } = await import('@/lib/import/formats/sidToSng');
+    const conv = await sidToGoatTrackerSng(sid, sidMetadata.title);
     if (!conv) { notify.error('This SID could not be traced into notes'); return; }
     const name = `${sidMetadata.title || 'sid'}.sng`;
     const result = await openSong({ kind: 'bytes', name, bytes: conv.sng.slice().buffer }, { origin: 'dialog' });

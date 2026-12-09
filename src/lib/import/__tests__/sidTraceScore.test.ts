@@ -1,11 +1,42 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync, readdirSync, existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { traceSid, type SidTrace } from '../formats/SIDParser';
 import type { VoiceFrame } from '../formats/sidTraceDecode';
-import { sidTraceToGoatTracker, gtFreq } from '../formats/sidTraceToGoatTracker';
-import { writeGoatTrackerSng } from '../formats/GoatTrackerSid';
-import { scoreSidTrace, createHeadlessGT, type HeadlessGT } from '../formats/sidTraceScore';
+import { parseGoatTrackerSng } from '../formats/GoatTrackerSid';
+import { scoreSidTrace, createHeadlessGT, loadGTUltraNode, type HeadlessGT } from '../formats/sidTraceScore';
+import { sidToSngWith, traceToSngWith, type SidToSng } from '../formats/sidToSng';
+import type { GTUltraModule } from '@/engine/gtultra/gtUltraModule';
+
+/** One GTUltra instance converts every song: sid_to_sng / trace_to_sng keep no state between calls. */
+let M: GTUltraModule;
+beforeAll(async () => { M = await loadGTUltraNode(); }, 60_000);
+/** A trace converted by the C converter in gtultra-wasm. */
+const convert = (t: SidTrace): SidToSng => { const r = traceToSngWith(M, t); expect(r).not.toBeNull(); return r!; };
+const songOf = (b: SidToSng) => parseGoatTrackerSng(b.sng)!;
+
+/** GT frequency table (gtultra-wasm/src/gplay.c freqtbllo/freqtblhi), 96 notes. */
+const GT_FREQ_LO = [
+  0x17, 0x27, 0x39, 0x4b, 0x5f, 0x74, 0x8a, 0xa1, 0xba, 0xd4, 0xf0, 0x0e,
+  0x2d, 0x4e, 0x71, 0x96, 0xbe, 0xe8, 0x14, 0x43, 0x74, 0xa9, 0xe1, 0x1c,
+  0x5a, 0x9c, 0xe2, 0x2d, 0x7c, 0xcf, 0x28, 0x85, 0xe8, 0x52, 0xc1, 0x37,
+  0xb4, 0x39, 0xc5, 0x5a, 0xf7, 0x9e, 0x4f, 0x0a, 0xd1, 0xa3, 0x82, 0x6e,
+  0x68, 0x71, 0x8a, 0xb3, 0xee, 0x3c, 0x9e, 0x15, 0xa2, 0x46, 0x04, 0xdc,
+  0xd0, 0xe2, 0x14, 0x67, 0xdd, 0x79, 0x3c, 0x29, 0x44, 0x8d, 0x08, 0xb8,
+  0xa1, 0xc5, 0x28, 0xcd, 0xba, 0xf1, 0x78, 0x53, 0x87, 0x1a, 0x10, 0x71,
+  0x42, 0x89, 0x4f, 0x9b, 0x74, 0xe2, 0xf0, 0xa6, 0x0e, 0x33, 0x20, 0xff,
+];
+const GT_FREQ_HI = [
+  0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x02,
+  0x02, 0x02, 0x02, 0x02, 0x02, 0x02, 0x03, 0x03, 0x03, 0x03, 0x03, 0x04,
+  0x04, 0x04, 0x04, 0x05, 0x05, 0x05, 0x06, 0x06, 0x06, 0x07, 0x07, 0x08,
+  0x08, 0x09, 0x09, 0x0a, 0x0a, 0x0b, 0x0c, 0x0d, 0x0d, 0x0e, 0x0f, 0x10,
+  0x11, 0x12, 0x13, 0x14, 0x15, 0x17, 0x18, 0x1a, 0x1b, 0x1d, 0x1f, 0x20,
+  0x22, 0x24, 0x27, 0x29, 0x2b, 0x2e, 0x31, 0x34, 0x37, 0x3a, 0x3e, 0x41,
+  0x45, 0x49, 0x4e, 0x52, 0x57, 0x5c, 0x62, 0x68, 0x6e, 0x75, 0x7c, 0x83,
+  0x8b, 0x93, 0x9c, 0xa5, 0xaf, 0xb9, 0xc4, 0xd0, 0xdd, 0xea, 0xf8, 0xff,
+];
+function gtFreq(index: number): number { return GT_FREQ_LO[index] | (GT_FREQ_HI[index] << 8); }
 
 const DIR = 'public/data/songs/sid';
 /** Frames compared per tune (the first minute of a PAL tune); keeps a run short. */
@@ -22,9 +53,9 @@ function traceOf(file: string) {
 describe('SID trace scorer', () => {
   it('refuses a second song on one engine (the bridge keeps channel state between songs)', async () => {
     const trace = traceOf('eco-fog-goattracker2.sid');
-    const built = sidTraceToGoatTracker(trace);
+    const built = convert(trace);
     const gt = await createHeadlessGT();
-    const sng = writeGoatTrackerSng(built.song, built.settings);
+    const sng = built.sng;
     gt.play(sng, 10, 1, false);
     expect(() => gt.play(sng, 10, 1, false)).toThrow(/one song/);
   }, 60_000);
@@ -32,7 +63,7 @@ describe('SID trace scorer', () => {
   it('aligns a negative frame offset and ignores pan / unused register bits', () => {
     // Wizball's notes start on frame 0: the GT startup latency makes the offset negative.
     const trace = traceOf('galway-wizball.sid');
-    const built = sidTraceToGoatTracker(trace);
+    const built = convert(trace);
     expect(built.frameOffset).toBeLessThan(0);
     // A perfect replay: snapshot i is trace frame i + frameOffset, with the pan nibble set.
     const perfect: HeadlessGT = {
@@ -83,7 +114,7 @@ describe('GoatTracker frequency programs', () => {
     }
     for (let i = 0; i < 40; i++) v0.push({ pulse: 0x800, control: 0x40, ad: 0x09, sr: 0xa0 });
     const trace = synthTrace(v0);
-    const built = sidTraceToGoatTracker(trace);
+    const built = convert(trace);
     const s = scoreSidTrace(trace, built, await createHeadlessGT());
     // Two misses per note are structural: the note-init frame (GT writes freqtbl[note]) and the
     // gate-off frame (one wavetable row per frame: the waveform row wins over the portamento row).
@@ -120,7 +151,7 @@ describe('GoatTracker pitch-relative frequency programs', () => {
     // so the build falls back to shared programs: one program must carry the vibrato for all.
     const notes = [36, 38, 40, 41, 43, 45, 36, 38, 40, 41, 43, 45].map((gt) => ({ gt, shift: 4 }));
     const trace = relativeVibratoTrace(notes, 60);
-    const built = sidTraceToGoatTracker(trace);
+    const built = convert(trace);
     expect(built.sharedPrograms).toBe(true);
     const s = scoreSidTrace(trace, built, await createHeadlessGT());
     // Note-relative speed rows ([0x80, shift] in the speed table) reproduce every vibrato frame;
@@ -134,7 +165,7 @@ describe('GoatTracker pitch-relative frequency programs', () => {
     // the other eleven vibrate. A shared program taken from the first note drops every vibrato.
     const notes = [36, 38, 40, 41, 43, 45, 36, 38, 40, 41, 43, 45].map((gt, i) => ({ gt, shift: i === 0 ? null : 4 }));
     const trace = relativeVibratoTrace(notes, 60);
-    const built = sidTraceToGoatTracker(trace);
+    const built = convert(trace);
     expect(built.sharedPrograms).toBe(true);
     const s = scoreSidTrace(trace, built, await createHeadlessGT());
     // Without grouping ~550 vibrato frames miss; with it the note-init and gate-off frames do.
@@ -148,7 +179,7 @@ describe('GoatTracker looping programs', () => {
     // 240-frame notes: a program cut at 64 frames stops the vibrato and the sweep after that.
     const sweep = (t: number): number => 0x800 + 8 * (t % 32 < 16 ? t % 32 : 32 - (t % 32));
     const trace = relativeVibratoTrace([{ gt: 36, shift: 4 }, { gt: 43, shift: 4 }], 240, 4, sweep);
-    const built = sidTraceToGoatTracker(trace);
+    const built = convert(trace);
     expect(built.sharedPrograms).toBe(false);
     const s = scoreSidTrace(trace, built, await createHeadlessGT());
     // Misses: the note-init and gate-off frames of each note. Without loops ~350 freq and
@@ -178,10 +209,10 @@ describe('GoatTracker re-gates inside one note', () => {
     }
     for (let i = 0; i < 40; i++) v0.push({ pulse: 0x800, control: 0x40, ad: 0x09, sr: 0xa0 });
     const trace = synthTrace(v0);
-    const built = sidTraceToGoatTracker(trace);
+    const built = convert(trace);
     expect(built.framesPerRow).toBe(8);
     expect(built.noteCount).toBe(4);
-    const voice0 = built.song.orderlists[0][0].slice(0, -2).flatMap((p) => built.song.patterns[p].map((row) => row[0]));
+    const voice0 = songOf(built).orderlists[0][0].slice(0, -2).flatMap((p) => songOf(built).patterns[p].map((row) => row[0]));
     expect(voice0.filter((x) => x === 0xbf)).toHaveLength(4);
     const s = scoreSidTrace(trace, built, await createHeadlessGT());
     expect(s.perClass.freq.changes).toBeGreaterThan(100);
@@ -223,9 +254,9 @@ describe('GoatTracker instrument vibrato', () => {
     // 6 frames) does not loop inside a 64-frame program, so wavetable rows freeze the pitch after it.
     const notes = [36, 41, 43, 38, 36, 45].map((gt, i) => ({ gt, len: [198, 222, 246, 186, 210, 234][i] }));
     const trace = gtVibratoTrace(notes, 5, 24, 3, 6);
-    const built = sidTraceToGoatTracker(trace);
+    const built = convert(trace);
     expect(built.framesPerRow).toBe(6);
-    const vibrato = built.song.instruments.filter((ins) => ins.ptr[3] > 0);
+    const vibrato = songOf(built).instruments.filter((ins) => ins.ptr[3] > 0);
     expect(vibrato.length).toBeGreaterThan(0);
     for (const ins of vibrato) expect(ins.vibdelay).toBe(3);
     const s = scoreSidTrace(trace, built, await createHeadlessGT());
@@ -257,7 +288,8 @@ describe('GoatTracker conversion of a SID trace replays in the GTUltra core', ()
   for (const file of readdirSync(DIR).filter((f) => f.endsWith('.sid')).sort()) {
     it(`${file}: replay score`, async () => {
       const trace = traceOf(file);
-      const built = sidTraceToGoatTracker(trace, file);
+      const built = sidToSngWith(M, readFileSync(join(DIR, file)), file)!;
+      expect(built).not.toBeNull();
       const gt = await createHeadlessGT();
       let replayed = 0;
       const counting = { play: (...a: Parameters<HeadlessGT['play']>) => { const r = gt.play(...a); replayed = r.length; return r; } };
@@ -267,7 +299,7 @@ describe('GoatTracker conversion of a SID trace replays in the GTUltra core', ()
       expect(s.changes).toBeGreaterThan(0);
       const row = {
         file, fpr: built.framesPerRow, offset: built.frameOffset, notes: built.noteCount, instruments: built.instrumentCount,
-        programFrames: built.programFrames, shared: built.sharedPrograms, warnings: built.warnings,
+        programFrames: built.programFrames, shared: built.sharedPrograms,
         score: +s.score.toFixed(4), tolerant: +s.tolerantScore.toFixed(4), heard: +s.heard.toFixed(4), lag: s.lag, frames: s.frames, changes: s.changes,
         perClass: Object.fromEntries(Object.entries(s.perClass).map(([k, v]) => [k, { n: v.changes, exact: v.changes ? +(v.exact / v.changes).toFixed(3) : null, tol: v.changes ? +(v.tolerant / v.changes).toFixed(3) : null }])),
         misses: s.firstMisses.slice(0, 6),

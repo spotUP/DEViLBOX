@@ -11,8 +11,8 @@
  * for the whole song and reported.
  */
 import type { SidTrace } from './SIDParser';
-import { writeGoatTrackerSng } from './GoatTrackerSid';
-import type { SidTraceGoatTracker } from './sidTraceToGoatTracker';
+import type { SidToSng } from './sidToSng';
+import type { GTUltraModule } from '@/engine/gtultra/gtUltraModule';
 
 export type RegisterClass = 'freq' | 'pulse' | 'control' | 'adsr' | 'filter';
 export const REGISTER_CLASSES: RegisterClass[] = ['freq', 'pulse', 'control', 'adsr', 'filter'];
@@ -58,18 +58,18 @@ function classOf(reg: number): RegisterClass {
   return 'adsr';
 }
 
-/** Load the GTUltra WASM bundle in node (vitest) and return a frame stepper. */
-export async function createHeadlessGT(root = process.cwd()): Promise<HeadlessGT> {
+/** Load a fresh GTUltra WASM instance in node (vitest). */
+export async function loadGTUltraNode(root = process.cwd()): Promise<GTUltraModule> {
   const { join } = await import('node:path');
   const { loadWebBundle } = await import('@/test/wasm/webBundle');
-  interface GTModule {
-    cwrap: (name: string, ret: string | null, args: string[]) => (...a: number[]) => number;
-    _malloc: (n: number) => number;
-    _free: (p: number) => void;
-  }
   const dir = join(root, 'public/gtultra');
-  const b = await loadWebBundle<GTModule>(join(dir, 'GTUltra.js'), join(dir, 'GTUltra.wasm'), 'createGTUltra');
-  const m = b.module;
+  const b = await loadWebBundle<Omit<GTUltraModule, 'heap'>>(join(dir, 'GTUltra.js'), join(dir, 'GTUltra.wasm'), 'createGTUltra');
+  return Object.assign(b.module, { heap: b.heap });
+}
+
+/** Load the GTUltra WASM bundle in node (vitest) and return a frame stepper. */
+export async function createHeadlessGT(root = process.cwd()): Promise<HeadlessGT> {
+  const m = await loadGTUltraNode(root);
   const init = m.cwrap('gt_init', null, ['number', 'number']);
   const load = m.cwrap('gt_load_sng', 'number', ['number', 'number']);
   const play = m.cwrap('gt_play', null, ['number', 'number', 'number']);
@@ -83,7 +83,7 @@ export async function createHeadlessGT(root = process.cwd()): Promise<HeadlessGT
       if (used) throw new Error('HeadlessGT plays one song: create a new engine per song (channel state is not reset between songs)');
       used = true;
       const ptr = m._malloc(sng.length);
-      b.heap().set(sng, ptr);
+      m.heap().set(sng, ptr);
       const ok = load(ptr, sng.length);
       m._free(ptr);
       if (!ok) throw new Error('gt_load_sng refused the converted song');
@@ -97,7 +97,7 @@ export async function createHeadlessGT(root = process.cwd()): Promise<HeadlessGT
         const snap = new Uint8Array(chips * 32);
         for (let c = 0; c < chips; c++) {
           const p = regs(c);
-          snap.set(b.heap().subarray(p, p + 32), c * 32);
+          snap.set(m.heap().subarray(p, p + 32), c * 32);
         }
         out.push(snap);
       }
@@ -170,13 +170,13 @@ function heardAtLag(orig: Uint8Array[], got: Uint8Array[], lag: number, chips: n
   return total ? matched / total : 1;
 }
 
-export function scoreSidTrace(trace: SidTrace, built: SidTraceGoatTracker, gt: HeadlessGT, maxFrames = trace.frames): SidTraceScore {
+export function scoreSidTrace(trace: SidTrace, built: SidToSng, gt: HeadlessGT, maxFrames = trace.frames): SidTraceScore {
   const frames = Math.min(trace.frames, maxFrames);
-  const sng = writeGoatTrackerSng(built.song, built.settings);
+  const sng = built.sng;
   // GT snapshot i is trace frame i + frameOffset; the offset is negative when
   // the replay's startup latency is longer than the trace's lead-in.
   const off = built.frameOffset;
-  const all = gt.play(sng, Math.max(0, frames - off + 4), trace.chips, built.settings.ntsc);
+  const all = gt.play(sng, Math.max(0, frames - off + 4), trace.chips, built.ntsc);
   const got = all.slice(Math.max(0, -off));
   const frameBase = Math.max(0, off);
   const orig = trace.chipRegs.slice(frameBase, frames);
