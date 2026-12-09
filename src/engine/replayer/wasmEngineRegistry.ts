@@ -1277,6 +1277,10 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
     staticRef: null,
     dynamicResolver: async () => (await import('@/engine/uade/UADEEngine')).UADEEngine as unknown as WASMSingletonStatic,
     startAt: (instance, frame) => (instance as unknown as import('@/engine/uade/UADEEngine').UADEEngine).seek(frame),
+    // Varispeed in the worklet (song frames resampled to the output), so the tracker scratch and the slider reach it.
+    tempoPitch: {
+      setRate: (instance, f) => (instance as unknown as import('@/engine/uade/UADEEngine').UADEEngine).setRate(f),
+    },
     onStarted: (_instance, song) => {
       // After UADE loads, read pattern data from chip RAM for formats with a decoder
       const layout = song.uadePatternLayout;

@@ -863,6 +863,15 @@ export class UADEEngine extends WASMSingletonBase implements IsolationCapableEng
     this.workletNode?.port.postMessage({ type: 'setLooping', value });
   }
 
+  /**
+   * Varispeed, 1 = normal: tempo and pitch move together (NativeEngineDescriptor.tempoPitch.setRate, which the tracker
+   * scratch and the pitch slider drive). Clamped to (0, 4] like nuade; anything not finite plays at 1.
+   */
+  setRate(factor: number): void {
+    const rate = Number.isFinite(factor) ? Math.min(4, Math.max(0.001, factor)) : 1;
+    this.workletNode?.port.postMessage({ type: 'setRate', rate });
+  }
+
   /** Subscribe to position updates. Returns unsubscribe function. */
   onPositionUpdate(cb: PositionCallback): () => void {
     this._positionCallbacks.add(cb);

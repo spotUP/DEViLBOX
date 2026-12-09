@@ -20,7 +20,8 @@ import { getTrackerReplayer } from '@engine/TrackerReplayer';
 import { getTrackerScratchController } from '@engine/TrackerScratchController';
 import type { UADEEngine } from '@engine/uade/UADEEngine';
 import { liveTrackerSong, liveSongFormat } from '@/lib/song/liveSong';
-import { playsAsOpaqueUADE } from '@engine/replayer/wasmEngineRegistry';
+import { playsAsOpaqueUADE, WASM_ENGINES, type WASMSingletonEngine } from '@engine/replayer/wasmEngineRegistry';
+import { registerPitchEngine, unregisterPitchEngine } from '@engine/replayer/nativeEnginePitch';
 import { OPAQUE_UADE_FRAMES_PER_ROW } from '@engine/uade/uadeLoadArgs';
 import { playOpaqueUadeFrom } from '@engine/uade/opaqueUadeStart';
 import { computePlaybackFollow } from '@/lib/tracker/playbackFollow';
@@ -256,6 +257,10 @@ export const usePatternPlayback = () => {
                 if ((window as any).PLAYBACK_DEBUG) console.log('[Playback] UADE engine ready, starting playback');
                 // Play / Play Pattern at the cursor: the song starts at the transport's position, not the top.
                 playOpaqueUadeFrom(uadeEngine, liveTrackerSong(), { songPos: startPos, row: startRow }, uadeEngine.output.context.sampleRate);
+                // The opaque route skips startNativeEngines: UADE joins the slider and tracker scratch fan-out here. It
+                // plays through UADESynth on the synth bus, whose resampler must then stay at 1 (not direct-routed).
+                const uadeDesc = WASM_ENGINES.find((d) => d.key === 'UADEEditable');
+                if (uadeDesc) registerPitchEngine({ ...uadeDesc, needsDirectRouting: false }, uadeEngine as unknown as WASMSingletonEngine);
 
                 // Subscribe to channel data for playback position tracking.
                 // Pattern data is pre-populated at import time via scan — we just
@@ -655,6 +660,7 @@ export const usePatternPlayback = () => {
       // UADE: stop the song player and clean up channel subscription
       uadeChannelUnsubRef.current?.();
       uadeChannelUnsubRef.current = null;
+      unregisterPitchEngine('UADEEditable');
       setFormatPlaybackPlaying(false);
       const uadeInst = instrumentsRef.current.find(i => i.synthType === 'UADESynth');
       if (uadeInst) {

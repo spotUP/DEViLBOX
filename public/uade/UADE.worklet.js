@@ -12,6 +12,7 @@
  *   { type: 'pause' }
  *   { type: 'setSubsong', index: number }
  *   { type: 'setLooping', value: boolean }
+ *   { type: 'setRate', rate: number }           — varispeed, song frames per output frame, 0.001..4
  *   { type: 'dispose' }
  *
  * Messages sent to main thread:
@@ -24,6 +25,10 @@
 
 /** Longest a subsong scan may hold the audio thread, wall-clock. */
 const SCAN_WALL_MS = 15000;
+const QUANTUM = 128;
+// Varispeed (setRate): the fastest rate, and the song frames one quantum reads at it (plus the 2 held frames).
+const VS_MAX_RATE = 4;
+const VS_SRC_MAX = QUANTUM * VS_MAX_RATE + 3;
 
 class UADEProcessor extends AudioWorkletProcessor {
   constructor() {
@@ -61,6 +66,9 @@ class UADEProcessor extends AudioWorkletProcessor {
     this._clipPeaks = [];
     this._clipQuanta = 0;
 
+    this._rate = 1;   // varispeed, song frames per output frame (setRate)
+    this._vs = null;  // its resampler state while the rate is not 1 (_renderVarispeed)
+
     this.port.onmessage = (event) => this._handleMessage(event.data);
   }
 
@@ -76,6 +84,7 @@ class UADEProcessor extends AudioWorkletProcessor {
         break;
 
       case 'load':
+        this._dropHeld();
         if (this.clip) this.clip.drop();
         this._stream?.discontinue(); // a new song is a new stream
         // The call owns the companion set: what it carries replaces whatever the
@@ -123,6 +132,7 @@ class UADEProcessor extends AudioWorkletProcessor {
         break;
 
       case 'play':
+        this._dropHeld();
         if (this.clip) this.clip.drop();
         // If the song was stopped (or ended), reload it from _lastData before playing.
         // _uade_wasm_stop() tears down the WASM player state; just setting _playing=true
@@ -163,6 +173,7 @@ class UADEProcessor extends AudioWorkletProcessor {
         break;
 
       case 'stop':
+        this._dropHeld();
         if (this.clip) this.clip.drop();
         if (this._wasm && this._ready) {
           this._wasm._uade_wasm_stop();
@@ -176,7 +187,14 @@ class UADEProcessor extends AudioWorkletProcessor {
         this._paused = !this._paused;
         break;
 
+      case 'setRate': {
+        const r = Number(data.rate);
+        this._rate = Number.isFinite(r) ? Math.min(VS_MAX_RATE, Math.max(0.001, r)) : 1;
+        break;
+      }
+
       case 'setSubsong':
+        this._dropHeld();
         if (this.clip) this.clip.drop();
         if (this._wasm && this._ready) {
           this._currentSubsong = data.index;
@@ -2642,6 +2660,60 @@ class UADEProcessor extends AudioWorkletProcessor {
     if (!this.clip.active && this._stream) { this._stream.flush(); this._stream.discontinue(); }
   }
 
+  /** A jump (play, stop, load, subsong): the frames the varispeed held belong to the old place. */
+  _dropHeld() {
+    if (this._vs) { this._vs.held = 0; this._vs.frac = 0; }
+  }
+
+  /**
+   * Varispeed (setRate): n output frames from n * rate song frames, linear interpolation, into _vs.out (L, R, then the
+   * 4 Paula channels when perChannel). `held` frames rendered past the read point (at most 2) carry to the next quantum
+   * with the fractional position `frac`. Returns _uade_wasm_render's result (1 = played, 0 = ended, < 0 = error).
+   */
+  _renderVarispeed(n, perChannel) {
+    const rate = this._rate;
+    const w = this._wasm;
+    const vs = this._vs ||= {
+      frac: 0, held: 0,
+      src: Array.from({ length: 6 }, () => new Float32Array(VS_SRC_MAX)),
+      out: Array.from({ length: 6 }, () => new Float32Array(QUANTUM)),
+    };
+    const end = vs.frac + n * rate;
+    const need = Math.max(Math.floor(vs.frac + (n - 1) * rate) + 1, Math.floor(end)) + 1;
+    let avail = vs.held;
+    while (avail < need) {
+      const c = Math.min(QUANTUM, need - avail);
+      const ret = w._uade_wasm_render(this._ptrL, this._ptrR, c);
+      if (ret <= 0) { this._dropHeld(); return ret; }
+      const heap = w.HEAPF32.buffer;
+      vs.src[0].set(new Float32Array(heap, this._ptrL, c), avail);
+      vs.src[1].set(new Float32Array(heap, this._ptrR, c), avail);
+      if (perChannel) {
+        const got = w._uade_wasm_read_channel_samples && this._chPtrs
+          ? Math.max(0, w._uade_wasm_read_channel_samples(this._chPtrs[0], this._chPtrs[1], this._chPtrs[2], this._chPtrs[3], c)) : 0;
+        for (let ch = 0; ch < 4; ch++) {
+          const d = vs.src[2 + ch];
+          if (got > 0) d.set(new Float32Array(w.HEAPF32.buffer, this._chPtrs[ch], got), avail);
+          d.fill(0, avail + got, avail + c);
+        }
+      }
+      avail += c;
+    }
+    const lanes = perChannel ? 6 : 2;
+    for (let i = 0; i < n; i++) {
+      const t = vs.frac + i * rate;
+      const j = Math.floor(t);
+      const k = j + 1 < avail ? j + 1 : j;
+      const f = t - j;
+      for (let l = 0; l < lanes; l++) { const b = vs.src[l]; vs.out[l][i] = b[j] + (b[k] - b[j]) * f; }
+    }
+    const adv = Math.min(Math.floor(end), avail);
+    vs.held = avail - adv;
+    vs.frac = end - Math.floor(end);
+    for (const b of vs.src) b.copyWithin(0, adv, avail);
+    return 1;
+  }
+
   process(_inputs, outputs) {
     const outL = outputs[0][0];
     const outR = outputs[0][1] || outputs[0][0];  // Mono fallback
@@ -2663,7 +2735,16 @@ class UADEProcessor extends AudioWorkletProcessor {
     try {
       // Render audio into WASM-allocated float32 buffers
       this._hasRendered = true;
-      const ret = this._wasm._uade_wasm_render(this._ptrL, this._ptrR, frames);
+      // Per-channel audio (isolation + dub + oscilloscope): the capture is read only while something routes it.
+      const hasIsolation = this._isolationSlots && this._isolationSlots.some(s => s !== null);
+      const hasDub = this._dubChannelEnabled && this._dubChannelEnabled.some(Boolean);
+      const needsPerChannel = hasIsolation || hasDub || this._oscEnabled;
+      // Varispeed until the rate is back at exactly 1; then the song renders straight to the output again (the frames
+      // the resampler held, at most 2, are dropped).
+      if (this._rate === 1) this._vs = null;
+      const ret = this._rate !== 1
+        ? this._renderVarispeed(frames, needsPerChannel)
+        : this._wasm._uade_wasm_render(this._ptrL, this._ptrR, frames);
 
       if (ret === 0) {
         // Song ended — mark needsReload so play() reloads from beginning
@@ -2682,13 +2763,13 @@ class UADEProcessor extends AudioWorkletProcessor {
         return true;
       }
 
-      // Per-channel audio (isolation + dub + oscilloscope): the capture is read only while something routes it.
-      const hasIsolation = this._isolationSlots && this._isolationSlots.some(s => s !== null);
-      const hasDub = this._dubChannelEnabled && this._dubChannelEnabled.some(Boolean);
-      const needsPerChannel = hasIsolation || hasDub || this._oscEnabled;
       let chans = null;
       let chFrames = 0;
-      if (needsPerChannel && this._wasm._uade_wasm_read_channel_samples && this._chPtrs) {
+      const vs = this._vs;
+      if (vs && needsPerChannel) {
+        chans = vs.out.slice(2, 6);
+        chFrames = frames;
+      } else if (needsPerChannel && this._wasm._uade_wasm_read_channel_samples && this._chPtrs) {
         // Read per-channel audio captured during the render pass
         chFrames = this._wasm._uade_wasm_read_channel_samples(
           this._chPtrs[0], this._chPtrs[1], this._chPtrs[2], this._chPtrs[3], frames
@@ -2697,7 +2778,8 @@ class UADEProcessor extends AudioWorkletProcessor {
       }
       const heapF32 = this._wasm.HEAPF32;
       this.emit(outputs, outL, outR,
-        new Float32Array(heapF32.buffer, this._ptrL, frames), new Float32Array(heapF32.buffer, this._ptrR, frames),
+        vs ? vs.out[0] : new Float32Array(heapF32.buffer, this._ptrL, frames),
+        vs ? vs.out[1] : new Float32Array(heapF32.buffer, this._ptrR, frames),
         frames, chans, chFrames);
 
       // Read Paula channel state for live pattern display (~20Hz)
