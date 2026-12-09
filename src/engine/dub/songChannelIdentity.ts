@@ -21,6 +21,8 @@ import { resolveChannelNames } from '@/lib/tracker/channelNames';
 import { resolveSongChannelRoles } from './songChannelRoles';
 export { resolveSongChannelRoles, type SongChannelRolesInput, type SongChannelRoles } from './songChannelRoles';
 import type { Pattern } from '@/types/tracker';
+import type { InstrumentConfig } from '@/types/instrument/defaults';
+import { synthTypeToInstrumentType, type InstrumentType, type InstrumentTypeResult } from '@/bridge/analysis/AudioSetInstrumentMap';
 
 export interface SongChannelIdentity {
   /** Role per channel: the performer's own role where set, else the merged verdict. */
@@ -42,7 +44,34 @@ let _cedTimeline: SongRoleTimeline | null = null;
 let _cedTimelinePatternRef: Pattern[] | null = null;
 let _cedTimelineResultCount = -1;
 
-function getCedTimeline(patterns: Pattern[], patternOrder: number[]): SongRoleTimeline | null {
+/**
+ * The instrument-type results that are evidence of a role. A generic synth
+ * engine's deterministic 'synthesizer' tag (AHX, SID, Furnace, ...) names the
+ * engine, not the sound, and maps to 'lead': overlaid on the instrument-aware
+ * roles it turned every channel of an AHX song into a lead (2026-12-09).
+ */
+export function cedRoleEvidence(
+  results: ReadonlyMap<number, InstrumentTypeResult>,
+  instruments: readonly InstrumentConfig[],
+): { types: Map<number, InstrumentType>; confidences: Map<number, number> } {
+  const engineTagged = new Set<number>();
+  for (const inst of instruments) {
+    if (inst && !inst.manualInstrumentType && synthTypeToInstrumentType(inst.synthType) === 'synthesizer') engineTagged.add(inst.id);
+  }
+  const types = new Map<number, InstrumentType>();
+  const confidences = new Map<number, number>();
+  const MIN_CED_CONFIDENCE = 0.15;
+  for (const [id, r] of results) {
+    if (engineTagged.has(id)) continue;
+    if (r.instrumentType !== 'unknown' && r.confidence >= MIN_CED_CONFIDENCE) {
+      types.set(id, r.instrumentType);
+      confidences.set(id, r.confidence);
+    }
+  }
+  return { types, confidences };
+}
+
+function getCedTimeline(patterns: Pattern[], patternOrder: number[], instruments: readonly InstrumentConfig[]): SongRoleTimeline | null {
   const store = useInstrumentTypeStore.getState();
   const resultCount = store.results.size;
   if (resultCount === 0) return null;
@@ -52,16 +81,8 @@ function getCedTimeline(patterns: Pattern[], patternOrder: number[]): SongRoleTi
     _cedTimelinePatternRef !== patterns ||
     _cedTimelineResultCount !== resultCount
   ) {
-    const typeMap = new Map<number, import('@/bridge/analysis/AudioSetInstrumentMap').InstrumentType>();
-    const confidenceMap = new Map<number, number>();
-    const MIN_CED_CONFIDENCE = 0.15;
-    for (const [id, r] of store.results) {
-      if (r.instrumentType !== 'unknown' && r.confidence >= MIN_CED_CONFIDENCE) {
-        typeMap.set(id, r.instrumentType);
-        confidenceMap.set(id, r.confidence);
-      }
-    }
-    _cedTimeline = buildSongRoleTimeline(patterns, patternOrder, typeMap, confidenceMap);
+    const { types, confidences } = cedRoleEvidence(store.results, instruments);
+    _cedTimeline = types.size > 0 ? buildSongRoleTimeline(patterns, patternOrder, types, confidences) : null;
     _cedTimelinePatternRef = patterns;
     _cedTimelineResultCount = resultCount;
   }
@@ -124,7 +145,7 @@ export function readSongChannelIdentity(): SongChannelIdentity {
     const patternOrder: number[] = tracker.patternOrder ?? [];
     const positionIndex: number = tracker.currentPositionIndex ?? 0;
     const currentRow = transport.currentRow ?? 0;
-    const cedTimeline = getCedTimeline(patterns, patternOrder);
+    const cedTimeline = getCedTimeline(patterns, patternOrder, insts);
     // The same resolution the Auto DJ uses for a deck's song (song-wide
     // instrument-aware roles promoted by runtime audio evidence), with the
     // editor's live overlays added below.

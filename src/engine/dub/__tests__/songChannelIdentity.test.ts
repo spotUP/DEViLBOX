@@ -45,3 +45,24 @@ describe('channel profiles take the song-wide roles', () => {
     expect(after.get(0)?.musicalFunction.value).toBe('melody');
   });
 });
+
+describe('role evidence from instrument types', () => {
+  // Owner 2026-12-09: an AHX song read lead on all four channels in the master
+  // FX modal while the channel names said drums — the HivelySynth engine tag
+  // ('synthesizer', confidence 1) was overlaid on the song's roles as 'lead'.
+  it('a generic synth engine tag is not role evidence; a real type is', async () => {
+    const { cedRoleEvidence } = await import('../songChannelIdentity');
+    const results = new Map([
+      [1, { instrumentId: 1, instrumentType: 'synthesizer' as const, topLabels: [{ label: 'HivelySynth', score: 1 }], confidence: 1 }],
+      [2, { instrumentId: 2, instrumentType: 'percussion' as const, topLabels: [{ label: 'TR808', score: 1 }], confidence: 1 }],
+      [3, { instrumentId: 3, instrumentType: 'synthesizer' as const, topLabels: [{ label: 'synthesizer', score: 1 }], confidence: 1 }],
+    ]);
+    const instruments = [
+      { id: 1, synthType: 'HivelySynth' },
+      { id: 2, synthType: 'TR808' },
+      { id: 3, synthType: 'HivelySynth', manualInstrumentType: 'synthesizer' },
+    ] as unknown as import('@/types/instrument/defaults').InstrumentConfig[];
+    const { types } = cedRoleEvidence(results, instruments);
+    expect([...types.keys()].sort()).toEqual([2, 3]);
+  });
+});
