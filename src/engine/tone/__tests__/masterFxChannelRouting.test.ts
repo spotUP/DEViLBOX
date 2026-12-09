@@ -87,7 +87,7 @@ function buildSong(ctx: OfflineAudioContext, mode: 'isolating' | 'no-slots') {
 }
 
 /** Click: select channels on the effect, let the chain and the slots settle, render. */
-async function playWithEffectOn(selected: number[], mode: 'isolating' | 'no-slots', engineRunning = true, thenClear = false) {
+async function playWithEffectOn(selected: number[], mode: 'isolating' | 'no-slots', engineRunning = true, thenClear = false, chainSeesEffect = true) {
   const Tone = await import('tone');
   const ctx = new OfflineAudioContext(2, SR * SECONDS, SR);
   Tone.setContext(ctx as never);
@@ -134,9 +134,18 @@ async function playWithEffectOn(selected: number[], mode: 'isolating' | 'no-slot
   const { main, engine } = buildSong(ctx, mode);
   Tone.connect(main as never, masterIn as never);
   const effects = [LOWPASS(selected)];
-  useAudioStore.setState({ masterEffects: effects as never });
-  if (engineRunning) setPlayingIsolationEngine(engine as never);
-  await chain.rebuild(effects);          // the hook behind the panel
+  if (!chainSeesEffect) {
+    // The slots fill without the chain rebuilding: the engine is up first,
+    // then only the slot builder runs (as after a hot reload of the chain
+    // module, which forgets what it handed the slots).
+    if (engineRunning) setPlayingIsolationEngine(engine as never);
+    await realDelay(400);
+    useAudioStore.setState({ masterEffects: effects as never });
+  } else {
+    useAudioStore.setState({ masterEffects: effects as never });
+    if (engineRunning) setPlayingIsolationEngine(engine as never);
+    await chain.rebuild(effects);        // the hook behind the panel
+  }
   scheduleWasmEffectRebuild();           // the store's updateMasterEffect
   await realDelay(1000);                 // debounce + async slot build
   if (thenClear) {
@@ -189,6 +198,16 @@ describe('master effect aimed at channels', () => {
     // doesnt get fully disabled" - Chip Metal's channel effects stayed in the
     // Hively isolation slots after the chain was emptied.
     const r = await playWithEffectOn([1], 'isolating', true, true);
+    expect(r.high).toBeGreaterThan(DRY_DB - 1.5);
+    expect(r.low).toBeGreaterThan(DRY_DB - 1.5);
+  }, 120000);
+
+  it('a chain change clears slots the chain did not fill itself', async () => {
+    // 2026-12-09, aces_high.ahx: the chain held only AutoSat, yet channels
+    // 2-4 still ran an old preset's effects. Whether to clear the slots was
+    // read from the chain's own memory of what it handed them, not from the
+    // slots, so slots filled behind its back were never emptied.
+    const r = await playWithEffectOn([1], 'isolating', true, true, false);
     expect(r.high).toBeGreaterThan(DRY_DB - 1.5);
     expect(r.low).toBeGreaterThan(DRY_DB - 1.5);
   }, 120000);

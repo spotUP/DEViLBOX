@@ -185,6 +185,8 @@ interface IsolationSlot {
   outputGain: GainNode;
   /** Where the channel strip joins: the first routed master effect, after the inserts the strip already has. */
   stripJunction: GainNode | null;
+  /** How many of effectConfigs are master effects aimed at channels (after the inserts). */
+  routedCount: number;
 }
 
 /** Sends a channel strip into a node, or back to the master input with null (ToneEngine.setChannelStripDestination). */
@@ -1108,6 +1110,7 @@ export class ChannelRoutedEffectsManager {
         effectNodes,
         outputGain,
         stripJunction,
+        routedCount: planned.routed.length,
       };
 
       console.log(`[ChannelRoutedEffects] Slot ${slotIdx}: ch${planned.channels.map(c => c + 1).join('+')} → ${enabledEffects.map(e => e.type).join(' → ')} (mask=0x${channelMask.toString(16)}) via worklet output[${outputIndex}]`);
@@ -1197,6 +1200,11 @@ export class ChannelRoutedEffectsManager {
    * its worklet already has, so a running slot is never recreated. Sidechain
    * taps hold slots of their own and take the full rebuild.
    */
+  /** Whether a built slot runs master effects aimed at channels: what the slots hold, not what a caller last asked for. */
+  holdsRoutedMasterEffects(): boolean {
+    return this.slots.some(s => (s?.routedCount ?? 0) > 0);
+  }
+
   private reattachSlots(
     engine: IsolationCapableEngine,
     workletNode: AudioWorkletNode,

@@ -61,6 +61,17 @@ const roleTargets = new Map<string, number[]>();
 /** The last rebuild handed effects to the isolation slots, so the next one must clear them even when it hands none. */
 let slotsHoldMasterEffects = false;
 
+/**
+ * Whether the isolation slots hold master effects, or are about to: this
+ * chain's hand-over (a slot build may still be pending) or the slots
+ * themselves. The flag alone missed slots filled without this chain (a hot
+ * reload of this module resets it), so a preset without channel effects left
+ * the old ones running on their channels (2026-12-09).
+ */
+function slotsHoldOrAwaitMasterEffects(): boolean {
+  return slotsHoldMasterEffects || (getChannelRoutedEffectsManager()?.holdsRoutedMasterEffects() ?? false);
+}
+
 /** Whether an effect runs on some channels (via isolation) rather than the whole mix. */
 function isChannelTargeted(fx: EffectConfig): boolean {
   if (fx.channelRole !== undefined) return (roleTargets.get(fx.id)?.length ?? 0) > 0;
@@ -206,7 +217,7 @@ export async function rebuildMasterEffects(ctx: MasterEffectsContext, effects: E
   // Fast path: if only parameters changed (no add/remove/reorder), just update params.
   // Not when the slots change hands: the global chain can be empty both before
   // and after (an effect only on channels, then No FX), yet the slots must fill or empty.
-  if (aimsChannels === slotsHoldMasterEffects && canUseParameterUpdatePath(ctx, effects)) {
+  if (aimsChannels === slotsHoldOrAwaitMasterEffects() && canUseParameterUpdatePath(ctx, effects)) {
     updateEffectParameters(ctx, effects);
     return;
   }
@@ -260,7 +271,7 @@ export async function rebuildMasterEffects(ctx: MasterEffectsContext, effects: E
   // Channel-targeted effects are handled by the WASM isolation system. When
   // the chain stops aiming any (No FX, a preset without channels) the slots
   // still hold the old effects and must be rebuilt empty, or they keep playing.
-  const clearSlots = slotsHoldMasterEffects && !hasChannelTargeted;
+  const clearSlots = slotsHoldOrAwaitMasterEffects() && !hasChannelTargeted;
   slotsHoldMasterEffects = hasChannelTargeted;
   if (hasChannelTargeted || clearSlots) {
     import('../../stores/useMixerStore').then(({ scheduleWasmEffectRebuild }) => {
