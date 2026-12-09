@@ -1234,25 +1234,36 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowAltBg": "#000000",
         "rowAltBg2": "#000000",
         "cursorRowBg": "#000000",
-        "cursorRowText": "#00ff00",
-        "cursorBg": "#0055ee",
-        "cursorText": "#ff0000",
-        "note": "#00ff00",
-        "instrument": "#00ff00",
-        "volume": "#00ff00",
-        "effect": "#00ff00",
-        "effectParam": "#00ff00",
-        "rowNumber": "#00ff00",
-        "rowNumberBeat": "#00ff00",
-        "separator": "#777777",
-        "channelHeaderBg": "#444444",
-        "channelHeaderText": "#ffffff"
+        "cursorRowText": "#22ee44",
+        "cursorBg": "#0048d0",
+        "cursorText": "#ffc2b8",
+        "note": "#22ee44",
+        "instrument": "#22ee44",
+        "volume": "#22ee44",
+        "effect": "#22ee44",
+        "effectParam": "#22ee44",
+        "rowNumber": "#22ee44",
+        "rowNumberBeat": "#22ee44",
+        "separator": "#3a404c",
+        "channelHeaderBg": "#24272e",
+        "channelHeaderText": "#e8ecf2"
       },
       "chrome": {
-        "panel": "#444444",
-        "bevelLight": "#bbbbbb",
-        "bevelDark": "#000000",
-        "text": "#ffffff"
+        "panel": "#24272e",
+        "bevelLight": "#596070",
+        "bevelDark": "#0b0c10",
+        "text": "#e8ecf2"
+      },
+      "colors": {
+        "accent": "#7ab0ff",
+        "accentSecondary": "#22ee44",
+        "accentHighlight": "#ff9a3c",
+        "accentGlow": "rgba(122, 176, 255, 0.25)",
+        "textInverse": "#06122b",
+        "error": "#ff6a5c",
+        "success": "#22ee44",
+        "warning": "#ff9a3c",
+        "vuMeter": "#22ee44"
       }
     },
     "digital-mugician": {
@@ -3928,12 +3939,12 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "grid": "tfmx",
     "font": "topaz",
     "bevel": [
-      "#bbbbbb",
-      "#000000"
+      "#eef1f6",
+      "#4a5060"
     ],
-    "btnBg": "#ffffff",
-    "btnBorder": "#bbbbbb",
-    "btnText": "#0055ee"
+    "btnBg": "#c9cfda",
+    "btnBorder": "#8a92a3",
+    "btnText": "#0046d0"
   },
   "musicline-editor": {
     "grid": "ml",

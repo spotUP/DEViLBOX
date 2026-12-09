@@ -212,7 +212,7 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
         backgroundColor: 'var(--color-bg-tertiary)',
         flexShrink: 0,
       }}>
-        <span style={{ fontWeight: 'bold', color: '#e0a050', fontSize: '12px' }}>TFMX</span>
+        <span style={{ fontWeight: 'bold', color: 'var(--color-accent-highlight)', fontSize: '12px' }}>TFMX</span>
         <span style={{ color: 'var(--color-text-muted)' }}>|</span>
         <span style={{ fontWeight: 'bold', color: 'var(--color-text)', fontSize: '11px' }}>{native.songName}</span>
         {validSubsongs.length > 1 && (

@@ -113,6 +113,11 @@
   color: var(--ft-control-text);
 }
 
+/* A button face has its own text colour: labels, icons and arrows inside it follow the face, not the panel's text tokens (panel text on a light face is unreadable). */
+[data-format-treatments~="buttonFace"] :is(.ft2-btn, .ft2-arrow, [data-ui="button"], [data-ui="select"]) * {
+  color: inherit;
+}
+
 :is([data-format-treatments~="panelBevel"], [data-format-treatments~="buttonFace"], [data-format-treatments~="bevel"], [data-format-treatments~="flat"], [data-format-treatments~="vector"]) :is(.ft2-btn, .ft2-arrow, [data-ui="button"], [data-ui="select"], [data-ui="modal-close"], [role="tab"], .btn-compact, .context-menu-btn) {
   border-color: var(--ft-control-border);
 }

@@ -15,7 +15,7 @@ import { FORMAT_REGISTRY } from '../src/lib/import/formatRegistryData';
 import { look, type DeviceCard } from '../src/stores/deviceLooks';
 
 interface Chrome { panel?: string; bevelLight?: string; bevelDark?: string; text?: string; font?: string; frame?: 'raised' | 'sunken'; textShadow?: string }
-interface Editor { editor: string; formats: string[]; status: string; draftOnly?: boolean; roles: Record<string, string | null>; chrome?: Chrome }
+interface Editor { editor: string; formats: string[]; status: string; draftOnly?: boolean; roles: Record<string, string | null>; chrome?: Chrome; colors?: Record<string, string> }
 type Card = Record<string, unknown> & { name: string };
 // `cards`: the design cards the drafts page draws (index.html reads the same array through embed.py).
 const sheet = JSON.parse(readFileSync('thoughts/shared/design/editor-palettes/palettes.json', 'utf8')) as { schema: number; editors: Editor[]; cards: Card[] };
@@ -61,7 +61,7 @@ for (const file of new Set(Object.values(cardLogos).flat())) {
   copyFileSync(`thoughts/shared/design/editor-palettes/logos/${file}`, `public/images/platform-logos/${file}`);
 }
 
-const platforms: Record<string, { roles: Record<string, string>; chrome?: Chrome }> = {};
+const platforms: Record<string, { roles: Record<string, string>; chrome?: Chrome; colors?: Record<string, string> }> = {};
 const formats: Record<string, { platform: string }> = {};
 const noRoles: string[] = [];
 const noFormat: string[] = [];
@@ -78,7 +78,8 @@ for (const e of sheet.editors) {
   });
   if (!keys.length) continue;
   const { panel, bevelLight, bevelDark, text } = e.chrome ?? {};
-  platforms[slug] = { roles, ...(e.chrome ? { chrome: { panel, bevelLight, bevelDark, text } } : {}) };
+  // `colors`: direct token overrides of a refined look (chrome accents the measured roles cannot give).
+  platforms[slug] = { roles, ...(e.chrome ? { chrome: { panel, bevelLight, bevelDark, text } } : {}), ...(e.colors ? { colors: e.colors } : {}) };
   for (const key of keys) {
     if (formats[key]) throw new Error(`format ${key} claimed by ${formats[key].platform} and ${slug}`);
     formats[key] = { platform: slug };

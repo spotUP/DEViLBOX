@@ -249,8 +249,8 @@ function buildParamFields(cmd: TFMXMacroCommand, layout: TFMXMacroParamLayout): 
 
 const macroBtn: React.CSSProperties = {
   fontSize: '10px', padding: '1px 6px', cursor: 'pointer',
-  background: 'var(--color-bg)', color: '#88c0c0',
-  border: '1px solid #88c0c0', borderRadius: '2px',
+  background: 'var(--color-bg)', color: 'var(--color-accent)',
+  border: '1px solid var(--color-accent)', borderRadius: '2px',
   fontFamily: 'inherit', minWidth: '16px',
 };
 
@@ -502,7 +502,7 @@ export const TFMXMacroEditor: React.FC<Props> = ({ height = 360, initialMacroInd
         overflowY: 'auto', backgroundColor: 'var(--color-bg-tertiary)',
       }}>
         <div style={{
-          padding: '4px 8px', fontWeight: 'bold', color: '#e0a050',
+          padding: '4px 8px', fontWeight: 'bold', color: 'var(--color-accent-highlight)',
           borderBottom: '1px solid var(--color-border)', position: 'sticky', top: 0,
           backgroundColor: 'var(--color-bg-tertiary)',
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -513,8 +513,8 @@ export const TFMXMacroEditor: React.FC<Props> = ({ height = 360, initialMacroInd
             title={`${showSamplePane ? 'Hide' : 'Show'} sample browser`}
             style={{
               fontSize: '9px', padding: '1px 4px', cursor: 'pointer',
-              background: showSamplePane ? 'rgba(136,192,192,0.2)' : 'var(--color-bg)',
-              color: '#88c0c0', border: '1px solid #88c0c0', borderRadius: '2px',
+              background: showSamplePane ? 'var(--color-accent-glow)' : 'var(--color-bg)',
+              color: 'var(--color-accent)', border: '1px solid var(--color-accent)', borderRadius: '2px',
             }}
           >SMP</button>
         </div>
@@ -526,15 +526,15 @@ export const TFMXMacroEditor: React.FC<Props> = ({ height = 360, initialMacroInd
               onClick={() => { setSelectedMacroIdx(i); setSelectedStepIdx(0); }}
               style={{
                 padding: '3px 8px', cursor: 'pointer',
-                backgroundColor: i === selectedMacroIdx ? 'rgba(224,160,80,0.2)' : 'transparent',
-                color: i === selectedMacroIdx ? '#e0a050' : 'var(--color-text-secondary)',
-                borderLeft: i === selectedMacroIdx ? '2px solid #e0a050' : '2px solid transparent',
+                backgroundColor: i === selectedMacroIdx ? 'var(--color-bg-active)' : 'transparent',
+                color: i === selectedMacroIdx ? 'var(--color-accent-highlight)' : 'var(--color-text-secondary)',
+                borderLeft: i === selectedMacroIdx ? '2px solid var(--color-accent-highlight)' : '2px solid transparent',
               }}
               title={usageLabel ? `Used ${usageLabel.split('·')[1]}` : 'Unused in any pattern'}
             >
               <div>{hex2(m.index)} : {m.length}st</div>
               {usageLabel && (
-                <div style={{ fontSize: '9px', color: '#88c0c0', marginTop: '1px' }}>
+                <div style={{ fontSize: '9px', color: 'var(--color-accent)', marginTop: '1px' }}>
                   {usageLabel}
                 </div>
               )}
@@ -549,7 +549,7 @@ export const TFMXMacroEditor: React.FC<Props> = ({ height = 360, initialMacroInd
         overflowY: 'auto', backgroundColor: 'var(--color-bg-secondary)',
       }}>
         <div style={{
-          padding: '4px 8px', fontWeight: 'bold', color: '#88c0c0',
+          padding: '4px 8px', fontWeight: 'bold', color: 'var(--color-accent)',
           borderBottom: '1px solid var(--color-border)', position: 'sticky', top: 0,
           backgroundColor: 'var(--color-bg-secondary)',
           display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px',
@@ -595,16 +595,16 @@ export const TFMXMacroEditor: React.FC<Props> = ({ height = 360, initialMacroInd
               onClick={() => setSelectedStepIdx(i)}
               style={{
                 padding: '2px 8px', cursor: 'pointer',
-                backgroundColor: isSel ? 'rgba(136,192,192,0.2)' : 'transparent',
-                color: isSel ? '#88c0c0' : 'var(--color-text-secondary)',
-                borderLeft: isSel ? '2px solid #88c0c0' : '2px solid transparent',
+                backgroundColor: isSel ? 'var(--color-accent-glow)' : 'transparent',
+                color: isSel ? 'var(--color-accent)' : 'var(--color-text-secondary)',
+                borderLeft: isSel ? '2px solid var(--color-accent)' : '2px solid transparent',
                 display: 'flex', gap: '6px', whiteSpace: 'nowrap',
               }}
             >
               <span style={{ color: 'var(--color-text-muted)', width: '24px' }}>
                 {i.toString().padStart(3, '0')}
               </span>
-              <span style={{ color: '#a0a0d0', width: '70px' }}>
+              <span style={{ color: 'var(--color-text-secondary)', width: '70px' }}>
                 {hex2(c.byte0)} {hex2(c.byte1)} {hex2(c.byte2)} {hex2(c.byte3)}
               </span>
               <span style={{ flex: 1 }}>{def?.mnemonic ?? `?${hex2(c.opcode)}`}</span>
@@ -627,7 +627,7 @@ export const TFMXMacroEditor: React.FC<Props> = ({ height = 360, initialMacroInd
                 <div style={{ fontSize: '10px', color: 'var(--color-text-muted)', marginBottom: '2px' }}>
                   MACRO {hex2(macro!.index)} · STEP {selectedStepIdx} · @{hex8(cmd.fileOffset)}
                 </div>
-                <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#e0a050' }}>
+                <div style={{ fontSize: '13px', fontWeight: 'bold', color: 'var(--color-accent-highlight)' }}>
                   {cmdDef.mnemonic}
                 </div>
                 <div style={{ fontSize: '10px', color: 'var(--color-text-muted)', marginTop: '2px' }}>
@@ -645,8 +645,8 @@ export const TFMXMacroEditor: React.FC<Props> = ({ height = 360, initialMacroInd
                     title="Note value (0-63) for preview audition"
                     style={{
                       width: '40px', fontSize: '10px', padding: '3px 4px',
-                      background: 'var(--color-bg)', color: '#c084fc',
-                      border: '1px solid #c084fc', borderRadius: '3px',
+                      background: 'var(--color-bg)', color: 'var(--color-accent)',
+                      border: '1px solid var(--color-accent)', borderRadius: '3px',
                       fontFamily: 'inherit', textAlign: 'center',
                     }}
                   />
@@ -655,8 +655,8 @@ export const TFMXMacroEditor: React.FC<Props> = ({ height = 360, initialMacroInd
                     title="Trigger this macro on voice 0 at the chosen note. Requires playback to be running so the WASM renders audio."
                     style={{
                       fontSize: '10px', padding: '4px 8px', cursor: 'pointer',
-                      background: 'rgba(192,132,252,0.15)', color: '#c084fc',
-                      border: '1px solid #c084fc', borderRadius: '3px',
+                      background: 'var(--color-accent-glow)', color: 'var(--color-accent)',
+                      border: '1px solid var(--color-accent)', borderRadius: '3px',
                       fontFamily: 'inherit', whiteSpace: 'nowrap',
                     }}
                   >
@@ -670,8 +670,8 @@ export const TFMXMacroEditor: React.FC<Props> = ({ height = 360, initialMacroInd
                     title="Find a song position where this macro is used and seek the player there"
                     style={{
                       fontSize: '10px', padding: '4px 8px', cursor: 'pointer',
-                      background: 'rgba(136,192,192,0.15)', color: '#88c0c0',
-                      border: '1px solid #88c0c0', borderRadius: '3px',
+                      background: 'var(--color-accent-glow)', color: 'var(--color-accent)',
+                      border: '1px solid var(--color-accent)', borderRadius: '3px',
                       fontFamily: 'inherit', whiteSpace: 'nowrap',
                     }}
                   >
@@ -682,8 +682,8 @@ export const TFMXMacroEditor: React.FC<Props> = ({ height = 360, initialMacroInd
                     title="Reload the running TFMX WASM with edited mdat — applies all macro edits to live playback"
                     style={{
                       fontSize: '10px', padding: '4px 8px', cursor: 'pointer',
-                      background: 'rgba(224,160,80,0.15)', color: '#e0a050',
-                      border: '1px solid #e0a050', borderRadius: '3px',
+                      background: 'var(--color-bg-active)', color: 'var(--color-accent-highlight)',
+                      border: '1px solid var(--color-accent-highlight)', borderRadius: '3px',
                       fontFamily: 'inherit', whiteSpace: 'nowrap',
                     }}
                   >
@@ -790,7 +790,7 @@ export const TFMXMacroEditor: React.FC<Props> = ({ height = 360, initialMacroInd
                           style={{
                             width: '36px', fontSize: '11px', padding: '2px 4px',
                             textAlign: 'center', fontFamily: 'inherit',
-                            background: 'var(--color-bg)', color: '#a0a0d0',
+                            background: 'var(--color-bg)', color: 'var(--color-text-secondary)',
                             border: '1px solid var(--color-border)', borderRadius: '2px',
                           }}
                         />
