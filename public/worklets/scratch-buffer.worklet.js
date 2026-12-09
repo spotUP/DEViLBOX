@@ -191,6 +191,12 @@ class ScratchCaptureProcessor extends AudioWorkletProcessor {
 // Rate is signed: +1.0 = normal forward, -1.0 = normal backward, 0 = stopped
 // Rate controlled via postMessage from main thread.
 // ---------------------------------------------------------------------------
+/** Gain per unit of record speed: full level from a quarter of normal speed up. */
+const SLOW_RATE_GAIN = 4;
+
+/** Samples the tape takes to fade when the read head reaches or leaves an end of the record. */
+const EDGE_FADE_STEP = 1 / 128;
+
 class ScratchPlaybackProcessor extends AudioWorkletProcessor {
   constructor(options) {
     super();
@@ -204,6 +210,7 @@ class ScratchPlaybackProcessor extends AudioWorkletProcessor {
     this.smoothRate  = 0;     // smoothed rate (used per-sample for position advance)
     this.startPos    = 0;     // position at scratch start (for framesBack calc)
     this.frozenWP    = 0;
+    this.edgeGain    = 0;     // 0 at an end of the record (needle, record start), 1 inside it
     this.holdAtNeedle = false; // anchor 'write': never read past the needle (ring there is old audio)
     this.aheadF      = 0;     // frames the read head stands relative to the needle (<= 0)     // write position frozen at scratch start (for loop clamping)
     this.validFrames = 0;     // valid captured frames in buffer at scratch start
@@ -279,6 +286,9 @@ class ScratchPlaybackProcessor extends AudioWorkletProcessor {
           this.frozenWP     = wp;
           this.holdAtNeedle = d.anchor === 'write';
           this.aheadF       = 0;
+          // Starts at the needle, an end of the record. Moving backward it is inside
+          // the record at once (the caller ramps playbackGain); forward it stays silent.
+          this.edgeGain     = (d.rate ?? 0) < 0 ? 1 : 0;
           this.validFrames  = captured;
           this.active       = true;
           break;
@@ -338,33 +348,43 @@ class ScratchPlaybackProcessor extends AudioWorkletProcessor {
     const target = this.targetRate;
     const alpha  = this.smoothAlpha;
     let   rate   = this.smoothRate;
-    let   fadeCounter = this.fadeCounter;
-    let   prevSign    = this.prevSign;
+    let   edgeGain    = this.edgeGain;
 
     for (let i = 0; i < frames; i++) {
       // ── Per-sample rate smoothing ──
       rate += (target - rate) * alpha;
 
-      // ── Zero-crossing detection & fade ──
-      const curSign = rate > 0.001 ? 1 : (rate < -0.001 ? -1 : 0);
-      if (prevSign !== 0 && curSign !== 0 && curSign !== prevSign) {
-        // Direction just reversed — start a fade
-        fadeCounter = ZERO_FADE_SAMPLES;
-      }
-      if (curSign !== 0) prevSign = curSign;
-
-      // Compute fade gain (1.0 normally, ramps 0→1 during fade)
-      let fadeGain = 1.0;
-      if (fadeCounter > 0) {
-        fadeGain = 1.0 - (fadeCounter / ZERO_FADE_SAMPLES);
-        fadeCounter--;
-      }
+      // ── Gain through a stop or a reversal ──
+      // The gain follows the record's speed down to zero, as a cartridge's output
+      // does. The rate is smoothed per sample, so the gain is continuous. The old
+      // fade cut the output to zero in one sample at each reversal and ramped back:
+      // a click on every direction change, the settle after a backward scratch included.
+      let fadeGain = Math.min(1, Math.abs(rate) * SLOW_RATE_GAIN);
 
       // ── Advance fractional position ──
       this.readPosF += rate;
       if (this.holdAtNeedle) {
+        // The record has two ends. Ahead of the needle the ring holds old audio,
+        // and behind the first captured frame it holds nothing (or, once the ring
+        // has wrapped, the needle again). The read head stops at either end and
+        // the output is silence there, like a record held at its lead-in: a
+        // backward scratch that outruns the recorded history holds silence at the
+        // record start and plays again the moment the hand moves forward.
+        // The gain ramps over EDGE_FADE_SAMPLES instead of stepping, so reaching
+        // or leaving an end never clicks.
         this.aheadF += rate;
-        if (this.aheadF > 0) { this.readPosF -= this.aheadF; this.aheadF = 0; fadeGain = 0; }
+        let atEdge = false;
+        const minAhead = -Math.max(0, this.validFrames - 4);
+        // Moving forward the head stops 3 frames short of the needle: the 4-point
+        // interpolation would otherwise read frames ahead of it, which are old audio.
+        const maxAhead = rate > 0 ? -3 : 0;
+        if (this.aheadF > maxAhead) {
+          this.readPosF -= this.aheadF - maxAhead; this.aheadF = maxAhead; atEdge = true;
+        } else if (this.aheadF < minAhead) {
+          this.readPosF += minAhead - this.aheadF; this.aheadF = minAhead; atEdge = true;
+        }
+        edgeGain = atEdge ? Math.max(0, edgeGain - EDGE_FADE_STEP) : Math.min(1, edgeGain + EDGE_FADE_STEP);
+        fadeGain *= edgeGain;
       }
 
       // Wrap (ring buffer is circular)
@@ -395,8 +415,7 @@ class ScratchPlaybackProcessor extends AudioWorkletProcessor {
     }
 
     this.smoothRate  = rate;
-    this.fadeCounter = fadeCounter;
-    this.prevSign    = prevSign;
+    this.edgeGain    = edgeGain;
 
     this._framesSinceReport += frames;
     if (this._framesSinceReport >= this._reportEvery) {

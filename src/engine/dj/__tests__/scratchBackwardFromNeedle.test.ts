@@ -98,3 +98,47 @@ describe('DJ backward scratch reads the record from the needle', () => {
     expect(readFileSync(resolve(ROOT, 'src/engine/dj/DeckScratchBuffer.ts'), 'utf8')).toMatch(/TRACKER_SCRATCH_BUFFER_ID = 3;/);
   });
 });
+
+describe('the tape has two ends and never clicks (tracker scratch, 2026-12-09)', () => {
+  function feedConst(cap: Proc, value: number, blocks: number): void {
+    for (let b = 0; b < blocks; b++) cap.process([[new Float32Array(128).fill(value), new Float32Array(128).fill(value)]], stereoOutputs(1));
+  }
+  function run(play: Proc, blocks: number): number[] {
+    const all: number[] = [];
+    for (let b = 0; b < blocks; b++) { const out = stereoOutputs(1); play.process([], out); all.push(...out[0][0]); }
+    return all;
+  }
+  const peak = (xs: number[]) => xs.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+
+  it('holds silence at the record start when a backward scratch outruns the history, and plays at once going forward', () => {
+    // "backwards goes silent for periods sometimes as if the buffer runs out": the read head walked
+    // on into unrecorded ring, and had to come all the way back before anything was heard.
+    const cap = new Capture({ processorOptions: { bufferId: 0 } });
+    feedConst(cap, 0.5, 100); // 12800 frames recorded
+    const play = new Playback({ processorOptions: { bufferId: 0 } });
+    msg(play, { type: 'startFromWrite', rate: -4, anchor: 'write' });
+    msg(play, { type: 'snapRate', rate: -4 });
+    const back = run(play, 60); // 30720 frames back at 4x: far past the 12800 recorded
+    expect(peak(back.slice(0, 2000))).toBeGreaterThan(0.4); // recorded audio behind the needle is heard
+    expect(peak(back.slice(-128))).toBeLessThan(1e-6); // held at the record start: silence
+    msg(play, { type: 'snapRate', rate: 1 });
+    expect(peak(run(play, 4))).toBeGreaterThan(0.4); // forward again: audio within 512 samples
+  });
+
+  it('reverses and arrives at the needle without a step in the output', () => {
+    // "backwards makes a noise when it settles": the reversal cut to zero in one sample, and so did
+    // the arrival at the needle.
+    const cap = new Capture({ processorOptions: { bufferId: 0 } });
+    feedConst(cap, 0.5, 100);
+    const play = new Playback({ processorOptions: { bufferId: 0 } });
+    msg(play, { type: 'startFromWrite', rate: -1, anchor: 'write' });
+    msg(play, { type: 'snapRate', rate: -1 });
+    const out = run(play, 10); // 1280 frames back
+    msg(play, { type: 'setRate', rate: 2 });
+    out.push(...run(play, 20)); // reverses, then reaches the needle
+    let maxStep = 0;
+    for (let i = 1; i < out.length; i++) maxStep = Math.max(maxStep, Math.abs(out[i] - out[i - 1]));
+    expect(maxStep).toBeLessThan(0.05); // the signal is a constant 0.5: any cut shows as a step
+    expect(Math.abs(out[out.length - 1])).toBeLessThan(1e-6); // at the needle the tape is silent
+  });
+});
