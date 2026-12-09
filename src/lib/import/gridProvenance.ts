@@ -528,7 +528,6 @@ export const SCOPE_GRIDS: Record<string, string> = {
   uax: 'UAXParser: Unreal sound ripper, samples + one empty pattern (no song)',
   uade_fw: 'Generated UADE-only alias for the fw. prefix (formatRegistryData.ts uade_ list); the forgottenWorlds entry claims the same fw. prefix and .fw extension with its own native parser (DIRECT), so this key has no grid of its own',
   uade_cus: 'UADE cannot run the player, no oracle can exist (plan D2)',
-  sidWizard: "SIDWizardParser: the sidwizard wasm runs SID-Wizard's own SID-Maker and hands the PSID to SIDParser (register log, same as c64sid)",
 };
 
 /** Reconstructed grids, each with the plan unit that replaces it with a walk or a decode. */
@@ -669,6 +668,8 @@ export const DIRECT_GRIDS: readonly string[] = [
   'deltaMusic1', 'ams', 'iffSmus', 'richardJoseph', 'daveLowe', 'pt36', 'jeroenTel',
   'zoundMonitor', 'tcbTracker', 'steveTurner', 'musicMaker', 'maxTrax', 'fashionTracker',
   'soundPlayer', 'customMade', 'peterVerswyvelenPacker', 'tronic', 'anders0land', 'robHubbardST', 'artAndMagic', 'goatTracker',
+  // SID-Wizard: sidwiz_bridge.cpp swm_decode reads the stored patterns and orderlists; edits go back through swm_set_cell/swm_encode and SID-Maker (sidWizardEditReachesPsid.test.ts).
+  'sidWizard',
   'sidFactory2', 'cheesecutter', 'stoneTracker', 'tfmMusicMaker', 'composer667', 'fmTracker',
   'imagoOrpheus', 'cdfm67', 'easyTrax', 'karlMorton', 'xmf', 'madTracker2', 'psm', 'unic', 'mtm',
   '669', 'far', 'plm', 'ult', 'rtm', 'dsm', 'dtm', 'stm', 'stx', 'nru', 'ptm', 'gdm', 'stk', 'stp',

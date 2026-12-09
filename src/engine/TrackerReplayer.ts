@@ -547,6 +547,8 @@ export interface TrackerSong {
   actionamicsFileData?: ArrayBuffer;
   monotoneFileData?: ArrayBuffer;
   kdmFileData?: ArrayBuffer;
+  /** SID-Wizard .swm source; grid edits rewrite it and re-export c64SidFileData. */
+  sidWizardFileData?: ArrayBuffer;
   /** waves.kwv, the KDM instrument bank, loaded as a companion of the song. */
   kdmBankData?: ArrayBuffer;
   pieceFileData?: ArrayBuffer;

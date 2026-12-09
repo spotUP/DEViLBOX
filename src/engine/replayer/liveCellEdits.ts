@@ -53,7 +53,7 @@ export function playingDescriptor(song: TrackerSong): NativeEngineDescriptor | n
 
 /** Where a grid edit of a song goes (one per branch of sendCellEditsToEngine). */
 export type LiveEditRoute =
-  | 'fred-module' | 'actionamics-module' | 'monotone-module' | 'kdm-module' | 'piece-module' | 'buz-module' | 't0ast-module' | 'berotracker-module' | 'organya-module' | 'pxtone-module' | 'aon-module' | 'piyopiyo-module' | 'pt3-module' | 'jxs-module' | 'activisionPro-module'
+  | 'sidwizard-module' | 'fred-module' | 'actionamics-module' | 'monotone-module' | 'kdm-module' | 'piece-module' | 'buz-module' | 't0ast-module' | 'berotracker-module' | 'organya-module' | 'pxtone-module' | 'aon-module' | 'piyopiyo-module' | 'pt3-module' | 'jxs-module' | 'activisionPro-module'
   | 'track-index' | 'grid-cell' | 'engine-swap' | 'eagleplayer-module' | 'hippelst-module' | 'med-module' | 'chip-ram' | 'uade-module' | 'none';
 
 /**
@@ -65,6 +65,7 @@ export function liveEditRoute(song: TrackerSong): { route: LiveEditRoute; engine
   const desc = playingDescriptor(song);
   const engine = desc?.key ?? null;
   const at = (route: LiveEditRoute) => ({ route, engine });
+  if (song.sidWizardFileData) return at('sidwizard-module');
   if (desc?.key === 'FredReplayer2') return at('fred-module');
   if (desc?.key === 'ActionamicsReplayer') return at('actionamics-module');
   if (desc?.key === 'MonotoneReplayer') return at('monotone-module');
@@ -113,6 +114,12 @@ export async function sendCellEditsToEngine(
     case 'jxs-module': {
       const { applyJxsModuleEdits } = await import('../jxs/jxsModuleEdits');
       await applyJxsModuleEdits(song, edits);
+      break;
+    }
+    // SID-WIZARD: the edit rewrites the .swm, SID-Maker exports it again, changed bytes go to C64 RAM.
+    case 'sidwizard-module': {
+      const { applySidWizardModuleEdits } = await import('../sidwizard/sidWizardModuleEdits');
+      await applySidWizardModuleEdits(song, edits);
       break;
     }
     case 'kdm-module': {

@@ -142,6 +142,7 @@ export interface FormatStore {
   actionamicsFileData: ArrayBuffer | null;
   monotoneFileData: ArrayBuffer | null;
   kdmFileData: ArrayBuffer | null;
+  sidWizardFileData: ArrayBuffer | null;
   kdmBankData: ArrayBuffer | null;
   pieceFileData: ArrayBuffer | null;
   t0astFileData: ArrayBuffer | null;
@@ -791,6 +792,7 @@ export const useFormatStore = create<FormatStore>()(
     actionamicsFileData: null,
     monotoneFileData: null,
     kdmFileData: null,
+    sidWizardFileData: null,
     kdmBankData: null,
     pieceFileData: null,
     t0astFileData: null,
@@ -1581,6 +1583,7 @@ export const useFormatStore = create<FormatStore>()(
         state.actionamicsFileData = (song as any).actionamicsFileData ?? null;
         state.monotoneFileData = (song as any).monotoneFileData ?? null;
         state.kdmFileData = (song as any).kdmFileData ?? null;
+        state.sidWizardFileData = (song as any).sidWizardFileData ?? null;
         state.kdmBankData = (song as any).kdmBankData ?? null;
         state.pieceFileData = (song as any).pieceFileData ?? null;
         state.t0astFileData = (song as any).t0astFileData ?? null;
@@ -1939,6 +1942,7 @@ export const useFormatStore = create<FormatStore>()(
       state.actionamicsFileData = null;
       state.monotoneFileData = null;
       state.kdmFileData = null;
+      state.sidWizardFileData = null;
       state.kdmBankData = null;
       state.pieceFileData = null;
       state.t0astFileData = null;
