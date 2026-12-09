@@ -593,7 +593,8 @@ function jsSID (bufferlen, background_noise, asid_enable = false, webusb_enable 
    }
   }
 
-  jsSID_scriptNode.connect(jsSID_audioCtx.destination); if(jsSID_audioCtx.state=="suspended") jsSID_audioCtx.resume(); /* Added by JCH */ }
+  // DEViLBOX: connect to the host-set output (setoutput) so resume keeps the host graph, not the bare destination.
+ jsSID_scriptNode.connect(jsSID_output || jsSID_audioCtx.destination); if(jsSID_audioCtx.state=="suspended") jsSID_audioCtx.resume(); /* Added by JCH */ }
  this.pause = function() {
   if (webusb_enabled) {
    webusbplaying = false;
@@ -649,6 +650,8 @@ function jsSID (bufferlen, background_noise, asid_enable = false, webusb_enable 
  this.issuspended = function() { return jsSID_audioCtx.state=="suspended"; } // Added by JCH
  // DEViLBOX: expose scriptNode + audioCtx for external routing (per-voice dub taps)
  this.getScriptNode = function() { return jsSID_scriptNode; }
+ var jsSID_output = null;
+ this.setoutput = function(node) { jsSID_output = node || null; }
  this.getAudioContext = function() { return jsSID_audioCtx; }
  this.hasPerVoiceOutput = function() { return numOutputChannels >= 4; }
 

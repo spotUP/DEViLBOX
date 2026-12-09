@@ -232,27 +232,26 @@ export class JSSIDEngine {
     if (this.playing) return;
     if (!this.jsSID) throw new Error('jsSID not initialized');
 
+    // If using external AudioContext, route ScriptProcessor to the provided output node.
+    // setoutput() makes every later playcont() (start, resume, subsong change) connect
+    // there too, instead of straight to the context destination.
+    if (this._externalCtx && outputNode) {
+      try { this.jsSID.getScriptNode?.()?.disconnect(); } catch { /* ok */ }
+      if (this._splitter && this._voiceGains) {
+        // 4-channel ScriptProcessor → splitter → ch0 to output, ch1-3 to voice gains
+        this._splitter.connect(outputNode, 0); // ch0 = mix → main output
+        for (let i = 0; i < 3; i++) {
+          this._splitter.connect(this._voiceGains[i], i + 1); // ch1-3 → voice taps
+        }
+        this.jsSID.setoutput?.(this._splitter);
+      } else {
+        this.jsSID.setoutput?.(outputNode);
+      }
+    }
+
     this.jsSID.start(this.subsong);
     // start() resets jsSID's voice mask to all voices: the muted ones stay muted.
     this.jsSID.enableVoices?.(this.voiceMask);
-
-    // If using external AudioContext, route ScriptProcessor to the provided output node
-    if (this._externalCtx && outputNode) {
-      const scriptNode = this.jsSID.getScriptNode?.();
-      if (scriptNode) {
-        try { scriptNode.disconnect(); } catch { /* ok */ }
-        if (this._splitter && this._voiceGains) {
-          // 4-channel ScriptProcessor → splitter → ch0 to output, ch1-3 to voice gains
-          scriptNode.connect(this._splitter);
-          this._splitter.connect(outputNode, 0); // ch0 = mix → main output
-          for (let i = 0; i < 3; i++) {
-            this._splitter.connect(this._voiceGains[i], i + 1); // ch1-3 → voice taps
-          }
-        } else {
-          scriptNode.connect(outputNode);
-        }
-      }
-    }
 
     this.playing = true;
     console.log('[jsSID] Playback started, subsong:', this.subsong,
