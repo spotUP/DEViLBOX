@@ -250,7 +250,7 @@ describe('GoatTracker conversion of a SID trace replays in the GTUltra core', ()
       const row = {
         file, fpr: built.framesPerRow, offset: built.frameOffset, notes: built.noteCount, instruments: built.instrumentCount,
         programFrames: built.programFrames, shared: built.sharedPrograms, warnings: built.warnings,
-        score: +s.score.toFixed(4), tolerant: +s.tolerantScore.toFixed(4), lag: s.lag, frames: s.frames, changes: s.changes,
+        score: +s.score.toFixed(4), tolerant: +s.tolerantScore.toFixed(4), heard: +s.heard.toFixed(4), lag: s.lag, frames: s.frames, changes: s.changes,
         perClass: Object.fromEntries(Object.entries(s.perClass).map(([k, v]) => [k, { n: v.changes, exact: v.changes ? +(v.exact / v.changes).toFixed(3) : null, tol: v.changes ? +(v.tolerant / v.changes).toFixed(3) : null }])),
         misses: s.firstMisses.slice(0, 6),
       };

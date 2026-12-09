@@ -66,6 +66,35 @@ function noteFromFreq(freq: number, clock: number, tuning: number): number {
   return note >= 1 && note <= 96 ? note : 0;
 }
 
+/** Pulse, saw or triangle without the test bit or noise: a frame that sounds a pitch. */
+export function tonalControl(control: number): boolean { return (control & 0x70) !== 0 && (control & 0x88) === 0; }
+/** The test bit holds the oscillator, or no waveform is chosen. */
+function silentControl(control: number): boolean { return (control & 0x08) !== 0 || (control & 0xf0) === 0; }
+/** Frames read for a note's root pitch (MagSID ProgramFrames). */
+const ROOT_FRAMES = 32;
+
+/**
+ * The note a sound plays (MagSID SidTranscriber.RootOf, GPL-2-or-later, ported): the
+ * pitch its gated frames hold longest, lowest on a tie. Tonal frames decide when there
+ * are any: a drum's noise strike or a hard restart's $FFFF test-bit frame is colour,
+ * not the note (DMC starts every note that way).
+ */
+function rootNote(frames: VoiceFrame[], start: number, end: number, clock: number, tuning: number): number {
+  const stop = Math.min(frames.length, start + ROOT_FRAMES, Math.max(start + 1, end));
+  const pick = (want: (c: number) => boolean): number => {
+    const count = new Map<number, number>();
+    for (let f = start; f < stop; f++) {
+      if (!want(frames[f].control)) continue;
+      const n = noteFromFreq(frames[f].freq, clock, tuning);
+      if (n > 0) count.set(n, (count.get(n) ?? 0) + 1);
+    }
+    let best = 0, bestN = 0;
+    for (const [n, c] of count) if (c > bestN || (c === bestN && n < best)) { best = n; bestN = c; }
+    return best;
+  };
+  return pick((c) => (c & 1) !== 0 && tonalControl(c)) || pick((c) => !silentControl(c)) || pick(() => true);
+}
+
 /**
  * Semitone offset of the tune's tuning from A440, -0.5..0.5: circular mean of
  * the frequencies held across two frames, so notes either side of a half
@@ -230,6 +259,7 @@ export function segmentNotes(voices: VoiceFrame[][], clock: number): DecodedNote
   for (const n of notes) {
     const frames = voices[n.voice];
     n.program = programOf(frames, n.start, n.end ?? frames.length);
+    if (!n.restrike) n.note = rootNote(frames, n.start, n.end ?? frames.length, clock, tuning);
     n.program.toFilter = (n.frame.resRoute & (1 << (n.voice % 3))) !== 0;
     n.signature = signatureOf(n.frame, n.program, 'full');
   }

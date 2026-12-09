@@ -25,6 +25,12 @@ export interface SidTraceScore {
   /** Share reproduced within +-1 frame. */
   tolerantScore: number;
   lag: number;
+  /**
+   * Heard score (MagSID SidTranscriber.Heard): share of (frame, voice) where the original
+   * sounds a tone (gate on, pulse/saw/triangle, freq > $40) and the replay sounds the same
+   * pitch within half a semitone, octave folded. Judged by ear, not by register bytes.
+   */
+  heard: number;
   frames: number;
   changes: number;
   perClass: Record<RegisterClass, ClassScore>;
@@ -113,7 +119,7 @@ function regMask(reg: number): number {
   return 0xff;
 }
 
-function scoreAtLag(orig: Uint8Array[], got: Uint8Array[], lag: number, chips: number, frameBase: number, firstMisses: SidTraceScore['firstMisses'] | null): Omit<SidTraceScore, 'lag' | 'firstMisses' | 'frames'> {
+function scoreAtLag(orig: Uint8Array[], got: Uint8Array[], lag: number, chips: number, frameBase: number, firstMisses: SidTraceScore['firstMisses'] | null): Omit<SidTraceScore, 'lag' | 'heard' | 'firstMisses' | 'frames'> {
   const perClass = {} as Record<RegisterClass, ClassScore>;
   for (const c of REGISTER_CLASSES) perClass[c] = { changes: 0, exact: 0, tolerant: 0 };
   let changes = 0, exact = 0, tolerant = 0;
@@ -141,6 +147,29 @@ function scoreAtLag(orig: Uint8Array[], got: Uint8Array[], lag: number, chips: n
   return { score: changes ? exact / changes : 1, tolerantScore: changes ? tolerant / changes : 1, changes, perClass };
 }
 
+function sounds(r: Uint8Array, b: number): boolean {
+  const c = r[b + 4];
+  return (c & 1) !== 0 && (c & 0x70) !== 0 && (c & 0x88) === 0 && (r[b] | (r[b + 1] << 8)) > 0x40;
+}
+
+/** Raw frequencies are compared: the converter writes the original's own frequencies, so no tuning offset is removed. */
+function heardAtLag(orig: Uint8Array[], got: Uint8Array[], lag: number, chips: number): number {
+  let total = 0, matched = 0;
+  for (let f = 0; f < orig.length; f++) {
+    const g = f - lag;
+    for (let v = 0; v < chips * 3; v++) {
+      const b = (v / 3 | 0) * 32 + (v % 3) * 7;
+      if (!sounds(orig[f], b)) continue;
+      total++;
+      if (g < 0 || g >= got.length || !sounds(got[g], b)) continue;
+      const semis = 12 * Math.log2((got[g][b] | (got[g][b + 1] << 8)) / (orig[f][b] | (orig[f][b + 1] << 8)));
+      const folded = Math.abs(semis - 12 * Math.round(semis / 12));
+      if (folded <= 0.5) matched++;
+    }
+  }
+  return total ? matched / total : 1;
+}
+
 export function scoreSidTrace(trace: SidTrace, built: SidTraceGoatTracker, gt: HeadlessGT, maxFrames = trace.frames): SidTraceScore {
   const frames = Math.min(trace.frames, maxFrames);
   const sng = writeGoatTrackerSng(built.song, built.settings);
@@ -158,5 +187,5 @@ export function scoreSidTrace(trace: SidTrace, built: SidTraceGoatTracker, gt: H
   }
   const firstMisses: SidTraceScore['firstMisses'] = [];
   const r = scoreAtLag(orig, got, bestLag, trace.chips, frameBase, firstMisses);
-  return { ...r, lag: bestLag, frames: orig.length, firstMisses };
+  return { ...r, lag: bestLag, heard: heardAtLag(orig, got, bestLag, trace.chips), frames: orig.length, firstMisses };
 }
