@@ -270,6 +270,10 @@ function noiseKey(m: FurnaceModule, nv: number): number {
   return 0;
 }
 
+// Easy noise (sms.cpp snCalcFreq) steps the PSG3 period once per semitone, so a slide there moves in period steps, not in the
+// semitones of an MDSDRV E8 envelope. shortcut: dropped and reported; upgrade by mapping each slide tick through noiseKey.
+const EASY_SLIDE = '01xx/02xx on an easy-noise note (period steps, not semitones)';
+
 export class Lossy {
   private counts = new Map<string, number>();
   add(item: string, n = 1): void { this.counts.set(item, (this.counts.get(item) ?? 0) + n); }
@@ -1038,7 +1042,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
     const nslideCmd = (from: number, f: number): number[] => {
       const end = nrate ? (nrate > 0 ? 119 : -60) : from, xx = Math.abs(nrate), fm = kind === 'fm'; // Furnace slides to note 0 / the top note
       npPath = portaPath(from, end, xx, fm); npF0 = f; pegDirty = true;
-      return [0xe8, slideItem(portaEnvelope(from, end, xx, fm, 0, fpf, kind === 'psg' ? curKey * 256 + dtnOut : undefined, curNv)) + 1];
+      return [0xe8, slideItem(portaEnvelope(from, end, xx, fm, 0, fpf, !fm ? curKey * 256 + dtnOut : undefined, curNv)) + 1];
     };
     const pslideCmd = (): number[] => {
       const w = (v: number) => { const c = Math.max(-0x8000, Math.min(0x7fff, Math.round(v))); if (c !== Math.round(v)) lossy.add('01xx/02xx offset beyond 128 semitones (clamped)'); return c & 0xffff; };
@@ -1269,10 +1273,19 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
           if (e.type === 0x03 && (kind === 'psg' || kind === 'fm')) { portaXx = e.value; if (!e.value) pXx = 0; if (prate) { prate = 0; pChanged = true; } if (nrate) { nrate = 0; nChanged = true; } continue; } // 03 00 only stops the porta
           // 01/02 (also 0100/0200 and an empty value) clear inPorta in every pitch mode (playback.cpp case 0x02): the next note keys on, no retarget.
           if (e.type === 0x01 || e.type === 0x02) pXx = 0;
-          if ((e.type === 0x01 || e.type === 0x02) && (kind === 'psg' || kind === 'fm') && !m.compatFlags.linearPitch) {
+          // Noise: a fixed-rate mode (20xy x=0) writes only note%12, so the slide is never heard (sms.cpp 324-338). A PSG3-rate mode
+          // takes the period from chan[3].freq (sms.cpp 309-323), which MDSDRV's noise track runs through the PSG pitch path
+          // (mdsdrv.68k mds_psgn_update: mds_pitch_update + mds_psg_set_pitch), so the PSG E8 slide applies in the tone region.
+          // shortcut: the mode is the one before this row's note-on; upgrade if a song switches mode and slides on the same row.
+          if ((e.type === 0x01 || e.type === 0x02) && kind === 'noise') {
+            if (!(noise & 2)) continue;
+            const k = nv > NO_NOTE && nv < 253 ? nv : curNv;
+            if (e.value > 0 && k >= 0 && noiseKey(m, k) !== k) { lossy.add(EASY_SLIDE); prate = nrate = 0; continue; }
+          }
+          if ((e.type === 0x01 || e.type === 0x02) && !m.compatFlags.linearPitch) {
             nrate = (e.type === 0x01 ? 1 : -1) * Math.max(0, e.value); nChanged = true; portaXx = 0; continue;
           }
-          if ((e.type === 0x01 || e.type === 0x02) && (kind === 'psg' || kind === 'fm') && m.compatFlags.linearPitch) {
+          if ((e.type === 0x01 || e.type === 0x02) && m.compatFlags.linearPitch) {
             prate = (e.type === 0x01 ? 1 : -1) * e.value * pss; pChanged = true; portaXx = 0; sA = 0; pXx = 0; // 01xx/02xx end a 03xx (playback.cpp: inPorta false)
             if (m.compatFlags.limitSlides) lossy.add('01xx/02xx with limitSlides (slide range not limited)');
             if (!Number.isInteger(2 * e.value * pss * fpf)) lossy.add('01xx/02xx at a fractional sequence-tick-per-frame rate (rounded per frame)');
@@ -1451,6 +1464,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
               if (ms0) cmds.push(...ms0);
             }
             let n = kind === 'fm' ? nv : kind === 'noise' && noise & 2 ? noiseKey(m, nv) : nv;
+            if (kind === 'noise' && n !== nv && (prate || nrate)) { lossy.add(EASY_SLIDE); prate = nrate = 0; }
             // Keys above the note-byte range go through track transpose (E4). shortcut: trs state is linear, not re-set at the loop point.
             if (kind === 'noise' && !(n - trs >= 0 && n - trs <= MAX_NOTE)) { trs = n > MAX_NOTE ? n - MAX_NOTE : 0; cmds.push(0xe4, trs); }
             n -= trs;

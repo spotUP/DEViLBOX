@@ -444,6 +444,18 @@ describe('furnaceToMds', () => {
     const s = await convert('SpareHalloween2.fur');
     expect(s.lossy.some((l) => l.startsWith('00xy under a pitch slide'))).toBe(false);
   });
+  it('01xx/02xx on the noise channel: a PSG3-rate tone-region slide plays as E8, an easy-noise slide is reported, 0100 is not lossy', async () => {
+    // sms.cpp 309-323: a PSG3-rate noise mode takes the period from chan[3].freq, so the slide is heard; MDSDRV runs the noise track
+    // through the PSG pitch path (mdsdrv.68k mds_psgn_update). The converter handled 01/02 only on FM and PSG ("effect 01" lossy).
+    const sm = await convert('Solar_Man.fur'); // ch9 noise, 01 08 / 01 22 on easy-noise (nv 93-108) and tone-region (nv 60) notes
+    expect(sm.lossy.some((l) => l.startsWith('effect 01'))).toBe(false);
+    expect(sm.lossy.some((l) => l.startsWith('01xx/02xx on an easy-noise note'))).toBe(true);
+    const e8: number[] = [];
+    decode(sm.seq, false, false, 9, (_ch, c, _a, _b, tick) => { if (c === 0xe8) e8.push(tick); });
+    expect(e8.some((t) => t >= 2540 && t <= 2560)).toBe(true); // 01 22 on the nv 60 hit (tick 2545)
+    const agt = await convert('All Good Times.fur'); // ch12 noise, 01 with an empty value: stops a slide, nothing lost
+    expect(agt.lossy.some((l) => l.startsWith('effect 01'))).toBe(false);
+  });
   it('SpareHalloween2: a 00xy step after 0100 drops the 01xx offset (FM1 o46 r8), so the instrument pitch envelope plays again', async () => {
     // playback.cpp nextTick: 0100 sets portaSpeed -1, the arp steps on the next tick, and each step is a LEGATO that sets baseFreq
     // from the note (genesis.cpp), so the slide offset is gone. The converter kept it as a constant E8 node until the next note.
