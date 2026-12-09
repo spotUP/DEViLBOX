@@ -285,7 +285,23 @@ export class Lossy {
 
 function macro(ins: FurnaceInstrument | undefined, code: number, version: number): FurnaceMacro | undefined {
   const m = ins?.macros.find((x) => x.code === code && x.length > 0);
-  return m && m.type !== 0 ? expandProcMacro(m, version) : m;
+  const x = m && m.type !== 0 ? expandProcMacro(m, version) : m;
+  return x && code === MACRO_PITCH && x.mode & 1 ? relPitchAbs(x) : x;
+}
+
+/**
+ * A relative pitch macro as the absolute one it plays: genesis.cpp / sms.cpp add each step to pitch2, which macroInit zeroes at every
+ * note-on, so per note the pitch is the running sum. A loop that moves the pitch is unrolled until the sum passes +-128 semitones
+ * (16384, the E8 envelope's range; FM and PSG both sit at their frequency floor or ceiling there), then held. A sum that never gets
+ * there within 256 steps stays relative (pitchEnvelope flags it).
+ */
+export function relPitchAbs(m: FurnaceMacro): FurnaceMacro {
+  const len = m.length, lp = m.loop >= 0 && m.loop < len && m.loop !== 255 ? m.loop : -1, data: number[] = [];
+  let acc = 0;
+  for (let k = 0; k < len; k++) data.push(acc = Math.max(-1048576, Math.min(1048575, acc + m.data[k])));
+  if (lp < 0 || m.data.slice(lp, len).reduce((a, v) => a + v, 0) === 0) return { ...m, mode: 0, data, length: len, loop: lp }; // ends held, or a loop pass that nets 0 repeats
+  for (let k = lp; Math.abs(acc) < 16384; k = k + 1 < len ? k + 1 : lp) { if (data.length >= 256) return m; data.push(acc += m.data[k]); }
+  return { ...m, mode: 0, data, length: data.length, loop: -1 };
 }
 
 /** Macro steps as per-tick values; `loop` is a tick index or -1. */
@@ -399,8 +415,9 @@ export function psgEnvelope(ins: FurnaceInstrument | undefined, version: number,
 }
 
 /** Pitch envelope from an absolute pitch macro (1/128 semitone, Furnace linear pitch) in $100-per-semitone units. */
-export function pitchEnvelope(m: FurnaceMacro, lossy: Lossy, tickHz = NTSC_HZ): number[] | undefined {
-  if (m.mode & 1) { lossy.add('relative pitch macro'); return undefined; }
+export function pitchEnvelope(rm: FurnaceMacro, lossy: Lossy, tickHz = NTSC_HZ): number[] | undefined {
+  const m = rm.mode & 1 ? relPitchAbs(rm) : rm;
+  if (m.mode & 1) { lossy.add('relative pitch macro (drifts past 256 steps)'); return undefined; }
   const { vals, loop } = framesOf(ticksOf(m, lossy, 'pitch'), tickHz); // @do_peg runs in the per-frame voice update
   const nodes: Array<[number, number]> = []; // [value, frames]
   for (let t = 0; t < vals.length; t++) {
@@ -818,6 +835,10 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
     let dacH = -1, dacT = 0; // the DAC header playing and its start tick: a looped sample is unrolled for its longest note (pcmNeed)
     const dacEnd = () => { if (dacH >= 0) pcmNeed.set(dacH, Math.max(pcmNeed.get(dacH) ?? 0, (tick - dacT) / rate)); dacH = -1; };
     let envPh: HitPhase | undefined, trs = 0, kb = 0, ins = 0, vol = kind === 'fm' ? 127 : 15, pan = 0xc0, dtn = 0, noise = 3, sounding = false, any = false, tick = 0, slideEnd = 0, prevKey = -1, retN = -1, retNv = 0, pegDirty = false, portaXx = 0, legato = 0, arpBase = 0, hardRst = false;
+    // E8xy/E9xy quick legato (playback.cpp nextTick): at Furnace tick legF the note moves by legT, no key-on and no macro restart.
+    // genesis.cpp / sms.cpp DIV_CMD_LEGATO set the base frequency from the note alone, so a finished arp offset drops too: E4 to
+    // kb + lg (absolute t_trs) does both and keeps the E8 envelope running, where a slurred note byte would restart it. lg: the offset now.
+    let legF = -1, legT = 0, lg = 0;
     // 01xx/02xx (linear pitch): rate in 1/128 semitone per Furnace tick, poff = offset after the last tick so far. Furnace keeps the slide
     // running across notes and note offs (playback.cpp 0x01/0x02 leave inPorta false; NOTE_ON resets baseFreq, the slide goes on), so each
     // key-on restarts the envelope from 0 and only 01 00 / 02 00 / 03xx stop it, holding the reached offset until the next note.
@@ -949,8 +970,17 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
       rEnd ||= rOn && !on; rOn = on; rB = base; rRate = prate; rF0 = fTick(t); if (prate) rLim = pLimit();
     };
     const setPm = () => { const p = vDepth && insRef(kind, ins).peg >= 0 ? macro(m.instruments[ins], MACRO_PITCH, m.version) : undefined; rEnd ||= !!pm && !p; pm = p; };
+    const legFire = (t: number): boolean => {
+      if (legF < 0 || fTick(t) < legF) return false;
+      const f = fTick(t), am = macro(m.instruments[ins], MACRO_ARP, m.version);
+      if (kind !== 'fm' && kind !== 'psg') lossy.add('E8xy/E9xy quick legato on the noise or sample channel (dropped)');
+      else if ((am && ((am.loop >= 0 && am.loop < am.length) || f - pmF0 < am.length * Math.max(1, am.speed))) || fxArp || baked || f < fxTabEnd) lossy.add('E8xy/E9xy quick legato under a running arp (the arp table keeps its transpose)');
+      else { lg += legT; prevKey += legT; curKey += legT; }
+      legF = -1; legT = 0;
+      return true;
+    };
     const slideCmd = (t: number): number[] => {
-      const f = fTick(t), so = slideOff(f), off = so + rampOff(f) + (pm ? macroStep(pm, f - pmF0).v : 0), o = slidePitch(off, t), st = Math.floor((o + 128) / 256), tr = kb + st + fxArpAt(f), d = o - 256 * st, out: number[] = [];
+      const f = fTick(t), so = slideOff(f), off = so + rampOff(f) + (pm ? macroStep(pm, f - pmF0).v : 0), o = slidePitch(off, t), st = Math.floor((o + 128) / 256), tr = kb + lg + st + fxArpAt(f), d = o - 256 * st, out: number[] = [];
       if (!so) sA = 0;
       rEnd = false;
       if (baked || f < fxTabEnd) trsOut = tr;
@@ -1143,7 +1173,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
       const head = (): number[] => [...(isDac(ins) || pcm2 || dacMode || held ? [] : insCmd(true)), ...(vDepth && any ? vibCmd(tick) : []), ...volCmd(outV), ...(kind === 'fm' ? [0xe9, pan] : []), ...(kind === 'noise' ? [0xea, NOISE_EA[noise]] : []), ...((sA || rOn || pm) && sounding ? (trsOut = dtnOut = NaN, slideCmd(tick)) : kind === 'psg' ? [0xe6, (dtnOut = effDtn()) & 0xff] : dtn ? [0xe6, (dtnOut = dtn) & 0xff] : (dtnOut = 0, []))];
       const bytes = head(), headLen = bytes.length;
       // One sequence tick's mid-row commands: 0Axy volume step and the per-tick slide.
-      const tickPre = (t: number): number[] | null => { const v = [...(volStep() ?? []), ...(macStep(t) ?? []), ...(prStep(t) ?? [])], sl = (sA && (sounding || fTick(t) <= sTail)) || ((rOn || pm || fxRow.length) && sounding) ? slideCmd(t) : []; return v.length || sl.length ? [...v, ...sl] : null; };
+      const tickPre = (t: number): number[] | null => { const lf = legFire(t), v = [...(volStep() ?? []), ...(macStep(t) ?? []), ...(prStep(t) ?? [])], sl = lf || (sA && (sounding || fTick(t) <= sTail)) || ((rOn || pm || fxRow.length) && sounding) ? slideCmd(t) : []; return v.length || sl.length ? [...v, ...sl] : null; };
       let curIns = held ? lastIns : dacMode && !isDac(ins) ? -1 : ins; // a compat-DAC head sends no E1, so the next FM note must
       const tok: Tok[] = [];
       const emit = (t: Tok) => {
@@ -1209,6 +1239,8 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         for (const e of cell?.effects ?? []) {
           if (e.type < 0 || FX_FLOW.has(e.type)) continue;
           if (e.type === 0xe0) continue;
+          // E8xy/E9xy: y semitones up/down x Furnace ticks into the row (playback.cpp legatoDelay x+1, stepped on the row tick too); y 0 cancels.
+          if (e.type === 0xe8 || e.type === 0xe9) { const y = e.value & 15; legF = y ? fTick(tick + delay) + (e.value >> 4) : -1; legT = e.type === 0xe8 ? y : -y; continue; }
           if (e.type === 0x00 && kind !== 'noise') { fxArp = Math.max(0, e.value); if (!fxArp && m.compatFlags.arp0Reset) fxRst = true; continue; }
           // 10xy: LFO enable x, speed y (genesis.cpp DIV_CMD_FM_LFO). 80xx: linear pan, on Genesis only full left (00) and right (FF) mute a side.
           if (e.type === 0x10 && kind === 'fm') { cmds.push(0xf6, 0x22, ((e.value & 7) | ((e.value >> 4) << 3)) & 0xff); continue; }
@@ -1426,7 +1458,8 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         else if (pDrop && sounding && !rOn) { cmds.push(0xe8, insRef(kind, ins).peg + 1); pInit = false; pegDirty = true; }
         // 01xx/02xx on a held note slides on from the pitch it has now; 0100/0200 holds that pitch.
         if (!isNote && nChanged && sounding && curNv >= 0 && (nrate || npPath.length)) cmds.push(...nslideCmd(npNow(fTick(tick + delay)), fTick(tick + delay)));
-        if (!isNote && sounding && (sA || trsOut !== kb || rOn || pm || rEnd || fxRow.length)) cmds.push(...slideCmd(tick + delay));
+        const lfRow = !isNote && legFire(tick + delay);
+        if (!isNote && (sounding || lfRow) && (sA || trsOut !== kb + lg || rOn || pm || rEnd || fxRow.length)) cmds.push(...slideCmd(tick + delay));
         // 04xy without a note retunes the vibrato whatever the key state, also before the first note: Furnace runs vibrato per tick on
         // every channel, and a loop back into this chunk replays it on a release tail (FM4 newer_song_lol o2 r2, 10.83 s and 96.0 s).
         if (!isNote && vChanged) { cmds.push(...(vDepth ? vibCmd(tick + delay) : sounding && (prate || poff) ? pslideCmd() : [0xe8, insRef(kind, ins).peg + 1])); pegDirty = true; }
@@ -1542,7 +1575,8 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
             else if (prate) { if (!rOn && (pChanged || pInit || !pegDirty || pLimit() !== pLimWas)) cmds.push(...pslideCmd()); }
             else if (nrate) cmds.push(...nslideCmd(nv, fNow));
             else if (pegDirty) cmds.push(0xe8, insRef(kind, ins).peg + 1);
-            if (trsOut !== kb || sA || rOn || pm || rEnd || fxRow.length || (kind === 'fm' && dtnOut !== effDtn())) cmds.push(...slideCmd(tick + delay));
+            lg = 0; legFire(tick + delay); // a note sets the key; an E8xy/E9xy due on this tick moves it after (nextRow before nextTick)
+            if (trsOut !== kb + lg || sA || rOn || pm || rEnd || fxRow.length || (kind === 'fm' && dtnOut !== effDtn())) cmds.push(...slideCmd(tick + delay));
             pegDirty = slide || prate !== 0 || nrate !== 0; portaXx = 0;
             if (!slur) { arpT0 = tick + delay; if (baked && insRef(kind, ins).mtab >= 0) cmds.push(0xeb, insRef(kind, ins).mtab + 1); baked = false; }
             if (vDepth) {
@@ -1552,7 +1586,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
               else if (slide && !m.compatFlags.linearPitch) lossy.add('04xy with a pitch slide or pitch macro (vibrato replaces it)'); // a linear 03xx rides in sA
               if (!keepSlide) { cmds.push(...vibCmd(tick + delay, fresh)); pegDirty = true; }
             }
-            prevKey = kind === 'psg' || kind === 'fm' ? nv : -1;
+            prevKey = kind === 'psg' || kind === 'fm' ? nv + lg : -1;
             // 30xx (genesis.cpp tick()): Furnace keys off, writes SL_RR 0x0F to all four operators, waits hardResetCycles (~2.4 ms), keys on and
             // rewrites the instrument SL_RR. MDSDRV keys off and on in one update, so the RR 15 release gets the tick before the note.
             if (hardRst && !slur && !dac && prev) {

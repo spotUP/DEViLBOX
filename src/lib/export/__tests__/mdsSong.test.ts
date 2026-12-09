@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseFurnaceSong } from '../../import/formats/FurnaceSongParser';
-import { arpTable, frameTempos, furnaceTickOf, furnaceToMds, Lossy, macroStep, mdsPsgPitch, furnaceDacGain, furnaceDacTable, pcmDacAtt, pcmDacScale, pcmGain, portaEnvelope, psgEnvelope, pitchEnvelope, portaPath, psgFix, psgVibMap, psgOffsets, vibNodeOff, vibOffsets, vibratoEnvelope, fmVibMap } from '../md/mdsSong';
+import { arpTable, frameTempos, furnaceTickOf, furnaceToMds, Lossy, macroStep, mdsPsgPitch, furnaceDacGain, furnaceDacTable, pcmDacAtt, pcmDacScale, pcmGain, portaEnvelope, psgEnvelope, pitchEnvelope, relPitchAbs, portaPath, psgFix, psgVibMap, psgOffsets, vibNodeOff, vibOffsets, vibratoEnvelope, fmVibMap } from '../md/mdsSong';
 
 const ROOT = join(__dirname, '../../../..');
 // Bytes per command e0..ff, opcode included (mdsdrv.68k @cmd_length_table, as mdsSong.ts farLayout has it).
@@ -212,6 +212,16 @@ describe('pitch macro rate', () => {
     const lossy = new Lossy();
     expect(pitchEnvelope(dm, lossy)).toEqual([0, 20, 0, 3, 0, 40, 0, 255, 0x7f, 1]);
     expect(lossy.list()).toEqual([]);
+  });
+  // genesis.cpp: a relative step adds to pitch2, which macroInit zeroes per note-on, so the note plays the running sum (Electric Keet ins 34).
+  it('a relative pitch macro plays as its running sum, a moving loop unrolled to +-128 semitones and held, not lossy', () => {
+    const rel = { ...pm, mode: 1, data: [0, -600], length: 2, loop: 1, speed: 1, delay: 0 } as typeof pm;
+    const a = relPitchAbs(rel);
+    expect([a.mode, a.loop, a.length, a.data[1], a.data[28]]).toEqual([0, -1, 29, -600, -16800]);
+    const lossy = new Lossy();
+    expect(pitchEnvelope(rel, lossy)).toBeDefined();
+    expect(lossy.list()).toEqual([]);
+    expect(relPitchAbs({ ...rel, data: [5, 10, -10], length: 3 } as typeof pm)).toMatchObject({ mode: 0, loop: 1, data: [5, 15, 5] });
   });
   it('a delayed pitch macro looping to step 0 replays step 0 for speed ticks only', () => {
     expect(pitchEnvelope({ ...dm, loop: 0 } as typeof pm, new Lossy())).toEqual([0, 20, 0, 3, 0, 40, 0, 1, 0, 20, 0, 1, 0, 40, 0, 1, 0x7f, 2]);
@@ -908,6 +918,26 @@ describe('furnaceToMds', () => {
     expect(extra.map((k) => k.tick)).toEqual(extra.map((_, j) => t0 + 2 * (j + 1)));
     expect(new Set(extra.map((k) => k.n))).toEqual(new Set([off.ch0[0].n]));
     expect(on.keyOns.filter((k) => k.ch === 0 && k.tick > t0 && k.tick < next).map((k) => k.tick)).toEqual(extra.map((k) => k.tick));
+  });
+  // playback.cpp E8xy/E9xy: x ticks into the row the note moves y semitones (DIV_CMD_LEGATO), no key-on and no macro restart.
+  it('Solar_Man: E8xy moves the held note by E4 x ticks in, with no new key-on (E9xy down)', async () => {
+    const run = async (fx?: number) => {
+      const m = await parse('Solar_Man.fur');
+      const cell = m.patterns.get(`0_0_${m.subsongs[0].orders[0][0]}`)!.rows[0]!;
+      if (fx) cell.effects = [...(cell.effects ?? []), { type: fx >> 8, value: fx & 0xff }];
+      const r = furnaceToMds(m), e4: { tick: number; v: number }[] = [];
+      const ch0 = decode(r.seq, false, false, 0, (_ch, c, v, _b, tick) => { if (c === 0xe4) e4.push({ tick, v: (v << 24) >> 24 }); });
+      return { lossy: r.lossy, keyOns: r.keyOns.filter((k) => k.ch === 0), ch0, e4 };
+    };
+    const off = await run(), t0 = off.ch0[0].tick, next = off.ch0[1].tick;
+    const base = [...off.e4].reverse().find((e) => e.tick <= t0)?.v ?? 0;
+    for (const [fx, d] of [[0xe832, 2], [0xe931, -1]]) {
+      const on = await run(fx);
+      expect(on.lossy.filter((l) => /E8|E9/.test(l))).toEqual([]);
+      expect(on.keyOns).toEqual(off.keyOns);
+      expect(on.ch0.map(key)).toEqual(off.ch0.map(key));
+      expect(on.e4.filter((e) => e.tick > t0 && e.tick < next)[0]).toEqual({ tick: t0 + 3, v: base + d });
+    }
   });
   it('macroStep: step 0 on the note-on tick, step 1 after delay+1 ticks, then one per speed; a non-looping macro holds its last value', () => {
     const mc = { code: 0, length: 3, loop: -1, release: -1, delay: 16, speed: 2, type: 0, data: [127, 100, 80] } as unknown as Parameters<typeof macroStep>[0];
