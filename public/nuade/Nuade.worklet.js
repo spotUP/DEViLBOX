@@ -61,6 +61,7 @@ class NuadeProcessor extends AudioWorkletProcessor {
     // sample at endFrame (stepLoop / process). `ready`: that copy stands at startFrame.
     this.loop = null;
     this.moduleBytes = null; // the module as playing now (load / swap), what the loop copy opens
+    this.savedFrame = -1;    // where the playing song's own state was last saved (nw_song_save), -1 none
     // Measured cost of rendering forward without output, ms per frame (starts at 1 ms per second of song).
     this.catchUpMsPerFrame = 1 / 48000;
     this._outs = globalThis.DevilboxChannelOutputs ? new globalThis.DevilboxChannelOutputs() : null;
@@ -121,10 +122,17 @@ class NuadeProcessor extends AudioWorkletProcessor {
         this.loop = l && l.endFrame > l.startFrame && l.startFrame >= 0
           ? { startFrame: Math.floor(l.startFrame), endFrame: Math.floor(l.endFrame), opened: false, ready: false } : null;
         if (!this.next && this.module) this.module._nw_next_close(); // a loop copy of an earlier range
+        // Play Pattern seeks to the loop start before the range arrives: the state saved there is the first pass's.
+        if (this.loop && this.savedFrame === this.loop.startFrame) this.loop.ready = true;
         break;
       }
       case 'seek':
-        if (this.module && this.loaded) this.module._nw_seek(Math.max(0, Number(data.frame) || 0));
+        if (this.module && this.loaded) {
+          const frame = Math.max(0, Math.floor(Number(data.frame) || 0));
+          this.module._nw_seek(frame);
+          // A Play Pattern start: the range may arrive later with this frame as its start (setLoopFrames).
+          if (this.module._nw_position() === frame) this.saveSong();
+        }
         break;
       case 'swapModule':
         this.swap(data.bytes);
@@ -243,6 +251,7 @@ class NuadeProcessor extends AudioWorkletProcessor {
       this.playing = false;
       this.next = null; // nw_close drops the next song too
       this.loop = null;   // and the loop copy; the host sends the range again after a load
+      this.savedFrame = -1;
       this.moduleBytes = new Uint8Array(data.bytes);
       this.songEndSent = false;
       this.lastRowKey = '';
@@ -307,7 +316,8 @@ class NuadeProcessor extends AudioWorkletProcessor {
       const ptr = this.writeBytes(data, false);
       const name = this.cstr(this.fileName || 'song');
       const id = this.cstr(m.UTF8ToString(m._nw_player_id())); // the same player; the companions stay in the file table
-      const r = m._nw_next_open(ptr, data.length, name, id, this.subsong);
+      // Opened in an arena like the loop copy, so the edited song's own state can be saved at a loop start too.
+      const r = m._nw_loop_open(ptr, data.length, name, id, this.subsong);
       m._free(ptr); m._free(name); m._free(id);
       if (r !== 0) {
         this.next = null;
@@ -338,6 +348,7 @@ class NuadeProcessor extends AudioWorkletProcessor {
     if (at === target || (at === before && at < target) || at < 0) {
       m._nw_next_commit();
       this.next = null;
+      this.savedFrame = -1; // the edited song took over; its state was never saved
       this.voices = Math.min(m._nw_voice_count(), MAX_VOICES);
       this.appliedMask = -1;
       this.port.postMessage({ type: 'swapDone', ms: Date.now() - next.t0 });
@@ -377,6 +388,17 @@ class NuadeProcessor extends AudioWorkletProcessor {
     else if (at <= before) { m._nw_next_close(); this.loop = null; } // the song ends before the loop start
   }
 
+  /** Save the playing song's own state where it stands; when that is the loop start, the loop is ready with no copy. */
+  saveSong() {
+    const m = this.module, L = this.loop;
+    this.savedFrame = m._nw_song_save() ? m._nw_position() : -1;
+    if (L && !this.next && this.savedFrame === L.startFrame) {
+      m._nw_next_close(); // a loop copy still rendering towards the start is not needed
+      L.opened = false;
+      L.ready = true;
+    }
+  }
+
   /** The playing song jumps to startFrame: the loop copy is committed, or its state saved at the loop start is put
    *  back. Without a saved state a fresh copy is prepared for the next pass. */
   commitLoop() {
@@ -385,6 +407,7 @@ class NuadeProcessor extends AudioWorkletProcessor {
     this.voices = Math.min(m._nw_voice_count(), MAX_VOICES);
     this.appliedMask = -1;
     this.songEndSent = false;
+    this.savedFrame = r === 2 ? this.loop.startFrame : -1;
     if (r !== 2) this.loop.opened = this.loop.ready = false;
   }
 
@@ -603,9 +626,15 @@ class NuadeProcessor extends AudioWorkletProcessor {
     let rendered;
     const L = this.loop;
     const pos = L && L.ready && !this.next ? m._nw_position() : -1;
+    const cross = L && !L.ready && !this.next ? m._nw_position() : -1;
     if (pos >= 0 && (pos < L.startFrame || pos >= L.endFrame)) {
       this.commitLoop(); // outside the range (Play Pattern while the song plays elsewhere): jump in now
       rendered = m._nw_render(this.outPtr, this.voicePtr, n, QUANTUM);
+    } else if (cross >= 0 && cross <= L.startFrame && cross + n > L.startFrame) {
+      // The playing song reaches the loop start inside this quantum: save its state there (the first pass's wrap).
+      const a = cross < L.startFrame ? m._nw_render(this.outPtr, this.voicePtr, L.startFrame - cross, QUANTUM) : 0;
+      if (cross + a === L.startFrame) this.saveSong();
+      rendered = a + m._nw_render(this.outPtr + a * 8, this.voicePtr + a * 4, n - a, QUANTUM);
     } else if (pos >= 0 && pos + n > L.endFrame) {
       // The loop end falls inside this quantum: render up to it, hand over, render the rest from the loop start.
       const k = L.endFrame - pos;

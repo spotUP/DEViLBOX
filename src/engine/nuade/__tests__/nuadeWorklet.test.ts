@@ -177,17 +177,25 @@ describe('NE-2 Nuade.worklet.js', () => {
     await rig.send({ type: 'stop' });
   }, 60000);
 
-  it('a loop shorter than its render-from-start time wraps on time on every pass (the loop start state is put back)', async () => {
-    // 0.5 s at 10 min: re-rendering 600 s from the song start takes 300 quanta at the 2 ms deadline pace, longer than
-    // the 187 quanta of one pass. Only the state saved at the loop start makes the second and third wraps on time.
+  // 0.5 s at 10 min: re-rendering 600 s from the song start takes 300 quanta at the 2 ms deadline pace, longer than
+  // the 187 quanta of one pass. Only the playing song's own state saved at the loop start makes every wrap on time,
+  // the first one included: Play Pattern seeks to the loop start and the range arrives after the host's search.
+  it.each([
+    ['seek to the loop start, range after 40 quanta (Play Pattern)', 0, 40],
+    ['range first, the song crosses the loop start', 0.1 * 48000, 0],
+  ])('a loop shorter than its render-from-start time wraps on time on every pass: %s', async (_name, lead, rangeAfter) => {
     const startFrame = 600 * 48000, endFrame = startFrame + 24000;
     await load(rig);
-    await rig.send({ type: 'seek', frame: startFrame - 3 * 48000 }); // time for the first pass's copy to arrive
-    await rig.send({ type: 'setLoopFrames', loop: { startFrame, endFrame } });
+    await rig.send({ type: 'seek', frame: startFrame - lead });
+    if (!rangeAfter) await rig.send({ type: 'setLoopFrames', loop: { startFrame, endFrame } });
     await rig.send({ type: 'play' });
     rig.posted.length = 0;
     const clock = vi.spyOn(performance, 'now').mockReturnValue(0); // the nominal render rate, whatever this machine does
-    try { run(rig, 1125 + 4 * 188); } finally { clock.mockRestore(); }
+    try {
+      run(rig, rangeAfter);
+      if (rangeAfter) await rig.send({ type: 'setLoopFrames', loop: { startFrame, endFrame } });
+      run(rig, 4 * 188);
+    } finally { clock.mockRestore(); }
     const pos = rig.posted.filter((m) => m.type === 'position') as (WorkletMsg & { frame: number })[];
     const wraps = pos.flatMap((p, i) => (i > 0 && p.frame < pos[i - 1]!.frame ? [i] : []));
     expect(wraps.length).toBeGreaterThanOrEqual(3);

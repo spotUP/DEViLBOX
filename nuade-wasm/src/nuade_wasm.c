@@ -65,6 +65,8 @@ static void arena_leave(int *prev) { nw_arena_use(*prev); }
 #define nuade_sample_count(s) NW_IN(s, (nuade_sample_count)(s))
 #define nuade_sample_get(s, ...) NW_IN(s, (nuade_sample_get)(s, __VA_ARGS__))
 static int s_open_arena = -1; /* the arena nw_loop_open opens its song in, -1 the normal heap */
+/* room for the module's own copies of its data plus the player's tables and buffers */
+static size_t loop_arena_cap(int len) { return (size_t)8 * 1024 * 1024 + (size_t)4 * (size_t)(len > 0 ? len : 0); }
 #include "nuade/players/medley.h"
 #include "nuade/players/seanconran.h"
 #include "nuade/players/bendaglishsid.h"
@@ -231,7 +233,11 @@ static void adopt_info(void) {
 EMSCRIPTEN_KEEPALIVE int nw_open(const uint8_t *data, int len, const char *name, const char *playerId) {
   nw_close();
   s_repeat = -1; /* a new song starts on nuade's default repeat count */
+  /* The playing song lives in arena 0, so its own state can be saved at a loop start (nw_song_save); without room it
+   * opens on the normal heap and the loop copy renders from the song start instead. */
+  s_open_arena = nw_arena_reset(0, loop_arena_cap(len)) ? 0 : -1;
   const int r = open_into(&s_song, data, len, name, playerId);
+  s_open_arena = -1;
   if (r == 0) adopt_info();
   return r;
 }
@@ -295,9 +301,7 @@ EMSCRIPTEN_KEEPALIVE int nw_loop_open(const uint8_t *data, int len, const char *
   nw_next_close();
   const int a = (s_song && s_arena_song[0] == s_song) ? 1 : 0;
   if (s_arena_song[a]) nuade_close(s_arena_song[a]); /* cannot happen: an arena song is either s_song or s_next */
-  /* room for the module's own copies of its data plus the player's tables and buffers */
-  const size_t cap = (size_t)8 * 1024 * 1024 + (size_t)4 * (size_t)(len > 0 ? len : 0);
-  if (!nw_arena_reset(a, cap)) return nw_next_open(data, len, name, playerId, subsong);
+  if (!nw_arena_reset(a, loop_arena_cap(len))) return nw_next_open(data, len, name, playerId, subsong);
   s_open_arena = a;
   const int r = nw_next_open(data, len, name, playerId, subsong);
   s_open_arena = -1;
@@ -311,17 +315,26 @@ EMSCRIPTEN_KEEPALIVE int nw_loop_save(void) {
   return 0;
 }
 
+/* Save the playing song's own state as it stands (the host calls it when the song stands at the loop start, so the
+ * first pass needs no loop copy). 1 saved, 0 not (the song is on the normal heap, or its arena ran full). */
+EMSCRIPTEN_KEEPALIVE int nw_song_save(void) {
+  for (int k = 0; k < 2; k++) if (s_song && s_arena_song[k] == s_song) return nw_arena_save(k);
+  return 0;
+}
+
 /* The loop end: 2 the playing song now stands at the loop start again (the saved loop copy was committed or put
- * back in place), 1 the loop copy was committed without a saved state, 0 nothing to wrap to. */
+ * back in place), 1 the loop copy was committed without a saved state, 0 nothing to wrap to. An open loop copy wins
+ * over a state the playing song saved earlier (that one may stand at another frame). */
 EMSCRIPTEN_KEEPALIVE int nw_loop_wrap(void) {
   for (int k = 0; k < 2; k++) {
-    if (!s_arena_song[k]) continue;
-    if (s_arena_song[k] == s_next) {
+    if (s_next && s_arena_song[k] == s_next) {
       const int saved = nw_arena_saved(k);
       nw_next_commit();
       return saved ? 2 : 1;
     }
-    if (s_arena_song[k] == s_song && nw_arena_restore(k)) {
+  }
+  for (int k = 0; k < 2; k++) {
+    if (s_song && s_arena_song[k] == s_song && nw_arena_restore(k)) {
       /* settings changed since the save are the glue's, apply them again */
       nuade_set_stereo_separation(s_song, s_separation);
       if (s_repeat >= 0) nuade_set_repeat_count(s_song, (uint32_t)s_repeat);
