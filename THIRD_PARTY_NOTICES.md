@@ -226,6 +226,7 @@ All third-party components are compatible with GPL-3.0-or-later.
   - Jochen Hippel COSO
   - Maniacs of Noise
   - Mark II
+  - Maximum Effect
   - MCMD
   - Medley
   - Mike Davies
