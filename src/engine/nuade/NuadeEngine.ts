@@ -58,6 +58,7 @@ export class NuadeEngine extends WASMChannelOutputsEngine implements SubsongPlay
   /** The voices the audio node is declared for (outputs 1 + 4 + voices): the loaded song's, NUADE_NODE_VOICES before one. */
   private _nodeVoices = NUADE_NODE_VOICES;
   private _muteMask: number | null = null;
+  private _rate = 1;
   private _editPort: NuadeEditPort | null = null;
   private _lastSwapMs: number | null = null;
   private readonly swapCallbacks = new Set<(ms: number) => void>();
@@ -128,6 +129,7 @@ export class NuadeEngine extends WASMChannelOutputsEngine implements SubsongPlay
     }
     await this._initPromise;
     if (this._muteMask !== null) this.post({ type: 'setMuteMask', mask: this._muteMask });
+    if (this._rate !== 1) this.post({ type: 'setRate', rate: this._rate });
   }
 
   private post(msg: NuadeIn, transfer?: Transferable[]): void {
@@ -253,6 +255,15 @@ export class NuadeEngine extends WASMChannelOutputsEngine implements SubsongPlay
 
   /** The app's stereo separation setting reaches the nuade mixer itself (nw_set_separation), not worklets/channel-outputs.js narrowStereo. */
   protected override supportsStereoSeparation(): boolean { return true; }
+
+  /**
+   * Varispeed, 1 = normal: tempo and pitch move together (NativeEngineDescriptor.tempoPitch.setRate, which the tracker
+   * scratch and the pitch slider drive). Clamped to libopenmpt's range, (0, 4]; anything not finite plays at 1.
+   */
+  setRate(factor: number): void {
+    this._rate = Number.isFinite(factor) ? Math.min(4, Math.max(0.001, factor)) : 1;
+    this.post({ type: 'setRate', rate: this._rate });
+  }
 
   /** DEViLBOX stereo separation 0-100 (%): 100 = full Amiga L/R, 0 = mono. The worklet scales it to nuade's 0..1. */
   override setStereoSeparation(percent: number): void { this.post({ type: 'setStereoSeparation', value: percent }); }

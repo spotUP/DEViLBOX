@@ -608,6 +608,10 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
     onStarted: (instance, song) => (instance as unknown as import('@/engine/nuade/NuadeEngine').NuadeEngine).setGrid(song as never),
     startAt: (instance, frame) => (instance as unknown as import('@/engine/nuade/NuadeEngine').NuadeEngine).seekForStart(frame),
     setPatternLoop: (instance, range, song) => (instance as unknown as import('@/engine/nuade/NuadeEngine').NuadeEngine).setPatternLoop(range, song),
+    // Varispeed in the worklet (song frames resampled to the output), so the tracker scratch and the slider reach it.
+    tempoPitch: {
+      setRate: (instance, f) => (instance as unknown as import('@/engine/nuade/NuadeEngine').NuadeEngine).setRate(f),
+    },
   },
   {
     // MusicMaker V8 (.sdata + .ip, Amiga): a worklet replayer built from the

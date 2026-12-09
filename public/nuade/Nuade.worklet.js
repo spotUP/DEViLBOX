@@ -13,6 +13,9 @@
 
 const MAX_VOICES = 64;
 const QUANTUM = 128;
+// Varispeed (setRate): the fastest rate, and the song frames one quantum reads at it (plus the 2 held frames).
+const VS_MAX_RATE = 4;
+const VS_SRC_MAX = QUANTUM * VS_MAX_RATE + 3;
 const SNAPSHOT_WORDS = 10 + 32 * 5;
 // How long the keyboard voice keeps rendering after key up: the envelope release of a Medley instrument runs out well
 // inside it.
@@ -70,6 +73,8 @@ class NuadeProcessor extends AudioWorkletProcessor {
     this.clipPeaks = [];
     this.clipQuanta = 0;
     // The keyboard voice (nw_key_*): the module it plays, whether it is open, and the frames it still renders.
+    this.rate = 1;   // varispeed, song frames per output frame (setRate)
+    this.vs = null;  // its resampler state while the rate is not 1 (renderVarispeed)
     this.key = null;
     this.keyOpen = false;
     this.keyFrames = 0;
@@ -87,6 +92,7 @@ class NuadeProcessor extends AudioWorkletProcessor {
         await this.initModule(data.wasmBinary, data.jsCode, data.sampleRate);
         break;
       case 'loadModule':
+        this.dropHeld();
         if (this.clip) this.clip.drop();
         this.load(data);
         break;
@@ -103,6 +109,7 @@ class NuadeProcessor extends AudioWorkletProcessor {
         this.playing = false;
         break;
       case 'stop':
+        this.dropHeld();
         this.playing = false;
         // Rewind: the next play starts the subsong from its beginning.
         if (this.module && this.loaded) this.module._nw_start(this.subsong);
@@ -127,6 +134,7 @@ class NuadeProcessor extends AudioWorkletProcessor {
         break;
       }
       case 'seek':
+        this.dropHeld();
         if (this.module && this.loaded) {
           const frame = Math.max(0, Math.floor(Number(data.frame) || 0));
           // Play Pattern from a row past the loop start: save the state at the loop start on the way (the seek renders
@@ -145,6 +153,11 @@ class NuadeProcessor extends AudioWorkletProcessor {
       case 'setStereoSeparation':
         if (this.module) this.module._nw_set_separation(Math.max(0, Math.min(1, Number(data.value) / 100)));
         break;
+      case 'setRate': {
+        const r = Number(data.rate);
+        this.rate = Number.isFinite(r) ? Math.min(VS_MAX_RATE, Math.max(0.001, r)) : 1;
+        break;
+      }
       case 'requestState':
         this.readState(data.offset | 0, data.len | 0);
         break;
@@ -608,26 +621,12 @@ class NuadeProcessor extends AudioWorkletProcessor {
     if (!this.clip.active && this._stream) { this._stream.flush(); this._stream.discontinue(); }
   }
 
-  process(inputs, outputs) {
-    if (!this.playing && this.clip && this.clip.active) {
-      const out = outputs[0];
-      if (out && out.length >= 2) this.processClip(out, outputs);
-      if (this.module && this.loaded) this.stepNext();
-      if (this.initialized) this.mixKey(out);
-      return true;
-    }
-    if (!this.initialized || !this.module) return true;
-    if (!this.loaded || !this.playing) { this.mixKey(outputs[0]); if (this.loaded) this.stepNext(); return true; }
-    const output = outputs[0];
-    if (!output || output.length < 2) return true;
+  /**
+   * Renders up to n (<= QUANTUM) song frames into outPtr / voicePtr, with the Play Pattern loop's save and wrap (song
+   * frames: a varispeed reads the song through this). Returns the frames rendered.
+   */
+  renderSong(n, mask) {
     const m = this.module;
-    const n = Math.min(output[0].length, QUANTUM);
-    this.updateBufferViews();
-    if (!this.outBuf) return true;
-    const o = this._outs;
-    // A voice in an isolation slot leaves the main mix like a muted one.
-    const mask = (o && o.isolatedMask ? this.userMask & ~o.isolatedMask : this.userMask) >>> 0;
-    if (mask !== this.appliedMask) { m._nw_set_mute_mask(mask | 0); this.appliedMask = mask; }
     let rendered;
     const L = this.loop;
     const pos = L && L.ready && !this.next ? m._nw_position() : -1;
@@ -650,10 +649,84 @@ class NuadeProcessor extends AudioWorkletProcessor {
     } else {
       rendered = m._nw_render(this.outPtr, this.voicePtr, n, QUANTUM);
     }
-    const voices = this.voiceBufs.slice(0, this.voices).map((b) => b.subarray(0, rendered));
+    return rendered;
+  }
+
+  /** A jump (seek, stop, load): the frames the varispeed held belong to the old place. */
+  dropHeld() {
+    if (this.vs) { this.vs.held = 0; this.vs.frac = 0; }
+  }
+
+  /**
+   * Varispeed (setRate): n output frames from n * rate song frames, linear interpolation. `vs.held` frames rendered
+   * past the read point (at most 2) carry to the next quantum with the fractional position `vs.frac`.
+   */
+  renderVarispeed(n, mask) {
+    const rate = this.rate;
+    const V = this.voices;
+    const vs = this.vs ||= {
+      frac: 0, held: 0,
+      src: new Float32Array(VS_SRC_MAX * 2), srcV: Array.from({ length: MAX_VOICES }, () => new Float32Array(VS_SRC_MAX)),
+      out: new Float32Array(QUANTUM * 2), outV: Array.from({ length: MAX_VOICES }, () => new Float32Array(QUANTUM)),
+    };
+    const end = vs.frac + n * rate;
+    const need = Math.max(Math.floor(vs.frac + (n - 1) * rate) + 1, Math.floor(end)) + 1;
+    let avail = vs.held;
+    while (avail < need) {
+      const got = this.renderSong(Math.min(QUANTUM, need - avail), mask);
+      if (got <= 0) break;
+      vs.src.set(this.outBuf.subarray(0, got * 2), avail * 2);
+      for (let v = 0; v < V; v++) vs.srcV[v].set(this.voiceBufs[v].subarray(0, got), avail);
+      avail += got;
+    }
+    let outN = 0;
+    for (; outN < n; outN++) {
+      const t = vs.frac + outN * rate;
+      const j = Math.floor(t);
+      if (j >= avail) break;
+      const k = j + 1 < avail ? j + 1 : j;
+      const f = t - j;
+      vs.out[outN * 2] = vs.src[j * 2] + (vs.src[k * 2] - vs.src[j * 2]) * f;
+      vs.out[outN * 2 + 1] = vs.src[j * 2 + 1] + (vs.src[k * 2 + 1] - vs.src[j * 2 + 1]) * f;
+      for (let v = 0; v < V; v++) { const b = vs.srcV[v]; vs.outV[v][outN] = b[j] + (b[k] - b[j]) * f; }
+    }
+    const adv = Math.min(Math.floor(end), avail);
+    vs.held = avail - adv;
+    vs.frac = end - Math.floor(end);
+    vs.src.copyWithin(0, adv * 2, avail * 2);
+    for (let v = 0; v < V; v++) vs.srcV[v].copyWithin(0, adv, avail);
+    return outN;
+  }
+
+  process(inputs, outputs) {
+    if (!this.playing && this.clip && this.clip.active) {
+      const out = outputs[0];
+      if (out && out.length >= 2) this.processClip(out, outputs);
+      if (this.module && this.loaded) this.stepNext();
+      if (this.initialized) this.mixKey(out);
+      return true;
+    }
+    if (!this.initialized || !this.module) return true;
+    if (!this.loaded || !this.playing) { this.mixKey(outputs[0]); if (this.loaded) this.stepNext(); return true; }
+    const output = outputs[0];
+    if (!output || output.length < 2) return true;
+    const m = this.module;
+    const n = Math.min(output[0].length, QUANTUM);
+    this.updateBufferViews();
+    if (!this.outBuf) return true;
+    const o = this._outs;
+    // A voice in an isolation slot leaves the main mix like a muted one.
+    const mask = (o && o.isolatedMask ? this.userMask & ~o.isolatedMask : this.userMask) >>> 0;
+    if (mask !== this.appliedMask) { m._nw_set_mute_mask(mask | 0); this.appliedMask = mask; }
+    // Varispeed until the rate is back at exactly 1; then the song renders straight to the output again (the frames
+    // the resampler held, at most 2, are dropped).
+    if (this.rate === 1) this.vs = null;
+    const rendered = this.rate !== 1 ? this.renderVarispeed(n, mask) : this.renderSong(n, mask);
+    const stereo = this.vs ? this.vs.out : this.outBuf;
+    const voices = (this.vs ? this.vs.outV : this.voiceBufs).slice(0, this.voices).map((b) => b.subarray(0, rendered));
     m._nw_pans(this.panPtr, this.voices);
     const pans = new Float32Array(m.HEAPU8.buffer, this.panPtr, Math.max(1, this.voices));
-    this.emit(output, outputs, this.outBuf, voices, pans, n, rendered);
+    this.emit(output, outputs, stereo, voices, pans, n, rendered);
     this.mixKey(output);
     if (rendered > 0) this.postPosition();
     if ((++this.quanta % VU_EVERY) === 0) this.postVu();

@@ -39,6 +39,8 @@ export type NuadeIn =
   | { type: 'playRowClip'; clip: RowClip }
   /** The app setting, 0-100 (%); the worklet hands it to nw_set_separation as 0..1. */
   | { type: 'setStereoSeparation'; value: number }
+  /** Varispeed (tape transport): song frames per output frame, 0.001..4 (the tracker scratch, the pitch slider). */
+  | { type: 'setRate'; rate: number }
   /** Read bytes of the player's typed state (answered with `state`). */
   | { type: 'requestState'; offset: number; len: number }
   /** Edit slot: forwarded to nw_cell_write / nw_instrument_write, which answer -ENOSYS until upstream publishes a write API. */
@@ -85,7 +87,7 @@ export type NuadeOut =
 /** Every message type the worklet handles itself (the isolation / dub kinds go through channel-outputs.js). */
 export const NUADE_IN_MESSAGES = [
   'init', 'loadModule', 'play', 'stop', 'pause', 'setSubsong', 'setMuteMask',
-  'swapModule', 'seek', 'setLoopFrames', 'playRowClip', 'setStereoSeparation', 'requestState', 'cellWrite', 'instrumentWrite',
+  'swapModule', 'seek', 'setLoopFrames', 'playRowClip', 'setStereoSeparation', 'setRate', 'requestState', 'cellWrite', 'instrumentWrite',
   'keyLoad', 'keyOn', 'keyOff',
 ] as const satisfies readonly NuadeIn['type'][];
 
