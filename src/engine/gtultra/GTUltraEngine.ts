@@ -8,6 +8,7 @@
 import { preprocessEmscriptenJS } from '../mame/mame-wasm-loader';
 import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
+import type { GTUltraConfig } from '@/types/instrument/exotic';
 
 // Cache fetched WASM+JS across instances
 let modulePromise: Promise<{ wasmBinary: ArrayBuffer; jsCode: string }> | null = null;
@@ -410,6 +411,17 @@ export class GTUltraEngine {
 
   setInstrumentName(instrument: number, name: string): void {
     this.post({ type: 'setInstrumentName', instrument, name });
+  }
+
+  /** Write one instrument's parameters into the engine (index 1-63). */
+  pushInstrument(index: number, config: GTUltraConfig): void {
+    this.setInstrumentAD(index, config.ad);
+    this.setInstrumentSR(index, config.sr);
+    this.setInstrumentFirstwave(index, config.firstwave);
+    this.setInstrumentTablePtr(index, 0, config.wavePtr);   // wave
+    this.setInstrumentTablePtr(index, 1, config.pulsePtr);  // pulse
+    this.setInstrumentTablePtr(index, 2, config.filterPtr); // filter
+    this.setInstrumentTablePtr(index, 3, config.speedPtr);  // speed
   }
 
   setInstrumentAD(instrument: number, value: number): void {

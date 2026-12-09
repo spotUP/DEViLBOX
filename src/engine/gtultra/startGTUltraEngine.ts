@@ -14,7 +14,6 @@ import * as Tone from 'tone';
 import { useGTUltraStore } from '@/stores/useGTUltraStore';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { useProjectStore } from '@/stores/useProjectStore';
-import type { GTUltraConfig } from '@/types/instrument/exotic';
 import { GTUltraEngine } from './GTUltraEngine';
 import { getGTUltraASIDBridge } from './GTUltraASIDBridge';
 import { getSIDHardwareManager } from '@/lib/sid/SIDHardwareManager';
@@ -32,17 +31,6 @@ function populateInstrumentStore(): void {
       useInstrumentStore.getState().loadInstruments(instruments);
     }
   }, 500);
-}
-
-/** Write one instrument's parameters into the engine (index 1-63). */
-export function pushGTUltraInstrument(engine: GTUltraEngine, index: number, config: GTUltraConfig): void {
-  engine.setInstrumentAD(index, config.ad);
-  engine.setInstrumentSR(index, config.sr);
-  engine.setInstrumentFirstwave(index, config.firstwave);
-  engine.setInstrumentTablePtr(index, 0, config.wavePtr);   // wave
-  engine.setInstrumentTablePtr(index, 1, config.pulsePtr);  // pulse
-  engine.setInstrumentTablePtr(index, 2, config.filterPtr); // filter
-  engine.setInstrumentTablePtr(index, 3, config.speedPtr);  // speed
 }
 
 let starting: Promise<GTUltraEngine | null> | null = null;
@@ -96,7 +84,7 @@ async function setup(): Promise<GTUltraEngine | null> {
       // The user's GT Ultra instruments go in first, so the read-back below returns them
       for (const inst of useInstrumentStore.getState().instruments) {
         if (inst.synthType === 'GTUltraSynth' && inst.gtUltra && inst.id >= 1 && inst.id <= 63) {
-          pushGTUltraInstrument(gtEngine!, inst.id, inst.gtUltra);
+          gtEngine!.pushInstrument(inst.id, inst.gtUltra);
         }
       }
       store.refreshAllInstruments();

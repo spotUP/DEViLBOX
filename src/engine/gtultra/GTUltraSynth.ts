@@ -2,7 +2,9 @@ import { useGTUltraStore } from '../../stores/useGTUltraStore';
 import type { GTUltraConfig } from '../../types/instrument/exotic';
 import type { DevilboxSynth } from '../../types/synth';
 import * as Tone from 'tone';
-import { startGTUltraEngine, pushGTUltraInstrument } from './startGTUltraEngine';
+
+// startGTUltraEngine reads the instrument store: loaded on demand so this synth (reached from InstrumentFactory) stays out of the store import cycle.
+const startGTUltraEngine = () => import('./startGTUltraEngine').then((m) => m.startGTUltraEngine());
 
 const GT_NOTE_NAMES = ['C-', 'C#', 'D-', 'D#', 'E-', 'F-', 'F#', 'G-', 'G#', 'A-', 'A#', 'B-'];
 
@@ -59,7 +61,7 @@ export class GTUltraSynth implements DevilboxSynth {
     const engine = useGTUltraStore.getState().engine;
     // No engine yet: bring-up pushes every GT Ultra instrument from the store
     if (!engine) { void startGTUltraEngine(); return; }
-    pushGTUltraInstrument(engine, this._instrumentIndex, config);
+    engine.pushInstrument(this._instrumentIndex, config);
   }
 
   triggerAttack(note: string | number, time?: number, velocity?: number): void {
