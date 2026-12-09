@@ -34,7 +34,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { useChannelButtonLabels } from '@/hooks/dub/useChannelButtonLabels';
 import { useChannelIsolation } from '@hooks/useChannelIsolation';
-import { requestChannelRouting, usePendingChannelRouting } from '@/lib/masterFx/quantizedChannelRouting';
+import { requestChannelRouting, toggleChannelTarget, usePendingChannelRouting } from '@/lib/masterFx/quantizedChannelRouting';
 import { MasterFxQuantizeSwitch } from './MasterFxQuantizeSwitch';
 import { MASTER_FX_PRESETS, type MasterFxPreset } from '@constants/fxPresets';
 import { useClickOutside } from '@hooks/useClickOutside';
@@ -712,14 +712,7 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
                 key={i}
                 onClick={(e) => {
                   e.stopPropagation();
-                  const current = new Set(sel ?? []);
-                  if (current.has(i)) {
-                    current.delete(i);
-                    onChannelSelect(current.size > 0 ? Array.from(current).sort((a, b) => a - b) : undefined);
-                  } else {
-                    current.add(i);
-                    onChannelSelect(Array.from(current).sort((a, b) => a - b));
-                  }
+                  onChannelSelect(toggleChannelTarget(sel, i, numChannels));
                 }}
                 disabled={!isolationSupported}
                 className="h-5 px-1.5 whitespace-nowrap text-[9px] rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed"

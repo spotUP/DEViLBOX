@@ -25,7 +25,7 @@ import { useAudioStore } from '@stores/useAudioStore';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { useChannelButtonLabels } from '@/hooks/dub/useChannelButtonLabels';
 import { useChannelIsolation } from '@hooks/useChannelIsolation';
-import { requestChannelRouting, usePendingChannelRouting } from '@/lib/masterFx/quantizedChannelRouting';
+import { requestChannelRouting, toggleChannelTarget, usePendingChannelRouting } from '@/lib/masterFx/quantizedChannelRouting';
 import { MasterFxQuantizeSwitch } from './MasterFxQuantizeSwitch';
 import { Settings, Volume2, X, ChevronDown, Save } from 'lucide-react';
 import { MASTER_FX_PRESETS, type MasterFxPreset } from '@constants/fxPresets';
@@ -67,14 +67,7 @@ function SortableVisualEffect({ effect, onToggle, onBassLockToggle, onRemove, on
   const hasSelection = Array.isArray(selected);
 
   const toggleChannel = (ch: number) => {
-    const current = new Set(selected ?? []);
-    if (current.has(ch)) {
-      current.delete(ch);
-      onChannelSelect(current.size > 0 ? Array.from(current).sort((a, b) => a - b) : undefined);
-    } else {
-      current.add(ch);
-      onChannelSelect(Array.from(current).sort((a, b) => a - b));
-    }
+    onChannelSelect(toggleChannelTarget(selected, ch, numChannels));
   };
 
   const selectAll = () => {
