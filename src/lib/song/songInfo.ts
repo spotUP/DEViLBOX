@@ -30,6 +30,8 @@ export const SONG_INFO_FIELDS: SongInfoFieldSpec[] = [
   { key: 'contact', label: 'Contact' },
   { key: 'platform', label: 'Original Platform', placeholder: 'Amiga 500' },
   { key: 'bpm', label: 'BPM' },
+  { key: 'duration', label: 'Duration', placeholder: '3:45' },
+  { key: 'sourceFormat', label: 'Original Format', placeholder: 'ProTracker MOD' },
   { key: 'musicalKey', label: 'Key', placeholder: 'Am' },
   { key: 'language', label: 'Language', placeholder: 'eng' },
   { key: 'lyrics', label: 'Lyrics', multiline: true },

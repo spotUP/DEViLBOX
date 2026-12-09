@@ -168,6 +168,8 @@ export function createMcpServer({ callBrowser = relayCallBrowser }: { callBrowse
       platform: z.string().optional().describe('Song detail "platform"; empty string clears it'),
       trackNumber: z.string().optional().describe('Song detail "trackNumber"; empty string clears it'),
       bpm: z.string().optional().describe('Song detail "bpm"; empty string clears it'),
+      duration: z.string().optional().describe('Song detail "duration" (m:ss); empty string clears it'),
+      sourceFormat: z.string().optional().describe('Song detail "sourceFormat" (original tracker/format); empty string clears it'),
       musicalKey: z.string().optional().describe('Song detail "musicalKey"; empty string clears it'),
       language: z.string().optional().describe('Song detail "language"; empty string clears it'),
       removeCover: z.boolean().optional().describe('true removes the cover image'),

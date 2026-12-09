@@ -12,6 +12,7 @@ import { Button } from '@components/ui/Button';
 import { notify } from '@stores/useNotificationStore';
 import { useProjectStore } from '@stores/useProjectStore';
 import { SONG_INFO_FIELDS, coverFromFile } from '@/lib/song/songInfo';
+import { liveMetadataWithAutoDetails } from '@/lib/song/songAutoInfo';
 import type { SongInfo } from '@typedefs/project';
 
 const INPUT = 'w-full bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs px-1.5 py-1 focus:outline-none focus:ring-1 focus:ring-accent-primary';
@@ -23,11 +24,13 @@ export interface SongMetadataModalProps {
 }
 
 export const SongMetadataModal: React.FC<SongMetadataModalProps> = ({ isOpen, onClose }) => {
-  const metadata = useProjectStore((s) => s.metadata);
-  const [name, setName] = useState(metadata.name);
-  const [author, setAuthor] = useState(metadata.author);
-  const [description, setDescription] = useState(metadata.description);
-  const [info, setInfo] = useState<SongInfo>(() => ({ ...metadata.info }));
+  // Empty fields open filled from the song (BPM, duration, format, SongDB, header author, sample-name message);
+  // whatever the owner saved stays as saved.
+  const [initial] = useState(liveMetadataWithAutoDetails);
+  const [name, setName] = useState(initial.name);
+  const [author, setAuthor] = useState(initial.author);
+  const [description, setDescription] = useState(initial.description);
+  const [info, setInfo] = useState<SongInfo>(() => ({ ...initial.info }));
   const fileRef = useRef<HTMLInputElement>(null);
 
   const setField = (key: keyof SongInfo, value: string) =>

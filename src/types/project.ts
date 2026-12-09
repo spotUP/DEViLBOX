@@ -51,6 +51,10 @@ export interface SongInfo {
   platform?: string;
   trackNumber?: string;
   bpm?: string;
+  /** Play time, m:ss. */
+  duration?: string;
+  /** The tracker / module format the song was made in, e.g. MOD, XM, SID. */
+  sourceFormat?: string;
   musicalKey?: string;
   /** ISO 639-2 code, e.g. 'eng', 'swe'. */
   language?: string;

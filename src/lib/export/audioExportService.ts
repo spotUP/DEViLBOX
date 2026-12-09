@@ -29,7 +29,7 @@ import {
   renderUADEToWav,
 } from './audioExport';
 import { tagAudioBlob } from './audioTags';
-import { useProjectStore } from '@stores/useProjectStore';
+import { liveMetadataWithAutoDetails } from '@/lib/song/songAutoInfo';
 
 export type { AudioFormat, StemResult };
 
@@ -139,7 +139,7 @@ export async function exportAudio(options: ExportAudioOptions = {}): Promise<Exp
   if (src) {
     options.onProgress?.(0);
     const raw = await renderUADEToWav(src.bytes, src.filename, src.subsong, options.onProgress);
-    const blob = await tagAudioBlob(raw, 'wav', useProjectStore.getState().metadata);
+    const blob = await tagAudioBlob(raw, 'wav', liveMetadataWithAutoDetails());
     maybeDownload(blob, options.filename, 'wav');
     return {
       method: 'uade-raw', scope, format: 'wav', mimeType: AUDIO_MIME.wav, blob,
@@ -154,7 +154,7 @@ export async function exportAudio(options: ExportAudioOptions = {}): Promise<Exp
     unmuteAll: options.unmuteAll ?? true,
     onProgress: options.onProgress,
   });
-  const blob = await tagAudioBlob(await encodeAudioBuffer(buffer, format, kbps), format, useProjectStore.getState().metadata);
+  const blob = await tagAudioBlob(await encodeAudioBuffer(buffer, format, kbps), format, liveMetadataWithAutoDetails());
   maybeDownload(blob, options.filename, format);
   return {
     method: 'live-capture', scope, format, mimeType: AUDIO_MIME[format], blob,

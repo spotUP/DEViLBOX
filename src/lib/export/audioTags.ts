@@ -56,6 +56,13 @@ function base64Bytes(b64: string): Uint8Array {
   return Uint8Array.from(bin, (c) => c.charCodeAt(0));
 }
 
+/** "m:ss" or "h:mm:ss" as milliseconds (ID3 TLEN), or undefined when it does not parse. */
+export function durationMs(d: string | undefined): string | undefined {
+  const parts = d?.trim().split(':') ?? [];
+  if (parts.length < 2 || parts.some((x) => !/^\d+(\.\d+)?$/.test(x))) return undefined;
+  return String(Math.round(parts.reduce((s, x) => s * 60 + Number(x), 0) * 1000));
+}
+
 /** The ID3v2.4 tag for the song, or an empty array when the song has nothing to tag. */
 export function buildId3v24(meta: Meta): Uint8Array {
   const i = meta.info ?? {};
@@ -72,6 +79,8 @@ export function buildId3v24(meta: Meta): Uint8Array {
   add('TPUB', i.label);
   add('TRCK', i.trackNumber);
   add('TBPM', i.bpm);
+  add('TLEN', durationMs(i.duration));
+  add('TMED', i.sourceFormat);
   add('TKEY', i.musicalKey);
   add('TLAN', i.language);
   const extra: Array<[string, string | undefined]> = [
@@ -136,7 +145,7 @@ export function vorbisFields(meta: Meta): [string, string][] {
     ['TITLE', meta.name], ['ARTIST', meta.author], ['ALBUM', i.album], ['ALBUMARTIST', i.albumArtist],
     ['DATE', i.releaseDate], ['GENRE', i.genre], ['COMPOSER', i.composer], ['ARRANGER', i.arranger],
     ['COPYRIGHT', i.copyright], ['LICENSE', i.license], ['ORGANIZATION', i.label], ['TRACKNUMBER', i.trackNumber],
-    ['BPM', i.bpm], ['KEY', i.musicalKey], ['LANGUAGE', i.language], ['COMMENT', meta.description],
+    ['BPM', i.bpm], ['SOURCEMEDIA', i.sourceFormat], ['KEY', i.musicalKey], ['LANGUAGE', i.language], ['COMMENT', meta.description],
     ['DESCRIPTION', meta.description], ['LYRICS', i.lyrics], ['CONTACT', i.contact], ['WEBSITE', i.website],
     ['GROUP', i.group], ['GREETINGS', i.greetings], ['PLATFORM', i.platform], ['TAGS', i.tags],
     ['ENCODER', 'DEViLBOX'],
