@@ -4,12 +4,14 @@
  * Uses an external audio source to trigger gain ducking on the main signal.
  * Classic use: route kick drum to sidechain to create "pumping" effect on bass.
  *
- * Architecture: sidechain → meter → fast polling → gain duck on main signal.
- * Uses 4ms polling interval + low smoothing for responsive dynamics.
+ * Architecture: sidechain → filter → AudioWorklet gain computer → duckGain.gain.
+ * The duck is computed per sample on the audio thread (sidechainCompressorWorklet.ts);
+ * a main-thread poll stalled and stepped the gain, heard as hard on/off cuts.
  */
 
 import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
+import { SIDECHAIN_COMPRESSOR_PROCESSOR, loadSidechainCompressor } from './sidechainCompressorWorklet';
 
 export interface SidechainCompressorOptions {
   threshold?: number;        // -60 to 0 dB
@@ -37,8 +39,9 @@ export class SidechainCompressor extends Tone.ToneAudioNode {
   private selfRouteGain: Tone.Gain;
   private sidechainGainNode: Tone.Gain;
   private scFilter: BiquadFilterNode;
-  private analyser: AnalyserNode;
-  private analyserBuffer: Float32Array;
+  private gainComputer: AudioWorkletNode | null = null;
+  private lastMinGain = 1;
+  private torndown = false;
 
   // Parameters
   private _threshold: number;
@@ -51,10 +54,6 @@ export class SidechainCompressor extends Tone.ToneAudioNode {
   private _scQ: number;
   private _scFilterType: BiquadFilterType;
   private _wet: number;
-
-  // Envelope state — start at -100 dB (silence) to avoid false ducking on first enable
-  private envelope = -100;
-  private pollTimer: ReturnType<typeof setInterval> | null = null;
 
   readonly input: Tone.Gain;
   readonly output: Tone.Gain;
@@ -88,9 +87,6 @@ export class SidechainCompressor extends Tone.ToneAudioNode {
     this.scFilter.type = this._scFilterType;
     this.scFilter.frequency.value = this._scFreq > 0 ? this._scFreq : 20000;
     this.scFilter.Q.value = this._scQ;
-    this.analyser = rawCtx.createAnalyser();
-    this.analyser.fftSize = 256;
-    this.analyserBuffer = new Float32Array(this.analyser.fftSize);
 
     // Wet path: input → duckGain → wetGain → output (all Tone.js connections)
     this.input.connect(this.duckGain);
@@ -101,11 +97,10 @@ export class SidechainCompressor extends Tone.ToneAudioNode {
     this.input.connect(this.dryGain);
     this.dryGain.connect(this.output);
 
-    // Sidechain detection: sidechainInput → gain → filter → analyser
+    // Sidechain detection: sidechainInput → gain → filter → gain computer
     const rawScGain = getNativeAudioNode(this.sidechainGainNode);
     this.sidechainInput.connect(this.sidechainGainNode);
     if (rawScGain) rawScGain.connect(this.scFilter);
-    this.scFilter.connect(this.analyser);
 
     // Self-route: main input feeds sidechain for self-detection mode.
     // Controlled by selfRouteGain — set to 0 when external source is wired.
@@ -113,8 +108,29 @@ export class SidechainCompressor extends Tone.ToneAudioNode {
     this.input.connect(this.selfRouteGain);
     this.selfRouteGain.connect(this.sidechainInput);
 
-    // Fast polling at 4ms (~250Hz) for responsive dynamics
-    this.pollTimer = setInterval(this.updateDucking, 4);
+    // Until the worklet is up the main path passes at unity (no ducking).
+    void loadSidechainCompressor(rawCtx).then(() => {
+      if (this.torndown) return;
+      const node = new AudioWorkletNode(rawCtx, SIDECHAIN_COMPRESSOR_PROCESSOR, {
+        numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1],
+      });
+      node.port.onmessage = (e: MessageEvent<number>) => { this.lastMinGain = e.data; };
+      this.gainComputer = node;
+      this.postParams();
+      this.scFilter.connect(node);
+      // The computer's output IS the gain: base value 0 + signal.
+      this.duckGain.gain.value = 0;
+      Tone.connect(node, this.duckGain.gain);
+    }).catch((err: unknown) => {
+      console.warn('[SidechainCompressor] gain computer failed to load, no ducking:', err);
+    });
+  }
+
+  private postParams(): void {
+    this.gainComputer?.port.postMessage({
+      threshold: this._threshold, ratio: this._ratio, attack: this._attack,
+      release: this._release, knee: this._knee,
+    });
   }
 
   getSidechainInput(): Tone.Gain {
@@ -126,71 +142,34 @@ export class SidechainCompressor extends Tone.ToneAudioNode {
     this.selfRouteGain.gain.value = enabled ? 1 : 0;
   }
 
-  private updateDucking = (): void => {
-    // Get peak level from analyser
-    this.analyser.getFloatTimeDomainData(this.analyserBuffer as Float32Array<ArrayBuffer>);
-    let peak = 0;
-    for (let i = 0; i < this.analyserBuffer.length; i++) {
-      const abs = Math.abs(this.analyserBuffer[i]);
-      if (abs > peak) peak = abs;
-    }
-
-    // Convert to dB
-    const peakDb = peak > 0.00001 ? 20 * Math.log10(peak) : -100;
-
-    // Envelope follower (attack/release in seconds, polling at ~250Hz)
-    const dt = 0.004; // 4ms polling interval
-    const attackCoeff = 1 - Math.exp(-dt / Math.max(this._attack, 0.0001));
-    const releaseCoeff = 1 - Math.exp(-dt / Math.max(this._release, 0.001));
-
-    if (peakDb > this.envelope) {
-      this.envelope += attackCoeff * (peakDb - this.envelope);
-    } else {
-      this.envelope += releaseCoeff * (peakDb - this.envelope);
-    }
-
-    // Compute gain reduction
-    let gainDb = 0;
-    const overDb = this.envelope - this._threshold;
-
-    if (overDb > 0) {
-      // Soft knee
-      if (this._knee > 0 && overDb < this._knee) {
-        const x = overDb / this._knee;
-        gainDb = -(overDb * x * (1 - 1 / this._ratio)) / 2;
-      } else {
-        gainDb = -(overDb * (1 - 1 / this._ratio));
-      }
-    }
-
-    // Apply gain — direct value set for immediate response
-    const gainLin = Math.pow(10, gainDb / 20);
-    this.duckGain.gain.value = gainLin;
-  };
-
   get threshold(): number { return this._threshold; }
   set threshold(value: number) {
     this._threshold = Math.max(-60, Math.min(0, value));
+    this.postParams();
   }
 
   get ratio(): number { return this._ratio; }
   set ratio(value: number) {
     this._ratio = Math.max(1, Math.min(20, value));
+    this.postParams();
   }
 
   get attack(): number { return this._attack; }
   set attack(value: number) {
     this._attack = Math.max(0.001, Math.min(0.5, value));
+    this.postParams();
   }
 
   get release(): number { return this._release; }
   set release(value: number) {
     this._release = Math.max(0.01, Math.min(1, value));
+    this.postParams();
   }
 
   get knee(): number { return this._knee; }
   set knee(value: number) {
     this._knee = Math.max(0, Math.min(40, value));
+    this.postParams();
   }
 
   get sidechainGain(): number { return this._sidechainGain; }
@@ -236,13 +215,14 @@ export class SidechainCompressor extends Tone.ToneAudioNode {
   }
 
   getReduction(): number {
-    return this.duckGain.gain.value < 1 ? 20 * Math.log10(this.duckGain.gain.value) : 0;
+    return this.lastMinGain < 1 ? 20 * Math.log10(this.lastMinGain) : 0;
   }
 
   dispose(): this {
-    if (this.pollTimer !== null) {
-      clearInterval(this.pollTimer);
-      this.pollTimer = null;
+    this.torndown = true;
+    if (this.gainComputer) {
+      this.gainComputer.port.onmessage = null;
+      try { this.gainComputer.disconnect(); } catch { /* */ }
     }
 
     this.duckGain.dispose();
@@ -252,7 +232,6 @@ export class SidechainCompressor extends Tone.ToneAudioNode {
     this.selfRouteGain.dispose();
     this.sidechainGainNode.dispose();
     try { this.scFilter.disconnect(); } catch { /* */ }
-    try { this.analyser.disconnect(); } catch { /* */ }
     this.input.dispose();
     this.output.dispose();
     super.dispose();
