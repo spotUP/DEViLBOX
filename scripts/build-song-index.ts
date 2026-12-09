@@ -15,12 +15,12 @@
  * subformat that plays differently deserves its own row.
  *
  * Regenerate after adding songs:
- *     npx tsx scripts/build-song-index.ts
+ *     npx tsx --tsconfig tsconfig.app.json scripts/build-song-index.ts
  */
 import { readdirSync, statSync, writeFileSync, openSync, readSync, closeSync } from 'node:fs';
 import { join, relative, basename, dirname, sep } from 'node:path';
 import { FORMAT_REGISTRY, detectFormat, detectFormatFromContent } from '../src/lib/import/FormatRegistry';
-import { companionFilesIn, isInSampleDirectory, isNonSongAsset, partnerlessFilesIn } from '../src/lib/import/companionResolver';
+import { MAX_SUBDIR_FILES, companionFilesIn, isInSampleDirectory, isNonSongAsset, partnerlessFilesIn } from '../src/lib/import/companionResolver';
 
 const ROOT = process.cwd();
 const SONGS_ROOT = join(ROOT, 'public/data/songs');
@@ -49,6 +49,7 @@ interface DirListing {
   siblings: string[];
   subdirs?: Record<string, string[]>;
   parentSamples?: string[];
+  parentSamplesDir?: string;
   parentInstruments?: { dir: string; files: string[] };
 }
 
@@ -118,7 +119,7 @@ const dirs: Record<string, DirListing> = {};
 
 /** Cap: a listing exists to find a handful of companions, not to mirror a
  *  directory of thousands into the browser. Matches MAX_SUBDIR_FILES. */
-const MAX_LISTED = 512;
+const MAX_LISTED = MAX_SUBDIR_FILES;
 
 function listingFor(dir: string): string {
   const key = `/${relative(join(ROOT, 'public'), dir)}`;
@@ -135,10 +136,13 @@ function listingFor(dir: string): string {
   }
   // ZoundMonitor keeps `Samples/` beside the song's DIRECTORY, one level up.
   let parentSamples: string[] | undefined;
+  let parentSamplesDir: string | undefined;
   try {
-    const up = join(dir, '..', 'Samples');
-    if (statSync(up).isDirectory()) {
+    const name = readdirSync(join(dir, '..')).find((n) => n.toLowerCase() === 'samples');
+    const up = name ? join(dir, '..', name) : '';
+    if (name && statSync(up).isDirectory()) {
       parentSamples = readdirSync(up).filter((n) => !n.startsWith('.')).slice(0, MAX_LISTED);
+      if (name !== 'Samples') parentSamplesDir = name;
     }
   } catch { /* no Samples directory beside it */ }
   // Appetizer keeps 8SVX instruments in `instrumente/` beside the songs' `lieder/`.
@@ -155,6 +159,7 @@ function listingFor(dir: string): string {
     siblings: siblings.slice(0, MAX_LISTED),
     ...(Object.keys(subdirs).length ? { subdirs } : {}),
     ...(parentSamples ? { parentSamples } : {}),
+    ...(parentSamplesDir ? { parentSamplesDir } : {}),
     ...(parentInstruments ? { parentInstruments } : {}),
   };
   return key;

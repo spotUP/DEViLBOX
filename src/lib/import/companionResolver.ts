@@ -36,6 +36,7 @@
  *     `sdr.nobuddiesland end 2` owns `smp.nobuddiesland end 2` and must not
  *     take `smp.set`; `sdr.monsterbusiness 5` owns nothing and must.
  */
+import { isRichardJosephSong } from './formats/RichardJosephDetect';
 
 /**
  * Words that mark one half of a multi-file format rather than the tune.
@@ -138,6 +139,8 @@ export interface CompanionListing {
   subdirs?: Record<string, string[]>;
   /** Basenames of a `Samples/` directory beside the module's DIRECTORY (ZoundMonitor keeps it one level up). */
   parentSamples?: string[];
+  /** That directory's name as listed when it is not `Samples` (matched case-insensitively). */
+  parentSamplesDir?: string;
   /** An instrument directory beside the module's DIRECTORY, as listed (Appetizer: `lieder/` songs, `instrumente/` 8SVX). */
   parentInstruments?: { dir: string; files: string[] };
 }
@@ -319,7 +322,7 @@ function subdirectories(moduleName: string, listing: CompanionListing, sources: 
       for (const f of listing.parentSamples) {
         if (f.startsWith('.')) continue;
         out.push(`Samples/${f}`);
-        sources[`Samples/${f}`] = `../Samples/${f}`;
+        sources[`Samples/${f}`] = `../${listing.parentSamplesDir ?? 'Samples'}/${f}`;
       }
     }
   }
@@ -454,7 +457,16 @@ export async function modlandListing(
     const files = await list(`${base}/${sub}`);
     if (files.length > 0) subdirs[sub] = files;
   }
-  return Object.keys(subdirs).length > 0 ? { siblings, subdirs } : { siblings };
+  const listing: CompanionListing = Object.keys(subdirs).length > 0 ? { siblings, subdirs } : { siblings };
+  // Zound Monitor sets keep one Samples/ beside the authors' folders (Zound Monitor/Samples, songs in Zound Monitor/<author>/).
+  if (wanted.includes('Samples') && !subdirs.Samples) {
+    const parent = base.replace(/\/[^/]+$/, '');
+    if (parent !== base) {
+      const files = await list(`${parent}/Samples`);
+      if (files.length > 0) listing.parentSamples = files;
+    }
+  }
+  return listing;
 }
 
 /**
@@ -462,10 +474,13 @@ export async function modlandListing(
  * prompt when a single file is dropped and nothing can be looked for.
  * Empty when the name carries no known role.
  */
-export function expectedCompanionNames(moduleName: string): string[] {
+export function expectedCompanionNames(moduleName: string, head?: Uint8Array): string[] {
   if (lower(moduleName).endsWith('.kdm')) return ['waves.kwv'];
   const { role } = splitName(moduleName);
   if (role === null) return [];
+  // U4.5: a name alone never classifies a .sng. Only Richard Joseph's takes a
+  // .ins; Zound Monitor keeps Samples/, GoatTracker needs nothing.
+  if (role === 'sng' && !(head && isRichardJosephSong(head))) return [];
   const partners = EXPECTED_PARTNER[role];
   if (!partners) return [];
   const base = moduleName.split('/').pop() ?? moduleName;

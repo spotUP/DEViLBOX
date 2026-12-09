@@ -51,6 +51,7 @@ async function listDirectoryForCompanions(dir: string, filename: string): Promis
   }
   // ZoundMonitor keeps Samples/ beside the song's DIRECTORY.
   let parentSamples: string[] | undefined;
+  let parentSamplesDir: string | undefined;
   if (filename.toLowerCase().endsWith('.sng') && !Object.keys(subdirs).some(d => d.toLowerCase() === 'samples')) {
     try {
       const parent = await readdir(dirname(dir), { withFileTypes: true });
@@ -58,10 +59,11 @@ async function listDirectoryForCompanions(dir: string, filename: string): Promis
       if (samples) {
         const files = await readdir(join(dirname(dir), samples.name), { withFileTypes: true });
         parentSamples = files.filter(f => f.isFile()).map(f => f.name);
+        if (samples.name !== 'Samples') parentSamplesDir = samples.name;
       }
     } catch { /* no parent Samples */ }
   }
-  return { siblings, subdirs, parentSamples };
+  return { siblings, subdirs, parentSamples, parentSamplesDir };
 }
 
 /**

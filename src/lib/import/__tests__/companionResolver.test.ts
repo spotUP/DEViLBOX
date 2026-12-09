@@ -229,7 +229,7 @@ describe('expectedCompanionNames — the lone-file prompt', () => {
   it('names the partner for a role-last module', () => {
     expect(expectedCompanionNames('dyter07 title.osp')).toEqual([SHARED_BANK]);
     expect(expectedCompanionNames('popelich-brutalo.adsc')).toEqual(['popelich-brutalo.adsc.as']);
-    expect(expectedCompanionNames('tune.sng')).toEqual(['tune.ins']);
+    expect(expectedCompanionNames('tune.sng')).toEqual([]); // U4.5: only Richard Joseph content takes a .ins
     expect(expectedCompanionNames('intro.kh')).toEqual(['songplay']);
     expect(expectedCompanionNames('abcsong.sci')).toEqual(['abcpatch.003']);
     expect(expectedCompanionNames('hypnosphere.spm')).toEqual(['hypnosphere.sps']);

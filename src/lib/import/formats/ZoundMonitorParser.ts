@@ -182,6 +182,29 @@ function zmEffectToXM(control: number, param: number): { effTyp: number; eff: nu
  *
  * The structural binary check (DTP_Check2) is always performed.
  */
+/** The lower-case file name a sample slot's name opens (strips `df0:`, `Samples!`, a path, and `.smp`). */
+function sampleFileKey(name: string): string {
+  return (name.split('/').pop() ?? name)
+    .split(':').pop()!  // strip Amiga device prefix (e.g. "df0:Samples!")
+    .split('!').pop()!  // strip directory separator
+    .toLowerCase()
+    .replace(/\.smp$/i, '');  // strip .smp extension for matching
+}
+
+/** Does the sample file `fileName` (any case, with or without a dir) belong to one of the song's slots? */
+export function zoundMonitorUsesSample(song: Uint8Array, fileName: string): boolean {
+  const file = (fileName.split('/').pop() ?? fileName).toLowerCase();
+  for (let i = 0; i < NUM_SAMPLE_SLOTS; i++) {
+    const off = 5 + i * SAMPLE_DESC_SIZE + 4;
+    if (off + 40 > song.length) break;
+    const name = readString(song, off, 40);
+    if (!name) continue;
+    const key = sampleFileKey(name);
+    if (file === key || file === `${key}.smp` || file === name.toLowerCase()) return true;
+  }
+  return false;
+}
+
 export function isZoundMonitorFormat(buffer: ArrayBuffer, filename?: string): boolean {
   const buf = new Uint8Array(buffer);
 
@@ -327,11 +350,7 @@ export async function parseZoundMonitorFile(
       if (!desc.name) continue;
 
       // Sample name in the file may be just a filename or a path
-      const sampleBaseName = (desc.name.split('/').pop() ?? desc.name)
-        .split(':').pop()!  // strip Amiga device prefix (e.g. "df0:Samples!")
-        .split('!').pop()!  // strip directory separator
-        .toLowerCase()
-        .replace(/\.smp$/i, '');  // strip .smp extension for matching
+      const sampleBaseName = sampleFileKey(desc.name);
 
       // Try exact match, then without .smp extension
       let pcmBuf = lowerMap.get(sampleBaseName)

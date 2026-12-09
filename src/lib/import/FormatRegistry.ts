@@ -9,6 +9,7 @@
  */
 
 import { isGoatTrackerSong } from './formats/GoatTrackerDetect';
+import { isRichardJosephSong } from './formats/RichardJosephDetect';
 import { isSunTronicV13Format } from './formats/SunTronicV13';
 import { isBugMonSave } from './formats/SidMon1Detect';
 import { isVoices8Format } from './formats/Voices8Detect';
@@ -75,7 +76,7 @@ export function detectFormatFromContent(filename: string, bytes: Uint8Array): Fo
       // other claimant (the registry's name-only answer for every .sng, which
       // is why a name alone must never classify one).
       if (isGoatTrackerSong(bytes)) return byKey('goatTracker');
-      if (ascii(0, 'RJP') && ascii(4, 'SMOD')) return byKey('richardJoseph');
+      if (isRichardJosephSong(bytes)) return byKey('richardJoseph');
       break;
     case 'ftm':
       // FamiTracker / Dn-FamiTracker modules start 'FamiTracker Module' / 'DN-FamiTracker Module';

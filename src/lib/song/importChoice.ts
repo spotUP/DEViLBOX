@@ -21,9 +21,9 @@ const MULTI_FILE_FORMAT_KEYS: ReadonlySet<string> = new Set(['iffSmus', 'zoundMo
 const OWN_DIALOG = /\.(fur|dmf|mid|midi)$/i;
 
 /** The names a module expects beside it, from the one companion resolver (bob4e.dum -> bob4e.ins). */
-export function expectedCompanion(filename: string): { names: string[]; description: string } | null {
+export function expectedCompanion(filename: string, head?: Uint8Array): { names: string[]; description: string } | null {
   const basename = (filename.split('/').pop() ?? filename).split('\\').pop() ?? filename;
-  const names = expectedCompanionNames(basename);
+  const names = expectedCompanionNames(basename, head);
   if (names.length === 0) return null;
   return { names, description: names.join(' or ') };
 }
@@ -33,7 +33,7 @@ export function needsCompanionPrompt(filename: string, companionCount: number, h
   if (companionCount > 0) return false;
   // By content when the bytes are in hand: a name alone cannot tell the three .sng formats apart (U4.5).
   const nativeFmt = detectNativeFormat(filename.toLowerCase(), head);
-  return (nativeFmt !== null && MULTI_FILE_FORMAT_KEYS.has(nativeFmt.key)) || expectedCompanion(filename) !== null;
+  return (nativeFmt !== null && MULTI_FILE_FORMAT_KEYS.has(nativeFmt.key)) || expectedCompanion(filename, head) !== null;
 }
 
 /** The D1 rule: does this prepared song need the import dialog? */

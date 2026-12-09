@@ -17,6 +17,8 @@
  */
 import { expectedCompanionNames, resolveCompanions, type CompanionListing } from './companionResolver';
 import { sunTronicCompanionPaths } from './formats/SunTronicV13';
+import { detectFormatFromContent } from './FormatRegistry';
+import { zoundMonitorUsesSample } from './formats/ZoundMonitorParser';
 import { listServerDirectory, readServerFile, readStaticFile } from '@/lib/serverFS';
 
 /** Where a load path lists directories and reads files. Paths are relative to public/data, e.g. `songs/<format>/`. */
@@ -43,6 +45,17 @@ export function directoryOfFile(path: string): string {
 function normaliseDir(dir: string): string {
   const d = dir.replace(/^\/+/, '').replace(/^data\//, '');
   return d.endsWith('/') ? d : `${d}/`;
+}
+
+/** The format must have partners beside it: a named partner, or Zound Monitor's Samples/ (by content, U4.5). */
+function expectsCompanions(filename: string, moduleBytes: ArrayBuffer | undefined): boolean {
+  const head = moduleBytes ? new Uint8Array(moduleBytes, 0, Math.min(128, moduleBytes.byteLength)) : undefined;
+  if (expectedCompanionNames(filename, head).length > 0) return true;
+  return !!moduleBytes && isZoundMonitorContent(filename, moduleBytes);
+}
+
+function isZoundMonitorContent(filename: string, moduleBytes: ArrayBuffer): boolean {
+  return detectFormatFromContent(filename, new Uint8Array(moduleBytes, 0, Math.min(128, moduleBytes.byteLength)))?.key === 'zoundMonitor';
 }
 
 /**
@@ -74,12 +87,15 @@ export async function gatherCompanions(
   // A song index older than the folder (cached by the browser, or built before a
   // partner was added: ken-silverman-kdm listed without waves.kwv until 2026-11-28)
   // hides a partner the format must have; the server's listing is the truth then.
-  if ((!resolved || resolved.companions.length === 0) && io.freshListing && expectedCompanionNames(filename).length > 0) {
+  if ((!resolved || resolved.companions.length === 0) && io.freshListing && expectsCompanions(filename, moduleBytes)) {
     const fresh = await io.freshListing(base);
     if (fresh) { listing = fresh; resolved = resolveCompanions(filename, fresh); }
   }
   if (!listing || !resolved) return companions;
+  // Zound Monitor: the Samples/ folder serves every song in the set; read only the files this song's sample table names.
+  const song = moduleBytes && isZoundMonitorContent(filename, moduleBytes) ? new Uint8Array(moduleBytes) : null;
   for (const key of resolved.companions) {
+    if (song && !zoundMonitorUsesSample(song, key)) continue;
     const buf = await io.read(base + (resolved.sources[key] ?? key));
     if (buf) companions.set(key, buf);
   }
@@ -132,9 +148,11 @@ async function serverListing(dir: string): Promise<CompanionListing | null> {
   // song whose parent has none (every EdLib .d00, 2026-11-24).
   const parent = dir.replace(/[^/]+\/$/, '');
   const parentDirs = (await list(parent)).filter((e) => e.isDirectory).map((e) => e.name);
-  if (parentDirs.includes('Samples')) {
-    const parentSamples = (await list(`${parent}Samples/`)).filter((f) => !f.isDirectory).map((f) => f.name);
+  const samplesDir = parentDirs.find((n) => n.toLowerCase() === 'samples');
+  if (samplesDir) {
+    const parentSamples = (await list(`${parent}${samplesDir}/`)).filter((f) => !f.isDirectory).map((f) => f.name);
     if (parentSamples.length) listing.parentSamples = parentSamples;
+    if (samplesDir !== 'Samples') listing.parentSamplesDir = samplesDir;
   }
   // Appetizer: songs in lieder/, their 8SVX instruments in instrumente/ beside it.
   const instrDir = parentDirs.find((n) => n.toLowerCase() === 'instrumente');

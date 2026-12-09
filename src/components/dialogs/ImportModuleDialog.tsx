@@ -267,18 +267,11 @@ export const ImportModuleDialog: React.FC<ImportModuleDialogProps> = ({
     const companions = files.filter(f => f !== mainFile);
 
     // If this file needs a companion and none were provided, auto-prompt for it
-    const comp = getExpectedCompanion(mainFile.name);
+    const head = new Uint8Array(await mainFile.slice(0, 128).arrayBuffer());
+    const comp = getExpectedCompanion(mainFile.name, head);
     if (comp && companions.length === 0 && companionInputRef.current) {
       pendingMainFileRef.current = mainFile;
       companionInputRef.current.click();
-      return;
-    }
-
-    // ZoundMonitor .sng files need a Samples/ directory — auto-prompt for folder
-    const fmt = detectNativeFormat(mainFile.name.toLowerCase(), new Uint8Array(await mainFile.slice(0, 128).arrayBuffer()));
-    if (fmt?.key === 'zoundMonitor' && companions.length === 0 && samplesFolderInputRef.current) {
-      pendingMainFileRef.current = mainFile;
-      samplesFolderInputRef.current.click();
       return;
     }
 
@@ -607,7 +600,7 @@ export const ImportModuleDialog: React.FC<ImportModuleDialogProps> = ({
                   <AlertCircle size={14} className="shrink-0 mt-0.5" />
                   <div className="flex flex-col gap-2">
                     {(() => {
-                      const comp = getExpectedCompanion(loadedFileName);
+                      const comp = getExpectedCompanion(loadedFileName, moduleHead);
                       if (comp) return (
                         <>
                           <span>
