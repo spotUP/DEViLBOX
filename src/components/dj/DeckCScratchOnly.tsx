@@ -6,7 +6,7 @@
  * Tempo is not editable here: useDJStore.followSetTempo writes decks.C.effectiveBPM from the master deck.
  */
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useDJStore } from '@/stores/useDJStore';
 import { DeckTurntable } from './DeckTurntable';
 import { DeckCssTurntable } from './DeckCssTurntable';
@@ -23,6 +23,20 @@ export const DeckCScratchOnly: React.FC<DeckCScratchOnlyProps> = ({ deckNum, dec
   const bpm = useDJStore((s) => s.decks.C.effectiveBPM);
   const deckViewMode = useDJStore((s) => s.deckViewMode);
   const layout = useDJLayoutContext();
+  // The platter fills the free height of the column: its edge is the largest square that fits the growing box,
+  // never smaller than the layout's platter edge (which the deck-height budget reserves for it).
+  const platterBoxRef = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState(0);
+  useEffect(() => {
+    const box = platterBoxRef.current;
+    if (!box) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setFit(Math.floor(Math.min(entry.contentRect.width, entry.contentRect.height)));
+    });
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [deckViewMode]);
+  const platterSize = Math.max(layout.deck.platter, fit);
 
   return (
     <div className="flex flex-col min-w-0 flex-1 min-h-0" style={{ gap: layout.deck.gap }} data-deck-c-scratch-only>
@@ -39,8 +53,13 @@ export const DeckCScratchOnly: React.FC<DeckCScratchOnlyProps> = ({ deckNum, dec
           </div>
           <div className="text-[10px] font-mono text-text-muted mt-1 truncate" title="Drop a WAV file here to use it as a scratch phrase">Drop a WAV file here to use it as a scratch phrase</div>
         </div>
-        {deckViewMode === 'visualizer' && <DeckTurntable deckId="C" />}
       </div>
+      {deckViewMode === 'visualizer' && (
+        <div ref={platterBoxRef} className="flex-1 min-h-0 flex items-center justify-center overflow-hidden"
+          style={{ minHeight: layout.deck.platter }} data-deck-c-platter>
+          <DeckTurntable deckId="C" size={platterSize} />
+        </div>
+      )}
       {deckViewMode === 'vinyl' && (
         <div className="flex-1 min-h-0 flex items-center justify-center">
           <DeckCssTurntable deckId="C" />

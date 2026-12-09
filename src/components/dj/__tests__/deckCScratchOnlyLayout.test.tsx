@@ -32,6 +32,9 @@ for (const m of ['DeckScopes', 'DeckTrackInfo', 'DeckTrackOverview', 'DeckBeatGr
   vi.doMock(`../${m}`, () => ({ [m]: () => <div data-testid={m} /> }));
 }
 
+// jsdom has no ResizeObserver; the platter then keeps the layout's minimum edge.
+vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+
 import { useDJStore } from '@/stores/useDJStore';
 import { CRATE_LOAD_ORDER } from '@/engine/dj/scratch/scratchCatalogue';
 import { SCRATCH_PATTERNS } from '@/engine/dj/DJScratchEngine';
@@ -47,6 +50,9 @@ describe('Deck C layout', () => {
     expect(container.querySelector('[data-deck-panel-tabs]')).toBeNull();
     expect(queryByTestId('DeckCScratchLanes')).not.toBeNull();
     expect(getByText('Record')).toBeTruthy();
+    // DECK-C-PLATTER-SIZE: the platter is its own growing row, not a fixed icon in the header band.
+    expect(container.querySelector('[data-dj-band="header"] [data-testid="DeckTurntable"]')).toBeNull();
+    expect(container.querySelector('[data-deck-c-platter] [data-testid="DeckTurntable"]')).not.toBeNull();
 
     const target = CRATE_LOAD_ORDER[1]!;
     act(() => useDJStore.getState().setDeckCRecordId(target.id));

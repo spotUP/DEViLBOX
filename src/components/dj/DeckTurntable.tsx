@@ -20,6 +20,8 @@ import TurntableWorkerFactory from '@/workers/dj-turntable.worker.ts?worker';
 
 interface DeckTurntableProps {
   deckId: 'A' | 'B' | 'C';
+  /** Platter edge in px; defaults to the DJ layout's deck platter (Deck C's scratch deck passes the free column height). */
+  size?: number;
 }
 
 import { deckAccent, deckLabelSurface } from '@lib/deckIdentity';
@@ -41,9 +43,10 @@ function snapshotColors(el: HTMLElement, deckId: string): DeckColorsExt {
   };
 }
 
-export const DeckTurntable: React.FC<DeckTurntableProps> = ({ deckId }) => {
+export const DeckTurntable: React.FC<DeckTurntableProps> = ({ deckId, size: sizeProp }) => {
   // The platter's edge comes from the DJ layout (96 px, smaller when the deck row is short, larger on big screens).
-  const size = useDJLayoutContext().deck.platter;
+  const layoutSize = useDJLayoutContext().deck.platter;
+  const size = sizeProp ?? layoutSize;
   const sizeRef = useRef(size);
   // Mutable ref — set imperatively in useEffect to avoid StrictMode double-transfer
   const canvasRef    = useRef<HTMLCanvasElement | null>(null);

@@ -37,7 +37,7 @@ export const DJ_SIZES = {
   tabGap: 4,
   /** Deck header row = title + scopes + track info (title, BPM row, and the genre/mood row once the track is analysed); platter (<= this) sits beside it. */
   headerExtra: 99,
-  /** Text column of the scratch-only Deck C header (no scopes); the platter beside it can be taller. */
+  /** Text column of the scratch-only Deck C header (no scopes); the platter is a row of its own below it. */
   scratchOnlyText: 71,
   overview: 24,
   deckCLanes: 44,
@@ -206,9 +206,9 @@ function transportWraps(s: State, deckWidth: number): boolean {
   return inner < 4 * btn + 3 * 8 + 8 + 2 * btn + 4;
 }
 
-/** Scratch-only Deck C header: the text column or the platter, whichever is taller. */
-function scratchHeader(key: SizeKey): number {
-  return Math.max(DJ_SIZES.scratchOnlyText, DJ_SIZES.platter[key]);
+/** Scratch-only Deck C header: the text column only; the platter is its own row below, growing into the free height. */
+function scratchHeader(): number {
+  return DJ_SIZES.scratchOnlyText;
 }
 
 type DeckKind = 'track' | 'trackC' | 'scratchOnly';
@@ -219,7 +219,7 @@ function deckNeedBase(s: State, kind: DeckKind, deckWidth: number): number {
   const pad = 2 * DJ_SIZES.deckPadding[key] + DJ_SIZES.deckBorder;
   const gap = DJ_SIZES.deckGap[key];
   if (kind === 'scratchOnly') {
-    const rows = [scratchHeader(key), DJ_SIZES.deckCLanes, DJ_SIZES.scratchRecordSelect, DJ_SIZES.scratchPadRow];
+    const rows = [scratchHeader(), DJ_SIZES.platter[key], DJ_SIZES.deckCLanes, DJ_SIZES.scratchRecordSelect, DJ_SIZES.scratchPadRow];
     return pad + rows.reduce((a, b) => a + b, 0) + (rows.length - 1) * gap;
   }
   const btn = transportButtonOf(s);
@@ -340,7 +340,7 @@ export function djLayout(input: DjLayoutInput): DjLayout {
       masterCue: DJ_SIZES.mixer.masterCue[key],
       broadcast: DJ_SIZES.mixer.broadcast,
       header: DJ_SIZES.headerExtra + DJ_SIZES.scope[key],
-      scratchHeader: scratchHeader(key),
+      scratchHeader: scratchHeader(),
       overview: DJ_SIZES.overview,
       lanes: DJ_SIZES.deckCLanes,
       transport: transportButtonOf(state),
