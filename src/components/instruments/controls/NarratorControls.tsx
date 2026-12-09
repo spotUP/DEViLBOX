@@ -21,6 +21,9 @@ const SEX_OPTIONS = [{ value: '0', label: 'Male' }, { value: '1', label: 'Female
 const MODE_OPTIONS = [{ value: '0', label: 'Natural' }, { value: '1', label: 'Robotic' }];
 
 /** Hidden file input + Button that reads a Workbench ADF into the narrator voice store. */
+const MALE_PITCH = 110;
+const FEMALE_PITCH = 200;
+
 export const NarratorAdfUpload: React.FC<{ onLoaded?: () => void }> = ({ onLoaded }) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const amigaVoice = useNarratorVoiceStore((s) => s.amigaVoice);
@@ -78,7 +81,13 @@ export const NarratorControls: React.FC<NarratorControlsProps> = ({ config, onCh
         <Knob value={config.sampfreq} min={5000} max={28000} onChange={(v) => set({ sampfreq: Math.round(v) })} label="Sample Rate" unit="Hz" color={knobColor} />
         <div className="flex flex-col gap-1">
           <span className="text-[10px] font-mono text-text-muted">Sex</span>
-          <CustomSelect value={String(config.sex)} options={SEX_OPTIONS} onChange={(v) => set({ sex: v === '1' ? 1 : 0 })}
+          <CustomSelect value={String(config.sex)} options={SEX_OPTIONS} onChange={(v) => {
+              const sex = v === '1' ? 1 : 0;
+              // The device only moves formants for sex; Amiga programs raised pitch by hand. Swap the default pitch along, keep a custom one.
+              const cur = configRef.current.pitch;
+              const pitch = cur === FEMALE_PITCH && sex === 0 ? MALE_PITCH : cur === MALE_PITCH && sex === 1 ? FEMALE_PITCH : cur;
+              set({ sex, pitch });
+            }}
             className="bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs px-2 py-1" />
         </div>
         <div className="flex flex-col gap-1">
