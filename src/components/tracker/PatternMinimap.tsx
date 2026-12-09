@@ -93,7 +93,7 @@ export const PatternMinimap: React.FC<PatternMinimapProps> = React.memo(({ heigh
               y={y}
               width={w}
               height={Math.max(1, rowHeight - 0.5)}
-              fill={row % 4 === 0 ? '#3b82f6' : '#6366f1'}
+              fill={row % 4 === 0 ? 'var(--color-accent)' : 'var(--color-accent-secondary)'}
               opacity={0.5}
             />
           );
@@ -109,7 +109,7 @@ export const PatternMinimap: React.FC<PatternMinimapProps> = React.memo(({ heigh
               y={minRow * rowHeight}
               width={16}
               height={(maxRow - minRow + 1) * rowHeight}
-              fill="#facc15"
+              fill="var(--color-warning)"
               opacity={0.2}
             />
           );
@@ -121,7 +121,7 @@ export const PatternMinimap: React.FC<PatternMinimapProps> = React.memo(({ heigh
           y={activeRow * rowHeight}
           width={16}
           height={Math.max(2, rowHeight)}
-          fill={isPlaying ? '#22c55e' : '#ef4444'}
+          fill={isPlaying ? 'var(--color-success)' : 'var(--color-error)'}
           opacity={0.8}
         />
       </svg>

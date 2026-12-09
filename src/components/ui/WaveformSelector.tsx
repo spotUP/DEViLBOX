@@ -96,7 +96,7 @@ export const WaveformSelector: React.FC<WaveformSelectorProps> = ({
   const s = sizes[size];
 
   return (
-    <div className="flex gap-1 p-1 bg-[#1a1a1a] rounded-lg">
+    <div className="flex gap-1 p-1 bg-dark-bgSecondary rounded-lg">
       {availableWaveforms.map((waveform) => {
         const isSelected = value === waveform;
         const path = generateWaveformPath(waveform, s.width, s.height);
@@ -108,7 +108,7 @@ export const WaveformSelector: React.FC<WaveformSelectorProps> = ({
             className={`
               relative rounded transition-all
               ${isSelected
-                ? 'ring-2 ring-offset-1 ring-offset-[#1a1a1a]'
+                ? 'ring-2 ring-offset-1 ring-offset-dark-bgSecondary'
                 : 'hover:bg-dark-bgTertiary'
               }
             `}

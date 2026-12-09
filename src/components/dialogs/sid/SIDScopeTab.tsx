@@ -15,13 +15,13 @@ import { getTrackerReplayer } from '@engine/TrackerReplayer';
 
 import { Button } from '../../ui/Button';
 /* ── Colours ── */
-const C_BG = '#0a0a1a';
-const C_GRID = '#1a1a3a';
-const C_CENTER = '#333355';
+const C_BG = 'var(--color-bg)';
+const C_GRID = 'var(--color-border)';
+const C_CENTER = 'var(--color-border-light)';
 const C_V1 = '#00ff88';
 const C_V2 = '#6699ff';
 const C_V3 = '#ff6644';
-const C_LABEL = '#888899';
+const C_LABEL = 'var(--color-text-muted)';
 const VOICE_COLORS = [C_V1, C_V2, C_V3];
 const VOICE_NAMES = ['V1', 'V2', 'V3'];
 
@@ -158,7 +158,7 @@ export const SIDScopeTab: React.FC<SIDScopeTabProps> = ({ className }) => {
       setStatusVoice(sv ?? null);
 
       // Clear
-      ctx.fillStyle = C_BG;
+      ctx.fillStyle = resolveColor(C_BG);
       ctx.fillRect(0, 0, w, h);
 
       const lanes = split ? 3 : 1;
@@ -169,14 +169,14 @@ export const SIDScopeTab: React.FC<SIDScopeTabProps> = ({ className }) => {
         const lh = h / lanes;
         const cy = ly + lh / 2;
 
-        ctx.strokeStyle = C_CENTER;
+        ctx.strokeStyle = resolveColor(C_CENTER);
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(0, cy);
         ctx.lineTo(w, cy);
         ctx.stroke();
 
-        ctx.strokeStyle = C_GRID;
+        ctx.strokeStyle = resolveColor(C_GRID);
         for (const frac of [0.25, 0.75]) {
           const gy = ly + lh * frac;
           ctx.beginPath();
@@ -186,7 +186,7 @@ export const SIDScopeTab: React.FC<SIDScopeTabProps> = ({ className }) => {
         }
 
         if (lane > 0) {
-          ctx.strokeStyle = '#333366';
+          ctx.strokeStyle = resolveColor(C_CENTER);
           ctx.beginPath();
           ctx.moveTo(0, ly);
           ctx.lineTo(w, ly);
@@ -195,7 +195,7 @@ export const SIDScopeTab: React.FC<SIDScopeTabProps> = ({ className }) => {
       }
 
       // Vertical grid
-      ctx.strokeStyle = C_GRID;
+      ctx.strokeStyle = resolveColor(C_GRID);
       for (let i = 1; i < 4; i++) {
         const x = (w / 4) * i;
         ctx.beginPath();
@@ -205,7 +205,7 @@ export const SIDScopeTab: React.FC<SIDScopeTabProps> = ({ className }) => {
       }
 
       if (!anyActive) {
-        ctx.fillStyle = C_LABEL;
+        ctx.fillStyle = resolveColor(C_LABEL);
         ctx.font = '12px monospace';
         ctx.textAlign = 'center';
         ctx.fillText('NO SIGNAL', w / 2, h / 2 + 4);
@@ -314,7 +314,7 @@ export const SIDScopeTab: React.FC<SIDScopeTabProps> = ({ className }) => {
             onClick={() => toggleMute(v)}
             className="flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-mono
                        rounded hover:bg-dark-bgHover transition-colors"
-            style={{ color: muted[v] ? '#444466' : VOICE_COLORS[v] }}
+            style={{ color: muted[v] ? 'var(--color-text-muted)' : VOICE_COLORS[v] }}
           >
             {muted[v] ? <EyeOff size={10} /> : <Eye size={10} />}
             {VOICE_NAMES[v]}

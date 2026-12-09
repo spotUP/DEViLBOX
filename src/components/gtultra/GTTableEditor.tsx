@@ -371,7 +371,7 @@ export const GTTableEditor: React.FC<{ width: number; height: number }> = ({ wid
             left: Math.min(hoverInfo.x + 12, width - 90),
             top: Math.max(0, hoverInfo.y - 24),
             background: resolveColor('var(--color-bg-secondary)'),
-            border: '1px solid #333',
+            border: '1px solid var(--color-border)',
             borderRadius: 3,
             padding: '2px 6px',
             fontSize: 9,

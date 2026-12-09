@@ -427,14 +427,14 @@ const DAWPianoRoll: React.FC = () => {
       ctx.fillStyle = isBlack ? resolveColor('var(--color-bg)') : resolveColor('var(--color-bg-secondary)');
       ctx.fillRect(0, y, PIANO_W, noteH);
 
-      ctx.fillStyle = isBlack ? '#161620' : '#1a1a24';
+      ctx.fillStyle = isBlack ? resolveColor('var(--color-bg)') : resolveColor('var(--color-bg-secondary)');
       ctx.fillRect(PIANO_W, y, gridW, noteH);
 
       if (semitone === 0) {
         ctx.fillStyle = DAW_CSS.textMuted;
         ctx.font = '7px "JetBrains Mono", monospace';
         ctx.fillText(`C${Math.floor(n / 12)}`, 2, y + noteH - 1);
-        ctx.fillStyle = '#2a2a3a';
+        ctx.fillStyle = resolveColor('var(--color-border)');
         ctx.fillRect(PIANO_W, y, gridW, 1);
       }
     }
@@ -443,7 +443,7 @@ const DAWPianoRoll: React.FC = () => {
     for (let row = 0; row < maxRows; row++) {
       const x = PIANO_W + row * cellW;
       const isBeat = row % 4 === 0;
-      ctx.fillStyle = isBeat ? '#2a2a3a' : resolveColor('var(--color-bg-tertiary)');
+      ctx.fillStyle = isBeat ? resolveColor('var(--color-border)') : resolveColor('var(--color-bg-tertiary)');
       ctx.globalAlpha = isBeat ? 0.6 : 0.3;
       ctx.fillRect(x, 0, 1, gridH);
       ctx.globalAlpha = 1;

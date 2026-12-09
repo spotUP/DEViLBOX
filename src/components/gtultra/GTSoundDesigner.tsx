@@ -469,7 +469,7 @@ export const GTSoundDesigner: React.FC = () => {
             onClick={toggleAudition}
             className="px-3 py-1 text-sm font-bold rounded ml-auto"
             style={{
-              background: isAuditioning ? '#ff4444' : accentColor,
+              background: isAuditioning ? resolveColor('var(--color-error)') : accentColor,
               color: resolveColor('var(--color-bg)'),
             }}
           >
@@ -511,7 +511,7 @@ export const GTSoundDesigner: React.FC = () => {
               className="flex-shrink-0 px-3 py-2 rounded text-left"
               style={{
                 background: resolveColor('var(--color-bg)'),
-                border: '1px solid #333',
+                border: '1px solid var(--color-border)',
                 minWidth: 120,
               }}
             >
@@ -592,7 +592,7 @@ export const GTSoundDesigner: React.FC = () => {
               <div className="flex flex-col gap-1">
                 {waveSteps.map((step, i) => (
                   <div key={i} className="flex items-center gap-2 px-2 py-1 rounded"
-                    style={{ background: resolveColor('var(--color-bg)'), border: '1px solid #1a3328' }}>
+                    style={{ background: resolveColor('var(--color-bg)'), border: '1px solid var(--color-border)' }}>
                     <span className="text-xs font-mono w-4" style={{ color: resolveColor('var(--color-text-muted)') }}>{i + 1}</span>
                     {step.isCommand ? (
                       <span className="text-xs font-mono" style={{ color: resolveColor('var(--color-text-secondary)') }}>

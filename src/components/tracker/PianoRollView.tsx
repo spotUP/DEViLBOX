@@ -15,7 +15,7 @@
  */
 
 import React, { useRef, useEffect, useCallback, useState, useMemo } from 'react';
-import { resolveColor } from '@components/ui/controlColor';
+import { resolveColor, withAlpha } from '@components/ui/controlColor';
 import { activeSongCapabilities } from '@/hooks/useSongCapabilities';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { useTransportStore } from '@stores/useTransportStore';
@@ -35,17 +35,22 @@ const MAX_NOTE = 84;          // C-6 (XM note 73)
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
 // Colors
-const BG = '#111';
-const GRID_LINE = '#1e1e1e';
-const GRID_LINE_BEAT = '#2a2a2a';
-const GRID_LINE_BAR = '#383838';
-const WHITE_KEY_BG = '#181818';
-const BLACK_KEY_BG = '#111';
-const PIANO_BORDER = '#333';
-const NOTE_FILL = '#3b82f6';
-const NOTE_BORDER = '#60a5fa';
-const NOTE_TEXT = '#fff';
-const PLAYHEAD_COLOR = '#f97316';
+// Theme-resolved at draw time (a theme switch changes the variables)
+function pianoColors() {
+  return {
+    BG: resolveColor('var(--color-bg)'),
+    GRID_LINE: resolveColor('var(--color-bg-tertiary)'),
+    GRID_LINE_BEAT: resolveColor('var(--color-border)'),
+    GRID_LINE_BAR: resolveColor('var(--color-border-light)'),
+    WHITE_KEY_BG: resolveColor('var(--color-bg-secondary)'),
+    BLACK_KEY_BG: resolveColor('var(--color-bg)'),
+    PIANO_BORDER: resolveColor('var(--color-border-light)'),
+    NOTE_FILL: resolveColor('var(--color-accent)'),
+    NOTE_BORDER: resolveColor('var(--color-accent-secondary)'),
+    NOTE_TEXT: resolveColor('var(--color-text-inverse)'),
+    PLAYHEAD_COLOR: resolveColor('var(--color-warning)'),
+  };
+}
 
 // Channel colors for multi-channel view
 const CHANNEL_COLORS = [
@@ -221,6 +226,7 @@ export const PianoRollView: React.FC<PianoRollViewProps> = ({
   // ── Render ─────────────────────────────────────────────────────────────────
 
   const render = useCallback(() => {
+    const { BG, GRID_LINE, GRID_LINE_BEAT, GRID_LINE_BAR, WHITE_KEY_BG, BLACK_KEY_BG, PIANO_BORDER, NOTE_FILL, NOTE_BORDER, NOTE_TEXT, PLAYHEAD_COLOR } = pianoColors();
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -322,7 +328,7 @@ export const PianoRollView: React.FC<PianoRollViewProps> = ({
       const px = PIANO_KEY_W + heardRow * COL_W + ox;
       const rowX = PIANO_KEY_W + Math.floor(heardRow) * COL_W + ox;
       if (px >= PIANO_KEY_W && px < cw) {
-        ctx.fillStyle = PLAYHEAD_COLOR + '30';
+        ctx.fillStyle = withAlpha(PLAYHEAD_COLOR, 0.19);
         ctx.fillRect(rowX, HEADER_H, COL_W, ch - HEADER_H);
         ctx.strokeStyle = PLAYHEAD_COLOR;
         ctx.lineWidth = 2;

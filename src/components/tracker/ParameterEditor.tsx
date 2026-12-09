@@ -172,11 +172,11 @@ export const ParameterEditor: React.FC<ParameterEditorProps> = ({
     if (!ctx) return;
 
     // Clear canvas
-    ctx.fillStyle = '#1a1a2e';
+    ctx.fillStyle = resolveColor('var(--color-bg-secondary)');
     ctx.fillRect(0, 0, canvasWidth, canvasHeight);
 
     // Draw grid lines
-    ctx.strokeStyle = '#2a2a4a';
+    ctx.strokeStyle = resolveColor('var(--color-border)');
     ctx.lineWidth = 1;
 
     // Horizontal grid lines (every 25%)

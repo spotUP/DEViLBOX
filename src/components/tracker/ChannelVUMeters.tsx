@@ -8,6 +8,7 @@
  * no forced reflows, no style recalculations.
  */
 
+import { resolveColor } from '@components/ui/controlColor';
 import React, { useCallback, useEffect, useRef, memo } from 'react';
 import { useVisualizationAnimation } from '@hooks/useVisualizationAnimation';
 import { useTrackerStore, useSettingsStore } from '@stores';
@@ -32,9 +33,9 @@ const METER_WIDTH = 28;
 const LINE_NUMBER_WIDTH = 40;
 
 // Segment colors
-const COLOR_GREEN = '#22c55e';
-const COLOR_YELLOW = '#eab308';
-const COLOR_RED = '#ef4444';
+const COLOR_GREEN = 'var(--color-success)';
+const COLOR_YELLOW = 'var(--color-warning)';
+const COLOR_RED = 'var(--color-error)';
 
 /** Parse a CSS color string to [r,g,b]. Supports #hex, rgb(), rgba(). */
 function parseColor(s: string): [number, number, number] {
@@ -333,11 +334,11 @@ export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOf
             } else if (vuColor) {
               color = vuColor;
             } else if (ratio < 0.6) {
-              color = COLOR_GREEN;
+              color = resolveColor(COLOR_GREEN);
             } else if (ratio < 0.85) {
-              color = COLOR_YELLOW;
+              color = resolveColor(COLOR_YELLOW);
             } else {
-              color = COLOR_RED;
+              color = resolveColor(COLOR_RED);
             }
 
             ctx.fillStyle = color;

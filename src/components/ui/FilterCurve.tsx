@@ -189,7 +189,7 @@ export const FilterCurve: React.FC<FilterCurveProps> = ({
   const fillPath = `${filterPath} L ${width - padding.right} ${dbToY(MIN_DB)} L ${padding.left} ${dbToY(MIN_DB)} Z`;
 
   return (
-    <div ref={containerRef} className="bg-[#1a1a1a] rounded-lg p-3 border border-dark-borderLight w-full">
+    <div ref={containerRef} className="bg-dark-bgSecondary rounded-lg p-3 border border-dark-borderLight w-full">
       <svg
         ref={svgRef}
         width={width}

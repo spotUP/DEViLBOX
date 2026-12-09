@@ -22,9 +22,9 @@ const getSegmentColor = (index: number, total: number, isLit: boolean): string =
   }
 
   const ratio = index / (total - 1);
-  if (ratio < 0.6) return '#22c55e'; // Green
-  if (ratio < 0.85) return '#eab308'; // Yellow
-  return '#ef4444'; // Red
+  if (ratio < 0.6) return 'var(--color-success)';
+  if (ratio < 0.85) return 'var(--color-warning)';
+  return 'var(--color-error)';
 };
 
 export const ChannelVUMeter: React.FC<ChannelVUMeterProps> = React.memo(

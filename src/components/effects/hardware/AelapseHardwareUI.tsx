@@ -507,7 +507,7 @@ export const AelapseHardwareUI: React.FC<AelapseHardwareUIProps> = ({
 
   if (error) {
     return (
-      <div style={{ padding: 16, color: '#ff6666', fontFamily: 'monospace' }}>
+      <div style={{ padding: 16, color: 'var(--color-error)', fontFamily: 'monospace' }}>
         [AelapseHardwareUI] Error: {error}
       </div>
     );
@@ -521,14 +521,14 @@ export const AelapseHardwareUI: React.FC<AelapseHardwareUIProps> = ({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: '#1a1a1a',
+        background: 'var(--color-bg-secondary)',
         width: '100%',
         height: '100%',
         overflow: 'hidden',
       }}
     >
       {!loaded && (
-        <div style={{ padding: 16, color: '#888', fontFamily: 'monospace' }}>
+        <div style={{ padding: 16, color: 'var(--color-text-muted)', fontFamily: 'monospace' }}>
           Loading Ælapse hardware UI…
         </div>
       )}

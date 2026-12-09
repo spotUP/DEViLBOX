@@ -196,11 +196,11 @@ export const SIDFilterTab: React.FC<SIDFilterTabProps> = ({ className }) => {
         {/* Grid lines */}
         {[1, 2, 3].map(i => (
           <line key={`vg${i}`} x1={(SVG_W / 4) * i} y1={0} x2={(SVG_W / 4) * i} y2={SVG_H}
-                stroke="#1a1a3a" strokeWidth={0.5} />
+                stroke="var(--color-border)" strokeWidth={0.5} />
         ))}
         {[1, 2].map(i => (
           <line key={`hg${i}`} x1={0} y1={(SVG_H / 3) * i} x2={SVG_W} y2={(SVG_H / 3) * i}
-                stroke="#1a1a3a" strokeWidth={0.5} />
+                stroke="var(--color-border)" strokeWidth={0.5} />
         ))}
         {/* Fill under curve */}
         <path d={fillPath} fill="var(--color-accent)" opacity={0.1} />
