@@ -774,6 +774,22 @@ export interface SamConfig {
   vowelLoopSingle?: boolean;    // true = sustain/loop vowel while note held
 }
 
+/** Amiga narrator.device speech (narrator-ts). Free voice by default; 'amiga' uses the voice read from the user's Workbench ADF. */
+export interface NarratorConfig {
+  text: string;
+  phonetic: boolean;   // text is narrator phonemes, not English
+  pitch: number;       // Hz, 65-320 (default 110)
+  rate: number;        // words per minute, 40-400 (default 150)
+  sex: 0 | 1;          // 0 male, 1 female
+  mode: 0 | 1;         // 0 natural, 1 robotic
+  sampfreq: number;    // 5000-28000 (default 22200)
+  voice: 'free' | 'amiga';
+}
+
+export const DEFAULT_NARRATOR: NarratorConfig = {
+  text: 'Hello, I am the Amiga narrator.', phonetic: false, pitch: 110, rate: 150, sex: 0, mode: 0, sampfreq: 22200, voice: 'free',
+};
+
 /**
  * Web Audio Module (WAM) Configuration
  */

@@ -52,6 +52,7 @@ import type {
   SynareConfig,
   SpaceLaserConfig,
   SamConfig,
+  NarratorConfig,
   WAMConfig,
   V2Config,
   V2SpeechConfig,
@@ -299,6 +300,7 @@ export interface InstrumentConfig {
   v2?: V2Config;
   v2Speech?: V2SpeechConfig;
   sam?: SamConfig;
+  narrator?: NarratorConfig;
   pinkTrombone?: PinkTromboneConfig;
   dectalk?: DECtalkConfig;
   synare?: SynareConfig;

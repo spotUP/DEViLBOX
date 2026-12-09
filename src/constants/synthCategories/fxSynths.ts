@@ -46,6 +46,15 @@ export const fxSynthEntries: Record<string, SynthInfo> = {
     icon: 'MessageSquare',
     color: 'amber',
   },
+  Narrator: {
+    type: 'Narrator',
+    name: 'Amiga Narrator',
+    shortName: 'Narr',
+    description: 'Amiga narrator.device speech (1985). Free voice built in; load a Workbench disk for the original Amiga voice.',
+    bestFor: ['Speech', 'Robotic Voices', 'Demoscene', 'FX'],
+    icon: 'MessageSquare',
+    color: 'amber',
+  },
   PinkTrombone: {
     type: 'PinkTrombone',
     name: 'Pink Trombone',

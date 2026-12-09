@@ -10,6 +10,7 @@ import {
   DEFAULT_SPACE_LASER,
   DEFAULT_V2,
   DEFAULT_SAM,
+  DEFAULT_NARRATOR,
   DEFAULT_SYNARE,
   DEFAULT_BUZZMACHINE,
   DEFAULT_DRUM_MACHINE,
@@ -109,6 +110,9 @@ export function ensureCompleteInstrumentConfig(inst: InstrumentConfig): Instrume
       break;
     case 'Sam':
       result.sam = deepMerge(DEFAULT_SAM, inst.sam || {});
+      break;
+    case 'Narrator':
+      result.narrator = deepMerge(DEFAULT_NARRATOR, inst.narrator || {});
       break;
     case 'Synare':
       result.synare = deepMerge(DEFAULT_SYNARE, inst.synare || {});

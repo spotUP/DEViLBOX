@@ -7,6 +7,9 @@
 
 import { useRef, useState, useCallback, useMemo } from 'react';
 import { renderSpeechSample, SAM_SAMPLE_RATE, type SpeechSampleOptions } from '@/engine/sam/renderSpeechSample';
+import { renderNarrator } from '@/engine/narrator/narratorRender';
+import { useNarratorVoiceStore } from '@/stores/useNarratorVoiceStore';
+import type { NarratorConfig } from '@/types/instrument/tonejs';
 import { WaveformProcessor } from '../lib/audio/WaveformProcessor';
 import { renderAdditiveSample, ADDITIVE_SAMPLE_RATE, type AdditiveSampleOptions } from '../lib/audio/renderAdditiveSample';
 import { stretchKeepPitch } from '../lib/audio/stretchKeepPitch';
@@ -134,7 +137,7 @@ export interface SampleEditorState {
   doResample: (rate: number) => Promise<void>;
   /** Change speed: length = 1 / (speedPercent / 100). keepPitch uses the Key Lock stretcher, else a resample. */
   doStretch: (speedPercent: number, keepPitch: boolean) => Promise<void>;
-  doSpeech: (text: string, opts: SpeechSampleOptions) => Promise<void>;
+  doSpeech: (text: string, opts: SpeechSampleOptions, narrator?: NarratorConfig) => Promise<void>;
   /** Feedback echo on the selection (or the whole sample); length stays. */
   doEcho: (delayMs: number, feedbackPercent: number) => Promise<void>;
   /** Replace the sample with the additive envelope synth's render. */
@@ -489,7 +492,14 @@ export function useSampleEditorState(opts: UseSampleEditorStateOptions): SampleE
     showAll();
   }, [audioBuffer, pushUndo, setAudioBuffer, onPersistBuffer, clearSelection, showAll]);
 
-  const doSpeech = useCallback(async (text: string, opts: SpeechSampleOptions) => {
+  const doSpeech = useCallback(async (text: string, opts: SpeechSampleOptions, narrator?: NarratorConfig) => {
+    if (narrator) {
+      const voice = narrator.voice === 'amiga' ? useNarratorVoiceStore.getState().amigaVoice : null;
+      const out = renderNarrator({ ...narrator, text }, voice);
+      if (!out) { notify.warning('Nothing to speak'); return; }
+      await replaceWithPcm(out.pcm, out.sampleRate, 'Narrator');
+      return;
+    }
     const pcm = renderSpeechSample(text, opts);
     if (!pcm) { notify.warning('Nothing to speak'); return; }
     await replaceWithPcm(pcm, SAM_SAMPLE_RATE, 'Speech');

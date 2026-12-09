@@ -393,7 +393,7 @@ const MONO_SYNTH_TYPES = new Set([
   'DubSiren', 'SpaceLaser', 'Synare', 'ReRebirth303',
   // Speech synthesis chips (single voice)
   'MAMEMEA8000', 'MAMETMS5220', 'MAMESP0250', 'MAMEVotrax',
-  'Sam', 'V2Speech',
+  'Sam', 'Narrator', 'V2Speech',
   // Single-voice generator chips
   'MAMECM3394', 'MAMETMS36XX', 'MAMESN76477',
   'MAMEUPD931', 'MAMEUPD933',
@@ -588,6 +588,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
         updates.dubSiren ||
         updates.synare ||
         updates.sam ||
+        updates.narrator ||
         updates.v2Speech ||
         updates.tb303 ||
         updates.buzzmachine ||
@@ -758,6 +759,11 @@ export const useInstrumentStore = create<InstrumentStore>()(
             // SAM Speech synth - uses applyConfig pattern
             if (updatedInstrument.synthType === 'Sam' && updatedInstrument.sam && updates.sam) {
               engine.updateComplexSynthParameters(id, updatedInstrument.sam);
+              return; // Handled
+            }
+
+            if (updatedInstrument.synthType === 'Narrator' && updatedInstrument.narrator && updates.narrator) {
+              engine.updateComplexSynthParameters(id, updatedInstrument.narrator);
               return; // Handled
             }
 
@@ -1060,7 +1066,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
           'SetBfree', 'SynthV1', 'Monique', 'VL1', 'TalNoizeMaker', 'Aeolus',
           'FluidSynth', 'Sfizz',
           'TunefishSynth', 'OidosSynth', 'WaveSabreSynth', 'OpenWurli', 'ReRebirth303', 'ReRebirth808', 'ReRebirth909', 'OPL3', 'DX7',
-          'PinkTrombone', 'DECtalk', 'Sam', 'V2', 'V2Speech', 'Synare',
+          'PinkTrombone', 'DECtalk', 'Sam', 'Narrator', 'V2', 'V2Speech', 'Synare',
           'TB303', 'Buzz3o3', 'DubSiren', 'SpaceLaser',
         ];
         if (updatedInst && applyConfigSynthTypes.includes(updatedInst.synthType) && !synthTypeChanging && !isPresetLoad) {
@@ -1161,6 +1167,9 @@ export const useInstrumentStore = create<InstrumentStore>()(
         // Sam
         else if (mergedInst.synthType === 'Sam' && mergedInst.sam && updates.sam) {
           engine.updateComplexSynthParameters(id, mergedInst.sam);
+        }
+        else if (mergedInst.synthType === 'Narrator' && mergedInst.narrator && updates.narrator) {
+          engine.updateComplexSynthParameters(id, mergedInst.narrator);
         }
         // Synare
         else if (mergedInst.synthType === 'Synare' && mergedInst.synare && updates.synare) {

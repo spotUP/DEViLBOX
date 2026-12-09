@@ -184,6 +184,7 @@ export type SynthType =
   | 'V2'               // Farbrausch V2 Synth
   | 'V2Speech'         // Farbrausch V2 Speech Synth
   | 'Sam'              // Commodore SAM Speech Synth
+  | 'Narrator'         // Amiga narrator.device speech (narrator-ts)
   | 'PinkTrombone'     // Pink Trombone vocal tract synthesizer
   | 'DECtalk'          // DECtalk formant speech synthesizer (Stephen Hawking voice)
   | 'Synare'           // Synare 3 (Electronic Percussion)

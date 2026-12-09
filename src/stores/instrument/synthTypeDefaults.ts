@@ -15,6 +15,7 @@ import {
   DEFAULT_SPACE_LASER,
   DEFAULT_V2,
   DEFAULT_SAM,
+  DEFAULT_NARRATOR,
   DEFAULT_V2_SPEECH,
   DEFAULT_SYNARE,
   DEFAULT_OPENWURLI,
@@ -114,6 +115,10 @@ export function applySynthTypeDefaults(instrument: InstrumentConfig, pickedType:
   // Auto-initialize Sam config when synthType changes to 'Sam'
   if (newType === 'Sam' && !instrument.sam) {
     instrument.sam = { ...DEFAULT_SAM };
+  }
+
+  if (newType === 'Narrator' && !instrument.narrator) {
+    instrument.narrator = { ...DEFAULT_NARRATOR };
   }
 
   // Auto-initialize V2Speech config when synthType changes to 'V2Speech'

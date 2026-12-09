@@ -2134,7 +2134,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
       <SampleSpeechDialog
         isOpen={showSpeech}
         onClose={() => setShowSpeech(false)}
-        onApply={(text, opts) => { setShowSpeech(false); void doSpeech(text, opts); }}
+        onApply={(text, opts, narrator) => { setShowSpeech(false); void doSpeech(text, opts, narrator); }}
       />
 
       <SampleEchoDialog

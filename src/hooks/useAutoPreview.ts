@@ -17,6 +17,7 @@ const PREVIEW_DEBOUNCE_MS = 400; // Wait 400ms after last change before triggeri
 /** Synth types that don't produce useful audio from a simple note trigger */
 const SKIP_PREVIEW_TYPES: Set<SynthType> = new Set([
   'Sam',
+  'Narrator',
   'V2Speech' as SynthType,
   'DrumKit' as SynthType,
   'ChiptuneModule' as SynthType,

@@ -15,6 +15,7 @@ import { SpaceLaserSynth } from '../../SpaceLaserSynth';
 import { V2Synth } from '../../v2/V2Synth';
 import { V2SpeechSynth } from '../../v2/V2SpeechSynth';
 import { SAMSynth } from '../../sam/SAMSynth';
+import { NarratorSynth } from '../../narrator/NarratorSynth';
 import { DECtalkSynth } from '../../dectalk/DECtalkSynth';
 import { SynareSynth } from '../../SynareSynth';
 import { CZ101Synth } from '../../cz101/CZ101Synth';
@@ -32,7 +33,7 @@ import {
   OscBassSynth, CrushBassSynth, SonarPingSynth, RadioRiserSynth, SubSwellSynth,
 } from '../../dub/DubDerivedSynths';
 import {
-  DEFAULT_DUB_SIREN, DEFAULT_SPACE_LASER, DEFAULT_SAM, DEFAULT_DECTALK, DEFAULT_SYNARE,
+  DEFAULT_DUB_SIREN, DEFAULT_SPACE_LASER, DEFAULT_SAM, DEFAULT_NARRATOR, DEFAULT_DECTALK, DEFAULT_SYNARE,
   DEFAULT_DRUMKIT,
   DEFAULT_OSC_BASS, DEFAULT_CRUSH_BASS, DEFAULT_SONAR_PING, DEFAULT_RADIO_RISER, DEFAULT_SUB_SWELL,
 } from '@/types/instrument';
@@ -120,6 +121,17 @@ const speechAndSpecialDescs: SynthDescriptor[] = [
       (synth as any).triggerRelease(time);
       return true;
     },
+  },
+  {
+    id: 'Narrator',
+    name: 'Amiga Narrator',
+    category: 'wasm',
+    loadMode: 'lazy',
+    sharedInstance: true,
+    useSynthBus: true,
+    volumeOffsetDb: 16,
+    create: (config) => new NarratorSynth({ ...DEFAULT_NARRATOR, ...config.narrator }) as unknown as Tone.ToneAudioNode,
+    onTriggerRelease: () => true, // one-shot: plays to completion
   },
   {
     id: 'DECtalk',

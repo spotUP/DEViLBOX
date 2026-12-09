@@ -183,6 +183,7 @@ export function getEditorMode(
   if (synthType === 'GranularSynth') return 'granular';
   if (isV2Type(synthType)) return 'v2';
   if (synthType === 'Sam') return 'sam';
+  if (synthType === 'Narrator') return 'narrator';
   if (synthType === 'PinkTrombone') return 'pinktrombone';
   if (synthType === 'DECtalk') return 'dectalk';
   if (isSynareType(synthType)) return 'synare';

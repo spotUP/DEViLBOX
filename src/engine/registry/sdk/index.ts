@@ -66,7 +66,7 @@ SynthRegistry.registerLazy(
 // ── Misc synths (speech, JUCE WASM, special, dub-derived) ────────────────────
 SynthRegistry.registerLazy(
   [
-    'DubSiren', 'SpaceLaser', 'V2', 'V2Speech', 'Sam', 'DECtalk', 'Synare',
+    'DubSiren', 'SpaceLaser', 'V2', 'V2Speech', 'Sam', 'Narrator', 'DECtalk', 'Synare',
     'CZ101', 'CEM3394', 'SCSP',
     'MAMEVFX', 'VFX', 'D50', 'MAMEDOC', 'MAMERSA', 'MAMESWP30',
     'DrumKit', 'Wavetable', 'ChiptuneModule',
