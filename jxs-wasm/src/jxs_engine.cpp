@@ -178,6 +178,7 @@ struct State {
   bool timing_only = false;
   bool measuring = false;   // the silent length pass: it ends at the loop point instead of looping
   uint32_t isomask = 0;     // voices an isolation slot carries: left out of the main mix
+  uint32_t mutemask = 0;    // muted voices (bit c): silent in the main mix, echo and per-voice output
   float vmono[16];          // each voice's dry contribution to the frame mix_frame last made
   float vside[16] = {0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f};  // where it sits: right share of its pan (0 left, 1 right)
   int16_t echoL[65536], echoR[65536];
@@ -739,6 +740,7 @@ void mix_frame(State& s, int e, int& outL, int& outR, int& eL, int& eR) {
       a = ((h.w[h.base + j] * f) >> 8) + ((h.w[h.base + i] * (255 - f)) >> 8);
       h.phase = static_cast<uint16_t>(static_cast<uint16_t>(h.phase + h.step) & h.mask);
     }
+    if ((s.mutemask >> c) & 1u) continue;   // muted: keeps its place in time, vmono stays 0
     const int vl = (a * h.L) >> 8, vr = (a * h.R) >> 8;
     // The voice's two main-mix sides, (vl + vr) / (2N) * amp/100 in all, shared out by its own pan: a
     // slot gives vmono * (1 - vside) to the left and vmono * vside to the right, which is exactly

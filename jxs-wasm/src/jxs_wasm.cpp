@@ -43,6 +43,8 @@ EMSCRIPTEN_KEEPALIVE float jxs_voice_side(int c) { return g_open && g && c >= 0 
 EMSCRIPTEN_KEEPALIVE unsigned jxs_note_starts(int c) { return g_open && g && c >= 0 && c < 16 ? g->starts[c] : 0u; }
 /* Voices an isolation slot carries (bit c): left out of the main mix. */
 EMSCRIPTEN_KEEPALIVE void jxs_set_isolated(unsigned mask) { if (g_open && g) g->isomask = mask; }
+/* Muted voices (bit c): silent everywhere, their per-voice frames included. */
+EMSCRIPTEN_KEEPALIVE void jxs_set_muted(unsigned mask) { if (g_open && g) g->mutemask = mask; }
 
 EMSCRIPTEN_KEEPALIVE void jxs_close(void) {
   synthw_jxs_close();

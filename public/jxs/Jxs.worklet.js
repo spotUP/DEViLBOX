@@ -32,6 +32,7 @@ class JxsProcessor extends AudioWorkletProcessor {
     // Per-voice mono queues (aligned with q) and the per-quantum voice buffers handed to
     // worklets/channel-outputs.js (dub sends, isolation) and channel-stream.js (scopes, VU).
     this.voices = 0;
+    this.muteMask = 0;   // muted voices (bit c), re-applied every render so a reopened song keeps it
     this.vq = [];
     this.chBufs = [];
     // Channel meters: each voice's peak since the last report, and the report cadence.
@@ -70,6 +71,7 @@ class JxsProcessor extends AudioWorkletProcessor {
         this.port.postMessage({ type: 'stopped' });
         break;
       case 'pause': this.playing = !this.playing; break;
+      case 'setMuteMask': this.muteMask = data.mutedVoices >>> 0; break;
       case 'previewLoad': this.previewLoad(data.buffer); break;
       case 'noteOn': if (this.previewOn) { this.pqlen = 0; this.pfrac = 0; this.module._jxs_preview_note(data.instrument, data.note); } break;
       case 'noteOff': if (this.previewOn) this.module._jxs_preview_stop(); break;
@@ -248,6 +250,7 @@ class JxsProcessor extends AudioWorkletProcessor {
     // Linear resample from the engine's 48 kHz to the context rate.
     const ratio = 44100 / sampleRate;
     const need = Math.floor(this.frac + (n - 1) * ratio) + 2;
+    if (this.module._jxs_set_muted) this.module._jxs_set_muted(this.muteMask);
     this.fill(need);
     const o = this._outs;
     if (o && this.module._jxs_set_isolated) this.module._jxs_set_isolated(o.isolatedMask >>> 0);

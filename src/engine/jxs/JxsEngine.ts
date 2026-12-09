@@ -37,6 +37,8 @@ export class JxsEngine extends WASMChannelOutputsEngine {
   /** Bars one pass plays (jxsPlayRange): songPositions[0] = firstBar. */
   private _range = { firstBar: 0, lastBar: Number.MAX_SAFE_INTEGER };
   private _songEndCallback: (() => void) | null = null;
+  /** Bit c set = voice c audible (the mixer's mask); the worklet mutes the rest in the WASM. */
+  private _muteMask = 0xffff;
   private _positionCallbacks = new Set<(update: JxsPositionUpdate) => void>();
 
   private constructor() {
@@ -86,6 +88,7 @@ export class JxsEngine extends WASMChannelOutputsEngine {
       type: 'init', sampleRate: ctx.sampleRate,
       wasmBinary: JxsEngine.cache.wasmBinary, jsCode: JxsEngine.cache.jsCode,
     });
+    this.sendMuteMask();
     this.workletNode.connect(this.output, 0);
   }
 
@@ -156,6 +159,15 @@ export class JxsEngine extends WASMChannelOutputsEngine {
   }
   stop(): void { meterFeed.clearHeld(); this.workletNode?.port.postMessage({ type: 'stop' }); }
   pause(): void { this.workletNode?.port.postMessage({ type: 'pause' }); }
+
+  /** Mixer mute/solo: bit c set = voice c audible. Muted voices are silent in the main mix and in their per-voice outputs. */
+  setMuteMask(mask: number): void {
+    this._muteMask = mask;
+    this.sendMuteMask();
+  }
+  private sendMuteMask(): void {
+    this.workletNode?.port.postMessage({ type: 'setMuteMask', mutedVoices: ~this._muteMask & 0xffff });
+  }
 
   /** Hand the worklet the song's bytes for its keyboard copy of the module. */
   previewLoad(buffer: ArrayBuffer): void {
