@@ -176,20 +176,25 @@ describe('GTVisualMapping', () => {
   });
 
   describe('Command helpers', () => {
-    it('gets command info by hex', () => {
-      expect(getCommandInfo(0x01).name).toBe('PrtUp');
+    it('labels all 16 commands with the engine numbering (gtultra-wasm/src/gcommon.h CMD_*)', () => {
+      const engine = [
+        'Do Nothing', 'Portamento Up', 'Portamento Down', 'Tone Portamento',
+        'Vibrato', 'Set Attack/Decay', 'Set Sustain/Release', 'Set Waveform',
+        'Wave Table Pointer', 'Pulse Table Pointer', 'Filter Table Pointer', 'Filter Control',
+        'Filter Cutoff', 'Master Volume', 'Funk Tempo', 'Set Tempo',
+      ];
+      expect(engine.map((_, hex) => getCommandInfo(hex).name)).toEqual(engine);
       expect(getCommandInfo(0x04).description).toBe('Vibrato');
-      expect(getCommandInfo(0x00).name).toBe('---');
     });
 
     it('returns default for unknown commands', () => {
-      expect(getCommandInfo(0xFF).name).toBe('---');
+      expect(getCommandInfo(0xFF).name).toBe('Do Nothing');
     });
 
     it('formats command labels', () => {
       expect(commandLabel(0, 0)).toBe('--- --');
-      expect(commandLabel(0x01, 0x20)).toBe('PrtUp 20');
-      expect(commandLabel(0x0C, 0x0F)).toBe('Vol   0F');
+      expect(commandLabel(0x01, 0x20)).toBe('Portamento Up 20');
+      expect(commandLabel(0x0D, 0x0F)).toBe('Master Volume 0F');
     });
   });
 });

@@ -210,7 +210,9 @@ describe('GTTableCodec — Helpers', () => {
 
   it('waveCommandLabel returns known labels', () => {
     expect(waveCommandLabel(0xF4)).toBe('Vibrato');
-    expect(waveCommandLabel(0xF1)).toBe('Porta Up');
+    expect(waveCommandLabel(0xF1)).toBe('Portamento Up');
+    expect(waveCommandLabel(0xF7)).toBe('Set Waveform');
+    expect(waveCommandLabel(0xFD)).toBe('Master Volume');
     expect(waveCommandLabel(0xFF)).toBe('CMD $FF');
   });
 });

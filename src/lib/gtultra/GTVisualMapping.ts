@@ -194,23 +194,24 @@ export interface GTCommand {
   paramDesc: string;
 }
 
+/** Pattern commands 0-F, numbered as gtultra-wasm/src/gcommon.h CMD_*; wave table bytes $F0-$FE run the same commands. */
 export const GT_COMMANDS: GTCommand[] = [
-  { hex: 0x00, name: '---', description: 'No command', paramDesc: '' },
-  { hex: 0x01, name: 'PrtUp', description: 'Portamento up', paramDesc: 'Speed (00-FF)' },
-  { hex: 0x02, name: 'PrtDn', description: 'Portamento down', paramDesc: 'Speed (00-FF)' },
-  { hex: 0x03, name: 'TnPrt', description: 'Tone portamento', paramDesc: 'Speed (00-FF)' },
-  { hex: 0x04, name: 'Vibra', description: 'Vibrato', paramDesc: 'Speed/Depth (xy)' },
-  { hex: 0x05, name: 'ADset', description: 'Set Attack/Decay', paramDesc: 'AD value (00-FF)' },
-  { hex: 0x06, name: 'SRset', description: 'Set Sustain/Release', paramDesc: 'SR value (00-FF)' },
-  { hex: 0x07, name: 'WvTbl', description: 'Set wave table pointer', paramDesc: 'Table index (00-FF)' },
-  { hex: 0x08, name: 'PlTbl', description: 'Set pulse table pointer', paramDesc: 'Table index (00-FF)' },
-  { hex: 0x09, name: 'FiTbl', description: 'Set filter table pointer', paramDesc: 'Table index (00-FF)' },
-  { hex: 0x0A, name: 'FiCut', description: 'Set filter cutoff', paramDesc: 'Cutoff (00-FF)' },
-  { hex: 0x0B, name: 'FiRes', description: 'Set filter resonance', paramDesc: 'Resonance (00-F0)' },
-  { hex: 0x0C, name: 'Vol  ', description: 'Set volume', paramDesc: 'Volume (00-0F)' },
-  { hex: 0x0D, name: 'SpTbl', description: 'Set speed table pointer', paramDesc: 'Table index (00-FF)' },
-  { hex: 0x0E, name: 'Tempo', description: 'Set tempo', paramDesc: 'Tempo value' },
-  { hex: 0x0F, name: 'GtTmr', description: 'Set gate timer', paramDesc: 'Timer value (00-FF)' },
+  { hex: 0x00, name: 'Do Nothing', description: 'No command', paramDesc: '' },
+  { hex: 0x01, name: 'Portamento Up', description: 'Slide pitch up', paramDesc: 'Speed table index (00-FF)' },
+  { hex: 0x02, name: 'Portamento Down', description: 'Slide pitch down', paramDesc: 'Speed table index (00-FF)' },
+  { hex: 0x03, name: 'Tone Portamento', description: 'Slide pitch to the note', paramDesc: 'Speed table index (00 = tie note)' },
+  { hex: 0x04, name: 'Vibrato', description: 'Vibrato', paramDesc: 'Speed table index (00-FF)' },
+  { hex: 0x05, name: 'Set Attack/Decay', description: 'Set the attack/decay register', paramDesc: 'Attack/decay value (00-FF)' },
+  { hex: 0x06, name: 'Set Sustain/Release', description: 'Set the sustain/release register', paramDesc: 'Sustain/release value (00-FF)' },
+  { hex: 0x07, name: 'Set Waveform', description: 'Set the waveform register', paramDesc: 'Waveform value (00-FF)' },
+  { hex: 0x08, name: 'Wave Table Pointer', description: 'Set the wave table position', paramDesc: 'Table index (00 = stop)' },
+  { hex: 0x09, name: 'Pulse Table Pointer', description: 'Set the pulse table position', paramDesc: 'Table index (00 = stop)' },
+  { hex: 0x0A, name: 'Filter Table Pointer', description: 'Set the filter table position', paramDesc: 'Table index (00 = stop)' },
+  { hex: 0x0B, name: 'Filter Control', description: 'Set filter resonance and channel routing', paramDesc: 'Resonance and channel bits (xy, 00 = off)' },
+  { hex: 0x0C, name: 'Filter Cutoff', description: 'Set the filter cutoff', paramDesc: 'Cutoff (00-FF)' },
+  { hex: 0x0D, name: 'Master Volume', description: 'Set the master volume', paramDesc: 'Volume (00-0F)' },
+  { hex: 0x0E, name: 'Funk Tempo', description: 'Alternate two tempos from the speed table', paramDesc: 'Speed table index (00-FF)' },
+  { hex: 0x0F, name: 'Set Tempo', description: 'Set the tempo', paramDesc: 'Tempo (03-7F all channels, 83-FF this channel)' },
 ];
 
 /** Get command info by hex value */

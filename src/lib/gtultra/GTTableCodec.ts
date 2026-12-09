@@ -18,6 +18,8 @@
  *   0xFF           = end/jump marker (right = jump target, 0 = stop)
  */
 
+import { getCommandInfo } from './GTVisualMapping';
+
 // ── Wave Table ──────────────────────────────────────────────────────────────
 
 export interface WaveStep {
@@ -364,25 +366,10 @@ export function encodeSpeedTable(entries: SpeedEntry[]): { left: number[]; right
 
 // ── Wave table command labels ───────────────────────────────────────────────
 
-const WAVE_CMD_NAMES: Record<number, string> = {
-  0xF0: 'NOP',
-  0xF1: 'Porta Up',
-  0xF2: 'Porta Down',
-  0xF3: 'Tone Porta',
-  0xF4: 'Vibrato',
-  0xF5: 'Set AD',
-  0xF6: 'Set SR',
-  0xF7: 'Set Wave',
-  0xF9: 'Pulse Ptr',
-  0xFA: 'Filter Ptr',
-  0xFB: 'Filter Ctrl',
-  0xFC: 'Cutoff',
-  0xFD: 'Master Vol',
-};
-
-/** Get human-readable label for a wave table command byte */
+/** Get human-readable label for a wave table command byte ($F0-$FE run pattern command 0-E, gcommon.h WAVECMD..WAVELASTCMD) */
 export function waveCommandLabel(cmdByte: number): string {
-  return WAVE_CMD_NAMES[cmdByte] ?? `CMD $${cmdByte.toString(16).toUpperCase()}`;
+  if (cmdByte >= 0xF0 && cmdByte <= 0xFE) return getCommandInfo(cmdByte & 0x0F).name;
+  return `CMD $${cmdByte.toString(16).toUpperCase()}`;
 }
 
 /** Get waveform name from waveform bits */
