@@ -19,6 +19,44 @@ export interface FurnaceSongSettings {
   grooves?: number[][];
 }
 
+/** A cover image stored inside the .dbx (downscaled in the browser before it gets here). */
+export interface SongCover {
+  /** 'image/jpeg' or 'image/png'. */
+  mime: string;
+  base64: string;
+}
+
+/**
+ * Author-supplied song details, all optional. Saved in the .dbx under
+ * metadata.info, written to exported audio tags (ID3v2.4, WAV) and shown to
+ * the OS media controls. Title and artist stay ProjectMetadata.name / author.
+ */
+export interface SongInfo {
+  album?: string;
+  albumArtist?: string;
+  /** Release date, ISO-style: 2026, 2026-12 or 2026-12-09. */
+  releaseDate?: string;
+  genre?: string;
+  tags?: string;
+  composer?: string;
+  arranger?: string;
+  group?: string;
+  label?: string;
+  copyright?: string;
+  license?: string;
+  website?: string;
+  contact?: string;
+  lyrics?: string;
+  greetings?: string;
+  platform?: string;
+  trackNumber?: string;
+  bpm?: string;
+  musicalKey?: string;
+  /** ISO 639-2 code, e.g. 'eng', 'swe'. */
+  language?: string;
+  cover?: SongCover;
+}
+
 export interface ProjectMetadata {
   id: string;
   name: string;
@@ -28,6 +66,8 @@ export interface ProjectMetadata {
   modifiedAt: string;
   version: string;
   furnace?: FurnaceSongSettings;
+  /** Author-supplied details and cover; absent in older .dbx files. */
+  info?: SongInfo;
 }
 
 export interface ProjectState {

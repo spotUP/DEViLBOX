@@ -57,7 +57,7 @@ export interface SongToApply {
   order: number[];
   bpm: number;
   speed: number;
-  metadata: { name: string; author?: string; description?: string };
+  metadata: { name: string; author?: string; description?: string; info?: import('@/types/project').SongInfo };
   /** The original module bytes/format for re-export, or null. */
   originalModuleData: Parameters<FormatState['setOriginalModuleData']>[0] | null;
   /**
@@ -231,6 +231,8 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
     name: song.metadata.name,
     author: song.metadata.author ?? '',
     description: song.metadata.description ?? '',
+    // Replaced, never merged: an imported module or an older .dbx clears the previous song's details.
+    info: song.metadata.info,
   });
 
   if (song.extras) await applyProjectExtras(song.extras);

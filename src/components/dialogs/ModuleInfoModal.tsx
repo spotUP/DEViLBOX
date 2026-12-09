@@ -11,6 +11,7 @@ import { useModlandResultStore } from '@stores/useModlandResultStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useShallow } from 'zustand/react/shallow';
 import { X, Disc3, Database, Zap, Settings, MessageSquare } from 'lucide-react';
+import { useUIStore } from '@stores/useUIStore';
 import { FurnaceSongInfoEditor } from './FurnaceSongInfoEditor';
 import { furnaceModuleExportAvailable } from '@/lib/export/FurnaceModuleExporter';
 import { useModalClose } from '@hooks/useDialogKeyboard';
@@ -132,6 +133,9 @@ export const ModuleInfoModal: React.FC<Props> = ({ isOpen, onClose }) => {
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-2.5 border-b border-dark-border">
           <span className="text-sm font-bold text-text-primary">Module Info</span>
+          <Button variant="default" size="sm" className="ml-auto mr-2" onClick={() => useUIStore.getState().openModal('songMetadata')}>
+            Edit Metadata
+          </Button>
           <Button variant="ghost" size="sm" onClick={onClose} className="text-text-secondary hover:text-text-primary">
             <X size={16} />
           </Button>
