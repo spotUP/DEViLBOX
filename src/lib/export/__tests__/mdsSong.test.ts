@@ -438,6 +438,12 @@ describe('furnaceToMds', () => {
     expect(s.lossy.some((l) => l.startsWith('extended channel 3: OP2-OP4 instrument other'))).toBe(false);
     expect(s.lossy.some((l) => l.startsWith('extended channel 3: OP2-OP4 instrument algorithm'))).toBe(false);
   });
+  it('SpareHalloween2: 00xy under a linear 01xx/02xx is held per Furnace tick until the slide reaches its target, not lossy', async () => {
+    // playback.cpp nextTick steps the arp only while portaSpeed < 1; 02 08 on FM5/FM6 (o51) and 02 20 / 01 25 on FM1 (o46) never reach
+    // note -60 / 119 inside the row, so the arp holds exactly as Furnace holds it. Only 03xx / non-linear slides stay row-level.
+    const s = await convert('SpareHalloween2.fur');
+    expect(s.lossy.some((l) => l.startsWith('00xy under a pitch slide'))).toBe(false);
+  });
   it('highscorefollin (Furnace version < 224): FM operators parse without the v224 block byte, so the Wurlitzer voice writes TL 1e 1c 10 16 like Furnace', async () => {
     // Raw FM feature: f4 47 00 20 | 52 1e df 07 ... The extra block byte read shifted every operator one byte (TL 5f 5f 19 19, -14 dB on FM1).
     const m = await parse('highscorefollin.fur');

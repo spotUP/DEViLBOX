@@ -1350,12 +1350,17 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         fxRow = [];
         if (fxArp && (dac || pcmOn || delay || insRef(kind, ins).mtab >= 0)) lossy.add(dac || pcmOn ? '00xy on a sample' : delay ? '00xy with EDxx delay' : '00xy on an instrument arp macro (the table transpose replaces it)');
         else if (fxArp || fxO) {
-          // Furnace holds the arp while a slide runs (portaSpeed >= 1). shortcut: frozen for the whole row; upgrade if a song arps into a 03xx.
-          const held = !!(prate || nrate || portaXx || pXx);
-          if (fxArp && held) lossy.add('00xy under a pitch slide (held)');
+          // Furnace steps the arp only while portaSpeed < 1 (playback.cpp nextTick, after the porta step of the same tick). A linear
+          // 01xx/02xx keeps portaSpeed until its Furnace target (note 119 / -60) is reached with targetResetsSlides: per Furnace tick j
+          // of the row the offset is p0 + prate * j. shortcut: a 03xx porta or non-linear 01xx/02xx holds the arp for the whole row;
+          // upgrade with a per-tick porta model if a song arps into one.
+          const porta = !!(nrate || portaXx || pXx), nv0 = isNote ? nv : curNv, p0 = isNote ? 0 : poff;
+          const pL = (prate > 0 ? 119 - nv0 : -(nv0 + 60)) * 128;
+          const held = (j: number) => porta || (!!prate && (nv0 < 0 || !m.compatFlags.targetResetsSlides || (prate > 0 ? p0 + prate * j < pL : p0 + prate * j > pL)));
+          if (fxArp && porta) lossy.add('00xy under a 03xx porta or non-linear 01xx/02xx (held for the row)');
           fxF0 = fTick(tick);
           for (let f = fxF0; f < fTick(tick + c.ticks[i]); f++) {
-            if (fxArp && !fxYield && !held) { if (--fxTk < 1) { fxTk = fxSp; fxSt = fxSt >= 2 ? 0 : fxSt + 1; fxO = [0, fxArp >> 4, fxArp & 15][fxSt]; } }
+            if (fxArp && !fxYield && !held(f - fxF0 + 1)) { if (--fxTk < 1) { fxTk = fxSp; fxSt = fxSt >= 2 ? 0 : fxSt + 1; fxO = [0, fxArp >> 4, fxArp & 15][fxSt]; } }
             else fxYield = false;
             fxRow.push(fxO);
           }
