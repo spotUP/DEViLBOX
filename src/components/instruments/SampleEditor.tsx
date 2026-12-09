@@ -1883,7 +1883,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
               <Button variant="ghost" size="sm" onClick={() => setValueDialog('amplify')} title="Amplify by a percentage">Amplify</Button>
               <Button variant="ghost" size="sm" onClick={() => setValueDialog('resample')} title="Resample to a new rate">Resample</Button>
               <Button variant="ghost" size="sm" onClick={() => setShowStretch(true)} title="Change speed, optionally keeping the pitch">Speed</Button>
-              <Button variant="ghost" size="sm" onClick={() => setShowSpeech(true)} title="Replace the sample with typed text, spoken by SAM">Text to Speech</Button>
+              <Button variant="ghost" size="sm" onClick={() => setShowSpeech(true)} title="Replace the sample with typed text, spoken by SAM or the Amiga Narrator">Text to Speech</Button>
               <Button variant="ghost" size="sm" onClick={() => setShowEcho(true)} disabled={!audioBuffer} title="Feedback echo into the selection or the whole sample">Echo</Button>
               <Button variant="ghost" size="sm" onClick={() => setShowAdditive(true)} title="Replace the sample with an additive synth render (harmonics + envelope)">Additive Synth</Button>
             </div>
@@ -2135,6 +2135,8 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
         isOpen={showSpeech}
         onClose={() => setShowSpeech(false)}
         onApply={(text, opts, narrator) => { setShowSpeech(false); void doSpeech(text, opts, narrator); }}
+        // shortcut: an Audio Sculpture song is told by its AM instruments (every song we have holds some), as UADEEngine does
+        defaultEngine={allInstruments.some((i) => i.startrekkerAM?.variant === 'audioSculpture') ? 'narrator' : 'sam'}
       />
 
       <SampleEchoDialog

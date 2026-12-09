@@ -3,7 +3,7 @@
  * into the sample. The Narrator engine reuses the Narrator synth's own controls (NarratorControls), so Sonix and
  * every other sampled instrument reach the narrator through this one dialog.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Modal } from '@components/ui/Modal';
 import { ModalHeader } from '@components/ui/ModalHeader';
 import { ModalFooter } from '@components/ui/ModalFooter';
@@ -14,7 +14,7 @@ import { NarratorControls } from '@components/instruments/controls/NarratorContr
 import { DEFAULT_SPEECH_SAMPLE, type SpeechSampleOptions } from '@/engine/sam/renderSpeechSample';
 import { DEFAULT_NARRATOR, type NarratorConfig } from '@/types/instrument/tonejs';
 
-type SpeechEngine = 'sam' | 'narrator';
+export type SpeechEngine = 'sam' | 'narrator';
 const ENGINE_OPTIONS = [{ value: 'sam', label: 'SAM' }, { value: 'narrator', label: 'Amiga Narrator' }];
 
 export interface SampleSpeechDialogProps {
@@ -22,12 +22,15 @@ export interface SampleSpeechDialogProps {
   onClose: () => void;
   /** `narrator` set = render with the Amiga Narrator (its own text field), else SAM with `opts`. */
   onApply: (text: string, opts: SpeechSampleOptions, narrator?: NarratorConfig) => void;
+  /** Engine the dialog opens on: `narrator` for Audio Sculpture, whose "Text to synthesize" spoke through narrator.device. */
+  defaultEngine?: SpeechEngine;
 }
 
-export const SampleSpeechDialog: React.FC<SampleSpeechDialogProps> = ({ isOpen, onClose, onApply }) => {
+export const SampleSpeechDialog: React.FC<SampleSpeechDialogProps> = ({ isOpen, onClose, onApply, defaultEngine = 'sam' }) => {
   const [text, setText] = useState('');
   const [opts, setOpts] = useState<SpeechSampleOptions>(DEFAULT_SPEECH_SAMPLE);
-  const [engine, setEngine] = useState<SpeechEngine>('sam');
+  const [engine, setEngine] = useState<SpeechEngine>(defaultEngine);
+  useEffect(() => { if (isOpen) setEngine(defaultEngine); }, [isOpen, defaultEngine]);
   const [narrator, setNarrator] = useState<NarratorConfig>(DEFAULT_NARRATOR);
   const set = (key: keyof SpeechSampleOptions) => (v: number) => setOpts((o) => ({ ...o, [key]: Math.round(v) }));
   const spoken = engine === 'narrator' ? narrator.text : text;
