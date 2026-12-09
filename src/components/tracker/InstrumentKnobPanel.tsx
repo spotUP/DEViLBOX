@@ -159,7 +159,7 @@ const GenericSynthKnobs: React.FC<{
   const sections: { show: boolean; label: string; accent: string; bg: string; bgEnd: string; border: string; content: React.ReactNode }[] = [
     {
       show: hasOsc,
-      label: 'Oscillator', accent: '#22d3ee', bg: 'var(--color-bg-secondary)', bgEnd: 'var(--color-bg)', border: '#0a1e30',
+      label: 'Oscillator', accent: '#22d3ee', bg: 'var(--color-bg-secondary)', bgEnd: 'var(--color-bg)', border: `color-mix(in srgb, ${themeHue('#22d3ee')} 30%, var(--color-border))`,
       content: (
         <div className="flex items-end gap-3">
           <Knob paramKey={resolveParamKey(instrument.synthType, 'oscillator.detune')} value={osc?.detune ?? 0} min={-100} max={100} onChange={(v) => updateOsc('detune', v)} label="Detune" color="#22d3ee" size="sm" formatValue={(v) => `${Math.round(v)}¢`} />
@@ -168,7 +168,7 @@ const GenericSynthKnobs: React.FC<{
     },
     {
       show: hasEnv,
-      label: 'Envelope', accent: '#4ade80', bg: 'var(--color-bg)', bgEnd: 'var(--color-bg)', border: '#0a2a0e',
+      label: 'Envelope', accent: '#4ade80', bg: 'var(--color-bg-secondary)', bgEnd: 'var(--color-bg)', border: `color-mix(in srgb, ${themeHue('#4ade80')} 30%, var(--color-border))`,
       content: (
         <div className="flex items-end gap-3">
           <Knob paramKey={resolveParamKey(instrument.synthType, 'envelope.attack')} value={env?.attack ?? 10} min={0} max={2000} onChange={(v) => updateEnv('attack', v)} label="Attack" color="#4ade80" size="sm" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}s` : `${Math.round(v)}ms`} />
@@ -180,7 +180,7 @@ const GenericSynthKnobs: React.FC<{
     },
     {
       show: hasFilter,
-      label: 'Filter', accent: '#fb923c', bg: 'var(--color-bg-secondary)', bgEnd: 'var(--color-bg)', border: '#301e0a',
+      label: 'Filter', accent: '#fb923c', bg: 'var(--color-bg-secondary)', bgEnd: 'var(--color-bg)', border: `color-mix(in srgb, ${themeHue('#fb923c')} 30%, var(--color-border))`,
       content: (
         <div className="flex items-end gap-3">
           <Knob paramKey={resolveParamKey(instrument.synthType, 'filter.frequency')} value={filter?.frequency ?? 2000} min={20} max={20000} onChange={(v) => updateFilter('frequency', v)} label="Cutoff" color="#fb923c" size="sm" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
@@ -190,7 +190,7 @@ const GenericSynthKnobs: React.FC<{
     },
     {
       show: hasFilterEnv,
-      label: 'Filter Env', accent: '#c084fc', bg: '#1a0a22', bgEnd: 'var(--color-bg)', border: '#2a1430',
+      label: 'Filter Env', accent: '#c084fc', bg: 'var(--color-bg-secondary)', bgEnd: 'var(--color-bg)', border: `color-mix(in srgb, ${themeHue('#c084fc')} 30%, var(--color-border))`,
       content: (
         <div className="flex items-end gap-3">
           <Knob paramKey={resolveParamKey(instrument.synthType, 'filterEnvelope.octaves')} value={filterEnv?.octaves ?? 2} min={0} max={8} onChange={(v) => updateFilterEnv('octaves', v)} label="Amount" color="#c084fc" size="sm" formatValue={(v) => v.toFixed(1)} />
@@ -275,9 +275,7 @@ const SCParamSliders: React.FC<{
   return (
     <div className="px-3 py-2">
       <div className="flex items-center gap-2 mb-2">
-        <span className="text-xs font-bold px-1.5 py-0.5 rounded" style={{ backgroundColor: '#00cc66', color: 'var(--color-text-inverse)' }}>
-          SC
-        </span>
+        <Badge color={themeHue('#00cc66')} className="text-xs">SC</Badge>
         <span className="text-xs text-text-primary font-bold">{synthDefName}</span>
         <span className="text-[10px] text-text-muted">{params.length} params</span>
         <div className="flex-1" />

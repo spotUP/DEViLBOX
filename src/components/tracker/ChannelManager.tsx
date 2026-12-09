@@ -12,6 +12,8 @@
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
 import { useTrackerStore } from '@stores';
 import { Button } from '@components/ui/Button';
+import { Badge } from '@components/ui/Badge';
+import { themeHue } from '@components/ui/controlColor';
 import {
   X,
   Volume2,
@@ -32,8 +34,8 @@ interface ChannelManagerProps {
 // Record group colors
 const RECORD_GROUP_COLORS = {
   0: 'var(--color-text-muted)', // gray - no group
-  1: '#ef4444', // red - group 1
-  2: '#3b82f6', // blue - group 2
+  1: themeHue('#ef4444'), // red - group 1
+  2: themeHue('#3b82f6'), // blue - group 2
 };
 
 export const ChannelManager: React.FC<ChannelManagerProps> = ({ isOpen, onClose }) => {
@@ -246,7 +248,7 @@ export const ChannelManager: React.FC<ChannelManagerProps> = ({ isOpen, onClose 
               }`}
               style={{
                 borderColor: RECORD_GROUP_COLORS[group],
-                backgroundColor: group === 0 ? 'transparent' : RECORD_GROUP_COLORS[group] + '20',
+                backgroundColor: group === 0 ? 'transparent' : `color-mix(in srgb, ${RECORD_GROUP_COLORS[group]} 12%, transparent)`,
               }}
             >
               {group || '-'}
@@ -327,12 +329,9 @@ export const ChannelManager: React.FC<ChannelManagerProps> = ({ isOpen, onClose 
 
                   {/* Record group indicator */}
                   {recordGroup > 0 && (
-                    <span
-                      className="w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold text-text-primary"
-                      style={{ backgroundColor: RECORD_GROUP_COLORS[recordGroup as 1 | 2] }}
-                    >
+                    <Badge color={RECORD_GROUP_COLORS[recordGroup as 1 | 2]} className="w-5 h-5 rounded-full justify-center text-xs">
                       {recordGroup}
-                    </span>
+                    </Badge>
                   )}
 
                   {/* Channel color */}
