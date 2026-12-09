@@ -17,8 +17,19 @@
  *   bassVsRestDb    gain of <150 Hz minus gain of >500 Hz on the drum loop
  *   tail            decay of a noise burst: ms until the last frame within 40 dB of the burst, and the level after 200 ms
  */
+import { SIDECHAIN_KEY_DRUMS } from '@/engine/tone/sidechainKey';
 import { installRealWebAudio, resolveWorkletsFromPublic, servePublicToFetch, audioLoadsSettled, realDelay } from './realWebAudio';
 
+
+/**
+ * The rig has no song: a sidechain keyed on a channel or on the drums has no
+ * key, and MasterEffectsChain (wireMasterSidechain) leaves such a key silent
+ * instead of keying the effect on its own input. Mirror that here.
+ */
+function silenceUntappableKey(node: unknown, fx: { sidechainSource?: number; parameters?: Record<string, unknown> }): void {
+  const key = fx.sidechainSource ?? Number(fx.parameters?.sidechainSource);
+  if (key >= 0 || key === SIDECHAIN_KEY_DRUMS) (node as { setSelfSidechain?: (on: boolean) => void }).setSelfSidechain?.(false);
+}
 export const SR = 48000;
 export type Fx = { category: string; type: string; wet: number; enabled?: boolean; parameters: Record<string, number | string> };
 export type Stereo = [Float32Array, Float32Array];
@@ -157,6 +168,7 @@ async function renderChainSeeded(fxs: readonly Fx[] | null, input: Float32Array,
   if (fxs) {
     for (const [i, fx] of fxs.filter((e) => e.enabled !== false).entries()) {
       const node = await createEffect({ id: `rig-${i}`, enabled: true, ...fx } as never);
+      silenceUntappableKey(node, fx);
       Tone.connect(last as never, node as never);
       last = node;
     }
@@ -362,6 +374,7 @@ export async function renderStereo(fxs: readonly Fx[] | null, input: Stereo, mak
   let last: unknown = src;
   if (fxs) for (const [i, fx] of fxs.filter((e) => e.enabled !== false).entries()) {
     const node = await createEffect({ id: `rig-${i}`, enabled: true, ...fx } as never);
+    silenceUntappableKey(node, fx);
     Tone.connect(last as never, node as never); last = node;
   }
   if (makeUpDb) { const g = ctx.createGain(); g.gain.value = 10 ** (makeUpDb / 20); Tone.connect(last as never, g as never); last = g; }
