@@ -71,6 +71,11 @@ import { createSamplerInstrument } from './AmigaUtils';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { encodeAMFCell } from '@/engine/uade/encoders/AMFEncoder';
 
+/** ASYLUM note byte -> grid note in ProTracker naming (OpenMPT note noteRaw + 13, minus 36). */
+export function asylumNoteToGrid(noteRaw: number): number {
+  return noteRaw > 23 && noteRaw <= 107 ? noteRaw - 23 : 0;
+}
+
 // ── Binary helpers ─────────────────────────────────────────────────────────────
 
 function u8(v: DataView, off: number): number    { return v.getUint8(off); }
@@ -246,7 +251,6 @@ function parseAsylumAMF(v: DataView, raw: Uint8Array, filename: string): Tracker
   // Pattern data: numPatterns × 64 rows × 8 channels × 4 bytes
   const patDataBase = smpHdrBase + 64 * ASYLUM_SAMPLE_HDR; // = 294 + 2368 = 2662
   const PATTERN_BYTES = 64 * NUM_CHANNELS * 4;
-  const NOTE_MIN = 1; // XM note 1 = C-0
 
   const patterns: Pattern[] = [];
   for (let pat = 0; pat < numPatterns; pat++) {
@@ -270,10 +274,9 @@ function parseAsylumAMF(v: DataView, raw: Uint8Array, filename: string): Tracker
         // ASYLUM note encoding from OpenMPT: if(note && note + 12 + NOTE_MIN <= NOTE_MAX)
         //   m.note = note + 12 + NOTE_MIN
         // NOTE_MIN = 1, NOTE_MAX = 120 in OpenMPT → note + 12 + 1 ≤ 120 → note ≤ 107
-        let note = 0;
-        if (noteRaw > 0 && noteRaw + 12 + NOTE_MIN <= 120) {
-          note = noteRaw + 12 + NOTE_MIN;
-        }
+        // libopenmpt loads ASYLUM as MOD, so its conversion names the note in
+        // ProTracker naming: OpenMPT note - 36 = noteRaw - 23 (asylumNoteToGrid).
+        const note = asylumNoteToGrid(noteRaw);
 
         const { effTyp, eff } = convertModCommand(command, param);
 
@@ -368,11 +371,7 @@ function parseAsylumAMF(v: DataView, raw: Uint8Array, filename: string): Tracker
       const command = bytes[2];
       const param   = bytes[3];
 
-      // ASYLUM note: noteRaw > 0 && noteRaw + 12 + 1 <= 120 → noteRaw + 13
-      let note = 0;
-      if (noteRaw > 0 && noteRaw + 13 <= 120) {
-        note = noteRaw + 13;
-      }
+      const note = asylumNoteToGrid(noteRaw);
 
       const { effTyp, eff } = convertModCommand(command, param);
 
@@ -560,7 +559,8 @@ function amfReadTrack(
       } else {
         // command = MIDI note (0-based from OpenMPT NOTE_MIN perspective)
         // OpenMPT: m.note = command + NOTE_MIN; where NOTE_MIN=1
-        cell.note = command + 1;
+        // OpenMPT note = command + 1; the grid names it in FT2 naming, 12 lower.
+        cell.note = command >= 12 && command <= 107 ? command - 11 : 0;
         if (value !== 0xFF) {
           cell.volume = value; // volume column
         }
@@ -971,7 +971,7 @@ function parseDSMIAMF(v: DataView, raw: Uint8Array, filename: string): TrackerSo
           id, name, decoded,
           sh.volume,
           sh.sampleRate || 8363,
-          sh.loopStart, sh.loopEnd,
+          sh.loopStart, sh.loopEnd, true,
         ));
       } else {
         // AMF: unsigned PCM → convert to signed by XOR 0x80
@@ -981,7 +981,7 @@ function parseDSMIAMF(v: DataView, raw: Uint8Array, filename: string): TrackerSo
           id, name, signed,
           sh.volume,
           sh.sampleRate || 8363,
-          sh.loopStart, sh.loopEnd,
+          sh.loopStart, sh.loopEnd, true,
         ));
       }
 
@@ -1005,7 +1005,7 @@ function parseDSMIAMF(v: DataView, raw: Uint8Array, filename: string): TrackerSo
 
   return {
     name:            songTitle || filename.replace(/\.[^/.]+$/i, ''),
-    format:          'MOD' as TrackerFormat,
+    format:          'XM' as TrackerFormat,
     patterns,
     instruments,
     songPositions,

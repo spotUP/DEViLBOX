@@ -54,7 +54,7 @@ describe.skipIf(!HAS_CORPUS)('parseAMFFile — Avoid.amf (DSMI v8)', () => {
 
   it('returns correct format and basic metadata', async () => {
     const song = await parseAMFFile(loadAMF(AVOID), 'Avoid.amf');
-    expect(song.format).toBe('MOD'); // AMF uses MOD as the TrackerFormat equivalent
+    expect(song.format).toBe('XM'); // DSMI AMF names notes in FT2 naming
     expect(song.numChannels).toBeGreaterThan(0);
     expect(song.initialBPM).toBeGreaterThan(0);
     expect(song.initialSpeed).toBeGreaterThan(0);
@@ -91,7 +91,7 @@ describe.skipIf(!HAS_CORPUS)('parseAMFFile — Format_Dsmi_Note7f.amf (DSMI v14)
 
   it('returns correct format', async () => {
     const song = await parseAMFFile(loadAMF(NOTE7F), 'Format_Dsmi_Note7f.amf');
-    expect(song.format).toBe('MOD'); // AMF uses MOD as the TrackerFormat equivalent
+    expect(song.format).toBe('XM'); // DSMI AMF names notes in FT2 naming
     expect(song.numChannels).toBeGreaterThan(0);
   });
 

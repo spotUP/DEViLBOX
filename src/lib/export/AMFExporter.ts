@@ -56,7 +56,10 @@ export async function exportAMF(
       for (let c = 0; c < numChannels; c++) {
         for (let r = 0; r < p.length; r++, k += CELL_INTS) {
           const cell = p.channels[c]?.rows[r];
-          m.HEAP32.set([cell?.note ?? 0, cell?.instrument ?? 0, cell?.volume ?? 0, cell?.effTyp ?? 0, cell?.eff ?? 0], k);
+          // amf_export.cpp takes OpenMPT notes (command + 1); the grid is 12 lower (FT2 naming).
+          // shortcut: notes the grid cannot show (command < 12 or > 107) arrive as 0 and are dropped; widen the grid range to keep them.
+          const note = cell?.note ?? 0;
+          m.HEAP32.set([note >= 1 && note <= 96 ? note + 12 : note, cell?.instrument ?? 0, cell?.volume ?? 0, cell?.effTyp ?? 0, cell?.eff ?? 0], k);
         }
       }
     });
