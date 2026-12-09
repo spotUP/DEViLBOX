@@ -7,7 +7,7 @@
  * ├──────────────────────────────────────────────────┤
  * │ Trackstep Matrix (~200px, collapsible)           │
  * ├──────────────────────────────────────────────────┤
- * │ Pattern Editor (selected pattern from pool)      │
+ * │ Pattern Editor (selected pattern from pool)      │ Pattern Pool (TFMXPatternPool, right column)
  * └──────────────────────────────────────────────────┘
  *
  * Clicking a voice cell in the matrix → pattern editor shows that TFMX pattern.
@@ -23,6 +23,7 @@ import { useWasmPositionStore } from '@stores/useWasmPositionStore';
 import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
 // tfmxAdapter used for format-mode single-pattern view (reserved for future per-pattern editing)
 import { TFMXTrackstepMatrix, TFMX_MATRIX_HEIGHT, TFMX_MATRIX_COLLAPSED_HEIGHT } from './TFMXTrackstepMatrix';
+import { TFMXPatternPool, TFMX_POOL_WIDTH } from './TFMXPatternPool';
 import { getTrackerReplayer } from '@engine/TrackerReplayer';
 
 const TOOLBAR_H = 36;
@@ -96,6 +97,11 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
   const handleStepChange = useCallback((idx: number) => {
     setActiveStepIdx(idx);
   }, []);
+
+  const handlePoolSelect = useCallback((patIdx: number, firstStep: number) => {
+    setSelectedPattern(patIdx);
+    if (firstStep >= 0) setActiveStepIdx(firstStep);
+  }, [setSelectedPattern]);
 
   // Pattern cell editing is handled by the standard PatternEditorCanvas
   // via useTrackerStore's setCell, which patches tfmxFileData directly.
@@ -228,6 +234,8 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
       </div>
       )}
 
+      <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
       {/* Trackstep Matrix */}
       {!editorFullscreen && (
       <div style={{
@@ -237,7 +245,7 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
         overflow: 'hidden',
       }}>
         <TFMXTrackstepMatrix
-          width={containerWidth}
+          width={containerWidth - (editorFullscreen ? 0 : TFMX_POOL_WIDTH)}
           height={matrixH}
           native={native}
           activeStep={activeStepIdx}
@@ -254,6 +262,15 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
       {/* Pattern Editor — standard multi-channel view from tracker store */}
       <div style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
         <PatternEditorCanvas />
+      </div>
+      </div>
+
+      {/* Pattern Pool */}
+      {!editorFullscreen && (
+        <div style={{ width: `${TFMX_POOL_WIDTH}px`, flexShrink: 0, minHeight: 0 }}>
+          <TFMXPatternPool native={native} selectedPattern={selectedPattern} onSelect={handlePoolSelect} />
+        </div>
+      )}
       </div>
     </div>
   );

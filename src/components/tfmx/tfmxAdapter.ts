@@ -396,3 +396,47 @@ export function tfmxDescribeCell(cell: object | undefined, slot: number): Effect
   const name = TFMX_PATTERN_COMMAND_NAMES[typ];
   return name ? { command, name: `${name} (F${typ.toString(16).toUpperCase()})`, meaning: TFMX_CELL_MEANINGS[typ] ?? '', value: `Parameter ${val}` } : null;
 }
+
+// ── Pattern pool ─────────────────────────────────────────────────────────────
+
+export interface TFMXPoolEntry {
+  index: number;
+  /** Commands in the pattern, END included. */
+  commands: number;
+  /** Ticks of one straight pass: the sum of note+wait and WAIT holds; LOOP and CONT are not followed. */
+  ticks: number;
+  /** Trackstep voices (all subsongs, EFFE lines skipped) that start this pattern. */
+  uses: number;
+  /** First trackstep that starts this pattern, -1 when none does. */
+  firstStep: number;
+}
+
+/** One entry per pattern in the pool, in pool order. */
+export function tfmxPatternPool(native: TFMXNativeData): TFMXPoolEntry[] {
+  const pool: TFMXPoolEntry[] = native.patterns.map((cmds, index) => ({
+    index,
+    commands: cmds.length,
+    ticks: cmds.reduce((sum, c) => sum + (c.wait ?? 0), 0),
+    uses: 0,
+    firstStep: -1,
+  }));
+  for (const step of native.tracksteps) {
+    if (step.isEFFE) continue;
+    for (const v of step.voices) {
+      const entry = !v.isHold && !v.isStop ? pool[v.patternNum] : undefined;
+      if (!entry) continue;
+      entry.uses++;
+      if (entry.firstStep < 0) entry.firstStep = step.stepIndex;
+    }
+  }
+  return pool;
+}
+
+/** One pattern command as text: note, macro and wait or detune, or the F-command by its TFMX editor name. */
+export function tfmxPatternCommandText(cmd: TFMXPatternCommand): string {
+  if (cmd.byte0 >= 0xF0) return commandEffectString(cmd);
+  const head = `${tfmxNoteToString(cmd.note ?? -1)} ${hex2(cmd.macro ?? -1)}`;
+  if (cmd.type === 'noteWait') return `${head} Wait ${cmd.wait}`;
+  if (cmd.type === 'portamento') return `${head} Portamento ${cmd.byte3}`;
+  return cmd.detune ? `${head} Detune ${cmd.detune}` : head;
+}
