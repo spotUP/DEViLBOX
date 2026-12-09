@@ -192,7 +192,7 @@ export const NAMED_EXPORTERS: NamedExporterTarget[] = [
   { id: 'jamCracker', label: 'JamCracker (JamCrackerExporter)', fixture: 'public/data/songs/jamcracker/analogue_vibes.jam' },
   { id: 'soundMon', label: 'SMON (SoundMonExporter)', fixture: 'public/data/songs/bp-soundmon-2/nicktune1.bp' },
   { id: 'synTracker', label: 'SynTracker (SynTrackerExporter)', fixture: 'public/data/songs/syntracker/autumn melodies.synmod' },
-  { id: 'mod', label: 'MOD bake (modExport)', fixture: 'public/data/songs/audio-sculpture/m.mod' },
+  { id: 'mod', label: 'MOD bake (modExport)', fixture: 'public/data/songs/audio-sculpture/Forni/m.mod' },
   { id: 'fc', label: 'FC (FCExporter)', fixture: 'public/data/songs/future-composer-1.4/anthrox.fc' },
   { id: 'sidMon2', label: 'SidMon2 (SidMon2Exporter)', fixture: 'public/data/songs/sidmon-2/bruno_time.sid2' },
   { id: 'pumaTracker', label: 'PumaTracker (PumaTrackerExporter)', fixture: 'public/data/songs/pumatracker/liquid kids - lv1a.puma' },

@@ -15,7 +15,7 @@
  * On revert (PERIOD_TABLE two octaves low) the grid note re-encodes to the wrong
  * period and this fails.
  *
- * Fixture: public/data/songs/audio-sculpture/m.mod (real 4-channel M.K. module).
+ * Fixture: public/data/songs/audio-sculpture/Forni/m.mod (real 4-channel M.K. module).
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
@@ -23,7 +23,7 @@ import { join } from 'path';
 import { parseMODFile } from '../MODParser';
 import { getCellFileOffset } from '@/engine/uade/UADEPatternEncoder';
 
-const FIXTURE = join(process.cwd(), 'public/data/songs/audio-sculpture/m.mod');
+const FIXTURE = join(process.cwd(), 'public/data/songs/audio-sculpture/Forni/m.mod');
 
 describe('MOD pattern grid round-trip', () => {
   it('encodeMODCell(parsed grid cell) is byte-exact over every pattern cell', async () => {

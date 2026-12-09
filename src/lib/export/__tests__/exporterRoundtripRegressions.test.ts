@@ -234,7 +234,7 @@ describe('exporter round-trip regressions', () => {
   it('MOD export round-trips note/instrument/effect cells through MODParser', async () => {
     const { parseMODFile } = await import('@lib/import/formats/MODParser');
     const { exportSongToMOD } = await import('../modExport');
-    const raw = fixture('public/data/songs/audio-sculpture/m.mod');
+    const raw = fixture('public/data/songs/audio-sculpture/Forni/m.mod');
     const song = await parseMODFile(raw, 'm.mod');
     const out = await toU8(await exportSongToMOD(song, { bakeSynths: true })); // was: throw "not yet implemented"
     expect(String.fromCharCode(...out.slice(1080, 1084))).toBe('FLT4'); // the source's own tag

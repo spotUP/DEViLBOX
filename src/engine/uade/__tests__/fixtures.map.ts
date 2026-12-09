@@ -100,7 +100,7 @@ export const ENCODER_FIXTURES: EncoderFixture[] = [
   { formatId: "markCooksey", fixture: "public/data/songs/mark-cooksey/mighty bombjack.mc", kind: "variable", parser: { module: "@lib/import/formats/MarkCookseyParser", parseFn: "parseMarkCookseyFile" } },
   { formatId: "markII", fixture: "public/data/songs/mark-ii/astarrsonix.mk2", kind: "variable" },
   { formatId: "mdl", fixture: "public/data/songs/digi-trakker/rohadtjo.mdl", kind: "variable" },
-  { formatId: "mod", fixture: "public/data/songs/audio-sculpture/m.mod", kind: "fixed" },
+  { formatId: "mod", fixture: "public/data/songs/audio-sculpture/Forni/m.mod", kind: "fixed" },
   { formatId: "mtm", fixture: "public/data/songs/multi-tracker/anonymous in 4ce.mtm", kind: "fixed" },
   { formatId: "musicLine", fixture: "public/data/songs/musicline-editor/harmonic disorder.ml", kind: "variable" },
   { formatId: "nru", fixture: "public/data/songs/noiserunner/howiedavies.nru", kind: "fixed" },
