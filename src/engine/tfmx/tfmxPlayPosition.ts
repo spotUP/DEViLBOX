@@ -78,3 +78,38 @@ export function tfmxChannelRowsAt(runs: readonly (readonly number[])[], tick: nu
     return span > 0 ? at + Math.min(1, (local - rowTicks[at]) / span) : at;
   });
 }
+
+/**
+ * The play runs of one grid step's columns (TFMXNativeData.gridChannelRuns): flat [decoderTick, row, ...]
+ * per column, sorted by tick. `trackRuns[track]` is that track's decoder walk (tfmxTrackTiming runs: flat
+ * [fileOffset, tick, ...]) or null; `offsetMap[column][row]` is the file offset a row shows (-1: none);
+ * runs at or after `stepLen` (the step's end) are dropped.
+ *
+ * A column is a Paula voice, so several tracks can show commands in it (mdat.hbtitle step 4: a hi-hat track
+ * looping every 8 ticks and a snare track both play voice 3). Only the track whose commands reach furthest
+ * down the column drives it: with every track driving it, the short loop pulled the column back to its top
+ * in the middle of the other track's notes, long before the step ended.
+ */
+export function tfmxColumnRuns(
+  trackRuns: readonly (readonly number[] | null)[],
+  offsetMap: readonly (readonly number[])[],
+  stepLen: number,
+): number[][] {
+  const rowOf = new Map<number, [number, number]>();
+  offsetMap.forEach((offs, ch) => offs.forEach((o, row) => { if (o >= 0 && !rowOf.has(o)) rowOf.set(o, [ch, row]); }));
+  // perTrack[track][column] = that track's [tick, row] runs in the column
+  const perTrack = trackRuns.map((runs) => {
+    const cols: [number, number][][] = offsetMap.map(() => []);
+    for (let i = 0; runs && i + 1 < runs.length; i += 2) {
+      const at = rowOf.get(runs[i]);
+      if (at && runs[i + 1] < stepLen) cols[at[0]].push([runs[i + 1], at[1]]);
+    }
+    return cols;
+  });
+  const furthest = (runs: readonly [number, number][]) => Math.max(-1, ...runs.map((r) => r[1]));
+  return offsetMap.map((_, ch) => {
+    let owner: [number, number][] = [];
+    for (const cols of perTrack) if (furthest(cols[ch]) > furthest(owner)) owner = cols[ch];
+    return [...owner].sort((a, b) => a[0] - b[0]).flat();
+  });
+}
