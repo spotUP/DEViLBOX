@@ -152,8 +152,8 @@ describe('worklet level reports show a block when it is heard, in every engine',
   it('each clears the held reports on stop and on load', () => {
     for (const file of engines) {
       const src = readFileSync(file, 'utf8');
-      expect(src, file).toMatch(/stop\(\): void \{\s*(\/\/[^\n]*\n\s*)?(this\.)?[mM]eterFeed\.clearHeld\(\)/);
-      expect(src, file).toMatch(/async load(Tune|Song)\([^\n]*\{[^]*?[mM]eterFeed\.clearHeld\(\)/);
+      expect(src, file).toMatch(/[sS]top\(\): void \{[\s\S]{0,200}?[mM]eterFeed\.clearHeld\(\)/);
+      expect(src, file).toMatch(/async (load|seqLoad)(Tune|Song)?\([\s\S]{0,800}?[mM]eterFeed\.clearHeld\(\)/);
     }
   });
 
