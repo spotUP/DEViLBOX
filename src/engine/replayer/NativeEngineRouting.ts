@@ -837,7 +837,7 @@ export async function startNativeEngines(
             if (u.step !== stepStart.step) stepStart = { step: u.step, ms };
             const runs = tfmxNative.gridChannelRuns?.[at.pattern];
             const jiffiesPerTick = tfmxNative.gridJiffiesPerTick?.[at.pattern];
-            const channelRows = runs && jiffiesPerTick ? tfmxChannelRowsAt(runs, Math.floor((ms - stepStart.ms) / 20 / jiffiesPerTick)) : undefined;
+            const channelRows = runs && jiffiesPerTick ? tfmxChannelRowsAt(runs, (ms - stepStart.ms) / 20 / jiffiesPerTick, tfmxNative.gridRowTicks[at.pattern]) : undefined;
             reportEnginePosition(desc.key, at.row, at.pattern, channelRows);
           }));
         }

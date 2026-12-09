@@ -57,11 +57,20 @@ export function tfmxGridPositionAt(
 /**
  * The row each column plays at decoder tick `tick` of a step: the last run at or before that tick
  * (TFMXNativeData.gridChannelRuns). A column with no run yet gives -1 (it follows the shared playhead).
+ * `tick` may be fractional; with the step's row ticks (TFMXNativeData.gridRowTicks) the row is
+ * fractional too: the column moves on from its command's row at pattern-tick speed, so it scrolls
+ * smoothly between commands instead of jumping to the next command's row.
  */
-export function tfmxChannelRowsAt(runs: readonly (readonly number[])[], tick: number): number[] {
+export function tfmxChannelRowsAt(runs: readonly (readonly number[])[], tick: number, rowTicks?: readonly number[]): number[] {
   return runs.map((r) => {
-    let row = -1;
-    for (let i = 0; i + 1 < r.length && r[i] <= tick; i += 2) row = r[i + 1];
-    return row;
+    let row = -1, runTick = 0;
+    for (let i = 0; i + 1 < r.length && r[i] <= tick; i += 2) { runTick = r[i]; row = r[i + 1]; }
+    if (row < 0 || !rowTicks || rowTicks[row] === undefined) return row;
+    // Pattern tick the column is on: its command's tick plus the decoder ticks since it read it.
+    const local = rowTicks[row] + (tick - runTick);
+    let at = row;
+    while (at + 1 < rowTicks.length && rowTicks[at + 1] <= local) at++;
+    const span = at + 1 < rowTicks.length ? rowTicks[at + 1] - rowTicks[at] : 0;
+    return span > 0 ? at + Math.min(1, (local - rowTicks[at]) / span) : at;
   });
 }

@@ -54,7 +54,7 @@ import { haptics } from '@/utils/haptics';
 import { getTrackerReplayer } from '@engine/TrackerReplayer';
 import { getTrackerScratchController } from '@engine/TrackerScratchController';
 import { getFormatPlaybackState, getClockPosition } from '@engine/FormatPlaybackState';
-import { createRowProgressClock } from '@engine/rowProgressClock';
+import { createChannelRowsClock, createRowProgressClock } from '@engine/rowProgressClock';
 import * as Tone from 'tone';
 import { heardContextTime } from '@engine/audioLatency';
 import { useSettingsStore } from '@stores/useSettingsStore';
@@ -254,6 +254,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const wasmPatternRef      = useRef<number | null>(null);
   // A WASM engine reports whole rows; this measures their length for Smooth Scrolling.
   const wasmRowClockRef     = useRef(createRowProgressClock());
+  const wasmChannelRowsClockRef = useRef(createChannelRowsClock());
   const formatCurrentRowRef = useRef(formatCurrentRow ?? 0);
   const formatIsPlayingRef  = useRef(formatIsPlaying ?? false);
   const formatRowsArePositionsRef = useRef(formatRowsArePositions);
@@ -2951,7 +2952,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           smoothOffset, // Send the accurately computed offset
           patternIndex: activePatternIdx,
           isPlaying:    effectiveIsPlaying,
-          channelRows:  wasmPos.active && wasmPos.channelRows.length > 0 && useFormatStore.getState().tfmxNative ? wasmPos.channelRows : undefined,
+          channelRows:  wasmPos.active && wasmPos.channelRows.length > 0 && useFormatStore.getState().tfmxNative
+            ? (getEffectiveSmoothScrolling() ? wasmChannelRowsClockRef.current(wasmPos.channelRows, performance.now()) : wasmPos.channelRows.map(Math.floor)) : undefined,
           bpm:          transportState.bpm,
           speed:        transportState.speed,
           smoothScrolling: getEffectiveSmoothScrolling(),

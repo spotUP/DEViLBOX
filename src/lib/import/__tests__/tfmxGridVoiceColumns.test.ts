@@ -82,6 +82,20 @@ describe('TFMX per-column playhead (mdat.turrican_bonus)', () => {
     expect(tfmxChannelRowsAt(runs, 9)).toEqual([0, -1, 5]); // loop pass: column 0 back on row 0, column 2 stays
   });
 
+  it('tfmxChannelRowsAt gives fractional rows between commands, so a column scrolls instead of jumping', async () => {
+    const { tfmxChannelRowsAt } = await import('@/engine/tfmx/tfmxPlayPosition');
+    // Owner report 2026-12-09: "tfmx doesnt scroll the pattern channels it jumps instantly".
+    // Rows 0..3 play at pattern ticks 0, 2, 4, 8; column 0 reads a command on row 0 at tick 0 and
+    // (after a loop) again at tick 10; column 1 reads row 2 at tick 4.
+    const rowTicks = [0, 2, 4, 8];
+    const runs = [[0, 0, 10, 0], [4, 2]];
+    expect(tfmxChannelRowsAt(runs, 1, rowTicks)).toEqual([0.5, -1]);
+    expect(tfmxChannelRowsAt(runs, 3, rowTicks)).toEqual([1.5, -1]);
+    expect(tfmxChannelRowsAt(runs, 6, rowTicks)).toEqual([2.5, 2.5]);
+    expect(tfmxChannelRowsAt(runs, 9.5, rowTicks)).toEqual([3, 3]); // last row: no later tick to run to
+    expect(tfmxChannelRowsAt(runs, 11, rowTicks)).toEqual([0.5, 3]); // loop pass rewinds column 0 only
+  });
+
   it('every column run lands on a command of that column, in tick order', async () => {
     const mdatBytes = readFileSync(resolve(DIR, 'mdat.turrican_bonus'));
     const smplBytes = readFileSync(resolve(DIR, 'smpl.turrican_bonus'));

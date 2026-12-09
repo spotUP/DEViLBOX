@@ -33,3 +33,28 @@ export function createRowProgressClock(): RowProgressClock {
     },
   };
 }
+
+/**
+ * Per-frame rows for play heads that report fractional per-column rows a few times a frame
+ * apart (TFMX columns, about every 21 ms): each column runs on at the speed its last two
+ * reports showed, for at most `maxMs` after a report, so it moves every frame instead of
+ * in report-sized steps. A column that jumps back (loop, new step) or stops is taken as is.
+ */
+export function createChannelRowsClock(maxMs = 50): (rows: readonly number[], now: number) => number[] {
+  let last: readonly number[] = [];
+  let lastAt = 0;
+  let speed: number[] = [];
+  return (rows, now) => {
+    if (rows !== last) {
+      const dt = now - lastAt;
+      speed = rows.map((r, ch) => {
+        const d = r - (last[ch] ?? -1);
+        return last[ch] !== undefined && last[ch] >= 0 && r >= 0 && d >= 0 && d < 2 && dt > 0 && dt < 200 ? d / dt : 0;
+      });
+      last = rows;
+      lastAt = now;
+    }
+    const ahead = Math.min(now - lastAt, maxMs);
+    return rows.map((r, ch) => (r >= 0 ? r + (speed[ch] ?? 0) * ahead : r));
+  };
+}

@@ -849,8 +849,12 @@ export class TrackerGLRenderer {
         if (!chData) continue;
         // A channel with its own play row (TFMX voices) shows its own rows at the center line.
         const chPlayRow = isPlaying && sourcePattern === pattern ? playChannelRows?.[ch] ?? -1 : -1;
-        const cell = chData.rows[chPlayRow >= 0 ? rowIndex + chPlayRow - playRow : rowIndex];
+        // The row may be fractional: whole rows pick the cell, the fraction slides the text, so the
+        // column scrolls smoothly on its own clock (the shared smoothOffset is undone for it).
+        const chWhole = Math.floor(chPlayRow);
+        const cell = chData.rows[chPlayRow >= 0 ? rowIndex + chWhole - playRow : rowIndex];
         if (!cell) continue;
+        const chDy = chPlayRow >= 0 ? smoothOffset - (chPlayRow - chWhole) * rowH : 0;
 
         // Combined alpha: ghost dimming × mute/solo dimming
         const chDimmed = isChannelDimmed(!!chData.muted, !!chData.solo, anySolo);
@@ -860,7 +864,7 @@ export class TrackerGLRenderer {
         const effectCols = chData.effectCols ?? 2;
         const effectNotation = chData.effectNotation;
         const effCellW = effectCellWidth(CHAR_WIDTH, effectNotation);
-        const gy = y + (rowH - atlas.glyphLogicalHeight) / 2;
+        const gy = y + chDy + (rowH - atlas.glyphLogicalHeight) / 2;
 
         // Voice to Notes ghost note for this cell (null = no preview here)
         const previewNote = preview && !isGhostRow && ch === preview.channelIndex
