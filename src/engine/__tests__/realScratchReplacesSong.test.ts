@@ -18,6 +18,7 @@ const engine = {
   getScratchPlaybackInput: () => ({ id: 'chainInput' }),
   setScratchLiveGate: (open: boolean) => { calls.push(`gate:${open}`); },
 };
+vi.mock('../PatternScheduler', () => ({ setScratchRate: () => {} }));
 vi.mock('../TrackerReplayer', () => ({ getTrackerReplayer: () => null }));
 vi.mock('../ToneEngine', () => ({ getToneEngine: () => engine }));
 vi.mock('@/utils/audio-context', () => ({ getNativeAudioNode: (n: { id: string }) => n }));

@@ -25,6 +25,7 @@ import * as Tone from 'tone';
 import { getTrackerReplayer, type TrackerReplayer } from './TrackerReplayer';
 import { DeckScratchBuffer, TRACKER_SCRATCH_BUFFER_ID } from './dj/DeckScratchBuffer';
 import { getToneEngine } from './ToneEngine';
+import { setScratchRate } from './PatternScheduler';
 import { getNativeAudioNode } from '@/utils/audio-context';
 import { useUIStore } from '@/stores/useUIStore';
 import { useTransportStore } from '@/stores/useTransportStore';
@@ -638,7 +639,7 @@ export class TrackerScratchController {
       replayer.pauseNativeEnginesForScratch();
       replayer.setSuppressNotes(true);
       // Hold the song at the needle while the tape loads, so the hand-over finds it there.
-      replayer.setTempoMultiplier(0.001);
+      setScratchRate(0.001); // every engine clock holds at the needle, LibOpenMPT too
       replayer.setPitchMultiplier(0.001);
 
       void this.initScratchBuffer().then(() => {
@@ -696,7 +697,7 @@ export class TrackerScratchController {
 
     // Slow replayer to crawl + suppress notes (safety)
     replayer.setSuppressNotes(true);
-    replayer.setTempoMultiplier(0.001);
+    setScratchRate(0.001); // every engine clock holds at the needle, LibOpenMPT too
     replayer.setPitchMultiplier(0.001);
   }
 
@@ -719,7 +720,7 @@ export class TrackerScratchController {
       }
       // The gate must never stay closed: the next Play would be silent.
       getToneEngine().setScratchLiveGate(true);
-      replayer.setTempoMultiplier(1.0);
+      setScratchRate(1); // back to the pitch slider's tempo, not a flat 1.0
       replayer.setPitchMultiplier(1.0);
       replayer.setSuppressNotes(this._priorSuppressNotes);
       return;
@@ -728,7 +729,7 @@ export class TrackerScratchController {
     // No seek: the song stands at the needle the tape has just reached (handOverToSong), so it
     // carries on from exactly where the record is. Only a forced exit can still find the tape engaged.
     if (this.tapeEngaged) this.handOverToSong(replayer, 1, TrackerScratchController.EXIT_CROSSFADE_SEC);
-    replayer.setTempoMultiplier(1.0);
+    setScratchRate(1); // back to the pitch slider's tempo, not a flat 1.0
     replayer.setPitchMultiplier(1.0);
 
     // Reset physics to normal state
@@ -775,7 +776,7 @@ export class TrackerScratchController {
     this.tapeEngaged = false;
     this.tapeRows = 0;
     replayer.resyncSchedulerToNow();
-    replayer.setTempoMultiplier(rate);
+    setScratchRate(rate);
     replayer.setPitchMultiplier(rate);
     // Restore, not clear: songs a WASM engine plays keep the replayer's notes suppressed (2026-09-30).
     replayer.setSuppressNotes(this._priorSuppressNotes);
@@ -845,7 +846,9 @@ export class TrackerScratchController {
       } else if (rate < LIVE_MIN_RATE) {
         this.engageScratchAudio(replayer); // new needle at the live song's position
       } else {
-        replayer.setTempoMultiplier(rate);
+        // Forward or settling: the live song plays at the record's speed. Through the
+        // scheduler, so engines with their own clock (LibOpenMPT, SID, Hively) follow too.
+        setScratchRate(rate);
         replayer.setPitchMultiplier(rate);
       }
 

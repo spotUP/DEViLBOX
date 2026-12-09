@@ -9,6 +9,7 @@ import { getEffectiveSmoothScrolling } from '@stores/effectiveSmoothScrolling';
 // Static import: the controller's store graph loads at collection, outside the per-test timeout.
 import { TrackerScratchController } from '../TrackerScratchController';
 
+vi.mock('../PatternScheduler', () => ({ setScratchRate: () => {} }));
 vi.mock('../TrackerReplayer', () => ({ getTrackerReplayer: () => null }));
 vi.mock('../ToneEngine', () => ({ getToneEngine: () => ({ setScratchLiveGate: () => {} }) }));
 vi.mock('../dj/DeckScratchBuffer', () => ({ DeckScratchBuffer: class {}, TRACKER_SCRATCH_BUFFER_ID: 'x' }));

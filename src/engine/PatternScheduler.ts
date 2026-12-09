@@ -27,7 +27,9 @@ export class PatternScheduler {
   private applyPitchState(): void {
     const { trackerKeyLock, globalPitch } = useTransportStore.getState();
     const split = computeTempoPitchSplit(globalPitch, trackerKeyLock);
-    const tempoRate = split.tempoMultiplier;
+    sliderRates.tempo = split.tempoMultiplier;
+    sliderRates.pitch = split.pitchMultiplier;
+    const tempoRate = split.tempoMultiplier * scratchRate;
     const pitchRate = split.pitchMultiplier;
 
     const engine = getToneEngine();
@@ -36,6 +38,7 @@ export class PatternScheduler {
     // Tempo: the replayer's tick rate, as on a DJ deck. The song's own BPM
     // (and every Fxx change of it) stays the song's; the slider scales it.
     replayer.setTempoMultiplier(tempoRate);
+    applyScratchToEngines();
 
     // Pitch: sample playback rate for new notes and the ones already playing
     engine.setGlobalPlaybackRate(pitchRate);
@@ -44,26 +47,11 @@ export class PatternScheduler {
     // Pitch: synth detune (cents)
     engine.setGlobalDetune(split.detuneCents);
 
-    // C64 SID: the engine has one speed control (varispeed for CIA-timed
-    // tunes, tempo only for VSync tunes); it follows the tempo.
-    const c64Engine = replayer.getC64SIDEngine();
-    if (c64Engine) {
-      c64Engine.setPlaybackRate(tempoRate);
-    }
-
-    // Whole-song WASM engines with native tempo/pitch controls
-    // (NativeEngineDescriptor.tempoPitch): lossless, no added latency.
-    const nativeOwnsBus = applyNativeEnginePitch(tempoRate, pitchRate);
-
     // Pitch: the synth-bus resampler (WASM/native engines and DevilboxSynths
     // without native controls). Held at 1 while a synth-bus engine applies the
-    // pitch itself, or the song would be shifted twice.
-    engine.setSynthBusPitchRate(nativeOwnsBus ? 1 : pitchRate);
-
-    // LibOpenMPT (MOD/XM/S3M/IT opened from a file) renders the whole song to
-    // the master input, past the resampler, and splits natively:
-    // play.tempo_factor + play.pitch_factor. Lossless, no added latency.
-    applyToLibopenmpt(tempoRate, pitchRate);
+    // pitch itself (applyScratchToEngines above), or the song would be shifted
+    // twice. A scratch never moves it: the shifter adds latency per change.
+    engine.setSynthBusPitchRate(nativeOwnsBusPitch ? 1 : pitchRate);
   }
 
   /**
@@ -82,13 +70,56 @@ export class PatternScheduler {
   }
 }
 
+/** The slider's split, kept so a scratch can scale it without re-running the
+ *  whole slider path (the synth-bus shifter must not change per frame). */
+const sliderRates = { tempo: 1, pitch: 1 };
+
+/** The record's speed while a tracker scratch plays the live song (1 = off). */
+let scratchRate = 1;
+
+/** Whether a native engine applied the pitch itself on the last push. */
+let nativeOwnsBusPitch = false;
+
+/**
+ * The tracker scratch's nudge / backspin speed, multiplied into every engine
+ * that keeps its own song clock: replayer tempo, C64 SID, native tempo/pitch
+ * engines (Hively) and LibOpenMPT. Without this a nudge reached only the
+ * TypeScript replayer, and a song LibOpenMPT plays stayed at 1x (2026-12-09).
+ * The replayer's sample pitch stays the scratch controller's own job.
+ */
+export function setScratchRate(rate: number): void {
+  scratchRate = rate;
+  getTrackerReplayer().setTempoMultiplier(sliderRates.tempo * rate);
+  applyScratchToEngines();
+}
+
+/** Tempo and pitch with the scratch applied, for the engines that own a clock. */
+function applyScratchToEngines(): void {
+  const tempoRate = sliderRates.tempo * scratchRate;
+  const pitchRate = sliderRates.pitch * scratchRate;
+  // C64 SID: the engine has one speed control (varispeed for CIA-timed
+  // tunes, tempo only for VSync tunes); it follows the tempo.
+  const c64Engine = getTrackerReplayer().getC64SIDEngine();
+  if (c64Engine) c64Engine.setPlaybackRate(tempoRate);
+  // Whole-song WASM engines with native tempo/pitch controls
+  // (NativeEngineDescriptor.tempoPitch): lossless, no added latency.
+  nativeOwnsBusPitch = applyNativeEnginePitch(tempoRate, pitchRate);
+  // LibOpenMPT (MOD/XM/S3M/IT opened from a file) renders the whole song to
+  // the master input, past the resampler, and splits natively:
+  // play.tempo_factor + play.pitch_factor. Lossless, no added latency.
+  applyToLibopenmpt(tempoRate, pitchRate);
+}
+
+/** libopenmpt rejects factors outside (0, 4]; the scratch hold uses 0.001. */
+const clampMptFactor = (f: number): number => Math.min(4, Math.max(0.001, f));
+
 /** The latest factors for LibOpenMPT. Dynamic imports can settle out of order,
  *  so each one applies whatever is newest, never the values it was called with. */
 const libopenmptFactors = { tempo: 1, pitch: 1 };
 
 function applyToLibopenmpt(tempoFactor: number, pitchFactor: number): void {
-  libopenmptFactors.tempo = tempoFactor;
-  libopenmptFactors.pitch = pitchFactor;
+  libopenmptFactors.tempo = clampMptFactor(tempoFactor);
+  libopenmptFactors.pitch = clampMptFactor(pitchFactor);
   void import('@engine/libopenmpt/LibopenmptEngine').then(({ LibopenmptEngine }) => {
     if (!LibopenmptEngine.hasInstance()) return;
     const mpt = LibopenmptEngine.getInstance();
