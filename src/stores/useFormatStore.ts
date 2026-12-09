@@ -1743,6 +1743,7 @@ export const useFormatStore = create<FormatStore>()(
         isEFFE: src.isEFFE,
         effeCommand: src.effeCommand,
         effeParam: src.effeParam,
+        effeParam2: src.effeParam2,
       };
       steps.splice(idx + 1, 0, clone);
       // Renumber step indices

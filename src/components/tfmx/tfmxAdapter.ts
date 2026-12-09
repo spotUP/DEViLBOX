@@ -59,6 +59,41 @@ export function effeCommandToString(cmd: number, word1: number, word2 = 0, seven
   }
 }
 
+const EFFE_CODES = ['ST', 'LP', 'SP', '7V', 'FD'];
+
+export interface TFMXTrackstepCellText { pat: string; trans: string }
+
+/**
+ * Matrix text of one trackstep cell (2 + 3 characters). Pattern byte $80 continue (CO),
+ * $FE clear the voice named by the transpose byte (CL + voice), $FF empty (--).
+ * An EFFE step shows its command code and first word on track 1, its second word on track 2;
+ * a LOOP shows its target step there, the loop-target marker.
+ */
+export function tfmxTrackstepCellText(step: TFMXTrackstepEntry, voiceIdx: number): TFMXTrackstepCellText {
+  if (step.isEFFE) {
+    const cmd = (step.effeCommand ?? 0) > 4 ? 0 : (step.effeCommand ?? 0);
+    const w1 = step.effeParam ?? 0;
+    const w2 = step.effeParam2 ?? 0;
+    if (voiceIdx === 0) {
+      if (cmd === 0) return { pat: 'ST', trans: '...' };
+      if (cmd === 1) return { pat: 'LP', trans: `>${hex2(w1 & 0xFF)}` };
+      if (cmd === 4) return { pat: 'FD', trans: ` ${hex2(w2 & 0xFF)}` };
+      return { pat: EFFE_CODES[cmd], trans: ` ${hex2((cmd === 3 ? w2 : w1) & 0xFF)}` };
+    }
+    if (voiceIdx === 1 && (cmd === 1 || cmd === 2 || cmd === 4)) {
+      return { pat: '..', trans: ` ${hex2((cmd === 4 ? w1 : w2) & 0xFF)}` };
+    }
+    return { pat: '..', trans: '...' };
+  }
+  const voice = step.voices[voiceIdx];
+  if (!voice) return { pat: '--', trans: '...' };
+  const byte = voice.patternByte;
+  if (byte === 0x80) return { pat: 'CO', trans: '...' };
+  if (byte === 0xFE) return { pat: 'CL', trans: ` ${hex2(voice.transpose & 0xFF)}` };
+  if (byte >= 0xFE) return { pat: '--', trans: '...' };
+  return { pat: hex2(voice.patternNum), trans: `${voice.transpose < 0 ? '-' : '+'}${hex2(Math.abs(voice.transpose))}` };
+}
+
 /** Pattern commands $F0-$FF by low nibble, names as in the TFMX editor. */
 export const TFMX_PATTERN_COMMAND_NAMES: readonly string[] = [
   'END', 'LOOP', 'CONT', 'WAIT', 'STOP', 'KUP^', 'VIBR', 'ENVE',

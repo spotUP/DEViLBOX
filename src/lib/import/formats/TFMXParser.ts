@@ -580,12 +580,14 @@ export function parseTFMXFile(
     if (firstWord === 0xEFFE) {
       const cmd = (buf[stepOff + 2] << 8) | buf[stepOff + 3];
       const param = (buf[stepOff + 4] << 8) | buf[stepOff + 5];
+      const param2 = (buf[stepOff + 6] << 8) | buf[stepOff + 7];
       nativeTracksteps.push({
         stepIndex: stepIdx,
         voices: [],
         isEFFE: true,
         effeCommand: cmd,
         effeParam: param,
+        effeParam2: param2,
       });
       if (cmd === 0x0000) break; // stop
       continue;
@@ -600,6 +602,7 @@ export function parseTFMXFile(
         transpose: lo > 127 ? lo - 256 : lo,  // signed byte
         isHold: hi === TFMX_TRACK_HOLD,
         isStop: hi === TFMX_TRACK_END || hi >= 0xFE,
+        patternByte: hi,
       });
     }
 

@@ -18,6 +18,8 @@ export interface TFMXVoiceAssignment {
   isHold: boolean;
   /** 0xFF/0xFE = stop this voice */
   isStop: boolean;
+  /** The step's pattern byte as stored: $80 continue, $FE clear the voice named by the transpose byte, $FF empty. */
+  patternByte: number;
 }
 
 // ── Trackstep Entry ──────────────────────────────────────────────────────────
@@ -29,10 +31,12 @@ export interface TFMXTrackstepEntry {
   voices: TFMXVoiceAssignment[];
   /** True if this line is an EFFE control command, not voice data */
   isEFFE: boolean;
-  /** EFFE sub-command: 0=stop, 1=loop, 2=tempo, 3=fadeVolDown, 4=fadeVolUp */
+  /** EFFE sub-command: 0 STOP, 1 LOOP, 2 SPEED, 3 TIMESHARE / 7-VOICE, 4 FADE (tfmxTrackstepCommandName) */
   effeCommand?: number;
-  /** EFFE parameter (e.g. tempo value, loop target step) */
+  /** EFFE first parameter word (LOOP target step, SPEED speed, FADE speed in the low byte) */
   effeParam?: number;
+  /** EFFE second parameter word (LOOP count, SPEED rate, FADE target volume, 7-VOICE fine speed in the low byte) */
+  effeParam2?: number;
 }
 
 // ── Pattern Command ──────────────────────────────────────────────────────────
