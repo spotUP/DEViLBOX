@@ -113,8 +113,6 @@ export interface FormatThemeDescriptor {
   /** Direct token overrides for chrome and instrument editors (panels, text, accents, graphs, knobs). */
   colors?: Partial<ThemeColors>;
   layers?: FormatThemeLayers;
-  /** A look the user switched on by its own setting (ProTracker 2.3 look): wins over "keep my theme". */
-  forced?: boolean;
 }
 
 export interface FormatThemeRegistry {
@@ -139,8 +137,6 @@ export function pt23LookRegistry(enabled: boolean | undefined): FormatThemeRegis
 export interface FormatThemeSelection {
   formatThemesEnabled: boolean;
   activeFormatKeys: readonly string[] | null;
-  /** Lower-case registry keys of formats where the user keeps their own theme. */
-  formatThemeOverrides?: readonly string[];
 }
 
 /** Registry key (lower case) of the loaded song's format theme, ignoring the flag and the user's override. */
@@ -217,7 +213,7 @@ let memo: { user: Theme; modern: Theme; descriptor: FormatThemeDescriptor; platf
 /**
  * Resolve the theme to show: format theme, platform theme, user theme, Modern.
  * Returns `user` itself (same object) when format themes are off, the format
- * has no entry, or the user keeps their own theme for it, so the look is untouched.
+ * has no entry, so the look is untouched.
  */
 export function resolveTheme(
   user: Theme,
@@ -229,8 +225,6 @@ export function resolveTheme(
   const key = activeFormatThemeKey(selection.activeFormatKeys, registry);
   if (key === undefined) return user;
   const descriptor = registry.formats[key];
-  const forced = descriptor.forced || (descriptor.platform !== undefined && registry.platforms[descriptor.platform]?.forced);
-  if (!forced && selection.formatThemeOverrides?.includes(key)) return user;
   const fallback = descriptor.fallback ?? 'platform';
   const platform = fallback === 'platform' && descriptor.platform ? registry.platforms[descriptor.platform] : undefined;
 

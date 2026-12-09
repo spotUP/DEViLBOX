@@ -52,11 +52,9 @@ describe('resolveTheme', () => {
     expect(t.layers).toEqual({ device: 'dmg', palette: ['#000000', '#ffffff'], treatments: ['strict'] });
   });
 
-  it('returns the user theme itself while the format is overridden, the format theme once cleared', () => {
-    const kept = { ...on(['nope', 'FULL']), formatThemeOverrides: ['full'] };
-    expect(resolveTheme(user, modern, kept, registry)).toBe(user);
-    expect(resolveTheme(user, modern, { ...kept, formatThemeOverrides: ['plain'] }, registry).colors.cellNote).toBe('#cccccc');
-    expect(resolveTheme(user, modern, { ...kept, formatThemeOverrides: [] }, registry).colors.cellNote).toBe('#cccccc');
+  it('applies the format theme by default and returns the user theme itself when the switch turns format themes off', () => {
+    expect(resolveTheme(user, modern, on(['nope', 'FULL']), registry).colors.cellNote).toBe('#cccccc');
+    expect(resolveTheme(user, modern, { ...on(['nope', 'FULL']), formatThemesEnabled: false }, registry)).toBe(user);
     expect(activeFormatThemeKey(['nope', 'FULL'], registry)).toBe('full');
     expect(activeFormatThemeKey(['nope'], registry)).toBeUndefined();
     expect(activeFormatThemeKey(null, registry)).toBeUndefined();

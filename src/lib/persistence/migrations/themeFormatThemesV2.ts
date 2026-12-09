@@ -1,17 +1,20 @@
 /**
- * Theme store v1 to v2 (FORMAT-THEMES-APP, owner 2026-12-07 "Lift for all").
+ * Theme store migrations to v3 (THEME-UX-SIMPLE, owner 2026-12-09).
  *
- * v2 turns per-format editor themes on. v1 persisted `formatThemesEnabled:
- * false` as a plain default (the flag had no UI), so the stored value is not a
- * user choice and migrates to true. Per-format "keep my theme" overrides stay.
+ * v2 turned per-format editor themes on (v1 persisted `formatThemesEnabled:
+ * false` as a plain default, not a user choice). v3 drops the per-format
+ * "keep my theme" list: the one Settings switch "Use default theme everywhere"
+ * (the inverse of `formatThemesEnabled`) replaces it. Users who had overrides
+ * get format themes on for every format; the per-format choice is not kept.
  */
 import { migrateThemeStoreV1 } from './themeHardcoreV1';
 
-export const THEME_STORE_VERSION = 2;
+export const THEME_STORE_VERSION = 3;
 
 /** zustand persist `migrate`: returns the stored state at THEME_STORE_VERSION. */
 export function migrateThemeStore(persisted: unknown, version: number): unknown {
   const v1 = migrateThemeStoreV1(persisted, version);
   if (version >= THEME_STORE_VERSION || !v1 || typeof v1 !== 'object') return v1;
-  return { ...v1, formatThemesEnabled: true };
+  const { formatThemeOverrides: _dropped, ...rest } = v1 as Record<string, unknown>;
+  return { ...rest, formatThemesEnabled: version < 2 ? true : rest.formatThemesEnabled !== false };
 }

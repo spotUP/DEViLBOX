@@ -354,7 +354,7 @@ interface ThemeStore {
   resetCustomTheme: () => void;
   copyThemeToCustom: (themeId: string) => void;
 
-  /** Feature flag for per-format editor themes. On by default (owner 2026-12-07); per-format opt-out is `formatThemeOverrides`. */
+  /** Per-format editor themes. On by default; the Settings switch "Use default theme everywhere" is its inverse. */
   formatThemesEnabled: boolean;
   /** Format ids of the loaded song, most specific first. Runtime only. */
   activeFormatKeys: readonly string[] | null;
@@ -365,9 +365,6 @@ interface ThemeStore {
   setActiveFormat: (keys: readonly string[] | null) => void;
   /** True while a view that always shows the user's theme (DJ, drum pad) is open. Runtime only. */
   defaultThemeOnly: boolean;
-  /** Formats (lower-case registry keys) where the user keeps their own theme. Persisted. */
-  formatThemeOverrides: readonly string[];
-  setFormatThemeOverride: (formatKey: string, keepMyTheme: boolean) => void;
 }
 
 /** Views that always show the user's theme, never a format theme or look (owner 2026-12-07). */
@@ -469,14 +466,6 @@ export const useThemeStore = create<ThemeStore>()(
       pt23LookEnabled: true,
       activeFormatKeys: null,
       defaultThemeOnly: false,
-      formatThemeOverrides: [],
-
-      setFormatThemeOverride: (formatKey: string, keepMyTheme: boolean) => {
-        const key = formatKey.toLowerCase();
-        const rest = get().formatThemeOverrides.filter((k) => k !== key);
-        set({ formatThemeOverrides: keepMyTheme ? [...rest, key] : rest });
-        applyTheme(findTheme(get().currentThemeId) || modernTheme, get());
-      },
 
       setFormatThemesEnabled: (enabled: boolean) => {
         set({ formatThemesEnabled: enabled });
@@ -592,7 +581,6 @@ export const useThemeStore = create<ThemeStore>()(
           state.hardcoreMode = isHardcoreThemeId(state.currentThemeId);
           state.activeFormatKeys = null; // runtime only: no song is loaded yet
           state.defaultThemeOnly = isDefaultThemeView(useUIStore.getState().activeView); // runtime only
-          if (!Array.isArray(state.formatThemeOverrides)) state.formatThemeOverrides = [];
           const theme = findTheme(state.currentThemeId) || modernTheme;
           applyTheme(theme, state); // the store constant is not assigned yet during rehydration
         }

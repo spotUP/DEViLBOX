@@ -9,7 +9,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useUIStore } from '@stores/useUIStore';
 import { useThemeStore } from '@stores/useThemeStore';
-import { activeFormatThemeKey } from '@stores/formatTheme';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { useKeyboardStore } from '@stores/useKeyboardStore';
 import { useEditorStore } from '@stores/useEditorStore';
@@ -136,10 +135,8 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
   const hardcoreSkinId = useThemeStore((s) => s.hardcoreSkinId);
   const setHardcoreSkin = useThemeStore((s) => s.setHardcoreSkin);
   const previousThemeId = useThemeStore((s) => s.previousThemeId);
-  // Registry key of the loaded song's format theme; undefined when the flag is off or the format has none.
-  const formatThemeKey = useThemeStore((s) => (s.formatThemesEnabled ? activeFormatThemeKey(s.activeFormatKeys) : undefined));
-  const keepMyThemeForFormat = useThemeStore((s) => formatThemeKey !== undefined && s.formatThemeOverrides.includes(formatThemeKey));
-  const setFormatThemeOverride = useThemeStore((s) => s.setFormatThemeOverride);
+  const defaultThemeEverywhere = useThemeStore((s) => !s.formatThemesEnabled);
+  const setFormatThemesEnabled = useThemeStore((s) => s.setFormatThemesEnabled);
   const pt23LookEnabled = useThemeStore((s) => s.pt23LookEnabled);
   const setPt23LookEnabled = useThemeStore((s) => s.setPt23LookEnabled);
 
@@ -376,7 +373,7 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
     // Theme store
     currentThemeId, setTheme, customThemeColors, copyThemeToCustom,
     hardcoreMode, setHardcoreMode, hardcoreSkinId, setHardcoreSkin, previousThemeId,
-    formatThemeKey, keepMyThemeForFormat, setFormatThemeOverride, pt23LookEnabled, setPt23LookEnabled,
+    defaultThemeEverywhere, setFormatThemesEnabled, pt23LookEnabled, setPt23LookEnabled,
     setCustomColor, resetCustomTheme,
     // Settings store
     welcomeJingleEnabled, setWelcomeJingleEnabled,

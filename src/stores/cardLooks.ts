@@ -152,7 +152,6 @@ function platform(c: DeviceCard, s: CardStructure): FormatThemeDescriptor {
   if (c.strict) layers.treatments = ['strict', ...(layers.treatments ?? [])];
   return {
     ...base,
-    forced: true,
     colors: { ...base.colors, ...fontColors(s) },
     layers: { ...layers, cssVars: { '--ft-scope-trace': c.note, ...layers.cssVars } },
   };
@@ -292,7 +291,6 @@ export function withCardLooks(base: FormatThemeRegistry): FormatThemeRegistry {
     if (!palette) continue;
     platforms[slug] = {
       ...palette,
-      forced: true, // the look wins over "keep my theme" (owner 2026-12-07)
       colors: { ...palette.colors, ...fontColors(s) },
       layers: { ...palette.layers, ...layersOf(s) },
     };

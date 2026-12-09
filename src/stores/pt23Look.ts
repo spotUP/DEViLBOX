@@ -39,7 +39,6 @@ function layoutLook(base: FormatThemeDescriptor | undefined, scopeTrace: string 
   const font = "'PT2', monospace";
   return {
         ...base,
-        forced: true, // the look has its own setting; "keep my theme" does not switch it off (owner 2026-12-07)
         // pt2-clone paints every face in the one panel colour; only the bevel separates parts.
         // The card has one row colour and one text colour in the pattern: roles the palette
         // leaves unset would keep the user theme's beat rows, beat numbers and volume colour.

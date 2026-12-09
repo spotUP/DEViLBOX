@@ -17,10 +17,8 @@ describe('pt23LookRegistry', () => {
     expect(mod.layers?.treatments).toContain('panelBevel');
     expect(mod.colors.bg).toBe(mod.colors.bgSecondary);
     expect(on(['xm']).layers?.treatments ?? []).not.toContain('panelBevel');
-    // "Keep my theme" for mod: the look still applies; with the look off the user theme stays.
-    const keep = { formatThemesEnabled: true, activeFormatKeys: ['mod'], formatThemeOverrides: ['mod'] };
-    expect(resolveTheme(modern, modern, keep, pt23LookRegistry(true)).layers?.treatments).toContain('panelBevel');
-    expect(resolveTheme(modern, modern, keep, pt23LookRegistry(false))).toBe(modern);
+    // The switch "Use default theme everywhere" turns the look off with the rest.
+    expect(resolveTheme(modern, modern, { formatThemesEnabled: false, activeFormatKeys: ['mod'] }, pt23LookRegistry(true))).toBe(modern);
   });
 
   // Owner 2026-12-08: SoundTracker Pro II is a ProTracker derivative: same layout, its own measured colours.

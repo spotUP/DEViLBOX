@@ -1,0 +1,17 @@
+import { describe, expect, it } from 'vitest';
+import { migrateThemeStore, THEME_STORE_VERSION } from '../themeFormatThemesV2';
+
+describe('theme store v2 to v3 migration', () => {
+  it('drops per-format overrides and keeps format themes on', () => {
+    const out = migrateThemeStore({ currentThemeId: 'modern', formatThemesEnabled: true, formatThemeOverrides: ['mod'] }, 2) as Record<string, unknown>;
+    expect(out.formatThemesEnabled).toBe(true);
+    expect('formatThemeOverrides' in out).toBe(false);
+  });
+  it('keeps an explicit off from v2', () => {
+    expect((migrateThemeStore({ formatThemesEnabled: false }, 2) as Record<string, unknown>).formatThemesEnabled).toBe(false);
+  });
+  it('leaves current-version state alone', () => {
+    const state = { formatThemesEnabled: false };
+    expect(migrateThemeStore(state, THEME_STORE_VERSION)).toBe(state);
+  });
+});
