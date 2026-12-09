@@ -26,3 +26,16 @@ describe("fixed routes hand the song to UADE on 'uade'", () => {
     expect(song).toBe(uadeSong);
   });
 });
+
+// AJSONG-STILL-UADE: UADE picks the ZoundMonitor player by name only (prefixes=sng), so the extension-less
+// AJ/AJSong/AJSong must reach UADEEditable as sng.AJSong, with the native grid kept.
+describe('extension-less Zound Monitor song', () => {
+  it('keeps the native grid and hands UADE the sng. prefix', async () => {
+    const { readFileSync } = await import('node:fs');
+    const bytes = readFileSync('public/data/songs/zoundmonitor/AJ/AJSong/AJSong');
+    const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+    const song = await tryRouteFormat(buf, 'ajsong', 'AJSong', {} as FormatEnginePreferences, 0, undefined, new Map());
+    expect(song?.patterns.length).toBeGreaterThan(0);
+    expect(song?.uadeEditableFileName).toBe('sng.AJSong');
+  });
+});

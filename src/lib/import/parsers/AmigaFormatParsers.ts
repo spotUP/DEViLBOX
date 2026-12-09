@@ -1807,7 +1807,11 @@ export async function tryRouteFormat(
   // Extension-less songs (modland AJ/AJSong/AJSong) are matched by content.
   const { isZoundMonitorFormat, parseZoundMonitorFile } = await import('@lib/import/formats/ZoundMonitorParser');
   if (matchesExt(filename, ['sng']) || isZoundMonitorFormat(buffer, filename)) {
-    return withNativeThenUADE('zoundMonitor', ctx,
+    // UADE picks the ZoundMonitor player by name only (eagleplayer.conf prefixes=sng): an
+    // extension-less song (AJSong) gets the sng. prefix or UADE has no player for it (ret=-1).
+    const base = originalFileName.split('/').pop() ?? originalFileName;
+    const zmName = base.includes('.') ? originalFileName : `sng.${base}`;
+    return withNativeThenUADE('zoundMonitor', { ...ctx, originalFileName: zmName },
       (buf: Uint8Array | ArrayBuffer, name: string) => { if (isZoundMonitorFormat(buf as ArrayBuffer, name)) return parseZoundMonitorFile(buf as ArrayBuffer, name, companionFiles); return null; },
       'ZoundMonitorParser', { injectUADE: true });
   }
