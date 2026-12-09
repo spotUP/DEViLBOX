@@ -618,6 +618,9 @@ export async function parseZoundMonitorFile(
     initialSpeed:    speed,
     initialBPM,
     linearPeriods:   false,
+    // DTP_Interrupt player: CIA-A Timer A never runs, so only the player-tick count can drive the playhead
+    // (row 0 on the first interrupt: _count starts at speed-1). Without it the grid ran on the TS clock, ~2 rows early.
+    uadePlayerTickGrid: true,
     uadePatternLayout,
     zoundMonitorFileData: buf.slice(),
   };
