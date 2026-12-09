@@ -86,11 +86,11 @@ const AMIGA_PERIODS = [
 
 /**
  * Convert XM note number to Amiga period.
- * XM note 1 = C-0 (period 1712). XM note 13 = C-1 (period 856).
+ * FT2-named grid note 25 = period 1712, 37 = 856, 49 = 428 (the parser's PT path).
  */
 function xmNoteToPeriod(xmNote: number): number {
   if (xmNote === 0 || xmNote === 97) return 0;
-  const idx = xmNote - 1; // 0-based index into period table
+  const idx = xmNote - 25; // FT2-named grid: 49 (C-4) = period 428 = AMIGA_PERIODS[24]
   if (idx < 0 || idx >= AMIGA_PERIODS.length) return 0;
   return AMIGA_PERIODS[idx];
 }
@@ -148,7 +148,7 @@ function encode204Cell(
 
   // Byte 0: note as BCD
   if (note > 0 && note !== 97) {
-    const raw = note - 12;
+    const raw = note; // grid = octave*12 + semitone (FT2 naming)
     if (raw >= 0) {
       const octave = Math.floor(raw / 12);
       const semi = raw % 12;

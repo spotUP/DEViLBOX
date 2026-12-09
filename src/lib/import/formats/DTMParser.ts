@@ -173,7 +173,8 @@ function decodePTCell(
   let note = 0;
   if (period > 0) {
     const amigaIdx = periodToNoteIndex(period);  // 1-based index into period table
-    note = amigaNoteToXM(amigaIdx);              // → XM note
+    // OpenMPT reads period 428 as C-5 (61); FT2-named grid is 12 lower = 49.
+    note = amigaNoteToXM(amigaIdx) + 24;
   }
 
   const { effTyp, eff } = convertModEffect(cmd, param);
@@ -207,7 +208,7 @@ function decode204Cell(
   // Note
   let note = 0;
   if (d0 > 0 && d0 < 0x80) {
-    note = ((d0 >> 4) * 12) + (d0 & 0x0F) + 12;
+    note = ((d0 >> 4) * 12) + (d0 & 0x0F);  // OpenMPT note - 12 (FT2 naming)
   }
 
   // Volume column: instrVol bits[7:2], non-zero means vol = (field - 1)
@@ -554,6 +555,7 @@ export async function parseDTMFile(
       sampleRate,
       loopStart,
       loopEnd,
+      true,
     );
 
     // Patch finetune into the instrument metadata if non-zero
@@ -734,10 +736,10 @@ export async function parseDTMFile(
       const d2 = bytes[2];
       const d3 = bytes[3];
 
-      // Note: 0=empty, 1-0x7F → octave*12 + semitone + 12
+      // Note: 0=empty, 1-0x7F → octave*12 + semitone (OpenMPT adds 12; grid uses FT2 naming)
       let note = 0;
       if (d0 > 0 && d0 < 0x80) {
-        note = ((d0 >> 4) * 12) + (d0 & 0x0F) + 12;
+        note = ((d0 >> 4) * 12) + (d0 & 0x0F);  // OpenMPT note - 12 (FT2 naming)
       }
 
       // Volume: instrVol bits[7:2], non-zero means vol = (field - 1)
@@ -763,7 +765,7 @@ export async function parseDTMFile(
 
   return {
     name:            songName,
-    format:          'MOD' as TrackerFormat,
+    format:          'XM' as TrackerFormat,
     patterns,
     instruments,
     songPositions:   orderList,

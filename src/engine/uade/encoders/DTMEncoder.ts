@@ -13,8 +13,8 @@
  *   byte[3]: effect parameter
  *
  * Note mapping for 2.04: XM note → BCD = octave*16 + semitone
- *   Parser: (d0 >> 4) * 12 + (d0 & 0x0F) + 36 → XM note
- *   Reverse: raw = xmNote - 36, octave = floor(raw/12), semi = raw%12
+ *   Parser: (d0 >> 4) * 12 + (d0 & 0x0F) → grid note (FT2 naming)
+ *   Reverse: raw = grid, octave = floor(raw/12), semi = raw%12
  */
 
 import type { TrackerCell } from '@/types';
@@ -28,8 +28,8 @@ function encodeDTM204Cell(cell: TrackerCell): Uint8Array {
   const out = new Uint8Array(4);
   const note = cell.note ?? 0;
 
-  // Byte 0: note as BCD, the inverse of DTMParser decode204Cell (octave*12 + semitone + 12)
-  const raw = note - 12;
+  // Byte 0: note as BCD, the inverse of DTMParser decode204Cell (grid = octave*12 + semitone)
+  const raw = note;
   if (note > 0 && note !== 97 && raw >= 0) {
     out[0] = ((Math.floor(raw / 12) & 0x0F) << 4) | (raw % 12);
   }
