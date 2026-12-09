@@ -161,9 +161,8 @@ function renderFrame(dt: number): void {
   const markerColor = colors.deckAccent;
   const labelBg     = colors.deckLabel;
 
-  // Background
-  ctx.fillStyle = colors.bg;
-  ctx.fillRect(0, 0, width, height);
+  // Transparent corners: only the disc shows, no square frame around it.
+  ctx.clearRect(0, 0, width, height);
 
   // Platter ring
   ctx.beginPath();
@@ -213,8 +212,4 @@ function renderFrame(dt: number): void {
   ctx.beginPath();
   ctx.arc(cx, cy, 2, 0, Math.PI * 2);
   ctx.fillStyle = colors.borderLight; ctx.fill();
-
-  // Outer border
-  ctx.strokeStyle = colors.border; ctx.lineWidth = 1;
-  ctx.strokeRect(0.5, 0.5, width - 1, height - 1);
 }

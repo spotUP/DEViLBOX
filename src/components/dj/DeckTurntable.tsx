@@ -79,7 +79,7 @@ export const DeckTurntable: React.FC<DeckTurntableProps> = ({ deckId, size: size
     if (!container || !('transferControlToOffscreen' in HTMLCanvasElement.prototype)) return;
 
     const canvas = document.createElement('canvas');
-    canvas.style.cssText = `display:block;width:${sizeRef.current}px;height:${sizeRef.current}px;border-radius:4px;touch-action:none;`;
+    canvas.style.cssText = `display:block;width:${sizeRef.current}px;height:${sizeRef.current}px;touch-action:none;`;
     container.appendChild(canvas);
     canvasRef.current = canvas;
 
@@ -289,7 +289,7 @@ export const DeckTurntable: React.FC<DeckTurntableProps> = ({ deckId, size: size
   return (
     <div
       ref={containerRef}
-      className="flex-shrink-0 rounded"
+      className="flex-shrink-0"
       style={{
         width: size, height: size,
         cursor: isScratchActive ? 'grabbing' : 'grab',
