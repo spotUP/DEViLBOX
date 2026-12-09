@@ -70,6 +70,11 @@ export interface TFMXTrackstepCellText { pat: string; trans: string }
  * An EFFE step shows its command code and first word on track 1, its second word on track 2;
  * a LOOP shows its target step there, the loop-target marker.
  */
+/** Per trackstep row: this voice starts `patternIdx` there (the matrix highlights those cells). */
+export function tfmxPatternHighlightRows(steps: readonly TFMXTrackstepEntry[], voiceIdx: number, patternIdx: number): boolean[] {
+  return steps.map(s => !s.isEFFE && s.voices[voiceIdx]?.patternNum === patternIdx);
+}
+
 export function tfmxTrackstepCellText(step: TFMXTrackstepEntry, voiceIdx: number): TFMXTrackstepCellText {
   if (step.isEFFE) {
     const cmd = (step.effeCommand ?? 0) > 4 ? 0 : (step.effeCommand ?? 0);

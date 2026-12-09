@@ -127,6 +127,8 @@ export interface FormatChannel {
    * pattern grid hides, visibleChannels.ts).
    */
   hidden?: boolean;
+  /** Rows drawn with an accent background (an order matrix marks the positions using the selected pattern). */
+  highlightRows?: readonly boolean[];
 }
 
 /**
@@ -226,6 +228,7 @@ export function formatChannelsToSnapshot(
         effTyp: cell?.command ?? cell?.effTyp ?? 0,
         eff: cell?.data ?? cell?.eff ?? 0,
         effTyp2: 0, eff2: 0,
+        ...(ch.highlightRows?.[ri] ? { highlight: true } : {}),
         params: chCols.map(col => {
           const v = cell?.[col.key];
           return v === undefined ? (col.emptyValue ?? 0) : v;

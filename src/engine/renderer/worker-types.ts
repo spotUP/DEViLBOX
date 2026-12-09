@@ -66,6 +66,8 @@ export interface CellSnapshot {
   probability?: number;
   ornament?: number;
   params?: number[];
+  /** Drawn with an accent background (format order matrix: position uses the selected pattern). */
+  highlight?: boolean;
 }
 
 export interface ChannelSnapshot {

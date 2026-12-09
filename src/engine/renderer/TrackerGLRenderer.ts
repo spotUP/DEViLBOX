@@ -1136,6 +1136,11 @@ export class TrackerGLRenderer {
           this.addRect(colX, y, chW, rowH, [sr, sg, sb, sa]);
         }
 
+        if (cell.highlight && !isGhostRow) {
+          const ac = colors.accent;
+          this.addRect(colX, y, chW, rowH, [ac[0], ac[1], ac[2], 0.2]);
+        }
+
         // Drag-over highlight
         if (dragOver && !isGhostRow
             && ch === dragOver.channelIndex && rowIndex === dragOver.rowIndex) {

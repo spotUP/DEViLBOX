@@ -27,3 +27,15 @@ describe('TFMX trackstep matrix cells', () => {
     expect(tfmxTrackstepCellText(effe(7, 0, 0), 0)).toEqual({ pat: 'ST', trans: '...' });
   });
 });
+
+describe('TFMX trackstep matrix selected-pattern highlight', () => {
+  it('marks the cells whose voice starts the selected pattern, and the snapshot carries the mark', async () => {
+    const { tfmxPatternHighlightRows } = await import('../tfmxAdapter');
+    const { formatChannelsToSnapshot } = await import('@/components/shared/format-editor-types');
+    const steps = [step([voice(0x05), voice(0x07)]), effe(1, 0, 0), step([voice(0x80), voice(0x05)]), step([voice(0x05), voice(0xFF)])];
+    expect(tfmxPatternHighlightRows(steps, 0, 5)).toEqual([true, false, false, true]);
+    expect(tfmxPatternHighlightRows(steps, 1, 5)).toEqual([false, false, true, false]);
+    const snap = formatChannelsToSnapshot([{ label: 'T1', patternLength: 4, rows: [{}, {}, {}, {}], highlightRows: tfmxPatternHighlightRows(steps, 0, 5) }], []);
+    expect(snap.channels[0].rows.map(r => !!r.highlight)).toEqual([true, false, false, true]);
+  });
+});

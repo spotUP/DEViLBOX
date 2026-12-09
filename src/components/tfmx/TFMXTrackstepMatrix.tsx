@@ -11,7 +11,7 @@ import { SongOrderMatrix, MATRIX_COLLAPSED_HEIGHT } from '@/components/shared/So
 import type { ColumnDef, FormatChannel, OnCellChange } from '@/components/shared/format-editor-types';
 import { useFormatStore } from '@stores';
 import type { TFMXNativeData } from '@/types/tfmxNative';
-import { tfmxTrackstepCellEdit, tfmxTrackstepCellText, effeCommandToString } from './tfmxAdapter';
+import { tfmxTrackstepCellEdit, tfmxTrackstepCellText, tfmxPatternHighlightRows, effeCommandToString } from './tfmxAdapter';
 import { headerChars } from '@/lib/tracker/caretGeometry';
 
 export const TFMX_MATRIX_HEIGHT = 200;
@@ -43,7 +43,7 @@ interface TFMXTrackstepMatrixProps {
 }
 
 export const TFMXTrackstepMatrix: React.FC<TFMXTrackstepMatrixProps> = ({
-  width, height, native, activeStep, isPlaying, selectedPattern: _selectedPattern,
+  width, height, native, activeStep, isPlaying, selectedPattern,
   onSelectPattern, onStepChange: _onStepChange, collapsed, onToggleCollapse,
 }) => {
   const steps = native.tracksteps;
@@ -75,6 +75,7 @@ export const TFMXTrackstepMatrix: React.FC<TFMXTrackstepMatrixProps> = ({
         label: `TRACK${v + 1}`,
         patternLength: steps.length,
         rows,
+        highlightRows: tfmxPatternHighlightRows(steps, v, selectedPattern),
         columns: [
           { key: 'pat', label: 'Pattern', headerChars: headerChars('Pattern'), charWidth: 2, type: 'hex' as const, hexDigits: 2, color: HIGHLIGHT, emptyColor: MUTED, emptyValue: undefined, formatter: patFormatter },
           { key: 'trans', label: 'Transpose', headerChars: headerChars('Transpose'), charWidth: 3, type: 'hex' as const, hexDigits: 2, color: HIGHLIGHT, emptyColor: MUTED, emptyValue: undefined, formatter: transFormatter },
@@ -82,7 +83,7 @@ export const TFMXTrackstepMatrix: React.FC<TFMXTrackstepMatrixProps> = ({
       });
     }
     return channels;
-  }, [steps, numVoices]);
+  }, [steps, numVoices, selectedPattern]);
 
   // Full-word line under the matrix: the cell codes, then every EFFE command with its parameters.
   const commandLine = useMemo(() => {
