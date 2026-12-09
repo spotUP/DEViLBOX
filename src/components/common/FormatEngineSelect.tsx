@@ -43,7 +43,8 @@ export const FormatEngineSelect: React.FC<FormatEngineSelectProps> = ({ row, sho
         title={`The engine ${row.label} plays on`}
         className="bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs"
       />
-      {explicit !== undefined && (
+      {/* An 'own' key always holds a store default, so there is no table default to go back to. */}
+      {explicit !== undefined && row.role !== 'own' && (
         <Button variant="ghost" size="sm" disabled={busy} onClick={() => { void onChange('default'); }}>
           Reset to Default
         </Button>

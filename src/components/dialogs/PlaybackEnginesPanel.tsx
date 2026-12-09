@@ -1,16 +1,16 @@
 /**
- * Settings > Playback Engines: every format of the nuade table with the engine it plays on and what was measured.
- * One FormatEngineSelect per row; the rows are the table's (nuadeFormats.ts), nothing is listed here by hand.
+ * Settings > Playback Engines: every format of the nuade table, plus our formats UADE also plays, with the engine it plays on and what was measured.
+ * One FormatEngineSelect per row; the rows are enginePickerFormats.ts's, nothing is listed here by hand.
  */
 import React, { useMemo, useState } from 'react';
 import { FormatEngineSelect } from '@components/common/FormatEngineSelect';
-import { NUADE_FORMAT_LIST } from '@/engine/nuade/nuadeFormats';
+import { ENGINE_PICKER_FORMATS } from '@/engine/nuade/enginePickerFormats';
 
 export const PlaybackEnginesPanel: React.FC = () => {
   const [filter, setFilter] = useState('');
   const rows = useMemo(() => {
     const q = filter.trim().toLowerCase();
-    return NUADE_FORMAT_LIST.filter((f) => !q || f.label.toLowerCase().includes(q) || f.id.includes(q))
+    return ENGINE_PICKER_FORMATS.filter((f) => !q || f.label.toLowerCase().includes(q) || f.id.includes(q))
       .sort((a, b) => a.label.localeCompare(b.label));
   }, [filter]);
 

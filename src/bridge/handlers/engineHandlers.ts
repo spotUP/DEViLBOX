@@ -4,7 +4,8 @@
  * Both read and write through the same resolver and switch the Settings tab and the instrument panel use.
  */
 import { useSettingsStore } from '../../stores/useSettingsStore';
-import { NUADE_FORMAT_LIST, nuadeFormatsByPrefKey, NUADE_FORMATS } from '../../engine/nuade/nuadeFormats';
+import { NUADE_FORMATS } from '../../engine/nuade/nuadeFormats';
+import { ENGINE_PICKER_FORMATS, enginePickerRowsByPrefKey } from '../../engine/nuade/enginePickerFormats';
 import { displayChoiceFor, effectiveFormatEngine, engineChoicesFor, explicitFormatEngine } from '../../engine/nuade/nuadeRouting';
 import { switchFormatEngine } from '../../lib/song/switchFormatEngine';
 import type { FormatEngineChoice } from '../../types/formatEngine';
@@ -12,7 +13,7 @@ import type { FormatEngineChoice } from '../../types/formatEngine';
 export function getFormatEngines(params: Record<string, unknown> = {}): Record<string, unknown> {
   const only = typeof params.format === 'string' ? params.format.toLowerCase() : null;
   const prefs = useSettingsStore.getState().formatEngine;
-  const rows = NUADE_FORMAT_LIST
+  const rows = ENGINE_PICKER_FORMATS
     .filter((f) => !only || f.id === only || f.prefKey.toLowerCase() === only)
     .map((f) => ({
       id: f.id,
@@ -35,7 +36,7 @@ export function getFormatEngines(params: Record<string, unknown> = {}): Record<s
 export async function setFormatEngine(params: Record<string, unknown>): Promise<Record<string, unknown>> {
   const format = String(params.format ?? '');
   const engine = String(params.engine ?? '') as FormatEngineChoice | 'default';
-  const prefKey = NUADE_FORMATS[format]?.prefKey ?? (nuadeFormatsByPrefKey(format).length > 0 ? format : null);
+  const prefKey = NUADE_FORMATS[format]?.prefKey ?? (enginePickerRowsByPrefKey(format).length > 0 ? format : null);
   if (!prefKey) return { error: `unknown format ${format}: use a preference key or a nuade player id (get_format_engines lists them)` };
   const r = await switchFormatEngine(prefKey, engine);
   if (!r.switched) return { error: r.error };

@@ -7,7 +7,8 @@ import type { FormatEngineChoice } from '@/types/formatEngine';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { useTrackerStore } from '@/stores/useTrackerStore';
-import { nuadeFormatsByPrefKey, type NuadeFormat } from '@/engine/nuade/nuadeFormats';
+import type { NuadeFormat } from '@/engine/nuade/nuadeFormats';
+import { enginePickerRowsByPrefKey, ownEngineRowForFile } from '@/engine/nuade/enginePickerFormats';
 import { engineChoicesFor, storedChoiceFor } from '@/engine/nuade/nuadeRouting';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { liveTrackerSong } from './liveSong';
@@ -35,6 +36,7 @@ const fileNameOf = (song: TrackerSong): string =>
 /** Whether the loaded song is a song of this row: nuade names its player, otherwise the file name / registry say. */
 export function songBelongsTo(song: TrackerSong, row: NuadeFormat): boolean {
   if (song.nuadePlayerId) return song.nuadePlayerId === row.id;
+  if (row.role === 'own') return ownEngineRowForFile(fileNameOf(song)) === row;
   const name = fileNameOf(song).toLowerCase();
   const first = name.indexOf('.');
   if (first < 0) return false;
@@ -43,7 +45,7 @@ export function songBelongsTo(song: TrackerSong, row: NuadeFormat): boolean {
 }
 
 export async function switchFormatEngine(prefKey: string, choice: FormatEngineChoice | 'default', deps: SwitchDeps = defaultDeps()): Promise<SwitchResult> {
-  const rows = nuadeFormatsByPrefKey(prefKey);
+  const rows = enginePickerRowsByPrefKey(prefKey);
   if (rows.length === 0) return { switched: false, error: `no format engine choice named ${prefKey}` };
   let stored: FormatEngineChoice;
   if (choice === 'default') {

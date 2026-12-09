@@ -871,6 +871,7 @@ export async function tryRouteFormat(
   // so the WASM never played there (owner rule, 2026-10-06: our own engine
   // when we have one). libopenmpt keeps what the native parser refuses.
   if (matchesExt(filename, ['puma'])) {
+    if (prefs.pumaTracker === 'uade') return callUADE(ctx);
     const { isPumaTrackerFormat, parsePumaTrackerFile } = await import('@lib/import/formats/PumaTrackerParser');
     if (isPumaTrackerFormat(buffer)) {
       try {
@@ -1013,6 +1014,7 @@ export async function tryRouteFormat(
   // ── ICE Tracker / SoundTracker 2.6 (.ice) ────────────────────────────────
   // .ice files — OpenMPT
   if (matchesExt(filename, ['ice'])) {
+    if (prefs.iceTracker === 'uade') return callUADE(ctx);
     const { parseWithOpenMPT } = await import('@lib/import/wasm/OpenMPTConverter');
     const song = await parseWithOpenMPT(buffer, originalFileName, foreign);
     song.libopenmptFileData = buffer.slice(0);

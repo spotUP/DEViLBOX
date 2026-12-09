@@ -30,7 +30,8 @@ export interface NuadeFormat {
   extensions: string[];
   /** Our FormatRegistry / gridProvenance keys ([] for formats without a registry entry yet). */
   registryKeys: string[];
-  role: 'replace' | 'dual';
+  /** 'own': no nuade player; a format of ours that UADE also plays (enginePickerFormats.ts), choices Our Engine / UADE. */
+  role: 'replace' | 'dual' | 'own';
   /** 0..3 songs under public/data/songs the batch measures. */
   corpus: string[];
   companions?: Record<string, string[]>;

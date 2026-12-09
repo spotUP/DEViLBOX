@@ -21,6 +21,7 @@ export const NUADE_PREF_KEYS: readonly string[] = Array.from(new Set(NUADE_FORMA
  * all three. Anything else in the store (a value from an older build, or a hand edit) is not a choice of this row.
  */
 export function honourableChoices(row: NuadeFormat): FormatEngineChoice[] {
+  if (row.role === 'own') return ['native', 'uade'];
   return row.role === 'dual' ? (row.eagleRunner ? ['native', 'nuade'] : ['native', 'uade', 'nuade']) : [row.legacyEngine, 'nuade'];
 }
 
@@ -42,6 +43,7 @@ export function effectiveFormatEngine(prefs: FormatEngineMap | FormatEnginePrefe
  * three. 'uade' on a replace row means what plays today (its legacyEngine), so the route keeps its behaviour.
  */
 export function engineChoicesFor(row: NuadeFormat): FormatEngineChoice[] {
+  if (row.role === 'own') return ['native', 'uade'];
   return row.role === 'dual' ? (row.eagleRunner ? ['native', 'nuade'] : ['native', 'uade', 'nuade']) : ['uade', 'nuade'];
 }
 

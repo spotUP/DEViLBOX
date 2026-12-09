@@ -22,7 +22,7 @@ beforeEach(() => {
 describe('NS-10 get_format_engines / set_format_engine', () => {
   it('lists the table with choices, effective engine and default, and filters by key or player id', () => {
     const all = getFormatEngines() as { count: number; rows: { id: string }[] };
-    expect(all.count).toBe(121);
+    expect(all.count).toBe(131); // 121 nuade rows + 10 of ours that UADE also plays (enginePickerFormats.ts)
     // the seven EaglePlayer rows (NUADE-EAGLEPLAYER-7) are listed, choose between Our Engine and nuade, and set_format_engine refuses UADE for them
     const eagle = (getFormatEngines({ format: 'daveLowe' }) as { rows: Record<string, unknown>[] }).rows;
     expect(eagle.map((r) => r.id)).toEqual(['davelowe']);
