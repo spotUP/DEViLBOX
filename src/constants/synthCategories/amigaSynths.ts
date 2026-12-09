@@ -3,6 +3,7 @@ import type { SynthInfo } from './types';
 export const amigaSynthEntries: Record<string, SynthInfo> = {
   HivelySynth: {
     type: 'HivelySynth',
+    categories: ['chiptune-computer'],
     name: 'HivelyTracker',
     shortName: 'HVL',
     description: 'Amiga HivelyTracker/AHX chip synth with 4 waveforms, filter sweeps, and performance lists',
@@ -12,6 +13,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   UADESynth: {
     type: 'UADESynth',
+    categories: ['chiptune-computer'],
     name: 'UADE',
     shortName: 'UADE',
     description: 'Playback-only engine for 130+ exotic Amiga tracker formats via UADE',
@@ -21,6 +23,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   SoundMonSynth: {
     type: 'SoundMonSynth',
+    categories: ['chiptune-computer'],
     name: 'SoundMon',
     shortName: 'SoundMon',
     description: 'SoundMon II / Brian Postma wavetable synthesizer',
@@ -30,6 +33,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   SidMonSynth: {
     type: 'SidMonSynth',
+    categories: ['chiptune-computer'],
     name: 'SidMon',
     shortName: 'SidMon',
     description: 'SidMon II SID-like synthesis for Amiga',
@@ -39,6 +43,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   DigMugSynth: {
     type: 'DigMugSynth',
+    categories: ['chiptune-computer'],
     name: 'Digital Mugician',
     shortName: 'DigMug',
     description: 'Digital Mugician 4-wave blending wavetable synthesizer',
@@ -48,6 +53,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   FCSynth: {
     type: 'FCSynth',
+    categories: ['chiptune-computer'],
     name: 'Future Composer',
     shortName: 'FC',
     description: 'Future Composer 1.3/1.4 with 47 waveforms and synth macro',
@@ -57,6 +63,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   FredSynth: {
     type: 'FredSynth',
+    categories: ['chiptune-computer'],
     name: 'Fred Editor',
     shortName: 'Fred',
     description: 'Fred Editor macro-driven wavetable synthesizer',
@@ -66,6 +73,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   TFMXSynth: {
     type: 'TFMXSynth',
+    categories: ['chiptune-computer'],
     name: 'TFMX',
     shortName: 'TFMX',
     description: 'TFMX / Jochen Hippel SndMod/VolMod sequence synthesizer',
@@ -75,6 +83,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   HippelCoSoSynth: {
     type: 'HippelCoSoSynth',
+    categories: ['chiptune-computer'],
     name: 'Hippel CoSo',
     shortName: 'CoSo',
     description: 'Jochen Hippel CoSo pure synthesis engine with frequency/volume sequences, vibrato and portamento',
@@ -84,6 +93,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   HippelStSynth: {
     type: 'HippelStSynth',
+    categories: ['chiptune-computer'],
     name: 'Hippel Atari ST',
     shortName: 'Hippel ST',
     description: 'Jochen Hippel Atari ST volume and sound sequences over a YM2149 voice',
@@ -93,6 +103,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   RobHubbardSynth: {
     type: 'RobHubbardSynth',
+    categories: ['chiptune-computer'],
     name: 'Rob Hubbard',
     shortName: 'Rob Hubbard',
     description: 'Rob Hubbard Amiga PCM synthesis with period-based vibrato, wobble oscillator and portamento',
@@ -102,6 +113,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   SteveTurnerSynth: {
     type: 'SteveTurnerSynth',
+    categories: ['chiptune-computer'],
     name: 'Steve Turner',
     shortName: 'SteveTurner',
     description: 'Steve Turner Amiga PCM synthesis with multi-phase envelope, vibrato table and pitch slide',
@@ -111,6 +123,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   SidMon1Synth: {
     type: 'SidMon1Synth',
+    categories: ['chiptune-computer'],
     name: 'SidMon 1.0',
     shortName: 'SidMon1',
     description: 'SidMon 1.0 wavetable synthesizer with ADSR envelope, 16-step arpeggio and phase LFO',
@@ -120,6 +133,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   SidMon2Synth: {
     type: 'SidMon2Synth',
+    categories: [],
     name: 'SidMon 2.0',
     shortName: 'SidMon2',
     description: 'SidMon 2.0 advanced SID-style synthesis with ADSR, vibrato, portamento, and 8-step arpeggio table',
@@ -129,6 +143,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   OctaMEDSynth: {
     type: 'OctaMEDSynth',
+    categories: ['chiptune-computer'],
     name: 'OctaMED SynthInstr',
     shortName: 'OctaMED',
     description: 'OctaMED synthesizer instrument: vol/wf command-table oscillator with up to 10 waveforms',
@@ -138,6 +153,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   DavidWhittakerSynth: {
     type: 'DavidWhittakerSynth',
+    categories: ['chiptune-computer'],
     name: 'David Whittaker',
     shortName: 'DW',
     description: 'David Whittaker Amiga synthesis engine with period-based frequency/volume sequences and vibrato',
@@ -147,6 +163,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   SymphonieSynth: {
     type: 'SymphonieSynth',
+    categories: ['chiptune-computer'],
     name: 'Symphonie Pro',
     shortName: 'SYM',
     description: 'Symphonie Pro Amiga tracker engine with DSP echo/delay ring buffer effects',
@@ -156,6 +173,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   MusicLineSynth: {
     type: 'MusicLineSynth',
+    categories: ['samples'],
     name: 'MusicLine',
     shortName: 'MLN',
     description: 'MusicLine Amiga tracker engine with wavetable synthesis',
@@ -165,6 +183,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   DeltaMusic1Synth: {
     type: 'DeltaMusic1Synth',
+    categories: ['chiptune-computer'],
     name: 'Delta Music 1.0',
     shortName: 'DM1',
     description: 'Amiga Delta Music 1.0 — 4-channel wavetable synth with ADSR envelopes and arpeggios',
@@ -174,6 +193,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   DeltaMusic2Synth: {
     type: 'DeltaMusic2Synth',
+    categories: ['chiptune-computer'],
     name: 'Delta Music 2.0',
     shortName: 'DM2',
     description: 'Amiga Delta Music 2.0 — 4-channel wavetable synth with vol/vib tables',
@@ -183,6 +203,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   SonicArrangerSynth: {
     type: 'SonicArrangerSynth',
+    categories: ['chiptune-computer'],
     name: 'Sonic Arranger',
     shortName: 'SA',
     description: 'Amiga Sonic Arranger — 4-channel synth with 18 real-time waveform effects',
@@ -192,6 +213,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   InStereo2Synth: {
     type: 'InStereo2Synth',
+    categories: ['chiptune-computer'],
     name: 'InStereo! 2.0',
     shortName: 'IS20',
     description: 'Amiga InStereo! 2.0 — 4-channel wavetable synth with ADSR, LFO, EG, arpeggios',
@@ -201,6 +223,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   InStereo1Synth: {
     type: 'InStereo1Synth',
+    categories: ['chiptune-computer'],
     name: 'InStereo! 1.0',
     shortName: 'IS10',
     description: 'Amiga InStereo! 1.0 — 4-channel wavetable synth with ADSR, EGC, vibrato',
@@ -210,6 +233,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   JamCrackerSynth: {
     type: 'JamCrackerSynth',
+    categories: ['chiptune-computer'],
     name: 'JamCracker',
     shortName: 'JC',
     description: 'Amiga JamCracker — 4-channel tracker with AM synthesis and PCM samples',
@@ -219,6 +243,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   MaxTraxSynth: {
     type: 'MaxTraxSynth',
+    categories: ['chiptune-computer'],
     name: 'MaxTrax',
     shortName: 'MXTX',
     description: 'Amiga MaxTrax — MIDI-like event format with PCM sample bank (transpiled 68k replayer + Paula emulation)',
@@ -228,6 +253,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   FuturePlayerSynth: {
     type: 'FuturePlayerSynth',
+    categories: ['chiptune-computer'],
     name: 'Future Player',
     shortName: 'FP',
     description: 'Amiga Future Player — 4-channel synth with wavetable, modulation and envelope effects',
@@ -237,6 +263,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   C64SID: {
     type: 'C64SID',
+    categories: [],
     name: 'C64 SID',
     shortName: 'SID',
     description: 'Commodore 64 SID chip — 3-voice synthesis with ring mod, sync, filters and ADSR envelopes',
@@ -246,6 +273,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   GTUltraSynth: {
     type: 'GTUltraSynth',
+    categories: [],
     name: 'GoatTracker Ultra',
     shortName: 'GTU',
     description: 'GoatTracker Ultra SID — full C64 SID tracker with wave/pulse/filter/speed tables',
@@ -255,6 +283,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   SF2Synth: {
     type: 'SF2Synth',
+    categories: [],
     name: 'SID Factory II',
     shortName: 'SF2',
     description: 'SID Factory II — C64 SID editor with driver-defined instrument tables and live 6502 emulation',
@@ -264,6 +293,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   KlysSynth: {
     type: 'KlysSynth',
+    categories: ['chiptune-computer'],
     name: 'Klystrack',
     shortName: 'Klys',
     description: 'Klystrack chiptune tracker with wavetable synthesis, FM, filters and effects',
@@ -273,6 +303,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   Sc68Synth: {
     type: 'Sc68Synth',
+    categories: [],
     name: 'SC68',
     shortName: 'SC68',
     description: 'Atari ST YM2149 + 68000 replayer for .sc68/.sndh chiptune formats',
@@ -282,6 +313,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   StartrekkerAMSynth: {
     type: 'StartrekkerAMSynth',
+    categories: ['chiptune-computer'],
     name: 'StarTrekker AM',
     shortName: 'STAM',
     description: 'StarTrekker AM synthesis — 4 waveforms (sine/saw/square/noise) with ADSR envelopes, vibrato and period shifting',
@@ -291,6 +323,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   EupminiSynth: {
     type: 'EupminiSynth',
+    categories: [],
     name: 'EUP Mini',
     shortName: 'EUP',
     description: 'EUP (Elfin Unified Player) PC-98 music format playback',
@@ -300,6 +333,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   PreTrackerSynth: {
     type: 'PreTrackerSynth',
+    categories: ['chiptune-computer'],
     name: 'PreTracker',
     shortName: 'PT',
     description: 'PreTracker Amiga wavetable synth with customizable waveforms, envelopes, and modulation',
@@ -309,6 +343,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   SawteethSynth: {
     type: 'SawteethSynth',
+    categories: ['chiptune-computer'],
     name: 'Sawteeth',
     shortName: 'Sawteeth',
     description: 'Sawteeth PSP/GP2X 4-channel wavetable tracker with filter sweeps and instrument patterns',
@@ -318,6 +353,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   Cinter4Synth: {
     type: 'Cinter4Synth',
+    categories: ['chiptune-computer'],
     name: 'Cinter',
     shortName: 'Cinter',
     description: 'Askeksa Cinter Amiga synth — 12-param one-shot voice rendered to PCM (transpiled 68k). 83 ripped-song presets.',
@@ -327,6 +363,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   SonixSynth: {
     type: 'SonixSynth',
+    categories: ['chiptune-computer'],
     name: 'Sonix',
     shortName: 'Sonix',
     description: 'Aegis Sonix Amiga synth — blend/ring oscillator with a 64-band envelope-swept filter bank (transpiled 68k). Full SONIX V2.0 parameter set.',

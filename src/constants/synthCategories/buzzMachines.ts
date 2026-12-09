@@ -3,6 +3,7 @@ import type { SynthInfo } from './types';
 export const buzzMachineEntries: Record<string, SynthInfo> = {
   Buzzmachine: {
     type: 'Buzzmachine',
+    categories: ['buzzmachines'],
     name: 'Buzzmachine',
     shortName: 'Buzz',
     description: 'Jeskola Buzz machines - classic tracker effects and generators from the Buzz ecosystem',
@@ -12,6 +13,7 @@ export const buzzMachineEntries: Record<string, SynthInfo> = {
   },
   BuzzDTMF: {
     type: 'BuzzDTMF',
+    categories: ['buzzmachines'],
     name: 'CyanPhase DTMF',
     shortName: 'DTMF',
     description: 'Phone dial tone generator - classic DTMF tones',
@@ -21,6 +23,7 @@ export const buzzMachineEntries: Record<string, SynthInfo> = {
   },
   BuzzFreqBomb: {
     type: 'BuzzFreqBomb',
+    categories: ['buzzmachines'],
     name: 'Frequency Bomb',
     shortName: 'FreqBomb',
     description: 'Elenzil Frequency Bomb - chaotic frequency modulation',
@@ -30,6 +33,7 @@ export const buzzMachineEntries: Record<string, SynthInfo> = {
   },
   BuzzKick: {
     type: 'BuzzKick',
+    categories: ['buzzmachines'],
     name: 'FSM Kick',
     shortName: 'Kick',
     description: 'FSM Kick drum synthesizer',
@@ -39,6 +43,7 @@ export const buzzMachineEntries: Record<string, SynthInfo> = {
   },
   BuzzKickXP: {
     type: 'BuzzKickXP',
+    categories: ['buzzmachines'],
     name: 'FSM KickXP',
     shortName: 'KickXP',
     description: 'Extended FSM Kick with more parameters',
@@ -48,6 +53,7 @@ export const buzzMachineEntries: Record<string, SynthInfo> = {
   },
   BuzzNoise: {
     type: 'BuzzNoise',
+    categories: ['buzzmachines'],
     name: 'Jeskola Noise',
     shortName: 'Noise',
     description: 'Jeskola Noise generator',
@@ -57,6 +63,7 @@ export const buzzMachineEntries: Record<string, SynthInfo> = {
   },
   BuzzTrilok: {
     type: 'BuzzTrilok',
+    categories: ['buzzmachines'],
     name: 'Jeskola Trilok',
     shortName: 'Trilok',
     description: 'Jeskola Trilok bass drum synthesizer',
@@ -66,6 +73,7 @@ export const buzzMachineEntries: Record<string, SynthInfo> = {
   },
   Buzz4FM2F: {
     type: 'Buzz4FM2F',
+    categories: ['buzzmachines'],
     name: 'MadBrain 4FM2F',
     shortName: '4FM2F',
     description: '4-operator FM synthesizer with 2 filters',
@@ -75,6 +83,7 @@ export const buzzMachineEntries: Record<string, SynthInfo> = {
   },
   BuzzDynamite6: {
     type: 'BuzzDynamite6',
+    categories: ['buzzmachines'],
     name: 'MadBrain Dynamite6',
     shortName: 'Dyn6',
     description: '6-voice additive synthesizer',
@@ -84,6 +93,7 @@ export const buzzMachineEntries: Record<string, SynthInfo> = {
   },
   BuzzM3: {
     type: 'BuzzM3',
+    categories: ['buzzmachines'],
     name: 'Makk M3',
     shortName: 'M3',
     description: 'Dual-oscillator mono synth',
@@ -93,6 +103,7 @@ export const buzzMachineEntries: Record<string, SynthInfo> = {
   },
   Buzz3o3: {
     type: 'Buzz3o3',
+    categories: ['buzzmachines'],
     name: 'Oomek Aggressor 3o3',
     shortName: '3o3',
     description: 'TB-303 style acid synth clone',
@@ -102,6 +113,7 @@ export const buzzMachineEntries: Record<string, SynthInfo> = {
   },
   Buzz3o3DF: {
     type: 'Buzz3o3DF',
+    categories: ['buzzmachines'],
     name: 'Aggressor Devil Fish',
     shortName: '3o3DF',
     description: 'Enhanced TB-303 clone with Devil Fish mods - accent decay, VEG, filter tracking, muffler',
@@ -111,6 +123,7 @@ export const buzzMachineEntries: Record<string, SynthInfo> = {
   },
   BuzzM4: {
     type: 'BuzzM4',
+    categories: ['buzzmachines'],
     name: 'Makk M4',
     shortName: 'M4',
     description: 'Wavetable synth with 100+ waveforms, dual oscillators, sub osc, and dual LFOs',

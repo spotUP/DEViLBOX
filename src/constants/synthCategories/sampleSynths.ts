@@ -3,6 +3,7 @@ import type { SynthInfo } from './types';
 export const sampleSynthEntries: Record<string, SynthInfo> = {
   Sampler: {
     type: 'Sampler',
+    categories: ['samples'],
     name: 'Sampler',
     shortName: 'Sampler',
     description: 'Multi-sample playback with velocity layers',
@@ -12,6 +13,7 @@ export const sampleSynthEntries: Record<string, SynthInfo> = {
   },
   Player: {
     type: 'Player',
+    categories: ['samples'],
     name: 'Sample Player',
     shortName: 'Player',
     description: 'Simple one-shot sample playback',
@@ -21,6 +23,7 @@ export const sampleSynthEntries: Record<string, SynthInfo> = {
   },
   GranularSynth: {
     type: 'GranularSynth',
+    categories: ['pads'],
     name: 'Granular Synth',
     shortName: 'Granular',
     description: 'Sample-based granular synthesis with grain manipulation',
@@ -30,6 +33,7 @@ export const sampleSynthEntries: Record<string, SynthInfo> = {
   },
   ChiptuneModule: {
     type: 'ChiptuneModule',
+    categories: ['samples'],
     name: 'Chiptune Module',
     shortName: 'MOD',
     description: 'Libopenmpt-powered playback for MOD/XM/IT/S3M files',

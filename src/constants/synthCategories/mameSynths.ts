@@ -3,6 +3,7 @@ import type { SynthInfo } from './types';
 export const mameSynthEntries: Record<string, SynthInfo> = {
   MAMEVFX: {
     type: 'MAMEVFX',
+    categories: ['mame-synths'],
     name: 'Ensoniq VFX',
     shortName: 'VFX',
     description: 'Ensoniq ES5506 (OTTO) 32-voice wavetable synthesis',
@@ -12,6 +13,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMEDOC: {
     type: 'MAMEDOC',
+    categories: ['mame-synths'],
     name: 'Ensoniq ESQ-1',
     shortName: 'DOC',
     description: 'Ensoniq ES5503 (DOC) 8-bit wavetable synthesis',
@@ -21,6 +23,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMERSA: {
     type: 'MAMERSA',
+    categories: ['mame-synths'],
     name: 'Roland SA',
     shortName: 'MKS20',
     description: 'Roland Structured Adaptive Synthesis (MKS-20/RD-1000)',
@@ -30,6 +33,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMESWP30: {
     type: 'MAMESWP30',
+    categories: ['mame-synths'],
     name: 'Yamaha SWP30',
     shortName: 'AWM2',
     description: 'Yamaha SWP30 (AWM2) 64-voice ROMpler/DSP engine',
@@ -39,6 +43,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   CZ101: {
     type: 'CZ101',
+    categories: ['mame-synths'],
     name: 'Casio CZ-101',
     shortName: 'CZ',
     description: 'Casio Phase Distortion synthesis - 8 voices, dual oscillator with DCO/DCW/DCA envelopes',
@@ -48,6 +53,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   CEM3394: {
     type: 'CEM3394',
+    categories: ['mame-synths'],
     name: 'CEM3394 (Curtis)',
     shortName: 'CEM',
     description: 'Curtis Electromusic analog synth voice - used in Prophet VS, Matrix-6, ESQ-1, Six-Trak',
@@ -57,6 +63,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   SCSP: {
     type: 'SCSP',
+    categories: ['mame-synths'],
     name: 'Sega Saturn SCSP',
     shortName: 'SCSP',
     description: 'Yamaha YMF292-F 32-voice sound processor - Sega Saturn, Model 2/3 arcade',
@@ -66,6 +73,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMEASC: {
     type: 'MAMEASC',
+    categories: ['mame-arcade'],
     name: 'Apple Sound Chip',
     shortName: 'ASC',
     description: 'Apple ASC - 4-voice wavetable synthesis from Apple IIGS and Mac',
@@ -75,6 +83,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMEAstrocade: {
     type: 'MAMEAstrocade',
+    categories: ['mame-arcade'],
     name: 'Bally Astrocade',
     shortName: 'Astro',
     description: 'Bally Astrocade custom sound - 3 voices + noise, vibrato modulation',
@@ -84,6 +93,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMEC352: {
     type: 'MAMEC352',
+    categories: ['mame-arcade'],
     name: 'Namco C352',
     shortName: 'C352',
     description: 'Namco System 22/23 - 32-voice PCM with built-in effects (needs ROM)',
@@ -93,6 +103,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMEES5503: {
     type: 'MAMEES5503',
+    categories: ['mame-synths'],
     name: 'Ensoniq ES5503',
     shortName: 'ES5503',
     description: 'Ensoniq DOC - 32-oscillator wavetable chip (Apple IIGS, ESQ-1, Mirage)',
@@ -102,6 +113,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMEICS2115: {
     type: 'MAMEICS2115',
+    categories: ['mame-arcade'],
     name: 'ICS WaveFront',
     shortName: 'ICS',
     description: 'ICS 2115 WaveFront - 32-voice wavetable with interpolation (needs ROM)',
@@ -111,6 +123,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMEK054539: {
     type: 'MAMEK054539',
+    categories: ['mame-arcade'],
     name: 'Konami K054539',
     shortName: 'K054',
     description: 'Konami 054539 - 8-channel PCM for Konami arcade (needs ROM)',
@@ -120,6 +133,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMEMEA8000: {
     type: 'MAMEMEA8000',
+    categories: ['speech'],
     name: 'Philips MEA8000',
     shortName: 'MEA',
     description: 'Philips MEA8000 - LPC speech synthesis with formant modeling',
@@ -129,6 +143,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMEMSM5232: {
     type: 'MAMEMSM5232',
+    categories: ['mame-arcade'],
     name: 'OKI MSM5232',
     shortName: 'MSM',
     description: 'OKI MSM5232 - 8-voice PSG organ/synth chip (MAME native emulation)',
@@ -138,6 +153,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMERF5C400: {
     type: 'MAMERF5C400',
+    categories: ['mame-arcade'],
     name: 'Ricoh RF5C400',
     shortName: 'RF5C',
     description: 'Ricoh RF5C400 - 32-voice PCM with digital filtering (needs ROM)',
@@ -147,6 +163,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMESN76477: {
     type: 'MAMESN76477',
+    categories: ['mame-arcade'],
     name: 'TI SN76477',
     shortName: 'SN77',
     description: 'TI SN76477 Complex Sound Generator - VCO, noise, envelope, mixer',
@@ -156,6 +173,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMESNKWave: {
     type: 'MAMESNKWave',
+    categories: ['mame-arcade'],
     name: 'SNK Wave',
     shortName: 'SNK',
     description: 'SNK custom wavetable sound generator - Neo Geo era',
@@ -165,6 +183,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMESP0250: {
     type: 'MAMESP0250',
+    categories: ['speech'],
     name: 'GI SP0250',
     shortName: 'SP02',
     description: 'General Instrument SP0250 - LPC speech synthesis for arcade machines',
@@ -174,6 +193,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMETIA: {
     type: 'MAMETIA',
+    categories: ['mame-arcade'],
     name: 'Atari TIA (MAME)',
     shortName: 'TIA',
     description: 'Atari 2600 TIA - MAME-accurate 2-voice with 16 distortion modes',
@@ -183,6 +203,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMETMS36XX: {
     type: 'MAMETMS36XX',
+    categories: ['mame-arcade'],
     name: 'TMS36XX Organ',
     shortName: 'TMS3',
     description: 'TI TMS3615/3617 - electronic organ chip with 13 chromatic notes',
@@ -192,6 +213,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMETMS5220: {
     type: 'MAMETMS5220',
+    categories: ['speech'],
     name: 'Speak & Spell',
     shortName: 'TMS5',
     description: 'TI TMS5220 LPC speech - the Speak & Spell chip, phoneme-based voice',
@@ -201,6 +223,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMETR707: {
     type: 'MAMETR707',
+    categories: ['drums'],
     name: 'Roland TR-707',
     shortName: '707',
     description: 'Roland TR-707 PCM drum machine - 10 voices with analog filtering (needs ROM)',
@@ -210,6 +233,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMEUPD931: {
     type: 'MAMEUPD931',
+    categories: ['vintage'],
     name: 'NEC uPD931',
     shortName: '931',
     description: 'NEC uPD931 - dual waveform keyboard synthesizer (Casio)',
@@ -219,6 +243,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMEUPD933: {
     type: 'MAMEUPD933',
+    categories: ['mame-synths'],
     name: 'NEC uPD933',
     shortName: '933',
     description: 'NEC uPD933 raw phase distortion chip - the core of the Casio CZ series',
@@ -228,6 +253,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMEVotrax: {
     type: 'MAMEVotrax',
+    categories: ['speech'],
     name: 'Votrax SC-01',
     shortName: 'Vtrx',
     description: 'Votrax SC-01 - classic 1980s phoneme speech synthesizer chip',
@@ -237,6 +263,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMEYMF271: {
     type: 'MAMEYMF271',
+    categories: ['mame-synths'],
     name: 'Yamaha OPX',
     shortName: 'OPX',
     description: 'Yamaha YMF271 OPX - 12-voice FM+PCM synthesis for arcade hardware',
@@ -246,6 +273,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMEYMOPQ: {
     type: 'MAMEYMOPQ',
+    categories: ['mame-synths'],
     name: 'Yamaha OPQ',
     shortName: 'OPQ',
     description: 'Yamaha YM3806 OPQ - 4-op FM synthesis for Yamaha keyboards',
@@ -255,6 +283,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMECMI: {
     type: 'MAMECMI',
+    categories: ['mame-synths'],
     name: 'Fairlight CMI IIx',
     shortName: 'CMI',
     description: 'Fairlight CMI IIx 8-voice sampling synthesizer (1982) - iconic 80s orchestral sampler',
@@ -264,6 +293,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMEVASynth: {
     type: 'MAMEVASynth',
+    categories: ['mame-synths'],
     name: 'Virtual Analog',
     shortName: 'VA',
     description: 'Virtual Analog modeling synthesizer - subtractive with multi-waveform oscillators',
@@ -273,6 +303,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   VFX: {
     type: 'VFX',
+    categories: ['mame-synths'],
     name: 'Ensoniq VFX (alias)',
     shortName: 'VFX',
     description: 'Ensoniq VFX transwave synthesizer - alias for MAMEVFX',
@@ -282,6 +313,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   D50: {
     type: 'D50',
+    categories: ['mame-synths'],
     name: 'Roland D-50',
     shortName: 'D-50',
     description: 'Roland D-50 virtual analog synthesizer',
@@ -291,6 +323,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMEFZPCM: {
     type: 'MAMEFZPCM',
+    categories: ['mame-synths'],
     name: 'Casio FZ PCM',
     shortName: 'FZ-PCM',
     description: 'Casio FZ-1 (1987) 8-voice 16-bit PCM sampler - professional sampling with 2MB wave RAM',
@@ -300,6 +333,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMEPS1SPU: {
     type: 'MAMEPS1SPU',
+    categories: ['mame-synths'],
     name: 'PlayStation SPU',
     shortName: 'PS1-SPU',
     description: 'PlayStation 1 CXD2922BQ SPU (1994) 24-voice ADPCM sampler with ADSR envelopes',
@@ -309,6 +343,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMEZSG2: {
     type: 'MAMEZSG2',
+    categories: ['mame-synths', 'mame-arcade'],
     name: 'ZOOM ZSG-2',
     shortName: 'ZSG-2',
     description: 'ZOOM ZSG-2 48-channel ROM sampler with proprietary ADPCM and IIR filter',
@@ -318,6 +353,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMEKS0164: {
     type: 'MAMEKS0164',
+    categories: ['mame-synths'],
     name: 'Samsung KS0164',
     shortName: 'KS0164',
     description: 'Samsung KS0164 32-voice wavetable GM synthesizer with 8-bit decode table',
@@ -327,6 +363,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMESWP00: {
     type: 'MAMESWP00',
+    categories: ['mame-synths'],
     name: 'Yamaha SWP00',
     shortName: 'SWP00',
     description: 'Yamaha SWP00 AWM2 32-voice ROMpler (MU50) with Chamberlin filter and LFO',
@@ -336,6 +373,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMESWP20: {
     type: 'MAMESWP20',
+    categories: ['mame-synths'],
     name: 'Yamaha SWP20',
     shortName: 'SWP20',
     description: 'Yamaha SWP20 AWM2 32-voice ROMpler (MU50/MU80) - approximated from SWP00/SWP30 family',
@@ -345,6 +383,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMERolandGP: {
     type: 'MAMERolandGP',
+    categories: ['mame-synths'],
     name: 'Roland GP',
     shortName: 'GP-TC6116',
     description: 'Roland TC6116 PCM 28-channel chip (SC-88/JV-series) with dual volume envelopes and filter',
@@ -354,6 +393,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMEMultiPCM: {
     type: 'MAMEMultiPCM',
+    categories: ['mame-synths', 'mame-arcade'],
     name: 'MultiPCM',
     shortName: 'YMW258-F',
     description: 'Yamaha YMW258-F MultiPCM 28-channel PCM chip (Sega Model 1/2 arcade)',
@@ -363,6 +403,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMES14001A: {
     type: 'MAMES14001A',
+    categories: ['speech'],
     name: 'Berzerk S14001A',
     shortName: 'S140',
     description: 'SSi TSI S14001A — Berzerk (1980) delta modulation speech',
@@ -372,6 +413,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMEVLM5030: {
     type: 'MAMEVLM5030',
+    categories: ['speech'],
     name: 'Track & Field VLM5030',
     shortName: 'VLM',
     description: 'Sanyo VLM5030 — Track & Field (1983) LPC speech synthesis',
@@ -381,6 +423,7 @@ export const mameSynthEntries: Record<string, SynthInfo> = {
   },
   MAMEHC55516: {
     type: 'MAMEHC55516',
+    categories: ['speech'],
     name: 'Sinistar HC55516',
     shortName: 'CVSD',
     description: 'Harris HC55516 CVSD — Sinistar (1982) arcade speech codec',

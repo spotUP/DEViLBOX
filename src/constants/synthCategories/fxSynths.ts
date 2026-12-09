@@ -3,6 +3,7 @@ import type { SynthInfo } from './types';
 export const fxSynthEntries: Record<string, SynthInfo> = {
   DubSiren: {
     type: 'DubSiren',
+    categories: ['dub', 'fx'],
     name: 'Dub Siren',
     shortName: 'Siren',
     description: 'Classic dub sound system siren with LFO and delay',
@@ -12,6 +13,7 @@ export const fxSynthEntries: Record<string, SynthInfo> = {
   },
   SpaceLaser: {
     type: 'SpaceLaser',
+    categories: ['dub'],
     name: 'Space Laser',
     shortName: 'Laser',
     description: 'FM-based cosmic zap generator for classic reggae and anime effects',
@@ -21,6 +23,7 @@ export const fxSynthEntries: Record<string, SynthInfo> = {
   },
   V2: {
     type: 'V2',
+    categories: ['lead', 'pads', 'dub', 'demoscene'],
     name: 'Farbrausch V2 Synth',
     shortName: 'V2',
     description: 'Authentic 4k/64k demoscene synthesis with multi-voice subtractive engine.',
@@ -30,6 +33,7 @@ export const fxSynthEntries: Record<string, SynthInfo> = {
   },
   V2Speech: {
     type: 'V2Speech',
+    categories: ['speech', 'demoscene'],
     name: 'V2 Speech',
     shortName: 'V2Sp',
     description: 'Farbrausch V2 speech synthesis module for robotic and vocoder-style voices.',
@@ -39,6 +43,7 @@ export const fxSynthEntries: Record<string, SynthInfo> = {
   },
   Sam: {
     type: 'Sam',
+    categories: ['speech'],
     name: 'Commodore SAM',
     shortName: 'SAM',
     description: 'Software Automatic Mouth - classic 8-bit speech synthesizer from 1982.',
@@ -48,6 +53,7 @@ export const fxSynthEntries: Record<string, SynthInfo> = {
   },
   Narrator: {
     type: 'Narrator',
+    categories: ['speech'],
     name: 'Amiga Narrator',
     shortName: 'Narr',
     description: 'Amiga narrator.device speech (1985). Free voice built in; load a Workbench disk for the original Amiga voice.',
@@ -57,6 +63,7 @@ export const fxSynthEntries: Record<string, SynthInfo> = {
   },
   PinkTrombone: {
     type: 'PinkTrombone',
+    categories: ['speech'],
     name: 'Pink Trombone',
     shortName: 'PTrb',
     description: 'Real-time vocal tract synthesizer with physics-based formant generation. Sing, speak, and create alien voices.',
@@ -66,6 +73,7 @@ export const fxSynthEntries: Record<string, SynthInfo> = {
   },
   DECtalk: {
     type: 'DECtalk',
+    categories: ['speech'],
     name: 'DECtalk',
     shortName: 'DCTk',
     description: 'DECtalk formant speech synthesizer — the iconic Stephen Hawking voice. 9 voices, adjustable rate and pitch.',

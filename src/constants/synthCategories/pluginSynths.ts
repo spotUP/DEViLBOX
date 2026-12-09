@@ -7,6 +7,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   // Demoscene 4k/64k intro synths
   WaveSabreSlaughter: {
     type: 'WaveSabreSynth',
+    categories: ['demoscene'],
     name: 'WaveSabre Slaughter',
     shortName: 'Slaugh',
     description: 'Demoscene synth from 64k intros - 3 oscillators, multimode filter, distortion, chorus. Used in Logicoma, Conspiracy demos.',
@@ -17,6 +18,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   WaveSabreFalcon: {
     type: 'WaveSabreSynth',
+    categories: ['demoscene'],
     name: 'WaveSabre Falcon',
     shortName: 'Falcon',
     description: 'Demoscene synth from 64k intros - lightweight FM/subtractive hybrid. Used in Logicoma, Conspiracy demos.',
@@ -27,6 +29,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   WaveSabreAdultery: {
     type: 'WaveSabreSynth',
+    categories: ['demoscene'],
     name: 'WaveSabre Adultery',
     shortName: 'Adult',
     description: 'Demoscene GM sampler from 64k intros - plays General MIDI samples from system DLS. Used in Logicoma demos.',
@@ -37,6 +40,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   OidosSynth: {
     type: 'OidosSynth',
+    categories: ['demoscene'],
     name: 'Oidos',
     shortName: 'Oidos',
     description: 'Additive synth from Loonies demoscene group - 256 partials, frequency modulation, distortion. Tiny code size for 4k/8k intros.',
@@ -46,6 +50,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   TunefishSynth: {
     type: 'TunefishSynth',
+    categories: ['demoscene'],
     name: 'Tunefish 4',
     shortName: 'TF4',
     description: 'Additive/subtractive synth from Brain Control - 2 oscillators, bandpass array, noise, modulation matrix. Used in demoscene.',
@@ -55,6 +60,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   WAM: {
     type: 'WAM',
+    categories: ['plugins'],
     name: 'Web Audio Module',
     shortName: 'WAM',
     description: 'Load external audio plugins from URL (standard WAM 2.0 format)',
@@ -64,6 +70,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   WAMOBXd: {
     type: 'WAMOBXd',
+    categories: ['plugins'],
     name: 'OB-Xd (WAM)',
     shortName: 'OBXd-W',
     description: 'Oberheim OB-X virtual analog synth via WAM 2.0',
@@ -73,6 +80,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   WAMSynth101: {
     type: 'WAMSynth101',
+    categories: ['plugins'],
     name: 'Synth-101 (WAM)',
     shortName: 'SH101',
     description: 'Roland SH-101 monophonic synthesizer via WAM 2.0',
@@ -82,6 +90,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   WAMTinySynth: {
     type: 'WAMTinySynth',
+    categories: ['plugins'],
     name: 'TinySynth (WAM)',
     shortName: 'Tiny',
     description: 'GM-mapped multi-timbral synth via WAM 2.0',
@@ -91,6 +100,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   WAMFaustFlute: {
     type: 'WAMFaustFlute',
+    categories: ['plugins'],
     name: 'Faust Flute (WAM)',
     shortName: 'Flute',
     description: 'Physical modelling flute via Faust DSP and WAM 2.0',
@@ -100,6 +110,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   MdaEPiano: {
     type: 'MdaEPiano',
+    categories: ['juce-synths'],
     name: 'MDA ePiano (Rhodes)',
     shortName: 'ePiano',
     description: 'Fender Rhodes electric piano — 32-voice polyphonic sample-based with tremolo, autopan, overdrive',
@@ -109,6 +120,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   MdaJX10: {
     type: 'MdaJX10',
+    categories: ['juce-synths'],
     name: 'MDA JX-10 (Poly Synth)',
     shortName: 'JX-10',
     description: 'Roland JX-8P inspired dual-oscillator poly synth — 8 voices, state-variable filter, glide, 64 presets',
@@ -118,6 +130,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   MdaDX10: {
     type: 'MdaDX10',
+    categories: ['juce-synths'],
     name: 'MDA DX10 (FM Synth)',
     shortName: 'DX10',
     description: '2-operator FM synth — 8 voices, carrier/modulator with independent envelopes, 32 presets',
@@ -127,6 +140,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   ToneAM: {
     type: 'ToneAM',
+    categories: ['lead', 'juce-synths'],
     name: 'Tone AM Synth',
     shortName: 'ToneAM',
     description: 'Dual-oscillator subtractive synth — multi-mode filter, dual ADSR, LFO, distortion, reverb, 41 params',
@@ -136,6 +150,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   RaffoSynth: {
     type: 'RaffoSynth',
+    categories: ['juce-synths'],
     name: 'Raffo (Minimoog)',
     shortName: 'Minimoog',
     description: 'Minimoog clone — 4 oscillators, monophonic with legato, IIR filter, glide, dual ADSR',
@@ -145,6 +160,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   CalfMono: {
     type: 'CalfMono',
+    categories: ['juce-synths'],
     name: 'Calf Monosynth',
     shortName: 'CalfMono',
     description: '2-oscillator mono subtractive synth — 16 waveforms, dual ADSR with fade, multi-mode filter, 2 LFOs, unison',
@@ -154,6 +170,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   SetBfree: {
     type: 'SetBfree',
+    categories: ['juce-synths'],
     name: 'setBfree (Hammond B3)',
     shortName: 'B3 Organ',
     description: 'Tonewheel organ emulator — 3 manuals with 9 drawbars each, percussion, vibrato/chorus scanner, Leslie speaker, overdrive, reverb',
@@ -163,6 +180,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   SynthV1: {
     type: 'SynthV1',
+    categories: ['juce-synths'],
     name: 'SynthV1 (4-Osc Poly)',
     shortName: 'SynthV1',
     description: 'Dual-page 4-oscillator polyphonic subtractive — DCO/DCF/DCA/LFO × 2 pages, chorus/flanger/phaser/delay/reverb',
@@ -172,6 +190,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   TalNoizeMaker: {
     type: 'TalNoizeMaker',
+    categories: ['juce-synths'],
     name: 'TAL-NoiseMaker',
     shortName: 'TAL-NM',
     description: 'Virtual analog synth — 3 oscillators, multi-mode filter, 2 LFOs, chorus/reverb/delay, bitcrusher, unison',
@@ -181,6 +200,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   Aeolus: {
     type: 'Aeolus',
+    categories: ['juce-synths'],
     name: 'Aeolus (Pipe Organ)',
     shortName: 'Aeolus',
     description: 'Pipe organ emulator — multiple divisions (Great/Swell/Pedal), stops, tremulant, couplers, reverb',
@@ -190,6 +210,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   FluidSynth: {
     type: 'FluidSynth',
+    categories: ['juce-synths'],
     name: 'FluidSynth (SF2)',
     shortName: 'SF2',
     description: 'SoundFont SF2 sample player — GM/GS instruments, reverb, chorus, multi-timbral',
@@ -199,6 +220,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   Sfizz: {
     type: 'Sfizz',
+    categories: ['juce-synths'],
     name: 'Sfizz (SFZ)',
     shortName: 'SFZ',
     description: 'SFZ format sample player — high-fidelity sample playback with SFZ scripting, velocity layers, round-robins',
@@ -208,6 +230,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   ZynAddSubFX: {
     type: 'ZynAddSubFX',
+    categories: ['juce-synths'],
     name: 'ZynAddSubFX',
     shortName: 'ZynAdd',
     description: 'Mega-synth with ADDsynth (additive), SUBsynth (subtractive), PADsynth (wavetable) engines + 8 effects',
@@ -217,6 +240,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   Vital: {
     type: 'Vital',
+    categories: ['vstbridge'],
     name: 'Vital (Wavetable)',
     shortName: 'Vital',
     description: 'Spectral warping wavetable synthesizer - 3 oscillators with spectral morphing, 13 morph types, phase distortion',
@@ -226,6 +250,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   Odin2: {
     type: 'Odin2',
+    categories: ['vstbridge'],
     name: 'Odin2 (Hybrid)',
     shortName: 'Odin2',
     description: 'Semi-modular hybrid synth - 11 oscillator types (analog, wavetable, FM, vector, chiptune), 9 filter types, modulation matrix',
@@ -235,6 +260,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   Surge: {
     type: 'Surge',
+    categories: ['vstbridge'],
     name: 'Surge XT (Hybrid)',
     shortName: 'Surge',
     description: 'Professional hybrid synth - dual scenes, 12 oscillator types, 32 effect types, 765 parameters, open source since 2018',
@@ -244,6 +270,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   TonewheelOrgan: {
     type: 'TonewheelOrgan',
+    categories: ['vstbridge'],
     name: 'Tonewheel Organ',
     shortName: 'Organ',
     description: 'Hammond-style tonewheel organ - 9 drawbars, key click, percussion, vibrato/chorus scanner, overdrive',
@@ -253,6 +280,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   Melodica: {
     type: 'Melodica',
+    categories: ['vstbridge'],
     name: 'Melodica',
     shortName: 'Melod',
     description: 'Monophonic reed instrument physical model - breath dynamics, body resonance, vibrato, portamento',
@@ -262,6 +290,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   Monique: {
     type: 'Monique',
+    categories: ['vstbridge'],
     name: 'Monique (Monosynth)',
     shortName: 'Monique',
     description: 'Morphing monosynth - 3 morphable oscillators, 3 cross-routed filters, 4 tempo-synced MFOs, arpeggiator',
@@ -271,6 +300,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   VL1: {
     type: 'VL1',
+    categories: ['vstbridge'],
     name: 'Casio VL-Tone',
     shortName: 'VL-1',
     description: 'Casio VL-1 emulation - 10 wavetable sounds, authentic ADSR envelopes, vibrato/tremolo, 10 built-in rhythm patterns',
@@ -280,6 +310,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   Helm: {
     type: 'Helm',
+    categories: ['vstbridge'],
     name: 'Helm (Polyphonic)',
     shortName: 'Helm',
     description: 'Polyphonic synth by Matt Tytel - 2 oscillators, sub, 2 filters, 2 LFOs, 2 step sequencers, effects',
@@ -289,6 +320,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   Sorcer: {
     type: 'Sorcer',
+    categories: ['vstbridge'],
     name: 'Sorcer (Wavetable)',
     shortName: 'Sorcer',
     description: 'FAUST-based wavetable synth by OpenAV - wavetable oscillator, Butterworth filter, compressor, LFO',
@@ -298,6 +330,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   Amsynth: {
     type: 'Amsynth',
+    categories: ['vstbridge'],
     name: 'amsynth (Analog)',
     shortName: 'amsynth',
     description: 'Classic analog modeling by Nick Dowell - 2 oscillators, filter, 2 envelopes, LFO, Freeverb, distortion',
@@ -307,6 +340,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   OBXf: {
     type: 'OBXf',
+    categories: ['vstbridge'],
     name: 'OB-Xf (Analog)',
     shortName: 'OB-Xf',
     description: 'Oberheim OB-X/OB-Xa modeling by Surge Synth Team - 2 oscillators, multimode filter, 2 LFOs, voice variation',
@@ -316,6 +350,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   SunVoxSynth: {
     type: 'SunVoxSynth',
+    categories: ['juce-synths'],
     name: 'SunVox',
     shortName: 'SVX',
     description: 'SunVox modular synth: build a module graph with patch cables or load a .sunsynth (41 SunVox module types)',
@@ -325,6 +360,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   SunVoxModular: {
     type: 'SunVoxModular',
+    categories: [],
     name: 'SunVox Modular',
     shortName: 'SVM',
     description: 'Visual modular editor with 41 SunVox module types — build patches with patch cables',
@@ -334,6 +370,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   SuperCollider: {
     type: 'SuperCollider',
+    categories: ['scripted'],
     name: 'SuperCollider',
     shortName: 'SC',
     description: 'SuperCollider SynthDef scripted synthesis via scsynth WASM',
@@ -343,6 +380,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   ReRebirth303: {
     type: 'ReRebirth303',
+    categories: ['retromulator'],
     name: 're-rebirth 303',
     shortName: 're-rebirth 303',
     description: 'Acid bass line synthesizer after the ReBirth RB-338 bass voice - sawtooth or square oscillator, resonant lowpass, accent and slide' + REREBIRTH_CREDIT,
@@ -352,6 +390,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   ReRebirth808: {
     type: 'ReRebirth808',
+    categories: ['retromulator'],
     name: 're-rebirth 808',
     shortName: 're-rebirth 808',
     description: 'Analog rhythm machine after the re-rebirth 808 - bass drum, snare, toms, congas, rim shot, claves, clap, maracas, cowbell, cymbal and hats on General MIDI drum notes' + REREBIRTH_CREDIT,
@@ -361,6 +400,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   ReRebirth909: {
     type: 'ReRebirth909',
+    categories: ['retromulator'],
     name: 're-rebirth 909',
     shortName: 're-rebirth 909',
     description: 'Rhythm composer after the re-rebirth 909 - bass drum, snare, toms, rim shot, clap, hats, crash and ride on General MIDI drum notes' + REREBIRTH_CREDIT,
@@ -371,6 +411,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   // Retromulator WASM synths
   OpenWurli: {
     type: 'OpenWurli',
+    categories: ['vintage', 'retromulator'],
     name: 'Wurlitzer 200A',
     shortName: 'Wurli',
     description: 'Wurlitzer 200A electric piano emulation — authentic reed vibration, tremolo, speaker character modeling',
@@ -380,6 +421,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   OPL3: {
     type: 'OPL3',
+    categories: ['retromulator'],
     name: 'OPL3 (YMF262)',
     shortName: 'OPL3',
     description: 'Yamaha YMF262 OPL3 FM synthesis — 2-operator FM with 8 waveforms, Nuked OPL3 cycle-accurate emulation',
@@ -389,6 +431,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   DX7: {
     type: 'DX7',
+    categories: ['vintage', 'retromulator'],
     name: 'DX7 (VDX7)',
     shortName: 'VDX7',
     description: 'Cycle-accurate Yamaha DX7 emulation — HD6303R CPU + EGS/OPS chips, 1120 factory patches from 35 sysex banks',
@@ -398,6 +441,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   Kontakt: {
     type: 'Kontakt',
+    categories: [],
     name: 'Kontakt (Bridge)',
     shortName: 'Kontakt',
     description: 'NI Kontakt instrument loaded via bridge — MIDI routed to external Kontakt instance',

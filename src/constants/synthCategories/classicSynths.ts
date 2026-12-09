@@ -3,6 +3,7 @@ import type { SynthInfo } from './types';
 export const classicSynthEntries: Record<string, SynthInfo> = {
   TB303: {
     type: 'TB303',
+    categories: ['bass'],
     name: 'TB-303',
     shortName: '303',
     description: 'Classic acid bass synthesizer with resonant filter and slide',
@@ -12,6 +13,7 @@ export const classicSynthEntries: Record<string, SynthInfo> = {
   },
   MonoSynth: {
     type: 'MonoSynth',
+    categories: ['bass'],
     name: 'Mono Synth',
     shortName: 'Mono',
     description: 'Single-voice synth with oscillator, filter, and envelope',
@@ -21,6 +23,7 @@ export const classicSynthEntries: Record<string, SynthInfo> = {
   },
   Synth: {
     type: 'Synth',
+    categories: ['lead'],
     name: 'Basic Synth',
     shortName: 'Synth',
     description: 'Simple polyphonic synthesizer with amplitude envelope',
@@ -30,6 +33,7 @@ export const classicSynthEntries: Record<string, SynthInfo> = {
   },
   DuoSynth: {
     type: 'DuoSynth',
+    categories: ['lead'],
     name: 'Duo Synth',
     shortName: 'Duo',
     description: 'Two-voice synth with harmonics and vibratoesque LFO',
@@ -39,6 +43,7 @@ export const classicSynthEntries: Record<string, SynthInfo> = {
   },
   FMSynth: {
     type: 'FMSynth',
+    categories: ['lead'],
     name: 'FM Synth',
     shortName: 'FM',
     description: 'Frequency modulation synth for complex harmonic tones',
@@ -48,6 +53,7 @@ export const classicSynthEntries: Record<string, SynthInfo> = {
   },
   ToneAM: {
     type: 'ToneAM',
+    categories: ['lead', 'juce-synths'],
     name: 'AM Synth',
     shortName: 'AM',
     description: 'Amplitude modulation synth with ring modulation character',
@@ -57,6 +63,7 @@ export const classicSynthEntries: Record<string, SynthInfo> = {
   },
   PluckSynth: {
     type: 'PluckSynth',
+    categories: ['lead'],
     name: 'Pluck Synth',
     shortName: 'Pluck',
     description: 'Karplus-Strong string synthesis for plucked strings',
@@ -66,6 +73,7 @@ export const classicSynthEntries: Record<string, SynthInfo> = {
   },
   SuperSaw: {
     type: 'SuperSaw',
+    categories: ['lead'],
     name: 'SuperSaw',
     shortName: 'SSaw',
     description: 'Massive detuned saw waves for trance and EDM',
@@ -75,6 +83,7 @@ export const classicSynthEntries: Record<string, SynthInfo> = {
   },
   PolySynth: {
     type: 'PolySynth',
+    categories: ['pads'],
     name: 'Poly Synth',
     shortName: 'Poly',
     description: 'True polyphonic synth with voice management',
@@ -84,6 +93,7 @@ export const classicSynthEntries: Record<string, SynthInfo> = {
   },
   Organ: {
     type: 'Organ',
+    categories: ['vintage'],
     name: 'Drawbar Organ',
     shortName: 'Organ',
     description: 'Hammond-style tonewheel organ with drawbars',
@@ -93,6 +103,7 @@ export const classicSynthEntries: Record<string, SynthInfo> = {
   },
   ChipSynth: {
     type: 'ChipSynth',
+    categories: ['lead'],
     name: 'Chip Synth',
     shortName: 'Chip',
     description: '8-bit video game console sounds',
@@ -102,6 +113,7 @@ export const classicSynthEntries: Record<string, SynthInfo> = {
   },
   PWMSynth: {
     type: 'PWMSynth',
+    categories: ['lead'],
     name: 'PWM Synth',
     shortName: 'PWM',
     description: 'Pulse width modulation for rich analog tones',
@@ -111,6 +123,7 @@ export const classicSynthEntries: Record<string, SynthInfo> = {
   },
   StringMachine: {
     type: 'StringMachine',
+    categories: ['pads'],
     name: 'String Machine',
     shortName: 'Strings',
     description: 'Vintage ensemble strings (Solina-style)',
@@ -120,6 +133,7 @@ export const classicSynthEntries: Record<string, SynthInfo> = {
   },
   FormantSynth: {
     type: 'FormantSynth',
+    categories: ['lead'],
     name: 'Formant Synth',
     shortName: 'Vocal',
     description: 'Vowel synthesis for vocal-like sounds',
@@ -129,6 +143,7 @@ export const classicSynthEntries: Record<string, SynthInfo> = {
   },
   Wavetable: {
     type: 'Wavetable',
+    categories: ['pads'],
     name: 'Wavetable',
     shortName: 'Wave',
     description: 'Wavetable synth with morphing and unison',
@@ -138,6 +153,7 @@ export const classicSynthEntries: Record<string, SynthInfo> = {
   },
   HarmonicSynth: {
     type: 'HarmonicSynth',
+    categories: ['pads'],
     name: 'Harmonic Synth',
     shortName: 'Harmonic',
     description: 'Additive/spectral synth with 32-harmonic editor',
@@ -147,6 +163,7 @@ export const classicSynthEntries: Record<string, SynthInfo> = {
   },
   UpRoughSoftsynth: {
     type: 'UpRoughSoftsynth',
+    categories: ['drums'],
     name: 'Up Rough Softsynth',
     shortName: 'Softsynth',
     description: 'Up Rough demo-system voices: golden-era drum kit, 808 bass and piano',
@@ -156,6 +173,7 @@ export const classicSynthEntries: Record<string, SynthInfo> = {
   },
   WobbleBass: {
     type: 'WobbleBass',
+    categories: ['bass'],
     name: 'Wobble Bass',
     shortName: 'Wobble',
     description: 'Dubstep/DnB bass with tempo-synced LFO, Reese detuning, FM growl',
@@ -165,6 +183,7 @@ export const classicSynthEntries: Record<string, SynthInfo> = {
   },
   ModularSynth: {
     type: 'ModularSynth',
+    categories: ['lead'],
     name: 'Modular Synth',
     shortName: 'Modular',
     description: 'Patch editor with modules (VCO, VCF, VCA, ADSR, LFO) and cable routing',

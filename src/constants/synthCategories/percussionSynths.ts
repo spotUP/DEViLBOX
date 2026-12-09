@@ -3,6 +3,7 @@ import type { SynthInfo } from './types';
 export const percussionSynthEntries: Record<string, SynthInfo> = {
   MembraneSynth: {
     type: 'MembraneSynth',
+    categories: ['drums'],
     name: 'Membrane Synth',
     shortName: 'Membrane',
     description: 'Drum membrane simulation for kicks and toms',
@@ -12,6 +13,7 @@ export const percussionSynthEntries: Record<string, SynthInfo> = {
   },
   MetalSynth: {
     type: 'MetalSynth',
+    categories: ['drums'],
     name: 'Metal Synth',
     shortName: 'Metal',
     description: 'Metallic percussion synthesis with harmonics',
@@ -21,6 +23,7 @@ export const percussionSynthEntries: Record<string, SynthInfo> = {
   },
   NoiseSynth: {
     type: 'NoiseSynth',
+    categories: ['drums'],
     name: 'Noise Synth',
     shortName: 'Noise',
     description: 'Filtered noise generator with envelope',
@@ -30,6 +33,7 @@ export const percussionSynthEntries: Record<string, SynthInfo> = {
   },
   TR808: {
     type: 'TR808',
+    categories: ['drums'],
     name: 'Roland TR-808',
     shortName: 'TR-808',
     description: '1:1 circuit-modeled TR-808 — pure Web Audio synthesis (port of io-808)',
@@ -39,6 +43,7 @@ export const percussionSynthEntries: Record<string, SynthInfo> = {
   },
   TR909: {
     type: 'TR909',
+    categories: ['drums'],
     name: 'Roland TR-909',
     shortName: 'TR-909',
     description: 'Hybrid sample/synthesis TR-909 — PCM samples + pitch/decay control (port of tr-909)',
@@ -48,6 +53,7 @@ export const percussionSynthEntries: Record<string, SynthInfo> = {
   },
   DrumMachine: {
     type: 'DrumMachine',
+    categories: ['drums'],
     name: 'Drum Machine (Legacy)',
     shortName: 'Legacy',
     description: 'Basic Tone.js drum approximation (use TR-808 or TR-909 instead)',
@@ -57,6 +63,7 @@ export const percussionSynthEntries: Record<string, SynthInfo> = {
   },
   DrumKit: {
     type: 'DrumKit',
+    categories: ['drums'],
     name: 'Drum Kit',
     shortName: 'Kit',
     description: 'Multi-sample instrument with keymap - assign different samples to different notes',
@@ -66,6 +73,7 @@ export const percussionSynthEntries: Record<string, SynthInfo> = {
   },
   Synare: {
     type: 'Synare',
+    categories: ['drums', 'dub'],
     name: 'Synare 3',
     shortName: 'Synare',
     description: 'Classic electronic percussion synthesizer for "disco tom" and dub sounds',
@@ -75,6 +83,7 @@ export const percussionSynthEntries: Record<string, SynthInfo> = {
   },
   Geonkick: {
     type: 'Geonkick',
+    categories: ['drums'],
     name: 'Geonkick',
     shortName: 'Gkick',
     description: 'Quamplex Geonkick percussion synthesizer (WASM port) — multi-oscillator, envelope-driven kick/snare/hat synth',

@@ -3,6 +3,7 @@ import type { SynthInfo } from './types';
 export const furnaceChipEntries: Record<string, SynthInfo> = {
   Furnace: {
     type: 'Furnace',
+    categories: ['furnace', 'chiptune-other'],
     name: 'Furnace FM',
     shortName: 'FUI',
     description: 'FM engine compatible with Furnace Tracker (.fui) instruments',
@@ -12,6 +13,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceOPN: {
     type: 'FurnaceOPN',
+    categories: ['furnace', 'chiptune-fm'],
     name: 'Sega Genesis (YM2612)',
     shortName: 'Genesis',
     description: 'Sega Genesis / Mega Drive YM2612 - 6 channels of 4-op FM',
@@ -21,6 +23,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceOPM: {
     type: 'FurnaceOPM',
+    categories: ['furnace', 'chiptune-fm'],
     name: 'Arcade / X68000 (YM2151)',
     shortName: 'OPM',
     description: 'Yamaha YM2151 - Sharp X68000, arcade machines',
@@ -30,6 +33,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceOPL: {
     type: 'FurnaceOPL',
+    categories: ['furnace', 'chiptune-fm'],
     name: 'AdLib / Sound Blaster (OPL3)',
     shortName: 'OPL3',
     description: 'Yamaha YMF262 - AdLib, Sound Blaster, DOS games',
@@ -39,6 +43,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceOPLL: {
     type: 'FurnaceOPLL',
+    categories: ['furnace', 'chiptune-fm'],
     name: 'MSX / Sega (OPLL)',
     shortName: 'OPLL',
     description: 'Yamaha YM2413 - MSX, SMS FM unit, budget FM',
@@ -48,6 +53,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceESFM: {
     type: 'FurnaceESFM',
+    categories: ['furnace', 'chiptune-fm'],
     name: 'ESFM',
     shortName: 'ESFM',
     description: 'Enhanced Sound FM - advanced OPL3 with operator detune',
@@ -57,6 +63,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceOPZ: {
     type: 'FurnaceOPZ',
+    categories: ['furnace', 'chiptune-fm'],
     name: 'Yamaha TX81Z (OPZ)',
     shortName: 'OPZ',
     description: 'Yamaha YM2414 - TX81Z, DX11, advanced FM',
@@ -66,6 +73,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceNES: {
     type: 'FurnaceNES',
+    categories: ['furnace', 'chiptune-console'],
     name: 'Nintendo NES (2A03)',
     shortName: 'NES',
     description: 'Nintendo Entertainment System - 2 pulse, triangle, noise, DPCM',
@@ -75,6 +83,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceGB: {
     type: 'FurnaceGB',
+    categories: ['furnace', 'chiptune-console'],
     name: 'Nintendo Game Boy',
     shortName: 'GB',
     description: 'Nintendo Game Boy - 2 pulse, wave, noise channels',
@@ -84,6 +93,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceC64: {
     type: 'FurnaceC64',
+    categories: [],
     name: 'Commodore 64 (SID)',
     shortName: 'SID',
     description: 'Commodore 64 SID chip - 3 voices with filters',
@@ -93,6 +103,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceAY: {
     type: 'FurnaceAY',
+    categories: ['furnace', 'chiptune-computer'],
     name: 'ZX Spectrum / Amstrad (AY)',
     shortName: 'AY',
     description: 'General Instrument AY - ZX Spectrum, MSX, Atari ST',
@@ -102,6 +113,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceTIA: {
     type: 'FurnaceTIA',
+    categories: ['furnace', 'chiptune-computer'],
     name: 'Atari TIA',
     shortName: 'TIA',
     description: 'Atari 2600 - primitive but distinctive sound',
@@ -111,6 +123,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceVERA: {
     type: 'FurnaceVERA',
+    categories: ['furnace', 'chiptune-computer'],
     name: 'Commander X16 (VERA)',
     shortName: 'VERA',
     description: 'Commander X16 - modern retro 16 channels PSG + PCM',
@@ -120,6 +133,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceSAA: {
     type: 'FurnaceSAA',
+    categories: ['furnace', 'chiptune-computer'],
     name: 'SAM Coupé (SAA1099)',
     shortName: 'SAA',
     description: 'Philips SAA1099 - Sam Coupé, some PC sound cards',
@@ -129,6 +143,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnacePSG: {
     type: 'FurnacePSG',
+    categories: ['furnace', 'chiptune-console'],
     name: 'Sega Master System (PSG)',
     shortName: 'PSG',
     description: 'TI SN76489 - Master System, Game Gear, BBC Micro',
@@ -138,6 +153,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceVIC: {
     type: 'FurnaceVIC',
+    categories: ['furnace', 'chiptune-computer'],
     name: 'Commodore VIC-20',
     shortName: 'VIC',
     description: 'Commodore VIC-20 - 3 square + noise',
@@ -147,6 +163,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceLynx: {
     type: 'FurnaceLynx',
+    categories: ['furnace', 'chiptune-console'],
     name: 'Atari Lynx',
     shortName: 'Lynx',
     description: 'Atari Lynx - 4 channel wavetable',
@@ -156,6 +173,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceSID6581: {
     type: 'FurnaceSID6581',
+    categories: ['furnace', 'chiptune-computer'],
     name: 'SID 6581',
     shortName: '6581',
     description: 'Classic C64 SID - warm, gritty original chip',
@@ -165,6 +183,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceSID8580: {
     type: 'FurnaceSID8580',
+    categories: ['furnace', 'chiptune-computer'],
     name: 'SID 8580',
     shortName: '8580',
     description: 'Revised SID - cleaner filter, brighter sound',
@@ -174,6 +193,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceSID3: {
     type: 'FurnaceSID3',
+    categories: ['furnace', 'chiptune-computer'],
     name: 'SID3 (Enhanced)',
     shortName: 'SID3',
     description: 'Enhanced SID - 7 voices, per-voice filters, wavetable',
@@ -183,6 +203,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceOPNA: {
     type: 'FurnaceOPNA',
+    categories: ['furnace', 'chiptune-fm'],
     name: 'NEC PC-98 (OPNA)',
     shortName: 'OPNA',
     description: 'YM2608 - NEC PC-98, arcade machines',
@@ -192,6 +213,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceOPNB: {
     type: 'FurnaceOPNB',
+    categories: ['furnace', 'chiptune-fm'],
     name: 'SNK Neo Geo (OPNB)',
     shortName: 'OPNB',
     description: 'YM2610 - SNK Neo Geo',
@@ -201,6 +223,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceOPL4: {
     type: 'FurnaceOPL4',
+    categories: ['furnace', 'chiptune-fm'],
     name: 'Yamaha OPL4',
     shortName: 'OPL4',
     description: 'Yamaha YMF278 - FM + wavetable hybrid',
@@ -210,6 +233,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceY8950: {
     type: 'FurnaceY8950',
+    categories: ['furnace', 'chiptune-fm'],
     name: 'MSX-Audio (Y8950)',
     shortName: 'Y8950',
     description: 'Yamaha Y8950 - MSX-Audio, OPL + ADPCM',
@@ -219,6 +243,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnacePCE: {
     type: 'FurnacePCE',
+    categories: ['furnace', 'chiptune-console'],
     name: 'PC Engine / TurboGrafx',
     shortName: 'PCE',
     description: 'PC Engine / TurboGrafx-16 - 6 channel wavetable',
@@ -228,6 +253,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceSNES: {
     type: 'FurnaceSNES',
+    categories: ['furnace', 'chiptune-console'],
     name: 'Super Nintendo (SPC700)',
     shortName: 'SNES',
     description: 'Super Nintendo - Sony SPC700 8-channel BRR',
@@ -237,6 +263,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceVB: {
     type: 'FurnaceVB',
+    categories: ['furnace', 'chiptune-console'],
     name: 'Nintendo Virtual Boy',
     shortName: 'VB',
     description: 'Nintendo Virtual Boy - 6 channel wavetable',
@@ -246,6 +273,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceSWAN: {
     type: 'FurnaceSWAN',
+    categories: ['furnace', 'chiptune-console'],
     name: 'Bandai WonderSwan',
     shortName: 'SWAN',
     description: 'Bandai WonderSwan - 4 channel wavetable + PCM',
@@ -255,6 +283,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceVRC6: {
     type: 'FurnaceVRC6',
+    categories: ['furnace', 'chiptune-console'],
     name: 'Famicom (VRC6)',
     shortName: 'VRC6',
     description: 'Konami VRC6 - 2 pulse + saw (Castlevania 3 JP)',
@@ -264,6 +293,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceVRC7: {
     type: 'FurnaceVRC7',
+    categories: ['furnace', 'chiptune-fm'],
     name: 'Famicom (VRC7)',
     shortName: 'VRC7',
     description: 'Konami VRC7 - OPLL clone (Lagrange Point)',
@@ -273,6 +303,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceN163: {
     type: 'FurnaceN163',
+    categories: ['furnace', 'chiptune-console'],
     name: 'Namco Arcade (N163)',
     shortName: 'N163',
     description: 'Namco 163 - 8 channel wavetable',
@@ -282,6 +313,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceFDS: {
     type: 'FurnaceFDS',
+    categories: ['furnace', 'chiptune-console'],
     name: 'Famicom Disk System',
     shortName: 'FDS',
     description: 'Famicom Disk System - wavetable + modulation',
@@ -291,6 +323,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceMMC5: {
     type: 'FurnaceMMC5',
+    categories: ['furnace', 'chiptune-console'],
     name: 'Famicom (MMC5)',
     shortName: 'MMC5',
     description: 'MMC5 - 2 extra pulse channels',
@@ -300,6 +333,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceTED: {
     type: 'FurnaceTED',
+    categories: ['furnace', 'chiptune-computer'],
     name: 'Commodore Plus/4 (TED)',
     shortName: 'TED',
     description: 'Commodore Plus/4 TED - 2 square + noise',
@@ -309,6 +343,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceSEGAPCM: {
     type: 'FurnaceSEGAPCM',
+    categories: ['furnace', 'chiptune-arcade'],
     name: 'Sega Arcade (SegaPCM)',
     shortName: 'SEGAPCM',
     description: 'Sega System 16/18 - 16 channel PCM',
@@ -318,6 +353,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceQSOUND: {
     type: 'FurnaceQSOUND',
+    categories: ['furnace', 'chiptune-arcade'],
     name: 'Capcom Arcade (QSound)',
     shortName: 'QSound',
     description: 'Capcom QSound - CPS1/CPS2 with 3D audio',
@@ -327,6 +363,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceES5506: {
     type: 'FurnaceES5506',
+    categories: ['furnace', 'chiptune-arcade'],
     name: 'ES5506',
     shortName: 'ES5506',
     description: 'Ensoniq ES5506 - 32 voice wavetable',
@@ -336,6 +373,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceRF5C68: {
     type: 'FurnaceRF5C68',
+    categories: ['furnace', 'chiptune-arcade'],
     name: 'RF5C68',
     shortName: 'RF5C68',
     description: 'Ricoh RF5C68 - Sega CD, 8 channel PCM',
@@ -345,6 +383,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceC140: {
     type: 'FurnaceC140',
+    categories: ['furnace', 'chiptune-arcade'],
     name: 'C140',
     shortName: 'C140',
     description: 'Namco C140 - System 2, 24 channel PCM',
@@ -354,6 +393,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceK007232: {
     type: 'FurnaceK007232',
+    categories: ['furnace', 'chiptune-arcade'],
     name: 'K007232',
     shortName: 'K007232',
     description: 'Konami K007232 - 2 channel PCM',
@@ -363,6 +403,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceK053260: {
     type: 'FurnaceK053260',
+    categories: ['furnace', 'chiptune-arcade'],
     name: 'K053260',
     shortName: 'K053260',
     description: 'Konami K053260 - 4 channel PCM with ADPCM',
@@ -372,6 +413,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceGA20: {
     type: 'FurnaceGA20',
+    categories: ['furnace', 'chiptune-arcade'],
     name: 'GA20',
     shortName: 'GA20',
     description: 'Irem GA20 - 4 channel PCM',
@@ -381,6 +423,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceOKI: {
     type: 'FurnaceOKI',
+    categories: ['furnace', 'chiptune-arcade'],
     name: 'OKI MSM6295',
     shortName: 'OKI',
     description: 'OKI MSM6295 - 4 channel ADPCM',
@@ -390,6 +433,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceYMZ280B: {
     type: 'FurnaceYMZ280B',
+    categories: ['furnace', 'chiptune-arcade'],
     name: 'YMZ280B',
     shortName: 'YMZ280B',
     description: 'Yamaha YMZ280B - 8 channel ADPCM',
@@ -399,6 +443,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceSCC: {
     type: 'FurnaceSCC',
+    categories: ['furnace', 'chiptune-computer'],
     name: 'Konami SCC',
     shortName: 'SCC',
     description: 'Konami SCC - 5 channel wavetable (MSX)',
@@ -408,6 +453,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceX1_010: {
     type: 'FurnaceX1_010',
+    categories: ['furnace', 'chiptune-arcade'],
     name: 'X1-010',
     shortName: 'X1-010',
     description: 'Seta X1-010 - 16 channel wavetable',
@@ -417,6 +463,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceBUBBLE: {
     type: 'FurnaceBUBBLE',
+    categories: ['furnace', 'chiptune-arcade'],
     name: 'Bubble System',
     shortName: 'BUBBLE',
     description: 'Konami Bubble System - wavetable',
@@ -426,6 +473,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceSM8521: {
     type: 'FurnaceSM8521',
+    categories: ['furnace', 'chiptune-other'],
     name: 'SM8521',
     shortName: 'SM8521',
     description: 'Sharp SM8521 - Game.com',
@@ -435,6 +483,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceT6W28: {
     type: 'FurnaceT6W28',
+    categories: ['furnace', 'chiptune-other'],
     name: 'T6W28',
     shortName: 'T6W28',
     description: 'NEC T6W28 - PC-6001, stereo PSG',
@@ -444,6 +493,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceSUPERVISION: {
     type: 'FurnaceSUPERVISION',
+    categories: ['furnace', 'chiptune-other'],
     name: 'Supervision',
     shortName: 'SV',
     description: 'Watara Supervision - 4 channel + noise/DMA',
@@ -453,6 +503,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceUPD1771: {
     type: 'FurnaceUPD1771',
+    categories: ['furnace', 'chiptune-other'],
     name: 'μPD1771',
     shortName: 'UPD1771',
     description: 'NEC μPD1771 - Epoch Super Cassette Vision',
@@ -462,6 +513,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceOPN2203: {
     type: 'FurnaceOPN2203',
+    categories: ['furnace', 'chiptune-fm'],
     name: 'YM2203 / OPN',
     shortName: 'OPN',
     description: 'YM2203 - PC-88/98, simpler 3-channel FM + SSG',
@@ -471,6 +523,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceOPNBB: {
     type: 'FurnaceOPNBB',
+    categories: ['furnace', 'chiptune-fm'],
     name: 'YM2610B',
     shortName: 'OPNB-B',
     description: 'YM2610B - Extended Neo Geo with more FM channels',
@@ -480,6 +533,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceAY8930: {
     type: 'FurnaceAY8930',
+    categories: ['furnace', 'chiptune-computer'],
     name: 'AY-8930',
     shortName: 'AY+',
     description: 'Enhanced AY-3-8910 with expanded features',
@@ -489,6 +543,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceNDS: {
     type: 'FurnaceNDS',
+    categories: ['furnace', 'chiptune-console'],
     name: 'Nintendo DS',
     shortName: 'NDS',
     description: 'Nintendo DS - 16 channel PCM/PSG',
@@ -498,6 +553,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceGBA: {
     type: 'FurnaceGBA',
+    categories: ['furnace', 'chiptune-console'],
     name: 'Game Boy Advance',
     shortName: 'GBA',
     description: 'GBA DMA Sound - 2 channel direct PCM',
@@ -507,6 +563,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnacePOKEMINI: {
     type: 'FurnacePOKEMINI',
+    categories: ['furnace', 'chiptune-console'],
     name: 'Pokemon Mini',
     shortName: 'PKMN',
     description: 'Pokemon Mini - tiny handheld sound',
@@ -516,6 +573,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceNAMCO: {
     type: 'FurnaceNAMCO',
+    categories: ['furnace', 'chiptune-arcade'],
     name: 'Namco WSG',
     shortName: 'WSG',
     description: 'Namco WSG - Pac-Man, Galaga wavetable',
@@ -525,6 +583,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnacePET: {
     type: 'FurnacePET',
+    categories: ['furnace', 'chiptune-computer'],
     name: 'Commodore PET',
     shortName: 'PET',
     description: 'Commodore PET - single voice shift register',
@@ -534,6 +593,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnacePOKEY: {
     type: 'FurnacePOKEY',
+    categories: ['furnace', 'chiptune-computer'],
     name: 'Atari POKEY',
     shortName: 'POKEY',
     description: 'Atari POKEY - Atari 800/5200/arcade',
@@ -543,6 +603,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceMSM6258: {
     type: 'FurnaceMSM6258',
+    categories: ['furnace', 'chiptune-arcade'],
     name: 'MSM6258',
     shortName: 'MSM6258',
     description: 'OKI MSM6258 - 4-bit ADPCM voice',
@@ -552,6 +613,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceMSM5232: {
     type: 'FurnaceMSM5232',
+    categories: ['furnace', 'chiptune-arcade'],
     name: 'MSM5232',
     shortName: 'MSM5232',
     description: 'OKI MSM5232 - 8-voice PSG synthesizer',
@@ -561,6 +623,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceMULTIPCM: {
     type: 'FurnaceMULTIPCM',
+    categories: ['furnace', 'chiptune-arcade'],
     name: 'Sega MultiPCM',
     shortName: 'MPCM',
     description: 'Sega MultiPCM - System 32, Model 1/2',
@@ -570,6 +633,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceAMIGA: {
     type: 'FurnaceAMIGA',
+    categories: ['furnace', 'chiptune-computer'],
     name: 'Amiga Paula',
     shortName: 'PAULA',
     description: 'Amiga Paula - 4 channel 8-bit PCM',
@@ -579,6 +643,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnacePCSPKR: {
     type: 'FurnacePCSPKR',
+    categories: ['furnace', 'chiptune-computer'],
     name: 'PC Speaker',
     shortName: 'PCSPK',
     description: 'PC Speaker - internal IBM PC beeper',
@@ -588,6 +653,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnacePONG: {
     type: 'FurnacePONG',
+    categories: ['furnace', 'chiptune-other'],
     name: 'AY-3-8500',
     shortName: 'PONG',
     description: 'AY-3-8500 - original Pong chip sound',
@@ -597,6 +663,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnacePV1000: {
     type: 'FurnacePV1000',
+    categories: ['furnace', 'chiptune-other'],
     name: 'Casio PV-1000',
     shortName: 'PV1K',
     description: 'Casio PV-1000 - 3 channel PSG',
@@ -606,6 +673,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceDAVE: {
     type: 'FurnaceDAVE',
+    categories: ['furnace', 'chiptune-computer'],
     name: 'Enterprise DAVE',
     shortName: 'DAVE',
     description: 'Enterprise DAVE - 3 channel + noise',
@@ -615,6 +683,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceSU: {
     type: 'FurnaceSU',
+    categories: ['furnace', 'chiptune-other'],
     name: 'Sound Unit',
     shortName: 'SU',
     description: 'Commander X16 Sound Unit',
@@ -624,6 +693,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnacePOWERNOISE: {
     type: 'FurnacePOWERNOISE',
+    categories: ['furnace', 'chiptune-other'],
     name: 'Power Noise',
     shortName: 'PNOISE',
     description: 'Power Noise - noise generator chip',
@@ -633,6 +703,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceZXBEEPER: {
     type: 'FurnaceZXBEEPER',
+    categories: ['furnace', 'chiptune-computer'],
     name: 'ZX Beeper',
     shortName: 'BEEP',
     description: 'ZX Spectrum beeper - 1-bit audio',
@@ -642,6 +713,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnaceSCVTONE: {
     type: 'FurnaceSCVTONE',
+    categories: ['furnace', 'chiptune-other'],
     name: 'SCV Tone',
     shortName: 'SCV',
     description: 'Epoch SCV tone generator',
@@ -651,6 +723,7 @@ export const furnaceChipEntries: Record<string, SynthInfo> = {
   },
   FurnacePCMDAC: {
     type: 'FurnacePCMDAC',
+    categories: ['furnace', 'chiptune-other'],
     name: 'PCM DAC',
     shortName: 'DAC',
     description: 'Generic PCM DAC output',
