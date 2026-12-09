@@ -155,10 +155,10 @@
 }
 
 /* Side lists (positions, samples): pattern colours, raised 2px frame, selected line = current row. */
-[data-format-treatments~="panelBevel"] :is([data-order-list], :has(> .instrument-list-item)) {
+[data-format-treatments~="panelBevel"] :is([data-order-list], [data-instrument-list]) {
   background: var(--color-tracker-row-even);
 }
-[data-format-treatments~="panelFrame"] :is([data-order-list], :has(> .instrument-list-item)) {
+[data-format-treatments~="panelFrame"] :is([data-order-list], [data-instrument-list]) {
   box-shadow: inset 2px 2px 0 var(--ft-panel-light, var(--color-border-light)), inset -2px -2px 0 var(--ft-panel-dark, var(--color-border));
 }
 

@@ -204,7 +204,7 @@
 }
 
 [data-format-device] :has(> [data-order-list]) > :not([data-tracker-editor]),
-[data-format-device] :is([data-order-list], :has(> .instrument-list-item)) {
+[data-format-device] :is([data-order-list], [data-instrument-list]) {
   background-color: var(--ft-side-bg, var(--color-tracker-row-highlight)); /* the card's `sideBg` where it has one */
   border-color: transparent;
 }

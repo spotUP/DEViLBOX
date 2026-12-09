@@ -623,24 +623,24 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
     <div className={`flex flex-col h-full ${isFT2 ? 'bg-ft2-bg border-l border-ft2-border' : ''}`}>
       {/* Action Buttons (FT2 variant) */}
       {showActionBar && (
-        <div className="px-2 py-2 bg-ft2-header border-b border-ft2-border flex-shrink-0">
+        <div className="px-2 py-1 bg-ft2-header border-b border-ft2-border flex-shrink-0">
           <div className="grid grid-cols-2 gap-1">
-            <Button variant="ghost" size="sm" data-ui="button"
+            <Button variant="default" size="sm" data-ui="button"
               onClick={handleAdd}
-              className="flex flex-col items-center gap-0.5 px-1 py-1.5 bg-ft2-bg border border-ft2-border hover:border-ft2-highlight hover:text-ft2-highlight transition-colors text-ft2-text"
+              icon={<Plus size={12} />}
+              className="gap-1"
               title="Add new instrument"
             >
-              <Plus size={14} />
-              <span className="text-[8px] font-bold">ADD</span>
+              ADD
             </Button>
             {showEditButton && (
-              <Button variant="ghost" size="sm" data-ui="button"
+              <Button variant="default" size="sm" data-ui="button"
                 onClick={() => onEditInstrument?.(currentInstrumentId!)}
-                className="flex flex-col items-center gap-0.5 px-1 py-1.5 bg-ft2-bg border border-ft2-border hover:border-ft2-highlight hover:text-ft2-highlight transition-colors text-ft2-text"
+                icon={<Pencil size={12} />}
+                className="gap-1"
                 title="Edit current instrument"
               >
-                <Pencil size={14} />
-                <span className="text-[8px] font-bold">EDIT</span>
+                EDIT
               </Button>
             )}
           </div>
@@ -660,6 +660,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
       {/* Scrollable list */}
       <div
         ref={listRef}
+        data-instrument-list=""
         className={`flex-1 overflow-y-auto ${isFT2 ? 'scrollbar-ft2 min-h-0' : 'scrollbar-modern'}${artMode ? ' overflow-x-auto instrument-list--art' : ''}`}
         style={!isFT2 ? { maxHeight } : undefined}
       >

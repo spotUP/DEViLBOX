@@ -77,7 +77,7 @@
   box-shadow: inset 1px 1px 0 var(--ft-bar-dark), inset -1px -1px 0 var(--ft-bar-light);
   border-radius: 0;
 }
-[data-format-treatments~="chromeBlock"] :is([data-order-list], :has(> .instrument-list-item)) {
+[data-format-treatments~="chromeBlock"] :is([data-order-list], [data-instrument-list]) {
   background: var(--color-tracker-row-even);
   color: var(--color-cell-note);
 }
@@ -141,8 +141,26 @@
   animation: none;
 }
 
+/*
+ * Instrument list in the retro looks (owner 2026-12-09: "they dont have pixeled retro components"):
+ * the same sunken well as the order list, rows that switch without a fade, square chips.
+ * The list is keyed on [data-instrument-list] (the scroll box): its rows sit in display:contents
+ * wrappers, which paint nothing. Before `sideList`: a card's own list colours win.
+ */
+[data-format-treatments~="bevel"] [data-instrument-list] {
+  border: 1px solid;
+  border-color: var(--ft-input-border);
+  box-shadow: var(--ft-input-shadow);
+}
+:is([data-format-treatments~="bevel"], [data-format-treatments~="buttonFace"], [data-format-treatments~="pixelFont"], [data-format-treatments~="panelBevel"], [data-format-device]) .instrument-list-item {
+  transition: none;
+}
+:is([data-format-treatments~="bevel"], [data-format-treatments~="buttonFace"], [data-format-treatments~="pixelFont"], [data-format-treatments~="panelBevel"], [data-format-device]) .instrument-list-item :is(span.instrument-badge, .instrument-badge--role > span) {
+  border-radius: 0;
+}
+
 /* Order list and instrument list in the editor's list colours; the selected row keeps the cursor colours. */
-[data-format-treatments~="sideList"] :is([data-order-list], :has(> .instrument-list-item)) {
+[data-format-treatments~="sideList"] :is([data-order-list], [data-instrument-list]) {
   background: var(--ft-side-bg, var(--color-bg-secondary));
   color: var(--ft-side-text, inherit);
 }
