@@ -776,6 +776,20 @@ describe('furnaceToMds', () => {
     expect((await run([{ type: 0x00, value: 0x47 }, { type: 0xe0, value: 2 }])).e4).toEqual([[2, 4], [4, 7]]);
     expect((await run([{ type: 0x00, value: 0x47 }], 2)).e4).toEqual([[2, 4], [4, 7]]);
   });
+  // 07xy: playback.cpp per tick (no volume slide) pos += x mod 128, chip volume = max(0, volume - tremTable[pos] * y) >> 8.
+  it('Solar_Man: 07xy tremolo writes volume - tremTable[pos] * depth per tick as E2', async () => {
+    const m = await parse('Solar_Man.fur');
+    const o = m.subsongs[0].orders;
+    const cell = m.patterns.get(`0_0_${o[0][0]}`)!.rows[0]!;
+    cell.volume = 0x60;
+    cell.effects = [...(cell.effects ?? []), { type: 0x07, value: 0x8f }];
+    const r = furnaceToMds(m);
+    expect(r.lossy.filter((l) => /^effect 07/.test(l))).toEqual([]);
+    const e2: Array<[number, number]> = [];
+    decode(r.seq, false, false, 0, (ch, c, a, _b, tick) => { if (ch === 0 && c === 0xe2 && tick > 0 && tick < 4) e2.push([tick, 127 - a]); });
+    const trem = (i: number) => Math.trunc(255 * 0.5 * (1 - Math.cos((i / 128) * 2 * Math.PI)));
+    expect(e2).toEqual([1, 2, 3].map((t) => [t, Math.max(0, (0x60 << 8) - trem(8 * (t + 1)) * 15) >> 8]));
+  });
   it('macroStep: step 0 on the note-on tick, step 1 after delay+1 ticks, then one per speed; a non-looping macro holds its last value', () => {
     const mc = { code: 0, length: 3, loop: -1, release: -1, delay: 16, speed: 2, type: 0, data: [127, 100, 80] } as unknown as Parameters<typeof macroStep>[0];
     expect([0, 16, 17, 18, 19, 40].map((f) => macroStep(mc, f).v)).toEqual([127, 127, 100, 100, 80, 80]);

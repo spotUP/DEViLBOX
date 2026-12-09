@@ -43,6 +43,8 @@ const KIND: Kind[] = ['fm', 'fm', 'fm', 'fm', 'fm', 'fm', 'psg', 'psg', 'psg', '
  * OP1 rides MDSDRV channel 2 (its E1 loads the FM3 voice), OP2-OP4 ride dummy ids 0a-0c; each track sets FM3 special mode with
  * EC 8x, x = operators it leaves alone (bit i = slot i+1; Furnace OPn writes slot n: A9/AA/A8/A2 in genesisext.cpp).
  */
+// Furnace tremTable (engine.cpp): short(255 * 0.5 * (1 - cos(2 pi i / 128))).
+const TREM_TABLE = Array.from({ length: 128 }, (_, i) => Math.trunc(255 * 0.5 * (1 - Math.cos((i / 128) * 2 * Math.PI))));
 const EXT_CHAN: number[] = [0, 1, 2, 0x0a, 0x0b, 0x0c, 3, 4, 5, 6, 7, 8, 9];
 const EXT_KIND: Kind[] = ['fm', 'fm', 'fm', 'fm', 'fm', 'fm', 'fm', 'fm', 'fm', 'psg', 'psg', 'psg', 'noise'];
 const EXT_OP: number[] = [0, 0, 1, 2, 3, 4, 0, 0, 0, 0, 0, 0, 0];
@@ -1005,7 +1007,16 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
       for (fAcc += fpt; fAcc >= 1 - 1e-9; fAcc -= 1) cmd = volStep1() ?? cmd;
       return cmd;
     };
+    // 07xy tremolo: per tick with no volume slide, pos += x (mod 128) and the chip gets max(0, volume - tremTable[pos] * y) >> 8
+    // (playback.cpp per-tick tremolo; volume itself stays). A nonzero 0Axy/FAxy/F3xx/F4xx clears it.
+    let trDepth = 0, trRate = 0, trPos = 0;
     const volStep1 = (): number[] | null => {
+      if (!vspeed && trDepth) {
+        trPos = (trPos + trRate) & 127;
+        const o = Math.max(0, vol256 - TREM_TABLE[trPos] * trDepth) >> 8;
+        if (o === outV || (kind === 'fm' && macOn)) return null;
+        outV = o; return volCmd(outV);
+      }
       if (!vspeed) return null;
       const before = vol;
       vol256 += vspeed;
@@ -1222,9 +1233,17 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
           if (e.type === 0xea) { legato = e.value; continue; }
           if (e.type === 0x30 && kind === 'fm') { lossy.add('effect 30 (FM hard reset: MDSDRV has no command for it)'); continue; }
           // 0Axy slides 64/256 of a volume step per tick; FAxy is the same with four times the speed (playback.cpp case 0xfa).
-          if (e.type === 0x0a || e.type === 0xfa) { const u = e.type === 0xfa ? 256 : 64; vspeed = !e.value ? 0 : e.value & 15 ? -(e.value & 15) * u : (e.value >> 4) * u; continue; }
+          if (e.type === 0x0a || e.type === 0xfa) { const u = e.type === 0xfa ? 256 : 64; vspeed = !e.value ? 0 : e.value & 15 ? -(e.value & 15) * u : (e.value >> 4) * u; if (vspeed) trDepth = trRate = 0; continue; }
           // F3xx/F4xx: fine volume slide up/down, volSpeed = +-xx (64 times slower than 0Axy, playback.cpp case 0xf3/0xf4).
-          if (e.type === 0xf3 || e.type === 0xf4) { vspeed = e.type === 0xf3 ? e.value : -e.value; continue; }
+          if (e.type === 0xf3 || e.type === 0xf4) { vspeed = e.type === 0xf3 ? e.value : -e.value; if (vspeed) trDepth = trRate = 0; continue; }
+          // 07xy: a start from depth 0 resets the phase, a nonzero depth stops the volume slide, depth 0 restores the volume.
+          if (e.type === 0x07) {
+            if (!trDepth) trPos = 0;
+            trDepth = e.value & 15; trRate = e.value >> 4;
+            if (trDepth) vspeed = 0;
+            else if (outV !== vol && !(kind === 'fm' && macOn)) cmds.push(...volCmd(outV = vol));
+            continue;
+          }
           if (e.type === 0xec || e.type === 0xed) continue;
           // 17xx sets dacMode; the next note-on sets it again from the instrument, so only 1700 over a playing sample is heard (it stops).
           if (e.type === 0x17 && kind === 'fm') { if (fm6) dacMode = !!e.value; if (!e.value && pcmOn && sounding) dacOff = true; continue; }
