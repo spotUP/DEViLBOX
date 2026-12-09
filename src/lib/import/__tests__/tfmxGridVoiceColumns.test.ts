@@ -77,9 +77,9 @@ describe('TFMX per-column playhead (mdat.turrican_bonus)', () => {
   it('tfmxChannelRowsAt takes the last run at or before the tick and rewinds on a loop', async () => {
     const { tfmxChannelRowsAt } = await import('@/engine/tfmx/tfmxPlayPosition');
     const runs = [[0, 0, 4, 2, 8, 0, 12, 2], [], [2, 5]];
-    expect(tfmxChannelRowsAt(runs, 0)).toEqual([0, -1, -1]);
-    expect(tfmxChannelRowsAt(runs, 5)).toEqual([2, -1, 5]);
-    expect(tfmxChannelRowsAt(runs, 9)).toEqual([0, -1, 5]); // loop pass: column 0 back on row 0, column 2 stays
+    expect(tfmxChannelRowsAt(runs, 0)).toEqual([0, 0, 0]); // no run: column 1 rests on row 0, column 2 waits on row 0 for its first command
+    expect(tfmxChannelRowsAt(runs, 5)).toEqual([2, 0, 5]);
+    expect(tfmxChannelRowsAt(runs, 9)).toEqual([0, 0, 5]); // loop pass: column 0 back on row 0, column 2 stays
   });
 
   it('tfmxChannelRowsAt gives fractional rows between commands, so a column scrolls instead of jumping', async () => {
@@ -89,11 +89,23 @@ describe('TFMX per-column playhead (mdat.turrican_bonus)', () => {
     // (after a loop) again at tick 10; column 1 reads row 2 at tick 4.
     const rowTicks = [0, 2, 4, 8];
     const runs = [[0, 0, 10, 0], [4, 2]];
-    expect(tfmxChannelRowsAt(runs, 1, rowTicks)).toEqual([0.5, -1]);
-    expect(tfmxChannelRowsAt(runs, 3, rowTicks)).toEqual([1.5, -1]);
+    expect(tfmxChannelRowsAt(runs, 1, rowTicks)).toEqual([0.5, 0.5]); // before its first run column 1 runs from row 0 on the step clock
+    expect(tfmxChannelRowsAt(runs, 3, rowTicks)).toEqual([1.5, 1.5]);
     expect(tfmxChannelRowsAt(runs, 6, rowTicks)).toEqual([2.5, 2.5]);
     expect(tfmxChannelRowsAt(runs, 9.5, rowTicks)).toEqual([3, 3]); // last row: no later tick to run to
     expect(tfmxChannelRowsAt(runs, 11, rowTicks)).toEqual([0.5, 3]); // loop pass rewinds column 0 only
+  });
+
+  it('a column never falls back to the shared row (-1): idle columns rest, late columns run on the step clock', async () => {
+    // Owner report 2026-12-09: on mdat.turrican_bonus columns 2-7 got -1 and followed voice 0's shared
+    // row, so they stalled or jumped. Step 16 plays tracks 0-1 only; the module has four voices, so 4-7 never play.
+    const { tfmxChannelRowsAt } = await import('@/engine/tfmx/tfmxPlayPosition');
+    const rowTicks = [0, 2, 4, 8];
+    const runs = [[0, 0], [4, 2], []];
+    expect(tfmxChannelRowsAt(runs, 2, rowTicks)).toEqual([1, 1, 0]);
+    expect(tfmxChannelRowsAt(runs, 4, rowTicks)).toEqual([2, 2, 0]); // column 1 meets its first command without a jump
+    expect(tfmxChannelRowsAt(runs, 9, rowTicks)).toEqual([3, 3, 0]);
+    expect(tfmxChannelRowsAt([[], [3, 1]], 1)).toEqual([0, 0]); // no row ticks: row 0 until the first run
   });
 
   it('every column run lands on a command of that column, in tick order', async () => {
