@@ -6,15 +6,16 @@
  * nw_key_*): the replayer's own instrument command, note start, pitch pick, envelope and modulators
  * run, with no track stepping. One key at a time (voice 0).
  *
- * The key is mixed into NuadeEngine's own output. With a nuade song loaded, playback routes that output to the master,
- * so this synth's output stays unconnected to it (routing it here as well would play the song twice). With no nuade
- * song (an instrument made in an empty song) nothing else routes it, so one MedleySynth takes the engine output.
+ * The key is mixed into NuadeEngine's own output. Song playback routes that output to the master only while it plays,
+ * so the first MedleySynth holds it through engineKeyHold, which cuts the hold while the song routing is live (the
+ * engine reaches the master once) and restores it on stop: keys sound in an empty song and in a stopped Medley song.
  */
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { NuadeEngine } from '@/engine/nuade/NuadeEngine';
 import { keyboardModuleOnNuade } from '@/engine/nuade/nuadeKeyboard';
+import { holdEngineOutput, releaseEngineOutput } from '@/engine/wasm/engineKeyHold';
 import { medleyTables, medleySoundingForGridNote } from '@/lib/import/formats/medleyGrid';
 import { loadMedleyStandaloneModule, medleySongLoaded, MEDLEY_STANDALONE_FILE_NAME } from './medleyInstrumentEdit';
 
@@ -28,26 +29,9 @@ export class MedleySynth implements DevilboxSynth {
   private _disposed = false;
   private _instrument = 1;
 
-  /** The MedleySynth that holds the engine output (standalone only), so two instruments do not sum it twice. */
-  private static _outputOwner: MedleySynth | null = null;
-  private readonly _unsubscribe: () => void;
-
   constructor() {
     this.output = getDevilboxAudioContext().createGain();
-    this.syncEngineOutput();
-    this._unsubscribe = useFormatStore.subscribe((s, prev) => { if (s.nuadeFileData !== prev.nuadeFileData) this.syncEngineOutput(); });
-  }
-
-  /** Take the engine output while no nuade song is loaded; let it go the moment one is. */
-  private syncEngineOutput(): void {
-    const standalone = !this._disposed && !useFormatStore.getState().nuadeFileData;
-    if (standalone && MedleySynth._outputOwner === null) {
-      NuadeEngine.getInstance().output.connect(this.output);
-      MedleySynth._outputOwner = this;
-    } else if (!standalone && MedleySynth._outputOwner === this) {
-      try { NuadeEngine.getInstance().output.disconnect(this.output); } catch { /* already disconnected */ }
-      MedleySynth._outputOwner = null;
-    }
+    holdEngineOutput(NuadeEngine.getInstance().output, this.output);
   }
 
   /** The instrument's number in the song's instrument table (the stream's Instrument command value). */
@@ -132,7 +116,6 @@ export class MedleySynth implements DevilboxSynth {
     this.clearReleaseTimer();
     if (!this._disposed) NuadeEngine.getInstance().keyOff();
     this._disposed = true;
-    this._unsubscribe();
-    this.syncEngineOutput();
+    if (NuadeEngine.hasInstance()) releaseEngineOutput(NuadeEngine.getInstance().output, this.output);
   }
 }

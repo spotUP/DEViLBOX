@@ -56,7 +56,7 @@ describe('engine key hold reaches the master once', () => {
     'sonic-arranger/SonicArrangerSynth', 'deltamusic1/DeltaMusic1Synth', 'deltamusic2/DeltaMusic2Synth',
     'digmug/DigMugSynth', 'instereo1/InStereo1Synth', 'instereo2/InStereo2Synth', 'jxs/JxsSynth',
     'musicline/MusicLineSynth', 'maxtrax/MaxTraxSynth', 'davidwhittaker/DavidWhittakerSynth', 'klystrack/KlysSynth',
-    'pretracker/PreTrackerSynth',
+    'pretracker/PreTrackerSynth', 'medley/MedleySynth',
   ])('%s holds its engine through engineKeyHold', (name) => {
     const src = readFileSync(join(process.cwd(), `src/engine/${name}.ts`), 'utf-8');
     expect(src).toContain('holdEngineOutput(');
