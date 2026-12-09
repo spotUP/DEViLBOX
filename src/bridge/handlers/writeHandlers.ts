@@ -939,8 +939,14 @@ export async function measureMasterEffect(params: Record<string, unknown>): Prom
     const parameters = (params.parameters as Record<string, unknown>) ?? getDefaultEffectParameters(type) ?? {};
     const before = engine.masterEffectsRebuildVersion as number;
     // A whole chain (a preset) with its make-up gain, or one effect with none.
+    // Noise enters the master input, past the per-channel slots: an effect aimed
+    // at channels (channelRole / selectedChannels) is measured on the whole
+    // noise, as if every channel were one it targets. With the song it runs in
+    // its slot, outside the master chain.
+    const { targetsChannels } = await import('../../engine/tone/sidechainKey');
+    const wholeMix = ({ channelRole: _r, selectedChannels: _s, ...fx }: Record<string, unknown>) => fx;
     const configs = chain
-      ? chain.map((fx, i) => ({ ...fx, id: `${id}-${i}`, type: String(fx.type), enabled: fx.enabled !== false, category: (fx.category as string) ?? 'tonejs', parameters: (fx.parameters as Record<string, unknown>) ?? {} }))
+      ? chain.map((fx, i) => ({ ...(song ? fx : wholeMix(fx)), id: `${id}-${i}`, type: String(fx.type), enabled: fx.enabled !== false, category: (fx.category as string) ?? 'tonejs', parameters: (fx.parameters as Record<string, unknown>) ?? {} }))
       : [{
         id, category: (params.category as string) ?? 'tonejs', type, enabled: true,
         wet: Number(params.wet ?? 100), parameters,
@@ -950,7 +956,7 @@ export async function measureMasterEffect(params: Record<string, unknown>): Prom
     for (let i = 0; i < 100 && (engine.masterEffectsRebuildVersion as number) === before; i++) await wait(50);
     await wait(settleMs);
     const built = engine.masterEffectConfigs as Map<string, { node: Tone.ToneAudioNode }>;
-    const missing = configs.filter((c) => !built.get(c.id)).map((c) => c.type);
+    const missing = configs.filter((c) => !built.get(c.id) && !targetsChannels(c as { channelRole?: string; selectedChannels?: number[] })).map((c) => c.type);
     if (missing.length) return { error: `not built: ${missing.join(', ')} (unknown type, or it failed to load)` };
     const entry = built.get(configs[configs.length - 1].id)!;
     const buf = seededPinkNoise(ctx, 2);
