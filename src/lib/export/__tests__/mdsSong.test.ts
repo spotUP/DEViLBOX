@@ -444,6 +444,11 @@ describe('furnaceToMds', () => {
     const s = await convert('SpareHalloween2.fur');
     expect(s.lossy.some((l) => l.startsWith('00xy under a pitch slide'))).toBe(false);
   });
+  it('SpareHalloween2: a 03xx that already reached its target does not hold a later 00xy (FM5 o50 r0), not lossy', async () => {
+    // playback.cpp nextTick: the porta sets portaSpeed 0 on reaching the target (targetResetsSlides), so the arp steps again.
+    const s = await convert('SpareHalloween2.fur');
+    expect(s.lossy.some((l) => l.startsWith('00xy under a 03xx porta'))).toBe(false);
+  });
   it('highscorefollin (Furnace version < 224): FM operators parse without the v224 block byte, so the Wurlitzer voice writes TL 1e 1c 10 16 like Furnace', async () => {
     // Raw FM feature: f4 47 00 20 | 52 1e df 07 ... The extra block byte read shifted every operator one byte (TL 5f 5f 19 19, -14 dB on FM1).
     const m = await parse('highscorefollin.fur');

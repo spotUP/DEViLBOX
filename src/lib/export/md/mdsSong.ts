@@ -1354,9 +1354,12 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
           // 01xx/02xx keeps portaSpeed until its Furnace target (note 119 / -60) is reached with targetResetsSlides: per Furnace tick j
           // of the row the offset is p0 + prate * j. shortcut: a 03xx porta or non-linear 01xx/02xx holds the arp for the whole row;
           // upgrade with a per-tick porta model if a song arps into one.
-          const porta = !!(nrate || portaXx || pXx), nv0 = isNote ? nv : curNv, p0 = isNote ? 0 : poff;
+          // A 03xx from an earlier row (pXx) holds only while its slide is in flight: on reaching the target Furnace sets portaSpeed 0
+          // (targetResetsSlides), and a note row after that is a plain NOTE_ON (SpareHalloween2 FM5 o50 r0). fly(f): offset left after tick f.
+          const fly = (f: number) => !!pXx && sounding && (m.compatFlags.linearPitch ? (slideOff(f) || flyOff(f)) !== 0 : f - nlF0 < nlPath.length - 1);
+          const porta = !!(nrate || portaXx || (isNote && fly(fTick(tick) - 1))), nv0 = isNote ? nv : curNv, p0 = isNote ? 0 : poff;
           const pL = (prate > 0 ? 119 - nv0 : -(nv0 + 60)) * 128;
-          const held = (j: number) => porta || (!!prate && (nv0 < 0 || !m.compatFlags.targetResetsSlides || (prate > 0 ? p0 + prate * j < pL : p0 + prate * j > pL)));
+          const held = (j: number) => porta || (!isNote && fly(fTick(tick) + j - 1)) || (!!prate &&(nv0 < 0 || !m.compatFlags.targetResetsSlides || (prate > 0 ? p0 + prate * j < pL : p0 + prate * j > pL)));
           if (fxArp && porta) lossy.add('00xy under a 03xx porta or non-linear 01xx/02xx (held for the row)');
           fxF0 = fTick(tick);
           for (let f = fxF0; f < fTick(tick + c.ticks[i]); f++) {
