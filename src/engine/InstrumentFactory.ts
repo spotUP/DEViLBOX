@@ -222,9 +222,13 @@ export class InstrumentFactory {
         instrument = createTB303(config);
         break;
 
-      // C64 SID: audio handled by C64SIDEngine — no synth needed
-      case 'C64SID':
-        return null;
+      // C64 SID: the song plays on C64SIDEngine. A SID import's decoded sound is a Furnace C64
+      // config, so a key plays it standalone on the Furnace SID; a voice label without one stays silent.
+      case 'C64SID': {
+        if (!config.furnace) return null;
+        const sidModel = (config.metadata as { sidModel?: string } | undefined)?.sidModel;
+        return InstrumentFactory.createInstrument({ ...config, synthType: sidModel === '8580' ? 'FurnaceSID8580' : 'FurnaceSID6581' });
+      }
 
       case 'Buzzmachine':
         instrument = createBuzzmachine(config);

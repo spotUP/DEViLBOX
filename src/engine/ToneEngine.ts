@@ -1397,7 +1397,7 @@ export class ToneEngine {
    */
   public async ensureWASMSynthsReady(configs: InstrumentConfig[], usage?: ReadonlyMap<number, ReadonlySet<number>>): Promise<void> {
     const wasmConfigs = configs.filter((c) => 
-      ['TB303', 'Buzz3o3', 'V2', 'V2Speech', 'Sam', 'DECtalk', 'PinkTrombone', 'Synare', 'DubSiren', 'SpaceLaser', 'Furnace', 'HivelySynth', 'UADESynth', 'UADEEditableSynth', 'SymphonieSynth', 'MusicLineSynth',
+      ['TB303', 'Buzz3o3', 'V2', 'V2Speech', 'Sam', 'Narrator', 'DECtalk', 'PinkTrombone', 'Synare', 'DubSiren', 'SpaceLaser', 'Furnace', 'HivelySynth', 'UADESynth', 'UADEEditableSynth', 'SymphonieSynth', 'MusicLineSynth',
        'SoundMonSynth', 'SidMonSynth', 'SidMon2Synth', 'DigMugSynth', 'JxsSynth', 'FCSynth', 'FredSynth', 'TFMXSynth',
        'OctaMEDSynth', 'SidMon1Synth', 'HippelCoSoSynth', 'RobHubbardSynth', 'SteveTurnerSynth', 'HippelStSynth', 'MedleySynth', 'DavidWhittakerSynth',
        'SonicArrangerSynth', 'InStereo2Synth', 'InStereo1Synth', 'DeltaMusic1Synth', 'DeltaMusic2Synth',
@@ -2102,7 +2102,7 @@ export class ToneEngine {
     const isWASMSynth = [
       // AudioWorklet WASM synths — use shared instances (one per instrument ID)
       // to avoid exhausting fixed player-handle pools across channels.
-      'TB303', 'Buzz3o3', 'V2', 'V2Speech', 'Sam', 'DECtalk', 'PinkTrombone', 'DubSiren', 'SpaceLaser', 'Synare', 'WAM',
+      'TB303', 'Buzz3o3', 'V2', 'V2Speech', 'Sam', 'Narrator', 'DECtalk', 'PinkTrombone', 'DubSiren', 'SpaceLaser', 'Synare', 'WAM',
       'TR808', 'TR909',
       'SonicArrangerSynth', 'InStereo2Synth', 'InStereo1Synth', 'JamCrackerSynth', 'MaxTraxSynth', 'PreTrackerSynth', 'FuturePlayerSynth',
       'SoundMonSynth', 'SidMonSynth', 'SidMon2Synth', 'SidMon1Synth',
@@ -2705,6 +2705,7 @@ export class ToneEngine {
       case 'V2':
       case 'V2Speech':
       case 'Sam':
+      case 'Narrator':
       case 'DECtalk':
       case 'PinkTrombone':
       case 'Synare':
@@ -2808,8 +2809,13 @@ export class ToneEngine {
         instrument = InstrumentFactory.createInstrument(config);
         break;
 
-      // Direct-routing WASM engines with no per-instrument audio
+      // A SID import instrument with a decoded sound plays it on the Furnace SID (InstrumentFactory).
       case 'C64SID':
+        if (!config.furnace) return null;
+        instrument = InstrumentFactory.createInstrument(config);
+        break;
+
+      // Direct-routing WASM engines with no per-instrument audio
       case 'Sc68Synth':
       case 'SF2Synth':
       case 'Kontakt':
@@ -3698,6 +3704,7 @@ export class ToneEngine {
         config.synthType === 'SpaceLaser' ||
         // MAME chip synths and hardware WASM synths use triggerRelease(time) - no note
         config.synthType === 'Sam' ||
+        config.synthType === 'Narrator' ||
         config.synthType === 'DECtalk' ||
         config.synthType === 'PinkTrombone' ||
         config.synthType === 'V2' ||
@@ -3792,7 +3799,7 @@ export class ToneEngine {
     // These synths are architecturally monophonic and will break with polyphonic note allocation
     const monoSynthTypes = new Set([
       // Speech synthesis (have speech sequencers that conflict with polyphony)
-      'MAMEMEA8000', 'MAMETMS5220', 'MAMESP0250', 'MAMEVotrax', 'Sam', 'DECtalk', 'PinkTrombone', 'V2Speech',
+      'MAMEMEA8000', 'MAMETMS5220', 'MAMESP0250', 'MAMEVotrax', 'Sam', 'Narrator', 'DECtalk', 'PinkTrombone', 'V2Speech',
       // Single-voice generators
       'MAMECM3394', 'MAMETMS36XX', 'MAMESN76477', 'MAMEUPD931', 'MAMEUPD933',
       // Monophonic synths

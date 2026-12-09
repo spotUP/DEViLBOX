@@ -3748,7 +3748,9 @@ export class TrackerReplayer {
     // The ring holds HEARD times (audioLatency.ts): the scheduled time plus the output latency, as the
     // engine-driven path queues through PlaybackCoordinator.dispatchEnginePosition.
     if (this.currentTick === 0) {
-      this.queueDisplayState(safeTime + outputLatencySec(this.coordinator.context.audioContext), this.pattPos, patternNum, this.songPos, 0, tickInterval * this.speed);
+      // A whole-song SID plays through a script-processor buffer: its rows are heard one buffer later.
+      const renderLatency = this.c64SidEngine?.getRenderLatencySec() ?? 0;
+      this.queueDisplayState(safeTime + renderLatency + outputLatencySec(this.coordinator.context.audioContext), this.pattPos, patternNum, this.songPos, 0, tickInterval * this.speed);
     }
 
     // Note processing: when no WASM engine is active (_suppressNotes = false),

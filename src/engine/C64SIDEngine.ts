@@ -245,6 +245,14 @@ export class C64SIDEngine {
     }
   }
 
+  /** Seconds from render to output: a script-processor backend plays each chunk one buffer after it renders it. */
+  getRenderLatencySec(): number {
+    const ctx = this.audioContext;
+    const engine = this.engine;
+    if (!ctx || !(engine instanceof ScriptNodePlayerEngine || engine instanceof JSSIDEngine)) return 0;
+    return engine.getBufferFrames() / ctx.sampleRate;
+  }
+
   /** The voices' output over the chunk just rendered, to the channel meters and scopes. */
   private tapVoices(): void {
     const ctx = this.audioContext;
