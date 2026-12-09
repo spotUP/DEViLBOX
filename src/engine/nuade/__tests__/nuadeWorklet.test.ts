@@ -177,6 +177,28 @@ describe('NE-2 Nuade.worklet.js', () => {
     await rig.send({ type: 'stop' });
   }, 60000);
 
+  it('a loop shorter than its render-from-start time wraps on time on every pass (the loop start state is put back)', async () => {
+    // 0.5 s at 10 min: re-rendering 600 s from the song start takes 300 quanta at the 2 ms deadline pace, longer than
+    // the 187 quanta of one pass. Only the state saved at the loop start makes the second and third wraps on time.
+    const startFrame = 600 * 48000, endFrame = startFrame + 24000;
+    await load(rig);
+    await rig.send({ type: 'seek', frame: startFrame - 3 * 48000 }); // time for the first pass's copy to arrive
+    await rig.send({ type: 'setLoopFrames', loop: { startFrame, endFrame } });
+    await rig.send({ type: 'play' });
+    rig.posted.length = 0;
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(0); // the nominal render rate, whatever this machine does
+    try { run(rig, 1125 + 4 * 188); } finally { clock.mockRestore(); }
+    const pos = rig.posted.filter((m) => m.type === 'position') as (WorkletMsg & { frame: number })[];
+    const wraps = pos.flatMap((p, i) => (i > 0 && p.frame < pos[i - 1]!.frame ? [i] : []));
+    expect(wraps.length).toBeGreaterThanOrEqual(3);
+    for (const w of wraps) {
+      expect(pos[w - 1]!.frame).toBeLessThanOrEqual(endFrame);
+      expect(pos[w]!.frame).toBeGreaterThanOrEqual(startFrame);
+    }
+    await rig.send({ type: 'setLoopFrames', loop: null });
+    await rig.send({ type: 'stop' });
+  }, 120000);
+
   describe('row clip (the row preview plays through the same output code)', () => {
     /** Two voices: voice 0 a constant 0.25 on both sides of the mix, voice 1 a constant 0.5; `fadeFrames` 0 keeps it exact. */
     const clip = (frames: number) => ({

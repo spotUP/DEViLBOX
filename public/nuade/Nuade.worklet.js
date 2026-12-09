@@ -352,7 +352,7 @@ class NuadeProcessor extends AudioWorkletProcessor {
       const ptr = this.writeBytes(this.moduleBytes, false);
       const name = this.cstr(this.fileName || 'song');
       const id = this.cstr(m.UTF8ToString(m._nw_player_id()));
-      const r = m._nw_next_open(ptr, this.moduleBytes.length, name, id, this.subsong);
+      const r = m._nw_loop_open(ptr, this.moduleBytes.length, name, id, this.subsong);
       m._free(ptr); m._free(name); m._free(id);
       if (r !== 0) { this.loop = null; this.port.postMessage({ type: 'error', message: 'loop copy open failed (' + r + ')' }); return; }
       L.opened = true;
@@ -372,18 +372,20 @@ class NuadeProcessor extends AudioWorkletProcessor {
     const ms = now() - t, done = Math.abs(at - before);
     L.ms = (L.ms || 0) + ms; L.frames = (L.frames || 0) + done;
     if (L.ms >= 5 && L.frames > 0) { this.catchUpMsPerFrame = L.ms / L.frames; L.ms = L.frames = 0; }
-    if (at === L.startFrame) L.ready = true;
+    // Saved at the loop start, every later pass puts this state back in place (no render from the song start).
+    if (at === L.startFrame) { m._nw_loop_save(); L.ready = true; }
     else if (at <= before) { m._nw_next_close(); this.loop = null; } // the song ends before the loop start
   }
 
-  /** The loop copy becomes the playing song (at startFrame); a fresh copy is prepared for the next pass. */
+  /** The playing song jumps to startFrame: the loop copy is committed, or its state saved at the loop start is put
+   *  back. Without a saved state a fresh copy is prepared for the next pass. */
   commitLoop() {
     const m = this.module;
-    m._nw_next_commit();
+    const r = m._nw_loop_wrap();
     this.voices = Math.min(m._nw_voice_count(), MAX_VOICES);
     this.appliedMask = -1;
     this.songEndSent = false;
-    this.loop.opened = this.loop.ready = false;
+    if (r !== 2) this.loop.opened = this.loop.ready = false;
   }
 
   writeCell(data) {

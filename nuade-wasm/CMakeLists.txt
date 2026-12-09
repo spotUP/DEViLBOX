@@ -13,7 +13,9 @@ set(NUADE_PLAYERS "all" CACHE STRING "" FORCE)
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../third-party/nuade nuade EXCLUDE_FROM_ALL)
 
 set(NUADE_OUT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../public/nuade" CACHE PATH "Where Nuade.js and Nuade.wasm are written")
-add_executable(Nuade src/nuade_wasm.c)
+add_executable(Nuade src/nuade_wasm.c src/nuade_arena.c)
+# nuade_arena.c builds Emscripten's own dlmalloc as private mspaces
+set_source_files_properties(src/nuade_arena.c PROPERTIES INCLUDE_DIRECTORIES "${EMSCRIPTEN_ROOT_PATH}/system/lib")
 target_link_libraries(Nuade PRIVATE nuade)
 set_target_properties(Nuade PROPERTIES
     SUFFIX ".js"
@@ -21,7 +23,7 @@ set_target_properties(Nuade PROPERTIES
 )
 target_compile_options(Nuade PRIVATE -O2 -Wall)
 
-set(EXPORTED_FUNCS "_malloc,_free,_nw_init,_nw_add_file,_nw_clear_files,_nw_open,_nw_close,_nw_last_error,_nw_start,_nw_render,_nw_last_flags,_nw_voice_count,_nw_subsong_count,_nw_default_subsong,_nw_position,_nw_seek,_nw_snapshot,_nw_vu,_nw_pans,_nw_set_repeat,_nw_set_mute_mask,_nw_set_separation,_nw_meta,_nw_instrument_count,_nw_instrument_name,_nw_instrument_index,_nw_player_id,_nw_player_name,_nw_player_count,_nw_player_id_at,_nw_probe,_nw_probe_with,_nw_caps,_nw_state_size,_nw_state_read,_nw_cell_write,_nw_instrument_write,_nw_next_open,_nw_next_start,_nw_next_advance,_nw_next_position,_nw_next_commit,_nw_next_close,_nw_key_open,_nw_key_on,_nw_key_off,_nw_key_render,_nw_key_close,_nw_scr_layout,_nw_bds_layout,_nw_dz_layout,_nw_fg_walk")
+set(EXPORTED_FUNCS "_malloc,_free,_nw_init,_nw_add_file,_nw_clear_files,_nw_open,_nw_close,_nw_last_error,_nw_start,_nw_render,_nw_last_flags,_nw_voice_count,_nw_subsong_count,_nw_default_subsong,_nw_position,_nw_seek,_nw_snapshot,_nw_vu,_nw_pans,_nw_set_repeat,_nw_set_mute_mask,_nw_set_separation,_nw_meta,_nw_instrument_count,_nw_instrument_name,_nw_instrument_index,_nw_player_id,_nw_player_name,_nw_player_count,_nw_player_id_at,_nw_probe,_nw_probe_with,_nw_caps,_nw_state_size,_nw_state_read,_nw_cell_write,_nw_instrument_write,_nw_next_open,_nw_next_start,_nw_next_advance,_nw_next_position,_nw_next_commit,_nw_next_close,_nw_loop_open,_nw_loop_save,_nw_loop_wrap,_nw_key_open,_nw_key_on,_nw_key_off,_nw_key_render,_nw_key_close,_nw_scr_layout,_nw_bds_layout,_nw_dz_layout,_nw_fg_walk")
 
 target_link_options(Nuade PRIVATE
     "SHELL:-s MODULARIZE=1"
