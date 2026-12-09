@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { HUE_BASE, badgeOn, contrastRatio, hueContrastTarget, themeHue, themeHues, type HueName } from '@/components/ui/controlColor';
+import { HUE_BASE, hueContrast, hueContrastTarget, themeHue, themeHueWashes, themeHues, type HueName } from '@/components/ui/controlColor';
 import { hardcoreThemes, modernTheme } from '../useThemeStore';
 import { formatThemeRegistry, resolveTheme } from '../formatTheme';
 
@@ -7,7 +7,8 @@ import { formatThemeRegistry, resolveTheme } from '../formatTheme';
  * Chips and badges follow the theme (owner 2026-12-09: "many of our themes
  * have color issues with the colorful chips and badges they clash with the
  * theme colors"). Held for every app theme and every format editor theme:
- * a badge label in each decorative hue passes WCAG AA on each panel surface.
+ * a label in each decorative hue passes WCAG AA bare on each panel surface
+ * and on its badge wash, and the hues stay apart.
  */
 const themes = [
   modernTheme,
@@ -25,17 +26,19 @@ describe('themeHues', () => {
     const limited: string[] = [];
     let worst = Infinity;
     for (const theme of themes) {
-      const { bg, bgSecondary, bgTertiary } = theme.colors;
       const hues = themeHues(theme.colors);
-      // AA, or on a mid-tone theme where no colour reaches AA on its own wash, 85% of what white/black reach.
+      const washes = themeHueWashes(theme.colors);
+      // AA, or on a mid-tone theme where no colour reaches AA, 85% of what white/black reach.
       const target = hueContrastTarget(theme.colors);
       if (target < 4.5) limited.push(`${theme.id}=${target.toFixed(1)}`);
-      for (const name of names) for (const surface of [bg, bgSecondary, bgTertiary]) {
-        const badge = badgeOn(hues[name], surface);
-        const ratio = contrastRatio(badge.text, badge.bg);
+      for (const name of names) {
+        // Bare on every panel surface and on its badge wash there.
+        const ratio = hueContrast(hues[name], theme.colors, washes[name]);
         if (target >= 4.5) worst = Math.min(worst, ratio);
-        if (ratio < target) failures.push(`${theme.id} ${name} on ${surface}: ${ratio.toFixed(2)} < ${target.toFixed(2)}`);
+        if (ratio < target) failures.push(`${theme.id} ${name}: ${ratio.toFixed(2)} < ${target.toFixed(2)}`);
       }
+      // A theme may force every label to one pole; the washes still tell the hues apart.
+      if (new Set(Object.values(washes)).size < names.length) failures.push(`${theme.id}: washes collapse`);
     }
     expect(failures).toEqual([]);
     expect(worst).toBeGreaterThanOrEqual(4.5);

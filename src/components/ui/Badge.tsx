@@ -18,7 +18,8 @@ export const Badge: React.FC<BadgeProps> = ({ color = 'var(--color-accent)', cla
     className={`inline-flex items-center px-1 py-0.5 rounded border text-[9px] font-mono leading-none whitespace-nowrap ${className}`}
     style={{
       color,
-      backgroundColor: `color-mix(in srgb, ${color} ${pct(BADGE_ALPHA.bg)}, transparent)`,
+      // A themed hue is washed with its wash variant (themeHueWashes); any other colour with itself.
+      backgroundColor: `color-mix(in srgb, ${color.replace(/^var\((--hue-[a-z]+)\)$/, 'var($1-wash)')} ${pct(BADGE_ALPHA.bg)}, transparent)`,
       borderColor: `color-mix(in srgb, ${color} ${pct(BADGE_ALPHA.border)}, transparent)`,
       ...style,
     }}

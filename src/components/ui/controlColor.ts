@@ -282,51 +282,98 @@ export function contrastRatio(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** What a badge in `hue` looks like on `surface`: its label colour and the washed background under it. */
-export function badgeOn(hue: string, surface: string): { text: string; bg: string } {
-  return { text: hue, bg: toHex(mixRgb(channels(surface), channels(hue), BADGE_ALPHA.bg)) };
+/**
+ * What a badge in `hue` looks like on `surface`: its label colour and the
+ * washed background under it. `under` is the colour the wash is made of, the
+ * hue itself unless the theme washes with something else (`themeHueWashes`).
+ */
+export function badgeOn(hue: string, surface: string, under: string = hue): { text: string; bg: string } {
+  return { text: hue, bg: toHex(mixRgb(channels(surface), channels(under), BADGE_ALPHA.bg)) };
+}
+
+type HueTheme = { bg: string; bgSecondary: string; bgTertiary: string; text: string };
+const WHITE: Rgb = [255, 255, 255];
+const BLACK: Rgb = [0, 0, 0];
+/** Below this own-wash reach a theme's panels count as mid-tone. */
+const MID_TONE_REACH = 6;
+/** How much of the hue a mid-tone theme's wash keeps. */
+const MID_TONE_KEEP = 0.5;
+
+/** The lowest contrast a label in `hex` has on the theme: bare on each panel surface and on its badge wash there. */
+export function hueContrast(hex: string, theme: HueTheme, under: string = hex): number {
+  return Math.min(...[theme.bg, theme.bgSecondary, theme.bgTertiary].map((s) => {
+    const b = badgeOn(hex, s, under);
+    return Math.min(contrastRatio(hex, s), contrastRatio(b.text, b.bg));
+  }));
 }
 
 /**
- * The named hues as one theme shows them: each pulled toward the theme's text
- * colour, then moved toward white or black (the theme text's side first) until its
- * badge label passes AA on every panel surface, or as close as the theme allows.
+ * The pole a mid-tone theme's washes lean to, null on a dark or light theme.
+ *
+ * A wash of the label's own colour pulls a mid-tone panel toward the label and
+ * eats the contrast (measured 2026-12-09: MOD 3.11, HivelyTracker 3.19, C64
+ * 2.95, and on MED every hue went to pure black to hold 4.5). So there the
+ * wash leans to the far side from the label, whichever side reads best.
  */
-export function themeHues(theme: { bg: string; bgSecondary: string; bgTertiary: string; text: string }): Record<HueName, string> {
-  const surfaces = [theme.bg, theme.bgSecondary, theme.bgTertiary];
+function washPole(theme: HueTheme): Rgb | null {
+  if (Math.max(hueContrast('#ffffff', theme), hueContrast('#000000', theme)) >= MID_TONE_REACH) return null;
+  // The palest wash a white label can get, the darkest a black one can: the worst case of each side.
+  const grey = toHex(mixRgb(BLACK, WHITE, MID_TONE_KEEP));
+  return hueContrast('#ffffff', theme, grey) >= hueContrast('#000000', theme, grey) ? BLACK : WHITE;
+}
+
+/** One theme's rendering of every hue: the label colours and what each badge is washed with. */
+function deriveHues(theme: HueTheme): { labels: Record<HueName, string>; washes: Record<HueName, string>; target: number } {
   const text = channels(theme.text);
-  const light: Rgb = [255, 255, 255];
-  const dark: Rgb = [0, 0, 0];
-  // The side the theme's own text is on first; a mid-tone panel may only leave room on the other.
-  const poles = luminance(text) >= luminance(channels(theme.bg)) ? [light, dark] : [dark, light];
-  const worst = (hex: string) => Math.min(...surfaces.map((s) => { const b = badgeOn(hex, s); return contrastRatio(b.text, b.bg); }));
-  const target = hueContrastTarget(theme);
-  const out = {} as Record<HueName, string>;
+  const pole = washPole(theme);
+  // A mid-tone theme has one readable side, opposite its wash. Elsewhere the theme text's side first.
+  const poles = pole ? [pole === BLACK ? WHITE : BLACK]
+    : luminance(text) >= luminance(channels(theme.bg)) ? [WHITE, BLACK] : [BLACK, WHITE];
+  const underOf = (tinted: Rgb, label: string) => (pole ? toHex(mixRgb(pole, tinted, MID_TONE_KEEP)) : label);
+  const grey = toHex(mixRgb(BLACK, WHITE, MID_TONE_KEEP));
+  const reach = Math.max(...poles.map((p) => hueContrast(toHex(p), theme, pole ? grey : toHex(p))));
+  // AA, or where not even white or black reaches it, 85% of what the theme can give, so the hues keep some colour.
+  const target = reach >= AA ? AA : reach * 0.85;
+  const labels = {} as Record<HueName, string>;
+  const washes = {} as Record<HueName, string>;
   for (const name of Object.keys(HUE_BASE) as HueName[]) {
     const tinted = mixRgb(channels(HUE_BASE[name]), text, HUE_THEME_MIX);
+    const worst = (hex: string) => hueContrast(hex, theme, underOf(tinted, hex));
     let best = toHex(tinted);
-    search: for (const pole of poles) {
+    search: for (const p of poles) {
       for (let step = 0; step <= 20; step++) {
-        const hex = toHex(mixRgb(tinted, pole, step / 20));
+        const hex = toHex(mixRgb(tinted, p, step / 20));
         if (worst(hex) > worst(best)) best = hex;
         if (worst(best) >= target) break search;
       }
     }
-    out[name] = best;
+    labels[name] = best;
+    washes[name] = underOf(tinted, best);
   }
-  return out;
+  return { labels, washes, target };
 }
 
 /**
- * The badge contrast a theme's hues are held to: AA, except on a theme with
- * mid-tone panels where not even white or black reaches it. There the hues
- * stop at 85% of what the theme can give, so they keep some colour instead of
- * all collapsing to white.
+ * The named hues as one theme shows them: each pulled toward the theme's text
+ * colour, then moved toward white or black until its label passes AA bare on
+ * every panel surface and on its badge wash, or as close as the theme allows.
  */
-export function hueContrastTarget(theme: { bg: string; bgSecondary: string; bgTertiary: string }): number {
-  const reach = Math.max(...['#ffffff', '#000000'].map((pole) =>
-    Math.min(...[theme.bg, theme.bgSecondary, theme.bgTertiary].map((s) => { const b = badgeOn(pole, s); return contrastRatio(b.text, b.bg); }))));
-  return reach >= AA ? AA : reach * 0.85;
+export function themeHues(theme: HueTheme): Record<HueName, string> {
+  return deriveHues(theme).labels;
+}
+
+/**
+ * What each hue's badge is washed with (`--hue-<name>-wash`, and every
+ * `bg-<hue>-NNN` class): the label colour itself, or on a mid-tone theme the
+ * hue leaning away from the label, so the chip keeps its colour and the label its contrast.
+ */
+export function themeHueWashes(theme: HueTheme): Record<HueName, string> {
+  return deriveHues(theme).washes;
+}
+
+/** The contrast a theme's hues are held to: AA, or less where the theme's own panels cannot give it. */
+export function hueContrastTarget(theme: HueTheme): number {
+  return deriveHues(theme).target;
 }
 
 /** Hue angle (0..360) and HSV saturation (0..1) of a colour. */

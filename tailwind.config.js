@@ -10,7 +10,12 @@ const tone = (name) => `color-mix(in srgb, var(${name}) calc(<alpha-value> * 100
 // writes (themeHues in src/components/ui/controlColor.ts), so text-blue-400 on
 // a category icon or chip is that theme's blue. Other shades keep stock values.
 const HUES = ['red', 'orange', 'amber', 'yellow', 'lime', 'green', 'emerald', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'violet', 'purple', 'fuchsia', 'pink', 'rose'];
-const themedHues = Object.fromEntries(HUES.map((h) => [h, Object.fromEntries([300, 400, 500, 600].map((s) => [s, tone(`--hue-${h}`)]))]));
+const hueShades = (suffix) => Object.fromEntries(HUES.map((h) => [h, Object.fromEntries([300, 400, 500, 600].map((s) => [s, tone(`--hue-${h}${suffix}`)]))]));
+const themedHues = hueShades('');
+// Backgrounds take the wash variant: the same colour on a dark or light theme,
+// and on a mid-tone theme the hue leaning away from the label (themeHueWashes),
+// so a bg-blue-500/20 chip does not eat its own label's contrast.
+const themedHueWashes = hueShades('-wash');
 
 /** @type {import('tailwindcss').Config} */
 export default {
@@ -67,6 +72,7 @@ export default {
       gridTemplateColumns: {
         '16': 'repeat(16, minmax(0, 1fr))',
       },
+      backgroundColor: themedHueWashes,
       colors: {
         // Theme-aware colors using CSS variables
         dark: {

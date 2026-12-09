@@ -10,7 +10,7 @@ import {
 } from '@/lib/persistence/migrations/themeHardcoreV1';
 import { THEME_STORE_VERSION, migrateThemeStore } from '@/lib/persistence/migrations/themeFormatThemesV2';
 import { useUIStore } from './useUIStore';
-import { themeHues } from '@/components/ui/controlColor';
+import { themeHues, themeHueWashes } from '@/components/ui/controlColor';
 import type { MainView } from './uiViews';
 import { OPTIONAL_COLOR_VARS, pt23LookRegistry, resolveTheme, type FormatThemeLayers, type FormatThemeSelection } from './formatTheme';
 
@@ -422,6 +422,7 @@ const applyTheme = (userTheme: Theme, selection: ThemeSelection = useThemeStore.
   root.style.setProperty('--color-warning', colors.warning);
   // Decorative hues (chips, badges, category icons) as this theme shows them.
   for (const [name, value] of Object.entries(themeHues(colors))) root.style.setProperty(`--hue-${name}`, value);
+  for (const [name, value] of Object.entries(themeHueWashes(colors))) root.style.setProperty(`--hue-${name}-wash`, value);
   root.style.setProperty('--color-tracker-row-even', colors.trackerRowEven);
   root.style.setProperty('--color-tracker-row-odd', colors.trackerRowOdd);
   root.style.setProperty('--color-tracker-row-highlight', colors.trackerRowHighlight);
