@@ -13,6 +13,7 @@ import { useSongLoadStore } from '@stores/useSongLoadStore';
 import { useMixerStore } from '@stores/useMixerStore';
 import { useVoicePreviewStore } from '@stores/useVoicePreviewStore';
 import { useWasmPositionStore } from '@stores/useWasmPositionStore';
+import { useFormatStore } from '@stores/useFormatStore';
 import { channelLayout, notifyChannelLayout, fitAndStretchChannelWidths, channelAreaWidth, CHANNEL_PAD, ADD_CHANNEL_BUTTON_PX, subscribeChannelLayout, publishSharedScrollLeft, publishChannelLayout, type ChannelLayout } from './channelLayout';
 import { resolveWasmPattern } from './wasmPatternHold';
 import { computeChannelFollowScroll, createChannelFollowGate } from '@/lib/tracker/followScroll';
@@ -2950,6 +2951,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           smoothOffset, // Send the accurately computed offset
           patternIndex: activePatternIdx,
           isPlaying:    effectiveIsPlaying,
+          channelRows:  wasmPos.active && wasmPos.channelRows.length > 0 && useFormatStore.getState().tfmxNative ? wasmPos.channelRows : undefined,
           bpm:          transportState.bpm,
           speed:        transportState.speed,
           smoothScrolling: getEffectiveSmoothScrolling(),

@@ -66,3 +66,42 @@ describe('TFMX grid: a note sits in the column of the voice it plays on (mdat.tu
     expect(song.patterns[1].channels[3].rows.some((r) => r.note > 0)).toBe(true);
   }, 60_000);
 });
+
+/**
+ * Owner report 2026-12-09: "tfmx pattern scroll is very jumpy". The shared playhead followed the first
+ * playing track only, so when that track looped the whole grid jumped back. Each column now scrolls on
+ * its own decoder time (gridChannelRuns + tfmxChannelRowsAt): a column only moves to rows holding a
+ * command in that column, and a loop rewinds that column alone.
+ */
+describe('TFMX per-column playhead (mdat.turrican_bonus)', () => {
+  it('tfmxChannelRowsAt takes the last run at or before the tick and rewinds on a loop', async () => {
+    const { tfmxChannelRowsAt } = await import('@/engine/tfmx/tfmxPlayPosition');
+    const runs = [[0, 0, 4, 2, 8, 0, 12, 2], [], [2, 5]];
+    expect(tfmxChannelRowsAt(runs, 0)).toEqual([0, -1, -1]);
+    expect(tfmxChannelRowsAt(runs, 5)).toEqual([2, -1, 5]);
+    expect(tfmxChannelRowsAt(runs, 9)).toEqual([0, -1, 5]); // loop pass: column 0 back on row 0, column 2 stays
+  });
+
+  it('every column run lands on a command of that column, in tick order', async () => {
+    const mdatBytes = readFileSync(resolve(DIR, 'mdat.turrican_bonus'));
+    const smplBytes = readFileSync(resolve(DIR, 'smpl.turrican_bonus'));
+    const companions = new Map<string, ArrayBuffer>([['smpl.turrican_bonus', smplBytes.buffer.slice(smplBytes.byteOffset, smplBytes.byteOffset + smplBytes.byteLength) as ArrayBuffer]]);
+    const song = await parseModuleToSong(new File([mdatBytes], 'mdat.turrican_bonus'), undefined, undefined, undefined, companions);
+    const native = song.tfmxNative!;
+    expect(native.gridChannelRuns?.length).toBe(native.gridSteps.length);
+    expect(native.gridJiffiesPerTick?.length).toBe(native.gridSteps.length);
+    let rewinds = 0;
+    native.gridChannelRuns!.forEach((cols, gridPattern) => {
+      const offsetMap = song.uadePatternLayout!.getCellFileOffset!;
+      cols.forEach((runs, ch) => {
+        for (let i = 0; i + 1 < runs.length; i += 2) {
+          if (i >= 2) expect(runs[i]).toBeGreaterThanOrEqual(runs[i - 2]);
+          if (i >= 2 && runs[i + 1] < runs[i - 1]) rewinds++;
+          expect(offsetMap(gridPattern, runs[i + 1], ch)).toBeGreaterThanOrEqual(0);
+        }
+      });
+    });
+    // Turrican's patterns loop (F1), so some column goes back to an earlier row on its own.
+    expect(rewinds).toBeGreaterThan(0);
+  }, 60_000);
+});

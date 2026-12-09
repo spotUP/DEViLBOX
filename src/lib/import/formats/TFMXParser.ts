@@ -209,16 +209,19 @@ export function tfmxCommandTicks(buf: Uint8Array, offset: number): number {
  * note+wait or F3 wait holds the track, F1 loops (count bb, 0 = forever), F2/F8 goto, F9 returns, F0 ends
  * the step, F4/FE stop the track; at most 16 commands per tick (RECURSE_LIMIT). Returns the tick its F0 ends
  * the step on (-1: never) and the first tick each command offset runs, so time after a loop is decoder time.
+ * runs lists every command read as [offset, tick] pairs in read order, loop passes included.
  */
-export function tfmxTrackTiming(buf: Uint8Array, patternPointers: number[], start: number, maxTicks = 4096): { endTick: number; firstTick: Map<number, number> } {
+export function tfmxTrackTiming(buf: Uint8Array, patternPointers: number[], start: number, maxTicks = 4096): { endTick: number; firstTick: Map<number, number>; runs: number[] } {
   const firstTick = new Map<number, number>();
+  const runs: number[] = [];
   let offset = start, step = 0, wait = 0, loops = -1, savedOffset = start, savedStep = 0;
   for (let tick = 0; tick < maxTicks; tick++) {
     if (wait > 0) { wait--; continue; }
     for (let evals = 0; evals < 16; evals++) {
       const p = offset + step * 4;
-      if (p < 0 || p + 4 > buf.length) return { endTick: -1, firstTick };
+      if (p < 0 || p + 4 > buf.length) return { endTick: -1, firstTick, runs };
       if (!firstTick.has(p)) firstTick.set(p, tick);
+      runs.push(p, tick);
       const [aa, bb, cd, ee] = [buf[p], buf[p + 1], buf[p + 2], buf[p + 3]];
       if (aa < 0xF0) {
         step++;
@@ -226,8 +229,8 @@ export function tfmxTrackTiming(buf: Uint8Array, patternPointers: number[], star
         continue;
       }
       const c = aa & 0x0F;
-      if (c === 0) return { endTick: tick, firstTick };
-      if (c === 4 || c === 14) return { endTick: -1, firstTick };
+      if (c === 0) return { endTick: tick, firstTick, runs };
+      if (c === 4 || c === 14) return { endTick: -1, firstTick, runs };
       if (c === 3) { wait = bb; step++; break; }
       if (c === 1) {
         if (loops === 0) { loops = -1; step++; continue; }
@@ -245,7 +248,7 @@ export function tfmxTrackTiming(buf: Uint8Array, patternPointers: number[], star
       step++;
     }
   }
-  return { endTick: -1, firstTick };
+  return { endTick: -1, firstTick, runs };
 }
 
 /**
@@ -619,6 +622,8 @@ export function parseTFMXFile(
   const gridSteps: number[] = [];
   // gridRowTicks[trackerPatIdx][row] = the pattern tick (from the step's start) that row plays at
   const gridRowTicks: number[][] = [];
+  // gridChannelRuns[trackerPatIdx][ch] = flat [decoderTick, row, ...] sorted by tick (tfmxChannelRowsAt)
+  const gridChannelRuns: number[][][] = [];
   // rowDecoderTicks[trackerPatIdx][row] = decoder tick the row plays at; stepTicks = ticks the step lasts
   const rowDecoderTicks: number[][] = [];
   const stepTicks: number[] = [];
@@ -749,6 +754,20 @@ export function parseTFMXFile(
     }));
     stepTicks.push(stepLen);
 
+    // Per-column playhead: every time a track reads a command (loop passes too), that command's column
+    // moves to its row, so each voice scrolls on its own time instead of following voice 0.
+    const rowOf = new Map<number, [number, number]>();
+    offsetMap.forEach((offs, ch) => offs.forEach((o, row) => { if (o >= 0 && !rowOf.has(o)) rowOf.set(o, [ch, row]); }));
+    const colRuns: [number, number][][] = Array.from({ length: NUM_CHANNELS }, () => []);
+    for (const t of timings) {
+      if (!t) continue;
+      for (let i = 0; i < t.runs.length; i += 2) {
+        const at = rowOf.get(t.runs[i]);
+        if (at && t.runs[i + 1] < stepLen) colRuns[at[0]].push([t.runs[i + 1], at[1]]);
+      }
+    }
+    gridChannelRuns.push(colRuns.map((r) => r.sort((a, b) => a[0] - b[0]).flat()));
+
     channelOffsetMaps.push(offsetMap);
     gridSteps.push(stepIdx);
     stepJiffiesPerTick.push(((walkSpeed + 1) * 50) / walkRateHz);
@@ -789,6 +808,7 @@ export function parseTFMXFile(
     gridSteps.push(-1);
     stepJiffiesPerTick.push(1);
     gridRowTicks.push([0]);
+    gridChannelRuns.push([]);
     rowDecoderTicks.push([0]);
     stepTicks.push(1);
     trackerPatterns.push({
@@ -1001,6 +1021,8 @@ export function parseTFMXFile(
     trackstepOffset: trackstepOff,
     gridSteps,
     gridRowTicks,
+    gridChannelRuns,
+    gridJiffiesPerTick: stepJiffiesPerTick,
   };
 
   return {

@@ -457,7 +457,7 @@ export class TrackerGLRenderer {
       playback, theme, ui, layout, dragOver, preview,
     } = opts;
 
-    const { isPlaying, row: playRow, smoothOffset, patternIndex: playPatternIdx } = playback;
+    const { isPlaying, row: playRow, smoothOffset, patternIndex: playPatternIdx, channelRows: playChannelRows } = playback;
     const activePatternIdx = isPlaying ? playPatternIdx : currentPatternIndex;
     const pattern = patterns[activePatternIdx];
 
@@ -847,7 +847,9 @@ export class TrackerGLRenderer {
 
         const chData = sourcePattern.channels[ch];
         if (!chData) continue;
-        const cell = chData.rows[rowIndex];
+        // A channel with its own play row (TFMX voices) shows its own rows at the center line.
+        const chPlayRow = isPlaying && sourcePattern === pattern ? playChannelRows?.[ch] ?? -1 : -1;
+        const cell = chData.rows[chPlayRow >= 0 ? rowIndex + chPlayRow - playRow : rowIndex];
         if (!cell) continue;
 
         // Combined alpha: ghost dimming × mute/solo dimming

@@ -240,4 +240,9 @@ export interface TFMXNativeData {
   /** Rows are pattern ticks: gridRowTicks[gridPattern][row] is the tick (from the step's
    *  start) that row plays at. Commands on the same tick share a tick's rows on every voice. */
   gridRowTicks: number[][];
+  /** gridChannelRuns[gridPattern][column] = flat [decoderTick, row, ...] pairs sorted by tick: the row
+   *  each column reaches at each decoder tick from the step's start, loop passes included. */
+  gridChannelRuns?: number[][][];
+  /** Jiffies (1/50 s) one pattern tick lasts, by grid pattern. */
+  gridJiffiesPerTick?: number[];
 }

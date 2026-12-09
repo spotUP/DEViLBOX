@@ -821,7 +821,9 @@ export async function startNativeEngines(
         // cell at that offset. Layout and step list are read live: a matrix edit re-projects them.
         if (desc.key === 'TFMXModule') {
           const tfmx = instance as unknown as import('@/engine/tfmx/TFMXEngine').TFMXEngine;
-          const { tfmxGridPositionAt } = await import('@/engine/tfmx/tfmxPlayPosition');
+          const { tfmxGridPositionAt, tfmxChannelRowsAt } = await import('@/engine/tfmx/tfmxPlayPosition');
+          // shortcut: the step start is the first report of a new step (reports come every 1024 samples, about 1 jiffy late); per-voice decoder positions from the WASM would remove the lag
+          let stepStart = { step: -1, ms: 0 };
           const { useFormatStore } = await import('@stores/useFormatStore');
           const { useTrackerStore } = await import('@stores/useTrackerStore');
           trackSubscription(tfmx.onPositionUpdate((u) => {
@@ -830,7 +832,13 @@ export async function startNativeEngines(
             if (!layout || !tfmxNative) return;
             const patterns = useTrackerStore.getState().patterns;
             const at = tfmxGridPositionAt(layout, tfmxNative.gridSteps, tfmxNative.gridRowTicks, (p) => patterns[p]?.length ?? 0, u.step, u.patternOffset, u.wait ?? -1);
-            if (at) reportEnginePosition(desc.key, at.row, at.pattern);
+            if (!at) return;
+            const ms = u.elapsedMs ?? 0;
+            if (u.step !== stepStart.step) stepStart = { step: u.step, ms };
+            const runs = tfmxNative.gridChannelRuns?.[at.pattern];
+            const jiffiesPerTick = tfmxNative.gridJiffiesPerTick?.[at.pattern];
+            const channelRows = runs && jiffiesPerTick ? tfmxChannelRowsAt(runs, Math.floor((ms - stepStart.ms) / 20 / jiffiesPerTick)) : undefined;
+            reportEnginePosition(desc.key, at.row, at.pattern, channelRows);
           }));
         }
 

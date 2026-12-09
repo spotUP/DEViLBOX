@@ -53,3 +53,15 @@ export function tfmxGridPositionAt(
   }
   return null;
 }
+
+/**
+ * The row each column plays at decoder tick `tick` of a step: the last run at or before that tick
+ * (TFMXNativeData.gridChannelRuns). A column with no run yet gives -1 (it follows the shared playhead).
+ */
+export function tfmxChannelRowsAt(runs: readonly (readonly number[])[], tick: number): number[] {
+  return runs.map((r) => {
+    let row = -1;
+    for (let i = 0; i + 1 < r.length && r[i] <= tick; i += 2) row = r[i + 1];
+    return row;
+  });
+}

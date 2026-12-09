@@ -71,7 +71,7 @@ let ui: UIStateSnapshot = {
   bookmarks: [],
 };
 let layout: ChannelLayoutSnapshot = { offsets: [], widths: [], totalWidth: 0 };
-let playback = { row: 0, smoothOffset: 0, patternIndex: 0, isPlaying: false };
+let playback: { row: number; smoothOffset: number; patternIndex: number; isPlaying: boolean; channelRows?: number[] } = { row: 0, smoothOffset: 0, patternIndex: 0, isPlaying: false };
 let dragOver: { channelIndex: number; rowIndex: number } | null = null;
 let preview: PatternPreviewSnapshot | null = null;
 const tween = new LayoutTween({ rowHeight: ui.rowHeight, layout });
@@ -83,7 +83,7 @@ let lastPicture: TrackerRenderInput | null = null;
 /** A canvas size or scale change that waits for the fade-out to end (it would distort the old picture). */
 let pendingResize = false;
 // Reusable playback object for render calls (avoids per-frame allocation)
-const workerPlayback = { row: 0, smoothOffset: 0, patternIndex: 0, isPlaying: false };
+const workerPlayback: { row: number; smoothOffset: number; patternIndex: number; isPlaying: boolean; channelRows?: number[] } = { row: 0, smoothOffset: 0, patternIndex: 0, isPlaying: false };
 
 // ─── Boot heartbeat ─────────────────────────────────────────────────────────
 // Posted the instant the worker module finishes loading (all imports — including
@@ -180,6 +180,7 @@ self.onmessage = (e: MessageEvent<TrackerWorkerMsg>) => {
         smoothOffset: msg.smoothOffset,
         patternIndex: msg.patternIndex,
         isPlaying: msg.isPlaying,
+        channelRows: msg.channelRows,
       };
       dirty = true;
       break;
@@ -295,6 +296,7 @@ function renderFrame(): void {
   workerPlayback.smoothOffset = smoothOffset / scale;
   workerPlayback.patternIndex = playback.patternIndex;
   workerPlayback.isPlaying = playback.isPlaying;
+  workerPlayback.channelRows = playback.channelRows;
 
   lastPicture = {
     patterns,

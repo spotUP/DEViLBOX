@@ -572,7 +572,7 @@ async function reprojectTFMXFromBytes(get: () => FormatStore): Promise<void> {
     useFormatStore.setState({
       uadePatternLayout: song.uadePatternLayout ?? null,
       tfmxTimingTable: song.tfmxTimingTable ?? null,
-      ...(native && song.tfmxNative ? { tfmxNative: { ...native, gridSteps: song.tfmxNative.gridSteps, gridRowTicks: song.tfmxNative.gridRowTicks } } : {}),
+      ...(native && song.tfmxNative ? { tfmxNative: { ...native, gridSteps: song.tfmxNative.gridSteps, gridRowTicks: song.tfmxNative.gridRowTicks, gridChannelRuns: song.tfmxNative.gridChannelRuns, gridJiffiesPerTick: song.tfmxNative.gridJiffiesPerTick } } : {}),
     } as Partial<FormatStore>);
     const update: { patterns: typeof song.patterns; patternOrder?: number[] } = { patterns: song.patterns };
     if (song.songPositions.length !== tracker.patternOrder.length) update.patternOrder = [...song.songPositions];

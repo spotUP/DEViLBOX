@@ -228,6 +228,8 @@ export type TrackerWorkerMsg =
       isPlaying: boolean;
       /** Song order position (0-based). Updates on D00/Bxx even when patternIndex stays the same. */
       songPosition?: number;
+      /** Per-channel play rows (TFMX): each channel's text scrolls on its own row; -1 = follow row. */
+      channelRows?: number[];
     }
   | LayoutMsg
   | { type: 'theme'; theme: ThemeSnapshot }
@@ -446,7 +448,7 @@ export interface TrackerRenderInput {
   scrollX: number;
   cursor: CursorSnapshot;
   selection: SelectionSnapshot | null;
-  playback: { row: number; smoothOffset: number; patternIndex: number; isPlaying: boolean; songPosition?: number };
+  playback: { row: number; smoothOffset: number; patternIndex: number; isPlaying: boolean; songPosition?: number; channelRows?: number[] };
   theme: ThemeSnapshot;
   ui: UIStateSnapshot;
   layout: ChannelLayoutSnapshot;
