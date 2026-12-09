@@ -31,4 +31,18 @@ describe('Sound Factory instrument controls in the tracker knob panel', () => {
     expect(sent.params.effectByte).toBe(before ^ SF_FLAG.vibrato);
     expect(sent.recordOffset).toBe(instrument!.metadata!.soundFactoryInstrument!.recordOffset);
   });
+
+  it('shows the sound editor sample fields and Loop flips effect bit 0 (Soundeditor.S Loop_On/Loop_Off)', async () => {
+    const bytes = new Uint8Array(readFileSync('public/data/songs/soundfactory/goldrunner.psf'));
+    const instrument = (parseSoundFactoryFile(bytes, 'goldrunner.psf')!.instruments as InstrumentConfig[])
+      .find((i) => i.metadata?.soundFactoryInstrument)!;
+    const p = instrument.metadata!.soundFactoryInstrument!.params;
+    const onUpdate = vi.fn();
+    render(<SynthControlsRouter instrument={instrument} onUpdate={onUpdate} />);
+
+    expect(await screen.findByText(`Period for C${p.octave}: ${p.samplingPeriod}`)).toBeTruthy();
+    expect(screen.getByText(`Number of Sampled Periods: ${p.waveCount}`)).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Loop' }));
+    expect(onUpdate.mock.calls[0][0].metadata.soundFactoryInstrument.params.effectByte).toBe((p.effectByte ?? 0) ^ SF_FLAG.oneShot);
+  });
 });

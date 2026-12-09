@@ -21,25 +21,26 @@ interface SoundFactoryControlsProps {
 interface KnobDef { key: SfInstrParamKey; label: string; max: number; min?: number }
 interface Group { flag: SfFlagKey; title: string; knobs: KnobDef[] }
 
+// Order and grouping follow the Sound Factory sound editor (Source_Files/MainGadgets.Inc, gadgets 5..33).
 const GROUPS: Group[] = [
-  { flag: 'vibrato', title: 'Vibrato', knobs: [
-    { key: 'vibratoDelay', label: 'Delay', max: 255 }, { key: 'vibratoSpeed', label: 'Speed', max: 255 },
-    { key: 'vibratoStep', label: 'Step', min: -128, max: 127 }, { key: 'vibratoAmount', label: 'Amount', max: 255 } ] },
-  { flag: 'arpeggio', title: 'Arpeggio', knobs: [{ key: 'arpeggioSpeed', label: 'Speed', max: 255 }] },
-  { flag: 'portamento', title: 'Portamento', knobs: [
-    { key: 'portamentoStep', label: 'Step', max: 65535 }, { key: 'portamentoSpeed', label: 'Speed', max: 255 } ] },
-  { flag: 'tremolo', title: 'Tremolo', knobs: [
-    { key: 'tremoloSpeed', label: 'Speed', max: 255 }, { key: 'tremoloStep', label: 'Step', max: 255 }, { key: 'tremoloRange', label: 'Range', max: 255 } ] },
-  { flag: 'phasing', title: 'Phasing', knobs: [
-    { key: 'phasingStart', label: 'Start', max: 255 }, { key: 'phasingEnd', label: 'End', max: 255 },
-    { key: 'phasingSpeed', label: 'Speed', max: 255 }, { key: 'phasingStep', label: 'Step', min: -128, max: 127 } ] },
   { flag: 'release', title: 'Release', knobs: [
     { key: 'attackTime', label: 'Attack', max: 255 }, { key: 'decayTime', label: 'Decay', max: 255 },
-    { key: 'sustainLevel', label: 'Sustain', max: 255 }, { key: 'releaseTime', label: 'Release', max: 255 },
-    { key: 'dasrSustainOffset', label: 'Sustain Offset', max: 65535 }, { key: 'dasrReleaseOffset', label: 'Release Offset', max: 65535 } ] },
+    { key: 'sustainLevel', label: 'Sustain', max: 255 }, { key: 'releaseTime', label: 'Release', max: 255 } ] },
+  { flag: 'arpeggio', title: 'Arpeggio', knobs: [{ key: 'arpeggioSpeed', label: 'Speed', max: 255 }] },
+  { flag: 'vibrato', title: 'Vibrato', knobs: [
+    { key: 'vibratoDelay', label: 'Delay', max: 255 }, { key: 'vibratoSpeed', label: 'Speed', max: 255 },
+    { key: 'vibratoStep', label: 'Step', min: -128, max: 127 }, { key: 'vibratoAmount', label: 'Range', max: 255 } ] },
+  { flag: 'tremolo', title: 'Tremolo', knobs: [
+    { key: 'tremoloSpeed', label: 'Speed', max: 255 }, { key: 'tremoloStep', label: 'Step', max: 255 }, { key: 'tremoloRange', label: 'Percent', max: 255 } ] },
+  { flag: 'portamento', title: 'Portamento', knobs: [
+    { key: 'portamentoSpeed', label: 'Speed', max: 255 }, { key: 'portamentoStep', label: 'Step', max: 65535 } ] },
   { flag: 'filter', title: 'Filter', knobs: [
-    { key: 'filterFrequency', label: 'Frequency', max: 255 }, { key: 'filterEnd', label: 'End', max: 255 }, { key: 'filterSpeed', label: 'Speed', max: 255 } ] },
+    { key: 'filterSpeed', label: 'Speed', max: 255 }, { key: 'filterFrequency', label: 'Frequency', max: 255 }, { key: 'filterEnd', label: 'End', max: 255 } ] },
+  { flag: 'phasing', title: 'Phasing', knobs: [
+    { key: 'phasingSpeed', label: 'Speed', max: 255 }, { key: 'phasingStep', label: 'Step', min: -128, max: 127 },
+    { key: 'phasingStart', label: 'Start', max: 255 }, { key: 'phasingEnd', label: 'End', max: 255 } ] },
 ];
+
 
 export const SoundFactoryControls: React.FC<SoundFactoryControlsProps> = ({ instrument, onChange }) => {
   const meta = instrument.metadata?.soundFactoryInstrument;
@@ -63,14 +64,27 @@ export const SoundFactoryControls: React.FC<SoundFactoryControlsProps> = ({ inst
 
   if (!meta) return null;
   const effectByte = meta.params.effectByte ?? 0;
+  const sampleBytes = Math.max(2, (meta.params.sampleLength ?? 0) * 2);
 
   return (
-    <div className="p-4 flex flex-col gap-4">
-      <div>
-        <div className="text-[10px] font-mono text-text-muted mb-2">Playback</div>
-        <div className="flex flex-wrap gap-3">
-          <Toggle label="One Shot" value={(effectByte & SF_FLAG.oneShot) !== 0}
-            onChange={(on) => commit({ effectByte: on ? effectByte | SF_FLAG.oneShot : effectByte & ~SF_FLAG.oneShot })} />
+    <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="border border-dark-border rounded p-2 bg-dark-bgSecondary">
+        <div className="text-[10px] font-mono text-text-muted mb-2">Sample</div>
+        {/* Period, octave, length and sampled periods name the grid's pitches and size the PCM: shown, not edited. */}
+        <div className="flex flex-wrap gap-4 text-[10px] font-mono text-text-secondary mb-2">
+          <span>Period for C{meta.params.octave ?? 0}: {meta.params.samplingPeriod ?? 0}</span>
+          <span>Length: {sampleBytes} bytes</span>
+          <span>Number of Sampled Periods: {meta.params.waveCount ?? 1}</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Sound Factory Loop_On/Loop_Off clear/set effect bit 0 (Soundeditor.S). */}
+          <Toggle label="Loop" value={(effectByte & SF_FLAG.oneShot) === 0}
+            onChange={(on) => commit({ effectByte: on ? effectByte & ~SF_FLAG.oneShot : effectByte | SF_FLAG.oneShot })} />
+          {/* Record words 30/32 hold the loop points in words (gadgets 46/47 store bytes / 2). */}
+          <Knob label="Loop Start" size="sm" min={0} max={sampleBytes} step={2}
+            value={(meta.params.dasrSustainOffset ?? 0) * 2} onChange={(v) => commit({ dasrSustainOffset: Math.round(v / 2) })} />
+          <Knob label="Loop End" size="sm" min={0} max={sampleBytes} step={2}
+            value={(meta.params.dasrReleaseOffset ?? 0) * 2} onChange={(v) => commit({ dasrReleaseOffset: Math.round(v / 2) })} />
         </div>
       </div>
       {GROUPS.map((g) => {
