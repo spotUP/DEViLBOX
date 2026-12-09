@@ -25,6 +25,8 @@
 #define EMSCRIPTEN_KEEPALIVE
 #endif
 
+int32_t *sid_jch_decode(const uint8_t *sid, int len, int subsong, int frames, int *outLen); /* sid_jch.c */
+
 /* ---------- 6502 core (Cpu6502.ts) ---------- */
 
 static uint8_t *g_ram;
@@ -1406,7 +1408,31 @@ static void bText(Bytes *o, const char *s, int len) {
  * programFrames, sharedPrograms, ntsc. */
 static int gInfo[8];
 
-static uint8_t *convertTrace(const SidTrace *tr, const char *name, int *outLen) {
+/* The composer's instrument per note from an exact song-data decode (sid_jch.c layout: header
+ * of 4 ints, 15 ints per note: voice, start, ..., instrument at +4). A trace note takes the
+ * instrument of the decoded note on its voice starting within 2 frames; its instrument becomes
+ * the pair (composer instrument, inferred sound), so two composer instruments with the same
+ * inferred sound keep their own programs. Skipped past 63 pairs. The composer instrument alone
+ * measured worse heard share on cmp-dns (.3027 -> .2751), so the inferred sound stays in the key. */
+static void decodedInstruments(NoteVec *nv, const int32_t *dec) {
+  if (!dec || dec[3] <= 0) return;
+  int *key = (int *)amalloc(sizeof(int) * (size_t)(nv->n + 1)), ids[64], nid = 0;
+  for (int i = 0; i < nv->n; i++) {
+    const Note *n = &nv->a[i];
+    int best = 0, bd = 3;
+    for (int k = 0; k < dec[3]; k++) {
+      const int32_t *d = dec + 4 + k * 15;
+      int dist = abs(d[1] - n->start);
+      if (d[0] == n->voice && dist < bd) { bd = dist; best = d[4]; }
+    }
+    int kv = best * 4096 + n->instrument, j = 0;
+    while (j < nid && ids[j] != kv) j++;
+    if (j == nid) { if (nid == 63) return; ids[nid++] = kv; }
+    key[i] = j + 1;
+  }
+  for (int i = 0; i < nv->n; i++) nv->a[i].instrument = key[i];
+}
+static uint8_t *convertTrace(const SidTrace *tr, const char *name, const int32_t *dec, int *outLen) {
   memset(gInfo, 0, sizeof gInfo);
   NoteVec raw = segmentNotes(tr);
   NoteVec nv = {0};
@@ -1414,6 +1440,7 @@ static uint8_t *convertTrace(const SidTrace *tr, const char *name, int *outLen) 
   int N = nv.n;
   if (N == 0) return NULL;
   inferInstruments(&nv);
+  decodedInstruments(&nv, dec);
   int fpr, origin;
   fitGrid(&nv, &fpr, &origin);
   if (fpr < 3) fpr = 3;
@@ -1638,7 +1665,10 @@ EMSCRIPTEN_KEEPALIVE uint8_t *sid_to_sng(const uint8_t *sid, int len, int subson
   SidTrace t;
   *outLen = 0;
   if (!traceSid(sid, len, subsong, frames, &t)) return NULL;
-  uint8_t *out = convertTrace(&t, name ? name : "Imported SID", outLen);
+  int decLen = 0;
+  int32_t *dec = sid_jch_decode(sid, len, subsong, t.frames, &decLen);
+  uint8_t *out = convertTrace(&t, name ? name : "Imported SID", dec, outLen);
+  free(dec);
   freeTrace(&t);
   arelease((ArenaMark){ NULL, 0 });
   return out;
@@ -1666,7 +1696,7 @@ EMSCRIPTEN_KEEPALIVE uint8_t *trace_to_sng(const uint8_t *frames, int voices, in
   SidTrace t;
   *outLen = 0;
   if (!unpackTrace(frames, voices, nframes, clock, &t)) return NULL;
-  uint8_t *out = convertTrace(&t, name ? name : "Imported SID", outLen);
+  uint8_t *out = convertTrace(&t, name ? name : "Imported SID", NULL, outLen);
   freeTrace(&t);
   arelease((ArenaMark){ NULL, 0 });
   return out;
