@@ -1354,24 +1354,30 @@ export function stopNativeEngines(
 
   // Stop C64SIDEngine (instance-based)
   if (c64SidEngine) {
-    try {
-      c64SidEngine.stop();
-      c64SidEngine.dispose();
-      // Disable SID mode on the dub bus when SID engine stops
-      try {
-        import('@hooks/drumpad/useMIDIPadRouting').then(({ getDrumPadEngine }) => {
-          const dpEngine = getDrumPadEngine();
-          dpEngine?.getDubBus?.()?.disableSIDMode();
-        }).catch(() => {});
-      } catch { /* ok */ }
-    } catch (err) {
-      console.warn('[NativeEngineRouting] Error stopping C64SIDEngine:', err);
-    }
-    _activeC64SidEngine = null;
+    stopC64SidEngine(c64SidEngine);
     return null;
   }
 
   return c64SidEngine;
+}
+
+/** Stop and dispose one C64 SID engine. SID engines are made per start, not singletons:
+ *  only their holder can stop them, so a holder that drops one must call this. */
+export function stopC64SidEngine(c64SidEngine: C64SIDEngine): void {
+  try {
+    c64SidEngine.stop();
+    c64SidEngine.dispose();
+    // Disable SID mode on the dub bus when SID engine stops
+    try {
+      import('@hooks/drumpad/useMIDIPadRouting').then(({ getDrumPadEngine }) => {
+        const dpEngine = getDrumPadEngine();
+        dpEngine?.getDubBus?.()?.disableSIDMode();
+      }).catch(() => {});
+    } catch { /* ok */ }
+  } catch (err) {
+    console.warn('[NativeEngineRouting] Error stopping C64SIDEngine:', err);
+  }
+  if (_activeC64SidEngine === c64SidEngine) _activeC64SidEngine = null;
 }
 
 // ---------------------------------------------------------------------------

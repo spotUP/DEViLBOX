@@ -86,6 +86,7 @@ import {
   SF2Engine,
   startNativeEngines,
   stopNativeEngines,
+  stopC64SidEngine,
   pauseNativeEngines,
   resumeNativeEngines,
   restoreNativeRouting,
@@ -2705,6 +2706,10 @@ export class TrackerReplayer {
 
     // Start all native WASM engines (HVL, JamCracker, SID, MusicLine, UADE routing)
     {
+      // SID engines are made per start, not singletons that the next stop reaches:
+      // loadSong skips the native stop, so a SID still held from the last start
+      // would play on under the new song.
+      this.releaseSidEngines();
       const result = await startNativeEngines(
         this.song,
         this.separationNode.inputTone,
@@ -2714,7 +2719,12 @@ export class TrackerReplayer {
         { songPos: this.songPos, row: this.pattPos },
       );
       _playLog('startNativeEngines');
-      if (gen !== this._playGeneration) return;
+      if (gen !== this._playGeneration) {
+        // A stale start's SID is held by nobody else: stop it here.
+        if (result.c64SidEngine) stopC64SidEngine(result.c64SidEngine);
+        result.sf2Engine?.dispose();
+        return;
+      }
       if (result.suppressNotes) this._suppressNotes = true;
       if (result.c64SidEngine) this.c64SidEngine = result.c64SidEngine;
       if (result.sf2Engine) this.sf2Engine = result.sf2Engine;
@@ -3295,6 +3305,14 @@ export class TrackerReplayer {
     if (transport.bpm !== this.song.initialBPM) transport.setBPM(this.song.initialBPM);
     this._transportSpeedSeen = this.song.initialSpeed;
     this._transportBpmSeen = this.song.initialBPM;
+  }
+
+  /** Stop and drop the SID / SID Factory II engines this replayer holds. */
+  private releaseSidEngines(): void {
+    if (this.c64SidEngine) stopC64SidEngine(this.c64SidEngine);
+    this.c64SidEngine = null;
+    this.sf2Engine?.dispose();
+    this.sf2Engine = null;
   }
 
   stop(preservePosition = true, skipNativeStop = false): void {
