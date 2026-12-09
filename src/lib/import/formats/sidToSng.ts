@@ -151,6 +151,17 @@ export function sidHubbardDecodeWith(m: GTUltraModule, sid: Uint8Array, subsong 
   return readDecode(callBuffer(m, sid, (p, lp) => f(p, sid.length, subsong, frames, lp)));
 }
 
+/**
+ * Exact notes of a JCH NewPlayer V20 tune, read from its song data in C
+ * (sid_jch.c): orderlists, sequences, 8-byte instruments, wave table and the
+ * player's speed/funktempo and hard-restart timing. Null when the player code
+ * does not match; the caller then uses the register trace.
+ */
+export function sidJchDecodeWith(m: GTUltraModule, sid: Uint8Array, subsong = 0, frames = 0): SidDecode | null {
+  const f = m.cwrap('sid_jch_decode', 'number', ['number', 'number', 'number', 'number', 'number']);
+  return readDecode(callBuffer(m, sid, (p, lp) => f(p, sid.length, subsong, frames, lp)));
+}
+
 /** sidDecodeNotesWith for a register trace (synthetic traces in tests). */
 export function traceDecodeNotesWith(m: GTUltraModule, trace: SidTrace): SidDecode | null {
   const { buf, nv, nf } = packTrace(trace);

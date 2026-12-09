@@ -11,7 +11,7 @@ import { watchConnection, isConnectionLive } from '../../idbConnection';
 const DB_NAME = 'DEViLBOX_SIDPatternCache';
 const DB_VERSION = 1;
 const STORE_NAME = 'patterns';
-const CACHE_VERSION = 4; // 4: Rob Hubbard tunes decoded from song data; 3: trace-decoded instruments + gate notes + fitted grid; bump when parser algorithm changes (2: every chip's voices of a 2SID/3SID)
+const CACHE_VERSION = 5; // 5: JCH NewPlayer V20 tunes decoded from song data; 4: Rob Hubbard tunes decoded from song data; 3: trace-decoded instruments + gate notes + fitted grid; bump when parser algorithm changes (2: every chip's voices of a 2SID/3SID)
 const MAX_ENTRIES = 500;
 
 export interface CachedSIDPatterns {
