@@ -243,6 +243,8 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
   // Pattern order modal
   const [showPatternOrder, setShowPatternOrder] = useState(false);
   const hasC64Sid = useFormatStore((state) => state.c64SidFileData !== null);
+  // A traced SID import fills real patterns: show the grid then; the scope only when the trace gave no notes.
+  const sidScopeOnly = hasC64Sid && !patterns.some((p) => p.channels.some((ch) => ch.rows.some((c) => c.note > 0)));
   const caps = useSongCapabilities();
 
   // Mobile swipe handlers for cursor navigation
@@ -534,7 +536,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
               const editorContent = FormatView ? (
                 <FormatView />
               ) : (
-                hasC64Sid ? (
+                sidScopeOnly ? (
                   <Sc68Visualizer />
                 ) : (
                   <div className="flex flex-1 min-h-0 min-w-0">
