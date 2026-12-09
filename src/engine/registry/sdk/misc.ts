@@ -129,7 +129,9 @@ const speechAndSpecialDescs: SynthDescriptor[] = [
     loadMode: 'lazy',
     sharedInstance: true,
     useSynthBus: true,
-    volumeOffsetDb: 16,
+    // Measured 2026-12-09: the 8-bit render peaks at -1.4..-2.3 dBFS (rms -13 dBFS), so +4 dB
+    // lands near the -10 dB house target at volume -12. The +16 copied from SAM drove peaks to +2.6 dBFS.
+    volumeOffsetDb: 4,
     create: (config) => new NarratorSynth({ ...DEFAULT_NARRATOR, ...config.narrator }) as unknown as Tone.ToneAudioNode,
     onTriggerRelease: () => true, // one-shot: plays to completion
   },
