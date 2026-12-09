@@ -1222,6 +1222,8 @@ static int clusterPrograms(const SidTrace *tr, const NoteVec *nv, const int *nex
   (void)clusterOf;
   return 1;
 }
+/* The whole-song filter program from the first routed frame, owned by the note that starts
+ * there. Returns the first frame it does not cover (it stops at the table limit), 0 for none. */
 static int filterProgram(const SidTrace *tr, const NoteVec *nv, Rows *out, int *owner) {
   if (tr->voices < 1) return 0;
   const VoiceFrame *v = tr->voice[0];
@@ -1257,7 +1259,68 @@ static int filterProgram(const SidTrace *tr, const NoteVec *nv, Rows *out, int *
   while (rows.n > 0 && rows.r[rows.n - 1][1] == 0 && rows.r[rows.n - 1][0] > 0 && rows.r[rows.n - 1][0] < 0x80) rows.n--;
   rpush(&rows, 0xff, 0);
   *out = rows; *owner = ow;
-  return 1;
+  return f;
+}
+/* One filter program per owner note. GT's filter is global: an instrument with a filter
+ * pointer restarts it, an instrument without one leaves it running. Chip-0 note starts cut
+ * the song into segments; a segment whose filter state moves (or differs from the state the
+ * previous program froze) gets its note as owner, with a program covering frames
+ * [start + 1, next start + 1) that ends in a stop row. Programs are deduped by content;
+ * one that does not fit the table leaves its owner without a filter pointer. */
+static int filterPrograms(const SidTrace *tr, const NoteVec *nv, Table *ft, int *fpOf, int from) {
+  int N = nv->n, owners = 0;
+  if (tr->voices < 1) return 0;
+  const VoiceFrame *v = tr->voice[0];
+  int len = tr->frames;
+  int *ord = (int *)amalloc(sizeof(int) * (size_t)(N + 1)), no = 0;
+  for (int i = 0; i < N; i++) if (nv->a[i].voice < 3 && nv->a[i].start + 1 < len && nv->a[i].start + 1 >= from) ord[no++] = i;
+  for (int i = 1; i < no; i++) { /* insertion sort by start; same start: routed voice first */
+    int x = ord[i], j = i - 1;
+    while (j >= 0) {
+      const Note *a = &nv->a[ord[j]], *b = &nv->a[x];
+      int ra = (v[a->start + 1].resRoute >> a->voice) & 1, rb = (v[b->start + 1].resRoute >> b->voice) & 1;
+      if (a->start < b->start || (a->start == b->start && ra >= rb)) break;
+      ord[j + 1] = ord[j]; j--;
+    }
+    ord[j + 1] = x;
+  }
+#define ST(g) (((v[g].modeVol & 0x70) << 16) | (v[g].resRoute << 8) | v[g].cutoff)
+#define SAME(g) ((v[g].modeVol & 0x70) == curType && v[g].resRoute == curCtrl)
+  int frozen = ST(from > 0 ? from - 1 : 0), routedEver = 0;
+  for (int f = 0; f < len; f++) if (v[f].resRoute & 7) { routedEver = 1; break; }
+  if (!routedEver) return 0;
+  for (int k = 0; k < no; k++) {
+    const Note *n = &nv->a[ord[k]];
+    if (k > 0 && nv->a[ord[k - 1]].start == n->start) continue;
+    int a = n->start + 1, b = len;
+    for (int j = k + 1; j < no; j++) if (nv->a[ord[j]].start != n->start) { b = nv->a[ord[j]].start + 1; break; }
+    if (b > len) b = len;
+    int moves = 0;
+    for (int f = a; f < b && !moves; f++) if (ST(f) != frozen) moves = 1;
+    if (!moves) continue;
+    Rows rows = {0};
+    int curType = -1, curCtrl = -1, cutoff = 0, f = a;
+    while (f < b) {
+      if (!SAME(f) || f == a) {
+        curType = v[f].modeVol & 0x70; curCtrl = v[f].resRoute; cutoff = v[f].cutoff;
+        rpush(&rows, 0x80 | curType, curCtrl); rpush(&rows, 0, cutoff);
+        f++;
+        continue;
+      }
+      int d = (v[f].cutoff - cutoff) & 0xff, c = 1;
+      while (f + c < b && c < 0x7f && SAME(f + c) && ((v[f + c].cutoff - v[f + c - 1].cutoff) & 0xff) == d) c++;
+      rpush(&rows, c, d);
+      cutoff = v[f + c - 1].cutoff;
+      f += c;
+    }
+    while (rows.n > 0 && rows.r[rows.n - 1][1] == 0 && rows.r[rows.n - 1][0] > 0 && rows.r[rows.n - 1][0] < 0x80) rows.n--;
+    rpush(&rows, 0xff, 0);
+    int ptr = addRows(ft, rows.r, rows.n, -1);
+    if (ptr > 0) { fpOf[ord[k]] = ptr; owners++; frozen = ST(b - 1); }
+  }
+#undef SAME
+#undef ST
+  return owners;
 }
 static void hardRestartOf(const SidTrace *tr, const Note *n, int maxFrames, int *frames, int *adsr, int *gateOn) {
   const VoiceFrame *v = tr->voice[n->voice];
@@ -1350,10 +1413,19 @@ static uint8_t *convertTrace(const SidTrace *tr, const char *name, int *outLen) 
     gateOf[i] = hrG[i] ? (0x40 | gateFrames) : ((hrF[i] > 0 && hrA[i] == adparam ? 0 : 0x80) | gateFrames);
     nextStart[i] = i + 1 < N && nv.a[i + 1].voice == nv.a[i].voice ? nv.a[i + 1].start : tr->frames;
   }
+  Table *ftab = newTable();
+  int *fpAll = (int *)amalloc(sizeof(int) * (size_t)N), fpUse[256] = { 0 };
   Rows frows = {0};
   int owner = -1;
-  int hasFilter = filterProgram(tr, &nv, &frows, &owner);
-  for (int i = 0; i < N; i++) fpOf[i] = hasFilter && owner == i ? 1 : 0;
+  /* The whole-song program covers the song up to the table limit; per-note programs take
+   * over where it stops. */
+  int gEnd = filterProgram(tr, &nv, &frows, &owner);
+  for (int i = 0; i < N; i++) fpAll[i] = 0;
+  if (gEnd > 0 && addRows(ftab, frows.r, frows.n, -1) == 1) fpAll[owner] = 1;
+  else gEnd = 0;
+  if (gEnd < tr->frames) filterPrograms(tr, &nv, ftab, fpAll, gEnd);
+  for (int i = 0; i < N; i++) fpUse[fpAll[i] & 0xff]++;
+  if (gEnd > 0) fpUse[1] = N + 1; /* the whole-song program is the last one dropped */
 
   static const int MAXLENS[7] = { 64, 32, 16, 8, 4, 2, 1 };
   int built = 0;
@@ -1363,15 +1435,28 @@ static uint8_t *convertTrace(const SidTrace *tr, const char *name, int *outLen) 
   int *assign = (int *)amalloc(sizeof(int) * (size_t)N);
   const Note **playSrc = (const Note **)amalloc(sizeof(void *) * (size_t)N);
   const Prog **playProg = (const Prog **)amalloc(sizeof(void *) * (size_t)N);
+  /* Filter pointers split instruments. When no build fits 63 instruments, keep only the
+   * filter programs used by the most notes: all, then 32, 16, 8, 4, 2, 1, none. Program
+   * length and sharing come first; the filter budget is tried inside each of them. */
+  int *fpRank = (int *)amalloc(sizeof(int) * (size_t)N);
+  for (int i = 0; i < N; i++) {
+    int fp = fpAll[i], rank = 0;
+    if (fp) for (int q = 1; q < 256; q++) rank += fpUse[q] > fpUse[fp] || (fpUse[q] == fpUse[fp] && q < fp);
+    fpRank[i] = rank;
+  }
   for (int mi = 0; mi < 7 && !built; mi++) {
     for (int shared = 0; shared < 2 && !built; shared++) {
+    /* Shared clustering already merges wave programs; per-note filter pointers on top push
+     * more merges and cost audible fidelity (tel-fc). Keep them only with a whole-song program. */
+    for (int fl = shared && gEnd == 0 ? 7 : 0; fl < 8 && !built; fl++) {
+      int keep = fl == 0 ? 256 : fl == 7 ? 0 : 64 >> fl;
+      for (int i = 0; i < N; i++) fpOf[i] = fpAll[i] && fpRank[i] < keep ? fpAll[i] : 0;
       int maxLen = MAXLENS[mi];
       ArenaMark m = amark();
-      Table *w = newTable(), *p = newTable(), *ft = newTable(), *st = newTable();
+      Table *w = newTable(), *p = newTable(), *ft = ftab, *st = newTable();
       memset(ins, 0, sizeof ins);
       nins = 1;
       int ok = 1;
-      if (hasFilter && addRows(ft, frows.r, frows.n, -1) < 0) ok = 0;
       int clustered = 0;
       if (ok && shared) { clustered = clusterPrograms(tr, &nv, nextStart, maxLen, fpr, w, p, st, fpOf, gateOf, playSrc, playProg); if (!clustered) ok = 0; }
       for (int i = 0; ok && i < N; i++) {
@@ -1403,6 +1488,7 @@ static uint8_t *convertTrace(const SidTrace *tr, const char *name, int *outLen) 
       if (ok) { built = 1; T[0] = w; T[1] = p; T[2] = ft; T[3] = st; gInfo[5] = maxLen; gInfo[6] = shared; }
       else arelease(m);
     }
+  }
   }
   if (!built) return NULL;
 
