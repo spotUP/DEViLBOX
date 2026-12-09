@@ -8,7 +8,7 @@ import { join } from 'node:path';
 
 const ROOT = join(__dirname, '../../..');
 const NUADE = join(ROOT, 'third-party/nuade');
-const PIN = 'b59fcd55567f891b25555c9cf67ce45efd4977c9';
+const PIN = '91123c587d34161de5ada7c24d390144d35dac46';
 
 describe('NV-1 vendored nuade', () => {
   it('records the pinned upstream commit, repo and tarball hash in UPSTREAM.md', () => {
