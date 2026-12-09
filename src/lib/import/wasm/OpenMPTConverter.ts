@@ -253,10 +253,11 @@ export async function readOpenMPTSampleConfig(sampleIdx: number): Promise<Sample
         : '';
 
       // Compute Tone.js base note from relativeTone.
-      // OpenMPT root is C5 (MIDI 72). relativeTone shifts semitones from there.
-      // Tone.js uses format 'C4', 'C#4', etc — NOT tracker 'C-4' notation.
+      // The sample plays at c5Speed on OpenMPT C-5 (note 61), which mapNote
+      // shows as grid note 49 = C-4 = MIDI 60 (XM/S3M/IT). relativeTone shifts
+      // semitones from there. Tone.js uses 'C4', 'C#4' - NOT tracker 'C-4'.
       const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-      const rootMidi = 72 + (smpInfo.relativeTone || 0); // C5 = MIDI 72
+      const rootMidi = 60 + (smpInfo.relativeTone || 0);
       const toneBaseNote = `${NOTE_NAMES[((rootMidi % 12) + 12) % 12]}${Math.floor(rootMidi / 12) - 1}`;
 
       return {
