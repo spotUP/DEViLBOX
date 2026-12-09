@@ -31,7 +31,8 @@ export type NuadeIn =
   | { type: 'dubChannelDisableAll' }
   /** The edited module while it plays: opened, sought to the frame already played, played on. */
   | { type: 'swapModule'; bytes: ArrayBuffer }
-  | { type: 'seek'; frame: number }
+  /** `loopStart` (Play Pattern from a row past the loop start): the song's state is saved there on the way to `frame`. */
+  | { type: 'seek'; frame: number; loopStart?: number }
   /** Play Pattern: output frames [startFrame, endFrame) repeat gaplessly; null clears it. */
   | { type: 'setLoopFrames'; loop: { startFrame: number; endFrame: number } | null }
   /** A grid row rendered by the row-preview worker, played out of the engine's own output while the song is stopped. */

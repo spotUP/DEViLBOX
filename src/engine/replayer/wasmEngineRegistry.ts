@@ -98,7 +98,7 @@ export interface NativeEngineDescriptor {
    * transport starts away from song position 0 row 0 (NativeEngineRouting resolves the frame from the grid row with the
    * row-preview search, rowStartFrame). Absent: the engine starts at the top of the song.
    */
-  startAt?: (instance: WASMSingletonEngine, frame: number) => void;
+  startAt?: (instance: WASMSingletonEngine, frame: number) => void | Promise<void>;
   /**
    * Engines without a row preview (so no rowStartFrame) name their seek target themselves: the unit startAt takes for grid
    * row (`songPos`, `row`) of this song. Absent: the target is the row-preview frame.
@@ -606,7 +606,7 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
     dynamicResolver: async () => (await import('@/engine/nuade/NuadeEngine')).NuadeEngine as unknown as WASMSingletonStatic,
     // The player reports its order and row (or tick count); the grid it maps onto is this song's.
     onStarted: (instance, song) => (instance as unknown as import('@/engine/nuade/NuadeEngine').NuadeEngine).setGrid(song as never),
-    startAt: (instance, frame) => (instance as unknown as import('@/engine/nuade/NuadeEngine').NuadeEngine).seek(frame),
+    startAt: (instance, frame) => (instance as unknown as import('@/engine/nuade/NuadeEngine').NuadeEngine).seekForStart(frame),
     setPatternLoop: (instance, range, song) => (instance as unknown as import('@/engine/nuade/NuadeEngine').NuadeEngine).setPatternLoop(range, song),
   },
   {

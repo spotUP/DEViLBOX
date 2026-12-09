@@ -18,7 +18,8 @@ const engine = vi.hoisted(() => ({
   rowClipMask: 0xffff,
   output: { context: { sampleRate: 48000 } },
   targetOf: (_s: unknown, songPos: number, row: number) => { targets.push({ songPos, row }); return { kind: 'orderRow', order: songPos, row }; },
-  seek: (frame: number) => { calls.push(`seek:${frame}`); },
+  seekForStart: (frame: number) => { calls.push(`seek:${frame}`); },
+  setPatternLoop: () => {},
   play: () => { calls.push('play'); },
 }));
 vi.mock('@/engine/nuade/NuadeEngine', () => ({

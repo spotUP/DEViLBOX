@@ -658,8 +658,10 @@ async function rowSpan(song: TrackerSong, songPos: number, row: number): Promise
  * A Play Pattern range as output frames of the song: [first frame of position `start`, first frame of `end + 1`), or
  * the end of the last row of `end` when the song does not go on past it. Null when the song never reaches the range.
  */
-export async function patternLoopFrames(song: TrackerSong, range: PatternLoopRange): Promise<{ startFrame: number; endFrame: number } | null> {
-  const startFrame = await rowStartFrame(song, range.start, 0);
+export async function patternLoopFrames(
+  song: TrackerSong, range: PatternLoopRange, start?: Promise<number | null>, // the start search when already running
+): Promise<{ startFrame: number; endFrame: number } | null> {
+  const startFrame = await (start ?? rowStartFrame(song, range.start, 0));
   if (startFrame === null) return null;
   let endFrame = range.end + 1 < song.songPositions.length ? await rowStartFrame(song, range.end + 1, 0) : null;
   if (endFrame === null || endFrame <= startFrame) {
@@ -771,7 +773,7 @@ export async function startNativeEngines(
             : desc.startFrames === 'grid'
               ? gridStartFrame(song, startPosition.songPos, startPosition.row, sampleRate)
               : await rowStartFrame(song, startPosition.songPos, startPosition.row);
-          if (frame !== null && frame > 0) desc.startAt(instance, frame);
+          if (frame !== null && frame > 0) await desc.startAt(instance, frame);
         }
         const startMs = _pendingStartMs.get(desc.key);
         _pendingStartMs.delete(desc.key);

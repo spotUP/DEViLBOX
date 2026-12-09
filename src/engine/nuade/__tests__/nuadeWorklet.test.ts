@@ -183,10 +183,12 @@ describe('NE-2 Nuade.worklet.js', () => {
   it.each([
     ['seek to the loop start, range after 40 quanta (Play Pattern)', 0, 40],
     ['range first, the song crosses the loop start', 0.1 * 48000, 0],
+    // The seek names the loop start it passes (the host's search for it): the state is saved there on the way.
+    ['seek to a cursor row inside the loop (Play Pattern at row > 0), range after 40 quanta', -0.25 * 48000, 40],
   ])('a loop shorter than its render-from-start time wraps on time on every pass: %s', async (_name, lead, rangeAfter) => {
     const startFrame = 600 * 48000, endFrame = startFrame + 24000;
     await load(rig);
-    await rig.send({ type: 'seek', frame: startFrame - lead });
+    await rig.send({ type: 'seek', frame: startFrame - lead, ...(lead < 0 ? { loopStart: startFrame } : {}) });
     if (!rangeAfter) await rig.send({ type: 'setLoopFrames', loop: { startFrame, endFrame } });
     await rig.send({ type: 'play' });
     rig.posted.length = 0;

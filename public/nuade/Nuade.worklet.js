@@ -129,9 +129,14 @@ class NuadeProcessor extends AudioWorkletProcessor {
       case 'seek':
         if (this.module && this.loaded) {
           const frame = Math.max(0, Math.floor(Number(data.frame) || 0));
-          this.module._nw_seek(frame);
+          // Play Pattern from a row past the loop start: save the state at the loop start on the way (the seek renders
+          // through it anyway), so the first pass wraps with no loop copy; the rest of the seek runs on from there.
+          const start = Math.floor(Number(data.loopStart));
+          const via = start >= 0 && start < frame ? start : frame;
+          this.module._nw_seek(via);
           // A Play Pattern start: the range may arrive later with this frame as its start (setLoopFrames).
-          if (this.module._nw_position() === frame) this.saveSong();
+          if (this.module._nw_position() === via) this.saveSong();
+          if (via !== frame) this.module._nw_seek(frame);
         }
         break;
       case 'swapModule':

@@ -283,6 +283,8 @@ export class NuadeEngine extends WASMChannelOutputsEngine implements SubsongPlay
   }
 
   private loopGeneration = 0;
+  /** The Play Pattern loop's first frame (the row-preview search setPatternLoop starts), null without a loop. */
+  private loopStart: Promise<number | null> = Promise.resolve(null);
 
   /**
    * Play Pattern: the worklet repeats song positions `range.start`..`range.end` gaplessly (setLoopFrames), null clears
@@ -290,15 +292,27 @@ export class NuadeEngine extends WASMChannelOutputsEngine implements SubsongPlay
    */
   setPatternLoop(range: { start: number; end: number } | null, song?: import('@engine/TrackerReplayer').TrackerSong): void {
     const gen = ++this.loopGeneration;
-    if (!range || !song) { this.post({ type: 'setLoopFrames', loop: null }); return; }
-    void import('@engine/replayer/NativeEngineRouting')
-      .then(({ patternLoopFrames }) => patternLoopFrames(song, range))
+    if (!range || !song) { this.loopStart = Promise.resolve(null); this.post({ type: 'setLoopFrames', loop: null }); return; }
+    const routing = import('@engine/replayer/NativeEngineRouting');
+    const start = routing.then(({ rowStartFrame }) => rowStartFrame(song, range.start, 0));
+    this.loopStart = start.catch(() => null);
+    void routing
+      .then(({ patternLoopFrames }) => patternLoopFrames(song, range, start))
       .then((loop) => { if (gen === this.loopGeneration) this.post({ type: 'setLoopFrames', loop }); })
       .catch((e: unknown) => console.warn('[NuadeEngine] Play Pattern loop range not found:', e));
   }
 
   /** Move playback to an output frame (restart and silent render up to it). */
-  seek(frame: number): void { this.post({ type: 'seek', frame }); }
+  seek(frame: number, loopStart?: number): void { this.post({ type: 'seek', frame, loopStart }); }
+
+  /**
+   * The transport's start frame (Play / Play Pattern at the cursor). Inside a Play Pattern loop past its start, the seek
+   * passes the loop start so the worklet saves the song's state there and the first pass wraps on time.
+   */
+  async seekForStart(frame: number): Promise<void> {
+    const start = await this.loopStart;
+    this.seek(frame, start !== null && start < frame ? start : undefined);
+  }
 
   /** seek() by time: the frame is counted at the context's output rate, the rate the worklet renders at. */
   seekToMs(ms: number): void { this.seek(Math.round((Math.max(0, ms) / 1000) * this.audioContext.sampleRate)); }
