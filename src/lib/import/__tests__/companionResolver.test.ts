@@ -196,7 +196,7 @@ describe('bounds and order', () => {
   });
 
   it('still bounds a pathological subdirectory', () => {
-    const many = Array.from({ length: 700 }, (_, i) => `x${i}.x`);
+    const many = Array.from({ length: 1500 }, (_, i) => `x${i}.x`);
     const r = resolveCompanions('tune.sun', { siblings: ['tune.sun'], subdirs: { instr: many } });
     expect(r.companions.length).toBe(MAX_SUBDIR_FILES);
   });

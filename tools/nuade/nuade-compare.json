@@ -1,7 +1,7 @@
 {
  "version": 1,
  "instrument": {
-  "wasm": "66b212bf4e02",
+  "wasm": "5cb5561c4984",
   "known_good": {
    "song": "public/data/songs/bp-soundmon-3/antidust.bp3",
    "correlation": 0.9739032057230175,
@@ -4152,21 +4152,22 @@
    "ms": 619
   },
   {
-   "error": "nuade open failed (-2): sample \"AWCPiano1\" not found in Samples/",
-   "peak": 0,
-   "rms": 0,
-   "correlation": null,
-   "lagMs": 0,
+   "correlation": 0.9475759806256261,
+   "lagMs": -20,
+   "windowSecs": 30,
    "uadeEndAt": -1,
    "nuadeEndAt": -1,
-   "windowSecs": 0,
-   "voices": 0,
-   "player": "",
+   "peak": 0.5361328125,
+   "rms": 0.12097110644535204,
+   "voices": 4,
+   "player": "zoundmonitor",
+   "uadeRms": 0.11787588425419084,
+   "swapMs": 186.337583,
    "format": "zoundmonitor",
    "song": "public/data/songs/zoundmonitor/sonjavanveen.sng",
-   "songPass": false,
-   "sha": "9c790f0fa33566b212bf4e02",
-   "ms": 612
+   "songPass": true,
+   "sha": "9c790f0fa3355cb5561c4984",
+   "ms": 551
   }
  ]
 }

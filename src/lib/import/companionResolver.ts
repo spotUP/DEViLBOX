@@ -129,7 +129,7 @@ export function isSharedBank(name: string): boolean {
  * a pathological listing.
  */
 export const MAX_COMPANIONS = 16;
-export const MAX_SUBDIR_FILES = 512;
+export const MAX_SUBDIR_FILES = 1023; // nuade-wasm NW_FILES_MAX 1024 minus the song
 
 export interface CompanionListing {
   /** Basenames in the module's own directory. May include the module. */

@@ -1,0 +1,16 @@
+diff -ruN a/players/zoundmonitor/zoundmonitor.c b/players/zoundmonitor/zoundmonitor.c
+--- a/players/zoundmonitor/zoundmonitor.c
++++ b/players/zoundmonitor/zoundmonitor.c
+@@ -370,8 +370,10 @@ static ZmStatus load_samples(ZmModule* m, const char* path, const NuadeIo* io, c
+     char dir[1024] = { 0 };
+     char samples_dir[1024] = { 0 };
+     NuadeFileIndex* index = nullptr;
+-    if (path != nullptr && nuade_path_parent(path, dir, sizeof(dir))
+-        && nuade_path_join(dir, "Samples", samples_dir, sizeof(samples_dir))) {
++    if (path != nullptr && !nuade_path_parent(path, dir, sizeof(dir))) {
++        snprintf(dir, sizeof(dir), "."); // a bare file name: the current directory
++    }
++    if (path != nullptr && nuade_path_join(dir, "Samples", samples_dir, sizeof(samples_dir))) {
+         const char* dirs[] = { samples_dir };
+         index = nuade_file_index_create(io, dirs, 1);
+     }

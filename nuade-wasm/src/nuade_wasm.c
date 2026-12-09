@@ -75,7 +75,7 @@ static size_t loop_arena_cap(int len) { return (size_t)8 * 1024 * 1024 + (size_t
 
 #define NW_MAX_VOICES 64
 #define NW_SNAPSHOT_MAX_VOICES 32
-#define NW_FILES_MAX 256
+#define NW_FILES_MAX 1024 /* the song plus a full sample directory (ZoundMonitor Samples/ holds 577 files) */
 
 #define NW_CAP_STATE_READ 1
 #define NW_CAP_CELL_WRITE 2
