@@ -755,6 +755,27 @@ describe('furnaceToMds', () => {
     expect(on.lossy.filter((l) => /^effect F[34]/.test(l))).toEqual([]);
     expect(on.vol).toBeGreaterThan((await count(true)).vol);
   });
+  // 00xy: playback.cpp steps arpStage note, +x, +y every arpSpeed Furnace ticks as LEGATO (first step on the note-on tick);
+  // E0xx sets arpSpeed (arpSpeedGlobal: every channel). The converter writes each step as an E4 transpose.
+  it('Solar_Man: 00xy arpeggio plays note, +x, +y per arpSpeed tick as E4 transposes; E0xx (global) sets the speed', async () => {
+    const run = async (fx: Array<{ type: number; value: number }>, e0On1 = 0) => {
+      const m = await parse('Solar_Man.fur');
+      m.subsongs[0].arpLen = 1; m.compatFlags.arpSpeedGlobal = true;
+      const o = m.subsongs[0].orders;
+      const cell = m.patterns.get(`0_0_${o[0][0]}`)!.rows[0]!;
+      cell.effects = [...(cell.effects ?? []), ...fx];
+      if (e0On1) { const p = m.patterns.get(`0_1_${o[1][0]}`)!; p.rows[0] = { ...(p.rows[0] ?? { note: 0, instrument: -1, volume: -1 }), effects: [...(p.rows[0]?.effects ?? []), { type: 0xe0, value: e0On1 }] } as typeof p.rows[0]; }
+      const r = furnaceToMds(m);
+      const e4: Array<[number, number]> = [];
+      decode(r.seq, false, false, 0, (_ch, c, a, _b, tick) => { if (c === 0xe4 && tick > 0 && tick < 5) e4.push([tick, (a << 24) >> 24]); });
+      return { e4, lossy: r.lossy };
+    };
+    const a = await run([{ type: 0x00, value: 0x47 }]);
+    expect(a.lossy.filter((l) => /^effect (00|E0)/.test(l))).toEqual([]);
+    expect(a.e4).toEqual([[1, 4], [2, 7], [3, 0], [4, 4]]);
+    expect((await run([{ type: 0x00, value: 0x47 }, { type: 0xe0, value: 2 }])).e4).toEqual([[2, 4], [4, 7]]);
+    expect((await run([{ type: 0x00, value: 0x47 }], 2)).e4).toEqual([[2, 4], [4, 7]]);
+  });
   it('macroStep: step 0 on the note-on tick, step 1 after delay+1 ticks, then one per speed; a non-looping macro holds its last value', () => {
     const mc = { code: 0, length: 3, loop: -1, release: -1, delay: 16, speed: 2, type: 0, data: [127, 100, 80] } as unknown as Parameters<typeof macroStep>[0];
     expect([0, 16, 17, 18, 19, 40].map((f) => macroStep(mc, f).v)).toEqual([127, 127, 100, 100, 80, 80]);

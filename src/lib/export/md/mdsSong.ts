@@ -903,6 +903,11 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
     // An arp macro table writes t_trs too (`16 tt`, absolute, every step), so while it runs it would overwrite the slide's E4. Under
     // such a slide the slur note gets its own table (arpBake): arp value + slide transpose per sequence tick, and E4 stays out.
     let sA = 0, sStep = 0, sF0 = 0, trsOut = 0, arpT0 = 0, baked = false;
+    // 00xy as Furnace's chan state (playback.cpp nextTick): arpStage steps note, +x, +y every arpSpeed Furnace ticks, each a LEGATO,
+    // so slideCmd adds the offset the last step set (fxO) to its E4. fxRow: that offset per Furnace tick of this row from fxF0.
+    // shortcut: the PSG period fix (psgFix) is the base note's, an arp step may land one period off; upgrade if a PSG arp is measured off.
+    let fxArp = 0, fxSp = Math.max(1, s.arpLen ?? 1), fxTk = 1, fxSt = 255, fxO = 0, fxRow: number[] = [], fxF0 = 0, fxYield = false, fxRst = false;
+    const fxArpAt = (f: number) => (fxRow.length ? fxRow[Math.max(0, Math.min(fxRow.length - 1, f - fxF0))] : fxO);
     // sTail: last Furnace tick a keyed-off slide still steps on. Furnace runs NOTE_PORTA while keyOff is set (playback.cpp:2537), so a
     // slide keeps stepping past a note-off until it lands on its target (measured 1:1, newer_song_lol FM1-3 22.75 s and 58.9 s).
     let sTail = -1;
@@ -931,7 +936,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
     };
     const setPm = () => { const p = vDepth && insRef(kind, ins).peg >= 0 ? macro(m.instruments[ins], MACRO_PITCH, m.version) : undefined; rEnd ||= !!pm && !p; pm = p; };
     const slideCmd = (t: number): number[] => {
-      const f = fTick(t), so = slideOff(f), off = so + rampOff(f) + (pm ? macroStep(pm, f - pmF0).v : 0), o = slidePitch(off, t), st = Math.floor((o + 128) / 256), tr = kb + st, d = o - 256 * st, out: number[] = [];
+      const f = fTick(t), so = slideOff(f), off = so + rampOff(f) + (pm ? macroStep(pm, f - pmF0).v : 0), o = slidePitch(off, t), st = Math.floor((o + 128) / 256), tr = kb + st + fxArpAt(f), d = o - 256 * st, out: number[] = [];
       if (!so) sA = 0;
       rEnd = false;
       if (baked) trsOut = tr;
@@ -1105,7 +1110,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
       const head = (): number[] => [...(isDac(ins) || pcm2 || dacMode || held ? [] : insCmd(true)), ...(vDepth && any ? vibCmd(tick) : []), ...volCmd(outV), ...(kind === 'fm' ? [0xe9, pan] : []), ...(kind === 'noise' ? [0xea, NOISE_EA[noise]] : []), ...((sA || rOn || pm) && sounding ? (trsOut = dtnOut = NaN, slideCmd(tick)) : kind === 'psg' ? [0xe6, (dtnOut = effDtn()) & 0xff] : dtn ? [0xe6, (dtnOut = dtn) & 0xff] : (dtnOut = 0, []))];
       const bytes = head(), headLen = bytes.length;
       // One sequence tick's mid-row commands: 0Axy volume step and the per-tick slide.
-      const tickPre = (t: number): number[] | null => { const v = [...(volStep() ?? []), ...(macStep(t) ?? []), ...(prStep(t) ?? [])], sl = (sA && (sounding || fTick(t) <= sTail)) || ((rOn || pm) && sounding) ? slideCmd(t) : []; return v.length || sl.length ? [...v, ...sl] : null; };
+      const tickPre = (t: number): number[] | null => { const v = [...(volStep() ?? []), ...(macStep(t) ?? []), ...(prStep(t) ?? [])], sl = (sA && (sounding || fTick(t) <= sTail)) || ((rOn || pm || fxRow.length) && sounding) ? slideCmd(t) : []; return v.length || sl.length ? [...v, ...sl] : null; };
       let curIns = held ? lastIns : dacMode && !isDac(ins) ? -1 : ins; // a compat-DAC head sends no E1, so the next FM note must
       type Tok = { cmd: 'note' | 'tie' | 'rest'; n: number; t: number; pre: number[] };
       const tok: Tok[] = [];
@@ -1165,8 +1170,14 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         i0 = i === 0;
         for (let k = 0; k < delay; k++) addTick(tickPre(tick + k), cutHere(k));
         if (cell && cell.volume >= 0) { vol = cell.volume; vol256 = vol << 8; if (!(kind === 'fm' && macOn)) cmds.push(...volCmd(outV = vol)); }
+        // A note clears 00xy on PSG (sms.cpp keyOffAffectsArp) and, under compatibleArpeggio, skips the arp on its tick (playback.cpp).
+        if (nv > NO_NOTE && nv < 253) { if (kind !== 'fm') fxArp = 0; if (fxArp && m.compatFlags.compatibleArpeggio) fxYield = true; }
+        // E0xx arp speed: every channel's (arpSpeedGlobal) lands before any channel's tick runs.
+        for (let c2 = 0; c2 < nCh; c2++) if (c2 === ch || m.compatFlags.arpSpeedGlobal) for (const e of cellAt(c2, c.o, r)?.effects ?? []) if (e.type === 0xe0 && e.value > 0) fxSp = e.value;
         for (const e of cell?.effects ?? []) {
           if (e.type < 0 || FX_FLOW.has(e.type)) continue;
+          if (e.type === 0xe0) continue;
+          if (e.type === 0x00 && kind !== 'noise') { fxArp = Math.max(0, e.value); if (!fxArp && m.compatFlags.arp0Reset) fxRst = true; continue; }
           // 10xy: LFO enable x, speed y (genesis.cpp DIV_CMD_FM_LFO). 80xx: linear pan, on Genesis only full left (00) and right (FF) mute a side.
           if (e.type === 0x10 && kind === 'fm') { cmds.push(0xf6, 0x22, ((e.value & 7) | ((e.value >> 4) << 3)) & 0xff); continue; }
           // 19xx: attack rate xx of all operators (genesis.cpp DIV_CMD_FM_AR, value -1), RS kept. Travels in the voice like 16xy.
@@ -1292,6 +1303,23 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
           if (smp >= 0 && smp < m.samples.length && m.samples[smp].length > 0) dacHdr = pcmRef(smp, a?.useNoteMap ? a.noteMap?.[fn]?.freq ?? fn : fn, dacVol(vol), Math.max(0, rowOff));
         }
         const isNote = nv > NO_NOTE && nv < 253 && (!dac || dacHdr >= 0), isOff = (dac && dacHdr < 0) || nv >= 253 || (dacOff && !isNote);
+        // 00xy over this row's Furnace ticks: a NOTE_ON plays the base note, then the arp step of the same tick runs (playback.cpp).
+        if (isNote) { fxO = 0; if (m.compatFlags.resetArpPhaseOnNewNote) fxSt = 255; }
+        if (fxRst) { fxO = 0; fxRst = false; }
+        if (m.compatFlags.rowResetsArpPos) fxSt = 255;
+        fxRow = [];
+        if (fxArp && (dac || pcmOn || delay || insRef(kind, ins).mtab >= 0)) lossy.add(dac || pcmOn ? '00xy on a sample' : delay ? '00xy with EDxx delay' : '00xy on an instrument arp macro (the table transpose replaces it)');
+        else if (fxArp || fxO) {
+          // Furnace holds the arp while a slide runs (portaSpeed >= 1). shortcut: frozen for the whole row; upgrade if a song arps into a 03xx.
+          const held = !!(prate || nrate || portaXx || pXx);
+          if (fxArp && held) lossy.add('00xy under a pitch slide (held)');
+          fxF0 = fTick(tick);
+          for (let f = fxF0; f < fTick(tick + c.ticks[i]); f++) {
+            if (fxArp && !fxYield && !held) { if (--fxTk < 1) { fxTk = fxSp; fxSt = fxSt >= 2 ? 0 : fxSt + 1; fxO = [0, fxArp >> 4, fxArp & 15][fxSt]; } }
+            else fxYield = false;
+            fxRow.push(fxO);
+          }
+        }
         // shortcut: a 90xx without a sample note (Furnace jumps the playing sample and the next note keeps setPos) is dropped; upgrade with a header at the jump.
         if (rowOff >= 0 && !dac) lossy.add('90xx-92xx sample offset without a sample note (ignored)');
         if (pcmOn && !isNote && cell && cell.volume >= 0 && isDac(ins) && !m.compatFlags.noOPN2Vol) lossy.add('FM6 DAC volume change mid-note (driver 2 dB step only)');
@@ -1311,7 +1339,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         else if (pChanged && sounding && (prate || poff) && !rOn) cmds.push(...pslideCmd());
         // 01xx/02xx on a held note slides on from the pitch it has now; 0100/0200 holds that pitch.
         if (!isNote && nChanged && sounding && curNv >= 0 && (nrate || npPath.length)) cmds.push(...nslideCmd(npNow(fTick(tick + delay)), fTick(tick + delay)));
-        if (!isNote && sounding && (sA || trsOut !== kb || rOn || pm || rEnd)) cmds.push(...slideCmd(tick + delay));
+        if (!isNote && sounding && (sA || trsOut !== kb || rOn || pm || rEnd || fxRow.length)) cmds.push(...slideCmd(tick + delay));
         // 04xy without a note retunes the vibrato whatever the key state, also before the first note: Furnace runs vibrato per tick on
         // every channel, and a loop back into this chunk replays it on a release tail (FM4 newer_song_lol o2 r2, 10.83 s and 96.0 s).
         if (!isNote && vChanged) { cmds.push(...(vDepth ? vibCmd(tick + delay) : sounding && (prate || poff) ? pslideCmd() : [0xe8, insRef(kind, ins).peg + 1])); pegDirty = true; }
@@ -1413,7 +1441,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
             else if (prate) { if (!rOn && (pChanged || pInit || !pegDirty || pLimit() !== pLimWas)) cmds.push(...pslideCmd()); }
             else if (nrate) cmds.push(...nslideCmd(nv, fNow));
             else if (pegDirty) cmds.push(0xe8, insRef(kind, ins).peg + 1);
-            if (trsOut !== kb || sA || rOn || pm || rEnd || (kind === 'fm' && dtnOut !== effDtn())) cmds.push(...slideCmd(tick + delay));
+            if (trsOut !== kb || sA || rOn || pm || rEnd || fxRow.length || (kind === 'fm' && dtnOut !== effDtn())) cmds.push(...slideCmd(tick + delay));
             pegDirty = slide || prate !== 0 || nrate !== 0; portaXx = 0;
             if (!slur) { arpT0 = tick + delay; if (baked && insRef(kind, ins).mtab >= 0) cmds.push(0xeb, insRef(kind, ins).mtab + 1); baked = false; }
             if (vDepth) {
