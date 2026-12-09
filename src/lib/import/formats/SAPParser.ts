@@ -270,7 +270,8 @@ export async function parseSAPFile(buffer: ArrayBuffer, filename: string): Promi
   }
 
   return {
-    name: (meta.name || filename.replace(/\.sap$/i, '')) + (meta.author ? ` — ${meta.author}` : ''),
+    name: meta.name || filename.replace(/\.sap$/i, ''),
+    author: meta.author || undefined,
     format: 'ASAP' as TrackerFormat,
     patterns: [pattern],
     instruments,

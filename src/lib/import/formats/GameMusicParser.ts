@@ -217,7 +217,8 @@ export async function parseGameMusicFile(buffer: ArrayBuffer, filename = 'song',
   const game = h.title && h.game ? ` (${h.game})` : '';
   const sub = h.tracks > 1 ? ` [${track + 1}/${h.tracks}]` : '';
   return {
-    name: base + game + sub + (h.author ? ` — ${h.author}` : ''),
+    name: base + game + sub,
+    author: h.author || undefined,
     format: (type === 'NSFE' ? 'NSF' : type) as TrackerFormat,
     patterns: [pattern],
     instruments,

@@ -48,7 +48,8 @@ export async function parseSNDHFile(buffer: ArrayBuffer, filename = 'song.snd', 
   const base = meta?.title || filename.replace(/\.(snd|sndh)$/i, '');
   const sub = subtunes > 1 ? ` (${track || 1}/${subtunes})` : '';
   return {
-    name: base + sub + (meta?.composer ? ` — ${meta.composer}` : ''),
+    name: base + sub,
+    author: meta?.composer || undefined,
     format: 'SNDH' as TrackerFormat,
     patterns: [pattern],
     instruments,

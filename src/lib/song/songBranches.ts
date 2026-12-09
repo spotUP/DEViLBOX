@@ -161,7 +161,7 @@ async function importTrackerModuleUnloaded(
   await applySong({
     instruments: song.instruments, patterns: song.patterns, order: song.songPositions,
     bpm: song.initialBPM, speed: song.initialSpeed,
-    metadata: { name: song.name, description: `Imported from ${file.name}` },
+    metadata: { name: song.name, author: song.author, description: `Imported from ${file.name}` },
     // The parser's copy of the original bytes when it keeps one (MOD, XM).
     originalModuleData: song.originalModuleData ?? { base64: '', format: knownFormat },
     // Asked not to play through libopenmpt: the parse still carries the bytes.

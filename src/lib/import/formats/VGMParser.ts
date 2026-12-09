@@ -518,7 +518,8 @@ export async function parseVGMFile(buffer: ArrayBuffer, filename: string): Promi
   const title = gd3.trackName || gd3.gameName || filename.replace(/\.(vgm|vgz)$/i, '');
 
   return {
-    name: title + (gd3.author ? ` — ${gd3.author}` : ''),
+    name: title,
+    author: gd3.author || undefined,
     format: 'VGM' as TrackerFormat,
     patterns: [pattern],
     instruments,

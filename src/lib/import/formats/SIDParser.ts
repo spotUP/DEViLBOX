@@ -513,7 +513,8 @@ export async function parseSIDFile(buffer: ArrayBuffer, filename: string): Promi
   for (const p of patterns) p.importMetadata = meta;
 
   return {
-    name: (title || filename.replace(/\.sid$/i, '')) + (author ? ` — ${author}` : ''),
+    name: title || filename.replace(/\.sid$/i, ''),
+    author: author || undefined,
     format: 'SID' as TrackerFormat,
     patterns,
     instruments,

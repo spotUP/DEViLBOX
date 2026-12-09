@@ -260,7 +260,10 @@ export interface ChannelState {
  * Song data for playback
  */
 export interface TrackerSong {
+  /** The song's title only; the composer goes in author. */
   name: string;
+  /** Composer / artist the file names (SID, SAP, SNDH, VGM GD3, S98, GME headers). */
+  author?: string;
   format: TrackerFormat;
   patterns: Pattern[];
   instruments: InstrumentConfig[];

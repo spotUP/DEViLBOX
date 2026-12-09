@@ -107,7 +107,8 @@ export async function parseS98File(buffer: ArrayBuffer, filename = 'song.s98'): 
   const base = h.title || h.game || filename.replace(/\.s98$/i, '');
   const game = h.title && h.game ? ` (${h.game})` : '';
   return {
-    name: base + game + (h.artist ? ` — ${h.artist}` : ''),
+    name: base + game,
+    author: h.artist || undefined,
     format: 'S98' as TrackerFormat,
     patterns: [pattern],
     instruments,
