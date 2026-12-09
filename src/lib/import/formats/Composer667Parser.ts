@@ -222,7 +222,7 @@ function _parse669(bytes: Uint8Array, filename: string): TrackerSong | null {
         if (noteInstr < 0xFE) {
           const rawNote = noteInstr >> 2;
           instrument    = ((noteInstr & 0x03) << 4) | (instrVol >> 4);
-          note = rawNote + 37;
+          note = rawNote + 25;
           if (note < 1)  note = 1;
           if (note > 96) note = 96;
           channelEffect[ch] = 0xFF;
@@ -329,7 +329,7 @@ function _parse669(bytes: Uint8Array, filename: string): TrackerSong | null {
     }
 
     const pcm = bytes.subarray(bytes.byteOffset + startOff, bytes.byteOffset + endOff);
-    return createSamplerInstrument(id, name, pcm, 64, SAMPLE_RATE, loopStart, loopEnd);
+    return createSamplerInstrument(id, name, pcm, 64, SAMPLE_RATE, loopStart, loopEnd, true);
   });
 
   const effectiveRestart = restartPos < rawOrders.length ? restartPos : 0;
@@ -356,7 +356,7 @@ function _parse669(bytes: Uint8Array, filename: string): TrackerSong | null {
 
   return {
     name:            songName || filename.replace(/\.[^/.]+$/, ''),
-    format:          'MOD' as TrackerFormat,
+    format:          'XM' as TrackerFormat,
     patterns,
     instruments,
     songPositions,

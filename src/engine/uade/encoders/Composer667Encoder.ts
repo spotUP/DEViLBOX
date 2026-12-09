@@ -75,7 +75,7 @@ function encode669Cell(cell: TrackerCell): Uint8Array {
     out[1] = rawVol & 0x0F;
   } else {
     // Has note (and possibly volume)
-    const rawNote = Math.max(0, Math.min(63, note - 37));
+    const rawNote = Math.max(0, Math.min(63, note - 25));
     const instrHi = instr & 0x03;
     out[0] = (rawNote << 2) | instrHi;
 

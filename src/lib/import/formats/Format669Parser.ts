@@ -49,7 +49,7 @@ export function decode669Bytes(bytes: Uint8Array): TrackerCell {
   let instrument = 0;
   let volume = 0;
   if (byte0 < 0xFE) {
-    note = Math.max(1, Math.min(96, (byte0 >> 2) + 37));
+    note = Math.max(1, Math.min(96, (byte0 >> 2) + 25));
     instrument = (((byte0 & 0x03) << 4) | (byte1 >> 4)) + 1;
   }
   if (byte0 <= 0xFE) volume = Math.round(((byte1 & 0x0F) * 64 + 8) / 15);
@@ -83,7 +83,7 @@ export function encode669Edit(cell: TrackerCell, stored?: Uint8Array, channel?: 
     const vol = volume !== was.volume ? nibble(volume) : stored[0] === 0xFF && note > 0 ? 15 : stored[1] & 0x0F;
     if (note > 0) {
       const inst6 = Math.max(0, ((cell.instrument ?? 0) || was.instrument || 1) - 1) & 0x3F;
-      out[0] = (Math.max(0, Math.min(63, note - 37)) << 2) | (inst6 >> 4);
+      out[0] = (Math.max(0, Math.min(63, note - 25)) << 2) | (inst6 >> 4);
       out[1] = ((inst6 & 0x0F) << 4) | vol;
     } else if (volume > 0) {
       out[0] = 0xFE;
@@ -293,7 +293,7 @@ export async function parse669File(
           const rawNote = noteInstr >> 2;
           instrument    = ((noteInstr & 0x03) << 4) | (instrVol >> 4);
           // OpenMPT: m->note = rawNote + 36 + NOTE_MIN (NOTE_MIN=1), giving C-3 at rawNote=0
-          note = rawNote + 37;
+          note = rawNote + 25;
           if (note < 1)  note = 1;
           if (note > 96) note = 96;
           channelEffect[ch] = 0xFF;
@@ -435,7 +435,7 @@ export async function parse669File(
     const pcm = new Uint8Array(unsigned.length);
     for (let j = 0; j < unsigned.length; j++) pcm[j] = unsigned[j] ^ 0x80;
 
-    return createSamplerInstrument(id, name, pcm, 64, SAMPLE_RATE, loopStart, loopEnd);
+    return createSamplerInstrument(id, name, pcm, 64, SAMPLE_RATE, loopStart, loopEnd, true);
   });
 
   const effectiveRestart = restartPos < rawOrders.length ? restartPos : 0;
@@ -465,7 +465,7 @@ export async function parse669File(
 
   return {
     name:            songName || filename.replace(/\.[^/.]+$/, ''),
-    format:          'MOD' as TrackerFormat,
+    format:          'XM' as TrackerFormat,
     patterns,
     instruments,
     songPositions,
