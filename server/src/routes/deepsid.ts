@@ -73,6 +73,45 @@ interface HVSCFileRow {
   name: string;
   author: string;
   copyright: string;
+  stil: string;
+  csdbtype: string;
+  csdbid: number;
+  playertype: string;
+  playercompat: string;
+}
+
+/** One STIL block, in the shape SIDSTILTab renders. */
+interface STILEntry { title?: string; artist?: string; comment?: string[]; name?: string }
+
+/**
+ * Parse the raw HVSC STIL text DeepSID stores per file ("TITLE: ..", "COMMENT: ..",
+ * "(#2)" subtune markers, <br /> line breaks) into one entry per subtune block.
+ */
+export function parseSTIL(raw: string | null | undefined): STILEntry[] {
+  if (!raw) return [];
+  const lines = raw.replace(/<br\s*\/?>/gi, '\n').split('\n');
+  const entries: STILEntry[] = [];
+  let cur: STILEntry = {};
+  let key: keyof STILEntry | null = null;
+  const flush = () => { if (Object.keys(cur).length) entries.push(cur); cur = {}; key = null; };
+  for (const line of lines) {
+    const sub = line.match(/^\s*\(#(\d+)\)\s*$/);
+    if (sub) { flush(); continue; }
+    const kv = line.match(/^\s*(TITLE|ARTIST|COMMENT|NAME|AUTHOR):\s?(.*)$/);
+    if (kv) {
+      key = kv[1] === 'AUTHOR' ? 'artist' : (kv[1].toLowerCase() as keyof STILEntry);
+      if (key === 'comment') cur.comment = [...(cur.comment ?? []), kv[2].trim()];
+      else if (cur[key]) { flush(); key = kv[1] === 'AUTHOR' ? 'artist' : (kv[1].toLowerCase() as keyof STILEntry); (cur as Record<string, string>)[key] = kv[2].trim(); }
+      else (cur as Record<string, string>)[key] = kv[2].trim();
+      continue;
+    }
+    const text = line.trim();
+    if (!text || !key) continue;
+    if (key === 'comment') { const c = cur.comment ?? []; c[c.length - 1] = `${c[c.length - 1] ?? ''} ${text}`.trim(); cur.comment = c; }
+    else (cur as Record<string, string>)[key] = `${(cur as Record<string, string>)[key] ?? ''} ${text}`.trim();
+  }
+  flush();
+  return entries;
 }
 
 interface TagRow {
@@ -350,6 +389,9 @@ router.get('/file/:id', (req: Request, res: Response) => {
     clockSpeed: file.clockspeed,
     subtunes: file.subtunes,
     startSubtune: file.startsubtune,
+    stil: parseSTIL(file.stil),
+    csdbType: file.csdbtype || null,
+    csdbId: file.csdbid || null,
     tags: tags.map(t => ({ name: t.name, type: t.type })),
     youtube: youtube.map(y => ({
       channel: y.channel,
@@ -382,6 +424,60 @@ router.get('/file-by-path', (req: Request, res: Response) => {
   res.redirect(`/api/deepsid/file/${file.id}`);
 });
 
+// ── GET /api/deepsid/csdb/scener/:id ───────────────────────────────────────
+// CSDb's webservice only serves XML (output=json is ignored), sends no CORS headers and
+// the page is cross-origin isolated, so the browser cannot read it directly. Fetch it
+// here and reduce it to the fields SIDCSDbTab shows.
+
+const csdbCache = new Map<number, { at: number; body: unknown }>();
+const CSDB_TTL_MS = 6 * 60 * 60 * 1000;
+
+const xmlText = (s: string) => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+const tag = (block: string, name: string) => {
+  const m = block.match(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`));
+  return m ? xmlText(m[1].trim()) : undefined;
+};
+
+router.get('/csdb/scener/:id', async (req: Request, res: Response) => {
+  const id = parseInt(req.params.id);
+  if (!Number.isFinite(id) || id <= 0) return res.status(400).json({ error: 'Bad id' });
+  const hit = csdbCache.get(id);
+  if (hit && Date.now() - hit.at < CSDB_TTL_MS) return res.json(hit.body);
+  try {
+    const r = await fetch(`https://csdb.dk/webservice/?type=scener&id=${id}`, {
+      headers: { 'User-Agent': 'DEViLBOX/1.0' },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!r.ok) return res.status(502).json({ error: `CSDb HTTP ${r.status}` });
+    const xml = await r.text();
+    const seen = new Set<number>();
+    const releases: { id: number; name: string; type?: string; year?: string; event?: string }[] = [];
+    for (const m of xml.matchAll(/<Credit>\s*<CreditType>([^<]*)<\/CreditType>\s*<Release>([\s\S]*?)<\/Release>/g)) {
+      const rid = Number(tag(m[2], 'ID') ?? 0);
+      if (!rid || seen.has(rid)) continue;
+      seen.add(rid);
+      releases.push({ id: rid, name: tag(m[2], 'Name') ?? 'Unknown', type: tag(m[2], 'Type'), year: tag(m[2], 'ReleaseYear') });
+    }
+    releases.sort((a, b) => Number(a.year ?? 9999) - Number(b.year ?? 9999));
+    const groups: { id: number; name: string }[] = [];
+    const memberships = xml.match(/<Memberships>([\s\S]*?)<\/Memberships>/)?.[1] ?? '';
+    for (const m of memberships.matchAll(/<Group>([\s\S]*?)<\/Group>/g)) {
+      groups.push({ id: Number(tag(m[1], 'ID') ?? 0), name: tag(m[1], 'Name') ?? 'Unknown' });
+    }
+    const body = {
+      handle: xmlText(xml.match(/<Handle><ID>\d+<\/ID>\s*<Handle>([^<]*)<\/Handle>/)?.[1] ?? '') || undefined,
+      country: tag(xml, 'Country'),
+      groups,
+      releases: releases.slice(0, 200),
+      releaseCount: releases.length,
+    };
+    csdbCache.set(id, { at: Date.now(), body });
+    res.json(body);
+  } catch (err) {
+    res.status(502).json({ error: `CSDb unreachable: ${(err as Error).message}` });
+  }
+});
+
 // ── GET /api/deepsid/player/:name ───────────────────────────────────────────
 
 router.get('/player/:name', (req: Request, res: Response) => {
@@ -393,7 +489,21 @@ router.get('/player/:name', (req: Request, res: Response) => {
     'SELECT playerid FROM players_lookup WHERE player = ? LIMIT 1'
   ).get(name) as { playerid: number } | undefined;
 
-  if (!lookup) return res.status(404).json({ error: 'Player not found' });
+  if (!lookup) {
+    // Most HVSC files name a composer routine ("Rob_Hubbard") that has no players_info
+    // entry; DeepSID then shows the file's own player type, so do the same.
+    const own = db.prepare(
+      'SELECT playertype, playercompat FROM hvsc_files WHERE player = ? AND playertype != \'\' LIMIT 1'
+    ).get(name) as { playertype: string; playercompat: string } | undefined;
+    if (!own) return res.status(404).json({ error: 'Player not found' });
+    return res.json({
+      title: name.replace(/_/g, ' '),
+      description: [own.playertype, own.playercompat].filter(Boolean).join(' - '),
+      developer: '',
+      startYear: null,
+      endYear: null,
+    });
+  }
 
   const info = db.prepare('SELECT * FROM players_info WHERE id = ?')
     .get(lookup.playerid) as PlayerInfoRow | undefined;

@@ -55,6 +55,8 @@ export interface DeepSIDFileInfo {
   tags: { name: string; type: string }[];
   youtube: { channel: string; videoId: string; subtune: number; isDefault: boolean }[];
   lengths: { subtune: number; length: string }[];
+  /** STIL entries (per subtune) when HVSC has them. */
+  stil?: { title?: string; artist?: string; comment?: string[]; name?: string }[];
 }
 
 export interface DeepSIDStats {

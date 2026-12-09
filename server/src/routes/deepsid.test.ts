@@ -35,7 +35,8 @@ beforeAll(async () => {
       brand TEXT, branddark TEXT, csdbtype TEXT, csdbid INTEGER, imagesource TEXT);
     CREATE TABLE composers_links (id INTEGER, composers_id INTEGER, name TEXT, url TEXT);
     CREATE TABLE hvsc_files (id INTEGER, fullname TEXT, player TEXT, lengths TEXT, type TEXT, version TEXT, clockspeed TEXT,
-      sidmodel TEXT, subtunes INTEGER, startsubtune INTEGER, name TEXT, author TEXT, copyright TEXT);
+      sidmodel TEXT, subtunes INTEGER, startsubtune INTEGER, name TEXT, author TEXT, copyright TEXT,
+      stil TEXT DEFAULT '', csdbtype TEXT DEFAULT '', csdbid INTEGER DEFAULT 0, playertype TEXT DEFAULT '', playercompat TEXT DEFAULT '');
     CREATE TABLE hvsc_lengths (fullname TEXT, subtune INTEGER, length TEXT);
     CREATE TABLE tags_info (id INTEGER, name TEXT, type TEXT);
     CREATE TABLE tags_lookup (id INTEGER, files_id INTEGER, tags_id INTEGER);
@@ -46,9 +47,10 @@ beforeAll(async () => {
       '1955-01-01', '0000-00-00', '', 'Legend', 'UK', 'Gremlin|1985-1987', '', 'ea.png', 'ea_dark.png', 'sceners', 7, '');
     INSERT INTO composers_links VALUES (1, 1, 'Home', 'http://example.com');
     INSERT INTO hvsc_files VALUES (10, '${HV}/Commando.sid', 'Hubbard', '1:30', 'PSID', '2', 'PAL', 'MOS6581', 1, 1,
-      'Commando', 'Rob Hubbard', '1985 Elite');
+      'Commando', 'Rob Hubbard', '1985 Elite', 'COMMENT: "A story<br />that wraps."<br />(#2)<br />TITLE: Loader<br />ARTIST: Rob', 'sid', 14294, 'Normal built-in', 'C64 compatible');
     INSERT INTO hvsc_files VALUES (11, '${HV}/Delta.sid', 'Hubbard', '2:00', 'PSID', '2', 'PAL', 'MOS6581', 2, 1,
-      'Delta', 'Rob Hubbard', '1987 Thalamus');
+      'Delta', 'Rob Hubbard', '1987 Thalamus', '', '', 0, '', '');
+    INSERT INTO hvsc_files (id, fullname, player, playertype, playercompat) VALUES (12, 'x', 'Own_Routine', 'Normal built-in', 'C64 compatible');
     INSERT INTO hvsc_lengths VALUES ('${HV}/Commando.sid', 1, '1:30');
     INSERT INTO tags_info VALUES (1, 'Rock', 'music');
     INSERT INTO tags_lookup VALUES (1, 10, 1);
@@ -97,6 +99,8 @@ describe('/api/deepsid', () => {
     expect(body.tags).toHaveLength(1);
     expect(body.youtube.map((y: { videoId: string }) => y.videoId)).toEqual(['vid1', 'vid2']);
     expect(body.lengths).toEqual([{ subtune: 1, length: '1:30' }]);
+    expect(body.stil).toEqual([{ comment: ['"A story that wraps."'] }, { title: 'Loader', artist: 'Rob' }]);
+    expect(body).toMatchObject({ csdbType: 'sid', csdbId: 14294 });
     expect((await get('/file/999')).status).toBe(404);
   });
   it('file-by-path: plain and prefixed path, 400 and 404', async () => {
@@ -108,6 +112,7 @@ describe('/api/deepsid', () => {
   it('player/:name: info and 404', async () => {
     expect((await get('/player/Hubbard')).body).toMatchObject({ title: 'Rob Hubbard player', startYear: 1985, endYear: null });
     expect((await get('/player/none')).status).toBe(404);
+    expect((await get('/player/Own_Routine')).body).toMatchObject({ title: 'Own Routine', description: 'Normal built-in - C64 compatible' });
   });
   it('search: composers and files, tags category, empty query', async () => {
     const all = (await get('/search?q=Hubbard')).body;
@@ -118,7 +123,7 @@ describe('/api/deepsid', () => {
     expect((await get('/search?q=')).body).toEqual({ composers: [], files: [], total: 0 });
   });
   it('stats: row counts', async () => {
-    expect((await get('/stats')).body).toMatchObject({ composers: 1, files: 2, tags: 1, youtubeLinks: 3, hvscVersion: 83 });
+    expect((await get('/stats')).body).toMatchObject({ composers: 1, files: 3, tags: 1, youtubeLinks: 3, hvscVersion: 83 });
   });
   it('image: serves a file, rejects bad type, 404 missing', async () => {
     const r = await fetch(`${base}/image/composers/musicians_h_hubbard_rob.jpg`);

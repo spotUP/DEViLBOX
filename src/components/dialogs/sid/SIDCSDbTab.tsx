@@ -52,29 +52,14 @@ export const SIDCSDbTab: React.FC<SIDCSDbTabProps> = ({
     setLoading(true);
     setError(null);
 
-    fetch(`https://csdb.dk/webservice/?type=scener&id=${csdbId}&output=json`)
+    // Server proxy: csdb.dk serves XML without CORS headers, unreadable from this page.
+    fetch(`/api/deepsid/csdb/scener/${csdbId}`)
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
+        return res.json() as Promise<CSDbScener>;
       })
       .then((data) => {
-        if (cancelled) return;
-        // CSDb API returns nested structure
-        const s = data?.Scener;
-        setScener({
-          handle: s?.Handle,
-          groups: (s?.Group ?? []).map((g: any) => ({
-            id: Number(g?.ID ?? 0),
-            name: g?.Name ?? 'Unknown',
-          })),
-          releases: (s?.Release ?? []).map((r: any) => ({
-            id: Number(r?.ID ?? 0),
-            name: r?.Name ?? 'Unknown',
-            type: r?.Type,
-            year: r?.ReleaseYear,
-            event: r?.ReleasedAt,
-          })),
-        });
+        if (!cancelled) setScener(data);
       })
       .catch((err) => {
         if (!cancelled) setError(err.message);
