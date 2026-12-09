@@ -907,6 +907,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
     // An arp macro table writes t_trs too (`16 tt`, absolute, every step), so while it runs it would overwrite the slide's E4. Under
     // such a slide the slur note gets its own table (arpBake): arp value + slide transpose per sequence tick, and E4 stays out.
     let sA = 0, sStep = 0, sF0 = 0, trsOut = 0, arpT0 = 0, baked = false;
+    let kbArp = false; // an FM note past C-0..A-7 runs its own copy of the instrument arp table with the key offset kb in each step
     // 00xy as Furnace's chan state (playback.cpp nextTick): arpStage steps note, +x, +y every arpSpeed Furnace ticks, each a LEGATO,
     // so slideCmd adds the offset the last step set (fxO) to its E4. fxRow: that offset per Furnace tick of this row from fxF0.
     // shortcut: the PSG period fix (psgFix) is the base note's, an arp step may land one period off; upgrade if a PSG arp is measured off.
@@ -1429,7 +1430,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
             // slideCmd adds kb to every E4 it writes.
             if (kind === 'fm') {
               kb = n < 0 ? Math.max(-60, n) : Math.max(0, Math.min(119, n) - MAX_NOTE); n -= kb;
-              if (kb && (baked || (insRef(kind, ins).mtab >= 0 && !hasFixedArp(ins)))) lossy.add('FM note outside C-0..A-7 under an arp macro (the table transpose replaces the key offset)');
+              if (kb && (baked || (slur && insRef(kind, ins).mtab >= 0 && !hasFixedArp(ins)))) lossy.add('FM note outside C-0..A-7 under an arp macro (the table transpose replaces the key offset)');
               if (ci === loopChunk && i === firstNote) trsOut = NaN; // the loop pass enters with the song-end E4
             }
             if (n < 0 || n > MAX_NOTE) { lossy.add(`${kind.toUpperCase()} note out of range (clamped)`); n = Math.max(0, Math.min(MAX_NOTE, n)); }
@@ -1439,7 +1440,11 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
             // A fixed arp step pins a Furnace note: per note-on, `16 tt` = the fixed key minus the note byte (FM: the kb offset is
             // lost under any arp table, see above). Under a slur the running table keeps the old note's transpose.
             const easyNoise = kind === 'noise' && !!(noise & 2), am = macro(m.instruments[ins], MACRO_ARP, m.version), fixedArp = hasFixedArp(ins);
-            if (am && (easyNoise || fixedArp) && insRef(kind, ins).mtab >= 0) {
+            // A relative arp table's `16 tt` replaces kb too, so an FM note outside C-0..A-7 gets the table with kb added to every step.
+            const ownKb = kind === 'fm' && kb !== 0 && !slur && !fixedArp && !!am;
+            if (kbArp && !ownKb && !slur && insRef(kind, ins).mtab >= 0) cmds.push(0xeb, insRef(kind, ins).mtab + 1);
+            if (!slur) kbArp = ownKb && insRef(kind, ins).mtab >= 0;
+            if (am && (easyNoise || fixedArp || ownKb) && insRef(kind, ins).mtab >= 0) {
               const nb = n, key = (f: number) => (easyNoise ? noiseKey(m, f) : f) - nb;
               if (slur && fixedArp) lossy.add('fixed arpeggio macro under a legato or 03xx note (keeps the previous note\'s table)');
               // Relative steps keep the FM key offset kb here (the table is this note's own).

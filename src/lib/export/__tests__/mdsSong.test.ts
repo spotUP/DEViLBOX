@@ -796,6 +796,11 @@ describe('furnaceToMds', () => {
     expect(r.lossy.filter((l) => /PSG3 period 0/.test(l))).toEqual([]);
   });
 
+  it('FM note outside C-0..A-7 under a relative arp macro gets its own table with the key offset (Shovel_Knight_Title)', async () => {
+    const r = await convert('Shovel_Knight_Title.fur');
+    expect(r.lossy.filter((l) => /outside C-0/.test(l))).toEqual([]);
+  });
+
   it('Solar_Man: 0Cxx retrigger re-keys the row note every xx ticks, not a lossy effect', async () => {
     const notes = async (rt: boolean) => {
       const m = await parse('Solar_Man.fur');
