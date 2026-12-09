@@ -823,6 +823,23 @@ describe('furnaceToMds', () => {
     expect(r.lossy.filter((l) => /PSG3 period 0/.test(l))).toEqual([]);
   });
 
+  it('00xy on a one-shot arp macro: the note\'s own table carries macro + 00xy per tick, E4 carries 00xy once the macro ends (Solar_Man ins 21)', async () => {
+    // genesis.cpp: a running arp macro sets baseFreq = chan.note + arp.val each tick, and 00xy's LEGATO sets chan.note = note + offset,
+    // so they add; once the one-shot macro ends only the LEGATO offset is left. `16 tt` replaces t_trs, so E4 waits for the table end.
+    const m = await parse('Solar_Man.fur');
+    m.subsongs[0].arpLen = 1; m.compatFlags.arpSpeedGlobal = true;
+    const cell = m.patterns.get(`0_0_${m.subsongs[0].orders[0][0]}`)!.rows[0]!;
+    cell.instrument = 21; // arp 12,0 one-shot, speed 1
+    cell.effects = [...(cell.effects ?? []), { type: 0x00, value: 0x47 }];
+    const r = furnaceToMds(m);
+    expect(r.lossy.filter((l) => l.startsWith('00xy on an instrument arp macro'))).toEqual([]);
+    expect(Buffer.from(r.seq).toString('hex')).toContain('160c8100160481'); // 12 + 0, 0 + 4
+    const e4: Array<[number, number]> = [];
+    decode(r.seq, false, false, 0, (_ch, c, a, _b, tick) => { if (c === 0xe4 && tick > 0 && tick < 5) e4.push([tick, (a << 24) >> 24]); });
+    expect(e4).toEqual([[2, 7], [3, 0], [4, 4]]);
+    // SpareHalloween2 FM o70: 00 7c over 40 rows on Organe!? (arp -1,0) is the same case.
+    expect((await convert('SpareHalloween2.fur')).lossy.filter((l) => l.startsWith('00xy on an instrument arp macro'))).toEqual([]);
+  });
   it('FM note outside C-0..A-7 under a relative arp macro gets its own table with the key offset (Shovel_Knight_Title)', async () => {
     const r = await convert('Shovel_Knight_Title.fur');
     expect(r.lossy.filter((l) => /outside C-0/.test(l))).toEqual([]);

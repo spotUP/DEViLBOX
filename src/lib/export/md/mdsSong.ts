@@ -907,7 +907,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
     // An arp macro table writes t_trs too (`16 tt`, absolute, every step), so while it runs it would overwrite the slide's E4. Under
     // such a slide the slur note gets its own table (arpBake): arp value + slide transpose per sequence tick, and E4 stays out.
     let sA = 0, sStep = 0, sF0 = 0, trsOut = 0, arpT0 = 0, baked = false;
-    let kbArp = false; // an FM note past C-0..A-7 runs its own copy of the instrument arp table with the key offset kb in each step
+    let kbArp = false, fxTabEnd = -1; // an FM note past C-0..A-7 runs its own copy of the instrument arp table with the key offset kb in each step
     // 00xy as Furnace's chan state (playback.cpp nextTick): arpStage steps note, +x, +y every arpSpeed Furnace ticks, each a LEGATO,
     // so slideCmd adds the offset the last step set (fxO) to its E4. fxRow: that offset per Furnace tick of this row from fxF0.
     // shortcut: the PSG period fix (psgFix) is the base note's, an arp step may land one period off; upgrade if a PSG arp is measured off.
@@ -944,7 +944,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
       const f = fTick(t), so = slideOff(f), off = so + rampOff(f) + (pm ? macroStep(pm, f - pmF0).v : 0), o = slidePitch(off, t), st = Math.floor((o + 128) / 256), tr = kb + st + fxArpAt(f), d = o - 256 * st, out: number[] = [];
       if (!so) sA = 0;
       rEnd = false;
-      if (baked) trsOut = tr;
+      if (baked || f < fxTabEnd) trsOut = tr;
       else if (tr !== trsOut) out.push(0xe4, (trsOut = tr) & 0xff);
       if (d !== dtnOut) out.push(0xe6, (dtnOut = d) & 0xff);
       return out;
@@ -1348,7 +1348,13 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         if (fxRst) { fxO = 0; fxRst = false; }
         if (m.compatFlags.rowResetsArpPos) fxSt = 255;
         fxRow = [];
-        if (fxArp && (dac || pcmOn || delay || insRef(kind, ins).mtab >= 0)) lossy.add(dac || pcmOn ? '00xy on a sample' : delay ? '00xy with EDxx delay' : '00xy on an instrument arp macro (the table transpose replaces it)');
+        // Furnace adds a relative arp macro to the note 00xy has set (genesis.cpp LEGATO sets note, calcFreq adds arpOff; the old arp
+        // strategy re-adds the macro on each macro tick, so speed 1 there), but `16 tt` replaces E4: a one-shot table ending on 0 gets
+        // the row's 00xy offsets baked into a per-note copy (fxTab), and E4 carries 00xy after it ends.
+        const amF = insRef(kind, ins).mtab >= 0 ? macro(m.instruments[ins], MACRO_ARP, m.version) : undefined;
+        const fxTab = !!amF && !amF.delay && !(amF.loop >= 0 && amF.loop < amF.length && amF.loop !== 255) && !amF.data.slice(0, amF.length).some(arpIsFixed)
+          && ((amF.data[amF.length - 1] << 2) >> 2) === 0 && (amF.speed <= 1 || (!!m.compatFlags.linearPitch && !m.compatFlags.oldArpStrategy));
+        if (fxArp && (dac || pcmOn || delay || (insRef(kind, ins).mtab >= 0 && !fxTab))) lossy.add(dac || pcmOn ? '00xy on a sample' : delay ? '00xy with EDxx delay' : '00xy on an instrument arp macro (the table transpose replaces it)');
         else if (fxArp || fxO) {
           // Furnace steps the arp only while portaSpeed < 1 (playback.cpp nextTick, after the porta step of the same tick). A linear
           // 01xx/02xx keeps portaSpeed until its Furnace target (note 119 / -60) is reached with targetResetsSlides: per Furnace tick j
@@ -1456,14 +1462,19 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
             // lost under any arp table, see above). Under a slur the running table keeps the old note's transpose.
             const easyNoise = kind === 'noise' && !!(noise & 2), am = macro(m.instruments[ins], MACRO_ARP, m.version), fixedArp = hasFixedArp(ins);
             // A relative arp table's `16 tt` replaces kb too, so an FM note outside C-0..A-7 gets the table with kb added to every step.
-            const ownKb = kind === 'fm' && kb !== 0 && !slur && !fixedArp && !!am;
+            // 00xy on a one-shot arp (fxTab): the copy also carries the row's 00xy offset per Furnace tick; E4 waits until it ends (fxTabEnd).
+            const fxL = am ? am.length * Math.max(1, am.speed) : 0, fxOwn = fxTab && !slur && fxRow.slice(0, fxL).some(Boolean);
+            if (fxOwn && fxL > fxRow.length) lossy.add('00xy on an instrument arp macro longer than the row (the row\'s last offset held)');
+            if (!slur) fxTabEnd = fxOwn ? fxF0 + fxL : -1;
+            const ownKb = ((kind === 'fm' && kb !== 0) || fxOwn) && !slur && !fixedArp && !!am;
             if (kbArp && !ownKb && !slur && insRef(kind, ins).mtab >= 0) cmds.push(0xeb, insRef(kind, ins).mtab + 1);
             if (!slur) kbArp = ownKb && insRef(kind, ins).mtab >= 0;
             if (am && (easyNoise || fixedArp || ownKb) && insRef(kind, ins).mtab >= 0) {
               const nb = n, key = (f: number) => (easyNoise ? noiseKey(m, f) : f) - nb;
               if (slur && fixedArp) lossy.add('fixed arpeggio macro under a legato or 03xx note (keeps the previous note\'s table)');
               // Relative steps keep the FM key offset kb here (the table is this note's own).
-              const t = slur && fixedArp ? undefined : arpTable(am, lossy, (v) => (easyNoise ? key(nv + v) : v + kb), 1 / fpt, key);
+              const sp = Math.max(1, am.speed), amX: FurnaceMacro = fxOwn ? { ...am, speed: 1, length: fxL, data: Array.from({ length: fxL }, (_, j) => ((am.data[Math.floor(j / sp)] << 2) >> 2) + fxArpAt(fxF0 + j)) } : am;
+              const t = slur && fixedArp ? undefined : arpTable(amX, lossy, (v) => (easyNoise ? key(nv + v) : v + kb), 1 / fpt, key);
               if (t) { const k = t.join(','); if (!noiseArps.has(k)) noiseArps.set(k, tbItem(t)); cmds.push(0xeb, noiseArps.get(k)! + 1); if (kind === 'noise') trs = NaN; baked = false; }
               arpBase = nb;
             }
