@@ -46,6 +46,7 @@ const isIffSmusHeader = (b: Uint8Array): boolean =>
  */
 export const isAceTrackerModule = (b: Uint8Array): boolean =>
   b.length >= 4 && b[0] === 0x41 && b[1] === 0x4d && b[2] === 0x30 && b[3] === 0x31;
+export const ACE_TRACKER_NOT_PLAYABLE = 'Ace Tracker (Atari Falcon) modules are not playable yet';
 
 export function isSupportedByHeader(bytes: Uint8Array, filename?: string): boolean {
   return isSunTronicV13Format(bytes) || isBugMonSave(bytes) || isIffSmusHeader(bytes) || isVoices8Format(bytes)
