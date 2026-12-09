@@ -110,6 +110,8 @@
   border-color: var(--ft-control-border);
   border-radius: 0;
   background: var(--ft-control-bg, var(--color-bg-active));
+  /* the face sets the background, so it sets the text too (panel text on a light face is unreadable) */
+  color: var(--ft-control-text, var(--color-text-secondary));
   box-shadow: var(--ft-raised-shadow);
   transition: none;
 }
