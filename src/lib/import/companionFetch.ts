@@ -55,7 +55,8 @@ function expectsCompanions(filename: string, moduleBytes: ArrayBuffer | undefine
 }
 
 function isZoundMonitorContent(filename: string, moduleBytes: ArrayBuffer): boolean {
-  return detectFormatFromContent(filename, new Uint8Array(moduleBytes, 0, Math.min(128, moduleBytes.byteLength)))?.key === 'zoundMonitor';
+  // Whole file: the structure check of an extensionless song reads past the header.
+  return detectFormatFromContent(filename, new Uint8Array(moduleBytes))?.key === 'zoundMonitor';
 }
 
 /**

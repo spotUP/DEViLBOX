@@ -43,6 +43,9 @@ import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/type
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { encodeZoundMonitorCell } from '@/engine/uade/encoders/ZoundMonitorEncoder';
 import { createSamplerInstrument } from './AmigaUtils';
+import { isZoundMonitorFormat } from './ZoundMonitorDetect';
+
+export { isZoundMonitorFormat };
 
 // ── Constants ───────────────────────────────────────────────────────────────
 
@@ -173,15 +176,6 @@ function zmEffectToXM(control: number, param: number): { effTyp: number; eff: nu
 
 // ── Format detection ────────────────────────────────────────────────────────
 
-/**
- * Return true if `buffer` is a ZoundMonitor module.
- *
- * When `filename` is provided, the basename is checked for either:
- *   - ".sng" extension (e.g. "hittheroad.sng")
- *   - "sng." prefix (UADE convention, e.g. "sng.hittheroad")
- *
- * The structural binary check (DTP_Check2) is always performed.
- */
 /** The lower-case file name a sample slot's name opens (strips `df0:`, `Samples!`, a path, and `.smp`). */
 function sampleFileKey(name: string): string {
   return (name.split('/').pop() ?? name)
@@ -203,37 +197,6 @@ export function zoundMonitorUsesSample(song: Uint8Array, fileName: string): bool
     if (file === key || file === `${key}.smp` || file === name.toLowerCase()) return true;
   }
   return false;
-}
-
-export function isZoundMonitorFormat(buffer: ArrayBuffer, filename?: string): boolean {
-  const buf = new Uint8Array(buffer);
-
-  // ── Filename check (optional fast-reject) ─────────────────────────────────
-  if (filename !== undefined) {
-    const base = (filename.split('/').pop() ?? filename).toLowerCase();
-    if (!base.endsWith('.sng') && !base.startsWith('sng.')) return false;
-  }
-
-  if (buf.length < 870) return false;  // Need at least header + sample table + some data
-
-  // ── Compute structural offset (DTP_Check2) ─────────────────────────────────
-  const offset = (buf[0] + 1) * 16 + (buf[1] + 1) * 128 + 869;
-
-  if (offset >= buf.length) return false;
-  if (offset + 3 >= buf.length) return false;
-
-  const b0 = buf[offset];
-  const b1 = buf[offset + 1];
-  const b2 = buf[offset + 2];
-  const b3 = buf[offset + 3];
-
-  if (b0 === 0x64 /* 'd' */) {
-    // "df?:" pattern
-    return b1 === 0x66 /* 'f' */ && b3 === 0x3a /* ':' */;
-  } else {
-    // "?amp" pattern
-    return b1 === 0x61 /* 'a' */ && b2 === 0x6d /* 'm' */ && b3 === 0x70 /* 'p' */;
-  }
 }
 
 // ── Main parser ─────────────────────────────────────────────────────────────

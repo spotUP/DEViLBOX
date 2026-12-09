@@ -826,7 +826,7 @@ export async function loadSongFile(file: File, options: FileLoadOptions, preRead
   try {
     const detectBuf = preReadBuffer ?? await file.arrayBuffer();
     const { isSupportedByHeader } = await import('../import/FormatRegistry');
-    if (isSupportedByHeader(new Uint8Array(detectBuf))) {
+    if (isSupportedByHeader(new Uint8Array(detectBuf), file.name)) {
       // The name says nothing, so name-based preparation cannot read it:
       // straight to the importer's native-parser path with what we know.
       const info: ModuleInfo = {

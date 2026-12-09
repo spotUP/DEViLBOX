@@ -314,7 +314,8 @@ function subdirectories(moduleName: string, listing: CompanionListing, sources: 
     }
   }
   // ZoundMonitor .sng: Samples/ beside the song, or beside the song's directory.
-  if (name.endsWith('.sng')) {
+  // Modland names some songs without an extension (AJ/AJSong/AJSong + samples/).
+  if (name.endsWith('.sng') || !name.includes('.')) {
     const samples = dirNamed('samples');
     if (samples) {
       for (const f of samples[1]) if (!f.startsWith('.')) out.push(`${samples[0]}/${f}`);
@@ -452,14 +453,18 @@ export async function modlandListing(
   const subdirs: Record<string, string[]> = {};
   const wanted = ['instr'];
   if (opts.withInstruments) wanted.push('Instruments');
-  if (siblings.some((n) => /\.sng$/i.test(n))) wanted.push('Samples');
+  // Zound Monitor: a .sng, or an extensionless song beside its own samples/ (AJ/AJSong/AJSong), as listed.
+  const listed = siblings.find((n) => n.toLowerCase() === 'samples');
+  const samplesDir = listed ?? 'Samples';
+  const zoundMonitor = siblings.some((n) => /\.sng$/i.test(n) || (listed !== undefined && n !== listed && !n.includes('.')));
+  if (zoundMonitor) wanted.push(samplesDir);
   for (const sub of wanted) {
     const files = await list(`${base}/${sub}`);
     if (files.length > 0) subdirs[sub] = files;
   }
   const listing: CompanionListing = Object.keys(subdirs).length > 0 ? { siblings, subdirs } : { siblings };
   // Zound Monitor sets keep one Samples/ beside the authors' folders (Zound Monitor/Samples, songs in Zound Monitor/<author>/).
-  if (wanted.includes('Samples') && !subdirs.Samples) {
+  if (zoundMonitor && !subdirs[samplesDir]) {
     const parent = base.replace(/\/[^/]+$/, '');
     if (parent !== base) {
       const files = await list(`${parent}/Samples`);

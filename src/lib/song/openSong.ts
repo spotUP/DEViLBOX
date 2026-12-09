@@ -190,7 +190,7 @@ export async function classifySong(file: File): Promise<SongKind | null> {
     return null;
   }
   try {
-    if (isSupportedByHeader(new Uint8Array(await file.arrayBuffer()))) return 'header';
+    if (isSupportedByHeader(new Uint8Array(await file.arrayBuffer()), file.name)) return 'header';
   } catch { /* unreadable: not a song */ }
   return null;
 }

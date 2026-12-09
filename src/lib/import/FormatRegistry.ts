@@ -13,6 +13,7 @@ import { isRichardJosephSong } from './formats/RichardJosephDetect';
 import { isSunTronicV13Format } from './formats/SunTronicV13';
 import { isBugMonSave } from './formats/SidMon1Detect';
 import { isVoices8Format } from './formats/Voices8Detect';
+import { isZoundMonitorFormat } from './formats/ZoundMonitorDetect';
 import { hasMonotoneSignature } from './formats/monotoneGrid';
 import { isPieceFormat } from './formats/PieceParser';
 import { FORMAT_REGISTRY, type FormatDefinition } from './formatRegistryData';
@@ -31,13 +32,21 @@ export { getFormatExtensions, isSupportedFormat, detectFormat } from './formatFi
  * checks here unambiguous (strong magics only) so this never steals a drop from
  * another format. Currently: SunTronic V1.3 "Delirium" hunk executables,
  * SidMon 1.0 / BugMon editor song saves, IFF SMUS scores (FORM....SMUS),
- * 8 Voices songs (structure check, needs the first 0xD00 bytes).
+ * 8 Voices songs (structure check, needs the first 0xD00 bytes), and with
+ * `filename` an extensionless Zound Monitor song (modland AJ/AJSong/AJSong; its
+ * DTP_Check2 tag is four bytes, so only a name with no extension may take it).
  */
 const isIffSmusHeader = (b: Uint8Array): boolean =>
   b.length >= 12 && String.fromCharCode(...b.subarray(0, 4)) === 'FORM' && String.fromCharCode(...b.subarray(8, 12)) === 'SMUS';
 
-export function isSupportedByHeader(bytes: Uint8Array): boolean {
-  return isSunTronicV13Format(bytes) || isBugMonSave(bytes) || isIffSmusHeader(bytes) || isVoices8Format(bytes);
+export function isSupportedByHeader(bytes: Uint8Array, filename?: string): boolean {
+  return isSunTronicV13Format(bytes) || isBugMonSave(bytes) || isIffSmusHeader(bytes) || isVoices8Format(bytes)
+    || (filename !== undefined && isExtensionlessZoundMonitor(filename, bytes));
+}
+
+function isExtensionlessZoundMonitor(filename: string, bytes: Uint8Array): boolean {
+  const base = filename.split('/').pop() ?? filename;
+  return !base.includes('.') && isZoundMonitorFormat(bytes, base);
 }
 
 /**
@@ -62,6 +71,8 @@ export function detectFormatFromContent(filename: string, bytes: Uint8Array): Fo
     return true;
   };
   const byKey = (key: string): FormatDefinition | null => FORMAT_REGISTRY.find((f) => f.key === key) ?? null;
+
+  if (!byName && isExtensionlessZoundMonitor(filename, bytes)) return byKey('zoundMonitor');
 
   switch (ext) {
     case 'nsf':

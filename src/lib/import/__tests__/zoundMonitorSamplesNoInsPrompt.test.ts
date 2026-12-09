@@ -8,9 +8,10 @@
  * asked because the fallback keyed on the (wrong) .ins expectation.
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { expectedCompanionNames, modlandListing, resolveCompanions } from '../companionResolver';
+import { expectedCompanionNames, listingFromRelativePaths, modlandListing, resolveCompanions } from '../companionResolver';
+import { detectFormatFromContent, isSupportedByHeader } from '../FormatRegistry';
 import { gatherCompanions, type CompanionIO } from '../companionFetch';
 import { needsCompanionPrompt } from '../../song/importChoice';
 
@@ -62,5 +63,37 @@ describe('a Zound Monitor .sng never expects a .ins', () => {
     const io: CompanionIO = { listing: async () => listing, read: async () => new Uint8Array([1]).buffer };
     const found = await gatherCompanions('sonjavanveen.sng', 'pub/modules/Zoundmonitor/AJ/', buf(zmSong), io);
     expect([...found.keys()].sort()).toEqual(USED);
+  });
+
+  // ZOUNDMON-AJSONG: modland names AJ/AJSong/AJSong without .sng; its samples sit in its own lowercase samples/.
+  describe('an extensionless song (AJ/AJSong/AJSong) with its own samples/', () => {
+    const ajSong = readFileSync(join(ZM, 'AJ/AJSong/AJSong'));
+    const ajSamples = readdirSync(join(ZM, 'AJ/AJSong/samples')).filter((f) => !f.startsWith('.'));
+
+    it('is Zound Monitor by content, not by name', () => {
+      expect(detectFormatFromContent('AJSong', new Uint8Array(ajSong))?.key).toBe('zoundMonitor');
+      expect(isSupportedByHeader(new Uint8Array(ajSong), 'AJSong')).toBe(true);
+      expect(isSupportedByHeader(new Uint8Array(ajSong))).toBe(false); // the four-byte tag needs a name with no extension
+      expect(detectFormatFromContent('AJSong.mod', new Uint8Array(ajSong))?.key).not.toBe('zoundMonitor');
+    });
+
+    it('gathers every sample its table names from samples/ beside it', async () => {
+      const io: CompanionIO = {
+        listing: async () => listingFromRelativePaths(['AJSong', ...ajSamples.map((f) => `samples/${f}`)]),
+        read: async () => new Uint8Array([1]).buffer,
+      };
+      const found = await gatherCompanions('AJSong', 'songs/zoundmonitor/AJ/AJSong/', buf(ajSong), io);
+      expect([...found.keys()].sort()).toEqual(ajSamples.map((f) => `samples/${f}`).sort());
+    });
+
+    it('modland lists the lowercase samples/ beside it', async () => {
+      const tree: Record<string, string[]> = {
+        'pub/modules/Zoundmonitor/AJ/AJSong': ['AJSong', 'samples'],
+        'pub/modules/Zoundmonitor/AJ/AJSong/samples': ajSamples,
+      };
+      const listing = await modlandListing('pub/modules/Zoundmonitor/AJ/AJSong/', async (d) => tree[d] ?? []);
+      expect(listing?.subdirs?.samples).toEqual(ajSamples);
+      expect(resolveCompanions('AJSong', listing!).companions).toHaveLength(ajSamples.length);
+    });
   });
 });
