@@ -8,6 +8,7 @@
 import type { ColumnDef, FormatCell, FormatChannel } from '@/components/shared/format-editor-types';
 import type { TFMXNativeData, TFMXPatternCommand, TFMXTrackstepEntry } from '@/types/tfmxNative';
 import { headerChars } from '@/lib/tracker/caretGeometry';
+import type { EffectCellDescription } from '@/utils/effectCellDescription';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -360,4 +361,38 @@ export function tfmxTrackstepCellEdit(
     return { patNum: voice.patternNum, transpose: ((value & 0x100) ? -1 : 1) * (value & 0xFF) };
   }
   return null;
+}
+
+/** Grid cell fields the TFMX parser fills (TFMXParser.ts cell build). */
+interface TFMXGridCell { note?: number; effTyp?: number; eff?: number; effTyp2?: number; eff2?: number }
+
+const TFMX_CELL_MEANINGS: Record<number, string> = {
+  0x1: 'Loop back in the pattern.', 0x2: 'Continue in another pattern.', 0x4: 'Stop this voice.',
+  0x8: 'Glide the pitch (GSPT).', 0x9: 'Portamento to a note offset (ROPT).', 0xB: 'Play a pattern (PPAT).',
+  0xC: 'Lock the note (FXPR).', 0xD: 'Set a flag (FLAG).', 0xE: 'Stop a custom pattern.',
+};
+
+/**
+ * Hover description of a TFMX grid effect slot: inverts the parser's XM-style cell encoding back to
+ * the TFMX note-byte class or pattern command. Display only; the cell stays as typed.
+ */
+export function tfmxDescribeCell(cell: object | undefined, slot: number): EffectCellDescription | null {
+  if (!cell) return null;
+  const c = cell as TFMXGridCell;
+  const typ = (slot === 0 ? c.effTyp : c.effTyp2) ?? 0;
+  const val = (slot === 0 ? c.eff : c.eff2) ?? 0;
+  if (!typ && !val) return null;
+  const hex = (v: number) => v.toString(16).toUpperCase().padStart(2, '0');
+  const command = `${typ.toString(16).toUpperCase()}${hex(val)}`;
+  const hasNote = (c.note ?? 0) > 0 && c.note !== 97;
+  if (hasNote && slot === 0 && typ === 0x0F) return { command, name: 'Note with wait ($80-$BF)', meaning: 'Plays the note, then waits before the next pattern step.', value: `Wait ${val} jiffies` };
+  if (hasNote && slot === 0 && typ === 0x03) return { command, name: 'Portamento note ($C0-$EF)', meaning: 'Slides from the current pitch to this note.', value: `Speed ${val}` };
+  if (hasNote && slot === 1 && typ === 0x0E) return { command, name: 'Note with detune', meaning: 'Plays the note detuned; no wait.', value: `Detune ${val}` };
+  if (hasNote) return null;
+  if (typ === 0x0F) return { command, name: 'WAIT (F3)', meaning: 'Waits before the next pattern step.', value: `${val} jiffies` };
+  if (typ === 0x04) return { command, name: 'VIBR (F6)', meaning: 'Vibrato.', value: `Speed ${val >> 4}, depth ${val & 0x0F}` };
+  if (typ === 0x0A) return { command, name: 'ENVE (F7) or FADE (FA)', meaning: 'ENVE: volume envelope. FADE: fade the master volume.', value: `Value ${val}` };
+  if (typ === 0x0D) return { command, name: 'END (F0)', meaning: 'Ends the pattern; the trackstep advances.', value: 'None' };
+  const name = TFMX_PATTERN_COMMAND_NAMES[typ];
+  return name ? { command, name: `${name} (F${typ.toString(16).toUpperCase()})`, meaning: TFMX_CELL_MEANINGS[typ] ?? '', value: `Parameter ${val}` } : null;
 }

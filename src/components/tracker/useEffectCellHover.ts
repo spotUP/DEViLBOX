@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useRef } from 'react';
 import { useHoverTooltip } from '@components/ui/HoverTooltip';
-import { describeEffectSlot } from '@/utils/effectCellDescription';
+import { describeEffectSlot, type EffectCellDescription } from '@/utils/effectCellDescription';
 
 export const HOVER_DELAY_MS = 400;
 
@@ -17,6 +17,8 @@ interface HoverHit { channelIndex: number; rowIndex: number; columnType: string;
 export function useEffectCellHover(
   getCellFromCoords: (clientX: number, clientY: number) => HoverHit | null,
   getPatternCell: (channelIndex: number, rowIndex: number) => object | undefined,
+  /** Format-specific describer read at hover time; null falls back to the XM/FT2 table. */
+  getDescriber?: () => ((cell: object | undefined, slot: number) => EffectCellDescription | null) | null,
 ) {
   const { showAt, hide, tooltip } = useHoverTooltip();
   const keyRef = useRef<string | null>(null);
@@ -45,12 +47,12 @@ export function useEffectCellHover(
     keyRef.current = key;
     timerRef.current = window.setTimeout(() => {
       timerRef.current = null;
-      const d = describeEffectSlot(getPatternCell(hit.channelIndex, hit.rowIndex), slot);
+      const d = (getDescriber?.() ?? describeEffectSlot)(getPatternCell(hit.channelIndex, hit.rowIndex), slot);
       if (!d) return;
       const { x: px, y: py } = lastRef.current;
       showAt(`${d.command}  ${d.name}\n${d.meaning}\n${d.value}`, { left: px, width: 0, top: py - 12, bottom: py + 12 });
     }, HOVER_DELAY_MS);
-  }, [getCellFromCoords, getPatternCell, cancel, hide, showAt]);
+  }, [getCellFromCoords, getPatternCell, getDescriber, cancel, hide, showAt]);
 
   /** Wire to the grid's pointer-move; ignored while a button is held (selection, scratch). */
   const onHoverMove = useCallback((e: { clientX: number; clientY: number; buttons: number }) => {

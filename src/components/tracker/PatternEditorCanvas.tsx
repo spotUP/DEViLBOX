@@ -14,6 +14,7 @@ import { useMixerStore } from '@stores/useMixerStore';
 import { useVoicePreviewStore } from '@stores/useVoicePreviewStore';
 import { useWasmPositionStore } from '@stores/useWasmPositionStore';
 import { useFormatStore } from '@stores/useFormatStore';
+import { tfmxDescribeCell } from '@components/tfmx/tfmxAdapter';
 import { channelLayout, notifyChannelLayout, fitAndStretchChannelWidths, channelAreaWidth, CHANNEL_PAD, ADD_CHANNEL_BUTTON_PX, subscribeChannelLayout, publishSharedScrollLeft, publishChannelLayout, type ChannelLayout } from './channelLayout';
 import { resolveWasmPattern } from './wasmPatternHold';
 import { computeChannelFollowScroll, createChannelFollowGate } from '@/lib/tracker/followScroll';
@@ -147,6 +148,9 @@ const CHAR_WIDTH = FORMAT_CHAR_WIDTH;
 const GLOBAL_LANE_W = AUTOMATION_LANE_WIDTH;
 // Mobile-scaled layout constants (must match TrackerCanvas2DRenderer MOBILE_SCALE)
 const MOBILE_SCALE = 1.6;
+
+/** TFMX grid cells use their own command names on hover; other formats use the XM/FT2 table. */
+const tfmxHoverDescriber = () => (useFormatStore.getState().tfmxNative ? tfmxDescribeCell : null);
 const M_CHAR_WIDTH = Math.round(CHAR_WIDTH * MOBILE_SCALE);
 const M_LINE_NUMBER_WIDTH = Math.round(FORMAT_GUTTER_WIDTH * MOBILE_SCALE);
 // Channel width is computed dynamically in render() based on acid/prob columns
@@ -1007,6 +1011,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const { onHoverMove, onHoverEnd, tooltip: effectHoverTooltip } = useEffectCellHover(
     getCellFromCoords,
     (ch, row) => pattern?.channels[ch]?.rows[row],
+    tfmxHoverDescriber,
   );
 
   const handleMouseMove = useCallback((e: React.MouseEvent | PointerEvent) => {
