@@ -238,6 +238,14 @@ class TFMXProcessor extends AudioWorkletProcessor {
 
       case 'modulePlay':
         this._modulePlaying = true;
+        // Start at a song position: render and drop the frames up to the seekFrames target (render returns void).
+        if (this._outs && this._moduleMode && this.wasm && this.ctx) {
+          if (!this._moduleOutL) {
+            this._moduleOutL = this.wasm._malloc(256 * 4);
+            this._moduleOutR = this.wasm._malloc(256 * 4);
+          }
+          this._outs.discardSeek((n) => { this.wasm._tfmx_module_render(this.ctx, this._moduleOutL, this._moduleOutR, n); return n; }, 256);
+        }
         break;
 
       case 'moduleStop':

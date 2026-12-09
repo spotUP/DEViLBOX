@@ -300,6 +300,7 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
     dynamicResolver: async () => (await import('@/engine/tfmx/TFMXEngine')).TFMXEngine as unknown as WASMSingletonStatic,
     // smplData: none (a single-file module); the tune is the song's subsong.
     getLoadArgs: (song) => [undefined, song.fileSubsongs?.current ?? 0],
+    ...GRID_FRAME_SEEK,
   },
   {
     key: 'Sonix',
