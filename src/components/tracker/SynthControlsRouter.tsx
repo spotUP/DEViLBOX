@@ -181,6 +181,9 @@ const SidMon1Controls = lazy(() =>
 const HippelStControls = lazy(() =>
   import('@components/instruments/controls/HippelStControls').then(m => ({ default: m.HippelStControls }))
 );
+const MedleyControls = lazy(() =>
+  import('@components/instruments/controls/MedleyControls').then(m => ({ default: m.MedleyControls }))
+);
 const GTUltraUnifiedControls = lazy(() =>
   import('@components/instruments/controls/GTUltraUnifiedControls').then(m => ({ default: m.GTUltraUnifiedControls }))
 );
@@ -534,6 +537,9 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
     }
     if (synthType === 'HippelStSynth') {
       return <HippelStControls instrument={instrument} onChange={onUpdate} />;
+    }
+    if (synthType === 'MedleySynth') {
+      return <MedleyControls instrument={instrument} />;
     }
     if (synthType === 'GTUltraSynth') {
       const cfg = deepMerge(DEFAULT_GTULTRA, instrument.gtUltra || {});
