@@ -132,9 +132,9 @@ export class TFMXEngine extends WASMChannelOutputsEngine {
           break;
 
         case 'moduleLoaded':
-          // One scope per editor-grid channel: the decoder streams one per TFMX
-          // track (tracks route notes onto the 4 or 8 voices) and one per voice
-          // for Hippel. Where scopes and voices differ in count the scopes carry
+          // One scope per editor-grid channel: the decoder streams 8 for TFMX
+          // (grid column c = Paula voice c; a 4-voice song leaves 4-7 silent) and
+          // one per voice for Hippel. Where scopes and voices differ in count the scopes carry
           // the grid's own channel names, so none are given here.
           useOscilloscopeStore.getState().setChipInfo(
             data.scopeChannels ?? data.voices, 0,

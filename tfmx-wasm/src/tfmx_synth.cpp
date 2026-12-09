@@ -411,8 +411,8 @@ static uint64_t gSamplesRendered = 0;
 static const uint32_t SCOPE_LEN = 128;
 static int16_t gScope[8 * SCOPE_LEN];
 // The same output per editor-grid channel: each voice's block is added to the
-// channel it plays for (tfmxdec_voice_channel), so a TFMX track column shows
-// the voices its own notes drive. Channel c at c*SCOPE_LEN.
+// channel it plays for (tfmxdec_voice_channel). A TFMX grid column is a Paula
+// voice, so column c shows voice c. Channel c at c*SCOPE_LEN.
 static int16_t gChannelScope[8 * SCOPE_LEN];
 // Per editor-grid channel, for the channel VU meters: note starts so far (the
 // decoder-counted note starts of the voices its notes drive, added up as they happen, so a
