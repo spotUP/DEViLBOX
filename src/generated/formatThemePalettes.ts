@@ -2215,28 +2215,28 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     },
     "aegis-sonix": {
       "roles": {
-        "rowBg": "#335555",
-        "rowAltBg": "#335555",
-        "cursorRowBg": "#55aaaa",
-        "cursorRowText": "#002222",
-        "cursorBg": "#eeeeff",
-        "cursorText": "#002222",
-        "note": "#eeeeff",
-        "instrument": "#eeeeff",
-        "volume": "#eeeeff",
-        "effect": "#eeeeff",
-        "effectParam": "#eeeeff",
-        "rowNumber": "#55aaaa",
-        "rowNumberBeat": "#eeeeff",
-        "separator": "#55aaaa",
-        "channelHeaderBg": "#55aaaa",
-        "channelHeaderText": "#002222"
+        "rowBg": "#0000aa",
+        "rowAltBg": "#0000aa",
+        "cursorRowBg": "#ffffff",
+        "cursorRowText": "#000000",
+        "cursorBg": "#ffffff",
+        "cursorText": "#000000",
+        "note": "#ffffff",
+        "instrument": "#ffffff",
+        "volume": "#ffffff",
+        "effect": "#ffffff",
+        "effectParam": "#ffffff",
+        "rowNumber": "#ffff00",
+        "rowNumberBeat": "#ffffff",
+        "separator": "#ffffff",
+        "channelHeaderBg": "#ffffff",
+        "channelHeaderText": "#000000"
       },
       "chrome": {
-        "panel": "#335555",
-        "bevelLight": "#55aaaa",
-        "bevelDark": "#002222",
-        "text": "#eeeeff"
+        "panel": "#0000aa",
+        "bevelLight": "#ffffff",
+        "bevelDark": "#000000",
+        "text": "#ffffff"
       }
     }
   }
