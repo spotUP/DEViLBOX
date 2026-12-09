@@ -52,7 +52,7 @@ describe('grid frame seek at the transport start', () => {
     const { gridStartFrame } = await import('@/engine/replayer/gridStartFrame');
     const { startNativeEngines, clearRunningEngineKeys } = await import('@/engine/replayer/NativeEngineRouting');
     const opted = WASM_ENGINES.filter((d) => d.startFrames === 'grid' && d.startAt);
-    expect(opted.length).toBe(22);
+    expect(opted.length).toBe(23);
     for (const desc of opted) {
       const song = makeSong(desc.fileDataKey as string);
       const expected = gridStartFrame(song, 2, 8, SAMPLE_RATE);
@@ -75,4 +75,25 @@ describe('grid frame seek at the transport start', () => {
       }
     }
   }, 60000);
+
+  it('TFMXModule seeks to the timing-table frame of the row (decoder time), not the grid clock', async () => {
+    const { WASM_ENGINES } = await import('@/engine/replayer/wasmEngineRegistry');
+    const { startNativeEngines, clearRunningEngineKeys } = await import('@/engine/replayer/NativeEngineRouting');
+    const desc = WASM_ENGINES.find((d) => d.key === 'TFMXModule')!;
+    expect(desc.startFrames).toBe('grid');
+    const song = makeSong(desc.fileDataKey as string) as unknown as Record<string, unknown>;
+    song.songPositions = [0, 1, 2];
+    song.patterns = [0, 1, 2].map(() => (song.patterns as unknown[])[0]);
+    song.tfmxTimingTable = [{ patternIndex: 2, row: 0, cumulativeJiffies: 480 }, { patternIndex: 2, row: 8, cumulativeJiffies: 500 }];
+    const real = desc.dynamicResolver;
+    desc.dynamicResolver = async () => ({ hasInstance: () => true, getInstance: () => engine }) as never;
+    try {
+      clearRunningEngineKeys();
+      await startNativeEngines(song as never, {} as never, false, false, new Set(), { songPos: 2, row: 8 });
+      expect(calls).toEqual([`seekFrames:${(500 * SAMPLE_RATE) / 50}`, 'play']);
+    } finally {
+      desc.dynamicResolver = real;
+      clearRunningEngineKeys();
+    }
+  });
 });

@@ -30,7 +30,7 @@ function loadWorklet(dir: string, file: string): new () => Proc {
   return captured!;
 }
 
-async function makeProc(dir: string, file: string, js: string, song: Uint8Array): Promise<Proc> {
+async function makeProcRaw(dir: string, file: string, js: string): Promise<Proc> {
   const P = loadWorklet(dir, file);
   const p = new P();
   const wasm = readFileSync(resolve(ROOT, `public/${dir}/${js}.wasm`));
@@ -38,6 +38,11 @@ async function makeProc(dir: string, file: string, js: string, song: Uint8Array)
     type: 'init', sampleRate: 48000, wasmBinary: wasm.buffer.slice(wasm.byteOffset, wasm.byteOffset + wasm.byteLength),
     jsCode: readFileSync(resolve(ROOT, `public/${dir}/${js}.js`), 'utf8'),
   });
+  return p;
+}
+
+async function makeProc(dir: string, file: string, js: string, song: Uint8Array): Promise<Proc> {
+  const p = await makeProcRaw(dir, file, js);
   await p.handleMessage({ type: 'loadModule', moduleData: song.buffer.slice(song.byteOffset, song.byteOffset + song.byteLength) });
   return p;
 }
@@ -83,4 +88,70 @@ describe('seekFrames then play on a real worklet', () => {
       expect(equal(block(seeked), blocks[0])).toBe(true);
     }, 60000);
   }
+});
+
+/**
+ * Real TFMX (TFMXModule descriptor, TFMX.worklet modulePlay): the start frame is the parser's timing-table frame of
+ * the grid row (tfmxStartFrame), and the decoder must have just entered that position once the seek has run. Sentinels: the
+ * seeked first block equals the unseeked render's block at the frame, and the decoder's reported step / pattern
+ * offset map (tfmxGridPositionAt, the play-follow path) to the requested grid pattern and row.
+ */
+describe('TFMX module seek lands on the grid row', () => {
+  it('turrican_bonus: Play from song position 3 starts at position 3 on the decoder', async () => {
+    const { parseTFMXFile } = await import('@lib/import/formats/TFMXParser');
+    const { tfmxStartFrame } = await import('@/engine/replayer/wasmEngineRegistry');
+    const { tfmxGridPositionAt } = await import('@/engine/tfmx/tfmxPlayPosition');
+    const mdat = new Uint8Array(readFileSync(songFile('mdat.turrican_bonus')));
+    const smpl = new Uint8Array(readFileSync(songFile('smpl.turrican_bonus')));
+    const ab = (u: Uint8Array) => u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength);
+    const song = parseTFMXFile(ab(mdat) as ArrayBuffer, 'mdat.turrican_bonus');
+    const POS = 3, ROW = 0;
+    const frame = tfmxStartFrame(song, POS, ROW, 48000)!;
+    expect(frame).toBeGreaterThan(0);
+
+    const make = async () => {
+      const p = await makeProcRaw('tfmx', 'TFMX', 'TFMX');
+      await p.handleMessage({ type: 'loadModule', mdatBuffer: ab(mdat), smplBuffer: ab(smpl), subsong: 0 });
+      return p;
+    };
+    const render = (p: Proc, n: number) => {
+      const L = new Float32Array(n), R = new Float32Array(n);
+      p.process([[]], [[L, R]]);
+      return Float32Array.from([...L, ...R]);
+    };
+
+    const native = song.tfmxNative!;
+    // Unseeked reference: render up to the frame, keep the block there and the song's first block.
+    const ref = await make();
+    await ref.handleMessage({ type: 'modulePlay' });
+    let first: Float32Array | null = null;
+    for (let left = frame; left > 0; left -= BLOCK) {
+      const b = render(ref, Math.min(BLOCK, left));
+      first ??= b;
+    }
+    const atFrame = render(ref, BLOCK);
+
+    // Where the decoder is after the discard: the grid position the play-follow path shows.
+    const positionAfterSeek = async (to: number) => {
+      const p = await make();
+      await p.handleMessage({ type: 'seekFrames', frame: to });
+      await p.handleMessage({ type: 'modulePlay' });
+      const { wasm, ctx } = p as unknown as { wasm: { _malloc(n: number): number; _tfmx_module_position(c: number, p: number): number; HEAPU8: Uint8Array }; ctx: number };
+      const ptr = wasm._malloc(12);
+      expect(wasm._tfmx_module_position(ctx, ptr)).toBeTruthy();
+      const [step, patternOffset, wait] = new Int32Array(wasm.HEAPU8.buffer, ptr, 3);
+      return { p, at: tfmxGridPositionAt(song.uadePatternLayout!, native.gridSteps, native.gridRowTicks,
+        (q) => song.patterns[q]?.length ?? 0, step, patternOffset, wait) };
+    };
+    // The frame is the step's start: one jiffy earlier the decoder is still on the previous position, at the
+    // frame it has run the position's first tick (rows 0-3 share tick 0, so play-follow shows row 1).
+    const before = await positionAfterSeek(frame - 48000 / 50);
+    expect(before.at?.pattern).toBe(song.songPositions[POS - 1]);
+    const { p: seeked, at } = await positionAfterSeek(frame);
+    expect(at).toEqual({ pattern: song.songPositions[POS], row: ROW + 1 });
+
+    const b = render(seeked, BLOCK);
+    expect(equal(b, atFrame)).toBe(true);
+    expect(equal(b, first!)).toBe(false);
+  }, 60000);
 });

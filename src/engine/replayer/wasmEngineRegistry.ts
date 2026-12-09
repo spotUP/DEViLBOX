@@ -19,6 +19,7 @@ import { makeRowClock } from '../../lib/import/formats/stepRowClock';
 import { dwRowStartTick } from '../davidwhittaker/dwGridTicks';
 import { CINTER4_ROWS_PER_PATTERN } from '../../lib/import/formats/cinter4Music';
 import { uadeEditableLoadArgs } from '../uade/uadeLoadArgs';
+import { gridStartFrame } from './gridStartFrame';
 
 // ---------------------------------------------------------------------------
 // Engine registry types
@@ -156,6 +157,17 @@ const GRID_FRAME_SEEK = {
     (instance as unknown as { seekFrames(frame: number): void }).seekFrames(frame);
   },
 } as const;
+
+/**
+ * TFMX start frame: the parser's timing table holds each grid row's time in 50 Hz jiffies from the decoder's own
+ * speed / rate walk (TFMXParser stepJiffiesPerTick); the grid's speed / BPM is only a scroll pace, so gridStartFrame
+ * would land elsewhere. A song without the table (none parsed) falls back to the grid clock.
+ */
+export function tfmxStartFrame(song: TrackerSong, songPos: number, row: number, sampleRate: number): number | null {
+  const pattern = song.songPositions[songPos] ?? songPos;
+  const at = song.tfmxTimingTable?.find((e) => e.patternIndex === pattern && e.row === row);
+  return at ? Math.round((at.cumulativeJiffies * sampleRate) / 50) : gridStartFrame(song, songPos, row, sampleRate);
+}
 
 /** Registry field of an engine whose instance loops Play Pattern itself (instance `setPatternLoop`, worklet `setLoop`). */
 const NATIVE_PATTERN_LOOP = {
@@ -790,6 +802,8 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
     staticRef: null,
     dynamicResolver: async () => (await import('@/engine/tfmx/TFMXEngine')).TFMXEngine as unknown as WASMSingletonStatic,
     getLoadArgs: (song: TrackerSong) => [song.tfmxSmplData],
+    ...GRID_FRAME_SEEK,
+    startTargetOf: tfmxStartFrame,
   },
   {
     key: 'Asap',

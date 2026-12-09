@@ -205,6 +205,50 @@ export function tfmxCommandTicks(buf: Uint8Array, offset: number): number {
 }
 
 /**
+ * Runs one trackstep track the way the decoder does (Chris/Pattern.cpp processPattern / processPTTR): a
+ * note+wait or F3 wait holds the track, F1 loops (count bb, 0 = forever), F2/F8 goto, F9 returns, F0 ends
+ * the step, F4/FE stop the track; at most 16 commands per tick (RECURSE_LIMIT). Returns the tick its F0 ends
+ * the step on (-1: never) and the first tick each command offset runs, so time after a loop is decoder time.
+ */
+export function tfmxTrackTiming(buf: Uint8Array, patternPointers: number[], start: number, maxTicks = 4096): { endTick: number; firstTick: Map<number, number> } {
+  const firstTick = new Map<number, number>();
+  let offset = start, step = 0, wait = 0, loops = -1, savedOffset = start, savedStep = 0;
+  for (let tick = 0; tick < maxTicks; tick++) {
+    if (wait > 0) { wait--; continue; }
+    for (let evals = 0; evals < 16; evals++) {
+      const p = offset + step * 4;
+      if (p < 0 || p + 4 > buf.length) return { endTick: -1, firstTick };
+      if (!firstTick.has(p)) firstTick.set(p, tick);
+      const [aa, bb, cd, ee] = [buf[p], buf[p + 1], buf[p + 2], buf[p + 3]];
+      if (aa < 0xF0) {
+        step++;
+        if (aa >= 0x7F && aa < 0xC0) { wait = ee; break; }
+        continue;
+      }
+      const c = aa & 0x0F;
+      if (c === 0) return { endTick: tick, firstTick };
+      if (c === 4 || c === 14) return { endTick: -1, firstTick };
+      if (c === 3) { wait = bb; step++; break; }
+      if (c === 1) {
+        if (loops === 0) { loops = -1; step++; continue; }
+        loops = loops === -1 ? bb - 1 : loops - 1;
+        step = (cd << 8) | ee;
+        continue;
+      }
+      if (c === 2 || c === 8) {
+        if (c === 8) { savedOffset = offset; savedStep = step; }
+        offset = patternPointers[bb] ?? -1;
+        step = (cd << 8) | ee;
+        continue;
+      }
+      if (c === 9) { offset = savedOffset; step = savedStep + 1; continue; }
+      step++;
+    }
+  }
+  return { endTick: -1, firstTick };
+}
+
+/**
  * The Paula voice a pattern command plays on, as the decoder routes it (Chris/TFMXDecoder.cpp
  * noteCmd: channelToVoiceMap[cd & 7]), or -1 for a command that names no voice. Notes,
  * portamento, key-up (F5), vibrato (F6), envelope (F7) and lock (FC) name one in the low nibble
@@ -575,6 +619,9 @@ export function parseTFMXFile(
   const gridSteps: number[] = [];
   // gridRowTicks[trackerPatIdx][row] = the pattern tick (from the step's start) that row plays at
   const gridRowTicks: number[][] = [];
+  // rowDecoderTicks[trackerPatIdx][row] = decoder tick the row plays at; stepTicks = ticks the step lasts
+  const rowDecoderTicks: number[][] = [];
+  const stepTicks: number[] = [];
   // Track command 7VOICE (EFFE0003) switches the decoder to 8 voices (TFMXDecoder::adjustTraitsPost).
   const sevenVoice = nativeTracksteps.some((s) => s.isEFFE && s.effeCommand === 0x0003);
 
@@ -685,6 +732,23 @@ export function parseTFMXFile(
     const maxRows = rowTicks.length;
     gridRowTicks.push(rowTicks);
 
+    // Decoder time of each row: the step ends on the first F0 any track reaches (the next step starts on that
+    // same tick); a row plays when its first command first runs, so rows after a pattern loop are not linear.
+    const timings = voicePatNums.map((patNum) => (patNum >= 0 && patternPointers[patNum] > 0 && patternPointers[patNum] < buf.length
+      ? tfmxTrackTiming(buf, patternPointers, patternPointers[patNum]) : null));
+    const ends = timings.map((t) => t?.endTick ?? -1).filter((t) => t >= 0);
+    const stepLen = ends.length > 0 ? Math.min(...ends) : lastTick + 1;
+    let prevRow = 0, prevTime = 0;
+    rowDecoderTicks.push(rowTicks.map((tick, row) => {
+      const runs = offsetMap.map((offs) => offs[row]).filter((o) => o >= 0)
+        .map((o) => Math.min(...timings.map((t) => t?.firstTick.get(o) ?? Infinity)));
+      const first = Math.min(...runs);
+      const time = Math.min(stepLen, Math.max(prevTime, Number.isFinite(first) ? first : prevTime + tick - rowTicks[prevRow]));
+      prevRow = row; prevTime = time;
+      return time;
+    }));
+    stepTicks.push(stepLen);
+
     channelOffsetMaps.push(offsetMap);
     gridSteps.push(stepIdx);
     stepJiffiesPerTick.push(((walkSpeed + 1) * 50) / walkRateHz);
@@ -725,6 +789,8 @@ export function parseTFMXFile(
     gridSteps.push(-1);
     stepJiffiesPerTick.push(1);
     gridRowTicks.push([0]);
+    rowDecoderTicks.push([0]);
+    stepTicks.push(1);
     trackerPatterns.push({
       id:     'pattern-0',
       name:   'Pattern 0',
@@ -753,17 +819,17 @@ export function parseTFMXFile(
   }
 
   // Build TFMX timing table: cumulative 50 Hz jiffies -> (patternIndex, row). Rows are ticks
-  // (gridRowTicks), so a row's time is its step's start plus its tick; a step lasts to its last tick.
+  // (rowDecoderTicks), so a row's time is its step's start plus its decoder tick; a step lasts stepTicks.
   // Ticks convert to jiffies with the decoder's speed/rate (stepJiffiesPerTick).
   const tfmxTimingTable: { patternIndex: number; row: number; cumulativeJiffies: number }[] = [];
   let cumulativeJiffies = 0;
   for (let patIdx = 0; patIdx < trackerPatterns.length; patIdx++) {
-    const ticks = gridRowTicks[patIdx] ?? [];
+    const ticks = rowDecoderTicks[patIdx] ?? [];
     const perTick = stepJiffiesPerTick[patIdx] ?? 1;
     for (let row = 0; row < ticks.length; row++) {
       tfmxTimingTable.push({ patternIndex: patIdx, row, cumulativeJiffies: cumulativeJiffies + ticks[row] * perTick });
     }
-    cumulativeJiffies += ((ticks[ticks.length - 1] ?? 0) + 1) * perTick;
+    cumulativeJiffies += (stepTicks[patIdx] ?? 1) * perTick;
   }
 
   // 8. Determine initial BPM/speed from tempo value

@@ -14,7 +14,7 @@ import { join } from 'path';
 import { parseTFMXFile } from '../TFMXParser';
 
 describe('TFMX timing table units', () => {
-  it('totals the decoder song length in 50 Hz jiffies', () => {
+  it('starts each step at the decoder step time in 50 Hz jiffies', () => {
     const raw = new Uint8Array(readFileSync(join(process.cwd(), 'public/data/songs/tfmx/mdat.turrican_bonus')));
     const song = parseTFMXFile(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer, 'mdat.turrican_bonus');
     const native = song.tfmxNative!;
@@ -26,12 +26,12 @@ describe('TFMX timing table units', () => {
     expect(tempo).toBeLessThan(0x10); // vblank mode: speed = tempo word, rate 50 Hz
     expect(native.tracksteps.some((s) => s.isEFFE && s.effeCommand === 0x0002)).toBe(false);
 
-    const grid = native.gridRowTicks!;
-    const ticks = grid.reduce((n, rows) => n + (rows[rows.length - 1] ?? 0) + 1, 0);
-    const expectedJiffies = ticks * (tempo + 1);
-
-    // The last row sits on the last tick of the last step; that tick lasts (speed + 1) jiffies.
-    const last = table[table.length - 1];
-    expect(last.cumulativeJiffies + (tempo + 1)).toBe(expectedJiffies);
+    // Step starts measured on the decoder (libtfmxaudiodecoder): a step ends on the
+    // tick of the first F0 End any track reaches, not after the longest track's last row.
+    const stepStarts = table.filter((e) => e.row === 0).map((e) => e.cumulativeJiffies);
+    expect(stepStarts.slice(0, 8)).toEqual([0, 160, 480, 800, 1120, 1440, 1600, 1760]);
+    for (let i = 1; i < table.length; i++) {
+      expect(table[i].cumulativeJiffies).toBeGreaterThanOrEqual(table[i - 1].cumulativeJiffies);
+    }
   });
 });
