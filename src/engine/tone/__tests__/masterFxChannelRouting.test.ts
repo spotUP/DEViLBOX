@@ -87,7 +87,7 @@ function buildSong(ctx: OfflineAudioContext, mode: 'isolating' | 'no-slots') {
 }
 
 /** Click: select channels on the effect, let the chain and the slots settle, render. */
-async function playWithEffectOn(selected: number[], mode: 'isolating' | 'no-slots', engineRunning = true) {
+async function playWithEffectOn(selected: number[], mode: 'isolating' | 'no-slots', engineRunning = true, thenClear = false) {
   const Tone = await import('tone');
   const ctx = new OfflineAudioContext(2, SR * SECONDS, SR);
   Tone.setContext(ctx as never);
@@ -139,6 +139,12 @@ async function playWithEffectOn(selected: number[], mode: 'isolating' | 'no-slot
   await chain.rebuild(effects);          // the hook behind the panel
   scheduleWasmEffectRebuild();           // the store's updateMasterEffect
   await realDelay(1000);                 // debounce + async slot build
+  if (thenClear) {
+    // No FX in the master FX dialog: the store empties, the chain rebuilds.
+    useAudioStore.setState({ masterEffects: [] });
+    await chain.rebuild([]);
+    await realDelay(1000);
+  }
 
   const out = (await ctx.startRendering()).getChannelData(0);
   return { low: levelDb(out, 100), high: levelDb(out, 3000), synth1: levelDb(out, 2000), synth2: levelDb(out, 5000) };
@@ -176,6 +182,15 @@ describe('master effect aimed at channels', () => {
     expect(r.synth1).toBeLessThan(DRY_DB - 25);      // channel 1 synth is cut: it reaches the effect
     expect(r.high).toBeGreaterThan(DRY_DB - 1.5);    // channel 2 sample untouched
     expect(r.synth2).toBeGreaterThan(DRY_DB - 1.5);  // channel 2 synth untouched
+  }, 120000);
+
+  it('No FX takes an effect aimed at channels out of its slot', async () => {
+    // Owner 2026-12-09: "when i click no fx in the master fx dialog the fx
+    // doesnt get fully disabled" - Chip Metal's channel effects stayed in the
+    // Hively isolation slots after the chain was emptied.
+    const r = await playWithEffectOn([1], 'isolating', true, true);
+    expect(r.high).toBeGreaterThan(DRY_DB - 1.5);
+    expect(r.low).toBeGreaterThan(DRY_DB - 1.5);
   }, 120000);
 
   it('on an isolating engine the effect processes only the chosen channel', async () => {

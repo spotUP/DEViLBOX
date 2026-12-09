@@ -36,6 +36,13 @@ import type { MixerChannelState } from '@stores/useMixerStore';
 import type { ChannelShapeKind } from '@/lib/dub/channelShape';
 
 /**
+ * MasterEffectsChain.releaseSidechainTap, kept once a slot effect is keyed
+ * (that module imports this one, so it loads lazily). Unset means no slot
+ * effect was ever keyed, so there is nothing to release.
+ */
+let releaseSidechainTapFn: ((node: Tone.ToneAudioNode) => void) | null = null;
+
+/**
  * How long a channel's dub-send gain takes to reach its new value.
  *
  * Shared with the worklet routing below, which must not flip the isolation mask
@@ -335,7 +342,10 @@ export class ChannelRoutedEffectsManager {
           return;
         }
         void getActiveIsolationEngine().then(e => {
-          if (e) e.removeIsolation(tap.slotIndex);
+          // A rebuild may have reused this slot while the engine lookup was pending.
+          const reused = this.slots.some(s => s?.slotIndex === tap.slotIndex)
+            || [...this.sidechainTaps.values()].some(t => t.slotIndex === tap.slotIndex);
+          if (e && !reused) e.removeIsolation(tap.slotIndex);
         });
         console.log(`[ChannelRoutedEffects] Released sidechain tap: slot ${tap.slotIndex} (ch${channelIndex + 1})`);
       }
@@ -1093,7 +1103,8 @@ export class ChannelRoutedEffectsManager {
     }
 
     if (sidechainWiring.length > 0) {
-      const { wireMasterSidechain } = await import('./MasterEffectsChain');
+      const { wireMasterSidechain, releaseSidechainTap } = await import('./MasterEffectsChain');
+      releaseSidechainTapFn = releaseSidechainTap;
       for (const { node, source } of sidechainWiring) await wireMasterSidechain(node, source);
     }
 
@@ -1178,12 +1189,14 @@ export class ChannelRoutedEffectsManager {
 
   teardown(engine?: { removeIsolation: (slotIndex: number) => void }): void {
     // Tear down per-channel effect slots
+    const disposedNodes: object[] = [];
     for (let i = 0; i < this.slots.length; i++) {
       const slot = this.slots[i];
       if (!slot) continue;
 
       // Disconnect effects
       for (const node of slot.effectNodes) {
+        disposedNodes.push(node);
         try { (node as any).disconnect?.(); } catch { /* */ }
         try { node.dispose(); } catch { /* */ }
       }
@@ -1214,6 +1227,10 @@ export class ChannelRoutedEffectsManager {
       }
     }
     this.sidechainTaps.clear();
+    // A disposed sidechain effect gives its key back, or the rebuild re-taps
+    // its channel into a slot that plays past mute and solo. After the clear,
+    // so the release only drops the consumer and frees no slot asynchronously.
+    for (const node of disposedNodes) releaseSidechainTapFn?.(node as Tone.ToneAudioNode);
   }
 
   /** Whether any slots are active. */

@@ -4,7 +4,7 @@ import type { EffectConfig } from '@typedefs/instrument';
 import { InstrumentFactory } from '../InstrumentFactory';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { assembleMasterFxGraph } from './masterFxGraph';
-import { refreshChannelIsolation, getChannelIsolationSnapshot } from './ChannelRoutedEffects';
+import { refreshChannelIsolation, getChannelIsolationSnapshot, getChannelRoutedEffectsManager } from './ChannelRoutedEffects';
 import { SIDECHAIN_KEY_DRUMS, resolveDrumKeyChannel, channelRoleTargets, onSongChange } from './sidechainKey';
 import { tapWhileSounding } from '../audio/signalPresence';
 
@@ -57,6 +57,8 @@ export function getPostEffectsInput(): Tone.Gain | null {
  * vanishing.
  */
 const roleTargets = new Map<string, number[]>();
+/** The last rebuild handed effects to the isolation slots, so the next one must clear them even when it hands none. */
+let slotsHoldMasterEffects = false;
 
 /** Whether an effect runs on some channels (via isolation) rather than the whole mix. */
 function isChannelTargeted(fx: EffectConfig): boolean {
@@ -88,6 +90,18 @@ function watchSongForAutoRouting(): void {
         if (effects.some((fx) => fx.enabled && fx.channelRole !== undefined)) void getToneEngine().rebuildMasterEffects(effects);
       });
   });
+}
+
+/**
+ * Give back the isolation tap a sidechain effect keyed on. A tap holds an
+ * isolation slot, and a slot plays its channel straight to the mix, so a tap
+ * left behind by a disposed effect keeps that channel past mute and solo.
+ */
+export function releaseSidechainTap(node: Tone.ToneAudioNode): void {
+  const prevIso = scIsolationChannels.get(node);
+  if (!prevIso) return;
+  scIsolationChannels.delete(node);
+  getChannelRoutedEffectsManager()?.removeSidechainTap(prevIso.channel, prevIso.scInput);
 }
 
 /**
@@ -126,12 +140,7 @@ export async function wireMasterSidechain(node: Tone.ToneAudioNode, sourceChanne
   }
 
   // Release previous isolation tap (WASM channel isolation)
-  const prevIso = scIsolationChannels.get(node);
-  if (prevIso) {
-    const { getChannelRoutedEffectsManager: getMgr } = await import('./ChannelRoutedEffects');
-    getMgr()?.removeSidechainTap(prevIso.channel, prevIso.scInput);
-    scIsolationChannels.delete(node);
-  }
+  releaseSidechainTap(node);
 
   // Enable/disable self-route (input→sidechain) based on mode
   if ('setSelfSidechain' in node) {
@@ -191,9 +200,12 @@ export async function wireMasterSidechain(node: Tone.ToneAudioNode, sourceChanne
 export async function rebuildMasterEffects(ctx: MasterEffectsContext, effects: EffectConfig[]): Promise<void> {
   // Ask first: the fast path below compares against where each effect lives,
   // which depends on whether channels can be isolated right now.
-  await refreshChannelIsolation();
-  // Fast path: if only parameters changed (no add/remove/reorder), just update params
-  if (canUseParameterUpdatePath(ctx, effects)) {
+  const aimsChannels = (await refreshChannelIsolation()).engine !== null
+    && effects.some(fx => fx.enabled && isChannelTargeted(fx));
+  // Fast path: if only parameters changed (no add/remove/reorder), just update params.
+  // Not when the slots change hands: the global chain can be empty both before
+  // and after (an effect only on channels, then No FX), yet the slots must fill or empty.
+  if (aimsChannels === slotsHoldMasterEffects && canUseParameterUpdatePath(ctx, effects)) {
     updateEffectParameters(ctx, effects);
     return;
   }
@@ -244,8 +256,12 @@ export async function rebuildMasterEffects(ctx: MasterEffectsContext, effects: E
     : enabledEffects;
   const hasChannelTargeted = isolationAvailable && enabledEffects.some(isChannelTargeted);
 
-  // Channel-targeted effects are handled by the WASM isolation system
-  if (hasChannelTargeted) {
+  // Channel-targeted effects are handled by the WASM isolation system. When
+  // the chain stops aiming any (No FX, a preset without channels) the slots
+  // still hold the old effects and must be rebuilt empty, or they keep playing.
+  const clearSlots = slotsHoldMasterEffects && !hasChannelTargeted;
+  slotsHoldMasterEffects = hasChannelTargeted;
+  if (hasChannelTargeted || clearSlots) {
     import('../../stores/useMixerStore').then(({ scheduleWasmEffectRebuild }) => {
       scheduleWasmEffectRebuild();
     }).catch(() => { /* mixer store not available */ });
@@ -255,6 +271,7 @@ export async function rebuildMasterEffects(ctx: MasterEffectsContext, effects: E
   const teardownOldChain = () => {
     ctx.masterEffectsInput.disconnect();
     oldNodes.forEach((node) => {
+      releaseSidechainTap(node);
       try { node.disconnect(); node.dispose(); } catch { /* already disposed */ }
     });
     ctx.masterEffectsNodes = ctx.masterEffectsNodes.filter(n => !oldNodes.includes(n));

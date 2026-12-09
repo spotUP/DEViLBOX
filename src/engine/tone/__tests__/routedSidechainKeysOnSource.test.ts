@@ -10,7 +10,7 @@ import { describe, it, expect, vi } from 'vitest';
 import * as Tone from 'tone';
 
 const wireMasterSidechain = vi.fn(async () => {});
-vi.mock('../MasterEffectsChain', () => ({ wireMasterSidechain }));
+vi.mock('../MasterEffectsChain', () => ({ wireMasterSidechain, releaseSidechainTap: vi.fn() }));
 const scNode = { getSidechainInput: () => ({}), input: {}, output: {}, connect: vi.fn(), disconnect: vi.fn(), dispose: vi.fn() };
 vi.mock('../../factories/EffectFactory', () => ({ createEffect: vi.fn(async () => scNode) }));
 vi.mock('../connectAudio', () => ({ connectAudio: vi.fn() }));
