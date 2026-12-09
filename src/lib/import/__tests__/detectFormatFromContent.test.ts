@@ -23,6 +23,13 @@ const head = (rel: string): Uint8Array => new Uint8Array(readFileSync(songAt(rel
 const keyOf = (rel: string): string | undefined => detectFormatFromContent(rel.split('/').pop()!, head(rel))?.key;
 
 describe('detectFormatFromContent', () => {
+  it('an Ace Tracker module (AM01) named tiny.am is not Sonix TINY and never reaches UADE', () => {
+    const rel = 'ace-tracker/tiny.am';
+    expect(detectFormat('tiny.am')?.key).toBe('iffSmus'); // the `tiny.` name rule alone
+    expect(keyOf(rel)).toBeUndefined();
+    expect(isUADEExclusiveFile('tiny.am', head(rel))).toBe(false);
+    expect(detectNativeFormat('tiny.am', head(rel))).toBeNull();
+  });
   it('a GoatTracker .sng is GoatTracker, not Zound Monitor', () => {
     const rel = 'goat-tracker-ultra/LMan/$3LMan-SID-Chip-Club-Menu.sng';
     expect(detectFormat('$3LMan-SID-Chip-Club-Menu.sng')?.key).toBe('zoundMonitor'); // by name alone

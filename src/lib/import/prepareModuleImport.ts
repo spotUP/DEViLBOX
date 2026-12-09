@@ -14,7 +14,7 @@
 import { loadModuleFile, type ModuleInfo } from './ModuleLoader';
 import { isUADEFormat } from './formats/UADEParser';
 import { getNativeFormatMetadata, getNativeFormatExtendedMetadata } from './NativeFormatMetadata';
-import { detectFormat, detectFormatFromContent, type FormatDefinition } from './FormatRegistry';
+import { detectFormat, detectFormatFromContent, isAceTrackerModule, type FormatDefinition } from './FormatRegistry';
 import type { UADEMetadata } from '@engine/uade/UADEEngine';
 import { parseSIDHeader, type SIDHeaderInfo } from '@/lib/sid/SIDHeaderParser';
 import { companionRelativeName } from './companionRelativeName';
@@ -47,6 +47,8 @@ export const isChipDumpFormat = (filename: string, head?: Uint8Array): boolean =
 /** Whether only the UADE engine can read this file. */
 export function isUADEExclusiveFile(filename: string, head?: Uint8Array): boolean {
   const fname = filename.toLowerCase();
+  // The file's own magic beats UADE's name list (tiny.am is Ace Tracker, not Sonix TINY).
+  if (head && isAceTrackerModule(head)) return false;
   // isUADEFormat only checks extensions - prefix-named formats like
   // cust.songname are missed; the FormatRegistry understands prefixes
   // (family 'uade-only', or uadeFallback without a native parser).
@@ -74,6 +76,7 @@ export interface PrepareHooks {
 export async function prepareModuleImport(file: File, companions: File[] = [], hooks: PrepareHooks = {}): Promise<PreparedModule> {
   const fname = file.name.toLowerCase();
   const head = new Uint8Array(await file.slice(0, 128).arrayBuffer());
+  if (isAceTrackerModule(head)) throw new Error('Ace Tracker (Atari Falcon) modules are not playable yet');
   const nativeFmt = detectNativeFormat(fname, head);
   const isFurnace = isFurnaceFormat(fname, head);
 

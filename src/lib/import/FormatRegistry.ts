@@ -39,6 +39,14 @@ export { getFormatExtensions, isSupportedFormat, detectFormat } from './formatFi
 const isIffSmusHeader = (b: Uint8Array): boolean =>
   b.length >= 12 && String.fromCharCode(...b.subarray(0, 4)) === 'FORM' && String.fromCharCode(...b.subarray(8, 12)) === 'SMUS';
 
+/**
+ * Ace Tracker (Atari Falcon, New Beat) module: 'AM01' at offset 0. The magic
+ * beats any name rule: Modland's `Ace Tracker/Thomas/tiny.am` matched Sonix
+ * TINY by its `tiny.` prefix and went to UADE (2026-12-09).
+ */
+export const isAceTrackerModule = (b: Uint8Array): boolean =>
+  b.length >= 4 && b[0] === 0x41 && b[1] === 0x4d && b[2] === 0x30 && b[3] === 0x31;
+
 export function isSupportedByHeader(bytes: Uint8Array, filename?: string): boolean {
   return isSunTronicV13Format(bytes) || isBugMonSave(bytes) || isIffSmusHeader(bytes) || isVoices8Format(bytes)
     || (filename !== undefined && isExtensionlessZoundMonitor(filename, bytes));
@@ -71,6 +79,9 @@ export function detectFormatFromContent(filename: string, bytes: Uint8Array): Fo
     return true;
   };
   const byKey = (key: string): FormatDefinition | null => FORMAT_REGISTRY.find((f) => f.key === key) ?? null;
+
+  // shortcut: no Ace Tracker entry yet, so no format claims an AM01 file; return byKey('aceTracker') once the WASM replayer lands (thoughts/shared/plans/2026-12-09_ace-tracker-support.md)
+  if (isAceTrackerModule(bytes)) return null;
 
   if (!byName && isExtensionlessZoundMonitor(filename, bytes)) return byKey('zoundMonitor');
 
