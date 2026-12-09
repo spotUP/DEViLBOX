@@ -104,7 +104,7 @@ describe('exportNativeSong reaches the existing exporter', () => {
     expect(selectNativeExporter(song)?.id).toBe('psmNative');
   });
 
-  it('amf (DSMI, parsed as MOD, no layout) goes to the DSMI AMF track writer', async () => {
+  it('amf (DSMI, parsed as XM, no layout) goes to the DSMI AMF track writer', async () => {
     const rel = 'public/data/songs/advanced-music-format/avoid.amf';
     const bytes = readFixture(rel);
     const song = await load(rel);
