@@ -216,7 +216,7 @@ export async function exportZoundMonitor(
 
   for (let i = 0; i < NUM_SAMPLE_SLOTS; i++) {
     const off = 5 + i * SAMPLE_DESC_SIZE;
-    const inst = i < song.instruments.length ? song.instruments[i] : null;
+    const inst = song.instruments.find((x) => x.id === i + 1) ?? null; // slot = instrument id; unused slots have none
 
     if (inst) {
       // 4-byte runtime pointer (zero on disk)

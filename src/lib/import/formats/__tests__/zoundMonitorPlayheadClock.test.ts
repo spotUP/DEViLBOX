@@ -23,3 +23,11 @@ describe('ZoundMonitor playhead clock', () => {
     expect(playerTickGridPosition(2060, grid)).toEqual({ songPos: 10, row: 23 });
   });
 });
+
+describe('ZoundMonitor unused sample slots', () => {
+  it('lists only the slots the song names (AJSong: 6 of 16), keeping slot numbers as ids', async () => {
+    const b = readFileSync(FIXTURE);
+    const song = await parseZoundMonitorFile(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, 'sng.AJSong');
+    expect(song.instruments.map((i) => i.id)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+});

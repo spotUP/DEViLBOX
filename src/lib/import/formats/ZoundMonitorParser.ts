@@ -353,6 +353,8 @@ export async function parseZoundMonitorFile(
       : '';
 
     const pcm = samplePCM[i];
+    // Unused slot (no file name, no data): the song never plays it, so it gets no instrument.
+    if (!desc.name && !(pcm && pcm.length > 0)) continue;
 
     if (pcm && pcm.length > 0) {
       // We have PCM data -- create a proper Sampler instrument
