@@ -8,13 +8,17 @@
  * the bus, BRK eating the cycle budget, no decimal mode) is kept so the trace
  * is byte-identical.
  *
- * Stage 2 (pending): the note decoder and GoatTracker builder ported from
- * sidTraceDecode.ts and sidTraceToGoatTracker.ts. Those carry ideas from
- * SidTranscriber (MagSID), licensed GPL-2.0-or-later.
+ * Stage 2: the note decoder and GoatTracker builder, a 1:1 port of
+ * sidTraceDecode.ts, sidTraceToGoatTracker.ts and writeGoatTrackerSng
+ * (GoatTrackerSid.ts); export sid_to_sng. Those carry ideas from
+ * SidTranscriber (MagSID), licensed GPL-2.0-or-later. Byte parity with the
+ * TypeScript is checked over public/data/songs/sid.
  */
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdio.h>
+#include <math.h>
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #else
@@ -382,7 +386,7 @@ static void freeTrace(SidTrace *t) {
 }
 
 /* Returns 0 when the file is not a PSID/RSID, has no init/play code, or traces no frames. */
-static int traceSid(const uint8_t *buf, int len, SidTrace *out) {
+static int traceSid(const uint8_t *buf, int len, int subsong, int maxFrames, SidTrace *out) {
   memset(out, 0, sizeof(*out));
   if (len < 4 || !((buf[0] == 'P' || buf[0] == 'R') && buf[1] == 'S' && buf[2] == 'I' && buf[3] == 'D')) return 0;
   if (len < 14) return 0;
@@ -406,7 +410,7 @@ static int traceSid(const uint8_t *buf, int len, SidTrace *out) {
   int codeOffset = loadAddrField == 0 ? dataOffset + 2 : dataOffset;
   if (!(loadAddr > 0 && initAddr > 0)) return 0;
 
-  const int FRAMES = 18000, MAX_TOTAL_CYCLES = 80000000;
+  const int FRAMES = maxFrames > 0 ? maxFrames : 18000, MAX_TOTAL_CYCLES = 80000000;
   g_ram = (uint8_t *)calloc(0x10000, 1);
   int codeAvail = len - codeOffset; if (codeAvail < 0) codeAvail = 0;
   int codeLen = codeAvail < 0x10000 - loadAddr ? codeAvail : 0x10000 - loadAddr;
@@ -424,7 +428,7 @@ static int traceSid(const uint8_t *buf, int len, SidTrace *out) {
   g_ram[0x0318] = 0x47; g_ram[0x0319] = 0xFE;
 
   cpuReset(initAddr);
-  A = 0;
+  A = subsong >= 0 ? subsong : 0;
   callSubroutine(initAddr, 200000);
 
   int play = playAddr;
@@ -473,7 +477,7 @@ static int traceSid(const uint8_t *buf, int len, SidTrace *out) {
 EMSCRIPTEN_KEEPALIVE uint8_t *sid_trace_dump(const uint8_t *sid, int len, int *outLen) {
   SidTrace t;
   *outLen = 0;
-  if (!traceSid(sid, len, &t)) return NULL;
+  if (!traceSid(sid, len, -1, 0, &t)) return NULL;
   int n = 12 + t.frames * t.voices * 10;
   uint8_t *o = (uint8_t *)malloc(n);
   int hdr[3] = { t.frames, t.voices, t.clock };
@@ -489,3 +493,1029 @@ EMSCRIPTEN_KEEPALIVE uint8_t *sid_trace_dump(const uint8_t *sid, int len, int *o
   *outLen = n;
   return o;
 }
+
+/* ======================================================================
+ * Stage 2: trace -> GoatTracker GTS5 .sng. A 1:1 port of
+ * src/lib/import/formats/sidTraceDecode.ts, sidTraceToGoatTracker.ts and
+ * writeGoatTrackerSng (GoatTrackerSid.ts). Output bytes match the TS.
+ * ==================================================================== */
+
+/* bump arena: everything of one conversion lives here, freed at the end */
+typedef struct ArenaChunk { struct ArenaChunk *next; size_t used, cap; } ArenaChunk;
+typedef struct { ArenaChunk *c; size_t used; } ArenaMark;
+static ArenaChunk *arenaHead = NULL;
+#define ARENA_HDR ((sizeof(ArenaChunk) + 15) & ~(size_t)15)
+static void *amalloc(size_t n) {
+  n = (n + 15) & ~(size_t)15;
+  if (!arenaHead || arenaHead->used + n > arenaHead->cap) {
+    size_t cap = n > ((size_t)1 << 20) ? n : ((size_t)1 << 20);
+    ArenaChunk *c = (ArenaChunk *)malloc(ARENA_HDR + cap);
+    if (!c) abort();
+    c->next = arenaHead; c->used = 0; c->cap = cap; arenaHead = c;
+  }
+  void *p = (uint8_t *)arenaHead + ARENA_HDR + arenaHead->used;
+  arenaHead->used += n;
+  return p;
+}
+static ArenaMark amark(void) { ArenaMark m; m.c = arenaHead; m.used = arenaHead ? arenaHead->used : 0; return m; }
+static void arelease(ArenaMark m) {
+  while (arenaHead && arenaHead != m.c) { ArenaChunk *n = arenaHead->next; free(arenaHead); arenaHead = n; }
+  if (arenaHead) arenaHead->used = m.used;
+}
+
+static double jsround(double x) { return floor(x + 0.5); }
+
+typedef struct { int (*r)[2]; int n, cap; } Rows;
+static void rpush(Rows *v, int l, int r) {
+  if (v->n == v->cap) {
+    int nc = v->cap ? v->cap * 2 : 16;
+    int (*nr)[2] = (int (*)[2])amalloc(sizeof(int[2]) * (size_t)nc);
+    if (v->n) memcpy(nr, v->r, sizeof(int[2]) * (size_t)v->n);
+    v->r = nr; v->cap = nc;
+  }
+  v->r[v->n][0] = l; v->r[v->n][1] = r; v->n++;
+}
+static int rowsEq(const Rows *a, const Rows *b) {
+  return a->n == b->n && (a->n == 0 || !memcmp(a->r, b->r, sizeof(int[2]) * (size_t)a->n));
+}
+
+/* ---------------- sidTraceDecode.ts ---------------- */
+
+typedef struct { int off, on; } Regate;
+typedef struct {
+  int voice, start, end, note, instrument, restrike;
+  const VoiceFrame *frame;
+  int waves[8], nwaves, ringSync, pulseMoves, pulseStart, toFilter, filterMode;
+  Regate *reg; int nreg, capreg;
+} Note;
+typedef struct { Note *a; int n, cap; } NoteVec;
+static Note *npush(NoteVec *v) {
+  if (v->n == v->cap) {
+    int nc = v->cap ? v->cap * 2 : 64;
+    Note *na = (Note *)amalloc(sizeof(Note) * (size_t)nc);
+    if (v->n) memcpy(na, v->a, sizeof(Note) * (size_t)v->n);
+    v->a = na; v->cap = nc;
+  }
+  Note *x = &v->a[v->n++];
+  memset(x, 0, sizeof *x);
+  return x;
+}
+static void regPush(Note *n, int off, int on) {
+  if (n->nreg == n->capreg) {
+    int nc = n->capreg ? n->capreg * 2 : 4;
+    Regate *nr = (Regate *)amalloc(sizeof(Regate) * (size_t)nc);
+    if (n->nreg) memcpy(nr, n->reg, sizeof(Regate) * (size_t)n->nreg);
+    n->reg = nr; n->capreg = nc;
+  }
+  n->reg[n->nreg].off = off; n->reg[n->nreg].on = on; n->nreg++;
+}
+
+static int noteFromFreq(int freq, int clock, double tuning) {
+  if (freq == 0) return 0;
+  double hz = (double)freq * clock / 16777216.0;
+  if (hz < 20 || hz > 20000) return 0;
+  int note = (int)jsround(12 * log2(hz / 440) + 69 - tuning);
+  return note >= 1 && note <= 96 ? note : 0;
+}
+static int tonalControl(int c) { return (c & 0x70) != 0 && (c & 0x88) == 0; }
+static int silentControl(int c) { return (c & 0x08) != 0 || (c & 0xf0) == 0; }
+
+static int rootPick(const VoiceFrame *fr, int start, int stop, int clock, double tuning, int want) {
+  int count[97];
+  memset(count, 0, sizeof count);
+  for (int f = start; f < stop; f++) {
+    int c = fr[f].control;
+    int okc = want == 0 ? ((c & 1) != 0 && tonalControl(c)) : want == 1 ? !silentControl(c) : 1;
+    if (!okc) continue;
+    int n = noteFromFreq(fr[f].freq, clock, tuning);
+    if (n > 0) count[n]++;
+  }
+  int best = 0, bestN = 0;
+  for (int n = 1; n <= 96; n++) if (count[n] > bestN) { best = n; bestN = count[n]; }
+  return best;
+}
+static int rootNote(const VoiceFrame *fr, int len, int start, int end, int clock, double tuning) {
+  int stop = start + 32, m = start + 1 > end ? start + 1 : end;
+  if (len < stop) stop = len;
+  if (m < stop) stop = m;
+  int r = rootPick(fr, start, stop, clock, tuning, 0);
+  if (!r) r = rootPick(fr, start, stop, clock, tuning, 1);
+  if (!r) r = rootPick(fr, start, stop, clock, tuning, 2);
+  return r;
+}
+static double recoverTuning(const SidTrace *t) {
+  double s = 0, c = 0; int count = 0;
+  for (int v = 0; v < t->voices; v++) {
+    const VoiceFrame *fr = t->voice[v];
+    for (int f = 1; f < t->frames; f++) {
+      if ((fr[f].control & 1) && fr[f].freq >= 0x100 && fr[f].freq == fr[f - 1].freq) {
+        double semis = 12 * log2((double)fr[f].freq * t->clock / 16777216.0 / 440);
+        double angle = 2 * M_PI * (semis - jsround(semis));
+        s += sin(angle); c += cos(angle); count++;
+      }
+    }
+  }
+  if (count < 16 || sqrt(s * s + c * c) < count * 0.5) return 0;
+  return atan2(s, c) / (2 * M_PI);
+}
+static void decodeProgram(Note *n, const VoiceFrame *fr, int start, int end) {
+  const VoiceFrame *first = &fr[start];
+  int stop = end < start + 32 ? end : start + 32;
+  n->nwaves = 0; n->ringSync = 0; n->pulseMoves = 0;
+  for (int f = start; f < stop; f++) {
+    int wave = fr[f].control >> 4;
+    if (wave != 0 && (n->nwaves == 0 || n->waves[n->nwaves - 1] != wave) && n->nwaves < 8) n->waves[n->nwaves++] = wave;
+    n->ringSync |= fr[f].control & 0x06;
+    if (fr[f].pulse != first->pulse) n->pulseMoves = 1;
+  }
+  n->pulseStart = first->pulse;
+  n->toFilter = 0;
+  n->filterMode = (first->modeVol >> 4) & 7;
+}
+static int continuesAcrossGate(const VoiceFrame *fr, int off, int on) {
+  const VoiceFrame *at = &fr[on];
+  if (off < 1 || on - off < 1 || (at->control & 0x08) != 0) return 0;
+  if ((at->control >> 4) != (fr[on - 1].control >> 4) || at->freq == 0) return 0;
+  for (int f = off - 1; f < on; f++) if (fr[f].ad != at->ad || fr[f].sr != at->sr) return 0;
+  int from = on - 4 > 1 ? on - 4 : 1;
+  int freqStep = 0, pulseStep = 0;
+  for (int f = from; f < on; f++) {
+    int a = abs(fr[f].freq - fr[f - 1].freq), b = abs(fr[f].pulse - fr[f - 1].pulse);
+    if (a > freqStep) freqStep = a;
+    if (b > pulseStep) pulseStep = b;
+  }
+  if (freqStep == 0 && pulseStep == 0) return 0;
+  return abs(at->freq - fr[on - 1].freq) <= freqStep && abs(at->pulse - fr[on - 1].pulse) <= pulseStep;
+}
+static int programControl(const Note *n, const VoiceFrame *fr, int f) {
+  int c = fr[f].control;
+  for (int i = 0; i < n->nreg; i++) if (f >= n->reg[i].off && f < n->reg[i].on) return c | 1;
+  return c;
+}
+static void segmentVoice(const VoiceFrame *fr, int len, int voice, int clock, double tuning, int restrikes, NoteVec *out) {
+  int open = -1, last = -1, heardNote = 0, rises = 0;
+  for (int f = 1; f < len; f++) if ((fr[f].control & 1) && !(fr[f - 1].control & 1)) rises++;
+  int gateHeldStyle = restrikes && rises * 300 <= len;
+  for (int f = 0; f < len; f++) {
+    int gate = (fr[f].control & 1) != 0;
+    int prevGate = f > 0 && (fr[f - 1].control & 1) != 0;
+    if (gate && !prevGate) {
+      if (open >= 0) out->a[open].end = f;
+      if (open < 0 && last >= 0 && out->a[last].end >= 0 && continuesAcrossGate(fr, out->a[last].end, f)) {
+        regPush(&out->a[last], out->a[last].end, f);
+        out->a[last].end = -1;
+        open = last;
+        continue;
+      }
+      int settle = f;
+      while (settle < f + 3 && settle < len - 1 && fr[settle].freq == 0) settle++;
+      int note = noteFromFreq(fr[settle].freq, clock, tuning);
+      Note *n = npush(out);
+      n->voice = voice; n->start = f; n->end = -1; n->note = note; n->frame = &fr[settle];
+      open = last = out->n - 1;
+      heardNote = note;
+    } else if (gateHeldStyle && gate && open >= 0 && f >= out->a[open].start + 10) {
+      int fq = fr[f].freq;
+      int held = fq != 0 && fr[f - 10].freq != fq;
+      for (int k = 1; held && k < 10; k++) held = fr[f - k].freq == fq;
+      int nn = held ? noteFromFreq(fq, clock, tuning) : 0;
+      if (nn > 0 && nn != heardNote) {
+        int start = f - 10 + 1;
+        out->a[open].end = start;
+        Note *n = npush(out);
+        n->voice = voice; n->start = start; n->end = -1; n->note = nn; n->frame = &fr[f]; n->restrike = 1;
+        open = last = out->n - 1;
+        heardNote = nn;
+      }
+    } else if (!gate && prevGate && open >= 0) {
+      out->a[open].end = f;
+      open = -1;
+    }
+  }
+}
+static NoteVec segmentNotes(const SidTrace *t) {
+  double tuning = recoverTuning(t);
+  NoteVec all = {0};
+  for (int v = 0; v < t->voices; v++) {
+    const VoiceFrame *fr = t->voice[v];
+    NoteVec plain = {0};
+    segmentVoice(fr, t->frames, v, t->clock, tuning, 1, &plain);
+    int split = 0;
+    for (int i = 0; i < plain.n; i++) split += plain.a[i].restrike;
+    NoteVec use = plain;
+    if (split * 400 > t->frames) { NoteVec s = {0}; segmentVoice(fr, t->frames, v, t->clock, tuning, 0, &s); use = s; }
+    for (int i = 0; i < use.n; i++) *npush(&all) = use.a[i];
+  }
+  NoteVec res = {0};
+  for (int i = 0; i < all.n; i++) {
+    Note *n = &all.a[i];
+    const VoiceFrame *fr = t->voice[n->voice];
+    int end = n->end >= 0 ? n->end : t->frames;
+    decodeProgram(n, fr, n->start, end);
+    if (!n->restrike) n->note = rootNote(fr, t->frames, n->start, end, t->clock, tuning);
+    n->toFilter = (n->frame->resRoute & (1 << (n->voice % 3))) != 0;
+    if (n->note > 0) *npush(&res) = *n;
+  }
+  return res;
+}
+static void signatureOf(const Note *n, int level, char *buf) {
+  int p = sprintf(buf, "%d.%d.%d", n->frame->ad, n->frame->sr, n->nwaves ? n->waves[0] : 0);
+  if (level == 2) return;
+  p += sprintf(buf + p, ".");
+  for (int i = 0; i < n->nwaves; i++) p += sprintf(buf + p, "%d", n->waves[i]);
+  p += sprintf(buf + p, ".%d.%d%d", n->ringSync, n->toFilter ? 1 : 0, n->toFilter ? n->filterMode : 0);
+  if (level == 1) sprintf(buf + p, ".%s", n->pulseMoves ? "m" : "s");
+  else if (n->pulseMoves) sprintf(buf + p, ".m");
+  else sprintf(buf + p, ".%d", n->pulseStart >> 8);
+}
+static void inferInstruments(NoteVec *nv) {
+  char (*keys)[64] = (char (*)[64])amalloc(64 * (size_t)(nv->n + 1));
+  char buf[64];
+  for (int level = 0; level < 3; level++) {
+    int reps = 0;
+    for (int i = 0; i < nv->n; i++) {
+      signatureOf(&nv->a[i], level, buf);
+      int k = 0;
+      while (k < reps && strcmp(keys[k], buf)) k++;
+      if (k == reps) { strcpy(keys[reps], buf); reps++; }
+      nv->a[i].instrument = k + 1;
+    }
+    if (reps <= 63) return;
+  }
+}
+static int cmpInt(const void *a, const void *b) { int x = *(const int *)a, y = *(const int *)b; return x < y ? -1 : x > y; }
+static void fitGrid(const NoteVec *nv, int *fprOut, int *originOut) {
+  int rises = 0;
+  for (int i = 0; i < nv->n; i++) rises += !nv->a[i].restrike;
+  int *starts = (int *)amalloc(sizeof(int) * (size_t)(nv->n + 1));
+  int ns = 0;
+  for (int i = 0; i < nv->n; i++) if (rises < 20 || !nv->a[i].restrike) starts[ns++] = nv->a[i].start;
+  qsort(starts, (size_t)ns, sizeof(int), cmpInt);
+  if (ns == 0) { *fprOut = 6; *originOut = 0; return; }
+  for (int a = 16; a >= 2; a--) {
+    int counts[16];
+    memset(counts, 0, sizeof counts);
+    for (int i = 0; i < ns; i++) counts[starts[i] % a]++;
+    int tolerant = a >= 4;
+#define NEAR(p) (tolerant ? counts[(p) % a] + counts[((p) + 1) % a] + counts[((p) + a - 1) % a] : counts[(p) % a])
+    int best = 0;
+    for (int p = 1; p < a; p++) if (NEAR(p) > NEAR(best) || (NEAR(p) == NEAR(best) && counts[p] > counts[best])) best = p;
+    int aligned = NEAR(best);
+#undef NEAR
+    if (aligned >= ns * 0.9) {
+      int origin = best;
+      while (origin + a <= starts[0]) origin += a;
+      *fprOut = a; *originOut = origin; return;
+    }
+  }
+  *fprOut = 1; *originOut = 0;
+}
+static int rowOfFrame(int fpr, int origin, int frame) {
+  int tol = fpr >= 4 ? 1 : 0;
+  int r = (int)floor((double)(frame - origin + tol) / fpr);
+  return r > 0 ? r : 0;
+}
+
+/* ---------------- sidTraceToGoatTracker.ts ---------------- */
+
+#define TABLE_LIMIT 255
+#define GT_KEYOFF 0xbe
+#define GT_KEYON 0xbf
+#define GT_REST 0xbd
+#define GT_FIRSTNOTE 0x60
+#define MAX_PATTERNS 208
+#define MAX_ORDERLIST 254
+
+typedef struct { int (*rows)[2]; int n, loop, ptr; } TEnt;
+typedef struct { int left[256], right[256]; int len, nent; TEnt ent[256]; } Table;
+static Table *newTable(void) { Table *t = (Table *)amalloc(sizeof(Table)); t->len = 0; t->nent = 0; return t; }
+static Table *cloneTable(const Table *s) { Table *t = (Table *)amalloc(sizeof(Table)); memcpy(t, s, sizeof(Table)); return t; }
+static int tFind(const Table *t, int (*rows)[2], int n, int loop) {
+  for (int i = 0; i < t->nent; i++) {
+    const TEnt *e = &t->ent[i];
+    if (e->n == n && e->loop == loop && !memcmp(e->rows, rows, sizeof(int[2]) * (size_t)n)) return i;
+  }
+  return -1;
+}
+static int addRows(Table *t, int (*rows)[2], int n, int loop) {
+  if (n == 0) return 0;
+  if (loop < 0) loop = -1;
+  int k = tFind(t, rows, n, loop);
+  if (k >= 0) return t->ent[k].ptr;
+  if (t->len + n > TABLE_LIMIT) return -1;
+  int ptr = t->len + 1;
+  for (int i = 0; i < n; i++) { t->left[t->len] = rows[i][0]; t->right[t->len] = rows[i][1]; t->len++; }
+  if (loop >= 0) t->right[t->len - 1] = ptr + loop;
+  TEnt *e = &t->ent[t->nent++];
+  e->rows = (int (*)[2])amalloc(sizeof(int[2]) * (size_t)n);
+  memcpy(e->rows, rows, sizeof(int[2]) * (size_t)n);
+  e->n = n; e->loop = loop; e->ptr = ptr;
+  return ptr;
+}
+static int addRow1(Table *t, int l, int r) { int row[1][2]; row[0][0] = l; row[0][1] = r; return addRows(t, row, 1, -1); }
+typedef struct { Table *t; int ptr, fresh, before; } Undo;
+static Undo addRowsUndoable(Table *t, const Rows *rows, int loop) {
+  Undo u; u.t = t; u.before = t->len;
+  u.fresh = rows->n == 0 || tFind(t, rows->r, rows->n, loop < 0 ? -1 : loop) < 0;
+  u.ptr = addRows(t, rows->r, rows->n, loop);
+  return u;
+}
+static void undoRows(const Undo *u) { if (!u->fresh || u->ptr <= 0) return; u->t->len = u->before; u->t->nent--; }
+
+static int periodicLoop(const int *s, int len, int maxSpan, int *start, int *period) {
+  int found = 0, bs = 0, bp = 0, be = 0;
+  for (int p = 1; p <= maxSpan && 2 * p <= len; p++) {
+    int i = 0;
+    while (i + p < len) {
+      if (s[i] != s[i + p]) { i++; continue; }
+      int a = i;
+      while (i + p < len && s[i] == s[i + p]) i++;
+      int e = i + p;
+      if (a + p > maxSpan || e - a < 2 * p || e <= maxSpan) continue;
+      if (!found || e > be || (e == be && a + p < bs + bp)) { found = 1; bs = a; bp = p; be = e; }
+    }
+  }
+  *start = bs; *period = bp;
+  return found;
+}
+static int waveLeft(int c) { if (c < 0x10) return 0xe0 | c; if (c >= 0xe0) return 0xd0 | (c & 0x0f); return c; }
+static const uint8_t GT_FREQ_LO[96] = {
+  0x17, 0x27, 0x39, 0x4b, 0x5f, 0x74, 0x8a, 0xa1, 0xba, 0xd4, 0xf0, 0x0e,
+  0x2d, 0x4e, 0x71, 0x96, 0xbe, 0xe8, 0x14, 0x43, 0x74, 0xa9, 0xe1, 0x1c,
+  0x5a, 0x9c, 0xe2, 0x2d, 0x7c, 0xcf, 0x28, 0x85, 0xe8, 0x52, 0xc1, 0x37,
+  0xb4, 0x39, 0xc5, 0x5a, 0xf7, 0x9e, 0x4f, 0x0a, 0xd1, 0xa3, 0x82, 0x6e,
+  0x68, 0x71, 0x8a, 0xb3, 0xee, 0x3c, 0x9e, 0x15, 0xa2, 0x46, 0x04, 0xdc,
+  0xd0, 0xe2, 0x14, 0x67, 0xdd, 0x79, 0x3c, 0x29, 0x44, 0x8d, 0x08, 0xb8,
+  0xa1, 0xc5, 0x28, 0xcd, 0xba, 0xf1, 0x78, 0x53, 0x87, 0x1a, 0x10, 0x71,
+  0x42, 0x89, 0x4f, 0x9b, 0x74, 0xe2, 0xf0, 0xa6, 0x0e, 0x33, 0x20, 0xff,
+};
+static const uint8_t GT_FREQ_HI[96] = {
+  0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x02,
+  0x02, 0x02, 0x02, 0x02, 0x02, 0x02, 0x03, 0x03, 0x03, 0x03, 0x03, 0x04,
+  0x04, 0x04, 0x04, 0x05, 0x05, 0x05, 0x06, 0x06, 0x06, 0x07, 0x07, 0x08,
+  0x08, 0x09, 0x09, 0x0a, 0x0a, 0x0b, 0x0c, 0x0d, 0x0d, 0x0e, 0x0f, 0x10,
+  0x11, 0x12, 0x13, 0x14, 0x15, 0x17, 0x18, 0x1a, 0x1b, 0x1d, 0x1f, 0x20,
+  0x22, 0x24, 0x27, 0x29, 0x2b, 0x2e, 0x31, 0x34, 0x37, 0x3a, 0x3e, 0x41,
+  0x45, 0x49, 0x4e, 0x52, 0x57, 0x5c, 0x62, 0x68, 0x6e, 0x75, 0x7c, 0x83,
+  0x8b, 0x93, 0x9c, 0xa5, 0xaf, 0xb9, 0xc4, 0xd0, 0xdd, 0xea, 0xf8, 0xff,
+};
+static int gtFreq(int i) { return GT_FREQ_LO[i] | (GT_FREQ_HI[i] << 8); }
+
+typedef struct { int has, cmp, speed, delay, ptr, steps; } Vib;
+typedef struct { Rows wave, pulse; int waveLoop, pulseLoop, firstwave; Vib vib; } Prog;
+
+static Rows waveRows(const SidTrace *tr, const Note *n, int last, Table *stbl, int relative, int trim, const Vib *vib) {
+  const VoiceFrame *fr = tr->voice[n->voice];
+  int base = n->frame->freq, gtNote = n->note - 12;
+  Rows rows = {0};
+  int cur = 0, model = gtFreq(gtNote), lastnote = gtNote, wave = fr[n->start].control;
+  double scale = base > 0 ? (double)gtFreq(gtNote) / base : 1;
+  for (int f = n->start + 1; f < last; f++) {
+    int freq = fr[f].freq;
+    int control = programControl(n, fr, f);
+    int right = 0x80, off = cur;
+    if (freq > 0 && base > 0) {
+      double semis = 12 * log2((double)freq / base);
+      double r = jsround(semis);
+      if (fabs(semis - r) < 0.3 && (int)r != cur && r >= 0 && gtNote + (int)r <= 95) { right = (int)r; off = (int)r; }
+    }
+    if (relative && f == n->start + 1 && right == 0x80) right = cur;
+    if (vib && vib->has) { rpush(&rows, waveLeft(control), f == n->start + 1 ? 0 : 0x80); continue; }
+    int noteFreq = right == 0x80 ? model : gtFreq(gtNote + right);
+    if (stbl && !relative && control == wave && freq != noteFreq) {
+      int d = (freq - model) & 0xffff, up = d < 0x8000;
+      int speed = up ? d : 0x10000 - d;
+      int idx = speed > 0 && speed < 0x8000 ? addRow1(stbl, speed >> 8, speed & 0xff) : -1;
+      if (idx > 0) { rpush(&rows, up ? 0xf1 : 0xf2, idx); model = freq; continue; }
+    }
+    if (stbl && relative && right == 0x80 && control == wave && freq > 0 && lastnote < 95) {
+      int target = (int)jsround(freq * scale);
+      int step = gtFreq(lastnote + 1) - gtFreq(lastnote);
+      int best = abs(target - model), bestShift = -1, bestUp = 1;
+      for (int sh = 0; sh <= 8; sh++) {
+        int sp = step >> sh;
+        if (sp == 0) break;
+        for (int up = 1; up >= 0; up--) {
+          int err = abs(target - (up ? model + sp : model - sp));
+          if (err < best) { best = err; bestShift = sh; bestUp = up; }
+        }
+      }
+      int idx = bestShift >= 0 ? addRow1(stbl, 0x80, bestShift) : -1;
+      if (idx > 0) {
+        rpush(&rows, bestUp ? 0xf1 : 0xf2, idx);
+        model = (model + (bestUp ? 1 : -1) * (step >> bestShift)) & 0xffff;
+        continue;
+      }
+    }
+    if (right != 0x80) { cur = off; model = noteFreq; lastnote = gtNote + right; }
+    wave = control;
+    rpush(&rows, waveLeft(control), right);
+  }
+  while (trim && rows.n > 1) {
+    int *a = rows.r[rows.n - 1], *b = rows.r[rows.n - 2];
+    if (a[0] < 0xf0 && a[0] == b[0] && a[1] == 0x80) rows.n--; else break;
+  }
+  return rows;
+}
+static Vib vibratoOf(const SidTrace *tr, const Note *n, int end, int fpr, Table *stbl) {
+  Vib none = {0};
+  if (!stbl) return none;
+  const VoiceFrame *fr = tr->voice[n->voice];
+  int last = end < tr->frames ? end : tr->frames;
+  int s1 = n->start + 1;
+  if (last - s1 < 3 || fr[s1].freq == 0) return none;
+  int base = fr[s1].freq, gtNote = n->note - 12;
+#define LIVE(f) (((f) - n->start) % fpr != 0)
+  int a0 = -1, eligible = 0;
+  for (int f = s1 + 1; f < last; f++) {
+    if (LIVE(f)) eligible++;
+    if (fr[f].freq != fr[f - 1].freq) { a0 = f; break; }
+  }
+  if (a0 < 0 || !LIVE(a0) || eligible > 0xff) return none;
+  int d = fr[a0].freq - fr[a0 - 1].freq;
+  if (d <= 0) return none;
+  int up = 0;
+  for (int f = a0; f < last && up < 0x40; f++) {
+    if (!LIVE(f)) continue;
+    if (fr[f].freq - fr[f - 1].freq == d) up++; else break;
+  }
+  int sl[24], sr[24], ns = 0;
+  for (int ci = 0; ci < 2; ci++) {
+    int cmp = 2 * (up - 1) + ci;
+    if (cmp < 0 || cmp > 0x7f) continue;
+    if (d <= 0xff) { sl[ns] = cmp; sr[ns] = d; ns++; }
+    if (gtNote >= 0 && gtNote < 95 && base == gtFreq(gtNote)) {
+      int step = gtFreq(gtNote + 1) - gtFreq(gtNote);
+      for (int sh = 0; sh <= 8; sh++) if ((step >> sh) == d) { sl[ns] = 0x80 | cmp; sr[ns] = sh; ns++; }
+    }
+  }
+  for (int i = 0; i < ns; i++) {
+    int cmp = sl[i] & 0x7f;
+    int freq = base, vibtime = 0, delay = eligible, steps = 0, ok = 1;
+    for (int f = s1 + 1; f < last && ok; f++) {
+      if (LIVE(f)) {
+        if (delay > 1) delay--;
+        else {
+          int t = vibtime;
+          if (t < 0x80 && t > cmp) t ^= 0xff;
+          t = (t + 2) & 0xff;
+          vibtime = t;
+          freq = (freq + (t & 1 ? -1 : 1) * d) & 0xffff;
+          steps++;
+        }
+      }
+      ok = fr[f].freq == freq;
+    }
+    if (!ok || steps < 4) continue;
+    int ptr = addRow1(stbl, sl[i], sr[i]);
+    if (ptr < 0) return none;
+    Vib v; v.has = 1; v.cmp = sl[i]; v.speed = sr[i]; v.delay = eligible; v.ptr = ptr; v.steps = steps;
+    return v;
+  }
+#undef LIVE
+  return none;
+}
+static int pulseDelta(const int *p, int i) { return ((p[i + 1] - p[i] + 0x800) & 0xfff) - 0x800; }
+static void pushPulseSteps(Rows *rows, const int *p, int from, int to) {
+  int i = from;
+  while (i < to) {
+    int d = pulseDelta(p, i);
+    if (d < -128 || d > 127) { rpush(rows, 0x80 | (p[i + 1] >> 8), p[i + 1] & 0xff); i++; continue; }
+    int run = 1;
+    while (i + run < to && run < 0x7f && pulseDelta(p, i + run) == d) run++;
+    rpush(rows, run, d & 0xff);
+    i += run;
+  }
+}
+static int *pulseValues(const SidTrace *tr, const Note *n, int last, int *count) {
+  const VoiceFrame *fr = tr->voice[n->voice];
+  int c = last - (n->start + 1);
+  if (c < 0) c = 0;
+  int *p = (int *)amalloc(sizeof(int) * (size_t)(c + 1));
+  for (int i = 0; i < c; i++) p[i] = fr[n->start + 1 + i].pulse & 0xfff;
+  *count = c;
+  return p;
+}
+static Rows pulseRows(const SidTrace *tr, const Note *n, int last) {
+  int len; int *p = pulseValues(tr, n, last, &len);
+  Rows rows = {0};
+  if (len == 0) { rpush(&rows, 0xff, 0); return rows; }
+  int end = len;
+  while (end > 1 && p[end - 1] == p[end - 2]) end--;
+  rpush(&rows, 0x80 | (p[0] >> 8), p[0] & 0xff);
+  pushPulseSteps(&rows, p, 0, end - 1);
+  rpush(&rows, 0xff, 0);
+  return rows;
+}
+static int pulseLoopRows(const SidTrace *tr, const Note *n, int scanEnd, int maxLen, Rows *out, int *loop) {
+  int len; int *p = pulseValues(tr, n, scanEnd, &len);
+  if (len < 3) return 0;
+  int *steps = (int *)amalloc(sizeof(int) * (size_t)len);
+  for (int i = 0; i < len - 1; i++) steps[i] = pulseDelta(p, i);
+  int ts, tp;
+  if (!periodicLoop(steps, len - 1, maxLen - 1, &ts, &tp)) return 0;
+  int allZero = 1, wide = 0;
+  for (int i = ts; i < ts + tp; i++) { if (steps[i] != 0) allZero = 0; if (steps[i] < -128 || steps[i] > 127) wide = 1; }
+  if (allZero || wide) return 0;
+  Rows rows = {0};
+  rpush(&rows, 0x80 | (p[0] >> 8), p[0] & 0xff);
+  pushPulseSteps(&rows, p, 0, ts);
+  *loop = rows.n;
+  pushPulseSteps(&rows, p, ts, ts + tp);
+  rpush(&rows, 0xff, 0);
+  *out = rows;
+  return 1;
+}
+static int waveLoopRows(const SidTrace *tr, const Note *n, int scanEnd, int maxLen, Table *stbl, int relative, const Vib *vib, Rows *out, int *loop) {
+  Rows scan = waveRows(tr, n, scanEnd, stbl ? cloneTable(stbl) : NULL, relative, 0, vib);
+  int *keys = (int *)amalloc(sizeof(int) * (size_t)(scan.n + 1));
+  for (int i = 0; i < scan.n; i++) keys[i] = scan.r[i][0] * 4096 + scan.r[i][1];
+  int ts, tp;
+  if (!periodicLoop(keys, scan.n, maxLen, &ts, &tp)) return 0;
+  int still = 1;
+  for (int i = ts; i < ts + tp; i++) {
+    if (!(scan.r[i][0] < 0xf0 && scan.r[i][1] == 0x80 && scan.r[i][0] == scan.r[ts][0])) { still = 0; break; }
+  }
+  if (still) return 0;
+  Rows rows = waveRows(tr, n, n->start + 1 + ts + tp, stbl, relative, 0, vib);
+  rpush(&rows, 0xff, 0);
+  *out = rows; *loop = ts;
+  return 1;
+}
+static Prog programOf(const SidTrace *tr, const Note *n, int nextStart, int maxLen, int fpr, Table *stbl, int relative) {
+  Prog g;
+  memset(&g, 0, sizeof g);
+  int last = nextStart;
+  if (tr->frames < last) last = tr->frames;
+  if (n->start + maxLen < last) last = n->start + maxLen;
+  if (last <= n->start) last = n->start + 1;
+  int scanEnd = nextStart;
+  if (tr->frames < scanEnd) scanEnd = tr->frames;
+  if (n->start + 1 + 512 < scanEnd) scanEnd = n->start + 1 + 512;
+  g.firstwave = tr->voice[n->voice][n->start].control;
+  g.vib = vibratoOf(tr, n, nextStart, fpr, stbl);
+  int wl = waveLoopRows(tr, n, scanEnd, maxLen, stbl, relative, &g.vib, &g.wave, &g.waveLoop);
+  int pl = pulseLoopRows(tr, n, scanEnd, maxLen, &g.pulse, &g.pulseLoop);
+  if (!wl) { g.wave = waveRows(tr, n, last, stbl, relative, 1, &g.vib); rpush(&g.wave, 0xff, 0); g.waveLoop = -1; }
+  if (!pl) { g.pulse = pulseRows(tr, n, last); g.pulseLoop = -1; }
+  return g;
+}
+static int vibEq(const Vib *a, const Vib *b) {
+  if (!a->has || !b->has) return !a->has && !b->has;
+  return a->ptr == b->ptr && a->delay == b->delay;
+}
+static int progEq(const Note *sa, const Prog *a, const Note *sb, const Prog *b) {
+  return sa->frame->ad == sb->frame->ad && sa->frame->sr == sb->frame->sr && a->firstwave == b->firstwave
+    && a->waveLoop == b->waveLoop && a->pulseLoop == b->pulseLoop
+    && rowsEq(&a->wave, &b->wave) && rowsEq(&a->pulse, &b->pulse) && vibEq(&a->vib, &b->vib);
+}
+static uint32_t progHash(const Note *s, const Prog *a) {
+  uint32_t h = 2166136261u;
+#define MIX(x) (h = (h ^ (uint32_t)(x)) * 16777619u)
+  MIX(s->frame->ad); MIX(s->frame->sr); MIX(a->firstwave); MIX(a->waveLoop); MIX(a->pulseLoop);
+  for (int i = 0; i < a->wave.n; i++) { MIX(a->wave.r[i][0]); MIX(a->wave.r[i][1]); }
+  for (int i = 0; i < a->pulse.n; i++) { MIX(a->pulse.r[i][0]); MIX(a->pulse.r[i][1]); }
+  MIX(a->vib.has); if (a->vib.has) { MIX(a->vib.ptr); MIX(a->vib.delay); }
+#undef MIX
+  return h;
+}
+static int rowChanges(const Rows *rows, int i, int pulse) {
+  const int *r = rows->r[i];
+  if (r[0] == 0xff) return 0;
+  if (pulse) return r[0] > 0 && r[0] < 0x80 ? (r[1] == 0 ? 0 : r[0]) : 1;
+  if (r[0] >= 0xf0) return 1;
+  return i == 0 || rows->r[i - 1][0] != r[0] || rows->r[i - 1][1] != r[1] ? 1 : 0;
+}
+static int agreedChanges(const Rows *a, const Rows *b, int pulse) {
+  int n = 0;
+  for (int i = 0; i < a->n && i < b->n; i++) {
+    if (a->r[i][0] != b->r[i][0] || a->r[i][1] != b->r[i][1]) break;
+    n += rowChanges(a, i, pulse);
+  }
+  return n;
+}
+static int programAgreement(const Note *so, const Prog *own, const Note *sb, const Prog *other) {
+  if (so->frame->ad != sb->frame->ad || so->frame->sr != sb->frame->sr || own->firstwave != other->firstwave) return 0;
+  int vib = own->vib.has && vibEq(&own->vib, &other->vib) ? own->vib.steps : 0;
+  return vib + agreedChanges(&own->wave, &other->wave, 0) + agreedChanges(&own->pulse, &other->pulse, 1);
+}
+
+typedef struct { int src; Prog prog; int *nl; int nn, cap; int instrument, pid; uint32_t h; } Cluster;
+typedef struct { int pid, fp, gate, count; } UsedEnt;
+typedef struct { UsedEnt *e; int n, size; } Used;
+static void usedAdd(Used *u, int pid, int fp, int gate, int delta) {
+  int i = 0;
+  while (i < u->n && !(u->e[i].pid == pid && u->e[i].fp == fp && u->e[i].gate == gate)) i++;
+  if (i == u->n) { u->e[i].pid = pid; u->e[i].fp = fp; u->e[i].gate = gate; u->e[i].count = 0; u->n++; }
+  int before = u->e[i].count;
+  u->e[i].count += delta;
+  if (before == 0 && u->e[i].count > 0) u->size++;
+  if (before > 0 && u->e[i].count == 0) u->size--;
+}
+/* fills playSrc/playProg per note; 0 when the fallback programs do not fit */
+static int clusterPrograms(const SidTrace *tr, const NoteVec *nv, const int *nextStart, int maxLen, int fpr,
+                           Table *wtbl, Table *ptbl, Table *stbl, const int *fpOf, const int *gateOf,
+                           const Note **playSrc, const Prog **playProg) {
+  int N = nv->n;
+  Cluster *cl = (Cluster *)amalloc(sizeof(Cluster) * (size_t)(N + 1));
+  int nc = 0;
+  int *clusterOf = (int *)amalloc(sizeof(int) * (size_t)(N + 1));
+  int maxInst = 0;
+  for (int i = 0; i < N; i++) {
+    const Note *n = &nv->a[i];
+    if (n->instrument > maxInst) maxInst = n->instrument;
+    Prog prog = programOf(tr, n, nextStart[i], maxLen, fpr, stbl, 1);
+    uint32_t h = progHash(n, &prog);
+    int k = 0;
+    while (k < nc && !(cl[k].h == h && cl[k].instrument == n->instrument && progEq(&nv->a[cl[k].src], &cl[k].prog, n, &prog))) k++;
+    if (k == nc) {
+      memset(&cl[k], 0, sizeof(Cluster));
+      cl[k].src = i; cl[k].prog = prog; cl[k].instrument = n->instrument; cl[k].h = h;
+      int j = 0;
+      while (j < k && !(cl[j].h == h && progEq(&nv->a[cl[j].src], &cl[j].prog, n, &prog))) j++;
+      cl[k].pid = j < k ? cl[j].pid : k;
+      nc++;
+    }
+    Cluster *c = &cl[k];
+    if (c->nn == c->cap) {
+      int ncap = c->cap ? c->cap * 2 : 8;
+      int *nl = (int *)amalloc(sizeof(int) * (size_t)ncap);
+      if (c->nn) memcpy(nl, c->nl, sizeof(int) * (size_t)c->nn);
+      c->nl = nl; c->cap = ncap;
+    }
+    c->nl[c->nn++] = i;
+    clusterOf[i] = k;
+  }
+#define SRC(k) (&nv->a[cl[k].src])
+  int *fallbackOf = (int *)amalloc(sizeof(int) * (size_t)(maxInst + 1));
+  for (int i = 0; i <= maxInst; i++) fallbackOf[i] = -1;
+  int *instOrder = (int *)amalloc(sizeof(int) * (size_t)(nc + 1)), ninst = 0;
+  int *seen = (int *)amalloc(sizeof(int) * (size_t)(maxInst + 1));
+  memset(seen, 0, sizeof(int) * (size_t)(maxInst + 1));
+  for (int k = 0; k < nc; k++) if (!seen[cl[k].instrument]) { seen[cl[k].instrument] = 1; instOrder[ninst++] = cl[k].instrument; }
+  int *keys = (int *)amalloc(sizeof(int) * (size_t)(nc + 1));
+  int *cand = (int *)amalloc(sizeof(int) * (size_t)(nc + 1));
+  for (int ii = 0; ii < ninst; ii++) {
+    int inst = instOrder[ii], nk = 0;
+    for (int k = 0; k < nc; k++) if (cl[k].instrument == inst) keys[nk++] = k;
+    memcpy(cand, keys, sizeof(int) * (size_t)nk);
+    for (int a = 1; a < nk; a++) {
+      int x = cand[a], b = a - 1;
+      while (b >= 0 && cl[cand[b]].nn < cl[x].nn) { cand[b + 1] = cand[b]; b--; }
+      cand[b + 1] = x;
+    }
+    int ncand = nk < 16 ? nk : 16;
+    int best = cand[0], bestFrames = -1;
+    for (int ci = 0; ci < ncand; ci++) {
+      int frames = 0;
+      for (int j = 0; j < nk; j++) frames += cl[keys[j]].nn * programAgreement(SRC(keys[j]), &cl[keys[j]].prog, SRC(cand[ci]), &cl[cand[ci]].prog);
+      if (frames > bestFrames) { bestFrames = frames; best = cand[ci]; }
+    }
+    fallbackOf[inst] = best;
+  }
+  Used used; used.e = (UsedEnt *)amalloc(sizeof(UsedEnt) * (size_t)(N + 1)); used.n = 0; used.size = 0;
+#define MOVE(i, from, to) do { if ((from) >= 0) usedAdd(&used, cl[from].pid, fpOf[i], gateOf[i], -1); \
+    usedAdd(&used, cl[to].pid, fpOf[i], gateOf[i], 1); } while (0)
+  int *playing = (int *)amalloc(sizeof(int) * (size_t)(N + 1));
+  for (int ii = 0; ii < ninst; ii++) {
+    int k = fallbackOf[instOrder[ii]];
+    Undo w = addRowsUndoable(wtbl, &cl[k].prog.wave, cl[k].prog.waveLoop);
+    Undo p = addRowsUndoable(ptbl, &cl[k].prog.pulse, cl[k].prog.pulseLoop);
+    if (w.ptr < 0 || p.ptr < 0) { undoRows(&p); undoRows(&w); return 0; }
+  }
+  for (int i = 0; i < N; i++) { int f = fallbackOf[nv->a[i].instrument]; playing[i] = f; MOVE(i, -1, f); }
+  if (used.size > 63) return 0;
+  int *rest = (int *)amalloc(sizeof(int) * (size_t)(nc + 1)), *gain = (int *)amalloc(sizeof(int) * (size_t)(nc + 1)), nr = 0;
+  for (int k = 0; k < nc; k++) {
+    int fb = fallbackOf[cl[k].instrument];
+    if (fb == k) continue;
+    gain[k] = cl[k].nn * (programAgreement(SRC(k), &cl[k].prog, SRC(k), &cl[k].prog) - programAgreement(SRC(k), &cl[k].prog, SRC(fb), &cl[fb].prog));
+    rest[nr++] = k;
+  }
+  for (int a = 1; a < nr; a++) {
+    int x = rest[a], b = a - 1;
+    while (b >= 0 && gain[rest[b]] < gain[x]) { rest[b + 1] = rest[b]; b--; }
+    rest[b + 1] = x;
+  }
+  for (int ri = 0; ri < nr; ri++) {
+    int k = rest[ri];
+    Cluster *c = &cl[k];
+    for (int j = 0; j < c->nn; j++) MOVE(c->nl[j], playing[c->nl[j]], k);
+    int fits = 0;
+    if (used.size <= 63) {
+      Undo w = addRowsUndoable(wtbl, &c->prog.wave, c->prog.waveLoop);
+      Undo p = addRowsUndoable(ptbl, &c->prog.pulse, c->prog.pulseLoop);
+      if (w.ptr < 0 || p.ptr < 0) { undoRows(&p); undoRows(&w); } else fits = 1;
+    }
+    if (!fits) { for (int j = 0; j < c->nn; j++) MOVE(c->nl[j], k, playing[c->nl[j]]); continue; }
+    for (int j = 0; j < c->nn; j++) playing[c->nl[j]] = k;
+  }
+  for (int i = 0; i < N; i++) { playSrc[i] = SRC(playing[i]); playProg[i] = &cl[playing[i]].prog; }
+#undef MOVE
+#undef SRC
+  (void)clusterOf;
+  return 1;
+}
+static int filterProgram(const SidTrace *tr, const NoteVec *nv, Rows *out, int *owner) {
+  if (tr->voices < 1) return 0;
+  const VoiceFrame *v = tr->voice[0];
+  int len = tr->frames, fs = -1;
+  for (int f = 0; f < len; f++) if ((v[f].resRoute & 7) != 0) { fs = f; break; }
+  if (fs < 0) return 0;
+  int ow = -1;
+  for (int i = 0; i < nv->n; i++) {
+    const Note *n = &nv->a[i];
+    if (n->voice >= 3 || n->start + 1 > fs || (v[fs].resRoute & (1 << n->voice)) == 0) continue;
+    if (ow < 0 || n->start > nv->a[ow].start) ow = i;
+  }
+  if (ow < 0 || fs - nv->a[ow].start > 8) return 0;
+  Rows rows = {0};
+  int lead = fs - (nv->a[ow].start + 1);
+  while (lead > 0) { int k = lead < 0x7f ? lead : 0x7f; rpush(&rows, k, 0); lead -= k; }
+  int curType = -1, curCtrl = -1, cutoff = 0, f = fs;
+#define SAME(g) ((v[g].modeVol & 0x70) == curType && v[g].resRoute == curCtrl)
+  while (f < len && rows.n < TABLE_LIMIT - 3) {
+    if (!SAME(f)) {
+      curType = v[f].modeVol & 0x70; curCtrl = v[f].resRoute; cutoff = v[f].cutoff;
+      rpush(&rows, 0x80 | curType, curCtrl); rpush(&rows, 0, cutoff);
+      f++;
+      continue;
+    }
+    int d = (v[f].cutoff - cutoff) & 0xff, k = 1;
+    while (f + k < len && k < 0x7f && SAME(f + k) && ((v[f + k].cutoff - v[f + k - 1].cutoff) & 0xff) == d) k++;
+    rpush(&rows, k, d);
+    cutoff = v[f + k - 1].cutoff;
+    f += k;
+  }
+#undef SAME
+  while (rows.n > 0 && rows.r[rows.n - 1][1] == 0 && rows.r[rows.n - 1][0] > 0 && rows.r[rows.n - 1][0] < 0x80) rows.n--;
+  rpush(&rows, 0xff, 0);
+  *out = rows; *owner = ow;
+  return 1;
+}
+static void hardRestartOf(const SidTrace *tr, const Note *n, int maxFrames, int *frames, int *adsr, int *gateOn) {
+  const VoiceFrame *v = tr->voice[n->voice];
+  *frames = 0; *adsr = -1; *gateOn = 0;
+  if (n->start == 0) return;
+  const VoiceFrame *prev = &v[n->start - 1];
+  if (prev->control & 1) { *gateOn = 1; return; }
+  int a = (prev->ad << 8) | prev->sr, k = 0;
+  while (k < maxFrames && n->start - 1 - k >= 0) {
+    const VoiceFrame *fr = &v[n->start - 1 - k];
+    if ((fr->control & 1) || ((fr->ad << 8) | fr->sr) != a) break;
+    k++;
+  }
+  int written = n->start - 1 - k >= 0 && ((v[n->start - 1 - k].ad << 8) | v[n->start - 1 - k].sr) != a;
+  if (written) { *frames = k; *adsr = a; }
+}
+static int mostCommon(const int *x, int n, int fallback) {
+  if (n == 0) return fallback;
+  int best = 0, bestN = 0;
+  for (int i = 0; i < n; i++) {
+    int c = 0;
+    for (int j = 0; j <= i; j++) c += x[j] == x[i];
+    if (c > bestN) { bestN = c; best = x[i]; }
+  }
+  return best;
+}
+typedef struct { int **pat; int npat, rows; int *ord[9]; int nord[9]; int overflow; } Packed;
+static void packPatterns(int **grids, int channels, int totalRows, int rows, Packed *pk) {
+  pk->pat = (int **)amalloc(sizeof(int *) * MAX_PATTERNS);
+  pk->npat = 0; pk->rows = rows; pk->overflow = 0;
+  size_t bytes = sizeof(int) * 4 * (size_t)rows;
+  for (int c = 0; c < channels; c++) {
+    int *order = (int *)amalloc(sizeof(int) * MAX_ORDERLIST);
+    int no = 0;
+    for (int r = 0; r < totalRows; r += rows) {
+      int *chunk = (int *)amalloc(bytes);
+      for (int i = 0; i < rows; i++) {
+        if (r + i < totalRows) memcpy(chunk + 4 * i, grids[c] + 4 * (r + i), sizeof(int) * 4);
+        else { chunk[4 * i] = GT_REST; chunk[4 * i + 1] = chunk[4 * i + 2] = chunk[4 * i + 3] = 0; }
+      }
+      int idx = 0;
+      while (idx < pk->npat && memcmp(pk->pat[idx], chunk, bytes)) idx++;
+      if (idx == pk->npat) {
+        if (pk->npat >= MAX_PATTERNS) { if (!pk->overflow) pk->overflow = 1; break; }
+        pk->pat[pk->npat++] = chunk;
+      }
+      if (no >= MAX_ORDERLIST - 2) { if (!pk->overflow) pk->overflow = 2; break; }
+      order[no++] = idx;
+    }
+    pk->ord[c] = order; pk->nord[c] = no;
+  }
+}
+typedef struct { int ad, sr, ptr[4], vibdelay, gatetimer, firstwave; int kfw, kvhas, kvptr, kvdelay; } GtIns;
+typedef struct { uint8_t *b; int n, cap; } Bytes;
+static void bpush(Bytes *o, int v) {
+  if (o->n == o->cap) { o->cap = o->cap ? o->cap * 2 : 4096; o->b = (uint8_t *)realloc(o->b, (size_t)o->cap); if (!o->b) abort(); }
+  o->b[o->n++] = (uint8_t)(v & 0xff);
+}
+static void bText(Bytes *o, const char *s, int len) {
+  int sl = (int)strlen(s);
+  for (int i = 0; i < len; i++) bpush(o, i < sl ? (uint8_t)s[i] : 0);
+}
+
+static uint8_t *convertTrace(const SidTrace *tr, const char *name, int *outLen) {
+  NoteVec raw = segmentNotes(tr);
+  NoteVec nv = {0};
+  for (int i = 0; i < raw.n; i++) if (raw.a[i].note - 12 >= 0 && raw.a[i].note - 12 <= 95) *npush(&nv) = raw.a[i];
+  int N = nv.n;
+  if (N == 0) return NULL;
+  inferInstruments(&nv);
+  int fpr, origin;
+  fitGrid(&nv, &fpr, &origin);
+  if (fpr < 3) fpr = 3;
+  int *hrF = (int *)amalloc(sizeof(int) * (size_t)N), *hrA = (int *)amalloc(sizeof(int) * (size_t)N), *hrG = (int *)amalloc(sizeof(int) * (size_t)N);
+  int *tmp = (int *)amalloc(sizeof(int) * (size_t)N), nt = 0;
+  for (int i = 0; i < N; i++) hardRestartOf(tr, &nv.a[i], fpr - 1 > 1 ? fpr - 1 : 1, &hrF[i], &hrA[i], &hrG[i]);
+  for (int i = 0; i < N; i++) if (hrF[i] > 0) tmp[nt++] = hrF[i];
+  int gateFrames = mostCommon(tmp, nt, 1);
+  nt = 0;
+  for (int i = 0; i < N; i++) if (hrF[i] > 0 && hrF[i] == gateFrames) tmp[nt++] = hrA[i];
+  int adparam = mostCommon(tmp, nt, 0x0f00);
+  int *gateOf = (int *)amalloc(sizeof(int) * (size_t)N), *fpOf = (int *)amalloc(sizeof(int) * (size_t)N), *nextStart = (int *)amalloc(sizeof(int) * (size_t)N);
+  for (int i = 0; i < N; i++) {
+    gateOf[i] = hrG[i] ? (0x40 | gateFrames) : ((hrF[i] > 0 && hrA[i] == adparam ? 0 : 0x80) | gateFrames);
+    nextStart[i] = i + 1 < N && nv.a[i + 1].voice == nv.a[i].voice ? nv.a[i + 1].start : tr->frames;
+  }
+  Rows frows = {0};
+  int owner = -1;
+  int hasFilter = filterProgram(tr, &nv, &frows, &owner);
+  for (int i = 0; i < N; i++) fpOf[i] = hasFilter && owner == i ? 1 : 0;
+
+  static const int MAXLENS[7] = { 64, 32, 16, 8, 4, 2, 1 };
+  int built = 0;
+  Table *T[4] = { 0 };
+  GtIns ins[64];
+  int nins = 0;
+  int *assign = (int *)amalloc(sizeof(int) * (size_t)N);
+  const Note **playSrc = (const Note **)amalloc(sizeof(void *) * (size_t)N);
+  const Prog **playProg = (const Prog **)amalloc(sizeof(void *) * (size_t)N);
+  for (int mi = 0; mi < 7 && !built; mi++) {
+    for (int shared = 0; shared < 2 && !built; shared++) {
+      int maxLen = MAXLENS[mi];
+      ArenaMark m = amark();
+      Table *w = newTable(), *p = newTable(), *ft = newTable(), *st = newTable();
+      memset(ins, 0, sizeof ins);
+      nins = 1;
+      int ok = 1;
+      if (hasFilter && addRows(ft, frows.r, frows.n, -1) < 0) ok = 0;
+      int clustered = 0;
+      if (ok && shared) { clustered = clusterPrograms(tr, &nv, nextStart, maxLen, fpr, w, p, st, fpOf, gateOf, playSrc, playProg); if (!clustered) ok = 0; }
+      for (int i = 0; ok && i < N; i++) {
+        const Note *src; const Prog *prog; Prog local;
+        if (clustered) { src = playSrc[i]; prog = playProg[i]; }
+        else { local = programOf(tr, &nv.a[i], nextStart[i], maxLen, fpr, st, 0); src = &nv.a[i]; prog = &local; }
+        int wp = addRows(w, prog->wave.r, prog->wave.n, prog->waveLoop), pp = addRows(p, prog->pulse.r, prog->pulse.n, prog->pulseLoop);
+        if (wp < 0 || pp < 0) { ok = 0; break; }
+        int fp = fpOf[i], gate = gateOf[i];
+        int idx = 1;
+        for (; idx < nins; idx++) {
+          const GtIns *g = &ins[idx];
+          if (g->ad == src->frame->ad && g->sr == src->frame->sr && g->kfw == prog->firstwave && g->ptr[0] == wp && g->ptr[1] == pp
+              && g->ptr[2] == fp && g->gatetimer == gate && g->kvhas == prog->vib.has
+              && (!g->kvhas || (g->kvptr == prog->vib.ptr && g->kvdelay == prog->vib.delay))) break;
+        }
+        if (idx == nins) {
+          if (idx > 63) { ok = 0; break; }
+          GtIns *g = &ins[nins++];
+          g->ad = src->frame->ad; g->sr = src->frame->sr;
+          g->ptr[0] = wp; g->ptr[1] = pp; g->ptr[2] = fp; g->ptr[3] = prog->vib.has ? prog->vib.ptr : 0;
+          g->vibdelay = prog->vib.has ? prog->vib.delay : 0;
+          g->gatetimer = gate;
+          g->firstwave = prog->firstwave >= 0xfe ? 0x09 : prog->firstwave;
+          g->kfw = prog->firstwave; g->kvhas = prog->vib.has; g->kvptr = prog->vib.ptr; g->kvdelay = prog->vib.delay;
+        }
+        assign[i] = idx;
+      }
+      if (ok) { built = 1; T[0] = w; T[1] = p; T[2] = ft; T[3] = st; }
+      else arelease(m);
+    }
+  }
+  if (!built) return NULL;
+
+  int channels = tr->voices;
+  int x = tr->frames - origin;
+  int totalRows = x > 0 ? (x + fpr - 1) / fpr : 1;
+  if (totalRows < 1) totalRows = 1;
+  int *grids[9];
+  for (int c = 0; c < channels; c++) {
+    grids[c] = (int *)amalloc(sizeof(int) * 4 * (size_t)totalRows);
+    for (int r = 0; r < totalRows; r++) { grids[c][4 * r] = GT_REST; grids[c][4 * r + 1] = grids[c][4 * r + 2] = grids[c][4 * r + 3] = 0; }
+  }
+#define CELL(c, r) (grids[c] + 4 * (r))
+#define ROW(fr) rowOfFrame(fpr, origin, (fr))
+#define CLAMP(r) ((r) < totalRows - 1 ? (r) : totalRows - 1)
+  for (int i = 0; i < N; i++) {
+    const Note *n = &nv.a[i];
+    int *cell = CELL(n->voice, CLAMP(ROW(n->start)));
+    cell[0] = GT_FIRSTNOTE + n->note - 12; cell[1] = assign[i]; cell[2] = 0; cell[3] = 0;
+  }
+  for (int i = 0; i < N; i++) {
+    const Note *n = &nv.a[i];
+    if (n->end < 0 || n->end >= nextStart[i] - gateFrames) continue;
+    int row = CLAMP(ROW(n->end + gateFrames));
+    if (row > ROW(n->start) && CELL(n->voice, row)[0] == GT_REST) CELL(n->voice, row)[0] = GT_KEYOFF;
+  }
+  for (int i = 0; i < N; i++) {
+    const Note *n = &nv.a[i];
+    for (int j = 0; j < n->nreg; j++) {
+      int offRow = CLAMP(ROW(n->reg[j].off + gateFrames)), onRow = CLAMP(ROW(n->reg[j].on + gateFrames));
+      if (offRow <= ROW(n->start) || onRow <= offRow) continue;
+      if (CELL(n->voice, offRow)[0] != GT_REST || CELL(n->voice, onRow)[0] != GT_REST) continue;
+      CELL(n->voice, offRow)[0] = GT_KEYOFF;
+      CELL(n->voice, onRow)[0] = GT_KEYON;
+    }
+  }
+#undef CELL
+#undef ROW
+#undef CLAMP
+  grids[0][2] = 0x0f; grids[0][3] = fpr;
+  static const int CANDIDATES[4] = { 32, 16, 64, 8 };
+  Packed packed, trial;
+  packPatterns(grids, channels, totalRows, CANDIDATES[0], &packed);
+  for (int ci = 0; ci < 4; ci++) {
+    if (ci == 0) { if (!packed.overflow) break; continue; }
+    packPatterns(grids, channels, totalRows, CANDIDATES[ci], &trial);
+    if (!trial.overflow) { packed = trial; break; }
+  }
+
+  /* writeGoatTrackerSng */
+  Bytes o = { 0 };
+  bpush(&o, 'G'); bpush(&o, 'T'); bpush(&o, 'S'); bpush(&o, '5');
+  char nm[32];
+  strncpy(nm, name, 31); nm[31] = 0;
+  bText(&o, nm, 32); bText(&o, "", 32); bText(&o, "", 32);
+  bpush(&o, 1);
+  for (int c = 0; c < channels; c++) {
+    bpush(&o, packed.nord[c] + 2 - 1);
+    for (int i = 0; i < packed.nord[c]; i++) bpush(&o, packed.ord[c][i]);
+    bpush(&o, 0xff); bpush(&o, 0);
+  }
+  int highest = 0;
+  for (int i = 1; i < nins; i++) {
+    const GtIns *g = &ins[i];
+    if (g->ad || g->sr || g->ptr[0] || g->ptr[1] || g->ptr[2] || g->ptr[3] || g->vibdelay) highest = i;
+  }
+  bpush(&o, highest);
+  for (int i = 1; i <= highest; i++) {
+    const GtIns *g = &ins[i];
+    char iname[17];
+    bpush(&o, g->ad); bpush(&o, g->sr);
+    for (int k = 0; k < 4; k++) bpush(&o, g->ptr[k]);
+    bpush(&o, g->vibdelay); bpush(&o, g->gatetimer); bpush(&o, g->firstwave);
+    snprintf(iname, sizeof iname, "SID %d", i);
+    bText(&o, iname, 16);
+  }
+  for (int t = 0; t < 4; t++) {
+    bpush(&o, T[t]->len);
+    for (int i = 0; i < T[t]->len; i++) bpush(&o, T[t]->left[i]);
+    for (int i = 0; i < T[t]->len; i++) bpush(&o, T[t]->right[i]);
+  }
+  bpush(&o, packed.npat);
+  for (int pi = 0; pi < packed.npat; pi++) {
+    bpush(&o, packed.rows + 1);
+    for (int i = 0; i < 4 * packed.rows; i++) bpush(&o, packed.pat[pi][i]);
+    bpush(&o, 0xff); bpush(&o, 0); bpush(&o, 0); bpush(&o, 0);
+  }
+  int settings[10] = { 0x1f, 0, 0, 1, tr->clock > 1000000 ? 1 : 0, 0, 0, 0, 0, 0 };
+  for (int i = 0; i < 6; i++) bpush(&o, settings[i]);
+  bpush(&o, adparam); bpush(&o, adparam >> 8); bpush(&o, adparam >> 16); bpush(&o, adparam >> 24);
+  bpush(&o, 1); bpush(&o, 0); bpush(&o, 0); bpush(&o, 0);
+  bpush(&o, 3); bpush(&o, 0); bpush(&o, 0); bpush(&o, 0);
+  bpush(&o, 0);
+  *outLen = o.n;
+  return o.b;
+}
+
+/* Convert a PSID/RSID to a GoatTracker GTS5 .sng. subsong<0 / frames<=0 pick
+ * the defaults. name NULL means "Imported SID". Caller free()s the result.
+ * NULL when the trace fails, no notes decode, or no program length fits. */
+EMSCRIPTEN_KEEPALIVE uint8_t *sid_to_sng(const uint8_t *sid, int len, int subsong, int frames, const char *name, int *outLen) {
+  SidTrace t;
+  *outLen = 0;
+  if (!traceSid(sid, len, subsong, frames, &t)) return NULL;
+  uint8_t *out = convertTrace(&t, name ? name : "Imported SID", outLen);
+  freeTrace(&t);
+  arelease((ArenaMark){ NULL, 0 });
+  return out;
+}
+
+#ifdef SIDTOSNG_TEST
+int main(int argc, char **argv) {
+  if (argc < 3) return 2;
+  FILE *f = fopen(argv[1], "rb");
+  if (!f) return 2;
+  static uint8_t buf[1 << 20];
+  int len = (int)fread(buf, 1, sizeof buf, f);
+  fclose(f);
+  int n = 0;
+  uint8_t *out = sid_to_sng(buf, len, -1, 0, NULL, &n);
+  if (!out) { fprintf(stderr, "null\n"); return 1; }
+  f = fopen(argv[2], "wb");
+  fwrite(out, 1, (size_t)n, f);
+  fclose(f);
+  free(out);
+  return 0;
+}
+#endif
