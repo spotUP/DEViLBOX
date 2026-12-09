@@ -1203,16 +1203,13 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
           this._wasmReadyReject = null;
           this._wasmReadyResolve = null;
         }
+        // A throw in the worklet's seqLoadSong handler never posts seqLoaded: fail the pending load.
+        if (data.requestType === 'seqLoadSong') this._settleSeqLoad(new Error(data.message as string));
         break;
 
       case 'seqLoaded':
         console.log('[FurnaceDispatch] Sequencer song loaded, result:', data.result);
-        if (this._seqLoadResolve) {
-          if (data.result === 0) this._seqLoadResolve();
-          else if (this._seqLoadReject) this._seqLoadReject(new Error(`seqLoadSong failed: ${data.result}`));
-          this._seqLoadResolve = null;
-          this._seqLoadReject = null;
-        }
+        this._settleSeqLoad(data.result === 0 ? null : new Error(`seqLoadSong failed: ${data.result}`));
         break;
 
       case 'seqPosition':
@@ -2144,6 +2141,13 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
         numChannels, patLen, ordersLen
       });
     });
+  }
+
+  private _settleSeqLoad(err: Error | null): void {
+    const resolve = this._seqLoadResolve, reject = this._seqLoadReject;
+    this._seqLoadResolve = null;
+    this._seqLoadReject = null;
+    if (err) reject?.(err); else resolve?.();
   }
 
   /** Send a raw message to the worklet */

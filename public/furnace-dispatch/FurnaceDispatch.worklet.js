@@ -119,7 +119,7 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
     this.port.onmessage = (event) => {
       // handleMessage is async: a throw would otherwise vanish and leave the caller waiting.
       this.handleMessage(event.data).catch((e) => {
-        this.port.postMessage({ type: 'error', message: `${event.data && event.data.type} failed: ${(e && e.message) || e}`, stack: e && e.stack });
+        this.port.postMessage({ type: 'error', requestType: event.data && event.data.type, message: `${event.data && event.data.type} failed: ${(e && e.message) || e}`, stack: e && e.stack });
       });
     };
   }
@@ -733,7 +733,7 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
 
       // ── Sequencer messages ──────────────────────────────
       case 'seqLoadSong': {
-        if (!this.wasm) break;
+        if (!this.wasm) { this.port.postMessage({ type: 'seqLoaded', result: -1 }); break; }
         this._noteStarts = null; // meter note-start counts restart per song
         // Reset sequencer state before loading (avoids stale dispatch handle crashes)
         this.sequencerActive = false;
