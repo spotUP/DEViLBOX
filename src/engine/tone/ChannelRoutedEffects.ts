@@ -356,6 +356,21 @@ export class ChannelRoutedEffectsManager {
   private async _allocateSidechainSlot(channelIndex: number, engine?: IsolationCapableEngine): Promise<boolean> {
     if (!engine) engine = (await getActiveIsolationEngine()) ?? undefined;
     if (!engine?.isAvailable()) return false;
+    const { getPostEffectsInput } = await import('./MasterEffectsChain');
+
+    // One tap per channel. A rebuild re-taps every consumer channel after
+    // wireMasterSidechain already tapped it; a second tap overwrote the first
+    // in the map and leaked it - still live in the mix and the key - so every
+    // rebuild added one more copy of the drums (AHX Chip Metal: drums only,
+    // routed channels ducked away, 2026-12-09). Synchronous from here to the
+    // set below, so two callers can not both pass this check.
+    const existing = this.sidechainTaps.get(channelIndex);
+    if (existing) {
+      for (const node of this.sidechainConsumers.get(channelIndex) ?? []) {
+        try { existing.outputGain.connect(node); } catch { /* */ }
+      }
+      return true;
+    }
     if (engine.supportsIsolationSlots?.() === false) return this._allocateSidechainCopyTap(channelIndex, engine);
 
     const workletNode = engine.getWorkletNode();
@@ -403,7 +418,6 @@ export class ChannelRoutedEffectsManager {
     // at blepInput (post-effects) so it bypasses the sidechain compressor — otherwise
     // the kick would duck itself (the compressor detects the kick AND ducks its own input).
     try {
-      const { getPostEffectsInput } = await import('./MasterEffectsChain');
       const postFx = getPostEffectsInput();
       if (postFx) {
         const postFxNative = getNativeAudioNode(postFx);
