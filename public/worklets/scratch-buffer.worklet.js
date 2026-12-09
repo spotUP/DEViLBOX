@@ -203,7 +203,9 @@ class ScratchPlaybackProcessor extends AudioWorkletProcessor {
     this.targetRate  = 0;     // target playback rate from main thread
     this.smoothRate  = 0;     // smoothed rate (used per-sample for position advance)
     this.startPos    = 0;     // position at scratch start (for framesBack calc)
-    this.frozenWP    = 0;     // write position frozen at scratch start (for loop clamping)
+    this.frozenWP    = 0;
+    this.holdAtNeedle = false; // anchor 'write': never read past the needle (ring there is old audio)
+    this.aheadF      = 0;     // frames the read head stands relative to the needle (<= 0)     // write position frozen at scratch start (for loop clamping)
     this.validFrames = 0;     // valid captured frames in buffer at scratch start
 
     // Rate smoothing coefficient
@@ -237,6 +239,7 @@ class ScratchPlaybackProcessor extends AudioWorkletProcessor {
           this.prevSign     = Math.sign(this.smoothRate);
           this.fadeCounter  = 0;
           this.frozenWP     = d.startPos;
+          this.holdAtNeedle = false;
           this.validFrames  = Math.min(totalWritten[this.bufferId], this.bufferFrames);
           this.active       = true;
           break;
@@ -274,6 +277,8 @@ class ScratchPlaybackProcessor extends AudioWorkletProcessor {
           this.prevSign     = Math.sign(this.smoothRate);
           this.fadeCounter  = 0;
           this.frozenWP     = wp;
+          this.holdAtNeedle = d.anchor === 'write';
+          this.aheadF       = 0;
           this.validFrames  = captured;
           this.active       = true;
           break;
@@ -357,6 +362,10 @@ class ScratchPlaybackProcessor extends AudioWorkletProcessor {
 
       // ── Advance fractional position ──
       this.readPosF += rate;
+      if (this.holdAtNeedle) {
+        this.aheadF += rate;
+        if (this.aheadF > 0) { this.readPosF -= this.aheadF; this.aheadF = 0; fadeGain = 0; }
+      }
 
       // Wrap (ring buffer is circular)
       const bf = this.bufferFrames;

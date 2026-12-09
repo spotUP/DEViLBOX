@@ -14,7 +14,7 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 
-vi.mock('../../TrackerReplayer', () => ({ getTrackerReplayer: () => ({ isPlaying: () => true }) }));
+vi.mock('../../TrackerReplayer', () => ({ getTrackerReplayer: () => ({ isPlaying: () => true, setTempoMultiplier: () => {}, setPitchMultiplier: () => {} }) }));
 vi.mock('../../ToneEngine', () => ({ getToneEngine: () => ({ setScratchLiveGate: () => {} }) }));
 vi.mock('../../dj/DeckScratchBuffer', () => ({ DeckScratchBuffer: class {}, TRACKER_SCRATCH_BUFFER_ID: 'x' }));
 import { TurntablePhysics } from '../TurntablePhysics';

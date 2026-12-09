@@ -32,7 +32,7 @@ vi.mock('../dj/DeckScratchBuffer', () => ({
     snapScratchRate() {}
   },
 }));
-import { TrackerScratchController, scratchReleasePosition } from '../TrackerScratchController';
+import { TrackerScratchController, scratchTapeReachedNeedle } from '../TrackerScratchController';
 
 describe('real scratch: the tape replaces the song', () => {
   it('records at the song merge point and plays back after the live gate', async () => {
@@ -78,10 +78,35 @@ describe('real scratch: the tape replaces the song', () => {
   });
 });
 
-describe('scratchReleasePosition', () => {
-  const len = (pos: number) => [64, 32, 64][pos];
-  it('stays in the pattern', () => expect(scratchReleasePosition(0, 10, 5.7, len, 3)).toEqual({ songPos: 0, row: 15 }));
-  it('carries forward into the next order position', () => expect(scratchReleasePosition(0, 60, 10, len, 3)).toEqual({ songPos: 1, row: 6 }));
-  it('carries backward into the previous order position', () => expect(scratchReleasePosition(1, 2, -5, len, 3)).toEqual({ songPos: 0, row: 61 }));
-  it('wraps at the end of the order list', () => expect(scratchReleasePosition(2, 63, 1, len, 3)).toEqual({ songPos: 0, row: 0 }));
+describe('a settled nudge or backspin glides into the song without a jump', () => {
+  it('reads the tape from the needle, where the paused song stands', () => {
+    const anchors: unknown[] = [];
+    const sc = new TrackerScratchController() as unknown as {
+      enterScratchMode(r: unknown): void; exitScratchMode(r: unknown): void; scratchRowOffset: number;
+      scratchBufferReady: boolean; scratchBuffer: unknown; startPhysicsLoop(): void;
+    };
+    sc.scratchBufferReady = true;
+    sc.scratchBuffer = { startScratch: (_rate: number, anchor?: string) => anchors.push(anchor), snapScratchRate() {} };
+    sc.startPhysicsLoop = () => {};
+    const r = {
+      isSuppressNotes: false, setSuppressNotes: vi.fn(), isPlaying: () => true,
+      getStateAtTime: () => ({ row: 8, pattern: 0, position: 0, time: 0, duration: 0 }),
+      pauseNativeEnginesForScratch: vi.fn(), resumeNativeEnginesAfterScratch: vi.fn(),
+      setTempoMultiplier: vi.fn(), setPitchMultiplier: vi.fn(), resyncSchedulerToNow: vi.fn(), seekTo: vi.fn(),
+    };
+    sc.enterScratchMode(r);
+    expect(anchors).toEqual(['write']);
+    // The record moved: the song still resumes where it paused, which is where the tape now is.
+    sc.scratchRowOffset = -5.4;
+    sc.scratchBuffer = null;
+    sc.exitScratchMode(r);
+    expect(r.seekTo).not.toHaveBeenCalled();
+    expect(r.resyncSchedulerToNow).toHaveBeenCalled();
+  });
+
+  it('hands over to the song only when the tape is back at the needle moving forward', () => {
+    expect(scratchTapeReachedNeedle(-3.2, 1)).toBe(false); // backspin: tape still plays the past
+    expect(scratchTapeReachedNeedle(0.01, 1.2)).toBe(true); // forward nudge reaches the needle
+    expect(scratchTapeReachedNeedle(0.5, 0.05)).toBe(false); // nearly stopped: the tape holds
+  });
 });

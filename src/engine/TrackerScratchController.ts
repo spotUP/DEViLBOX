@@ -34,31 +34,22 @@ import { resolveWasmPattern } from '@/components/tracker/wasmPatternHold';
 import { heardContextTime } from './audioLatency';
 import { SCRATCH_PATTERNS, scratchEffectSlot, type ScratchPattern, type ScratchFrame } from './dj/DJScratchEngine';
 import { TurntablePhysics } from './turntable/TurntablePhysics';
-import { runningEngineStartSeams } from './replayer/NativeEngineRouting';
+import { globalSingleton } from '@/utils/globalSingleton';
 
-/**
- * Where the song resumes after a scratch: start row plus the rows the record moved, carried
- * across pattern boundaries (both directions) through the order list, wrapping at its ends.
- */
-export function scratchReleasePosition(
-  startSongPos: number, startRow: number, offsetRows: number,
-  patternLengthAt: (songPos: number) => number, songLength: number,
-): { songPos: number; row: number } {
-  let songPos = startSongPos;
-  let row = startRow + Math.floor(offsetRows);
-  for (let guard = 0; guard < 4096; guard++) {
-    const len = patternLengthAt(songPos);
-    if (row < 0) { songPos = (songPos - 1 + songLength) % songLength; row += patternLengthAt(songPos); }
-    else if (row >= len) { row -= len; songPos = (songPos + 1) % songLength; }
-    else break;
-  }
-  return { songPos, row };
+/** The tape read head is back at the needle moving forward at a speed the live song can carry. */
+export function scratchTapeReachedNeedle(tapeRows: number, rate: number): boolean {
+  return tapeRows >= 0 && rate >= LIVE_MIN_RATE;
 }
 
 // ─── Tuning constants ────────────────────────────────────────────────────────
 
 /** How long after last input before checking if we can exit scratch mode (ms) */
-const IDLE_TIMEOUT_MS = 300; // 300ms — responsive exit without being too aggressive
+const IDLE_TIMEOUT_MS = 300;
+
+/** Below this record speed the live song cannot carry the sound (it plays forward only), so the tape does. */
+const LIVE_MIN_RATE = 0.1;
+/** Tape-to-song crossfade at the needle: both sides hold the same song time, so it only needs to be click-free. */
+const HANDOVER_FADE_SEC = 0.02; // 300ms — responsive exit without being too aggressive
 /** A pointer grab with no move for this long is a still hand: the record stops under it. */
 const GRAB_STILL_MS = 50;
 
@@ -135,12 +126,15 @@ export class TrackerScratchController {
   // ── Scratch display position tracking ──────────────────────────────────
   /** Row when scratch started */
   private scratchStartRow = 0;
-  /** Song (order) position when scratch started */
-  private scratchStartSongPos = 0;
   /** Pattern index when scratch started */
   private scratchStartPattern = 0;
   /** Fractional row offset accumulated during scratch (can go negative) */
   private scratchRowOffset = 0;
+  /** True while the tape carries the sound: live song gated and paused at the needle. */
+  private tapeEngaged = false;
+  /** Tape read head relative to the needle, in rows (<= 0: the tape never holds audio past it). */
+  private tapeRows = 0;
+  private tapeStopTimerId: ReturnType<typeof setTimeout> | null = null;
   /** Pattern length at scratch start (for wrapping) */
   private scratchPatternLength = 64;
 
@@ -603,24 +597,26 @@ export class TrackerScratchController {
     // heard time (Tone.now() is lookAhead + output latency ahead of the view).
     const wasmPos = useWasmPositionStore.getState();
     const tracker = useTrackerStore.getState();
-    const audioState = wasmPos.active ? null
-      : replayer.getStateAtTime(heardContextTime(Tone.getContext().rawContext as AudioContext));
+    const heardTime = heardContextTime(Tone.getContext().rawContext as AudioContext);
+    const audioState = wasmPos.active ? null : replayer.getStateAtTime(heardTime);
     if (wasmPos.active) {
       this.scratchStartRow = wasmPos.row;
-      this.scratchStartSongPos = wasmPos.songPos;
       this.scratchStartPattern = resolveWasmPattern({
         songPos: wasmPos.songPos, patternOrder: tracker.patternOrder, held: null, fallback: tracker.currentPatternIndex,
       }).pattern;
     } else if (audioState) {
       this.scratchStartRow = audioState.row;
-      this.scratchStartSongPos = audioState.position;
       this.scratchStartPattern = audioState.pattern;
     } else {
       this.scratchStartRow = useTransportStore.getState().currentRow;
-      this.scratchStartSongPos = tracker.currentPositionIndex;
       this.scratchStartPattern = tracker.currentPatternIndex;
     }
-    this.scratchRowOffset = 0;
+    // Start mid-row where the view is: the song resumes from its paused sub-row position, so a whole-row
+    // anchor left the display up to one row off the song when the scratch ended.
+    this.scratchRowOffset = audioState && audioState.duration > 0
+      ? Math.min(Math.max((heardTime - audioState.time) / audioState.duration, 0), 0.999) : 0;
+    this.tapeEngaged = true;
+    this.tapeRows = 0;
     const patterns = useTrackerStore.getState().patterns;
     this.scratchPatternLength = (patterns && patterns[this.scratchStartPattern]?.length) || 64;
 
@@ -640,10 +636,13 @@ export class TrackerScratchController {
       getToneEngine().setScratchLiveGate(false);
       replayer.pauseNativeEnginesForScratch();
       replayer.setSuppressNotes(true);
+      // Hold the song at the needle while the tape loads, so the hand-over finds it there.
+      replayer.setTempoMultiplier(0.001);
+      replayer.setPitchMultiplier(0.001);
 
       void this.initScratchBuffer().then(() => {
-        // Once buffer is ready and we're still active, engage scratch audio
-        if (this._isActive && this.scratchBuffer) {
+        // Once buffer is ready and the tape still carries the sound, engage scratch audio
+        if (this._isActive && this.tapeEngaged && this.scratchBuffer) {
           console.log('[TrackerScratch] Scratch buffer ready, engaging audio');
           this.engageScratchAudio(replayer);
         }
@@ -675,7 +674,14 @@ export class TrackerScratchController {
     // Otherwise the capture writes silence frames between mute and freeze,
     // and startFromWrite reads from the silence zone → user hears nothing.
     const rate = this.physics.playbackRate;
-    this.scratchBuffer.startScratch(rate);
+    this.clearTapeStopTimer();
+    // Read from the needle: tape time is song time, so the tape plays back exactly the audio the song
+    // played up to the pause, and reaches the needle where the paused song stands. The 'middle'
+    // anchor read up to 60 s in the past (or unwritten ring) and the song then resumed elsewhere:
+    // "it jumps when it has settled" (owner, 2026-12-09).
+    this.scratchBuffer.startScratch(rate, 'write');
+    this.tapeEngaged = true;
+    this.tapeRows = 0;
     this.scratchBuffer.snapScratchRate(rate);
 
     // NOW close the live-song gate: everything that merges at masterEffectsInput (sequencer,
@@ -704,6 +710,8 @@ export class TrackerScratchController {
 
     // If playback was already stopped (by exitScratchModeAndStop), don't resume.
     if (!replayer.isPlaying()) {
+      this.tapeEngaged = false;
+      this.clearTapeStopTimer();
       if (this.scratchBuffer) {
         this.scratchBuffer.silenceAndStop();
         this.scratchBuffer.unfreezeCapture();
@@ -716,69 +724,54 @@ export class TrackerScratchController {
       return;
     }
 
-    const fadeSec = TrackerScratchController.EXIT_CROSSFADE_SEC;
-    const fadeMs = fadeSec * 1000;
-
-    // IMPORTANT ORDER: resync BEFORE unsuppressing notes.
-    // At 0.001x tempo, nextScheduleTime is far in the future.
-    // Resync snaps it to now. Then restore normal tempo so the
-    // next scheduler tick processes at the right speed.
-    // Land the song where the record was let go: the tape moved the play head by
-    // scratchRowOffset rows while the live song stood still.
-    const target = scratchReleasePosition(
-      this.scratchStartSongPos, this.scratchStartRow, this.scratchRowOffset,
-      (pos) => {
-        const t = useTrackerStore.getState();
-        return t.patterns[t.patternOrder[pos]]?.length || 64;
-      },
-      useTrackerStore.getState().patternOrder.length || 1,
-    );
-    if (target.songPos !== this.scratchStartSongPos || target.row !== this.scratchStartRow) {
-      // An engine that cannot seek keeps playing from where it was paused (seekTo warns).
-      if (runningEngineStartSeams().withoutStartAt.length === 0) replayer.seekTo(target.songPos, target.row);
-    }
-    replayer.resyncSchedulerToNow();
+    // No seek: the song stands at the needle the tape has just reached (handOverToSong), so it
+    // carries on from exactly where the record is. Only a forced exit can still find the tape engaged.
+    if (this.tapeEngaged) this.handOverToSong(replayer, 1, TrackerScratchController.EXIT_CROSSFADE_SEC);
     replayer.setTempoMultiplier(1.0);
     replayer.setPitchMultiplier(1.0);
-    // Restore, not clear: forcing `false` on a song a WASM engine plays
-    // stopped the replayer's row from feeding the engine position the
-    // pattern view follows - the view froze on the last row while the song
-    // played on ("the pattern stops after the scratches", 2026-09-30, log:
-    // wasmActive=true, engine position stuck at row 43) - and let the
-    // replayer fire the song's notes itself on top of the engine.
-    replayer.setSuppressNotes(this._priorSuppressNotes);
-
-    // Crossfade — scratch buffer out, live song in (the gate ramps up over the same time).
-    getToneEngine().setScratchLiveGate(true, fadeSec);
-
-    // Resume ALL native WASM engines (were paused when entering scratch mode)
-    replayer.resumeNativeEnginesAfterScratch();
-
-    // Crossfade: ramp scratch buffer gain down over the same duration
-    if (this.scratchBuffer && this.scratchBufferReady) {
-      // Set rate to 1.0 so the buffer plays at normal speed during crossfade
-      this.scratchBuffer.setScratchRate(1.0);
-
-      // Ramp playback gain down
-      const now = this.scratchBuffer['ctx'].currentTime;
-      const gain = this.scratchBuffer.playbackGain.gain;
-      gain.cancelScheduledValues(now);
-      gain.setValueAtTime(gain.value, now);
-      gain.linearRampToValueAtTime(0, now + fadeSec);
-
-      // Stop worklet + unfreeze capture after crossfade completes
-      setTimeout(() => {
-        if (this.scratchBuffer) {
-          this.scratchBuffer['playbackNode'].port.postMessage({ type: 'stop' });
-          this.scratchBuffer.unfreezeCapture();
-        }
-      }, fadeMs + 10);
-    }
 
     // Reset physics to normal state
     this.physics.reset();
 
     useUIStore.getState().setScratchActive(false);
+  }
+
+  /**
+   * The tape has come back to the needle moving forward: the live song, paused at the needle,
+   * takes over at the record's speed. Same song time on both sides, so there is no seek.
+   */
+  private handOverToSong(replayer: TrackerReplayer, rate: number, fadeSec: number = HANDOVER_FADE_SEC): void {
+    this.tapeEngaged = false;
+    this.tapeRows = 0;
+    replayer.resyncSchedulerToNow();
+    replayer.setTempoMultiplier(rate);
+    replayer.setPitchMultiplier(rate);
+    // Restore, not clear: songs a WASM engine plays keep the replayer's notes suppressed (2026-09-30).
+    replayer.setSuppressNotes(this._priorSuppressNotes);
+    getToneEngine().setScratchLiveGate(true, fadeSec);
+    replayer.resumeNativeEnginesAfterScratch();
+    this.fadeOutTape(fadeSec);
+  }
+
+  private fadeOutTape(fadeSec: number): void {
+    if (!this.scratchBuffer || !this.scratchBufferReady) return;
+    const now = this.scratchBuffer['ctx'].currentTime;
+    const gain = this.scratchBuffer.playbackGain.gain;
+    gain.cancelScheduledValues(now);
+    gain.setValueAtTime(gain.value, now);
+    gain.linearRampToValueAtTime(0, now + fadeSec);
+    this.clearTapeStopTimer();
+    this.tapeStopTimerId = setTimeout(() => {
+      this.tapeStopTimerId = null;
+      if (this.scratchBuffer && !this.tapeEngaged) {
+        this.scratchBuffer['playbackNode'].port.postMessage({ type: 'stop' });
+        this.scratchBuffer.unfreezeCapture();
+      }
+    }, fadeSec * 1000 + 10);
+  }
+
+  private clearTapeStopTimer(): void {
+    if (this.tapeStopTimerId !== null) { clearTimeout(this.tapeStopTimerId); this.tapeStopTimerId = null; }
   }
 
   // ── Physics loop (rAF-driven) ────────────────────────────────────────────
@@ -806,15 +799,23 @@ export class TrackerScratchController {
       // Tick physics
       const rate = this.physics.tick(dt);
 
-      // Send signed rate directly to the ring buffer worklet.
-      // The worklet does per-sample smoothing for click-free audio.
-      this.applyPlaybackRate(rate);
-
       // Accumulate visual row offset: rate × dt × rowsPerSecond
       const ts = useTransportStore.getState();
       const rowDuration = (2.5 * ts.speed) / ts.bpm; // seconds per row
-      if (rowDuration > 0) {
-        this.scratchRowOffset += rate * dt / rowDuration;
+      const rows = rowDuration > 0 ? rate * dt / rowDuration : 0;
+      this.scratchRowOffset += rows;
+
+      // The tape holds the song up to the needle; past it only the live song has audio.
+      const replayer = getTrackerReplayer();
+      if (this.tapeEngaged) {
+        this.tapeRows += rows;
+        if (scratchTapeReachedNeedle(this.tapeRows, rate)) this.handOverToSong(replayer, rate);
+        else this.applyPlaybackRate(rate); // worklet smooths per sample
+      } else if (rate < LIVE_MIN_RATE) {
+        this.engageScratchAudio(replayer); // new needle at the live song's position
+      } else {
+        replayer.setTempoMultiplier(rate);
+        replayer.setPitchMultiplier(rate);
       }
 
       // Exit when idle (no recent significant input), not in a special mode, and the
@@ -828,9 +829,9 @@ export class TrackerScratchController {
         !this.physics.touching &&
         !this.physics.spinbackActive &&
         !this.physics.powerCutActive &&
-        !this.physics.eBrakeActive
+        !this.physics.eBrakeActive &&
+        !this.tapeEngaged
       ) {
-        const replayer = getTrackerReplayer();
         this.exitScratchMode(replayer);
         return;
       }
@@ -1172,23 +1173,21 @@ export class TrackerScratchController {
 
 // ── Singleton ────────────────────────────────────────────────────────────────
 
-let _instance: TrackerScratchController | null = null;
-
 export function getTrackerScratchController(): TrackerScratchController {
-  if (!_instance) {
-    _instance = new TrackerScratchController();
+  // Page singleton: an HMR re-evaluation must not build a second controller (second tape, second rAF loop).
+  return globalSingleton('trackerScratchController', () => {
+    const ctrl = new TrackerScratchController();
     // The tracker view's song replays its Xnn commands here (DJ decks wire their own replayers).
-    const ctrl = _instance;
     getTrackerReplayer().onScratchEffect = (param) => ctrl.onScratchEffect(param);
     // Auto-stop scratch when transport stops
     // Lazy import to avoid circular dependency
     import('@/stores/useTransportStore').then(({ useTransportStore }) => {
       useTransportStore.subscribe((state, prev) => {
         if (prev.isPlaying && !state.isPlaying) {
-          _instance?.forceStop();
+          ctrl.forceStop();
         }
       });
     });
-  }
-  return _instance;
+    return ctrl;
+  });
 }
