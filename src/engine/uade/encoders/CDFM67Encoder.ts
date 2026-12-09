@@ -75,7 +75,7 @@ function encodeC67Pattern(allChannelRows: TrackerCell[][], numRows: number): Uin
         const instr = (cell.instrument ?? 1) - 1; // 1-based → 0-based
 
         // Reverse note: xmNote = 1 + noteBase + semitone + octave * 12
-        const noteBase = isFM ? 12 : 36;
+        const noteBase = isFM ? 0 : 24; // CDFM67Parser: OpenMPT note minus 12
         const raw = xmNote - 1 - noteBase;
         const octave = Math.max(0, Math.min(7, Math.floor(raw / 12)));
         const semitone = Math.max(0, Math.min(11, raw - octave * 12));
@@ -138,7 +138,7 @@ function encodeC67SingleChannel(rows: TrackerCell[], channel: number): Uint8Arra
     if (hasNote) {
       const xmNote = cell.note ?? 0;
       const instr = (cell.instrument ?? 1) - 1;
-      const noteBase = isFM ? 12 : 36;
+      const noteBase = isFM ? 0 : 24; // CDFM67Parser: OpenMPT note minus 12
       const raw = xmNote - 1 - noteBase;
       const octave = Math.max(0, Math.min(7, Math.floor(raw / 12)));
       const semitone = Math.max(0, Math.min(11, raw - octave * 12));

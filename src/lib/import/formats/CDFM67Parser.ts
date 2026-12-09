@@ -244,8 +244,9 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
         const instrHi = instrBit; // bit 4
         const instr   = instrLo | instrHi;
 
-        // XM note: OpenMPT maps as NOTE_MIN + (fmChn ? 12 : 36) + semitone + octave * 12
-        const noteBase = isFM ? 12 : 36;
+        // OpenMPT maps as NOTE_MIN + (fmChn ? 12 : 36) + semitone + octave * 12; the grid
+        // is that minus 12, the FT2 naming mapNote gives a converted S3M (49 = OpenMPT C-5).
+        const noteBase = isFM ? 0 : 24;
         const xmNote   = 1 + noteBase + semitone + octave * 12;
 
         // Instrument index: PCM uses range 1-32, FM uses 33-64 (1-based)

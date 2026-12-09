@@ -54,10 +54,10 @@ int patternIndex(const uint8_t* src, int size, int pos, bool& sinaria, int& cons
 
 // PSMParser.ts convertNewPSMNote.
 int decodeNote(int raw, bool sinaria) {
-  if (sinaria) return raw < 85 ? raw + 36 : 0;
+  if (sinaria) return raw < 85 ? raw + 24 : 0;
   if (raw == 0xFF) return 121;
   if (raw >= 129) return 0;
-  return std::max(1, std::min(120, (raw & 0x0F) + 12 * (raw >> 4) + 13));
+  return std::max(1, std::min(120, (raw & 0x0F) + 12 * (raw >> 4) + 1));
 }
 
 int porta(int p, bool sinaria) { return sinaria ? p : p < 4 ? (p | 0xF0) : (p >> 2); }
@@ -169,8 +169,8 @@ void encodeEvent(std::vector<uint8_t>& o, int ch, const Cell& c, bool sinaria) {
   int flags = 0, note = -1, cmd = 0, param = 0;
   if (c.note == 121 || c.note == 97) note = sinaria ? -1 : 0xFF;
   else if (c.note >= 1 && c.note <= 120) {
-    if (sinaria) note = c.note >= 36 && c.note - 36 < 85 ? c.note - 36 : -1;
-    else note = c.note >= 13 ? (((c.note - 13) / 12) << 4) | ((c.note - 13) % 12) : -1;
+    if (sinaria) note = c.note >= 24 && c.note - 24 < 85 ? c.note - 24 : -1;
+    else { note = ((c.note - 1) / 12) << 4 | ((c.note - 1) % 12); if (note >= 129) note = -1; }  // decodeNote reads >= 129 as empty
   }
   if (c.note && note < 0) g_dropped++;
   if (note >= 0) flags |= 0x80;

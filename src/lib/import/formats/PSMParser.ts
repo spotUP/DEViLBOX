@@ -99,14 +99,14 @@
  *
  * ── Note mapping (new PSM, non-Sinaria) ──────────────────────────────────────
  *   raw note 0xFF = note-cut
- *   else if raw < 129: note = (raw & 0x0F) + 12 * (raw >> 4) + 13
+ *   else if raw < 129: note = (raw & 0x0F) + 12 * (raw >> 4) + 1  (OpenMPT +13, minus 12)
  *   (This is BCD-encoded octave/semitone: high nibble = octave, low nibble = semitone)
  *
  * ── Note mapping (new PSM, Sinaria) ──────────────────────────────────────────
- *   if raw < 85: note = raw + 36
+ *   if raw < 85: note = raw + 24  (OpenMPT +36, minus 12)
  *
  * ── Note mapping (PSM16) ──────────────────────────────────────────────────────
- *   note = raw + 36
+ *   note = raw + 24  (OpenMPT +36, minus 12)
  */
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
@@ -357,16 +357,19 @@ function convertNewPSMEffect(cmd: number, param: number, sinaria: boolean, _byte
   return { effTyp, eff, extra };
 }
 
-/** Convert new PSM note byte to our note index. */
+/**
+ * Convert new PSM note byte to our note index: OpenMPT's note minus 12, the
+ * FT2 naming mapNote gives a converted S3M (49 = C-4 = OpenMPT C-5 = sample at its own rate).
+ */
 function convertNewPSMNote(raw: number, sinaria: boolean): number {
   if (sinaria) {
-    if (raw < 85) return raw + 36;
+    if (raw < 85) return raw + 24;
     return 0;
   }
   if (raw === 0xFF) return 121; // note cut
   if (raw >= 129) return 0;
   // BCD: high nibble = octave (0-9), low nibble = semitone (0-11)
-  const note = (raw & 0x0F) + 12 * (raw >> 4) + 13;
+  const note = (raw & 0x0F) + 12 * (raw >> 4) + 1;
   return Math.max(1, Math.min(120, note));
 }
 
@@ -927,7 +930,7 @@ function _parsePSM16(bytes: Uint8Array, filename: string): TrackerSong | null {
             if (cp + 2 > bodyEnd) break;
             const rawNote = u8(bytes, cp++);
             const instr   = u8(bytes, cp++);
-            cell.note      = Math.max(1, Math.min(120, rawNote + 36));
+            cell.note      = Math.max(1, Math.min(120, rawNote + 24)); // OpenMPT raw + 36, minus 12 (FT2 naming)
             cell.instrument = instr;
           }
           if (chnFlag & VOL_FLAG) {

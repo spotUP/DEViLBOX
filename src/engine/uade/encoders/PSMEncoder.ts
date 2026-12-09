@@ -12,7 +12,7 @@
  *   If bit 5: command (uint8), param (uint8)
  *   chnFlag 0 = end of row
  *
- * Note encoding (PSM16): raw = xmNote - 36
+ * Note encoding (PSM16): raw = xmNote - 24 (parser: raw + 24)
  * Effect encoding: reverse of convertPSM16Effect
  */
 
@@ -109,8 +109,8 @@ export const psmEncoder: VariableLengthEncoder = {
         buf.push(flag);
 
         if (hasNote) {
-          // note: xmNote - 36 (reverse of parser: note + 36)
-          const rawNote = note > 0 ? Math.max(0, Math.min(255, note - 36)) : 0;
+          // note: xmNote - 24 (reverse of parser: note + 24)
+          const rawNote = note > 0 ? Math.max(0, Math.min(255, note - 24)) : 0;
           buf.push(rawNote);
           buf.push(instr & 0xFF);
         }
