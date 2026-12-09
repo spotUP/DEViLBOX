@@ -2025,7 +2025,7 @@ useFormatStore.subscribe((s) => {
   // A multi-chip song is keyed by its first chip. A VGM carries no chip list past its parser; its first
   // instrument's synth type names the chip (instruments are loaded before the editor mode and the file name).
   const vgmSynth = themeKeyOf.keys.includes('vgm') ? (getInstrumentStoreRef().getState() as { instruments?: InstrumentConfig[] }).instruments?.[0]?.synthType : undefined;
-  const chipKeys = [...furChipThemeKeys(s.furnaceNative?.chipIds?.[0], s.furnaceNative?.chipFlags?.[0]), vgmSynth && `vgm.${vgmSynth}`];
+  const chipKeys = [...furChipThemeKeys(s.furnaceNative?.chipIds?.[0], s.furnaceNative?.chipFlags?.[0], s.furnaceNative?.chipIds), vgmSynth && `vgm.${vgmSynth}`];
   // The file header names the editor where one format has several (MOD tag, XM tracker name, MED id).
   // MMD0-MMD2 play through UADE, MMD3 through libopenmpt (AmigaFormatParsers), so both carriers are read.
   const headerKeys = headerThemeKeys(themeKeyOf.keys[2], s.libopenmptFileData ?? s.startrekkerAMFileData ?? s.uadeEditableFileData ?? s.s98FileData);

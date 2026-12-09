@@ -75,7 +75,8 @@ export const DEVICE_LOOKS: FormatThemeRegistry = {
       note: '#0f380f', ins: '#306230', vol: '#306230', fx: '#0f380f', num: '#306230', numBeat: '#0f380f',
       head: '#306230', headText: '#9bbc0f',
     }),
-    // No loadable format maps to the cards below yet; the looks are registered so a format key can point at them.
+    // Reached by Furnace chip keys of the generated card map (CARD_FALLBACKS formats, formatTheme furChipThemeKeys):
+    // Game Boy Color fur.chip6.cgb, WonderSwan fur.chip43, Lynx fur.chip60, Game Boy Advance fur.chip104 / 105, Pokemon Mini fur.chip45.
     'game-boy-color': look('cgb', {
       chrome: '#6e5aa6', chromeText: '#f2eefc', sideBg: '#22252d',
       bg: '#1a1c22', alt: '#1a1c22', beat: '#272b35', cur: '#5a6cc0', curText: '#f4f6ea',

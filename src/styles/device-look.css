@@ -15,6 +15,9 @@
   --ft-lens-text: transparent; --ft-lens-label: ''; --ft-l1: transparent; --ft-l2: transparent;
   --ft-dot: rgba(255, 255, 255, .05);
   --ft-dp: var(--ft-ss);
+  /* Lens print sits in the top bezel (Game Boy); the colour models print their name in the bottom bezel. */
+  --ft-label-top: 0; --ft-label-bottom: auto; --ft-label-h: var(--ft-lt);
+  --ft-backlight: transparent;
   --ft-ab-fill: radial-gradient(120% 90% at 30% 20%, color-mix(in srgb, var(--ft-ab) 78%, #fff), var(--ft-ab) 60%, color-mix(in srgb, var(--ft-ab) 70%, #000));
 }
 
@@ -26,6 +29,8 @@
 
 [data-format-device="cgb"] {
   --ft-lens: #17171b; --ft-ab: #2a2a30; --ft-ab-text: #e6e6ea; --ft-ss: #3a3a42; --ft-ss-text: #e6e6ea;
+  --ft-lens-text: #b9b9c4; --ft-lens-label: 'GAME BOY COLOR';
+  --ft-label-top: auto; --ft-label-bottom: 0; --ft-label-h: var(--ft-lb);
 }
 
 /* Landscape devices: wide case sides hold the direction pad (left) and A / B (right). */
@@ -37,11 +42,14 @@
 [data-format-device="lynx"] {
   --ft-lens: #050506; --ft-ab: #e8601a; --ft-ab-text: #ffffff; --ft-ss: #34343a; --ft-ss-text: #f07820; --ft-dp: #3c3c44;
   --ft-cx: 88px; --ft-lt: 12px; --ft-lx: 16px; --ft-lb: 12px; --ft-rad: 4px;
+  --ft-backlight: #ffffff14; /* the Lynx screen is lit from behind: brighter in the middle, no dark vignette */
 }
 
 [data-format-device="gba"] {
   --ft-lens: #111018; --ft-ab: #b4aee6; --ft-ab-text: #1c1840; --ft-ss: #352c7c; --ft-ss-text: #e8e8f2; --ft-dp: #b4aee6;
   --ft-cx: 84px; --ft-lt: 14px; --ft-lx: 18px; --ft-lb: 14px; --ft-rad: 8px; --ft-pitch: 1.5px; --ft-gap: .5px;
+  --ft-lens-text: #a9a4d6; --ft-lens-label: 'GAME BOY ADVANCE';
+  --ft-label-top: auto; --ft-label-bottom: 0; --ft-label-h: var(--ft-lb);
 }
 
 [data-format-device="pkm"] {
@@ -162,9 +170,9 @@
 [data-format-device] :has(> [data-order-list])::before {
   content: var(--ft-lens-label);
   position: absolute;
-  left: 0; right: 0; top: 0;
-  height: var(--ft-lt);
-  font: 8px/var(--ft-lt) system-ui, sans-serif;
+  left: 0; right: 0; top: var(--ft-label-top); bottom: var(--ft-label-bottom);
+  height: var(--ft-label-h);
+  font: 8px/var(--ft-label-h) system-ui, sans-serif;
   letter-spacing: 1px;
   text-align: center;
   color: var(--ft-lens-text);
@@ -348,16 +356,17 @@
 }
 
 /*
- * Game Boy screens as a monitor (owner 2026-12-07): the pattern and the scopes strip get a
- * dark bezel, rounded corners, a static diagonal glare and a light vignette. Overlay only:
+ * Handheld screens as a monitor (owner 2026-12-07 Game Boy, 2026-12-09 every handheld): the pattern
+ * and the scopes strip get a dark bezel, rounded corners, a static diagonal glare and a light vignette
+ * (a backlit screen gets `--ft-backlight` under the glare). Overlay only:
  * inset shadows and gradients on ::after, so no layout moves and clicks pass through.
  */
-:is([data-format-device="dmg"], [data-format-device="cgb"]) :is([data-tracker-editor], [data-track-scopes]) {
+[data-format-device] :is([data-tracker-editor], [data-track-scopes]) {
   position: relative;
   border-radius: 8px;
 }
 
-:is([data-format-device="dmg"], [data-format-device="cgb"]) :is([data-tracker-editor], [data-track-scopes])::after {
+[data-format-device] :is([data-tracker-editor], [data-track-scopes])::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -366,6 +375,7 @@
   border-radius: inherit;
   background:
     linear-gradient(115deg, #ffffff24 0, #ffffff0d 16%, transparent 16.2%, transparent 58%, #ffffff0f 58.2%, transparent 74%),
+    radial-gradient(ellipse at center, var(--ft-backlight), transparent 70%),
     radial-gradient(ellipse at center, transparent 62%, #00000030 100%);
   box-shadow:
     inset 0 0 0 3px color-mix(in srgb, var(--ft-lens) 45%, #000),

@@ -366,10 +366,10 @@ export function vuMeterLookScale(font: GridFont | undefined): number {
   return (gridRowUnits(font) ?? DEFAULT_GRID_ROW_UNITS) / DEFAULT_GRID_ROW_UNITS;
 }
 
-/** Theme keys of a Furnace song's first chip. A Game Boy chip flagged CGB (`chipType` 1 or 2) gets `.cgb` first; an AY-3-8910 on the Vectrex clock (`clockSel=4`, 1.5 MHz) gets `.vectrex` first. */
-export function furChipThemeKeys(chip: number | undefined, flags?: string): string[] {
+/** Theme keys of a Furnace song's first chip. A Game Boy chip flagged CGB (`chipType` 1 or 2) gets `.cgb` first; a Game Boy chip beside a Game Boy Advance sample chip (Furnace's Game Boy Advance systems: GB + GBA_DMA 104 or GBA_MINMOD 105) gets the Game Boy Advance key first; an AY-3-8910 on the Vectrex clock (`clockSel=4`, 1.5 MHz) gets `.vectrex` first. */
+export function furChipThemeKeys(chip: number | undefined, flags?: string, allChips?: readonly number[]): string[] {
   if (chip === undefined) return [];
-  return [...(chip === 6 /* FurnaceDispatchPlatform.GB */ && /chipType=[12](\D|$)/.test(flags ?? '') ? ['fur.chip6.cgb'] : []), ...(chip === 17 /* FurnaceDispatchPlatform.AY */ && /clockSel=4(\D|$)/.test(flags ?? '') ? ['fur.chip17.vectrex'] : []), `fur.chip${chip}`];
+  return [...(chip === 6 && allChips?.some((c) => c === 104 || c === 105) ? ['fur.chip104'] : []), ...(chip === 6 /* FurnaceDispatchPlatform.GB */ && /chipType=[12](\D|$)/.test(flags ?? '') ? ['fur.chip6.cgb'] : []), ...(chip === 17 /* FurnaceDispatchPlatform.AY */ && /clockSel=4(\D|$)/.test(flags ?? '') ? ['fur.chip17.vectrex'] : []), `fur.chip${chip}`];
 }
 
 /**

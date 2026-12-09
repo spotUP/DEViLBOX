@@ -174,6 +174,17 @@ describe('card looks', () => {
     expect(furCard('chipType=0\n')).toBe('game-boy');
     expect(furCard('chipType=3\n')).toBe('game-boy');
     expect(furCard()).toBe('game-boy');
+    // Handhelds (owner 2026-12-09): each chip key reaches its device case. A Furnace Game Boy Advance song
+    // is a Game Boy chip plus a GBA sample chip (misc/navi_clash_GBA.fur: 0x04 + 0xd7), so the chip list decides.
+    const P = FurnaceDispatchPlatform;
+    const device = (keys: string[]) => resolve([...keys, 'fur']).layers?.device;
+    expect(device(furChipThemeKeys(gb, 'chipType=1\n'))).toBe('cgb');
+    expect(device(furChipThemeKeys(P.SWAN))).toBe('wsw');
+    expect(device(furChipThemeKeys(P.LYNX))).toBe('lynx');
+    expect(device(furChipThemeKeys(P.GBA_DMA))).toBe('gba');
+    expect(device(furChipThemeKeys(gb, 'chipType=3\n', [gb, P.GBA_DMA]))).toBe('gba');
+    expect(device(furChipThemeKeys(gb, 'chipType=3\n', [gb, P.GBA_MINMOD]))).toBe('gba');
+    expect(device(furChipThemeKeys(gb, 'chipType=3\n', [gb]))).toBe('dmg');
     // The ProTracker 2.3 layout card: a real M.K. MOD lands on it.
     const modKeys = keysOf('mod/break the box.mod');
     expect(formatThemeRegistry.platforms['protracker-2-3-devilbox-layout']?.layers?.treatments).toContain('panelBevel');
