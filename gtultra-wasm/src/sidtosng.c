@@ -1444,11 +1444,26 @@ static uint8_t *convertTrace(const SidTrace *tr, const char *name, int *outLen) 
     if (fp) for (int q = 1; q < 256; q++) rank += fpUse[q] > fpUse[fp] || (fpUse[q] == fpUse[fp] && q < fp);
     fpRank[i] = rank;
   }
+  /* Wave/pulse program each note plays under shared clustering with only the whole-song
+   * filter program (it carries eco-fog and proton; dropping it costs more than merges). */
+  const Note **baseSrc = (const Note **)amalloc(sizeof(void *) * (size_t)N);
+  int *noFp = (int *)amalloc(sizeof(int) * (size_t)N);
+  for (int i = 0; i < N; i++) noFp[i] = gEnd > 0 && fpAll[i] == 1 ? 1 : 0;
   for (int mi = 0; mi < 7 && !built; mi++) {
     for (int shared = 0; shared < 2 && !built; shared++) {
-    /* Shared clustering already merges wave programs; per-note filter pointers on top push
-     * more merges and cost audible fidelity (tel-fc). Keep them only with a whole-song program. */
-    for (int fl = shared && gEnd == 0 ? 7 : 0; fl < 8 && !built; fl++) {
+    /* Filter pointers split instruments, so under the 63-instrument budget shared clustering
+     * merges more wave programs when they are kept (tel-fc lost heard notes that way). A
+     * filter budget is accepted only when every note keeps the wave program it plays
+     * with only the whole-song program; otherwise the next smaller budget is tried. */
+    int baseOk = 0;
+    if (shared) {
+      ArenaMark bm = amark();
+      Table *bw = newTable(), *bp = newTable(), *bs = newTable();
+      baseOk = clusterPrograms(tr, &nv, nextStart, MAXLENS[mi], fpr, bw, bp, bs, noFp, gateOf, playSrc, playProg);
+      if (baseOk) memcpy(baseSrc, playSrc, sizeof(void *) * (size_t)N);
+      arelease(bm);
+    }
+    for (int fl = shared && !baseOk ? 7 : 0; fl < 8 && !built; fl++) {
       int keep = fl == 0 ? 256 : fl == 7 ? 0 : 64 >> fl;
       for (int i = 0; i < N; i++) fpOf[i] = fpAll[i] && fpRank[i] < keep ? fpAll[i] : 0;
       int maxLen = MAXLENS[mi];
@@ -1459,6 +1474,7 @@ static uint8_t *convertTrace(const SidTrace *tr, const char *name, int *outLen) 
       int ok = 1;
       int clustered = 0;
       if (ok && shared) { clustered = clusterPrograms(tr, &nv, nextStart, maxLen, fpr, w, p, st, fpOf, gateOf, playSrc, playProg); if (!clustered) ok = 0; }
+      if (ok && shared && fl < 7 && memcmp(baseSrc, playSrc, sizeof(void *) * (size_t)N) != 0) ok = 0;
       for (int i = 0; ok && i < N; i++) {
         const Note *src; const Prog *prog; Prog local;
         if (clustered) { src = playSrc[i]; prog = playProg[i]; }
