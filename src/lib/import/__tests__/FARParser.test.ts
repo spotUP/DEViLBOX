@@ -45,9 +45,9 @@ describe('parseFARFile', () => {
     await expect(parseFARFile(loadAB(FAR_FILE), 'm31.far')).resolves.toBeDefined();
   });
 
-  it('returns format MOD', async () => {
+  it('returns format XM', async () => {
     const song = await parseFARFile(loadAB(FAR_FILE), 'm31.far');
-    expect(song.format).toBe('MOD');
+    expect(song.format).toBe('XM');
   });
 
   it('has 16 channels', async () => {

@@ -2,12 +2,12 @@
  * FAREncoder — Encodes TrackerCell back to Farandole Composer (.far) format.
  *
  * Cell encoding (4 bytes):
- *   byte[0]: note (0=none, 1-72 valid, maps to XM note +36)
+ *   byte[0]: note (0=none, 1-72 valid, maps to XM note +24)
  *   byte[1]: instrument (0-indexed)
  *   byte[2]: volume (0=none, 1-16 maps to 0-64 scale)
  *   byte[3]: effect (high nibble type, low nibble param)
  *
- * Note mapping: XM note → FAR note = xmNote - 36 (1-72 range)
+ * Note mapping: XM note → FAR note = xmNote - 24 (1-72 range)
  *
  * Effect mapping (reverse of convertFAREffect):
  *   XM 0x01 → FAR 0x01 (portamento up)
@@ -47,9 +47,9 @@ function encodeFARCell(cell: TrackerCell): Uint8Array {
   const out = new Uint8Array(4);
   const note = cell.note ?? 0;
 
-  // Byte 0: note (XM note - 36; 1-72 range)
-  if (note > 0 && note > 36) {
-    out[0] = Math.min(72, note - 36);
+  // Byte 0: note (XM note - 24; 1-72 range)
+  if (note > 0 && note > 24) {
+    out[0] = Math.min(72, note - 24);
   } else {
     out[0] = 0;
   }

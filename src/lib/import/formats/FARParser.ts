@@ -126,7 +126,7 @@ function decodeFARBytes(raw: Uint8Array): TrackerCell {
   if (fx.skipEffect && fx.volColOverride !== undefined) volume = 0x10 + Math.min(64, fx.volColOverride);
   // The volume, instrument offset and effect are lossy (/15 scale, +1, many-to-one effects): the source bytes ride in invisible carriers.
   return {
-    note: valid ? raw[0] + 36 : 0, instrument: valid ? raw[1] + 1 : 0, volume, effTyp: fx.effTyp, eff: fx.eff, effTyp2: 0, eff2: 0,
+    note: valid ? raw[0] + 24 : 0, instrument: valid ? raw[1] + 1 : 0, volume, effTyp: fx.effTyp, eff: fx.eff, effTyp2: 0, eff2: 0,
     period: (raw[0] << 8) | raw[1], pan: raw[2], cutoff: raw[3],
   };
 }
@@ -139,7 +139,7 @@ function encodeFAREdit(cell: TrackerCell, stored?: Uint8Array): Uint8Array {
   const note = cell.note ?? 0;
   const instr = cell.instrument ?? 0;
   if (note !== was.note || instr !== was.instrument) {
-    out[0] = note > 36 ? Math.min(72, note - 36) : 0;
+    out[0] = note > 24 ? Math.min(72, note - 24) : 0;
     out[1] = instr > 0 ? (instr - 1) & 0xFF : 0;
   }
   const vol = cell.volume ?? 0;
@@ -439,7 +439,7 @@ export async function parseFARFile(
         let xmNote   = 0;
         let xmInstr  = 0;
         if (noteRaw > 0 && noteRaw <= 72) {
-          xmNote  = noteRaw + 36;
+          xmNote  = noteRaw + 24;
           xmInstr = instrRaw + 1; // convert 0-indexed to 1-indexed
         }
 
@@ -634,8 +634,7 @@ export async function parseFARFile(
       instrSlots[smp + 1] = createSamplerInstrument(
         smp + 1, smpName, pcm8, volFor64, FAR_C5_SPEED,
         hasLoop ? loopStartF : 0,
-        hasLoop ? loopEndF   : 0,
-      );
+        hasLoop ? loopEndF   : 0, true);
     } else {
       // 8-bit signed PCM: FAR uses signed PCM directly
       const pcm8 = raw.subarray(cursor, cursor + rawByteLen);
@@ -643,8 +642,7 @@ export async function parseFARFile(
       instrSlots[smp + 1] = createSamplerInstrument(
         smp + 1, smpName, pcm8, volFor64, FAR_C5_SPEED,
         hasLoop ? loopStart : 0,
-        hasLoop ? Math.min(rawByteLen, loopEnd) : 0,
-      );
+        hasLoop ? Math.min(rawByteLen, loopEnd) : 0, true);
     }
 
     cursor += rawByteLen;
@@ -683,7 +681,7 @@ function assembleSong(
 
   return {
     name,
-    format:          'MOD',   // Closest XM-compatible format for playback
+    format:          'XM',   // Closest XM-compatible format for playback
     patterns,
     instruments,
     songPositions:   orderList.length > 0 ? orderList : [0],
