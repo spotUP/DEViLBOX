@@ -239,3 +239,116 @@ export function resolveControlTone(
   if (tone) return toneColor(tone);
   return color ?? fallback;
 }
+
+/**
+ * Decorative hues that follow the theme (owner 2026-12-09: "the colorful chips
+ * and badges ... clash with the theme colors ... make them harmonize").
+ *
+ * A category colour (synth family, macro slot, undo kind) says "these differ",
+ * never "this is blue". So the app keeps a fixed set of named hues, and each
+ * theme gets its own rendering of them: `themeHues` below, written to
+ * `--hue-<name>` by the theme store. Tailwind's `text-blue-400`-style classes
+ * (shades 300..600) and `themeHue()` both resolve to those variables, so a
+ * chip changes with the theme without re-rendering.
+ */
+export const HUE_BASE = {
+  red: '#f87171', orange: '#fb923c', amber: '#fbbf24', yellow: '#facc15', lime: '#a3e635',
+  green: '#4ade80', emerald: '#34d399', teal: '#2dd4bf', cyan: '#22d3ee', sky: '#38bdf8',
+  blue: '#60a5fa', indigo: '#818cf8', violet: '#a78bfa', purple: '#c084fc', fuchsia: '#e879f9',
+  pink: '#f472b6', rose: '#fb7185',
+} as const;
+export type HueName = keyof typeof HUE_BASE;
+
+/** How far every hue is pulled toward the theme's text colour: the shared tint that makes a set read as one palette. */
+const HUE_THEME_MIX = 0.35;
+/** The badge look: a wash of the hue behind a label in the hue, with an edge. */
+export const BADGE_ALPHA = { bg: 0.15, border: 0.4 } as const;
+/** WCAG AA for small text. */
+const AA = 4.5;
+
+type Rgb = [number, number, number];
+const mixRgb = (a: Rgb, b: Rgb, t: number): Rgb => [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * t) as Rgb;
+const toHex = (c: Rgb): string => `#${c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+
+/** WCAG relative luminance. */
+function luminance(c: Rgb): number {
+  const [r, g, b] = c.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** WCAG contrast ratio of two colours. */
+export function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [luminance(channels(a)), luminance(channels(b))].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** What a badge in `hue` looks like on `surface`: its label colour and the washed background under it. */
+export function badgeOn(hue: string, surface: string): { text: string; bg: string } {
+  return { text: hue, bg: toHex(mixRgb(channels(surface), channels(hue), BADGE_ALPHA.bg)) };
+}
+
+/**
+ * The named hues as one theme shows them: each pulled toward the theme's text
+ * colour, then moved toward white or black (the theme text's side first) until its
+ * badge label passes AA on every panel surface, or as close as the theme allows.
+ */
+export function themeHues(theme: { bg: string; bgSecondary: string; bgTertiary: string; text: string }): Record<HueName, string> {
+  const surfaces = [theme.bg, theme.bgSecondary, theme.bgTertiary];
+  const text = channels(theme.text);
+  const light: Rgb = [255, 255, 255];
+  const dark: Rgb = [0, 0, 0];
+  // The side the theme's own text is on first; a mid-tone panel may only leave room on the other.
+  const poles = luminance(text) >= luminance(channels(theme.bg)) ? [light, dark] : [dark, light];
+  const worst = (hex: string) => Math.min(...surfaces.map((s) => { const b = badgeOn(hex, s); return contrastRatio(b.text, b.bg); }));
+  const target = hueContrastTarget(theme);
+  const out = {} as Record<HueName, string>;
+  for (const name of Object.keys(HUE_BASE) as HueName[]) {
+    const tinted = mixRgb(channels(HUE_BASE[name]), text, HUE_THEME_MIX);
+    let best = toHex(tinted);
+    search: for (const pole of poles) {
+      for (let step = 0; step <= 20; step++) {
+        const hex = toHex(mixRgb(tinted, pole, step / 20));
+        if (worst(hex) > worst(best)) best = hex;
+        if (worst(best) >= target) break search;
+      }
+    }
+    out[name] = best;
+  }
+  return out;
+}
+
+/**
+ * The badge contrast a theme's hues are held to: AA, except on a theme with
+ * mid-tone panels where not even white or black reaches it. There the hues
+ * stop at 85% of what the theme can give, so they keep some colour instead of
+ * all collapsing to white.
+ */
+export function hueContrastTarget(theme: { bg: string; bgSecondary: string; bgTertiary: string }): number {
+  const reach = Math.max(...['#ffffff', '#000000'].map((pole) =>
+    Math.min(...[theme.bg, theme.bgSecondary, theme.bgTertiary].map((s) => { const b = badgeOn(pole, s); return contrastRatio(b.text, b.bg); }))));
+  return reach >= AA ? AA : reach * 0.85;
+}
+
+/** Hue angle (0..360) and HSV saturation (0..1) of a colour. */
+function hueAngle([r, g, b]: Rgb): { angle: number; saturation: number } {
+  const max = Math.max(r, g, b);
+  const delta = max - Math.min(r, g, b);
+  if (!delta) return { angle: 0, saturation: 0 };
+  const raw = max === r ? ((g - b) / delta) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+  return { angle: (raw * 60 + 360) % 360, saturation: delta / max };
+}
+
+const HUE_ANGLES = (Object.keys(HUE_BASE) as HueName[]).map((name) => ({ name, angle: hueAngle(channels(HUE_BASE[name])).angle }));
+
+/**
+ * The themed stand-in for a decorative colour: `var(--hue-<nearest name>)`, or
+ * the secondary text colour for a grey. Use it wherever a fixed colour map
+ * (synth family, channel, category) reaches a chip, badge or label.
+ */
+export function themeHue(color: string): string {
+  const { angle, saturation } = hueAngle(channels(resolveColor(color)));
+  if (saturation < 0.15) return 'var(--color-text-secondary)';
+  const arc = (a: number) => Math.min(Math.abs(a - angle), 360 - Math.abs(a - angle));
+  const nearest = HUE_ANGLES.reduce((best, h) => (arc(h.angle) < arc(best.angle) ? h : best));
+  return `var(--hue-${nearest.name})`;
+}

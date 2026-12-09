@@ -23,6 +23,8 @@ export type { VirtualKeyboardProps } from './VirtualKeyboard';
 
 // Existing components (if any)
 export { Button } from './Button';
+export { Badge } from './Badge';
+export type { BadgeProps } from './Badge';
 
 export { useHoverTooltip } from './HoverTooltip';
 export type { HoverTooltip, HoverTooltipProps } from './HoverTooltip';

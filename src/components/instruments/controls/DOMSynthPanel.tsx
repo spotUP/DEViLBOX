@@ -11,6 +11,7 @@ import type { SynthPanelLayout, SectionDescriptor, ControlDescriptor } from '@/t
 import { CurveCanvas, type ResolvedCurve } from '../curves/CurveCanvas';
 import { SELECT_WIDTH, TOGGLE_CELL, knobCellWidth, sectionFlexBasis } from './synthPanelSizing';
 import { Button } from '../../ui/Button';
+import { BADGE_ALPHA, themeHue } from '../../ui/controlColor';
 interface DOMSynthPanelProps {
   layout: SynthPanelLayout;
   config: Record<string, unknown>;
@@ -141,10 +142,9 @@ export const DOMSynthPanel: React.FC<DOMSynthPanelProps> = ({ layout, config, on
         <div
           data-ui="swatch" className="w-7 h-7 rounded-lg flex items-center justify-center text-[11px] font-black"
           style={{
-            background: `linear-gradient(135deg, ${enc.accent}40, ${enc.accent}20)`,
-            border: `1px solid ${enc.accent}30`,
-            boxShadow: `0 0 12px ${enc.accent}15`,
-            color: enc.accent,
+            background: `color-mix(in srgb, ${themeHue(enc.accent)} ${BADGE_ALPHA.bg * 100}%, transparent)`,
+            border: `1px solid color-mix(in srgb, ${themeHue(enc.accent)} ${BADGE_ALPHA.border * 100}%, transparent)`,
+            color: themeHue(enc.accent),
           }}
         >
           ♪
@@ -235,7 +235,7 @@ const DOMSynthSection: React.FC<SectionProps> = ({ section, flexBasis, getValue,
       <div className="flex items-center gap-2 mb-3">
         <div
           data-ui="swatch" className="w-1.5 h-4 rounded-full"
-          style={{ backgroundColor: accent, boxShadow: `0 0 8px ${accent}60` }}
+          style={{ backgroundColor: themeHue(accent) }}
         />
         <span className="text-[10px] font-black uppercase tracking-[0.15em] text-text-primary">
           {section.label}

@@ -14,6 +14,8 @@ import { useAudioStore } from '@stores/useAudioStore';
 import { useShallow } from 'zustand/react/shallow';
 import { ChevronDown, ChevronUp, X, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { Button } from '@components/ui/Button';
+import { Badge } from '@components/ui/Badge';
+import { themeHue } from '@components/ui/controlColor';
 import { JC303StyledKnobPanel } from '@components/instruments/controls/JC303StyledKnobPanel';
 import { ScrollLockContainer } from '@components/ui/ScrollLockContainer';
 import { Knob } from '@components/controls/Knob';
@@ -221,7 +223,7 @@ const GenericSynthKnobs: React.FC<{
           >
             <div
               data-ui="swatch" className="w-1.5 h-4 rounded-full"
-              style={{ backgroundColor: s.accent, boxShadow: `0 0 8px ${s.accent}60` }}
+              style={{ backgroundColor: themeHue(s.accent) }}
             />
             <span className="text-[10px] font-black uppercase tracking-[0.15em] text-text-primary">{s.label}</span>
           </div>
@@ -503,10 +505,9 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
         style={{ opacity: knobPanelCollapsed ? 1 : 0, transition: 'opacity 200ms ease', pointerEvents: knobPanelCollapsed ? 'auto' : 'none' }}
         onClick={toggleKnobPanelCollapsed}
       >
-        <span data-ui="swatch" className="font-bold px-1 py-0.5 rounded text-[10px]"
-          style={{ backgroundColor: getSynthColor(synthType), color: 'var(--color-text-inverse)' }}>
+        <Badge color={themeHue(getSynthColor(synthType))} className="text-[10px]">
           {getInstrumentSynthInfo(targetInstrument).name}
-        </span>
+        </Badge>
         <span className="text-text-muted">#{instNum}</span>
         <span className="text-text-secondary">{targetInstrument.name}</span>
       </div>
@@ -554,7 +555,7 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
         <div className="flex overflow-hidden">
           {/* Synth controls — takes more space */}
           <div className="flex-[2] min-w-0 flex flex-col">
-            <SectionHeader label={synthType === 'TB303' ? 'TB-303' : (targetInstrument ? getInstrumentSynthInfo(targetInstrument).name : 'Synth')} color={getSynthColor(synthType)} />
+            <SectionHeader label={synthType === 'TB303' ? 'TB-303' : (targetInstrument ? getInstrumentSynthInfo(targetInstrument).name : 'Synth')} color={themeHue(getSynthColor(synthType))} />
             <div className={isTB303Height ? 'flex-1 min-h-0 overflow-auto' : ''}>
               {isTB303 && targetInstrument.tb303 ? (
                 <ScrollLockContainer className="w-full">

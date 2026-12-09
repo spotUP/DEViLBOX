@@ -5,6 +5,13 @@
 // class without a modifier stays the solid colour.
 const tone = (name) => `color-mix(in srgb, var(${name}) calc(<alpha-value> * 100%), transparent)`;
 
+// Decorative hues follow the theme: the label shades (300..600) of Tailwind's
+// hue names resolve to the per-theme --hue-<name> variables the theme store
+// writes (themeHues in src/components/ui/controlColor.ts), so text-blue-400 on
+// a category icon or chip is that theme's blue. Other shades keep stock values.
+const HUES = ['red', 'orange', 'amber', 'yellow', 'lime', 'green', 'emerald', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'violet', 'purple', 'fuchsia', 'pink', 'rose'];
+const themedHues = Object.fromEntries(HUES.map((h) => [h, Object.fromEntries([300, 400, 500, 600].map((s) => [s, tone(`--hue-${h}`)]))]));
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: [
@@ -87,6 +94,7 @@ export default {
           error: tone('--color-error'),
           success: tone('--color-success'),
         },
+        ...themedHues,
         // DJ deck identity: one colour per deck (defined in index.css)
         deck: {
           a: tone('--color-deck-a'),
