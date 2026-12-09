@@ -1212,6 +1212,8 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
           if (e.type === 0x30 && kind === 'fm') { lossy.add('effect 30 (FM hard reset: MDSDRV has no command for it)'); continue; }
           // 0Axy slides 64/256 of a volume step per tick; FAxy is the same with four times the speed (playback.cpp case 0xfa).
           if (e.type === 0x0a || e.type === 0xfa) { const u = e.type === 0xfa ? 256 : 64; vspeed = !e.value ? 0 : e.value & 15 ? -(e.value & 15) * u : (e.value >> 4) * u; continue; }
+          // F3xx/F4xx: fine volume slide up/down, volSpeed = +-xx (64 times slower than 0Axy, playback.cpp case 0xf3/0xf4).
+          if (e.type === 0xf3 || e.type === 0xf4) { vspeed = e.type === 0xf3 ? e.value : -e.value; continue; }
           if (e.type === 0xec || e.type === 0xed) continue;
           // 17xx sets dacMode; the next note-on sets it again from the instrument, so only 1700 over a playing sample is heard (it stops).
           if (e.type === 0x17 && kind === 'fm') { if (fm6) dacMode = !!e.value; if (!e.value && pcmOn && sounding) dacOff = true; continue; }

@@ -55,6 +55,7 @@ function decode(seq: Uint8Array, rests = false, slurs = false, onlyCh = -1, arg2
         else if (ARG1.has(c)) { const v = sd[p++]; arg2?.(ch, c, v, -1, tick); }
         else if (CMD_LEN[c - 0xe0] === 3) { arg2?.(ch, c, sd[p], sd[p + 1], tick); p += 2; }
         else if (c === 0xec) p++;
+        else if (CMD_LEN[c - 0xe0] === 1) arg2?.(ch, c, -1, -1, tick); // no-argument command (F4 re-key)
         else throw new Error(`unknown command ${c?.toString(16)} on track ${i}`);
       }
     };
@@ -741,6 +742,19 @@ describe('furnaceToMds', () => {
     expect(dr).toBeGreaterThan(0);
   });
   // Plok_Beach F4xx 22 / F3xx 15: fine volume slide, volSpeed +-xx per tick (playback.cpp case 0xf3/0xf4).
+  it('Plok_Beach: F3xx/F4xx fine volume slides add volume steps, not a lossy effect', async () => {
+    const count = async (strip: boolean) => {
+      const m = await parse('Plok_Beach.fur');
+      if (strip) for (const p of m.patterns.values()) for (const row of p.rows) if (row?.effects) row.effects = row.effects.filter((e) => e.type !== 0xf3 && e.type !== 0xf4);
+      const r = furnaceToMds(m);
+      let vol = 0;
+      decode(r.seq, false, false, -1, (_ch, c) => { if (c === 0xe2 || c === 0xee) vol++; });
+      return { vol, lossy: r.lossy };
+    };
+    const on = await count(false);
+    expect(on.lossy.filter((l) => /^effect F[34]/.test(l))).toEqual([]);
+    expect(on.vol).toBeGreaterThan((await count(true)).vol);
+  });
   it('macroStep: step 0 on the note-on tick, step 1 after delay+1 ticks, then one per speed; a non-looping macro holds its last value', () => {
     const mc = { code: 0, length: 3, loop: -1, release: -1, delay: 16, speed: 2, type: 0, data: [127, 100, 80] } as unknown as Parameters<typeof macroStep>[0];
     expect([0, 16, 17, 18, 19, 40].map((f) => macroStep(mc, f).v)).toEqual([127, 127, 100, 100, 80, 80]);
