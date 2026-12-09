@@ -347,12 +347,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "multimediasound": {
       "platform": "multimedia-sound"
     },
-    "medley": {
-      "platform": "medley-sound"
-    },
-    "uade_mso": {
-      "platform": "medley-sound"
-    },
     "buz": {
       "platform": "buzzic"
     },
@@ -2150,27 +2144,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "bevelLight": "#ffffff",
         "bevelDark": "#000000",
         "text": "#000000"
-      }
-    },
-    "medley-sound": {
-      "roles": {
-        "rowBg": "#0054AA",
-        "note": "#FEFEFF",
-        "instrument": "#FEFEFF",
-        "effect": "#FEFEFF",
-        "effectParam": "#FEFEFF",
-        "rowNumber": "#FEFEFF",
-        "separator": "#6195CA",
-        "channelHeaderBg": "#FEFEFF",
-        "channelHeaderText": "#0054AA",
-        "rowAltBg": "#0054AA",
-        "rowAltBg2": "#0054AA",
-        "cursorRowBg": "#888888",
-        "cursorRowText": "#000000",
-        "cursorBg": "#888888",
-        "cursorText": "#000000",
-        "volume": "#FEFEFF",
-        "rowNumberBeat": "#FEFEFF"
       }
     },
     "buzzic": {
@@ -4954,16 +4927,6 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
   "the-musical-enlightenment": {
     "flat": true
   },
-  "medley-sound": {
-    "bevel": [
-      "#ffffff",
-      "#000022"
-    ],
-    "shadow": "#000022",
-    "btnBg": "#0055aa",
-    "btnBorder": "#000022",
-    "btnText": "#ffffff"
-  },
   "buzzic": {
     "font": "vga",
     "bevel": [
@@ -5303,10 +5266,6 @@ export const CARD_LOGOS: Readonly<Record<string, readonly string[]>> = {
     "amiga-checkmark.svg"
   ],
   "ems-editeur-musical-sequentiel": [
-    "commodore-amiga.svg",
-    "amiga-checkmark.svg"
-  ],
-  "medley-sound": [
     "commodore-amiga.svg",
     "amiga-checkmark.svg"
   ],

@@ -273,7 +273,6 @@ const EDITOR_STRUCTURE: Record<string, CardStructure> = {
   'disorder-tracker-2': { font: 'vga' },
   'fm-tracker': { font: 'vga' },
   'sound-master': { font: 'topaz' },
-  'medley-sound': { font: 'topaz' },
   'sound-fx': { font: 'topaz' },
   'jamcracker-pro': { font: 'topaz' },
   'digital-sound-studio': { font: 'topaz' },
