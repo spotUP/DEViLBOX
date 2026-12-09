@@ -510,7 +510,7 @@ function jsSID (bufferlen, background_noise, asid_enable = false, webusb_enable 
   } else {
    for (var sample = 0; sample < outBuffer.length; sample++) { outData[sample]=play(); }
   }
-  if (typeof buffercallback!=="undefined") buffercallback(); // Added by JCH
+  if (typeof buffercallback!=="undefined") buffercallback(outBuffer); // Added by JCH; DEViLBOX: pass the buffer for per-voice meters/scopes
  }
  
  this.opl = null;

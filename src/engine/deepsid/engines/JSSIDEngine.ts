@@ -54,6 +54,7 @@ export class JSSIDEngine {
   private _voiceGains: GainNode[] | null = null;
   private _splitter: ChannelSplitterNode | null = null;
   private _externalCtx: AudioContext | null = null;
+  private _lastBuffer: AudioBuffer | null = null;
 
   constructor(sidData: Uint8Array, config: JSSIDConfig = {}) {
     this.sidData = sidData;
@@ -299,6 +300,41 @@ export class JSSIDEngine {
    */
   getVoiceOutputs(): GainNode[] | null {
     return this._voiceGains;
+  }
+
+  /** Run `cb` after each rendered processor buffer; the buffer is kept for readVoiceTraces. */
+  setAfterProcessCallback(cb: () => void): void {
+    this.jsSID?.setbuffercallback?.((buf: AudioBuffer) => { this._lastBuffer = buf; cb(); });
+  }
+
+  removeAfterProcessCallback(): void {
+    this.jsSID?.setbuffercallback?.(undefined);
+    this._lastBuffer = null;
+  }
+
+  /** Frames in the last rendered processor buffer (0 before the first one). */
+  getBufferFrames(): number {
+    return this._lastBuffer?.length ?? 0;
+  }
+
+  /**
+   * The first `voices` voices of the buffer just rendered, as int16 frames (channels 1-3 of the
+   * 4-channel processor). Null when stopped or without per-voice output.
+   * shortcut: jsSID taps the first chip's 3 voices only; 2SID/3SID voices 4+ stay empty.
+   */
+  readVoiceTraces(voices: number): (Int16Array | null)[] | null {
+    const buf = this._lastBuffer;
+    if (!this.playing || !buf || buf.numberOfChannels < 4) return null;
+    const out: (Int16Array | null)[] = [];
+    for (let v = 0; v < voices; v++) {
+      if (v >= 3) { out.push(null); continue; }
+      const src = buf.getChannelData(v + 1);
+      const dst = new Int16Array(src.length);
+      // jsSID writes (wave-0x8000)*env/256 / OUTPUT_SCALEDOWN (0x10000*3*16): x96 restores full int16 scale.
+      for (let i = 0; i < src.length; i++) dst[i] = Math.max(-32768, Math.min(32767, Math.round(src[i] * 96 * 32767)));
+      out.push(dst);
+    }
+    return out;
   }
 
   /** Whether per-voice output is available. */

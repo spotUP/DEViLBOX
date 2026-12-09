@@ -14,6 +14,9 @@ import { JSSIDEngine } from './deepsid/engines/JSSIDEngine';
 import { ScriptNodePlayerEngine } from './deepsid/engines/ScriptNodePlayerEngine';
 import { JSIDPlay2Engine } from './deepsid/engines/JSIDPlay2Engine';
 import { useSettingsStore } from '@stores/useSettingsStore';
+import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
+import { ChannelMeterFeed } from './tone/channelMeterFeed';
+import { outputLatencySec } from './audioLatency';
 import { parseSIDHeader, sidPlaybackModel, sidPlaybackClock, sidBufferFrames, type SIDHeaderInfo } from '@/lib/sid/SIDHeaderParser';
 
 type EngineInstance = JSSIDEngine | ScriptNodePlayerEngine | JSIDPlay2Engine;
@@ -74,6 +77,9 @@ export class C64SIDEngine {
   private hwEnabled = false;
   private hwEngineGain = 1.0; // saved gain before mute
   private hwListeners = new Set<HardwareChangeCallback>();
+  /** The register dump the hardware bridge runs after each audio-process callback (null = bridge off). */
+  private hwProcess: (() => void) | null = null;
+  private readonly meterFeed = new ChannelMeterFeed();
 
   constructor(sidData: Uint8Array) {
     this.sidData = sidData;
@@ -213,6 +219,8 @@ export class C64SIDEngine {
     }
     
     await this.engine.play(this.audioContext, this.gainNode ?? undefined);
+    // Each audio-process callback: the voices to the channel meters and scopes, then the hardware bridge.
+    this.setAfterProcessCallback(() => { this.tapVoices(); this.hwProcess?.(); });
 
     // Apply initial volume for jsSID (uses separate AudioContext)
     if (this.engineType === 'jssid') {
@@ -235,10 +243,37 @@ export class C64SIDEngine {
     }
   }
 
+  /** The voices' output over the chunk just rendered, to the channel meters and scopes. */
+  private tapVoices(): void {
+    const ctx = this.audioContext;
+    const engine = this.engine;
+    if (!ctx || !(engine instanceof ScriptNodePlayerEngine || engine instanceof JSSIDEngine)) return;
+    const frames = engine.readVoiceTraces(3 * (this.header?.chipCount ?? 1));
+    if (!frames) return;
+    // A processor buffer is up to 16384 frames (~340 ms): one peak over it pins the meters at the
+    // attack. Report it in ~20 ms slices, each held until it is heard (one buffer plus output latency).
+    const len = frames.reduce((n, f) => Math.max(n, f?.length ?? 0), 0);
+    const slice = Math.max(1, Math.round(ctx.sampleRate / 50));
+    const now = ctx.currentTime;
+    const heard = now + engine.getBufferFrames() / ctx.sampleRate + outputLatencySec(ctx) - len / ctx.sampleRate;
+    for (let start = 0; start < len; start += slice) {
+      const end = Math.min(len, start + slice);
+      const levels = frames.map((f) => {
+        if (!f) return 0;
+        let peak = 0;
+        for (let i = start; i < end && i < f.length; i++) { const a = Math.abs(f[i]); if (a > peak) peak = a; }
+        return Math.min(1, peak / 32768);
+      });
+      this.meterFeed.reportAt(levels, null, heard + end / ctx.sampleRate, now);
+    }
+    useOscilloscopeStore.getState().updateChannelData(frames);
+  }
+
   /**
    * Stop playback
    */
   stop(): void {
+    this.meterFeed.clearHeld();
     if (this.engine) {
       this.engine.stop();
     }
@@ -692,9 +727,8 @@ export class C64SIDEngine {
       this.gainNode.gain.value = 0;
     }
 
-    // Install afterProcess hook to dump registers at audio-clock rate.
-    // We chain with any existing callback by wrapping it.
-    const hwProcess = () => {
+    // The register dump play() runs after each audio-process callback, at audio-clock rate.
+    this.hwProcess = () => {
       if (!this.hwEnabled) return;
       const regs = this.readRAMBlock(0xD400, 25);
       if (!regs) return;
@@ -703,7 +737,6 @@ export class C64SIDEngine {
         m.writeRegister(0, r, regs[r]);
       }
     };
-    this.setAfterProcessCallback(hwProcess);
 
     console.log('[C64SIDEngine HW] Bridge enabled, mode:', mgr.mode);
     this.hwListeners.forEach(cb => cb(true));
@@ -712,6 +745,7 @@ export class C64SIDEngine {
   async disableHardwareOutput(): Promise<void> {
     if (!this.hwEnabled) return;
     this.hwEnabled = false;
+    this.hwProcess = null;
 
     // Restore softsynth gain
     if (this.gainNode) {

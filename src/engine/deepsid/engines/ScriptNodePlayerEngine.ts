@@ -13,6 +13,7 @@
 
 import type { SIDEngineType } from '../DeepSIDEngineManager';
 import { BASIC_ROM, KERNAL_ROM, CHAR_ROM } from '../c64roms';
+import { sidTraceStreamOfVoice } from '../sidTraceStream';
 
 export interface ScriptNodePlayerConfig {
   chipModel?: '6581' | '8580';
@@ -254,6 +255,9 @@ export class ScriptNodePlayerEngine {
       this.player._getCache().setFile('/' + filename, cacheData);
     }
 
+    // WebSID traces each voice's output (emu_load_file reads this): the channel meters and scopes read it.
+    if (this.engineType === 'websid') this.adapter?.enableScope?.(true);
+
     // Feed data directly: _prepareTrackForPlayback → _initIfNeeded → _loadMusicData → WASM
     const success = this.player._prepareTrackForPlayback(
       filename,
@@ -397,6 +401,38 @@ export class ScriptNodePlayerEngine {
     } catch {
       return null;
     }
+  }
+
+  /**
+   * Each voice's output over the chunk the emulator rendered last (WebSID trace
+   * streams, Int16 full scale), song voice k at index k. Null on a backend
+   * without voice traces.
+   */
+  readVoiceTraces(voices: number): Int16Array[] | null {
+    // shortcut: WebSID only - tinyrsid / websidplay trace layouts are not mapped, map them when a song needs them.
+    // Paused, the emulator renders nothing and the traces hold the last chunk.
+    if (this.engineType !== 'websid' || !this.adapter?.Module || !this.playing || this.player?._isPaused) return null;
+    try {
+      const mod = this.adapter.Module;
+      const ptr = mod.ccall('emu_get_trace_streams', 'number');
+      const len = mod.ccall('emu_get_audio_buffer_length', 'number');
+      if (!ptr || len <= 0) return null;
+      const table = ptr >> 2;
+      const out: Int16Array[] = [];
+      for (let v = 0; v < voices; v++) {
+        const base = mod.HEAP32[table + sidTraceStreamOfVoice(v)] >> 1;
+        if (!base) return null;
+        out.push(mod.HEAP16.slice(base, base + len));
+      }
+      return out;
+    } catch {
+      return null;
+    }
+  }
+
+  /** The ScriptProcessor buffer, frames: how far the last rendered chunk runs ahead of the output. */
+  getBufferFrames(): number {
+    return this.bufferSize;
   }
 
   /**
