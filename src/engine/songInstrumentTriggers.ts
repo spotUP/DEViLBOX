@@ -19,6 +19,7 @@ import { useTrackerStore } from '@/stores/useTrackerStore';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { notifyInstrumentAttack, notifyInstrumentRelease } from './instrumentPlaybackTracker';
 import { samplePlaybackRate } from './samplePlaybackRate';
+import { liveSongFormat } from '@/lib/song/liveSong';
 import type { TrackerCell } from '@typedefs/tracker';
 
 const NOTE_OFF = 97;
@@ -41,7 +42,7 @@ function readCell(cell: TrackerCell | undefined, ch: number, time: number): void
   if (!(cell.note >= 1 && cell.note <= 96)) return;
   if (cell.effTyp === TONE_PORTA || cell.effTyp === TONE_PORTA_VOLSLIDE) return;
   const inst = useInstrumentStore.getState().instruments.find((i) => i.id === id);
-  notifyInstrumentAttack(id, time, samplePlaybackRate(inst, cell.note, cell.period));
+  notifyInstrumentAttack(id, time, samplePlaybackRate(inst, cell.note, cell.period, liveSongFormat()));
 }
 
 /** Report the instruments triggered up to and including `row` of the playing pattern. */

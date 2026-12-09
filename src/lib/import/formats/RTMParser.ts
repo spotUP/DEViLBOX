@@ -733,6 +733,7 @@ export async function parseRTMFile(
         sampleRate,
         hasLoop ? loopStartFrames : 0,
         hasLoop ? loopEndFrames   : 0,
+        true,                   // FT2 naming: grid C-4 plays the sample at its own rate
       ));
 
       cursor += rawByteLen;

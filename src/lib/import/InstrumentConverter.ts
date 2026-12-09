@@ -185,7 +185,7 @@ export function convertToInstrument(
     if (primary.metadata) {
       primary.metadata.multiSamples = parsed.samples.map((sample) => {
         const { audioBuffer, blobUrl, loopStart: unrolledLoopStart, loopEnd: unrolledLoopEnd } = convertPCMToAudioBuffer(sample);
-        const baseNote = calculateBaseNote(sample.relativeNote, sample.finetune);
+        const baseNote = calculateBaseNote(sample.relativeNote, sourceFormat);
         const detune = (sample.finetune * 100) / 128;
         const sampleRate = sample.sampleRate || 8363;
         return {
@@ -541,7 +541,7 @@ function convertSampleToInstrument(
   console.log(`[InstrumentConverter] Inst ${instrumentId}: rate=${logRate} len=${sample.length} bits=${sample.bitDepth} loop=${sample.loopType} fine=${sample.finetune} vol=${sample.volume} name="${sample.name || parentInstrument.name}"`);
 
   // Calculate base note from relative note and finetune
-  const baseNote = calculateBaseNote(sample.relativeNote, sample.finetune);
+  const baseNote = calculateBaseNote(sample.relativeNote, sourceFormat);
 
   // Convert detune from finetune (-128 to +127 → -100 to +100 cents)
   const detune = (sample.finetune * 100) / 128;
@@ -804,19 +804,19 @@ export function arrayBufferToBase64(buffer: ArrayBuffer): string {
 }
 
 /**
- * Calculate base note from relative note offset
- * MOD: No relative note, samples play at C3 (Amiga C-2 = period 428 = 8287 Hz)
- * XM: Relative note offset (-96 to +95 semitones from C-4)
- *
- * From pt2_replayer.c period table:
- * - Amiga C-2 (period 428) = modern C3 (MIDI 48)
- * - Sample recorded at 8363 Hz plays at natural pitch when triggered at period 428
+ * The Tone note a sample sounds at its own rate.
+ * MOD: Amiga C-2 = period 428 = grid 25 = C3 (MIDI 48), as pt2_replayer.c plays it.
+ * XM / IT / S3M: grid 49 = C-4 (MIDI 60) = OpenMPT C-5 plays the sample at its own
+ * rate (c5speed / XM 8363 Hz). FT2 adds the relative note to the played note
+ * (TrackerReplayer triggerNote), so the sample's own rate sits relativeNote
+ * semitones BELOW C-4.
+ * shortcut: finetune is left out (base is a whole semitone); a cents field on the
+ * sample would carry it.
+ * FUR / DMF / XRNS keep the MOD base: their sample pitch is not measured here.
  */
-function calculateBaseNote(relativeNote: number, finetune: number): string {
-  void finetune;
-  // Amiga C-2 base note = modern C3 (MIDI 48)
-  // ProTracker period table: C-3 (period 428) = MIDI 48 = C3 in scientific notation
-  const baseNoteNum = 48 + relativeNote; // C3 = MIDI 48 (Amiga C-2 reference)
+function calculateBaseNote(relativeNote: number, sourceFormat: string): string {
+  const pcNaming = sourceFormat === 'XM' || sourceFormat === 'IT' || sourceFormat === 'S3M';
+  const baseNoteNum = pcNaming ? 60 - relativeNote : 48 + relativeNote;
 
   // Convert MIDI note number to note name (Tone.js format: "C3", not "C-2")
   const octave = Math.floor(baseNoteNum / 12) - 1;

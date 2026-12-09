@@ -139,6 +139,7 @@ function writeStr(view: DataView, offset: number, str: string): void {
 
 /**
  * Create a Sampler InstrumentConfig from raw 8-bit Amiga PCM data.
+ * `ft2Naming`: see createSamplerInstrumentFromWav.
  */
 export function createSamplerInstrument(
   id: number,
@@ -147,10 +148,11 @@ export function createSamplerInstrument(
   volume: number,
   sampleRate: number,
   loopStart: number,
-  loopEnd: number
+  loopEnd: number,
+  ft2Naming = false,
 ): InstrumentConfig {
   const wavBuf = pcm8ToWAV(pcm, sampleRate, loopStart, loopEnd);
-  return createSamplerInstrumentFromWav(id, name, wavBuf, pcm.length, volume, sampleRate, loopStart, loopEnd);
+  return createSamplerInstrumentFromWav(id, name, wavBuf, pcm.length, volume, sampleRate, loopStart, loopEnd, 0, ft2Naming);
 }
 
 /**
@@ -159,6 +161,11 @@ export function createSamplerInstrument(
  * builds goes through here, so the replayer and the exporters read one shape:
  * `sample.audioBuffer` + `sample.url`, loop points in sample frames, volume
  * 0-64 in `metadata.modPlayback.defaultVolume`.
+ *
+ * Default: an Amiga sample, played by period (ProTracker naming, base C3).
+ * `ft2Naming`: a PC tracker's sample (MTM, RTM, C67 PCM ...), whose grid
+ * names notes as FT2 / libopenmpt do: grid 49 = C-4 = OpenMPT C-5 = the sample
+ * at its own rate, so base C4 and no Amiga period path.
  */
 export function createSamplerInstrumentFromWav(
   id: number,
@@ -170,6 +177,7 @@ export function createSamplerInstrumentFromWav(
   loopStart: number,
   loopEnd: number,
   finetune = 0,
+  ft2Naming = false,
 ): InstrumentConfig {
   const hasLoop = loopEnd > loopStart && loopEnd > 2;
 
@@ -195,7 +203,7 @@ export function createSamplerInstrumentFromWav(
     sample: {
       audioBuffer: wavBuf,  // Used as fast-path for the current session
       url: dataUrl,         // Survives save/reload via IndexedDB (string is serializable)
-      baseNote: 'C3',
+      baseNote: ft2Naming ? 'C4' : 'C3',
       detune: 0,
       loop: hasLoop,
       loopType: hasLoop ? 'forward' as const : 'off' as const,
@@ -207,7 +215,7 @@ export function createSamplerInstrumentFromWav(
     },
     metadata: {
       modPlayback: {
-        usePeriodPlayback: true,      // Amiga samples use period-based frequency (not note-name)
+        usePeriodPlayback: !ft2Naming, // Amiga samples use period-based frequency (not note-name)
         periodMultiplier: 3546895,    // AMIGA_PALFREQUENCY_HALF (PAL: 3546895, NTSC: 3579545)
         finetune,
         defaultVolume: volume,        // Instrument default volume (0-64) for MOD channel init

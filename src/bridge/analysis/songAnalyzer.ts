@@ -671,7 +671,7 @@ function fuse(ev: Evidence[]): RoleScores {
   return s;
 }
 
-function verdictOf(id: number, inst: InstrumentConfig | undefined, usage: InstrumentUsage, sound: ReturnType<typeof timbreOf>, trustNames: boolean, label?: OwnerLabel): InstrumentVerdict {
+function verdictOf(id: number, inst: InstrumentConfig | undefined, usage: InstrumentUsage, sound: ReturnType<typeof timbreOf>, trustNames: boolean, format: string, label?: OwnerLabel): InstrumentVerdict {
   const hints: { drumPart?: DrumPart; harmonyKind?: HarmonyKind } = {};
   const evidence: Evidence[] = [];
   // The owner's word settles it; the other evidence is still listed.
@@ -707,7 +707,7 @@ function verdictOf(id: number, inst: InstrumentConfig | undefined, usage: Instru
 
   const v: InstrumentVerdict = { id, name: inst?.name ?? '', role, confidence: label ? 1 : confidence, scores, evidence, usage };
   if (role === 'drums') {
-    const byEar = hints.drumPart ? undefined : soundingDrumPart(inst, sound, usage);
+    const byEar = hints.drumPart ? undefined : soundingDrumPart(inst, sound, usage, format);
     if (byEar) { evidence.push(byEar.evidence); v.heardCentroidHz = byEar.heardCentroidHz; }
     // Beat position names a part only when it is decisive.
     v.drumPart = hints.drumPart ?? byEar?.part ?? (usage.barStart >= 0.7 ? 'kick' : usage.barMid >= 0.7 ? 'snare' : usage.density >= 0.5 ? 'hat' : 'perc');
@@ -726,10 +726,10 @@ function verdictOf(id: number, inst: InstrumentConfig | undefined, usage: Instru
  * the listener hears. A hat keeps time: a bright click heard only a few
  * times a pattern is a rimshot or a percussion accent.
  */
-function soundingDrumPart(inst: InstrumentConfig | undefined, sound: ReturnType<typeof timbreOf>, usage: InstrumentUsage): { part: DrumPart; heardCentroidHz: number; evidence: Evidence } | undefined {
+function soundingDrumPart(inst: InstrumentConfig | undefined, sound: ReturnType<typeof timbreOf>, usage: InstrumentUsage, format: string): { part: DrumPart; heardCentroidHz: number; evidence: Evidence } | undefined {
   const f = sound.features;
   if (!f || usage.onsets === 0) return undefined;
-  const rate = samplePlaybackRate(inst, usage.writtenMedian, usage.periodMedian || undefined);
+  const rate = samplePlaybackRate(inst, usage.writtenMedian, usage.periodMedian || undefined, format);
   const heard: SampleSpectrumFeatures = {
     ...f,
     centroidHz: f.centroidHz * rate, peakHz: f.peakHz * rate,
@@ -883,14 +883,15 @@ export function analyzeSong(
   const lowest = medians.length ? Math.min(...medians) : 0;
 
   const trustNames = namesInformative(instruments.values(), used);
+  const format = patterns[0]?.importMetadata?.sourceFormat ?? 'MOD';
   const verdicts = new Map<number, InstrumentVerdict>();
   const parts = new Map<string, InstrumentVerdict>();
   for (const id of [...used].sort((a, b) => a - b)) {
     const sound = sounds.get(id) ?? { timbre: UNKNOWN_TIMBRE };
     const label = labels?.get(id);
-    verdicts.set(id, verdictOf(id, instruments.get(id), usageOf(id, walk, lowest), sound, trustNames, label));
+    verdicts.set(id, verdictOf(id, instruments.get(id), usageOf(id, walk, lowest), sound, trustNames, format, label));
     for (const key of new Set(walk.onsets.filter((o) => o.instrument === id).map((o) => o.part))) {
-      parts.set(key, verdictOf(id, instruments.get(id), usageOf(id, walk, lowest, key), sound, trustNames, label));
+      parts.set(key, verdictOf(id, instruments.get(id), usageOf(id, walk, lowest, key), sound, trustNames, format, label));
     }
   }
 

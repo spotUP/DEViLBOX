@@ -353,14 +353,14 @@ export async function parseMTMFile(
         // unsigned 16-bit high byte -> flip sign bit
         pcm[s] = ((u16val >> 8) ^ 0x80) & 0xFF;
       }
-      return createSamplerInstrument(id, name, pcm, info.volume, SAMPLE_RATE, loopStart, loopEnd);
+      return createSamplerInstrument(id, name, pcm, info.volume, SAMPLE_RATE, loopStart, loopEnd, true);
     } else {
       // 8-bit unsigned -> signed: XOR 0x80
       const pcm = new Uint8Array(fileBytesForSample);
       for (let s = 0; s < fileBytesForSample; s++) {
         pcm[s] = raw[startOff + s] ^ 0x80;
       }
-      return createSamplerInstrument(id, name, pcm, info.volume, SAMPLE_RATE, loopStart, loopEnd);
+      return createSamplerInstrument(id, name, pcm, info.volume, SAMPLE_RATE, loopStart, loopEnd, true);
     }
   });
   // Build pattern table lookup for getCellFileOffset

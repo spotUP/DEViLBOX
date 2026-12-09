@@ -31,6 +31,7 @@ function pattern(rows: Record<number, TrackerCell>): Pattern {
     id: 'p', name: 'p', length: 16,
     channels: [{ id: 'c0', name: '', muted: false, solo: false, collapsed: false, volume: 100, pan: 0, instrumentId: null, color: null,
       rows: Array.from({ length: 16 }, (_, r) => rows[r] ?? { ...EMPTY }) }],
+    importMetadata: { sourceFormat: 'MOD' },  // a ProTracker song: the period path applies
   } as Pattern;
 }
 

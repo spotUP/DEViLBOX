@@ -355,7 +355,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
     sampleCursor += length;
 
     instruments.push(
-      createSamplerInstrument(smp + 1, smpName, rawPcm, 64, C5_SPEED_PCM, loopS, loopE),
+      createSamplerInstrument(smp + 1, smpName, rawPcm, 64, C5_SPEED_PCM, loopS, loopE, true),
     );
   }
 
