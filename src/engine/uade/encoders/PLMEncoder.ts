@@ -46,8 +46,8 @@ function reversePLMEffect(effTyp: number, eff: number): { cmd: number; param: nu
 
 /** Inverse of the parser's note mapping (octave*12 + semi + 13); 0 = empty. */
 export function encodePLMNote(note: number): number {
-  if (note < 13) return 0;
-  const raw = note - 13;
+  if (note < 1) return 0;
+  const raw = note - 1;
   return (Math.min(8, Math.floor(raw / 12)) << 4) | (raw % 12);
 }
 

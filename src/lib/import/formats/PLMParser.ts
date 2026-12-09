@@ -216,7 +216,7 @@ function transformEffect(cmd: number, param: number): [number, number] {
 /** The grid cell a stored 5-byte PLM cell decodes to: the parser's pattern-loop mapping, with the source bytes as carriers. */
 function decodePLMBytes(raw: Uint8Array): TrackerCell {
   const noteByte = raw[0];
-  const note = noteByte > 0 && noteByte < 0x90 ? ((noteByte >> 4) * 12) + (noteByte & 0x0F) + 13 : 0;
+  const note = noteByte > 0 && noteByte < 0x90 ? ((noteByte >> 4) * 12) + (noteByte & 0x0F) + 1 : 0;
   const volume = raw[2] !== 0xFF ? 0x10 + Math.min(raw[2], 64) : 0x00;
   const [effTyp, eff] = transformEffect(raw[3], raw[4]);
   // Volume (0xFF/clamp), note nibbles and effects (many-to-one) are lossy: the source bytes ride in invisible carriers.
@@ -473,7 +473,7 @@ export async function parsePLMFile(
         // Example: 0x11 → (1*12) + 1 + 13 = 26 → C-2 in XM numbering
         let note = 0;
         if (noteByte > 0 && noteByte < 0x90) {
-          note = ((noteByte >> 4) * 12) + (noteByte & 0x0F) + 12 + 1;
+          note = ((noteByte >> 4) * 12) + (noteByte & 0x0F) + 1;
         }
 
         // Volume column: 0xFF = empty; 0–64 = explicit volume.
@@ -602,8 +602,7 @@ export async function parsePLMFile(
       meta.volume,
       meta.sampleRate,
       loopStart,
-      loopEnd,
-    );
+      loopEnd, true);
 
     // Patch ping-pong loop type: createSamplerInstrument only sets 'forward'.
     if (hasLoop && meta.isPingPong && instrument.sample) {
@@ -636,7 +635,7 @@ export async function parsePLMFile(
 
   return {
     name:            songName,
-    format:          'MOD' as TrackerFormat,
+    format:          'XM' as TrackerFormat,
     patterns,
     instruments,
     songPositions,
