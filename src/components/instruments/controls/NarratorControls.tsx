@@ -10,6 +10,7 @@ import { CustomSelect } from '@components/common/CustomSelect';
 import { Button } from '@components/ui/Button';
 import { notify } from '@stores/useNotificationStore';
 import { useNarratorVoiceStore } from '@/stores/useNarratorVoiceStore';
+import { narratorPhonemes } from '@/engine/narrator/narratorRender';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 
 export interface NarratorControlsProps {
@@ -55,6 +56,20 @@ export const NarratorControls: React.FC<NarratorControlsProps> = ({ config, onCh
   const { knob: knobColor, panelBg, panelStyle } = useInstrumentColors('#ffcc33');
   const amigaVoice = useNarratorVoiceStore((s) => s.amigaVoice);
   const set = (u: Partial<NarratorConfig>) => onChange({ ...configRef.current, ...u });
+  // English text the phonemes came from, so switching phonetic off gives it back.
+  const plainTextRef = useRef<string | null>(null);
+  // Phonetic mode reads the text as phoneme codes; English text there is a SpeakError and silence, so translate it on the way in.
+  const setPhonetic = (on: boolean) => {
+    const cur = configRef.current;
+    if (on === cur.phonetic) return;
+    if (on) {
+      plainTextRef.current = cur.text;
+      set({ phonetic: true, text: narratorPhonemes(cur).trim() });
+    } else {
+      set({ phonetic: false, text: plainTextRef.current ?? cur.text });
+      plainTextRef.current = null;
+    }
+  };
 
   return (
     <div className="flex flex-col gap-2 p-2 h-full overflow-y-auto scrollbar-modern">
@@ -62,7 +77,7 @@ export const NarratorControls: React.FC<NarratorControlsProps> = ({ config, onCh
         <div className="flex items-center justify-between">
           <span className="text-[10px] font-mono text-text-secondary uppercase">Speech Text</span>
           <label className="flex items-center gap-1.5 cursor-pointer">
-            <Toggle label="Phonetic" value={config.phonetic} onChange={(v) => set({ phonetic: v })} size="sm" hideLabel />
+            <Toggle label="Phonetic" value={config.phonetic} onChange={setPhonetic} size="sm" hideLabel />
             <span className="text-[10px] font-mono text-text-muted">Phonetic</span>
           </label>
         </div>
