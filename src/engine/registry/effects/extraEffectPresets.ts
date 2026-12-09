@@ -123,10 +123,10 @@ export const EXTRA_EFFECT_PRESETS: Record<string, EffectPreset[]> = {
     p('Lo-Fi Squash', { lowCeil: -8, midCeil: -8, highCeil: -8, lowGain: 2.5, midGain: 2.5, highGain: 2.5, release: 10 }),
   ],
   NoiseGate: [
-    p('Kick Gate', { threshold: -25, attack: 0.1, hold: 40, release: 60, range: 0, hpf: 60 }),
-    p('Hiss Gate', { threshold: -55, attack: 1, hold: 100, release: 300, range: 10 }),
-    p('Trance Gate Chop', { threshold: -15, attack: 0.1, hold: 0, release: 10, range: 0 }),
-    p('Vocal Cleanup', { threshold: -45, attack: 2, hold: 120, release: 250, range: 3, hpf: 100 }),
+    p('Kick Gate', { threshold: -8, attack: 0.1, hold: 40, release: 60, range: 0, hpf: 60 }),
+    p('Hiss Gate', { threshold: -10, attack: 1, hold: 100, release: 300, range: 10 }),
+    p('Trance Gate Chop', { threshold: -4, attack: 0.1, hold: 0, release: 10, range: 0 }),
+    p('Vocal Cleanup', { threshold: -7, attack: 2, hold: 120, release: 250, range: 3, hpf: 100 }),
   ],
   Panda: [
     p('Subtle Duck', { threshold: -10, factor: 0.15, release: 300 }),
