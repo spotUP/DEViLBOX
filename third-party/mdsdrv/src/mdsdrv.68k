@@ -1493,9 +1493,8 @@ mds_update_seq
 	lea		24(tmpa0),tmpa0
 	cmpi.b	#2,@cmd
 	bne.s	@cmd_ins_not_fm3
-	move.l	(tmpa0)+,w_fm3_tl(work)			; fm3 stuff
-	move.b	(tmpa0)+,w_fm3_alg(work)
-	subq.l	#5,tmpa0
+	bsr.w	@cmd_ins_fm3_tl					; DEViLBOX: only the track's own operators
+	move.b	4(tmpa0),w_fm3_alg(work)
 @cmd_ins_not_fm3
 	move.l	(tmpa0)+,t_fm_tl(twork)
 	move.b	(tmpa0)+,t_fm_alg(twork)
@@ -1513,7 +1512,42 @@ mds_update_seq
 	adda.l	a_sdtop,tmpa0					; (the FM3 voice comes from the channel 2
 	move.b	29(tmpa0),t_ins_trs(twork)		; track); upstream left it 0 there
 	st		t_last_pitch(twork)
+	lea		24(tmpa0),tmpa0					; DEViLBOX: and its own operator, as Furnace
+	bsr.s	@cmd_ins_fm3_tl					; genesisext.cpp commitStateExt: TL here,
+	bset	#nf+nf_ins,flag					; the other registers in mds_fm3_update
 	bra.w	@next_command
+; DEViLBOX: tmpa0 = voice TLs (register order); copy the unmasked ones to w_fm3_tl
+@cmd_ins_fm3_tl
+	movem.l	d3/tmpa1,-(sp)
+	moveq	#0,d3
+	move.b	t_op_mask(twork),d3
+	bpl.s	@tl_all
+	lsr.b	#3,d3
+	andi.b	#15,d3
+	lea		mds_fm3_skip_tab,tmpa1			; tmpa1 (track base) saved above
+	move.b	0(tmpa1,d3.w),d3
+	bra.s	@tl_copy
+@tl_all
+	moveq	#0,d3
+@tl_copy
+	btst	#3,d3
+	bne.s	@tl_s1
+	move.b	0(tmpa0),w_fm3_tl+0(work)
+@tl_s1
+	btst	#2,d3
+	bne.s	@tl_s3
+	move.b	1(tmpa0),w_fm3_tl+1(work)
+@tl_s3
+	btst	#1,d3
+	bne.s	@tl_s2
+	move.b	2(tmpa0),w_fm3_tl+2(work)
+@tl_s2
+	btst	#0,d3
+	bne.s	@tl_s4
+	move.b	3(tmpa0),w_fm3_tl+3(work)
+@tl_s4
+	movem.l	(sp)+,d3/tmpa1
+	rts
 @cmd_ins_psg_env
 	bset	#nf+nf_key_off,flag				; set key off
 	bclr	#nf+nf_slur,flag
@@ -2550,6 +2584,16 @@ mds_fm3_update_pitch
 ; TRASHES
 ;  tmpa1,d0,d1,d2,d3
 mds_fm_update_ins
+	moveq	#0,d4							; DEViLBOX: FM3 special mode loads only the track's
+	move.b	t_op_mask(twork),d4				; own operators (Furnace genesisext.cpp commitStateExt):
+	bpl.s	@ins_all_ops					; d4 bit d2 set = skip that operator
+	lsr.b	#3,d4
+	andi.b	#15,d4
+	move.b	mds_fm3_skip_tab(pc,d4.w),d4
+	bra.s	@ins_mask_done
+@ins_all_ops
+	moveq	#0,d4
+@ins_mask_done
 	move.w	chnid,d1
 	andi.b	#$03,d1
 	swap	chnid
@@ -2572,8 +2616,14 @@ mds_fm_update_ins
 	moveq	#3,d2							;      4
 @nextop2									; burn 83-14 = 69
 	bsr.s	@burn56							;     56 : 56
+	btst	d2,d4							; DEViLBOX: operator of another FM3 track
+	bne.s	@skip_op_reg
 	move.b	d0,0(zram,chnid)				;     14 : 70
 	move.b	(tmpa1)+,1(zram,chnid)			;        : 18
+	bra.s	@op_reg_done
+@skip_op_reg
+	addq.w	#1,tmpa1
+@op_reg_done
 	addq.b	#4,d0							;      4 :  4
 	dbra	d2,@nextop2						;  10/14 : 18 (14)
 	dbra	d3,@nextreg						;  10/14 : 32
@@ -2583,11 +2633,14 @@ mds_fm_update_ins
 ;----------------------------------------------------------------------
 											; burn 83-32 = 51
 	addq.w	#4,tmpa1						;      8 :  8
+	btst	#3,d4							; DEViLBOX: an OP2-OP4 track keeps OP1's feedback
+	bne.s	@no_fb_alg						; (Furnace fbAllOps off); algorithm stays OP1's too
 	move.b	#$b0,d0							;      8 : 16
 	add.b	d1,d0							;      4 : 20
 	cmp.b	sound_fm_a0,d0					;12+4=16 : 36
 	move.b	d0,0(zram,chnid)				;     14 : 52
 	move.b	(tmpa1)+,1(zram,chnid)			;        : 18
+@no_fb_alg
 	swap	chnid
 	rts
 
@@ -2605,6 +2658,11 @@ mds_fm_update_ins
 	rol.w	#1,d0							;  6+4=8 : 34
 	cmp.l	d0,d0							;      6 : 40
 	rts										;     16 : 56
+
+; DEViLBOX: t_op_mask bits 3-6 (operators S1-S4 a track leaves alone) -> skip bit per load step
+; (bit 3-i = register-order slot i: S1, S3, S2, S4)
+mds_fm3_skip_tab
+	dc.b	$00,$08,$02,$0a,$04,$0c,$06,$0e,$01,$09,$03,$0b,$05,$0d,$07,$0f
 
 ;======================================================================
 ; FM volume update
@@ -2999,6 +3057,22 @@ mds_fm0_update
 ; FM3 special update
 ;----------------------------------------------------------------------
 mds_fm3_update
+	bclr	#nf+nf_ins,flag					; DEViLBOX: OP2-OP4 track instrument: load its
+	beq.s	@no_ins							; operator registers (FM3 = channel 2, port 0)
+	movem.l	d4-d5,-(sp)
+	move.l	#$40000002,chnid				; YM port 0 ($4000), channel 2
+	moveq	#0,d0
+	move.b	t_ins(twork),d0
+	add.w	d0,d0
+	move.l	t_base_addr(twork),tmpa1
+	movea.w	0(tmpa1,d0),tmpa1
+	adda.l	a_sdtop,tmpa1
+	mds_z80_wait_fm
+	bsr.w	mds_fm_update_ins
+	mds_z80_start
+	movem.l	(sp)+,d4-d5
+	bset	#nf+nf_vol,flag
+@no_ins
 	bclr	#nf+nf_key_off,flag
 	beq.s	@no_key_off
 

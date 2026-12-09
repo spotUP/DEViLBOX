@@ -413,6 +413,14 @@ describe('furnaceToMds', () => {
     expect(notes.length).toBeGreaterThan(0);
     expect(notes.filter((k) => k.tick < 5126).every((k) => (k.n + 60) % 12 < 3)).toBe(true); // out-of-range notes became key-offs
   });
+  it('SpareHalloween2: an OP2-OP4 instrument on extended channel 3 loads its own operator (driver E1 on the operator track), not lossy', async () => {
+    // Furnace genesisext.cpp commitStateExt: an ext operator's instrument writes only that operator's registers. MDSDRV took only the
+    // transpose from an operator track's E1, so FM3 played OP1's voice; the driver now loads the unmasked operators (mds_fm3_skip_tab).
+    expect(readFileSync(join(ROOT, 'third-party/mdsdrv/src/mdsdrv.68k'), 'utf8')).toContain('mds_fm3_skip_tab');
+    const s = await convert('SpareHalloween2.fur');
+    expect(s.lossy.some((l) => l.startsWith('extended channel 3: OP2-OP4 instrument other'))).toBe(false);
+    expect(s.lossy.some((l) => l.startsWith('extended channel 3: OP2-OP4 instrument algorithm'))).toBe(false);
+  });
   it('highscorefollin (Furnace version < 224): FM operators parse without the v224 block byte, so the Wurlitzer voice writes TL 1e 1c 10 16 like Furnace', async () => {
     // Raw FM feature: f4 47 00 20 | 52 1e df 07 ... The extra block byte read shifted every operator one byte (TL 5f 5f 19 19, -14 dB on FM1).
     const m = await parse('highscorefollin.fur');
