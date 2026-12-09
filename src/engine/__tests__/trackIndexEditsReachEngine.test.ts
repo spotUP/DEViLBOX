@@ -23,7 +23,7 @@ import { trackCellWrite, moduleCellFields } from '@/engine/replayer/trackIndexCe
 import { pinEditPathEngine } from './helpers/pinEditPathEngine';
 
 // Edit-path test: guards the engine that takes the edit, whatever the playback verdicts make the default.
-pinEditPathEngine('robhubbard', 'soundmaster', 'hippel', 'sidmon2', 'instereo1', 'soundmon');
+pinEditPathEngine('robhubbard', 'soundmaster', 'hippel', 'sidmon2', 'instereo1', 'soundmon', 'deltamusic1');
 
 interface Spec {
   name: string; key: string; file: string; dir: string; stem: string; mod: string; cls: string; prefix: string;
