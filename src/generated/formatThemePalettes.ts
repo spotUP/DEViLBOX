@@ -3662,131 +3662,6 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "digitalsymphony"
     ]
   },
-  "sound-control": {
-    "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
-    },
-    "structure": {
-      "font": "topaz"
-    },
-    "formats": [
-      "soundcontrol"
-    ]
-  },
-  "actionamics-sound-tool": {
-    "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
-    },
-    "structure": {
-      "font": "topaz"
-    },
-    "formats": [
-      "actionamics"
-    ]
-  },
-  "time-tracker": {
-    "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
-    },
-    "structure": {
-      "font": "topaz"
-    },
-    "formats": [
-      "timetracker"
-    ]
-  },
-  "fashion-tracker": {
-    "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
-    },
-    "structure": {
-      "font": "topaz"
-    },
-    "formats": [
-      "fashiontracker"
-    ]
-  },
-  "leggless-music-editor": {
-    "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
-    },
-    "structure": {
-      "font": "topaz"
-    },
-    "formats": [
-      "lme"
-    ]
-  },
   "mark-ii-sound-system": {
     "card": {
       "chrome": "#777777",
@@ -3818,58 +3693,7 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "uade_mkiio"
     ]
   },
-  "ems-editeur-musical-sequentiel": {
-    "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
-    },
-    "structure": {
-      "font": "topaz"
-    },
-    "formats": [
-      "ems",
-      "emsv6"
-    ]
-  },
-  "tronic": {
-    "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
-    },
-    "structure": {
-      "font": "topaz"
-    },
-    "formats": [
-      "tronic"
-    ]
-  },
-  "professional-sound-artists": {
+  "professional-music-artist": {
     "card": {
       "chrome": "#888888",
       "chromeText": "#1c1c1c",
@@ -3892,132 +3716,6 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     },
     "formats": [
       "psa"
-    ]
-  },
-  "suntronic": {
-    "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
-    },
-    "structure": {
-      "font": "topaz"
-    },
-    "formats": [
-      "suntronic",
-      "uade_sun"
-    ]
-  },
-  "synthdream": {
-    "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
-    },
-    "structure": {
-      "font": "topaz"
-    },
-    "formats": [
-      "synthdream"
-    ]
-  },
-  "gluemon": {
-    "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
-    },
-    "structure": {
-      "font": "topaz"
-    },
-    "formats": [
-      "gluemon"
-    ]
-  },
-  "speedy-system": {
-    "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
-    },
-    "structure": {
-      "font": "topaz"
-    },
-    "formats": [
-      "speedysystem"
-    ]
-  },
-  "sound-player": {
-    "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
-    },
-    "structure": {
-      "font": "topaz"
-    },
-    "formats": [
-      "soundplayer"
     ]
   },
   "axs": {
@@ -4140,31 +3838,6 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     },
     "formats": [
       "aprosys"
-    ]
-  },
-  "mcmd": {
-    "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
-    },
-    "structure": {
-      "font": "topaz"
-    },
-    "formats": [
-      "mcmd"
     ]
   }
 };
@@ -5153,14 +4826,6 @@ export const CARD_LOGOS: Readonly<Record<string, readonly string[]>> = {
   "sound-factory": [
     "commodore-amiga.svg"
   ],
-  "sound-control": [
-    "commodore-amiga.svg",
-    "amiga-checkmark.svg"
-  ],
-  "actionamics-sound-tool": [
-    "commodore-amiga.svg",
-    "amiga-checkmark.svg"
-  ],
   "sound-master": [
     "commodore-amiga.svg",
     "amiga-checkmark.svg"
@@ -5173,51 +4838,11 @@ export const CARD_LOGOS: Readonly<Record<string, readonly string[]>> = {
     "commodore-amiga.svg",
     "amiga-checkmark.svg"
   ],
-  "time-tracker": [
-    "commodore-amiga.svg",
-    "amiga-checkmark.svg"
-  ],
-  "fashion-tracker": [
-    "commodore-amiga.svg",
-    "amiga-checkmark.svg"
-  ],
-  "leggless-music-editor": [
-    "commodore-amiga.svg",
-    "amiga-checkmark.svg"
-  ],
   "mark-ii-sound-system": [
     "commodore-amiga.svg",
     "amiga-checkmark.svg"
   ],
-  "ems-editeur-musical-sequentiel": [
-    "commodore-amiga.svg",
-    "amiga-checkmark.svg"
-  ],
-  "tronic": [
-    "commodore-amiga.svg",
-    "amiga-checkmark.svg"
-  ],
-  "professional-sound-artists": [
-    "commodore-amiga.svg",
-    "amiga-checkmark.svg"
-  ],
-  "suntronic": [
-    "commodore-amiga.svg",
-    "amiga-checkmark.svg"
-  ],
-  "synthdream": [
-    "commodore-amiga.svg",
-    "amiga-checkmark.svg"
-  ],
-  "gluemon": [
-    "commodore-amiga.svg",
-    "amiga-checkmark.svg"
-  ],
-  "speedy-system": [
-    "commodore-amiga.svg",
-    "amiga-checkmark.svg"
-  ],
-  "sound-player": [
+  "professional-music-artist": [
     "commodore-amiga.svg",
     "amiga-checkmark.svg"
   ],
@@ -5226,10 +4851,6 @@ export const CARD_LOGOS: Readonly<Record<string, readonly string[]>> = {
     "amiga-checkmark.svg"
   ],
   "a-pro-sys": [
-    "commodore-amiga.svg",
-    "amiga-checkmark.svg"
-  ],
-  "mcmd": [
     "commodore-amiga.svg",
     "amiga-checkmark.svg"
   ]
