@@ -121,6 +121,8 @@ export interface DjFxFireOptions {
   render?: import('@/engine/dj/scratch/scratchTypes').ScratchRenderSpec;
   /** Release: let the running pattern cycle finish instead of a hard stop. */
   finishCycle?: boolean;
+  /** Record gestures: a held pad - the stroke repeats until the release (one-shot callers leave it off). */
+  hold?: boolean;
   /** Deck gestures: called with the quantize wait when the start is deferred. */
   onWaiting?: (ms: number) => void;
   /** Spinback: stop the deck once the reverse ends (a spinback exit: the record is pulled out). */
@@ -1805,8 +1807,9 @@ function wantsRecordVoice(gestureId: ScratchGestureId, opts?: DjFxFireOptions): 
 function engageRecordGesture(id: string, gestureId: ScratchGestureId, opts?: DjFxFireOptions): void {
   const deckId = opts?.deck ?? getActiveDeckId();
   // every stroke on a record renders the demo's way onto its Deck C bus and plays out whole (PG-J)
+  scratchVoiceHandles.get(id)?.release();
   scratchVoiceHandles.delete(id);
-  getScratchVoicePool().perform(getGesture(gestureId), {
+  const handle = getScratchVoicePool().perform(getGesture(gestureId), {
     record: opts?.record ?? (opts?.scratchSource?.type === 'CRATE' ? opts.scratchSource.recordId : undefined),
     role: opts?.role,
     bpm: opts?.bpm ?? deckBpm(deckId),
@@ -1815,7 +1818,9 @@ function engageRecordGesture(id: string, gestureId: ScratchGestureId, opts?: DjF
     at: opts?.at,
     fx: opts?.scratchFx,
     render: opts?.render,
+    hold: opts?.hold,
   });
+  if (handle && opts?.hold) scratchVoiceHandles.set(id, handle);
 }
 
 /** Release every held record gesture (a loop) - Scratch Stop and Scratch Release end this same set (audit SA-m1). */
@@ -1851,7 +1856,13 @@ function createScratchGesture(gestureId: ScratchGestureId): DjFxAction {
       // a record stroke plays out whole on its bus (the demo's render): nothing to stop. A release that names its
       // record is a record stroke's whatever the set says: the demo's plan overlaps two strokes of one gesture (P13),
       // and the first one's release must not turn the second one's into a deck stop
-      if (opts?.record || opts?.scratchSource?.type === 'CRATE' || onRecord.has(this.id)) { onRecord.delete(this.id); return; }
+      if (opts?.record || opts?.scratchSource?.type === 'CRATE' || onRecord.has(this.id)) {
+        onRecord.delete(this.id);
+        // a held pad's repeats stop; the stroke already on the bus plays out whole
+        scratchVoiceHandles.get(this.id)?.release();
+        scratchVoiceHandles.delete(this.id);
+        return;
+      }
       const deckId = opts?.deck ?? scratchDeck.get(this.id) ?? getActiveDeckId();
       scratchDeck.delete(this.id);
       if (opts?.finishCycle) finishDeckPatternCycle(deckId); else stopDeckPattern(deckId);

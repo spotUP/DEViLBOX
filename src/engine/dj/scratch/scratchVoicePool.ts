@@ -37,6 +37,9 @@ const POOL_MOTION_OWNER = 'scratchVoicePool';
 /** Reachability sentinels: strokes rendered and handed to a bus, records read, routines shaped, loops. */
 export const scratchPoolStats = { rendered: 0, loads: 0, shaped: 0, loops: 0 };
 
+/** How far ahead of the clock a held pad's next stroke is laid (the feed ticks every 40 ms). */
+const HOLD_LOOKAHEAD_SEC = 0.15;
+
 export interface PerformOptions {
   /** Record id; the pool's current record, or the catalogue's best fit for the gesture, when omitted. */
   record?: string;
@@ -53,6 +56,8 @@ export interface PerformOptions {
   render?: ScratchRenderSpec;
   /** Move Deck C's platter only (a tracker Xnn row, whose sound is the song's own): no stroke on a bus. */
   visualOnly?: boolean;
+  /** A held pad: the stroke repeats end to end until `release` (the stroke then playing plays out whole). */
+  hold?: boolean;
 }
 
 export interface PerformHandle {
@@ -291,6 +296,11 @@ export class ScratchVoicePool {
     // a planned stroke reads from the record's demo anchor (the demo's rule); a user's stroke from its cue
     const cue = opts.render ? null : (opts.cue ?? this.anchor);
     scratchPoolStats.rendered++;
+    let stopped = false;
+    let interval: unknown = null;
+    const stop = (): void => { stopped = true; if (interval !== null) this.timers.clearInterval(interval); interval = null; this.loops.delete(entry); };
+    const entry = { stop };
+    if (opts.hold) this.loops.add(entry);
     const started = (async (): Promise<StrokeResult> => {
       const bus = opts.visualOnly ? null : await this.deckCBus(spec.chain);
       const rendered = await this.renderStrokeViz(gesture, record ?? null, spec, opts.bpm, opts.velocity, cue);
@@ -314,12 +324,30 @@ export class ScratchVoicePool {
         bus.stroke(placed, samples, undefined, !gesture.needle);
       }
       // D1: Deck C's platter, fader and slip follow the same render (three_deck's viz capture)
-      if (rendered.viz) getDeckCMotion().addStroke(placed, rendered.viz, POOL_MOTION_OWNER);
-      else getDeckCMotion().addNeedle(placed, samples.length, POOL_MOTION_OWNER);
+      const motion = (from: number): void => {
+        if (rendered.viz) getDeckCMotion().addStroke(from, rendered.viz, POOL_MOTION_OWNER);
+        else getDeckCMotion().addNeedle(from, samples.length, POOL_MOTION_OWNER);
+      };
+      motion(placed);
+      // a held pad: the same stroke laid end to end (its length is whole steps, so it stays on the grid), each one
+      // laid just before the last ends - the bus cannot take a laid stroke back, so a release overhangs at most one
+      // stroke. Deck C's platter follows every repeat (the same viz capture, motion() below).
+      if (opts.hold && bus && !spec.section && samples.length > 0 && !stopped) {
+        let next = placed + samples.length;
+        const feed = (): void => {
+          while (!stopped && next / DEMO_RATE - this.ctx.currentTime < HOLD_LOOKAHEAD_SEC) {
+            bus.stroke(next, samples, undefined, !gesture.needle);
+            motion(next);
+            next += samples.length;
+          }
+        };
+        feed();
+        if (!stopped) interval = this.timers.setInterval(feed, 40);
+      } else if (opts.hold) stop();
       return { ok: true };
     })();
     this.track(started);
-    return { started, release: () => undefined };
+    return { started, release: () => stop() };
   }
 
   /**

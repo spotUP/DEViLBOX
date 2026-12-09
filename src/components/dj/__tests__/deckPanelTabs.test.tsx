@@ -82,7 +82,7 @@ describe('the deck panel fits a 499 px deck', () => {
 
   it('every scratch pattern is a wrapping grid cell, none in a non-wrapping row', () => {
     const { container } = render(<DeckScratch deckId="A" />);
-    // The pattern grid, not the single Hold to Scratch button above it.
+    // The pattern grid.
     const grid = container.querySelector('div[style*="grid-template-columns"]') as HTMLElement;
     expect(grid.style.gridTemplateColumns).toMatch(/^repeat\(auto-fill,/);
     expect(grid.children.length).toBe(SCRATCH_PATTERNS.length);

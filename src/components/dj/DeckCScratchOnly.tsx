@@ -49,8 +49,9 @@ export const DeckCScratchOnly: React.FC<DeckCScratchOnlyProps> = ({ deckNum, dec
       <div data-dj-band="lanes" data-dj-budget={layout.budgets.lanes}>
         <DeckCScratchLanes />
       </div>
-      {/* The pad grid is a bounded region that scrolls inside: the deck column itself never scrolls. */}
-      <div className="flex-1 min-h-0 overflow-y-auto" data-dj-scrolls>
+      {/* The pad grid takes its own height (scrolling inside when short of room) so the platter above grows into
+          the rest of the column; the deck column itself never scrolls. */}
+      <div className="shrink min-h-0 overflow-y-auto" data-dj-scrolls>
         <DeckScratch deckId="C" />
       </div>
     </div>
