@@ -7,6 +7,7 @@
 
 import type { ColumnDef, FormatCell, FormatChannel } from '@/components/shared/format-editor-types';
 import type { TFMXNativeData, TFMXPatternCommand, TFMXTrackstepEntry } from '@/types/tfmxNative';
+import { TFMX_NOP_EFFTYP } from '@/types/tfmxNative';
 import { headerChars } from '@/lib/tracker/caretGeometry';
 import type { EffectCellDescription } from '@/utils/effectCellDescription';
 
@@ -394,6 +395,7 @@ export function tfmxDescribeCell(cell: object | undefined, slot: number): Effect
   if (hasNote && slot === 0 && typ === 0x03) return { command, name: 'Portamento note ($C0-$EF)', meaning: 'Slides from the current pitch to this note.', value: `Speed ${val}` };
   if (hasNote && slot === 1 && typ === 0x0E) return { command, name: 'Note with detune', meaning: 'Plays the note detuned; no wait.', value: `Detune ${val}` };
   if (hasNote) return null;
+  if (typ === TFMX_NOP_EFFTYP) return { command: `N${hex(val)}`, name: 'NOP (FF)', meaning: 'No operation; takes no time.', value: 'None' };
   if (typ === 0x0F) return { command, name: 'WAIT (F3)', meaning: 'Waits before the next pattern step.', value: `${val} jiffies` };
   if (typ === 0x04) return { command, name: 'VIBR (F6)', meaning: 'Vibrato.', value: `Speed ${val >> 4}, depth ${val & 0x0F}` };
   if (typ === 0x0A) return { command, name: 'ENVE (F7) or FADE (FA)', meaning: 'ENVE: volume envelope. FADE: fade the master volume.', value: `Value ${val}` };

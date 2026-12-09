@@ -47,6 +47,7 @@ import type { Pattern, TrackerCell, InstrumentConfig } from '@/types';
 import type { TFMXConfig, UADEChipRamInfo } from '@/types/instrument';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import type { TFMXNativeData, TFMXTrackstepEntry, TFMXPatternCommand, TFMXCommandType, TFMXVoiceAssignment, TFMXMacro, TFMXMacroCommand } from '@/types/tfmxNative';
+import { TFMX_NOP_EFFTYP } from '@/types/tfmxNative';
 import { encodeTFMXCell } from '@/engine/uade/encoders/TFMXEncoder';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -356,9 +357,9 @@ function decodeTFMXPattern(buf: Uint8Array, patDataOffset: number): DecodedTFMXC
       }
 
       // Other commands (F1=loop, F2=jump, F8=gosub, F9=return, FA=fade, FB=pPat, FC=port, FD=lock, FE=stopCu, FF=nop)
-      // Show the raw command type and param as effect
+      // Show the raw command type and param as effect; FF gets its own code so it never reads as F3 WAIT.
       commands.push({
-        cell: { note: 0, instrument: 0, volume: 0, effTyp: cmdType, eff: b1, effTyp2: 0, eff2: 0 },
+        cell: { note: 0, instrument: 0, volume: 0, effTyp: cmdType === 0xF ? TFMX_NOP_EFFTYP : cmdType, eff: b1, effTyp2: 0, eff2: 0 },
         fileOffset,
       });
 
@@ -967,7 +968,7 @@ export function parseTFMXFile(
         if (b0 === 0xF5) return { note: 97, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0, ...carriers };
         if (b0 === 0xF0) return { note: 0, instrument: 0, volume: 0, effTyp: 0x0D, eff: 0, effTyp2: 0, eff2: 0, ...carriers };
         if (b0 === 0xF3) return { note: 0, instrument: 0, volume: 0, effTyp: b1 === 0 ? 0 : 0x0F, eff: b1 === 0 ? 0 : (b1 + 1), effTyp2: 0, eff2: 0, ...carriers };
-        return { note: 0, instrument: 0, volume: 0, effTyp: b0 & 0x0F, eff: b1, effTyp2: 0, eff2: 0, ...carriers };
+        return { note: 0, instrument: 0, volume: 0, effTyp: b0 === 0xFF ? TFMX_NOP_EFFTYP : b0 & 0x0F, eff: b1, effTyp2: 0, eff2: 0, ...carriers };
       }
       if (b0 >= 0xC0) {
         // Portamento

@@ -250,3 +250,6 @@ export interface TFMXNativeData {
   /** Jiffies (1/50 s) one pattern tick lasts, by grid pattern. */
   gridJiffiesPerTick?: number[];
 }
+
+/** Grid effTyp for TFMX FF (NOP): base-36 'N', so it never shares 0x0F ("F", F3 WAIT). */
+export const TFMX_NOP_EFFTYP = 23;

@@ -19,6 +19,7 @@
 
 import type { TrackerCell } from '@/types';
 import { registerPatternEncoder } from '../UADEPatternEncoder';
+import { TFMX_NOP_EFFTYP } from '@/types/tfmxNative';
 
 function encodeTFMXCell(cell: TrackerCell): Uint8Array {
   const out = new Uint8Array(4);
@@ -46,6 +47,11 @@ function encodeTFMXCell(cell: TrackerCell): Uint8Array {
     if (effTyp === 0x0D) {
       // Pattern break → F0 (End pattern)
       out[0] = 0xF0;
+      return out;
+    }
+    if (effTyp === TFMX_NOP_EFFTYP) {
+      out[0] = 0xFF; // NOP
+      out[1] = eff & 0xFF;
       return out;
     }
     if (effTyp === 0x0F && eff > 0) {

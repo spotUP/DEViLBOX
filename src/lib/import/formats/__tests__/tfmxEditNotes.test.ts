@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import { parseTFMXFile, tfmxCommandVoice, tfmxSetCommandVoice } from '../TFMXParser';
 import { exportTFMX } from '@/lib/export/TFMXExporter';
 import { setGridBaseline, baselineOf } from '@/lib/song/gridBaseline';
+import { tfmxDescribeCell } from '@/components/tfmx/tfmxAdapter';
 
 vi.mock('@/engine/ToneEngine', () => ({ getToneEngine: () => new Proxy({}, { get: () => () => Promise.resolve() }) }));
 
@@ -31,6 +32,20 @@ describe('TFMX note edits', { timeout: 120000 }, () => {
       n++;
     })));
     expect(n, 'note cells checked (sentinel)').toBeGreaterThan(20);
+  });
+
+  it('FF (NOP) is not F3 (WAIT): its own grid code, name, and an FF byte back', async () => {
+    const song = await parseTFMXFile(bytes.slice(0), 'mdat.hbtitle');
+    const layout = song.uadePatternLayout!;
+    const nop = layout.decodeCell!(new Uint8Array([0xFF, 0x00, 0x00, 0x00]));
+    const wait = layout.decodeCell!(new Uint8Array([0xF3, 0x02, 0x00, 0x00]));
+    expect(nop.effTyp).not.toBe(wait.effTyp);
+    expect(tfmxDescribeCell(nop, 0)?.name).toBe('NOP (FF)');
+    expect(tfmxDescribeCell(wait, 0)?.name).toBe('WAIT (F3)');
+    // Grid cells carry no byte carriers: the canonical derivation must still give FF, not F3.
+    const bare = (c: typeof nop) => ({ ...c, period: undefined, pan: undefined, cutoff: undefined }) as never;
+    expect(layout.encodeCell!(bare(nop))[0]).toBe(0xFF);
+    expect(layout.encodeCell!(bare(wait))[0]).toBe(0xF3);
   });
 
   it('exported unedited it is the file; a note on a wait row keeps the size and the wait', async () => {
