@@ -11,7 +11,7 @@ import type { Pattern, TrackerCell, ChannelData, InstrumentConfig } from '@/type
 import { getCachedPatterns, cachePatterns } from '@/lib/import/formats/SIDPatternCache';
 import { parseSIDHeader } from '@/lib/sid/SIDHeaderParser';
 import { DEFAULT_FURNACE } from '@/types/instrument/defaults';
-import { sidDecodeNotesWith, sidTraceDumpWith, type SidDecodedNote } from '@/lib/import/formats/sidToSng';
+import { sidDecodeNotesWith, sidHubbardDecodeWith, sidTraceDumpWith, type SidDecodedNote } from '@/lib/import/formats/sidToSng';
 import { loadGTUltraModule, type GTUltraModule } from '@/engine/gtultra/gtUltraModule';
 
 /** One voice's registers at one frame. */
@@ -346,8 +346,10 @@ export async function parseSIDFile(buffer: ArrayBuffer, filename: string): Promi
 
     if (setup.loadAddr > 0 && setup.initAddr > 0) {
       try {
-        // Gate-segmented notes, one instrument per distinct sound, rows fitted to the note starts (C decoder).
-        const dec = sidDecodeNotesWith(await loadGTUltraModule(), buf);
+        // Known driver: the composer's notes read from its song data. Otherwise gate-segmented
+        // notes from the register trace, one instrument per distinct sound (C decoders).
+        const gt = await loadGTUltraModule();
+        const dec = sidHubbardDecodeWith(gt, buf) ?? sidDecodeNotesWith(gt, buf);
 
         if (dec) {
           bpm = Math.round(frameRate * 5 / 2);

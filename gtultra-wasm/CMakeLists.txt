@@ -62,7 +62,7 @@ set(BRIDGE_SOURCES
     src/GTUltraBridge.cpp
     src/bme_end.c
     src/bme_io_stub.c
-    src/sidtosng.c
+    src/sidtosng.c src/sid_hubbard.c
 )
 
 add_executable(GTUltra

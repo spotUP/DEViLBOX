@@ -140,6 +140,17 @@ export function sidDecodeNotesWith(m: GTUltraModule, sid: Uint8Array): SidDecode
   return readDecode(callBuffer(m, sid, (p, lp) => f(p, sid.length, lp)));
 }
 
+/**
+ * Exact notes of a Rob Hubbard driver tune, read from its song data in C
+ * (sid_hubbard.c): track/pattern bytes, 8-byte instrument records, the
+ * driver's speed and release rules. Null when the tune is not that driver or
+ * the subsong is a sound effect; the caller then uses the register trace.
+ */
+export function sidHubbardDecodeWith(m: GTUltraModule, sid: Uint8Array, subsong = 0, frames = 0): SidDecode | null {
+  const f = m.cwrap('sid_hubbard_decode', 'number', ['number', 'number', 'number', 'number', 'number']);
+  return readDecode(callBuffer(m, sid, (p, lp) => f(p, sid.length, subsong, frames, lp)));
+}
+
 /** sidDecodeNotesWith for a register trace (synthetic traces in tests). */
 export function traceDecodeNotesWith(m: GTUltraModule, trace: SidTrace): SidDecode | null {
   const { buf, nv, nf } = packTrace(trace);
