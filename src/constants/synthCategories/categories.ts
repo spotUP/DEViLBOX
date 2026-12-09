@@ -44,6 +44,7 @@ export const SYNTH_CATEGORIES: SynthCategory[] = [
       SYNTH_INFO.DECtalk,
       SYNTH_INFO.PinkTrombone,
       SYNTH_INFO.Sam,
+      SYNTH_INFO.Narrator,
       SYNTH_INFO.V2Speech,
       SYNTH_INFO.MAMETMS5220,
       SYNTH_INFO.MAMEVotrax,
