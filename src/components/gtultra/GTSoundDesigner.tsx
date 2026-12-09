@@ -1,56 +1,98 @@
 /**
- * GTSoundDesigner — Noob-friendly visual SID instrument editor.
+ * GTSoundDesigner - visual SID instrument editor (default GoatTracker instrument view).
  *
- * Alternative to the hex-based Tables tab. Provides drag-to-draw canvases,
- * waveform step timelines, preset cards, and arpeggio grids — all reading
- * and writing the same underlying GT store table data.
+ * Reads and writes through a SidDesignerAdapter, so table programs land in free rows
+ * that no other instrument uses, and blank instruments get rows automatically.
+ * Raw bytes stay hidden unless "Show bytes" is on.
  */
 
-import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { resolveColor } from '@components/ui/controlColor';
+import { Button } from '@components/ui/Button';
+import { Knob } from '@components/controls/Knob';
+import { Toggle } from '@components/controls/Toggle';
+import { CustomSelect } from '@components/common/CustomSelect';
 import { useGTUltraStore } from '@/stores/useGTUltraStore';
-import { useInstrumentColors } from '@/hooks/useInstrumentColors';
+import { createGoatTrackerAdapter } from '@/lib/gtultra/gtDesignerAdapter';
+import type { SidDesignerAdapter, SidTableKind } from '@/lib/sid/SidDesignerAdapter';
 import {
-  SID_PRESETS,
   getPresetCategories,
   getPresetsByCategory,
-  applyPresetToInstrument,
+  presetTablePrograms,
   type GTSIDPreset,
 } from '@/constants/gtultraPresets';
+import { ATTACK_MS, DECAY_MS, WAVEFORMS, getCommandInfo, noteToString } from '@/lib/gtultra/GTVisualMapping';
 import {
-  ATTACK_MS, DECAY_MS, WAVEFORMS,
-  encodeAD, encodeSR,
-} from '@/lib/gtultra/GTVisualMapping';
-import {
-  decodeWaveSequence, encodeWaveSequence, waveformName, waveCommandLabel,
+  decodeWaveProgram, encodeWaveSequence,
   decodePulseSequence, encodePulseSequence,
   decodeFilterSequence, encodeFilterSequence,
-  type WaveStep, type FilterStep,
+  type WaveStep, type PulseStep, type FilterStep,
 } from '@/lib/gtultra/GTTableCodec';
 
-// ── Constants ──────────────────────────────────────────────────────────────
-
-const TABLE_COLORS = {
-  wave: '#60e060',
-  pulse: '#ff8866',
-  filter: '#ffcc00',
-  speed: '#6699ff',
-};
-
 const CATEGORY_LABELS: Record<string, string> = {
-  bass: 'Bass', lead: 'Lead', pad: 'Pad', arp: 'Arp',
-  drum: 'Drum', fx: 'FX', classic: 'Classic', template: 'Template',
+  bass: 'Bass', lead: 'Lead', pad: 'Pad', arp: 'Arpeggio',
+  drum: 'Drum', fx: 'Effects', classic: 'Classic', template: 'Template',
 };
 
-const ARP_CHORDS: { label: string; semitones: number[] }[] = [
+const CHORDS: { label: string; semitones: number[] }[] = [
   { label: 'Major', semitones: [0, 4, 7] },
   { label: 'Minor', semitones: [0, 3, 7] },
-  { label: 'Oct', semitones: [0, 12] },
+  { label: 'Octave', semitones: [0, 12] },
   { label: 'Power', semitones: [0, 7] },
-  { label: 'Dim', semitones: [0, 3, 6] },
-  { label: '7th', semitones: [0, 4, 7, 10] },
-  { label: 'Sus4', semitones: [0, 5, 7] },
+  { label: 'Diminished', semitones: [0, 3, 6] },
+  { label: 'Seventh', semitones: [0, 4, 7, 10] },
+  { label: 'Suspended Fourth', semitones: [0, 5, 7] },
 ];
+
+const FILTER_MODES = [
+  { value: 0x10, label: 'Low Pass' },
+  { value: 0x20, label: 'Band Pass' },
+  { value: 0x40, label: 'High Pass' },
+  { value: 0x50, label: 'Notch' },
+];
+
+const AUDITION_NOTE = 37; // C-3 in GoatTracker note numbering
+
+/** Full waveform name from SID waveform bits, e.g. "Triangle + Pulse". */
+function waveformLabel(bits: number): string {
+  const names = WAVEFORMS.filter(w => bits & w.bit).map(w => w.name);
+  return names.length ? names.join(' + ') : 'Silent';
+}
+
+const WAVE_OPTIONS = [0x00, 0x10, 0x20, 0x40, 0x80, 0x30, 0x50, 0x60, 0x70]
+  .map(b => ({ value: String(b), label: waveformLabel(b) }));
+
+/** Wave right byte: 0x80 = no change, 0x00-0x5F up, 0x60-0x7F down, above 0x80 fixed note. */
+function noteLabel(r: number): string {
+  if (r === 0x80) return 'No note change';
+  if (r > 0x80) return `Fixed note ${noteToString(r - 0x80 + 1)}`;
+  const semis = r < 0x60 ? r : r - 0x80;
+  return `${semis >= 0 ? '+' : ''}${semis} semitones`;
+}
+
+function noteOptions(current: number) {
+  const vals = [0x80];
+  for (let s = -12; s <= 24; s++) vals.push(s < 0 ? s + 0x80 : s);
+  if (!vals.includes(current)) vals.push(current);
+  return vals.map(v => ({ value: String(v), label: noteLabel(v) }));
+}
+
+/** Expand runs of equal drawn values into set + hold rows (one table row = one frame). */
+function runs(values: number[]): Array<{ v: number; frames: number }> {
+  const out: Array<{ v: number; frames: number }> = [];
+  for (const v of values) {
+    const last = out[out.length - 1];
+    if (last && last.v === v) last.frames++;
+    else out.push({ v, frames: 1 });
+  }
+  return out;
+}
+
+function holdRows(frames: number): Array<{ time: number }> {
+  const out: Array<{ time: number }> = [];
+  for (let f = frames - 1; f > 0; f -= 0x7F) out.push({ time: Math.min(f, 0x7F) });
+  return out;
+}
 
 // ── Draw Canvas — shared drag-to-draw pattern ──────────────────────────────
 
@@ -94,8 +136,10 @@ const DrawCanvas: React.FC<DrawCanvasProps> = ({ values, color, label, onDraw })
     for (let i = 0; i < DRAW_STEPS; i++) {
       const v = vals[i] ?? 0;
       const barH = v * h;
-      ctx.fillStyle = color + '80';
+      ctx.globalAlpha = 0.5;
+      ctx.fillStyle = color;
       ctx.fillRect(i * barW + 1 * dpr, h - barH, barW - 2 * dpr, barH);
+      ctx.globalAlpha = 1;
     }
 
     // Line
@@ -105,7 +149,7 @@ const DrawCanvas: React.FC<DrawCanvasProps> = ({ values, color, label, onDraw })
     for (let i = 0; i < DRAW_STEPS; i++) {
       const x = (i + 0.5) * barW;
       const y = h - (vals[i] ?? 0) * h;
-      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
     ctx.stroke();
 
@@ -155,7 +199,7 @@ const DrawCanvas: React.FC<DrawCanvasProps> = ({ values, color, label, onDraw })
       ref={canvasRef}
       width={Math.round(280 * dpr)}
       height={Math.round(DRAW_H * dpr)}
-      style={{ width: '100%', height: DRAW_H, borderRadius: 4, background: resolveColor('var(--color-bg)'), border: '1px solid #1a1a1a', cursor: 'crosshair' }}
+      style={{ width: '100%', height: DRAW_H, borderRadius: 4, background: resolveColor('var(--color-bg)'), border: `1px solid ${resolveColor('var(--color-border)')}`, cursor: 'crosshair' }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
@@ -163,673 +207,440 @@ const DrawCanvas: React.FC<DrawCanvasProps> = ({ values, color, label, onDraw })
   );
 };
 
-// ── Pulse Draw Canvas wrapper ───────────────────────────────────────────────
+// ── Pulse / filter curve conversion ────────────────────────────────────────
 
-function pulseStepsToValues(steps: { type: string; value: number; speed: number }[]): number[] {
-  // Simple: expand to 32 values (0-1 normalized from 0-4095)
-  const vals = new Array(DRAW_STEPS).fill(0.5);
-  if (steps.length === 0) return vals;
-  let pw = 2048; // default
-  let idx = 0;
+function pulseStepsToValues(steps: PulseStep[]): number[] {
+  const vals: number[] = [];
+  let pw = 2048;
   for (const step of steps) {
-    if (step.type === 'set') {
-      pw = step.value;
-      if (idx < DRAW_STEPS) vals[idx] = pw / 4095;
-      idx++;
-    } else {
-      // Modulation: fill frames
-      for (let f = 0; f < step.value && idx < DRAW_STEPS; f++) {
-        const speed = step.speed < 0x80 ? step.speed : step.speed - 256;
-        pw = Math.max(0, Math.min(4095, pw + speed));
-        vals[idx] = pw / 4095;
-        idx++;
-      }
+    if (vals.length >= DRAW_STEPS) break;
+    if (step.type === 'set') { pw = step.value; vals.push(pw / 4095); continue; }
+    const speed = step.speed < 0x80 ? step.speed : step.speed - 256;
+    for (let f = 0; f < step.value && vals.length < DRAW_STEPS; f++) {
+      pw = Math.max(0, Math.min(4095, pw + speed));
+      vals.push(pw / 4095);
     }
   }
-  // Fill remaining with last value
-  for (; idx < DRAW_STEPS; idx++) vals[idx] = pw / 4095;
+  while (vals.length < DRAW_STEPS) vals.push(pw / 4095);
   return vals;
 }
 
-function valuesToPulseSteps(values: number[]): { type: 'set'; value: number; speed: number }[] {
-  // Convert drawn values to simple absolute-set steps
-  return values.filter((_, i) => i === 0 || Math.abs(values[i] - values[i - 1]) > 0.01)
-    .map(v => ({ type: 'set' as const, value: Math.round(v * 4095), speed: 0 }));
+function valuesToPulseSteps(values: number[]): PulseStep[] {
+  const steps: PulseStep[] = [];
+  for (const run of runs(values.map(v => Math.round(v * 4095)))) {
+    steps.push({ type: 'set', value: run.v, speed: 0 });
+    for (const h of holdRows(run.frames)) steps.push({ type: 'mod', value: h.time, speed: 0 });
+  }
+  return steps;
 }
 
-const PulseDrawCanvas: React.FC<{
-  pulseSteps: { type: string; value: number; speed: number }[];
-  color: string;
-  onDraw: (values: number[]) => void;
-}> = ({ pulseSteps, color, onDraw }) => {
-  const values = useMemo(() => pulseStepsToValues(pulseSteps), [pulseSteps]);
-  return <DrawCanvas values={values} color={color} label="Pulse Width" onDraw={onDraw} />;
-};
+interface FilterProgram { mode: number; resonance: number; voices: number; cutoff: number[] }
 
-// ── Filter Draw Canvas wrapper ──────────────────────────────────────────────
-
-function filterStepsToValues(steps: FilterStep[]): number[] {
-  const vals = new Array(DRAW_STEPS).fill(0.5);
-  if (steps.length === 0) return vals;
-  let cutoff = 128;
-  let idx = 0;
+/** Filter table: 0x80-0xF0 = mode (bits 4-6) + right resonance/voice mask, 0x00 = set cutoff, 0x01-0x7F = modulate. */
+function decodeFilterProgram(steps: FilterStep[]): FilterProgram {
+  const prog: FilterProgram = { mode: 0x10, resonance: 8, voices: 0x01, cutoff: [] };
+  let cut = 128;
   for (const step of steps) {
-    if (step.type === 'set') {
-      cutoff = step.param;
-      if (idx < DRAW_STEPS) vals[idx] = cutoff / 255;
-      idx++;
+    if (prog.cutoff.length >= DRAW_STEPS) break;
+    if (step.type === 'set' && step.value >= 0x80) {
+      prog.mode = step.value & 0x70;
+      prog.resonance = step.param >> 4;
+      prog.voices = step.param & 0x0F;
+    } else if (step.type === 'set') {
+      cut = step.param;
+      prog.cutoff.push(cut / 255);
     } else {
-      for (let f = 0; f < step.value && idx < DRAW_STEPS; f++) {
-        const speed = step.param < 0x80 ? step.param : step.param - 256;
-        cutoff = Math.max(0, Math.min(255, cutoff + speed));
-        vals[idx] = cutoff / 255;
-        idx++;
+      const speed = step.param < 0x80 ? step.param : step.param - 256;
+      for (let f = 0; f < step.value && prog.cutoff.length < DRAW_STEPS; f++) {
+        cut = Math.max(0, Math.min(255, cut + speed));
+        prog.cutoff.push(cut / 255);
       }
     }
   }
-  for (; idx < DRAW_STEPS; idx++) vals[idx] = cutoff / 255;
-  return vals;
+  while (prog.cutoff.length < DRAW_STEPS) prog.cutoff.push(cut / 255);
+  return prog;
 }
 
-function valuesToFilterSteps(values: number[]): FilterStep[] {
-  return values.filter((_, i) => i === 0 || Math.abs(values[i] - values[i - 1]) > 0.01)
-    .map(v => ({ type: 'set' as const, value: 0x90, param: Math.round(v * 255) }));
+function encodeFilterProgram(prog: FilterProgram): FilterStep[] {
+  const steps: FilterStep[] = [
+    { type: 'set', value: 0x80 | (prog.mode & 0x70), param: ((prog.resonance & 0x0F) << 4) | (prog.voices & 0x0F) },
+  ];
+  for (const run of runs(prog.cutoff.map(v => Math.round(v * 255)))) {
+    steps.push({ type: 'set', value: 0x00, param: run.v });
+    for (const h of holdRows(run.frames)) steps.push({ type: 'mod', value: h.time, param: 0 });
+  }
+  return steps;
 }
 
-const FilterDrawCanvas: React.FC<{
-  filterSteps: FilterStep[];
-  color: string;
-  onDraw: (values: number[]) => void;
-}> = ({ filterSteps, color, onDraw }) => {
-  const values = useMemo(() => filterStepsToValues(filterSteps), [filterSteps]);
-  return <DrawCanvas values={values} color={color} label="Filter Cutoff" onDraw={onDraw} />;
-};
+function sweep(from: number, to: number): number[] {
+  return Array.from({ length: DRAW_STEPS }, (_, i) => from + (to - from) * (i / (DRAW_STEPS - 1)));
+}
+function wobble(center: number, depth: number): number[] {
+  return Array.from({ length: DRAW_STEPS }, (_, i) => center + depth * Math.sin((i / DRAW_STEPS) * Math.PI * 4));
+}
 
-// ── Arpeggio Step Grid ──────────────────────────────────────────────────────
+// ── Byte view (only with "Show bytes") ─────────────────────────────────────
 
-const ARP_GRID_ROWS = 24; // 2 octaves
-const ARP_GRID_COLS = 8;  // 8 steps
+const hex2 = (n: number) => n.toString(16).toUpperCase().padStart(2, '0');
 
-const ArpGrid: React.FC<{ color: string }> = ({ color }) => {
-  const [steps, setSteps] = useState<boolean[][]>(
-    () => Array.from({ length: ARP_GRID_COLS }, () => new Array(ARP_GRID_ROWS).fill(false))
-  );
-
-  const toggleCell = useCallback((col: number, row: number) => {
-    setSteps(prev => {
-      const next = prev.map(c => [...c]);
-      // Clear column first (one note per step)
-      next[col] = new Array(ARP_GRID_ROWS).fill(false);
-      next[col][row] = !prev[col][row];
-      return next;
-    });
-  }, []);
-
-  const cellSize = 14;
-  const noteNames = ['C', '', 'D', '', 'E', 'F', '', 'G', '', 'A', '', 'B'];
-
+const ByteCell: React.FC<{ value: number; onCommit: (v: number) => void }> = ({ value, onCommit }) => {
+  // Parent keys this cell by value, so an outside change remounts it with fresh text.
+  const [text, setText] = useState(hex2(value));
+  const commit = () => {
+    const v = parseInt(text, 16);
+    if (Number.isFinite(v) && v >= 0 && v <= 0xFF && v !== value) onCommit(v);
+    else setText(hex2(value));
+  };
   return (
-    <div style={{ overflowX: 'auto' }}>
-      <div style={{ display: 'grid', gridTemplateColumns: `20px repeat(${ARP_GRID_COLS}, ${cellSize}px)`, gap: 1, fontSize: 10 }}>
-        {/* Header */}
-        <div />
-        {Array.from({ length: ARP_GRID_COLS }, (_, c) => (
-          <div key={c} style={{ textAlign: 'center', color: resolveColor('var(--color-text-muted)'), fontSize: 10 }}>{c + 1}</div>
-        ))}
-        {/* Grid rows (top = highest note) */}
-        {Array.from({ length: ARP_GRID_ROWS }, (_, rowIdx) => {
-          const semitone = ARP_GRID_ROWS - 1 - rowIdx;
-          const noteName = noteNames[semitone % 12];
-          const isBlackKey = !noteName;
-          return (
-            <React.Fragment key={rowIdx}>
-              <div style={{ color: resolveColor('var(--color-text-muted)'), textAlign: 'right', paddingRight: 2, fontSize: 10, lineHeight: `${cellSize}px` }}>
-                {noteName || '·'}{semitone % 12 === 0 ? Math.floor(semitone / 12) : ''}
-              </div>
-              {Array.from({ length: ARP_GRID_COLS }, (_, col) => (
-                <div
-                  key={col}
-                  onClick={() => toggleCell(col, semitone)}
-                  style={{
-                    width: cellSize, height: cellSize,
-                    background: steps[col][semitone] ? color : (isBlackKey ? resolveColor('var(--color-bg)') : resolveColor('var(--color-bg)')),
-                    border: `1px solid ${steps[col][semitone] ? color : resolveColor('var(--color-bg-tertiary)')}`,
-                    borderRadius: 1,
-                    cursor: 'pointer',
-                  }}
-                />
-              ))}
-            </React.Fragment>
-          );
-        })}
-      </div>
+    <input
+      className="w-7 bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-[10px] text-center focus:ring-1 focus:ring-accent-primary"
+      value={text}
+      maxLength={2}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => { if (e.key === 'Enter') commit(); }}
+    />
+  );
+};
+
+const TableBytes: React.FC<{ adapter: SidDesignerAdapter; kind: SidTableKind; ptr: number }> = ({ adapter, kind, ptr }) => {
+  const t = useGTUltraStore((s) => s.tableData[kind]);
+  if (!t || ptr <= 0) return <div className="text-[10px] font-mono text-text-muted">{kind}: no rows</div>;
+  const rows: number[] = [];
+  for (let r = ptr - 1; r < 255 && rows.length < 64; r++) { rows.push(r); if (t.left[r] === 0xFF) break; }
+  return (
+    <div className="flex flex-col gap-0.5">
+      <div className="text-[10px] font-mono text-text-secondary">{kind} table, pointer {hex2(ptr)}</div>
+      {rows.map(r => (
+        <div key={r} className="flex items-center gap-1">
+          <span className="w-6 text-[10px] font-mono text-text-muted">{hex2(r + 1)}</span>
+          <ByteCell key={`l${t.left[r]}`} value={t.left[r]} onCommit={(v) => adapter.writeTableByte(kind, 'left', r, v)} />
+          <ByteCell key={`r${t.right[r]}`} value={t.right[r]} onCommit={(v) => adapter.writeTableByte(kind, 'right', r, v)} />
+        </div>
+      ))}
     </div>
   );
 };
 
-// ── Component ──────────────────────────────────────────────────────────────
+// ── Section frame ───────────────────────────────────────────────────────────
 
-export const GTSoundDesigner: React.FC = () => {
-  const { accent: accentColor, panelBg } = useInstrumentColors('#44ff88', { dim: '#1a3328' });
+const Section: React.FC<{ title: string; children: React.ReactNode; actions?: React.ReactNode }> = ({ title, children, actions }) => (
+  <div className="flex flex-col gap-2 p-2 bg-dark-bgSecondary border border-dark-border rounded">
+    <div className="flex items-center justify-between gap-2">
+      <span className="text-[10px] font-mono text-text-secondary uppercase">{title}</span>
+      {actions && <div className="flex flex-wrap gap-1">{actions}</div>}
+    </div>
+    {children}
+  </div>
+);
 
-  // GT store state
+// ── Main component ─────────────────────────────────────────────────────────
+
+export interface GTSoundDesignerProps {
+  /** Engine-specific raw instrument byte editor shown under "Show bytes". */
+  bytesPanel?: React.ReactNode;
+}
+
+export const GTSoundDesigner: React.FC<GTSoundDesignerProps> = ({ bytesPanel }) => {
+  // One adapter per mount; it reads the store on every call, so callbacks never go stale.
+  const [adapter] = useState(createGoatTrackerAdapter);
+
   const currentInstrument = useGTUltraStore((s) => s.currentInstrument);
-  const instrumentData = useGTUltraStore((s) => s.instrumentData);
+  const inst = useGTUltraStore((s) => s.instrumentData[s.currentInstrument]);
   const tableData = useGTUltraStore((s) => s.tableData);
-  const engine = useGTUltraStore((s) => s.engine);
-  const inst = instrumentData[currentInstrument];
+  const showBytes = useGTUltraStore((s) => s.designerShowBytes);
+  const setShowBytes = useGTUltraStore((s) => s.setDesignerShowBytes);
 
-  // Local UI state
-  const [activeCategory, setActiveCategory] = useState<string>('all');
-  const [isAuditioning, setIsAuditioning] = useState(false);
+  const [category, setCategory] = useState<string>(getPresetCategories()[0] ?? 'bass');
+  const [playing, setPlaying] = useState(false);
+  const playingRef = useRef(false);
+  useEffect(() => () => { if (playingRef.current) adapter.noteOff(); }, [adapter]);
 
-  // Derived instrument values
-  const attack = (inst?.ad ?? 0) >> 4;
-  const decay = (inst?.ad ?? 0) & 0xF;
-  const sustain = (inst?.sr ?? 0) >> 4;
-  const release = (inst?.sr ?? 0) & 0xF;
-  const waveform = (inst?.firstwave ?? 0) & 0xFE;
-  const gate = !!((inst?.firstwave ?? 0) & 0x01);
-  const gateTimerValue = (inst?.gatetimer ?? 0) & 0x3F;
-  const hardRestart = !((inst?.gatetimer ?? 0) & 0x40);
-  const vibdelay = inst?.vibdelay ?? 0;
+  const ad = inst?.ad ?? 0;
+  const sr = inst?.sr ?? 0;
+  const firstwave = inst?.firstwave ?? 0;
+  const gatetimer = inst?.gatetimer ?? 0;
+  const wavePtr = inst?.wavePtr ?? 0;
+  const pulsePtr = inst?.pulsePtr ?? 0;
+  const filterPtr = inst?.filterPtr ?? 0;
 
-  // Decoded table sequences
-  const waveSteps = useMemo(() => {
-    if (!tableData?.wave || !inst?.wavePtr) return [];
-    return decodeWaveSequence(tableData.wave.left, tableData.wave.right, inst.wavePtr);
-  }, [tableData?.wave, inst?.wavePtr]);
+  // Fresh-state writers: read the instrument at call time, never from render closures.
+  const writeNibble = useCallback((field: 'ad' | 'sr', high: boolean, v: number) => {
+    const cur = adapter.readInstrument();
+    if (!cur) return;
+    const old = cur[field];
+    const next = high ? ((v & 0x0F) << 4) | (old & 0x0F) : (old & 0xF0) | (v & 0x0F);
+    adapter.writeInstrument({ [field]: next });
+  }, [adapter]);
 
-  const pulseSteps = useMemo(() => {
-    if (!tableData?.pulse || !inst?.pulsePtr) return [];
-    return decodePulseSequence(tableData.pulse.left, tableData.pulse.right, inst.pulsePtr);
-  }, [tableData?.pulse, inst?.pulsePtr]);
+  const writeWaveBit = useCallback((bit: number, on: boolean) => {
+    const cur = adapter.readInstrument();
+    if (!cur) return;
+    adapter.writeInstrument({ firstwave: on ? cur.firstwave | bit : cur.firstwave & ~bit & 0xFF });
+  }, [adapter]);
 
-  const filterSteps = useMemo(() => {
-    if (!tableData?.filter || !inst?.filterPtr) return [];
-    return decodeFilterSequence(tableData.filter.left, tableData.filter.right, inst.filterPtr);
-  }, [tableData?.filter, inst?.filterPtr]);
+  const writeGateTimer = useCallback((mask: number, value: number) => {
+    const cur = adapter.readInstrument();
+    if (!cur) return;
+    adapter.writeInstrument({ gatetimer: (cur.gatetimer & ~mask & 0xFF) | (value & mask) });
+  }, [adapter]);
 
-  // ── ADSR Callbacks ──
+  // ── Wave program ──
+  const waveProg = useMemo(() => {
+    const t = tableData.wave;
+    if (!t || !wavePtr) return { steps: [] as WaveStep[], loopStep: null as number | null };
+    return decodeWaveProgram(t.left, t.right, wavePtr);
+  }, [tableData.wave, wavePtr]);
 
-  const setADSR = useCallback((a: number, d: number, s: number, r: number) => {
-    if (!engine) return;
-    engine.setInstrumentAD(currentInstrument, encodeAD(a, d));
-    engine.setInstrumentSR(currentInstrument, encodeSR(s, r));
-    useGTUltraStore.getState().refreshAllInstruments();
-  }, [engine, currentInstrument]);
+  const writeWave = useCallback((steps: WaveStep[], loopStep: number | null) => {
+    if (steps.length === 0) { adapter.setTablePointer('wave', 0); return; }
+    const loop = loopStep !== null && loopStep < steps.length ? loopStep : null;
+    const rows = encodeWaveSequence(steps, loop, 0).left.length;
+    adapter.writeProgram('wave', rows, (ptr) => encodeWaveSequence(steps, loop, ptr));
+  }, [adapter]);
 
-  // ── Waveform Toggle ──
+  const editStep = (i: number, patch: Partial<WaveStep>) => {
+    const steps = waveProg.steps.map((s, n) => (n === i ? { ...s, ...patch } : s));
+    writeWave(steps, waveProg.loopStep);
+  };
 
-  const toggleWaveBit = useCallback((bit: number) => {
-    if (!engine) return;
-    const newWave = ((inst?.firstwave ?? 0) ^ bit);
-    engine.setInstrumentFirstwave(currentInstrument, newWave);
-    useGTUltraStore.getState().refreshAllInstruments();
-  }, [engine, currentInstrument, inst?.firstwave]);
+  const addStep = () => {
+    const last = waveProg.steps[waveProg.steps.length - 1];
+    const step: WaveStep = { waveform: (last?.waveform || firstwave & 0xF0) || 0x40, gate: true, sync: false, ring: false, delay: 0, noteOffset: 0x80 };
+    writeWave([...waveProg.steps, step], waveProg.loopStep);
+  };
 
-  // ── Preset Application ──
+  const applyChord = (semitones: number[]) => {
+    const wave = (firstwave & 0xF0) || 0x40;
+    const steps: WaveStep[] = semitones.map(s => ({ waveform: wave, gate: true, sync: false, ring: false, delay: 0, noteOffset: s }));
+    writeWave(steps, 0);
+  };
 
-  const applyPreset = useCallback((preset: GTSIDPreset) => {
-    if (!engine) return;
-    applyPresetToInstrument(preset, currentInstrument, engine, tableData);
-    useGTUltraStore.getState().refreshAllInstruments();
-    useGTUltraStore.getState().refreshAllTables();
-  }, [engine, currentInstrument, tableData]);
+  // ── Pulse program ──
+  const pulseValues = useMemo(() => {
+    const t = tableData.pulse;
+    if (!t || !pulsePtr) return new Array(DRAW_STEPS).fill(0.5);
+    return pulseStepsToValues(decodePulseSequence(t.left, t.right, pulsePtr));
+  }, [tableData.pulse, pulsePtr]);
 
-  // ── Audition ──
+  const writePulse = useCallback((values: number[]) => {
+    const enc = encodePulseSequence(valuesToPulseSteps(values.map(v => Math.max(0, Math.min(1, v)))));
+    adapter.writeProgram('pulse', enc.left.length, () => enc);
+  }, [adapter]);
 
-  const toggleAudition = useCallback(() => {
-    if (!engine) return;
-    if (isAuditioning) {
-      engine.jamNoteOff(0);
-      setIsAuditioning(false);
-    } else {
-      engine.jamNoteOn(0, 37, currentInstrument); // C-3
-      setIsAuditioning(true);
+  // ── Filter program ──
+  const filterProg = useMemo(() => {
+    const t = tableData.filter;
+    const steps = t && filterPtr ? decodeFilterSequence(t.left, t.right, filterPtr) : [];
+    return decodeFilterProgram(steps);
+  }, [tableData.filter, filterPtr]);
+  const writeFilter = useCallback((patch: Partial<FilterProgram>) => {
+    // Read the current program at call time so rapid knob moves never merge stale state.
+    const ptr = adapter.readInstrument()?.ptr.filter ?? 0;
+    const t = adapter.readTable('filter');
+    const prog = { ...decodeFilterProgram(ptr ? decodeFilterSequence(t.left, t.right, ptr) : []), ...patch };
+    prog.cutoff = prog.cutoff.map(v => Math.max(0, Math.min(1, v)));
+    const enc = encodeFilterSequence(encodeFilterProgram(prog));
+    adapter.writeProgram('filter', enc.left.length, () => enc);
+  }, [adapter]);
+
+  // ── Presets ──
+  const applyPreset = (preset: GTSIDPreset) => {
+    adapter.writeInstrument({ ad: preset.ad, sr: preset.sr, firstwave: preset.waveform });
+    for (const prog of presetTablePrograms(preset)) {
+      adapter.writeProgram(prog.kind, prog.left.length, () => prog);
     }
-  }, [engine, isAuditioning, currentInstrument]);
+  };
 
-  // ── Wave Step Editing ──
+  const togglePlay = () => {
+    if (playingRef.current) adapter.noteOff();
+    else adapter.noteOn(AUDITION_NOTE);
+    playingRef.current = !playingRef.current;
+    setPlaying(playingRef.current);
+  };
 
-  const writeWaveSteps = useCallback((steps: WaveStep[]) => {
-    if (!engine || !inst?.wavePtr) return;
-    const { left, right } = encodeWaveSequence(steps);
-    const ptr = inst.wavePtr - 1; // Convert 1-based to 0-based
-    for (let i = 0; i < left.length; i++) {
-      engine.setTableEntry(0, 0, ptr + i, left[i]);
-      engine.setTableEntry(0, 1, ptr + i, right[i]);
-    }
-    useGTUltraStore.getState().refreshAllTables();
-  }, [engine, inst?.wavePtr]);
+  if (!inst) {
+    return <div className="p-2 text-[10px] font-mono text-text-muted">No instrument selected.</div>;
+  }
 
-  const addWaveStep = useCallback(() => {
-    const newSteps = [...waveSteps, {
-      waveform: 0x40, gate: true, sync: false, ring: false,
-      delay: 0, noteOffset: 0x80,
-    }];
-    writeWaveSteps(newSteps);
-  }, [waveSteps, writeWaveSteps]);
-
-  const removeWaveStep = useCallback((idx: number) => {
-    const newSteps = waveSteps.filter((_, i) => i !== idx);
-    writeWaveSteps(newSteps);
-  }, [waveSteps, writeWaveSteps]);
-
-  // ── Settings Callbacks ──
-
-  const setGateTimer = useCallback((v: number) => {
-    if (!engine) return;
-    const current = inst?.gatetimer ?? 0;
-    engine.setInstrumentGatetimer?.(currentInstrument, (current & 0xC0) | (v & 0x3F));
-    useGTUltraStore.getState().refreshAllInstruments();
-  }, [engine, currentInstrument, inst?.gatetimer]);
-
-  const setVibDelay = useCallback((v: number) => {
-    if (!engine) return;
-    engine.setInstrumentVibdelay?.(currentInstrument, v);
-    useGTUltraStore.getState().refreshAllInstruments();
-  }, [engine, currentInstrument]);
-
-  // ── Helpers ──
-
-  const SectionLabel = ({ label, color }: { label: string; color?: string }) => (
-    <div className="text-sm font-bold uppercase tracking-widest mb-1.5"
-      style={{ color: color ?? accentColor, opacity: 0.7 }}>{label}</div>
-  );
-
-  // Filter presets
-  const filteredPresets = activeCategory === 'all'
-    ? SID_PRESETS
-    : getPresetsByCategory(activeCategory as GTSIDPreset['category']);
-
-  // ADSR envelope SVG path
-  const envPath = useMemo(() => {
-    const ams = ATTACK_MS[attack], dms = DECAY_MS[decay], rms = DECAY_MS[release];
-    const sLevel = sustain / 15;
-    const totalMs = ams + dms + Math.max(rms, 200);
-    if (totalMs === 0) return '';
-    const w = 200, h = 60, scale = w / totalMs;
-    const x1 = ams * scale, x2 = x1 + dms * scale, x3 = x2 + 200 * scale, x4 = x3 + rms * scale;
-    return `M0,${h} L${x1.toFixed(1)},2 L${x2.toFixed(1)},${(h * (1 - sLevel)).toFixed(1)} L${x3.toFixed(1)},${(h * (1 - sLevel)).toFixed(1)} L${x4.toFixed(1)},${h}`;
-  }, [attack, decay, sustain, release]);
-
-  // ════════════════════════════════════════════════════════════════════════
-  //  RENDER
-  // ════════════════════════════════════════════════════════════════════════
+  const accent = resolveColor('var(--color-accent)');
+  const highlight = resolveColor('var(--color-accent-highlight)');
+  const env = [
+    [0, 40], [8 + ad / 16 * 2, 2], [16 + ad / 16 * 2 + (ad & 15) * 2, 40 - (sr >> 4) * 2.5],
+    [100 - (sr & 15) * 2, 40 - (sr >> 4) * 2.5], [100, 40],
+  ].map(p => p.join(',')).join(' ');
 
   return (
-    <div className="flex flex-col gap-3 p-3 overflow-y-auto synth-controls-flow" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
-
-      {/* ── Preset Bar ── */}
-      <div className={`rounded-lg border p-2 ${panelBg}`}>
-        <div className="flex items-center gap-2 mb-2">
-          <SectionLabel label="Presets" />
-          <button
-            onClick={toggleAudition}
-            className="px-3 py-1 text-sm font-bold rounded ml-auto"
-            style={{
-              background: isAuditioning ? resolveColor('var(--color-error)') : accentColor,
-              color: resolveColor('var(--color-bg)'),
-            }}
-          >
-            {isAuditioning ? 'STOP' : '▶ PLAY'}
-          </button>
-        </div>
-
-        {/* Category filter */}
-        <div className="flex gap-1 mb-2 flex-wrap">
-          <button
-            className="px-2 py-0.5 text-xs font-mono rounded"
-            style={{
-              background: activeCategory === 'all' ? accentColor : 'transparent',
-              color: activeCategory === 'all' ? resolveColor('var(--color-bg)') : resolveColor('var(--color-text-muted)'),
-              border: `1px solid ${activeCategory === 'all' ? accentColor : resolveColor('var(--color-border-light)')}`,
-            }}
-            onClick={() => setActiveCategory('all')}
-          >All</button>
-          {getPresetCategories().map(cat => (
-            <button
-              key={cat}
-              className="px-2 py-0.5 text-xs font-mono rounded"
-              style={{
-                background: activeCategory === cat ? accentColor : 'transparent',
-                color: activeCategory === cat ? resolveColor('var(--color-bg)') : resolveColor('var(--color-text-muted)'),
-                border: `1px solid ${activeCategory === cat ? accentColor : resolveColor('var(--color-border-light)')}`,
-              }}
-              onClick={() => setActiveCategory(cat)}
-            >{CATEGORY_LABELS[cat] || cat}</button>
-          ))}
-        </div>
-
-        {/* Preset cards */}
-        <div className="flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: 'thin' }}>
-          {filteredPresets.map((preset, i) => (
-            <button
-              key={i}
-              onClick={() => applyPreset(preset)}
-              className="flex-shrink-0 px-3 py-2 rounded text-left"
-              style={{
-                background: resolveColor('var(--color-bg)'),
-                border: '1px solid var(--color-border)',
-                minWidth: 120,
-              }}
-            >
-              <div className="text-sm font-bold" style={{ color: accentColor }}>{preset.name}</div>
-              <div className="text-xs text-text-secondary mt-0.5">{preset.description}</div>
-            </button>
-          ))}
+    <div className="flex flex-col gap-2 p-2 text-[10px] font-mono text-text-primary">
+      <div className="flex items-center gap-2">
+        <span className="text-text-secondary">Instrument {currentInstrument}{inst.name ? `: ${inst.name}` : ''}</span>
+        <Button size="sm" variant={playing ? 'primary' : 'default'} onClick={togglePlay}>{playing ? 'Stop' : 'Play'}</Button>
+        <div className="ml-auto">
+          <Toggle label="Show bytes" value={showBytes} onChange={setShowBytes} size="sm" />
         </div>
       </div>
 
-      {/* ── 3-Column Grid ── */}
-      <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
-
-        {/* ════ Column 1: ADSR + Waveform Sequence ════ */}
-        <div className="flex flex-col gap-3">
-
-          {/* ADSR */}
-          <div className={`rounded-lg border p-3 ${panelBg}`}>
-            <SectionLabel label="ADSR Envelope" />
-            <div className="rounded px-1 mb-2" style={{ background: resolveColor('var(--color-bg)') }}>
-              <svg viewBox="0 0 200 60" width="100%" height={60} preserveAspectRatio="none">
-                {envPath && <path d={envPath} fill="none" stroke={accentColor} strokeWidth={1.5} opacity={0.8} />}
-              </svg>
-            </div>
-            <div className="grid grid-cols-4 gap-2">
-              {[
-                { label: 'A', value: attack, table: ATTACK_MS, set: (v: number) => setADSR(v, decay, sustain, release) },
-                { label: 'D', value: decay, table: DECAY_MS, set: (v: number) => setADSR(attack, v, sustain, release) },
-                { label: 'S', value: sustain, table: null, set: (v: number) => setADSR(attack, decay, v, release) },
-                { label: 'R', value: release, table: DECAY_MS, set: (v: number) => setADSR(attack, decay, sustain, v) },
-              ].map(({ label, value, table, set }) => (
-                <div key={label} className="flex flex-col items-center gap-0.5">
-                  <span className="text-xs font-bold text-text-secondary">{label}</span>
-                  <input type="range" min={0} max={15} value={value}
-                    onChange={(e) => set(parseInt(e.target.value))}
-                    style={{ width: '100%', accentColor }} />
-                  <span className="text-xs font-mono" style={{ color: accentColor }}>
-                    {table ? (table[value] >= 1000 ? `${(table[value] / 1000).toFixed(1)}s` : `${table[value]}ms`) : `${Math.round(value / 15 * 100)}%`}
-                  </span>
-                </div>
-              ))}
-            </div>
+      <Section
+        title="Presets"
+        actions={(
+          <div className="w-32">
+            <CustomSelect
+              value={category}
+              onChange={setCategory}
+              options={getPresetCategories().map(c => ({ value: c, label: CATEGORY_LABELS[c] ?? c }))}
+            />
           </div>
+        )}
+      >
+        <div className="flex flex-wrap gap-1">
+          {getPresetsByCategory(category as GTSIDPreset['category']).map(p => (
+            <Button key={p.name} size="sm" variant="ghost" title={p.description} onClick={() => applyPreset(p)}>{p.name}</Button>
+          ))}
+        </div>
+      </Section>
 
-          {/* Waveform Sequence */}
-          <div className={`rounded-lg border p-3 ${panelBg}`}>
-            <SectionLabel label="Waveform Sequence" color={TABLE_COLORS.wave} />
+      <Section title="Envelope">
+        <div className="flex items-center gap-3">
+          <Knob label="Attack" value={ad >> 4} min={0} max={15} step={1} size="sm"
+            formatValue={(v) => `${ATTACK_MS[Math.round(v)]} ms`} onChange={(v) => writeNibble('ad', true, Math.round(v))} />
+          <Knob label="Decay" value={ad & 15} min={0} max={15} step={1} size="sm"
+            formatValue={(v) => `${DECAY_MS[Math.round(v)]} ms`} onChange={(v) => writeNibble('ad', false, Math.round(v))} />
+          <Knob label="Sustain" value={sr >> 4} min={0} max={15} step={1} size="sm"
+            formatValue={(v) => `${Math.round(v * 100 / 15)} %`} onChange={(v) => writeNibble('sr', true, Math.round(v))} />
+          <Knob label="Release" value={sr & 15} min={0} max={15} step={1} size="sm"
+            formatValue={(v) => `${DECAY_MS[Math.round(v)]} ms`} onChange={(v) => writeNibble('sr', false, Math.round(v))} />
+          <svg viewBox="0 0 100 42" className="flex-1 h-12 bg-dark-bg border border-dark-border rounded">
+            <polyline points={env} fill="none" stroke={accent} strokeWidth={1.5} />
+          </svg>
+        </div>
+      </Section>
 
-            {/* Waveform buttons for firstwave */}
-            <div className="flex gap-1.5 mb-3">
-              {WAVEFORMS.map(wf => {
-                const active = !!(waveform & wf.bit);
-                return (
-                  <button key={wf.bit} onClick={() => toggleWaveBit(wf.bit)}
-                    className="px-2 py-1 text-sm font-mono rounded"
-                    style={{
-                      background: active ? TABLE_COLORS.wave : resolveColor('var(--color-bg)'),
-                      color: active ? resolveColor('var(--color-bg)') : resolveColor('var(--color-text-muted)'),
-                      border: `1px solid ${active ? TABLE_COLORS.wave : resolveColor('var(--color-border-light)')}`,
-                    }}>
-                    {wf.shortName}
-                  </button>
-                );
-              })}
-              <button onClick={() => toggleWaveBit(0x01)}
-                className="px-2 py-1 text-sm font-mono rounded"
-                style={{
-                  background: gate ? TABLE_COLORS.wave + '40' : resolveColor('var(--color-bg)'),
-                  color: gate ? TABLE_COLORS.wave : resolveColor('var(--color-text-muted)'),
-                  border: `1px solid ${gate ? TABLE_COLORS.wave : resolveColor('var(--color-border-light)')}`,
-                }}>
-                GATE
-              </button>
-            </div>
+      <Section title="Start Waveform">
+        <div className="flex flex-wrap items-center gap-3">
+          {WAVEFORMS.map(w => (
+            <Toggle key={w.bit} label={w.name} value={(firstwave & w.bit) !== 0} onChange={(on) => writeWaveBit(w.bit, on)} size="sm" />
+          ))}
+          <Toggle label="Gate" value={(firstwave & 0x01) !== 0} onChange={(on) => writeWaveBit(0x01, on)} size="sm" />
+          <Toggle label="Sync" value={(firstwave & 0x02) !== 0} onChange={(on) => writeWaveBit(0x02, on)} size="sm" />
+          <Toggle label="Ring Modulation" value={(firstwave & 0x04) !== 0} onChange={(on) => writeWaveBit(0x04, on)} size="sm" />
+        </div>
+      </Section>
 
-            {/* Wave table steps */}
-            {waveSteps.length > 0 ? (
-              <div className="flex flex-col gap-1">
-                {waveSteps.map((step, i) => (
-                  <div key={i} className="flex items-center gap-2 px-2 py-1 rounded"
-                    style={{ background: resolveColor('var(--color-bg)'), border: '1px solid var(--color-border)' }}>
-                    <span className="text-xs font-mono w-4" style={{ color: resolveColor('var(--color-text-muted)') }}>{i + 1}</span>
-                    {step.isCommand ? (
-                      <span className="text-xs font-mono" style={{ color: resolveColor('var(--color-text-secondary)') }}>
-                        {waveCommandLabel(step.cmdByte ?? 0)} ${(step.cmdParam ?? 0).toString(16).toUpperCase().padStart(2, '0')}
-                      </span>
-                    ) : (
-                      <>
-                        <span className="text-sm font-bold" style={{ color: TABLE_COLORS.wave }}>
-                          {waveformName(step.waveform)}
-                        </span>
-                        {step.gate && <span className="text-xs" style={{ color: TABLE_COLORS.wave }}>G</span>}
-                        {step.delay > 0 && (
-                          <span className="text-xs font-mono text-text-secondary">
-                            +{step.delay}f
-                          </span>
-                        )}
-                        {step.noteOffset !== 0x80 && step.noteOffset !== 0 && (
-                          <span className="text-xs font-mono" style={{ color: TABLE_COLORS.speed }}>
-                            n:{step.noteOffset.toString(16).toUpperCase()}
-                          </span>
-                        )}
-                      </>
-                    )}
-                    <button onClick={() => removeWaveStep(i)}
-                      className="ml-auto text-xs text-text-secondary hover:text-accent-error"
-                    >x</button>
-                  </div>
-                ))}
-                <button onClick={addWaveStep}
-                  className="text-xs font-mono py-1 rounded"
-                  style={{ color: TABLE_COLORS.wave, border: `1px dashed ${TABLE_COLORS.wave}40` }}>
-                  + Add Step
-                </button>
-              </div>
+      <Section
+        title="Wave Program"
+        actions={(
+          <>
+            {CHORDS.map(c => <Button key={c.label} size="sm" variant="ghost" onClick={() => applyChord(c.semitones)}>{c.label}</Button>)}
+            <Button size="sm" onClick={addStep}>Add Step</Button>
+          </>
+        )}
+      >
+        {waveProg.steps.length === 0 && <div className="text-text-muted">No wave program. Add a step or pick a chord.</div>}
+        {waveProg.steps.map((step, i) => (
+          <div key={i} className="flex flex-wrap items-center gap-2 px-1 py-0.5 bg-dark-bgTertiary rounded">
+            <span className="w-12 text-text-muted">Step {i + 1}</span>
+            {step.isCommand ? (
+              <span className="w-56 text-accent-highlight">
+                {getCommandInfo((step.cmdByte ?? 0) & 0x0F).name}, value {step.cmdParam ?? 0}
+              </span>
+            ) : step.keepWaveform ? (
+              <span className="w-56 text-text-secondary">Keep waveform</span>
             ) : (
-              <div className="text-xs text-text-secondary text-center py-4">
-                {inst?.wavePtr ? 'No wave table data at this pointer' : 'No wave table assigned'}
-                <br />
-                <button onClick={addWaveStep} className="mt-2 text-xs font-mono py-1 px-3 rounded"
-                  style={{ color: TABLE_COLORS.wave, border: `1px dashed ${TABLE_COLORS.wave}40` }}>
-                  + Create Wave Sequence
-                </button>
+              <>
+                <div className="w-40">
+                  <CustomSelect value={String(step.waveform & 0xF0)} options={WAVE_OPTIONS}
+                    onChange={(v) => editStep(i, { waveform: Number(v) })} />
+                </div>
+                <Toggle label="Gate" value={step.gate} onChange={(on) => editStep(i, { gate: on })} size="sm" />
+              </>
+            )}
+            {!step.isCommand && (
+              <div className="w-36">
+                <CustomSelect value={String(step.noteOffset)} options={noteOptions(step.noteOffset)}
+                  onChange={(v) => editStep(i, { noteOffset: Number(v) })} />
               </div>
             )}
+            <Knob label="Wait" value={step.delay} min={0} max={step.keepWaveform ? 60 : 15} step={1} size="xs"
+              formatValue={(v) => `${Math.round(v)} frames`} onChange={(v) => editStep(i, { delay: Math.round(v) })} />
+            <Button size="sm" variant="ghost" onClick={() => writeWave(waveProg.steps.filter((_, n) => n !== i), waveProg.loopStep)}>Remove</Button>
           </div>
+        ))}
+        {waveProg.steps.length > 0 && (
+          <div className="flex items-center gap-2">
+            <span className="text-text-secondary">At the end</span>
+            <div className="w-40">
+              <CustomSelect
+                value={waveProg.loopStep === null ? 'stop' : String(waveProg.loopStep)}
+                options={[{ value: 'stop', label: 'Stop' }, ...waveProg.steps.map((_, n) => ({ value: String(n), label: `Loop to step ${n + 1}` }))]}
+                onChange={(v) => writeWave(waveProg.steps, v === 'stop' ? null : Number(v))}
+              />
+            </div>
+          </div>
+        )}
+      </Section>
+
+      <Section
+        title="Pulse Width"
+        actions={(
+          <>
+            <Button size="sm" variant="ghost" onClick={() => writePulse(sweep(0.1, 0.9))}>Sweep Up</Button>
+            <Button size="sm" variant="ghost" onClick={() => writePulse(sweep(0.9, 0.1))}>Sweep Down</Button>
+            <Button size="sm" variant="ghost" onClick={() => writePulse(wobble(0.5, 0.35))}>Wobble</Button>
+            <Button size="sm" variant="ghost" onClick={() => adapter.setTablePointer('pulse', 0)}>Clear</Button>
+          </>
+        )}
+      >
+        <DrawCanvas values={pulseValues} color={accent} label="Pulse Width" onDraw={writePulse} />
+      </Section>
+
+      <Section
+        title="Filter"
+        actions={(
+          <>
+            <Button size="sm" variant="ghost" onClick={() => writeFilter({ cutoff: sweep(0.9, 0.1) })}>Sweep Down</Button>
+            <Button size="sm" variant="ghost" onClick={() => writeFilter({ cutoff: sweep(0.1, 0.9) })}>Sweep Up</Button>
+            <Button size="sm" variant="ghost" onClick={() => writeFilter({ cutoff: wobble(0.5, 0.4) })}>Wah</Button>
+            <Button size="sm" variant="ghost" onClick={() => adapter.setTablePointer('filter', 0)}>Clear</Button>
+          </>
+        )}
+      >
+        <div className="flex items-center gap-3">
+          <div className="w-32">
+            <CustomSelect value={String(filterProg.mode)} options={FILTER_MODES.map(m => ({ value: String(m.value), label: m.label }))}
+              onChange={(v) => writeFilter({ mode: Number(v) })} />
+          </div>
+          <Knob label="Resonance" value={filterProg.resonance} min={0} max={15} step={1} size="sm"
+            onChange={(v) => writeFilter({ resonance: Math.round(v) })} />
+          {[1, 2, 3].map(voice => (
+            <Toggle key={voice} label={`Voice ${voice}`} size="sm" value={(filterProg.voices & (1 << (voice - 1))) !== 0}
+              onChange={(on) => writeFilter({ voices: on ? filterProg.voices | (1 << (voice - 1)) : filterProg.voices & ~(1 << (voice - 1)) })} />
+          ))}
         </div>
+        <DrawCanvas values={filterProg.cutoff} color={highlight} label="Cutoff" onDraw={(cutoff) => writeFilter({ cutoff })} />
+      </Section>
 
-        {/* ════ Column 2: Pulse Width + Filter ════ */}
-        <div className="flex flex-col gap-3">
-
-          {/* Pulse Width — drag-to-draw canvas */}
-          <div className={`rounded-lg border p-3 ${panelBg}`}>
-            <SectionLabel label="Pulse Width" color={TABLE_COLORS.pulse} />
-            <PulseDrawCanvas
-              pulseSteps={pulseSteps}
-              color={TABLE_COLORS.pulse}
-              onDraw={(values) => {
-                if (!engine || !inst?.pulsePtr) return;
-                const steps = valuesToPulseSteps(values);
-                const { left, right } = encodePulseSequence(steps);
-                const ptr = inst.pulsePtr - 1;
-                for (let i = 0; i < left.length; i++) {
-                  engine.setTableEntry(1, 0, ptr + i, left[i]);
-                  engine.setTableEntry(1, 1, ptr + i, right[i]);
-                }
-                useGTUltraStore.getState().refreshAllTables();
-              }}
-            />
-            {/* Quick PWM presets */}
-            <div className="flex gap-1 mt-2 flex-wrap">
-              {[
-                { label: '50%', steps: [{ type: 'set' as const, value: 2048, speed: 0 }] },
-                { label: 'Sweep ↑', steps: [{ type: 'set' as const, value: 512, speed: 0 }, { type: 'mod' as const, value: 64, speed: 8 }] },
-                { label: 'Sweep ↓', steps: [{ type: 'set' as const, value: 3584, speed: 0 }, { type: 'mod' as const, value: 64, speed: 0xF8 }] },
-                { label: 'Wobble', steps: [{ type: 'set' as const, value: 2048, speed: 0 }, { type: 'mod' as const, value: 32, speed: 6 }, { type: 'mod' as const, value: 32, speed: 0xFA }] },
-              ].map(preset => (
-                <button key={preset.label}
-                  className="px-2 py-0.5 text-xs font-mono rounded"
-                  style={{ color: TABLE_COLORS.pulse, border: `1px solid ${TABLE_COLORS.pulse}40` }}
-                  onClick={() => {
-                    if (!engine || !inst?.pulsePtr) return;
-                    const { left, right } = encodePulseSequence(preset.steps);
-                    const ptr = inst.pulsePtr - 1;
-                    for (let i = 0; i < left.length; i++) {
-                      engine.setTableEntry(1, 0, ptr + i, left[i]);
-                      engine.setTableEntry(1, 1, ptr + i, right[i]);
-                    }
-                    useGTUltraStore.getState().refreshAllTables();
-                  }}
-                >{preset.label}</button>
-              ))}
-            </div>
-          </div>
-
-          {/* Filter — cutoff draw + mode/resonance */}
-          <div className={`rounded-lg border p-3 ${panelBg}`}>
-            <SectionLabel label="Filter" color={TABLE_COLORS.filter} />
-            {/* Mode selector */}
-            <div className="flex gap-1 mb-2">
-              {['LP', 'BP', 'HP'].map(mode => (
-                <button key={mode}
-                  className="px-3 py-1 text-xs font-mono rounded"
-                  style={{
-                    color: TABLE_COLORS.filter,
-                    border: `1px solid ${TABLE_COLORS.filter}40`,
-                    background: resolveColor('var(--color-bg)'),
-                  }}>
-                  {mode}
-                </button>
-              ))}
-              <div className="flex items-center gap-1 ml-auto">
-                <span className="text-xs text-text-secondary">Res</span>
-                <input type="range" min={0} max={15} defaultValue={8}
-                  style={{ width: 60, accentColor: TABLE_COLORS.filter }} />
-              </div>
-            </div>
-            {/* Cutoff draw canvas */}
-            <FilterDrawCanvas
-              filterSteps={filterSteps}
-              color={TABLE_COLORS.filter}
-              onDraw={(values) => {
-                if (!engine || !inst?.filterPtr) return;
-                const steps = valuesToFilterSteps(values);
-                const { left, right } = encodeFilterSequence(steps);
-                const ptr = inst.filterPtr - 1;
-                for (let i = 0; i < left.length; i++) {
-                  engine.setTableEntry(2, 0, ptr + i, left[i]);
-                  engine.setTableEntry(2, 1, ptr + i, right[i]);
-                }
-                useGTUltraStore.getState().refreshAllTables();
-              }}
-            />
-            {/* Filter presets */}
-            <div className="flex gap-1 mt-2 flex-wrap">
-              {[
-                { label: 'Sweep ↓', steps: [{ type: 'set' as const, value: 0x90, param: 0xFF }, { type: 'mod' as const, value: 64, param: 0xFC }] },
-                { label: 'Sweep ↑', steps: [{ type: 'set' as const, value: 0x90, param: 0x20 }, { type: 'mod' as const, value: 64, param: 0x04 }] },
-                { label: 'Wah', steps: [{ type: 'set' as const, value: 0x90, param: 0x40 }, { type: 'mod' as const, value: 16, param: 0x08 }, { type: 'mod' as const, value: 16, param: 0xF8 }] },
-              ].map(preset => (
-                <button key={preset.label}
-                  className="px-2 py-0.5 text-xs font-mono rounded"
-                  style={{ color: TABLE_COLORS.filter, border: `1px solid ${TABLE_COLORS.filter}40` }}
-                  onClick={() => {
-                    if (!engine || !inst?.filterPtr) return;
-                    const { left, right } = encodeFilterSequence(preset.steps);
-                    const ptr = inst.filterPtr - 1;
-                    for (let i = 0; i < left.length; i++) {
-                      engine.setTableEntry(2, 0, ptr + i, left[i]);
-                      engine.setTableEntry(2, 1, ptr + i, right[i]);
-                    }
-                    useGTUltraStore.getState().refreshAllTables();
-                  }}
-                >{preset.label}</button>
-              ))}
-            </div>
-          </div>
+      <Section title="Timing">
+        <div className="flex items-center gap-3">
+          <Knob label="Gate Timer" value={gatetimer & 0x3F} min={1} max={63} step={1} size="sm"
+            formatValue={(v) => `${Math.round(v)} frames`} onChange={(v) => writeGateTimer(0x3F, Math.round(v))} />
+          <Knob label="Vibrato Delay" value={inst.vibdelay} min={0} max={255} step={1} size="sm"
+            formatValue={(v) => `${Math.round(v)} frames`} onChange={(v) => adapter.writeInstrument({ vibdelay: Math.round(v) })} />
+          <Toggle label="Hard Restart" value={(gatetimer & 0x40) === 0} onChange={(on) => writeGateTimer(0x40, on ? 0 : 0x40)} size="sm" />
+          <Toggle label="Gate Off Before Note" value={(gatetimer & 0x80) === 0} onChange={(on) => writeGateTimer(0x80, on ? 0 : 0x80)} size="sm" />
         </div>
+      </Section>
 
-        {/* ════ Column 3: Arpeggio + Settings ════ */}
-        <div className="flex flex-col gap-3">
-
-          {/* Arpeggio — step grid + chord presets */}
-          <div className={`rounded-lg border p-3 ${panelBg}`}>
-            <SectionLabel label="Arpeggio" color={TABLE_COLORS.speed} />
-            <ArpGrid color={TABLE_COLORS.speed} />
-            <div className="flex gap-1 mt-2 flex-wrap">
-              {ARP_CHORDS.map(chord => (
-                <button key={chord.label}
-                  className="px-2 py-0.5 text-xs font-mono rounded"
-                  style={{ color: TABLE_COLORS.speed, border: `1px solid ${TABLE_COLORS.speed}40` }}
-                  onClick={() => {
-                    if (!engine || !inst?.speedPtr) return;
-                    const ptr = inst.speedPtr - 1;
-                    for (let i = 0; i < chord.semitones.length; i++) {
-                      engine.setTableEntry(3, 0, ptr + i, 0);
-                      engine.setTableEntry(3, 1, ptr + i, chord.semitones[i]);
-                    }
-                    // End marker
-                    engine.setTableEntry(3, 0, ptr + chord.semitones.length, 0xFF);
-                    engine.setTableEntry(3, 1, ptr + chord.semitones.length, ptr + 1); // loop back
-                    useGTUltraStore.getState().refreshAllTables();
-                  }}
-                >{chord.label}</button>
-              ))}
-            </div>
+      {showBytes && (
+        <Section title="Bytes">
+          {bytesPanel}
+          <div className="flex flex-wrap gap-4">
+            <TableBytes adapter={adapter} kind="wave" ptr={inst.wavePtr} />
+            <TableBytes adapter={adapter} kind="pulse" ptr={inst.pulsePtr} />
+            <TableBytes adapter={adapter} kind="filter" ptr={inst.filterPtr} />
+            <TableBytes adapter={adapter} kind="speed" ptr={inst.speedPtr} />
           </div>
-
-          {/* Instrument Settings */}
-          <div className={`rounded-lg border p-3 ${panelBg}`}>
-            <SectionLabel label="Settings" />
-            <div className="flex flex-col gap-3">
-
-              {/* Gate Timer */}
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs text-text-secondary">Gate Timer</span>
-                  <span className="text-xs font-mono" style={{ color: accentColor }}>{gateTimerValue}</span>
-                </div>
-                <input type="range" min={0} max={63} value={gateTimerValue}
-                  onChange={(e) => setGateTimer(parseInt(e.target.value))}
-                  style={{ width: '100%', accentColor }} />
-                <div className="text-xs text-text-secondary opacity-60">
-                  Note duration in frames (0 = default)
-                </div>
-              </div>
-
-              {/* Vibrato Delay */}
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs text-text-secondary">Vibrato Delay</span>
-                  <span className="text-xs font-mono" style={{ color: accentColor }}>{vibdelay}</span>
-                </div>
-                <input type="range" min={0} max={255} value={vibdelay}
-                  onChange={(e) => setVibDelay(parseInt(e.target.value))}
-                  style={{ width: '100%', accentColor }} />
-                <div className="text-xs text-text-secondary opacity-60">
-                  Frames before vibrato starts (0 = off)
-                </div>
-              </div>
-
-              {/* Hard Restart */}
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={hardRestart}
-                  onChange={() => {
-                    if (!engine) return;
-                    const gt = inst?.gatetimer ?? 0;
-                    engine.setInstrumentGatetimer?.(currentInstrument, gt ^ 0x40);
-                    useGTUltraStore.getState().refreshAllInstruments();
-                  }}
-                  style={{ accentColor }} />
-                <span className="text-xs text-text-secondary">Hard Restart</span>
-              </label>
-            </div>
-          </div>
-        </div>
-
-      </div>
+        </Section>
+      )}
     </div>
   );
 };

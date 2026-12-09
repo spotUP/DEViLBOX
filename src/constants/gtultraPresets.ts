@@ -322,86 +322,37 @@ export function getPresetCategories(): GTSIDPreset['category'][] {
   return [...new Set(SID_PRESETS.map(p => p.category))];
 }
 
-/**
- * Engine interface for preset application (subset of GTUltraEngine)
- */
-interface PresetEngine {
-  setPatternCell: (p: number, r: number, c: number, v: number) => void;
-  setTableEntry: (tableType: number, side: number, index: number, value: number) => void;
-  setInstrumentTablePtr: (instrument: number, tableType: number, value: number) => void;
+
+/** One table program a preset carries, as GoatTracker rows (left/right), ending with an FF jump row. */
+export interface PresetTableProgram {
+  kind: 'wave' | 'pulse' | 'filter';
+  left: number[];
+  right: number[];
 }
 
 /**
- * Find the first unused run of `length` entries in a table's left column.
- * Returns the start index, or -1 if no space found.
+ * Turn a preset's suggested tables into whole table programs.
+ * Wave lists are left bytes only (right 0x80 = no note change); pulse/filter lists are
+ * left/right pairs. Each program ends with FF 00 (stop). The caller places them through
+ * the sound designer adapter, which allocates free rows and sets the instrument pointer.
  */
-function findFreeTableSlot(tableLeft: Uint8Array, length: number): number {
-  for (let start = 1; start <= tableLeft.length - length; start++) {
-    let free = true;
-    for (let j = 0; j < length; j++) {
-      if (tableLeft[start + j] !== 0) { free = false; break; }
-    }
-    if (free) return start;
+export function presetTablePrograms(preset: GTSIDPreset): PresetTableProgram[] {
+  const out: PresetTableProgram[] = [];
+  if (preset.suggestedWaveTable?.length) {
+    out.push({
+      kind: 'wave',
+      left: [...preset.suggestedWaveTable, 0xFF],
+      right: [...preset.suggestedWaveTable.map(() => 0x80), 0x00],
+    });
   }
-  return -1;
-}
-
-/**
- * Apply a preset to the current instrument via engine.
- * When the preset includes suggestedWaveTable/suggestedPulseTable/suggestedFilterTable,
- * writes the table data into the first free slot and sets the instrument's table pointer.
- */
-export function applyPresetToInstrument(
-  preset: GTSIDPreset,
-  instrumentIndex: number,
-  engine: PresetEngine | null,
-  tableData?: Record<string, { left: Uint8Array; right: Uint8Array }>,
-): { ad: number; sr: number; firstwave: number; name: string } {
-  if (engine && tableData) {
-    // Write suggested wave table
-    if (preset.suggestedWaveTable && preset.suggestedWaveTable.length > 0) {
-      const slot = findFreeTableSlot(tableData['wave']?.left ?? new Uint8Array(255), preset.suggestedWaveTable.length);
-      if (slot >= 0) {
-        for (let i = 0; i < preset.suggestedWaveTable.length; i++) {
-          engine.setTableEntry(0, 0, slot + i, preset.suggestedWaveTable[i]);
-        }
-        engine.setInstrumentTablePtr(instrumentIndex, 0, slot);
-      }
-    }
-
-    // Write suggested pulse table (pairs: left/right alternating)
-    if (preset.suggestedPulseTable && preset.suggestedPulseTable.length > 0) {
-      const pairCount = Math.ceil(preset.suggestedPulseTable.length / 2);
-      const slot = findFreeTableSlot(tableData['pulse']?.left ?? new Uint8Array(255), pairCount);
-      if (slot >= 0) {
-        for (let i = 0; i < preset.suggestedPulseTable.length; i++) {
-          const side = i % 2 === 0 ? 0 : 1;
-          const entryIdx = slot + Math.floor(i / 2);
-          engine.setTableEntry(1, side, entryIdx, preset.suggestedPulseTable[i]);
-        }
-        engine.setInstrumentTablePtr(instrumentIndex, 1, slot);
-      }
-    }
-
-    // Write suggested filter table (pairs: left/right alternating)
-    if (preset.suggestedFilterTable && preset.suggestedFilterTable.length > 0) {
-      const pairCount = Math.ceil(preset.suggestedFilterTable.length / 2);
-      const slot = findFreeTableSlot(tableData['filter']?.left ?? new Uint8Array(255), pairCount);
-      if (slot >= 0) {
-        for (let i = 0; i < preset.suggestedFilterTable.length; i++) {
-          const side = i % 2 === 0 ? 0 : 1;
-          const entryIdx = slot + Math.floor(i / 2);
-          engine.setTableEntry(2, side, entryIdx, preset.suggestedFilterTable[i]);
-        }
-        engine.setInstrumentTablePtr(instrumentIndex, 2, slot);
-      }
-    }
-  }
-
-  return {
-    ad: preset.ad,
-    sr: preset.sr,
-    firstwave: preset.waveform,
-    name: preset.name,
+  const pairs = (kind: 'pulse' | 'filter', bytes?: number[]) => {
+    if (!bytes?.length) return;
+    const left: number[] = [];
+    const right: number[] = [];
+    for (let i = 0; i < bytes.length; i += 2) { left.push(bytes[i]); right.push(bytes[i + 1] ?? 0); }
+    out.push({ kind, left: [...left, 0xFF], right: [...right, 0x00] });
   };
+  pairs('pulse', preset.suggestedPulseTable);
+  pairs('filter', preset.suggestedFilterTable);
+  return out;
 }

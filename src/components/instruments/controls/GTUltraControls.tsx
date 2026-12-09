@@ -27,7 +27,7 @@ interface GTUltraControlsProps {
   onChange: (updates: Partial<GTUltraConfig>) => void;
 }
 
-type GTTab = 'instrument' | 'designer' | 'tables' | 'monitor';
+type GTTab = 'designer' | 'tables' | 'monitor';
 
 // ── Constants ──
 
@@ -96,7 +96,7 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
   instrumentId: _instrumentId,
   onChange,
 }) => {
-  const [activeTab, setActiveTab] = useState<GTTab>('instrument');
+  const [activeTab, setActiveTab] = useState<GTTab>('designer');
   const [showEffectRef, setShowEffectRef] = useState(false);
   const [showTableRef, setShowTableRef] = useState(false);
   const [studioTable, setStudioTable] = useState<typeof TABLE_DEFS[number]['key'] | null>(null);
@@ -487,15 +487,14 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
   return (
     <div className="flex flex-col h-full">
       <div className="flex border-b" style={{ borderColor: dimColor }}>
-        {([['instrument', 'Instrument'], ['designer', 'Sound Designer'], ['tables', 'Tables'], ['monitor', 'SID Monitor']] as const).map(([id, label]) => (
+        {([['designer', 'Instrument'], ['tables', 'Tables'], ['monitor', 'SID Monitor']] as const).map(([id, label]) => (
           <Button variant="default" size="sm" role="tab" aria-selected={activeTab === id} key={id} onClick={() => setActiveTab(id)}
             className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors border-b-2 ${activeTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}>
             {label}
           </Button>
         ))}
       </div>
-      {activeTab === 'instrument' && renderInstrumentTab()}
-      {activeTab === 'designer' && <GTSoundDesigner />}
+      {activeTab === 'designer' && <GTSoundDesigner bytesPanel={renderInstrumentTab()} />}
       {activeTab === 'tables' && renderTablesTab()}
       {activeTab === 'monitor' && renderMonitorTab()}
     </div>
