@@ -352,6 +352,9 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     },
     "earache": {
       "platform": "earache"
+    },
+    "iffsmus": {
+      "platform": "aegis-sonix"
     }
   },
   "platforms": {
@@ -2208,6 +2211,32 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "bevelLight": "#ffffff",
         "bevelDark": "#999977",
         "text": "#666644"
+      }
+    },
+    "aegis-sonix": {
+      "roles": {
+        "rowBg": "#335555",
+        "rowAltBg": "#335555",
+        "cursorRowBg": "#55aaaa",
+        "cursorRowText": "#002222",
+        "cursorBg": "#eeeeff",
+        "cursorText": "#002222",
+        "note": "#eeeeff",
+        "instrument": "#eeeeff",
+        "volume": "#eeeeff",
+        "effect": "#eeeeff",
+        "effectParam": "#eeeeff",
+        "rowNumber": "#55aaaa",
+        "rowNumberBeat": "#eeeeff",
+        "separator": "#55aaaa",
+        "channelHeaderBg": "#55aaaa",
+        "channelHeaderText": "#002222"
+      },
+      "chrome": {
+        "panel": "#335555",
+        "bevelLight": "#55aaaa",
+        "bevelDark": "#002222",
+        "text": "#eeeeff"
       }
     }
   }
