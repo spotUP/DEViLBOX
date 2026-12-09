@@ -494,10 +494,14 @@ export class TurntablePhysics {
     //    A record held by the (rigid) hand, or riding the quartz-locked motor platter,
     //    has its drag carried by that driver; without this it settled below target and
     //    a nudge eased back to a speed slower than the tempo.
-    const drivenRecord = (this._touching || this._motorEnabled) && !this._spinbackActive && !this._eBrakeActive;
+    // The spinback's extra drag helps only the brake phase: left on while the motor pulls
+    // the record back, it balanced the slipmat 6.4% slow, outside the completion window,
+    // so the rate sat at 0.936 for good (row SCRATCH-BACKSPIN-0.6X, 2026-12-09).
+    const spinbackBraking = this._spinbackActive && !this._spinbackWentReverse;
+    const drivenRecord = (this._touching || this._motorEnabled) && !spinbackBraking && !this._eBrakeActive;
     const frictionMult = drivenRecord ? 0
                        : this._eBrakeActive ? 8.0 // ~0.5s stop from 33⅓
-                       : this._spinbackActive ? SPINBACK_FRICTION_MULT
+                       : spinbackBraking ? SPINBACK_FRICTION_MULT
                        : this._powerCutActive ? POWERCUT_FRICTION_MULT
                        : 1.0;
     const linearFriction = -FRICTION_LINEAR * frictionMult * this._omega;
