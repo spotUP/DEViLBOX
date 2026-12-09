@@ -137,8 +137,6 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
   const previousThemeId = useThemeStore((s) => s.previousThemeId);
   const defaultThemeEverywhere = useThemeStore((s) => !s.formatThemesEnabled);
   const setFormatThemesEnabled = useThemeStore((s) => s.setFormatThemesEnabled);
-  const pt23LookEnabled = useThemeStore((s) => s.pt23LookEnabled);
-  const setPt23LookEnabled = useThemeStore((s) => s.setPt23LookEnabled);
 
   // ── Store: useSettingsStore ──────────────────────────────────────────────
   const welcomeJingleEnabled = useSettingsStore((s) => s.welcomeJingleEnabled);
@@ -373,7 +371,7 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
     // Theme store
     currentThemeId, setTheme, customThemeColors, copyThemeToCustom,
     hardcoreMode, setHardcoreMode, hardcoreSkinId, setHardcoreSkin, previousThemeId,
-    defaultThemeEverywhere, setFormatThemesEnabled, pt23LookEnabled, setPt23LookEnabled,
+    defaultThemeEverywhere, setFormatThemesEnabled,
     setCustomColor, resetCustomTheme,
     // Settings store
     welcomeJingleEnabled, setWelcomeJingleEnabled,

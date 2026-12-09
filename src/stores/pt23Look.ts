@@ -5,7 +5,7 @@
  * generated palette: one flat panel colour, pt2-clone bevels (CSS in
  * src/styles/pt23-look.css keyed on the `panelBevel` treatment), the PT2 font
  * (chrome and pattern grid), the outline cursor cell and the scope trace colour.
- * Behind `pt23LookEnabled` in useThemeStore. Gap table against the card:
+ * Always on while format themes are on. Gap table against the card:
  * thoughts/shared/design/editor-palettes/pt23-app-gap.md.
  */
 import type { FormatThemeDescriptor, FormatThemeRegistry } from './formatTheme'; // type only: formatTheme imports this module

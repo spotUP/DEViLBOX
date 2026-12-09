@@ -10,6 +10,10 @@ describe('theme store v2 to v3 migration', () => {
   it('keeps an explicit off from v2', () => {
     expect((migrateThemeStore({ formatThemesEnabled: false }, 2) as Record<string, unknown>).formatThemesEnabled).toBe(false);
   });
+  it('drops the PT2.3 look setting from v3', () => {
+    const out = migrateThemeStore({ formatThemesEnabled: false, pt23LookEnabled: true }, 3) as Record<string, unknown>;
+    expect(out).toEqual({ formatThemesEnabled: false });
+  });
   it('leaves current-version state alone', () => {
     const state = { formatThemesEnabled: false };
     expect(migrateThemeStore(state, THEME_STORE_VERSION)).toBe(state);

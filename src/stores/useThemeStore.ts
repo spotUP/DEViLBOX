@@ -359,9 +359,6 @@ interface ThemeStore {
   /** Format ids of the loaded song, most specific first. Runtime only. */
   activeFormatKeys: readonly string[] | null;
   setFormatThemesEnabled: (enabled: boolean) => void;
-  /** Spike: ProTracker 2.3 look (bevels, PT2 font) for ProTracker-family songs. Off by default. Needs `formatThemesEnabled`. */
-  pt23LookEnabled: boolean;
-  setPt23LookEnabled: (enabled: boolean) => void;
   setActiveFormat: (keys: readonly string[] | null) => void;
   /** True while a view that always shows the user's theme (DJ, drum pad) is open. Runtime only. */
   defaultThemeOnly: boolean;
@@ -374,11 +371,11 @@ let appliedLayerVars: string[] = [];
 
 // Apply theme to CSS variables. `userTheme` is the user's pick; the format
 // theme (if any) is resolved here so every call site gets it.
-type ThemeSelection = FormatThemeSelection & { pt23LookEnabled?: boolean; defaultThemeOnly?: boolean };
+type ThemeSelection = FormatThemeSelection & { defaultThemeOnly?: boolean };
 
 /** The user's theme with the loaded format's theme on top, unless the open view always shows the user's theme. */
 const resolveSelected = (userTheme: Theme, selection: ThemeSelection): Theme =>
-  resolveTheme(userTheme, modernTheme, selection.defaultThemeOnly ? { ...selection, formatThemesEnabled: false } : selection, pt23LookRegistry(selection.pt23LookEnabled));
+  resolveTheme(userTheme, modernTheme, selection.defaultThemeOnly ? { ...selection, formatThemesEnabled: false } : selection, pt23LookRegistry());
 
 /** Whether the loaded format's theme is in effect: for components that read the format keys themselves. */
 export const formatThemeActive = (s: { formatThemesEnabled: boolean; defaultThemeOnly: boolean }): boolean =>
@@ -463,17 +460,11 @@ export const useThemeStore = create<ThemeStore>()(
       hardcoreSkinId: DEFAULT_HARDCORE_SKIN,
       previousThemeId: 'modern',
       formatThemesEnabled: true,
-      pt23LookEnabled: true,
       activeFormatKeys: null,
       defaultThemeOnly: false,
 
       setFormatThemesEnabled: (enabled: boolean) => {
         set({ formatThemesEnabled: enabled });
-        applyTheme(findTheme(get().currentThemeId) || modernTheme, get());
-      },
-
-      setPt23LookEnabled: (enabled: boolean) => {
-        set({ pt23LookEnabled: enabled });
         applyTheme(findTheme(get().currentThemeId) || modernTheme, get());
       },
 

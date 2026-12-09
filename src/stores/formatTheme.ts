@@ -128,10 +128,8 @@ export const formatThemeRegistry: FormatThemeRegistry = withPt23Layout(withCardL
 }));
 
 const pt23Registry = pt23LookFormats(formatThemeRegistry);
-/** Registry for `resolveTheme`: the plain one, or with ProTracker 2.3 songs on the layout card when `pt23LookEnabled` is on. */
-export function pt23LookRegistry(enabled: boolean | undefined): FormatThemeRegistry {
-  return enabled ? pt23Registry : formatThemeRegistry;
-}
+/** Registry for `resolveTheme`: ProTracker 2.3 songs sit on the layout card. */
+export const pt23LookRegistry = (): FormatThemeRegistry => pt23Registry;
 
 
 export interface FormatThemeSelection {

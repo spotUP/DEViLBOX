@@ -1,6 +1,6 @@
 /*
  * ProTracker 2.3 look (spike, owner 2026-12-07). Active only when a format theme
- * carries the `panelBevel` treatment (src/stores/pt23Look.ts, flag `pt23LookEnabled`).
+ * carries the `panelBevel` treatment (src/stores/pt23Look.ts).
  * Design: card "Amiga: ProTracker 2.3 (DEViLBOX layout)" in
  * thoughts/shared/design/editor-palettes/index.html. Colours are theme tokens:
  * panel = --color-bg-secondary, bevel light = --color-border-light, bevel dark = --color-border.

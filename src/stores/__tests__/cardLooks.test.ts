@@ -174,11 +174,10 @@ describe('card looks', () => {
     expect(furCard('chipType=0\n')).toBe('game-boy');
     expect(furCard('chipType=3\n')).toBe('game-boy');
     expect(furCard()).toBe('game-boy');
-    // The ProTracker 2.3 layout card: a real M.K. MOD lands on it with the look setting on (the default),
-    // and on the plain ProTracker 2.3 card with it off.
+    // The ProTracker 2.3 layout card: a real M.K. MOD lands on it.
     const modKeys = keysOf('mod/break the box.mod');
     expect(formatThemeRegistry.platforms['protracker-2-3-devilbox-layout']?.layers?.treatments).toContain('panelBevel');
-    expect(pt23LookRegistry(true).formats[activeFormatThemeKey(modKeys, pt23LookRegistry(true)) ?? '']?.platform).toBe('protracker-2-3-devilbox-layout');
+    expect(pt23LookRegistry().formats[activeFormatThemeKey(modKeys, pt23LookRegistry()) ?? '']?.platform).toBe('protracker-2-3-devilbox-layout');
     expect(cardOf('mod/break the box.mod')).toBe('protracker-2-3');
     // A MilkyTracker XM header (tracker name at 38); a plain M.K. MOD and a FastTracker XM keep their cards.
     const xm = new Uint8Array(80);
