@@ -639,6 +639,10 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
         const target = this.resolveMuteTarget(data.platformType, data.chan);
         if (target && this.wasm) {
           this.wasm.mute(target.chip.handle, target.local, data.mute ? 1 : 0);
+          // Kept for the dub send: not every chip writes silence to a muted
+          // channel's scope ring (GB mutes through NR51 panning only), and the send reads it.
+          if (!target.chip.muted) target.chip.muted = new Uint8Array(target.chip.numChannels);
+          target.chip.muted[target.local] = data.mute ? 1 : 0;
           // Also mute in sequencer to block NOTE_ON retriggering
           if (this.wasm.seqSetMute) {
             this.wasm.seqSetMute(target.seqChan, data.mute ? 1 : 0);
@@ -1597,6 +1601,8 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
             }
           }
           if (!targetChip || !targetChip.dubNeedleFrom) continue;
+          // A user-muted (or not soloed) channel feeds no dub send: the dub bus reaches the mix.
+          if (targetChip.muted && targetChip.muted[targetLocalCh]) continue;
           const dubVolL = this.chipVolL[targetChip.key] ?? (POST_AMP[targetChip.platformType] ?? 1.0);
           const dubVolR = this.chipVolR[targetChip.key] ?? (POST_AMP[targetChip.platformType] ?? 1.0);
           this.readOscSend(targetChip, targetLocalCh, slotL, slotR, dubVolL, dubVolR, numSamples);

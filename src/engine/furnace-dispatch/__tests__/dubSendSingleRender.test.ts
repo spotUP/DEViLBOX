@@ -92,6 +92,20 @@ describe('dub sends on the dispatch worklet', () => {
     p.process([], outputs, {});
     expect(Math.max(...outputs[5][0].map(Math.abs))).toBeGreaterThan(0);
   });
+
+  // Not every chip writes silence to a muted channel's scope ring (the fake
+  // readOsc here never does), so the worklet gates the send on the mute.
+  it('carry nothing for a user-muted channel', async () => {
+    const { p, outputs } = amigaSong();
+    await p.handleMessage({ type: 'dubChannelEnable', channel: 0 });
+    await p.handleMessage({ type: 'mute', chan: 0, mute: true });
+    p.process([], outputs, {});
+    p.process([], outputs, {});
+    expect(Math.max(...outputs[5][0].map(Math.abs))).toBe(0);
+    await p.handleMessage({ type: 'mute', chan: 0, mute: false });
+    p.process([], outputs, {});
+    expect(Math.max(...outputs[5][0].map(Math.abs))).toBeGreaterThan(0);
+  });
 });
 
 describe('isolation slots on the dispatch worklet', () => {
