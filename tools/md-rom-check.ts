@@ -21,7 +21,7 @@ const TAP = path.join(ROOT, 'tools/md-phase0/tap_pcm.lua');
 const EVENTS = path.join(ROOT, 'tools/md-phase0/events.py');
 const FURNACE = process.env.FURNACE_CLI ?? '/Applications/Furnace.app/Contents/MacOS/furnace';
 // Owner decision 2026-12-09: a headless Furnace dev258 build is the reference ONLY for .fur files 0.6.8.3 rejects ('invalid info header!').
-const FURNACE_DEV = process.env.FURNACE_DEV_CLI ?? '/private/tmp/claude-501/s/222299980274/scratchpad/furnace-dev258/build/furnace';
+const FURNACE_DEV = process.env.FURNACE_DEV_CLI ?? path.resolve('third-party/furnace-master/build-headless/build/furnace');
 // Furnace logs to stdout and stderr; keep its unique [ERROR] lines.
 const furErrors = (e: unknown): string => {
   const out = e && typeof e === 'object' ? `${(e as { stdout?: unknown }).stdout ?? ''}${(e as { stderr?: unknown }).stderr ?? ''}` : '';

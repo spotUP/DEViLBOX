@@ -348,3 +348,6 @@ public/data/songs/nsf/
 
 # scsynth WASM build: fetched sources, emsdk and build tree (sc-wasm/build.sh)
 sc-wasm/src/
+
+# Headless Furnace dev258 reference build for md-rom-check (local only)
+third-party/furnace-master/build-headless/
