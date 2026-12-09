@@ -703,6 +703,11 @@ bool HippelDecoder::getPlayPosition(int& step, udword& offset, int& wait) {
     step = (int)(v.trackPos / trackStepLen) - 1;
     if (step < 0) step = 0;
     offset = v.pattStart + v.pattPos;
+    // COSO: one pattern event lasts pattCompress + 1 steps; wait = the steps
+    // still to come after the one playing (pattCompress .. 0), so a grid that
+    // lays an event out over its steps can place the step inside the event.
+    if (pNextNoteFunc == &HippelDecoder::COSO_nextNote)
+        wait = v.pattCompressCount;
     return true;
 }
 

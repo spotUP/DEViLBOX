@@ -853,7 +853,7 @@ export async function startNativeEngines(
                 spansFor = playing;
                 spans = mapHippelCells(playing, song.instruments.length, subsong) ?? spans;
               }
-              if (spans) reportEnginePosition(desc.key, hippelRowAt(spans, u.step, u.patternOffset), u.step);
+              if (spans) reportEnginePosition(desc.key, hippelRowAt(spans, u.step, u.patternOffset, 0, u.wait ?? -1), u.step);
             }));
             console.log(`[NativeEngineRouting] Hippel position sync wired (${spans.length} steps)`);
           }

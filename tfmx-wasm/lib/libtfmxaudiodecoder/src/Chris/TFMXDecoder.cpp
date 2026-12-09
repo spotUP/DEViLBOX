@@ -15,6 +15,7 @@
 
 #include "TFMXDecoder.h"
 
+#include <cstdlib>  // srand(); no longer reached through other headers with current emscripten
 #include <cstring>
 
 namespace tfmxaudiodecoder {

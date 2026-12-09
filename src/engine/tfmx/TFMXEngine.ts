@@ -36,7 +36,7 @@ export interface TFMXModulePosition {
   step?: number;
   /** Hippel decoders: file offset of voice 0's next pattern byte; -1 otherwise. */
   patternOffset?: number;
-  /** TFMX decoder: ticks the playing command still waits (Note+wait ee, F3 bb count down); -1 otherwise. */
+  /** TFMX decoder: ticks the playing command still waits (Note+wait ee, F3 bb count down); Hippel COSO: steps of the playing event still to come; -1 otherwise. */
   wait?: number;
 }
 

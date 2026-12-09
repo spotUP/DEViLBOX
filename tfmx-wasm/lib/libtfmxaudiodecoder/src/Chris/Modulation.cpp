@@ -14,6 +14,7 @@
 // with this program; if not, see <https://www.gnu.org/licenses/>.
 
 #include "TFMXDecoder.h"
+#include <cstdlib>  // rand(); no longer reached through other headers with current emscripten
 
 namespace tfmxaudiodecoder {
 

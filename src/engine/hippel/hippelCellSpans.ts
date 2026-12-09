@@ -185,9 +185,13 @@ export function patchEditedCells(
 /**
  * The grid row a voice is on, from where it reads: the last cell whose bytes
  * start before `offset`, the file offset of the voice's next pattern byte.
- * Row 0 when the step has no cells before it.
+ * Row 0 when the step has no cells before it. A CoSo event lasts several steps
+ * and the grid lays it out over them (its cell, then empty rows up to the next
+ * cell); `wait` is the steps of the event still to come after the playing one
+ * (the decoder's pattCompressCount), so the row moves one step at a time inside
+ * the event. wait < 0 (other Hippel formats: one row per step): the cell's row.
  */
-export function hippelRowAt(spans: HippelCellSpans, step: number, offset: number, channel = 0): number {
+export function hippelRowAt(spans: HippelCellSpans, step: number, offset: number, channel = 0, wait = -1): number {
   const cells = spans[step]?.[channel];
   if (!cells) return 0;
   let row = 0;
@@ -195,5 +199,8 @@ export function hippelRowAt(spans: HippelCellSpans, step: number, offset: number
     const c = cells[r];
     if (c && c.offset < offset) row = r;
   }
-  return row;
+  if (wait < 0) return row;
+  let end = row + 1; // the event's rows end at the next cell or the step's end
+  while (end < cells.length && !cells[end]) end++;
+  return Math.max(row, end - 1 - wait);
 }
