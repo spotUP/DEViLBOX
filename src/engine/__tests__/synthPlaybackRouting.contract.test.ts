@@ -82,8 +82,9 @@ describe('Synth playback routing — libopenmpt creation contract', () => {
     expect(tfmxBlockMatch, 'TFMXModule position sync block should exist').not.toBeNull();
     const tfmxBlock = tfmxBlockMatch![0];
     // Through reportEnginePosition, which writes useWasmPositionStore while TFMX is the running engine;
-    // the row and pattern come from the decoder's play position (tfmxGridPositionAt), not a timer.
-    expect(tfmxBlock).toContain('reportEnginePosition(desc.key, at.row, at.pattern);');
+    // the row and pattern come from the decoder's play position (tfmxGridPositionAt), not a timer;
+    // each voice column also gets its own row (channelRows, 5a8f8541b1).
+    expect(tfmxBlock).toContain('reportEnginePosition(desc.key, at.row, at.pattern, channelRows);');
     expect(tfmxBlock).toContain('tfmxGridPositionAt(');
     expect(tfmxBlock).not.toContain('setFormatPlaybackPlaying(true)');
     expect(tfmxBlock).not.toContain('setFormatPlaybackRow(row)');
