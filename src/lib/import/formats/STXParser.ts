@@ -47,7 +47,8 @@
  *
  * Note encoding (S3M):
  *   noteByte high nibble = octave (0-based), low nibble = semitone (0=C)
- *   XM note = octave * 12 + semitone + 1  (1-based; C-0 = 1)
+ *   grid note = octave * 12 + semitone + 25 (FT2 naming, as libopenmpt names STX notes;
+ *   STX octave 0 sounds two octaves above FT2 octave 0)
  *   0xFE = note off; 0xFF = no note
  *
  * Effect encoding:
@@ -338,7 +339,8 @@ function decodeSTXPattern(
         // High nibble = octave, low nibble = semitone (0=C)
         const octave   = (noteByte >> 4) & 0x0F;
         const semitone = noteByte & 0x0F;
-        note = octave * 12 + semitone + 1; // 1-based, C-0 = 1
+        const n = octave * 12 + semitone + 25; // libopenmpt names STX octave 0 as FT2 C-2
+        note = n <= 96 ? n : 0;
       }
     }
 

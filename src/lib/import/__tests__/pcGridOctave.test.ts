@@ -22,6 +22,12 @@ import { encodeFARCell } from '@engine/uade/encoders/FAREncoder';
 import { encodePLMNote } from '@engine/uade/encoders/PLMEncoder';
 import { encodeSTMCell } from '@engine/uade/encoders/STMEncoder';
 import { ultEncoder } from '@engine/uade/encoders/ULTEncoder';
+import { encodeMDLTrack } from '@engine/uade/encoders/MDLEncoder';
+import { encodeAMFCell } from '@engine/uade/encoders/AMFEncoder';
+import { asylumNoteToGrid } from '@lib/import/formats/AMFParser';
+import { gdmEncoder, gdmModEncoder } from '@engine/uade/encoders/GDMEncoder';
+import { encodeDTM204Cell } from '@engine/uade/encoders/DTMEncoder';
+import { stxEncoder } from '@engine/uade/encoders/STXEncoder';
 
 function topNotes(song: TrackerSong): Map<number, number> {
   const top = new Map<number, number>();
@@ -39,6 +45,15 @@ describe('PC native grid octave matches libopenmpt', () => {
     'disorder-tracker-2/parity_error.plm',
     'ultra-tracker/seasons.ult',
     'scream-tracker-2/slideshow i.stm',
+    'digi-trakker/mayday.mdl',
+    'digi-trakker/rohadtjo.mdl',
+    'advanced-music-format/avoid.amf',
+    'advanced-music-format/dsmi_pan.amf',
+    'graoumf-tracker-2/gimmekuh.gt2',
+    'general-digimusic/breakin\'s chipsong.gdm',
+    'general-digimusic/tilbury fair (remix).gdm',
+    'digital-tracker-dtm/sonic subspace.dtm',
+    'screamtracker-stmik/futurebrain.stx',
   ])('%s', async (path) => {
     shimOpenMptScriptTag();
     const name = path.split('/').pop()!;
@@ -92,4 +107,16 @@ describe('PC encoders write grid C-4 as the loader byte for OpenMPT C-5', () => 
   it('PLM: octave 4 semitone 0 (loader adds 13)', () => expect(encodePLMNote(49)).toBe(0x40));
   it('STM: octave 2 semitone 0 (loader adds 36 + 1)', () => expect(encodeSTMCell(c4)[0]).toBe(0x20));
   it('ULT: note byte 37 (loader adds 24)', () => expect(ultEncoder.encodePattern([c4], 0)[0]).toBe(37));
+  it('MDL: note byte 61 (loader keeps it)', () => expect(encodeMDLTrack([c4]).slice(0, 2)).toEqual(Uint8Array.from([0x0F, 61])));
+  // ASYLUM is MOD to libopenmpt (ProTracker naming: grid C-2 = 25 = OpenMPT C-5). No local ASYLUM song: unmeasured.
+  it('ASYLUM: grid C-2 is note byte 48 (loader adds 13) and decodes back', () => {
+    expect(encodeAMFCell({ ...c4, note: 25 })[0]).toBe(48);
+    expect(asylumNoteToGrid(48)).toBe(25);
+  });
+  it('GDM: octave 4 semitone 0 (loader adds 13); MOD-origin grid C-2 too', () => {
+    expect(gdmEncoder.encodePattern([c4], 0)[1]).toBe(0x41);
+    expect(gdmModEncoder.encodePattern([{ ...c4, note: 25 }], 0)[1]).toBe(0x41);
+  });
+  it('DTM 2.04: BCD octave 4 semitone 0 (loader adds 12)', () => expect(encodeDTM204Cell(c4)[0]).toBe(0x41));
+  it('STX: octave 2 semitone 0 (loader adds 36 + 1)', () => expect(stxEncoder.encodePattern([c4], 0)[1]).toBe(0x20));
 });

@@ -56,7 +56,7 @@ export function packSTXPattern(pattern: Pattern): Uint8Array {
       const hasNote = note !== 0 || instr !== 0;
       if (!hasNote && !fx && vol === 0) continue;
       out.push(ch | (hasNote ? 0x20 : 0) | (vol ? 0x40 : 0) | (fx ? 0x80 : 0));
-      if (hasNote) out.push(note === 97 ? 0xFE : note >= 1 && note <= 96 ? (((note - 1) / 12 | 0) << 4) | ((note - 1) % 12) : 0xFF, instr & 0xFF);
+      if (hasNote) out.push(note === 97 ? 0xFE : note >= 25 && note <= 96 ? (((note - 25) / 12 | 0) << 4) | ((note - 25) % 12) : 0xFF, instr & 0xFF);
       if (vol) out.push(vol);
       if (fx) out.push(fx[0], fx[1]);
     }

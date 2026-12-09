@@ -10,7 +10,7 @@
  *
  * Note encoding (S3M):
  *   noteByte high nibble = octave, low nibble = semitone (0=C)
- *   XM note = octave * 12 + semitone + 1
+ *   grid note = octave * 12 + semitone + 25 (see STXParser)
  *   0xFE = note off; 0xFF = no note
  *
  * Effect encoding:
@@ -93,10 +93,9 @@ export const stxEncoder: VariableLengthEncoder = {
           let noteByte = 0xFF; // no note
           if (note === XM_NOTE_OFF) {
             noteByte = 0xFE; // note off
-          } else if (note >= 1 && note <= 120) {
-            // XM note = octave * 12 + semitone + 1
-            // So octave = (note - 1) / 12, semitone = (note - 1) % 12
-            const n = note - 1;
+          } else if (note >= 25 && note <= 120) {
+            // grid note = octave * 12 + semitone + 25
+            const n = note - 25;
             const octave = Math.floor(n / 12);
             const semitone = n % 12;
             noteByte = (octave << 4) | semitone;
