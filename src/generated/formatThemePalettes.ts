@@ -3869,31 +3869,6 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "tronic"
     ]
   },
-  "synth-pack": {
-    "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
-    },
-    "structure": {
-      "font": "topaz"
-    },
-    "formats": [
-      "synthpack"
-    ]
-  },
   "professional-sound-artists": {
     "card": {
       "chrome": "#888888",
@@ -3969,31 +3944,6 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "formats": [
       "beathoven",
       "uade_bvs"
-    ]
-  },
-  "dynamic-synthesizer": {
-    "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
-    },
-    "structure": {
-      "font": "topaz"
-    },
-    "formats": [
-      "dynamicsynthesizer"
     ]
   },
   "synthdream": {
@@ -5273,10 +5223,6 @@ export const CARD_LOGOS: Readonly<Record<string, readonly string[]>> = {
     "commodore-amiga.svg",
     "amiga-checkmark.svg"
   ],
-  "synth-pack": [
-    "commodore-amiga.svg",
-    "amiga-checkmark.svg"
-  ],
   "professional-sound-artists": [
     "commodore-amiga.svg",
     "amiga-checkmark.svg"
@@ -5286,10 +5232,6 @@ export const CARD_LOGOS: Readonly<Record<string, readonly string[]>> = {
     "amiga-checkmark.svg"
   ],
   "beathoven-synthesizer": [
-    "commodore-amiga.svg",
-    "amiga-checkmark.svg"
-  ],
-  "dynamic-synthesizer": [
     "commodore-amiga.svg",
     "amiga-checkmark.svg"
   ],

@@ -3,17 +3,20 @@ import { resolveTheme, formatThemeRegistry, fileThemeKeys, activeFormatThemeKey 
 import { detectFormat } from '@/lib/import/formatFilenameMatcher';
 import { modernTheme, type Theme } from '../useThemeStore';
 
-// Owner 2026-12-09: the original Medley Sound editor on the Amiga is a text UI, so DEViLBOX has no Medley look;
-// a Medley song shows the user's own (default) theme.
+// Owner 2026-12-09: Medley Sound, Dynamic Synthesizer and Synth Pack have no original pattern editor of their own
+// (text UI or none), so DEViLBOX has no look for them; their songs show the user's own (default) theme.
 const user: Theme = { id: 'user', name: 'User', colors: { ...modernTheme.colors } };
 
-describe('Medley uses the default theme', () => {
-  it.each(['medley', 'uade_mso'])('%s claims no format theme', (key) => {
+const KEYS = ['medley', 'uade_mso', 'dynamicSynthesizer', 'dynamicsynthesizer', 'synthPack', 'synthpack', 'uade_osp'];
+const FILES = ['combat.mso', 'dns.ptc', 'smp.ptc', 'centerbase_soft.osp', 'centerbase soft.osp', 'smp.set'];
+
+describe('Formats without their own editor use the default theme', () => {
+  it.each(KEYS)('%s claims no format theme', (key) => {
     expect(formatThemeRegistry.formats[key]).toBeUndefined();
     expect(resolveTheme(user, modernTheme, { formatThemesEnabled: true, activeFormatKeys: [key] })).toBe(user);
   });
 
-  it.each(['combat.mso'])('keys of a loaded %s file resolve to no format theme', (name) => {
+  it.each(FILES)('keys of a loaded %s file resolve to no format theme', (name) => {
     const keys = fileThemeKeys(detectFormat(name)?.key, name, false);
     expect(activeFormatThemeKey(keys, formatThemeRegistry)).toBeUndefined();
     expect(resolveTheme(user, modernTheme, { formatThemesEnabled: true, activeFormatKeys: keys })).toBe(user);
