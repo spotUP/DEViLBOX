@@ -682,8 +682,11 @@ class HivelyProcessor extends AudioWorkletProcessor {
         if (!ring) continue;
 
         this.wasm._hively_restore_voice_positions();
+        // A user-muted (or not soloed) channel feeds no dub send, as in the
+        // slot pass above: the dub bus reaches the mix (Nuade does the same).
+        const dubAudible = this.channelGains[ch] !== 0;
         for (let c = 0; c < numChannels; c++) {
-          this.wasm._hively_set_channel_gain(c, c === ch ? 1.0 : 0.0);
+          this.wasm._hively_set_channel_gain(c, c === ch && dubAudible ? 1.0 : 0.0);
         }
         const dubSamples = this.wasm._hively_render_frame(this.decodePtrL, this.decodePtrR);
         this.renderStats.dubPasses++;
