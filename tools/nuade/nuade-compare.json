@@ -4152,22 +4152,22 @@
    "ms": 619
   },
   {
-   "correlation": 0.9475759806256261,
+   "correlation": 0.932590624128008,
    "lagMs": -20,
    "windowSecs": 30,
    "uadeEndAt": -1,
    "nuadeEndAt": -1,
-   "peak": 0.5361328125,
-   "rms": 0.12097110644535204,
+   "peak": 0.5341796875,
+   "rms": 0.11507403908193815,
    "voices": 4,
    "player": "zoundmonitor",
-   "uadeRms": 0.11787588425419084,
-   "swapMs": 186.337583,
+   "uadeRms": 0.11310288580321652,
+   "swapMs": 126.40775000000008,
    "format": "zoundmonitor",
    "song": "public/data/songs/zoundmonitor/sonjavanveen.sng",
    "songPass": true,
    "sha": "9c790f0fa3355cb5561c4984",
-   "ms": 551
+   "ms": 463
   }
  ]
 }
