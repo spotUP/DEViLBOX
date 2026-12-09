@@ -40,6 +40,7 @@ import { parseNoteName } from '../../lib/tracker/noteValue';
 import { measureDjLayoutNow } from '@/lib/dj/djLayoutFit';
 import { activeSongCapabilities } from '@/hooks/useSongCapabilities';
 import { limitCellPatch } from '@/lib/formats/songCapabilities';
+import { SONG_INFO_TEXT_FIELDS } from '@/lib/song/songInfo';
 
 // ─── Note Parsing ──────────────────────────────────────────────────────────────
 
@@ -1542,6 +1543,17 @@ export function setProjectMetadata(params: Record<string, unknown>): Record<stri
   if (params.name !== undefined) updates.name = params.name;
   if (params.author !== undefined) updates.author = params.author;
   if (params.description !== undefined) updates.description = params.description;
+  // Song details (SongInfo): strings set a field, '' clears it; the cover is set through the editor dialog only.
+  const info: Record<string, unknown> = { ...useProjectStore.getState().metadata.info };
+  let infoChanged = false;
+  for (const key of SONG_INFO_TEXT_FIELDS) {
+    const v = params[key];
+    if (typeof v !== 'string') continue;
+    infoChanged = true;
+    if (v.trim() === '') delete info[key]; else info[key] = v;
+  }
+  if (params.removeCover === true) { delete info.cover; infoChanged = true; }
+  if (infoChanged) updates.info = info;
   useProjectStore.getState().setMetadata(updates);
   return { ok: true };
 }
