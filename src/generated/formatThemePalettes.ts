@@ -3920,32 +3920,6 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "uade_sun"
     ]
   },
-  "beathoven-synthesizer": {
-    "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
-    },
-    "structure": {
-      "font": "topaz"
-    },
-    "formats": [
-      "beathoven",
-      "uade_bvs"
-    ]
-  },
   "synthdream": {
     "card": {
       "chrome": "#888888",
@@ -5228,10 +5202,6 @@ export const CARD_LOGOS: Readonly<Record<string, readonly string[]>> = {
     "amiga-checkmark.svg"
   ],
   "suntronic": [
-    "commodore-amiga.svg",
-    "amiga-checkmark.svg"
-  ],
-  "beathoven-synthesizer": [
     "commodore-amiga.svg",
     "amiga-checkmark.svg"
   ],
