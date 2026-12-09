@@ -31,7 +31,7 @@ export const NarratorAdfUpload: React.FC<{ onLoaded?: () => void }> = ({ onLoade
   const onFile = async (file: File | undefined) => {
     if (!file) return;
     try {
-      useNarratorVoiceStore.getState().loadAdf(new Uint8Array(await file.arrayBuffer()));
+      await useNarratorVoiceStore.getState().loadAdf(new Uint8Array(await file.arrayBuffer()));
       notify.success('Amiga narrator voice loaded from Workbench disk');
       onLoaded?.();
     } catch (e) {

@@ -149,9 +149,14 @@ export function voiceFromNarratorDevice(bin: Uint8Array): VoiceData {
   };
 }
 
-/** The Amiga voice from a Workbench ADF: finds devs/narrator.device and reads it. */
-export function voiceFromAdf(adf: Uint8Array): VoiceData {
+/** devs/narrator.device from a Workbench ADF. Throws with a user-facing message when absent. */
+export function narratorDeviceFromAdf(adf: Uint8Array): Uint8Array {
   const dev = readAdfFile(adf, 'devs/narrator.device');
   if (!dev) throw new Error('No devs/narrator.device on this disk (needs an AmigaDOS Workbench 1.2 or 1.3 ADF)');
-  return voiceFromNarratorDevice(dev);
+  return dev;
+}
+
+/** The Amiga voice from a Workbench ADF: finds devs/narrator.device and reads it. */
+export function voiceFromAdf(adf: Uint8Array): VoiceData {
+  return voiceFromNarratorDevice(narratorDeviceFromAdf(adf));
 }

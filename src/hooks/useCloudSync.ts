@@ -10,6 +10,7 @@
 
 import { useEffect, useRef } from 'react';
 import { useAuthStore } from '@/stores/useAuthStore';
+import { useNarratorVoiceStore } from '@/stores/useNarratorVoiceStore';
 import { pushToCloud, pullFromCloud } from '@/lib/cloudSync';
 import { usePresetStore } from '@/stores/usePresetStore';
 import { useMasterFxUserPresetStore, MASTER_FX_USER_PRESETS_KEY } from '@/stores/useMasterFxUserPresetStore';
@@ -109,6 +110,7 @@ export function useCloudSync(): void {
     prevUserId.current = userId;
 
     console.log('[CloudSync] User logged in, starting full sync...');
+    void useNarratorVoiceStore.getState().syncFromAccount();
 
     (async () => {
       try {

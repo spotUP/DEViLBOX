@@ -31,6 +31,9 @@ COPY src/utils/ft2EffectDescriptions.ts /app/src/utils/ft2EffectDescriptions.ts
 COPY src/engine/furnace-dispatch/platforms.ts /app/src/engine/furnace-dispatch/platforms.ts
 COPY src/engine/furnace-dispatch/furnaceEffectTable.gen.ts /app/src/engine/furnace-dispatch/furnaceEffectTable.gen.ts
 COPY src/engine/furnace-dispatch/synthPlatforms.ts /app/src/engine/furnace-dispatch/synthPlatforms.ts
+# routes/narrator.ts derives the voice tables with the client's own reader (its vendor import is type-only).
+COPY src/engine/narrator/narratorVoiceFromAdf.ts /app/src/engine/narrator/narratorVoiceFromAdf.ts
+COPY src/engine/narrator/vendor/narrator /app/src/engine/narrator/vendor/narrator
 
 # Build TypeScript, then prune devDeps
 RUN npm run build && npm prune --production

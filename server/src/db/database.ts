@@ -7,7 +7,7 @@ import path from 'path';
 import fs from 'fs';
 import { createUserDirectory } from '../utils/fileSystem';
 
-const DB_DIR = process.env.DB_DIR || path.join(__dirname, '../../data');
+export const DB_DIR = process.env.DB_DIR || path.join(__dirname, '../../data');
 const DB_PATH = path.join(DB_DIR, 'devilbox.db');
 
 // Ensure data directory exists
@@ -337,6 +337,14 @@ export function initDatabase() {
 
     CREATE INDEX IF NOT EXISTS idx_ratings_item ON module_ratings(source, item_key);
     CREATE INDEX IF NOT EXISTS idx_ratings_user ON module_ratings(user_id);
+
+    -- Amiga narrator voice unlocks: a user proved they own narrator.device 33.2 (routes/narrator.ts)
+    CREATE TABLE IF NOT EXISTS narrator_unlocks (
+      user_id TEXT PRIMARY KEY,
+      device_sha256 TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
 
     -- Song analysis cache (shared across all users)
     -- Binary-packed arrays for compact storage (~5KB/song vs ~15KB JSON)
