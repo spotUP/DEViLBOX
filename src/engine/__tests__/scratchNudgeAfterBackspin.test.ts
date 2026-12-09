@@ -32,7 +32,8 @@ vi.mock('@engine/libopenmpt/LibopenmptEngine', () => ({
   },
 }));
 
-import { TrackerScratchController } from '../TrackerScratchController';
+import { TrackerScratchController, spinbackStep } from '../TrackerScratchController';
+import { spinbackTrack } from '../turntable/platterGestures';
 import type { TurntablePhysics } from '../turntable/TurntablePhysics';
 
 const DT_MS = 1000 / 60;
@@ -48,6 +49,7 @@ describe('forward nudge after a backspin', () => {
       _playbackStartTime: number; rafId: number | null;
       startPhysicsLoop(): void; enterScratchMode(r: unknown): void; exitScratchMode(r: unknown): void;
       engageScratchAudio(r: unknown): void; onScrollDelta(d: number, t: number, m?: number): boolean;
+      triggerSpinback(): void;
     };
     // Audio buffer paths are out of scope here: the tape never engages, the live song follows the rate.
     sc.engageScratchAudio = () => {};
@@ -56,20 +58,64 @@ describe('forward nudge after a backspin', () => {
     sc._playbackStartTime = -1e9;
 
     let now = 1000;
-    sc._isActive = true;
-    sc.lastEventTime = now;
-    sc.startPhysicsLoop();
-    sc.lastTickTime = now;
-    sc.physics.triggerSpinback();
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    sc.triggerSpinback();
     for (let i = 0; i < 180 && sc._isActive; i++) { now += DT_MS; frame!(now); } // 3 s to settle
     expect(sc._isActive).toBe(false);
 
     for (let i = 0; i < 6; i++) { now += DT_MS; sc.onScrollDelta(-120, now); frame!(now); }
     await new Promise((r) => setTimeout(r, 20)); // the LibOpenMPT import is dynamic
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     expect(state.replayerTempo).toBeGreaterThan(1);
     expect(state.mptTempo).toBeGreaterThan(1);
     // No NaN or out-of-range rate reached an engine at any point (LibOpenMPT accepts (0, 4]).
     expect(state.sent.filter((v) => !Number.isFinite(v) || v > 4)).toEqual([]);
+  });
+
+  // Owner 2026-12-09: the spinback was heard for about 130 ms. The motor physics impulse
+  // took 17 ms of record back; the decks' flick model takes about 0.6 s.
+  it('plays backward for at least 0.4 s and is over, at speed, inside 2 s', () => {
+    const motion = spinbackTrack();
+    let wentReverse = false, reverseSec = 0, endSec = -1, endRate = 0;
+    for (let sec = 0; sec <= 3 && endSec < 0; sec += 1 / 60) {
+      const step = spinbackStep(motion, sec, wentReverse);
+      wentReverse = step.wentReverse;
+      if (step.rate < 0) reverseSec += 1 / 60;
+      if (step.over) { endSec = sec; endRate = step.rate; }
+    }
+    expect(reverseSec).toBeGreaterThanOrEqual(0.4);
+    expect(endSec).toBeGreaterThan(0);
+    expect(endSec).toBeLessThanOrEqual(2);
+    expect(endRate).toBeGreaterThanOrEqual(0.97);
+  });
+
+  // A hidden tab gets no animation frames (visibilitychange calls forceStop): nothing of the
+  // spinback may stay behind, or the next scratch starts with the record driven from outside.
+  it('a forced stop in the middle of a spinback leaves no spinback and frees the physics', () => {
+    let frame: ((now: number) => void) | null = null;
+    vi.stubGlobal('requestAnimationFrame', (cb: (now: number) => void) => { frame = cb; return 1; });
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    const sc = new TrackerScratchController() as unknown as {
+      _isActive: boolean; physics: TurntablePhysics; spinback: unknown; rafId: number | null;
+      startPhysicsLoop(): void; enterScratchMode(r: unknown): void; releaseSmoothScrollAtRowLine(r: unknown): void;
+      triggerSpinback(): void; forceStop(): void;
+    };
+    sc.enterScratchMode = () => { sc._isActive = true; sc.startPhysicsLoop(); };
+    sc.releaseSmoothScrollAtRowLine = () => {};
+    let now = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    sc.triggerSpinback();
+    for (let i = 0; i < 12; i++) { now += DT_MS; frame!(now); } // 200 ms in: the record runs backward
+    expect(sc.spinback).not.toBeNull();
+    expect(sc.physics.externallyDriven).toBe(true);
+    sc.forceStop();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    expect(sc._isActive).toBe(false);
+    expect(sc.spinback).toBeNull();
+    expect(sc.physics.externallyDriven).toBe(false);
+    expect(sc.rafId).toBeNull();
+    expect(state.replayerTempo).toBe(1);
   });
 });

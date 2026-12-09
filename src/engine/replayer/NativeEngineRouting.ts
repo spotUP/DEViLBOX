@@ -1391,12 +1391,18 @@ export function stopC64SidEngine(c64SidEngine: C64SIDEngine): void {
 // Pause native engines (called from TrackerReplayer.pause())
 // ---------------------------------------------------------------------------
 
-export function pauseNativeEngines(routedNativeEngines: Set<string>): void {
+/**
+ * `forScratch`: the caller resumes right after (tracker scratch). An engine that cannot be resumed is then left
+ * alone: stopping it tears the song down and resumeNativeEngines never brings it back (classic UADE went silent
+ * after a backward scratch, 2026-12-09). The scratch holds those by rate, and UADE by its own pause.
+ */
+export function pauseNativeEngines(routedNativeEngines: Set<string>, forScratch = false): void {
   if (routedNativeEngines.size === 0) return;
   const toneEngine = getToneEngine();
 
   for (const st of routedNativeEngines) {
     const desc = WASM_ENGINES.find(e => e.synthType === st);
+    if (forScratch && !(desc?.supportsPause && desc.supportsResume)) continue;
     if (!desc) {
       // Not a registered WASM engine (e.g., UADESynth) - use generic stop
       try { toneEngine.stopNativeEngine(st); } catch { /* ignored */ }

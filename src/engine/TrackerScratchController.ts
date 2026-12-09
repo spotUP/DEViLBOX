@@ -35,6 +35,7 @@ import { resolveWasmPattern } from '@/components/tracker/wasmPatternHold';
 import { heardContextTime } from './audioLatency';
 import { SCRATCH_PATTERNS, scratchEffectSlot, type ScratchPattern, type ScratchFrame } from './dj/DJScratchEngine';
 import { TurntablePhysics } from './turntable/TurntablePhysics';
+import { spinbackTrack, type PlatterTrack } from './turntable/platterGestures';
 import { globalSingleton } from '@/utils/globalSingleton';
 
 /** The tape read head is back at the needle moving forward at a speed the live song can carry. */
@@ -56,6 +57,16 @@ export function scratchScrollIsInertiaTail(idleMs: number, absDelta: number): bo
 
 export function scratchTapeReachedNeedle(tapeRows: number, rate: number): boolean {
   return tapeRows >= 0 && rate >= LIVE_MIN_RATE;
+}
+
+/**
+ * The record's speed at `sec` into a spinback, and whether the gesture is over (back at
+ * speed after the reverse, or the model's time is up). Same end rule as DJActions.spinbackDeck.
+ */
+export function spinbackStep(motion: PlatterTrack, sec: number, wentReverse: boolean): { rate: number; wentReverse: boolean; over: boolean } {
+  const rate = motion.rateAt(sec);
+  const reversed = wentReverse || rate < -0.05;
+  return { rate, wentReverse: reversed, over: (reversed && rate >= 0.97) || sec >= motion.durSec };
 }
 
 // ─── Tuning constants ────────────────────────────────────────────────────────
@@ -151,6 +162,8 @@ export class TrackerScratchController {
   private tapeEngaged = false;
   /** Tape read head relative to the needle, in rows (<= 0: the tape never holds audio past it). */
   private tapeRows = 0;
+  /** A spinback in progress: the DJ decks' hand-flick model drives the record, not the motor physics. */
+  private spinback: { motion: PlatterTrack; startedAt: number; wentReverse: boolean } | null = null;
   private tapeStopTimerId: ReturnType<typeof setTimeout> | null = null;
   /** Pattern length at scratch start (for wrapping) */
   private scratchPatternLength = 64;
@@ -483,7 +496,18 @@ export class TrackerScratchController {
       this.enterScratchMode(replayer);
     }
 
-    this.physics.triggerSpinback();
+    // The decks' two-body flick (platterGestures.spinbackTrack): about 0.6 s heard backward.
+    // The physics impulse was clamped to -1x in its first tick and the slipmat had the
+    // record forward again 50 ms later: 17 ms of record went back, then the tape handed
+    // over at 0.47x ("spinback heard on tape only ~130 ms", 2026-12-09).
+    this.spinback = { motion: spinbackTrack(), startedAt: performance.now(), wentReverse: false };
+    this.physics.externallyDriven = true;
+    this.lastEventTime = this.spinback.startedAt;
+  }
+
+  private endSpinback(): void {
+    this.spinback = null;
+    this.physics.externallyDriven = false;
   }
 
   /**
@@ -725,6 +749,8 @@ export class TrackerScratchController {
 
   private exitScratchMode(replayer: TrackerReplayer): void {
     this._isActive = false;
+    this.endSpinback();
+    this.pointerGrab = false;
     this.clearScrollReleaseTimer();
     this.stopPhysicsLoop();
 
@@ -837,7 +863,9 @@ export class TrackerScratchController {
         return;
       }
 
-      const dt = (now - this.lastTickTime) / 1000; // seconds
+      // A stalled frame (tab switch, long task) is not record travel: without the cap the
+      // row offset and the tape position jumped by the whole stall.
+      const dt = Math.min((now - this.lastTickTime) / 1000, 0.05); // seconds
       this.lastTickTime = now;
 
       // Pointer events stop when the hand stops, so the last drag speed would persist:
@@ -846,8 +874,18 @@ export class TrackerScratchController {
         this.physics.setHandVelocity(0);
       }
 
-      // Tick physics
-      const rate = this.physics.tick(dt);
+      // Tick physics; during a spinback the flick model sets the record's speed. A hand on the record ends it.
+      if (this.spinback && this.physics.touching) this.endSpinback();
+      let rate: number;
+      if (this.spinback) {
+        const step = spinbackStep(this.spinback.motion, (now - this.spinback.startedAt) / 1000, this.spinback.wentReverse);
+        rate = step.rate;
+        this.spinback.wentReverse = step.wentReverse;
+        this.physics.followRate(rate);
+        if (step.over) this.endSpinback(); // the motor carries on from this speed
+      } else {
+        rate = this.physics.tick(dt);
+      }
 
       // Accumulate visual row offset: rate × dt × rowsPerSecond
       const ts = useTransportStore.getState();
@@ -858,7 +896,8 @@ export class TrackerScratchController {
       // The tape holds the song up to the needle; past it only the live song has audio.
       const replayer = getTrackerReplayer();
       if (this.tapeEngaged) {
-        this.tapeRows += rows;
+        // Never ahead of the needle: the read head is held there (worklet holdAtNeedle).
+        this.tapeRows = Math.min(0, this.tapeRows + rows);
         if (scratchTapeReachedNeedle(this.tapeRows, rate)) this.handOverToSong(replayer, rate);
         else this.applyPlaybackRate(rate); // worklet smooths per sample
       } else if (rate < LIVE_MIN_RATE) {
@@ -879,7 +918,7 @@ export class TrackerScratchController {
         Math.abs(rate - 1) < 0.01 &&
         !this._pendingStop &&
         !this.physics.touching &&
-        !this.physics.spinbackActive &&
+        !this.spinback &&
         !this.physics.powerCutActive &&
         !this.physics.eBrakeActive &&
         !this.tapeEngaged
@@ -1240,6 +1279,11 @@ export function getTrackerScratchController(): TrackerScratchController {
         }
       });
     });
+    // A hidden tab gets no animation frames: the record would hang at its last speed with the
+    // song held behind the tape until the tab came back. The scratch ends and the song plays on.
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => { if (document.hidden) ctrl.forceStop(); });
+    }
     return ctrl;
   });
 }

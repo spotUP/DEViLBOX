@@ -2132,10 +2132,19 @@ export class TrackerReplayer {
 
   /** LibOpenMPT was paused by the scratch and is owed a resume. */
   private scratchPausedLibopenmpt = false;
+  private scratchPausedUade = false;
 
   /** Pause all active WASM engines (for scratch mode) */
   pauseNativeEnginesForScratch(): void {
-    pauseNativeEngines(this.routedNativeEngines);
+    pauseNativeEngines(this.routedNativeEngines, true);
+    // Classic UADE has no descriptor and no resume: a stop tears the song down for good. Its worklet pause is a
+    // toggle, so the flag keeps it to one pause and one resume per scratch.
+    if (this.routedNativeEngines.has('UADESynth') && !this.scratchPausedUade) {
+      this.scratchPausedUade = true;
+      void import('@engine/uade/UADEEngine').then(({ UADEEngine }) => {
+        if (UADEEngine.hasInstance()) UADEEngine.getInstance().pause();
+      }).catch(() => { this.scratchPausedUade = false; });
+    }
     // LibOpenMPT is not a routed native engine. Held only by tempo/pitch factor
     // 0.001 it rendered on at a crawl, and after the hand-over the live song was
     // low rumble until its stretched tick ran out (measured ~230 ms, 2026-12-09:
@@ -2151,6 +2160,12 @@ export class TrackerReplayer {
   /** Resume all active WASM engines (after scratch mode) */
   resumeNativeEnginesAfterScratch(): void {
     resumeNativeEngines(this.routedNativeEngines, this._muted);
+    if (this.scratchPausedUade) {
+      this.scratchPausedUade = false;
+      void import('@engine/uade/UADEEngine').then(({ UADEEngine }) => {
+        if (UADEEngine.hasInstance()) UADEEngine.getInstance().pause();
+      }).catch(() => { /* engine not loadable here */ });
+    }
     if (this.scratchPausedLibopenmpt) {
       this.scratchPausedLibopenmpt = false;
       const muted = this._muted;
