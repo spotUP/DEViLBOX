@@ -419,6 +419,13 @@ export function parseDaveLoweNewFile(buffer: ArrayBuffer, filename: string): Tra
     blockRows,
   };
 
+  // Second format (Super Street Fighter II set: long at 24 is 0, Check2 `tst.l 24(A0)` / `clr.b` CurrentFormat) plays
+  // through Play_2: lbC009C88 counts frames against the speed long Init_2 reads at word0 (`MOVE.L (A1)+,lbL0097D0`)
+  // and skips the sequencer on every (speed+1)th frame (lbW0097D4). A processed tick lasts (s+1)/s frames, so the
+  // grid tempo is 125*s/(s+1) (fractional, as DavidWhittakerParser). Speed 0 would skip every frame; keep 125 then.
+  const play2Speed = u32BE(buf, 24) === 0 ? u32BE(buf, u16BE(buf, 0)) : 0;
+  const initialBPM = play2Speed > 0 ? (125 * play2Speed) / (play2Speed + 1) : 125;
+
   return {
     name: `${moduleName} [Dave Lowe New]`,
     format: 'MOD' as TrackerFormat,
@@ -429,7 +436,7 @@ export function parseDaveLoweNewFile(buffer: ArrayBuffer, filename: string): Tra
     restartPosition: 0,
     numChannels: 4,
     initialSpeed: songStep,
-    initialBPM: 125,
+    initialBPM,
     linearPeriods: false,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,
