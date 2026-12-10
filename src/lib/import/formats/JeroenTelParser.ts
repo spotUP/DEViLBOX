@@ -544,11 +544,10 @@ export async function parseJeroenTelFile(
     }
 
     // Read speed values from subsong entry
+    // +16 is the voice slot (always 12), +17 the speed: a step every speed + 2 ticks at 50 Hz (nuade jeroentel.c jt_tick:
+    // the counter runs $FF (notes read), $FE -> speed, ..., 0 (durations count down)).
     let speed1 = 6;
-    if (subsongOff + 17 < buf.length) {
-      speed1 = buf[subsongOff + 16] || 6;
-      // speed2 at +17 is the alternate speed (not used in pattern display)
-    }
+    if (subsongOff + 17 < buf.length) speed1 = buf[subsongOff + 17] + 2;
 
     // Parse each voice's sequence to determine steps
     // Voice sequence format: bytes where < 0x80 = track index, >= 0x80 = transpose delta,
@@ -560,8 +559,8 @@ export async function parseJeroenTelFile(
     const voiceSteps: VoiceStep[][] = [[], [], [], []];
     /** Per pattern, channel, row: file offset of the note byte of the entry starting there (-1: none). */
     const cellOffsetMap: number[][][] = [];
-    /** Per pattern, channel: the transpose the grid notes were shifted by. */
-    const transposeMap: number[][] = [];
+    /** Per pattern, channel, row: the transpose the grid note there was shifted by. */
+    const transposeMap: number[][][] = [];
 
     for (let v = 0; v < 4; v++) {
       let seqOff = voiceSeqOffs[v];
@@ -588,35 +587,22 @@ export async function parseJeroenTelFile(
       }
     }
 
-    // The number of pattern "steps" = max voice sequence length
-    const numSteps = Math.max(1, ...voiceSteps.map(s => s.length));
-
-    // For each step, look up the track in the track pointer table and parse it
-    for (let step = 0; step < numSteps; step++) {
-      const channelRows: TrackerCell[][] = [[], [], [], []];
-      const channelOffs: number[][] = [[], [], [], []];
-      const transposeRow: number[] = [0, 0, 0, 0];
-      let maxRows = 0;
-
-      for (let ch = 0; ch < 4; ch++) {
-        const vstep = voiceSteps[ch][step];
-        if (!vstep) continue;
-
-        // Look up track pointer: trackTableOff + trackIndex * 4 → absolute pointer
+    // Each voice walks its own sequence: a track ends on that voice alone, so the voices are not in step at
+    // sequence boundaries (nuade jeroentel.c step_voice). The grid is therefore one timeline per voice, laid
+    // end to end and cut into fixed-size patterns, with a per-row transpose for the note edit.
+    const voiceRows: TrackerCell[][] = [[], [], [], []];
+    const voiceOffs: number[][] = [[], [], [], []];
+    const voiceTransposes: number[][] = [[], [], [], []];
+    for (let ch = 0; ch < 4; ch++) {
+      for (const vstep of voiceSteps[ch]) {
+        // Look up track pointer: trackTableOff + trackIndex * 4 -> absolute pointer
         const tpOff = ptrs.trackTableOff + vstep.trackIndex * 4;
         if (tpOff + 3 >= buf.length) continue;
         const trackAbs = readLong(buf, tpOff);
         const trackFileOff = (trackAbs - ptrs.origin) & 0xFFFFFFFF;
         if (trackFileOff >= buf.length) continue;
 
-        const entries = parseJTTrack(buf, trackFileOff);
-
-        // Expand entries into rows (each entry occupies `duration` rows, with
-        // the note/instrument on the first row and empty rows for the rest)
-        const rows: TrackerCell[] = [];
-        const offs: number[] = [];
-        transposeRow[ch] = vstep.transpose;
-        for (const entry of entries) {
+        for (const entry of parseJTTrack(buf, trackFileOff)) {
           // JT note n plays the period ProTracker's index n + 1 does. Measured against the Paula writes of
           // stormlord title.jt: with index + 12 every grid note sat one semitone under the period the player
           // wrote (voice 2: grid 25, 24, 32, 31 against periods 404, 428, 269, 285 = notes 26, 25, 33, 32), so a
@@ -624,12 +610,8 @@ export async function parseJeroenTelFile(
           const noteVal = entry.note > 0
             ? amigaNoteToXM(entry.note + vstep.transpose) + JT_NOTE_OFFSET
             : 0;
-
-          // Clamp note to valid XM range
-          const clampedNote = noteVal > 0 ? Math.max(1, Math.min(96, noteVal)) : 0;
-
-          rows.push({
-            note: clampedNote,
+          voiceRows[ch].push({
+            note: noteVal > 0 ? Math.max(1, Math.min(96, noteVal)) : 0,
             instrument: entry.instrument >= 0 ? entry.instrument + 1 : 0,
             volume: entry.volume > 0 ? (0x10 + Math.min(entry.volume, 64)) : 0,
             effTyp: entry.slide > 0 ? 0x03 : 0,
@@ -637,64 +619,47 @@ export async function parseJeroenTelFile(
             effTyp2: 0,
             eff2: 0,
           });
-
-          offs.push(entry.noteAt);
-          // Fill remaining duration rows with empty cells
-          for (let d = 1; d < Math.max(1, entry.duration); d++) {
-            offs.push(-1);
-            rows.push({
-              note: 0, instrument: 0, volume: 0,
-              effTyp: 0, eff: 0, effTyp2: 0, eff2: 0,
-            });
+          voiceOffs[ch].push(entry.noteAt);
+          voiceTransposes[ch].push(vstep.transpose);
+          // An entry of duration d holds its voice d + 1 steps (read at $FF with duration d; counted down at 0 until $FF).
+          for (let d = 1; d <= entry.duration; d++) {
+            voiceRows[ch].push({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
+            voiceOffs[ch].push(-1);
+            voiceTransposes[ch].push(vstep.transpose);
           }
         }
-
-        channelRows[ch] = rows;
-        channelOffs[ch] = offs;
-        if (rows.length > maxRows) maxRows = rows.length;
       }
+    }
 
-      // Normalize to a power-of-2-friendly length (round up to 16/32/64/128)
-      if (maxRows === 0) maxRows = 64;
-      let patLen = 64;
-      if (maxRows <= 16) patLen = 16;
-      else if (maxRows <= 32) patLen = 32;
-      else if (maxRows <= 64) patLen = 64;
-      else if (maxRows <= 128) patLen = 128;
-      else patLen = 128;
+    // The first voice to reach its sequence end ($FF) sends all four back to their first entry (nuade end_song), so the
+    // song is as long as its shortest voice; the rest of a longer voice is never heard.
+    const voiceLengths = voiceRows.map((r) => r.length).filter((n) => n > 0);
+    const totalRows = Math.max(1, voiceLengths.length > 0 ? Math.min(...voiceLengths) : 1);
+    const JT_ROWS_PER_PATTERN = 64;
+    const numSteps = Math.ceil(totalRows / JT_ROWS_PER_PATTERN);
 
-      const emptyCell: TrackerCell = {
-        note: 0, instrument: 0, volume: 0,
-        effTyp: 0, eff: 0, effTyp2: 0, eff2: 0,
-      };
+    for (let step = 0; step < numSteps; step++) {
+      const start = step * JT_ROWS_PER_PATTERN;
+      const patLen = Math.min(JT_ROWS_PER_PATTERN, totalRows - start);
 
-      const channels: ChannelData[] = Array.from({ length: 4 }, (_, ch) => {
-        const rows = channelRows[ch];
-        // Pad or truncate to patLen
-        const paddedRows: TrackerCell[] = [];
-        for (let r = 0; r < patLen; r++) {
-          paddedRows.push(r < rows.length ? rows[r] : { ...emptyCell });
-        }
-        return {
-          id: `channel-${ch}`,
-          name: `Channel ${ch + 1}`,
-          muted: false,
-          solo: false,
-          collapsed: false,
-          volume: 100,
-          pan: ch === 0 || ch === 3 ? -50 : 50,
-          instrumentId: null,
-          color: null,
-          rows: paddedRows,
-        };
-      });
-
-      cellOffsetMap.push(channelOffs.map((o) => {
-        const padded = o.slice(0, patLen);
-        while (padded.length < patLen) padded.push(-1);
-        return padded;
+      const channels: ChannelData[] = Array.from({ length: 4 }, (_, ch) => ({
+        id: `channel-${ch}`,
+        name: `Channel ${ch + 1}`,
+        muted: false,
+        solo: false,
+        collapsed: false,
+        volume: 100,
+        pan: ch === 0 || ch === 3 ? -50 : 50,
+        instrumentId: null,
+        color: null,
+        rows: Array.from({ length: patLen }, (_, r) => voiceRows[ch][start + r]
+          ?? { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 }),
       }));
-      transposeMap.push(transposeRow);
+
+      cellOffsetMap.push([0, 1, 2, 3].map((ch) =>
+        Array.from({ length: patLen }, (_, r) => voiceOffs[ch][start + r] ?? -1)));
+      transposeMap.push([0, 1, 2, 3].map((ch) =>
+        Array.from({ length: patLen }, (_, r) => voiceTransposes[ch][start + r] ?? 0)));
 
       const pattern: Pattern = {
         id: `pattern-${step}`,
@@ -737,7 +702,7 @@ export async function parseJeroenTelFile(
           formatId: 'jeroenTel',
           patternDataFileOffset: 0, // not used (getCellFileOffset overrides)
           bytesPerCell: 1,
-          rowsPerPattern: 128,
+          rowsPerPattern: 64,
           numChannels: 4,
           numPatterns: patterns.length,
           moduleSize: buffer.byteLength,
@@ -748,7 +713,7 @@ export async function parseJeroenTelFile(
             const at = cellOffsetMap[pattern]?.[channel]?.[row] ?? -1;
             if (wasNote === undefined || cell.note === wasNote) return { patches: [], noteUnchanged: true };
             if (at < 0) return { patches: [], noteUnchanged: false };
-            const raw = (cell.note > 0 ? cell.note - 12 - JT_NOTE_OFFSET : 0) - (transposeMap[pattern][channel] ?? 0);
+            const raw = (cell.note > 0 ? cell.note - 12 - JT_NOTE_OFFSET : 0) - (transposeMap[pattern]?.[channel]?.[row] ?? 0);
             return { patches: [[at, Math.max(0, Math.min(0x7F, raw))]], noteUnchanged: true };
           },
           getCellFileOffset: (pattern: number, row: number, channel: number): number =>
