@@ -169,6 +169,8 @@ export interface IsolationCapableEngine {
   maxIsolationSlots?(): number;
   addIsolation(slotIndex: number, channelMask: number): void;
   removeIsolation(slotIndex: number): void;
+  /** Retarget a running slot to new channels without recreating it. Absent: addIsolation is used. */
+  updateIsolationMask?(slotIndex: number, channelMask: number): void;
   diagIsolation?(): void;
   getWorkletNode(): AudioWorkletNode | null;
   getAudioContext(): AudioContext | null;
@@ -1225,14 +1227,31 @@ export class ChannelRoutedEffectsManager {
     const wanted = planIsolationSlots(channelEffects, routedEffects);
     const built = this.slots.filter((s): s is IsolationSlot => s !== null);
     if (wanted.length === 0 || built.length !== wanted.length) return false;
+    // A retarget changes only which channels a slot carries: compare the effects without their target.
+    const untargeted = (effects: EffectConfig[]): string =>
+      JSON.stringify(effects.map(({ selectedChannels: _s, channelRole: _r, ...rest }) => rest));
     for (const [i, w] of wanted.entries()) {
       const slot = this.slots[i];
       const effects = [...w.inserts, ...w.routed];
-      if (!slot || slot.channelMask !== w.channelMask) return false;
+      if (!slot) return false;
       if (effects.some(e => e.sidechainSource !== undefined || e.parameters?.sidechainSource !== undefined)) return false;
-      if (JSON.stringify(slot.effectConfigs) !== JSON.stringify(effects)) return false;
+      if (untargeted(slot.effectConfigs) !== untargeted(effects)) return false;
     }
-    for (const slot of built) engine.addIsolation(slot.slotIndex, slot.channelMask);
+    // Retarget the running slots in place. A slot created mid-song is seeked by order/row and has
+    // none of the notes struck on earlier rows, so recreating it on every channel click dropped the
+    // retargeted channels until their next note (MASTERFX-RETARGET-DROPOUT).
+    for (const [i, w] of wanted.entries()) {
+      const slot = this.slots[i]!;
+      if (slot.stripJunction) {
+        for (const ch of slot.channels) if (!w.channels.includes(ch)) this.stripRouter?.(ch, null);
+        for (const ch of w.channels) if (!slot.channels.includes(ch)) this.stripRouter?.(ch, slot.stripJunction);
+      }
+      slot.channels = [...w.channels];
+      slot.channelMask = w.channelMask;
+      slot.effectConfigs = [...w.inserts, ...w.routed];
+      if (engine.updateIsolationMask) engine.updateIsolationMask(slot.slotIndex, slot.channelMask);
+      else engine.addIsolation(slot.slotIndex, slot.channelMask);
+    }
     return true;
   }
 

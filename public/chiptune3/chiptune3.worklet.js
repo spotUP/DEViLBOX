@@ -217,12 +217,6 @@ class MPT extends AudioWorkletProcessor {
 		if (!this.leftPtr || !this.rightPtr) { this._silentReason = 'no-buffers'; return true }
 		if (this.paused) { this._silentReason = 'paused'; this.applyLead_(outputList); return true }
 
-		// Re-apply main mute + volume every render to guard against loop/seek resets
-		if (this.isolatedBits && this.muteFunc) {
-			const effectiveMainMask = this.userMuteMask & ~this.isolatedBits
-			this.applyChannelIsolation_(this.extPtr, this.muteFunc, this.volumeFunc, effectiveMainMask)
-		}
-
 		const left = outputList[0][0]
 		const right = outputList[0][1]
 
@@ -322,16 +316,24 @@ class MPT extends AudioWorkletProcessor {
 			if (!outSlot || !outSlot[0] || !outSlot[1]) continue
 
 			// Re-apply mute + volume EVERY render to guard against loop/seek resets
-			const effectiveSlotMask = slot.channelMask & this.userMuteMask
-			this.applyChannelIsolation_(slot.extPtr, slot.muteFunc, slot.volumeFunc, effectiveSlotMask)
+			this.applyChannelIsolation_(slot.extPtr, slot.muteFunc, slot.volumeFunc, slot.channelMask)
 
 			const bufLen = left.length // same size as main output
 			const frames = libopenmpt._openmpt_module_read_float_stereo(
 				slot.modulePtr, sampleRate, bufLen, slot.leftPtr, slot.rightPtr
 			)
 			if (frames > 0) {
-				outSlot[0].set(libopenmpt.HEAPF32.subarray(slot.leftPtr / 4, slot.leftPtr / 4 + frames))
-				outSlot[1].set(libopenmpt.HEAPF32.subarray(slot.rightPtr / 4, slot.rightPtr / 4 + frames))
+				const sl = libopenmpt.HEAPF32.subarray(slot.leftPtr / 4, slot.leftPtr / 4 + frames)
+				const sr = libopenmpt.HEAPF32.subarray(slot.rightPtr / 4, slot.rightPtr / 4 + frames)
+				outSlot[0].set(sl)
+				outSlot[1].set(sr)
+				// The main module always renders every channel; what a slot produced is taken
+				// out of the main output here. Main + slots is the full mix in every quantum by
+				// construction, whatever state the slot's replayer is in: a slot made mid-song
+				// lacks the notes struck earlier, and those simply stay in the main output until
+				// the slot carries them (MASTERFX-RETARGET-DROPOUT). Masking the channels out of
+				// the main replayer instead dropped them until both replayers agreed.
+				for (let i = 0; i < frames; i++) { left[i] -= sl[i]; right[i] -= sr[i] }
 				this._leadTouched[s + 1] = 1
 			}
 		}
@@ -1040,9 +1042,9 @@ class MPT extends AudioWorkletProcessor {
 	}
 
 	/**
-	 * Belt-and-suspenders channel isolation: set BOTH mute status AND channel volume.
-	 * Mute alone can be reset by libopenmpt on loop/seek; volume provides a second layer.
-	 * Used for isolation modules; main module uses applyMuteMask_ only (volume stays at 1).
+	 * Make a secondary instance (isolation or dub slot) render only the channels in mask.
+	 * The user's mutes are applied as on the main module (applyMuteMask_), so main and slot
+	 * agree on them sample for sample; the main module itself never goes through here.
 	 */
 	applyChannelIsolation_(extPtr, muteFunc, volumeFunc, mask) {
 		if (!muteFunc || !extPtr || !libopenmpt.wasmTable) return false
@@ -1052,7 +1054,11 @@ class MPT extends AudioWorkletProcessor {
 		for (let ch = 0; ch < Math.min(this.channels, 32); ch++) {
 			const active = (mask & (1 << ch)) !== 0
 			try {
-				muteFn(extPtr, ch, active ? 0 : 1)
+				// Leave a channel out by channel volume where we can: a libopenmpt mute stops the
+				// channel's voice, so a channel retargeted into the slot had no held note until
+				// the next one (MASTERFX-RETARGET-DROPOUT). Volume 0 keeps the voice running.
+				const userOn = (this.userMuteMask & (1 << ch)) !== 0
+				muteFn(extPtr, ch, userOn && (active || volFn) ? 0 : 1)
 				if (volFn) volFn(extPtr, ch, active ? 1.0 : 0.0)
 			} catch(e) { return false }
 		}
@@ -1060,28 +1066,11 @@ class MPT extends AudioWorkletProcessor {
 	}
 
 	/**
-	 * Recompute and apply the combined mute mask for the main module.
-	 * Effective mask = userMuteMask & ~isolatedBits — a channel is audible
-	 * in main output ONLY if the user hasn't muted it AND it's not isolated.
+	 * Apply the user's mutes to the main module. Isolated channels are NOT masked out of
+	 * it: process() subtracts what the slots rendered (see there).
 	 */
 	recomputeMainMask_() {
-		if (!this.extPtr || !this.muteFunc) return
-		const effectiveMask = this.userMuteMask & ~this.isolatedBits
-		if (this.isolatedBits) {
-			// While isolation is active, use both mute + volume for reliability
-			this.applyChannelIsolation_(this.extPtr, this.muteFunc, this.volumeFunc, effectiveMask)
-		} else {
-			// No isolation active — only use mute, restore all volumes to 1.0
-			this.applyMuteMask_(this.extPtr, this.muteFunc, effectiveMask)
-			if (this.volumeFunc && libopenmpt.wasmTable) {
-				const volFn = libopenmpt.wasmTable.get(this.volumeFunc)
-				if (volFn) {
-					for (let ch = 0; ch < Math.min(this.channels, 32); ch++) {
-						try { volFn(this.extPtr, ch, 1.0) } catch { /* */ }
-					}
-				}
-			}
-		}
+		this.applyMuteMask_(this.extPtr, this.muteFunc, this.userMuteMask)
 	}
 
 	/**
@@ -1092,8 +1081,7 @@ class MPT extends AudioWorkletProcessor {
 		for (let s = 0; s < MAX_ISOLATION_SLOTS; s++) {
 			const slot = this.isolationSlots[s]
 			if (!slot) continue
-			const effectiveSlotMask = slot.channelMask & this.userMuteMask
-			this.applyChannelIsolation_(slot.extPtr, slot.muteFunc, slot.volumeFunc, effectiveSlotMask)
+			this.applyChannelIsolation_(slot.extPtr, slot.muteFunc, slot.volumeFunc, slot.channelMask)
 		}
 	}
 
@@ -1198,8 +1186,7 @@ class MPT extends AudioWorkletProcessor {
 
 		// Apply mute AND volume — belt-and-suspenders for reliable channel isolation.
 		// Mute alone can be reset by libopenmpt loop/seek; volume provides a backup.
-		const effectiveSlotMask = channelMask & this.userMuteMask
-		const maskOk = this.applyChannelIsolation_(extPtr, muteFunc, volumeFunc, effectiveSlotMask)
+		const maskOk = this.applyChannelIsolation_(extPtr, muteFunc, volumeFunc, channelMask)
 		if (!maskOk) {
 			// Muting failed — abort to prevent all channels going through effects
 			libopenmpt._openmpt_module_ext_destroy(extPtr)
@@ -1210,10 +1197,11 @@ class MPT extends AudioWorkletProcessor {
 		}
 
 		this.isolationSlots[slotIndex] = slot
+		this.syncIsolatedBits_()
 		this.port.postMessage({
 			cmd: 'isolationReady', slotIndex,
 			channelMask, muteFunc, volumeFunc,
-			effectiveSlotMask: effectiveSlotMask,
+			effectiveSlotMask: channelMask & this.userMuteMask,
 			userMuteMask: this.userMuteMask,
 			isolatedBits: this.isolatedBits,
 			channels: this.channels,
@@ -1237,6 +1225,14 @@ class MPT extends AudioWorkletProcessor {
 		if (slot.rightPtr) libopenmpt._free(slot.rightPtr)
 
 		this.isolationSlots[slotIndex] = null
+		this.syncIsolatedBits_()
+	}
+
+	/** isolatedBits is bookkeeping for the diagnostics only; it follows the slots. */
+	syncIsolatedBits_() {
+		let bits = 0
+		for (const slot of this.isolationSlots) if (slot) bits |= slot.channelMask
+		this.isolatedBits = bits
 	}
 
 	/**
@@ -1247,8 +1243,8 @@ class MPT extends AudioWorkletProcessor {
 		const slot = this.isolationSlots[slotIndex]
 		if (!slot) return
 		slot.channelMask = channelMask
-		const effectiveSlotMask = channelMask & this.userMuteMask
-		this.applyChannelIsolation_(slot.extPtr, slot.muteFunc, slot.volumeFunc, effectiveSlotMask)
+		this.applyChannelIsolation_(slot.extPtr, slot.muteFunc, slot.volumeFunc, channelMask)
+		this.syncIsolatedBits_()
 	}
 
 	/**
