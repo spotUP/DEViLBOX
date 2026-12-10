@@ -90,7 +90,7 @@ export function liveEditRoute(song: TrackerSong): { route: LiveEditRoute; engine
   if (song.libopenmptFileData && !song.uadeEditableFileData && (song.uadePatternLayout?.formatId?.startsWith('med_') || song.uadePatternLayout?.formatId === 'etx')) return at('med-module');
   if (song.uadePatternLayout) return at('chip-ram');
   // A module UADE plays whose edit only the exporter can place (G24): the exported bytes are diffed into chip RAM.
-  if (song.uadeEditableFileData) return at('uade-module');
+  if (song.uadeEditableFileData && !song.libopenmptFileData) return at('uade-module');
   return at('none');
 }
 

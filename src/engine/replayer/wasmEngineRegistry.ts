@@ -1338,6 +1338,9 @@ export function shouldActivate(desc: NativeEngineDescriptor, song: TrackerSong):
   // grid (PumaTracker says 'MOD' for Amiga separation and editing), so the
   // PumaTracker and Psycle engines never started (owner, 2026-10-05: our own
   // WASM engines play whenever they can).
+  // libopenmpt plays a song that carries its bytes (TrackerReplayer starts it on its own); UADE
+  // starting too was a second engine, or "UADE could not play" for a PC module (DigiTrakker .mdl).
+  if (desc.fileDataKey === 'uadeEditableFileData' && song.libopenmptFileData) return false;
   return !!song[desc.fileDataKey];
 }
 
