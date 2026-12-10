@@ -2624,7 +2624,7 @@ class UADEProcessor extends AudioWorkletProcessor {
     // Every sample of the 4 Paula channels, for the oscilloscopes and
     // the per-channel role classifiers (worklets/channel-stream.js).
     if (this._oscEnabled && globalThis.DevilboxChannelStream) {
-      this._stream ||= new globalThis.DevilboxChannelStream(this.port, sampleRate);
+      this._stream ||= new globalThis.DevilboxChannelStream(this.port, sampleRate, 1024, 0.5) /* Paula voices at mix level, 0.5 full scale */;
       this._stream.write(4, chFrames, (ch, i) => chans[ch][i]);
     }
   }

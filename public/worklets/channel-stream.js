@@ -23,9 +23,13 @@ if (!globalThis.DevilboxChannelStream) {
      * @param {MessagePort} port   the engine processor's port
      * @param {number} sampleRate  the context's sample rate
      * @param {number} chunk       samples per voice per message
+     * @param {number} fullScale   the float level a voice reaches at full scale. An engine whose voice buffers are at
+     *                             their level in the mix (Paula: two voices summed per side, each at most 0.5) passes
+     *                             that level, so the scopes and the meters read from them show the voice at full height.
      */
-    constructor(port, sampleRate, chunk = 1024) {
+    constructor(port, sampleRate, chunk = 1024, fullScale = 1) {
       this.port = port;
+      this.gain = 1 / fullScale;
       this.sampleRate = sampleRate;
       this.chunk = chunk;
       this.voices = 0;
@@ -45,7 +49,7 @@ if (!globalThis.DevilboxChannelStream) {
 
     /**
      * Append `n` samples per voice. `read(voice, i)` returns sample i of the
-     * voice as a float in -1..1.
+     * voice as a float in -fullScale..fullScale.
      */
     write(voices, n, read) {
       this._ensure(voices);
@@ -55,7 +59,7 @@ if (!globalThis.DevilboxChannelStream) {
         for (let v = 0; v < voices; v++) {
           const buf = this.bufs[v];
           for (let k = 0; k < take; k++) {
-            const s = read(v, i + k);
+            const s = read(v, i + k) * this.gain;
             buf[this.fill + k] = s >= 1 ? 32767 : s <= -1 ? -32768 : (s * 32767) | 0;
           }
         }

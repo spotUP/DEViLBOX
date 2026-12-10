@@ -20,6 +20,9 @@ const SNAPSHOT_WORDS = 10 + 32 * 5;
 // How long the keyboard voice keeps rendering after key up: the envelope release of a Medley instrument runs out well
 // inside it.
 const KEY_RELEASE_FRAMES = 3 * 48000;
+// nuade_mixer.c gives each voice NUADE_HEADROOM * 0.5 of the mix, so a full-scale voice peaks at 0.5. The voice
+// buffers stay at that level (isolation slots and dub sends sum them); the meters and scopes show them at full height.
+const VOICE_FULL_SCALE = 0.5;
 const VU_EVERY = 16; // quanta between vu messages: about 23 Hz at 48 kHz
 // An edited module is caught up to the playing position at most this long per render quantum (128 frames = 2.67 ms
 // at 48 kHz), see stepNext.
@@ -559,7 +562,7 @@ class NuadeProcessor extends AudioWorkletProcessor {
   /** A muted (or not soloed) voice reads silence on its meter, like every other engine; its scope draws flat too. */
   maskedLevels(levels) {
     const mask = this.userMask >>> 0;
-    for (let v = 0; v < levels.length && v < 32; v++) if (!((mask >>> v) & 1)) levels[v] = 0;
+    for (let v = 0; v < levels.length; v++) levels[v] = v < 32 && !((mask >>> v) & 1) ? 0 : Math.min(1, levels[v] / VOICE_FULL_SCALE);
     return levels;
   }
 
@@ -593,7 +596,7 @@ class NuadeProcessor extends AudioWorkletProcessor {
     }
     // Every sample of each voice, for the oscilloscopes and per-channel role classifiers (worklets/channel-stream.js).
     if (globalThis.DevilboxChannelStream && rendered > 0) {
-      this._stream ||= new globalThis.DevilboxChannelStream(this.port, sampleRate);
+      this._stream ||= new globalThis.DevilboxChannelStream(this.port, sampleRate, 1024, VOICE_FULL_SCALE);
       // A muted (or not soloed) voice draws flat on its scope, from the same mask as its meter (postVu).
       const um = this.userMask >>> 0;
       const flat = um === 0xFFFFFFFF ? voices : voices.map((b, v) => (v < 32 && !((um >>> v) & 1) ? new Float32Array(rendered) : b));

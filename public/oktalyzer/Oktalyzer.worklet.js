@@ -173,7 +173,7 @@ class OktalyzerProcessor extends AudioWorkletProcessor {
       // Every sample of each voice, for the oscilloscopes and the per-channel
       // role classifiers (worklets/channel-stream.js).
       if (globalThis.DevilboxChannelStream) {
-        this._stream ||= new globalThis.DevilboxChannelStream(this.port, sampleRate);
+        this._stream ||= new globalThis.DevilboxChannelStream(this.port, sampleRate, 1024, 0.5) /* Paula voices at mix level, 0.5 full scale */;
         this._stream.writeFloat32(this.chBufs.slice(0, this.numChannels), rendered);
       }
     }

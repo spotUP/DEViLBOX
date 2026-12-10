@@ -181,7 +181,7 @@ class FredReplayerProcessor extends AudioWorkletProcessor {
       if (o) o.write(outputs, this.chBufs, rendered, (ch) => (ch === 1 || ch === 2 ? 1 : 0));
 
       if (globalThis.DevilboxChannelStream) {
-        this._stream ||= new globalThis.DevilboxChannelStream(this.port, sampleRate);
+        this._stream ||= new globalThis.DevilboxChannelStream(this.port, sampleRate, 1024, 0.5) /* Paula voices at mix level, 0.5 full scale */;
         this._stream.writeFloat32(this.chBufs.slice(0, 4), rendered);
       }
     }
