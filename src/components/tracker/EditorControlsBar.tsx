@@ -8,9 +8,7 @@
  * Extracted from TrackerView.tsx to be reusable in both DOM and GL modes.
  */
 
-import { useShallow } from 'zustand/react/shallow';
-import { scopeFormatLabel } from '@/lib/tracker/scopeFormatLabel';
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ChevronLeft, ChevronRight, Mic } from 'lucide-react';
 import { useUIStore } from '@stores';
 import { useAudioStore } from '@stores/useAudioStore';
@@ -18,11 +16,8 @@ import { masterFxButtonState } from '@/lib/audio/masterFxButtonState';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { useEditorControls } from '@hooks/views/useEditorControls';
 import { BG_MODES, getBgModeLabel } from './TrackerVisualBackground';
-import { getGroupedPresets } from '@/constants/systemPresets';
-import { useFormatStore } from '@/stores/useFormatStore';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
-import { trackerViewFits, editorOfMode, hasOwnGridEditor } from '@lib/formats/songCapabilities';
-import { useTrackerStore } from '@/stores/useTrackerStore';
+import { trackerViewFits } from '@lib/formats/songCapabilities';
 import { SubsongSelector } from './SubsongSelector';
 import { Button } from '@components/ui/Button';
 import { CustomSelect } from '@components/common/CustomSelect';
@@ -33,7 +28,7 @@ import { ModuleInfoButton } from './ModuleInfoButton';
 import { GrooveSettingsModal } from '@components/dialogs/GrooveSettingsModal';
 import { GROOVE_TEMPLATES } from '@typedefs/audio';
 import {
-  Activity, Cpu,
+  Activity,
 } from 'lucide-react';
 
 import { type TrackerViewMode } from '@stores/useUIStore';
@@ -91,101 +86,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
     }
   }, [dialogOpen, closeDialogCommand]);
 
-  // ── Grouped hardware presets ─────────────────────────────────────────────
-  const groupedPresets = React.useMemo(() => getGroupedPresets(), []);
-
-  // ── Current format detection for dropdown display ────────────────────────
-  const editorMode = useFormatStore((s) => s.editorMode);
   const caps = useSongCapabilities();
-  const scopeLabel = useFormatStore(useShallow((s) => scopeFormatLabel(s)));
-  const activeSystemPreset = useUIStore((s) => s.activeSystemPreset);
-  const sourceFormat = useTrackerStore((s) => s.patterns[0]?.importMetadata?.sourceFormat);
-
-
-  // Format info labels for tracker/platform formats
-  const FORMAT_LABELS: Record<string, { name: string; platform: string }> = useMemo(() => ({
-    // Amiga tracker formats
-    'MOD': { name: 'ProTracker', platform: 'Amiga' },
-    'STK': { name: 'SoundTracker', platform: 'Amiga' },
-    'OKT': { name: 'Oktalyzer', platform: 'Amiga' },
-    'MED': { name: 'OctaMED', platform: 'Amiga' },
-    'DIGI': { name: 'DIGI Booster', platform: 'Amiga' },
-    'DBM': { name: 'DigiBooster Pro', platform: 'Amiga' },
-    'FC': { name: 'Future Composer', platform: 'Amiga' },
-    'SFX': { name: 'SoundFX', platform: 'Amiga' },
-    'SMON': { name: 'Sidmon I', platform: 'Amiga' },
-    'SIDMON2': { name: 'Sidmon II', platform: 'Amiga' },
-    'FRED': { name: 'Fred Editor', platform: 'Amiga' },
-    'STP': { name: 'Soundtracker Pro II', platform: 'Amiga' },
-    'HVL': { name: 'HivelyTracker', platform: 'Amiga' },
-    'AHX': { name: 'AHX', platform: 'Amiga' },
-    'TFMX': { name: 'TFMX', platform: 'Amiga' },
-    'JamCracker': { name: 'JamCracker', platform: 'Amiga' },
-    'SonicArranger': { name: 'Sonic Arranger', platform: 'Amiga' },
-    'TCBTracker': { name: 'TCB Tracker', platform: 'Atari ST' },
-    'AON': { name: 'Art of Noise', platform: 'Amiga' },
-    'BD': { name: 'Ben Daglish', platform: 'Amiga' },
-    'UADE': { name: 'UADE Replayer', platform: 'Amiga' },
-    'Symphonie': { name: 'Symphonie', platform: 'Amiga' },
-    'PumaTracker': { name: 'Puma Tracker', platform: 'Amiga' },
-    'QuadraComposer': { name: 'Quadra Composer', platform: 'Amiga' },
-    'DigitalSymphony': { name: 'Digital Symphony', platform: 'Amiga' },
-    'FaceTheMusic': { name: 'Face the Music', platform: 'Amiga' },
-    'GameMusicCreator': { name: 'Game Music Creator', platform: 'Amiga' },
-    'ICE': { name: 'ICE Tracker', platform: 'Amiga' },
-    // PC tracker formats
-    'XM': { name: 'FastTracker II', platform: 'PC' },
-    'IT': { name: 'Impulse Tracker', platform: 'PC' },
-    'S3M': { name: 'Scream Tracker 3', platform: 'PC' },
-    'STM': { name: 'Scream Tracker 2', platform: 'PC' },
-    'MTM': { name: 'MultiTracker', platform: 'PC' },
-    'ULT': { name: 'Ultra Tracker', platform: 'PC' },
-    'AMS': { name: 'Extreme Tracker', platform: 'PC' },
-    'DMF': { name: 'X-Tracker', platform: 'PC' },
-    'PTM': { name: 'Poly Tracker', platform: 'PC' },
-    'RTM': { name: 'Real Tracker', platform: 'PC' },
-    'MadTracker2': { name: 'MadTracker 2', platform: 'PC' },
-    'GraoumfTracker': { name: 'Graoumf Tracker', platform: 'PC' },
-    'GraoumfTracker2': { name: 'Graoumf Tracker 2', platform: 'PC' },
-    'IMF': { name: 'Imago Orpheus', platform: 'PC' },
-    'XRNS': { name: 'Renoise', platform: 'PC' },
-    // Chip/CPU formats
-    'FUR': { name: 'Furnace', platform: 'Multi-chip' },
-    'SID': { name: 'SID Player', platform: 'C64' },
-    'NSF': { name: 'NES Sound Format', platform: 'NES' },
-    'VGM': { name: 'Video Game Music', platform: 'Multi-chip' },
-    'YM': { name: 'YM Player', platform: 'Atari ST' },
-    'SAP': { name: 'SAP Player', platform: 'Atari 8-bit' },
-    'AY': { name: 'AY Player', platform: 'ZX Spectrum' },
-    // Editor modes without sourceFormat
-    'MusicLine': { name: 'MusicLine', platform: 'PC' },
-  }), []);
-
-  // Build the display label for the current format
-  const currentFormatLabel = useMemo(() => {
-    if (sourceFormat && FORMAT_LABELS[sourceFormat]) {
-      const f = FORMAT_LABELS[sourceFormat];
-      return `${f.name} · ${f.platform}`;
-    }
-    if (sourceFormat) return sourceFormat.toUpperCase();
-    const editor = editorOfMode(editorMode);
-    if (editor?.barLabel) return editor.barLabel;
-    // A format editor with no grid is the scope view: its label names the player the tune runs.
-    if (editor && !hasOwnGridEditor(editorMode)) return scopeLabel ? `${scopeLabel.format} · ${scopeLabel.platform}` : null;
-    return null;
-  }, [sourceFormat, editorMode, scopeLabel, FORMAT_LABELS]);
-
-  // The song's hardware or format name (the format is picked in New Song)
-  const hwButtonLabel = useMemo(() => {
-    if (activeSystemPreset) {
-      for (const g of groupedPresets) {
-        const p = g.presets.find(p => p.id === activeSystemPreset);
-        if (p) return p.name.toUpperCase();
-      }
-    }
-    if (currentFormatLabel) return currentFormatLabel.toUpperCase();
-    return null;
-  }, [activeSystemPreset, groupedPresets, currentFormatLabel]);
 
   const { fps } = c;
   const { quality, averageFps: avgFps } = fps;
@@ -223,14 +124,6 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
         >
           Limiter
         </Button>
-
-        {/* Hardware system / format name */}
-        {hwButtonLabel && (
-          <div className="flex items-center gap-1.5 shrink-0">
-            <Cpu size={14} className="shrink-0 text-text-secondary" />
-            <span className="text-text-secondary text-[10px] font-mono">{hwButtonLabel}</span>
-          </div>
-        )}
 
         {/* Subsong Selector */}
         <SubsongSelector />

@@ -289,15 +289,15 @@ setFormatUi("med_mmd1", { family: "sample-tracker", volumeColumn: false, effectC
 for (const id of ["format669", "mtm", "far", "plm"]) setFormatUi(id, { family: "pc-tracker", noteOff: false });
 for (const id of ["stp", "unic", "nru"]) setFormatUi(id, { family: "sample-tracker", noteOff: false });
 // Dedicated editors per format (labels are the ones the tracker view and controls bar show).
-setFormatEditor("goattracker", { mode: "goattracker", label: "GoatTracker", barLabel: "GoatTracker · C64", transport: "own" });
-setFormatEditor("hively", { mode: "hively", label: "AHX / Hively", barLabel: "HivelyTracker · Amiga" });
-setFormatEditor("klystrack", { mode: "klystrack", label: "Klystrack", barLabel: "Klystrack · PC" });
-setFormatEditor("jamCracker", { mode: "jamcracker", label: "JamCracker", barLabel: "JamCracker · Amiga", transport: "wasm" });
+setFormatEditor("goattracker", { mode: "goattracker", label: "GoatTracker", transport: "own" });
+setFormatEditor("hively", { mode: "hively", label: "AHX / Hively" });
+setFormatEditor("klystrack", { mode: "klystrack", label: "Klystrack" });
+setFormatEditor("jamCracker", { mode: "jamcracker", label: "JamCracker", transport: "wasm" });
 setFormatEditor("sidfactory2", { mode: "sidfactory2", label: "SID Factory II" });
 setFormatEditor("cheesecutter", { mode: "cheesecutter", label: "CheeseCutter" });
-setFormatEditor("musicLine", { mode: "musicline", label: "MusicLine", barLabel: "MusicLine · PC", transport: "wasm", wasmSongPosition: true });
+setFormatEditor("musicLine", { mode: "musicline", label: "MusicLine", transport: "wasm", wasmSongPosition: true });
 setFormatEditor("furnace", { mode: "furnace", label: "Furnace" });
-setFormatEditor("tfmx", { mode: "tfmx", label: "TFMX", barLabel: "TFMX · Amiga" });
+setFormatEditor("tfmx", { mode: "tfmx", label: "TFMX" });
 setFormatEditor("maxTrax", { mode: "maxtrax", label: "MaxTrax" });
 setFormatEditor("sunTronic", { mode: "suntronic", label: "SunTronic" });
 setFormatEditor("sc68", { mode: "sc68" });

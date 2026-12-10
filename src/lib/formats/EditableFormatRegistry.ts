@@ -183,8 +183,6 @@ export interface FormatEditor {
   mode: EditorMode;
   /** Editor name in the pop-out window title. */
   label?: string;
-  /** "Name · Platform" shown in the editor controls bar. */
-  barLabel?: string;
   /** 'own' = the editor's engine handles play; 'wasm' = singleton WASM engine, stopped directly. */
   transport?: 'own' | 'wasm';
   /** Stop copies the WASM engine's song position back to the editor. */
