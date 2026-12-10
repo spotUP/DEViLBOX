@@ -22,8 +22,8 @@ export const MacroSlotsPanel: React.FC = () => {
   return (
     <div className="bg-dark-bg border border-dark-border rounded-lg p-4">
       <div className="flex items-center justify-between mb-3">
-        <h4 className="text-sm font-semibold text-text-primary">Macro Slots</h4>
-        <span className="text-xs text-text-muted">FT2-Style Quick Entry</span>
+        <h4 className="text-[10px] font-mono text-text-primary">Macro Slots</h4>
+        <span className="text-[10px] font-mono text-text-muted">FT2-Style Quick Entry</span>
       </div>
 
       <div className="space-y-2">

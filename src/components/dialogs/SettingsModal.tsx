@@ -12,6 +12,7 @@ import { SID_ENGINES } from '@engine/deepsid/DeepSIDEngineManager';
 import { useModlandContributionModal } from '@stores/useModlandContributionModal';
 import { Toggle } from '@components/controls/Toggle';
 import { KeyboardShortcutSheet } from '@components/tracker/KeyboardShortcutSheet';
+import { MacroSlotsPanel } from '@components/tracker/MacroSlotsPanel';
 import { BG_MODES, getBgModeLabel } from '@/components/tracker/TrackerVisualBackground';
 import { getASIDDeviceManager } from '@lib/sid/ASIDDeviceManager';
 import { getActiveC64SidEngine } from '@engine/replayer/NativeEngineRouting';
@@ -702,6 +703,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                     <KeyBindingEditor platform={s.platformOverride === 'auto' ? (KeyboardNormalizer.isMac() ? 'mac' : 'pc') : s.platformOverride} />
                   </div>
                 )}
+
+                {/* FT2 macro slots: written/read from the keyboard, shown here */}
+                <div className="mt-4 pt-3 border-t border-ft2-border/30">
+                  <MacroSlotsPanel />
+                </div>
               </SettingsSection>
 
               {/* Vinyl Scratch */}
