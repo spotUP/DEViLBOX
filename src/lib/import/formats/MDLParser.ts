@@ -955,7 +955,7 @@ export async function parseMDLFile(
     initialSpeed:    Math.max(1, speed),
     initialBPM:      Math.max(4, tempo),
     linearPeriods:   false,
-    uadeEditableFileData: buffer.slice(0),
+    libopenmptFileData: buffer.slice(0),
     uadeEditableFileName: filename,
     uadeVariableLayout: {
       formatId: 'mdl',

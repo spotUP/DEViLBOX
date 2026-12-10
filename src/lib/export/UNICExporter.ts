@@ -105,9 +105,10 @@ export async function exportUNIC(
   song: TrackerSong,
 ): Promise<{ data: Blob; filename: string; warnings: string[] }> {
   const res = await buildUNIC(song);
-  const src = song.uadeEditableFileData ? new Uint8Array(song.uadeEditableFileData) : null;
-  if (!src || src.length < HEADER_SIZE) return res;
-  const base = await parseUNICFile(song.uadeEditableFileData as ArrayBuffer, 'source.unic').catch(() => null);
+  const srcBuf = song.uadeEditableFileData ?? song.libopenmptFileData;
+  const src = srcBuf ? new Uint8Array(srcBuf) : null;
+  if (!srcBuf || !src || src.length < HEADER_SIZE) return res;
+  const base = await parseUNICFile(srcBuf, 'source.unic').catch(() => null);
   if (!base) return res;
   const cur = new Uint8Array(await res.data.arrayBuffer());
   const was = new Uint8Array(await (await buildUNIC(base)).data.arrayBuffer());

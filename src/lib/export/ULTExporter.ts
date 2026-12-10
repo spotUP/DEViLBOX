@@ -127,7 +127,7 @@ export async function exportULT(input: TrackerSong): Promise<ULTExportResult> {
   const breakWarnings: string[] = [];
   // A pattern shorter than 64 rows ends on a pattern break on its last row; ULTParser reads it back.
   const song = withPatternBreaks(input, breakWarnings);
-  const srcBuf = song.uadeEditableFileData;
+  const srcBuf = song.uadeEditableFileData ?? song.libopenmptFileData;
   if (!srcBuf) throw new Error('UltraTracker export needs the module the song was loaded from');
   const src = new Uint8Array(srcBuf);
   const v = new DataView(src.buffer, src.byteOffset, src.byteLength);

@@ -155,6 +155,12 @@ async function resolveNativeExportSong(song: TrackerSong | null): Promise<Tracke
       resolvedSong = { ...resolvedSong, uadeEditableFileData: fmtData } as TrackerSong;
     }
   }
+  // The stores' song drops libopenmptFileData; the PC-format exporters (MDL, 669, MTM, ...) patch the module from it.
+  if (!resolvedSong.libopenmptFileData) {
+    const { useFormatStore } = await import('@stores/useFormatStore');
+    const fmtData = useFormatStore.getState().libopenmptFileData;
+    if (fmtData) resolvedSong = { ...resolvedSong, libopenmptFileData: fmtData } as TrackerSong;
+  }
   // A song played by nuade holds its module in nuadeFileData; the fields its own route kept it in (named by playOnNuade) are
   // what the format's exporter reads: Hippel CoSo on nuade had no hippelFileData and fell through to a from-scratch CoSo
   // writer (2489 bytes for a 24340-byte module, refused by nuade). Put the module back under those names.

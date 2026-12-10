@@ -155,7 +155,7 @@ export async function exportNRU(
 
   // Edits patch the pattern cells of the module the song was loaded from: headers, order list and
   // sample PCM stay verbatim (the rebuild below cannot reproduce them byte for byte).
-  const src = song.uadeEditableFileData;
+  const src = song.uadeEditableFileData ?? song.libopenmptFileData;
   const layout = song.uadePatternLayout;
   if (src && layout && song.numChannels === NUM_CHANNELS) {
     const out = new Uint8Array(src.slice(0));

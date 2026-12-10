@@ -15,7 +15,7 @@ export interface Format669ExportResult {
 }
 
 export async function exportFormat669(song: TrackerSong): Promise<Format669ExportResult> {
-  const src = song.uadeEditableFileData;
+  const src = song.uadeEditableFileData ?? song.libopenmptFileData;
   if (!src) throw new Error('Composer 669 export needs the module the song was loaded from');
   const layout = song.uadePatternLayout;
   if (!layout) throw new Error('Composer 669 export needs the pattern layout the song was loaded with');

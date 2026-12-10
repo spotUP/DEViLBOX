@@ -15,7 +15,7 @@ export interface MTMExportResult {
 }
 
 export async function exportMTM(song: TrackerSong): Promise<MTMExportResult> {
-  const src = song.uadeEditableFileData;
+  const src = song.uadeEditableFileData ?? song.libopenmptFileData;
   if (!src) throw new Error('MultiTracker export needs the module the song was loaded from');
   const layout = song.uadePatternLayout;
   if (!layout) throw new Error('MultiTracker export needs the pattern layout the song was loaded with');

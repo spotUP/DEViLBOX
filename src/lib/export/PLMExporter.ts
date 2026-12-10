@@ -15,7 +15,7 @@ export interface PLMExportResult {
 }
 
 export async function exportPLM(song: TrackerSong): Promise<PLMExportResult> {
-  const src = song.uadeEditableFileData;
+  const src = song.uadeEditableFileData ?? song.libopenmptFileData;
   if (!src) throw new Error('Disorder Tracker 2 export needs the module the song was loaded from');
   const layout = song.uadePatternLayout;
   if (!layout) throw new Error('Disorder Tracker 2 export needs the pattern layout the song was loaded with');

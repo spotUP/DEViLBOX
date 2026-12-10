@@ -746,7 +746,7 @@ export function parseSTXFile(buffer: ArrayBuffer, filename: string): TrackerSong
     initialBPM,
     linearPeriods:   false,
     uadeVariableLayout,
-    uadeEditableFileData: buffer,
+    libopenmptFileData: buffer.slice(0),
     uadeEditableFileName: filename,
   };
 }

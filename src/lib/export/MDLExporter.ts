@@ -100,7 +100,7 @@ export const sameInstr = (a: unknown, b: unknown): boolean => {
 };
 
 export async function exportMDL(song: TrackerSong): Promise<MDLExportResult> {
-  const srcBuf = song.uadeEditableFileData;
+  const srcBuf = song.uadeEditableFileData ?? song.libopenmptFileData;
   if (!srcBuf) throw new Error('MDL export needs the module the song was loaded from');
   const src = new Uint8Array(srcBuf);
   const name = (song.uadeEditableFileName ?? 'module.mdl').split('/').pop() ?? 'module.mdl';

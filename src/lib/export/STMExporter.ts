@@ -15,7 +15,7 @@ export interface STMExportResult {
 }
 
 export async function exportSTM(song: TrackerSong): Promise<STMExportResult> {
-  const src = song.uadeEditableFileData;
+  const src = song.uadeEditableFileData ?? song.libopenmptFileData;
   if (!src) throw new Error('Scream Tracker 2 export needs the module the song was loaded from');
   const layout = song.uadePatternLayout;
   if (!layout) throw new Error('Scream Tracker 2 export needs the pattern layout the song was loaded with');

@@ -58,7 +58,7 @@ export async function exportPTM(input: TrackerSong): Promise<PTMExportResult> {
   const warnings: string[] = [];
   // A pattern shorter than 64 rows ends on a pattern break on its last row; PTMParser reads it back.
   const song = withPatternBreaks(input, warnings);
-  const srcBuf = song.uadeEditableFileData;
+  const srcBuf = song.uadeEditableFileData ?? song.libopenmptFileData;
   if (!srcBuf) throw new Error('PolyTracker export needs the module the song was loaded from');
   const src = new Uint8Array(srcBuf);
   const v = new DataView(src.buffer, src.byteOffset, src.byteLength);

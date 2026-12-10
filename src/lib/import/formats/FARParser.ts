@@ -691,6 +691,6 @@ function assembleSong(
     initialSpeed,
     initialBPM:      INITIAL_BPM,
     linearPeriods:   false,   // FAR uses Amiga-style periods
-    ...(uadeLayout ? { uadePatternLayout: uadeLayout, uadeEditableFileData: source?.data.slice(0), uadeEditableFileName: source?.name } : {}),
+    ...(uadeLayout ? { uadePatternLayout: uadeLayout, libopenmptFileData: source?.data.slice(0), uadeEditableFileName: source?.name } : {}),
   };
 }

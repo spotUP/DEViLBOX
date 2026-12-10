@@ -409,7 +409,7 @@ export async function parseMTMFile(
     initialBPM:      125,
     linearPeriods:   false,
     uadePatternLayout,
-    uadeEditableFileData: buffer.slice(0),
+    libopenmptFileData: buffer.slice(0),
     uadeEditableFileName: filename,
   };
 }

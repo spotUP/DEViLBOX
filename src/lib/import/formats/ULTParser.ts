@@ -847,7 +847,7 @@ export async function parseULTFile(
     initialBPM:      125,  // UltraTracker default BPM
     linearPeriods:   false,
     uadeVariableLayout,
-    uadeEditableFileData: buffer,
+    libopenmptFileData: buffer.slice(0),
     uadeEditableFileName: filename,
   };
 }

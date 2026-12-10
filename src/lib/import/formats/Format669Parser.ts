@@ -476,7 +476,7 @@ export async function parse669File(
     initialBPM:      78,  // OpenMPT Load_669.cpp: Order().SetDefaultTempoInt(78)
     linearPeriods:   false,
     uadePatternLayout,
-    uadeEditableFileData: buffer.slice(0),
+    libopenmptFileData: buffer.slice(0),
     uadeEditableFileName: filename,
   };
 }
