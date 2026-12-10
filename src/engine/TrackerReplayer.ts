@@ -3750,7 +3750,11 @@ export class TrackerReplayer {
     if (this.currentTick === 0) {
       // A whole-song SID plays through a script-processor buffer: its rows are heard one buffer later.
       const renderLatency = this.c64SidEngine?.getRenderLatencySec() ?? 0;
-      this.queueDisplayState(safeTime + renderLatency + outputLatencySec(this.coordinator.context.audioContext), this.pattPos, patternNum, this.songPos, 0, tickInterval * this.speed);
+      const heardTime = safeTime + renderLatency + outputLatencySec(this.coordinator.context.audioContext);
+      this.queueDisplayState(heardTime, this.pattPos, patternNum, this.songPos, 0, tickInterval * this.speed);
+      // A WASM engine with no position callback (Ron Klaren, ...) plays under this scheduler: no triggerNote and no
+      // dispatchEnginePosition fire its meters, so the row's notes do (engine-driven songs never reach processTick).
+      this.triggerVUMetersForRow(heardTime);
     }
 
     // Note processing: when no WASM engine is active (_suppressNotes = false),
