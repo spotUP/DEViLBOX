@@ -84,8 +84,6 @@ const clip = (text: string, max: number): string =>
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
-const isPlainUserText = (m: Anthropic.MessageParam): boolean => m.role === 'user' && typeof m.content === 'string';
-
 /** Text turns as API messages: must start with a user turn and alternate. */
 function fromTextHistory(history: ChatTurn[]): Anthropic.MessageParam[] {
   const out: Anthropic.MessageParam[] = [];
@@ -99,26 +97,13 @@ function fromTextHistory(history: ChatTurn[]): Anthropic.MessageParam[] {
   return out;
 }
 
-/** Drop whole earliest requests (each starts at a plain user text) until the conversation fits. */
-function trimMessages(messages: Anthropic.MessageParam[]): Anthropic.MessageParam[] {
-  let size = JSON.stringify(messages).length;
-  let start = 0;
-  while (size > MAX_NATIVE_CHARS) {
-    let next = -1;
-    for (let i = start + 1; i < messages.length; i++) {
-      if (isPlainUserText(messages[i])) { next = i; break; }
-    }
-    if (next < 0) break;
-    size -= JSON.stringify(messages.slice(start, next)).length;
-    start = next;
-  }
-  return start === 0 ? messages : messages.slice(start);
-}
-
 function storeHistory(convId: string | undefined, model: string, messages: Anthropic.MessageParam[]): void {
   if (!convId) return;
   nativeHistory.delete(convId);
-  nativeHistory.set(convId, { model, messages: trimMessages(messages) });
+  // Thinking blocks are bound to an unchanged prefix, so a history that no longer fits
+  // is dropped and the next request restarts from the text turns (like a model change).
+  if (JSON.stringify(messages).length > MAX_NATIVE_CHARS) return;
+  nativeHistory.set(convId, { model, messages });
   while (nativeHistory.size > MAX_NATIVE_CONVERSATIONS) {
     const oldest = nativeHistory.keys().next().value;
     if (oldest === undefined) break;
@@ -129,7 +114,7 @@ function storeHistory(convId: string | undefined, model: string, messages: Anthr
 export interface AnthropicAgentOptions {
   /** Static prompt: the cached prefix. */
   system: string;
-  /** Changes every request; sent as a second, uncached system block. */
+  /** Changes every request; sent at the start of the new user turn so the system prompt stays constant. */
   trackerState?: string;
   /** Text turns, the last one being this request's prompt. */
   history: ChatTurn[];
@@ -168,14 +153,16 @@ export async function runAnthropicAgent(opts: AnthropicAgentOptions): Promise<{ 
 
   const prompt = opts.history[opts.history.length - 1];
   if (!prompt || prompt.role !== 'user') return fail('No prompt to answer.');
+  // The tracker state rides in the new user turn: the system block must stay byte-identical
+  // across a conversation (thinking blocks are bound to it, and it heads the cache prefix).
+  const promptText = opts.trackerState ? `${opts.trackerState}\n\n${prompt.content}` : prompt.content;
   const kept = opts.conversationId ? nativeHistory.get(opts.conversationId) : undefined;
   // Thinking blocks belong to the model that wrote them: a model change starts from the text turns.
   const messages: Anthropic.MessageParam[] = kept && kept.model === modelId
-    ? [...kept.messages, { role: 'user', content: prompt.content }]
-    : fromTextHistory(opts.history);
+    ? [...kept.messages, { role: 'user', content: promptText }]
+    : fromTextHistory([...opts.history.slice(0, -1), { role: 'user', content: promptText }]);
 
   const system: Anthropic.TextBlockParam[] = [{ type: 'text', text: opts.system, cache_control: { type: 'ephemeral' } }];
-  if (opts.trackerState) system.push({ type: 'text', text: opts.trackerState });
 
   const toolset = await createFreeToolset(opts.callBrowser, { allowlist: COMPOSER_TOOL_ALLOWLIST, maxTools: MAX_COMPOSER_TOOLS });
   // No eager_input_streaming: inputs are small JSON and nothing shows them

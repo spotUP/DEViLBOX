@@ -14,7 +14,8 @@ import aiRoutes from '../routes/ai';
 import { setFreeProviderFetch } from './freeProvider';
 import { resetModelCatalogue } from './freeModels';
 import { resetModelCosts } from './modelCosts';
-import { resetAgentHistory, resetAgentModelCache } from './anthropicAgent';
+import { resetAgentHistory, resetAgentModelCache, runAnthropicAgent } from './anthropicAgent';
+import type { ChatTurn } from './toolLoop';
 
 let dir: string;
 let server: Server;
@@ -447,6 +448,47 @@ describe('POST /api/ai/chat with a visitor Anthropic or OpenAI key (FA-14)', () 
     expect(await ask('claude-haiku-5-5')).toBe('claude-haiku-5-5');
     expect(await ask('claude-nonexistent')).toBe('claude-sonnet-5-5');
     setFreeProviderFetch(stubVendorFetch);
+  });
+
+  /** Runs the agent directly against a stub that answers every request with plain text; returns each Messages request body. */
+  async function agentTurns(turns: Array<{ history: ChatTurn[]; trackerState?: string }>): Promise<Array<{ system: unknown; messages: Array<{ role: string; content: unknown }> }>> {
+    const bodies: Array<{ system: unknown; messages: Array<{ role: string; content: unknown }> }> = [];
+    setFreeProviderFetch(async (input, init) => {
+      if (pathOf(String(input)).endsWith('/models')) return anthropicModelList();
+      bodies.push(JSON.parse(String(init?.body)) as (typeof bodies)[number]);
+      return anthropicSse([{ type: 'text', deltas: ['Hi.'] }], 'end_turn');
+    });
+    try {
+      for (const t of turns) {
+        await runAnthropicAgent({ system: 'STATIC', trackerState: t.trackerState, history: t.history, conversationId: 'conv-agent', visitorKey: 'sk-ant-test', emit: () => {}, callBrowser: async () => ({}) });
+      }
+    } finally { setFreeProviderFetch(stubVendorFetch); }
+    return bodies;
+  }
+
+  it('anthropic keeps the system blocks identical across turns and sends the tracker state in the new user turn', async () => {
+    const [one, two] = await agentTurns([
+      { history: [{ role: 'user', content: 'first' }], trackerState: 'STATE A' },
+      { history: [{ role: 'user', content: 'first' }, { role: 'assistant', content: 'Hi.' }, { role: 'user', content: 'second' }], trackerState: 'STATE B' },
+    ]);
+    expect(two.system).toEqual(one.system);
+    expect(JSON.stringify(one.system)).not.toContain('STATE');
+    expect(two.messages[0]).toEqual({ role: 'user', content: 'STATE A\n\nfirst' }); // the kept turn replays unchanged
+    expect(two.messages[two.messages.length - 1]).toEqual({ role: 'user', content: 'STATE B\n\nsecond' });
+  });
+
+  it('anthropic drops an over-limit history and restarts from the text turns instead of trimming its front', async () => {
+    const big = 'x'.repeat(700_000);
+    const bodies = await agentTurns([
+      { history: [{ role: 'user', content: 'first' }] },
+      { history: [{ role: 'user', content: 'first' }, { role: 'assistant', content: 'Hi.' }, { role: 'user', content: big }] },
+      { history: [{ role: 'user', content: 'first' }, { role: 'assistant', content: 'Hi.' }, { role: 'user', content: 'big one' }, { role: 'assistant', content: 'Hi.' }, { role: 'user', content: 'third' }] },
+    ]);
+    expect(bodies[1].messages).toHaveLength(3); // sentinel: turn 2 replayed the kept turn 1
+    expect(bodies[2].messages).toEqual([
+      { role: 'user', content: 'first' }, { role: 'assistant', content: 'Hi.' },
+      { role: 'user', content: 'big one' }, { role: 'assistant', content: 'Hi.' }, { role: 'user', content: 'third' },
+    ]);
   });
 
   it('a refusal ends the chat with one error and runs no tool', async () => {
