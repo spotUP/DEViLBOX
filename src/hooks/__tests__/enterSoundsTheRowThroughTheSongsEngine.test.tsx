@@ -204,10 +204,12 @@ describe('Enter sounds the row through the song\'s engine (wicked.wb, stopped, c
     expect(peakOf(clip.voices![2]!), 'the muted channel sounds in this row, so its mute is what keeps it dark').toBeGreaterThan(0.02);
     // The peak of a voice as played: its samples under the clip's end fade.
     const faded = (v: Float32Array) => v.reduce((m, x, i) => Math.max(m, Math.abs(x) * (i >= clip.frames - clip.fadeFrames ? (clip.frames - i) / clip.fadeFrames : 1)), 0);
+    // Meters show a voice at full height: Nuade.worklet.js divides by VOICE_FULL_SCALE since a26232b9f2.
+    const VOICE_FULL_SCALE = 0.5;
     const levels = levelFeed.mock.calls.map((c) => c[0] as number[]);
     expect(levels.length).toBeGreaterThan(0);
     for (const v of sounding_voices) {
-      expect(Math.max(...levels.map((l) => l[v] ?? 0)), `channel ${v} level`).toBeCloseTo(faded(clip.voices![v]!), 5);
+      expect(Math.max(...levels.map((l) => l[v] ?? 0)), `channel ${v} level`).toBeCloseTo(Math.min(1, faded(clip.voices![v]!) / VOICE_FULL_SCALE), 5);
     }
     expect(levels.every((l) => (l[2] ?? 0) === 0), 'the muted channel stays dark').toBe(true);
     // The note feed flashes the voices whose level jumps past the onset rise, as in playback; never the muted one.

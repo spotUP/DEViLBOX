@@ -31,6 +31,7 @@ import { useSettingsStore } from '@/stores/useSettingsStore';
 import { DeckPatternDisplay } from '../DeckPatternDisplay';
 import { useDJStore } from '@/stores/useDJStore';
 
+// 8 channels: since 9b288e41be a song without effectCols draws one effect column, so 6 channels (860 px) fit 900 px.
 const WIDTH = 900;
 
 function pattern(nc: number): Pattern {
@@ -67,8 +68,8 @@ describe('a deck pattern view fits every channel to its width', () => {
   });
   afterEach(cleanup);
 
-  it('6 channels shrink to fit, 4 keep their size, and the setting off clips as before', async () => {
-    let view = await mount(6);
+  it('8 channels shrink to fit, 4 keep their size, and the setting off clips as before', async () => {
+    let view = await mount(8);
     let v = workerView();
     expect(v.scale).toBeLessThan(1);
     expect(v.end).toBeLessThanOrEqual(v.canvasWidth); // the worker's last channel ends inside its canvas
@@ -80,7 +81,7 @@ describe('a deck pattern view fits every channel to its width', () => {
     view.unmount(); cleanup();
 
     useSettingsStore.setState({ fitAllChannelsDeck: false });
-    view = await mount(6);
+    view = await mount(8);
     v = workerView();
     expect(v.scale).toBe(1);
     expect(v.end).toBeGreaterThan(v.canvasWidth);
@@ -91,8 +92,8 @@ describe('a deck pattern view fits every channel to its width', () => {
     // Decks always fit: the zoom setting is gone from the store, and the view draws no zoom controls.
     expect('deckPatternZoom' in useSettingsStore.getState()).toBe(false);
     holder.song = {
-      songPositions: [0], numChannels: 6,
-      patterns: [{ id: 'p0', length: 16, channels: Array.from({ length: 6 }, (_, c) => ({
+      songPositions: [0], numChannels: 8,
+      patterns: [{ id: 'p0', length: 16, channels: Array.from({ length: 8 }, (_, c) => ({
         id: `c${c}`, rows: c === 0 ? [{ note: 49, instrument: 1, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 }] : [],
       })) }],
     };

@@ -42,6 +42,9 @@ const spec: LiveSwapSpec = {
 
 describe('Face The Music: an edit is heard while the song plays', { timeout: 300000 }, () => {
   it('a note changed in place: the replayer plays on from where it was, as the edited module', async () => {
+    // Pinned: this proves the native FTM replayer's grid-cell route; nuade is the default since 25e6294cd7.
+    const { useSettingsStore } = await import('@/stores/useSettingsStore');
+    useSettingsStore.getState().setFormatEngine('faceTheMusic', 'native');
     await importSong(spec.file);
     const { useTrackerStore } = await import('@/stores/useTrackerStore');
     // Notes of the first patterns in playing order, from a little after the start: the first whose edit is audible in the window is measured.
