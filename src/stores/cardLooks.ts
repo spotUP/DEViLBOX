@@ -237,7 +237,7 @@ const PLATFORM_FORMATS: Record<string, FormatThemeDescriptor> = {
 const EDITOR_STRUCTURE: Record<string, CardStructure> = {
   'ultimate-soundtracker': { darkInput: true },
   noisetracker: { darkInput: true },
-  octamed: { darkInput: true },
+  octamed: { font: 'topaz', darkInput: true },
   oktalyzer: { font: 'topaz', flat: true },
   'future-composer': { font: 'topaz' },
   'fred-editor': { font: 'topaz' },
