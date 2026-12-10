@@ -161,14 +161,17 @@ export class PaulaSession {
  *  - `armed`        a sample-pointer write (LCH or LCL), then a period in 60..7000
  *  - `twoPointers`  two pointer-low writes since the last period, then that period
  *  - `volZeroAfterLen`  a period after (AUDxLEN, AUDxVOL = 0) -- the Fred Editor retrigger
+ *  - `volRise`      a volume above the voice's last volume -- the envelope restarting its attack (Ben Daglish SID
+ *                   writes no pointers while playing, only periods and volumes)
  */
-export type NoteOnRule = 'armed' | 'twoPointers' | 'volZeroAfterLen';
+export type NoteOnRule = 'armed' | 'twoPointers' | 'volZeroAfterLen' | 'volRise';
 
 export class PaulaNoteOns {
   private readonly armed = [false, false, false, false];
   private readonly pointers = [0, 0, 0, 0];
   private readonly last = [-1, -1, -1, -1];
   private readonly vol0AfterLen = [false, false, false, false];
+  private readonly vol = [0, 0, 0, 0];
 
   private readonly rule: NoteOnRule;
 
@@ -197,6 +200,12 @@ export class PaulaNoteOns {
         if (w.reg === PAULA_REG.PER && this.vol0AfterLen[ch]) on = w.value;
         this.vol0AfterLen[ch] = w.reg === PAULA_REG.VOL && w.value === 0 && this.last[ch] === PAULA_REG.LEN;
         this.last[ch] = w.reg;
+        break;
+      case 'volRise':
+        if (w.reg === PAULA_REG.VOL) {
+          if (w.value > this.vol[ch]) on = w.value;
+          this.vol[ch] = w.value;
+        }
         break;
     }
     return on;
@@ -363,13 +372,13 @@ export function gridNoteOnsMs(song: TimedGridSong, maxMs: number): { ons: number
 }
 
 /**
- * UADE's note-ons per voice (rule `armed`, a repeat of the same period within 60 ms dropped) for the first `seconds`,
+ * UADE's note-ons per voice (rule `noteOn`, default `armed`; a repeat of the same period within 60 ms dropped) for the first `seconds`,
  * and the ms at which UADE ended the song (capped at `capSeconds`).
  */
-export async function uadeNoteOnsMs(bytes: Uint8Array, name: string, seconds: number, capSeconds = 400): Promise<{ ons: number[][]; endMs: number }> {
+export async function uadeNoteOnsMs(bytes: Uint8Array, name: string, seconds: number, capSeconds = 400, noteOn: NoteOnRule = 'armed'): Promise<{ ons: number[][]; endMs: number }> {
   const mod = await openUade();
   const s = new PaulaSession(mod, bytes, name, { logBeforeLoad: false });
-  const rule = new PaulaNoteOns('armed');
+  const rule = new PaulaNoteOns(noteOn);
   const ons: number[][] = [[], [], [], []];
   const lastP = [0, 0, 0, 0];
   let endMs = 0;

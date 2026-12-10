@@ -4,7 +4,8 @@
  * The Rob Hubbard recipe (docs/FORMAT_COMMAND_STREAM_GRID.md):
  *  - each track (its bytes up to and including the 0xFF end) decodes to one carrier cell per command on `blockRows`:
  *    cutoff = length, period/pan/resonance/envMod = bytes 0..3. Concatenating the carriers gives the track back.
- *  - the display grid is carrier-less: one row per player tick, every voice walking its own order list.
+ *  - the display grid is carrier-less: one row is `rowTicks` player ticks, the gcd of every note and rest length the
+ *    song plays (terramex.bds: 3), so every note starts on a row; every voice walks its own order list.
  *
  * The grammar mirrors third-party/nuade/players/bendaglishsid/bds_driver.c (next_track, step_voice, start_note):
  * order list bytes: 0xFF ends, below 0x80 a track number, else (byte & 0x60) >> 5 picks transpose (1 byte follows),
@@ -69,9 +70,11 @@ export interface BdsGrid {
   filePatternAddrs: number[];
   filePatternSizes: number[];
   blockRows: TrackerCell[][];
-  /** timeline[voice][tick]: the shown cell. */
+  /** Player ticks per row: the gcd of every note and rest length heard. */
+  rowTicks: number;
+  /** timeline[voice][row]: the shown cell. */
   timeline: TrackerCell[][];
-  /** noteAt[voice][tick]: the file offset of the note byte starting on that tick, or -1. */
+  /** noteAt[voice][row]: the file offset of the note byte starting on that row, or -1. */
   noteAt: number[][];
   /** Ticks of one pass of each voice's order list. */
   passTicks: number[];
@@ -150,22 +153,35 @@ export function buildBdsGrid(buf: Uint8Array, layout: BdsLayout, subsong: number
   // list end, so a longer voice's tail is never heard
   const ended = passTicks.filter((t, v) => listEnded[v] && t > 0);
   const total = Math.max(1, ended.length > 0 ? Math.min(...ended) : Math.max(...passTicks));
+  const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+  let rowTicks = 0;
+  for (const events of passes) {
+    let tick = 0;
+    for (const e of events) {
+      if (tick >= total) break;
+      rowTicks = gcd(e.ticks, rowTicks);
+      tick += e.ticks;
+    }
+  }
+  rowTicks = Math.max(1, rowTicks);
+  const rows = Math.ceil(total / rowTicks);
   const timeline: TrackerCell[][] = [];
   const noteAt: number[][] = [];
   for (let voice = 0; voice < BDS_VOICES; voice++) {
-    const cells = Array.from({ length: total }, blank);
-    const notes = new Array<number>(total).fill(-1);
+    const cells = Array.from({ length: rows }, blank);
+    const notes = new Array<number>(rows).fill(-1);
     const events = passes[voice];
     // a voice whose list has no end before the cap is cut at the song end
     let tick = 0;
     for (const e of events) {
       if (tick >= total) break;
-      if (e.note) cells[tick] = { ...blank(), note: e.note, instrument: e.instrument };
-      if (e.note && e.note !== 97) notes[tick] = e.offset;
+      const row = tick / rowTicks;
+      if (e.note) cells[row] = { ...blank(), note: e.note, instrument: e.instrument };
+      if (e.note && e.note !== 97) notes[row] = e.offset;
       tick += e.ticks;
     }
     timeline.push(cells);
     noteAt.push(notes);
   }
-  return { filePatternAddrs, filePatternSizes, blockRows, timeline, noteAt, passTicks, ticks: total };
+  return { filePatternAddrs, filePatternSizes, blockRows, timeline, noteAt, passTicks, ticks: total, rowTicks };
 }

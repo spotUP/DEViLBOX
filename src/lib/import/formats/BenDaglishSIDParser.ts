@@ -116,7 +116,7 @@ export function isBenDaglishSIDFormat(buffer: ArrayBuffer, filename?: string): b
 /**
  * Parse a Ben Daglish SID module file into a TrackerSong.
  *
- * The format is a compiled 68k Amiga executable. Subsong 0 becomes a tick grid (one row per player tick).
+ * The format is a compiled 68k Amiga executable. Subsong 0 becomes a grid of `rowTicks` player ticks a row (speed).
  *
  * @param buffer   Raw file bytes (ArrayBuffer)
  * @param filename Original filename (used to derive module name)
@@ -171,10 +171,10 @@ export async function parseBenDaglishSIDFile(
   } as InstrumentConfig));
 
   const blankRow = () => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
-  const ticks = grid?.ticks ?? BDS_ROWS_PER_PATTERN;
-  const patternCount = Math.max(1, Math.ceil(ticks / BDS_ROWS_PER_PATTERN));
+  const rows = grid?.timeline[0].length ?? BDS_ROWS_PER_PATTERN;
+  const patternCount = Math.max(1, Math.ceil(rows / BDS_ROWS_PER_PATTERN));
   const patterns: Pattern[] = Array.from({ length: patternCount }, (_, p) => {
-    const length = Math.min(BDS_ROWS_PER_PATTERN, ticks - p * BDS_ROWS_PER_PATTERN);
+    const length = Math.min(BDS_ROWS_PER_PATTERN, rows - p * BDS_ROWS_PER_PATTERN);
     return {
       id: `pattern-${p}`,
       name: `Pattern ${p}`,
@@ -223,7 +223,8 @@ export async function parseBenDaglishSIDFile(
     songLength: patterns.length,
     restartPosition: 0,
     numChannels: 3,
-    initialSpeed: 1,
+    // a row is rowTicks player ticks at 50 Hz (BPM 125)
+    initialSpeed: grid?.rowTicks ?? 1,
     initialBPM: 125,
     linearPeriods: false,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
@@ -236,11 +237,11 @@ export async function parseBenDaglishSIDFile(
 
   const noteBytes: NonNullable<UADEVariablePatternLayout['noteBytes']> = [];
   for (let ch = 0; ch < 3; ch++) {
-    grid.noteAt[ch].forEach((offset, tick) => {
+    grid.noteAt[ch].forEach((offset, row) => {
       if (offset < 0) return;
       noteBytes.push({
-        pattern: Math.floor(tick / BDS_ROWS_PER_PATTERN), channel: ch, row: tick % BDS_ROWS_PER_PATTERN,
-        offset, note: grid.timeline[ch][tick].note,
+        pattern: Math.floor(row / BDS_ROWS_PER_PATTERN), channel: ch, row: row % BDS_ROWS_PER_PATTERN,
+        offset, note: grid.timeline[ch][row].note,
       });
     });
   }
