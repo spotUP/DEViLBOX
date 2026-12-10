@@ -46,7 +46,8 @@ export interface SidTraceScore {
  */
 export interface HeadlessGT {
   /** Registers of every chip per frame (chips * 32 bytes), `frames` frames of the song. Throws on a second call. */
-  play(sng: Uint8Array, frames: number, chips: number, ntsc: boolean): Uint8Array[];
+  /** frameCycles: CPU cycles per snapshot (a CIA-timed tune's play period); default one video frame. */
+  play(sng: Uint8Array, frames: number, chips: number, ntsc: boolean, frameCycles?: number): Uint8Array[];
 }
 
 function classOf(reg: number): RegisterClass {
@@ -79,7 +80,7 @@ export async function createHeadlessGT(root = process.cwd()): Promise<HeadlessGT
   init(44100, 0);
   let used = false;
   return {
-    play(sng, frames, chips, ntsc) {
+    play(sng, frames, chips, ntsc, frameCycles) {
       if (used) throw new Error('HeadlessGT plays one song: create a new engine per song (channel state is not reset between songs)');
       used = true;
       const ptr = m._malloc(sng.length);
@@ -89,11 +90,17 @@ export async function createHeadlessGT(root = process.cwd()): Promise<HeadlessGT
       if (!ok) throw new Error('gt_load_sng refused the converted song');
       stop();
       play(0, 0, 0);
-      const perFrame = Math.round(44100 / (ntsc ? 60 : 50));
-      const pL = m._malloc(perFrame * 4), pR = m._malloc(perFrame * 4);
+      // One snapshot per play period, so a golden log taken per CIA play call lines up.
+      // Scaled from the engine's own video frame (882 / 735 samples), the clock it ticks the player on.
+      const step = 44100 / (ntsc ? 60 : 50) * (frameCycles ? frameCycles / (ntsc ? 17095 : 19656) : 1);
+      const maxChunk = Math.ceil(step);
+      const pL = m._malloc(maxChunk * 4), pR = m._malloc(maxChunk * 4);
       const out: Uint8Array[] = [];
+      let done = 0;
       for (let f = 0; f < frames; f++) {
-        render(pL, pR, perFrame);
+        const n = Math.round((f + 1) * step) - done;
+        done += n;
+        render(pL, pR, n);
         const snap = new Uint8Array(chips * 32);
         for (let c = 0; c < chips; c++) {
           const p = regs(c);

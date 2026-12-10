@@ -268,15 +268,15 @@ describe('GoatTracker instrument vibrato', () => {
 
 /**
  * Measured 2026-12-10 against the JSIDPlay2 golden logs (first 3000 frames), each 0.02 under the measured score
- * (GT_FLOORS: score only) and heard share, so a decode change that loses notes fails here. Abaddon stays near 0:
- * its golden log does not match our trace from frame 1 (see thoughts/spot/sid-golden-scores-2026-12-10.md).
+ * (GT_FLOORS: score only) and heard share, so a decode change that loses notes fails here. Abaddon matches its golden log
+ * since the trace CPU maps BASIC ROM; CIA-timed GT fixtures are scored per play call.
  */
 const GT_FLOORS: Record<string, number> = {
   'Jammar_akhbar.sid': 0.94,
   'gt1_Ne7_Attitude_15_intro.sid': 0.55,
   'gt1_Rupert_Coelophysics.sid': 0.62,
   'gt1_nintendo_x2.sid': 0.29,
-  'gt2_2xtest_x2.sid': 0.57,
+  'gt2_2xtest_x2.sid': 0.60,
   'gt2_tempo2test_25hz.sid': 0.96,
   'gt2_tempo2test_x1.sid': 0.96,
   'eco-fog-goattracker2.sid': 0.29,
@@ -284,7 +284,7 @@ const GT_FLOORS: Record<string, number> = {
 };
 
 const FLOORS: Record<string, { score: number; heard: number }> = {
-  'abaddon-starfish-test.sid': { score: 0.01, heard: 0.00 },
+  'abaddon-starfish-test.sid': { score: 0.45, heard: 0.39 },
   'bax-hc-dmc4.sid': { score: 0.79, heard: 0.54 },
   'cmp-dns-jchnewplayer20.sid': { score: 0.59, heard: 0.31 },
   'eco-fog-goattracker2.sid': { score: 0.52, heard: 0.87 },
@@ -361,7 +361,7 @@ describe('GoatTracker .sid decoders replay the JSIDPlay2 golden log', () => {
       if (!sng) { console.log('SIDGT ' + JSON.stringify({ file: path, decoded: false })); return; }
       const golden = sidGoldenTrace(log);
       // The replay startup latency is unknown: one play, every offset scored on the cached frames.
-      const frames = (await createHeadlessGT()).play(sng, FRAMES + 64, log.chips, log.ntsc);
+      const frames = (await createHeadlessGT()).play(sng, FRAMES + 64, log.chips, log.ntsc, log.frameCycles);
       const cached: HeadlessGT = { play: (_s, n) => frames.slice(0, n) };
       let best = { off: 0, s: scoreSidTrace(golden, { sng, frameOffset: 0, ntsc: log.ntsc }, cached, FRAMES - 64) };
       for (let off = -60; off <= 60; off++) {

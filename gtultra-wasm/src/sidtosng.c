@@ -25,6 +25,8 @@
 #define EMSCRIPTEN_KEEPALIVE
 #endif
 
+#include "c64_basic_rom.h"
+
 int32_t *sid_jch_decode(const uint8_t *sid, int len, int subsong, int frames, int *outLen); /* sid_jch.c */
 
 /* ---------- 6502 core (Cpu6502.ts) ---------- */
@@ -48,6 +50,8 @@ static int memRead(int addr) {
   if (addr == 0xDC0D) return 0x01;
   if (addr == 0xD012) return (g_ciaTimerACycles >> 6) & 0xFF;
   if (addr == 0xD011) return 0x1B;
+  /* BASIC ROM over $A000-$BFFF when LORAM and HIRAM are set (abaddon reads tables at $B600 under it). */
+  if (addr >= 0xA000 && addr < 0xC000 && (g_ram[1] & 3) == 3) return c64BasicRom[addr - 0xA000];
   return g_ram[addr];
 }
 
@@ -430,6 +434,8 @@ static int traceSid(const uint8_t *buf, int len, int subsong, int maxFrames, Sid
   g_ram[0x0314] = 0x31; g_ram[0x0315] = 0xEA;
   g_ram[0x0316] = 0x66; g_ram[0x0317] = 0xFE;
   g_ram[0x0318] = 0x47; g_ram[0x0319] = 0xFE;
+  /* PSID bank register by init address (PSID spec, JSIDPlay2): $37 below $A000, $36 to $CFFF, $34 for I/O, $35 above. */
+  g_ram[1] = initAddr < 0xA000 ? 0x37 : initAddr < 0xD000 ? 0x36 : initAddr < 0xE000 ? 0x34 : 0x35;
 
   cpuReset(initAddr);
   A = subsong >= 0 ? subsong : 0;
