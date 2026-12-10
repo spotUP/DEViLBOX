@@ -41,11 +41,14 @@ vi.mock('@lib/import/formats/UADEParser', () => ({
 const IDS = ['andersoland', 'beathoven', 'bendaglishsid', 'coredesign', 'davelowe', 'scottjohnston', 'wallybeben'];
 const ROWS = IDS.map((id) => NUADE_FORMATS[id]!);
 const SECONDS = 30;
+// Later owner decisions on other rows: Face The Music (2026-12-09), Forgotten Worlds (2026-12-10, forgottenWorldsOnNuade.test.ts).
+const OTHER_DECISIONS = ['facethemusic', 'forgottenworlds'];
 
 describe('the seven EaglePlayer rows are in the table', () => {
   it('the owner set forces nuade for exactly these seven rows and nothing else; their measured scores stay and the reason is shown', () => {
-    expect(Object.keys(OWNER_PREFERS_NUADE).sort()).toEqual([...IDS].sort());
-    expect(NUADE_FORMAT_LIST.filter((f) => f.ownerDecision).map((f) => f.id).sort()).toEqual([...IDS].sort());
+    const others = OTHER_DECISIONS;
+    expect(Object.keys(OWNER_PREFERS_NUADE).sort()).toEqual([...IDS, ...others].sort());
+    expect(NUADE_FORMAT_LIST.filter((f) => f.ownerDecision && !others.includes(f.id)).map((f) => f.id).sort()).toEqual([...IDS].sort());
     const file = loadResults(resolve(ROOT, 'tools/nuade/nuade-compare.json'));
     const verdicts = computeVerdicts(file);
     for (const id of IDS) {
@@ -59,7 +62,7 @@ describe('the seven EaglePlayer rows are in the table', () => {
       expect(engineNote(NUADE_FORMATS[id]!), id).toMatch(/Default by decision: owner 2026-10-14.*our engine [01]\./);
     }
     // nothing else is forced: every other row's default follows the rule
-    for (const f of NUADE_FORMAT_LIST) if (!IDS.includes(f.id)) expect(f.ownerDecision, f.id).toBeUndefined();
+    for (const f of NUADE_FORMAT_LIST) if (!IDS.includes(f.id) && !OTHER_DECISIONS.includes(f.id)) expect(f.ownerDecision, f.id).toBeUndefined();
   });
 
   it('are exactly the rows flagged eagleRunner, dual, with the EaglePlayer runner as the legacy engine and a measured verdict', () => {

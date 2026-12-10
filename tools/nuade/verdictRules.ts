@@ -56,7 +56,7 @@ export function songFailures(m: SongMeasure): string[] {
 }
 
 /**
- * Owner decisions that set a dual row's default to nuade whatever the measurement says (DN-1 and its floor still run and
+ * Owner decisions that set a row's default (dual or replace) to nuade whatever the measurement says (DN-1 and its floor still run and
  * their numbers are still recorded and shown). Rows are listed with the decision's words, which the table shows.
  *
  * 2026-10-14, the seven EaglePlayer rows (NUADE-EAGLEPLAYER-7): "nuade for all. emoon said this is a beta and he will fix
@@ -66,6 +66,7 @@ export function songFailures(m: SongMeasure): string[] {
 const BETA = 'owner 2026-10-14: nuade is a beta that emoon will fix; default by decision, not by score (nuade for all)';
 export const OWNER_PREFERS_NUADE: Readonly<Record<string, string>> = {
   facethemusic: 'owner 2026-12-09: Face The Music moves to nuade unchecked; UADE 3.05 has no FTM player, so no compare reference exists',
+  forgottenworlds: "owner 2026-12-10: Forgotten Worlds moves to nuade; UADE's ForgottenWorlds_Game plays intro.fw silent (uade-3.05 doc/BUGS 2005-10-29), nuade plays it from 0 s and matches UADE 0.963 / 0.988 on level1&3 / theend",
   andersoland: BETA, beathoven: BETA, bendaglishsid: BETA, coredesign: BETA, davelowe: BETA, scottjohnston: BETA, wallybeben: BETA,
 };
 

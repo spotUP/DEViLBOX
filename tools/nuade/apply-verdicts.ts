@@ -77,11 +77,13 @@ export function computeVerdicts(file: ResultsFile, rows: readonly NuadeFormat[] 
     if (!d) continue;
     const siblings = rows.filter((r) => r.prefKey === f.prefKey);
     const blocked = siblings.find((s) => s.id !== f.id && !decided[s.id]?.pass);
-    const pass = d.pass && !blocked;
+    const owner = OWNER_PREFERS_NUADE[f.id];
+    const pass = !!owner || (d.pass && !blocked);
     out[f.id] = {
       uadeEnvelopeCorrelation: round(d.v.meanCorrelation ?? 0),
       endAgrees: d.v.endAgrees ?? false,
       defaultEngine: pass ? 'nuade' : f.legacyEngine,
+      ...(owner ? { ownerDecision: owner } : {}),
       ...(pass ? {} : { heldBecause: d.v.heldBecause || `sibling ${blocked?.id} is ${decided[blocked?.id ?? '']?.pass === false ? 'held' : 'not measured'}` }),
     };
   }

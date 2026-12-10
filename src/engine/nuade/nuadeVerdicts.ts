@@ -50,7 +50,7 @@ export const NUADE_VERDICTS: Readonly<Record<string, NuadeVerdict>> = {
   facethemusic: {"uadeEnvelopeCorrelation":0,"endAgrees":true,"defaultEngine":"nuade","ownerDecision":"owner 2026-12-09: Face The Music moves to nuade unchecked; UADE 3.05 has no FTM player, so no compare reference exists","ownNote":"not comparable: _uade_wasm_load failed (ret=-1)"},
   fashiontracker: {"uadeEnvelopeCorrelation":0.9889,"endAgrees":true,"defaultEngine":"nuade"},
   fcbsi: {"uadeEnvelopeCorrelation":0.7845,"endAgrees":true,"defaultEngine":"uade","ownNote":"no headless render of Future Composer BSI's own engine (it is not driven through the shared worklet protocol)"},
-  forgottenworlds: {"uadeEnvelopeCorrelation":-0.0166,"endAgrees":true,"defaultEngine":"uade","heldBecause":"forgotten worlds intro.fw: correlation -2.000 < 0.9; mean correlation -0.017 < 0.95"},
+  forgottenworlds: {"uadeEnvelopeCorrelation":-0.0166,"endAgrees":true,"defaultEngine":"nuade","ownerDecision":"owner 2026-12-10: Forgotten Worlds moves to nuade; UADE's ForgottenWorlds_Game plays intro.fw silent (uade-3.05 doc/BUGS 2005-10-29), nuade plays it from 0 s and matches UADE 0.963 / 0.988 on level1&3 / theend"},
   fred_np: {"uadeEnvelopeCorrelation":0.902,"ownEnvelopeCorrelation":0.8551,"endAgrees":true,"defaultEngine":"native"},
   fredgray: {"uadeEnvelopeCorrelation":0,"endAgrees":false,"defaultEngine":"uade","heldBecause":"eco.gray: peak 0.000 <= 0.05; eco.gray: RMS 0.000 <= 0.02; eco.gray: no correlation (less than 1 s of music to compare before a song end); eco.gray: UADE plays on, nuade ends at 0.0 s; mean correlation n/a < 0.95"},
   futurecomposer: {"uadeEnvelopeCorrelation":0.966,"ownEnvelopeCorrelation":0.9446,"endAgrees":false,"defaultEngine":"native"},
@@ -130,5 +130,5 @@ export const NUADE_VERDICTS: Readonly<Record<string, NuadeVerdict>> = {
   tronic: {"uadeEnvelopeCorrelation":0.9854,"endAgrees":true,"defaultEngine":"nuade"},
   voodoo: {"uadeEnvelopeCorrelation":0.7002,"endAgrees":true,"defaultEngine":"uade","heldBecause":"silkworm.vss: correlation 0.890 < 0.9; voo8.vss: correlation 0.511 < 0.9; mean correlation 0.700 < 0.95"},
   wallybeben: {"uadeEnvelopeCorrelation":0.9558,"ownEnvelopeCorrelation":0.9913,"endAgrees":true,"defaultEngine":"nuade","ownerDecision":"owner 2026-10-14: nuade is a beta that emoon will fix; default by decision, not by score (nuade for all)"},
-  zoundmonitor: {"uadeEnvelopeCorrelation":0,"endAgrees":true,"defaultEngine":"uade","heldBecause":"sonjavanveen.sng: _uade_wasm_load failed (ret=-1); mean correlation n/a < 0.95"},
+  zoundmonitor: {"uadeEnvelopeCorrelation":0.9326,"endAgrees":true,"defaultEngine":"uade","heldBecause":"mean correlation 0.933 < 0.95"},
 };
