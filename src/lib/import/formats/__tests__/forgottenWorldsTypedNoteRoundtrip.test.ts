@@ -1,11 +1,10 @@
 /**
  * Forgotten Worlds typed-note round trip (docs/FORMAT_TYPED_NOTE_GRID.md): a note typed into an empty grid cell of a real
  * .fw song, with the instrument in force, is saved by the product's native export (exportNativeSong, layout route ->
- * exportForgottenWorlds) and read back in its cell after a reload through parseForgottenWorldsFile. The grid is one row
- * per stream byte, so an empty row is a command or a note's length byte and no note fits in place: the exporter inserts
- * the note and its length byte before the row's command (ForgottenWorldsParser.ts insertForgottenWorldsNote). That
- * stream reads back with the typed note, then an empty length row, then its old rows from the typed row on; every other
- * cell reads back equal. The cell is the first empty command row after a note that the exporter writes with no warning.
+ * exportForgottenWorlds) and read back in its cell after a reload through parseForgottenWorldsFile. The grid is the
+ * replayer's tick line, so an empty row lies inside a note or rest: the exporter splits that event (ForgottenWorldsParser.ts
+ * insertForgottenWorldsNote) and every later event keeps its tick. Every other cell reads back equal, except copies of the
+ * typed note where its sub-pattern is called again.
  * An unedited save is byte-exact.
  */
 import { describe, it, expect } from 'vitest';
@@ -22,8 +21,6 @@ const DIR = 'public/data/songs/forgotten-worlds';
 const FILES = ['forgotten worlds intro.fw', 'forgotten worlds theend.fw'];
 // A note the format can hold: the grid note of one of the player's periods.
 const NOTE = periodToGridNote(FORGOTTEN_WORLDS_PERIODS[20]);
-// A note length or command argument byte (ForgottenWorldsEncoder ARGUMENT_MARK) is a row no note can start.
-const isArgument = (period: number | undefined) => ((period ?? 0) & 0x100) !== 0;
 // The product sets the grid baseline when a song loads; the exporter writes the cells that differ from it.
 const load = (b: Uint8Array, name: string) => {
   const s = parseForgottenWorldsFile(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, name);
@@ -60,13 +57,13 @@ describe.each(FILES)('Forgotten Worlds typed note round trip: %s', (name) => {
     let hit: { p: number; ch: number; r: number; instrument: number } | null = null;
     outer: for (let p = 0; p < before.length; p++) for (let ch = 0; ch < before[p].length; ch++) {
       const c = before[p][ch];
-      for (let r = 2; r < c.length; r++) {
-        if (c[r].note !== 0 || c[r].instrument !== 0 || isArgument(c[r].period) || c[r - 2].note === 0 || c[r - 2].note >= 97) continue;
+      for (let r = 1; r < c.length; r++) {
+        if (c[r].note !== 0 || c[r - 1].note === 0 || c[r - 1].note >= 97) continue;
         const probe = load(raw, name);
-        Object.assign(probe.patterns[p].channels[ch].rows[r], { note: NOTE, instrument: c[r - 2].instrument });
+        Object.assign(probe.patterns[p].channels[ch].rows[r], { note: NOTE, instrument: c[r - 1].instrument });
         const res = await exportRaw(probe);
         if (res.warnings.length > 0 || Buffer.from(res.data as Uint8Array).equals(Buffer.from(raw))) continue;
-        hit = { p, ch, r, instrument: c[r - 2].instrument };
+        hit = { p, ch, r, instrument: c[r - 1].instrument };
         break outer;
       }
     }
@@ -78,16 +75,11 @@ describe.each(FILES)('Forgotten Worlds typed note round trip: %s', (name) => {
 
     const after = rows(load(await save(song), name));
     expect(after[t.p][t.ch][t.r]).toMatchObject(typed);
-    expect(after[t.p][t.ch][t.r + 1]).toMatchObject({ note: 0, instrument: 0 });
-    expect(isArgument(after[t.p][t.ch][t.r + 1].period)).toBe(true);
-    const empty = { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
     after.forEach((pat, p) => pat.forEach((c, ch) => c.forEach((now, r) => {
-      // the typed stream holds two more bytes from the typed row on; a row past a stream's end is empty
-      const src = p === t.p && ch === t.ch && r >= t.r ? (r < t.r + 2 ? null : r - 2) : r;
-      if (src === null) return;
-      const was = before[p]?.[ch]?.[src];
-      if (was) expect(now).toEqual(was);
-      else expect(now).toMatchObject(empty);
+      if (p === t.p && ch === t.ch && r === t.r) return;
+      const was = before[p][ch][r];
+      if (was.note === 0 && now.note === NOTE) return; // the typed note where its sub-pattern is called again
+      expect(now).toEqual(was);
     })));
   });
 });

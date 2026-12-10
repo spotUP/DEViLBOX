@@ -6,18 +6,23 @@
  * 0x10 to that voice's stream. A stream holds notes (byte < 0x80 + length byte), instrument/rest/call (0x84/0x86/0x88
  * + one argument byte) and end/loop/return (0x80/0x82/0x8A). Call n jumps to the stream at patterns + s16(patterns + 2n).
  *
- * Grid pattern 0 is the four voice streams, one row per byte; every called sub-pattern follows as its own grid
- * pattern (voice 1 channel). Playback is delegated to UADE.
+ * Grid: each voice is walked as the replayer plays it (calls inlined, one pass up to its end or loop byte) onto one
+ * shared tick line; the replayer reads a note or rest and waits its length byte in ticks (0 = 256) at 50 Hz. One row =
+ * the gcd of every note start tick, so each note sits on its own row; the line is cut into 64-row patterns. A note cell
+ * is the note's pitch byte (getCellFileOffset), so a sub-pattern called twice shows the same byte twice.
  */
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
-import { encodeForgottenWorldsCell, decodeForgottenWorldsCell } from '@/engine/uade/encoders/ForgottenWorldsEncoder';
+import { encodeForgottenWorldsCell, decodeForgottenWorldsCell, FORGOTTEN_WORLDS_PERIODS } from '@/engine/uade/encoders/ForgottenWorldsEncoder';
 
 const DATA_BASE = 0x10;
 const NUM_CH = 4;
 const CALL = 0x88;
 const MAX_PATTERNS = 256;
+const ROWS_PER_PATTERN = 64;
+const MAX_STEPS = 1 << 20; // walk guard: the original loops for ever on a broken stream
+const TICK_HZ = 709379 / 14187; // FW_TIMEBASE_HZ / FW_TICK_LENGTH (third-party/nuade/include/nuade/players/forgottenworlds.h)
 
 function u16BE(b: Uint8Array, o: number): number { return o + 1 < b.length ? (b[o] << 8) | b[o + 1] : 0; }
 function s16BE(b: Uint8Array, o: number): number { const v = u16BE(b, o); return v & 0x8000 ? v - 0x10000 : v; }
@@ -41,10 +46,6 @@ function readStream(b: Uint8Array, start: number): Stream {
     break; // 0x80 end, 0x82 loop, 0x8a return (or an unknown byte the player stalls on)
   }
   return { start, len: Math.max(0, Math.min(at, b.length) - start), argAt };
-}
-
-function streamCells(b: Uint8Array, s: Stream) {
-  return Array.from({ length: s.len }, (_, i) => decodeForgottenWorldsCell(new Uint8Array([b[s.start + i]]), s.argAt.has(i) ? -1 : 0));
 }
 
 /** The voice streams and the called sub-patterns, found transitively, one per distinct stream start (grid order). */
@@ -71,42 +72,113 @@ function fwStreams(buf: Uint8Array) {
   return { patternTable, voices, subs, calls };
 }
 
-/**
- * A note typed on a row that holds no note: the stream is copied to the end of the file with the note (the length of the
- * note before it) put in before the command that starts the row, or, past the stream's end, after 1-tick rests (0x86 0x01)
- * up to the row and before the closing byte. Its voice word or call-table entries point at the copy; the old bytes stay,
- * unreferenced.
- */
-function insertForgottenWorldsNote(buf: Uint8Array, pattern: number, row: number, channel: number, cell: TrackerCell): Uint8Array | null {
-  const { patternTable, voices, subs, calls } = fwStreams(buf);
-  const s = pattern === 0 ? voices[channel] : channel === 0 ? subs[pattern - 1] : undefined;
-  if (!s || s.len < 1 || s.argAt.has(s.len - 1)) return null; // a stream cut off by the file end has no closing byte
-  // Inside the stream the note goes in before the command or note that starts the row; an argument row has no such place.
-  const at = Math.min(row, s.len - 1);
-  const gap = row - at;
-  // shortcut: padding is 2-byte rests, so an odd gap past the end is refused; pad with a 1-byte command if one turns up.
-  if (row < 0 || s.argAt.has(at) || gap % 2 !== 0) return null;
-  const pitch = encodeForgottenWorldsCell({ ...cell, period: undefined }, new Uint8Array([0]))[0];
-  if (decodeForgottenWorldsCell(new Uint8Array([pitch])).note !== cell.note) return null;
-  let length = 6;
-  for (let i = 0; i < at; i++) if (buf[s.start + i] < 0x80 && !s.argAt.has(i)) length = buf[s.start + i + 1];
-  const body = [...buf.subarray(s.start, s.start + at)];
-  for (let k = 0; k < gap; k += 2) body.push(0x86, 0x01);
-  body.push(pitch, length, ...buf.subarray(s.start + at, s.start + s.len));
-  const copy = buf.length;
-  const out = new Uint8Array(copy + body.length);
-  out.set(buf);
-  out.set(body, copy);
-  if (pattern === 0) {
-    if (copy - DATA_BASE > 0xFFFF) return null;
+/** One note or rest as the replayer reads it: `at` is its first byte, `stream` the start of the stream it sits in. */
+interface FwEvent { tick: number; dur: number; at: number; stream: number; note: boolean }
+interface FwVoiceWalk { events: FwEvent[]; end: number; closeAt: number }
+
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+
+/** A voice as forgottenworlds.c step_command plays it: one pass from its start to its end/loop byte or a stall. */
+function walkVoice(buf: Uint8Array, patternTable: number, start: number): FwVoiceWalk {
+  const events: FwEvent[] = [];
+  let pos = start, stream = start, tick = 0, closeAt = -1, hasInstrument = false;
+  let returnTo = -1, returnStream = start;
+  for (let steps = 0; steps < MAX_STEPS && pos >= 0 && pos < buf.length; steps++) {
+    const c = buf[pos];
+    if (c < 0x80) {
+      if (!hasInstrument || c >= FORGOTTEN_WORLDS_PERIODS.length || pos + 1 >= buf.length) break; // the replayer stalls
+      const dur = buf[pos + 1] || 256; // uint8 ticks: 0 counts down through 255
+      events.push({ tick, dur, at: pos, stream, note: true });
+      tick += dur; pos += 2;
+    } else if (c === 0x84) { hasInstrument = true; pos += 2; }
+    else if (c === 0x86) {
+      const dur = buf[pos + 1] || 256;
+      events.push({ tick, dur, at: pos, stream, note: false });
+      tick += dur; pos += 2;
+    } else if (c === CALL) {
+      returnTo = pos + 2; returnStream = stream;
+      pos = stream = patternTable + s16BE(buf, patternTable + 2 * ((buf[pos + 1] << 24) >> 24));
+    } else if (c === 0x8A) {
+      if (returnTo < 0) break;
+      pos = returnTo; stream = returnStream;
+    } else {
+      if ((c === 0x80 || c === 0x82) && stream === start) closeAt = pos;
+      break;
+    }
+  }
+  return { events, end: tick, closeAt };
+}
+
+function fwTimeline(buf: Uint8Array) {
+  const { patternTable, voices, calls } = fwStreams(buf);
+  const walks = voices.map((v) => walkVoice(buf, patternTable, v.start));
+  // Row = the closest two note starts of one voice (each row then holds at most one note), or the gcd of all note starts
+  // when that is coarser; a note between rows sits on the row before with EDx = its tick delay (Richard Joseph rule).
+  let minGap = Infinity, all = 0;
+  for (const w of walks) {
+    const starts = w.events.filter((e) => e.note).map((e) => e.tick);
+    starts.forEach((t, i) => { all = gcd(all, t); if (i) minGap = Math.min(minGap, t - starts[i - 1]); });
+  }
+  const unit = Math.max(1, all, Number.isFinite(minGap) ? minGap : 0);
+  const totalRows = Math.max(1, ...walks.map((w) => Math.ceil(w.end / unit)));
+  const rowDelay = walks.map(() => new Uint8Array(totalRows));
+  const rowOffset = walks.map((w, c) => {
+    const map = new Int32Array(totalRows).fill(-1);
+    for (const e of w.events) if (e.note) { map[Math.floor(e.tick / unit)] = e.at; rowDelay[c][Math.floor(e.tick / unit)] = e.tick % unit; }
+    return map;
+  });
+  return { patternTable, voices, calls, walks, unit, totalRows, rowOffset, rowDelay };
+}
+
+/** Points the voice word, or every call-table entry that reaches `stream`, at `copy`; false when out of reach. */
+function repoint(out: Uint8Array, voiceStarts: number[], channel: number, stream: number, copy: number, patternTable: number, calls: Map<number, Set<number>>): boolean {
+  if (stream === voiceStarts[channel]) {
+    if (copy - DATA_BASE > 0xFFFF) return false;
     out[DATA_BASE + 2 * channel] = (copy - DATA_BASE) >> 8;
     out[DATA_BASE + 2 * channel + 1] = (copy - DATA_BASE) & 0xFF;
-  } else {
-    const rel = copy - patternTable;
-    if (rel > 0x7FFF) return null;
-    for (const n of calls.get(s.start) ?? []) { out[patternTable + 2 * n] = (rel >> 8) & 0xFF; out[patternTable + 2 * n + 1] = rel & 0xFF; }
+    return true;
   }
-  return out;
+  const rel = copy - patternTable;
+  const nums = calls.get(stream);
+  if (rel > 0x7FFF || !nums?.size) return false;
+  for (const n of nums) { out[patternTable + 2 * n] = (rel >> 8) & 0xFF; out[patternTable + 2 * n + 1] = rel & 0xFF; }
+  return true;
+}
+
+/**
+ * A note typed on a row that holds no note. Inside a note or rest it splits that event: the event keeps the ticks up to
+ * the row and the new note gets the rest of its length, so every later event keeps its tick. Past the voice's end the
+ * note follows rests up to the row, before the closing byte, with one row's length. The stream that holds the change is
+ * copied to the end of the file and its voice word or call-table entries point at the copy; the old bytes stay,
+ * unreferenced. A sub-pattern called from several places changes at every call, as its notes do.
+ */
+function insertForgottenWorldsNote(buf: Uint8Array, pattern: number, row: number, channel: number, cell: TrackerCell): Uint8Array | null {
+  if (row < 0 || row >= ROWS_PER_PATTERN || channel < 0 || channel >= NUM_CH) return null;
+  const { patternTable, voices, calls, walks, unit } = fwTimeline(buf);
+  const pitch = encodeForgottenWorldsCell({ ...cell, period: undefined }, new Uint8Array([0]))[0];
+  if (decodeForgottenWorldsCell(new Uint8Array([pitch])).note !== cell.note) return null;
+  const tick = (pattern * ROWS_PER_PATTERN + row) * unit;
+  const w = walks[channel];
+  const ev = w.events.find((e) => e.tick < tick && tick < e.tick + e.dur);
+  let stream: number, cut: number, skip: number, body: number[];
+  if (ev) {
+    const k = tick - ev.tick, rest = ev.dur - k;
+    if (k > 255) return null; // shortcut: a split more than 255 ticks into an event is refused; chain rests if a song needs it
+    stream = ev.stream; cut = ev.at; skip = 2;
+    body = [buf[ev.at], k, pitch, rest & 0xFF];
+  } else if (tick >= w.end && w.closeAt >= 0 && w.events.some((e) => e.note)) {
+    stream = voices[channel].start; cut = w.closeAt; skip = 0; body = [];
+    for (let gap = tick - w.end; gap > 0; gap -= Math.min(gap, 255)) body.push(0x86, Math.min(gap, 255));
+    body.push(pitch, unit & 0xFF);
+  } else return null;
+  const s = voices.find((v) => v.start === stream) ?? fwStreams(buf).subs.find((v) => v.start === stream);
+  if (!s || cut < s.start || cut >= s.start + s.len) return null;
+  const copyBody = [...buf.subarray(s.start, cut), ...body, ...buf.subarray(cut + skip, s.start + s.len)];
+  const copy = buf.length;
+  const out = new Uint8Array(copy + copyBody.length);
+  out.set(buf);
+  out.set(copyBody, copy);
+  return repoint(out, voices.map((v) => v.start), channel, stream, copy, patternTable, calls) ? out : null;
 }
 
 export function parseForgottenWorldsFile(buffer: ArrayBuffer, filename: string): TrackerSong {
@@ -114,29 +186,31 @@ export function parseForgottenWorldsFile(buffer: ArrayBuffer, filename: string):
   if (!isForgottenWorldsFormat(buf)) throw new Error('Not a Forgotten Worlds module');
   const baseName = filename.split('/').pop() ?? filename;
   const moduleName = baseName.replace(/\.fw$/i, '') || baseName;
-  const { voices, subs } = fwStreams(buf);
-
+  const { unit, totalRows, rowOffset, rowDelay } = fwTimeline(buf);
   const empty = { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
-  const grid: Stream[][] = [voices, ...subs.map((s) => [s, ...Array.from({ length: NUM_CH - 1 }, () => ({ start: -1, len: 0, argAt: new Set<number>() }))])];
-  const maxRows = Math.max(1, ...grid.flat().map((s) => s.len));
+  const numPatterns = Math.ceil(totalRows / ROWS_PER_PATTERN);
 
-  const patterns: Pattern[] = grid.map((row, k) => {
-    const len = Math.max(1, ...row.map((s) => s.len));
+  const patterns: Pattern[] = Array.from({ length: numPatterns }, (_, k) => {
+    const first = k * ROWS_PER_PATTERN;
+    const len = Math.min(ROWS_PER_PATTERN, totalRows - first);
     return {
       id: `pattern-${k}`,
-      name: k === 0 ? 'Voices' : `Pattern ${k - 1}`,
+      name: `Pattern ${k}`,
       length: len,
-      channels: row.map((s, c) => {
-        const cells = streamCells(buf, s);
-        return {
-          id: `channel-${c}`, name: `Voice ${c + 1}`, muted: false, solo: false, collapsed: false, volume: 100, pan: 0,
-          instrumentId: null, color: null,
-          rows: Array.from({ length: len }, (_, r) => cells[r] ?? empty),
-        };
-      }),
+      channels: rowOffset.map((map, c) => ({
+        id: `channel-${c}`, name: `Voice ${c + 1}`, muted: false, solo: false, collapsed: false, volume: 100, pan: 0,
+        instrumentId: null, color: null,
+        rows: Array.from({ length: len }, (_, r) => {
+          const at = map[first + r];
+          if (at < 0) return { ...empty };
+          const cell = decodeForgottenWorldsCell(buf.subarray(at, at + 1), 0);
+          const delay = rowDelay[c][first + r];
+          return delay ? { ...cell, effTyp2: 0x0e, eff2: 0xd0 | Math.min(delay, 15) } : cell;
+        }),
+      })),
       importMetadata: {
         sourceFormat: 'MOD' as const, sourceFile: filename, importedAt: new Date().toISOString(),
-        originalChannelCount: NUM_CH, originalPatternCount: grid.length, originalInstrumentCount: 0,
+        originalChannelCount: NUM_CH, originalPatternCount: numPatterns, originalInstrumentCount: 0,
       },
     };
   });
@@ -154,8 +228,8 @@ export function parseForgottenWorldsFile(buffer: ArrayBuffer, filename: string):
     songLength: patterns.length,
     restartPosition: 0,
     numChannels: NUM_CH,
-    initialSpeed: 6,
-    initialBPM: 125,
+    initialSpeed: unit,
+    initialBPM: Math.round(2.5 * TICK_HZ),
     linearPeriods: false,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,
@@ -163,17 +237,14 @@ export function parseForgottenWorldsFile(buffer: ArrayBuffer, filename: string):
       formatId: 'forgottenWorlds',
       patternDataFileOffset: 0,
       bytesPerCell: 1,
-      rowsPerPattern: maxRows,
+      rowsPerPattern: ROWS_PER_PATTERN,
       numChannels: NUM_CH,
-      numPatterns: grid.length,
+      numPatterns,
       moduleSize: buffer.byteLength,
       encodeCell: encodeForgottenWorldsCell,
       encodeOverStored: true,
       decodeCell: (b) => decodeForgottenWorldsCell(b, 0),
-      getCellFileOffset: (p, r, c) => {
-        const s = grid[p]?.[c];
-        return s && r >= 0 && r < s.len ? s.start + r : -1;
-      },
+      getCellFileOffset: (p, r, c) => (r >= 0 && r < ROWS_PER_PATTERN ? rowOffset[c]?.[p * ROWS_PER_PATTERN + r] ?? -1 : -1),
       propagateSharedCells: true,
       insertNote: insertForgottenWorldsNote,
     } satisfies UADEPatternLayout,
