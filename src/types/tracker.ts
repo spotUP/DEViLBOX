@@ -153,8 +153,14 @@ export interface TrackerCell {
   dlInstrRepeat?: boolean;
   /** Dave Lowe only: the raw SET_INSTRUMENT pointer when it is not the canonical descriptor address of the instrument id (it points past the descriptor table); the re-encode writes it back while the instrument is unedited. */
   dlInstrPtr?: number;
-  /** Dave Lowe / Dave Lowe New only: set on the last row of a section that ends on a terminator word other than SEQ_ADVANCE (0x0014, 0x001c or 0x0030); the re-encode writes that word back. */
+  /** Dave Lowe / Dave Lowe New only: set on the last row of a section that ends on a terminator word other than SEQ_ADVANCE (0 stall, 36/40 stop channel, 56 jump; DL_END_WORDS); the re-encode writes that word back. */
   dlEnd?: number;
+  /** Dave Lowe / Dave Lowe New only: the long target of a jump terminator (dlEnd 56). */
+  dlEndArg?: number;
+  /** Dave Lowe / Dave Lowe New only: raw bytes of the portamento, vibrato, filter and flag commands (words 16-28, 44-52; DL_RAW_COMMAND_ARGS) that precede this row's note or rest; the re-encode writes them back verbatim. */
+  dlCmds?: number[];
+  /** Dave Lowe: how many leading dlCmds bytes the song wrote before the instrument / envelope pointer commands. */
+  dlCmdsLead?: number;
   /** Dave Lowe / Dave Lowe New only: the raw duration word (bit 15 set, the replayer's song-end marker) of the note or rest this row starts; the row is one grid row long and the re-encode writes the word back. */
   dlRawDuration?: number;
 

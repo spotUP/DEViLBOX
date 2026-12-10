@@ -7,7 +7,7 @@
  * Fixtures: public/data/songs/dave-lowe-new/m-bison.dln, public/data/songs/dave-lowe/incredibleshrinkingsphere.dl.
  */
 import { describe, it, expect, afterAll } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseDaveLoweNewFile } from '../DaveLoweNewParser';
 import { parseDaveLoweFile, daveLoweEncoderForStep } from '../DaveLoweParser';
@@ -29,7 +29,7 @@ function commandWords(b: Uint8Array): string[] {
   const out: string[] = [];
   for (let p = 0; p + 1 < b.length;) {
     const w = (b[p] << 8) | b[p + 1];
-    const n = w > 100 ? 4 : w === 4 || w === 12 ? 6 : w === 32 ? 4 : 2;
+    const n = w > 100 ? 4 : w === 4 || w === 12 || w === 56 ? 6 : w === 32 ? 4 : w === 16 ? 10 : w === 20 ? 14 : 2;
     out.push(Array.from(b.subarray(p, p + n)).map((x) => x.toString(16).padStart(2, '0')).join(''));
     p += n;
   }
@@ -57,11 +57,17 @@ async function check(song: TrackerSong, ab: ArrayBuffer) {
       const words = commandWords(want);
       // the section's own channel length: trailing grid padding is not part of the section
       const ticks = words.reduce((t, w) => t + (parseInt(w.slice(0, 4), 16) > 100 || w.startsWith('0020') ? parseInt(w.slice(-4), 16) : 0), 0);
-      const rows = song.patterns[pi].channels[ch].rows.slice(0, ticks / step);
+      // plus the padding row that holds commands after the last note (dlEnd set), which takes no ticks
+      const all = song.patterns[pi].channels[ch].rows;
+      const rows = all.slice(0, ticks / step + (all[ticks / step]?.dlPadding && all[ticks / step].dlEnd !== undefined ? 1 : 0));
       const got = rows.length ? layout.encoder.encodePattern(rows, ch) : want;
       commandsSeen += words.filter((w) => w.startsWith('0004') || w.startsWith('000c')).length;
       if (got.length > want.length) mismatched.push(`${pi}:${ch} longer ${got.length} vs ${want.length}`);
-      else if (commandWords(got).join() !== words.slice(0, commandWords(got).length).join()) mismatched.push(`${pi}:${ch} differs ${commandWords(got).slice(0, 8).join(' ')} | ${words.slice(0, 8).join(' ')}`);
+      else if (commandWords(got).join() !== words.slice(0, commandWords(got).length).join()) {
+        const g = commandWords(got);
+        const k = Math.max(0, g.findIndex((w, j) => w !== words[j]) - 2);
+        mismatched.push(`${pi}:${ch} differs at ${k + 2}: ${g.slice(k, k + 6).join(' ')} | ${words.slice(k, k + 6).join(' ')}`);
+      }
     }
   }
   return { layout, orig, commandsSeen, mismatched };
@@ -129,7 +135,11 @@ function untouchedMismatches(song: TrackerSong, ab: ArrayBuffer): string[] {
       seen.add(fp);
       const want = orig.subarray(layout.filePatternAddrs[fp], layout.filePatternAddrs[fp] + layout.filePatternSizes[fp]);
       const got = layout.encoder.encodePattern(song.patterns[pi].channels[ch].rows, ch);
-      if (got.length !== want.length || got.some((x, i) => x !== want[i])) bad.push(`${pi}:${ch}`);
+      if (got.length !== want.length || got.some((x, i) => x !== want[i])) {
+        const g = commandWords(got), w = commandWords(want);
+        const k = Math.max(0, g.findIndex((x, j) => x !== w[j]) - 2);
+        bad.push(`${pi}:${ch} at ${k + 2}: ${g.slice(k, k + 5).join(' ')} | ${w.slice(k, k + 5).join(' ')}`);
+      }
     }
   }
   return bad;
@@ -168,21 +178,54 @@ describe('Dave Lowe grid re-encode of a short channel and of a repeated instrume
     const bison = parseDaveLoweNewFile(mb.slice(0), 'm-bison.dln');
     const sph = await parseDaveLoweFile(sphere.slice(0), 'incredibleshrinkingsphere.dl');
     expect(sph.patterns.some((p) => p.channels.some((c) => c.rows.some((r) => r.dlPadding)))).toBe(true);
-    // Left: four sections whose SET_INSTRUMENT pointer 0x2332 maps to the id of 0x232a (42:1, 72:3 and 89:2 were hidden behind
-    // their terminator word). Sections that end on the terminator
-    // words 0x14, 0x1c or 0x30 (16 of them) come back byte-exact since the parsers flag them (dlEnd) and the encoder writes the word.
+    // Words 20 (vibrato, 3 longs), 28 (vibrato off) and 48 (LED filter off) do not end a section (Dave Lowe New_v2.asm
+    // lbC00A49E / lbC00A4BC / lbC00A406): rows carry them in dlCmds and the sections run on to their SEQ_ADVANCE.
     expect(untouchedMismatches(bison, mb)).toEqual([]);
     expect(untouchedMismatches(sph, sphere)).toEqual([]);
     const ends = new Set<number>();
-    for (const song of [bison, sph]) for (const p of song.patterns) for (const c of p.channels) for (const r of c.rows) if (r.dlEnd !== undefined) ends.add(r.dlEnd);
-    expect([...ends].sort((x, y) => x - y)).toEqual([0x14, 0x1c, 0x30]);
+    const raw = new Set<number>();
+    for (const song of [bison, sph]) for (const p of song.patterns) for (const c of p.channels) for (const r of c.rows) {
+      if (r.dlEnd !== undefined) ends.add(r.dlEnd);
+      if (r.dlCmds) raw.add((r.dlCmds[0] << 8) | r.dlCmds[1]);
+    }
+    // only the padding rows that hold a trailing vibrato-off before SEQ_ADVANCE carry an end word
+    expect([...ends]).toEqual([8]);
+    expect([...raw].sort((x, y) => x - y)).toEqual([0x14, 0x1c, 0x30]);
   });
 
   it('a section flagged with a terminator word ends on it; an unflagged section ends on SEQ_ADVANCE', () => {
     const enc = daveLoweEncoderForStep(8, tables);
-    for (const w of [0x14, 0x1c, 0x30]) {
+    for (const w of [0, 36, 40]) {
       expect(hex(enc.encodePattern([cell({ note: 40 }), cell({ dlPadding: true, dlEnd: undefined }), cell({ dlEnd: w })], 0)).slice(-4)).toBe(w.toString(16).padStart(4, '0'));
     }
+    // the jump (word 56) keeps its long target
+    expect(hex(enc.encodePattern([cell({ note: 40, dlEnd: 56, dlEndArg: 0x1234 })], 0)).slice(-12)).toBe('003800001234');
     expect(hex(enc.encodePattern([cell({ note: 40 })], 0)).slice(-4)).toBe('0008');
+  });
+});
+
+describe('Dave Lowe portamento, vibrato, filter and jump commands', () => {
+  // Every corpus song: each section parses through words 16-28 and 44-52 with the argument bytes the replayer reads,
+  // and an untouched grid writes those commands back verbatim, in order. (Other re-encode gaps, such as per-section
+  // envelope / instrument order and merged rests, are outside this check.)
+  const dir = (d: string) => readdirSync(resolve(process.cwd(), d), { recursive: true }).map(String).filter((f) => /\.(dln|dl)$/i.test(f)).map((f) => `${d}/${f}`);
+  const files = [...dir('public/data/songs/dave-lowe-new'), ...dir('public/data/songs/dave-lowe')];
+  const RAW = /^00(10|14|18|1c|2c|30|34)/;
+  it.each(files)('%s keeps its raw commands', async (rel) => {
+    const ab = read(rel);
+    const name = rel.split('/').pop()!;
+    const song = rel.endsWith('.dln') ? parseDaveLoweNewFile(ab.slice(0), name) : await parseDaveLoweFile(ab.slice(0), name);
+    const layout = (song as unknown as { uadeVariableLayout?: UADEVariablePatternLayout }).uadeVariableLayout;
+    if (!layout) return; // no editable layout for this song
+    const orig = new Uint8Array(ab);
+    const bad: string[] = [];
+    for (let pi = 0; pi < song.patterns.length; pi++) for (let ch = 0; ch < 4; ch++) {
+      const fp = layout.trackMap[pi][ch];
+      if (fp == null || fp < 0) continue;
+      const want = commandWords(orig.subarray(layout.filePatternAddrs[fp], layout.filePatternAddrs[fp] + layout.filePatternSizes[fp])).filter((w) => RAW.test(w));
+      const got = commandWords(layout.encoder.encodePattern(song.patterns[pi].channels[ch].rows, ch)).filter((w) => RAW.test(w));
+      if (got.join() !== want.join()) bad.push(`${pi}:${ch} ${got.join(' ')} | ${want.join(' ')}`);
+    }
+    expect(bad).toEqual([]);
   });
 });

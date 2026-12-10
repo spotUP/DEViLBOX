@@ -54,8 +54,28 @@ const CMD_REST = 32;
 export const DL_SONG_END_DURATION = 0x8000;
 const NOTE_OFF = 97;             // XM note off: a rest that follows a note
 const CMD_NOTE_THRESHOLD = 100;  // words > 100 are note periods
-/** Other words that end a section like SEQ_ADVANCE does (the parser stops on them; the encoder writes the section's own word back). */
-export const DL_END_WORDS: readonly number[] = [0x14, 0x1c, 0x30];
+/** Jump (Dave Lowe New_v2.asm lbC00A3EE / lbC023844): `MOVE.L (A1),D0`, the channel goes on reading at module base + D0. */
+const CMD_JUMP = 56;
+/**
+ * Words that end a section besides SEQ_ADVANCE (the parser stops on them; the encoder writes the section's own word
+ * back): 0 (lbC00A3EA: RTS, the channel stalls), 36 and 40 (lbC00A4C4 / lbC02392E: stop channel, RTS without saving
+ * A1) and 56 (CMD_JUMP, followed by its long target, kept in `dlEndArg`). Command table lbL00A3AE (Play_2) and
+ * lbL023804 (Play) of Dave Lowe New_v2.asm; words 60 and up are cleared to 0 by the dispatcher.
+ */
+export const DL_END_WORDS: readonly number[] = [0, 36, 40, CMD_JUMP];
+/**
+ * Commands that do not end a section, with the argument bytes the replayer reads after the word (same tables).
+ * The grid keeps each one verbatim (`dlCmds` of the row it precedes) and the encoder writes it back.
+ */
+export const DL_RAW_COMMAND_ARGS: ReadonlyMap<number, number> = new Map([
+  [16, 8],  // lbC00A492 / lbC0238FC: portamento, 4 words to 8(A0) (mode, step, target, delay)
+  [20, 12], // lbC00A49E / lbC023908: vibrato, 3 longs to $32/$36/$3A(A0)
+  [24, 0],  // lbC00A4B4 / lbC02391E: portamento off (CLR 8(A0))
+  [28, 0],  // lbC00A4BC / lbC023926: vibrato off (CLR $10(A0))
+  [44, 0],  // lbC00A3FA: BCLR #1,$BFE001 (LED filter on)
+  [48, 0],  // lbC00A406: BSET #1,$BFE001 (LED filter off)
+  [52, 0],  // lbC00A57C: sets $42(A0) to 1
+]);
 
 // Standard ProTracker period table for encoding
 const MOD_PERIODS = [
@@ -128,13 +148,21 @@ interface DLSeqAdvance {
   type: 'seqAdvance';
   /** The terminator word when it is not SEQ_ADVANCE itself (see DL_END_WORDS). */
   word?: number;
+  /** The long target of a CMD_JUMP terminator. */
+  arg?: number;
+}
+/** A command of DL_RAW_COMMAND_ARGS: its word and argument bytes as they stand in the stream. */
+interface DLRawCommand {
+  type: 'raw';
+  bytes: number[];
 }
 
-type DLEvent = DLNote | DLRest | DLSetInstrument | DLSetVolEnv | DLSeqAdvance;
+export type DLEvent = DLNote | DLRest | DLSetInstrument | DLSetVolEnv | DLSeqAdvance | DLRawCommand;
 
 // ── Parse a single command stream section ─────────────────────────────────────
 
-function parseCommandStream(buf: Uint8Array, fileOff: number): { events: DLEvent[]; byteSize: number } {
+/** One command-stream section to events (shared by Dave Lowe and Dave Lowe New); stops after its terminator word. */
+export function parseCommandStream(buf: Uint8Array, fileOff: number): { events: DLEvent[]; byteSize: number } {
   const events: DLEvent[] = [];
   let pos = fileOff;
   const end = buf.length - 1;
@@ -167,15 +195,20 @@ function parseCommandStream(buf: Uint8Array, fileOff: number): { events: DLEvent
     } else if (word === CMD_SEQ_ADVANCE) {
       events.push({ type: 'seqAdvance' });
       break;
+    } else if (DL_RAW_COMMAND_ARGS.has(word)) {
+      const n = DL_RAW_COMMAND_ARGS.get(word)!;
+      if (pos + n > buf.length) break;
+      events.push({ type: 'raw', bytes: Array.from(buf.subarray(pos - 2, pos + n)) });
+      pos += n;
     } else if (DL_END_WORDS.includes(word)) {
-      events.push({ type: 'seqAdvance', word });
-      break;
-    } else if (word === 0) {
-      // end marker
+      if (word === CMD_JUMP) {
+        if (pos + 4 > buf.length) break;
+        events.push({ type: 'seqAdvance', word, arg: u32BE(buf, pos) });
+        pos += 4;
+      } else events.push({ type: 'seqAdvance', word });
       break;
     } else {
-      // Unknown command — skip and hope for the best
-      // Some modules may have additional commands
+      // a word the replayer tables do not have (odd, 1-3, 60-100): stop the section here
       break;
     }
   }
@@ -225,6 +258,9 @@ interface RowData {
   dlPadding?: boolean;
   /** The raw duration word of a note or rest whose bit 15 is set (the replayer's song-end marker); the row is one grid row long and the encoder writes the word back. */
   dlRawDuration?: number;
+  dlCmds?: number[];
+  dlCmdsLead?: number;
+  dlEndArg?: number;
 }
 
 /** A command-stream event with its pointers already resolved to ids (instrument id 0 = pointer not a known instrument). */
@@ -233,7 +269,8 @@ export type DLGridEvent =
   | { type: 'rest'; duration: number }
   | { type: 'setInstrument'; id: number; rawPtr?: number }
   | { type: 'setVolEnv'; envId: number }
-  | { type: 'seqAdvance'; word?: number };
+  | { type: 'seqAdvance'; word?: number; arg?: number }
+  | { type: 'raw'; bytes: number[] };
 
 /**
  * Events to grid rows (shared by Dave Lowe and Dave Lowe New). A note takes the running instrument; SET_INSTRUMENT
@@ -247,10 +284,14 @@ export function eventsToGridRows(events: DLGridEvent[], clock: RowClock): { rows
   let instrRepeat = false;
   let instrRawPtr: number | undefined;
   let envPending = 0;
+  let rawPending: number[] = [];
+  // raw command bytes the song wrote before this cell's instrument / envelope pointer
+  let rawLead: number | undefined;
   let totalTicks = 0;
   const cells: Array<{ tick: number; cell: RowData }> = [];
   let afterNote = false;
   let endWord: number | undefined;
+  let endArg: number | undefined;
 
   const cellAt = (note: number, period = 0): RowData => {
     const cell: RowData = {
@@ -260,6 +301,10 @@ export function eventsToGridRows(events: DLGridEvent[], clock: RowClock): { rows
     if (period > 0) cell.period = period;
     if (instrRepeat) cell.dlInstrRepeat = true;
     if (instrPending && instrRawPtr !== undefined) cell.dlInstrPtr = instrRawPtr;
+    if (rawPending.length > 0) cell.dlCmds = rawPending;
+    if (rawLead) cell.dlCmdsLead = rawLead;
+    rawPending = [];
+    rawLead = undefined;
     instrPending = false;
     instrRepeat = false;
     instrRawPtr = undefined;
@@ -278,10 +323,15 @@ export function eventsToGridRows(events: DLGridEvent[], clock: RowClock): { rows
   for (const ev of events) {
     switch (ev.type) {
       case 'setInstrument':
+        if (ev.id > 0 && rawLead === undefined) rawLead = rawPending.length;
         if (ev.id > 0) { instrRepeat = instrPending ? instrRepeat : ev.id === currentInstr; currentInstr = ev.id; instrPending = true; instrRawPtr = ev.rawPtr; }
         break;
       case 'setVolEnv':
+        if (ev.envId > 0 && rawLead === undefined) rawLead = rawPending.length;
         if (ev.envId > 0) envPending = ev.envId;
+        break;
+      case 'raw':
+        rawPending = rawPending.concat(ev.bytes);
         break;
       case 'note': {
         afterNote = true;
@@ -293,7 +343,7 @@ export function eventsToGridRows(events: DLGridEvent[], clock: RowClock): { rows
       case 'rest': {
         // a rest after a note is a note off, so the encoder does not fold it into the note's duration
         const songEnd = ev.duration >= DL_SONG_END_DURATION;
-        if (instrPending || envPending > 0 || afterNote || songEnd) {
+        if (instrPending || envPending > 0 || rawPending.length > 0 || afterNote || songEnd) {
           const cell = cellAt(afterNote ? NOTE_OFF : 0);
           cells.push({ tick: totalTicks, cell });
           totalTicks += gridDuration(cell, ev.duration);
@@ -303,22 +353,25 @@ export function eventsToGridRows(events: DLGridEvent[], clock: RowClock): { rows
       }
       case 'seqAdvance':
         endWord = ev.word;
+        endArg = ev.arg;
         break;
     }
   }
 
   for (let r = 0; r < clock.rowsForTicks(totalTicks); r++) rows.push({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0 });
   for (const n of cells) rows[clock.tickToRow(n.tick).row] = n.cell;
-  if (instrPending || envPending > 0) {
+  if (instrPending || envPending > 0 || rawPending.length > 0) {
     // commands after the last note or rest (a section of commands only has no row at all): one padding row carries
     // them and the section's end word, and the encoder writes them without a duration
     const tail = cellAt(0);
     tail.dlPadding = true;
     tail.dlEnd = endWord ?? CMD_SEQ_ADVANCE;
+    if (endArg !== undefined) tail.dlEndArg = endArg;
     rows.push(tail);
   } else if (endWord !== undefined) {
     if (rows.length === 0) rows.push({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, dlPadding: true });
     rows[rows.length - 1].dlEnd = endWord;
+    if (endArg !== undefined) rows[rows.length - 1].dlEndArg = endArg;
   }
   return { rows, totalTicks };
 }
@@ -390,9 +443,18 @@ function encodeRowsToStream(rows: TrackerCell[], _channel: number, step = 1, tab
   const out: number[] = [];
   let running = 0;
   const envOf = (c: TrackerCell): number => (c.effTyp === DL_FX_VOL_ENV ? (c.eff ?? 0) : 0);
-  const hasCommand = (c: TrackerCell): boolean => (c.note ?? 0) > 0 || (c.instrument ?? 0) > 0 || envOf(c) > 0 || c.dlRawDuration !== undefined;
+  const hasCommand = (c: TrackerCell): boolean =>
+    (c.note ?? 0) > 0 || (c.instrument ?? 0) > 0 || envOf(c) > 0 || c.dlRawDuration !== undefined || (c.dlCmds?.length ?? 0) > 0;
   const emitCommands = (c: TrackerCell): void => {
-    if (!tables) return;
+    // portamento / vibrato / filter commands (DL_RAW_COMMAND_ARGS) go back verbatim, the first dlCmdsLead bytes
+    // before the instrument and envelope pointers. shortcut: a raw command between the two pointers moves after both.
+    const cmds = c.dlCmds ?? [];
+    const lead = c.dlCmdsLead ?? 0;
+    out.push(...cmds.slice(0, lead));
+    if (tables) emitPointers(c, tables);
+    out.push(...cmds.slice(lead));
+  };
+  const emitPointers = (c: TrackerCell, tables: DLCommandTables): void => {
     const env = envOf(c);
     const emitEnv = (): void => { if (env > 0 && tables.envPtrs[env - 1] !== undefined) pushCmd(out, CMD_SET_VOL_ENV, tables.envPtrs[env - 1]); };
     if (tables.envFirst) emitEnv();
@@ -450,8 +512,10 @@ function encodeRowsToStream(rows: TrackerCell[], _channel: number, step = 1, tab
   for (let k = end; k < rows.length; k++) if (isTail(rows[k]) && hasCommand(rows[k])) emitCommands(rows[k]);
   // the section's own terminator word (flagged on its last row, or on the one padding row of a section with no row), SEQ_ADVANCE otherwise
   let endWord = CMD_SEQ_ADVANCE;
-  for (let k = rows.length - 1; k >= 0; k--) if (rows[k].dlEnd !== undefined) { endWord = rows[k].dlEnd!; break; }
-  out.push(0x00, endWord);
+  let endArg: number | undefined;
+  for (let k = rows.length - 1; k >= 0; k--) if (rows[k].dlEnd !== undefined) { endWord = rows[k].dlEnd!; endArg = rows[k].dlEndArg; break; }
+  if (endWord === CMD_JUMP) pushCmd(out, endWord, endArg ?? 0);
+  else out.push(0x00, endWord);
 
   return new Uint8Array(out);
 }
@@ -690,6 +754,9 @@ export async function parseDaveLoweFile(
             ...(sRows[r].dlInstrRepeat ? { dlInstrRepeat: true } : {}),
               ...(sRows[r].dlInstrPtr !== undefined ? { dlInstrPtr: sRows[r].dlInstrPtr } : {}),
               ...(sRows[r].dlEnd !== undefined ? { dlEnd: sRows[r].dlEnd } : {}),
+              ...(sRows[r].dlEndArg !== undefined ? { dlEndArg: sRows[r].dlEndArg } : {}),
+              ...(sRows[r].dlCmds ? { dlCmds: sRows[r].dlCmds } : {}),
+              ...(sRows[r].dlCmdsLead ? { dlCmdsLead: sRows[r].dlCmdsLead } : {}),
               ...(sRows[r].dlRawDuration !== undefined ? { dlRawDuration: sRows[r].dlRawDuration } : {}),
               ...(sRows[r].dlPadding ? { dlPadding: true } : {}),
               effTyp2: 0,

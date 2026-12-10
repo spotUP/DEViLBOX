@@ -33,17 +33,12 @@ import type { Pattern, ChannelData, TrackerCell } from '@/types';
 import type { InstrumentConfig } from '@/types/instrument';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { createSamplerInstrument } from './AmigaUtils';
-import { DL_END_WORDS, daveLoweEncoderForStep, daveLoweStep, eventDurations, daveLoweRowClock, eventsToGridRows, distinctPointers, envComesFirst, type DLGridEvent } from './DaveLoweParser';
+import { parseCommandStream, type DLEvent, daveLoweEncoderForStep, daveLoweStep, eventDurations, daveLoweRowClock, eventsToGridRows, distinctPointers, envComesFirst, type DLGridEvent } from './DaveLoweParser';
 import type { RowClock } from './stepRowClock';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 const SAMPLE_DESC_SIZE = 14;
-const CMD_SET_INSTRUMENT = 4;
-const CMD_SEQ_ADVANCE = 8;
-const CMD_SET_VOL_ENV = 12;
-const CMD_REST = 32;
-const CMD_NOTE_THRESHOLD = 100;
 
 // ── Binary helpers ────────────────────────────────────────────────────────────
 
@@ -89,61 +84,6 @@ export function isDaveLoweNewFormat(buffer: ArrayBuffer | Uint8Array): boolean {
   return true;
 }
 
-// ── Command stream parsing (shared with DaveLowe) ─────────────────────────────
-
-interface DLEvent {
-  type: 'note' | 'rest' | 'setInstrument' | 'setVolEnv' | 'seqAdvance';
-  period?: number;
-  duration?: number;
-  ptr?: number;
-  word?: number;
-}
-
-function parseCommandStream(buf: Uint8Array, fileOff: number): { events: DLEvent[]; byteSize: number } {
-  const events: DLEvent[] = [];
-  let pos = fileOff;
-  const end = buf.length - 1;
-
-  while (pos < end) {
-    const word = u16BE(buf, pos);
-    pos += 2;
-
-    if (word > CMD_NOTE_THRESHOLD) {
-      if (pos + 2 > buf.length) break;
-      const duration = u16BE(buf, pos);
-      pos += 2;
-      events.push({ type: 'note', period: word, duration });
-    } else if (word === CMD_SET_INSTRUMENT) {
-      if (pos + 4 > buf.length) break;
-      const ptr = u32BE(buf, pos);
-      pos += 4;
-      events.push({ type: 'setInstrument', ptr });
-    } else if (word === CMD_SET_VOL_ENV) {
-      if (pos + 4 > buf.length) break;
-      const ptr = u32BE(buf, pos);
-      pos += 4;
-      events.push({ type: 'setVolEnv', ptr });
-    } else if (word === CMD_REST) {
-      if (pos + 2 > buf.length) break;
-      const duration = u16BE(buf, pos);
-      pos += 2;
-      events.push({ type: 'rest', duration });
-    } else if (word === CMD_SEQ_ADVANCE) {
-      events.push({ type: 'seqAdvance' });
-      break;
-    } else if (DL_END_WORDS.includes(word)) {
-      events.push({ type: 'seqAdvance', word });
-      break;
-    } else if (word === 0) {
-      break;
-    } else {
-      break;
-    }
-  }
-
-  return { events, byteSize: pos - fileOff };
-}
-
 // ── Convert events to tracker rows ────────────────────────────────────────────
 
 interface RowData {
@@ -155,6 +95,9 @@ interface RowData {
   period?: number;
   dlInstrRepeat?: boolean;
   dlEnd?: number;
+  dlEndArg?: number;
+  dlCmds?: number[];
+  dlCmdsLead?: number;
   dlRawDuration?: number;
   dlPadding?: boolean;
 }
@@ -166,11 +109,9 @@ function eventsToRows(
   clock: RowClock,
 ): { rows: RowData[]; totalTicks: number } {
   const grid: DLGridEvent[] = events.map((ev): DLGridEvent => {
-    if (ev.type === 'setInstrument') return { type: 'setInstrument', id: instrPtrToId.get(ev.ptr!) ?? 0 };
-    if (ev.type === 'setVolEnv') return { type: 'setVolEnv', envId: envPtrs.indexOf(ev.ptr!) + 1 };
-    if (ev.type === 'note') return { type: 'note', period: ev.period!, duration: ev.duration! };
-    if (ev.type === 'rest') return { type: 'rest', duration: ev.duration! };
-    return { type: 'seqAdvance', word: ev.word };
+    if (ev.type === 'setInstrument') return { type: 'setInstrument', id: instrPtrToId.get(ev.sampleInfoPtr) ?? 0 };
+    if (ev.type === 'setVolEnv') return { type: 'setVolEnv', envId: envPtrs.indexOf(ev.envPtr) + 1 };
+    return ev;
   });
   return eventsToGridRows(grid, clock);
 }
@@ -254,8 +195,8 @@ export function parseDaveLoweNewFile(buffer: ArrayBuffer, filename: string): Tra
     sectionEvents.set(sectionPtr, events);
     sectionBytes.set(sectionPtr, byteSize);
     for (const ev of events) {
-      if (ev.type === 'setInstrument' && ev.ptr! > 0) {
-        instrPtrs.add(ev.ptr!);
+      if (ev.type === 'setInstrument' && ev.sampleInfoPtr > 0) {
+        instrPtrs.add(ev.sampleInfoPtr);
       }
     }
   }
@@ -320,7 +261,7 @@ export function parseDaveLoweNewFile(buffer: ArrayBuffer, filename: string): Tra
   const sectionRows = new Map<number, RowData[]>();
   const songStep = daveLoweStep(allSectionPtrs.flatMap((ptr) => eventDurations(sectionEvents.get(ptr) ?? [])));
   const clock = daveLoweRowClock(songStep);
-  const envPtrs = distinctPointers(allSectionPtrs.flatMap((ptr) => (sectionEvents.get(ptr) ?? []).flatMap((e) => (e.type === 'setVolEnv' ? [e.ptr!] : []))));
+  const envPtrs = distinctPointers(allSectionPtrs.flatMap((ptr) => (sectionEvents.get(ptr) ?? []).flatMap((e) => (e.type === 'setVolEnv' ? [e.envPtr] : []))));
   for (const sectionPtr of allSectionPtrs) {
     const events = sectionEvents.get(sectionPtr) ?? [];
     const { rows } = eventsToRows(events, instrPtrToId, envPtrs, clock);
@@ -357,6 +298,9 @@ export function parseDaveLoweNewFile(buffer: ArrayBuffer, filename: string): Tra
             ...(sRows[r].period ? { period: sRows[r].period } : {}),
             ...(sRows[r].dlInstrRepeat ? { dlInstrRepeat: true } : {}),
             ...(sRows[r].dlEnd !== undefined ? { dlEnd: sRows[r].dlEnd } : {}),
+            ...(sRows[r].dlEndArg !== undefined ? { dlEndArg: sRows[r].dlEndArg } : {}),
+            ...(sRows[r].dlCmds ? { dlCmds: sRows[r].dlCmds } : {}),
+            ...(sRows[r].dlCmdsLead ? { dlCmdsLead: sRows[r].dlCmdsLead } : {}),
             ...(sRows[r].dlRawDuration !== undefined ? { dlRawDuration: sRows[r].dlRawDuration } : {}),
             ...(sRows[r].dlPadding ? { dlPadding: true } : {}),
             effTyp2: 0, eff2: 0,
