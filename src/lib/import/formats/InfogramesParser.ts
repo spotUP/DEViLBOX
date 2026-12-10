@@ -206,6 +206,8 @@ export function parseInfogramesFile(buffer: ArrayBuffer, filename: string): Trac
     // A tracker BPM is 2.5 ticks a second; the player ticks at the eagleplayer's CIA timer.
     initialBPM: Math.round((2.5 * CIA_HZ) / songTimer(buf)),
     linearPeriods: false,
+    // The player runs on its own interrupt (CIA-A Timer B); Timer A stays 0, so the playhead follows the player's ticks.
+    uadePlayerTickGrid: true,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,
     uadePatternLayout: {

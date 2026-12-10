@@ -231,6 +231,8 @@ export function parseForgottenWorldsFile(buffer: ArrayBuffer, filename: string):
     initialSpeed: unit,
     initialBPM: Math.round(2.5 * TICK_HZ),
     linearPeriods: false,
+    // The player runs on its own interrupt (CIA-A Timer B); Timer A stays 0, so the playhead follows the player's ticks.
+    uadePlayerTickGrid: true,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,
     uadePatternLayout: {
