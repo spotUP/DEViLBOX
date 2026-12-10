@@ -9,7 +9,7 @@
  * The grammar mirrors third-party/nuade/players/bendaglishsid/bds_driver.c (next_track, step_voice, start_note):
  * order list bytes: 0xFF ends, below 0x80 a track number, else (byte & 0x60) >> 5 picks transpose (1 byte follows),
  * repeat (the track plays byte & 0x1F times), detune (1 byte) or instrument map (1 byte). Track bytes: a note below
- * 0x80 with a length byte (length + 1 ticks), 0x80..0x8F instrument, 0xA0 rest with a length byte (length ticks),
+ * 0x80 with a length byte (length ticks, 0 = 1), 0x80..0x8F instrument, 0xA0 rest with a length byte (length ticks, 0 = 255),
  * 0xBF portamento off, other 0x90..0xBF arpeggio, 0xC0..0xFE portamento with 3 bytes, 0xFF end.
  * The tables come from nuade's loader through nw_bds_layout; nothing is guessed here.
  */
@@ -73,6 +73,8 @@ export interface BdsGrid {
   timeline: TrackerCell[][];
   /** noteAt[voice][tick]: the file offset of the note byte starting on that tick, or -1. */
   noteAt: number[][];
+  /** Ticks of one pass of each voice's order list. */
+  passTicks: number[];
   ticks: number;
 }
 
@@ -96,6 +98,7 @@ export function buildBdsGrid(buf: Uint8Array, layout: BdsLayout, subsong: number
 
   const lists = layout.orderLists[subsong] ?? layout.orderLists[0];
   const passes: BdsEvent[][] = [];
+  const listEnded: boolean[] = [];
   for (let voice = 0; voice < BDS_VOICES; voice++) {
     const events: BdsEvent[] = [];
     let ticks = 0;
@@ -105,7 +108,7 @@ export function buildBdsGrid(buf: Uint8Array, layout: BdsLayout, subsong: number
     let at = base + lists[voice];
     for (let entries = 0; at >= 0 && at < buf.length && ticks < MAX_PASS_TICKS && entries < 4096; entries++) {
       const entry = buf[at++];
-      if (entry === 0xff) break;
+      if (entry === 0xff) { listEnded[voice] = true; break; }
       if (entry & 0x80) {
         const command = (entry & 0x60) >> 5;
         if (command === 1) repeat = ((entry & 0x1f) - 1) & 0xff;
@@ -124,7 +127,9 @@ export function buildBdsGrid(buf: Uint8Array, layout: BdsLayout, subsong: number
           const byte = buf[pc];
           if (byte < 0x80 || byte === 0xa0) {
             const length = buf[pc + 1] ?? 0;
-            const t = byte === 0xa0 ? (length === 0 ? 256 : length) : length + 1;
+            // bds_driver.c play_tick ends a note when note_ticks is 1 at the tick start: a note lasts its length
+            // (0 reads again next tick); a rest of 0 wraps note_ticks to 255 in run_note
+            const t = byte === 0xa0 ? (length === 0 ? 255 : length) : Math.max(1, length);
             events.push(byte === 0xa0
               ? { ticks: t, note: 97, instrument: 0, offset: -1 }
               : { ticks: t, note: bdsByteToNote(byte, transpose), instrument, offset: pc });
@@ -141,14 +146,17 @@ export function buildBdsGrid(buf: Uint8Array, layout: BdsLayout, subsong: number
   }
 
   const passTicks = passes.map((events) => events.reduce((n, e) => n + e.ticks, 0));
-  const total = Math.max(1, ...passTicks);
+  // play_tick starts the song over (early driver) or ends it (late) on the tick the first voice reads its order
+  // list end, so a longer voice's tail is never heard
+  const ended = passTicks.filter((t, v) => listEnded[v] && t > 0);
+  const total = Math.max(1, ended.length > 0 ? Math.min(...ended) : Math.max(...passTicks));
   const timeline: TrackerCell[][] = [];
   const noteAt: number[][] = [];
   for (let voice = 0; voice < BDS_VOICES; voice++) {
     const cells = Array.from({ length: total }, blank);
     const notes = new Array<number>(total).fill(-1);
     const events = passes[voice];
-    // the song loops when every voice reaches its end; a shorter voice is silent until then
+    // a voice whose list has no end before the cap is cut at the song end
     let tick = 0;
     for (const e of events) {
       if (tick >= total) break;
@@ -159,5 +167,5 @@ export function buildBdsGrid(buf: Uint8Array, layout: BdsLayout, subsong: number
     timeline.push(cells);
     noteAt.push(notes);
   }
-  return { filePatternAddrs, filePatternSizes, blockRows, timeline, noteAt, ticks: total };
+  return { filePatternAddrs, filePatternSizes, blockRows, timeline, noteAt, passTicks, ticks: total };
 }
