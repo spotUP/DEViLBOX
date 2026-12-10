@@ -67,16 +67,20 @@ export const EQSliderBank: React.FC<EQSliderBankProps> = ({
   }, [flush]);
 
   // Capture phase: the bank owns the gesture, so a plain click on one slider still sets it.
+  // Any press in the bank starts it (gaps between sliders included): the nearest band takes the pointer.
   const handlePointerDownCapture = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 || !(e.target as HTMLElement).closest('[data-eq-track]')) return;
+    if (e.button !== 0) return;
     const root = rootRef.current;
     if (!root) return;
-    e.preventDefault();
-    e.stopPropagation();
     const tracks = Array.from(root.querySelectorAll<HTMLElement>('[data-eq-track]')).map((el) => {
       const r = el.getBoundingClientRect();
       return { center: r.left + r.width / 2, top: r.top, height: r.height };
     });
+    // Labels above/below the tracks stay inert: only presses level with the tracks draw.
+    const t0 = tracks[0];
+    if (!t0 || e.clientY < t0.top || e.clientY > t0.top + t0.height) return;
+    e.preventDefault();
+    e.stopPropagation();
     root.setPointerCapture(e.pointerId);
     const p = { x: e.clientX, y: e.clientY };
     gestureRef.current = { pointerId: e.pointerId, tracks, last: p };
