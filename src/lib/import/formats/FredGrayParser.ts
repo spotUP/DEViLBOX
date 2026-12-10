@@ -84,9 +84,15 @@ export async function parseFredGrayFile(buffer: ArrayBuffer, filename: string): 
   if (!walk) return null;
   const w = walk;
 
-  // One row per tick at which any voice reads a note byte; a voice's first read at a tick is its cell.
+  // One row per replayer step: a tick at which any voice reads a note byte (stepRowClock.ts: 1 grid row = 1 song step).
+  // The song speed is the most common step length; a step of another length carries a speed command (Fxx) on its row,
+  // and the next row sets the speed back, so grid time equals audio time. A voice's first read at a tick is its cell.
   const ticks = [...new Set(w.events.map((e) => e.tick))].sort((a, b) => a - b);
   const rowOfTick = new Map(ticks.map((t, i) => [t, i]));
+  const rowTicks = ticks.map((t, i) => (i + 1 < ticks.length ? ticks[i + 1] - t : 0));
+  const tally = new Map<number, number>();
+  for (const d of rowTicks) if (d > 0) tally.set(d, (tally.get(d) ?? 0) + 1);
+  const speed = [...tally].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? 6;
   const numChannels = Math.max(...w.events.map((e) => e.voice)) + 1;
   const numPatterns = Math.ceil(ticks.length / ROWS);
   const cells = new Map<number, { at: number; nibble: boolean }>();
@@ -116,6 +122,14 @@ export async function parseFredGrayFile(buffer: ArrayBuffer, filename: string): 
     patterns[pat].channels[e.voice].rows[row].note = noteOfByte(e.byte, e.nibble, w);
   }
 
+  // Speed commands on channel 1 (display only: playback is the replayer's own).
+  let inForce = speed;
+  rowTicks.forEach((d, r) => {
+    if (d <= 0 || d === inForce || d > 0x1f) return;
+    const cell = patterns[Math.floor(r / ROWS)].channels[0].rows[r % ROWS];
+    cell.effTyp = 0x0f; cell.eff = d; inForce = d;
+  });
+
   const baseName = filename.split('/').pop() ?? filename;
   const moduleName = baseName.replace(/^gray\./i, '').replace(/\.gray$/i, '') || baseName;
   const instruments: InstrumentConfig[] = [{
@@ -132,7 +146,7 @@ export async function parseFredGrayFile(buffer: ArrayBuffer, filename: string): 
     songLength: numPatterns,
     restartPosition: 0,
     numChannels,
-    initialSpeed: 6,
+    initialSpeed: speed,
     initialBPM: 125,
     linearPeriods: false,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,

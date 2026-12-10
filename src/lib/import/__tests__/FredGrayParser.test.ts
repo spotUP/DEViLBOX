@@ -38,3 +38,14 @@ describe('parseFredGrayFile — eco.gray', () => {
     expect(report.numChannels).toBeGreaterThan(0);
   });
 });
+
+describe('Fred Gray grid time is replayer time', () => {
+  it('eco.gray: one row per replayer step, speed 8, odd steps carry Fxx', async () => {
+    const song = (await parseFredGrayFile(loadBuf(FILE2), 'eco.gray'))!;
+    // the replayer reads a section step every 8 ticks (FgOp_Tempo); a few steps last 9
+    expect(song.initialSpeed).toBe(8);
+    const speedCmds = song.patterns.flatMap((p) => p.channels[0].rows).filter((r) => r.effTyp === 0x0f);
+    expect(speedCmds.length).toBeGreaterThan(0);
+    expect(speedCmds.every((r) => r.eff === 8 || r.eff === 9)).toBe(true);
+  });
+});
