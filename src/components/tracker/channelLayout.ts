@@ -148,9 +148,12 @@ export const PATTERN_FONT_PX = 14;
 /** Padding inside an open channel's minimum width (desktop main grid). */
 export const CHANNEL_PAD = 60;
 /**
- * The scale (<= 1) at which every channel fits the canvas width. `widths` are
+ * The scale at which the channels fill the canvas width. `widths` are
  * the channels' minimum widths and `leftEdge` the gutter before channel 0, both
- * at scale 1. Shrink only: channels that already fit return 1 (never enlarge).
+ * at scale 1. Channels too wide shrink. Channels that fit grow up to `maxScale`
+ * (default 1: never enlarge); the tracker passes the zoom maximum so a few
+ * channels fill the width with readable text instead of empty side padding
+ * (owner 2026-12-10: Dave Lowe text tiny, about 160% looked right).
  * There is no lower limit: fit on means every channel is on screen, however
  * small the text gets (owner 2026-10-20, after a 10 px floor left the last
  * channel of a 7-channel song half off screen). The zoom slider is the tool for
@@ -160,10 +163,11 @@ export function fitChannelScale(
   widths: readonly number[],
   leftEdge: number,
   availableWidth: number,
+  maxScale: number = 1,
 ): number {
   const content = leftEdge + widths.reduce((a, b) => a + b, 0);
-  if (availableWidth <= 0 || widths.length === 0 || content <= availableWidth) return 1;
-  return availableWidth / content;
+  if (availableWidth <= 0 || widths.length === 0 || content <= 0) return 1;
+  return Math.min(Math.max(maxScale, 1), availableWidth / content);
 }
 
 export interface FittedChannelWidths {
@@ -189,9 +193,10 @@ export function fitAndStretchChannelWidths(
   availableWidth: number,
   fit: boolean,
   manualScale: number = 1,
+  maxFitScale: number = 1,
 ): FittedChannelWidths {
-  // Fit on: the scale that fits. Fit off: the hand-set zoom (1 = the base font).
-  const scale = fit ? fitChannelScale(minWidths, leftEdge, availableWidth) : manualScale;
+  // Fit on: the scale that fills the width. Fit off: the hand-set zoom (1 = the base font).
+  const scale = fit ? fitChannelScale(minWidths, leftEdge, availableWidth, maxFitScale) : manualScale;
   const scaled = scale === 1 ? [...minWidths] : minWidths.map(w => Math.floor(w * scale));
   const edge = Math.floor(leftEdge * scale);
   return { scale, leftEdge: edge, widths: stretchChannelWidths(scaled, edge, availableWidth) };

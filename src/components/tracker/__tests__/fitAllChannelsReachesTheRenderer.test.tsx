@@ -83,7 +83,7 @@ describe('the tracker pattern view fits every channel to the width', () => {
   });
   afterEach(cleanup);
 
-  it('12 channels shrink to fit; 4 keep their size; a manual zoom turns the fit off', async () => {
+  it('12 channels shrink to fit; 4 grow to fill the width (capped at 2); a manual zoom turns the fit off', async () => {
     withChannels(12);
     let view = await mount();
     const scale = workerScale();
@@ -99,7 +99,7 @@ describe('the tracker pattern view fits every channel to the width', () => {
 
     withChannels(4);
     view = await mount();
-    expect(workerScale()).toBe(1); // channels fit: keep the size, never enlarge
+    expect(workerScale()).toBe(2); // owner 2026-12-10: few channels grow to fill the width, capped at ZOOM_MAX_PERCENT
     view.unmount(); cleanup();
 
     withChannels(12);

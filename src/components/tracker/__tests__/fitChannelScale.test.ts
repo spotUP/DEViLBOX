@@ -11,9 +11,15 @@ describe('fitChannelScale', () => {
     expect(s).toBeLessThan(1);
     expect(s).toBeCloseTo(2000 / (LEFT + 2400), 6);
   });
-  it('channels that already fit keep scale 1 (never enlarge)', () => {
+  it('channels that already fit keep scale 1 by default (never enlarge)', () => {
     expect(fitChannelScale([200, 200, 200, 200], LEFT, 3000)).toBe(1);
     expect(fitChannelScale([200, 200], LEFT, LEFT + 400)).toBe(1);
+  });
+  // Owner 2026-12-10: Dave Lowe (4 channels) drew tiny text with wide empty sides; about 160% looked right.
+  it('with a max scale, a few channels grow to fill the width, capped at the max', () => {
+    expect(fitChannelScale([200, 200, 200, 200], LEFT, 1344, 2)).toBeCloseTo(1344 / 840, 9);
+    expect(fitChannelScale([200, 200], LEFT, 3000, 2)).toBe(2);
+    expect(fitChannelScale(Array(12).fill(200), LEFT, 2000, 2)).toBeCloseTo(2000 / (LEFT + 2400), 6);
   });
   it('has no font floor: 64 channels still fit, however small the text', () => {
     const mins = Array.from({ length: 64 }, () => 200);
