@@ -1,5 +1,5 @@
 /**
- * SIDFilterTab — DOM WebSID filter emulation parameter controls.
+ * SIDFilterSettings — Settings > SID tab: WebSID filter emulation parameter controls.
  *
  * Nine filter curve parameters (matching DeepSID), SID revision presets,
  * reset button, and a small SVG filter curve preview.
@@ -10,8 +10,8 @@ import { RotateCcw } from 'lucide-react';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { getActiveC64SidEngine } from '@/engine/replayer/NativeEngineRouting';
 
-import { Button } from '../../ui/Button';
-interface SIDFilterTabProps {
+import { Button } from '@components/ui/Button';
+interface SIDFilterSettingsProps {
   className?: string;
 }
 
@@ -122,7 +122,7 @@ function applyFilterToEngine(p: FilterParams): void {
   } catch { /* engine not ready */ }
 }
 
-export const SIDFilterTab: React.FC<SIDFilterTabProps> = ({ className }) => {
+export const SIDFilterSettings: React.FC<SIDFilterSettingsProps> = ({ className }) => {
   const [params, setParams] = useState<FilterParams>({ ...DEFAULT_PARAMS });
   const [revision, setRevision] = useState('r2');
   const [engineSupported, setEngineSupported] = useState<boolean | null>(null);
@@ -158,7 +158,7 @@ export const SIDFilterTab: React.FC<SIDFilterTabProps> = ({ className }) => {
   const fillPath = useMemo(() => buildFillPath(params), [params]);
 
   return (
-    <div className={`flex flex-col gap-2 p-3 h-full ${className ?? ''}`}>
+    <div className={`flex flex-col gap-2 ${className ?? ''}`}>
       {/* Top row: Revision select + Reset */}
       <div className="flex items-center gap-3">
         <label className="text-[10px] font-mono text-text-secondary shrink-0">SID Revision</label>

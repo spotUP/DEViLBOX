@@ -31,6 +31,8 @@ import { AIKeysPanel } from '@components/ai/AIKeysPanel';
 import { PlaybackEnginesPanel } from '@components/dialogs/PlaybackEnginesPanel';
 import { SettingsSection, SettingsVisibleSectionsContext } from '@components/dialogs/SettingsSection';
 import { SIDPlaybackSettings } from '@components/dialogs/SIDPlaybackSettings';
+import { SIDFilterSettings } from '@components/dialogs/SIDFilterSettings';
+import { SIDStereoSettings } from '@components/dialogs/SIDStereoSettings';
 import { filterSettingsEntries, SETTINGS_SEARCH_INDEX } from '@/lib/settingsSearch';
 
 import { Button } from '../ui/Button';
@@ -859,6 +861,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
               <SettingsSection id="sid-playback">
                 <h3 className="text-ft2-highlight text-xs font-bold mb-3 tracking-wide">SID PLAYBACK</h3>
                 <SIDPlaybackSettings />
+              </SettingsSection>
+
+              <SettingsSection id="sid-filter">
+                <h3 className="text-ft2-highlight text-xs font-bold mb-3 tracking-wide">SID FILTER</h3>
+                <SIDFilterSettings />
+              </SettingsSection>
+
+              <SettingsSection id="sid-stereo">
+                <h3 className="text-ft2-highlight text-xs font-bold mb-3 tracking-wide">SID STEREO</h3>
+                <SIDStereoSettings />
               </SettingsSection>
 
               <SettingsSection id="sid-hardware">

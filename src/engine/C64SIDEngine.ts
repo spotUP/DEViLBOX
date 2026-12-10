@@ -471,7 +471,7 @@ export class C64SIDEngine {
   /**
    * Set the 6581 filter curve shape. Only effective when the active engine
    * backend is WebSID — jsSID has a hardcoded filter curve with no API.
-   * Parameters match the DeepSID filter curve UI (SIDFilterTab):
+   * Parameters match the DeepSID filter curve UI (SIDFilterSettings, Settings > SID):
    *   minimum, maximum, steepness, xOffset, kink,
    *   distortion, distOffset, distScale, distThreshold
    */

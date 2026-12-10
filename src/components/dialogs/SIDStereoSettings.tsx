@@ -1,12 +1,12 @@
 /**
- * SIDStereoTab — per-voice stereo panning + reverb send for SID playback.
+ * SIDStereoSettings — per-voice stereo panning + reverb send for SID playback.
  *
  * Pan sliders set the voice's stereo position in the dub bus effects chain
  * (via DubBus.setSidVoicePan). Reverb slider sets the dry spring reverb
  * send level for all voices equally (via DubBus.setSidVoiceReverbSend).
  *
- * Settings apply immediately to the audio graph and persist until the
- * SID dialog is closed (voices re-register on next song load).
+ * Settings > SID tab. Settings apply immediately to the audio graph and last
+ * until the next song load (voices re-register then).
  */
 
 import React, { useState, useCallback } from 'react';
@@ -15,8 +15,8 @@ import { CustomSelect } from '@components/common/CustomSelect';
 import { getActiveDubBus } from '@/engine/dub/DubBus';
 import { getActiveC64SidEngine } from '@/engine/replayer/NativeEngineRouting';
 
-import { Button } from '../../ui/Button';
-interface SIDStereoTabProps {
+import { Button } from '@components/ui/Button';
+interface SIDStereoSettingsProps {
   className?: string;
 }
 
@@ -53,7 +53,7 @@ const STEREO_OPTIONS = [
   { value: 'high', label: 'High' },
 ];
 
-export const SIDStereoTab: React.FC<SIDStereoTabProps> = ({ className }) => {
+export const SIDStereoSettings: React.FC<SIDStereoSettingsProps> = ({ className }) => {
   const [voices, setVoices] = useState<VoicePan[]>(makeVoices);
   const [stereoMode, setStereoMode] = useState('none');
   const [headphones, setHeadphones] = useState(false);
@@ -83,7 +83,7 @@ export const SIDStereoTab: React.FC<SIDStereoTabProps> = ({ className }) => {
   }, []);
 
   return (
-    <div className={`flex flex-col gap-3 p-3 h-full ${className ?? ''}`}>
+    <div className={`flex flex-col gap-3 ${className ?? ''}`}>
       {/* Top row: Stereo mode + Headphones */}
       <div className="flex items-center gap-3">
         <label className="text-[10px] font-mono text-text-secondary shrink-0">Stereo Enhance</label>
