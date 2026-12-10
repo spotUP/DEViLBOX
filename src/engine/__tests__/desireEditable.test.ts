@@ -49,7 +49,8 @@ describe('Desire editable grid', () => {
     expect(song.uadePatternLayout!.getCellFileOffset).toBeDefined();
     const notes = song.patterns.flatMap((p) => p.channels.flatMap((c) => c.rows.filter((r) => r.note > 0)));
     expect(notes.length).toBeGreaterThan(20);
-    expect(song.patterns[0].channels.every((c) => c.rows.some((r) => r.note > 0))).toBe(true);
+    // Voices 2 and 3 open with looped rests (0x81 n ... 0x82), so their first notes land past pattern 0, as the player plays them.
+    expect([0, 1, 2, 3].every((ch) => song.patterns.some((p) => p.channels[ch].rows.some((r) => r.note > 0)))).toBe(true);
   });
 
   it('unedited export equals the original bytes', async () => {

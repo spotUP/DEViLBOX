@@ -120,7 +120,9 @@ export function parseGlueMonFile(buffer: ArrayBuffer, filename: string): Tracker
 
   // Order list → highest referenced pattern number.
   let maxPat = 0;
+  const order: number[] = [];
   for (let o = 159; o < buf.length && buf[o] !== 0xff; o++) {
+    order.push(buf[o]);
     if (buf[o] > maxPat) maxPat = buf[o];
   }
   const regionValid =
@@ -239,13 +241,17 @@ export function parseGlueMonFile(buffer: ArrayBuffer, filename: string): Tracker
     format: 'MOD' as TrackerFormat,
     patterns,
     instruments,
-    songPositions: patterns.map((_, i) => i),
-    songLength: patterns.length,
+    // The player walks the order list, not the patterns in file order (gnu-song.glue plays pattern 5 twice first).
+    songPositions: regionValid && order.length > 0 ? order : patterns.map((_, i) => i),
+    songLength: regionValid && order.length > 0 ? order.length : patterns.length,
     restartPosition: 0,
     numChannels: NUM_CHANNELS,
-    initialSpeed: 6,
+    // Ticks per row: a3@(20) (file[28]); gnu-song 4, memphis 8. The player steps on its own interrupt, which the
+    // playhead counts (uadePlayerTickGrid), from row 0 on its first tick.
+    initialSpeed: (regionValid && buf[B + 20]) || 6,
     initialBPM: 125,
     linearPeriods: false,
+    uadePlayerTickGrid: regionValid || undefined,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,
     uadePatternLayout: {

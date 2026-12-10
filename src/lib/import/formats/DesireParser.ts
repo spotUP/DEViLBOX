@@ -275,6 +275,8 @@ export function parseDesireFile(buffer: ArrayBuffer, filename: string): TrackerS
         encodeCell: encodeDesireCell,
         noteOffset: (p, r, c) => { const it = grid.at.get(`${p}:${r}:${c}`); return it ? it.shift - DESIRE_PITCH_BASE : null; },
         encodeOverStored: true,
+        // A loop body's byte is played at every repeat.
+        propagateSharedCells: true,
         decodeCell: (raw) => decodeDesireCell(raw, 0),
         getCellFileOffset: (p, r, c) => grid.at.get(`${p}:${r}:${c}`)?.off ?? -1,
         effectPatches: (p, r, c, cell) => {
@@ -301,9 +303,11 @@ export function parseDesireFile(buffer: ArrayBuffer, filename: string): TrackerS
     songLength: patterns.length,
     restartPosition: 0,
     numChannels: 4,
-    initialSpeed: 6,
+    // One grid row is the streams' common duration step (player ticks); the playhead counts the player's interrupts.
+    initialSpeed: grid?.ticksPerRow ?? 6,
     initialBPM: 125,
     linearPeriods: false,
+    uadePlayerTickGrid: grid ? true : undefined,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,
     uadePatternLayout: layout,
@@ -340,15 +344,20 @@ function findStreamTables(buf: Uint8Array): { t: number; w: number } | null {
   return leas.length === 2 ? { t: leas[0], w: leas[1] } : null;
 }
 
-/** One voice from its start to the first terminator: a note/rest per item; loops are read once (shortcut: not expanded). */
+/**
+ * One voice from its start to the first terminator: a note/rest per item, in play order. 0x81 n opens a loop the player
+ * plays n times up to its 0x82 (batmanreturns voice 3 waits 0x30 rests of 24 ticks before its first note); a repeat
+ * yields the same cells again, so grid time equals audio time. n = 0 loops for ever: its body is read once.
+ */
 function decodeStream(buf: Uint8Array, start: number, itrOff: number): DesireItem[] {
   const items: DesireItem[] = [];
-  let pos = start, dur = 1, inst = -1, instOff = -1, loop = -1, tr = 0;
+  let pos = start, dur = 1, inst = -1, instOff = -1, loop = -1, tr = 0, loopStart = -1, left = 0;
   while (pos < buf.length && items.length < 20000) {
     const b = buf[pos];
     if (b < 0x80) { items.push({ off: pos, ticks: dur, note: b, inst, instOff, shift: tr + (itrOff >= 0 && inst >= 0 ? s8(buf[itrOff + inst]) : 0) }); pos++; continue; }
     if (b === 0x80) dur = Math.max(1, buf[pos + 1]);
-    else if (b === 0x81) loop = buf[pos + 1];
+    else if (b === 0x81) { loop = buf[pos + 1]; loopStart = pos + 2; left = loop - 1; }
+    else if (b === 0x82 && loop > 0 && left > 0) { left--; pos = loopStart; continue; }
     else if (b === 0x84) tr = s8(buf[pos + 1]);
     else if (b === 0x88) { inst = buf[pos + 1]; instOff = pos + 1; }
     else if (b === 0x82 && loop <= 0) break; // endless loop (or none open): the stream ends here

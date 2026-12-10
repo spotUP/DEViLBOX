@@ -160,6 +160,10 @@ export async function parseFredGrayFile(buffer: ArrayBuffer, filename: string): 
     initialSpeed: speed,
     initialBPM: 125,
     linearPeriods: false,
+    // The playhead counts the player's interrupts; the walk's ticks are the same interrupts (tick 0 = the first), so
+    // row 0 plays at the walk tick of its first note read.
+    uadePlayerTickGrid: true,
+    uadePlayerFirstTick: ticks[0],
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,
     uadePatternLayout: {

@@ -29,11 +29,19 @@ const SONGS: string[] = (process.env.UADE_TICK_SONGS ?? [
   'multimedia-sound/bottle popper.mms',
   'tcb-tracker/cannonfodder.tcb',
   'major-tom/pseudofever.arp',
+  'fred-gray/blacklamp.gray',
+  'gluemon/gnu-song.glue',
+  'desire/batmanreturns.dsr',
 ].join(',')).split(',');
 
 // Major Tom rewrites every voice's sample pointers each tick (its four sequences), so a pointer write is no note
 // start there; its instrument envelope restarts the attack on a note.
-const NOTE_RULE: Record<string, NoteOnRule> = { 'major-tom/pseudofever.arp': 'volRise' };
+const NOTE_RULE: Record<string, NoteOnRule> = {
+  'major-tom/pseudofever.arp': 'volRise',
+  'fred-gray/blacklamp.gray': 'volRise',
+  'gluemon/gnu-song.glue': 'volRise',
+  'desire/batmanreturns.dsr': 'volRise',
+};
 
 describe('UADE player-tick grid follows the sound', { timeout: 300_000 }, () => {
   for (const rel of SONGS) {
