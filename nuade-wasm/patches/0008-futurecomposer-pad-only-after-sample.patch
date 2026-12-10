@@ -1,0 +1,21 @@
+--- a/players/futurecomposer/futurecomposer.c	2026-12-10 02:08:59
++++ b/players/futurecomposer/futurecomposer.c	2026-12-10 02:08:59
+@@ -988,13 +988,13 @@
+                     return false;
+                 reader_read_signed(&reader, m->samp_info[i].address, m->samp_info[i].length);
+             }
+-        }
+ 
+-        // Skip pad bytes
+-        reader_b_u16(&reader);
++            // Skip pad bytes: FC14 pads only stored samples, an empty slot has no pad word
++            reader_b_u16(&reader);
+ 
+-        if (reader_eof(&reader))
+-            return false;
++            if (reader_eof(&reader))
++                return false;
++        }
+     }
+ 
+     // Load the wave tables

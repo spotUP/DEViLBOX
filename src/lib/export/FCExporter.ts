@@ -21,7 +21,7 @@
  *   Pattern block  (patterns × 64 bytes each)
  *   Freq macro block (instruments × 64 bytes each)
  *   Vol macro block  (instruments × 64 bytes each)
- *   Sample PCM (raw 8-bit signed, 2× len bytes each)
+ *   Sample PCM (raw 8-bit signed, 2× len bytes each, then a 2-byte silent word)
  *   Wavetable data (empty — wavePtr points to start of this zero-length region)
  */
 
@@ -125,7 +125,7 @@ export function exportFC(song: TrackerSong): ArrayBuffer {
         const wav = new DataView(inst.sample.audioBuffer);
         const dataLen = wav.getUint32(40, true);
         const frames  = Math.floor(dataLen / 2);
-        const pcm = new Uint8Array(frames);
+        const pcm = new Uint8Array(frames + (frames & 1)); // whole words: the header length counts words
         for (let j = 0; j < frames; j++) {
           const s16 = wav.getInt16(44 + j * 2, true);
           // Convert 16-bit signed → 8-bit signed (via shift)
@@ -265,7 +265,8 @@ export function exportFC(song: TrackerSong): ArrayBuffer {
   const patBlockLen      = fcPatterns.length * 64;
   const freqMacroBlock   = freqMacros.length * 64;
   const volMacroBlock    = volMacros.length * 64;
-  const totalSampleBytes = samplePCMs.reduce((s, p) => s + p.length, 0);
+  // FC14 follows each non-empty sample with a 2-byte silent word (nuade futurecomposer.c load_module, FCParser.ts).
+  const totalSampleBytes = samplePCMs.reduce((s, p) => s + (p.length > 0 ? p.length + 2 : 0), 0);
 
   const seqOffset        = FIXED_HEADER;
   const patPtrValue      = seqOffset + seqBlockLen;
@@ -337,7 +338,7 @@ export function exportFC(song: TrackerSong): ArrayBuffer {
   // ── Sample PCM ────────────────────────────────────────────────────────────
   for (const pcm of samplePCMs) {
     output.set(pcm, h);
-    h += pcm.length;
+    h += pcm.length > 0 ? pcm.length + 2 : 0;
   }
 
   return output.buffer;
