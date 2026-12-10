@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseMaxTraxFile } from '@/lib/import/formats/MaxTraxParser';
 
-const buf = () => readFileSync(join(process.cwd(), 'public/data/songs/maxtrax', 'contraptionzack-march.mxtx'));
+const buf = () => new Uint8Array(readFileSync(join(process.cwd(), 'public/data/songs/maxtrax', 'contraptionzack-march.mxtx'))); // own ArrayBuffer: a small Buffer sits at an offset in Node's shared pool
 
 describe('MaxTrax import', () => {
   it('attaches the parsed MaxTraxData to the song for the store', () => {

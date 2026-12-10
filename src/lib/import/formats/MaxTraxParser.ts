@@ -18,6 +18,7 @@ import { parseMaxTrax, isMaxTraxFormat, decodeMaxTraxSamples, type MaxTraxData }
 import { deriveGrid, typeNoteAt } from '@/lib/maxtrax/maxtraxGrid';
 import type { MaxTraxGrid, GridNoteCell } from '@/lib/maxtrax/maxtraxGrid.types';
 import { createSamplerInstrument } from './AmigaUtils';
+import { songNameFromFilename } from '../songNameFromFilename';
 
 const ROWS_PER_PATTERN = 64;
 
@@ -77,7 +78,7 @@ export function parseMaxTraxFile(buffer: ArrayBuffer, filename: string): Tracker
   if (!isMaxTraxFormat(bytes)) throw new Error('Not a MaxTrax (MXTX) file');
   const data = parseMaxTrax(bytes);
 
-  const baseName = (filename.split('/').pop() ?? filename).replace(/^mxtx\./i, '').replace(/\.mxtx$/i, '');
+  const baseName = songNameFromFilename(filename);
 
   const scoreIndex = maxTraxDisplayScoreIndex(data);
   const score = data.scores[scoreIndex] ?? { events: [] };
@@ -167,7 +168,9 @@ export function parseMaxTraxFile(buffer: ArrayBuffer, filename: string): Tracker
     songLength: numPatterns,
     restartPosition: 0,
     numChannels,
-    initialSpeed: 6,
+    // 192 ticks per beat (max.asm SetTempo: TickUnit = tempo * 192 / (60 * vblank rate)), so a 24-tick row lasts
+    // 7500 / tempo ms = 3 tracker ticks at BPM = tempo.
+    initialSpeed: MAXTRAX_TICKS_PER_ROW / 8,
     initialBPM: data.tempo || 125,
     linearPeriods: false,
     // Raw bytes for lossless export (dispatched on MXTX magic in nativeExportRouter)
