@@ -119,3 +119,8 @@ export function detectFormat(filename: string): FormatDefinition | null {
   }
   return null;
 }
+
+/** Registry display name of the loaded module ('Digital Symphony', 'ProTracker MOD'); null for no file or an unknown name. */
+export function loadedFormatName(fileName: string | null | undefined): string | null {
+  return fileName ? detectFormat(fileName)?.label ?? null : null;
+}
