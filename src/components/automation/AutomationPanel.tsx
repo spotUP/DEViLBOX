@@ -8,7 +8,6 @@ import { CustomSelect } from '@components/common/CustomSelect';
 import { useTrackerStore, useAutomationStore } from '@stores';
 import { AutomationCurveCanvas } from './AutomationCurve';
 import { useChannelAutomationParams } from '@hooks/useChannelAutomationParams';
-import { useAutomationRecording } from '@hooks/useAutomationRecording';
 import { useFormatStore } from '@stores/useFormatStore';
 import { useUIStore } from '@stores/useUIStore';
 import { useCursorStore } from '@stores/useCursorStore';
@@ -30,9 +29,6 @@ export const AutomationPanel: React.FC = () => {
   const cursorChannel = useCursorStore((s) => s.cursor.channelIndex);
   const [selectedChannel, setSelectedChannel] = useState<number>(cursorChannel);
   useEffect(() => { setSelectedChannel(cursorChannel); }, [cursorChannel]);
-
-  // Wire up automation recording (captures knob movements during playback)
-  useAutomationRecording();
 
   // Theme-aware colors for "has data" indicator
   const hasDataBg = 'bg-accent-warning/20';

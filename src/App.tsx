@@ -60,6 +60,7 @@ import { useVersionCheck } from '@hooks/useVersionCheck';
 import { useDevServerStatus } from '@hooks/useDevServerStatus';
 import { DevServerDownBanner } from '@components/ui/DevServerDownBanner';
 import { usePatternPlayback } from '@hooks/audio/usePatternPlayback';
+import { useAutomationRecording } from '@hooks/useAutomationRecording';
 import { useGlobalPTT } from '@hooks/useGlobalPTT';
 import { GlobalDragDropHandler } from '@components/ui/GlobalDragDropHandler';
 import { PendingAudioImportHost } from '@components/dialogs/ImportAudioDialog';
@@ -398,6 +399,9 @@ function App() {
   // (tracker/grid/arrangement/303). Previously in TrackerView which caused audio cutoff
   // when switching views and inability to stop playback from other views.
   usePatternPlayback();
+
+  // Automation recording lives here so knob moves record in every view, not only with the Automation panel open.
+  useAutomationRecording();
 
   // Register global keyboard shortcuts from active scheme
   useGlobalKeyboardHandler();
