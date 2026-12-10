@@ -8,6 +8,7 @@
  */
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { editedCells } from '@/lib/song/gridBaseline';
+import { noteValueToPitch } from '@/lib/tracker/noteValue';
 
 export interface SteveBarrettExportResult {
   data: Uint8Array;
@@ -37,9 +38,10 @@ export async function exportSteveBarrett(song: TrackerSong): Promise<SteveBarret
       continue;
     }
     if (cell.note === n.note) continue;
-    const transpose = (n.note - 1 - loaded[n.offset]) & 0xff;
-    const nb = (cell.note - 1 - transpose) & 0xff;
-    if (cell.note === 0 || nb > MAX_NOTE_BYTE) {
+    const to = noteValueToPitch(cell.note);
+    const from = noteValueToPitch(n.note);
+    const nb = to === null || from === null ? -1 : loaded[n.offset] + to - from;
+    if (nb < 0 || nb > MAX_NOTE_BYTE) {
       warnings.push(`${where}: note ${cell.note} needs a note byte outside 0..121 under this transpose; not written`);
       continue;
     }

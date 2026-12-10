@@ -3,11 +3,15 @@
  * voice on one row step of tempo + 1 ticks (stevebarrett.c run_tick; tempo 1 at start, $F0.. prefixes set it) at the
  * build's CIA rate (sbr_module.c find_instruments: 50 or 100 Hz). The grid had a fixed speed 6: street_fighter.sb ran
  * 92 s on the grid against 46 s in UADE.
+ *
+ * Pitch (SB-NOTE-DECODE, 2026-12-10): a grid note is the period the driver writes for note number byte + transpose
+ * (its period table: number 48 = period 428 = C-2), not the number + 1, which showed every note two octaves high.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { gridNoteOnsMs, uadeNoteOnsMs, matchOnsets } from './gridOracle';
+import { gridNoteOnsMs, uadeNoteOnsMs, matchOnsets, openUade, PaulaSession, PaulaNoteOns } from './gridOracle';
+import { periodToGridNote } from '@/lib/amiga/periodNotes';
 import { parseSteveBarrettFile } from '@/lib/import/formats/SteveBarrettParser';
 
 const SONG = 'public/data/songs/steve-barrett/street_fighter.sb';
@@ -24,5 +28,43 @@ describe('Steve Barrett grid against UADE (independent oracle)', () => {
     const m = matchOnsets(grid.ons, uade.ons);
     expect(m.total).toBeGreaterThan(200);
     expect(m.matched / m.total).toBeGreaterThan(0.97);
+  });
+
+  it('every grid note is the pitch UADE plays on its voice at its time', { timeout: 120000 }, async () => {
+    const bytes = new Uint8Array(readFileSync(join(__dirname, '../../../', SONG)));
+    const song = parseSteveBarrettFile(bytes.slice().buffer, 'street_fighter.sb');
+    const SECONDS = 30;
+    const grid = gridNoteOnsMs(song, SECONDS * 1000);
+    // The grid notes in the order gridNoteOnsMs times them (positions in order, one per note cell).
+    const notes: number[][] = [[], [], [], []];
+    for (const p of song.songPositions) {
+      const pat = song.patterns[p];
+      for (let r = 0; r < pat.length; r++) pat.channels.slice(0, 4).forEach((ch, v) => { const n = ch.rows[r].note; if (n > 0 && n < 97) notes[v].push(n); });
+    }
+    // UADE: every note-on (a sample pointer, then a period) with the period it plays, per voice.
+    const mod = await openUade();
+    const s = new PaulaSession(mod, bytes, 'street_fighter.sb', { logBeforeLoad: false });
+    const rule = new PaulaNoteOns('armed');
+    const uade: Array<Array<[number, number]>> = [[], [], [], []];
+    for (let c = 1; c <= (SECONDS + 4) * 100; c++) {
+      const w = s.step();
+      if (!w) break;
+      for (const x of w) { const p = rule.push(x); if (p !== null) uade[x.voice].push([c * 10, p]); }
+    }
+    s.close();
+    const { offset } = matchOnsets(grid.ons, uade.map((l) => l.map(([t]) => t)));
+    let compared = 0;
+    const wrong: string[] = [];
+    for (let v = 0; v < 4; v++) {
+      grid.ons[v].forEach((t, i) => {
+        const on = uade[v].find(([u]) => Math.abs(u - t - offset) <= 30);
+        if (!on) return;
+        compared++;
+        if (notes[v][i] !== periodToGridNote(on[1])) wrong.push(`voice ${v} ${Math.round(t)} ms: grid ${notes[v][i]}, UADE period ${on[1]} = ${periodToGridNote(on[1])}`);
+      });
+      expect(grid.ons[v].length, `voice ${v} has notes`).toBeGreaterThan(5);
+    }
+    expect(compared).toBeGreaterThan(200);
+    expect(wrong.length / compared, wrong.slice(0, 10).join('\n')).toBeLessThan(0.03);
   });
 });

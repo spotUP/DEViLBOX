@@ -26,6 +26,7 @@ import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { steveBarrettEncoder } from '@/engine/uade/encoders/SteveBarrettEncoder';
+import { periodToGridNote } from '@/lib/amiga/periodNotes';
 
 function u16BE(buf: Uint8Array, off: number): number {
   return ((buf[off] << 8) | buf[off + 1]) >>> 0;
@@ -77,15 +78,18 @@ export interface SteveBarrettBuild {
   patterns: number;
   /** First 8SVX FORM of the instrument chain (sbr_module.c s_builds .form). */
   form: number;
+  /** The period table (a word per note number) and its end, where the voices' live periods start (s_builds .period, .live_periods). */
+  period: number;
+  livePeriods: number;
 }
 
 const BUILDS: SteveBarrettBuild[] = [
-  { name: 'Advanced Ski Simulator', codeHash: 0x6b3f9f4a4a7dd209n, codeStart: 0x70, codeEnd: 0x8fc, entry: [0x7a, 0x70, 0xc8, 0x67a], extended: true, wave: 0xb12, songs: 0xc74, patterns: 0xc94, form: 0x1512 },
-  { name: 'Artificial Dreams', codeHash: 0xfd5f3915379291adn, codeStart: 0x6c, codeEnd: 0x8e2, entry: [0x76, 0x6c, 0xae, 0x65e], extended: true, wave: 0xafc, songs: 0xc04, patterns: 0xc14, form: 0xff4 },
-  { name: 'Dragonscape', codeHash: 0x35907401a287dfc8n, codeStart: 0x66, codeEnd: 0x7fa, entry: [0x70, 0x66, 0xbe, 0x614], extended: true, wave: 0xa08, songs: 0xb10, patterns: 0xb18, form: 0xe90 },
-  { name: 'Kelly X', codeHash: 0xa6fb51ca0f545ef9n, codeStart: 0x66, codeEnd: 0x696, entry: [0x70, 0x66, 0xbe, 0x4fe], extended: false, wave: 0x858, songs: 0x908, patterns: 0x910, form: 0xe0c },
-  { name: 'Chronicles of Omega', codeHash: 0xa60735b7b4e8779dn, codeStart: 0x46, codeEnd: 0x676, entry: [0x50, 0x46, 0x9e, 0x4de], extended: false, wave: 0x83e, songs: 0x916, patterns: 0x92e, form: 0xfda },
-  { name: 'Street Fighter', codeHash: 0x21c154dec85122d6n, codeStart: 0x38, codeEnd: 0x8a6, entry: [0x42, 0x38, 0x7e, 0x622], extended: true, wave: 0xab8, songs: 0xb98, patterns: 0xbc0, form: 0xfaa },
+  { name: 'Advanced Ski Simulator', codeHash: 0x6b3f9f4a4a7dd209n, codeStart: 0x70, codeEnd: 0x8fc, entry: [0x7a, 0x70, 0xc8, 0x67a], extended: true, wave: 0xb12, songs: 0xc74, patterns: 0xc94, form: 0x1512, period: 0x8fe, livePeriods: 0x98a },
+  { name: 'Artificial Dreams', codeHash: 0xfd5f3915379291adn, codeStart: 0x6c, codeEnd: 0x8e2, entry: [0x76, 0x6c, 0xae, 0x65e], extended: true, wave: 0xafc, songs: 0xc04, patterns: 0xc14, form: 0xff4, period: 0x8e4, livePeriods: 0x970 },
+  { name: 'Dragonscape', codeHash: 0x35907401a287dfc8n, codeStart: 0x66, codeEnd: 0x7fa, entry: [0x70, 0x66, 0xbe, 0x614], extended: true, wave: 0xa08, songs: 0xb10, patterns: 0xb18, form: 0xe90, period: 0x7fc, livePeriods: 0x8b0 },
+  { name: 'Kelly X', codeHash: 0xa6fb51ca0f545ef9n, codeStart: 0x66, codeEnd: 0x696, entry: [0x70, 0x66, 0xbe, 0x4fe], extended: false, wave: 0x858, songs: 0x908, patterns: 0x910, form: 0xe0c, period: 0x698, livePeriods: 0x72a },
+  { name: 'Chronicles of Omega', codeHash: 0xa60735b7b4e8779dn, codeStart: 0x46, codeEnd: 0x676, entry: [0x50, 0x46, 0x9e, 0x4de], extended: false, wave: 0x83e, songs: 0x916, patterns: 0x92e, form: 0xfda, period: 0x678, livePeriods: 0x70a },
+  { name: 'Street Fighter', codeHash: 0x21c154dec85122d6n, codeStart: 0x38, codeEnd: 0x8a6, entry: [0x42, 0x38, 0x7e, 0x622], extended: true, wave: 0xab8, songs: 0xb98, patterns: 0xbc0, form: 0xfaa, period: 0x8a8, livePeriods: 0x934 },
 ];
 
 const MASK64 = (1n << 64n) - 1n;
@@ -250,8 +254,16 @@ export function steveBarrettTickHz(b: Uint8Array, m: SteveBarrettBuild): 50 | 10
   return form - m.form + 4 === 0xf3a4 ? 100 : 50;
 }
 
-/** Grid note of a note byte under its transpose: the driver's note number + 1 (the extended builds' bend is not shown). */
-export const steveBarrettGridNote = (byte: number, transpose: number): number => ((byte + transpose) & 0xff) + 1;
+/**
+ * Grid note of a note byte under its transpose: the period the driver writes for note number (byte + transpose) & $FF
+ * (stevebarrett.c set_period, the build's period table), named by periodToGridNote (428 = C-2). Note number 0 has
+ * period 0 and a number past the table reads the driver's live data: both show no note. The extended builds' bend
+ * (one tick a note higher) is not shown.
+ */
+export function steveBarrettGridNote(b: Uint8Array, m: SteveBarrettBuild, byte: number, transpose: number): number {
+  const at = m.period + 2 * ((byte + transpose) & 0xff);
+  return at + 2 <= m.livePeriods && at + 2 <= b.length ? periodToGridNote(u16BE(b, at)) : 0;
+}
 
 export function parseSteveBarrettFile(buffer: ArrayBuffer, filename: string): TrackerSong {
   const buf = new Uint8Array(buffer);
@@ -336,15 +348,16 @@ export function parseSteveBarrettFile(buffer: ArrayBuffer, filename: string): Tr
   const usedInstruments = new Set<number>();
   shown.forEach((notes, ch) => {
     for (const n of notes) {
-      const note = steveBarrettGridNote(n.byte, n.transpose);
-      if (n.row > lastRow || note > 96) continue;
+      const note = m ? steveBarrettGridNote(buf, m, n.byte, n.transpose) : 0;
+      if (n.row > lastRow || note === 0) continue;
       const pattern = Math.floor(n.row / ROWS_PER_PATTERN);
       const row = n.row % ROWS_PER_PATTERN;
       const cell = patterns[pattern].channels[ch].rows[row];
       cell.note = note;
       cell.instrument = n.instrument;
       usedInstruments.add(n.instrument);
-      noteBytes.push({ pattern, channel: ch, row, offset: n.offset, note });
+      // transpose (signed semitones): cells sharing a byte under different transposes move together (sharedCellEdits.ts)
+      noteBytes.push({ pattern, channel: ch, row, offset: n.offset, note, transpose: (n.transpose << 24) >> 24 });
     }
   });
 
