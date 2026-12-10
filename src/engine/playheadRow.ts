@@ -32,3 +32,9 @@ export function playheadRowNow(fallbackRow: number): number {
   const state = getTrackerReplayer().getStateAtTime(audioTime, true);
   return continuousRow(state, audioTime, fallbackRow);
 }
+
+/** The heard display state now and the audio time it was read at (peeks the ring, as playheadRowNow). */
+export function playheadStateNow(): { state: DisplayState | null; audioTime: number } {
+  const audioTime = Tone.now() + LOOKAHEAD_SEC;
+  return { state: getTrackerReplayer().getStateAtTime(audioTime, true), audioTime };
+}
