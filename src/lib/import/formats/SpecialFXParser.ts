@@ -36,6 +36,7 @@
  * `noteBytes` naming the byte of every note.
  */
 
+import { songNameFromFilename } from '@/lib/import/songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -269,7 +270,7 @@ interface SfxNote { tick: number; offset: number; byte: number; transpose: numbe
 function walkVoice(
   b: Uint8Array, m: SpecialFXModule, start: number,
   onPattern: (start: number, fixed: boolean) => void,
-): SfxNote[] {
+): { notes: SfxNote[]; end: number } {
   const notes: SfxNote[] = [];
   let tp = start;
   let trackLoop = -1;
@@ -301,7 +302,7 @@ function walkVoice(
     }
     return false;
   };
-  if (!trackRead(true)) return notes;
+  if (!trackRead(true)) return { notes, end: 0 };
   let tick = 0;
   let delta = 0;
   for (let guard = 0; guard < 1 << 20 && pp >= 0 && pp < b.length && tick < MAX_TICKS; guard++) {
@@ -329,7 +330,7 @@ function walkVoice(
     else if (c === 0x8d || c === 0x8f) pp += 1;
     else if (c === 0x90) instrument = rd8(b, pp++) + 1;
   }
-  return notes;
+  return { notes, end: tick };
 }
 
 const gcd = (a: number, c: number): number => (c === 0 ? a : gcd(c, a % c));
@@ -345,14 +346,14 @@ export function parseSpecialFXFile(buffer: ArrayBuffer, filename: string): Track
   const buf = new Uint8Array(buffer);
   if (!isSpecialFXFormat(buf)) throw new Error('Not a Special FX module');
 
-  const baseName = filename.split('/').pop() ?? filename;
-  const moduleName = baseName.replace(/^jd\./i, '').replace(/^doda\./i, '').replace(/\.jd$/i, '').replace(/\.doda$/i, '') || baseName;
+  const moduleName = songNameFromFilename(filename);
 
   const m = analyseSpecialFX(buf);
   // Blocks: every track list of every subsong, and every pattern a pass reaches (with its entry fixed-length state).
   const blocks = new Map<number, number[]>();
   let ok = m !== null;
   const display: SfxNote[][] = [];
+  let endTick = 0;
   if (m) {
     for (let s = 0; s < m.subsongs && ok; s++) {
       for (let v = 0; v < Math.min(m.voices, NUM_CHANNELS); v++) {
@@ -362,35 +363,47 @@ export function parseSpecialFXFile(buffer: ArrayBuffer, filename: string): Track
           const lens = trackTokens(buf, t);
           if (lens) blocks.set(t, lens); else ok = false;
         }
-        const notes = walkVoice(buf, m, t, (p, fixed) => {
+        const { notes, end } = walkVoice(buf, m, t, (p, fixed) => {
           if (blocks.has(p)) return;
           const lens = patternTokens(buf, p, fixed);
           if (lens) blocks.set(p, lens); else ok = false;
         });
-        if (s === 0) display.push(notes);
+        if (s === 0) { display.push(notes); endTick = Math.max(endTick, end); }
       }
     }
   }
-  const sorted = ok ? [...blocks.entries()].sort((a, b) => a[0] - b[0]) : [];
   const sizeOf = (lens: number[]) => lens.reduce((a, n) => a + n, 0);
-  // Blocks must not overlap: two streams sharing bytes would encode them twice.
-  for (let i = 1; i < sorted.length && ok; i++) ok = sorted[i - 1][0] + sizeOf(sorted[i - 1][1]) <= sorted[i][0];
+  // Blocks must not overlap: two streams sharing bytes would encode them twice. A stream that enters another one on a
+  // token boundary and ends at the same $80 (striker ingame.jd: pattern 148307 is the tail of 148301) is that block's
+  // tail and rides in it.
+  const sorted: [number, number[]][] = [];
+  for (const blk of ok ? [...blocks.entries()].sort((a, b) => a[0] - b[0]) : []) {
+    const prev = sorted[sorted.length - 1];
+    const prevEnd = prev ? prev[0] + sizeOf(prev[1]) : -1;
+    if (blk[0] >= prevEnd) { sorted.push(blk); continue; }
+    let at = prev[0];
+    for (const n of prev[1]) { if (at >= blk[0]) break; at += n; }
+    if (at !== blk[0] || blk[0] + sizeOf(blk[1]) !== prevEnd) { ok = false; break; }
+  }
+  if (!ok) sorted.length = 0;
 
   const ticks = ok ? display.flat().map((n) => n.tick) : [];
   const step = Math.max(1, ticks.reduce((a, t) => gcd(a, t), 0));
-  const lastRow = Math.min(MAX_DISPLAY_ROWS - 1, Math.max(0, ...ticks.map((t) => t / step)));
+  // The subsong ends where its longest voice's pass ends (its last wait run out), not at its last note.
+  const lastRow = Math.min(MAX_DISPLAY_ROWS - 1, Math.max(0, ...ticks.map((t) => t / step), Math.ceil(endTick / step) - 1));
   const numPatterns = Math.max(1, Math.ceil((lastRow + 1) / ROWS_PER_PATTERN));
+  const patLen = (pi: number) => Math.min(ROWS_PER_PATTERN, lastRow + 1 - pi * ROWS_PER_PATTERN);
   const patterns: Pattern[] = Array.from({ length: numPatterns }, (_, pi) => ({
     id: `pattern-${pi}`,
     name: `Pattern ${pi}`,
-    length: ROWS_PER_PATTERN,
+    length: patLen(pi),
     channels: Array.from({ length: NUM_CHANNELS }, (_, ch) => ({
       id: `channel-${ch}`,
       name: `Channel ${ch + 1}`,
       muted: false, solo: false, collapsed: false, volume: 100,
       pan: ch === 0 || ch === 3 ? -50 : 50,
       instrumentId: null, color: null,
-      rows: Array.from({ length: ROWS_PER_PATTERN }, (): TrackerCell => ({
+      rows: Array.from({ length: patLen(pi) }, (): TrackerCell => ({
         note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0,
       })),
     })),
