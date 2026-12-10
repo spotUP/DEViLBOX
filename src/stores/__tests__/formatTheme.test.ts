@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   formatColumnColor,
   resolveTheme, activeFormatThemeKey, themeSnapshot, instrumentGraphColors, snapToPalette, formatThemeRegistry,
-  fileThemeKeys, orderThemeKeys, furChipThemeKeys, vuMeterLookScale,
+  fileThemeKeys, orderThemeKeys, furChipThemeKeys, headerThemeKeys, vuMeterLookScale,
   type FormatThemeRegistry,
 } from '../formatTheme';
 import { modernTheme, type Theme, type ThemeColors } from '../useThemeStore';
@@ -195,5 +195,24 @@ describe('vuMeterLookScale', () => {
   });
   it('scales a Topaz look (cellPx 8, rowPx 8 = 10-unit row) by 10/24', () => {
     expect(vuMeterLookScale({ cellPx: 8, rowPx: 8 })).toBeCloseTo(10 / 24);
+  });
+});
+
+describe('OctaMED MMD1 song theme', () => {
+  // funky nightmare.mmd1: the keys useFormatStore builds from the file name and its 'MMD1' header.
+  const header = new TextEncoder().encode('MMD1').buffer;
+  const fileKeys = fileThemeKeys('med', 'funky nightmare.mmd1', false);
+  const keys = orderThemeKeys([], headerThemeKeys('med', header), fileKeys);
+  const theme = resolveTheme(modernTheme, modernTheme, on(keys));
+  it('loads the OctaMED card for an MMD1 song', () => {
+    expect(formatThemeRegistry.formats[activeFormatThemeKey(keys) ?? '']?.platform).toBe('octamed');
+    expect(theme.colors.bgSecondary).toBe('#9999aa');
+  });
+  it('takes the v4 pen-swap black as the primary colour, not the red cursor pen', () => {
+    // v4 highlights by pen swap (black on SHINE); no hue reaches 4.5:1 on the #9999aa panel (red was fitted to #470000).
+    expect(theme.colors.accent).toBe('#000000');
+    expect(theme.colors.textInverse).toBe('#cccccc');
+    expect(theme.colors.vuMeter).toBe('#e4b4b8');
+    expect(theme.colors.trackerCursorBg).toBe('#ff0000');
   });
 });

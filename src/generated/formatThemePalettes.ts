@@ -966,6 +966,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "bevelLight": "#cccccc",
         "bevelDark": "#666677",
         "text": "#000007"
+      },
+      "colors": {
+        "accent": "#000000",
+        "accentGlow": "rgba(0, 0, 0, 0.25)",
+        "textInverse": "#cccccc",
+        "vuMeter": "#e4b4b8"
       }
     },
     "oktalyzer": {
