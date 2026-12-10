@@ -1722,7 +1722,7 @@ void CSoundFile::SetType(MODTYPE type)
 }
 
 
-#ifdef MODPLUG_TRACKER
+#if defined(MODPLUG_TRACKER) || defined(DEVILBOX_SOUNDLIB) // DEViLBOX: edit bridge converts DIGI to MOD
 
 void CSoundFile::ChangeModTypeTo(const MODTYPE newType, bool adjust)
 {
@@ -1750,7 +1750,9 @@ void CSoundFile::ChangeModTypeTo(const MODTYPE newType, bool adjust)
 	if(oldType == MOD_TYPE_S3M && newType == MOD_TYPE_MPT && m_opl)
 		m_playBehaviour.reset(kOPLFlexibleNoteOff);
 
+#ifdef MODPLUG_TRACKER // DEViLBOX: tracker-only; soundlib converts DIGI 1.x only, whose single MOD-shaped sequence needs no adjustment
 	Order.OnModTypeChanged(oldType);
+#endif
 	Patterns.OnModTypeChanged(oldType);
 
 	m_modFormat.type = GetModSpecifications().GetFileExtension();

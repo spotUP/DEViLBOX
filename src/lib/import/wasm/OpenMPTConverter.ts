@@ -286,7 +286,7 @@ export async function readOpenMPTSampleConfig(sampleIdx: number): Promise<Sample
  * activate the bridge, as parseWithOpenMPT does for the formats it converts.
  */
 export async function adoptOpenMPTModule(song: Pick<TrackerSong, 'format' | 'libopenmptFileData' | 'patterns'>): Promise<boolean> {
-  const format = ({ MOD: 'mod', XM: 'xm', S3M: 's3m', IT: 'it', MPTM: 'it' } as const)[song.format as string] ?? null;
+  const format = ({ MOD: 'mod', XM: 'xm', S3M: 's3m', IT: 'it', MPTM: 'it', DIGI: 'mod' } as const)[song.format as string] ?? null;
   const bridge = await import('@engine/libopenmpt/OpenMPTEditBridge');
   if (!format || !song.libopenmptFileData || bridge.ownsSongData(song.libopenmptFileData)) return false;
   try {

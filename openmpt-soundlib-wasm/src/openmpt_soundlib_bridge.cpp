@@ -74,6 +74,12 @@ int osl_load(const void *data, int size) {
         g_sf = nullptr;
         return 0;
     }
+    // DigiBooster 1.x loads as MOD_TYPE_DIGI, a read-only type with no editor
+    // specs or saver. The edit bridge edits and saves it as MOD, so make the
+    // soundlib agree. With the type left on DIGI, adopting it for edits was
+    // followed by a trap on the next osl_load ("table index is out of bounds").
+    if (g_sf->GetType() == MOD_TYPE_DIGI)
+        g_sf->ChangeModTypeTo(MOD_TYPE_MOD);
     return 1;
 }
 

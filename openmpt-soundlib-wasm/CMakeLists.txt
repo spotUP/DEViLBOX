@@ -15,6 +15,7 @@ add_compile_definitions(
   NO_PLUGINS         # Skip VST/DMO plugin loading (stubs remain for link)
   NO_DMO             # Skip DirectX DMO effects
   NO_ASSERTS
+  DEVILBOX_SOUNDLIB  # Exposes CSoundFile::ChangeModTypeTo (vendor patch in Sndfile.h/.cpp)
   MPT_LOG_GLOBAL_LEVEL_STATIC
   MPT_LOG_GLOBAL_LEVEL=0
   # Use bundled minimp3/miniz/stb_vorbis (no external deps)

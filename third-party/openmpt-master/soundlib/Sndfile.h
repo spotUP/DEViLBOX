@@ -393,7 +393,7 @@ class CSoundFile
 	friend class MIDIMacroParser;
 
 public:
-#ifdef MODPLUG_TRACKER
+#if defined(MODPLUG_TRACKER) || defined(DEVILBOX_SOUNDLIB) // DEViLBOX: edit bridge converts DIGI to MOD
 	void ChangeModTypeTo(const MODTYPE newType, bool adjust = true);
 #endif // MODPLUG_TRACKER
 
