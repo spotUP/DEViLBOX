@@ -21,7 +21,7 @@ export interface EQSliderBankProps {
   max: number;
   onChange: (key: string, value: number) => void;
   height?: number;
-  width?: number;
+  width?: number | string;
   className?: string;
 }
 

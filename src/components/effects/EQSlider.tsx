@@ -14,7 +14,7 @@ interface EQSliderProps {
   label?: string;      // Frequency label below
   color?: string;      // Accent color
   height?: number;     // Slider height in px (default 100)
-  width?: number;      // Slider width in px (default 28)
+  width?: number | string; // Slider width: px or CSS length (default 28)
 }
 
 export const EQSlider: React.FC<EQSliderProps> = ({

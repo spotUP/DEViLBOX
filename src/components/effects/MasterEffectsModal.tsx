@@ -52,6 +52,7 @@ import { EffectBrowser } from './EffectBrowser';
 import { buildEffectConfigFromAvailable } from '@/lib/effects/buildEffectConfigFromAvailable';
 import { MASTER_FX_TARGET, fxChainActions, useFxChainEffects, type FxChainTarget } from './fxChainTarget';
 import { Button } from '../ui/Button';
+import { AddSweepButton } from '@components/automation/AddSweepButton';
 
 // AVAILABLE_EFFECTS now imported from unifiedEffects.ts (60 total: 23 Tone.js + 37 Neural)
 
@@ -414,6 +415,7 @@ export const MasterEffectsModal: React.FC<MasterEffectsModalProps> = ({ isOpen, 
                 <div className="p-4 border-b border-dark-border bg-dark-bgSecondary">
                   <h3 className="text-sm font-bold text-text-primary">{editingEffect.neuralModelName || editingEffect.type} Parameters</h3>
                   <p className="text-xs text-text-muted">Adjust effect settings</p>
+                  {isMaster && <AddSweepButton effect={editingEffect} />}
                 </div>
                 <div className="flex-1 overflow-y-auto scrollbar-modern p-4">
                   <EffectParameterEditor

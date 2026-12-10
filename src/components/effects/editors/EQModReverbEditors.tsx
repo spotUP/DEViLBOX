@@ -1260,11 +1260,13 @@ export const GEQ31Editor: React.FC<VisualEffectEditorProps> = ({ effect, onUpdat
       <Section>
         <SectionHeader size="lg" tone="primary" title="31-Band Graphic EQ" />
         <EQPresetPicker effectType="GEQ31" onUpdateParameter={onUpdateParameter} />
-        <EQSliderBank className="flex gap-[2px] items-end justify-center overflow-x-auto py-2"
-          min={-12} max={12} height={140} width={22} onChange={onUpdateParameter}
+        {/* 31 equal columns fill the panel width: a fixed-width row overflowed and clipped the edge bands */}
+        <EQSliderBank className="grid grid-cols-[repeat(31,minmax(0,1fr))] gap-[2px] items-end py-2"
+          min={-12} max={12} height={140} width="100%" onChange={onUpdateParameter}
           bands={GEQ31_FREQS.map((freq, i) => ({
             key: `band_${i}`, value: getParam(effect, `band_${i}`, 0),
-            label: freq >= 1000 ? `${(freq / 1000).toFixed(freq >= 10000 ? 0 : 1)}k` : `${freq}`,
+            // Odd bands unlabelled: 31 labels collide at column width
+            label: i % 2 ? undefined : freq >= 1000 ? `${(freq / 1000).toFixed(freq >= 10000 ? 0 : 1)}k` : `${freq}`,
             color: `hsl(${210 + (i / 30) * 60}, 70%, 55%)`,
           }))} />
       </Section>
