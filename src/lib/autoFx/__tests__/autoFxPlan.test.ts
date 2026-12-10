@@ -59,11 +59,11 @@ describe('planAutoFx channel inserts', () => {
   it('maps each role to its own chain and leaves unknown roles dry', () => {
     expect(plan.channels).toHaveLength(ALL_ROLES.length);
     expect(types(plan.channels[0])).toEqual(['EQ8Band', 'TapeSaturation', 'Compressor']); // bass
-    expect(types(plan.channels[1])).toEqual(['EQ8Band', 'PingPongDelay', 'MVerb']);       // lead
-    expect(types(plan.channels[2])).toEqual(['EQ8Band', 'Chorus', 'MVerb']);              // chord
-    expect(types(plan.channels[3])).toEqual(['Compressor', 'EQ8Band', 'MVerb']);          // percussion
-    expect(types(plan.channels[4])).toEqual(['EQ8Band', 'PingPongDelay', 'MVerb']);       // arpeggio
-    expect(types(plan.channels[5])).toEqual(['EQ8Band', 'Chorus', 'MVerb']);              // pad
+    expect(types(plan.channels[1])).toEqual(['EQ8Band', 'PingPongDelay']);       // lead
+    expect(types(plan.channels[2])).toEqual(['EQ8Band', 'Chorus']);              // chord
+    expect(types(plan.channels[3])).toEqual(['Compressor', 'EQ8Band']);          // percussion
+    expect(types(plan.channels[4])).toEqual(['EQ8Band', 'PingPongDelay']);       // arpeggio
+    expect(types(plan.channels[5])).toEqual(['EQ8Band', 'Chorus']);              // pad
     expect(plan.channels[6]).toEqual([]);                                        // empty
     expect(plan.channels[7]).toEqual([]);                                        // skank
     expect(plan.channels[8]).toEqual([]);                                        // fx
@@ -133,23 +133,29 @@ describe('planAutoFx channel inserts', () => {
     });
   });
 
-  it('bass gets compression and no space; drums compression and at most a short room', () => {
+  it('bass gets compression and no space; drums compression and no room', () => {
     const bass = plan.channels[0];
     expect(bass.some((e) => e.type === 'Compressor')).toBe(true);
     expect(bass.some((e) => SPACE.has(e.type))).toBe(false);
     const drums = plan.channels[3];
     expect(drums.some((e) => e.type === 'Compressor')).toBe(true);
     expect(drums.some((e) => e.type === 'PingPongDelay' || e.type === 'Chorus')).toBe(false);
-    const drumRoom = drums.find((e) => e.type === 'MVerb');
-    const leadRoom = plan.channels[1].find((e) => e.type === 'MVerb');
-    expect(Number(drumRoom?.parameters.size)).toBeLessThan(Number(leadRoom?.parameters.size));
+    expect(drums.some((e) => SPACE.has(e.type))).toBe(false);
   });
 
-  it('a kick or hi-hat channel stays tight: no room', () => {
+  it('Auto never adds reverb on any role or family', () => {
+    const REVERB = new Set(['MVerb', 'Reverb', 'ShimmerReverb', 'SpringReverb']);
+    for (const family of ['amiga', 'pc', 'chip', 'other'] as const) {
+      const p = planAutoFx({ family, bpm: 125, roles: ALL_ROLES });
+      for (const fx of [...p.channels.flat(), ...p.master]) expect(REVERB.has(fx.type)).toBe(false);
+    }
+  });
+
+  it('Auto never adds reverb, on any drum subrole', () => {
     const p = planAutoFx({ family: 'amiga', bpm: 125, roles: ['percussion', 'percussion', 'percussion'], subroles: ['kick', 'hat', 'snare'] });
     expect(types(p.channels[0])).toEqual(['Compressor', 'EQ8Band']);
     expect(types(p.channels[1])).toEqual(['Compressor', 'EQ8Band']);
-    expect(types(p.channels[2])).toContain('MVerb');
+    expect(types(p.channels[2])).toEqual(['Compressor', 'EQ8Band']);
   });
 
   it('never exceeds the insert limit and keeps space effects quiet', () => {
@@ -177,11 +183,11 @@ describe('planAutoFx channel inserts', () => {
     a.master[0].parameters.band_0 = 1;
     a.channels[0][0].parameters.hpFreq = 1;
     a.channels[0][2].parameters.threshold = 0;
-    a.channels[1][2].parameters.damping = 0;
+    a.channels[1][1].parameters.feedback = 0;
     const b = planAutoFx({ family: 'amiga', bpm: 120, roles: ['bass', 'lead'] });
     expect(b.master[0].parameters.band_0).not.toBe(1);
     expect(b.channels[0][0].parameters.hpFreq).not.toBe(1);
     expect(b.channels[0][2].parameters.threshold).not.toBe(0);
-    expect(b.channels[1][2].parameters.damping).not.toBe(0);
+    expect(b.channels[1][1].parameters.feedback).not.toBe(0);
   });
 });

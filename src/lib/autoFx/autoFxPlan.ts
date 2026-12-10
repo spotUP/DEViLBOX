@@ -92,12 +92,6 @@ function presetEffect(name: string, type: string): AutoFxEffect[] {
   return preset(name).effects.filter((e) => e.type === type);
 }
 
-/** A short, dark room: depth without a tail that smears the beat. */
-function room(wet: number, size: number): AutoFxEffect {
-  const base = presetEffect('Room Glue', 'MVerb')[0];
-  return { ...base, wet, parameters: { ...base.parameters, size, decay: Math.min(Number(base.parameters.decay), size) } };
-}
-
 function delay(bpm: number, division: SyncDivision, wet: number): AutoFxEffect {
   // `time` is set from the tempo as well as flagged for sync: a bus that does
   // not follow bpmSync still starts in time.
@@ -170,20 +164,18 @@ function insertsFor(role: ChannelRole, subrole: ChannelSubrole | undefined, bpm:
     // Bass: weight and an even level, never a room or an echo (mud). The EQ is
     // first: the saturator would make harmonics of the images it removes.
     case 'bass': return [eq, ...preset('Warm Bass').effects.map((e) => (e.type === 'TapeSaturation' ? { ...e, wet: 35 } : e))];
+    // No reverb anywhere in Auto (owner 2026-12-10): a room changes the song's
+    // character, Auto only shapes tone and dynamics.
     // Drums: punch, then the EQ (after the compressor, so the lift is not
-    // compressed away); a short room only where it helps (snare, clap, mixed
-    // kit), a kick or hi-hat stays tight.
-    case 'percussion': {
-      const punch = [...presetEffect('Punchy Drums', 'Compressor'), eq];
-      return subrole === 'kick' || subrole === 'hat' ? punch : [...punch, room(8, 0.3)];
-    }
-    // Lead: an echo in time and a little space around it. EQ first on every
-    // melodic role: the echo and the room repeat whatever hiss they are fed.
-    case 'lead': return [eq, delay(bpm, '1/8d', 12), room(12, 0.45)];
-    case 'arpeggio': return [eq, delay(bpm, '1/16', 10), room(10, 0.4)];
-    // Pad and chords: width and a wider room.
+    // compressed away).
+    case 'percussion': return [...presetEffect('Punchy Drums', 'Compressor'), eq];
+    // Lead: an echo in time. EQ first on every melodic role: the echo repeats
+    // whatever hiss it is fed.
+    case 'lead': return [eq, delay(bpm, '1/8d', 12)];
+    case 'arpeggio': return [eq, delay(bpm, '1/16', 10)];
+    // Pad and chords: width.
     case 'pad':
-    case 'chord': return [eq, { category: 'tonejs', type: 'Chorus', enabled: true, wet: 20, parameters: { frequency: 0.3, delayTime: 5, depth: 0.8 } }, room(15, 0.55)];
+    case 'chord': return [eq, { category: 'tonejs', type: 'Chorus', enabled: true, wet: 20, parameters: { frequency: 0.3, delayTime: 5, depth: 0.8 } }];
     default: return [];
   }
 }
