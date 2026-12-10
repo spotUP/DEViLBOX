@@ -88,7 +88,7 @@ function present(ui: FormatUiCapabilities | null, limits: FormatConstraints | nu
     case 'samples': return ui.usesSamples !== false;
     case 'envelopes': return limits?.supportsEnvelopes !== false;
     case 'pattern-grid': return ui.hasPatternGrid !== false;
-    case 'note-off': return limits?.noteOff !== false;
+    case 'note-off': return ui.noteOff !== false && limits?.noteOff !== false;
   }
 }
 

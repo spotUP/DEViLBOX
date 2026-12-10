@@ -283,6 +283,11 @@ setFormatUi("sonicArranger", { family: "synth-engine", rowLabel: "Pos", sourcePa
 // MED (MMD0) and OctaMED (MMD1 and later): note, instrument, one command. MEDParser never writes volume or effect 2.
 setFormatUi("med_mmd0", { family: "sample-tracker", volumeColumn: false, effectColumns: 1 });
 setFormatUi("med_mmd1", { family: "sample-tracker", volumeColumn: false, effectColumns: 1 });
+// libopenmpt-played formats whose files have no note-off byte (OpenMPT Load_669/mtm/far/plm/stp/unic/nru never
+// emit NOTE_KEYOFF/NOTECUT, the exporters cannot store one): CapsLock warns instead of writing an === the file cannot keep.
+// STM is left out: its files store a note cut (-0-, Load_stm.cpp NOTE_NOTECUT).
+for (const id of ["format669", "mtm", "far", "plm"]) setFormatUi(id, { family: "pc-tracker", noteOff: false });
+for (const id of ["stp", "unic", "nru"]) setFormatUi(id, { family: "sample-tracker", noteOff: false });
 // Dedicated editors per format (labels are the ones the tracker view and controls bar show).
 setFormatEditor("goattracker", { mode: "goattracker", label: "GoatTracker", barLabel: "GoatTracker · C64", transport: "own" });
 setFormatEditor("hively", { mode: "hively", label: "AHX / Hively", barLabel: "HivelyTracker · Amiga" });

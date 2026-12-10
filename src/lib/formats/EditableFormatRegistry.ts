@@ -133,6 +133,8 @@ export interface FormatUiCapabilities {
   onOffChannelHeader?: boolean;
   /** Channel header shows the source pattern under the cursor (TrackerCell.sourcePattern), worded as the original editor does. */
   sourcePatternLabel?: { prefix: string; digits: number };
+  /** false = the file format has no note-off/cut byte, so note-off keys are refused with a reason (formats without a FORMAT_LIMITS entry). */
+  noteOff?: false;
   /** Key into formatCompatibility FORMAT_LIMITS (until plan P-L0 moves limits onto the descriptor). */
   limits?: string;
 }
