@@ -68,14 +68,20 @@ function s16(buf: Uint8Array, off: number): number {
  */
 export const UADE_MED_MAGICS: readonly string[] = ['MMD0', 'MMD1', 'MMD2'];
 
-/** Which engine gets the module: UADE for the versions it plays, libopenmpt for MMD3. */
+/**
+ * Which engine gets the module: UADE for the 4-channel songs of the versions it plays, libopenmpt for MMD3 and for any
+ * song of more than 4 channels. OctaMED's 5-8 channel mode mixes two tracks into each Paula voice in software at Paula
+ * volume 64, so UADE has 4 voices to show for 8 tracks and meters each at 64/64 (four scopes, four pinned meters).
+ * libopenmpt plays every track as its own channel with its own scope and meter.
+ */
 function playbackData(
   magic: string,
+  numChannels: number,
   buffer: ArrayBuffer,
   filename: string,
   uadePatternLayout: UADEPatternLayout,
 ): Partial<TrackerSong> {
-  if (UADE_MED_MAGICS.includes(magic)) {
+  if (UADE_MED_MAGICS.includes(magic) && numChannels <= 4) {
     return { uadeEditableFileData: buffer.slice(0), uadeEditableFileName: filename, uadePatternLayout };
   }
   // The grid is still editable (export patches the module); only libopenmpt plays it, which has no live cell write.
@@ -753,7 +759,7 @@ export function parseMEDFile(buffer: ArrayBuffer, filename: string): TrackerSong
     initialSpeed: tempo2 || 6,
     initialBPM: initialBPM,
     linearPeriods: false,
-    ...playbackData(magic, buffer, filename, uadePatternLayout),
+    ...playbackData(magic, numChannels, buffer, filename, uadePatternLayout),
   };
 }
 

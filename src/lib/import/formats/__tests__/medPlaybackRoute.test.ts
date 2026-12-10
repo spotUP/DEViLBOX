@@ -28,4 +28,12 @@ describe('MED songs reach an engine that can play them', () => {
     expect(song.uadePatternLayout).toBeDefined();
     expect(song.libopenmptFileData).toBeUndefined();
   });
+
+  // OctaMED mixes 8 tracks into 4 Paula voices: on UADE only 4 scopes showed and their meters read Paula volume 64 (pinned).
+  it('sends an 8-channel MMD1 song to libopenmpt, so every track has its own scope and meter', () => {
+    const song = parse('med.sadman');
+    expect(song.numChannels).toBe(8);
+    expect(song.uadeEditableFileData).toBeUndefined();
+    expect(song.libopenmptFileData?.byteLength).toBeGreaterThan(0);
+  });
 });
