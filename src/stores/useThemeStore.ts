@@ -13,6 +13,7 @@ import { useUIStore } from './useUIStore';
 import { themeHues, themeHueWashes } from '@/components/ui/controlColor';
 import type { MainView } from './uiViews';
 import { OPTIONAL_COLOR_VARS, pt23LookRegistry, resolveTheme, type FormatThemeLayers, type FormatThemeSelection } from './formatTheme';
+import { laneCurveColors } from './themeContrast';
 
 export interface ThemeColors {
   // Background colors
@@ -432,6 +433,9 @@ const applyTheme = (userTheme: Theme, selection: ThemeSelection = useThemeStore.
   root.style.setProperty('--color-tracker-row-current', colors.trackerRowCurrent);
   root.style.setProperty('--color-tracker-row-cursor', colors.trackerRowCursor);
   root.style.setProperty('--color-tracker-border', colors.trackerBorder);
+  const lanes = laneCurveColors(colors);
+  root.style.setProperty('--color-lane-global', lanes.global);
+  root.style.setProperty('--color-lane-dub', lanes.dub);
   root.style.setProperty('--color-cell-note', colors.cellNote);
   root.style.setProperty('--color-cell-instrument', colors.cellInstrument);
   root.style.setProperty('--color-cell-volume', colors.cellVolume);

@@ -40,8 +40,8 @@ interface Props {
   ghost?: boolean;
 }
 
-const COLOR_DUB    = 'var(--color-accent-highlight)';
-const COLOR_GLOBAL = 'var(--color-accent-secondary)';
+const COLOR_DUB    = 'var(--color-lane-dub, var(--color-accent-highlight))';
+const COLOR_GLOBAL = 'var(--color-lane-global, var(--color-accent-secondary))';
 
 function colorFor(parameter: string): string {
   if (parameter.startsWith('dub.')) return COLOR_DUB;

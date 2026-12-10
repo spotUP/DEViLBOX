@@ -84,3 +84,16 @@ export function readableColors<T extends Pick<ThemeColors, ContrastToken>>(color
   }
   return out;
 }
+
+/**
+ * Automation lane curve colours: the theme's lane accents, fitted to stay visible on
+ * the tracker rows they are drawn over (accents are only held to the panels, and a
+ * look like ProTracker 2.3 has dark accents on grey panels over a black grid).
+ */
+export function laneCurveColors(colors: Pick<ThemeColors, 'accentSecondary' | 'accentHighlight' | 'trackerRowEven' | 'trackerRowOdd'>): { global: string; dub: string } {
+  const rows = [colors.trackerRowEven, colors.trackerRowOdd];
+  return {
+    global: fit(colors.accentSecondary, rows, MUTED_CONTRAST),
+    dub: fit(colors.accentHighlight, rows, MUTED_CONTRAST),
+  };
+}

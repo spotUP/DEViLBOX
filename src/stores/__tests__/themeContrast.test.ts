@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { contrastRatio } from '@/components/ui/controlColor';
-import { CONTRAST_RULES, TEXT_CONTRAST, readableColors } from '../themeContrast';
+import { CONTRAST_RULES, MUTED_CONTRAST, TEXT_CONTRAST, laneCurveColors, readableColors } from '../themeContrast';
 import { hardcoreThemes, modernTheme, type ThemeColors } from '../useThemeStore';
 import { formatThemeRegistry, resolveTheme } from '../formatTheme';
 
@@ -48,6 +48,17 @@ describe('theme contrast', () => {
 
   it('leaves a readable theme untouched', () => {
     for (const theme of [modernTheme, ...hardcoreThemes]) expect(readableColors(theme.colors)).toEqual(theme.colors);
+  });
+
+  it('keeps automation lane curves visible on the tracker rows in every theme', () => {
+    // ProTracker 2.3: accents #1e1e1e (read on grey panels) over a #000000 grid.
+    const report = themes.flatMap((theme) => {
+      const lanes = laneCurveColors(theme.colors);
+      return [lanes.global, lanes.dub].flatMap((color) => [theme.colors.trackerRowEven, theme.colors.trackerRowOdd]
+        .filter((row) => contrastRatio(color, row) < MUTED_CONTRAST)
+        .map((row) => `${theme.id}: ${color} on ${row}`));
+    });
+    expect(report).toEqual([]);
   });
 
   it('keeps the danger button label readable', () => {
