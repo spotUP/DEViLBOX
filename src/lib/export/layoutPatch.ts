@@ -6,7 +6,8 @@
  * tests - so a layout format that reaches an engine reaches a file the same way. A cell the layout has no place for (-1: a row inside a
  * wait, past a track's end) is counted in `unplaced`, never written.
  */
-import type { Pattern } from '@/types';
+import type { Pattern, TrackerCell } from '@/types';
+import { dlPlayAt, dlPlayRows } from '@/lib/import/formats/daveLoweTimeline';
 import type { UADEPatternLayout, UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { getCellFileOffset, encodeVariableBlock, encodeStoredCell } from '@/engine/uade/UADEPatternEncoder';
 import { editedCells } from '@/lib/song/gridBaseline';
@@ -90,25 +91,38 @@ export function patchModuleByLayout(source: ArrayBuffer | Uint8Array, layout: UA
 export interface VariableLayoutPatchResult {
   bytes: Uint8Array;
   patched: number;
-  refused: Array<{ pattern: number; channel: number; encoded: number; slot: number }>;
+  /** `fp`: the block; `bytes`: its encoding, for an exporter that moves a grown block. */
+  refused: Array<{ pattern: number; channel: number; encoded: number; slot: number; fp: number; bytes: Uint8Array }>;
 }
 
 export function patchModuleByVariableLayout(source: ArrayBuffer | Uint8Array, layout: UADEVariablePatternLayout, patterns: readonly Pattern[]): VariableLayoutPatchResult {
   const buf = new Uint8Array(source instanceof Uint8Array ? source : new Uint8Array(source)).slice();
-  const blocks = new Set<string>();
-  for (const { pattern, channel } of editedCells(patterns)) blocks.add(`${pattern}:${channel}`);
+  // each edited block once: its file pattern, the grid rows it re-encodes from, and a cell that names it
+  const blocks = new Map<number, { rows: TrackerCell[]; pattern: number; channel: number }>();
+  const tl = layout.sectionTimeline;
+  for (const { pattern, row, channel } of editedCells(patterns)) {
+    if (tl) {
+      // shared tick timeline (Dave Lowe): the cell's section play, whichever pattern slices it spans
+      const pi = dlPlayAt(tl, pattern, row, channel);
+      const fp = pi < 0 ? -1 : tl.plays[channel][pi].fp;
+      // shortcut: two plays of one section edited differently keep the first; per-play copies would need a new section
+      if (fp >= 0 && !blocks.has(fp)) blocks.set(fp, { rows: dlPlayRows(tl, patterns, channel, pi), pattern, channel });
+      continue;
+    }
+    const fp = layout.trackMap[pattern]?.[channel];
+    if (fp == null || fp < 0 || blocks.has(fp)) continue;
+    blocks.set(fp, { rows: patterns[pattern].channels[channel].rows, pattern, channel });
+  }
   const refused: VariableLayoutPatchResult['refused'] = [];
   let patched = 0;
-  for (const key of blocks) {
-    const [pattern, channel] = key.split(':').map(Number);
-    const fp = layout.trackMap[pattern]?.[channel];
-    const addr = fp == null || fp < 0 ? undefined : layout.filePatternAddrs[fp];
-    const size = fp == null || fp < 0 ? undefined : layout.filePatternSizes[fp];
-    if (fp == null || addr == null || size == null || addr + size > buf.length) continue;
-    if (layout.encoder.canEncode && !layout.encoder.canEncode(patterns[pattern].channels[channel].rows)) continue;
-    const encoded = encodeVariableBlock(layout, fp, patterns[pattern].channels[channel].rows, channel);
+  for (const [fp, { rows, pattern, channel }] of blocks) {
+    const addr = layout.filePatternAddrs[fp];
+    const size = layout.filePatternSizes[fp];
+    if (addr == null || size == null || addr + size > buf.length) continue;
+    if (layout.encoder.canEncode && !layout.encoder.canEncode(rows)) continue;
+    const encoded = encodeVariableBlock(layout, fp, rows, channel);
     if (encoded.length > size) {
-      refused.push({ pattern, channel, encoded: encoded.length, slot: size });
+      refused.push({ pattern, channel, encoded: encoded.length, slot: size, fp, bytes: encoded });
       continue;
     }
     const padded = new Uint8Array(size);

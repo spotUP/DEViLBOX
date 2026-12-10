@@ -29,11 +29,12 @@
  */
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
-import type { Pattern, ChannelData, TrackerCell } from '@/types';
+import type { Pattern, TrackerCell } from '@/types';
 import type { InstrumentConfig } from '@/types/instrument';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { createSamplerInstrument } from './AmigaUtils';
 import { parseCommandStream, type DLEvent, daveLoweEncoderForStep, daveLoweStep, eventDurations, daveLoweRowClock, eventsToGridRows, distinctPointers, envComesFirst, type DLGridEvent } from './DaveLoweParser';
+import { buildDaveLoweTimeline, dlSectionStops } from './daveLoweTimeline';
 import type { RowClock } from './stepRowClock';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -270,66 +271,22 @@ export function parseDaveLoweNewFile(buffer: ArrayBuffer, filename: string): Tra
     sectionRows.set(sectionPtr, rows);
   }
 
-  const patterns: Pattern[] = [];
-  const songPositions: number[] = [];
-
-  for (let posIdx = 0; posIdx < numPositions; posIdx++) {
-    let maxRows = 1;
-    for (let ch = 0; ch < 4; ch++) {
-      const sectionPtr = posIdx < channelPositionLists[ch].length
-        ? channelPositionLists[ch][posIdx] : 0;
-      if (sectionPtr > 0) {
-        const rows = sectionRows.get(sectionPtr) ?? [];
-        maxRows = Math.max(maxRows, rows.length);
-      }
-    }
-    if (maxRows === 0) maxRows = 1;
-
-    const channels: ChannelData[] = [];
-    for (let ch = 0; ch < 4; ch++) {
-      const sectionPtr = posIdx < channelPositionLists[ch].length
-        ? channelPositionLists[ch][posIdx] : 0;
-      const sRows = sectionPtr > 0 ? (sectionRows.get(sectionPtr) ?? []) : [];
-
-      const trackerRows: TrackerCell[] = [];
-      for (let r = 0; r < maxRows; r++) {
-        if (r < sRows.length) {
-          trackerRows.push({
-            note: sRows[r].note, instrument: sRows[r].instrument,
-            volume: sRows[r].volume, effTyp: sRows[r].effTyp, eff: sRows[r].eff,
-            ...(sRows[r].period ? { period: sRows[r].period } : {}),
-            ...(sRows[r].dlInstrRepeat ? { dlInstrRepeat: true } : {}),
-            ...(sRows[r].dlEnd !== undefined ? { dlEnd: sRows[r].dlEnd } : {}),
-            ...(sRows[r].dlEndArg !== undefined ? { dlEndArg: sRows[r].dlEndArg } : {}),
-            ...(sRows[r].dlCmds ? { dlCmds: sRows[r].dlCmds } : {}),
-            ...(sRows[r].dlCmdsLead ? { dlCmdsLead: sRows[r].dlCmdsLead } : {}),
-            ...(sRows[r].dlRawDuration !== undefined ? { dlRawDuration: sRows[r].dlRawDuration } : {}),
-            ...(sRows[r].dlPadding ? { dlPadding: true } : {}),
-            effTyp2: sRows[r].effTyp2 ?? 0, eff2: sRows[r].eff2 ?? 0,
-          });
-        } else {
-          trackerRows.push({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0, dlPadding: true });
-        }
-      }
-
-      channels.push({
-        id: `channel-${ch}`, name: `Channel ${ch + 1}`,
-        muted: false, solo: false, collapsed: false,
-        volume: 100, pan: (ch === 0 || ch === 3) ? -50 : 50,
-        instrumentId: null, color: null, rows: trackerRows,
-      });
-    }
-
-    patterns.push({
-      id: `pattern-${posIdx}`, name: `Pattern ${posIdx}`, length: maxRows, channels,
-      importMetadata: {
-        sourceFormat: 'MOD' as const, sourceFile: filename,
-        importedAt: new Date().toISOString(), originalChannelCount: 4,
-        originalPatternCount: numPositions, originalInstrumentCount: instruments.length,
-      },
-    });
-    songPositions.push(posIdx);
-  }
+  // One shared tick timeline: the replayer walks each channel's list on its own, so a grid row is the same tick on
+  // every channel and a pattern is a 64-row slice of it (daveLoweTimeline.ts), never position-list entry i.
+  const timelineOut = buildDaveLoweTimeline(
+    channelPositionLists.map((l) => l.filter((ptr) => ptr !== 0).map((ptr) => uniqueSections.get(ptr)!)),
+    allSectionPtrs.map((ptr) => sectionRows.get(ptr) ?? []),
+    allSectionPtrs.map((ptr) => dlSectionStops(sectionEvents.get(ptr) ?? [])),
+    {
+      sourceFormat: 'MOD' as const, sourceFile: filename,
+      importedAt: new Date().toISOString(), originalChannelCount: 4,
+      originalPatternCount: 0, originalInstrumentCount: instruments.length,
+    },
+  );
+  const patterns: Pattern[] = timelineOut.patterns;
+  trackMap.length = 0;
+  trackMap.push(...timelineOut.trackMap);
+  const songPositions: number[] = patterns.map((_, i) => i);
 
   // ── Build UADEVariablePatternLayout ─────────────────────────────────────
   const filePatternAddrs: number[] = [];
@@ -363,6 +320,7 @@ export function parseDaveLoweNewFile(buffer: ArrayBuffer, filename: string): Tra
     filePatternSizes,
     trackMap,
     blockRows,
+    sectionTimeline: timelineOut.timeline,
   };
 
   // Second format (Super Street Fighter II set: long at 24 is 0, Check2 `tst.l 24(A0)` / `clr.b` CurrentFormat) plays

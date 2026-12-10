@@ -6,7 +6,6 @@
  */
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { patchModuleByVariableLayout } from './layoutPatch';
-import { encodeVariableBlock } from '@/engine/uade/UADEPatternEncoder';
 
 export interface DaveLoweExportResult {
   data: Uint8Array;
@@ -25,12 +24,12 @@ export async function exportDaveLowe(song: TrackerSong): Promise<DaveLoweExportR
   const warnings: string[] = [];
   const moved = new Set<number>();
   for (const x of r.refused) {
-    const fp = layout.trackMap[x.pattern]?.[x.channel] ?? -1;
+    const fp = x.fp;
     const refs = layout.sectionRefs?.at[fp];
     const where = `Pattern ${x.pattern + 1}, channel ${x.channel + 1}`;
     if (moved.has(fp)) continue;
     if (!refs?.length) { warnings.push(`${where}: the edited section needs ${x.encoded} bytes, its slot holds ${x.slot}; no pointer to move; not saved`); continue; }
-    const bytes = encodeVariableBlock(layout, fp, song.patterns[x.pattern].channels[x.channel].rows, x.channel);
+    const bytes = x.bytes;
     const newAt = (data.length + 1) & ~1;
     const next = new Uint8Array(newAt + bytes.length);
     next.set(data); next.set(bytes, newAt);

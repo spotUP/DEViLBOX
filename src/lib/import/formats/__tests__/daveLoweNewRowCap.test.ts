@@ -3,8 +3,8 @@
  * Both parsers capped a pattern at 256 rows, so the tail of a longer section was cut from the grid and the grid
  * re-encode (the only export path of a Dave Lowe edit) wrote the section back without it.
  *
- * Fixture: public/data/songs/dave-lowe-new/m-bison.dln. Measured: its longest pattern is 1024 rows (one pattern is
- * above 256); incredibleshrinkingsphere.dl (Dave Lowe) peaks at 144 rows, so no real Dave Lowe song reaches the cap.
+ * Fixture: public/data/songs/dave-lowe-new/m-bison.dln. Measured: its longest section is 1024 rows (one section is
+ * above 256; the grid shows it across 64-row slices of the shared timeline); incredibleshrinkingsphere.dl (Dave Lowe) peaks at 144 rows, so no real Dave Lowe song reaches the cap.
  */
 import { describe, it, expect, afterAll } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -13,6 +13,7 @@ import { parseDaveLoweNewFile } from '../DaveLoweNewParser';
 import { patchModuleByVariableLayout } from '@/lib/export/layoutPatch';
 import { baselineOf, setGridBaseline } from '@/lib/song/gridBaseline';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
+import { dlPlayRows } from '../daveLoweTimeline';
 
 afterAll(() => setGridBaseline(null));
 
@@ -29,41 +30,40 @@ describe('Dave Lowe New: sections past 256 rows', () => {
     const layout = (song as unknown as { uadeVariableLayout: UADEVariablePatternLayout }).uadeVariableLayout;
     const orig = new Uint8Array(ab);
 
-    const pi = song.patterns.findIndex((p) => p.length > 256);
-    expect(pi, 'a pattern longer than 256 rows').toBeGreaterThanOrEqual(0);
-    const pat = song.patterns[pi];
-    // a note past row 256 on a channel whose section is longer than the cap
-    let ch = -1, row = -1;
-    for (let c = 0; c < 4 && ch < 0; c++) {
-      for (let r = pat.length - 1; r >= 256; r--) if (pat.channels[c].rows[r].note > 0) { ch = c; row = r; break; }
-    }
-    expect(ch, 'a note in the tail (past row 256)').toBeGreaterThanOrEqual(0);
+    // the grid is the shared tick timeline in 64-row slices; the long section is one section play spanning slices
+    const tl = layout.sectionTimeline!;
+    let ch = -1, play = -1;
+    for (let c = 0; c < 4 && ch < 0; c++) { const i = tl.plays[c].findIndex((pl) => pl.rows > 256); if (i >= 0) { ch = c; play = i; } }
+    expect(ch, 'a section play longer than 256 rows').toBeGreaterThanOrEqual(0);
+    const { fp, start } = tl.plays[ch][play];
+    const rows = dlPlayRows(tl, song.patterns, ch, play);
+    const row = rows.map((c) => c.note > 0).lastIndexOf(true);
+    expect(row, 'a note in the tail (past row 256)').toBeGreaterThanOrEqual(256);
+    const at = (pats: typeof song.patterns, r: number) => pats[Math.floor((start + r) / tl.sliceRows)].channels[ch].rows[(start + r) % tl.sliceRows];
 
     // unedited: the grid re-encode of every block reproduces the section bytes (the tail included)
     setGridBaseline(baselineOf(song.patterns));
     const same = patchModuleByVariableLayout(ab, layout, song.patterns);
     expect(Array.from(same.bytes)).toEqual(Array.from(orig));
-    const fp = layout.trackMap[pi][ch];
     const addr = layout.filePatternAddrs[fp];
     const size = layout.filePatternSizes[fp];
     const carried = layout.encoder.encodePattern(layout.blockRows![fp], ch);
     expect(Array.from(carried), 'the carrier rows encode to the section bytes').toEqual(Array.from(orig.subarray(addr, addr + size)));
     // the grid re-encode keeps the tail: its last note is still there (instrument commands are not in the grid)
-    const gridBytes = layout.encoder.encodePattern(pat.channels[ch].rows, ch);
+    const gridBytes = layout.encoder.encodePattern(rows, ch);
     expect(gridBytes.length, 'the grid re-encode carries the whole long section').toBeGreaterThan(1000);
 
     // edited tail note
-    const cell = pat.channels[ch].rows[row] as unknown as Record<string, number>;
+    const cell = at(song.patterns, row) as unknown as Record<string, number>;
     const was = cell.note;
     cell.note = was + 2;
     const out = patchModuleByVariableLayout(ab, layout, song.patterns);
     expect(out.refused, 'the re-encoded section fits its slot').toEqual([]);
     expect(out.patched, 'the edit wrote bytes').toBeGreaterThan(0);
     const again = await parseDaveLoweNewFile(out.bytes.slice().buffer as ArrayBuffer, 'm-bison.dln');
-    const back = again.patterns[pi].channels[ch].rows;
-    expect(again.patterns[pi].length, 'the long pattern is still long').toBe(pat.length);
-    expect(back[row].note, 'the tail edit reloads').toBe(was + 2);
+    expect(again.uadeVariableLayout!.sectionTimeline!.plays[ch][play].rows, 'the long section is still long').toBe(tl.plays[ch][play].rows);
+    expect(at(again.patterns, row).note, 'the tail edit reloads').toBe(was + 2);
     cell.note = was;
-    for (let r = 0; r < pat.length; r++) if (r !== row) expect(back[r].note, `row ${r}`).toBe(pat.channels[ch].rows[r].note);
+    for (let r = 0; r < tl.plays[ch][play].rows; r++) if (r !== row) expect(at(again.patterns, r).note, `row ${r}`).toBe(at(song.patterns, r).note);
   });
 });

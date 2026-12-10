@@ -303,6 +303,13 @@ export interface VariableLengthEncoder {
   canEncode?(rows: TrackerCell[]): boolean;
 }
 
+/** Dave Lowe shared tick timeline (daveLoweTimeline.ts): see UADEVariablePatternLayout.sectionTimeline. */
+export interface DaveLoweSectionTimeline {
+  sliceRows: number;
+  plays: Array<Array<{ fp: number; start: number; rows: number }>>;
+  tails: TrackerCell[][];
+}
+
 /**
  * Extended pattern layout for variable-length formats.
  * Uses `variableEncoder` for full-pattern re-serialization instead of
@@ -374,6 +381,13 @@ export interface UADEVariablePatternLayout {
   trackTable?: { pointersAt: number; base: number };
   /** Dave Lowe: per file pattern, the file offsets of the u32 big-endian pointers (value = address - `base`) that reach it, so a grown section can move to the file end. */
   sectionRefs?: { base: number; at: number[][] };
+  /**
+   * Dave Lowe: the grid is one shared tick timeline (daveLoweTimeline.ts) cut into `sliceRows`-row patterns, not one pattern
+   * per position, so trackMap does not name a cell's section. `plays[ch]`: each section play of the channel (file pattern,
+   * first global row, rows); `tails[fp]`: the section's zero-time tail rows the grid does not draw. An edited cell re-encodes
+   * the section play that covers it (layoutPatch.ts).
+   */
+  sectionTimeline?: DaveLoweSectionTimeline;
   /**
    * Steve Turner: per grid (pattern, channel) the block it plays: its file offset, the OFFTBL word that reaches it (value =
    * block offset - `base`, signed 16-bit), and the duration and player instrument in force at its start, and the note each $B0-$CF trigger shows (row, note), so a block that

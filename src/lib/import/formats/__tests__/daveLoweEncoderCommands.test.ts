@@ -17,6 +17,20 @@ import { baselineOf, setGridBaseline } from '@/lib/song/gridBaseline';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { DL_COMMAND_EFFECT, DL_FX_VIBRATO } from '../daveLoweEffectGlyphs';
+import { dlPlayRows } from '../daveLoweTimeline';
+
+/** Each section once (its first play on the shared timeline): file pattern, channel, play index, its rows incl. the tail. */
+function sections(song: TrackerSong): Array<{ fp: number; ch: number; play: number; rows: TrackerCell[] }> {
+  const tl = (song as unknown as { uadeVariableLayout: UADEVariablePatternLayout }).uadeVariableLayout.sectionTimeline!;
+  const seen = new Set<number>();
+  const out: Array<{ fp: number; ch: number; play: number; rows: TrackerCell[] }> = [];
+  tl.plays.forEach((plays, ch) => plays.forEach((pl, play) => {
+    if (seen.has(pl.fp)) return;
+    seen.add(pl.fp);
+    out.push({ fp: pl.fp, ch, play, rows: dlPlayRows(tl, song.patterns, ch, play) });
+  }));
+  return out;
+}
 
 afterAll(() => setGridBaseline(null));
 
@@ -50,25 +64,18 @@ async function check(song: TrackerSong, ab: ArrayBuffer) {
       if (parseInt(w.slice(0, 4), 16) > 100 || w.startsWith('0020')) step = gcd(step, parseInt(w.slice(-4), 16));
     }
   }
-  for (let pi = 0; pi < song.patterns.length; pi++) {
-    for (let ch = 0; ch < 4; ch++) {
-      const fp = layout.trackMap[pi][ch];
-      if (fp == null || fp < 0) continue;
-      const want = orig.subarray(layout.filePatternAddrs[fp], layout.filePatternAddrs[fp] + layout.filePatternSizes[fp]);
-      const words = commandWords(want);
-      // the section's own channel length: trailing grid padding is not part of the section
-      const ticks = words.reduce((t, w) => t + (parseInt(w.slice(0, 4), 16) > 100 || w.startsWith('0020') ? parseInt(w.slice(-4), 16) : 0), 0);
-      // plus the padding row that holds commands after the last note (dlEnd set), which takes no ticks
-      const all = song.patterns[pi].channels[ch].rows;
-      const rows = all.slice(0, ticks / step + (all[ticks / step]?.dlPadding && all[ticks / step].dlEnd !== undefined ? 1 : 0));
-      const got = rows.length ? layout.encoder.encodePattern(rows, ch) : want;
-      commandsSeen += words.filter((w) => w.startsWith('0004') || w.startsWith('000c')).length;
-      if (got.length > want.length) mismatched.push(`${pi}:${ch} longer ${got.length} vs ${want.length}`);
-      else if (commandWords(got).join() !== words.slice(0, commandWords(got).length).join()) {
-        const g = commandWords(got);
-        const k = Math.max(0, g.findIndex((w, j) => w !== words[j]) - 2);
-        mismatched.push(`${pi}:${ch} differs at ${k + 2}: ${g.slice(k, k + 6).join(' ')} | ${words.slice(k, k + 6).join(' ')}`);
-      }
+  expect(step).toBeGreaterThan(0);
+  // every section's rows on the shared timeline (its zero-time tail included) re-encode to its own commands
+  for (const { fp, ch, rows } of sections(song)) {
+    const want = orig.subarray(layout.filePatternAddrs[fp], layout.filePatternAddrs[fp] + layout.filePatternSizes[fp]);
+    const words = commandWords(want);
+    const got = rows.length ? layout.encoder.encodePattern(rows, ch) : want;
+    commandsSeen += words.filter((w) => w.startsWith('0004') || w.startsWith('000c')).length;
+    if (got.length > want.length) mismatched.push(`${fp}:${ch} longer ${got.length} vs ${want.length}`);
+    else if (commandWords(got).join() !== words.slice(0, commandWords(got).length).join()) {
+      const g = commandWords(got);
+      const k = Math.max(0, g.findIndex((w, j) => w !== words[j]) - 2);
+      mismatched.push(`${fp}:${ch} differs at ${k + 2}: ${g.slice(k, k + 6).join(' ')} | ${words.slice(k, k + 6).join(' ')}`);
     }
   }
   return { layout, orig, commandsSeen, mismatched };
@@ -83,20 +90,20 @@ describe('Dave Lowe grid re-encode keeps instrument and envelope commands', () =
     expect(mismatched).toEqual([]);
 
     // the long section: unedited grid re-encode has the original length, commands included
-    const pi = song.patterns.findIndex((p) => p.length > 256);
-    let ch = -1, row = -1;
-    for (let c = 0; c < 4 && ch < 0; c++) {
-      for (let r = song.patterns[pi].length - 1; r >= 256; r--) if (song.patterns[pi].channels[c].rows[r].note > 0) { ch = c; row = r; break; }
-    }
-    const fp = layout.trackMap[pi][ch];
+    const long = sections(song).find((x) => x.rows.length > 256)!;
+    const { fp, ch, play } = long;
+    const row = long.rows.map((c) => c.note > 0).lastIndexOf(true);
+    expect(row, 'a note past row 256 of the long section').toBeGreaterThanOrEqual(256);
     const addr = layout.filePatternAddrs[fp];
     const size = layout.filePatternSizes[fp];
     const want = orig.slice(addr, addr + size);
-    const rows = song.patterns[pi].channels[ch].rows;
-    expect(layout.encoder.encodePattern(rows, ch).length, 'byte length of the re-encoded long section').toBe(size);
+    expect(layout.encoder.encodePattern(long.rows, ch).length, 'byte length of the re-encoded long section').toBe(size);
 
     setGridBaseline(baselineOf(song.patterns));
-    const cell = rows[row] as unknown as Record<string, number>;
+    // the grid cell of that row: the timeline is cut into sliceRows-row patterns
+    const tl = layout.sectionTimeline!;
+    const g = tl.plays[ch][play].start + row;
+    const cell = song.patterns[Math.floor(g / tl.sliceRows)].channels[ch].rows[g % tl.sliceRows] as unknown as Record<string, number>;
     const was = cell.note;
     cell.note = was + 1;
     const out = patchModuleByVariableLayout(ab, layout, song.patterns);
@@ -129,18 +136,15 @@ function untouchedMismatches(song: TrackerSong, ab: ArrayBuffer): string[] {
   const orig = new Uint8Array(ab);
   const seen = new Set<number>();
   const bad: string[] = [];
-  for (let pi = 0; pi < song.patterns.length; pi++) {
-    for (let ch = 0; ch < 4; ch++) {
-      const fp = layout.trackMap[pi][ch];
-      if (fp == null || fp < 0 || seen.has(fp)) continue;
-      seen.add(fp);
-      const want = orig.subarray(layout.filePatternAddrs[fp], layout.filePatternAddrs[fp] + layout.filePatternSizes[fp]);
-      const got = layout.encoder.encodePattern(song.patterns[pi].channels[ch].rows, ch);
-      if (got.length !== want.length || got.some((x, i) => x !== want[i])) {
-        const g = commandWords(got), w = commandWords(want);
-        const k = Math.max(0, g.findIndex((x, j) => x !== w[j]) - 2);
-        bad.push(`${pi}:${ch} at ${k + 2}: ${g.slice(k, k + 5).join(' ')} | ${w.slice(k, k + 5).join(' ')}`);
-      }
+  for (const { fp, ch, rows } of sections(song)) {
+    if (seen.has(fp)) continue;
+    seen.add(fp);
+    const want = orig.subarray(layout.filePatternAddrs[fp], layout.filePatternAddrs[fp] + layout.filePatternSizes[fp]);
+    const got = layout.encoder.encodePattern(rows, ch);
+    if (got.length !== want.length || got.some((x, i) => x !== want[i])) {
+      const g = commandWords(got), w = commandWords(want);
+      const k = Math.max(0, g.findIndex((x, j) => x !== w[j]) - 2);
+      bad.push(`${fp}:${ch} at ${k + 2}: ${g.slice(k, k + 5).join(' ')} | ${w.slice(k, k + 5).join(' ')}`);
     }
   }
   return bad;
@@ -178,14 +182,15 @@ describe('Dave Lowe grid re-encode of a short channel and of a repeated instrume
     const sphere = read('public/data/songs/dave-lowe/incredibleshrinkingsphere.dl');
     const bison = parseDaveLoweNewFile(mb.slice(0), 'm-bison.dln');
     const sph = await parseDaveLoweFile(sphere.slice(0), 'incredibleshrinkingsphere.dl');
-    expect(sph.patterns.some((p) => p.channels.some((c) => c.rows.some((r) => r.dlPadding)))).toBe(true);
+    // the zero-time tail rows (commands after a section's last note) live in the timeline, not the drawn grid
+    expect(sph.uadeVariableLayout!.sectionTimeline!.tails.some((t) => t.some((r) => r.dlPadding))).toBe(true);
     // Words 20 (vibrato, 3 longs), 28 (vibrato off) and 48 (LED filter off) do not end a section (Dave Lowe New_v2.asm
     // lbC00A49E / lbC00A4BC / lbC00A406): rows carry them in dlCmds and the sections run on to their SEQ_ADVANCE.
     expect(untouchedMismatches(bison, mb)).toEqual([]);
     expect(untouchedMismatches(sph, sphere)).toEqual([]);
     const ends = new Set<number>();
     const raw = new Set<number>();
-    for (const song of [bison, sph]) for (const p of song.patterns) for (const c of p.channels) for (const r of c.rows) {
+    for (const song of [bison, sph]) for (const { rows } of sections(song)) for (const r of rows) {
       if (r.dlEnd !== undefined) ends.add(r.dlEnd);
       if (r.dlCmds) raw.add((r.dlCmds[0] << 8) | r.dlCmds[1]);
     }
@@ -234,12 +239,10 @@ describe('Dave Lowe portamento, vibrato, filter and jump commands', () => {
     if (!layout) return; // no editable layout for this song
     const orig = new Uint8Array(ab);
     const bad: string[] = [];
-    for (let pi = 0; pi < song.patterns.length; pi++) for (let ch = 0; ch < 4; ch++) {
-      const fp = layout.trackMap[pi][ch];
-      if (fp == null || fp < 0) continue;
+    for (const { fp, ch, rows } of sections(song)) {
       const want = commandWords(orig.subarray(layout.filePatternAddrs[fp], layout.filePatternAddrs[fp] + layout.filePatternSizes[fp])).filter((w) => RAW.test(w));
-      const got = commandWords(layout.encoder.encodePattern(song.patterns[pi].channels[ch].rows, ch)).filter((w) => RAW.test(w));
-      if (got.join() !== want.join()) bad.push(`${pi}:${ch} ${got.join(' ')} | ${want.join(' ')}`);
+      const got = commandWords(layout.encoder.encodePattern(rows, ch)).filter((w) => RAW.test(w));
+      if (got.join() !== want.join()) bad.push(`${fp}:${ch} ${got.join(' ')} | ${want.join(' ')}`);
     }
     expect(bad).toEqual([]);
   });

@@ -31,12 +31,13 @@
  */
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
-import type { Pattern, ChannelData, TrackerCell } from '@/types';
+import type { Pattern, TrackerCell } from '@/types';
 import type { InstrumentConfig } from '@/types/instrument';
 import type { UADEVariablePatternLayout, VariableLengthEncoder } from '@/engine/uade/UADEPatternEncoder';
 import { makeRowClock, gcd, type RowClock } from './stepRowClock';
 import { DL_FX_VOL_ENV, DL_COMMAND_EFFECT } from './daveLoweEffectGlyphs';
 import { createSamplerInstrument, periodToNoteIndex, amigaNoteToXM } from './AmigaUtils';
+import { buildDaveLoweTimeline, dlSectionStops } from './daveLoweTimeline';
 
 /** The second-column effTyps that stand for a row's raw commands (dlCmds). */
 const DL_COMMAND_EFFECT_TYPES = new Set(Object.values(DL_COMMAND_EFFECT));
@@ -739,83 +740,22 @@ export async function parseDaveLoweFile(
       sectionRows.set(sectionPtr, eventsToRows(events, sampleInfoPtr, envPtrs, clock).rows);
     }
 
-    // Build tracker patterns from positions
-    // For each position, find the max row count across channels, then create a pattern
-    for (let posIdx = 0; posIdx < numPositions; posIdx++) {
-      let maxRows = 1;
-      for (let ch = 0; ch < 4; ch++) {
-        const sectionPtr = posIdx < channelPositionLists[ch].length
-          ? channelPositionLists[ch][posIdx] : 0;
-        if (sectionPtr > 0) {
-          const rows = sectionRows.get(sectionPtr) ?? [];
-          maxRows = Math.max(maxRows, rows.length);
-        }
-      }
-      if (maxRows === 0) maxRows = 1;
-
-      const channels: ChannelData[] = [];
-      for (let ch = 0; ch < 4; ch++) {
-        const sectionPtr = posIdx < channelPositionLists[ch].length
-          ? channelPositionLists[ch][posIdx] : 0;
-        const sRows = sectionPtr > 0 ? (sectionRows.get(sectionPtr) ?? []) : [];
-
-        const trackerRows: TrackerCell[] = [];
-        for (let r = 0; r < maxRows; r++) {
-          if (r < sRows.length) {
-            trackerRows.push({
-              note: sRows[r].note,
-              instrument: sRows[r].instrument,
-              volume: sRows[r].volume,
-              effTyp: sRows[r].effTyp,
-              eff: sRows[r].eff,
-              ...(sRows[r].period ? { period: sRows[r].period } : {}),
-            ...(sRows[r].dlInstrRepeat ? { dlInstrRepeat: true } : {}),
-              ...(sRows[r].dlInstrPtr !== undefined ? { dlInstrPtr: sRows[r].dlInstrPtr } : {}),
-              ...(sRows[r].dlEnd !== undefined ? { dlEnd: sRows[r].dlEnd } : {}),
-              ...(sRows[r].dlEndArg !== undefined ? { dlEndArg: sRows[r].dlEndArg } : {}),
-              ...(sRows[r].dlCmds ? { dlCmds: sRows[r].dlCmds } : {}),
-              ...(sRows[r].dlCmdsLead ? { dlCmdsLead: sRows[r].dlCmdsLead } : {}),
-              ...(sRows[r].dlRawDuration !== undefined ? { dlRawDuration: sRows[r].dlRawDuration } : {}),
-              ...(sRows[r].dlPadding ? { dlPadding: true } : {}),
-              effTyp2: sRows[r].effTyp2 ?? 0,
-              eff2: sRows[r].eff2 ?? 0,
-            });
-          } else {
-            trackerRows.push({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0, dlPadding: true });
-          }
-        }
-
-        channels.push({
-          id: `channel-${ch}`,
-          name: `Channel ${ch + 1}`,
-          muted: false,
-          solo: false,
-          collapsed: false,
-          volume: 100,
-          pan: (ch === 0 || ch === 3) ? -50 : 50,
-          instrumentId: null,
-          color: null,
-          rows: trackerRows,
-        });
-      }
-
-      patterns.push({
-        id: `pattern-${posIdx}`,
-        name: `Pattern ${posIdx}`,
-        length: maxRows,
-        channels,
-        importMetadata: {
-          sourceFormat: 'MOD' as const,
-          sourceFile: filename,
-          importedAt: new Date().toISOString(),
-          originalChannelCount: 4,
-          originalPatternCount: numPositions,
-          originalInstrumentCount: numSamples,
-        },
-      });
-
-      songPositions.push(posIdx);
-    }
+    // One shared tick timeline: each channel walks its own list, so a grid row is the same tick on every channel and
+    // a pattern is a 64-row slice of it (daveLoweTimeline.ts), never position-list entry i.
+    const timelineOut = buildDaveLoweTimeline(
+      channelPositionLists.map((l) => l.filter((ptr) => ptr !== 0).map((ptr) => uniqueSections.get(ptr)!)),
+      allSectionPtrs.map((ptr) => sectionRows.get(ptr) ?? []),
+      allSectionPtrs.map((ptr) => dlSectionStops(sectionEvents.get(ptr) ?? [])),
+      {
+        sourceFormat: 'MOD' as const, sourceFile: filename,
+        importedAt: new Date().toISOString(), originalChannelCount: 4,
+        originalPatternCount: 0, originalInstrumentCount: numSamples,
+      },
+    );
+    patterns.push(...timelineOut.patterns);
+    songPositions.push(...patterns.map((_, i) => i));
+    trackMap.length = 0;
+    trackMap.push(...timelineOut.trackMap);
 
     // ── Build UADEVariablePatternLayout ─────────────────────────────────────
     const filePatternAddrs: number[] = [];
@@ -859,6 +799,7 @@ export async function parseDaveLoweFile(
       filePatternSizes,
       trackMap,
       blockRows,
+      sectionTimeline: timelineOut.timeline,
       // every position-list longword that points at a section, so a grown section can be moved to the file end and repointed
       sectionRefs: {
         base: CODE_BASE,
