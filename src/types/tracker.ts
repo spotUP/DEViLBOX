@@ -155,6 +155,8 @@ export interface TrackerCell {
   dlInstrPtr?: number;
   /** Dave Lowe / Dave Lowe New only: set on the last row of a section that ends on a terminator word other than SEQ_ADVANCE (0x0014, 0x001c or 0x0030); the re-encode writes that word back. */
   dlEnd?: number;
+  /** Dave Lowe / Dave Lowe New only: the raw duration word (bit 15 set, the replayer's song-end marker) of the note or rest this row starts; the row is one grid row long and the re-encode writes the word back. */
+  dlRawDuration?: number;
 
   // ── Renoise-style multi-note columns (any number per cell) ──
   // Column 1 uses the primary note/instrument/volume fields above. Every further column

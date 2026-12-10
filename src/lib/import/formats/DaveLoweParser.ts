@@ -50,6 +50,8 @@ const CMD_SET_INSTRUMENT = 4;
 const CMD_SEQ_ADVANCE = 8;
 const CMD_SET_VOL_ENV = 12;
 const CMD_REST = 32;
+/** A note or rest duration word at or above this (bit 15 set) marks the song end in the replayer. */
+export const DL_SONG_END_DURATION = 0x8000;
 const NOTE_OFF = 97;             // XM note off: a rest that follows a note
 const CMD_NOTE_THRESHOLD = 100;  // words > 100 are note periods
 /** Other words that end a section like SEQ_ADVANCE does (the parser stops on them; the encoder writes the section's own word back). */
@@ -190,7 +192,7 @@ function parseCommandStream(buf: Uint8Array, fileOff: number): { events: DLEvent
  */
 export function daveLoweStep(durations: Iterable<number>): number {
   let g = 0;
-  for (const d of durations) if (d > 0) g = g ? gcd(g, d) : d;
+  for (const d of durations) if (d > 0 && d < DL_SONG_END_DURATION) g = g ? gcd(g, d) : d;
   return Math.max(1, g);
 }
 
@@ -221,6 +223,8 @@ interface RowData {
   dlEnd?: number;
   /** The row is past the stream's end (only the row that carries the terminator of an empty section). */
   dlPadding?: boolean;
+  /** The raw duration word of a note or rest whose bit 15 is set (the replayer's song-end marker); the row is one grid row long and the encoder writes the word back. */
+  dlRawDuration?: number;
 }
 
 /** A command-stream event with its pointers already resolved to ids (instrument id 0 = pointer not a known instrument). */
@@ -263,6 +267,14 @@ export function eventsToGridRows(events: DLGridEvent[], clock: RowClock): { rows
     return cell;
   };
 
+  // a duration word with bit 15 set is the song-end marker (PatchC: `bpl OKi; bsr SongEndTest`), not 32768+ ticks:
+  // the event takes one grid row and its cell keeps the raw word for the encoder
+  const gridDuration = (cell: RowData, duration: number): number => {
+    if (duration < DL_SONG_END_DURATION) return duration;
+    cell.dlRawDuration = duration;
+    return clock.speedAtTick(totalTicks);
+  };
+
   for (const ev of events) {
     switch (ev.type) {
       case 'setInstrument':
@@ -271,17 +283,24 @@ export function eventsToGridRows(events: DLGridEvent[], clock: RowClock): { rows
       case 'setVolEnv':
         if (ev.envId > 0) envPending = ev.envId;
         break;
-      case 'note':
+      case 'note': {
         afterNote = true;
-        cells.push({ tick: totalTicks, cell: cellAt(amigaNoteToXM(periodToNoteIndex(ev.period)), ev.period) });
-        totalTicks += ev.duration;
+        const cell = cellAt(amigaNoteToXM(periodToNoteIndex(ev.period)), ev.period);
+        cells.push({ tick: totalTicks, cell });
+        totalTicks += gridDuration(cell, ev.duration);
         break;
-      case 'rest':
+      }
+      case 'rest': {
         // a rest after a note is a note off, so the encoder does not fold it into the note's duration
-        if (instrPending || envPending > 0 || afterNote) cells.push({ tick: totalTicks, cell: cellAt(afterNote ? NOTE_OFF : 0) });
+        const songEnd = ev.duration >= DL_SONG_END_DURATION;
+        if (instrPending || envPending > 0 || afterNote || songEnd) {
+          const cell = cellAt(afterNote ? NOTE_OFF : 0);
+          cells.push({ tick: totalTicks, cell });
+          totalTicks += gridDuration(cell, ev.duration);
+        } else totalTicks += ev.duration;
         afterNote = false;
-        totalTicks += ev.duration;
         break;
+      }
       case 'seqAdvance':
         endWord = ev.word;
         break;
@@ -371,7 +390,7 @@ function encodeRowsToStream(rows: TrackerCell[], _channel: number, step = 1, tab
   const out: number[] = [];
   let running = 0;
   const envOf = (c: TrackerCell): number => (c.effTyp === DL_FX_VOL_ENV ? (c.eff ?? 0) : 0);
-  const hasCommand = (c: TrackerCell): boolean => (c.note ?? 0) > 0 || (c.instrument ?? 0) > 0 || envOf(c) > 0;
+  const hasCommand = (c: TrackerCell): boolean => (c.note ?? 0) > 0 || (c.instrument ?? 0) > 0 || envOf(c) > 0 || c.dlRawDuration !== undefined;
   const emitCommands = (c: TrackerCell): void => {
     if (!tables) return;
     const env = envOf(c);
@@ -410,7 +429,7 @@ function encodeRowsToStream(rows: TrackerCell[], _channel: number, step = 1, tab
         emitCommands(cell);
         // Write period word + duration word
         out.push((period >> 8) & 0xFF, period & 0xFF);
-        const ticks = duration * step;
+        const ticks = cell.dlRawDuration ?? duration * step;
         out.push((ticks >> 8) & 0xFF, ticks & 0xFF);
       }
       i += duration;
@@ -422,7 +441,7 @@ function encodeRowsToStream(rows: TrackerCell[], _channel: number, step = 1, tab
       }
       emitCommands(cell);
       out.push(0x00, CMD_REST);  // word = 32
-      const ticks = duration * step;
+      const ticks = cell.dlRawDuration ?? duration * step;
       out.push((ticks >> 8) & 0xFF, ticks & 0xFF);
       i += duration;
     }
@@ -671,6 +690,7 @@ export async function parseDaveLoweFile(
             ...(sRows[r].dlInstrRepeat ? { dlInstrRepeat: true } : {}),
               ...(sRows[r].dlInstrPtr !== undefined ? { dlInstrPtr: sRows[r].dlInstrPtr } : {}),
               ...(sRows[r].dlEnd !== undefined ? { dlEnd: sRows[r].dlEnd } : {}),
+              ...(sRows[r].dlRawDuration !== undefined ? { dlRawDuration: sRows[r].dlRawDuration } : {}),
               ...(sRows[r].dlPadding ? { dlPadding: true } : {}),
               effTyp2: 0,
               eff2: 0,

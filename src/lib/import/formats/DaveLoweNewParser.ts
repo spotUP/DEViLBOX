@@ -155,6 +155,7 @@ interface RowData {
   period?: number;
   dlInstrRepeat?: boolean;
   dlEnd?: number;
+  dlRawDuration?: number;
   dlPadding?: boolean;
 }
 
@@ -356,6 +357,7 @@ export function parseDaveLoweNewFile(buffer: ArrayBuffer, filename: string): Tra
             ...(sRows[r].period ? { period: sRows[r].period } : {}),
             ...(sRows[r].dlInstrRepeat ? { dlInstrRepeat: true } : {}),
             ...(sRows[r].dlEnd !== undefined ? { dlEnd: sRows[r].dlEnd } : {}),
+            ...(sRows[r].dlRawDuration !== undefined ? { dlRawDuration: sRows[r].dlRawDuration } : {}),
             ...(sRows[r].dlPadding ? { dlPadding: true } : {}),
             effTyp2: 0, eff2: 0,
           });

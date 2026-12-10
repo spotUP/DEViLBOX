@@ -8,6 +8,9 @@
  */
 export const DL_FX_VOL_ENV = 0x400;
 
+/** Grid glyph per Dave Lowe effTyp, read by both pattern renderers (they show '?' for an effTyp with no glyph). */
+export const DL_EFFECT_GLYPH: Record<number, string> = { [DL_FX_VOL_ENV]: 'E' };
+
 /** The envelope command as a 3-char grid token, or null for any other effect. */
 export function daveLoweEffectToString(effTyp: number, eff: number): string | null {
   if (effTyp !== DL_FX_VOL_ENV) return null;
