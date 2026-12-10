@@ -6,8 +6,11 @@
  * parameter range (the same ranges its editor knobs use), linear or log.
  * `wet` is the effect's mix (EffectConfig.wet, 0-100), not a DSP parameter.
  *
- * Native filters and EQ only for now (plan master-fx-automation-lanes.md,
- * Phase 1). WAM plugins come in Phase 3.
+ * Native filters and every native EQ the master chain offers (plan
+ * master-fx-automation-lanes.md). Keys are the ones the effect's editor sends
+ * through applyEffectParametersDiff, so the lane drives the node the same way.
+ * Not here: Fil4EQ (its node takes setters, no parameter diff) and
+ * WAMGraphicEQ (its parameter ids exist only once the plugin has loaded).
  */
 
 export interface MasterFxParamDef {
@@ -29,7 +32,93 @@ function eqBand(n: number): MasterFxParamDef[] {
   ];
 }
 
+const lin = (key: string, label: string, min: number, max: number, unit: string): MasterFxParamDef =>
+  ({ key, label, min, max, scale: 'linear', unit });
+const log = (key: string, label: string, min: number, max: number, unit: string): MasterFxParamDef =>
+  ({ key, label, min, max, scale: 'log', unit });
+
+function hzLabel(hz: number): string {
+  return hz >= 1000 ? `${+(hz / 1000).toFixed(2)} kHz` : `${hz} Hz`;
+}
+
+/** Peak band with explicit keys, e.g. peak2Freq / peak2Gain / peak2Q. */
+function peakBand(n: number, gain: number): MasterFxParamDef[] {
+  return [
+    log(`peak${n}Freq`, `Peak ${n} Frequency`, 20, 20000, 'Hz'),
+    lin(`peak${n}Gain`, `Peak ${n} Gain`, -gain, gain, 'dB'),
+    log(`peak${n}Q`, `Peak ${n} Q`, 0.1, 10, ''),
+  ];
+}
+
+/** Center frequencies of the 12-Band EQ (EQ12BandEffect defaults). */
+const EQ12_FREQS = [30, 80, 160, 400, 800, 1500, 3000, 5000, 8000, 12000, 14000, 18000];
+/** ISO centers of the 31-Band Graphic EQ (GEQ31_ISO_FREQS). */
+const GEQ31_FREQS = [20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800,
+  1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000];
+
 const DEFS: Record<string, MasterFxParamDef[]> = {
+  EQ3: [
+    lin('low', 'Low Gain', -20, 20, 'dB'),
+    lin('mid', 'Mid Gain', -20, 20, 'dB'),
+    lin('high', 'High Gain', -20, 20, 'dB'),
+    log('lowFrequency', 'Low Crossover', 20, 1000, 'Hz'),
+    log('highFrequency', 'High Crossover', 1000, 10000, 'Hz'),
+    MIX,
+  ],
+  EQ5Band: [
+    log('lowShelfFreq', 'Low Shelf Frequency', 20, 500, 'Hz'),
+    lin('lowShelfGain', 'Low Shelf Gain', -18, 18, 'dB'),
+    ...peakBand(1, 18), ...peakBand(2, 18), ...peakBand(3, 18),
+    log('highShelfFreq', 'High Shelf Frequency', 1000, 18000, 'Hz'),
+    lin('highShelfGain', 'High Shelf Gain', -18, 18, 'dB'),
+    MIX,
+  ],
+  EQ8Band: [
+    log('hpFreq', 'High Pass Frequency', 20, 2000, 'Hz'),
+    log('lowShelfFreq', 'Low Shelf Frequency', 20, 1000, 'Hz'),
+    lin('lowShelfGain', 'Low Shelf Gain', -36, 36, 'dB'),
+    ...peakBand(1, 36), ...peakBand(2, 36), ...peakBand(3, 36), ...peakBand(4, 36),
+    log('highShelfFreq', 'High Shelf Frequency', 1000, 20000, 'Hz'),
+    lin('highShelfGain', 'High Shelf Gain', -36, 36, 'dB'),
+    log('lpFreq', 'Low Pass Frequency', 1000, 20000, 'Hz'),
+    MIX,
+  ],
+  EQ12Band: [
+    ...EQ12_FREQS.flatMap((hz, i) => [
+      lin(`gain_${i}`, `${hzLabel(hz)} Gain`, -36, 36, 'dB'),
+      log(`q_${i}`, `${hzLabel(hz)} Q`, 0.1, 10, ''),
+    ]),
+    MIX,
+  ],
+  GEQ31: [...GEQ31_FREQS.map((hz, i) => lin(`band_${i}`, `${hzLabel(hz)} Gain`, -12, 12, 'dB')), MIX],
+  ZamEQ2: [
+    log('lowFreq', 'Low Frequency', 20, 2000, 'Hz'),
+    lin('lowGain', 'Low Gain', -18, 18, 'dB'),
+    log('lowBw', 'Low Bandwidth', 0.1, 6, 'octaves'),
+    log('highFreq', 'High Frequency', 500, 16000, 'Hz'),
+    lin('highGain', 'High Gain', -18, 18, 'dB'),
+    log('highBw', 'High Bandwidth', 0.1, 6, 'octaves'),
+    MIX,
+  ],
+  DynamicEQ: [
+    log('detectFreq', 'Detect Frequency', 20, 20000, 'Hz'),
+    log('detectQ', 'Detect Q', 0.1, 10, ''),
+    log('processFreq', 'Process Frequency', 20, 20000, 'Hz'),
+    log('processQ', 'Process Q', 0.1, 10, ''),
+    lin('threshold', 'Threshold', -60, 0, 'dB'),
+    lin('maxGain', 'Maximum Gain', -18, 18, 'dB'),
+    log('attack', 'Attack', 0.1, 200, 'ms'),
+    log('release', 'Release', 5, 2000, 'ms'),
+    MIX,
+  ],
+  Kuiza: [
+    lin('low', 'Low Gain', -18, 18, 'dB'),
+    lin('lowMid', 'Low Mid Gain', -18, 18, 'dB'),
+    lin('highMid', 'High Mid Gain', -18, 18, 'dB'),
+    lin('high', 'High Gain', -18, 18, 'dB'),
+    lin('gain', 'Output Gain', -12, 12, 'dB'),
+    MIX,
+  ],
   Filter: [
     { key: 'frequency', label: 'Frequency', min: 20, max: 20000, scale: 'log', unit: 'Hz' },
     { key: 'Q', label: 'Resonance', min: 0.1, max: 30, scale: 'log', unit: '' },
@@ -51,6 +140,9 @@ const DEFS: Record<string, MasterFxParamDef[]> = {
   ],
 };
 
+/** Every master effect type the Global lane can drive. */
+export const MASTER_FX_AUTOMATABLE_TYPES: readonly string[] = Object.keys(DEFS);
+
 /** Parameters of one effect type the lane can drive; empty when none. */
 export function getMasterFxParamDefs(effectType: string): MasterFxParamDef[] {
   return DEFS[effectType] ?? [];
@@ -66,9 +158,23 @@ export function masterFxParamId(effectId: string, key: string): string {
  * `masterFx.slotN.*`) which keep their own routing.
  */
 export function parseMasterFxParam(param: string): { effectId: string; key: string } | null {
-  const m = /^masterFx\.(.+)\.([A-Za-z0-9]+)$/.exec(param);
+  const m = /^masterFx\.(.+)\.([A-Za-z0-9_]+)$/.exec(param);
   if (!m || /^slot\d+$/.test(m[1])) return null;
   return { effectId: m[1], key: m[2] };
+}
+
+/**
+ * Picker address of a parameter whose effect is not in the chain yet:
+ * `masterFxAdd.<effectType>.<key>`. Picking it adds the effect first, then the
+ * curve gets the real `masterFx.<effectId>.<key>` address. Never stored.
+ */
+export function pendingMasterFxParamId(effectType: string, key: string): string {
+  return `masterFxAdd.${effectType}.${key}`;
+}
+
+export function parsePendingMasterFxParam(param: string): { effectType: string; key: string } | null {
+  const m = /^masterFxAdd\.([A-Za-z0-9]+)\.([A-Za-z0-9_]+)$/.exec(param);
+  return m ? { effectType: m[1], key: m[2] } : null;
 }
 
 export function findMasterFxParamDef(effectType: string, key: string): MasterFxParamDef | undefined {

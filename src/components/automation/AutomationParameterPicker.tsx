@@ -6,7 +6,7 @@
 import React, { useState, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useAutomationStore } from '@stores';
-import { useChannelAutomationParams, groupParamsBySection } from '@hooks/useChannelAutomationParams';
+import { useChannelAutomationParams, groupParamsBySection, resolveMasterFxPick } from '@hooks/useChannelAutomationParams';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { useClickOutside } from '@hooks/useClickOutside';
 
@@ -134,16 +134,19 @@ export const AutomationParameterPicker: React.FC<AutomationParameterPickerProps>
                         // points stay (remove those from the lane's right-click menu).
                         if (curve && curve.points.length <= 1) removeCurve(curve.id);
                       } else {
-                        addActiveParameter(channelIndex, param.key);
+                        // A master effect not in the chain yet is added here; the curve binds to its id.
+                        const key = resolveMasterFxPick(param.key);
+                        if (!key) return;
+                        addActiveParameter(channelIndex, key);
                         setShowLane(channelIndex, true);
                         // Seed a curve point so the lane is immediately visible.
                         // Without this, the lane renderer filters out empty curves.
                         if (patternId) {
                           const curves = getCurvesForPattern(patternId, channelIndex);
-                          const existing = curves.find((c) => c.parameter === param.key);
+                          const existing = curves.find((c) => c.parameter === key);
                           let curveId = existing?.id;
                           if (!curveId) {
-                            curveId = addCurve(patternId, channelIndex, param.key);
+                            curveId = addCurve(patternId, channelIndex, key);
                           }
                           if (curveId && (!existing || existing.points.length === 0)) {
                             addPoint(curveId, 0, 1);

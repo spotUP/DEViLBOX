@@ -9,8 +9,13 @@ import { useShallow } from 'zustand/react/shallow';
 import { useTrackerStore, useInstrumentStore } from '@stores';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { useAudioStore } from '@/stores/useAudioStore';
-import { EffectRegistry } from '@engine/registry/EffectRegistry';
-import { getMasterFxParamDefs, masterFxParamId, missingMasterFxParams, parseMasterFxParam } from '@/engine/automation/MasterFxAutomationParams';
+import {
+  getMasterFxParamDefs, masterFxParamId, missingMasterFxParams, parseMasterFxParam,
+  MASTER_FX_AUTOMATABLE_TYPES, pendingMasterFxParamId, parsePendingMasterFxParam,
+} from '@/engine/automation/MasterFxAutomationParams';
+import { AVAILABLE_EFFECTS } from '@constants/unifiedEffects';
+import { buildEffectConfigFromAvailable } from '@/lib/effects/buildEffectConfigFromAvailable';
+import { fxChainActions, MASTER_FX_TARGET } from '@/components/effects/fxChainTarget';
 import { useAutomationStore } from '@/stores/useAutomationStore';
 import type { EffectConfig } from '@typedefs/instrument';
 import { getNKSParametersForSynth, MIXER_NKS_PARAMETERS, GLOBAL_NKS_PARAMETERS, DUB_NKS_PARAMETERS, DUB_CHANNEL_SEND_PARAM } from '@/midi/performance/synthParameterMaps';
@@ -228,34 +233,62 @@ function missingMasterFxGroup(missing: string[]): ParameterGroup {
   };
 }
 
+/** The effect's name as the Master Effects modal shows it. */
+function masterFxLabel(type: string): string {
+  return AVAILABLE_EFFECTS.find((e) => e.type === type)?.label ?? type;
+}
+
 /**
- * One picker group per master effect the Global lane can drive, in chain
- * order, labelled by the effect's name (numbered when a type repeats).
+ * One picker group per master effect the Global lane can drive: first the
+ * chain's effects in chain order (numbered when a type repeats), then every
+ * other automatable type, whose entries add that effect when picked
+ * (resolveMasterFxPick). Labels are the Master Effects modal names.
  */
 export function masterFxAutomationGroups(effects: EffectConfig[]): ParameterGroup[] {
   const color = getSectionColor(NKSSection.EFFECTS);
+  const group = (label: string, type: string, keyOf: (key: string) => string): ParameterGroup => ({
+    label,
+    section: NKSSection.EFFECTS,
+    params: getMasterFxParamDefs(type).map((d) => ({
+      key: keyOf(d.key),
+      name: `${label}: ${d.label}`,
+      shortLabel: makeShortLabel(d.label),
+      section: NKSSection.EFFECTS,
+      color,
+      min: d.min,
+      max: d.max,
+    })),
+  });
   const groups: ParameterGroup[] = [];
   effects.forEach((fx, i) => {
-    const defs = getMasterFxParamDefs(fx.type);
-    if (defs.length === 0) return;
-    const name = EffectRegistry.get(fx.type)?.name ?? fx.type;
+    if (getMasterFxParamDefs(fx.type).length === 0) return;
+    const name = masterFxLabel(fx.type);
     const repeats = effects.filter((e) => e.type === fx.type).length > 1;
-    const label = repeats ? `${name} (Slot ${i + 1})` : name;
-    groups.push({
-      label,
-      section: NKSSection.EFFECTS,
-      params: defs.map((d) => ({
-        key: masterFxParamId(fx.id, d.key),
-        name: `${label}: ${d.label}`,
-        shortLabel: makeShortLabel(d.label),
-        section: NKSSection.EFFECTS,
-        color,
-        min: d.min,
-        max: d.max,
-      })),
-    });
+    groups.push(group(repeats ? `${name} (Slot ${i + 1})` : name, fx.type, (k) => masterFxParamId(fx.id, k)));
   });
+  for (const type of MASTER_FX_AUTOMATABLE_TYPES) {
+    if (effects.some((e) => e.type === type)) continue;
+    groups.push(group(masterFxLabel(type), type, (k) => pendingMasterFxParamId(type, k)));
+  }
   return groups;
+}
+
+/**
+ * The parameter a picked Global lane entry stands for. An entry of an effect
+ * not in the chain adds that effect the way the Master Effects modal does and
+ * returns the address bound to the new effect's id; any other key is returned
+ * as it is. Null when the effect type cannot be added.
+ */
+export function resolveMasterFxPick(paramKey: string): string | null {
+  const pending = parsePendingMasterFxParam(paramKey);
+  if (!pending) return paramKey;
+  const available = AVAILABLE_EFFECTS.find((e) => e.type === pending.effectType);
+  if (!available) return null;
+  const chain = fxChainActions(MASTER_FX_TARGET);
+  chain.add(buildEffectConfigFromAvailable(available));
+  const added = chain.read();
+  const id = added[added.length - 1]?.id;
+  return id ? masterFxParamId(id, pending.key) : null;
 }
 
 /** React hook: subscribes to stores with targeted selectors, memoized */
