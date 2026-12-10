@@ -9,7 +9,13 @@ import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { useTrackerStore } from '@stores';
 import { useTransportStore } from '@stores/useTransportStore';
 import { ContextMenu, type MenuItemType } from '@components/common/ContextMenu';
-import { Copy, Trash2, Plus, ArrowUpDown } from 'lucide-react';
+import { Copy, Trash2, Plus, ArrowUpDown, Search, FileUp } from 'lucide-react';
+import { useUIStore, type DialogCommand } from '@stores/useUIStore';
+import { useCursorStore } from '@stores/useCursorStore';
+import { useSongCapabilities } from '@hooks/useSongCapabilities';
+import { hasVolumeColumn } from '@lib/formats/songCapabilities';
+import { downloadPattern } from '@lib/export/PatternExport';
+import { downloadTrack } from '@lib/export/TrackExport';
 
 export const PatternOrderSidebar: React.FC = () => {
   const patternOrder = useTrackerStore(s => s.patternOrder);
@@ -199,6 +205,17 @@ export const PatternOrderSidebar: React.FC = () => {
   const effectiveSelection = selection.size > 1 ? selection : (ctxMenu ? new Set([ctxMenu.posIdx]) : new Set<number>());
   const multiSelected = effectiveSelection.size > 1;
 
+  const caps = useSongCapabilities();
+
+  // Pattern-scope ops act on the current pattern: select the clicked position first.
+  const runOnPosition = (posIdx: number, run: () => void) => {
+    useTrackerStore.getState().setCurrentPosition(posIdx, true);
+    run();
+    setCtxMenu(null);
+  };
+  const openOnPosition = (posIdx: number, cmd: DialogCommand) => runOnPosition(posIdx, () => useUIStore.getState().openDialogCommand(cmd));
+  const currentPattern = () => { const s = useTrackerStore.getState(); return s.patterns[s.currentPatternIndex]; };
+
   // Build context menu items
   const ctxMenuItems: MenuItemType[] = ctxMenu ? [
     ...(multiSelected ? [
@@ -270,6 +287,23 @@ export const PatternOrderSidebar: React.FC = () => {
           },
         })),
       },
+      { type: 'divider' as const },
+      // Volume ops write the volume column; remap writes the instrument column.
+      ...(hasVolumeColumn(caps) ? [
+        { id: 'pattern-scale-volume', label: 'Scale Pattern Volume...', onClick: () => openOnPosition(ctxMenu.posIdx, 'scale-volume-pattern') },
+        { id: 'pattern-fade-volume', label: 'Fade Pattern Volume...', onClick: () => openOnPosition(ctxMenu.posIdx, 'fade-volume-pattern') },
+      ] : []),
+      ...(caps.has('pattern-grid') ? [
+        { id: 'pattern-remap-instrument', label: 'Remap Instrument in Pattern...', onClick: () => openOnPosition(ctxMenu.posIdx, 'remap-instrument-pattern') },
+        { id: 'song-remap-instrument', label: 'Remap Instrument in Song...', onClick: () => openOnPosition(ctxMenu.posIdx, 'remap-instrument-song') },
+      ] : []),
+      { id: 'find-replace', label: 'Find and Replace...', icon: <Search size={12} />, shortcut: 'Ctrl+F', onClick: () => openOnPosition(ctxMenu.posIdx, 'find-replace') },
+      { id: 'song-cleanup', label: 'Song Cleanup...', onClick: () => openOnPosition(ctxMenu.posIdx, 'song-cleanup') },
+      // FT2 pattern (.xp) and track (.xt) files: XM/MOD songs only.
+      ...(caps.formatId === 'xm' || caps.formatId === 'mod' ? [
+        { id: 'export-pattern-xp', label: 'Export Pattern (.xp)', icon: <FileUp size={12} />, onClick: () => runOnPosition(ctxMenu.posIdx, () => downloadPattern(currentPattern())) },
+        { id: 'export-track-xt', label: 'Export Cursor Channel (.xt)', icon: <FileUp size={12} />, onClick: () => runOnPosition(ctxMenu.posIdx, () => downloadTrack(useCursorStore.getState().cursor.channelIndex, currentPattern())) },
+      ] : []),
       { type: 'divider' as const },
       {
         id: 'delete',

@@ -53,6 +53,8 @@ import { useFormatStore } from '@stores/useFormatStore';
 import { useGTUltraStore } from '@stores/useGTUltraStore';
 import { getActiveDubBus } from '@engine/dub/DubBus';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
+import { hasVolumeColumn } from '@lib/formats/songCapabilities';
+import { useCursorStore } from '@stores/useCursorStore';
 import { getParamsForFormat, groupParams, automationFormatForEditorMode } from '../../engine/automation/AutomationParams';
 
 export interface ChannelMenuHandlers {
@@ -639,6 +641,14 @@ export function useChannelMenuItems(
         shortcut: 'Ctrl+I',
         onClick: () => onInterpolate(channelIndex),
       },
+      // Track-scope ops act on the cursor channel, so move the cursor to this channel first.
+      ...(hasVolumeColumn(caps) ? [
+        { id: 'track-scale-volume', label: 'Scale Volume...', onClick: () => { useCursorStore.getState().moveCursorToChannel(channelIndex); useUIStore.getState().openDialogCommand('scale-volume-track'); } },
+        { id: 'track-fade-volume', label: 'Fade Volume...', onClick: () => { useCursorStore.getState().moveCursorToChannel(channelIndex); useUIStore.getState().openDialogCommand('fade-volume-track'); } },
+      ] : []),
+      ...(caps.has('pattern-grid') ? [
+        { id: 'track-remap-instrument', label: 'Remap Instrument...', onClick: () => { useCursorStore.getState().moveCursorToChannel(channelIndex); useUIStore.getState().openDialogCommand('remap-instrument-track'); } },
+      ] : []),
       { type: 'divider' },
       // B/D Command Animations
       {

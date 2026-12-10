@@ -33,7 +33,7 @@ import { ModuleInfoButton } from './ModuleInfoButton';
 import { GrooveSettingsModal } from '@components/dialogs/GrooveSettingsModal';
 import { GROOVE_TEMPLATES } from '@typedefs/audio';
 import {
-  Activity, Cpu, Zap, Trash2,
+  Activity, Cpu,
 } from 'lucide-react';
 
 import { type TrackerViewMode } from '@stores/useUIStore';
@@ -43,18 +43,10 @@ export interface EditorControlsBarProps {
   onViewModeChange: (mode: TrackerViewMode) => void;
   gridChannelIndex: number;
   onGridChannelChange: (idx: number) => void;
-  /** When provided, renders an "Edit" toggle button in the toolbar */
-  showAdvancedEdit?: boolean;
-  onToggleAdvancedEdit?: () => void;
   /** When provided, renders an "Auto" button that triggers this callback */
   onShowAutomation?: () => void;
   /** Optional drumpad callback override (defaults to openModal('drumpads')) */
   onShowDrumpads?: () => void;
-  /** When provided, renders a "Cleanup" button in the toolbar */
-  onShowCleanup?: () => void;
-  /** Find & Replace toggle */
-  showFindReplace?: boolean;
-  onShowFindReplace?: () => void;
   /** Voice to Notes panel toggle */
   showVoicePanel?: boolean;
   onToggleVoicePanel?: () => void;
@@ -65,13 +57,8 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
   onViewModeChange: _onViewModeChange,
   gridChannelIndex,
   onGridChannelChange,
-  showAdvancedEdit,
-  onToggleAdvancedEdit,
   onShowAutomation,
   onShowDrumpads: onShowDrumpadsProp,
-  onShowCleanup,
-  showFindReplace,
-  onShowFindReplace,
   showVoicePanel,
   onToggleVoicePanel,
 }) => {
@@ -292,19 +279,6 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
         )}
 
 
-        {/* Advanced Edit Toggle (tracker view only) */}
-        {viewMode === 'tracker' && onToggleAdvancedEdit && (
-          <Button
-            variant="compact"
-            onClick={onToggleAdvancedEdit}
-            className={"h-6 " + (showAdvancedEdit ? 'bg-accent-primary/20 border-transparent text-accent-primary' : 'bg-dark-bgSecondary border-transparent text-text-secondary hover:text-text-primary')}
-            title="Toggle Advanced Edit Panel"
-          >
-            <Zap size={12} />
-            <span>Edit</span>
-          </Button>
-        )}
-
         {/* Automation Editor Toggle (tracker view) */}
         {viewMode === 'tracker' && (
           <Button
@@ -315,31 +289,6 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
           >
             <Activity size={12} />
             <span>Automation</span>
-          </Button>
-        )}
-
-        {/* Song Cleanup Dialog */}
-        {onShowCleanup && (
-          <Button
-            variant="compact"
-            onClick={onShowCleanup}
-            className="h-6 bg-dark-bgSecondary border-transparent text-text-secondary hover:text-text-primary"
-            title="Analyze song and remove unused data"
-          >
-            <Trash2 size={12} />
-            <span>Cleanup</span>
-          </Button>
-        )}
-
-        {/* Find & Replace */}
-        {onShowFindReplace && (
-          <Button
-            variant="compact"
-            onClick={onShowFindReplace}
-            className={"h-6 " + (showFindReplace ? 'bg-accent-primary/20 border-transparent text-accent-primary' : 'bg-dark-bgSecondary border-transparent text-text-secondary hover:text-text-primary')}
-            title="Find & replace (Ctrl+F)"
-          >
-            Find
           </Button>
         )}
 

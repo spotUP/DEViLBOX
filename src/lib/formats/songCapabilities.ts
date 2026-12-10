@@ -224,10 +224,15 @@ export function formatEffectColumns(metaCols: number | undefined, ui: SongCapabi
  * toggles stay untouched, so a toggle cannot bring back a column the format has no place for.
  * Unrestricted song (no ui block / no limits) = `vis` unchanged.
  */
+/** True when the song format stores a volume column (volume scale/fade ops need one). Unrestricted song = true. */
+export function hasVolumeColumn(caps: Pick<SongCapabilities, 'ui' | 'limits'>): boolean {
+  return !(caps.limits?.volumeColumn === 'none' || caps.ui?.volumeColumn === false);
+}
+
 export function formatColumnVisibility<T extends { volume: boolean; effect2: boolean; pan: boolean }>(
   vis: T, caps: Pick<SongCapabilities, 'ui' | 'limits'>,
 ): T {
-  const noVolume = caps.limits?.volumeColumn === 'none' || caps.ui?.volumeColumn === false;
+  const noVolume = !hasVolumeColumn(caps);
   const noEffect2 = caps.ui?.effectColumns !== undefined && caps.ui.effectColumns < 2;
   const noPan = caps.limits?.supportsPanning === false;
   if (!noVolume && !noEffect2 && !noPan) return vis;

@@ -41,6 +41,8 @@ import { chopNextSlice, chopPreviousSlice, chopToggleRetrigger, chopToggleRevers
 import { adoptChop, adoptChopCheck } from '@/hooks/tracker/useChopRange';
 import { useChannelMenuItems, type ChannelMenuHandlers } from './useChannelMenuItems';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
+import { useBlockOperations } from '@hooks/tracker/BlockOperations';
+import { hasVolumeColumn } from '@lib/formats/songCapabilities';
 import { bakeChordInstrument, insertChordNoteColumns } from '@/lib/chordProgression/chordWriters';
 
 interface CellContextMenuProps {
@@ -388,6 +390,7 @@ export const CellContextMenu: React.FC<CellContextMenuProps> = ({
   }, [channelIndex, patterns, currentPatternIndex]);
 
   const caps = useSongCapabilities();
+  const { reverseBlock, duplicateBlock } = useBlockOperations();
   const menuItems = useMemo((): MenuItemType[] => [
     // Block Operations (if selection active)
     ...(hasSelection ? [
@@ -466,6 +469,16 @@ export const CellContextMenu: React.FC<CellContextMenuProps> = ({
         label: 'Expand Rows...',
         onClick: () => { useUIStore.getState().openDialogCommand('expand-rows'); onClose(); },
       },
+      { id: 'block-reverse', label: 'Reverse Block', onClick: () => { reverseBlock(); onClose(); } },
+      { id: 'block-duplicate', label: 'Repeat Block to Pattern End', onClick: () => { duplicateBlock(); onClose(); } },
+      // Volume ops write the volume column; formats without one (MOD, ...) drop them.
+      ...(hasVolumeColumn(caps) ? [
+        { id: 'block-scale-volume', label: 'Scale Volume...', onClick: () => { useUIStore.getState().openDialogCommand('scale-volume-block'); onClose(); } },
+        { id: 'block-fade-volume', label: 'Fade Volume...', onClick: () => { useUIStore.getState().openDialogCommand('fade-volume-block'); onClose(); } },
+      ] : []),
+      ...(caps.has('pattern-grid') ? [
+        { id: 'block-remap-instrument', label: 'Remap Instrument...', onClick: () => { useUIStore.getState().openDialogCommand('remap-instrument-block'); onClose(); } },
+      ] : []),
       {
         id: 'block-set-instrument',
         label: 'Set Instrument of Selection',
@@ -805,6 +818,8 @@ export const CellContextMenu: React.FC<CellContextMenuProps> = ({
     },
   ], [
     caps,
+    reverseBlock,
+    duplicateBlock,
     position,
     buildChannelItems,
     handleCut,

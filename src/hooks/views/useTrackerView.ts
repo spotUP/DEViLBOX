@@ -14,7 +14,6 @@ import { useCursorStore } from '@stores/useCursorStore';
 import { useTransportStore } from '@stores/useTransportStore';
 import { useProjectStore } from '@stores/useProjectStore';
 import { useTrackerInput } from '@hooks/tracker/useTrackerInput';
-import { useBlockOperations } from '@hooks/tracker/BlockOperations';
 import { exportMusicLineFile } from '@lib/export/MusicLineExporter';
 import type { TrackerSong } from '@engine/TrackerReplayer';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
@@ -25,7 +24,6 @@ import { trackerViewFits } from '@lib/formats/songCapabilities';
 export function useTrackerView() {
   // ── Keyboard hooks — attach window event listeners; no DOM rendered ───────
   useTrackerInput();
-  const blockOps = useBlockOperations();
 
   // ── View mode ─────────────────────────────────────────────────────────────
   const storedViewMode = useUIStore((s) => s.trackerViewMode);
@@ -95,8 +93,6 @@ export function useTrackerView() {
     setGridChannelIndex,
     // Editor mode
     editorMode,
-    // Block operations — DOM view uses the return value for AdvancedEditModal
-    blockOps,
     // Handlers
     handleExportML,
   };

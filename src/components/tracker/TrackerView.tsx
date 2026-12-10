@@ -29,7 +29,6 @@ import { RemapInstrumentDialog } from './RemapInstrumentDialog';
 import { RandomizeDialog } from '@components/dialogs/RandomizeDialog';
 import { PatternOrderModal } from '@components/dialogs/PatternOrderModal';
 import { StrumDialog } from '@components/dialogs/StrumDialog';
-import { AdvancedEditModal } from '@components/dialogs/AdvancedEditModal';
 import { CleanupDialog } from '@components/dialogs/CleanupDialog';
 import { NonEditableDialog } from '@components/dialogs/NonEditableDialog';
 import { NewSongWizard } from '@components/dialogs/NewSongWizard';
@@ -54,8 +53,6 @@ import { PopOutWindow } from '@components/ui/PopOutWindow';
 import { HorizontalReveal } from '@components/ui/HorizontalReveal';
 import { InstrumentList } from '@components/instruments/InstrumentList';
 import { MusicLineView } from '@/components/musicline/MusicLineView';
-import { downloadPattern } from '@lib/export/PatternExport';
-import { downloadTrack } from '@lib/export/TrackExport';
 import { DJPitchSlider } from '@components/transport/DJPitchSlider';
 import { PatternMinimap } from './PatternMinimap';
 import { AutomationPanel } from '@components/automation/AutomationPanel';
@@ -163,7 +160,6 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
     gridChannelIndex,
     setGridChannelIndex,
     editorMode,
-    blockOps,
   } = useTrackerView();
 
   // Formats with their own editor view (registry setFormatEditor), which can be popped out and do not take the phone channel window.
@@ -179,13 +175,11 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
 
   const {
     patterns,
-    currentPatternIndex,
     scaleVolume,
     fadeVolume,
     remapInstrument,
   } = useTrackerStore(useShallow((state) => ({
     patterns: state.patterns,
-    currentPatternIndex: state.currentPatternIndex,
     scaleVolume: state.scaleVolume,
     fadeVolume: state.fadeVolume,
     remapInstrument: state.remapInstrument,
@@ -284,7 +278,6 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
   // Instrument panel state (shared with GL via store)
   const showInstrumentPanel = useUIStore((s) => s.showInstrumentPanel);
   const setShowInstrumentPanel = useUIStore((s) => s.setShowInstrumentPanel);
-  const [showAdvancedEdit, setShowAdvancedEdit] = useState(false);
   const [showCleanup, setShowCleanup] = useState(false);
   const [showAutomation, setShowAutomation] = useState(false);
 
@@ -331,6 +324,29 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
       case 'scale-volume-pattern':
         setVolumeOpScope('pattern');
         setShowScaleVolume(true);
+        break;
+      case 'fade-volume':
+      case 'fade-volume-block':
+        setVolumeOpScope('block');
+        setShowFadeVolume(true);
+        break;
+      case 'fade-volume-track':
+        setVolumeOpScope('track');
+        setShowFadeVolume(true);
+        break;
+      case 'fade-volume-pattern':
+        setVolumeOpScope('pattern');
+        setShowFadeVolume(true);
+        break;
+      case 'remap-instrument-block':
+      case 'remap-instrument-track':
+      case 'remap-instrument-pattern':
+      case 'remap-instrument-song':
+        setRemapOpScope(dialogOpen.slice('remap-instrument-'.length) as 'block' | 'track' | 'pattern' | 'song');
+        setShowRemapInstrument(true);
+        break;
+      case 'song-cleanup':
+        setShowCleanup(true);
         break;
       case 'keyboard-help':
         setShowShortcutSheet(true);
@@ -493,13 +509,8 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
           onViewModeChange={setViewMode}
           gridChannelIndex={gridChannelIndex}
           onGridChannelChange={setGridChannelIndex}
-          showAdvancedEdit={showAdvancedEdit}
-          onToggleAdvancedEdit={() => setShowAdvancedEdit(!showAdvancedEdit)}
           onShowAutomation={() => setShowAutomation(true)}
           onShowDrumpads={onShowDrumpads}
-          onShowCleanup={() => setShowCleanup(true)}
-          showFindReplace={showFindReplace}
-          onShowFindReplace={() => setShowFindReplace(v => !v)}
           showVoicePanel={voicePanelOpen}
           onToggleVoicePanel={() => setVoicePanelOpen(v => !v)}
         />
@@ -837,36 +848,6 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
       )}
       {showPatternOrder && (
         <PatternOrderModal onClose={() => setShowPatternOrder(false)} />
-      )}
-      {showAdvancedEdit && (
-        <AdvancedEditModal
-          onClose={() => setShowAdvancedEdit(false)}
-          onShowScaleVolume={(scope) => {
-            setVolumeOpScope(scope);
-            setShowScaleVolume(true);
-          }}
-          onShowFadeVolume={(scope) => {
-            setVolumeOpScope(scope);
-            setShowFadeVolume(true);
-          }}
-          onShowRemapInstrument={(scope) => {
-            setRemapOpScope(scope);
-            setShowRemapInstrument(true);
-          }}
-          onExportPattern={() => {
-            const pattern = patterns[currentPatternIndex];
-            downloadPattern(pattern);
-          }}
-          onExportTrack={() => {
-            const pattern = patterns[currentPatternIndex];
-            downloadTrack(useCursorStore.getState().cursor.channelIndex, pattern);
-          }}
-          onReverse={blockOps.reverseBlock}
-          onExpand={blockOps.expandBlock}
-          onShrink={blockOps.shrinkBlock}
-          onDuplicate={blockOps.duplicateBlock}
-          onMath={blockOps.mathBlock}
-        />
       )}
       <CleanupDialog isOpen={showCleanup} onClose={() => setShowCleanup(false)} />
       {showRandomize && (

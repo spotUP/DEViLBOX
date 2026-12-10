@@ -1,7 +1,8 @@
 /**
- * EDITOR-CONTROLS-RAW-BUTTONS: the Voice, Find and Rec controls render through
+ * EDITOR-CONTROLS-RAW-BUTTONS: the Voice and Rec controls render through
  * the design-system Button (its base class carries `focus-visible:ring-accent-primary`
  * and the compact variant class `btn-compact`) and still fire their handlers.
+ * Find/Replace, Cleanup and Advanced Edit left the toolbar for the context menus.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, fireEvent, cleanup, screen } from '@testing-library/react';
@@ -30,9 +31,8 @@ import { EditorControlsBar } from '../EditorControlsBar';
 afterEach(cleanup);
 
 describe('EditorControlsBar uses the design-system Button', () => {
-  it('renders Voice, Find and Rec as Buttons and fires their handlers', () => {
+  it('renders Voice and Rec as Buttons, with no Find, Cleanup or Edit button and fires their handlers', () => {
     const onToggleVoicePanel = vi.fn();
-    const onShowFindReplace = vi.fn();
     render(
       <EditorControlsBar
         viewMode="tracker"
@@ -40,21 +40,20 @@ describe('EditorControlsBar uses the design-system Button', () => {
         gridChannelIndex={0}
         onGridChannelChange={() => {}}
         onToggleVoicePanel={onToggleVoicePanel}
-        onShowFindReplace={onShowFindReplace}
       />,
     );
     const voice = screen.getByTitle('Record your voice and turn it into notes');
-    const find = screen.getByTitle('Find & replace (Ctrl+F)');
     const rec = screen.getByTitle('Toggle Recording Mode (Space)');
-    for (const el of [voice, find, rec]) {
+    for (const el of [voice, rec]) {
       expect(el.className).toContain('btn-compact');
       expect(el.className).toContain('focus-visible:ring-accent-primary');
     }
     fireEvent.click(voice);
-    fireEvent.click(find);
     fireEvent.click(rec);
     expect(onToggleVoicePanel).toHaveBeenCalledTimes(1);
-    expect(onShowFindReplace).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTitle('Find & replace (Ctrl+F)')).toBeNull();
+    expect(screen.queryByText('Cleanup')).toBeNull();
+    expect(screen.queryByTitle('Toggle Advanced Edit Panel')).toBeNull();
     expect(handleToggleRecord).toHaveBeenCalledTimes(1);
   });
 });
