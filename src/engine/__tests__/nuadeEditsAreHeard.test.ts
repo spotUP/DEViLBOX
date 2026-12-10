@@ -63,6 +63,7 @@ const CASES: Case[] = [
   { id: 'instereo1', prefKey: 'inStereo1', file: 'public/data/songs/instereo!/fantasi8.is', pattern: 8, channel: 1, row: 0, swapAt: 6.5, endAt: 9, heardAt: 7.68 },
   { id: 'sidmon2', prefKey: 'sidmon2', file: 'public/data/songs/sidmon-2/bruno_time.sid2', pattern: 2, channel: 1, row: 2, swapAt: 14.5, endAt: 17, heardAt: 15.7 },
   { id: 'mmdc', prefKey: 'mmdc', file: 'public/data/songs/octamed-mmdc/captain planet and the planeteers - title.mmdc', pattern: 0, channel: 1, row: 16, swapAt: 1, endAt: 5, heardAt: 1.55 },
+  { id: 'forgottenworlds', prefKey: 'forgottenworlds', file: 'public/data/songs/forgotten-worlds/forgotten worlds intro.fw', pattern: 2, channel: 0, row: 'first-note', swapAt: 7, endAt: 12, heardAt: 7.68 },
   { id: 'soundmon', prefKey: 'soundmon', file: 'public/data/songs/bp-soundmon-3/antidust.bp3', pattern: 4, channel: 0, row: 0, swapAt: 6.5, endAt: 9, heardAt: 7.68 },
 ];
 
