@@ -120,6 +120,11 @@ export class C64SIDEngine {
     // Create a master GainNode for volume control + per-engine level compensation.
     // All engine outputs connect here instead of directly to destination.
     this.gainNode = audioContext.createGain();
+    // jsSID feeds one mono channel: upmix to L=R here, else the discrete splitter
+    // below hands the Haas delay a silent right channel and Stereo Enhance does nothing.
+    this.gainNode.channelCount = 2;
+    this.gainNode.channelCountMode = 'explicit';
+    this.gainNode.channelInterpretation = 'speakers';
     const dest = destination ?? audioContext.destination;
 
     // ── Stereo processor (Haas + crossfeed) ──────────────────────────────
