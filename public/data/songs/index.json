@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-09T12:20:39.771Z",
+  "generated": "2026-12-10T00:03:49.667Z",
   "perEntry": 6,
   "registryTotal": 298,
   "covered": 207,
@@ -13,6 +13,16 @@
       ],
       "total": 1,
       "dir": "/data/songs/8 Voices"
+    },
+    {
+      "id": "ace-tracker",
+      "label": "ace-tracker",
+      "formatKey": null,
+      "files": [
+        "/data/songs/ace-tracker/tiny.am"
+      ],
+      "total": 1,
+      "dir": "/data/songs/ace-tracker"
     },
     {
       "id": "actionamics",
@@ -371,21 +381,6 @@
       ],
       "total": 1,
       "dir": "/data/songs/appetizer"
-    },
-    {
-      "id": "appetizer-instrumente",
-      "label": "appetizer / instrumente",
-      "formatKey": null,
-      "subformat": "instrumente",
-      "files": [
-        "/data/songs/appetizer/instrumente/Block",
-        "/data/songs/appetizer/instrumente/Drums",
-        "/data/songs/appetizer/instrumente/Geigen",
-        "/data/songs/appetizer/instrumente/Klavier",
-        "/data/songs/appetizer/instrumente/Trompete"
-      ],
-      "total": 5,
-      "dir": "/data/songs/appetizer/instrumente"
     },
     {
       "id": "appetizer-lieder",
@@ -2624,421 +2619,20 @@
       "dir": "/data/songs/quadra-composer"
     },
     {
-      "id": "quartet-st",
-      "label": "quartet-st",
-      "formatKey": null,
-      "files": [
-        "/data/songs/quartet-st/MIG.4v",
-        "/data/songs/quartet-st/demo5.4v",
-        "/data/songs/quartet-st/tfc-tune1.4v"
-      ],
-      "total": 3,
-      "dir": "/data/songs/quartet-st"
-    },
-    {
       "id": "quartet-st-- unknown",
       "label": "quartet-st / - unknown",
-      "formatKey": null,
+      "formatKey": "quartet",
       "subformat": "- unknown",
       "files": [
-        "/data/songs/quartet-st/- unknown/Goldotte/part 1/tune1.4v",
-        "/data/songs/quartet-st/- unknown/Goldotte/part 1/tune10.4v",
-        "/data/songs/quartet-st/- unknown/Goldotte/part 1/tune2.4v",
-        "/data/songs/quartet-st/- unknown/Goldotte/part 1/tune3.4v",
-        "/data/songs/quartet-st/- unknown/Goldotte/part 1/tune4.4v",
-        "/data/songs/quartet-st/- unknown/Goldotte/part 1/tune5.4v"
+        "/data/songs/quartet-st/- unknown/Acid1.4v",
+        "/data/songs/quartet-st/- unknown/Axel_f.4v",
+        "/data/songs/quartet-st/- unknown/Bangkok.4v",
+        "/data/songs/quartet-st/- unknown/Big In Japan.4v",
+        "/data/songs/quartet-st/- unknown/Christge/tgentm.4v",
+        "/data/songs/quartet-st/- unknown/Confuzion (Hubbard cover).4v"
       ],
-      "total": 38,
+      "total": 75,
       "dir": "/data/songs/quartet-st/- unknown"
-    },
-    {
-      "id": "quartet-st-Andrew Gower",
-      "label": "quartet-st / Andrew Gower",
-      "formatKey": null,
-      "subformat": "Andrew Gower",
-      "files": [
-        "/data/songs/quartet-st/Andrew Gower/Parallax Painter/Parallax Painter - Music 1.4v",
-        "/data/songs/quartet-st/Andrew Gower/Parallax Painter/Parallax Painter - Music 2.4v",
-        "/data/songs/quartet-st/Andrew Gower/Parallax Painter/Parallax Painter - Music 3.4v",
-        "/data/songs/quartet-st/Andrew Gower/Parallax Painter/Parallax Painter - Music 4.4v",
-        "/data/songs/quartet-st/Andrew Gower/Parallax Painter/Parallax Painter - Music 5.4v",
-        "/data/songs/quartet-st/Andrew Gower/Parallax Painter/Parallax Painter - Music 6.4v"
-      ],
-      "total": 6,
-      "dir": "/data/songs/quartet-st/Andrew Gower"
-    },
-    {
-      "id": "quartet-st-Archmage",
-      "label": "quartet-st / Archmage",
-      "formatKey": null,
-      "subformat": "Archmage",
-      "files": [
-        "/data/songs/quartet-st/Archmage/M.S.I. Sound Demo/13 Fishy.4v",
-        "/data/songs/quartet-st/Archmage/M.S.I. Sound Demo/14 Disharmonica.4v",
-        "/data/songs/quartet-st/Archmage/M.S.I. Sound Demo/15 Les Miserables.4v",
-        "/data/songs/quartet-st/Archmage/M.S.I. Sound Demo/16 MSI Demo - Intro.4v",
-        "/data/songs/quartet-st/Archmage/M.S.I. Sound Demo/2 Blastoff.4v",
-        "/data/songs/quartet-st/Archmage/M.S.I. Sound Demo/3 Axel Foley.4v"
-      ],
-      "total": 9,
-      "dir": "/data/songs/quartet-st/Archmage"
-    },
-    {
-      "id": "quartet-st-Budgie",
-      "label": "quartet-st / Budgie",
-      "formatKey": null,
-      "subformat": "Budgie",
-      "files": [
-        "/data/songs/quartet-st/Budgie/Cbh.4v",
-        "/data/songs/quartet-st/Budgie/Duran1.4v",
-        "/data/songs/quartet-st/Budgie/Flying.4v",
-        "/data/songs/quartet-st/Budgie/Juliet.4v",
-        "/data/songs/quartet-st/Budgie/Newone.4v",
-        "/data/songs/quartet-st/Budgie/Neworder.4v"
-      ],
-      "total": 7,
-      "dir": "/data/songs/quartet-st/Budgie"
-    },
-    {
-      "id": "quartet-st-Charles Callet",
-      "label": "quartet-st / Charles Callet",
-      "formatKey": null,
-      "subformat": "Charles Callet",
-      "files": [
-        "/data/songs/quartet-st/Charles Callet/Advantage Tennis/Advantage Tennis - Tune 1.4v",
-        "/data/songs/quartet-st/Charles Callet/Advantage Tennis/Advantage Tennis - Tune 2.4v",
-        "/data/songs/quartet-st/Charles Callet/Advantage Tennis/Advantage Tennis - Tune 3.4v",
-        "/data/songs/quartet-st/Charles Callet/Pick'n'Pile/Pick'n'Pile - tune 1.4v",
-        "/data/songs/quartet-st/Charles Callet/Pick'n'Pile/Pick'n'Pile - tune 2.4v"
-      ],
-      "total": 5,
-      "dir": "/data/songs/quartet-st/Charles Callet"
-    },
-    {
-      "id": "quartet-st-Count Zero (Nic Alderton)",
-      "label": "quartet-st / Count Zero (Nic Alderton)",
-      "formatKey": null,
-      "subformat": "Count Zero (Nic Alderton)",
-      "files": [
-        "/data/songs/quartet-st/Count Zero (Nic Alderton)/Decade Demo/01 Teenage mutant ninja coders 1.4v",
-        "/data/songs/quartet-st/Count Zero (Nic Alderton)/Decade Demo/02 Teenage mutant ninja coders 2.4v",
-        "/data/songs/quartet-st/Count Zero (Nic Alderton)/Decade Demo/03 Pursuit mode.4v",
-        "/data/songs/quartet-st/Count Zero (Nic Alderton)/Decade Demo/04 Egyptian.4v",
-        "/data/songs/quartet-st/Count Zero (Nic Alderton)/Decade Demo/05 Human race 5.4v",
-        "/data/songs/quartet-st/Count Zero (Nic Alderton)/Decade Demo/06 The end.4v"
-      ],
-      "total": 36,
-      "dir": "/data/songs/quartet-st/Count Zero (Nic Alderton)"
-    },
-    {
-      "id": "quartet-st-David Whittaker",
-      "label": "quartet-st / David Whittaker",
-      "formatKey": null,
-      "subformat": "David Whittaker",
-      "files": [
-        "/data/songs/quartet-st/David Whittaker/Killing Cloud/KillingCloud dead.4v",
-        "/data/songs/quartet-st/David Whittaker/Killing Cloud/KillingCloud end.4v",
-        "/data/songs/quartet-st/David Whittaker/Loopz/Loopz 1.4v",
-        "/data/songs/quartet-st/David Whittaker/Loopz/Loopz 2.4v",
-        "/data/songs/quartet-st/David Whittaker/Loopz/Loopz 3.4v",
-        "/data/songs/quartet-st/David Whittaker/Loopz/Loopz 4.4v"
-      ],
-      "total": 20,
-      "dir": "/data/songs/quartet-st/David Whittaker"
-    },
-    {
-      "id": "quartet-st-DNA",
-      "label": "quartet-st / DNA",
-      "formatKey": null,
-      "subformat": "DNA",
-      "files": [
-        "/data/songs/quartet-st/DNA/coop - Exarch/Necromunda/E1 Unnamed.4v",
-        "/data/songs/quartet-st/DNA/coop - Exarch/Necromunda/P1 Hybrid.4v",
-        "/data/songs/quartet-st/DNA/coop - Exarch/Necromunda/P2 Quasar.4v",
-        "/data/songs/quartet-st/DNA/coop - Exarch/Necromunda/P3 Metaphase.4v",
-        "/data/songs/quartet-st/DNA/coop - Exarch/Necromunda/P4 Necrosis '94.4v",
-        "/data/songs/quartet-st/DNA/coop - Exarch/Necromunda/P5 Cybernetik.4v"
-      ],
-      "total": 22,
-      "dir": "/data/songs/quartet-st/DNA"
-    },
-    {
-      "id": "quartet-st-Flix (Felix Brandt)",
-      "label": "quartet-st / Flix (Felix Brandt)",
-      "formatKey": null,
-      "subformat": "Flix (Felix Brandt)",
-      "files": [
-        "/data/songs/quartet-st/Flix (Felix Brandt)/What Time Is It/tune1.4v",
-        "/data/songs/quartet-st/Flix (Felix Brandt)/What Time Is It/tune2.4v",
-        "/data/songs/quartet-st/Flix (Felix Brandt)/unknown/tune1.4v",
-        "/data/songs/quartet-st/Flix (Felix Brandt)/unknown/tune2.4v",
-        "/data/songs/quartet-st/Flix (Felix Brandt)/unknown/tune3.4v",
-        "/data/songs/quartet-st/Flix (Felix Brandt)/unknown/tune4.4v"
-      ],
-      "total": 17,
-      "dir": "/data/songs/quartet-st/Flix (Felix Brandt)"
-    },
-    {
-      "id": "quartet-st-Hagar (Wally Beben)",
-      "label": "quartet-st / Hagar (Wally Beben)",
-      "formatKey": null,
-      "subformat": "Hagar (Wally Beben)",
-      "files": [
-        "/data/songs/quartet-st/Hagar (Wally Beben)/TimeMachine 1.4v",
-        "/data/songs/quartet-st/Hagar (Wally Beben)/TimeMachine 2.4v",
-        "/data/songs/quartet-st/Hagar (Wally Beben)/TimeMachine 3.4v",
-        "/data/songs/quartet-st/Hagar (Wally Beben)/TimeMachine 4.4v",
-        "/data/songs/quartet-st/Hagar (Wally Beben)/TimeMachine 5.4v"
-      ],
-      "total": 5,
-      "dir": "/data/songs/quartet-st/Hagar (Wally Beben)"
-    },
-    {
-      "id": "quartet-st-Jess (J.S. Gerard)",
-      "label": "quartet-st / Jess (J.S. Gerard)",
-      "formatKey": "quartet",
-      "subformat": "Jess (J.S. Gerard)",
-      "files": [
-        "/data/songs/quartet-st/Jess (J.S. Gerard)/Undead Psychosomatic Sound (unreleased) Demo/qts.Big Pro",
-        "/data/songs/quartet-st/Jess (J.S. Gerard)/Undead Psychosomatic Sound (unreleased) Demo/qts.Psychosomatic",
-        "/data/songs/quartet-st/Jess (J.S. Gerard)/Undead Psychosomatic Sound (unreleased) Demo/qts.Sunday Bloody Sunday",
-        "/data/songs/quartet-st/Jess (J.S. Gerard)/Undead Psychosomatic Sound (unreleased) Demo/qts.Turte Last Thing",
-        "/data/songs/quartet-st/Jess (J.S. Gerard)/Undead Psychosomatic Sound (unreleased) Demo/qts.Turtle 1",
-        "/data/songs/quartet-st/Jess (J.S. Gerard)/Undead Psychosomatic Sound (unreleased) Demo/qts.Turtle 2"
-      ],
-      "total": 8,
-      "dir": "/data/songs/quartet-st/Jess (J.S. Gerard)"
-    },
-    {
-      "id": "quartet-st-Jon S. Stock",
-      "label": "quartet-st / Jon S. Stock",
-      "formatKey": null,
-      "subformat": "Jon S. Stock",
-      "files": [
-        "/data/songs/quartet-st/Jon S. Stock/Warriors Of Light/Demise.4v",
-        "/data/songs/quartet-st/Jon S. Stock/Warriors Of Light/Dethnite.4v",
-        "/data/songs/quartet-st/Jon S. Stock/Warriors Of Light/Venganza.4v",
-        "/data/songs/quartet-st/Jon S. Stock/Warriors Of Light/Woltheme.4v"
-      ],
-      "total": 4,
-      "dir": "/data/songs/quartet-st/Jon S. Stock"
-    },
-    {
-      "id": "quartet-st-Marcer (Marcus Lindberg)",
-      "label": "quartet-st / Marcer (Marcus Lindberg)",
-      "formatKey": null,
-      "subformat": "Marcer (Marcus Lindberg)",
-      "files": [
-        "/data/songs/quartet-st/Marcer (Marcus Lindberg)/Marcer 01.4v",
-        "/data/songs/quartet-st/Marcer (Marcus Lindberg)/Marcer 08.4v",
-        "/data/songs/quartet-st/Marcer (Marcus Lindberg)/Marcer 10.4v",
-        "/data/songs/quartet-st/Marcer (Marcus Lindberg)/Marcer 11.4v",
-        "/data/songs/quartet-st/Marcer (Marcus Lindberg)/Marcer 12.4v",
-        "/data/songs/quartet-st/Marcer (Marcus Lindberg)/Marcer 13.4v"
-      ],
-      "total": 12,
-      "dir": "/data/songs/quartet-st/Marcer (Marcus Lindberg)"
-    },
-    {
-      "id": "quartet-st-Martin Walker",
-      "label": "quartet-st / Martin Walker",
-      "formatKey": null,
-      "subformat": "Martin Walker",
-      "files": [
-        "/data/songs/quartet-st/Martin Walker/Devious Designs/Devious Designs - Tune 1.4v",
-        "/data/songs/quartet-st/Martin Walker/Devious Designs/Devious Designs - Tune 2.4v",
-        "/data/songs/quartet-st/Martin Walker/Hunter/Hunter 1.4v",
-        "/data/songs/quartet-st/Martin Walker/Hunter/Hunter 2.4v",
-        "/data/songs/quartet-st/Martin Walker/Hunter/Hunter 3.4v",
-        "/data/songs/quartet-st/Martin Walker/Spindizzy Worlds/SpindizzyWorlds 1.4v"
-      ],
-      "total": 24,
-      "dir": "/data/songs/quartet-st/Martin Walker"
-    },
-    {
-      "id": "quartet-st-Mr. Saigon",
-      "label": "quartet-st / Mr. Saigon",
-      "formatKey": null,
-      "subformat": "Mr. Saigon",
-      "files": [
-        "/data/songs/quartet-st/Mr. Saigon/M.S.I. Sound Demo/05 Saigon.4v",
-        "/data/songs/quartet-st/Mr. Saigon/M.S.I. Sound Demo/06 Perfection.4v",
-        "/data/songs/quartet-st/Mr. Saigon/M.S.I. Sound Demo/08 Skup-X.4v"
-      ],
-      "total": 3,
-      "dir": "/data/songs/quartet-st/Mr. Saigon"
-    },
-    {
-      "id": "quartet-st-Phantom",
-      "label": "quartet-st / Phantom",
-      "formatKey": null,
-      "subformat": "Phantom",
-      "files": [
-        "/data/songs/quartet-st/Phantom/Insignificant demo/19 Two Fried Monkeys.4v",
-        "/data/songs/quartet-st/Phantom/Insignificant demo/20 Where's my trousers.4v",
-        "/data/songs/quartet-st/Phantom/Insignificant demo/21 Unto a New Horizon.4v",
-        "/data/songs/quartet-st/Phantom/Insignificant demo/22 Feed The Cat.4v",
-        "/data/songs/quartet-st/Phantom/Insignificant demo/23 Master-Bator.4v",
-        "/data/songs/quartet-st/Phantom/Insignificant demo/24 The Caped Cunt.4v"
-      ],
-      "total": 11,
-      "dir": "/data/songs/quartet-st/Phantom"
-    },
-    {
-      "id": "quartet-st-Rob Povey",
-      "label": "quartet-st / Rob Povey",
-      "formatKey": null,
-      "subformat": "Rob Povey",
-      "files": [
-        "/data/songs/quartet-st/Rob Povey/Quartet v1.5/demo1.4v",
-        "/data/songs/quartet-st/Rob Povey/Quartet v1.5/demo2.4v",
-        "/data/songs/quartet-st/Rob Povey/Quartet v1.5/demo4.4v",
-        "/data/songs/quartet-st/Rob Povey/Quartet v1.5/demo5.4v"
-      ],
-      "total": 4,
-      "dir": "/data/songs/quartet-st/Rob Povey"
-    },
-    {
-      "id": "quartet-st-Roggie (John Robinson)",
-      "label": "quartet-st / Roggie (John Robinson)",
-      "formatKey": null,
-      "subformat": "Roggie (John Robinson)",
-      "files": [
-        "/data/songs/quartet-st/Roggie (John Robinson)/The Decade Demo/Decade Demo 19.4v",
-        "/data/songs/quartet-st/Roggie (John Robinson)/The Decade Demo/Decade Demo 20.4v",
-        "/data/songs/quartet-st/Roggie (John Robinson)/The Decade Demo/Decade Demo 21.4v",
-        "/data/songs/quartet-st/Roggie (John Robinson)/The Decade Demo/Decade Demo 22.4v",
-        "/data/songs/quartet-st/Roggie (John Robinson)/The Decade Demo/Decade Demo 23.4v",
-        "/data/songs/quartet-st/Roggie (John Robinson)/The Decade Demo/Decade Demo 24.4v"
-      ],
-      "total": 7,
-      "dir": "/data/songs/quartet-st/Roggie (John Robinson)"
-    },
-    {
-      "id": "quartet-st-Simon",
-      "label": "quartet-st / Simon",
-      "formatKey": null,
-      "subformat": "Simon",
-      "files": [
-        "/data/songs/quartet-st/Simon/tune 1.4v",
-        "/data/songs/quartet-st/Simon/tune 2.4v",
-        "/data/songs/quartet-st/Simon/tune 3.4v",
-        "/data/songs/quartet-st/Simon/tune 4.4v"
-      ],
-      "total": 4,
-      "dir": "/data/songs/quartet-st/Simon"
-    },
-    {
-      "id": "quartet-st-Spaz",
-      "label": "quartet-st / Spaz",
-      "formatKey": null,
-      "subformat": "Spaz",
-      "files": [
-        "/data/songs/quartet-st/Spaz/Mindbomb/1 What a bummer.4v",
-        "/data/songs/quartet-st/Spaz/Mindbomb/2 Paninaro.4v",
-        "/data/songs/quartet-st/Spaz/Mindbomb/3 Fade to  pinkish red.4v",
-        "/data/songs/quartet-st/Spaz/Mindbomb/4 Revenge of the mutant nafer biscuits.4v",
-        "/data/songs/quartet-st/Spaz/Mindbomb/5 Theme.4v",
-        "/data/songs/quartet-st/Spaz/Mindbomb/6 In the night.4v"
-      ],
-      "total": 6,
-      "dir": "/data/songs/quartet-st/Spaz"
-    },
-    {
-      "id": "quartet-st-Spector",
-      "label": "quartet-st / Spector",
-      "formatKey": null,
-      "subformat": "Spector",
-      "files": [
-        "/data/songs/quartet-st/Spector/Reflex Demo/Reflex 1.4v",
-        "/data/songs/quartet-st/Spector/Reflex Demo/Reflex 2.4v",
-        "/data/songs/quartet-st/Spector/Reflex Demo/Reflex 3.4v",
-        "/data/songs/quartet-st/Spector/Reflex Demo/Reflex 4.4v",
-        "/data/songs/quartet-st/Spector/Reflex Demo/Reflex 5.4v",
-        "/data/songs/quartet-st/Spector/Reflex Demo/Reflex 6.4v"
-      ],
-      "total": 8,
-      "dir": "/data/songs/quartet-st/Spector"
-    },
-    {
-      "id": "quartet-st-Spherical",
-      "label": "quartet-st / Spherical",
-      "formatKey": null,
-      "subformat": "Spherical",
-      "files": [
-        "/data/songs/quartet-st/Spherical/Quartet Demo II - Music Non Stop/Arpeggio Run.4v",
-        "/data/songs/quartet-st/Spherical/Quartet Demo II - Music Non Stop/Defcon One.4v",
-        "/data/songs/quartet-st/Spherical/Quartet Demo II - Music Non Stop/Genetix.4v",
-        "/data/songs/quartet-st/Spherical/Quartet Demo II - Music Non Stop/Last Theme.4v",
-        "/data/songs/quartet-st/Spherical/Quartet Demo II - Music Non Stop/Magic Data.4v",
-        "/data/songs/quartet-st/Spherical/Quartet Demo II - Music Non Stop/Music Non-Stop.4v"
-      ],
-      "total": 8,
-      "dir": "/data/songs/quartet-st/Spherical"
-    },
-    {
-      "id": "quartet-st-SRL (Scott R. Lemmon)",
-      "label": "quartet-st / SRL (Scott R. Lemmon)",
-      "formatKey": null,
-      "subformat": "SRL (Scott R. Lemmon)",
-      "files": [
-        "/data/songs/quartet-st/SRL (Scott R. Lemmon)/Axel F.4v",
-        "/data/songs/quartet-st/SRL (Scott R. Lemmon)/Elenor.4v",
-        "/data/songs/quartet-st/SRL (Scott R. Lemmon)/Fish.4v",
-        "/data/songs/quartet-st/SRL (Scott R. Lemmon)/Geosong.4v",
-        "/data/songs/quartet-st/SRL (Scott R. Lemmon)/House.4v",
-        "/data/songs/quartet-st/SRL (Scott R. Lemmon)/Instod5.4v"
-      ],
-      "total": 17,
-      "dir": "/data/songs/quartet-st/SRL (Scott R. Lemmon)"
-    },
-    {
-      "id": "quartet-st-Steve Wetherill",
-      "label": "quartet-st / Steve Wetherill",
-      "formatKey": null,
-      "subformat": "Steve Wetherill",
-      "files": [
-        "/data/songs/quartet-st/Steve Wetherill/Projectyle (Amiga)/Projectyle 1.4v",
-        "/data/songs/quartet-st/Steve Wetherill/Projectyle (Amiga)/Projectyle 2.4v",
-        "/data/songs/quartet-st/Steve Wetherill/Projectyle (Amiga)/Projectyle 3.4v",
-        "/data/songs/quartet-st/Steve Wetherill/Projectyle (Amiga)/Projectyle 4.4v",
-        "/data/songs/quartet-st/Steve Wetherill/Projectyle (Amiga)/Projectyle 5.4v",
-        "/data/songs/quartet-st/Steve Wetherill/Projectyle (Amiga)/Projectyle 6.4v"
-      ],
-      "total": 16,
-      "dir": "/data/songs/quartet-st/Steve Wetherill"
-    },
-    {
-      "id": "quartet-st-Tufty (Richard Hollins)",
-      "label": "quartet-st / Tufty (Richard Hollins)",
-      "formatKey": null,
-      "subformat": "Tufty (Richard Hollins)",
-      "files": [
-        "/data/songs/quartet-st/Tufty (Richard Hollins)/My Digi Demo 2/Tune 1.4v",
-        "/data/songs/quartet-st/Tufty (Richard Hollins)/My Digi Demo 2/Tune 2.4v",
-        "/data/songs/quartet-st/Tufty (Richard Hollins)/My Digi Demo 2/Tune 3.4v",
-        "/data/songs/quartet-st/Tufty (Richard Hollins)/My Digi Demo 2/Tune 4.4v",
-        "/data/songs/quartet-st/Tufty (Richard Hollins)/My Digi Demo 2/Tune 5.4v",
-        "/data/songs/quartet-st/Tufty (Richard Hollins)/My Digi Demo 2/Tune 6.4v"
-      ],
-      "total": 14,
-      "dir": "/data/songs/quartet-st/Tufty (Richard Hollins)"
-    },
-    {
-      "id": "quartet-st-Twitch-unknown",
-      "label": "quartet-st / Twitch",
-      "formatKey": null,
-      "subformat": "Twitch",
-      "files": [
-        "/data/songs/quartet-st/Twitch/Novasound 1/1 Funkymix.4v",
-        "/data/songs/quartet-st/Twitch/Novasound 1/2 It Don't Matter.4v",
-        "/data/songs/quartet-st/Twitch/Novasound 1/3 Only You.4v",
-        "/data/songs/quartet-st/Twitch/Novasound 1/acd.4v",
-        "/data/songs/quartet-st/Twitch/Novasound 1/exp.4v",
-        "/data/songs/quartet-st/Twitch/Novasound 1/jh.4v"
-      ],
-      "total": 7,
-      "dir": "/data/songs/quartet-st/Twitch"
     },
     {
       "id": "real-tracker",
@@ -3261,7 +2855,7 @@
         "/data/songs/sid/galway-wizball.sid",
         "/data/songs/sid/hubbard-commando.sid"
       ],
-      "total": 11,
+      "total": 12,
       "dir": "/data/songs/sid"
     },
     {
@@ -3867,6 +3461,9 @@
       "subdirs": {
         "8 Voices": [
           "Demo-SongI"
+        ],
+        "ace-tracker": [
+          "tiny.am"
         ],
         "actionamics": [
           "dynablaster.ast"
@@ -7112,6 +6709,7 @@
           "galway-wizball.sid",
           "hubbard-commando.sid",
           "jch-awry-sidfactory2.sid",
+          "jch-coops-ups-jchnewplayer20.sid",
           "jch-tyne-cheesecutter2.sid",
           "lees-last-ninja.sid",
           "proton-cybernoid-goattracker2.sid",
@@ -7787,6 +7385,11 @@
         "tr707"
       ],
       "parentSamplesDir": "samples"
+    },
+    "/data/songs/ace-tracker": {
+      "siblings": [
+        "tiny.am"
+      ]
     },
     "/data/songs/actionamics": {
       "siblings": [
@@ -17256,17 +16859,20 @@
         "primemover_09.hot"
       ]
     },
-    "/data/songs/appetizer/instrumente": {
+    "/data/songs/appetizer/lieder": {
       "siblings": [
-        "Block",
-        "Drums",
-        "Drums.info",
-        "Geigen",
-        "Geigen.info",
-        "Klavier",
-        "Klavier.info",
-        "Trompete",
-        "Trompete.info"
+        "Bitte Lesen !",
+        "Bitte Lesen !.info",
+        "Klassik SPINO.b)",
+        "Klassik SPINO.b).info",
+        "Klassik.song",
+        "Klassik.song.info",
+        "Klassik_A500!.song",
+        "Klassik_A500!.song.info",
+        "Pop.song",
+        "Pop.song.info",
+        "Pop_A500!.song",
+        "Pop_A500!.song.info"
       ],
       "parentInstruments": {
         "dir": "instrumente",
@@ -17315,36 +16921,6 @@
           "Pop.song.info",
           "Pop_A500!.song",
           "Pop_A500!.song.info"
-        ]
-      }
-    },
-    "/data/songs/appetizer/lieder": {
-      "siblings": [
-        "Bitte Lesen !",
-        "Bitte Lesen !.info",
-        "Klassik SPINO.b)",
-        "Klassik SPINO.b).info",
-        "Klassik.song",
-        "Klassik.song.info",
-        "Klassik_A500!.song",
-        "Klassik_A500!.song.info",
-        "Pop.song",
-        "Pop.song.info",
-        "Pop_A500!.song",
-        "Pop_A500!.song.info"
-      ],
-      "parentInstruments": {
-        "dir": "instrumente",
-        "files": [
-          "Block",
-          "Drums",
-          "Drums.info",
-          "Geigen",
-          "Geigen.info",
-          "Klavier",
-          "Klavier.info",
-          "Trompete",
-          "Trompete.info"
         ]
       }
     },
@@ -88070,234 +87646,6 @@
         ]
       }
     },
-    "/data/songs/quartet-st/- unknown/Christge": {
-      "siblings": [
-        "tgentm.4v",
-        "tgentm.set"
-      ]
-    },
-    "/data/songs/quartet-st/- unknown/Goldotte/part 1": {
-      "siblings": [
-        "SMP.set",
-        "tune1.4v",
-        "tune10.4v",
-        "tune2.4v",
-        "tune3.4v",
-        "tune4.4v",
-        "tune5.4v",
-        "tune6.4v",
-        "tune7.4v",
-        "tune8.4v",
-        "tune9.4v"
-      ]
-    },
-    "/data/songs/quartet-st/- unknown/Goldotte": {
-      "siblings": [],
-      "subdirs": {
-        "part 1": [
-          "SMP.set",
-          "tune1.4v",
-          "tune10.4v",
-          "tune2.4v",
-          "tune3.4v",
-          "tune4.4v",
-          "tune5.4v",
-          "tune6.4v",
-          "tune7.4v",
-          "tune8.4v",
-          "tune9.4v"
-        ],
-        "part 2": [
-          "SMP.set",
-          "car1.4v",
-          "car2.4v",
-          "car3.4v",
-          "car4.4v",
-          "car5.4v",
-          "car6.4v"
-        ]
-      }
-    },
-    "/data/songs/quartet-st/- unknown/Goldotte/part 2": {
-      "siblings": [
-        "SMP.set",
-        "car1.4v",
-        "car2.4v",
-        "car3.4v",
-        "car4.4v",
-        "car5.4v",
-        "car6.4v"
-      ]
-    },
-    "/data/songs/quartet-st/- unknown/Mega4": {
-      "siblings": [
-        "SMP.set",
-        "tune 1.4v",
-        "tune 2.4v",
-        "tune 3.4v"
-      ]
-    },
-    "/data/songs/quartet-st/- unknown/Polish": {
-      "siblings": [
-        "tune a.4v",
-        "tune a.set",
-        "tune b.4v",
-        "tune b.set",
-        "tune c.4v",
-        "tune c.set",
-        "tune d.4v",
-        "tune d.set",
-        "tune f.4v",
-        "tune f.set",
-        "tune h.4v",
-        "tune h.set"
-      ]
-    },
-    "/data/songs/quartet-st/- unknown/quartet demo tunes": {
-      "siblings": [
-        "Quartet Demo Tunes 01.4v",
-        "Quartet Demo Tunes 02.4v",
-        "Quartet Demo Tunes 03.4v",
-        "Quartet Demo Tunes 04.4v",
-        "Quartet Demo Tunes 05.4v",
-        "Quartet Demo Tunes 06.4v",
-        "SMP.set"
-      ]
-    },
-    "/data/songs/quartet-st/- unknown/unknown demo": {
-      "siblings": [
-        "SMP.set",
-        "dem01.4v",
-        "dem02.4v",
-        "dem03.4v",
-        "dem04.4v",
-        "dem05.4v",
-        "dem06.4v",
-        "dem07.4v",
-        "dem08.4v",
-        "dem14.4v",
-        "demo03.4v",
-        "graceval.4v",
-        "miami.4v",
-        "row.4v"
-      ]
-    },
-    "/data/songs/quartet-st/607": {
-      "siblings": [
-        "Good Old Times.4v",
-        "Good Old Times.set",
-        "Intense Stuff.4v",
-        "Intense Stuff.set"
-      ]
-    },
-    "/data/songs/quartet-st/Andrew Gower/Parallax Painter": {
-      "siblings": [
-        "Parallax Painter - Music 1.4v",
-        "Parallax Painter - Music 2.4v",
-        "Parallax Painter - Music 3.4v",
-        "Parallax Painter - Music 4.4v",
-        "Parallax Painter - Music 5.4v",
-        "Parallax Painter - Music 6.4v",
-        "SMP.set"
-      ]
-    },
-    "/data/songs/quartet-st/Andrew Gower": {
-      "siblings": [],
-      "subdirs": {
-        "Parallax Painter": [
-          "Parallax Painter - Music 1.4v",
-          "Parallax Painter - Music 2.4v",
-          "Parallax Painter - Music 3.4v",
-          "Parallax Painter - Music 4.4v",
-          "Parallax Painter - Music 5.4v",
-          "Parallax Painter - Music 6.4v",
-          "SMP.set"
-        ]
-      }
-    },
-    "/data/songs/quartet-st/Archmage/M.S.I. Sound Demo": {
-      "siblings": [
-        "13 Fishy.4v",
-        "14 Disharmonica.4v",
-        "15 Les Miserables.4v",
-        "16 MSI Demo - Intro.4v",
-        "2 Blastoff.4v",
-        "3 Axel Foley.4v",
-        "4 Shocker.4v",
-        "5 Mretinz.4v",
-        "8 Satan.4v",
-        "SMP.set"
-      ]
-    },
-    "/data/songs/quartet-st/Archmage": {
-      "siblings": [],
-      "subdirs": {
-        "M.S.I. Sound Demo": [
-          "13 Fishy.4v",
-          "14 Disharmonica.4v",
-          "15 Les Miserables.4v",
-          "16 MSI Demo - Intro.4v",
-          "2 Blastoff.4v",
-          "3 Axel Foley.4v",
-          "4 Shocker.4v",
-          "5 Mretinz.4v",
-          "8 Satan.4v",
-          "SMP.set"
-        ]
-      }
-    },
-    "/data/songs/quartet-st/BB/TEC V8 Demo": {
-      "siblings": [
-        "03 Night.4v",
-        "03 Night.set",
-        "04 Dark.4v",
-        "04 Dark.set",
-        "05 Winds.4v",
-        "05 Winds.set",
-        "06 Stars.4v",
-        "06 Stars.set",
-        "07 Sky.4v",
-        "07 Sky.set",
-        "08 Cloud.4v",
-        "08 Cloud.set",
-        "09 Sides.4v",
-        "09 Sides.set",
-        "10 Fight.4v",
-        "10 Fight.set",
-        "11 Flash.4v",
-        "11 Flash.set",
-        "12 Light.4v",
-        "12 Light.set",
-        "13 Wild.4v",
-        "13 Wild.set",
-        "14 High.4v",
-        "14 High.set"
-      ]
-    },
-    "/data/songs/quartet-st/Belwon (Waldemar Belwon)/Music Show Nr 1": {
-      "siblings": [
-        "Big Bang.4v",
-        "Big Bang.set",
-        "Hey.4v",
-        "Hey.set",
-        "Power of life.4v",
-        "Power of life.set"
-      ]
-    },
-    "/data/songs/quartet-st/Budgie": {
-      "siblings": [
-        "Cbh.4v",
-        "Duran1.4v",
-        "Flying.4v",
-        "Juliet.4v",
-        "Newone.4v",
-        "Neworder.4v",
-        "SMP.set",
-        "Shape.4v",
-        "Shape.set",
-        "Tunnel.4v"
-      ]
-    },
     "/data/songs/quartet-st": {
       "siblings": [
         "MIG.4v",
@@ -88807,6 +88155,278 @@
         ]
       }
     },
+    "/data/songs/quartet-st/- unknown/Christge": {
+      "siblings": [
+        "tgentm.4v",
+        "tgentm.set"
+      ]
+    },
+    "/data/songs/quartet-st/- unknown/Goldotte/part 1": {
+      "siblings": [
+        "SMP.set",
+        "tune1.4v",
+        "tune10.4v",
+        "tune2.4v",
+        "tune3.4v",
+        "tune4.4v",
+        "tune5.4v",
+        "tune6.4v",
+        "tune7.4v",
+        "tune8.4v",
+        "tune9.4v"
+      ]
+    },
+    "/data/songs/quartet-st/- unknown/Goldotte": {
+      "siblings": [],
+      "subdirs": {
+        "part 1": [
+          "SMP.set",
+          "tune1.4v",
+          "tune10.4v",
+          "tune2.4v",
+          "tune3.4v",
+          "tune4.4v",
+          "tune5.4v",
+          "tune6.4v",
+          "tune7.4v",
+          "tune8.4v",
+          "tune9.4v"
+        ],
+        "part 2": [
+          "SMP.set",
+          "car1.4v",
+          "car2.4v",
+          "car3.4v",
+          "car4.4v",
+          "car5.4v",
+          "car6.4v"
+        ]
+      }
+    },
+    "/data/songs/quartet-st/- unknown/Goldotte/part 2": {
+      "siblings": [
+        "SMP.set",
+        "car1.4v",
+        "car2.4v",
+        "car3.4v",
+        "car4.4v",
+        "car5.4v",
+        "car6.4v"
+      ]
+    },
+    "/data/songs/quartet-st/- unknown/Mega4": {
+      "siblings": [
+        "SMP.set",
+        "tune 1.4v",
+        "tune 2.4v",
+        "tune 3.4v"
+      ]
+    },
+    "/data/songs/quartet-st/- unknown/Polish": {
+      "siblings": [
+        "tune a.4v",
+        "tune a.set",
+        "tune b.4v",
+        "tune b.set",
+        "tune c.4v",
+        "tune c.set",
+        "tune d.4v",
+        "tune d.set",
+        "tune f.4v",
+        "tune f.set",
+        "tune h.4v",
+        "tune h.set"
+      ]
+    },
+    "/data/songs/quartet-st/- unknown/quartet demo tunes": {
+      "siblings": [
+        "Quartet Demo Tunes 01.4v",
+        "Quartet Demo Tunes 02.4v",
+        "Quartet Demo Tunes 03.4v",
+        "Quartet Demo Tunes 04.4v",
+        "Quartet Demo Tunes 05.4v",
+        "Quartet Demo Tunes 06.4v",
+        "SMP.set"
+      ]
+    },
+    "/data/songs/quartet-st/- unknown/unknown demo": {
+      "siblings": [
+        "SMP.set",
+        "dem01.4v",
+        "dem02.4v",
+        "dem03.4v",
+        "dem04.4v",
+        "dem05.4v",
+        "dem06.4v",
+        "dem07.4v",
+        "dem08.4v",
+        "dem14.4v",
+        "demo03.4v",
+        "graceval.4v",
+        "miami.4v",
+        "row.4v"
+      ]
+    },
+    "/data/songs/quartet-st/607": {
+      "siblings": [
+        "Good Old Times.4v",
+        "Good Old Times.set",
+        "Intense Stuff.4v",
+        "Intense Stuff.set"
+      ]
+    },
+    "/data/songs/quartet-st/Andrew Gower/Parallax Painter": {
+      "siblings": [
+        "Parallax Painter - Music 1.4v",
+        "Parallax Painter - Music 2.4v",
+        "Parallax Painter - Music 3.4v",
+        "Parallax Painter - Music 4.4v",
+        "Parallax Painter - Music 5.4v",
+        "Parallax Painter - Music 6.4v",
+        "SMP.set"
+      ]
+    },
+    "/data/songs/quartet-st/Andrew Gower": {
+      "siblings": [],
+      "subdirs": {
+        "Parallax Painter": [
+          "Parallax Painter - Music 1.4v",
+          "Parallax Painter - Music 2.4v",
+          "Parallax Painter - Music 3.4v",
+          "Parallax Painter - Music 4.4v",
+          "Parallax Painter - Music 5.4v",
+          "Parallax Painter - Music 6.4v",
+          "SMP.set"
+        ]
+      }
+    },
+    "/data/songs/quartet-st/Archmage/M.S.I. Sound Demo": {
+      "siblings": [
+        "13 Fishy.4v",
+        "14 Disharmonica.4v",
+        "15 Les Miserables.4v",
+        "16 MSI Demo - Intro.4v",
+        "2 Blastoff.4v",
+        "3 Axel Foley.4v",
+        "4 Shocker.4v",
+        "5 Mretinz.4v",
+        "8 Satan.4v",
+        "SMP.set"
+      ]
+    },
+    "/data/songs/quartet-st/Archmage": {
+      "siblings": [],
+      "subdirs": {
+        "M.S.I. Sound Demo": [
+          "13 Fishy.4v",
+          "14 Disharmonica.4v",
+          "15 Les Miserables.4v",
+          "16 MSI Demo - Intro.4v",
+          "2 Blastoff.4v",
+          "3 Axel Foley.4v",
+          "4 Shocker.4v",
+          "5 Mretinz.4v",
+          "8 Satan.4v",
+          "SMP.set"
+        ]
+      }
+    },
+    "/data/songs/quartet-st/BB/TEC V8 Demo": {
+      "siblings": [
+        "03 Night.4v",
+        "03 Night.set",
+        "04 Dark.4v",
+        "04 Dark.set",
+        "05 Winds.4v",
+        "05 Winds.set",
+        "06 Stars.4v",
+        "06 Stars.set",
+        "07 Sky.4v",
+        "07 Sky.set",
+        "08 Cloud.4v",
+        "08 Cloud.set",
+        "09 Sides.4v",
+        "09 Sides.set",
+        "10 Fight.4v",
+        "10 Fight.set",
+        "11 Flash.4v",
+        "11 Flash.set",
+        "12 Light.4v",
+        "12 Light.set",
+        "13 Wild.4v",
+        "13 Wild.set",
+        "14 High.4v",
+        "14 High.set"
+      ]
+    },
+    "/data/songs/quartet-st/BB": {
+      "siblings": [],
+      "subdirs": {
+        "TEC V8 Demo": [
+          "03 Night.4v",
+          "03 Night.set",
+          "04 Dark.4v",
+          "04 Dark.set",
+          "05 Winds.4v",
+          "05 Winds.set",
+          "06 Stars.4v",
+          "06 Stars.set",
+          "07 Sky.4v",
+          "07 Sky.set",
+          "08 Cloud.4v",
+          "08 Cloud.set",
+          "09 Sides.4v",
+          "09 Sides.set",
+          "10 Fight.4v",
+          "10 Fight.set",
+          "11 Flash.4v",
+          "11 Flash.set",
+          "12 Light.4v",
+          "12 Light.set",
+          "13 Wild.4v",
+          "13 Wild.set",
+          "14 High.4v",
+          "14 High.set"
+        ]
+      }
+    },
+    "/data/songs/quartet-st/Belwon (Waldemar Belwon)/Music Show Nr 1": {
+      "siblings": [
+        "Big Bang.4v",
+        "Big Bang.set",
+        "Hey.4v",
+        "Hey.set",
+        "Power of life.4v",
+        "Power of life.set"
+      ]
+    },
+    "/data/songs/quartet-st/Belwon (Waldemar Belwon)": {
+      "siblings": [],
+      "subdirs": {
+        "Music Show Nr 1": [
+          "Big Bang.4v",
+          "Big Bang.set",
+          "Hey.4v",
+          "Hey.set",
+          "Power of life.4v",
+          "Power of life.set"
+        ]
+      }
+    },
+    "/data/songs/quartet-st/Budgie": {
+      "siblings": [
+        "Cbh.4v",
+        "Duran1.4v",
+        "Flying.4v",
+        "Juliet.4v",
+        "Newone.4v",
+        "Neworder.4v",
+        "SMP.set",
+        "Shape.4v",
+        "Shape.set",
+        "Tunnel.4v"
+      ]
+    },
     "/data/songs/quartet-st/Charles Callet/Advantage Tennis": {
       "siblings": [
         "Advantage Tennis - Tune 1.4v",
@@ -89144,6 +88764,31 @@
         "Why worry.set"
       ]
     },
+    "/data/songs/quartet-st/Echo": {
+      "siblings": [],
+      "subdirs": {
+        "Echo Music Disc #02": [
+          "Dragon.4v",
+          "Dragon.set",
+          "Firestorm.4v",
+          "Firestorm.set",
+          "Khaos.4v",
+          "Khaos.set",
+          "Order of Sanity.4v",
+          "Order of Sanity.set",
+          "Silkworm.4v",
+          "Silkworm.set",
+          "Telephone.4v",
+          "Telephone.set",
+          "Triumphant.4v",
+          "Triumphant.set",
+          "Unique.4v",
+          "Unique.set",
+          "Why worry.4v",
+          "Why worry.set"
+        ]
+      }
+    },
     "/data/songs/quartet-st/Fabrice Smadja": {
       "siblings": [
         "Back to the golden age.4v",
@@ -89267,6 +88912,21 @@
         "22 Zique.4v",
         "22 Zique.set"
       ]
+    },
+    "/data/songs/quartet-st/Jo": {
+      "siblings": [],
+      "subdirs": {
+        "TEC V8 Demo": [
+          "01 ESS 2.4v",
+          "01 ESS 2.set",
+          "02 Delir.4v",
+          "02 Delir.set",
+          "21 Yonta.4v",
+          "21 Yonta.set",
+          "22 Zique.4v",
+          "22 Zique.set"
+        ]
+      }
     },
     "/data/songs/quartet-st/Jon S. Stock/Warriors Of Light": {
       "siblings": [
@@ -89968,19 +89628,6 @@
         "Manic Demo Intro.set"
       ]
     },
-    "/data/songs/quartet-st/Spector/Reflex Demo": {
-      "siblings": [
-        "Reflex 1.4v",
-        "Reflex 2.4v",
-        "Reflex 3.4v",
-        "Reflex 4.4v",
-        "Reflex 5.4v",
-        "Reflex 6.4v",
-        "Reflex 7.4v",
-        "Reflex 8.4v",
-        "SMP.set"
-      ]
-    },
     "/data/songs/quartet-st/Spector": {
       "siblings": [],
       "subdirs": {
@@ -90002,6 +89649,19 @@
           "SMP.set"
         ]
       }
+    },
+    "/data/songs/quartet-st/Spector/Reflex Demo": {
+      "siblings": [
+        "Reflex 1.4v",
+        "Reflex 2.4v",
+        "Reflex 3.4v",
+        "Reflex 4.4v",
+        "Reflex 5.4v",
+        "Reflex 6.4v",
+        "Reflex 7.4v",
+        "Reflex 8.4v",
+        "SMP.set"
+      ]
     },
     "/data/songs/quartet-st/Spherical/Quartet Demo II - Music Non Stop": {
       "siblings": [
@@ -90127,6 +89787,33 @@
         "MOB demo - Xenon II.set"
       ]
     },
+    "/data/songs/quartet-st/T. Taylor": {
+      "siblings": [],
+      "subdirs": {
+        "The Quartet Sound Demo": [
+          "MOB demo - Bitplanes.4v",
+          "MOB demo - Bitplanes.set",
+          "MOB demo - Digitronic.4v",
+          "MOB demo - Digitronic.set",
+          "MOB demo - Human Race IV.4v",
+          "MOB demo - Human Race IV.set",
+          "MOB demo - MOB De-pack Muzak.4v",
+          "MOB demo - MOB De-pack Muzak.set",
+          "MOB demo - Mad Max Level 16.4v",
+          "MOB demo - Mad Max Level 16.set",
+          "MOB demo - Robo Technique 2.4v",
+          "MOB demo - Robo Technique 2.set",
+          "MOB demo - Robo Technique.4v",
+          "MOB demo - Robo Technique.set",
+          "MOB demo - Strange lands.4v",
+          "MOB demo - Strange lands.set",
+          "MOB demo - Trains.4v",
+          "MOB demo - Trains.set",
+          "MOB demo - Xenon II.4v",
+          "MOB demo - Xenon II.set"
+        ]
+      }
+    },
     "/data/songs/quartet-st/TFC": {
       "siblings": [
         "tune 1.4v",
@@ -90160,6 +89847,27 @@
         "20 Klik.4v",
         "20 Klik.set"
       ]
+    },
+    "/data/songs/quartet-st/Tec": {
+      "siblings": [],
+      "subdirs": {
+        "TEC V8 Demo": [
+          "00 Tec V8 demo introtune.4v",
+          "00 Tec V8 demo introtune.set",
+          "15 Red.4v",
+          "15 Red.set",
+          "16 Blue.4v",
+          "16 Blue.set",
+          "17 Grey.4v",
+          "17 Grey.set",
+          "18 Gold.4v",
+          "18 Gold.set",
+          "19 Silk.4v",
+          "19 Silk.set",
+          "20 Klik.4v",
+          "20 Klik.set"
+        ]
+      }
     },
     "/data/songs/quartet-st/Tony Williams": {
       "siblings": [
@@ -90829,6 +90537,7 @@
         "galway-wizball.sid",
         "hubbard-commando.sid",
         "jch-awry-sidfactory2.sid",
+        "jch-coops-ups-jchnewplayer20.sid",
         "jch-tyne-cheesecutter2.sid",
         "lees-last-ninja.sid",
         "proton-cybernoid-goattracker2.sid",
