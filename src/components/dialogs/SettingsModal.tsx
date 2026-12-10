@@ -30,6 +30,7 @@ import { CustomSelect } from '@components/common/CustomSelect';
 import { AIKeysPanel } from '@components/ai/AIKeysPanel';
 import { PlaybackEnginesPanel } from '@components/dialogs/PlaybackEnginesPanel';
 import { SettingsSection, SettingsVisibleSectionsContext } from '@components/dialogs/SettingsSection';
+import { SIDPlaybackSettings } from '@components/dialogs/SIDPlaybackSettings';
 import { filterSettingsEntries, SETTINGS_SEARCH_INDEX } from '@/lib/settingsSearch';
 
 import { Button } from '../ui/Button';
@@ -855,6 +856,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
               </SettingsSection>
 
               {/* SID Hardware */}
+              <SettingsSection id="sid-playback">
+                <h3 className="text-ft2-highlight text-xs font-bold mb-3 tracking-wide">SID PLAYBACK</h3>
+                <SIDPlaybackSettings />
+              </SettingsSection>
+
               <SettingsSection id="sid-hardware">
                 <h3 className="text-ft2-highlight text-xs font-bold mb-3 tracking-wide flex items-center gap-2">
                   <Usb size={14} className="text-ft2-highlight" />

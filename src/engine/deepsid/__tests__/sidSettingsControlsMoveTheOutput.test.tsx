@@ -51,8 +51,7 @@ import { C64SIDEngine } from '../../C64SIDEngine';
 import { ScriptNodePlayerEngine } from '../engines/ScriptNodePlayerEngine';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useMixerStore } from '@/stores/useMixerStore';
-import { useFormatStore } from '@/stores/useFormatStore';
-import { SIDSettingsTab } from '@/components/dialogs/sid/SIDSettingsTab';
+import { SIDPlaybackSettings } from '@/components/dialogs/SIDPlaybackSettings';
 
 const DEEPSID = join(__dirname, '../../../../public/deepsid/');
 const fixture = (f: string) => new Uint8Array(readFileSync(join(__dirname, '../../../lib/sid/__tests__/fixtures', f)));
@@ -165,20 +164,15 @@ afterEach(() => {
 });
 
 describe('SID Settings controls move the output', () => {
-  it('the Settings tab writes each control where the engines read it (settings store, the song\'s channel mutes)', () => {
-    useFormatStore.setState({ sidMetadata: { secondSID: true, thirdSID: false } as never });
+  it('the Settings dialog SID Playback section writes clock and buffer size to the settings store the engines read', () => {
     useSettingsStore.setState({ sidEngine: 'jssid' });
-    const ui = render(<SIDSettingsTab />);
+    const ui = render(<SIDPlaybackSettings />);
     fireEvent.change(ui.getByTestId('select-auto|PAL|NTSC'), { target: { value: 'NTSC' } });
     expect(useSettingsStore.getState().sidClockSpeed).toBe('NTSC');
     fireEvent.change(ui.getByTestId('select-auto|1024|2048|4096|8192|16384'), { target: { value: '4096' } });
     expect(useSettingsStore.getState().sidBufferSize).toBe(4096);
-    fireEvent.click(ui.getByLabelText('ASID Hardware Output'));
-    expect(useSettingsStore.getState()).toMatchObject({ asidEnabled: true, sidHardwareMode: 'asid' });
-    // A 2SID has 6 voices; chip 2 voice 1 is the song's channel 4.
-    fireEvent.click(ui.getByLabelText('Chip 2 Voice 1'));
-    expect(useMixerStore.getState().channels[3].muted).toBe(true);
-    useMixerStore.getState().setChannelMute(3, false);
+    fireEvent.change(ui.getByTestId('select-auto|6581|8580'), { target: { value: '8580' } });
+    expect(useSettingsStore.getState().sidChipModel).toBe('8580');
   });
 
   it('clock: jsSID runs a forced NTSC on the NTSC machine (it ran every tune on PAL)', async () => {

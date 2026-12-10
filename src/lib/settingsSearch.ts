@@ -49,6 +49,7 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
   { id: 'midi-tools', tab: 'midi', section: 'MIDI Tools', keywords: ['Controller Setup Wizard', 'Detect and configure MIDI controller', 'Controller Mapper', 'Visual mapping editor for knobs, faders, buttons', 'NKS'] },
   { id: 'kk-light-guide', tab: 'midi', section: 'KK Light Guide', keywords: ['Komplete Kontrol', 'keyboard lights'] },
   { id: 'sid-engine', tab: 'sid', section: 'SID Player Engine', keywords: ['Choose emulation engine for C64 SID music', '.sid files', 'Commodore 64'] },
+  { id: 'sid-playback', tab: 'sid', section: 'SID Playback', keywords: ['Chip Model Override', 'MOS 6581', 'MOS 8580', 'Clock Speed Override', 'PAL', 'NTSC', 'Audio Buffer Size', 'latency'] },
   { id: 'sid-hardware', tab: 'sid', section: 'SID Hardware Output', keywords: ['Route to real MOS 6581/8580 chips via USB-SID-Pico', 'Transport', 'ASID', 'USB'] },
   { id: 'about', tab: 'about', section: 'About', keywords: ['DEViLBOX', 'TB-303 Acid Tracker', 'Settings are saved automatically', 'version'] },
   { id: 'modland', tab: 'about', section: 'Modland Integration', keywords: ['Contribution modal for unknown modules', 'Clear dismissed files'] },
