@@ -5,7 +5,8 @@
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { parseSteveBarrettFile, identifySteveBarrett } from '@/lib/import/formats/SteveBarrettParser';
+import { parseSteveBarrettFile, identifySteveBarrett, steveBarrettChordArpeggio, steveBarrettChordMask } from '@/lib/import/formats/SteveBarrettParser';
+import { SBR_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
 import { exportSteveBarrett } from '@/lib/export/SteveBarrettExporter';
 import { exportNativeSong } from '@/lib/export/nativeExportRouter';
 import { encodeRobHubbardPattern } from '@/engine/uade/encoders/RobHubbardEncoder';
@@ -67,5 +68,42 @@ describe('Steve Barrett grid and export', () => {
     expect(data[x.offset]).toBe(bytes[x.offset] + 1);
     const re = parseSteveBarrettFile(data.slice().buffer as ArrayBuffer, NAME);
     expect(re.patterns[x.pattern].channels[x.channel].rows[x.row].note).toBe(x.note + 1);
+  });
+
+  it('note events show their envelope prefix as an effect: voice 1 rows 0 and 32 play envelope 2 ($C2 at $D35)', () => {
+    const song = load();
+    for (const row of [0, 32]) {
+      const cell = song.patterns[0].channels[0].rows[row];
+      expect([cell.effTyp, cell.eff]).toEqual([SBR_FX.envelope, 2]);
+    }
+    expect(bytes[0xd35]).toBe(0xc2);
+    const fx = song.uadeVariableLayout!.commandBytes!.find((c) => c.pattern === 0 && c.channel === 0 && c.row === 0)!;
+    expect(fx.env).toBe(0xd35);
+  });
+
+  it('a $7D chord of two table notes is arpeggio 0xy; three notes stay a private chord', () => {
+    const m = identifySteveBarrett(bytes)!;
+    // Street Fighter chord table at $9CC: 3,5,6,7,8,9,4,12; mask $48 = bits 3 and 6 = +7, +4.
+    expect(steveBarrettChordArpeggio(bytes, m, 0x48)).toBe(0x74);
+    expect(steveBarrettChordMask(bytes, m, 0x74)).toBe(0x48);
+    expect(steveBarrettChordArpeggio(bytes, m, 0xc8)).toBe(-1);
+  });
+
+  it('an edited envelope changes only its prefix byte and reloads', async () => {
+    const song = load();
+    setGridBaseline(baselineOf(song.patterns));
+    const all = song.uadeVariableLayout!.commandBytes!;
+    const x = all.find((c) => c.env >= 0 && all.filter((d) => d.env === c.env).length === 1)!;
+    expect(x).toBeDefined();
+    const cell = song.patterns[x.pattern].channels[x.channel].rows[x.row];
+    const col = cell.effTyp === SBR_FX.envelope ? 'eff' : 'eff2';
+    const to = ((bytes[x.env] & 0x1f) + 1) % 32;
+    cell[col] = to;
+    const r = await exportSteveBarrett(song);
+    expect(r.warnings).toEqual([]);
+    expect(diffAt(r.data, bytes)).toEqual([x.env]);
+    expect(r.data[x.env]).toBe(0xc0 | to);
+    const re = parseSteveBarrettFile(r.data.slice().buffer as ArrayBuffer, NAME).patterns[x.pattern].channels[x.channel].rows[x.row];
+    expect(col === 'eff' ? [re.effTyp, re.eff] : [re.effTyp2, re.eff2]).toEqual([SBR_FX.envelope, to]);
   });
 });

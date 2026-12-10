@@ -1,4 +1,4 @@
-# Command-stream format effects (Riff Raff, Howie Davies, Hippel CoSo, Sound Programming Language, Ron Klaren, AM-Composer)
+# Command-stream format effects (Riff Raff, Howie Davies, Hippel CoSo, Sound Programming Language, Ron Klaren, AM-Composer, Steve Barrett)
 
 Source: src/lib/import/formats/commandStreamEffectGlyphs.ts, the table the grid renderer imports. These formats store compiled per-channel command streams; the editor shows them as a tick grid. None of their commands is a standard effect: a cell stores the effTyp below and the one-byte eff operand verbatim (the stream's argument byte). effTyp is one global id space, so write exactly these numbers with set_cells; the standard table (topic pc-tracker-composing) does not apply.
 
@@ -114,6 +114,18 @@ Formats: medley.
 Formats: amComposer.
 
 - effTyp 1456 (0x5B0), grid Jxx: arpeggio. Parameter: none; the periods stay in the loaded entry.
+
+### Steve Barrett (note-event command byte 0x7a..0x7f, effTyp = 0x5c0 + its low nibble, eff = the parameter byte (0x7b, 0x7e and 0x7f have none, eff 0); envelope prefix 0xc0..0xdf, effTyp 0x5c0, eff = the envelope number; a 0x7d chord of two notes shows as standard 0xy; a command can change to one of the same length (0x7a/0x7c/0x7d or 0x7b/0x7e/0x7f), not be added or removed)
+
+Formats: steveBarrett.
+
+- effTyp 1472 (0x5C0), grid Exx: envelope. Parameter: envelope number 0..31.
+- effTyp 1482 (0x5CA), grid Dxx: vibrato delay. Parameter: ticks before the vibrato starts.
+- effTyp 1483 (0x5CB), grid Xxx: slide b. Parameter: none, eff 0 (a slide or glide the nuade port does not play).
+- effTyp 1484 (0x5CC), grid Hxx: chord hold. Parameter: chord table bit mask.
+- effTyp 1485 (0x5CD), grid Cxx: chord. Parameter: chord table bit mask.
+- effTyp 1486 (0x5CE), grid Yxx: slide e. Parameter: none, eff 0 (a slide or glide the nuade port does not play).
+- effTyp 1487 (0x5CF), grid Zxx: slide f. Parameter: none, eff 0 (a slide or glide the nuade port does not play).
 
 ## Not verified
 

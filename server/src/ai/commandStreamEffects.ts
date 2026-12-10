@@ -4,7 +4,7 @@
 // "command-stream-effects" and docs/formats/command-stream-effects.md (kept equal by
 // src/utils/__tests__/commandStreamEffects.test.ts). Gaps: thoughts/spot/2026-11-12_effect-mapping-gaps.md.
 import { type EffectBlock, PARAM_NOT_DOCUMENTED, renderBlocks, rowsFromFx } from './effectBlockDoc';
-import { AMC_FX, CS_EFFECT_GLYPH, HC_FX, HD_FX, HS_FX, MD_FX, PR_FX, RK_FX, RR_FX, ST_FX, SPL_FX as CS_SPL_FX } from '../../../src/lib/import/formats/commandStreamEffectGlyphs';
+import { AMC_FX, SBR_FX, CS_EFFECT_GLYPH, HC_FX, HD_FX, HS_FX, MD_FX, PR_FX, RK_FX, RR_FX, ST_FX, SPL_FX as CS_SPL_FX } from '../../../src/lib/import/formats/commandStreamEffectGlyphs';
 
 export const COMMAND_STREAM_TOPIC = 'command-stream-effects';
 
@@ -19,9 +19,10 @@ export const COMMAND_STREAM_BLOCKS: readonly EffectBlock[] = [
   { formats: ['paulRobotham'], title: 'Paul Robotham (voice-stream command 0x80..0xff, effTyp = 0x580 + command index & 0x1f, eff = first operand byte; fade also has a second operand)', rows: rowsFromFx(PR_FX, CS_EFFECT_GLYPH) },
   { formats: ['medley'], title: 'Medley (track-stream command 0x80 | command, effTyp = 0x5a0 + command number, eff = the parameter byte; Randomtrack picks its track at run time and ends the grid walk of that voice)', rows: rowsFromFx(MD_FX, CS_EFFECT_GLYPH) },
   { formats: ['amComposer'], title: 'AM-Composer (arpeggio entry whose eight periods are not a 0xy chord; the cell reads J00 and keeps the loaded periods, eff is 0; a plain chord shows as standard 0xy)', rows: rowsFromFx(AMC_FX, CS_EFFECT_GLYPH, () => 'none; the periods stay in the loaded entry') },
+  { formats: ['steveBarrett'], title: 'Steve Barrett (note-event command byte 0x7a..0x7f, effTyp = 0x5c0 + its low nibble, eff = the parameter byte (0x7b, 0x7e and 0x7f have none, eff 0); envelope prefix 0xc0..0xdf, effTyp 0x5c0, eff = the envelope number; a 0x7d chord of two notes shows as standard 0xy; a command can change to one of the same length (0x7a/0x7c/0x7d or 0x7b/0x7e/0x7f), not be added or removed)', rows: rowsFromFx(SBR_FX, CS_EFFECT_GLYPH, (t) => ({ [SBR_FX.envelope]: 'envelope number 0..31', [SBR_FX.vibratoDelay]: 'ticks before the vibrato starts', [SBR_FX.chordHold]: 'chord table bit mask', [SBR_FX.chord]: 'chord table bit mask', [SBR_FX.slideB]: 'none, eff 0 (a slide or glide the nuade port does not play)', [SBR_FX.slideE]: 'none, eff 0 (a slide or glide the nuade port does not play)', [SBR_FX.slideF]: 'none, eff 0 (a slide or glide the nuade port does not play)' } as Record<number, string>)[t]) },
 ];
 
-export const COMMAND_STREAM_DOC = `# Command-stream format effects (Riff Raff, Howie Davies, Hippel CoSo, Sound Programming Language, Ron Klaren, AM-Composer)
+export const COMMAND_STREAM_DOC = `# Command-stream format effects (Riff Raff, Howie Davies, Hippel CoSo, Sound Programming Language, Ron Klaren, AM-Composer, Steve Barrett)
 
 Source: src/lib/import/formats/commandStreamEffectGlyphs.ts, the table the grid renderer imports. These formats store compiled per-channel command streams; the editor shows them as a tick grid. None of their commands is a standard effect: a cell stores the effTyp below and the one-byte eff operand verbatim (the stream's argument byte). effTyp is one global id space, so write exactly these numbers with set_cells; the standard table (topic pc-tracker-composing) does not apply.
 

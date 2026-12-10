@@ -4,7 +4,7 @@
  * SINGLE SOURCE OF TRUTH for the effTyp integers these two formats' commands occupy in the tracker grid. None is
  * an XM effect; each keeps its own id and its operand verbatim (low byte), named in the player's terms
  * (third-party/nuade/players/{riffraff,howiedavies}). `effTyp` is a GLOBAL id space shared by every format's
- * display path (xmEffectToString + TrackerGLRenderer + TrackerCanvas2DRenderer); the blocks are 0x510..0x517, 0x520..0x521, 0x530..0x531, 0x540..0x542, 0x550..0x554, 0x560..0x56F and 0x5b0
+ * display path (xmEffectToString + TrackerGLRenderer + TrackerCanvas2DRenderer); the blocks are 0x510..0x517, 0x520..0x521, 0x530..0x531, 0x540..0x542, 0x550..0x554, 0x560..0x56F, 0x5b0 and 0x5c0..0x5cf
  * (beathovenEffectGlyphs.ts holds 0x500..0x503).
  *
  * ZERO imports on purpose - imported by the renderer workers.
@@ -162,8 +162,31 @@ export const AMC_FX = {
   arpeggio: AMC_FX_BASE,
 } as const;
 
+export const SBR_FX_BASE = 0x5c0;
+/**
+ * Steve Barrett note-event commands (sbr_module.c sbr_decode_event): command byte $7A..$7F -> SBR_FX_BASE + its low
+ * nibble, eff = its parameter byte verbatim; the envelope prefix $C0..$DF -> SBR_FX_BASE, eff = the envelope number.
+ * A $7D chord of two notes shows as standard 0xy instead (SteveBarrettParser.ts steveBarrettChordArpeggio).
+ */
+export const SBR_FX = {
+  /** E: envelope prefix; picks the note's volume envelope and vibrato (stevebarrett.c start_env). */
+  envelope: SBR_FX_BASE,
+  /** D: $7A vibrato delay, ticks before the vibrato starts. */
+  vibratoDelay: SBR_FX_BASE + 0xa,
+  /** X: $7B, a slide or glide the player port does not model. */
+  slideB: SBR_FX_BASE + 0xb,
+  /** H: $7C held chord; the parameter is the chord table bit mask, played as an arpeggio on this note and the next ones. */
+  chordHold: SBR_FX_BASE + 0xc,
+  /** C: $7D chord on this note whose notes are not a 0xy (bit mask of the chord table). */
+  chord: SBR_FX_BASE + 0xd,
+  /** Y: $7E, a slide or glide the player port does not model. */
+  slideE: SBR_FX_BASE + 0xe,
+  /** Z: $7F, a slide or glide the player port does not model. */
+  slideF: SBR_FX_BASE + 0xf,
+} as const;
+
 export const CS_FX_MIN = RR_FX_BASE;
-export const CS_FX_MAX = AMC_FX.arpeggio;
+export const CS_FX_MAX = SBR_FX.slideF;
 
 export const CS_EFFECT_GLYPH: Record<number, string> = {
   [RR_FX.setVolume]: 'V', [RR_FX.volumeSlide]: 'S', [RR_FX.volumeSlideRate]: 'R', [RR_FX.masterFade]: 'F',
@@ -180,6 +203,8 @@ export const CS_EFFECT_GLYPH: Record<number, string> = {
   [MD_FX.volume]: 'V', [MD_FX.randomTrack]: 'R', [MD_FX.transpose]: 'T',
   [SPL_FX.extraNote1]: 'N', [SPL_FX.extraNote2]: 'N', [SPL_FX.extraNote3]: 'N',
   [AMC_FX.arpeggio]: 'J',
+  [SBR_FX.envelope]: 'E', [SBR_FX.vibratoDelay]: 'D', [SBR_FX.slideB]: 'X', [SBR_FX.chordHold]: 'H', [SBR_FX.chord]: 'C',
+  [SBR_FX.slideE]: 'Y', [SBR_FX.slideF]: 'Z',
 };
 
 /** A command of these formats as a 3-char grid token, or null outside the blocks. */

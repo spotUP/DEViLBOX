@@ -28,6 +28,7 @@ import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder
 import { steveBarrettEncoder } from '@/engine/uade/encoders/SteveBarrettEncoder';
 import { periodToGridNote } from '@/lib/amiga/periodNotes';
 import { createSamplerInstrument } from './AmigaUtils';
+import { SBR_FX } from './commandStreamEffectGlyphs';
 
 function u16BE(buf: Uint8Array, off: number): number {
   return ((buf[off] << 8) | buf[off + 1]) >>> 0;
@@ -129,16 +130,19 @@ const listStart = (b: Uint8Array, m: SteveBarrettBuild, song: number, voice: num
   s16(b, m.songs + song * SONG_BYTES + 2 * voice) - A4_BIAS;
 const patternStart = (b: Uint8Array, m: SteveBarrettBuild, n: number): number => u16BE(b, m.patterns + 2 * n) - A4_BIAS;
 
-interface SbEvent { end: boolean; stop: boolean; len: number; wave: number; duration: number; note: number; tempo: number }
+/** cmdAt / envAt: file offsets of the command byte and the envelope prefix, -1 when the event has none. */
+interface SbEvent { end: boolean; stop: boolean; len: number; wave: number; duration: number; note: number; tempo: number; cmdAt: number; envAt: number }
 
 /** sbr_decode_event: the event at `p`, or null when it runs out of the module. */
 function decodeEvent(b: Uint8Array, m: SteveBarrettBuild, p: number): SbEvent | null {
   let pos = p;
   const next = (): number => (pos < b.length ? b[pos++] : -1);
-  const ev = (end: boolean, stop: boolean, note = 0): SbEvent => ({ end, stop, len: pos - p, wave, duration, note, tempo });
+  const ev = (end: boolean, stop: boolean, note = 0): SbEvent => ({ end, stop, len: pos - p, wave, duration, note, tempo, cmdAt, envAt });
   let wave = -1;
   let duration = -1;
   let tempo = -1;
+  let cmdAt = -1;
+  let envAt = -1;
   let x = next();
   if (x < 0) return null;
   if (x === 0xff || x === 0xfe) return ev(true, x === 0xfe);
@@ -149,6 +153,7 @@ function decodeEvent(b: Uint8Array, m: SteveBarrettBuild, p: number): SbEvent | 
     if (x === 0xff) return ev(true, false);
   }
   if (x > 0xbf) {
+    envAt = pos - 1;
     if ((x = next()) < 0) return null;
     if (x === 0xff) return ev(true, false);
   }
@@ -158,6 +163,7 @@ function decodeEvent(b: Uint8Array, m: SteveBarrettBuild, p: number): SbEvent | 
   }
   const twoMore = x === 0x7a || (m.extended && (x === 0x7c || x === 0x7d));
   const oneMore = m.extended && (x === 0x7b || x === 0x7e || x === 0x7f);
+  if (twoMore || oneMore) cmdAt = pos - 1;
   if (twoMore && (next() < 0 || (x = next()) < 0)) return null;
   if (oneMore && (x = next()) < 0) return null;
   return ev(false, false, x);
@@ -201,7 +207,7 @@ function carrierRows(b: Uint8Array, start: number, lens: number[]): TrackerCell[
   return rows;
 }
 
-interface SbNote { row: number; offset: number; byte: number; transpose: number; instrument: number }
+interface SbNote { row: number; offset: number; byte: number; transpose: number; instrument: number; cmdAt: number; envAt: number }
 
 /**
  * One voice through its list (stevebarrett.c start_song / next_pattern / start_note): a note at row r holds for
@@ -241,7 +247,7 @@ function walkVoice(
       if (e.stop) return { notes, stopRow: row, endRow: row, tempos };
       if (e.end) break;
       if (e.duration >= 0) duration = e.duration;
-      notes.push({ row, offset: p + e.len - 1, byte: e.note, transpose, instrument: wave + 1 });
+      notes.push({ row, offset: p + e.len - 1, byte: e.note, transpose, instrument: wave + 1, cmdAt: e.cmdAt, envAt: e.envAt });
       row += duration + 1;
       p += e.len;
     }
@@ -294,6 +300,42 @@ function steveBarrettInstrument(b: Uint8Array, m: SteveBarrettBuild, bodies: Arr
 export function steveBarrettGridNote(b: Uint8Array, m: SteveBarrettBuild, byte: number, transpose: number): number {
   const at = m.period + 2 * ((byte + transpose) & 0xff);
   return at + 2 <= m.livePeriods && at + 2 <= b.length ? periodToGridNote(u16BE(b, at)) : 0;
+}
+
+/** The chord table offset per build (sbr_module.c s_builds .chord); the basic builds have no chords. */
+const CHORD_TABLE: Record<string, number> = { 'Advanced Ski Simulator': 0xa2b, 'Artificial Dreams': 0xa10, Dragonscape: 0x951, 'Street Fighter': 0x9cc };
+
+/** The note offsets a chord mask adds, in the chord table's bit order (stevebarrett.c build_chord). */
+function chordOffsets(b: Uint8Array, m: SteveBarrettBuild, mask: number): number[] {
+  const at = CHORD_TABLE[m.name];
+  return at === undefined ? [] : [0, 1, 2, 3, 4, 5, 6, 7].filter((bit) => (mask >> bit) & 1).map((bit) => b[at + bit] ?? 0);
+}
+
+/**
+ * A $7D chord as standard arpeggio 0xy when the driver plays note, +x, +y one per tick (two offsets of 1..15), else -1.
+ * The cycle runs on across rows where ProTracker restarts it each row.
+ */
+export function steveBarrettChordArpeggio(b: Uint8Array, m: SteveBarrettBuild, mask: number): number {
+  const o = chordOffsets(b, m, mask);
+  return o.length === 2 && o.every((x) => x >= 1 && x <= 15) ? (o[0] << 4) | o[1] : -1;
+}
+
+/** The $7D mask whose chord is arpeggio `xy`, or -1 (the inverse of steveBarrettChordArpeggio). */
+export function steveBarrettChordMask(b: Uint8Array, m: SteveBarrettBuild, xy: number): number {
+  for (let mask = 1; mask < 256; mask++) if (steveBarrettChordArpeggio(b, m, mask) === xy) return mask;
+  return -1;
+}
+
+/** $7A, $7C and $7D carry a parameter byte; $7B, $7E and $7F carry none (stevebarrett.c sbr_decode_event). */
+export const steveBarrettCommandHasParam = (cmd: number): boolean => cmd === 0x7a || cmd === 0x7c || cmd === 0x7d;
+
+/** The parameter of the command at `at`, 0 for the commands without one. */
+export const steveBarrettCommandParam = (b: Uint8Array, at: number): number => (steveBarrettCommandHasParam(b[at]) ? b[at + 1] : 0);
+
+/** The grid effect of a command byte and its parameter (commandStreamEffectGlyphs.ts SBR_FX). */
+export function steveBarrettCommandEffect(b: Uint8Array, m: SteveBarrettBuild, cmd: number, param: number): { effTyp: number; eff: number } {
+  const xy = cmd === 0x7d ? steveBarrettChordArpeggio(b, m, param) : -1;
+  return xy > 0 ? { effTyp: 0, eff: xy } : { effTyp: SBR_FX.envelope + (cmd & 0xf), eff: param };
 }
 
 export function parseSteveBarrettFile(buffer: ArrayBuffer, filename: string): TrackerSong {
@@ -382,6 +424,7 @@ export function parseSteveBarrettFile(buffer: ArrayBuffer, filename: string): Tr
   }
 
   const noteBytes: NonNullable<UADEVariablePatternLayout['noteBytes']> = [];
+  const commandBytes: NonNullable<UADEVariablePatternLayout['commandBytes']> = [];
   const usedInstruments = new Set<number>();
   shown.forEach((notes, ch) => {
     for (const n of notes) {
@@ -395,6 +438,15 @@ export function parseSteveBarrettFile(buffer: ArrayBuffer, filename: string): Tr
       usedInstruments.add(n.instrument);
       // transpose (signed semitones): cells sharing a byte under different transposes move together (sharedCellEdits.ts)
       noteBytes.push({ pattern, channel: ch, row, offset: n.offset, note, transpose: (n.transpose << 24) >> 24 });
+      // The command, then the envelope, into the effect columns the speed left free.
+      const shownFx: Array<{ effTyp: number; eff: number }> = [];
+      if (n.cmdAt >= 0 && m) shownFx.push(steveBarrettCommandEffect(buf, m, buf[n.cmdAt], steveBarrettCommandParam(buf, n.cmdAt)));
+      if (n.envAt >= 0) shownFx.push({ effTyp: SBR_FX.envelope, eff: buf[n.envAt] & 0x1f });
+      for (const fx of shownFx) {
+        if (cell.effTyp === 0 && cell.eff === 0) { cell.effTyp = fx.effTyp; cell.eff = fx.eff; }
+        else if (cell.effTyp2 === 0 && cell.eff2 === 0) { cell.effTyp2 = fx.effTyp; cell.eff2 = fx.eff; }
+      }
+      if (n.cmdAt >= 0 || n.envAt >= 0) commandBytes.push({ pattern, channel: ch, row, cmd: n.cmdAt, env: n.envAt });
     }
   });
 
@@ -411,6 +463,7 @@ export function parseSteveBarrettFile(buffer: ArrayBuffer, filename: string): Tr
     trackMap: patterns.map(() => Array.from({ length: NUM_CHANNELS }, () => -1)),
     blockRows: sorted.map(([start, lens]) => carrierRows(buf, start, lens)),
     noteBytes,
+    commandBytes,
   } : undefined;
 
   const bodies = m ? steveBarrettSamples(buf, m).bodies : [];

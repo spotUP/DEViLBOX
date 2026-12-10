@@ -381,6 +381,8 @@ export interface UADEVariablePatternLayout {
   stream?: { dataStart: number; pointersAt: number; count: number };
   /** Ben Daglish: the u16 track offset table (`base` + entry = a track's file offset), so a grown track can be moved to the file end and repointed. */
   trackTable?: { pointersAt: number; base: number };
+  /** Steve Barrett: per note cell, the file offsets of its event's command byte and envelope prefix (-1: none), so an edited effect is written back in place. */
+  commandBytes?: Array<{ pattern: number; channel: number; row: number; cmd: number; env: number }>;
   /** Dave Lowe: per file pattern, the file offsets of the u32 big-endian pointers (value = address - `base`) that reach it, so a grown section can move to the file end. */
   sectionRefs?: { base: number; at: number[][] };
   /**
