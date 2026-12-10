@@ -2144,12 +2144,6 @@ export async function tryRouteFormat(
       'JankoMrsicFlogelParser', { injectUADE: true });
   }
 
-  // ── Special FX (JD.* prefix) ──────────────────────────────────────────────
-  if (matchesExt(filename, ['jd'])) {
-    const { parseUADEFile } = await import('@lib/import/formats/UADEParser');
-    return parseUADEFile(buffer, toUADEPrefixName(originalFileName, ['jd']), prefs.uade ?? 'enhanced', subsong, preScannedMeta, companionFiles, uadeEngine);
-  }
-
   // ── Sound Player / Steve Barrett (SJS.* prefix) ───────────────────────────
   // The SoundPlayer eagleplayer plays it on the Musashi host
   // (EaglePlayerEngine) with its smp.<tune> companion; the grid is the
@@ -2808,11 +2802,12 @@ export async function tryRouteFormat(
       'JochenHippelSTParser', { injectUADE: true });
   }
 
-  // ── Special FX ST (DODA.* prefix) ────────────────────────────────────────
-  // Amiga compiled music format ("Special FX" by Special FX). Magic: "SWTD" tag.
-  if (matchesExt(filename, ['doda'])) {
+  // ── Special FX (JD.* / DODA.* prefix, .jd extension) ─────────────────────
+  // Amiga compiled music format ("Special FX" by Special FX). Grid from SpecialFXParser, audio from UADE.
+  if (matchesExt(filename, ['doda', 'jd'])) {
     const { isSpecialFXFormat, parseSpecialFXFile } = await import('@lib/import/formats/SpecialFXParser');
-    return withNativeThenUADE('specialFX', ctx,
+    const sfxCtx = matchesExt(filename, ['jd']) ? { ...ctx, originalFileName: toUADEPrefixName(originalFileName, ['jd']) } : ctx;
+    return withNativeThenUADE('specialFX', sfxCtx,
       (buf: Uint8Array | ArrayBuffer, name: string) => { if (isSpecialFXFormat(buf as ArrayBuffer)) return parseSpecialFXFile(buf as ArrayBuffer, name); return null; },
       'SpecialFXParser', { injectUADE: true });
   }
