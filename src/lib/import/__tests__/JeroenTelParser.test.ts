@@ -8,7 +8,7 @@ import { resolve } from 'path';
 import { isJeroenTelFormat, parseJeroenTelFile } from '../formats/JeroenTelParser';
 
 const DIR = resolve(import.meta.dirname, '../../../../public/data/songs/jeroen-tel');
-const FILES = ['stormlord title.jt', '../formats/insects_in_space.jt'];
+const FILES = ['stormlord title.jt', 'insects_in_space.jt'];
 
 function loadBuf(name: string): ArrayBuffer {
   const b = readFileSync(resolve(DIR, name));
