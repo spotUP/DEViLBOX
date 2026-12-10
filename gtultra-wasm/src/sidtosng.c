@@ -1412,24 +1412,40 @@ static int gInfo[8];
  * of 4 ints, 15 ints per note: voice, start, ..., instrument at +4). A trace note takes the
  * instrument of the decoded note on its voice starting within 2 frames; its instrument becomes
  * the pair (composer instrument, inferred sound), so two composer instruments with the same
- * inferred sound keep their own programs. Skipped past 63 pairs. The composer instrument alone
- * measured worse heard share on cmp-dns (.3027 -> .2751), so the inferred sound stays in the key. */
+ * inferred sound keep their own programs (cmp-dns: 14 inferred, 16 pairs, heard .3339; the
+ * composer instrument alone gives .2751). When the pairs split nothing (every inferred sound
+ * has one composer instrument: Coops_Ups, 18 inferred = 18 pairs) or exceed 63, the composer
+ * instrument alone groups the notes: Coops_Ups heard .1122 -> .1301.
+ * comp is the composer instrument + 1; 0 marks a note with no decoded match.
+ * Returns the number of instruments, 0 past 63. */
+static int keyDecoded(const NoteVec *nv, const int *comp, int pairs, int *key) {
+  int ids[64], nid = 0;
+  for (int i = 0; i < nv->n; i++) {
+    int kv = comp[i] * 4096 + (pairs ? nv->a[i].instrument : 0), j = 0;
+    while (j < nid && ids[j] != kv) j++;
+    if (j == nid) { if (nid == 63) return 0; ids[nid++] = kv; }
+    key[i] = j + 1;
+  }
+  return nid;
+}
 static void decodedInstruments(NoteVec *nv, const int32_t *dec) {
   if (!dec || dec[3] <= 0) return;
-  int *key = (int *)amalloc(sizeof(int) * (size_t)(nv->n + 1)), ids[64], nid = 0;
+  int *comp = (int *)amalloc(sizeof(int) * (size_t)(nv->n + 1));
+  int *key = (int *)amalloc(sizeof(int) * (size_t)(nv->n + 1));
   for (int i = 0; i < nv->n; i++) {
     const Note *n = &nv->a[i];
     int best = 0, bd = 3;
     for (int k = 0; k < dec[3]; k++) {
       const int32_t *d = dec + 4 + k * 15;
       int dist = abs(d[1] - n->start);
-      if (d[0] == n->voice && dist < bd) { bd = dist; best = d[4]; }
+      if (d[0] == n->voice && dist < bd) { bd = dist; best = d[4] + 1; }
     }
-    int kv = best * 4096 + n->instrument, j = 0;
-    while (j < nid && ids[j] != kv) j++;
-    if (j == nid) { if (nid == 63) return; ids[nid++] = kv; }
-    key[i] = j + 1;
+    comp[i] = best;
   }
+  int inferred = 0;
+  for (int i = 0; i < nv->n; i++) if (nv->a[i].instrument > inferred) inferred = nv->a[i].instrument;
+  int pairs = keyDecoded(nv, comp, 1, key);
+  if ((!pairs || pairs == inferred) && !keyDecoded(nv, comp, 0, key)) return;
   for (int i = 0; i < nv->n; i++) nv->a[i].instrument = key[i];
 }
 static uint8_t *convertTrace(const SidTrace *tr, const char *name, const int32_t *dec, int *outLen) {
