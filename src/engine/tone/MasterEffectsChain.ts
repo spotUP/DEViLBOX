@@ -210,10 +210,16 @@ export async function wireMasterSidechain(node: Tone.ToneAudioNode, sourceChanne
  * Called when effects are added, removed, or reordered
  */
 export async function rebuildMasterEffects(ctx: MasterEffectsContext, effects: EffectConfig[]): Promise<void> {
+  // Version guard: taken before the first await, so every call - the fast path
+  // included - supersedes a rebuild still in flight. Otherwise a fast path
+  // compared against the chain that in-flight rebuild was about to replace,
+  // and the stale chain landed last (Auto FX toggled quickly, 2026-12-10).
+  const myVersion = ++ctx.masterEffectsRebuildVersion;
   // Ask first: the fast path below compares against where each effect lives,
   // which depends on whether channels can be isolated right now.
   const aimsChannels = (await refreshChannelIsolation()).engine !== null
     && effects.some(fx => fx.enabled && isChannelTargeted(fx));
+  if (myVersion !== ctx.masterEffectsRebuildVersion) return;
   // Fast path: if only parameters changed (no add/remove/reorder), just update params.
   // Not when the slots change hands: the global chain can be empty both before
   // and after (an effect only on channels, then No FX), yet the slots must fill or empty.
@@ -222,8 +228,6 @@ export async function rebuildMasterEffects(ctx: MasterEffectsContext, effects: E
     return;
   }
 
-  // Version guard: if another rebuild starts while we're async, abort this one
-  const myVersion = ++ctx.masterEffectsRebuildVersion;
   // Debug log only (verbose in StrictMode due to double-invocation)
   // console.log('[ToneEngine] rebuildMasterEffects v' + myVersion + ', effects:', effects.map(e => `${e.type}(${e.id})`));
 
