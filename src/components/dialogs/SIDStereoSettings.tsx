@@ -14,6 +14,8 @@ import { Headphones, RotateCcw } from 'lucide-react';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { getActiveDubBus } from '@/engine/dub/DubBus';
 import { getActiveC64SidEngine } from '@/engine/replayer/NativeEngineRouting';
+import { useSettingsStore } from '@stores/useSettingsStore';
+import { useDrumPadStore } from '@stores/useDrumPadStore';
 
 import { Button } from '@components/ui/Button';
 interface SIDStereoSettingsProps {
@@ -58,6 +60,11 @@ export const SIDStereoSettings: React.FC<SIDStereoSettingsProps> = ({ className 
   const [stereoMode, setStereoMode] = useState('none');
   const [headphones, setHeadphones] = useState(false);
   const [reverb, setReverb] = useState(0);
+  // Per-voice taps exist only on jsSID and feed only the Dub bus send path.
+  const sidEngine = useSettingsStore(s => s.sidEngine);
+  const dubOn = useDrumPadStore(s => s.dubBus.enabled);
+  const voiceFxActive = sidEngine === 'jssid' && dubOn;
+  const gateClass = voiceFxActive ? '' : 'opacity-50 pointer-events-none';
 
   const updateVoicePan = useCallback((index: number, pan: number) => {
     setVoices(prev => prev.map((v, i) => i === index ? { ...v, pan } : v));
@@ -115,6 +122,7 @@ export const SIDStereoSettings: React.FC<SIDStereoSettingsProps> = ({ className 
         </label>
       </div>
 
+      <div className={`flex flex-col gap-3 ${gateClass}`} aria-disabled={!voiceFxActive}>
       {/* Section header */}
       <div className="text-[10px] font-mono text-text-muted uppercase tracking-wide">
         Per-Voice Panning
@@ -172,6 +180,12 @@ export const SIDStereoSettings: React.FC<SIDStereoSettingsProps> = ({ className 
           {reverb}%
         </span>
       </div>
+      </div>
+      {!voiceFxActive && (
+        <div className="text-[10px] font-mono text-text-muted">
+          Works only with the jsSID engine and the Dub bus on.
+        </div>
+      )}
 
       {/* Preset buttons */}
       <div className="flex items-center gap-2 pt-1 border-t border-dark-border/50">
