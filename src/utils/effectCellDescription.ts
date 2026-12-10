@@ -13,7 +13,7 @@ import { getFT2EffectDescription } from '@/utils/ft2EffectDescriptions';
 import { TW_FX_BASE, TW_EFFECT_MEANINGS } from '@/lib/import/formats/tonyWilliamsEffectGlyphs';
 import { jxsDescribe } from '@/lib/import/formats/jxsEffectGlyphs';
 import { AMC_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
-import { DL_FX_VOL_ENV } from '@/lib/import/formats/daveLoweEffectGlyphs';
+import { DL_FX_VOL_ENV, DL_FX_PORTAMENTO, DL_FX_VIBRATO, DL_FX_PORTAMENTO_OFF, DL_FX_VIBRATO_OFF, DL_FX_FILTER, DL_FX_FLAG } from '@/lib/import/formats/daveLoweEffectGlyphs';
 import { scratchEffectSlot, SCRATCH_PATTERNS } from '@/engine/dj/DJScratchEngine';
 
 export interface EffectCellDescription {
@@ -41,6 +41,13 @@ export function describeEffectCell(effTyp: number, eff: number): EffectCellDescr
   if (effTyp === DL_FX_VOL_ENV) {
     return { command, name: 'Volume Envelope', meaning: 'Dave Lowe command 12: points the channel at a volume envelope table, which the replayer steps once per tick from the next note on.', value: `Envelope ${eff & 0xff} of the song (in order of first use)` };
   }
+
+  if (effTyp === DL_FX_PORTAMENTO) return { command, name: 'Portamento', meaning: 'Dave Lowe command 16: slides the pitch toward a target period (mode, step, target and delay words, kept as the song wrote them).', value: `Step ${eff & 0xff}` };
+  if (effTyp === DL_FX_VIBRATO) return { command, name: 'Vibrato', meaning: 'Dave Lowe command 20: starts vibrato (three long arguments, kept as the song wrote them).', value: '' };
+  if (effTyp === DL_FX_PORTAMENTO_OFF) return { command, name: 'Portamento Off', meaning: 'Dave Lowe command 24: stops the portamento.', value: '' };
+  if (effTyp === DL_FX_VIBRATO_OFF) return { command, name: 'Vibrato Off', meaning: 'Dave Lowe command 28: stops the vibrato.', value: '' };
+  if (effTyp === DL_FX_FILTER) return { command, name: 'LED Filter', meaning: 'Dave Lowe commands 44 / 48: switch the Amiga low-pass filter.', value: (eff & 0xff) ? 'Off' : 'On' };
+  if (effTyp === DL_FX_FLAG) return { command, name: 'Channel Flag', meaning: 'Dave Lowe command 52: sets a channel flag the replayer reads.', value: '' };
 
   if (effTyp === AMC_FX.arpeggio) {
     return { command, name: 'AM-Composer Arpeggio', meaning: 'Cycles the eight note periods stored in this arpeggio entry. Shown as J00 because the periods are not a plain 0xy chord (a zero or off-scale period); the entry is kept exactly as loaded. Type 0xy over it to replace it with a chord on the current note.', value: 'None (the periods live in the entry)' };

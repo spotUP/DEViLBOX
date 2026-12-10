@@ -35,8 +35,11 @@ import type { Pattern, ChannelData, TrackerCell } from '@/types';
 import type { InstrumentConfig } from '@/types/instrument';
 import type { UADEVariablePatternLayout, VariableLengthEncoder } from '@/engine/uade/UADEPatternEncoder';
 import { makeRowClock, gcd, type RowClock } from './stepRowClock';
-import { DL_FX_VOL_ENV } from './daveLoweEffectGlyphs';
+import { DL_FX_VOL_ENV, DL_COMMAND_EFFECT } from './daveLoweEffectGlyphs';
 import { createSamplerInstrument, periodToNoteIndex, amigaNoteToXM } from './AmigaUtils';
+
+/** The second-column effTyps that stand for a row's raw commands (dlCmds). */
+const DL_COMMAND_EFFECT_TYPES = new Set(Object.values(DL_COMMAND_EFFECT));
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -261,6 +264,19 @@ interface RowData {
   dlCmds?: number[];
   dlCmdsLead?: number;
   dlEndArg?: number;
+  /** The first command of dlCmds as a second-column effect (DL_COMMAND_EFFECT). */
+  effTyp2?: number;
+  eff2?: number;
+}
+
+/** The second-column effect a row's raw commands show: the first command word, its parameter where it has one. */
+export function dlCommandEffect(cmds: readonly number[]): { effTyp2: number; eff2: number } | null {
+  const word = ((cmds[0] ?? 0) << 8) | (cmds[1] ?? 0);
+  const effTyp2 = DL_COMMAND_EFFECT[word];
+  if (effTyp2 === undefined) return null;
+  // portamento: the step word (second of its four argument words); LED filter: 0 = on (44), 1 = off (48)
+  const eff2 = word === 16 ? Math.min(0xFF, ((cmds[4] ?? 0) << 8) | (cmds[5] ?? 0)) : word === 48 ? 1 : 0;
+  return { effTyp2, eff2 };
 }
 
 /** A command-stream event with its pointers already resolved to ids (instrument id 0 = pointer not a known instrument). */
@@ -301,7 +317,7 @@ export function eventsToGridRows(events: DLGridEvent[], clock: RowClock): { rows
     if (period > 0) cell.period = period;
     if (instrRepeat) cell.dlInstrRepeat = true;
     if (instrPending && instrRawPtr !== undefined) cell.dlInstrPtr = instrRawPtr;
-    if (rawPending.length > 0) cell.dlCmds = rawPending;
+    if (rawPending.length > 0) { cell.dlCmds = rawPending; Object.assign(cell, dlCommandEffect(rawPending)); }
     if (rawLead) cell.dlCmdsLead = rawLead;
     rawPending = [];
     rawLead = undefined;
@@ -443,13 +459,15 @@ function encodeRowsToStream(rows: TrackerCell[], _channel: number, step = 1, tab
   const out: number[] = [];
   let running = 0;
   const envOf = (c: TrackerCell): number => (c.effTyp === DL_FX_VOL_ENV ? (c.eff ?? 0) : 0);
+  // a cleared second effect column drops the row's raw commands
+  const cmdsOf = (c: TrackerCell): number[] => (c.effTyp2 !== undefined && DL_COMMAND_EFFECT_TYPES.has(c.effTyp2) ? (c.dlCmds ?? []) : []);
   const hasCommand = (c: TrackerCell): boolean =>
-    (c.note ?? 0) > 0 || (c.instrument ?? 0) > 0 || envOf(c) > 0 || c.dlRawDuration !== undefined || (c.dlCmds?.length ?? 0) > 0;
+    (c.note ?? 0) > 0 || (c.instrument ?? 0) > 0 || envOf(c) > 0 || c.dlRawDuration !== undefined || cmdsOf(c).length > 0;
   const emitCommands = (c: TrackerCell): void => {
     // portamento / vibrato / filter commands (DL_RAW_COMMAND_ARGS) go back verbatim, the first dlCmdsLead bytes
     // before the instrument and envelope pointers. shortcut: a raw command between the two pointers moves after both.
-    const cmds = c.dlCmds ?? [];
-    const lead = c.dlCmdsLead ?? 0;
+    const cmds = cmdsOf(c);
+    const lead = cmds.length > 0 ? (c.dlCmdsLead ?? 0) : 0;
     out.push(...cmds.slice(0, lead));
     if (tables) emitPointers(c, tables);
     out.push(...cmds.slice(lead));
@@ -759,8 +777,8 @@ export async function parseDaveLoweFile(
               ...(sRows[r].dlCmdsLead ? { dlCmdsLead: sRows[r].dlCmdsLead } : {}),
               ...(sRows[r].dlRawDuration !== undefined ? { dlRawDuration: sRows[r].dlRawDuration } : {}),
               ...(sRows[r].dlPadding ? { dlPadding: true } : {}),
-              effTyp2: 0,
-              eff2: 0,
+              effTyp2: sRows[r].effTyp2 ?? 0,
+              eff2: sRows[r].eff2 ?? 0,
             });
           } else {
             trackerRows.push({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0, dlPadding: true });

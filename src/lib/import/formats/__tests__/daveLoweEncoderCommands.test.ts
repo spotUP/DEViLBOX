@@ -16,6 +16,7 @@ import { patchModuleByVariableLayout } from '@/lib/export/layoutPatch';
 import { baselineOf, setGridBaseline } from '@/lib/song/gridBaseline';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
+import { DL_COMMAND_EFFECT, DL_FX_VIBRATO } from '../daveLoweEffectGlyphs';
 
 afterAll(() => setGridBaseline(null));
 
@@ -201,6 +202,20 @@ describe('Dave Lowe grid re-encode of a short channel and of a repeated instrume
     // the jump (word 56) keeps its long target
     expect(hex(enc.encodePattern([cell({ note: 40, dlEnd: 56, dlEndArg: 0x1234 })], 0)).slice(-12)).toBe('003800001234');
     expect(hex(enc.encodePattern([cell({ note: 40 })], 0)).slice(-4)).toBe('0008');
+  });
+
+  it('raw commands show in the second effect column; clearing it drops them on re-encode', async () => {
+    // owner 2026-12-10: "two effect columns, I see no effects" - dlCmds were a hidden carrier (effTyp2 always 0)
+    const mb = read('public/data/songs/dave-lowe-new/m-bison.dln');
+    const bison = parseDaveLoweNewFile(mb.slice(0), 'm-bison.dln');
+    const withCmds = bison.patterns.flatMap((p) => p.channels.flatMap((c) => c.rows.filter((r) => r.dlCmds)));
+    expect(withCmds.length).toBeGreaterThan(0);
+    for (const r of withCmds) expect(DL_COMMAND_EFFECT[(r.dlCmds![0] << 8) | r.dlCmds![1]]).toBe(r.effTyp2);
+    const enc = daveLoweEncoderForStep(8, tables);
+    const vib = [0x00, 0x14, ...new Array<number>(12).fill(1)];
+    const shown = cell({ note: 40, dlCmds: vib, effTyp2: DL_FX_VIBRATO });
+    expect(commandWords(enc.encodePattern([shown], 0))[0].startsWith('0014')).toBe(true);
+    expect(commandWords(enc.encodePattern([{ ...shown, effTyp2: 0 }], 0)).some((w) => w.startsWith('0014'))).toBe(false);
   });
 });
 

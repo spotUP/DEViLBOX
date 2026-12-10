@@ -100,6 +100,8 @@ interface RowData {
   dlCmdsLead?: number;
   dlRawDuration?: number;
   dlPadding?: boolean;
+  effTyp2?: number;
+  eff2?: number;
 }
 
 function eventsToRows(
@@ -303,7 +305,7 @@ export function parseDaveLoweNewFile(buffer: ArrayBuffer, filename: string): Tra
             ...(sRows[r].dlCmdsLead ? { dlCmdsLead: sRows[r].dlCmdsLead } : {}),
             ...(sRows[r].dlRawDuration !== undefined ? { dlRawDuration: sRows[r].dlRawDuration } : {}),
             ...(sRows[r].dlPadding ? { dlPadding: true } : {}),
-            effTyp2: 0, eff2: 0,
+            effTyp2: sRows[r].effTyp2 ?? 0, eff2: sRows[r].eff2 ?? 0,
           });
         } else {
           trackerRows.push({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0, dlPadding: true });
