@@ -343,6 +343,13 @@ export function reportEnginePosition(
 ): void {
   if (!_runningEngineKeys.has(key)) return;
   useWasmPositionStore.getState().setPosition(row, songPos, channelRows, channelPositions);
+  _engineRowListener?.(row, songPos);
+}
+
+let _engineRowListener: ((row: number, songPos?: number) => void) | null = null;
+/** Every position a running engine reports, unthrottled (TrackerReplayer fires the row's meters from it); null clears. */
+export function setEngineRowListener(cb: ((row: number, songPos?: number) => void) | null): void {
+  _engineRowListener = cb;
 }
 
 /**

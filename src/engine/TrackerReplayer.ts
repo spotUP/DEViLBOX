@@ -97,7 +97,10 @@ import {
   releaseLoadedSongEngine,
   runningEngineStartSeams,
   setNativePatternLoop,
+  setEngineRowListener,
+  engineSubscriptionCount,
 } from './replayer/NativeEngineRouting';
+import { setRowsCarryNotes } from './tone/channelMeterFeed';
 // ============================================================================
 // CONSTANTS (imported from replayer/PeriodTables.ts)
 // ============================================================================
@@ -848,6 +851,10 @@ export class TrackerReplayer {
 
   // Per-deck pitch isolation (DJ mode only)
   private isDJDeck = false;           // True when created with outputNode
+  /** Engine-reported rows fire the channel meters (driveMetersFromEngineRows); scheduler rows do not. */
+  private _engineRowMeters = false;
+  private _lastEngineMeterRow = -1;
+  private _lastEngineMeterPos = -1;
   private tempoMultiplier = 1.0;      // Scheduler BPM multiplier (from pitch slider)
   private pitchMultiplier = 1.0;      // Sample playback rate multiplier
   private deckDetuneCents = 0;        // Per-deck synth detune
@@ -1404,17 +1411,41 @@ export class TrackerReplayer {
     return noteStartLevel(row, useFormatStore.getState().editorMode, instrumentVolume);
   }
 
-  private triggerVUMetersForRow(time: number): void {
+  private triggerVUMetersForRow(time: number, songPos = this.songPos, pattPos = this.pattPos): void {
     if (!this._suppressNotes || !this.song) return;
     // Read pattern data live from the tracker store so user edits are visible
     const storePatterns = useTrackerStore.getState().patterns;
-    const patternNum = this.song.songPositions[this.songPos];
+    const patternNum = this.song.songPositions[songPos];
     const livePattern = storePatterns[patternNum];
     if (!livePattern) return;
     for (let ch = 0; ch < Math.min(this.channels.length, livePattern.channels.length); ch++) {
-      const row = livePattern.channels[ch]?.rows[this.pattPos];
+      const row = livePattern.channels[ch]?.rows[pattPos];
       if (row && isPitchedNote(row.note)) this.scheduleChannelMeter(ch, this.rowMeterLevel(row), time);
     }
+  }
+
+  /**
+   * A registry engine that reports its own position (reportEnginePosition: nuade, EaglePlayer, Ron Klaren, TFMX, ...)
+   * plays while the TS scheduler runs on its own clock. The playhead follows the engine, so the meters do too: each
+   * row the engine reports flashes its notes once, processTick's scheduler rows stay silent, and the engine's level
+   * jumps feed the level only (VU-ON-ENGINE-ROWS: terramex.bds flashed scheduler rows and level jumps besides the notes).
+   */
+  private driveMetersFromEngineRows(on: boolean): void {
+    this._engineRowMeters = on;
+    this._lastEngineMeterPos = -1;
+    this._lastEngineMeterRow = -1;
+    setRowsCarryNotes(on);
+    setEngineRowListener(on ? (row, songPos) => this.engineRowReported(row, songPos ?? this.songPos) : null);
+  }
+
+  /** One engine position report: the row's notes flash when the engine reaches a row it was not on. */
+  private engineRowReported(row: number, songPos: number): void {
+    if (!this.playing || this.coordinator.hasActiveDispatch) return;
+    if (row === this._lastEngineMeterRow && songPos === this._lastEngineMeterPos) return;
+    this._lastEngineMeterRow = row;
+    this._lastEngineMeterPos = songPos;
+    // The report arrives as the engine plays the row, and the playhead shows it then: flash now (Tone.now() adds lookahead).
+    this.triggerVUMetersForRow(Tone.getContext().rawContext.currentTime, songPos, row);
   }
 
   /**
@@ -3326,6 +3357,8 @@ export class TrackerReplayer {
     // don't have uadeFirstTick set, so no position subscription gets wired.
     // Those songs need the TS scheduler to drive VU/automation/display
     // state even though _suppressNotes is true.
+    // A registry engine reporting its own position, under the TS scheduler: its rows fire the meters.
+    if (!this.isDJDeck) this.driveMetersFromEngineRows(this._suppressNotes && !this.coordinator.hasActiveDispatch && engineSubscriptionCount() > 0);
     if (this.coordinator.hasActiveDispatch) {
       _playLog('skipping TS scheduler (engine driving position dispatch)');
       this._hasPlayedOnce = true;
@@ -3391,6 +3424,7 @@ export class TrackerReplayer {
 
     this.playing = false;
     this._playGeneration++; // Invalidate any in-flight async play()
+    if (!this.isDJDeck && this._engineRowMeters) this.driveMetersFromEngineRows(false);
 
     // The native data of a composed Neo Geo song lives for one play only (re-derived at the next).
     this.stopDerivedWatch();
@@ -3754,7 +3788,7 @@ export class TrackerReplayer {
       this.queueDisplayState(heardTime, this.pattPos, patternNum, this.songPos, 0, tickInterval * this.speed);
       // A WASM engine with no position callback (Ron Klaren, ...) plays under this scheduler: no triggerNote and no
       // dispatchEnginePosition fire its meters, so the row's notes do (engine-driven songs never reach processTick).
-      this.triggerVUMetersForRow(heardTime);
+      if (!this._engineRowMeters) this.triggerVUMetersForRow(heardTime);
     }
 
     // Note processing: when no WASM engine is active (_suppressNotes = false),

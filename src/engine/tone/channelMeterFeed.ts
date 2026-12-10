@@ -37,6 +37,10 @@ let registeredSink: ChannelMeterSink | null = null;
 /** Called once by ToneEngine's constructor (null unregisters, for tests). */
 export function registerChannelMeterSink(sink: ChannelMeterSink | null): void { registeredSink = sink; }
 
+/** The tracker fires note flashes from the rows the engine reports: engine levels then feed the level only. */
+let rowsCarryNotes = false;
+export function setRowsCarryNotes(on: boolean): void { rowsCarryNotes = on; }
+
 /** True on the frame a level jumps far enough to be a note starting. */
 export function isLevelOnset(level: number, prevLevel: number): boolean {
   return level - prevLevel > VU_ONSET_RISE;
@@ -131,7 +135,7 @@ export class ChannelMeterFeed {
     for (let i = 0; i < levels.length; i++) {
       const level = levels[i] || 0;
       arr.push(level);
-      if (isLevelOnset(level, this.prev[i] || 0)) sink.triggerChannelMeter(i, level);
+      if (!rowsCarryNotes && isLevelOnset(level, this.prev[i] || 0)) sink.triggerChannelMeter(i, level);
       this.prev[i] = level;
     }
     sink.updateRealtimeChannelLevels(arr);
@@ -155,7 +159,7 @@ export class ChannelMeterFeed {
       if (count > before) this.pending[i] = true;
       // A note whose level is still 0 (an init delay, an attack from silence)
       // flashes at the first report where it sounds, not never.
-      if (this.pending[i] && level > 0) { sink.triggerChannelMeter(i, level); this.pending[i] = false; }
+      if (this.pending[i] && level > 0) { if (!rowsCarryNotes) sink.triggerChannelMeter(i, level); this.pending[i] = false; }
       this.prevStarts[i] = count;
     }
     sink.updateRealtimeChannelLevels(arr);
