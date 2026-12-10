@@ -93,6 +93,7 @@ struct Player {
   uint8_t muteMask = 0xFF; // $18aa, bit (7-ch) set = channel plays
   bool filter = false;     // LED filter state (effect f); kept, not modelled in the output
   int8_t out[4][TICK_SAMPLES];
+  int8_t vout[CHANNELS][TICK_SAMPLES];   // each voice's share of its pair (sample - 0x40); a pair's two shares sum to out[p]
   bool looped = false;
 
   void init() {
@@ -173,14 +174,15 @@ struct Player {
 
   uint8_t at(int32_t a) const { return a >= 0 && a < (int32_t)s.mem.size() ? s.mem[a] : 0x40; }
 
-  void mixPair(Voice& a, Voice& b, int8_t* dst) {
+  void mixPair(Voice& a, Voice& b, int8_t* dst, int8_t* va, int8_t* vb) {
     endCheck(a);
     endCheck(b);
     int32_t ia = 0, ib = 0;
     for (int i = 0; i < TICK_SAMPLES; i++) {
       uint8_t sa = a.cur.ptr ? at(a.cur.ptr + (int16_t)((uint32_t)ia >> 16)) : 0x40;
       uint8_t sb = b.cur.ptr ? at(b.cur.ptr + (int16_t)((uint32_t)ib >> 16)) : 0x40;
-      dst[i] = (int8_t)(uint8_t)((sa + sb) ^ 0x80);
+      dst[i] = (int8_t)(uint8_t)((sa + sb) ^ 0x80);   // = sa + sb - 0x80 (sa, sb are 7-bit)
+      va[i] = (int8_t)(sa - 0x40); vb[i] = (int8_t)(sb - 0x40);
       ia += a.cur.step;
       ib += b.cur.step;
     }
@@ -192,7 +194,7 @@ struct Player {
 
   void frame() {
     tick();
-    for (int p = 0; p < 4; p++) mixPair(v[p * 2], v[p * 2 + 1], out[p]);
+    for (int p = 0; p < 4; p++) mixPair(v[p * 2], v[p * 2 + 1], out[p], vout[p * 2], vout[p * 2 + 1]);
   }
 };
 
@@ -234,7 +236,9 @@ EMSCRIPTEN_KEEPALIVE int voices8_position(void) {
 // Stereo float, interleaved. Paula hard pan: AUD0 + AUD3 left, AUD1 + AUD2 right. The
 // 15625 Hz stream is held per output sample (Paula holds each sample too); no output filter.
 // Returns frames rendered; fewer than asked = song end (wrap to position 0).
-EMSCRIPTEN_KEEPALIVE int voices8_render(float* out, int frames) {
+// voices (optional): CHANNELS mono buffers of `frames` floats, channel c at voices + c*frames, each the
+// channel's share of its Paula side at the same scale; left = 0+1+6+7, right = 2+3+4+5, exactly.
+static int render_core(float* out, float* voices, int frames) {
   if (!g_play) return 0;
   const double step = (double)MIX_RATE / g_rate;
   for (int i = 0; i < frames; i++) {
@@ -248,10 +252,14 @@ EMSCRIPTEN_KEEPALIVE int voices8_render(float* out, int frames) {
     const auto& o = g_play->out;
     out[i * 2] = (o[0][g_made] + o[3][g_made]) / 256.0f;
     out[i * 2 + 1] = (o[1][g_made] + o[2][g_made]) / 256.0f;
+    if (voices) for (int c = 0; c < CHANNELS; c++) voices[c * frames + i] = g_play->vout[c][g_made] / 256.0f;
     g_frac += step;
   }
   return frames;
 }
+EMSCRIPTEN_KEEPALIVE int voices8_render(float* out, int frames) { return render_core(out, nullptr, frames); }
+// Stereo mix into out plus each channel's share into voices (see render_core); for isolation slots.
+EMSCRIPTEN_KEEPALIVE int voices8_render_voices(float* out, float* voices, int frames) { return render_core(out, voices, frames); }
 EMSCRIPTEN_KEEPALIVE void voices8_close(void) { delete g_play; g_play = nullptr; }
 
 // ---- grid (editor build) ---------------------------------------------------------------

@@ -5,7 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUT_DIR="$SCRIPT_DIR/../public/voices8"
 mkdir -p "$OUT_DIR"
 FLAGS="-O2 -std=c++17 -Wall -Wextra -fwrapv"
-PLAY="'_voices8_open','_voices8_error','_voices8_duration_ms','_voices8_channels','_voices8_position','_voices8_render','_voices8_close','_malloc','_free'"
+PLAY="'_voices8_open','_voices8_error','_voices8_duration_ms','_voices8_channels','_voices8_position','_voices8_render','_voices8_render_voices','_voices8_close','_malloc','_free'"
 GRID="'_voices8_grid_open','_voices8_grid_speed','_voices8_grid_order_length','_voices8_grid_order','_voices8_grid_patterns','_voices8_grid_sample_length','_voices8_grid_sample_name','_voices8_grid_pattern','_voices8_grid_close'"
 em++ $FLAGS "$SCRIPT_DIR/src/voices8.cpp" \
     -sEXPORTED_FUNCTIONS="[$PLAY]" -sEXPORTED_RUNTIME_METHODS="['HEAPU8','HEAPF32','UTF8ToString']" \

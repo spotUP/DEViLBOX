@@ -3,6 +3,10 @@
  * (voices8-wasm/src/voices8.cpp, transcribed from the editor's 68k code). The engine mixes at
  * 15625 Hz and holds each sample to the context rate. No live edits yet (no poke export).
  */
+const V8_CHANNELS = 8; // CHANNELS in voices8-wasm/src/voices8.cpp
+// Paula hard pan: pair p (channels 2p, 2p+1) plays on AUDp; AUD0 + AUD3 left, AUD1 + AUD2 right.
+const V8_SIDE = [0, 0, 1, 1, 1, 1, 0, 0];
+
 class Voices8Processor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -18,10 +22,15 @@ class Voices8Processor extends AudioWorkletProcessor {
     this.lastHeapBuffer = null;
     this.lastPos = -1;
     this.ended = false;
+    // Per-channel dub sends + isolation slots (worklets/channel-outputs.js).
+    this._outs = globalThis.DevilboxChannelOutputs ? new globalThis.DevilboxChannelOutputs() : null;
+    this.voicesPtr = 0;
+    this.voiceBufs = null;
     this.port.onmessage = (event) => { this.handleMessage(event.data); };
   }
 
   async handleMessage(data) {
+    if (this._outs && this._outs.handleMessage(data)) return;
     if (data.type !== 'init' && !this.module && this.initializing) return;
     switch (data.type) {
       case 'init':
@@ -109,6 +118,7 @@ class Voices8Processor extends AudioWorkletProcessor {
       if (wasmBinary) config.wasmBinary = wasmBinary;
       this.module = await globalThis.createVoices8(config);
       this.outPtr = this.module._malloc(128 * 2 * 4);
+      this.voicesPtr = this.module._malloc(V8_CHANNELS * 128 * 4);
       this.updateBufferViews();
       this.initialized = true;
       this.initializing = false;
@@ -121,6 +131,7 @@ class Voices8Processor extends AudioWorkletProcessor {
     const heap = this.module.HEAPF32;
     if (this.lastHeapBuffer !== heap.buffer) {
       this.outBuf = new Float32Array(heap.buffer, this.outPtr, 128 * 2);
+      this.voiceBufs = null; // re-made per render (stride = frames asked)
       this.lastHeapBuffer = heap.buffer;
     }
   }
@@ -128,6 +139,8 @@ class Voices8Processor extends AudioWorkletProcessor {
   cleanup() {
     if (this.module && this.open) { this.module._voices8_close(); }
     if (this.module && this.outPtr) this.module._free(this.outPtr);
+    if (this.module && this.voicesPtr) this.module._free(this.voicesPtr);
+    this.voicesPtr = 0; this.voiceBufs = null;
     this.open = false; this.outPtr = 0; this.outBuf = null; this.module = null;
     this.initialized = false; this.playing = false; this.lastHeapBuffer = null;
   }
@@ -138,11 +151,27 @@ class Voices8Processor extends AudioWorkletProcessor {
     if (!output || output.length < 2) return true;
     const outputL = output[0], outputR = output[1];
     const n = Math.min(outputL.length, 128);
-    const got = this.module._voices8_render(this.outPtr, n);
+    // Stereo mix plus each channel's share of its Paula side (voices8_render_voices), stride n.
+    const got = this.module._voices8_render_voices(this.outPtr, this.voicesPtr, n);
     this.updateBufferViews();
     for (let i = 0; i < got; i++) {
       outputL[i] = this.outBuf[2 * i];
       outputR[i] = this.outBuf[2 * i + 1];
+    }
+    const o = this._outs;
+    if (o) {
+      const heap = this.module.HEAPF32.buffer;
+      if (!this.voiceBufs || this.voiceBufs[0].buffer !== heap || this.voiceBufs[0].length !== n) {
+        this.voiceBufs = [];
+        for (let c = 0; c < V8_CHANNELS; c++) this.voiceBufs[c] = new Float32Array(heap, this.voicesPtr + c * n * 4, n);
+      }
+      // A channel in an isolation slot leaves the main mix: its share is exactly what it added to its side.
+      for (let c = 0; c < V8_CHANNELS; c++) {
+        if (!o.isIsolated(c)) continue;
+        const v = this.voiceBufs[c], side = V8_SIDE[c] ? outputR : outputL;
+        for (let i = 0; i < got; i++) side[i] -= v[i];
+      }
+      o.write(outputs, this.voiceBufs, got, (c) => V8_SIDE[c], 1);
     }
     const pos = this.module._voices8_position();
     // pos = order position * 64 + row.

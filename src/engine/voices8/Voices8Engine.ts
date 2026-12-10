@@ -21,15 +21,6 @@ export interface Voices8PositionUpdate {
 }
 
 export class Voices8Engine extends WASMChannelOutputsEngine {
-  /**
-   * The worklet renders one mixed stereo buffer (no per-voice buffers yet), so it cannot fill isolation slots:
-   * say so, and a channel-targeted master effect stays on the whole mix instead of playing nowhere
-   * (ISO-1 guard; thoughts/spot/channel-isolation-audit.md sec 3, ISO-10 lifts it).
-   */
-  override supportsIsolationSlots(): boolean {
-    return false;
-  }
-
   private static instance: Voices8Engine | null = null;
   private static cache: WASMAssetsCache = createWASMAssetsCache();
 
@@ -74,8 +65,8 @@ export class Voices8Engine extends WASMChannelOutputsEngine {
 
   protected createNode(): void {
     const ctx = this.audioContext;
-    // One stereo mix; the replayer has no per-channel outputs.
-    this.workletNode = new AudioWorkletNode(ctx, 'voices8-processor', channelOutputNodeOptions(1));
+    // Eight channels: the worklet splits each Paula side per channel (voices8_render_voices).
+    this.workletNode = new AudioWorkletNode(ctx, 'voices8-processor', channelOutputNodeOptions(8));
 
     this.workletNode.port.onmessage = (event) => {
       const data = event.data;
