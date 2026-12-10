@@ -77,6 +77,8 @@ interface AutomationStore {
 
   // Import/Export
   loadCurves: (curves: AutomationCurve[]) => void;
+  /** Put back a curve list from an undo step; keeps bake records, unlike loadCurves. */
+  restoreCurves: (curves: AutomationCurve[]) => void;
   getCurves: () => AutomationCurve[];
 
   // Global (pattern-level, not tied to a channel — channelIndex sentinel = -1).
@@ -443,6 +445,12 @@ export const useAutomationStore = create<AutomationStore>()(
     },
 
     // Import/Export
+    restoreCurves: (curves) =>
+      set((state) => {
+        state.curves = curves;
+        rebuildAutomationIndex(state);
+      }),
+
     loadCurves: (newCurves) => {
       // Forget all prior bake records — new song, fresh state
       void import('@/lib/automation/syncCurveToCells').then(({ forgetAllCurveBakes }) => {

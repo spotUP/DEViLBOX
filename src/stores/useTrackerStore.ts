@@ -465,6 +465,11 @@ function applyHistoryStep(action: HistoryAction, dir: 'undo' | 'redo'): void {
   const patterns = useTrackerStore.getState().patterns;
   for (const r of replaced) syncBulkEdit(r.index, patterns[r.index], r.before);
   if (action.instruments) applyInstrumentChanges(action.instruments, dir);
+  if (action.curves) {
+    const curves = dir === 'undo' ? action.curves.before : action.curves.after;
+    // Dynamic import: the automation store imports the tracker store lazily too (no static cycle).
+    void import('./useAutomationStore').then(({ useAutomationStore }) => useAutomationStore.getState().restoreCurves(curves));
+  }
   if (action.cursor) restoreCursor(action.cursor);
 }
 

@@ -8,6 +8,7 @@
 
 import type { AutomationPoint } from '@typedefs/automation';
 import { useAutomationStore } from '@stores/useAutomationStore';
+import { useHistoryStore } from '@stores/useHistoryStore';
 
 export const SWEEP_TEMPLATES = [
   'Rise', 'Fall', 'Build', 'Drop', 'Build And Drop',
@@ -75,6 +76,7 @@ export function insertShapeOverRange(
   if (total <= 0) return;
   const values = buildSweepPoints(template, total, from, to, cycles);
   const store = useAutomationStore.getState;
+  const before = store().curves;
   let offset = 0;
   segments.forEach((seg, i) => {
     let curve = store().curves.find((c) => c.patternId === seg.patternId && c.channelIndex === -1 && c.parameter === parameter);
@@ -99,4 +101,6 @@ export function insertShapeOverRange(
     // Thin the per-row points; keeps the shape within 0.5 % and the lane readable.
     store().thinCurve(curve.id, 0.005);
   });
+  // The whole insert, every pattern it touched, is one undo step.
+  if (store().curves !== before) useHistoryStore.getState().pushCurvesAction(`Insert ${template} Sweep`, before, store().curves);
 }

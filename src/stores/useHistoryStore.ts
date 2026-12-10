@@ -6,6 +6,7 @@
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import type { Pattern, InstrumentConfig, CursorPosition } from '@typedefs';
+import type { AutomationCurve } from '@typedefs/automation';
 // Through the storeAccess leaf: importing useCursorStore would pull TrackerReplayer into the store import cycle.
 import { getCursorStoreRef } from './storeAccess';
 
@@ -57,7 +58,8 @@ export type ActionType =
   | 'REVERSE_BLOCK'
   | 'DOUBLE_BLOCK'
   | 'HALVE_BLOCK'
-  | 'BULK_BLOCK_EDIT';
+  | 'BULK_BLOCK_EDIT'
+  | 'AUTOMATION_EDIT';
 
 /**
  * One pattern an action changed. `before: null` means the action appended this
@@ -93,6 +95,8 @@ export interface HistoryAction {
   cursor?: CursorPosition;
   /** Set by a gesture (a knob turn): later pushes with the same key amend this step instead of adding one. */
   coalesceKey?: string;
+  /** Automation curves before and after (one sweep insert); undo and redo restore the whole list. */
+  curves?: { before: AutomationCurve[]; after: AutomationCurve[] };
 }
 
 interface HistoryStore {
@@ -123,6 +127,8 @@ interface HistoryStore {
     instruments?: InstrumentChange[],
     coalesceKey?: string
   ) => void;
+  /** One undo step for an automation edit: the curve list before and after (store arrays, immutable). */
+  pushCurvesAction: (description: string, before: AutomationCurve[], after: AutomationCurve[]) => void;
   /** Pops the step and returns it; apply it with useTrackerStore.undoEdit, which calls this. */
   undo: () => HistoryAction | null;
   redo: () => HistoryAction | null;
@@ -211,6 +217,22 @@ export const useHistoryStore = create<HistoryStore>()(
         // Clear redo stack when new action is pushed
         state.redoStack = [];
 
+        state.currentActionId = action.id;
+      }),
+
+    pushCurvesAction: (description, before, after) =>
+      set((state) => {
+        const action: HistoryAction = {
+          id: `action-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+          type: 'AUTOMATION_EDIT',
+          timestamp: Date.now(),
+          description,
+          changes: [],
+          curves: { before, after },
+        };
+        state.undoStack.push(action);
+        if (state.undoStack.length > state.maxStackSize) state.undoStack.shift();
+        state.redoStack = [];
         state.currentActionId = action.id;
       }),
 
@@ -369,6 +391,7 @@ export const getActionTypeName = (type: ActionType): string => {
     DOUBLE_BLOCK: 'Double Block',
     HALVE_BLOCK: 'Halve Block',
     BULK_BLOCK_EDIT: 'Block Edit',
+    AUTOMATION_EDIT: 'Automation Edit',
   };
   return names[type] || type;
 };
