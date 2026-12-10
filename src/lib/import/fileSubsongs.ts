@@ -127,6 +127,17 @@ const FORMATS: Record<string, FileSubsongFormat> = {
     count: async (bytes) => (await import('./formats/maniacsOfNoiseGrid')).maniacsOfNoiseSubsongCount(new Uint8Array(bytes)),
     audible: async (bytes, subsong) => (await import('./formats/maniacsOfNoiseGrid')).maniacsOfNoiseSubsongAudible(new Uint8Array(bytes), subsong),
   },
+  // Dynamic Synthesizer (dns.): the song table's subsongs (count_subsongs); nuade and UADE number them from 0.
+  dynamicSynthesizer: {
+    key: 'dynamicSynthesizer',
+    names: /\.dns$|(^|\/)dns\./,
+    fileDataField: 'uadeEditableFileData',
+    count: async (bytes) => (await import('./formats/dynamicSynthesizerGrid')).dnsSubsongCount(new Uint8Array(bytes)),
+    audible: async (bytes, subsong) => {
+      const g = (await import('./formats/dynamicSynthesizerGrid')).buildDnsGrid(new Uint8Array(bytes), subsong);
+      return typeof g !== 'string' && g.patterns.some((p) => p.channels.some((c) => c.rows.some((r) => r.note > 0 && r.note < 97)));
+    },
+  },
   // Mark Cooksey old player (mco. data files): (first stream - 8) / 16 records (markCookseyGrid); UADE and nuade number
   // the songs from 0. A new-player module counts 0 here, so it keeps its single grid.
   markCooksey: {

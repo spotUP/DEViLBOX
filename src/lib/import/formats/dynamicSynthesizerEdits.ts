@@ -41,10 +41,10 @@ function otherFieldsDiffer(a: TrackerCell, b: TrackerCell): boolean {
 }
 
 /** The edits of `patterns` against the grid decoded from the untouched module, as byte patches in `data`. */
-export function applyDnsGridEdits(original: Uint8Array, patterns: readonly Pattern[]): DnsEditResult {
+export function applyDnsGridEdits(original: Uint8Array, patterns: readonly Pattern[], subsong = 0): DnsEditResult {
   const data = new Uint8Array(original);
   const warnings: string[] = [];
-  const base = buildDnsGrid(original);
+  const base = buildDnsGrid(original, subsong);
   if (typeof base === 'string') return { data, patched: 0, warnings };
   if (patterns.length !== base.patterns.length) {
     warnings.push(`Dynamic Synthesizer: the grid has ${patterns.length} positions, the module decodes to ${base.patterns.length}; nothing was written.`);
@@ -126,7 +126,7 @@ export function applyDnsGridEdits(original: Uint8Array, patterns: readonly Patte
   let live = accepted;
   for (let pass = 0; pass < 3 && live.length > 0; pass++) {
     writeAll(live);
-    const again: DnsGrid | string = buildDnsGrid(data);
+    const again: DnsGrid | string = buildDnsGrid(data, subsong);
     const failed = live.filter((e) => {
       const got = typeof again === 'string' ? undefined : again.patterns[e.pattern]?.channels[e.channel]?.rows[e.row];
       return !(got?.note === e.note && got.instrument === e.instrument);

@@ -11,7 +11,25 @@ import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { dnsEncoder } from '@/engine/uade/encoders/DynamicSynthesizerEncoder';
-import { buildDnsGrid } from './dynamicSynthesizerGrid';
+import type { InstrumentConfig } from '@/types';
+import { buildDnsGrid, dnsSampleRecords } from './dynamicSynthesizerGrid';
+import { fileSubsongsField, type FileSubsongs } from '../fileSubsongs';
+import { createSamplerInstrument } from './AmigaUtils';
+
+/** PAL Paula rate at period 428 (the grid's C-2). */
+const SAMPLE_RATE = 8287;
+
+/** One sampler instrument per record of the smp. companion; grid instrument n = record n-1. */
+function dnsInstruments(buf: Uint8Array, samples: ArrayBuffer | undefined): InstrumentConfig[] {
+  if (!samples) return [];
+  const smp = new Uint8Array(samples);
+  return dnsSampleRecords(buf, smp.length).map((r, n) => {
+    const looped = r.loopLength > 2 && r.loop >= r.start && r.loop + r.loopLength <= r.start + r.length;
+    const loopStart = looped ? r.loop - r.start : 0;
+    return createSamplerInstrument(n + 1, `Sample ${n + 1}`, smp.slice(r.start, r.start + r.length), 64, SAMPLE_RATE,
+      loopStart, looped ? loopStart + r.loopLength : 0);
+  });
+}
 
 export function isDynamicSynthesizerFormat(buffer: ArrayBuffer | Uint8Array, filename?: string): boolean {
   if (filename) {
@@ -24,7 +42,7 @@ export function isDynamicSynthesizerFormat(buffer: ArrayBuffer | Uint8Array, fil
   return ((buf[0] << 8) | buf[1]) === 0x6000 && ((buf[4] << 8) | buf[5]) === 0x6000;
 }
 
-export function parseDynamicSynthesizerFile(buffer: ArrayBuffer, filename: string): TrackerSong {
+export function parseDynamicSynthesizerFile(buffer: ArrayBuffer, filename: string, tunes?: FileSubsongs, samples?: ArrayBuffer): TrackerSong {
   const buf = new Uint8Array(buffer);
   const base = filename.split('/').pop() ?? filename;
   const moduleName = base.replace(/^dns\./i, '').replace(/\.(dns|ptc)$/i, '') || base;
@@ -35,7 +53,7 @@ export function parseDynamicSynthesizerFile(buffer: ArrayBuffer, filename: strin
   let bpm = 125;
   let speed = 6;
 
-  const grid = buildDnsGrid(buf);
+  const grid = buildDnsGrid(buf, tunes?.current ?? 0);
   if (typeof grid === 'string') {
     unmatched = grid;
   } else {
@@ -46,6 +64,7 @@ export function parseDynamicSynthesizerFile(buffer: ArrayBuffer, filename: strin
     layout = {
       formatId: 'dynamicSynthesizer',
       numChannels: 6,
+    ...(tunes ? fileSubsongsField(tunes) : {}),
       numFilePatterns: grid.streams.length,
       rowsPerPattern: patterns.map((p) => p.length),
       moduleSize: buf.length,
@@ -83,11 +102,12 @@ export function parseDynamicSynthesizerFile(buffer: ArrayBuffer, filename: strin
     name: `${moduleName} [Dynamic Synthesizer]`,
     format: 'MOD' as TrackerFormat,
     patterns,
-    instruments: [],
+    instruments: dnsInstruments(buf, samples),
     songPositions,
     songLength: songPositions.length,
     restartPosition: 0,
     numChannels: 6,
+    ...(tunes ? fileSubsongsField(tunes) : {}),
     // one grid row is one replayer step of `speed` ticks; the BPM sets the tick rate (125 = 50 Hz)
     initialSpeed: speed,
     initialBPM: bpm,

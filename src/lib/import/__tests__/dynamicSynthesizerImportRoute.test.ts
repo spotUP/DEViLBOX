@@ -67,4 +67,25 @@ describe('dns import route', () => {
       expect(bytes.length).toBe(layout.filePatternSizes[i]);
     });
   });
+
+  // Subsongs 1-2 hold the main tune (count_subsongs = 3): the subsong input reopens the file on one, grid and nuade
+  // follow it (fileSubsongs.current -> nuadeSubsong), and the smp. companion gives one sampler instrument per record.
+  it('dns.ptc subsong 1 with smp.ptc', async () => {
+    const { parseModuleToSong } = await import('../parseModuleToSong');
+    const raw = new Uint8Array(readFileSync(join(DIR, 'dns.ptc')));
+    const smp = new Uint8Array(readFileSync(join(DIR, 'smp.ptc')));
+    const companions = new Map<string, ArrayBuffer>([['smp.ptc', smp.buffer.slice(smp.byteOffset, smp.byteOffset + smp.byteLength)]]);
+    const song = await parseModuleToSong(new File([raw], 'dns.ptc'), 1, undefined, undefined, companions);
+    const layout = (song as unknown as { uadeVariableLayout: UADEVariablePatternLayout }).uadeVariableLayout;
+    expect(song.gridUnmatchedReason).toBeUndefined();
+    expect(song.fileSubsongs).toEqual(expect.objectContaining({ count: 3, current: 1 }));
+    expect(song.patterns.length).toBe(80);
+    expect(notesOf(song, 0).filter((x) => x[1] !== 97).slice(0, 3)).toEqual([[0, 28, 1], [24, 28, 1], [48, 28, 1]]);
+    expect(song.instruments.length).toBeGreaterThan(0);
+    expect(song.instruments[0].id).toBe(1);
+    layout.blockRows?.forEach((cells, i) => {
+      const off = layout.filePatternAddrs[i];
+      expect(Array.from(layout.encoder.encodePattern(cells, 0))).toEqual(Array.from(raw.subarray(off, off + layout.filePatternSizes[i])));
+    });
+  });
 });

@@ -6,7 +6,7 @@
  * tables; the replayer's addresses are found by matching instruction words, exactly as dns_module_locate does. The
  * link base is the period table's link address minus its file offset.
  *
- * Song (subsong 0): position, loop position, end position, speed (ticks per step) are words of the song table. At a
+ * Song (any subsong; dns_read_song): position, loop position, end position, speed (ticks per step) are words of the song table. At a
  * position each of the six tracks takes a pattern number (1-based, 0 = none) plus a note add and a sample add from its
  * three byte tables, and the pattern is played one word per step: 0 = nothing, 0x8000 = note off, otherwise the high
  * byte + note add + 1 indexes the 64 period table and the low nibble + sample add is the sample (shown 1-based). A note holds until
@@ -74,6 +74,8 @@ interface DnsTables {
   periods: number;
   songs: number;
   songOffsetMask: number;
+  /** the sample records (`andi.l #$fffe,d0; lea instruments,a0`), NOT_FOUND when absent */
+  instruments: number;
   patternTable: number;
   firstPattern: number;
   patternCount: number;
@@ -113,6 +115,8 @@ function locate(b: Uint8Array): DnsTables | string {
   const songs = operand(at + 4);
   if (songs === NOT_FOUND || u16(b, at + 8) !== 0x0280) return 'the song table was not found';
   const songOffsetMask = u32(b, at + 10) & 0xffff;
+  const lea0 = findWords(b, at, codeEnd, [0xfffe, OP.LEA_A0]);
+  const instruments = lea0 !== NOT_FOUND ? operand(lea0 + 4) : NOT_FOUND;
   // find_sequencer
   let patternTable = NOT_FOUND;
   let firstPattern = NOT_FOUND;
@@ -126,7 +130,7 @@ function locate(b: Uint8Array): DnsTables | string {
     }
     if (patternCount > 256) patternTable = NOT_FOUND;
   }
-  const tables: DnsTables = { sequencer: 'patternTable', linkBase, periods, songs, songOffsetMask, patternTable, firstPattern, patternCount, tracks: [] };
+  const tables: DnsTables = { sequencer: 'patternTable', linkBase, periods, songs, songOffsetMask, instruments, patternTable, firstPattern, patternCount, tracks: [] };
   if (patternTable === NOT_FOUND) {
     tables.sequencer = 'fixedPatterns';
     const fixed = findWords(b, 0, codeEnd, [OP.SUBI_W_60_D2, PATTERN_SIZE, OP.ADDI_L_D2]);
@@ -172,12 +176,43 @@ export interface DnsGrid {
   sequencer: DnsSequencer;
 }
 
-export function buildDnsGrid(buf: Uint8Array): DnsGrid | string {
+const MAX_SUBSONGS = 32;
+
+/** count_subsongs (eagleplayer SubSongRange): words of the song table's first field up to the first equal pair, at most 32; 0 when not decoded. */
+export function dnsSubsongCount(buf: Uint8Array): number {
+  const t = locate(buf);
+  if (typeof t === 'string') return 0;
+  let count = 1;
+  for (let at = t.songs + 2; u16(buf, at) !== u16(buf, at + 2) && count < MAX_SUBSONGS; at += 2) count++;
+  return count;
+}
+
+const INSTRUMENT_SIZE = 96;
+const MAX_INSTRUMENTS = 256;
+
+/** A sample record: byte offsets and lengths into the smp. companion file. */
+export interface DnsSampleRecord { start: number; length: number; loop: number; loopLength: number }
+
+/** dns_read_instrument / dns_instrument_count: the records run while they fit the module and their runs fit the samples. */
+export function dnsSampleRecords(buf: Uint8Array, samplesSize: number): DnsSampleRecord[] {
+  const t = locate(buf);
+  if (typeof t === 'string' || t.instruments === NOT_FOUND) return [];
+  const out: DnsSampleRecord[] = [];
+  for (let n = 0; n < MAX_INSTRUMENTS && t.instruments + (n + 1) * INSTRUMENT_SIZE <= buf.length; n++) {
+    const at = t.instruments + n * INSTRUMENT_SIZE;
+    const r = { start: u32(buf, at), length: u16(buf, at + 6) * 2, loop: u32(buf, at + 8), loopLength: u16(buf, at + 0x0e) * 2 };
+    if (r.start + r.length > samplesSize || (r.loopLength > 2 && r.loop + r.loopLength > samplesSize)) break;
+    out.push(r);
+  }
+  return out;
+}
+
+export function buildDnsGrid(buf: Uint8Array, subsong = 0): DnsGrid | string {
   const t = locate(buf);
   if (typeof t === 'string') return t;
   const fixed = t.sequencer === 'fixedPatterns';
-  // dns_read_song, subsong 0
-  const entry = t.songs;
+  // dns_read_song
+  const entry = t.songs + ((subsong * 2) & t.songOffsetMask);
   const first = u16(buf, entry);
   const loop = u16(buf, entry + SONG_FIELD_SIZE);
   const endPosition = u16(buf, entry + 2 * SONG_FIELD_SIZE);

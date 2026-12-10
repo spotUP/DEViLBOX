@@ -2665,9 +2665,11 @@ export async function tryRouteFormat(
     const dnsCtx = { ...ctx, originalFileName: toUADEPrefixName(originalFileName, ['dns']) };
     const { parseDynamicSynthesizerFile } =
       await import('@lib/import/formats/DynamicSynthesizerParser');
+    const dnsTunes = await chooseFileSubsong(fileSubsongFormatByKey('dynamicSynthesizer')!, buffer, originalFileName, requestedSubsong);
+    const dnsSamples = [...(companionFiles ?? [])].find(([k]) => (k.split('/').pop() ?? '').toLowerCase().startsWith('smp.'))?.[1];
     return withNativeThenUADE('dynamicsynthesizer', dnsCtx,
       (buf: Uint8Array | ArrayBuffer, name: string) =>
-        parseDynamicSynthesizerFile(buf instanceof Uint8Array ? buf.buffer as ArrayBuffer : buf as ArrayBuffer, name),
+        parseDynamicSynthesizerFile(buf instanceof Uint8Array ? buf.buffer as ArrayBuffer : buf as ArrayBuffer, name, dnsTunes, dnsSamples),
       'DynamicSynthesizerParser', { injectUADE: true });
   }
 

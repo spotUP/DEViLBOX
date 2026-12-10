@@ -20,6 +20,6 @@ export async function exportDynamicSynthesizer(song: TrackerSong): Promise<Dynam
   const original = new Uint8Array(src);
   // a song whose grid did not match the replayer's walk opened without a layout: there is no grid to write back
   if (!song.uadeVariableLayout) return { data: original, filename: name, warnings: [] };
-  const r = applyDnsGridEdits(original, song.patterns);
+  const r = applyDnsGridEdits(original, song.patterns, song.fileSubsongs?.current ?? 0);
   return { data: r.data, filename: name, warnings: r.warnings };
 }
