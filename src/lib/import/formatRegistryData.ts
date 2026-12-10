@@ -965,7 +965,7 @@ export const FORMAT_REGISTRY: FormatDefinition[] = [
     label: 'Quartet',
     description: 'Quartet (qpa.*/sqt.*/qts.* prefix, .4v suffix)',
     family: 'amiga-native',
-    matchMode: 'prefix',
+    matchMode: 'both',
     prefixes: ['qpa.', 'sqt.', 'qts.'],
     extRegex: /\.4v$/i,
     prefKey: 'quartet',

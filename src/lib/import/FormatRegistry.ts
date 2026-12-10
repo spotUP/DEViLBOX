@@ -25,6 +25,12 @@ import { detectFormat } from './formatFilenameMatcher';
 export * from './formatRegistryData';
 export { getFormatExtensions, isSupportedFormat, detectFormat } from './formatFilenameMatcher';
 
+/** A file the registry names as a song in its own right (not the Amiga catch-all). */
+export function isSongByName(name: string): boolean {
+  const det = detectFormat(name.toLowerCase());
+  return !!det && det.key !== 'amiga_formats_catchall';
+}
+
 /**
  * Content-magic fallback for files whose NAME reveals nothing (extensionless
  * Amiga rips like `newest_play`, `paradroid.final`). Reads only the header, so

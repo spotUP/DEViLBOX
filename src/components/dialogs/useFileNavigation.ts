@@ -43,6 +43,8 @@ import {
 } from '@/lib/serverFilesApi';
 import { getSupportedExtensions } from '@/lib/import/ModuleLoader';
 import { getSupportedMIDIExtensions } from '@/lib/import/MIDIImporter';
+import { isSongByName } from '@/lib/import/FormatRegistry';
+import { SAMPLE_DIR_NAMES, isNonSongAsset, nonSongFilesIn } from '@/lib/import/companionResolver';
 import { acquireNeighbourCompanions } from '@/lib/song/acquireSource';
 
 // Build comprehensive accept string for file inputs (400+ supported formats)
@@ -410,6 +412,16 @@ export function useFileNavigation({
           } catch {
             // Server not available — manifest entries are enough
           }
+        }
+
+        // Demo songs: hide companion files and sample folders; they stay fetchable for their main song.
+        const songsDir = (currentPath || 'songs').replace(/^\/+/, '');
+        if (songsDir === 'songs' || songsDir.startsWith('songs/')) {
+          const nonSongs = nonSongFilesIn({ siblings: items.filter(i => !i.isDirectory).map(i => i.name) }, isSongByName);
+          const rel = songsDir.slice('songs/'.length);
+          items = items.filter(i => i.isDirectory
+            ? !SAMPLE_DIR_NAMES.has(i.name.toLowerCase())
+            : !nonSongs.has(i.name.toLowerCase()) && !isNonSongAsset(rel ? `${rel}/${i.name}` : i.name));
         }
 
         if (extensions) {

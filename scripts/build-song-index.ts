@@ -19,8 +19,8 @@
  */
 import { readdirSync, statSync, writeFileSync, openSync, readSync, closeSync } from 'node:fs';
 import { join, relative, basename, dirname, sep } from 'node:path';
-import { FORMAT_REGISTRY, detectFormat, detectFormatFromContent } from '../src/lib/import/FormatRegistry';
-import { MAX_SUBDIR_FILES, companionFilesIn, isInSampleDirectory, isNonSongAsset, partnerlessFilesIn } from '../src/lib/import/companionResolver';
+import { FORMAT_REGISTRY, detectFormatFromContent, isSongByName } from '../src/lib/import/FormatRegistry';
+import { MAX_SUBDIR_FILES, isInSampleDirectory, isNonSongAsset, nonSongFilesIn } from '../src/lib/import/companionResolver';
 
 const ROOT = process.cwd();
 const SONGS_ROOT = join(ROOT, 'public/data/songs');
@@ -175,12 +175,6 @@ function headOf(path: string, n = 128): Uint8Array {
   } finally { closeSync(fd); }
 }
 
-/** A file the registry names as a song in its own right (not the catch-all). */
-function isSongByName(name: string): boolean {
-  const det = detectFormat(name.toLowerCase());
-  return !!det && det.key !== 'amiga_formats_catchall';
-}
-
 /**
  * Drop the files that belong WITH a song in `dir`: the `instruments/*.ss` a
  * SMUS owns, the `.ins` of an Infogrames `.dum`. Listed as songs they each
@@ -192,7 +186,7 @@ function companionsIn(dir: string): Set<string> {
   let set = companionsByDir.get(dir);
   if (!set) {
     const listing = dirs[listingFor(dir)];
-    set = new Set([...companionFilesIn(listing, isSongByName), ...partnerlessFilesIn(listing)].map((c) => c.toLowerCase()));
+    set = nonSongFilesIn(listing, isSongByName);
     companionsByDir.set(dir, set);
   }
   return set;

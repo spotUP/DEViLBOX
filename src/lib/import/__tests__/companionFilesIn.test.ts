@@ -101,3 +101,12 @@ describe('jukebox song index', () => {
     expect(keys.length).toBe(new Set(keys).size);
   });
 });
+
+describe('nonSongFilesIn - demo file browser and song index', () => {
+  it('keeps a Quartet ST .4v song and hides its own .set bank', async () => {
+    const { nonSongFilesIn } = await import('../companionResolver');
+    const { isSongByName } = await import('../FormatRegistry');
+    const out = nonSongFilesIn({ siblings: ['tune 2.4v', 'tune 2.set', 'tune 3.4v', 'tune 3.set'] }, isSongByName);
+    expect([...out].sort()).toEqual(['tune 2.set', 'tune 3.set']);
+  });
+});

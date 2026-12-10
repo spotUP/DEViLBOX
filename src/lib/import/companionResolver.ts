@@ -84,10 +84,11 @@ export const EXPECTED_PARTNER: Readonly<Record<string, string[]>> = {
 
 /**
  * Directory names that hold instruments or samples, never songs (shape 4).
+ * `instrumente` is Appetizer's German `instruments/` beside its `lieder/`.
  * A song index skips what sits in them even when no module beside them
  * claims it - orphaned `instr/` and `instruments/` copies in the corpus.
  */
-export const SAMPLE_DIR_NAMES: ReadonlySet<string> = new Set(['instr', 'instruments', 'samples']);
+export const SAMPLE_DIR_NAMES: ReadonlySet<string> = new Set(['instr', 'instruments', 'instrumente', 'samples']);
 
 /** Whether `relPath` (any depth, `/`-separated) passes through a sample directory. */
 export function isInSampleDirectory(relPath: string): boolean {
@@ -575,4 +576,14 @@ export function partnerlessFilesIn(listing: CompanionListing): Set<string> {
     if (owner && !names.has(lower(owner[1]))) out.add(file);
   }
   return out;
+}
+
+/**
+ * Files in one directory listing that are not songs: companions another
+ * listed module claims plus halves whose partner is missing. Lower case.
+ * The song index and the demo file browser both hide these (2026-12-10:
+ * the browser offered `smp.*`, `.ins` and Sonix instruments as songs).
+ */
+export function nonSongFilesIn(listing: CompanionListing, keepAsModule: (name: string) => boolean = () => false): Set<string> {
+  return new Set([...companionFilesIn(listing, keepAsModule), ...partnerlessFilesIn(listing)].map(lower));
 }
