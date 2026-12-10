@@ -13,6 +13,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { SectionHeader, getParam, type VisualEffectEditorProps } from './shared';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Button } from '../../ui/Button';
+import { EQPresetPicker } from '../EQPresetPicker';
 
 // ============================================================================
 // AUTO FILTER
@@ -204,6 +205,7 @@ export const EQ3Editor: React.FC<VisualEffectEditorProps> = ({
       <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" />
       <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="3-Band EQ" />
+        <EQPresetPicker effectType="EQ3" onUpdateParameter={onUpdateParameter} />
         <div className="flex justify-around items-end">
           <Knob
             value={low}

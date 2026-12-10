@@ -11,6 +11,7 @@ import { EQSliderBank } from '../EQSliderBank';
 import { Knob } from '@components/controls/Knob';
 import { SectionHeader, getParam, renderBpmSync, type VisualEffectEditorProps } from './shared';
 import { Button } from '../../ui/Button';
+import { EQPresetPicker } from '../EQPresetPicker';
 
 const Section: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
@@ -42,6 +43,7 @@ export const ParametricEQEditor: React.FC<VisualEffectEditorProps> = ({ effect, 
     <div className="space-y-4">
       <EQCurve bands={eqBands} color="var(--color-accent)" />
       <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" height={60} />
+      <Section><EQPresetPicker effectType="ParametricEQ" onUpdateParameter={onUpdateParameter} /></Section>
       {bands.map((b) => (
         <Section key={b.freq}>
           <SectionHeader size="lg" color={b.color} title={b.label} />
@@ -149,6 +151,7 @@ export const ZamEQ2Editor: React.FC<VisualEffectEditorProps> = ({ effect, onUpda
       <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" height={60} />
       <Section>
         <SectionHeader size="lg" tone="primary" title="Low Band" />
+        <EQPresetPicker effectType="ZamEQ2" onUpdateParameter={onUpdateParameter} />
         <div className="flex justify-around items-end">
           <Knob value={getParam(effect, 'lowFreq', 200)} min={20} max={2000}
             onChange={(v) => onUpdateParameter('lowFreq', v)} label="Freq" tone="primary"
@@ -357,6 +360,7 @@ export const KuizaEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpdat
       <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" height={60} />
       <Section>
         <SectionHeader size="lg" tone="primary" title="Kuiza EQ" />
+        <EQPresetPicker effectType="Kuiza" onUpdateParameter={onUpdateParameter} />
         <EQSliderBank className="flex justify-around items-end" min={-18} max={18} onChange={onUpdateParameter}
           bands={[
             { key: 'low', value: getParam(effect, 'low', 0), label: 'Low', color: 'var(--color-accent)' },
@@ -1126,6 +1130,7 @@ export const EQ8BandEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpd
       <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" height={60} />
       <Section>
         <SectionHeader size="lg" tone="primary" title="Filters" />
+        <EQPresetPicker effectType="EQ8Band" onUpdateParameter={onUpdateParameter} />
         <div className="flex justify-around items-end">
           <Knob value={hpFreq} min={20} max={2000} onChange={(v) => onUpdateParameter('hpFreq', v)}
             label="HP Freq" tone="secondary" formatValue={fmtFreq} />
@@ -1199,6 +1204,7 @@ export const EQ12BandEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUp
       <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" height={60} />
       <Section>
         <SectionHeader size="lg" tone="primary" title="12-Band EQ" />
+        <EQPresetPicker effectType="EQ12Band" onUpdateParameter={onUpdateParameter} />
         <EQSliderBank className="flex justify-around items-end gap-1" min={-36} max={36} height={120}
           onChange={onUpdateParameter}
           bands={EQ12_FREQS.map((defaultFreq, i) => ({
@@ -1253,6 +1259,7 @@ export const GEQ31Editor: React.FC<VisualEffectEditorProps> = ({ effect, onUpdat
       <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" height={60} />
       <Section>
         <SectionHeader size="lg" tone="primary" title="31-Band Graphic EQ" />
+        <EQPresetPicker effectType="GEQ31" onUpdateParameter={onUpdateParameter} />
         <EQSliderBank className="flex gap-[2px] items-end justify-center overflow-x-auto py-2"
           min={-12} max={12} height={140} width={22} onChange={onUpdateParameter}
           bands={GEQ31_FREQS.map((freq, i) => ({
