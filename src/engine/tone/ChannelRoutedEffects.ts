@@ -1011,10 +1011,6 @@ export class ChannelRoutedEffectsManager {
     // them down made every play start the channels' effects cold (2026-10-22).
     if (this.reattachSlots(engine, workletNode, channelEffects, routedEffects)) return;
 
-    // Tear down existing slots
-    this.teardown(engine);
-    this.slotsWorklet = workletNode;
-
     let slotIdx = 0;
     // Sidechain-keyed effects in the slots, wired once every slot is assigned
     // so their taps take free slots. Built without this, a routed
@@ -1029,14 +1025,17 @@ export class ChannelRoutedEffectsManager {
       const dropped = plan.slice(Math.max(capacity, 0)).flatMap(p => p.channels).map(c => `ch${c + 1}`);
       console.warn(`[ChannelRoutedEffects] Only ${Math.max(capacity, 0)} isolation slots available, no effects on ${dropped.join(', ')}`);
     }
+
+    // Create every slot's effects BEFORE any channel leaves the main mix.
+    // addIsolation mutes the channels in the main module at once; creating
+    // the effects after it (WASM effects take a while each) left them silent
+    // until their slot was wired, and the old slots were already torn down:
+    // every Auto FX toggle cut channels out and back in (crackles,
+    // AUTO-FX-TOGGLE-CRACKLE 2026-12-10). The swap below is synchronous.
+    const built: Array<{ planned: (typeof plan)[number]; effectNodes: IsolationSlot['effectNodes']; insertNodeCount: number; enabledEffects: EffectConfig[] }> = [];
     for (const planned of plan.slice(0, Math.max(capacity, 0))) {
-      const { channelMask } = planned;
-      const channelIndex = planned.channels[0];
       const enabledInserts = planned.inserts;
       const enabledEffects = [...planned.inserts, ...planned.routed];
-
-      // Tell worklet to create isolation module for this channel
-      engine.addIsolation(slotIdx, channelMask);
 
       // Create effect nodes (may be Tone.js or native DevilboxSynth like BuzzmachineSynth)
       const effectNodes: IsolationSlot['effectNodes'] = [];
@@ -1057,11 +1056,19 @@ export class ChannelRoutedEffectsManager {
           console.warn(`[ChannelRoutedEffects] Failed to create ${config.type}:`, e);
         }
       }
+      if (effectNodes.length > 0) built.push({ planned, effectNodes, insertNodeCount, enabledEffects });
+    }
 
-      if (effectNodes.length === 0) {
-        engine.removeIsolation(slotIdx);
-        continue;
-      }
+    // From here to the end of the loop nothing awaits: old slots out, new in.
+    this.teardown(engine);
+    this.slotsWorklet = workletNode;
+
+    for (const { planned, effectNodes, insertNodeCount, enabledEffects } of built) {
+      const { channelMask } = planned;
+      const channelIndex = planned.channels[0];
+
+      // Tell worklet to create isolation module for this channel
+      engine.addIsolation(slotIdx, channelMask);
 
       // Create output gain for this slot
       const audioContext = engine.getAudioContext();
