@@ -347,6 +347,12 @@ export async function rebuildMasterEffects(ctx: MasterEffectsContext, effects: E
     }
   }
 
+  // Last await of the rebuild: it must sit before the final version check, so
+  // check, teardown and connect run in one synchronous block. After the check a
+  // superseded rebuild (Auto on, then Auto off at once) wired its stale chain in
+  // over the newer one.
+  const { useAudioStore: getAudioStore } = await import('../../stores/useAudioStore');
+
   // Final version check before connecting
   if (myVersion !== ctx.masterEffectsRebuildVersion) {
     // Debug: console.log('[ToneEngine] rebuildMasterEffects v' + myVersion + ' aborted before connect');
@@ -387,7 +393,6 @@ export async function rebuildMasterEffects(ctx: MasterEffectsContext, effects: E
   // The chain itself - level calibrations, preset make-up, bass lock - is the
   // one every view builds (masterFxGraph.ts):
   //   masterEffectsInput → graph.input → [fx → comp?]… → [presetComp?] → graph.output → blepInput
-  const { useAudioStore: getAudioStore } = await import('../../stores/useAudioStore');
   const presetCompDb = getAudioStore.getState().presetGainCompensationDb;
   try {
     const graph = assembleMasterFxGraph(
