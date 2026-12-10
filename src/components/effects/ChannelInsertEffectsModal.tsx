@@ -5,6 +5,7 @@
  * Right column: effect parameter editor or effect browser.
  */
 
+import { AutoFxToggle } from './AutoFxToggle';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useMixerStore } from '@stores/useMixerStore';
 import { Modal } from '@components/ui/Modal';
@@ -157,6 +158,7 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
     <Modal isOpen={isOpen} onClose={onClose} size="xl" closeOnEnter={false} className="rounded-lg max-h-[80vh]">
         <ModalHeader title={`Channel ${channelIndex + 1} — Insert Effects`} onClose={onClose}>
           <div className="flex flex-1 items-center justify-end gap-2">
+            <AutoFxToggle />
             {/* Preset selector — surfaces the same FX_PRESETS that Master /
                 Instrument panels use, so a "Dub Chamber" chain or a new
                 MadProfessor/Dattorro preset can land on any channel in one

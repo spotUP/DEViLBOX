@@ -37,7 +37,7 @@ export function pickDrumKeyChannel(
 }
 
 /** The channel classifier's reading of the loaded song, or null with no song. */
-async function classifyLoadedSong(): Promise<ReadonlyArray<{ role: ChannelRole; subrole?: ChannelSubrole }> | null> {
+export async function classifyLoadedSong(): Promise<ReadonlyArray<{ role: ChannelRole; subrole?: ChannelSubrole }> | null> {
   const [{ useTrackerStore }, { useInstrumentStore }, { classifySongChannels }] = await Promise.all([
     import('@stores/useTrackerStore'),
     import('@stores/useInstrumentStore'),

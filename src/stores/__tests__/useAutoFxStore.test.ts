@@ -1,0 +1,86 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import type { EffectConfig } from '@typedefs/instrument';
+
+vi.mock('@/engine/tone/sidechainKey', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/engine/tone/sidechainKey')>()),
+  classifyLoadedSong: vi.fn(async () => [{ role: 'bass' }, { role: 'lead' }, { role: 'percussion' }, { role: 'empty' }]),
+  onSongChange: vi.fn(() => () => {}),
+}));
+vi.mock('@/engine/ChannelEffectsManager', () => ({
+  getChannelEffectsManager: () => ({ getEffects: () => [], addEffect: () => {}, removeEffect: () => {} }),
+}));
+
+import { useAutoFxStore, applyAutoFx } from '../useAutoFxStore';
+import { useAudioStore } from '../useAudioStore';
+import { useMixerStore } from '../useMixerStore';
+import { useFormatStore } from '../useFormatStore';
+
+const fx = (id: string, type: string): EffectConfig =>
+  ({ id, category: 'tonejs', type, enabled: true, wet: 42, parameters: { amount: 0.5 } }) as EffectConfig;
+
+const flush = () => new Promise((r) => setTimeout(r, 0));
+const types = (chain: EffectConfig[]) => chain.map((e) => e.type);
+
+describe('useAutoFxStore', () => {
+  beforeEach(() => {
+    useAutoFxStore.setState({ enabled: false, saved: null });
+    useMixerStore.setState(useMixerStore.getState().getInitialState());
+    useAudioStore.getState().setMasterEffects([fx('user-master', 'Chorus')], 2.5);
+    useAudioStore.getState().setMasterLimiterEnabled(false);
+    useMixerStore.getState().loadChannelInsertPreset(3, [fx('user-ch3', 'Phaser')]);
+    useFormatStore.setState({ sourceFileName: 'song.mod', songFormat: 'MOD', editorMode: 'classic' });
+  });
+
+  it('on: sets the song chains; off: puts the previous chains back exactly', async () => {
+    const masterBefore = useAudioStore.getState().masterEffects;
+    const ch3Before = useMixerStore.getState().channels[3].insertEffects;
+
+    useAutoFxStore.getState().setEnabled(true);
+    await flush();
+
+    const audio = useAudioStore.getState();
+    expect(types(audio.masterEffects)).toContain('Maximizer');
+    expect(types(audio.masterEffects)).not.toContain('Chorus');
+    expect(audio.masterLimiterEnabled).toBe(true);
+    const channels = useMixerStore.getState().channels;
+    expect(types(channels[0].insertEffects)).toEqual(['TapeSaturation', 'Compressor']);
+    expect(types(channels[1].insertEffects)).toEqual(['PingPongDelay']);
+    expect(types(channels[2].insertEffects)).toEqual(['Compressor', 'EQ3']);
+    expect(channels[3].insertEffects).toEqual([]);
+    expect(new Set(audio.masterEffects.map((e) => e.id)).size).toBe(audio.masterEffects.length);
+
+    useAutoFxStore.getState().setEnabled(false);
+
+    const after = useAudioStore.getState();
+    expect(after.masterEffects).toEqual(masterBefore);
+    expect(after.presetGainCompensationDb).toBe(2.5);
+    expect(after.masterLimiterEnabled).toBe(false);
+    const restored = useMixerStore.getState().channels;
+    expect(restored[3].insertEffects).toEqual(ch3Before);
+    expect(restored[0].insertEffects).toEqual([]);
+    expect(restored[1].insertEffects).toEqual([]);
+    expect(useAutoFxStore.getState().saved).toBeNull();
+  });
+
+  it('a re-analysis of the same song keeps the tweaks made to an auto chain', async () => {
+    useAutoFxStore.getState().setEnabled(true);
+    await flush();
+    const id = useAudioStore.getState().masterEffects[0].id;
+    useAudioStore.getState().removeMasterEffect(id);
+    const count = useAudioStore.getState().masterEffects.length;
+
+    await applyAutoFx(); // what a pattern edit triggers
+    expect(useAudioStore.getState().masterEffects).toHaveLength(count);
+
+    useFormatStore.setState({ sourceFileName: 'other.xm', songFormat: 'XM' });
+    await applyAutoFx(); // another song
+    expect(types(useAudioStore.getState().masterEffects)).toContain('GOTTComp');
+  });
+
+  it('does nothing when turned off before the analysis ends', async () => {
+    useAutoFxStore.getState().setEnabled(true);
+    useAutoFxStore.getState().setEnabled(false);
+    await flush();
+    expect(types(useAudioStore.getState().masterEffects)).toEqual(['Chorus']);
+  });
+});

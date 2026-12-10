@@ -10,6 +10,8 @@ import { TrackerView } from '@components/tracker/TrackerView';
 import { StatusBar } from '@components/layout/StatusBar';
 import { useAudioStore, useTrackerStore, useUIStore } from './stores';
 import { useMIDIStore } from './stores/useMIDIStore';
+// Side effect: a persisted Auto FX switch re-arms its song watcher at boot.
+import './stores/useAutoFxStore';
 import { getMIDIManager } from './midi/MIDIManager';
 import { initMaschineHIDBridge } from './midi/MaschineHIDBridge';
 import { KKDawProvider } from './hooks/useKKDawIntegration';

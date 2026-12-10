@@ -3,6 +3,7 @@
  * Connects to useAudioStore for master effects management
  */
 
+import { AutoFxToggle } from './AutoFxToggle';
 import React, { useState, useCallback, useImperativeHandle, forwardRef, useRef, useEffect, useMemo } from 'react';
 import {
   DndContext,
@@ -439,6 +440,7 @@ export const MasterEffectsPanel = forwardRef<MasterEffectsPanelHandle, MasterEff
             </span>
           </div>
           <div className="flex items-center gap-2">
+            <AutoFxToggle />
             {/* Presets Dropdown */}
             <div className="relative">
               <Button variant="default" size="sm"

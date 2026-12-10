@@ -35,6 +35,7 @@ import { useTrackerStore } from '@stores/useTrackerStore';
 import { useChannelButtonLabels } from '@/hooks/dub/useChannelButtonLabels';
 import { useChannelIsolation } from '@hooks/useChannelIsolation';
 import { requestChannelRouting, toggleChannelTarget, usePendingChannelRouting } from '@/lib/masterFx/quantizedChannelRouting';
+import { AutoFxToggle } from './AutoFxToggle';
 import { MasterFxQuantizeSwitch } from './MasterFxQuantizeSwitch';
 import { MASTER_FX_PRESETS, type MasterFxPreset } from '@constants/fxPresets';
 import { useClickOutside } from '@hooks/useClickOutside';
@@ -238,6 +239,7 @@ export const MasterEffectsModal: React.FC<MasterEffectsModalProps> = ({ isOpen, 
         >
           <div className="flex items-center gap-4">
             {isMaster && <MasterFxQuantizeSwitch />}
+            {isMaster && <AutoFxToggle />}
 
             {/* Presets Dropdown */}
             <div className="relative">
