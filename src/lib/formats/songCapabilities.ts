@@ -224,9 +224,9 @@ export function limitCellPatch<T extends LimitedCellValues>(
   return { patch: out, refused, reason };
 }
 
-/** Effect columns a channel draws: its imported count (default 2), capped at what the format stores (S3M: 1). */
+/** Effect columns a channel draws: its imported count (default 1, as the grid), capped at what the format stores (S3M: 1). */
 export function formatEffectColumns(metaCols: number | undefined, ui: SongCapabilities['ui']): number {
-  const n = metaCols ?? 2;
+  const n = metaCols ?? 1;
   return ui?.effectColumns !== undefined ? Math.min(n, ui.effectColumns) : n;
 }
 

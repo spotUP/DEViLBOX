@@ -280,7 +280,7 @@ export function useChannelMenuItems(
         submenu: [1, 2, 3, 4, 5, 6, 7, 8].filter((n) => n <= maxEffectCols).map((n) => ({
           id: `effectcols-${n}`,
           label: n === 1 ? '1 Column' : `${n} Columns`,
-          checked: (channel?.channelMeta?.effectCols ?? 2) === n,
+          checked: (channel?.channelMeta?.effectCols ?? 1) === n,
           onClick: () => useTrackerStore.getState().setChannelEffectCols(channelIndex, n),
         })),
       }] : []),

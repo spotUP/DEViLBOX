@@ -55,7 +55,7 @@ export interface TakeCell {
 /** The effect set a channel's cells are encoded with: its notation, capped by the song format's columns. */
 export function channelEffectSet(pattern: Pattern, channel: Pattern['channels'][number]): VoiceEffectSet {
   const formatCols = getFormatConstraints((pattern.importMetadata?.sourceFormat as TrackerFormat | undefined) ?? 'XM').maxEffectCols;
-  return voiceEffectSet(effectNotationOf(channel.channelMeta), Math.min(channel.channelMeta?.effectCols ?? 2, formatCols));
+  return voiceEffectSet(effectNotationOf(channel.channelMeta), Math.min(channel.channelMeta?.effectCols ?? 1, formatCols));
 }
 
 const DEFAULT_SET = voiceEffectSet('tracker', 2);

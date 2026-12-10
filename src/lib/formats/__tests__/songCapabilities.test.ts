@@ -218,7 +218,7 @@ describe('limitCellPatch: one limit path for every cell writer (store setCell, b
 describe('formatEffectColumns: drawn effect columns follow the format', () => {
   it('caps the imported count at the format count, leaves unrestricted songs alone', () => {
     expect(formatEffectColumns(2, { effectColumns: 1 } as never)).toBe(1);
-    expect(formatEffectColumns(undefined, null)).toBe(2);
+    expect(formatEffectColumns(undefined, null)).toBe(1);
     expect(formatEffectColumns(4, { effectColumns: 8 } as never)).toBe(4);
   });
 });
