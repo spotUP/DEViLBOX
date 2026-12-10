@@ -1,6 +1,7 @@
 /**
  * Auto FX: from a few facts about the loaded song (format family, tempo, the
- * role of each channel) pick a master chain and per-channel insert chains.
+ * role of each channel) pick a light master chain (EQ + ceiling) and
+ * per-channel insert chains that carry the character, by role.
  *
  * Pure: no stores, no engine. The chains come from the measured FX_PRESETS
  * library, so every parameter set here was tuned and level-matched already;
@@ -8,6 +9,7 @@
  */
 import type { EffectConfig } from '@typedefs/instrument';
 import type { ChannelRole } from '@/bridge/analysis/MusicAnalysis';
+import type { ChannelSubrole } from '@/bridge/analysis/ChannelNaming';
 import { FX_PRESETS } from '@/constants/fxPresets';
 import { bpmToSeconds, type SyncDivision } from '@/engine/bpmSync';
 
@@ -18,6 +20,8 @@ export interface AutoFxProfile {
   family: AutoFxFamily;
   bpm: number;
   roles: ReadonlyArray<ChannelRole>;
+  /** Drum detail per channel from the same analysis (kick, snare, hat ...). */
+  subroles?: ReadonlyArray<ChannelSubrole | undefined>;
 }
 
 export interface AutoFxPlan {
@@ -65,21 +69,31 @@ const isCeiling = (e: AutoFxEffect): boolean => e.type === 'Maximizer' || e.type
 /** The last stage of every auto master chain: nothing leaves above -1 dB. */
 const CEILING: AutoFxEffect = { category: 'wasm', type: 'Maximizer', enabled: true, wet: 100, parameters: { ceiling: -1, release: 60, mix: 1 } };
 
+/**
+ * The master chain is glue only: a tonal EQ for the family and the ceiling.
+ * Everything that changes character (saturation, compression, room, delay,
+ * chorus) goes on the channels that suit it, so the bass is never put in a
+ * reverb and the drums never get a lead's echo.
+ */
 function masterFor(family: AutoFxFamily): { effects: AutoFxEffect[]; gain: number } {
-  if (family === 'amiga') {
-    // Paula is hard-panned and dry: the measured Amiga chain plus a short
-    // shared room, placed before the ceiling so the tail cannot clip.
-    const base = preset('Modern Amiga Master');
-    const room = preset('Room Glue').effects.find((e) => e.type === 'MVerb');
-    if (room) {
-      const at = base.effects.findIndex(isCeiling);
-      base.effects.splice(at < 0 ? base.effects.length : at, 0, { ...room, wet: 8 });
-    }
-    return base;
-  }
-  if (family === 'chip') return preset('Chipgold');
-  if (family === 'pc') return preset('Modern Glue & Air');
-  return preset('Clean Master');
+  // shortcut: gain 0 dB is not level-measured for the EQ-only chains (the ceiling
+  // catches peaks); measure with Tone.Offline if the owner hears a level jump.
+  // Paula: fuller lows, 8-bit harshness tamed (the measured Amiga EQ).
+  if (family === 'amiga') return { effects: presetEffect('Modern Amiga Master', 'EQ8Band'), gain: 0 };
+  // PC tracker: mono-safe lows, a little air (the measured glue EQ).
+  if (family === 'pc') return { effects: presetEffect('Modern Glue & Air', 'EQ8Band'), gain: 0 };
+  // Chip and the rest: a gentle tilt.
+  return { effects: presetEffect('Clean Master', 'EQ3'), gain: 0 };
+}
+
+function presetEffect(name: string, type: string): AutoFxEffect[] {
+  return preset(name).effects.filter((e) => e.type === type);
+}
+
+/** A short, dark room: depth without a tail that smears the beat. */
+function room(wet: number, size: number): AutoFxEffect {
+  const base = presetEffect('Room Glue', 'MVerb')[0];
+  return { ...base, wet, parameters: { ...base.parameters, size, decay: Math.min(Number(base.parameters.decay), size) } };
 }
 
 function delay(bpm: number, division: SyncDivision, wet: number): AutoFxEffect {
@@ -89,15 +103,23 @@ function delay(bpm: number, division: SyncDivision, wet: number): AutoFxEffect {
     parameters: { time: Number(bpmToSeconds(bpm, division).toFixed(4)), feedback: 0.3, bpmSync: 1, syncDivision: division } };
 }
 
-function insertsFor(role: ChannelRole, bpm: number): AutoFxEffect[] {
+function insertsFor(role: ChannelRole, subrole: ChannelSubrole | undefined, bpm: number): AutoFxEffect[] {
   switch (role) {
+    // Bass: weight and an even level, never a room or an echo (mud).
     case 'bass': return preset('Warm Bass').effects.map((e) => (e.type === 'TapeSaturation' ? { ...e, wet: 35 } : e));
-    case 'percussion': return preset('Punchy Drums').effects;
-    case 'lead': return [delay(bpm, '1/8d', 12)];
-    case 'arpeggio': return [delay(bpm, '1/16', 10)];
+    // Drums: punch; a short room only where it helps (snare, clap, mixed kit),
+    // a kick or hi-hat stays tight.
+    case 'percussion': {
+      const punch = preset('Punchy Drums').effects;
+      return subrole === 'kick' || subrole === 'hat' ? punch : [...punch, room(8, 0.3)];
+    }
+    // Lead: an echo in time and a little space around it.
+    case 'lead': return [delay(bpm, '1/8d', 12), room(12, 0.45)];
+    case 'arpeggio': return [delay(bpm, '1/16', 10), room(10, 0.4)];
+    // Pad and chords: width and a wider room.
     case 'pad':
-    case 'chord': return [{ category: 'tonejs', type: 'Chorus', enabled: true, wet: 20, parameters: { frequency: 0.3, delayTime: 5, depth: 0.8 } }];
-    // skank, fx and empty channels stay dry: no safe guess improves them.
+    case 'chord': return [{ category: 'tonejs', type: 'Chorus', enabled: true, wet: 20, parameters: { frequency: 0.3, delayTime: 5, depth: 0.8 } }, room(15, 0.55)];
+    // skank, fx, empty and unknown channels stay dry: no safe guess improves them.
     default: return [];
   }
 }
@@ -109,6 +131,6 @@ export function planAutoFx(profile: AutoFxProfile): AutoFxPlan {
   return {
     master: master.effects,
     gainCompensationDb: master.gain,
-    channels: profile.roles.map((role) => insertsFor(role, bpm).slice(0, MAX_CHANNEL_INSERTS)),
+    channels: profile.roles.map((role, ch) => insertsFor(role, profile.subroles?.[ch], bpm).slice(0, MAX_CHANNEL_INSERTS)),
   };
 }

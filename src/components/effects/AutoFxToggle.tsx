@@ -17,7 +17,7 @@ export const AutoFxToggle: React.FC = () => {
         value={enabled}
         onChange={setEnabled}
         title={enabled
-          ? 'Auto on: master and channel effects are chosen from the loaded song (format, tempo, channel roles). Turn off to get your own chains back'
+          ? 'Auto on: the master gets a light EQ and limiter for the format; each channel gets effects for its role (bass, drums, lead, pad), unknown channels stay dry. Turn off to get your own chains back'
           : 'Auto off: turn on to let the loaded song choose master and channel effects. Your current chains are kept and come back when you turn it off'}
       />
     </div>

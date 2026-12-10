@@ -1,6 +1,6 @@
 /**
- * Auto FX switch. While on, the master chain and every channel's insert chain
- * follow the loaded song (plan: src/lib/autoFx/autoFxPlan.ts) and are set
+ * Auto FX switch. While on, the master chain (EQ + ceiling only) and every
+ * channel's insert chain (by the channel's role) follow the loaded song (plan: src/lib/autoFx/autoFxPlan.ts) and are set
  * again when another song loads. Turning it off puts back the chains that
  * were there before, exactly.
  */
@@ -55,7 +55,8 @@ export async function applyAutoFx(): Promise<void> {
     editorMode: format.editorMode,
   });
   const roles = (analyses ?? []).map((a) => a.role);
-  const plan = planAutoFx({ family, bpm: useTransportStore.getState().bpm, roles });
+  const subroles = (analyses ?? []).map((a) => a.subrole);
+  const plan = planAutoFx({ family, bpm: useTransportStore.getState().bpm, roles, subroles });
 
   const masterKey = `${file}|${family}`;
   if (masterKey !== appliedMasterKey) {
@@ -68,7 +69,7 @@ export async function applyAutoFx(): Promise<void> {
 
   const mixer = useMixerStore.getState();
   mixer.channels.forEach((channel, ch) => {
-    const key = `${file}|${roles[ch] ?? 'empty'}`;
+    const key = `${file}|${roles[ch] ?? 'empty'}|${subroles[ch] ?? ''}`;
     if (appliedChannelKeys[ch] === key) return;
     appliedChannelKeys[ch] = key;
     const chain = plan.channels[ch] ?? [];

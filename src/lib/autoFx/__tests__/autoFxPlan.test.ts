@@ -19,27 +19,31 @@ describe('autoFxFamilyOf', () => {
   });
 });
 
+const SPACE = new Set(['MVerb', 'Reverb', 'PingPongDelay', 'FeedbackDelay', 'Chorus', 'ShimmerReverb', 'SpringReverb']);
+const FAMILIES = ['amiga', 'chip', 'pc', 'other'] as const;
+
 describe('planAutoFx master chain', () => {
-  it('Amiga: Paula chain with a quiet room before the ceiling', () => {
-    const plan = planAutoFx({ family: 'amiga', bpm: 125, roles: [] });
-    const t = types(plan.master);
-    expect(t).toContain('EQ8Band');
-    expect(t.indexOf('MVerb')).toBe(t.indexOf('Maximizer') - 1);
-    expect(plan.master.find((e) => e.type === 'MVerb')?.wet).toBeLessThanOrEqual(10);
-    expect(plan.gainCompensationDb).toBeLessThan(0);
+  it('is glue only: EQ then one ceiling, no reverb, delay or chorus on the whole mix', () => {
+    for (const family of FAMILIES) {
+      const { master } = planAutoFx({ family, bpm: 120, roles: ['bass', 'lead', 'percussion'] });
+      expect(master.every((e) => ['EQ8Band', 'EQ3', 'Maximizer', 'Limiter'].includes(e.type)), family).toBe(true);
+      expect(master.some((e) => SPACE.has(e.type)), family).toBe(false);
+      expect(master.length, family).toBeLessThanOrEqual(2);
+    }
   });
 
-  it('chip: bass weight, sparkle, space, then a ceiling', () => {
-    const t = types(planAutoFx({ family: 'chip', bpm: 150, roles: [] }).master);
-    expect(t).toEqual(expect.arrayContaining(['BassEnhancer', 'Exciter', 'Compressor', 'MVerb']));
-  });
-
-  it('PC tracker: multiband glue', () => {
-    expect(types(planAutoFx({ family: 'pc', bpm: 140, roles: [] }).master)).toEqual(expect.arrayContaining(['EQ8Band', 'GOTTComp']));
+  it('keeps the family EQ: Amiga and PC the measured EQ8Band, chip a gentle EQ3', () => {
+    expect(types(planAutoFx({ family: 'amiga', bpm: 125, roles: [] }).master)).toEqual(['EQ8Band', 'Maximizer']);
+    expect(types(planAutoFx({ family: 'pc', bpm: 125, roles: [] }).master)).toEqual(['EQ8Band', 'Maximizer']);
+    expect(types(planAutoFx({ family: 'chip', bpm: 125, roles: [] }).master)).toEqual(['EQ3', 'Maximizer']);
+    // The Amiga EQ tames the top, the PC one adds air: they differ.
+    const amiga = planAutoFx({ family: 'amiga', bpm: 125, roles: [] }).master[0].parameters;
+    const pc = planAutoFx({ family: 'pc', bpm: 125, roles: [] }).master[0].parameters;
+    expect(amiga.highShelfGain).not.toBe(pc.highShelfGain);
   });
 
   it('every family ends in exactly one ceiling at or below -0.8 dB', () => {
-    for (const family of ['amiga', 'chip', 'pc', 'other'] as const) {
+    for (const family of FAMILIES) {
       const { master } = planAutoFx({ family, bpm: 120, roles: [] });
       const last = master[master.length - 1];
       expect(last.type, family).toBe('Maximizer');
@@ -53,23 +57,47 @@ describe('planAutoFx master chain', () => {
 describe('planAutoFx channel inserts', () => {
   const plan = planAutoFx({ family: 'pc', bpm: 120, roles: ALL_ROLES });
 
-  it('maps each role to its chain and leaves unknown roles dry', () => {
+  it('maps each role to its own chain and leaves unknown roles dry', () => {
     expect(plan.channels).toHaveLength(ALL_ROLES.length);
-    expect(types(plan.channels[0])).toEqual(['TapeSaturation', 'Compressor']); // bass
-    expect(types(plan.channels[1])).toEqual(['PingPongDelay']);                // lead
-    expect(types(plan.channels[2])).toEqual(['Chorus']);                       // chord
-    expect(types(plan.channels[3])).toEqual(['Compressor', 'EQ3']);            // percussion
-    expect(types(plan.channels[4])).toEqual(['PingPongDelay']);                // arpeggio
-    expect(types(plan.channels[5])).toEqual(['Chorus']);                       // pad
-    expect(plan.channels[6]).toEqual([]);                                      // empty
-    expect(plan.channels[7]).toEqual([]);                                      // skank
-    expect(plan.channels[8]).toEqual([]);                                      // fx
+    expect(types(plan.channels[0])).toEqual(['TapeSaturation', 'Compressor']);   // bass
+    expect(types(plan.channels[1])).toEqual(['PingPongDelay', 'MVerb']);         // lead
+    expect(types(plan.channels[2])).toEqual(['Chorus', 'MVerb']);                // chord
+    expect(types(plan.channels[3])).toEqual(['Compressor', 'EQ3', 'MVerb']);     // percussion
+    expect(types(plan.channels[4])).toEqual(['PingPongDelay', 'MVerb']);         // arpeggio
+    expect(types(plan.channels[5])).toEqual(['Chorus', 'MVerb']);                // pad
+    expect(plan.channels[6]).toEqual([]);                                        // empty
+    expect(plan.channels[7]).toEqual([]);                                        // skank
+    expect(plan.channels[8]).toEqual([]);                                        // fx
+  });
+
+  it('different roles get different chains', () => {
+    const [bass, lead, chord, drums] = plan.channels.map((c) => JSON.stringify(types(c)));
+    expect(new Set([bass, lead, chord, drums]).size).toBe(4);
+  });
+
+  it('bass gets compression and no space; drums compression and at most a short room', () => {
+    const bass = plan.channels[0];
+    expect(bass.some((e) => e.type === 'Compressor')).toBe(true);
+    expect(bass.some((e) => SPACE.has(e.type))).toBe(false);
+    const drums = plan.channels[3];
+    expect(drums.some((e) => e.type === 'Compressor')).toBe(true);
+    expect(drums.some((e) => e.type === 'PingPongDelay' || e.type === 'Chorus')).toBe(false);
+    const drumRoom = drums.find((e) => e.type === 'MVerb');
+    const leadRoom = plan.channels[1].find((e) => e.type === 'MVerb');
+    expect(Number(drumRoom?.parameters.size)).toBeLessThan(Number(leadRoom?.parameters.size));
+  });
+
+  it('a kick or hi-hat channel stays tight: no room', () => {
+    const p = planAutoFx({ family: 'amiga', bpm: 125, roles: ['percussion', 'percussion', 'percussion'], subroles: ['kick', 'hat', 'snare'] });
+    expect(types(p.channels[0])).toEqual(['Compressor', 'EQ3']);
+    expect(types(p.channels[1])).toEqual(['Compressor', 'EQ3']);
+    expect(types(p.channels[2])).toContain('MVerb');
   });
 
   it('never exceeds the insert limit and keeps space effects quiet', () => {
     for (const chain of plan.channels) {
       expect(chain.length).toBeLessThanOrEqual(MAX_CHANNEL_INSERTS);
-      for (const e of chain) if (e.type === 'PingPongDelay' || e.type === 'Chorus') expect(e.wet).toBeLessThanOrEqual(20);
+      for (const e of chain) if (SPACE.has(e.type)) expect(e.wet).toBeLessThanOrEqual(20);
     }
   });
 
@@ -87,11 +115,13 @@ describe('planAutoFx channel inserts', () => {
   });
 
   it('returns fresh objects: editing a plan does not change the preset library', () => {
-    const a = planAutoFx({ family: 'chip', bpm: 120, roles: ['bass'] });
-    a.master[0].parameters.frequency = 1;
+    const a = planAutoFx({ family: 'amiga', bpm: 120, roles: ['bass', 'lead'] });
+    a.master[0].parameters.hpFreq = 1;
     a.channels[0][1].parameters.threshold = 0;
-    const b = planAutoFx({ family: 'chip', bpm: 120, roles: ['bass'] });
-    expect(b.master[0].parameters.frequency).not.toBe(1);
+    a.channels[1][1].parameters.damping = 0;
+    const b = planAutoFx({ family: 'amiga', bpm: 120, roles: ['bass', 'lead'] });
+    expect(b.master[0].parameters.hpFreq).not.toBe(1);
     expect(b.channels[0][1].parameters.threshold).not.toBe(0);
+    expect(b.channels[1][1].parameters.damping).not.toBe(0);
   });
 });

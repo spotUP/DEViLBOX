@@ -44,8 +44,8 @@ describe('useAutoFxStore', () => {
     expect(audio.masterLimiterEnabled).toBe(true);
     const channels = useMixerStore.getState().channels;
     expect(types(channels[0].insertEffects)).toEqual(['TapeSaturation', 'Compressor']);
-    expect(types(channels[1].insertEffects)).toEqual(['PingPongDelay']);
-    expect(types(channels[2].insertEffects)).toEqual(['Compressor', 'EQ3']);
+    expect(types(channels[1].insertEffects)).toEqual(['PingPongDelay', 'MVerb']);
+    expect(types(channels[2].insertEffects)).toEqual(['Compressor', 'EQ3', 'MVerb']);
     expect(channels[3].insertEffects).toEqual([]);
     expect(new Set(audio.masterEffects.map((e) => e.id)).size).toBe(audio.masterEffects.length);
 
@@ -74,7 +74,7 @@ describe('useAutoFxStore', () => {
 
     useFormatStore.setState({ sourceFileName: 'other.xm', songFormat: 'XM' });
     await applyAutoFx(); // another song
-    expect(types(useAudioStore.getState().masterEffects)).toContain('GOTTComp');
+    expect(types(useAudioStore.getState().masterEffects)).toEqual(['EQ8Band', 'Maximizer']);
   });
 
   it('does nothing when turned off before the analysis ends', async () => {
