@@ -21,14 +21,24 @@ function loadedBytes(): ArrayBuffer | null {
   return nuade instanceof ArrayBuffer ? nuade : null;
 }
 
+/**
+ * The companion files the loaded song was opened with (smp.*, sample banks): a reopen is the same open as the first
+ * load, so the parser and the engine (UADE or nuade, both read uadeCompanionFiles) get them again.
+ */
+function loadedCompanions(): Map<string, ArrayBuffer> | undefined {
+  const files = useFormatStore.getState().uadeCompanionFiles;
+  return files && files.size > 0 ? files : undefined;
+}
+
 /** Open the loaded file again on tune `index` (0-based). */
 export async function reopenAtFileSubsong(index: number): Promise<void> {
   const tunes = useFormatStore.getState().fileSubsongs;
   const bytes = loadedBytes();
+  const companions = loadedCompanions();
   if (!tunes || !bytes || index < 0 || index >= tunes.count || index === tunes.current) return;
   const wasPlaying = useTransportStore.getState().isPlaying;
   const r = await openSong(
-    { kind: 'bytes', name: tunes.fileName, bytes: bytes.slice(0) },
+    { kind: 'bytes', name: tunes.fileName, bytes: bytes.slice(0), companions },
     { origin: 'subsong', subsong: index, start: wasPlaying ? 'song' : false },
   );
   if (!r.ok) {
@@ -48,7 +58,7 @@ export async function reopenAtUadeSubsong(index: number): Promise<void> {
   if (!subs || !bytes || !fmt.uadeEditableFileName || index < 0 || index >= subs.count || index === fmt.uadeEditableCurrentSubsong) return;
   const wasPlaying = useTransportStore.getState().isPlaying;
   const r = await openSong(
-    { kind: 'bytes', name: fmt.uadeEditableFileName, bytes: bytes.slice(0) },
+    { kind: 'bytes', name: fmt.uadeEditableFileName, bytes: bytes.slice(0), companions: loadedCompanions() },
     { origin: 'subsong', subsong: index, start: wasPlaying ? 'song' : false },
   );
   if (!r.ok && !r.cancelled) notify.error(`Could not open subsong ${index + 1}: ${r.error}`);

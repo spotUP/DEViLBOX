@@ -37,4 +37,15 @@ describe('a multi-tune file played on nuade', () => {
     expect(openSong).toHaveBeenCalledTimes(1);
     expect(openSong.mock.calls[0]).toMatchObject([{ name: 'budokan.rh' }, { origin: 'subsong', subsong: 2 }]);
   });
+
+  // Owner 2026-12-10: dns.ptc subsong 2 reopened without smp.ptc, so UADE died on "file not found SMP.ptc".
+  it('the reopen carries the companion files the song was opened with', async () => {
+    const smp = new ArrayBuffer(16);
+    useFormatStore.setState({ fileSubsongs: { count: 3, current: 0, fileName: 'dns.ptc' }, nuadeFileData: null, uadeEditableFileData: bytes(), uadeCompanionFiles: new Map([['smp.ptc', smp]]) } as never);
+    await reopenAtFileSubsong(2);
+    expect(openSong).toHaveBeenCalledTimes(1);
+    const [src] = openSong.mock.calls[0] as unknown as [{ name: string; companions?: Map<string, ArrayBuffer> }];
+    expect(src.name).toBe('dns.ptc');
+    expect(src.companions?.get('smp.ptc')).toBe(smp);
+  });
 });
