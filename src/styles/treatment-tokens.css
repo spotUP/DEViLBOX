@@ -71,6 +71,17 @@
   --ft-raised-shadow: inset 1px 1px 0 var(--ft-bevel-light), inset -1px -1px 0 var(--ft-bevel-dark);
 }
 
+/* OctaMED Pro v4 bevel (rustuition painter.rs bevel()): light on top and RIGHT, dark on bottom and
+   LEFT; sides are 2 px (hires tall pixels), top and bottom 1 px. 1 px parts take the second side
+   pixel as an inset shadow. Spec: thoughts/spot/octamedic-eval/spec.md (b). */
+[data-format-treatments~="bevel"][data-format-treatments~="bevelTopRight"] {
+  --ft-control-border: var(--ft-bevel-light) var(--ft-bevel-light) var(--ft-bevel-dark) var(--ft-bevel-dark);
+  --ft-control-border-active: var(--ft-bevel-dark) var(--ft-bevel-dark) var(--ft-bevel-light) var(--ft-bevel-light);
+  --ft-input-border: var(--ft-bevel-dark) var(--ft-bevel-dark) var(--ft-bevel-light) var(--ft-bevel-light);
+  --ft-raised-shadow: inset -1px 0 0 var(--ft-bevel-light), inset 1px 0 0 var(--ft-bevel-dark);
+  --ft-input-shadow: inset -1px 0 0 var(--ft-bevel-dark), inset 1px 0 0 var(--ft-bevel-light);
+}
+
 /* No bevels, no shadows: the button is its text on the panel. */
 [data-format-treatments~="flat"] {
   --ft-control-border: transparent;

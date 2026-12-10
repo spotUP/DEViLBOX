@@ -252,6 +252,10 @@ describe('card looks', () => {
       expect(p(slug).layers?.cssVars?.['--ft-bevel-light'], slug).toBe(chrome?.bevelLight);
       expect(p(slug).layers?.cssVars?.['--ft-bevel-dark'], slug).toBe(chrome?.bevelDark);
     }
+    // OctaMED v4 pens (octamedic palette.rs:34-36): SHINE CCC over SHADOW 667, light top and right.
+    expect(p('octamed').layers?.treatments).toEqual(expect.arrayContaining(['bevel', 'bevelTopRight', 'buttonFace']));
+    expect(p('octamed').layers?.cssVars?.['--ft-bevel-light']).toBe('#cccccc');
+    expect(p('octamed').layers?.cssVars?.['--ft-bevel-dark']).toBe('#666677');
     // A hand `btnBevel` (EDITOR_STRUCTURE) stays over the chrome pair.
     expect(p('digitrakker').layers?.cssVars?.['--ft-bevel-light']).toBe('#557dbe');
   });

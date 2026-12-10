@@ -956,14 +956,15 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "effectParam": "#cccccc",
         "rowNumber": "#cccccc",
         "rowNumberBeat": "#cccccc",
+        "separator": "#e4b4b8",
         "channelHeaderBg": "#1c1c1c",
         "channelHeaderText": "#e4b4b8",
         "rowAltBg2": "#171717"
       },
       "chrome": {
-        "panel": "#9a98a3",
-        "bevelLight": "#cdcdcd",
-        "bevelDark": "#646270",
+        "panel": "#9999aa",
+        "bevelLight": "#cccccc",
+        "bevelDark": "#666677",
         "text": "#000007"
       }
     },
@@ -3909,10 +3910,10 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "grid": "med",
     "font": "topaz",
     "bevel": [
-      "#cdcdcd",
-      "#646270"
+      "#cccccc",
+      "#666677"
     ],
-    "btnBg": "#9a9ca8",
+    "btnBg": "#9999aa",
     "btnBorder": "#1c1c1c",
     "darkInput": true
   },

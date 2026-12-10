@@ -32,6 +32,11 @@
   border-radius: 0;
 }
 
+/* OctaMED v4 buttons: 1 px top and bottom, 2 px sides (colours: treatment-tokens.css). */
+[data-format-treatments~="bevelTopRight"] :is(.ft2-btn, .ft2-arrow, [data-ui="button"], [data-ui="select"]) {
+  border-width: 1px 2px;
+}
+
 /* Raised buttons: light on top and left, dark on bottom and right; pressed swaps them. */
 [data-format-treatments~="bevel"] :is(.ft2-btn, .ft2-arrow, [data-ui="button"], [data-ui="select"]) {
   border-style: solid;

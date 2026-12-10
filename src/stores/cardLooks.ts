@@ -25,6 +25,8 @@ export interface CardStructure {
   font?: CardFont;
   bevel?: Pair; btnBevel?: Pair;
   btnBg?: string; btnBorder?: string; btnText?: string;
+  /** OctaMED v4 bevel direction: light top and right, dark bottom and left, 2 px sides. */
+  bevelTopRight?: boolean;
   flat?: boolean; echo?: boolean; textShadow?: boolean; inBevel?: boolean; darkInput?: boolean;
   labelText?: string; scope?: string; sideBg?: string; sideText?: string;
   panelBevel?: Pair; panelGap?: string;
@@ -105,6 +107,7 @@ function layersOf(s: CardStructure): FormatThemeLayers {
     cssVars['--ft-bevel-light'] = bevel[0];
     cssVars['--ft-bevel-dark'] = bevel[1];
   }
+  if (s.bevelTopRight) treatments.push('bevelTopRight');
   if (s.flat) treatments.push('flat');
   if (s.echo) treatments.push('echo');
   if (s.textShadow || s.shadow) treatments.push('textShadow');
@@ -237,7 +240,7 @@ const PLATFORM_FORMATS: Record<string, FormatThemeDescriptor> = {
 const EDITOR_STRUCTURE: Record<string, CardStructure> = {
   'ultimate-soundtracker': { darkInput: true },
   noisetracker: { darkInput: true },
-  octamed: { font: 'topaz', darkInput: true },
+  octamed: { font: 'topaz', darkInput: true, bevelTopRight: true },
   oktalyzer: { font: 'topaz', flat: true },
   'future-composer': { font: 'topaz' },
   'fred-editor': { font: 'topaz' },

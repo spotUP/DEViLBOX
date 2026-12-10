@@ -62,6 +62,7 @@ export type FormatThemeDevice = 'dmg' | 'cgb' | 'gba' | 'wsw' | 'lynx' | 'pkm';
 /** Surface treatments the mockup uses beyond flat colours (its CSS classes). */
 export type FormatThemeTreatment =
   | 'strict'      // fixed hardware palette: no blended or opacity shades
+  | 'bevelTopRight' // OctaMED v4 bevel: light top and right, dark bottom and left, 2 px sides
   | 'flat'        // no bevels, no shadows
   | 'bevel'       // raised buttons
   | 'panelBevel'  // the whole ProTracker 2.3 look (src/styles/pt23-look.css); the mock's `panelBevel` key is `panelFrame` here
