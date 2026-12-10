@@ -580,9 +580,10 @@ export async function parseQuartetFile(
       songLength: grid.patterns.length,
       restartPosition: 0,
       numChannels: grid.voices,
-      // one row = `step` sub-ticks, four sub-ticks per 50 Hz play call (playhead timing unverified)
-      initialSpeed: Math.max(1, Math.round(grid.step / 4)),
-      initialBPM: 125,
+      // one row = `step` sub-ticks, four sub-ticks per 50 Hz play call: a 200 Hz sub-tick is BPM 500. step is
+      // rarely a multiple of 4 (13, 15, 19), so speed in play calls would round (step 13 ran 8 % fast).
+      initialSpeed: grid.step,
+      initialBPM: 500,
       linearPeriods: false,
       uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
       uadeEditableFileName: filename,
