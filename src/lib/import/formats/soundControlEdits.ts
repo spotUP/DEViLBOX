@@ -54,10 +54,11 @@ export function soundControlSplitWait(module: Uint8Array, at: number, k: number,
 
 /**
  * `module` with a note put on a row past the end of a track: [wait gap][note] goes in front of the track's end marker (at file
- * offset `endAt`), `gap` being the blank rows between the track's last row and the typed one. Throws when `endAt` is not an end marker.
+ * offset `endAt`), `gap` being the steps between the track's last row and the typed one; the note lasts `steps` (one grid row).
+ * Throws when `endAt` is not an end marker.
  */
-export function soundControlAppendNote(module: Uint8Array, endAt: number, gap: number, note: Uint8Array): Uint8Array {
+export function soundControlAppendNote(module: Uint8Array, endAt: number, gap: number, note: Uint8Array, steps = 1): Uint8Array {
   if (module[endAt] !== 0xff) throw new RangeError(`no track end at ${endAt}`);
-  if (gap < 0 || gap > 255) throw new RangeError(`a gap of ${gap} rows does not fit one wait`);
-  return spliceTrack(module, endAt, 0, [...wait(gap), note[0], 1, note[2], note[3]]);
+  if (gap < 0 || gap > 255) throw new RangeError(`a gap of ${gap} steps does not fit one wait`);
+  return spliceTrack(module, endAt, 0, [...wait(gap), note[0], steps, note[2], note[3]]);
 }

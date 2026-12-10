@@ -287,6 +287,12 @@ export function parseSoundControlFile(bytes: Uint8Array, filename: string): Trac
     tracks[t] = rows;
   }
 
+  // One grid row = rowSteps track steps, the gcd of every event length, so each event starts on a row (north_sea_inferno.sc: 4).
+  const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+  let rowSteps = 0;
+  for (const track of tracks) for (const ev of track ?? []) if (!ev.isEnd && ev.wait > 0) rowSteps = gcd(rowSteps, ev.wait);
+  rowSteps = Math.max(1, rowSteps);
+
   // ── Load Sample Offset Table ──────────────────────────────────────────
   // 256 × uint32 offsets at start of samples section (1024 bytes)
   const sampleOffsets: number[] = [];
@@ -407,10 +413,10 @@ export function parseSoundControlFile(bytes: Uint8Array, filename: string): Trac
     for (const row of track) {
       if (row.isEnd) { trackEnds.set(trackNum, { at: row.fileOffset, rows: cells.length }); break; }
       if (row.isWait) {
-        for (let w = 0; w < Math.max(1, row.wait); w++) {
+        for (let w = 0; w < Math.max(1, row.wait / rowSteps); w++) {
           cells.push(emptyCell());
           rowOffsets.push(-1); // wait rows are not directly editable
-          rowWaits.push({ at: row.fileOffset, k: w, n: Math.max(1, row.wait) });
+          rowWaits.push({ at: row.fileOffset, k: w * rowSteps, n: Math.max(1, row.wait) });
         }
         continue;
       }
@@ -432,10 +438,10 @@ export function parseSoundControlFile(bytes: Uint8Array, filename: string): Trac
         rowOffsets.push(row.fileOffset);
         rowWaits.push(null);
         // The note holds the voice for its duration: the rest of its steps are blank rows that split it when typed on.
-        for (let w = 1; w < Math.max(1, row.wait); w++) {
+        for (let w = 1; w < row.wait / rowSteps; w++) {
           cells.push(emptyCell());
           rowOffsets.push(-1);
-          rowWaits.push({ at: row.fileOffset, k: w, n: row.wait });
+          rowWaits.push({ at: row.fileOffset, k: w * rowSteps, n: row.wait });
         }
       }
     }
@@ -556,11 +562,20 @@ export function parseSoundControlFile(bytes: Uint8Array, filename: string): Trac
       try {
         if (wait) return soundControlSplitWait(module, wait.at, wait.k, wait.n, four);
         const end = trackEnds.get(trackNum);
-        if (end && row >= end.rows) return soundControlAppendNote(module, end.at, row - end.rows, four);
+        if (end && row >= end.rows) return soundControlAppendNote(module, end.at, (row - end.rows) * rowSteps, four, rowSteps);
       } catch (err) { return String(err); }
       return 'this row is a note row of the track';
     },
   };
+
+  // A row lasts rowSteps steps. When that is a whole number of 50 Hz player ticks (3.x: 2 msc/(msc+1) ticks a step), speed is
+  // that tick count at BPM 125 and the playhead follows the player clock. shortcut: otherwise (4.x, msc 2 with odd rows) speed 3
+  // at a fractional BPM keeps grid time right but the playhead runs on the scheduler clock; upgrade when such a module is reported.
+  const stepMs = soundControlStepMs(64 + tracksLen + samplesLen + posListLen + instrLen, is40orHigher, speed);
+  const ticksPerRow = (rowSteps * stepMs) / 20;
+  const playerTickGrid = Math.abs(ticksPerRow - Math.round(ticksPerRow)) < 1e-9;
+  const rowTicks = playerTickGrid ? Math.round(ticksPerRow) : 3;
+  const rowBPM = playerTickGrid ? 125 : (2500 * rowTicks) / (rowSteps * stepMs);
 
   return {
     name: songName,
@@ -571,8 +586,10 @@ export function parseSoundControlFile(bytes: Uint8Array, filename: string): Trac
     songLength: trackerPatterns.length,
     restartPosition: 0,
     numChannels,
-    initialSpeed: 3,
-    initialBPM: 7500 / soundControlStepMs(64 + tracksLen + samplesLen + posListLen + instrLen, is40orHigher, speed),
+    initialSpeed: rowTicks,
+    initialBPM: rowBPM,
+    // The driver runs on UADE's player interrupt (CIA-A Timer A stays 0): the playhead counts those ticks, rowTicks a row.
+    uadePlayerTickGrid: playerTickGrid || undefined,
     linearPeriods: false,
     soundControlFileData: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
     uadePatternLayout,
