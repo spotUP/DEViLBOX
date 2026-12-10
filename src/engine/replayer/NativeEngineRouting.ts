@@ -1312,6 +1312,7 @@ export function stopNativeEngines(
     if (UE.hasInstance()) {
       const inst = UE.getInstance();
       inst.stop();
+      unregisterPlayingEngine(inst);
       muteOutputForStop(inst.output);
     }
   }).catch(() => {}));

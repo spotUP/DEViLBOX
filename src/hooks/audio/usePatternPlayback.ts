@@ -24,6 +24,7 @@ import { playsAsOpaqueUADE, WASM_ENGINES, type WASMSingletonEngine } from '@engi
 import { registerPitchEngine, unregisterPitchEngine } from '@engine/replayer/nativeEnginePitch';
 import { OPAQUE_UADE_FRAMES_PER_ROW } from '@engine/uade/uadeLoadArgs';
 import { playOpaqueUadeFrom } from '@engine/uade/opaqueUadeStart';
+import { registerPlayingEngine } from '@engine/replayer/NativeEngineRouting';
 import { computePlaybackFollow } from '@/lib/tracker/playbackFollow';
 import { computeEffectiveSongOrder } from '@/lib/tracker/playbackOrder';
 
@@ -257,6 +258,8 @@ export const usePatternPlayback = () => {
                 if ((window as any).PLAYBACK_DEBUG) console.log('[Playback] UADE engine ready, starting playback');
                 // Play / Play Pattern at the cursor: the song starts at the transport's position, not the top.
                 playOpaqueUadeFrom(uadeEngine, liveTrackerSong(), { songPos: startPos, row: startRow }, uadeEngine.output.context.sampleRate);
+                // Channel-targeted master effects resolve the playing engine; the classic resolver knows no UADE.
+                registerPlayingEngine(uadeEngine);
                 // The opaque route skips startNativeEngines: UADE joins the slider and tracker scratch fan-out here. It
                 // plays through UADESynth on the synth bus, whose resampler must then stay at 1 (not direct-routed).
                 const uadeDesc = WASM_ENGINES.find((d) => d.key === 'UADEEditable');
