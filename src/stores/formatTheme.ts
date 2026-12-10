@@ -17,6 +17,7 @@
 import type { ThemeSnapshot } from '@engine/renderer/worker-types';
 import type { Theme, ThemeColors } from './useThemeStore';
 import { FORMAT_THEME_PALETTES } from '@generated/formatThemePalettes';
+import { readableColors } from './themeContrast';
 import { DEVICE_LOOKS } from './deviceLooks';
 import { withCardLooks } from './cardLooks';
 import { pt23LookFormats, withPt23Layout } from './pt23Look';
@@ -234,13 +235,15 @@ export function resolveTheme(
   }
   const base = fallback === 'modern' ? modern : user;
   const formatColors = { ...(platform ? descriptorColors(platform) : {}), ...descriptorColors(descriptor) };
+  const layers = { ...platform?.layers, ...descriptor.layers };
   const result: Theme = {
     ...base,
     id: user.id,
     name: user.name,
-    colors: { ...modern.colors, ...base.colors, ...formatColors },
+    // A format palette lands on tokens Modern chose for its own panels (status colours, hover shades): fit them to these panels.
+    colors: readableColors({ ...modern.colors, ...base.colors, ...formatColors }, layers.palette),
     formatColors,
-    layers: { ...platform?.layers, ...descriptor.layers },
+    layers,
   };
   memo = { user, modern, descriptor, platform, result };
   return result;

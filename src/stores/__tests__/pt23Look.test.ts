@@ -49,7 +49,7 @@ describe('pt23LookRegistry', () => {
   });
 
   // Owner 2026-12-07: "pt never use white text". Headlines, captions and values are dark; labels light grey.
-  it.skipIf(!('chrome' in (formatThemeRegistry.platforms['protracker-2-3'] ?? {})))('has dark primary text, light grey labels and no near-white text role', () => {
+  it.skipIf(!('chrome' in (formatThemeRegistry.platforms['protracker-2-3'] ?? {})))('has dark primary text, dark readable labels and no near-white text role', () => {
     const modern = themes.find((t) => t.id === 'modern')!;
     const c = resolveTheme(modern, modern, { formatThemesEnabled: true, activeFormatKeys: ['mod'] }, pt23LookRegistry()).colors;
     const luminance = (hex: string) => {
@@ -57,8 +57,10 @@ describe('pt23LookRegistry', () => {
       return (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
     };
     expect(c.text).toBe('#000000');
-    expect(c.textSecondary).toBe('#bbbbbb');
-    expect(c.textMuted).toBe('#bbbbbb');
+    // Owner 2026-12-10: "fix color contrast issues in all themes". Light grey (#bbbbbb) labels are 1.9:1 on the
+    // #888888 panel; the contrast pass (themeContrast.ts) darkens them to 4.5:1 and 3:1, never toward white.
+    expect(c.textSecondary).toBe('#1e1e1e');
+    expect(c.textMuted).toBe('#3c3c3c');
     for (const role of [c.text, c.textSecondary, c.textMuted, c.textInverse, c.accent, c.accentSecondary, c.accentHighlight, c.error, c.success, c.warning]) {
       expect(luminance(role), role).toBeLessThan(0.85);
     }

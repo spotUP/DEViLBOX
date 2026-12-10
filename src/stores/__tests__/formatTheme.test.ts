@@ -128,7 +128,8 @@ describe('format chrome', () => {
     expect([c.bgSecondary, c.bg, c.text, c.accent, c.vuMeter, c.textInverse]).toEqual(['#113355', '#012345', '#ffffff', '#aaccee', '#aaccee', '#000000']);
     const m = resolveTheme(user, modern, on(['measured']), chromeRegistry).colors;
     expect([m.border, m.borderLight, m.vuMeter]).toEqual(['#555555', '#bbbbbb', '#888888']);
-    expect(m.accent).toBe(user.colors.accent); // a caret the colour of the panel is no accent
+    // A caret the colour of the panel is no accent: the user accent (#111111) stays, darkened until it reads on the grey panels.
+    expect(m.accent).toBe('#090909');
   });
 
   it('leaves chrome alone without a panel and text pair', () => {

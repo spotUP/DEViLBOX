@@ -121,31 +121,32 @@ export const modernTheme: Theme = {
   id: 'modern',
   name: 'Modern',
   colors: {
+    // Every text / surface pair here is held to WCAG ratios by src/stores/__tests__/themeContrast.test.ts.
     // Background layers (light → dark: bg, surface, elevated, raised, hover, active)
     bg: '#1a1a1a',
     bgSecondary: '#222222',   // bgSurface — panels, strips
     bgTertiary: '#2c2c2c',    // bgElevated — toolbars, dock
-    bgHover: '#404040',
-    bgActive: '#4c4c4c',
+    bgHover: '#3a3a3a',
+    bgActive: '#444444',
 
     // Borders
-    border: '#383838',
-    borderLight: '#505050',   // borderMid — separators
+    border: '#484848',
+    borderLight: '#5a5a5a',   // borderMid — separators
 
     // Accent: warm amber
     accent: '#f59e0b',
-    accentSecondary: '#b45309',   // accentDim
+    accentSecondary: '#e07b00',   // accentDim
     accentHighlight: '#22d3ee',
     accentGlow: 'rgba(245, 158, 11, 0.25)',
 
     // Text
     text: '#f0f0f0',
-    textSecondary: '#a0a0a0',
-    textMuted: '#606060',
+    textSecondary: '#b2b2b2',
+    textMuted: '#909090',
     textInverse: '#1a1a1a',
 
     // Semantic
-    error: '#ef4444',
+    error: '#f87171',
     success: '#22c55e',
     warning: '#f59e0b',
 
@@ -183,6 +184,8 @@ const WB13_BLUE = '#0055AA';
 const WB13_WHITE = '#FFFFFF';
 const WB13_BLACK = '#000022';
 const WB13_ORANGE = '#FF8800';
+// Orange lightened until it reads as text on the blue (4.5:1); fills and the grid keep the pure orange.
+const WB13_ORANGE_TEXT = '#FFC17A';
 const workbench13Theme: Theme = {
   id: 'hardcore-wb13',
   name: 'Workbench 1.3',
@@ -191,21 +194,21 @@ const workbench13Theme: Theme = {
     bgSecondary: WB13_BLUE,
     bgTertiary: WB13_BLUE,
     bgHover: WB13_BLACK,
-    bgActive: WB13_ORANGE,
+    bgActive: WB13_BLACK,
     border: WB13_BLACK,
     borderLight: WB13_WHITE,
-    accent: WB13_ORANGE,
-    accentSecondary: WB13_BLACK,
+    accent: WB13_ORANGE_TEXT,
+    accentSecondary: WB13_WHITE,
     accentHighlight: WB13_WHITE,
     accentGlow: 'rgba(255, 136, 0, 0.35)',
     text: WB13_WHITE,
     textSecondary: WB13_WHITE,
-    textMuted: WB13_ORANGE,
+    textMuted: WB13_ORANGE_TEXT,
     textInverse: WB13_BLACK,
     // Four-colour palette: error and warning share orange.
-    error: WB13_ORANGE,
+    error: WB13_ORANGE_TEXT,
     success: WB13_WHITE,
-    warning: WB13_ORANGE,
+    warning: WB13_ORANGE_TEXT,
     trackerRowEven: WB13_BLUE,
     trackerRowOdd: WB13_BLUE,
     trackerRowHighlight: '#004488',
