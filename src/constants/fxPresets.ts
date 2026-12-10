@@ -10,6 +10,7 @@
  */
 
 import type { EffectConfig } from '@typedefs/instrument';
+import { eqPresetBands } from './eqPresets';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -38,6 +39,12 @@ export interface FxPreset {
 }
 
 // ── Presets ──────────────────────────────────────────────────────────────────
+
+/** A master preset that is one GEQ31 set to an Amiga curve of EQ_PRESETS (the curve lives there, once). */
+function amigaEq(name: string, eqPresetId: string, description: string, tags: FxTag[], gainCompensationDb: number): FxPreset {
+  const parameters = Object.fromEntries(eqPresetBands('GEQ31', eqPresetId).map((b) => [b.param, b.value]));
+  return { name, description, tags, gainCompensationDb, effects: [{ category: 'wasm', type: 'GEQ31', enabled: true, wet: 100, parameters }] };
+}
 
 export const FX_PRESETS: FxPreset[] = [
   // ═══ CLEAN ═══
@@ -964,6 +971,21 @@ export const FX_PRESETS: FxPreset[] = [
       { category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -18, ratio: 2, attack: 0.02, release: 0.3 } },
       { category: 'wasm', type: 'ShimmerReverb', enabled: true, wet: 40, parameters: { decay: 98, shimmer: 60, pitch: 12, damping: 40, size: 95, predelay: 20, modRate: 15, modDepth: 10 } },
     ] },
+
+  // ═══ RETRO HARDWARE — AMIGA EQ (31-band curves for Paula sources) ═══
+  // One graphic EQ each, the same curve on both channels, no limiter and no
+  // widening: the curve is the preset. The make-up is minus the largest lift
+  // the chain measures on third-octave noise (neighbouring bands add up: the
+  // +5 dB sliders of Bass Boost measure +6.4 dB at 80 Hz), so the EQ gives
+  // itself headroom and does not lean on a limiter.
+  amigaEq('Amiga Restoration', 'amiga-restoration', 'Natural Paula repair: rumble out, a little 63-100 Hz body, harsh top softened', ['Amiga', 'Clean'], -2.5),
+  amigaEq('Amiga Bass Boost', 'amiga-bass-boost', 'Weight for thin MOD basslines: 63-125 Hz up, low-mid mud down, hiss rolled off', ['Amiga', 'Bass'], -6.5),
+  amigaEq('Amiga Techno / Rave', 'amiga-techno', 'Kick weight at 80-100 Hz and 2-3 kHz bite for stabs, mud cut, top tamed', ['Amiga', 'Genre'], -5),
+  amigaEq('Amiga House', 'amiga-house', 'Round 80-125 Hz low end, boxy 400-500 Hz cut, piano and organ presence', ['Amiga', 'Genre'], -5),
+  amigaEq('Amiga Breakbeat / Jungle', 'amiga-breakbeat', 'Sub line at 63-80 Hz and snare crack at 1.6-3 kHz for sampled breaks', ['Amiga', 'Genre'], -5),
+  amigaEq('Amiga Chiptune / Game Music', 'amiga-chiptune', 'Chip and game music: lows tidied, midrange untouched, a little lead presence', ['Amiga', 'Clean'], -1.5),
+  amigaEq('Amiga Warm Tape', 'amiga-warm-tape', 'Warm and dark: broad 80-160 Hz warmth, the top rolled off like a worn cassette', ['Amiga', 'Warm'], -3),
+  amigaEq('Amiga Crisp / Clarity', 'amiga-clarity', 'Opens a muffled song: 160-400 Hz veil cut, 1.6-3 kHz detail lifted, top kept smooth', ['Amiga', 'Clean'], -3),
 
   // ═══ RETRO HARDWARE — C64 SID ═══
   { name: 'SID Shredder', description: 'SID as guitar lead — Mesa high gain, compression, spring reverb', tags: ['C64', 'Amp', 'Guitar'], gainCompensationDb: 5.1,

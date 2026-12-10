@@ -46,9 +46,9 @@ describe('useAutoFxStore', () => {
     // isolation slot per role), never per-channel inserts.
     const aimedAt = (chs: number[]) =>
       types(audio.masterEffects.filter((e) => JSON.stringify(e.selectedChannels) === JSON.stringify(chs)));
-    expect(aimedAt([0])).toEqual(['TapeSaturation', 'Compressor']);
-    expect(aimedAt([1])).toEqual(['PingPongDelay', 'MVerb']);
-    expect(aimedAt([2])).toEqual(['Compressor', 'EQ3', 'MVerb']);
+    expect(aimedAt([0])).toEqual(['EQ8Band', 'TapeSaturation', 'Compressor']);
+    expect(aimedAt([1])).toEqual(['EQ8Band', 'PingPongDelay', 'MVerb']);
+    expect(aimedAt([2])).toEqual(['Compressor', 'EQ8Band', 'MVerb']);
     expect(aimedAt([3])).toEqual([]);
     const channels = useMixerStore.getState().channels;
     expect(channels[0].insertEffects).toEqual([]);

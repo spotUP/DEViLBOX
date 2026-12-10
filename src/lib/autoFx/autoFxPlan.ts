@@ -78,8 +78,10 @@ const CEILING: AutoFxEffect = { category: 'wasm', type: 'Maximizer', enabled: tr
 function masterFor(family: AutoFxFamily): { effects: AutoFxEffect[]; gain: number } {
   // shortcut: gain 0 dB is not level-measured for the EQ-only chains (the ceiling
   // catches peaks); measure with Tone.Offline if the owner hears a level jump.
-  // Paula: fuller lows, 8-bit harshness tamed (the measured Amiga EQ).
-  if (family === 'amiga') return { effects: presetEffect('Modern Amiga Master', 'EQ8Band'), gain: 0 };
+  // Paula: the 31-band restoration curve (rumble out, 63-100 Hz body, top softened by
+  // 2-4 dB). Gentler than a mastering EQ: the role EQs already tame each channel's
+  // images, and a second hard top cut on the mix makes chip leads go dark.
+  if (family === 'amiga') return { effects: presetEffect('Amiga Restoration', 'GEQ31'), gain: 0 };
   // PC tracker: mono-safe lows, a little air (the measured glue EQ).
   if (family === 'pc') return { effects: presetEffect('Modern Glue & Air', 'EQ8Band'), gain: 0 };
   // Chip and the rest: a gentle tilt.
@@ -103,23 +105,85 @@ function delay(bpm: number, division: SyncDivision, wet: number): AutoFxEffect {
     parameters: { time: Number(bpmToSeconds(bpm, division).toFixed(4)), feedback: 0.3, bpmSync: 1, syncDivision: division } };
 }
 
-function insertsFor(role: ChannelRole, subrole: ChannelSubrole | undefined, bpm: number): AutoFxEffect[] {
+/** The parametric EQ with every band at rest; a role EQ names only what it moves. */
+const EQ_REST = {
+  hpFreq: 20, lpFreq: 20000, lowShelfFreq: 90, lowShelfGain: 0, peak1Freq: 280, peak1Gain: 0, peak1Q: 1,
+  peak2Freq: 900, peak2Gain: 0, peak2Q: 1, peak3Freq: 3500, peak3Gain: 0, peak3Q: 1.2,
+  peak4Freq: 6300, peak4Gain: 0, peak4Q: 0.8, highShelfFreq: 10000, highShelfGain: 0, mix: 1,
+};
+type RoleEq = Partial<typeof EQ_REST>;
+
+/**
+ * One EQ per role. `body` shapes the instrument (any source); `paula` is the
+ * part that exists because of Paula: a low-rate 8-bit sample played through a
+ * zero-order hold leaves images and quantisation hiss above its own bandwidth,
+ * so the top is cut where that role has no music. Other families get no
+ * low-pass and half of those cuts: their samples are cleaner.
+ */
+function roleEq(family: AutoFxFamily, body: RoleEq, paula: RoleEq): AutoFxEffect {
+  const top: RoleEq = family === 'amiga' ? paula
+    : Object.fromEntries(Object.entries(paula).filter(([k]) => k !== 'lpFreq').map(([k, v]) => [k, k.endsWith('Gain') ? v / 2 : v]));
+  return { category: 'wasm', type: 'EQ8Band', enabled: true, wet: 100, parameters: { ...EQ_REST, ...body, ...top } };
+}
+
+function roleEqFor(role: ChannelRole, subrole: ChannelSubrole | undefined, family: AutoFxFamily): AutoFxEffect | null {
   switch (role) {
-    // Bass: weight and an even level, never a room or an echo (mud).
-    case 'bass': return preset('Warm Bass').effects.map((e) => (e.type === 'TapeSaturation' ? { ...e, wet: 35 } : e));
-    // Drums: punch; a short room only where it helps (snare, clap, mixed kit),
-    // a kick or hi-hat stays tight.
+    // Bass: weight at 90 Hz (never below 40: rumble), 250 Hz mud out, 900 Hz so the
+    // line reads on small speakers. Nothing musical above 6 kHz: images and hiss go.
+    case 'bass': return roleEq(family,
+      { hpFreq: 30, lowShelfGain: 2.5, peak1Freq: 250, peak1Gain: -2, peak2Gain: 1 },
+      { peak4Gain: -3, lpFreq: 9000 });
+    case 'percussion':
+      // Kick: 70 Hz thump, 300 Hz cardboard out, 3 kHz beater click.
+      if (subrole === 'kick') return roleEq(family,
+        { hpFreq: 30, lowShelfFreq: 70, lowShelfGain: 2.5, peak1Freq: 300, peak1Gain: -3, peak3Freq: 3000, peak3Gain: 2 },
+        { lpFreq: 10000 });
+      // Hi-hat: nothing below 300 Hz belongs to it. No air boost: an 8-bit hat is
+      // mostly aliasing up there, so 7 kHz comes down a little and no low-pass dulls it.
+      if (subrole === 'hat') return roleEq(family, { hpFreq: 300 }, { peak4Freq: 7000, peak4Gain: -1.5 });
+      // Snare, clap, mixed kit: 80 Hz weight, 400 Hz box out, 2.5 kHz snap.
+      return roleEq(family,
+        { hpFreq: 30, lowShelfFreq: 80, lowShelfGain: 2, peak1Freq: 400, peak1Gain: -2, peak3Freq: 2500, peak3Gain: 2 },
+        { peak4Gain: -2 });
+    // Lead: out of the bass's way (100 Hz), 2 kHz presence, 6.3 kHz harshness down.
+    case 'lead': return roleEq(family,
+      { hpFreq: 100, peak1Freq: 300, peak1Gain: -1.5, peak3Freq: 2000, peak3Gain: 1.5, peak3Q: 0.9 },
+      { peak4Gain: -2.5, highShelfGain: -2, lpFreq: 14000 });
+    // Arpeggio: as the lead but without the presence lift, so it sits behind it.
+    case 'arpeggio': return roleEq(family,
+      { hpFreq: 120, peak1Freq: 300, peak1Gain: -1.5 },
+      { peak4Gain: -2, highShelfGain: -1.5, lpFreq: 14000 });
+    // Pad and chords: 350 Hz mud out, 3 kHz dipped for the lead. A sustained 8-bit
+    // loop shows its quantisation noise more than any other role: firmest top cut.
+    case 'pad':
+    case 'chord': return roleEq(family,
+      { hpFreq: 150, peak1Freq: 350, peak1Gain: -2.5, peak1Q: 0.8, peak3Freq: 3000, peak3Gain: -1 },
+      { peak4Freq: 7000, peak4Gain: -3, highShelfGain: -2, lpFreq: 12000 });
+    default: return null;
+  }
+}
+
+function insertsFor(role: ChannelRole, subrole: ChannelSubrole | undefined, bpm: number, family: AutoFxFamily): AutoFxEffect[] {
+  const eq = roleEqFor(role, subrole, family);
+  if (!eq) return []; // skank, fx, empty and unknown channels stay dry: no safe guess improves them.
+  switch (role) {
+    // Bass: weight and an even level, never a room or an echo (mud). The EQ is
+    // first: the saturator would make harmonics of the images it removes.
+    case 'bass': return [eq, ...preset('Warm Bass').effects.map((e) => (e.type === 'TapeSaturation' ? { ...e, wet: 35 } : e))];
+    // Drums: punch, then the EQ (after the compressor, so the lift is not
+    // compressed away); a short room only where it helps (snare, clap, mixed
+    // kit), a kick or hi-hat stays tight.
     case 'percussion': {
-      const punch = preset('Punchy Drums').effects;
+      const punch = [...presetEffect('Punchy Drums', 'Compressor'), eq];
       return subrole === 'kick' || subrole === 'hat' ? punch : [...punch, room(8, 0.3)];
     }
-    // Lead: an echo in time and a little space around it.
-    case 'lead': return [delay(bpm, '1/8d', 12), room(12, 0.45)];
-    case 'arpeggio': return [delay(bpm, '1/16', 10), room(10, 0.4)];
+    // Lead: an echo in time and a little space around it. EQ first on every
+    // melodic role: the echo and the room repeat whatever hiss they are fed.
+    case 'lead': return [eq, delay(bpm, '1/8d', 12), room(12, 0.45)];
+    case 'arpeggio': return [eq, delay(bpm, '1/16', 10), room(10, 0.4)];
     // Pad and chords: width and a wider room.
     case 'pad':
-    case 'chord': return [{ category: 'tonejs', type: 'Chorus', enabled: true, wet: 20, parameters: { frequency: 0.3, delayTime: 5, depth: 0.8 } }, room(15, 0.55)];
-    // skank, fx, empty and unknown channels stay dry: no safe guess improves them.
+    case 'chord': return [eq, { category: 'tonejs', type: 'Chorus', enabled: true, wet: 20, parameters: { frequency: 0.3, delayTime: 5, depth: 0.8 } }, room(15, 0.55)];
     default: return [];
   }
 }
@@ -131,6 +195,6 @@ export function planAutoFx(profile: AutoFxProfile): AutoFxPlan {
   return {
     master: master.effects,
     gainCompensationDb: master.gain,
-    channels: profile.roles.map((role, ch) => insertsFor(role, profile.subroles?.[ch], bpm).slice(0, MAX_CHANNEL_INSERTS)),
+    channels: profile.roles.map((role, ch) => insertsFor(role, profile.subroles?.[ch], bpm, profile.family).slice(0, MAX_CHANNEL_INSERTS)),
   };
 }

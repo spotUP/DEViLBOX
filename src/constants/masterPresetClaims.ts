@@ -80,6 +80,47 @@ export type ClaimGroup =
 /** Claims per preset name, by group. */
 export const PRESET_CLAIMS: Record<ClaimGroup, Record<string, Claim[]>> = {
   Amiga: {
+    // The eight 31-band Amiga EQ curves (owner spec 2026-12-10). No lift under 40 Hz in any of them.
+    'Amiga Restoration': [
+      tilt('rumble out: 25 Hz under 1 kHz', 25, undefined, -2),
+      tilt('a little body: 80 Hz over 1 kHz', 80, 1),
+      tilt('harsh top softened: 16 kHz under 1 kHz', 16000, undefined, -1.5),
+    ],
+    'Amiga Bass Boost': [
+      tilt('63-125 Hz up: 80 Hz over 1 kHz', 80, 4),
+      tilt('no sub rumble: 25 Hz under 1 kHz', 25, undefined, -3),
+      tilt('hiss rolled off: 12.5 kHz under 1 kHz', 12500, undefined, -3),
+    ],
+    'Amiga Techno / Rave': [
+      tilt('kick weight: 80 Hz over 1 kHz', 80, 2),
+      tilt('mud cut: 2.5 kHz bite over 250 Hz', 2500, 2.5, undefined, 250),
+      tilt('top tamed: 12.5 kHz under 1 kHz', 12500, undefined, -2),
+    ],
+    'Amiga House': [
+      tilt('round low end: 100 Hz over 1 kHz', 100, 3),
+      tilt('boxy 400-500 Hz cut: 400 Hz under 1 kHz', 400, undefined, -1),
+      tilt('top tamed: 12.5 kHz under 1 kHz', 12500, undefined, -2),
+    ],
+    'Amiga Breakbeat / Jungle': [
+      tilt('sub line: 63 Hz over 1 kHz', 63, 2),
+      tilt('snare crack: 2 kHz over 250 Hz', 2000, 2.5, undefined, 250),
+      tilt('top tamed: 12.5 kHz under 1 kHz', 12500, undefined, -2),
+    ],
+    'Amiga Chiptune / Game Music': [
+      tilt('lows tidied: 25 Hz under 1 kHz', 25, undefined, -4),
+      tilt('midrange untouched: 500 Hz within 1 dB of 1 kHz', 500, -1, 1),
+      tilt('not dark: 4 kHz within 1.5 dB of 1 kHz', 4000, -1.5, 1.5),
+    ],
+    'Amiga Warm Tape': [
+      tilt('broad warmth: 125 Hz over 1 kHz', 125, 1.5),
+      tilt('top rolled off: 8 kHz under 1 kHz', 8000, undefined, -3),
+      tilt('like a worn cassette: 16 kHz under 1 kHz', 16000, undefined, -5),
+    ],
+    'Amiga Crisp / Clarity': [
+      tilt('veil cut: 250 Hz under 1 kHz', 250, undefined, -1.5),
+      tilt('detail lifted: 2.5 kHz over 250 Hz', 2500, 3, undefined, 250),
+      tilt('top kept smooth: 16 kHz under 1 kHz', 16000, undefined, -2),
+    ],
     'Amiga Bass Cannon': [
       tilt('sub enhancement: 40 Hz over 1 kHz', 40, 6),
       tilt('sub enhancement: 60 Hz over 1 kHz', 60, 6),
