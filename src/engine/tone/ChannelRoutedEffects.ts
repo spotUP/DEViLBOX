@@ -1086,11 +1086,21 @@ export class ChannelRoutedEffectsManager {
 
       // Chain: outputGain → effect1 → effect2 → ... → masterEffectsInput
       // connectAudio bridges Tone.js ↔ native DevilboxSynth (Buzzmachine) nodes
-      connectAudio(outputGain, effectNodes[0]);
-      for (let i = 0; i < effectNodes.length - 1; i++) {
-        connectAudio(effectNodes[i], effectNodes[i + 1]);
+      // addIsolation already took these channels out of the main mix: a chain
+      // that fails to wire must hand them back, or they go silent.
+      try {
+        connectAudio(outputGain, effectNodes[0]);
+        for (let i = 0; i < effectNodes.length - 1; i++) {
+          connectAudio(effectNodes[i], effectNodes[i + 1]);
+        }
+        connectAudio(effectNodes[effectNodes.length - 1], this.masterEffectsInput);
+      } catch (e) {
+        console.warn(`[ChannelRoutedEffects] Failed to wire the effects of ch${planned.channels.map(c => c + 1).join('+')}, channels back in the main mix:`, e);
+        try { workletNode.disconnect(outputGain, outputIndex); } catch { /* */ }
+        engine.removeIsolation(slotIdx);
+        for (const n of effectNodes) { try { n.dispose(); } catch { /* */ } }
+        continue;
       }
-      connectAudio(effectNodes[effectNodes.length - 1], this.masterEffectsInput);
 
       // The strip (synths on this channel, inserts applied) joins at the first
       // routed effect. Inserts alone need no junction: the strip has them.

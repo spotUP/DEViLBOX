@@ -95,3 +95,24 @@ describe('isolation pool size', () => {
     expect(worklet).toMatch(/^const DUB_OUTPUT_BASE = 1 \+ MAX_ISOLATION_SLOTS/m);
   });
 });
+
+describe('a slot whose effects fail to wire', () => {
+  it('hands its channels back to the main mix instead of leaving them muted', async () => {
+    const { connectAudio } = await import('../connectAudio');
+    vi.mocked(connectAudio).mockImplementationOnce(() => { throw new Error('InvalidAccessError'); });
+    const mgr = new ChannelRoutedEffectsManager({} as unknown as Tone.Gain);
+    const gain = { gain: { value: 1 }, connect: vi.fn(), disconnect: vi.fn() };
+    const engine = {
+      isAvailable: () => true,
+      maxIsolationSlots: () => 16,
+      getWorkletNode: () => ({ connect: vi.fn(), disconnect: vi.fn(), port: { postMessage: vi.fn() } }),
+      getAudioContext: () => ({ createGain: () => gain }),
+      addIsolation: vi.fn(), removeIsolation: vi.fn(),
+    };
+    // One click from ALL on a 4-channel song: the EQ aims at channels 2-4.
+    await mgr.rebuild(new Map(), engine as never, new Map([1, 2, 3].map(c => [c, [fx('geq')]])));
+    expect(engine.addIsolation).toHaveBeenCalledWith(0, bits([1, 2, 3]));
+    expect(engine.removeIsolation).toHaveBeenCalledWith(0);
+    expect(mgr.getSlotForChannel(1)).toBeNull();
+  });
+});
