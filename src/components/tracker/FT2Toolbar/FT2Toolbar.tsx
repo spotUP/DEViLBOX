@@ -53,8 +53,6 @@ import { useSongLoadStore } from '@/stores/useSongLoadStore';
 import { clearSavedProject, saveProjectToStorage } from '@hooks/useProjectPersistence';
 import { useHistoryStore } from '@stores/useHistoryStore';
 import { exportCurrentPatternToDb303 } from '@lib/import/Db303PatternConverter';
-import { getASIDDeviceManager } from '@lib/sid/ASIDDeviceManager';
-import { useSettingsStore } from '@stores/useSettingsStore';
 import { useAIStore } from '@stores/useAIStore';
 
 import { CURRENT_VERSION } from '@generated/changelog';
@@ -185,38 +183,6 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
   const [showNibbles, setShowNibbles] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
 
-  // ASID hardware toggle
-  const asidEnabled = useSettingsStore((s) => s.asidEnabled);
-  const [asidReady, setAsidReady] = useState(false);
-
-  const handleToggleASID = useCallback(async () => {
-    const settings = useSettingsStore.getState();
-    if (settings.asidEnabled) {
-      settings.setAsidEnabled(false);
-      setAsidReady(false);
-      notify.info('ASID hardware output disabled');
-    } else {
-      try {
-        const mgr = getASIDDeviceManager();
-        await mgr.init();
-        const devices = mgr.getDevices();
-        if (devices.length === 0) {
-          notify.warning('No ASID devices found. Connect USB-SID-Pico and retry.');
-          return;
-        }
-        if (!settings.asidDeviceId && devices.length > 0) {
-          settings.setAsidDeviceId(devices[0].id);
-          mgr.selectDevice(devices[0].id);
-        }
-        settings.setAsidEnabled(true);
-        setAsidReady(mgr.isDeviceReady());
-        notify.success(`ASID enabled: ${devices[0]?.name || 'device'}`);
-      } catch (err) {
-        notify.error(`ASID init failed: ${err}`);
-      }
-    }
-  }, []);
-  
   const [showFxPresetsMenu, setShowFxPresetsMenu] = useState(false);
 
 
@@ -690,13 +656,6 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
       )}
       <Button variant="ghost" size="sm" onClick={handleUndo} disabled={!canUndo()} title="Undo (Ctrl+Z)">Undo</Button>
       <Button variant="ghost" size="sm" onClick={handleRedo} disabled={!canRedo()} title="Redo (Ctrl+Shift+Z)">Redo</Button>
-      <Button
-        variant={asidEnabled ? 'primary' : 'default'}
-        size="sm"
-        onClick={handleToggleASID}
-        title={asidEnabled ? `ASID active${asidReady ? '' : ' (no device)'}` : 'Enable ASID hardware SID output'}
-        className={asidEnabled ? 'text-accent-success border-accent-success/50' : 'text-text-muted'}
-      >Hardware</Button>
     </>
   );
 
