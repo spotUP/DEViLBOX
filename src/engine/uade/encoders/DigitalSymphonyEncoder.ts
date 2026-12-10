@@ -7,7 +7,7 @@
  *   byte[2] = ((command >> 2) & 0x0F) | ((param & 0x0F) << 4)
  *   byte[3] = (param >> 4) & 0xFF
  *
- * Note mapping: XM note → DSym raw note = xmNote - 48 (XM note 49 = rawNote 1)
+ * Note mapping: XM note → DSym raw note = grid note - 12 (note 13 = C-1 = period 856 = rawNote 1)
  *   rawNote 0 = no note, 1–63 valid range.
  *
  * Effect mapping: XM effects map 1:1 for standard MOD effects 0x00–0x0F.
@@ -138,7 +138,7 @@ export const digitalSymphonyEncoder: VariableLengthEncoder = {
       let rawNote = 0;
       const note = cell.note ?? 0;
       if (note > 0 && note !== 97) { // 97 = key-off
-        rawNote = Math.max(0, Math.min(63, note - 48));
+        rawNote = Math.max(0, Math.min(63, note - 12));
         if (rawNote <= 0) rawNote = 0;
       }
 

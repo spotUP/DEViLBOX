@@ -26,7 +26,7 @@ describe.each(FILES)('Digital Symphony export %s', (path) => {
     const before = parseDigitalSymphonyFile(raw.slice(0), 'x')!;
     let p = 0, ch = 0, r = 0;
     outer: for (p = 0; p < song.patterns.length; p++) for (ch = 0; ch < song.numChannels; ch++) for (r = 0; r < 64; r++) {
-      if (song.patterns[p].channels[ch].rows[r].note > 50) break outer;
+      if (song.patterns[p].channels[ch].rows[r].note > 14) break outer; // rawNote > 2: one below stays a note
     }
     if (p === song.patterns.length) throw new Error('no note cell');
     const edited = song.patterns[p].channels[ch].rows[r].note - 1;

@@ -696,10 +696,11 @@ function parseDigitalSymphonyFileImpl(bytes: Uint8Array, filename: string): Trac
       }
 
       case 3: {
-        // 16-bit signed LE PCM (nLength bytes = nLength/2 samples)
-        if (pos + nLength > bytes.length) { pos += Math.min(nLength, bytes.length - pos); break; }
-        const raw = bytes.slice(pos, pos + nLength);
-        pos += nLength;
+        // 16-bit signed LE PCM: nLength counts samples, so 2 * nLength bytes (OpenMPT skips nLength * 2)
+        const nBytes = nLength * 2;
+        if (pos + nBytes > bytes.length) { pos += Math.min(nBytes, bytes.length - pos); break; }
+        const raw = bytes.slice(pos, pos + nBytes);
+        pos += nBytes;
         pcmInt16 = pcm16leToInt16(raw);
         break;
       }
@@ -857,7 +858,9 @@ function buildCell(
   // Note: bits 5–0 of d0
   const rawNote = d0 & 0x3F;
   if (rawNote !== 0) {
-    cell.note = rawNote + 48; // OpenMPT: rawNote + 47 + NOTE_MIN (NOTE_MIN=1)
+    // OpenMPT names rawNote 1 note 49 (+47+NOTE_MIN), which in its MOD naming is period 856;
+    // our grid names 856 note 13 (periodNotes.ts), so rawNote 1 = C-1.
+    cell.note = rawNote + 12;
   }
 
   // Instrument: bits 7–6 of d0 | bits 3–0 of d1

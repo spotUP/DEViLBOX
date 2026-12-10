@@ -89,11 +89,11 @@ function reverseEffect(cell: TrackerCell): { command: number; param: number } {
 function encodeDSymCell(cell: TrackerCell): Uint8Array {
   const out = new Uint8Array(4);
 
-  // Note: XM note → DSym raw note (reverse: rawNote + 48 = xmNote)
+  // Note: XM note → DSym raw note (reverse: rawNote + 12 = grid note, rawNote 1 = C-1 = period 856)
   const xmNote = cell.note ?? 0;
   let rawNote = 0;
   if (xmNote > 0 && xmNote <= 96) {
-    rawNote = xmNote - 48;
+    rawNote = xmNote - 12;
     if (rawNote < 0) rawNote = 0;
     if (rawNote > 63) rawNote = 63;
   }
