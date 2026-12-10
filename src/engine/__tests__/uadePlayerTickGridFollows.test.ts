@@ -12,7 +12,7 @@
 import { describe, it, expect } from 'vitest';
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
-import { drainPaulaLog, PaulaNoteOns, type PaulaLogHost } from './gridOracle';
+import { drainPaulaLog, PaulaNoteOns, type PaulaLogHost, type NoteOnRule } from './gridOracle';
 import { startWorklet, songBuffer, stereoOutputs } from './workletHarness';
 import { playerTickGridPosition, type TickGrid } from '@/lib/tracker/tickGridPosition';
 import { playedRowsOf } from '@/lib/tracker/orderWalk';
@@ -28,7 +28,12 @@ const SONGS: string[] = (process.env.UADE_TICK_SONGS ?? [
   'images-music-system/chip5.ims',
   'multimedia-sound/bottle popper.mms',
   'tcb-tracker/cannonfodder.tcb',
+  'major-tom/pseudofever.arp',
 ].join(',')).split(',');
+
+// Major Tom rewrites every voice's sample pointers each tick (its four sequences), so a pointer write is no note
+// start there; its instrument envelope restarts the attack on a note.
+const NOTE_RULE: Record<string, NoteOnRule> = { 'major-tom/pseudofever.arp': 'volRise' };
 
 describe('UADE player-tick grid follows the sound', { timeout: 300_000 }, () => {
   for (const rel of SONGS) {
@@ -40,6 +45,7 @@ describe('UADE player-tick grid follows the sound', { timeout: 300_000 }, () => 
       const grid: TickGrid = {
         speed: song.initialSpeed, songPositions: song.songPositions,
         patternLengths: song.patterns.map((p) => p.length), loopFrom: song.restartPosition ?? 0,
+        firstTick: song.uadePlayerFirstTick,
       };
       // The rows the player really plays, as UADEEngine builds its grid.
       const played = playedRowsOf(song, { loopFrom: song.restartPosition ?? 0 });
@@ -52,7 +58,7 @@ describe('UADE player-tick grid follows the sound', { timeout: 300_000 }, () => 
       const wasm = proc._wasm as Wasm;
       wasm._uade_wasm_enable_paula_log(1);
       const logPtr = wasm._malloc(512 * 12);
-      const noteRule = new PaulaNoteOns('armed');
+      const noteRule = new PaulaNoteOns(NOTE_RULE[rel] ?? 'armed');
       const wrong: string[] = [];
       let checked = 0;
       let timerATicks = 0;

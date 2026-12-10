@@ -953,7 +953,7 @@ export class UADEEngine extends WASMSingletonBase implements IsolationCapableEng
       // DTP_Interrupt player, so without this the subscription never anchored
       // and the grid ran on the TS scheduler's clock instead of UADE's.
       const playerClock = song.uadePlayerTickGrid === true;
-      const playerGrid: TickGrid = { ...grid, loopFrom: song.restartPosition ?? 0, passTicks: song.uadePassTicks };
+      const playerGrid: TickGrid = { ...grid, loopFrom: song.restartPosition ?? 0, passTicks: song.uadePassTicks, firstTick: song.uadePlayerFirstTick };
       const unsub = this.onPositionUpdate((update) => {
         if (!isPlaying()) return;
         let at: { songPos: number; row: number };

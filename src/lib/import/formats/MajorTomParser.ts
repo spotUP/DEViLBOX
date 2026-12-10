@@ -67,6 +67,9 @@ export function parseMajorTomFile(buffer: ArrayBuffer, filename: string): Tracke
     initialSpeed: speed,
     initialBPM: 125,
     linearPeriods: false,
+    // speed = player ticks per row (mt_run_tick); the first row is read in the fourth tick (MT_FIRST_ROW_TICKS)
+    uadePlayerTickGrid: true,
+    uadePlayerFirstTick: 3,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,
     uadePatternLayout: {
