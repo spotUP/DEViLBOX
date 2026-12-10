@@ -104,6 +104,7 @@
  * Reference: OpenMPT Load_it.cpp, ITTools.h, ITCompression.cpp
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import { readOrderList, remapPositionJumps } from './orderMarkers';
 import type { Pattern, ChannelData, TrackerCell } from '@/types';
@@ -999,7 +1000,7 @@ export function parseITFile(buffer: ArrayBuffer, filename: string): TrackerSong 
   };
 
   return {
-    name:            songName.replace(/\0/g, '').trim() || filename.replace(/\.[^/.]+$/, ''),
+    name:            songName.replace(/\0/g, '').trim() || songNameFromFilename(filename),
     format:          'IT' as TrackerFormat,
     patterns,
     instruments,

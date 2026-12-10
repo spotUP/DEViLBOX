@@ -31,6 +31,7 @@
  * Note: .pttune (b_tune=true) files omit assiWOIC/assiUNIT blocks — no names.
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig } from '@/types';
 import { getPxtoneWasm, readPxtoneGrid, PXTONE_PATTERN_ROWS } from './PxtoneWasmGrid';
@@ -243,7 +244,7 @@ export async function parsePxtoneFile(
   const meta = extractPxtoneMeta(data);
 
   const numRows = PXTONE_PATTERN_ROWS;
-  const baseName = meta.songName || fileName.replace(/\.[^.]+$/, '');
+  const baseName = meta.songName || songNameFromFilename(fileName);
 
   const grid = readPxtoneGrid(await getPxtoneWasm(), new Uint8Array(data));
   const numChannels = Math.max(meta.unitCount, grid.units, 1);

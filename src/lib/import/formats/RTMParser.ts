@@ -31,6 +31,7 @@
  * Reference: OpenMPT Load_rtm.cpp
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -473,7 +474,7 @@ export async function parseRTMFile(
     songName = songHdr.originalName;
   }
   if (!songName) {
-    songName = filename.replace(/\.[^/.]+$/i, '');
+    songName = songNameFromFilename(filename);
   }
 
   const numChannels    = songHdr.numChannels;

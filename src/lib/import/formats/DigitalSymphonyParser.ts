@@ -62,6 +62,7 @@
  *   5 = Sigma-delta compressed → µ-Law 16-bit (logarithmic)
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEChipRamInfo } from '@/types/instrument';
@@ -503,7 +504,7 @@ function parseDigitalSymphonyFileImpl(bytes: Uint8Array, filename: string): Trac
   if (pos + songNameLen > bytes.length) return null;
   const songNameBytes = bytes.slice(pos, pos + songNameLen);
   pos += songNameLen;
-  const songName = decodeRISCOS(songNameBytes).trim() || filename.replace(/\.[^/.]+$/, '');
+  const songName = decodeRISCOS(songNameBytes).trim() || songNameFromFilename(filename);
 
   // ── allowedCommands (8 bytes, bitmask) ────────────────────────────────────
   if (pos + 8 > bytes.length) return null;

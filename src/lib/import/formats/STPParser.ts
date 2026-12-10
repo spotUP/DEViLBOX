@@ -52,6 +52,7 @@
  * Reference: OpenMPT Load_stp.cpp
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import { stpByteToGridNote } from './stpPitch';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
@@ -503,7 +504,7 @@ export async function parseSTPFile(
   };
 
   return {
-    name:            filename.replace(/\.[^/.]+$/, ''),
+    name:            songNameFromFilename(filename),
     format:          'MOD' as TrackerFormat,
     patterns:        patternArray.length > 0 ? patternArray : [makeEmptyPattern(filename, numChannels)],
     instruments,
@@ -775,7 +776,7 @@ function buildMinimalSong(
   }
   const pat = makeEmptyPattern(filename, 4);
   return {
-    name:            filename.replace(/\.[^/.]+$/, ''),
+    name:            songNameFromFilename(filename),
     format:          'MOD' as TrackerFormat,
     patterns:        [pat],
     instruments,

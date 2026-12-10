@@ -5,6 +5,7 @@
  * on a 64 row timeline, one grid channel per JayTrax channel). Playback is the JXS WASM
  * replayer (jxs-wasm, JxsEngine), which reads the same image.
  */
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { Pattern } from '@/types';
 import type { InstrumentConfig } from '@typedefs/instrument';
@@ -54,7 +55,7 @@ function buildSong(m: JxsModule, filename: string, bytes: Uint8Array): TrackerSo
     id: i + 1, name, type: 'synth' as const, synthType: 'JxsSynth' as const, effects: [], volume: 0, pan: 0,
   })) as unknown as InstrumentConfig[];
   const song = {
-    name: m.title || filename.replace(/\.[^/.]+$/, ''),
+    name: m.title || songNameFromFilename(filename),
     format: 'JXS',
     patterns,
     instruments,

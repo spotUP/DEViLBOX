@@ -5,6 +5,7 @@
  * Based on ProTracker format specification and Amiga MOD format
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type {
   ParsedInstrument,
   ParsedSample,
@@ -533,7 +534,7 @@ export async function parseMODFile(buffer: ArrayBuffer, filename: string): Promi
   };
 
   return {
-    name:            header.title.replace(/\0/g, '').trim() || filename.replace(/\.[^/.]+$/, ''),
+    name:            header.title.replace(/\0/g, '').trim() || songNameFromFilename(filename),
     format:          'MOD' as TrackerFormat,
     patterns:        converted.patterns,
     instruments,

@@ -17,6 +17,7 @@
  * Research: thoughts/shared/research/2026-10-06_fred-editor-format.md
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData } from '@/types';
 import type { InstrumentConfig, FredConfig, UADEChipRamInfo } from '@/types/instrument';
@@ -356,7 +357,7 @@ export async function parseFredEditorFile(
   }
 
   return {
-    name: filename.replace(/\.[^/.]+$/, ''),
+    name: songNameFromFilename(filename),
     format: 'MOD' as TrackerFormat,
     patterns,
     instruments,

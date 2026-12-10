@@ -11,6 +11,7 @@
  * (size not implied by its track records) still plays: it gets the empty shell.
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import { decodeOrganyaModule, organyaEventCell, ORGANYA_ROWS, type OrganyaModule } from './organyaGrid';
@@ -56,7 +57,7 @@ export async function parseOrganyaFile(
 
   const numChannels = 16; // 8 melody + 8 drum
   const numRows = 64;
-  const baseName = filename.replace(/\.[^.]+$/, '');
+  const baseName = songNameFromFilename(filename);
 
   const emptyRows = Array.from({ length: numRows }, () => ({
     note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0,
@@ -134,7 +135,7 @@ function buildGridSong(m: OrganyaModule, buffer: ArrayBuffer, filename: string):
     },
   }));
   const positions = patterns.map((_, p) => p);
-  const baseName = filename.replace(/\.[^.]+$/, '');
+  const baseName = songNameFromFilename(filename);
   return {
     name: `${baseName} [Organya]`,
     format: 'Organya' as TrackerFormat,

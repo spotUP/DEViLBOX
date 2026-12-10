@@ -18,6 +18,7 @@
  * Reference: OpenMPT soundlib/Load_dsm.cpp
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -557,7 +558,7 @@ function parseRiffDSMF(v: DataView, bytes: Uint8Array, filename: string): Tracke
   const restartPos = Math.min(songHeader.restartPos, Math.max(0, orderList.length - 1));
 
   return {
-    name:            songHeader.songName || filename.replace(/\.[^/.]+$/, ''),
+    name:            songHeader.songName || songNameFromFilename(filename),
     format:          'MOD' as TrackerFormat,
     patterns,
     instruments,
@@ -964,7 +965,7 @@ function parseDynamicStudioDSm(v: DataView, bytes: Uint8Array, filename: string)
   };
 
   return {
-    name:            hdr.title || filename.replace(/\.[^/.]+$/, ''),
+    name:            hdr.title || songNameFromFilename(filename),
     format:          'MOD' as TrackerFormat,
     patterns,
     instruments,

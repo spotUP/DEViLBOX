@@ -8,6 +8,7 @@
  * The EMS player uses 4 hardware Amiga voices with Amiga-standard L/R panning.
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong } from '@engine/TrackerReplayer';
 import type { Pattern, InstrumentConfig, TrackerCell } from '@/types';
 import { buildSeanConnollyGrid } from './SeanConnollyGrid';
@@ -28,7 +29,7 @@ export function isSeanConnollyFormat(buffer: ArrayBuffer | Uint8Array): boolean 
 
 export function parseSeanConnollyFile(buffer: ArrayBuffer, filename: string): TrackerSong {
   const buf = new Uint8Array(buffer);
-  const name = filename.replace(/\.[^.]+$/, '').replace(/^[^.]+\./, '');
+  const name = songNameFromFilename(filename).replace(/^[^.]+\./, '');
   const NUM_CHANNELS = 4;
   const ROWS = 64;
 

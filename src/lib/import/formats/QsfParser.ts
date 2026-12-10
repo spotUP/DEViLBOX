@@ -8,6 +8,7 @@
  * The raw binary is stored in qsfFileData for the QsfEngine WASM player.
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData } from '@/types';
 import type { InstrumentConfig } from '@/types';
@@ -134,7 +135,7 @@ export function parseQsfFile(buffer: ArrayBuffer, filename: string): TrackerSong
   const data = new Uint8Array(buffer);
   const tags = parsePsfTags(data);
 
-  const baseName = filename.replace(/\.[^.]+$/, '');
+  const baseName = songNameFromFilename(filename);
   const title = tags.title || tags.game || baseName;
 
   // QSound hardware has 16 channels but we present a simple stereo view

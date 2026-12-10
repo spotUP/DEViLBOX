@@ -26,6 +26,7 @@
  * Reference: OpenMPT Load_ims.cpp
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import { trimAtPatternBreaks } from '@/lib/formats/patternBreakLength';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
@@ -150,7 +151,7 @@ export async function parseIMSFile(
 
   // ── Header fields ──────────────────────────────────────────────────────────
 
-  const songName         = readString(v, 0, 20) || filename.replace(/\.[^/.]+$/, '');
+  const songName         = readString(v, 0, 20) || songNameFromFilename(filename);
   const numOrders        = u8(v, 950);
   const restartPos       = u8(v, 951);
   const sampleDataOffset = u32(v, 1080);

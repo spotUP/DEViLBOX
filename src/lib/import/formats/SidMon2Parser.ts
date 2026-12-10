@@ -17,6 +17,7 @@
  * Reference: FlodJS S2Player.js by Christian Corti (Neoart)
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, InstrumentConfig } from '@/types';
 import type { SidMonConfig, UADEChipRamInfo } from '@/types/instrument';
@@ -888,7 +889,7 @@ export async function parseSidMon2File(
     });
   }
 
-  const moduleName = filename.replace(/\.[^/.]+$/, '');
+  const moduleName = songNameFromFilename(filename);
 
   // ── Build variable-length encoder layout ────────────────────────────────
   // File-level patterns: indexed 0..numPointers-1

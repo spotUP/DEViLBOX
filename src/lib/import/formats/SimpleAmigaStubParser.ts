@@ -4,6 +4,7 @@
  * before falling through to UADE classic for audio.
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong } from '@engine/TrackerReplayer';
 import type { Pattern, InstrumentConfig, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -15,7 +16,7 @@ function emptyCell(): TrackerCell {
 }
 
 function makeStubSong(buffer: ArrayBuffer, filename: string, formatName: string, formatId: string, channels: number = 4): TrackerSong {
-  const name = filename.replace(/\.[^.]+$/, '').replace(/^[^.]+\./, '');
+  const name = songNameFromFilename(filename).replace(/^[^.]+\./, '');
   const ROWS = 64;
   const pattern: Pattern = {
     id: 'pattern-0',

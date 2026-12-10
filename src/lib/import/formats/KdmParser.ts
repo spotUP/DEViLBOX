@@ -6,6 +6,7 @@
  * Playback is the KDM WASM replayer (kdm-wasm, KdmEngine). One grid row is
  * `zoom` ticks of 1/120 s: speed = zoom at 300 BPM is zoom * 2.5 / 300 s.
  */
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell } from '@/types';
 import { decodeKdmModule, isKdmModule, kdmEventCell, KDM_ROWS, type KdmModule } from './kdmGrid';
@@ -48,7 +49,7 @@ function buildSong(m: KdmModule, filename: string, bytes: Uint8Array): TrackerSo
   }));
   const positions = patterns.map((_, p) => p);
   return {
-    name: filename.replace(/\.[^/.]+$/, ''),
+    name: songNameFromFilename(filename),
     format: 'KDM',
     patterns,
     instruments: [],

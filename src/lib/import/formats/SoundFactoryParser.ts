@@ -65,6 +65,7 @@
  * Extensions: .psf
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, InstrumentConfig } from '@/types';
 import { soundFactoryPcmBytes } from './soundFactoryInstrument';
@@ -771,7 +772,7 @@ export function parseSoundFactoryWithEffects(bytes: Uint8Array, filename: string
     trackerPatterns.push(makeEmptyPattern(filename, NUM_CHANNELS, ROWS_PER_PATTERN));
   }
 
-  const moduleName = filename.replace(/\.[^/.]+$/, '');
+  const moduleName = songNameFromFilename(filename);
 
   // Build uadePatternLayout with getCellFileOffset for opcode stream editing
   const uadePatternLayout: UADEPatternLayout = {

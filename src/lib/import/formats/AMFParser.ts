@@ -65,6 +65,7 @@
  * Reference: OpenMPT soundlib/Load_amf.cpp
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import { createSamplerInstrument } from './AmigaUtils';
@@ -380,7 +381,7 @@ function parseAsylumAMF(v: DataView, raw: Uint8Array, filename: string): Tracker
   };
 
   return {
-    name:            filename.replace(/\.[^/.]+$/i, ''),
+    name:            songNameFromFilename(filename),
     format:          'MOD' as TrackerFormat,
     patterns,
     instruments,
@@ -1004,7 +1005,7 @@ function parseDSMIAMF(v: DataView, raw: Uint8Array, filename: string): TrackerSo
   instruments.sort((a, b) => a.id - b.id);
 
   return {
-    name:            songTitle || filename.replace(/\.[^/.]+$/i, ''),
+    name:            songTitle || songNameFromFilename(filename),
     format:          'XM' as TrackerFormat,
     patterns,
     instruments,

@@ -20,6 +20,7 @@
  * Reference: https://wiki.multimedia.cx/index.php/Oktalyzer
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -276,7 +277,7 @@ export function parseOktalyzerFile(buffer: ArrayBuffer, filename: string): Track
   };
 
   return {
-    name: filename.replace(/\.[^/.]+$/, ''),
+    name: songNameFromFilename(filename),
     format: 'OKT' as TrackerFormat,
     patterns: trackerPatterns,
     instruments,

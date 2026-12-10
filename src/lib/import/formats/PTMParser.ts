@@ -40,6 +40,7 @@
  * Reference: OpenMPT Load_ptm.cpp (Olivier Lapicque, OpenMPT Devs)
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -259,7 +260,7 @@ export async function parsePTMFile(
 
   // ── Header fields ──────────────────────────────────────────────────────────
 
-  const songName    = readString(v, 0, 28) || filename.replace(/\.[^/.]+$/, '');
+  const songName    = readString(v, 0, 28) || songNameFromFilename(filename);
   const numOrders   = u16(v, 32);
   const numSamples  = u16(v, 34);
   const numPatterns = u16(v, 36);

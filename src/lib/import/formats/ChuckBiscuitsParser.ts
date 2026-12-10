@@ -46,6 +46,7 @@
  * Reference: OpenMPT soundlib/Load_cba.cpp
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -489,7 +490,7 @@ function _parse(bytes: Uint8Array, filename: string): TrackerSong | null {
   });
 
   const songPositions = patterns.map((_, i) => i);
-  const songName      = title.trim() || filename.replace(/\.[^/.]+$/, '');
+  const songName      = title.trim() || songNameFromFilename(filename);
 
   const uadePatternLayout: UADEPatternLayout = {
     formatId: 'chuckBiscuits',

@@ -47,6 +47,7 @@
  * Reference: OpenMPT soundlib/Load_xmf.cpp
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import { createSamplerInstrument } from './AmigaUtils';
@@ -522,7 +523,7 @@ function _parse(bytes: Uint8Array, filename: string): TrackerSong | null {
   }
 
   const songPositions = patterns.map((_, i) => i);
-  const songName      = filename.replace(/\.[^/.]+$/, '');
+  const songName      = songNameFromFilename(filename);
 
   // Imperium Galactica files (type 3) have quieter sample pre-amp in OpenMPT,
   // but that's a playback concern we don't model here.

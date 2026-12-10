@@ -11,6 +11,7 @@
  * depending on how it arrived (2026-09-29 audit). The dialog and
  * importModuleFile both call this now.
  */
+import { songNameFromFilename } from './songNameFromFilename';
 import { loadModuleFile, type ModuleInfo } from './ModuleLoader';
 import { isUADEFormat } from './formats/UADEParser';
 import { getNativeFormatMetadata, getNativeFormatExtendedMetadata } from './NativeFormatMetadata';
@@ -96,7 +97,7 @@ export async function prepareModuleImport(file: File, companions: File[] = [], h
     if (/\.(sun|tsm)$/i.test(fname)) {
       return {
         info: {
-          metadata: { title: fname.replace(/\.[^/.]+$/, ''), type: 'SunTronic/TSM', channels: 4, patterns: 1, orders: 1, instruments: 0, samples: 0, duration: 0 },
+          metadata: { title: songNameFromFilename(fname), type: 'SunTronic/TSM', channels: 4, patterns: 1, orders: 1, instruments: 0, samples: 0, duration: 0 },
           arrayBuffer: buf,
           file,
         },
@@ -117,7 +118,7 @@ export async function prepareModuleImport(file: File, companions: File[] = [], h
       uadeMetadata,
       info: {
         metadata: {
-          title: file.name.replace(/\.[^/.]+$/, ''),
+          title: songNameFromFilename(file.name),
           type: uadeMetadata.formatName || 'UADE',
           channels: 4,
           patterns: 1,
@@ -155,7 +156,7 @@ export async function prepareModuleImport(file: File, companions: File[] = [], h
       ? getNativeFormatMetadata(nativeFmt.key, buf)
       : { channels: -1, patterns: -1, orders: -1, instruments: -1, samples: -1 };
     const extMeta = nativeFmt ? getNativeFormatExtendedMetadata(nativeFmt.key, buf) : null;
-    let title = sidInfo?.title || extMeta?.title || file.name.replace(/\.[^/.]+$/, '');
+    let title = sidInfo?.title || extMeta?.title || songNameFromFilename(file.name);
     if (extMeta?.composer) title += ` — ${extMeta.composer}`;
     return {
       sidInfo,

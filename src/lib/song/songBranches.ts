@@ -10,6 +10,7 @@
  */
 
 
+import { songNameFromFilename } from '@lib/import/songNameFromFilename';
 import { withSongLoad } from '@/lib/song/songLifecycle';
 import { setSongLoadPhase, useSongLoadStore, throwIfSongLoadCancelled } from '@/stores/useSongLoadStore';
 import type { InstrumentConfig } from '@/types/instrument';
@@ -1171,7 +1172,7 @@ export async function loadAdPlugFile(file: File, companionFiles?: Map<string, Ar
     }
 
     const meta = player.meta;
-    const title = meta?.title || file.name.replace(/\.[^.]+$/, '');
+    const title = meta?.title || songNameFromFilename(file.name);
     const type = meta?.formatType || 'OPL';
     notify.success(`Playing ${type}: ${title}`);
 

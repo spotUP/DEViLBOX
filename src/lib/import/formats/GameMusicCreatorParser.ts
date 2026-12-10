@@ -37,6 +37,7 @@
  *   thoughts/shared/research/nostalgicplayer/sources/GameMusicCreator/ (secondary)
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig, UADEChipRamInfo } from '@/types';
 import { createSamplerInstrument } from './AmigaUtils';
@@ -396,7 +397,7 @@ export function parseGameMusicCreatorFile(bytes: Uint8Array, filename: string): 
     orderedPatternIndices.push(0);
   }
 
-  const name = filename.replace(/\.[^/.]+$/, '');
+  const name = songNameFromFilename(filename);
 
   // Build uadePatternLayout — contiguous layout (4 bytes/cell, 4 channels, 64 rows)
   const uadePatternLayout: UADEPatternLayout = {

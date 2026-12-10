@@ -41,6 +41,7 @@
  * Reference: OpenMPT Load_unic.cpp, ProWizard by Asle
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import { createSamplerInstrument } from './AmigaUtils';
@@ -315,7 +316,7 @@ export async function parseUNICFile(
 
   // ── Song metadata ──────────────────────────────────────────────────────────
 
-  const songName  = readString(v, 0, 20) || filename.replace(/\.[^/.]+$/, '');
+  const songName  = readString(v, 0, 20) || songNameFromFilename(filename);
   const numOrders = u8(v, 950);
   const restartPos = u8(v, 951);
 

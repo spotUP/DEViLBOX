@@ -21,6 +21,7 @@
  *   - OpenMPT MED loader (soundlib/Load_med.cpp)
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { OctaMEDConfig, UADEChipRamInfo } from '@/types/instrument';
@@ -748,7 +749,7 @@ export function parseMEDFile(buffer: ArrayBuffer, filename: string): TrackerSong
   };
 
   return {
-    name: filename.replace(/\.[^/.]+$/, ''),
+    name: songNameFromFilename(filename),
     format: magic as TrackerFormat,
     patterns: trackerPatterns,
     instruments: instruments.length > 0 ? instruments : [],

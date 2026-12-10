@@ -8,6 +8,7 @@
  * engine walks it. Effects keep BeRoTracker's own numbers. The newer ZIP form ('PK\3\4') is
  * refused, as the engine does.
  */
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { Pattern } from '@/types';
 import { beRoTrackerGrid, type CreateBeRoTrackerEdit } from '@/engine/berotracker/beRoTrackerEditWasm';
@@ -52,7 +53,7 @@ export async function parseBeRoTrackerFile(bytes: Uint8Array, filename: string, 
     };
   });
   return {
-    name: filename.replace(/\.[^/.]+$/, ''),
+    name: songNameFromFilename(filename),
     format: 'BeRoTracker',
     patterns,
     instruments: [],

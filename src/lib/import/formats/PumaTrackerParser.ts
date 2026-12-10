@@ -21,6 +21,7 @@
  *   third-party/openmpt-master/soundlib/Load_puma.cpp (primary)
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEChipRamInfo } from '@/types/instrument';
@@ -622,7 +623,7 @@ export async function parsePumaTrackerFile(
   // songPositions (built above) maps each order entry to its shared grid pattern.
 
   if (songPositions.length === 0) songPositions.push(0);
-  const name          = songName.trim() || filename.replace(/\.[^/.]+$/, '');
+  const name          = songName.trim() || songNameFromFilename(filename);
 
   // Build trackMap: trackerPatternIdx → [ch0 filePatIdx, ch1 filePatIdx, ...]
   const trackMap: number[][] = patternOrder.map(ordIdx =>

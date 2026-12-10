@@ -19,6 +19,7 @@
  * stay on VGMParser: `isGmeVgm` is the routing decision.
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig } from '@/types';
 import { emptyPattern } from './Sc68Parser';
@@ -213,7 +214,7 @@ export async function parseGameMusicFile(buffer: ArrayBuffer, filename = 'song',
   const pattern = emptyPattern(h.voices.length, 64);
   pattern.channels.forEach((ch, i) => { ch.name = h.voices[i]; });
 
-  const base = h.title || h.game || filename.replace(/\.[^.]+$/, '');
+  const base = h.title || h.game || songNameFromFilename(filename);
   const game = h.title && h.game ? ` (${h.game})` : '';
   const sub = h.tracks > 1 ? ` [${track + 1}/${h.tracks}]` : '';
   return {

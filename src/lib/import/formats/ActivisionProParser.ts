@@ -30,6 +30,7 @@
  * on any structural inconsistency.
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, InstrumentConfig } from '@/types';
 import { createSamplerInstrument } from './AmigaUtils';
@@ -601,7 +602,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
     },
   }));
 
-  const moduleName = filename.replace(/\.[^/.]+$/, '');
+  const moduleName = songNameFromFilename(filename);
   const copy = (): ArrayBuffer => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
 
   return {

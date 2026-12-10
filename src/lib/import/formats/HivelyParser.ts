@@ -7,6 +7,7 @@
  * Returns a TrackerSong ready for the TrackerReplayer.
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type {
   Pattern,
@@ -706,7 +707,7 @@ export function convertHivelyToTrackerSong(mod: HivelyModule, fileName: string):
   const layoutData = buildHivelyPatternLayout(mod);
 
   const song: TrackerSong = {
-    name: mod.name || fileName.replace(/\.[^/.]+$/, ''),
+    name: mod.name || songNameFromFilename(fileName),
     format,
     patterns,
     instruments,

@@ -13,6 +13,7 @@
  * ML full, MS 3/4) becomes NOTE_OFF 97 at the gate end, rounded to a row.
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell } from '@/types';
 import type { InstrumentConfig } from '@/types/instrument';
@@ -162,7 +163,7 @@ export function parseAnsiMusicFile(buffer: ArrayBuffer, filename = 'song', subso
     patterns.push(pat);
   }
 
-  const base = sauceTitle(bytes) || filename.replace(/\.[^.]+$/, '');
+  const base = sauceTitle(bytes) || songNameFromFilename(filename);
   const sub = blocks.length > 1 ? ` [${current + 1}/${blocks.length}]` : '';
   return {
     name: base + sub,

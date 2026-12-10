@@ -50,6 +50,7 @@
  * Reference: FlodJS JHPlayer.js by Christian Corti, Neoart Costa Rica (2012)
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import { HC_FX } from './commandStreamEffectGlyphs';
 import { addCellEffect } from './cellEffectSlots';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
@@ -670,7 +671,7 @@ export async function parseHippelCoSoFile(
     blockRows,
   };
 
-  const moduleName = filename.replace(/\.[^/.]+$/, '');
+  const moduleName = songNameFromFilename(filename);
   // One grid row is one replayer step of song.speed vblanks at 50 Hz. With BPM 125 a tracker tick is 20 ms, so a row
   // of `initialSpeed` ticks lasts song.speed vblanks when initialSpeed = song.speed.
   const stepSpeed = Math.max(1, Math.min(31, song.speed || 6));

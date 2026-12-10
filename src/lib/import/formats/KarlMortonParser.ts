@@ -64,6 +64,7 @@
  * Reference: OpenMPT soundlib/Load_mus_km.cpp
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEChipRamInfo } from '@/types/instrument';
@@ -578,7 +579,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
 
   // ── Assemble TrackerSong ──────────────────────────────────────────────────
 
-  const songName = firstSong.name || filename.replace(/\.[^/.]+$/, '');
+  const songName = firstSong.name || songNameFromFilename(filename);
 
   // ── Build variable layout for UADE chip RAM editing ─────────────────────
   // KM patterns are dynamically split from a variable-length music stream.

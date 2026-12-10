@@ -14,6 +14,7 @@
  * Reference: furnace-master/src/engine/fileOps/fc.cpp
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -662,7 +663,7 @@ export function parseFCMetadata(buffer: ArrayBuffer): FCMetadata | null {
  * empty pattern so the TrackerReplayer can accept the song without crashing.
  */
 function stubTrackerSong(filename: string, formatLabel: string): TrackerSong {
-  const moduleName = filename.replace(/\.[^/.]+$/, '');
+  const moduleName = songNameFromFilename(filename);
   const emptyRows = Array.from({ length: 32 }, () => ({
     note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0,
   }));
@@ -1269,7 +1270,7 @@ export function parseFCFile(buffer: ArrayBuffer, filename: string, moduleBase = 
     });
   }
 
-  const moduleName = filename.replace(/\.[^/.]+$/, '');
+  const moduleName = songNameFromFilename(filename);
 
   // ── Build reverse instrument map for encoder ──────────────────────────────
   const instrReverseMap = new Map<number, number>();

@@ -6,6 +6,7 @@
  * 64-row, C-channel pattern per pattern number, so the playhead (songPos = order index, row)
  * lands and songPositions is the file's order list as is. Effects keep T0AST's own numbers.
  */
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { Pattern } from '@/types';
 import { t0astGrid, type CreateT0astEdit } from '@/engine/t0ast/t0astEditWasm';
@@ -43,7 +44,7 @@ export async function parseT0astFile(bytes: Uint8Array, filename: string, create
     },
   }));
   return {
-    name: filename.replace(/\.[^/.]+$/, ''),
+    name: songNameFromFilename(filename),
     format: 'T0AST',
     patterns,
     instruments: [],

@@ -7,6 +7,7 @@
  * number, so the playhead (songPos = order position, row) lands and songPositions is the
  * file's order list as is. Effects keep the editor's own numbers (D, F, R, S, U).
  */
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { Pattern } from '@/types';
 import { voices8Grid, VOICES8_CHANNELS, VOICES8_ROWS, type CreateVoices8Edit } from '@/engine/voices8/voices8Wasm';
@@ -34,7 +35,7 @@ export async function parseVoices8File(buffer: ArrayBuffer | Uint8Array, filenam
     },
   }));
   return {
-    name: filename.replace(/\.[^/.]+$/, ''),
+    name: songNameFromFilename(filename),
     format: '8 Voices',
     patterns,
     instruments: [],

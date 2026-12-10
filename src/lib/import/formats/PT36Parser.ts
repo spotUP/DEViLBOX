@@ -50,6 +50,7 @@
  * Reference: OpenMPT soundlib/Load_pt36.cpp
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import { encodeMODCell } from '@/engine/uade/encoders/MODEncoder';
@@ -296,7 +297,7 @@ export async function parsePT36File(
  * Actual audio playback is handled by UADE; this returns a metadata stub.
  */
 function parsePreTrackerBuffer(buf: Uint8Array, filename: string): TrackerSong {
-  const songTitle = readStr(buf, 20, 16) || filename.replace(/\.[^/.]+$/, '');
+  const songTitle = readStr(buf, 20, 16) || songNameFromFilename(filename);
 
   const instruments: InstrumentConfig[] = [{
     id: 1, name: '', type: 'sample' as const,
@@ -376,7 +377,7 @@ function parseMODBuffer(
 
   // ── Song name ──────────────────────────────────────────────────────────────
   const modTitle = readStr(buf, 0, MOD_TITLE_LEN);
-  const songName = infoName || modTitle || filename.replace(/\.[^/.]+$/, '');
+  const songName = infoName || modTitle || songNameFromFilename(filename);
 
   // ── 31 sample headers (30 bytes each) ─────────────────────────────────────
   const sampleHeaders: MODSampleHeader[] = [];

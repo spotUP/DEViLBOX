@@ -71,6 +71,7 @@
  * Reference: https://wiki.beyondunreal.com/Legacy:Package_File_Format
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 
@@ -605,7 +606,7 @@ function _parse(bytes: Uint8Array, filename: string): TrackerSong | null {
     },
   };
 
-  const songName = filename.replace(/\.[^/.]+$/, '');
+  const songName = songNameFromFilename(filename);
 
   return {
     name:            songName,

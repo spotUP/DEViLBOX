@@ -12,6 +12,7 @@
  * replayer ports); the replayer itself is actionamics-wasm/src/actionamics.c.
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, InstrumentConfig, UADEChipRamInfo } from '@/types';
 import { createSamplerInstrument } from './AmigaUtils';
@@ -89,7 +90,7 @@ function buildSong(m: ActionamicsModule, bytes: Uint8Array, filename: string): T
   }));
 
   return {
-    name: filename.replace(/\.[^/.]+$/, ''),
+    name: songNameFromFilename(filename),
     format: 'AST' as TrackerFormat,
     patterns,
     instruments: instrumentConfigs(m, bytes.length),

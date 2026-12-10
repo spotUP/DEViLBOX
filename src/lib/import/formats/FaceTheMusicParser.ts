@@ -57,6 +57,7 @@
  *   thoughts/shared/research/nostalgicplayer/sources/FaceTheMusic/ (secondary)
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEChipRamInfo } from '@/types/instrument';
@@ -483,7 +484,7 @@ export function parseFaceTheMusicFile(bytes: Uint8Array, filename: string): Trac
   }
 
   const songPositions = patterns.map((_, i) => i);
-  const songName = title.trim() || (artist.trim() ? `${artist.trim()}` : filename.replace(/\.[^/.]+$/, ''));
+  const songName = title.trim() || (artist.trim() ? `${artist.trim()}` : songNameFromFilename(filename));
 
   // ── Build uadeVariableLayout for chip RAM editing ─────────────────────────
   // FTM stores one event stream per channel covering ALL measures.

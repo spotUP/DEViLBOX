@@ -36,6 +36,7 @@
  * Reference: OpenMPT Load_stk.cpp + MODTools.h
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -528,7 +529,7 @@ export async function parseSTKFile(
   };
 
   return {
-    name:            songName || filename.replace(/\.[^/.]+$/, ''),
+    name:            songName || songNameFromFilename(filename),
     format:          'MOD' as TrackerFormat,
     patterns:        patternArray,
     instruments,

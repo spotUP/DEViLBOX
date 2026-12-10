@@ -42,6 +42,7 @@
  * Reference: OpenMPT soundlib/Load_c67.cpp
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -374,7 +375,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
 
   // ── Assemble TrackerSong ──────────────────────────────────────────────────
 
-  const songName = filename.replace(/\.[^/.]+$/, '');
+  const songName = songNameFromFilename(filename);
 
   return {
     name:            songName,

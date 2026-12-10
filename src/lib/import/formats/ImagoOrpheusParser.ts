@@ -45,6 +45,7 @@
  * Reference: OpenMPT soundlib/Load_imf.cpp
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -275,7 +276,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
   const flags  = u16le(bytes, OFF_FLAGS);
   const tempo  = u8(bytes, OFF_TEMPO);  // initial speed (Axx)
   const bpm    = u8(bytes, OFF_BPM);    // initial BPM
-  const title  = readString(bytes, OFF_TITLE, 32) || filename.replace(/\.[^/.]+$/, '');
+  const title  = readString(bytes, OFF_TITLE, 32) || songNameFromFilename(filename);
 
   const linearSlides = !!(flags & FLAG_LINEAR_SLIDES);
 

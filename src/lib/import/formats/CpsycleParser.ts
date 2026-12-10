@@ -10,6 +10,7 @@
  * saved into `psycleFileData` on export (CpsycleExporter).
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig } from '@/types';
 
@@ -47,7 +48,7 @@ export async function parsePsycleFile(
   if (!isPsycleFormat(buffer)) {
     throw new Error('Invalid Psycle file: missing PSY2SONG or PSY3SONG magic');
   }
-  const baseName = filename.replace(/\.[^.]+$/, '');
+  const baseName = songNameFromFilename(filename);
   const isPsy3 = new TextDecoder().decode(new Uint8Array(buffer, 0, 8)) === PSY3_MAGIC;
 
   // shortcut: PSY2 songs have no grid decoder yet, so they open as one empty 64x64 pattern.

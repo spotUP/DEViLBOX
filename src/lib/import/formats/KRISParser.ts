@@ -29,6 +29,7 @@
  * Reference: OpenMPT Load_kris.cpp
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -106,7 +107,7 @@ export async function parseKRISFile(
   const raw = new Uint8Array(buffer);
 
   // ── Song name ───────────────────────────────────────────────────────────────
-  const songName = readString(v, 0, 22) || filename.replace(/\.[^/.]+$/, '');
+  const songName = readString(v, 0, 22) || songNameFromFilename(filename);
 
   // ── Sample headers (31 × 30 bytes, starting at +22) ────────────────────────
   const samples: KRISSample[] = [];

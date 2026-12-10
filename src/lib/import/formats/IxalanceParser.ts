@@ -6,6 +6,7 @@
  * in wasm by the replayer's own unpacker (ixs_grid.cpp).
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig } from '@/types';
 
@@ -44,7 +45,7 @@ export async function parseIxsFile(
   const { ixalanceGrid } = await import('@/engine/ixalance/ixalanceEditWasm');
   const grid = await ixalanceGrid(new Uint8Array(data));
   const numChannels = Math.max(1, grid.channels);
-  const baseName = fileName.replace(/\.[^.]+$/, '');
+  const baseName = songNameFromFilename(fileName);
 
   let maxIns = 0;
   const patterns = grid.patterns.map((cells, p) => ({

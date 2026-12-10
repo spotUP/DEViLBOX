@@ -66,6 +66,7 @@
  *   Key-off: note > 96 → note 121 (NOTE_KEYOFF)
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -641,7 +642,7 @@ function _parseMadTracker2(bytes: Uint8Array, filename: string): TrackerSong | n
     songPositions.push(0);
   }
 
-  const baseName = filename.replace(/\.[^/.]+$/, '');
+  const baseName = songNameFromFilename(filename);
   const name = songNameStr.trim() || baseName;
 
   return {

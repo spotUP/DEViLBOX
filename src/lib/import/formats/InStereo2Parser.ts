@@ -35,6 +35,7 @@
  *   Period table index - 36 → XM note number (index 49 = period 856 = C-1 = XM note 13)
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, InstrumentConfig } from '@/types';
 import type { InStereo2Config } from '@/types/instrument';
@@ -658,7 +659,7 @@ export function parseInStereo2File(bytes: Uint8Array, filename: string): Tracker
     trackerPatterns.push(makeEmptyPattern(filename, 4, rowsPerTrack));
   }
 
-  const moduleName = filename.replace(/\.[^/.]+$/, '');
+  const moduleName = songNameFromFilename(filename);
   const tempoHz = song.tempo > 0 ? song.tempo : 50;
   // InStereo2 tempo is in Hz (like SonicArranger). Convert to tracker BPM:
   // BPM = tempoHz * 125 / 50 (same formula as UADE ASM: mulu #125 / divu #50)

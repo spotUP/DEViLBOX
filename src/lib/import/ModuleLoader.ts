@@ -4,6 +4,7 @@
  * Falls back to libopenmpt for other formats (IT, S3M, etc.)
  */
 
+import { songNameFromFilename } from './songNameFromFilename';
 import { setColumnField, type NoteColumnCell } from '@/lib/tracker/noteColumns';
 import { ChiptunePlayer } from './ChiptunePlayer';
 import { parseXM } from './formats/XMParser';
@@ -233,7 +234,7 @@ export async function loadModuleFile(file: File): Promise<ModuleInfo> {
             }
 
             metaResolve({
-              title: meta.title || file.name.replace(/\.[^/.]+$/, ''),
+              title: meta.title || songNameFromFilename(file.name),
               type: meta.type || 'Unknown',
               channels: meta.song?.channels?.length || meta.channels || 4,
               patterns: meta.song?.patterns?.length || meta.totalPatterns || meta.patterns || 1,

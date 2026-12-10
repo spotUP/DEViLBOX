@@ -17,6 +17,7 @@
  * Reference: github.com/askeksa/Cinter — CinterConvert.py, player/Cinter4.S
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig } from '@/types';
 import { cinter4WordsToParams, cinter4DetectVersion } from './cinter4Params';
@@ -188,7 +189,7 @@ export function parseCinter4File(bytes: Uint8Array, filename: string): TrackerSo
   // stays the default (NativeEngineRouting routes Cinter4 with suppressNotes via
   // cinter4FileData); editing re-encodes the patterns through Cinter4Exporter. The
   // decode↔encode round-trip is proven byte-exact (cinter4Music.roundtrip.test.ts).
-  const moduleName = filename.replace(/\.[^/.]+$/, '');
+  const moduleName = songNameFromFilename(filename);
   const decoded = decodeCinter4Music(bytes);
 
   let patterns: TrackerSong['patterns'];

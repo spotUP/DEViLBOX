@@ -50,6 +50,7 @@
  *   Formula: xmNote = saNote - 36   (valid for saNote 37..132 → XM 1..96)
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import { createSamplerInstrument } from './AmigaUtils';
@@ -938,7 +939,7 @@ export async function parseSonicArrangerFile(
     songPositions.length - 1,
   );
 
-  const moduleName = filename.replace(/\.[^/.]+$/, '');
+  const moduleName = songNameFromFilename(filename);
 
   // Build uadePatternLayout with getCellFileOffset for NTBL track indirection
   const uadePatternLayout: UADEPatternLayout = {

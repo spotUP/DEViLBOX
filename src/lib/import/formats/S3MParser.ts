@@ -49,6 +49,7 @@
  * Reference: OpenMPT Load_s3m.cpp, S3MTools.h
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import { readOrderList, remapPositionJumps } from './orderMarkers';
 import type { Pattern, ChannelData, TrackerCell } from '@/types';
@@ -585,7 +586,7 @@ export function parseS3MFile(buffer: ArrayBuffer, filename: string): TrackerSong
   };
 
   return {
-    name:            songName.replace(/\0/g, '').trim() || filename.replace(/\.[^/.]+$/, ''),
+    name:            songName.replace(/\0/g, '').trim() || songNameFromFilename(filename),
     format:          'S3M' as TrackerFormat,
     patterns,
     instruments,

@@ -71,6 +71,7 @@
  * Reference: third-party/openmpt-master/soundlib/Load_dbm.cpp (authoritative)
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig, UADEChipRamInfo } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -701,7 +702,7 @@ function _parseDigiBoosterProFile(bytes: Uint8Array, filename: string): TrackerS
   }
 
   if (!songName) {
-    songName = filename.replace(/\.[^/.]+$/, '');
+    songName = songNameFromFilename(filename);
   }
 
   // ── INST chunk → instrument headers ──────────────────────────────────────

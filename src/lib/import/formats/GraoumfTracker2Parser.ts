@@ -33,6 +33,7 @@
  * Reference: third-party/openmpt-master/soundlib/Load_gt2.cpp (authoritative)
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -555,7 +556,7 @@ function parseGTKFile(buf: Uint8Array, filename: string): TrackerSong | null {
   };
 
   return {
-    name:            songName || filename.replace(/\.[^/.]+$/, ''),
+    name:            songName || songNameFromFilename(filename),
     format:          'XM' as TrackerFormat,
     patterns,
     instruments,
@@ -1172,7 +1173,7 @@ function parseGT2File(buf: Uint8Array, filename: string): TrackerSong | null {
   };
 
   return {
-    name:            songName || filename.replace(/\.[^/.]+$/, ''),
+    name:            songName || songNameFromFilename(filename),
     format:          'XM' as TrackerFormat,
     patterns,
     instruments,

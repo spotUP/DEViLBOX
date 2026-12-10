@@ -39,6 +39,7 @@
  * Amiga LRRL stereo panning: channels 0,3 → pan -50, channels 1,2 → pan +50
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, InstrumentConfig } from '@/types';
 import { createSamplerInstrument } from './AmigaUtils';
@@ -551,7 +552,7 @@ export function parseDigitalSoundStudioFile(bytes: Uint8Array, filename: string)
       });
     }
 
-    const moduleName = filename.replace(/\.[^/.]+$/, '');
+    const moduleName = songNameFromFilename(filename);
 
     return {
       name: `${moduleName} [Digital Sound Studio]`,

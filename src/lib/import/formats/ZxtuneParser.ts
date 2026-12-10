@@ -7,6 +7,7 @@
  * shell with one empty pattern. The WASM engine handles all actual audio rendering.
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern, ImportMetadata } from '@/types';
 import { isPt3, pt3Grid, type CreatePt3Edit, type Pt3Grid } from '@/engine/pt3/pt3EditWasm';
@@ -84,7 +85,7 @@ export async function parseZxtuneFile(
 
   const numChannels = 3; // AY-3-8910/8912 has 3 channels: A, B, C
   const numRows = 64;
-  const baseName = fileName.replace(/\.[^.]+$/, '');
+  const baseName = songNameFromFilename(fileName);
 
   const channelNames = ['A', 'B', 'C'];
 
@@ -150,7 +151,7 @@ async function parsePt3(fileName: string, data: ArrayBuffer, create?: CreatePt3E
   const grid = await pt3Grid(new Uint8Array(data), create);
   const { patterns, songPositions, pt3NoteOffsets, pt3SampleOffsets, pt3OrnamentOffsets, instruments } = pt3GridPatterns(grid, fileName);
   return {
-    name: `${fileName.replace(/\.[^.]+$/, '')} [PT3]`,
+    name: `${songNameFromFilename(fileName)} [PT3]`,
     format: 'ZXTune' as TrackerFormat,
     patterns,
     instruments,

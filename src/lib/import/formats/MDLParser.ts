@@ -40,6 +40,7 @@
  * Reference: OpenMPT soundlib/Load_mdl.cpp
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -944,7 +945,7 @@ export async function parseMDLFile(
   }
 
   return {
-    name:            songTitle || filename.replace(/\.[^/.]+$/i, ''),
+    name:            songTitle || songNameFromFilename(filename),
     format:          'XM' as TrackerFormat,
     patterns,
     instruments:     instrumentsList,

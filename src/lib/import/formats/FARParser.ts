@@ -17,6 +17,7 @@
  *   Storlek's Schism Tracker FAR loader (cited by OpenMPT devs)
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import { createSamplerInstrument } from './AmigaUtils';
@@ -311,7 +312,7 @@ export async function parseFARFile(
   //   +92 patternState[4] (ignored)
   //   +96 messageLength (uint16LE)
 
-  const songName     = readString(v, 4, 40) || filename.replace(/\.[^/.]+$/, '');
+  const songName     = readString(v, 4, 40) || songNameFromFilename(filename);
   const headerLength = u16(v, 47);
   const defaultSpeed = u8(v, 75);
   const messageLength = u16(v, 96);

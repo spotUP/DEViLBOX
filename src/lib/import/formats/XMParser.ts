@@ -5,6 +5,7 @@
  * Based on XM Format Specification v1.04 and FastTracker II source code
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type {
   ParsedInstrument,
   ParsedSample,
@@ -680,7 +681,7 @@ export async function parseXMFile(buffer: ArrayBuffer, filename: string): Promis
   };
 
   return {
-    name:            header.moduleName.replace(/\0/g, '').trim() || filename.replace(/\.[^/.]+$/, ''),
+    name:            header.moduleName.replace(/\0/g, '').trim() || songNameFromFilename(filename),
     format:          'XM' as TrackerFormat,
     patterns,
     instruments,

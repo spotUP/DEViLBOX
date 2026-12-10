@@ -16,6 +16,7 @@
  * Reference: FlodJS S1Player.js by Christian Corti, Neoart Costa Rica (2012)
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, InstrumentConfig } from '@/types';
 import type { SidMon1Config, UADEChipRamInfo } from '@/types/instrument';
@@ -526,7 +527,7 @@ export function parseSidMon1File(buffer: ArrayBuffer, filename: string, moduleBa
   const songSteps = trackerPatterns.length;
   const maxRows = Math.max(1, ...steps.map((s) => s.length));
 
-  const moduleName = filename.replace(/\.[^/.]+$/, '');
+  const moduleName = songNameFromFilename(filename);
 
   // The file offset of the module row a grid cell shows, or -1 for a cell
   // inside a long row (the player consumes no row there).

@@ -26,6 +26,7 @@
  * Reference: OpenMPT Load_ult.cpp (BSD licence)
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -332,7 +333,7 @@ export async function parseULTFile(
   //   +47  messageLength (uint8)
 
   const version       = v.getUint8(14);   // 0x31–0x34 ('1'–'4')
-  const songName      = readString(v, 15, 32) || filename.replace(/\.[^/.]+$/, '');
+  const songName      = readString(v, 15, 32) || songNameFromFilename(filename);
   const messageLength = v.getUint8(47);
   pos = HEADER_SIZE;
 

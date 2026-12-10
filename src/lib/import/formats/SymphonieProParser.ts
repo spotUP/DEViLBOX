@@ -91,6 +91,7 @@
  * approximated/dropped for display purposes (matches our other Amiga parsers).
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig, UADEChipRamInfo, SynthType } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -1000,7 +1001,7 @@ function _parseSymphonieProFile(bytes: Uint8Array, filename: string): TrackerSon
   }
 
   // ── Song name ─────────────────────────────────────────────────────────────
-  const baseName = filename.replace(/\.[^/.]+$/, '');
+  const baseName = songNameFromFilename(filename);
   const songName = infoText.trim() || baseName;
 
   // ── Build UADEPatternLayout for editing infrastructure ──────────────────
@@ -1987,7 +1988,7 @@ export async function parseSymphonieForPlayback(
   }
 
   // ── Song name ─────────────────────────────────────────────────────────────
-  const baseName = filename.replace(/\.[^/.]+$/, '');
+  const baseName = songNameFromFilename(filename);
   const title    = infoText.trim() || baseName;
 
   return {

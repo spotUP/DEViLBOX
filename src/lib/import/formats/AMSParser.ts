@@ -12,6 +12,7 @@
  * Reference: https://github.com/Patosc/VelvetStudio/commits/master
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -771,7 +772,7 @@ function parseAMS1(bytes: Uint8Array, filename: string): TrackerSong | null {
   // ── Texts ───────────────────────────────────────────────────────────────────
   // Song name (length-prefixed)
   const songNameResult = readLenString(bytes, pos);
-  const songName = songNameResult.str || filename.replace(/\.[^/.]+$/, '');
+  const songName = songNameResult.str || songNameFromFilename(filename);
   pos = songNameResult.nextOff;
 
   // Sample names
@@ -1076,7 +1077,7 @@ function parseAMS2(bytes: Uint8Array, filename: string): TrackerSong | null {
     const ch = u8(bytes, pos + i);
     if (ch !== 0) songName += String.fromCharCode(ch);
   }
-  songName = songName.trim() || filename.replace(/\.[^/.]+$/, '');
+  songName = songName.trim() || songNameFromFilename(filename);
   pos += songNameLen;
 
   if (pos + 7 > bytes.length) return null;

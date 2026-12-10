@@ -51,6 +51,7 @@
  * Reference: OpenMPT Load_gdm.cpp
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -363,7 +364,7 @@ export async function parseGDMFile(
 
   // ── File header fields ─────────────────────────────────────────────────────
 
-  const songTitle     = readString(v, 4,  32) || filename.replace(/\.[^/.]+$/, '');
+  const songTitle     = readString(v, 4,  32) || songNameFromFilename(filename);
   const songMusician  = readString(v, 36, 32);
   // +75 formatMajorVer, +76 formatMinorVer (already validated)
   const trackerMajorVer = u8(v, 79);

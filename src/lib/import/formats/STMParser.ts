@@ -44,6 +44,7 @@
  * Reference: OpenMPT Load_stm.cpp
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import { createSamplerInstrument } from './AmigaUtils';
@@ -662,7 +663,7 @@ export async function parseSTMFile(
   };
 
   return {
-    name:            songName.replace(/\0/g, '').trim() || filename.replace(/\.[^/.]+$/, ''),
+    name:            songName.replace(/\0/g, '').trim() || songNameFromFilename(filename),
     format:          'XM' as TrackerFormat,
     patterns,
     instruments,

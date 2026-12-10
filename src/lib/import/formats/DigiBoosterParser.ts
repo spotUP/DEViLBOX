@@ -24,6 +24,7 @@
  *   - OpenMPT DBM loader (Load_dbm.cpp)
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -76,7 +77,7 @@ export function parseDigiBoosterFile(buffer: ArrayBuffer, filename: string): Tra
   let numInstruments = 0;
   let numSamples = 0;
   let numSongs = 1;
-  let moduleName = filename.replace(/\.[^/.]+$/, '');
+  let moduleName = songNameFromFilename(filename);
   const songPositions: number[] = [];
   let songLength = 0;
   let speed = 6;
@@ -551,7 +552,7 @@ function parseOriginalDigiBooster(buf: Uint8Array, filename: string): TrackerSon
   }
 
   return {
-    name: songName || filename.replace(/\.[^/.]+$/, ''),
+    name: songName || songNameFromFilename(filename),
     format: 'DIGI' as TrackerFormat,
     patterns: trackerPatterns,
     instruments,

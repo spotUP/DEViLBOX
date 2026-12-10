@@ -6,6 +6,7 @@
  * 16-row pattern per song block so the playhead (songPos = block, row = row in block) lands, one
  * channel per instrument; cells are decoded from the pattern/sequence tables by buzGrid.ts.
  */
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { Pattern } from '@/types';
 import { BUZ_ROWS, buzCell, buzLayout } from './buzGrid';
@@ -62,7 +63,7 @@ export function parseBuzFile(bytes: Uint8Array, filename: string): TrackerSong |
   }));
   const positions = Array.from({ length: h.last - h.first + 1 }, (_, i) => h.first + i);
   return {
-    name: filename.replace(/\.[^/.]+$/, ''),
+    name: songNameFromFilename(filename),
     format: 'BUZ',
     patterns,
     instruments: [],

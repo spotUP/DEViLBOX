@@ -15,6 +15,7 @@
  *   Reference Code/libxmp-master/src/loaders/emod_load.c
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -87,7 +88,7 @@ export async function parseQuadraComposerFile(
 
   let pos = 12;
 
-  let songName = filename.replace(/\.[^/.]+$/, '');
+  let songName = songNameFromFilename(filename);
   let initialBPM = 125;
   const instruments: QCInstrument[] = [];
   const patternInfos: QCPatternInfo[] = [];

@@ -13,6 +13,7 @@
  *   Reference Code/libxmp-master/docs/formats/JamCracker.txt
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig, JamCrackerConfig } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -395,7 +396,7 @@ export async function parseJamCrackerFile(
     }
   }
 
-  const moduleName = filename.replace(/\.[^/.]+$/, '');
+  const moduleName = songNameFromFilename(filename);
 
   // Build cumulative byte offsets for each pattern start (variable rows per pattern)
   const BYTES_PER_CELL = 8;

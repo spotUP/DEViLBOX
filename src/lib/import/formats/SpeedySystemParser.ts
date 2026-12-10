@@ -21,6 +21,7 @@
  * Reference: UADE eagleplayer.conf, empirical analysis of reference files.
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -132,7 +133,7 @@ export async function parseSpeedySystemFile(
   const isSAS = !checkSSMagic(buf) && checkSASSignature(buf);
   const label = isSAS ? 'Speedy A1 System' : 'Speedy System';
 
-  const songName = filename.replace(/\.[^/.]+$/, '');
+  const songName = songNameFromFilename(filename);
 
   const instruments: InstrumentConfig[] = Array.from({ length: 16 }, (_, i) => ({
     id:        i + 1,

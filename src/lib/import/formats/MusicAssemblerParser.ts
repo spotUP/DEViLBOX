@@ -59,6 +59,7 @@
  *   pad(4)
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -233,7 +234,7 @@ function parseMusicAssembler(bytes: Uint8Array, filename: string, precomputedWal
     },
   }));
 
-  const baseName = filename.replace(/\.[^/.]+$/, '');
+  const baseName = songNameFromFilename(filename);
 
   // ── Build uadeVariableLayout: the tracks, byte-exact ───────────────────────
   // Each file-level track is a variable-length byte stream. Per-byte carrier rows

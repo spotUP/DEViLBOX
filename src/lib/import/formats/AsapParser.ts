@@ -8,6 +8,7 @@
  * extracts basic metadata and stores the raw binary for the engine.
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { ChannelData, InstrumentConfig } from '@/types';
 import { DEFAULT_FURNACE } from '@/types/instrument';
@@ -70,7 +71,7 @@ export async function parseAsapFile(buffer: ArrayBuffer, filename: string): Prom
   const ext = filename.toLowerCase().replace(/^.*(\.[^.]+)$/, '$1');
 
   // Extract metadata from SAP header if available
-  let name = filename.replace(/\.[^.]+$/, '');
+  let name = songNameFromFilename(filename);
   let author = '';
   let songs = 1;
   let stereo = false;

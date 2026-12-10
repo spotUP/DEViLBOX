@@ -31,6 +31,7 @@
  *
  * Reference: OpenMPT Load_mtm.cpp
  */
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -397,7 +398,7 @@ export async function parseMTMFile(
   };
 
   return {
-    name:            songName || filename.replace(/\.[^/.]+$/, ''),
+    name:            songName || songNameFromFilename(filename),
     format:          'MOD' as TrackerFormat,
     patterns,
     instruments,

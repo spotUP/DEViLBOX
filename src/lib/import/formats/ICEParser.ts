@@ -21,6 +21,7 @@
  * Reference: OpenMPT Load_ice.cpp
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEChipRamInfo } from '@/types/instrument';
@@ -102,7 +103,7 @@ export async function parseICEFile(buffer: ArrayBuffer, filename: string): Promi
 
   // ── Read song name ────────────────────────────────────────────────────────
   const songName = readStr(buf, OFFSET_SONG_NAME, 20) ||
-    filename.replace(/\.[^/.]+$/, '');
+    songNameFromFilename(filename);
 
   // ── Read sample headers ──────────────────────────────────────────────────
   interface ICESampleHeader {

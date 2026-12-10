@@ -34,6 +34,7 @@
  * Reference: OpenMPT Load_dmf.cpp (BSD licence, Johannes Schultz)
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -978,7 +979,7 @@ function parseXTrackerFileInternal(bytes: Uint8Array, filename: string): Tracker
   // +13 songname[30]
   // +43 composer[20]
   // +63 creationDay(u8), creationMonth(u8), creationYear(u8)
-  const songName = readString(v, 13, 30) || filename.replace(/\.[^/.]+$/i, '');
+  const songName = readString(v, 13, 30) || songNameFromFilename(filename);
 
   // ── Read all chunks ────────────────────────────────────────────────────────
   const chunks = readChunks(v, bytes, fileVersion);

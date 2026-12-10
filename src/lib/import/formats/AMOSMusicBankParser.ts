@@ -20,6 +20,7 @@
  *   Reference Code/libxmp-master/src/loaders/abk_load.c
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -326,7 +327,7 @@ export async function parseAMOSMusicBankFile(
   //   +0x0C: song name[16]
   //   playlists: uint16BE values until 0xFFFE or 0xFFFF
 
-  let songName    = filename.replace(/\.[^/.]+$/, '');
+  let songName    = songNameFromFilename(filename);
   let amosSpeed   = 6;
   let songOrder: number[] = [];
 

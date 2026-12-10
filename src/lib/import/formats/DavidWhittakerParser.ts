@@ -22,6 +22,7 @@
  * Reference: FlodJS DWPlayer.js by Christian Corti, Neoart Costa Rica (2012)
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, ChannelData, InstrumentConfig } from '@/types';
 import type { DavidWhittakerConfig, UADEChipRamInfo } from '@/types/instrument';
@@ -605,7 +606,7 @@ function buildDWFilePatterns(buf: Uint8Array, scan: DWParseResult, song: DWSong,
  */
 export async function parseDavidWhittakerFile(buffer: ArrayBuffer, filename: string, moduleBase = 0, subsong?: number): Promise<TrackerSong> {
   const buf = new Uint8Array(buffer);
-  const baseName = filename.replace(/\.[^.]+$/, '');
+  const baseName = songNameFromFilename(filename);
 
   // Attempt to scan DW structures
   let scanResult: DWParseResult | null = null;

@@ -109,6 +109,7 @@
  *   note = raw + 24  (OpenMPT +36, minus 12)
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -712,7 +713,7 @@ function _parseNewPSM(bytes: Uint8Array, filename: string): TrackerSong | null {
     } as unknown as InstrumentConfig);
   }
 
-  const baseName = filename.replace(/\.[^/.]+$/, '');
+  const baseName = songNameFromFilename(filename);
 
   return {
     name:            songName.trim() || baseName,
@@ -1006,7 +1007,7 @@ function _parsePSM16(bytes: Uint8Array, filename: string): TrackerSong | null {
   const validPositions = songPositions.filter(p => p < patterns.length);
   const finalPositions = validPositions.length > 0 ? validPositions : [0];
 
-  const baseName = filename.replace(/\.[^/.]+$/, '');
+  const baseName = songNameFromFilename(filename);
 
   // Build uadeVariableLayout for chip RAM editing (PSM16 packed patterns)
   const trackMap: number[][] = [];

@@ -30,6 +30,7 @@
  * Reference: OpenMPT Load_nru.cpp, ProWizard by Asle
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import { createSamplerInstrument } from './AmigaUtils';
@@ -323,7 +324,7 @@ export async function parseNRUFile(
   }
 
   // Derive song name from filename (NRU has no song name field)
-  const songName = filename.replace(/\.[^/.]+$/, '');
+  const songName = songNameFromFilename(filename);
 
   // ── Pattern data (at offset 1084) ──────────────────────────────────────────
   // Patterns are stored sequentially. Each pattern:

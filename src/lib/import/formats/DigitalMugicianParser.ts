@@ -16,6 +16,7 @@
  * Reference: FlodJS DMPlayer by Christian Corti (Neoart)
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, InstrumentConfig } from '@/types';
 import type { DigMugConfig, UADEChipRamInfo } from '@/types/instrument';
@@ -579,7 +580,7 @@ export async function parseDigitalMugicianFile(
   const restartPos = Math.min(grid.restart, songPositions.length - 1);
 
   // -- Module name from first song title or filename ------------------------
-  const moduleName = song.title.trim() || filename.replace(/\.[^/.]+$/, '');
+  const moduleName = song.title.trim() || songNameFromFilename(filename);
 
   // Build uadePatternLayout with custom getCellFileOffset for DM's track indirection.
   // DM pattern data is a flat pool of single-channel 4-byte cells at patternDataStart.

@@ -15,6 +15,7 @@
  * Reference: FlodJS FXPlayer by Christian Corti (Neoart)
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEChipRamInfo } from '@/types/instrument';
@@ -406,7 +407,7 @@ export async function parseSoundFXFile(
   // where speed is the raw timer value (same as our `tempo` variable).
   const initialBPM = tempo > 0 ? Math.round((14565.0 * 122.0) / tempo) : 125;
 
-  const moduleName = filename.replace(/\.[^/.]+$/, '');
+  const moduleName = songNameFromFilename(filename);
 
   const uadePatternLayout: UADEPatternLayout = {
     formatId: 'soundfx',

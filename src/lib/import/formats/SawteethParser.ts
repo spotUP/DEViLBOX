@@ -62,6 +62,7 @@
  *     combined: bit7 = Relative, bits[3:0] = WForm
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import { ST_FX_BASE } from './commandStreamEffectGlyphs';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, InstrumentConfig } from '@/types';
@@ -425,7 +426,7 @@ export function parseSawteethFile(bytes: Uint8Array, filename: string): TrackerS
   }
 
   // ── Names ──────────────────────────────────────────────────────────────
-  let moduleName = filename.replace(/\.[^/.]+$/, '');
+  let moduleName = songNameFromFilename(filename);
   let author = '';
 
   if (off < bytes.length) {

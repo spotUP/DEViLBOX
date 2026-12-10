@@ -40,6 +40,7 @@
  *   noteIndex - 36 → XM note number (index 49 = period 856 = C-1 = XM note 13)
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, InstrumentConfig } from '@/types';
 import type { InStereo2Config } from '@/types/instrument';
@@ -580,7 +581,7 @@ export function parseInStereo1File(bytes: Uint8Array, filename: string): Tracker
     trackerPatterns.push(makeEmptyPattern(filename, 4, rowsPerTrack));
   }
 
-  const name = moduleName || filename.replace(/\.[^/.]+$/, '');
+  const name = moduleName || songNameFromFilename(filename);
 
   // Suppress unused variable warnings for tables we read but only validate
   void egcTablesOff;

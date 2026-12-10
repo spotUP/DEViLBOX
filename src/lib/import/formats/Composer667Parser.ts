@@ -26,6 +26,7 @@
  * Reference: OpenMPT soundlib/Load_669.cpp
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import { createSamplerInstrument } from './AmigaUtils';
@@ -355,7 +356,7 @@ function _parse669(bytes: Uint8Array, filename: string): TrackerSong | null {
   };
 
   return {
-    name:            songName || filename.replace(/\.[^/.]+$/, ''),
+    name:            songName || songNameFromFilename(filename),
     format:          'XM' as TrackerFormat,
     patterns,
     instruments,

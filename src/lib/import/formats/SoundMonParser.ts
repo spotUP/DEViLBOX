@@ -22,6 +22,7 @@
  * Reference: FlodJS BPPlayer.js by Christian Corti (Neoart)
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, InstrumentConfig } from '@/types';
 import type { SoundMonConfig, UADEChipRamInfo } from '@/types/instrument';
@@ -667,7 +668,7 @@ export async function parseSoundMonFile(
     trackerPatterns.push(createEmptyPattern(filename));
   }
 
-  const moduleName = title.trim() || filename.replace(/\.[^/.]+$/, '');
+  const moduleName = title.trim() || songNameFromFilename(filename);
   const versionStr = version === BPSOUNDMON_V1 ? 'V1' : version === BPSOUNDMON_V2 ? 'V2' : 'V3';
 
   // Build uadePatternLayout with getCellFileOffset for track indirection

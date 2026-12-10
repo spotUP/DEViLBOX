@@ -24,6 +24,7 @@
  * Reference: OpenMPT Load_dtm.cpp
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -358,7 +359,7 @@ export async function parseDTMFile(
 
   // Song name: at offset 22, up to (headerSize - 14) bytes
   const songNameLen = Math.max(0, headerSize - 14);
-  const songName    = readString(v, 22, songNameLen) || filename.replace(/\.[^/.]+$/, '');
+  const songName    = readString(v, 22, songNameLen) || songNameFromFilename(filename);
 
   // Chunks start at offset (22 + (headerSize - 14)) = headerSize + 8
   // But: headerSize already includes the first 8 bytes (magic+size), so

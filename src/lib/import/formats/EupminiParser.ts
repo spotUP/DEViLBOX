@@ -9,6 +9,7 @@
  * src/eup_grid.cpp): one pattern per bar, 16 rows, one channel per track voice.
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig } from '@/types';
 
@@ -82,7 +83,7 @@ export async function parseEupFile(
     );
   }
 
-  const baseName = fileName.replace(/\.[^.]+$/, '');
+  const baseName = songNameFromFilename(fileName);
   const { eupGrid, eupBarCells } = await import('@/engine/eupmini/eupminiEditWasm');
   const grid = await eupGrid(new Uint8Array(data));
   const numChannels = Math.max(1, grid.tracks.length);

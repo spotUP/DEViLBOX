@@ -16,6 +16,7 @@
  * transpiled 68k UADE eagleplayer at pretracker-wasm/src/pretracker/.
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig } from '@/types';
 import type { PreTrackerConfig } from '@/types/instrument';
@@ -141,7 +142,7 @@ export async function parsePreTrackerFile(
   const v = new DataView(buffer);
   const meta = readMeta(v);
   const NUM_CHANNELS = 4;
-  const baseName = filename.replace(/\.[^.]+$/, '');
+  const baseName = songNameFromFilename(filename);
 
   // ── Read order list ──────────────────────────────────────────────────
   // 2 bytes per entry: [patternNumber, transpose]

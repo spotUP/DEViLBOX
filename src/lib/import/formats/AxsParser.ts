@@ -6,6 +6,7 @@
  * The grid is the C++ block parse (axs-wasm/src/axs.cpp, via axsEditWasm): one pattern per block,
  * the song order as the position list, one channel per track (the widest block sets the count).
  */
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell } from '@/types';
 import { axsGrid, type AxsCell, type CreateAxsEdit } from '@/engine/axs/axsEditWasm';
@@ -57,7 +58,7 @@ export async function parseAxsFile(bytes: Uint8Array, filename: string, create?:
   }));
   const order = grid.order.filter(i => i >= 0 && i < patterns.length);
   return {
-    name: filename.replace(/\.[^/.]+$/, ''),
+    name: songNameFromFilename(filename),
     format: 'AXS',
     patterns,
     instruments: [],

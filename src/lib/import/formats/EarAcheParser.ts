@@ -9,6 +9,7 @@
  * edit is carried to every grid cell on the same bytes (propagateSharedCells). Speed per entry is shown as Fxx (effTyp2 0x0F) on row 0 of each pattern; the exporter writes it back to the entry word.
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong } from '@engine/TrackerReplayer';
 import type { Pattern, InstrumentConfig } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -70,7 +71,7 @@ export function earAcheSpeedOffsets(buf: Uint8Array): number[] {
 
 export function parseEarAcheFile(buffer: ArrayBuffer, filename: string): TrackerSong {
   const buf = new Uint8Array(buffer);
-  const name = filename.replace(/\.[^.]+$/, '').replace(/^[^.]+\./, '');
+  const name = songNameFromFilename(filename).replace(/^[^.]+\./, '');
   const tables = readTables(buf);
 
   const rowsAt = BASE + 0x18;

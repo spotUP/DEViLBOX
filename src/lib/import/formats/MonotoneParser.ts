@@ -7,6 +7,7 @@
  * offset 0, version 1, and a file size of exactly 351 + patterns*64*tracks*2.
  * Reference: monotone-wasm/reference/MT_SONG.PAS, MT_PLAY.PAS.
  */
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { Pattern } from '@/types';
 import { decodeMonotoneModule, isMonotoneModule, monWordToCell, monWordIndex, MON_ROWS, type MonotoneModule } from './monotoneGrid';
@@ -26,7 +27,7 @@ export function parseMonotoneFile(bytes: Uint8Array, filename: string): TrackerS
 }
 
 function buildSong(m: MonotoneModule, filename: string, bytes: Uint8Array): TrackerSong {
-  const fallback = filename.replace(/\.[^/.]+$/, '');
+  const fallback = songNameFromFilename(filename);
 
   const patterns: Pattern[] = Array.from({ length: m.patterns }, (_, p) => ({
     id: `pattern-${p}`,

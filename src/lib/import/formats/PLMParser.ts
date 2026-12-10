@@ -53,6 +53,7 @@
  * Reference: OpenMPT Load_plm.cpp
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import { createSamplerInstrument } from './AmigaUtils';
@@ -295,7 +296,7 @@ export async function parsePLMFile(
   // ── File header ────────────────────────────────────────────────────────────
 
   const headerSize  = u8(v, 4);
-  const songName    = readString(v, 6, 48) || filename.replace(/\.[^/.]+$/, '');
+  const songName    = readString(v, 6, 48) || songNameFromFilename(filename);
   const numChannels = u8(v, 54);
   const tempo       = u8(v, 58);  // initial BPM
   const speed       = u8(v, 59);  // initial speed (ticks per row)

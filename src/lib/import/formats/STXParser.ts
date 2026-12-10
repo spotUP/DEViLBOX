@@ -58,6 +58,7 @@
  * Reference: OpenMPT Load_stm.cpp (ReadSTX, STXFileHeader, S3MTools.h)
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell } from '@/types';
 import type { ParsedSample, ParsedInstrument } from '@/types/tracker';
@@ -734,7 +735,7 @@ export function parseSTXFile(buffer: ArrayBuffer, filename: string): TrackerSong
   };
 
   return {
-    name:            songName.replace(/\0/g, '').trim() || filename.replace(/\.[^/.]+$/, ''),
+    name:            songName.replace(/\0/g, '').trim() || songNameFromFilename(filename),
     format:          'S3M',
     patterns,
     instruments,

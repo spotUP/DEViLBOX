@@ -5,6 +5,7 @@
  * instrument creation. Also manages module-level state for pattern hashing.
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, InstrumentConfig } from '@/types';
 import type { ModuleMetadata } from '@/lib/import/ModuleLoader';
@@ -104,7 +105,7 @@ export async function parseTrackerModule(buffer: ArrayBuffer, fileName: string):
   const linearPeriods = format === 'XM' ? (xmFreqType === 'linear' || xmFreqType === undefined) : false;
 
   return {
-    name: moduleInfo.metadata.title || fileName.replace(/\.[^/.]+$/, ''),
+    name: moduleInfo.metadata.title || songNameFromFilename(fileName),
     format,
     patterns: result.patterns,
     instruments,

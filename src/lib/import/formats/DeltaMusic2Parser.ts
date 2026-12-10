@@ -44,6 +44,7 @@
  *   DM2 note 61 (period 214) at PAL: 3546895/(2×214) = 8287 Hz = C-3 PAL standard.
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, InstrumentConfig } from '@/types';
 import type { DeltaMusic2Config, DeltaMusic2VolEntry, DeltaMusic2VibEntry, UADEChipRamInfo } from '@/types/instrument';
@@ -615,7 +616,7 @@ export function parseDeltaMusic2File(bytes: Uint8Array, filename: string): Track
     });
   }
 
-  const moduleName = filename.replace(/\.[^/.]+$/, '');
+  const moduleName = songNameFromFilename(filename);
 
   // Build uadePatternLayout with getCellFileOffset for block indirection
   const uadePatternLayout: UADEPatternLayout = {

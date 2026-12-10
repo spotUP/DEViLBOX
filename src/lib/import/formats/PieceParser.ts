@@ -9,6 +9,7 @@
  * part, one row per rowTicks driver ticks, speed = rowTicks and BPM = the song tempo, so grid time
  * is audio time (a driver tick is 2.5 / tempo seconds). One pass, up to the song's loop.
  */
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell } from '@/types';
 import { pieceGrid, type CreatePieceEdit } from '@/engine/piece/pieceEditWasm';
@@ -73,7 +74,7 @@ export async function parsePieceFile(bytes: Uint8Array, filename: string, create
     },
   }));
   return {
-    name: title || filename.replace(/\.[^/.]+$/, ''),
+    name: title || songNameFromFilename(filename),
     format: 'PIECE',
     patterns,
     instruments: [],

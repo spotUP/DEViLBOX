@@ -37,6 +37,7 @@
  *   else               → loop from waveformLength for repeatLength bytes
  */
 
+import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, InstrumentConfig } from '@/types';
 import { createSamplerInstrument } from './AmigaUtils';
@@ -535,7 +536,7 @@ function parseSynthesis(bytes: Uint8Array, filename: string): TrackerSong | null
     for (let p = 0; p < NOP; p++) songPositions.push(p);
   }
 
-  const baseName = filename.replace(/\.[^/.]+$/, '');
+  const baseName = songNameFromFilename(filename);
 
   const uadePatternLayout: UADEPatternLayout = {
     formatId: 'synthesis',
