@@ -69,7 +69,7 @@ describe('classic UADE: an isolated channel leaves the main mix', () => {
     expect(one.cap[c], 'the slot still gets the isolated channel').toEqual(full.cap[c]);
   }, 60_000);
 
-  it('the opaque Play branch registers UADEEngine as the playing isolation engine, and the native stop releases it', () => {
+  it('the opaque Play branch registers UADEEngine as the playing isolation engine, and the native stop goes through unregisterPlayingEngine', () => {
     const play = readFileSync(join(ROOT, 'src/hooks/audio/usePatternPlayback.ts'), 'utf8');
     const at = play.indexOf("format === 'UADE' && playsAsOpaqueUADE(");
     expect(at).toBeGreaterThan(-1);

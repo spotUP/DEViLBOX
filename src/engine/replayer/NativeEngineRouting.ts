@@ -179,8 +179,12 @@ export async function reportPlaybackIsolation(
  * reaches it, and every dub toggle went silent.
  */
 export function registerPlayingEngine(instance: unknown): void {
-  _loadedSongEngine = null; // a native engine plays this song: no module engine owns it
-  setPlayingIsolationEngine(asIsolationCapable(instance));
+  // The native engine belongs to the loaded song, as the module engine does: Stop
+  // (or the silence auto-stop) dropping it disabled the panel's channel buttons
+  // with "mixes all channels together" until the next play (2026-12-10).
+  const engine = asIsolationCapable(instance);
+  _loadedSongEngine = engine;
+  setPlayingIsolationEngine(engine);
 }
 
 /**
@@ -208,6 +212,7 @@ export function releaseLoadedSongEngine(): void {
 
 /** The song stopped on this engine: it stops being the isolation engine, unless another took over already. */
 export function unregisterPlayingEngine(instance: unknown): void {
+  if (instance === _loadedSongEngine) return; // the loaded song keeps it across stop; a new tune releases it
   if (getPlayingIsolationEngine() === instance) setPlayingIsolationEngine(null);
 }
 
