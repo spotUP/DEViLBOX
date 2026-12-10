@@ -334,3 +334,67 @@ export async function paulaEventStream(bytes: Uint8Array, name: string, seconds 
 export function eventsOfVoice(events: readonly string[], voice: number): string[] {
   return events.flatMap((e) => { const [chunk, v, reg, value] = e.split(':'); return v === String(voice) ? [`${chunk}:${reg}:${value}`] : []; });
 }
+
+interface TimedGridSong {
+  songPositions: number[]; initialSpeed: number; initialBPM: number;
+  patterns: Array<{ channels: Array<{ rows: Array<{ note: number; effTyp?: number; eff?: number }> }> }>;
+}
+
+/**
+ * The grid as time: note-on ms per voice (first 4 channels) up to `maxMs`, and the whole song's length in ms.
+ * Row length = speed x 2500 / BPM ms; F01..F1F sets speed, F20+ sets BPM, from any channel.
+ */
+export function gridNoteOnsMs(song: TimedGridSong, maxMs: number): { ons: number[][]; totalMs: number } {
+  const ons: number[][] = [[], [], [], []];
+  let speed = song.initialSpeed || 6, bpm = song.initialBPM || 125, ms = 0;
+  for (const p of song.songPositions) {
+    const pat = song.patterns[p];
+    const len = pat?.channels[0]?.rows.length ?? 0;
+    for (let r = 0; r < len; r++) {
+      for (const ch of pat.channels) {
+        const c = ch.rows[r];
+        if (c?.effTyp === 0x0f && c.eff) { if (c.eff < 0x20) speed = c.eff; else bpm = c.eff; }
+      }
+      if (ms <= maxMs) pat.channels.slice(0, 4).forEach((ch, v) => { const c = ch.rows[r]; if (c && c.note > 0 && c.note < 97) ons[v].push(ms); });
+      ms += (speed * 2500) / bpm;
+    }
+  }
+  return { ons, totalMs: ms };
+}
+
+/**
+ * UADE's note-ons per voice (rule `armed`, a repeat of the same period within 60 ms dropped) for the first `seconds`,
+ * and the ms at which UADE ended the song (capped at `capSeconds`).
+ */
+export async function uadeNoteOnsMs(bytes: Uint8Array, name: string, seconds: number, capSeconds = 400): Promise<{ ons: number[][]; endMs: number }> {
+  const mod = await openUade();
+  const s = new PaulaSession(mod, bytes, name, { logBeforeLoad: false });
+  const rule = new PaulaNoteOns('armed');
+  const ons: number[][] = [[], [], [], []];
+  const lastP = [0, 0, 0, 0];
+  let endMs = 0;
+  for (let c = 1; c <= capSeconds * 100; c++) {
+    const w = s.step();
+    if (!w) break;
+    endMs = c * 10;
+    if (c > seconds * 100) continue;
+    for (const x of w) {
+      const p = rule.push(x);
+      const list = ons[x.voice];
+      if (p !== null && (p !== lastP[x.voice] || !list.length || endMs - list[list.length - 1] > 60)) { list.push(endMs); lastP[x.voice] = p; }
+    }
+  }
+  s.close();
+  return { ons, endMs };
+}
+
+/** Grid note-ons that land on a UADE note-on of the same voice within `tol` ms, after the best offset (+-3 s). */
+export function matchOnsets(grid: number[][], uade: number[][], tol = 30): { matched: number; total: number; offset: number } {
+  let best = { matched: -1, offset: 0 };
+  for (let b = -3000; b <= 3000; b += 10) {
+    let m = 0;
+    for (let v = 0; v < 4; v++) for (const t of grid[v]) if (uade[v].some((o) => Math.abs(o - t - b) <= tol)) m++;
+    if (m > best.matched) best = { matched: m, offset: b };
+  }
+  return { ...best, total: grid.reduce((a, c) => a + c.length, 0) };
+}

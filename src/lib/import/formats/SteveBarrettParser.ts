@@ -75,15 +75,17 @@ export interface SteveBarrettBuild {
   wave: number;
   songs: number;
   patterns: number;
+  /** First 8SVX FORM of the instrument chain (sbr_module.c s_builds .form). */
+  form: number;
 }
 
 const BUILDS: SteveBarrettBuild[] = [
-  { name: 'Advanced Ski Simulator', codeHash: 0x6b3f9f4a4a7dd209n, codeStart: 0x70, codeEnd: 0x8fc, entry: [0x7a, 0x70, 0xc8, 0x67a], extended: true, wave: 0xb12, songs: 0xc74, patterns: 0xc94 },
-  { name: 'Artificial Dreams', codeHash: 0xfd5f3915379291adn, codeStart: 0x6c, codeEnd: 0x8e2, entry: [0x76, 0x6c, 0xae, 0x65e], extended: true, wave: 0xafc, songs: 0xc04, patterns: 0xc14 },
-  { name: 'Dragonscape', codeHash: 0x35907401a287dfc8n, codeStart: 0x66, codeEnd: 0x7fa, entry: [0x70, 0x66, 0xbe, 0x614], extended: true, wave: 0xa08, songs: 0xb10, patterns: 0xb18 },
-  { name: 'Kelly X', codeHash: 0xa6fb51ca0f545ef9n, codeStart: 0x66, codeEnd: 0x696, entry: [0x70, 0x66, 0xbe, 0x4fe], extended: false, wave: 0x858, songs: 0x908, patterns: 0x910 },
-  { name: 'Chronicles of Omega', codeHash: 0xa60735b7b4e8779dn, codeStart: 0x46, codeEnd: 0x676, entry: [0x50, 0x46, 0x9e, 0x4de], extended: false, wave: 0x83e, songs: 0x916, patterns: 0x92e },
-  { name: 'Street Fighter', codeHash: 0x21c154dec85122d6n, codeStart: 0x38, codeEnd: 0x8a6, entry: [0x42, 0x38, 0x7e, 0x622], extended: true, wave: 0xab8, songs: 0xb98, patterns: 0xbc0 },
+  { name: 'Advanced Ski Simulator', codeHash: 0x6b3f9f4a4a7dd209n, codeStart: 0x70, codeEnd: 0x8fc, entry: [0x7a, 0x70, 0xc8, 0x67a], extended: true, wave: 0xb12, songs: 0xc74, patterns: 0xc94, form: 0x1512 },
+  { name: 'Artificial Dreams', codeHash: 0xfd5f3915379291adn, codeStart: 0x6c, codeEnd: 0x8e2, entry: [0x76, 0x6c, 0xae, 0x65e], extended: true, wave: 0xafc, songs: 0xc04, patterns: 0xc14, form: 0xff4 },
+  { name: 'Dragonscape', codeHash: 0x35907401a287dfc8n, codeStart: 0x66, codeEnd: 0x7fa, entry: [0x70, 0x66, 0xbe, 0x614], extended: true, wave: 0xa08, songs: 0xb10, patterns: 0xb18, form: 0xe90 },
+  { name: 'Kelly X', codeHash: 0xa6fb51ca0f545ef9n, codeStart: 0x66, codeEnd: 0x696, entry: [0x70, 0x66, 0xbe, 0x4fe], extended: false, wave: 0x858, songs: 0x908, patterns: 0x910, form: 0xe0c },
+  { name: 'Chronicles of Omega', codeHash: 0xa60735b7b4e8779dn, codeStart: 0x46, codeEnd: 0x676, entry: [0x50, 0x46, 0x9e, 0x4de], extended: false, wave: 0x83e, songs: 0x916, patterns: 0x92e, form: 0xfda },
+  { name: 'Street Fighter', codeHash: 0x21c154dec85122d6n, codeStart: 0x38, codeEnd: 0x8a6, entry: [0x42, 0x38, 0x7e, 0x622], extended: true, wave: 0xab8, songs: 0xb98, patterns: 0xbc0, form: 0xfaa },
 ];
 
 const MASK64 = (1n << 64n) - 1n;
@@ -120,19 +122,20 @@ const listStart = (b: Uint8Array, m: SteveBarrettBuild, song: number, voice: num
   s16(b, m.songs + song * SONG_BYTES + 2 * voice) - A4_BIAS;
 const patternStart = (b: Uint8Array, m: SteveBarrettBuild, n: number): number => u16BE(b, m.patterns + 2 * n) - A4_BIAS;
 
-interface SbEvent { end: boolean; stop: boolean; len: number; wave: number; duration: number; note: number }
+interface SbEvent { end: boolean; stop: boolean; len: number; wave: number; duration: number; note: number; tempo: number }
 
 /** sbr_decode_event: the event at `p`, or null when it runs out of the module. */
 function decodeEvent(b: Uint8Array, m: SteveBarrettBuild, p: number): SbEvent | null {
   let pos = p;
   const next = (): number => (pos < b.length ? b[pos++] : -1);
-  const ev = (end: boolean, stop: boolean, note = 0): SbEvent => ({ end, stop, len: pos - p, wave, duration, note });
+  const ev = (end: boolean, stop: boolean, note = 0): SbEvent => ({ end, stop, len: pos - p, wave, duration, note, tempo });
   let wave = -1;
   let duration = -1;
+  let tempo = -1;
   let x = next();
   if (x < 0) return null;
   if (x === 0xff || x === 0xfe) return ev(true, x === 0xfe);
-  if (x > 0xef && (x = next()) < 0) return null;
+  if (x > 0xef) { tempo = x & 0xf; if ((x = next()) < 0) return null; }
   if (x > 0xdf) {
     wave = x & 0xf;
     if ((x = next()) < 0) return null;
@@ -200,8 +203,9 @@ interface SbNote { row: number; offset: number; byte: number; transpose: number;
  */
 function walkVoice(
   b: Uint8Array, m: SteveBarrettBuild, list: number, seen: (pattern: number) => void,
-): { notes: SbNote[]; stopRow: number } | null {
+): { notes: SbNote[]; stopRow: number; tempos: Array<[number, number]> } | null {
   const notes: SbNote[] = [];
+  const tempos: Array<[number, number]> = []; // [row, tempo]: the driver's global p->tempo, set when the event is read
   let transpose = 0;
   let duration = 0;
   let wave = 0;
@@ -209,7 +213,7 @@ function walkVoice(
   for (let i = 0; i < 256; i++) {
     const entry = b[list + i];
     if (entry === undefined) return null;
-    if (entry === 0xff) return { notes, stopRow: -1 };
+    if (entry === 0xff) return { notes, stopRow: -1, tempos };
     if (entry & 0x80) { transpose = (entry + 0x40) & 0xff; continue; }
     const start = patternStart(b, m, entry);
     if (start < m.wave || start >= b.length) return null;
@@ -219,7 +223,8 @@ function walkVoice(
       const e = decodeEvent(b, m, p);
       if (!e) return null;
       if (e.wave >= 0) wave = e.wave;
-      if (e.stop) return { notes, stopRow: row };
+      if (e.tempo >= 0) tempos.push([row, e.tempo]);
+      if (e.stop) return { notes, stopRow: row, tempos };
       if (e.end) break;
       if (e.duration >= 0) duration = e.duration;
       notes.push({ row, offset: p + e.len - 1, byte: e.note, transpose, instrument: wave + 1 });
@@ -228,6 +233,21 @@ function walkVoice(
     }
   }
   return null;
+}
+
+/**
+ * The driver's tick rate: sbr_module.c find_instruments walks the 8SVX FORM chain from the build's `form` (BODY looked
+ * for on every fourth byte); a chain $F3A4 long with 4 bytes runs the CIA at 7093 (100 Hz), any other at 14187 (50 Hz).
+ */
+export function steveBarrettTickHz(b: Uint8Array, m: SteveBarrettBuild): 50 | 100 {
+  let form = m.form;
+  while (form + 4 <= b.length && u32BE(b, form) === 0x464f524d) {
+    let chunk = form + 4;
+    while (chunk + 8 <= b.length && u32BE(b, chunk) !== 0x424f4459) chunk += 4;
+    if (chunk + 8 > b.length) break;
+    form = chunk + 8 + u32BE(b, chunk + 4);
+  }
+  return form - m.form + 4 === 0xf3a4 ? 100 : 50;
 }
 
 /** Grid note of a note byte under its transpose: the driver's note number + 1 (the extended builds' bend is not shown). */
@@ -245,6 +265,7 @@ export function parseSteveBarrettFile(buffer: ArrayBuffer, filename: string): Tr
   const blocks = new Map<number, number[]>();
   let ok = m !== null;
   const display: SbNote[][] = [];
+  const displayTempos: Array<Array<[number, number]>> = [];
   let stopRow = -1;
   if (m) {
     const songs = (m.patterns - m.songs) / SONG_BYTES;
@@ -264,6 +285,7 @@ export function parseSteveBarrettFile(buffer: ArrayBuffer, filename: string): Tr
         if (!pass) ok = false;
         else if (s === 0) {
           display.push(pass.notes);
+          displayTempos.push(pass.tempos);
           if (pass.stopRow >= 0) stopRow = stopRow < 0 ? pass.stopRow : Math.min(stopRow, pass.stopRow);
         }
       }
@@ -293,6 +315,22 @@ export function parseSteveBarrettFile(buffer: ArrayBuffer, filename: string): Tr
       })),
     })),
   }));
+
+  // Row step = tempo + 1 ticks (stevebarrett.c run_tick reloads tick_count from the global tempo, 1 at start).
+  // Voices run 3..0 each tick, so on a shared row voice 0's tempo is the one left standing.
+  const tempoAt = new Map<number, number>();
+  for (let v = displayTempos.length - 1; v >= 0; v--) for (const [row, t] of displayTempos[v]) tempoAt.set(row, t);
+  let initialSpeed = 2;
+  let speed = 2;
+  for (const [row, t] of [...tempoAt.entries()].sort((a, c) => a[0] - c[0])) {
+    if (stopRow >= 0 && row >= stopRow) break;
+    if (row > lastRow || t + 1 === speed) continue;
+    speed = t + 1;
+    if (row === 0) { initialSpeed = speed; continue; }
+    const cell = patterns[Math.floor(row / ROWS_PER_PATTERN)].channels[0].rows[row % ROWS_PER_PATTERN];
+    cell.effTyp = 0x0f;
+    cell.eff = speed;
+  }
 
   const noteBytes: NonNullable<UADEVariablePatternLayout['noteBytes']> = [];
   const usedInstruments = new Set<number>();
@@ -339,8 +377,8 @@ export function parseSteveBarrettFile(buffer: ArrayBuffer, filename: string): Tr
     songLength: songPositions.length,
     restartPosition: 0,
     numChannels: NUM_CHANNELS,
-    initialSpeed: 6,
-    initialBPM: 125,
+    initialSpeed,
+    initialBPM: m && steveBarrettTickHz(buf, m) === 100 ? 250 : 125,
     linearPeriods: false,
     uadePlayerTickGrid: true,
     ...(layout ? { uadeVariableLayout: layout } : {}),
