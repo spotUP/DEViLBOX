@@ -7,7 +7,7 @@
 import { describe, it, expect } from 'vitest';
 import type { AutomationCurve } from '@/types/automation';
 import type { Pattern } from '@/types/tracker';
-import { bakeLanesForExport } from '../AutomationBaker';
+import { bakeLanesForExport, laneDropWarnings, MASTER_FX_LANE_WARNING } from '../AutomationBaker';
 
 function makeCell() {
   return { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
@@ -59,5 +59,21 @@ describe('bakeLanesForExport', () => {
     const cell = patterns[0].channels[0].rows[0];
     expect(cell.effTyp === 8 || cell.effTyp2 === 8).toBe(true);
     expect(warnings.some((w) => w.startsWith('Automation not saved'))).toBe(false);
+  });
+});
+
+describe('master effect lanes (plan D10)', () => {
+  const masterLane = { ...lane('masterFx.fx1.frequency', 0.5), channelIndex: -1 } as AutomationCurve;
+
+  it('warns that master effect sweeps stay in the project, on every export door', () => {
+    const p = [makePattern('p0', 16)];
+    expect(bakeLanesForExport(p, [masterLane], 'MOD', 'MOD').warnings).toEqual([MASTER_FX_LANE_WARNING]);
+    expect(bakeLanesForExport(p, [masterLane, lane('volume', 0.5)], 'MOD', 'MOD').warnings).toContain(MASTER_FX_LANE_WARNING);
+    expect(laneDropWarnings([masterLane], 'Furnace .fur')).toEqual([MASTER_FX_LANE_WARNING]);
+  });
+
+  it('says nothing for other Global lane parameters', () => {
+    const dub = { ...lane('dub.echoWet', 0.5), channelIndex: -1 } as AutomationCurve;
+    expect(laneDropWarnings([dub], 'Furnace .fur')).toEqual([]);
   });
 });

@@ -28,6 +28,7 @@ import type { AutomationCurve } from '@/types/automation';
 import type { Pattern, TrackerCell } from '@/types/tracker';
 import { FORMAT_LIMITS, type FormatConstraints } from '@/lib/formatCompatibility';
 import { songCapabilities } from '@/lib/formats/songCapabilities';
+import { parseMasterFxParam } from '@/engine/automation/MasterFxAutomationParams';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -997,9 +998,9 @@ export function bakeLanesForExport(
   formatLabel: string = formatKey,
 ): LaneBakeResult {
   const lanes = exportableLanes(curves);
-  if (lanes.length === 0) return { patterns, warnings: [] };
+  if (lanes.length === 0) return { patterns, warnings: masterFxLaneWarnings(curves) };
   const limits = FORMAT_LIMITS[formatKey];
-  if (!limits) return { patterns, warnings: laneDropWarnings(lanes, formatLabel) };
+  if (!limits) return { patterns, warnings: laneDropWarnings(curves, formatLabel) };
   const { effectFits } = songCapabilities({ songFormat: formatKey }, FORMAT_LIMITS);
   const r = bakeAutomationForExport(patterns, [...lanes], limits, effectFits);
   const dropped = getUnbakeableParameters([...lanes], limits);
@@ -1007,7 +1008,7 @@ export function bakeLanesForExport(
   if (r.bakedCount > 0) warnings.push(`${r.bakedCount} automation lane(s) written as ${formatLabel} effect commands.`);
   if (r.overflowRows > 0) warnings.push(`${r.overflowRows} row(s) had no free ${formatLabel} effect slot - automation lost on those rows.`);
   if (dropped.length > 0) warnings.push(droppedLanesWarning(dropped, formatLabel));
-  return { patterns: r.patterns, warnings };
+  return { patterns: r.patterns, warnings: [...warnings, ...masterFxLaneWarnings(curves)] };
 }
 
 /** Global (bus-wide, channelIndex -1) lanes live only in .dbx; no pattern format has a column for them. */
@@ -1021,7 +1022,16 @@ function exportableLanes(curves: readonly AutomationCurve[]): AutomationCurve[] 
  */
 export function laneDropWarnings(curves: readonly AutomationCurve[], formatLabel: string): string[] {
   const lanes = exportableLanes(curves);
-  return lanes.length ? [droppedLanesWarning(lanes.map((c) => c.parameter), formatLabel)] : [];
+  return [...(lanes.length ? [droppedLanesWarning(lanes.map((c) => c.parameter), formatLabel)] : []), ...masterFxLaneWarnings(curves)];
+}
+
+export const MASTER_FX_LANE_WARNING =
+  'Master effect sweeps are not part of this format. They stay in the DEViLBOX project and in audio renders.';
+
+/** Plan D10: master effects do not exist in original formats; say so once when the song has master effect lanes. */
+function masterFxLaneWarnings(curves: readonly AutomationCurve[]): string[] {
+  return curves.some((c) => c.enabled && c.points.length > 0 && c.channelIndex === -1 && parseMasterFxParam(c.parameter))
+    ? [MASTER_FX_LANE_WARNING] : [];
 }
 
 function droppedLanesWarning(params: readonly string[], formatLabel: string): string {
