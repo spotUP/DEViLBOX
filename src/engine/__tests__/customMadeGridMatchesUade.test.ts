@@ -1,7 +1,7 @@
 /**
  * CustomMade grid notes are the notes UADE plays (ledger CUSTOMMADE-BOGUS-NOTES, owner FAIL 2026-12-10: cm.viking_child
  * showed "bogus notes"). Same oracle as steveBarrettGridMatchesUade: every grid note-on is matched to a Paula note-on
- * on its voice at its time and must be the pitch UADE plays there.
+ * on its voice at its time and must be the pitch UADE plays there (typed note + playTranspose, soundedGridNote).
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { gridNoteOnsMs, matchOnsets, openUade, PaulaSession, PaulaNoteOns } from './gridOracle';
 import { periodToGridNote } from '@/lib/amiga/periodNotes';
 import { isPitchedNote } from '@/lib/tracker/noteValue';
+import { soundedGridNote } from '@/engine/uade/soundedGridNote';
 
 const SONGS = (process.env.CM_SONGS ?? 'cm.viking_child').split(',');
 
@@ -23,7 +24,7 @@ describe('CustomMade grid against UADE (independent oracle)', () => {
       const notes: number[][] = [[], [], [], []];
       for (const p of song.songPositions) {
         const pat = song.patterns[p];
-        for (let r = 0; r < pat.length; r++) pat.channels.slice(0, 4).forEach((ch, v) => { const n = ch.rows[r].note; if (isPitchedNote(n)) notes[v].push(n); });
+        for (let r = 0; r < pat.length; r++) pat.channels.slice(0, 4).forEach((ch, v) => { const n = ch.rows[r].note; if (isPitchedNote(n)) notes[v].push(soundedGridNote(song.uadePatternLayout, n, p, r, v)); });
       }
       const mod = await openUade();
       const s = new PaulaSession(mod, bytes, file, { logBeforeLoad: false });

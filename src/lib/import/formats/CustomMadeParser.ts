@@ -26,7 +26,9 @@
  * This CustomMade parser provides the UADE DTP_Check2 detection covering all three
  * prefixes (cm.*, rk.*, rkb.*) as a lightweight metadata-only stub.
  *
- * UADE handles actual audio playback. This parser extracts metadata only.
+ * UADE handles actual audio playback. The grid is the module's own track bytes walked from the voice lists
+ * (decodeCustomMadeGrid): cell = typed note byte + 1, voice-list transpose in layout.playTranspose
+ * (docs/FORMAT_TYPED_NOTE_GRID.md; compiled driver, no native editor, so the stored byte is the typed note).
  *
  * Reference:
  *   third-party/uade-3.05/amigasrc/players/wanted_team/CustomMade/CustomMade_v1.asm
@@ -37,7 +39,6 @@ import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { createSamplerInstrument } from './AmigaUtils';
-import { periodToGridNote } from '@/lib/amiga/periodNotes';
 import type { TrackerCell } from '@/types';
 
 // ── Constants ───────────────────────────────────────────────────────────────
@@ -322,7 +323,8 @@ export async function parseCustomMadeFile(
       color: null,
       rows: Array.from({ length: 64 }, (_, r) => {
         const ev = eventAt(p, r, ch);
-        return ev && grid ? { ...emptyCell(), note: grid.gridNote(ev.index), instrument: ev.instrument } : emptyCell();
+        // Typed note byte (docs/FORMAT_TYPED_NOTE_GRID.md); a $81 portamento keeps its speed byte as tone portamento.
+        return ev ? { ...emptyCell(), note: ev.byte + CM_NOTE_BASE, instrument: ev.instrument, ...(ev.porta !== undefined ? { effTyp: 3, eff: ev.porta } : {}) } : emptyCell();
       }),
     })),
     importMetadata: {
@@ -363,6 +365,11 @@ export async function parseCustomMadeFile(
       moduleSize: buffer.byteLength,
       // A cell is its note byte in the track; track repeats and reused tracks share it.
       getCellFileOffset: (pattern: number, row: number, channel: number) => eventAt(pattern, row, channel)?.noteOffset ?? -1,
+      // The voice-list transpose the player adds (cell = typed byte, which sounds as heard with transpose CM_TRANSPOSE_ZERO).
+      playTranspose: (pattern: number, row: number, channel: number) => {
+        const ev = eventAt(pattern, row, channel);
+        return ev ? ev.transpose - CM_TRANSPOSE_ZERO : 0;
+      },
       propagateSharedCells: true,
       encodeOverStored: true,
       encodeCell: (_cell: TrackerCell, stored?: Uint8Array) => stored ?? new Uint8Array(1),
@@ -372,9 +379,8 @@ export async function parseCustomMadeFile(
         const ev = eventAt(pattern, row, channel);
         if (!grid || !(cell.note > 0)) return { patches: [], noteUnchanged: true };
         if (!ev) return { patches: [], noteUnchanged: false }; // a row inside a held note: layoutPatch hands it to insertNote
-        const index = grid.indexOfGridNote(cell.note);
-        const value = index - ev.transpose;
-        if (index < 0 || value < 0 || value > 0x7F) return { patches: [], noteUnchanged: true };
+        const value = cell.note - CM_NOTE_BASE;
+        if (value < 0 || value > 0x7F) return { patches: [], noteUnchanged: true };
         return { patches: [[ev.noteOffset, value]], noteUnchanged: true };
       },
     } as UADEPatternLayout,
@@ -383,7 +389,11 @@ export async function parseCustomMadeFile(
 
 // ── Grid decoder (CustomMade_v1.asm InitPlayer scan + per-voice track walk) ─
 
-interface CustomMadeEvent { noteOffset: number; index: number; transpose: number; instrument: number; durOffset: number; trackStart: number }
+/** Cell note = track note byte + 1: replayer period-table index 24 is 1712 = C-0, and voice lists mostly play at transpose $18. */
+const CM_NOTE_BASE = 1;
+const CM_TRANSPOSE_ZERO = 0x18;
+
+interface CustomMadeEvent { noteOffset: number; byte: number; porta?: number; transpose: number; instrument: number; durOffset: number; trackStart: number }
 export interface CustomMadeGrid {
   channels: Array<{ rows: number; events: Map<number, CustomMadeEvent> }>;
   bpm: number;
@@ -391,8 +401,6 @@ export interface CustomMadeGrid {
   base: number;
   /** Every voice-list entry: where its track pointer sits in the file and the track it plays. */
   entries: Array<{ at: number; track: number }>;
-  gridNote: (index: number) => number;
-  indexOfGridNote: (note: number) => number;
 }
 
 const MAX_GRID_ROWS = 64 * 256;
@@ -445,13 +453,6 @@ export function decodeCustomMadeGrid(buf: Uint8Array): CustomMadeGrid | null {
   if (songsTab < 0 || songsTab + 16 > len) return null;
   const base = origin;
 
-  const periods: number[] = [];
-  for (let o = periodTab; o + 2 <= len && periods.length < 128; o += 2) {
-    const p = u16BE(buf, o);
-    if (p === 0 || (periods.length > 0 && p >= periods[periods.length - 1])) break;
-    periods.push(p);
-  }
-  const notes = periods.map((p) => periodToGridNote(p));
   const fileOff = (ptr: number) => ptr - base;
 
   const entries: CustomMadeGrid['entries'] = [];
@@ -478,7 +479,7 @@ export function decodeCustomMadeGrid(buf: Uint8Array): CustomMadeGrid | null {
           let b = buf[p];
           if (b === 0x80) { p += 2; b = buf[p]; }
           if (b === 0x81) {
-            events.set(tick / 4, { noteOffset: p + 1, index: buf[p + 1] + transpose, transpose, instrument, durOffset: p + 3, trackStart: track });
+            events.set(tick / 4, { noteOffset: p + 1, byte: buf[p + 1], porta: buf[p + 2], transpose, instrument, durOffset: p + 3, trackStart: track });
             tick += ((buf[p + 3] * 4 - 1) & 0xFF) + 1;
             p += 4;
             continue;
@@ -490,7 +491,7 @@ export function decodeCustomMadeGrid(buf: Uint8Array): CustomMadeGrid | null {
           if (b & 0x80) break; // track end
           const dur = buf[p + 1];
           if (dur !== 0) {
-            events.set(tick / 4, { noteOffset: p, index: b + transpose, transpose, instrument, durOffset: p + 1, trackStart: track });
+            events.set(tick / 4, { noteOffset: p, byte: b, transpose, instrument, durOffset: p + 1, trackStart: track });
             tick += ((dur * 4 - 1) & 0xFF) + 1;
           }
           p += 2;
@@ -506,8 +507,6 @@ export function decodeCustomMadeGrid(buf: Uint8Array): CustomMadeGrid | null {
     bpm: timer > 0 ? Math.round(1773447 / timer) : 125,
     base,
     entries,
-    gridNote: (index) => (index >= 0 && index < notes.length ? notes[index] : 0),
-    indexOfGridNote: (note) => notes.indexOf(note),
   };
 }
 
@@ -539,11 +538,10 @@ export function insertCustomMadeNote(bytes: Uint8Array, channel: number, row: nu
   let r0 = row;
   while (r0 >= 0 && !ch.events.has(r0)) r0--;
   const ev = ch.events.get(r0);
-  const index = grid.indexOfGridNote(note);
   if (!ev || r0 === row) return null;
   const dur = bytes[ev.durOffset];
-  const value = index - ev.transpose;
-  if (index < 0 || value < 0 || value > 0x7F || dur > 63 || r0 + dur <= row) return null;
+  const value = note - CM_NOTE_BASE;
+  if (value < 0 || value > 0x7F || dur > 63 || r0 + dur <= row) return null;
   const evEnd = ev.durOffset + 1;
   const trackEnd = customMadeTrackEnd(bytes, ev.trackStart);
   const copy = new Uint8Array(trackEnd - ev.trackStart + 2);

@@ -35,6 +35,7 @@ Formats found with this bug on 2026-12-01 (all fixed to the typed note):
 | EMS v6 (`EMSv6Parser.ts`, fixed 2026-12-07) | track-list transpose 0xFDnn, instrument shift 0xFCnn (`playInstrumentTranspose`) | typed note, typed instrument |
 | The Musical Enlightenment (`TMEParser.ts`, fixed 2026-12-07) | position note transpose, track instrument transpose (`playInstrumentTranspose`); neither on a step flagged absolute | typed note, typed instrument |
 | Tronic (`TronicParser.ts`, fixed 2026-12-07) | sequence step transpose (period-table index steps) | typed note |
+| CustomMade (`CustomMadeParser.ts`, fixed 2026-12-10) | voice-list entry transpose (+6; $18 = shown as heard) | track note byte + 1 (compiled driver, no editor) |
 
 Known gaps (2026-12-02): PreTracker shares one grid pattern between positions with equal tracks and transposes; a track
 played under different transposes still shows in several patterns (save writes the track bytes, last edit wins).
