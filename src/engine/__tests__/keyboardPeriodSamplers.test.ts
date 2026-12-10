@@ -25,13 +25,13 @@ import { songFile } from '@/test/songPath';
 // Edit-path test: guards the engine that takes the edit, whatever the playback verdicts make the default.
 pinEditPathEngine('robhubbard', 'soundmaster', 'hippel', 'sidmon2', 'instereo1', 'soundmon');
 
-// One song per Sampler-based format family and stored sample rate.
+// One song per Sampler-based format family and stored sample rate. AMF, FAR, PLM and STM left the list
+// 2026-12-09 (ce79b5fc41 and siblings): they now load as XM with FT2-named Samplers, no period playback.
 const SONGS = [
   '45.okta', 'a sleep so deep.mod', 'action_section.aon', 'african dreams.unic', 'analogue_vibes.jam',
-  'anthrox.fc', 'anthrox_intro.dm2', 'astra_2.rk', 'avoid.amf', 'bounty hunter - outro (remixed).mmd3',
+  'anthrox.fc', 'anthrox_intro.dm2', 'astra_2.rk', 'bounty hunter - outro (remixed).mmd3',
   'doxtro3.dss', 'dynablaster.ast', 'fantasi8.is', 'funky nightmare.mmd1', 'gettysburg.avp',
-  'goldrunner.psf', 'harmonic disorder.ml', 'm31.far', 'north_sea_inferno.sc', 'parity_error.plm',
-  'slideshow i.stm', 'the_day_after.digi', 'universal monsters - dracula.mmd0',
+  'goldrunner.psf', 'harmonic disorder.ml', 'north_sea_inferno.sc', 'the_day_after.digi', 'universal monsters - dracula.mmd0',
 ];
 
 describe('keyboardPeriod', () => {

@@ -101,7 +101,8 @@ describe('a GoatTracker .sng lands in GoatTracker from every entry', { timeout: 
     useFormatStore.getState().setSongDBInfo({ authors: ['x'], publishers: [], album: '', year: '', format: 'SID', duration_ms: 1 });
     await openUserSong(fileOf(GT), 'drop', undefined, () => {});
     expect(landed()).toEqual(['goattracker', 1]);
-    expect(useFormatStore.getState().sidMetadata).toBeNull();
+    // abe05f67c3: a C64 song carries its own header (the .sng's), never the SID's.
+    expect(useFormatStore.getState().sidMetadata).toMatchObject({ format: 'GoatTracker', version: 0, chipModel: 'Unknown', author: 'Shogoon/Esm/MSL' });
     expect(useFormatStore.getState().songDBInfo).toBeNull();
   });
 

@@ -28,7 +28,8 @@ describe('buzzmachine effect registry', () => {
       expect(Object.keys(defaults).sort()).toEqual([...paramKeys].sort());
 
       // Presets only reference declared params and stay within [min,max].
-      expect(d.presets?.length).toBe(3);
+      // 3 own presets; the shared extraEffectPresets bank may add more (count rule: effectPresetCoverage.test.ts).
+      expect(d.presets?.length ?? 0).toBeGreaterThanOrEqual(3);
       for (const preset of d.presets ?? []) {
         for (const [k, v] of Object.entries(preset.params)) {
           const pd = d.parameters?.find((p) => p.key === k);
