@@ -248,17 +248,6 @@ export const DeckVinylView: React.FC<DeckVinylViewProps> = ({ deckId, size = DEF
     ctx.fillText(bpmText, 0, labelRadius * 0.22);
     ctx.restore();
 
-    // "SCR" indicator while scratching
-    if (isScratchActiveRef.current) {
-      ctx.font = `bold ${Math.round(labelRadius * 0.35)}px monospace`;
-      ctx.fillStyle = accentColor;
-      ctx.globalAlpha = 0.5;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('SCR', cx, cy + labelRadius + 14);
-      ctx.globalAlpha = 1;
-    }
-
     // Pattern name overlay
     if (patternName) {
       ctx.font = `bold 10px monospace`;

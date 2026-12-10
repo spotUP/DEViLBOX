@@ -28,7 +28,7 @@ let colors: DeckColors = {
   deckAccent: '#60a5fa', deckLabel: '#1e2a3f',
 };
 let isPlaying = false, effectiveBPM = 120;
-let scratchVelocity = 1, isScratchActive = false;
+let scratchVelocity = 1;
 let angle = 0, posSec = 0, dirty = true;
 /** Deck C's strokes drive the platter (D1): the angle they set, or null for the deck's own clock. */
 let drivenAngle: number | null = null;
@@ -83,7 +83,6 @@ self.onmessage = (e: MessageEvent<TurntableMsg>) => {
       dirty = true;
       break;
     case 'scratchActive':
-      isScratchActive = msg.active;
       if (msg.active && !scratchIntegrating) {
         scratchIntegrating = true;
         // Sync angle to current position before integrating
@@ -199,14 +198,6 @@ function renderFrame(dt: number): void {
   ctx.arc(cx, cy, labelRadius, 0, Math.PI * 2);
   ctx.fillStyle = labelBg; ctx.fill();
   ctx.strokeStyle = colors.border; ctx.lineWidth = 0.5; ctx.stroke();
-
-  // "SCR" while scratching
-  if (isScratchActive) {
-    ctx.font = `bold ${Math.round(labelRadius * 0.45)}px monospace`;
-    ctx.fillStyle = markerColor;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('SCR', cx, cy);
-  }
 
   // Spindle dot
   ctx.beginPath();
