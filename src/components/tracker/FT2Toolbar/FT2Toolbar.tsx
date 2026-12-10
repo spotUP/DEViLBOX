@@ -645,6 +645,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
           { id: 'author-link', label: 'Copy Author Link', title: 'Copy a private link that opens your inbox of changes sent back on another device', onClick: () => void copyAuthorLink() },
         ]}
         zIndex={200}
+        dataUi="button"
         className="inline-flex items-center justify-center gap-1 font-medium transition-colors focus:outline-none btn-ghost btn-sm px-1.5"
       >
         Share <ChevronDown size={12} />
