@@ -269,32 +269,18 @@ export function parseSoundControlFile(bytes: Uint8Array, filename: string): Trac
         break;
       }
 
+      // Every event is 4 bytes (nuade soundcontrol.c sc3x/sc40_process_track: track_position += 4) and lasts dat2 track steps.
+      if (off + 2 > bytes.length) break;
+      const yy = u8(bytes, off++);
+      const zz = u8(bytes, off++);
       if (dat1 === 0x00) {
-        // Wait: xx ticks
         rows.push({ wait: dat2, note: 0, sampleOrInstr: 0, volume: 0, isNote: false, isEnd: false, isWait: true, fileOffset: eventOff });
       } else {
-        // Note row: nn xx yy zz (4 bytes, dat1=nn already read)
-        if (off + 2 > bytes.length) break;
-        const yy = u8(bytes, off++);
-        const zz = u8(bytes, off++);
-
         // zz=0x80 means "store note+sample in list" (4.0+), else volume
         const volume = (zz === 0x80) ? 64 : Math.min(64, zz & 0x7f);
-        // Event bytes: nn dd ss zz. dd (dat2) is the note DURATION (timer, multiples of 4 on the corpus); ss (yy) is the SAMPLE number
-        // (player disassembly 0x10d2-0x10ea indexes the sample table with it). Row placement comes from the wait events, not from dd.
-        const sampleOrInstr = yy;
-
-        rows.push({
-          wait: 0,
-          note: dat1,
-          sampleOrInstr,
-          volume,
-          isNote: true,
-          isEnd: false,
-          isWait: false,
-          fileOffset: eventOff,
-        });
-
+        // Event bytes: nn dd ss zz. dd (dat2) is the note's duration in track steps; ss (yy) is the SAMPLE number
+        // (player disassembly 0x10d2-0x10ea indexes the sample table with it).
+        rows.push({ wait: dat2, note: dat1, sampleOrInstr: yy, volume, isNote: true, isEnd: false, isWait: false, fileOffset: eventOff });
       }
     }
 
@@ -401,7 +387,8 @@ export function parseSoundControlFile(bytes: Uint8Array, filename: string): Trac
 
   // ── Convert tracks to flat row arrays ────────────────────────────────
   // Each track is a list of row events. We convert to flat rows with tick-based timing.
-  // Each note row = 1 pattern row; wait rows add empty rows.
+  // One row = one track step: every event (note or wait) spans its duration byte in rows (shortcut: duration 0, which the
+  // driver runs as 65536 steps, is drawn as 1 row; none in the corpus).
   // Also builds a per-row file offset map for chip RAM patching.
 
   // trackRowFileOffsets[trackNum][expandedRowIdx] = file byte offset (or -1 for non-editable wait rows)
@@ -444,6 +431,12 @@ export function parseSoundControlFile(bytes: Uint8Array, filename: string): Trac
         });
         rowOffsets.push(row.fileOffset);
         rowWaits.push(null);
+        // The note holds the voice for its duration: the rest of its steps are blank rows that split it when typed on.
+        for (let w = 1; w < Math.max(1, row.wait); w++) {
+          cells.push(emptyCell());
+          rowOffsets.push(-1);
+          rowWaits.push({ at: row.fileOffset, k: w, n: row.wait });
+        }
       }
     }
     if (cells.length === 0) {
@@ -465,14 +458,18 @@ export function parseSoundControlFile(bytes: Uint8Array, filename: string): Trac
   for (let posIdx = 0; posIdx < numPositions; posIdx++) {
     const pos = positions[posIdx];
     const channelCells: TrackerCell[][] = [];
-    let maxRows = 1;
+    let maxRows = 0;
 
     for (let ch = 0; ch < numChannels; ch++) {
       const trackNum = pos[ch] ?? 0;
       const rows = trackToRows(trackNum);
       channelCells.push(rows);
-      if (rows.length > maxRows) maxRows = rows.length;
+      // The first of voices 0..3 to reach its track end moves every voice to the next position (sc3x/sc40_process_track),
+      // so the position lasts as long as its shortest played track; voices 4 and 5 never end it.
+      if (ch < 4 && tracks[trackNum] && (maxRows === 0 || rows.length < maxRows)) maxRows = rows.length;
     }
+    if (maxRows === 0) maxRows = Math.max(1, ...channelCells.map((c) => c.length));
+    for (const rows of channelCells) rows.length = Math.min(rows.length, maxRows);
 
     // Pad shorter channels to maxRows
     for (let ch = 0; ch < numChannels; ch++) {
@@ -509,8 +506,6 @@ export function parseSoundControlFile(bytes: Uint8Array, filename: string): Trac
   if (trackerPatterns.length === 0) {
     trackerPatterns.push(makeEmptyPattern(filename, numChannels, 64));
   }
-
-  void instrLen; // used for 4.0+ instruments section validation (not parsed here)
 
   // ── Build uadePatternLayout for chip RAM patching ────────────────────
   // Sound Control uses variable-length track events with track indirection.
@@ -576,8 +571,8 @@ export function parseSoundControlFile(bytes: Uint8Array, filename: string): Trac
     songLength: trackerPatterns.length,
     restartPosition: 0,
     numChannels,
-    initialSpeed: speed,
-    initialBPM: 125,
+    initialSpeed: 3,
+    initialBPM: 7500 / soundControlStepMs(64 + tracksLen + samplesLen + posListLen + instrLen, is40orHigher, speed),
     linearPeriods: false,
     soundControlFileData: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
     uadePatternLayout,
@@ -585,6 +580,18 @@ export function parseSoundControlFile(bytes: Uint8Array, filename: string): Trac
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────
+
+/**
+ * Milliseconds per track step at the 50 Hz tick (nuade soundcontrol.c). 3.x: the track steps on every second call of
+ * process_counter, called once per tick plus once more every max_speed_counter ticks (3, or 2 for the two 3.2 modules
+ * the driver knows by length), so 2 steps per 3 ticks (30 ms) or 3 per 4 (26.7 ms). 4.0: speed / 187 steps per tick
+ * (shortcut: 5.0 modules, 46 x 4, are told apart only by the driver's known-module table; treated as 4.0).
+ */
+export function soundControlStepMs(totalLength: number, is40: boolean, speed: number): number {
+  if (is40) return (20 * 187) / Math.max(1, speed);
+  const msc = totalLength === 154704 || totalLength === 103808 ? 2 : 3;
+  return (20 * 2 * msc) / (msc + 1);
+}
 
 function emptyCell(): TrackerCell {
   return { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };

@@ -71,7 +71,7 @@ describe('Sound Control note edits', { timeout: 120000 }, () => {
     expect(now.length, 'the grown module plays').toBeGreaterThan(20);
   });
 
-  it('a wait is split around the typed tick: the bytes before and after are untouched and the table follows', () => {
+  it('a wait is split at the typed step: the bytes before and after are untouched and the table follows', () => {
     // A real wait of the corpus song: find one with at least 2 ticks.
     let waitAt = -1, n = 0;
     for (let t = 0; t < 256 && waitAt < 0; t++) {
@@ -79,15 +79,16 @@ describe('Sound Control note edits', { timeout: 120000 }, () => {
       if (!rel) continue;
       for (let off = 0x40 + rel + 16; ; ) {
         if (bytes[off] === 0xff) break;
-        if (bytes[off] === 0) { if (bytes[off + 1] >= 2) { waitAt = off; n = bytes[off + 1]; break; } off += 2; } else off += 4;
+        if (bytes[off] === 0 && bytes[off + 1] >= 2) { waitAt = off; n = bytes[off + 1]; break; }
+        off += 4;
       }
     }
     expect(waitAt, 'a wait of two ticks or more in the corpus song').toBeGreaterThan(0);
     const note = Uint8Array.of(20, 1, 0, 64);
     const out = soundControlSplitWait(bytes, waitAt, 1, n, note);
-    expect(out.length - bytes.length).toBe(n - 2 === 0 ? 4 : 6);
-    expect([...out.subarray(waitAt, waitAt + 8)].slice(0, 2)).toEqual([0, 1]);
-    expect([...out.subarray(waitAt + 2, waitAt + 6)]).toEqual([...note]);
+    expect(out.length - bytes.length).toBe(4);
+    expect([...out.subarray(waitAt, waitAt + 4)]).toEqual([0, 1, bytes[waitAt + 2], bytes[waitAt + 3]]);
+    expect([...out.subarray(waitAt + 4, waitAt + 8)]).toEqual([20, n - 1, 0, 64]);
     const back = parseSoundControlFile(out, 'x.sc')!;
     expect(back.patterns.length).toBe(parseSoundControlFile(bytes, 'x.sc')!.patterns.length);
   });

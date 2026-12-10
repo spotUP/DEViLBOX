@@ -1,10 +1,11 @@
 /**
- * soundControlEdits.ts - put a note event INTO a Sound Control track (G5: a note on a row that is part of a wait).
+ * soundControlEdits.ts - put a note event INTO a Sound Control track (G5: a note on a row inside an event's duration).
  *
- * A track is a 16-byte name, then events until 0xFF 0xFF: a wait is [0x00, ticks] (2 bytes), a note [note, sample, 0, volume]
- * (4 bytes). The grid draws a wait of n ticks as n empty rows, so a note typed on the k-th of them splits the wait:
- *   [wait n]   ->   [wait k][note][wait n-k-1]        (a part of 0 ticks is left out)
- * the grid then shows the note on that row and every other row where it was. The track grows by an even number of bytes (2, 4 or 6).
+ * A track is a 16-byte name, then 4-byte events until 0xFF: a wait [0x00, steps, 0, 0] or a note [note, steps, sample,
+ * volume] (nuade soundcontrol.c: every event advances 4 bytes and holds the voice for its steps). The grid draws an event
+ * of n steps as n rows, so a note typed on its k-th row splits it:
+ *   [event n]   ->   [event k][note n-k]        (k = 0, only on a wait: the wait becomes the note)
+ * every other row stays where it was. The track grows by 0 or 4 bytes.
  *
  * The tracks section is a table of 256 u16 (offset of each track, relative to 0x40, 0 = none) followed by the tracks, and its length
  * is in the header (u32 at 0x10); the samples, position list and instruments follow it and are found from the lengths. The bytes are
@@ -37,16 +38,18 @@ function spliceTrack(module: Uint8Array, at: number, removed: number, replacemen
   return out;
 }
 
-const wait = (ticks: number): number[] => (ticks > 0 ? [0, ticks] : []);
+const wait = (steps: number): number[] => (steps > 0 ? [0, steps, 0, 0] : []);
 
 /**
- * `module` with the wait event at file offset `waitAt` (which waits `n` ticks) split around its `k`-th tick (0-based) by
- * `note` (the 4 bytes of the note event). Throws when `waitAt` is not a wait of n ticks.
+ * `module` with the event at file offset `at` (which lasts `n` steps) split at its `k`-th step (0-based) by `note` (the
+ * 4 bytes of the note event; its duration byte is set to the n - k steps left). Throws when `at` is not an event of n steps.
  */
-export function soundControlSplitWait(module: Uint8Array, waitAt: number, k: number, n: number, note: Uint8Array): Uint8Array {
-  if (module[waitAt] !== 0 || module[waitAt + 1] !== n) throw new RangeError(`no wait of ${n} ticks at ${waitAt}`);
-  if (k < 0 || k >= n) throw new RangeError(`tick ${k} is outside the wait of ${n}`);
-  return spliceTrack(module, waitAt, 2, [...wait(k), ...note, ...wait(n - k - 1)]);
+export function soundControlSplitWait(module: Uint8Array, at: number, k: number, n: number, note: Uint8Array): Uint8Array {
+  if (module[at] === 0xff || module[at + 1] !== n) throw new RangeError(`no event of ${n} steps at ${at}`);
+  if (k < (module[at] === 0 ? 0 : 1) || k >= n) throw new RangeError(`step ${k} is outside the event of ${n}`);
+  const typed = [note[0], n - k, note[2], note[3]];
+  if (k === 0) return spliceTrack(module, at, 4, typed);
+  return spliceTrack(module, at, 4, [module[at], k, module[at + 2], module[at + 3], ...typed]);
 }
 
 /**
@@ -56,5 +59,5 @@ export function soundControlSplitWait(module: Uint8Array, waitAt: number, k: num
 export function soundControlAppendNote(module: Uint8Array, endAt: number, gap: number, note: Uint8Array): Uint8Array {
   if (module[endAt] !== 0xff) throw new RangeError(`no track end at ${endAt}`);
   if (gap < 0 || gap > 255) throw new RangeError(`a gap of ${gap} rows does not fit one wait`);
-  return spliceTrack(module, endAt, 0, [...wait(gap), ...note]);
+  return spliceTrack(module, endAt, 0, [...wait(gap), note[0], 1, note[2], note[3]]);
 }
