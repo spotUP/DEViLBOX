@@ -1,9 +1,9 @@
 // @vitest-environment node
 /**
  * Owner 2026-12-10: playing a MOD under libopenmpt, Master Effects > 31-Band Graphic EQ, ONE click on
- * a channel button killed all audio. One click from ALL aims the effect at every channel but the
- * clicked one (toggleChannelTarget), so the engine posts addIsolation(slot 0, all-but-one) and then
- * updateMainMask(~isolated). The invariant: main output + slot output together carry every channel,
+ * a channel button killed all audio. One click from ALL aims the effect at the clicked channel only
+ * (toggleChannelTarget, solo-pick since 2026-12-10), so the engine posts addIsolation(slot 0, [ch])
+ * and then updateMainMask(~isolated). The invariant: main output + slot output together carry every channel,
  * i.e. their sum equals the unisolated mix.
  *
  * Real worklet + real libopenmpt wasm, the engine's exact message sequence.
@@ -56,8 +56,7 @@ describe('one channel button click from ALL keeps the whole song audible', () =>
 
     // The click: from ALL (undefined), channel 0 toggled.
     const selected = toggleChannelTarget(undefined, 0, n);
-    expect(selected, 'one click from ALL selects every channel but the clicked one').toEqual(
-      Array.from({ length: n - 1 }, (_, i) => i + 1));
+    expect(selected, 'one click from ALL selects only the clicked channel').toEqual([0]);
     const channelMask = selected!.reduce((m, c) => m | (1 << c), 0);
     // LibopenmptEngine.addIsolation then _updateMainMuteMask, verbatim.
     p.handleMessage_({ data: { cmd: 'addIsolation', val: { slotIndex: 0, channelMask } } });

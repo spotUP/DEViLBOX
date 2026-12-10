@@ -715,7 +715,7 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
             // NO DRUMS lights the channels the classifier left in; a click
             // turns that set into an explicit selection.
             const sel = nonDrums ? (detected.nonDrumChannels ?? undefined) : effect.selectedChannels;
-            const isOn = !Array.isArray(sel) || sel.includes(i);
+            const isOn = Array.isArray(sel) && sel.includes(i);
             return (
               <Button variant="ghost" size="sm"
                 key={i}
@@ -726,9 +726,9 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
                 disabled={!isolationSupported}
                 className="h-5 px-1.5 whitespace-nowrap text-[9px] rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 style={{
-                  background: isOn && Array.isArray(sel) ? `color-mix(in srgb, ${enc.accent} 19%, transparent)` : 'rgba(255,255,255,0.04)',
-                  border: isOn && Array.isArray(sel) ? `1px solid color-mix(in srgb, ${enc.accent} 38%, transparent)` : '1px solid rgba(255,255,255,0.08)',
-                  color: isOn ? (Array.isArray(sel) ? `${enc.accent}` : 'rgba(255,255,255,0.5)') : 'rgba(255,255,255,0.15)',
+                  background: isOn ? `color-mix(in srgb, ${enc.accent} 19%, transparent)` : 'rgba(255,255,255,0.04)',
+                  border: isOn ? `1px solid color-mix(in srgb, ${enc.accent} 38%, transparent)` : '1px solid rgba(255,255,255,0.08)',
+                  color: isOn ? `${enc.accent}` : 'rgba(255,255,255,0.5)',
                 }}
                 title={`Channel ${channelLabels?.[i] ?? i + 1}`}
               >

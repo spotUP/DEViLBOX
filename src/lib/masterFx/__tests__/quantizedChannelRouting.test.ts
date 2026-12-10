@@ -79,8 +79,9 @@ describe('master FX channel buttons, quantized', () => {
 // very random if it works or not". From ALL every button shows on, yet a
 // click kept only the clicked channel instead of turning it off.
 describe('a channel button flips the channel it shows', () => {
-  it('from ALL (every button on) a click turns that channel off', () => {
-    expect(toggleChannelTarget(undefined, 0, 4)).toEqual([1, 2, 3]);
+  // Owner, 2026-12-10: three looks per button confused; ALL lights no channel button.
+  it('from ALL a click picks only that channel', () => {
+    expect(toggleChannelTarget(undefined, 0, 4)).toEqual([0]);
   });
   it('a click on an off channel turns it on, on an on channel off', () => {
     expect(toggleChannelTarget([1, 3], 2, 4)).toEqual([1, 2, 3]);

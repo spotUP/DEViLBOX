@@ -32,14 +32,14 @@ interface PendingRoutingState {
 }
 
 /**
- * The selection after a click on channel button `ch`. The click flips the
- * button the user sees: with no list (ALL, or a role) every button shows on,
- * so the click turns that one channel off - it used to keep only that channel,
- * the opposite of every other click. Every channel on, or none, is the whole
- * mix (`undefined`); an empty list means the same to the engine.
+ * The selection after a click on channel button `ch`. Each button has two
+ * looks, on or off; ALL is its own button and lights no channel button. So a
+ * click from ALL (or a role) picks only that channel, and later clicks add or
+ * remove one channel. Every channel on, or none, is ALL again (`undefined`).
+ * Owner 2026-12-10: three looks per button (on, on-by-ALL, off) confused.
  */
 export function toggleChannelTarget(selected: number[] | undefined, ch: number, numChannels: number): number[] | undefined {
-  const on = new Set(selected ?? Array.from({ length: numChannels }, (_, i) => i));
+  const on = new Set(selected ?? []);
   if (!on.delete(ch)) on.add(ch);
   let all = on.size > 0;
   for (let i = 0; i < numChannels && all; i++) all = on.has(i);

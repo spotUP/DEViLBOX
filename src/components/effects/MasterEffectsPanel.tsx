@@ -180,18 +180,16 @@ function SortableVisualEffect({ effect, onToggle, onBassLockToggle, onRemove, on
         </div>
         <div className="flex flex-wrap items-center gap-1">
           {Array.from({ length: numChannels }, (_, i) => {
-            const isSelected = !hasSelection || (selected?.includes(i) ?? false);
+            const isSelected = selected?.includes(i) ?? false;
             return (
               <Button variant="default" size="sm"
                 key={i}
                 onClick={() => toggleChannel(i)}
                 disabled={!isolationSupported}
                 className={`h-5 px-1.5 whitespace-nowrap text-[9px] rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
-                  isSelected && hasSelection
+                  isSelected
                     ? 'bg-accent-primary/30 text-accent-primary border border-accent-primary/50'
-                    : isSelected
-                      ? 'bg-dark-bgTertiary text-text-secondary border border-dark-border'
-                      : 'bg-dark-bg text-text-muted/30 border border-dark-border/50'
+                    : 'bg-dark-bgTertiary text-text-secondary border border-dark-border'
                 }`}
                 title={`Channel ${channelLabels[i] ?? i + 1}`}
               >

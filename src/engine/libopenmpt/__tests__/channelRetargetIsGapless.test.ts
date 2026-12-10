@@ -76,7 +76,7 @@ describe('a channel retarget keeps every channel audible in every render quantum
 
     // The slot exists from the first quantum (a mid-song slot is seeked by order/row and does not
     // carry notes struck on earlier rows, so it is created once and retargeted in place).
-    const a = maskOf(toggleChannelTarget(undefined, 0, n)!);
+    const a = maskOf(toggleChannelTarget(undefined, 0, n)!); // from ALL: channel 0 only
     send({ cmd: 'addIsolation', val: { slotIndex: 0, channelMask: a } }, { cmd: 'updateMainMask', val: mainMask(a) });
     for (let b = 0; b < 50; b++) render();
     // Click channel 1 too: the slot is retargeted in place (updateIsolationMask, updateMainMask).
