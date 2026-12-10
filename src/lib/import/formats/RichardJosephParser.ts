@@ -28,8 +28,9 @@
  *   above $88 stops the voice
  *
  * A row lasts rowLength x speed ticks (0 counts as 256), per voice. Voices step through their
- * lists independently, so the grid is one shared tick timeline: a grid row is the gcd of all
- * row tick counts and every voice is placed by its tick (docs/FORMAT_COMMAND_STREAM_GRID.md).
+ * lists independently, so the grid is one shared tick timeline: a grid row is one speed count
+ * (the gcd of all row tick counts when that is coarser) and every voice is placed by its tick
+ * (docs/FORMAT_COMMAND_STREAM_GRID.md, stepRowClock.ts: 1 grid row = speed ticks).
  *
  * Reference: third-party/uade-3.05/amigasrc/players/wanted_team/RichardJosephPlayer/
  *   src/Richard Joseph Player_v2.asm
@@ -140,7 +141,7 @@ export function rjpNoteByte(xmNote: number): number {
 }
 
 /** One sequencer row of a voice: where it starts and how long it holds, in ticks, and the byte that ends it (-1 none). */
-interface RJPRow { tick: number; ticks: number; cell: TrackerCell; offset: number }
+interface RJPRow { tick: number; ticks: number; speed: number; cell: TrackerCell; offset: number }
 interface RJPVoice {
   rows: RJPRow[];
   /** Ticks to the first time the voice's pattern list wraps or stops. */
@@ -199,7 +200,7 @@ function walkVoice(buf: Uint8Array, c: RJPChunks, sequence: number, limit: numbe
     if (stop || offset < 0) break;
     if (slide && cell.effTyp === 0) { cell.effTyp = 0x03; cell.eff = 0x20; }
     const ticks = (rowLength || 256) * (speed || 256);
-    rows.push({ tick, ticks, cell, offset });
+    rows.push({ tick, ticks, speed: speed || 256, cell, offset });
     tick += ticks;
   }
   return { rows, passTicks: tick, end };
@@ -360,13 +361,19 @@ export async function parseRJPFile(
     const live = (s: number): boolean => s !== 0 && s < numStepPtrs;
 
     // One shared tick timeline (docs/FORMAT_COMMAND_STREAM_GRID.md section 4): every voice walks its own list, the
-    // grid is as long as the longest single pass, shorter voices go round their lists to fill it. A grid row is the
-    // largest tick count every row length divides, so each row starts on a grid row and grid time is audio time.
+    // grid is as long as the longest single pass, shorter voices go round their lists to fill it. A grid row is one
+    // count of the smallest speed in force (stepRowClock.ts: 1 grid row = speed ticks), or the
+    // gcd of all row tick counts when that is coarser. Every row holds at least its own speed, so no voice starts two
+    // rows in one grid row (one byte-exact cell each); a row that starts inside a grid row (the replayer's first rows
+    // run at speed 6 before the song's speed command, or a second speed) shows its tick offset as a note delay (EDx).
+    // The gcd alone collapsed to 1 tick on those songs (ingame 1: 1 tick/row against speed 5).
     const total = Math.max(1, ...sequences.map((s) => (live(s) ? walkVoice(buf, chunks, s, Infinity, true).passTicks : 0)));
     // One tick past the end: the longest voice reads its stop there (a row starting at `total` falls outside the grid)
     const voices = sequences.map((s) => (live(s) ? walkVoice(buf, chunks, s, total + 1, false) : { rows: [], passTicks: 0 } as RJPVoice));
     const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
-    gridTicks = voices.reduce((g, v) => v.rows.reduce((h, r) => (r.tick < total ? gcd(h, r.ticks) : h), g), 0) || START_SPEED;
+    const counted = voices.flatMap((v) => v.rows.filter((r) => r.tick < total));
+    const exact = counted.reduce((g, r) => gcd(g, r.ticks), 0);
+    gridTicks = Math.max(exact, counted.reduce((m, r) => Math.min(m, r.speed), counted.length ? 256 : 0)) || START_SPEED;
     // A voice that stops gets one silent row after its last, where a new note can go (appendMap)
     const gridRows = Math.min(MAX_GRID_ROWS, Math.ceil(total / gridTicks) + (voices.some((v) => v.end) ? 1 : 0));
     const numPatterns = Math.max(1, Math.ceil(gridRows / ROWS_PER_PATTERN));
@@ -374,7 +381,7 @@ export async function parseRJPFile(
     const grid: TrackerCell[][][] = Array.from({ length: numPatterns }, () =>
       Array.from({ length: NUM_CHANNELS }, () => Array.from({ length: ROWS_PER_PATTERN }, emptyCell)));
     const slot = (tick: number): { p: number; row: number } | null => {
-      const g = tick / gridTicks;
+      const g = Math.floor(tick / gridTicks);
       return g < numPatterns * ROWS_PER_PATTERN ? { p: Math.floor(g / ROWS_PER_PATTERN), row: g % ROWS_PER_PATTERN } : null;
     };
 
@@ -382,7 +389,9 @@ export async function parseRJPFile(
       for (const r of voice.rows) {
         const at = slot(r.tick);
         if (!at || r.tick >= total) break;
-        grid[at.p][ch][at.row] = r.cell;
+        const delay = r.tick % gridTicks;
+        // shortcut: EDx holds 15 ticks; a later onset only happens with a speed above 16
+        grid[at.p][ch][at.row] = delay > 0 && r.cell.note > 0 ? { ...r.cell, effTyp2: 0x0e, eff2: 0xd0 | Math.min(delay, 15) } : r.cell;
         // The byte that ends the row (note, release or end-of-row) is the cell's one-byte slot for editing
         cellOffsetMap.set(`${at.p}:${at.row}:${ch}`, { fileOffset: r.offset, byteLen: 1 });
       }

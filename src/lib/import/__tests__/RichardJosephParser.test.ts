@@ -103,3 +103,31 @@ describe('Richard Joseph grid is the replayer tick timeline', () => {
     expect(rjpNoteByte(24)).toBe(0); // entry 0, period 453, B-1
   });
 });
+
+// A grid row is one speed count (stepRowClock.ts rule). The gcd of all row tick counts alone collapsed to 1 tick on
+// ingame 1 (speed 5; voice 3 runs its first row at the replayer's start speed 6, so every later row of it is 1 tick off):
+// 31 patterns at 3.0% notes, scrolling at tick rate. Those off-grid rows now carry their offset as a note delay.
+describe('Richard Joseph grid row is a speed count', () => {
+  const RJ = resolve(REF, 'richard-joseph/Richard Joseph');
+  it('ingame 1.sng: 5-tick rows, every note kept, offsets as EDx', async () => {
+    const song = await parseRJPFile(loadBuf(resolve(RJ, 'ingame 1.sng')), 'ingame 1.sng');
+    expect(song.initialSpeed).toBe(5);
+    let notes = 0, cells = 0, delayed = 0;
+    const onsets: number[] = [];
+    song.patterns.forEach((p, pi) => p.channels.forEach((ch, c) => ch.rows.forEach((cell, r) => {
+      cells++;
+      if (cell.note) notes++;
+      if (cell.effTyp2 === 0x0e) delayed++;
+      if (c === 2 && cell.note) onsets.push((pi * p.length + r) * 5 + (cell.effTyp2 === 0x0e ? cell.eff2 & 15 : 0));
+    })));
+    expect(notes).toBe(236); // the same notes the 1-tick grid showed
+    expect(notes / cells).toBeGreaterThan(0.1); // was 0.03
+    expect(delayed).toBeGreaterThan(0);
+    expect(onsets.slice(0, 4)).toEqual([0, 11, 71, 116]); // the replayer's ticks, as on the 1-tick grid
+  });
+  it('aquatic games.sng: speed 2 throughout, so a row is 2 ticks and nothing is delayed', async () => {
+    const song = await parseRJPFile(loadBuf(resolve(RJ, 'aquatic games.sng')), 'aquatic games.sng');
+    expect(song.initialSpeed).toBe(2);
+    expect(song.patterns.some((p) => p.channels.some((ch) => ch.rows.some((c) => c.effTyp2 === 0x0e)))).toBe(false);
+  });
+});
