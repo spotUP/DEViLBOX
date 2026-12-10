@@ -198,6 +198,12 @@ class RonKlarenProcessor extends AudioWorkletProcessor {
       }
     }
 
+    // The replayer's song tick count for the grid follow (RonKlarenEngine maps it to a grid row,
+    // src/lib/tracker/tickGridPosition.ts): the playhead runs on the audio clock, not the TS scheduler.
+    if (!this.keyUsed) {
+      const ticks = this.module._rk_tick_count(this.handle) >>> 0;
+      if (ticks !== this.lastTicks) { this.lastTicks = ticks; this.port.postMessage({ type: 'position', ticks }); }
+    }
     if (!this.keyUsed && this.module._rk_has_ended(this.handle)) this.port.postMessage({ type: 'songEnd' });
     return true;
   }

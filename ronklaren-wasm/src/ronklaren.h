@@ -27,6 +27,9 @@ size_t rk_render_multi(RkModule* module, float* ch0, float* ch1, float* ch2, flo
 
 bool rk_has_ended(const RkModule* module);
 
+// Song ticks that read track data since the subsong started (tick 1 plays grid row 0).
+uint32_t rk_tick_count(const RkModule* module);
+
 // Edit API
 int rk_get_instrument_count(const RkModule* module);
 

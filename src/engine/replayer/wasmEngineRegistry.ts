@@ -898,6 +898,8 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
     needsDirectRouting: true,
     staticRef: null,
     dynamicResolver: async () => (await import('@/engine/ronklaren/RonKlarenEngine')).RonKlarenEngine as unknown as WASMSingletonStatic,
+    // The replayer reports its song tick count; the grid it maps onto is this song's.
+    onStarted: (instance, song) => (instance as unknown as import('@/engine/ronklaren/RonKlarenEngine').RonKlarenEngine).setGrid(song),
     ...GRID_FRAME_SEEK,
   },
   {

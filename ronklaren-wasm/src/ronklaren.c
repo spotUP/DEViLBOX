@@ -302,6 +302,8 @@ typedef struct RkModule {
     // Tick timing
     float tick_accumulator;
     float ticks_per_frame;
+    // Song ticks that read track data since the subsong started (rk_tick_count): the playhead's clock.
+    uint32_t song_ticks;
 
     // Static arpeggio table for default
     int8_t default_arpeggio[12];
@@ -1502,6 +1504,7 @@ static void initialize_sound(RkModule* m, int song_number) {
     float playing_freq = 709379.0f / (float)m->cia_value;
     m->ticks_per_frame = m->sample_rate / playing_freq;
     m->tick_accumulator = 0.0f;
+    m->song_ticks = 0;
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1521,6 +1524,7 @@ static void play_tick(RkModule* m) {
     if (m->setup_new_sub_song)
         switch_sub_song(m);
     else {
+        m->song_ticks++;
         for (int i = 0; i < 4; i++)
             process_voice(&m->voices[i], m);
     }
@@ -1874,6 +1878,10 @@ void rk_set_channel_mask(RkModule* module, uint32_t mask) {
 
     for (int i = 0; i < 4; i++)
         module->channels[i].muted = ((mask >> i) & 1) == 0;
+}
+
+uint32_t rk_tick_count(const RkModule* module) {
+    return module ? module->song_ticks : 0;
 }
 
 bool rk_has_ended(const RkModule* module) {

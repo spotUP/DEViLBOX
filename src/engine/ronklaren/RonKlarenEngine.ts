@@ -13,6 +13,7 @@ import {
   type WASMAssetsCache,
   type WASMLoaderConfig,
 } from '@engine/wasm/WASMSingletonBase';
+import { GridFollow, songTickGrid, type GridFollowPosition, type TickGridSong } from '@engine/replayer/tickGridFollow';
 
 function ronklarenTransform(code: string): string {
   return code
@@ -33,6 +34,7 @@ export class RonKlarenEngine extends WASMChannelOutputsEngine {
   private static cache: WASMAssetsCache = createWASMAssetsCache();
 
   private _songEndCallback: (() => void) | null = null;
+  private readonly follow = new GridFollow();
 
   private constructor() {
     super();
@@ -87,6 +89,11 @@ export class RonKlarenEngine extends WASMChannelOutputsEngine {
           break;
         case 'oscData':
           useOscilloscopeStore.getState().updateChannelData(data.channels, data.frame, data.sampleRate);
+          break;
+        case 'position':
+          // rk_tick_count: tick 1 reads grid row 0, apply_hardware writes it to Paula on tick 2 (measured: first
+          // sound at tick 2), so row r is heard from tick 2 + r * speed.
+          this.follow.followTicks(Math.max(0, (data.ticks as number) - 2));
           break;
         case 'songEnd':
           this._songEndCallback?.();
@@ -152,6 +159,12 @@ export class RonKlarenEngine extends WASMChannelOutputsEngine {
   }
 
   onSongEnd(callback: () => void): void { this._songEndCallback = callback; }
+
+  /** The grid the replayer's tick count maps onto: the song as loaded (initialSpeed ticks per row). Set by the route on start. */
+  setGrid(song: TickGridSong): void { this.follow.setGrid(songTickGrid(song)); }
+
+  /** The replayer's grid position as it plays (each song tick). */
+  onPositionUpdate(cb: (p: GridFollowPosition) => void): () => void { return this.follow.onPosition(cb); }
 
   /**
    * Set the note of the track command at `offset` in the module file (the
