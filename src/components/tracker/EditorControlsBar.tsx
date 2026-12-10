@@ -27,7 +27,6 @@ import { SubsongSelector } from './SubsongSelector';
 import { Button } from '@components/ui/Button';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Fader } from '@components/controls/Fader';
-import { SIDSubsongSelector } from './SIDSubsongSelector';
 import { UADESubsongSelector } from './UADESubsongSelector';
 import { AVPSubsongSelector } from './AVPSubsongSelector';
 import { ModuleInfoButton } from './ModuleInfoButton';
@@ -267,7 +266,6 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
 
         {/* Subsong Selector */}
         <SubsongSelector />
-        <SIDSubsongSelector />
         <UADESubsongSelector />
         <AVPSubsongSelector />
         <ModuleInfoButton />

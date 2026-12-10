@@ -18,7 +18,7 @@ export const ModuleInfoButton: React.FC = React.memo(() => {
   const importMeta = patterns[0]?.importMetadata;
   const hasMetadata = !!(songDBInfo || importMeta?.modData);
 
-  // Don't show for SID files (they have SIDSubsongSelector)
+  // SID files get the docked DeepSID panel in the tracker view instead
   if (sidMetadata || !hasMetadata) return null;
 
   const format = importMeta?.sourceFormat ?? songDBInfo?.format ?? '';

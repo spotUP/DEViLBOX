@@ -55,7 +55,7 @@ describe('offline readiness', () => {
     expect(read('src/components/common/OfflineNotice.tsx')).toContain('OfflineNotice');
     for (const panel of [
       'src/components/dj/DJModlandBrowser.tsx',
-      'src/components/dialogs/sid/SIDCSDbTab.tsx',
+      'src/components/tracker/sid/SIDCSDbTab.tsx',
       'src/components/dj/DJYouTubeUpload.tsx',
     ]) {
       const src = read(panel);

@@ -129,12 +129,11 @@ describe('openSong entry points', { timeout: 120000 }, () => {
     expect(useFormatStore.getState().editorMode).toBe('classic');
   });
 
-  it('SID info dialog: a tune picked from the composer list is opened (a module loaded nothing before)', async () => {
+  it('SID panel: a tune picked from the composer list is opened (a module loaded nothing before)', async () => {
     const { downloadHVSCFile } = await import('@/lib/hvscApi');
     vi.mocked(downloadHVSCFile).mockResolvedValue(modBytes());
-    const onClose = vi.fn();
-    const { useSIDInfoDialog } = await import('@/hooks/dialogs/useSIDInfoDialog');
-    const { result } = renderHook(() => useSIDInfoDialog({ onClose }));
+    const { useSIDInfoPanel } = await import('@/hooks/useSIDInfoPanel');
+    const { result } = renderHook(() => useSIDInfoPanel());
     await act(async () => {
       await result.current.handleLoadTune({ id: 1, path: 'MUSICIANS/x/a sleep so deep.mod', filename: 'a sleep so deep.mod' } as never);
     });
@@ -143,7 +142,6 @@ describe('openSong entry points', { timeout: 120000 }, () => {
     expect(openSong).toHaveBeenCalledTimes(1);
     expect(openSong.mock.calls[0][1].origin).toBe('dialog');
     expect(applySong).toHaveBeenCalledTimes(1);
-    expect(onClose).toHaveBeenCalled();
     expect(useFormatStore.getState().editorMode).toBe('classic');
   });
 });
