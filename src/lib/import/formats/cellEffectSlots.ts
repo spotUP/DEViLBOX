@@ -2,10 +2,10 @@
  * cellEffectSlots.ts - put a format's private effects into a tracker cell's effect slots.
  *
  * A cell holds up to four effects (effTyp/eff .. effTyp4/eff4); the channel shows as many effect columns as its
- * fullest cell needs (2 minimum, the grid's default; `channelMeta.effectCols` above that). Shared by the grids
+ * fullest cell needs (`fillEffectColumnsFromData` at song load; `channelMeta.effectCols` above 2). Shared by the grids
  * whose stream commands have no XM equivalent (same slot layout fredEditorGrid.ts fredLineToCell uses).
  */
-import type { TrackerCell } from '@/types';
+import type { Pattern, TrackerCell } from '@/types';
 
 const SLOTS: ReadonlyArray<readonly [keyof TrackerCell, keyof TrackerCell]> = [
   ['effTyp', 'eff'], ['effTyp2', 'eff2'], ['effTyp3', 'eff3'], ['effTyp4', 'eff4'],
@@ -33,6 +33,33 @@ export function cellEffectColumns(cell: TrackerCell): number {
 export function effectColumnsMeta(rows: readonly TrackerCell[]): { channelMeta: { importedFromMOD: false; effectCols: number } } | Record<string, never> {
   const effectCols = Math.max(2, ...rows.map(cellEffectColumns));
   return effectCols > 2 ? { channelMeta: { importedFromMOD: false, effectCols } } : {};
+}
+
+const ALL_SLOTS = ['', '2', '3', '4', '5', '6', '7', '8'] as const;
+
+/** Highest effect slot (1-8) holding a command or parameter, 0 when the cell has no effect. */
+function usedEffectSlots(cell: TrackerCell): number {
+  const rec = cell as unknown as Record<string, number | undefined>;
+  for (let i = ALL_SLOTS.length - 1; i >= 0; i--) if (rec[`effTyp${ALL_SLOTS[i]}`] || rec[`eff${ALL_SLOTS[i]}`]) return i + 1;
+  return 0;
+}
+
+/**
+ * Give each channel whose importer set no `channelMeta.effectCols` the effect columns its rows use, at least 1.
+ * The grid used to draw 2 for every such channel, so formats that store one command per row showed an empty
+ * second column. Called where every song enters (applySong). Mutates the (not yet frozen) patterns.
+ */
+export function fillEffectColumnsFromData(patterns: readonly Pattern[]): void {
+  const used: number[] = [];
+  for (const p of patterns) p.channels.forEach((ch, i) => {
+    let n = used[i] ?? 1;
+    for (const cell of ch.rows) if (cell) n = Math.max(n, usedEffectSlots(cell));
+    used[i] = n;
+  });
+  for (const p of patterns) p.channels.forEach((ch, i) => {
+    if (ch.channelMeta?.effectCols !== undefined) return;
+    ch.channelMeta = { ...(ch.channelMeta ?? { importedFromMOD: false }), effectCols: used[i] };
+  });
 }
 
 /** The cell's effects in slot order (empty slots skipped), the order `addCellEffect` filled them. */

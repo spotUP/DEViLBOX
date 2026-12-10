@@ -40,6 +40,7 @@ import { upgradeFurnaceEffectNotation } from '@/lib/import/furnaceEditorCells';
 import { typingOctaveFor } from '@/lib/amiga/periodNotes';
 import { liveSongFormat } from './liveSong';
 import { orderSubsongsOf } from '@/lib/tracker/orderWalk';
+import { fillEffectColumnsFromData } from '@/lib/import/formats/cellEffectSlots';
 import { baselineOf, cellIsEdited, extraBaselineOf, setGridBaseline, type GridBaseline } from './gridBaseline';
 
 type FormatState = ReturnType<typeof useFormatStore.getState>;
@@ -190,6 +191,8 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
 
   // A Furnace song saved before its cells held Furnace effect codes: re-read them from the native rows.
   if (song.engine.furnaceNative) upgradeFurnaceEffectNotation(song.patterns, song.order, song.engine.furnaceNative);
+  // A channel without an imported effect column count shows the columns its rows use (1 when its format stores one command).
+  fillEffectColumnsFromData(song.patterns);
 
   const tracker = useTrackerStore.getState();
   useInstrumentStore.getState().loadInstruments(song.instruments, { skipPreload: true, sourceSong: song.metadata.name });

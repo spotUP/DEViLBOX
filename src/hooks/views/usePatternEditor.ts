@@ -214,7 +214,7 @@ export function usePatternEditor() {
         widths.push(cw);
         currentX += cw;
       } else {
-        const effectCols = channel?.channelMeta?.effectCols ?? 2;
+        const effectCols = channel?.channelMeta?.effectCols ?? 1;
         const effectWidth = Math.round(effectCols * effectCellWidth(CHAR_WIDTH, channel?.channelMeta?.effectNotation) * zoomFactor);
         // Extra note columns: each adds note(34) + inst(20) + vol(20) + gaps(12) = 86px
         const extraNoteColWidth = Math.round((noteCols - 1) * (noteWidth + CHAR_WIDTH * 4 + 12));
