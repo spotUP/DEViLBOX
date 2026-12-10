@@ -16,7 +16,9 @@ import { furnaceChipFamilies } from './furnaceChipFamilies';
 import type { SynthType } from '@typedefs/instrument';
 import { isPitchedNote, noteValueName, NOTE_HIGHEST } from '@lib/tracker/noteValue';
 
-export type SongCapability = 'fm' | 'sid-filter' | 'filter' | 'macros' | 'wavetables' | 'samples' | 'envelopes' | 'pattern-grid' | 'note-off' | 'pattern-edit';
+export type SongCapability = 'fm' | 'sid-filter' | 'filter' | 'macros' | 'wavetables' | 'samples' | 'envelopes' | 'pattern-grid' | 'note-off' | 'pattern-edit'
+  /** Furnace dispatch chip register pools (Register View). */
+  | 'chip-registers';
 
 export interface SongCapabilityInput {
   activeFormatId?: string | null;
@@ -58,6 +60,7 @@ const SONG_FORMAT_IDS: Record<string, string> = { MOD: 'mod', XM: 'xm', IT: 'it'
 const CAP_NAMES: Record<SongCapability, string> = {
   fm: 'FM operators', 'sid-filter': 'SID filter', filter: 'filter', macros: 'instrument macros',
   wavetables: 'wavetables', samples: 'samples', envelopes: 'envelopes', 'pattern-grid': 'pattern grid', 'note-off': 'note-off', 'pattern-edit': 'editable pattern grid',
+  'chip-registers': 'chip registers',
 };
 
 /**
@@ -98,6 +101,8 @@ function present(ui: FormatUiCapabilities | null, limits: FormatConstraints | nu
     case 'pattern-grid': return ui.hasPatternGrid !== false;
     case 'note-off': return ui.noteOff !== false && limits?.noteOff !== false;
     case 'pattern-edit': return ui.hasPatternGrid !== false;
+    // Register View reads the Furnace dispatch chips; only chip formats run them.
+    case 'chip-registers': return ui.family === 'chip-fm' || ui.family === 'chip-psg';
   }
 }
 
@@ -113,7 +118,8 @@ export function songCapabilities(
   const limits = ui?.limits ? limitsTable[ui.limits] ?? null : null;
   const formatName = formatId ? formatDisplayName(formatId) : null;
   const sourceEditable = patternSourceEditable(input.sourceFormat);
-  const has = (cap: SongCapability) => (cap !== 'pattern-edit' || sourceEditable) && present(ui, limits, cap);
+  // A playback-only source (UADE, raw SID) plays the original binary: no editable grid, no dispatch chips.
+  const has = (cap: SongCapability) => ((cap !== 'pattern-edit' && cap !== 'chip-registers') || sourceEditable) && present(ui, limits, cap);
   return {
     formatId, formatName, family: ui?.family ?? null, ui, limits,
     has,

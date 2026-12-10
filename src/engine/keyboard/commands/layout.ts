@@ -3,6 +3,8 @@
  */
 
 import { useUIStore } from '@stores/useUIStore';
+import { activeSongCapabilities } from '@hooks/useSongCapabilities';
+import { notify } from '@stores/useNotificationStore';
 import type { PanelType } from '@typedefs/project';
 
 interface LayoutPreset {
@@ -103,7 +105,10 @@ export function toggleLogViewer(): boolean {
 
 export function toggleRegisterView(): boolean {
   const ui = useUIStore.getState();
-  if (ui.modalOpen === 'register-view') ui.closeModal(); else ui.openModal('register-view');
+  if (ui.modalOpen === 'register-view') { ui.closeModal(); return true; }
+  const reason = activeSongCapabilities().reason('chip-registers');
+  if (reason) { notify.warning(reason); return true; }
+  ui.openModal('register-view');
   return true;
 }
 

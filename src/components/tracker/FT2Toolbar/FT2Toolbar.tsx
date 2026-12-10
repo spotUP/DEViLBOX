@@ -576,7 +576,8 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
     { id: 'preview-uprough-song', label: 'Preview Up Rough Song', icon: <Headphones size={14} />, disabled: !hasUpRoughSong, title: upRoughReason, onClick: handlePreviewUpRoughSong },
     { id: 'new', label: 'New Song', icon: <FilePlus size={14} />, onClick: () => useUIStore.getState().openNewSongWizard() },
     { id: 'revisions', label: 'Revisions', icon: <HistoryIcon size={14} />, onClick: () => useUIStore.getState().openModal('revisions') },
-    { id: 'register-view', label: 'Register View', onClick: () => useUIStore.getState().openModal('register-view') },
+    // Hidden, not disabled: a song format without dispatch chips never has registers to show.
+    ...(caps.has('chip-registers') ? [{ id: 'register-view', label: 'Register View', onClick: () => useUIStore.getState().openModal('register-view') }] : []),
     { id: 'log-viewer', label: 'Log Viewer', onClick: () => useUIStore.getState().openModal('log-viewer') },
     { id: 'song-cleanup', label: 'Song Cleanup...', disabled: noGridReason !== undefined, title: noGridReason, onClick: () => useUIStore.getState().openDialogCommand('song-cleanup') },
     { id: 'clear', label: 'Clear All Patterns', icon: <ClearIcon size={14} />, danger: true, disabled: noGridReason !== undefined, title: noGridReason, onClick: () => setShowClearModal(true) },
