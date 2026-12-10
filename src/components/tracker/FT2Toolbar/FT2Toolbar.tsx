@@ -16,7 +16,6 @@ import { Button } from '@components/ui/Button';
 import { FT2NumericInput } from './FT2NumericInput';
 import { InstrumentSelector } from './InstrumentSelector';
 import { FT2SubsongInput } from './FT2SubsongInput';
-import { SongTimeReadout } from './SongTimeReadout';
 import { MIN_CHANNELS, MAX_CHANNELS } from '@/constants/trackerConstants';
 import { useTrackerStore, useTransportStore, useProjectStore, useInstrumentStore, useUIStore, useEditorStore } from '@stores';
 import { useShallow } from 'zustand/react/shallow';
@@ -684,7 +683,6 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
             </div>
             <div className="ft2-section shrink-0"><TapTempoButton /></div>
           </div>
-          <SongTimeReadout className="ft2-section shrink-0" />
           <div className="ft2-section shrink-0">
             <FT2NumericInput label="Channels" value={channelCount} onChange={handleChannelCountChange} min={channelCountIsFixed() ? channelCount : MIN_CHANNELS} max={channelCountIsFixed() ? channelCount : MAX_CHANNELS} />
           </div>
@@ -744,7 +742,6 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
                 <div className="ft2-section ft2-col-3">
                   <FT2NumericInput label="Song Len" value={songLength} onChange={handleSongLengthChange} min={1} max={256} />
                 </div>
-                <SongTimeReadout className="ft2-section shrink-0" />
                 <div className="ft2-section ft2-col-3">
                   <FT2NumericInput label="Channels" value={channelCount} onChange={handleChannelCountChange} min={channelCountIsFixed() ? channelCount : MIN_CHANNELS} max={channelCountIsFixed() ? channelCount : MAX_CHANNELS} />
                 </div>

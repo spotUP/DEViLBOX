@@ -1,5 +1,5 @@
 /**
- * SongTimeReadout — play time and song length in the tracker toolbar ("0:37 / 1:42";
+ * SongTimeReadout — play time and song length in the pattern editor header, next to the FPS meter ("0:37 / 1:42";
  * play time alone when the length is not known). The numbers come from songClock;
  * while playing a rAF loop writes the text straight to the span, no re-render per frame.
  */

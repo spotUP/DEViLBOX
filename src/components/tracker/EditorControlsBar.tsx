@@ -3,7 +3,7 @@
  *
  * Contains: view mode selector, hardware preset, subsong selector,
  * channel selector, ghost/edit/auto toggles, REC, mute, scrolling mode,
- * groove, FPS, and status message.
+ * groove, play time / song length, FPS, and status message.
  *
  * Extracted from TrackerView.tsx to be reusable in both DOM and GL modes.
  */
@@ -25,6 +25,7 @@ import { Fader } from '@components/controls/Fader';
 import { UADESubsongSelector } from './UADESubsongSelector';
 import { AVPSubsongSelector } from './AVPSubsongSelector';
 import { ModuleInfoButton } from './ModuleInfoButton';
+import { SongTimeReadout } from './FT2Toolbar/SongTimeReadout';
 import { GrooveSettingsModal } from '@components/dialogs/GrooveSettingsModal';
 import { GROOVE_TEMPLATES } from '@typedefs/audio';
 import {
@@ -253,8 +254,9 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
         )}
       </div>
 
-      {/* Right section: FPS */}
+      {/* Right section: play time, FPS */}
       <div className="flex-shrink-0 flex items-center gap-2">
+        <SongTimeReadout className="flex-shrink-0" />
 
         {/* FPS / Quality Indicator - Compact */}
       <div
