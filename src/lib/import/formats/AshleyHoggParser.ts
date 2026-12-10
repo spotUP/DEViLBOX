@@ -34,6 +34,7 @@ import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { encodeMODCell, decodeMODCell } from '@/engine/uade/encoders/MODEncoder';
 import { createSamplerInstrument } from './AmigaUtils';
 import { buildAshleyHoggOldGrid } from './AshleyHoggOldGrid';
+import { songNameFromFilename } from '../songNameFromFilename';
 
 const MIN_FILE_SIZE = 20;
 
@@ -279,8 +280,7 @@ export function parseAshleyHoggFile(buffer: ArrayBuffer, filename: string): Trac
   const buf = new Uint8Array(buffer);
   if (!isAshleyHoggFormat(buf)) throw new Error('Not an Ashley Hogg module');
 
-  const baseName = filename.split('/').pop() ?? filename;
-  const moduleName = baseName.replace(/^ash\./i, '') || baseName;
+  const moduleName = songNameFromFilename(filename);
 
   // ── Extract samples ─────────────────────────────────────────────────────
   // Old format: samples are in the file, found by scanning 68k opcodes
