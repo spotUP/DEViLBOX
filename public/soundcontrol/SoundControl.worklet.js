@@ -13,7 +13,7 @@ class SoundControlProcessor extends AudioWorkletProcessor {
     this.initialized = false;
     this.playing = false;
     this.bufferSize = 128;
-    this.framesPlayed = 0;      // frames the song has rendered since it last started: a swapped-in module catches up to here
+    this.framesPlayed = 0; this.postedTick = -1;      // frames the song has rendered since it last started: a swapped-in module catches up to here
     this.channelMask = null;
     this.subsong = 0;
     this.lastHeapBuffer = null;
@@ -48,7 +48,7 @@ class SoundControlProcessor extends AudioWorkletProcessor {
           const subsongCount = this.module._sc_subsong_count(this.handle);
           if (typeof data.subsong === 'number' && data.subsong > 0) this.module._sc_select_subsong(this.handle, data.subsong);
           this.playing = false;
-          this.framesPlayed = 0;
+          this.framesPlayed = 0; this.postedTick = -1;
           this.subsong = typeof data.subsong === 'number' && data.subsong > 0 ? data.subsong : 0;
           this.port.postMessage({ type: 'moduleLoaded', subsongCount, channels: 4 });
         } catch (error) { this.port.postMessage({ type: 'error', message: error.message }); }
@@ -58,7 +58,7 @@ class SoundControlProcessor extends AudioWorkletProcessor {
       case 'stop':
         this.playing = false;
         if (this.handle) this.module._sc_select_subsong(this.handle, this.subsong || 0);
-        this.framesPlayed = 0;
+        this.framesPlayed = 0; this.postedTick = -1;
         this.port.postMessage({ type: 'stopped' });
         break;
       case 'pause': this.playing = !this.playing; break;
@@ -210,6 +210,9 @@ class SoundControlProcessor extends AudioWorkletProcessor {
 
     if (rendered > 0) {
       this.framesPlayed += rendered;
+      // The song's clock for the playhead: one post per 50 Hz player tick, stamped with the block's audio time.
+      const tick = Math.floor(this.framesPlayed / (sampleRate / 50));
+      if (tick !== this.postedTick) { this.postedTick = tick; this.port.postMessage({ type: 'position', frames: this.framesPlayed, audioTime: currentTime }); }
       // Mix to stereo: channels 0,3 → left; channels 1,2 → right (Amiga panning)
       // A voice in an isolation slot leaves the mix; channel-outputs.js
       // carries it (and the per-channel dub sends).

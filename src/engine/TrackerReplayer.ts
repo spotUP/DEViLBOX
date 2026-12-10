@@ -939,6 +939,7 @@ export class TrackerReplayer {
   private _hvlPositionUnsub: (() => void) | null = null;
   private _mlPositionUnsub: (() => void) | null = null;
   private _klysPositionUnsub: (() => void) | null = null;
+  private _scPositionUnsub: (() => void) | null = null;
   // Composite UADE cleanup returned by UADEEngine.subscribeToCoordinator;
   // unwinds position subscription + Paula log polling + deferred pattern
   // reconstruction + TFMX channel subscription in one call.
@@ -2857,6 +2858,16 @@ export class TrackerReplayer {
         this.coordinator.markDispatchActive();
       }
 
+      // Sound Control: the playhead follows the frames its worklet played, not the TS scheduler's own start.
+      if (this.song.soundControlFileData) {
+        const { SoundControlEngine } = await import('@engine/soundcontrol/SoundControlEngine');
+        if (gen !== this._playGeneration) return;
+        if (SoundControlEngine.hasInstance()) {
+          this._scPositionUnsub = SoundControlEngine.getInstance().subscribeToCoordinator(this.coordinator, this.song);
+          this.coordinator.markDispatchActive();
+        }
+      }
+
       // UADE setup — position subscription with CIA-tick→row math, Paula log
       // polling for automation capture, optional deferred pattern reconstruction
       // for SKIP_SCAN formats, and optional TFMX timing-table position sync.
@@ -3526,6 +3537,10 @@ export class TrackerReplayer {
     if (this._klysPositionUnsub) {
       this._klysPositionUnsub();
       this._klysPositionUnsub = null;
+    }
+    if (this._scPositionUnsub) {
+      this._scPositionUnsub();
+      this._scPositionUnsub = null;
     }
 
     // Clean up UADE composite cleanup (position, Paula log, deferred capture,

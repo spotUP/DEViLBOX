@@ -5,6 +5,9 @@
  */
 
 import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
+import type { PlaybackCoordinator } from '@engine/PlaybackCoordinator';
+import type { TrackerSong } from '@engine/TrackerReplayer';
+import { tickGridPosition, type TickGrid } from '@/lib/tracker/tickGridPosition';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
 import {
   WASMChannelOutputsEngine,
@@ -23,6 +26,18 @@ function soundcontrolTransform(code: string): string {
     .replace(/var\s+wasmBinary;/, 'var wasmBinary = Module["wasmBinary"];')
     .replace('HEAPU8=new Uint8Array(b);', 'HEAPU8=Module["HEAPU8"]=new Uint8Array(b);')
     .replace('HEAPF32=new Float32Array(b);', 'HEAPF32=Module["HEAPF32"]=new Float32Array(b);');
+}
+
+/**
+ * Grid ticks (speed per row) the song has played after `frames` output frames, -1 before the first row. The player runs
+ * on 50 Hz plays, the first ~one play in; a 3.x song (uadePlayerTickGrid: 1.5 plays a step) plays its first step on the
+ * second play (sc3x_play: speed_counter2 reaches 2), so row r starts on play 2 + r * speed.
+ * shortcut: 4.x songs (fractional BPM grid) take a one-play lead unmeasured; measure when one is reported off.
+ */
+export function soundControlGridTicks(frames: number, sampleRate: number, song: Pick<TrackerSong, 'initialBPM' | 'uadePlayerTickGrid'>): number {
+  const lead = song.uadePlayerTickGrid ? 2 : 1;
+  const t = frames / sampleRate - lead / 50;
+  return t < 0 ? -1 : Math.floor((t * (song.initialBPM || 125)) / 2.5 + 1e-9);
 }
 
 export class SoundControlEngine extends WASMChannelOutputsEngine {
@@ -88,6 +103,9 @@ export class SoundControlEngine extends WASMChannelOutputsEngine {
           break;
         case 'oscData':
           useOscilloscopeStore.getState().updateChannelData(data.channels, data.frame, data.sampleRate);
+          break;
+        case 'position':
+          this._positionCallback?.(data.frames, data.audioTime);
           break;
         case 'songEnd':
           this._songEndCallback?.();
@@ -155,6 +173,27 @@ export class SoundControlEngine extends WASMChannelOutputsEngine {
   }
 
   onSongEnd(callback: () => void): void { this._songEndCallback = callback; }
+
+  private _positionCallback: ((frames: number, audioTime: number) => void) | null = null;
+
+  /**
+   * Drive the playhead from the frames this engine has played (owner 2026-12-10 "audio/video offset": the TS scheduler
+   * started its rows on its own clock, apart from the worklet's first sample and without the output latency).
+   */
+  subscribeToCoordinator(coordinator: PlaybackCoordinator, song: TrackerSong): () => void {
+    const grid: TickGrid = { speed: song.initialSpeed || 6, songPositions: song.songPositions, patternLengths: song.patterns.map((p) => p.length), loopFrom: song.restartPosition ?? 0 };
+    const sr = this.audioContext.sampleRate;
+    let lastRow = -1, lastPos = -1;
+    this._positionCallback = (frames, audioTime) => {
+      const ticks = soundControlGridTicks(frames, sr, song);
+      if (ticks < 0) return;
+      const { songPos, row } = tickGridPosition(ticks, grid);
+      if (row === lastRow && songPos === lastPos) return;
+      lastRow = row; lastPos = songPos;
+      coordinator.dispatchEnginePosition(row, songPos, audioTime);
+    };
+    return () => { this._positionCallback = null; };
+  }
 
   /** Edit a pattern cell in the WASM replayer */
   setCell(index: number, row: number, channel: number, note: number, instrument: number, effect: number, effectArg: number): void {
