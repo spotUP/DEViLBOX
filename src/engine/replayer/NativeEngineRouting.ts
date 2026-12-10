@@ -1008,6 +1008,12 @@ export async function startNativeEngines(
       // at gain=0 (silent) — only echo throws and channel dub-send sliders
       // ramp it up. SID's dry signal stays connected to master via gainNode.
       if (c64SidEngine) {
+        // Each SID voice is an isolation output (websid voice router).
+        registerPlayingEngine(c64SidEngine);
+        const sidIsolation = c64SidEngine;
+        void reportPlaybackIsolation(undefined, async () => asIsolationCapable(sidIsolation));
+      }
+      if (c64SidEngine) {
         try {
           const { getDrumPadEngine } = await import('@hooks/drumpad/useMIDIPadRouting');
           const dpEngine = getDrumPadEngine();
@@ -1378,6 +1384,7 @@ export function stopNativeEngines(
 /** Stop and dispose one C64 SID engine. SID engines are made per start, not singletons:
  *  only their holder can stop them, so a holder that drops one must call this. */
 export function stopC64SidEngine(c64SidEngine: C64SIDEngine): void {
+  unregisterPlayingEngine(c64SidEngine);
   try {
     c64SidEngine.stop();
     c64SidEngine.dispose();

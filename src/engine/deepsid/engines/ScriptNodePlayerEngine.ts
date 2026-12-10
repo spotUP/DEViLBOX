@@ -11,6 +11,7 @@
  *   window.player.loadMusicFromURL(blobUrl, opts, onOk, onFail) → loads + plays SID data
  */
 
+import { SidStemFifo } from '../sidStemFifo';
 import type { SIDEngineType } from '../DeepSIDEngineManager';
 import { BASIC_ROM, KERNAL_ROM, CHAR_ROM } from '../c64roms';
 import { sidTraceStreamOfVoice } from '../sidTraceStream';
@@ -66,6 +67,14 @@ export class ScriptNodePlayerEngine {
   private readonly bufferSize: number;
   private voiceMask = 0x1FF; // bitmask: bit N=1 → voice N enabled
   private _originalOnaudioprocess: ((e: AudioProcessingEvent) => void) | null = null;
+  /** Live channel isolation (websid): the wide producer, its router and the stem queue. */
+  private voiceSplit: {
+    router: AudioWorkletNode;
+    fifo: SidStemFifo;
+    masks: number[];
+    stemsOn: boolean;
+    restore: () => void;
+  } | null = null;
 
   constructor(
     sidData: Uint8Array,
@@ -558,6 +567,7 @@ export class ScriptNodePlayerEngine {
    */
   dispose(): void {
     this.stop();
+    this.removeVoiceSplit();
     this.removeAfterProcessCallback();
     // Call WASM _emu_teardown to reset emulator state for reuse.
     // The spp_backend_state_* globals ARE the Emscripten Modules.
@@ -613,6 +623,117 @@ export class ScriptNodePlayerEngine {
     } else {
       console.warn('[ScriptNodePlayerEngine] setAfterProcessCallback: _producerNode not available, position updates will not work');
     }
+  }
+
+  /**
+   * Split the voices out for channel isolation (websid only). The stereo
+   * producer node is swapped for one with a stereo stem channel per voice
+   * beside the mix, feeding public/deepsid/SIDVoiceRouter.worklet.js, whose
+   * output 0 goes on to the player's gain node. Stems are switched on only
+   * while a voice is isolated. Returns the router, or null when not possible.
+   * shortcut: at most 15 voices (a ScriptProcessor has 32 channels), and the
+   * stems assume the emulator renders at the context rate (the player's
+   * resampler copies 1:1 then); upgrade if a resampled websid path appears.
+   */
+  async installVoiceSplit(ctx: AudioContext, voices: number): Promise<AudioWorkletNode | null> {
+    if (this.voiceSplit) return this.voiceSplit.router;
+    const player = this.player;
+    const adapter = this.adapter;
+    const mod = adapter?.Module;
+    const old: ScriptProcessorNode | null = player?._producerNode ?? null;
+    if (this.engineType !== 'websid' || !old?.onaudioprocess || !ctx.audioWorklet || typeof mod?._emu_enable_stems !== 'function') return null;
+    const base = import.meta.env.BASE_URL ?? '/';
+    try {
+      await ctx.audioWorklet.addModule(`${base}worklets/channel-outputs.js`);
+      await ctx.audioWorklet.addModule(`${base}deepsid/SIDVoiceRouter.worklet.js`);
+    } catch (err) {
+      console.warn('[ScriptNodePlayerEngine] voice router unavailable:', err);
+      return null;
+    }
+    if (player._producerNode !== old) return null; // torn down while loading
+    const v = Math.min(voices, 15);
+    const width = 2 + 2 * v;
+    const fifo = new SidStemFifo(2 * v);
+    const router = new AudioWorkletNode(ctx, 'sid-voice-router', {
+      numberOfInputs: 1, numberOfOutputs: 5, outputChannelCount: [2, 2, 2, 2, 2],
+      channelCount: width, channelCountMode: 'explicit', channelInterpretation: 'discrete',
+      processorOptions: { voices: v },
+    });
+    const split = { router, fifo, masks: [0, 0, 0, 0], stemsOn: false, restore: () => {} };
+
+    // Queue each chunk's stems as the emulator renders it.
+    const compute = adapter.computeAudioSamples;
+    adapter.computeAudioSamples = (...args: unknown[]) => {
+      const r = compute.apply(adapter, args);
+      if (split.stemsOn) {
+        let table = mod._emu_get_stem_buffers() >> 2;
+        if (!table) { mod._emu_enable_stems(1); table = mod._emu_get_stem_buffers() >> 2; } // a load switches them off
+        const frames = adapter.getAudioBufferLength();
+        if (table) {
+          const heap16: Int16Array = mod.HEAP16;
+          const bases = Array.from({ length: v }, (_, k) => (mod.HEAP32 as Int32Array)[table + k] >> 1);
+          fifo.push(frames, (ch, i) => heap16[bases[ch >> 1] + i * 2 + (ch & 1)] / 32768);
+        }
+      }
+      return r;
+    };
+    split.restore = () => { adapter.computeAudioSamples = compute; };
+
+    // The wide producer: the player fills the mix channels, the stems fill the rest.
+    const fill = old.onaudioprocess;
+    const node = ctx.createScriptProcessor(old.bufferSize, 0, width);
+    let stemOut: Float32Array<ArrayBuffer>[] = [];
+    node.onaudioprocess = (e: AudioProcessingEvent) => {
+      fill.call(old, e);
+      const n = e.outputBuffer.length;
+      if (stemOut[0]?.length !== n) stemOut = Array.from({ length: 2 * v }, () => new Float32Array(n));
+      fifo.take(stemOut, n, adapter._transformer?._numberOfSamplesToRender ?? 0);
+      for (let ch = 0; ch < 2 * v; ch++) e.outputBuffer.copyToChannel(stemOut[ch], 2 + ch);
+    };
+    old.onaudioprocess = null;
+    try { old.disconnect(); } catch { /* not connected */ }
+    node.connect(router);
+    router.connect(player._gainNode);
+    player._producerNode = node;
+    split.restore = () => {
+      adapter.computeAudioSamples = compute;
+      node.onaudioprocess = null;
+      try { node.disconnect(); } catch { /* not connected */ }
+      if (player._producerNode === node) {
+        old.onaudioprocess = fill;
+        old.connect(player._gainNode);
+        player._producerNode = old;
+      }
+    };
+    this.voiceSplit = split;
+    return router;
+  }
+
+  getVoiceRouter(): AudioWorkletNode | null {
+    return this.voiceSplit?.router ?? null;
+  }
+
+  /** Isolation slot `slot` takes the voices in `mask` (0 = free); stems run while any slot is set. */
+  setIsolation(slot: number, mask: number): void {
+    const split = this.voiceSplit;
+    if (!split || slot < 0 || slot >= split.masks.length) return;
+    split.masks[slot] = mask >>> 0;
+    const on = split.masks.some((m) => m !== 0);
+    if (on !== split.stemsOn) {
+      split.fifo.clear();
+      split.stemsOn = on;
+      try { this.adapter?.Module?._emu_enable_stems(on ? 1 : 0); } catch { /* emulator gone */ }
+    }
+    split.router.port.postMessage(mask ? { type: 'addIsolation', slotIndex: slot, channelMask: mask >>> 0 } : { type: 'removeIsolation', slotIndex: slot });
+  }
+
+  private removeVoiceSplit(): void {
+    const split = this.voiceSplit;
+    if (!split) return;
+    this.voiceSplit = null;
+    split.restore();
+    try { this.adapter?.Module?._emu_enable_stems(0); } catch { /* emulator gone */ }
+    try { split.router.disconnect(); } catch { /* not connected */ }
   }
 
   removeAfterProcessCallback(): void {

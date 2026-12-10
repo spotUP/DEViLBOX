@@ -226,6 +226,10 @@ export class C64SIDEngine {
     }
     
     await this.engine.play(this.audioContext, this.gainNode ?? undefined);
+    // Each voice as an isolation output for the master-effect channel targets (websid only).
+    if (this.engine instanceof ScriptNodePlayerEngine) {
+      await this.engine.installVoiceSplit(this.audioContext, 3 * (this.header?.chipCount ?? 1));
+    }
     // Each audio-process callback: the voices to the channel meters and scopes, then the hardware bridge.
     this.setAfterProcessCallback(() => { this.tapVoices(); this.hwProcess?.(); });
 
@@ -248,6 +252,29 @@ export class C64SIDEngine {
       const muted = (mask & (1 << v)) === 0;
       this.engine.setVoiceMask(v, muted);
     }
+  }
+
+  // ── Channel isolation (IsolationCapableEngine, ChannelRoutedEffects) ──
+  // Voice v (chip v / 3, voice v % 3) is bit v of a slot mask; see SIDVoiceRouter.worklet.js.
+
+  supportsIsolationSlots(): boolean { return this.getWorkletNode() !== null; }
+  supportsDubSends(): boolean { return false; } // the SID dub bus has its own voice taps (connectDubSend)
+  maxIsolationSlots(): number { return 4; }
+
+  getWorkletNode(): AudioWorkletNode | null {
+    return this.engine instanceof ScriptNodePlayerEngine ? this.engine.getVoiceRouter() : null;
+  }
+
+  getAudioContext(): AudioContext | null { return this.audioContext; }
+
+  isAvailable(): boolean { return this.getWorkletNode() !== null; }
+
+  addIsolation(slotIndex: number, channelMask: number): void {
+    if (this.engine instanceof ScriptNodePlayerEngine) this.engine.setIsolation(slotIndex, channelMask);
+  }
+
+  removeIsolation(slotIndex: number): void {
+    if (this.engine instanceof ScriptNodePlayerEngine) this.engine.setIsolation(slotIndex, 0);
   }
 
   /** Seconds from render to output: a script-processor backend plays each chunk one buffer after it renders it. */
