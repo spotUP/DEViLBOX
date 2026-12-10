@@ -42,7 +42,7 @@ import { adoptChop, adoptChopCheck } from '@/hooks/tracker/useChopRange';
 import { useChannelMenuItems, type ChannelMenuHandlers } from './useChannelMenuItems';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import { useBlockOperations } from '@hooks/tracker/BlockOperations';
-import { hasVolumeColumn } from '@lib/formats/songCapabilities';
+import { advancedEditFits } from '@lib/formats/songCapabilities';
 import { bakeChordInstrument, insertChordNoteColumns } from '@/lib/chordProgression/chordWriters';
 
 interface CellContextMenuProps {
@@ -469,16 +469,14 @@ export const CellContextMenu: React.FC<CellContextMenuProps> = ({
         label: 'Expand Rows...',
         onClick: () => { useUIStore.getState().openDialogCommand('expand-rows'); onClose(); },
       },
-      { id: 'block-reverse', label: 'Reverse Block', onClick: () => { reverseBlock(); onClose(); } },
-      { id: 'block-duplicate', label: 'Repeat Block to Pattern End', onClick: () => { duplicateBlock(); onClose(); } },
-      // Volume ops write the volume column; formats without one (MOD, ...) drop them.
-      ...(hasVolumeColumn(caps) ? [
-        { id: 'block-scale-volume', label: 'Scale Volume...', onClick: () => { useUIStore.getState().openDialogCommand('scale-volume-block'); onClose(); } },
-        { id: 'block-fade-volume', label: 'Fade Volume...', onClick: () => { useUIStore.getState().openDialogCommand('fade-volume-block'); onClose(); } },
-      ] : []),
-      ...(caps.has('pattern-grid') ? [
-        { id: 'block-remap-instrument', label: 'Remap Instrument...', onClick: () => { useUIStore.getState().openDialogCommand('remap-instrument-block'); onClose(); } },
-      ] : []),
+      // Advanced Edit items: one per-format gate (advancedEditFits) shared with the channel and order list menus.
+      ...([
+        { item: 'reverse-block', id: 'block-reverse', label: 'Reverse Block', onClick: () => { reverseBlock(); onClose(); } },
+        { item: 'repeat-block', id: 'block-duplicate', label: 'Repeat Block to Pattern End', onClick: () => { duplicateBlock(); onClose(); } },
+        { item: 'scale-volume', id: 'block-scale-volume', label: 'Scale Volume...', onClick: () => { useUIStore.getState().openDialogCommand('scale-volume-block'); onClose(); } },
+        { item: 'fade-volume', id: 'block-fade-volume', label: 'Fade Volume...', onClick: () => { useUIStore.getState().openDialogCommand('fade-volume-block'); onClose(); } },
+        { item: 'remap-instrument', id: 'block-remap-instrument', label: 'Remap Instrument...', onClick: () => { useUIStore.getState().openDialogCommand('remap-instrument-block'); onClose(); } },
+      ] as const).filter((e) => advancedEditFits(caps, e.item)).map(({ item: _item, ...entry }) => entry),
       {
         id: 'block-set-instrument',
         label: 'Set Instrument of Selection',

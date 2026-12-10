@@ -7,6 +7,8 @@
 import type { Pattern, TrackerCell, BlockSelection, CursorPosition } from '@typedefs';
 import { EMPTY_CELL } from '@typedefs';
 import { xmNoteToMidi, midiToXMNote } from '@/lib/xmConversions';
+import { decodeVolumeColumn, usesRawVolumeColumn, VOLUME_COLUMN_MAX } from '@/lib/tracker/volumeColumn';
+import { isPitchedNote } from '@lib/tracker/noteValue';
 
 // ---------------------------------------------------------------------------
 // Basic cell / row operations
@@ -380,21 +382,34 @@ function collectCells(
   return cells;
 }
 
+/** Volume level 0-64 a cell's volume column sets, or null (empty, or an XM volume-column command). */
+function volumeLevel(cell: TrackerCell, editorMode: string | null | undefined): number | null {
+  const level = decodeVolumeColumn(cell.volume, editorMode);
+  return level === null ? null : Math.round(level * VOLUME_COLUMN_MAX);
+}
+
+/** Volume-column value for a level 0-64: the plain level in raw-level formats, else the XM set-volume byte. */
+function encodeVolumeLevel(level: number, editorMode: string | null | undefined): number {
+  const v = Math.min(VOLUME_COLUMN_MAX, Math.max(0, Math.round(level)));
+  return usesRawVolumeColumn(editorMode) ? v : 0x10 + v;
+}
+
+/** Scale every volume the scope sets; empty cells and volume-column commands stay as they are. */
 export function scaleVolumeHelper(
   pattern: Pattern,
   scope: 'block' | 'track' | 'pattern',
   factor: number,
   sel: BlockSelection | null,
   cursor: CursorPosition,
+  editorMode?: string | null,
 ): void {
-  const cells = collectCells(pattern, scope, sel, cursor);
-  cells.forEach((cell) => {
-    if (cell.volume !== null && cell.volume !== undefined) {
-      cell.volume = Math.min(0x40, Math.max(0, Math.round(cell.volume * factor)));
-    }
+  collectCells(pattern, scope, sel, cursor).forEach((cell) => {
+    const level = volumeLevel(cell, editorMode);
+    if (level !== null) cell.volume = encodeVolumeLevel(level * factor, editorMode);
   });
 }
 
+/** Linear fade over the scope, written to cells that start a note or already set a volume. */
 export function fadeVolumeHelper(
   pattern: Pattern,
   scope: 'block' | 'track' | 'pattern',
@@ -402,14 +417,15 @@ export function fadeVolumeHelper(
   endVol: number,
   sel: BlockSelection | null,
   cursor: CursorPosition,
+  editorMode?: string | null,
 ): void {
   const cells = collectCells(pattern, scope, sel, cursor);
   const count = cells.length;
   if (count < 2) return;
   cells.forEach((cell, index) => {
+    if (volumeLevel(cell, editorMode) === null && !isPitchedNote(cell.note)) return;
     const t = index / (count - 1);
-    const volume = Math.round(startVol + t * (endVol - startVol));
-    cell.volume = Math.min(0x40, Math.max(0, volume));
+    cell.volume = encodeVolumeLevel(startVol + t * (endVol - startVol), editorMode);
   });
 }
 

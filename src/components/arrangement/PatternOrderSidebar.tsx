@@ -13,7 +13,7 @@ import { Copy, Trash2, Plus, ArrowUpDown, Search, FileUp } from 'lucide-react';
 import { useUIStore, type DialogCommand } from '@stores/useUIStore';
 import { useCursorStore } from '@stores/useCursorStore';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
-import { hasVolumeColumn } from '@lib/formats/songCapabilities';
+import { advancedEditFits } from '@lib/formats/songCapabilities';
 import { downloadPattern } from '@lib/export/PatternExport';
 import { downloadTrack } from '@lib/export/TrackExport';
 
@@ -288,23 +288,18 @@ export const PatternOrderSidebar: React.FC = () => {
         })),
       },
       { type: 'divider' as const },
-      // Volume ops write the volume column; remap writes the instrument column.
-      ...(hasVolumeColumn(caps) ? [
-        { id: 'pattern-scale-volume', label: 'Scale Pattern Volume...', onClick: () => openOnPosition(ctxMenu.posIdx, 'scale-volume-pattern') },
-        { id: 'pattern-fade-volume', label: 'Fade Pattern Volume...', onClick: () => openOnPosition(ctxMenu.posIdx, 'fade-volume-pattern') },
-      ] : []),
-      ...(caps.has('pattern-grid') ? [
-        { id: 'pattern-remap-instrument', label: 'Remap Instrument in Pattern...', onClick: () => openOnPosition(ctxMenu.posIdx, 'remap-instrument-pattern') },
-        { id: 'song-remap-instrument', label: 'Remap Instrument in Song...', onClick: () => openOnPosition(ctxMenu.posIdx, 'remap-instrument-song') },
-      ] : []),
-      { id: 'find-replace', label: 'Find and Replace...', icon: <Search size={12} />, shortcut: 'Ctrl+F', onClick: () => openOnPosition(ctxMenu.posIdx, 'find-replace') },
-      { id: 'song-cleanup', label: 'Song Cleanup...', onClick: () => openOnPosition(ctxMenu.posIdx, 'song-cleanup') },
-      // FT2 pattern (.xp) and track (.xt) files: XM/MOD songs only.
-      ...(caps.formatId === 'xm' || caps.formatId === 'mod' ? [
-        { id: 'export-pattern-xp', label: 'Export Pattern (.xp)', icon: <FileUp size={12} />, onClick: () => runOnPosition(ctxMenu.posIdx, () => downloadPattern(currentPattern())) },
-        { id: 'export-track-xt', label: 'Export Cursor Channel (.xt)', icon: <FileUp size={12} />, onClick: () => runOnPosition(ctxMenu.posIdx, () => downloadTrack(useCursorStore.getState().cursor.channelIndex, currentPattern())) },
-      ] : []),
-      { type: 'divider' as const },
+      // Advanced Edit items: one per-format gate (advancedEditFits) shared with the block and channel menus.
+      ...([
+        { item: 'scale-volume', id: 'pattern-scale-volume', label: 'Scale Pattern Volume...', onClick: () => openOnPosition(ctxMenu.posIdx, 'scale-volume-pattern') },
+        { item: 'fade-volume', id: 'pattern-fade-volume', label: 'Fade Pattern Volume...', onClick: () => openOnPosition(ctxMenu.posIdx, 'fade-volume-pattern') },
+        { item: 'remap-instrument', id: 'pattern-remap-instrument', label: 'Remap Instrument in Pattern...', onClick: () => openOnPosition(ctxMenu.posIdx, 'remap-instrument-pattern') },
+        { item: 'remap-instrument', id: 'song-remap-instrument', label: 'Remap Instrument in Song...', onClick: () => openOnPosition(ctxMenu.posIdx, 'remap-instrument-song') },
+        { item: 'find-replace', id: 'find-replace', label: 'Find and Replace...', icon: <Search size={12} />, shortcut: 'Ctrl+F', onClick: () => openOnPosition(ctxMenu.posIdx, 'find-replace') },
+        { item: 'song-cleanup', id: 'song-cleanup', label: 'Song Cleanup...', onClick: () => openOnPosition(ctxMenu.posIdx, 'song-cleanup') },
+        { item: 'export-xp-xt', id: 'export-pattern-xp', label: 'Export Pattern (.xp)', icon: <FileUp size={12} />, onClick: () => runOnPosition(ctxMenu.posIdx, () => downloadPattern(currentPattern())) },
+        { item: 'export-xp-xt', id: 'export-track-xt', label: 'Export Cursor Channel (.xt)', icon: <FileUp size={12} />, onClick: () => runOnPosition(ctxMenu.posIdx, () => downloadTrack(useCursorStore.getState().cursor.channelIndex, currentPattern())) },
+      ] as const).filter((e) => advancedEditFits(caps, e.item)).map(({ item: _item, ...entry }) => entry),
+      ...(caps.has('pattern-edit') ? [{ type: 'divider' as const }] : []),
       {
         id: 'delete',
         label: 'Remove position',

@@ -53,7 +53,7 @@ import { useFormatStore } from '@stores/useFormatStore';
 import { useGTUltraStore } from '@stores/useGTUltraStore';
 import { getActiveDubBus } from '@engine/dub/DubBus';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
-import { hasVolumeColumn } from '@lib/formats/songCapabilities';
+import { advancedEditFits } from '@lib/formats/songCapabilities';
 import { useCursorStore } from '@stores/useCursorStore';
 import { getParamsForFormat, groupParams, automationFormatForEditorMode } from '../../engine/automation/AutomationParams';
 
@@ -642,13 +642,14 @@ export function useChannelMenuItems(
         onClick: () => onInterpolate(channelIndex),
       },
       // Track-scope ops act on the cursor channel, so move the cursor to this channel first.
-      ...(hasVolumeColumn(caps) ? [
-        { id: 'track-scale-volume', label: 'Scale Volume...', onClick: () => { useCursorStore.getState().moveCursorToChannel(channelIndex); useUIStore.getState().openDialogCommand('scale-volume-track'); } },
-        { id: 'track-fade-volume', label: 'Fade Volume...', onClick: () => { useCursorStore.getState().moveCursorToChannel(channelIndex); useUIStore.getState().openDialogCommand('fade-volume-track'); } },
-      ] : []),
-      ...(caps.has('pattern-grid') ? [
-        { id: 'track-remap-instrument', label: 'Remap Instrument...', onClick: () => { useCursorStore.getState().moveCursorToChannel(channelIndex); useUIStore.getState().openDialogCommand('remap-instrument-track'); } },
-      ] : []),
+      ...([
+        { item: 'scale-volume', id: 'track-scale-volume', label: 'Scale Volume...', cmd: 'scale-volume-track' },
+        { item: 'fade-volume', id: 'track-fade-volume', label: 'Fade Volume...', cmd: 'fade-volume-track' },
+        { item: 'remap-instrument', id: 'track-remap-instrument', label: 'Remap Instrument...', cmd: 'remap-instrument-track' },
+      ] as const).filter((e) => advancedEditFits(caps, e.item)).map((e) => ({
+        id: e.id, label: e.label,
+        onClick: () => { useCursorStore.getState().moveCursorToChannel(channelIndex); useUIStore.getState().openDialogCommand(e.cmd); },
+      })),
       { type: 'divider' },
       // B/D Command Animations
       {

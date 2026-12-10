@@ -1670,7 +1670,7 @@ export const useTrackerStore = create<TrackerStore>()(
       set((state) => {
         const pattern = state.patterns[state.currentPatternIndex];
         const { cursor, selection } = useCursorStore.getState();
-        scaleVolumeHelper(pattern, scope, factor, selection, cursor);
+        scaleVolumeHelper(pattern, scope, factor, selection, cursor, useFormatStore.getState().editorMode);
       });
       refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('SCALE_VOLUME', 'Scale volume', patternIndex, beforePattern, get().patterns[patternIndex]);
@@ -1684,7 +1684,7 @@ export const useTrackerStore = create<TrackerStore>()(
       set((state) => {
         const pattern = state.patterns[state.currentPatternIndex];
         const { cursor, selection } = useCursorStore.getState();
-        fadeVolumeHelper(pattern, scope, startVol, endVol, selection, cursor);
+        fadeVolumeHelper(pattern, scope, startVol, endVol, selection, cursor, useFormatStore.getState().editorMode);
       });
       refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('FADE_VOLUME', 'Fade volume', patternIndex, beforePattern, get().patterns[patternIndex]);

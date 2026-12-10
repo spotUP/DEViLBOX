@@ -25,6 +25,7 @@ import { isKeyHandled } from '@lib/tracker/keyHandledSentinel';
 import { formatModeOwnsEditKey, windowHandlerWritesCells } from '@lib/tracker/formatModeKeyOwnership';
 import { formatKeyOwnedBy } from '@components/tracker/formatKeyboard';
 import { clearFieldAtCursor, clearCellAtCursor, backspaceField } from '@engine/keyboard/commands/edit';
+import { patternSourceEditable } from '@lib/formats/songCapabilities';
 
 /** PT default jump rows for F6-F10 (0=0%, 1=25%, 2=50%, 3=75%, 4=last row) */
 function ptDefaultJumpRow(posIndex: number, patternLength: number): number {
@@ -135,7 +136,7 @@ export const useTrackerInput = () => {
   // (UADE classic mode, C64 SID files). Editing has no effect on playback
   // because native engines play the raw binary, not the extracted patterns.
   const sourceFormat = pattern?.importMetadata?.sourceFormat;
-  const isPatternEditable = sourceFormat !== 'UADE' && sourceFormat !== 'SID';
+  const isPatternEditable = patternSourceEditable(sourceFormat);
 
   // Track last Esc press for double-Esc panic (kill all notes)
   const lastEscPressRef = useRef<number>(0);

@@ -16,7 +16,7 @@ import { furnaceChipFamilies } from './furnaceChipFamilies';
 import type { SynthType } from '@typedefs/instrument';
 import { isPitchedNote, noteValueName, NOTE_HIGHEST } from '@lib/tracker/noteValue';
 
-export type SongCapability = 'fm' | 'sid-filter' | 'filter' | 'macros' | 'wavetables' | 'samples' | 'envelopes' | 'pattern-grid' | 'note-off';
+export type SongCapability = 'fm' | 'sid-filter' | 'filter' | 'macros' | 'wavetables' | 'samples' | 'envelopes' | 'pattern-grid' | 'note-off' | 'pattern-edit';
 
 export interface SongCapabilityInput {
   activeFormatId?: string | null;
@@ -57,8 +57,16 @@ const SONG_FORMAT_IDS: Record<string, string> = { MOD: 'mod', XM: 'xm', IT: 'it'
 
 const CAP_NAMES: Record<SongCapability, string> = {
   fm: 'FM operators', 'sid-filter': 'SID filter', filter: 'filter', macros: 'instrument macros',
-  wavetables: 'wavetables', samples: 'samples', envelopes: 'envelopes', 'pattern-grid': 'pattern grid', 'note-off': 'note-off',
+  wavetables: 'wavetables', samples: 'samples', envelopes: 'envelopes', 'pattern-grid': 'pattern grid', 'note-off': 'note-off', 'pattern-edit': 'editable pattern grid',
 };
+
+/**
+ * Patterns imported from a playback-only source (UADE classic, raw SID) are read-only: the native
+ * engine plays the original binary, so an edit would never be heard. Shared by typing and menu edits.
+ */
+export function patternSourceEditable(sourceFormat: string | null | undefined): boolean {
+  return sourceFormat !== 'UADE' && sourceFormat !== 'SID';
+}
 
 function withUi(id: string | null | undefined): string | null {
   return id && getEditableFormat(id)?.ui ? id : null;
@@ -89,6 +97,7 @@ function present(ui: FormatUiCapabilities | null, limits: FormatConstraints | nu
     case 'envelopes': return limits?.supportsEnvelopes !== false;
     case 'pattern-grid': return ui.hasPatternGrid !== false;
     case 'note-off': return ui.noteOff !== false && limits?.noteOff !== false;
+    case 'pattern-edit': return ui.hasPatternGrid !== false;
   }
 }
 
@@ -103,10 +112,12 @@ export function songCapabilities(
   const ui = descUi && songFamilies ? { ...descUi, chipFamilies: songFamilies } : descUi;
   const limits = ui?.limits ? limitsTable[ui.limits] ?? null : null;
   const formatName = formatId ? formatDisplayName(formatId) : null;
+  const sourceEditable = patternSourceEditable(input.sourceFormat);
+  const has = (cap: SongCapability) => (cap !== 'pattern-edit' || sourceEditable) && present(ui, limits, cap);
   return {
     formatId, formatName, family: ui?.family ?? null, ui, limits,
-    has: (cap) => present(ui, limits, cap),
-    reason: (cap) => present(ui, limits, cap) ? null : `${formatName} songs have no ${CAP_NAMES[cap]}`,
+    has,
+    reason: (cap) => has(cap) ? null : `${formatName ?? 'Playback-only'} songs have no ${CAP_NAMES[cap]}`,
     instrumentFits: (synthType) => isSynthAllowed(formatId, synthType),
     effectFits: (effTyp) => !ui?.effectTypes || ui.effectTypes.includes(effTyp),
     effectReason: (effTyp) => !ui?.effectTypes || ui.effectTypes.includes(effTyp) ? null
@@ -227,6 +238,27 @@ export function formatEffectColumns(metaCols: number | undefined, ui: SongCapabi
 /** True when the song format stores a volume column (volume scale/fade ops need one). Unrestricted song = true. */
 export function hasVolumeColumn(caps: Pick<SongCapabilities, 'ui' | 'limits'>): boolean {
   return !(caps.limits?.volumeColumn === 'none' || caps.ui?.volumeColumn === false);
+}
+
+/** Advanced Edit items of the block, channel and order list menus. */
+export type AdvancedEditItem =
+  | 'reverse-block' | 'repeat-block' | 'scale-volume' | 'fade-volume' | 'remap-instrument'
+  | 'find-replace' | 'song-cleanup' | 'export-xp-xt';
+
+/**
+ * One gate for every Advanced Edit menu item: the song needs an editable pattern grid, volume
+ * ops need a volume column, and the FT2 .xp/.xt files only hold XM/MOD patterns.
+ */
+export function advancedEditFits(
+  caps: Pick<SongCapabilities, 'has' | 'ui' | 'limits' | 'formatId'>, item: AdvancedEditItem,
+): boolean {
+  if (!caps.has('pattern-edit')) return false;
+  switch (item) {
+    case 'scale-volume':
+    case 'fade-volume': return hasVolumeColumn(caps);
+    case 'export-xp-xt': return caps.formatId === 'xm' || caps.formatId === 'mod';
+    default: return true;
+  }
 }
 
 export function formatColumnVisibility<T extends { volume: boolean; effect2: boolean; pan: boolean }>(
