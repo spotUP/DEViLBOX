@@ -164,6 +164,7 @@ import {
   getMasterEffectNode as _getMasterEffectNode,
   getMasterEffectAnalysers as _getMasterEffectAnalysers,
   updateMasterEffectParams as _updateMasterEffectParams,
+  rampMasterEffectParam as _rampMasterEffectParam,
   updateInstrumentEffectParams as _updateInstrumentEffectParams,
   registerSidechainResolver,
 } from './tone/MasterEffectsChain';
@@ -5647,6 +5648,13 @@ export class ToneEngine {
 
   public updateMasterEffectParams(effectId: string, config: EffectConfig): void {
     _updateMasterEffectParams(this._masterFxCtx, effectId, config);
+  }
+
+  /** Lane playback ramp on one master effect parameter (see MasterEffectsChain). */
+  public rampMasterEffectParam(
+    effectId: string, key: string, v0: number, v1: number, t0: number, dur: number, exponential: boolean,
+  ): number | null {
+    return _rampMasterEffectParam(this._masterFxCtx, effectId, key, v0, v1, t0, dur, exponential);
   }
 
   public updateInstrumentEffectParams(effectId: string, config: EffectConfig): void {

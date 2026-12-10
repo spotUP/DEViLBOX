@@ -540,6 +540,52 @@ export function getMasterEffectNode(ctx: MasterEffectsContext, effectId: string)
 }
 
 /**
+ * Lane playback: move one master effect parameter from `v0` at `t0` to `v1` at
+ * `t0 + dur` on the audio node itself, with no store write. AudioParams (Tone
+ * Filter frequency / Q / gain, every Tone `wet`) get a real ramp; DSP driven by
+ * messages or setters (WASM worklets, Moog / Dub filter) gets `v0` at the row
+ * start. The stored config follows the node, so a later knob diff stays right.
+ * `wet` is 0-100 like EffectConfig.wet. Returns the value the node holds after
+ * the row, or null when the effect is not in this chain (aimed at channels, or
+ * not built yet); the caller then falls back to the store.
+ */
+export function rampMasterEffectParam(
+  ctx: MasterEffectsContext,
+  effectId: string,
+  key: string,
+  v0: number,
+  v1: number,
+  t0: number,
+  dur: number,
+  exponential: boolean,
+): number | null {
+  const data = ctx.masterEffectConfigs.get(effectId);
+  if (!data) return null;
+  const inner = ((data.node as { _innerEffect?: object })._innerEffect ?? data.node) as Record<string, unknown>;
+  const isWet = key === 'wet';
+  const scale = isWet ? 0.01 : 1;
+  const target = isWet || data.config.type === 'Filter' ? inner[key] : undefined;
+  let applied = v0;
+  if (target instanceof Tone.Param || target instanceof Tone.Signal) {
+    const a = v0 * scale;
+    const b = v1 * scale;
+    target.cancelScheduledValues(t0);
+    target.setValueAtTime(a, t0);
+    if (exponential && a > 0 && b > 0) target.exponentialRampToValueAtTime(b, t0 + dur);
+    else target.linearRampToValueAtTime(b, t0 + dur);
+    applied = v1;
+  } else if (isWet) {
+    setEffectWet(inner, v0 / 100);
+  } else {
+    ctx.applyEffectParametersDiff(data.node, data.config.type, { [key]: v0 });
+  }
+  data.config = isWet
+    ? { ...data.config, wet: applied }
+    : { ...data.config, parameters: { ...data.config.parameters, [key]: applied } };
+  return applied;
+}
+
+/**
  * Returns the pre/post AnalyserNodes for a master effect by ID.
  * Pre-analyser receives the signal before the effect; post receives after.
  * Returns null if the effect ID is not found (effect disabled or not yet built).

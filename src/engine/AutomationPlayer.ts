@@ -14,7 +14,8 @@ import { isDevilboxSynth } from '@typedefs/synth';
 import type { TrackerCell, Pattern } from '@typedefs';
 import { interpolateAutomationValue } from '@typedefs/automation';
 import type { AutomationCurve } from '@typedefs/automation';
-import { routeParameterToEngine, DUB_MOVE_KINDS } from '@/midi/performance/parameterRouter';
+import { routeParameterToEngine, rampMasterFxParameter, DUB_MOVE_KINDS } from '@/midi/performance/parameterRouter';
+import { parseMasterFxParam } from './automation/MasterFxAutomationParams';
 import { isWholeSongSynth } from './wholeSongSynths';
 import { applyWholeSongAutomation } from './wholeSongAutomation';
 
@@ -465,8 +466,12 @@ export class AutomationPlayer {
    * Apply automation values for all channels at a specific row.
    * Accepts fractional rows for sub-row (tick-level) automation resolution.
    * Column values are read from the integer row; curve interpolation uses the exact fractional position.
+   *
+   * `timing` (row start on the audio clock, row length in seconds) lets
+   * master effect curves ramp on the node across the row instead of stepping
+   * once per row.
    */
-  public processPatternRow(row: number): void {
+  public processPatternRow(row: number, timing?: { time: number; duration: number }): void {
     if (!this.currentPattern) return;
 
     const intRow = Math.floor(row);
@@ -514,6 +519,14 @@ export class AutomationPlayer {
         const curveValue = this.getCurveValue(this.currentPattern.id, -1, parameter, row);
         if (curveValue !== null) {
           try {
+            if (timing && parseMasterFxParam(parameter)) {
+              // Last row holds its value: the next pattern's curve is not known here.
+              const next = row + 1 < this.currentPattern.length
+                ? this.getCurveValue(this.currentPattern.id, -1, parameter, row + 1)
+                : null;
+              rampMasterFxParameter(parameter, curveValue, next ?? curveValue, timing.time, timing.duration);
+              continue;
+            }
             routeParameterToEngine(parameter, curveValue, undefined, 'lane');
           } catch (err) {
             console.warn('[AutomationPlayer] global route failed for', parameter, err);

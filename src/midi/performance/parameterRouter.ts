@@ -12,6 +12,8 @@
 import { useInstrumentStore } from '../../stores/useInstrumentStore';
 import { useAudioStore } from '../../stores/useAudioStore';
 import { getToneEngine } from '../../engine/ToneEngine';
+import { parseMasterFxParam, findMasterFxParamDef, denormalizeMasterFx } from '../../engine/automation/MasterFxAutomationParams';
+import type { EffectConfig } from '../../types/instrument';
 import { getChannelFilterManager } from '../../engine/ChannelFilterManager';
 import { useDJStore } from '../../stores/useDJStore';
 type DJEngineModule = typeof import('../../engine/dj/DJEngine');
@@ -1152,6 +1154,55 @@ export function registerRoute(param: string, route: ParameterRoute): void {
 // Routes master effect parameters to the ToneEngine master effects chain.
 // ============================================================================
 
+function resolveMasterFxParam(param: string) {
+  const parsed = parseMasterFxParam(param);
+  if (!parsed) return null;
+  const effect = useAudioStore.getState().masterEffects.find((e) => e.id === parsed.effectId);
+  const def = effect && findMasterFxParamDef(effect.type, parsed.key);
+  return effect && def ? { effect, key: parsed.key, def } : null;
+}
+
+function writeMasterFxToStore(effect: EffectConfig, key: string, value: number): void {
+  const store = useAudioStore.getState();
+  if (key === 'wet') store.updateMasterEffect(effect.id, { wet: value });
+  else store.updateMasterEffect(effect.id, { parameters: { [key]: value } });
+}
+
+/** Last value lane playback left on each master effect node, written to the store on stop. */
+const laneMasterFxValues = new Map<string, number>();
+
+/**
+ * Lane playback for `masterFx.<effectId>.<key>`: ramp the effect node from
+ * lane value `n0` at `t0` to `n1` at `t0 + dur` (one row), with no store write
+ * per value. Falls back to the store when the effect is not in the master
+ * chain. Other parameters route as usual with `n0`.
+ */
+export function rampMasterFxParameter(param: string, n0: number, n1: number, t0: number, dur: number): void {
+  const target = resolveMasterFxParam(param);
+  if (!target) {
+    if (!parseMasterFxParam(param)) routeParameterToEngine(param, n0, undefined, 'lane');
+    return;
+  }
+  fireParamLiveSubscribers(param, n0);
+  if (!target.effect.enabled) return;
+  const v0 = denormalizeMasterFx(target.def, n0);
+  const v1 = denormalizeMasterFx(target.def, n1);
+  const applied = getToneEngine().rampMasterEffectParam(
+    target.effect.id, target.key, v0, v1, t0, dur, target.def.scale === 'log',
+  );
+  if (applied === null) writeMasterFxToStore(target.effect, target.key, v0);
+  else laneMasterFxValues.set(param, applied);
+}
+
+/** Write the values lane playback left on the nodes into the store (stop / seek), so editors match. */
+export function flushMasterFxLaneValues(): void {
+  for (const [param, value] of laneMasterFxValues) {
+    const target = resolveMasterFxParam(param);
+    if (target) writeMasterFxToStore(target.effect, target.key, value);
+  }
+  laneMasterFxValues.clear();
+}
+
 function routeMasterFXParameter(param: string, normalizedValue: number): void {
   try {
     const audioStore = useAudioStore.getState();
@@ -1178,6 +1229,13 @@ function routeMasterFXParameter(param: string, normalizedValue: number): void {
       // Limiter ceiling: 0-1 → -20..0 dB
       const dB = -20 + normalizedValue * 20;
       engine.masterChannel.volume.rampTo(Math.min(0, dB), 0.02);
+      return;
+    }
+
+    // 'masterFx.<effectId>.<key>': one parameter of one effect, by id.
+    const byId = resolveMasterFxParam(param);
+    if (byId) {
+      writeMasterFxToStore(byId.effect, byId.key, denormalizeMasterFx(byId.def, normalizedValue));
       return;
     }
 

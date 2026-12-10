@@ -6,7 +6,7 @@
  *
  * Implementation: thin wrapper around `AutomationLane` with
  * `channelIndex={-1}` as the sentinel. `useChannelAutomationParams(-1)`
- * returns only the global + dub param subset so the picker doesn't
+ * returns only the global + dub + master effect param subset so the picker doesn't
  * confuse users by listing synth-specific params that can't go on a
  * pattern-level lane.
  *
@@ -37,10 +37,10 @@ export const GlobalAutomationLane: React.FC<GlobalAutomationLaneProps> = ({
   return (
     <div
       className="flex items-center gap-2 px-2 py-1 border-b border-accent-highlight/40 bg-accent-highlight/5"
-      title="Global lane — bus-wide dub params + song-level BPM / master volume. Curves drawn here affect playback regardless of which channel you're on."
+      title="Global lane: bus-wide dub parameters, song-level tempo and master volume, and master effect parameters. Curves drawn here affect playback whichever channel you are on."
     >
-      <span className="flex-shrink-0 text-[9px] font-mono font-bold text-accent-highlight uppercase tracking-wider px-1">
-        ⬢ GLOBAL FX
+      <span className="flex-shrink-0 text-[9px] font-mono text-accent-highlight uppercase tracking-wider px-1">
+        Global
       </span>
       <div className="flex-1 min-w-0">
         <AutomationLane

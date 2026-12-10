@@ -8,6 +8,10 @@ import { useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useTrackerStore, useInstrumentStore } from '@stores';
 import { useFormatStore } from '@/stores/useFormatStore';
+import { useAudioStore } from '@/stores/useAudioStore';
+import { EffectRegistry } from '@engine/registry/EffectRegistry';
+import { getMasterFxParamDefs, masterFxParamId } from '@/engine/automation/MasterFxAutomationParams';
+import type { EffectConfig } from '@typedefs/instrument';
 import { getNKSParametersForSynth, MIXER_NKS_PARAMETERS, GLOBAL_NKS_PARAMETERS, DUB_NKS_PARAMETERS, DUB_CHANNEL_SEND_PARAM } from '@/midi/performance/synthParameterMaps';
 import { NKSSection } from '@/midi/performance/types';
 import type { NKSParameter } from '@/midi/performance/types';
@@ -210,6 +214,36 @@ export function getAutomatableParamsForChannel(
   });
 }
 
+/**
+ * One picker group per master effect the Global lane can drive, in chain
+ * order, labelled by the effect's name (numbered when a type repeats).
+ */
+export function masterFxAutomationGroups(effects: EffectConfig[]): ParameterGroup[] {
+  const color = getSectionColor(NKSSection.EFFECTS);
+  const groups: ParameterGroup[] = [];
+  effects.forEach((fx, i) => {
+    const defs = getMasterFxParamDefs(fx.type);
+    if (defs.length === 0) return;
+    const name = EffectRegistry.get(fx.type)?.name ?? fx.type;
+    const repeats = effects.filter((e) => e.type === fx.type).length > 1;
+    const label = repeats ? `${name} (Slot ${i + 1})` : name;
+    groups.push({
+      label,
+      section: NKSSection.EFFECTS,
+      params: defs.map((d) => ({
+        key: masterFxParamId(fx.id, d.key),
+        name: `${label}: ${d.label}`,
+        shortLabel: makeShortLabel(d.label),
+        section: NKSSection.EFFECTS,
+        color,
+        min: d.min,
+        max: d.max,
+      })),
+    });
+  });
+  return groups;
+}
+
 /** React hook: subscribes to stores with targeted selectors, memoized */
 export function useChannelAutomationParams(channelIndex: number): {
   params: AutomatableParamInfo[];
@@ -235,6 +269,8 @@ export function useChannelAutomationParams(channelIndex: number): {
   const editorMode = useFormatStore((s) => s.editorMode);
   // Re-resolve when the loaded song (and so the engine that plays it) changes.
   const songEngineSynthType = useFormatStore(() => getSongEngineSynthType());
+  // Re-resolve the Global lane when master effects are added, removed or reordered.
+  const masterFxKey = useAudioStore((s) => s.masterEffects.map((e) => `${e.id}:${e.type}`).join('|'));
 
   return useMemo(() => {
     // Global lane sentinel — show only bus-wide + song-level params.
@@ -248,10 +284,11 @@ export function useChannelAutomationParams(channelIndex: number): {
       const dubParams = nksToAutomatable(DUB_NKS_PARAMETERS)
         .filter(p => p.key !== DUB_CHANNEL_SEND_PARAM.id);
       const globalParams = nksToAutomatable(GLOBAL_NKS_PARAMETERS);
-      const params = [...globalParams, ...dubParams];
+      const fxGroups = masterFxAutomationGroups(useAudioStore.getState().masterEffects);
+      const params = [...globalParams, ...dubParams, ...fxGroups.flatMap((g) => g.params)];
       return {
         params,
-        groups: groupParamsBySection(params),
+        groups: [...groupParamsBySection([...globalParams, ...dubParams]), ...fxGroups],
         synthType: null,
         instrumentName: 'Global',
       };
@@ -274,5 +311,5 @@ export function useChannelAutomationParams(channelIndex: number): {
       synthType,
       instrumentName: instrumentInfo?.name ?? null,
     };
-  }, [instrumentInfo, instrumentId, editorMode, songEngineSynthType, channelIndex]);
+  }, [instrumentInfo, instrumentId, editorMode, songEngineSynthType, channelIndex, masterFxKey]);
 }

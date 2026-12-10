@@ -38,6 +38,7 @@ import { StereoSeparationNode } from './StereoSeparationNode';
 import { resolvePt2NodeSeparation } from './stereoSeparationPolicy';
 // getNativeAudioNode used in audio-context utilities
 import { getAutomationPlayer } from './AutomationPlayer';
+import { flushMasterFxLaneValues } from '@/midi/performance/parameterRouter';
 import { syncCaptureToStore, resetCaptureSync } from './automation/AutomationCaptureSync';
 import { useTransportStore, cancelPendingRowUpdate } from '@/stores/useTransportStore';
 import { useTrackerStore } from '@/stores/useTrackerStore';
@@ -1388,14 +1389,14 @@ export class TrackerReplayer {
    * automation applies at row boundaries without the TS scheduler running.
    * Sub-row interpolation only happens via processTick (non-WASM path).
    */
-  private applyAutomationForRow(): void {
+  private applyAutomationForRow(timing?: { time: number; duration: number }): void {
     if (!this.song) return;
     const ap = getAutomationPlayer();
     const curPattern = this.song.patterns[this.song.songPositions[this.songPos]];
     if (!curPattern) return;
     ap.setPattern(curPattern);
     ap.setAutomationData(useAutomationStore.getState().buildAutomationData());
-    ap.processPatternRow(this.pattPos);
+    ap.processPatternRow(this.pattPos, timing);
   }
 
   /**
@@ -3410,6 +3411,8 @@ export class TrackerReplayer {
   }
 
   stop(preservePosition = true, skipNativeStop = false): void {
+    // Lane playback moved master effect nodes without store writes; settle the store on them.
+    flushMasterFxLaneValues();
     // Sync transport store to the last visually-displayed row before stopping.
     // The pattern editor reads currentRow from the store when stopped (line 1134
     // of the pattern editor). Use lastDequeuedState (what was on screen) rather
@@ -3812,6 +3815,9 @@ export class TrackerReplayer {
     // the TS scheduler drives note triggering for synth instruments. WASM-backed
     // formats handle notes via fireHybridNotesForRow() from engine callbacks.
     if (!this._suppressNotes && this.currentTick === 0) {
+      // The TS scheduler is the only row clock here (no engine dispatches
+      // positions), so curve automation runs from it too.
+      this.applyAutomationForRow({ time: safeTime, duration: tickInterval * this.speed });
       this.processRowForSynths(safeTime);
       this.fireScratchEffectsForRow(safeTime);
     }
@@ -3912,7 +3918,7 @@ export class TrackerReplayer {
       // processTick replays Xnn for the TS scheduler; this is the engine-driven row.
       if (this._suppressNotes) this.fireScratchEffectsForRow(time);
     };
-    this.coordinator.context.applyAutomation = () => this.applyAutomationForRow();
+    this.coordinator.context.applyAutomation = (timing) => this.applyAutomationForRow(timing);
     this.coordinator.context.audioContext = Tone.getContext().rawContext as AudioContext;
     this.coordinator.context.enforceLoop = (position) => this.enforcePatternLoopOnEngine(position);
     // songPos / pattPos already live on coordinator (mirrored via accessor)

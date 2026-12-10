@@ -197,7 +197,7 @@ export interface PlaybackContext {
    * Sub-row interpolation is still handled by processTick for non-WASM
    * formats — WASM engines only report row changes, not sub-row positions.
    */
-  applyAutomation: (() => void) | null;
+  applyAutomation: ((timing: { time: number; duration: number }) => void) | null;
   /**
    * Audio context, used to read outputLatency for latency-compensated visuals.
    * If null, no latency compensation is applied.
@@ -363,7 +363,8 @@ export class PlaybackCoordinator {
       // Should never happen in production; only during tests with no engine.
       time = performance.now() / 1000;
     }
-    this.stateRing.queue(time, row, patternNum, position, 0, (2.5 / ctx.bpm) * ctx.speed);
+    const rowDuration = (2.5 / ctx.bpm) * ctx.speed;
+    this.stateRing.queue(time, row, patternNum, position, 0, rowDuration);
     if (this.onRowChange) {
       this.onRowChange(row, patternNum, position);
     }
@@ -380,7 +381,9 @@ export class PlaybackCoordinator {
     // boundaries from here so WASM-backed formats get curve playback
     // without depending on processTick.
     if (ctx.applyAutomation) {
-      ctx.applyAutomation();
+      // Audio (not heard) time: the ramp runs in the graph next to the engine's output.
+      const now = ctx.audioContext?.currentTime ?? 0;
+      ctx.applyAutomation({ time: Math.max(now, noteTime ?? now), duration: rowDuration });
     }
   }
 
