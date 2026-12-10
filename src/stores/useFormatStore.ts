@@ -2034,5 +2034,8 @@ useFormatStore.subscribe((s) => {
   // The file header names the editor where one format has several (MOD tag, XM tracker name, MED id).
   // MMD0-MMD2 play through UADE, MMD3 through libopenmpt (AmigaFormatParsers), so both carriers are read.
   const headerKeys = headerThemeKeys(themeKeyOf.keys[2], s.libopenmptFileData ?? s.startrekkerAMFileData ?? s.uadeEditableFileData ?? s.s98FileData);
-  useThemeStore.getState().setActiveFormat([s.sourceThemeKey, ...orderThemeKeys(chipKeys.filter((k): k is string => !!k), headerKeys, themeKeyOf.keys), s.activeFormatId, s.songFormat].filter((k): k is string => !!k));
+  // `songFormat` is the engine format (`MOD` for many Amiga parsers): a look key only for a song with no file (new song, preset).
+  // A file format with no editor of its own shows the user's theme, not the ProTracker look (editorlessSongLook.test.ts).
+  const engineKey = themeKeyOf.keys.length ? null : s.songFormat;
+  useThemeStore.getState().setActiveFormat([s.sourceThemeKey, ...orderThemeKeys(chipKeys.filter((k): k is string => !!k), headerKeys, themeKeyOf.keys), s.activeFormatId, engineKey].filter((k): k is string => !!k));
 });
