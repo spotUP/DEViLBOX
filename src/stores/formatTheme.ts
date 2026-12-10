@@ -20,6 +20,8 @@ import { FORMAT_THEME_PALETTES } from '@generated/formatThemePalettes';
 import { DEVICE_LOOKS } from './deviceLooks';
 import { withCardLooks } from './cardLooks';
 import { pt23LookFormats, withPt23Layout } from './pt23Look';
+import { SYSTEM_PRESETS } from '@constants/systemPresets';
+import { FILE_ID_TO_ENUM } from '@/lib/import/formats/FurnaceSongParser';
 
 /** The 17 pattern-editor roles of thoughts/shared/design/editor-palettes/palettes.json (schema 3). */
 export type FormatThemeRole =
@@ -370,6 +372,12 @@ export function vuMeterLookScale(font: GridFont | undefined): number {
 export function furChipThemeKeys(chip: number | undefined, flags?: string, allChips?: readonly number[]): string[] {
   if (chip === undefined) return [];
   return [...(chip === 6 && allChips?.some((c) => c === 104 || c === 105) ? ['fur.chip104'] : []), ...(chip === 6 /* FurnaceDispatchPlatform.GB */ && /chipType=[12](\D|$)/.test(flags ?? '') ? ['fur.chip6.cgb'] : []), ...(chip === 17 /* FurnaceDispatchPlatform.AY */ && /clockSel=4(\D|$)/.test(flags ?? '') ? ['fur.chip17.vectrex'] : []), `fur.chip${chip}`];
+}
+
+/** Theme key of a system-preset song (it has no file): its chip's Furnace key, as a .fur song of that system gets. Null for the generic preset and presets with no Furnace system. */
+export function systemPresetThemeKey(presetId: string): string | null {
+  const chip = FILE_ID_TO_ENUM[SYSTEM_PRESETS.find((p) => p.id === presetId)?.fileID ?? 0];
+  return chip === undefined ? null : furChipThemeKeys(chip)[0];
 }
 
 /**

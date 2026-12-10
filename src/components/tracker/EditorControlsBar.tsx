@@ -37,7 +37,6 @@ import {
 } from 'lucide-react';
 
 import { type TrackerViewMode } from '@stores/useUIStore';
-import { DropdownButton, type MenuItemType } from '@components/common/ContextMenu';
 
 export interface EditorControlsBarProps {
   viewMode: TrackerViewMode;
@@ -115,20 +114,6 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
   const activeSystemPreset = useUIStore((s) => s.activeSystemPreset);
   const sourceFormat = useTrackerStore((s) => s.patterns[0]?.importMetadata?.sourceFormat);
 
-  // Build DropdownButton menu items from grouped presets (with submenus)
-  const hwMenuItems = useMemo<MenuItemType[]>(() => {
-    return groupedPresets.map(group => ({
-      id: `group:${group.label}`,
-      label: group.label,
-      submenu: group.presets.map(preset => ({
-        id: preset.id,
-        label: preset.name.toUpperCase(),
-        radio: true,
-        checked: activeSystemPreset === preset.id,
-        onClick: () => c.handleHardwarePresetChange(preset.id),
-      })),
-    }));
-  }, [groupedPresets, activeSystemPreset, c]);
 
   // Format info labels for tracker/platform formats
   const FORMAT_LABELS: Record<string, { name: string; platform: string }> = useMemo(() => ({
@@ -203,7 +188,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
     return null;
   }, [sourceFormat, editorMode, scopeLabel, FORMAT_LABELS]);
 
-  // Compute the display label for the hardware button
+  // The song's hardware or format name (the format is picked in New Song)
   const hwButtonLabel = useMemo(() => {
     if (activeSystemPreset) {
       for (const g of groupedPresets) {
@@ -212,7 +197,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
       }
     }
     if (currentFormatLabel) return currentFormatLabel.toUpperCase();
-    return 'SELECT HARDWARE...';
+    return null;
   }, [activeSystemPreset, groupedPresets, currentFormatLabel]);
 
   const { fps } = c;
@@ -252,17 +237,13 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
           Limiter
         </Button>
 
-        {/* Hardware System Preset Selector */}
-        <div className="flex items-center gap-1.5">
-          <Cpu size={14} className="shrink-0 text-text-secondary" />
-          <DropdownButton
-            items={hwMenuItems}
-            dataUi="select"
-            className="h-6 px-2 bg-dark-bgSecondary text-text-secondary text-[10px] font-mono border border-dark-border rounded cursor-pointer hover:text-text-primary hover:border-accent-highlight/50 transition-colors"
-          >
-            {hwButtonLabel} ▾
-          </DropdownButton>
-        </div>
+        {/* Hardware system / format name */}
+        {hwButtonLabel && (
+          <div className="flex items-center gap-1.5 shrink-0">
+            <Cpu size={14} className="shrink-0 text-text-secondary" />
+            <span className="text-text-secondary text-[10px] font-mono">{hwButtonLabel}</span>
+          </div>
+        )}
 
         {/* Subsong Selector */}
         <SubsongSelector />

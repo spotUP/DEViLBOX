@@ -12,8 +12,6 @@ import { useSettingsStore } from '@stores/useSettingsStore';
 import { formatMaskDisplay } from '@stores/useEditorStore';
 import { useShallow } from 'zustand/react/shallow';
 import { useFPSMonitor } from '@hooks/useFPSMonitor';
-import { SYSTEM_PRESETS } from '@/constants/systemPresets';
-import { notify } from '@stores/useNotificationStore';
 import { useTrackerAnalysis } from '@/hooks/useTrackerAnalysis';
 
 // ─── Hook ────────────────────────────────────────────────────────────────────
@@ -35,12 +33,7 @@ export function useEditorControls(opts?: {
     })),
   );
 
-  const { channelCount, applySystemPreset } = useTrackerStore(
-    useShallow((s) => ({
-      channelCount: s.patterns[s.currentPatternIndex]?.channels?.length || 4,
-      applySystemPreset: s.applySystemPreset,
-    })),
-  );
+  const channelCount = useTrackerStore((s) => s.patterns[s.currentPatternIndex]?.channels?.length || 4);
 
   const smoothScrolling = useSettingsStore((s) => s.smoothScrolling);
   const { grooveTemplateId, swing, jitter } = useTransportStore(
@@ -103,26 +96,6 @@ export function useEditorControls(opts?: {
     useUIStore.getState().openModal('settings');
   }, []);
 
-  const handleHardwarePresetChange = useCallback(
-    (presetId: string) => {
-      if (presetId === 'none' || presetId === '__group__') return;
-      applySystemPreset(presetId);
-      // Track active preset for channel-type validation
-      const uiState = useUIStore.getState();
-      uiState.setActiveSystemPreset(presetId);
-      // Reset mismatch warnings for new preset
-      import('@stores/useTrackerStore').then(m => m.resetChannelMismatchWarnings());
-      // Auto-show channel names so hardware labels are visible
-      if (!uiState.showChannelNames) {
-        uiState.toggleChannelNames();
-      }
-      notify.success(
-        `Hardware System: ${SYSTEM_PRESETS.find((p) => p.id === presetId)?.name.toUpperCase()}`,
-      );
-    },
-    [applySystemPreset],
-  );
-
   return {
     // Store values
     recordMode,
@@ -147,6 +120,5 @@ export function useEditorControls(opts?: {
     handleShowAutoEditor,
     handleShowDrumpads,
     handleRecSettings,
-    handleHardwarePresetChange,
   };
 }

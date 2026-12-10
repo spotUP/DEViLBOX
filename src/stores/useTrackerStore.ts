@@ -33,6 +33,7 @@ import { idGenerator } from '../utils/idGenerator';
 import { DEFAULT_PATTERN_LENGTH, DEFAULT_NUM_CHANNELS, MAX_PATTERN_LENGTH, MAX_CHANNELS, MIN_CHANNELS, MIN_PATTERN_LENGTH } from '../constants/trackerConstants';
 import { channelCountIsFixed, checkFormatViolation, getActiveFormatLimits, isViolationConfirmed } from '@/lib/formatCompatibility';
 import { SYSTEM_PRESETS, DivChanType } from '../constants/systemPresets';
+import { systemPresetThemeKey } from './formatTheme';
 import { autoNameChannels as computeAutoNames } from '@/bridge/analysis/ChannelNaming';
 import { useInstrumentStore } from './useInstrumentStore';
 import { noteVoiceKindError } from '@/engine/furnace-dispatch/noteVoiceKindGuard';
@@ -841,7 +842,7 @@ function validateChannelInstrumentCompat(
 }
 
 // Reset mismatch warnings when preset changes
-export function resetChannelMismatchWarnings() {
+function resetChannelMismatchWarnings() {
   _warnedMismatches.clear();
 }
 
@@ -2263,7 +2264,10 @@ export const useTrackerStore = create<TrackerStore>()(
       return renames.length;
     },
 
-    applySystemPreset: (presetId) =>
+    applySystemPreset: (presetId) => {
+      // The song's editor theme follows its hardware; the generic preset clears it (back to the user theme).
+      if (SYSTEM_PRESETS.some((p) => p.id === presetId)) useFormatStore.setState({ sourceThemeKey: systemPresetThemeKey(presetId) });
+      resetChannelMismatchWarnings();
       set((state) => {
         const preset = SYSTEM_PRESETS.find((p) => p.id === presetId);
         if (!preset) {
@@ -2359,7 +2363,8 @@ export const useTrackerStore = create<TrackerStore>()(
             useUIStore.getState().setStatusMessage(`SYSTEM: ${preset.name.toUpperCase()}`);
           });
         }
-      }),
+      });
+    },
 
     applyAmigaSongSettings: (presetId) => {
       const preset = SYSTEM_PRESETS.find((p) => p.id === presetId);
