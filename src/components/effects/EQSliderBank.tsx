@@ -101,7 +101,8 @@ export const EQSliderBank: React.FC<EQSliderBankProps> = ({
   return (
     <div
       ref={rootRef}
-      className={className}
+      // Side padding: a press just left of the first or right of the last slider still starts a draw
+      className={`px-3 ${className ?? ''}`}
       onPointerDownCapture={handlePointerDownCapture}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerEnd}

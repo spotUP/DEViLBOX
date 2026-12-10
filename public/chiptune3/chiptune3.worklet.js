@@ -586,7 +586,9 @@ class MPT extends AudioWorkletProcessor {
 			case 'updateMainMask':
 				// Update isolation bits from engine — v is the main mask (~isolatedBits)
 				// Extract isolatedBits from the complement
-				this.isolatedBits = ~v & ((1 << Math.min(this.channels || 32, 32)) - 1)
+				// 1 << 32 wraps to 1 in JS, so a 32-channel module needs the all-ones mask spelled out
+				const n = Math.min(this.channels || 32, 32)
+				this.isolatedBits = ~v & (n >= 32 ? -1 : (1 << n) - 1)
 				this.recomputeMainMask_()
 				break
 			case 'dubChannelEnable':
