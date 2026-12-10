@@ -41,6 +41,7 @@ import { getDefaultEffectWet } from '@engine/factories/EffectFactory';
 import { effectiveBassLock } from '@engine/dj/bassLockDefaults';
 import { VisualEffectEditorWrapper } from './VisualEffectEditors';
 import { Button } from '../ui/Button';
+import { AddSweepButton } from '@components/automation/AddSweepButton';
 
 interface SortableVisualEffectProps {
   effect: EffectConfig;
@@ -152,6 +153,7 @@ function SortableVisualEffect({ effect, onToggle, onBassLockToggle, onRemove, on
           onUpdateWet={onWetChange}
         />
       </div>
+      <AddSweepButton effect={effect} />
 
       {/* Channel routing selector - disabled, with the reason, when the playing engine cannot isolate channels */}
       <div className="mx-2 mb-2 mt-1 p-1.5 rounded-lg bg-dark-bg/60 border border-dark-border/40">
