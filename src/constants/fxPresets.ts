@@ -11,6 +11,7 @@
 
 import type { EffectConfig } from '@typedefs/instrument';
 import { eqPresetBands } from './eqPresets';
+import { presetChainFingerprint, type ChainEffect } from './presetChainFingerprint';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -36,19 +37,94 @@ export interface FxPreset {
    *  Applied as a final gain stage after all effects + individual effect compensation.
    *  Positive = boost (preset is quiet), negative = cut (preset is hot). */
   gainCompensationDb?: number;
+  /** The Amiga curve (an EQ_PRESETS id) at the head of the chain, where the name and tag rules would pick one the description contradicts. */
+  amigaCurve?: string;
 }
 
 // ── Presets ──────────────────────────────────────────────────────────────────
 
-/** A master preset that is one GEQ31 set to an Amiga curve of EQ_PRESETS (the curve lives there, once). */
-function amigaEq(name: string, eqPresetId: string, description: string, tags: FxTag[], gainCompensationDb: number): FxPreset {
+/** One GEQ31 set to an Amiga curve of EQ_PRESETS (the curve lives there, once). */
+function amigaGeq31(eqPresetId: string): Omit<EffectConfig, 'id'> {
   const parameters = Object.fromEntries(eqPresetBands('GEQ31', eqPresetId).map((b) => [b.param, b.value]));
-  return { name, description, tags, gainCompensationDb, effects: [{ category: 'wasm', type: 'GEQ31', enabled: true, wet: 100, parameters }] };
+  return { category: 'wasm', type: 'GEQ31', enabled: true, wet: 100, parameters };
+}
+
+/** A master preset that is one GEQ31 set to an Amiga curve: the curve is the preset. */
+function amigaEq(name: string, eqPresetId: string, description: string, tags: FxTag[], gainCompensationDb: number): FxPreset {
+  return { name, description, tags, gainCompensationDb, effects: [amigaGeq31(eqPresetId)] };
+}
+
+/**
+ * The Amiga curve a preset gets in front when the loaded song is 8-bit (owner
+ * 2026-12-10: "it should apply to all 8-bit formats only"). Added at runtime by
+ * withAmigaHead, never baked into the preset. First match wins: chip names,
+ * then genre names, then the tags.
+ */
+const AMIGA_CURVE_RULES: [RegExp, string][] = [
+  [/chip|arcade/i, 'amiga-chiptune'],
+  [/\bhouse|garage/i, 'amiga-house'],
+  [/techno|rave|hardstyle|club|big room|pump|dance floor|industrial|synthwave/i, 'amiga-techno'],
+  [/drum|snare|break|jungle|hip hop/i, 'amiga-breakbeat'],
+];
+const AMIGA_CURVE_BY_TAG: [FxTag[], string][] = [
+  [['C64'], 'amiga-chiptune'],
+  [['Drums'], 'amiga-breakbeat'],
+  [['Bass', 'Loud'], 'amiga-bass-boost'],
+  [['Warm', 'Vinyl', 'Lo-Fi', 'Dub'], 'amiga-warm-tape'],
+  [['Vocals', 'Leads', 'Amp', 'Guitar', 'Grit'], 'amiga-clarity'],
+];
+
+/** Clean, mastering, space, ambient, modulation, and chains no preset matches: the natural Paula repair. */
+const DEFAULT_AMIGA_CURVE = 'amiga-restoration';
+
+function amigaCurveFor(p: FxPreset): string {
+  return p.amigaCurve
+    ?? AMIGA_CURVE_RULES.find(([re]) => re.test(p.name))?.[1]
+    ?? AMIGA_CURVE_BY_TAG.find(([tags]) => tags.some((t) => p.tags.includes(t)))?.[1]
+    ?? DEFAULT_AMIGA_CURVE;
+}
+
+/** Id of the runtime Amiga head; it lives only in the built chain, never in the store. */
+export const AMIGA_HEAD_ID = 'amiga-8bit-head';
+
+type HeadChainEffect = ChainEffect & Pick<EffectConfig, 'selectedChannels' | 'channelRole'>;
+
+let curveByChain: Map<string, string> | null = null;
+let curveByTypes: Map<string, string> | null = null;
+const typesKey = (effects: readonly ChainEffect[]): string => effects.map((e) => e.type).join('>');
+
+/**
+ * The Amiga curve for a master chain: the curve of the preset it is (exact
+ * chain first, then the same effects with tweaked knobs, so a knob turn keeps
+ * the curve), the default for a chain no preset matches, none for an empty
+ * chain or one that already opens with a GEQ31 (an Amiga EQ preset, Auto FX
+ * on Paula music).
+ */
+export function amigaCurveForChain(effects: readonly HeadChainEffect[]): string | null {
+  const global = effects.filter((e) => !e.selectedChannels?.length && e.channelRole === undefined);
+  if (global.length === 0 || global[0].type === 'GEQ31') return null;
+  if (!curveByChain || !curveByTypes) {
+    curveByChain = new Map();
+    curveByTypes = new Map();
+    for (const p of FX_PRESETS) {
+      if (p.effects.length === 0 || p.effects[0].type === 'GEQ31') continue;
+      const curve = amigaCurveFor(p);
+      curveByChain.set(presetChainFingerprint(p.effects), curve);
+      if (!curveByTypes.has(typesKey(p.effects))) curveByTypes.set(typesKey(p.effects), curve);
+    }
+  }
+  return curveByChain.get(presetChainFingerprint(global)) ?? curveByTypes.get(typesKey(global)) ?? DEFAULT_AMIGA_CURVE;
+}
+
+/** `effects` with the Amiga curve in front when `eightBit`; a new array, the input untouched. */
+export function withAmigaHead(effects: EffectConfig[], eightBit: boolean): EffectConfig[] {
+  const curve = eightBit ? amigaCurveForChain(effects) : null;
+  return curve ? [{ ...amigaGeq31(curve), id: AMIGA_HEAD_ID } as EffectConfig, ...effects] : effects;
 }
 
 export const FX_PRESETS: FxPreset[] = [
   // ═══ CLEAN ═══
-  { name: 'Clean Master', description: 'Gentle glue compression + tonal balance — transparent finishing', tags: ['Clean'], gainCompensationDb: 1.6,
+  { name: 'Clean Master', amigaCurve: 'amiga-warm-tape', description: 'Gentle glue compression + tonal balance — transparent finishing', tags: ['Clean'], gainCompensationDb: 1.6,
     effects: [
       { category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 1, mid: 0, high: 0.5 } },
       { category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -18, ratio: 2.5, attack: 0.01, release: 0.2 } },
@@ -57,7 +133,7 @@ export const FX_PRESETS: FxPreset[] = [
     effects: [
       { category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -20, ratio: 2, attack: 0.03, release: 0.3 } },
     ] },
-  { name: 'Balanced', description: 'EQ sculpting + light compression + widening', tags: ['Clean', 'Wide'], gainCompensationDb: 2.5,
+  { name: 'Balanced', amigaCurve: 'amiga-house', description: 'EQ sculpting + light compression + widening', tags: ['Clean', 'Wide'], gainCompensationDb: 2.5,
     effects: [
       { category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 1.5, mid: -0.5, high: 1 } },
       { category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -16, ratio: 2, attack: 0.015, release: 0.25 } },
@@ -103,7 +179,7 @@ export const FX_PRESETS: FxPreset[] = [
     ] },
 
   // ═══ LOUD ═══
-  { name: 'Club Ready', description: 'Punchy compression with sub boost — dancefloor-ready', tags: ['Loud', 'DJ'], gainCompensationDb: -1.7,
+  { name: 'Club Ready', amigaCurve: 'amiga-sub-air', description: 'Punchy compression with sub boost — dancefloor-ready', tags: ['Loud', 'DJ'], gainCompensationDb: -1.7,
     effects: [
       { category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 8.5, mid: -0.5, high: 1.5, lowFrequency: 90, highFrequency: 5000 } },
       { category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -22, ratio: 4, attack: 0.02, release: 0.12, knee: 6 } },
@@ -172,7 +248,7 @@ export const FX_PRESETS: FxPreset[] = [
       { category: 'wasm', type: 'MultibandEnhancer', enabled: true, wet: 100, parameters: { lowCross: 150, midCross: 2000, highCross: 8000, lowWidth: 0, midWidth: 1, highWidth: 1, topWidth: 1, harmonics: 0.08, mix: 1 } },
       { category: 'wasm', type: 'Maximizer', enabled: true, wet: 100, parameters: { ceiling: -1, release: 60, mix: 1 } },
     ] },
-  { name: 'Modern Club Pump', description: 'Kick-keyed pump, weighty sub, dense multiband, soft clip into the ceiling — loud modern club master', tags: ['Modern', 'Loud', 'DJ'], gainCompensationDb: -6.3,
+  { name: 'Modern Club Pump', amigaCurve: 'amiga-sub-air', description: 'Kick-keyed pump, weighty sub, dense multiband, soft clip into the ceiling — loud modern club master', tags: ['Modern', 'Loud', 'DJ'], gainCompensationDb: -6.3,
     effects: [
       { category: 'wasm', type: 'EQ8Band', enabled: true, wet: 100, parameters: { hpFreq: 28, lpFreq: 19000, lowShelfFreq: 70, lowShelfGain: 5, peak1Freq: 300, peak1Gain: -2, peak1Q: 1, peak2Freq: 900, peak2Gain: 0, peak2Q: 1, peak3Freq: 3000, peak3Gain: -0.5, peak3Q: 1.5, peak4Freq: 8000, peak4Gain: 0, peak4Q: 1, highShelfFreq: 10000, highShelfGain: 2, mix: 1 } },
       { category: 'wasm', type: 'ResonanceTamer', enabled: true, wet: 100, parameters: { amount: 0.3, character: 'transparent', mix: 1 } },
@@ -185,7 +261,7 @@ export const FX_PRESETS: FxPreset[] = [
       { category: 'wasm', type: 'Clipper', enabled: true, wet: 100, parameters: { inputGain: 1.5, ceiling: -1.5, softness: 0.6 } },
       { category: 'wasm', type: 'Maximizer', enabled: true, wet: 100, parameters: { ceiling: -0.8, release: 50, mix: 1 } },
     ] },
-  { name: 'Modern Glue & Air', description: 'Gentle multiband glue, light drum-keyed breathing, silky top, mono lows — open, polished master', tags: ['Modern', 'Clean'], gainCompensationDb: -2.8,
+  { name: 'Modern Glue & Air', amigaCurve: 'amiga-sub-air', description: 'Gentle multiband glue, light drum-keyed breathing, silky top, mono lows — open, polished master', tags: ['Modern', 'Clean'], gainCompensationDb: -2.8,
     effects: [
       { category: 'wasm', type: 'EQ8Band', enabled: true, wet: 100, parameters: { hpFreq: 25, lpFreq: 20000, lowShelfFreq: 100, lowShelfGain: 0.5, peak1Freq: 240, peak1Gain: -1, peak1Q: 0.9, peak2Freq: 900, peak2Gain: 0, peak2Q: 1, peak3Freq: 3500, peak3Gain: -0.5, peak3Q: 1.5, peak4Freq: 8000, peak4Gain: 0, peak4Q: 1, highShelfFreq: 12000, highShelfGain: 2, mix: 1 } },
       { category: 'wasm', type: 'ResonanceTamer', enabled: true, wet: 100, parameters: { amount: 0.25, character: 'transparent', mix: 1 } },
@@ -300,7 +376,7 @@ export const FX_PRESETS: FxPreset[] = [
     ] },
 
   // ═══ GENRE ═══
-  { name: 'Techno', description: 'Hard-hitting sub boost + compression + grit', tags: ['Genre', 'DJ'], gainCompensationDb: -0.9,
+  { name: 'Techno', amigaCurve: 'amiga-sub-air', description: 'Hard-hitting sub boost + compression + grit', tags: ['Genre', 'DJ'], gainCompensationDb: -0.9,
     effects: [
       { category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 8.0, mid: -1.0, high: 0.5, lowFrequency: 90, highFrequency: 5000 } },
       { category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 15, parameters: { drive: 40, tone: 11000 } },
@@ -323,7 +399,7 @@ export const FX_PRESETS: FxPreset[] = [
       { category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 20, parameters: { drive: 30, tone: 8000 } },
       { category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -16, ratio: 3.5, attack: 0.01, release: 0.2 } },
     ] },
-  { name: 'Dub / Reggae', description: 'Heavy subs + warm mids + spring tank', tags: ['Genre', 'Dub'], gainCompensationDb: 1.9,
+  { name: 'Dub / Reggae', amigaCurve: 'amiga-bass-boost', description: 'Heavy subs + warm mids + spring tank', tags: ['Genre', 'Dub'], gainCompensationDb: 1.9,
     effects: [
       { category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 10.0, mid: -0.5, high: -0.5, lowFrequency: 70, highFrequency: 5000 } },
       { category: 'wasm', type: 'SpringReverb', enabled: true, wet: 18, parameters: { decay: 0.3, damping: 0.5, tension: 0.4, mix: 0.25, drip: 0.2, diffusion: 0.6 } },
@@ -335,7 +411,7 @@ export const FX_PRESETS: FxPreset[] = [
       { category: 'tonejs', type: 'StereoWidener', enabled: true, wet: 100, parameters: { width: 0.6 } },
       { category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -20, ratio: 2, attack: 0.03, release: 0.4 } },
     ] },
-  { name: 'Hardstyle', description: 'Maximum sub + hard limiting + grit', tags: ['Genre', 'Loud'], gainCompensationDb: -2,
+  { name: 'Hardstyle', amigaCurve: 'amiga-sub-air', description: 'Maximum sub + hard limiting + grit', tags: ['Genre', 'Loud'], gainCompensationDb: -2,
     effects: [
       { category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 13.0, mid: -0.5, high: 1.0, lowFrequency: 70, highFrequency: 5000 } },
       { category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 20, parameters: { drive: 50, tone: 12000 } },
@@ -364,7 +440,7 @@ export const FX_PRESETS: FxPreset[] = [
       { category: 'tonejs', type: 'AutoFilter', enabled: true, wet: 70, parameters: { frequency: 1, baseFrequency: 300, octaves: 3, type: 'sawtooth', depth: 0.9 } },
       { category: 'tonejs', type: 'Distortion', enabled: true, wet: 30, parameters: { drive: 0.3 } },
     ] },
-  { name: 'Garage / 2-Step', description: 'Tight compression + delay — punchy UK garage', tags: ['Genre', 'DJ'], gainCompensationDb: 1.1,
+  { name: 'Garage / 2-Step', amigaCurve: 'amiga-chiptune', description: 'Tight compression + delay — punchy UK garage', tags: ['Genre', 'DJ'], gainCompensationDb: 1.1,
     effects: [
       { category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -24, ratio: 5, attack: 0.01, release: 0.15, knee: 6 } },
       { category: 'tonejs', type: 'PingPongDelay', enabled: true, wet: 15, parameters: { time: 0.25, feedback: 0.2 } },
@@ -514,7 +590,7 @@ export const FX_PRESETS: FxPreset[] = [
     ] },
 
   // ═══ DUB — MAD PROFESSOR (MVerb-tuned PCM-70 voicing) ═══
-  { name: 'Mad Professor Studio', description: 'Classic PCM-70 dub plate — long dark tail, bass stays dry', tags: ['Dub', 'Dub Reverb', 'Reverb'], gainCompensationDb: 2.6,
+  { name: 'Mad Professor Studio', amigaCurve: 'amiga-chiptune', description: 'Classic PCM-70 dub plate — long dark tail, bass stays dry', tags: ['Dub', 'Dub Reverb', 'Reverb'], gainCompensationDb: 2.6,
     effects: [
       { category: 'wasm', type: 'MadProfessorPlate', enabled: true, wet: 45, parameters: { decay: 0.85, damping: 0.75, density: 0.80, predelay: 0.18, size: 0.70, hpfHz: 200, lpfHz: 5000 } },
     ] },
@@ -529,7 +605,7 @@ export const FX_PRESETS: FxPreset[] = [
     ] },
 
   // ═══ DUB — DATTORRO (metallic plate, PCM-70-ish) ═══
-  { name: 'Dattorro Tubby', description: 'Short bright plate — tight dub stabs, King Tubby-style', tags: ['Dub', 'Dub Reverb', 'Reverb'], gainCompensationDb: 3,
+  { name: 'Dattorro Tubby', amigaCurve: 'amiga-sub-air', description: 'Short bright plate — tight dub stabs, King Tubby-style', tags: ['Dub', 'Dub Reverb', 'Reverb'], gainCompensationDb: 3,
     effects: [
       { category: 'wasm', type: 'DattorroPlate', enabled: true, wet: 35, parameters: { predelay: 0.08, preFilter: 0.55, inputDiffusion: 0.72, decayDiffusion: 0.45, decay: 0.70, damping: 0.25 } },
     ] },
@@ -573,7 +649,7 @@ export const FX_PRESETS: FxPreset[] = [
       { category: 'wasm', type: 'MoogFilter', enabled: true, wet: 100, parameters: { cutoff: 2000, resonance: 70, drive: 0.6, model: 0, filterMode: 0 } },
       { category: 'tonejs', type: 'Distortion', enabled: true, wet: 25, parameters: { drive: 0.3 } },
     ] },
-  { name: 'Punchy Drums', description: 'Compression + EQ boost for attack', tags: ['Drums', 'Compression'],
+  { name: 'Punchy Drums', amigaCurve: 'amiga-chiptune', description: 'Compression + EQ boost for attack', tags: ['Drums', 'Compression'],
     effects: [
       { category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -24, ratio: 6, attack: 0.002, release: 0.08 } },
       { category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 1.5, mid: -0.5, high: 2.0, lowFrequency: 200, highFrequency: 4000 } },
@@ -758,7 +834,7 @@ export const FX_PRESETS: FxPreset[] = [
     effects: [
       { category: 'wasm', type: 'RE201', enabled: true, wet: 50, parameters: { delayMode: 0, reverbVolume: 0.8, bass: 0.5, treble: 0.6 } },
     ] },
-  { name: 'RE-201 Runaway', description: 'RE-201 near-runaway feedback — Lee Perry madness', tags: ['Delay', 'Dub', 'Dub Echo', 'Dub Siren', 'Creative'], gainCompensationDb: -16.6,
+  { name: 'RE-201 Runaway', amigaCurve: 'amiga-restoration', description: 'RE-201 near-runaway feedback — Lee Perry madness', tags: ['Delay', 'Dub', 'Dub Echo', 'Dub Siren', 'Creative'], gainCompensationDb: -16.6,
     effects: [
       { category: 'wasm', type: 'RE201', enabled: true, wet: 60, parameters: { bass: 0.75, treble: 0.4, delayMode: 10, repeatRate: 0.35, intensity: 0.82, echoVolume: 0.95, reverbVolume: 0.7, inputLevel: 1.8 } },
     ] },
@@ -896,7 +972,7 @@ export const FX_PRESETS: FxPreset[] = [
       { category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 25, parameters: { drive: 35, tone: 10000 } },
       { category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -20, ratio: 3, attack: 0.05, release: 0.1, knee: 6 } },
     ] },
-  { name: 'Amiga Bass Cannon', description: 'Thunderous 8-bit bass — sub enhancement, saturation, heavy compression', tags: ['Amiga', 'Bass', 'Loud'], gainCompensationDb: -5.4,
+  { name: 'Amiga Bass Cannon', amigaCurve: 'amiga-sub-air', description: 'Thunderous 8-bit bass — sub enhancement, saturation, heavy compression', tags: ['Amiga', 'Bass', 'Loud'], gainCompensationDb: -5.4,
     effects: [
       { category: 'wasm', type: 'BassEnhancer', enabled: true, wet: 100, parameters: { frequency: 80, amount: 0.7, drive: 0.3, mix: 0.6 } },
       { category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 40, parameters: { drive: 45, tone: 8000 } },
@@ -933,7 +1009,7 @@ export const FX_PRESETS: FxPreset[] = [
       { category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 45, parameters: { mode: 4, rate: 300, intensity: 0.5, echoVolume: 0.7, reverbVolume: 0.2, bpmSync: 1, syncDivision: '1/4' } },
       { category: 'wasm', type: 'SpringReverb', enabled: true, wet: 35, parameters: { decay: 0.7, damping: 0.45, tension: 0.45, mix: 0.5, drip: 0.5, diffusion: 0.6 } },
     ] },
-  { name: 'Amiga Multiband', description: 'Multiband control — tighten lows, scoop mids, open highs', tags: ['Amiga', 'Compression', 'Loud'], gainCompensationDb: -4.9,
+  { name: 'Amiga Multiband', amigaCurve: 'amiga-sub-air', description: 'Multiband control — tighten lows, scoop mids, open highs', tags: ['Amiga', 'Compression', 'Loud'], gainCompensationDb: -4.9,
     effects: [
       { category: 'wasm', type: 'MultibandComp', enabled: true, wet: 100, parameters: { lowCrossover: 200, highCrossover: 4000, lowThreshold: -18, midThreshold: -14, highThreshold: -12, lowRatio: 5, midRatio: 3, highRatio: 2.5, lowGain: 1.5, midGain: 0.7, highGain: 1.5 } },
       { category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 20, parameters: { drive: 30, tone: 12000 } },
@@ -948,7 +1024,7 @@ export const FX_PRESETS: FxPreset[] = [
       { category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -16, ratio: 2.5, attack: 0.015, release: 0.25 } },
       { category: 'wasm', type: 'MVerb', enabled: true, wet: 10, parameters: { damping: 0.5, density: 0.5, bandwidth: 0.7, decay: 0.25, predelay: 0.0, size: 0.35, gain: 1.0, mix: 0.3, earlyMix: 0.7 } },
     ] },
-  { name: 'Paula Sings', description: '8-bit made gorgeous — fat low end, air restoration, tape warmth, space', tags: ['Amiga', 'Warm', 'Bass'], gainCompensationDb: 2.3,
+  { name: 'Paula Sings', amigaCurve: 'amiga-sub-air', description: '8-bit made gorgeous — fat low end, air restoration, tape warmth, space', tags: ['Amiga', 'Warm', 'Bass'], gainCompensationDb: 2.3,
     effects: [
       { category: 'wasm', type: 'BassEnhancer', enabled: true, wet: 100, parameters: { frequency: 85, amount: 0.5, drive: 0.2, mix: 0.45 } },
       { category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 5.0, mid: 0.0, high: 6.0, lowFrequency: 120, highFrequency: 5000 } },
@@ -1002,7 +1078,7 @@ export const FX_PRESETS: FxPreset[] = [
       { category: 'wasm', type: 'MVerb', enabled: true, wet: 20, parameters: { damping: 0.35, density: 0.7, bandwidth: 0.6, decay: 0.55, predelay: 0.03, size: 0.8, gain: 1.0, mix: 0.4, earlyMix: 0.4 } },
       { category: 'tonejs', type: 'StereoWidener', enabled: true, wet: 100, parameters: { width: 0.65 } },
     ] },
-  { name: 'SID Bass Machine', description: 'SID bass made to pound — sub enhancement, saturation, tight compression', tags: ['C64', 'Bass', 'Loud'], gainCompensationDb: -3.4,
+  { name: 'SID Bass Machine', amigaCurve: 'amiga-bass-boost', description: 'SID bass made to pound — sub enhancement, saturation, tight compression', tags: ['C64', 'Bass', 'Loud'], gainCompensationDb: -3.4,
     effects: [
       { category: 'wasm', type: 'BassEnhancer', enabled: true, wet: 100, parameters: { frequency: 70, amount: 0.75, drive: 0.35, mix: 0.65 } },
       { category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 35, parameters: { drive: 45, tone: 7000 } },
@@ -1016,7 +1092,7 @@ export const FX_PRESETS: FxPreset[] = [
       { category: 'wasm', type: 'MVerb', enabled: true, wet: 18, parameters: { damping: 0.35, density: 0.6, bandwidth: 0.5, decay: 0.5, predelay: 0.025, size: 0.65, gain: 1.0, mix: 0.35, earlyMix: 0.4 } },
       { category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 2, mid: 0, high: 1 } },
     ] },
-  { name: 'SID Raw Power', description: 'Minimal SID authority — bass boost, hard compression, no frills', tags: ['C64', 'Loud', 'Compression'], gainCompensationDb: -1.8,
+  { name: 'SID Raw Power', amigaCurve: 'amiga-bass-boost', description: 'Minimal SID authority — bass boost, hard compression, no frills', tags: ['C64', 'Loud', 'Compression'], gainCompensationDb: -1.8,
     effects: [
       { category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 9.0, mid: 0.0, high: 0.5, lowFrequency: 100, highFrequency: 6000 } },
       { category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -24, ratio: 8, attack: 0.02, release: 0.1, knee: 6 } },

@@ -8,6 +8,8 @@ import { refreshChannelIsolation, getChannelIsolationSnapshot, getChannelRoutedE
 import { SIDECHAIN_KEY_DRUMS, resolveDrumKeyChannel, channelRoleTargets, onSongChange } from './sidechainKey';
 import { tapWhileSounding } from '../audio/signalPresence';
 import { setEffectWet } from './EffectParameterEngine';
+import { withAmigaHead } from '@/constants/fxPresets';
+import { isEightBitSongLoaded } from '@/lib/autoFx/loadedSongFamily';
 
 export interface MasterEffectsContext {
   masterEffectsInput: Tone.Gain;
@@ -81,6 +83,8 @@ function isChannelTargeted(fx: EffectConfig): boolean {
 /** Nodes keyed on SIDECHAIN_KEY_DRUMS, re-resolved when a song loads. */
 const autoKeyedNodes = new Set<Tone.ToneAudioNode>();
 let songWatchInstalled = false;
+/** Whether the last rebuild saw an 8-bit song (and so built the Amiga head). */
+let lastEightBit = false;
 
 /**
  * When the song changes, point every "Drums (auto)" key at its new drum
@@ -99,7 +103,9 @@ function watchSongForAutoRouting(): void {
     void Promise.all([import('../../stores/useAudioStore'), import('../ToneEngine')])
       .then(([{ useAudioStore }, { getToneEngine }]) => {
         const effects = useAudioStore.getState().masterEffects;
-        if (effects.some((fx) => fx.enabled && fx.channelRole !== undefined)) void getToneEngine().rebuildMasterEffects(effects);
+        // An 8-bit song gains the Amiga head, any other loses it.
+        const eightBitChanged = isEightBitSongLoaded() !== lastEightBit;
+        if (eightBitChanged || effects.some((fx) => fx.enabled && fx.channelRole !== undefined)) void getToneEngine().rebuildMasterEffects(effects);
       });
   });
 }
@@ -215,6 +221,11 @@ export async function rebuildMasterEffects(ctx: MasterEffectsContext, effects: E
   // compared against the chain that in-flight rebuild was about to replace,
   // and the stale chain landed last (Auto FX toggled quickly, 2026-12-10).
   const myVersion = ++ctx.masterEffectsRebuildVersion;
+  // 8-bit songs get the preset's Amiga curve in front, in the built chain only:
+  // the store (and the user's saved chain) never holds it.
+  lastEightBit = isEightBitSongLoaded();
+  effects = withAmigaHead(effects, lastEightBit);
+  watchSongForAutoRouting();
   // Ask first: the fast path below compares against where each effect lives,
   // which depends on whether channels can be isolated right now.
   const aimsChannels = (await refreshChannelIsolation()).engine !== null

@@ -62,6 +62,8 @@ export const EQ_PRESETS: EqPreset[] = [
   amiga('amiga-warm-tape', 'Amiga Warm Tape', [-8, -7, -5, -3, -1, 1, 2, 2, 2, 2, 1, 0, -1, -1, 0, 0, 0, 0, 0, 0, -1, -1, -2, -2, -3, -4, -5, -5, -6, -7, -8]),
   // Muffled songs (LED filter on): 160-400 Hz veil cut, 1.6-3 kHz detail lifted.
   amiga('amiga-clarity', 'Amiga Crisp / Clarity', [-8, -7, -5, -3, -1, 0, 1, 1, 0, -1, -2, -2, -2, -1, 0, 1, 1, 1, 1, 2, 2, 2, 2, 1, 0, -1, -2, -2, -3, -4, -5]),
+  // Paula's DC-blocker and 28 kHz playback still shape the ends, but kept gentle so club presets keep their 40 Hz weight and 10 kHz air.
+  amiga('amiga-sub-air', 'Amiga Sub and Air', [-4, -2, 0, 1, 2, 2, 2, 1, 0, 0, -1, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, -1]),
 ];
 
 /** A third-octave curve read at any frequency: straight lines between bands on a log-frequency axis. */

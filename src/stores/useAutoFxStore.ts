@@ -13,8 +13,8 @@ import { useAudioStore } from '@stores/useAudioStore';
 import { useFormatStore } from '@stores/useFormatStore';
 import { useTransportStore } from '@stores/useTransportStore';
 import { classifyLoadedSong, onSongChange } from '@/engine/tone/sidechainKey';
-import { detectFormat } from '@/lib/import/formatFilenameMatcher';
-import { planAutoFx, autoFxFamilyOf, type AutoFxEffect } from '@/lib/autoFx/autoFxPlan';
+import { planAutoFx, type AutoFxEffect } from '@/lib/autoFx/autoFxPlan';
+import { loadedSongFamily } from '@/lib/autoFx/loadedSongFamily';
 
 interface AutoFxSnapshot {
   masterEffects: EffectConfig[];
@@ -46,13 +46,8 @@ const copyChain = (chain: ReadonlyArray<EffectConfig>): EffectConfig[] =>
 export async function applyAutoFx(): Promise<void> {
   const analyses = await classifyLoadedSong();
   if (!useAutoFxStore.getState().enabled) return; // turned off during the analysis
-  const format = useFormatStore.getState();
-  const file = format.sourceFileName ?? '';
-  const family = autoFxFamilyOf({
-    registryFamily: file ? detectFormat(file)?.family : null,
-    songFormat: format.songFormat,
-    editorMode: format.editorMode,
-  });
+  const file = useFormatStore.getState().sourceFileName ?? '';
+  const family = loadedSongFamily();
   const roles = (analyses ?? []).map((a) => a.role);
   const subroles = (analyses ?? []).map((a) => a.subrole);
   const plan = planAutoFx({ family, bpm: useTransportStore.getState().bpm, roles, subroles });
