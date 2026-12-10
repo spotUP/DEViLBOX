@@ -8,16 +8,17 @@ import { useFormatStore } from '@stores';
 import { useTrackerAnalysisStore, selectGenre } from '@/stores/useTrackerAnalysisStore';
 import { SongScore } from '@/components/shared/SongScore';
 import { songTabInfo, type SongTabInfo } from '@/lib/song/songTabInfo';
-import { loadedFormatName } from '@lib/import/formatFilenameMatcher';
+import { loadedFormat } from '@lib/import/FormatRegistry';
+import { heldModuleBytes } from '@/engine/formatFileDataFields';
 
 export type ActiveTabSongInfoData = SongTabInfo & { songSourceKey: string | null; formatName: string | null };
 
 export function useActiveTabSongInfo(tabName: string): ActiveTabSongInfoData {
-  const { songDBInfo, sidMetadata, songSourceKey, sourceFileName } = useFormatStore(
-    useShallow((s) => ({ songDBInfo: s.songDBInfo, sidMetadata: s.sidMetadata, songSourceKey: s.songSourceKey, sourceFileName: s.sourceFileName }))
+  const { songDBInfo, sidMetadata, songSourceKey, sourceFileName, bytes } = useFormatStore(
+    useShallow((s) => ({ songDBInfo: s.songDBInfo, sidMetadata: s.sidMetadata, songSourceKey: s.songSourceKey, sourceFileName: s.sourceFileName, bytes: heldModuleBytes(s) }))
   );
   const genre = useTrackerAnalysisStore(selectGenre);
-  return { ...songTabInfo({ tabName, songDBInfo, sidMetadata, genre }), songSourceKey, formatName: loadedFormatName(sourceFileName) };
+  return { ...songTabInfo({ tabName, songDBInfo, sidMetadata, genre }), songSourceKey, formatName: loadedFormat(sourceFileName, bytes)?.label ?? null };
 }
 
 export const ActiveTabSongInfo: React.FC<{ info: ActiveTabSongInfoData }> = ({ info }) => (

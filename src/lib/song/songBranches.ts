@@ -75,6 +75,13 @@ async function stopActivePlaybackForIncomingSong(
  * a CheeseCutter store payload, or a GoatTracker .sng name block. Amiga
  * SidMon .sid files have none of these and stay null.
  */
+/**
+ * The project name an imported song takes: its parser name without the trailing
+ * format tag ("blob [Richard Joseph v49] (12 smp, 1 sub)" -> "blob"). The tab
+ * badge already names the format; the tag made the tab show two (2026-12-10).
+ */
+export const importedSongTitle = (name: string): string => name.replace(/ \[[^\]]+\](?: \([^)]*\))*$/, '') || name;
+
 export function sidMetadataOf(
   song: Pick<TrackerSong, 'c64SidFileData' | 'cheeseCutterStoreData'> & { goatTrackerSng?: Uint8Array },
   fileBuf: ArrayBuffer | null,
@@ -199,7 +206,7 @@ async function importTrackerModuleUnloaded(
   await applySong({
     instruments: song.instruments, patterns: song.patterns, order: song.songPositions,
     bpm: song.initialBPM, speed: song.initialSpeed,
-    metadata: { name: song.name, author: song.author, description: `Imported from ${file.name}` },
+    metadata: { name: importedSongTitle(song.name), author: song.author, description: `Imported from ${file.name}` },
     // The parser's copy of the original bytes when it keeps one (MOD, XM).
     originalModuleData: song.originalModuleData ?? { base64: '', format: knownFormat },
     // Asked not to play through libopenmpt: the parse still carries the bytes.
@@ -1032,7 +1039,7 @@ async function applyAdPlugSong(song: import('@/engine/TrackerReplayer').TrackerS
   await applySong({
     instruments: song.instruments, patterns: song.patterns, order: song.songPositions,
     bpm: song.initialBPM, speed: song.initialSpeed,
-    metadata: { name: song.name, description: `Imported from ${fileName}` },
+    metadata: { name: importedSongTitle(song.name), description: `Imported from ${fileName}` },
     originalModuleData: null,
     engine: {
       adplugFileData: song.adplugFileData,

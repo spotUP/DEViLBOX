@@ -35,7 +35,8 @@ import { useUIStore } from './useUIStore';
 import { useThemeStore } from './useThemeStore';
 import { fileThemeKeys, furChipThemeKeys, headerThemeKeys, orderThemeKeys } from './formatTheme';
 import { lockFormatId } from '../lib/formats/EditableFormatRegistry';
-import { detectFormat } from '../lib/import/formatFilenameMatcher';
+import { loadedFormat } from '../lib/import/FormatRegistry';
+import { heldModuleBytes } from '../engine/formatFileDataFields';
 import { applySunNoteEdit, reprojectSunGrid } from '../lib/import/formats/sunReproject';
 import { getTrackerStoreRef, getInstrumentStoreRef } from './storeAccess';
 import type { useInstrumentStore as _InstrumentStoreType } from './useInstrumentStore';
@@ -2022,7 +2023,7 @@ let themeKeyOf: { name: string | null; furnace: boolean; keys: string[] } = { na
 useFormatStore.subscribe((s) => {
   const furnace = !!s.furnaceNative;
   if (themeKeyOf.name !== s.sourceFileName || themeKeyOf.furnace !== furnace) {
-    const key = s.sourceFileName ? detectFormat(s.sourceFileName)?.key : undefined;
+    const key = loadedFormat(s.sourceFileName, heldModuleBytes(s))?.key;
     themeKeyOf = { name: s.sourceFileName, furnace, keys: fileThemeKeys(key, s.sourceFileName, furnace) };
   }
   // The sound chip goes before the file keys of `fur` and `vgm` only: they hold many systems (cardLooks PLATFORM_FORMATS, orderThemeKeys).

@@ -76,6 +76,16 @@ function isExtensionlessZoundMonitor(filename: string, bytes: Uint8Array): boole
  * The rules are the collisions themselves, nothing else: a file whose name
  * resolves to a format that is not in this table keeps that answer.
  */
+/**
+ * The format the loaded song was opened as: by content when its bytes are held
+ * (a Richard Joseph .sng is not Zound Monitor, the name-only answer), else by name.
+ * The project tab's format badge and the editor theme both read it.
+ */
+export function loadedFormat(fileName: string | null | undefined, bytes: ArrayBuffer | Uint8Array | null): FormatDefinition | null {
+  if (!fileName) return null;
+  return bytes ? detectFormatFromContent(fileName, bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)) : detectFormat(fileName);
+}
+
 export function detectFormatFromContent(filename: string, bytes: Uint8Array): FormatDefinition | null {
   const byName = detectFormat(filename);
   const lower = filename.toLowerCase();
