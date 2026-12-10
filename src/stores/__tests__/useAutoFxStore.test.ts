@@ -47,8 +47,8 @@ describe('useAutoFxStore', () => {
     const aimedAt = (chs: number[]) =>
       types(audio.masterEffects.filter((e) => JSON.stringify(e.selectedChannels) === JSON.stringify(chs)));
     expect(aimedAt([0])).toEqual(['EQ8Band', 'TapeSaturation', 'Compressor']);
-    expect(aimedAt([1])).toEqual(['EQ8Band', 'PingPongDelay', 'MVerb']);
-    expect(aimedAt([2])).toEqual(['Compressor', 'EQ8Band', 'MVerb']);
+    expect(aimedAt([1])).toEqual(['EQ8Band', 'PingPongDelay']);
+    expect(aimedAt([2])).toEqual(['Compressor', 'EQ8Band']);
     expect(aimedAt([3])).toEqual([]);
     const channels = useMixerStore.getState().channels;
     expect(channels[0].insertEffects).toEqual([]);
@@ -81,7 +81,7 @@ describe('useAutoFxStore', () => {
     useFormatStore.setState({ sourceFileName: 'other.xm', songFormat: 'XM' });
     await applyAutoFx(); // another song
     const xm = useAudioStore.getState().masterEffects;
-    expect(types(xm.filter((e) => !e.selectedChannels))).toEqual(['EQ8Band', 'Maximizer']);
+    expect(types(xm.filter((e) => !e.selectedChannels))).toEqual(['EQ8Band', 'EQ8Band', 'Exciter', 'Compressor', 'Clipper', 'Maximizer']);
     expect(xm.filter((e) => e.selectedChannels).length).toBeGreaterThan(0);
   });
 

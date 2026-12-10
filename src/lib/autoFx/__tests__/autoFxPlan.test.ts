@@ -26,16 +26,16 @@ describe('planAutoFx master chain', () => {
   it('is glue only: EQ then one ceiling, no reverb, delay or chorus on the whole mix', () => {
     for (const family of FAMILIES) {
       const { master } = planAutoFx({ family, bpm: 120, roles: ['bass', 'lead', 'percussion'] });
-      expect(master.every((e) => ['GEQ31', 'EQ8Band', 'EQ3', 'Maximizer', 'Limiter'].includes(e.type)), family).toBe(true);
+      expect(master.every((e) => ['GEQ31', 'EQ8Band', 'EQ3', 'Exciter', 'Compressor', 'Clipper', 'Maximizer', 'Limiter'].includes(e.type)), family).toBe(true);
       expect(master.some((e) => SPACE.has(e.type)), family).toBe(false);
-      expect(master.length, family).toBeLessThanOrEqual(2);
+      expect(master.length, family).toBe(6);
     }
   });
 
   it('keeps the family EQ: Amiga the 31-band restoration curve, PC the measured EQ8Band, chip a gentle EQ3', () => {
-    expect(types(planAutoFx({ family: 'amiga', bpm: 125, roles: [] }).master)).toEqual(['GEQ31', 'Maximizer']);
-    expect(types(planAutoFx({ family: 'pc', bpm: 125, roles: [] }).master)).toEqual(['EQ8Band', 'Maximizer']);
-    expect(types(planAutoFx({ family: 'chip', bpm: 125, roles: [] }).master)).toEqual(['EQ3', 'Maximizer']);
+    expect(types(planAutoFx({ family: 'amiga', bpm: 125, roles: [] }).master)).toEqual(['GEQ31', 'EQ8Band', 'Exciter', 'Compressor', 'Clipper', 'Maximizer']);
+    expect(types(planAutoFx({ family: 'pc', bpm: 125, roles: [] }).master)).toEqual(['EQ8Band', 'EQ8Band', 'Exciter', 'Compressor', 'Clipper', 'Maximizer']);
+    expect(types(planAutoFx({ family: 'chip', bpm: 125, roles: [] }).master)).toEqual(['EQ3', 'EQ8Band', 'Exciter', 'Compressor', 'Clipper', 'Maximizer']);
     // The Amiga curve: no lift under 40 Hz, body at 63-100 Hz, the top softened, the midrange flat.
     const amiga = planAutoFx({ family: 'amiga', bpm: 125, roles: [] }).master[0].parameters;
     expect(amiga).toMatchObject({ band_0: -6, band_3: -1, band_6: 2, band_17: 0, band_26: -2, band_30: -4 });
@@ -92,21 +92,21 @@ describe('planAutoFx channel inserts', () => {
 
     it('bass: weight at 90 Hz, mud cut, and on Paula the images above the bass are removed', () => {
       const bass = eqOf('amiga', 'bass');
-      expect(bass).toMatchObject({ hpFreq: 30, lowShelfFreq: 90, lowShelfGain: 2.5, peak1Freq: 250, peak1Gain: -2, peak4Freq: 6300, peak4Gain: -3, lpFreq: 9000 });
+      expect(bass).toMatchObject({ hpFreq: 30, lowShelfFreq: 80, lowShelfGain: 5, peak1Freq: 260, peak1Gain: -3.5, peak2Gain: 2, peak4Freq: 6300, peak4Gain: -3, lpFreq: 9000 });
     });
 
     it('kick thumps and clicks; a hi-hat loses its lows and gets no air boost', () => {
-      expect(eqOf('amiga', 'percussion', 'kick')).toMatchObject({ lowShelfFreq: 70, lowShelfGain: 2.5, peak1Gain: -3, peak3Freq: 3000, peak3Gain: 2 });
+      expect(eqOf('amiga', 'percussion', 'kick')).toMatchObject({ lowShelfFreq: 65, lowShelfGain: 4.5, peak1Gain: -4, peak3Freq: 3000, peak3Gain: 3 });
       const hat = eqOf('amiga', 'percussion', 'hat');
       expect(hat).toMatchObject({ hpFreq: 300, lowShelfGain: 0, lpFreq: 20000 });
       expect(hat.peak4Gain).toBeLessThan(0);
       expect(hat.highShelfGain).toBeLessThanOrEqual(0);
-      expect(eqOf('amiga', 'percussion', 'snare')).toMatchObject({ peak3Freq: 2500, peak3Gain: 2 });
+      expect(eqOf('amiga', 'percussion', 'snare')).toMatchObject({ peak3Freq: 2500, peak3Gain: 3.5 });
     });
 
     it('the lead has presence the arpeggio does not; a pad dips where the lead sits and has the firmest top cut', () => {
       const lead = eqOf('amiga', 'lead'), arp = eqOf('amiga', 'arpeggio'), pad = eqOf('amiga', 'pad');
-      expect(lead).toMatchObject({ hpFreq: 100, peak3Freq: 2000, peak3Gain: 1.5, peak4Gain: -2.5 });
+      expect(lead).toMatchObject({ hpFreq: 100, peak3Freq: 2000, peak3Gain: 3.5, peak4Gain: -2.5 });
       expect(arp.peak3Gain).toBe(0);
       expect(pad.peak3Gain).toBeLessThan(0);
       expect(pad.lpFreq).toBeLessThan(lead.lpFreq);
@@ -189,5 +189,22 @@ describe('planAutoFx channel inserts', () => {
     expect(b.channels[0][0].parameters.hpFreq).not.toBe(1);
     expect(b.channels[0][2].parameters.threshold).not.toBe(0);
     expect(b.channels[1][1].parameters.feedback).not.toBe(0);
+  });
+
+  it('polished + louder: bass lift on the master and the bass role, air, glue and drive before the ceiling', () => {
+    for (const family of ['amiga', 'chip', 'pc', 'other'] as const) {
+      const master = planAutoFx({ family, bpm: 125, roles: ['bass'] }).master;
+      const lift = master.find((e, i) => i > 0 && e.type === 'EQ8Band')!.parameters;
+      expect(lift.lowShelfFreq, family).toBe(80);
+      expect(Number(lift.lowShelfGain), family).toBeGreaterThanOrEqual(2);
+      const order = master.map((e) => e.type);
+      expect(order.indexOf('Compressor'), family).toBeLessThan(order.indexOf('Clipper'));
+      expect(order.indexOf('Clipper'), family).toBe(order.length - 2);
+      expect(Number(master.find((e) => e.type === 'Clipper')!.parameters.ceiling), family).toBeGreaterThan(-1);
+    }
+    const bass = planAutoFx({ family: 'pc', bpm: 125, roles: ['bass'] }).channels[0][0].parameters;
+    expect(Number(bass.lowShelfGain)).toBeGreaterThanOrEqual(4);
+    expect(Number(bass.lowShelfFreq)).toBeLessThanOrEqual(120);
+    expect(Number(bass.peak1Gain)).toBeLessThanOrEqual(-3);
   });
 });
