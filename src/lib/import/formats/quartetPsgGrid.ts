@@ -10,6 +10,7 @@
  * Stream (play routine, 4 sub-ticks per play call): 12-byte big-endian records, command word first.
  *   'P' 0x50  +2 duration (sub-ticks), +4 long frequency F, +8 unused: note on
  *   'R' 0x52  +2 duration: rest            'S' 0x53  +2 duration, +4 long target F, +8 long rate: slide, no retrigger
+ *             (rate 0 onto the sounding F is a tie that holds the note; the grid shows no cell for it)
  *   'V' 0x56  +8 long, only the low word (+10..+11) is read: it is 4 * instrument number, no time, no volume. Bytes +2..+9
  *             are never read by the player (editor leftovers) and stay byte-exact.
  *   'l' 0x6c  loop start                    'L' 0x4c  +8 word count: loop body runs count + 1 times
@@ -40,6 +41,7 @@ const CMD = { P: 0x50, R: 0x52, S: 0x53, V: 0x56, F: 0x46, LOOP_START: 0x6c, LOO
 
 const u16 = (b: Uint8Array, o: number): number => (b[o] << 8) | b[o + 1];
 const s16 = (b: Uint8Array, o: number): number => (u16(b, o) << 16) >> 16;
+const s32 = (b: Uint8Array, o: number): number => (b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3];
 const u32 = (b: Uint8Array, o: number): number => ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0;
 
 const emptyCell = (): TrackerCell => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
@@ -189,6 +191,9 @@ export function buildQuartetGrid(buf: Uint8Array, sourceFile: string, subsong = 
   // the voice's current V record survives loop passes and the stream restart
   const curV: Array<{ offset: number; number: number } | null> = spans.map(() => null);
   const usedNumbers = new Set<number>();
+  // frequency sounding on each voice and the placement it came from (ties attach to it)
+  const curF: Array<number | null> = spans.map(() => null);
+  const lastPl: Array<QuartetPlacement | null> = spans.map(() => null);
 
   // One pass of a voice stream from sub-tick t0; returns the sub-tick it ends on.
   const runPass = (v: number, t0: number): number => {
@@ -209,7 +214,14 @@ export function buildQuartetGrid(buf: Uint8Array, sourceFile: string, subsong = 
         usedNumbers.add(curV[v]!.number);
         p += REC; continue;
       }
+      const freq = u32(buf, p + 4);
+      // S at rate 0 onto the sounding frequency is a tie, not a note: no cell; it follows the tied note's cell on edit
+      if (cmd === CMD.S && s32(buf, p + 8) === 0 && freq === curF[v] && lastPl[v]) {
+        placements.push({ ...lastPl[v]!, offset: p, slide: true });
+        t += u16(buf, p + 2); p += REC; continue;
+      }
       if (cmd === CMD.P || cmd === CMD.S) {
+        curF[v] = freq;
         const row = Math.floor(t / step);
         const line = timelines[v];
         while (line.length <= row) line.push(emptyCell());
@@ -218,9 +230,11 @@ export function buildQuartetGrid(buf: Uint8Array, sourceFile: string, subsong = 
           const instrument = (curV[v]?.number ?? 0) + 1;
           if (!curV[v]) usedNumbers.add(0);
           line[row] = { ...emptyCell(), note, instrument, effTyp: cmd === CMD.S ? 3 : 0 };
-          placements.push({ voice: v, row, offset: p, note, slide: cmd === CMD.S, vOffset: curV[v]?.offset ?? null, instrument });
-        }
+          lastPl[v] = { voice: v, row, offset: p, note, slide: cmd === CMD.S, vOffset: curV[v]?.offset ?? null, instrument };
+          placements.push(lastPl[v]!);
+        } else lastPl[v] = null;
       }
+      if (cmd === CMD.R) { curF[v] = null; lastPl[v] = null; }
       if (cmd === CMD.P || cmd === CMD.S || cmd === CMD.R) t += u16(buf, p + 2);
       p += REC;
     }

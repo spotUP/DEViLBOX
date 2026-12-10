@@ -328,7 +328,9 @@ export function loadedFormatLimits(): FormatConstraints | null {
     }
 
     // UADE / Amiga formats — use FC limits as a safe default
-    if (fmt.uadeEditableFileData) return FORMAT_LIMITS.FC ?? null;
+    // BPM up to the transport's 999: a grid timed in sub-ticks needs more than 255 (Quartet PSG runs at BPM 500), and a
+    // clamp at play start is taken as a user edit at Stop, halving the grid speed from the second play on.
+    if (fmt.uadeEditableFileData) return FORMAT_LIMITS.FC ? { ...FORMAT_LIMITS.FC, bpmRange: [1, 999] } : null;
 
     return FORMAT_LIMITS.MOD; // safe default
   } catch {

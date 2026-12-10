@@ -9,7 +9,7 @@ import { join } from 'path';
 import { parseQuartetFile } from '../QuartetParser';
 import { exportQuartet } from '@/lib/export/QuartetExporter';
 import { encodeVariableBlock } from '@/engine/uade/UADEPatternEncoder';
-import { buildQuartetGrid, quartetSongBases, QUARTET_ROWS_PER_PATTERN } from '../quartetPsgGrid';
+import { buildQuartetGrid, quartetSongBases, applyQuartetGridEdits, QUARTET_ROWS_PER_PATTERN } from '../quartetPsgGrid';
 
 const FIXTURES = [
   'public/data/songs/quartet-psg/horror zombies from crypt.sqt',
@@ -147,5 +147,23 @@ describe('quartet .sqt through the app import entry point', () => {
     expect(count(song)).toBe(count(direct));
     expect(song.uadeEditableFileData).toBeTruthy();
     expect(song.uadeEditableFileName).toBeTruthy();
+  });
+});
+
+describe('Quartet PSG slide-at-rate-0 records are ties, not notes', () => {
+  // horror song 0: every S record has rate 0 onto the sounding frequency (0x189e P 0x5fe4, 0x18aa S 0x5fe4)
+  const buf = new Uint8Array(readFileSync(join(process.cwd(), 'public/data/songs/quartet-psg/horror zombies from crypt.sqt')));
+  it('shows no tie cell and edits the tie with its note', () => {
+    const grid = buildQuartetGrid(buf, 'h', 0)!;
+    const v2 = grid.patterns[0].channels[1].rows;
+    expect(v2[0].note).toBeGreaterThan(0);
+    expect(v2[4].note).toBe(0);
+    expect(grid.patterns.every(p => p.channels.every(c => c.rows.every(r => r.effTyp !== 3)))).toBe(true);
+    const edited = grid.patterns.map(p => ({ ...p, channels: p.channels.map(c => ({ ...c, rows: c.rows.map(r => ({ ...r })) })) }));
+    edited[0].channels[1].rows[0].note = v2[0].note + 1;
+    const out = applyQuartetGridEdits(buf, edited, 0).data;
+    const f = (o: number) => ((out[o + 4] << 24) | (out[o + 5] << 16) | (out[o + 6] << 8) | out[o + 7]) >>> 0;
+    expect(f(0x189e)).not.toBe(0x5fe4);
+    expect(f(0x18aa)).toBe(f(0x189e));
   });
 });

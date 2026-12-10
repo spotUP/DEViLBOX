@@ -49,7 +49,8 @@
  */
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
-import type { InstrumentConfig } from '@/types';
+import type { InstrumentConfig, FurnaceConfig } from '@/types';
+import { DEFAULT_FURNACE } from '@/types/instrument';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { encodeMODCell, decodeMODCell } from '@/engine/uade/encoders/MODEncoder';
 import { quartetEncoder } from '@/engine/uade/encoders/QuartetEncoder';
@@ -567,7 +568,10 @@ export async function parseQuartetFile(
       instruments.length = 0;
       for (const d of grid.instruments) {
         instruments.push({
-          id: d.number + 1, name: d.name, type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
+          // the AY/YM-2149 square voice (chip 6) the PMD / VGM importers use, so the instrument plays from the keyboard;
+          // shortcut: plain tone, the 14-byte definition (volume sequence, noise, vibrato) is not mapped yet, needs the WASM decoder
+          id: d.number + 1, name: d.name, type: 'synth' as const, synthType: 'FurnaceAY' as const,
+          furnace: { ...DEFAULT_FURNACE, chipType: 6, ops: 2 } as FurnaceConfig, effects: [], volume: 0, pan: 0,
         } as InstrumentConfig);
       }
     } else if (instruments[0]) instruments[0].name = 'YM-2149 tone';
