@@ -48,6 +48,7 @@ void paula_reset(void);
 void paula_set_clock(float paula_clock);      // default PAL
 void paula_set_output_rate(float rate);       // default PAULA_RATE_PAL
 void paula_set_channel_gain(int ch, float gain);  // 0 = mute, 1 = unity
+void paula_set_isolate_mask(uint32_t mask);       // channels out of the stereo mix, kept in voices/scope
 
 // Render `frames` of F32 stereo interleaved audio (ch0+3 left, ch1+2 right,
 // each side halved). Returns frames written.

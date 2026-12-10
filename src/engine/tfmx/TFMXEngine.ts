@@ -258,11 +258,6 @@ export class TFMXEngine extends WASMChannelOutputsEngine {
     this.afterPlay();
   }
 
-  /** Dub sends only: the C decoder mixes the voices, so none can leave output 0. */
-  override supportsIsolationSlots(): boolean {
-    return false;
-  }
-
   pause(): void {
     // TFMX doesn't support true pause — stop the module
     this.sendMessage({ type: 'moduleStop' });

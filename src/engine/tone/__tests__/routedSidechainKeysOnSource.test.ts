@@ -34,7 +34,7 @@ describe('channel-routed sidechain effects', () => {
 });
 
 describe('engines without isolation slots', () => {
-  it('get no isolation request: the channel cannot leave their main mix (TFMX)', async () => {
+  it('get no isolation request: the channel cannot leave their main mix (SunTronic)', async () => {
     const mgr = new ChannelRoutedEffectsManager({} as unknown as Tone.Gain);
     const engine = {
       isAvailable: () => true,

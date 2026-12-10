@@ -47,6 +47,7 @@ LamePaulaMixer::LamePaulaMixer()
         pVoice[v] = new LamePaulaVoice;
         muted[v] = false;
         voiceVol[v] = 0;
+        scopeVol[v] = 0;
         //panningPos[v] = (v&1) ? LEFT : RIGHT;  // not used
         initVoice(v);
     }
@@ -78,6 +79,11 @@ void LamePaulaMixer::mute(ubyte v, bool mute) {
     if (v < MAX_VOICES) {
         muted[v] = mute;
     }
+    updateVoiceVolume();
+}
+
+void LamePaulaMixer::setIsolateMask(udword mask) {
+    isolateMask = mask;
     updateVoiceVolume();
 }
 
@@ -295,7 +301,8 @@ void LamePaulaMixer::updateVoiceVolume() {
                 vol = PaulaVoice::VOLUME_MAX;
             }
         }
-        voiceVol[v] = vol;
+        scopeVol[v] = vol;
+        voiceVol[v] = (isolateMask >> v) & 1 ? 0 : vol;
     }
 }
 

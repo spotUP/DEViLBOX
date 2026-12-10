@@ -178,11 +178,6 @@ export class Cinter4Engine extends WASMChannelOutputsEngine {
     // Playback starts automatically on load for sequencer-based formats
   }
 
-  /** Dub sends only: the C mixes the Paula channels. */
-  override supportsIsolationSlots(): boolean {
-    return false;
-  }
-
   stop(): void {
     this.workletNode?.port.postMessage({ type: 'stop' });
     useOscilloscopeStore.getState().clear();

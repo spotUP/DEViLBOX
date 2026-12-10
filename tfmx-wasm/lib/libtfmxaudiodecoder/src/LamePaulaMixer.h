@@ -32,6 +32,8 @@ class LamePaulaMixer
     
     void mute(ubyte voice, bool);
     bool isMuted(ubyte voice);
+    // DEViLBOX extension: voices in `mask` leave the mix but keep their scope capture (master-effect isolation slots).
+    void setIsolateMask(udword mask);
 
     void fillBuffer(void* buffer, udword bufferLen, Decoder *decoder);
     void drain();
@@ -61,7 +63,7 @@ class LamePaulaMixer
     udword scopeAt = 0;      // index of the sample being mixed, for getSample_7V
     void scopeWrite(ubyte v, udword at, ubyte sam) {
         if (scopeBuf && at < scopeCapacity)
-            scopeBuf[v*scopeCapacity + at] = (sword)((sbyte)sam * voiceVol[v] * 4);
+            scopeBuf[v*scopeCapacity + at] = (sword)((sbyte)sam * scopeVol[v] * 4);
     }
 
     void* (LamePaulaMixer::*mFillFunc)(void*, udword);
@@ -74,7 +76,9 @@ class LamePaulaMixer
     static const ubyte MAX_VOICES = 8;
     
     LamePaulaVoice* pVoice[MAX_VOICES];
-    ubyte voiceVol[MAX_VOICES];
+    ubyte voiceVol[MAX_VOICES];   // in the mix: 0 while muted or isolated
+    ubyte scopeVol[MAX_VOICES];   // in the scope capture: 0 only while muted
+    udword isolateMask = 0;
     bool muted[MAX_VOICES];
 
     ubyte voices, channels;

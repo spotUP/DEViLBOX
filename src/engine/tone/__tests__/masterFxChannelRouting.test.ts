@@ -171,7 +171,7 @@ describe('master effect aimed at channels', () => {
   afterEach(() => { vi.restoreAllMocks(); });
 
   it('on an engine that cannot isolate channels the effect still processes the whole mix', async () => {
-    // Channel 1 selected, but the engine has no isolation slots (TFMX: dub sends only).
+    // Channel 1 selected, but the engine has no isolation slots (SunTronic: dub sends only).
     const r = await playWithEffectOn([0], 'no-slots');
     expect(r.low).toBeGreaterThan(DRY_DB - 1.5);   // 100 Hz passes a 300 Hz low-pass
     expect(r.high).toBeLessThan(DRY_DB - 25);       // 3 kHz is cut: the effect IS running, on everything

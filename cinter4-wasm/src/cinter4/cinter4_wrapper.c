@@ -193,6 +193,8 @@ int      player_dmacon(void)         { return (int)paula_last_dmacon(); }
 
 /* Per-channel mute/solo for the isolation UI (gain 0 = mute, 1 = play). */
 void player_set_channel_gain(int ch, float gain) { paula_set_channel_gain(ch, gain); }
+/* Channels in a master-effect isolation slot: out of the mix, kept in the scope. */
+void player_set_isolate_mask(uint32_t mask) { paula_set_isolate_mask(mask); }
 /* Sample offset within instrument space (−1 if the channel points nowhere). */
 int player_paula_sample_off(int ch) {
     uintptr_t p = paula_reg_sample_ptr(ch);

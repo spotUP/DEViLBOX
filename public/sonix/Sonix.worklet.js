@@ -486,6 +486,8 @@ class SonixProcessor extends AudioWorkletProcessor {
     if (typeof this.module._sonix_render === 'function') {
       this.updateBufferViews();
       if (this.interleavedBuf) {
+        // Channels in an isolation slot leave the C mix; the scope capture (the slot's source) keeps them.
+        if (this._outs && this.module._sonix_set_isolate_mask) this.module._sonix_set_isolate_mask(this._outs.isolatedMask >>> 0);
         const rendered = this.module._sonix_render(this.interleavedPtr, numSamples);
         if (rendered > 0) {
           this.framesPlayed += rendered;

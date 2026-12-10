@@ -233,6 +233,12 @@ EXPORT void sonix_set_mute_mask(uint32_t mask) {
     }
 }
 
+EXPORT void sonix_set_isolate_mask(uint32_t mask) {
+    if (g_song) {
+        sonix_song_set_channel_isolate_mask(g_song, mask);
+    }
+}
+
 EXPORT void sonix_set_stereo_mix(float mix) {
     if (g_song) {
         sonix_song_set_stereo_mix(g_song, mix);

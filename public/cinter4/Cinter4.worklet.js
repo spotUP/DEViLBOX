@@ -20,7 +20,7 @@ class Cinter4Processor extends AudioWorkletProcessor {
     this.stereoSep = 0.25;
 
     // Per-channel dub sends (worklets/channel-outputs.js), read from the Paula
-    // scope ring into these each render. No isolation slots: the C mixes.
+    // scope ring into these each render; isolated channels leave the C mix (player_set_isolate_mask).
     this._outs = globalThis.DevilboxChannelOutputs ? new globalThis.DevilboxChannelOutputs() : null;
     this._voices = [0, 1, 2, 3].map(() => new Float32Array(128));
 
@@ -267,6 +267,8 @@ class Cinter4Processor extends AudioWorkletProcessor {
     if (typeof this.module._player_render === 'function') {
       this.updateBufferViews();
       if (this.interleavedBuf) {
+        // Channels in an isolation slot leave the C mix; the scope ring (the slot's source) keeps them.
+        if (this._outs && this.module._player_set_isolate_mask) this.module._player_set_isolate_mask(this._outs.isolatedMask >>> 0);
         const rendered = this.module._player_render(this.interleavedPtr, numSamples);
         if (rendered > 0) {
           // Narrow the hard Amiga L/R panning toward mono per the DEViLBOX stereo

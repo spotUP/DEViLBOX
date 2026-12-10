@@ -406,6 +406,8 @@ class TFMXProcessor extends AudioWorkletProcessor {
         this._moduleOutL = this.wasm._malloc(256 * 4);
         this._moduleOutR = this.wasm._malloc(256 * 4);
       }
+      // Voices in an isolation slot leave the C mix; the scope capture (the slot's source) keeps them.
+      if (this._outs && this.wasm._tfmx_module_isolate_voices) this.wasm._tfmx_module_isolate_voices(this.ctx, this._outs.isolatedMask | 0);
       this.wasm._tfmx_module_render(this.ctx, this._moduleOutL, this._moduleOutR, numSamples);
       const heapF32 = this.wasm.HEAPF32;
       const offL = this._moduleOutL >> 2;

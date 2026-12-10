@@ -146,6 +146,11 @@ void tfmxdec_mute_voice(void* decoder, bool mute, unsigned int voice) {
     p->mixer.mute(voice,mute);
 }
 
+void tfmxdec_isolate_voices(void* decoder, uint32_t mask) {
+    TFMX_DECLARE_DECODER;
+    p->mixer.setIsolateMask(mask);
+}
+
 uint16_t tfmxdec_get_voice_volume(void* decoder, unsigned int voice) {
     TFMX_DECLARE_DECODER;
     if ( !p->mixer.isMuted(voice) ) {

@@ -743,6 +743,16 @@ void tfmx_module_mute_voice(void* /*ctx*/, int voice, int mute) {
 }
 
 /**
+ * Take the voices in mask out of the mix; their scope capture (the isolation slots' source) keeps them.
+ */
+EMSCRIPTEN_KEEPALIVE
+void tfmx_module_isolate_voices(void* /*ctx*/, int mask) {
+  TFMXPlayer& p = gPlayers[0];
+  if (!p.decoder) return;
+  tfmxdec_isolate_voices(p.decoder, (uint32_t)mask);
+}
+
+/**
  * DEViLBOX extension: trigger a single instrument macro on a chosen voice
  * for editor preview/audition. The macro is set up via the same path the
  * sequencer uses for a "note" command, then processed on the next render

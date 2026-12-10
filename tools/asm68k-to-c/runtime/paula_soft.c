@@ -38,6 +38,8 @@ static uint16_t     s_last_dmacon = 0;
 // Mixer state: outside s_ch so paula_reset (every song load) keeps mute/solo.
 static float        s_channel_gain[PAULA_CHANNELS] = { 1.0f, 1.0f, 1.0f, 1.0f };
 static float        s_channel_peaks[PAULA_CHANNELS];
+// Channels in a DEViLBOX isolation slot: out of the stereo mix, still in voices/scope (the slot's source).
+static uint32_t     s_isolate_mask = 0;
 // Cumulative note starts per channel: DMA off->on edges, the chip's own note trigger.
 static uint32_t     s_note_starts[PAULA_CHANNELS];
 
@@ -72,6 +74,8 @@ void paula_set_clock(float clock) { s_paula_clock = clock; }
 void paula_set_output_rate(float rate) {
     if (rate > 0.0f) s_output_rate = rate;
 }
+
+void paula_set_isolate_mask(uint32_t mask) { s_isolate_mask = mask; }
 
 void paula_set_channel_gain(int ch, float gain) {
     if (!valid_ch(ch)) return;
@@ -227,6 +231,7 @@ int paula_render_voices(float* buffer, float* voices, int stride, int frames) {
         }
         s_scope_pos = (s_scope_pos + 1) & (SCOPE_LEN - 1);
         // Amiga hard panning: ch0,3 -> left; ch1,2 -> right; halved to not clip
+        for (ch = 0; ch < PAULA_CHANNELS; ch++) if (s_isolate_mask & (1u << ch)) out[ch] = 0.0f;
         buffer[i * 2 + 0] = (out[0] + out[3]) * 0.5f;
         buffer[i * 2 + 1] = (out[1] + out[2]) * 0.5f;
     }

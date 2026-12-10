@@ -58,6 +58,7 @@ struct SonixSong {
     u32 sample_rate;
     i32 solo_channel;
     u32 channel_mute_mask; // bit N=1 => channel N audible; 0 => muted. Default all-audible.
+    u32 channel_isolate_mask; // bit N=1 => channel N leaves the mix but keeps its scope (DEViLBOX isolation slots)
     f32 stereo_mix;
     bool running;
     char error[128];
@@ -2918,6 +2919,9 @@ static void snx_mix_frames(SonixSong* song, f32* buffer, int num_frames) {
                 sc = fmaxf(-32768.0f, fminf(32767.0f, sc));
                 song->scope_buf[ch][scope_pos] = (i16)sc;
             }
+            if (song->channel_isolate_mask & (1u << ch)) {
+                continue;
+            }
 
             bool left_chan = (ch == 0 || ch == 3);
             f32 hard_l = left_chan ? 1.0f : 0.0f;
@@ -3034,6 +3038,13 @@ void sonix_song_set_channel_mute_mask(SonixSong* song, u32 mask) {
         return;
     }
     song->channel_mute_mask = mask;
+}
+
+void sonix_song_set_channel_isolate_mask(SonixSong* song, u32 mask) {
+    if (song == nullptr) {
+        return;
+    }
+    song->channel_isolate_mask = mask;
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////

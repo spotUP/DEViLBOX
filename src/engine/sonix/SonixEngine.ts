@@ -186,11 +186,6 @@ export class SonixEngine extends WASMChannelOutputsEngine {
     this.workletNode.connect(this.output, 0);
   }
 
-  /** Dub sends only: the C mixes the channels. */
-  override supportsIsolationSlots(): boolean {
-    return false;
-  }
-
   async loadTune(
     buffer: ArrayBuffer,
     sidecarFiles?: Array<{ path: string; data: ArrayBuffer }>,
