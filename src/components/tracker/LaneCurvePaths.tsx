@@ -80,13 +80,10 @@ export const LaneCurvePaths: React.FC<LaneCurvePathsProps> = ({
       <defs>
         <linearGradient id={fillGradientId} gradientUnits="userSpaceOnUse" x1={0} y1={0} x2={width} y2={0}>
           <stop offset={0} stopColor={color} stopOpacity={0} />
-          <stop offset={1} stopColor={color} stopOpacity={0.2 * opacity} />
+          <stop offset={1} stopColor={color} stopOpacity={0.35 * opacity} />
         </linearGradient>
       </defs>
       <path ref={fillRef} fill={`url(#${fillGradientId})`} stroke="none" />
-      {/* Line and points show only while the pointer is over the lane (the
-          caller's wrapper carries `group`); at rest the lane is fill only. */}
-      <g className="opacity-0 group-hover:opacity-100">
       <path
         ref={lineRef}
         fill="none"
@@ -96,6 +93,9 @@ export const LaneCurvePaths: React.FC<LaneCurvePathsProps> = ({
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+      {/* The line is always drawn; point dots show only while the pointer is over
+          the lane (the caller's wrapper carries `group`). */}
+      <g className="opacity-0 group-hover:opacity-100">
       {opacity === 1 && points.map((point, i) => (
         <circle
           key={i}
