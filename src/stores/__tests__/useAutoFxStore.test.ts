@@ -85,6 +85,32 @@ describe('useAutoFxStore', () => {
     expect(xm.filter((e) => e.selectedChannels).length).toBeGreaterThan(0);
   });
 
+  it('re-plans once the song family arrives after the patterns (reload with Auto on)', async () => {
+    // Session restore: patterns first, format store still empty -> family 'other'.
+    useFormatStore.setState({ sourceFileName: null, songFormat: null, editorMode: 'classic' });
+    useAutoFxStore.getState().setEnabled(true);
+    await flush();
+    const early = types(useAudioStore.getState().masterEffects);
+    const setSpy = vi.spyOn(useAudioStore.getState(), 'setMasterEffects');
+
+    // The format store fills in later: Amiga MOD. One apply, for the new family.
+    useFormatStore.setState({ sourceFileName: 'song.mod' });
+    useFormatStore.setState({ songFormat: 'MOD' });
+    await new Promise((r) => setTimeout(r, 600));
+    const late = types(useAudioStore.getState().masterEffects);
+    const applies = setSpy.mock.calls.length;
+    useAutoFxStore.getState().setEnabled(false);
+
+    const { planAutoFx } = await import('@/lib/autoFx/autoFxPlan');
+    const roles = ['bass', 'lead', 'percussion', 'empty'] as never;
+    const masterOf = (family: 'amiga' | 'other') => types(planAutoFx({ family, bpm: 125, roles, subroles: [] }).master as EffectConfig[]);
+    expect(masterOf('amiga')).not.toEqual(masterOf('other'));
+    expect(early.slice(-masterOf('other').length)).toEqual(masterOf('other'));
+    expect(late.slice(-masterOf('amiga').length)).toEqual(masterOf('amiga'));
+    expect(applies).toBe(1);
+    setSpy.mockRestore();
+  });
+
   it('does nothing when turned off before the analysis ends', async () => {
     useAutoFxStore.getState().setEnabled(true);
     useAutoFxStore.getState().setEnabled(false);

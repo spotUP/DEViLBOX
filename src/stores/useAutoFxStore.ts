@@ -73,9 +73,36 @@ export async function applyAutoFx(): Promise<void> {
   if (!audio.masterLimiterEnabled) audio.setMasterLimiterEnabled(true);
 }
 
+let applyTimer: ReturnType<typeof setTimeout> | null = null;
+/** One apply per burst: a load sets the format store and the patterns close together. */
+function scheduleApply(): void {
+  if (applyTimer) clearTimeout(applyTimer);
+  applyTimer = setTimeout(() => { applyTimer = null; void applyAutoFx(); }, 500);
+}
+
+/**
+ * Re-apply when the patterns change and when the song's file or family does.
+ * The family can arrive after the patterns (page reload with Auto on: the
+ * session restore fills the format store later), and watching the patterns
+ * alone left the chain planned for the wrong family (AUTO-FX-RELOAD-ORDER).
+ */
 function arm(): void {
   stopWatch?.();
-  stopWatch = onSongChange(() => { void applyAutoFx(); });
+  const stopSong = onSongChange(scheduleApply, 0);
+  const songKey = (): string => `${useFormatStore.getState().sourceFileName ?? ''}|${loadedSongFamily()}`;
+  let lastSong = songKey();
+  const stopFormat = useFormatStore.subscribe(() => {
+    const k = songKey();
+    if (k === lastSong) return;
+    lastSong = k;
+    scheduleApply();
+  });
+  stopWatch = () => {
+    stopSong();
+    stopFormat();
+    if (applyTimer) clearTimeout(applyTimer);
+    applyTimer = null;
+  };
 }
 
 export const useAutoFxStore = create<AutoFxStore>()(
