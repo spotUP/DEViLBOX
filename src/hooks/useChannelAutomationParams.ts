@@ -10,7 +10,8 @@ import { useTrackerStore, useInstrumentStore } from '@stores';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { useAudioStore } from '@/stores/useAudioStore';
 import { EffectRegistry } from '@engine/registry/EffectRegistry';
-import { getMasterFxParamDefs, masterFxParamId } from '@/engine/automation/MasterFxAutomationParams';
+import { getMasterFxParamDefs, masterFxParamId, missingMasterFxParams, parseMasterFxParam } from '@/engine/automation/MasterFxAutomationParams';
+import { useAutomationStore } from '@/stores/useAutomationStore';
 import type { EffectConfig } from '@typedefs/instrument';
 import { getNKSParametersForSynth, MIXER_NKS_PARAMETERS, GLOBAL_NKS_PARAMETERS, DUB_NKS_PARAMETERS, DUB_CHANNEL_SEND_PARAM } from '@/midi/performance/synthParameterMaps';
 import { NKSSection } from '@/midi/performance/types';
@@ -214,6 +215,19 @@ export function getAutomatableParamsForChannel(
   });
 }
 
+/** Picker entries for Global lane curves whose master effect is gone; they play nothing. */
+function missingMasterFxGroup(missing: string[]): ParameterGroup {
+  const color = 'var(--color-text-muted)';
+  return {
+    label: 'Effect Missing',
+    section: NKSSection.EFFECTS,
+    params: missing.map((key) => {
+      const label = parseMasterFxParam(key)?.key ?? key;
+      return { key, name: `Effect Missing: ${label}`, shortLabel: `Missing ${makeShortLabel(label)}`, section: NKSSection.EFFECTS, color, min: 0, max: 1 };
+    }),
+  };
+}
+
 /**
  * One picker group per master effect the Global lane can drive, in chain
  * order, labelled by the effect's name (numbered when a type repeats).
@@ -271,6 +285,9 @@ export function useChannelAutomationParams(channelIndex: number): {
   const songEngineSynthType = useFormatStore(() => getSongEngineSynthType());
   // Re-resolve the Global lane when master effects are added, removed or reordered.
   const masterFxKey = useAudioStore((s) => s.masterEffects.map((e) => `${e.id}:${e.type}`).join('|'));
+  // Global lane curves whose master effect left the chain (plan D6).
+  const missingFxKey = useAutomationStore((s) => channelIndex === -1
+    ? missingMasterFxParams(s.curves, useAudioStore.getState().masterEffects).join('|') : '');
 
   return useMemo(() => {
     // Global lane sentinel — show only bus-wide + song-level params.
@@ -285,6 +302,7 @@ export function useChannelAutomationParams(channelIndex: number): {
         .filter(p => p.key !== DUB_CHANNEL_SEND_PARAM.id);
       const globalParams = nksToAutomatable(GLOBAL_NKS_PARAMETERS);
       const fxGroups = masterFxAutomationGroups(useAudioStore.getState().masterEffects);
+      if (missingFxKey) fxGroups.push(missingMasterFxGroup(missingFxKey.split('|')));
       const params = [...globalParams, ...dubParams, ...fxGroups.flatMap((g) => g.params)];
       return {
         params,
@@ -311,5 +329,5 @@ export function useChannelAutomationParams(channelIndex: number): {
       synthType,
       instrumentName: instrumentInfo?.name ?? null,
     };
-  }, [instrumentInfo, instrumentId, editorMode, songEngineSynthType, channelIndex, masterFxKey]);
+  }, [instrumentInfo, instrumentId, editorMode, songEngineSynthType, channelIndex, masterFxKey, missingFxKey]);
 }

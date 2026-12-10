@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   parseMasterFxParam, masterFxParamId, getMasterFxParamDefs, findMasterFxParamDef,
   denormalizeMasterFx, normalizeMasterFx,
+  rebindMasterFxCurves, missingMasterFxParams,
 } from '../MasterFxAutomationParams';
 import { rampMasterEffectParam, type MasterEffectsContext } from '@engine/tone/MasterEffectsChain';
 import type { EffectConfig } from '@typedefs/instrument';
@@ -54,5 +55,24 @@ describe('rampMasterEffectParam', () => {
   it('returns null for an effect that is not in the chain', () => {
     const { ctx } = ctxWith({}, eq);
     expect(rampMasterEffectParam(ctx, 'missing', 'b1Gain', 0, 1, 0, 0.1, false)).toBeNull();
+  });
+});
+
+describe('rebindMasterFxCurves (plan D6)', () => {
+  const curve = (id: string, parameter: string, patternId = 'p1') => ({ id, patternId, channelIndex: -1, parameter });
+
+  it('moves a removed effect curve to the first effect of the same type', () => {
+    const prev = [{ id: 'a', type: 'Filter' }, { id: 'b', type: 'MoogFilter' }];
+    const next = [{ id: 'b', type: 'MoogFilter' }, { id: 'c', type: 'Filter' }];
+    expect(rebindMasterFxCurves([curve('1', 'masterFx.a.frequency')], prev, next))
+      .toEqual([{ curveId: '1', parameter: 'masterFx.c.frequency' }]);
+  });
+
+  it('leaves the curve, listed as missing, when no effect of that type remains or the target has one', () => {
+    const prev = [{ id: 'a', type: 'Filter' }, { id: 'c', type: 'Filter' }];
+    expect(rebindMasterFxCurves([curve('1', 'masterFx.a.frequency')], prev, [])).toEqual([]);
+    expect(missingMasterFxParams([curve('1', 'masterFx.a.frequency')], [])).toEqual(['masterFx.a.frequency']);
+    const both = [curve('1', 'masterFx.a.frequency'), curve('2', 'masterFx.c.frequency')];
+    expect(rebindMasterFxCurves(both, prev, [{ id: 'c', type: 'Filter' }])).toEqual([]);
   });
 });

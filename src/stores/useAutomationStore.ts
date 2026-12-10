@@ -13,6 +13,8 @@ import type {
   InterpolationType,
 } from '@typedefs/automation';
 import { AUTOMATION_PRESETS, interpolateAutomationValue } from '@typedefs/automation';
+import { useAudioStore } from './useAudioStore';
+import { rebindMasterFxCurves } from '@engine/automation/MasterFxAutomationParams';
 
 
 interface AutomationData {
@@ -743,3 +745,14 @@ export const useAutomationStore = create<AutomationStore>()(
       }),
   }))
 );
+
+// Plan D6: keep Global lane master effect curves bound when their effect
+// leaves the chain (remove, master preset, Auto FX).
+useAudioStore.subscribe((state, prevState) => {
+  if (state.masterEffects === prevState.masterEffects) return;
+  if (prevState.masterEffects.every((e) => state.masterEffects.some((n) => n.id === e.id))) return;
+  const auto = useAutomationStore.getState();
+  for (const { curveId, parameter } of rebindMasterFxCurves(auto.curves, prevState.masterEffects, state.masterEffects)) {
+    auto.updateCurve(curveId, { parameter });
+  }
+});

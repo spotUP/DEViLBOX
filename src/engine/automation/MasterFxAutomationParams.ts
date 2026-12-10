@@ -96,3 +96,47 @@ export function normalizeMasterFx(def: MasterFxParamDef, value: number): number 
  * reports playing.
  */
 export const masterFxLaneFlush = { active: false };
+
+interface FxRef { id: string; type: string }
+
+/**
+ * Plan D6: a Global lane curve whose master effect left the chain (removed,
+ * preset, Auto FX) moves to the first remaining effect of the same type. With
+ * no such effect, or when that effect already has a curve for the parameter
+ * in the same pattern, the curve stays as it is: it plays nothing and the
+ * lane picker lists it as "Effect Missing".
+ */
+export function rebindMasterFxCurves(
+  curves: ReadonlyArray<{ id: string; patternId: string; channelIndex: number; parameter: string }>,
+  prev: ReadonlyArray<FxRef>,
+  next: ReadonlyArray<FxRef>,
+): Array<{ curveId: string; parameter: string }> {
+  const out: Array<{ curveId: string; parameter: string }> = [];
+  const taken = new Set(curves.map((c) => `${c.patternId}|${c.channelIndex}|${c.parameter}`));
+  for (const c of curves) {
+    const parsed = c.channelIndex === -1 ? parseMasterFxParam(c.parameter) : null;
+    if (!parsed || next.some((e) => e.id === parsed.effectId)) continue;
+    const type = prev.find((e) => e.id === parsed.effectId)?.type;
+    const target = type && next.find((e) => e.type === type);
+    if (!target) continue;
+    const parameter = masterFxParamId(target.id, parsed.key);
+    const key = `${c.patternId}|-1|${parameter}`;
+    if (taken.has(key)) continue;
+    taken.add(key);
+    out.push({ curveId: c.id, parameter });
+  }
+  return out;
+}
+
+/** Global lane master effect parameters whose effect is not in the chain. */
+export function missingMasterFxParams(
+  curves: ReadonlyArray<{ channelIndex: number; parameter: string }>,
+  effects: ReadonlyArray<FxRef>,
+): string[] {
+  const out = new Set<string>();
+  for (const c of curves) {
+    const parsed = c.channelIndex === -1 ? parseMasterFxParam(c.parameter) : null;
+    if (parsed && !effects.some((e) => e.id === parsed.effectId)) out.add(c.parameter);
+  }
+  return [...out].sort();
+}
