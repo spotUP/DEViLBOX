@@ -42,3 +42,17 @@ describe('parseRonKlarenFile — astra 2.rk', () => {
     expect(report.numChannels).toBeGreaterThan(0);
   });
 });
+
+describe('parseRonKlarenFile — grid time is replayer time', () => {
+  // A note lasts wait * 4 ticks; a grid row is the gcd of those (rk.journey: waits 2..32 -> 8 ticks).
+  it('rk.journey: one row = 8 ticks, every note on its own row start', () => {
+    const song = parseRonKlarenFile(loadU8(resolve(REF, 'ron-klaren/rk.journey')), 'rk.journey')!;
+    expect(song.initialSpeed).toBe(8);
+    expect(song.initialBPM).toBe(187); // the replayer ticks at 709379 / CIA value = ~75 Hz
+    const cells = song.patterns.flatMap((p) => p.channels.flatMap((c) => c.rows));
+    expect(cells.filter((c) => c.note).length / cells.length).toBeGreaterThan(0.5);
+  });
+  it('astra 2.rk: wait 1 notes keep the row at 4 ticks', () => {
+    expect(parseRonKlarenFile(loadU8(FILE_ASTRA1), 'astra 2.rk')!.initialSpeed).toBe(4);
+  });
+});

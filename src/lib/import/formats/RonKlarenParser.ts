@@ -713,7 +713,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
   }
 
   // ── Decode tracks into note rows ───────────────────────────────────────
-  interface RkRow { noteIdx: number; instrNum: number; hasNote: boolean; /** Track-relative position of the SetInstrument argument byte the row's instrument comes from; -1 when none precedes. */ instrAt: number; }
+  interface RkRow { noteIdx: number; instrNum: number; hasNote: boolean; /** Replayer ticks the row lasts: wait * 4 (0: the next command runs in the same tick). */ ticks: number; /** Track-relative position of the SetInstrument argument byte the row's instrument comes from; -1 when none precedes. */ instrAt: number; }
   /** One argument byte of a command that precedes a note: the grid effect id, the track-relative position of the byte and its value. */
   interface RkArg { typ: number; at: number; val: number; }
 
@@ -726,22 +726,16 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
     const notePositions: number[] = []; // position of note cmd byte within data[]
     let pos = 0;
     let currentInstr = 0;
-    let pendingRows = 0;
 
-    function emitRow(noteIdx: number, instrId: number, dataPos: number, hasNote: boolean): void {
-      rows.push({ noteIdx, instrNum: instrId, hasNote, instrAt: currentInstrAt });
+    // One row per note command; the grid builder spreads it over its ticks.
+    function emitRow(noteIdx: number, instrId: number, dataPos: number, waitCount: number): void {
+      rows.push({ noteIdx, instrNum: instrId, hasNote: true, instrAt: currentInstrAt, ticks: waitCount * 4 });
       notePositions.push(dataPos);
-      args.push(hasNote ? pending : []);
-      if (hasNote) pending = [];
+      args.push(pending);
+      pending = [];
     }
 
     while (pos < data.length) {
-      if (pendingRows > 0) {
-        emitRow(0, 0, -1, false); // duration-hold rows have no file position
-        pendingRows--;
-        continue;
-      }
-
       const cmdPos = pos; // position of the command byte
       const cmd = data[pos++];
 
@@ -766,11 +760,8 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
           pos += 3;
           // Portamento: emit note row with current period and wait
           const transposedEnd = Math.min(endNote + transpose, RK_PERIODS.length - 1);
-          if (waitCount > 0) {
-            emitRow(transposedEnd, currentInstr, cmdPos, true);
-            pendingRows = waitCount * 4 - 2; // -1 for current row, -1 for trigger
-            if (pendingRows < 0) pendingRows = 0;
-          }
+          // shortcut: wait 0 makes the replayer's counter wrap to 256 ticks; no song uses it, so no row is shown.
+          if (waitCount > 0) emitRow(transposedEnd, currentInstr, cmdPos, waitCount);
           void increment; // used by playback only
         }
         continue;
@@ -802,15 +793,8 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
         const transposedNote = Math.min(noteIdx + transpose, RK_PERIODS.length - 1);
         const clampedNote = Math.max(0, transposedNote);
 
-        if (waitCount === 0) {
-          // No wait — don't emit row, keep processing
-          // This means the note is set but we continue reading (per NostalgicPlayer: return true)
-          emitRow(clampedNote, currentInstr, cmdPos, true);
-        } else {
-          emitRow(clampedNote, currentInstr, cmdPos, true);
-          pendingRows = waitCount * 4 - 2;
-          if (pendingRows < 0) pendingRows = 0;
-        }
+        // Wait 0: the replayer sets the period and reads on in the same tick (no row time of its own).
+        emitRow(clampedNote, currentInstr, cmdPos, waitCount);
         continue;
       }
     }
@@ -823,21 +807,31 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
   // share one time line (docs/FORMAT_COMMAND_STREAM_GRID.md §4): every channel's tracks are laid
   // end to end, untruncated; the line is as long as the longest single pass, a shorter channel
   // loops its list to fill it (EndSong ends a channel); the line is cut into 64-row patterns.
+  // A note lasts wait * 4 replayer ticks; one grid row is the gcd of those durations (at least the
+  // 4-tick wait unit), so grid time equals audio time and every note starts on a row.
+  // A track entry plays repeatTimes times (the replayer counts repeatTimes - 1 down to 0).
 
   const primarySong = subSongs[0];
   const ROWS_PER_TRACK = 64; // rows per grid slice
 
   interface RkLine { cell: TrackerCell; at: number; src: Array<{ typ: number; at: number }>; instrAt: number; transpose: number; position: number }
+  const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+  const decodedLists = Array.from({ length: 4 }, (_, ch) => (primarySong.positions[ch] ?? [])
+    .map((entry, position) => ({ entry, position }))
+    .filter(({ entry }) => entry.trackNumber < trackDataArrays.length)
+    .map(({ entry, position }) => ({ entry, position, decoded: decodeTrackToRows(trackDataArrays[entry.trackNumber], entry.transpose) })));
+  let rowTicks = 0;
+  for (const list of decodedLists) for (const { decoded } of list) for (const row of decoded.rows) rowTicks = gcd(rowTicks, row.ticks);
+  rowTicks = Math.max(4, rowTicks);
+
   const lines: RkLine[][] = [];
   const lineEnded: boolean[] = [];
   for (let ch = 0; ch < 4; ch++) {
     const line: RkLine[] = [];
     let ended = false;
-    for (const [position, entry] of (primarySong.positions[ch] ?? []).entries()) {
-      if (entry.trackNumber >= trackDataArrays.length) continue;
+    for (const { entry, position, decoded } of decodedLists[ch]) {
       const trackStart = trackFileStarts[entry.trackNumber];
-      const decoded = decodeTrackToRows(trackDataArrays[entry.trackNumber], entry.transpose);
-      decoded.rows.forEach((row, ri) => {
+      for (let rep = Math.max(1, entry.repeatTimes); rep > 0; rep--) decoded.rows.forEach((row, ri) => {
         const cell: TrackerCell = { note: row.hasNote ? rkNoteToXM(row.noteIdx) : 0, instrument: row.instrNum, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
         const src: Array<{ typ: number; at: number }> = [];
         for (const arg of decoded.args[ri]) {
@@ -849,6 +843,11 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
           at: relPos >= 0 && trackStart >= 0 ? trackStart + relPos : -1,
           instrAt: row.hasNote && row.instrAt >= 0 && trackStart >= 0 ? trackStart + row.instrAt : -1,
         });
+        // Hold rows fill the note's ticks; they have no file position. shortcut: a wait-0 note keeps one row of its own
+        // although it takes no time; no song in public/data/songs uses one.
+        for (let t = rowTicks; t < row.ticks; t += rowTicks) {
+          line.push({ cell: { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 }, src: [], transpose: entry.transpose, position, at: -1, instrAt: -1 });
+        }
       });
       if (decoded.ended) { ended = true; break; }
     }
@@ -951,9 +950,8 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
 
   const moduleName = filename.replace(/\.[^/.]+$/, '');
 
-  // Convert CIA timer to BPM: CIA clock = PAL 709379 Hz / ciaValue
-  // Typical: ciaValue=14187 → 50 Hz → 125 BPM (assuming speed=2)
-  const bpm = ciaValue > 0 ? Math.round(709379 / ciaValue) : 125;
+  // The replayer ticks at the CIA rate (PAL 709379 Hz / ciaValue); a tracker tick rate is BPM / 2.5.
+  const bpm = ciaValue > 0 ? Math.round((709379 / ciaValue) * 2.5) : 125;
 
   // Build uadePatternLayout with getCellFileOffset for track indirection
   const uadePatternLayout: UADEPatternLayout = {
@@ -1020,7 +1018,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
     songLength: trackerPatterns.length,
     restartPosition: 0,
     numChannels: 4,
-    initialSpeed: 6,
+    initialSpeed: rowTicks,
     initialBPM: Math.max(32, Math.min(255, bpm)),
     linearPeriods: false,
     uadeEditableFileData: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer,
