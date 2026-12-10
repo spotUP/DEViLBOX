@@ -31,7 +31,7 @@
  */
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
-import type { Pattern, ChannelData, TrackerCell } from '@/types';
+import type { Pattern, TrackerCell } from '@/types';
 import type { InstrumentConfig } from '@/types/instrument';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { createSamplerInstrument, amigaNoteToXM } from './AmigaUtils';
@@ -125,61 +125,130 @@ function readSongPtr(buf: Uint8Array, origin: number, songsOff: number, idx: num
   return toFileOff(origin, u32BE(buf, ptrOff), buf.length);
 }
 
-// ── Decode phrase data into tracker rows ──────────────────────────────────────
-
-interface PhraseDecodeResult {
-  rows: TrackerCell[];
-  /** File byte offset of each row's note/rest byte */
-  offsets: number[];
-  /** File offset of the 0xFF that ends the phrase (-1: none within the scan) */
-  end: number;
-  /** Instrument in force at the end of the phrase */
-  instrument: number;
+/**
+ * One note byte as a cell: 0x00-0x23 sound as notes (amigaNoteToXM(b + 1) = b + 13); the other note bytes keep
+ * their raw value in eff2 so a write-back restores them byte for byte.
+ */
+function decodeWbNoteByte(b: number): TrackerCell {
+  const note = b < 0x24 ? amigaNoteToXM(b + 1) : 0;
+  return { note, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: b >= 0x24 ? b : 0 };
 }
 
-export function decodePhraseToRows(buf: Uint8Array, phraseOff: number): PhraseDecodeResult {
-  const rows: TrackerCell[] = [];
-  const offsets: number[] = [];
-  if (phraseOff < 0 || phraseOff >= buf.length) return { rows, offsets, end: -1, instrument: 0 };
+// ── The replayer's tick line (third-party/nuade/players/wallybeben/wb_replay.c) ────────────────────────────────
+//
+// Timing, as wb_replay.c runs it (the "wicked" build's grammar; quirks of other builds are not modelled):
+// - output() (l.1112): `if (--tempo_ctr < 0) tempo_ctr = tempo`, so a step comes every tempo + 1 ticks; voices only
+//   read events on a step (voice_tick l.1023), voices 3..0 in turn (play l.1128), so the last tempo set wins.
+// - voice_tick (l.1036-1046): timer-- on each step, an event is read when it goes negative and read_event sets
+//   timer = duration (start_note l.602): an event lasts duration + 1 steps. The sustain stop does not move the read.
+// - read_event (l.622-737): [F0-FD tempo] [E0-EF wave] [C0-DF envelope] [80-BF duration, persists] [7A-7F effect +
+//   params] note; FF ends the pattern and the next list entry is read in the same step; FE stops, FC starts a song.
+// - load_pattern (l.392-425): list entries <= 0xC0 are patterns, higher ones set a transposition, FF restarts the
+//   list (list_end l.376: SongEnd once all four voices have met their FF; the voices that met it earlier loop).
+// shortcut: the summerolympiad-class builds (list patterns <= 0x7F, E0 wave byte) read differently; add their quirks
+// when such a module joins the corpus.
 
-  let pos = phraseOff;
-  let currentInstr = 0;
-  let end = -1;
+export interface WallyBebenEvent {
+  /** Step the event is read on (one step = tempo + 1 ticks) */
+  step: number;
+  /** Steps it lasts (duration + 1) */
+  steps: number;
+  duration: number;
+  /** Phrase table index the event's note byte belongs to */
+  phrase: number;
+  noteOff: number;
+  /** The event's duration byte (-1: it inherits the duration in force) */
+  durOff: number;
+  /** Where the event's duration byte sits or would sit (past its tempo / wave / envelope bytes) */
+  durAt: number;
+  /** Wave in force (0-15) */
+  wave: number;
+}
 
-  for (let i = 0; i < 256 && pos < buf.length; i++) {
-    const byteOff = pos;
-    const b = buf[pos++];
+export interface WallyBebenTimeline {
+  events: WallyBebenEvent[][];
+  /** Steps up to the step on which the last voice meets the end of its list (SongEnd) */
+  totalSteps: number;
+  /** The tempo in force after each step where it changed (step 0 always present) */
+  tempos: { step: number; tempo: number }[];
+}
 
-    if (b === 0xFF) { end = byteOff; break; }
+const WB_MAX_STEPS = 1 << 16;
 
-    if (b <= 0x23) {
-      // Note index (0-35) into period table
-      const xmNote = amigaNoteToXM(b + 1); // 1-based
-      rows.push({
-        note: xmNote, instrument: currentInstr,
-        volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0,
-      });
-      offsets.push(byteOff);
-    } else if (b >= 0xE0 && b <= 0xEF) {
-      // Set instrument (0xE0 = inst 1, 0xE1 = inst 2, etc.)
-      currentInstr = (b & 0x0F) + 1;
-    } else if (b >= 0xC0 && b <= 0xCF && pos < buf.length) {
-      // Command with parameter byte — skip parameter
-      pos++;
-    } else if (b >= 0x80) {
-      // Other control command — no row generated
-    } else {
-      // 0x24-0x7F: rest/hold — generate empty row. The exact rest byte is opaque
-      // (the format lacks a public source; all values render identically as a rest),
-      // so preserve it verbatim in eff2 for a byte-exact round-trip. See decodeCell.
-      rows.push({
-        note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: b,
-      });
-      offsets.push(byteOff);
+export function walkWallyBeben(buf: Uint8Array, st: WallyBebenStructure): WallyBebenTimeline {
+  const events: WallyBebenEvent[][] = [[], [], [], []];
+  const tempos: { step: number; tempo: number }[] = [];
+  if (st.phraseOffsets.length === 0 || st.seqOffsets.every((o) => o < 0)) return { events, totalSteps: 0, tempos };
+  const at = (o: number): number => (o >= 0 && o < buf.length ? buf[o] : 0xff);
+  const seqPos = [0, 0, 0, 0], stream = [-1, -1, -1, -1], phrase = [0, 0, 0, 0], timer = [0, 0, 0, 0];
+  const duration = [0, 0, 0, 0], wave = [0, 0, 0, 0], open = [true, true, true, true];
+  let tempo = -1, songEnd = false, stopped = false;
+  const loadPattern = (v: number): boolean => {
+    for (let pass = 0; pass < 512; pass++) {
+      const entry = at(st.seqOffsets[v] + seqPos[v]++);
+      if (entry === 0xff) {
+        open[v] = false;
+        if (!open.some(Boolean)) { open.fill(true); songEnd = true; }
+      }
+      if (entry <= 0xc0) {
+        if (entry >= st.phraseOffsets.length) return false;
+        stream[v] = st.phraseOffsets[entry];
+        phrase[v] = entry;
+        return true;
+      }
+      if (entry === 0xff) seqPos[v] = 0;
     }
+    return false;
+  };
+  const readEvent = (v: number, step: number): boolean => {
+    for (let pass = 0; pass < 64; pass++) {
+      let p = stream[v];
+      let b = at(p++);
+      let ended = b === 0xff;
+      if (b === 0xfe || b === 0xfc) { stopped = true; return false; }
+      if (!ended && b > 0xef) { tempo = b & 0xf; b = at(p++); }
+      if (!ended && b > 0xdf) { wave[v] = b & 0xf; b = at(p++); ended = b === 0xff; }
+      if (!ended && b > 0xbf) { b = at(p++); ended = b === 0xff; }
+      if (ended) { if (!loadPattern(v)) return false; continue; }
+      const durAt = p - 1;
+      let durOff = -1;
+      if (b > 0x7f) { duration[v] = b & 0x3f; durOff = p - 1; b = at(p++); }
+      if (b > 0x5f) {
+        if (b === 0x7d || b === 0x7c || b === 0x7a) p++;
+        else if (b === 0x7b) p += 2;
+        if (b >= 0x7a) b = at(p++);
+      }
+      timer[v] = duration[v];
+      events[v].push({ step, steps: duration[v] + 1, duration: duration[v], phrase: phrase[v], noteOff: p - 1, durOff, durAt, wave: wave[v] });
+      stream[v] = p;
+      return true;
+    }
+    return false;
+  };
+  for (let v = 3; v >= 0; v--) if (!loadPattern(v)) return { events, totalSteps: 0, tempos };
+  songEnd = false;
+  let step = 0;
+  for (; step < WB_MAX_STEPS && !stopped; step++) {
+    for (let v = 3; v >= 0; v--) {
+      timer[v] = (timer[v] - 1) & 0xff;
+      if (timer[v] >= 0x80 && !readEvent(v, step)) { stopped = true; break; }
+    }
+    if (songEnd) break;
+    if (tempo >= 0 && tempos[tempos.length - 1]?.tempo !== tempo) tempos.push({ step, tempo });
   }
+  // The events read on the SongEnd step start the next pass; a stop ends the song on its step.
+  for (const list of events) while (list.length > 0 && list[list.length - 1].step >= step) list.pop();
+  // shortcut: a song that never sets a tempo plays at the module's stored one; 3 (wicked) stands in until one shows up.
+  if (tempos.length === 0 || tempos[0].step !== 0) tempos.unshift({ step: 0, tempo: tempos[0]?.tempo ?? 3 });
+  return { events, totalSteps: step, tempos };
+}
 
-  return { rows, offsets, end, instrument: currentInstr };
+/** Steps per grid row: the gcd of every event's start step and the song length. */
+export function wallyBebenRowSteps(tl: WallyBebenTimeline): number {
+  const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+  let g = tl.totalSteps;
+  for (const list of tl.events) for (const e of list) g = gcd(g, e.step);
+  return Math.max(1, g);
 }
 
 // ── Phrase and voice tables (shared by the parser and the exporter's add-note edit) ───────────────────────
@@ -189,8 +258,8 @@ export interface WallyBebenStructure {
   /** File offset of the phrase pointer table (-1: none) */
   phraseTableStart: number;
   phraseOffsets: number[];
-  /** Per voice, the phrase index played at each step */
-  voiceSeqs: number[][];
+  /** Per voice, the file offset of its sequence list (subsong 1; -1: none) */
+  seqOffsets: number[];
 }
 
 export function readWallyBebenStructure(buf: Uint8Array): WallyBebenStructure {
@@ -211,22 +280,8 @@ export function readWallyBebenStructure(buf: Uint8Array): WallyBebenStructure {
       phraseOffsets.push(off);
     }
   }
-  const voiceSeqs: number[][] = [[], [], [], []];
-  if (songsOff >= 0 && phraseOffsets.length > 0) {
-    for (let v = 0; v < 4; v++) {
-      const seqOff = readSongPtr(buf, origin, songsOff, v);
-      if (seqOff < 0) continue;
-      let pos = seqOff;
-      while (pos < buf.length) {
-        const b = buf[pos++];
-        if (b === 0xFF) break;
-        // DF is a command with one parameter byte (the player consumes it); reading it as a phrase index shifted every step.
-        if (b === 0xDF) { pos++; continue; }
-        if (b < 0x80) voiceSeqs[v].push(b);
-      }
-    }
-  }
-  return { origin, phraseTableStart, phraseOffsets, voiceSeqs };
+  const seqOffsets = [0, 1, 2, 3].map((v) => (songsOff >= 0 && phraseOffsets.length > 0 ? readSongPtr(buf, origin, songsOff, v) : -1));
+  return { origin, phraseTableStart, phraseOffsets, seqOffsets };
 }
 
 // ── Main parser ───────────────────────────────────────────────────────────────
@@ -239,7 +294,6 @@ export function parseWallyBebenFile(buffer: ArrayBuffer, filename: string): Trac
   const moduleName = baseName.replace(/^wb\./i, '').replace(/\.wb$/i, '') || baseName;
 
   const origin = findOrigin(buf);
-  const songsOff = findSongsPtr(buf, origin);
 
   // ── Extract samples ─────────────────────────────────────────────────────
   const instruments: InstrumentConfig[] = [];
@@ -298,78 +352,51 @@ export function parseWallyBebenFile(buffer: ArrayBuffer, filename: string): Trac
     } as InstrumentConfig);
   }
 
-  // ── Phrase table and voice sequences (subsong 1) ────────────────────────
-  const { phraseOffsets, voiceSeqs } = readWallyBebenStructure(buf);
-
-  // ── Build patterns ──────────────────────────────────────────────────────
+  // ── One grid row per rowSteps replayer steps, all voices on the replayer's step line ──────────────
+  const st = readWallyBebenStructure(buf);
+  const tl = walkWallyBeben(buf, st);
+  const rowSteps = wallyBebenRowSteps(tl);
+  const speedAt = (tempo: number): number => Math.min(0xff, rowSteps * (tempo + 1));
   const patterns: Pattern[] = [];
   const songPositions: number[] = [];
-  // cellOffsetMap: keyed by "patIdx-channel-row" → file byte offset
+  // cellOffsetMap: keyed by "patIdx-channel-row" → file byte offset of the event's note byte
   const cellOffsetMap = new Map<string, number>();
-
-  if (songsOff >= 0 && phraseOffsets.length > 0) {
-    const numSteps = Math.max(...voiceSeqs.map(s => s.length), 1);
-
-    for (let step = 0; step < numSteps; step++) {
-      const channelRows: TrackerCell[][] = [];
-      const channelOffsets: number[][] = [];
-      let maxRows = 1;
-
-      for (let v = 0; v < 4; v++) {
-        const phraseIdx = step < voiceSeqs[v].length ? voiceSeqs[v][step] : -1;
-        let rows: TrackerCell[] = [];
-        let offsets: number[] = [];
-
-        if (phraseIdx >= 0 && phraseIdx < phraseOffsets.length) {
-          const result = decodePhraseToRows(buf, phraseOffsets[phraseIdx]);
-          rows = result.rows;
-          offsets = result.offsets;
-        }
-
-        if (rows.length === 0) {
-          rows = [{ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 }];
-          offsets = [-1];
-        }
-
-        channelRows.push(rows);
-        channelOffsets.push(offsets);
-        maxRows = Math.max(maxRows, rows.length);
-      }
-
-      maxRows = Math.min(maxRows, 128);
-
-      const channels: ChannelData[] = [];
-      for (let v = 0; v < 4; v++) {
-        const rows = channelRows[v];
-        const offsets = channelOffsets[v];
-        const trackerRows: TrackerCell[] = [];
-        for (let r = 0; r < maxRows; r++) {
-          trackerRows.push(r < rows.length ? rows[r]
-            : { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
-          // Record file offset for cells that have one
-          const off = r < offsets.length ? offsets[r] : -1;
-          if (off >= 0) {
-            cellOffsetMap.set(`${step}-${v}-${r}`, off);
-          }
-        }
-        channels.push({
-          id: `channel-${v}`, name: `Channel ${v + 1}`,
-          muted: false, solo: false, collapsed: false,
-          volume: 100, pan: (v === 0 || v === 3) ? -50 : 50,
-          instrumentId: null, color: null, rows: trackerRows,
-        });
-      }
-
-      patterns.push({
-        id: `pattern-${step}`, name: `Pattern ${step}`, length: maxRows, channels,
-        importMetadata: {
-          sourceFormat: 'MOD' as const, sourceFile: filename,
-          importedAt: new Date().toISOString(), originalChannelCount: 4,
-          originalPatternCount: numSteps, originalInstrumentCount: instruments.length,
-        },
-      });
-      songPositions.push(step);
+  const ROWS = 64;
+  const totalRows = Math.ceil(tl.totalSteps / rowSteps);
+  const empty = (): TrackerCell => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
+  const numPats = Math.ceil(totalRows / ROWS);
+  const grid: TrackerCell[][][] = Array.from({ length: numPats }, (_, p) =>
+    Array.from({ length: 4 }, () => Array.from({ length: Math.min(ROWS, totalRows - p * ROWS) }, empty)));
+  for (let v = 0; v < 4; v++) {
+    for (const e of tl.events[v]) {
+      const row = e.step / rowSteps, p = Math.floor(row / ROWS), r = row % ROWS;
+      grid[p][v][r] = { ...decodeWbNoteByte(buf[e.noteOff]), instrument: e.wave + 1 };
+      cellOffsetMap.set(`${p}-${v}-${r}`, e.noteOff);
     }
+  }
+  // A tempo set on a step times the gap after it: Fxx on voice 1's row (row 0 carries the first as initialSpeed).
+  for (const t of tl.tempos.slice(1)) {
+    const row = Math.floor(t.step / rowSteps);
+    if (row >= totalRows) continue;
+    const cell = grid[Math.floor(row / ROWS)][0][row % ROWS];
+    cell.effTyp = 0x0f; cell.eff = speedAt(t.tempo);
+  }
+  for (let p = 0; p < numPats; p++) {
+    patterns.push({
+      id: `pattern-${p}`, name: `Pattern ${p}`, length: grid[p][0].length,
+      channels: grid[p].map((rows, v) => ({
+        id: `channel-${v}`, name: `Channel ${v + 1}`,
+        muted: false, solo: false, collapsed: false,
+        volume: 100, pan: (v === 0 || v === 3) ? -50 : 50,
+        instrumentId: null, color: null, rows,
+      })),
+      importMetadata: {
+        sourceFormat: 'MOD' as const, sourceFile: filename,
+        importedAt: new Date().toISOString(), originalChannelCount: 4,
+        originalPatternCount: numPats, originalInstrumentCount: instruments.length,
+      },
+    });
+    songPositions.push(p);
   }
 
   // Fallback
@@ -417,14 +444,7 @@ export function parseWallyBebenFile(buffer: ArrayBuffer, filename: string): Trac
       }
       return out;
     },
-    decodeCell: (raw: Uint8Array): TrackerCell => {
-      const b = raw[0];
-      // amigaNoteToXM(b + 1) = b + 13; values 0x24-0x7F are rest/hold. The offset map only
-      // points at row-producing bytes (0x00-0x7F), so preserve the raw rest byte in eff2 —
-      // matches decodePhraseToRows so display + write-back share one representation.
-      const note = (b < 0x24) ? amigaNoteToXM(b + 1) : 0;
-      return { note, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: (b >= 0x24 ? b : 0) };
-    },
+    decodeCell: (raw: Uint8Array): TrackerCell => decodeWbNoteByte(raw[0]),
     getCellFileOffset: (pattern: number, row: number, channel: number): number => {
       return cellOffsetMap.get(`${pattern}-${channel}-${row}`) ?? -1;
     },
@@ -439,7 +459,7 @@ export function parseWallyBebenFile(buffer: ArrayBuffer, filename: string): Trac
     songLength: songPositions.length,
     restartPosition: 0,
     numChannels: 4,
-    initialSpeed: 1,
+    initialSpeed: speedAt(tl.tempos[0]?.tempo ?? 3),
     initialBPM: 125,
     linearPeriods: false,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
