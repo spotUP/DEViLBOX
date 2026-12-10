@@ -36,7 +36,7 @@ import { setFormatPlaybackPlaying, resetFormatPlaybackState } from '@engine/Form
 import { gtUltraTogglePlay } from '@engine/gtultra/gtUltraTransport';
 import { useWasmPositionStore } from '@stores/useWasmPositionStore';
 import { useCursorStore } from '@stores/useCursorStore';
-import { Menu, FileUp, FileDown, FilePlus, Trash2 as ClearIcon, Wand2, HelpCircle, Info as InfoIcon, History as HistoryIcon, Gamepad2, Headphones, Tags } from 'lucide-react';
+import { Menu, FileUp, FileDown, FilePlus, Trash2 as ClearIcon, Wand2, HelpCircle, Info as InfoIcon, History as HistoryIcon, Gamepad2, Headphones, Tags, ChevronDown } from 'lucide-react';
 import { UpRoughGenerateDialog } from '@components/dialogs/UpRoughGenerateDialog';
 import { LogoAnimation } from '@components/visualization/LogoAnimation';
 import { SineScroller } from '@components/visualization/SineScroller';
@@ -612,6 +612,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
     { id: 'revisions', label: 'Revisions', icon: <HistoryIcon size={14} />, onClick: () => useUIStore.getState().openModal('revisions') },
     { id: 'register-view', label: 'Register View', onClick: () => useUIStore.getState().openModal('register-view') },
     { id: 'log-viewer', label: 'Log Viewer', onClick: () => useUIStore.getState().openModal('log-viewer') },
+    { id: 'song-cleanup', label: 'Song Cleanup...', disabled: noGridReason !== undefined, title: noGridReason, onClick: () => useUIStore.getState().openDialogCommand('song-cleanup') },
     { id: 'clear', label: 'Clear All Patterns', icon: <ClearIcon size={14} />, danger: true, disabled: noGridReason !== undefined, title: noGridReason, onClick: () => setShowClearModal(true) },
     { type: 'divider' as const },
     { id: 'ai', label: 'AI Composition', icon: <Wand2 size={14} />, checked: aiOpen, onClick: toggleAI },
@@ -670,15 +671,23 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
         title={isPlayingPattern ? 'Click: Restart pattern · Shift+click: Power off' : 'Play Pattern'}
         className="min-w-[88px]">Play Pattern</Button>
       <Button variant="ghost" size="sm" onClick={() => setShowFileBrowser(true)} disabled={isLoading} loading={isLoading}>Load</Button>
-      <Button variant="ghost" size="sm" onClick={() => void shareCurrentSong()} title="Copy a link that opens this song">Share</Button>
-      <Button variant="ghost" size="sm" onClick={() => void sendChangesBack()} disabled={!canSendBack()} title="Send this song's edits to the author of the share link it came from">Send Changes Back</Button>
-      <Button variant="ghost" size="sm" onClick={() => void copyAuthorLink()} title="Copy a private link that opens your inbox of changes sent back on another device">Copy Author Link</Button>
+      <Button variant="ghost" size="sm" onClick={handleSave} title="Save to browser & download .dbx (Ctrl+S)">Save</Button>
+      <DropdownButton
+        items={() => [
+          { id: 'share', label: 'Share', title: 'Copy a link that opens this song', onClick: () => void shareCurrentSong() },
+          { id: 'send-back', label: 'Send Changes Back', title: "Send this song's edits to the author of the share link it came from", disabled: !canSendBack(), onClick: () => void sendChangesBack() },
+          { id: 'author-link', label: 'Copy Author Link', title: 'Copy a private link that opens your inbox of changes sent back on another device', onClick: () => void copyAuthorLink() },
+        ]}
+        zIndex={200}
+        className="inline-flex items-center justify-center gap-1 font-medium transition-colors focus:outline-none btn-ghost btn-sm px-1.5"
+      >
+        Share <ChevronDown size={12} />
+      </DropdownButton>
       {waitingReplies.length > 0 && (
         <Button variant="primary" size="sm" disabled={inboxBusy} onClick={() => void startReview(waitingReplies[0])}>
           {waitingReplies.length} {waitingReplies.length === 1 ? 'change' : 'changes'} waiting
         </Button>
       )}
-      <Button variant="ghost" size="sm" onClick={handleSave} title="Save to browser & download .dbx (Ctrl+S)">Save</Button>
       <Button variant="ghost" size="sm" onClick={handleUndo} disabled={!canUndo()} title="Undo (Ctrl+Z)">Undo</Button>
       <Button variant="ghost" size="sm" onClick={handleRedo} disabled={!canRedo()} title="Redo (Ctrl+Shift+Z)">Redo</Button>
       <Button
