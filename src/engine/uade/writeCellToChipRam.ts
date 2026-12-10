@@ -75,7 +75,8 @@ export async function writeCellToChipRam(
       const { RonKlarenEngine } = await import('../ronklaren/RonKlarenEngine');
       if (RonKlarenEngine.hasInstance()) {
         const engine = RonKlarenEngine.getInstance();
-        if (offset >= 0 && note >= 0) engine.setCell(patternIdx, channel, offset, note);
+        const position = layout.sourcePosition?.(patternIdx, row, channel) ?? patternIdx;
+        if (offset >= 0 && note >= 0 && position >= 0) engine.setCell(position, channel, offset, note);
         // The argument bytes the cell shows: the SetInstrument byte the row's instrument comes from (one byte serves every
         // following note until the next SetInstrument), and effect arguments.
         for (const [at, value] of layout.effectPatches?.(patternIdx, row, channel, cell).patches ?? []) engine.setTrackByte(at, value);

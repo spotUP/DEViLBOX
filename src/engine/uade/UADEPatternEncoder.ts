@@ -110,6 +110,8 @@ export interface UADEPatternLayout {
    * track transpose, Future Composer sequence transpose): that transpose for this cell, in the format's own note-index
    * steps. The grid never applies it; read it to know the pitch a cell sounds at.
    */
+  /** Grids laid on a shared time line: the per-channel position-list entry a cell plays from (Ron Klaren's replayer setCell takes it). */
+  sourcePosition?: (pattern: number, row: number, channel: number) => number;
   playTranspose?: (pattern: number, row: number, channel: number) => number;
 
   /** Instrument numbers the player adds to the typed grid instrument at (pattern,row,channel) (InStereo! 1.0 position sound transpose). */

@@ -717,7 +717,8 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
   /** One argument byte of a command that precedes a note: the grid effect id, the track-relative position of the byte and its value. */
   interface RkArg { typ: number; at: number; val: number; }
 
-  function decodeTrackToRows(data: Uint8Array, numRows: number, transpose: number): { rows: RkRow[]; notePositions: number[]; args: RkArg[][] } {
+  function decodeTrackToRows(data: Uint8Array, transpose: number): { rows: RkRow[]; notePositions: number[]; args: RkArg[][]; ended: boolean } {
+    let ended = false; // EndSong: the channel plays nothing after this track
     let currentInstrAt = -1;
     const rows: RkRow[] = [];
     const args: RkArg[][] = [];
@@ -734,7 +735,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
       if (hasNote) pending = [];
     }
 
-    while (pos < data.length && rows.length < numRows) {
+    while (pos < data.length) {
       if (pendingRows > 0) {
         emitRow(0, 0, -1, false); // duration-hold rows have no file position
         pendingRows--;
@@ -783,6 +784,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
 
       if (cmd === 0x83 || cmd === 0x85) {
         // EndSong / EndSong2 — stop
+        ended = true;
         break;
       }
 
@@ -813,102 +815,86 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
       }
     }
 
-    // Pad to numRows
-    while (rows.length < numRows) {
-      rows.push({ noteIdx: 0, instrNum: 0, hasNote: false, instrAt: -1 });
-      notePositions.push(-1);
-      args.push([]);
-    }
-    return { rows: rows.slice(0, numRows), notePositions: notePositions.slice(0, numRows), args: args.slice(0, numRows) };
+    return { rows, notePositions, args, ended };
   }
 
   // ── Build TrackerSong patterns ─────────────────────────────────────────
-  // Use sub-song 0 (primary). Each track in each channel's position list contributes rows.
-  // For display, we flatten the track list per channel into one big pattern (or per-track patterns).
-  // We'll produce one pattern per position-list-entry of the longest channel.
+  // Sub-song 0. The replayer walks each channel's position list on its own, so the channels
+  // share one time line (docs/FORMAT_COMMAND_STREAM_GRID.md §4): every channel's tracks are laid
+  // end to end, untruncated; the line is as long as the longest single pass, a shorter channel
+  // loops its list to fill it (EndSong ends a channel); the line is cut into 64-row patterns.
 
   const primarySong = subSongs[0];
-  const ROWS_PER_TRACK = 64; // Standard rows per track display unit
+  const ROWS_PER_TRACK = 64; // rows per grid slice
 
-  // Find the max number of track entries across all channels
-  const maxTrackEntries = Math.max(...primarySong.positions.map(p => p.length));
+  interface RkLine { cell: TrackerCell; at: number; src: Array<{ typ: number; at: number }>; instrAt: number; transpose: number; position: number }
+  const lines: RkLine[][] = [];
+  const lineEnded: boolean[] = [];
+  for (let ch = 0; ch < 4; ch++) {
+    const line: RkLine[] = [];
+    let ended = false;
+    for (const [position, entry] of (primarySong.positions[ch] ?? []).entries()) {
+      if (entry.trackNumber >= trackDataArrays.length) continue;
+      const trackStart = trackFileStarts[entry.trackNumber];
+      const decoded = decodeTrackToRows(trackDataArrays[entry.trackNumber], entry.transpose);
+      decoded.rows.forEach((row, ri) => {
+        const cell: TrackerCell = { note: row.hasNote ? rkNoteToXM(row.noteIdx) : 0, instrument: row.instrNum, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
+        const src: Array<{ typ: number; at: number }> = [];
+        for (const arg of decoded.args[ri]) {
+          if (trackStart >= 0 && addCellEffect(cell, arg.typ, arg.val)) src.push({ typ: arg.typ, at: trackStart + arg.at });
+        }
+        const relPos = decoded.notePositions[ri];
+        line.push({
+          cell, src, transpose: entry.transpose, position,
+          at: relPos >= 0 && trackStart >= 0 ? trackStart + relPos : -1,
+          instrAt: row.hasNote && row.instrAt >= 0 && trackStart >= 0 ? trackStart + row.instrAt : -1,
+        });
+      });
+      if (decoded.ended) { ended = true; break; }
+    }
+    lines.push(line);
+    lineEnded.push(ended);
+  }
+  const songRows = Math.max(0, ...lines.map((l) => l.length));
 
   const trackerPatterns: Pattern[] = [];
-  // Build cell offset map: cellOffsetMap[patIdx][ch][row] = file offset
+  // Per pattern, channel and row: the file offset of the cell's command byte (-1: a hold row).
   const cellOffsetMap: number[][][] = [];
   // Per pattern, channel and row: the stream byte behind each effect of the cell (file offset, slot order) and the cell as parsed.
   const effectSourceMap: Array<Array<Array<Array<{ typ: number; at: number }>>>> = [];
   const parsedCells: TrackerCell[][][] = [];
-  // Per pattern and channel: the sequence entry's transpose, which the grid note carries on top of the stored period index.
-  const transposeMap: number[][] = [];
+  // Per pattern, channel and row: the sequence entry's transpose, which the grid note carries on top of the stored period index.
+  const transposeMap: number[][][] = [];
+  // Per pattern, channel and row: the position-list entry the row plays from (-1: none). The replayer's setCell takes it.
+  const positionMap: number[][][] = [];
   // Per pattern, channel and row: the file offset of the SetInstrument argument byte behind the cell's instrument (-1: none). One byte serves every
   // note until the next SetInstrument, so an instrument edit is written there and shows on each of those rows after a re-parse.
   const instrSourceMap: number[][][] = [];
 
-  for (let posIdx = 0; posIdx < maxTrackEntries; posIdx++) {
-    const channelRows: TrackerCell[][] = Array.from({ length: 4 }, () => []);
-    const patOffsets: number[][] = Array.from({ length: 4 }, () => []);
-    const patSources: Array<Array<Array<{ typ: number; at: number }>>> = Array.from({ length: 4 }, () => []);
-    const patTranspose: number[] = [0, 0, 0, 0];
-    const patInstrAt: number[][] = Array.from({ length: 4 }, () => []);
-
-    for (let ch = 0; ch < 4; ch++) {
-      const posList = primarySong.positions[ch];
-      const entry = posIdx < posList.length ? posList[posIdx] : null;
-
-      if (!entry || entry.trackNumber >= trackDataArrays.length) {
-        // Emit empty rows
-        for (let r = 0; r < ROWS_PER_TRACK; r++) {
-          channelRows[ch].push({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
-          patOffsets[ch].push(-1);
-          patSources[ch].push([]);
-        }
-        continue;
-      }
-
-      patTranspose[ch] = entry.transpose;
-      const trackData = trackDataArrays[entry.trackNumber];
-      const trackStart = trackFileStarts[entry.trackNumber];
-      const { rows: decodedRows, notePositions, args } = decodeTrackToRows(trackData, ROWS_PER_TRACK, entry.transpose);
-
-      for (let ri = 0; ri < decodedRows.length; ri++) {
-        const row = decodedRows[ri];
-        const xmNoteFixed = row.hasNote ? rkNoteToXM(row.noteIdx) : 0;
-        const instrId = row.instrNum;
-
-        channelRows[ch].push({
-          note: xmNoteFixed,
-          instrument: instrId,
-          volume: 0,
-          effTyp: 0,
-          eff: 0,
-          effTyp2: 0,
-          eff2: 0,
-        });
-
-        const slots: Array<{ typ: number; at: number }> = [];
-        for (const a of args[ri]) {
-          if (trackStart >= 0 && addCellEffect(channelRows[ch][ri], a.typ, a.val)) slots.push({ typ: a.typ, at: trackStart + a.at });
-        }
-        patSources[ch].push(slots);
-        patInstrAt[ch].push(row.hasNote && row.instrAt >= 0 && trackStart >= 0 ? trackStart + row.instrAt : -1);
-
-        // Compute file offset from track-relative position
-        const relPos = notePositions[ri];
-        patOffsets[ch].push(relPos >= 0 && trackStart >= 0 ? trackStart + relPos : -1);
-      }
-    }
-
-    cellOffsetMap.push(patOffsets);
-    transposeMap.push(patTranspose);
-    instrSourceMap.push(patInstrAt);
-    effectSourceMap.push(patSources);
+  for (let start = 0; start < songRows; start += ROWS_PER_TRACK) {
+    const sliceRows = Math.min(ROWS_PER_TRACK, songRows - start);
+    const at = (ch: number, r: number): RkLine | null => {
+      const line = lines[ch];
+      const t = start + r;
+      if (t < line.length) return line[t];
+      return line.length > 0 && !lineEnded[ch] ? line[t % line.length] : null;
+    };
+    const pick = <T,>(f: (l: RkLine) => T, none: T): T[][] =>
+      Array.from({ length: 4 }, (_, ch) => Array.from({ length: sliceRows }, (_, r) => { const l = at(ch, r); return l ? f(l) : none; }));
+    const channelRows = pick((l) => ({ ...l.cell }), { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 } as TrackerCell)
+      .map((rows) => rows.map((c) => ({ ...c })));
+    cellOffsetMap.push(pick((l) => l.at, -1));
+    transposeMap.push(pick((l) => l.transpose, 0));
+    positionMap.push(pick((l) => l.position, -1));
+    instrSourceMap.push(pick((l) => l.instrAt, -1));
+    effectSourceMap.push(pick((l) => l.src, []));
     parsedCells.push(channelRows.map((rows) => rows.map((c) => ({ ...c }))));
+    const posIdx = trackerPatterns.length;
 
     trackerPatterns.push({
       id: `pattern-${posIdx}`,
-      name: `Position ${posIdx}`,
-      length: ROWS_PER_TRACK,
+      name: `Pattern ${posIdx}`,
+      length: sliceRows,
       channels: channelRows.map((rows, ch) => ({
         id: `channel-${ch}`,
         name: `Channel ${ch + 1}`,
@@ -1005,7 +991,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
       if (instrAt >= 0 && cell.instrument !== was.instrument && cell.instrument >= 0 && cell.instrument <= 255) patches.push([instrAt, cell.instrument]);
       // A track played under a transpose stores the grid note minus that transpose: write the note byte here (the wait byte stays),
       // as the generic cell encoder knows no transpose.
-      const transpose = transposeMap[pattern]?.[channel] ?? 0;
+      const transpose = transposeMap[pattern]?.[channel]?.[row] ?? 0;
       const at = cellOffsetMap[pattern]?.[channel]?.[row] ?? -1;
       if (transpose !== 0 && at >= 0 && cell.note !== was.note) {
         const idx = ronKlarenNoteIndex(cell.note);
@@ -1014,6 +1000,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
       }
       return { patches, noteUnchanged: cell.note === was.note };
     },
+    sourcePosition: (pattern, row, channel) => positionMap[pattern]?.[channel]?.[row] ?? -1,
     getCellFileOffset: (pattern: number, row: number, channel: number): number => {
       if (pattern < 0 || pattern >= cellOffsetMap.length) return -1;
       const patOffsets = cellOffsetMap[pattern];
