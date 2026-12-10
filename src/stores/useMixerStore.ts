@@ -952,6 +952,8 @@ interface MixerStoreActions {
   resetDubSends: () => void;
   /** Clear every channel's performer dub role: an override belongs to one song. */
   resetDubRoles: () => void;
+  /** Clear every channel's insert chain (a new song starts with none; a .dbx restores its own). */
+  resetInsertEffects: () => void;
 }
 
 /** Serializable mixer snapshot for .dbx persistence */
@@ -1551,6 +1553,26 @@ export const useMixerStore = create<MixerStore>()(
           if (ch) ch.dubRole = null;
         }
       });
+    },
+
+    /**
+     * Clear every channel's insert chain. Inserts sit on a channel index, so a
+     * song inherited the last song's: 2026-12-10 SWINGIN1.MON (3 tracks) held
+     * four chains the retired channel-insert Auto FX had written, every track
+     * went into an isolation slot and a master effect aimed at track 1 seemed
+     * not to take it out of the mix.
+     */
+    resetInsertEffects(): void {
+      const had = get().channels.map((c, ch) => (c.insertEffects.length > 0 ? ch : -1)).filter((ch) => ch >= 0);
+      if (had.length === 0) return;
+      const mgr = getChannelEffectsManager();
+      for (const ch of had) {
+        for (let i = mgr.getEffects(ch).length - 1; i >= 0; i--) mgr.removeEffect(ch, i);
+      }
+      set((state) => {
+        for (const ch of had) state.channels[ch].insertEffects = [];
+      });
+      scheduleWasmEffectRebuild();
     },
 
     loadMixerState(snapshot: MixerSnapshot): void {

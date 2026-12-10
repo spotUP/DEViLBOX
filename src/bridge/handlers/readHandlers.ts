@@ -409,6 +409,8 @@ export function getMixerState(): Record<string, unknown> {
       muted: ch.muted,
       soloed: ch.soloed,
       effects: ch.effects,
+      /** The insert chain rebuild isolates the channel for (types, in order). */
+      insertEffects: ch.insertEffects.map((e) => `${e.type}${e.enabled ? '' : ' (off)'}`),
       /** Send into the dub bus, 0-1. */
       dubSend: ch.dubSend,
     })),
