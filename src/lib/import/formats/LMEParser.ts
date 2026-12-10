@@ -215,6 +215,8 @@ export function parseLMEFile(buffer: ArrayBuffer, filename: string): TrackerSong
     numChannels: NUM_CH,
     initialSpeed: speed,
     initialBPM: 125,
+    // The LME player steps on its own interrupt (CIA-A Timer A stays 0): follow the playhead on player ticks.
+    uadePlayerTickGrid: true,
     linearPeriods: false,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,
