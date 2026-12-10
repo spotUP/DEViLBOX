@@ -7,15 +7,18 @@
  *
  * Grid: a Fred Gray module is a one-hunk executable whose track routines read one note byte per step from a table
  * (nuade fredgray.c track()). nuade's replayer walks the first subsong that plays (nw_fg_walk) and reports every table
- * byte it reads; each read is one cell, at the row of its tick. The cell holds the typed note (the byte; the low nibble
- * when the high nibble is the vibrato row); the track's note offset and the song transpose are play time only. Saving
- * writes each edited cell's byte back in place, so an unedited save is the loaded file.
+ * byte it reads; each read is one cell, at the row of its tick. There is no editor (the notes are tables a compiled
+ * driver reads, the track offsets are code operands), so docs/FORMAT_TYPED_NOTE_GRID.md does not apply: the cell shows
+ * the note the byte plays, periodToGridNote of the Paula period the replayer sets for it (track offset, note mask and
+ * song transpose applied; the walk reports it). The stored byte is that note minus the cell's shift (storeNote /
+ * playedNote). Saving writes each edited cell's byte back in place, so an unedited save is the loaded file.
  */
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { fredGrayWalk, type FgWalk } from '@/engine/nuade/nuadeFredGrayWalk';
+import { periodToGridNote } from '@/lib/amiga/periodNotes';
 
 const MAGIC_OFFSET = 0x24; // 36
 const MAGIC = 'FREDGRAY';
@@ -53,7 +56,7 @@ const REST_BIT = 0x40;
 
 const emptyCell = (): TrackerCell => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
 
-/** The typed note of a stored byte: 0 = no note, NOTE_OFF = a rest. */
+/** The stored note of a byte (the replayer's note number before the track offset): 0 = no note, NOTE_OFF = a rest. */
 function noteOfByte(byte: number, nibble: boolean, w: FgWalk): number {
   if (nibble) return byte & 0x0f;
   if (byte === 0) return 0;
@@ -95,7 +98,8 @@ export async function parseFredGrayFile(buffer: ArrayBuffer, filename: string): 
   const speed = [...tally].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? 6;
   const numChannels = Math.max(...w.events.map((e) => e.voice)) + 1;
   const numPatterns = Math.ceil(ticks.length / ROWS);
-  const cells = new Map<number, { at: number; nibble: boolean }>();
+  // shift: grid note minus stored note at this cell (null when the replayer gives the note no period).
+  const cells = new Map<number, { at: number; nibble: boolean; shift: number | null }>();
   const key = (pat: number, row: number, ch: number) => (pat * ROWS + row) * numChannels + ch;
   const patterns: Pattern[] = Array.from({ length: numPatterns }, (_, pat) => ({
     id: `pattern-${pat}`,
@@ -118,8 +122,14 @@ export async function parseFredGrayFile(buffer: ArrayBuffer, filename: string): 
     const r = rowOfTick.get(e.tick)!;
     const pat = Math.floor(r / ROWS), row = r % ROWS;
     if (cells.has(key(pat, row, e.voice))) continue;
-    cells.set(key(pat, row, e.voice), { at: e.at, nibble: e.nibble });
-    patterns[pat].channels[e.voice].rows[row].note = noteOfByte(e.byte, e.nibble, w);
+    const stored = noteOfByte(e.byte, e.nibble, w);
+    const base = stored === NOTE_OFF ? 0 : stored;
+    const heard = periodToGridNote(e.period);
+    // shortcut: a pitch below the grid's lowest note (eco.gray voice 3 byte 2, one semitone under c_1) shows its stored
+    // byte and stores it back as typed; upgrade when the grid grows a lower octave.
+    const shift = heard !== 0 ? heard - base : base !== 0 ? 0 : null;
+    cells.set(key(pat, row, e.voice), { at: e.at, nibble: e.nibble, shift });
+    patterns[pat].channels[e.voice].rows[row].note = stored === 0 || stored === NOTE_OFF || heard === 0 ? stored : heard;
   }
 
   // Speed commands on channel 1 (display only: playback is the replayer's own).
@@ -168,6 +178,18 @@ export async function parseFredGrayFile(buffer: ArrayBuffer, filename: string): 
         return Uint8Array.of(byteOfNote(cell.note ?? 0, s, nibble, w) ?? s);
       },
       decodeCell: (bytes) => ({ ...emptyCell(), note: noteOfByte(bytes[0], false, w) }),
+      // Grid note = stored note + the cell's shift; a note the byte has no room for is refused.
+      storeNote: (pat, row, ch, gridNote) => {
+        const c = cellAt(pat, row, ch);
+        if (!c || c.shift === null) return null;
+        const note = gridNote - c.shift;
+        const max = c.nibble ? 0x0f : Math.min(0xff, w.noteMask);
+        return note >= 1 && note <= max && !(!c.nibble && w.hasRest && (note & REST_BIT)) ? { note } : null;
+      },
+      playedNote: (pat, row, ch, stored) => {
+        const c = cellAt(pat, row, ch);
+        return c && c.shift !== null && (stored.note ?? 0) > 0 ? (stored.note ?? 0) + c.shift : null;
+      },
       // A table byte is read at every step that replays it.
       propagateSharedCells: true,
     } satisfies UADEPatternLayout,

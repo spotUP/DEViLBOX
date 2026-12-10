@@ -17,6 +17,9 @@ export interface FgNoteRead {
   nibble: boolean;
   /** The track's note offset, added at play time. */
   offset: number;
+  /** The Paula period this byte's note plays at (track offset, note mask and song transpose applied; byte 0 and a rest
+   *  read as note 0, the pitch a note typed there lands on); 0 when none. */
+  period: number;
 }
 
 export interface FgWalk {
@@ -27,7 +30,8 @@ export interface FgWalk {
 }
 
 const MAX_TICKS = 50 * 60 * 15;
-const CAP = 4 + 6 * 40000;
+const EVENT = 7;
+const CAP = 4 + EVENT * 40000;
 
 /** The note bytes subsong `subsong` reads up to its end, or null when nuade does not load the module or the subsong. */
 export async function fredGrayWalk(bytes: Uint8Array, subsong: number): Promise<FgWalk | null> {
@@ -40,8 +44,10 @@ export async function fredGrayWalk(bytes: Uint8Array, subsong: number): Promise<
     const v = m.HEAP32.subarray(out >> 2, (out >> 2) + n);
     const fileBase = v[2];
     const events: FgNoteRead[] = [];
-    for (let i = 4; i + 6 <= n; i += 6) {
-      events.push({ tick: v[i], voice: v[i + 1], at: fileBase + v[i + 2], byte: v[i + 3], nibble: v[i + 4] === 1, offset: v[i + 5] });
+    for (let i = 4; i + EVENT <= n; i += EVENT) {
+      events.push({
+        tick: v[i], voice: v[i + 1], at: fileBase + v[i + 2], byte: v[i + 3], nibble: v[i + 4] === 1, offset: v[i + 5], period: v[i + 6],
+      });
     }
     return { noteMask: v[0], hasRest: v[1] === 1, events };
   } finally {
