@@ -431,6 +431,11 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "separator": "#b69679",
         "channelHeaderBg": "#7d5945",
         "channelHeaderText": "#ebebca"
+      },
+      "chrome": {
+        "panel": "#b59679",
+        "bevelLight": "#f5e5c4",
+        "bevelDark": "#76573a"
       }
     },
     "openmpt": {
@@ -479,6 +484,11 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "separator": "#333333",
         "channelHeaderBg": "#303033",
         "channelHeaderText": "#ffffff"
+      },
+      "chrome": {
+        "panel": "#202020",
+        "bevelLight": "#202020",
+        "bevelDark": "#202020"
       }
     },
     "famitracker": {
@@ -526,6 +536,11 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "channelHeaderBg": "#000000",
         "channelHeaderText": "#ffffff",
         "rowAltBg2": "#0d0d0d"
+      },
+      "chrome": {
+        "panel": "#adadad",
+        "bevelLight": "#adadad",
+        "bevelDark": "#adadad"
       }
     },
     "sid-factory-ii": {
@@ -547,6 +562,11 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "channelHeaderBg": "#000080",
         "channelHeaderText": "#707070",
         "rowAltBg2": "#000080"
+      },
+      "chrome": {
+        "panel": "#404040",
+        "bevelLight": "#404040",
+        "bevelDark": "#404040"
       }
     },
     "hivelytracker": {
@@ -621,6 +641,11 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "channelHeaderBg": "#f0f0f0",
         "channelHeaderText": "#000000",
         "rowAltBg2": "#efefef"
+      },
+      "chrome": {
+        "panel": "#efefef",
+        "bevelLight": "#ffffff",
+        "bevelDark": "#939393"
       }
     },
     "scream-tracker-3": {
@@ -668,6 +693,11 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "channelHeaderBg": "#a85400",
         "channelHeaderText": "#a8a8a8",
         "rowAltBg2": "#545454"
+      },
+      "chrome": {
+        "panel": "#a85400",
+        "bevelLight": "#a85400",
+        "bevelDark": "#a85400"
       }
     },
     "ultimate-soundtracker": {
@@ -871,6 +901,11 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "channelHeaderBg": "#343434",
         "channelHeaderText": "#909094",
         "rowAltBg2": "#36362f"
+      },
+      "chrome": {
+        "panel": "#313036",
+        "bevelLight": "#9a9a9c",
+        "bevelDark": "#313036"
       }
     },
     "cheesecutter": {
@@ -892,6 +927,11 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowAltBg2": "#000000",
         "cursorBg": "#352879",
         "cursorText": "#ffffff"
+      },
+      "chrome": {
+        "panel": "#696969",
+        "bevelLight": "#696969",
+        "bevelDark": "#696969"
       }
     },
     "sid-wizard": {
@@ -992,6 +1032,11 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowAltBg2": "#000000",
         "cursorBg": "#ffffff",
         "cursorText": "#000000"
+      },
+      "chrome": {
+        "panel": "#3d3192",
+        "bevelLight": "#3d3192",
+        "bevelDark": "#3d3192"
       }
     },
     "digibooster": {
@@ -1013,6 +1058,11 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "cursorText": "#ffffff",
         "volume": "#B1B1B1",
         "rowNumberBeat": "#B1B1B1"
+      },
+      "chrome": {
+        "panel": "#555566",
+        "bevelLight": "#777788",
+        "bevelDark": "#000000"
       }
     },
     "future-composer": {
@@ -1071,11 +1121,11 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     },
     "delta-music": {
       "roles": {
-        "rowBg": "#888888",
-        "rowAltBg": "#888888",
-        "cursorRowBg": "#444444",
+        "rowBg": "#000000",
+        "rowAltBg": "#000000",
+        "cursorRowBg": "#112299",
         "cursorRowText": "#ffffff",
-        "cursorBg": "#cccccc",
+        "cursorBg": "#ffffff",
         "cursorText": "#000000",
         "note": "#ffffff",
         "instrument": "#ffffff",
@@ -1084,16 +1134,16 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "effectParam": "#ffffff",
         "rowNumber": "#ffffff",
         "rowNumberBeat": "#ffffff",
-        "separator": "#444444",
-        "channelHeaderBg": "#888888",
-        "channelHeaderText": "#cccccc",
+        "separator": "#112299",
+        "channelHeaderBg": "#4455bb",
+        "channelHeaderText": "#ffffff",
         "rowAltBg2": "#888888"
       },
       "chrome": {
-        "panel": "#888888",
-        "bevelLight": "#ffffff",
-        "bevelDark": "#444444",
-        "text": "#cccccc"
+        "panel": "#4455bb",
+        "bevelLight": "#aabbff",
+        "bevelDark": "#112299",
+        "text": "#aabbff"
       }
     },
     "fred-editor": {
@@ -1114,6 +1164,11 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowAltBg2": "#7c7c7c",
         "cursorBg": "#1c1c1c",
         "cursorText": "#888888"
+      },
+      "chrome": {
+        "panel": "#888888",
+        "bevelLight": "#888888",
+        "bevelDark": "#888888"
       }
     },
     "sound-fx": {
@@ -1508,6 +1563,11 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "cursorText": "#bdad00",
         "volume": "#0010bd",
         "rowNumberBeat": "#0010bd"
+      },
+      "chrome": {
+        "panel": "#efcebd",
+        "bevelLight": "#efcebd",
+        "bevelDark": "#ad8c73"
       }
     },
     "face-the-music": {
@@ -1555,6 +1615,11 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumberBeat": "#000000",
         "channelHeaderBg": "#ffcb00",
         "channelHeaderText": "#000000"
+      },
+      "chrome": {
+        "panel": "#d1d8d8",
+        "bevelLight": "#e1e5e5",
+        "bevelDark": "#c2c8c8"
       }
     },
     "chiptracker": {
@@ -1708,6 +1773,11 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "channelHeaderBg": "#0077ff",
         "channelHeaderText": "#ffffff",
         "rowAltBg2": "#000044"
+      },
+      "chrome": {
+        "panel": "#f0f0f0",
+        "bevelLight": "#ffffff",
+        "bevelDark": "#a0a0a0"
       }
     },
     "monotone": {
@@ -1729,6 +1799,11 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "channelHeaderBg": "#000000",
         "channelHeaderText": "#FFFFFF",
         "rowAltBg2": "#000000"
+      },
+      "chrome": {
+        "panel": "#001e00",
+        "bevelLight": "#001e00",
+        "bevelDark": "#001e00"
       }
     },
     "stonetracker": {
@@ -1776,6 +1851,11 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "channelHeaderText": "#f0f0f0",
         "cursorBg": "#2e2e2e",
         "cursorText": "#ffffff"
+      },
+      "chrome": {
+        "panel": "#9e9e9e",
+        "bevelLight": "#9e9e9e",
+        "bevelDark": "#9e9e9e"
       }
     },
     "nerdtracker-ii": {
@@ -1797,6 +1877,11 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "channelHeaderText": "#777777",
         "rowAltBg2": "#000000",
         "cursorBg": "#780a03"
+      },
+      "chrome": {
+        "panel": "#bcbcbc",
+        "bevelLight": "#bcbcbc",
+        "bevelDark": "#757575"
       }
     },
     "berotracker": {
@@ -1843,6 +1928,11 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowAltBg2": "#283441",
         "cursorBg": "#283441",
         "cursorText": "#82bedf"
+      },
+      "chrome": {
+        "panel": "#1c3855",
+        "bevelLight": "#1c3855",
+        "bevelDark": "#1c3855"
       }
     },
     "multitracker": {
@@ -1863,6 +1953,11 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "channelHeaderBg": "#000055",
         "channelHeaderText": "#00aaff",
         "rowAltBg2": "#000000"
+      },
+      "chrome": {
+        "panel": "#000055",
+        "bevelLight": "#000055",
+        "bevelDark": "#000055"
       }
     },
     "farandole-composer": {
@@ -1883,6 +1978,11 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "channelHeaderBg": "#454575",
         "channelHeaderText": "#000000",
         "rowAltBg2": "#281059"
+      },
+      "chrome": {
+        "panel": "#281059",
+        "bevelLight": "#281059",
+        "bevelDark": "#281059"
       }
     },
     "polytracker": {
@@ -1929,6 +2029,11 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "channelHeaderBg": "#0000aa",
         "channelHeaderText": "#ffffff",
         "rowAltBg2": "#000000"
+      },
+      "chrome": {
+        "panel": "#383859",
+        "bevelLight": "#505081",
+        "bevelDark": "#000000"
       }
     },
     "imago-orpheus": {
@@ -2028,6 +2133,11 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "channelHeaderBg": "#4151ff",
         "channelHeaderText": "#ffffff",
         "rowAltBg2": "#202061"
+      },
+      "chrome": {
+        "panel": "#202061",
+        "bevelLight": "#202061",
+        "bevelDark": "#202061"
       }
     },
     "fm-tracker": {
@@ -2048,6 +2158,11 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowAltBg2": "#000000",
         "cursorBg": "#003d7d",
         "cursorText": "#ffffff"
+      },
+      "chrome": {
+        "panel": "#003d7d",
+        "bevelLight": "#003d7d",
+        "bevelDark": "#003d7d"
       }
     },
     "sound-factory": {
@@ -2096,6 +2211,11 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "cursorRowBg": "#ff8800",
         "cursorRowText": "#000022",
         "rowNumberBeat": "#0055aa"
+      },
+      "chrome": {
+        "panel": "#0055aa",
+        "bevelLight": "#0055aa",
+        "bevelDark": "#0055aa"
       }
     },
     "zound-monitor": {
@@ -3123,7 +3243,7 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "btnBg": "#bb9977",
       "btnBorder": "#775522",
       "btnText": "#ffffff",
-      "shadow": "#775522"
+      "shadow": "#998855"
     },
     "formats": [
       "sidmon1.bugmon"
@@ -3333,7 +3453,7 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "btnBg": "#cc7711",
       "btnBorder": "#993300",
       "btnText": "#ffbb55",
-      "shadow": "#993300"
+      "shadow": "#aa6633"
     },
     "formats": [
       "amiga_formats_catchall.adsc"
@@ -3607,6 +3727,10 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     },
     "structure": {
       "font": "vga",
+      "bevel": [
+        "#dad6ca",
+        "#dad6ca"
+      ],
       "sideBg": "#f0f0f0"
     },
     "formats": []
@@ -3638,7 +3762,16 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "btnBg": "#bbbbbb",
       "btnBorder": "#777777",
       "btnText": "#ffffff",
-      "shadow": "#777777"
+      "shadow": "#999999",
+      "barBevel": [
+        "#88aacc",
+        "#113355"
+      ],
+      "cb": true,
+      "panelBevel": [
+        "#88aacc",
+        "#113355"
+      ]
     },
     "formats": [
       "sidmon1"
@@ -3910,7 +4043,7 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
       "#f8f8f8",
       "#000000"
     ],
-    "shadow": "#000000"
+    "shadow": "#998899"
   },
   "octamed": {
     "grid": "med",
@@ -3925,6 +4058,11 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
   },
   "oktalyzer": {
     "grid": "okt",
+    "font": "topaz",
+    "bevel": [
+      "#3d3192",
+      "#3d3192"
+    ],
     "flat": true
   },
   "future-composer": {
@@ -3946,13 +4084,18 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
       "#cccccc",
       "#444444"
     ],
-    "shadow": "#444444",
+    "shadow": "#666666",
     "btnBg": "#888888",
     "btnBorder": "#444444",
     "btnText": "#004422"
   },
   "fred-editor": {
     "grid": "fred",
+    "font": "topaz",
+    "bevel": [
+      "#888888",
+      "#888888"
+    ],
     "btnBg": "#babba9",
     "btnBorder": "#1c1c1c",
     "sideBg": "#1c1c1c",
@@ -4046,6 +4189,20 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "scope": "#7d92aa"
   },
   "impulse-tracker-2": {
+    "font": "vga",
+    "bevel": [
+      "#f5e5c4",
+      "#76573a"
+    ],
+    "barBevel": [
+      "#f5e5c4",
+      "#76573a"
+    ],
+    "cb": true,
+    "panelBevel": [
+      "#f5e5c4",
+      "#76573a"
+    ],
     "sideBg": "#000000"
   },
   "openmpt": {
@@ -4057,6 +4214,10 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "inBevel": true
   },
   "furnace": {
+    "bevel": [
+      "#202020",
+      "#202020"
+    ],
     "btnBg": "#163757",
     "btnBorder": "#393941",
     "scope": "#f2f2ff",
@@ -4069,7 +4230,19 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
       "#808080"
     ]
   },
+  "goattracker-2": {
+    "font": "vga",
+    "bevel": [
+      "#adadad",
+      "#adadad"
+    ]
+  },
   "sid-factory-ii": {
+    "font": "vga",
+    "bevel": [
+      "#404040",
+      "#404040"
+    ],
     "btnBg": "#000000",
     "btnBorder": "#404040",
     "scope": "#ffffff",
@@ -4097,6 +4270,19 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "sideBg": "#000000"
   },
   "vortex-tracker-ii": {
+    "bevel": [
+      "#ffffff",
+      "#939393"
+    ],
+    "barBevel": [
+      "#ffffff",
+      "#939393"
+    ],
+    "cb": true,
+    "panelBevel": [
+      "#ffffff",
+      "#939393"
+    ],
     "sideBg": "#fefffa"
   },
   "scream-tracker-3": {
@@ -4110,6 +4296,11 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "sideText": "#1f9c26"
   },
   "scream-tracker-2": {
+    "font": "vga",
+    "bevel": [
+      "#a85400",
+      "#a85400"
+    ],
     "labelText": "#00a8a8",
     "sideBg": "#1c1c1c",
     "sideText": "#00a8a8"
@@ -4139,7 +4330,7 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
       "#445577",
       "#aabbcc"
     ],
-    "shadow": "#445577",
+    "shadow": "#556677",
     "btnBg": "#778899",
     "btnBorder": "#445577",
     "btnText": "#000000"
@@ -4177,7 +4368,27 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "sideBg": "#444444",
     "sideText": "#18bde7"
   },
+  "madtracker-2": {
+    "bevel": [
+      "#9a9a9c",
+      "#313036"
+    ],
+    "barBevel": [
+      "#9a9a9c",
+      "#313036"
+    ],
+    "cb": true,
+    "panelBevel": [
+      "#313036",
+      "#9a9a9c"
+    ]
+  },
   "cheesecutter": {
+    "font": "vga",
+    "bevel": [
+      "#696969",
+      "#696969"
+    ],
     "labelText": "#588d43",
     "sideBg": "#000000",
     "sideText": "#9ad284"
@@ -4188,7 +4399,17 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "sideText": "#9ad284"
   },
   "digibooster": {
+    "font": "topaz",
     "bevel": [
+      "#777788",
+      "#000000"
+    ],
+    "barBevel": [
+      "#777788",
+      "#000000"
+    ],
+    "cb": true,
+    "panelBevel": [
       "#777788",
       "#000000"
     ],
@@ -4211,8 +4432,17 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
   "delta-music": {
     "font": "topaz",
     "bevel": [
-      "#ffffff",
-      "#444444"
+      "#aabbff",
+      "#112299"
+    ],
+    "barBevel": [
+      "#aabbff",
+      "#112299"
+    ],
+    "cb": true,
+    "panelBevel": [
+      "#aabbff",
+      "#112299"
     ]
   },
   "sound-fx": {
@@ -4228,7 +4458,7 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
       "#ffeedd",
       "#555544"
     ],
-    "shadow": "#555544"
+    "shadow": "#777766"
   },
   "instereo": {
     "font": "topaz",
@@ -4236,7 +4466,7 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
       "#ffffff",
       "#334488"
     ],
-    "shadow": "#000000"
+    "shadow": "#8888bb"
   },
   "digital-mugician": {
     "font": "topaz",
@@ -4252,7 +4482,7 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
       "#ffffff",
       "#000000"
     ],
-    "shadow": "#000000",
+    "shadow": "#bbbbcc",
     "btnBg": "#bbbbcc",
     "btnBorder": "#000000",
     "btnText": "#000000"
@@ -4286,11 +4516,21 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "btnText": "#000000"
   },
   "game-music-creator": {
+    "font": "topaz",
     "bevel": [
       "#e7c6b5",
       "#ad8c73"
     ],
-    "shadow": "#ad8c73",
+    "barBevel": [
+      "#efcebd",
+      "#ad8c73"
+    ],
+    "cb": true,
+    "panelBevel": [
+      "#efcebd",
+      "#ad8c73"
+    ],
+    "shadow": "#bba08b",
     "btnBg": "#efcebd",
     "btnBorder": "#ad8c73",
     "btnText": "#000000"
@@ -4301,7 +4541,7 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
       "#ffffdd",
       "#000000"
     ],
-    "shadow": "#000000",
+    "shadow": "#778888",
     "btnBg": "#778888",
     "btnBorder": "#000000",
     "btnText": "#000000"
@@ -4310,6 +4550,15 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "bevel": [
       "#ffffff",
       "#989898"
+    ],
+    "barBevel": [
+      "#e1e5e5",
+      "#c2c8c8"
+    ],
+    "cb": true,
+    "panelBevel": [
+      "#e1e5e5",
+      "#c2c8c8"
     ],
     "shadow": "#989898",
     "btnBg": "#163757",
@@ -4377,12 +4626,25 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
       "#ffccbb",
       "#000000"
     ],
-    "shadow": "#000000",
+    "shadow": "#888888",
     "btnBg": "#ffccbb",
     "btnBorder": "#000000",
     "btnText": "#000000"
   },
   "jaytrax": {
+    "bevel": [
+      "#ffffff",
+      "#a0a0a0"
+    ],
+    "barBevel": [
+      "#ffffff",
+      "#a0a0a0"
+    ],
+    "cb": true,
+    "panelBevel": [
+      "#ffffff",
+      "#a0a0a0"
+    ],
     "btnBg": "#e3e3e3",
     "btnBorder": "#a0a0a0",
     "btnText": "#1c1c1c",
@@ -4391,6 +4653,11 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "sideText": "#1c1c1c"
   },
   "monotone": {
+    "font": "vga",
+    "bevel": [
+      "#001e00",
+      "#001e00"
+    ],
     "flat": true,
     "labelText": "#AAAAAA",
     "sideBg": "#000000",
@@ -4401,12 +4668,16 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
       "#ffffff",
       "#000000"
     ],
-    "shadow": "#000000",
+    "shadow": "#999988",
     "btnBg": "#999988",
     "btnBorder": "#000000",
     "btnText": "#000000"
   },
   "tfm-music-maker": {
+    "bevel": [
+      "#9e9e9e",
+      "#9e9e9e"
+    ],
     "btnBg": "#2c2c2c",
     "btnBorder": "#383838",
     "flat": true,
@@ -4416,6 +4687,20 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "sideText": "#a0a0a0"
   },
   "nerdtracker-ii": {
+    "font": "vga",
+    "bevel": [
+      "#bcbcbc",
+      "#757575"
+    ],
+    "barBevel": [
+      "#bcbcbc",
+      "#757575"
+    ],
+    "cb": true,
+    "panelBevel": [
+      "#bcbcbc",
+      "#757575"
+    ],
     "flat": true,
     "sideBg": "#01047b",
     "sideText": "#dae4fe"
@@ -4432,14 +4717,29 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "btnText": "#000000"
   },
   "composer-669": {
+    "font": "vga",
+    "bevel": [
+      "#1c3855",
+      "#1c3855"
+    ],
     "labelText": "#007d75"
   },
   "multitracker": {
+    "font": "vga",
+    "bevel": [
+      "#000055",
+      "#000055"
+    ],
     "labelText": "#55aaff",
     "sideBg": "#000055",
     "sideText": "#00aaff"
   },
   "farandole-composer": {
+    "font": "vga",
+    "bevel": [
+      "#281059",
+      "#281059"
+    ],
     "labelText": "#00b2ff",
     "sideBg": "#281059",
     "sideText": "#3996df"
@@ -4459,6 +4759,20 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "sideText": "#ffffff"
   },
   "ultra-tracker": {
+    "font": "vga",
+    "bevel": [
+      "#505081",
+      "#000000"
+    ],
+    "barBevel": [
+      "#505081",
+      "#000000"
+    ],
+    "cb": true,
+    "panelBevel": [
+      "#505081",
+      "#000000"
+    ],
     "btnBg": "#0000aa",
     "btnBorder": "#aa0000",
     "btnText": "#ffffff",
@@ -4504,6 +4818,11 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     ]
   },
   "disorder-tracker-2": {
+    "font": "vga",
+    "bevel": [
+      "#202061",
+      "#202061"
+    ],
     "btnBg": "#0000c3",
     "btnBorder": "#4151ff",
     "btnText": "#ffffff",
@@ -4512,6 +4831,11 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "sideText": "#a2a2a2"
   },
   "fm-tracker": {
+    "font": "vga",
+    "bevel": [
+      "#003d7d",
+      "#003d7d"
+    ],
     "labelText": "#ff0000",
     "sideBg": "#1c1c1c",
     "sideText": "#7d7d7d"
@@ -4531,11 +4855,12 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "sideText": "#eeeeff"
   },
   "sound-master": {
+    "font": "topaz",
     "bevel": [
       "#ffffff",
       "#000022"
     ],
-    "shadow": "#000022",
+    "shadow": "#666677",
     "btnBg": "#0055aa",
     "btnBorder": "#000022",
     "btnText": "#ffffff"
@@ -4561,7 +4886,7 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
       "#ffffff",
       "#999977"
     ],
-    "shadow": "#666644"
+    "shadow": "#aaaa88"
   }
 };
 
