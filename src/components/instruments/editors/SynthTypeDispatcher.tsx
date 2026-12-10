@@ -3780,7 +3780,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
               <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
                 className={`flex items-center gap-1 px-2 py-1 rounded text-xs uppercase transition-colors ${
                   uiMode === 'hardware'
-                    ? 'bg-accent-primary text-text-primary'
+                    ? 'bg-accent-primary text-text-inverse'
                     : 'bg-dark-bgHover text-text-secondary hover:bg-dark-bgHover'
                 }`}
                 onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}

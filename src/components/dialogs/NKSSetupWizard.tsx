@@ -172,7 +172,7 @@ export const NKSSetupWizard: React.FC = () => {
 
               <Button variant="ghost" size="sm"
                 onClick={handleEnableKnobBar}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-warning hover:bg-accent-warning/80 text-text-primary text-sm rounded-lg transition-colors"
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-warning hover:bg-accent-warning/80 text-text-inverse text-sm rounded-lg transition-colors"
               >
                 See Parameter Pages
                 <ChevronRight size={16} />
@@ -256,7 +256,7 @@ export const NKSSetupWizard: React.FC = () => {
 
               <Button variant="ghost" size="sm"
                 onClick={handleExportInfo}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-warning hover:bg-accent-warning/80 text-text-primary text-sm rounded-lg transition-colors"
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-warning hover:bg-accent-warning/80 text-text-inverse text-sm rounded-lg transition-colors"
               >
                 Learn About Export
                 <ChevronRight size={16} />
@@ -317,7 +317,7 @@ export const NKSSetupWizard: React.FC = () => {
 
               <Button variant="ghost" size="sm"
                 onClick={() => setStep('done')}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-warning hover:bg-accent-warning/80 text-text-primary text-sm rounded-lg transition-colors"
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-warning hover:bg-accent-warning/80 text-text-inverse text-sm rounded-lg transition-colors"
               >
                 Got It
                 <ChevronRight size={16} />
@@ -378,7 +378,7 @@ export const NKSSetupWizard: React.FC = () => {
 
               <Button variant="ghost" size="sm"
                 onClick={handleFinish}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-success hover:bg-accent-success/80 text-text-primary text-sm rounded-lg transition-colors"
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-success hover:bg-accent-success/80 text-text-inverse text-sm rounded-lg transition-colors"
               >
                 <Check size={16} />
                 Done

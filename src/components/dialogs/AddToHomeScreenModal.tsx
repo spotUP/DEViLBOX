@@ -147,7 +147,7 @@ export const AddToHomeScreenModal: React.FC<AddToHomeScreenModalProps> = ({
 
               <Button variant="primary" size="sm"
                 onClick={handleInstallClick}
-                className="w-full flex items-center justify-center gap-3 px-6 py-4 bg-accent-primary hover:bg-accent-primary/90 text-text-primary rounded-lg transition-colors"
+                className="w-full flex items-center justify-center gap-3 px-6 py-4 bg-accent-primary hover:bg-accent-primary/90 text-text-inverse rounded-lg transition-colors"
               >
                 <Square size={20} />
                 Install DEViLBOX

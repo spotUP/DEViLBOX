@@ -31,7 +31,7 @@ const ToggleButton: React.FC<{
   onChange: (v: number) => void;
 }> = ({ label, value, onChange }) => (
   <Button variant="default" size="sm"
-    className={`px-2 py-0.5 rounded text-[10px] ${value > 0.5 ? 'bg-accent-success text-text-primary' : 'bg-dark-bgHover text-text-muted'}`}
+    className={`px-2 py-0.5 rounded text-[10px] ${value > 0.5 ? 'bg-accent-success text-text-inverse' : 'bg-dark-bgHover text-text-muted'}`}
     onClick={() => onChange(value > 0.5 ? 0 : 1)}
   >{label}: {value > 0.5 ? 'ON' : 'OFF'}</Button>
 );

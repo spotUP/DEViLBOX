@@ -49,7 +49,7 @@ const PEDAL_STOPS: StopDef[] = [
 const StopToggle: React.FC<{ label: string; active: boolean; onChange: (on: boolean) => void }> = ({ label, active, onChange }) => (
   <Button variant="default" size="sm"
     className={`px-3 py-1.5 rounded text-xs uppercase transition-all ${
-      active ? 'bg-accent-warning text-text-primary shadow-lg shadow-accent-warning/25' : 'bg-dark-bgHover text-text-muted hover:text-text-secondary'
+      active ? 'bg-accent-warning text-text-inverse shadow-lg shadow-accent-warning/25' : 'bg-dark-bgHover text-text-muted hover:text-text-secondary'
     }`}
     onClick={() => onChange(!active)}
   >

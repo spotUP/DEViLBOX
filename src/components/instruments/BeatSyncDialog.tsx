@@ -238,7 +238,7 @@ export const BeatSyncDialog: React.FC<BeatSyncDialogProps> = ({
                 className={
                   'px-2 py-1 rounded text-[11px] transition-colors border ' +
                   (!useCustomRows && targetRows === r
-                    ? 'bg-accent-highlight text-text-primary border-accent-highlight'
+                    ? 'bg-accent-highlight text-text-inverse border-accent-highlight'
                     : 'bg-accent-highlight/10 text-accent-highlight border-accent-highlight/30 hover:bg-accent-highlight/20')
                 }
               >
@@ -250,7 +250,7 @@ export const BeatSyncDialog: React.FC<BeatSyncDialogProps> = ({
               className={
                 'px-2 py-1 rounded text-[11px] transition-colors border ' +
                 (useCustomRows
-                  ? 'bg-accent-highlight text-text-primary border-accent-highlight'
+                  ? 'bg-accent-highlight text-text-inverse border-accent-highlight'
                   : 'bg-accent-highlight/10 text-accent-highlight border-accent-highlight/30 hover:bg-accent-highlight/20')
               }
             >
@@ -281,7 +281,7 @@ export const BeatSyncDialog: React.FC<BeatSyncDialogProps> = ({
                 className={
                   'flex-1 py-1.5 rounded text-[11px] uppercase tracking-wider transition-colors border ' +
                   (method === m
-                    ? 'bg-accent-primary text-text-primary border-accent-primary'
+                    ? 'bg-accent-primary text-text-inverse border-accent-primary'
                     : 'bg-dark-bgTertiary text-text-secondary border-dark-border hover:border-accent-primary/50')
                 }
               >

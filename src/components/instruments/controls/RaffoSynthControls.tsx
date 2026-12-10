@@ -45,7 +45,7 @@ const OscGroup: React.FC<{
     <div className={`p-2 rounded ${isOn ? 'bg-dark-bgHover' : 'bg-dark-bgSecondary opacity-50'}`}>
       <div className="flex items-center gap-2 mb-2">
         <Button variant="default" size="sm"
-          className={`px-2 py-0.5 rounded text-[10px] ${isOn ? 'bg-accent-success text-text-primary' : 'bg-dark-bgHover text-text-muted'}`}
+          className={`px-2 py-0.5 rounded text-[10px] ${isOn ? 'bg-accent-success text-text-inverse' : 'bg-dark-bgHover text-text-muted'}`}
           onClick={() => update(btnKey, isOn ? 0 : 1)}
         >{isOn ? 'ON' : 'OFF'}</Button>
         <span className="text-text-muted font-semibold">OSC {idx + 1}</span>

@@ -1026,7 +1026,7 @@ export const MashaEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpdat
             onPointerLeave={() => { if (active >= 0.5) onUpdateParameter('active', 0); }}
             className={`px-6 py-2 rounded-lg text-sm font-bold border-2 transition-all select-none ${
               active >= 0.5
-                ? 'bg-accent-error border-accent-error text-text-primary shadow-lg shadow-accent-error/40 animate-pulse'
+                ? 'bg-accent-error border-accent-error text-text-inverse shadow-lg shadow-accent-error/40 animate-pulse'
                 : 'bg-dark-bgTertiary border-dark-border text-text-muted hover:border-accent-error'
             }`}>{active >= 0.5 ? 'ACTIVE' : 'HOLD'}</Button>
         </div>

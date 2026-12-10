@@ -70,7 +70,7 @@ export const GrooveSettingsModal: React.FC<GrooveSettingsModalProps> = ({ onClos
                             onClick={() => setGrooveTemplate(groove.id)}
                             className={`w-full text-left px-3 py-2 text-xs font-mono transition-all rounded ${
                               groove.id === grooveTemplateId
-                                ? 'bg-accent-primary text-text-primary shadow-glow-sm'
+                                ? 'bg-accent-primary text-text-inverse shadow-glow-sm'
                                 : 'text-text-secondary hover:bg-dark-bgHover hover:text-text-primary bg-dark-bgSecondary border border-transparent hover:border-ft2-border'
                             }`}
                           >
@@ -149,7 +149,7 @@ export const GrooveSettingsModal: React.FC<GrooveSettingsModalProps> = ({ onClos
                     onClick={() => setGrooveSteps(steps)}
                     className={`px-2 py-2 text-[10px] font-mono border rounded transition-all ${
                       grooveSteps === steps
-                        ? 'bg-accent-primary border-accent-primary text-text-primary'
+                        ? 'bg-accent-primary border-accent-primary text-text-inverse'
                         : 'bg-dark-bgTertiary border-ft2-border text-text-secondary hover:border-text-muted'
                     }`}
                   >
@@ -204,7 +204,7 @@ export const GrooveSettingsModal: React.FC<GrooveSettingsModalProps> = ({ onClos
           </div>
           <Button variant="primary" size="sm"
             onClick={onClose}
-            className="px-6 py-1.5 bg-accent-primary border border-accent-primary text-text-primary text-xs hover:bg-accent-secondary hover:border-accent-secondary transition-all rounded shadow-glow-sm focus:outline-none uppercase tracking-widest"
+            className="px-6 py-1.5 bg-accent-primary border border-accent-primary text-text-inverse text-xs hover:bg-accent-secondary hover:border-accent-secondary transition-all rounded shadow-glow-sm focus:outline-none uppercase tracking-widest"
           >
             Accept
           </Button>

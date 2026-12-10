@@ -155,7 +155,7 @@ export const SIDTagsTab: React.FC<SIDTagsTabProps> = ({ className, fileId }) => 
               className="flex-1 text-sm bg-dark-bg border border-accent-primary/40 rounded px-2 py-1.5 text-text-primary placeholder:text-text-muted/40"
             />
             <Button variant="primary" size="sm" onClick={handleCreate} disabled={busy || !newName.trim()}
-              className="flex items-center gap-1 text-xs px-3 py-1.5 rounded bg-accent-primary hover:bg-accent-primary/80 text-text-primary disabled:opacity-40 transition-colors">
+              className="flex items-center gap-1 text-xs px-3 py-1.5 rounded bg-accent-primary hover:bg-accent-primary/80 text-text-inverse disabled:opacity-40 transition-colors">
               {busy ? <Loader2 className="w-3 h-3 animate-spin" /> : <Plus className="w-3 h-3" />}
               Create
             </Button>

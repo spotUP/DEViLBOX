@@ -2230,7 +2230,7 @@ export const DubDeckStrip: React.FC = () => {
         <DubBusPresetBar />
         </>
         <button data-ui="button"
-          className="px-2.5 py-1 rounded bg-accent-error text-text-primary font-semibold hover:bg-accent-error/80 text-xs"
+          className="px-2.5 py-1 rounded bg-accent-error text-text-inverse font-semibold hover:bg-accent-error/80 text-xs"
           onClick={() => { hideTooltip(); window.dispatchEvent(new Event('dub-panic')); }}
           title="Drain the bus + disarm recording"
         >

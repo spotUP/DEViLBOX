@@ -202,7 +202,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
         <Button
           variant="compact"
           onClick={c.handleToggleRecord}
-          className={"h-6 " + (c.recordMode ? 'bg-accent-error border-transparent text-text-primary animate-pulse' : 'bg-dark-bgSecondary border-transparent text-text-secondary hover:text-text-primary')}
+          className={"h-6 " + (c.recordMode ? 'bg-accent-error border-transparent text-text-inverse animate-pulse' : 'bg-dark-bgSecondary border-transparent text-text-secondary hover:text-text-primary')}
           title="Toggle Recording Mode (Space)"
         >
           <div className={`w-2 h-2 rounded-full ${c.recordMode ? 'bg-white' : 'bg-accent-error'}`} />

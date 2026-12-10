@@ -240,7 +240,7 @@ export const EffectPicker: React.FC<EffectPickerProps> = ({ isOpen, position, on
               onClick={() => setSelectedCategory('chip')}
               className={`px-2 py-0.5 text-[10px] rounded ${
                 selectedCategory === 'chip'
-                  ? 'bg-accent-secondary text-text-primary'
+                  ? 'bg-accent-secondary text-text-inverse'
                   : `${EXTENDED_CATEGORY_COLORS.chip} hover:opacity-80`
               }`}
             >

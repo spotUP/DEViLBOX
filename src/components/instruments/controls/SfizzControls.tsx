@@ -125,7 +125,7 @@ export const SfizzControls: React.FC<SfizzControlsProps> = ({ config, onChange, 
             <div className="flex gap-1">
               {OVERSAMPLING_OPTIONS.map(({ label, value }) => (
                 <Button variant="default" size="sm" data-ui="button" aria-pressed={merged.oversampling === value} key={label} onClick={() => updateParam('oversampling', value)}
-                  className={`px-3 py-1.5 text-xs rounded transition-all ${merged.oversampling === value ? 'bg-accent-secondary text-text-primary' : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'}`}>
+                  className={`px-3 py-1.5 text-xs rounded transition-all ${merged.oversampling === value ? 'bg-accent-secondary text-text-inverse' : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'}`}>
                   {label}
                 </Button>
               ))}

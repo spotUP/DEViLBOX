@@ -69,7 +69,7 @@ export const SIDHardwareToggle: React.FC<Props> = ({
       title={title}
       className={`${BTN} text-[9px] min-w-[60px] ${
         bridgeEnabled && connected
-          ? 'bg-accent-success text-text-primary border-accent-success'
+          ? 'bg-accent-success text-text-inverse border-accent-success'
           : connected
             ? BTN_DEFAULT
             : 'opacity-40 cursor-not-allowed bg-ft2-header text-ft2-textDim border-ft2-border'

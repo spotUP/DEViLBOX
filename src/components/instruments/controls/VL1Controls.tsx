@@ -38,7 +38,7 @@ export const VL1Controls: React.FC<VL1ControlsProps> = ({ config, onChange }) =>
               key={i}
               className={`px-2 py-1 rounded text-[10px] transition-colors ${
                 soundIdx === i
-                  ? 'bg-accent-warning text-text-primary'
+                  ? 'bg-accent-warning text-text-inverse'
                   : 'bg-dark-bgHover text-text-muted hover:bg-dark-bgActive'
               }`}
               onClick={() => updateParam('sound', i / 10)}
@@ -97,7 +97,7 @@ export const VL1Controls: React.FC<VL1ControlsProps> = ({ config, onChange }) =>
                   key={i}
                   className={`px-2 py-0.5 rounded text-[10px] ${
                     Math.round(2 * (merged.octave ?? 0.5)) === i
-                      ? 'bg-accent-highlight text-text-primary'
+                      ? 'bg-accent-highlight text-text-inverse'
                       : 'bg-dark-bgHover text-text-muted'
                   }`}
                   onClick={() => updateParam('octave', i / 2)}
@@ -119,7 +119,7 @@ export const VL1Controls: React.FC<VL1ControlsProps> = ({ config, onChange }) =>
           <button
             className={`px-3 py-1 rounded text-[11px] font-semibold ${
               (merged.rhythmOn ?? 0) > 0.5
-                ? 'bg-accent-error text-text-primary'
+                ? 'bg-accent-error text-text-inverse'
                 : 'bg-dark-bgHover text-text-muted hover:bg-dark-bgActive'
             }`}
             onClick={() => updateParam('rhythmOn', (merged.rhythmOn ?? 0) > 0.5 ? 0 : 1)}
@@ -133,7 +133,7 @@ export const VL1Controls: React.FC<VL1ControlsProps> = ({ config, onChange }) =>
               key={i}
               className={`px-2 py-1 rounded text-[10px] transition-colors ${
                 rhythmIdx === i
-                  ? 'bg-accent-warning text-text-primary'
+                  ? 'bg-accent-warning text-text-inverse'
                   : 'bg-dark-bgHover text-text-muted hover:bg-dark-bgActive'
               }`}
               onClick={() => updateParam('rhythm', i / 9)}

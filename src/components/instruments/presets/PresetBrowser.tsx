@@ -195,7 +195,7 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({ instrumentId, onCl
                         px-1.5 py-0.5 text-[10px] font-bold rounded
                         ${hoveredPreset === preset.name
                           ? 'bg-ft2-bg text-accent-error'
-                          : 'bg-accent-error text-text-primary'}
+                          : 'bg-accent-error text-text-inverse'}
                       `}
                     >
                       DF

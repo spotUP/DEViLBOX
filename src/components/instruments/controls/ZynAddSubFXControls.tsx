@@ -86,7 +86,7 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
             onClick={() => setActiveTab(i)}
             className={`px-3 py-1.5 text-xs rounded-t transition-all ${
               activeTab === i
-                ? 'bg-accent-error text-text-primary'
+                ? 'bg-accent-error text-text-inverse'
                 : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
             }`}
           >
@@ -104,7 +104,7 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
               <Button variant="danger" size="sm"
                 onClick={() => updateParam('addEnable', merged.addEnable ? 0 : 1)}
                 className={`px-3 py-1 text-xs rounded transition-all ${
-                  merged.addEnable ? 'bg-accent-error text-text-primary' : 'bg-dark-bgTertiary text-text-secondary'
+                  merged.addEnable ? 'bg-accent-error text-text-inverse' : 'bg-dark-bgTertiary text-text-secondary'
                 }`}
               >
                 {merged.addEnable ? 'ON' : 'OFF'}
@@ -142,7 +142,7 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
             <Button variant="danger" size="sm"
               onClick={() => updateParam('subEnable', merged.subEnable ? 0 : 1)}
               className={`px-3 py-1 text-xs rounded transition-all ${
-                merged.subEnable ? 'bg-accent-error text-text-primary' : 'bg-dark-bgTertiary text-text-secondary'
+                merged.subEnable ? 'bg-accent-error text-text-inverse' : 'bg-dark-bgTertiary text-text-secondary'
               }`}
             >
               {merged.subEnable ? 'ON' : 'OFF'}
@@ -189,7 +189,7 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
             <Button variant="danger" size="sm"
               onClick={() => updateParam('padEnable', merged.padEnable ? 0 : 1)}
               className={`px-3 py-1 text-xs rounded transition-all ${
-                merged.padEnable ? 'bg-accent-error text-text-primary' : 'bg-dark-bgTertiary text-text-secondary'
+                merged.padEnable ? 'bg-accent-error text-text-inverse' : 'bg-dark-bgTertiary text-text-secondary'
               }`}
             >
               {merged.padEnable ? 'ON' : 'OFF'}

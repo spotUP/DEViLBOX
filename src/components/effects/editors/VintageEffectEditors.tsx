@@ -41,7 +41,7 @@ export const BiPhaseEditor: React.FC<VisualEffectEditorProps> = ({
             onClick={() => onUpdateParameter('routing', 0)}
             className={`px-4 py-1.5 text-xs font-medium rounded transition-colors ${
               Math.round(routing) === 0
-                ? 'bg-accent-secondary text-text-primary'
+                ? 'bg-accent-secondary text-text-inverse'
                 : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
             }`}
           >
@@ -51,7 +51,7 @@ export const BiPhaseEditor: React.FC<VisualEffectEditorProps> = ({
             onClick={() => onUpdateParameter('routing', 1)}
             className={`px-4 py-1.5 text-xs font-medium rounded transition-colors ${
               Math.round(routing) === 1
-                ? 'bg-accent-secondary text-text-primary'
+                ? 'bg-accent-secondary text-text-inverse'
                 : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
             }`}
           >
@@ -584,7 +584,7 @@ export const LeslieEditor: React.FC<VisualEffectEditorProps> = ({
               onClick={() => onUpdateParameter('speed', i === 0 ? 0.0 : i === 1 ? 0.5 : 1.0)}
               className={`px-2 py-1.5 text-xs font-medium rounded transition-colors ${
                 speedIdx === i
-                  ? 'bg-accent-warning text-text-primary'
+                  ? 'bg-accent-warning text-text-inverse'
                   : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
               }`}
             >

@@ -258,7 +258,7 @@ export const GranularFreezeEditor: React.FC<VisualEffectEditorProps> = ({
             onClick={() => onUpdateParameter('freeze', isFrozen ? 0 : 1)}
             className={`px-8 py-3 text-sm font-bold rounded-lg transition-colors ${
               isFrozen
-                ? 'bg-accent-primary text-text-primary ring-2 ring-accent-primary'
+                ? 'bg-accent-primary text-text-inverse ring-2 ring-accent-primary'
                 : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
             }`}
           >
@@ -268,7 +268,7 @@ export const GranularFreezeEditor: React.FC<VisualEffectEditorProps> = ({
             onClick={() => onUpdateParameter('thru', thru >= 0.5 ? 0 : 1)}
             className={`px-4 py-3 text-sm font-medium rounded-lg transition-colors ${
               thru >= 0.5
-                ? 'bg-accent-primary text-text-primary'
+                ? 'bg-accent-primary text-text-inverse'
                 : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
             }`}
           >

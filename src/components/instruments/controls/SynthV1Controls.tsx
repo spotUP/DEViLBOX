@@ -138,7 +138,7 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
           <div className="flex items-center gap-2">
             <label className="text-text-muted text-[10px]">Sync</label>
             <Button variant="default" size="sm"
-              className={`px-2 py-0.5 rounded text-[10px] ${(merged[dcoK('Sync', page)] as number) > 0.5 ? 'bg-accent-success text-text-primary' : 'bg-dark-bgHover text-text-muted'}`}
+              className={`px-2 py-0.5 rounded text-[10px] ${(merged[dcoK('Sync', page)] as number) > 0.5 ? 'bg-accent-success text-text-inverse' : 'bg-dark-bgHover text-text-muted'}`}
               onClick={() => update(dcoK('Sync', page), (merged[dcoK('Sync', page)] as number) > 0.5 ? 0 : 1)}
             >{(merged[dcoK('Sync', page)] as number) > 0.5 ? 'ON' : 'OFF'}</Button>
           </div>
@@ -247,7 +247,7 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
         <div className="flex items-center gap-2 mt-2">
           <label className="text-text-muted text-[10px]">Sync</label>
           <Button variant="default" size="sm"
-            className={`px-2 py-0.5 rounded text-[10px] ${(merged[lfoK('Sync', page)] as number) > 0.5 ? 'bg-accent-success text-text-primary' : 'bg-dark-bgHover text-text-muted'}`}
+            className={`px-2 py-0.5 rounded text-[10px] ${(merged[lfoK('Sync', page)] as number) > 0.5 ? 'bg-accent-success text-text-inverse' : 'bg-dark-bgHover text-text-muted'}`}
             onClick={() => update(lfoK('Sync', page), (merged[lfoK('Sync', page)] as number) > 0.5 ? 0 : 1)}
           >{(merged[lfoK('Sync', page)] as number) > 0.5 ? 'ON' : 'OFF'}</Button>
         </div>

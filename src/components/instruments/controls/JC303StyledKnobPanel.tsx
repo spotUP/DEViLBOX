@@ -581,7 +581,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
                 <span className="text-[9px] font-bold text-accent-secondary/60 tracking-wider">WAVE</span>
                 <div className="flex gap-1.5 items-center">
                   {[0, 1, 2, 3, 4, 5].map(w => (
-                    <button key={w} onClick={() => updateLfo({ enabled: true, waveform: w })} className={clsx("w-10 h-8 text-[10px] font-bold rounded-md border-2 transition-all", config.lfo?.waveform === w ? "bg-accent-secondary text-text-primary border-accent-secondary shadow-[0_0_8px_rgba(168,85,247,0.4)]" : "bg-dark-bg/50 text-accent-secondary/50 border-accent-secondary/25 hover:border-accent-secondary/50 hover:text-accent-secondary")}>
+                    <button key={w} onClick={() => updateLfo({ enabled: true, waveform: w })} className={clsx("w-10 h-8 text-[10px] font-bold rounded-md border-2 transition-all", config.lfo?.waveform === w ? "bg-accent-secondary text-text-inverse border-accent-secondary shadow-[0_0_8px_rgba(168,85,247,0.4)]" : "bg-dark-bg/50 text-accent-secondary/50 border-accent-secondary/25 hover:border-accent-secondary/50 hover:text-accent-secondary")}>
                       {['TRI', 'SAW', 'SAW▼', 'SQR', 'S&H', 'NSE'][w]}
                     </button>
                   ))}
@@ -616,7 +616,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
                     {(['linear', 'exponential'] as const).map(m => (
                       <button key={m} onClick={() => onChange({ slide: { ...configRef.current.slide, mode: m } })}
                         className={clsx("px-1.5 py-0.5 text-[9px] font-bold rounded border transition-all",
-                          config.slide?.mode === m ? "bg-accent-error text-text-primary border-accent-error" : "bg-dark-bg/50 text-accent-error/50 border-accent-error/25 hover:border-accent-error/50"
+                          config.slide?.mode === m ? "bg-accent-error text-text-inverse border-accent-error" : "bg-dark-bg/50 text-accent-error/50 border-accent-error/25 hover:border-accent-error/50"
                         )}>
                         {m === 'linear' ? 'LIN' : 'EXP'}
                       </button>
@@ -685,7 +685,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
                         return (
                           <button key={m} onClick={() => updateChorus({ mode: m, enabled: m > 0 })}
                             className={clsx("px-2.5 py-1 text-[10px] font-bold rounded border transition-all",
-                              activeMode === m ? "bg-accent-success text-text-primary border-accent-success" : "bg-dark-bg/50 text-accent-success/50 border-accent-success/25 hover:border-accent-success/50"
+                              activeMode === m ? "bg-accent-success text-text-inverse border-accent-success" : "bg-dark-bg/50 text-accent-success/50 border-accent-success/25 hover:border-accent-success/50"
                             )}>
                             {m === 0 ? 'Off' : m}
                           </button>

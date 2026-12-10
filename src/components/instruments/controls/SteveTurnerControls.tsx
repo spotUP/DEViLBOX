@@ -80,7 +80,7 @@ export const SteveTurnerControls: React.FC<SteveTurnerControlsProps> = ({
             key={t.key}
             className={`px-3 py-1 text-xs rounded-t transition-colors ${
               activeTab === t.key
-                ? 'bg-accent-primary text-text-primary'
+                ? 'bg-accent-primary text-text-inverse'
                 : 'text-text-secondary hover:text-text-primary hover:bg-dark-bgTertiary'
             }`}
             onClick={() => setActiveTab(t.key)}

@@ -1142,7 +1142,7 @@ export const NibblesGame: React.FC<NibblesGameProps> = ({ height = 120, onExit }
                 resetGame();
                 setIsPlaying(true);
               }}
-              className="bg-accent-primary hover:bg-accent-secondary text-text-primary px-6 py-1 rounded-full text-xs font-bold uppercase transition-all shadow-glow-sm"
+              className="bg-accent-primary hover:bg-accent-secondary text-text-inverse px-6 py-1 rounded-full text-xs font-bold uppercase transition-all shadow-glow-sm"
             >
               Start Game
             </button>
@@ -1353,7 +1353,7 @@ export const NibblesGame: React.FC<NibblesGameProps> = ({ height = 120, onExit }
                   e.stopPropagation();
                   handleNameSubmit();
                 }}
-                className="flex-1 bg-accent-primary hover:bg-accent-secondary text-text-primary px-3 py-1 rounded text-[9px] font-bold uppercase transition-all"
+                className="flex-1 bg-accent-primary hover:bg-accent-secondary text-text-inverse px-3 py-1 rounded text-[9px] font-bold uppercase transition-all"
               >
                 Submit
               </button>

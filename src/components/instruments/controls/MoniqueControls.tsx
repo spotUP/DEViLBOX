@@ -37,7 +37,7 @@ const OscPanel: React.FC<{
       <div className="flex items-center gap-2 mb-2">
         <span className="text-text-muted font-semibold text-[11px]">OSC {n}</span>
         <Button variant="default" size="sm" data-ui="button" aria-pressed={isSync}
-          className={`px-2 py-0.5 rounded text-[10px] ${isSync ? 'bg-accent-highlight text-text-primary' : 'bg-dark-bgHover text-text-muted'}`}
+          className={`px-2 py-0.5 rounded text-[10px] ${isSync ? 'bg-accent-highlight text-text-inverse' : 'bg-dark-bgHover text-text-muted'}`}
           onClick={() => update(syncKey, isSync ? 0 : 1)}
         >{isSync ? 'SYNC' : 'FREE'}</Button>
       </div>
@@ -243,11 +243,11 @@ export const MoniqueControls: React.FC<MoniqueControlsProps> = ({ config, onChan
           <Knob value={merged.delayPan ?? 0} min={0} max={1}
             onChange={(v) => updateParam('delayPan', v)} label="Dly Pan" color="var(--color-accent-highlight)" />
           <Button variant="danger" size="sm"
-            className={`px-2 py-1 rounded text-[10px] ${(merged.eqBypass ?? 1) > 0.5 ? 'bg-accent-success text-text-primary' : 'bg-accent-error text-text-primary'}`}
+            className={`px-2 py-1 rounded text-[10px] ${(merged.eqBypass ?? 1) > 0.5 ? 'bg-accent-success text-text-inverse' : 'bg-accent-error text-text-inverse'}`}
             onClick={() => updateParam('eqBypass', (merged.eqBypass ?? 1) > 0.5 ? 0 : 1)}
           >{(merged.eqBypass ?? 1) > 0.5 ? 'EQ ON' : 'EQ OFF'}</Button>
           <Button variant="danger" size="sm"
-            className={`px-2 py-1 rounded text-[10px] ${(merged.effectBypass ?? 1) > 0.5 ? 'bg-accent-success text-text-primary' : 'bg-accent-error text-text-primary'}`}
+            className={`px-2 py-1 rounded text-[10px] ${(merged.effectBypass ?? 1) > 0.5 ? 'bg-accent-success text-text-inverse' : 'bg-accent-error text-text-inverse'}`}
             onClick={() => updateParam('effectBypass', (merged.effectBypass ?? 1) > 0.5 ? 0 : 1)}
           >{(merged.effectBypass ?? 1) > 0.5 ? 'FX ON' : 'FX OFF'}</Button>
         </div>
@@ -266,7 +266,7 @@ export const MoniqueControls: React.FC<MoniqueControlsProps> = ({ config, onChan
           <Knob value={merged.noteOffset ?? 0} min={0} max={12}
             onChange={(v) => updateParam('noteOffset', Math.round(v))} label="Note" color="var(--color-accent-secondary)" />
           <Button variant="default" size="sm" data-ui="button"
-            className={`px-2 py-1 rounded text-[10px] ${(merged.sync ?? 1) > 0.5 ? 'bg-accent-highlight text-text-primary' : 'bg-dark-bgHover text-text-muted'}`}
+            className={`px-2 py-1 rounded text-[10px] ${(merged.sync ?? 1) > 0.5 ? 'bg-accent-highlight text-text-inverse' : 'bg-dark-bgHover text-text-muted'}`}
             onClick={() => updateParam('sync', (merged.sync ?? 1) > 0.5 ? 0 : 1)}
           >{(merged.sync ?? 1) > 0.5 ? 'SYNC ON' : 'SYNC OFF'}</Button>
         </div>

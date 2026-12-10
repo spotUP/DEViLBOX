@@ -101,7 +101,7 @@ const D50Button: React.FC<{
   return (
     <button
       onClick={onClick}
-      className={`${small ? 'text-[8px] px-2 py-1' : 'text-[9px] px-3 py-1.5'} ${active ? 'bg-accent-error' : 'bg-dark-bgHover'} hover:brightness-110 text-text-primary font-bold rounded border border-dark-border shadow-md transition-all ${active ? 'shadow-lg' : ''}`}
+      className={`${small ? 'text-[8px] px-2 py-1' : 'text-[9px] px-3 py-1.5'} ${active ? 'bg-accent-error text-text-inverse' : 'bg-dark-bgHover text-text-primary'} hover:brightness-110 font-bold rounded border border-dark-border shadow-md transition-all ${active ? 'shadow-lg' : ''}`}
     >
       {label}
     </button>

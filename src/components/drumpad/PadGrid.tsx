@@ -417,7 +417,7 @@ export const PadGrid: React.FC<PadGridProps> = ({
             onClick={() => setBank(bank)}
             className={`px-3 py-1 text-xs font-bold font-mono rounded transition-colors ${
               currentBank === bank
-                ? 'bg-accent-primary text-text-primary'
+                ? 'bg-accent-primary text-text-inverse'
                 : 'bg-dark-bgSecondary border border-dark-border text-text-muted hover:text-text-primary'
             }`}
           >

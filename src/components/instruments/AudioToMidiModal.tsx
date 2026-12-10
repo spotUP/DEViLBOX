@@ -669,7 +669,7 @@ export const AudioToMidiModal: React.FC<AudioToMidiModalProps> = ({
                 'flex-1 flex items-center justify-center gap-2 py-2 rounded text-[11px] font-mono uppercase transition-colors ' +
                 (!detectedNotes || detectedNotes.length === 0
                   ? 'opacity-40 cursor-not-allowed bg-dark-bgSecondary text-text-muted border border-ft2-border'
-                  : 'bg-accent-success text-text-primary border border-accent-success hover:bg-accent-success')
+                  : 'bg-accent-success text-text-inverse border border-accent-success hover:bg-accent-success')
               }
             >
               <Music size={12} />

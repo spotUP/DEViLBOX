@@ -419,7 +419,7 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
             <Button variant="primary" size="sm" data-ui="button" aria-pressed={isSettingLoop}
               onClick={() => { setIsSettingLoop(!isSettingLoop); setIsSettingEnd(false); }}
               className={`p-1 rounded transition-colors ${
-                isSettingLoop ? 'bg-accent-primary text-text-primary' : 'text-accent-primary hover:bg-accent-primary/20'
+                isSettingLoop ? 'bg-accent-primary text-text-inverse' : 'text-accent-primary hover:bg-accent-primary/20'
               }`}
               title={isSettingLoop ? 'Click canvas to set loop' : 'Set loop point'}>
               <Repeat size={12} />
@@ -431,7 +431,7 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
             <Button variant="danger" size="sm"
               onClick={() => { setIsSettingEnd(!isSettingEnd); setIsSettingLoop(false); }}
               className={`p-1 rounded transition-colors ${
-                isSettingEnd ? 'bg-accent-error text-text-primary' : 'text-accent-error hover:bg-accent-error/20'
+                isSettingEnd ? 'bg-accent-error text-text-inverse' : 'text-accent-error hover:bg-accent-error/20'
               }`}
               title={isSettingEnd ? 'Click canvas to set end' : 'Set end point'}>
               <Flag size={12} />

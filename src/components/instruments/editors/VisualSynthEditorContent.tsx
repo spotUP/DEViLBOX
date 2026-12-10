@@ -1090,7 +1090,7 @@ export function renderSpecialParameters(
           {/* Mode selector */}
           <div className="flex gap-1">
             {modeOptions.map((mode) => (
-              <Button variant="default" size="sm" data-ui="button" aria-pressed={wbConfig.mode === mode.value} key={mode.value} onClick={() => onChange({ wobbleBass: { ...wbConfig, mode: mode.value } })} className={`px-2 py-1 text-xs rounded transition-colors ${wbConfig.mode === mode.value ? 'bg-accent-secondary text-text-primary' : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'}`}>{mode.label}</Button>
+              <Button variant="default" size="sm" data-ui="button" aria-pressed={wbConfig.mode === mode.value} key={mode.value} onClick={() => onChange({ wobbleBass: { ...wbConfig, mode: mode.value } })} className={`px-2 py-1 text-xs rounded transition-colors ${wbConfig.mode === mode.value ? 'bg-accent-secondary text-text-inverse' : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'}`}>{mode.label}</Button>
             ))}
           </div>
           {/* Oscillators */}

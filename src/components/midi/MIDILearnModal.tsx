@@ -450,7 +450,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
                   </p>
                   <Button variant="ghost" size="sm"
                     onClick={enableMIDI}
-                    className="px-6 py-2 bg-accent-primary hover:bg-accent-primary/80 text-text-primary rounded font-medium transition-colors"
+                    className="px-6 py-2 bg-accent-primary hover:bg-accent-primary/80 text-text-inverse rounded font-medium transition-colors"
                   >
                     Enable MIDI
                   </Button>
@@ -521,7 +521,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
                         </h4>
                         <Button variant="ghost" size="sm"
                           onClick={applySuggestedMappings}
-                          className="px-3 py-1.5 bg-accent-primary hover:bg-accent-primary/80 text-text-primary text-sm rounded transition-colors"
+                          className="px-3 py-1.5 bg-accent-primary hover:bg-accent-primary/80 text-text-inverse text-sm rounded transition-colors"
                         >
                           Apply Suggested Mappings
                         </Button>
@@ -578,7 +578,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
                             className={`
                               flex items-center justify-between px-3 py-2 rounded text-sm
                               ${isCurrentlyLearning
-                                ? 'bg-accent-primary text-text-primary'
+                                ? 'bg-accent-primary text-text-inverse'
                                 : mapped
                                 ? 'bg-accent-success/20 border border-accent-success/30'
                                 : 'bg-dark-bgTertiary'
@@ -659,7 +659,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
                             className={`
                               flex items-center justify-between px-3 py-2 rounded text-sm
                               ${isCurrentlyLearning
-                                ? 'bg-accent-primary text-text-primary'
+                                ? 'bg-accent-primary text-text-inverse'
                                 : mapped
                                 ? 'bg-accent-success/20 border border-accent-success/30'
                                 : 'bg-dark-bgTertiary'
@@ -834,7 +834,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
                   <Button variant="default" size="sm"
                     onClick={applySuggestedMappings}
                     disabled={!selectedProfile}
-                    className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-accent-primary hover:bg-accent-primary/80 disabled:bg-dark-bgSecondary disabled:text-text-muted text-text-primary rounded font-medium transition-colors"
+                    className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-accent-primary hover:bg-accent-primary/80 disabled:bg-dark-bgSecondary disabled:text-text-muted text-text-inverse rounded font-medium transition-colors"
                   >
                     <Zap size={18} />
                     Apply Suggested Mappings
@@ -865,7 +865,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
                       <Button variant="default" size="sm"
                         onClick={syncDisplayNames}
                         disabled={displaySyncStatus === 'syncing' || mappings.length === 0}
-                        className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-accent-primary hover:bg-accent-primary/80 disabled:bg-dark-bgTertiary disabled:text-text-muted text-text-primary rounded text-sm transition-colors"
+                        className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-accent-primary hover:bg-accent-primary/80 disabled:bg-dark-bgTertiary disabled:text-text-muted text-text-inverse rounded text-sm transition-colors"
                       >
                         <Monitor size={16} />
                         {displaySyncStatus === 'syncing' ? 'Syncing...' : 'Sync Current Mappings'}

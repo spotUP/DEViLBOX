@@ -151,7 +151,7 @@ export const GTToolbar: React.FC<{ width?: number; height?: number }> = () => {
       {/* Record */}
       <button
         onClick={() => setRecordMode(!recordMode)}
-        className={`${BTN} border-transparent font-bold ${recordMode ? 'bg-accent-error text-text-primary' : 'bg-ft2-header text-ft2-textDim border-ft2-border'}`}
+        className={`${BTN} border-transparent font-bold ${recordMode ? 'bg-accent-error text-text-inverse' : 'bg-ft2-header text-ft2-textDim border-ft2-border'}`}
         title={withKey('Record mode: typed notes and digits edit the pattern', 'Escape')}
       >
         Record

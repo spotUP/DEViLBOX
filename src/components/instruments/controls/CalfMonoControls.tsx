@@ -64,7 +64,7 @@ const Tog: React.FC<{
   <div className="flex flex-col gap-1">
     <label className="text-text-muted text-[10px]">{label}</label>
     <Button variant="default" size="sm"
-      className={`px-2 py-0.5 rounded text-[10px] ${value ? 'bg-accent-success text-text-primary' : 'bg-dark-bgHover text-text-muted'}`}
+      className={`px-2 py-0.5 rounded text-[10px] ${value ? 'bg-accent-success text-text-inverse' : 'bg-dark-bgHover text-text-muted'}`}
       onClick={() => onChange(value ? 0 : 1)}
     >{value ? 'ON' : 'OFF'}</Button>
   </div>

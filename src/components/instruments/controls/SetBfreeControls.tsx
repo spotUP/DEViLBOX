@@ -218,7 +218,7 @@ export const SetBfreeControls: React.FC<SetBfreeControlsProps> = ({ config, onCh
             onClick={() => updateParam('leslieBrake', merged.leslieBrake ? 0 : 1)}
             className={`px-3 py-1.5 text-xs rounded transition-all ${
               merged.leslieBrake
-                ? 'bg-accent-error text-text-primary'
+                ? 'bg-accent-error text-text-inverse'
                 : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
             }`}
           >
@@ -249,7 +249,7 @@ export const SetBfreeControls: React.FC<SetBfreeControlsProps> = ({ config, onCh
             onClick={() => updateParam('overdriveEnable', merged.overdriveEnable ? 0 : 1)}
             className={`px-3 py-1.5 text-xs rounded transition-all ${
               merged.overdriveEnable
-                ? 'bg-accent-error text-text-primary'
+                ? 'bg-accent-error text-text-inverse'
                 : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
             }`}
           >

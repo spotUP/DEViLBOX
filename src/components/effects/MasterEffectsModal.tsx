@@ -324,7 +324,7 @@ export const MasterEffectsModal: React.FC<MasterEffectsModalProps> = ({ isOpen, 
               />
               <Button variant="ghost" size="sm"
                 onClick={handleSavePreset}
-                className="px-4 py-2 text-sm font-medium rounded-lg bg-accent-primary text-text-primary hover:bg-accent-primary/80 transition-colors"
+                className="px-4 py-2 text-sm font-medium rounded-lg bg-accent-primary text-text-inverse hover:bg-accent-primary/80 transition-colors"
               >
                 Save
               </Button>

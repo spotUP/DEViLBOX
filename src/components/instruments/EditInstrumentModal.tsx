@@ -316,7 +316,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
               <Button variant="ghost" size="sm"
                 onClick={handleSaveNew}
                 disabled={!instrumentName.trim()}
-                className="flex items-center gap-1.5 px-4 py-2 bg-accent-success text-text-primary text-sm hover:bg-accent-success transition-colors rounded disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex items-center gap-1.5 px-4 py-2 bg-accent-success text-text-inverse text-sm hover:bg-accent-success transition-colors rounded disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Check size={14} />
                 Add Instrument

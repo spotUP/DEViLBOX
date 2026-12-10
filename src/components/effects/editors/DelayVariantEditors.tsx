@@ -87,7 +87,7 @@ export const SpaceyDelayerEditor: React.FC<VisualEffectEditorProps> = ({
             onClick={() => onUpdateParameter('multiTap', multiTap ? 0 : 1)}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
               multiTap
-                ? 'bg-accent-secondary text-text-primary'
+                ? 'bg-accent-secondary text-text-inverse'
                 : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
             }`}
           >
@@ -97,7 +97,7 @@ export const SpaceyDelayerEditor: React.FC<VisualEffectEditorProps> = ({
             onClick={() => onUpdateParameter('tapeFilter', tapeFilter ? 0 : 1)}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
               tapeFilter
-                ? 'bg-accent-secondary text-text-primary'
+                ? 'bg-accent-secondary text-text-inverse'
                 : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
             }`}
           >
@@ -267,7 +267,7 @@ export const RETapeEchoEditor: React.FC<VisualEffectEditorProps> = ({
                 onClick={() => onUpdateParameter('mode', i)}
                 className={`px-2 py-1.5 rounded text-xs font-medium transition-colors ${
                   mode === i
-                    ? 'bg-accent-error text-text-primary'
+                    ? 'bg-accent-error text-text-inverse'
                     : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
                 }`}
               >
@@ -281,7 +281,7 @@ export const RETapeEchoEditor: React.FC<VisualEffectEditorProps> = ({
             onClick={() => onUpdateParameter('playheadFilter', playheadFilter ? 0 : 1)}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
               playheadFilter
-                ? 'bg-accent-error text-text-primary'
+                ? 'bg-accent-error text-text-inverse'
                 : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
             }`}
           >
@@ -291,7 +291,7 @@ export const RETapeEchoEditor: React.FC<VisualEffectEditorProps> = ({
             onClick={() => onUpdateParameter('inputBleed', inputBleed ? 0 : 1)}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
               inputBleed
-                ? 'bg-accent-error text-text-primary'
+                ? 'bg-accent-error text-text-inverse'
                 : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
             }`}
           >

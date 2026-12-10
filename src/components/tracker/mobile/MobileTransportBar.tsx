@@ -98,7 +98,7 @@ export const MobileTransportBar: React.FC<MobileTransportBarProps> = ({
       <Button variant="danger" size="sm"
         onClick={handleRecord}
         className={`w-8 h-8 flex items-center justify-center rounded-full flex-shrink-0 transition-all active:scale-90 ${
-          recordMode ? 'bg-accent-error text-text-primary shadow-lg shadow-accent-error/30' : 'bg-dark-bgTertiary text-text-muted'
+          recordMode ? 'bg-accent-error text-text-inverse shadow-lg shadow-accent-error/30' : 'bg-dark-bgTertiary text-text-muted'
         }`}
       >
         <Circle size={14} fill={recordMode ? 'currentColor' : 'none'} />

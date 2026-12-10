@@ -56,7 +56,7 @@ export const BpmSyncControl: React.FC<BpmSyncControlProps> = ({
         onClick={() => onToggleSync(!isOn)}
         className={`flex items-center gap-1 px-2.5 py-1 rounded text-xs font-bold uppercase tracking-wide transition-colors ${
           isOn
-            ? 'bg-accent-success text-text-primary'
+            ? 'bg-accent-success text-text-inverse'
             : 'bg-dark-bgTertiary text-text-muted hover:bg-dark-bgHover'
         }`}
         title={isOn ? 'BPM sync ON — click to disable' : 'Enable BPM sync'}

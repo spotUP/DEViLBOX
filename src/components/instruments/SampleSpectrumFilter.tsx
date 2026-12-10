@@ -400,7 +400,7 @@ export const SampleSpectrumFilter: React.FC<SampleSpectrumFilterProps> = ({
             className={
               'px-2 py-0.5 rounded text-[10px] uppercase transition-colors ' +
               (preset === key
-                ? 'bg-accent-primary text-text-primary'
+                ? 'bg-accent-primary text-text-inverse'
                 : 'bg-accent-primary/10 text-accent-primary border border-accent-primary/30 hover:bg-accent-primary/20')
             }
           >

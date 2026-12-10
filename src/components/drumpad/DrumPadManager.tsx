@@ -272,7 +272,7 @@ export const DrumPadManager: React.FC<DrumPadManagerProps> = ({ onClose }) => {
               onClick={() => setPerformanceMode(!performanceMode)}
               className={`px-3 py-1.5 text-xs font-mono border rounded transition-colors flex items-center gap-1.5 ${
                 performanceMode
-                  ? 'bg-accent-primary text-text-primary border-accent-primary'
+                  ? 'bg-accent-primary text-text-inverse border-accent-primary'
                   : 'text-text-muted hover:text-text-primary bg-dark-bgTertiary border-dark-border'
               }`}
               title={performanceMode ? 'Exit performance mode (Esc)' : 'Performance mode — fullscreen pads'}

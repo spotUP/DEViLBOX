@@ -96,7 +96,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               <div className="flex gap-3">
                 <button data-ui="button"
                   onClick={this.handleReset}
-                  className="flex items-center gap-2 px-4 py-2 bg-accent-primary hover:bg-accent-primary/80 text-text-primary text-sm font-bold rounded transition-colors"
+                  className="flex items-center gap-2 px-4 py-2 bg-accent-primary hover:bg-accent-primary/80 text-text-inverse text-sm font-bold rounded transition-colors"
                 >
                   <RefreshCw className="w-4 h-4" />
                   Try Again

@@ -1551,7 +1551,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
                 className={
                   'flex items-center gap-1 px-2 py-1 rounded text-[10px] uppercase transition-colors ' +
                   (showBeatSlicer
-                    ? 'bg-accent-secondary text-text-primary'
+                    ? 'bg-accent-secondary text-text-inverse'
                     : 'bg-accent-secondary/10 text-accent-secondary border border-accent-secondary/30 hover:bg-accent-secondary/20')
                 }
               >
@@ -1570,7 +1570,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
                 className={
                   'flex items-center gap-1 px-2 py-1 rounded text-[10px] uppercase transition-colors ' +
                   (showSpectrumFilter
-                    ? 'bg-accent-primary text-text-primary'
+                    ? 'bg-accent-primary text-text-inverse'
                     : 'bg-accent-primary/10 text-accent-primary border border-accent-primary/30 hover:bg-accent-primary/20')
                 }
               >
@@ -1603,7 +1603,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
                 className={
                   'flex items-center gap-1 px-2 py-1 rounded text-[10px] uppercase transition-colors ' +
                   (showStemSeparator
-                    ? 'bg-accent-secondary text-text-primary'
+                    ? 'bg-accent-secondary text-text-inverse'
                     : 'bg-accent-secondary/10 text-accent-secondary border border-accent-secondary/30 hover:bg-accent-secondary/20')
                 }
               >

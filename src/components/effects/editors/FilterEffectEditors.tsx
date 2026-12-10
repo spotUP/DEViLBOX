@@ -619,7 +619,7 @@ export const MoogFilterEditor: React.FC<VisualEffectEditorProps> = ({
               onClick={() => onUpdateParameter('model', i)}
               className={`px-2 py-1.5 text-xs font-medium rounded transition-colors ${
                 Math.round(model) === i
-                  ? 'bg-accent-warning text-text-primary'
+                  ? 'bg-accent-warning text-text-inverse'
                   : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
               }`}
             >
@@ -637,7 +637,7 @@ export const MoogFilterEditor: React.FC<VisualEffectEditorProps> = ({
                   onClick={() => onUpdateParameter('filterMode', i)}
                   className={`px-2 py-1.5 text-xs font-medium rounded transition-colors ${
                     Math.round(filterMode) === i
-                      ? 'bg-accent-warning text-text-primary'
+                      ? 'bg-accent-warning text-text-inverse'
                       : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
                   }`}
                 >

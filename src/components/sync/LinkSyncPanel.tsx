@@ -172,8 +172,8 @@ export const LinkSyncPanel: React.FC<LinkSyncPanelProps> = ({
               onClick={handlePlayToggle}
               className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded font-bold text-xs transition-colors ${
                 linkState.isPlaying
-                  ? 'bg-accent-error hover:bg-accent-error text-text-primary'
-                  : 'bg-accent-success hover:bg-accent-success text-text-primary'
+                  ? 'bg-accent-error hover:bg-accent-error text-text-inverse'
+                  : 'bg-accent-success hover:bg-accent-success text-text-inverse'
               }`}
             >
               {linkState.isPlaying ? (

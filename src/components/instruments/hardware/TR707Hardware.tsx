@@ -235,7 +235,7 @@ export const TR707Hardware: React.FC<TR707HardwareProps> = ({
 
           {/* Menu Buttons */}
           <div className="space-y-1">
-            <button className="w-full bg-accent-warning hover:bg-accent-warning text-text-primary text-xs font-bold py-2 rounded border border-accent-warning">
+            <button className="w-full bg-accent-warning hover:bg-accent-warning text-text-inverse text-xs font-bold py-2 rounded border border-accent-warning">
               EDIT
             </button>
             <button className="w-full bg-dark-bgHover hover:bg-dark-bgHover text-text-primary text-xs font-bold py-2 rounded border border-dark-borderLight">

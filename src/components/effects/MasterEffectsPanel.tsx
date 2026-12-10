@@ -511,7 +511,7 @@ export const MasterEffectsPanel = forwardRef<MasterEffectsPanelHandle, MasterEff
             />
             <Button variant="ghost" size="sm"
               onClick={handleSavePreset}
-              className="px-3 py-1.5 text-xs font-medium rounded bg-accent-primary text-text-primary hover:bg-accent-primary/80 transition-colors"
+              className="px-3 py-1.5 text-xs font-medium rounded bg-accent-primary text-text-inverse hover:bg-accent-primary/80 transition-colors"
             >
               Save
             </Button>

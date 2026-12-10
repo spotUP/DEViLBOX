@@ -100,7 +100,7 @@ export const AutomationPanel: React.FC = () => {
               onClick={() => setRecordMode(!recordMode)}
               className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-all ${
                 recordMode
-                  ? 'bg-accent-error text-text-primary border-accent-error shadow-glow-sm'
+                  ? 'bg-accent-error text-text-inverse border-accent-error shadow-glow-sm'
                   : 'bg-dark-bgTertiary text-text-secondary border-dark-border hover:border-dark-borderLight'
               }`}
               title="Record automation from knob movements during playback"

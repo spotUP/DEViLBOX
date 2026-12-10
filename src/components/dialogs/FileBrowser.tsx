@@ -310,7 +310,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                       {!hasElectronFS() && !nav.hasServerFS && !nav.hasFilesystemAccess && (
                         <Button variant="default" size="sm"
                           onClick={nav.handleRequestFilesystemAccess}
-                          className="px-4 py-2 bg-accent-primary text-text-primary rounded hover:bg-dark-bgHover"
+                          className="px-4 py-2 bg-accent-primary text-text-inverse rounded hover:bg-dark-bgHover"
                         >
                           Open Folder
                         </Button>
@@ -329,7 +329,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                           }
                         }
                       }}
-                      className="px-4 py-2 bg-accent-primary text-text-primary rounded hover:bg-dark-bgHover"
+                      className="px-4 py-2 bg-accent-primary text-text-inverse rounded hover:bg-dark-bgHover"
                     >
                       Select Folder
                     </Button>
@@ -465,7 +465,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
               className={`flex items-center gap-2 px-6 py-2 rounded font-medium ${
                 (mode === 'load' && (!nav.selectedFile || nav.selectedFile.isDirectory))
                   ? 'bg-dark-bgTertiary text-text-muted cursor-not-allowed'
-                  : 'bg-accent-primary text-text-primary hover:bg-accent-primary/80'
+                  : 'bg-accent-primary text-text-inverse hover:bg-accent-primary/80'
               }`}
             >
               {fileSource === 'cloud' && <Cloud size={16} />}

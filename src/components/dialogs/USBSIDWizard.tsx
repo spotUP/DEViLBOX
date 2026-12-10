@@ -226,7 +226,7 @@ export const USBSIDWizard: React.FC = () => {
 
               <Button variant="primary" size="sm"
                 onClick={() => setStep('connect')}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-primary hover:bg-accent-primary/80 text-text-primary text-sm rounded-lg transition-colors"
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-primary hover:bg-accent-primary/80 text-text-inverse text-sm rounded-lg transition-colors"
               >
                 Set Up Hardware Output
                 <ChevronRight size={16} />
@@ -311,7 +311,7 @@ export const USBSIDWizard: React.FC = () => {
               {connected ? (
                 <Button variant="ghost" size="sm"
                   onClick={() => setStep('engine')}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-success hover:bg-accent-success/80 text-text-primary text-sm rounded-lg transition-colors"
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-success hover:bg-accent-success/80 text-text-inverse text-sm rounded-lg transition-colors"
                 >
                   Continue
                   <ChevronRight size={16} />
@@ -323,7 +323,7 @@ export const USBSIDWizard: React.FC = () => {
                   className={`w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm rounded-lg transition-colors ${
                     connecting
                       ? 'bg-dark-bgSecondary text-text-muted cursor-wait'
-                      : 'bg-accent-primary hover:bg-accent-primary/80 text-text-primary'
+                      : 'bg-accent-primary hover:bg-accent-primary/80 text-text-inverse'
                   }`}
                 >
                   {connecting ? (
@@ -387,7 +387,7 @@ export const USBSIDWizard: React.FC = () => {
 
               <Button variant="primary" size="sm"
                 onClick={handleSetEngine}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-primary hover:bg-accent-primary/80 text-text-primary text-sm rounded-lg transition-colors"
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-primary hover:bg-accent-primary/80 text-text-inverse text-sm rounded-lg transition-colors"
               >
                 {sidEngine === 'jssid' ? 'Continue' : 'Switch to jsSID & Continue'}
                 <ChevronRight size={16} />
@@ -442,7 +442,7 @@ export const USBSIDWizard: React.FC = () => {
 
               <Button variant="ghost" size="sm"
                 onClick={handleFinish}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-success hover:bg-accent-success/80 text-text-primary text-sm rounded-lg transition-colors"
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-success hover:bg-accent-success/80 text-text-inverse text-sm rounded-lg transition-colors"
               >
                 <Check size={16} />
                 Done — Start Playing

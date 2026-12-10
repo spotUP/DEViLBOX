@@ -235,7 +235,7 @@ export const MIDIControllerWizard: React.FC = () => {
                 className={`w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm rounded-lg transition-colors ${
                   initializing
                     ? 'bg-dark-bgSecondary text-text-muted cursor-wait'
-                    : 'bg-accent-secondary hover:bg-accent-secondary/80 text-text-primary'
+                    : 'bg-accent-secondary hover:bg-accent-secondary/80 text-text-inverse'
                 }`}
               >
                 {initializing ? (
@@ -337,7 +337,7 @@ export const MIDIControllerWizard: React.FC = () => {
                 disabled={!chosenInputId}
                 className={`w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm rounded-lg transition-colors ${
                   chosenInputId
-                    ? 'bg-accent-secondary hover:bg-accent-secondary/80 text-text-primary'
+                    ? 'bg-accent-secondary hover:bg-accent-secondary/80 text-text-inverse'
                     : 'bg-dark-bgSecondary text-text-muted cursor-not-allowed'
                 }`}
               >
@@ -433,7 +433,7 @@ export const MIDIControllerWizard: React.FC = () => {
 
               <Button variant="ghost" size="sm"
                 onClick={() => setStep('done')}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-secondary hover:bg-accent-secondary/80 text-text-primary text-sm rounded-lg transition-colors"
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-secondary hover:bg-accent-secondary/80 text-text-inverse text-sm rounded-lg transition-colors"
               >
                 {matchedProfile ? 'Apply Profile & Finish' : 'Continue with Generic'}
                 <ChevronRight size={16} />
@@ -489,7 +489,7 @@ export const MIDIControllerWizard: React.FC = () => {
 
               <Button variant="ghost" size="sm"
                 onClick={handleFinish}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-success hover:bg-accent-success/80 text-text-primary text-sm rounded-lg transition-colors"
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-success hover:bg-accent-success/80 text-text-inverse text-sm rounded-lg transition-colors"
               >
                 <Check size={16} />
                 Done — Start Playing
