@@ -577,7 +577,8 @@ export const useThemeStore = create<ThemeStore>()(
           if (!findTheme(state.currentThemeId)) state.currentThemeId = modernTheme.id;
           if (!findTheme(state.previousThemeId) || isHardcoreThemeId(state.previousThemeId)) state.previousThemeId = modernTheme.id;
           state.hardcoreMode = isHardcoreThemeId(state.currentThemeId);
-          state.activeFormatKeys = null; // runtime only: no song is loaded yet
+          // activeFormatKeys stays as persisted: the restored song's format theme shows from first paint (BOOT-THEME-FLASH).
+          // Boot restore clears it when no song comes back (useProjectPersistence).
           state.defaultThemeOnly = isDefaultThemeView(useUIStore.getState().activeView); // runtime only
           const theme = findTheme(state.currentThemeId) || modernTheme;
           applyTheme(theme, state); // the store constant is not assigned yet during rehydration

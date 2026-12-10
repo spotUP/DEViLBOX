@@ -12,7 +12,7 @@ import { useEffect, useCallback, useRef } from 'react';
 import { beginBootRestore, endBootRestore } from '@/lib/startup/bootRestore';
 import { isShareHash } from '@/lib/share/shareLink';
 import { shouldWriteRecovery, hasProjectContent, postLoadFlags, decideBootRestore } from '@/lib/persistence/recoveryGate';
-import { useTrackerStore, useInstrumentStore, useProjectStore, useTransportStore } from '@stores';
+import { useTrackerStore, useInstrumentStore, useProjectStore, useTransportStore, useThemeStore } from '@stores';
 import type { AutomationCurve } from '@typedefs/automation';
 import type { EffectConfig } from '@typedefs/instrument';
 import { CURRENT_SCHEMA, MIN_LOADABLE_SCHEMA, migrateSavedProject } from '@/lib/persistence/migrations';
@@ -763,8 +763,12 @@ export function useProjectPersistence() {
     if (hasLoadedFromStorage) return;
     hasLoadedFromStorage = true;
     // A share link brings its own song; the previous session is not restored over it.
-    if (isShareHash(window.location.hash)) return;
+    // The theme store kept the last song's format keys so its theme shows before first paint;
+    // a boot that brings no song back drops them.
+    const clearFormatTheme = () => useThemeStore.getState().setActiveFormat(null);
+    if (isShareHash(window.location.hash)) { clearFormatTheme(); return; }
     beginBootRestore();
+    let restored = false;
     void (async () => {
       if (await handleResetParam()) return;
 
@@ -797,12 +801,17 @@ export function useProjectPersistence() {
         // stale by definition.
         await idbDeleteRecovery().catch(() => {});
         await applySavedProject(saved!, { silent: true, atBoot: true });
+        restored = true;
       } else if (decision.kind === 'recovery') {
         await applySavedProject(rec!, { fromRecovery: true, silent: true, atBoot: true });
+        restored = true;
       }
     })()
       .catch((error: unknown) => { console.error('[Persistence] Boot restore failed:', error); })
-      .finally(endBootRestore);
+      .finally(() => {
+        if (!restored) clearFormatTheme();
+        endBootRestore();
+      });
   }, []);
 
   // Subscribe to tracker store changes to mark as dirty
