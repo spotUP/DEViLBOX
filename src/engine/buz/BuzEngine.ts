@@ -22,6 +22,15 @@ export interface BuzPositionUpdate {
 }
 
 export class BuzEngine extends WASMChannelOutputsEngine {
+  /**
+   * The worklet renders one mixed stereo buffer (no per-voice buffers yet), so it cannot fill isolation slots:
+   * say so, and a channel-targeted master effect stays on the whole mix instead of playing nowhere
+   * (ISO-1 guard; thoughts/spot/channel-isolation-audit.md sec 3, ISO-10 lifts it).
+   */
+  override supportsIsolationSlots(): boolean {
+    return false;
+  }
+
   private static instance: BuzEngine | null = null;
   private static cache: WASMAssetsCache = createWASMAssetsCache();
 

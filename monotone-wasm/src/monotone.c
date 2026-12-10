@@ -93,6 +93,7 @@ struct MtModule {
     // inspection
     int shown_order, shown_row, shown_pattern;
     int sounding_track;
+    int out_track;   // track whose frequency the PIT plays now (sounding_track one tick late), -1 none
     bool ended;
 
     // synthesis
@@ -370,6 +371,7 @@ void mt_tick(MtModule* m) {
     calc_all_channels(m);
     // setAllChannels
     program_pit(m, m->last_freq_written);
+    m->out_track = m->out_div ? m->sounding_track : -1;
     update_all_channels(m);
 }
 
@@ -381,6 +383,7 @@ void mt_restart(MtModule* m) {
     m->dominant = 0;
     m->last_freq_written = SILENT;
     m->sounding_track = -1;
+    m->out_track = -1;
     m->shown_order = 0; m->shown_row = 0; m->shown_pattern = m->orders[0];
     m->ended = false;
     m->tempo = (uint8_t)(m->num_tracks < DEFAULT_TEMPO ? DEFAULT_TEMPO : m->num_tracks);
@@ -440,8 +443,11 @@ static double tri(double p) {
     return f <= 0.5 ? f : 1.0 - f;
 }
 
-size_t mt_render(MtModule* m, float* out, size_t frames) {
+// voices (optional): MAX_CHANNELS buffers of `frames` floats, track t at voices + t*frames; each speaker
+// sample also lands in the buffer of the track whose frequency the PIT plays (out_track), the rest stay 0.
+static size_t render_core(MtModule* m, float* out, float* voices, size_t frames) {
     if (!m || !out) return 0;
+    if (voices) memset(voices, 0, sizeof(float) * MAX_CHANNELS * frames);
     const double spt = (double)m->sample_rate / PLAYER_HZ;   // samples per tick
     for (size_t i = 0; i < frames; i++) {
         if (!m->key_div && m->tick_frac <= 0) {
@@ -464,9 +470,18 @@ size_t mt_render(MtModule* m, float* out, size_t frames) {
             if (avg > 1.0 || avg < -1.0) v = (avg > 0 ? 1 : -1) * OUTPUT_AMPLITUDE;
         }
         out[i] = (float)v;
+        if (voices && !m->key_div && m->out_track >= 0 && m->out_track < MAX_CHANNELS)
+            voices[(size_t)m->out_track * frames + i] = (float)v;
         if (!m->key_div) m->tick_frac -= 1.0;
     }
     return frames;
+}
+
+size_t mt_render(MtModule* m, float* out, size_t frames) { return render_core(m, out, NULL, frames); }
+
+// Speaker mix into mono plus each track's share into voices (see render_core); for isolation slots.
+size_t mt_render_voices(MtModule* m, float* mono, float* voices, size_t frames) {
+    return render_core(m, mono, voices, frames);
 }
 
 // Keyboard preview: sound an Amiga period (856 = C-1, the shared ProTracker table) on the speaker

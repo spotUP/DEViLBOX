@@ -66,8 +66,8 @@ export class MonotoneEngine extends WASMChannelOutputsEngine {
 
   protected createNode(): void {
     const ctx = this.audioContext;
-    // One speaker voice (the worklet renders the PC speaker mix as a single channel).
-    this.workletNode = new AudioWorkletNode(ctx, 'monotone-processor', channelOutputNodeOptions(1));
+    // One speaker, shared by up to 12 tracks: the worklet splits it per sounding track (mt_render_voices).
+    this.workletNode = new AudioWorkletNode(ctx, 'monotone-processor', channelOutputNodeOptions(12));
 
     this.workletNode.port.onmessage = (event) => {
       const data = event.data;

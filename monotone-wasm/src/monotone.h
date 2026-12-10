@@ -32,6 +32,7 @@ void mt_restart(MtModule* m);
 // Render mono float frames (square wave, constant amplitude).
 size_t mt_render(MtModule* m, float* mono, size_t frames);
 // Same signal duplicated to interleaved L/R.
+size_t mt_render_voices(MtModule* m, float* mono, float* voices, size_t frames);
 size_t mt_render_stereo(MtModule* m, float* interleaved_stereo, size_t frames);
 
 // Keyboard preview: Amiga period (856 = C-1) on the speaker, 0 = off. Returns the Hz played.

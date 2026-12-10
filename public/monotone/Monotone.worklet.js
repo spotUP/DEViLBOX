@@ -2,6 +2,8 @@
  * Monotone.worklet.js — AudioWorklet processor for Monotone WASM replayer
  * Mono PC-speaker output (same sample on both sides).
  */
+const MT_TRACKS = 12; // MAX_CHANNELS in monotone-wasm/src/monotone.c
+
 class MonotoneProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -15,10 +17,15 @@ class MonotoneProcessor extends AudioWorkletProcessor {
     this.lastHeapBuffer = null;
     this.initializing = false;
     this.lastReport = -1;
+    // Per-track dub sends + isolation slots (worklets/channel-outputs.js).
+    this._outs = globalThis.DevilboxChannelOutputs ? new globalThis.DevilboxChannelOutputs() : null;
+    this.voicesPtr = 0;
+    this.voiceBufs = null;
     this.port.onmessage = (event) => { this.handleMessage(event.data); };
   }
 
   async handleMessage(data) {
+    if (this._outs && this._outs.handleMessage(data)) return;
     if (data.type !== 'init' && !this.module && this.initializing) return;
     switch (data.type) {
       case 'init':
@@ -115,7 +122,9 @@ class MonotoneProcessor extends AudioWorkletProcessor {
       // Interleaved stereo output buffer (PC speaker is mono: same sample both sides)
       const frameBytes = this.bufferSize * 4; // float32
       this.interleavedPtr = this.module._malloc(this.bufferSize * 2 * 4);
-      if (!this.interleavedPtr) { this.port.postMessage({ type: 'error', message: 'malloc failed for output buffer' }); return; }
+      // Per-track share of the speaker (mt_render_voices): MAX_CHANNELS (12) mono buffers.
+      this.voicesPtr = this.module._malloc(MT_TRACKS * frameBytes);
+      if (!this.interleavedPtr || !this.voicesPtr) { this.port.postMessage({ type: 'error', message: 'malloc failed for output buffer' }); return; }
       this.updateBufferViews();
       this.initialized = true;
       this.initializing = false;
@@ -129,6 +138,8 @@ class MonotoneProcessor extends AudioWorkletProcessor {
     if (!heapF32) return;
     if (this.lastHeapBuffer !== heapF32.buffer) {
       this.interleavedBuf = new Float32Array(heapF32.buffer, this.interleavedPtr, this.bufferSize * 2);
+      this.voiceBufs = [];
+      for (let t = 0; t < MT_TRACKS; t++) this.voiceBufs[t] = new Float32Array(heapF32.buffer, this.voicesPtr + t * this.bufferSize * 4, this.bufferSize);
       this.lastHeapBuffer = heapF32.buffer;
     }
   }
@@ -137,8 +148,9 @@ class MonotoneProcessor extends AudioWorkletProcessor {
     if (this.module && this.handle) { this.module._mt_destroy(this.handle); this.handle = 0; }
     if (this.module) {
       if (this.interleavedPtr) { this.module._free(this.interleavedPtr); this.interleavedPtr = 0; }
+      if (this.voicesPtr) { this.module._free(this.voicesPtr); this.voicesPtr = 0; }
     }
-    this.interleavedBuf = null; this.module = null; this.initialized = false; this.playing = false; this.lastHeapBuffer = null;
+    this.interleavedBuf = null; this.voiceBufs = null; this.module = null; this.initialized = false; this.playing = false; this.lastHeapBuffer = null;
   }
 
   process(inputs, outputs) {
@@ -151,9 +163,20 @@ class MonotoneProcessor extends AudioWorkletProcessor {
     this.updateBufferViews();
     if (!this.interleavedBuf) return true;
 
-    const rendered = this.module._mt_render_stereo(this.handle, this.interleavedPtr, numSamples);
-    const buf = this.interleavedBuf;
-    for (let i = 0; i < rendered; i++) { outputL[i] = buf[2 * i]; outputR[i] = buf[2 * i + 1]; }
+    // Speaker mono into the first half of the interleaved buffer, each track's share into its voice buffer.
+    const rendered = this.module._mt_render_voices(this.handle, this.interleavedPtr, this.voicesPtr, numSamples);
+    const mono = this.interleavedBuf, o = this._outs;
+    for (let i = 0; i < rendered; i++) { outputL[i] = mono[i]; outputR[i] = mono[i]; }
+    if (o && this.voiceBufs) {
+      // A track in an isolation slot leaves the speaker mix (its share is exactly the samples it sounded).
+      for (let t = 0; t < MT_TRACKS; t++) {
+        if (!o.isIsolated(t)) continue;
+        const v = this.voiceBufs[t];
+        for (let i = 0; i < rendered; i++) { outputL[i] -= v[i]; outputR[i] -= v[i]; }
+      }
+      // Centre (0.5 per side) at gain 2 = the main mix level on both sides; dub sends are mono already.
+      o.write(outputs, this.voiceBufs, rendered, () => 0.5, 2, 1);
+    }
 
     // The row the voices last read: song position and the row within it, the
     // player's own counters (act_get_position / act_get_row), reported when
