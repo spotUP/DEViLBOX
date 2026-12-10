@@ -12,7 +12,7 @@
  */
 
 import type { UADEPatternLayout } from './UADEPatternEncoder';
-import { getCellFileOffset, decodeModCell } from './UADEPatternEncoder';
+import { getCellFileOffset, decodeModCell, playedNoteOf, transposesNotes } from './UADEPatternEncoder';
 import type { UADEChipEditor } from './UADEChipEditor';
 import { looksLikeRealPatternData, describeRejection } from './chipRamReadPlausibility';
 
@@ -78,6 +78,10 @@ export async function populatePatternsFromChipRAM(
         const cellBytes = allBytes.slice(fileOffset, fileOffset + layout.bytesPerCell);
         const cell = decode(cellBytes, fileOffset + layout.patternDataFileOffset);
         cellsDecoded++;
+        // decodeCell gives the stored note; the grid shows the played note (a rest, 97, has no transpose).
+        if (transposesNotes(layout) && cell.note > 0 && cell.note < 97) {
+          cell.note = playedNoteOf(layout, pat, row, ch, { note: cell.note }) ?? existingRow.note;
+        }
 
         if (cell.note > 0 || cell.instrument > 0 || cell.effTyp > 0) {
           nonEmptyCells++;

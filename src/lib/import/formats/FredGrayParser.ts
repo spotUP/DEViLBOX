@@ -146,6 +146,7 @@ export async function parseFredGrayFile(buffer: ArrayBuffer, filename: string): 
     id: 1, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 64, pan: 0,
   } as InstrumentConfig];
   const cellAt = (pat: number, row: number, ch: number) => cells.get(key(pat, row, ch));
+  const nibbleAt = new Set([...cells.values()].filter((c) => c.nibble).map((c) => c.at));
 
   return {
     name: `${moduleName} [Fred Gray]`,
@@ -177,7 +178,8 @@ export async function parseFredGrayFile(buffer: ArrayBuffer, filename: string): 
         const nibble = ch !== undefined && pat !== undefined && row !== undefined ? cellAt(pat, row, ch)?.nibble ?? false : false;
         return Uint8Array.of(byteOfNote(cell.note ?? 0, s, nibble, w) ?? s);
       },
-      decodeCell: (bytes) => ({ ...emptyCell(), note: noteOfByte(bytes[0], false, w) }),
+      // A nibble cell keeps its note in the low four bits; the chip RAM reader decodes by file offset.
+      decodeCell: (bytes, at) => ({ ...emptyCell(), note: noteOfByte(bytes[0], at !== undefined && nibbleAt.has(at), w) }),
       // Grid note = stored note + the cell's shift; a note the byte has no room for is refused.
       storeNote: (pat, row, ch, gridNote) => {
         const c = cellAt(pat, row, ch);
