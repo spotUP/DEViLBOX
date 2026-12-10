@@ -198,6 +198,7 @@ export const SIDStereoSettings: React.FC<SIDStereoSettingsProps> = ({ className 
           <Button variant="default" size="sm"
             key={p.label}
             onClick={() => applyPreset(p.preset)}
+            disabled={!voiceFxActive}
             className="px-2 py-0.5 text-[10px] font-mono text-text-secondary
                        border border-dark-border rounded hover:bg-dark-bgHover
                        hover:text-text-primary transition-colors"
