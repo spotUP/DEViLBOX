@@ -641,6 +641,25 @@ const tonejs: EffectDescriptor[] = [
       { name: 'Dub Atmosphere', params: { time: 666, feedback: 68, taps: 3, filterType: 'lowpass', filterFreq: 1600, filterQ: 2.2, modRate: 25, modDepth: 22, stereoSpread: 85, diffusion: 45 } },
     ],
   },
+
+  // -- Amiga Sound Enhancer (native biquads fitted to the circuit) --
+  {
+    id: 'AmigaSoundEnhancer', name: 'Amiga Sound Enhancer', category: 'tonejs', group: 'EQ & Filter',
+    loadMode: 'eager',
+    create: async (c: EffectConfig) => {
+      const { AmigaSoundEnhancerEffect } = await import('@engine/effects/AmigaSoundEnhancerEffect');
+      return new AmigaSoundEnhancerEffect({ amount: paramNumber(c.parameters.amount, 75), wet: c.wet / 100 });
+    },
+    getDefaultParameters: () => ({ amount: 75 }),
+    presets: [
+      { name: 'Flat', params: { amount: 0 } },
+      { name: 'Gentle', params: { amount: 15 } },
+      { name: 'A500 Filter Inverse', params: { amount: 25 } },
+      { name: 'Bright', params: { amount: 50 } },
+      { name: 'Classic', params: { amount: 75 } },
+      { name: 'Maximum', params: { amount: 100 } },
+    ],
+  },
 ];
 
 EffectRegistry.register(tonejs);

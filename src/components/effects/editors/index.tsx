@@ -60,7 +60,7 @@ import {
 
 // Zynthian-ported EQ, modulation, reverb, delay, stereo, creative editors
 import {
-  ParametricEQEditor, EQ5BandEditor, ZamEQ2Editor, PhonoFilterEditor, DynamicEQEditor, ResonanceTamerEditor, KuizaEditor,
+  ParametricEQEditor, EQ5BandEditor, ZamEQ2Editor, PhonoFilterEditor, AmigaSoundEnhancerEditor, DynamicEQEditor, ResonanceTamerEditor, KuizaEditor,
   FlangerEditor, JunoChorusEditor, MultiChorusEditor, CalfPhaserEditor, PulsatorEditor, RingModEditor,
   DragonflyHallEditor, DragonflyPlateEditor, DragonflyRoomEditor, EarlyReflectionsEditor, RoomyEditor,
   ReverseDelayEditor, VintageDelayEditor, ArtisticDelayEditor, SlapbackDelayEditor, ZamDelayEditor, DellaEditor,
@@ -181,6 +181,7 @@ const EFFECT_EDITORS: Record<string, React.FC<VisualEffectEditorProps>> = {
   GEQ31: GEQ31Editor,
   ZamEQ2: ZamEQ2Editor,
   PhonoFilter: PhonoFilterEditor,
+  AmigaSoundEnhancer: AmigaSoundEnhancerEditor,
   DynamicEQ: DynamicEQEditor,
   ResonanceTamer: ResonanceTamerEditor,
   Kuiza: KuizaEditor,
@@ -400,6 +401,7 @@ export const VisualEffectEditorWrapper: React.FC<VisualEffectEditorWrapperProps>
     GEQ31: <Sliders size={18} className="text-text-primary" />,
     ZamEQ2: <Sliders size={18} className="text-text-primary" />,
     PhonoFilter: <Sliders size={18} className="text-text-primary" />,
+    AmigaSoundEnhancer: <Sliders size={18} className="text-text-primary" />,
     DynamicEQ: <Sliders size={18} className="text-text-primary" />,
     Kuiza: <Sliders size={18} className="text-text-primary" />,
     // ── WASM Stereo & Spatial ──

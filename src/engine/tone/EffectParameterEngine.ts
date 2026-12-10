@@ -965,6 +965,10 @@ export function applyEffectParametersDiff(
         if ('mix' in changed) (node as any).setParam('mix', Number(changed.mix));
       break;
 
+    case 'AmigaSoundEnhancer':
+        if ('amount' in changed) (node as any).setParam('amount', Number(changed.amount));
+      break;
+
     case 'PhonoFilter':
         if ('mode' in changed) (node as any).setParam('mode', Number(changed.mode));
         if ('mix' in changed) (node as any).setParam('mix', Number(changed.mix));

@@ -96,6 +96,7 @@ export type MappableParameter =
   | 'siren.reverb.wet'
   // Space Echo
   | 'echo.rate'
+  | 'enhancer.amount'
   | 'echo.intensity'
   | 'echo.echoVolume'
   | 'echo.reverbVolume'

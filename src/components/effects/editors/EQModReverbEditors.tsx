@@ -217,6 +217,29 @@ export const PhonoFilterEditor: React.FC<VisualEffectEditorProps> = ({ effect, o
 };
 
 // ============================================================================
+// AMIGA SOUND ENHANCER
+// ============================================================================
+
+export const AmigaSoundEnhancerEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpdateParameter, onUpdateWet }) => {
+  const { pre, post } = useEffectAnalyser(effect.id, 'fft');
+  return (
+    <div className="space-y-4">
+      <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" height={60} />
+      <Section>
+        <SectionHeader size="lg" tone="primary" title="Amiga Sound Enhancer" />
+        <div className="flex justify-around items-end">
+          <Knob value={getParam(effect, 'amount', 75)} min={0} max={100} paramKey="enhancer.amount"
+            onChange={(v) => onUpdateParameter('amount', v)} label="Amount" tone="primary"
+            formatValue={(v) => `${Math.round(v)}%`} />
+          <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet}
+            label="Mix" tone="neutral" formatValue={(v) => `${Math.round(v)}%`} />
+        </div>
+      </Section>
+    </div>
+  );
+};
+
+// ============================================================================
 // DYNAMIC EQ
 // ============================================================================
 

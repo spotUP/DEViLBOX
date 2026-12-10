@@ -150,6 +150,7 @@ export type AudioEffectType =
   | 'Panda'
   | 'ParametricEQ'
   | 'PhonoFilter'
+  | 'AmigaSoundEnhancer'
   | 'Pulsator'
   | 'ResonanceTamer'
   | 'ReverseDelay'

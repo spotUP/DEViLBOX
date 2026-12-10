@@ -479,6 +479,7 @@ export const AVAILABLE_EFFECTS: AvailableEffect[] = [
   { category: 'wasm', type: 'Kuiza', label: 'Kuiza EQ', group: 'EQ & Filter', description: 'Smooth parametric EQ' },
   { category: 'wasm', type: 'ZamEQ2', label: 'ZAM EQ2', group: 'EQ & Filter', description: 'Stereo parametric EQ' },
   { category: 'wasm', type: 'BassEnhancer', label: 'Bass Enhancer', group: 'EQ & Filter', description: 'Sub-harmonic bass enhancement' },
+  { category: 'tonejs', type: 'AmigaSoundEnhancer', label: 'Amiga Sound Enhancer', group: 'EQ & Filter', description: 'Resonant treble booster modelled on the Amiga Sound Enhancer circuit' },
   { category: 'wasm', type: 'PhonoFilter', label: 'Phono Filter (RIAA)', group: 'EQ & Filter', description: 'RIAA phono equalization curve' },
 
   // ── Granular ──
