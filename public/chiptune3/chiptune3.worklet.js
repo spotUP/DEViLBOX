@@ -134,6 +134,29 @@ const MAX_DUB_CHANNELS = 32
 const RENDER_QUANTUM = 128
 /** Argument count per applyEdits opcode (see applyEdits_). */
 const EDIT_OP_ARGS = { 1: 9, 2: 2, 3: 1, 4: 2, 5: 1, 6: 1, 7: 1 }
+/**
+ * Display gain that shows one libopenmpt voice at full height: 1 / the L+R level a full-scale sample at full volume
+ * reaches. OpenMPT scales every voice by nMasterVol = 2 * samplePreAmp * 128 / PreAmpTable[channels / 2]
+ * (Sndmix.cpp, global pre-amp 128), and that voice peaks at nMasterVol / 256 (measured: a full-scale square in a
+ * 4-channel MOD sums to 0.685, nMasterVol 170.7). The pre-amp is per format: MOD 256 / channels clamped 32..128
+ * (Load_med.cpp: MED 32), so an 8-channel MED voice peaks at 0.25 and drew at a quarter of a MOD voice's height.
+ * shortcut: other formats take OpenMPT's default pre-amp 48 (IT/S3M header mix volume and MMD2 volAdjust are not
+ * read); model them if their scopes read low.
+ */
+const OSC_PREAMP_TABLE = [0x60, 0x60, 0x60, 0x70, 0x80, 0x88, 0x90, 0x98, 0xA0, 0xA4, 0xA8, 0xAC, 0xB0, 0xB4, 0xB8, 0xBC]
+function oscVoiceGain_(modulePtr, channels) {
+	let type = ''
+	if (libopenmpt.UTF8ToString && modulePtr) {
+		const stack = libopenmpt.stackSave()
+		type = libopenmpt.UTF8ToString(libopenmpt._openmpt_module_get_metadata(modulePtr, asciiToStack('type')))
+		libopenmpt.stackRestore(stack)
+	}
+	const nch = Math.min(Math.max(channels, 1), 31)
+	const preAmp = type === 'mod' ? Math.min(Math.max(Math.floor(256 / nch), 32), 128) : type === 'med' ? 32 : 48
+	const masterVol = (2 * preAmp * 128) / OSC_PREAMP_TABLE[nch >> 1]
+	return 256 / masterVol
+}
+
 // Per-channel oscilloscope instances: each is a full module copy rendered every quantum.
 const MAX_OSC_CHANNELS = 32
 const OSC_MEMORY_BUDGET = 96 * 1024 * 1024
@@ -175,6 +198,7 @@ class MPT extends AudioWorkletProcessor {
 		this._leadTouched = new Uint8Array(DUB_OUTPUT_BASE + MAX_DUB_CHANNELS)
 		// Per-channel oscilloscope: one module instance per channel, soloed from creation
 		this.oscModules = null  // [{ modulePtr, extPtr, leftPtr, rightPtr }] indexed by channel
+		this.oscGain = 1        // display gain for one voice, set with the scope instances (oscVoiceGain_)
 		this.oscEnabled = false
 		this.oscSnapshots = null // Int16Array[] per channel, each 256 samples
 		this.oscWritePos = null  // number[] per channel write cursor
@@ -1386,6 +1410,7 @@ class MPT extends AudioWorkletProcessor {
 		if (modules.length === 0) return
 
 		this.oscModules = modules
+		this.oscGain = oscVoiceGain_(this.modulePtr, this.channels)
 		this.oscEnabled = true
 		this.oscLastSendTime = 0
 		this.oscSnapshots = new Array(this.channels)
@@ -1517,8 +1542,8 @@ class MPT extends AudioWorkletProcessor {
 			const snap = this.oscSnapshots[ch]
 			let wp = this.oscWritePos[ch]
 			for (let i = 0; i < frames; i++) {
-				// Mix L+R to mono, convert to Int16
-				const mono = (heap[lBase + i] + heap[rBase + i]) * 0.5
+				// libopenmpt's linear pan splits a voice as L+R = voice, so the sum is the voice at any pan
+				const mono = (heap[lBase + i] + heap[rBase + i]) * this.oscGain
 				snap[wp] = Math.max(-32768, Math.min(32767, (mono * 32767) | 0))
 				wp = (wp + 1) & 255
 			}
