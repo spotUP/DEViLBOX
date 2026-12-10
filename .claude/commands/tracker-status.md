@@ -44,6 +44,6 @@ Errors: <count or "none">
 ## If No Browser Connected
 
 If tools return "No browser connected", tell the user:
-1. Start the dev server: `npm run dev`
-2. Open browser at `http://localhost:5173`
+1. Start the dev stack: `DEVILBOX_NO_RELOAD=1 npm run dev:fullstack`
+2. Open browser at `http://localhost:5174/?quiet`
 3. Click anywhere to unlock AudioContext

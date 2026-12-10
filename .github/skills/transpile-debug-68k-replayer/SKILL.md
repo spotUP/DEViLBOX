@@ -237,7 +237,6 @@ setPatternStep(pattern: number, row: number, channel: number, note: number, ...)
 
 **Format view** — Create both DOM and Pixi views:
 - DOM: `src/components/tracker/${Format}View.tsx` — toolbar, order list, pattern grid
-- Pixi: `src/pixi/views/${format}/Pixi${Format}View.tsx` — same layout using Pixi components
 - Wire into `TrackerView.tsx` and `PixiTrackerView.tsx` routing (`editorMode === '${format}'`)
 - **DOM and Pixi views must be visually 1:1** — same information, same layout, same controls
 

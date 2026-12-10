@@ -16,4 +16,3 @@ Sidechain source dropdown now works for WASM engines (libopenmpt/Furnace/Hively/
 **Bugs fixed in audit:**
 - SidechainGate `range` parameter: UI sent dB (-80..0) but setter clamped to 0..1 — added dB→linear conversion
 - `selfRouteGain` not disposed in all 3 sidechain effects — memory leak fixed
-- Vite HMR disabled (EMFILE) — repo too large for file watchers, documented in vite.config.ts

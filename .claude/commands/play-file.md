@@ -45,6 +45,6 @@ NSF, GBS, KSS, HES, SAP, SC68, SNDH, PT3, VTX, PSG, and many more.
 
 ## Troubleshooting
 
-- "No browser connected" → Browser must be open at localhost:5173
+- "No browser connected" → Browser must be open at localhost:5174
 - "Failed to read file" → Check the path exists and is absolute
 - No audio → `get_audio_state` to check AudioContext. Click in browser to unlock.

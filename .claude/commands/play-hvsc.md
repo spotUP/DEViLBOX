@@ -17,8 +17,8 @@ Examples: `/play-hvsc hubbard commando`, `/play-hvsc galway`, `/play-hvsc monty 
 
 ## Prerequisites
 
-- DEViLBOX dev server running (`npm run dev` from project root)
-- Browser open at `http://localhost:5173`
+- DEViLBOX dev stack running (`DEVILBOX_NO_RELOAD=1 npm run dev:fullstack` from project root)
+- Browser open at `http://localhost:5174/?quiet`
 - Click anywhere in the browser to unlock AudioContext
 
 ## Steps
@@ -65,6 +65,6 @@ Call `get_hvsc_featured` for a curated list of classic SID tunes (Rob Hubbard, M
 
 ## Troubleshooting
 
-- "No browser connected" → Browser must be open at localhost:5173
+- "No browser connected" → Browser must be open at localhost:5174
 - "HVSC download failed" → The HVSC mirror may be slow. Try again.
 - No audio → Call `get_audio_state` to check AudioContext. User may need to click in browser.

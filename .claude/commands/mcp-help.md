@@ -43,8 +43,8 @@ Call `get_mcp_help` for the full runtime listing, or `get_mcp_help(category: "tr
 
 ## Prerequisites
 
-1. DEViLBOX dev server running **FIRST**: `npm run dev` (starts Express + WS relay on port 4003)
-2. Browser open at `http://localhost:5173` (check console for `[mcp-bridge] Connected to MCP relay`)
+1. DEViLBOX dev stack running **FIRST**: `DEVILBOX_NO_RELOAD=1 npm run dev:fullstack` (Vite :5174, Express :3011, WS relay :4003)
+2. Browser open at `http://localhost:5174/?quiet` (check console for `[mcp-bridge] Connected to MCP relay`)
 3. Click anywhere in browser to unlock AudioContext
 4. MCP subprocess auto-started by Claude Code (connects to Express relay as client)
 
@@ -74,7 +74,7 @@ lsof -nP -p <MCP_PID> | grep TCP
 
 - **Tools not available** → Restart Claude Code to re-handshake with MCP server
 - **No audio** → Run `/debug-audio`
-- **Port 4003 stuck** → `lsof -nP -iTCP:4003`, kill the owning PID, restart `npm run dev`
+- **Port 4003 stuck** → `lsof -nP -iTCP:4003`, kill the owning PID, restart `npm run dev:fullstack`
 
 ## Full Documentation
 

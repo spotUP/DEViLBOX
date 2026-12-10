@@ -1,6 +1,6 @@
 ---
 name: No duplicated logic between views
-description: Views (DOM/Pixi/3D) must be dumb renderers — all logic in shared hooks/actions/engine. NEVER duplicate logic across rendering modes.
+description: Views (DOM and 3D) must be dumb renderers — all logic in shared hooks/actions/engine. Never duplicate logic across views.
 type: feedback
 ---
 
