@@ -136,6 +136,8 @@ class VocoderProcessor extends AudioWorkletProcessor {
 
       console.log('[Vocoder Worklet] Calling WebAssembly.instantiate...');
       const result = await WebAssembly.instantiate(wasmBinary, importObject);
+      // Disposed while instantiating: keep nothing, so the memory can be collected.
+      if (!this.alive) return;
       const ex = result.instance.exports;
       this.exports = ex;
       this.memory = ex.b;
@@ -170,6 +172,8 @@ class VocoderProcessor extends AudioWorkletProcessor {
       console.log('[Vocoder Worklet] Ready!');
     } catch (err) {
       console.error('[Vocoder Worklet] initWasm failed:', err);
+      // A failed init is terminal: stop processing and drop the instance.
+      this.dispose();
       this.port.postMessage({ type: 'error', message: err.message || String(err) });
     }
   }
@@ -183,6 +187,10 @@ class VocoderProcessor extends AudioWorkletProcessor {
     this.ready = false;
     this.alive = false;
     this.vocoderPtr = 0;
+    // Drop the instance and its memory so GC can release the Wasm reservation.
+    this.exports = null;
+    this.memory = null;
+    this.HEAPF32 = null;
   }
 
   process(inputs, outputs) {

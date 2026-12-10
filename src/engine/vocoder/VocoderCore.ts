@@ -71,6 +71,7 @@ export class VocoderCore {
   private audioContext: AudioContext;
   private workletNode: AudioWorkletNode | null = null;
   private _isReady = false;
+  private _disposed = false;
   private pendingMessages: Array<Record<string, unknown>> = [];
 
   // State
@@ -105,7 +106,20 @@ export class VocoderCore {
     if (!VocoderCore.cache.wasmBinary) {
       throw new Error('VocoderCore: WASM binary unavailable');
     }
+    // Disposed while loading (a superseded chain rebuild): make no worklet.
+    if (this._disposed) return;
 
+    try {
+      await this.startWorklet(VocoderCore.cache.wasmBinary);
+    } catch (err) {
+      // A failed init is terminal: drop the worklet and its Wasm instance, or
+      // every failed attempt keeps its memory until the tab runs out.
+      this.dispose();
+      throw err;
+    }
+  }
+
+  private async startWorklet(wasmBinary: ArrayBuffer): Promise<void> {
     this.workletNode = new AudioWorkletNode(this.audioContext, 'vocoder-processor', {
       numberOfInputs: 1,
       numberOfOutputs: 1,
@@ -140,7 +154,7 @@ export class VocoderCore {
 
       node.port.postMessage({
         type: 'init',
-        wasmBinary: VocoderCore.cache.wasmBinary,
+        wasmBinary,
         sampleRate: this.audioContext.sampleRate,
         bands: this.opts.bands,
         filtersPerBand: this.opts.filtersPerBand,
@@ -289,6 +303,7 @@ export class VocoderCore {
 
   /** Tear down the worklet + WASM. The instance is unusable after this. */
   dispose(): void {
+    this._disposed = true;
     if (this.workletNode) {
       try { this.workletNode.port.postMessage({ type: 'dispose' }); } catch { /* ok */ }
       try { this.workletNode.disconnect(); } catch { /* ok */ }

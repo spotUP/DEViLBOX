@@ -85,6 +85,12 @@ function startWasmEffectRebuild(): Promise<void> {
         const { engine } = await refreshChannelIsolation();
         if (!engine) {
           console.log('[MixerStore] scheduleWasmEffectRebuild: channels cannot be isolated - effects aimed at channels stay on the whole mix');
+          // Empty the slots first: with no engine they cannot play, and while
+          // they still claim routed master effects the chain rebuild below asks
+          // for another slot rebuild, which lands here again - a loop that
+          // created a fresh copy of every master effect each pass (250 Vocoder
+          // instances until the tab ran out of Wasm memory, 2026-12-10).
+          getChannelRoutedEffectsManager()?.teardown();
           // The chain may have taken them off the master while an engine was
           // still there. Rebuild it so they go back; with no engine it keeps
           // every effect global, so this cannot loop.
