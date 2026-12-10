@@ -5,7 +5,7 @@
  * Expected values come from the decoder run on public/data/songs/dynamic-synthesizer/dns.ptc (14096 bytes): fixed-pattern
  * sequencer (0x60-byte patterns of 48 steps, 100 Hz tick), song speed 3 -> BPM 250. Eight pattern streams at
  * 0x292c + n*0x60 (n = 0..7), twelve song positions of 48 rows = 576 rows. Voice 1 (track 0) starts on row 0 with
- * note 28 and instrument 0, note off on row 5, then note 28 again on row 6. Tracks 4 and 5 never play.
+ * note 28 and instrument 1 (sample 0), note off on row 5, then note 28 again on row 6. Tracks 4 and 5 never play.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -51,8 +51,10 @@ describe('dns import route', () => {
     expect(v.map((n) => n.filter((x) => x[1] !== 97).length)).toEqual([132, 96, 10, 8, 0, 0]);
     expect(song.patterns.length).toBe(12);
     expect(song.patterns.every((p) => p.length === 48)).toBe(true);
-    expect(v[0].slice(0, 3)).toEqual([[0, 28, 0], [5, 97, 0], [6, 28, 0]]);
-    expect(v[1].slice(0, 2)).toEqual([[0, 23, 10], [1, 97, 0]]);
+    // instrument = replayer sample + 1: track 0 plays sample 0, which must not read as "no instrument"
+    expect(v[0].slice(0, 3)).toEqual([[0, 28, 1], [5, 97, 0], [6, 28, 1]]);
+    expect(v[1].slice(0, 2)).toEqual([[0, 23, 11], [1, 97, 0]]);
+    expect(v[0].filter((x) => x[1] !== 97).every((x) => x[2] >= 1)).toBe(true);
     expect(song.initialSpeed).toBe(3);
     expect(song.initialBPM).toBe(250);
     expect(layout.filePatternAddrs.length).toBe(8);

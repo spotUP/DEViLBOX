@@ -3,9 +3,9 @@
  *
  * A pattern word is `note << 8 | sample` (0 = nothing, 0x8000 = note off). The grid shows the note looked up as
  * (high byte + the position's note add + 1) in the 64 entry period table, and the instrument as (low nibble + the
- * position's sample add). An edited cell is a same-length patch of that one 16-bit word:
+ * position's sample add + 1, so sample 0 is instrument 1). An edited cell is a same-length patch of that one 16-bit word:
  *   - note: the high byte, chosen so the lookup lands on a table entry that reads as the new note;
- *   - instrument: the low nibble (the sample add is subtracted; the result must fit a nibble).
+ *   - instrument: the low nibble (1 and the sample add are subtracted; the result must fit a nibble).
  * A pattern is shared by every position that plays it, so an edit shows wherever the pattern plays. A note on an empty row
  * overwrites that step's zero word in place. A note removed or turned into a note off writes 0 or 0x8000 into that word. Edits the pattern cannot hold - a volume or effect
  * (the format has none) - are refused with a warning and nothing is written for them. After patching, the grid is
@@ -96,9 +96,9 @@ export function applyDnsGridEdits(original: Uint8Array, patterns: readonly Patte
       word = (word & 0x00ff) | (((idx - src.noteAdd - 1) & 0xff) << 8);
     }
     // an empty step keeps the instrument the position's sample add gives it when the cell names none
-    const shownInstrument = empty && cell.instrument === 0 ? src.sampleAdd : cell.instrument;
+    const shownInstrument = empty && cell.instrument === 0 ? src.sampleAdd + 1 : cell.instrument;
     if (instChanged && !(empty && cell.instrument === 0)) {
-      const nibble = (cell.instrument - src.sampleAdd) & 0xff;
+      const nibble = (cell.instrument - 1 - src.sampleAdd) & 0xff;
       if (nibble > 0xf) {
         warnings.push(`Dynamic Synthesizer ${where(at)}: instrument ${cell.instrument} is out of reach of this position's sample add; the instrument was not written.`);
         return;

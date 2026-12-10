@@ -44,9 +44,9 @@ describe('Dynamic Synthesizer native export', () => {
     expect(same.warnings).toEqual([]);
     expect(Array.from(same.data)).toEqual(Array.from(raw));
 
-    // voice 1 row 0 of position 0 plays note 28, instrument 0 (import route test); row 6 replays the same pattern word
+    // voice 1 row 0 of position 0 plays note 28, instrument 1 = replayer sample 0 (import route test); row 6 replays the same pattern word
     const cell = song.patterns[0].channels[0].rows[0];
-    expect([cell.note, cell.instrument]).toEqual([28, 0]);
+    expect([cell.note, cell.instrument]).toEqual([28, 1]);
     cell.note = 30;
     const edited = await exportOf(song);
     expect(edited.warnings).toEqual([]);
@@ -55,7 +55,7 @@ describe('Dynamic Synthesizer native export', () => {
     expect(changed).toBe(1); // the high byte of one pattern word
     const again = await load(edited.data);
     expect(again.song.patterns[0].channels[0].rows[0].note).toBe(30);
-    expect(again.song.patterns[0].channels[0].rows[0].instrument).toBe(0);
+    expect(again.song.patterns[0].channels[0].rows[0].instrument).toBe(1);
 
     // instrument: the low nibble of the same word
     const s2 = (await load()).song;

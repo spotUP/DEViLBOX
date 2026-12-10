@@ -9,7 +9,7 @@
  * Song (subsong 0): position, loop position, end position, speed (ticks per step) are words of the song table. At a
  * position each of the six tracks takes a pattern number (1-based, 0 = none) plus a note add and a sample add from its
  * three byte tables, and the pattern is played one word per step: 0 = nothing, 0x8000 = note off, otherwise the high
- * byte + note add + 1 indexes the 64 period table and the low nibble + sample add is the sample. A note holds until
+ * byte + note add + 1 indexes the 64 period table and the low nibble + sample add is the sample (shown 1-based). A note holds until
  * the next word. A position lasts step_limit / 2 steps; the tick length is 50 Hz (100 Hz for the fixed patterns
  * replayer) and one grid row is one step, so initialSpeed is the song speed. The song is decoded up to its loop (the
  * first pass).
@@ -62,7 +62,8 @@ function findWords(b: Uint8Array, from: number, to: number, pattern: readonly nu
 export function dnsShownCell(word: number, noteAdd: number, sampleAdd: number, tableNotes: readonly number[]): { note: number; instrument: number } {
   if (word === 0) return { note: 0, instrument: 0 };
   if (word === NOTE_OFF_WORD) return { note: NOTE_OFF, instrument: 0 };
-  return { note: tableNotes[(((word >> 8) + noteAdd + 1) & 0xff) % PERIOD_COUNT], instrument: ((word & 0xf) + sampleAdd) & 0xff };
+  // instrument = replayer sample number + 1: sample 0 is a real instrument, and a tracker cell's instrument 0 means none
+  return { note: tableNotes[(((word >> 8) + noteAdd + 1) & 0xff) % PERIOD_COUNT], instrument: (((word & 0xf) + sampleAdd) & 0xff) + 1 };
 }
 
 export type DnsSequencer = 'fixedPatterns' | 'patternTable' | 'rows';
