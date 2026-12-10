@@ -184,6 +184,8 @@ export function parseMultiMediaSoundFile(buffer: ArrayBuffer, filename: string):
     linearPeriods: false,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,
+    // The player steps on its own interrupt (CIA-A Timer A stays 0): the grid follows the player-tick count.
+    uadePlayerTickGrid: true,
     uadePatternLayout: {
       formatId: 'multiMediaSound',
       patternDataFileOffset: PATTERN_OFFSET,

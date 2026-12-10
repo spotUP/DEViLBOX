@@ -351,6 +351,8 @@ export async function parseCustomMadeFile(
     linearPeriods: false,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,
+    // The decoded grid counts the player's own interrupts (CIA-A Timer A stays 0); without it there is no grid to follow.
+    uadePlayerTickGrid: grid ? true : undefined,
     uadePatternLayout: {
       formatId: 'customMade',
       patternDataFileOffset: 0,

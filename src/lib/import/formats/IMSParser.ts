@@ -388,5 +388,7 @@ export async function parseIMSFile(
     // The exporter keeps the bytes the grid does not model (order-table slots past numOrders) from here.
     uadeEditableFileData: buffer.slice(0),
     uadeEditableFileName: filename,
+    // The player steps on its own interrupt (CIA-A Timer A stays 0): the grid follows the player-tick count.
+    uadePlayerTickGrid: true,
   };
 }
