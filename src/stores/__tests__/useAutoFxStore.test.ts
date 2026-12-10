@@ -42,11 +42,17 @@ describe('useAutoFxStore', () => {
     expect(types(audio.masterEffects)).toContain('Maximizer');
     expect(types(audio.masterEffects)).not.toContain('Chorus');
     expect(audio.masterLimiterEnabled).toBe(true);
+    // Each role chain is master effects aimed at that role's channels (one
+    // isolation slot per role), never per-channel inserts.
+    const aimedAt = (chs: number[]) =>
+      types(audio.masterEffects.filter((e) => JSON.stringify(e.selectedChannels) === JSON.stringify(chs)));
+    expect(aimedAt([0])).toEqual(['TapeSaturation', 'Compressor']);
+    expect(aimedAt([1])).toEqual(['PingPongDelay', 'MVerb']);
+    expect(aimedAt([2])).toEqual(['Compressor', 'EQ3', 'MVerb']);
+    expect(aimedAt([3])).toEqual([]);
     const channels = useMixerStore.getState().channels;
-    expect(types(channels[0].insertEffects)).toEqual(['TapeSaturation', 'Compressor']);
-    expect(types(channels[1].insertEffects)).toEqual(['PingPongDelay', 'MVerb']);
-    expect(types(channels[2].insertEffects)).toEqual(['Compressor', 'EQ3', 'MVerb']);
-    expect(channels[3].insertEffects).toEqual([]);
+    expect(channels[0].insertEffects).toEqual([]);
+    expect(types(channels[3].insertEffects)).toEqual(['Phaser']);
     expect(new Set(audio.masterEffects.map((e) => e.id)).size).toBe(audio.masterEffects.length);
 
     useAutoFxStore.getState().setEnabled(false);
@@ -74,7 +80,9 @@ describe('useAutoFxStore', () => {
 
     useFormatStore.setState({ sourceFileName: 'other.xm', songFormat: 'XM' });
     await applyAutoFx(); // another song
-    expect(types(useAudioStore.getState().masterEffects)).toEqual(['EQ8Band', 'Maximizer']);
+    const xm = useAudioStore.getState().masterEffects;
+    expect(types(xm.filter((e) => !e.selectedChannels))).toEqual(['EQ8Band', 'Maximizer']);
+    expect(xm.filter((e) => e.selectedChannels).length).toBeGreaterThan(0);
   });
 
   it('does nothing when turned off before the analysis ends', async () => {

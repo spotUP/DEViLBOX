@@ -1,14 +1,15 @@
 /**
- * Auto FX switch. While on, the master chain (EQ + ceiling only) and every
- * channel's insert chain (by the channel's role) follow the loaded song (plan: src/lib/autoFx/autoFxPlan.ts) and are set
- * again when another song loads. Turning it off puts back the chains that
- * were there before, exactly.
+ * Auto FX switch. While on, the master chain follows the loaded song (plan:
+ * src/lib/autoFx/autoFxPlan.ts): each role's chain (bass, drums, lead...) is a
+ * set of master effects aimed at that role's channels (selectedChannels), so a
+ * role shares one isolation slot, then the whole-mix EQ + ceiling. Set again
+ * when another song loads. Turning it off puts back the chain that was there
+ * before, exactly. Channel inserts stay the user's.
  */
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { EffectConfig } from '@typedefs/instrument';
 import { useAudioStore } from '@stores/useAudioStore';
-import { useMixerStore } from '@stores/useMixerStore';
 import { useFormatStore } from '@stores/useFormatStore';
 import { useTransportStore } from '@stores/useTransportStore';
 import { classifyLoadedSong, onSongChange } from '@/engine/tone/sidechainKey';
@@ -19,7 +20,6 @@ interface AutoFxSnapshot {
   masterEffects: EffectConfig[];
   presetGainCompensationDb: number;
   masterLimiterEnabled: boolean;
-  channelInserts: EffectConfig[][];
 }
 
 interface AutoFxStore {
@@ -30,11 +30,10 @@ interface AutoFxStore {
 }
 
 let stopWatch: (() => void) | null = null;
-// What the last apply was based on. A pattern edit re-runs the analysis; only a
-// channel whose role changed, or another song, sets chains again, so the
-// user's tweaks to an auto chain survive edits.
-let appliedMasterKey: string | null = null;
-let appliedChannelKeys: string[] = [];
+// What the last apply was based on. A pattern edit re-runs the analysis; only
+// a changed role, or another song, sets the chain again, so the user's tweaks
+// to an auto chain survive edits.
+let appliedKey: string | null = null;
 
 let idCounter = 0;
 const withIds = (chain: AutoFxEffect[]): EffectConfig[] =>
@@ -58,24 +57,25 @@ export async function applyAutoFx(): Promise<void> {
   const subroles = (analyses ?? []).map((a) => a.subrole);
   const plan = planAutoFx({ family, bpm: useTransportStore.getState().bpm, roles, subroles });
 
-  const masterKey = `${file}|${family}`;
-  if (masterKey !== appliedMasterKey) {
-    appliedMasterKey = masterKey;
-    const audio = useAudioStore.getState();
-    audio.setMasterEffects(withIds(plan.master), plan.gainCompensationDb);
-    // Headroom: the safety limiter stays on under an auto chain.
-    if (!audio.masterLimiterEnabled) audio.setMasterLimiterEnabled(true);
-  }
+  const key = `${file}|${family}|${roles.join(',')}|${subroles.join(',')}`;
+  if (key === appliedKey) return;
+  appliedKey = key;
 
-  const mixer = useMixerStore.getState();
-  mixer.channels.forEach((channel, ch) => {
-    const key = `${file}|${roles[ch] ?? 'empty'}|${subroles[ch] ?? ''}`;
-    if (appliedChannelKeys[ch] === key) return;
-    appliedChannelKeys[ch] = key;
-    const chain = plan.channels[ch] ?? [];
-    if (chain.length === 0 && channel.insertEffects.length === 0) return;
-    mixer.loadChannelInsertPreset(ch, withIds(chain));
+  // Channels with the same chain (one role) share one set of effects.
+  const roleGroups = new Map<string, { chain: AutoFxEffect[]; channels: number[] }>();
+  plan.channels.forEach((chain, ch) => {
+    if (chain.length === 0) return;
+    const k = JSON.stringify(chain);
+    const group = roleGroups.get(k);
+    if (group) group.channels.push(ch); else roleGroups.set(k, { chain, channels: [ch] });
   });
+  const roleEffects = [...roleGroups.values()].flatMap(({ chain, channels }) =>
+    withIds(chain).map((e) => ({ ...e, selectedChannels: channels })));
+
+  const audio = useAudioStore.getState();
+  audio.setMasterEffects([...roleEffects, ...withIds(plan.master)], plan.gainCompensationDb);
+  // Headroom: the safety limiter stays on under an auto chain.
+  if (!audio.masterLimiterEnabled) audio.setMasterLimiterEnabled(true);
 }
 
 function arm(): void {
@@ -100,11 +100,9 @@ export const useAutoFxStore = create<AutoFxStore>()(
               masterEffects: copyChain(audio.masterEffects),
               presetGainCompensationDb: audio.presetGainCompensationDb,
               masterLimiterEnabled: audio.masterLimiterEnabled,
-              channelInserts: useMixerStore.getState().channels.map((c) => copyChain(c.insertEffects)),
             },
           });
-          appliedMasterKey = null;
-          appliedChannelKeys = [];
+          appliedKey = null;
           arm();
           void applyAutoFx();
           return;
@@ -117,12 +115,6 @@ export const useAutoFxStore = create<AutoFxStore>()(
         const audio = useAudioStore.getState();
         audio.setMasterEffects(copyChain(saved.masterEffects), saved.presetGainCompensationDb);
         audio.setMasterLimiterEnabled(saved.masterLimiterEnabled);
-        const mixer = useMixerStore.getState();
-        mixer.channels.forEach((channel, ch) => {
-          const before = saved.channelInserts[ch] ?? [];
-          if (before.length === 0 && channel.insertEffects.length === 0) return;
-          mixer.loadChannelInsertPreset(ch, copyChain(before));
-        });
       },
     }),
     { name: 'devilbox-auto-fx', version: 1 },
