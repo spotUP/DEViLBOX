@@ -88,3 +88,11 @@ export function normalizeMasterFx(def: MasterFxParamDef, value: number): number 
   if (def.scale === 'log' && def.min > 0) return Math.log(v / def.min) / Math.log(def.max / def.min);
   return (v - def.min) / (def.max - def.min);
 }
+
+/**
+ * True while lane playback values are being written back into the store
+ * (stop / seek flush). Recording ignores store changes made under it, so a
+ * lane's own value is never recorded back as a point while playback still
+ * reports playing.
+ */
+export const masterFxLaneFlush = { active: false };

@@ -4552,6 +4552,8 @@ export class TrackerReplayer {
    */
   seekTo(songPos: number, pattPos: number): void {
     if (!this.song) return;
+    // Settle the store on the values lane playback left on master effect nodes (stop does the same).
+    flushMasterFxLaneValues();
 
     // ---- Seamless seek while playing ----
     // Don't stop channels or restart the scheduler — just update the position

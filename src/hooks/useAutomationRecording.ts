@@ -12,7 +12,7 @@ import { useTrackerStore } from '@stores';
 import { getManualOverrideManager } from '@/engine/ManualOverrideManager';
 import { useAudioStore } from '@stores/useAudioStore';
 import {
-  findMasterFxParamDef, masterFxParamId, normalizeMasterFx,
+  findMasterFxParamDef, masterFxLaneFlush, masterFxParamId, normalizeMasterFx,
 } from '@engine/automation/MasterFxAutomationParams';
 import type { EffectConfig } from '@typedefs/instrument';
 
@@ -95,12 +95,13 @@ export function useAutomationRecording(): void {
   }, [recordMode]);
 
   // Master effect card moves (knob, MIDI, sweep of a slider) go to the Global
-  // lane. Lane playback writes the store only on stop, so it never re-records.
+  // lane. Lane playback writes the store only on stop / seek, under
+  // masterFxLaneFlush, so its own values are never recorded back.
   useEffect(() => {
     if (!recordMode) return;
     const touched = new Set<string>();
     const unsubFx = useAudioStore.subscribe((state, prevState) => {
-      if (state.masterEffects === prevState.masterEffects) return;
+      if (state.masterEffects === prevState.masterEffects || masterFxLaneFlush.active) return;
       const transport = useTransportStore.getState();
       if (!transport.isPlaying) return;
       const { patterns, currentPatternIndex } = useTrackerStore.getState();

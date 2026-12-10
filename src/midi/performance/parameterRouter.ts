@@ -12,7 +12,7 @@
 import { useInstrumentStore } from '../../stores/useInstrumentStore';
 import { useAudioStore } from '../../stores/useAudioStore';
 import { getToneEngine } from '../../engine/ToneEngine';
-import { parseMasterFxParam, findMasterFxParamDef, denormalizeMasterFx } from '../../engine/automation/MasterFxAutomationParams';
+import { parseMasterFxParam, findMasterFxParamDef, denormalizeMasterFx, masterFxLaneFlush } from '../../engine/automation/MasterFxAutomationParams';
 import type { EffectConfig } from '../../types/instrument';
 import { getChannelFilterManager } from '../../engine/ChannelFilterManager';
 import { useDJStore } from '../../stores/useDJStore';
@@ -1196,11 +1196,16 @@ export function rampMasterFxParameter(param: string, n0: number, n1: number, t0:
 
 /** Write the values lane playback left on the nodes into the store (stop / seek), so editors match. */
 export function flushMasterFxLaneValues(): void {
-  for (const [param, value] of laneMasterFxValues) {
-    const target = resolveMasterFxParam(param);
-    if (target) writeMasterFxToStore(target.effect, target.key, value);
+  masterFxLaneFlush.active = true;
+  try {
+    for (const [param, value] of laneMasterFxValues) {
+      const target = resolveMasterFxParam(param);
+      if (target) writeMasterFxToStore(target.effect, target.key, value);
+    }
+  } finally {
+    masterFxLaneFlush.active = false;
+    laneMasterFxValues.clear();
   }
-  laneMasterFxValues.clear();
 }
 
 function routeMasterFXParameter(param: string, normalizedValue: number): void {
