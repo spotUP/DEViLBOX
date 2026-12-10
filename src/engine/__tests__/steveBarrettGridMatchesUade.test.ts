@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gridNoteOnsMs, uadeNoteOnsMs, matchOnsets, openUade, PaulaSession, PaulaNoteOns } from './gridOracle';
 import { periodToGridNote } from '@/lib/amiga/periodNotes';
+import { isPitchedNote } from '@/lib/tracker/noteValue';
 import { parseSteveBarrettFile } from '@/lib/import/formats/SteveBarrettParser';
 
 const SONG = 'public/data/songs/steve-barrett/street_fighter.sb';
@@ -23,11 +24,26 @@ describe('Steve Barrett grid against UADE (independent oracle)', () => {
     const grid = gridNoteOnsMs(song, 30000);
     const uade = await uadeNoteOnsMs(bytes, 'street_fighter.sb', 30, 120);
     expect(Math.abs(grid.totalMs - uade.endMs), `grid ${grid.totalMs} ms, UADE ${uade.endMs} ms`).toBeLessThan(200);
-    // Voices 1..3: one UADE note-on per grid note (voice 0 retriggers its chord every row in UADE).
-    for (const v of [1, 2, 3]) expect(Math.abs(grid.ons[v].length - uade.ons[v].length), `voice ${v}`).toBeLessThanOrEqual(2);
+    // One UADE note-on per grid note on every voice.
+    for (const v of [0, 1, 2, 3]) expect(Math.abs(grid.ons[v].length - uade.ons[v].length), `voice ${v}`).toBeLessThanOrEqual(2);
     const m = matchOnsets(grid.ons, uade.ons);
     expect(m.total).toBeGreaterThan(200);
     expect(m.matched / m.total).toBeGreaterThan(0.97);
+  });
+
+  // SB-MISSING-NOTES-KEYBOARD (2026-12-10): voice 0's list is shorter than the others and the driver restarts it at its
+  // $FF until every voice has read its own; the grid walked one pass, so voice 0 went silent after 2 s (13 of 203 notes).
+  it('every note UADE plays over the whole song has a grid note', { timeout: 120000 }, async () => {
+    const bytes = new Uint8Array(readFileSync(join(__dirname, '../../../', SONG)));
+    const song = parseSteveBarrettFile(bytes.slice().buffer, 'street_fighter.sb');
+    const grid = gridNoteOnsMs(song, 60000);
+    const uade = await uadeNoteOnsMs(bytes, 'street_fighter.sb', 60, 120);
+    for (let v = 0; v < 4; v++) {
+      // UADE note-ons as the matched side: the share of heard notes that have a cell (one row = 60 ms here).
+      const m = matchOnsets([uade.ons[v], [], [], []], [grid.ons[v], [], [], []], 30);
+      const missing = uade.ons[v].filter((u) => !grid.ons[v].some((t) => Math.abs(u + m.offset - t) <= 30));
+      expect(m.matched / m.total, `voice ${v}: ${m.matched} of ${m.total} UADE notes have a grid note (grid ${grid.ons[v].length}, end grid ${Math.round(grid.totalMs)} UADE ${uade.endMs}); missing ms ${missing.slice(0, 12).join(',')}`).toBeGreaterThanOrEqual(0.95);
+    }
   });
 
   it('every grid note is the pitch UADE plays on its voice at its time', { timeout: 120000 }, async () => {
@@ -39,7 +55,7 @@ describe('Steve Barrett grid against UADE (independent oracle)', () => {
     const notes: number[][] = [[], [], [], []];
     for (const p of song.songPositions) {
       const pat = song.patterns[p];
-      for (let r = 0; r < pat.length; r++) pat.channels.slice(0, 4).forEach((ch, v) => { const n = ch.rows[r].note; if (n > 0 && n < 97) notes[v].push(n); });
+      for (let r = 0; r < pat.length; r++) pat.channels.slice(0, 4).forEach((ch, v) => { const n = ch.rows[r].note; if (isPitchedNote(n)) notes[v].push(n); });
     }
     // UADE: every note-on (a sample pointer, then a period) with the period it plays, per voice.
     const mod = await openUade();

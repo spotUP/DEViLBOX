@@ -27,6 +27,7 @@ import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { steveBarrettEncoder } from '@/engine/uade/encoders/SteveBarrettEncoder';
 import { periodToGridNote } from '@/lib/amiga/periodNotes';
+import { createSamplerInstrument } from './AmigaUtils';
 
 function u16BE(buf: Uint8Array, off: number): number {
   return ((buf[off] << 8) | buf[off + 1]) >>> 0;
@@ -81,6 +82,8 @@ export interface SteveBarrettBuild {
   /** The period table (a word per note number) and its end, where the voices' live periods start (s_builds .period, .live_periods). */
   period: number;
   livePeriods: number;
+  /** The wave record holds the repeat's length (in words) before its start (s_builds .loop_style SbrLoop_VoiceZero). */
+  loopWords?: true;
 }
 
 const BUILDS: SteveBarrettBuild[] = [
@@ -89,7 +92,7 @@ const BUILDS: SteveBarrettBuild[] = [
   { name: 'Dragonscape', codeHash: 0x35907401a287dfc8n, codeStart: 0x66, codeEnd: 0x7fa, entry: [0x70, 0x66, 0xbe, 0x614], extended: true, wave: 0xa08, songs: 0xb10, patterns: 0xb18, form: 0xe90, period: 0x7fc, livePeriods: 0x8b0 },
   { name: 'Kelly X', codeHash: 0xa6fb51ca0f545ef9n, codeStart: 0x66, codeEnd: 0x696, entry: [0x70, 0x66, 0xbe, 0x4fe], extended: false, wave: 0x858, songs: 0x908, patterns: 0x910, form: 0xe0c, period: 0x698, livePeriods: 0x72a },
   { name: 'Chronicles of Omega', codeHash: 0xa60735b7b4e8779dn, codeStart: 0x46, codeEnd: 0x676, entry: [0x50, 0x46, 0x9e, 0x4de], extended: false, wave: 0x83e, songs: 0x916, patterns: 0x92e, form: 0xfda, period: 0x678, livePeriods: 0x70a },
-  { name: 'Street Fighter', codeHash: 0x21c154dec85122d6n, codeStart: 0x38, codeEnd: 0x8a6, entry: [0x42, 0x38, 0x7e, 0x622], extended: true, wave: 0xab8, songs: 0xb98, patterns: 0xbc0, form: 0xfaa, period: 0x8a8, livePeriods: 0x934 },
+  { name: 'Street Fighter', codeHash: 0x21c154dec85122d6n, codeStart: 0x38, codeEnd: 0x8a6, entry: [0x42, 0x38, 0x7e, 0x622], extended: true, wave: 0xab8, songs: 0xb98, patterns: 0xbc0, form: 0xfaa, period: 0x8a8, livePeriods: 0x934, loopWords: true },
 ];
 
 const MASK64 = (1n << 64n) - 1n;
@@ -201,23 +204,30 @@ function carrierRows(b: Uint8Array, start: number, lens: number[]): TrackerCell[
 interface SbNote { row: number; offset: number; byte: number; transpose: number; instrument: number }
 
 /**
- * One voice's first pass through its list (stevebarrett.c start_song / next_pattern / start_note): a note at row r
- * holds for duration + 1 row steps. Every played pattern is reported to `seen`. Stops at the list's first $FF or the
- * song's stop; `stopRow` is the row of a stop, else -1.
+ * One voice through its list (stevebarrett.c start_song / next_pattern / start_note): a note at row r holds for
+ * duration + 1 row steps. Every played pattern is reported to `seen`. Stops at the song's stop (`stopRow`, else -1) or
+ * at the list's $FF (`endRow`) once `untilRow` is reached: next_pattern restarts a list at its $FF with the voice's
+ * transpose, duration and wave kept, and the song ends only when every voice has read its $FF (list_end_seen), so a
+ * shorter list repeats until the longest one ends.
  */
 function walkVoice(
-  b: Uint8Array, m: SteveBarrettBuild, list: number, seen: (pattern: number) => void,
-): { notes: SbNote[]; stopRow: number; tempos: Array<[number, number]> } | null {
+  b: Uint8Array, m: SteveBarrettBuild, list: number, seen: (pattern: number) => void, untilRow = 0,
+): { notes: SbNote[]; stopRow: number; endRow: number; tempos: Array<[number, number]> } | null {
   const notes: SbNote[] = [];
   const tempos: Array<[number, number]> = []; // [row, tempo]: the driver's global p->tempo, set when the event is read
   let transpose = 0;
   let duration = 0;
   let wave = 0;
   let row = 0;
-  for (let i = 0; i < 256; i++) {
+  for (let i = 0, passStart = 0; i < 256; i++) {
     const entry = b[list + i];
     if (entry === undefined) return null;
-    if (entry === 0xff) return { notes, stopRow: -1, tempos };
+    if (entry === 0xff) {
+      if (row >= untilRow || row === passStart || row > MAX_DISPLAY_ROWS) return { notes, stopRow: -1, endRow: row, tempos };
+      passStart = row;
+      i = -1;
+      continue;
+    }
     if (entry & 0x80) { transpose = (entry + 0x40) & 0xff; continue; }
     const start = patternStart(b, m, entry);
     if (start < m.wave || start >= b.length) return null;
@@ -228,7 +238,7 @@ function walkVoice(
       if (!e) return null;
       if (e.wave >= 0) wave = e.wave;
       if (e.tempo >= 0) tempos.push([row, e.tempo]);
-      if (e.stop) return { notes, stopRow: row, tempos };
+      if (e.stop) return { notes, stopRow: row, endRow: row, tempos };
       if (e.end) break;
       if (e.duration >= 0) duration = e.duration;
       notes.push({ row, offset: p + e.len - 1, byte: e.note, transpose, instrument: wave + 1 });
@@ -239,19 +249,40 @@ function walkVoice(
   return null;
 }
 
-/**
- * The driver's tick rate: sbr_module.c find_instruments walks the 8SVX FORM chain from the build's `form` (BODY looked
- * for on every fourth byte); a chain $F3A4 long with 4 bytes runs the CIA at 7093 (100 Hz), any other at 14187 (50 Hz).
- */
-export function steveBarrettTickHz(b: Uint8Array, m: SteveBarrettBuild): 50 | 100 {
+/** The 8SVX FORM chain from the build's `form` (sbr_module.c find_instruments, BODY looked for on every fourth byte):
+ * each sample's BODY offset and byte length, and where the chain ends. */
+function steveBarrettSamples(b: Uint8Array, m: SteveBarrettBuild): { bodies: Array<[number, number]>; end: number } {
+  const bodies: Array<[number, number]> = [];
   let form = m.form;
   while (form + 4 <= b.length && u32BE(b, form) === 0x464f524d) {
     let chunk = form + 4;
     while (chunk + 8 <= b.length && u32BE(b, chunk) !== 0x424f4459) chunk += 4;
     if (chunk + 8 > b.length) break;
+    bodies.push([chunk + 8, Math.min(u32BE(b, chunk + 4), b.length - chunk - 8)]);
     form = chunk + 8 + u32BE(b, chunk + 4);
   }
-  return form - m.form + 4 === 0xf3a4 ? 100 : 50;
+  return { bodies, end: form };
+}
+
+/** The driver's tick rate: a FORM chain $F3A4 long with 4 bytes runs the CIA at 7093 (100 Hz), any other at 14187 (50 Hz). */
+export function steveBarrettTickHz(b: Uint8Array, m: SteveBarrettBuild): 50 | 100 {
+  return steveBarrettSamples(b, m).end - m.form + 4 === 0xf3a4 ? 100 : 50;
+}
+
+/**
+ * Instrument `id` (wave record id - 1) as a sampler: the wave record names the sample (its first byte, an index into
+ * the FORM chain) and the repeat (stevebarrett.c start_wave; sbr_module_wave), so it plays outside the song too.
+ */
+function steveBarrettInstrument(b: Uint8Array, m: SteveBarrettBuild, bodies: Array<[number, number]>, id: number): InstrumentConfig {
+  const at = m.wave + 8 * (id - 1);
+  const body = bodies.length && at + 6 <= b.length ? bodies[b[at] % bodies.length] : undefined;
+  if (!body) return { id, name: `Wave ${id}`, type: 'synth', synthType: 'Synth', effects: [], volume: 0, pan: 0 } as InstrumentConfig;
+  const [off, len] = body;
+  const loopStart = m.loopWords ? u16BE(b, at + 4) : u16BE(b, at + 2);
+  const loopBytes = m.loopWords ? u16BE(b, at + 2) * 2 : u16BE(b, at + 4);
+  const loops = loopBytes > 2 && loopStart < len;
+  return createSamplerInstrument(id, `Wave ${id}`, b.subarray(off, off + len), 64, 8287,
+    loops ? loopStart : 0, loops ? Math.min(len, loopStart + loopBytes) : 0);
 }
 
 /**
@@ -279,6 +310,7 @@ export function parseSteveBarrettFile(buffer: ArrayBuffer, filename: string): Tr
   const display: SbNote[][] = [];
   const displayTempos: Array<Array<[number, number]>> = [];
   let stopRow = -1;
+  const firstPass: Array<NonNullable<ReturnType<typeof walkVoice>>> = [];
   if (m) {
     const songs = (m.patterns - m.songs) / SONG_BYTES;
     for (let s = 0; s < songs && ok; s++) {
@@ -295,12 +327,17 @@ export function parseSteveBarrettFile(buffer: ArrayBuffer, filename: string): Tr
           if (lens) blocks.set(p, lens); else ok = false;
         });
         if (!pass) ok = false;
-        else if (s === 0) {
-          display.push(pass.notes);
-          displayTempos.push(pass.tempos);
-          if (pass.stopRow >= 0) stopRow = stopRow < 0 ? pass.stopRow : Math.min(stopRow, pass.stopRow);
-        }
+        else if (s === 0) firstPass.push(pass);
       }
+    }
+    // Song 1 as heard: every voice runs until the longest list ends.
+    const songEnd = Math.max(0, ...firstPass.map((p) => p.endRow));
+    for (let v = 0; v < firstPass.length && ok; v++) {
+      const pass = walkVoice(buf, m, listStart(buf, m, 0, v), () => {}, songEnd);
+      if (!pass) { ok = false; break; }
+      display.push(pass.notes);
+      displayTempos.push(pass.tempos);
+      if (pass.stopRow >= 0) stopRow = stopRow < 0 ? pass.stopRow : Math.min(stopRow, pass.stopRow);
     }
   }
   const sorted = ok ? [...blocks.entries()].sort((a, c) => a[0] - c[0]) : [];
@@ -376,9 +413,9 @@ export function parseSteveBarrettFile(buffer: ArrayBuffer, filename: string): Tr
     noteBytes,
   } : undefined;
 
-  const instruments: InstrumentConfig[] = [...usedInstruments].sort((a, c) => a - c).map((id) => ({
-    id, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
-  } as InstrumentConfig));
+  const bodies = m ? steveBarrettSamples(buf, m).bodies : [];
+  // Notes (and so instruments) exist only for a known build.
+  const instruments: InstrumentConfig[] = m ? [...usedInstruments].sort((a, c) => a - c).map((id) => steveBarrettInstrument(buf, m, bodies, id)) : [];
 
   const songPositions = patterns.map((_, i) => i);
   return {

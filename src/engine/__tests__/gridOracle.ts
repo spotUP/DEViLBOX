@@ -12,6 +12,7 @@
  */
 import { loadUADEModule, refreshHeap, type UADEModule } from '../../../tools/uade-audit/uadeRenderCore';
 import type { UADEEngine } from '@/engine/uade/UADEEngine';
+import { isPitchedNote } from '@/lib/tracker/noteValue';
 
 export const PAULA_REG = { LCH: 0, LCL: 1, LEN: 2, PER: 3, VOL: 4 } as const;
 /** One render chunk: 10 ms at 44.1 kHz. */
@@ -364,7 +365,7 @@ export function gridNoteOnsMs(song: TimedGridSong, maxMs: number): { ons: number
         const c = ch.rows[r];
         if (c?.effTyp === 0x0f && c.eff) { if (c.eff < 0x20) speed = c.eff; else bpm = c.eff; }
       }
-      if (ms <= maxMs) pat.channels.slice(0, 4).forEach((ch, v) => { const c = ch.rows[r]; if (c && c.note > 0 && c.note < 97) ons[v].push(ms); });
+      if (ms <= maxMs) pat.channels.slice(0, 4).forEach((ch, v) => { const c = ch.rows[r]; if (c && isPitchedNote(c.note)) ons[v].push(ms); });
       ms += (speed * 2500) / bpm;
     }
   }
