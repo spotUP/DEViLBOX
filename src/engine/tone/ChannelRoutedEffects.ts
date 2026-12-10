@@ -185,6 +185,8 @@ interface IsolationSlot {
   effectNodes: (Tone.ToneAudioNode | { input: AudioNode; output: AudioNode; dispose(): void })[];
   /** Native GainNode connected between worklet output and effect chain */
   outputGain: GainNode;
+  /** The worklet whose output[slotIndex + 1] feeds outputGain; teardown removes that edge. */
+  worklet: AudioWorkletNode;
   /** Where the channel strip joins: the first routed master effect, after the inserts the strip already has. */
   stripJunction: GainNode | null;
   /** How many of effectConfigs are master effects aimed at channels (after the inserts). */
@@ -345,6 +347,7 @@ export class ChannelRoutedEffectsManager {
           }
           return;
         }
+        try { tap.worklet?.disconnect(tap.outputGain, tap.slotIndex + 1); } catch { /* */ }
         void getActiveIsolationEngine().then(e => {
           // A rebuild may have reused this slot while the engine lookup was pending.
           const reused = this.slots.some(s => s?.slotIndex === tap.slotIndex)
@@ -436,7 +439,7 @@ export class ChannelRoutedEffectsManager {
       if (masterIn) outputGain.connect(masterIn);
     }
 
-    this.sidechainTaps.set(channelIndex, { slotIndex: freeSlot, outputGain });
+    this.sidechainTaps.set(channelIndex, { slotIndex: freeSlot, outputGain, worklet: workletNode });
     console.log(`[ChannelRoutedEffects] Sidechain tap: slot ${freeSlot} → ch${channelIndex + 1} (routed back to mix)`);
     return true;
   }
@@ -1128,6 +1131,7 @@ export class ChannelRoutedEffectsManager {
         effectConfigs: enabledEffects,
         effectNodes,
         outputGain,
+        worklet: workletNode,
         stripJunction,
         routedCount: planned.routed.length,
       };
@@ -1276,6 +1280,10 @@ export class ChannelRoutedEffectsManager {
         try { node.dispose(); } catch { /* */ }
       }
       try { slot.outputGain.disconnect(); } catch { /* */ }
+      // Drop the worklet -> outputGain edge too. Left in place, every Auto FX
+      // toggle stacked one more dead GainNode on each slot output (8 toggles:
+      // 9 gains per output, AUTO-FX-SILENCE 2026-12-10).
+      try { slot.worklet.disconnect(slot.outputGain, slot.slotIndex + 1); } catch { /* */ }
       if (slot.stripJunction) {
         // Strip back to the master input before its effect goes.
         for (const ch of slot.channels) this.stripRouter?.(ch, null);
@@ -1297,8 +1305,9 @@ export class ChannelRoutedEffectsManager {
         // Copy tap: unhook it from the worklet; its output stays enabled for
         // the rebuild that follows (or for the channel's dub send).
         try { tap.worklet?.disconnect(tap.outputGain, dubOutputBaseOf(tap.worklet) + channelIndex); } catch { /* */ }
-      } else if (engine) {
-        engine.removeIsolation(tap.slotIndex);
+      } else {
+        try { tap.worklet?.disconnect(tap.outputGain, tap.slotIndex + 1); } catch { /* */ }
+        engine?.removeIsolation(tap.slotIndex);
       }
     }
     this.sidechainTaps.clear();
