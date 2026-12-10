@@ -165,7 +165,9 @@ pumatracker-wasm/build/
 bd-wasm/build/
 sidmon2-wasm/build/
 symphonie-wasm/build/
-test-data/
+test-data/*
+# JSIDPlay2 golden SID write logs (tools/sid-golden.ts): test inputs, kept
+!test-data/sid-golden/
 
 # Third-party reference sources (not needed for builds, available via Reference Code symlink)
 third-party/fast tracker 2/

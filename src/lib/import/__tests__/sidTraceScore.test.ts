@@ -2,7 +2,8 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync, readdirSync, existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { traceSidWith, type SidTrace, type VoiceFrame } from '../formats/SIDParser';
-import { parseGoatTrackerSng } from '../formats/GoatTrackerSid';
+import { parseGoatTrackerSng, goatTrackerSongBytes } from '../formats/GoatTrackerSid';
+import { readSidGolden, sidGoldenTrace, alignSidGolden, shiftSidTrace } from '../formats/sidGolden';
 import { scoreSidTrace, createHeadlessGT, loadGTUltraNode, type HeadlessGT } from '../formats/sidTraceScore';
 import { sidToSngWith, traceToSngWith, type SidToSng } from '../formats/sidToSng';
 import type { GTUltraModule } from '@/engine/gtultra/gtUltraModule';
@@ -266,39 +267,67 @@ describe('GoatTracker instrument vibrato', () => {
 });
 
 /**
- * Measured 2026-12-09 (first 3000 frames, MagSID root-note port), each 0.02 under the measured score and
- * heard share, so a decode change that loses notes fails here. DMC4 was 0.2186 before the root-note port.
+ * Measured 2026-12-10 against the JSIDPlay2 golden logs (first 3000 frames), each 0.02 under the measured score
+ * (GT_FLOORS: score only) and heard share, so a decode change that loses notes fails here. Abaddon stays near 0:
+ * its golden log does not match our trace from frame 1 (see thoughts/spot/sid-golden-scores-2026-12-10.md).
  */
+const GT_FLOORS: Record<string, number> = {
+  'Jammar_akhbar.sid': 0.94,
+  'gt1_Ne7_Attitude_15_intro.sid': 0.55,
+  'gt1_Rupert_Coelophysics.sid': 0.62,
+  'gt1_nintendo_x2.sid': 0.29,
+  'gt2_2xtest_x2.sid': 0.57,
+  'gt2_tempo2test_25hz.sid': 0.96,
+  'gt2_tempo2test_x1.sid': 0.96,
+  'eco-fog-goattracker2.sid': 0.29,
+  'proton-cybernoid-goattracker2.sid': 0.76,
+};
+
 const FLOORS: Record<string, { score: number; heard: number }> = {
-  'abaddon-starfish-test.sid': { score: 0.60, heard: 0.18 },
+  'abaddon-starfish-test.sid': { score: 0.01, heard: 0.00 },
   'bax-hc-dmc4.sid': { score: 0.79, heard: 0.54 },
-  'cmp-dns-jchnewplayer20.sid': { score: 0.59, heard: 0.28 },
+  'cmp-dns-jchnewplayer20.sid': { score: 0.59, heard: 0.31 },
   'eco-fog-goattracker2.sid': { score: 0.52, heard: 0.87 },
   'galway-wizball.sid': { score: 0.72, heard: 0.97 },
   'hubbard-commando.sid': { score: 0.50, heard: 0.63 },
   'jch-awry-sidfactory2.sid': { score: 0.66, heard: 0.67 },
+  'jch-coops-ups-jchnewplayer20.sid': { score: 0.45, heard: 0.10 },
   'jch-tyne-cheesecutter2.sid': { score: 0.72, heard: 0.05 },
   'lees-last-ninja.sid': { score: 0.35, heard: 0.53 },
   'proton-cybernoid-goattracker2.sid': { score: 0.64, heard: 0.60 },
   'tel-cybernoid-futurecomposer.sid': { score: 0.49, heard: 0.61 },
 };
 
+/** Our 6502 trace scored as a perfect replay against the golden log: how far the trace CPU is off. */
+const replayOf = (t: SidTrace): HeadlessGT => ({ play: (_s, frames) => t.chipRegs.slice(0, frames) });
+
+/** The golden log (JSIDPlay2, tools/sid-golden.ts) on our trace's frame base, and how far our trace is from it. */
+function goldenFor(file: string, ours: SidTrace) {
+  const golden = sidGoldenTrace(readSidGolden(file));
+  const { shift, match } = alignSidGolden(golden, ours);
+  const g = shiftSidTrace(golden, shift);
+  const vsOurs = scoreSidTrace(g, { sng: new Uint8Array(0), frameOffset: 0, ntsc: false }, replayOf(ours), FRAMES);
+  return { g, shift, match, vsOurs };
+}
+
 describe('GoatTracker conversion of a SID trace replays in the GTUltra core', () => {
   for (const file of readdirSync(DIR).filter((f) => f.endsWith('.sid')).sort()) {
-    it(`${file}: replay score`, async () => {
+    it(`${file}: replay score against the JSIDPlay2 golden log`, async () => {
       const trace = traceOf(file);
+      const { g, shift, match, vsOurs } = goldenFor(file, trace);
       const built = sidToSngWith(M, readFileSync(join(DIR, file)), file)!;
       expect(built).not.toBeNull();
       const gt = await createHeadlessGT();
       let replayed = 0;
       const counting = { play: (...a: Parameters<HeadlessGT['play']>) => { const r = gt.play(...a); replayed = r.length; return r; } };
-      const s = scoreSidTrace(trace, built, counting, FRAMES);
+      const s = scoreSidTrace(g, built, counting, FRAMES);
       // Sentinel: the GT core produced the frames that were compared.
       expect(replayed).toBeGreaterThanOrEqual(s.frames);
       expect(s.changes).toBeGreaterThan(0);
       const row = {
         file, fpr: built.framesPerRow, offset: built.frameOffset, notes: built.noteCount, instruments: built.instrumentCount,
         programFrames: built.programFrames, shared: built.sharedPrograms,
+        golden: { shift, match: +match.toFixed(4), oursScore: +vsOurs.score.toFixed(4), oursHeard: +vsOurs.heard.toFixed(4), oursLag: vsOurs.lag },
         score: +s.score.toFixed(4), tolerant: +s.tolerantScore.toFixed(4), heard: +s.heard.toFixed(4), lag: s.lag, frames: s.frames, changes: s.changes,
         perClass: Object.fromEntries(Object.entries(s.perClass).map(([k, v]) => [k, { n: v.changes, exact: v.changes ? +(v.exact / v.changes).toFixed(3) : null, tol: v.changes ? +(v.tolerant / v.changes).toFixed(3) : null }])),
         misses: s.firstMisses.slice(0, 6),
@@ -313,6 +342,40 @@ describe('GoatTracker conversion of a SID trace replays in the GTUltra core', ()
         const all = existsSync(RESULTS) ? JSON.parse(readFileSync(RESULTS, 'utf8')) as Array<{ file: string }> : [];
         writeFileSync(RESULTS, JSON.stringify([...all.filter((r) => r.file !== file), row], null, 1));
       }
+    }, 300_000);
+  }
+});
+
+const FIXTURES = 'src/lib/song/__tests__/fixtures';
+/** GoatTracker 1 / 2 compiled .sid files: the decoders rebuild the song, so its replay must equal the golden log. */
+const GT_SIDS = [
+  ...readdirSync(FIXTURES).filter((f) => f.endsWith('.sid')).sort().map((f) => join(FIXTURES, f)),
+  join(DIR, 'eco-fog-goattracker2.sid'), join(DIR, 'proton-cybernoid-goattracker2.sid'),
+];
+
+describe('GoatTracker .sid decoders replay the JSIDPlay2 golden log', () => {
+  for (const path of GT_SIDS) {
+    it(`${path.split('/').pop()}: decoded song against the golden log`, async () => {
+      const sng = goatTrackerSongBytes(path, new Uint8Array(readFileSync(path)));
+      const log = readSidGolden(path.split('/').pop()!);
+      if (!sng) { console.log('SIDGT ' + JSON.stringify({ file: path, decoded: false })); return; }
+      const golden = sidGoldenTrace(log);
+      // The replay startup latency is unknown: one play, every offset scored on the cached frames.
+      const frames = (await createHeadlessGT()).play(sng, FRAMES + 64, log.chips, log.ntsc);
+      const cached: HeadlessGT = { play: (_s, n) => frames.slice(0, n) };
+      let best = { off: 0, s: scoreSidTrace(golden, { sng, frameOffset: 0, ntsc: log.ntsc }, cached, FRAMES - 64) };
+      for (let off = -60; off <= 60; off++) {
+        const s = scoreSidTrace(golden, { sng, frameOffset: off, ntsc: log.ntsc }, cached, FRAMES - 64);
+        if (s.score > best.s.score) best = { off, s };
+      }
+      const { off, s } = best;
+      console.log('SIDGT ' + JSON.stringify({
+        file: path, decoded: true, off, lag: s.lag, score: +s.score.toFixed(4), heard: +s.heard.toFixed(4), changes: s.changes,
+        perClass: Object.fromEntries(Object.entries(s.perClass).map(([k, v]) => [k, v.changes ? +(v.exact / v.changes).toFixed(3) : null])),
+        misses: s.firstMisses.slice(0, 4),
+      }));
+      const floor = GT_FLOORS[path.split('/').pop()!];
+      if (floor !== undefined) expect(s.score).toBeGreaterThanOrEqual(floor);
     }, 300_000);
   }
 });

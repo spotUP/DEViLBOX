@@ -2,9 +2,11 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { loadGTUltraModule } from '@/engine/gtultra/gtUltraModule';
 import { sidHubbardDecodeWith, sidTraceDumpWith } from '../formats/sidToSng';
+import { readSidGolden, sidGoldenTrace, alignSidGolden, shiftSidTrace } from '../formats/sidGolden';
 
 // Rob Hubbard driver: notes read from the song data (sid_hubbard.c) must match what the
 // real tune plays on the SID, frame by frame, over the first 3000 frames of each song.
+// "Plays" is the JSIDPlay2 golden log (tools/sid-golden.ts), put on our trace's frame base.
 const FRAMES = 3000;
 const bytes = (f: string) => new Uint8Array(readFileSync(`public/data/songs/sid/${f}`));
 
@@ -29,10 +31,13 @@ describe('Rob Hubbard SID decoder', () => {
     const sid = bytes('hubbard-commando.sid');
     for (let s = 0; s < 3; s++) {
       const dec = sidHubbardDecodeWith(m, sid, s, FRAMES);
-      const tr = sidTraceDumpWith(m, withSong(sid, s));
+      const ours = sidTraceDumpWith(m, withSong(sid, s));
       expect(dec).not.toBeNull();
-      expect(tr).not.toBeNull();
-      if (!dec || !tr) return;
+      expect(ours).not.toBeNull();
+      if (!dec || !ours) return;
+      const golden = sidGoldenTrace(readSidGolden('hubbard-commando', s));
+      const { shift, match } = alignSidGolden(golden, ours);
+      const tr = shiftSidTrace(golden, shift);
       const starts = new Set(dec.notes.map((n) => `${n.voice}:${n.start}`));
       let bad = 0, rises = 0, unmatched = 0;
       for (const n of dec.notes) {
@@ -51,7 +56,7 @@ describe('Rob Hubbard SID decoder', () => {
           if (!starts.has(`${v}:${fr}`)) unmatched++;
         }
       }
-      console.log('HUBBARD', JSON.stringify({ song: s, fpr: dec.framesPerRow, notes: dec.notes.length, rises, bad, unmatched }));
+      console.log('HUBBARD', JSON.stringify({ song: s, shift, match: +match.toFixed(4), fpr: dec.framesPerRow, notes: dec.notes.length, rises, bad, unmatched }));
       expect(bad).toBe(0);
       expect(unmatched).toBe(0);
       expect(dec.notes.length).toBeGreaterThan(40);

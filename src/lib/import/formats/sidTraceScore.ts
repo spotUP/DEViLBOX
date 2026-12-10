@@ -170,7 +170,7 @@ function heardAtLag(orig: Uint8Array[], got: Uint8Array[], lag: number, chips: n
   return total ? matched / total : 1;
 }
 
-export function scoreSidTrace(trace: SidTrace, built: SidToSng, gt: HeadlessGT, maxFrames = trace.frames): SidTraceScore {
+export function scoreSidTrace(trace: SidTrace, built: Pick<SidToSng, 'sng' | 'frameOffset' | 'ntsc'>, gt: HeadlessGT, maxFrames = trace.frames): SidTraceScore {
   const frames = Math.min(trace.frames, maxFrames);
   const sng = built.sng;
   // GT snapshot i is trace frame i + frameOffset; the offset is negative when
