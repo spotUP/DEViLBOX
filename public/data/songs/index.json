@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-10T00:03:49.667Z",
+  "generated": "2026-12-10T09:49:14.107Z",
   "perEntry": 6,
   "registryTotal": 298,
   "covered": 207,
@@ -853,12 +853,12 @@
       "label": "dirk-bialluch",
       "formatKey": "dirkBialluch",
       "files": [
-        "/data/songs/dirk-bialluch/Dirk Bialluch/tpu.timelock ingame",
-        "/data/songs/dirk-bialluch/Dirk Bialluch/tpu.timelock loader",
-        "/data/songs/dirk-bialluch/Dirk Bialluch/tpu.timelock title"
+        "/data/songs/dirk-bialluch/tpu.timelock ingame",
+        "/data/songs/dirk-bialluch/tpu.timelock loader",
+        "/data/songs/dirk-bialluch/tpu.timelock title"
       ],
       "total": 3,
-      "dir": "/data/songs/dirk-bialluch/Dirk Bialluch"
+      "dir": "/data/songs/dirk-bialluch"
     },
     {
       "id": "disorder-tracker-2",
@@ -984,9 +984,12 @@
       "label": "fred-gray",
       "formatKey": "fredGray",
       "files": [
-        "/data/songs/fred-gray/eco.gray"
+        "/data/songs/fred-gray/blacklamp.gray",
+        "/data/songs/fred-gray/eco.gray",
+        "/data/songs/fred-gray/stargoose.gray",
+        "/data/songs/fred-gray/victoryroad.gray"
       ],
-      "total": 1,
+      "total": 4,
       "dir": "/data/songs/fred-gray"
     },
     {
@@ -3975,8 +3978,12 @@
           "essai_18.mod"
         ],
         "dirk-bialluch": [
-          "Dirk Bialluch",
-          "tpu.timelock ingame"
+          "smp.timelock ingame",
+          "smp.timelock loader",
+          "smp.timelock title",
+          "tpu.timelock ingame",
+          "tpu.timelock loader",
+          "tpu.timelock title"
         ],
         "disorder-tracker-2": [
           "hyper geckoo.plm",
@@ -4028,7 +4035,10 @@
           "forgotten worlds theend.fw"
         ],
         "fred-gray": [
-          "eco.gray"
+          "blacklamp.gray",
+          "eco.gray",
+          "stargoose.gray",
+          "victoryroad.gray"
         ],
         "fredmon": [
           "bomb jack.fred",
@@ -22256,21 +22266,6 @@
     },
     "/data/songs/dirk-bialluch": {
       "siblings": [
-        "tpu.timelock ingame"
-      ],
-      "subdirs": {
-        "Dirk Bialluch": [
-          "smp.timelock ingame",
-          "smp.timelock loader",
-          "smp.timelock title",
-          "tpu.timelock ingame",
-          "tpu.timelock loader",
-          "tpu.timelock title"
-        ]
-      }
-    },
-    "/data/songs/dirk-bialluch/Dirk Bialluch": {
-      "siblings": [
         "smp.timelock ingame",
         "smp.timelock loader",
         "smp.timelock title",
@@ -22388,7 +22383,10 @@
     },
     "/data/songs/fred-gray": {
       "siblings": [
-        "eco.gray"
+        "blacklamp.gray",
+        "eco.gray",
+        "stargoose.gray",
+        "victoryroad.gray"
       ]
     },
     "/data/songs/fredmon": {
