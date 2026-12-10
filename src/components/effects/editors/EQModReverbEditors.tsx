@@ -7,6 +7,7 @@ import { useEffectAnalyser } from '@hooks/useEffectAnalyser';
 import { EffectOscilloscope, EffectSpectrum } from '../EffectVisualizer';
 import { EQCurve, type EQBand } from '../EQCurve';
 import { EQSlider } from '../EQSlider';
+import { EQSliderBank } from '../EQSliderBank';
 import { Knob } from '@components/controls/Knob';
 import { SectionHeader, getParam, renderBpmSync, type VisualEffectEditorProps } from './shared';
 import { Button } from '../../ui/Button';
@@ -356,16 +357,13 @@ export const KuizaEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpdat
       <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" height={60} />
       <Section>
         <SectionHeader size="lg" tone="primary" title="Kuiza EQ" />
-        <div className="flex justify-around items-end">
-          <EQSlider value={getParam(effect, 'low', 0)} min={-18} max={18}
-            onChange={(v) => onUpdateParameter('low', v)} label="Low" color="var(--color-accent)" />
-          <EQSlider value={getParam(effect, 'lowMid', 0)} min={-18} max={18}
-            onChange={(v) => onUpdateParameter('lowMid', v)} label="Lo-Mid" color="var(--color-accent)" />
-          <EQSlider value={getParam(effect, 'highMid', 0)} min={-18} max={18}
-            onChange={(v) => onUpdateParameter('highMid', v)} label="Hi-Mid" color="var(--color-accent-secondary)" />
-          <EQSlider value={getParam(effect, 'high', 0)} min={-18} max={18}
-            onChange={(v) => onUpdateParameter('high', v)} label="High" color="var(--color-accent-highlight)" />
-        </div>
+        <EQSliderBank className="flex justify-around items-end" min={-18} max={18} onChange={onUpdateParameter}
+          bands={[
+            { key: 'low', value: getParam(effect, 'low', 0), label: 'Low', color: 'var(--color-accent)' },
+            { key: 'lowMid', value: getParam(effect, 'lowMid', 0), label: 'Lo-Mid', color: 'var(--color-accent)' },
+            { key: 'highMid', value: getParam(effect, 'highMid', 0), label: 'Hi-Mid', color: 'var(--color-accent-secondary)' },
+            { key: 'high', value: getParam(effect, 'high', 0), label: 'High', color: 'var(--color-accent-highlight)' },
+          ]} />
       </Section>
       <Section>
         <div className="flex justify-around items-end">
@@ -1201,16 +1199,12 @@ export const EQ12BandEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUp
       <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" height={60} />
       <Section>
         <SectionHeader size="lg" tone="primary" title="12-Band EQ" />
-        <div className="flex justify-around items-end gap-1">
-          {EQ12_FREQS.map((defaultFreq, i) => {
-            const gain = getParam(effect, `gain_${i}`, 0);
-            return (
-              <EQSlider key={i} value={gain} min={-36} max={36}
-                onChange={(v) => onUpdateParameter(`gain_${i}`, v)}
-                label={fmtFreq(defaultFreq)} color={EQ12_COLORS[i]} height={120} />
-            );
-          })}
-        </div>
+        <EQSliderBank className="flex justify-around items-end gap-1" min={-36} max={36} height={120}
+          onChange={onUpdateParameter}
+          bands={EQ12_FREQS.map((defaultFreq, i) => ({
+            key: `gain_${i}`, value: getParam(effect, `gain_${i}`, 0),
+            label: fmtFreq(defaultFreq), color: EQ12_COLORS[i],
+          }))} />
       </Section>
       <Section>
         <SectionHeader size="lg" tone="secondary" title="Q & Mix" />
@@ -1259,19 +1253,13 @@ export const GEQ31Editor: React.FC<VisualEffectEditorProps> = ({ effect, onUpdat
       <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" height={60} />
       <Section>
         <SectionHeader size="lg" tone="primary" title="31-Band Graphic EQ" />
-        <div className="flex gap-[2px] items-end justify-center overflow-x-auto py-2">
-          {GEQ31_FREQS.map((freq, i) => {
-            const gain = getParam(effect, `band_${i}`, 0);
-            const hue = 210 + (i / 30) * 60;
-            const color = `hsl(${hue}, 70%, 55%)`;
-            return (
-              <EQSlider key={i} value={gain} min={-12} max={12}
-                onChange={(v) => onUpdateParameter(`band_${i}`, v)}
-                label={freq >= 1000 ? `${(freq / 1000).toFixed(freq >= 10000 ? 0 : 1)}k` : `${freq}`}
-                color={color} height={140} width={22} />
-            );
-          })}
-        </div>
+        <EQSliderBank className="flex gap-[2px] items-end justify-center overflow-x-auto py-2"
+          min={-12} max={12} height={140} width={22} onChange={onUpdateParameter}
+          bands={GEQ31_FREQS.map((freq, i) => ({
+            key: `band_${i}`, value: getParam(effect, `band_${i}`, 0),
+            label: freq >= 1000 ? `${(freq / 1000).toFixed(freq >= 10000 ? 0 : 1)}k` : `${freq}`,
+            color: `hsl(${210 + (i / 30) * 60}, 70%, 55%)`,
+          }))} />
       </Section>
       <Section>
         <div className="flex justify-center">

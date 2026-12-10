@@ -3,7 +3,8 @@
  * Styled for EQ editors: thin track, colored thumb, dB label on hover.
  */
 
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { eqYToValue } from './eqDraw';
 
 interface EQSliderProps {
   value: number;       // Current dB value
@@ -23,19 +24,14 @@ export const EQSlider: React.FC<EQSliderProps> = ({
   const [dragging, setDragging] = useState(false);
   const [hovering, setHovering] = useState(false);
   const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
+  useLayoutEffect(() => { onChangeRef.current = onChange; });
 
   const valueToY = useCallback((v: number): number => {
     const ratio = (v - min) / (max - min);
     return height - ratio * height;
   }, [min, max, height]);
 
-  const yToValue = useCallback((y: number): number => {
-    const ratio = 1 - Math.max(0, Math.min(1, y / height));
-    const raw = min + ratio * (max - min);
-    // Snap to 0 when close
-    return Math.abs(raw) < 0.5 ? 0 : Math.round(raw * 10) / 10;
-  }, [min, max, height]);
+  const yToValue = useCallback((y: number): number => eqYToValue(y, height, min, max), [min, max, height]);
 
   const handleMove = useCallback((clientY: number) => {
     if (!trackRef.current) return;
@@ -95,7 +91,8 @@ export const EQSlider: React.FC<EQSliderProps> = ({
       {/* Track */}
       <div
         ref={trackRef}
-        className="relative cursor-pointer rounded-sm"
+        data-eq-track
+        className="relative cursor-pointer rounded-sm touch-none"
         style={{ width: 6, height, background: 'rgba(255,255,255,0.08)' }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
