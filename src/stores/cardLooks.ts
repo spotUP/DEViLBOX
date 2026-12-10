@@ -250,7 +250,7 @@ const EDITOR_STRUCTURE: Record<string, CardStructure> = {
   'goattracker-2': { font: 'pet' },
   'sid-factory-ii': { font: 'pet' },
   'vortex-tracker-ii': { font: 'zx' },
-  'scream-tracker-3': { textShadow: true },
+  'scream-tracker-3': { shadow: '#716748' }, // border #6d6345 lightened in hue: 3:1 from the label text #1f1a0c
   'scream-tracker-2': { font: 'vga' },
   'soundtracker-pro-ii': { font: 'topaz' },
   deflemask: { font: 'vga' },

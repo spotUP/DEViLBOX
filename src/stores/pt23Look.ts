@@ -82,6 +82,8 @@ function layoutLook(base: FormatThemeDescriptor | undefined, scopeTrace: string 
             '--ft-value-text': roles.cursorRowText ?? 'currentColor',
             '--ft-scope-trace': scopeTrace ?? roles.note ?? 'currentColor',
             '--ft-waveform-bg': roles.rowBg ?? '#000000', // pt2-clone draws the sample on the pattern black, not the panel
+            // Label shadow: the border grey (#555555) sits 2.24:1 from the dark label text; lightened in hue to 3:1 (owner 2026-12-10).
+            '--ft-text-shadow': base.layers?.cssVars?.['--ft-text-shadow'] ?? '#6a6a6a',
           },
         },
   };

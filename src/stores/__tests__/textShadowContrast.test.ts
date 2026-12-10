@@ -26,15 +26,13 @@ const contrast = (a: string, b: string): number => {
   return (hi + 0.05) / (lo + 0.05);
 };
 const HEX = /^#[0-9a-f]{6}$/i;
-// Open (ledger THEME-TEXT-SHADOW-OPEN): these two take the shadow from the border token, not from a palettes.json shadow key.
-const OPEN = new Set(['protracker-2-3-devilbox-layout', 'scream-tracker-3']);
 
 describe('panel text shadow', () => {
   it(`is at least ${SHADOW_FLOOR}:1 from the label text it sits behind, in every look`, () => {
     const seen = new Set<string>();
     const rows = Object.entries(pt23LookRegistry().formats).flatMap(([key, d]) => {
       const look = d.platform ?? key;
-      if (seen.has(look) || OPEN.has(look)) return [];
+      if (seen.has(look)) return [];
       seen.add(look);
       const theme = resolveTheme(modernTheme, modernTheme, { formatThemesEnabled: true, activeFormatKeys: [key] }, pt23LookRegistry());
       if (!theme.layers?.treatments?.includes('textShadow')) return [];
