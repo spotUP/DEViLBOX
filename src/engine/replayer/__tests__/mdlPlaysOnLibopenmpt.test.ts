@@ -38,6 +38,8 @@ describe.each([
     expect(song?.libopenmptFileData?.byteLength).toBe(b.byteLength);
     expect(song?.uadeEditableFileData).toBeUndefined();
     expect(playingDescriptor(song!)).toBeNull();
+    // The grid edit goes to libopenmpt (OpenMPTEditBridge), never to chip RAM of a UADE that holds another song.
+    expect(liveEditRoute(song!).route).toBe('none');
   });
 });
 
@@ -48,4 +50,5 @@ it('NoiseRunner howiedavies.nru parses with libopenmpt bytes and no UADE bytes',
   const song = await parseNRUFile(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, 'howiedavies.nru');
   expect(song.libopenmptFileData?.byteLength).toBe(b.byteLength);
   expect(song.uadeEditableFileData).toBeUndefined();
+  expect(liveEditRoute(song).route).toBe('none');
 });

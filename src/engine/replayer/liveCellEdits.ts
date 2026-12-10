@@ -87,7 +87,12 @@ export function liveEditRoute(song: TrackerSong): { route: LiveEditRoute; engine
   if (desc?.key === 'HippelSt') return at('hippelst-module');
   if (desc?.key === 'EaglePlayer' && song.eaglePlayerId && hasModuleEncoder(song)) return at('eagleplayer-module');
   // OctaMED MMD3 and EasyTrax play on libopenmpt, which has no live cell write: the edited module is hot-reloaded.
-  if (song.libopenmptFileData && !song.uadeEditableFileData && (song.uadePatternLayout?.formatId?.startsWith('med_') || song.uadePatternLayout?.formatId === 'etx')) return at('med-module');
+  // No UADE bytes beside the libopenmpt ones: libopenmpt plays it (injectUADEPlayback gives UADE nothing).
+  const libopenmptOnly = !!song.libopenmptFileData && !song.uadeEditableFileData;
+  if (libopenmptOnly && (song.uadePatternLayout?.formatId?.startsWith('med_') || song.uadePatternLayout?.formatId === 'etx')) return at('med-module');
+  // PC formats (669, MTM, FAR, PLM, STM, STP, UNIC, NRU) keep a layout for export, but the edit reaches libopenmpt through
+  // OpenMPTEditBridge.syncCellEdit (useTrackerStore.setCell); a chip-RAM write would land in whatever song UADE last held.
+  if (libopenmptOnly && !desc) return at('none');
   if (song.uadePatternLayout) return at('chip-ram');
   // A module UADE plays whose edit only the exporter can place (G24): the exported bytes are diffed into chip RAM.
   if (song.uadeEditableFileData && !song.libopenmptFileData) return at('uade-module');
