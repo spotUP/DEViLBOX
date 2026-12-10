@@ -19,51 +19,30 @@
  *            Chunk 5: Step/position data (byte sequences of pattern indices)
  *            Chunk 6: Pattern/track data (variable-length note+command byte stream)
  *
- * Pattern byte stream encoding (from Richard Joseph Player_v2.asm):
- *   $00..$7F  Note value → period table lookup, triggers note, returns to caller
- *   $80/$81   End of pattern → advance step sequence (cmd 0)
- *   $82/$83   Vibrato → init fade-down vibrato, continue reading (cmd 1)
- *   $84/$85   Set speed → 1 byte operand (note duration), continue reading (cmd 2)
- *   $86/$87   Set loop-len → 1 byte operand (sub-timer), continue reading (cmd 3)
- *   $88/$89   Set instrument → 1 byte operand (1-based), continue reading (cmd 4)
- *   $8A/$8B   Set base pitch → 2 byte operand, continue reading (cmd 5)
- *   $8C/$8D   Pitch slide → 5 byte operand, continue reading (cmd 6)
- *   $8E/$8F   No-op / stream advance (cmd 7)
+ * Pattern byte stream (third-party/nuade/players/richardjoseph/richardjoseph.c, command = byte & $7F):
+ *   $00..$7F  Note: period entry = byte/2 (odd bytes play no period); ends the row
+ *   $80       Next pattern in the step list (row length resets to 1)
+ *   $81 / $88 Release; ends the row
+ *   $82       Speed (1 byte)      $83  Row length (1 byte)   $84  Instrument (1 byte)
+ *   $85       Volume (2 bytes)    $86  Slide (5 bytes)       $87  End of row (no note)
+ *   above $88 stops the voice
  *
- * Commands chain until a note ($00-$7F) or end-of-pattern ($80/$81) terminates.
+ * A row lasts rowLength x speed ticks (0 counts as 256), per voice. Voices step through their
+ * lists independently, so the grid is one shared tick timeline: a grid row is the gcd of all
+ * row tick counts and every voice is placed by its tick (docs/FORMAT_COMMAND_STREAM_GRID.md).
  *
  * Reference: third-party/uade-3.05/amigasrc/players/wanted_team/RichardJosephPlayer/
  *   src/Richard Joseph Player_v2.asm
  */
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
-import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
+import type { Pattern, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { createSamplerInstrument } from './AmigaUtils';
 
 // ── Constants ───────────────────────────────────────────────────────────────
 
 const NUM_CHANNELS = 4;
-const MAX_EVENTS_PER_PATTERN = 512;
-const MAX_STEPS_PER_CHANNEL = 256;
-
-/** RJP period table (35 entries, 3 octaves) from lbW000C82 in the ASM */
-const RJP_PERIODS = [
-  // Octave 1
-  0x1C5, 0x1E0, 0x1FC, 0x21A, 0x23A, 0x25C, 0x280, 0x2A6, 0x2D0, 0x2FA, 0x328, 0x358,
-  // Octave 2
-  0xE2, 0xF0, 0xFE, 0x10D, 0x11D, 0x12E, 0x140, 0x153, 0x168, 0x17D, 0x194, 0x1AC,
-  // Octave 3
-  0x71, 0x78, 0x7F, 0x87, 0x8F, 0x97, 0xA0, 0xAA, 0xB4, 0xBE, 0xCA, 0xD6,
-];
-
-/** Standard ProTracker period table for reverse-lookup */
-const PT_PERIODS = [
-  856, 808, 762, 720, 678, 640, 604, 570, 538, 508, 480, 453,
-  428, 404, 381, 360, 339, 320, 302, 285, 269, 254, 240, 226,
-  214, 202, 190, 180, 170, 160, 151, 143, 135, 127, 120, 113,
-];
-
 // ── Binary helpers ─────────────────────────────────────────────────────────
 
 function u32BE(buf: Uint8Array, off: number): number {
@@ -76,18 +55,9 @@ function u16BE(buf: Uint8Array, off: number): number {
   return ((buf[off] << 8) | buf[off + 1]) >>> 0;
 }
 
-/** The layout plus where a note on the first blank row of a pattern's stream is inserted (richardJosephEdits.ts). */
+/** The layout plus where a note on the first silent row after a voice's list stops is inserted (richardJosephEdits.ts). */
 export interface RJPLayout extends UADEPatternLayout {
   appendSlot: (pattern: number, row: number, channel: number) => { eopAt: number; patOffset: number } | undefined;
-}
-
-/** The RJP note byte the cell's note plays, or -1 (the inverse of rjpNoteToXM, nearest period). */
-export function rjpNoteByte(xmNote: number): number {
-  const ptIdx = xmNote - 13;
-  if (ptIdx < 0 || ptIdx >= PT_PERIODS.length) return -1;
-  let best = -1, bestDist = Infinity;
-  RJP_PERIODS.forEach((p, i) => { const d = Math.abs(p - PT_PERIODS[ptIdx]); if (d < bestDist) { bestDist = d; best = i; } });
-  return best;
 }
 
 // ── Format detection ───────────────────────────────────────────────────────
@@ -142,183 +112,97 @@ export function parseChunks(buf: Uint8Array): RJPChunks | null {
   };
 }
 
-// ── RJP period → XM note conversion ───────────────────────────────────────
+// ── Notes and row decoding (third-party/nuade/players/richardjoseph/richardjoseph.c) ─────────────────────────────
 
-/**
- * Convert an RJP note value (index into RJP_PERIODS) to an XM note number.
- * RJP note 0 = octave 1 C = period 0x1C5 ≈ PT period 453 = C-1
- * XM note 13 = C-1, so RJP note N → XM note N + 13.
- */
-function rjpNoteToXM(rjpNote: number): number {
-  if (rjpNote === 0) return 0;
-  if (rjpNote < 0 || rjpNote >= RJP_PERIODS.length) return 0;
+/** The period table's entries: three octaves, each from its B down to its C; the first octave's C is C-1 (856). */
+const PERIOD_ENTRIES = 36;
+const NOTE_OFF = 97;
+const CMD_RELEASE = 0x81; // the envelope releases; ends the row
+const CMD_END_ROW = 0x87; // ends the row
+const START_SPEED = 6;
+const ROWS_PER_PATTERN = 64;
+const MAX_GRID_ROWS = 256 * ROWS_PER_PATTERN;
+const MAX_ROW_STEPS = 65536; // commands one row may take (the replayer's bound)
 
-  const period = RJP_PERIODS[rjpNote];
-  // Find closest ProTracker period
-  let bestIdx = 0;
-  let bestDist = Infinity;
-  for (let i = 0; i < PT_PERIODS.length; i++) {
-    const d = Math.abs(PT_PERIODS[i] - period);
-    if (d < bestDist) {
-      bestDist = d;
-      bestIdx = i;
-    }
-  }
-  return bestIdx + 1 + 12; // 1-based PT index + 12 for XM offset
+/** XM note of an RJP note byte, or 0: the byte indexes the period table in bytes, odd bytes play no period (note_to_semitone + 1). */
+function rjpNoteToXM(byte: number): number {
+  const entry = byte >> 1;
+  if ((byte & 1) !== 0 || entry >= PERIOD_ENTRIES) return 0;
+  return (1 + Math.floor(entry / 12)) * 12 + (11 - (entry % 12)) + 1;
 }
 
-// ── Pattern event decoding ─────────────────────────────────────────────────
-
-interface RJPEvent {
-  note: number;          // XM note (0 = none)
-  instrument: number;    // 1-based instrument (0 = no change)
-  speed: number;         // speed override (0 = no change)
-  vibrato: boolean;      // vibrato command present
-  pitchSlide: boolean;   // pitch slide active
-  fileOffset: number;    // file offset of this event's note byte (for editing)
-  eventBytes: number;    // total bytes consumed by this event in the stream
+/** The RJP note byte that plays an XM note, or -1 (the inverse of rjpNoteToXM). */
+export function rjpNoteByte(xmNote: number): number {
+  const semitone = xmNote - 1;
+  const octave = Math.floor(semitone / 12) - 1;
+  if (semitone < 0 || octave < 0 || octave > 2) return -1;
+  return (octave * 12 + 11 - (semitone % 12)) * 2;
 }
 
-/**
- * Decode a single pattern's event stream from chunk 6.
- *
- * The stream is variable-length: commands chain until a note byte ($00-$7F)
- * or end-of-pattern ($80/$81) terminates the event.
- *
- * @param buf      Full file buffer
- * @param baseOff  File offset of the start of this pattern's byte stream
- * @param chunkEnd File offset of the end of chunk 6 (safety bound)
- */
-function decodePatternEvents(
-  buf: Uint8Array,
-  baseOff: number,
-  chunkEnd: number,
-): RJPEvent[] & { eopAt?: number } {
-  const events: RJPEvent[] & { eopAt?: number } = [];
-  let pos = baseOff;
-
-  while (pos < chunkEnd && events.length < MAX_EVENTS_PER_PATTERN) {
-    const eventStart = pos;
-    let note = 0;
-    let instrument = 0;
-    let speed = 0;
-    let vibrato = false;
-    let pitchSlide = false;
-    let noteFileOffset = pos;
-    let endOfPattern = false;
-
-    // Read command chain until a note or end-of-pattern
-    while (pos < chunkEnd) {
-      const b = buf[pos];
-
-      if (b < 0x80) {
-        // Note value — triggers note, ends event
-        noteFileOffset = pos;
-        note = rjpNoteToXM(b);
-        pos++;
-        break;
-      }
-
-      // Command byte: dispatch via (b & 0x7E) >> 1
-      const cmd = (b & 0x7E) >> 1;
-      pos++;
-
-      switch (cmd) {
-        case 0: // End of pattern → advance step sequence
-          endOfPattern = true;
-          break;
-
-        case 1: // Vibrato (no operand)
-          vibrato = true;
-          break;
-
-        case 2: // Set speed (1 byte operand)
-          if (pos < chunkEnd) {
-            speed = buf[pos];
-            pos++;
-          }
-          break;
-
-        case 3: // Set loop-len (1 byte operand)
-          if (pos < chunkEnd) pos++;
-          break;
-
-        case 4: // Set instrument (1 byte operand)
-          if (pos < chunkEnd) {
-            const instrByte = buf[pos];
-            if (instrByte > 0) {
-              instrument = instrByte;
-            }
-            pos++;
-          }
-          break;
-
-        case 5: // Set base pitch (2 byte operand)
-          if (pos + 1 < chunkEnd) pos += 2;
-          break;
-
-        case 6: // Pitch slide (5 byte operand)
-          pitchSlide = true;
-          if (pos + 4 < chunkEnd) pos += 5;
-          break;
-
-        case 7: // No-op
-          break;
-
-        default:
-          break;
-      }
-
-      if (endOfPattern) break;
-    }
-
-    if (endOfPattern) { events.eopAt = pos - 1; break; }
-
-    // Only create an event if we got a note
-    if (note > 0 || instrument > 0 || speed > 0) {
-      events.push({
-        note,
-        instrument,
-        speed,
-        vibrato,
-        pitchSlide,
-        fileOffset: noteFileOffset,
-        eventBytes: pos - eventStart,
-      });
-    }
-  }
-
-  return events;
-}
-
-// ── Step sequence parsing ──────────────────────────────────────────────────
-
-interface ChannelStep {
-  patternIndex: number;
-  stepDataFileOffset: number; // file offset of this step byte in chunk 5
+/** One sequencer row of a voice: where it starts and how long it holds, in ticks, and the byte that ends it (-1 none). */
+interface RJPRow { tick: number; ticks: number; cell: TrackerCell; offset: number }
+interface RJPVoice {
+  rows: RJPRow[];
+  /** Ticks to the first time the voice's pattern list wraps or stops. */
+  passTicks: number;
+  /** The voice's list stops: the tick it falls silent, and the end-of-pattern byte a new last note goes before. */
+  end?: { tick: number; eopAt: number; patOffset: number };
 }
 
 /**
- * Parse a channel's step sequence from chunk 5.
- * Returns the list of pattern indices this channel plays through.
+ * Walk one voice as the replayer runs it (read_row / run_command / next_pattern): a row is the commands up to a note,
+ * a release or an end-of-row, and holds row_length counts of `speed` ticks (both per voice; row_length goes back to 1
+ * at each pattern, 0 counts as 256). Stops at `limit` ticks, when the list stops, or with `toWrap` at its first wrap.
  */
-function parseStepSequence(
-  buf: Uint8Array,
-  stepDataOff: number,
-  stepDataEnd: number,
-): ChannelStep[] {
-  const steps: ChannelStep[] = [];
-  let pos = stepDataOff;
-
-  while (pos < stepDataEnd && steps.length < MAX_STEPS_PER_CHANNEL) {
-    const b = buf[pos];
-    if (b === 0) break; // end-of-sequence terminal
-
-    steps.push({ patternIndex: b, stepDataFileOffset: pos });
-    pos++;
+function walkVoice(buf: Uint8Array, c: RJPChunks, sequence: number, limit: number, toWrap: boolean): RJPVoice {
+  const at8 = (o: number): number => buf[o] ?? 0;
+  const sequenceStart = (s: number): number => c.stepData.offset + u32BE(buf, c.stepPtrs.offset + s * 4);
+  const patternPtr = (p: number): number => u32BE(buf, c.patternPtrs.offset + p * 4);
+  const rows: RJPRow[] = [];
+  let list = sequenceStart(sequence);
+  let patOffset = patternPtr(at8(list++));
+  let pos = c.patternData.offset + patOffset;
+  let speed = START_SPEED, rowLength = 1, tick = 0;
+  let end: RJPVoice['end'];
+  while (tick < limit && rows.length < MAX_GRID_ROWS) {
+    const cell: TrackerCell = { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
+    let offset = -1, stop = false, slide = false;
+    for (let step = 0; step < MAX_ROW_STEPS; step++) {
+      if (pos >= buf.length) { stop = true; break; }
+      const at = pos, b = buf[pos++];
+      if (b < 0x80) { cell.note = rjpNoteToXM(b); offset = at; break; }
+      const cmd = b & 0x7f;
+      if (cmd === 1 || cmd === 8) { cell.note = NOTE_OFF; offset = at; break; } // 8: the jump table is one short, it lands on release
+      if (cmd === 7) { offset = at; break; }
+      if (cmd === 2) { speed = at8(pos++); cell.effTyp = 0x0f; cell.eff = speed; }
+      else if (cmd === 3) rowLength = at8(pos++);
+      else if (cmd === 4) { const n = at8(pos++); if (n !== 0) cell.instrument = n; }
+      else if (cmd === 5) pos += 2;
+      else if (cmd === 6) { pos += 5; slide = true; }
+      else if (cmd === 0) {
+        // The pattern ends: the list's next entry; a 0 entry is its end (then 0 stop, a distance back, or a jump).
+        rowLength = 1;
+        const eopAt = at, fromPat = patOffset;
+        let found = false;
+        for (let k = 0; k < MAX_ROW_STEPS && !found && !stop; k++) {
+          const p = at8(list++);
+          if (p !== 0) { patOffset = patternPtr(p); pos = c.patternData.offset + patOffset; found = true; break; }
+          if (toWrap) return { rows, passTicks: tick };
+          const next = at8(list);
+          if (next === 0) { stop = true; end = { tick, eopAt, patOffset: fromPat }; }
+          else if (next < 0x80) list -= next;
+          else list = sequenceStart(at8(list + 1));
+        }
+        if (!found) { stop = true; break; }
+      } else { stop = true; break; } // a command above 8 stops the voice
+    }
+    if (stop || offset < 0) break;
+    if (slide && cell.effTyp === 0) { cell.effTyp = 0x03; cell.eff = 0x20; }
+    const ticks = (rowLength || 256) * (speed || 256);
+    rows.push({ tick, ticks, cell, offset });
+    tick += ticks;
   }
-
-  return steps;
+  return { rows, passTicks: tick, end };
 }
 
 // ── Main parser ────────────────────────────────────────────────────────────
@@ -456,12 +340,13 @@ export async function parseRJPFile(
   const songPositions: number[] = [];
 
   // File offset map for editing: patternIndex → row → channel → { fileOffset, byteLen }
+  let gridTicks = START_SPEED;
   const cellOffsetMap = new Map<string, { fileOffset: number; byteLen: number }>();
-  // The first blank row after a pattern's last event: where a new note goes (the end-of-pattern byte it is inserted before).
+  // The first silent row after a voice's list stops: where a new note goes (the end-of-pattern byte it is inserted before).
   const appendMap = new Map<string, { eopAt: number; patOffset: number }>();
 
   if (numSubsongs > 0 && chunks.stepPtrs.size >= 4 && chunks.patternPtrs.size >= 4) {
-    // Find first non-empty subsong (step-index 0 = channel inactive)
+    // Find first non-empty subsong (sequence 0 = voice inactive)
     let selectedSubsong = 0;
     for (let s = 0; s < numSubsongs; s++) {
       const off = chunks.subsongs.offset + s * 4;
@@ -470,135 +355,48 @@ export async function parseRJPFile(
         break;
       }
     }
-
-    const subsongOff = chunks.subsongs.offset + selectedSubsong * 4;
-    const stepIndices: number[] = [];
-    for (let ch = 0; ch < NUM_CHANNELS; ch++) {
-      stepIndices.push(buf[subsongOff + ch]);
-    }
-
-    // For each channel, resolve step-index → step pointer → step sequence
-    const channelSteps: ChannelStep[][] = [];
-    const stepDataEnd = chunks.stepData.offset + chunks.stepData.size;
     const numStepPtrs = chunks.stepPtrs.size >>> 2;
+    const sequences = Array.from({ length: NUM_CHANNELS }, (_, ch) => buf[chunks.subsongs.offset + selectedSubsong * 4 + ch]);
+    const live = (s: number): boolean => s !== 0 && s < numStepPtrs;
 
-    for (let ch = 0; ch < NUM_CHANNELS; ch++) {
-      const stepIdx = stepIndices[ch];
-      if (stepIdx === 0 || stepIdx > numStepPtrs) {
-        channelSteps.push([]);
-        continue;
+    // One shared tick timeline (docs/FORMAT_COMMAND_STREAM_GRID.md section 4): every voice walks its own list, the
+    // grid is as long as the longest single pass, shorter voices go round their lists to fill it. A grid row is the
+    // largest tick count every row length divides, so each row starts on a grid row and grid time is audio time.
+    const total = Math.max(1, ...sequences.map((s) => (live(s) ? walkVoice(buf, chunks, s, Infinity, true).passTicks : 0)));
+    // One tick past the end: the longest voice reads its stop there (a row starting at `total` falls outside the grid)
+    const voices = sequences.map((s) => (live(s) ? walkVoice(buf, chunks, s, total + 1, false) : { rows: [], passTicks: 0 } as RJPVoice));
+    const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+    gridTicks = voices.reduce((g, v) => v.rows.reduce((h, r) => (r.tick < total ? gcd(h, r.ticks) : h), g), 0) || START_SPEED;
+    // A voice that stops gets one silent row after its last, where a new note can go (appendMap)
+    const gridRows = Math.min(MAX_GRID_ROWS, Math.ceil(total / gridTicks) + (voices.some((v) => v.end) ? 1 : 0));
+    const numPatterns = Math.max(1, Math.ceil(gridRows / ROWS_PER_PATTERN));
+    const emptyCell = (): TrackerCell => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
+    const grid: TrackerCell[][][] = Array.from({ length: numPatterns }, () =>
+      Array.from({ length: NUM_CHANNELS }, () => Array.from({ length: ROWS_PER_PATTERN }, emptyCell)));
+    const slot = (tick: number): { p: number; row: number } | null => {
+      const g = tick / gridTicks;
+      return g < numPatterns * ROWS_PER_PATTERN ? { p: Math.floor(g / ROWS_PER_PATTERN), row: g % ROWS_PER_PATTERN } : null;
+    };
+
+    voices.forEach((voice, ch) => {
+      for (const r of voice.rows) {
+        const at = slot(r.tick);
+        if (!at || r.tick >= total) break;
+        grid[at.p][ch][at.row] = r.cell;
+        // The byte that ends the row (note, release or end-of-row) is the cell's one-byte slot for editing
+        cellOffsetMap.set(`${at.p}:${at.row}:${ch}`, { fileOffset: r.offset, byteLen: 1 });
       }
+      // A voice whose list stops falls silent: a note on its first silent row goes before its last end-of-pattern byte
+      const at = voice.end ? slot(voice.end.tick) : null;
+      if (at && voice.end) appendMap.set(`${at.p}:${at.row}:${ch}`, { eopAt: voice.end.eopAt, patOffset: voice.end.patOffset });
+    });
 
-      // Look up step pointer (longword offset into chunk 5)
-      const ptrOff = chunks.stepPtrs.offset + stepIdx * 4;
-      if (ptrOff + 4 > buf.length) {
-        channelSteps.push([]);
-        continue;
-      }
-      const stepOffset = u32BE(buf, ptrOff);
-      const absStepOff = chunks.stepData.offset + stepOffset;
-
-      if (absStepOff >= stepDataEnd) {
-        channelSteps.push([]);
-        continue;
-      }
-
-      channelSteps.push(parseStepSequence(buf, absStepOff, stepDataEnd));
-    }
-
-    // Number of song positions = max step count across all channels
-    const numSteps = Math.max(1, ...channelSteps.map(s => s.length));
-    const numPatPtrs = chunks.patternPtrs.size >>> 2;
-    const patDataEnd = chunks.patternData.offset + chunks.patternData.size;
-
-    // Track which pattern pointer indices we've already decoded
-    const decodedPatterns = new Map<number, RJPEvent[] & { eopAt?: number }>();
-
-    for (let step = 0; step < numSteps; step++) {
-      const channelRows: TrackerCell[][] = [[], [], [], []];
-      let maxRows = 0;
-
-      for (let ch = 0; ch < NUM_CHANNELS; ch++) {
-        const chStep = channelSteps[ch][step];
-        if (!chStep) continue;
-
-        const patIdx = chStep.patternIndex;
-        if (patIdx >= numPatPtrs) continue;
-
-        // Look up pattern pointer (longword offset into chunk 6)
-        let events = decodedPatterns.get(patIdx);
-        if (!events) {
-          const patPtrOff = chunks.patternPtrs.offset + patIdx * 4;
-          if (patPtrOff + 4 > buf.length) continue;
-          const patOffset = u32BE(buf, patPtrOff);
-          const absPatOff = chunks.patternData.offset + patOffset;
-
-          if (absPatOff >= patDataEnd) continue;
-          events = decodePatternEvents(buf, absPatOff, patDataEnd);
-          decodedPatterns.set(patIdx, events);
-        }
-
-        // Convert events to TrackerCell rows (1 row per event)
-        const rows: TrackerCell[] = [];
-        if (events.eopAt !== undefined) appendMap.set(`${step}:${events.length}:${ch}`, { eopAt: events.eopAt, patOffset: u32BE(buf, chunks.patternPtrs.offset + patIdx * 4) });
-        for (const evt of events) {
-          // Map speed to effect F (set speed) in the effect column
-          let effTyp = 0;
-          let eff = 0;
-          if (evt.speed > 0) {
-            effTyp = 0x0F; // Fxx = set speed
-            eff = evt.speed & 0xFF;
-          } else if (evt.vibrato) {
-            effTyp = 0x04; // 4xy = vibrato
-            eff = 0x40; // moderate depth
-          } else if (evt.pitchSlide) {
-            effTyp = 0x03; // 3xx = portamento
-            eff = 0x20;
-          }
-
-          rows.push({
-            note: evt.note,
-            instrument: evt.instrument,
-            volume: 0,
-            effTyp,
-            eff,
-            effTyp2: 0,
-            eff2: 0,
-          });
-
-          // Store offset map entry for editing
-          const key = `${step}:${rows.length - 1}:${ch}`;
-          cellOffsetMap.set(key, {
-            fileOffset: evt.fileOffset,
-            byteLen: 1, // note byte is always 1 byte
-          });
-        }
-
-        channelRows[ch] = rows;
-        if (rows.length > maxRows) maxRows = rows.length;
-      }
-
-      // Normalize pattern length
-      if (maxRows === 0) maxRows = 1;
-      let patLen = 16;
-      if (maxRows <= 16) patLen = 16;
-      else if (maxRows <= 32) patLen = 32;
-      else if (maxRows <= 64) patLen = 64;
-      else if (maxRows <= 128) patLen = 128;
-      else patLen = Math.min(256, ((maxRows + 15) >>> 4) << 4);
-
-      const emptyCell: TrackerCell = {
-        note: 0, instrument: 0, volume: 0,
-        effTyp: 0, eff: 0, effTyp2: 0, eff2: 0,
-      };
-
-      const channels: ChannelData[] = Array.from({ length: NUM_CHANNELS }, (_, ch) => {
-        const rows = channelRows[ch];
-        const paddedRows: TrackerCell[] = [];
-        for (let r = 0; r < patLen; r++) {
-          paddedRows.push(r < rows.length ? rows[r] : { ...emptyCell });
-        }
-        return {
+    grid.forEach((cells, p) => {
+      patterns.push({
+        id: `pattern-${p}`,
+        name: `Pattern ${p}`,
+        length: ROWS_PER_PATTERN,
+        channels: cells.map((rows, ch) => ({
           id: `channel-${ch}`,
           name: `Channel ${ch + 1}`,
           muted: false,
@@ -608,26 +406,19 @@ export async function parseRJPFile(
           pan: ch === 0 || ch === 3 ? -50 : 50,
           instrumentId: null,
           color: null,
-          rows: paddedRows,
-        };
-      });
-
-      patterns.push({
-        id: `pattern-${step}`,
-        name: `Pattern ${step}`,
-        length: patLen,
-        channels,
+          rows,
+        })),
         importMetadata: {
           sourceFormat: 'MOD' as const,
           sourceFile: filename,
           importedAt: new Date().toISOString(),
           originalChannelCount: NUM_CHANNELS,
-          originalPatternCount: numSteps,
+          originalPatternCount: numPatterns,
           originalInstrumentCount: numSamples,
         },
       });
-      songPositions.push(step);
-    }
+      songPositions.push(p);
+    });
   }
 
   // ── Fallback if no patterns decoded ──────────────────────────────────────
@@ -675,41 +466,21 @@ export async function parseRJPFile(
     formatId: 'richardJoseph',
     appendSlot: (pattern, row, channel) => appendMap.get(`${pattern}:${row}:${channel}`),
     patternDataFileOffset: chunks.patternData.offset,
-    bytesPerCell: 1, // note byte only (commands are preceding prefix bytes)
+    bytesPerCell: 1, // the byte that ends the row (commands before it are a prefix)
     rowsPerPattern: patterns[0]?.length ?? 64,
     numChannels: NUM_CHANNELS,
     numPatterns: patterns.length,
     moduleSize: buf.length,
     encodeCell: (cell: TrackerCell): Uint8Array => {
-      // Encode a cell as RJP byte stream.
-      // For note-only edits, we write just the note byte.
-      // The RJP note value is the index into the period table.
-      if (cell.note === 0) {
-        // No note — write a no-op byte
-        return new Uint8Array([0x8E]);
-      }
-      // XM note → RJP note: reverse the conversion
-      // XM note N = PT index (N-12) → RJP period table index
-      const ptIdx = cell.note - 12 - 1; // 0-based PT index
-      if (ptIdx < 0 || ptIdx >= PT_PERIODS.length) {
-        return new Uint8Array([0x8E]); // out of range → no-op
-      }
-      // Find closest RJP period
-      const ptPeriod = PT_PERIODS[ptIdx];
-      let bestRjp = 0;
-      let bestDist = Infinity;
-      for (let i = 0; i < RJP_PERIODS.length; i++) {
-        const d = Math.abs(RJP_PERIODS[i] - ptPeriod);
-        if (d < bestDist) {
-          bestDist = d;
-          bestRjp = i;
-        }
-      }
-      return new Uint8Array([bestRjp]);
+      // One byte ends every row, so an edit keeps the row's length: a note, a release (note-off) or an end-of-row
+      // (no note, and a note outside the period table, as before).
+      if (cell.note === NOTE_OFF) return new Uint8Array([CMD_RELEASE]);
+      const byte = cell.note > 0 ? rjpNoteByte(cell.note) : -1;
+      return new Uint8Array([byte < 0 ? CMD_END_ROW : byte]);
     },
     decodeCell: (raw: Uint8Array): TrackerCell => {
-      const rjpNote = raw[0];
-      const note = rjpNoteToXM(rjpNote);
+      const b = raw[0];
+      const note = b < 0x80 ? rjpNoteToXM(b) : (b & 0x7f) === 1 || (b & 0x7f) === 8 ? NOTE_OFF : 0;
       return { note, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
     },
     getCellFileOffset: (pattern: number, row: number, channel: number): number => {
@@ -728,7 +499,8 @@ export async function parseRJPFile(
     songLength: songPositions.length,
     restartPosition: 0,
     numChannels: NUM_CHANNELS,
-    initialSpeed: 6,
+    // The follow maps the player's tick count to grid rows of this many ticks (tickGridFollow songTickGrid)
+    initialSpeed: gridTicks,
     initialBPM: 125,
     linearPeriods: false,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,

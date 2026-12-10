@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
-import { isRJPFormat, parseRJPFile } from '../formats/RichardJosephParser';
+import { isRJPFormat, parseRJPFile, rjpNoteByte } from '../formats/RichardJosephParser';
 import { analyzeFormat, formatReportToString } from './formatAnalysis';
 
 // Richard Joseph Player is a two-file format: song data (.sng) + sample data (.ins).
@@ -71,5 +71,35 @@ describe('parseRJPFile — cannon fodder (intro).sng', () => {
   it('has 4 channels', async () => {
     const song = await parseRJPFile(loadBuf(FILE_SNG), 'cannon fodder (intro).sng');
     expect(song.numChannels).toBe(4);
+  });
+});
+
+// The replayer (third-party/nuade/players/richardjoseph/richardjoseph.c) holds each row rowLength x speed ticks per voice
+// and command 1 releases the note. One grid row per event left the bottom half of every pattern empty (aquatic games:
+// 76 filled cells in the bottom halves against 396 in the top halves) and showed each release as vibrato.
+describe('Richard Joseph grid is the replayer tick timeline', () => {
+  const RJ = resolve(REF, 'richard-joseph/Richard Joseph');
+  const halves = (song: Awaited<ReturnType<typeof parseRJPFile>>) => {
+    let top = 0, bottom = 0, releases = 0, vibrato = 0;
+    for (const p of song.patterns) for (const ch of p.channels) ch.rows.forEach((c, r) => {
+      if (c.note === 97) releases++;
+      if (c.effTyp === 0x04) vibrato++;
+      if (c.note || c.instrument || c.effTyp) { if (r < p.length / 2) top++; else bottom++; }
+    });
+    return { top, bottom, releases, vibrato };
+  };
+  for (const name of ['aquatic games.sng', 'blob.sng']) {
+    it(`${name}: the bottom half of the patterns is as full as the top half`, async () => {
+      const h = halves(await parseRJPFile(loadBuf(resolve(RJ, name)), name));
+      expect(h.bottom).toBeGreaterThan(h.top * 0.8);
+      expect(h.vibrato).toBe(0);
+    });
+  }
+  it('aquatic games.sng: command 1 shows as a release (note off)', async () => {
+    expect(halves(await parseRJPFile(loadBuf(resolve(RJ, 'aquatic games.sng')), 'aquatic games.sng')).releases).toBeGreaterThan(0);
+  });
+  it('a note byte indexes the period table by half its value: byte 22 is entry 11, period 856, C-1', () => {
+    expect(rjpNoteByte(13)).toBe(22);
+    expect(rjpNoteByte(24)).toBe(0); // entry 0, period 453, B-1
   });
 });

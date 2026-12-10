@@ -1,7 +1,7 @@
 /**
  * RichardJosephExporter.ts - save a Richard Joseph (rjp.* / *.sng) song: the module it was loaded from, with each edited grid cell's note byte
  * written where the parser's layout puts it (RichardJosephParser.ts getCellFileOffset / encodeCell). Same length, and
- * byte-exact where nothing was edited. A note on the first blank row after a pattern's last event grows the pattern stream (richardJosephEdits.ts); other notes without a place come back as warnings.
+ * byte-exact where nothing was edited. A note on the first silent row after a voice's pattern list stops grows the pattern stream (richardJosephEdits.ts); other notes without a place come back as warnings.
  */
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { patchModuleByLayout } from './layoutPatch';

@@ -1,14 +1,33 @@
 /**
- * Richard Joseph: a note on the first blank row after a pattern's last event grows the pattern stream by one byte
- * (richardJosephEdits.ts). Real song: cannon fodder (intro).sng. Reloaded, the note stands on that row and the song
- * has the same number of steps; a row further down the pattern is refused with nothing written.
+ * Richard Joseph: a note on the first silent row after a voice's pattern list stops grows the pattern stream by one byte
+ * before the last end-of-pattern byte (richardJosephEdits.ts). The grid is the replayer's tick timeline, so a byte
+ * inserted anywhere else would move every later row of the voice; the corpus songs all loop, so the test song is
+ * cannon fodder (intro).sng with each voice's list made to stop at its first end marker (the entry after it set to 0).
+ * Reloaded, the note stands on that row; a row further down is refused with nothing written.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { parseChunks } from '@lib/import/formats/RichardJosephParser';
 
 const NAME = 'cannon fodder (intro).sng';
-const raw = new Uint8Array(readFileSync(join(process.cwd(), 'public/data/songs/richard-joseph', NAME)));
+const raw = stopEveryVoice(new Uint8Array(readFileSync(join(process.cwd(), 'public/data/songs/richard-joseph', NAME))));
+
+/** The song with each voice's pattern list ending in a stop: the entry after its first 0 entry becomes 0. */
+function stopEveryVoice(file: Uint8Array): Uint8Array {
+  const out = file.slice();
+  const c = parseChunks(out)!;
+  const be32 = (o: number) => ((out[o] << 24) | (out[o + 1] << 16) | (out[o + 2] << 8) | out[o + 3]) >>> 0;
+  const subsong = Array.from({ length: c.subsongs.size >>> 2 }, (_, s) => c.subsongs.offset + s * 4).find((o) => be32(o) !== 0)!;
+  for (let ch = 0; ch < 4; ch++) {
+    const seq = out[subsong + ch];
+    if (seq === 0) continue;
+    let list = c.stepData.offset + be32(c.stepPtrs.offset + seq * 4);
+    while (out[list] !== 0) list++;
+    out[list + 1] = 0;
+  }
+  return out;
+}
 
 async function load(bytes: Uint8Array) {
   const { parseModuleToSong } = await import('@lib/import/parseModuleToSong');
@@ -31,9 +50,9 @@ describe('Richard Joseph note on a blank row', () => {
     let hit: { p: number; c: number; r: number } | null = null;
     for (let p = 0; p < base.patterns.length && !hit; p++) for (let c = 0; c < 4 && !hit; c++) {
       const rows = base.patterns[p].channels[c].rows;
-      for (let r = 1; r < rows.length; r++) if (layout.appendSlot(p, r, c)) { hit = { p, c, r }; break; }
+      for (let r = 0; r < rows.length; r++) if (layout.appendSlot(p, r, c)) { hit = { p, c, r }; break; }
     }
-    expect(hit, 'some pattern has a blank row after its last event').not.toBeNull();
+    expect(hit, 'some voice has a silent row after its list stops').not.toBeNull();
     const { p, c, r } = hit!;
     const song = await load(raw);
     song.patterns[p].channels[c].rows[r].note = 30;
@@ -41,7 +60,6 @@ describe('Richard Joseph note on a blank row', () => {
     expect(res.warnings).toEqual([]);
     expect(res.data.length).toBe(raw.length + 1);
     const back = await load(res.data);
-    expect(back.patterns.length).toBe(base.patterns.length);
     expect(back.patterns[p].channels[c].rows[r].note).toBe(30);
   }, 120000);
 
@@ -51,7 +69,7 @@ describe('Richard Joseph note on a blank row', () => {
     let hit: { p: number; c: number; r: number } | null = null;
     for (let p = 0; p < base.patterns.length && !hit; p++) for (let c = 0; c < 4 && !hit; c++) {
       const rows = base.patterns[p].channels[c].rows;
-      for (let r = 1; r < rows.length - 1; r++) if (layout.appendSlot(p, r, c)) { hit = { p, c, r: r + 1 }; break; }
+      for (let r = 0; r < rows.length - 1; r++) if (layout.appendSlot(p, r, c)) { hit = { p, c, r: r + 1 }; break; }
     }
     expect(hit).not.toBeNull();
     const song = await load(raw);

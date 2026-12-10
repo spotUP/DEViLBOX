@@ -1,6 +1,7 @@
 /**
- * Richard Joseph: a note on the first blank row after a pattern's last event. The grid has one row per event, so the
- * blank rows are padding: the note byte is inserted in the pattern stream before its end-of-pattern byte. The pattern
+ * Richard Joseph: a note on the first silent row after a voice's pattern list stops. The grid is the replayer's tick
+ * timeline (RichardJosephParser.ts), so a byte inserted mid-stream would move every later row of the voice; only after
+ * the voice's last row is nothing behind it: the note byte is inserted before the last end-of-pattern byte. The pattern
  * chunk is the last chunk of the file, so its size long grows by one and every pattern pointer that lies behind the
  * insertion moves by one. A row further down than the first blank one, a note outside the period table and a note
  * that does not read back on its row are refused with a warning and nothing is written. The pattern is shared by
@@ -19,7 +20,7 @@ export async function addRichardJosephNote(file: Uint8Array, name: string, a: RJ
   const refuse = (why: string): Uint8Array => { warnings.push(`Richard Joseph voice ${a.channel + 1}, pattern ${a.pattern}, row ${a.row}: ${why}; the note was not written.`); return file; };
   const song = await parseRJPFile(file.slice().buffer as ArrayBuffer, name);
   const slot = (song.uadePatternLayout as RJPLayout).appendSlot(a.pattern, a.row, a.channel);
-  if (!slot) return refuse('only the first blank row after the last note of a pattern can take a note');
+  if (!slot) return refuse('only the first silent row after the pattern list of the voice stops can take a note');
   const byte = rjpNoteByte(a.note);
   if (byte < 0) return refuse(`note ${a.note} is not in the module's period table`);
   const chunks = parseChunks(file);
