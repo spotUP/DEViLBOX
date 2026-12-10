@@ -194,11 +194,19 @@ export function buildSidMon2File(song: TrackerSong): { data: ArrayBuffer; warnin
   v.setUint8(2, songLength - 1);
   v.setUint8(3, Math.max(1, Math.min(255, song.initialSpeed || 6)));
   v.setUint16(4, samples.length << 6);
+  // Every block length the player reads (nuade sidmon2.c sd2_parse: id length @6, song-length field @10, then ten
+  // block lengths from @14 that place each block); real modules fill all of them.
+  v.setUint32(6, MAGIC.length);
+  v.setUint32(10, HEADER_SIZE - 58 - MAGIC.length);
   v.setUint32(14, trackLen);
+  v.setUint32(18, trackLen);
+  v.setUint32(22, trackLen);
   v.setUint32(26, instrBytes.length);
   v.setUint32(30, waveTable.length);
   v.setUint32(34, arpTable.length);
   v.setUint32(38, vibTable.length);
+  v.setUint32(42, samples.length * 64);
+  v.setUint32(46, pointers.length * 2);
   v.setUint32(50, patternBytes.length);
   v.setUint32(54, sampleBytes);
   for (let i = 0; i < MAGIC.length; i++) out[58 + i] = MAGIC.charCodeAt(i);
