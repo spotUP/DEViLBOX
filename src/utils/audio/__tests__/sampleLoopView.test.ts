@@ -116,7 +116,7 @@ describe('sample loop is heard and can be dragged', () => {
   it('a looping sample still loops on the next note after stop / release all', async () => {
     const { applyLoopToPlayer, stopPlayerKeepLoop } = await import('@/engine/tone/samplePlayerLoop');
     const player = fakePlayer();
-    applyLoopToPlayer(player as never, CHIP, 222 / 8363);
+    applyLoopToPlayer(player as never, CHIP, { duration: 222 / 8363 } as never);
     stopPlayerKeepLoop(player as never, 0);
     expect(player.stop).toHaveBeenCalledWith(0);
     expect(player.loop).toBe(true);
@@ -127,8 +127,8 @@ describe('sample loop is heard and can be dragged', () => {
   it('a loop change during playback reaches the sounding source', async () => {
     const { applyLoopToPlayer } = await import('@/engine/tone/samplePlayerLoop');
     const player = fakePlayer();
-    applyLoopToPlayer(player as never, CHIP, 222 / 8363);
-    applyLoopToPlayer(player as never, { ...CHIP, loopStart: 40, loopEnd: 120 }, 222 / 8363);
+    applyLoopToPlayer(player as never, CHIP, { duration: 222 / 8363 } as never);
+    applyLoopToPlayer(player as never, { ...CHIP, loopStart: 40, loopEnd: 120 }, { duration: 222 / 8363 } as never);
     expect(player.source.loop).toBe(true);
     expect(player.source.loopStart).toBeCloseTo(40 / 8363, 9);
     expect(player.source.loopEnd).toBeCloseTo(120 / 8363, 9);

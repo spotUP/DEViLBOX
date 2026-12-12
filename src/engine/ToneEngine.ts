@@ -28,7 +28,7 @@ import { periodToNoteIndex, getPeriodExtended, _registerToneEngineRef } from './
 import { AmigaFilter } from './effects/AmigaFilter';
 import { shimAudioListenerParams } from './tone/firefoxAudioListenerShim';
 import { installNativeContextWorklets } from './tone/nativeContextWorklets';
-import { applyLoopToPlayer, sampleLoops, sampleVoiceLoading, startPlayerNote, stopPlayerKeepLoop } from './tone/samplePlayerLoop';
+import { applyLoopToPlayer, playsPingPong, sampleLoops, sampleVoiceLoading, startPlayerNote, stopPlayerKeepLoop } from './tone/samplePlayerLoop';
 import { registerChannelMeterSink } from './tone/channelMeterFeed';
 import { chipChannelFor, LIVE_VOICE_BASE_CHANNEL } from './furnace-dispatch/chipChannel';
 import { soundingToneVoices, trackToneVoices, untrackToneVoices } from './tone/toneVoiceProbe';
@@ -2356,7 +2356,7 @@ export class ToneEngine {
                   const audioBuffer = await this.decodeAudioData(bufferForDecode);
                   playerRef.buffer = new Tone.ToneAudioBuffer(audioBuffer);
                   
-                  if (hasLoop) applyLoopToPlayer(playerRef, config.sample, audioBuffer.duration);
+                  if (hasLoop) applyLoopToPlayer(playerRef, config.sample, audioBuffer);
                   
                   this.decodedAudioBuffers.set(instrumentId, audioBuffer);
                 } catch (err) {
@@ -2408,10 +2408,10 @@ export class ToneEngine {
               loop: hasLoop,
               volume: getNormalizedVolume('Player', config.volume),
               onload: () => {
-                if (hasLoop) applyLoopToPlayer(playerRef, config.sample, playerRef.buffer.get()?.duration ?? 0);
-                
+                // The decoded sample, read before a ping-pong loop swaps the Player's buffer for its unrolled one.
                 const audioBuffer = playerRef.buffer.get();
                 if (audioBuffer) {
+                  if (hasLoop) applyLoopToPlayer(playerRef, config.sample, audioBuffer);
                   this.decodedAudioBuffers.set(instrumentId, audioBuffer);
                 }
               },
@@ -4973,13 +4973,14 @@ export class ToneEngine {
     for (const player of players) {
       const audio = player.buffer.get();
       if (!player.buffer.loaded || !audio) return false; // still decoding: rebuild reads the new loop
-      const decoded = audio.duration;
-      applyLoopToPlayer(player, sample, decoded);
+      // A ping-pong loop (before or after the edit) plays an unrolled buffer built from the decoded sample: rebuild.
+      if (sample?.loopType === 'pingpong' || playsPingPong(player)) return false;
+      applyLoopToPlayer(player, sample, audio);
       // Voices copy their Player's loop when a note starts (see triggerNote); those still sounding follow too.
       for (const voices of this.activeVoices.values()) {
         for (const voice of voices) {
           const v = voice.instrument;
-          if (v instanceof Tone.Player && v !== player && v.buffer.get() === audio) applyLoopToPlayer(v, sample, decoded);
+          if (v instanceof Tone.Player && v !== player && v.buffer.get() === audio) applyLoopToPlayer(v, sample, audio);
         }
       }
     }

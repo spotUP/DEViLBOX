@@ -8,6 +8,7 @@
  */
 import * as Tone from 'tone';
 import type { SampleConfig } from '@typedefs/instrument';
+import { buildPingPongCycle } from '@/utils/audio/sampleLoopView';
 
 /** The sample is a looping one: the Player plays it as a loop. */
 export function sampleLoops(sample: SampleConfig | undefined): boolean {
@@ -23,13 +24,50 @@ export function loopSeconds(sample: SampleConfig | undefined, duration: number):
   return { loopStart, loopEnd };
 }
 
-/** Put the sample's loop on a Player; a Player that is playing follows at once (Tone forwards the loop to its sources). */
-export function applyLoopToPlayer(player: Tone.Player, sample: SampleConfig | undefined, duration: number): void {
+/** Buffers this module unrolled for a ping-pong loop: a Player holding one is rebuilt, not patched, on a loop edit. */
+const pingPongBuffers = new WeakSet<AudioBuffer>();
+
+/** The Player plays an unrolled ping-pong buffer (its loop points are not the config's). */
+export function playsPingPong(player: Tone.Player): boolean {
+  const buf = player.buffer.get();
+  return !!buf && pingPongBuffers.has(buf);
+}
+
+/**
+ * Web Audio loops forward only: a ping-pong loop becomes source[0, loopEnd) followed by one ping-pong
+ * period (buildPingPongCycle, the editor preview's builder), looped forward, so the note reverses the
+ * first time it reaches the loop end. Null when the loop is too short to reverse.
+ */
+function unrollPingPong(source: AudioBuffer, loopStart: number, loopEnd: number): { buffer: AudioBuffer; loopStart: number; loopEnd: number } | null {
+  const rate = source.sampleRate;
+  const start = Math.round(loopStart * rate);
+  const end = Math.min(source.length, Math.round(loopEnd * rate));
+  if (end - start < 2) return null;
+  const length = end + 2 * (end - start) - 2;
+  const buffer = new AudioBuffer({ numberOfChannels: source.numberOfChannels, length, sampleRate: rate });
+  for (let ch = 0; ch < source.numberOfChannels; ch++) {
+    const src = source.getChannelData(ch);
+    const out = new Float32Array(length);
+    out.set(src.subarray(0, end));
+    out.set(buildPingPongCycle(src, start, end), end);
+    buffer.copyToChannel(out, ch);
+  }
+  pingPongBuffers.add(buffer);
+  return { buffer, loopStart: end / rate, loopEnd: length / rate };
+}
+
+/**
+ * Put the sample's loop on a Player whose buffer is the decoded `source`; a Player that is playing follows
+ * at once (Tone forwards the loop to its sources). A ping-pong loop swaps in the unrolled buffer.
+ */
+export function applyLoopToPlayer(player: Tone.Player, sample: SampleConfig | undefined, source: AudioBuffer): void {
   const loops = sampleLoops(sample);
-  if (loops && duration > 0) {
-    const { loopStart, loopEnd } = loopSeconds(sample, duration);
-    player.loopStart = loopStart;
-    player.loopEnd = loopEnd;
+  if (loops && source.duration > 0) {
+    const { loopStart, loopEnd } = loopSeconds(sample, source.duration);
+    const unrolled = sample?.loopType === 'pingpong' ? unrollPingPong(source, loopStart, loopEnd) : null;
+    if (unrolled) player.buffer.set(unrolled.buffer);
+    player.loopStart = unrolled?.loopStart ?? loopStart;
+    player.loopEnd = unrolled?.loopEnd ?? loopEnd;
   }
   player.loop = loops;
 }
