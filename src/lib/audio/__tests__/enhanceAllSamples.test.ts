@@ -58,4 +58,18 @@ describe('Enhance All Samples', () => {
     expect(off[1].parameters?.sampleInfo).toBeUndefined();
     expect(useEnhanceAllSamplesStore.getState().enabled).toBe(false);
   });
+
+  it('re-enabling reuses the cached result and recomputes only a changed sample', async () => {
+    const store = useEnhanceAllSamplesStore.getState();
+    await store.setEnabled(true);
+    await store.setEnabled(false);
+    neural.mockClear();
+    await store.setEnabled(true);
+    expect(neural).not.toHaveBeenCalled();
+    expect(useInstrumentStore.getState().instruments[0].sample?.url).toMatch(/ENH/);
+    await store.setEnabled(false);
+    useInstrumentStore.getState().updateInstrument(2, { parameters: { sampleUrl: 'data:B2' } });
+    await store.setEnabled(true);
+    expect(neural).toHaveBeenCalledTimes(1);
+  });
 });

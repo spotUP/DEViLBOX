@@ -27,6 +27,8 @@ interface Original {
 }
 
 const originals = new Map<number, Original>();
+/** Session cache of neural output per instrument, valid while the original url is unchanged (survives Off). */
+const enhancedCache = new Map<number, { originalUrl: string; buffer: AudioBuffer }>();
 
 function sampleUrlOf(inst: InstrumentConfig): string | null {
   return inst.sample?.url || (inst.parameters?.sampleUrl as string | undefined) || null;
@@ -45,9 +47,13 @@ export interface EnhanceAllResult { done: number; skipped: number; failed: numbe
 
 async function enhanceOne(inst: InstrumentConfig): Promise<void> {
   const url = sampleUrlOf(inst)!;
-  const response = await fetch(url);
-  const decoded = await getToneEngine().decodeAudioData(await response.arrayBuffer());
-  const { buffer } = await runNeuralEnhancement(decoded, { modelType: 'resurrect', strength: 1.0 });
+  let buffer = enhancedCache.get(inst.id)?.originalUrl === url ? enhancedCache.get(inst.id)!.buffer : null;
+  if (!buffer) {
+    const response = await fetch(url);
+    const decoded = await getToneEngine().decodeAudioData(await response.arrayBuffer());
+    buffer = (await runNeuralEnhancement(decoded, { modelType: 'resurrect', strength: 1.0 })).buffer;
+    enhancedCache.set(inst.id, { originalUrl: url, buffer });
+  }
   const ptr = inst.sample?.uadeSamplePtr;
   const chip = ptr && UADEEngine.hasInstance()
     ? { ptr, bytes: await UADEEngine.getInstance().readMemory(ptr, bufferToAmigaPcm8(buffer).length) }
