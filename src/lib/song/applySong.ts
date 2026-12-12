@@ -27,6 +27,7 @@ import { useAudioStore } from '@/stores/useAudioStore';
 import { useEditorStore } from '@/stores/useEditorStore';
 import { useDrumPadStore } from '@/stores/useDrumPadStore';
 import { useDubStore } from '@/stores/useDubStore';
+import { useEnhanceAllSamplesStore } from '@/lib/audio/enhanceAllSamples';
 import { ensureBusIsFed } from '@/lib/dub/seedSendOnEnable';
 import { getToneEngine } from '@/engine/ToneEngine';
 import { routesThroughLibopenmpt, warmLibopenmptPlayback } from '@/engine/libopenmpt/warmLibopenmptPlayback';
@@ -181,6 +182,7 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
   useAutomationStore.getState().reset();
   useTransportStore.getState().reset();
   useInstrumentStore.getState().reset();
+  useEnhanceAllSamplesStore.getState().resetForNewSong();
   engine.disposeAllInstruments();
 
   // A project's automation, and its old dubLane.events[] converted to curves

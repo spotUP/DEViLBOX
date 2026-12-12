@@ -118,4 +118,20 @@ describe('Enhance All Samples', () => {
     await useEnhanceAllSamplesStore.getState().setEnabled(false);
     expect(chipLog.map((e) => [e.op, e.ptr, Array.from(e.bytes)])).toEqual([['write', 0x1000, [7, 7, 7, 7]], ['write', 0x1004, [7, 7, 7, 7]]]);
   });
+
+  it('a new song load switches it Off and a run still in flight writes nothing into the new song', async () => {
+    let release!: () => void;
+    neural.mockImplementationOnce(async (b: AudioBuffer) => { await new Promise<void>((r) => { release = r; }); return { buffer: b, dataUrl: 'unused' }; });
+    const run = useEnhanceAllSamplesStore.getState().setEnabled(true);
+    await vi.waitFor(() => expect(neural).toHaveBeenCalledTimes(1));
+    // applySong: the new song's instruments reuse ids 1 and 2.
+    useEnhanceAllSamplesStore.getState().resetForNewSong();
+    const newSong = songInstruments();
+    useInstrumentStore.setState({ instruments: newSong });
+    release();
+    await run;
+    expect(useEnhanceAllSamplesStore.getState().enabled).toBe(false);
+    expect(neural).toHaveBeenCalledTimes(1);
+    expect(useInstrumentStore.getState().instruments).toEqual(newSong);
+  });
 });

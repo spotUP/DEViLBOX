@@ -29,6 +29,8 @@ interface Original {
 }
 
 const originals = new Map<number, Original>();
+/** Bumped by a song load: a run still in flight then stops before it writes into the new song. */
+let generation = 0;
 /** Session cache of neural output per instrument, valid while the original url is unchanged (survives Off). */
 const enhancedCache = new Map<number, { originalUrl: string; buffer: AudioBuffer }>();
 
@@ -47,7 +49,7 @@ export function sampleEligibility(inst: InstrumentConfig): Eligibility {
 
 export interface EnhanceAllResult { done: number; skipped: number; failed: number; total: number }
 
-async function enhanceOne(inst: InstrumentConfig, chip: Original['chip']): Promise<void> {
+async function enhanceOne(inst: InstrumentConfig, chip: Original['chip'], gen: number): Promise<void> {
   const url = sampleUrlOf(inst)!;
   let buffer = enhancedCache.get(inst.id)?.originalUrl === url ? enhancedCache.get(inst.id)!.buffer : null;
   if (!buffer) {
@@ -66,6 +68,7 @@ async function enhanceOne(inst: InstrumentConfig, chip: Original['chip']): Promi
     buffer = (await runNeuralEnhancement(decoded, { modelType: 'resurrect', strength: 1.0, loop })).buffer;
     enhancedCache.set(inst.id, { originalUrl: url, buffer });
   }
+  if (gen !== generation) return; // a new song loaded while the model ran: inst.id now names its instrument
   const enhancedUrl = await persistSampleBuffer(inst, buffer, LABEL);
   originals.set(inst.id, { sample: inst.sample, parameters: inst.parameters, enhancedUrl, chip });
 }
@@ -75,6 +78,7 @@ export async function enhanceAllSamples(): Promise<EnhanceAllResult> {
   const targets = all.filter((i) => sampleEligibility(i) === 'eligible' && !originals.has(i.id));
   const skipped = all.filter((i) => sampleEligibility(i) === 'uadeOnly').length;
   const result: EnhanceAllResult = { done: 0, skipped, failed: 0, total: targets.length };
+  const gen = generation;
   // Snapshot every chip sample before the first write, so Off restores clean bytes whatever a write did.
   const chips = new Map<number, Original['chip']>();
   for (const inst of targets) {
@@ -82,9 +86,10 @@ export async function enhanceAllSamples(): Promise<EnhanceAllResult> {
     if (ptr && length && UADEEngine.hasInstance()) chips.set(inst.id, { ptr, bytes: await UADEEngine.getInstance().readMemory(ptr, length) });
   }
   for (const [n, inst] of targets.entries()) {
+    if (gen !== generation) break;
     useEnhanceAllSamplesStore.setState({ progress: { n: n + 1, total: targets.length } });
     try {
-      await enhanceOne(inst, chips.get(inst.id));
+      await enhanceOne(inst, chips.get(inst.id), gen);
       result.done++;
     } catch (err) {
       result.failed++;
@@ -120,6 +125,8 @@ interface EnhanceAllSamplesState {
   busy: boolean;
   progress: { n: number; total: number } | null;
   setEnabled: (on: boolean) => Promise<void>;
+  /** A new song loaded: the switch reads Off; the outgoing song's originals are dropped, not restored. */
+  resetForNewSong: () => void;
 }
 
 export const useEnhanceAllSamplesStore = create<EnhanceAllSamplesState>((set, get) => ({
@@ -141,5 +148,10 @@ export const useEnhanceAllSamplesStore = create<EnhanceAllSamplesState>((set, ge
     } finally {
       set({ busy: false, progress: null });
     }
+  },
+  resetForNewSong: () => {
+    generation++;
+    originals.clear();
+    set({ enabled: false, busy: false, progress: null });
   },
 }));
