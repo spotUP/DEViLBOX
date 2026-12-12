@@ -1007,11 +1007,11 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                   <div className="space-y-3 text-sm font-mono text-text-secondary">
                     <div>{ex.zxPt3Available
                       ? 'Writes the ProTracker 3 module, edits included, with the Vortex Tracker II PT3 player. The tape loads and plays on a ZX Spectrum 128 or an emulator.'
-                      : 'Plays the song once in real time and records the AY-3-8910 register writes. The tape loads and plays on a ZX Spectrum 128 or an emulator.'}</div>
+                      : 'Converts the song to ProTracker 3 song data for the Vortex Tracker II PT3 player (the current subsong). The tape loads and plays on a ZX Spectrum 128 or an emulator.'}</div>
                     {ex.zxTapTempoWarning && (
                       <div className="text-xs font-mono text-accent-warning">{ex.zxTapTempoWarning}</div>
                     )}
-                    {ex.zxTapBusy && !ex.zxPt3Available && <div className="text-xs font-mono text-accent-primary">Recording the song. Wait for it to finish.</div>}
+                    {ex.zxTapBusy && <div className="text-xs font-mono text-accent-primary">Building the tape.</div>}
                   </div>
                 </div>
               )}

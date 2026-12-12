@@ -5,7 +5,7 @@
  * tone table, samples, ornaments and effects.
  */
 import { isPt3 } from '@/engine/pt3/pt3EditWasm';
-import { buildZxPt3Tap, type Pt3Player } from './pt3Song';
+import { buildZxPt3Tap, furnaceToPt3, type Pt3Player } from './pt3Song';
 
 /** The player loads the module into one 16 KB bank at 49152. */
 const BANK_BYTES = 0x4000;
@@ -41,4 +41,18 @@ export async function exportZxPt3Tap(title: string): Promise<{ tap: Uint8Array; 
   const { exportPt3 } = await import('../Pt3Exporter');
   const { data, warnings } = await exportPt3(liveTrackerSong());
   return { tap: packPt3Tap(data, await fetchPt3Player(), title), moduleBytes: data.length, warnings };
+}
+
+/**
+ * A song with AY-3-8910 instruments (Furnace, VGM, PMD, Quartet or built here) as a ZX Spectrum 128 tape: the grid
+ * converted to PT3 song data (furnaceToPt3) on the same PT3 player, the route the Vectrex cartridge takes. Replaces the
+ * register recording (zxTapCapture.ts): a native export is song data for a real driver. One subsong per tape.
+ */
+export async function exportZxFurnaceAyTap(title: string, author = ''): Promise<{ tap: Uint8Array; moduleBytes: number; frames: number; warnings: string[] }> {
+  const { exportFurnaceAyScrambleFile } = await import('../moduleExportService');
+  const { parseFurnaceSong } = await import('@lib/import/formats/FurnaceSongParser');
+  const fur = exportFurnaceAyScrambleFile('zx128');
+  const song = furnaceToPt3(await parseFurnaceSong(fur.bytes.slice().buffer), 0, title, author);
+  const tap = packPt3Tap(song.module, await fetchPt3Player(), title);
+  return { tap, moduleBytes: song.module.length, frames: song.frames, warnings: [...fur.warnings, ...song.lossy] };
 }
