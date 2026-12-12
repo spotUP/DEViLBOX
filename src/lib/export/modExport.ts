@@ -181,7 +181,9 @@ export async function exportSongToMOD(
   const patternBytes = numPatterns * ROWS * NUM_CHANNELS * 4;
   const pcmBytes = slots.reduce((s, sl) => s + sl.pcm.length, 0);
   const output = new Uint8Array(HEADER + patternBytes + pcmBytes);
-  if (extraHeader && file) output.set(file.subarray(1084, 1088), 1084);
+  const tagExtra = modData?.rawTagExtra;
+  if (extraHeader && tagExtra?.length === 4) for (let i = 0; i < 4; i++) output[1084 + i] = tagExtra.charCodeAt(i) & 0xFF;
+  else if (extraHeader && file) output.set(file.subarray(1084, 1088), 1084);
 
   // ── Header ──────────────────────────────────────────────────────────────────
   // Importers drop control bytes and padding differently (MODParser trims, libopenmpt maps them): compare printable text only.

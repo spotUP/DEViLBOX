@@ -109,15 +109,19 @@ export function parseStartrekkerAMFile(
     ? { startrekkerAM: { ...(amConfig ?? DEFAULT_STARTREKKER_AM), variant: 'audioSculpture' as const } }
     : amConfig ? { startrekkerAM: amConfig } : {};
 
-  // Count patterns to find where sample data starts
+  // Count patterns to find where sample data starts. EXO8/FLT8 (8 channels) store each pattern as two 4-channel
+  // halves (2p = channels 1-4, 2p+1 = channels 5-8) and count orders in halves, as MODParser reads FLT8.
+  const tag = modBuf.length >= 0x43C ? String.fromCharCode(...modBuf.subarray(0x438, 0x43C)) : '';
+  const eight = tag === 'EXO8' || tag === 'FLT8';
+  const numChannels = eight ? 8 : 4;
   let maxPat = 0;
   if (modBuf.length >= 0x3B8 + 128) {
     for (let i = 0; i < 128; i++) {
       if (modBuf[0x3B8 + i] > maxPat) maxPat = modBuf[0x3B8 + i];
     }
   }
-  const numPatternsForSamples = maxPat + 1;
-  const sampleDataStart = 0x43C + numPatternsForSamples * 1024;
+  const numPatterns = eight ? (maxPat >> 1) + 1 : maxPat + 1;
+  const sampleDataStart = 0x43C + numPatterns * numChannels * 256;
 
   // Build sample start offset table (cumulative sum of sample lengths)
   const sampleStarts: number[] = [];
@@ -231,24 +235,12 @@ export function parseStartrekkerAMFile(
     });
   }
 
-  // Count patterns from the MOD order table
-  let numPatterns = 1;
-  if (modBuf.length >= 0x3B8 + 128) {
-    let maxPat = 0;
-    for (let i = 0; i < 128; i++) {
-      if (modBuf[0x3B8 + i] > maxPat) maxPat = modBuf[0x3B8 + i];
-    }
-    numPatterns = maxPat + 1;
-  }
-
-  // Parse actual pattern data from the MOD file
-  // Pattern data starts at 0x43C, each pattern = 64 rows × 4 channels × 4 bytes = 1024 bytes
+  // Parse actual pattern data from the MOD file: from 0x43C, 1024-byte 4-channel (half) patterns of 16-byte rows.
   const patternDataStart = 0x43C;
   const patterns = Array.from({ length: numPatterns }, (_, pi) => {
-    const patBase = patternDataStart + pi * 1024;
-    const channels = Array.from({ length: 4 }, (_, ch) => {
+    const channels = Array.from({ length: numChannels }, (_, ch) => {
       const rows = Array.from({ length: 64 }, (__, row) => {
-        const cellOff = patBase + row * 16 + ch * 4;
+        const cellOff = patternDataStart + (eight ? 2 * pi + (ch >> 2) : pi) * 1024 + row * 16 + (ch & 3) * 4;
         if (cellOff + 4 > modBuf.length) {
           return { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
         }
@@ -282,7 +274,7 @@ export function parseStartrekkerAMFile(
         solo: false,
         collapsed: false,
         volume: 100,
-        pan: ch === 0 || ch === 3 ? -50 : 50,
+        pan: (ch & 3) === 0 || (ch & 3) === 3 ? -50 : 50,
         instrumentId: null,
         color: null,
         rows,
@@ -297,7 +289,7 @@ export function parseStartrekkerAMFile(
         sourceFormat: 'MOD' as const,
         sourceFile: filename,
         importedAt: new Date().toISOString(),
-        originalChannelCount: 4,
+        originalChannelCount: numChannels,
         originalPatternCount: numPatterns,
         originalInstrumentCount: instruments.length,
       },
@@ -308,7 +300,7 @@ export function parseStartrekkerAMFile(
   const songLen = modBuf.length >= 0x3B7 ? modBuf[0x3B6] : 1;
   const songPositions: number[] = [];
   for (let i = 0; i < Math.min(songLen, 128); i++) {
-    songPositions.push(modBuf[0x3B8 + i] ?? 0);
+    songPositions.push((modBuf[0x3B8 + i] ?? 0) >> (eight ? 1 : 0));
   }
   if (songPositions.length === 0) songPositions.push(0);
 
@@ -320,7 +312,7 @@ export function parseStartrekkerAMFile(
     songPositions,
     songLength: songPositions.length,
     restartPosition: modBuf.length >= 0x3B8 ? (modBuf[0x3B7] ?? 0) : 0,
-    numChannels: 4,
+    numChannels,
     initialSpeed: 6,
     initialBPM: 125,
     linearPeriods: false,

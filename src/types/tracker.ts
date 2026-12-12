@@ -520,6 +520,8 @@ export interface ImportMetadata {
     /** The file's 20-byte title and 22-byte sample names, one char per byte (padding, control bytes kept); written back while the name is unchanged. */
     rawTitle?: string;
     rawSampleNames?: string[];
+    /** Header bytes between the tag and the pattern data, as read (Digital Tracker FA0x: 4 bytes). */
+    rawTagExtra?: string;
   };
 
   // Preserve original samples

@@ -192,7 +192,8 @@ export async function exportStartrekkerAM(
 ): Promise<StartrekkerAMExportResult> {
   const warnings: string[] = [];
 
-  if (song.numChannels > NUM_CHANNELS) {
+  // The original file (EXO8/FLT8 included) is written back as read; only a rebuild is 4 channels.
+  if (song.numChannels > NUM_CHANNELS && !song.startrekkerAMFileData?.byteLength) {
     warnings.push(
       `StarTrekker AM supports 4 channels but song has ${song.numChannels}. Extra channels truncated.`
     );

@@ -28,6 +28,15 @@ const CHANNELS_FOR_TAG: Record<string, number> = {
   'M.K.': 4, 'M!K!': 4, 'FLT4': 4, '4CHN': 4, '6CHN': 6, '8CHN': 8, 'FLT8': 8,
 };
 
+/** Bytes of pattern data after the header. FLT8 stores each 8-channel pattern as two 4-channel halves and counts
+ *  orders in halves, so the highest order names a half; other tags store (max + 1) patterns of numCh channels. */
+export function patternDataBytes(mod: Uint8Array): number {
+  const tag = String.fromCharCode(mod[1080], mod[1081], mod[1082], mod[1083]);
+  let maxPat = 0;
+  for (let i = 0; i < 128; i++) maxPat = Math.max(maxPat, mod[952 + i]);
+  return tag === 'FLT8' ? ((maxPat >> 1) + 1) * 2048 : (maxPat + 1) * (CHANNELS_FOR_TAG[tag] ?? 4) * 256;
+}
+
 /** Decode a 16- or 8-bit mono WAV ArrayBuffer to signed 8-bit PCM. */
 function wavToInt8(buf?: ArrayBuffer): Int8Array {
   if (!buf || buf.byteLength < 44) return new Int8Array(0);
@@ -82,16 +91,10 @@ export function buildCinterModFromOpenMPT(
   instruments: InstrumentConfig[],
   opts: CinterPatchOptions,
 ): CinterReencodeResult {
-  const tag = String.fromCharCode(openmptMod[1080], openmptMod[1081], openmptMod[1082], openmptMod[1083]);
-  const numCh = CHANNELS_FOR_TAG[tag] ?? 4;
   const songLen = openmptMod[950];
   const restart = openmptMod[951];
   const order = openmptMod.slice(952, 952 + 128);
-  let maxPat = 0;
-  for (let i = 0; i < 128; i++) maxPat = Math.max(maxPat, openmptMod[952 + i]);
-  const numPat = maxPat + 1;
-  const patBytesPer = numCh * 64 * 4;
-  const patterns = openmptMod.slice(1084, 1084 + numPat * patBytesPer);
+  const patterns = openmptMod.slice(1084, 1084 + patternDataBytes(openmptMod));
 
   const byId = new Map<number, InstrumentConfig>();
   for (const it of instruments) byId.set(it.id, it);
@@ -177,11 +180,8 @@ export function cinterPatchMod(
   const byId = new Map<number, InstrumentConfig>();
   for (const it of instruments) byId.set(it.id, it);
 
-  // Pattern count from the order table → start of the sample-data region.
-  let maxPat = 0;
-  for (let i = 0; i < 128; i++) maxPat = Math.max(maxPat, out[952 + i]);
-  const numPatterns = maxPat + 1;
-  let dataOff = MOD_HEADER_SIZE + numPatterns * 1024;
+  // Pattern data size from the order table and tag → start of the sample-data region.
+  let dataOff = MOD_HEADER_SIZE + patternDataBytes(out);
 
   let cinterCount = 0;
   let editedCount = 0;

@@ -32,6 +32,7 @@ interface MODHeader {
   formatTag: string; // "M.K.", "FLT4", "6CHN", "8CHN", etc.
   channelCount: number; // Derived from format tag
   patternCount: number; // Derived from pattern order table
+  patternDataOffset: number; // 1084, or 1088 for Digital Tracker FA04/FA06/FA08 (4 extra header bytes after the tag)
 }
 
 /**
@@ -62,6 +63,10 @@ export interface MODNote {
 const FORMAT_CHANNELS: { [key: string]: number } = {
   'M.K.': 4, // ProTracker 1.x (most common)
   'M!K!': 4, // ProTracker (>64 patterns)
+  'M&K!': 4, // His Master's Noise / NoiseTracker
+  'FA04': 4, // Digital Tracker 4-channel
+  'FA06': 6, // Digital Tracker 6-channel
+  'FA08': 8, // Digital Tracker 8-channel
   'FLT4': 4, // StarTrekker 4-channel
   'FLT8': 8, // StarTrekker 8-channel
   '1CHN': 1, // 1-channel
@@ -97,7 +102,7 @@ export async function parseMOD(buffer: ArrayBuffer, filename: string): Promise<{
 
   // Read header
   const header = readMODHeader(view);
-  offset = 1084; // Fixed offset after header
+  offset = header.patternDataOffset;
 
   // Read patterns (64 rows × channels × 4 bytes per note)
   const patterns: MODNote[][][] = [];
@@ -208,6 +213,7 @@ export async function parseMOD(buffer: ArrayBuffer, filename: string): Promise<{
   const rawBytes = (off: number, len: number) => String.fromCharCode(...new Uint8Array(buffer, off, len));
   metadata.modData!.rawTitle = rawBytes(0, 20);
   metadata.modData!.rawSampleNames = Array.from({ length: 31 }, (_, i) => rawBytes(20 + i * 30, 22));
+  if (header.patternDataOffset > 1084) metadata.modData!.rawTagExtra = rawBytes(1084, header.patternDataOffset - 1084);
 
   return { header, patterns, instruments, metadata };
 }
@@ -398,6 +404,7 @@ function readMODHeader(view: DataView): MODHeader {
     formatTag,
     channelCount,
     patternCount: maxPattern + 1,
+    patternDataOffset: /^FA0[468]$/.test(formatTag) ? 1088 : 1084,
   };
 }
 
@@ -503,7 +510,7 @@ export function convertMODEffect(effect: number, param: number): string {
 // ── TrackerSong wrapper ───────────────────────────────────────────────────────
 
 const MOD_FORMAT_TAGS = new Set([
-  'M.K.', 'M!K!', 'FLT4', 'FLT8', '4CHN', '6CHN', '8CHN',
+  'M.K.', 'M!K!', 'M&K!', 'FA04', 'FA06', 'FA08', 'FLT4', 'FLT8', '4CHN', '6CHN', '8CHN',
   'OCTA', 'CD81', '2CHN', 'TDZ1', 'TDZ2', 'TDZ3',
 ]);
 
@@ -535,11 +542,11 @@ export async function parseMODFile(buffer: ArrayBuffer, filename: string): Promi
   const initialBPM    = metadata.modData?.initialBPM ?? 125;
 
   // Build uadePatternLayout for file-level cell patching.
-  // MOD pattern data starts at byte 1084 (31-sample MODs).
+  // MOD pattern data starts at byte 1084 (31-sample MODs), 1088 for Digital Tracker FA0x.
   // Fixed 4-byte cells, row-major: 4 channels x 4 bytes/row = 16 bytes/row, 64 rows = 1024 bytes/pattern.
   const uadePatternLayout: UADEPatternLayout = {
     formatId: 'mod',
-    patternDataFileOffset: 1084,
+    patternDataFileOffset: header.patternDataOffset,
     bytesPerCell: 4,
     rowsPerPattern: 64,
     numChannels: header.channelCount,
@@ -548,7 +555,7 @@ export async function parseMODFile(buffer: ArrayBuffer, filename: string): Promi
     encodeCell: encodeMODCell,
     // FLT8: 8-channel pattern p is 4-channel patterns 2p (ch 0-3) and 2p+1 (ch 4-7), 16-byte rows each.
     ...(header.formatTag === 'FLT8' ? {
-      getCellFileOffset: (p: number, row: number, ch: number) => 1084 + (2 * p + (ch >> 2)) * 1024 + row * 16 + (ch & 3) * 4,
+      getCellFileOffset: (p: number, row: number, ch: number) => header.patternDataOffset + (2 * p + (ch >> 2)) * 1024 + row * 16 + (ch & 3) * 4,
     } : {}),
   };
 
