@@ -42,3 +42,12 @@ export function applyLoopToPlayer(player: Tone.Player, sample: SampleConfig | un
 export function stopPlayerKeepLoop(player: { readonly state: string; stop: (time?: number) => unknown }, time?: number): void {
   if (player.state === 'started') player.stop(time);
 }
+
+/**
+ * Start a Player's note at `offset` seconds of the sample (default: its first frame). Tone starts a
+ * looping Player at its loopStart when no offset is given, so a keyboard note skipped everything
+ * before the loop start marker and the heard loop did not match the markers.
+ */
+export function startPlayerNote(player: { start: (time?: number, offset?: number) => unknown }, time?: number, offset = 0): void {
+  player.start(time, offset);
+}

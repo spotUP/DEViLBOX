@@ -28,7 +28,7 @@ import { periodToNoteIndex, getPeriodExtended, _registerToneEngineRef } from './
 import { AmigaFilter } from './effects/AmigaFilter';
 import { shimAudioListenerParams } from './tone/firefoxAudioListenerShim';
 import { installNativeContextWorklets } from './tone/nativeContextWorklets';
-import { applyLoopToPlayer, sampleLoops, stopPlayerKeepLoop } from './tone/samplePlayerLoop';
+import { applyLoopToPlayer, sampleLoops, startPlayerNote, stopPlayerKeepLoop } from './tone/samplePlayerLoop';
 import { registerChannelMeterSink } from './tone/channelMeterFeed';
 import { chipChannelFor, LIVE_VOICE_BASE_CHANNEL } from './furnace-dispatch/chipChannel';
 import { soundingToneVoices, trackToneVoices, untrackToneVoices } from './tone/toneVoiceProbe';
@@ -3397,7 +3397,7 @@ export class ToneEngine {
             (player as unknown as { playbackRate: number }).playbackRate = playbackRate * this.globalPlaybackRate;
           }
 
-          player.start(safeTime);
+          startPlayerNote(player, safeTime);
         } else {
           // Regular Sampler (or empty Sampler with no buffers)
           if (actualType === 'EmptySampler') return; // No sample data, skip silently
@@ -3505,7 +3505,7 @@ export class ToneEngine {
           player.playbackRate = playbackRate;
         }
 
-        player.start(safeTime);
+        startPlayerNote(player, safeTime);
       } else if ((config.synthType as string) === 'NoiseSynth') {
         // NoiseSynth doesn't use note frequencies - just trigger at time with velocity
         const noiseSynth = instrument as Tone.NoiseSynth;

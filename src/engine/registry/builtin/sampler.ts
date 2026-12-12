@@ -10,6 +10,7 @@ import type { SynthDescriptor } from '../SynthDescriptor';
 import { getNormalizedVolume } from '../../factories/volumeNormalization';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { DEFAULT_SAMPLE_BASE_NOTE } from '@typedefs/instrument';
+import { startPlayerNote } from '../../tone/samplePlayerLoop';
 import { centsRatio } from '../../../utils/audio/cyclePitch';
 import { periodToNoteIndex, getPeriodExtended } from '../../effects/PeriodTables';
 
@@ -54,7 +55,7 @@ function handlePeriodPlayback(
     player.playbackRate = (targetFreq / baseFreq) * centsRatio(config.sample?.detune);
   }
 
-  player.start(time);
+  startPlayerNote(player, time);
 }
 
 const samplerDescs: SynthDescriptor[] = [
