@@ -1,7 +1,9 @@
 // Corpus per-tick check for the MSX RAD ROM: every .rad under public/data/songs, packed with packMsxRad and run on
 // msxharness (Z80, 50 Hz frames) against the vendored RADPlayer compiled natively (tools/dos-rad-player/verify/ref.cpp).
 // Resumable: verdicts keyed by file path + content hash in test-data/msx-rad-check.json; --failed re-runs failures,
-// --only <substring> runs matching files. Needs public/msx/radplay.bin (tools/msx-rad-player/build.sh), clang, sed.
+// --only <substring> runs matching files.
+// Verdict: the OPL register state at the end of every tick equals the reference (the player skips writes that repeat
+// the shadow value, so the write sequence is shorter); --sequence demands the exact write sequence instead. Needs public/msx/radplay.bin (tools/msx-rad-player/build.sh), clang, sed.
 import { execFileSync, execSync } from 'child_process';
 import { createHash } from 'crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'fs';
@@ -15,8 +17,22 @@ const jsonPath = join(root, 'test-data/msx-rad-check.json');
 const args = process.argv.slice(2);
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : undefined;
 const failedOnly = args.includes('--failed');
+const sequence = args.includes('--sequence');
 
-interface Verdict { hash: string; verdict: 'pass' | 'fail' | 'too-large'; version?: string; writes?: number; firstDiffLine?: number;
+// Register file (bank 0 at 000h, bank 1 at 100h) at the end of each tick 0..TICKS, from a "tick reg val" log.
+const tickStates = (log: string): string[] => {
+  const regs = Buffer.alloc(0x200), states: string[] = [];
+  for (const line of log.split('\n')) {
+    if (!line) continue;
+    const [t, r, v] = line.split(' ');
+    while (states.length < +t) states.push(regs.toString('hex'));
+    regs[parseInt(r, 16)] = parseInt(v, 16);
+  }
+  while (states.length <= TICKS) states.push(regs.toString('hex'));
+  return states;
+};
+
+interface Verdict { hash: string; verdict: 'pass' | 'fail' | 'too-large'; version?: string; writes?: number; firstDiffLine?: number; firstDiffTick?: number;
   worstUpdateT?: number; worstFrameT?: number; framesOverBudget?: number; error?: string }
 const db: Record<string, Verdict> = existsSync(jsonPath) ? JSON.parse(readFileSync(jsonPath, 'utf8')) : {};
 
@@ -36,7 +52,7 @@ for (const file of walk(join(root, 'public/data/songs')).sort()) {
   const key = file.slice(root.length + 1);
   if (only && !key.includes(only)) continue;
   const rad = readFileSync(file);
-  const hash = createHash('sha1').update(rad).update(driver).digest('hex').slice(0, 16);
+  const hash = createHash('sha1').update(rad).update(driver).update(sequence ? 'seq' : 'state').digest('hex').slice(0, 16);
   const prev = db[key];
   if (prev?.hash === hash && !(failedOnly && prev.verdict === 'fail')) continue;
   const v: Verdict = { hash, verdict: 'fail', version: rad[0x10] === 0x21 ? 'v2' : 'v1' };
@@ -47,8 +63,14 @@ for (const file of walk(join(root, 'public/data/songs')).sort()) {
     const timing = readFileSync(`${out}/t.err`, 'utf8').match(/worst Update (\d+) T, worst frame of ticks (\d+) T, frames over budget (\d+)/);
     if (timing) [v.worstUpdateT, v.worstFrameT, v.framesOverBudget] = timing.slice(1).map(Number);
     v.writes = ref.split('\n').length - 1;
-    if (ref === msx) v.verdict = 'pass';
-    else { const a = ref.split('\n'), b = msx.split('\n'); v.firstDiffLine = a.findIndex((l, i) => l !== b[i]) + 1; }
+    if (sequence) {
+      if (ref === msx) v.verdict = 'pass';
+      else { const a = ref.split('\n'), b = msx.split('\n'); v.firstDiffLine = a.findIndex((l, i) => l !== b[i]) + 1; }
+    } else {
+      const a = tickStates(ref), b = tickStates(msx), bad = a.findIndex((st, i) => st !== b[i]);
+      if (bad < 0) v.verdict = 'pass';
+      else v.firstDiffTick = bad;
+    }
   } catch (e) {
     const msg = (e as Error).message;
     if (msg.includes('too large')) v.verdict = 'too-large';

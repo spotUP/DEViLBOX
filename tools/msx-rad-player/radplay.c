@@ -31,6 +31,14 @@ static uint8_t level[9], keyOn[18];
 
 _Static_assert(sizeof(CInstrument) == 32 && sizeof(CChannel) == 64, "shift-indexed player structs");
 
+// Skip repeated writes: a write whose value equals the shadow (OPL3Regs, which always mirrors the chip after Init) is
+// dropped. Safe on every register RADPlayer writes: OPL3 registers are plain latches, so rewriting a value is a no-op.
+// Key-on (B0h-B8h, BDh drums) acts on the 0->1 edge of the key bit only, so rewriting a set key bit does not retrigger;
+// 104h (4-op connections) and 105h (NEW) are level settings with no write side effect. Registers with a write side
+// effect (04h IRQ reset) are never written by RADPlayer. During Init the shadow is not the chip state (RADPlayer fills
+// it with FFh before Stop clears the chip), so oplForce makes every write reach the chip there.
+uint8_t oplForce;
+
 // RADPlayer's SetOPL3 (A = value, DE = register): shadow register, Moonsound FM port write (BUSY polled before
 // every port access), then the key-on edge of B0h-B8h for the level meter.
 static void oplSet(uint8_t val, uint16_t reg) __naked {
@@ -39,7 +47,9 @@ static void oplSet(uint8_t val, uint16_t reg) __naked {
 	ld	c, a
 	ld	hl, #_OPL3Regs
 	add	hl, de
-	ld	(hl), a
+	cp	a, (hl)
+	jr	z, 9$
+6$:	ld	(hl), a
 	ld	b, #0
 1$:	in	a, (0xC4)
 	rrca
@@ -84,6 +94,11 @@ static void oplSet(uint8_t val, uint16_t reg) __naked {
 	add	hl, de
 	ld	(hl), #60
 	ret
+9$:	ld	a, (_oplForce)
+	or	a, a
+	ret	z
+	ld	a, c
+	jr	6$
   __endasm;
 }
 
@@ -92,7 +107,9 @@ void oplWr(void) __naked {
   __asm
 	ld	hl, #_OPL3Regs
 	add	hl, de
-	ld	(hl), a
+	cp	a, (hl)
+	jr	z, 9$
+6$:	ld	(hl), a
 	ld	l, a
 1$:	in	a, (0xC4)
 	rrca
@@ -113,6 +130,14 @@ void oplWr(void) __naked {
 	jr	c, 4$
 	ld	a, l
 	out	(0xC7), a
+	ret
+9$:	push	af
+	ld	a, (_oplForce)
+	or	a, a
+	jr	z, 8$
+	pop	af
+	jr	6$
+8$:	pop	af
 	ret
   __endasm;
 }
@@ -150,7 +175,9 @@ void main(void) {
   put(15, 0, message, 250);
   put(14, 32, "SONG 1/1", 8);
 
+  oplForce = 1;
   Init(tune, 0, 0);
+  oplForce = 0;
   __asm__("ei");
   for (;;) {
     while (!vblank) {}
