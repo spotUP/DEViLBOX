@@ -358,6 +358,9 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
   // T0AST: its song file (with the grid's edits and order list) is the export.
   { id: 't0ast', matches: (s) => songIds(s).format === 'T0AST' && !!s.t0astFileData,
     run: async (s) => { const { exportT0ast } = await import('./T0astExporter'); return exportT0ast(s); } },
+  // ProTracker 3 (format 'ZXTune', so before chipDumpFur): its module (with the grid's edits) is the export.
+  { id: 'pt3', matches: (s) => !!s.zxtuneFileData && !!s.pt3NoteOffsets && !s.pt3ModuleAt,
+    run: async (s) => { const { exportPt3 } = await import('./Pt3Exporter'); return exportPt3(s); } },
   // BeRoTracker: its song file (with the grid's edits and order list) is the export.
   { id: 'beRoTracker', matches: (s) => songIds(s).format === 'BeRoTracker' && !!s.beRoTrackerFileData,
     run: async (s) => { const { exportBeRoTracker } = await import('./BeRoTrackerExporter'); return exportBeRoTracker(s); } },
