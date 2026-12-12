@@ -10,7 +10,7 @@
 
 import { bufferToDataUrl } from './SampleProcessing';
 import type { ProcessedResult } from './SampleProcessing';
-import { BWE_RATE } from '@/lib/audio/bandwidthExtension';
+import { BWE_RATE, REGROWN_BOOST_DB } from '@/lib/audio/bandwidthExtension';
 import type { NeuralEnhancerRequest, NeuralEnhancerResponse } from '@/workers/neural-enhancer.worker';
 
 export interface NeuralEnhancementOptions {
@@ -44,9 +44,9 @@ function getWorker(): Worker {
   return worker;
 }
 
-function extendInWorker(audio: Float32Array, sampleRate: number, loop?: { start: number; end: number }): Promise<Float32Array<ArrayBuffer>> {
+function extendInWorker(audio: Float32Array, sampleRate: number, loop: { start: number; end: number } | undefined, gain: number): Promise<Float32Array<ArrayBuffer>> {
   const id = nextId++;
-  const req: NeuralEnhancerRequest = { id, audio, sampleRate, loop };
+  const req: NeuralEnhancerRequest = { id, audio, sampleRate, loop, gain };
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve, reject });
     getWorker().postMessage(req, [audio.buffer]);
@@ -55,14 +55,16 @@ function extendInWorker(audio: Float32Array, sampleRate: number, loop?: { start:
 
 /**
  * Enhance `inputBuffer`, which must be at the sample's native rate (not resampled by an AudioContext):
- * the model regrows the band above that rate's Nyquist. Output is 48 kHz, same duration.
+ * the model regrows the band above that rate's Nyquist, boosted by strength * REGROWN_BOOST_DB. Output is
+ * 48 kHz, same duration.
  */
 export async function runNeuralEnhancement(
   inputBuffer: AudioBuffer,
   options: NeuralEnhancementOptions
 ): Promise<ProcessedResult> {
   try {
-    const out = await extendInWorker(new Float32Array(inputBuffer.getChannelData(0)), inputBuffer.sampleRate, options.loop);
+    const out = await extendInWorker(new Float32Array(inputBuffer.getChannelData(0)), inputBuffer.sampleRate, options.loop,
+      10 ** ((options.strength * REGROWN_BOOST_DB) / 20));
     const outputBuffer = new AudioBuffer({ length: out.length, numberOfChannels: 1, sampleRate: BWE_RATE });
     outputBuffer.copyToChannel(out, 0);
     return { buffer: outputBuffer, dataUrl: await bufferToDataUrl(outputBuffer) };

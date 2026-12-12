@@ -3,7 +3,7 @@
  * main thread, so Enhance All Samples and the Sample Enhancer keep the UI responsive.
  *
  * Protocol:
- *   Main -> Worker: { id, audio, sampleRate, loop? }   (audio at its native rate)
+ *   Main -> Worker: { id, audio, sampleRate, loop?, gain? }   (audio at its native rate; gain on the regrown band)
  *   Worker -> Main: { id, audio } (48 kHz) | { id, error }
  */
 import { ort, createOrtSession } from '@/lib/onnx/ortSession';
@@ -16,6 +16,7 @@ export interface NeuralEnhancerRequest {
   audio: Float32Array;
   sampleRate: number;
   loop?: { start: number; end: number };
+  gain?: number;
 }
 
 export type NeuralEnhancerResponse = { id: number; audio: Float32Array<ArrayBuffer> } | { id: number; error: string };
@@ -35,9 +36,9 @@ function getSession(): Promise<ort.InferenceSession> {
 }
 
 self.onmessage = async (e: MessageEvent<NeuralEnhancerRequest>) => {
-  const { id, audio, sampleRate, loop } = e.data;
+  const { id, audio, sampleRate, loop, gain } = e.data;
   try {
-    const out = await extendBandwidth(ort, await getSession(), audio, sampleRate, loop);
+    const out = await extendBandwidth(ort, await getSession(), audio, sampleRate, loop, gain);
     const msg: NeuralEnhancerResponse = { id, audio: out };
     (self as unknown as Worker).postMessage(msg, [out.buffer]);
   } catch (err) {
