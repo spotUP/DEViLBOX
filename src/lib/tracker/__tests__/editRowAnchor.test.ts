@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { editBarRow, editRowTop, editRowWindow } from '../editRowAnchor';
+import { barDwell, editBarRow, editRowTop, editRowWindow, noteGlow } from '../editRowAnchor';
 
 const ROW_H = 24;
 const centred = (h: number, rowH: number) => Math.floor(h / 2) - rowH / 2;
@@ -46,5 +46,26 @@ describe('editBarRow', () => {
       }
       expect(worstPlayRow).toBeCloseTo(rowH);
     }
+  });
+});
+
+describe('note glow trail', () => {
+  it('bar row stays white, unplayed rows stay dark', () => {
+    expect(noteGlow(0, 0.7)).toBe(1);
+    expect(noteGlow(-1, 0.7)).toBe(0);
+  });
+  it('a row leaving the bar starts at full glow and fades without steps', () => {
+    expect(noteGlow(1, 0)).toBe(1);
+    expect(noteGlow(1, 0.5)).toBeCloseTo(1 - 0.5 / 3);
+    // end of one dwell meets start of the next
+    expect(noteGlow(1, 0.999)).toBeCloseTo(noteGlow(2, 0), 2);
+    expect(noteGlow(3, 0.999)).toBeCloseTo(0, 2);
+    expect(noteGlow(4, 0.5)).toBe(0);
+  });
+  it('dwell restarts where the bar changes rows', () => {
+    expect(barDwell(0.25, false)).toBe(0.25);
+    expect(barDwell(0, true)).toBe(0.5);
+    expect(barDwell(0.5, true)).toBe(0); // editBarRow rounds 0.5 up: bar row just changed
+    expect(barDwell(0.75, true)).toBe(0.25);
   });
 });

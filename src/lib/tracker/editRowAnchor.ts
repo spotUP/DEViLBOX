@@ -59,3 +59,28 @@ export function editRowBand(
   const top = editRowTop(height / scale, rowHeightPx / scale, referenceHeight / scale) * scale;
   return { top, bottom: top + rowHeightPx };
 }
+
+/**
+ * How far (0..1) the current bar row is through its stay in the edit bar.
+ * Stepped scrolling: the play row enters the bar at progress 0. Sub-row
+ * scrolling: `editBarRow` hands the bar to the next row at progress 0.5, so
+ * the stay starts half a row earlier.
+ */
+export function barDwell(rowProgress: number, smooth: boolean): number {
+  const p = Math.min(Math.max(rowProgress, 0), 1);
+  return smooth ? (p + 0.5) % 1 : p % 1;
+}
+
+/** Rows the note glow takes to fade out after leaving the edit bar. */
+export const GLOW_TRAIL_ROWS = 3;
+
+/**
+ * Note glow (0..1) of a row `behind` rows above the bar row. The bar row is
+ * white; a row that left the bar fades from 1 to 0 over `GLOW_TRAIL_ROWS`
+ * rows of play time, following `dwell` so the fade runs every frame, not per row.
+ */
+export function noteGlow(behind: number, dwell: number): number {
+  if (behind < 0) return 0;
+  if (behind === 0) return 1;
+  return Math.max(0, 1 - (behind - 1 + dwell) / GLOW_TRAIL_ROWS);
+}

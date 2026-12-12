@@ -11,6 +11,7 @@
  */
 
 import { getColumnField } from '@/lib/tracker/noteColumns';
+import { noteGlow } from '@/lib/tracker/editRowAnchor';
 import { buildGlyphAtlas, glyphX, parseColor, parseRgba, type GlyphAtlas, type GlyphInfo } from './glyph-atlas';
 import { SUN_EFFECT_GLYPH } from '@/lib/import/formats/sunEffectGlyphs';
 import { SNX_EFFECT_GLYPH } from '@/lib/import/formats/sonixEffectGlyphs';
@@ -458,7 +459,7 @@ export class TrackerGLRenderer {
       playback, theme, ui, layout, dragOver, preview,
     } = opts;
 
-    const { isPlaying, row: playRow, smoothOffset, patternIndex: playPatternIdx, channelRows: playChannelRows } = playback;
+    const { isPlaying, row: playRow, smoothOffset, patternIndex: playPatternIdx, channelRows: playChannelRows, dwell = 0 } = playback;
     const activePatternIdx = isPlaying ? playPatternIdx : currentPatternIndex;
     const pattern = patterns[activePatternIdx];
 
@@ -819,9 +820,8 @@ export class TrackerGLRenderer {
 
       // Line number — use pre-computed hex/dec tables
       // Glow trails behind the playhead: active row = white, rows above fade out
-      const TRAIL_ROWS = 3;
       const behind = isPlaying && !isGhostRow ? barRow - i : -1;
-      const glow = behind >= 0 && behind <= TRAIL_ROWS ? 1 - behind / TRAIL_ROWS : 0;
+      const glow = noteGlow(behind, dwell);
       const bold = behind === 0 && !theme.font; // bold on the exact active row; a bitmap font has no bold
       // Card `grad`: text colour by distance from the current row, the middle entry on it, clamped at both ends.
       const grad = this.rowGrad;
