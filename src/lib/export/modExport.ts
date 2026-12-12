@@ -23,6 +23,7 @@ import { withPatternBreaks } from '@/lib/formats/patternBreakLength';
 import { leftOutInstrumentsWarning } from './moduleSampleInstruments';
 import { isWavBuffer, parseWavToAudioBuffer } from '@utils/audio/wavParser';
 import { bufferToAmigaPcm8 } from '@lib/audio/persistSampleBuffer';
+import { originalSampleIfUnchanged } from '@lib/import/InstrumentConverter';
 
 export interface ModExportOptions {
   bakeSynths?: boolean;
@@ -45,7 +46,7 @@ export interface ModExportResult {
  * left only sample.url (Enhance All Samples: a 48 kHz WAV, audioBuffer cleared), that WAV resampled to
  * sample.sampleRate - the rate the MOD slot plays at, so pitch, length and loop frames stay as they are.
  */
-async function extractPCM8(inst: InstrumentConfig | undefined): Promise<Int8Array> {
+export async function extractPCM8(inst: InstrumentConfig | undefined): Promise<Int8Array> {
   const buf = inst?.sample?.audioBuffer;
   if (buf && buf.byteLength >= 44) {
     const view = new DataView(buf);
@@ -101,8 +102,8 @@ export async function exportSongToMOD(
   for (let i = 0; i < MAX_SAMPLES; i++) {
     // Slot i+1 is the instrument with that id - not the i-th in the list.
     const inst = song.instruments.find((x) => x.id === i + 1);
-    // The sample as the import kept it (8-bit, lossless) wins over a decode of the WAV.
-    const original = importMetadata?.originalSamples?.[i + 1];
+    // The sample as the import kept it (8-bit, lossless) wins over a decode of the WAV, until it is edited or enhanced.
+    const original = originalSampleIfUnchanged(importMetadata?.originalSamples?.[i + 1], inst);
     if (original && original.bitDepth === 8 && original.pcmData.byteLength > 0) {
       const pcm = new Int8Array(original.pcmData);
       const even = (pcm.length & 1) ? (() => { const p = new Int8Array(pcm.length + 1); p.set(pcm); return p; })() : pcm;

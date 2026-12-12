@@ -625,6 +625,20 @@ function convertSampleToInstrument(
 }
 
 /**
+ * The import's lossless sample while `inst` still plays those bytes. Import gives the instrument the data url
+ * built here from the parsed PCM; a sample edit or Enhance writes a new url, and from then on the instrument's
+ * sample is the song's, not the import's. An instrument with no sample url (a synth voice) keeps the original.
+ */
+export function originalSampleIfUnchanged(
+  original: ParsedSample | undefined,
+  inst: InstrumentConfig | undefined,
+): ParsedSample | undefined {
+  if (!original) return undefined;
+  const url = inst?.sample?.url;
+  return !url || url === convertPCMToAudioBuffer(original).blobUrl ? original : undefined;
+}
+
+/**
  * Convert PCM data to AudioBuffer and data URL
  * XM/MOD samples are signed 8/16-bit, AudioBuffer uses Float32
  *

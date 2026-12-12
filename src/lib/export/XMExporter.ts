@@ -6,6 +6,8 @@
 import type { Pattern, TrackerCell, ImportMetadata, EnvelopePoints } from '../../types/tracker';
 import type { InstrumentConfig } from '../../types/instrument';
 import { effectToVolumeColumnByte } from '../tracker/volumeColumn';
+import { originalSampleIfUnchanged } from '../import/InstrumentConverter';
+import { extractPCM8 } from './modExport';
 // EnvelopeConverter import removed - not currently used but available for future envelope export
 
 export interface XMExportOptions {
@@ -292,8 +294,16 @@ async function convertSamplerToXMInstrument(
   inst: InstrumentConfig,
   importMetadata?: ImportMetadata
 ): Promise<XMInstrumentData> {
-  // Check if we have preserved original sample (lossless path)
-  const originalSample = importMetadata?.originalSamples?.[inst.id];
+  // The preserved original sample (lossless path), until it is edited or enhanced: then the import's
+  // header fields stay and the PCM is the instrument's current sample, 8-bit at sample.sampleRate.
+  const imported = importMetadata?.originalSamples?.[inst.id];
+  const unchanged = originalSampleIfUnchanged(imported, inst);
+  const editedPcm = imported && !unchanged ? await extractPCM8(inst) : null;
+  const originalSample = unchanged ?? (editedPcm && editedPcm.length > 0
+    ? { ...imported!, bitDepth: 8 as const, pcmData: editedPcm.slice().buffer,
+        loopStart: Math.min(imported!.loopStart, editedPcm.length),
+        loopLength: Math.max(0, Math.min(imported!.loopLength, editedPcm.length - Math.min(imported!.loopStart, editedPcm.length))) }
+    : undefined);
 
   if (originalSample) {
     // Use preserved original sample (lossless)
