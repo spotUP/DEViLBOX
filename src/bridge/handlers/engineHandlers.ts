@@ -80,3 +80,36 @@ export async function getPlayheadOffset(params: Record<string, unknown> = {}): P
     meaning: 'grid change time minus the time that row reaches the ear: negative = the grid is early, positive = late',
   };
 }
+
+/**
+ * measure_av_sync: records every note start the engine reports to the channel meters (heard time) and every row the
+ * display ring queues for `durationMs`, then reports per-channel and overall offset (positive = display ahead of
+ * audio) and drift (avSyncProbe.ts). Works for any engine that feeds ChannelMeterFeed.reportAt; play a song first.
+ */
+export async function measureAvSync(params: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
+  const durationMs = Math.min(60_000, Math.max(1000, typeof params.durationMs === 'number' ? params.durationMs : 10_000));
+  const { startAvSyncRecording, stopAvSyncRecording, avSyncStats } = await import('../../engine/avSyncProbe');
+  const { getDevilboxAudioContext } = await import('../../utils/audio-context');
+  const { heardContextTime, outputLatencySec } = await import('../../engine/audioLatency');
+  const ctx = getDevilboxAudioContext();
+  startAvSyncRecording();
+  await new Promise((r) => setTimeout(r, durationMs));
+  const { notes, rows } = stopAvSyncRecording();
+  // The pattern editor shows a ring entry when heardContextTime(ctx) reaches its time: that many seconds after
+  // currentTime does, the clock the note times are on.
+  const rowShownLagSec = ctx.currentTime - heardContextTime(ctx);
+  const ts = ctx.getOutputTimestamp();
+  return {
+    durationMs,
+    ...avSyncStats(notes, rows, rowShownLagSec),
+    rowShownLagMs: Math.round(rowShownLagSec * 10000) / 10,
+    latencyMs: {
+      outputLatency: Math.round((ctx.outputLatency ?? 0) * 10000) / 10,
+      baseLatency: Math.round(ctx.baseLatency * 10000) / 10,
+      usedByApp: Math.round(outputLatencySec(ctx) * 10000) / 10,
+      // currentTime minus the context time at the speaker now: the browser's own pipeline estimate.
+      pipelineFromOutputTimestamp: ts.contextTime !== undefined ? Math.round((ctx.currentTime - ts.contextTime) * 10000) / 10 : null,
+    },
+    note: notes.length === 0 ? 'No note starts reached ChannelMeterFeed.reportAt: this engine reports no timed channel meters (AdPlug, Sound Control today)' : undefined,
+  };
+}

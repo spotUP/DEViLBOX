@@ -20,6 +20,7 @@
  * One entry per row dispatch, scheduled at the audio time the row becomes audible.
  */
 import { outputLatencySec } from './audioLatency';
+import { probeRowQueued } from './avSyncProbe';
 
 export interface DisplayState {
   time: number;      // Web Audio time when this state becomes active
@@ -60,6 +61,7 @@ export class DisplayStateRing {
 
   /** Queue a display state. O(1). */
   queue(time: number, row: number, pattern: number, position: number, tick: number, duration: number = 0): void {
+    probeRowQueued(time, row, position);
     const s = this.ring[this.head];
     s.time = time;
     s.row = row;

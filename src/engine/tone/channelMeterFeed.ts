@@ -14,6 +14,7 @@
  */
 
 import { outputLatencySec, type LatencySource } from '../audioLatency';
+import { probeMeterReport } from '../avSyncProbe';
 
 /** Per-frame rise in a channel level that counts as a note starting. */
 export const VU_ONSET_RISE = 0.1;
@@ -75,6 +76,7 @@ export class ChannelMeterFeed {
    */
   reportAt(levels: ArrayLike<number>, noteStarts: ArrayLike<number> | null, at: number, now: number): void {
     this.queue.push({ at, levels: Array.from(levels), noteStarts: noteStarts ? Array.from(noteStarts) : null });
+    probeMeterReport(levels, noteStarts, at);
     this.clockAudio = now;
     this.clockPerf = performance.now();
     this.drainDue(now);

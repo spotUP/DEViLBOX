@@ -515,6 +515,13 @@ export function createMcpServer({ callBrowser = relayCallBrowser }: { callBrowse
   );
 
   server.tool(
+    'measure_av_sync',
+    'Measure grid vs heard audio for the playing song, any engine that feeds the channel meters: for `durationMs` (default 10000) every note start (heard time) is compared with the nearest row change of the display ring the pattern editor shows. Returns overall and per-channel median/min/max ms (positive = display ahead of audio, negative = behind), drift ms per minute, and the latencies in use. Play a song first; stop it after.',
+    { durationMs: z.number().optional().describe('Measurement window in ms (1000-60000, default 10000)') },
+    (p) => call('measure_av_sync', p),
+  );
+
+  server.tool(
     'clear_dub_automation',
     'Remove every recorded DUB automation lane (parameters prefixed "dub.") from the '
       + 'project, leaving musical automation untouched. A song carrying recorded dub '
@@ -2480,6 +2487,7 @@ export function createMcpServer({ callBrowser = relayCallBrowser }: { callBrowse
           { tool: 'get_audio_analysis', description: 'RMS, peak, FFT, band energy, beat detection' },
           { tool: 'get_audio_context_info', description: 'Web Audio context state' },
           { tool: 'get_playhead_offset', description: 'Grid playhead vs heard audio offset in ms (David Whittaker)' },
+          { tool: 'measure_av_sync', description: 'Note starts vs shown grid row: offset ms per channel and drift, any metered engine' },
           { tool: 'get_voice_state', description: 'Voice allocation state' },
           { tool: 'get_voice_take', description: 'The stored Voice to Notes take: length, voiced span, shaped notes, hits, pitch track summary' },
           { tool: 'get_instrument_level', description: 'Per-instrument audio level' },
