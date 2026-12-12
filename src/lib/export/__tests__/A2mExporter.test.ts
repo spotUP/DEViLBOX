@@ -29,11 +29,7 @@ async function load(data: ArrayBuffer, name: string): Promise<TrackerSong> {
   return song as TrackerSong;
 }
 
-// Blocked on the importer: adplug_get_note (wasm/chip-players/adplug-wasm/src/adplug_wasm.cpp) reads
-// tracks[trackord[p][c]], but trackord holds track+1 (protrack.cpp init_trackord, play does track--), so the
-// grid shows channel c+1 under channel c. With that read shifted the same way in a probe build, the v1 songs
-// export byte-identical and the kulje edit round-trip passes. Unskip once the importer reads trackIdx - 1.
-describe.skip('A2M writer', () => {
+describe('A2M writer', () => {
   beforeAll(() => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     vi.stubGlobal('fetch', async (url: string) => {

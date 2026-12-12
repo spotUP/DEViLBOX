@@ -1774,12 +1774,14 @@ uint32_t adplug_get_note(uint32_t pattern, uint32_t row, uint32_t channel) {
         if (channel >= mp->getNchans()) return 0;
         if (row >= mp->getNrows()) return 0;
 
+        // trackord holds track + 1 (0 = no track), as the play loop reads it (protrack.cpp: track--).
         unsigned short trackIdx = mp->trackord[pattern][channel];
-        unsigned long maxTracks = mp->getNpats() * mp->getNchans() + 1;
-        if (trackIdx >= maxTracks) return 0;
-        if (!mp->tracks[trackIdx]) return 0;
+        if (!trackIdx) return 0;
+        unsigned long track = trackIdx - 1u;
+        if (track >= (unsigned long)mp->getNpats() * mp->getNchans()) return 0;
+        if (!mp->tracks[track]) return 0;
 
-        auto& t = mp->tracks[trackIdx][row];
+        auto& t = mp->tracks[track][row];
         return ((uint32_t)t.note) |
                ((uint32_t)t.inst << 8) |
                ((uint32_t)t.command << 16) |
