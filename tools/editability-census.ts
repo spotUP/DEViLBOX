@@ -43,18 +43,22 @@ export async function measure(rel: string): Promise<Row> {
     raw = readFixture(rel);
     try {
       const file = new File([raw.slice()], path.basename(rel));
+      // Partners beside the song (SMPL.<tune>, *.ip.l ...) read the way the app's bundled-song open reads them.
+      const { acquireNeighbourCompanions } = await import('../src/lib/song/acquireSource');
+      const { directoryOfFile } = await import('../src/lib/import/companionFetch');
+      const companions = await acquireNeighbourCompanions(file.name, directoryOfFile(rel.replace(/^public\//, '')), raw.slice().buffer);
       // Song kinds the app opens outside parseModuleToSong (sunvox, v2m, td-3, GoatTracker, project, header rips):
       // open them as the app does (openSong), then read the song back from the stores the export reads.
       const { classifySong, openSong } = await import('../src/lib/song/openSong');
       const kind = await classifySong(file);
       if (kind && kind !== 'module') {
-        const r = await openSong({ kind: 'file', file }, { origin: 'mcp', start: false, interactive: false });
+        const r = await openSong({ kind: 'file', file, companions }, { origin: 'mcp', start: false, interactive: false });
         if (!r.ok) throw new Error(`openSong ${kind}: ${r.error}`);
         const { liveTrackerSong } = await import('../src/lib/song/liveSong');
         song = liveTrackerSong();
       } else {
         const { parseModuleToSong } = await import('../src/lib/import/parseModuleToSong');
-        song = await parseModuleToSong(file);
+        song = await parseModuleToSong(file, undefined, undefined, undefined, companions);
       }
     } catch (e) {
       try { song = await parseAs(rel, raw); } catch { return { ...base, error: `product: ${String((e as Error).message).slice(0, 110)}` }; }
