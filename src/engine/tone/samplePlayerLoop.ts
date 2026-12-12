@@ -6,7 +6,7 @@
  * live update of a Player that is already sounding both come here, so a loop edit
  * and a fresh voice cannot disagree.
  */
-import type * as Tone from 'tone';
+import * as Tone from 'tone';
 import type { SampleConfig } from '@typedefs/instrument';
 
 /** The sample is a looping one: the Player plays it as a loop. */
@@ -50,4 +50,13 @@ export function stopPlayerKeepLoop(player: { readonly state: string; stop: (time
  */
 export function startPlayerNote(player: { start: (time?: number, offset?: number) => unknown }, time?: number, offset = 0): void {
   player.start(time, offset);
+}
+
+/**
+ * The instrument's sample is still decoding: a rebuilt Player / GrainPlayer / Sampler (any sample edit,
+ * undo, preset change) loads its buffer asynchronously, so a key right after it finds nothing to play.
+ */
+export function sampleVoiceLoading(voice: unknown): boolean {
+  if (voice instanceof Tone.Player || voice instanceof Tone.GrainPlayer) return !voice.buffer?.loaded;
+  return voice instanceof Tone.Sampler && !voice.loaded;
 }

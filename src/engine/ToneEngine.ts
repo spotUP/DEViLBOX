@@ -28,7 +28,7 @@ import { periodToNoteIndex, getPeriodExtended, _registerToneEngineRef } from './
 import { AmigaFilter } from './effects/AmigaFilter';
 import { shimAudioListenerParams } from './tone/firefoxAudioListenerShim';
 import { installNativeContextWorklets } from './tone/nativeContextWorklets';
-import { applyLoopToPlayer, sampleLoops, startPlayerNote, stopPlayerKeepLoop } from './tone/samplePlayerLoop';
+import { applyLoopToPlayer, sampleLoops, sampleVoiceLoading, startPlayerNote, stopPlayerKeepLoop } from './tone/samplePlayerLoop';
 import { registerChannelMeterSink } from './tone/channelMeterFeed';
 import { chipChannelFor, LIVE_VOICE_BASE_CHANNEL } from './furnace-dispatch/chipChannel';
 import { soundingToneVoices, trackToneVoices, untrackToneVoices } from './tone/toneVoiceProbe';
@@ -3191,9 +3191,10 @@ export class ToneEngine {
   private retryingAttack = new Set<number>();
   private retryAfterLoad(
     key: number, instrumentId: number, note: string, velocity: number, config: InstrumentConfig,
-    period?: number, accent?: boolean, slide?: boolean, channelIndex?: number, hammer?: boolean,
+    keyed: boolean, accent?: boolean, slide?: boolean, channelIndex?: number, hammer?: boolean,
   ): boolean {
-    if (period !== undefined || this.retryingAttack.has(key)) return false;
+    // A replayer note (it brings its own period) is timed: played late it would be wrong, so only keys wait.
+    if (!keyed || this.retryingAttack.has(key)) return false;
     this.retryingAttack.add(key);
     const pending = this.instrumentLoadingPromises.get(key) ?? Promise.resolve();
     void Promise.all([pending, Tone.loaded()]).catch(() => {}).then(() => {
@@ -3216,6 +3217,7 @@ export class ToneEngine {
     hammer?: boolean
   ): void {
     recordNoteTrigger('triggerNoteAttack', instrumentId, note, channelIndex);
+    const keyed = period === undefined; // keyboardPeriod below gives a key a period too
     velocity = keyboardVelocity(config.metadata?.modPlayback, velocity, this.amigaPeriodSong, period);
     period = keyboardPeriod(config.metadata?.modPlayback, note, this.amigaPeriodSong, period);
     if (ToneEngine.NOTE_DEBUG) {
@@ -3305,6 +3307,14 @@ export class ToneEngine {
       return; // Audio context not ready
     }
 
+    // Every sample edit, undo or preset change rebuilds the instrument, and its new Player/Sampler decodes
+    // asynchronously: the next key lands on an unloaded buffer. Wait for the load and play it, on every
+    // path (the registry's Sampler hook dropped it silently).
+    if (sampleVoiceLoading(instrument)) {
+      this.retryAfterLoad(this.getInstrumentKey(instrumentId, channelIndex), instrumentId, note, velocity, config, keyed, accent, slide, channelIndex, hammer);
+      return;
+    }
+
     try {
       // Try SynthRegistry hook first (new registry architecture)
       const registryDesc = SynthRegistry.get(config.synthType);
@@ -3352,11 +3362,7 @@ export class ToneEngine {
           // This is actually a Player (MOD/XM sample), handle as Player
           const player = instrument as Tone.Player;
 
-          if (!player.buffer || !player.buffer.loaded) {
-            if (this.retryAfterLoad(key, instrumentId, note, velocity, config, period, accent, slide, channelIndex, hammer)) return;
-            console.warn('[ToneEngine] Player buffer not loaded, skipping');
-            return;
-          }
+          if (!player.buffer || !player.buffer.loaded) return; // still decoding: retried above
 
           // Apply velocity as volume
           const velocityDb = velocity > 0 ? Tone.gainToDb(velocity) : -Infinity;
@@ -3402,10 +3408,7 @@ export class ToneEngine {
           // Regular Sampler (or empty Sampler with no buffers)
           if (actualType === 'EmptySampler') return; // No sample data, skip silently
           const sampler = instrument as Tone.Sampler;
-          if (!sampler.loaded) {
-            this.retryAfterLoad(key, instrumentId, note, velocity, config, period, accent, slide, channelIndex, hammer);
-            return;
-          }
+          if (!sampler.loaded) return; // still decoding: retried above
 
           // Reference-based slicing: Check if this is a sliced instrument
           const isSlicedSample = config.sample?.sliceStart !== undefined && config.sample?.sliceEnd !== undefined;
