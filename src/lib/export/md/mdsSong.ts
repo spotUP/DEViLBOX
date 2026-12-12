@@ -843,7 +843,6 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
 
   // 3. Per channel, per chunk: standalone command bytes.
   const keyOns: MdsKeyOn[] = [];
-  const op1Algs = new Set<number>();
   // FMS/AMS live in B4 beside the pan (EA on an FM track keeps the pan bits). Furnace enables the LFO at reset (genesis.cpp lfoValue=8,
   // reg 22) and MDSDRV never writes 22, so a song that uses the LFO starts with F6 22 08. Off for other songs, keeping their bytes.
   const lfoOf = (n: number) => { const f = m.instruments[n]?.fm; return ((f?.ams ?? 0) & 3) << 4 | ((f?.fms ?? 0) & 7); };
@@ -1242,11 +1241,8 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         if ((kind === 'psg' || kind === 'noise') && (nv === 254 || nv === 255) && sounding && !(psgEnv >= 0 && psgEnvReleases(items[psgEnv]))) { relHeld ||= nv === 254; nv = NO_NOTE; }
         else if (nv >= 253) relHeld = false;
         else if (relHeld && nv > NO_NOTE) { sounding = false; relHeld = false; }
-        // An OP2-OP4 instrument loads only its own operator (driver E1 on an operator track, Furnace genesisext.cpp commitStateExt).
-        // shortcut: the algorithm stays OP1's (Furnace writes the operator instrument's to B2); flag when they differ.
-        const algOf = (n: number) => (m.instruments[n]?.fm?.algorithm ?? 0) & 7;
-        if (op === 1 && nv > NO_NOTE) op1Algs.add(algOf(ins));
-        else if (op > 1 && nv > NO_NOTE && op1Algs.size && !op1Algs.has(algOf(ins))) lossy.add('extended channel 3: OP2-OP4 instrument algorithm differs from OP1\'s (FM3 keeps OP1\'s)');
+        // An OP2-OP4 instrument loads only its own operator plus its algorithm with OP1's feedback (driver E1 on an operator track,
+        // mdsdrv.68k mds_fm_update_ins; Furnace genesisext.cpp commitStateExt, fbAllOps off).
         const cmds: number[] = [];
         const opEd: number[] = []; // cmds index of each 19xx/16xy ED register write: dropped when this row loads the voice
         let pChanged = false, pDrop = false, nChanged = false, vChanged = false, dacOff = false, rowOff = -1;

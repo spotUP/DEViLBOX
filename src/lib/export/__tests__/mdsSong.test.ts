@@ -467,6 +467,16 @@ describe('furnaceToMds', () => {
     expect(s.lossy.some((l) => l.startsWith('extended channel 3: OP2-OP4 instrument other'))).toBe(false);
     expect(s.lossy.some((l) => l.startsWith('extended channel 3: OP2-OP4 instrument algorithm'))).toBe(false);
   });
+  it('notime / waterfall: an OP2-OP4 instrument with another algorithm loads it with OP1\'s feedback (driver B2 write), not lossy', async () => {
+    // genesisext.cpp commitStateExt writes state.alg (the operator instrument's) | state.fb << 3 (OP1's, fbAllOps off) to B2.
+    // The driver skipped B2 for an operator track (@no_fb_alg); it now writes (instrument alg | w_fm3_alg feedback).
+    const drv = readFileSync(join(ROOT, 'third-party/mdsdrv/src/mdsdrv.68k'), 'utf8');
+    expect(drv).toMatch(/move\.b\tw_fm3_alg\(work\),d3[^\n]*\n\tandi\.b\t#\$38,d3/);
+    for (const f of ['notime.fur', 'waterfall.fur']) {
+      const s = await convert(f);
+      expect(s.lossy.some((l) => l.startsWith('extended channel 3: OP2-OP4 instrument algorithm'))).toBe(false);
+    }
+  });
   it('SpareHalloween2: 00xy under a linear 01xx/02xx is held per Furnace tick until the slide reaches its target, not lossy', async () => {
     // playback.cpp nextTick steps the arp only while portaSpeed < 1; 02 08 on FM5/FM6 (o51) and 02 20 / 01 25 on FM1 (o46) never reach
     // note -60 / 119 inside the row, so the arp holds exactly as Furnace holds it. Only 03xx / non-linear slides stay row-level.
