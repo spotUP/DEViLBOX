@@ -450,7 +450,7 @@ function buildEmptyPattern(filename: string, numInstruments: number) {
 }
 
 /** The Quartet (qpa) / Quartet ST (qts) sample file: the song's own SMP.<name>, else the shared SMP.set (either case). */
-function findQuartetSamples(songName: string, companionFiles?: Map<string, ArrayBuffer>): Uint8Array | null {
+export function findQuartetSamples(songName: string, companionFiles?: Map<string, ArrayBuffer>): Uint8Array | null {
   if (!companionFiles) return null;
   for (const cand of [`smp.${songName}`, 'smp.set', 'set.smp']) {
     for (const [key, val] of companionFiles) {

@@ -993,7 +993,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                     Atari ST program (.prg)
                   </h3>
                   <div className="space-y-3 text-sm font-mono text-text-secondary">
-                    <div>Wraps the original SNDH file, with its own 68000 driver, in a TOS program that plays the current subtune at the rate in its timer tag. SNDH songs are read-only here, so no edits are written. Run it on an Atari ST or in Hatari; press a key to stop.</div>
+                    <div>Wraps the original SNDH file, with its own 68000 driver, in a TOS program that plays the current subtune at the rate in its timer tag. SNDH songs are read-only here, so no edits are written. A Quartet ST song runs on the original Atari Quartet player with its sample bank and the grid's note edits; press Space to stop it. Run it on an Atari ST or in Hatari; press a key to stop.</div>
                     {ex.atariStPrgBusy && <div className="text-xs font-mono text-accent-primary">Building the program.</div>}
                   </div>
                 </div>

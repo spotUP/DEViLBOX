@@ -21,6 +21,7 @@ import { nesRomExportAvailable, nesTempoWarning, type NesRegionChoice } from '@/
 import { QUADTONE_PLATFORM } from '@lib/export/zx/zxQuadToneData';
 import { zxPt3TapAvailable } from '@lib/export/zx/zxPt3Export';
 import { atariStPrgAvailable } from '@lib/export/atari/sndhPrg';
+import { quartetPrgAvailable } from '@lib/export/atari/quartetPrg';
 import { FURNACE_SNES_CHIP_ID } from '@/lib/export/tad/tadSongWriter';
 import { useState, useEffect, useCallback } from 'react';
 import { lowOctaveExportRefusal } from '@/lib/tracker/noteValue';
@@ -589,11 +590,22 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     }
   }, [metadata, c64PrgFromGt]);
   // Atari ST program: the SNDH file's own 68000 driver (no edits: SNDH is a read-only scope).
-  const atariStPrgOk = atariStPrgAvailable(useFormatStore((s) => s.sndhFileData));
+  // Quartet ST: the original Atari Quartet player with the edited .4v and its sample bank.
+  const sndhLoaded = atariStPrgAvailable(useFormatStore((s) => s.sndhFileData));
+  const quartetStLoaded = quartetPrgAvailable(useFormatStore((s) => s.uadeEditableFileName), useFormatStore((s) => s.uadeCompanionFiles));
+  const atariStPrgOk = sndhLoaded || quartetStLoaded;
   const [atariStPrgBusy, setAtariStPrgBusy] = useState(false);
   const handleExportAtariStPrg = useCallback(async (downloadFn: (blob: Blob, filename: string) => void, onClose: () => void) => {
     setAtariStPrgBusy(true);
     try {
+      if (!sndhLoaded && quartetStLoaded) {
+        const { exportQuartetStPrg } = await import('@lib/export/atari/quartetPrg');
+        const q = await exportQuartetStPrg();
+        downloadFn(new Blob([q.prg as BlobPart], { type: 'application/octet-stream' }), `${metadata.name || 'song'}.prg`);
+        notify.success(`Atari ST program exported (original Quartet player, 200 Hz, ${q.prg.byteLength} bytes).`);
+        onClose();
+        return;
+      }
       const { exportAtariStPrg } = await import('@lib/export/atari/sndhPrg');
       const r = await exportAtariStPrg();
       downloadFn(new Blob([r.prg as BlobPart], { type: 'application/octet-stream' }), `${metadata.name || 'song'}.prg`);
@@ -604,7 +616,7 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     } finally {
       setAtariStPrgBusy(false);
     }
-  }, [metadata]);
+  }, [metadata, sndhLoaded, quartetStLoaded]);
   const [snesRomBusy, setSnesRomBusy] = useState(false);
   const handleExportSnesRom = useCallback(async (downloadFn: (blob: Blob, filename: string) => void, onClose: () => void) => {
     setSnesRomBusy(true);
