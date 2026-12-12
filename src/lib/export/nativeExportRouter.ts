@@ -407,24 +407,40 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
       return { data, filename: `${baseName}.v2m`, warnings: [] };
     } },
   // TD-3 .seq: an unedited song is its source bytes; an edited grid is written as one .seq record per pattern
-  // (the loader's base octave 2). shortcut: TS writer, the WASM-importer rule gap is in the ledger.
+  // in its source slot (the loader's base octave 2). shortcut: TS writer, the WASM-importer rule gap is in the ledger.
   { id: 'td3', matches: (s) => !!s.td3FileData,
     run: async (s, baseName) => {
       if (!gridIsEdited(s.patterns)) return { data: new Uint8Array(s.td3FileData!.slice(0)), filename: `${baseName}.seq`, warnings: [] };
       const { exportTD3PatternToSeq } = await import('./TD3PatternExporter');
       const { trackerPatternToTD3Steps } = await import('@/midi/sysex/TD3PatternTranslator');
+      // Each pattern goes back into the source slot it was read from (Pattern.td3Slot); the import skips empty
+      // slots, so the source bytes of every slot no pattern claims are kept. Patterns without a source slot
+      // (added after import, or a second copy of one) go after the source records.
+      const src = new Uint8Array(s.td3FileData!);
+      const srcCount = src.length >= 146 ? Math.floor((src.length - 32) / 114) : 0;
+      const used = new Set<number>();
+      const claimed = s.patterns.map((p) => {
+        const k = p.td3Slot;
+        if (k === undefined || k < 0 || k >= srcCount || used.has(k)) return -1;
+        used.add(k);
+        return k;
+      });
+      let next = srcCount;
+      const slots = claimed.map((k) => { if (k >= 0) return k; while (used.has(next)) next++; used.add(next); return next; });
       const warnings: string[] = [];
       const files = s.patterns.map((p, i) => {
         const rows = p.channels[0]?.rows ?? [];
         const { steps, warnings: w } = trackerPatternToTD3Steps(rows, 2);
         warnings.push(...w.map((m) => `Pattern ${i + 1}: ${m}`));
-        return exportTD3PatternToSeq({ group: 0, pattern: i, steps, triplet: false, activeSteps: Math.min(16, p.length) });
+        return exportTD3PatternToSeq({ group: 0, pattern: slots[i], steps, triplet: false, activeSteps: Math.min(16, p.length) });
       });
       if (files.length === 0) throw new Error('TD-3: the song has no patterns to export.');
-      // One 32-byte file header, then each pattern's 114-byte record (TD3PatternLoader reads them in sequence).
-      const data = new Uint8Array(32 + files.length * 114);
-      data.set(files[0].subarray(0, 32), 0);
-      files.forEach((f, i) => data.set(f.subarray(32, 146), 32 + i * 114));
+      // One 32-byte file header, then one 114-byte record per slot (TD3PatternLoader reads them in sequence).
+      const total = Math.max(srcCount, ...slots.map((k) => k + 1));
+      const data = new Uint8Array(32 + total * 114);
+      if (srcCount > 0) data.set(src.subarray(0, 32 + srcCount * 114), 0);
+      else data.set(files[0].subarray(0, 32), 0);
+      files.forEach((f, i) => data.set(f.subarray(32, 146), 32 + slots[i] * 114));
       return { data, filename: `${baseName}.seq`, warnings };
     } },
   // MIDI: an unedited song is its source bytes; an edited grid goes through the MIDI writer.

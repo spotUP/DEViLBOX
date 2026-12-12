@@ -15,6 +15,7 @@ import { withSongLoad } from '@/lib/song/songLifecycle';
 import { setSongLoadPhase, useSongLoadStore, throwIfSongLoadCancelled } from '@/stores/useSongLoadStore';
 import type { InstrumentConfig } from '@/types/instrument';
 import type { Pattern } from '@/types';
+import type { TD3File } from '@lib/import/TD3PatternLoader';
 import { useTrackerStore } from '@/stores/useTrackerStore';
 import { useFormatStore, type FormatStore } from '@/stores/useFormatStore';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
@@ -300,6 +301,42 @@ async function checkModlandFileWithPatternHash(file: File, patternHash: string |
 /**
  * Load a song file (replaces entire project).
  */
+/** TD-3 file to tracker patterns: one per non-empty record, each tagged with its source slot (td3Slot). */
+export async function td3FileToPatterns(td3File: TD3File, instrumentId: number, instrumentIndex: number): Promise<Pattern[]> {
+  const { td3StepsToTrackerCells } = await import('@/midi/sysex/TD3PatternTranslator');
+  // Filter out empty TD3 patterns (all rests / no notes) — the TD-3 often
+  // stores unused initialization patterns at the start of the file.
+  const nonEmptyTD3Patterns = td3File.patterns.filter(
+    p => p.steps.some(s => s.note !== null)
+  );
+
+  return nonEmptyTD3Patterns.map((td3Pattern, idx) => {
+    const cells = td3StepsToTrackerCells(td3Pattern.steps, 2);
+    const patternLength = td3Pattern.length || 16;
+    return {
+      id: `td3-${Date.now()}-${idx}`,
+      name: td3Pattern.name || `TD-3 Pattern ${idx + 1}`,
+      length: patternLength,
+      td3Slot: td3Pattern.index,
+      channels: [{
+        id: `ch-${instrumentId}-${idx}`,
+        name: 'TB-303',
+        muted: false,
+        solo: false,
+        collapsed: false,
+        volume: 100,
+        pan: 0,
+        instrumentId: instrumentId,
+        color: '#ec4899',
+        rows: cells.slice(0, patternLength).map(cell => ({
+          ...cell,
+          instrument: cell.note ? instrumentIndex : 0
+        }))
+      }]
+    };
+  });
+}
+
 export async function loadSongFile(file: File, options: FileLoadOptions, preReadBuffer?: ArrayBuffer): Promise<FileLoadResult> {
   // Loading an external song — prevent auto-save from overwriting user's saved project
   clearExplicitlySaved();
@@ -527,7 +564,6 @@ export async function loadSongFile(file: File, options: FileLoadOptions, preRead
     // loaded song and writes the stores directly.
     const replaceSong = Boolean(options.replacePatterns) && !options.preserveInstruments;
     const { parseTD3File } = await import('@lib/import/TD3PatternLoader');
-    const { td3StepsToTrackerCells } = await import('@/midi/sysex/TD3PatternTranslator');
     const { createDefaultTB303Instrument } = await import('@lib/instrumentFactory');
 
     const td3Buf = await file.arrayBuffer();
@@ -556,40 +592,10 @@ export async function loadSongFile(file: File, options: FileLoadOptions, preRead
       ? 1
       : useInstrumentStore.getState().instruments.findIndex(i => i.id === tb303Instrument.id) + 1;
 
-    // Filter out empty TD3 patterns (all rests / no notes) — the TD-3 often
-    // stores unused initialization patterns at the start of the file.
-    const nonEmptyTD3Patterns = td3File.patterns.filter(
-      p => p.steps.some(s => s.note !== null)
-    );
-
-    if (nonEmptyTD3Patterns.length === 0) {
+    const importedPatterns = await td3FileToPatterns(td3File, tb303Instrument.id, instrumentIndex);
+    if (importedPatterns.length === 0) {
       return { success: false, error: 'All TD-3 patterns are empty (no notes)' };
     }
-
-    const importedPatterns = nonEmptyTD3Patterns.map((td3Pattern, idx) => {
-      const cells = td3StepsToTrackerCells(td3Pattern.steps, 2);
-      const patternLength = td3Pattern.length || 16;
-      return {
-        id: `td3-${Date.now()}-${idx}`,
-        name: td3Pattern.name || `TD-3 Pattern ${idx + 1}`,
-        length: patternLength,
-        channels: [{
-          id: `ch-${tb303Instrument.id}-${idx}`,
-          name: 'TB-303',
-          muted: false,
-          solo: false,
-          collapsed: false,
-          volume: 100,
-          pan: 0,
-          instrumentId: tb303Instrument.id,
-          color: '#ec4899',
-          rows: cells.slice(0, patternLength).map(cell => ({
-            ...cell,
-            instrument: cell.note ? instrumentIndex : 0
-          }))
-        }]
-      };
-    });
 
     const importedMessage = `Imported ${importedPatterns.length} TD-3 pattern(s)${
       td3File.patterns.length > importedPatterns.length
