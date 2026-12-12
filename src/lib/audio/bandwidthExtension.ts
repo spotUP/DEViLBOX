@@ -66,11 +66,25 @@ export function regrowAbove(y: Float32Array, x48: Float32Array, cutoff: number, 
 /** Regrown band level against the octave below the native Nyquist, before the strength gain. 0.25: enhancedModIsBrighter.test.ts -19.8 dB above 8 kHz vs -22.8 original. */
 const REGROWN_LEVEL = 0.25;
 
-/** Scale down to peak 1 when over it, so the 8-bit chip copy and the 16-bit WAV do not clip. */
-function limitPeak(y: Float32Array): void {
-  let peak = 0;
-  for (const v of y) peak = Math.max(peak, Math.abs(v));
-  if (peak > 1) for (let i = 0; i < y.length; i++) y[i] /= peak;
+/**
+ * Keep the band below the native Nyquist exactly as the band-limited input `x48`, in place: only the
+ * model's change above `cutoff` (8th-order highpass) stays. The model lowered that band by 0.3-2 dB
+ * (output peak about 0.85, its final tanh) and the old peak normalisation then scaled whole samples down by up to 6 dB
+ * once the regrown band pushed the peak over 1, so the enhanced song played thinner (2026-12-12,
+ * a sleep so deep: jstbass5 -1.7 dB at 150-500 Hz, jsthatbdrum1 -3.1 dB below 150 Hz).
+ */
+export function keepInBand(y: Float32Array, x48: Float32Array, cutoff: number): void {
+  if (cutoff >= 0.45 * BWE_RATE) return;
+  const change = highpass(highpass(y.map((v, i) => v - x48[i]), cutoff), cutoff);
+  for (let i = 0; i < y.length; i++) y[i] = x48[i] + change[i];
+}
+
+/**
+ * Clip to +-1 so the 8-bit chip copy and the 16-bit WAV hold it. Only peaks clip (sinc overshoot of a
+ * full-scale 8-bit sample, the regrown band on top); scaling the whole sample down lost its level.
+ */
+function clipPeak(y: Float32Array): void {
+  for (let i = 0; i < y.length; i++) y[i] = Math.max(-1, Math.min(1, y[i]));
 }
 
 /** Output length at 48 kHz for `n` frames at `rate`. */
@@ -159,8 +173,9 @@ export async function extendBandwidth(
   if (!loop || !(loop.start >= 0 && loop.end > loop.start && loop.end <= x.length)) {
     const x48 = upsample(x, rate, total);
     const y = await runBwe(ort, session, x48, onProgress);
+    keepInBand(y, x48, rate / 2);
     regrowAbove(y, x48, rate / 2, gain);
-    limitPeak(y);
+    clipPeak(y);
     return y;
   }
   const { start, end } = loop;
@@ -173,6 +188,7 @@ export async function extendBandwidth(
   const x48 = upsample(ext, rate, bweLength(ext.length, rate));
   const y = await runBwe(ort, session, x48, onProgress);
   // Filtered before slicing: the body's second pass starts with the filter state the loop has when it repeats.
+  keepInBand(y, x48, rate / 2);
   regrowAbove(y, x48, rate / 2, gain);
   const s48 = bweLength(start, rate);
   const e48 = bweLength(end, rate);
@@ -182,6 +198,6 @@ export async function extendBandwidth(
   out.set(y.subarray(e48, e48 + (e48 - s48)), s48);
   // After the loop end only a one-shot read reaches; it keeps the plain upsample.
   if (e48 < total) out.set(upsample(x, rate, total).subarray(e48), e48);
-  limitPeak(out);
+  clipPeak(out);
   return out;
 }
