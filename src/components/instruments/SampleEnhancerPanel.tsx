@@ -10,6 +10,7 @@ import {
   applyReverse,
 } from '../../utils/audio/SampleProcessing';
 import type { ProcessedResult } from '../../utils/audio/SampleProcessing';
+import { previewEnhanceBuffer, type EnhancePreviewStage } from '../../lib/audio/enhancePreview';
 import { runNeuralEnhancement } from '../../utils/audio/NeuralEnhancerWorker';
 import { Knob } from '../controls/Knob';
 import { Button } from '../ui/Button';
@@ -22,6 +23,8 @@ export interface EnhanceWaveView {
   compare: AudioBuffer | null;
   /** 0-1 of the sample processed so far, while the neural enhancer runs. */
   progress?: number;
+  /** Shown over the waveform, e.g. while it is a knob preview rather than a rendered result. */
+  label?: string;
 }
 
 export interface SampleEnhancerPanelProps {
@@ -58,6 +61,23 @@ export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
   const [denoiseThresh, setDenoiseThresh] = useState(-60);
   const [stereoWidth, setStereoWidth] = useState(20);
   const [punchAmount, setPunchAmount] = useState(30);
+
+  // Knob preview: the stage whose knob moved last, re-estimated in JS once per frame and drawn on the editor's waveform.
+  const [previewKind, setPreviewKind] = useState<EnhancePreviewStage['kind'] | null>(null);
+  const [previewBuffer, setPreviewBuffer] = useState<AudioBuffer | null>(null);
+  const onDrive = useCallback((v: number) => { setDrive(v); setPreviewKind('exciter'); }, []);
+  const onFreq = useCallback((v: number) => { setFreq(v); setPreviewKind('exciter'); }, []);
+  const onMix = useCallback((v: number) => { setMix(v); setPreviewKind('exciter'); }, []);
+  const onThresh = useCallback((v: number) => { setDenoiseThresh(v); setPreviewKind('denoise'); }, []);
+  const onPunch = useCallback((v: number) => { setPunchAmount(v); setPreviewKind('punch'); }, []);
+  useEffect(() => {
+    if (!previewKind || !audioBuffer) { setPreviewBuffer(null); return; }
+    const stage: EnhancePreviewStage = previewKind === 'exciter' ? { kind: 'exciter', drive, mix, frequency: freq }
+      : previewKind === 'denoise' ? { kind: 'denoise', threshold: denoiseThresh }
+      : { kind: 'punch', amount: punchAmount };
+    const id = requestAnimationFrame(() => setPreviewBuffer(previewEnhanceBuffer(audioBuffer, stage)));
+    return () => cancelAnimationFrame(id);
+  }, [previewKind, audioBuffer, drive, mix, freq, denoiseThresh, punchAmount]);
 
   const handleProcess = useCallback(async (
     type: 'exciter' | 'denoise' | 'stereo' | 'punch' | 'neural' | 'normalize' | 'trim' | 'reverse'
@@ -173,8 +193,9 @@ export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
   useEffect(() => {
     if (afterBuffer) onWaveView({ buffer: afterBuffer, compare: beforeBuffer });
     else if (waveProgress !== undefined && beforeBuffer) onWaveView({ buffer: beforeBuffer, compare: null, progress: waveProgress });
+    else if (previewBuffer && audioBuffer) onWaveView({ buffer: previewBuffer, compare: audioBuffer, label: 'Preview (estimate)' });
     else onWaveView(null);
-  }, [afterBuffer, beforeBuffer, waveProgress, onWaveView]);
+  }, [afterBuffer, beforeBuffer, waveProgress, previewBuffer, audioBuffer, onWaveView]);
   useEffect(() => () => onWaveView(null), [onWaveView]);
 
   // ── Apply / Discard ─────────────────────────────────────────────────
@@ -183,6 +204,7 @@ export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
     stopPreview();
     onBufferProcessed(pendingResult);
     notify.success('Enhancement applied');
+    setPreviewKind(null);
     setPendingResult(null);
     setBeforeBuffer(null);
     setAfterBuffer(null);
@@ -311,9 +333,9 @@ export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
               <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">Harmonic Exciter</span>
             </div>
             <div className="grid grid-cols-3 gap-2">
-              <Knob label="DRIVE" value={drive} min={0} max={100} onChange={setDrive} size="sm" color="var(--color-accent)" />
-              <Knob label="FREQ" value={freq} min={2000} max={10000} unit="Hz" onChange={setFreq} size="sm" color="var(--color-accent-secondary)" />
-              <Knob label="MIX" value={mix} min={0} max={100} unit="%" onChange={setMix} size="sm" tone="success" />
+              <Knob label="DRIVE" value={drive} min={0} max={100} onChange={onDrive} size="sm" color="var(--color-accent)" />
+              <Knob label="FREQ" value={freq} min={2000} max={10000} unit="Hz" onChange={onFreq} size="sm" color="var(--color-accent-secondary)" />
+              <Knob label="MIX" value={mix} min={0} max={100} unit="%" onChange={onMix} size="sm" tone="success" />
             </div>
             <Button variant="primary" size="sm" fullWidth onClick={() => handleProcess('exciter')} disabled={isProcessing || parentLoading || !!pendingResult} icon={<Wand2 size={12} />}>
               Apply Exciter
@@ -326,7 +348,7 @@ export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
               <Eraser size={14} className="text-accent-highlight" />
               <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">Quantization Denoise</span>
             </div>
-            <Knob label="THRESH" value={denoiseThresh} min={-100} max={-20} unit="dB" onChange={setDenoiseThresh} size="sm" color="var(--color-synth-modulation)" />
+            <Knob label="THRESH" value={denoiseThresh} min={-100} max={-20} unit="dB" onChange={onThresh} size="sm" color="var(--color-synth-modulation)" />
             <Button variant="default" size="sm" fullWidth onClick={() => handleProcess('denoise')} disabled={isProcessing || parentLoading || !!pendingResult} icon={<Eraser size={12} />}>
               Clean 8-bit Noise
             </Button>
@@ -341,7 +363,7 @@ export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
               <Hammer size={14} className="text-accent-warning" />
               <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">Transient Punch</span>
             </div>
-            <Knob label="PUNCH" value={punchAmount} min={0} max={100} onChange={setPunchAmount} size="sm" color="var(--color-accent)" />
+            <Knob label="PUNCH" value={punchAmount} min={0} max={100} onChange={onPunch} size="sm" color="var(--color-accent)" />
             <Button variant="default" size="sm" fullWidth onClick={() => handleProcess('punch')} disabled={isProcessing || parentLoading || !!pendingResult} icon={<Hammer size={12} />}>
               Sharpen Attacks
             </Button>

@@ -1534,6 +1534,11 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
           className="absolute inset-0 w-full h-[150px] pointer-events-none"
           
         />
+        {waveView?.label && (
+          <span className="absolute top-1 right-2 px-1 rounded bg-dark-bg/80 text-[10px] font-mono text-accent-warning pointer-events-none">
+            {waveView.label}
+          </span>
+        )}
         {/* Slice view: hit class label at each slice start; dimmed = detected, solid = set by hand. Click to change. */}
         {showBeatSlicer && audioBuffer && slicer.slices.map((sl, i) => {
           const hitClass = sl.hitClass ?? slicer.hitClasses[i];

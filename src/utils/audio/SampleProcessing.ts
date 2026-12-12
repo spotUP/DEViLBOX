@@ -1,6 +1,10 @@
 /**
  * Offline sample processing utilities
  */
+import {
+  EXCITER_AIR_SHELF, EXCITER_HIGHPASS_Q, PUNCH_HIGHPASS, punchGain, exciterDryGain, exciterRenderRate,
+  exciterCurve, denoiseCurve,
+} from '../../lib/audio/enhancePreview';
 
 export interface ExciterOptions {
   drive: number;      // 0-100
@@ -21,7 +25,7 @@ export async function applySpectralExciter(
   options: ExciterOptions
 ): Promise<ProcessedResult> {
   const { drive, mix, frequency } = options;
-  const targetSampleRate = Math.max(buffer.sampleRate, 44100);
+  const targetSampleRate = exciterRenderRate(buffer.sampleRate);
   const targetLength = Math.ceil(buffer.duration * targetSampleRate);
 
   const offlineContext = new OfflineAudioContext(
@@ -36,23 +40,15 @@ export async function applySpectralExciter(
   const highPass = offlineContext.createBiquadFilter();
   highPass.type = 'highpass';
   highPass.frequency.value = frequency;
-  highPass.Q.value = 0.707;
+  highPass.Q.value = EXCITER_HIGHPASS_Q;
 
   const waveShaper = offlineContext.createWaveShaper();
-  const curveSize = 8192;
-  const curve = new Float32Array(curveSize);
-  const k = drive / 5; // Slightly more aggressive harmonics
-  
-  for (let i = 0; i < curveSize; i++) {
-    const x = (i * 2) / curveSize - 1;
-    curve[i] = (1 + k) * x / (1 + k * Math.abs(x));
-  }
-  waveShaper.curve = curve;
+  waveShaper.curve = exciterCurve(drive) as Float32Array<ArrayBuffer>;
 
   const airBoost = offlineContext.createBiquadFilter();
   airBoost.type = 'highshelf';
-  airBoost.frequency.value = 8000;
-  airBoost.gain.value = 4;
+  airBoost.frequency.value = EXCITER_AIR_SHELF.frequency;
+  airBoost.gain.value = EXCITER_AIR_SHELF.gainDb;
 
   const exciterGain = offlineContext.createGain();
   const mixRatio = mix / 100;
@@ -60,7 +56,7 @@ export async function applySpectralExciter(
 
   const dryGain = offlineContext.createGain();
   // Use power-constant mix logic to prevent clipping
-  dryGain.gain.value = Math.sqrt(1 - mixRatio);
+  dryGain.gain.value = exciterDryGain(mix);
 
   source.connect(dryGain);
   dryGain.connect(offlineContext.destination);
@@ -95,27 +91,7 @@ export async function applyDenoise(
   source.buffer = buffer;
 
   const gate = offlineContext.createWaveShaper();
-  const curveSize = 8192;
-  const curve = new Float32Array(curveSize);
-  const threshLinear = Math.pow(10, threshold / 20);
-  const softEdge = threshLinear * 0.2; // Add a small knee to the gate
-  
-  for (let i = 0; i < curveSize; i++) {
-    const x = (i * 2) / curveSize - 1;
-    const absX = Math.abs(x);
-    const sign = x < 0 ? -1 : 1;
-    
-    if (absX < threshLinear - softEdge) {
-      curve[i] = 0;
-    } else if (absX < threshLinear + softEdge) {
-      // Soft knee interpolation
-      const t = (absX - (threshLinear - softEdge)) / (softEdge * 2);
-      curve[i] = sign * x * (t * t);
-    } else {
-      curve[i] = x;
-    }
-  }
-  gate.curve = curve;
+  gate.curve = denoiseCurve(threshold) as Float32Array<ArrayBuffer>;
 
   source.connect(gate);
   gate.connect(offlineContext.destination);
@@ -177,11 +153,11 @@ export async function applyTransientSharpening(
 
   const hp = offlineContext.createBiquadFilter();
   hp.type = 'highpass';
-  hp.frequency.value = 3000;
-  hp.Q.value = 1.5;
+  hp.frequency.value = PUNCH_HIGHPASS.frequency;
+  hp.Q.value = PUNCH_HIGHPASS.q;
 
   const transientGain = offlineContext.createGain();
-  transientGain.gain.value = (amount / 100) * 1.5;
+  transientGain.gain.value = punchGain(amount);
 
   const dryGain = offlineContext.createGain();
   dryGain.gain.value = 1.0;
