@@ -281,8 +281,8 @@ describe('the grid follows the player', () => {
   it('Wally Beben: the engine reports the player position each tick, at the player rate, and the grid moves with it', async () => {
     const fmt = EAGLE_PLAYER_FORMATS.WallyBeben;
     const { engine, load, run } = await engineOnWorklet(fmt);
-    // wicked.wb's grid: speed 1 (a row per player tick), patterns of 8 rows.
-    engine.setGrid({ initialSpeed: 1, restartPosition: 0, songPositions: [0, 1, 2], patterns: [{ length: 8 }, { length: 8 }, { length: 8 }] as never });
+    // wicked.wb's grid: speed 1 (a row per player tick), patterns of 8 rows. Empty channels: no Fxx/Dxx/Bxx, so songTickGrid walks speed ticks per row (215eab4cad walks the cells).
+    engine.setGrid({ initialSpeed: 1, restartPosition: 0, songPositions: [0, 1, 2], patterns: [{ length: 8, channels: [] }, { length: 8, channels: [] }, { length: 8, channels: [] }] as never });
     const seen: Array<{ songPos: number; row: number; ticks: number }> = [];
     engine.onPositionUpdate((p: EaglePlayerPosition) => seen.push(p));
     await load();
@@ -322,7 +322,7 @@ describe('subsongs on the runner', () => {
     useTransportStore.setState({ isPlaying: true });
     const positions: number[] = [];
     engine.onPositionUpdate((p: EaglePlayerPosition) => positions.push(p.ticks));
-    engine.setGrid({ initialSpeed: 6, restartPosition: 0, songPositions: [0], patterns: [{ length: 64 }] as never });
+    engine.setGrid({ initialSpeed: 6, restartPosition: 0, songPositions: [0], patterns: [{ length: 64, channels: [] }] as never });
     await switchSubsong(3);
     running.mockRestore();
     useTransportStore.setState({ isPlaying: false });
