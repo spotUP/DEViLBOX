@@ -14,7 +14,8 @@ describe('packDosRad', () => {
     const tail = com.subarray(driver.length);
     const head = 'DBXRCANON IN D\0SHAYDE\0\0';
     expect(String.fromCharCode(...tail.subarray(0, head.length))).toBe(head);
-    expect(tail.subarray(head.length)).toEqual(rad);
+    expect(tail.subarray(head.length, head.length + rad.length)).toEqual(rad);
+    expect(tail.subarray(head.length + rad.length)).toEqual(new Uint8Array(16));
   });
 
   it('keeps fields printable ASCII so no zero ends one early', () => {

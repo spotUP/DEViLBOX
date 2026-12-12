@@ -37,10 +37,14 @@ export function assertRadTune(rad: Uint8Array): void {
   if (rad[0x10] !== 0x10 && rad[0x10] !== 0x21) throw new Error(`RAD version ${rad[0x10].toString(16)} is not supported.`);
 }
 
+const RAD_EOF_PAD = 16;
+
 export function packDosRad(driver: Uint8Array, rad: Uint8Array, text: DosComText): Uint8Array {
   assertRadTune(rad);
   const tail = dosTail(text);
-  const size = driver.length + tail.length + rad.length;
+  // RADPlayer reads past the end of a truncated tune (backlash.rad's last note). DOS leaves memory past the .COM
+  // image uninitialised, so append zeroes: the reference player sees zeroed memory there (same fix as the MSX ROM).
+  const size = driver.length + tail.length + rad.length + RAD_EOF_PAD;
   if (size > DOS_COM_MAX_BYTES) throw new Error(`Song too large for a DOS .COM (${size} of ${DOS_COM_MAX_BYTES} bytes).`);
   const out = new Uint8Array(size);
   out.set(driver, 0);
