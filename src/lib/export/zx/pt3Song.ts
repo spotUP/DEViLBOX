@@ -155,7 +155,19 @@ function frameTicks(lenTicks: number, loopTick: number, tickHz: number, lossy: L
  * ay.cpp: pitch2 = val (absolute) or pitch2 += val per tick (relative, mode 1); with linear pitch pitch2 is 1/128 note
  * (period * 2^(-pitch2/1536)), else it is subtracted from the period; the period is clamped to 0..4095. */
 /** slide: the note's volume curve baked in (effect 0Axy and cell volumes); the channel volume is then 15. */
-function sampleBytes(macros: FurnaceMacro[], lossy: Lossy, tickHz: number, toneShift: number, forceEnv = false, basePeriod?: number, linear = true, slide?: VolSlide): number[] {
+/** Channel pitch state a note's sample bakes in (playback.cpp): vibrato 04xy (depth y, rate x, fine E4, sine shape) and
+ *  E5xx fine pitch, both in the same 1/128 note (linear) or period units as the pitch macro. */
+export interface Vib { depth: number; rate: number; fine: number; pitch: number }
+const VIB_TABLE = Array.from({ length: 64 }, (_, i) => Math.trunc(127 * Math.sin((i / 64) * 2 * Math.PI)));
+/** Vibrato plus E5 pitch on Furnace tick T of the note. The vibrato position is 0 on the note and advances by the rate on
+ *  every tick, the note tick included (playback.cpp: commit note resets it, then the per-tick block adds the rate).
+ *  shortcut: compat flag continuousVibrato (position kept across notes) is not read; upgrade when a song sets it. */
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+function vibPitch(v: Vib, T: number): number {
+  const pos = (v.rate * (T + 1)) & 63;
+  return v.pitch + Math.trunc(((v.depth * VIB_TABLE[pos] * v.fine) >> 4) / 15);
+}
+function sampleBytes(macros: FurnaceMacro[], lossy: Lossy, tickHz: number, toneShift: number, forceEnv = false, basePeriod?: number, linear = true, slide?: VolSlide, vib?: Vib): number[] {
   const pick = (code: number): FurnaceMacro | undefined => macros.find((x) => x.code === code && x.length > 0);
   for (const mac of macros) if (mac.length > 0 && ![MACRO_VOL, MACRO_ARP, MACRO_NOISE, MACRO_WAVE, MACRO_PITCH, MACRO_PHASE_RESET, ...ENV_MACROS].includes(mac.code)) lossy.add(`macro code ${mac.code} (pitch or other)`);
   const pitch = basePeriod === undefined ? undefined : pick(MACRO_PITCH);
@@ -172,6 +184,26 @@ function sampleBytes(macros: FurnaceMacro[], lossy: Lossy, tickHz: number, toneS
   // Pitch macro offset per frame, from the absolute Furnace tick of that frame (a relative macro accumulates).
   const r = tickHz / FRAME_HZ, at = (f: number): number => Math.floor(f * r + r / 2 + 1e-9);
   let per: ((f: number) => number) | null = null;
+  const vibOn = vib !== undefined && basePeriod !== undefined && (vib.pitch !== 0 || (vib.depth > 0 && vib.rate > 0));
+  const vp = (f: number): number => (vibOn ? vibPitch(vib, at(f)) : 0);
+  const toPer = (p: number): number => {
+    const q = linear ? basePeriod! * 2 ** (-p / 1536) : basePeriod! - p;
+    return Math.round(Math.max(0, Math.min(4095, q)) - basePeriod!);
+  };
+  if (vibOn) {
+    per = (f: number): number => toPer(vp(f));
+    // Unroll the macros to a whole vibrato cycle: P frames hold a whole number of V-tick cycles and of macro loops.
+    const V = vib.depth > 0 && vib.rate > 0 ? 64 / gcd(64, vib.rate) : 1;
+    let pv = 1;
+    while (pv <= MAX_TICKS && Math.abs(((pv * r) / V) % 1) > 1e-6 && Math.abs(((pv * r) / V) % 1) < 1 - 1e-6) pv++;
+    const cyc = idx.length - loop, P = (cyc * pv) / gcd(cyc, pv);
+    const wrap = (f: number): number => (f < idx.length ? idx[f] : idx[loop + ((f - idx.length) % cyc)]);
+    if (V > 1) {
+      // The vibrato phase must also match at the loop start: from frame loop on, every P frames repeat.
+      if (loop + P > MAX_TICKS) lossy.add(`vibrato cycle does not fit ${MAX_TICKS} frames at ${tickHz} Hz (phase drifts)`);
+      idx = Array.from({ length: Math.min(MAX_TICKS, loop + P) }, (_, f) => wrap(f));
+    }
+  }
   if (pitch && basePeriod !== undefined) {
     const pv = expand(pitch, Math.ceil(MAX_TICKS * r) + 2, 0), rel = pitch.mode === 1, abs = expand(pitch, ticks, 0);
     const plen = macroSpan(pitch), ploop = macroLoop(pitch);
@@ -182,11 +214,7 @@ function sampleBytes(macros: FurnaceMacro[], lossy: Lossy, tickHz: number, toneS
       return acc;
     };
     // Absolute: the frame's (looped) tick. Relative: the frame's real tick, since the sum does not loop.
-    per = (f: number): number => {
-      const p = rel ? p2(at(f)) : abs[idx[Math.min(f, idx.length - 1)]];
-      const q = linear ? basePeriod * 2 ** (-p / 1536) : basePeriod - p;
-      return Math.round(Math.max(0, Math.min(4095, q)) - basePeriod);
-    };
+    per = (f: number): number => toPer((rel ? p2(at(f)) : abs[idx[Math.min(f, idx.length - 1)]]) + vp(f));
     // A looping relative macro keeps bending: unroll the frames (other macros wrap at their loop) until the
     // period settles at a clamp or MAX_TICKS frames, then hold the last frame.
     const ramps = rel && ploop >= 0 && pv.slice(ploop, plen).some((x) => x !== 0);
@@ -410,15 +438,16 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   // Past bendCap bent samples (or the sample limit) a bent note falls back to its unbent sample.
   let bent = 0;
   // cut (a release tail): 0 when the tail has no free sample slot.
-  const sampleFor = (ins: Ins, shift: number, forceEnv: boolean, n: number, slide?: VolSlide, bend = true, cut = false): number => {
-    const bends = bend && ins.macros.some((x) => x.code === MACRO_PITCH && x.length > 0);
+  const sampleFor = (ins: Ins, shift: number, forceEnv: boolean, n: number, slide?: VolSlide, bend = true, cut = false, vib?: Vib): number => {
+    const vibOn = vib !== undefined && (vib.pitch !== 0 || (vib.depth > 0 && vib.rate > 0));
+    const bends = bend && (vibOn || ins.macros.some((x) => x.code === MACRO_PITCH && x.length > 0));
     const base = bends ? pt3Period(tune, Math.max(0, Math.min(95, n)), clock) + shift : undefined;
-    const b = sampleBytes(ins.macros, lossy, tickHz, shift, forceEnv && !ins.macros.some((x) => x.code === MACRO_WAVE && x.length > 0), base, linear, slide);
+    const b = sampleBytes(ins.macros, lossy, tickHz, shift, forceEnv && !ins.macros.some((x) => x.code === MACRO_WAVE && x.length > 0), base, linear, slide, bends && vibOn ? vib : undefined);
     const k = b.join(',');
     const hit = sampleKey.get(k);
     if (hit !== undefined) return hit;
     if (bends && (bent >= bendCap || samples.length >= MAX_SAMPLES)) {
-      lossy.add('pitch macro on some notes (dropped so the module fits)');
+      lossy.add(vibOn ? 'vibrato or E5 pitch on some notes (dropped so the module fits)' : 'pitch macro on some notes (dropped so the module fits)');
       return sampleFor(ins, shift, forceEnv, n, slide, false, cut);
     }
     if (bends) bent++;
@@ -441,6 +470,19 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     const o = addOrnament([loop, idx.length, ...idx.map((t) => steps[Math.floor(t / arpLen)])]);
     arpOrn.set(v, o);
     return o;
+  };
+  // Effect 00 over an arp macro (ay.cpp: the macro step is added to the note the effect sets): both sum per tick. The
+  // sum repeats from the macro loop (or its last step) every lcm(macro cycle, 3 * arpLen) ticks.
+  const arpWithMacro = (ins: Ins, v: number, plain: number): number => {
+    const mac = ins.macros.find((x) => x.code === MACRO_ARP && x.length > 0);
+    if (!mac || ins.fixed !== null) return ins.fixed !== null ? ins.orn : plain;
+    const span = macroSpan(mac), ml = macroLoop(mac);
+    const start = ml < 0 ? span - 1 : ml, mc = ml < 0 ? 1 : span - ml, ec = 3 * arpLen;
+    const len = start + (mc * ec) / gcd(mc, ec);
+    const mv = expand(mac, len, 0).map((x) => (arpFixed(x) ? 0 : x | 0));
+    const eff = [0, v >> 4, v & 15];
+    const { idx, loop } = frameTicks(len, start, tickHz, lossy, 'arp macro with effect 00');
+    return addOrnament([loop, idx.length, ...idx.map((t) => Math.max(-96, Math.min(96, mv[t] + eff[Math.floor((t % ec) / arpLen)])) & 0xff)]);
   };
 
   // Tuning from the notes the song plays (fixed arp notes included).
@@ -467,6 +509,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   let speedIdx = 0, ticksAt = 0, frames = 0, curDelay = -1, firstDelay = -1;
   const chan = [0, 1, 2].map(() => ({ ins: -1, arp: -1, shift: 0, outSample: -1, outOrn: -1, n: 0, env22: false, autoNum: 0, autoDen: 0, envOut: false,
     // Furnace slide: note (nv), pitch in 1/128 note, target, speed per tick (0 = none), E1/E2 (target becomes the note).
+    vib: { depth: 0, rate: 0, fine: 15, pitch: 0 } as Vib, arpV: 0,
     fnv: -1, pos: 0, slTarget: 0, slSpeed: 0, slNote: false, slTargetNote: 0,
     // PT3 glissando: CrTnSl the player holds, last emitted "d,s" ('' = stopped), counter back at d on the next row start.
     cur: 0, gl: '', glPhase: false,
@@ -604,12 +647,20 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
         if (cell) {
           if (cell.instrument >= 0) st.ins = cell.instrument;
           for (const e of cell.effects) {
-            if (e.type === 0x00) st.arp = e.value > 0 ? arpOrnament(e.value) : -1;
+            if (e.type === 0x00) { st.arp = e.value > 0 ? arpOrnament(e.value) : -1; st.arpV = e.value; }
             if (e.type === 0x22) { envShape = e.value >> 4; st.env22 = (e.value & 15) !== 0; }
             if (e.type === 0x29) { st.autoNum = e.value >> 4; st.autoDen = e.value & 15; }
             if (e.type === 0x23) envPeriod = (envPeriod & 0xff00) | e.value;
             if (e.type === 0x24) envPeriod = (envPeriod & 0xff) | (e.value << 8);
           }
+          // Vibrato and E5 pitch are baked into the note's sample; a change while a note sounds waits for the next note.
+          const vibWas = JSON.stringify(st.vib);
+          for (const e of cell.effects) {
+            if (e.type === 0x04) st.vib = { ...st.vib, depth: e.value & 15, rate: e.value >> 4 };
+            if (e.type === 0xe4) st.vib = { ...st.vib, fine: e.value };
+            if (e.type === 0xe5) st.vib = { ...st.vib, pitch: e.value - 0x80 };
+          }
+          const vibChanged = JSON.stringify(st.vib) !== vibWas;
           if (cell.volume >= 0) st.vol = Math.min(15, cell.volume) << 8;
           for (const e of cell.effects) if (e.type === 0x0a) st.volSpeed = volSlideSpeed(e.value);
           let nv = convertFurnaceNoteValue(cell);
@@ -637,6 +688,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
             st.fnv = nv; st.pos = toPos(nv); st.cur = 0; st.gl = '';
           }
           const isNote = note >= 0x50 && note < 0xc0;
+          if (vibChanged && !isNote && st.on) lossy.add('vibrato or E5 change without a note (held until the next note)');
           // A note whose volume moves before the next note (0A, or cell volumes re-hitting a fade) bakes that curve into its
           // sample at channel volume 15. shortcut: the look-ahead stops at the pattern end; later changes are held.
           if (isNote) {
@@ -670,8 +722,8 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
           }
           if (st.ins >= 0 && (note !== 0xd0 || cell.instrument >= 0)) {
             const ins = tail ?? instrument(st.ins);
-            const sample = sampleFor(ins, st.shift, st.env22, st.n, st.baked, true, tail !== null);
-            const orn = st.arp >= 0 ? st.arp : ins.orn;
+            const sample = sampleFor(ins, st.shift, st.env22, st.n, st.baked, true, tail !== null, st.vib);
+            const orn = st.arp >= 0 ? arpWithMacro(ins, st.arpV, st.arp) : ins.orn;
             if (sample === 0) { lossy.add('macro release tail (no free PT3 sample; note cut)'); note = 0xc0; }
             else if (sampleUsesEnv(samples[sample - 1] ?? [])) {
               // shortcut: PT3 retriggers R13 on every envelope command; Furnace only when the shape value changes.
@@ -694,7 +746,8 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
             }
           }
           for (const e of cell.effects) {
-            if (e.type < 0 || [0x00, 0x09, 0x0f, 0x0b, 0x0d, 0x22, 0x23, 0x24, 0x29].includes(e.type)) continue;
+            if (e.type < 0 || [0x00, 0x04, 0x09, 0x0f, 0x0b, 0x0d, 0x22, 0x23, 0x24, 0x29, 0xe4, 0xe5].includes(e.type)) continue;
+            if (e.type === 0xe3 && e.value === 0) continue;
             if (e.type === 0x0a && (isNote || e.value <= 0 || (st.baked && o === st.bakeO && r <= st.bakeEnd))) continue;
             if (slideOn(ch) && [0x01, 0x02, 0xe1, 0xe2].includes(e.type)) continue;
             lossy.add(`effect ${e.type.toString(16).toUpperCase().padStart(2, '0')}`);

@@ -138,4 +138,31 @@ describe('furnaceToPt3', () => {
     expect(chA).toContain(0xd2);
     expect(chA.indexOf(0xd1)).toBeGreaterThan(chA.indexOf(0xd2));
   });
+
+  it('bakes 04 vibrato into the note sample tone offsets instead of dropping it', () => {
+    // AY-3-8910_Jam ch C: 04xy on the note row. playback.cpp adds ((depth*vibTable[pos]*15)>>4)/15 to the pitch each tick.
+    const mod = tinyModule();
+    const rows = (mod.patterns.get('0_0_0') as unknown as { rows: { effects: { type: number; value: number }[] }[] }).rows;
+    rows[0].effects = [{ type: 0x04, value: 0x48 }];
+    const r = furnaceToPt3(mod);
+    expect(r.lossy.filter((x) => /04|vibrato/.test(x))).toEqual([]);
+    const m = r.module, ptr = m[105 + 2] | (m[106 + 2] << 8);
+    const tones = Array.from({ length: m[ptr + 1] }, (_, f) => (m[ptr + 2 + 4 * f + 2] | (m[ptr + 2 + 4 * f + 3] << 8)) << 16 >> 16);
+    expect(new Set(tones).size).toBeGreaterThan(2);
+  });
+
+  it('sums an 00 arp effect with the instrument arp macro, as ay.cpp calcArp does', () => {
+    // AY-3-8910_Jam ins 3: arp macro falls one semitone per tick; 00 on the row adds on top, never replaces it.
+    const mod = Object.assign(tinyModule(), { instruments: [{ macros: [
+      { code: 0, length: 1, loop: -1, delay: 0, speed: 1, data: [15] },
+      { code: 1, length: 3, loop: -1, delay: 0, speed: 1, data: [5, 4, 3] },
+    ] }] });
+    const rows = (mod.patterns.get('0_0_0') as unknown as { rows: { effects: { type: number; value: number }[] }[] }).rows;
+    rows[0].effects = [{ type: 0x00, value: 0x47 }];
+    const m = furnaceToPt3(mod).module;
+    const orns = Array.from({ length: 15 }, (_, n) => m[169 + 2 * n + 2] | (m[170 + 2 * n + 2] << 8)).filter((o) => o > 0 && o < m.length);
+    const values = orns.flatMap((o) => Array.from({ length: m[o + 1] }, (_, k) => (m[o + 2 + k] << 24) >> 24));
+    // First tick: macro 5 + arp stage 0 (0) = 5; a pure effect ornament would start on 0.
+    expect(values).toContain(5);
+  });
 });
