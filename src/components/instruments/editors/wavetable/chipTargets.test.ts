@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CHIP_TARGETS, CHIP_TARGET_ORDER, chipLimitsLabel, detectChipTarget, fitsChipTarget } from './chipTargets';
+import { CHIP_TARGETS, CHIP_TARGET_ORDER, chipLimitsLabel, detectChipTarget, fitsChipTarget, stepLengthPow2 } from './chipTargets';
 
 // Width x height from third-party/furnace-master/src/engine/sysDef.cpp (waveWid, waveHei).
 const FURNACE: Record<string, [number, number]> = {
@@ -31,5 +31,22 @@ describe('chip limits', () => {
     expect(fitsChipTarget(CHIP_TARGETS.gameboy, 32, 31)).toBe(false);
     expect(fitsChipTarget(CHIP_TARGETS.n163, 34, 15)).toBe(false);
     expect(fitsChipTarget(CHIP_TARGETS.n163, 36, 15)).toBe(true);
+  });
+});
+
+describe('stepLengthPow2', () => {
+  const g = CHIP_TARGETS['generic-32x16'];
+  it('doubles and halves through powers of two', () => {
+    expect(stepLengthPow2(g, 32, 1)).toBe(64);
+    expect(stepLengthPow2(g, 32, -1)).toBe(16);
+  });
+  it('moves a non-power-of-two length to the nearest power of two', () => {
+    expect(stepLengthPow2(g, 48, 1)).toBe(64);
+    expect(stepLengthPow2(g, 48, -1)).toBe(32);
+  });
+  it('stops at the target range', () => {
+    expect(stepLengthPow2(g, g.maxLen, 1)).toBe(g.maxLen);
+    expect(stepLengthPow2(g, g.minLen, -1)).toBe(g.minLen);
+    expect(stepLengthPow2(CHIP_TARGETS.n163, 128, 1)).toBe(252);
   });
 });

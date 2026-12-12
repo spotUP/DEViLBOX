@@ -23,7 +23,7 @@ import {
   StudioToolbar, DrawCanvas, HarmonicPanel, MathPanel, PresetBrowser, LivePanels,
   type StudioMode, type StudioLayout,
   CHIP_TARGETS, detectChipTarget, type ChipTargetId, type ChipTarget,
-  chipLimitsLabel, fitsChipTarget, snapLength, WAVE_LIST_MAX, WaveExportPanel,
+  chipLimitsLabel, fitsChipTarget, snapLength, stepLengthPow2, WAVE_LIST_MAX, WaveExportPanel,
   applyChipTarget, requantize, dcRemove, normalize, invert as invertOp, reverse as reverseOp,
   mirrorLeftToRight, quarterWaveReflect, phaseAlignToPeak,
 } from './wavetable';
@@ -449,7 +449,7 @@ export const WavetableEditor: React.FC<WavetableEditorProps> = ({
             <div className="flex items-center gap-2">
               <span className="text-text-muted">Length:</span>
               <Button variant="ghost" size="sm"
-                onClick={() => resizeWavetable(length - targetConfig.lenStep)}
+                onClick={() => resizeWavetable(stepLengthPow2(targetConfig, length, -1))}
                 className="text-text-muted hover:text-text-primary disabled:opacity-40"
                 disabled={targetConfig.lockedLen || length <= targetConfig.minLen}
               >
@@ -457,7 +457,7 @@ export const WavetableEditor: React.FC<WavetableEditorProps> = ({
               </Button>
               <span className="text-text-primary">{length}</span>
               <Button variant="ghost" size="sm"
-                onClick={() => resizeWavetable(length + targetConfig.lenStep)}
+                onClick={() => resizeWavetable(stepLengthPow2(targetConfig, length, 1))}
                 className="text-text-muted hover:text-text-primary disabled:opacity-40"
                 disabled={targetConfig.lockedLen || length >= targetConfig.maxLen}
               >

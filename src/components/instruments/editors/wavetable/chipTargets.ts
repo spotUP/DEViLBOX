@@ -238,6 +238,17 @@ export function snapLength(target: ChipTarget, len: number): number {
 }
 
 /**
+ * Next length one octave up (dir 1) or down (dir -1): the next power of two,
+ * clamped to the target range. A non-power-of-two length moves to the nearest
+ * power of two in that direction. Returns len when no move is possible.
+ */
+export function stepLengthPow2(target: ChipTarget, len: number, dir: 1 | -1): number {
+  const exp = dir > 0 ? Math.floor(Math.log2(len)) + 1 : Math.ceil(Math.log2(len)) - 1;
+  const next = Math.max(target.minLen, Math.min(target.maxLen, 2 ** exp));
+  return dir > 0 ? Math.max(len, next) : Math.min(len, next);
+}
+
+/**
  * Pick the best-matching chip target for an existing wavetable.
  * Used to initialize the dropdown when editing an existing waveform.
  */
