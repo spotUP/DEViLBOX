@@ -119,7 +119,7 @@ const IconBtn: React.FC<{
     disabled={disabled}
     title={title}
     className={
-      'p-1.5 rounded transition-colors ' +
+      'px-1.5 rounded transition-colors ' +
       (active
         ? 'bg-accent-primary/30 text-accent-primary'
         : disabled
@@ -1558,7 +1558,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
             : <Music size={16} className="text-accent-primary" />}
           {isGranular ? 'GRANULAR SAMPLE' : 'SAMPLE EDITOR'}
         </h3>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 [&_button]:h-6 [&_button]:py-0">
           {audioBuffer && (
             <>
               <Button variant="ghost" size="sm"
@@ -1703,7 +1703,8 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
           )}
 
           {/* ─── Main toolbar ────────────────────────────────────── */}
-          <div className="flex items-center gap-2 flex-wrap">
+          {/* Every control in this row is 24px, the CustomSelect trigger height (h-6). */}
+          <div className="flex items-center gap-2 flex-wrap [&_button]:h-6 [&_button]:py-0">
             {/* File & playback */}
             <Button
               variant="primary"
@@ -1843,7 +1844,6 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
               value={exportFormat}
               onChange={(v) => setExportFormat(v as SampleExportFormat)}
               options={SAMPLE_EXPORT_FORMATS.map((f) => ({ value: f.value, label: f.label }))}
-              className="input"
               title="File format for Export"
             />
             <Button

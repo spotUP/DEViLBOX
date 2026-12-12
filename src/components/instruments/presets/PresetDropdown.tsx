@@ -168,7 +168,7 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
 
   if (presets.length === 0) {
     return (
-      <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-dark-bgSecondary border border-dark-border opacity-50 cursor-not-allowed text-sm" title="No presets available for this synth type">
+      <div className="flex items-center gap-2 h-6 px-3 rounded-lg bg-dark-bgSecondary border border-dark-border opacity-50 cursor-not-allowed text-[10px]" title="No presets available for this synth type">
         <Music size={14} className="text-text-muted" />
         <span className="text-text-secondary">No Presets</span>
       </div>
@@ -181,7 +181,7 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
     <div className="relative" ref={dropdownRef}>
       <Button variant="default" size="sm" data-ui="button"
         onClick={toggleOpen}
-        className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-dark-bgSecondary border border-dark-border hover:border-text-muted transition-colors text-sm max-w-[200px]"
+        className="flex items-center gap-2 h-6 py-0 px-3 rounded-lg bg-dark-bgSecondary border border-dark-border hover:border-text-muted transition-colors text-[10px] max-w-[200px]"
       >
         <Music size={14} className="text-text-muted flex-shrink-0" />
         <span className={`truncate ${selectedName ? 'text-text-primary' : 'text-text-secondary'}`}>

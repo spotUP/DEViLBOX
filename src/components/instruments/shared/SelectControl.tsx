@@ -17,7 +17,7 @@ export const SelectControl: React.FC<SelectControlProps> = ({ label, value, opti
   <div className="flex flex-col gap-1">
     <label className="text-text-muted text-[10px]">{label}</label>
     <CustomSelect
-      className="bg-dark-bgSecondary text-text-primary border border-dark-border rounded px-1 py-0.5 text-[10px]"
+      className="h-6 bg-dark-bgSecondary text-text-primary border border-dark-border rounded px-1 text-[10px]"
       value={String(Math.round(value))}
       onChange={(v) => onChange(Number(v))}
       options={options.map((n, i) => ({ value: String(i), label: n }))}

@@ -291,7 +291,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
             {/* Live Mode Toggle */}
             <Button variant="default" size="sm"
               onClick={() => onChange({ isLive: !instrument.isLive })}
-              className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
+              className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
                 instrument.isLive
                   ? 'bg-accent-success/20 text-accent-success ring-1 ring-accent-success/50 animate-pulse-glow'
                   : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
@@ -299,7 +299,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
               title={instrument.isLive ? 'Live Mode Active: Bypasses lookahead for zero-latency jamming' : 'Enable Live Mode: Bypasses lookahead buffer'}
             >
               <Radio size={14} className={instrument.isLive ? 'animate-pulse' : ''} />
-              <span className="text-[10px] font-bold uppercase tracking-tight">
+              <span className="text-[10px] uppercase tracking-tight">
                 {instrument.isLive ? 'LIVE' : 'STD'}
               </span>
             </Button>
@@ -307,7 +307,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
             {/* Polyphony Toggle */}
             <Button variant="ghost" size="sm"
               onClick={() => onChange({ monophonic: !instrument.monophonic })}
-              className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
+              className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
                 instrument.monophonic
                   ? 'bg-accent-warning/20 text-accent-warning ring-1 ring-accent-warning/50'
                   : 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
@@ -315,7 +315,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
               title={instrument.monophonic ? 'Switch to Polyphonic' : 'Switch to Monophonic'}
             >
               {instrument.monophonic ? <User size={14} /> : <Layers size={14} />}
-              <span className="text-[10px] font-bold uppercase tracking-tight">
+              <span className="text-[10px] uppercase tracking-tight">
                 {instrument.monophonic ? 'Mono' : 'Poly'}
               </span>
             </Button>
@@ -325,7 +325,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
               <Button variant="default" size="sm"
                 onClick={isBaked ? onUnbake : onBake}
                 disabled={isBaking}
-                className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
+                className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
                   isBaked
                     ? 'bg-accent-warning/20 text-accent-warning ring-1 ring-accent-warning/50 hover:bg-accent-warning/30'
                     : 'bg-dark-bgTertiary text-text-secondary hover:text-text-primary hover:bg-dark-bgHover border border-dark-borderLight'
@@ -341,7 +341,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
                 ) : (
                   <Flame size={14} />
                 )}
-                <span className="text-[10px] font-bold uppercase tracking-tight">
+                <span className="text-[10px] uppercase tracking-tight">
                   {isBaking ? 'BAKING' : isBaked ? 'UNBAKE' : 'BAKE'}
                 </span>
               </Button>
@@ -352,11 +352,11 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
               <Button variant="default" size="sm" data-ui="button"
                 onClick={onBakePro}
                 disabled={isBaking}
-                className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 bg-dark-bgTertiary text-text-secondary hover:text-text-primary hover:bg-dark-bgHover border border-dark-borderLight ${isBaking ? 'opacity-50 cursor-not-allowed' : ''}`}
+                className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 bg-dark-bgTertiary text-text-secondary hover:text-text-primary hover:bg-dark-bgHover border border-dark-borderLight ${isBaking ? 'opacity-50 cursor-not-allowed' : ''}`}
                 title="Pro Bake: Render every unique note used in the song for maximum accuracy"
               >
                 {isBaking ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} className="text-accent-warning" />}
-                <span className="text-[10px] font-bold uppercase tracking-tight">PRO</span>
+                <span className="text-[10px] uppercase tracking-tight">PRO</span>
               </Button>
             )}
 
@@ -371,11 +371,11 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
                   link.click();
                   document.body.removeChild(link);
                 }}
-                className="p-1.5 rounded bg-dark-bgTertiary text-text-secondary hover:text-text-primary hover:bg-dark-bgHover border border-dark-borderLight transition-all flex items-center gap-1.5 px-2"
+                className="h-6 py-0 rounded bg-dark-bgTertiary text-text-secondary hover:text-text-primary hover:bg-dark-bgHover border border-dark-borderLight transition-all flex items-center gap-1.5 px-2"
                 title="Download baked sample as WAV"
               >
                 <Download size={14} />
-                <span className="text-[10px] font-bold uppercase tracking-tight">WAV</span>
+                <span className="text-[10px] uppercase tracking-tight">WAV</span>
               </Button>
             )}
 
@@ -388,7 +388,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
             {showHelpButton && onHelpToggle && (
               <Button variant="default" size="sm" data-ui="button" aria-pressed={showHelp}
                 onClick={onHelpToggle}
-                className={`p-1.5 rounded transition-all ${
+                className={`h-6 w-6 p-0 rounded transition-all ${
                   showHelp
                     ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary'
                     : 'bg-dark-bgTertiary text-text-secondary hover:text-text-primary hover:bg-dark-bgHover'
