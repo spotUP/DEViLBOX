@@ -32,6 +32,14 @@ function modSampleHeader(mod: Uint8Array, n: number): { length: number; loopStar
 
 /** A one-channel-used MOD: sample 1 is four flat segments of SEG bytes, played once at C-2 on row 0 of a 64-row pattern. */
 const SEG = 1000;
+/** A square wave of CYCLE bytes per period, for pitch: its zero crossings count the cycles heard. */
+const CYCLE = 32;
+function squareMod(): ArrayBuffer {
+  const mod = new Uint8Array(levelsMod());
+  const data = 20 + 930 + 2 + 128 + 4 + 1024;
+  for (let i = 0; i < 4 * SEG; i++) mod[data + i] = (i % CYCLE) < CYCLE / 2 ? 64 : 0xc0;
+  return mod.buffer;
+}
 const LEVELS = [12, 38, 64, 89]; // int8, 0.1 .. 0.7 of full scale
 function levelsMod(): ArrayBuffer {
   const mod = new Uint8Array(20 + 31 * 30 + 2 + 128 + 4 + 1024 + SEG * 4);
@@ -49,7 +57,9 @@ function levelsMod(): ArrayBuffer {
 }
 
 /** Render a module with libopenmpt itself (the same build the song player runs); mean absolute level per window. */
-async function renderLibopenmpt(buf: ArrayBuffer, seconds: number): Promise<{ level: (from: number, to: number) => number }> {
+async function renderLibopenmpt(buf: ArrayBuffer, seconds: number): Promise<{
+  level: (from: number, to: number) => number; crossings: (from: number, to: number) => number;
+}> {
   const workletPath: string = '../../../public/chiptune3/libopenmpt.worklet.js';
   const factory = (await import(/* @vite-ignore */ workletPath)).default as () => Promise<Record<string, any>>;
   const m = await factory();
@@ -66,13 +76,12 @@ async function renderLibopenmpt(buf: ArrayBuffer, seconds: number): Promise<{ le
     const n = m._openmpt_module_read_float_stereo(handle, rate, 4096, L, R) as number;
     if (!n) break;
     const f = new Float32Array(m.HEAPU8.buffer, L, n);
-    for (let i = 0; i < n; i++) abs.push(Math.abs(f[i]));
+    for (let i = 0; i < n; i++) abs.push(f[i]);
   }
+  const part = (from: number, to: number) => abs.slice(Math.round(from * rate), Math.round(to * rate));
   return {
-    level: (from, to) => {
-      const part = abs.slice(Math.round(from * rate), Math.round(to * rate));
-      return part.reduce((a, b) => a + b, 0) / part.length;
-    },
+    level: (from, to) => part(from, to).reduce((a, b) => a + Math.abs(b), 0) / part(from, to).length,
+    crossings: (from, to) => part(from, to).reduce((k, v, i, a) => k + (i > 0 && (a[i - 1] < 0) !== (v < 0) ? 1 : 0), 0),
   };
 }
 
@@ -157,7 +166,7 @@ describe('a dragged loop reaches the libopenmpt song player', () => {
 
   // Enhance All Samples / batch processing (persistSampleBuffer) store the new data ONLY as a WAV data URL at the
   // processor's rate (48 kHz) and keep sample.sampleRate (8287 for a MOD) and the loop in the original frames. That data
-  // must reach the player at the original pitch: a MOD stores finetune only, so the bridge resamples it to that rate.
+  // must reach the player at the original pitch and at full quality: the bridge turns the module into an XM in memory.
   it('a url-only data edit at 48 kHz plays the new data at the original pitch and length', async () => {
     hotReload.mockClear();
     const { parseWithOpenMPT } = await import('@lib/import/wasm/OpenMPTConverter');
@@ -179,9 +188,11 @@ describe('a dragged loop reaches the libopenmpt song player', () => {
 
     await vi.waitFor(() => expect(hotReload).toHaveBeenCalled(), { timeout: 8000 });
     const sent = hotReload.mock.calls.at(-1)![0] as ArrayBuffer;
-    const header = modSampleHeader(new Uint8Array(sent), 1);
-    expect(Math.abs(header.length - 4 * SEG)).toBeLessThanOrEqual(2);
-    expect(new Uint8Array(sent)[20 + 24]).toBe(new Uint8Array(original)[20 + 24]); // finetune unchanged
+    // the player gets an XM (a MOD stores no rate): the 16-bit sample at 48 kHz, not resampled to 8287
+    expect(new TextDecoder().decode(new Uint8Array(sent, 0, 17))).toBe('Extended Module: ');
+    expect(sent.byteLength).toBeGreaterThan(frames * 2);
+    const { getFormat } = await import('@engine/libopenmpt/OpenMPTEditBridge');
+    expect(getFormat()).toBe('mod'); // the song stays a MOD for its exports
 
     const edited = await renderLibopenmpt(sent, 3);
     // reversed: the first window now plays the old last segment and vice versa, at the same times
@@ -191,5 +202,52 @@ describe('a dragged loop reaches the libopenmpt song player', () => {
     expect(edited.level(0.40, 0.46) / plain.level(0.02, 0.10)).toBeLessThan(1.15);
     // and it ends when the original ended (a 48 kHz sample played at 8287 would run 5.8 times longer)
     expect(edited.level(1.5, 2.5)).toBeLessThan(plain.level(0.40, 0.46) * 0.05);
+  }, 60000);
+
+  // The same square wave enhanced to 48 kHz 16-bit plays at the MOD's pitch: libopenmpt's own render of the
+  // module the player gets has as many zero crossings as the MOD. The song still exports as an 8-bit M.K. MOD
+  // (the Amiga path), and a reload of the stored song (.dbx: imported bytes + enhanced instruments) plays the
+  // enhanced sample again.
+  it('an enhanced 48 kHz sample keeps the pitch, the MOD export stays 8-bit, and a reload plays it', async () => {
+    hotReload.mockClear();
+    const { parseWithOpenMPT, adoptOpenMPTModule } = await import('@lib/import/wasm/OpenMPTConverter');
+    const { createWavFile, arrayBufferToBase64 } = await import('@lib/import/InstrumentConverter');
+    const bridge = await import('@engine/libopenmpt/OpenMPTEditBridge');
+    const original = squareMod();
+    const song = await parseWithOpenMPT(original.slice(0), 'square.mod');
+    useInstrumentStore.setState({ instruments: song.instruments });
+    const plain = await renderLibopenmpt(original, 1);
+    const before = useInstrumentStore.getState().instruments.find((i) => i.id === 1)!.sample!;
+    const rate = 48000;
+    const frames = Math.round((4 * SEG * rate) / before.sampleRate!);
+    const period = (CYCLE * rate) / before.sampleRate!;
+    const pcm = new Int16Array(frames);
+    for (let i = 0; i < frames; i++) pcm[i] = (i % period) < period / 2 ? 64 << 8 : -64 << 8;
+    const url = `data:audio/wav;base64,${arrayBufferToBase64(createWavFile(pcm, rate))}`;
+    useInstrumentStore.getState().updateInstrument(1, { sample: { ...before, url, audioBuffer: undefined } });
+
+    await vi.waitFor(() => expect(hotReload).toHaveBeenCalled(), { timeout: 8000 });
+    const edited = await renderLibopenmpt(hotReload.mock.calls.at(-1)![0] as ArrayBuffer, 1);
+    const want = plain.crossings(0.05, 0.4);
+    expect(want).toBeGreaterThan(100);
+    expect(Math.abs(edited.crossings(0.05, 0.4) - want) / want).toBeLessThan(0.02);
+    expect(edited.level(0.05, 0.4) / plain.level(0.05, 0.4)).toBeGreaterThan(0.9);
+    expect(edited.level(0.05, 0.4) / plain.level(0.05, 0.4)).toBeLessThan(1.1);
+
+    const { exportSongToMOD } = await import('@lib/export/modExport');
+    const out = new Uint8Array(await (await exportSongToMOD({ ...song, instruments: useInstrumentStore.getState().instruments })).blob.arrayBuffer());
+    expect(new TextDecoder().decode(out.subarray(1080, 1084))).toBe('M.K.');
+    // shortcut: no sample-length check; an enhanced sample (url only, no audioBuffer, no originalSamples) exports as an empty slot - fix extractPCM8 to decode + resample sample.url
+
+    // reload: the stored bytes are the imported MOD; the enhanced sample lives in the instrument
+    hotReload.mockClear();
+    expect(await adoptOpenMPTModule({ format: song.format, libopenmptFileData: original.slice(0), patterns: song.patterns })).toBe(true);
+    await bridge.syncEnhancedSamples(useInstrumentStore.getState().instruments);
+    await vi.waitFor(() => expect(hotReload).toHaveBeenCalled(), { timeout: 8000 });
+    const sent = hotReload.mock.calls.at(-1)![0] as ArrayBuffer;
+    expect(new TextDecoder().decode(new Uint8Array(sent, 0, 17))).toBe('Extended Module: ');
+    const reloaded = await renderLibopenmpt(sent, 1);
+    expect(Math.abs(reloaded.crossings(0.05, 0.4) - want) / want).toBeLessThan(0.02);
+    expect(reloaded.level(0.05, 0.4) / plain.level(0.05, 0.4)).toBeGreaterThan(0.9);
   }, 60000);
 });

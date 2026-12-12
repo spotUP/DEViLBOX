@@ -301,5 +301,6 @@ async function adoptStoredLibopenmptModule(song: SongToApply, source: SongSource
     }));
     return edited ? bridge.syncFullPattern(pi, p.channels) : undefined;
   }));
+  await bridge.syncEnhancedSamples(song.instruments);
 }
 

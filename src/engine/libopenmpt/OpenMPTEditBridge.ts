@@ -28,6 +28,16 @@ import { getNormalizedVolume, instrumentOffsetDb } from '@engine/factories/volum
 let _dirty = false;
 let _loaded = false;
 let _format: SaveFormat = 'mod';
+/**
+ * The loaded MOD was turned into an XM in memory (changeModTypeToXm) to hold a 16-bit sample at an
+ * enhanced rate: a MOD stores no rate. The song stays a MOD (_format, getFormat); only the bytes the
+ * player gets and the module's own save/restore are XM, which keeps that sample.
+ */
+let _playXm = false;
+/** The format the soundlib module is saved in to play or restore it: everything it holds survives. */
+const liveFormat = (): SaveFormat => (_playXm ? 'xm' : _format);
+/** The bytes the player gets: a MOD turned XM keeps the MOD's channel panning (osl_save_xm_mod_panned). */
+const savePlayable = (osl: Soundlib): Promise<ArrayBuffer | null> => (_playXm ? osl.saveXmModPanned() : osl.saveModule(_format));
 /** The loaded song's Dxx cells are BCD (flowRules); libopenmpt holds the decimal row. */
 let _dxxBcd = true;
 let _hotReloadTimer: ReturnType<typeof setTimeout> | null = null;
@@ -100,7 +110,7 @@ let _foreignLoads = 0;
 export function isolateForeignLoad<T>(run: () => Promise<T>): Promise<T> {
   return enqueue(async () => {
     const osl = await import('@lib/import/wasm/OpenMPTSoundlib');
-    const saved = _loaded ? await osl.saveModule(_format) : null;
+    const saved = _loaded ? await osl.saveModule(liveFormat()) : null;
     _foreignLoads++;
     try {
       return await run();
@@ -108,6 +118,7 @@ export function isolateForeignLoad<T>(run: () => Promise<T>): Promise<T> {
       _foreignLoads--;
       // A module that cannot be restored is gone: the bridge must not claim it.
       if (_loaded && !(saved && await osl.loadModule(saved).catch(() => false))) reset();
+      else if (_loaded && _playXm) await osl.changeModTypeToXm(); // the XM file drops the MOD's channel panning
     }
   });
 }
@@ -143,7 +154,7 @@ function scheduleHotReload(): void {
       const { LibopenmptEngine } = await import('@engine/libopenmpt/LibopenmptEngine');
       if (!LibopenmptEngine.hasInstance()) return;
       const osl = await import('@lib/import/wasm/OpenMPTSoundlib');
-      const data = await enqueue(() => osl.saveModule(_format));
+      const data = await enqueue(() => savePlayable(osl));
       if (data) {
         deliver(LibopenmptEngine.getInstance(), data);
         _dirty = false;
@@ -295,6 +306,7 @@ export function markLoaded(format: SaveFormat, source?: ArrayBuffer, patternIds?
   _needsRebuild = false;
   _edited = false;
   _format = format;
+  _playXm = false;
   _dxxBcd = dxxBcd;
   _owned = new WeakSet<ArrayBuffer>();
   if (source) _owned.add(source);
@@ -633,14 +645,15 @@ export async function createModuleForSong(
   const osl = await import('@lib/import/wasm/OpenMPTSoundlib');
   if (!foreign) return enqueue(() => buildModule(osl, song, cancelled));
   return enqueue(async () => {
-    const saved = _loaded ? await osl.saveModule(_format) : null;
-    const state = { _loaded, _dirty, _edited, _needsRebuild, _format, _dxxBcd, _owned, _slotIds, _samplerSlots, _samplerSeen };
+    const saved = _loaded ? await osl.saveModule(liveFormat()) : null;
+    const state = { _loaded, _dirty, _edited, _needsRebuild, _format, _playXm, _dxxBcd, _owned, _slotIds, _samplerSlots, _samplerSeen };
     try {
       return await buildModule(osl, song, cancelled);
     } finally {
-      ({ _loaded, _dirty, _edited, _needsRebuild, _format, _dxxBcd, _owned, _slotIds, _samplerSlots, _samplerSeen } = state);
+      ({ _loaded, _dirty, _edited, _needsRebuild, _format, _playXm, _dxxBcd, _owned, _slotIds, _samplerSlots, _samplerSeen } = state);
       // A module that cannot be restored is gone: the bridge must not claim it.
       if (_loaded && !(saved && await osl.loadModule(saved).catch(() => false))) reset();
+      else if (_loaded && _playXm) await osl.changeModTypeToXm(); // the XM file drops the MOD's channel panning
     }
   });
 }
@@ -809,7 +822,7 @@ async function writeSamplerInstrument(osl: Soundlib, inst: InstrumentConfig): Pr
     const held = await osl.getSampleInfo(inst.id);
     if ((held?.length ?? 0) > 0) return false;
   }
-  if (!(await writeSamplerSlot(osl, inst, _format, samplerSampleGain(inst)))) return false;
+  if (!(await writeSamplerSlot(osl, inst, liveFormat(), samplerSampleGain(inst)))) return false;
   _samplerSlots.set(inst.id, source);
   return true;
 }
@@ -841,6 +854,24 @@ function sameSeen(seen: { source: ArrayBuffer | string; volume: number | undefin
   return !!seen && seen.source === source && seen.volume === volume;
 }
 
+
+/**
+ * A stored song (.dbx, session) holds the module bytes it was imported from and its edited samples in
+ * the instruments. A sample enhanced at another rate (Enhance All Samples: 16-bit at 48 kHz, sampleRate
+ * kept at the MOD rate) is sent to the adopted module again, so a reload plays the enhanced data.
+ * shortcut: an edit that kept the original rate is not detected here; upgrade with a stored edit mark.
+ */
+export async function syncEnhancedSamples(instruments: readonly InstrumentConfig[]): Promise<void> {
+  if (!_loaded) return;
+  for (const inst of instruments) {
+    const sample = inst.sample;
+    if (!sample?.url) continue;
+    const bytes = await samplerWavBytes(sample);
+    const isWav = bytes && bytes.length >= 28 && String.fromCharCode(...bytes.subarray(0, 4)) === 'RIFF';
+    const rate = isWav ? new DataView(bytes.buffer, bytes.byteOffset).getUint32(24, true) : 0;
+    if (rate && rate !== (sample.sampleRate || 8363)) await syncSampleEdit(inst.id, sample, { loop: false, data: true });
+  }
+}
 /**
  * Forward a sample edit (loop moved, data replaced) to the OpenMPT soundlib, then hot-reload the
  * player: it holds its own copy of the module, so the instrument store's edit reaches it only here.
@@ -870,9 +901,12 @@ export async function syncSampleEdit(instrumentId: number, sample: SampleConfig,
       const origRate = sample.sampleRate || 8363;
       let pcm: Int16Array = Int16Array.from(wav.pcm, (x) => Math.max(-32768, Math.min(32767, Math.round(x * 32767))));
       let c5 = wav.sampleRate;
-      if (_format === 'mod' && wav.sampleRate !== origRate) {
-        // A MOD stores finetune only, no transpose, so SaveMod drops the rate the WAV needs: the
-        // hot-reloaded module would play it octaves low. Resample to the original rate instead.
+      // A MOD stores finetune only, no rate, so SaveMod drops the rate the WAV needs (the player would
+      // play it octaves low). The module becomes an XM in memory instead, which keeps the 16-bit data
+      // at its own rate and every sample at its MOD pitch; the song stays a MOD for its exports.
+      if (_format === 'mod' && wav.sampleRate !== origRate && !_playXm) _playXm = await osl.changeModTypeToXm();
+      if (_format === 'mod' && wav.sampleRate !== origRate && !_playXm) {
+        // A soundlib without the type change: resample to the original rate, the pitch the MOD holds.
         const { resample } = await import('@lib/export/neogeo/neoGeoCompose');
         pcm = resample(pcm, wav.sampleRate, origRate);
         c5 = origRate;
@@ -904,7 +938,7 @@ export async function serialize(): Promise<ArrayBuffer | null> {
   }
 
   const osl = await import('@lib/import/wasm/OpenMPTSoundlib');
-  const result = await enqueue(() => osl.saveModule(_format));
+  const result = await enqueue(() => osl.saveModule(liveFormat()));
   if (result) {
     _dirty = false;
     _owned.add(result);
@@ -928,7 +962,7 @@ export async function flush(): Promise<void> {
     const { LibopenmptEngine } = await import('@engine/libopenmpt/LibopenmptEngine');
     if (!LibopenmptEngine.hasInstance()) return;
     // Dirtiness is read in the queue, after every write queued before this flush.
-    const data = await queueWrite((osl) => _loaded && _dirty ? osl.saveModule(_format) : Promise.resolve(null));
+    const data = await queueWrite((osl) => _loaded && _dirty ? savePlayable(osl) : Promise.resolve(null));
     if (data) {
       deliver(LibopenmptEngine.getInstance(), data);
       _dirty = false;
@@ -950,6 +984,7 @@ export function reset(): void {
   _needsRebuild = false;
   _edited = false;
   _format = 'mod';
+  _playXm = false;
   _dxxBcd = true;
   _owned = new WeakSet<ArrayBuffer>();
   _slotIds = null;

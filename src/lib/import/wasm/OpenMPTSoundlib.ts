@@ -434,6 +434,26 @@ export async function setSampleLoop(
 }
 
 /**
+ * Turn the loaded MOD into an XM in memory (osl_change_mod_type): a MOD stores no
+ * sample rate, an XM plays 16-bit samples at any rate at their pitch. Each sample
+ * keeps its MOD pitch. Returns false for any other conversion.
+ */
+export async function changeModTypeToXm(): Promise<boolean> {
+  const m = await getModule();
+  return typeof m._osl_change_mod_type === 'function' && m._osl_change_mod_type(1) === 1;
+}
+
+/**
+ * Save a MOD turned XM (changeModTypeToXm) for the player, at the MOD's channel panning: an XM has
+ * none, so the bridge writes one sample copy per channel pan. Plain XM save without that export.
+ */
+export async function saveXmModPanned(): Promise<ArrayBuffer | null> {
+  const m = await getModule();
+  if (typeof m._osl_save_xm_mod_panned !== 'function') return saveModule('xm');
+  return m._osl_save_xm_mod_panned() ? takeSaveBuffer(m) : null;
+}
+
+/**
  * Make sample slot sampleIndex exist (new slots start empty). Only modules
  * without instruments allow it, where instrument n plays sample n; returns
  * false for a module with instruments or an index past the format's limit.

@@ -596,6 +596,35 @@ int osl_set_sample_data(int32_t sampleIdx, const void *data, int32_t numFrames,
 }
 
 /**
+ * Change the module's type in memory. Only MOD -> XM: a MOD file stores no sample
+ * rate (finetune only, ProTracker periods), so a 16-bit sample at an enhanced rate
+ * plays at its pitch only as XM, which carries relative note + finetune. Each
+ * sample keeps its MOD pitch: a MOD sample at C-5 plays at 8287 Hz x its finetune
+ * (period 428), an XM sample at 8363 Hz x its transpose, so the transpose is
+ * recomputed from the MOD rate. Slides stay Amiga (period) slides.
+ * Returns 1 when the module is now XM.
+ */
+EMSCRIPTEN_KEEPALIVE
+int osl_change_mod_type(int modtype) {
+    if (!g_sf || modtype != 1) return 0;
+    if (g_sf->GetType() == MOD_TYPE_XM) {
+        // An XM restored from its own save: the file holds no channel panning, the MOD's LRRL comes back here.
+        g_sf->SetupMODPanning(true);
+        return 1;
+    }
+    if (g_sf->GetType() != MOD_TYPE_MOD) return 0;
+    for (SAMPLEINDEX i = 1; i <= g_sf->GetNumSamples(); i++) {
+        ModSample &smp = g_sf->GetSample(i);
+        smp.nC5Speed = Util::muldivr_unsigned(ModSample::TransposeToFrequency(smp.RelativeTone, smp.nFineTune), 8287, 8363);
+    }
+    g_sf->ChangeModTypeTo(MOD_TYPE_XM);
+    g_sf->m_SongFlags.reset(SONG_LINEARSLIDES);
+    for (SAMPLEINDEX i = 1; i <= g_sf->GetNumSamples(); i++)
+        g_sf->GetSample(i).FrequencyToTranspose();
+    return 1;
+}
+
+/**
  * Set a sample's loop in place (the sample data stays). Points are frames.
  * loopType: 0 = none, 1 = forward, 2 = ping-pong. Returns 1 on success.
  * The same entry a sample-editor drag reaches, so the running module and the
@@ -758,6 +787,57 @@ static int do_save(int format) {
         return 1;
     }
     return 0;
+}
+
+/**
+ * Save a MOD turned XM (osl_change_mod_type) for the player, at the MOD's channel panning. An XM has no
+ * channel panning: every note takes its sample's pan. So each sample gets one copy per distinct channel
+ * pan, each copy at that pan, and each channel's notes play the copy for its pan. Patterns, samples and
+ * slots are restored after the save; the module in memory stays as the editor sees it.
+ * shortcut: an 8xx/E8x pan in a MOD lasts until the next pan, in the XM until the next note; upgrade
+ * if a song with pan commands is heard off.
+ */
+EMSCRIPTEN_KEEPALIVE
+int osl_save_xm_mod_panned(void) {
+    if (!g_sf || g_sf->GetType() != MOD_TYPE_XM || g_sf->GetNumInstruments() != 0) return do_save(1);
+    const SAMPLEINDEX n = g_sf->GetNumSamples();
+    std::vector<uint16_t> pans;  // distinct channel pans, channel 0's first
+    std::vector<size_t> group(g_sf->GetNumChannels());
+    for (CHANNELINDEX c = 0; c < g_sf->GetNumChannels(); c++) {
+        const uint16_t p = g_sf->ChnSettings[c].nPan;
+        auto it = std::find(pans.begin(), pans.end(), p);
+        group[c] = it - pans.begin();
+        if (it == pans.end()) pans.push_back(p);
+    }
+    if (pans.empty() || size_t(n) * pans.size() > 128) return do_save(1);  // XM holds 128 instruments
+
+    const SAMPLEINDEX total = static_cast<SAMPLEINDEX>(n * pans.size());
+    std::vector<ModSample> slots;
+    for (SAMPLEINDEX i = 1; i <= total; i++) slots.push_back(g_sf->GetSample(i));
+    for (size_t g = 0; g < pans.size(); g++)
+        for (SAMPLEINDEX i = 1; i <= n; i++) {
+            ModSample &s = g_sf->GetSample(static_cast<SAMPLEINDEX>(g * n + i));
+            if (g) s = slots[i - 1];  // shares the data pointer; the slot is put back below, nothing is freed
+            s.nPan = pans[g];
+        }
+    std::vector<std::pair<ModCommand *, ModCommand::INSTR>> moved;
+    for (PATTERNINDEX p = 0; p < g_sf->Patterns.Size(); p++) {
+        if (!g_sf->Patterns.IsValidPat(p)) continue;
+        CPattern &pat = g_sf->Patterns[p];
+        for (ROWINDEX r = 0; r < pat.GetNumRows(); r++)
+            for (CHANNELINDEX c = 0; c < g_sf->GetNumChannels(); c++) {
+                ModCommand *m = pat.GetpModCommand(r, c);
+                if (!m->instr || !group[c] || m->instr > n) continue;
+                moved.emplace_back(m, m->instr);
+                m->instr = static_cast<ModCommand::INSTR>(m->instr + group[c] * n);
+            }
+    }
+    g_sf->m_nSamples = total;
+    const int ok = do_save(1);
+    g_sf->m_nSamples = n;
+    for (auto &mv : moved) mv.first->instr = mv.second;
+    for (SAMPLEINDEX i = 1; i <= total; i++) g_sf->GetSample(i) = slots[i - 1];
+    return ok;
 }
 
 EMSCRIPTEN_KEEPALIVE int osl_save_mod(void) { return do_save(0); }

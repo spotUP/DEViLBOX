@@ -120,6 +120,8 @@ target_link_options(OpenMPTSoundlib PRIVATE
 '_osl_get_sample_data_size',\
 '_osl_set_sample_data',\
 '_osl_set_sample_loop',\
+'_osl_change_mod_type',\
+'_osl_save_xm_mod_panned',\
 '_osl_ensure_sample_slot',\
 '_osl_clear_sample',\
 '_osl_save_mod',\
