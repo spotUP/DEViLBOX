@@ -22,7 +22,7 @@ import { cellPeriod } from '@/lib/amiga/periodNotes';
 import { withPatternBreaks } from '@/lib/formats/patternBreakLength';
 import { leftOutInstrumentsWarning } from './moduleSampleInstruments';
 import { isWavBuffer, parseWavToAudioBuffer } from '@utils/audio/wavParser';
-import { bufferToAmigaPcm8 } from '@lib/audio/persistSampleBuffer';
+import { bufferToAmigaPcm8 } from '@lib/audio/amigaPcm8';
 import { originalSampleIfUnchanged } from '@lib/import/InstrumentConverter';
 import { exportLoopPoints } from './exportLoopPoints';
 
