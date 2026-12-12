@@ -18,6 +18,7 @@ import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { fcBsiWalk } from '@/engine/nuade/nuadeFcBsiWalk';
 import { periodToGridNote } from '@/lib/amiga/periodNotes';
 import { makeRowClock, setNoteDelay } from './stepRowClock';
+import { createSamplerInstrument } from './AmigaUtils';
 
 const ROWS = 64;
 const CHANNELS = 4;
@@ -80,9 +81,14 @@ export async function parseFCBSIFile(buffer: ArrayBuffer, filename: string): Pro
 
   const baseName = filename.split('/').pop() ?? filename;
   const moduleName = baseName.replace(/^bsi\./i, '').replace(/\.(bsi|bfc)$/i, '') || baseName;
-  const instruments: InstrumentConfig[] = Array.from({ length: Math.max(1, ...w.notes.map((e) => e.instrument + 1)) }, (_, i) => ({
-    id: i + 1, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 64, pan: 0,
-  } as InstrumentConfig));
+  // Each instrument is a plain sample (fcbsi_instrument_pcm), so a sampler plays it from the keyboard too.
+  const instruments: InstrumentConfig[] = Array.from({ length: Math.max(1, ...w.notes.map((e) => e.instrument + 1)) }, (_, i) => {
+    const s = w.samples[i];
+    if (!s) return { id: i + 1, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 64, pan: 0 } as InstrumentConfig;
+    const loopEnd = s.loopLength > 0 ? s.loopStart + s.loopLength : 0;
+    // 8287 Hz: the Amiga C-3 rate the grid's period notes (periodToGridNote) are measured against.
+    return createSamplerInstrument(i + 1, '', buf.slice(s.at, s.at + s.length), 64, 8287, s.loopLength > 0 ? s.loopStart : 0, loopEnd);
+  });
   const cellAt = (pat: number, row: number, ch: number) => cells.get(key(pat, row, ch));
 
   return {

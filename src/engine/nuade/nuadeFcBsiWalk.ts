@@ -24,14 +24,25 @@ export interface FcBsiNoteRead {
   period: number;
 }
 
+/** An instrument's 8-bit PCM in the module (fcbsi_instrument_pcm), in bytes; null where it has none. */
+export interface FcBsiSample {
+  at: number;
+  length: number;
+  loopStart: number;
+  /** 0 = no loop. */
+  loopLength: number;
+}
+
 export interface FcBsiWalk {
   steps: FcBsiStep[];
   notes: FcBsiNoteRead[];
+  /** Indexed by instrument number. */
+  samples: (FcBsiSample | null)[];
 }
 
 const MAX_TICKS = 50 * 60 * 15;
 const EVENT = 7;
-const CAP = 4 + EVENT * 5 * 30000;
+const CAP = 4 + EVENT * 5 * 30000 + 4 * 64;
 
 /** The song's steps and note bytes up to its end or loop, or null when nuade does not load the module. */
 export async function fcBsiWalk(bytes: Uint8Array): Promise<FcBsiWalk | null> {
@@ -44,11 +55,16 @@ export async function fcBsiWalk(bytes: Uint8Array): Promise<FcBsiWalk | null> {
     const v = m.HEAP32.subarray(out >> 2, (out >> 2) + n);
     const steps: FcBsiStep[] = [];
     const notes: FcBsiNoteRead[] = [];
-    for (let i = 4; i + EVENT <= n; i += EVENT) {
+    const end = 4 + v[0] * EVENT;
+    for (let i = 4; i + EVENT <= end; i += EVENT) {
       if (v[i + 1] < 0) steps.push({ tick: v[i], ticks: v[i + 3] });
       else notes.push({ tick: v[i], voice: v[i + 1], at: v[i + 2], byte: v[i + 3], transpose: v[i + 4], instrument: v[i + 5], period: v[i + 6] });
     }
-    return { steps, notes };
+    const samples: (FcBsiSample | null)[] = [];
+    for (let k = 0, i = end; k < v[3]; k++, i += 4) {
+      samples.push(v[i] < 0 ? null : { at: v[i], length: v[i + 1], loopStart: v[i + 2], loopLength: v[i + 3] });
+    }
+    return { steps, notes, samples };
   } finally {
     m._free(out);
     m._free(data);

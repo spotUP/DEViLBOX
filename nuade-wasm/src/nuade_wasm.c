@@ -818,8 +818,10 @@ EMSCRIPTEN_KEEPALIVE int nw_fg_walk(const uint8_t *data, int len, int subsong, i
  * - a step event (voice -1) on every tick the sequencer steps, carrying the ticks one step lasts (speed + 1);
  * - a note event per voice that started a note in that step, carrying the note byte's file offset.
  * out: [0] event count, [1] 1 = song end, 2 = every voice wrapped its sequence, 0 = maxTicks or out full,
- * [2] the first tick, [3] reserved, then per event: tick, voice, file offset, byte, transpose, instrument,
- * the period of the note without its slide (fcbsi_periods[byte + transpose]).
+ * [2] the first tick, [3] the instrument records after the events, then per event: tick, voice, file offset, byte,
+ * transpose, instrument, the period of the note without its slide (fcbsi_periods[byte + transpose]).
+ * Then per instrument 0..FC_INSTRUMENT_COUNT-1 (fcbsi_instrument_pcm): file offset of the 8-bit PCM (-1 = none),
+ * length, loop start, loop length (0 = no loop), all in bytes.
  * Returns the longs written, -1 when the module does not load. */
 #define NW_FCBSI_EVENT 7
 #define NW_FCBSI_PATTERN_OFFSET (4 + 4 * 256)
@@ -868,10 +870,26 @@ EMSCRIPTEN_KEEPALIVE int nw_fcbsi_walk(const uint8_t *data, int len, int maxTick
     }
     if (all) { reason = 2; break; }
   }
+  int instruments = 0;
+  if (n + 4 * FC_INSTRUMENT_COUNT <= cap) {
+    for (; instruments < FC_INSTRUMENT_COUNT; instruments++) {
+      const int8_t *pcm;
+      uint32_t length, loop_start, loop_length;
+      int32_t *o = out + n;
+      n += 4;
+      if (!fcbsi_instrument_pcm(p, instruments, &pcm, &length, &loop_start, &loop_length)) {
+        o[0] = -1; o[1] = o[2] = o[3] = 0;
+        continue;
+      }
+      /* fcbsi.c plays from a padded copy of the module, so the offset into the copy is the file offset */
+      o[0] = (int32_t)((const uint8_t *)pcm - p->chip);
+      o[1] = (int32_t)length; o[2] = (int32_t)loop_start; o[3] = (int32_t)loop_length;
+    }
+  }
   out[0] = events;
   out[1] = reason;
   out[2] = 0;
-  out[3] = 0;
+  out[3] = instruments;
   nuade_mixer_destroy(mix);
   fcbsi_destroy(p);
   return n;
