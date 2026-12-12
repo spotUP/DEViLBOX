@@ -19,6 +19,7 @@
  * that range as bank registers. The IRQ board is a spec, not hardware: no emulator models it. The table holds at most 36 subsongs.
  */
 import { encodeNesStreams, NES_REGION_TIMING, NES_REGIONS, type NesRegion, type NesSubsongInput } from './nesStream';
+import { romScrollText } from '../romScrollText';
 
 export interface NesPlayer {
   bytes: Uint8Array;
@@ -62,9 +63,10 @@ export function nesScreenText(text: string, length: number): Uint8Array {
 
 export interface NesScreenInfo { author?: string; chipName?: string; /** Scroller text; PROVISIONAL (owner to confirm): empty falls back to "TITLE - AUTHOR". */ comments?: string }
 
-/** Scroller source text shared by every NES player: the comments, or "TITLE - AUTHOR" when there are none. */
+/** Scroller source text shared by every NES player (and the SMS / Game Boy players): the comments, or "TITLE - AUTHOR" when there are none, then the export dialog's scroll text. */
 export function nesScrollText(title: string, info: NesScreenInfo, length: number): Uint8Array {
-  const scroll = info.comments?.trim() || [title, info.author ?? ''].filter(Boolean).join(' - ');
+  // `length` is the player's scroller buffer (256 on every target); the last 32 bytes stay blank as the wrap gap.
+  const scroll = romScrollText(info.comments?.trim() || [title, info.author ?? ''].filter(Boolean).join(' - '));
   return nesScreenText(scroll.slice(0, length - 32), length);
 }
 

@@ -19,6 +19,7 @@ import { isSoundMasterFormat } from '../../import/formats/SoundMasterParser';
 import { isTFMXFile } from '../../import/formats/TFMXParser';
 import { isSonixSynthInstr } from '../../import/formats/IffSmusParser';
 import { isSidMon1Format } from '../../import/formats/SidMon1Parser';
+import { romScrollText } from '../romScrollText';
 
 export interface AdfTemplateEntry {
   adf: string;
@@ -220,9 +221,9 @@ function adfTextBytes(text: string, bytes: number, pad: number): Uint8Array {
   return out;
 }
 
-/** Scroller text for a song that carries none: file name, two spaces, format name, then a gap before it wraps; NUL padded, last byte always NUL. */
+/** Scroller text for a song that carries none: file name, two spaces, format name, the export dialog's scroll text, then a gap before it wraps; NUL padded, last byte always NUL (so the text is cut at bytes - 1). */
 export function adfScrollBytes(baseName: string, format: string, bytes: number): Uint8Array {
-  return adfTextBytes(`${adfSongName(baseName)}  ${format}   `.slice(0, bytes - 1), bytes, 0);
+  return adfTextBytes(`${romScrollText(`${adfSongName(baseName)}  ${format}`)}   `.slice(0, bytes - 1), bytes, 0);
 }
 
 /** The Sonix driver takes 8192 B of MEMF_ANY per Synthesis instrument, all in one block (score.s falls back to the chip pool). */

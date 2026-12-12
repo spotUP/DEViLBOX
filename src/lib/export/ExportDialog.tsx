@@ -17,6 +17,10 @@ import { notify } from '@stores/useNotificationStore';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { NES_REGION_LABELS, type NesRegionChoice } from './nes/nesExport';
 import { AY_SCRAMBLE_TARGETS, type AyScrambleTarget } from './FurnaceExporter';
+import { setRomScrollText } from './romScrollText';
+
+/** Native ROM / disk targets whose player screen has a scroller. */
+const SCROLLER_MODES = new Set(['nesRom', 'gbRom', 'smsRom', 'ggRom', 'vectrexCart', 'c64Prg', 'adf']);
 
 interface ExportDialogProps {
   isOpen: boolean;
@@ -27,6 +31,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
   const ex = useExportDialog({ isOpen });
 
   const [chipExtension, setChipExtension] = useState('vgm');
+  const [scrollText, setScrollText] = useState('');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const audioHandlerRef = useRef<(() => Promise<false | void>) | null>(null);
@@ -52,6 +57,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
   if (!isOpen) return null;
 
   const handleExport = async () => {
+    setRomScrollText(SCROLLER_MODES.has(ex.exportMode) ? scrollText : '');
     try {
       switch (ex.exportMode) {
         case 'song':
@@ -1107,6 +1113,21 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                   <div className="text-sm font-mono text-text-secondary">
                     A bootable disk image that plays the song on an Amiga 500 or Amiga 1200, or in an emulator. The native module is written onto a disk that holds its player. Formats without a disk player, and modules too large for the disk, are refused with a message.
                   </div>
+                </div>
+              )}
+
+              {SCROLLER_MODES.has(ex.exportMode) && (
+                <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
+                  <label className="block text-xs font-mono text-text-muted mb-1" htmlFor="export-scroll-text">
+                    Scroll text (optional, added to the player's scroller)
+                  </label>
+                  <input
+                    id="export-scroll-text"
+                    type="text"
+                    value={scrollText}
+                    onChange={(e) => setScrollText(e.target.value)}
+                    className="input w-full"
+                  />
                 </div>
               )}
 

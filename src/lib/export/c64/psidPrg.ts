@@ -32,8 +32,16 @@ export function parsePsid(f: Uint8Array): PsidHeader | null {
   };
 }
 
-/** `song`: 0-based subtune (default: the header's start song); `meters`: see buildC64Prg. Throws a message naming the reason for any file it refuses. */
-export function psidToC64Prg(file: Uint8Array, song?: number, meters = true): { prg: Uint8Array; hz: number; ntsc: boolean; song: number; cia: boolean } {
+/**
+ * Scroller message: the player's default "TITLE BY AUTHOR   ***   " (c64Prg.ts) followed by `extra`, or undefined when
+ * there is no extra text so buildC64Prg keeps its own default. buildC64Prg cuts the message at 250 characters.
+ */
+export function c64Message(title: string, author: string, extra: string): string | undefined {
+  return extra ? `${title} BY ${author}   ***   ${extra}   ***   ` : undefined;
+}
+
+/** `song`: 0-based subtune (default: the header's start song); `meters`: see buildC64Prg; `extra`: scroller text after title and author. Throws a message naming the reason for any file it refuses. */
+export function psidToC64Prg(file: Uint8Array, song?: number, meters = true, extra = ''): { prg: Uint8Array; hz: number; ntsc: boolean; song: number; cia: boolean } {
   const h = parsePsid(file);
   if (!h) throw new Error('Not a PSID/RSID file.');
   if (h.magic === 'RSID') throw new Error('RSID tunes need the real-machine start-up environment (own interrupts, BASIC or KERNAL state); this program wrapper cannot provide it.');
@@ -49,6 +57,6 @@ export function psidToC64Prg(file: Uint8Array, song?: number, meters = true): { 
   const player = new Uint8Array(h.payload.length + 2);
   player[0] = h.load & 0xff; player[1] = h.load >> 8;
   player.set(h.payload, 2);
-  const prg = buildC64Prg(player, h.name, h.author, undefined, { hz, ntsc }, { init: h.init, play: h.play, song: s, songs: n, ciaFromInit: cia }, meters);
+  const prg = buildC64Prg(player, h.name, h.author, c64Message(h.name, h.author, extra), { hz, ntsc }, { init: h.init, play: h.play, song: s, songs: n, ciaFromInit: cia }, meters);
   return { prg, hz, ntsc, song: s, cia };
 }

@@ -7,6 +7,9 @@ import { liveFurnaceModule } from '../liveFurModule';
 import { loadGTUltraModule } from '../../../engine/gtultra/gtUltraModule';
 import { buildC64Prg } from './c64Prg';
 import { furnaceToGoatTracker } from './goatSong';
+import { c64Message } from './psidPrg';
+import { romScrollText } from '../romScrollText';
+import type { DeepSIDFileInfo } from '../../sid/composerApi';
 
 /** One SID chip and nothing else: the GT2 playroutine drives one 6581/8580. */
 export function c64PrgExportAvailable(chipIds: readonly number[] | undefined): boolean {
@@ -45,7 +48,7 @@ export async function exportC64Prg(): Promise<{ prg: Uint8Array; warnings: strin
   const live = await liveFurnaceModule();
   const g = furnaceToGoatTracker(live.module, live.subsong);
   const player = await packGoatTrackerSng(writeGoatTrackerSng(g.song, g.settings));
-  const prg = buildC64Prg(player, live.module.name, live.module.author, undefined, { hz: g.hz, ntsc: g.settings.ntsc });
+  const prg = buildC64Prg(player, live.module.name, live.module.author, c64Message(live.module.name, live.module.author, romScrollText('')), { hz: g.hz, ntsc: g.settings.ntsc });
   return { prg, warnings: [...live.warnings, ...g.lossy.map((l) => `Not carried to GoatTracker: ${l}`)] };
 }
 
@@ -76,7 +79,7 @@ export async function exportC64PrgFromGoatTracker(): Promise<{ prg: Uint8Array; 
   const t = gtUltraTimingOf(sng) ?? { ntsc: false, multiplier: 1 };
   // gsong.c: multiplier 0 is the half-rate (25/30 Hz) setting.
   const hz = (t.ntsc ? 60 : 50) * (t.multiplier || 0.5);
-  const prg = buildC64Prg(await packGoatTrackerSng(sng), song.name, song.author, undefined, { hz, ntsc: t.ntsc });
+  const prg = buildC64Prg(await packGoatTrackerSng(sng), song.name, song.author, c64Message(song.name, song.author, romScrollText('')), { hz, ntsc: t.ntsc });
   return { prg, warnings: [] };
 }
 
@@ -93,6 +96,34 @@ export async function exportC64PrgFromSid(): Promise<{ prg: Uint8Array; warnings
   const f = useFormatStore.getState();
   if (!f.c64SidFileData) throw new Error('No .sid file is loaded.');
   const { psidToC64Prg } = await import('./psidPrg');
-  const r = psidToC64Prg(f.c64SidFileData, f.sidMetadata?.currentSubsong);
+  const sub = f.sidMetadata?.currentSubsong;
+  // Custom text first: buildC64Prg cuts the message at 250 characters and STIL comments can be long.
+  const r = psidToC64Prg(f.c64SidFileData, sub, true, romScrollText(romScrollText(''), await sidFileInfoText(f.sidMetadata?.author, f.sidMetadata?.title, sub)));
   return { prg: r.prg, warnings: f.sidWizardFileData ? [] : ['Exported from the original .sid file; grid edits are not written into it.'] };
+}
+
+/** DeepSID / STIL lines for the scroller: released, then the subtune's STIL title, artist and comments. */
+export function sidInfoText(info: DeepSIDFileInfo, subsong = 0): string {
+  const stil = info.stil?.[subsong] ?? info.stil?.[0];
+  return [
+    info.copyright && `RELEASED ${info.copyright}`,
+    stil?.title && `STIL: ${stil.title}`,
+    stil?.artist && `ARTIST ${stil.artist}`,
+    ...(stil?.comment ?? []),
+  ].filter(Boolean).join('   ');
+}
+
+/** DeepSID file info of the loaded SID (same lookup as the SID info panel); empty offline or when HVSC has no entry. */
+async function sidFileInfoText(author: string | undefined, title: string | undefined, subsong?: number): Promise<string> {
+  if (!author || !title) return '';
+  try {
+    const { fetchComposerProfile, fetchFileInfoByPath } = await import('../../sid/composerApi');
+    const { sidHvscPath } = await import('../../../hooks/useSIDInfoPanel');
+    const composer = await fetchComposerProfile({ author });
+    if (!composer.found) return '';
+    const info = await fetchFileInfoByPath(sidHvscPath(composer.fullname, title));
+    return info ? sidInfoText(info, subsong) : '';
+  } catch {
+    return ''; // fail-soft: the export never needs the network
+  }
 }

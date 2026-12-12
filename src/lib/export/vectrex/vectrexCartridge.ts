@@ -1,5 +1,6 @@
 /** Vectrex cartridge (.bin): the 6809 PT3 player (public/vectrex/player.bin) plus a PT3 module from furnaceToPt3. */
 import { pt3NoteTable, pt3VolumeTable, VECTREX_AY_CLOCK } from './pt3Tables';
+import { romScrollText } from '../romScrollText';
 
 export interface VectrexPlayer {
   bytes: Uint8Array;
@@ -45,7 +46,9 @@ export function buildVectrexPt3Cartridge(module: Uint8Array, player: VectrexPlay
   bin.set(vectrexTitle(title, player.titleLength), player.titleOffset);
   bin.set(vectrexTitle(author, player.authorLength), player.authorOffset);
   const pad = ' '.repeat(16);
-  if (scrollText) bin.set(vectrexTitle(pad + scrollText + pad, player.scrollLength), player.scrollOffset);
+  // vectrexTitle maps to the BIOS font (0x20-0x5F, upper case) and cuts at the player's scrollLength.
+  const scroll = romScrollText(scrollText);
+  if (scroll) bin.set(vectrexTitle(pad + scroll + pad, player.scrollLength), player.scrollOffset);
   pt3NoteTable(module, clock).forEach((p, i) => { bin[player.ntOffset + 2 * i] = p >> 8; bin[player.ntOffset + 2 * i + 1] = p & 0xFF; });
   bin.set(pt3VolumeTable(module), player.vtOffset);
   bin.set(module, player.dataOffset);
