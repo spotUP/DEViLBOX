@@ -60,6 +60,7 @@ interface FurnaceFileOpsAPI {
   nsf_to_fur(dataPtr: number, len: number, track: number, frames: number, patLen: number, outLenPtr: number): number;
   nsf_get_stat(i: number): number;
   ned_to_fur(dataPtr: number, len: number, outLenPtr: number): number;
+  ned_save(dataPtr: number, len: number, cellsPtr: number, nCells: number, forceAll: number, outLenPtr: number): number;
   fur_save_text(outLenPtr: number, separatePatterns: number): number;
   fur_free_buffer(ptr: number): void;
   fur_get_error(): string;
@@ -133,6 +134,7 @@ function getAPI(m: WasmModule): FurnaceFileOpsAPI {
     nsf_to_fur: m.cwrap('nsf_to_fur', 'number', ['number', 'number', 'number', 'number', 'number', 'number']),
     nsf_get_stat: m.cwrap('nsf_get_stat', 'number', ['number']),
     ned_to_fur: m.cwrap('ned_to_fur', 'number', ['number', 'number', 'number']),
+    ned_save: m.cwrap('ned_save', 'number', ['number', 'number', 'number', 'number', 'number', 'number']),
     fur_save_text: m.cwrap('fur_save_text', 'number', ['number', 'number']),
     fur_free_buffer: m.cwrap('fur_free_buffer', null, ['number']),
     fur_get_error: m.cwrap('fur_get_error', 'string', []),
@@ -658,6 +660,54 @@ export async function nedToFurWasm(ned: Uint8Array): Promise<ArrayBuffer> {
   const result = new Uint8Array(m.HEAPU8.buffer, bufPtr, len).slice();
   api.fur_free_buffer(bufPtr);
   return result.buffer;
+}
+
+/** Ints per row in the cells nedSaveSong reads: note (raw Furnace), ins, vol, fx0, fv0, fx1, fv1, fx2, fv2. */
+const NED_CELL_INTS = 9;
+
+/**
+ * Write the edited song back into the NerdTracker II .ned it was loaded from (nedSaveSong in
+ * nedToFur.cpp). Only fields that differ from the file's own import are re-encoded, so an
+ * unedited song comes back byte-identical. `forceAll` re-encodes every pattern (self-check).
+ */
+export async function saveNedFileWasm(
+  ned: Uint8Array, native: FurnaceNativeData, forceAll = false,
+): Promise<{ bytes: Uint8Array; warnings: string[] }> {
+  const sub = native.subsongs[native.activeSubsong] ?? native.subsongs[0];
+  if (!sub) throw new Error('NerdTracker II export: the song has no subsong');
+  const E = sub.ordersLen;
+  const cells: number[] = [E];
+  for (let ch = 0; ch < 5; ch++) for (let o = 0; o < E; o++) cells.push(sub.orders[ch]?.[o] ?? 0);
+  sub.channels.slice(0, 5).forEach((chan, ch) => {
+    for (const [pi, pat] of chan.patterns) {
+      cells.push(ch, pi);
+      for (let r = 0; r < 64; r++) {
+        const row = pat.rows[r];
+        if (!row) { for (let k = 0; k < NED_CELL_INTS; k++) cells.push(-1); continue; }
+        // Grid note back to the raw Furnace value (inverse of the +60 strip in loadFurFileWasm)
+        cells.push(row.note < 0 ? -1 : row.note >= 252 ? row.note : row.note + 60, row.ins, row.vol);
+        for (let x = 0; x < 3; x++) cells.push(row.effects[x]?.cmd ?? -1, row.effects[x]?.val ?? -1);
+      }
+    }
+  });
+  const m = await getModule();
+  if (!cachedAPI) cachedAPI = getAPI(m);
+  const api = cachedAPI;
+  const dataPtr = m._malloc(ned.length);
+  m.HEAPU8.set(ned, dataPtr);
+  const cellArr = Int32Array.from(cells);
+  const cellsPtr = m._malloc(cellArr.byteLength);
+  m.HEAPU8.set(new Uint8Array(cellArr.buffer), cellsPtr);
+  const outLenPtr = m._malloc(4);
+  const bufPtr = api.ned_save(dataPtr, ned.length, cellsPtr, cellArr.length, forceAll ? 1 : 0, outLenPtr);
+  const len = m.getValue(outLenPtr, 'i32');
+  m._free(outLenPtr);
+  m._free(cellsPtr);
+  m._free(dataPtr);
+  if (!bufPtr) throw new Error(`NerdTracker II export failed: ${api.fur_get_error()}`);
+  const bytes = new Uint8Array(m.HEAPU8.buffer, bufPtr, len).slice();
+  api.fur_free_buffer(bufPtr);
+  return { bytes, warnings: api.fur_get_error().split('\n').filter((w) => w.length > 0) };
 }
 
 /** Compaction stats of the last nsfToFurWasm call (gridFit, parity in permille). */

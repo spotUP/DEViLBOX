@@ -22,6 +22,7 @@
 #include "engine.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <map>
 #include <string>
@@ -384,5 +385,306 @@ bool nedBuildSong(DivSong& song, const uint8_t* data, size_t len, std::string& e
   song.insLen = (int)song.ins.size();
   song.waveLen = 0;
   song.sampleLen = (int)song.sample.size();
+  return true;
+}
+
+/*
+ * NerdTracker II writer: the edited song back into the .ned it was loaded from.
+ *
+ * The edited grid comes in as flat cells (layout in nedSaveSong). The loaded file is rebuilt
+ * with nedBuildSong into a baseline song; each cell field (note, instrument, volume, first
+ * effect) is compared with the baseline, and only fields that differ are re-encoded. Unchanged
+ * fields keep their original NT2 bytes (an import is lossy: the arpeggio and volume slide
+ * "0 reuses the last value" rule, the synthetic 0A stops and volume resets), and unchanged
+ * patterns are copied verbatim, so an unedited song comes back byte-identical.
+ */
+namespace {
+
+struct NedRow { int bits = 0, note = 0, ins = 0, fx = 0, fv = 0; };
+struct NedPat { int lastRow = -1; uint8_t b0 = 0; std::vector<NedRow> rows; size_t end = 0; };
+
+// One NT2 pattern record at q (same reads as nedBuildSong)
+NedPat nedDecodePat(const uint8_t* t, size_t tLen, size_t q, int ch) {
+  NedPat P;
+  P.b0 = t[q];
+  P.lastRow = (signed char)t[q + 1];
+  const int rows = std::min(64, P.lastRow + 1);
+  size_t mask = q + 2, s = mask + 1 + P.lastRow / 2;
+  int nib = 0;
+  auto byteAt = [&](size_t i) -> int { return i < tLen ? t[i] : 0; };
+  auto readNib = [&]() { const int v = (byteAt(s) >> nib) & 15; if (nib) s++; nib ^= 4; return v; };
+  auto readByte = [&]() { const int v = nib ? ((byteAt(s) & 0xf0) | (byteAt(s + 1) & 0x0f)) : byteAt(s); s++; return v; };
+  for (int r = 0; r < rows && s < tLen; r++) {
+    NedRow R;
+    R.bits = byteAt(mask);
+    if (r & 1) { R.bits >>= 4; mask++; }
+    R.bits &= 15;
+    if (R.bits & 1) R.note = ch == 3 ? readNib() : readByte();
+    if (R.bits & 2) R.ins = readNib();
+    if (R.bits & 4) { R.fx = readNib(); if (R.bits & 8) R.fv = readByte(); }
+    P.rows.push_back(R);
+  }
+  P.rows.resize(64);
+  P.end = std::min(tLen, s + (nib ? 1 : 0));
+  return P;
+}
+
+std::vector<uint8_t> nedEncodePat(const NedPat& P, int ch) {
+  const int rows = std::min(64, P.lastRow + 1);
+  std::vector<uint8_t> o(2 + 1 + P.lastRow / 2, 0);
+  o[0] = P.b0; o[1] = (uint8_t)P.lastRow;
+  for (int r = 0; r < rows; r++) o[2 + r / 2] |= (uint8_t)((P.rows[r].bits & 15) << ((r & 1) * 4));
+  size_t s = o.size();
+  int nib = 0;
+  auto at = [&](size_t i) -> uint8_t& { if (i >= o.size()) o.resize(i + 1, 0); return o[i]; };
+  auto putNib = [&](int v) { at(s) |= (uint8_t)((v & 15) << nib); if (nib) s++; nib ^= 4; };
+  auto putByte = [&](int v) {
+    if (!nib) at(s) = (uint8_t)v;
+    else { at(s) |= (uint8_t)(v & 0xf0); at(s + 1) |= (uint8_t)(v & 0x0f); }
+    s++;
+  };
+  for (int r = 0; r < rows; r++) {
+    const NedRow& R = P.rows[r];
+    if (R.bits & 1) { if (ch == 3) putNib(R.note); else putByte(R.note); }
+    if (R.bits & 2) putNib(R.ins);
+    if (R.bits & 4) { putNib(R.fx); if (R.bits & 8) putByte(R.fv); }
+  }
+  o.resize(s + (nib ? 1 : 0));
+  return o;
+}
+
+const int kNedCellInts = 9; // note (raw Furnace), ins, vol, fx0, fv0, fx1, fv1, fx2, fv2
+
+} // namespace
+
+/**
+ * Write the edited song into the .ned it came from.
+ * cells: [ordersLen, orders[5][ordersLen] (channel major), then records of
+ *        (channel, pattern, 64 rows x kNedCellInts)]. Notes are raw Furnace values (60 = C-0, 253 off, -1 empty).
+ * forceAll re-encodes every pattern (encoder self-check: must still give the original bytes).
+ * warn collects one line per cell NT2 cannot store.
+ */
+bool nedSaveSong(const uint8_t* data, size_t len, const int32_t* cells, size_t nCells, bool forceAll,
+                 std::vector<uint8_t>& out, std::string& warn, std::string& err) {
+  DivSong base;
+  if (!nedBuildSong(base, data, len, err)) { base.unload(); return false; }
+  size_t off = 0;
+  if (len >= 0x34 && !memcmp(data, "NED:", 4)) {
+    const int nDpcm = data[0x2a] | (data[0x2b] << 8);
+    off = 0x34 + (size_t)nDpcm * 229 + (data[0x2c] | (data[0x2d] << 8) | (data[0x2e] << 16) | ((size_t)data[0x2f] << 24));
+  }
+  const uint8_t* t = data + off;
+  const size_t tLen = len - off;
+  const int loopPos = t[4], nIns = t[5], songLen = t[7];
+  int nPat[5];
+  for (int c = 0; c < 5; c++) nPat[c] = t[8 + c];
+  const size_t ordAt = 16 + (size_t)nIns * 8, tblAt = ordAt + (size_t)songLen * 4;
+  std::vector<int> ptr[5];
+  size_t p = tblAt;
+  for (int c = 0; c < 5; c++) for (int i = 0; i < nPat[c]; i++, p += 2) ptr[c].push_back(t[p] | (t[p + 1] << 8));
+  const size_t tblEnd = p;
+  DivSubSong* bs = base.subsong[0];
+  const bool needLoop = loopPos > 0 && loopPos < songLen;
+  const int loopSrc = needLoop ? bs->orders.ord[0][songLen - 1] : -1, loopDst = std::max(nPat[0], 1);
+
+  // song instrument -> NT2 instrument (names from nedBuildSong: "NT2 XX kind", "NT2 DPCM k")
+  std::vector<int> insNt(base.ins.size(), -1);
+  std::vector<bool> insDpcm(base.ins.size(), false);
+  for (size_t i = 0; i < base.ins.size(); i++) {
+    const std::string& nm = base.ins[i]->name;
+    int k = 0;
+    if (sscanf(nm.c_str(), "NT2 DPCM %d", &k) == 1) { insNt[i] = k - 1; insDpcm[i] = true; }
+    else if (sscanf(nm.c_str(), "NT2 %x", &k) == 1) insNt[i] = k - 1;
+  }
+
+  // edited cells
+  if (nCells < 1) { err = "NED save: no cells"; base.unload(); return false; }
+  const int E = cells[0];
+  if (E < 1 || E > 255 || nCells < 1 + (size_t)5 * E) { err = "NED save: bad order list"; base.unload(); return false; }
+  const int32_t* eOrd = cells + 1;
+  std::map<int, const int32_t*> rec; // ch * 256 + pattern -> 64 rows
+  for (size_t i = 1 + (size_t)5 * E; i + 2 + 64 * kNedCellInts <= nCells; i += 2 + 64 * kNedCellInts)
+    rec[cells[i] * 256 + cells[i + 1]] = cells + i + 2;
+
+  int warned = 0;
+  auto addWarn = [&](const char* fmt, int a, int b, int c) {
+    if (++warned > 40) return;
+    char line[160]; snprintf(line, sizeof line, fmt, a, b, c);
+    warn += line; warn += '\n';
+  };
+  auto mapPat = [&](int ch, int pi) { return (ch == 0 && needLoop && pi == loopDst) ? loopSrc : pi; };
+
+  // orders: keep each original 5-bit field unless the edited order differs from the baseline
+  std::vector<uint32_t> ord(E, 0);
+  bool ordersChanged = E != songLen;
+  int newNPat[5];
+  for (int c = 0; c < 5; c++) newNPat[c] = nPat[c];
+  for (int o = 0; o < E; o++) {
+    uint32_t w = o < songLen ? (t[ordAt + o * 4] | (t[ordAt + o * 4 + 1] << 8) | (t[ordAt + o * 4 + 2] << 16) | ((uint32_t)t[ordAt + o * 4 + 3] << 24)) : 0;
+    for (int ch = 0; ch < 5; ch++) {
+      int pi = mapPat(ch, eOrd[ch * E + o]);
+      if (o < songLen && pi == mapPat(ch, bs->orders.ord[ch][o])) continue;
+      if (pi < 0 || pi > 31) { addWarn("Order %d channel %d: pattern %d is past NerdTracker's 32 patterns, set to 0.", o, ch + 1, pi); pi = 0; }
+      w = (w & ~(0x1fu << (5 * ch))) | ((uint32_t)pi << (5 * ch));
+      newNPat[ch] = std::max(newNPat[ch], pi + 1);
+      ordersChanged = true;
+    }
+    ord[o] = w;
+  }
+  if (needLoop && E != songLen) addWarn("The order list length changed: the restart position stays at order %d.%s%s", loopPos, 0, 0);
+
+  // decode the original patterns
+  std::vector<NedPat> orig[5];
+  for (int c = 0; c < 5; c++)
+    for (int i = 0; i < newNPat[c]; i++)
+      orig[c].push_back(i < nPat[c] && ptr[c][i] && (size_t)ptr[c][i] + 2 <= tLen ? nedDecodePat(t, tLen, ptr[c][i], c) : NedPat());
+
+  auto baseCell = [&](int ch, int pi) -> DivPattern* { return bs->pat[ch].getPattern(pi, true); };
+  auto fxCode = [](int cmd) -> int {
+    switch (cmd) { case 0x01: return 1; case 0x02: return 2; case 0x03: return 3; case 0x04: return 4; case 0x07: return 7;
+      case 0x00: return 8; case 0x0A: return 0xA; case 0x0D: return 0xD; case 0x0F: return 0xF; default: return -1; }
+  };
+
+  // re-encode changed patterns
+  std::vector<uint8_t> blob[5][32];
+  bool changed[5][32] = {};
+  bool anyChanged = false;
+  for (int ch = 0; ch < 5; ch++) {
+    for (int pi = 0; pi < newNPat[ch]; pi++) {
+      if (ch == 0 && needLoop && pi == loopDst && loopDst >= nPat[0]) continue; // the loop copy is not an NT2 pattern
+      auto itA = rec.find(ch * 256 + pi);
+      auto itB = (ch == 0 && needLoop && pi == loopSrc) ? rec.find(loopDst) : rec.end();
+      if (itA == rec.end() && itB == rec.end() && !forceAll) continue;
+      NedPat P = orig[ch][pi];
+      const bool fresh = P.lastRow < 0;
+      if (fresh) P.rows.assign(64, NedRow());
+      DivPattern* bp = baseCell(ch, pi);
+      DivPattern* bd = itB != rec.end() ? baseCell(0, loopDst) : nullptr;
+      bool any = false;
+      int lastUsed = -1;
+      for (int r = 0; r < 64; r++) {
+        const short* B = bp->newData[r];
+        int e[kNedCellInts];
+        for (int k = 0; k < kNedCellInts; k++) {
+          const int col = k < 3 ? k : (k - 3 < 2 ? DIV_PAT_FX(0) + (k - 3) : k == 5 ? DIV_PAT_FX(1) : k == 6 ? DIV_PAT_FXVAL(1) : k == 7 ? DIV_PAT_FX(2) : DIV_PAT_FXVAL(2));
+          e[k] = itA != rec.end() ? itA->second[r * kNedCellInts + k] : B[col];
+          // edits made on pulse 1's loop copy (last order) belong to the pattern it copies
+          if (bd && itB->second[r * kNedCellInts + k] != bd->newData[r][col]) e[k] = itB->second[r * kNedCellInts + k];
+        }
+        NedRow& R = P.rows[r];
+        const bool noteCh = e[0] != B[DIV_PAT_NOTE], insCh = e[1] != B[DIV_PAT_INS];
+        const bool volCh = e[2] != B[DIV_PAT_VOL], fxCh = e[3] != B[DIV_PAT_FX(0)] || (e[3] >= 0 && e[4] != B[DIV_PAT_FXVAL(0)]);
+        if ((e[5] != B[DIV_PAT_FX(1)] && e[5] >= 0 && e[5] != 0xE5) || (e[7] != B[DIV_PAT_FX(2)] && e[7] >= 0))
+          addWarn("Channel %d pattern %d row %d: NerdTracker stores one effect per row; extra effect columns are not saved.", ch + 1, pi, r);
+        if (noteCh) {
+          any = true;
+          const int n = e[0];
+          int v = -1;
+          if (n < 0) R.bits &= ~1;
+          else if (n == DIV_NOTE_OFF) v = ch == 3 ? -1 : 97;
+          else if (n < 180) {
+            if (ch == 3) v = (n >= 108 && n <= 123) ? 123 - n : -1;
+            else if (ch == 4) v = (n >= 60 && n <= 119) ? n - 59 : -1;
+            else {
+              for (int tone = 1; tone <= 96; tone++) {
+                if (toneNote(tone) != n) continue;
+                const int fine = 0x80 + std::max(-128, std::min(127, nesBase(n) - 1 - tonePeriod(tone)));
+                if (v < 0 || (e[5] == 0xE5 && e[6] == fine)) v = tone;
+              }
+            }
+          }
+          if (n >= 0) {
+            if (v < 0) addWarn("Channel %d pattern %d row %d: NerdTracker cannot play this note there; the original note is kept.", ch + 1, pi, r);
+            else { R.bits |= 1; R.note = v; }
+          }
+        }
+        if (insCh) {
+          any = true;
+          const int si = e[1];
+          if (si < 0) R.bits &= ~2;
+          else if (si < (int)insNt.size() && insNt[si] >= 0 && insNt[si] < 16 && insDpcm[si] == (ch == 4)) { R.bits |= 2; R.ins = insNt[si]; }
+          else addWarn("Channel %d pattern %d row %d: this instrument is not a NerdTracker instrument for the channel; the original is kept.", ch + 1, pi, r);
+        }
+        if (fxCh || volCh) {
+          any = true;
+          const bool rawC = (R.bits & 4) && R.fx == 0xC;
+          auto setFx = [&](int f, int v) { R.bits |= 4; R.fx = f; R.fv = v; if (v) R.bits |= 8; else R.bits &= ~8; };
+          auto clearFx = [&]() { R.bits &= ~(4 | 8); R.fx = 0; R.fv = 0; };
+          if (fxCh && e[3] >= 0) {
+            const int f = fxCode(e[3]);
+            if (f < 0) addWarn("Channel %d pattern %d row %d: NerdTracker has no such effect; the original effect is kept.", ch + 1, pi, r);
+            else {
+              setFx(f, std::max(0, std::min(255, e[4])));
+              if (volCh && e[2] >= 0) addWarn("Channel %d pattern %d row %d: NerdTracker stores one effect per row (volume is effect C); the volume is not saved.", ch + 1, pi, r);
+            }
+          } else if (volCh && e[2] >= 0) {
+            if ((R.bits & 4) && !rawC) addWarn("Channel %d pattern %d row %d: NerdTracker stores one effect per row (volume is effect C); the effect is replaced.", ch + 1, pi, r);
+            setFx(0xC, std::min(63, e[2] << 2));
+          } else if (fxCh) {
+            if (!(rawC && e[2] >= 0)) clearFx();
+          } else if (rawC) {
+            clearFx();
+          }
+        }
+        if (R.bits) lastUsed = r;
+      }
+      if (!any && !forceAll) continue;
+      if (!any && fresh) continue;
+      P.lastRow = std::max(P.lastRow, lastUsed);
+      if (P.lastRow < 0) continue;
+      blob[ch][pi] = nedEncodePat(P, ch);
+      changed[ch][pi] = true;
+      anyChanged = true;
+    }
+  }
+
+  if (!anyChanged && !ordersChanged && !forceAll) { out.assign(data, data + len); base.unload(); return true; }
+
+  // rebuild temp.dat: header, instruments, orders, pointer table, pattern blobs (original order), trailer
+  std::vector<std::pair<size_t, std::pair<int, int>>> spans; // original pointer -> first (ch, pattern) using it
+  size_t lastEnd = tblEnd;
+  std::map<int, int> ptrUse;
+  for (int c = 0; c < 5; c++) for (int i = 0; i < nPat[c]; i++) if (ptr[c][i]) { ptrUse[ptr[c][i]]++; lastEnd = std::max(lastEnd, orig[c][i].end); }
+  std::vector<uint8_t> nt(t, t + 16);
+  nt[7] = (uint8_t)E;
+  for (int c = 0; c < 5; c++) nt[8 + c] = (uint8_t)newNPat[c];
+  nt.insert(nt.end(), t + 16, t + ordAt);
+  for (int o = 0; o < E; o++) for (int k = 0; k < 4; k++) nt.push_back((uint8_t)(ord[o] >> (8 * k)));
+  const size_t newTbl = nt.size();
+  int totalPat = 0;
+  for (int c = 0; c < 5; c++) totalPat += newNPat[c];
+  nt.resize(newTbl + 2 * (size_t)totalPat, 0);
+  const size_t firstPtr = ptrUse.empty() ? tblEnd : (size_t)ptrUse.begin()->first;
+  nt.insert(nt.end(), t + tblEnd, t + std::max(tblEnd, firstPtr)); // bytes between the table and the first pattern
+  std::map<int, size_t> moved; // original pointer -> new offset of its unchanged bytes
+  int prevQ = -1;
+  for (auto it = ptrUse.begin(); it != ptrUse.end(); ++it) {
+    auto nx = std::next(it);
+    const size_t q = it->first, qe = nx == ptrUse.end() ? lastEnd : (size_t)nx->first;
+    // a pattern re-encoded in place: its pointer is the only user
+    int inPlaceC = -1, inPlaceI = -1;
+    for (int c = 0; c < 5 && inPlaceC < 0; c++) for (int i = 0; i < nPat[c]; i++)
+      if ((size_t)ptr[c][i] == q && changed[c][i] && it->second == 1) { inPlaceC = c; inPlaceI = i; break; }
+    moved[(int)q] = nt.size();
+    if (inPlaceC >= 0) nt.insert(nt.end(), blob[inPlaceC][inPlaceI].begin(), blob[inPlaceC][inPlaceI].end());
+    else nt.insert(nt.end(), t + q, t + qe);
+    prevQ = (int)q;
+  }
+  (void)prevQ;
+  std::vector<std::pair<int, int>> order;
+  size_t pt = newTbl;
+  for (int c = 0; c < 5; c++)
+    for (int i = 0; i < newNPat[c]; i++, pt += 2) {
+      size_t at = 0;
+      const int q = i < nPat[c] ? ptr[c][i] : 0;
+      if (changed[c][i] && !(q && ptrUse[q] == 1)) { at = nt.size(); nt.insert(nt.end(), blob[c][i].begin(), blob[c][i].end()); }
+      else if (q) at = moved[q];
+      if (at > 0xffff) { err = "NED save: song data past 64 KB"; base.unload(); return false; }
+      nt[pt] = (uint8_t)at; nt[pt + 1] = (uint8_t)(at >> 8);
+    }
+  nt.insert(nt.end(), t + std::min(tLen, lastEnd), t + tLen); // trailing bytes
+  out.assign(data, data + off);
+  out.insert(out.end(), nt.begin(), nt.end());
+  base.unload();
   return true;
 }

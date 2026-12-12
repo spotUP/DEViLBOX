@@ -48,6 +48,8 @@ static void ensureInit() {
 // nsfToFur.cpp (C++ linkage)
 bool nsfBuildSong(DivSong& song, const uint8_t* data, size_t len, int track, int frames, int patLen, std::string& err);
 bool nedBuildSong(DivSong& song, const uint8_t* data, size_t len, std::string& err);
+bool nedSaveSong(const uint8_t* data, size_t len, const int32_t* cells, size_t nCells, bool forceAll,
+                 std::vector<uint8_t>& out, std::string& warn, std::string& err);
 
 extern "C" {
 
@@ -167,6 +169,26 @@ uint8_t* ned_to_fur(const uint8_t* data, size_t len, size_t* outLen) {
     return NULL;
   }
   return fur_save(outLen);
+}
+
+// Edited song cells -> the .ned they were loaded from (nedToFur.cpp). NULL on error.
+// Warnings (one per line) are left in fur_get_error() on success.
+uint8_t* ned_save(const uint8_t* data, size_t len, const int32_t* cells, size_t nCells, int forceAll, size_t* outLen) {
+  ensureInit();
+  *outLen = 0;
+  g_errorBuf[0] = 0;
+  std::vector<uint8_t> out;
+  std::string warn, err;
+  if (!nedSaveSong(data, len, cells, nCells, forceAll != 0, out, warn, err)) {
+    snprintf(g_errorBuf, sizeof(g_errorBuf), "%s", err.c_str());
+    return NULL;
+  }
+  snprintf(g_errorBuf, sizeof(g_errorBuf), "%s", warn.c_str());
+  uint8_t* buf = (uint8_t*)malloc(out.size() ? out.size() : 1);
+  if (!buf) return NULL;
+  memcpy(buf, out.data(), out.size());
+  *outLen = out.size();
+  return buf;
 }
 
 void fur_free_buffer(uint8_t* buf) {

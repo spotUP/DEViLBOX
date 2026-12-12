@@ -41,7 +41,8 @@ export async function tryChipDumpParse(
     const [{ nedToFurWasm }, { parseFurnaceFile }] = await Promise.all([
       import('@lib/import/wasm/FurnaceFileOps'), import('./FurnaceToSong'),
     ]);
-    return parseFurnaceFile(await nedToFurWasm(new Uint8Array(buffer)), originalFileName, 0);
+    const song = await parseFurnaceFile(await nedToFurWasm(new Uint8Array(buffer)), originalFileName, 0);
+    return { ...song, nedFileData: buffer.slice(0) }; // NedExporter writes edits back into it
   }
 
   // ── NSF/NSFe: editable Furnace song ──────────────────────────────────────

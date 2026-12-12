@@ -222,6 +222,7 @@ const NATIVE_FORMAT_LABELS: Record<string, string> = {
   buz: 'Buzzic (.buz / .buz2)',
   t0ast: 'T0AST (.t0ast)',
   beRoTracker: 'BeRoTracker (.brt)',
+  ned: 'NerdTracker II (.ned)',
 };
 
 /** Human label of the matched non-Amiga exporter for the song (live song when null), or null for the Amiga text. */
@@ -406,6 +407,9 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
       const out = await exportDssEdited(s);
       return { data: out.data, filename: out.filename, warnings: out.warnings };
     } },
+  // NerdTracker II (a Furnace song, so before fur): the grid's edits written back into the .ned it came from.
+  { id: 'ned', matches: (s) => !!s.nedFileData && !!s.furnaceNative,
+    run: async (s) => { const { exportNed } = await import('./NedExporter'); return exportNed(s); } },
   // Furnace (also tagged 'XM' by its parser, so it goes before xm): the Neo Geo module writer, when the song holds Neo Geo voices.
   { id: 'fur', matches: (s) => !!s.furnaceNative && furnaceModuleExportAvailable(s.instruments),
     run: async (s) => {

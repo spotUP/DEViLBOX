@@ -430,6 +430,7 @@ export interface TrackerSong {
   gmeFileData?: ArrayBuffer;
   /** NSF/NSFe a converted Furnace song came from (lib/import/fileSubsongs converts another track on a switch) */
   nsfFileData?: ArrayBuffer;
+  nedFileData?: ArrayBuffer;
   /** Track GmeEngine starts (0-based) */
   gmeTrack?: number;
   /** Tracks the file holds (read from its header at import, before any engine loads): the subsong control shows from it. */
@@ -3286,6 +3287,9 @@ export class TrackerReplayer {
         if (gen !== this._playGeneration) return;
 
         if (ok) {
+          // The worklet loads the file's default tune; play the one the grid was built for (live subsong switch).
+          const tune = this.song.fileSubsongs?.current;
+          if (tune !== undefined) adplugPlayer.rewind(tune);
           this.useAdPlugStreaming = true;
           this._suppressNotes = true;
 
