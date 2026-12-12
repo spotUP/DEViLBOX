@@ -282,12 +282,12 @@ export function steveBarrettTickHz(b: Uint8Array, m: SteveBarrettBuild): 50 | 10
 function steveBarrettInstrument(b: Uint8Array, m: SteveBarrettBuild, bodies: Array<[number, number]>, id: number): InstrumentConfig {
   const at = m.wave + 8 * (id - 1);
   const body = bodies.length && at + 6 <= b.length ? bodies[b[at] % bodies.length] : undefined;
-  if (!body) return { id, name: `Wave ${id}`, type: 'synth', synthType: 'Synth', effects: [], volume: 0, pan: 0 } as InstrumentConfig;
+  if (!body) return { id, name: '', type: 'synth', synthType: 'Synth', effects: [], volume: 0, pan: 0 } as InstrumentConfig;
   const [off, len] = body;
   const loopStart = m.loopWords ? u16BE(b, at + 4) : u16BE(b, at + 2);
   const loopBytes = m.loopWords ? u16BE(b, at + 2) * 2 : u16BE(b, at + 4);
   const loops = loopBytes > 2 && loopStart < len;
-  return createSamplerInstrument(id, `Wave ${id}`, b.subarray(off, off + len), 64, 8287,
+  return createSamplerInstrument(id, '', b.subarray(off, off + len), 64, 8287,
     loops ? loopStart : 0, loops ? Math.min(len, loopStart + loopBytes) : 0);
 }
 
