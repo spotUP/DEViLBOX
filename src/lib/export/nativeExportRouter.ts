@@ -406,6 +406,42 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
       const data = exportV2M(s.patterns, s.songPositions, s.instruments, { bpm: s.initialBPM });
       return { data, filename: `${baseName}.v2m`, warnings: [] };
     } },
+  // TD-3 .seq: an unedited song is its source bytes; an edited grid is written as one .seq record per pattern
+  // (the loader's base octave 2). shortcut: TS writer, the WASM-importer rule gap is in the ledger.
+  { id: 'td3', matches: (s) => !!s.td3FileData,
+    run: async (s, baseName) => {
+      if (!gridIsEdited(s.patterns)) return { data: new Uint8Array(s.td3FileData!.slice(0)), filename: `${baseName}.seq`, warnings: [] };
+      const { exportTD3PatternToSeq } = await import('./TD3PatternExporter');
+      const { trackerPatternToTD3Steps } = await import('@/midi/sysex/TD3PatternTranslator');
+      const warnings: string[] = [];
+      const files = s.patterns.map((p, i) => {
+        const rows = p.channels[0]?.rows ?? [];
+        const { steps, warnings: w } = trackerPatternToTD3Steps(rows, 2);
+        warnings.push(...w.map((m) => `Pattern ${i + 1}: ${m}`));
+        return exportTD3PatternToSeq({ group: 0, pattern: i, steps, triplet: false, activeSteps: Math.min(16, p.length) });
+      });
+      if (files.length === 0) throw new Error('TD-3: the song has no patterns to export.');
+      // One 32-byte file header, then each pattern's 114-byte record (TD3PatternLoader reads them in sequence).
+      const data = new Uint8Array(32 + files.length * 114);
+      data.set(files[0].subarray(0, 32), 0);
+      files.forEach((f, i) => data.set(f.subarray(32, 146), 32 + i * 114));
+      return { data, filename: `${baseName}.seq`, warnings };
+    } },
+  // MIDI: an unedited song is its source bytes; an edited grid goes through the MIDI writer.
+  { id: 'midi', matches: (s) => !!s.midiFileData,
+    run: async (s, baseName) => {
+      if (!gridIsEdited(s.patterns)) return { data: new Uint8Array(s.midiFileData!.slice(0)), filename: `${baseName}.mid`, warnings: [] };
+      const { exportSongToMIDI } = await import('./midiExport');
+      const order = s.songPositions.map((i) => s.patterns[i]?.id).filter((id): id is string => !!id);
+      return { data: exportSongToMIDI(s.patterns, order, s.initialBPM, [4, 4], []), filename: `${baseName}.mid`, warnings: [] };
+    } },
+  // SunVox: an unedited song is its source bytes. No grid-to-.sunvox writer exists: an edited song is refused,
+  // never written as another format.
+  { id: 'sunvox', matches: (s) => !!s.sunvoxFileData,
+    run: async (s, baseName) => {
+      if (gridIsEdited(s.patterns)) throw new Error('SunVox: the grid was edited and there is no writer from the grid to .sunvox yet, so the edited song cannot be exported in its own format.');
+      return { data: new Uint8Array(s.sunvoxFileData!.slice(0)), filename: `${baseName}.sunvox`, warnings: [] };
+    } },
   // PxTone: the song's event list (with the grid's edits) written by the pxtone library.
   { id: 'pxtone', matches: (s) => songIds(s).format === 'PxTone' && !!s.pxtoneFileData && !!s.pxtoneEvents,
     run: async (s) => { const { exportPxtone } = await import('./PxtoneExporter'); return exportPxtone(s); } },

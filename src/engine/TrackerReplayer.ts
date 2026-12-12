@@ -580,6 +580,12 @@ export interface TrackerSong {
   mdxminiFileData?: ArrayBuffer;
   /** Raw V2M binary for V2MEngine WASM playback (Farbrausch V2 Synthesizer Music) */
   v2mFileData?: ArrayBuffer;
+  /** The TD-3 .seq file the song was loaded from (native export writes the TD-3 format) */
+  td3FileData?: ArrayBuffer;
+  /** The MIDI file the song was loaded from (native export writes .mid) */
+  midiFileData?: ArrayBuffer;
+  /** The .sunvox project the song was loaded from (native export writes it back) */
+  sunvoxFileData?: ArrayBuffer;
   /** Raw file binary for AdPlug streaming playback (patterns displayed, AdPlug renders audio) */
   adplugFileData?: ArrayBuffer;
   /** Original filename for AdPlug format detection */

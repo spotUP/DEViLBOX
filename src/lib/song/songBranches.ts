@@ -510,7 +510,7 @@ export async function loadSongFile(file: File, options: FileLoadOptions, preRead
         initialSpeed: result.speed,
         songLength: songPositions.length,
       } as never,
-      engine: {},
+      engine: { midiFileData: await file.arrayBuffer() },
     }, 'import');
 
     return {
@@ -530,7 +530,8 @@ export async function loadSongFile(file: File, options: FileLoadOptions, preRead
     const { td3StepsToTrackerCells } = await import('@/midi/sysex/TD3PatternTranslator');
     const { createDefaultTB303Instrument } = await import('@lib/instrumentFactory');
 
-    const td3File = await parseTD3File(await file.arrayBuffer());
+    const td3Buf = await file.arrayBuffer();
+    const td3File = await parseTD3File(td3Buf.slice(0));
     if (td3File.patterns.length === 0) {
       return { success: false, error: 'No patterns found in TD-3 file' };
     }
@@ -607,7 +608,7 @@ export async function loadSongFile(file: File, options: FileLoadOptions, preRead
           description: `Imported from ${td3File.name} v${td3File.version}`,
         },
         originalModuleData: null,
-        engine: {},
+        engine: { td3FileData: td3Buf },
       }, 'import');
       return { success: true, message: importedMessage };
     }
@@ -798,7 +799,7 @@ export async function loadSongFile(file: File, options: FileLoadOptions, preRead
         bpm, speed: 6,
         metadata: { name, description: `Imported from ${file.name} (${generators.length} instruments, ${extractedModules.length} modules)` },
         originalModuleData: null,
-        engine: {},
+        engine: { sunvoxFileData: preReadBuf!.slice(0) },
       }, 'import');
       if (svInstruments.length > 0) useInstrumentStore.getState().setCurrentInstrument(svInstruments[0].id);
 
@@ -850,7 +851,7 @@ export async function loadSongFile(file: File, options: FileLoadOptions, preRead
       bpm: 125, speed: 6,
       metadata: { name, description: `Imported from ${file.name}` },
       originalModuleData: null,
-      engine: {},
+      engine: { sunvoxFileData: preReadBuf!.slice(0) },
     }, 'import');
     useInstrumentStore.getState().setCurrentInstrument(songInstrument.id);
 

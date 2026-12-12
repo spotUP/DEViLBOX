@@ -120,6 +120,9 @@ export const FILE_DATA_FIELDS = [
   'faceTheMusicFileData',
   'symphonieFileData',
   'v2mFileData',
+  'td3FileData',              // TD-3 .seq the song came from (native export writes .seq)
+  'midiFileData',             // .mid the song came from (native export writes .mid)
+  'sunvoxFileData',           // .sunvox the song came from (native export returns it unedited)
   'uadeEditableFileData',
   'sunTronicSongFileData',    // SunTronic V1.3 native-engine module bytes
   'maxTraxFileData',
