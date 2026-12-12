@@ -31,6 +31,7 @@ vi.mock('@lib/import/wasm/OpenMPTSoundlib', () => ({
   loadModule: vi.fn(async (b: ArrayBuffer) => { osl.loaded.push(b); return true; }),
   saveModule: vi.fn(async () => osl.saved),
   getSampleInfo: async () => ({ length: 0 }),
+  getInstrumentSample: async (n: number) => n,
 }));
 vi.mock('tone', async (orig) => {
   const node = () => ({ connect() {}, disconnect() {}, dispose() {}, gain: { value: 1, rampTo() {}, setValueAtTime() {}, cancelScheduledValues() {} } });
