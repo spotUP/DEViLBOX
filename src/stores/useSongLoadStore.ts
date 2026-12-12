@@ -9,6 +9,7 @@
  * panel (SongLoadPanel, with its Cancel button) read the same fields.
  */
 import { create } from 'zustand';
+import { useUIStore } from './useUIStore';
 
 /** The steps of opening a song, in the order they run. */
 export type OpenPhase =
@@ -82,3 +83,34 @@ export function setSongLoadPhase(phase: OpenPhase): void {
 export function throwIfSongLoadCancelled(): void {
   if (useSongLoadStore.getState().cancelled) throw new Error('Load cancelled');
 }
+
+/** The status line text for the load in flight ('' when nothing loads). */
+export function songLoadStatusText(s: Pick<SongLoadState, 'depth' | 'label' | 'phase' | 'startedAt'>, now: number): string {
+  if (s.depth === 0) return '';
+  const phase = OPEN_PHASE_LABEL[s.phase];
+  const elapsed = Math.max(0, Math.floor((now - s.startedAt) / 1000));
+  return `Loading ${s.label || 'song'}${phase ? ` - ${phase}` : ''} (${elapsed} s)`;
+}
+
+// The load progress goes to the app's status message (the editor controls bar),
+// not the footer (owner 2026-12-12). Only our own text is replaced or cleared,
+// so a message another part of the app posts during the load is kept.
+let shownText = '';
+let tickId: ReturnType<typeof setInterval> | null = null;
+function showLoadStatus(): void {
+  const text = songLoadStatusText(useSongLoadStore.getState(), performance.now());
+  const ui = useUIStore.getState();
+  const ours = ui.statusMessage === shownText;
+  if (!text) {
+    if (tickId !== null) { clearInterval(tickId); tickId = null; }
+    if (shownText && ours) ui.setStatusMessage(ui.prevStatusMessage || 'All Right', false, 0);
+    shownText = '';
+    return;
+  }
+  if (tickId === null) tickId = setInterval(showLoadStatus, 500);
+  if (text !== shownText && (ours || !shownText)) {
+    ui.setStatusMessage(text, false, 0);
+    shownText = text;
+  }
+}
+useSongLoadStore.subscribe(showLoadStatus);

@@ -11,7 +11,6 @@ import { useDJStore } from '@/stores/useDJStore';
 import { useCollaborationStore } from '@/stores/useCollaborationStore';
 import { useDrumPadStore } from '@/stores/useDrumPadStore';
 import { LoudnessMeterPanel } from '@/components/audio/LoudnessMeterPanel';
-import { useSongLoadStore, OPEN_PHASE_LABEL } from '@/stores/useSongLoadStore';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { WifiOff } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
@@ -333,21 +332,6 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(() => {
   const [knobPage, setKnobPage] = useReactState(0);
   const [showLoudness, setShowLoudness] = useReactState(false);
   const online = useOnlineStatus();
-  const loadingSong = useSongLoadStore((s) => (s.depth > 0 ? s.label || 'song' : null));
-  const loadPhase = useSongLoadStore((s) => s.phase);
-  const loadStartedAt = useSongLoadStore((s) => s.startedAt);
-  // Elapsed seconds of the load in flight; ticks only while a song loads.
-  const [loadElapsed, setLoadElapsed] = useReactState(0);
-  useEffect(() => {
-    if (!loadingSong) return;
-    const tick = () => setLoadElapsed(Math.max(0, Math.floor((performance.now() - loadStartedAt) / 1000)));
-    tick();
-    const id = window.setInterval(tick, 500);
-    return () => window.clearInterval(id);
-  }, [loadingSong, loadStartedAt, setLoadElapsed]);
-  const loadingText = loadingSong
-    ? `Loading ${loadingSong}${OPEN_PHASE_LABEL[loadPhase] ? ` - ${OPEN_PHASE_LABEL[loadPhase]}` : ''} (${loadElapsed} s)`
-    : '';
   const localTotalPages = Math.max(1, Math.ceil(contextKnobs.length / 8));
 
   // Effective page state — curated banks use MIDI store, others use local
@@ -462,19 +446,6 @@ export const StatusBar: React.FC<StatusBarProps> = React.memo(() => {
 
       {/* Main Status Bar */}
       <div className="relative bg-dark-bgSecondary border-t border-dark-border flex items-center justify-between px-4 py-1.5 text-xs font-mono">
-        {/* A song is loading (the old one is already gone). Drawn over the bar's
-            centre, out of the layout flow, so its changing text never moves the
-            other status items (owner 2026-10-07: "the loading text push other
-            text aside"). */}
-        {loadingSong && (
-          <span
-            data-testid="status-bar-loading"
-            className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 max-w-[50%] truncate rounded bg-dark-bgSecondary px-2 text-accent-warning text-[10px] font-bold uppercase"
-            title={loadingText}
-          >
-            {loadingText}
-          </span>
-        )}
         {/* Left: View-specific content */}
         {activeView === 'dj' ? <DJStatusContent />
           : activeView === 'vj' ? (
