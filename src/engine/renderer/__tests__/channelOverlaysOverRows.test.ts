@@ -11,7 +11,7 @@ vi.mock('../glyph-atlas', async (importOriginal) => {
   return {
     ...real,
     buildGlyphAtlas: (_gl: unknown, _f: string, _s: number, rowH: number, dpr: number) => ({
-      texture: {}, lookup: new Map(), glyphLogicalWidth: 8, glyphLogicalHeight: rowH,
+      texture: {}, lookup: new Map(), glyphLogicalWidth: 8, advance: 8, glyphLogicalHeight: rowH,
       atlasPixelWidth: 1, atlasPixelHeight: 1, dpr,
     }),
   };

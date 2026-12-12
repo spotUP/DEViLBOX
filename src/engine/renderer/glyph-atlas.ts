@@ -28,6 +28,7 @@ export interface GlyphAtlas {
   texture: WebGLTexture;
   lookup: Map<string, GlyphInfo>;
   glyphLogicalWidth: number;  // monospace cell width in logical pixels
+  advance: number;            // the font's own advance in logical pixels, not rounded up to a texel
   glyphLogicalHeight: number; // row height in logical pixels
   atlasPixelWidth: number;    // texture width in physical pixels
   atlasPixelHeight: number;   // texture height in physical pixels
@@ -35,6 +36,16 @@ export interface GlyphAtlas {
 }
 
 const ATLAS_COLS = 16;
+
+/**
+ * Left edge of glyph `index` of a string that starts at `x` (logical px), on a whole device pixel.
+ * Stepping by the atlas cell (the advance rounded UP to a texel) made text wider than its layout
+ * cell at a fractional device scale (fit 1.55 x dpr 2: 32 px cells for a 31 px advance), so the
+ * last glyph of a field left the caret box. One rounding per glyph: no drift, texels stay 1:1.
+ */
+export function glyphX(x: number, index: number, advance: number, dpr: number): number {
+  return Math.round((x + index * advance) * dpr) / dpr;
+}
 
 /**
  * Build a glyph atlas by rendering all ASCII chars onto an OffscreenCanvas
@@ -119,6 +130,7 @@ export function buildGlyphAtlas(
     texture,
     lookup,
     glyphLogicalWidth: physicalCellW / dpr,
+    advance: measured.width / dpr,
     glyphLogicalHeight: physicalCellH / dpr,
     atlasPixelWidth: atlasW,
     atlasPixelHeight: atlasH,

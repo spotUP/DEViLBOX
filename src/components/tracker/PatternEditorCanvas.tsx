@@ -3597,7 +3597,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                 className="overflow-x-hidden overflow-y-hidden flex-1"
                 data-vu-scroll
               >
-                <div className="flex" style={{ width: totalChannelsWidth + addChannelPx, marginLeft: centerPadding }}>
+                <div className="flex h-full" style={{ width: totalChannelsWidth + addChannelPx, marginLeft: centerPadding }}>
                   {/* GLOBAL FX lane header — sits to the left of channel 1.
                       Bus-wide dub params + song-level transport curves live
                       on this lane (channelIndex = -1). */}

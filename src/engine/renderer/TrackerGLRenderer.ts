@@ -11,7 +11,7 @@
  */
 
 import { getColumnField } from '@/lib/tracker/noteColumns';
-import { buildGlyphAtlas, parseColor, parseRgba, type GlyphAtlas, type GlyphInfo } from './glyph-atlas';
+import { buildGlyphAtlas, glyphX, parseColor, parseRgba, type GlyphAtlas, type GlyphInfo } from './glyph-atlas';
 import { SUN_EFFECT_GLYPH } from '@/lib/import/formats/sunEffectGlyphs';
 import { SNX_EFFECT_GLYPH } from '@/lib/import/formats/sonixEffectGlyphs';
 import { SPL_EFFECT_GLYPH } from '@/lib/import/formats/soundPlayerEffectGlyphs';
@@ -1239,19 +1239,15 @@ export class TrackerGLRenderer {
     tailColor: [number,number,number,number] = color,
     tailFrom = 0,
   ): void {
-    let cx = x;
     const caretText = y >= this.caretY0 && y < this.caretY1 ? this.colors.cursorText : null;
     for (let si = 0; si < str.length; si++) {
       const info = atlas.lookup.get(str[si]);
-      if (info) {
-        const mid = cx + info.logicalWidth / 2;
-        const c = caretText && mid >= this.caretX0 && mid < this.caretX1 ? caretText : si >= tailFrom ? tailColor : color;
-        this.addGlyph(cx, y, info, c);
-        if (bold) this.addGlyph(cx + 1, y, info, c); // fake bold: double-strike offset
-        cx += info.logicalWidth;
-      } else {
-        cx += atlas.glyphLogicalWidth;
-      }
+      if (!info) continue;
+      const cx = glyphX(x, si, atlas.advance, atlas.dpr);
+      const mid = cx + atlas.advance / 2;
+      const c = caretText && mid >= this.caretX0 && mid < this.caretX1 ? caretText : si >= tailFrom ? tailColor : color;
+      this.addGlyph(cx, y, info, c);
+      if (bold) this.addGlyph(cx + 1, y, info, c); // fake bold: double-strike offset
     }
   }
 
