@@ -670,3 +670,288 @@ pn_pop9:
 	jp	(hl)
 	__endasm;
 }
+
+// PlayNoteOPL3: Z80 asm. Channel pointer in IY, register offsets and frequencies in pq_* globals (oplSet clobbers
+// BC, DE, HL). Key-off, A0h and B0h writes in the vendored order; B0h through oplSet for the level meter, A0h through
+// oplWr. Only the low 8 bits of each value reach the OPL, so the OR of freq >> 8, octave << 2 and the key bit is
+// done in 8 bits. Callee pops the 2 stack bytes (octave, note).
+static uint16_t pq_o1, pq_o2, pq_f1, pq_f2;
+static uint8_t pq_oct, pq_note, pq_op4, pq_ko;
+void PlayNoteOPL3(int channum, int8_t octave, int8_t note) __naked {
+	(void)channum; (void)octave; (void)note;
+	__asm
+	pop	bc
+	pop	de
+	push	bc
+	ld	a, e
+	ld	(_pq_oct), a
+	ld	a, d
+	ld	(_pq_note), a
+	; IY = Channels + channum * 64
+	ld	a, l
+	and	a, #3
+	rrca
+	rrca
+	ld	e, a
+	ld	a, l
+	srl	a
+	srl	a
+	ld	d, a
+	ld	iy, #_Channels
+	add	iy, de
+	ld	a, (_UseOPL3)
+	or	a, a
+	jr	z, 1$
+	add	hl, hl
+	ex	de, hl
+	ld	hl, #_ChanOffsets3
+	add	hl, de
+	ld	c, (hl)
+	inc	hl
+	ld	b, (hl)
+	ld	(_pq_o1), bc
+	ld	hl, #_Chn2Offsets3
+	add	hl, de
+	ld	c, (hl)
+	inc	hl
+	ld	b, (hl)
+	ld	(_pq_o2), bc
+	jr	2$
+1$:	ld	(_pq_o2), hl
+	ld	h, a
+	ld	l, a
+	ld	(_pq_o1), hl
+2$:	; key off
+	ld	a, 6 (iy)
+	bit	1, a
+	jr	z, 4$
+	and	a, #0xF9
+	ld	6 (iy), a
+	ld	a, (_UseOPL3)
+	or	a, a
+	jr	z, 3$
+	ld	de, (_pq_o1)
+	call	90$
+3$:	ld	de, (_pq_o2)
+	call	90$
+4$:	ld	a, (_pq_note)
+	xor	a, #0x80
+	cp	a, #0x8D		; signed note > 12: return
+	ret	nc
+	; op4 = UseOPL3 && chan->Instrument && chan->Instrument->Algorithm >= 2
+	ld	c, #0
+	ld	a, (_UseOPL3)
+	or	a, a
+	jr	z, 5$
+	ld	l, 1 (iy)
+	ld	h, 2 (iy)
+	ld	a, h
+	or	a, l
+	jr	z, 5$
+	ld	de, #4
+	add	hl, de
+	ld	a, (hl)
+	cp	a, #2
+	jr	c, 5$
+	inc	c
+5$:	ld	a, c
+	ld	(_pq_op4), a
+	ld	a, (_pq_note)
+	dec	a
+	add	a, a
+	ld	e, a
+	ld	d, #0
+	ld	hl, #_NoteFreq
+	add	hl, de
+	ld	e, (hl)
+	inc	hl
+	ld	d, (hl)			; DE = freq
+	ld	7 (iy), e
+	ld	8 (iy), d
+	ld	a, (_pq_oct)
+	ld	9 (iy), a
+	ld	l, e
+	ld	h, d
+	ld	c, 5 (iy)
+	ld	b, #0
+	or	a, a
+	sbc	hl, bc
+	ld	(_pq_f2), hl		; freq - DetuneB
+	ld	l, 4 (iy)
+	ld	h, #0
+	add	hl, de
+	ld	(_pq_f1), hl		; freq + DetuneA
+	ld	a, (_pq_op4)
+	or	a, a
+	jr	z, 6$
+	ld	de, (_pq_o1)
+	ld	a, e
+	add	a, #0xA0
+	ld	e, a
+	ld	a, (_pq_f2)
+	call	_oplWr
+6$:	ld	de, (_pq_o2)
+	ld	a, e
+	add	a, #0xA0
+	ld	e, a
+	ld	a, (_pq_f1)
+	call	_oplWr
+	; KeyFlags: fKeyOn -> fKeyedOn; key bit 20h from fKeyedOn
+	ld	a, 6 (iy)
+	bit	0, a
+	jr	z, 7$
+	and	a, #0xFE
+	or	a, #4
+	ld	6 (iy), a
+7$:	and	a, #4
+	add	a, a
+	add	a, a
+	add	a, a
+	ld	c, a
+	ld	a, (_pq_oct)
+	add	a, a
+	add	a, a
+	or	a, c
+	ld	(_pq_ko), a
+	ld	a, (_pq_op4)
+	or	a, a
+	jr	z, 8$
+	ld	a, (_pq_f2 + 1)
+	ld	hl, #_pq_ko
+	or	a, (hl)
+	jr	9$
+8$:	ld	a, (_UseOPL3)
+	or	a, a
+	jr	z, 10$
+	xor	a, a
+9$:	ld	b, a
+	ld	de, (_pq_o1)
+	ld	a, e
+	add	a, #0xB0
+	ld	e, a
+	ld	a, b
+	call	_oplSet
+10$:	ld	a, (_pq_f1 + 1)
+	ld	hl, #_pq_ko
+	or	a, (hl)
+	ld	b, a
+	ld	de, (_pq_o2)
+	ld	a, e
+	add	a, #0xB0
+	ld	e, a
+	ld	a, b
+	jp	_oplSet
+90$:	; key bit off in B0h + DE
+	ld	a, e
+	add	a, #0xB0
+	ld	e, a
+	ld	hl, #_OPL3Regs
+	add	hl, de
+	ld	a, (hl)
+	and	a, #0xDF
+	jp	_oplSet
+	__endasm;
+}
+
+// UnpackNote: Z80 asm. HL = &s, DE = &last_instrument; returns chanid bit 7 in A. BC walks the note bytes,
+// D holds chanid and E the note byte. Same results as the vendored v1/v2 decoder.
+bool UnpackNote(uint8_t **s_, uint8_t *li_) __naked {
+	(void)s_; (void)li_;
+	__asm
+	ex	de, hl			; HL = li_, DE = s_
+	push	de
+	ld	a, (de)
+	ld	c, a
+	inc	de
+	ld	a, (de)
+	ld	b, a			; BC = s
+	xor	a, a
+	ld	(_InstNum), a
+	ld	(_EffectNum), a
+	ld	(_Param), a
+	ld	a, (bc)
+	inc	bc
+	ld	d, a			; chanid
+	ld	e, #0			; note
+	ld	a, (_Version)
+	cp	a, #2
+	jr	c, 5$
+	bit	6, d
+	jr	z, 2$
+	ld	a, (bc)
+	inc	bc
+	ld	e, a
+	res	7, e
+	rla
+	jr	nc, 2$
+	ld	a, (hl)			; retrigger last instrument
+	ld	(_InstNum), a
+2$:	bit	5, d
+	jr	z, 3$
+	ld	a, (bc)
+	inc	bc
+	ld	(_InstNum), a
+	ld	(hl), a
+3$:	bit	4, d
+	jr	z, 9$
+	ld	a, (bc)
+	inc	bc
+	ld	(_EffectNum), a
+	ld	a, (bc)
+	inc	bc
+	ld	(_Param), a
+	jr	9$
+5$:	; version 1
+	ld	a, (bc)
+	inc	bc
+	ld	e, a
+	res	7, e
+	and	a, #0x80
+	rrca
+	rrca
+	rrca				; 10h if bit 7
+	push	hl
+	ld	l, a
+	ld	a, (bc)
+	inc	bc
+	ld	h, a			; n
+	rrca
+	rrca
+	rrca
+	rrca
+	and	a, #0x0F
+	or	a, l
+	ld	(_InstNum), a
+	ld	l, a
+	ld	a, h
+	and	a, #0x0F
+	ld	(_EffectNum), a
+	jr	z, 6$
+	ld	a, (bc)
+	inc	bc
+	ld	(_Param), a
+6$:	ld	a, l
+	pop	hl
+	or	a, a
+	jr	z, 9$
+	ld	(hl), a
+9$:	ld	a, e
+	and	a, #0x0F
+	ld	(_NoteNum), a
+	ld	a, e
+	rrca
+	rrca
+	rrca
+	rrca
+	and	a, #0x0F
+	ld	(_OctaveNum), a
+	pop	hl
+	ld	(hl), c
+	inc	hl
+	ld	(hl), b
+	ld	a, d
+	rlca
+	and	a, #1
+	ret
+	__endasm;
+}
