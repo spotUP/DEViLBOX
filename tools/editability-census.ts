@@ -70,8 +70,13 @@ export async function measure(rel: string): Promise<Row> {
   const row: Row = { ...base, formatId, registered: !!d, cells, roundtrip: 'no-exporter' };
   try {
     let out: Uint8Array | undefined;
-    if (d?.exporter) { row.route = 'descriptor'; out = await runDescriptorExporter(d, song); }
-    else if (formatId && LAYOUT_EXPORTERS[formatId]) { row.route = 'layout'; out = await invokeLayoutExport(formatId, song); }
+    // The song the app's export hands every exporter: module bytes put back under the fields exporters read (a song on
+    // nuade holds its module in nuadeFileData; Dave Lowe, Sean Conran, Ben Daglish SID read uadeEditableFileData).
+    const { resolveNativeExportSong } = await import('../src/lib/export/nativeExportRouter');
+    const resolved = await resolveNativeExportSong(song);
+    const exportSong = resolved && resolved !== 'cinter' ? resolved : song;
+    if (d?.exporter) { row.route = 'descriptor'; out = await runDescriptorExporter(d, exportSong); }
+    else if (formatId && LAYOUT_EXPORTERS[formatId]) { row.route = 'layout'; out = await invokeLayoutExport(formatId, exportSong); }
     else {
       const { exportNativeSong } = await import('../src/lib/export/nativeExportRouter'); // the app's own dispatch (Hively, FC, MED ...)
       const r = await exportNativeSong(song);

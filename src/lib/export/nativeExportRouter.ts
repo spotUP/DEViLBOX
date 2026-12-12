@@ -141,7 +141,7 @@ export async function exportNativeSong(
  * exporters read put back under their names. `'cinter'` when no song exists but a Cinter MOD is loaded (its export
  * reads the stores directly). Builds the song; never serializes it. Shared by the export and the availability question.
  */
-async function resolveNativeExportSong(song: TrackerSong | null): Promise<TrackerSong | 'cinter' | null> {
+export async function resolveNativeExportSong(song: TrackerSong | null): Promise<TrackerSong | 'cinter' | null> {
   // No replayer song: a Cinter MOD is still a native Cinter export; otherwise try to
   // reconstruct a song from the format store (hively/klystrack/jamcracker) so callers
   // that never triggered playback still export.
