@@ -50,7 +50,7 @@ export async function exportC64Prg(): Promise<{ prg: Uint8Array; warnings: strin
 }
 
 /** The song the GoatTracker Ultra engine holds, saved by the worklet (gsong.c savesong). */
-function engineSng(engine: GTUltraEngine): Promise<Uint8Array> {
+export function engineSng(engine: GTUltraEngine): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
     const prev = engine.callbacks.onSngData;
     const done = (fn: () => void): void => {

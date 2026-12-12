@@ -386,6 +386,26 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
   // Organya: its module (with the grid's edits) is the export.
   { id: 'organya', matches: (s) => songIds(s).format === 'Organya' && !!s.organyaFileData,
     run: async (s) => { const { exportOrganya } = await import('./OrganyaExporter'); return exportOrganya(s); } },
+  // GoatTracker Ultra: the engine's song saved by the worklet (gsong.c savesong); with no
+  // engine yet the song is still the one loaded, so its source bytes are the export.
+  { id: 'goatTracker', matches: (s) => !!s.goatTrackerData,
+    run: async (s, baseName) => {
+      const { useGTUltraStore } = await import('@/stores/useGTUltraStore');
+      const engine = useGTUltraStore.getState().engine;
+      if (engine) {
+        const { engineSng } = await import('./c64/c64Export');
+        return { data: await engineSng(engine), filename: `${baseName}.sng`, warnings: [] };
+      }
+      return { data: new Uint8Array(s.goatTrackerData!.slice(0)), filename: `${baseName}.sng`, warnings: [] };
+    } },
+  // V2M: an unedited song is its source bytes; an edited grid goes through the V2M writer.
+  { id: 'v2m', matches: (s) => !!s.v2mFileData,
+    run: async (s, baseName) => {
+      if (!gridIsEdited(s.patterns)) return { data: new Uint8Array(s.v2mFileData!.slice(0)), filename: `${baseName}.v2m`, warnings: [] };
+      const { exportV2M } = await import('./V2MExporter');
+      const data = exportV2M(s.patterns, s.songPositions, s.instruments, { bpm: s.initialBPM });
+      return { data, filename: `${baseName}.v2m`, warnings: [] };
+    } },
   // PxTone: the song's event list (with the grid's edits) written by the pxtone library.
   { id: 'pxtone', matches: (s) => songIds(s).format === 'PxTone' && !!s.pxtoneFileData && !!s.pxtoneEvents,
     run: async (s) => { const { exportPxtone } = await import('./PxtoneExporter'); return exportPxtone(s); } },
