@@ -20,9 +20,37 @@ fit the cartridge. Every verdict is register-exact against the reference player
 |------|--------|--------------|----------------------------|--------------------|----------------|
 | Baseline (SDCC C) | f252a0ba8b | 327710 (xcessiv.rad) | 185121.5 | 0 / 126 | 126 pass |
 | LoadInstrumentOPL3 in Z80 asm | see git log | 232493 (xcessiv.rad) | 135824.5 | 0 / 126 | 126 pass |
+| Later steps (see git log) | ce0ba1bb96 | 207666 (xcessiv.rad) | 118727.5 | 2 / 126 | 126 pass |
+| Moonsound BUSY polls dropped | 634009a579 | 198783 (xcessiv.rad) | 114471.5 | 2 / 126 | 126 pass |
+| PlayNoteOPL3 in Z80 asm | 5bdd70ba8c | 184948 (xcessiv.rad) | 103345 | 5 / 126 | 126 pass |
+| UnpackNote in Z80 asm | 5bdd70ba8c | 165251 (xcessiv.rad) | 94524 | 7 / 126 | 126 pass |
 
-The budget is not met. The worst tick is 3.25x the budget; the median tune's worst
-tick is 1.9x.
+The budget is not met. After the UnpackNote step the worst tick is 2.3x the budget
+(165251 T); the median tune's worst tick is 1.3x (94524 T).
+
+## Moonsound FM write timing (BUSY poll verdict)
+
+Source: openMSX `src/sound/YMF278B.cc` (the emulator models the chip's busy time):
+master clock 33868800 Hz, `FM_REG_SELECT_DELAY` = 56 master clocks and
+`FM_REG_WRITE_DELAY` = 56 master clocks (wave-part registers need 88). 56 clocks =
+1.65 us = 5.9 Z80 T at 3.58 MHz. An `OUT (n),A` takes 12 T on MSX (M1 wait included)
+with its I/O cycle in its last 4 T, so two back-to-back OUTs are at least 8 T apart:
+the chip is never busy when the next OUT lands. The fixed delay that the OUT sequence
+already gives is provably enough, so the `in a,(0xC4); rrca; jr c` polls were removed
+from oplSet / oplWr (634009a579). The YMF278B datasheet scan on map.grauw.nl is an
+image PDF and could not be read as text; openMSX is the cited source.
+Limit: an R800 (turbo R) runs OUTs faster; it would need the BUSY poll again.
+
+The poll removal saved only about 9k T on the worst tick: the harness BUSY bit always
+reads 0, so each poll cost one `in/rrca/jr` (about 28 T), not a real wait.
+
+## Profile of the worst tick after the UnpackNote step
+
+xcessiv.rad, harness tick 2689, opcode fetches per function (rough: data labels from
+other areas pollute the `radplay.lst` mapping): LoadInstrumentOPL3 19%, PlayNote 11%,
+oplWr 9%, PlayNoteOPL3 7%, TickRiff 7%, oplSet 6%, UnpackNote 4%, PlayLine 3%.
+TickRiff's own code is about 7% (roughly 11k T); hand asm of it would save at most
+about 5k T. The remaining gap (about 94k T) needs option 2 or 5 below.
 
 ## Cost per function, worst tick (xcessiv.rad, harness tick 2689, after the asm step)
 
