@@ -237,6 +237,11 @@ function specialCases(moduleName: string, siblings: string[]): string[] {
     const sdata = find(name.slice(0, dot) + '.sdata');
     if (sdata && lower(sdata) !== name) out.push(sdata);
   }
+  // EdLib D01: the Sound Blaster samples lie in the .s01 beside the song.
+  if (name.endsWith('.d01')) {
+    const samples = find(name.slice(0, -4) + '.s01');
+    if (samples) out.push(samples);
+  }
   if (name.endsWith('.kh')) {
     const songplay = find('songplay');
     if (songplay) out.push(songplay);

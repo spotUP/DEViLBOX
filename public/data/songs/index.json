@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-10T09:49:14.107Z",
+  "generated": "2026-12-12T14:51:51.612Z",
   "perEntry": 6,
   "registryTotal": 298,
   "covered": 207,
@@ -82,38 +82,6 @@
       "dir": "/data/songs/ad-lib/Creative Music File"
     },
     {
-      "id": "ad-lib-EdLib D01",
-      "label": "ad-lib / EdLib D01",
-      "formatKey": null,
-      "subformat": "EdLib D01",
-      "files": [
-        "/data/songs/ad-lib/EdLib D01/JCH/crooner.d01",
-        "/data/songs/ad-lib/EdLib D01/JCH/crooner.s01",
-        "/data/songs/ad-lib/EdLib D01/JCH/gorgeous.d01",
-        "/data/songs/ad-lib/EdLib D01/JCH/gorgeous.s01",
-        "/data/songs/ad-lib/EdLib D01/JCH/the alibi.d01",
-        "/data/songs/ad-lib/EdLib D01/JCH/the alibi.s01"
-      ],
-      "total": 6,
-      "dir": "/data/songs/ad-lib/EdLib D01"
-    },
-    {
-      "id": "ad-lib-Faust Music Creator",
-      "label": "ad-lib / Faust Music Creator",
-      "formatKey": "zoundMonitor",
-      "subformat": "Faust Music Creator",
-      "files": [
-        "/data/songs/ad-lib/Faust Music Creator/Cadaver/iron maiden.sng",
-        "/data/songs/ad-lib/Faust Music Creator/Cadaver/phantom of the opera.sng",
-        "/data/songs/ad-lib/Faust Music Creator/Cadaver/revelations (live).sng",
-        "/data/songs/ad-lib/Faust Music Creator/Cadaver/sanxion.sng",
-        "/data/songs/ad-lib/Faust Music Creator/Cadaver/tivoli.sng",
-        "/data/songs/ad-lib/Faust Music Creator/Cadaver/virsi 517.sng"
-      ],
-      "total": 7,
-      "dir": "/data/songs/ad-lib/Faust Music Creator"
-    },
-    {
       "id": "ad-lib-FM Tracker",
       "label": "ad-lib / FM Tracker",
       "formatKey": "fmTracker",
@@ -126,38 +94,6 @@
       "dir": "/data/songs/ad-lib/FM Tracker"
     },
     {
-      "id": "ad-lib-FM-Kingtracker",
-      "label": "ad-lib / FM-Kingtracker",
-      "formatKey": null,
-      "subformat": "FM-Kingtracker",
-      "files": [
-        "/data/songs/ad-lib/FM-Kingtracker/Kulor/cruisin' mah '95 pimpmobile.fmk",
-        "/data/songs/ad-lib/FM-Kingtracker/Sami Wilenius/carpet.fmk",
-        "/data/songs/ad-lib/FM-Kingtracker/Sami Wilenius/keyb.fmk",
-        "/data/songs/ad-lib/FM-Kingtracker/Sami Wilenius/mouse.fmk",
-        "/data/songs/ad-lib/FM-Kingtracker/Sami Wilenius/stereo.fmk",
-        "/data/songs/ad-lib/FM-Kingtracker/Sami Wilenius/surrounding.fmk"
-      ],
-      "total": 7,
-      "dir": "/data/songs/ad-lib/FM-Kingtracker"
-    },
-    {
-      "id": "ad-lib-Ken's AdLib Music-unknown",
-      "label": "ad-lib / Ken's AdLib Music",
-      "formatKey": null,
-      "subformat": "Ken's AdLib Music",
-      "files": [
-        "/data/songs/ad-lib/Ken's AdLib Music/Ken Silverman/ken's labyrinth - begin.ksm",
-        "/data/songs/ad-lib/Ken's AdLib Music/Ken Silverman/ken's labyrinth - congrat0.ksm",
-        "/data/songs/ad-lib/Ken's AdLib Music/Ken Silverman/ken's labyrinth - congrat1.ksm",
-        "/data/songs/ad-lib/Ken's AdLib Music/Ken Silverman/ken's labyrinth - drumsong.ksm",
-        "/data/songs/ad-lib/Ken's AdLib Music/Ken Silverman/ken's labyrinth - intro.ksm",
-        "/data/songs/ad-lib/Ken's AdLib Music/Ken Silverman/ken's labyrinth - intro2.ksm"
-      ],
-      "total": 41,
-      "dir": "/data/songs/ad-lib/Ken's AdLib Music"
-    },
-    {
       "id": "ad-lib-Ken's AdLib Music-paulRobotham",
       "label": "ad-lib / Ken's AdLib Music / Paul Robotham",
       "formatKey": "paulRobotham",
@@ -168,54 +104,6 @@
       ],
       "total": 2,
       "dir": "/data/songs/ad-lib/Ken's AdLib Music"
-    },
-    {
-      "id": "ad-lib-Pixel Painters FMF",
-      "label": "ad-lib / Pixel Painters FMF",
-      "formatKey": null,
-      "subformat": "Pixel Painters FMF",
-      "files": [
-        "/data/songs/ad-lib/Pixel Painters FMF/_unknown/electranoid - sb main.fmf",
-        "/data/songs/ad-lib/Pixel Painters FMF/_unknown/electranoid - sb over.fmf",
-        "/data/songs/ad-lib/Pixel Painters FMF/_unknown/electranoid - sb play0.fmf",
-        "/data/songs/ad-lib/Pixel Painters FMF/_unknown/electranoid - sb play1.fmf",
-        "/data/songs/ad-lib/Pixel Painters FMF/_unknown/laser light - sb ll fx.fmf",
-        "/data/songs/ad-lib/Pixel Painters FMF/_unknown/laser light - sb main.fmf"
-      ],
-      "total": 11,
-      "dir": "/data/songs/ad-lib/Pixel Painters FMF"
-    },
-    {
-      "id": "ad-lib-Pixel Painters FTF",
-      "label": "ad-lib / Pixel Painters FTF",
-      "formatKey": null,
-      "subformat": "Pixel Painters FTF",
-      "files": [
-        "/data/songs/ad-lib/Pixel Painters FTF/_unknown/xatax - pellet.ftf",
-        "/data/songs/ad-lib/Pixel Painters FTF/_unknown/xatax - sng e0p0.ftf",
-        "/data/songs/ad-lib/Pixel Painters FTF/_unknown/xatax - sng e0p1.ftf",
-        "/data/songs/ad-lib/Pixel Painters FTF/_unknown/xatax - sng e0pb.ftf",
-        "/data/songs/ad-lib/Pixel Painters FTF/_unknown/xatax - sng e1p0.ftf",
-        "/data/songs/ad-lib/Pixel Painters FTF/_unknown/xatax - sng e1p1.ftf"
-      ],
-      "total": 8,
-      "dir": "/data/songs/ad-lib/Pixel Painters FTF"
-    },
-    {
-      "id": "ad-lib-Raw OPL Capture-unknown",
-      "label": "ad-lib / Raw OPL Capture",
-      "formatKey": null,
-      "subformat": "Raw OPL Capture",
-      "files": [
-        "/data/songs/ad-lib/Raw OPL Capture/Alistair Hirst/winter challenge - menu.raw",
-        "/data/songs/ad-lib/Raw OPL Capture/Alistair Hirst/winter challenge - title.raw",
-        "/data/songs/ad-lib/Raw OPL Capture/Allister Brimble/body blows - shaolin.raw",
-        "/data/songs/ad-lib/Raw OPL Capture/Allister Brimble/body blows - title.raw",
-        "/data/songs/ad-lib/Raw OPL Capture/Andrew Taylor/double dragon 3 - history.raw",
-        "/data/songs/ad-lib/Raw OPL Capture/Andrew Taylor/double dragon 3 - shop.raw"
-      ],
-      "total": 315,
-      "dir": "/data/songs/ad-lib/Raw OPL Capture"
     },
     {
       "id": "ad-lib-Screamtracker 3 AdLib-s3m",
@@ -243,60 +131,6 @@
       ],
       "total": 1,
       "dir": "/data/songs/ad-lib/Shadowlands"
-    },
-    {
-      "id": "ad-lib-Sound Images Generation 2",
-      "label": "ad-lib / Sound Images Generation 2",
-      "formatKey": null,
-      "subformat": "Sound Images Generation 2",
-      "files": [
-        "/data/songs/ad-lib/Sound Images Generation 2/Allister Brimble/dizzy fast food.sig",
-        "/data/songs/ad-lib/Sound Images Generation 2/Allister Brimble/dizzy kwik snax.sig",
-        "/data/songs/ad-lib/Sound Images Generation 2/Allister Brimble/dizzy prince of yolkfolk.sig",
-        "/data/songs/ad-lib/Sound Images Generation 2/Lyndon Sharp/magicland dizzy.sig"
-      ],
-      "total": 4,
-      "dir": "/data/songs/ad-lib/Sound Images Generation 2"
-    },
-    {
-      "id": "ad-lib-Sound Interface System",
-      "label": "ad-lib / Sound Interface System",
-      "formatKey": null,
-      "subformat": "Sound Interface System",
-      "files": [
-        "/data/songs/ad-lib/Sound Interface System/Frank Klepacki/xmas lemmings - m1.lem",
-        "/data/songs/ad-lib/Sound Interface System/Frank Klepacki/xmas lemmings - m2.lem",
-        "/data/songs/ad-lib/Sound Interface System/Frank Klepacki/xmas lemmings - m3.lem"
-      ],
-      "total": 3,
-      "dir": "/data/songs/ad-lib/Sound Interface System"
-    },
-    {
-      "id": "ad-lib-Ultima 6",
-      "label": "ad-lib / Ultima 6",
-      "formatKey": "pmd",
-      "subformat": "Ultima 6",
-      "files": [
-        "/data/songs/ad-lib/Ultima 6/_unknown/bootup.m",
-        "/data/songs/ad-lib/Ultima 6/_unknown/brit.m",
-        "/data/songs/ad-lib/Ultima 6/_unknown/create.m",
-        "/data/songs/ad-lib/Ultima 6/_unknown/dungeon.m",
-        "/data/songs/ad-lib/Ultima 6/_unknown/end.m",
-        "/data/songs/ad-lib/Ultima 6/_unknown/engage.m"
-      ],
-      "total": 12,
-      "dir": "/data/songs/ad-lib/Ultima 6"
-    },
-    {
-      "id": "ad-lib-Vibrants",
-      "label": "ad-lib / Vibrants",
-      "formatKey": null,
-      "subformat": "Vibrants",
-      "files": [
-        "/data/songs/ad-lib/Vibrants/JO/copper.vib"
-      ],
-      "total": 1,
-      "dir": "/data/songs/ad-lib/Vibrants"
     },
     {
       "id": "ad-lib-Visual Composer-unknown",
@@ -2153,7 +1987,7 @@
         "/data/songs/nsf/Development/CutterCross Public NSF Collection/SabreROMs/SabreUNROM_Canyon.nes",
         "/data/songs/nsf/Development/CutterCross Public NSF Collection/SabreROMs/SabreUNROM_DemoTracks.nes"
       ],
-      "total": 537,
+      "total": 534,
       "dir": "/data/songs/nsf/Development"
     },
     {
@@ -2526,6 +2360,17 @@
         "/data/songs/pmd/obj0176-1.pmd"
       ],
       "total": 1,
+      "dir": "/data/songs/pmd"
+    },
+    {
+      "id": "pmd-pmd",
+      "label": "pmd / PMD",
+      "formatKey": "pmd",
+      "files": [
+        "/data/songs/pmd/ah01.m",
+        "/data/songs/pmd/piece-ff-prelude.pmd"
+      ],
+      "total": 2,
       "dir": "/data/songs/pmd"
     },
     {
@@ -3447,6 +3292,22 @@
       ],
       "total": 1,
       "dir": "/data/songs/zoundmonitor/AJ"
+    },
+    {
+      "id": "zoundmonitor-The Balance",
+      "label": "zoundmonitor / The Balance",
+      "formatKey": "zoundMonitor",
+      "subformat": "The Balance",
+      "files": [
+        "/data/songs/zoundmonitor/The Balance/gravediving.sng",
+        "/data/songs/zoundmonitor/The Balance/gravedriving.sng",
+        "/data/songs/zoundmonitor/The Balance/instructions.sng",
+        "/data/songs/zoundmonitor/The Balance/karate.sng",
+        "/data/songs/zoundmonitor/The Balance/maddick.sng",
+        "/data/songs/zoundmonitor/The Balance/space.sng"
+      ],
+      "total": 6,
+      "dir": "/data/songs/zoundmonitor/The Balance"
     }
   ],
   "dirs": {

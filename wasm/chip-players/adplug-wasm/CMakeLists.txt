@@ -101,8 +101,28 @@ set(ADPLUG_SOURCES
     ${ADPLUG_DIR}/src/nemuopl.cpp
 )
 
+# bbmp's clean-room Ad Lib replayers (bbmp/PROVENANCE.md), C++17. d01_cr.cpp and
+# edl_cr.cpp are compiled inside bbmp_players.cpp and bbmp_edl.cpp.
+set(BBMP_DIR "${CMAKE_CURRENT_SOURCE_DIR}/bbmp")
+add_library(bbmp_static STATIC
+    ${BBMP_DIR}/bbmp_adlib_shim.cpp
+    ${BBMP_DIR}/bbmp_players.cpp
+    ${BBMP_DIR}/bbmp_edl.cpp
+    ${BBMP_DIR}/adlib/ppf_cr.cpp
+    ${BBMP_DIR}/adlib/sig_cr.cpp
+    ${BBMP_DIR}/adlib/lem_cr.cpp
+    ${BBMP_DIR}/adlib/vib_cr.cpp
+    ${BBMP_DIR}/blast/blast.c
+)
+set_target_properties(bbmp_static PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+target_include_directories(bbmp_static PRIVATE ${BBMP_DIR} ${BBMP_DIR}/include ${BBMP_DIR}/blast
+    ${ADPLUG_DIR}/src ${BINIO_DIR}/src)
+target_compile_definitions(bbmp_static PRIVATE stricmp=strcasecmp)
+target_compile_options(bbmp_static PRIVATE -w)
+
 add_library(adplug_static STATIC ${ADPLUG_SOURCES})
 target_include_directories(adplug_static PUBLIC ${ADPLUG_DIR}/src ${BINIO_DIR}/src)
+target_include_directories(adplug_static PRIVATE ${BBMP_DIR})
 target_link_libraries(adplug_static PRIVATE binio_static)
 set_target_properties(adplug_static PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_compile_definitions(adplug_static PRIVATE stricmp=strcasecmp)
@@ -114,11 +134,12 @@ add_executable(AdPlugPlayer src/adplug_wasm.cpp)
 
 target_include_directories(AdPlugPlayer PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${BBMP_DIR}
     ${ADPLUG_DIR}/src
     ${BINIO_DIR}/src
 )
 
-target_link_libraries(AdPlugPlayer PRIVATE adplug_static binio_static)
+target_link_libraries(AdPlugPlayer PRIVATE adplug_static bbmp_static adplug_static binio_static)
 target_compile_definitions(AdPlugPlayer PRIVATE stricmp=strcasecmp)
 
 set(EMSCRIPTEN_FLAGS

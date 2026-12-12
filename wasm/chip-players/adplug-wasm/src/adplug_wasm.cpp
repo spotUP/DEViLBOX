@@ -14,6 +14,7 @@
  *   CldsPlayer (LDS)
  */
 
+#include "bbmp_players.h"
 #include <emscripten.h>
 #include <cstdint>
 #include <cstdlib>
@@ -596,6 +597,7 @@ int adplug_init(uint32_t sampleRate) {
     if (g_initialized) return 1;
 
     g_sampleRate = sampleRate;
+    bbmpSetRate(static_cast<int>(sampleRate));
     // 16-bit stereo OPL emulator
     g_opl = new CEmuopl(static_cast<int>(sampleRate), true, true);
     g_mutingOpl = new CMutingOpl(g_opl);
@@ -807,6 +809,7 @@ int adplug_render(int16_t* buffer, uint32_t maxFrames) {
             untilTick = maxFrames - framesGen;
 
         g_opl->update(buffer + framesGen * 2, static_cast<int>(untilTick));
+        bbmpMixExtra(buffer + framesGen * 2, static_cast<int>(untilTick));   // EdLib D01 samples
         framesGen += untilTick;
         g_sampleAccum += untilTick;
 
