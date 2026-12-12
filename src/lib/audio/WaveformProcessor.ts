@@ -5,7 +5,7 @@
  * Used by SampleEditor for cut/copy/paste, fade, normalize, etc.
  */
 
-import { crossfadeLoop } from './loopFit';
+import { crossfadeLoop, findSustainLoop } from './loopFit';
 
 export class WaveformProcessor {
 
@@ -474,39 +474,9 @@ export class WaveformProcessor {
     return out;
   }
 
-  /**
-   * Find best loop point via cross-correlation
-   */
-  public static findBestLoopPoint(buffer: AudioBuffer, minLength: number = 1000, maxLength?: number): { start: number; end: number } {
-    const data = buffer.getChannelData(0);
-    const len = data.length;
-    const maxLen = maxLength ?? Math.floor(len * 0.9);
-    const windowSize = 256; // comparison window
-    let bestScore = -Infinity;
-    let bestStart = 0;
-    let bestEnd = len;
-
-    // Try different end positions, compare waveform shape at start vs end of loop
-    const step = Math.max(1, Math.floor(len / 500)); // test ~500 positions
-    for (let end = Math.min(maxLen, len); end > minLength + windowSize; end -= step) {
-      for (let start = 0; start < end - minLength; start += step) {
-        // Cross-correlate windowSize samples at loop boundary
-        let score = 0;
-        const w = Math.min(windowSize, end - start);
-        for (let i = 0; i < w; i++) {
-          score += data[start + i] * data[(end - w) + i];
-        }
-        if (score > bestScore) {
-          bestScore = score;
-          bestStart = start;
-          bestEnd = end;
-        }
-      }
-    }
-    // Snap to zero crossings
-    const snapStart = this.findNearestZeroCrossing(buffer, bestStart, 128);
-    const snapEnd = this.findNearestZeroCrossing(buffer, bestEnd, 128);
-    return { start: typeof snapStart === 'number' ? snapStart : bestStart, end: typeof snapEnd === 'number' ? snapEnd : bestEnd };
+  /** Auto loop: the longest well-matched loop in the sample's sustain (see findSustainLoop). */
+  public static findBestLoopPoint(buffer: AudioBuffer): { start: number; end: number } {
+    return findSustainLoop(buffer.getChannelData(0), buffer.sampleRate);
   }
 
   // ─── WAV export ──────────────────────────────────────────────────────

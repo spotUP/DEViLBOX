@@ -161,3 +161,37 @@ export function crossfadeLoop(x: Float32Array, start: number, end: number, frame
   }
   return out;
 }
+
+/**
+ * Auto loop for a whole sample: the longest loop in the sustain whose two ends match. Both points sit on
+ * rising zero crossings (level and slope agree across the wrap), the end in the last 40% of the sample,
+ * the start past the attack, the loop at least a quarter of the sample. Of the pairs whose waveform
+ * match is within `tolerance` of the best one, the longest wins, so one matching period is never
+ * preferred over a long sustain. A chip-length sample (under 0.1 s) loops whole.
+ */
+export function findSustainLoop(x: Float32Array, sampleRate: number, tolerance = 0.05): { start: number; end: number } {
+  const len = x.length;
+  if (len < 4 || len / sampleRate < 0.1) return { start: 0, end: len };
+  const crossings: number[] = [];
+  for (let i = 1; i < len; i++) if (x[i - 1] < 0 && x[i] >= 0) crossings.push(i);
+  // At most `cap` points, spread evenly, so a long sample costs the same as a short one.
+  const pick = (from: number, to: number, cap: number) => {
+    const inRange = crossings.filter((c) => c >= from && c <= to);
+    const stride = Math.ceil(inRange.length / cap) || 1;
+    return inRange.filter((_, i) => i % stride === 0 || i === inRange.length - 1);
+  };
+  const minLoop = Math.floor(len * 0.25);
+  const ends = pick(Math.floor(len * 0.6), len - 1, 64);
+  const starts = pick(Math.floor(len * 0.15), len - minLoop, 256);
+  const w = Math.max(16, Math.round(sampleRate * 0.01));
+  const scored: { start: number; end: number; score: number }[] = [];
+  for (const end of ends) for (const start of starts) {
+    if (end - start < minLoop) break;
+    scored.push({ start, end, score: mismatch(x, start, end, w) });
+  }
+  if (!scored.length) return { start: minLoop, end: len }; // no zero crossings to match (noise floor, DC offset)
+  const best = scored.reduce((m, c) => Math.min(m, c.score), Infinity);
+  return scored
+    .filter((c) => c.score <= best + tolerance)
+    .reduce((a, c) => (c.end - c.start > a.end - a.start || (c.end - c.start === a.end - a.start && c.score < a.score) ? c : a));
+}
