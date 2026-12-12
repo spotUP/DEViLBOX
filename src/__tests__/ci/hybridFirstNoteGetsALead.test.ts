@@ -9,7 +9,9 @@
  * The worklet now holds every output back `setLead` seconds (whole render quanta) and stamps each row that
  * far ahead, so the notes are scheduled before the row's samples are heard. All outputs lag together:
  * isolation slots and dub sends stay sample-aligned with the main mix. Lead 0 (a sample-only song) is the
- * old behaviour. The processor runs on a fake libopenmpt whose render of quantum k is the constant k + 1.
+ * old behaviour. The processor runs on a fake libopenmpt whose render of quantum k is the constant k + 1 for the
+ * main module and -(k + 1) for the slot. The main module renders every channel and the worklet subtracts the
+ * slot from it (652dc8011e, gapless channel-targeted master effects), so main output reads 2(k + 1).
  */
 import { describe, it, expect, vi, beforeAll } from 'vitest';
 
@@ -103,7 +105,7 @@ describe('a hybrid song row is announced before its audio is heard', () => {
       expect(pos.row, 'the row of the quantum the module rendered').toBe(k + 1);
       expect(pos.audioTime! - time, `pos ${k}: audioTime ahead of currentTime`).toBeCloseTo(lead, 9);
       const heard = k < LEAD_QUANTA ? 0 : k + 1 - LEAD_QUANTA;
-      expect(main, `quantum ${k}: main output is the module's render from ${LEAD_QUANTA} quanta ago`).toEqual([heard, heard]);
+      expect(main, `quantum ${k}: main output is the module's render (minus the slot) from ${LEAD_QUANTA} quanta ago`).toEqual([2 * heard, 2 * heard]);
       expect(slot, `quantum ${k}: the isolation slot lags by the same`).toBe(heard === 0 ? 0 : -heard);
     }
   });
@@ -113,7 +115,7 @@ describe('a hybrid song row is announced before its audio is heard', () => {
     for (let k = 0; k < 4; k++) {
       const { main, slot, time } = renderQuantum(proc, k);
       expect(posts[k].audioTime).toBe(time);
-      expect(main).toEqual([k + 1, k + 1]);
+      expect(main).toEqual([2 * (k + 1), 2 * (k + 1)]);
       expect(slot).toBe(-(k + 1));
     }
   });
@@ -127,6 +129,6 @@ describe('a hybrid song row is announced before its audio is heard', () => {
     for (let k = 0; k < LEAD_QUANTA; k++) {
       expect(renderQuantum(proc, k).main, `quantum ${k} after stop`).toEqual([0, 0]);
     }
-    expect(renderQuantum(proc, LEAD_QUANTA).main).toEqual([1, 1]);
+    expect(renderQuantum(proc, LEAD_QUANTA).main).toEqual([2, 2]);
   });
 });
