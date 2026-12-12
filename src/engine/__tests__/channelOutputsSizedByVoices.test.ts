@@ -39,6 +39,8 @@ const PROOF_TITLE = "describe('NuadeEngine node is sized by the loaded song'";
  */
 const MORE_THAN_EIGHT_VOICES: Readonly<Record<string, number>> = {
   'jxs/JxsEngine.ts': 16,
+  // MONOTONE: up to 12 tracks share one speaker; the worklet splits it per sounding track (93441c2d55).
+  'monotone/MonotoneEngine.ts': 12,
 };
 
 /** The argument as a number: a literal, or a constant the same file defines as a literal. */
