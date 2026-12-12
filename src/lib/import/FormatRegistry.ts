@@ -86,6 +86,13 @@ export function loadedFormat(fileName: string | null | undefined, bytes: ArrayBu
   return bytes ? detectFormatFromContent(fileName, bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)) : detectFormat(fileName);
 }
 
+/** Ultima 6 music: the LZW pseudo-header AdPlug's u6m.cpp accepts. */
+function isUltima6Music(bytes: Uint8Array): boolean {
+  if (bytes.length < 6) return false;
+  const decompressed = bytes[0] + (bytes[1] << 8);
+  return bytes[2] === 0 && bytes[3] === 0 && bytes[4] + ((bytes[5] & 1) << 8) === 0x100 && decompressed > bytes.length - 4;
+}
+
 export function detectFormatFromContent(filename: string, bytes: Uint8Array): FormatDefinition | null {
   const byName = detectFormat(filename);
   const lower = filename.toLowerCase();
@@ -102,7 +109,20 @@ export function detectFormatFromContent(filename: string, bytes: Uint8Array): Fo
 
   if (!byName && isExtensionlessZoundMonitor(filename, bytes)) return byKey('zoundMonitor');
 
+  // An AdPlug extension beats a name prefix (sonic.a2m, digi.rad, ss.adlib): a
+  // format that won only by prefix in the name pass never owns that extension.
+  const adplug = byKey('adplug');
+  if (byName && adplug && byName !== adplug && adplug.extRegex?.test(lower) && !byName.extRegex?.test(lower)) return adplug;
+
   switch (ext) {
+    case 'm':
+      // Ultima 6 music (AdPlug u6m): the pseudo-header u6m.cpp checks; PMD98 is the name-only answer.
+      if (isUltima6Music(bytes)) return adplug;
+      break;
+    case 'mus':
+      // AdLib Visual Composer MUS: major 1, minor 0, tune id 0 (mus.cpp); Karl Morton is the name-only answer.
+      if (bytes.length > 6 && bytes[0] === 1 && bytes[1] === 0 && bytes[2] === 0 && bytes[3] === 0 && bytes[4] === 0 && bytes[5] === 0) return adplug;
+      break;
     case 'nsf':
       // a hot.* prefix (anders0land) beats the .nsf extension in the name pass: the NESM header settles it
       if (ascii(0, 'NESM\x1a')) return byKey('nsf');
@@ -116,6 +136,8 @@ export function detectFormatFromContent(filename: string, bytes: Uint8Array): Fo
       // is why a name alone must never classify one).
       if (isGoatTrackerSong(bytes)) return byKey('goatTracker');
       if (isRichardJosephSong(bytes)) return byKey('richardJoseph');
+      // AdPlug's SNGPlay ('ObsM') and Faust Music Creator ('FMC!').
+      if (ascii(0, 'ObsM') || ascii(0, 'FMC!')) return adplug;
       break;
     case 'ftm':
       // FamiTracker / Dn-FamiTracker modules start 'FamiTracker Module' / 'DN-FamiTracker Module';

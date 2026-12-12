@@ -1968,7 +1968,8 @@ export async function loadFile(params: Record<string, unknown>): Promise<Record<
     // return metadata from the player instance, not stale tracker state.
     // But if extraction succeeded (editable mode), return tracker store data instead.
     const { isAdPlugWasmFormat } = await import('../../lib/import/adplugFormats');
-    if (isAdPlugWasmFormat(filename)) {
+    // Same rule as classifySong: a shared extension (.sng, .m, .mus) is AdPlug only by its header.
+    if (isAdPlugWasmFormat(filename) && (format?.key ?? 'adplug') === 'adplug') {
       const instrumentState = useInstrumentStore.getState();
       const hasExtractedInstruments = instrumentState.instruments.some(i => i.synthType === 'OPL3');
       if (!hasExtractedInstruments) {
