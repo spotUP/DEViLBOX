@@ -9,7 +9,8 @@ import type { GridFollowPosition } from '../replayer/tickGridFollow';
 const song = {
   initialSpeed: 3,
   songPositions: [0, 1],
-  patterns: [{ length: 4 }, { length: 2 }] as unknown as never,
+  // empty patterns: songTickGrid walks the grid's Fxx / Dxx / Bxx (none here)
+  patterns: [4, 2].map((length) => ({ length, channels: [{ rows: Array.from({ length }, () => ({ note: 0, effTyp: 0, eff: 0 })) }] })) as unknown as never,
   restartPosition: 0,
 };
 

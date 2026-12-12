@@ -125,3 +125,15 @@ export function gridRowStartTick(grid: TickGrid, songPos: number, row: number): 
   rows += Math.max(0, Math.min(row, lenAt(pos) - 1));
   return (grid.firstTick ?? 0) + rows * Math.max(1, grid.speed || 1);
 }
+
+/** The ticks grid row (`songPos`, `row`) plays: [from, to). On a played-rows grid each row lasts until the next played row starts. */
+export function gridRowSpan(grid: TickGrid, songPos: number, row: number): { from: number; to: number } {
+  const p = grid.played;
+  const i = p ? p.songPos.findIndex((s, k) => s === songPos && p.row[k] === row) : -1;
+  if (p && i >= 0) {
+    const first = grid.firstTick ?? 0;
+    return { from: first + p.tick[i], to: first + (p.tick[i + 1] ?? p.endTick) };
+  }
+  const from = gridRowStartTick(grid, songPos, row);
+  return { from, to: from + Math.max(1, grid.speed || 1) };
+}

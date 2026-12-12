@@ -77,3 +77,30 @@ describe('Steve Barrett instruments play outside the song', () => {
     }
   });
 });
+
+describe('Steve Barrett playhead follows the grid Fxx (STEVEBARRETT-GRID-TIME)', () => {
+  it('street_fighter.sb with tempo changes: every row starts on the tick its speed in force gives, for the follow and the seek', async () => {
+    const { songTickGrid } = await import('@/engine/replayer/tickGridFollow');
+    const { tickGridPosition, gridRowSpan } = await import('@/lib/tracker/tickGridPosition');
+    const song = parseSteveBarrettFile(loadBuf(FILE2), 'street_fighter.sb')!;
+    const rows = song.patterns.flatMap((p) => p.channels[0].rows);
+    // The corpus song keeps one tempo; set the speed changes the parser writes for a tempo byte (row step = tempo + 1).
+    Object.assign(rows[5], { effTyp: 0x0f, eff: 3 });
+    Object.assign(rows[70], { effTyp: 0x0f, eff: 5 });
+    Object.assign(rows[71], { effTyp: 0x0f, eff: 2 });
+    const grid = songTickGrid(song);
+    expect(grid.played).toBeDefined();
+    let tick = 0, speed = song.initialSpeed;
+    const len = song.patterns[0].length;
+    const off: number[] = [];
+    rows.forEach((c, r) => {
+      if (c.effTyp === 0x0f && c.eff > 0 && c.eff < 0x20) speed = c.eff;
+      const songPos = Math.floor(r / len), row = r % len;
+      const span = gridRowSpan(grid, songPos, row);
+      const at = tickGridPosition(tick + speed - 1, grid);
+      if (span.from !== tick || span.to !== tick + speed || at.songPos !== songPos || at.row !== row) off.push(r);
+      tick += speed;
+    });
+    expect(off.slice(0, 5)).toEqual([]);
+  });
+});

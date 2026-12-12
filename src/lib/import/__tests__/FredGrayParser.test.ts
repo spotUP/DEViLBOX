@@ -5,7 +5,6 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { isFredGrayFormat, parseFredGrayFile } from '../formats/FredGrayParser';
-import { fredGrayWalk } from '@/engine/nuade/nuadeFredGrayWalk';
 import { analyzeFormat, formatReportToString } from './formatAnalysis';
 
 const REF = resolve(import.meta.dirname, '../../../../public/data/songs');
@@ -41,32 +40,44 @@ describe('parseFredGrayFile — eco.gray', () => {
 });
 
 describe('Fred Gray grid time is replayer time', () => {
-  it('eco.gray: row = most common step (8), no Fxx, each note on its tick row with EDx for its offset', async () => {
+  it('eco.gray: one row per replayer step, speed 8, odd steps carry Fxx', async () => {
     const song = (await parseFredGrayFile(loadBuf(FILE2), 'eco.gray'))!;
-    const w = (await fredGrayWalk(new Uint8Array(loadBuf(FILE2)), 1))!;
-    const ticks = [...new Set(w.events.map((e) => e.tick))].sort((a, b) => a - b);
-    const first = ticks[0];
-    const speed = song.initialSpeed;
-    expect(speed).toBe(8); // the replayer reads a section step every 8 ticks (FgOp_Tempo); a few steps last 9
-    expect(song.uadePlayerFirstTick).toBe(first);
-    const fxx = song.patterns.flatMap((p) => p.channels.flatMap((c) => c.rows.filter((r) => r.effTyp === 0x0f || r.effTyp2 === 0x0f)));
-    expect(fxx).toEqual([]);
-    const span = ticks[ticks.length - 1] - first;
-    expect(song.patterns.length * 64 * speed).toBeGreaterThan(span);
-    expect((song.patterns.length - 1) * 64 * speed).toBeLessThanOrEqual(span);
-    const layout = song.uadePatternLayout!;
-    const seen = new Set<string>();
-    let delayed = 0;
-    for (const e of w.events) {
-      const r = Math.floor((e.tick - first) / speed), offset = (e.tick - first) % speed;
-      if (seen.has(`${r}:${e.voice}`)) continue;
-      seen.add(`${r}:${e.voice}`);
-      const cell = song.patterns[Math.floor(r / 64)].channels[e.voice].rows[r % 64];
-      expect(layout.getCellFileOffset!(Math.floor(r / 64), r % 64, e.voice)).toBe(e.at);
-      if (cell.note !== 0 && offset > 0) delayed++;
-      expect([cell.effTyp, cell.eff]).toEqual(offset > 0 && cell.note !== 0 ? [0x0e, 0xd0 | offset] : [0, 0]);
-    }
-    expect(delayed).toBeGreaterThan(0);
+    // the replayer reads a section step every 8 ticks (FgOp_Tempo); a few steps last 9
+    expect(song.initialSpeed).toBe(8);
+    const speedCmds = song.patterns.flatMap((p) => p.channels[0].rows).filter((r) => r.effTyp === 0x0f);
+    expect(speedCmds.length).toBeGreaterThan(0);
+    expect(speedCmds.every((r) => r.eff === 8 || r.eff === 9)).toBe(true);
   });
+});
 
+describe('Fred Gray playhead follows the per-step rows (owner rule 2026-12-12: row per step + speed)', () => {
+  it('eco.gray: one row per step, and the player-tick playhead lands on the row of each step tick', async () => {
+    const { fredGrayWalk } = await import('@/engine/nuade/nuadeFredGrayWalk');
+    const { playedRowsOf } = await import('@/lib/tracker/orderWalk');
+    const { playerTickGridPosition } = await import('@/lib/tracker/tickGridPosition');
+    const { songTickGrid } = await import('@/engine/replayer/tickGridFollow');
+    const buf = loadBuf(FILE2);
+    const song = (await parseFredGrayFile(buf, 'eco.gray'))!;
+    let walk = null;
+    for (let s = 0; s < 8 && !walk?.events.length; s++) walk = await fredGrayWalk(new Uint8Array(buf), s);
+    const steps = [...new Set(walk!.events.map((e) => e.tick))].sort((a, b) => a - b);
+    // grid row count = step count (the last pattern is padded with empty rows)
+    const rows = song.patterns.reduce((n, p) => n + p.length, 0);
+    expect(rows).toBeGreaterThanOrEqual(steps.length);
+    expect(rows - steps.length).toBeLessThan(song.patterns[0].length);
+    // The playhead at the player interrupt of step i (UADE counts interrupts from 1) shows grid row i, both for
+    // UADE's follow (played rows) and the shared GridFollow grid (nuade / eagleplayer).
+    const first = song.uadePlayerFirstTick ?? 0;
+    const len = song.patterns[0].length;
+    for (const grid of [{ ...songTickGrid(song), firstTick: first, played: playedRowsOf(song) ?? undefined }, songTickGrid(song, { firstTick: first })]) {
+      const off: number[] = [];
+      steps.forEach((t, i) => {
+        for (const tt of [t, i + 1 < steps.length ? steps[i + 1] - 1 : t]) {
+          const at = playerTickGridPosition(tt + 1, grid);
+          if (at.songPos * len + at.row !== i) off.push(i);
+        }
+      });
+      expect(off.slice(0, 5)).toEqual([]);
+    }
+  });
 });

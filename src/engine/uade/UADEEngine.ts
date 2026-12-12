@@ -24,7 +24,6 @@ import type { RowTarget } from '@engine/rowPreview/rowTarget';
 import type { RowClipPlayer } from '@engine/rowPreview/rowClipPlayer';
 import { uadeEditableLoadArgs, uadeMask, uadeRowClock, uadeRowFrames, type UadeLoadArgs } from './uadeLoadArgs';
 import { tickGridPosition, playerTickGridPosition, type TickGrid } from '@/lib/tracker/tickGridPosition';
-import { playedRowsOf } from '@/lib/tracker/orderWalk';
 import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
 import { ChannelMeterFeed } from '../tone/channelMeterFeed';
 import {
@@ -943,8 +942,7 @@ export class UADEEngine extends WASMSingletonBase implements IsolationCapableEng
       const grid: TickGrid = { speed, songPositions: song.songPositions, patternLengths: song.patterns.map(p => p.length), loopRows: song.uadeLoopRows };
       // The rows the player really plays: a Dxx / Bxx / Fxx in a parser-decoded grid moves it off the plain
       // pattern-after-pattern count (Audio Sculpture daisy.adsc breaks at row 23; its E starts a macro, ASREPLAY.S mt_com2).
-      const audioSculpture = song.instruments.some((i) => i.startrekkerAM?.variant === 'audioSculpture');
-      const played = song.uadeLoopRows ? null : playedRowsOf(song, { noExtended: audioSculpture, loopFrom: song.restartPosition ?? 0 });
+      const played = song.uadeLoopRows ? undefined : songTickGrid(song).played;
       if (played) grid.played = played;
       let lastRow = -1;
       let lastPosition = -1;

@@ -3,14 +3,16 @@
  * count, or an order and row - and the song's grid is a view a parser drew. One place turns the report into the
  * `{ songPos, row }` the tracker follows, so no engine carries its own copy of the mapping.
  */
-import { tickGridPosition, gridRowStartTick, type TickGrid, type GridPosition } from '@/lib/tracker/tickGridPosition';
+import { tickGridPosition, gridRowSpan, type TickGrid, type GridPosition } from '@/lib/tracker/tickGridPosition';
+import { playedRowsOf } from '@/lib/tracker/orderWalk';
 import type { RowTarget } from '@engine/rowPreview/rowTarget';
 import type { TrackerSong } from '@engine/TrackerReplayer';
 
 /** What a position listener gets: the grid row, plus the player tick it came from (0 when the player reported rows). */
 export interface GridFollowPosition extends GridPosition { ticks: number }
 
-export type TickGridSong = Pick<TrackerSong, 'initialSpeed' | 'songPositions' | 'patterns' | 'restartPosition'>;
+export type TickGridSong = Pick<TrackerSong, 'initialSpeed' | 'songPositions' | 'patterns' | 'restartPosition'>
+  & Partial<Pick<TrackerSong, 'format' | 'songLength' | 'initialBPM' | 'instruments'>>;
 
 /** The grid geometry a player tick count maps onto: the song as loaded (speed ticks per row, patterns in order). */
 export function songTickGrid(song: TickGridSong, measured?: { firstTick?: number; passTicks?: number }): TickGrid {
@@ -22,6 +24,20 @@ export function songTickGrid(song: TickGridSong, measured?: { firstTick?: number
     patternLengths: song.patterns.map((p) => p.length),
     // The player loops its song; the grid goes round with it.
     loopFrom: song.restartPosition ?? 0,
+    // Fxx / Dxx / Bxx in the grid move the played rows off speed-ticks-per-row (Fred Gray: a row per step, Fxx where
+    // a step is 9 ticks, not 8), so the follow and the seek read the walked rows.
+    played: playedRowsOf({
+      format: song.format ?? 'MOD',
+      patterns: song.patterns,
+      songPositions: song.songPositions,
+      songLength: song.songLength ?? song.songPositions.length,
+      initialSpeed: song.initialSpeed,
+      initialBPM: song.initialBPM ?? 125,
+    }, {
+      // Audio Sculpture's E starts a macro, not ProTracker's extended set (ASREPLAY.S mt_com2).
+      noExtended: song.instruments?.some((i) => i.startrekkerAM?.variant === 'audioSculpture'),
+      loopFrom: song.restartPosition ?? 0,
+    }) ?? undefined,
   };
 }
 
@@ -37,8 +53,7 @@ export class GridFollow {
    */
   targetOf(songPos: number, row: number, followBy: 'orderRow' | 'tick'): RowTarget {
     if (followBy === 'orderRow' || !this.grid) return { kind: 'orderRow', order: songPos, row };
-    const from = gridRowStartTick(this.grid, songPos, row);
-    return { kind: 'ticks', from, to: from + Math.max(1, this.grid.speed || 1) };
+    return { kind: 'ticks', ...gridRowSpan(this.grid, songPos, row) };
   }
 
   get listenerCount(): number { return this.callbacks.size; }
