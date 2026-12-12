@@ -1,0 +1,224 @@
+// DEViLBOX DOS player for Reality AdLib Tracker (.rad) tunes.
+//
+// The replayer is Reality's own public-domain RADPlayer (rad2core.inc, cut from the vendored AdPlug rad2.cpp by
+// build.sh, unmodified). This file is only the DOS glue: AdLib port writes, PIT timer, text-mode player screen.
+// Built with clang -m16 (real mode, 386+) and linked flat at 100h by link-flat.mjs into public/dos/radplay.com.
+//
+// The exporter appends to the .COM image: "DBXR" title\0 author\0 message\0 <.rad file bytes>.
+
+#include <stdint.h>
+
+extern "C" void *memset(void *d, int c, __SIZE_TYPE__ n) {
+  uint8_t *p = (uint8_t *)d;
+  while (n--) *p++ = (uint8_t)c;
+  return d;
+}
+extern "C" void *memcpy(void *d, const void *s, __SIZE_TYPE__ n) {
+  uint8_t *p = (uint8_t *)d;
+  const uint8_t *q = (const uint8_t *)s;
+  while (n--) *p++ = *q++;
+  return d;
+}
+
+// The player keeps its tick rate in a float only to report it (GetHertz); the DOS glue computes the PIT divisor
+// itself, so float maps to int and no FPU or soft-float code is pulled in.
+#define float int32_t
+#include "rad2core.inc"
+#undef float
+
+static inline void outb(uint16_t port, uint8_t v) { asm volatile("outb %0, %1" : : "a"(v), "Nd"(port)); }
+static inline uint8_t inb(uint16_t port) { uint8_t v; asm volatile("inb %1, %0" : "=a"(v) : "Nd"(port)); return v; }
+
+static RADPlayer player;
+static volatile uint32_t ticks;
+static volatile uint16_t seconds;
+static uint32_t secAcc, chainAcc, divisor;
+static volatile uint8_t level[9];
+static uint8_t keyOn[18];
+
+// Real AdLib timing: 3.3 us after the address write, 23 us after the data write (6 and 35 status reads).
+static void oplWrite(void *, uint16_t reg, uint8_t val) {
+  uint16_t base = (reg & 0x100) ? 0x38A : 0x388;
+  outb(base, (uint8_t)reg);
+  for (int i = 0; i < 6; i++) inb(base);
+  outb(base + 1, val);
+  for (int i = 0; i < 35; i++) inb(base);
+  uint8_t r = (uint8_t)reg;
+  if (r >= 0xB0 && r <= 0xB8) {
+    int ch = r - 0xB0, k = ch + ((reg & 0x100) ? 9 : 0);
+    if ((val & 0x20) && !keyOn[k]) level[ch] = 60;
+    keyOn[k] = val & 0x20;
+  }
+}
+
+// Timer interrupt body. Returns 1 when the BIOS 18.2 Hz handler is due (the asm stub chains to it).
+extern "C" int radTick() {
+  player.Update();
+  ticks++;
+  for (int i = 0; i < 9; i++) if (level[i] > 1) level[i] -= 2; else level[i] = 0;
+  secAcc += divisor;
+  while (secAcc >= 1193182) { secAcc -= 1193182; seconds++; }
+  chainAcc += divisor;
+  if (chainAcc >= 65536) { chainAcc -= 65536; return 1; }
+  return 0;
+}
+
+extern "C" {
+uint8_t isrStack[1024];
+uint32_t oldIsr8;
+uint16_t savedSs;
+uint32_t savedEsp;
+extern uint8_t _end[];
+}
+
+asm(R"(
+  .section .text.start,"ax"
+  .globl _start
+_start:
+  movl $0xFFFC, %esp
+  calll radMain
+  movw $0x4C00, %ax
+  int $0x21
+
+  .text
+  .globl isr8
+isr8:
+  pushal
+  pushw %ds
+  pushw %es
+  movw %cs, %ax
+  movw %ax, %ds
+  movw %ax, %es
+  movw %ss, savedSs
+  movl %esp, savedEsp
+  movw %ax, %ss
+  movl $isrStack+1024, %esp
+  calll radTick
+  movw savedSs, %ss
+  movl savedEsp, %esp
+  testl %eax, %eax
+  jz 1f
+  pushfw
+  lcallw *oldIsr8
+  jmp 2f
+1:
+  movb $0x20, %al
+  outb %al, $0x20
+2:
+  popw %es
+  popw %ds
+  popal
+  iretw
+)");
+extern "C" void isr8();
+
+// ---- Text-mode screen (80x25, B800h through FS so the compiler's DS/ES stay ours) ----
+enum { kText = 0x0F, kDim = 0x07, kBar = 0x0B, kTime = 0x0E, kLogo = 0x0D };
+static void vput(int x, int y, uint8_t ch, uint8_t attr) {
+  uint16_t off = (uint16_t)((y * 80 + x) * 2), cell = (uint16_t)(ch | (attr << 8));
+  asm volatile("movw %0, %%fs:(%1)" : : "r"(cell), "b"(off) : "memory");
+}
+static void vtext(int x, int y, const char *s, uint8_t attr, int max) {
+  for (int i = 0; i < max && s[i]; i++) vput(x + i, y, (uint8_t)s[i], attr);
+}
+static int slen(const char *s) { int n = 0; while (s[n]) n++; return n; }
+
+static const char *title, *author, *message;
+static char msgBuf[256];
+
+static void drawStatic(bool opl3) {
+  for (int y = 0; y < 25; y++) for (int x = 0; x < 80; x++) vput(x, y, ' ', kDim);
+  const int mx = 2, T = 1, B = 24;
+  vtext(mx, T, "DEViLBOX", kLogo, 8);
+  vtext(mx + 9, T, title, kText, 80 - 2 * mx - 9);
+  vtext(mx, T + 1, "BY ", kDim, 3);
+  vtext(mx + 3, T + 1, author, kDim, 80 - 2 * mx - 3);
+  vtext(mx, T + 2, opl3 ? "YMF262" : "YM3812", kBar, 6);
+  vtext(80 - mx - 6, T + 2, "MS-DOS", kDim, 6);
+  for (int x = mx; x < 80 - mx; x++) { vput(x, T + 3, 0xC4, kDim); vput(x, B - 2, 0xC4, kDim); }
+  for (int i = 0; i < 9; i++) vput(22 + i * 4 + 2, B - 4, (uint8_t)('1' + i), kDim);
+  vtext(80 - mx - 8, B - 3, "SONG 1/1", kText, 8);
+}
+
+static void drawLive() {
+  const int mx = 2, B = 24, top = 5, rows = 15;
+  for (int i = 0; i < 9; i++) {
+    int h = (level[i] * rows + 59) / 60;
+    for (int r = 0; r < rows; r++)
+      for (int w = 0; w < 3; w++) vput(22 + i * 4 + w + 1, top + rows - 1 - r, r < h ? 0xDB : ' ', kBar);
+  }
+  uint16_t s = seconds;
+  char t[8] = { 0x10, ' ', (char)('0' + (s / 600) % 10), (char)('0' + (s / 60) % 10), ':', (char)('0' + (s % 60) / 10), (char)('0' + s % 10), 0 };
+  vtext(mx, B - 3, t, kTime, 7);
+  int n = slen(message), w = 80 - 2 * mx;
+  uint32_t off = ticks / 4;
+  for (int x = 0; x < w; x++) vput(mx + x, B - 1, n ? (uint8_t)message[(off + x) % n] : ' ', kText);
+}
+
+static void setVector(uint32_t farptr) {
+  uint16_t off = (uint16_t)farptr, seg = (uint16_t)(farptr >> 16);
+  asm volatile("pushw %%ds; movw %1, %%ds; int $0x21; popw %%ds" : : "a"(0x2508), "r"(seg), "d"(off) : "memory");
+}
+
+extern "C" void radMain() {
+  asm volatile("movw $0xB800, %%ax; movw %%ax, %%fs" : : : "ax");
+  const char *p = (const char *)_end;
+  if (p[0] != 'D' || p[1] != 'B' || p[2] != 'X' || p[3] != 'R') return;
+  p += 4;
+  title = p; p += slen(p) + 1;
+  author = p; p += slen(p) + 1;
+  message = p; p += slen(p) + 1;
+  const uint8_t *tune = (const uint8_t *)p;
+  if (!*message) {
+    // No message: scroll the title and author, as the design's scroller falls back to.
+    int k = 0;
+    for (const char *q = title; *q && k < 200; q++) msgBuf[k++] = *q;
+    const char *by = " BY ";
+    for (const char *q = by; *q; q++) msgBuf[k++] = *q;
+    for (const char *q = author; *q && k < 250; q++) msgBuf[k++] = *q;
+    msgBuf[k++] = ' '; msgBuf[k++] = '*'; msgBuf[k++] = ' ';
+    msgBuf[k] = 0;
+    message = msgBuf;
+  }
+
+  // Tick rate straight from the tune header, as RADPlayer::Init reads it: 50 Hz, v2 BPM*2/5 Hz, or slow timer 18.2 Hz.
+  uint8_t ver = tune[0x10], flags = tune[0x11];
+  divisor = 23864; // 1193182 / 50
+  if (ver == 0x21 && (flags & 0x20)) {
+    uint16_t bpm = (uint16_t)(tune[0x12] | (tune[0x13] << 8));
+    divisor = bpm ? 2982955UL / bpm : 23864;
+  }
+  if (flags & 0x40) divisor = 65536;
+
+  player.Init(tune, oplWrite, 0);
+
+  asm volatile("movw $0x0003, %%ax; int $0x10" : : : "ax");
+  asm volatile("movb $0x01, %%ch; movb $0x20, %%cl; movb $0x01, %%ah; int $0x10" : : : "ax", "cx"); // hide cursor
+  drawStatic(ver == 0x21);
+
+  uint16_t oseg, ooff;
+  asm volatile("pushw %%es; int $0x21; movw %%es, %0; popw %%es" : "=r"(oseg), "=b"(ooff) : "a"(0x3508));
+  oldIsr8 = ((uint32_t)oseg << 16) | ooff;
+  uint16_t cs;
+  asm volatile("movw %%cs, %0" : "=r"(cs));
+  asm volatile("cli");
+  setVector(((uint32_t)cs << 16) | (uint16_t)(uintptr_t)&isr8);
+  uint16_t d = (uint16_t)divisor; // 65536 wraps to 0, which the PIT reads as 65536
+  outb(0x43, 0x36); outb(0x40, (uint8_t)d); outb(0x40, (uint8_t)(d >> 8));
+  asm volatile("sti");
+
+  uint32_t shown = ~0u;
+  for (;;) {
+    if (ticks != shown) { shown = ticks; drawLive(); }
+    uint16_t zf;
+    asm volatile("movb $0x01, %%ah; int $0x16; pushfw; popw %0" : "=r"(zf) : : "ax");
+    if (!(zf & 0x40)) { asm volatile("xorw %%ax, %%ax; int $0x16" : : : "ax"); break; }
+  }
+
+  asm volatile("cli");
+  outb(0x43, 0x36); outb(0x40, 0); outb(0x40, 0);
+  setVector(oldIsr8);
+  asm volatile("sti");
+  player.Stop();
+  asm volatile("movw $0x0003, %%ax; int $0x10" : : : "ax");
+}

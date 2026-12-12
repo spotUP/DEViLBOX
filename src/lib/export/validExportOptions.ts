@@ -24,7 +24,7 @@ export interface ValidExportInput {
   isFurnaceEditor: boolean;
   furnaceModuleAvailable: boolean;
   furnaceAyAvailable: { arcade: boolean; vectrex: boolean; zx128: boolean; zxbeeper: boolean };
-  gbRom: boolean; mdRom: boolean; pceRom: boolean; c64Prg: boolean; smsRom: boolean;
+  gbRom: boolean; mdRom: boolean; dosCom: boolean; pceRom: boolean; c64Prg: boolean; smsRom: boolean;
   nesRom: boolean; quadTone: boolean; tad: boolean;
 }
 
@@ -44,7 +44,7 @@ export function validExportOptions(i: ValidExportInput): Set<ExportMode> {
   add(i.furnaceAyAvailable.zx128, 'zxTap');
   add(i.furnaceAyAvailable.vectrex, 'vectrexCart');
   add(i.furnaceAyAvailable.zxbeeper, 'zxBeeperTap');
-  add(i.gbRom, 'gbRom'); add(i.mdRom, 'mdRom'); add(i.pceRom, 'pceRom'); add(i.c64Prg, 'c64Prg');
+  add(i.gbRom, 'gbRom'); add(i.mdRom, 'mdRom'); add(i.dosCom, 'dosCom'); add(i.pceRom, 'pceRom'); add(i.c64Prg, 'c64Prg');
   add(i.smsRom, 'smsRom', 'ggRom'); add(i.nesRom, 'nesRom', 'nsfe');
   add(i.quadTone, 'zxQuadToneTap'); add(i.tad, 'snesRom', 'tad');
   add(i.nativeAvailable, 'native'); add(i.adfAvailable, 'adf');

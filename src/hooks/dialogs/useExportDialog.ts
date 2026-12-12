@@ -11,6 +11,7 @@ import { furnaceAyScrambleExportAvailable, ayScrambleTempoWarning, type AyScramb
 import { validExportOptions } from '@/lib/export/validExportOptions';
 import { gbRomExportAvailable } from '@/lib/export/gb/gbExport';
 import { mdRomExportAvailable } from '@/lib/export/md/mdExport';
+import { dosComExportAvailable } from '@/lib/export/dos/dosRadExport';
 import { smsRomExportAvailable } from '@/lib/export/sms/smsExport';
 import { pceRomExportAvailable } from '@/lib/export/pce/pceExport';
 import { c64PrgExportAvailable } from '@/lib/export/c64/c64Export';
@@ -46,7 +47,7 @@ import { saveFurFileWasm, saveFurTextWasm, saveDmfFileWasm, loadFurFileWasm } fr
 
 // ── Types ───────────────────────────────────────────────────────────────────────
 
-export type ExportMode = 'song' | 'sfx' | 'instrument' | 'audio' | 'midi' | 'xm' | 'mod' | 'it' | 's3m' | 'chip' | 'nano' | 'native' | 'fur' | 'furText' | 'dmf' | 'furAy' | 'zxTap' | 'zxBeeperTap' | 'zxQuadToneTap' | 'vectrexCart' | 'nesRom' | 'gbRom' | 'mdRom' | 'smsRom' | 'ggRom' | 'pceRom' | 'c64Prg' | 'snesRom' | 'nsfe' | 'tad' | 'adf';
+export type ExportMode = 'song' | 'sfx' | 'instrument' | 'audio' | 'midi' | 'xm' | 'mod' | 'it' | 's3m' | 'chip' | 'nano' | 'native' | 'fur' | 'furText' | 'dmf' | 'furAy' | 'zxTap' | 'zxBeeperTap' | 'zxQuadToneTap' | 'vectrexCart' | 'nesRom' | 'gbRom' | 'mdRom' | 'dosCom' | 'smsRom' | 'ggRom' | 'pceRom' | 'c64Prg' | 'snesRom' | 'nsfe' | 'tad' | 'adf';
 export type DialogMode = 'export' | 'import';
 
 export type { ExportOptions };
@@ -97,6 +98,7 @@ export const FORMAT_EXTENSIONS: Record<ExportMode, string> = {
   nesRom: '.nes',
   gbRom: '.gb',
   mdRom: '.bin',
+  dosCom: '.com',
   smsRom: '.sms',
   pceRom: '.pce',
   c64Prg: '.prg',
@@ -479,6 +481,24 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
       setMdRomBusy(false);
     }
   }, [metadata]);
+  // MS-DOS AdLib program (Reality's RADPlayer + the .rad tune).
+  const dosComAvailable = dosComExportAvailable(useFormatStore((s) => s.radFileData));
+  const [dosComBusy, setDosComBusy] = useState(false);
+  const handleExportDosCom = useCallback(async (downloadFn: (blob: Blob, filename: string) => void, onClose: () => void) => {
+    setDosComBusy(true);
+    try {
+      const com = await (await import('@lib/export/dos/dosRadExport')).exportDosCom({ title: metadata.name || 'song', author: metadata.author || '' });
+      // DOS 8.3 name: the program must start from a plain DOS prompt.
+      const base = (metadata.name || 'song').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'SONG';
+      downloadFn(new Blob([com as BlobPart], { type: 'application/octet-stream' }), `${base}.COM`);
+      notify.success(`MS-DOS program exported (${com.byteLength} bytes).`);
+      onClose();
+    } catch (e) {
+      notify.error(e instanceof Error ? e.message : 'MS-DOS export failed.');
+    } finally {
+      setDosComBusy(false);
+    }
+  }, [metadata]);
   // Master System / Game Gear ROM (Banjo player).
   const smsRomAvailable = smsRomExportAvailable(furnaceNative?.chipIds);
   const [smsRomBusy, setSmsRomBusy] = useState(false);
@@ -610,7 +630,7 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     nativeAvailable, adfAvailable,
     isFurnaceEditor: editorMode === 'furnace',
     furnaceModuleAvailable, furnaceAyAvailable,
-    gbRom: gbRomAvailable, mdRom: mdRomAvailable, pceRom: pceRomAvailable, c64Prg: c64PrgAvailable,
+    gbRom: gbRomAvailable, mdRom: mdRomAvailable, dosCom: dosComAvailable, pceRom: pceRomAvailable, c64Prg: c64PrgAvailable,
     smsRom: smsRomAvailable, nesRom: nesRomAvailable, quadTone: quadToneAvailable, tad: tadAvailable,
   });
   // A song swap can invalidate the selected mode: fall back to the always-valid one.
@@ -845,6 +865,9 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     handleExportMdRom,
     mdRomAvailable,
     mdRomBusy,
+    handleExportDosCom,
+    dosComAvailable,
+    dosComBusy,
     handleExportSmsRom,
     smsRomAvailable,
     smsRomBusy,

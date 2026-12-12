@@ -1,0 +1,20 @@
+#!/bin/sh
+# Build public/dos/radplay.com: Reality's RADPlayer (from the vendored AdPlug rad2.cpp; names stripped, see below) + DOS glue.
+# QUICK BUILD (one small translation unit, seconds): no queue.
+set -e
+here=$(cd "$(dirname "$0")" && pwd)
+root=$here/../..
+out=${OUT_DIR:-$here/build}
+mkdir -p "$out"
+# The RADPlayer class: from its repeat-detection switch up to AdPlug's wrapper (writeOPL), exclusive.
+sed -n '/^#ifndef RAD_DETECT_REPEATS/,/^static void writeOPL/p' \
+  "$root/wasm/chip-players/adplug-wasm/adplug-adplug-2.4/src/rad2.cpp" | sed '$d' |
+  # Only change: drop the 127 x 256-byte instrument name copies (32 KB) so driver + tune fit one 64 KB segment.
+  # Names never reach the OPL; every register write is the vendored code's.
+  sed -e 's/char                Name\[256\];/char                Name[1];/' \
+      -e 's/inst\.Name\[i\] = \*s++;/s++;/' \
+      -e 's/inst\.Name\[inst_namelen\] = .\\0.;/inst.Name[0] = 0;/' > "$out/rad2core.inc"
+nice -n 19 clang++ -target i386-unknown-none-elf -m16 -march=i386 -Os -std=c++11 -ffreestanding -fno-exceptions -fno-rtti \
+  -fno-pic -fno-stack-protector -fno-asynchronous-unwind-tables -fno-threadsafe-statics -mno-sse -mno-mmx -mno-80387 \
+  -Wno-literal-conversion -I"$out" -c "$here/radplay.cpp" -o "$out/radplay.o"
+node "$here/link-flat.mjs" "$out/radplay.o" "$root/public/dos/radplay.com"

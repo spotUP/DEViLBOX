@@ -105,6 +105,8 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
           return await ex.handleExportGbRom((b, n) => saveAs(b, n), onClose);
         case 'mdRom':
           return await ex.handleExportMdRom((b, n) => saveAs(b, n), onClose);
+        case 'dosCom':
+          return await ex.handleExportDosCom((b, n) => saveAs(b, n), onClose);
         case 'pceRom':
           return await ex.handleExportPceRom((b, n) => saveAs(b, n), onClose);
         case 'c64Prg':
@@ -498,6 +500,21 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                     >
                       <FileMusic size={24} className="mx-auto mb-2" />
                       <div className="font-mono text-sm font-semibold break-words leading-tight">Mega Drive Cartridge (.bin)</div>
+                    </button>
+                  )}
+                  {ex.validModes.has('dosCom') && (
+                    <button
+                      onClick={() => ex.setExportMode('dosCom')}
+                      className={`
+                        p-4 min-w-0 whitespace-normal rounded-lg border-2 transition-all text-center
+                        ${ex.exportMode === 'dosCom'
+                          ? 'bg-accent-primary text-text-inverse border-accent-primary glow-sm'
+                          : 'bg-dark-bgSecondary text-text-primary border-dark-border hover:border-dark-borderLight'
+                        }
+                      `}
+                    >
+                      <FileMusic size={24} className="mx-auto mb-2" />
+                      <div className="font-mono text-sm font-semibold break-words leading-tight">MS-DOS AdLib Program (.com)</div>
                     </button>
                   )}
                   {ex.validModes.has('pceRom') && (
@@ -1186,6 +1203,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                   : ex.exportMode === 'nesRom' ? '.nes'
                   : ex.exportMode === 'gbRom' ? '.gb'
                   : ex.exportMode === 'mdRom' ? '.bin'
+                  : ex.exportMode === 'dosCom' ? '.com'
                   : ex.exportMode === 'pceRom' ? '.pce'
                   : ex.exportMode === 'c64Prg' ? '.prg'
                   : ex.exportMode === 'smsRom' ? '.sms'
