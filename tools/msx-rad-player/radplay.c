@@ -87,6 +87,36 @@ static void oplSet(uint8_t val, uint16_t reg) __naked {
   __endasm;
 }
 
+// Shadow + Moonsound FM write without the level meter, for asm callers: A = value, DE = register; keeps BC, DE.
+void oplWr(void) __naked {
+  __asm
+	ld	hl, #_OPL3Regs
+	add	hl, de
+	ld	(hl), a
+	ld	l, a
+1$:	in	a, (0xC4)
+	rrca
+	jr	c, 1$
+	ld	a, e
+	bit	0, d
+	jr	nz, 3$
+	out	(0xC4), a
+2$:	in	a, (0xC4)
+	rrca
+	jr	c, 2$
+	ld	a, l
+	out	(0xC5), a
+	ret
+3$:	out	(0xC6), a
+4$:	in	a, (0xC4)
+	rrca
+	jr	c, 4$
+	ld	a, l
+	out	(0xC7), a
+	ret
+  __endasm;
+}
+
 static void vramAt(uint8_t row, uint8_t col) {
   uint16_t a = (uint16_t)row * 40 + col;
   __asm__("di");

@@ -36,7 +36,7 @@ for (const [re, to] of rules) {
 }
 if (process.argv[3]) {
   const fast = readFileSync(process.argv[3], 'utf8');
-  for (const [, name] of fast.matchAll(/^(?!static\b)\w[\w *]*?\b(\w+)\([^;]*?\) \{$/gm)) {
+  for (const [, name] of fast.matchAll(/^(?!static\b)\w[\w *]*?\b(\w+)\([^;]*?\)(?: __naked)? \{$/gm)) {
     const at = src.search(new RegExp(`^\\w[\\w *]*?\\b${name}\\(.*\\) \\{$`, 'm'));
     const end = src.indexOf('\n}\n', at);
     if (at < 0 || end < 0) throw new Error(`radfast.c replaces ${name}, not found in the vendored code`);
