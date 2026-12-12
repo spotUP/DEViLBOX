@@ -8,6 +8,7 @@
  * (guarded by __tests__/effectPresetCoverage.test.ts).
  */
 import type { EffectPreset } from '@typedefs/instrument';
+import { EQ_PRESETS, EQ_PRESET_LAYOUTS, eqPresetBands } from '@constants/eqPresets';
 
 type P = EffectPreset['params'];
 const p = (name: string, params: P): EffectPreset => ({ name, params });
@@ -747,3 +748,12 @@ export const EXTRA_EFFECT_PRESETS: Record<string, EffectPreset[]> = {
     p('Plus Six Decibels', { '0': 200, '1': 100, '2': 100 }),
   ],
 };
+
+// The shared EQ curves (constants/eqPresets) are the factory presets of every EQ
+// with a band layout, listed first; a hand preset of the same name gives way.
+for (const type of Object.keys(EQ_PRESET_LAYOUTS)) {
+  const curves = EQ_PRESETS.map((pr) =>
+    p(pr.label, Object.fromEntries(eqPresetBands(type, pr.id).map((b) => [b.param, b.value]))));
+  const names = new Set(curves.map((c) => c.name));
+  EXTRA_EFFECT_PRESETS[type] = [...curves, ...(EXTRA_EFFECT_PRESETS[type] ?? []).filter((h) => !names.has(h.name))];
+}

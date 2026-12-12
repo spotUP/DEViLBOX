@@ -656,6 +656,7 @@ const tonejs: EffectDescriptor[] = [
       { name: 'Gentle', params: { amount: 15 } },
       { name: 'A500 Filter Inverse', params: { amount: 25 } },
       { name: 'Classic', params: { amount: 30 } },
+      { name: 'Bright', params: { amount: 35 } },
       { name: 'Maximum', params: { amount: 40 } },
     ],
   },
