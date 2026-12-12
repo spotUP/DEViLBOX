@@ -143,3 +143,39 @@ Hatari check `nice -n 19 npx tsx --tsconfig tsconfig.app.json tools/atari-st-prg
   sequence (findSpecialFxStMusicEnable). Wild Wheels: same sequence at $3E8 with $02/$03, both $01 in the file.
 - Jingles: with skip 300 VBLs the check saw 0 tone / 0 volume values (212 writes, idle); with skip 1 the same songs
   gave 40-105 tone values and 1386-2684 writes, so they end inside the first 6 s.
+
+## ROM-GAP-C64-SID part 2: .sid files as a C64 .prg (2026-12-12)
+
+The export runs each tune's own embedded 6502 player. Nothing is converted. `src/lib/export/c64/psidPrg.ts` reads the PSID header (load/init/play, song count, start song, speed flag) and hands the payload to `buildC64Prg`. `buildC64Prg` now places the payload at its own load address. Its wrapper calls init with the subtune in A, then calls play from a CIA1 timer A IRQ. The wrapper also shows the c64 player screen (SONG n/m).
+
+- VBI tunes: the timer is set to 50 Hz (PAL) or 60 Hz (NTSC) after init.
+- CIA tunes: the KERNAL default latch is written before init, so a period that the init sets itself survives.
+- Refused, with the file name and reason:
+  - RSID (needs the real-machine start-up environment)
+  - play = 0 (the tune installs its own interrupt)
+  - PlaySID-specific flag
+  - a second SID
+  - a load range inside the start-up program
+  - a payload plus screen past $D000
+- Grid edits: only SID-Wizard edits are written back into the PSID (sidWizardFileData). Every other .sid exports the original file, and the export warns "Exported from the original .sid file; grid edits are not written into it."
+
+VICE check: `nice -n 19 npx tsx tools/c64-sid-prg-check.ts` writes `test-data/c64-sid-prg-check.json`. The check runs x64sc headless with -warp and -limitcycles for 10 s of SID dump. Each tune must give steady play-rate write bursts and gate-ons. VBI tunes must also run at 50/60 Hz within 5%.
+
+| File (public/data/songs/sid) | Mode | Measured play rate | Gate-ons / 10 s | Result |
+|---|---|---|---|---|
+| abaddon | VBI | 49.99 Hz | 180 | pass |
+| bax-hc-dmc4 | CIA (own init) | 100.29 Hz | 157 | pass |
+| cmp-dns | CIA (own init) | 99.24 Hz | 47 | pass |
+| eco | VBI | 50.00 Hz | 28 | pass |
+| galway-wizball (song 4) | CIA (own init) | 200.5 Hz | 2 | pass (low gate count; not checked by ear) |
+| hubbard-commando | VBI | 50.00 Hz | 126 | pass |
+| jch-awry | VBI | 49.99 Hz | 90 | pass |
+| jch-coops | VBI | 50.00 Hz | 19 | pass |
+| jch-tyne | VBI | 50.00 Hz | 76 | pass |
+| lees-last-ninja (song 3) | VBI | 49.99 Hz | 21 | pass |
+| proton | VBI | 50.00 Hz | 78 | pass |
+| tel-cybernoid | VBI | 50.00 Hz | 44 | pass |
+
+Result: 12 of 12 pass. All 12 are PSID v2.
+
+`public/data/songs/scott-johnston` holds 62 files: 31 `sjs.*` Amiga Scott Johnston modules and 31 `smp.*` IFF 8SVX sample banks. I checked this twice, by head bytes and by `file`. None of these files is a C64 file, so none can export as a C64 .prg. The brief's count of 32 is wrong.

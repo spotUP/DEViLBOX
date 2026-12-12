@@ -15,7 +15,7 @@ import { dosComExportAvailable } from '@/lib/export/dos/dosRadExport';
 import { msxRomExportAvailable } from '@/lib/export/msx/msxRadExport';
 import { smsRomExportAvailable } from '@/lib/export/sms/smsExport';
 import { pceRomExportAvailable } from '@/lib/export/pce/pceExport';
-import { c64PrgExportAvailable, c64PrgFromGoatTrackerAvailable } from '@/lib/export/c64/c64Export';
+import { c64PrgExportAvailable, c64PrgFromGoatTrackerAvailable, c64PrgFromSidAvailable } from '@/lib/export/c64/c64Export';
 import { useGTUltraStore } from '@/stores/useGTUltraStore';
 import { nesRomExportAvailable, nesTempoWarning, type NesRegionChoice } from '@/lib/export/nes/nesExport';
 import { QUADTONE_PLATFORM } from '@lib/export/zx/zxQuadToneData';
@@ -573,13 +573,14 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
   // Commodore 64 program (GoatTracker 2 playroutine).
   const gtSidCount = useGTUltraStore((s) => s.sidCount);
   const c64PrgFromGt = c64PrgFromGoatTrackerAvailable(editorMode, gtSidCount);
-  const c64PrgAvailable = c64PrgFromGt || c64PrgExportAvailable(furnaceNative?.chipIds);
+  const c64PrgFromSid = c64PrgFromSidAvailable(useFormatStore((s) => s.c64SidFileData));
+  const c64PrgAvailable = c64PrgFromGt || c64PrgFromSid || c64PrgExportAvailable(furnaceNative?.chipIds);
   const [c64PrgBusy, setC64PrgBusy] = useState(false);
   const handleExportC64Prg = useCallback(async (downloadFn: (blob: Blob, filename: string) => void, onClose: () => void) => {
     setC64PrgBusy(true);
     try {
       const c64 = await import('@lib/export/c64/c64Export');
-      const r = await (c64PrgFromGt ? c64.exportC64PrgFromGoatTracker() : c64.exportC64Prg());
+      const r = await (c64PrgFromGt ? c64.exportC64PrgFromGoatTracker() : c64PrgFromSid ? c64.exportC64PrgFromSid() : c64.exportC64Prg());
       downloadFn(new Blob([r.prg as BlobPart], { type: 'application/octet-stream' }), `${metadata.name || 'song'}.prg`);
       notify.success(`Commodore 64 program exported (${r.prg.byteLength} bytes).`);
       r.warnings.forEach((w) => notify.warning(w));
@@ -589,7 +590,7 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     } finally {
       setC64PrgBusy(false);
     }
-  }, [metadata, c64PrgFromGt]);
+  }, [metadata, c64PrgFromGt, c64PrgFromSid]);
   // Atari ST program: the SNDH file's own 68000 driver (no edits: SNDH is a read-only scope).
   // Quartet ST: the original Atari Quartet player with the edited .4v and its sample bank.
   // Quartet PSG: the edited .sqt, which is its own original 68000 driver.

@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { c64PrgExportAvailable, c64PrgFromGoatTrackerAvailable, packGoatTrackerSng } from '../c64/c64Export';
 import { buildC64Prg } from '../c64/c64Prg';
+import { psidToC64Prg } from '../c64/psidPrg';
 import { gtUltraTimingOf, parseGoatTrackerSng, writeGoatTrackerSng } from '../../import/formats/GoatTrackerSid';
 import { setGTUltraModuleLoader } from '../../../engine/gtultra/gtUltraModule';
 import { loadGTUltraNode } from '../../import/formats/sidTraceScore';
@@ -30,6 +31,8 @@ describe('Commodore 64 PRG export wiring', () => {
     expect(hook).toContain("c64Prg: '.prg'");
     expect(hook).toContain('exportC64Prg()');
     expect(hook).toContain('exportC64PrgFromGoatTracker()');
+    expect(hook).toContain('exportC64PrgFromSid()');
+    expect(hook).toMatch(/c64PrgFromSidAvailable\(useFormatStore\(\(s\) => s\.c64SidFileData\)\)/);
     expect(dlg).toContain("case 'c64Prg':");
     expect(dlg).toContain("setExportMode('c64Prg')");
     const mod = readFileSync(join(root, 'src/lib/export/c64/c64Export.ts'), 'utf8');
@@ -66,4 +69,50 @@ describe('GoatTracker Ultra songs to a Commodore 64 program', () => {
     }
     await expect(packGoatTrackerSng(sng('Jammer/$6Boileroom_2SID.sng'))).rejects.toThrow(/two/);
   }, 120_000);
+});
+
+describe('.sid files to a Commodore 64 program (own embedded player)', () => {
+  const dir = join(root, 'public/data/songs/sid');
+  const sid = (f: string): Uint8Array => new Uint8Array(readFileSync(join(dir, f)));
+  const word = (b: Uint8Array, o: number): number => b[o] | (b[o + 1] << 8);
+  /** File offset of a C64 address in a .prg loading at $0801. */
+  const at = (a: number): number => 2 + a - 0x0801;
+
+  it('places every PSID payload unchanged at its load address and calls its init and play', () => {
+    const files = readdirSync(dir).filter((f) => f.endsWith('.sid'));
+    expect(files).toHaveLength(12);
+    for (const f of files) {
+      const b = sid(f), off = (b[6] << 8) | b[7];
+      const hdrLoad = (b[8] << 8) | b[9], load = hdrLoad || word(b, off), data = b.subarray(hdrLoad ? off : off + 2);
+      const init = ((b[10] << 8) | b[11]) || load, play = (b[12] << 8) | b[13];
+      const { prg, song } = psidToC64Prg(b);
+      expect(word(prg, 0), f).toBe(0x0801);
+      expect(prg.subarray(at(load), at(load) + data.length), f).toEqual(data);
+      const code = prg.subarray(at(0x080d), at(load));
+      const jsr = (a: number): boolean => code.some((v, i) => v === 0x20 && word(code, i + 1) === a);
+      expect(jsr(init) && jsr(play), f).toBe(true);
+      expect(song, f).toBe(((b[0x10] << 8) | b[0x11]) - 1);
+    }
+  });
+
+  it('writes the timer period before init for a CIA tune and after it for a vertical-blank tune', () => {
+    const order = (f: string, initAt: number): number => {
+      const { prg } = psidToC64Prg(sid(f)), code = [...prg.subarray(at(0x080d), at(0x0a00))];
+      const timer = code.findIndex((v, i) => v === 0x8d && code[i + 1] === 0x04 && code[i + 2] === 0xdc);
+      const init = code.findIndex((v, i) => v === 0x20 && (code[i + 1] | (code[i + 2] << 8)) === initAt);
+      return Math.sign(timer - init);
+    };
+    expect(order('bax-hc-dmc4.sid', 0x0ff2)).toBe(-1);
+    expect(order('hubbard-commando.sid', 0x5fb2)).toBe(1);
+  });
+
+  it('refuses RSID, a tune with its own interrupt, two SIDs and a load range inside the wrapper, naming the reason', () => {
+    const base = sid('hubbard-commando.sid');
+    const edit = (fn: (b: Uint8Array) => void): Uint8Array => { const b = base.slice(); fn(b); return b; };
+    expect(() => psidToC64Prg(edit((b) => b.set([0x52], 0)))).toThrow(/RSID/);
+    expect(() => psidToC64Prg(edit((b) => b.set([0, 0], 12)))).toThrow(/own interrupt/);
+    expect(() => psidToC64Prg(edit((b) => { b[5] = 3; b[0x7a] = 0x42; }))).toThrow(/two/);
+    expect(() => psidToC64Prg(edit((b) => b.set([0x08, 0x10], 8)))).toThrow(/loads at \$0810, inside the start-up program/);
+    expect(() => psidToC64Prg(edit((b) => b.set([0xc0, 0x00], 8)))).toThrow(/does not fit below \$D000/);
+  });
 });

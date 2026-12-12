@@ -1,5 +1,5 @@
 /**
- * Runnable C64 program around a GoatTracker relocated player (.prg at $1000:
+ * Runnable C64 program around a GoatTracker relocated player (.prg at $1000, or a PSID payload at its own load address via C64PlayerEntry:
  * $1000 = init with the subtune in A, $1003 = play once per frame).
  * Layout: BASIC line `10 SYS2061` at $0801, boot code at $080D, zero padding,
  * the player at $1000, then the player screen (1000 screen codes + 1000
@@ -12,7 +12,6 @@
  */
 const BASIC = 0x0801;
 const CODE = 0x080d;
-const PLAYER = 0x1000;
 const SCREEN = 0x0400;
 const COLS = 40, ROWS = 25;
 
@@ -29,7 +28,7 @@ function screenCode(ch: string): number {
 }
 
 /** The static player screen: [screen codes, colours], 1000 bytes each. */
-export function c64Screen(title: string, author: string, songCount = 1): [Uint8Array, Uint8Array] {
+export function c64Screen(title: string, author: string, songCount = 1, song = 1): [Uint8Array, Uint8Array] {
   const scr = new Uint8Array(COLS * ROWS).fill(0x20), col = new Uint8Array(COLS * ROWS).fill(C64_ROLE_COLOUR.text);
   const put = (x: number, y: number, s: string, role: Role) => {
     for (let i = 0; i < s.length && x + i < COLS; i++) { scr[y * COLS + x + i] = screenCode(s[i]); col[y * COLS + x + i] = C64_ROLE_COLOUR[role]; }
@@ -45,7 +44,7 @@ export function c64Screen(title: string, author: string, songCount = 1): [Uint8A
   // Bars: bw 4, bx 14 (design formula); the labels sit under each bar.
   for (let i = 0; i < 3; i++) put(14 + i * 4 + 1, B - 4, String(i + 1), 'dim');
   put(mx, B - 3, '> 00:00', 'time');
-  const sng = `SONG 1/${songCount}`;
+  const sng = `SONG ${song}/${songCount}`;
   put(COLS - mx - sng.length, B - 3, sng, 'text');
   rule(B - 2);
   for (let x = mx; x < COLS - mx; x++) col[(B - 1) * COLS + x] = C64_ROLE_COLOUR.text;
@@ -89,13 +88,24 @@ class Asm {
 /** CPU clock of the machine the .prg targets: NTSC 1022727 Hz, PAL 985248 Hz. */
 export const c64CpuClock = (ntsc: boolean): number => (ntsc ? 1022727 : 985248);
 
+/**
+ * A player not at $1000 (a PSID payload): init / play addresses, the subtune passed to init in A (0-based), the
+ * subtune count for the screen, and `ciaFromInit`: the timer period is written before init, so an init that sets
+ * its own CIA 1 timer A period keeps it (PSID speed flag 1).
+ */
+export interface C64PlayerEntry { init: number; play: number; song: number; songs: number; ciaFromInit: boolean }
+
 /** `hz` player calls per second, driven by CIA 1 timer A so any rate plays exact on the target machine (`ntsc`). */
-export function buildC64Prg(playerPrg: Uint8Array, title: string, author: string, message?: string, timing = { hz: 50, ntsc: false }): Uint8Array {
+export function buildC64Prg(playerPrg: Uint8Array, title: string, author: string, message?: string, timing = { hz: 50, ntsc: false }, entry?: C64PlayerEntry): Uint8Array {
   const latch = Math.round(c64CpuClock(timing.ntsc) / timing.hz) - 1, fps = Math.min(255, Math.max(1, Math.round(timing.hz))); // shortcut: clock runs fast above 255 Hz, upgrade if a song needs it
   if (latch < 0x400 || latch > 0xffff) throw new Error(`tick rate ${timing.hz} Hz does not fit the CIA timer`);
-  if (playerPrg.length < 3 || (playerPrg[0] | (playerPrg[1] << 8)) !== PLAYER) throw new Error('player must load at $1000');
+  const PLAYER = playerPrg.length < 3 ? -1 : playerPrg[0] | (playerPrg[1] << 8);
+  if (!entry && PLAYER !== 0x1000) throw new Error('player must load at $1000');
+  const init = entry?.init ?? PLAYER, play = entry?.play ?? PLAYER + 3;
   const playerEnd = PLAYER + playerPrg.length - 2;
-  const [scr, col] = c64Screen(title, author);
+  // BASIC ROM hides $A000-$BFFF from reads: a player or screen copy there runs with it banked out ($01 = $36, KERNAL stays for the IRQ).
+  const basicOut = playerEnd + 2000 > 0xa000;
+  const [scr, col] = c64Screen(title, author, entry?.songs, (entry?.song ?? 0) + 1);
   const msg = (message || `${title} BY ${author}   ***   `).slice(0, 250);
   const msgCodes = [...msg].map(screenCode);
   const timeAt = SCREEN + (ROWS - 3) * COLS + 3, rowMsg = SCREEN + (ROWS - 1) * COLS;
@@ -104,16 +114,19 @@ export function buildC64Prg(playerPrg: Uint8Array, title: string, author: string
   const s = new Asm(CODE);
   s.set('SCR', playerEnd); s.set('COL', playerEnd + 1000);
   s.o(0x78); //                                   sei
+  if (basicOut) { s.o(LDA_I, 0x36); s.o(0x85, 0x01); } // lda #$36 / sta $01
   s.o(LDA_I, 0x7f); s.a(STA, 0xdc0d); s.a(LDA, 0xdc0d); // CIA timer IRQ off
   s.o(LDA_I, C64_ROLE_COLOUR.bg); s.a(STA, 0xd020); s.a(STA, 0xd021);
   s.o(0xa2, 0x00); //                             ldx #0
   s.l('copy'); // 4 pages each; the last page runs past 1000 bytes into sprite pointers / spare colour RAM, harmless
   for (let p = 0; p < 4; p++) { s.a(LDA_X, `SCR+${p * 256}`); s.a(STA_X, SCREEN + p * 256); s.a(LDA_X, `COL+${p * 256}`); s.a(STA_X, 0xd800 + p * 256); }
   s.o(0xe8); s.br(BNE, 'copy'); //               inx / bne copy
-  s.o(LDA_I, 0x00); s.a(0x20, PLAYER); //         jsr init (subtune 0)
+  const timer = (): void => { s.o(LDA_I, latch & 0xff); s.a(STA, 0xdc04); s.o(LDA_I, latch >> 8); s.a(STA, 0xdc05); }; // CIA 1 timer A period = clock / hz
+  if (entry?.ciaFromInit) timer();
+  s.o(LDA_I, entry?.song ?? 0); s.a(0x20, init); // jsr init (subtune in A)
   s.o(LDA_I, 0); const irqLo = s.b.length - 1; s.a(STA, 0x0314);
   s.o(LDA_I, 0); const irqHi = s.b.length - 1; s.a(STA, 0x0315);
-  s.o(LDA_I, latch & 0xff); s.a(STA, 0xdc04); s.o(LDA_I, latch >> 8); s.a(STA, 0xdc05); // CIA 1 timer A period = clock / hz
+  if (!entry?.ciaFromInit) timer();
   s.o(LDA_I, 0x81); s.a(STA, 0xdc0d); //          timer A IRQ on
   s.o(LDA_I, 0x11); s.a(STA, 0xdc0e); //          load latch, run continuous
   s.o(LDA_I, 0x1b); s.a(STA, 0xd011); //          text mode
@@ -121,7 +134,7 @@ export function buildC64Prg(playerPrg: Uint8Array, title: string, author: string
   s.l('loop'); s.a(0x4c, 'loop');
   const irq = s.pc;
   s.a(LDA, 0xdc0d); //                            ack the timer IRQ
-  s.a(0x20, PLAYER + 3); //                       jsr play
+  s.a(0x20, play); //                             jsr play
   // Time: mm:ss in screen RAM, one second per `fps` player calls.
   s.a(DEC, 'FRM'); s.br(BNE, 'scroll');
   s.o(LDA_I, fps); s.a(STA, 'FRM');
@@ -143,8 +156,9 @@ export function buildC64Prg(playerPrg: Uint8Array, title: string, author: string
   code[irqLo] = irq & 0xff; code[irqHi] = irq >> 8;
 
   const stub = [0x0b, 0x08, 0x0a, 0x00, 0x9e, ...'2061'.split('').map((c) => c.charCodeAt(0)), 0x00, 0x00, 0x00, ...code];
-  if (BASIC + stub.length > PLAYER) throw new Error('boot code overlaps the player');
-  if (playerEnd + 2000 > 0xd000) throw new Error('player screen does not fit below $D000');
+  const hex = (n: number): string => `$${n.toString(16).toUpperCase().padStart(4, '0')}`;
+  if (BASIC + stub.length > PLAYER) throw new Error(`The player loads at ${hex(PLAYER)}, inside the start-up program (${hex(BASIC)}-${hex(BASIC + stub.length - 1)}).`);
+  if (playerEnd + 2000 > 0xd000) throw new Error(`The player ends at ${hex(playerEnd - 1)}; the player screen after it does not fit below $D000.`);
   const out = new Uint8Array(2 + (playerEnd - BASIC) + 2000);
   out[0] = BASIC & 0xff; out[1] = BASIC >> 8;
   out.set(stub, 2);

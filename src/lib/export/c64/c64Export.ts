@@ -79,3 +79,20 @@ export async function exportC64PrgFromGoatTracker(): Promise<{ prg: Uint8Array; 
   const prg = buildC64Prg(await packGoatTrackerSng(sng), song.name, song.author, undefined, { hz, ntsc: t.ntsc });
   return { prg, warnings: [] };
 }
+
+/** A PSID/RSID file is loaded (the original file, or the PSID a SID-Wizard grid edit rewrote). */
+export function c64PrgFromSidAvailable(sidFile: Uint8Array | null | undefined): boolean {
+  return sidFile != null;
+}
+
+/**
+ * Commodore 64 program from the loaded .sid: its own embedded 6502 player at its own load address, the subtune
+ * playing now. Only SID-Wizard grid edits are written back into the PSID; any other SID grid exports the original file.
+ */
+export async function exportC64PrgFromSid(): Promise<{ prg: Uint8Array; warnings: string[] }> {
+  const f = useFormatStore.getState();
+  if (!f.c64SidFileData) throw new Error('No .sid file is loaded.');
+  const { psidToC64Prg } = await import('./psidPrg');
+  const r = psidToC64Prg(f.c64SidFileData, f.sidMetadata?.currentSubsong);
+  return { prg: r.prg, warnings: f.sidWizardFileData ? [] : ['Exported from the original .sid file; grid edits are not written into it.'] };
+}
