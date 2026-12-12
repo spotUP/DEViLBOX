@@ -109,8 +109,10 @@ export async function exportDosCom(text: DosComText): Promise<{ data: Uint8Array
     ]);
     return { data: packDosRad(driver, new Uint8Array(exportToRAD(liveTrackerSong())), text), ext: 'COM' };
   }
-  const tune = adplugFileData ? new Uint8Array(adplugFileData) : null;
-  if (!tune || !isA2mTune(tune)) throw new Error('DOS export needs a Reality AdLib Tracker or Adlib Tracker II song.');
-  // shortcut: plays the loaded file's bytes, so grid edits are not exported; needs an A2M writer to fix.
+  const loaded = adplugFileData ? new Uint8Array(adplugFileData) : null;
+  if (!loaded || !isA2mTune(loaded)) throw new Error('DOS export needs a Reality AdLib Tracker or Adlib Tracker II song.');
+  // The edited song when the writer supports the file version; otherwise the loaded bytes.
+  const [{ liveTrackerSong }, { writeA2m, writableA2mVersion }] = await Promise.all([import('@/lib/song/liveSong'), import('@lib/export/A2mExporter')]);
+  const tune = writableA2mVersion(adplugFileData ?? undefined) > 0 ? (await writeA2m(liveTrackerSong({ adplugFileData: adplugFileData ?? undefined }))).bytes : loaded;
   return { data: packDosA2m(await fetchDriver('a2mplay.exe'), tune, text), ext: 'EXE' };
 }

@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { extractAdPlugPatterns, invalidateAdPlugModule } from '@/lib/import/formats/AdPlugWasmExtractor';
+import { exportNativeSong } from '../nativeExportRouter';
 import { exportA2m, type CreateA2mEdit } from '../A2mExporter';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 
@@ -75,5 +76,17 @@ describe('A2M writer', () => {
       if (row.note !== b.note || row.effTyp !== b.effTyp || row.eff !== b.eff) moved++;
     })));
     expect(moved).toBe(0);
+  }, 60_000);
+
+  it('the native export router writes an edited .a2m', async () => {
+    const name = 'kulje.a2m';
+    const song = await load(bytes(path.join(dir, 'Nula', name)), name);
+    const p = song.songPositions[0];
+    Object.assign(song.patterns[p].channels[1].rows[5], { note: 37, instrument: 2 });
+    const out = await exportNativeSong(song);
+    expect(out?.filename).toMatch(/\.a2m$/);
+    const back = await load(out!.data.buffer.slice(0) as ArrayBuffer, name);
+    const got = back.patterns[p].channels[1].rows[5];
+    expect([got.note, got.instrument]).toEqual([37, 2]);
   }, 60_000);
 });
