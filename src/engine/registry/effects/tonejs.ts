@@ -647,17 +647,16 @@ const tonejs: EffectDescriptor[] = [
     id: 'AmigaSoundEnhancer', name: 'Amiga Sound Enhancer', category: 'tonejs', group: 'EQ & Filter',
     loadMode: 'eager',
     create: async (c: EffectConfig) => {
-      const { AmigaSoundEnhancerEffect } = await import('@engine/effects/AmigaSoundEnhancerEffect');
-      return new AmigaSoundEnhancerEffect({ amount: paramNumber(c.parameters.amount, 75), wet: c.wet / 100 });
+      const { AmigaSoundEnhancerEffect, AMIGA_ENHANCER_DEFAULT_AMOUNT } = await import('@engine/effects/AmigaSoundEnhancerEffect');
+      return new AmigaSoundEnhancerEffect({ amount: paramNumber(c.parameters.amount, AMIGA_ENHANCER_DEFAULT_AMOUNT), wet: c.wet / 100 });
     },
-    getDefaultParameters: () => ({ amount: 75 }),
+    getDefaultParameters: () => ({ amount: 30 }),
     presets: [
       { name: 'Flat', params: { amount: 0 } },
       { name: 'Gentle', params: { amount: 15 } },
       { name: 'A500 Filter Inverse', params: { amount: 25 } },
-      { name: 'Bright', params: { amount: 50 } },
-      { name: 'Classic', params: { amount: 75 } },
-      { name: 'Maximum', params: { amount: 100 } },
+      { name: 'Classic', params: { amount: 30 } },
+      { name: 'Maximum', params: { amount: 40 } },
     ],
   },
 ];

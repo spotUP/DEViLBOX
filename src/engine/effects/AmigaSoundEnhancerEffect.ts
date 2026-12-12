@@ -135,6 +135,10 @@ const TABLE_48000: readonly (readonly [number, EnhancerBands])[] = [
  * shortcut: only 44.1 kHz and 48 kHz tables exist; other rates use the nearer
  * table (frequencies above Nyquist get clamped). Fit a table per rate if 88.2/96 kHz contexts appear.
  */
+/** Highest Amount the control offers: above 40 % the boost distorts (owner, 2026-12-12). */
+export const AMIGA_ENHANCER_MAX_AMOUNT = 40;
+export const AMIGA_ENHANCER_DEFAULT_AMOUNT = 30;
+
 export function amigaEnhancerBands(amount: number, sampleRate: number): EnhancerBands {
   const table = Math.abs(sampleRate - 44100) < Math.abs(sampleRate - 48000) ? TABLE_44100 : TABLE_48000;
   const x = 1 - clamp(amount, 0, 100) / 100;
@@ -170,7 +174,7 @@ export class AmigaSoundEnhancerEffect extends Tone.ToneAudioNode {
 
   constructor(options: AmigaSoundEnhancerOptions = {}) {
     super();
-    this._amount = clamp(options.amount ?? 75, 0, 100);
+    this._amount = clamp(options.amount ?? AMIGA_ENHANCER_DEFAULT_AMOUNT, 0, AMIGA_ENHANCER_MAX_AMOUNT);
     this._wet = clamp(options.wet ?? 1, 0, 1);
 
     this.input = new Tone.Gain(1);
@@ -211,7 +215,7 @@ export class AmigaSoundEnhancerEffect extends Tone.ToneAudioNode {
     this.makeup.gain.rampTo(Math.pow(10, g / 20), immediate ? 0 : 0.01);
   }
 
-  setAmount(v: number): void { this._amount = clamp(v, 0, 100); this.applyAmount(); }
+  setAmount(v: number): void { this._amount = clamp(v, 0, AMIGA_ENHANCER_MAX_AMOUNT); this.applyAmount(); }
   get amount(): number { return this._amount; }
 
   setWetPathGain(gain: number): void {

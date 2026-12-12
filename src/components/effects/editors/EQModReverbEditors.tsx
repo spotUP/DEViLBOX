@@ -231,7 +231,7 @@ export const AmigaSoundEnhancerEditor: React.FC<VisualEffectEditorProps> = ({ ef
       <Section>
         <SectionHeader size="lg" tone="primary" title="Amiga Sound Enhancer" />
         <div className="flex justify-around items-end">
-          <Knob value={getParam(effect, 'amount', 75)} min={0} max={100} paramKey="enhancer.amount"
+          <Knob value={getParam(effect, 'amount', 30)} min={0} max={40} paramKey="enhancer.amount"
             onChange={(v) => onUpdateParameter('amount', v)} label="Amount" tone="primary"
             formatValue={(v) => `${Math.round(v)}%`} />
           <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet}

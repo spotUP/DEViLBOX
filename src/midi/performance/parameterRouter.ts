@@ -710,7 +710,7 @@ const PARAMETER_ROUTES: Record<string, ParameterRoute> = {
   'melodica.volume':      { type: 'vstbridge', paramId: 9 },
 
   // ── FX (Space Echo) ──────────────────────────────────────────────
-  'enhancer.amount':   { type: 'effect', effectType: 'AmigaSoundEnhancer', param: 'amount', transform: n => n * 100 },
+  'enhancer.amount':   { type: 'effect', effectType: 'AmigaSoundEnhancer', param: 'amount', transform: n => n * 40 },
   'echo.rate':         { type: 'effect', effectType: 'SpaceEcho', param: 'rate',         transform: n => 50 + (n * 950) },
   'echo.intensity':    { type: 'effect', effectType: 'SpaceEcho', param: 'intensity',    transform: n => n * 1.2 },
   'echo.echoVolume':   { type: 'effect', effectType: 'SpaceEcho', param: 'echoVolume' },

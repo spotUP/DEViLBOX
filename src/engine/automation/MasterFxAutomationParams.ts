@@ -57,7 +57,7 @@ const GEQ31_FREQS = [20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315,
   1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000];
 
 const DEFS: Record<string, MasterFxParamDef[]> = {
-  AmigaSoundEnhancer: [lin('amount', 'Amount', 0, 100, '%'), MIX],
+  AmigaSoundEnhancer: [lin('amount', 'Amount', 0, 40, '%'), MIX],
   EQ3: [
     lin('low', 'Low Gain', -20, 20, 'dB'),
     lin('mid', 'Mid Gain', -20, 20, 'dB'),
