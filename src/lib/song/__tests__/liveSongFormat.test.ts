@@ -99,4 +99,13 @@ describe('live song format', () => {
     expect(liveTrackerSong().asapFilename).toBe('jimmy.rmt');
     expect(getNativeEngineMetaForExport()?.asapFilename).toBe('jimmy.rmt');
   });
+
+  it('an AdPlug song keeps its file name in the saved session, so D01 is not reloaded as song.d00', () => {
+    // AdPlug picks its loader by extension: after a session restore crooner.d01 loaded as 'song.d00', the worklet
+    // load failed and the TS fallback looped pattern 0, so the grid stopped following playback (2026-12-12).
+    useFormatStore.getState().applyEditorMode({ format: 'AdPlug', adplugFileData: new ArrayBuffer(16), adplugFileName: 'crooner.d01', adplugTicksPerRow: 6 } as never);
+    const meta = getNativeEngineMetaForExport();
+    expect(meta?.adplugFileName).toBe('crooner.d01');
+    expect(meta?.adplugTicksPerRow).toBe(6);
+  });
 });

@@ -161,6 +161,10 @@ export function getNativeEngineMetaForExport(): Record<string, unknown> | null {
   if (state.sourceFileName) result.sourceFileName = state.sourceFileName;
   // ASAP chooses its player by extension: an RMT saved without its name came back as 'tune.sap'.
   if (state.asapFilename) result.asapFilename = state.asapFilename;
+  // AdPlug picks its loader by extension: a D01/A2M/SCI saved without its name came back as 'song.d00', failed to load,
+  // and the TS fallback looped pattern 0 (the grid stopped following playback).
+  if (state.adplugFileName) result.adplugFileName = state.adplugFileName;
+  if (state.adplugTicksPerRow) result.adplugTicksPerRow = state.adplugTicksPerRow;
   // The eagleplayer is chosen by id: the module bytes alone do not name it.
   if (state.nuadePlayerId) result.nuadePlayerId = state.nuadePlayerId;
   if (state.nuadeFileName) result.nuadeFileName = state.nuadeFileName;
