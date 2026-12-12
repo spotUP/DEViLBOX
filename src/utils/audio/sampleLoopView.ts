@@ -95,3 +95,23 @@ export function sampleAfterReplace(
   if (!sample && !loopFields) return undefined;
   return { ...(sample ?? newSampleConfig(url)), ...loopFields, ...pitch, url, audioBuffer: undefined };
 }
+
+/** The smallest loop the editor's handles keep apart (0-1 of the sample). */
+export const MIN_LOOP_VIEW_SPAN = 0.005;
+
+/**
+ * The region a loop gets when it is switched on. A region with no room to drag (a MOD's "no loop"
+ * is 0..2 frames, the default is the whole sample) would put both handles on the canvas edge, the
+ * start handle pinned at 0; it becomes the middle half instead. A real region is kept.
+ */
+export function loopRegionOnEnable(loopStart: number, loopEnd: number): { loopStart: number; loopEnd: number } {
+  const whole = loopStart === 0 && loopEnd === 1;
+  return whole || loopEnd - loopStart < MIN_LOOP_VIEW_SPAN ? { loopStart: 0.25, loopEnd: 0.75 } : { loopStart, loopEnd };
+}
+
+/** The preview's loop in seconds of a buffer `duration` long, from the editor's 0-1 loop. */
+export function previewLoopSeconds(loopStart: number, loopEnd: number, duration: number): { startNorm: number; endNorm: number; loopStartSec: number; loopEndSec: number } {
+  const startNorm = Math.max(0, Math.min(0.99, loopStart));
+  const endNorm = Math.max(startNorm + 0.001, Math.min(1, loopEnd));
+  return { startNorm, endNorm, loopStartSec: startNorm * duration, loopEndSec: endNorm * duration };
+}

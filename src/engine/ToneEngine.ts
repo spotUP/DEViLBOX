@@ -28,7 +28,7 @@ import { periodToNoteIndex, getPeriodExtended, _registerToneEngineRef } from './
 import { AmigaFilter } from './effects/AmigaFilter';
 import { shimAudioListenerParams } from './tone/firefoxAudioListenerShim';
 import { installNativeContextWorklets } from './tone/nativeContextWorklets';
-import { applyLoopToPlayer, sampleLoops } from './tone/samplePlayerLoop';
+import { applyLoopToPlayer, sampleLoops, stopPlayerKeepLoop } from './tone/samplePlayerLoop';
 import { registerChannelMeterSink } from './tone/channelMeterFeed';
 import { chipChannelFor, LIVE_VOICE_BASE_CHANNEL } from './furnace-dispatch/chipChannel';
 import { soundingToneVoices, trackToneVoices, untrackToneVoices } from './tone/toneVoiceProbe';
@@ -4671,11 +4671,7 @@ export class ToneEngine {
       try {
         // Handle Player/GrainPlayer - they use stop() not releaseAll()
         if (instrument instanceof Tone.Player || instrument instanceof Tone.GrainPlayer) {
-          // Disable loop BEFORE stopping to prevent looped samples from continuing
-          instrument.loop = false;
-          if (instrument.state === 'started') {
-            instrument.stop(now);
-          }
+          stopPlayerKeepLoop(instrument, now);
         } else if (instrument instanceof Tone.Sampler) {
           // Sampler: releaseAll() only triggers envelope release, looped samples keep playing
           // Force-stop all voices by accessing internal _activeSources
@@ -4802,10 +4798,7 @@ export class ToneEngine {
     // This is critical for samples with loops - they continue playing until explicitly stopped
     this.channelActivePlayer.forEach((player) => {
       try {
-        player.loop = false; // Disable loop first to prevent restart
-        if (player.state === 'started') {
-          player.stop(now);
-        }
+        stopPlayerKeepLoop(player, now);
       } catch { /* ignored */ }
     });
     this.channelPitchState.clear();
@@ -4939,8 +4932,7 @@ export class ToneEngine {
     // Stop all active looping players before clearing
     this.channelActivePlayer.forEach((player) => {
       try {
-        player.loop = false;
-        if (player.state === 'started') player.stop();
+        stopPlayerKeepLoop(player);
       } catch { /* ignored */ }
     });
     this.channelActivePlayer.clear();

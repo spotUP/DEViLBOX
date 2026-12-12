@@ -79,3 +79,56 @@ describe('loop write without a decoded buffer or sample record', () => {
     expect(seeded).toMatchObject({ url: 'x', loop: true, loopStart: 0, loopEnd: 8000, sampleRate: 8000 });
   });
 });
+
+// Owner reports 2026-12-12: a loop went silent at the wrap, the loop start handle could not
+// be pulled, and moving a loop handle did not change the sound.
+describe('sample loop is heard and can be dragged', () => {
+  // A Tone.Player as far as the loop goes: the setters forward to the sounding source.
+  const fakePlayer = () => {
+    const source = { loop: false, loopStart: 0, loopEnd: 0 };
+    const player = {
+      state: 'started' as 'started' | 'stopped', source,
+      stop: vi.fn(() => { player.state = 'stopped'; }),
+      get loop() { return source.loop; }, set loop(v: boolean) { source.loop = v; },
+      get loopStart() { return source.loopStart; }, set loopStart(v: number) { source.loopStart = v; },
+      get loopEnd() { return source.loopEnd; }, set loopEnd(v: number) { source.loopEnd = v; },
+    };
+    return player;
+  };
+
+  it('a looping sample still loops on the next note after stop / release all', async () => {
+    const { applyLoopToPlayer, stopPlayerKeepLoop } = await import('@/engine/tone/samplePlayerLoop');
+    const player = fakePlayer();
+    applyLoopToPlayer(player as never, CHIP, 222 / 8363);
+    stopPlayerKeepLoop(player as never, 0);
+    expect(player.stop).toHaveBeenCalledWith(0);
+    expect(player.loop).toBe(true);
+    stopPlayerKeepLoop(player as never); // already stopped: no second stop
+    expect(player.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('a loop change during playback reaches the sounding source', async () => {
+    const { applyLoopToPlayer } = await import('@/engine/tone/samplePlayerLoop');
+    const player = fakePlayer();
+    applyLoopToPlayer(player as never, CHIP, 222 / 8363);
+    applyLoopToPlayer(player as never, { ...CHIP, loopStart: 40, loopEnd: 120 }, 222 / 8363);
+    expect(player.source.loop).toBe(true);
+    expect(player.source.loopStart).toBeCloseTo(40 / 8363, 9);
+    expect(player.source.loopEnd).toBeCloseTo(120 / 8363, 9);
+  });
+
+  it('switching the loop on gives handles that can be pulled apart', async () => {
+    const { loopRegionOnEnable, MIN_LOOP_VIEW_SPAN } = await import('../sampleLoopView');
+    // A MOD "no loop" sample: 0..2 frames, both handles on the left edge.
+    expect(loopRegionOnEnable(0, 2 / 20000)).toEqual({ loopStart: 0.25, loopEnd: 0.75 });
+    expect(loopRegionOnEnable(0, 1)).toEqual({ loopStart: 0.25, loopEnd: 0.75 });
+    expect(loopRegionOnEnable(0.1, 0.9)).toEqual({ loopStart: 0.1, loopEnd: 0.9 });
+    expect(loopRegionOnEnable(0, MIN_LOOP_VIEW_SPAN)).toEqual({ loopStart: 0, loopEnd: MIN_LOOP_VIEW_SPAN });
+  });
+
+  it('the preview loop follows the handles in seconds of the buffer', async () => {
+    const { previewLoopSeconds } = await import('../sampleLoopView');
+    expect(previewLoopSeconds(0.25, 0.75, 2)).toMatchObject({ loopStartSec: 0.5, loopEndSec: 1.5 });
+    expect(previewLoopSeconds(0.5, 0.5, 2).loopEndSec).toBeGreaterThan(1);
+  });
+});

@@ -33,3 +33,12 @@ export function applyLoopToPlayer(player: Tone.Player, sample: SampleConfig | un
   }
   player.loop = loops;
 }
+
+/**
+ * Stop a Player and leave its loop alone. stop() ends a looping source too. The engine caches
+ * one Player per looping sample, so clearing `loop` here made every later note a one-shot
+ * that went silent where the loop should wrap.
+ */
+export function stopPlayerKeepLoop(player: { readonly state: string; stop: (time?: number) => unknown }, time?: number): void {
+  if (player.state === 'started') player.stop(time);
+}
