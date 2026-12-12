@@ -5,8 +5,9 @@
  * sequences, 64 patterns of 256 bytes, the instrument table and the samples. A pattern byte below 0x30 is a note.
  *
  * Grid: nuade's replayer walks the song (nw_fcbsi_walk) and reports every sequencer step and every note byte a voice
- * starts. One row per step; a step of another length than the song speed carries Fxx on channel 1, so grid time
- * equals audio time. The cell shows the note the byte plays (periodToGridNote of byte + sequence transpose); the
+ * starts. Grid time equals audio time at ONE row speed: a row is the GCD of every step's tick distance from the first
+ * step (stepRowClock), so each note sits on the row of its real tick and silence is empty rows. No Fxx: a speed byte
+ * changes the step length, and the row clock already counts it in ticks. The cell shows the note the byte plays (periodToGridNote of byte + sequence transpose); the
  * stored note is byte + 1 (byte 0 is a note). Saving writes each edited cell's byte back in place, so an unedited save
  * is the loaded file. Playback stays on the replayer (UADE / nuade), never this grid.
  */
@@ -16,6 +17,7 @@ import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { fcBsiWalk } from '@/engine/nuade/nuadeFcBsiWalk';
 import { periodToGridNote } from '@/lib/amiga/periodNotes';
+import { gcd, makeRowClock } from './stepRowClock';
 
 const ROWS = 64;
 const CHANNELS = 4;
@@ -35,11 +37,12 @@ export async function parseFCBSIFile(buffer: ArrayBuffer, filename: string): Pro
   const w = await fcBsiWalk(buf);
   if (!w || w.steps.length === 0) return null;
 
-  const rowOfTick = new Map(w.steps.map((s, i) => [s.tick, i]));
-  const tally = new Map<number, number>();
-  for (const s of w.steps) tally.set(s.ticks, (tally.get(s.ticks) ?? 0) + 1);
-  const speed = [...tally].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? 3;
-  const numPatterns = Math.ceil(w.steps.length / ROWS);
+  const first = w.steps[0].tick;
+  const last = w.steps[w.steps.length - 1];
+  const endTick = last.tick + last.ticks - first;
+  const speed = w.steps.reduce((g, s) => gcd(g, s.tick - first), endTick);
+  const clock = makeRowClock([{ tick: 0, speed }]);
+  const numPatterns = Math.ceil(clock.rowsForTicks(endTick) / ROWS);
   // shift: grid note minus stored note (byte + 1); maxStored: the highest stored note the transpose leaves room for.
   const cells = new Map<number, { at: number; shift: number | null; maxStored: number }>();
   const key = (pat: number, row: number, ch: number) => (pat * ROWS + row) * CHANNELS + ch;
@@ -61,8 +64,8 @@ export async function parseFCBSIFile(buffer: ArrayBuffer, filename: string): Pro
     })),
   }));
   for (const e of w.notes) {
-    const r = rowOfTick.get(e.tick);
-    if (r === undefined) continue;
+    const { row: r, offset } = clock.tickToRow(e.tick - first);
+    if (offset !== 0) continue; // notes start on steps, and every step tick is a multiple of the row speed
     const pat = Math.floor(r / ROWS), row = r % ROWS;
     const stored = e.byte + 1;
     const heard = periodToGridNote(e.period);
@@ -72,14 +75,6 @@ export async function parseFCBSIFile(buffer: ArrayBuffer, filename: string): Pro
     cell.note = heard !== 0 ? heard : stored;
     cell.instrument = e.instrument + 1; // display only: the instrument is its own pattern byte
   }
-
-  // Speed commands on channel 1 (display only: playback is the replayer's own).
-  let inForce = speed;
-  w.steps.forEach((s, r) => {
-    if (s.ticks === inForce || s.ticks > 0x1f) return;
-    const cell = patterns[Math.floor(r / ROWS)].channels[0].rows[r % ROWS];
-    cell.effTyp = 0x0f; cell.eff = s.ticks; inForce = s.ticks;
-  });
 
   const baseName = filename.split('/').pop() ?? filename;
   const moduleName = baseName.replace(/^bsi\./i, '').replace(/\.(bsi|bfc)$/i, '') || baseName;
@@ -101,7 +96,7 @@ export async function parseFCBSIFile(buffer: ArrayBuffer, filename: string): Pro
     initialBPM: 125,
     linearPeriods: false,
     uadePlayerTickGrid: true,
-    uadePlayerFirstTick: w.steps[0].tick,
+    uadePlayerFirstTick: first,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,
     uadePatternLayout: {

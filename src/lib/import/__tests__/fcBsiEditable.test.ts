@@ -8,6 +8,7 @@ import { parseFCBSIFile } from '@/lib/import/formats/FCBSIParser';
 import { exportFCBSI } from '@/lib/export/FCBSIExporter';
 import { setGridBaseline, baselineOf } from '@/lib/song/gridBaseline';
 import { encodeStoredCell } from '@/engine/uade/UADEPatternEncoder';
+import { fcBsiWalk } from '@/engine/nuade/nuadeFcBsiWalk';
 
 const NAME = 'newtek.bsi';
 const raw = readFileSync(`public/data/songs/future-composer-bsi/${NAME}`);
@@ -16,6 +17,23 @@ const load = async () => (await parseFCBSIFile(raw.buffer.slice(raw.byteOffset, 
 const diffAt = (a: Uint8Array, b: Uint8Array) => a.reduce<number[]>((l, v, k) => (v !== b[k] ? [...l, k] : l), []);
 
 describe('Future Composer BSI grid and export', () => {
+  it('grid time is audio time at one row speed: no Fxx, rows x speed = player ticks, each note on its tick row', async () => {
+    const song = await load();
+    const w = (await fcBsiWalk(bytes))!;
+    const first = w.steps[0].tick;
+    const last = w.steps[w.steps.length - 1];
+    const speed = song.initialSpeed;
+    const fxx = song.patterns.flatMap((p) => p.channels.flatMap((c) => c.rows.filter((r) => r.effTyp === 0x0f || r.effTyp2 === 0x0f)));
+    expect(fxx).toEqual([]);
+    expect(song.patterns.length * 64 * speed).toBeGreaterThanOrEqual(last.tick + last.ticks - first);
+    expect((song.patterns.length - 1) * 64 * speed).toBeLessThan(last.tick + last.ticks - first);
+    for (const n of w.notes) {
+      const r = (n.tick - first) / speed;
+      expect(Number.isInteger(r)).toBe(true);
+      expect(song.patterns[Math.floor(r / 64)].channels[n.voice].rows[r % 64].note).not.toBe(0);
+    }
+  });
+
   it('every cell with a place encodes back to its file byte, and the grid has notes', async () => {
     const song = await load();
     const layout = song.uadePatternLayout!;
