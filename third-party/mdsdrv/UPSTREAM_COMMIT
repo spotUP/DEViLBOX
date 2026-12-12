@@ -11,3 +11,8 @@ DEViLBOX patches (lines marked "; DEViLBOX:" in src/):
   holding the Z80 bus and delaying later tracks' key-ons in the same tick). mds_fm_update_vol rewrites TL right after the load,
   key-off already ran in mds_fm0_update, and Furnace (genesis.cpp) loads a voice without muting. The load loop burns 56 cycles
   before its first write, so YM busy spacing after the key-off write holds (MD-PROF).
+- 2026-12-12 mdsdrv.68k mds_pcm_key_on: a slurred note that carries a new PCM header (F0, nf_pcm_header) restarts the Z80 at
+  that header with the volume unchanged; a slurred note with no new header still ties. The exporter emits such a header for
+  Furnace EAxx legato on a sample (genesis.cpp DIV_CMD_LEGATO in dacMode keeps the sample running at the new rate): same
+  sample, freq note shifted by the note step, start offset = the source frame reached. The key-on byte is $fe for this restart
+  (the Z80 tests non-zero) so tools/md-phase0/events.py, which counts only $ff, does not count it as a new sample start.

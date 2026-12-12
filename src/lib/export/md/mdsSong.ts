@@ -857,6 +857,8 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
     // ECxx timer (playback.cpp chan.cut): under delayBehavior 2 it runs on across rows until it fires or another ECxx replaces it.
     let pendCut = -1;
     let dacH = -1, dacT = 0; // the DAC header playing and its start tick: a looped sample is unrolled for its longest note (pcmNeed)
+    // The playing header's source: sample, freq note, start offset (source frames), baked volume, and the note that keyed it (EAxx legato).
+    let dac0 = { smp: -1, fn: 0, off: 0, v: 0, nv: 0 }, dacNext = dac0;
     const dacEnd = () => { if (dacH >= 0) pcmNeed.set(dacH, Math.max(pcmNeed.get(dacH) ?? 0, (tick - dacT) / rate)); dacH = -1; };
     let envPh: HitPhase | undefined, trs = 0, kb = 0, ins = 0, vol = kind === 'fm' ? 127 : 15, pan = 0xc0, dtn = 0, noise = 3, sounding = false, any = false, tick = 0, slideEnd = 0, prevKey = -1, retN = -1, retNv = 0, pegDirty = false, portaXx = 0, legato = 0, arpBase = 0, hardRst = false;
     // E8xy/E9xy quick legato (playback.cpp nextTick): at Furnace tick legF the note moves by legT, no key-on and no macro restart.
@@ -1416,18 +1418,37 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         const compatDac = noteOn && kind === 'fm' && fm6 && !pcm2 && dacMode && !isDac(ins);
         const dac = (noteOn && isDac(ins)) || compatDac;
         let dacHdr = -1;
-        if (compatDac) {
+        // EAxx legato on a playing sample (genesis.cpp LEGATO): the same sample runs on at the new note's rate (note + sampleNoteDelta).
+        // The new header starts at the source frame reached; the driver slur path (mds_pcm_key_on) restarts the Z80 there with no
+        // volume reset. A 03xx slur onto a sample keeps holding it (no header change).
+        const dacSlur = dac && dacH >= 0 && dac0.smp >= 0 && sounding && Number.isNaN(shFrom) && (legato > 0 || portaXx > 0);
+        if (dacSlur) {
+          if (portaXx > 0 || nv === dac0.nv) dacHdr = dacH;
+          else {
+            const sm = m.samples[dac0.smp], fps = (sm.c4Rate || 8363) * 2 ** ((dac0.fn - 108) / 12);
+            let off = dac0.off + Math.floor(((tick - dacT) / rate) * fps);
+            if (pcmLoops(sm) && off >= sm.loopEnd) off = sm.loopStart + ((off - sm.loopEnd) % (sm.loopEnd - sm.loopStart));
+            dacNext = { ...dac0, fn: dac0.fn + nv - dac0.nv, off, nv };
+            dacHdr = pcmRef(dac0.smp, dacNext.fn, dac0.v, off);
+          }
+        } else if (compatDac) {
           // The rate is the sample's own `rate` (dacRate = sample->rate), expressed as the freq note that steps it at that rate.
           // shortcut: sampleBank (EBxx) taken as 0 (no song in the corpus sets it); upgrade with per-song EB tracking if one does.
           const smp = ((nv + 60) % 12 + 12) % 12, sm = m.samples[smp];
-          if (smp < m.samples.length && sm.length > 0) dacHdr = pcmRef(smp, 108 + 12 * Math.log2(Math.max(1, sm.compatRate) / (sm.c4Rate || 8363)), dacVol(vol), Math.max(0, rowOff));
+          if (smp < m.samples.length && sm.length > 0) {
+            dacNext = { smp, fn: 108 + 12 * Math.log2(Math.max(1, sm.compatRate) / (sm.c4Rate || 8363)), off: Math.max(0, rowOff), v: dacVol(vol), nv };
+            dacHdr = pcmRef(smp, dacNext.fn, dacNext.v, dacNext.off);
+          }
           if (cell?.effects?.some((e) => e.type === 0xeb)) lossy.add('FM6 compat DAC sample bank EBxx (bank 0 played)');
         } else if (dac) {
           furnaceDac = true;
           const a = m.instruments[ins].amiga, fn = Math.max(0, Math.min(179, nv + 60));
           // No SM feature in the file means the DivInstrumentAmiga defaults (instrument.h: initSample 0, no note map).
           const smp = a?.useNoteMap ? a.noteMap?.[fn]?.map ?? -1 : a?.initSample ?? 0;
-          if (smp >= 0 && smp < m.samples.length && m.samples[smp].length > 0) dacHdr = pcmRef(smp, a?.useNoteMap ? a.noteMap?.[fn]?.freq ?? fn : fn, dacVol(vol), Math.max(0, rowOff));
+          if (smp >= 0 && smp < m.samples.length && m.samples[smp].length > 0) {
+            dacNext = { smp, fn: a?.useNoteMap ? a.noteMap?.[fn]?.freq ?? fn : fn, off: Math.max(0, rowOff), v: dacVol(vol), nv };
+            dacHdr = pcmRef(smp, dacNext.fn, dacNext.v, dacNext.off);
+          }
         }
         const isNote = nv > NO_NOTE && nv < 253 && (!dac || dacHdr >= 0), isOff = (dac && dacHdr < 0) || nv >= 253 || (dacOff && !isNote);
         // 00xy over this row's Furnace ticks: a NOTE_ON plays the base note, then the arp step of the same tick runs (playback.cpp).
@@ -1471,8 +1492,9 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         // shortcut: a 90xx without a sample note (Furnace jumps the playing sample and the next note keeps setPos) is dropped; upgrade with a header at the jump.
         if (rowOff >= 0 && !dac) lossy.add('90xx-92xx sample offset without a sample note (ignored)');
         if (pcmOn && !isNote && cell && cell.volume >= 0 && isDac(ins) && !m.compatFlags.noOPN2Vol) lossy.add('FM6 DAC volume change mid-note (driver 2 dB step only)');
-        if (isNote || isOff) dacEnd();
-        if (dac && isNote) { dacH = dacHdr; dacT = tick; }
+        const dacHold = dacSlur && dacHdr === dacH; // the playing sample runs on: same header, same start tick
+        if ((isNote && !dacHold) || isOff) dacEnd();
+        if (dac && isNote && !dacHold) { dacH = dacHdr; dacT = tick; dac0 = dacNext; }
         if (dac && isNote) { curIns = compatDac ? -1 : ins; drvVoice = -1; pcmOn = true; if (dacHdr !== curPcm) { curPcm = dacHdr; cmds.unshift(0xf0, dacHdr); } }
         else if (isNote) { pcmOn = false; curPcm = -1; }
         if (!isNote && sounding) {
@@ -1584,7 +1606,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
             // E0 slurs every such note, also a PSG 03xx onto the note already reached (no slide): a key-on would restart the macros.
             // A slurred sample note holds the sample and its rate (mds_pcm_key_on: no key-off, no header or pitch write); the driver
             // clears nf_slur there too (DEViLBOX patch, third-party/mdsdrv/UPSTREAM_COMMIT), so E0 no longer sticks (Plok_Beach o1 r0).
-            if (slur && dac && nv !== prevKey) lossy.add('EAxx legato pitch change on a sample (held)');
+            if (slur && dac && nv !== prevKey && dacHold) lossy.add('03xx or EAxx pitch change on a sample (held)');
             if ((kind === 'fm' || kind === 'psg') && slur) cmds.push(0xe0);
             const fresh = !m.compatFlags.continuousVibrato && !portaSlur;
             if (!m.compatFlags.continuousVibrato && (!portaSlur || retarget)) { vPos = 0; vAt = tick + delay; }

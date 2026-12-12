@@ -3530,8 +3530,17 @@ mds_pcm_update
 
 mds_pcm_key_on
 	bclr	#nf+nf_slur,flag				; DEViLBOX: a slurred note (no key-off) ends the slur, as the FM key-on does
+	beq.s	@no_slur
+	btst	#nf+nf_pcm_header,flag			; DEViLBOX: a slurred note with a new header (EAxx legato on a sample) restarts the Z80
+	beq.s	@no_slur						; at that header (exporter: the source frame reached, new rate), volume unchanged
+	bclr	#nf+nf_key_off,flag
+	st.b	-(sp)							; slur restart (popped at @no_update_length)
+	bra.s	@key_on
+@no_slur
 	bclr	#nf+nf_key_off,flag
 	beq.w	mds_update_return
+	sf.b	-(sp)
+@key_on
 	bset	#cf+cf_key_on,flag
 	andi.l	#~((1<<(nf+nf_vol))|(1<<(nf+nf_slur))),flag
 	bclr	#nf+nf_pcm_header,flag
@@ -3582,7 +3591,16 @@ mds_pcm_key_on
 
 @no_update_length
 	mds_z80_get_vol
+	tst.b	(sp)+
+	bne.s	@slur_start
 	mds_z80_pcm_vol_start	d0,d1
+	bra.w	mds_update_return
+@slur_start									; DEViLBOX: key-on byte $fe (the Z80 tests non-zero) marks a slur restart, not a
+	mds_z80_wait_req						; new sample start (tools/md-phase0/events.py counts only $ff)
+	st.b	z_key_on(zram)
+	move.b	#$fe,zp_key_on(zram,d0)
+	move.b	d1,zp_vol(zram,d0)
+	mds_z80_start
 	bra.w	mds_update_return
 
 mds_pcm_key_off_flag
