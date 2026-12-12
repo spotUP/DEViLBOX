@@ -140,7 +140,7 @@ extern "C" {
 
 EMSCRIPTEN_KEEPALIVE int eq8_create(int sr) {
     int s = findFree(); if (s < 0) return -1;
-    instances[s].active = true; instances[s].init(static_cast<float>(sr)); return s;
+    instances[s] = EQ8Instance{}; instances[s].active = true; instances[s].init(static_cast<float>(sr)); return s;
 }
 EMSCRIPTEN_KEEPALIVE void eq8_destroy(int h) { if (h >= 0 && h < MAX_INSTANCES) instances[h].active = false; }
 
