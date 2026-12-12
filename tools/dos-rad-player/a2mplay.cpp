@@ -1,0 +1,220 @@
+// Adlib Tracker II (.a2m / .a2t) as an MS-DOS .EXE (link-flat --exe: the .COM layout past 64 KB): AdPlug's a2m-v2 player, which Dmitry Smagin adapted directly
+// from AT2's own FreePascal source, over the DOS glue shared with radplay (screen, INT 8, OPL ports, DBXR tail).
+// The tail after "DBXR" title\0 author\0 message\0 holds a little-endian uint32 tune length, then the tune.
+//
+// Needs a 386 with x87 (387 or 486DX): the player computes its timer rate and vibrato tables in floating point.
+// Song data (median ~70 KB, up to 2 MB) lives above the 64 KB segment, reached in unreal mode (DS/ES limit 4 GB),
+// so the player refuses to start under a V86 memory manager (EMM386). The heap lives in extended memory: the player
+// keeps every pattern AT2 can hold plus 255 FM-register macros (about 1.5 MB for a v9-14 song), far past 640 KB.
+#include <stdint.h>
+#include <stddef.h>
+#include "libc.h"
+
+static void dosPrint(const char *s);
+static void xmsRelease();
+
+extern "C" {
+void *memset(void *d, int c, size_t n) { uint8_t *p = (uint8_t *)d; while (n--) *p++ = (uint8_t)c; return d; }
+void *memcpy(void *d, const void *s, size_t n) {
+  uint8_t *p = (uint8_t *)d; const uint8_t *q = (const uint8_t *)s;
+  while (n--) *p++ = *q++;
+  return d;
+}
+void *memmove(void *d, const void *s, size_t n) {
+  uint8_t *p = (uint8_t *)d; const uint8_t *q = (const uint8_t *)s;
+  if (p < q) while (n--) *p++ = *q++;
+  else while (n--) p[n] = q[n];
+  return d;
+}
+int memcmp(const void *a, const void *b, size_t n) {
+  const uint8_t *p = (const uint8_t *)a, *q = (const uint8_t *)b;
+  for (; n; n--, p++, q++) if (*p != *q) return *p - *q;
+  return 0;
+}
+size_t strlen(const char *s) { size_t n = 0; while (s[n]) n++; return n; }
+int strncmp(const char *a, const char *b, size_t n) {
+  for (; n; n--, a++, b++) { if (*a != *b) return (uint8_t)*a - (uint8_t)*b; if (!*a) return 0; }
+  return 0;
+}
+char *strncpy(char *d, const char *s, size_t n) {
+  size_t i = 0;
+  for (; i < n && s[i]; i++) d[i] = s[i];
+  for (; i < n; i++) d[i] = 0;
+  return d;
+}
+
+// shortcut: bump heap with a size header; free only returns the most recent block. A song loads once per run;
+// upgrade to a free list if a driver ever allocates in its tick.
+static uint8_t *heapPtr, *heapEnd;
+// The vendored loader never checks an allocation: running out is fatal here, never a null pointer it writes through.
+void *malloc(size_t n) {
+  size_t need = ((n + 15) & ~(size_t)15) + 16;
+  if ((size_t)(heapEnd - heapPtr) < need) { dosPrint("Not enough memory for this song (needs extended memory).\r\n$"); abort(); }
+  uint8_t *b = heapPtr;
+  heapPtr += need;
+  *(size_t *)b = need;
+  return b + 16;
+}
+void free(void *p) {
+  if (!p) return;
+  uint8_t *b = (uint8_t *)p - 16;
+  if (b + *(size_t *)b == heapPtr) heapPtr = b;
+}
+void *calloc(size_t n, size_t m) { void *p = malloc(n * m); if (p) memset(p, 0, n * m); return p; }
+void *realloc(void *p, size_t n) {
+  if (!p) return malloc(n);
+  size_t old = *(size_t *)((uint8_t *)p - 16) - 16;
+  void *q = malloc(n);
+  if (q) memmove(q, p, old < n ? old : n);
+  return q;
+}
+int abs(int v) { return v < 0 ? -v : v; }
+double round(double v) { return v < 0 ? -(double)(int32_t)(-v + 0.5) : (double)(int32_t)(v + 0.5); }
+int snprintf(char *s, size_t n, const char *, ...) { if (n) *s = 0; return 0; }
+int printf(const char *, ...) { return 0; }
+void abort(void) { xmsRelease(); asm volatile("movw $0x4C01, %%ax; int $0x21" : : : "ax"); for (;;) {} }
+void __cxa_pure_virtual() { abort(); }
+}
+void *operator new(size_t n) { return calloc(1, n); }
+void *operator new[](size_t n) { return calloc(1, n); }
+void *operator new(size_t, void *p) { return p; }
+void operator delete(void *p) { free(p); }
+void operator delete[](void *p) { free(p); }
+void operator delete(void *p, size_t) { free(p); }
+void operator delete[](void *p, size_t) { free(p); }
+
+// The vendored player sources (copied next to this file by build.sh), one translation unit for link-flat.
+// The depackers are C: let their malloc results convert as in C, and keep unlzss's file statics apart from unlzh's.
+struct CVoidPtr { void *p; template <class T> operator T *() const { return (T *)p; } };
+#define malloc(n) (CVoidPtr{malloc(n)})
+#define calloc(n, m) (CVoidPtr{calloc(n, m)})
+#define EOF (-1)
+#include "unlzw.c"
+#include "unlzh.c"
+#define input_size lzss_input_size
+#define output_size lzss_output_size
+#define input_ptr lzss_input_ptr
+#define output_ptr lzss_output_ptr
+#define output_maxsize lzss_output_maxsize
+#include "unlzss.c"
+#undef input_size
+#undef output_size
+#undef input_ptr
+#undef output_ptr
+#undef output_maxsize
+#include "depack.c"
+#undef malloc
+#undef calloc
+#include "sixdepack.cpp"
+#include "a2m-v2.cpp"
+
+#include "dosglue.h"
+
+struct DosOpl : Copl {
+  void write(int reg, int val) { oplWrite(0, (uint16_t)((currChip ? 0x100 : 0) | (reg & 0xff)), (uint8_t)val); }
+  void init() {}
+};
+alignas(8) static uint8_t oplMem[sizeof(DosOpl)], playerMem[sizeof(Ca2mv2Player)];
+static Ca2mv2Player *player;
+static binistream tuneStream;
+static CFileProvider tuneProvider;
+
+// Same rule as verify/ref-a2m.cpp: PIT counts for the player's current refresh, capped at the PIT's 65536.
+static void setDivisor() {
+  uint32_t d = 1193182u / (uint32_t)player->getrefresh();
+  divisor = d > 65536 ? 65536 : d;
+}
+static void playerTick() { player->update(); setDivisor(); }
+
+static void dosPrint(const char *s) { asm volatile("int $0x21" : : "a"(0x0900), "d"((uint16_t)(uintptr_t)s) : "memory"); }
+
+alignas(8) static const uint64_t gdt[2] = {0, 0x008F92000000FFFFull}; // data: base 0, limit 4 GB, 16-bit
+// Initialised so it lands in .data below 64 KB: lgdt in inline asm takes a 16-bit address.
+static struct __attribute__((packed)) { uint16_t limit; uint32_t base; } gdtr = {sizeof(gdt) - 1, 0};
+
+// Unreal mode: load DS/ES/SS through a 4 GB descriptor, drop back to real mode; the cached limits stay
+// (SS too, so a heap address the compiler happens to reach through EBP still works).
+static bool enterUnreal(uint16_t cs) {
+  uint16_t msw;
+  asm volatile("smsw %0" : "=r"(msw));
+  if (msw & 1) return false;
+  gdtr.limit = sizeof(gdt) - 1;
+  gdtr.base = ((uint32_t)cs << 4) + (uint32_t)(uintptr_t)gdt;
+  asm volatile("cli; lgdtl %0; movl %%cr0, %%eax; orb $1, %%al; movl %%eax, %%cr0; jmp 1f; 1:"
+               "movw $8, %%bx; movw %%bx, %%ds; movw %%bx, %%es; movw %%bx, %%ss;"
+               "andb $0xFE, %%al; movl %%eax, %%cr0; jmp 2f; 2:"
+               "movw %%cx, %%ds; movw %%cx, %%es; movw %%cx, %%ss; sti"
+               : : "m"(gdtr), "c"(cs) : "eax", "ebx", "memory");
+  return true;
+}
+
+// ---- Extended memory for the heap ----
+// XMS (HIMEM.SYS): the largest free block, locked, so its linear address is fixed; A20 on through the driver.
+static uint32_t xmsEntry;
+static uint16_t xmsHandle;
+struct XmsRegs { uint16_t ax, bx, dx; };
+static XmsRegs xmsCall(uint16_t ax, uint16_t dx) {
+  uint16_t bx = 0;
+  asm volatile("lcallw *%3" : "+a"(ax), "+b"(bx), "+d"(dx) : "m"(xmsEntry) : "cx", "memory");
+  return {ax, bx, dx};
+}
+static void xmsRelease() {
+  if (!xmsHandle) return;
+  xmsCall(0x0D00, xmsHandle); xmsCall(0x0A00, xmsHandle); xmsCall(0x0600, 0);
+  xmsHandle = 0;
+}
+// Returns the linear address of the block and its size in KB, or 0.
+static uint32_t xmsAlloc(uint16_t &kb) {
+  uint16_t ax = 0x4300;
+  asm volatile("int $0x2f" : "+a"(ax));
+  if ((ax & 0xff) != 0x80) return 0;
+  uint16_t seg, off;
+  asm volatile("pushw %%es; int $0x2f; movw %%es, %0; popw %%es" : "=r"(seg), "=b"(off) : "a"(0x4310) : "memory");
+  xmsEntry = (uint32_t)seg << 16 | off;
+  kb = xmsCall(0x0800, 0).ax;
+  if (!kb) return 0;
+  XmsRegs r = xmsCall(0x0900, kb);
+  if (r.ax != 1) return 0;
+  xmsHandle = r.dx;
+  r = xmsCall(0x0C00, xmsHandle);
+  if (r.ax != 1 || xmsCall(0x0500, 0).ax != 1) { xmsCall(0x0A00, xmsHandle); xmsHandle = 0; return 0; }
+  return (uint32_t)r.dx << 16 | r.bx;
+}
+// No XMS driver: the BIOS count of KB above 1 MB, A20 on through port 92h.
+// shortcut: assumes nothing else (VDISK, a RAM disk) owns extended memory; upgrade to INT 15h E820 if one ever does.
+static uint32_t biosAlloc(uint16_t &kb) {
+  uint16_t ax = 0x8800;
+  asm volatile("clc; int $0x15; jnc 1f; xorw %%ax, %%ax; 1:" : "+a"(ax) : : "cc");
+  kb = ax;
+  if (!kb) return 0;
+  uint8_t v;
+  asm volatile("inb $0x92, %0" : "=a"(v));
+  asm volatile("outb %0, $0x92" : : "a"((uint8_t)((v | 2) & ~1)));
+  return 0x100000;
+}
+
+extern "C" void radMain() {
+  asm volatile("fninit");
+  uint16_t cs;
+  asm volatile("movw %%cs, %0" : "=r"(cs));
+  // The tail sits past 64 KB: unreal mode first.
+  if (!enterUnreal(cs)) { dosPrint("A2M player needs real mode: boot without EMM386.\r\n$"); return; }
+  const uint8_t *tune = readTail();
+  if (!tune) return;
+  tuneStream.data = tune + 4;
+  tuneStream.size = tune[0] | tune[1] << 8 | (uint32_t)tune[2] << 16 | (uint32_t)tune[3] << 24;
+  uint16_t kb = 0;
+  uint32_t lin = xmsAlloc(kb);
+  if (!lin) lin = biosAlloc(kb);
+  if (!lin) { dosPrint("A2M player needs extended memory (HIMEM.SYS, or RAM above 1 MB).\r\n$"); return; }
+  heapPtr = (uint8_t *)(uintptr_t)(lin - ((uint32_t)cs << 4));
+  heapEnd = heapPtr + (uint32_t)kb * 1024;
+
+  tuneProvider.file = &tuneStream;
+  player = new (playerMem) Ca2mv2Player(new (oplMem) DosOpl);
+  if (!player->load(std::string("tune.a2m"), tuneProvider)) { dosPrint("Cannot load this song.\r\n$"); xmsRelease(); return; }
+  setDivisor();
+  runUntilKey(true);
+  asm volatile("movw $0x0003, %%ax; int $0x10" : : : "ax");
+  xmsRelease();
+}

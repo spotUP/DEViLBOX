@@ -1,0 +1,11 @@
+// std::string as far as the AdPlug player interface needs it: a borrowed C string.
+#pragma once
+#include "libc.h"
+namespace std {
+class string {
+  const char *p;
+public:
+  string(const char *s = "") : p(s) {}
+  const char *c_str() const { return p; }
+};
+}

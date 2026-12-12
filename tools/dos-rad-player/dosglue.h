@@ -49,7 +49,7 @@ extern "C" int radTick() {
 }
 
 extern "C" {
-uint8_t isrStack[1024];
+uint8_t isrStack[1024]; // SP is 16-bit: isr8 loads it with a 16-bit address, which keeps it below 64 KB
 uint32_t oldIsr8;
 uint16_t savedSs;
 uint32_t savedEsp;
@@ -77,7 +77,8 @@ isr8:
   movw %ss, savedSs
   movl %esp, savedEsp
   movw %ax, %ss
-  movl $isrStack+1024, %esp
+  xorl %esp, %esp
+  movw $isrStack+1024, %sp
   calll radTick
   movw savedSs, %ss
   movl savedEsp, %esp

@@ -481,16 +481,17 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
       setMdRomBusy(false);
     }
   }, [metadata]);
-  // MS-DOS AdLib program (Reality's RADPlayer + the .rad tune).
-  const dosComAvailable = dosComExportAvailable(useFormatStore((s) => s.radFileData));
+  // MS-DOS AdLib program (Reality's RADPlayer + the .rad tune, or AdPlug's a2m-v2 + the Adlib Tracker II song).
+  const dosComAvailable = dosComExportAvailable(useFormatStore((s) => s.radFileData), useFormatStore((s) => s.adplugFileData));
+  const dosComExt = useFormatStore((s) => s.radFileData) ? '.com' : '.exe';
   const [dosComBusy, setDosComBusy] = useState(false);
   const handleExportDosCom = useCallback(async (downloadFn: (blob: Blob, filename: string) => void, onClose: () => void) => {
     setDosComBusy(true);
     try {
-      const com = await (await import('@lib/export/dos/dosRadExport')).exportDosCom({ title: metadata.name || 'song', author: metadata.author || '' });
+      const { data: com, ext } = await (await import('@lib/export/dos/dosRadExport')).exportDosCom({ title: metadata.name || 'song', author: metadata.author || '' });
       // DOS 8.3 name: the program must start from a plain DOS prompt.
       const base = (metadata.name || 'song').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'SONG';
-      downloadFn(new Blob([com as BlobPart], { type: 'application/octet-stream' }), `${base}.COM`);
+      downloadFn(new Blob([com as BlobPart], { type: 'application/octet-stream' }), `${base}.${ext}`);
       notify.success(`MS-DOS program exported (${com.byteLength} bytes).`);
       onClose();
     } catch (e) {
@@ -867,6 +868,7 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     mdRomBusy,
     handleExportDosCom,
     dosComAvailable,
+    dosComExt,
     dosComBusy,
     handleExportSmsRom,
     smsRomAvailable,

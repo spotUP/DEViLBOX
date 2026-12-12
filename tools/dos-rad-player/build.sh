@@ -18,3 +18,15 @@ nice -n 19 clang++ -target i386-unknown-none-elf -m16 -march=i386 -Os -std=c++11
   -fno-pic -fno-stack-protector -fno-asynchronous-unwind-tables -fno-threadsafe-statics -mno-sse -mno-mmx -mno-80387 \
   -Wno-literal-conversion -I"$out" -c "$here/radplay.cpp" -o "$out/radplay.o"
 node "$here/link-flat.mjs" "$out/radplay.o" "$root/public/dos/radplay.com"
+
+# A2M / A2T: the vendored a2m-v2 player and its depackers, beside the shim headers (player.h, debug.h, libc).
+# Floats stay on (x87); the frame pointer stays so EBP never addresses heap data through SS (64 KB limit).
+src=$root/wasm/chip-players/adplug-wasm/adplug-adplug-2.4/src
+for f in a2m-v2.cpp a2m-v2.h depack.c depack.h sixdepack.cpp sixdepack.h unlzh.c unlzh.h unlzss.c unlzss.h unlzw.c unlzw.h; do
+  cp "$src/$f" "$out/$f"
+done
+nice -n 19 clang++ -target i386-unknown-none-elf -m16 -march=i386 -Os -std=c++11 -ffreestanding -fno-exceptions -fno-rtti \
+  -fno-pic -fno-stack-protector -fno-asynchronous-unwind-tables -fno-threadsafe-statics -mno-sse -mno-mmx \
+  -fno-omit-frame-pointer -fdata-sections -w -nostdinc -isystem "$(clang -print-resource-dir)/include" -I"$here/shim" -I"$out" -I"$here" \
+  -c "$here/a2mplay.cpp" -o "$out/a2mplay.o"
+node "$here/link-flat.mjs" "$out/a2mplay.o" "$root/public/dos/a2mplay.exe" --exe

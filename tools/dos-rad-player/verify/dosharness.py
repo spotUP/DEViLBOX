@@ -1,17 +1,21 @@
-# Minimal DOS for radplay.com: runs the real program, drives INT 8 once per poll loop, logs AdLib port writes per tick.
+# Minimal DOS for the DOS AdLib players (.COM, or link-flat's .COM-layout .EXE): runs the real program, drives INT 8 once per poll loop, logs AdLib port writes per tick.
 import sys
 from unicorn import *
 from unicorn.x86_const import *
 com, ticks = sys.argv[1], int(sys.argv[2])
 SEG = 0x1000
 mu = Uc(UC_ARCH_X86, UC_MODE_16)
-mu.mem_map(0, 0x110000)
+mu.mem_map(0, 0x2000000)                            # 1 MB + 31 MB extended memory
 mu.mem_write(0xF0000, b'\xcf')                      # BIOS INT 8 stub: IRET
-mu.mem_write(SEG * 16, b'\xcd\x20')                  # PSP
-mu.mem_write(SEG * 16 + 0x100, open(com, 'rb').read())
+mu.mem_write(0xF0010, b'\xcd\xfe\xcb')              # XMS entry point: INT FEh (handled below), RETF
+XMS_KB, XMS_BASE = 0x7000, 0x110000                  # one 28 MB block past the HMA
+mu.mem_write(SEG * 16, b'\xcd\x20\x00\xa0')          # PSP: INT 20h, memory top A000h
+img = open(com, 'rb').read()
+if img[:2] == b'MZ': img = img[int.from_bytes(img[8:10], 'little') * 16:]  # same layout as a .COM at PSP:100h
+mu.mem_write(SEG * 16 + 0x100, img)
 for r in (UC_X86_REG_CS, UC_X86_REG_DS, UC_X86_REG_ES, UC_X86_REG_SS): mu.reg_write(r, SEG)
 mu.reg_write(UC_X86_REG_SP, 0xFFFE)
-st = {'vec': None, 'tick': 0, 'addr': {0x388: 0, 0x38A: 0}, 'polls': 0}
+st = {'vec': None, 'tick': 0, 'addr': {0x388: 0, 0x38A: 0}, 'polls': 0, 'pit': []}
 out = []
 def push16(v):
     sp = (mu.reg_read(UC_X86_REG_SP) - 2) & 0xFFFF
@@ -38,10 +42,23 @@ def intr(uc, no, _):
                 st['tick'] = ticks + 1
         elif ah == 0: uc.reg_write(UC_X86_REG_AX, 0x011B)
     elif no == 0x10: pass
+    elif no == 0x2F and ax == 0x4300: uc.reg_write(UC_X86_REG_AX, 0x4380)
+    elif no == 0x2F and ax == 0x4310: uc.reg_write(UC_X86_REG_ES, 0xF000); uc.reg_write(UC_X86_REG_BX, 0x10)
+    elif no == 0xFE:                                 # XMS: query, alloc, lock (DX:BX = linear), A20, unlock, free
+        if ah == 0x08: uc.reg_write(UC_X86_REG_AX, XMS_KB); uc.reg_write(UC_X86_REG_DX, XMS_KB)
+        elif ah == 0x09: uc.reg_write(UC_X86_REG_AX, 1); uc.reg_write(UC_X86_REG_DX, 1)
+        elif ah == 0x0C: uc.reg_write(UC_X86_REG_AX, 1); uc.reg_write(UC_X86_REG_DX, XMS_BASE >> 16); uc.reg_write(UC_X86_REG_BX, XMS_BASE & 0xFFFF)
+        elif ah in (0x05, 0x06, 0x0A, 0x0D): uc.reg_write(UC_X86_REG_AX, 1)
+        else: raise Exception('xms %02x' % ah)
     elif no == 0x20: uc.emu_stop()
     else: raise Exception('int %x' % no)
 def outp(uc, port, size, val, _):
-    if port in (0x388, 0x38A): st['addr'][port] = val
+    # PIT channel 0 reload (mode write on 43h, then low and high byte on 40h): logged as "tick pit <divisor>"
+    if port == 0x43: st['pit'] = []
+    elif port == 0x40:
+        st['pit'].append(val & 0xff)
+        if len(st['pit']) == 2: out.append('%d pit %d' % (st['tick'], (st['pit'][0] | st['pit'][1] << 8) or 65536))
+    elif port in (0x388, 0x38A): st['addr'][port] = val
     elif port in (0x389, 0x38B):
         b = port - 1
         out.append('%d %03x %02x' % (st['tick'], st['addr'][b] | (0x100 if b == 0x38A else 0), val))

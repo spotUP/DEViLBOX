@@ -514,7 +514,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       `}
                     >
                       <FileMusic size={24} className="mx-auto mb-2" />
-                      <div className="font-mono text-sm font-semibold break-words leading-tight">MS-DOS AdLib Program (.com)</div>
+                      <div className="font-mono text-sm font-semibold break-words leading-tight">MS-DOS AdLib Program ({ex.dosComExt})</div>
                     </button>
                   )}
                   {ex.validModes.has('pceRom') && (
@@ -1203,7 +1203,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                   : ex.exportMode === 'nesRom' ? '.nes'
                   : ex.exportMode === 'gbRom' ? '.gb'
                   : ex.exportMode === 'mdRom' ? '.bin'
-                  : ex.exportMode === 'dosCom' ? '.com'
+                  : ex.exportMode === 'dosCom' ? ex.dosComExt
                   : ex.exportMode === 'pceRom' ? '.pce'
                   : ex.exportMode === 'c64Prg' ? '.prg'
                   : ex.exportMode === 'smsRom' ? '.sms'
