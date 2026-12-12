@@ -63,6 +63,8 @@ export function viewLoopToSample(
 ): Partial<LoopFields> | null {
   const out: Partial<LoopFields> = {};
   if (change.loopEnabled !== undefined) out.loop = change.loopEnabled;
+  // An imported one-shot carries loopType 'off'; exporters and the chip-RAM patch read that as no loop.
+  if (change.loopEnabled && sample?.loopType === 'off') out.loopType = 'forward';
   if (change.loopType !== undefined) out.loopType = change.loopType;
   if (change.loopStart !== undefined || change.loopEnd !== undefined) {
     const total = sampleFrames(sample, bufferDuration, bufferRate);
@@ -71,6 +73,12 @@ export function viewLoopToSample(
       if (change.loopEnd !== undefined) out.loopEnd = Math.round(Math.max(0, Math.min(1, change.loopEnd)) * total);
       if (!sample?.sampleRate) out.sampleRate = bufferRate;
     }
+  }
+  // Switched on with no region written (no decoded length to place one): a MOD "no loop" region of
+  // 0..2 frames would loop as silence, so the loop becomes the whole sample (end <= start is "to the end").
+  if (change.loopEnabled && out.loopStart === undefined && out.loopEnd === undefined) {
+    const span = (sample?.loopEnd ?? 0) - (sample?.loopStart ?? 0);
+    if (span > 0 && span <= 2) { out.loopStart = 0; out.loopEnd = 0; }
   }
   return Object.keys(out).length ? out : null;
 }

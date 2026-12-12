@@ -39,6 +39,23 @@ describe('sample loop view', () => {
     expect(viewLoopToSample({ loopEnd: 1 }, noRate, 1, 44100)).toEqual({ loopEnd: 44100, sampleRate: 44100 });
   });
 
+  it('switching the loop on for an imported one-shot leaves no loopType off behind', () => {
+    const oneShot = { ...CHIP, loop: false, loopType: 'off' as const };
+    expect(viewLoopToSample({ loopEnabled: true }, oneShot, DURATION, 48000)).toEqual({ loop: true, loopType: 'forward' });
+    // A pingpong sample switched off and on keeps its type; switching off writes no type.
+    expect(viewLoopToSample({ loopEnabled: true }, { ...CHIP, loop: false, loopType: 'pingpong' }, DURATION, 48000)).toEqual({ loop: true });
+    expect(viewLoopToSample({ loopEnabled: false }, CHIP, DURATION, 48000)).toEqual({ loop: false });
+  });
+
+  it('a loop switched on before the sample is decoded does not loop a 2-frame region as silence', () => {
+    const modOneShot = { loop: false, loopStart: 0, loopEnd: 2, sampleRate: 8363 };
+    // No buffer: the editor's 25%..75% region can not convert to frames.
+    expect(viewLoopToSample({ loopEnabled: true, loopStart: 0.25, loopEnd: 0.75 }, modOneShot, 0, 0)).toEqual({ loop: true, loopStart: 0, loopEnd: 0 });
+    // A real stored region is kept, and a decoded buffer places the region.
+    expect(viewLoopToSample({ loopEnabled: true }, { ...modOneShot, loopStart: 2000, loopEnd: 4000 }, 0, 0)).toEqual({ loop: true });
+    expect(viewLoopToSample({ loopEnabled: true, loopStart: 0.25, loopEnd: 0.75 }, modOneShot, 1, 8363)).toEqual({ loop: true, loopStart: 2091, loopEnd: 6272 });
+  });
+
   it('loopEnd 0 (to the end) shows as the whole sample', () => {
     expect(sampleLoopToView({ ...CHIP, loopStart: 0, loopEnd: 0 }, DURATION, 48000).loopEnd).toBe(1);
   });

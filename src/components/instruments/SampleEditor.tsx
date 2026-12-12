@@ -1969,6 +1969,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
               // shortcut: 8-bit-only formats (MOD family) are taken as word-addressed loops; add a loop-alignment field to FormatConstraints when a format breaks that.
               doFitLoop={() => doFitLoop(!!songLimits && !songLimits.sampleBitDepth.includes(16))}
               doCrossfadeLoop={doCrossfadeLoop}
+              disabled={isLoading || !audioBuffer}
             />
 
             {/* ─── Granular controls ──────────────────────────────── */}

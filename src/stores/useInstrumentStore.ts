@@ -1110,6 +1110,14 @@ export const useInstrumentStore = create<InstrumentStore>()(
       // 3. Batch the Zustand store write for next animation frame
       const current = get().instruments.find((inst) => inst.id === id);
       if (!current) return;
+      // A sample edit (loop on, loop moved, data replaced) is no knob drag: the engine's Players and
+      // the song players only hear it through updateInstrument's sample-edit path. The instrument
+      // editor sends every edit here, so without this a loop set in the sample editor stayed silent.
+      if (updates.sample) {
+        batch.flush();
+        get().updateInstrument(id, updates);
+        return;
+      }
 
       // Shallow-merge nested objects (same logic as updateInstrument's set())
       const merged = { ...current } as Record<string, any>;

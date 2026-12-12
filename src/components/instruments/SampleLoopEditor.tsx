@@ -25,19 +25,21 @@ interface SampleLoopEditorProps {
   doSnapLoopToZero: () => void;
   doFitLoop: () => void;
   doCrossfadeLoop: (ms: number) => void;
+  /** The sample is not decoded yet: a loop region has no length to sit on. */
+  disabled?: boolean;
 }
 
 const LOOP_ACTION_CLASS = 'px-2 py-0.5 rounded text-[10px] font-mono text-accent-primary bg-accent-primary/10 border border-accent-primary/20 hover:bg-accent-primary/20 transition-colors';
 
 export const SampleLoopEditor: React.FC<SampleLoopEditorProps> = ({
-  loopEnabled, loopStart, loopEnd, loopType, updateParam, updateParams, doFindLoop, doSnapLoopToZero, doFitLoop, doCrossfadeLoop,
+  loopEnabled, loopStart, loopEnd, loopType, updateParam, updateParams, doFindLoop, doSnapLoopToZero, doFitLoop, doCrossfadeLoop, disabled,
 }) => {
   const [crossfadeMs, setCrossfadeMs] = useState(20);
   return (
   <div>
     <div className="flex items-center gap-3 mb-2 flex-wrap">
       <label className="flex items-center gap-2 cursor-pointer">
-        <Toggle label="Loop" value={loopEnabled} onChange={(v) => {
+        <Toggle label="Loop" value={loopEnabled} disabled={disabled} onChange={(v) => {
             const enabled = v;
             // When enabling the loop, if the loop region is still at the
             // defaults (0..1), set it to a visible region (25%..75%) so
