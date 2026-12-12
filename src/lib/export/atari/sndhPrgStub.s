@@ -1,0 +1,88 @@
+; DEViLBOX Atari ST SNDH runner: the front of a TOS .prg whose tail is an untouched SNDH file.
+; Calls the SNDH's own 68000 driver: init (+0, d0 = subtune), play (+8) at RATE Hz, exit (+4) on a key.
+; Play is driven from the system 200 Hz Timer C (chained, TOS keeps its clock): an accumulator adds RATE
+; each tick and plays on every 200 crossed, so 200/100/50/40/25 Hz are exact and other rates up to
+; 200 Hz have at most one Timer C tick (5 ms) of jitter. Timers A/B/D stay free for the driver's own
+; SID/digi effects, which is what the SNDH "TC" tag promises.
+; Position independent, no relocation. Assemble:
+;   vasmm68k_mot -m68000 -Fbin -o sndhPrgStub.bin sndhPrgStub.s
+; Bytes are copied into sndhPrg.ts (STUB). RATE is the word at offset 4, SUBTUNE at offset 6.
+
+        bra.w   main
+rate:   dc.w    50
+subtune: dc.w   1
+acc:    dc.w    0
+oldtc:  dc.l    0
+busy:   dc.b    0
+        even
+
+main:   pea     msg(pc)
+        move.w  #9,-(sp)        ; Cconws
+        trap    #1
+        addq.l  #6,sp
+        pea     install(pc)
+        move.w  #38,-(sp)       ; Supexec
+        trap    #14
+        addq.l  #6,sp
+        move.w  #7,-(sp)        ; Crawcin: wait for a key
+        trap    #1
+        addq.l  #2,sp
+        pea     remove(pc)
+        move.w  #38,-(sp)
+        trap    #14
+        addq.l  #6,sp
+        clr.w   -(sp)           ; Pterm0
+        trap    #1
+
+install:
+        movem.l d0-a6,-(sp)
+        moveq   #0,d0
+        move.w  subtune(pc),d0
+        bsr.w   sndh            ; SNDH init
+        movem.l (sp)+,d0-a6
+        move.w  sr,-(sp)
+        or.w    #$0700,sr
+        lea     oldtc(pc),a0
+        move.l  $114.w,(a0)
+        lea     tc(pc),a0
+        move.l  a0,$114.w
+        move.w  (sp)+,sr
+        rts
+
+remove: move.w  sr,-(sp)
+        or.w    #$0700,sr
+        move.l  oldtc(pc),$114.w
+        move.w  (sp)+,sr
+        movem.l d0-a6,-(sp)
+        bsr.w   sndh+4          ; SNDH exit
+        movem.l (sp)+,d0-a6
+        rts
+
+; Timer C: run the TOS handler first (it ends the interrupt), then play when due.
+tc:     pea     after(pc)
+        move.w  sr,-(sp)
+        move.l  oldtc(pc),-(sp)
+        rts
+after:  movem.l d0-a6,-(sp)
+        lea     acc(pc),a0
+        move.w  (a0),d0
+        add.w   rate(pc),d0
+        cmp.w   #200,d0
+        bcs.s   keep
+        sub.w   #200,d0
+        move.w  d0,(a0)
+        lea     busy(pc),a0
+        tas     (a0)
+        bne.s   out
+        move.w  #$2500,sr       ; let the driver's own MFP timers in while it plays
+        bsr.w   sndh+8          ; SNDH play
+        lea     busy(pc),a0
+        clr.b   (a0)
+        bra.s   out
+keep:   move.w  d0,(a0)
+out:    movem.l (sp)+,d0-a6
+        rte
+
+msg:    dc.b    27,"E","DEViLBOX SNDH player",13,10,"Press a key to stop.",13,10,0
+        even
+sndh:

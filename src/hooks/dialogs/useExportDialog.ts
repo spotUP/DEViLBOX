@@ -20,6 +20,7 @@ import { useGTUltraStore } from '@/stores/useGTUltraStore';
 import { nesRomExportAvailable, nesTempoWarning, type NesRegionChoice } from '@/lib/export/nes/nesExport';
 import { QUADTONE_PLATFORM } from '@lib/export/zx/zxQuadToneData';
 import { zxPt3TapAvailable } from '@lib/export/zx/zxPt3Export';
+import { atariStPrgAvailable } from '@lib/export/atari/sndhPrg';
 import { FURNACE_SNES_CHIP_ID } from '@/lib/export/tad/tadSongWriter';
 import { useState, useEffect, useCallback } from 'react';
 import { lowOctaveExportRefusal } from '@/lib/tracker/noteValue';
@@ -50,7 +51,7 @@ import { saveFurFileWasm, saveFurTextWasm, saveDmfFileWasm, loadFurFileWasm } fr
 
 // ── Types ───────────────────────────────────────────────────────────────────────
 
-export type ExportMode = 'song' | 'sfx' | 'instrument' | 'audio' | 'midi' | 'xm' | 'mod' | 'it' | 's3m' | 'chip' | 'nano' | 'native' | 'fur' | 'furText' | 'dmf' | 'furAy' | 'zxTap' | 'zxBeeperTap' | 'zxQuadToneTap' | 'vectrexCart' | 'nesRom' | 'gbRom' | 'mdRom' | 'dosCom' | 'msxRom' | 'smsRom' | 'ggRom' | 'pceRom' | 'c64Prg' | 'snesRom' | 'nsfe' | 'tad' | 'adf';
+export type ExportMode = 'song' | 'sfx' | 'instrument' | 'audio' | 'midi' | 'xm' | 'mod' | 'it' | 's3m' | 'chip' | 'nano' | 'native' | 'fur' | 'furText' | 'dmf' | 'furAy' | 'zxTap' | 'zxBeeperTap' | 'zxQuadToneTap' | 'vectrexCart' | 'nesRom' | 'gbRom' | 'mdRom' | 'dosCom' | 'msxRom' | 'smsRom' | 'ggRom' | 'pceRom' | 'c64Prg' | 'atariStPrg' | 'snesRom' | 'nsfe' | 'tad' | 'adf';
 export type DialogMode = 'export' | 'import';
 
 export type { ExportOptions };
@@ -106,6 +107,7 @@ export const FORMAT_EXTENSIONS: Record<ExportMode, string> = {
   smsRom: '.sms',
   pceRom: '.pce',
   c64Prg: '.prg',
+  atariStPrg: '.prg',
   ggRom: '.gg',
   snesRom: '.sfc',
   adf: '.adf',
@@ -586,6 +588,23 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
       setC64PrgBusy(false);
     }
   }, [metadata, c64PrgFromGt]);
+  // Atari ST program: the SNDH file's own 68000 driver (no edits: SNDH is a read-only scope).
+  const atariStPrgOk = atariStPrgAvailable(useFormatStore((s) => s.sndhFileData));
+  const [atariStPrgBusy, setAtariStPrgBusy] = useState(false);
+  const handleExportAtariStPrg = useCallback(async (downloadFn: (blob: Blob, filename: string) => void, onClose: () => void) => {
+    setAtariStPrgBusy(true);
+    try {
+      const { exportAtariStPrg } = await import('@lib/export/atari/sndhPrg');
+      const r = await exportAtariStPrg();
+      downloadFn(new Blob([r.prg as BlobPart], { type: 'application/octet-stream' }), `${metadata.name || 'song'}.prg`);
+      notify.success(`Atari ST program exported (subtune ${r.subtune}, ${r.info.rateHz} Hz, ${r.prg.byteLength} bytes).`);
+      onClose();
+    } catch (e) {
+      notify.error(e instanceof Error ? e.message : 'Atari ST export failed.');
+    } finally {
+      setAtariStPrgBusy(false);
+    }
+  }, [metadata]);
   const [snesRomBusy, setSnesRomBusy] = useState(false);
   const handleExportSnesRom = useCallback(async (downloadFn: (blob: Blob, filename: string) => void, onClose: () => void) => {
     setSnesRomBusy(true);
@@ -667,6 +686,7 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     furnaceModuleAvailable, furnaceAyAvailable,
     gbRom: gbRomAvailable, mdRom: mdRomAvailable, dosCom: dosComAvailable, msxRom: msxRomAvailable, pceRom: pceRomAvailable, c64Prg: c64PrgAvailable,
     smsRom: smsRomAvailable, nesRom: nesRomAvailable, quadTone: quadToneAvailable, tad: tadAvailable, zxPt3: zxPt3Available,
+    atariStPrg: atariStPrgOk,
   });
   // A song swap can invalidate the selected mode: fall back to the always-valid one.
   useEffect(() => {
@@ -916,6 +936,8 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     handleExportC64Prg,
     c64PrgAvailable,
     c64PrgBusy,
+    handleExportAtariStPrg,
+    atariStPrgBusy,
     handleExportNsfe,
     nesRomAvailable,
     nesRegion,

@@ -5,7 +5,7 @@ const none = { arcade: false, vectrex: false, zx128: false, zxbeeper: false };
 const base: ValidExportInput = {
   maxChannels: 4, instrumentCount: 1, synthTypes: ['Sampler'],
   nativeAvailable: false, adfAvailable: false, isFurnaceEditor: false, furnaceModuleAvailable: false,
-  furnaceAyAvailable: none, gbRom: false, mdRom: false, dosCom: false, msxRom: false, pceRom: false, c64Prg: false, smsRom: false,
+  furnaceAyAvailable: none, gbRom: false, mdRom: false, dosCom: false, msxRom: false, pceRom: false, c64Prg: false, atariStPrg: false, smsRom: false,
   nesRom: false, quadTone: false, tad: false, zxPt3: false,
 };
 const set = (o: Partial<ValidExportInput>) => [...validExportOptions({ ...base, ...o })].sort();
@@ -28,6 +28,8 @@ describe('validExportOptions', () => {
   it('SID: chip log + C64 prg, no module formats', () => {
     const s = set({ synthTypes: ['SidSynth'], c64Prg: true, maxChannels: 3 });
     expect(s).toContain('c64Prg'); expect(s).toContain('chip');
+    expect(s).not.toContain('atariStPrg');
+    expect(set({ atariStPrg: true })).toContain('atariStPrg');
     for (const m of ['mod', 'xm', 'it', 's3m', 'native', 'adf', 'fur']) expect(s).not.toContain(m);
   });
   it('pxtone: native only when router matches; no module formats', () => {

@@ -113,6 +113,8 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
           return await ex.handleExportPceRom((b, n) => saveAs(b, n), onClose);
         case 'c64Prg':
           return await ex.handleExportC64Prg((b, n) => saveAs(b, n), onClose);
+        case 'atariStPrg':
+          return await ex.handleExportAtariStPrg((b, n) => saveAs(b, n), onClose);
         case 'smsRom':
           return await ex.handleExportSmsRom(false, (b, n) => saveAs(b, n), onClose);
         case 'ggRom':
@@ -564,6 +566,21 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       <div className="font-mono text-sm font-semibold break-words leading-tight">Commodore 64 Program (.prg)</div>
                     </button>
                   )}
+                  {ex.validModes.has('atariStPrg') && (
+                    <button
+                      onClick={() => ex.setExportMode('atariStPrg')}
+                      className={`
+                        p-4 min-w-0 whitespace-normal rounded-lg border-2 transition-all text-center
+                        ${ex.exportMode === 'atariStPrg'
+                          ? 'bg-accent-primary text-text-inverse border-accent-primary glow-sm'
+                          : 'bg-dark-bgSecondary text-text-primary border-dark-border hover:border-dark-borderLight'
+                        }
+                      `}
+                    >
+                      <FileMusic size={24} className="mx-auto mb-2" />
+                      <div className="font-mono text-sm font-semibold break-words leading-tight">Atari ST Program (.prg)</div>
+                    </button>
+                  )}
                   {ex.validModes.has('smsRom') && (
                     <button
                       onClick={() => ex.setExportMode('smsRom')}
@@ -970,6 +987,17 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                 </div>
               )}
 
+              {ex.exportMode === 'atariStPrg' && (
+                <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
+                  <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">
+                    Atari ST program (.prg)
+                  </h3>
+                  <div className="space-y-3 text-sm font-mono text-text-secondary">
+                    <div>Wraps the original SNDH file, with its own 68000 driver, in a TOS program that plays the current subtune at the rate in its timer tag. SNDH songs are read-only here, so no edits are written. Run it on an Atari ST or in Hatari; press a key to stop.</div>
+                    {ex.atariStPrgBusy && <div className="text-xs font-mono text-accent-primary">Building the program.</div>}
+                  </div>
+                </div>
+              )}
               {ex.exportMode === 'zxTap' && (
                 <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
                   <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">
@@ -1226,6 +1254,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                   : ex.exportMode === 'msxRom' ? '.rom'
                   : ex.exportMode === 'pceRom' ? '.pce'
                   : ex.exportMode === 'c64Prg' ? '.prg'
+                  : ex.exportMode === 'atariStPrg' ? '.prg'
                   : ex.exportMode === 'smsRom' ? '.sms'
                   : ex.exportMode === 'ggRom' ? '.gg'
                   : ex.exportMode === 'nsfe' ? '.nsfe'
