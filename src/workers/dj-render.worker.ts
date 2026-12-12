@@ -34,6 +34,8 @@ import { renderWithConsole } from './dj-render/consoleRender';
 import { songdbCapSeconds } from './dj-render/songLength';
 import { renderWithRetro } from './dj-render/retroRender';
 import { renderWithAdPlug } from './dj-render/adlibRender';
+import { isAdPlugWasmFormat } from '@/lib/import/adplugFormats';
+import { detectFormatFromContent } from '@/lib/import/FormatRegistry';
 import { renderWithSynth } from './dj-render/synthRender';
 import { sidTraceStreamOfVoice } from '../engine/deepsid/sidTraceStream';
 
@@ -178,13 +180,6 @@ const AMIGA_EXTENSIONS = new Set([
 /** HivelyTracker formats — these have a dedicated WASM replayer, don't route to UADE */
 const HIVELY_EXTENSIONS = new Set(['ahx', 'hvl']);
 
-/** AdLib/OPL formats — AdPlug engine (covers ~30 sub-formats) */
-const ADLIB_EXTENSIONS = new Set([
-  'a2m', 'adl', 'amd', 'bam', 'cff', 'cmf', 'd00', 'dfm', 'dmo', 'dro', 
-  'dtm', 'hsc', 'hsp', 'ksm', 'laa', 'lds', 'mkj', 'rad', 'raw', 'rol', 
-  'sat', 'sci', 'sng',
-]);
-
 /** Console/Arcade music formats */
 const CONSOLE_EXTENSIONS = new Set([
   // Nintendo
@@ -298,10 +293,9 @@ function isHivelyFormat(filename: string): boolean {
   return HIVELY_EXTENSIONS.has(ext);
 }
 
-/** Check if a filename should use the AdPlug WASM renderer (AdLib/OPL) */
-function isAdLibFormat(filename: string): boolean {
-  const ext = filename.split('.').pop()?.toLowerCase() ?? '';
-  return ADLIB_EXTENSIONS.has(ext);
+/** Should the AdPlug WASM renderer (AdLib/OPL) play this file? Same rule as classifySong in lib/song/openSong. */
+function isAdLibFormat(filename: string, bytes: ArrayBuffer): boolean {
+  return isAdPlugWasmFormat(filename) && (detectFormatFromContent(filename, new Uint8Array(bytes))?.key ?? 'adplug') === 'adplug';
 }
 
 /** Check if a filename should use a console/arcade game music renderer */
@@ -1553,7 +1547,7 @@ self.onmessage = async (e: MessageEvent<WorkerMessage>) => {
           result = await renderWithSID(fileBuffer, filename, subsong, id, stems, maxSeconds, sid);
         } else if (isHivelyFormat(filename)) {
           result = await renderWithHively(fileBuffer, filename, subsong, id, stems);
-        } else if (isAdLibFormat(filename)) {
+        } else if (isAdLibFormat(filename, fileBuffer)) {
           result = await renderWithAdPlug(fileBuffer, filename, subsong, (p) => postProgress(id, p), maxSeconds, stems, companions);
         } else if (isConsoleFormat(filename)) {
           result = await renderWithConsole(fileBuffer, filename, subsong, (p) => postProgress(id, p), maxSeconds, stems);
