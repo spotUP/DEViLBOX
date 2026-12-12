@@ -56,6 +56,25 @@ export interface UADEModule {
 }
 
 /**
+ * UADE.js is built with -sENVIRONMENT=worker. Emscripten up to 4.x baked the
+ * environment flags in as constants (ENVIRONMENT_IS_NODE=false, ...); 7.x
+ * detects them at run time and, with ASSERTIONS=1, aborts when Node or a jsdom
+ * window is seen, and refuses any Node version. Pin the flags to the build's
+ * own values and drop the version checks so the worker build runs headless.
+ */
+export function patchUadeJsForNode(jsCode: string): string {
+  const out = jsCode
+    .replace(/var ENVIRONMENT_IS_WEB=[^;\n]*/, 'var ENVIRONMENT_IS_WEB=false')
+    .replace(/var ENVIRONMENT_IS_WORKER=[^;\n]*/, 'var ENVIRONMENT_IS_WORKER=true')
+    .replace(/var ENVIRONMENT_IS_NODE=[^;\n]*/, 'var ENVIRONMENT_IS_NODE=false')
+    .replace(/var ENVIRONMENT_IS_SHELL=[^;\n]*/, 'var ENVIRONMENT_IS_SHELL=false')
+    // Both minimum-Node checks, braced (4.x) or not (7.x); messages hold no quote of their own kind.
+    .replace(/if\(currentNodeVersion<[A-Z_0-9]+\)(\{throw new Error\(("[^"]*"|`[^`]*`)\)\}|throw new Error\(("[^"]*"|`[^`]*`)\);?)/g, '');
+  if (out.includes('currentNodeVersion<')) throw new Error('UADE.js: Node version check not patched');
+  return out;
+}
+
+/**
  * Load a FRESH UADE WASM module instance. Every call is independent — some
  * eagleplayers call unguarded exit(1) which corrupts Emscripten module state, so a
  * per-file instance guarantees clean IPC state.
@@ -72,13 +91,7 @@ export async function loadUADEModule(
 
   let jsCode = readFileSync(UADE_JS_PATH, 'utf8');
 
-  // Patch out both Node.js environment checks (exact strings — regex fails due to
-  // special chars inside the error message literals).
-  const NODE_CHECK1 = 'if(currentNodeVersion<TARGET_NOT_SUPPORTED){throw new Error("not compiled for this environment (did you build to HTML and try to run it not on the web, or set ENVIRONMENT to something - like node - and run it someplace else - like on the web?)")}';
-  // eslint-disable-next-line no-template-curly-in-string
-  const NODE_CHECK2 = 'if(currentNodeVersion<2147483647){throw new Error(`This emscripten-generated code requires node v${packedVersionToHumanReadable(2147483647)} (detected v${packedVersionToHumanReadable(currentNodeVersion)})`)}';
-  jsCode = jsCode.replace(NODE_CHECK1, '/* patched: allow node.js headless */');
-  jsCode = jsCode.replace(NODE_CHECK2, '/* patched: allow node.js headless */');
+  jsCode = patchUadeJsForNode(jsCode);
 
   // Intercept WebAssembly.instantiate to capture the memory export (heap views must
   // be re-derived from it because Emscripten may not wire HEAPF32 under this loader).

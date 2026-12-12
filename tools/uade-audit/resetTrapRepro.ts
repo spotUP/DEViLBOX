@@ -23,6 +23,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { runInThisContext } from 'node:vm';
+import { patchUadeJsForNode } from './uadeRenderCore';
 
 const [, , jsPath, wasmPath, songA, songB, chunksArg] = process.argv;
 const CHUNKS = Number(chunksArg ?? 12);
@@ -36,10 +37,7 @@ async function load(): Promise<any> {
   const wasmBuf = readFileSync(wasmPath);
   const wasmBinary = wasmBuf.buffer.slice(wasmBuf.byteOffset, wasmBuf.byteOffset + wasmBuf.byteLength);
   let jsCode = readFileSync(jsPath, 'utf8');
-  const NODE_CHECK1 = 'if(currentNodeVersion<TARGET_NOT_SUPPORTED){throw new Error("not compiled for this environment (did you build to HTML and try to run it not on the web, or set ENVIRONMENT to something - like node - and run it someplace else - like on the web?)")}';
-  // eslint-disable-next-line no-template-curly-in-string
-  const NODE_CHECK2 = 'if(currentNodeVersion<2147483647){throw new Error(`This emscripten-generated code requires node v${packedVersionToHumanReadable(2147483647)} (detected v${packedVersionToHumanReadable(currentNodeVersion)})`)}';
-  jsCode = jsCode.replace(NODE_CHECK1, '/* patched */').replace(NODE_CHECK2, '/* patched */');
+  jsCode = patchUadeJsForNode(jsCode);
   const origInstantiate = WebAssembly.instantiate;
   (WebAssembly as any).instantiate = async (source: any, imports: any) => {
     const result = await origInstantiate(source, imports);
