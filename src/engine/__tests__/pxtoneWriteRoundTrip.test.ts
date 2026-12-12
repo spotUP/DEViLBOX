@@ -9,6 +9,7 @@ import { loadWebBundle, type WebBundle } from '@/test/wasm/webBundle';
 
 const ROOT = process.cwd();
 const FIXTURE = join(ROOT, 'public/data/songs/piston-collage/obj1263-1.ptcop');
+const TUNE = join(ROOT, 'public/data/songs/piston-collage-protected/obj0983-1.pttune');
 
 interface PxModule {
   _malloc: (n: number) => number;
@@ -59,12 +60,30 @@ describe('pxtone write round trip', () => {
   it('reads events and writes with no edit', () => {
     load(src);
     expect(events().length).toBeGreaterThan(0);
-    const out = written();
-    // Not byte-identical by design: the fixture is PTCOLLAGE-060930A (old layout), write() emits the
-    // current v5 layout (071119A); only the container header and event encoding differ, the event list is equal.
-    expect(Buffer.from(out.slice(0, 10)).toString()).toBe('PTCOLLAGE-');
-    // the re-read of our own output must give the same event list
+    // An unchanged event list writes the source bytes: pxtnService::write only emits the current
+    // 071119 layout, and the fixture is PTCOLLAGE-060930A.
+    expect(Buffer.from(written()).equals(Buffer.from(src))).toBe(true);
+  });
+
+  it.each([FIXTURE, TUNE])('unedited %s exported through set_events is byte-identical', (file) => {
+    const raw = new Uint8Array(readFileSync(file));
+    load(raw);
+    const flat = new Int32Array(events().flat());
+    load(raw); // the exporter re-binds: init, then set_events with the song's (unchanged) list
+    const m = b.module as PxModule & { _pxtone_set_events: (p: number, n: number) => number };
+    const p = m._malloc(flat.byteLength);
+    new Int32Array(b.heap().buffer, p, flat.length).set(flat);
+    expect(m._pxtone_set_events(p, flat.length / 4)).toBe(flat.length / 4);
+    m._free(p);
+    expect(Buffer.from(written()).equals(Buffer.from(raw))).toBe(true);
+  });
+
+  it('an edited list is re-saved in the current layout with the same events', () => {
+    load(src);
+    expect(b.module._pxtone_add_event(1, 0, 6, 4242)).toBe(0);
     const before = events();
+    const out = written();
+    expect(Buffer.from(out.slice(0, 16)).toString()).toBe('PTCOLLAGE-071119');
     load(out);
     expect(events()).toEqual(before);
   });

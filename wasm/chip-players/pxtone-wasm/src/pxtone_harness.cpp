@@ -84,6 +84,17 @@ static bool g_playing = false;
 static bool g_is_tune = false;     /* source was .pttune (PTTUNE header) */
 static uint16_t g_exe_ver = 0;     /* source's exe version, written back verbatim */
 static PxToneMemFile g_outfile;    /* last pxtone_write result */
+static uint32_t g_file_size = 0;
+/* The event list as read from the file: while it is unchanged, pxtone_write returns the source bytes
+ * (pxtnService::write only emits the current 071119 layout, so older files would not round-trip). */
+#include <vector>
+static std::vector<int32_t> g_loaded_events;
+static void snapshot_events(std::vector<int32_t> &out) {
+    out.clear();
+    for (const EVERECORD *r = g_pxtn->evels->get_Records(); r; r = r->next) {
+        out.push_back(r->clock); out.push_back(r->unit_no); out.push_back(r->kind); out.push_back(r->value);
+    }
+}
 
 /* Temporary buffer for S16 -> F32 conversion */
 #define CONV_BUF_FRAMES 512
@@ -150,6 +161,7 @@ EXPORT int pxtone_init(const uint8_t *data, uint32_t size) {
     g_file_data = (uint8_t *)malloc(size);
     if (!g_file_data) return -1;
     memcpy(g_file_data, data, size);
+    g_file_size = size;
 
     g_is_tune = size >= 18 && memcmp(data, "PTTUNE", 6) == 0;
     g_exe_ver = size >= 18 ? (uint16_t)(data[16] | (data[17] << 8)) : 0; /* _VERSIONSIZE = 16 */
@@ -199,6 +211,8 @@ EXPORT int pxtone_init(const uint8_t *data, uint32_t size) {
         g_pxtn = nullptr;
         return -7;
     }
+
+    snapshot_events(g_loaded_events);
 
     /* Enable per-unit muting and reset all gains */
     g_pxtn->moo_set_mute_by_unit(true);
@@ -318,6 +332,17 @@ EXPORT int pxtone_write(void) {
     g_outfile.cap = 1 << 16; g_outfile.pos = 0; g_outfile.size = 0;
     g_outfile.data = (uint8_t *)malloc((size_t)g_outfile.cap);
     if (!g_outfile.data) return -2;
+    std::vector<int32_t> now;
+    snapshot_events(now);
+    if (g_file_data && now == g_loaded_events) {
+        uint8_t *buf = (uint8_t *)realloc((void *)g_outfile.data, g_file_size);
+        if (!buf) return -2;
+        memcpy(buf, g_file_data, g_file_size);
+        g_outfile.data = buf;
+        g_outfile.cap = (int32_t)g_file_size;
+        g_outfile.size = (int32_t)g_file_size;
+        return g_outfile.size;
+    }
     /* rough 1: a .pttune source is already at tune resolution (pxtnService::write would divide by 10 again) */
     pxtnERR err = g_pxtn->write(&g_outfile, g_is_tune, g_exe_ver, 1);
     return err == pxtnOK ? g_outfile.size : -3 - (int)err;

@@ -125,7 +125,7 @@ export function bindPxtoneSong(m: PxtoneWasmModule, file: ArrayBuffer, events: I
   boundEvents = events;
 }
 
-/** The song as .ptcop/.pttune bytes (pxtnService::write: current layout, semantic not byte-verbatim). */
+/** The song as .ptcop/.pttune bytes (source bytes while the event list is unchanged, else pxtnService::write in the current layout). */
 export function writePxtone(m: PxtoneWasmModule, file: ArrayBuffer, events: Int32Array, heap: () => Uint8Array = () => m.HEAPU8): Uint8Array {
   bindPxtoneSong(m, file, events, heap);
   const n = m._pxtone_write();

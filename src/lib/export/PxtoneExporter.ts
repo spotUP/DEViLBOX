@@ -2,8 +2,9 @@
  * PxtoneExporter.ts - write a PxTone song back to .ptcop/.pttune.
  *
  * The event list (song.pxtoneEvents, carrying the grid's edits) goes into the wasm next to the file's
- * woices/units and pxtnService::write serialises it. The output uses the current file layout, so it is
- * semantically equal to the source, not byte-identical (pxtoneWriteRoundTrip.test.ts).
+ * woices/units and pxtnService::write serialises it. An unchanged event list returns the source bytes (the
+ * harness keeps them); an edited one uses the current 071119 file layout, semantically equal to the source.
+ * (pxtoneWriteRoundTrip.test.ts)
  */
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { getPxtoneWasm, writePxtone } from '@lib/import/formats/PxtoneWasmGrid';
