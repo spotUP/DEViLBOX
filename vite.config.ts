@@ -174,7 +174,7 @@ export default defineConfig({
     },
     server: {
       deps: {
-        inline: ['tone'], // Tone.js uses extensionless ESM imports that Node can't resolve without bundling
+        inline: ['tone', '@tonejs/midi'], // Tone.js: extensionless ESM imports; @tonejs/midi: its CJS main has no named 'Midi' export Node can see
       },
     },
   },

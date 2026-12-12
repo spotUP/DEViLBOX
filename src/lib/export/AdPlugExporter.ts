@@ -203,6 +203,15 @@ export function exportToRAD(song: TrackerSong): ArrayBuffer {
     const orig = parseAdPlugFile(src.buffer.slice(src.byteOffset, src.byteOffset + src.byteLength) as ArrayBuffer, 'x.rad');
     if (radContent(orig) === radContent(song)) return src.slice().buffer as ArrayBuffer;
   }
+  // RAD v1 holds 32 patterns of 64 rows, 128 orders, 9 channels and 31 instruments: refuse rather than drop what does not fit.
+  const tooBig = [
+    song.songPositions.some((p) => p > 31) && 'more than 32 patterns',
+    song.songPositions.length > 128 && 'more than 128 orders',
+    song.patterns.some((p) => p.length > 64) && 'patterns longer than 64 rows',
+    song.patterns.some((p) => p.channels.length > OPL2_CHANNELS) && `more than ${OPL2_CHANNELS} channels`,
+    song.instruments.filter(isOPLInstrument).length > 31 && 'more than 31 instruments',
+  ].filter(Boolean);
+  if (tooBig.length) throw new Error(`RAD v1 cannot hold this song (${tooBig.join(', ')}); not exported, so nothing is dropped`);
   const encoder = new TextEncoder();
 
   // ── Identify OPL instruments and build mapping ────────────────────────

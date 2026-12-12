@@ -526,7 +526,11 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
   { id: 'a2m', matches: (s) => songIds(s).format === 'AdPlug' && writableA2mVersion(s.adplugFileData) > 0,
     run: async (s) => { const { exportA2m } = await import('./A2mExporter'); return exportA2m(s); } },
   { id: 'adPlug', matches: (s) => songIds(s).format === 'AdPlug',
-    run: async (s) => { const { exportAdPlug } = await import('./AdPlugExporter'); return exportAdPlug(s, 'rad'); } },
+    run: async (s) => {
+      // Unedited, the loaded file is the song: .adl/.cff/... have no writer of their own, and their captured grids rarely fit RAD v1.
+      if (s.adplugFileData && !gridIsEdited(s.patterns)) return { data: new Uint8Array(s.adplugFileData.slice(0)), filename: s.adplugFileName ?? 'song.bin', warnings: [] };
+      const { exportAdPlug } = await import('./AdPlugExporter'); return exportAdPlug(s, 'rad');
+    } },
   // The module as loaded with the grid's edits patched in - the same bytes the TFMX decoder plays. Byte-exact where nothing was
   // edited, and it keeps the samples the from-scratch CoSo serializer cannot rebuild. CoSo goes through hippelCoSoModule, which
   // lays the module out again from the grid when an edit has no room in place (a block shared by several steps or voices).
