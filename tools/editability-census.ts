@@ -2,7 +2,7 @@
 // DOM-bound rows (it/s3m/xm/psm, soundMon/hippelCoSo via Tone): `CENSUS_ONLY=it,s3m nice -n 19 npx vitest run src/lib/export/__tests__/editabilityCensusRows.test.ts --maxWorkers=2` (same env as the exporter tests).
 // Usage: nice -n 19 npx tsx --tsconfig tsconfig.app.json tools/editability-census.ts [--only <substr>] [--all] [--failed]
 // Default = first indexed song per format directory (--all = every indexed song; companions never). Results: test-data/editability-census.json (resumable; recorded rows skipped).
-// Row: formatId (songFormatId) | registered (EditableFormatRegistry) | exporter route | nonEmpty cells | roundtrip (byte-exact / differs / no-exporter / export-error / parse-error).
+// Row: formatId (songFormatId) | registered (EditableFormatRegistry) | exporter route | nonEmpty cells | roundtrip (byte-exact / differs / fur-roundtrip / fur-differs / no-exporter / export-error / parse-error).
 // Reuses parseAs + exporters from the exporter round-trip harness. LIMIT: roundtrip is the unedited export; an edit-reaches-export check stays in the per-format *Editable tests.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -22,6 +22,11 @@ interface Row { file: string; formatId: string; registered: boolean; route: stri
 const songFiles = (): string[] => (JSON.parse(readFileSync(path.join(ROOT, DIR, 'files.json'), 'utf8')) as { files: [string, string | null][] })
   .files.map(([p]) => `public${p}`);
 const keyOf = (rel: string): string => rel.split('/')[3];
+
+/** Notes of every channel per order position: the grid a reload must give back (padding rows and empty channels ignored).
+ *  shortcut: notes only; instrument ids and effects are renumbered/translated by the .fur writer, compare them when it keeps them 1:1. */
+const gridKey = (s: { patterns: { channels: { rows: { note: number }[] }[] }[]; songPositions: number[] }): string =>
+  s.songPositions.map((p) => (s.patterns[p]?.channels ?? []).map((c, i) => { const n = c.rows.filter((r) => r.note).map((r) => r.note).join(','); return n && `${i}:${n}`; }).filter(Boolean).join('|')).join('/');
 
 const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
 
@@ -55,6 +60,14 @@ export async function measure(rel: string): Promise<Row> {
       const { exportNativeSong } = await import('../src/lib/export/nativeExportRouter'); // the app's own dispatch (Hively, FC, MED ...)
       const r = await exportNativeSong(song);
       if (r) { row.route = 'native'; out = await normalizeExport(r); }
+      // Chip dumps export their edits as a .fur for the same chip (owner 2026-12-12): exportable = the .fur reloads to the same grid.
+      if (out && r?.filename.endsWith('.fur') && !rel.endsWith('.fur')) {
+        const { parseModuleToSong } = await import('../src/lib/import/parseModuleToSong');
+        const back = await parseModuleToSong(new File([out.slice()], r.filename));
+        row.route = 'fur';
+        row.roundtrip = gridKey(back) === gridKey(song) ? 'fur-roundtrip' : 'fur-differs';
+        return row;
+      }
     }
     if (out) {
       if (process.env.CENSUS_DUMP) writeFileSync(path.join(process.env.CENSUS_DUMP, `${path.basename(rel)}.export`), out);
@@ -81,7 +94,7 @@ export async function main() {
   }
   const v = Object.values(rows);
   const c = (k: string) => v.filter((r) => r.roundtrip === k).length;
-  console.log(`rows ${v.length}: byte-exact ${c('byte-exact')}, differs ${c('differs')}, no-exporter ${c('no-exporter')}, export-error ${c('export-error')}, parse-error ${c('parse-error')}`);
+  console.log(`rows ${v.length}: byte-exact ${c('byte-exact')}, fur-roundtrip ${c('fur-roundtrip')}, fur-differs ${c('fur-differs')}, differs ${c('differs')}, no-exporter ${c('no-exporter')}, export-error ${c('export-error')}, parse-error ${c('parse-error')}`);
 }
 // Under vitest (CENSUS_VITEST=1) the importing test runs main() inside the app's happy-dom env; DOM/Tone exporters need it.
 if (!process.env.VITEST) main().then(() => process.exit(0));
