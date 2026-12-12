@@ -80,7 +80,8 @@ export async function exportSongToMOD(
   options?: ModExportOptions,
 ): Promise<ModExportResult> {
   const warnings: string[] = [];
-  const NUM_CHANNELS = options?.channelCount ?? 4;
+  // The song's own width (CD81, FA08, 8CHN ... import as 8 channels); 4 dropped channels 5-8 from every 6/8-channel module.
+  const NUM_CHANNELS = options?.channelCount ?? ([6, 8].includes(song.numChannels) ? song.numChannels : 4);
   if (![4, 6, 8].includes(NUM_CHANNELS)) throw new Error(`MOD supports 4, 6 or 8 channels (got ${NUM_CHANNELS})`);
   const title = options?.moduleName ?? song.name ?? 'untitled';
   const importMetadata = song.patterns[0]?.importMetadata;
