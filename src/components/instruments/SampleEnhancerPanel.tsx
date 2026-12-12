@@ -65,11 +65,16 @@ export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
   // Knob preview: the stage whose knob moved last, re-estimated in JS once per frame and drawn on the editor's waveform.
   const [previewKind, setPreviewKind] = useState<EnhancePreviewStage['kind'] | null>(null);
   const [previewBuffer, setPreviewBuffer] = useState<AudioBuffer | null>(null);
-  const onDrive = useCallback((v: number) => { setDrive(v); setPreviewKind('exciter'); }, []);
-  const onFreq = useCallback((v: number) => { setFreq(v); setPreviewKind('exciter'); }, []);
-  const onMix = useCallback((v: number) => { setMix(v); setPreviewKind('exciter'); }, []);
-  const onThresh = useCallback((v: number) => { setDenoiseThresh(v); setPreviewKind('denoise'); }, []);
-  const onPunch = useCallback((v: number) => { setPunchAmount(v); setPreviewKind('punch'); }, []);
+  // A knob move makes an unapplied result stale (rendered with the old settings) and it would hide the estimate: drop it.
+  const previewStage = useCallback((kind: EnhancePreviewStage['kind']) => {
+    previewPlayerRef.current?.stop();
+    setPreviewKind(kind); setPendingResult(null); setAfterBuffer(null); setBeforeBuffer(null);
+  }, []);
+  const onDrive = useCallback((v: number) => { setDrive(v); previewStage('exciter'); }, [previewStage]);
+  const onFreq = useCallback((v: number) => { setFreq(v); previewStage('exciter'); }, [previewStage]);
+  const onMix = useCallback((v: number) => { setMix(v); previewStage('exciter'); }, [previewStage]);
+  const onThresh = useCallback((v: number) => { setDenoiseThresh(v); previewStage('denoise'); }, [previewStage]);
+  const onPunch = useCallback((v: number) => { setPunchAmount(v); previewStage('punch'); }, [previewStage]);
   useEffect(() => {
     if (!previewKind || !audioBuffer) { setPreviewBuffer(null); return; }
     const stage: EnhancePreviewStage = previewKind === 'exciter' ? { kind: 'exciter', drive, mix, frequency: freq }
