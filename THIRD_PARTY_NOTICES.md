@@ -218,6 +218,7 @@ All third-party components are compatible with GPL-3.0-or-later.
   - EMS (Editeur Musical Sequentiel)
   - Face The Music
   - Fashion Tracker
+  - Forgotten Worlds
   - Howie Davies
   - InStereo! 1.0
   - Janko Mrsic-Flogel
