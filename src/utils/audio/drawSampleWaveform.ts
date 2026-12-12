@@ -50,6 +50,11 @@ export interface WaveformDrawOptions {
   // Display mode
   showSpectrum?: boolean;
   
+  // Work in progress (0-1 of the whole sample): left of it in the accent colour, the rest muted.
+  progress?: number;
+  // The sample before an edit (e.g. the enhancer's input): drawn above the current one, playhead across both.
+  compareBuffer?: AudioBuffer | null;
+
   // Simplified mode (for minimap)
   simplified?: boolean;
   viewportRect?: { start: number; end: number }; // viewport indicator for minimap
@@ -168,7 +173,23 @@ export function drawSampleWaveform(
     return;
   }
 
-  drawWaveformData(ctx, width, height, midY, opts);
+  const live = opts.progress === undefined ? opts : { ...opts, colors: { ...opts.colors, waveform: accentColor } };
+  if (opts.compareBuffer) {
+    const half = height / 2;
+    drawWaveformData(ctx, width, half, half / 2, { ...opts, audioBuffer: opts.compareBuffer, colors: { waveform: textMuted } });
+    ctx.save();
+    ctx.translate(0, half);
+    drawWaveformData(ctx, width, half, half / 2, live, textSubtle);
+    ctx.restore();
+    ctx.font = '10px "JetBrains Mono", "Consolas", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = textMuted;
+    ctx.fillText('Original', 6, 12);
+    ctx.fillStyle = accentColor;
+    ctx.fillText('Enhanced', 6, half + 12);
+  } else {
+    drawWaveformData(ctx, width, height, midY, live, textSubtle);
+  }
   drawOverlays(ctx, width, height, opts);
 }
 
@@ -177,9 +198,10 @@ export function drawSampleWaveform(
 function drawWaveformData(
   ctx: CanvasRenderingContext2D,
   width: number,
-  _height: number,
+  height: number,
   midY: number,
   opts: WaveformDrawOptions,
+  restColor?: string,
 ): void {
   const buffer = opts.audioBuffer!;
   const channelData = buffer.getChannelData(0);
@@ -195,37 +217,54 @@ function drawWaveformData(
   ctx.shadowBlur = 6;
   ctx.strokeStyle = waveColor;
   ctx.lineWidth = 1;
-  ctx.beginPath();
-
-  if (samplesPerPixel <= 1) {
-    // Draw individual samples as lines to center
-    for (let x = 0; x < width; x++) {
-      const si = viewStartSample + Math.floor(x * samplesPerPixel);
-      if (si >= totalSamples) break;
-      const val = channelData[si];
-      const y = midY - val * midY * 0.85;
-      if (x === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-  } else {
-    // Min/max peak pairs per pixel
-    for (let x = 0; x < width; x++) {
-      const sampleStart = viewStartSample + Math.floor(x * samplesPerPixel);
-      const sampleEnd = viewStartSample + Math.floor((x + 1) * samplesPerPixel);
-      let min = 1, max = -1;
-      for (let i = sampleStart; i < sampleEnd && i < totalSamples; i++) {
-        const val = channelData[i];
-        if (val < min) min = val;
-        if (val > max) max = val;
+  const trace = () => {
+    ctx.beginPath();
+    if (samplesPerPixel <= 1) {
+      // Draw individual samples as lines to center
+      for (let x = 0; x < width; x++) {
+        const si = viewStartSample + Math.floor(x * samplesPerPixel);
+        if (si >= totalSamples) break;
+        const val = channelData[si];
+        const y = midY - val * midY * 0.85;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
       }
-      const minY = midY - min * midY * 0.85;
-      const maxY = midY - max * midY * 0.85;
-      if (x === 0) ctx.moveTo(x, minY);
-      ctx.lineTo(x, minY);
-      ctx.lineTo(x, maxY);
+    } else {
+      // Min/max peak pairs per pixel
+      for (let x = 0; x < width; x++) {
+        const sampleStart = viewStartSample + Math.floor(x * samplesPerPixel);
+        const sampleEnd = viewStartSample + Math.floor((x + 1) * samplesPerPixel);
+        let min = 1, max = -1;
+        for (let i = sampleStart; i < sampleEnd && i < totalSamples; i++) {
+          const val = channelData[i];
+          if (val < min) min = val;
+          if (val > max) max = val;
+        }
+        const minY = midY - min * midY * 0.85;
+        const maxY = midY - max * midY * 0.85;
+        if (x === 0) ctx.moveTo(x, minY);
+        ctx.lineTo(x, minY);
+        ctx.lineTo(x, maxY);
+      }
+    }
+  };
+  if (opts.progress === undefined || !restColor) {
+    trace();
+    ctx.stroke();
+  } else {
+    // Progress: two clipped passes over the same trace, done part in waveColor, the rest in restColor.
+    const px = Math.max(0, Math.min(width, ((opts.progress - opts.viewStart) / (opts.viewEnd - opts.viewStart)) * width));
+    for (const [x0, x1, color] of [[0, px, waveColor], [px, width, restColor]] as const) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x0, 0, x1 - x0, height);
+      ctx.clip();
+      ctx.strokeStyle = ctx.shadowColor = color;
+      trace();
+      ctx.stroke();
+      ctx.restore();
     }
   }
-  ctx.stroke();
   ctx.shadowBlur = 0;
 
   // Secondary channel (if stereo) — drawn dimmer underneath

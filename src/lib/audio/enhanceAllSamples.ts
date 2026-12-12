@@ -32,7 +32,7 @@ const originals = new Map<number, Original>();
 /** Bumped by a song load: a run still in flight then stops before it writes into the new song. */
 let generation = 0;
 /** Session cache of neural output per instrument, valid while the original url is unchanged (survives Off). */
-const enhancedCache = new Map<number, { originalUrl: string; buffer: AudioBuffer }>();
+const enhancedCache = new Map<number, { originalUrl: string; buffer: AudioBuffer; original: AudioBuffer }>();
 
 function sampleUrlOf(inst: InstrumentConfig): string | null {
   return inst.sample?.url || (inst.parameters?.sampleUrl as string | undefined) || null;
@@ -57,8 +57,10 @@ export interface EnhanceAllResult { done: number; skipped: number; failed: numbe
 
 async function enhanceOne(inst: InstrumentConfig, chip: Original['chip'], gen: number): Promise<void> {
   const url = sampleUrlOf(inst)!;
-  let buffer = enhancedCache.get(inst.id)?.originalUrl === url ? enhancedCache.get(inst.id)!.buffer : null;
-  if (!buffer) {
+  const cached = enhancedCache.get(inst.id)?.originalUrl === url ? enhancedCache.get(inst.id)! : null;
+  let buffer = cached?.buffer ?? null;
+  let original = cached?.original ?? null;
+  if (!buffer || !original) {
     const response = await fetch(url);
     // Dequantize, then keep the native rate: the model regrows the band above the native Nyquist, which an
     // AudioContext decode (resampled to the context rate) would hide from it.
@@ -71,12 +73,28 @@ async function enhanceOne(inst: InstrumentConfig, chip: Original['chip'], gen: n
     const loop = s?.loop && s.loopType !== 'pingpong' && s.loopEnd > s.loopStart
       ? { start: Math.round(s.loopStart * toFrames), end: Math.round(s.loopEnd * toFrames) }
       : undefined;
-    buffer = (await runNeuralEnhancement(decoded, { modelType: 'resurrect', strength: 1.0, loop })).buffer;
-    enhancedCache.set(inst.id, { originalUrl: url, buffer });
+    original = decoded;
+    useEnhanceAllSamplesStore.setState((st) => ({ progress: st.progress && { ...st.progress, buffer: decoded, fraction: 0 } }));
+    const onProgress = (done: number, total: number) =>
+      useEnhanceAllSamplesStore.setState((st) => ({ progress: st.progress && { ...st.progress, fraction: done / total } }));
+    buffer = (await runNeuralEnhancement(decoded, { modelType: 'resurrect', strength: 1.0, loop, onProgress })).buffer;
+    enhancedCache.set(inst.id, { originalUrl: url, buffer, original });
   }
   if (gen !== generation) return; // a new song loaded while the model ran: inst.id now names its instrument
   const enhancedUrl = await persistSampleBuffer(inst, buffer, LABEL);
   originals.set(inst.id, { sample: inst.sample, parameters: inst.parameters, enhancedUrl, chip });
+  rememberEnhanceOriginal(inst.id, enhancedUrl, original);
+}
+
+/** Keep `original` for the sample editor's old/new view of instrument `id` while it plays `enhancedUrl`. */
+export function rememberEnhanceOriginal(id: number, enhancedUrl: string, original: AudioBuffer): void {
+  useEnhanceAllSamplesStore.setState((st) => ({ compare: new Map(st.compare).set(id, { enhancedUrl, original }) }));
+}
+
+/** The original of instrument `id`, or null once its sample is no longer the enhanced one (restored, edited, new song). */
+export function enhanceOriginalFor(compare: CompareMap, id: number, currentUrl: string | null): AudioBuffer | null {
+  const pair = compare.get(id);
+  return pair && pair.enhancedUrl === currentUrl ? pair.original : null;
 }
 
 export async function enhanceAllSamples(): Promise<EnhanceAllResult> {
@@ -93,7 +111,7 @@ export async function enhanceAllSamples(): Promise<EnhanceAllResult> {
   }
   for (const [n, inst] of targets.entries()) {
     if (gen !== generation) break;
-    useEnhanceAllSamplesStore.setState({ progress: { n: n + 1, total: targets.length } });
+    useEnhanceAllSamplesStore.setState({ progress: { n: n + 1, total: targets.length, buffer: null, fraction: 0 } });
     try {
       await enhanceOne(inst, chips.get(inst.id), gen);
       result.done++;
@@ -126,10 +144,15 @@ export function restoreAllSamples(): number {
   return restored;
 }
 
+type CompareMap = ReadonlyMap<number, { enhancedUrl: string; original: AudioBuffer }>;
+
 interface EnhanceAllSamplesState {
   enabled: boolean;
   busy: boolean;
-  progress: { n: number; total: number } | null;
+  /** Sample n of total; buffer is its original while the model runs, fraction the model chunks done. */
+  progress: { n: number; total: number; buffer: AudioBuffer | null; fraction: number } | null;
+  /** Original audio per enhanced instrument id, for the old/new waveform view. */
+  compare: CompareMap;
   setEnabled: (on: boolean) => Promise<void>;
   /** A new song loaded: the switch reads Off; the outgoing song's originals are dropped, not restored. */
   resetForNewSong: () => void;
@@ -139,6 +162,7 @@ export const useEnhanceAllSamplesStore = create<EnhanceAllSamplesState>((set, ge
   enabled: false,
   busy: false,
   progress: null,
+  compare: new Map(),
   setEnabled: async (on) => {
     if (get().busy || on === get().enabled) return;
     set({ busy: true, enabled: on });
@@ -158,6 +182,6 @@ export const useEnhanceAllSamplesStore = create<EnhanceAllSamplesState>((set, ge
   resetForNewSong: () => {
     generation++;
     originals.clear();
-    set({ enabled: false, busy: false, progress: null });
+    set({ enabled: false, busy: false, progress: null, compare: new Map() });
   },
 }));

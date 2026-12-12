@@ -121,9 +121,13 @@ const upsample = (x: Float32Array, rate: number, outLength: number) =>
   rate >= BWE_RATE ? linearResample(x, outLength) : sincResample(x, outLength, rate / BWE_RATE);
 
 /** Run the model over a 48 kHz signal in chunks, each with BWE_CONTEXT of real context per side. */
-export async function runBwe(ort: Ort, session: OrtSession, x48: Float32Array): Promise<Float32Array<ArrayBuffer>> {
+export async function runBwe(
+  ort: Ort, session: OrtSession, x48: Float32Array, onProgress?: (done: number, total: number) => void,
+): Promise<Float32Array<ArrayBuffer>> {
   const n = x48.length;
   const out = new Float32Array(n);
+  const chunks = Math.ceil(n / CHUNK);
+  onProgress?.(0, chunks);
   for (let s = 0; s < n; s += CHUNK) {
     const e = Math.min(n, s + CHUNK);
     const a = Math.max(0, s - BWE_CONTEXT);
@@ -132,6 +136,7 @@ export async function runBwe(ort: Ort, session: OrtSession, x48: Float32Array): 
     const result = await session.run({ [session.inputNames[0]]: input });
     const y = result[session.outputNames[0]].data as Float32Array;
     out.set(y.subarray(s - a, e - a), s);
+    onProgress?.(s / CHUNK + 1, chunks);
   }
   return out;
 }
@@ -148,11 +153,12 @@ export async function extendBandwidth(
   rate: number,
   loop?: { start: number; end: number },
   gain = 1,
+  onProgress?: (done: number, total: number) => void,
 ): Promise<Float32Array<ArrayBuffer>> {
   const total = bweLength(x.length, rate);
   if (!loop || !(loop.start >= 0 && loop.end > loop.start && loop.end <= x.length)) {
     const x48 = upsample(x, rate, total);
-    const y = await runBwe(ort, session, x48);
+    const y = await runBwe(ort, session, x48, onProgress);
     regrowAbove(y, x48, rate / 2, gain);
     limitPeak(y);
     return y;
@@ -165,7 +171,7 @@ export async function extendBandwidth(
   ext.set(x.subarray(0, end));
   for (let c = 0; c < copies; c++) ext.set(body, end + c * body.length);
   const x48 = upsample(ext, rate, bweLength(ext.length, rate));
-  const y = await runBwe(ort, session, x48);
+  const y = await runBwe(ort, session, x48, onProgress);
   // Filtered before slicing: the body's second pass starts with the filter state the loop has when it repeats.
   regrowAbove(y, x48, rate / 2, gain);
   const s48 = bweLength(start, rate);

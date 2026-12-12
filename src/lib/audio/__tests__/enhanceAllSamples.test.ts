@@ -135,3 +135,23 @@ describe('Enhance All Samples', () => {
     expect(useInstrumentStore.getState().instruments).toEqual(newSong);
   });
 });
+
+describe('Enhance All Samples old/new pairing', () => {
+  it('keeps each original for the instrument while it plays the enhanced url, and drops it once restored', async () => {
+    const { enhanceOriginalFor } = await import('../enhanceAllSamples');
+    useEnhanceAllSamplesStore.getState().resetForNewSong();
+    useInstrumentStore.setState({ instruments: songInstruments() });
+    await useEnhanceAllSamplesStore.getState().setEnabled(true);
+    const { compare } = useEnhanceAllSamplesStore.getState();
+    const [kick, pad] = useInstrumentStore.getState().instruments;
+    expect(enhanceOriginalFor(compare, 1, kick.sample!.url)).toBe(buffer);
+    expect(enhanceOriginalFor(compare, 2, pad.parameters!.sampleUrl as string)).toBe(buffer);
+    expect(enhanceOriginalFor(compare, 3, 'data:C')).toBeNull();
+
+    await useEnhanceAllSamplesStore.getState().setEnabled(false);
+    const restored = useInstrumentStore.getState().instruments[0];
+    expect(enhanceOriginalFor(useEnhanceAllSamplesStore.getState().compare, 1, restored.sample!.url)).toBeNull();
+    useEnhanceAllSamplesStore.getState().resetForNewSong();
+    expect(useEnhanceAllSamplesStore.getState().compare.size).toBe(0);
+  });
+});

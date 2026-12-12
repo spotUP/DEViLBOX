@@ -4,7 +4,7 @@
  *
  * Protocol:
  *   Main -> Worker: { id, audio, sampleRate, loop?, gain? }   (audio at its native rate; gain on the regrown band)
- *   Worker -> Main: { id, audio } (48 kHz) | { id, error }
+ *   Worker -> Main: { id, done, total } per model chunk, then { id, audio } (48 kHz) | { id, error }
  */
 import { ort, createOrtSession } from '@/lib/onnx/ortSession';
 import { extendBandwidth } from '@/lib/audio/bandwidthExtension';
@@ -19,7 +19,10 @@ export interface NeuralEnhancerRequest {
   gain?: number;
 }
 
-export type NeuralEnhancerResponse = { id: number; audio: Float32Array<ArrayBuffer> } | { id: number; error: string };
+export type NeuralEnhancerResponse =
+  | { id: number; audio: Float32Array<ArrayBuffer> }
+  | { id: number; error: string }
+  | { id: number; done: number; total: number };
 
 let sessionPromise: Promise<ort.InferenceSession> | null = null;
 function getSession(): Promise<ort.InferenceSession> {
@@ -38,7 +41,11 @@ function getSession(): Promise<ort.InferenceSession> {
 self.onmessage = async (e: MessageEvent<NeuralEnhancerRequest>) => {
   const { id, audio, sampleRate, loop, gain } = e.data;
   try {
-    const out = await extendBandwidth(ort, await getSession(), audio, sampleRate, loop, gain);
+    const progress = (done: number, total: number) => {
+      const msg: NeuralEnhancerResponse = { id, done, total };
+      (self as unknown as Worker).postMessage(msg);
+    };
+    const out = await extendBandwidth(ort, await getSession(), audio, sampleRate, loop, gain, progress);
     const msg: NeuralEnhancerResponse = { id, audio: out };
     (self as unknown as Worker).postMessage(msg, [out.buffer]);
   } catch (err) {

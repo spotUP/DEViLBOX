@@ -11,6 +11,7 @@ import { EQSliderBank } from '../EQSliderBank';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { useEnhanceAllSamplesStore } from '@/lib/audio/enhanceAllSamples';
+import { EnhanceWaveCanvas } from '@/components/instruments/EnhanceWaveCanvas';
 import { SectionHeader, getParam, renderBpmSync, type VisualEffectEditorProps } from './shared';
 import { Button } from '../../ui/Button';
 import { EQ8_FREQ_RANGES } from '@/constants/eqPresets';
@@ -240,10 +241,15 @@ export const AmigaSoundEnhancerEditor: React.FC<VisualEffectEditorProps> = ({ ef
             onChange={(on) => { void enhanceAll.setEnabled(on); }} />
           {enhanceAll.progress && (
             <span className="text-[10px] font-mono text-text-muted">
-              Enhancing {enhanceAll.progress.n} of {enhanceAll.progress.total}
+              Sample {enhanceAll.progress.n} of {enhanceAll.progress.total}
             </span>
           )}
         </div>
+        {enhanceAll.progress?.buffer && (
+          <div className="mt-2 rounded overflow-hidden border border-dark-border">
+            <EnhanceWaveCanvas buffer={enhanceAll.progress.buffer} progress={enhanceAll.progress.fraction} className="w-full h-[60px]" />
+          </div>
+        )}
       </Section>
     </div>
   );

@@ -40,6 +40,7 @@ import type { InstrumentConfig, DeepPartial, SampleConfig } from '../../types/in
 import { DEFAULT_GRANULAR } from '../../types/instrument';
 import * as Tone from 'tone';
 import { SampleEnhancerPanel } from './SampleEnhancerPanel';
+import { useEnhanceAllSamplesStore, rememberEnhanceOriginal, enhanceOriginalFor } from '@/lib/audio/enhanceAllSamples';
 import { AmiResamplerModal } from './AmiResamplerModal';
 import { MpcResamplerModal } from './MpcResamplerModal';
 import { AudioToMidiModal } from './AudioToMidiModal';
@@ -610,6 +611,12 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
     }
   }, [audioBuffer]);
 
+  // Original kept by the enhancer: the main view then stacks it above the enhanced wave.
+  // parameters.sampleUrl too: handleBufferProcessed leaves sample.url alone when it writes no loop.
+  const enhanceCompare = useEnhanceAllSamplesStore((s) => s.compare);
+  const enhanceOriginal = enhanceOriginalFor(enhanceCompare, instrument.id, sampleUrl)
+    ?? enhanceOriginalFor(enhanceCompare, instrument.id, (params.sampleUrl as string | undefined) ?? null);
+
   // ─── Canvas draw: main waveform ──────────────────────────────────
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -635,6 +642,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
       loopEnd,
       loopType: loopType || 'forward',
       playbackPosition: 0, // playhead drawn on overlay canvas for smooth animation
+      compareBuffer: enhanceOriginal,
       granularPosition: isGranular ? (granular?.scanPosition ?? undefined) : undefined,
       activeDrag: dragTarget,
       showSpectrum,
@@ -651,7 +659,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
     selectionStart, selectionEnd, loopEnabled, loopStart, loopEnd, loopType,
     isGranular, granular, dragTarget, showSpectrum,
     showBeatSlicer, instrument.sample?.slices, sliceHitClasses, selectedSliceId, offsetMarkers,
-    drawPlayhead, canvasW,
+    drawPlayhead, canvasW, enhanceOriginal,
   ]);
 
   // ─── Canvas draw: minimap ────────────────────────────────────────
@@ -1372,6 +1380,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
   const handleBufferProcessed = useCallback(
     async (result: ProcessedResult, prefix: string, loop?: Partial<SampleLoopView>, pitch?: { baseNote: string; detune: number }) => {
       const { buffer: newBuf, dataUrl } = result;
+      if (prefix === 'Enhanced' && audioBuffer) rememberEnhanceOriginal(instrument.id, dataUrl, audioBuffer);
       setAudioBuffer(newBuf);
       // The loop lives on the sample (see useSampleEditorState); sample.url wins over parameters.sampleUrl.
       const loopFields = loop ? viewLoopToSample(loop, instrument.sample, newBuf.duration, newBuf.sampleRate) : null;
@@ -1399,7 +1408,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
         getToneEngine().invalidateInstrument(instrument.id);
       } catch { /* ToneEngine not active */ }
     },
-    [instrument.id, instrument.parameters, instrument.sample, sampleInfo, updateInstrument, setAudioBuffer],
+    [instrument.id, instrument.parameters, instrument.sample, sampleInfo, updateInstrument, setAudioBuffer, audioBuffer],
   );
 
   // ─── Stem separation handlers ────────────────────────────────────

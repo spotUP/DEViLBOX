@@ -18,11 +18,17 @@ export interface NeuralEnhancementOptions {
   strength: number;
   /** Forward loop in frames of the input buffer: the regrown band then runs continuously over the seam. */
   loop?: { start: number; end: number };
+  /** Model chunks done of total, from the worker as each chunk finishes. */
+  onProgress?: (done: number, total: number) => void;
 }
 
 let worker: Worker | null = null;
 let nextId = 1;
-const pending = new Map<number, { resolve: (a: Float32Array<ArrayBuffer>) => void; reject: (e: Error) => void }>();
+const pending = new Map<number, {
+  resolve: (a: Float32Array<ArrayBuffer>) => void;
+  reject: (e: Error) => void;
+  onProgress?: (done: number, total: number) => void;
+}>();
 
 function getWorker(): Worker {
   if (worker) return worker;
@@ -30,6 +36,7 @@ function getWorker(): Worker {
   worker.onmessage = (e: MessageEvent<NeuralEnhancerResponse>) => {
     const job = pending.get(e.data.id);
     if (!job) return;
+    if ('done' in e.data) { job.onProgress?.(e.data.done, e.data.total); return; }
     pending.delete(e.data.id);
     if ('error' in e.data) job.reject(new Error(e.data.error));
     else job.resolve(e.data.audio);
@@ -44,11 +51,14 @@ function getWorker(): Worker {
   return worker;
 }
 
-function extendInWorker(audio: Float32Array, sampleRate: number, loop: { start: number; end: number } | undefined, gain: number): Promise<Float32Array<ArrayBuffer>> {
+function extendInWorker(
+  audio: Float32Array, sampleRate: number, loop: { start: number; end: number } | undefined, gain: number,
+  onProgress?: (done: number, total: number) => void,
+): Promise<Float32Array<ArrayBuffer>> {
   const id = nextId++;
   const req: NeuralEnhancerRequest = { id, audio, sampleRate, loop, gain };
   return new Promise((resolve, reject) => {
-    pending.set(id, { resolve, reject });
+    pending.set(id, { resolve, reject, onProgress });
     getWorker().postMessage(req, [audio.buffer]);
   });
 }
@@ -64,7 +74,7 @@ export async function runNeuralEnhancement(
 ): Promise<ProcessedResult> {
   try {
     const out = await extendInWorker(new Float32Array(inputBuffer.getChannelData(0)), inputBuffer.sampleRate, options.loop,
-      10 ** ((options.strength * REGROWN_BOOST_DB) / 20));
+      10 ** ((options.strength * REGROWN_BOOST_DB) / 20), options.onProgress);
     const outputBuffer = new AudioBuffer({ length: out.length, numberOfChannels: 1, sampleRate: BWE_RATE });
     outputBuffer.copyToChannel(out, 0);
     return { buffer: outputBuffer, dataUrl: await bufferToDataUrl(outputBuffer) };
