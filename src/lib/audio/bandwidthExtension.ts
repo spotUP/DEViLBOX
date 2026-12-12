@@ -5,7 +5,9 @@
  * The ONNX graph (public/models/enhancement/hifi-gan-bwe-05.onnx) already holds the receptive-field
  * padding (6560 samples each side) and the final tanh. Its own pre-processing is LINEAR interpolation
  * from the native rate to 48 kHz (PyTorch interpolate, mode linear, align_corners false), so the model
- * must see the native-rate signal, never one the AudioContext already resampled.
+ * must see the native-rate signal, never one the AudioContext already resampled. Here it gets a
+ * band-limited (sinc) upsample instead: the linear one's mirror images were nearly all of its "regrown"
+ * band, inharmonic on tonal samples. The band above the native Nyquist comes from regrowAbove.
  *
  * Runs where ONNX Runtime runs: the neural-enhancer worker in the app, node in measurements
  * (thoughts/shared/research/2026-12-12-sample-bwe-denoise-models.md).
@@ -27,9 +29,8 @@ const CHUNK = 2 * BWE_RATE;
  */
 export const REGROWN_BOOST_DB = 16;
 
-/** `y` (48 kHz) plus (gain - 1) times its band above `cutoff` Hz: 4th-order Butterworth highpass, in place. */
-export function boostAbove(y: Float32Array, cutoff: number, gain: number): void {
-  if (gain === 1 || cutoff >= 0.45 * BWE_RATE) return;
+/** 4th-order Butterworth highpass at `cutoff` Hz of a 48 kHz signal, as a new array. */
+function highpass(y: Float32Array, cutoff: number): Float32Array {
   const hp = Float32Array.from(y);
   for (const q of [0.5412, 1.3066]) {
     const w = (2 * Math.PI * cutoff) / BWE_RATE, al = Math.sin(w) / (2 * q), c = Math.cos(w), a0 = 1 + al;
@@ -40,8 +41,30 @@ export function boostAbove(y: Float32Array, cutoff: number, gain: number): void 
       x2 = x1; x1 = v; y2 = y1; y1 = o; hp[i] = o;
     }
   }
-  for (let i = 0; i < y.length; i++) y[i] += (gain - 1) * hp[i];
+  return hp;
 }
+
+const energy = (y: Float32Array) => y.reduce((e, v) => e + v * v, 0);
+
+/**
+ * Add (gain - 1) times a harmonic band above `cutoff` to `y` (48 kHz), in place. The model regrows almost
+ * nothing above the native Nyquist from a band-limited input (bell sample: -60 dB); what it passed through
+ * from its linear-interpolation input were images mirrored about that Nyquist, which sit between the
+ * harmonics whenever rate / f0 is not an integer and sounded metallic once boosted (2026-12-12). The
+ * full-wave rectified band-limited signal `x48` has only sum and difference products of its partials:
+ * harmonics of a tonal note, broadband for a drum. Its band above `cutoff` (8th-order highpass) is
+ * scaled to the energy of the octave below `cutoff`, so it follows the sample's own top end and envelope.
+ */
+export function regrowAbove(y: Float32Array, x48: Float32Array, cutoff: number, gain: number): void {
+  if (gain === 1 || cutoff >= 0.45 * BWE_RATE) return;
+  const band = highpass(highpass(x48.map(Math.abs), cutoff), cutoff);
+  const top = energy(highpass(x48, cutoff / 2)), e = energy(band);
+  if (!(e > 0)) return;
+  const k = (gain - 1) * Math.sqrt(top / e) * REGROWN_LEVEL;
+  for (let i = 0; i < y.length; i++) y[i] += k * band[i];
+}
+/** Regrown band level against the octave below the native Nyquist, before the strength gain. 0.25: enhancedModIsBrighter.test.ts -19.8 dB above 8 kHz vs -22.8 original. */
+const REGROWN_LEVEL = 0.25;
 
 /** Scale down to peak 1 when over it, so the 8-bit chip copy and the 16-bit WAV do not clip. */
 function limitPeak(y: Float32Array): void {
@@ -70,6 +93,32 @@ export function linearResample(x: Float32Array, outLength: number): Float32Array
   }
   return out;
 }
+
+/**
+ * Band-limited resample to `outLength` samples (Blackman-windowed sinc, 32 taps a side), sample centres
+ * aligned as linearResample. Upsampling only: no images above the native Nyquist reach the model.
+ * `scale` is input frames per output frame; passing the rate ratio keeps a prefix identical whatever the
+ * total length (the loop render resamples a longer copy than the plain one).
+ */
+export function sincResample(x: Float32Array, outLength: number, scale = x.length / outLength): Float32Array {
+  const n = x.length, W = 32, fc = 0.98;
+  const out = new Float32Array(outLength);
+  if (n === 0) return out;
+  for (let i = 0; i < outLength; i++) {
+    const t = (i + 0.5) * scale - 0.5, c = Math.floor(t);
+    let v = 0;
+    for (let k = Math.max(0, c - W + 1); k <= Math.min(n - 1, c + W); k++) {
+      const d = t - k, w = 0.42 + 0.5 * Math.cos((Math.PI * d) / W) + 0.08 * Math.cos((2 * Math.PI * d) / W);
+      v += x[k] * w * (d === 0 ? fc : Math.sin(Math.PI * fc * d) / (Math.PI * d));
+    }
+    out[i] = v;
+  }
+  return out;
+}
+
+/** Linear above 48 kHz (the sinc kernel is not widened for downsampling), band-limited below. */
+const upsample = (x: Float32Array, rate: number, outLength: number) =>
+  rate >= BWE_RATE ? linearResample(x, outLength) : sincResample(x, outLength, rate / BWE_RATE);
 
 /** Run the model over a 48 kHz signal in chunks, each with BWE_CONTEXT of real context per side. */
 export async function runBwe(ort: Ort, session: OrtSession, x48: Float32Array): Promise<Float32Array<ArrayBuffer>> {
@@ -102,8 +151,9 @@ export async function extendBandwidth(
 ): Promise<Float32Array<ArrayBuffer>> {
   const total = bweLength(x.length, rate);
   if (!loop || !(loop.start >= 0 && loop.end > loop.start && loop.end <= x.length)) {
-    const y = await runBwe(ort, session, linearResample(x, total));
-    boostAbove(y, rate / 2, gain);
+    const x48 = upsample(x, rate, total);
+    const y = await runBwe(ort, session, x48);
+    regrowAbove(y, x48, rate / 2, gain);
     limitPeak(y);
     return y;
   }
@@ -114,9 +164,10 @@ export async function extendBandwidth(
   const ext = new Float32Array(end + copies * body.length);
   ext.set(x.subarray(0, end));
   for (let c = 0; c < copies; c++) ext.set(body, end + c * body.length);
-  const y = await runBwe(ort, session, linearResample(ext, bweLength(ext.length, rate)));
+  const x48 = upsample(ext, rate, bweLength(ext.length, rate));
+  const y = await runBwe(ort, session, x48);
   // Filtered before slicing: the body's second pass starts with the filter state the loop has when it repeats.
-  boostAbove(y, rate / 2, gain);
+  regrowAbove(y, x48, rate / 2, gain);
   const s48 = bweLength(start, rate);
   const e48 = bweLength(end, rate);
   const out = new Float32Array(total);
@@ -124,7 +175,7 @@ export async function extendBandwidth(
   // The second pass of the body: left context is the body's own end, as when the loop repeats.
   out.set(y.subarray(e48, e48 + (e48 - s48)), s48);
   // After the loop end only a one-shot read reaches; it keeps the plain upsample.
-  if (e48 < total) out.set(linearResample(x, total).subarray(e48), e48);
+  if (e48 < total) out.set(upsample(x, rate, total).subarray(e48), e48);
   limitPeak(out);
   return out;
 }

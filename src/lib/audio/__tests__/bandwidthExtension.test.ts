@@ -4,7 +4,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import type * as OrtModule from 'onnxruntime-web/wasm';
-import { extendBandwidth, bweLength, linearResample, runBwe } from '../bandwidthExtension';
+import { extendBandwidth, bweLength, sincResample, runBwe, BWE_RATE } from '../bandwidthExtension';
 
 class Tensor {
   data: Float32Array;
@@ -30,8 +30,8 @@ describe('bandwidth extension', () => {
     expect(y.length).toBe(bweLength(30000, 8287));
     expect(Math.abs(y.length / 48000 - 30000 / 8287)).toBeLessThan(1 / 48000);
     expect(calls.length).toBeGreaterThan(1);
-    expect(y).toEqual(oneRun(linearResample(x, y.length)));
-    expect(await runBwe(ort, diffSession(), linearResample(x, y.length))).toEqual(y);
+    expect(y).toEqual(oneRun(sincResample(x, y.length, 8287 / BWE_RATE)));
+    expect(await runBwe(ort, diffSession(), sincResample(x, y.length, 8287 / BWE_RATE))).toEqual(y);
   });
 
   it('renders a forward loop body with its own end as left context, so the seam is continuous', async () => {
@@ -41,7 +41,7 @@ describe('bandwidth extension', () => {
     const x = Float32Array.from({ length: end }, (_, i) => (i < start ? -0.5 : 0.5 * Math.sin((i - start) * 0.01)));
     const y = await extendBandwidth(ort, diffSession(), x, rate, { start, end });
     expect(y.length).toBe(bweLength(end, rate));
-    const lin = linearResample(x, y.length);
+    const lin = sincResample(x, y.length, rate / BWE_RATE);
     const s48 = bweLength(start, rate);
     // At the loop start the model saw the body's end (as on repeat), not the attack before the loop.
     expect(lin[s48] - lin[s48 - 1]).toBeGreaterThan(0.05);
