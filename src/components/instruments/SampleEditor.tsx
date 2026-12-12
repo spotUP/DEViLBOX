@@ -61,6 +61,7 @@ import { applyAmigaPal8Bit, bufferToDataUrl } from '../../utils/audio/SampleProc
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import { clampToLimits, valueAllowed } from '@/lib/formats/songCapabilities';
 import { notify } from '@stores/useNotificationStore';
+import { persistSampleBuffer } from '@/lib/audio/persistSampleBuffer';
 import { drawSampleWaveform, HIT_CLASS_COLORS } from '../../utils/audio/drawSampleWaveform';
 import type { WaveformDrawOptions } from '../../utils/audio/drawSampleWaveform';
 import { useSampleEditorState } from '../../hooks/useSampleEditorState';
@@ -69,7 +70,6 @@ import { SAMPLE_EXPORT_FORMATS } from '../../hooks/useSampleEditorState';
 import { addManualSlice, moveSliceMarker } from '../../lib/audio/BeatSliceAnalyzer';
 import { commitSliceEdit } from '../../lib/audio/breakPatternToTracker';
 import { DEFAULT_BEAT_SLICE_CONFIG, type BeatSlice } from '../../types/beatSlicer';
-import { UADEEngine } from '../../engine/uade/UADEEngine';
 import { UADELiveParamsBar } from './controls/UADELiveParamsBar';
 import { UADEDebuggerPanel } from './controls/UADEDebuggerPanel';
 import { SampleLoopEditor } from './SampleLoopEditor';
@@ -209,52 +209,9 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
   // ─── Persist callbacks for the state hook ────────────────────────
   const onPersistBuffer = useCallback(
     async (buffer: AudioBuffer, label: string, loop?: Partial<SampleLoopView>) => {
-      const dataUrl = await bufferToDataUrl(buffer);
-      const updates: Parameters<typeof updateInstrument>[1] = {
-        parameters: {
-          ...instrument.parameters,
-          sampleUrl: dataUrl,
-          sampleInfo: {
-            name: sampleInfo?.name
-              ? sampleInfo.name.startsWith(label + '_')
-                ? sampleInfo.name
-                : label.replace(/\s+/g, '_') + '_' + sampleInfo.name
-              : label,
-            duration: buffer.duration,
-            size: Math.round(((dataUrl.split(',')[1] || '').length * 3) / 4),
-            sampleRate: buffer.sampleRate,
-            channels: buffer.numberOfChannels,
-          },
-        },
-      };
-      // If instrument.sample?.url exists it takes priority in the engine's
-      // sampleUrl resolution, so we must also update it here — otherwise the
-      // engine recreates the Sampler with the original (pre-edit) sample.url.
-      // CRITICAL: Clear audioBuffer — ToneEngine's case 'Sampler' checks
-      // config.sample.audioBuffer BEFORE sample.url, so a stale audioBuffer
-      // would cause the engine to play the original unedited sample.
-      // A loop view (0-1) is written against the NEW buffer, so loop frames follow a length change.
-      const loopFields = loop ? viewLoopToSample(loop, instrument.sample, buffer.duration, buffer.sampleRate) : null;
-      if (instrument.sample || loopFields) {
-        updates.sample = { ...(instrument.sample ?? newSampleConfig(dataUrl)), ...loopFields, url: dataUrl, audioBuffer: undefined };
-      }
-      updateInstrument(instrument.id, updates);
-
-      // Write-back to UADE chip RAM when editing a UADE enhanced-mode sample.
-      const samplePtr = instrument.sample?.uadeSamplePtr;
-      if (samplePtr && UADEEngine.hasInstance()) {
-        // Convert AudioBuffer Float32 → 8-bit signed Amiga PCM stored as unsigned bytes.
-        // Paula is mono — use channel 0.
-        const f32 = buffer.getChannelData(0);
-        const pcm8 = new Uint8Array(f32.length);
-        for (let i = 0; i < f32.length; i++) {
-          const s8 = Math.round(Math.max(-1, Math.min(1, f32[i])) * 127);
-          pcm8[i] = s8 < 0 ? s8 + 256 : s8;
-        }
-        UADEEngine.getInstance().setInstrumentSample(samplePtr, pcm8);
-      }
+      await persistSampleBuffer(instrument, buffer, label, loop);
     },
-    [instrument.id, instrument.parameters, instrument.sample, sampleInfo, updateInstrument],
+    [instrument],
   );
 
   const onUpdateParams = useCallback(

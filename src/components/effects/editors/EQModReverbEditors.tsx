@@ -9,6 +9,8 @@ import { EQCurve, type EQBand } from '../EQCurve';
 import { EQSlider } from '../EQSlider';
 import { EQSliderBank } from '../EQSliderBank';
 import { Knob } from '@components/controls/Knob';
+import { Toggle } from '@components/controls/Toggle';
+import { useEnhanceAllSamplesStore } from '@/lib/audio/enhanceAllSamples';
 import { SectionHeader, getParam, renderBpmSync, type VisualEffectEditorProps } from './shared';
 import { Button } from '../../ui/Button';
 import { EQPresetPicker } from '../EQPresetPicker';
@@ -222,6 +224,7 @@ export const PhonoFilterEditor: React.FC<VisualEffectEditorProps> = ({ effect, o
 
 export const AmigaSoundEnhancerEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpdateParameter, onUpdateWet }) => {
   const { pre, post } = useEffectAnalyser(effect.id, 'fft');
+  const enhanceAll = useEnhanceAllSamplesStore();
   return (
     <div className="space-y-4">
       <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" height={60} />
@@ -233,6 +236,15 @@ export const AmigaSoundEnhancerEditor: React.FC<VisualEffectEditorProps> = ({ ef
             formatValue={(v) => `${Math.round(v)}%`} />
           <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet}
             label="Mix" tone="neutral" formatValue={(v) => `${Math.round(v)}%`} />
+        </div>
+        <div className="flex items-center justify-between mt-3">
+          <Toggle label="Enhance All Samples" value={enhanceAll.enabled} tone="primary" size="sm" disabled={enhanceAll.busy}
+            onChange={(on) => { void enhanceAll.setEnabled(on); }} />
+          {enhanceAll.progress && (
+            <span className="text-[10px] font-mono text-text-muted">
+              Enhancing {enhanceAll.progress.n} of {enhanceAll.progress.total}
+            </span>
+          )}
         </div>
       </Section>
     </div>

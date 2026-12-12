@@ -1,0 +1,61 @@
+/**
+ * Enhance All Samples (Amiga Sound Enhancer card): On runs every eligible sample
+ * through the neural enhancer via the shared persist path; Off puts the exact
+ * originals back; UADE samples with no chip RAM pointer are skipped and counted.
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { useInstrumentStore } from '@/stores';
+import type { InstrumentConfig } from '@typedefs/instrument';
+
+const buffer = {
+  numberOfChannels: 1, sampleRate: 44100, length: 4, duration: 4 / 44100,
+  getChannelData: () => new Float32Array([0, 0.5, -0.5, 0]),
+} as unknown as AudioBuffer;
+
+vi.mock('@engine/ToneEngine', () => ({
+  getToneEngine: () => ({ decodeAudioData: async () => buffer, invalidateInstrument: () => undefined }),
+}));
+const neural = vi.fn(async (b: AudioBuffer) => ({ buffer: b, dataUrl: 'unused' }));
+vi.mock('@utils/audio/NeuralEnhancerWorker', () => ({ runNeuralEnhancement: (b: AudioBuffer) => neural(b) }));
+let encoded = 0;
+vi.mock('@utils/audio/SampleProcessing', () => ({ bufferToDataUrl: async () => `data:audio/wav;base64,ENH${++encoded}` }));
+
+import { useEnhanceAllSamplesStore, sampleEligibility } from '../enhanceAllSamples';
+
+const base = { type: 'sample', synthType: 'Sampler', effects: [], volume: 0, pan: 0 };
+const sampleRec = (url: string) => ({ url, baseNote: 'C3', detune: 0, loop: false, loopStart: 0, loopEnd: 0, reverse: false, playbackRate: 1 });
+const songInstruments = (): InstrumentConfig[] => [
+  { ...base, id: 1, name: 'Kick', parameters: { sampleUrl: 'data:A', sampleInfo: { name: 'kick' } }, sample: sampleRec('data:A') },
+  { ...base, id: 2, name: 'Pad', parameters: { sampleUrl: 'data:B' } },
+  { ...base, id: 3, name: 'UADE', parameters: { sampleUrl: 'data:C' }, sample: sampleRec('data:C'), uadeChipRam: { moduleBase: 0, moduleSize: 0, instrBase: 0, instrSize: 0, sections: {} } },
+  { ...base, id: 4, name: 'Synth', synthType: 'TB303', parameters: {} },
+] as unknown as InstrumentConfig[];
+
+beforeEach(() => {
+  neural.mockClear();
+  vi.stubGlobal('fetch', vi.fn(async () => ({ arrayBuffer: async () => new ArrayBuffer(8) })));
+  useInstrumentStore.setState({ instruments: songInstruments() });
+});
+
+describe('Enhance All Samples', () => {
+  it('enhances every eligible sample, skips UADE-only and non-samples, and Off restores originals exactly', async () => {
+    const before = structuredClone(useInstrumentStore.getState().instruments);
+    expect(before.map(sampleEligibility)).toEqual(['eligible', 'eligible', 'uadeOnly', 'notSample']);
+
+    await useEnhanceAllSamplesStore.getState().setEnabled(true);
+    expect(neural).toHaveBeenCalledTimes(2);
+    const on = useInstrumentStore.getState().instruments;
+    expect(on[0].sample?.url).toMatch(/ENH/);
+    expect(on[1].parameters?.sampleUrl).toMatch(/ENH/);
+    expect(on[2]).toEqual(before[2]);
+    expect(on[3]).toEqual(before[3]);
+
+    await useEnhanceAllSamplesStore.getState().setEnabled(false);
+    const off = useInstrumentStore.getState().instruments;
+    expect(off[0].sample).toEqual(before[0].sample);
+    expect(off[0].parameters).toEqual(before[0].parameters);
+    expect(off[1].parameters?.sampleUrl).toBe('data:B');
+    expect(off[1].parameters?.sampleInfo).toBeUndefined();
+    expect(useEnhanceAllSamplesStore.getState().enabled).toBe(false);
+  });
+});

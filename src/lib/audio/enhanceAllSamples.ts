@@ -1,0 +1,125 @@
+/**
+ * "Enhance All Samples" (Amiga Sound Enhancer card): run every sample-based
+ * instrument of the current song through the neural enhancer, and restore the
+ * exact originals when switched off.
+ *
+ * Persistence: the switch and the originals live in memory for this session
+ * only. A project saved while it is on stores the enhanced samples; after a
+ * reload the switch reads Off and those samples stay enhanced.
+ */
+import { create } from 'zustand';
+import { useInstrumentStore } from '@stores/useInstrumentStore';
+import { notify } from '@stores/useNotificationStore';
+import { getToneEngine } from '@engine/ToneEngine';
+import { UADEEngine } from '@engine/uade/UADEEngine';
+import type { InstrumentConfig } from '@typedefs/instrument';
+import { runNeuralEnhancement } from '@utils/audio/NeuralEnhancerWorker';
+import { persistSampleBuffer, bufferToAmigaPcm8 } from './persistSampleBuffer';
+
+const LABEL = 'Enhanced';
+
+interface Original {
+  sample: InstrumentConfig['sample'];
+  parameters: InstrumentConfig['parameters'];
+  /** Url written by the enhancer; restore is skipped when the sample changed since. */
+  enhancedUrl: string;
+  chip?: { ptr: number; bytes: Uint8Array };
+}
+
+const originals = new Map<number, Original>();
+
+function sampleUrlOf(inst: InstrumentConfig): string | null {
+  return inst.sample?.url || (inst.parameters?.sampleUrl as string | undefined) || null;
+}
+
+export type Eligibility = 'eligible' | 'notSample' | 'uadeOnly';
+
+export function sampleEligibility(inst: InstrumentConfig): Eligibility {
+  if (inst.synthType === 'GranularSynth' || !sampleUrlOf(inst)) return 'notSample';
+  // UADE plays this sample straight from module bytes; only a chip RAM pointer makes an edit audible.
+  if (inst.uadeChipRam != null && !inst.sample?.uadeSamplePtr) return 'uadeOnly';
+  return 'eligible';
+}
+
+export interface EnhanceAllResult { done: number; skipped: number; failed: number; total: number }
+
+async function enhanceOne(inst: InstrumentConfig): Promise<void> {
+  const url = sampleUrlOf(inst)!;
+  const response = await fetch(url);
+  const decoded = await getToneEngine().decodeAudioData(await response.arrayBuffer());
+  const { buffer } = await runNeuralEnhancement(decoded, { modelType: 'resurrect', strength: 1.0 });
+  const ptr = inst.sample?.uadeSamplePtr;
+  const chip = ptr && UADEEngine.hasInstance()
+    ? { ptr, bytes: await UADEEngine.getInstance().readMemory(ptr, bufferToAmigaPcm8(buffer).length) }
+    : undefined;
+  const enhancedUrl = await persistSampleBuffer(inst, buffer, LABEL);
+  originals.set(inst.id, { sample: inst.sample, parameters: inst.parameters, enhancedUrl, chip });
+}
+
+export async function enhanceAllSamples(): Promise<EnhanceAllResult> {
+  const all = useInstrumentStore.getState().instruments;
+  const targets = all.filter((i) => sampleEligibility(i) === 'eligible' && !originals.has(i.id));
+  const skipped = all.filter((i) => sampleEligibility(i) === 'uadeOnly').length;
+  const result: EnhanceAllResult = { done: 0, skipped, failed: 0, total: targets.length };
+  for (const [n, inst] of targets.entries()) {
+    useEnhanceAllSamplesStore.setState({ progress: { n: n + 1, total: targets.length } });
+    try {
+      await enhanceOne(inst);
+      result.done++;
+    } catch (err) {
+      result.failed++;
+      notify.error(`Could not enhance "${inst.name}": ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+  return result;
+}
+
+/** Put every enhanced sample back exactly as it was. Returns how many were restored. */
+export function restoreAllSamples(): number {
+  const { instruments, updateInstrument } = useInstrumentStore.getState();
+  let restored = 0;
+  for (const [id, orig] of originals) {
+    const inst = instruments.find((i) => i.id === id);
+    if (inst && sampleUrlOf(inst) === orig.enhancedUrl) {
+      // Explicit keys: the store spreads one level deep, so a key the original lacked must be named to clear it.
+      // Sample first: a sample.url write makes the store drop parameters.sampleUrl, which the second write puts back.
+      if (orig.sample) updateInstrument(id, { sample: { ...orig.sample, url: orig.sample.url, audioBuffer: orig.sample.audioBuffer } });
+      updateInstrument(id, {
+        parameters: { ...orig.parameters, sampleUrl: orig.parameters?.sampleUrl, sampleInfo: orig.parameters?.sampleInfo },
+      });
+      if (orig.chip && UADEEngine.hasInstance()) UADEEngine.getInstance().setInstrumentSample(orig.chip.ptr, orig.chip.bytes);
+      restored++;
+    }
+  }
+  originals.clear();
+  return restored;
+}
+
+interface EnhanceAllSamplesState {
+  enabled: boolean;
+  busy: boolean;
+  progress: { n: number; total: number } | null;
+  setEnabled: (on: boolean) => Promise<void>;
+}
+
+export const useEnhanceAllSamplesStore = create<EnhanceAllSamplesState>((set, get) => ({
+  enabled: false,
+  busy: false,
+  progress: null,
+  setEnabled: async (on) => {
+    if (get().busy || on === get().enabled) return;
+    set({ busy: true, enabled: on });
+    try {
+      if (on) {
+        const r = await enhanceAllSamples();
+        const skippedNote = r.skipped ? `, ${r.skipped} skipped (played by UADE from the module)` : '';
+        const failedNote = r.failed ? `, ${r.failed} failed` : '';
+        notify.success(`Enhanced ${r.done} of ${r.total} samples${skippedNote}${failedNote}`);
+      } else {
+        notify.success(`Restored ${restoreAllSamples()} original samples`);
+      }
+    } finally {
+      set({ busy: false, progress: null });
+    }
+  },
+}));
