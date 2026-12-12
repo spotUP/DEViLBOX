@@ -57,7 +57,7 @@ extern uint8_t _end[];
 }
 
 asm(R"(
-  .section .text.start,"ax"
+  .section .text.dosentry,"ax"
   .globl _start
 _start:
   movl $0xFFFC, %esp
@@ -148,7 +148,10 @@ static void setVector(uint32_t farptr) {
 // Reads the exporter's tail after the image: "DBXR" title\0 author\0 message\0; returns the tune, or 0.
 static const uint8_t *readTail() {
   asm volatile("movw $0xB800, %%ax; movw %%ax, %%fs" : : : "ax");
-  const char *p = (const char *)_end;
+  // A 32-bit immediate: a plain _end reference may get a 16-bit address, which breaks past 64 KB (a2mplay.exe).
+  uintptr_t endAddr;
+  asm("movl $_end, %0" : "=r"(endAddr));
+  const char *p = (const char *)endAddr;
   if (p[0] != 'D' || p[1] != 'B' || p[2] != 'X' || p[3] != 'R') return 0;
   p += 4;
   title = p; p += slen(p) + 1;
