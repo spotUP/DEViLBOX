@@ -443,7 +443,12 @@ async function parseLoaded(buffer: ArrayBuffer, filename: string): Promise<Track
         : (sampleNames[i] || '');
 
       // XM/IT instrument n is not sample n: read the sample its keyboard plays on C-4.
-      const sampleConfig = await readOpenMPTSampleConfig(await osl.getInstrumentSample(i + 1));
+      const sampleIdx = await osl.getInstrumentSample(i + 1);
+      const sampleConfig = await readOpenMPTSampleConfig(sampleIdx);
+      // The file's default volume (soundlib 0-256) and finetune (MOD nibble x16 in the soundlib): the MOD writer saves them.
+      const smpInfo = sampleIdx > 0 ? await osl.getSampleInfo(sampleIdx).catch(() => undefined) : undefined;
+      const defaultVolume = smpInfo ? Math.min(64, Math.round(smpInfo.defaultVol / 4)) : 64;
+      const finetune = smpInfo && format === 'MOD' ? smpInfo.fineTune >> 4 : 0;
 
       instruments.push({
         id: i + 1,
@@ -466,8 +471,8 @@ async function parseLoaded(buffer: ArrayBuffer, filename: string): Promise<Track
           modPlayback: {
             usePeriodPlayback: format === 'MOD',
             periodMultiplier: 3546895,
-            finetune: 0,
-            defaultVolume: 64,
+            finetune,
+            defaultVolume,
           },
         },
       } as InstrumentConfig);

@@ -35,6 +35,11 @@ export interface ModExportOptions {
 }
 
 const FORMAT_TAGS: Record<4 | 6 | 8, string> = { 4: 'M.K.', 6: '6CHN', 8: '8CHN' };
+// Tags the writer keeps as read, by width (4/6/8 only: the widths this writer writes).
+const FORMAT_TAG_CHANNELS: Record<string, number> = {
+  'M.K.': 4, 'M!K!': 4, 'M&K!': 4, 'FLT4': 4, '4CHN': 4, '6CHN': 6, '8CHN': 8, 'FLT8': 8, 'OCTA': 8, 'CD81': 8,
+  'FA04': 4, 'FA06': 6, 'FA08': 8,
+};
 
 export interface ModExportResult {
   blob: Blob;
@@ -161,20 +166,30 @@ export async function exportSongToMOD(
   if (song.numChannels > NUM_CHANNELS) warnings.push(`Exported as ${NUM_CHANNELS}-channel MOD; extra channels were dropped.`);
 
   // ── Size + allocate ─────────────────────────────────────────────────────────
-  const HEADER = 1084;
-  const patternBytes = numPatterns * ROWS * NUM_CHANNELS * 4;
-  const pcmBytes = slots.reduce((s, sl) => s + sl.pcm.length, 0);
-  const output = new Uint8Array(HEADER + patternBytes + pcmBytes);
-
-  // ── Header ──────────────────────────────────────────────────────────────────
   // A name the import trimmed (space padding, control bytes, bytes after the NUL) is written as the file had it while unchanged.
   const modData = importMetadata?.sourceFormat === 'MOD' ? importMetadata.modData : undefined;
   // A song libopenmpt opened (M&K!, FA08 ...) has no MOD import metadata: its file's header holds the same fields.
   const file = !modData?.rawSampleNames && song.libopenmptFileData && song.libopenmptFileData.byteLength >= 1084 ? new Uint8Array(song.libopenmptFileData) : undefined;
   const fileStr = (off: number, len: number) => (file ? String.fromCharCode(...file.subarray(off, off + len)) : undefined);
+  const fileTag = fileStr(1080, 4);
+  // The file's own tag while its width is the export's (M&K! 4, FA08 8 ...).
+  const tagAsRead = modData?.moduleType?.length === 4 ? modData.moduleType
+    : fileTag && (FORMAT_TAG_CHANNELS[fileTag] ?? 0) === NUM_CHANNELS ? fileTag : undefined;
+  // Digital Tracker (FA04/FA06/FA08) puts 4 more header bytes after the tag; pattern data starts at 1088.
+  const extraHeader = tagAsRead && /^FA0[468]$/.test(tagAsRead) ? 4 : 0;
+  const HEADER = 1084 + extraHeader;
+  const patternBytes = numPatterns * ROWS * NUM_CHANNELS * 4;
+  const pcmBytes = slots.reduce((s, sl) => s + sl.pcm.length, 0);
+  const output = new Uint8Array(HEADER + patternBytes + pcmBytes);
+  if (extraHeader && file) output.set(file.subarray(1084, 1088), 1084);
+
+  // ── Header ──────────────────────────────────────────────────────────────────
   // Importers drop control bytes and padding differently (MODParser trims, libopenmpt maps them): compare printable text only.
+  // MODParser cuts at the first NUL; libopenmpt turns NULs and control bytes into spaces and high bytes into U+FFFD.
   const printable = (s: string) => s.split('\0')[0].replace(/[\x00-\x1f]/g, '').trim();
-  const asRead = (raw: string | undefined, now: string) => (raw !== undefined && printable(now) === printable(raw) ? raw : now);
+  const spaced = (s: string) => s.replace(/[^\x20-\x7e]/g, ' ').trim();
+  const asRead = (raw: string | undefined, now: string) =>
+    (raw !== undefined && (printable(now) === printable(raw) || spaced(now) === spaced(raw)) ? raw : now);
   writeStr(output, 0, asRead(modData?.rawTitle ?? fileStr(0, 20), title.slice(0, 20)), 20);
   for (let i = 0; i < MAX_SAMPLES; i++) {
     const base = 20 + i * 30;
@@ -188,20 +203,25 @@ export async function exportSongToMOD(
   }
   output[950] = songLength & 0xFF;
   // Restart position and tag as the MOD import read them (FLT4, a restart of 13, ...); 127 / M.K. otherwise.
-  output[951] = modData ? modData.restartPosition & 0xFF : 127;
-  for (let i = 0; i < 128; i++) output[952 + i] = i < order.length ? order[i] : 0;
-  const keepTag = modData?.moduleType?.length === 4 && song.numChannels === NUM_CHANNELS;
-  writeStr(output, 1080, keepTag ? modData!.moduleType : FORMAT_TAGS[NUM_CHANNELS as 4 | 6 | 8], 4);
+  output[951] = modData ? modData.restartPosition & 0xFF : file ? file[951] : 127;
+  const keepTag = !!tagAsRead && song.numChannels === NUM_CHANNELS;
+  // FLT8 orders count 4-channel half patterns (MODParser halves them). Entries past the song length are the file's.
+  const orderScale = keepTag && tagAsRead === 'FLT8' ? 2 : 1;
+  const tail = modData?.patternOrderTable ?? [];
+  for (let i = 0; i < 128; i++) output[952 + i] = ((i < order.length ? order[i] : tail[i] ?? 0) * orderScale) & 0xFF;
+  writeStr(output, 1080, keepTag ? tagAsRead! : FORMAT_TAGS[NUM_CHANNELS as 4 | 6 | 8], 4);
 
   // ── Patterns: 4-byte ProTracker cells (sample split across byte0/byte2) ──────
   let pos = HEADER;
   for (let p = 0; p < numPatterns; p++) {
     const pat = patterns[p];
-    for (let row = 0; row < ROWS; row++) {
-      for (let ch = 0; ch < NUM_CHANNELS; ch++) {
+    // FLT8 writes each pattern as two 4-channel halves: channels 1-4, then 5-8.
+    for (const [chFrom, chTo] of orderScale === 2 ? [[0, 4], [4, 8]] : [[0, NUM_CHANNELS]]) for (let row = 0; row < ROWS; row++) {
+      for (let ch = chFrom; ch < chTo; ch++) {
         const cell: TrackerCell | undefined = pat?.channels[ch]?.rows[row];
         const period = cellPeriod(cell);
-        const sample = (cell?.instrument ?? 0) & 0x1F;
+        // The cell holds all 8 instrument bits (FLT8 files set the top ones); write them back as read.
+        const sample = (cell?.instrument ?? 0) & 0xFF;
         let effect = (cell?.effTyp ?? 0) & 0x0F;
         let param = (cell?.eff ?? 0) & 0xFF;
         if (cell && (cell.effTyp ?? 0) > 0x0F) {

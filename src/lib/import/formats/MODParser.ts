@@ -102,8 +102,14 @@ export async function parseMOD(buffer: ArrayBuffer, filename: string): Promise<{
   // Read patterns (64 rows × channels × 4 bytes per note)
   const patterns: MODNote[][][] = [];
   for (let i = 0; i < header.patternCount; i++) {
-    const pattern = readMODPattern(view, offset, header.channelCount);
-    patterns.push(pattern);
+    if (header.formatTag === 'FLT8') {
+      // StarTrekker stores 8-channel pattern k as 4-channel patterns 2k (ch 1-4) and 2k+1 (ch 5-8).
+      const left = readMODPattern(view, offset, 4);
+      const right = readMODPattern(view, offset + 1024, 4);
+      patterns.push(left.map((row, r) => [...row, ...right[r]]));
+    } else {
+      patterns.push(readMODPattern(view, offset, header.channelCount));
+    }
     offset += 64 * header.channelCount * 4;
   }
 
@@ -376,6 +382,12 @@ function readMODHeader(view: DataView): MODHeader {
   if (!channelCount) channelCount = 4; // Default to 4 if unknown
   // Strip null bytes from formatTag for display
   formatTag = formatTag.replace(/\0/g, '');
+  if (formatTag === 'FLT8') {
+    // FLT8 orders count 4-channel patterns (always even); the 8-channel pattern is order/2. StarTrekker stores
+    // every pattern the whole 128-entry table names, not only those inside the song length.
+    for (let i = 0; i < 128; i++) patternOrderTable[i] >>= 1;
+    maxPattern = Math.max(...patternOrderTable);
+  }
 
   return {
     title,
@@ -534,6 +546,10 @@ export async function parseMODFile(buffer: ArrayBuffer, filename: string): Promi
     numPatterns: header.patternCount,
     moduleSize: buffer.byteLength,
     encodeCell: encodeMODCell,
+    // FLT8: 8-channel pattern p is 4-channel patterns 2p (ch 0-3) and 2p+1 (ch 4-7), 16-byte rows each.
+    ...(header.formatTag === 'FLT8' ? {
+      getCellFileOffset: (p: number, row: number, ch: number) => 1084 + (2 * p + (ch >> 2)) * 1024 + row * 16 + (ch & 3) * 4,
+    } : {}),
   };
 
   return {

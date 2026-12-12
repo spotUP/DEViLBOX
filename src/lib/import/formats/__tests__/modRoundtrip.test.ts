@@ -22,6 +22,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { parseMODFile } from '../MODParser';
 import { getCellFileOffset } from '@/engine/uade/UADEPatternEncoder';
+import { exportSongToMOD } from '@lib/export/modExport';
 
 const FIXTURE = join(process.cwd(), 'public/data/songs/audio-sculpture/Forni/m.mod');
 
@@ -58,5 +59,24 @@ describe('MOD pattern grid round-trip', () => {
     }
     expect(checked).toBeGreaterThan(0);
     expect(sawNote, 'fixture exercises real note cells').toBe(true);
+  });
+
+  // FLT8 stores each 8-channel pattern as two 4-channel halves and counts orders in halves; cells carry all 8 instrument bits.
+  // On revert (contiguous 8-channel read, unhalved orders, or a 0x1F instrument mask) the cell or export check fails.
+  it('FLT8 (gidion graveland): grid cells and the export are byte-exact', async () => {
+    const b = readFileSync(join(process.cwd(), 'public/data/songs/startrekker-flt8/gidion graveland.mod'));
+    const ab = b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
+    const raw = new Uint8Array(ab);
+    const song = await parseMODFile(ab, 'gidion graveland.mod');
+    const layout = song.uadePatternLayout;
+    if (!layout?.encodeCell) throw new Error('layout incomplete');
+    for (let p = 0; p < layout.numPatterns; p++) for (let r = 0; r < 64; r++) for (let c = 0; c < 8; c++) {
+      const off = getCellFileOffset(layout, p, r, c);
+      const cell = song.patterns[p].channels[c].rows[r];
+      expect([...layout.encodeCell(cell)], `cell p${p} r${r} c${c} @${off}`).toEqual([...raw.subarray(off, off + 4)]);
+    }
+    const out = new Uint8Array(await (await exportSongToMOD(song)).blob.arrayBuffer());
+    expect(out.length).toBe(raw.length);
+    expect(out.findIndex((v, i) => v !== raw[i])).toBe(-1);
   });
 });
