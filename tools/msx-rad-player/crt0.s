@@ -14,9 +14,13 @@
 	jp init0
 	.org 0x0038
 	push af
+	push hl
 	in a, (0x99)		; acknowledge the VDP frame interrupt
-	ld a, #1
-	ld (_vblank), a
+	ld hl, #_vblank		; count the frame: main loop runs the ticks it owes (radplay.c, "Late ticks catch up")
+	inc (hl)
+	jr nz, 3$
+	dec (hl)		; saturate at 255 instead of wrapping to 0
+3$:	pop hl
 	pop af
 	ei
 	reti

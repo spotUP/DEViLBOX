@@ -33,7 +33,7 @@ const tickStates = (log: string): string[] => {
 };
 
 interface Verdict { hash: string; verdict: 'pass' | 'fail' | 'too-large'; version?: string; writes?: number; firstDiffLine?: number; firstDiffTick?: number;
-  worstUpdateT?: number; worstFrameT?: number; framesOverBudget?: number; error?: string }
+  worstUpdateT?: number; worstFrameT?: number; framesOverBudget?: number; lateTicks?: number; maxDriftFrames?: number; error?: string }
 const db: Record<string, Verdict> = existsSync(jsonPath) ? JSON.parse(readFileSync(jsonPath, 'utf8')) : {};
 
 mkdirSync(out, { recursive: true });
@@ -60,8 +60,8 @@ for (const file of walk(join(root, 'public/data/songs')).sort()) {
     writeFileSync(`${out}/t.rom`, packMsxRad(driver, rad, { title: 'T', author: 'TEST' }));
     const ref = execSync(`"${out}/ref" "${file}" ${TICKS} | awk '$1<=${TICKS}'`, { maxBuffer: 1 << 28 }).toString();
     const msx = execSync(`"${out}/msxharness" "${out}/t.rom" ${TICKS} 50 2>"${out}/t.err"`, { maxBuffer: 1 << 28 }).toString();
-    const timing = readFileSync(`${out}/t.err`, 'utf8').match(/worst Update (\d+) T, worst frame of ticks (\d+) T, frames over budget (\d+)/);
-    if (timing) [v.worstUpdateT, v.worstFrameT, v.framesOverBudget] = timing.slice(1).map(Number);
+    const timing = readFileSync(`${out}/t.err`, 'utf8').match(/worst Update (\d+) T, worst frame of ticks (\d+) T, frames over budget (\d+), late ticks (\d+), max drift (\d+) frames/);
+    if (timing) [v.worstUpdateT, v.worstFrameT, v.framesOverBudget, v.lateTicks, v.maxDriftFrames] = timing.slice(1).map(Number);
     v.writes = ref.split('\n').length - 1;
     if (sequence) {
       if (ref === msx) v.verdict = 'pass';
@@ -78,7 +78,11 @@ for (const file of walk(join(root, 'public/data/songs')).sort()) {
   }
   db[key] = v;
   writeFileSync(jsonPath, JSON.stringify(db, null, 1) + '\n');
-  console.log(`[${v.verdict.toUpperCase()}] ${key} ${v.worstUpdateT ?? ''}`);
+  console.log(`[${v.verdict.toUpperCase()}] ${key} ${v.worstUpdateT ?? ''} late ${v.lateTicks ?? ''} drift ${v.maxDriftFrames ?? ''}`);
 }
 const all = Object.values(db);
 console.log(`pass ${all.filter((v) => v.verdict === 'pass').length}, fail ${all.filter((v) => v.verdict === 'fail').length}, too-large ${all.filter((v) => v.verdict === 'too-large').length}`);
+const drift = all.filter((v) => v.maxDriftFrames !== undefined).sort((x, y) => y.maxDriftFrames! - x.maxDriftFrames!)[0];
+const late = all.filter((v) => v.lateTicks !== undefined).sort((x, y) => y.lateTicks! - x.lateTicks!)[0];
+const name = (v?: Verdict) => Object.keys(db).find((k) => db[k] === v);
+console.log(`worst drift ${drift?.maxDriftFrames} frames (${name(drift)}), most late ticks ${late?.lateTicks} of ${TICKS} (${name(late)})`);

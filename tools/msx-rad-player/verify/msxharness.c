@@ -2,7 +2,8 @@
  * xz80 core, opcode tables included unchanged) with a VDP frame interrupt every tsmax T-states, starting at 0000h
  * as the cartridge INIT stub leaves it (B = frame rate). Logs "tick reg val" for every Moonsound FM write
  * (C4h/C5h bank 0, C6h/C7h bank 1); tick k starts at the k-th OUT (2Eh) marker; Init's writes are tick 0.
- * stderr: worst T-states of one Update and of one frame's ticks, against the frame budget.
+ * stderr: worst T-states of one Update and of one frame's ticks, against the frame budget; ticks that end after
+ * the next frame interrupt (the player catches up) and the longest lag in whole frames.
  * MSX timing: +1 T-state per opcode fetch (M1 wait). The BUSY bit always reads 0 (no OPL wait modelled).
  * usage: msxharness <rom> <updates> [rate 50|60] */
 #include <stdio.h>
@@ -19,7 +20,7 @@ unsigned long tstates = 0, tsmax;
 static unsigned char addr[2];
 static long tick = 0, done = 0, want;
 static unsigned long long frameBase = 0, tickStart, frameTicks, worstTick = 0, worstFrame = 0, curFrame = (unsigned long long)-1;
-static long overFrames = 0;
+static long overFrames = 0, lateTicks = 0, maxDrift = 0; /* OUT (2Fh) value = frames the tick ends late */
 #ifdef PROFILE
 static unsigned long prof[65536]; /* opcode fetches per address inside Update, dumped as "addr count" */
 #endif
@@ -44,6 +45,7 @@ unsigned int out(int h, int l, int a) {
     break;
   case 0x2F: {
     unsigned long long d = now() - tickStart;
+    if (a > 0) { lateTicks++; if (a > maxDrift) maxDrift = a; }
     if (d > worstTick) worstTick = d;
 #ifdef PROFILE
     fprintf(stderr, "C %ld %llu\n", tick, d);
@@ -52,8 +54,8 @@ unsigned int out(int h, int l, int a) {
     if (frameTicks > worstFrame) worstFrame = frameTicks;
     if (frameTicks > tsmax) overFrames++;
     if (++done >= want) {
-      fprintf(stderr, "budget %lu T/frame, worst Update %llu T, worst frame of ticks %llu T, frames over budget %ld\n",
-              tsmax, worstTick, worstFrame, overFrames);
+      fprintf(stderr, "budget %lu T/frame, worst Update %llu T, worst frame of ticks %llu T, frames over budget %ld, late ticks %ld, max drift %ld frames\n",
+              tsmax, worstTick, worstFrame, overFrames, lateTicks, maxDrift);
       fflush(stdout);
 #ifdef PROFILE
       for (int q = 0; q < 65536; q++) if (prof[q]) fprintf(stderr, "P %04x %lu\n", q, prof[q]);

@@ -1,7 +1,7 @@
 ---
 date: 2026-12-12
 topic: MSX RAD player frame budget (3.58 MHz Z80 + Moonsound)
-status: open
+status: catch-up built; budget per tick still open
 ---
 
 # MSX RAD player: worst-tick T-state budget
@@ -27,6 +27,29 @@ fit the cartridge. Every verdict is register-exact against the reference player
 
 The budget is not met. After the UnpackNote step the worst tick is 2.3x the budget
 (165251 T); the median tune's worst tick is 1.3x (94524 T).
+
+## Late ticks catch up (option 5, built)
+
+Owner decision: "Late ticks catch up". The VDP interrupt (crt0.s) only counts frames in `vblank`
+(`inc (hl)`, saturating at 255); the main loop (radplay.c) takes one frame at a time with a single
+`dec (hl)`, runs the ticks that frame owes, and skips the screen redraw while frames are still owed.
+The player is never re-entered from the interrupt, and the counter is only touched by single Z80
+instructions, so no DI window is needed on a real MSX2. The counter is cleared after Init (screen
+setup enables interrupts; those frames are not owed).
+
+Metric (msxharness, check.ts): the main loop writes `vblank` to the harness port 2Fh at the end of
+each tick = frame interrupts passed since the tick's own frame. A tick is late when that is above 0;
+drift = the largest value.
+
+| Metric, 126 tunes x 3000 ticks | Value |
+|--------------------------------|-------|
+| Register check (end-of-tick state) | 126 / 126 pass |
+| Worst drift | 2 frames (8 tunes, incl. xcessiv.rad and adliborator.rad); 111 tunes 1 frame; 7 tunes 0 |
+| Most late ticks | 754 / 3000 (neointro.rad, neoremix.rad: many ticks just over one frame) |
+| xcessiv.rad | 129 late ticks, drift 2 frames |
+
+Song time does not drift: every owed frame plays its ticks. The audible cost is the 1-2 frame
+shift of the heavy ticks' writes (an OWNER-TEST in openMSX with a Moonsound decides).
 
 ## Moonsound FM write timing (BUSY poll verdict)
 
@@ -113,5 +136,7 @@ as the fallback for what is left.
 - Build: `OUT_DIR=<dir> nice -n 19 sh tools/msx-rad-player/build.sh` (quick build).
 - Check all tunes: `OUT_DIR=<dir> nice -n 19 npx tsx tools/msx-rad-player/verify/check.ts`
   (prints `[PASS] <file> <worst tick T>`).
+- Drift and late ticks: the same check.ts run prints `late <n> drift <frames>` per tune and the worst
+  over all tunes on the last line.
 - Per-function profile of one tick: harness built with `-DPROFILE` counts per-address
   T-states; attribute with the `_CODE` labels of `radplay.lst` (+0x100 load offset).

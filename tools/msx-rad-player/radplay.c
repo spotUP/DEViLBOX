@@ -15,7 +15,22 @@
 #include "radfast.c"
 #undef float
 
+// Frames the VDP interrupt has counted that the main loop has not played yet (crt0.s increments, saturating at 255).
 volatile uint8_t vblank;
+
+// Late ticks catch up (owner decision): a tick heavier than one frame (71590 T) runs on through the next frame
+// interrupts, which keep counting in vblank; the main loop then plays the frames it owes back to back, skipping the
+// screen redraw while behind, so song time never drifts and every tick's register writes stay exactly the
+// reference's. Safe on a real MSX2: the player is never re-entered from the interrupt (the handler only counts), and
+// the counter is shared through single Z80 instructions (inc (hl) in the handler, dec (hl) here) that an interrupt
+// cannot split, so no DI window is needed and no frame is lost.
+static void frameTaken(void) __naked {
+  __asm
+	ld	hl, #_vblank
+	dec	(hl)
+	ret
+  __endasm;
+}
 uint8_t vrate;
 
 __sfr __at 0xC4 msStat;  // read: status (bit 0 BUSY); write: FM address, bank 0
@@ -164,17 +179,20 @@ void main(void) {
   oplForce = 1;
   Init(tune, 0, 0);
   oplForce = 0;
+  vblank = 0;  // put() enables interrupts: frames counted during setup and Init are not owed, song time starts here
   __asm__("ei");
   for (;;) {
     while (!vblank) {}
-    vblank = 0;
+    frameTaken();
     acc += rate5;
     while (acc >= frame5) {
       acc -= frame5;
       tickStart = 0;
       Update();
-      tickEnd = 0;
+      tickEnd = vblank;  // harness marker; the value is how many frame interrupts have passed since this tick's frame
     }
+    if (++frames >= vrate) { frames = 0; if (++sec == 60) { sec = 0; min++; } }
+    if (vblank) continue;  // behind: catch up before spending time on the screen
     for (i = 0; i < 9; i++) {
       uint8_t n = (level[i] + 2) / 3;
       vramAt(4 + i, 0);
@@ -182,7 +200,6 @@ void main(void) {
       for (j = 0; j < 20; j++) vdpData = j < n ? '=' : ' ';
       level[i] = level[i] > 1 ? level[i] - 2 : 0;
     }
-    if (++frames >= vrate) { frames = 0; if (++sec == 60) { sec = 0; min++; } }
     vramAt(14, 0); put2(min); vdpData = ':'; put2(sec);
   }
 }
