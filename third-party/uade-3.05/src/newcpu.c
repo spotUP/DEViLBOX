@@ -1203,6 +1203,17 @@ static int do_specialties (void)
     while (regs.spcflags & SPCFLAG_STOP) {
         if (uadecore_reboot)
 	    return 1;
+#ifdef UADE_WASM
+	/* The requested audio is complete: hand control back while still stopped
+	 * (m68k_run_1 resumes this loop on entry). Running on to the next
+	 * interrupt here keeps writing samples after uadecore_read_size hit 0,
+	 * up to one interrupt period, which overruns any read smaller than that. */
+	{
+	    extern volatile int uadecore_wasm_yield;
+	    if (uadecore_wasm_yield)
+		return 1;
+	}
+#endif
 	do_cycles (4);
 	if (regs.spcflags & (SPCFLAG_INT | SPCFLAG_DOINT)){
 	    int intr = intlev ();
@@ -1243,6 +1254,12 @@ void m68k_run_1 (void)
   int uade_revs = 0;
   int uade_otime = 0;
   int uade_insts = 0;
+#endif
+
+#ifdef UADE_WASM
+  /* Resume a STOP that do_specialties left to yield, before fetching an opcode. */
+  if ((regs.spcflags & SPCFLAG_STOP) && do_specialties ())
+    return;
 #endif
 
   while (1) {

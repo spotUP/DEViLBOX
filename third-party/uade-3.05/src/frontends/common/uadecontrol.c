@@ -27,7 +27,14 @@
 int uade_read_request(struct uade_state *state)
 {
 	struct uade_ipc *ipc = &state->ipc;
+#ifdef UADE_WASM
+	/* One render block (128 stereo s16 frames). A 4096-byte request lets the
+	 * emulator run up to 1024 frames (21 ms) ahead of the audio handed out,
+	 * so the player tick count posted with a block leads what is heard. */
+	uint32_t left = 128 * 4;
+#else
 	uint32_t left = UADE_MAX_MESSAGE_SIZE - sizeof(struct uade_msg);
+#endif
 	return uade_send_u32(UADE_COMMAND_READ, left, ipc) ? 0 : left;
 }
 

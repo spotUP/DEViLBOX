@@ -7,6 +7,8 @@
  * registration (`_uade_wasm_add_extra_file`, the mechanism the worklet's _addCompanionFile uses).
  */
 
+import { forceUadeWorkerEnvironment } from './uadeGlue';
+
 /** The slice of the UADE module the hosts call. Wider users cast further. */
 export interface UadeWasm {
   _uade_wasm_init(sampleRate: number): number;
@@ -41,8 +43,7 @@ export function uadeGlueForWorker(jsCode: string, baseUrl: string): string {
   js = js.replace(/import\.meta\.url/g, `"${baseUrl}/uade/UADE.js"`);
   js = js.replace(/export\s+default\s+/g, 'var createUADE = ');
   js = js.replace(/export\s*\{[^}]*\}/g, '');
-  js = js.replace(/ENVIRONMENT_IS_WEB\s*=\s*!0/g, 'ENVIRONMENT_IS_WEB=false');
-  js = js.replace(/ENVIRONMENT_IS_WORKER\s*=\s*!1/g, 'ENVIRONMENT_IS_WORKER=true');
+  js = forceUadeWorkerEnvironment(js);
   return 'var document = { currentScript: { src: "' + baseUrl + '/uade/UADE.js" }, title: "" };\n' + js;
 }
 
