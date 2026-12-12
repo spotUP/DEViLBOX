@@ -72,6 +72,7 @@ static size_t loop_arena_cap(int len) { return (size_t)8 * 1024 * 1024 + (size_t
 #include "nuade/players/bendaglishsid.h"
 #include "nuade/players/dariuszendeh.h"
 #include "nuade/players/fredgray.h"
+#include "nuade/players/fcbsi.h"
 
 #define NW_MAX_VOICES 64
 #define NW_SNAPSHOT_MAX_VOICES 32
@@ -811,4 +812,67 @@ EMSCRIPTEN_KEEPALIVE int nw_fg_walk(const uint8_t *data, int len, int subsong, i
   out[3] = w.events;
   fg_destroy(p);
   return w.n;
+}
+
+/* Future Composer BSI ("FUCO") walk for the editable grid: runs fcbsi.c and records, per tick:
+ * - a step event (voice -1) on every tick the sequencer steps, carrying the ticks one step lasts (speed + 1);
+ * - a note event per voice that started a note in that step, carrying the note byte's file offset.
+ * out: [0] event count, [1] 1 = song end, 2 = every voice wrapped its sequence, 0 = maxTicks or out full,
+ * [2] the first tick, [3] reserved, then per event: tick, voice, file offset, byte, transpose, instrument,
+ * the period of the note without its slide (fcbsi_periods[byte + transpose]).
+ * Returns the longs written, -1 when the module does not load. */
+#define NW_FCBSI_EVENT 7
+#define NW_FCBSI_PATTERN_OFFSET (4 + 4 * 256)
+
+/* nuade_mixer.h is private to the library; fcbsi_start needs a real voice set. */
+NuadeVoices *nuade_mixer_create(uint32_t voice_count, uint32_t track_count, bool gates);
+void nuade_mixer_destroy(NuadeVoices *mixer);
+
+EMSCRIPTEN_KEEPALIVE int nw_fcbsi_walk(const uint8_t *data, int len, int maxTicks, int32_t *out, int cap) {
+  if (!data || len <= 0 || !out || cap < 4) return -1;
+  FcBsiPlayer *p = fcbsi_create(data, (size_t)len);
+  if (!p) return -1;
+  NuadeVoices *mix = nuade_mixer_create(FCBSI_VOICES, FCBSI_VOICES, false);
+  if (!mix || !fcbsi_start(p, mix)) {
+    if (mix) nuade_mixer_destroy(mix);
+    fcbsi_destroy(p);
+    return -1;
+  }
+  int n = 4, events = 0, reason = 0;
+  bool wrapped[FCBSI_VOICES] = {false};
+  for (int tick = 0; tick < maxTicks; tick++) {
+    if (p->stopped) { reason = 1; break; }
+    if (n + NW_FCBSI_EVENT * (FCBSI_VOICES + 1) > cap) break;
+    uint8_t seq[FCBSI_VOICES];
+    for (int v = 0; v < FCBSI_VOICES; v++) seq[v] = p->voices[v].sequence_pos;
+    const bool steps = p->speed_counter <= 0;
+    fcbsi_tick(p, mix);
+    if (!steps) continue;
+    int32_t *o = out + n;
+    o[0] = tick; o[1] = -1; o[2] = 0; o[3] = (int32_t)p->speed_counter + 1; o[4] = o[5] = o[6] = 0;
+    n += NW_FCBSI_EVENT; events++;
+    bool all = true;
+    for (int v = 0; v < FCBSI_VOICES; v++) {
+      const FcBsiVoice *fv = &p->voices[v];
+      if (fv->sequence_pos < seq[v]) wrapped[v] = true;
+      all = all && wrapped[v];
+      if (fv->duration_counter != (int16_t)fv->default_duration) continue;
+      /* fcbsi_start_note advanced pattern_pos past the note byte (a 16-bit sum, signed as an index) */
+      const int16_t index = (int16_t)(uint16_t)((uint16_t)(fv->pattern_pos - 1) + (fv->pattern << 8));
+      const int32_t at = NW_FCBSI_PATTERN_OFFSET + index;
+      if (at < 0 || at >= len || data[at] >= 0x30) continue;
+      o = out + n;
+      o[0] = tick; o[1] = v; o[2] = at; o[3] = data[at]; o[4] = fv->transpose; o[5] = fv->instrument;
+      o[6] = (int32_t)(uint16_t)(fv->period - fv->slide_amount);
+      n += NW_FCBSI_EVENT; events++;
+    }
+    if (all) { reason = 2; break; }
+  }
+  out[0] = events;
+  out[1] = reason;
+  out[2] = 0;
+  out[3] = 0;
+  nuade_mixer_destroy(mix);
+  fcbsi_destroy(p);
+  return n;
 }

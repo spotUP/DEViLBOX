@@ -251,6 +251,7 @@ registerEditableFormat({ formatId: "peterVerswyvelenPacker", label: "Peter Versw
 registerEditableFormat({ formatId: "dariusZendeh", label: "Darius Zendeh", patternCodec: { kind: "fixed" }, exporter: { module: "DariusZendehExporter", fn: "exportDariusZendeh", byLayout: true, ext: "dz" } });
 registerEditableFormat({ formatId: "tronic", label: "Tronic", patternCodec: { kind: "fixed" }, exporter: { module: "TronicExporter", fn: "exportTronic", byLayout: true, ext: "dp" } });
 registerEditableFormat({ formatId: "fredGray", label: "Fred Gray", patternCodec: { kind: "fixed" }, exporter: { module: "FredGrayExporter", fn: "exportFredGray", byLayout: true, ext: "gray" } });
+registerEditableFormat({ formatId: "fcBsi", label: "Future Composer BSI", patternCodec: { kind: "fixed" }, exporter: { module: "FCBSIExporter", fn: "exportFCBSI", byLayout: true, ext: "bsi" } });
 
 // ── UI capability blocks (plan 2026-12-06 format-relevant UI, Phase 0) ──────
 // Core families only; every other format stays unrestricted (owner answer 3).

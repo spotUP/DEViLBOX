@@ -716,9 +716,9 @@ export function parseFCFile(buffer: ArrayBuffer, filename: string, moduleBase = 
     return stubTrackerSong(filename, 'Follin Player II');
   }
 
-  // FC BSI ("FUCO" magic) — return stub; full parsing not yet implemented.
+  // FC BSI ("FUCO" magic) is its own format: FCBSIParser.ts (AmigaFormatParsers routes it there first).
   if (isFUCOFormat(buf)) {
-    return stubTrackerSong(filename, 'FC BSI');
+    throw new Error('Future Composer BSI module: parse with FCBSIParser');
   }
 
   const magic = String.fromCharCode(buf[0], buf[1], buf[2], buf[3]);

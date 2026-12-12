@@ -63,6 +63,7 @@ export interface NuadeModule {
   _nw_bds_layout(data: number, len: number, out: number, cap: number): number;
   _nw_dz_layout(data: number, len: number, out: number, cap: number): number;
   _nw_fg_walk(data: number, len: number, subsong: number, maxTicks: number, out: number, cap: number): number;
+  _nw_fcbsi_walk(data: number, len: number, maxTicks: number, out: number, cap: number): number;
 }
 
 

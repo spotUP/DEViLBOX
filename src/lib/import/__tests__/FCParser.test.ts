@@ -86,15 +86,8 @@ describe('parseFCFile — starglide1.fc', () => {
 // ── Parse FC BSI — newtek.bsi ─────────────────────────────────────────────────
 
 describe('parseFCFile — newtek.bsi', () => {
-  it('parses without throwing', () => {
-    expect(() => parseFCFile(loadBuf(FILE_BSI), 'newtek.bsi')).not.toThrow();
-  });
-  it('reports format capabilities', () => {
-    const song = parseFCFile(loadBuf(FILE_BSI), 'newtek.bsi');
-    const report = analyzeFormat(song, 'newtek.bsi');
-    console.log('\n' + formatReportToString(report));
-    expect(typeof report.format).toBe('string');
-    expect(report.numChannels).toBeGreaterThan(0);
+  it('refuses the BSI variant (FCBSIParser.ts parses it)', () => {
+    expect(() => parseFCFile(loadBuf(FILE_BSI), 'newtek.bsi')).toThrow(/FCBSIParser/);
   });
 });
 

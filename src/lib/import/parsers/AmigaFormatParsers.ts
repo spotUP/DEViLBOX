@@ -297,6 +297,14 @@ export async function tryRouteFormat(
   // fall through to UADE automatically when the native parser rejects them.
   // Audio routed to Hippel WASM engine (libtfmxaudiodecoder auto-detects FC sub-format).
   if (isFCFormat(filename)) {
+    // Future Composer BSI ("FUCO"): editable grid from nuade's replayer walk; UADE plays.
+    const { isFCBSIFormat, parseFCBSIFile } = await import('@lib/import/formats/FCBSIParser');
+    if (isFCBSIFormat(buffer)) {
+      return withNativeThenUADE('fcbsi', ctx,
+        (buf: Uint8Array | ArrayBuffer, name: string) =>
+          parseFCBSIFile(buf instanceof Uint8Array ? buf.buffer as ArrayBuffer : buf as ArrayBuffer, name),
+        'FCBSIParser', { injectUADE: true });
+    }
     if (prefs.fc !== 'uade') {
       try {
         const { parseFCFile } = await import('@lib/import/formats/FCParser');
