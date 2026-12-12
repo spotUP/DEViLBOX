@@ -56,7 +56,13 @@ describe('SidMon 1.0 note on a blank row', { timeout: 120000 }, () => {
       // The sample pointers (registers 0 and 1) move with the module, which grew by a row; length, period and volume must not.
       const timing = (e: string) => { const r = e.split(':')[1]; return r !== '0' && r !== '1'; };
       const a = eventsOfVoice(was, v).filter(timing), b = eventsOfVoice(now, v).filter(timing);
-      if (v !== at!.ch) expect(b, `voice ${v} unchanged`).toEqual(a);
+      // Same writes in the same order; a write may land one 10 ms chunk off: UADE now runs in 128-frame blocks (ac33fe001c), so
+      // the player's extra cycles for the added note can carry a later write across a chunk edge.
+      const regValue = (e: string) => e.slice(e.indexOf(':') + 1), chunkOf = (e: string) => Number(e.split(':')[0]);
+      if (v !== at!.ch) {
+        expect(b.map(regValue), `voice ${v} unchanged`).toEqual(a.map(regValue));
+        expect(b.every((e, i) => Math.abs(chunkOf(e) - chunkOf(a[i]!)) <= 1), `voice ${v} on time`).toBe(true);
+      }
       else expect(b.join() === a.join(), 'the edited voice plays the new note').toBe(false);
     }
   });

@@ -29,8 +29,10 @@ async function voicesMatching(rel: string): Promise<{ matched: number; octaves: 
   for (let ch = 0; ch < grid.length; ch++) {
     if (grid[ch].length < 8) continue;
     let best = 0;
-    for (let v = 0; v < 4; v++) for (const skip of [0, 1]) {
-      const g = grid[ch].slice(skip, skip + 12), p = paula.loose[v].slice(0, 12);
+    // Either side may lead by one note: the grid's first row, or the player's init period write (856 = 13 on every voice),
+    // which the log sees since a load runs only one 128-frame block (ac33fe001c) before the log is switched on.
+    for (let v = 0; v < 4; v++) for (const [skip, pskip] of [[0, 0], [1, 0], [0, 1]] as const) {
+      const g = grid[ch].slice(skip, skip + 12), p = paula.loose[v].slice(pskip, pskip + 12);
       let k = 0; while (k < Math.min(g.length, p.length) && g[k] === p[k]) k++;
       best = Math.max(best, k);
     }

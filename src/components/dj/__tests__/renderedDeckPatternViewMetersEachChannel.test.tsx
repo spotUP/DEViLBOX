@@ -115,11 +115,12 @@ describe('a rendered module deck\'s pattern view meters each channel', () => {
     holder.positionSec = ONSET_SEC + 0.05;
     act(() => runFrames(2));
     expect(fills.length).toBeGreaterThan(0);
-    // ReadOnlyPatternCanvas columns at its default 400 px: 170 px each, meters drawn
-    // relative to the first column. Channel 2 is x 170..340; every segment lies there.
+    // ReadOnlyPatternCanvas draws the deck song's format columns (MOD: 136 px each since
+    // 9b288e41be), meters drawn relative to the first column. Channel 2 is x 136..272;
+    // every segment, swing included, lies there.
     for (const x of fills) {
-      expect(x).toBeGreaterThanOrEqual(170);
-      expect(x).toBeLessThan(340);
+      expect(x).toBeGreaterThanOrEqual(136);
+      expect(x).toBeLessThan(272);
     }
 
     // A stopped deck shows no meters.

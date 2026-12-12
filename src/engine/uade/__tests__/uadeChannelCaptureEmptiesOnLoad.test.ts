@@ -44,7 +44,11 @@ describe('UADE channel capture', () => {
     expect(load()).toBe(0);
     expect(captured(), 'after a reset and load, likewise').toBe(fresh);
 
-    // And it fills again as the song renders: the worklet's read of one quantum gets the quantum.
+    // And it fills again as the song renders: the worklet's read of one quantum gets the quantum. UADE reads in
+    // 128-frame blocks (ac33fe001c), so the load leaves its last block in the pipe with its channels already in `fresh`:
+    // the first render is served from it and captures nothing new; the next one runs the emulator.
+    w._uade_wasm_render!(L, R, 128);
+    expect(captured(), 'the first render plays the block the load produced').toBe(0);
     w._uade_wasm_render!(L, R, 128);
     expect(captured(128)).toBe(128);
   }, 60_000);
