@@ -59,3 +59,23 @@ then has to be measured per family), or vendor a third-party DOS player with a c
 - Limit of the check: the reference is the source the AdPlug WASM compiles, not the WASM itself (the WASM has no raw
   register log). Real AdLib / DOSBox timing (PIT rate, write delays) is not covered by it; that is the owner test.
 - Not done: RAD tune description text is not shown in the scroller (title BY author scrolls instead); other families.
+
+## A2M / A2T (2026-12-12)
+
+- Driver: `tools/dos-rad-player/a2mplay.cpp` wraps AdPlug's `a2m-v2.cpp` (ported from AT2's own source, plus its LZH/LZW/
+  LZSS/aPLib depackers) with the libc shim in `tools/dos-rad-player/shim/`. Built by `build.sh` -> `public/dos/a2mplay.exe`
+  (111,674 bytes, MZ image with the .COM layout: CS=SS=PSP, IP=100h, .bss moved to 10000h by `link-flat.mjs --exe`).
+- Memory: unpacked v9-14 song structures (255 FM register tables, ~245 KB pattern buffers) do not fit conventional memory.
+  The heap is extended memory: XMS (HIMEM.SYS: query, alloc largest block, lock, local A20) or, without XMS, INT 15h 88h
+  plus fast A20 (port 92h) at 1 MB. Unreal mode loads DS, ES and SS with a 4 GB descriptor. Out of memory prints a message
+  and exits; the vendored code never checks allocations, so returning NULL corrupted memory (the original IP 15edh fault).
+- Timer ISR loads a 16-bit SP (`isrStack` stays below 64 KB): in real mode SS B-bit is 0, so a 32-bit stack address
+  wrapped and overwrote code. Shared with radplay.com (rebuilt, RAD re-verified 6 x 3001 ticks, 0 mismatches).
+- Package: driver + DBXR tail + uint32 song length + original .a2m/.a2t bytes, MZ size words re-stamped (`packDosA2m`,
+  cap 256 KB; largest corpus file is 37,885 bytes).
+- Export: dialog mode `dosCom` shows "MS-DOS AdLib Program (.exe)" when the loaded AdPlug file has an A2M/A2T signature.
+  Known gap: it packs the original file bytes, so grid edits are not exported (needs an A2M writer).
+- Per-tick check: `verify.sh` runs A2M songs against `verify/ref-a2m.cpp` (native a2m-v2) and compares OPL writes and PIT
+  divisor per tick; the harness emulates an XMS driver (INT 2Fh 4300h/4310h, entry F000:0010). 4 songs x 3001 ticks,
+  0 mismatches. Corpus run (277 songs, 1000 ticks): see ledger row ROM-OPL-DOS-A2M corpus.
+- Not covered: INT 15h fallback path (harness has XMS only); real hardware / DOSBox timing (owner test).
