@@ -10,6 +10,13 @@ import { parseQuartetFile } from '../QuartetParser';
 import { exportQuartet } from '@/lib/export/QuartetExporter';
 import { encodeVariableBlock } from '@/engine/uade/UADEPatternEncoder';
 import { buildQuartetGrid, quartetSongBases, applyQuartetGridEdits, QUARTET_ROWS_PER_PATTERN } from '../quartetPsgGrid';
+import { beforeAll as beforeAllQuartet, afterAll as afterAllQuartet } from 'vitest';
+import { installWasmNodeFetch } from '@/lib/import/__tests__/helpers/dwNodeFetch';
+
+// Quartet PSG instrument macros decode in WASM; serve public/quartet in node.
+let restoreQuartetFetch: () => void = () => {};
+beforeAllQuartet(() => { restoreQuartetFetch = installWasmNodeFetch('quartet', 'Quartet'); });
+afterAllQuartet(() => restoreQuartetFetch());
 
 const FIXTURES = [
   'public/data/songs/quartet-psg/horror zombies from crypt.sqt',

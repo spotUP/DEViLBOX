@@ -6,6 +6,13 @@ import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { isQuartetFormat, parseQuartetFile } from '../formats/QuartetParser';
 import { analyzeFormat, formatReportToString } from './formatAnalysis';
+import { beforeAll as beforeAllQuartet, afterAll as afterAllQuartet } from 'vitest';
+import { installWasmNodeFetch } from '@/lib/import/__tests__/helpers/dwNodeFetch';
+
+// Quartet PSG instrument macros decode in WASM; serve public/quartet in node.
+let restoreQuartetFetch: () => void = () => {};
+beforeAllQuartet(() => { restoreQuartetFetch = installWasmNodeFetch('quartet', 'Quartet'); });
+afterAllQuartet(() => restoreQuartetFetch());
 
 const REF = resolve(import.meta.dirname, '../../../../public/data/songs');
 const FILE1 = resolve(REF, 'quartet-psg/horror zombies from crypt.sqt');

@@ -55,6 +55,7 @@ import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { encodeMODCell, decodeMODCell } from '@/engine/uade/encoders/MODEncoder';
 import { quartetEncoder } from '@/engine/uade/encoders/QuartetEncoder';
 import { buildQuartetGrid, QUARTET_ROWS_PER_PATTERN } from './quartetPsgGrid';
+import { decodeQuartetPsgInstruments, quartetPsgMacros } from './QuartetPsgInstrWasm';
 import { buildQuartetStGrid, buildQuartetStInstruments, QUARTET_ST_VOICES, QUARTET_ST_ROWS_PER_PATTERN } from './quartetStGrid';
 import {
   buildQuartetPcmGrid, buildQuartetPcmInstruments, QUARTET_PCM_TICK_HZ, QUARTET_PCM_VOICES,
@@ -566,14 +567,17 @@ export async function parseQuartetFile(
   if (grid && tunes) {
     if (grid.instruments.length) {
       instruments.length = 0;
-      for (const d of grid.instruments) {
+      const decoded = await decodeQuartetPsgInstruments(buf, grid.instruments.map(d => d.offset));
+      grid.instruments.forEach((d, i) => {
+        const def = decoded[i];
         instruments.push({
           // the AY/YM-2149 square voice (chip 6) the PMD / VGM importers use, so the instrument plays from the keyboard;
-          // shortcut: plain tone, the 14-byte definition (volume sequence, noise, vibrato) is not mapped yet, needs the WASM decoder
+          // its 14-byte definition (mixer, volume sequence, sweep / vibrato, octave down) as macros, decoded in quartet-wasm
           id: d.number + 1, name: d.name, type: 'synth' as const, synthType: 'FurnaceAY' as const,
-          furnace: { ...DEFAULT_FURNACE, chipType: 6, ops: 2 } as FurnaceConfig, effects: [], volume: 0, pan: 0,
+          furnace: { ...DEFAULT_FURNACE, chipType: 6, ops: 2, macros: def ? quartetPsgMacros(def) : [] } as FurnaceConfig,
+          effects: [], volume: 0, pan: 0,
         } as InstrumentConfig);
-      }
+      });
     } else if (instruments[0]) instruments[0].name = 'YM-2149 tone';
     return {
       name: `${moduleName} [${label}]`,

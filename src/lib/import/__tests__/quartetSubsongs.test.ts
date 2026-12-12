@@ -15,6 +15,13 @@ import { quartetSongBases } from '../formats/quartetPsgGrid';
 import { subsongStatus } from '@/lib/tracker/subsongSwitch';
 import { uadeEditableLoadArgs } from '@/engine/uade/uadeLoadArgs';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
+import { beforeAll as beforeAllQuartet, afterAll as afterAllQuartet } from 'vitest';
+import { installWasmNodeFetch } from '@/lib/import/__tests__/helpers/dwNodeFetch';
+
+// Quartet PSG instrument macros decode in WASM; serve public/quartet in node.
+let restoreQuartetFetch: () => void = () => {};
+beforeAllQuartet(() => { restoreQuartetFetch = installWasmNodeFetch('quartet', 'Quartet'); });
+afterAllQuartet(() => restoreQuartetFetch());
 
 vi.mock('@/engine/uade/UADEEngine', () => ({ UADEEngine: { hasInstance: () => true, getInstance: () => ({}) } }));
 const scanGrid = vi.hoisted(() => ({ name: 'uade-scan-grid', patterns: [], instruments: [] }));

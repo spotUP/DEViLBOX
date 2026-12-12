@@ -11,6 +11,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { songBytes, songFile } from '../test/songPath';
+import { installWasmNodeFetch } from '@/lib/import/__tests__/helpers/dwNodeFetch';
 
 
 function countNotes(song: any): number {
@@ -617,7 +618,9 @@ describe('Native parser tests', () => {
     const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
     const { isQuartetFormat, parseQuartetFile } = await import('@lib/import/formats/QuartetParser');
     expect(isQuartetFormat(ab, 'warlock_the_avenger.sqt')).toBe(true);
-    const song = await parseQuartetFile(ab, 'warlock_the_avenger.sqt');
+    // Quartet PSG instrument macros decode in WASM; serve public/quartet in node for this test only
+    const restoreQuartetFetch = installWasmNodeFetch('quartet', 'Quartet');
+    const song = await parseQuartetFile(ab, 'warlock_the_avenger.sqt').finally(restoreQuartetFetch);
     logResult('Quartet', song);
     expect(song).toBeTruthy();
     expect(song.format).toBeTruthy();

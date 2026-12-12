@@ -10,6 +10,13 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { parseQuartetFile } from '../QuartetParser';
 import { buildQuartetPcmGrid, readQuartetPcmSamples, quartetPcmPeriod } from '../quartetPcmGrid';
+import { beforeAll as beforeAllQuartet, afterAll as afterAllQuartet } from 'vitest';
+import { installWasmNodeFetch } from '@/lib/import/__tests__/helpers/dwNodeFetch';
+
+// Quartet PSG instrument macros decode in WASM; serve public/quartet in node.
+let restoreQuartetFetch: () => void = () => {};
+beforeAllQuartet(() => { restoreQuartetFetch = installWasmNodeFetch('quartet', 'Quartet'); });
+afterAllQuartet(() => restoreQuartetFetch());
 
 const DIR = join(process.cwd(), 'public/data/songs/quartet');
 const song = new Uint8Array(readFileSync(join(DIR, 'qpa.DemoMusic')));

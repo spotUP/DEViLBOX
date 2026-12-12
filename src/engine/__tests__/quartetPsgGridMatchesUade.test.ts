@@ -10,6 +10,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gridNoteOnsMs, uadeNoteOnsMs, matchOnsets } from './gridOracle';
 import { parseQuartetFile } from '@/lib/import/formats/QuartetParser';
+import { beforeAll as beforeAllQuartet, afterAll as afterAllQuartet } from 'vitest';
+import { installWasmNodeFetch } from '@/lib/import/__tests__/helpers/dwNodeFetch';
+
+// Quartet PSG instrument macros decode in WASM; serve public/quartet in node.
+let restoreQuartetFetch: () => void = () => {};
+beforeAllQuartet(() => { restoreQuartetFetch = installWasmNodeFetch('quartet', 'Quartet'); });
+afterAllQuartet(() => restoreQuartetFetch());
 
 const NAME = 'horror zombies from crypt.sqt';
 const SONG = `public/data/songs/quartet-psg/${NAME}`;
