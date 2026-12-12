@@ -419,7 +419,8 @@ export async function setSampleData(
 }
 
 /**
- * Set a sample's loop in place; the PCM stays. Points are frames of the sample.
+ * Set a sample's loop in place; the PCM stays. Points are frames of the sample;
+ * an end at or before the start loops to the end of the sample.
  * loopType: 'off' | 'forward' | 'pingpong'.
  */
 export async function setSampleLoop(
@@ -430,7 +431,11 @@ export async function setSampleLoop(
 ): Promise<boolean> {
   const m = await getModule();
   const type = loopType === 'off' ? 0 : loopType === 'pingpong' ? 2 : 1;
-  return m._osl_set_sample_loop(sampleIndex, Math.max(0, Math.round(loopStart)), Math.max(0, Math.round(loopEnd)), type) === 1;
+  const start = Math.max(0, Math.round(loopStart));
+  let end = Math.max(0, Math.round(loopEnd));
+  // SampleConfig reads end <= start as "to the end of the sample" (0/0 = whole sample); the soundlib needs a real end.
+  if (type !== 0 && end <= start) end = (await getSampleInfo(sampleIndex)).length;
+  return m._osl_set_sample_loop(sampleIndex, start, end, type) === 1;
 }
 
 /**
