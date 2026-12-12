@@ -267,7 +267,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
               <CustomSelect
                 value={instrument.synthType}
                 onChange={(v) => handleSynthTypeChange(instrument, v as SynthType, onChange)}
-                className="px-2 py-1 text-sm font-medium bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary hover:border-dark-borderLight focus:border-accent-primary focus:outline-none cursor-pointer"
+                className="h-6 px-2 py-0 text-sm font-medium bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary hover:border-dark-borderLight focus:border-accent-primary focus:outline-none cursor-pointer"
                 title="Switch synth type"
                 options={SYNTH_CATEGORIES.map((category) => ({
                   label: category.name,

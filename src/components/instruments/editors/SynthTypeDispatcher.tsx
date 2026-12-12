@@ -873,7 +873,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             {hasFurnaceHardware ? (
               <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
                 onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
-                className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
+                className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
                   uiMode === 'hardware'
                     ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
                     : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
@@ -1004,7 +1004,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           customHeaderControls={
             <div className="flex items-center gap-2">
               <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
-                className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
+                className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
                   uiMode === 'hardware'
                     ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
                     : 'bg-dark-bgTertiary text-text-secondary hover:text-text-primary hover:bg-dark-bgHover border border-dark-borderLight'
@@ -1879,7 +1879,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           customHeaderControls={
             <div className="flex items-center gap-2">
               <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
-                className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
+                className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
                   uiMode === 'hardware'
                     ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
                     : 'bg-dark-bgTertiary text-text-secondary hover:text-text-primary hover:bg-dark-bgHover border border-dark-borderLight'
@@ -2177,7 +2177,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                     {/* Mode Toggle: Switch to Synth */}
                     <Button variant="default" size="sm"
                       onClick={handleDisableSpeech}
-                      className="p-1.5 rounded transition-all flex items-center gap-1.5 px-2 bg-dark-bgTertiary text-text-muted hover:text-accent-warning hover:bg-accent-warning/10 border border-dark-borderLight"
+                      className="h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 bg-dark-bgTertiary text-text-muted hover:text-accent-warning hover:bg-accent-warning/10 border border-dark-borderLight"
                       title="Switch to Synth Mode"
                     >
                       <Music size={14} />
@@ -2186,7 +2186,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
 
                     <Button variant="default" size="sm"
                       onClick={() => handleChange({ isLive: !instrument.isLive })}
-                      className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
+                      className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
                         instrument.isLive
                           ? 'bg-accent-success/20 text-accent-success ring-1 ring-accent-success/50 animate-pulse-glow'
                           : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
@@ -2290,7 +2290,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                 <div className="flex items-center gap-2">
                   <Button variant="default" size="sm"
                     onClick={() => handleChange({ isLive: !instrument.isLive })}
-                    className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
+                    className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
                       instrument.isLive
                         ? 'bg-accent-success/20 text-accent-success ring-1 ring-accent-success/50 animate-pulse-glow'
                         : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
@@ -2356,7 +2356,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                 <div className="flex items-center gap-2">
                   <Button variant="default" size="sm"
                     onClick={() => handleChange({ isLive: !instrument.isLive })}
-                    className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
+                    className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
                       instrument.isLive
                         ? 'bg-accent-success/20 text-accent-success ring-1 ring-accent-success/50 animate-pulse-glow'
                         : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
@@ -2422,7 +2422,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                 <div className="flex items-center gap-2">
                   <Button variant="default" size="sm"
                     onClick={() => handleChange({ isLive: !instrument.isLive })}
-                    className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
+                    className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
                       instrument.isLive
                         ? 'bg-accent-success/20 text-accent-success ring-1 ring-accent-success/50 animate-pulse-glow'
                         : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
@@ -2571,7 +2571,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             hasHardware ? (
               <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
                 onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
-                className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
+                className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
                   uiMode === 'hardware'
                     ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
                     : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
@@ -2804,7 +2804,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             hasHardware ? (
               <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
                 onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
-                className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
+                className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
                   uiMode === 'hardware'
                     ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
                     : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
@@ -2835,7 +2835,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                   {hasHardware && (
                     <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
                       onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
-                      className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
+                      className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
                         uiMode === 'hardware'
                           ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
                           : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
@@ -2849,7 +2849,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
 
                   <Button variant="default" size="sm"
                     onClick={() => handleChange({ isLive: !instrument.isLive })}
-                    className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
+                    className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
                       instrument.isLive
                         ? 'bg-accent-success/20 text-accent-success ring-1 ring-accent-success/50 animate-pulse-glow'
                         : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
@@ -3125,7 +3125,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           customHeaderControls={
             <div className="flex items-center gap-2">
               <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
-                className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
+                className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
                   uiMode === 'hardware'
                     ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
                     : 'bg-dark-bgTertiary text-text-secondary hover:text-text-primary hover:bg-dark-bgHover border border-dark-borderLight'
@@ -3201,7 +3201,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           customHeaderControls={
             <div className="flex items-center gap-2">
               <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
-                className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
+                className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
                   uiMode === 'hardware'
                     ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
                     : 'bg-dark-bgTertiary text-text-secondary hover:text-text-primary hover:bg-dark-bgHover border border-dark-borderLight'
@@ -3346,7 +3346,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                   {/* Native/Visual UI Toggle */}
                   <Button variant="default" size="sm"
                     onClick={() => setVstUiMode(vstUiMode === 'custom' ? 'generic' : 'custom')}
-                    className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
+                    className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
                       vstUiMode === 'custom'
                         ? 'bg-accent-warning/20 text-accent-warning ring-1 ring-accent-warning/50'
                         : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
@@ -3361,7 +3361,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
 
                   <Button variant="default" size="sm"
                     onClick={() => handleChange({ isLive: !instrument.isLive })}
-                    className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
+                    className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
                       instrument.isLive
                         ? 'bg-accent-success/20 text-accent-success ring-1 ring-accent-success/50 animate-pulse-glow'
                         : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
@@ -3436,7 +3436,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                   {/* Native/Visual UI Toggle */}
                   <Button variant="default" size="sm"
                     onClick={() => setVstUiMode(vstUiMode === 'custom' ? 'generic' : 'custom')}
-                    className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
+                    className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
                       vstUiMode === 'custom'
                         ? 'bg-accent-success/20 text-accent-success ring-1 ring-accent-success/50'
                         : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
@@ -3451,7 +3451,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
 
                   <Button variant="default" size="sm"
                     onClick={() => handleChange({ isLive: !instrument.isLive })}
-                    className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
+                    className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
                       instrument.isLive
                         ? 'bg-accent-success/20 text-accent-success ring-1 ring-accent-success/50 animate-pulse-glow'
                         : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
@@ -3525,7 +3525,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                 <div className="flex items-center gap-2">
                   <Button variant="default" size="sm" data-ui="button" aria-pressed={vstUiMode === 'custom'}
                     onClick={() => setVstUiMode(vstUiMode === 'custom' ? 'generic' : 'custom')}
-                    className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
+                    className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
                       vstUiMode === 'custom'
                         ? 'bg-accent-secondary/20 text-accent-secondary ring-1 ring-accent-secondary/50'
                         : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
@@ -3540,7 +3540,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
 
                   <Button variant="default" size="sm"
                     onClick={() => handleChange({ isLive: !instrument.isLive })}
-                    className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
+                    className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
                       instrument.isLive
                         ? 'bg-accent-success/20 text-accent-success ring-1 ring-accent-success/50 animate-pulse-glow'
                         : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
@@ -3614,7 +3614,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                 <div className="flex items-center gap-2">
                   <Button variant="default" size="sm" data-ui="button" aria-pressed={vstUiMode === 'custom'}
                     onClick={() => setVstUiMode(vstUiMode === 'custom' ? 'generic' : 'custom')}
-                    className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
+                    className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
                       vstUiMode === 'custom'
                         ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
                         : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
@@ -3629,7 +3629,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
 
                   <Button variant="default" size="sm"
                     onClick={() => handleChange({ isLive: !instrument.isLive })}
-                    className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
+                    className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
                       instrument.isLive
                         ? 'bg-accent-success/20 text-accent-success ring-1 ring-accent-success/50 animate-pulse-glow'
                         : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
@@ -3703,7 +3703,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                 <div className="flex items-center gap-2">
                   <Button variant="default" size="sm"
                     onClick={() => setVstUiMode(vstUiMode === 'custom' ? 'generic' : 'custom')}
-                    className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
+                    className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
                       vstUiMode === 'custom'
                         ? 'bg-accent-warning/20 text-accent-warning ring-1 ring-accent-warning/50'
                         : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
@@ -3718,7 +3718,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
 
                   <Button variant="default" size="sm"
                     onClick={() => handleChange({ isLive: !instrument.isLive })}
-                    className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
+                    className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
                       instrument.isLive
                         ? 'bg-accent-success/20 text-accent-success ring-1 ring-accent-success/50 animate-pulse-glow'
                         : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'

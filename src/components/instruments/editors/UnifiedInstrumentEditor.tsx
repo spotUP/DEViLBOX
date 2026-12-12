@@ -431,7 +431,7 @@ export const UnifiedInstrumentEditor: React.FC<UnifiedInstrumentEditorProps> = (
           hasHardwareGeneric ? (
             <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
               onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
-              className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
+              className={`h-6 py-0 rounded transition-all flex items-center gap-1.5 px-2 ${
                 uiMode === 'hardware'
                   ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
                   : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
