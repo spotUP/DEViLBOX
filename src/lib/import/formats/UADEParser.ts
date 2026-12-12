@@ -1678,6 +1678,7 @@ function scanSamplerInstrument(instrId: number, instrName: string, ptr: number, 
   let pcm = sample.pcm instanceof Uint8Array
     ? sample.pcm
     : new Uint8Array(sample.pcm);
+  const chipLength = pcm.length;
 
   // Upsample low-rate captures to the Amiga standard rate (8363 Hz).
   // Formats like Maniacs of Noise play samples at low periods (high period values)
@@ -1719,7 +1720,10 @@ function scanSamplerInstrument(instrId: number, instrName: string, ptr: number, 
     loopEnd,
   );
   // Attach chip RAM address so SampleEditor can call write-back after edits.
-  if (instr.sample) instr.sample.uadeSamplePtr = ptr;
+  if (instr.sample) {
+    instr.sample.uadeSamplePtr = ptr;
+    instr.sample.uadeSampleLength = chipLength;
+  }
   return instr;
 }
 

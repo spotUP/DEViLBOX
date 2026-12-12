@@ -239,6 +239,8 @@ export interface SampleConfig {
 
   /** Amiga chip RAM address for UADE enhanced-mode write-back. */
   uadeSamplePtr?: number;
+  /** Byte length of the 8-bit chip RAM sample at uadeSamplePtr; a write-back never goes past it. */
+  uadeSampleLength?: number;
 
   /** Future Player raw binary instrument pointer (for per-note preview via WASM) */
   fpInstrPtr?: number;

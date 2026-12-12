@@ -17,6 +17,21 @@ vi.mock('@engine/ToneEngine', () => ({
 }));
 const neural = vi.fn(async (b: AudioBuffer) => ({ buffer: b, dataUrl: 'unused' }));
 vi.mock('@utils/audio/NeuralEnhancerWorker', () => ({ runNeuralEnhancement: (b: AudioBuffer) => neural(b) }));
+// Chip RAM model: one log of reads and writes, in call order.
+const chipLog: { op: 'read' | 'write'; ptr: number; bytes: Uint8Array }[] = [];
+vi.mock('@engine/uade/UADEEngine', () => ({
+  UADEEngine: {
+    hasInstance: () => true,
+    getInstance: () => ({
+      readMemory: async (ptr: number, length: number) => {
+        const bytes = new Uint8Array(length).fill(7);
+        chipLog.push({ op: 'read', ptr, bytes });
+        return bytes;
+      },
+      setInstrumentSample: (ptr: number, bytes: Uint8Array) => { chipLog.push({ op: 'write', ptr, bytes }); },
+    }),
+  },
+}));
 let encoded = 0;
 vi.mock('@utils/audio/SampleProcessing', () => ({ bufferToDataUrl: async () => `data:audio/wav;base64,ENH${++encoded}` }));
 
@@ -33,6 +48,7 @@ const songInstruments = (): InstrumentConfig[] => [
 
 beforeEach(() => {
   neural.mockClear();
+  chipLog.length = 0;
   vi.stubGlobal('fetch', vi.fn(async () => ({ arrayBuffer: async () => new ArrayBuffer(8) })));
   useInstrumentStore.setState({ instruments: songInstruments() });
 });
@@ -71,5 +87,35 @@ describe('Enhance All Samples', () => {
     useInstrumentStore.getState().updateInstrument(2, { parameters: { sampleUrl: 'data:B2' } });
     await store.setEnabled(true);
     expect(neural).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes a chip RAM sample back at its own byte length and Off restores the bytes read before any write', async () => {
+    await useEnhanceAllSamplesStore.getState().setEnabled(false); // previous test left it On
+    // Enhanced output at 48 kHz is 5.75x the 8-bit chip sample; the write must stay inside the chip sample.
+    const long = {
+      numberOfChannels: 1, sampleRate: 48000, length: 23, duration: 23 / 48000,
+      getChannelData: () => new Float32Array(23).fill(0.5),
+    } as unknown as AudioBuffer;
+    neural.mockImplementation(async () => ({ buffer: long, dataUrl: 'unused' }));
+    const chipSample = (url: string, ptr: number, len?: number) => ({ ...sampleRec(url), uadeSamplePtr: ptr, uadeSampleLength: len });
+    useInstrumentStore.setState({ instruments: [
+      { ...base, id: 11, name: 'Chip A', parameters: { sampleUrl: 'data:U1' }, sample: chipSample('data:U1', 0x1000, 4), uadeChipRam: { moduleBase: 0, moduleSize: 0, instrBase: 0, instrSize: 0, sections: {} } },
+      { ...base, id: 12, name: 'Chip B', parameters: { sampleUrl: 'data:U2' }, sample: chipSample('data:U2', 0x1004, 4), uadeChipRam: { moduleBase: 0, moduleSize: 0, instrBase: 0, instrSize: 0, sections: {} } },
+      // Imported before the chip length was recorded: no bound known, so no chip write at all.
+      { ...base, id: 13, name: 'Chip C', parameters: { sampleUrl: 'data:U3' }, sample: chipSample('data:U3', 0x1008), uadeChipRam: { moduleBase: 0, moduleSize: 0, instrBase: 0, instrSize: 0, sections: {} } },
+    ] as unknown as InstrumentConfig[] });
+
+    await useEnhanceAllSamplesStore.getState().setEnabled(true);
+    neural.mockReset();
+    neural.mockImplementation(async (b: AudioBuffer) => ({ buffer: b, dataUrl: 'unused' }));
+    const writes = chipLog.filter((e) => e.op === 'write');
+    expect(writes.map((w) => [w.ptr, w.bytes.length])).toEqual([[0x1000, 4], [0x1004, 4]]);
+    expect(Array.from(writes[0].bytes)).toEqual([64, 64, 64, 64]);
+    const firstWrite = chipLog.findIndex((e) => e.op === 'write');
+    expect(chipLog.slice(0, firstWrite).map((e) => [e.op, e.ptr, e.bytes.length])).toEqual([['read', 0x1000, 4], ['read', 0x1004, 4]]);
+
+    chipLog.length = 0;
+    await useEnhanceAllSamplesStore.getState().setEnabled(false);
+    expect(chipLog.map((e) => [e.op, e.ptr, Array.from(e.bytes)])).toEqual([['write', 0x1000, [7, 7, 7, 7]], ['write', 0x1004, [7, 7, 7, 7]]]);
   });
 });

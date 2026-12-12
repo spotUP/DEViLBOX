@@ -15,7 +15,7 @@ import { UADEEngine } from '@engine/uade/UADEEngine';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { runNeuralEnhancement } from '@utils/audio/NeuralEnhancerWorker';
 import { dequantizeWavIf8Bit } from '@utils/audio/dequantize8Bit';
-import { persistSampleBuffer, bufferToAmigaPcm8 } from './persistSampleBuffer';
+import { persistSampleBuffer } from './persistSampleBuffer';
 
 const LABEL = 'Enhanced';
 
@@ -46,7 +46,7 @@ export function sampleEligibility(inst: InstrumentConfig): Eligibility {
 
 export interface EnhanceAllResult { done: number; skipped: number; failed: number; total: number }
 
-async function enhanceOne(inst: InstrumentConfig): Promise<void> {
+async function enhanceOne(inst: InstrumentConfig, chip: Original['chip']): Promise<void> {
   const url = sampleUrlOf(inst)!;
   let buffer = enhancedCache.get(inst.id)?.originalUrl === url ? enhancedCache.get(inst.id)!.buffer : null;
   if (!buffer) {
@@ -56,10 +56,6 @@ async function enhanceOne(inst: InstrumentConfig): Promise<void> {
     buffer = (await runNeuralEnhancement(decoded, { modelType: 'resurrect', strength: 1.0 })).buffer;
     enhancedCache.set(inst.id, { originalUrl: url, buffer });
   }
-  const ptr = inst.sample?.uadeSamplePtr;
-  const chip = ptr && UADEEngine.hasInstance()
-    ? { ptr, bytes: await UADEEngine.getInstance().readMemory(ptr, bufferToAmigaPcm8(buffer).length) }
-    : undefined;
   const enhancedUrl = await persistSampleBuffer(inst, buffer, LABEL);
   originals.set(inst.id, { sample: inst.sample, parameters: inst.parameters, enhancedUrl, chip });
 }
@@ -69,10 +65,16 @@ export async function enhanceAllSamples(): Promise<EnhanceAllResult> {
   const targets = all.filter((i) => sampleEligibility(i) === 'eligible' && !originals.has(i.id));
   const skipped = all.filter((i) => sampleEligibility(i) === 'uadeOnly').length;
   const result: EnhanceAllResult = { done: 0, skipped, failed: 0, total: targets.length };
+  // Snapshot every chip sample before the first write, so Off restores clean bytes whatever a write did.
+  const chips = new Map<number, Original['chip']>();
+  for (const inst of targets) {
+    const ptr = inst.sample?.uadeSamplePtr, length = inst.sample?.uadeSampleLength;
+    if (ptr && length && UADEEngine.hasInstance()) chips.set(inst.id, { ptr, bytes: await UADEEngine.getInstance().readMemory(ptr, length) });
+  }
   for (const [n, inst] of targets.entries()) {
     useEnhanceAllSamplesStore.setState({ progress: { n: n + 1, total: targets.length } });
     try {
-      await enhanceOne(inst);
+      await enhanceOne(inst, chips.get(inst.id));
       result.done++;
     } catch (err) {
       result.failed++;
