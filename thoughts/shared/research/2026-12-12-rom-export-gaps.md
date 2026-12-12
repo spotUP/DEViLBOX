@@ -87,3 +87,16 @@ sample channels except SNES via TAD and Neo Geo ADPCM).
 Also: the `furnace/` corpus has 300+ songs on chips with no ROM target (ESFM, Virtual Boy, OPL, X16, WonderSwan,
 Lynx, Atari 2600, OPM/X68000, PC-98). Those are new-target work, ordered by count: misc/multichip (mixed), esfm 39,
 virtualboy 33, opl 20, msx 12, opz 12, x16 10.
+
+## 2026-12-12 update: AY/YM real-driver findings (ROM-GAP-AY-YM)
+
+- pt3 (5): now exported to ZX Spectrum 128 .tap from the Export dialog ("ZX Spectrum 128 (.tap)" tile). The tape holds S.V.Bulba's Vortex Tracker II PT3 player (public/zx/pt3player.bin) at 32768 and the PT3 module (grid edits written through Pt3Exporter / Pt3Edit WASM) at 49152 in bank 0x10. Code: src/lib/export/zx/zxPt3Export.ts. TurboSound (02TS footer, two AYs) and modules over 16 KB are refused. 1:1 effect measurement against a zxtune reference AY stream is NOT done (zxtune123 not installed; MAME spec128 smoke not run).
+- Vectrex: pt3Song.ts has a PT3 cart builder, but the dialog wires Vectrex only for Furnace AY. Not wired for pt3 yet.
+- Rule violation found: the existing zxTap route for Furnace AY songs (recordZxTap / zxTapCapture.ts) is a register-stream capture, not song data for a real driver.
+- Likely bug: nativeExportRouter.ts pt3 route matches on song.pt3NoteOffsets, which liveTrackerSong() never carries, so the Native pt3 export likely never fires from the dialog. Unverified.
+- sndh (222): the file embeds its own Atari ST 68000 replay code. The real-driver target is Atari ST (a .prg or disk image that calls the embedded init/play). A ZX or Vectrex target cannot run it.
+- quartet-st (571), quartet-psg (6): need the Quartet ST driver; real target is Atari ST.
+- special-fx-st (37): own ST driver; real target is Atari ST.
+- ym (2): register dump, not song data. No real-driver export is possible; leave out.
+- ay-* (3): .ay files embed Z80 player code already. A PT3 inside a .ay can reuse packPt3Tap.
+- Conclusion: for the ST formats the honest real-driver target is an Atari ST export. Converting them to PT3 would be a lossy converter and is an owner decision.

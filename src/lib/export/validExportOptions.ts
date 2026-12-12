@@ -26,6 +26,8 @@ export interface ValidExportInput {
   furnaceAyAvailable: { arcade: boolean; vectrex: boolean; zx128: boolean; zxbeeper: boolean };
   gbRom: boolean; mdRom: boolean; dosCom: boolean; msxRom: boolean; pceRom: boolean; c64Prg: boolean; smsRom: boolean;
   nesRom: boolean; quadTone: boolean; tad: boolean;
+  /** A .pt3 module is loaded: its own data on Bulba's PT3 player. */
+  zxPt3: boolean;
 }
 
 const isSampleVoice = (t: string) => t === 'Sampler' || t === 'Player';
@@ -41,7 +43,7 @@ export function validExportOptions(i: ValidExportInput): Set<ExportMode> {
   const add = (ok: boolean, ...modes: ExportMode[]) => { if (ok) modes.forEach((m) => v.add(m)); };
   add(i.isFurnaceEditor || i.furnaceModuleAvailable, 'fur', 'furText', 'dmf');
   add(i.furnaceAyAvailable.arcade || i.furnaceAyAvailable.vectrex || i.furnaceAyAvailable.zx128 || i.furnaceAyAvailable.zxbeeper, 'furAy');
-  add(i.furnaceAyAvailable.zx128, 'zxTap');
+  add(i.furnaceAyAvailable.zx128 || i.zxPt3, 'zxTap');
   add(i.furnaceAyAvailable.vectrex, 'vectrexCart');
   add(i.furnaceAyAvailable.zxbeeper, 'zxBeeperTap');
   add(i.gbRom, 'gbRom'); add(i.mdRom, 'mdRom'); add(i.dosCom, 'dosCom'); add(i.msxRom, 'msxRom'); add(i.pceRom, 'pceRom'); add(i.c64Prg, 'c64Prg');

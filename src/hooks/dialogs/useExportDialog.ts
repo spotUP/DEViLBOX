@@ -19,6 +19,7 @@ import { c64PrgExportAvailable, c64PrgFromGoatTrackerAvailable } from '@/lib/exp
 import { useGTUltraStore } from '@/stores/useGTUltraStore';
 import { nesRomExportAvailable, nesTempoWarning, type NesRegionChoice } from '@/lib/export/nes/nesExport';
 import { QUADTONE_PLATFORM } from '@lib/export/zx/zxQuadToneData';
+import { zxPt3TapAvailable } from '@lib/export/zx/zxPt3Export';
 import { FURNACE_SNES_CHIP_ID } from '@/lib/export/tad/tadSongWriter';
 import { useState, useEffect, useCallback } from 'react';
 import { lowOctaveExportRefusal } from '@/lib/tracker/noteValue';
@@ -368,7 +369,8 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     onClose();
   }, [metadata, ayTarget]);
 
-  const zxTapTempoWarning = ayScrambleTempoWarning(bpm, 'zx128');
+  const zxPt3Available = zxPt3TapAvailable(useFormatStore((s) => s.zxtuneFileData));
+  const zxTapTempoWarning = zxPt3Available ? null : ayScrambleTempoWarning(bpm, 'zx128');
   const [zxTapBusy, setZxTapBusy] = useState(false);
 
   const handleExportZxTap = useCallback(async (
@@ -377,6 +379,16 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
   ) => {
     setZxTapBusy(true);
     try {
+      if (zxPt3Available) {
+        // A .pt3 song: the module itself on the PT3 player, no recording.
+        const { exportZxPt3Tap } = await import('@lib/export/zx/zxPt3Export');
+        const r = await exportZxPt3Tap(metadata.name || 'song');
+        r.warnings.forEach((w) => notify.warning(w));
+        downloadFn(new Blob([r.tap as BlobPart], { type: 'application/octet-stream' }), `${metadata.name || 'song'}.tap`);
+        notify.success(`ZX Spectrum 128 tape exported (PT3 song data ${r.moduleBytes} bytes, ${r.tap.byteLength} bytes).`);
+        onClose();
+        return;
+      }
       const { recordZxTap } = await import('@lib/export/zx/zxTapCapture');
       const r = await recordZxTap(metadata.name || 'song', metadata.author && metadata.author !== 'Unknown' ? metadata.author : '');
       downloadFn(new Blob([r.tap as BlobPart], { type: 'application/octet-stream' }), `${metadata.name || 'song'}.tap`);
@@ -387,7 +399,7 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     } finally {
       setZxTapBusy(false);
     }
-  }, [metadata]);
+  }, [metadata, zxPt3Available]);
 
   const vectrexCartTempoWarning = ayScrambleTempoWarning(bpm, 'vectrex');
   const [vectrexCartBusy, setVectrexCartBusy] = useState(false);
@@ -654,7 +666,7 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     isFurnaceEditor: editorMode === 'furnace',
     furnaceModuleAvailable, furnaceAyAvailable,
     gbRom: gbRomAvailable, mdRom: mdRomAvailable, dosCom: dosComAvailable, msxRom: msxRomAvailable, pceRom: pceRomAvailable, c64Prg: c64PrgAvailable,
-    smsRom: smsRomAvailable, nesRom: nesRomAvailable, quadTone: quadToneAvailable, tad: tadAvailable,
+    smsRom: smsRomAvailable, nesRom: nesRomAvailable, quadTone: quadToneAvailable, tad: tadAvailable, zxPt3: zxPt3Available,
   });
   // A song swap can invalidate the selected mode: fall back to the always-valid one.
   useEffect(() => {
@@ -934,6 +946,7 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     nativeLabel,
     adfAvailable,
     validModes,
+    zxPt3Available,
     handleImportFile,
   };
 }

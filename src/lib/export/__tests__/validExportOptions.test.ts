@@ -6,7 +6,7 @@ const base: ValidExportInput = {
   maxChannels: 4, instrumentCount: 1, synthTypes: ['Sampler'],
   nativeAvailable: false, adfAvailable: false, isFurnaceEditor: false, furnaceModuleAvailable: false,
   furnaceAyAvailable: none, gbRom: false, mdRom: false, dosCom: false, msxRom: false, pceRom: false, c64Prg: false, smsRom: false,
-  nesRom: false, quadTone: false, tad: false,
+  nesRom: false, quadTone: false, tad: false, zxPt3: false,
 };
 const set = (o: Partial<ValidExportInput>) => [...validExportOptions({ ...base, ...o })].sort();
 const ALWAYS = ['audio', 'midi', 'song'];
