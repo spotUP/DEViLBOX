@@ -693,6 +693,8 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
   // A looped sample: MDSDRV headers have no loop (mdsseq.md "PCM header format"), so the copy is unrolled through the loop for the
   // longest note that plays it (pcmNeed, seconds); genesis.cpp loops forward only (dacPos >= loopEnd -> loopStart).
   const pcmJobs: { i: number; smp: number; freqNote: number; vol: number; off: number }[] = [], pcmNeed = new Map<number, number>();
+  // 03xx slide headers: each plays one slide tick, so its copy stops at its longest use (pcmNeed) plus a margin, not at the sample end.
+  const pcmCap = new Set<number>();
   const pcmLoops = (sm: { loop: boolean; loopStart: number; loopEnd: number; length: number }) => sm.loop && sm.loopStart >= 0 && sm.loopStart < sm.loopEnd && sm.loopEnd <= sm.length;
   const pcmRef = (smp: number, freqNote: number, vol: number, off = 0): number => {
     const k = `${smp}:${freqNote}:${vol}:${off}`;
@@ -711,7 +713,8 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
     const plan = pcmJobs.map((j) => {
       const sm = m.samples[j.smp], step = (sm.c4Rate || 8363) * 2 ** ((j.freqNote - 108) / 12) / PCM_HZ;
       const once = Math.max(1, Math.floor((sm.length - j.off) / step));
-      return { ...j, step, once, n: pcmLoops(sm) ? Math.max(1, Math.ceil((pcmNeed.get(j.i) ?? 0) * PCM_HZ)) : once };
+      const need = Math.max(1, Math.ceil((pcmNeed.get(j.i) ?? 0) * PCM_HZ));
+      return { ...j, step, once, n: pcmCap.has(j.i) ? Math.min(pcmLoops(sm) ? need + 64 : once, need + 64) : pcmLoops(sm) ? need : once };
     });
     const lay = () => {
       pcm.length = 0;
@@ -860,6 +863,16 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
     // The playing header's source: sample, freq note, start offset (source frames), baked volume, and the note that keyed it (EAxx legato).
     let dac0 = { smp: -1, fn: 0, off: 0, v: 0, nv: 0 }, dacNext = dac0;
     const dacEnd = () => { if (dacH >= 0) pcmNeed.set(dacH, Math.max(pcmNeed.get(dacH) ?? 0, (tick - dacT) / rate)); dacH = -1; };
+    // A header for the playing sample at freq note fn, starting at the source frame it reached by sequence tick t (loop-wrapped); sets dacNext.
+    const dacAt = (t: number, fn: number): number => {
+      const sm = m.samples[dac0.smp], fps = (sm.c4Rate || 8363) * 2 ** ((dac0.fn - 108) / 12);
+      let off = dac0.off + Math.floor(((t - dacT) / rate) * fps);
+      if (pcmLoops(sm) && off >= sm.loopEnd) off = sm.loopStart + ((off - sm.loopEnd) % (sm.loopEnd - sm.loopStart));
+      dacNext = { ...dac0, fn, off };
+      return pcmRef(dac0.smp, fn, dac0.v, off);
+    };
+    // 03xx on a playing sample (genesis.cpp NOTE_PORTA in dacMode): the freq note per Furnace tick from f0 (p[k + 1] = after tick k's step).
+    let dacSl: { p: number[]; f0: number } | undefined;
     let envPh: HitPhase | undefined, trs = 0, kb = 0, ins = 0, vol = kind === 'fm' ? 127 : 15, pan = 0xc0, dtn = 0, noise = 3, sounding = false, any = false, tick = 0, slideEnd = 0, prevKey = -1, retN = -1, retNv = 0, pegDirty = false, portaXx = 0, legato = 0, arpBase = 0, hardRst = false;
     // E8xy/E9xy quick legato (playback.cpp nextTick): at Furnace tick legF the note moves by legT, no key-on and no macro restart.
     // genesis.cpp / sms.cpp DIV_CMD_LEGATO set the base frequency from the note alone, so a finished arp offset drops too: E4 to
@@ -1203,7 +1216,19 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
       const head = (): number[] => [...(isDac(ins) || pcm2 || dacMode || held ? [] : insCmd(true)), ...(vDepth && any ? vibCmd(tick) : []), ...volCmd(outV), ...(kind === 'fm' ? [0xe9, pan] : []), ...(kind === 'noise' ? [0xea, NOISE_EA[noise]] : []), ...((sA || rOn || pm) && sounding ? (trsOut = dtnOut = NaN, slideCmd(tick)) : kind === 'psg' ? [0xe6, (dtnOut = effDtn()) & 0xff] : dtn ? [0xe6, (dtnOut = dtn) & 0xff] : (dtnOut = 0, []))];
       const bytes = head(), headLen = bytes.length;
       // One sequence tick's mid-row commands: 0Axy volume step and the per-tick slide.
-      const tickPre = (t: number): number[] | null => { const lf = legFire(t), v = [...(volStep() ?? []), ...(macStep(t) ?? []), ...(prStep(t) ?? [])], sl = lf || (sA && (sounding || fTick(t) <= sTail)) || ((rOn || pm || fxRow.length) && sounding) ? slideCmd(t) : []; return v.length || sl.length ? [...v, ...sl] : null; };
+      // A 03xx slide on a playing sample at sequence tick t: F0 with a header at this tick's pitch from the frame reached (the driver
+      // restarts the Z80 on a new header while PCM plays, mds_pcm_update). Z80 rate steps are ~12.5%, so the pitch is baked per header.
+      const dacSlide = (t: number): number[] => {
+        if (!dacSl || dacH < 0) return [];
+        const fn = dacSl.p[Math.min(dacSl.p.length - 1, fTick(t) - dacSl.f0 + 1)];
+        if (fn === dac0.fn) return [];
+        const h = dacAt(t, fn);
+        if (h < 0) { dacSl = undefined; return []; } // the sample ended before this tick
+        pcmNeed.set(dacH, Math.max(pcmNeed.get(dacH) ?? 0, (t - dacT) / rate));
+        pcmCap.add(h); dacH = h; dacT = t; dac0 = dacNext; curPcm = h;
+        return [0xf0, h];
+      };
+      const tickPre = (t: number): number[] | null => { const lf = legFire(t), v = [...(volStep() ?? []), ...(macStep(t) ?? []), ...(prStep(t) ?? []), ...dacSlide(t)], sl = lf || (sA && (sounding || fTick(t) <= sTail)) || ((rOn || pm || fxRow.length) && sounding) ? slideCmd(t) : []; return v.length || sl.length ? [...v, ...sl] : null; };
       let curIns = held ? lastIns : dacMode && !isDac(ins) ? -1 : ins; // a compat-DAC head sends no E1, so the next FM note must
       const tok: Tok[] = [];
       const emit = (t: Tok) => {
@@ -1420,17 +1445,22 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         let dacHdr = -1;
         // EAxx legato on a playing sample (genesis.cpp LEGATO): the same sample runs on at the new note's rate (note + sampleNoteDelta).
         // The new header starts at the source frame reached; the driver slur path (mds_pcm_key_on) restarts the Z80 there with no
-        // volume reset. A 03xx slur onto a sample keeps holding it (no header change).
+        // volume reset. A 03xx slur slides the freq note per Furnace tick: baseFreq steps by xx in Hz (tuning * 2^((note - 57) / 12)), or
+        // by xx * pitchSlideSpeed in 1/128 semitones under linear pitch; dacSlide restarts the Z80 at each tick's pitch (driver: F0 on a tie).
         const dacSlur = dac && dacH >= 0 && dac0.smp >= 0 && sounding && Number.isNaN(shFrom) && (legato > 0 || portaXx > 0);
+        let slP: typeof dacSl;
         if (dacSlur) {
-          if (portaXx > 0 || nv === dac0.nv) dacHdr = dacH;
-          else {
-            const sm = m.samples[dac0.smp], fps = (sm.c4Rate || 8363) * 2 ** ((dac0.fn - 108) / 12);
-            let off = dac0.off + Math.floor(((tick - dacT) / rate) * fps);
-            if (pcmLoops(sm) && off >= sm.loopEnd) off = sm.loopStart + ((off - sm.loopEnd) % (sm.loopEnd - sm.loopStart));
-            dacNext = { ...dac0, fn: dac0.fn + nv - dac0.nv, off, nv };
-            dacHdr = pcmRef(dac0.smp, dacNext.fn, dac0.v, off);
-          }
+          // dac0.nv is the note whose pitch dac0 heads for: the slide target while one runs, else the pitch playing.
+          const fnT = (dacSl ? dacSl.p[dacSl.p.length - 1] : dac0.fn) + nv - dac0.nv, lin = !!m.compatFlags.linearPitch;
+          if (dac0.fn === fnT) dacHdr = dacH;
+          else if (portaXx > 0) {
+            // shortcut: the Hz path assumes 440 Hz tuning (non-440 is flagged lossy above); the scale constant only sets the step size.
+            const hz = (fn: number) => 440 * 2 ** ((fn - 117) / 12);
+            const p = lin ? portaTicks(dac0.fn * 128, fnT * 128, portaXx * pss, false).map((v) => v / 128) : portaTicks(hz(dac0.fn), hz(fnT), portaXx, false).map((v) => 117 + 12 * Math.log2(v / 440));
+            slP = { p, f0: fTick(tick + delay) };
+            dacHdr = dacAt(tick, p[Math.min(p.length - 1, 1)]);
+            dacNext.nv = nv;
+          } else { dacHdr = dacAt(tick, fnT); dacNext.nv = nv; }
         } else if (compatDac) {
           // The rate is the sample's own `rate` (dacRate = sample->rate), expressed as the freq note that steps it at that rate.
           // shortcut: sampleBank (EBxx) taken as 0 (no song in the corpus sets it); upgrade with per-song EB tracking if one does.
@@ -1495,6 +1525,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         const dacHold = dacSlur && dacHdr === dacH; // the playing sample runs on: same header, same start tick
         if ((isNote && !dacHold) || isOff) dacEnd();
         if (dac && isNote && !dacHold) { dacH = dacHdr; dacT = tick; dac0 = dacNext; }
+        if (isNote || isOff) dacSl = slP;
         if (dac && isNote) { curIns = compatDac ? -1 : ins; drvVoice = -1; pcmOn = true; if (dacHdr !== curPcm) { curPcm = dacHdr; cmds.unshift(0xf0, dacHdr); } }
         else if (isNote) { pcmOn = false; curPcm = -1; }
         if (!isNote && sounding) {
@@ -1523,6 +1554,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
           curIns = ins; envPh = hitPh; cmds.unshift(...insCmd());
         }
         // A carried ECxx timer ending on this row's tick fires after the row runs (playback.cpp ticks cut after nextRow), so it keys off this row's note too.
+        if (!isNote && !isOff) cmds.push(...dacSlide(tick + delay));
         const rowCut = cutHere(delay), cutRow = rowCut && !isNote;
         if (rowCut && isNote) lossy.add('ECxx timer ending on a note row (Furnace keys the note off at once)');
         // Furnace's note-off / ECxx silences a PSG note at once (sms.cpp NOTE_OFF), a release (=== / REL) only releases its macros: an

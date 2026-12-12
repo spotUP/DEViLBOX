@@ -3520,6 +3520,13 @@ mds_pcm_update
 	bne.s	mds_pcm_key_on
 	bclr	#nf+nf_key_off,flag
 	bne.w	mds_pcm_key_off
+	btst	#cf+cf_key_on,flag				; DEViLBOX: a new PCM header with no key-on while PCM plays (03xx portamento on a
+	beq.s	@no_restart						; sample: one header per slide tick at that tick's rate) restarts the Z80 at that
+	btst	#nf+nf_pcm_header,flag			; header, volume unchanged, as the slur restart does
+	beq.s	@no_restart
+	st.b	-(sp)							; slur restart (popped at @no_update_length)
+	bra.w	mds_pcm_restart
+@no_restart
 	bclr	#nf+nf_vol,flag
 	beq.s	@no_set_vol
 	mds_z80_get_vol
@@ -3535,12 +3542,12 @@ mds_pcm_key_on
 	beq.s	@no_slur						; at that header (exporter: the source frame reached, new rate), volume unchanged
 	bclr	#nf+nf_key_off,flag
 	st.b	-(sp)							; slur restart (popped at @no_update_length)
-	bra.s	@key_on
+	bra.s	mds_pcm_restart
 @no_slur
 	bclr	#nf+nf_key_off,flag
 	beq.w	mds_update_return
 	sf.b	-(sp)
-@key_on
+mds_pcm_restart								; DEViLBOX: was @key_on; global so mds_pcm_update can enter it
 	bset	#cf+cf_key_on,flag
 	andi.l	#~((1<<(nf+nf_vol))|(1<<(nf+nf_slur))),flag
 	bclr	#nf+nf_pcm_header,flag

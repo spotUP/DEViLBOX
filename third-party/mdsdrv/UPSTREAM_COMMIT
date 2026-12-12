@@ -16,3 +16,8 @@ DEViLBOX patches (lines marked "; DEViLBOX:" in src/):
   Furnace EAxx legato on a sample (genesis.cpp DIV_CMD_LEGATO in dacMode keeps the sample running at the new rate): same
   sample, freq note shifted by the note step, start offset = the source frame reached. The key-on byte is $fe for this restart
   (the Z80 tests non-zero) so tools/md-phase0/events.py, which counts only $ff, does not count it as a new sample start.
+- 2026-12-12 mdsdrv.68k mds_pcm_update: a new PCM header (F0, nf_pcm_header) on a tick with no key-on while PCM plays
+  (cf_key_on) restarts the Z80 at that header through the slur restart path (key-on byte $fe, volume unchanged); @key_on is
+  now the global mds_pcm_restart. The exporter emits one such header per Furnace tick of 03xx portamento on a sample
+  (genesis.cpp DIV_CMD_NOTE_PORTA in dacMode slides the DAC rate per tick): same sample at that tick's pitch, start offset =
+  the source frame reached. Z80 rate steps are ~12.5%, so the pitch is baked into each header's resampled copy.
