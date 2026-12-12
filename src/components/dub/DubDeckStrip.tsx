@@ -1541,6 +1541,7 @@ export const DubDeckStrip: React.FC = () => {
         {targetLabel}
       </button>
       <button
+        aria-pressed={anySend}
         className={
           'px-2 py-1 rounded border w-full text-[9px] font-bold transition-all duration-150 ' +
           (anySend
@@ -1632,6 +1633,7 @@ export const DubDeckStrip: React.FC = () => {
               and filter selects, the master has ALL / NONE. The fader column
               on the right is then identical to a channel's. */}
           <button
+            aria-pressed={anySend}
             className={
               'px-2 py-1 rounded border w-full text-[9px] font-bold transition-all duration-150 ' +
               (anySend

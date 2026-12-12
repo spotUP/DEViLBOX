@@ -303,7 +303,7 @@ const PatternOverlayToggle: React.FC = () => {
   const enabled = useSettingsStore(s => s.vjPatternOverlay);
   const toggle = useSettingsStore(s => s.setVjPatternOverlay);
   return (
-    <button
+    <button aria-pressed={enabled}
       onClick={() => toggle(!enabled)}
       className={`p-2 rounded-full transition-colors text-text-primary ${
         enabled ? 'bg-accent-secondary/50 hover:bg-accent-secondary/70' : 'bg-dark-bgHover hover:bg-dark-bgActive'
@@ -320,7 +320,7 @@ const MaxHeadroomToggle: React.FC = () => {
   const enabled = useSettingsStore(s => s.maxHeadroomMode);
   const toggle = useSettingsStore(s => s.setMaxHeadroomMode);
   return (
-    <button
+    <button aria-pressed={enabled}
       onClick={() => toggle(!enabled)}
       className={`p-2 rounded-full transition-colors text-text-primary ${
         enabled ? 'bg-accent-primary/50 hover:bg-accent-primary/70' : 'bg-dark-bgHover hover:bg-dark-bgActive'
@@ -462,7 +462,7 @@ export const VJControls: React.FC<VJControlsProps> = ({
             </button>
 
             {onToggleBrowser && (
-              <button
+              <button aria-pressed={browserOpen}
                 onClick={onToggleBrowser}
                 className={`p-2 rounded-full transition-colors text-text-primary ${
                   browserOpen ? 'bg-accent-primary/50 hover:bg-accent-primary/70' : 'bg-dark-bgHover hover:bg-dark-bgActive'

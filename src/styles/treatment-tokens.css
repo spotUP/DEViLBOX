@@ -173,8 +173,11 @@
 }
 
 [data-format-treatments~="panelBevel"] body button:is([class^="bg-"], [class*=" bg-"], [class~="border"]):not(.toggle-switch, .switch3way-option, .ft2-arrow):active:not(:disabled),
-/* An inline button with a tinted accent background (bg-accent-primary/20) is the app's "on" state. */
-[data-format-treatments~="panelBevel"] body button:is([class*=" bg-accent-primary/"], [class*=" bg-accent-highlight/"], [class*=" bg-accent-secondary/"], [class^="bg-accent-primary/"]):not(.toggle-switch, .switch3way-option) {
+/* An inline button with a tinted accent background (bg-accent-primary/20) is the app's "on" state.
+   Not when the button states otherwise: aria-pressed (the pressed rule above owns it) or a hover
+   tint, which marks the tint as the resting face (owner 2026-12-12: idle Sample Editor buttons
+   drew sunken while their solid "on" state drew raised). */
+[data-format-treatments~="panelBevel"] body button:is([class*=" bg-accent-primary/"], [class*=" bg-accent-highlight/"], [class*=" bg-accent-secondary/"], [class^="bg-accent-primary/"]):not(.toggle-switch, .switch3way-option, [aria-pressed], [class*="hover:bg-accent-"]) {
   background: var(--ft-control-bg-active);
   background-origin: border-box;
 }

@@ -339,7 +339,7 @@ export const DeckVisualizer: React.FC<DeckVisualizerProps> = ({ deckId, resetKey
           >
             <Shuffle size={12} />
           </button>
-          <button data-ui="button"
+          <button data-ui="button" aria-pressed={slideshowActive}
             className={`p-0.5 rounded transition-colors ${
               slideshowActive
                 ? 'bg-accent-primary/20 text-accent-primary hover:bg-accent-primary/30'
