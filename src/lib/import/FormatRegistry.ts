@@ -18,6 +18,7 @@ import { hasMonotoneSignature } from './formats/monotoneGrid';
 import { isPieceFormat } from './formats/PieceParser';
 import { FORMAT_REGISTRY, type FormatDefinition } from './formatRegistryData';
 import { detectFormat } from './formatFilenameMatcher';
+import { isFamiTrackerModule } from './formats/FamiTrackerDetect';
 
 // The data and the filename matcher live in leaf modules the API server can
 // reach without this file's app graph; they are re-exported so every existing
@@ -114,6 +115,9 @@ export function detectFormatFromContent(filename: string, bytes: Uint8Array): Fo
   const adplug = byKey('adplug');
   if (byName && adplug && byName !== adplug && adplug.extRegex?.test(lower) && !byName.extRegex?.test(lower)) return adplug;
 
+  // FamiTracker / Dn-FamiTracker by magic under any name; Face the Music ('FTMN') stays the name-only answer for .ftm.
+  if (isFamiTrackerModule(bytes)) return byKey('famitracker');
+
   switch (ext) {
     case 'm':
       // Ultima 6 music (AdPlug u6m): the pseudo-header u6m.cpp checks; PMD98 is the name-only answer.
@@ -138,11 +142,6 @@ export function detectFormatFromContent(filename: string, bytes: Uint8Array): Fo
       if (isRichardJosephSong(bytes)) return byKey('richardJoseph');
       // AdPlug's SNGPlay ('ObsM') and Faust Music Creator ('FMC!').
       if (ascii(0, 'ObsM') || ascii(0, 'FMC!')) return adplug;
-      break;
-    case 'ftm':
-      // FamiTracker / Dn-FamiTracker modules start 'FamiTracker Module' / 'DN-FamiTracker Module';
-      // Face the Music ('FTMN') is the name-only answer for .ftm.
-      if (ascii(0, 'FamiTracker Module') || ascii(0, 'DN-FamiTracker Module')) return byKey('famitracker');
       break;
     case 'dtm':
       // Digital Tracker (Atari Falcon, libopenmpt) starts 'D.T.'; AdPlug's DTM

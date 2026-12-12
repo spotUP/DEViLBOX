@@ -33,6 +33,7 @@ import { FILE_DATA_FIELDS, moduleHeldIn } from '@/engine/formatFileDataFields';
 import { writableA2mVersion } from './A2mExporter';
 import { furnaceModuleExportAvailable } from './FurnaceModuleExporter';
 import { composedFurnaceChip, withFurnaceDefaults } from './furnaceChipSpec';
+import { isFamiTrackerModule } from '@lib/import/formats/FamiTrackerDetect';
 
 /** `song.format` of the playback-only chip-dump families (census class 1, 2026-12-12 gap list). */
 const CHIP_DUMP_FORMATS: ReadonlySet<string> = new Set(['SID', 'NSF', 'SPC', 'VGM', 'GYM', 'KSS', 'HES', 'GBS', 'ASAP', 'SNDH', 'ZXTune', 'S98', 'AY', 'MDX', 'PMD']);
@@ -519,6 +520,10 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
       const r = exportFurnaceModule({ ...s, instruments: [...withFurnaceDefaults(s.instruments)], chip, ...furnaceSettingsForExport(useProjectStore.getState().metadata) });
       return { data: r.bytes, filename: `${baseName}.fur`, warnings: [`${s.format} files stay read-only: your edits are saved as a Furnace module for the ${chip.name}.`, ...r.warnings] };
     } },
+  // FamiTracker (.ftm .0cc .dnm) loads through Furnace, but nothing writes a FamiTracker module: refuse by name, never
+  // hand back its bytes under a .fur name (furNoWriter below).
+  { id: 'famiTrackerNoWriter', matches: (s) => !!s.furnaceNative && !!s.uadeEditableFileData && isFamiTrackerModule(s.uadeEditableFileData),
+    run: async () => { throw new Error('FamiTracker (.ftm / .0cc / .dnm) has no module writer yet, so the song cannot be exported in its own format.'); } },
   // A Furnace song without Neo Geo voices has no module writer: say so rather than hand back the unedited original.
   { id: 'furNoWriter', matches: (s) => !!s.furnaceNative,
     run: async (s, baseName) => {

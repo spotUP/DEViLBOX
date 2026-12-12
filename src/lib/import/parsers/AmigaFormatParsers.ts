@@ -18,6 +18,7 @@ import type { UADEEngine, UADEMetadata } from '@/engine/uade/UADEEngine';
 import type { FormatEnginePreferences } from '@/stores/useSettingsStore';
 import { withNativeDefault, withNativeThenUADE, callUADE, getBasename, injectUADEPlayback, type FallbackContext } from './withFallback';
 import { tryChipDumpParse } from './ChipDumpParsers';
+import { isFamiTrackerModule } from '@lib/import/formats/FamiTrackerDetect';
 import { tryUADEPrefixParse } from './UADEPrefixParsers';
 import { tryPCTrackerParse } from './PCTrackerParsers';
 import { detectFormatFromContent, getFormatExtensions } from '@lib/import/FormatRegistry';
@@ -222,15 +223,15 @@ export async function tryRouteFormat(
     { const { parseFurnaceFile } = await import('./FurnaceToSong'); return parseFurnaceFile(buffer, originalFileName, subsong); }
   }
 
-  // ── FamiTracker / 0CC / Dn-FamiTracker (.ftm .0cc .dnm) ───────────────────
+  // ── FamiTracker / 0CC / Dn-FamiTracker (.ftm .0cc .dnm, or any name) ──────
   // `.ftm` is also Face the Music (magic "FTMN"), so decide by magic, not extension; the Furnace WASM
-  // loader (ftm.cpp) does the actual parse.
-  if (matchesExt(filename, ['ftm', '0cc', 'dnm'])) {
-    const head = new TextDecoder('latin1').decode(new Uint8Array(buffer, 0, Math.min(21, buffer.byteLength)));
-    if (head.startsWith('FamiTracker Module') || head.startsWith('DN-FamiTracker Module')) {
-      const { parseFurnaceFile } = await import('./FurnaceToSong');
-      return parseFurnaceFile(buffer, originalFileName, subsong);
-    }
+  // loader (ftm.cpp) does the actual parse. The bytes ride along so export can name the source format.
+  if (isFamiTrackerModule(buffer)) {
+    const { parseFurnaceFile } = await import('./FurnaceToSong');
+    const song = await parseFurnaceFile(buffer, originalFileName, subsong);
+    song.uadeEditableFileData = buffer.slice(0);
+    song.uadeEditableFileName = originalFileName;
+    return song;
   }
 
   // ── Oktalyzer ────────────────────────────────────────────────────────────

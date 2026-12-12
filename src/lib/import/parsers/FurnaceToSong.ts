@@ -15,6 +15,7 @@ import { furnaceRowToTrackerCell, furnaceChannelVolMax } from '../furnaceEditorC
 import { notify } from '@/stores/useNotificationStore';
 import { synthTypeForPlatform } from '@/engine/furnace-dispatch/synthPlatforms';
 import { chipSpecOf } from '@/engine/furnace-dispatch/chipVoiceKinds';
+import { isFamiTrackerModule } from '@lib/import/formats/FamiTrackerDetect';
 import type {
   FurnaceSubsong,
   FurnaceNativeData,
@@ -136,6 +137,10 @@ export async function parseFurnaceFile(buffer: ArrayBuffer, _fileName: string, s
     // Furnace's full DMF import). The TS fallback only handles .fur format.
     if (isDefleMask) {
       throw new Error(`DefleMask import requires Furnace WASM engine (WASM error: ${errMsg})`);
+    }
+    // FamiTracker modules likewise: the TS fallback reads .fur only and would report a bogus "Invalid Furnace file header".
+    if (isFamiTrackerModule(buffer)) {
+      throw new Error(`FamiTracker import requires Furnace WASM engine (WASM error: ${errMsg})`);
     }
     console.warn('[FurnaceToSong] WASM parser failed, falling back to TS parser:', errMsg);
     try {
