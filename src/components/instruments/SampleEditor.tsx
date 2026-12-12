@@ -29,7 +29,7 @@ import {
 import { WavetableEditor } from './editors/WavetableEditor';
 import { STUDIO_LOOP_PARAMS } from './editors/wavetable/waveformOps';
 import { cyclePitch } from '../../utils/audio/cyclePitch';
-import { viewLoopToSample, newSampleConfig, type SampleLoopView } from '../../utils/audio/sampleLoopView';
+import { viewLoopToSample, newSampleConfig, sampleAfterReplace, type SampleLoopView } from '../../utils/audio/sampleLoopView';
 import { Button } from '@components/ui/Button';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { StemSeparatorPanel } from '@components/common/StemSeparatorPanel';
@@ -611,11 +611,10 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
     }
   }, [audioBuffer]);
 
-  // Original kept by the enhancer: the main view then draws it translucent over the enhanced wave.
-  // parameters.sampleUrl too: handleBufferProcessed leaves sample.url alone when it writes no loop.
+  // Original kept by the enhancer: the main view draws it translucent over the enhanced wave while the
+  // instrument still plays that enhanced url (any other replacement changes the url and drops it).
   const enhanceCompare = useEnhanceAllSamplesStore((s) => s.compare);
-  const enhanceOriginal = enhanceOriginalFor(enhanceCompare, instrument.id, sampleUrl)
-    ?? enhanceOriginalFor(enhanceCompare, instrument.id, (params.sampleUrl as string | undefined) ?? null);
+  const enhanceOriginal = enhanceOriginalFor(enhanceCompare, instrument.id, sampleUrl);
   // The enhancer panel's pending result / progress, and Enhance All working on this instrument: same view.
   const [enhancerView, setEnhancerView] = useState<EnhanceWaveView | null>(null);
   const enhanceAllRun = useEnhanceAllSamplesStore((s) => (s.progress?.id === instrument.id ? s.progress : null));
@@ -671,7 +670,9 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
   // ─── Canvas draw: minimap ────────────────────────────────────────
   useEffect(() => {
     const canvas = minimapRef.current;
-    if (!canvas || !audioBuffer) return;
+    // Same wave as the main view: the enhancer's pending result or Enhance All's input while they run.
+    const minimapBuffer = waveView?.buffer ?? audioBuffer;
+    if (!canvas || !minimapBuffer) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
@@ -683,7 +684,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
     }
 
     const opts: WaveformDrawOptions = {
-      audioBuffer,
+      audioBuffer: minimapBuffer,
       viewStart: 0,
       viewEnd: 1,
       selectionStart,
@@ -699,7 +700,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
     };
     drawSampleWaveform(ctx, canvasW, MINIMAP_H, opts);
   }, [
-    audioBuffer, viewStart, viewEnd,
+    audioBuffer, waveView?.buffer, viewStart, viewEnd,
     selectionStart, selectionEnd, loopEnabled, loopStart, loopEnd, loopType, canvasW,
   ]);
 
@@ -1390,8 +1391,9 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
       setAudioBuffer(newBuf);
       // The loop lives on the sample (see useSampleEditorState); sample.url wins over parameters.sampleUrl.
       const loopFields = loop ? viewLoopToSample(loop, instrument.sample, newBuf.duration, newBuf.sampleRate) : null;
+      const sample = sampleAfterReplace(instrument.sample, dataUrl, loopFields, pitch);
       updateInstrument(instrument.id, {
-        ...(loopFields ? { sample: { ...(instrument.sample ?? newSampleConfig(dataUrl)), ...loopFields, ...pitch, url: dataUrl, audioBuffer: undefined } } : {}),
+        ...(sample ? { sample } : {}),
         parameters: {
           ...instrument.parameters,
           sampleUrl: dataUrl,
@@ -1422,14 +1424,8 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
     async (stemName: string, buffer: AudioBuffer) => {
       const dataUrl = await bufferToDataUrl(buffer);
       handleBufferProcessed({ buffer, dataUrl }, `Stem_${stemName}`);
-      // Also update sample.url for engine consistency
-      if (instrument.sample) {
-        updateInstrument(instrument.id, {
-          sample: { ...instrument.sample, url: dataUrl, audioBuffer: undefined },
-        });
-      }
     },
-    [handleBufferProcessed, instrument.id, instrument.sample, updateInstrument],
+    [handleBufferProcessed],
   );
 
   const handleStemExtract = useCallback(

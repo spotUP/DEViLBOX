@@ -79,3 +79,19 @@ export function viewLoopToSample(
 export function newSampleConfig(url: string | null): SampleConfig {
   return { url: url ?? '', baseNote: 'C4', detune: 0, loop: false, loopStart: 0, loopEnd: 0, reverse: false, playbackRate: 1 };
 }
+
+/**
+ * The `sample` record after a processor (enhancer, filter, resampler...) replaced the audio with `url`, or
+ * undefined when the instrument has neither a sample nor a loop to write. sample.url wins over
+ * parameters.sampleUrl in the editor and the engine, so it must follow every replacement, loop or not;
+ * audioBuffer is dropped because the engine reads it before url.
+ */
+export function sampleAfterReplace(
+  sample: SampleConfig | undefined,
+  url: string,
+  loopFields: Partial<LoopFields> | null,
+  pitch?: { baseNote: string; detune: number },
+): SampleConfig | undefined {
+  if (!sample && !loopFields) return undefined;
+  return { ...(sample ?? newSampleConfig(url)), ...loopFields, ...pitch, url, audioBuffer: undefined };
+}
