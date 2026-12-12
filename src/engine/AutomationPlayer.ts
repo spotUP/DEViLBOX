@@ -511,11 +511,13 @@ export class AutomationPlayer {
     // Same rule as the per-channel curves above: a recording stands down for
     // a live performer. `transportTapeStop` recorded into a global curve was
     // what kept jennipha.ahx in slow motion with nothing to release it.
-    const globalCurves = liveDubPerformerActive()
-      ? undefined
-      : this.automationData[this.currentPattern.id]?.[-1];
+    // Master effect lanes (EQ sweeps) are song content, not dub moves: they
+    // keep playing while AutoDub performs.
+    const dubPerforming = liveDubPerformerActive();
+    const globalCurves = this.automationData[this.currentPattern.id]?.[-1];
     if (globalCurves) {
       for (const parameter of Object.keys(globalCurves)) {
+        if (dubPerforming && !parseMasterFxParam(parameter)) continue;
         const curveValue = this.getCurveValue(this.currentPattern.id, -1, parameter, row);
         if (curveValue !== null) {
           try {
