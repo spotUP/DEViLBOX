@@ -22,6 +22,7 @@ import { QUADTONE_PLATFORM } from '@lib/export/zx/zxQuadToneData';
 import { zxPt3TapAvailable } from '@lib/export/zx/zxPt3Export';
 import { atariStPrgAvailable } from '@lib/export/atari/sndhPrg';
 import { quartetPrgAvailable, quartetPsgPrgAvailable } from '@lib/export/atari/quartetPrg';
+import { specialFxStPrgAvailable } from '@lib/export/atari/specialFxStPrg';
 import { FURNACE_SNES_CHIP_ID } from '@/lib/export/tad/tadSongWriter';
 import { useState, useEffect, useCallback } from 'react';
 import { lowOctaveExportRefusal } from '@/lib/tracker/noteValue';
@@ -595,7 +596,9 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
   const sndhLoaded = atariStPrgAvailable(useFormatStore((s) => s.sndhFileData));
   const quartetStLoaded = quartetPrgAvailable(useFormatStore((s) => s.uadeEditableFileName), useFormatStore((s) => s.uadeCompanionFiles));
   const quartetPsgLoaded = quartetPsgPrgAvailable(useFormatStore((s) => s.uadeEditableFileName));
-  const atariStPrgOk = sndhLoaded || quartetStLoaded || quartetPsgLoaded;
+  // Special FX ST: the .doda module's own ripped 68000 replay; builds with fixed game addresses are refused at export.
+  const specialFxStLoaded = specialFxStPrgAvailable(useFormatStore((s) => s.uadeEditableFileName));
+  const atariStPrgOk = sndhLoaded || quartetStLoaded || quartetPsgLoaded || specialFxStLoaded;
   const [atariStPrgBusy, setAtariStPrgBusy] = useState(false);
   const handleExportAtariStPrg = useCallback(async (downloadFn: (blob: Blob, filename: string) => void, onClose: () => void) => {
     setAtariStPrgBusy(true);
@@ -616,6 +619,14 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
         onClose();
         return;
       }
+      if (!sndhLoaded && specialFxStLoaded) {
+        const { exportSpecialFxStPrg } = await import('@lib/export/atari/specialFxStPrg');
+        const q = await exportSpecialFxStPrg();
+        downloadFn(new Blob([q.prg as BlobPart], { type: 'application/octet-stream' }), `${metadata.name || 'song'}.prg`);
+        notify.success(`Atari ST program exported (original Special FX ST replay, 50 Hz, ${q.prg.byteLength} bytes).`);
+        onClose();
+        return;
+      }
       const { exportAtariStPrg } = await import('@lib/export/atari/sndhPrg');
       const r = await exportAtariStPrg();
       downloadFn(new Blob([r.prg as BlobPart], { type: 'application/octet-stream' }), `${metadata.name || 'song'}.prg`);
@@ -626,7 +637,7 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     } finally {
       setAtariStPrgBusy(false);
     }
-  }, [metadata, sndhLoaded, quartetStLoaded, quartetPsgLoaded]);
+  }, [metadata, sndhLoaded, quartetStLoaded, quartetPsgLoaded, specialFxStLoaded]);
   const [snesRomBusy, setSnesRomBusy] = useState(false);
   const handleExportSnesRom = useCallback(async (downloadFn: (blob: Blob, filename: string) => void, onClose: () => void) => {
     setSnesRomBusy(true);

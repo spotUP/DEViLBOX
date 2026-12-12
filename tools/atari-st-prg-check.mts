@@ -1,11 +1,14 @@
 // Headless check, Atari ST .prg of an SNDH song (Export dialog tile): corpus SNDH -> packSndhPrg (the real exporter)
 // -> Hatari (bundled EmuTOS, GEMDOS drive autostart, fast-forward, no sound) with the YM2149 write trace and a debugger
 // breakpoint on the SNDH play entry. One Hatari at a time.
-// Usage: nice -n 19 npx tsx --tsconfig tsconfig.app.json tools/atari-st-prg-check.mts [--quartet | --quartet-psg] [--only <path substring>] [--failed] [--verbose (change lists)]
+// Usage: nice -n 19 npx tsx --tsconfig tsconfig.app.json tools/atari-st-prg-check.mts [--quartet | --quartet-psg | --special-fx-st] [--only <path substring>] [--failed] [--verbose (change lists)]
 // Results: test-data/atari-st-prg-check.json, --quartet: test-data/atari-st-quartet-prg-check.json (skips songs whose
 // .prg hash has a recorded pass).
 // --quartet-psg: every song of every corpus .sqt -> packQuartetPsgPrg (the song's own original driver on the SNDH runner)
 // -> Hatari, results test-data/atari-st-quartet-psg-prg-check.json (key file#song). Pass = the SNDH pass minus (d).
+// --special-fx-st: every song of every position-independent corpus .doda -> packSpecialFxStPrg (the replay ripped with
+// the song on the SNDH runner) -> Hatari, results test-data/atari-st-special-fx-st-prg-check.json. Same verdict as
+// --quartet-psg. Builds the exporter refuses are listed as [REFUSED], not run.
 // --quartet: corpus Quartet ST .4v + bank -> packQuartetPrg (the real exporter, original player) -> Hatari. Pass = the
 // player's Timer A digi writes YM volume registers (8-10) at sample rate (>= 2000 writes/s) with >= 8 distinct levels,
 // still in the last 2 seconds, and no CPU halt. Proves the program boots and plays samples, not that it sounds right.
@@ -21,6 +24,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { packSndhPrg, readSndhInfo } from '../src/lib/export/atari/sndhPrg';
 import { packQuartetPsgPrg, QUARTET_PSG_RATE_HZ } from '../src/lib/export/atari/quartetPsgPrg';
+import { findSpecialFxStEntries, packSpecialFxStPrg, SPECIAL_FX_ST_RATE_HZ } from '../src/lib/export/atari/specialFxStPrg';
 import { quartetSongBases } from '../src/lib/import/formats/quartetPsgGrid';
 import { packQuartetPrg, quartetPrgRefusal } from '../src/lib/export/atari/quartetPrg';
 import { quartetStReplay } from '../src/lib/export/atari/quartetStReplay';
@@ -30,12 +34,15 @@ import { loadWebBundle } from '../src/test/wasm/webBundle';
 const ROOT = path.resolve(import.meta.dirname, '..');
 const args = process.argv.slice(2);
 const QUARTET = args.includes('--quartet');
-const PSG = args.includes('--quartet-psg');
-const SONGS = path.join(ROOT, PSG ? 'public/data/songs/quartet-psg' : QUARTET ? 'public/data/songs/quartet-st' : 'public/data/songs/sndh');
-const RESULTS = path.join(ROOT, PSG ? 'test-data/atari-st-quartet-psg-prg-check.json' : QUARTET ? 'test-data/atari-st-quartet-prg-check.json' : 'test-data/atari-st-prg-check.json');
+const SFX = args.includes('--special-fx-st');
+const PSG = args.includes('--quartet-psg') || SFX;
+const SONGS = path.join(ROOT, SFX ? 'public/data/songs/special-fx-st' : PSG ? 'public/data/songs/quartet-psg' : QUARTET ? 'public/data/songs/quartet-st' : 'public/data/songs/sndh');
+const RESULTS = path.join(ROOT, SFX ? 'test-data/atari-st-special-fx-st-prg-check.json' : PSG ? 'test-data/atari-st-quartet-psg-prg-check.json' : QUARTET ? 'test-data/atari-st-quartet-prg-check.json' : 'test-data/atari-st-prg-check.json');
 const arg = (k: string): string | undefined => (args.includes(k) ? args[args.indexOf(k) + 1] : undefined);
 const RUN_VBLS = 1500;
-const SKIP_VBLS = 300; // init time after the runner starts, before play calls are counted
+// Init time after the runner starts, before play calls are counted. Special FX ST: 25 (0.5 s), because the Wild Wheels
+// jingles are one-shot and end before 6 s (with 300 their check saw 0 tone / 0 volume values; with 1, 40-105 tone values).
+const SKIP_VBLS = SFX ? 25 : 300;
 const ST_CLOCK = 8010000;
 const PLAY_AT = 254 + 8; // runner length + SNDH play entry
 const CHANGES = 24;
@@ -186,16 +193,18 @@ const results: Record<string, Verdict> = existsSync(RESULTS) ? JSON.parse(readFi
 let failed = 0;
 if (PSG) {
   // Every song of every .sqt; key "<file>#<song>". Same verdict as SNDH minus the psgplay reference (no SNDH to feed it).
-  for (const file of files(SONGS).filter((f) => /\.sqt$/i.test(f)).sort()) {
+  for (const file of files(SONGS).filter((f) => (SFX ? /\.doda$/i : /\.sqt$/i).test(f)).sort()) {
     const sqt = new Uint8Array(readFileSync(file));
-    for (let s = 0; s < quartetSongBases(sqt).length; s++) {
+    const songs = SFX ? findSpecialFxStEntries(sqt)?.songs ?? 0 : quartetSongBases(sqt).length;
+    if (!songs) { console.log(`[REFUSED] ${path.relative(SONGS, file)}`); continue; }
+    for (let s = 0; s < songs; s++) {
       const rel = `${path.relative(SONGS, file)}#${s + 1}`;
       if (arg('--only') && !rel.includes(arg('--only')!)) continue;
-      const prg = packQuartetPsgPrg(sqt, s);
+      const prg = SFX ? packSpecialFxStPrg(sqt, s) : packQuartetPsgPrg(sqt, s);
       const prev = results[rel];
       const hash = createHash('sha1').update(prg).digest('hex').slice(0, 12);
       if (args.includes('--failed') ? !prev || prev.pass : prev?.pass && prev.inputHash === hash && !arg('--only')) continue;
-      const v = check(prg, QUARTET_PSG_RATE_HZ, () => null);
+      const v = check(prg, SFX ? SPECIAL_FX_ST_RATE_HZ : QUARTET_PSG_RATE_HZ, () => null);
       results[rel] = v;
       writeFileSync(RESULTS, JSON.stringify(results, null, 2) + '\n');
       if (!v.pass) failed++;

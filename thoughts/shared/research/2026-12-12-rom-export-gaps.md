@@ -100,3 +100,46 @@ virtualboy 33, opl 20, msx 12, opz 12, x16 10.
 - ym (2): register dump, not song data. No real-driver export is possible; leave out.
 - ay-* (3): .ay files embed Z80 player code already. A PT3 inside a .ay can reuse packPt3Tap.
 - Conclusion: for the ST formats the honest real-driver target is an Atari ST export. Converting them to PT3 would be a lossy converter and is an owner decision.
+
+## 2026-12-12 special-fx-st (37): driver located, .prg export not built
+
+- Driver: the original 68000 replay IS inside each .doda/.jd file (code + data rip). UADE's
+  third-party/uade-3.05/amigasrc/players/wanted_team/SpecialFX_ST/src/Special FX ST_v3.asm finds tables in it by
+  opcode search (Find1..FindA: $E740, $4880D040, $08C70007, $41FA ...) and runs its OWN adapted copy of the replay
+  (original YM block `lea -$7800,a0 / movep.w` commented out, replaced by SetEmu + Amiga YM emulation). It never
+  calls the code in the file, so it gives no init/play/stop entry points.
+- No SNDH rip of any Special FX title in public/data/songs/sndh (only an unrelated modmate/robocop3.snd).
+- Blockers for a packRunnerPrg() route (Quartet PSG pattern):
+  1. No common entry convention: header bra.w tables of 3/5/7/8 entries in ~22 files, none in ~15
+     (e.g. voyager.doda: init ~$210, play ~$454, YM reset ~$332, derived by eye only).
+  2. No relocation table. voyager.doda + wildwheels_ingame.jd use absolute longs based at 0 (lea $14, move.b d0,$6);
+     ~16 files (batman, battlecommand, darkman, navyseals, addams, t2 ...) carry lea abs.l into the game's own memory
+     (eagleplayer rebases these via its "Base"/$00110010 table search). Relocating needs a flow-following
+     disassembly per file to find every absolute operand; a byte scan would also hit data.
+  3. Timer A: ~27 files start/stop MFP Timer A ($FFFFFA19) and contain rte handlers; a few reference vector $134,
+     most do not install it (the game did). Which handler goes on $134 must be found per variant.
+- Grid: .doda files start with $0000, so SpecialFXParser (Amiga Special FX, BRA at 0) does not take them; ST songs
+  load through UADE only, no editable grid, no writer. Export = verbatim file.
+- Next slice (one opus RE agent): classify variants by the header table, map entry points per variant against the
+  eagleplayer's Init/Play labels, and do the 21 PC-relative files (no abs.l lea) first; abs-based files after.
+
+### 2026-12-12 result: .prg export built (src/lib/export/atari/specialFxStPrg.ts)
+
+Hatari check `nice -n 19 npx tsx --tsconfig tsconfig.app.json tools/atari-st-prg-check.mts --special-fx-st`
+(test-data/atari-st-special-fx-st-prg-check.json): 17 of 17 exported songs pass, 23 files refused.
+
+| Files | Songs | Verdict | Reason |
+|-------|-------|---------|--------|
+| Keith Tinman/pushover *.doda (12) | 12 | PASS, 49.9 Hz, 33-103 tone values | PC-relative build; music-enable byte $01 set at pack |
+| - unknown/wildwheels title.doda | 1 | PASS, 49.9 Hz | PC-relative build; enable byte $02 already $01 in file |
+| - unknown/wildwheels jingles.doda | 4 | PASS, 49.9 Hz, 39-104 tone values | one-shot jingles, end before 6 s (check skip is 25 VBLs for this mode) |
+| other 22 .doda | - | REFUSED | variables at fixed game addresses (abs.l), replay cannot run at another address |
+| wildwheels_ingame.jd | - | not offered | not a .doda (Amiga build) |
+
+- Silent-Pushover cause (objdump, pushover menu.doda): Play $62A `move.b $01(pc),d0; and.b $1A(pc),d0;
+  move.b $03(pc),d1; and.b $1B(pc),d1; or.b d1,d0; beq.w rts` guards the YM loop at $640 (lea $FFFF8800). With
+  $01 = 0, $53C also forces mixer reg 7 = $FF. Init's voices (at $2A) set bit 0 of $1A (`bset #0` at $484); no code
+  writes $01/$03, the game does. Pushover headers are all zero, so the pack ORs bit 0 into the byte found by that
+  sequence (findSpecialFxStMusicEnable). Wild Wheels: same sequence at $3E8 with $02/$03, both $01 in the file.
+- Jingles: with skip 300 VBLs the check saw 0 tone / 0 volume values (212 writes, idle); with skip 1 the same songs
+  gave 40-105 tone values and 1386-2684 writes, so they end inside the first 6 s.
