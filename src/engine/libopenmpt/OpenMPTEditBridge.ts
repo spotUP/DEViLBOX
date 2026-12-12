@@ -860,17 +860,29 @@ export async function syncSampleEdit(instrumentId: number, sample: SampleConfig,
   _dirty = true;
   _needsRebuild = true;
   return queueWrite(async (osl) => {
-    if (edit.data && sample.audioBuffer && sample.audioBuffer.byteLength > 0) {
-      const { decodeWavBytes } = await import('@/bridge/analysis/SampleSpectrum');
-      const wav = decodeWavBytes(new Uint8Array(sample.audioBuffer));
-      if (wav && wav.pcm.length > 0) {
-        const pcm = Int16Array.from(wav.pcm, (x) => Math.max(-32768, Math.min(32767, Math.round(x * 32767))));
-        await osl.setSampleData(instrumentId, pcm, sample.sampleRate || 8363, false);
+    // Loop frames are at sample.sampleRate (the rate the original plays at its pitch, see
+    // sampleLoopView); the edited WAV may run at another rate (persistSampleBuffer writes the
+    // processor's rate and keeps sampleRate and the loop), so `scale` maps them onto the new PCM.
+    let scale = 1;
+    const bytes = edit.data ? await samplerWavBytes(sample) : null;
+    const wav = bytes ? await samplerPcm(bytes) : null;
+    if (wav && wav.pcm.length > 0) {
+      const origRate = sample.sampleRate || 8363;
+      let pcm: Int16Array = Int16Array.from(wav.pcm, (x) => Math.max(-32768, Math.min(32767, Math.round(x * 32767))));
+      let c5 = wav.sampleRate;
+      if (_format === 'mod' && wav.sampleRate !== origRate) {
+        // A MOD stores finetune only, no transpose, so SaveMod drops the rate the WAV needs: the
+        // hot-reloaded module would play it octaves low. Resample to the original rate instead.
+        const { resample } = await import('@lib/export/neogeo/neoGeoCompose');
+        pcm = resample(pcm, wav.sampleRate, origRate);
+        c5 = origRate;
       }
+      scale = c5 / origRate;
+      await osl.setSampleData(instrumentId, pcm, c5, false);
     }
     // The loop is written after the data: replacing the data leaves the old loop flags on the new length.
     const type = sample.loop ? (sample.loopType === 'pingpong' ? 'pingpong' : 'forward') : 'off';
-    await osl.setSampleLoop(instrumentId, sample.loopStart || 0, sample.loopEnd || 0, type);
+    await osl.setSampleLoop(instrumentId, (sample.loopStart || 0) * scale, (sample.loopEnd || 0) * scale, type);
     _dirty = true;
     scheduleHotReload();
   });

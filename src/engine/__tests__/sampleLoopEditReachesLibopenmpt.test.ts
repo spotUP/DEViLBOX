@@ -154,4 +154,42 @@ describe('a dragged loop reaches the libopenmpt song player', () => {
     expect(low.level(1.5, 2.5) / held).toBeGreaterThan(0.1);
     expect(low.level(1.5, 2.5) / held).toBeLessThan(0.2);
   }, 60000);
+
+  // Enhance All Samples / batch processing (persistSampleBuffer) store the new data ONLY as a WAV data URL at the
+  // processor's rate (48 kHz) and keep sample.sampleRate (8287 for a MOD) and the loop in the original frames. That data
+  // must reach the player at the original pitch: a MOD stores finetune only, so the bridge resamples it to that rate.
+  it('a url-only data edit at 48 kHz plays the new data at the original pitch and length', async () => {
+    hotReload.mockClear();
+    const { parseWithOpenMPT } = await import('@lib/import/wasm/OpenMPTConverter');
+    const { createWavFile, arrayBufferToBase64 } = await import('@lib/import/InstrumentConverter');
+    const original = levelsMod();
+    const song = await parseWithOpenMPT(original, 'levels.mod');
+    useInstrumentStore.setState({ instruments: song.instruments });
+    const plain = await renderLibopenmpt(original, 3);
+    const before = useInstrumentStore.getState().instruments.find((i) => i.id === 1)!.sample!;
+    expect(before.sampleRate).toBe(8287); // OpenMPT's MOD c5Speed, finetune 0
+
+    // the same four segments in reverse order, at 48 kHz, same duration
+    const rate = 48000;
+    const frames = Math.round((4 * SEG * rate) / before.sampleRate!);
+    const pcm = new Int16Array(frames);
+    for (let i = 0; i < frames; i++) pcm[i] = [...LEVELS].reverse()[Math.min(3, Math.floor((i * 4) / frames))] << 8;
+    const url = `data:audio/wav;base64,${arrayBufferToBase64(createWavFile(pcm, rate))}`;
+    useInstrumentStore.getState().updateInstrument(1, { sample: { ...before, url, audioBuffer: undefined } });
+
+    await vi.waitFor(() => expect(hotReload).toHaveBeenCalled(), { timeout: 8000 });
+    const sent = hotReload.mock.calls.at(-1)![0] as ArrayBuffer;
+    const header = modSampleHeader(new Uint8Array(sent), 1);
+    expect(Math.abs(header.length - 4 * SEG)).toBeLessThanOrEqual(2);
+    expect(new Uint8Array(sent)[20 + 24]).toBe(new Uint8Array(original)[20 + 24]); // finetune unchanged
+
+    const edited = await renderLibopenmpt(sent, 3);
+    // reversed: the first window now plays the old last segment and vice versa, at the same times
+    expect(edited.level(0.02, 0.10) / plain.level(0.40, 0.46)).toBeGreaterThan(0.9);
+    expect(edited.level(0.02, 0.10) / plain.level(0.40, 0.46)).toBeLessThan(1.1);
+    expect(edited.level(0.40, 0.46) / plain.level(0.02, 0.10)).toBeGreaterThan(0.85);
+    expect(edited.level(0.40, 0.46) / plain.level(0.02, 0.10)).toBeLessThan(1.15);
+    // and it ends when the original ended (a 48 kHz sample played at 8287 would run 5.8 times longer)
+    expect(edited.level(1.5, 2.5)).toBeLessThan(plain.level(0.40, 0.46) * 0.05);
+  }, 60000);
 });
