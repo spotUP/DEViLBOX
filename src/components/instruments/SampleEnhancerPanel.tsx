@@ -15,18 +15,28 @@ import { Knob } from '../controls/Knob';
 import { Button } from '../ui/Button';
 import { notify } from '../../stores/useNotificationStore';
 import * as Tone from 'tone';
-import { EnhanceWaveCanvas } from './EnhanceWaveCanvas';
 
-interface SampleEnhancerPanelProps {
+/** What the Sample Editor's waveform shows for the enhancer: the pending result over its original, or the progress. */
+export interface EnhanceWaveView {
+  buffer: AudioBuffer;
+  compare: AudioBuffer | null;
+  /** 0-1 of the sample processed so far, while the neural enhancer runs. */
+  progress?: number;
+}
+
+export interface SampleEnhancerPanelProps {
   audioBuffer: AudioBuffer | null;
   onBufferProcessed: (result: ProcessedResult) => void;
   isLoading: boolean;
+  /** Drives the Sample Editor's own waveform (the only waveform view); null = show the sample as it is. */
+  onWaveView: (view: EnhanceWaveView | null) => void;
 }
 
 export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
   audioBuffer,
   onBufferProcessed,
-  isLoading: parentLoading
+  isLoading: parentLoading,
+  onWaveView,
 }) => {
   const [isProcessing, setIsProcessing] = useState(false);
   const [processStage, setProcessStage] = useState<string>('');
@@ -159,6 +169,14 @@ export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
   // Cleanup preview on unmount
   useEffect(() => () => { stopPreview(); }, [stopPreview]);
 
+  // The editor's waveform shows the pending result with the original over it, or the run's progress.
+  useEffect(() => {
+    if (afterBuffer) onWaveView({ buffer: afterBuffer, compare: beforeBuffer });
+    else if (waveProgress !== undefined && beforeBuffer) onWaveView({ buffer: beforeBuffer, compare: null, progress: waveProgress });
+    else onWaveView(null);
+  }, [afterBuffer, beforeBuffer, waveProgress, onWaveView]);
+  useEffect(() => () => onWaveView(null), [onWaveView]);
+
   // ── Apply / Discard ─────────────────────────────────────────────────
   const handleApply = useCallback(() => {
     if (!pendingResult) return;
@@ -209,14 +227,6 @@ export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
           </div>
         </div>
       )}
-
-      {/* Before/After Waveform Overlay */}
-      <div className="px-4 pt-3">
-        <div className="rounded-lg overflow-hidden border border-dark-border">
-          <EnhanceWaveCanvas buffer={afterBuffer ?? beforeBuffer ?? audioBuffer} compare={afterBuffer ? beforeBuffer : null}
-            progress={waveProgress} />
-        </div>
-      </div>
 
       {/* Preview / Apply / Discard controls — shown when result is pending */}
       {pendingResult && !isProcessing && (

@@ -52,7 +52,7 @@ export interface WaveformDrawOptions {
   
   // Work in progress (0-1 of the whole sample): left of it in the accent colour, the rest muted.
   progress?: number;
-  // The sample before an edit (e.g. the enhancer's input): drawn above the current one, playhead across both.
+  // The sample before an edit (e.g. the enhancer's input): drawn over the current one at COMPARE_ALPHA, same lane.
   compareBuffer?: AudioBuffer | null;
 
   // Simplified mode (for minimap)
@@ -97,6 +97,9 @@ export const HIT_CLASS_COLORS: Record<SliceHitClass, string> = {
   hat: CHANNEL_COLORS[3],   // Yellow
   ghost: CHANNEL_COLORS[10], // Gray
 };
+
+/** Opacity of compareBuffer (the original) drawn over the current sample. */
+export const COMPARE_ALPHA = 0.45;
 
 const HANDLE_H = 18;
 const HANDLE_W = 10;
@@ -174,21 +177,13 @@ export function drawSampleWaveform(
   }
 
   const live = opts.progress === undefined ? opts : { ...opts, colors: { ...opts.colors, waveform: accentColor } };
+  drawWaveformData(ctx, width, height, midY, live, textSubtle);
   if (opts.compareBuffer) {
-    const half = height / 2;
-    drawWaveformData(ctx, width, half, half / 2, { ...opts, audioBuffer: opts.compareBuffer, colors: { waveform: textMuted } });
+    // The original over the result in the same lane, translucent, so the enhanced trace shows where they differ.
     ctx.save();
-    ctx.translate(0, half);
-    drawWaveformData(ctx, width, half, half / 2, live, textSubtle);
+    ctx.globalAlpha = COMPARE_ALPHA;
+    drawWaveformData(ctx, width, height, midY, { ...opts, audioBuffer: opts.compareBuffer, progress: undefined, colors: { waveform: textMuted } });
     ctx.restore();
-    ctx.font = '10px "JetBrains Mono", "Consolas", monospace';
-    ctx.textAlign = 'left';
-    ctx.fillStyle = textMuted;
-    ctx.fillText('Original', 6, 12);
-    ctx.fillStyle = accentColor;
-    ctx.fillText('Enhanced', 6, half + 12);
-  } else {
-    drawWaveformData(ctx, width, height, midY, live, textSubtle);
   }
   drawOverlays(ctx, width, height, opts);
 }

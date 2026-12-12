@@ -39,7 +39,7 @@ import { scan9xxOffsets } from '@/lib/analysis/scan9xxOffsets';
 import type { InstrumentConfig, DeepPartial, SampleConfig } from '../../types/instrument';
 import { DEFAULT_GRANULAR } from '../../types/instrument';
 import * as Tone from 'tone';
-import { SampleEnhancerPanel } from './SampleEnhancerPanel';
+import { SampleEnhancerPanel, type EnhanceWaveView } from './SampleEnhancerPanel';
 import { useEnhanceAllSamplesStore, rememberEnhanceOriginal, enhanceOriginalFor } from '@/lib/audio/enhanceAllSamples';
 import { AmiResamplerModal } from './AmiResamplerModal';
 import { MpcResamplerModal } from './MpcResamplerModal';
@@ -611,11 +611,16 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
     }
   }, [audioBuffer]);
 
-  // Original kept by the enhancer: the main view then stacks it above the enhanced wave.
+  // Original kept by the enhancer: the main view then draws it translucent over the enhanced wave.
   // parameters.sampleUrl too: handleBufferProcessed leaves sample.url alone when it writes no loop.
   const enhanceCompare = useEnhanceAllSamplesStore((s) => s.compare);
   const enhanceOriginal = enhanceOriginalFor(enhanceCompare, instrument.id, sampleUrl)
     ?? enhanceOriginalFor(enhanceCompare, instrument.id, (params.sampleUrl as string | undefined) ?? null);
+  // The enhancer panel's pending result / progress, and Enhance All working on this instrument: same view.
+  const [enhancerView, setEnhancerView] = useState<EnhanceWaveView | null>(null);
+  const enhanceAllRun = useEnhanceAllSamplesStore((s) => (s.progress?.id === instrument.id ? s.progress : null));
+  const waveView: EnhanceWaveView | null = enhancerView
+    ?? (enhanceAllRun?.buffer ? { buffer: enhanceAllRun.buffer, compare: null, progress: enhanceAllRun.fraction } : null);
 
   // ─── Canvas draw: main waveform ──────────────────────────────────
   useEffect(() => {
@@ -632,7 +637,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
     }
 
     const opts: WaveformDrawOptions = {
-      audioBuffer,
+      audioBuffer: waveView?.buffer ?? audioBuffer,
       viewStart,
       viewEnd,
       selectionStart,
@@ -642,7 +647,8 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
       loopEnd,
       loopType: loopType || 'forward',
       playbackPosition: 0, // playhead drawn on overlay canvas for smooth animation
-      compareBuffer: enhanceOriginal,
+      compareBuffer: waveView ? waveView.compare : enhanceOriginal,
+      progress: waveView?.progress,
       granularPosition: isGranular ? (granular?.scanPosition ?? undefined) : undefined,
       activeDrag: dragTarget,
       showSpectrum,
@@ -659,7 +665,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
     selectionStart, selectionEnd, loopEnabled, loopStart, loopEnd, loopType,
     isGranular, granular, dragTarget, showSpectrum,
     showBeatSlicer, instrument.sample?.slices, sliceHitClasses, selectedSliceId, offsetMarkers,
-    drawPlayhead, canvasW, enhanceOriginal,
+    drawPlayhead, canvasW, enhanceOriginal, waveView?.buffer, waveView?.compare, waveView?.progress,
   ]);
 
   // ─── Canvas draw: minimap ────────────────────────────────────────
@@ -1619,6 +1625,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
           audioBuffer={audioBuffer}
           isLoading={isLoading}
           onBufferProcessed={(r: ProcessedResult) => handleBufferProcessed(r, 'Enhanced')}
+          onWaveView={setEnhancerView}
         />
       )}
 

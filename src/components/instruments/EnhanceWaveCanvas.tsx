@@ -1,21 +1,19 @@
 /**
- * Whole-sample waveform for the enhancer (Sample Enhancer panel, Amiga Sound Enhancer card): the shared
- * drawSampleWaveform, with the work in progress coloured left to right and the original stacked above
- * the result once there is one.
+ * Whole-sample waveform for the Amiga Sound Enhancer card's Enhance All progress (no Sample Editor there):
+ * the shared drawSampleWaveform, with the processed part recoloured left to right. The Sample Editor draws
+ * the same progress in its own waveform.
  */
 import React, { useEffect, useRef } from 'react';
 import { drawSampleWaveform } from '../../utils/audio/drawSampleWaveform';
 
 export interface EnhanceWaveCanvasProps {
   buffer: AudioBuffer | null;
-  /** The original, drawn above `buffer`. */
-  compare?: AudioBuffer | null;
   /** 0-1 of the sample processed so far. */
   progress?: number;
   className?: string;
 }
 
-export const EnhanceWaveCanvas: React.FC<EnhanceWaveCanvasProps> = ({ buffer, compare, progress, className }) => {
+export const EnhanceWaveCanvas: React.FC<EnhanceWaveCanvasProps> = ({ buffer, progress, className }) => {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current;
@@ -29,7 +27,7 @@ export const EnhanceWaveCanvas: React.FC<EnhanceWaveCanvasProps> = ({ buffer, co
       canvas.height = h * dpr;
       ctx.scale(dpr, dpr);
       drawSampleWaveform(ctx, w, h, {
-        audioBuffer: buffer, compareBuffer: compare, progress,
+        audioBuffer: buffer, progress,
         viewStart: 0, viewEnd: 1, selectionStart: -1, selectionEnd: -1,
         loopEnabled: false, loopStart: 0, loopEnd: 1, loopType: 'off', playbackPosition: 0, activeDrag: null,
       });
@@ -38,6 +36,6 @@ export const EnhanceWaveCanvas: React.FC<EnhanceWaveCanvasProps> = ({ buffer, co
     const ro = new ResizeObserver(draw);
     ro.observe(canvas);
     return () => ro.disconnect();
-  }, [buffer, compare, progress]);
+  }, [buffer, progress]);
   return <canvas ref={ref} className={className ?? 'w-full h-[100px]'} />;
 };

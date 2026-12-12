@@ -111,7 +111,7 @@ export async function enhanceAllSamples(): Promise<EnhanceAllResult> {
   }
   for (const [n, inst] of targets.entries()) {
     if (gen !== generation) break;
-    useEnhanceAllSamplesStore.setState({ progress: { n: n + 1, total: targets.length, buffer: null, fraction: 0 } });
+    useEnhanceAllSamplesStore.setState({ progress: { id: inst.id, n: n + 1, total: targets.length, buffer: null, fraction: 0 } });
     try {
       await enhanceOne(inst, chips.get(inst.id), gen);
       result.done++;
@@ -150,7 +150,8 @@ interface EnhanceAllSamplesState {
   enabled: boolean;
   busy: boolean;
   /** Sample n of total; buffer is its original while the model runs, fraction the model chunks done. */
-  progress: { n: number; total: number; buffer: AudioBuffer | null; fraction: number } | null;
+  /** id: the instrument being enhanced, so its Sample Editor shows the progress too. */
+  progress: { id: number; n: number; total: number; buffer: AudioBuffer | null; fraction: number } | null;
   /** Original audio per enhanced instrument id, for the old/new waveform view. */
   compare: CompareMap;
   setEnabled: (on: boolean) => Promise<void>;
