@@ -15,7 +15,8 @@ import { dosComExportAvailable } from '@/lib/export/dos/dosRadExport';
 import { msxRomExportAvailable } from '@/lib/export/msx/msxRadExport';
 import { smsRomExportAvailable } from '@/lib/export/sms/smsExport';
 import { pceRomExportAvailable } from '@/lib/export/pce/pceExport';
-import { c64PrgExportAvailable } from '@/lib/export/c64/c64Export';
+import { c64PrgExportAvailable, c64PrgFromGoatTrackerAvailable } from '@/lib/export/c64/c64Export';
+import { useGTUltraStore } from '@/stores/useGTUltraStore';
 import { nesRomExportAvailable, nesTempoWarning, type NesRegionChoice } from '@/lib/export/nes/nesExport';
 import { QUADTONE_PLATFORM } from '@lib/export/zx/zxQuadToneData';
 import { FURNACE_SNES_CHIP_ID } from '@/lib/export/tad/tadSongWriter';
@@ -554,12 +555,15 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     }
   }, [metadata]);
   // Commodore 64 program (GoatTracker 2 playroutine).
-  const c64PrgAvailable = c64PrgExportAvailable(furnaceNative?.chipIds);
+  const gtSidCount = useGTUltraStore((s) => s.sidCount);
+  const c64PrgFromGt = c64PrgFromGoatTrackerAvailable(editorMode, gtSidCount);
+  const c64PrgAvailable = c64PrgFromGt || c64PrgExportAvailable(furnaceNative?.chipIds);
   const [c64PrgBusy, setC64PrgBusy] = useState(false);
   const handleExportC64Prg = useCallback(async (downloadFn: (blob: Blob, filename: string) => void, onClose: () => void) => {
     setC64PrgBusy(true);
     try {
-      const r = await (await import('@lib/export/c64/c64Export')).exportC64Prg();
+      const c64 = await import('@lib/export/c64/c64Export');
+      const r = await (c64PrgFromGt ? c64.exportC64PrgFromGoatTracker() : c64.exportC64Prg());
       downloadFn(new Blob([r.prg as BlobPart], { type: 'application/octet-stream' }), `${metadata.name || 'song'}.prg`);
       notify.success(`Commodore 64 program exported (${r.prg.byteLength} bytes).`);
       r.warnings.forEach((w) => notify.warning(w));
@@ -569,7 +573,7 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     } finally {
       setC64PrgBusy(false);
     }
-  }, [metadata]);
+  }, [metadata, c64PrgFromGt]);
   const [snesRomBusy, setSnesRomBusy] = useState(false);
   const handleExportSnesRom = useCallback(async (downloadFn: (blob: Blob, filename: string) => void, onClose: () => void) => {
     setSnesRomBusy(true);

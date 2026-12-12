@@ -96,6 +96,36 @@ function writeText(out: number[], s: string, len: number): void {
 
 /** Read a GTS5 .sng (GoatTracker 2.7x; gsong.c loadsong). Null for anything else. */
 export function parseGoatTrackerSng(b: Uint8Array): GTSongData | null {
+  return readGoatTrackerSng(b)?.song ?? null;
+}
+
+/**
+ * Tick timing from a single-SID GTS5 song's GTUltra settings block (gsong.c
+ * readGTUltraSettingsBlock, ID 0x1f right after the patterns). Null when the
+ * song has no block: plain GoatTracker 2 songs play at the frame rate.
+ */
+export function gtUltraTimingOf(b: Uint8Array): { ntsc: boolean; multiplier: number } | null {
+  const r = readGoatTrackerSng(b);
+  if (!r || b[r.end] !== 0x1f || r.end + 19 > b.length) return null;
+  const p = r.end + 1;
+  return { ntsc: b[p + 3] !== 0, multiplier: (b[p + 9] | (b[p + 10] << 8) | (b[p + 11] << 16) | (b[p + 12] << 24)) >>> 0 };
+}
+
+/** gsong.c determinechannels: GTUltra saves 6 orderlists per song when every one ends in a valid end mark, else the file is a 3-channel song. */
+function sngChannelCount(b: Uint8Array, p: number): 3 | 6 {
+  const songs = b[p++] ?? 0;
+  for (let s = 0; s < songs; s++) {
+    for (let c = 0; c < 6; c++) {
+      const size = (b[p] ?? 0) + 1;
+      const end = p + 1 + size;
+      if ((b[end - 2] ?? 0) !== 0xff || (b[end - 1] ?? 0) >= size) return 3;
+      p = end;
+    }
+  }
+  return 6;
+}
+
+function readGoatTrackerSng(b: Uint8Array): { song: GTSongData; end: number } | null {
   if (b.length < 4 || String.fromCharCode(b[0], b[1], b[2], b[3]) !== 'GTS5') return null;
   let p = 4;
   const u8 = (): number => {
@@ -106,11 +136,12 @@ export function parseGoatTrackerSng(b: Uint8Array): GTSongData | null {
     const name = readText(b, p, 32); p += 32;
     const author = readText(b, p, 32); p += 32;
     const copyright = readText(b, p, 32); p += 32;
+    const channels = sngChannelCount(b, p);
     const songs = u8();
     const orderlists: number[][][] = [];
     for (let s = 0; s < songs; s++) {
       const chans: number[][] = [];
-      for (let c = 0; c < 3; c++) {
+      for (let c = 0; c < channels; c++) {
         const len = u8();
         const ol: number[] = [];
         for (let i = 0; i <= len; i++) ol.push(u8());
@@ -144,7 +175,7 @@ export function parseGoatTrackerSng(b: Uint8Array): GTSongData | null {
       if (rows.length && rows[rows.length - 1][0] === GT_ENDPATT) rows.pop();
       patterns.push(rows);
     }
-    return { name, author, copyright, orderlists, instruments, tables, patterns };
+    return { song: { name, author, copyright, orderlists, instruments, tables, patterns }, end: p };
   } catch {
     return null;
   }
