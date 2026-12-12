@@ -40,6 +40,14 @@ describe('PT3 export', () => {
     expect([...bytes(r!.data)]).toEqual([...new Uint8Array(raw)]);
   });
 
+  it('routes to .pt3 without the import-time byte offsets (the live song carries only the module)', async () => {
+    const raw = songBuffer(`public/data/songs/PT3/${NAME}`);
+    const { pt3NoteOffsets: _n, pt3SampleOffsets: _s, pt3OrnamentOffsets: _o, ...live } = await parseZxtuneFile(NAME, raw.slice(0), createPt3);
+    const r = await exportNativeSong(live);
+    expect(r?.filename.endsWith('.pt3')).toBe(true);
+    expect([...bytes(r!.data)]).toEqual([...new Uint8Array(raw)]);
+  });
+
   it.each(SONGS)('an edited volume in %s survives export + re-import', async (name) => {
     const song = await parseZxtuneFile(name, songBuffer(`public/data/songs/PT3/${name}`), createPt3);
     const level = (v: number) => 0x10 + Math.floor((v * 64 + 7) / 15);  // PT3 volume v in the grid

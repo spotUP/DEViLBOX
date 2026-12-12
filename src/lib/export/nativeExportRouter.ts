@@ -28,6 +28,7 @@ import '@lib/formats/EditableFormatRegistry.builtins';
 import { getLayoutExporters, songFormatId, songLayoutFormatId, type LayoutExporterEntry } from '@lib/formats/EditableFormatRegistry';
 import { lowOctaveExportRefusal } from '@/lib/tracker/noteValue';
 import { gridIsEdited } from '@/lib/song/gridBaseline';
+import { isPt3 } from '@/engine/pt3/pt3EditWasm';
 import { FILE_DATA_FIELDS, moduleHeldIn } from '@/engine/formatFileDataFields';
 import { writableA2mVersion } from './A2mExporter';
 import { furnaceModuleExportAvailable } from './FurnaceModuleExporter';
@@ -369,8 +370,9 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
   // T0AST: its song file (with the grid's edits and order list) is the export.
   { id: 't0ast', matches: (s) => songIds(s).format === 'T0AST' && !!s.t0astFileData,
     run: async (s) => { const { exportT0ast } = await import('./T0astExporter'); return exportT0ast(s); } },
-  // ProTracker 3 (format 'ZXTune', so before chipDumpFur): its module (with the grid's edits) is the export.
-  { id: 'pt3', matches: (s) => !!s.zxtuneFileData && !!s.pt3NoteOffsets && !s.pt3ModuleAt,
+  // ProTracker 3 (format 'ZXTune', so before chipDumpFur): its module (with the grid's edits) is the export. Matched on
+  // the module bytes: the live song (liveTrackerSong) carries zxtuneFileData but not the import-time pt3NoteOffsets.
+  { id: 'pt3', matches: (s) => !!s.zxtuneFileData && isPt3(new Uint8Array(s.zxtuneFileData)),
     run: async (s) => { const { exportPt3 } = await import('./Pt3Exporter'); return exportPt3(s); } },
   // BeRoTracker: its song file (with the grid's edits and order list) is the export.
   { id: 'beRoTracker', matches: (s) => songIds(s).format === 'BeRoTracker' && !!s.beRoTrackerFileData,
