@@ -1,82 +1,75 @@
 /**
- * NeuralEnhancerWorker
- * Handles Audio Super Resolution inference using ONNX Runtime Web.
+ * Neural sample enhancement: HiFi-GAN-BWE bandwidth extension to 48 kHz, run in
+ * src/workers/neural-enhancer.worker.ts. The DSP band replication below stays as the fallback when the
+ * model or the worker fails.
+ *
+ * The earlier "resurrect" model was dropped: after dequantize8Bit it changed the signal by only -37 to -44 dB
+ * and moved a clean reference further away, not closer (2026-12-12 measurement,
+ * thoughts/shared/research/2026-12-12-sample-bwe-denoise-models.md).
  */
 
-import { ort, createOrtSession } from '@/lib/onnx/ortSession';
 import { bufferToDataUrl } from './SampleProcessing';
 import type { ProcessedResult } from './SampleProcessing';
-
-// ONNX Runtime setup (wasm path, one thread): lib/onnx/ortSession.ts.
-const ORT_OPTIONS: ort.InferenceSession.SessionOptions = {
-  graphOptimizationLevel: 'all',
-};
+import { BWE_RATE } from '@/lib/audio/bandwidthExtension';
+import type { NeuralEnhancerRequest, NeuralEnhancerResponse } from '@/workers/neural-enhancer.worker';
 
 export interface NeuralEnhancementOptions {
   modelType: 'resurrect' | 'denoise';
   strength: number;
+  /** Forward loop in frames of the input buffer: the regrown band then runs continuously over the seam. */
+  loop?: { start: number; end: number };
 }
 
-let session: ort.InferenceSession | null = null;
+let worker: Worker | null = null;
+let nextId = 1;
+const pending = new Map<number, { resolve: (a: Float32Array<ArrayBuffer>) => void; reject: (e: Error) => void }>();
 
-/**
- * Load the enhancement model
- */
-async function getSession(): Promise<ort.InferenceSession> {
-  if (session) return session;
+function getWorker(): Worker {
+  if (worker) return worker;
+  worker = new Worker(new URL('../../workers/neural-enhancer.worker.ts', import.meta.url), { type: 'module' });
+  worker.onmessage = (e: MessageEvent<NeuralEnhancerResponse>) => {
+    const job = pending.get(e.data.id);
+    if (!job) return;
+    pending.delete(e.data.id);
+    if ('error' in e.data) job.reject(new Error(e.data.error));
+    else job.resolve(e.data.audio);
+  };
+  worker.onerror = (e) => {
+    const err = new Error(`Neural enhancer worker error: ${e.message}`);
+    for (const job of pending.values()) job.reject(err);
+    pending.clear();
+    worker?.terminate();
+    worker = null;
+  };
+  return worker;
+}
 
-  try {
-    const baseUrl = import.meta.env.BASE_URL || '/';
-    const modelUrl = `${baseUrl}models/enhancement/resurrect.onnx`;
-    
-    console.log(`[NeuralEnhancer] Loading model from ${modelUrl}...`);
-    session = await createOrtSession(modelUrl, ORT_OPTIONS);
-    console.log('[NeuralEnhancer] Model loaded successfully.');
-    return session;
-  } catch (err) {
-    console.warn('[NeuralEnhancer] Could not load ONNX model. Falling back to high-quality DSP upsampling.');
-    throw err;
-  }
+function extendInWorker(audio: Float32Array, sampleRate: number, loop?: { start: number; end: number }): Promise<Float32Array<ArrayBuffer>> {
+  const id = nextId++;
+  const req: NeuralEnhancerRequest = { id, audio, sampleRate, loop };
+  return new Promise((resolve, reject) => {
+    pending.set(id, { resolve, reject });
+    getWorker().postMessage(req, [audio.buffer]);
+  });
 }
 
 /**
- * Run neural enhancement inference
+ * Enhance `inputBuffer`, which must be at the sample's native rate (not resampled by an AudioContext):
+ * the model regrows the band above that rate's Nyquist. Output is 48 kHz, same duration.
  */
 export async function runNeuralEnhancement(
   inputBuffer: AudioBuffer,
   options: NeuralEnhancementOptions
 ): Promise<ProcessedResult> {
-  const targetSampleRate = Math.max(inputBuffer.sampleRate, 44100);
-  
   try {
-    const sess = await getSession();
-    
-    // 1. Pre-processing
-    const audioData = inputBuffer.getChannelData(0);
-    const tensorInput = new ort.Tensor('float32', audioData, [1, 1, audioData.length]);
-
-    // 2. Inference
-    const feeds = { input: tensorInput };
-    const results = await sess.run(feeds);
-    
-    // 3. Post-processing: Create new AudioBuffer from result
-    const outputDataRaw = results.output.data;
-    const outputData = outputDataRaw instanceof Float32Array ? outputDataRaw : new Float32Array(outputDataRaw as ArrayLike<number>);
-    
-    const outputBuffer = new AudioBuffer({
-      length: outputData.length,
-      numberOfChannels: 1,
-      sampleRate: targetSampleRate
-    });
-    outputBuffer.copyToChannel(new Float32Array(outputData), 0);
-    const dataUrl = await bufferToDataUrl(outputBuffer);
-    return { buffer: outputBuffer, dataUrl };
-
-  } catch {
-    // FALLBACK: High-quality DSP Spectral Band Replication (SBR) simulation
+    const out = await extendInWorker(new Float32Array(inputBuffer.getChannelData(0)), inputBuffer.sampleRate, options.loop);
+    const outputBuffer = new AudioBuffer({ length: out.length, numberOfChannels: 1, sampleRate: BWE_RATE });
+    outputBuffer.copyToChannel(out, 0);
+    return { buffer: outputBuffer, dataUrl: await bufferToDataUrl(outputBuffer) };
+  } catch (err) {
+    console.warn('[NeuralEnhancer] Bandwidth extension failed, using DSP band replication:', err);
     const renderedBuffer = await fallbackDSPUpsample(inputBuffer, options);
-    const dataUrl = await bufferToDataUrl(renderedBuffer);
-    return { buffer: renderedBuffer, dataUrl };
+    return { buffer: renderedBuffer, dataUrl: await bufferToDataUrl(renderedBuffer) };
   }
 }
 

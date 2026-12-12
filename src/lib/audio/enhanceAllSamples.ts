@@ -15,6 +15,7 @@ import { UADEEngine } from '@engine/uade/UADEEngine';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { runNeuralEnhancement } from '@utils/audio/NeuralEnhancerWorker';
 import { dequantizeWavIf8Bit } from '@utils/audio/dequantize8Bit';
+import { isWavBuffer, parseWavToAudioBuffer } from '@utils/audio/wavParser';
 import { persistSampleBuffer } from './persistSampleBuffer';
 
 const LABEL = 'Enhanced';
@@ -51,9 +52,18 @@ async function enhanceOne(inst: InstrumentConfig, chip: Original['chip']): Promi
   let buffer = enhancedCache.get(inst.id)?.originalUrl === url ? enhancedCache.get(inst.id)!.buffer : null;
   if (!buffer) {
     const response = await fetch(url);
-    // Dequantize at the native rate, before decode resamples to the context rate and the 8-bit grid is lost.
-    const decoded = await getToneEngine().decodeAudioData(dequantizeWavIf8Bit(await response.arrayBuffer()));
-    buffer = (await runNeuralEnhancement(decoded, { modelType: 'resurrect', strength: 1.0 })).buffer;
+    // Dequantize, then keep the native rate: the model regrows the band above the native Nyquist, which an
+    // AudioContext decode (resampled to the context rate) would hide from it.
+    const data = dequantizeWavIf8Bit(await response.arrayBuffer());
+    const decoded = isWavBuffer(data) ? parseWavToAudioBuffer(data) : await getToneEngine().decodeAudioData(data);
+    // sample.sampleRate and the loop stay as they are: loop frames count at sample.sampleRate and consumers
+    // convert by duration, so the 48 kHz result keeps pitch and loop (sampleLoopView.ts).
+    const s = inst.sample;
+    const toFrames = decoded.sampleRate / (s?.sampleRate || decoded.sampleRate);
+    const loop = s?.loop && s.loopType !== 'pingpong' && s.loopEnd > s.loopStart
+      ? { start: Math.round(s.loopStart * toFrames), end: Math.round(s.loopEnd * toFrames) }
+      : undefined;
+    buffer = (await runNeuralEnhancement(decoded, { modelType: 'resurrect', strength: 1.0, loop })).buffer;
     enhancedCache.set(inst.id, { originalUrl: url, buffer });
   }
   const enhancedUrl = await persistSampleBuffer(inst, buffer, LABEL);

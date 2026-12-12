@@ -553,6 +553,12 @@ MAME is licensed under **GPL-2.0+** (with BSD-3-Clause for certain components).
 - **License:** Apache-2.0
 - **Used for:** Polyphonic pitch detection (ONNX model in browser)
 
+### HiFi-GAN-BWE
+- **Author:** Brent M. Spell
+- **Source:** https://github.com/brentspell/hifi-gan-bwe
+- **License:** MIT
+- **Used for:** Sample bandwidth extension, model 05 exported to ONNX (`public/models/enhancement/hifi-gan-bwe-05.onnx`)
+
 ### FFTW
 - **Author:** Matteo Frigo, Steven G. Johnson
 - **Source:** https://www.fftw.org/
