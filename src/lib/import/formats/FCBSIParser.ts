@@ -5,9 +5,9 @@
  * sequences, 64 patterns of 256 bytes, the instrument table and the samples. A pattern byte below 0x30 is a note.
  *
  * Grid: nuade's replayer walks the song (nw_fcbsi_walk) and reports every sequencer step and every note byte a voice
- * starts. Grid time equals audio time at ONE row speed: a row is the GCD of every step's tick distance from the first
- * step (stepRowClock), so each note sits on the row of its real tick and silence is empty rows. No Fxx: a speed byte
- * changes the step length, and the row clock already counts it in ticks. The cell shows the note the byte plays (periodToGridNote of byte + sequence transpose); the
+ * starts. Grid time equals audio time at ONE row speed: the most common step length (stepRowClock modeStep). Each note
+ * sits on the row its tick falls in with a note delay (EDx) of its offset into the row; silence is empty rows. No Fxx:
+ * the playhead's tick follow ignores it, and the row clock already counts step lengths in ticks. The cell shows the note the byte plays (periodToGridNote of byte + sequence transpose); the
  * stored note is byte + 1 (byte 0 is a note). Saving writes each edited cell's byte back in place, so an unedited save
  * is the loaded file. Playback stays on the replayer (UADE / nuade), never this grid.
  */
@@ -17,7 +17,7 @@ import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { fcBsiWalk } from '@/engine/nuade/nuadeFcBsiWalk';
 import { periodToGridNote } from '@/lib/amiga/periodNotes';
-import { gcd, makeRowClock } from './stepRowClock';
+import { makeRowClock, modeStep, setNoteDelay } from './stepRowClock';
 
 const ROWS = 64;
 const CHANNELS = 4;
@@ -40,7 +40,7 @@ export async function parseFCBSIFile(buffer: ArrayBuffer, filename: string): Pro
   const first = w.steps[0].tick;
   const last = w.steps[w.steps.length - 1];
   const endTick = last.tick + last.ticks - first;
-  const speed = w.steps.reduce((g, s) => gcd(g, s.tick - first), endTick);
+  const speed = modeStep(w.steps.map((s) => s.ticks));
   const clock = makeRowClock([{ tick: 0, speed }]);
   const numPatterns = Math.ceil(clock.rowsForTicks(endTick) / ROWS);
   // shift: grid note minus stored note (byte + 1); maxStored: the highest stored note the transpose leaves room for.
@@ -65,8 +65,8 @@ export async function parseFCBSIFile(buffer: ArrayBuffer, filename: string): Pro
   }));
   for (const e of w.notes) {
     const { row: r, offset } = clock.tickToRow(e.tick - first);
-    if (offset !== 0) continue; // notes start on steps, and every step tick is a multiple of the row speed
     const pat = Math.floor(r / ROWS), row = r % ROWS;
+    if (cells.has(key(pat, row, e.voice))) continue; // a step shorter than the row: the voice's first note keeps the cell
     const stored = e.byte + 1;
     const heard = periodToGridNote(e.period);
     const shift = heard !== 0 ? heard - stored : null;
@@ -74,6 +74,7 @@ export async function parseFCBSIFile(buffer: ArrayBuffer, filename: string): Pro
     const cell = patterns[pat].channels[e.voice].rows[row];
     cell.note = heard !== 0 ? heard : stored;
     cell.instrument = e.instrument + 1; // display only: the instrument is its own pattern byte
+    setNoteDelay(cell, offset);
   }
 
   const baseName = filename.split('/').pop() ?? filename;
