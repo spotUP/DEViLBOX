@@ -169,8 +169,8 @@ async function measure(id: string): Promise<Row> {
 }
 
 const results: Record<string, Row> = {};
-// benDaglish, davidWhittaker and digitalMugician draw their grid from a WASM walk at import; the faked worker scope makes each bundle fetch its .wasm, so every one is served here.
-installWasmNodeFetches([['bd', 'Bd'], ['davidwhittaker', 'DavidWhittaker'], ['digmug', 'DigMugEdit']]);
+// benDaglish, davidWhittaker and digitalMugician draw their grid from a WASM walk at import; the faked worker scope makes each bundle fetch its .wasm, so every one is served here. Quartet decodes its PSG instruments in WASM.
+installWasmNodeFetches([['bd', 'Bd'], ['davidwhittaker', 'DavidWhittaker'], ['digmug', 'DigMugEdit'], ['quartet', 'Quartet']]);
 const runAll = (async () => { for (const id of ids) results[id] = await measure(id); })();
 
 describe('exporter edit round-trip (byte-exact rows)', () => {

@@ -40,6 +40,10 @@ import type { TrackerCell } from '@/types';
 import { LAYOUT_EXPORTERS } from '../nativeExportRouter';
 import { readFixture, parseAs, invokeLayoutExport, invokeNamedExport } from './exporterHarness.shared';
 import { LAYOUT_FIXTURES, NAMED_EXPORTERS, type NamedExporterTarget } from './exporterFixtures.map';
+import { installWasmNodeFetches } from '@lib/import/__tests__/helpers/dwNodeFetch';
+
+// Quartet decodes its PSG instruments in WASM at import; the faked worker scope that needs also makes the DW, Ben Daglish and Digital Mugician bundles fetch their .wasm, so each one is served here.
+installWasmNodeFetches([['quartet', 'Quartet'], ['bd', 'Bd'], ['davidwhittaker', 'DavidWhittaker'], ['digmug', 'DigMugEdit']]);
 
 const ROOT = process.cwd();
 const RATCHET_PATH = join(ROOT, 'src/lib/export/__tests__/exporterRoundtrip.ratchet.json');

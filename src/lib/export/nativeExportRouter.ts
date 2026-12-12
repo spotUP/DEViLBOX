@@ -28,8 +28,12 @@ import '@lib/formats/EditableFormatRegistry.builtins';
 import { getLayoutExporters, songFormatId, songLayoutFormatId, type LayoutExporterEntry } from '@lib/formats/EditableFormatRegistry';
 import { lowOctaveExportRefusal } from '@/lib/tracker/noteValue';
 import { gridIsEdited } from '@/lib/song/gridBaseline';
-import { moduleHeldIn } from '@/engine/formatFileDataFields';
+import { FILE_DATA_FIELDS, moduleHeldIn } from '@/engine/formatFileDataFields';
 import { furnaceModuleExportAvailable } from './FurnaceModuleExporter';
+import { composedFurnaceChip, withFurnaceDefaults } from './furnaceChipSpec';
+
+/** `song.format` of the playback-only chip-dump families (census class 1, 2026-12-12 gap list). */
+const CHIP_DUMP_FORMATS: ReadonlySet<string> = new Set(['SID', 'NSF', 'SPC', 'VGM', 'GYM', 'KSS', 'HES', 'GBS', 'ASAP', 'SNDH', 'ZXTune', 'S98', 'AY', 'MDX', 'PMD']);
 
 export type { LayoutExporterEntry };
 
@@ -211,6 +215,7 @@ export async function nativeExportAvailable(song: TrackerSong | null): Promise<b
 
 /** Exporters whose output is not an Amiga module: the dialog names them instead of the Amiga text. */
 const NATIVE_FORMAT_LABELS: Record<string, string> = {
+  chipDumpFur: 'Furnace module (.fur), same chip',
   pxtone: 'PxTone (.ptcop)',
   organya: 'Organya (.org)',
   piyoPiyo: 'PiyoPiyo (.pmd)',
@@ -304,6 +309,10 @@ const songIds = (song: TrackerSong) => ({
   layoutFormatId: songLayoutFormatId(song),
   formatId: songFormatId(song),
 });
+
+/** The song holds the module it was loaded from in a field of its own (libopenmpt's copy excepted: those formats convert to MOD with a warning). */
+const holdsOwnModule = (s: TrackerSong): boolean =>
+  FILE_DATA_FIELDS.some((f) => f !== 'libopenmptFileData' && !!(s as unknown as Record<string, unknown>)[f]);
 
 const NATIVE_EXPORTERS: NativeExporterEntry[] = [
   { id: 'ixalance', matches: (s) => songIds(s).format === 'IXS' && !!s.ixsFileData,
@@ -408,6 +417,17 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
       const r = exportFurnaceModule(modSong);
       return { data: r.bytes, filename: `${(s.name || 'untitled').replace(/[^a-zA-Z0-9_-]/g, '_')}.fur`, warnings: [...r.warnings, ...neoGeoExportLint(modSong)] };
     } },
+  // Chip dumps (register streams, driver images) stay read-only: owner 2026-12-12, their edits go out as a .fur for the
+  // same chip, when the loaded grid sits on one chip the module writer holds (composedFurnaceChip). Others fall through.
+  { id: 'chipDumpFur', matches: (s) => CHIP_DUMP_FORMATS.has(s.format) && !s.furnaceNative && !!composedFurnaceChip(s.instruments),
+    run: async (s, baseName) => {
+      const { exportFurnaceModule } = await import('./FurnaceModuleExporter');
+      const { furnaceSettingsForExport } = await import('./furnaceSongSettings');
+      const { useProjectStore } = await import('@/stores/useProjectStore');
+      const chip = composedFurnaceChip(s.instruments)!;
+      const r = exportFurnaceModule({ ...s, instruments: [...withFurnaceDefaults(s.instruments)], chip, ...furnaceSettingsForExport(useProjectStore.getState().metadata) });
+      return { data: r.bytes, filename: `${baseName}.fur`, warnings: [`${s.format} files stay read-only: your edits are saved as a Furnace module for the ${chip.name}.`, ...r.warnings] };
+    } },
   // A Furnace song without Neo Geo voices has no module writer: say so rather than hand back the unedited original.
   { id: 'furNoWriter', matches: (s) => !!s.furnaceNative,
     run: async (s, baseName) => {
@@ -451,8 +471,10 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
       const { exportWithOpenMPT } = await import('./OpenMPTExporter');
       return exportWithOpenMPT(s.patterns, s.instruments, s.songPositions, { format, moduleName: s.name, initialBPM: s.initialBPM, initialSpeed: s.initialSpeed, songFormat: s.format });
     } },
-  // MODParser tags its layout 'mod'; any other layout on a 'MOD' song names a different format.
-  { id: 'mod', matches: (s) => songIds(s).format === 'MOD' && (!songIds(s).layoutFormatId || songIds(s).layoutFormatId === 'mod'),
+  // MODParser tags its layout 'mod'; any other layout or carrier on a 'MOD' song names a different format. A layout-less 'MOD'
+  // song holding the module it was loaded from (UADE-routed, or a WASM engine's own field: sc68, Special FX ...) is that format,
+  // not a ProTracker module: it falls through to the original-bytes path below, never to a converted MOD written as its export.
+  { id: 'mod', matches: (s) => songIds(s).format === 'MOD' && (songIds(s).formatId === 'mod' || (!songIds(s).formatId && !holdsOwnModule(s))),
     run: async (s) => {
       const { exportSongToMOD } = await import('./modExport');
       const modResult = await exportSongToMOD(s, { bakeSynths: true });
@@ -503,9 +525,9 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
   { id: 'symphoniePro', matches: (s) => songIds(s).layoutFormatId === 'symphoniePro' || !!s.symphonieFileData,
     run: async (s, baseName) => { const { exportSymphonieProFile } = await import('./SymphonieProExporter'); return { data: exportSymphonieProFile(s), filename: `${baseName}.symmod`, warnings: [] }; } },
   // Every format flagged `exporter.byLayout` in the EditableFormatRegistry.
-  { id: 'layoutExporter', matches: (s) => !!LAYOUT_EXPORTERS[songIds(s).layoutFormatId],
+  { id: 'layoutExporter', matches: (s) => !!LAYOUT_EXPORTERS[songIds(s).formatId],
     run: async (s, baseName) => {
-      const entry = LAYOUT_EXPORTERS[songIds(s).layoutFormatId];
+      const entry = LAYOUT_EXPORTERS[songIds(s).formatId];
       const mod = await import(/* @vite-ignore */ `./${entry.module}`);
       const exportFn = mod[entry.fn] as (song: TrackerSong) => unknown;
       return normalizeLayoutOutput(await exportFn(s), baseName, entry.ext);
