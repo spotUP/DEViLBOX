@@ -47,7 +47,22 @@ export function packQuartetPrg(song: Uint8Array, set: Uint8Array, orig: Uint8Arr
   const relocAt = 28 + textLen;
   prg.set(reloc, relocAt);
   dv.setUint32(relocAt, dv.getUint32(relocAt) + STUB.length);
+  // The player's absolute longs are TEXT-relative; its text now starts after the runner, so each fixed-up long moves too.
+  for (const at of relocOffsets(prg.subarray(relocAt))) dv.setUint32(28 + at, dv.getUint32(28 + at) + STUB.length);
   return prg;
+}
+
+/** TEXT offsets of a TOS relocation table: first long, then byte deltas (1 = +254 without a fixup, 0 = end). */
+export function relocOffsets(table: Uint8Array): number[] {
+  let at = new DataView(table.buffer, table.byteOffset).getUint32(0);
+  if (!at) return [];
+  const out = [at];
+  for (let i = 4; i < table.length && table[i]; i++) {
+    if (table[i] === 1) { at += 254; continue; }
+    at += table[i];
+    out.push(at);
+  }
+  return out;
 }
 
 /** The live song is a Quartet ST module with its sample bank. */

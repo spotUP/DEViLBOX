@@ -1,8 +1,12 @@
 // Headless check, Atari ST .prg of an SNDH song (Export dialog tile): corpus SNDH -> packSndhPrg (the real exporter)
 // -> Hatari (bundled EmuTOS, GEMDOS drive autostart, fast-forward, no sound) with the YM2149 write trace and a debugger
 // breakpoint on the SNDH play entry. One Hatari at a time.
-// Usage: nice -n 19 npx tsx tools/atari-st-prg-check.mts [--only <path substring>] [--failed] [--verbose (change lists)]
-// Results: test-data/atari-st-prg-check.json (skips songs whose .prg hash has a recorded pass).
+// Usage: nice -n 19 npx tsx --tsconfig tsconfig.app.json tools/atari-st-prg-check.mts [--quartet] [--only <path substring>] [--failed] [--verbose (change lists)]
+// Results: test-data/atari-st-prg-check.json, --quartet: test-data/atari-st-quartet-prg-check.json (skips songs whose
+// .prg hash has a recorded pass).
+// --quartet: corpus Quartet ST .4v + bank -> packQuartetPrg (the real exporter, original player) -> Hatari. Pass = the
+// player's Timer A digi writes YM volume registers (8-10) at sample rate (>= 2000 writes/s) with >= 8 distinct levels,
+// still in the last 2 seconds, and no CPU halt. Proves the program boots and plays samples, not that it sounds right.
 // Pass = (a) the runner calls play at the tagged rate (+-10%), (b) the driver writes changing tone periods or volumes,
 // (c) YM writes still happen in the last 2 seconds and Hatari logged no CPU halt, (d) when psgplay (the in-app SNDH
 // engine) gives a tone-period change list, at least one channel's Hatari change list matches its first 24 entries
@@ -14,12 +18,16 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { packSndhPrg } from '../src/lib/export/atari/sndhPrg';
+import { packQuartetPrg, quartetPrgRefusal } from '../src/lib/export/atari/quartetPrg';
+import { quartetStReplay } from '../src/lib/export/atari/quartetStReplay';
+import { findQuartetSamples } from '../src/lib/import/formats/QuartetParser';
 import { loadWebBundle } from '../src/test/wasm/webBundle';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const SONGS = path.join(ROOT, 'public/data/songs/sndh');
-const RESULTS = path.join(ROOT, 'test-data/atari-st-prg-check.json');
 const args = process.argv.slice(2);
+const QUARTET = args.includes('--quartet');
+const SONGS = path.join(ROOT, QUARTET ? 'public/data/songs/quartet-st' : 'public/data/songs/sndh');
+const RESULTS = path.join(ROOT, QUARTET ? 'test-data/atari-st-quartet-prg-check.json' : 'test-data/atari-st-prg-check.json');
 const arg = (k: string): string | undefined => (args.includes(k) ? args[args.indexOf(k) + 1] : undefined);
 const RUN_VBLS = 1500;
 const SKIP_VBLS = 300; // init time after the runner starts, before play calls are counted
@@ -126,10 +134,69 @@ function check(rel: string, sndh: Uint8Array): Verdict {
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
+interface QuartetVerdict { pass: boolean; inputHash: string; volWritesPerSec: number; volLevels: number; lateWrites: number; note?: string }
+const QUARTET_VBLS = 600;
+
+/** The .4v song's .prg, or null when it has no bank or the original player refuses it (non-200 Hz). */
+function quartetPrg(file: string): Uint8Array | null {
+  const dir = path.dirname(file);
+  const comp = new Map(readdirSync(dir).filter((n) => /^smp\.|\.set$/i.test(n)).map((n) => [n, new Uint8Array(readFileSync(path.join(dir, n))).buffer]));
+  const set = findQuartetSamples(path.basename(file), comp);
+  const song = new Uint8Array(readFileSync(file));
+  return set && !quartetPrgRefusal(song) ? packQuartetPrg(song, set, quartetStReplay()) : null;
+}
+
+function checkQuartet(prg: Uint8Array): QuartetVerdict {
+  const inputHash = createHash('sha1').update(prg).digest('hex').slice(0, 12);
+  const dir = mkdtempSync(path.join(tmpdir(), 'stprg-'));
+  try {
+    const prgPath = path.join(dir, 'SONG.PRG'), trace = path.join(dir, 'ym.log');
+    const r = spawnSync('perl', ['-e', 'alarm 120; exec @ARGV', 'nice', '-n', '19', 'hatari', '--confirm-quit', 'off', '--fast-forward', 'on', '--sound', 'off',
+      '--trace', 'psg_write,video_vbl', '--trace-file', trace, '--run-vbls', String(QUARTET_VBLS), (writeFileSync(prgPath, prg), prgPath)],
+    { cwd: dir, env: { ...process.env, SDL_VIDEODRIVER: 'dummy', SDL_AUDIODRIVER: 'dummy' }, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28 });
+    const out = `${r.stdout}${r.stderr}`;
+    const text = existsSync(trace) ? readFileSync(trace, 'utf8') : '';
+    // Per VBL, the YM volume writes; the digi plays from the first VBL with >= 20 of them.
+    const perVbl = new Map<number, number>(); const levels = new Set<number>();
+    let frame = 0;
+    for (const m of text.matchAll(/^(?:VBL (\d+) |ym write data reg=0x([0-9a-f]+) val=0x([0-9a-f]+))/gm)) {
+      if (m[1]) { frame = Number(m[1]); continue; }
+      const reg = parseInt(m[2], 16);
+      if (reg >= 8 && reg <= 10) { perVbl.set(frame, (perVbl.get(frame) ?? 0) + 1); levels.add(parseInt(m[3], 16) & 15); }
+    }
+    const playing = [...perVbl].filter(([, n]) => n >= 20).map(([f]) => f);
+    const first = playing.length ? Math.min(...playing) : QUARTET_VBLS;
+    let total = 0, late = 0;
+    for (const [f, n] of perVbl) { if (f >= first) total += n; if (f >= QUARTET_VBLS - 100) late += n; }
+    const volWritesPerSec = Math.round(total / Math.max(1, (QUARTET_VBLS - first) / 50));
+    const halted = /halt|double bus/i.test(out);
+    const pass = volWritesPerSec >= 2000 && levels.size >= 8 && late > 0 && !halted;
+    return { pass, inputHash, volWritesPerSec, volLevels: levels.size, lateWrites: late, ...(halted ? { note: 'CPU halted' } : {}) };
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
 const files = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(path.join(d, f)).isDirectory() ? files(path.join(d, f)) : [path.join(d, f)]));
 mkdirSync(path.dirname(RESULTS), { recursive: true });
 const results: Record<string, Verdict> = existsSync(RESULTS) ? JSON.parse(readFileSync(RESULTS, 'utf8')) : {};
 let failed = 0;
+if (QUARTET) {
+  const qr = results as unknown as Record<string, QuartetVerdict>;
+  for (const file of files(SONGS).filter((f) => /\.4v$/i.test(f)).sort()) {
+    const rel = path.relative(SONGS, file);
+    if (arg('--only') && !rel.includes(arg('--only')!)) continue;
+    const prg = quartetPrg(file);
+    if (!prg) { console.log(`[SKIP] ${rel} (no bank or non-200 Hz)`); continue; }
+    const prev = qr[rel];
+    const hash = createHash('sha1').update(prg).digest('hex').slice(0, 12);
+    if (args.includes('--failed') ? !prev || prev.pass : prev?.pass && prev.inputHash === hash && !arg('--only')) continue;
+    const v = checkQuartet(prg);
+    qr[rel] = v;
+    writeFileSync(RESULTS, JSON.stringify(qr, null, 2) + '\n');
+    if (!v.pass) failed++;
+    console.log(`${v.pass ? '[OK]' : '[FAIL]'} ${rel} volWrites/s=${v.volWritesPerSec} levels=${v.volLevels} late=${v.lateWrites}${v.note ? ' ' + v.note : ''}`);
+  }
+  process.exit(failed ? 1 : 0);
+}
 for (const file of files(SONGS).sort()) {
   const rel = path.relative(SONGS, file);
   if (arg('--only') && !rel.includes(arg('--only')!)) continue;

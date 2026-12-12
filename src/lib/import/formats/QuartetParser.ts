@@ -449,10 +449,14 @@ function buildEmptyPattern(filename: string, numInstruments: number) {
   };
 }
 
-/** The Quartet (qpa) / Quartet ST (qts) sample file: the song's own SMP.<name>, else the shared SMP.set (either case). */
+/**
+ * The Quartet (qpa) / Quartet ST (qts) sample file: the song's own SMP.<name> or
+ * <stem>.set (extension pair, `tune.4v` + `tune.set`), else the shared SMP.set (either case).
+ */
 export function findQuartetSamples(songName: string, companionFiles?: Map<string, ArrayBuffer>): Uint8Array | null {
   if (!companionFiles) return null;
-  for (const cand of [`smp.${songName}`, 'smp.set', 'set.smp']) {
+  const ownSet = /\.4v$/i.test(songName) ? [songName.replace(/\.4v$/i, '.set')] : [];
+  for (const cand of [`smp.${songName}`, ...ownSet, 'smp.set', 'set.smp']) {
     for (const [key, val] of companionFiles) {
       if ((key.split('/').pop() ?? key).toLowerCase() === cand.toLowerCase()) return new Uint8Array(val);
     }
