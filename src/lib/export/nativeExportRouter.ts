@@ -471,6 +471,8 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
     run: async (s, baseName) => { const { exportGDM } = await import('./GDMExporter'); return exportGDM(s, baseName); } },
   { id: 'rtmNative', matches: (s) => s.patterns?.[0]?.importMetadata?.sourceFormat === 'RTM' && !!s.libopenmptFileData,
     run: async (s, baseName) => { const { exportRTM } = await import('./RTMExporter'); return exportRTM(s, baseName); } },
+  { id: 'xrnsNative', matches: (s) => s.patterns?.[0]?.importMetadata?.sourceFormat === 'XRNS' && !!s.libopenmptFileData,
+    run: async (s, baseName) => { const { exportXRNS } = await import('./XRNSExporter'); return exportXRNS(s, baseName); } },
   { id: 'psmNative', matches: (s) => ['PSM', 'PSM (Sinaria)'].includes(s.patterns?.[0]?.importMetadata?.sourceFormat ?? '') && !!s.libopenmptFileData,
     run: async (s, baseName) => { const { exportPSM } = await import('./PSMExporter'); return exportPSM(s, baseName); } },
   // The DSMI AMF parser reports format 'XM' with no layout; without this entry the OpenMPT writer converts it.
