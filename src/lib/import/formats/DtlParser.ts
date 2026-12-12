@@ -3,29 +3,29 @@
  *
  * Spec: thoughts/shared/research/2026-12-12-drum-traker-dtl-format.md. The song and its sound library
  * DB.LIB (a companion beside the song, like KDM's waves.kwv) are decoded in dtl-wasm (dtl_wasm.c);
- * TypeScript only calls it and builds the sample-tracker song: 8 channels x 32 rows per pattern, one
- * DB.LIB sound per track as instrument, played by the sample engine.
+ * TypeScript only calls it and builds the sample-tracker song: 16 rows per pattern (one measure),
+ * channels 0-7 the digital tracks (one DB.LIB sound each), channels 8-15 the FM channels.
  *
- * Timing (a guess, not measured): the tempo word (11..20) is read as BPM / 10 with 4 steps per beat
- * (header word 0x19 = 16 steps per bar), so one step is 1.5 / tempo s = speed 6 at BPM tempo * 10.
+ * Timing and pitch are measured from db.exe (see the spec): a step is DT_tempo mix chunks of 166 bytes
+ * at the Sound Blaster rate (11111 Hz), so one tracker tick is one chunk (BPM 167) and speed = tempo;
+ * every sound plays unpitched at 11111 Hz. FM channels (SBFMDRV, FM.IBK instruments) have no engine
+ * here yet: their notes load muted so they survive export.
  */
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import { createSamplerInstrument } from './AmigaUtils';
 
 export const DTL_TRACKS = 8;
-export const DTL_ROWS = 32;
-const HEAD_INTS = 2 + DTL_TRACKS * 4;
-export const DTL_SPEED = 6;
-/** One tempo unit = 10 BPM at speed 6 (see header comment: a guess). */
-export const DTL_BPM_PER_TEMPO = 10;
+export const DTL_ROWS = 16;
+export const DTL_CHANNELS = 16;
+const HEAD_INTS = 4 + DTL_TRACKS * 4;
 
 export interface DtlWasmModule {
   _malloc(n: number): number;
   _free(p: number): void;
   _dtl_patterns(song: number, len: number): number;
   _dtl_decode(song: number, len: number, lib: number, libLen: number, out: number): number;
-  _dtl_encode(song: number, len: number, grid: number, pats: number, tempo: number, dst: number): number;
+  _dtl_encode(song: number, len: number, grid: number, pats: number, speed: number, bpm: number, dst: number): number;
   HEAPU8: Uint8Array;
   HEAP8: Int8Array;
   HEAP32: Int32Array;
@@ -67,11 +67,11 @@ export async function parseDtlFile(bytes: Uint8Array, filename: string, lib: Uin
     const pats = m._dtl_decode(pSong, bytes.length, pLib, lib.length, pOut);
     if (pats < 0) return null;
     const o = m.HEAP32.subarray(pOut >> 2, (pOut >> 2) + outInts);
-    const tempo = o[1];
+    const [tempo, tickBpmMilli] = [o[1], o[2]];
 
     const instruments: InstrumentConfig[] = [];
     for (let t = 0; t < DTL_TRACKS; t++) {
-      const [off, frames, rate] = [o[2 + t * 4], o[3 + t * 4], o[4 + t * 4]];
+      const [off, frames, rate] = [o[4 + t * 4], o[5 + t * 4], o[6 + t * 4]];
       const name = ascii(bytes.subarray(0x21 + t * 9, 0x29 + t * 9));
       if (off < 0) {
         console.warn(`[DtlParser] ${filename}: sound ${name} is not in DB.LIB`);
@@ -88,17 +88,18 @@ export async function parseDtlFile(bytes: Uint8Array, filename: string, lib: Uin
       id: `pattern-${p}`,
       name: `Pattern ${p}`,
       length: DTL_ROWS,
-      channels: Array.from({ length: DTL_TRACKS }, (_, ch) => ({
-        id: `channel-${ch}`, name: instruments[ch].name, muted: false, solo: false, collapsed: false,
+      channels: Array.from({ length: DTL_CHANNELS }, (_, ch) => ({
+        id: `channel-${ch}`, name: ch < DTL_TRACKS ? instruments[ch].name : `FM ${ch - DTL_TRACKS + 1}`,
+        muted: ch >= DTL_TRACKS, solo: false, collapsed: false,
         volume: 100, pan: 0, instrumentId: null, color: null,
         rows: Array.from({ length: DTL_ROWS }, (_, r): TrackerCell => {
-          const note = grid[(p * DTL_ROWS + r) * DTL_TRACKS + ch];
-          return { note, instrument: note ? ch + 1 : 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
+          const note = grid[(p * DTL_ROWS + r) * DTL_CHANNELS + ch];
+          return { note, instrument: note && ch < DTL_TRACKS ? ch + 1 : 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
         }),
       })),
       importMetadata: {
         sourceFormat: 'DTL', sourceFile: filename, importedAt: new Date().toISOString(),
-        originalChannelCount: DTL_TRACKS, originalPatternCount: pats, originalInstrumentCount: DTL_TRACKS,
+        originalChannelCount: DTL_CHANNELS, originalPatternCount: pats, originalInstrumentCount: DTL_TRACKS,
       },
     }));
     const positions = patterns.map((_, p) => p);
@@ -111,9 +112,9 @@ export async function parseDtlFile(bytes: Uint8Array, filename: string, lib: Uin
       songPositions: positions,
       songLength: positions.length,
       restartPosition: 0,
-      numChannels: DTL_TRACKS,
-      initialSpeed: DTL_SPEED,
-      initialBPM: tempo * DTL_BPM_PER_TEMPO,
+      numChannels: DTL_CHANNELS,
+      initialSpeed: Math.max(3, tempo),
+      initialBPM: Math.round(tickBpmMilli / 1000),
       linearPeriods: false,
       dtlFileData: bytes.slice().buffer as ArrayBuffer,
     };

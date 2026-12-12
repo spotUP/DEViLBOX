@@ -2,20 +2,27 @@
  * dtl_wasm.c - Drum Traker (.dtl, Drum Blaster, Epic MegaGames 1991) importer and exporter.
  *
  * Spec: thoughts/shared/research/2026-12-12-drum-traker-dtl-format.md.
- * A .dtl is 8 tracks x 32 steps per pattern; each track plays one sound from DB.LIB,
- * looked up by name. dtl_decode turns song + library into a sample-tracker grid and
- * signed 8-bit PCM; dtl_encode writes an (edited) grid back over the original file.
+ * Measured from db.exe (Drum Blaster v3.0, disassembly of load_DTL / DT_play / MixSound / vblastPlay,
+ * see the spec): a 256-byte measure is 16 steps x (8 digital tracks, bytes t*16+s, any nonzero byte
+ * triggers the track's DB.LIB sound, then 8 SBFMDRV FM channels, bytes 128+ch*16+s, note numbers).
+ * Digital sounds play unpitched at the Sound Blaster rate 1000000/floor(1000000/DT_rate) (11111 Hz),
+ * mixed in 166-byte chunks; a step is DT_tempo chunks (fast CPU, adjustrate 0) and a hit is cut at
+ * the end of its step. dtl_decode turns song + library into a 16-channel sample-tracker grid
+ * (digital 0-7, FM 8-15) and signed 8-bit PCM; dtl_encode writes an (edited) grid back.
  * TypeScript only calls these and builds the song (DtlParser.ts / DtlExporter.ts).
  */
 #include <stdint.h>
 #include <string.h>
 
 #define DTL_TRACKS 8
-#define DTL_ROWS 32
+#define DTL_ROWS 16
+#define DTL_CHANNELS 16 /* 8 digital + 8 FM */
 #define DTL_HEAD 0xD1
-#define DTL_PAT_BYTES (DTL_TRACKS * DTL_ROWS)
+#define DTL_PAT_BYTES 256
+/* Mix chunk: bsize = 5000 / 30 (db.exe main); one chunk is one tracker tick. */
+#define DTL_CHUNK 166
 #define MAX_SOUNDS 64
-/* Drum Blaster note 60 plays the sound at its own rate; grid note 49 (C-4, FT2 naming) does too. */
+/* Digital trigger byte 60 (all shipped songs) <-> grid note 49 (C-4, FT2 naming: sample at its own rate). */
 #define NOTE_SHIFT 11
 
 typedef struct { char name[9]; int off, len, rate; } Sound;
@@ -52,6 +59,15 @@ static int scan_lib(const uint8_t *lib, int liblen, Sound *out) {
   return n;
 }
 
+/* Output rate of vblastPlay: time constant 256 - 1000000/rate, integer divide. */
+static int out_rate(const uint8_t *song) {
+  int r = u16(song + 0x1F);
+  return r > 3906 ? 1000000 / (1000000 / r) : 11111;
+}
+
+/* Tracker BPM whose tick (2.5/BPM s) is one 166-byte chunk at the output rate, x1000. */
+static int tick_bpm_milli(const uint8_t *song) { return (int)((long long)out_rate(song) * 2500 / DTL_CHUNK); }
+
 static int name_eq(const char *a, const uint8_t *b) {
   char t[9];
   memcpy(t, b, 8); t[8] = 0;
@@ -67,8 +83,10 @@ int dtl_patterns(const uint8_t *song, int len) {
 }
 
 /*
- * out (int32): [0] patterns, [1] tempo (0x1D), then per track 4 ints: sample offset in lib (-1 when
- * the sound is missing), frames, rate, flag word (0xB9), then patterns*32*8 grid notes, [p][row][track].
+ * out (int32): [0] patterns, [1] tempo (0x1D) = ticks per step, [2] tick BPM x1000, [3] output rate,
+ * then per digital track 4 ints: sample offset in lib (-1 when the sound is missing), frames (cut at
+ * one step), rate (the output rate, not the DB.LIB header rate: db.exe never resamples), FM instrument
+ * byte of the same index (0xB9), then patterns*16*16 grid notes, [p][row][channel].
  * The library is converted in place to signed PCM (the wasm copy, so the caller's bytes are untouched).
  * Returns the pattern count, or -1.
  */
@@ -79,46 +97,51 @@ int dtl_decode(const uint8_t *song, int len, uint8_t *lib, int liblen, int32_t *
   int ns = lib ? scan_lib(lib, liblen, snd) : 0;
   for (int i = 0; i < ns; i++) for (int j = 0; j < snd[i].len; j++) lib[snd[i].off + j] ^= 0x80;
   out[0] = pats;
-  out[1] = u16(song + 0x1D);
+  int tempo = u16(song + 0x1D), rate = out_rate(song);
+  int step = (tempo < 3 ? 3 : tempo) * DTL_CHUNK; /* DT_play: N = tempo - adjustrate, minimum 3 */
+  out[1] = tempo; out[2] = tick_bpm_milli(song); out[3] = rate;
   for (int t = 0; t < DTL_TRACKS; t++) {
-    int32_t *o = out + 2 + t * 4;
+    int32_t *o = out + 4 + t * 4;
     o[0] = -1; o[1] = 0; o[2] = 0; o[3] = song[0xB9 + t];
     for (int i = 0; i < ns; i++) {
       if (!name_eq(snd[i].name, song + 0x21 + t * 9)) continue;
       int play = u16(song + 0xC1 + t * 2); /* play length in bytes, capped at 5000 by Drum Blaster */
       o[0] = snd[i].off;
-      o[1] = play > 0 && play < snd[i].len ? play : snd[i].len;
-      o[2] = snd[i].rate;
+      int fr = play > 0 && play < snd[i].len ? play : snd[i].len;
+      o[1] = fr < step ? fr : step;
+      o[2] = rate;
       break;
     }
   }
-  int32_t *g = out + 2 + DTL_TRACKS * 4;
+  int32_t *g = out + 4 + DTL_TRACKS * 4;
   for (int p = 0; p < pats; p++) {
-    const uint8_t *pat = song + DTL_HEAD + p * DTL_PAT_BYTES; /* track-major */
+    const uint8_t *pat = song + DTL_HEAD + p * DTL_PAT_BYTES; /* channel-major, 16 steps each */
     for (int r = 0; r < DTL_ROWS; r++)
-      for (int t = 0; t < DTL_TRACKS; t++) {
-        int v = pat[t * DTL_ROWS + r];
-        g[(p * DTL_ROWS + r) * DTL_TRACKS + t] = v > NOTE_SHIFT ? v - NOTE_SHIFT : 0;
+      for (int c = 0; c < DTL_CHANNELS; c++) {
+        int v = pat[c * DTL_ROWS + r];
+        g[(p * DTL_ROWS + r) * DTL_CHANNELS + c] = v > NOTE_SHIFT ? v - NOTE_SHIFT : 0;
       }
   }
   return pats;
 }
 
 /*
- * Write `pats` patterns of grid notes ([p][row][track], 0 = empty) and `tempo` over the original
- * header into `dst` (room for DTL_HEAD + pats*256). Returns the byte length, or -1.
+ * Write `pats` patterns of grid notes ([p][row][channel], 0 = empty) over the original header into
+ * `dst` (room for DTL_HEAD + pats*256); the tempo word comes from tracker speed and BPM
+ * (step = speed * 2.5 / bpm s = tempo chunks). Returns the byte length, or -1.
  */
-int dtl_encode(const uint8_t *song, int len, const int32_t *grid, int pats, int tempo, uint8_t *dst) {
-  if (dtl_patterns(song, len) < 0 || pats < 1 || pats > 65536) return -1;
+int dtl_encode(const uint8_t *song, int len, const int32_t *grid, int pats, int speed, int bpm, uint8_t *dst) {
+  if (dtl_patterns(song, len) < 0 || pats < 1 || pats > 65536 || speed < 1 || bpm < 1) return -1;
+  int tempo = (int)(((long long)speed * tick_bpm_milli(song) + bpm * 500LL) / (bpm * 1000LL));
   memcpy(dst, song, DTL_HEAD);
   dst[0x1B] = (pats - 1) & 0xFF; dst[0x1C] = (pats - 1) >> 8;
   dst[0x1D] = tempo & 0xFF; dst[0x1E] = (tempo >> 8) & 0xFF;
   for (int p = 0; p < pats; p++)
     for (int r = 0; r < DTL_ROWS; r++)
-      for (int t = 0; t < DTL_TRACKS; t++) {
-        int n = grid[(p * DTL_ROWS + r) * DTL_TRACKS + t];
+      for (int c = 0; c < DTL_CHANNELS; c++) {
+        int n = grid[(p * DTL_ROWS + r) * DTL_CHANNELS + c];
         int v = n > 0 ? n + NOTE_SHIFT : 0;
-        dst[DTL_HEAD + p * DTL_PAT_BYTES + t * DTL_ROWS + r] = v > 255 ? 255 : (uint8_t)v;
+        dst[DTL_HEAD + p * DTL_PAT_BYTES + c * DTL_ROWS + r] = v > 255 ? 255 : (uint8_t)v;
       }
   return DTL_HEAD + pats * DTL_PAT_BYTES;
 }

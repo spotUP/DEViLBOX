@@ -2,12 +2,12 @@
 /**
  * Drum Traker (.dtl): all 15 Larry Tipton songs parse through dtl-wasm with the vendored DB.LIB, every track
  * finds its sound, the grid holds notes, and the native export of an unedited song is byte-identical to the file.
- * One typed note survives export + reload.
+ * One typed note survives export + reload. Pitch and tempo match the measurement from db.exe (spec).
  */
 import { describe, it, expect, vi, beforeAll } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseDtlFile, DTL_TRACKS, DTL_ROWS } from '@/lib/import/formats/DtlParser';
+import { parseDtlFile, DTL_TRACKS, DTL_ROWS, DTL_CHANNELS } from '@/lib/import/formats/DtlParser';
 import { exportNativeSong, selectNativeExporter } from '@/lib/export/nativeExportRouter';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 
@@ -44,11 +44,30 @@ describe('Drum Traker .dtl', () => {
     expect(song.instruments.length).toBe(DTL_TRACKS);
     expect(song.patterns.length).toBe((raw[0x1b] | (raw[0x1c] << 8)) + 1);
     for (const p of song.patterns) {
-      expect(p.channels.length).toBe(DTL_TRACKS);
+      expect(p.channels.length).toBe(DTL_CHANNELS);
       expect(p.length).toBe(DTL_ROWS);
     }
     expect(notes(song)).toBeGreaterThan(0);
     expect(await save(song)).toEqual(raw);
+  });
+
+  it('bass beat plays at the measured Drum Blaster rate, note and step length', async () => {
+    const name = 'bass beat.dtl';
+    const song = (await parseDtlFile(new Uint8Array(readFileSync(join(DIR, name))), name, LIB))!;
+    // vblastPlay: time constant 256 - floor(1000000 / 11000) = 256 - 90, so 1000000 / 90 Hz for every sound.
+    for (const ins of song.instruments) expect(ins.sample?.sampleRate).toBe(11111);
+    // Measure 0: DRUMROK1 (digital track 3) hits steps 4 and 12, as grid note 49 (sample at its own rate).
+    const t3 = song.patterns[0].channels[3].rows;
+    expect([4, 12].map((r) => t3[r].note)).toEqual([49, 49]);
+    expect(t3.filter((c) => c.note).length).toBe(2);
+    // Step = tempo (11) chunks of 166 bytes at 11111 Hz = 164.3 ms; tracker step = speed * 2.5 / BPM.
+    expect(song.initialSpeed).toBe(11);
+    const stepMs = (song.initialSpeed * 2500) / song.initialBPM;
+    expect(Math.abs(stepMs - (11 * 166 * 1000) / (1000000 / 90))).toBeLessThan(0.5);
+    // FM channels (8-15) load muted; FM 8 carries notes 0x3C at steps 0, 2, 3, 8, 10, 11 as grid 49.
+    const fm = song.patterns[0].channels[15];
+    expect(fm.muted).toBe(true);
+    expect(fm.rows.flatMap((c, r) => (c.note ? [r] : []))).toEqual([0, 2, 3, 8, 10, 11]);
   });
 
   it('a typed note survives export and reload', async () => {

@@ -1,23 +1,19 @@
 ---
 date: 2026-12-12
 topic: Drum Traker .dtl format (Drum Blaster, Epic MegaGames)
-status: spec from 15 real files + the shareware sound library; tempo unit and two header fields unverified
+status: measured from db.exe disassembly (Borland TD debug symbols); supersedes the first file-only reading (2026-12-12 evening)
 ---
 
 # Drum Traker .dtl
 
-## Headline: not an AdLib/OPL format
+## Headline: digital samples plus 8 FM channels
 
 `.dtl` is the "Drum Traker" sequence of **Drum Blaster** (Larry Tipton, Epic MegaGames,
-1991-92), a DOS drum pad. Its readme: Drum Traker mode "requires a Sound Blaster". The songs
-play **8-bit digitized VOC samples** from Drum Blaster's sound library `DB.LIB`; there is no
-FM data in a .dtl at all. That is why the earlier census found "no instruments": the
-instrument names are sample names, and the sample data lives in `DB.LIB`, which is not in the
-repo (modland only carries the .dtl files under `ad-lib/`).
-
-An AdPlug `CPlayer` can still host it (as bbmp's D01 player does: it mixes its .s01 samples
-after the OPL output through `bbmpMixExtra`), but the OPL would stay silent; the whole song is
-the sample mix. Any replayer needs `DB.LIB` next to the songs.
+1991-92), a DOS drum pad. A measure holds **8 digital tracks** (8-bit DB.LIB samples, mixed in
+software and sent by Sound Blaster DMA) **and 8 FM channels** (SBFMDRV note numbers, instruments
+from `FM.IBK`). The first reading of this spec ("no FM data", 8 tracks x 32 steps, 0x3C as a
+sample pitch) was wrong: it glued two real tracks into one and read the FM channels as samples.
+Everything below the layout table is measured from `db.exe`, not guessed.
 
 ## Sources
 
@@ -59,32 +55,55 @@ File size = 0xD1 + 256 * patterns, for all 15 files.
 |---|---|---|---|
 | 0x00 | 4 | magic `DTL\0` | all files |
 | 0x04 | 21 | title, NUL padded | "Bass Beat", "Hit the Keyboard" |
-| 0x19 | u16 | 16 in every file | meaning unverified (steps per bar? 32 steps per pattern = 2 x 16) |
-| 0x1B | u16 | last pattern index (patterns = value + 1) | matches file size in all 15 |
-| 0x1D | u16 | tempo, 11..20 | unit unverified (db.doc: arrow keys change it) |
-| 0x1F | u16 | 11000 in every file | output / mix rate in Hz (unverified, fits the SB rates of the samples) |
-| 0x21 | 16 x 9 | sound names, 8 chars + NUL, space padded | names 0-7 are the 8 tracks' sounds; 8-15 are leftovers (several, e.g. ACCORDN, BAGPIPE1, are not in DB.LIB and never used) |
-| 0xB1 | 8 | per-track sound index | indexes a library of up to 40 entries in another order than the shareware DB.LIB (bass beat: 0c 1e 0a 07 ...); **look sounds up by name, not by this index** |
-| 0xB9 | 8 | per-track byte, mostly 00 01 02 .. 07, last one often 0x40 or-ed (0x47/0x48/0x30) | meaning unverified (voice/mixer slot + flag?) |
-| 0xC1 | 8 x u16 | per-track play length in bytes = min(sample length, 5000) | snare: 2114 SNARE, 3669 STEEL1, 4748 STEEL2, 3015 SMASH!, 2412 DRUMBASS, 4094 DRUMORGN, 4930 RAPFX!; DRUMUHHH 8898 -> 5000 |
-| 0xD1 | 256 x N | patterns, played in file order 0..N-1 (no order list) | |
+| 0x19 | u16 | DT_beat: steps per measure, 16 in every file | DT_play loops `step < DT_beat` |
+| 0x1B | u16 | DT_measures - 1 (patterns = value + 1) | load_DTL reads (value + 1) * 256 bytes |
+| 0x1D | u16 | DT_tempo: mix chunks per step | DT_play, see Timing |
+| 0x1F | u16 | DT_rate, 11000 in every file | passed to DT_PlaySound / vblastPlay |
+| 0x21 | 16 x 9 | sound names, 8 chars + NUL, space padded | 0-7 = digital tracks' DB.LIB sounds; 8-15 = FM instrument names (ACCORDN, BAGPIPE1, BASSGTR, BDRUM, ...) |
+| 0xB1 | 8 | DT_relnum: per digital track sample index into the loaded library | look sounds up by name (shareware DB.LIB order differs) |
+| 0xB9 | 8 | per FM channel instrument index | load_DTL calls sbfm 0xec2:0x1ac(ch, b9[ch]) for ch 0-7: the FM.IBK instrument (128 x 16-byte SBI, load_SBI_data) |
+| 0xC1 | 8 x u16 | DT_size: per digital track play length, min(sample length, 5000) | 5000 = mix buffer size [0xd7] |
+| 0xD1 | 256 x N | measures, played in file order 0..N-1 (no order list) | |
 
-### Pattern (256 bytes)
+### Measure (256 bytes), channel-major, 16 steps each
 
-**Track-major: 8 tracks x 32 steps, one byte per cell.** Checked against "basic snare beat":
-track 0 (SNARE) reads `X.X.X.X.X.X.X.X....X...X...X...X`, track 7 (RAPFX!) 16 straight hits; the
-row-major reading gives nonsense. Cell byte: 0 = nothing, otherwise a note number. Values seen:
-0x36 0x38 0x3A 0x3C 0x3E 0x40; 0x3C (60) dominates, so 60 is the sample at its own rate and
-the others are semitone steps (pitch = rate * 2^((n-60)/12); unverified by ear).
+- Bytes 0-127: digital track t, step s at `t*16 + s`. Any nonzero byte triggers the track's
+  sound (all 1140 hits in the 15 songs are 0x3C). No per-hit pitch.
+- Bytes 128-255: FM channel c, step s at `128 + c*16 + s`: SBFMDRV note number (0x36-0x40,
+  0x3C dominates). PlayFM sends note-on (velocity 0x40) at the step start and note-off at the
+  step end, so an FM note lasts one step.
 
-## Grid extraction
+bass beat, measure 0: digital track 3 (DRUMROK1) steps 4, 12; FM channel 7 steps 0, 2, 3, 8, 10, 11.
 
-Simple: 8 channels x 32 rows per pattern, order = 0..N-1, cell = note + instrument = track
-sound. Same shape as the sibling bbmp grid feeds.
+## Playback, measured from db.exe
 
-## Open (needs db.exe disassembly or a DOSBox reference capture)
+Source: db.exe v3.0 (`db.exe` 171654 bytes, Borland C++ 1991, not packed, TD 3.x debug info at
+file 0x22880 gives every symbol). Code segment 04f5 sits at file 0x6150; DS 1442 at 0x15620.
+Routines read: main, load_DTL (04f5:43e9), DT_play (04f5:279e), PlayFM (2b9e), MixSound (2cea),
+BIT_data (2e02), load_SBI_data (315c), vblastPlay (vblast segment).
 
-1. Tempo unit at 0x1D (step length in timer ticks? BPM?).
-2. Meaning of 0x19 (16) and the 0xB9 byte table (and its 0x40 flag).
-3. Whether a new hit on a track cuts the previous one (assumed: one voice per track).
-4. Whether the 0xC1 length (cap 5000) truncates playback (assumed yes).
+- **Output rate**: vblastPlay sets the SB time constant `256 - 1000000 / rate` (integer divide).
+  DT_rate 11000 gives 90, so the real rate is 1000000 / 90 = **11111.1 Hz**.
+- **No resampling**: MixSound copies one sample byte per output byte. Every DB.LIB sound plays at
+  11111 Hz whatever its header rate (10989 / 11111 / 10000 / 21739; the 21739 Hz sounds play at
+  about half speed, an octave low, in the original too).
+- **Mix**: per output byte, the sum of the samples of the digital tracks hit on this step,
+  divided by the number of tracks hit; a result <= 0 holds the previous byte.
+- **Cut**: the sample position resets at each step start and only tracks hit on this step mix,
+  so a hit sounds for its own step only (at most DT_size bytes).
+- **Chunk**: bsize = 5000 / 30 = **166 bytes** = 14.94 ms at 11111 Hz.
+- **Step**: DT_play mixes and plays N chunks per step, N = DT_tempo - adjustrate, minimum 3.
+  adjustrate comes from a CPU calibration loop in main (delayctr < 100: 10, < 200: 9 ... < 600: 5,
+  else 0); the arrow keys change adjustrate, not DT_tempo. On a fast CPU (adjust 0) mixing overlaps
+  the previous chunk's DMA, so **step = DT_tempo x 14.94 ms** (bass beat, tempo 11: 164.3 ms).
+
+## DEViLBOX mapping (dtl-wasm)
+
+- 16 rows per pattern, 16 channels: 0-7 digital (note 49 = byte 0x3C, instrument = track), 8-15
+  FM (note = byte - 11). One tracker tick = one 166-byte chunk: BPM 167 (167.3 exact), speed =
+  DT_tempo. Sample rate 11111 for every sound; frames cut at one step.
+- FM channels load **muted with no instrument**: there is no SBFMDRV/FM.IBK engine yet. Their notes
+  survive export. Follow-up: play them through an OPL engine with the FM.IBK SBI bank (on the same CD).
+- Not modelled: the averaging mix (tracker mixes additively) and slow-CPU adjustrate.
+- Export: dtl_encode writes the 16 x 16 grid back and the tempo word from speed x 167.3 / BPM;
+  all 15 songs export byte-identical.
