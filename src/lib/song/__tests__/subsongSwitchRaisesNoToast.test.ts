@@ -44,6 +44,10 @@ const SOURCES: Array<[string, () => void]> = [
     useFormatStore.setState({ fileSubsongs: { count: 3, current: 0, fileName: 'x.dw' } as never });
     (useFormatStore.setState as (s: object) => void)({ nuadeFileData: new ArrayBuffer(8) });
   }],
+  // AdPlug (Westwood ADL, ...): the file source reopens from adplugFileData at the tune.
+  ['adplug', () => useFormatStore.setState({
+    fileSubsongs: { count: 3, current: 0, fileName: 'dune.adl' } as never, nuadeFileData: null,
+    adplugFileData: new ArrayBuffer(8) } as never)],
 ];
 
 beforeEach(() => {
@@ -60,7 +64,10 @@ describe('a subsong switch raises no success or info toast', () => {
     it(`${source}: switching to the next subsong toasts nothing`, async () => {
       arrange();
       await switchSubsong(1);
-      if (source === 'file') expect(open.openSong).toHaveBeenCalledTimes(1);
+      if (source === 'file' || source === 'adplug') {
+        expect(open.openSong).toHaveBeenCalledTimes(1);
+        expect(open.openSong.mock.calls[0][1]).toMatchObject({ origin: 'subsong', subsong: 1 });
+      }
       expect(toasts.success).not.toHaveBeenCalled();
       expect(toasts.info).not.toHaveBeenCalled();
     });

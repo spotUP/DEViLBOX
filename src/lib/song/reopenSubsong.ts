@@ -18,7 +18,10 @@ function loadedBytes(): ArrayBuffer | null {
   }
   // Played on nuade the format's own field is gone (withNuade.playOnNuade moved the module to nuadeFileData).
   const nuade = store.nuadeFileData;
-  return nuade instanceof ArrayBuffer ? nuade : null;
+  if (nuade instanceof ArrayBuffer) return nuade;
+  // AdPlug files: the tune count needs the file name, so they are not in the FORMATS registry.
+  const adplug = store.adplugFileData;
+  return adplug instanceof ArrayBuffer ? adplug : null;
 }
 
 /**

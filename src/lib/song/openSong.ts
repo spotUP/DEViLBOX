@@ -256,7 +256,7 @@ async function route(kind: SongKind, file: File, o: OpenOptions, companions?: Ma
   switch (kind) {
     case 'upRough': return loadUpRoughSong(file);
     case 'v2m': return loadV2MFile(file);
-    case 'adplug': return loadAdPlugFile(file, companions);
+    case 'adplug': return loadAdPlugFile(file, companions, o.subsong);
     case 'goatTracker': return loadSongFile(file, options, await file.arrayBuffer());
     case 'header':
       return loadSongFile(file, options, await file.arrayBuffer());

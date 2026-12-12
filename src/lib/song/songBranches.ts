@@ -1046,6 +1046,8 @@ async function applyAdPlugSong(song: import('@/engine/TrackerReplayer').TrackerS
       adplugFileData: song.adplugFileData,
       adplugFileName: song.adplugFileName,
       adplugTicksPerRow: (song as { adplugTicksPerRow?: number }).adplugTicksPerRow,
+      // The tunes of the file (Westwood ADL, ...): the tracker's live subsong switch reopens at one.
+      ...({ fileSubsongs: song.fileSubsongs } as object),
     },
     // OPL3Synth is created on demand at play; creating it during the drop
     // makes an audible transient.
@@ -1053,7 +1055,7 @@ async function applyAdPlugSong(song: import('@/engine/TrackerReplayer').TrackerS
   }, 'import');
 }
 
-export async function loadAdPlugFile(file: File, companionFiles?: Map<string, ArrayBuffer>): Promise<FileLoadResult> {
+export async function loadAdPlugFile(file: File, companionFiles?: Map<string, ArrayBuffer>, subsong?: number): Promise<FileLoadResult> {
   try {
     const arrayBuffer = await file.arrayBuffer();
 
@@ -1113,10 +1115,11 @@ export async function loadAdPlugFile(file: File, companionFiles?: Map<string, Ar
 
       const { extractAdPlugPatterns } = await import('@/lib/import/formats/AdPlugWasmExtractor');
       const extractCompanions = companions.length > 0 ? companions : undefined;
-      const song = await extractAdPlugPatterns(arrayBuffer, file.name, extractCompanions);
+      const song = await extractAdPlugPatterns(arrayBuffer, file.name, extractCompanions, subsong);
       if (song) {
         await applyAdPlugSong(song, file.name);
-        notify.success(`Imported "${song.name}" — ${song.patterns.length} patterns, ${song.instruments.length} instruments`);
+        // A subsong switch is not an import: the SUBSONG box shows the tune, no toast.
+        if (subsong === undefined) notify.success(`Imported "${song.name}" — ${song.patterns.length} patterns, ${song.instruments.length} instruments`);
         return { success: true, message: `Imported editable: ${song.name}` };
       }
     } catch (err) {
@@ -1150,7 +1153,7 @@ export async function loadAdPlugFile(file: File, companionFiles?: Map<string, Ar
           // Retry WASM extraction with companion
           try {
             const { extractAdPlugPatterns } = await import('@/lib/import/formats/AdPlugWasmExtractor');
-            const song = await extractAdPlugPatterns(arrayBuffer, file.name, companions);
+            const song = await extractAdPlugPatterns(arrayBuffer, file.name, companions, subsong);
             if (song) {
               await applyAdPlugSong(song, file.name);
               notify.success(`Imported "${song.name}" — ${song.patterns.length} patterns, ${song.instruments.length} instruments`);

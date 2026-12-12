@@ -773,6 +773,8 @@ EMSCRIPTEN_KEEPALIVE
 void adplug_rewind(uint32_t subsong) {
     if (g_player) {
         g_player->rewind(static_cast<int>(subsong));
+        // The grid capture follows the subsong that plays (live subsong switch reopens at it).
+        g_defaultSubsong = static_cast<int>(subsong);
         g_mutingOpl->init();
         g_sampleAccum = 0.0;
         g_renderTickCount = 0;
@@ -837,6 +839,13 @@ const char* adplug_get_type() { return g_type; }
 EMSCRIPTEN_KEEPALIVE
 uint32_t adplug_get_subsongs() {
     return g_player ? (uint32_t)g_player->getsubsongs() : 0;
+}
+
+/** The subsong playing (0-based): the one rewind/load chose, else the player's own default. */
+EMSCRIPTEN_KEEPALIVE
+uint32_t adplug_get_subsong() {
+    if (!g_player) return 0;
+    return g_defaultSubsong >= 0 ? (uint32_t)g_defaultSubsong : g_player->getsubsong();
 }
 
 EMSCRIPTEN_KEEPALIVE

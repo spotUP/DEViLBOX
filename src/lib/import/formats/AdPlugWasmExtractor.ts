@@ -11,6 +11,7 @@
  * Total: 33 of 36 AdLib formats are extractable and editable.
  */
 
+import { fileSubsongsField } from '../fileSubsongs';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, ChannelData } from '@/types';
 import type { InstrumentConfig } from '@/types/instrument';
@@ -137,6 +138,9 @@ interface AdPlugWasmModule {
   _adplug_get_player_type(): number;
   _adplug_get_refresh_rate(): number;
   _adplug_capture_song(): number;
+  _adplug_rewind(subsong: number): void;
+  _adplug_get_subsongs(): number;
+  _adplug_get_subsong(): number;
   _adplug_capture_get_num_events(): number;
   _adplug_capture_get_num_instruments(): number;
   _adplug_capture_get_total_ticks(): number;
@@ -199,6 +203,8 @@ export async function extractAdPlugPatterns(
   buffer: ArrayBuffer,
   filename: string,
   companions?: CompanionFile[],
+  /** 0-based subsong to build the grid of (a live subsong switch); absent = the one the load chose. */
+  subsong?: number,
 ): Promise<TrackerSong | null> {
   const M = await getModule();
   const data = new Uint8Array(buffer);
@@ -236,6 +242,10 @@ export async function extractAdPlugPatterns(
   if (loaded !== 0) return null;
 
   try {
+    // A subsong switch reopens the file at the tune: the capture follows the subsong rewind picks.
+    const subsongCount = M._adplug_get_subsongs();
+    if (subsong !== undefined && subsong >= 0 && subsong < subsongCount) M._adplug_rewind(subsong);
+    const tunes = { count: subsongCount, current: M._adplug_get_subsong(), fileName: filename };
     let numPatterns = M._adplug_get_patterns();
     let numOrders = M._adplug_get_orders();
     let numChannels = M._adplug_get_channels();
@@ -489,6 +499,7 @@ export async function extractAdPlugPatterns(
       adplugFileData: buffer.slice(0),
       adplugFileName: filename,
       adplugTicksPerRow: usedCapture ? Math.max(1, M._adplug_capture_get_ticks_per_row()) : undefined,
+      ...fileSubsongsField(tunes),
     };
   } finally {
     M._adplug_shutdown();
