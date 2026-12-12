@@ -12,6 +12,7 @@
 #define float int32_t
 #include "radtypes.h"
 #include "rad2core.c"
+#include "radfast.c"
 #undef float
 
 volatile uint8_t vblank;
@@ -28,17 +29,62 @@ __sfr __at 0x2F tickEnd;
 
 static uint8_t level[9], keyOn[18];
 
-static void oplWrite(void *arg, uint16_t reg, uint8_t val) {
-  uint8_t r = (uint8_t)reg;
-  (void)arg;
-  while (msStat & 1) {}
-  if (reg & 0x100) { msAddr1 = r; while (msStat & 1) {} msData1 = val; }
-  else { msStat = r; while (msStat & 1) {} msData0 = val; }
-  if (r >= 0xB0 && r <= 0xB8) {
-    uint8_t ch = r - 0xB0, k = ch + ((reg & 0x100) ? 9 : 0);
-    if ((val & 0x20) && !keyOn[k]) level[ch] = 60;
-    keyOn[k] = val & 0x20;
-  }
+_Static_assert(sizeof(CInstrument) == 32 && sizeof(CChannel) == 64, "shift-indexed player structs");
+
+// RADPlayer's SetOPL3 (A = value, DE = register): shadow register, Moonsound FM port write (BUSY polled before
+// every port access), then the key-on edge of B0h-B8h for the level meter.
+static void oplSet(uint8_t val, uint16_t reg) __naked {
+  (void)val; (void)reg;
+  __asm
+	ld	c, a
+	ld	hl, #_OPL3Regs
+	add	hl, de
+	ld	(hl), a
+	ld	b, #0
+1$:	in	a, (0xC4)
+	rrca
+	jr	c, 1$
+	ld	a, e
+	bit	0, d
+	jr	nz, 3$
+	out	(0xC4), a
+2$:	in	a, (0xC4)
+	rrca
+	jr	c, 2$
+	ld	a, c
+	out	(0xC5), a
+	jr	5$
+3$:	out	(0xC6), a
+4$:	in	a, (0xC4)
+	rrca
+	jr	c, 4$
+	ld	a, c
+	out	(0xC7), a
+	ld	b, #9
+5$:	ld	a, e
+	sub	a, #0xB0
+	cp	a, #9
+	ret	nc
+	ld	e, a
+	add	a, b
+	ld	l, a
+	ld	h, #0
+	ld	a, c
+	ld	bc, #_keyOn
+	add	hl, bc
+	and	a, #0x20
+	ld	b, (hl)
+	ld	(hl), a
+	ret	z
+	ld	a, b
+	or	a, a
+	ret	nz
+	ld	hl, #_level
+	ld	d, #0
+	add	hl, de
+	ld	(hl), #60
+	ret
+  __endasm;
 }
 
 static void vramAt(uint8_t row, uint8_t col) {
@@ -74,7 +120,7 @@ void main(void) {
   put(15, 0, message, 250);
   put(14, 32, "SONG 1/1", 8);
 
-  Init(tune, oplWrite, 0);
+  Init(tune, 0, 0);
   __asm__("ei");
   for (;;) {
     while (!vblank) {}

@@ -2,7 +2,8 @@
 // There is one player, so every member becomes a file-scope global (declared in radtypes.h) and every method a plain
 // function. The rewrites are mechanical and only touch C++ syntax: references become pointers, default arguments are
 // written out, functional casts become C casts. Method bodies are otherwise the vendored code, statement for statement.
-// usage: node to-c.mjs <rad2core.inc>  > rad2core.c
+// Functions defined in the optional <radfast.c> (hand-tuned Z80 versions of the per-tick hot paths) are dropped here.
+// usage: node to-c.mjs <rad2core.inc> [radfast.c] > rad2core.c
 import { readFileSync } from 'node:fs';
 let src = readFileSync(process.argv[2], 'utf8');
 const cls = src.indexOf('class RADPlayer {');
@@ -32,5 +33,14 @@ for (const [re, to] of rules) {
   if (!re.test(src)) throw new Error(`rule matched nothing: ${re}`);
   re.lastIndex = 0;
   src = src.replace(re, to);
+}
+if (process.argv[3]) {
+  const fast = readFileSync(process.argv[3], 'utf8');
+  for (const [, name] of fast.matchAll(/^(?!static\b)\w[\w *]*?\b(\w+)\([^;]*?\) \{$/gm)) {
+    const at = src.search(new RegExp(`^\\w[\\w *]*?\\b${name}\\(.*\\) \\{$`, 'm'));
+    const end = src.indexOf('\n}\n', at);
+    if (at < 0 || end < 0) throw new Error(`radfast.c replaces ${name}, not found in the vendored code`);
+    src = src.slice(0, at) + src.slice(end + 3);
+  }
 }
 process.stdout.write(src);

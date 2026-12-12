@@ -1,5 +1,7 @@
 // The RADPlayer class declaration (vendored AdPlug rad2.cpp) as C: types, constants and the members as globals.
-// Field order and widths are the vendored ones, except Name[1] (build.sh drops instrument names; they never reach the OPL).
+// Field order and widths are the vendored ones, except Name[2] (build.sh drops instrument names; they never reach the OPL)
+// and the padding: CInstrument is 32 bytes and CChannel 64 so the Z80 indexes Instruments[]/Channels[] with shifts
+// instead of a __mulint call per access.
 #include <stdint.h>
 #include <stdbool.h>
 #include <string.h>
@@ -18,7 +20,7 @@ enum { fKeyOn = 1 << 0, fKeyOff = 1 << 1, fKeyedOn = 1 << 2 };
 
 typedef struct {
 	uint8_t Feedback[2]; uint8_t Panning[2]; uint8_t Algorithm; uint8_t Detune; uint8_t Volume; uint8_t RiffSpeed;
-	uint8_t *Riff; uint8_t Operators[4][5]; char Name[1];
+	uint8_t *Riff; uint8_t Operators[4][5]; char Name[2];
 } CInstrument;
 typedef struct {
 	int8_t PortSlide; int8_t VolSlide; uint16_t ToneSlideFreq; uint8_t ToneSlideOct; uint8_t ToneSlideSpeed; int8_t ToneSlideDir;
@@ -29,7 +31,7 @@ typedef struct {
 } CRiff;
 typedef struct {
 	uint8_t LastInstrument; CInstrument *Instrument; uint8_t Volume; uint8_t DetuneA; uint8_t DetuneB; uint8_t KeyFlags;
-	uint16_t CurrFreq; int8_t CurrOctave; CEffects FX; CRiff Riff, IRiff;
+	uint16_t CurrFreq; int8_t CurrOctave; CEffects FX; CRiff Riff, IRiff; uint8_t Pad[13];
 } CChannel;
 
 static void(*OPL3)(void *, uint16_t, uint8_t);
@@ -61,7 +63,10 @@ static int8_t NoteNum, OctaveNum;
 static uint8_t InstNum, EffectNum, Param;
 static bool LastNote;
 
-static void SetOPL3(uint16_t reg, uint8_t val) { OPL3Regs[reg] = val; OPL3(OPL3Arg, reg, val); }
+// The MSX build writes the Moonsound directly (oplSet in radplay.c, Z80 asm) instead of through the OPL3 callback pointer.
+// Value first: SDCC passes it in A and the register in DE.
+static void oplSet(uint8_t val, uint16_t reg);
+#define SetOPL3(reg, val) oplSet((val), (reg))
 static uint8_t GetOPL3(uint16_t reg) { return OPL3Regs[reg]; }
 
 void Init(const void *tune, void(*opl3)(void *, uint16_t, uint8_t), void *arg);

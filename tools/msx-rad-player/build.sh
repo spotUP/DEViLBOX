@@ -13,7 +13,7 @@ sed -n '/^#ifndef RAD_DETECT_REPEATS/,/^static void writeOPL/p' \
   sed -e 's/char                Name\[256\];/char                Name[1];/' \
       -e 's/inst\.Name\[i\] = \*s++;/s++;/' \
       -e 's/inst\.Name\[inst_namelen\] = .\\0.;/inst.Name[0] = 0;/' > "$out/rad2core.inc"
-node "$here/to-c.mjs" "$out/rad2core.inc" > "$out/rad2core.c"
+node "$here/to-c.mjs" "$out/rad2core.inc" "$here/radfast.c" > "$out/rad2core.c"
 cd "$out"
 nice -n 19 sdasz80 -o crt0.rel "$here/crt0.s"
 nice -n 19 sdcc -mz80 -I"$here" -I"$out" -c "$here/radplay.c" -o radplay.rel 2>&1 |
