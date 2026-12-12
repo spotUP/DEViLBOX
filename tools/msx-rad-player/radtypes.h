@@ -57,7 +57,9 @@ static bool Initialised;
 static uint8_t Speed, OrderListSize, SpeedCnt, Order, Line;
 static int8_t Entrances;
 static uint8_t MasterVol;
-static int8_t LineJump;
+// volatile: SDCC 4.6.0 keeps the -1 stored by PlayLine across the PlayNote call and drops the "LineJump >= 0"
+// test, so Dxx line jumps never fire.
+static volatile int8_t LineJump;
 static uint8_t OPL3Regs[512];
 static int8_t NoteNum, OctaveNum;
 static uint8_t InstNum, EffectNum, Param;
