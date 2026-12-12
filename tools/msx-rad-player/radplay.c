@@ -39,8 +39,14 @@ _Static_assert(sizeof(CInstrument) == 32 && sizeof(CChannel) == 64, "shift-index
 // it with FFh before Stop clears the chip), so oplForce makes every write reach the chip there.
 uint8_t oplForce;
 
-// RADPlayer's SetOPL3 (A = value, DE = register): shadow register, Moonsound FM port write (BUSY polled before
-// every port access), then the key-on edge of B0h-B8h for the level meter.
+// Moonsound FM write timing: the YMF278B needs 56 master clocks (33.8688 MHz) = 1.65 us = 5.9 Z80 T-states at
+// 3.58 MHz after an FM register select and after an FM register write (openMSX src/sound/YMF278B.cc,
+// FM_REG_SELECT_DELAY / FM_REG_WRITE_DELAY, from the YMF278B datasheet). An OUT (n),A is 12 T on MSX (11 + M1 wait)
+// with its I/O cycle in the last 4 T, so two OUTs are always at least 8 T apart: no BUSY poll is needed on a 3.58 MHz
+// Z80. shortcut: an R800 (turbo R) runs OUTs faster; poll BUSY again if the target ever becomes turbo R.
+
+// RADPlayer's SetOPL3 (A = value, DE = register): shadow register, Moonsound FM port write, then the key-on edge of
+// B0h-B8h for the level meter.
 static void oplSet(uint8_t val, uint16_t reg) __naked {
   (void)val; (void)reg;
   __asm
@@ -51,23 +57,14 @@ static void oplSet(uint8_t val, uint16_t reg) __naked {
 	jr	z, 9$
 6$:	ld	(hl), a
 	ld	b, #0
-1$:	in	a, (0xC4)
-	rrca
-	jr	c, 1$
 	ld	a, e
 	bit	0, d
 	jr	nz, 3$
 	out	(0xC4), a
-2$:	in	a, (0xC4)
-	rrca
-	jr	c, 2$
 	ld	a, c
 	out	(0xC5), a
 	jr	5$
 3$:	out	(0xC6), a
-4$:	in	a, (0xC4)
-	rrca
-	jr	c, 4$
 	ld	a, c
 	out	(0xC7), a
 	ld	b, #9
@@ -111,34 +108,23 @@ void oplWr(void) __naked {
 	jr	z, 9$
 6$:	ld	(hl), a
 	ld	l, a
-1$:	in	a, (0xC4)
-	rrca
-	jr	c, 1$
 	ld	a, e
 	bit	0, d
 	jr	nz, 3$
 	out	(0xC4), a
-2$:	in	a, (0xC4)
-	rrca
-	jr	c, 2$
 	ld	a, l
 	out	(0xC5), a
 	ret
 3$:	out	(0xC6), a
-4$:	in	a, (0xC4)
-	rrca
-	jr	c, 4$
 	ld	a, l
 	out	(0xC7), a
 	ret
-9$:	push	af
+9$:	ld	l, a
 	ld	a, (_oplForce)
 	or	a, a
-	jr	z, 8$
-	pop	af
+	ret	z
+	ld	a, l
 	jr	6$
-8$:	pop	af
-	ret
   __endasm;
 }
 
