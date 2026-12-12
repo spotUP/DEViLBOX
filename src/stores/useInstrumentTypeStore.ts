@@ -65,8 +65,10 @@ const _pendingTimeouts: ReturnType<typeof setTimeout>[] = [];
  *  dispatch channel PCM to the same worker without a second instance. */
 export function getInstrumentClassifierWorker(): Worker | null { return _worker; }
 
-function getWorker(): Worker {
+/** null where there is no Worker global (node: census, tests); only the CED paths need it. */
+function getWorker(): Worker | null {
   if (_worker) return _worker;
+  if (typeof Worker === 'undefined') return null;
   _worker = new Worker(
     new URL('../workers/instrument-classifier.worker.ts', import.meta.url),
     { type: 'module' }
@@ -196,7 +198,7 @@ export const useInstrumentTypeStore = create<InstrumentTypeState & {
 
       // ── Path 1: sample instrument ─────────────────────────────────────────
       if (hasSample) {
-        if (classifiedUrls.has(url!)) continue;
+        if (!worker || classifiedUrls.has(url!)) continue;
         const decoded = decodeWavDataUrl(url!);
         if (!decoded || decoded.pcm.length < 64) continue;
 
@@ -243,7 +245,7 @@ export const useInstrumentTypeStore = create<InstrumentTypeState & {
       }
 
       // ── Path 2b: synth instrument — bake via SynthBaker then CED ─────────
-      if (classifiedSynthIds.has(inst.id)) continue;
+      if (!worker || classifiedSynthIds.has(inst.id)) continue;
       classifiedSynthIds.add(inst.id);
       set(s => ({ pendingIds: new Set([...s.pendingIds, inst.id]) }));
       _pendingTimeouts.push(setTimeout(() => void bakeSynthAndClassify(inst, worker), delay));
