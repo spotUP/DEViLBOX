@@ -128,6 +128,7 @@ static char g_filename[512] = {};  // original filename for OPL capture re-load
 enum PlayerType {
     PT_UNKNOWN = 0, PT_CMOD, PT_HSC, PT_S3M, PT_PIS, PT_D00, PT_LDS,
     PT_BMF, PT_HERAD, PT_SOP, PT_JBM, PT_ROL,
+    PT_D01,         // EdLib D01 (bbmp): grid from the replayer's own event walk
     PT_OPL_CAPTURE  // fallback: OPL register capture for any format
 };
 static PlayerType g_playerType = PT_UNKNOWN;
@@ -198,6 +199,13 @@ static bool g_d00NativeExtracted = false;
 
 // Pre-extract D00 patterns by simulating the sequencer (no OPL, just data walking)
 static void d00NativeExtract(Cd00PlayerAccessor* dp);
+
+// EdLib D01: grid built from the bbmp D01 replayer's own events (dry run, exact tick timing).
+// 9 OPL tracks + track 9 = SB sample track. Row = ticks done / gcd of the tracks' row lengths.
+#define D01_CHANNELS 10
+static std::vector<D00Cell> g_d01Grid;   // [row * D01_CHANNELS + channel]
+static uint32_t g_d01GridRows = 0;
+static void d01NativeExtract();
 
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -716,6 +724,8 @@ int adplug_load(const uint8_t* data, uint32_t length, const char* filename) {
     g_d00Grid.clear();
     g_d00GridRows = 0;
     g_d00NativeExtracted = false;
+    g_d01Grid.clear();
+    g_d01GridRows = 0;
 
     // Use AdPlug factory to auto-detect format and create player
     // Pass the muting OPL wrapper so we can mute channels during streaming.
@@ -767,6 +777,7 @@ int adplug_load(const uint8_t* data, uint32_t length, const char* filename) {
             }
         }
     }
+    if (g_playerType == PT_OPL_CAPTURE) d01NativeExtract();
 
     return 0;
 }
@@ -785,6 +796,7 @@ void adplug_rewind(uint32_t subsong) {
         float refresh = g_player->getrefresh();
         if (refresh <= 0.0f) refresh = 70.0f;
         g_samplesPerTick = (double)g_sampleRate / (double)refresh;
+        if (g_playerType == PT_D01) d01NativeExtract();  // grid follows the subsong that plays
     }
 }
 
@@ -1401,6 +1413,43 @@ static uint32_t d00InstrumentCount() {
 }
 
 // Detect player type after loading by checking the type string
+static void d01NativeExtract() {
+    g_d01Grid.clear();
+    g_d01GridRows = 0;
+    std::vector<BbmpD01Event> events;
+    int rowTicks = 1;
+    if (!bbmpD01Events(g_player, events, rowTicks) || events.empty() || rowTicks < 1) return;
+    g_playerType = PT_D01;
+    g_captureTicksPerRow = (uint32_t)rowTicks;  // adplug_get_row = rendered ticks / rowTicks
+    long long lastTick = events.back().tick;
+    uint32_t rows = (uint32_t)std::min<long long>(lastTick / rowTicks + 1, D00_MAX_ROWS);
+    g_d01Grid.assign((size_t)rows * D01_CHANNELS, D00Cell{});
+    int lastVolume[D01_CHANNELS];
+    for (int& v : lastVolume) v = -1;
+    for (const auto& e : events) {
+        // e.tick counts ticks done including the event's own tick, the same count adplug_render keeps.
+        uint32_t row = (uint32_t)(e.tick / rowTicks);
+        if (row >= rows || e.track < 0 || e.track >= D01_CHANNELS) continue;
+        D00Cell& c = g_d01Grid[(size_t)row * D01_CHANNELS + e.track];
+        if (e.rest || e.typed == 0) c.note = 97;  // key off
+        else if (e.typed != 0x7e && e.freq) {     // 0x7e: effects only, no new note
+            // Typed note (no order-list transpose), named by the same fnum table as every OPL grid.
+            c.note = fnum_to_note((uint16_t)(e.freq & 0x3ff), (uint8_t)(e.freq >> 10));
+            if (!e.tie) c.inst = (uint8_t)(e.instrument + 1);
+        }
+        if (e.slide > 0) { c.effTyp = 0x01; c.eff = (uint8_t)std::min(255, (int)e.slide); }
+        else if (e.slide < 0) { c.effTyp = 0x02; c.eff = (uint8_t)std::min(255, -(int)e.slide); }
+        else if (e.vibrato >= 0) {
+            c.effTyp = 0x04;
+            c.eff = (uint8_t)((((e.vibrato >> 8) & 0xf) << 4) | std::min(15, e.vibrato & 0xff));
+        } else if (e.volume != lastVolume[e.track]) {
+            c.effTyp = 0x0C; c.eff = (uint8_t)(63 - (e.volume & 0x3f));  // D01 volume is attenuation
+        }
+        lastVolume[e.track] = e.volume;
+    }
+    g_d01GridRows = rows;
+}
+
 static void detectPlayerType() {
     g_playerType = PT_UNKNOWN;
     if (!g_player) return;
@@ -1616,6 +1665,7 @@ uint32_t adplug_get_patterns() {
         uint32_t totalRows = g_captureTotalTicks / ticksPerRow;
         return totalRows > 0 ? (totalRows + 63) / 64 : 0;
     }
+    if (g_playerType == PT_D01) return (g_d01GridRows + 63) / 64;
     // D00: use native extraction grid if available, else fall back to OPL capture
     if (g_playerType == PT_D00) {
         if (g_d00NativeExtracted && g_d00GridRows > 0) {
@@ -1638,7 +1688,7 @@ uint32_t adplug_get_orders() {
     }
     // For OPL capture and BMF, orders = identity (pattern 0, 1, 2, ...)
     if (g_playerType == PT_BMF || g_playerType == PT_OPL_CAPTURE || g_playerType == PT_D00 ||
-        g_playerType == PT_SOP || g_playerType == PT_HERAD ||
+        g_playerType == PT_D01 || g_playerType == PT_SOP || g_playerType == PT_HERAD ||
         g_playerType == PT_JBM || g_playerType == PT_ROL) {
         return adplug_get_patterns();
     }
@@ -1661,6 +1711,7 @@ uint32_t adplug_get_channels() {
     if (g_playerType == PT_JBM) return 9;  // JBM uses up to 11 but OPL2 has 9 melody
     // D00 native extraction: always 9 channels
     if (g_playerType == PT_D00 && g_d00NativeExtracted) return 9;
+    if (g_playerType == PT_D01) return D01_CHANNELS;
     // OPL capture: count channels that have notes
     if (g_playerType == PT_OPL_CAPTURE || g_playerType == PT_D00 || g_playerType == PT_ROL) {
         uint8_t maxCh = 0;
@@ -1674,6 +1725,7 @@ uint32_t adplug_get_channels() {
 
 EMSCRIPTEN_KEEPALIVE
 uint32_t adplug_get_speed() {
+    if (g_playerType == PT_D01) return g_captureTicksPerRow;
     return g_player ? g_player->getspeed() : 6;
 }
 
@@ -1754,7 +1806,7 @@ uint32_t adplug_get_order_entry(uint32_t idx) {
     }
     // BMF, SOP, HERAD, JBM, ROL, OPL capture — identity mapping
     if (g_playerType == PT_BMF || g_playerType == PT_OPL_CAPTURE || g_playerType == PT_D00 ||
-        g_playerType == PT_SOP || g_playerType == PT_HERAD ||
+        g_playerType == PT_D01 || g_playerType == PT_SOP || g_playerType == PT_HERAD ||
         g_playerType == PT_JBM || g_playerType == PT_ROL) {
         uint32_t numPats = adplug_get_patterns();
         return (idx < numPats) ? idx : 0xFFFF;
@@ -1964,6 +2016,14 @@ uint32_t adplug_get_note(uint32_t pattern, uint32_t row, uint32_t channel) {
                ((uint32_t)param << 24);
     }
 
+    if (g_playerType == PT_D01) {
+        uint32_t absRow = pattern * 64 + row;
+        if (absRow >= g_d01GridRows || channel >= D01_CHANNELS) return 0;
+        const D00Cell& cell = g_d01Grid[absRow * D01_CHANNELS + channel];
+        return ((uint32_t)cell.note) | ((uint32_t)cell.inst << 8) |
+               ((uint32_t)cell.effTyp << 16) | ((uint32_t)cell.eff << 24);
+    }
+
     // ── D00 Native Extraction (preserves all effects) ──
     if (g_playerType == PT_D00 && g_d00NativeExtracted) {
         uint32_t absRow = pattern * 64 + row;
@@ -2140,10 +2200,15 @@ int adplug_get_instrument_regs(uint32_t index, uint8_t* outRegs) {
     //   data[8]  → reg 0x20+modOff  (mod AM/VIB/EG/KSR/MULT)
     //   data[9]  → reg 0xE0+modOff  (mod waveform)
     //   data[10] → reg 0xC0+ch      (feedback/connection)
-    if (auto* dp = asD00Player()) {
-        uint32_t numInst = d00InstrumentCount();
-        if (!dp->inst || index >= numInst) return 0;
-        auto& d = dp->inst[index].data;
+    const unsigned char* d = nullptr;
+    if (g_playerType == PT_D01) {
+        if (index >= (uint32_t)bbmpD01InstrumentCount(g_player)) return 0;
+        d = bbmpD01Instrument(g_player, (int)index);  // same 16-byte layout as D00 data[]
+    } else if (auto* dp = asD00Player()) {
+        if (!dp->inst || index >= d00InstrumentCount()) return 0;
+        d = dp->inst[index].data;
+    }
+    if (d) {
         outRegs[0]  = d[8];   // mod AM/VIB/EG/KSR/MULT
         outRegs[1]  = d[3];   // car AM/VIB/EG/KSR/MULT
         outRegs[2]  = d[7];   // mod KSL/TL
@@ -2219,6 +2284,7 @@ uint32_t adplug_get_num_instruments() {
     }
     if (g_playerType == PT_BMF) return 32;
     if (g_playerType == PT_D00) return d00InstrumentCount();
+    if (g_playerType == PT_D01) return (uint32_t)bbmpD01InstrumentCount(g_player);
     if (auto* hp = asHeradPlayer()) return hp->nInsts;
     if (auto* sp = asSopPlayer()) return sp->nInsts;
     if (g_playerType == PT_OPL_CAPTURE || g_playerType == PT_JBM || g_playerType == PT_ROL)

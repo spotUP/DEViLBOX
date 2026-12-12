@@ -16,6 +16,7 @@
 // sample start as a "P" line.
 
 #include <cmath>
+#include <functional>
 
 #include "common.h"
 
@@ -90,6 +91,27 @@ class D01 : public Song {
   double hz() const override { return hz_; }
   long long work() const { return work_; }
 
+  // DEViLBOX pattern grid: each event as it starts. `typed` is the note byte as written (no
+  // transpose); `freq` is the frequency word the replayer writes for it (0: none).
+  struct Event {
+    int track;
+    bool rest, tie;
+    int typed, freq, instrument, volume, vibrato, slide;   // vibrato -1: no vibrato command
+  };
+  std::function<void(const Event&)> onEvent;
+
+  // A track steps one row every speed+1 ticks; the grid row is their common divisor.
+  int rowTicks() const {
+    int g = 0;
+    for (int t = 0; t < 10; t++) {
+      if (!tr_[t].active || tr_[t].speed < 0) continue;
+      int a = tr_[t].speed + 1, b = g;
+      while (b) { const int r = a % b; a = b; b = r; }
+      g = a;
+    }
+    return g > 0 ? g : 1;
+  }
+
   bool tick() override {
     if (log_) log_->tickStart();
     for (int t = 0; t < 10; t++) track(t);
@@ -139,6 +161,7 @@ class D01 : public Song {
     uint8_t key = 0, nextKey = 0, kind = 0, level = 0;
     uint8_t carLevel = 0, modLevel = 0, connection = 0;
     uint8_t pulseOn = 0, pulseSpeed = 0, pulseTimer = 0, pulseSteps = 0;
+    uint8_t typed = 0;   // the note byte of the last note event, before transpose
   };
 
   uint8_t byte(long long p) const { return p >= 0 && p < static_cast<long long>(d_.size()) ? d_[p] : 0; }
@@ -218,6 +241,7 @@ class D01 : public Song {
         // a note
         k.fetched = (e >> 8) & 0x1f;
         int n = e & 0x7f;
+        k.typed = static_cast<uint8_t>(n);
         if (n == 0x7e || n == 0) {   // no new note, or a key off
           if (n == 0) k.key = 0;
           k.kind = 1;
@@ -243,6 +267,12 @@ class D01 : public Song {
 
   void startEvent(int t) {
     Track& k = tr_[t];
+    if (onEvent) {
+      const int n = k.typed;
+      onEvent({t, k.fetched >= 0x6000, k.kind == 2, n,
+               n > 0 && n < 96 ? (kFnum[n % 12] | (n / 12) * 1024) : 0, k.instrument, k.volumeCommand,
+               k.vibCommand == kNoVibrato ? -1 : k.vibCommand, k.slideCommand});
+    }
     k.rowsLeft = static_cast<int16_t>(k.fetched & 0xfff);
     if (t == 9) {
       startSample(k.instrument);

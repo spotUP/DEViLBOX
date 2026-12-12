@@ -179,6 +179,39 @@ class Cd01Player : public CPlayer {
     if (song_ && haveSamples_) song_->mix(buf, frames);
   }
 
+  bool events(std::vector<BbmpD01Event>& out, int& rowTicks) const {
+    out.clear();
+    CSilentopl probe;
+    adlib::D01 p(d_, nullptr, offered_[track_], 8000, probe, nullptr);
+    long long tick = 0;
+    p.onEvent = [&](const adlib::D01::Event& e) {
+      out.push_back({tick, e.track, e.rest, e.tie, e.typed, e.freq, e.instrument, e.volume, e.vibrato, e.slide});
+    };
+    rowTicks = p.rowTicks();
+    // as long as load() let the subsong run when it measured it
+    const long long most = 1200LL * adlib::timerRate(d_);
+    bool goesOn = true;
+    while (goesOn && tick < most) {
+      tick++;
+      goesOn = p.tick();
+    }
+    return true;
+  }
+
+  // The instrument table runs to the next table in the header after it, or to the end.
+  int instrumentCount() const {
+    auto w = [this](size_t p) { return p + 1 < d_.size() ? d_[p] | d_[p + 1] << 8 : 0; };
+    const size_t first = w(0x6f);
+    size_t end = d_.size();
+    for (size_t h = 0x6b; h <= 0x75; h += 2)
+      if (static_cast<size_t>(w(h)) > first && static_cast<size_t>(w(h)) < end) end = w(h);
+    return first < end ? static_cast<int>((end - first) / 16) : 0;
+  }
+  const unsigned char* instrument(int i) const {
+    const size_t a = (d_[0x6f] | d_[0x70] << 8) + 16 * static_cast<size_t>(i);
+    return i >= 0 && i < instrumentCount() && a + 16 <= d_.size() ? &d_[a] : nullptr;
+  }
+
   float getrefresh() override { return static_cast<float>(adlib::timerRate(d_)); }
   std::string gettype() override { return haveSamples_ ? "EdLib D01" : "EdLib D01 (no .s01 samples)"; }
   std::string gettitle() override { return title_; }
@@ -199,6 +232,19 @@ class Cd01Player : public CPlayer {
 
 CPlayer* bbmpAdlibFactory(Copl* opl) { return new CbbmpAdlibPlayer(opl); }
 CPlayer* bbmpD01Factory(Copl* opl) { return new Cd01Player(opl); }
+
+bool bbmpD01Events(CPlayer* p, std::vector<BbmpD01Event>& events, int& rowTicks) {
+  auto* d = dynamic_cast<Cd01Player*>(p);
+  return d && d->events(events, rowTicks);
+}
+int bbmpD01InstrumentCount(CPlayer* p) {
+  auto* d = dynamic_cast<Cd01Player*>(p);
+  return d ? d->instrumentCount() : 0;
+}
+const unsigned char* bbmpD01Instrument(CPlayer* p, int index) {
+  auto* d = dynamic_cast<Cd01Player*>(p);
+  return d ? d->instrument(index) : nullptr;
+}
 
 void bbmpSetRate(int rate) { g_bbmpRate = rate; }
 void bbmpMixExtra(short* stereo, int frames) {

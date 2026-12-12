@@ -22,5 +22,20 @@ void bbmpSetRate(int rate);
 // Adds the D01 samples of the player that ticked last to `frames` stereo frames.
 void bbmpMixExtra(short* stereo, int frames);
 
+// One event of an EdLib D01 subsong, for the pattern grid.
+struct BbmpD01Event {
+  long long tick;      // ticks done when it sounds (the first tick is 1)
+  int track;           // 0-8 the Ad Lib voices, 9 the samples
+  bool rest, tie;
+  int typed, freq;     // note byte as written (no transpose); frequency word the replayer writes for it
+  int instrument, volume, vibrato, slide;
+};
+// Runs the playing subsong of a D01 player dry, with its own replayer: every event and the ticks
+// per grid row. False when `p` is no D01 player.
+bool bbmpD01Events(CPlayer* p, std::vector<BbmpD01Event>& events, int& rowTicks);
+// The D01 instruments: their count, and the 16 bytes of one (nullptr when out of range or no D01).
+int bbmpD01InstrumentCount(CPlayer* p);
+const unsigned char* bbmpD01Instrument(CPlayer* p, int index);
+
 // The whole of `name` from the provider; empty when it is not there.
 std::vector<unsigned char> bbmpReadAll(const CFileProvider& fp, const std::string& name);
