@@ -14,6 +14,7 @@ import { getToneEngine } from '@engine/ToneEngine';
 import { UADEEngine } from '@engine/uade/UADEEngine';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { runNeuralEnhancement } from '@utils/audio/NeuralEnhancerWorker';
+import { dequantizeWavIf8Bit } from '@utils/audio/dequantize8Bit';
 import { persistSampleBuffer, bufferToAmigaPcm8 } from './persistSampleBuffer';
 
 const LABEL = 'Enhanced';
@@ -50,7 +51,8 @@ async function enhanceOne(inst: InstrumentConfig): Promise<void> {
   let buffer = enhancedCache.get(inst.id)?.originalUrl === url ? enhancedCache.get(inst.id)!.buffer : null;
   if (!buffer) {
     const response = await fetch(url);
-    const decoded = await getToneEngine().decodeAudioData(await response.arrayBuffer());
+    // Dequantize at the native rate, before decode resamples to the context rate and the 8-bit grid is lost.
+    const decoded = await getToneEngine().decodeAudioData(dequantizeWavIf8Bit(await response.arrayBuffer()));
     buffer = (await runNeuralEnhancement(decoded, { modelType: 'resurrect', strength: 1.0 })).buffer;
     enhancedCache.set(inst.id, { originalUrl: url, buffer });
   }
