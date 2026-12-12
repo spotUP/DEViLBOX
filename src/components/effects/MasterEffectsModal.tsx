@@ -3,6 +3,7 @@
  * Now supports both Tone.js and Neural effects in a single unified list
  */
 
+import { effectRouteText } from './effectRouteText';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Knob } from '@components/controls/Knob';
 import { Modal } from '@components/ui/Modal';
@@ -560,7 +561,7 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
             <span className="font-black text-sm text-text-primary tracking-wide truncate">
-              {effect.neuralModelName || effect.type}
+              {effect.label ? `${effect.label} ${effect.neuralModelName || effect.type}` : effect.neuralModelName || effect.type}
             </span>
             {effect.category === 'neural' && (
               <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider"
@@ -703,11 +704,7 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
           <span className="text-[9px] ml-auto" style={{ color: `color-mix(in srgb, ${enc.accent} 38%, transparent)` }}>
             {nonDrums
               ? 'All but drums (auto)'
-              : Array.isArray(effect.selectedChannels) && effect.selectedChannels.length === 0
-                ? 'No channels'
-                : Array.isArray(effect.selectedChannels)
-                  ? `${effect.selectedChannels.length}/${numChannels} ch`
-                  : 'All channels'}
+              : effectRouteText(effect.selectedChannels, effect.label)}
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-1">

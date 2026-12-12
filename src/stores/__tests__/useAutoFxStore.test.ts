@@ -50,6 +50,9 @@ describe('useAutoFxStore', () => {
     expect(aimedAt([1])).toEqual(['EQ8Band', 'PingPongDelay']);
     expect(aimedAt([2])).toEqual(['Compressor', 'EQ8Band']);
     expect(aimedAt([3])).toEqual([]);
+    // Role effects carry the role name so the master list can say what they are for.
+    expect(audio.masterEffects.filter((e) => e.selectedChannels).every((e) => e.label && e.label.length > 0)).toBe(true);
+    expect(audio.masterEffects.filter((e) => !e.selectedChannels).every((e) => e.label === undefined)).toBe(true);
     const channels = useMixerStore.getState().channels;
     expect(channels[0].insertEffects).toEqual([]);
     expect(types(channels[3].insertEffects)).toEqual(['Phaser']);

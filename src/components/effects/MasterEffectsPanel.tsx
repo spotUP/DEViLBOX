@@ -3,6 +3,7 @@
  * Connects to useAudioStore for master effects management
  */
 
+import { effectRouteText } from './effectRouteText';
 import { AutoFxToggle } from './AutoFxToggle';
 import React, { useState, useCallback, useImperativeHandle, forwardRef, useRef, useEffect, useMemo } from 'react';
 import {
@@ -171,11 +172,7 @@ function SortableVisualEffect({ effect, onToggle, onBassLockToggle, onRemove, on
             ALL
           </Button>
           <span className="text-[9px] text-text-muted/60 ml-auto">
-            {hasSelection && selected!.length === 0
-              ? 'No channels'
-              : hasSelection
-                ? `${selected!.length}/${numChannels} ch`
-                : 'All channels'}
+            {effectRouteText(selected, effect.label)}
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-1">

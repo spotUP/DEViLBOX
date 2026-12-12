@@ -64,8 +64,11 @@ export async function applyAutoFx(): Promise<void> {
     const group = roleGroups.get(k);
     if (group) group.channels.push(ch); else roleGroups.set(k, { chain, channels: [ch] });
   });
-  const roleEffects = [...roleGroups.values()].flatMap(({ chain, channels }) =>
-    withIds(chain).map((e) => ({ ...e, selectedChannels: channels })));
+  const roleEffects = [...roleGroups.values()].flatMap(({ chain, channels }) => {
+    const role = roles[channels[0]] ?? '';
+    const label = role.charAt(0).toUpperCase() + role.slice(1);
+    return withIds(chain).map((e) => ({ ...e, selectedChannels: channels, label }));
+  });
 
   const audio = useAudioStore.getState();
   audio.setMasterEffects([...roleEffects, ...withIds(plan.master)], plan.gainCompensationDb);

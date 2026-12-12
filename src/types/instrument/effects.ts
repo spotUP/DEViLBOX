@@ -191,6 +191,8 @@ export interface EffectConfig {
   // When set, the effect is applied via a dedicated send bus to only
   // the selected channels instead of the full master chain.
   selectedChannels?: number[];
+  // Display name set by Auto FX, e.g. "Bass" for a role effect; shown with the channel list.
+  label?: string;
 
   // Role-based targeting, for presets - they cannot know a song's channel
   // numbers. 'nonDrums' = every channel the classifier does not call
