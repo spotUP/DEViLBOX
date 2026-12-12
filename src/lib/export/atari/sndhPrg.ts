@@ -69,18 +69,26 @@ export function packSndhPrg(sndh: Uint8Array, subtune?: number): { prg: Uint8Arr
   if (refusal) throw new Error(refusal);
   const tune = subtune ?? info.defaultSubtune;
   if (tune < 1 || tune > Math.max(1, info.subtunes)) throw new Error(`Subtune ${tune} is outside 1 to ${info.subtunes}.`);
-  const textLen = STUB.length + sndh.length + (sndh.length & 1);
+  return { prg: packRunnerPrg(sndh, info.rateHz, tune), info };
+}
+
+/**
+ * The runner in front of any driver laid out like SNDH (init +0 with d0 = `d0`, exit +4, play +8), played at
+ * `rateHz`. Also used by Quartet PSG (quartetPrg.ts), whose song file is its own driver with an SNDH-shaped entry table.
+ */
+export function packRunnerPrg(driver: Uint8Array, rateHz: number, d0: number): Uint8Array {
+  const textLen = STUB.length + driver.length + (driver.length & 1);
   const prg = new Uint8Array(28 + textLen + 4);
   const dv = new DataView(prg.buffer);
   dv.setUint16(0, 0x601a);
   dv.setUint32(2, textLen);
   prg.set(STUB, 28);
-  dv.setUint16(28 + RATE_AT, info.rateHz);
-  dv.setUint16(28 + SUBTUNE_AT, tune);
-  prg.set(sndh, 28 + STUB.length);
+  dv.setUint16(28 + RATE_AT, rateHz);
+  dv.setUint16(28 + SUBTUNE_AT, d0);
+  prg.set(driver, 28 + STUB.length);
   dv.setUint32(14, SNDH_WORK_BSS);
   // Header symbol length, flags and the relocation long stay 0.
-  return { prg, info };
+  return prg;
 }
 
 /** An SNDH song is loaded. */

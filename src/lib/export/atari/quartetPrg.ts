@@ -83,3 +83,8 @@ export async function exportQuartetStPrg(): Promise<{ prg: Uint8Array }> {
   const { data } = await exportQuartet(song);
   return { prg: packQuartetPrg(data, set, quartetStReplay()) };
 }
+
+/** The live song is a Quartet PSG module (quartetPsgPrg.ts packs it; kept here so the dialog's check loads no grid code). */
+export function quartetPsgPrgAvailable(fileName: string | null | undefined): boolean {
+  return !!fileName && /\.sqt$|^sqt\./i.test(fileName.split('/').pop() ?? '');
+}

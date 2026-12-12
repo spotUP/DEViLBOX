@@ -1,9 +1,11 @@
 // Headless check, Atari ST .prg of an SNDH song (Export dialog tile): corpus SNDH -> packSndhPrg (the real exporter)
 // -> Hatari (bundled EmuTOS, GEMDOS drive autostart, fast-forward, no sound) with the YM2149 write trace and a debugger
 // breakpoint on the SNDH play entry. One Hatari at a time.
-// Usage: nice -n 19 npx tsx --tsconfig tsconfig.app.json tools/atari-st-prg-check.mts [--quartet] [--only <path substring>] [--failed] [--verbose (change lists)]
+// Usage: nice -n 19 npx tsx --tsconfig tsconfig.app.json tools/atari-st-prg-check.mts [--quartet | --quartet-psg] [--only <path substring>] [--failed] [--verbose (change lists)]
 // Results: test-data/atari-st-prg-check.json, --quartet: test-data/atari-st-quartet-prg-check.json (skips songs whose
 // .prg hash has a recorded pass).
+// --quartet-psg: every song of every corpus .sqt -> packQuartetPsgPrg (the song's own original driver on the SNDH runner)
+// -> Hatari, results test-data/atari-st-quartet-psg-prg-check.json (key file#song). Pass = the SNDH pass minus (d).
 // --quartet: corpus Quartet ST .4v + bank -> packQuartetPrg (the real exporter, original player) -> Hatari. Pass = the
 // player's Timer A digi writes YM volume registers (8-10) at sample rate (>= 2000 writes/s) with >= 8 distinct levels,
 // still in the last 2 seconds, and no CPU halt. Proves the program boots and plays samples, not that it sounds right.
@@ -17,7 +19,9 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { packSndhPrg } from '../src/lib/export/atari/sndhPrg';
+import { packSndhPrg, readSndhInfo } from '../src/lib/export/atari/sndhPrg';
+import { packQuartetPsgPrg, QUARTET_PSG_RATE_HZ } from '../src/lib/export/atari/quartetPsgPrg';
+import { quartetSongBases } from '../src/lib/import/formats/quartetPsgGrid';
 import { packQuartetPrg, quartetPrgRefusal } from '../src/lib/export/atari/quartetPrg';
 import { quartetStReplay } from '../src/lib/export/atari/quartetStReplay';
 import { findQuartetSamples } from '../src/lib/import/formats/QuartetParser';
@@ -26,8 +30,9 @@ import { loadWebBundle } from '../src/test/wasm/webBundle';
 const ROOT = path.resolve(import.meta.dirname, '..');
 const args = process.argv.slice(2);
 const QUARTET = args.includes('--quartet');
-const SONGS = path.join(ROOT, QUARTET ? 'public/data/songs/quartet-st' : 'public/data/songs/sndh');
-const RESULTS = path.join(ROOT, QUARTET ? 'test-data/atari-st-quartet-prg-check.json' : 'test-data/atari-st-prg-check.json');
+const PSG = args.includes('--quartet-psg');
+const SONGS = path.join(ROOT, PSG ? 'public/data/songs/quartet-psg' : QUARTET ? 'public/data/songs/quartet-st' : 'public/data/songs/sndh');
+const RESULTS = path.join(ROOT, PSG ? 'test-data/atari-st-quartet-psg-prg-check.json' : QUARTET ? 'test-data/atari-st-quartet-prg-check.json' : 'test-data/atari-st-prg-check.json');
 const arg = (k: string): string | undefined => (args.includes(k) ? args[args.indexOf(k) + 1] : undefined);
 const RUN_VBLS = 1500;
 const SKIP_VBLS = 300; // init time after the runner starts, before play calls are counted
@@ -84,8 +89,8 @@ function hatari(prgPath: string, dir: string): { out: string; trace: string } {
   return { out, trace: existsSync(trace) ? readFileSync(trace, 'utf8') : '' };
 }
 
-function check(rel: string, sndh: Uint8Array): Verdict {
-  const { prg, info } = packSndhPrg(sndh);
+/** `reference`: psgplay's tone change lists for the same song, or null when no reference engine plays the format. */
+function check(prg: Uint8Array, rateHz: number, reference: () => number[][] | null): Verdict {
   const inputHash = createHash('sha1').update(prg).digest('hex').slice(0, 12);
   const dir = mkdtempSync(path.join(tmpdir(), 'stprg-'));
   try {
@@ -123,14 +128,14 @@ function check(rel: string, sndh: Uint8Array): Verdict {
       if (w.reg >= 8 && w.reg <= 10) vol.add(w.val & 31);
     }
     const hl = changeLists(snaps.filter((_, i) => i > 0));
-    const pl = psgplayLists(sndh, info.defaultSubtune);
+    const pl = reference() ?? [[], [], []];
     if (args.includes('--verbose')) for (let c = 0; c < 3; c++) console.log(`ch${c} psgplay ${pl[c].slice(0, 12).join(',')}\nch${c} hatari  ${hl[c].slice(0, 12).join(',')}`);
     const shares = pl.map((a, c) => matchShare(a, hl[c])).filter((s): s is number => s !== null);
     const ref = shares.length ? shares.map((s) => s.toFixed(2)).join('/') : 'n/a';
     const halted = /halt|double bus/i.test(out);
-    const pass = Number.isFinite(startVbl) && Math.abs(measuredHz - info.rateHz) <= info.rateHz * 0.1 && (tone.size >= 2 || vol.size >= 3)
+    const pass = Number.isFinite(startVbl) && Math.abs(measuredHz - rateHz) <= rateHz * 0.1 && (tone.size >= 2 || vol.size >= 3)
       && late > 0 && !halted && (!shares.length || Math.max(...shares) >= 0.9);
-    return { pass, inputHash, rateHz: info.rateHz, measuredHz: Number(measuredHz.toFixed(1)), writes: n, toneValues: tone.size, volValues: vol.size, lateWrites: late, ref, ...(halted ? { note: 'CPU halted' } : {}) };
+    return { pass, inputHash, rateHz, measuredHz: Number(measuredHz.toFixed(1)), writes: n, toneValues: tone.size, volValues: vol.size, lateWrites: late, ref, ...(halted ? { note: 'CPU halted' } : {}) };
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
@@ -179,6 +184,26 @@ const files = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(p
 mkdirSync(path.dirname(RESULTS), { recursive: true });
 const results: Record<string, Verdict> = existsSync(RESULTS) ? JSON.parse(readFileSync(RESULTS, 'utf8')) : {};
 let failed = 0;
+if (PSG) {
+  // Every song of every .sqt; key "<file>#<song>". Same verdict as SNDH minus the psgplay reference (no SNDH to feed it).
+  for (const file of files(SONGS).filter((f) => /\.sqt$/i.test(f)).sort()) {
+    const sqt = new Uint8Array(readFileSync(file));
+    for (let s = 0; s < quartetSongBases(sqt).length; s++) {
+      const rel = `${path.relative(SONGS, file)}#${s + 1}`;
+      if (arg('--only') && !rel.includes(arg('--only')!)) continue;
+      const prg = packQuartetPsgPrg(sqt, s);
+      const prev = results[rel];
+      const hash = createHash('sha1').update(prg).digest('hex').slice(0, 12);
+      if (args.includes('--failed') ? !prev || prev.pass : prev?.pass && prev.inputHash === hash && !arg('--only')) continue;
+      const v = check(prg, QUARTET_PSG_RATE_HZ, () => null);
+      results[rel] = v;
+      writeFileSync(RESULTS, JSON.stringify(results, null, 2) + '\n');
+      if (!v.pass) failed++;
+      console.log(`${v.pass ? '[OK]' : '[FAIL]'} ${rel} rate=${v.rateHz} measured=${v.measuredHz} writes=${v.writes} tone=${v.toneValues} vol=${v.volValues} late=${v.lateWrites}${v.note ? ' ' + v.note : ''}`);
+    }
+  }
+  process.exit(failed ? 1 : 0);
+}
 if (QUARTET) {
   const qr = results as unknown as Record<string, QuartetVerdict>;
   for (const file of files(SONGS).filter((f) => /\.4v$/i.test(f)).sort()) {
@@ -204,7 +229,7 @@ for (const file of files(SONGS).sort()) {
   const sndh = new Uint8Array(readFileSync(file));
   const hash = createHash('sha1').update(packSndhPrg(sndh).prg).digest('hex').slice(0, 12);
   if (args.includes('--failed') ? !prev || prev.pass : prev?.pass && prev.inputHash === hash && !arg('--only')) continue;
-  const v = check(rel, sndh);
+  const v = check(packSndhPrg(sndh).prg, readSndhInfo(sndh).rateHz, () => psgplayLists(sndh, readSndhInfo(sndh).defaultSubtune));
   results[rel] = v;
   writeFileSync(RESULTS, JSON.stringify(results, null, 2) + '\n');
   if (!v.pass) failed++;

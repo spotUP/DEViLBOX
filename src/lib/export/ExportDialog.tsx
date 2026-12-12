@@ -993,8 +993,8 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                     Atari ST program (.prg)
                   </h3>
                   <div className="space-y-3 text-sm font-mono text-text-secondary">
-                    <div>Wraps the original SNDH file, with its own 68000 driver, in a TOS program that plays the current subtune at the rate in its timer tag. SNDH songs are read-only here, so no edits are written. A Quartet ST song runs on the original Atari Quartet player with its sample bank and the grid's note edits; press Space to stop it. Run it on an Atari ST or in Hatari; press a key to stop.</div>
-                    <div className="text-xs text-text-muted">Quartet replay (c) 1989-90 Rob Povey / Kevin Cowtan, via sc68.</div>
+                    <div>Wraps the original SNDH file, with its own 68000 driver, in a TOS program that plays the current subtune at the rate in its timer tag. SNDH songs are read-only here, so no edits are written. A Quartet ST song runs on the original Atari Quartet player with its sample bank and the grid's note edits; press Space to stop it. A Quartet PSG song runs on its own original 68000 driver (the .sqt file) at 50 Hz with the grid's note edits. Run it on an Atari ST or in Hatari; press a key to stop.</div>
+                    <div className="text-xs text-text-muted">Quartet replay (c) 1989-90 Rob Povey / Kevin Cowtan, via sc68. Quartet PSG driver: Rob Povey / Kevin Cowtan, as shipped in the song file.</div>
                     {ex.atariStPrgBusy && <div className="text-xs font-mono text-accent-primary">Building the program.</div>}
                   </div>
                 </div>
