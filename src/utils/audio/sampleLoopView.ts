@@ -123,3 +123,21 @@ export function previewLoopSeconds(loopStart: number, loopEnd: number, duration:
   const endNorm = Math.max(startNorm + 0.001, Math.min(1, loopEnd));
   return { startNorm, endNorm, loopStartSec: startNorm * duration, loopEndSec: endNorm * duration };
 }
+
+/**
+ * One period of a ping-pong loop over src[startFrame, endFrame), laid out as a
+ * forward-looping buffer to start right after a one-shot attack that played
+ * src[0 .. endFrame-1]. It begins on the BACKWARD leg (src[endFrame-2] down to
+ * src[startFrame]) then runs forward (src[startFrame+1] .. src[endFrame-1]), so
+ * playback reverses the first time it reaches the loop end and every seam
+ * (attack -> cycle, turn, wrap) joins adjacent source frames.
+ * Length 2*len - 2; empty when the loop is shorter than 2 frames.
+ */
+export function buildPingPongCycle(src: Float32Array, startFrame: number, endFrame: number): Float32Array<ArrayBuffer> {
+  const len = endFrame - startFrame;
+  if (len < 2) return new Float32Array(0);
+  const cycle = new Float32Array(2 * len - 2);
+  for (let i = 0; i < len - 1; i++) cycle[i] = src[endFrame - 2 - i];
+  for (let i = 0; i < len - 1; i++) cycle[len - 1 + i] = src[startFrame + 1 + i];
+  return cycle;
+}
