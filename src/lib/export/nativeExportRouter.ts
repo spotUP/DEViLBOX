@@ -29,6 +29,7 @@ import { getLayoutExporters, songFormatId, songLayoutFormatId, type LayoutExport
 import { lowOctaveExportRefusal } from '@/lib/tracker/noteValue';
 import { gridIsEdited } from '@/lib/song/gridBaseline';
 import { FILE_DATA_FIELDS, moduleHeldIn } from '@/engine/formatFileDataFields';
+import { writableA2mVersion } from './A2mExporter';
 import { furnaceModuleExportAvailable } from './FurnaceModuleExporter';
 import { composedFurnaceChip, withFurnaceDefaults } from './furnaceChipSpec';
 
@@ -457,6 +458,8 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
     } },
   // The OpenMPT-parsed PC trackers carry no layout; the general OpenMPT writer is their export.
   // New PSM (MASI) reports format 'S3M'; without this entry the OpenMPT writer converts it. PSM16 stays on OpenMPT.
+  { id: 'gdmNative', matches: (s) => s.patterns?.[0]?.importMetadata?.sourceFormat === 'GDM' && !!s.libopenmptFileData,
+    run: async (s, baseName) => { const { exportGDM } = await import('./GDMExporter'); return exportGDM(s, baseName); } },
   { id: 'psmNative', matches: (s) => ['PSM', 'PSM (Sinaria)'].includes(s.patterns?.[0]?.importMetadata?.sourceFormat ?? '') && !!s.libopenmptFileData,
     run: async (s, baseName) => { const { exportPSM } = await import('./PSMExporter'); return exportPSM(s, baseName); } },
   // The DSMI AMF parser reports format 'XM' with no layout; without this entry the OpenMPT writer converts it.
@@ -517,6 +520,9 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
     run: async (s) => { const { exportAsKlystrack } = await import('./KlysExporter'); return exportAsKlystrack(s); } },
   { id: 'inStereo1', matches: (s) => songIds(s).format === 'IS10' || songIds(s).layoutFormatId === 'inStereo1',
     run: async (s) => { const { exportInStereo1 } = await import('./InStereo1Exporter'); return exportInStereo1(s); } },
+  // An Adlib Tracker II file of a version with an editable grid is written back as its own .a2m, not converted to RAD.
+  { id: 'a2m', matches: (s) => songIds(s).format === 'AdPlug' && writableA2mVersion(s.adplugFileData) > 0,
+    run: async (s) => { const { exportA2m } = await import('./A2mExporter'); return exportA2m(s); } },
   { id: 'adPlug', matches: (s) => songIds(s).format === 'AdPlug',
     run: async (s) => { const { exportAdPlug } = await import('./AdPlugExporter'); return exportAdPlug(s, 'rad'); } },
   // The module as loaded with the grid's edits patched in - the same bytes the TFMX decoder plays. Byte-exact where nothing was
