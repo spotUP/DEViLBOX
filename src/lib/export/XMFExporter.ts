@@ -105,8 +105,9 @@ function extractSampleData(inst: TrackerSong['instruments'][0]): XMFSampleData |
   }
 
   // Loop info
-  const hasLoop = sample.loop || (sample.loopType === 'forward' || sample.loopType === 'pingpong');
-  const hasBidi = sample.loopType === 'pingpong';
+  // `loop` is the switch (loopType stays 'forward' when the loop is switched off), as in the other exporters.
+  const hasLoop = sample.loop === true && (sample.loopEnd ?? 0) > (sample.loopStart ?? 0);
+  const hasBidi = hasLoop && sample.loopType === 'pingpong';
   const loopStart = hasLoop ? (sample.loopStart ?? 0) : 0;
   const loopEnd = hasLoop ? (sample.loopEnd ?? 0) : 0;
 
