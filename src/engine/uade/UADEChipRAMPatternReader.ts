@@ -86,7 +86,15 @@ export async function populatePatternsFromChipRAM(
         if (cell.note > 0 || cell.instrument > 0 || cell.effTyp > 0) {
           nonEmptyCells++;
           if (instrumentCount > 0 && cell.instrument > instrumentCount) outOfRangeInstrumentCells++;
-          return { ...existingRow, ...cell };
+          // A decoder fills the fields its bytes hold; an empty decoded field never erases what the parser put
+          // there (note-only decoders such as Future Composer BSI or Fred Gray leave instrument/effects empty).
+          const merged = { ...existingRow, ...cell };
+          if (!cell.note) merged.note = existingRow.note;
+          if (!cell.instrument) merged.instrument = existingRow.instrument;
+          if (!cell.volume) merged.volume = existingRow.volume;
+          if (!cell.effTyp && !cell.eff) { merged.effTyp = existingRow.effTyp; merged.eff = existingRow.eff; }
+          if (!cell.effTyp2 && !cell.eff2) { merged.effTyp2 = existingRow.effTyp2; merged.eff2 = existingRow.eff2; }
+          return merged;
         }
         return existingRow;
       });

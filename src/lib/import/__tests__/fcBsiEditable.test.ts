@@ -9,6 +9,9 @@ import { exportFCBSI } from '@/lib/export/FCBSIExporter';
 import { setGridBaseline, baselineOf } from '@/lib/song/gridBaseline';
 import { encodeStoredCell } from '@/engine/uade/UADEPatternEncoder';
 import { fcBsiWalk } from '@/engine/nuade/nuadeFcBsiWalk';
+import { populatePatternsFromChipRAM } from '@/engine/uade/UADEChipRAMPatternReader';
+import type { UADEChipEditor } from '@/engine/uade/UADEChipEditor';
+import { useTrackerStore } from '@/stores/useTrackerStore';
 
 const NAME = 'newtek.bsi';
 const raw = readFileSync(`public/data/songs/future-composer-bsi/${NAME}`);
@@ -82,5 +85,28 @@ describe('Future Composer BSI grid and export', () => {
     const r = await exportFCBSI(song);
     const re = (await parseFCBSIFile(r.data.slice().buffer as ArrayBuffer, NAME))!;
     expect(re.patterns).toEqual(song.patterns);
+  });
+});
+
+// The chip RAM read on play start decodes only the note byte; it must not wipe the instrument the parser put in the cell.
+describe('Future Composer BSI chip RAM read keeps the grid', () => {
+  it('every cell keeps its note and instrument after populatePatternsFromChipRAM', async () => {
+    const song = await load();
+    useTrackerStore.getState().loadPatterns(song.patterns);
+    const grid = () => useTrackerStore.getState().patterns.map((p) => p.channels.map((c) => c.rows.map((r) => [r.note, r.instrument, r.effTyp, r.eff])));
+    const before = grid();
+    const base = 0x1000;
+    const editor = {
+      getModuleBase: async () => base,
+      readBytes: async (addr: number, len: number) => {
+        const out = new Uint8Array(len);
+        out.set(bytes.subarray(addr - base, Math.min(bytes.length, addr - base + len)));
+        return out;
+      },
+    } as unknown as UADEChipEditor;
+    const r = await populatePatternsFromChipRAM(editor, song.uadePatternLayout!, song.instruments.length);
+    expect(r.nonEmptyCells).toBeGreaterThan(0);
+    expect(before.flat(2).filter(([, ins]) => ins > 0).length).toBeGreaterThan(0);
+    expect(grid()).toEqual(before);
   });
 });
