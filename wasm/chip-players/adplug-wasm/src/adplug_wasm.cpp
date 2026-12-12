@@ -1449,8 +1449,9 @@ static void detectPlayerType() {
     }
 
     // Cd00Player
-    if (type.find("EdLib") != std::string::npos ||
-        type.find("Packed EdLib") != std::string::npos) {
+    // By class, not by type name: "EdLib D01" (bbmp) also says EdLib but is no Cd00Player,
+    // and asD00Player's cast then read past it (memory access out of bounds on load).
+    if (dynamic_cast<Cd00Player*>(g_player)) {
         g_playerType = PT_D00;
         return;
     }
