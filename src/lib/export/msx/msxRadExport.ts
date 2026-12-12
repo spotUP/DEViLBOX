@@ -2,7 +2,8 @@
  * MSX Moonsound export: Reality's RADPlayer ported to C for Z80 (tools/msx-rad-player, built to
  * public/msx/radplay.bin) as a 48 KB plain cartridge ROM. The driver is the 0000-40FF part (code in page 0, "AB"
  * header at 4000h); the tail at 4100h is the DOS tail ("DBXR", title, author, message) and the .rad bytes,
- * padded with FFh. Design: thoughts/shared/research/2026-12-12-rom-opl-msx-design.md.
+ * padded with 00h: RADPlayer reads past the end of a truncated tune (backlash.rad's last note), and the reference
+ * player sees zeroed memory there. Design: thoughts/shared/research/2026-12-12-rom-opl-msx-design.md.
  */
 import { assertRadTune, dosTail, type DosComText } from '../dos/dosRadExport';
 
@@ -19,7 +20,7 @@ export function packMsxRad(driver: Uint8Array, rad: Uint8Array, text: DosComText
   if (size > MSX_ROM_BYTES) {
     throw new Error(`Song too large for a 48 KB MSX cartridge (${rad.length} bytes of tune, ${MSX_ROM_BYTES - MSX_DRIVER_BYTES - tail.length} fit).`);
   }
-  const out = new Uint8Array(MSX_ROM_BYTES).fill(0xFF);
+  const out = new Uint8Array(MSX_ROM_BYTES);
   out.set(driver, 0);
   out.set(tail, MSX_DRIVER_BYTES);
   out.set(rad, MSX_DRIVER_BYTES + tail.length);

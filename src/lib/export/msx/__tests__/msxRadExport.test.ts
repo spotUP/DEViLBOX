@@ -8,7 +8,7 @@ const driver = new Uint8Array(readFileSync(resolve(root, 'public/msx/radplay.bin
 const rad = new Uint8Array(readFileSync(resolve(root, 'public/data/songs/ad-lib/Reality AdLib Tracker/Shayde/canon in d.rad')));
 
 describe('packMsxRad', () => {
-  it('lays out driver, DBXR text tail and the untouched tune in a 48 KB FFh-padded cartridge', () => {
+  it('lays out driver, DBXR text tail and the untouched tune in a 48 KB zero-padded cartridge', () => {
     const rom = packMsxRad(driver, rad, { title: 'Canon in D', author: 'Shayde' });
     expect(rom.length).toBe(MSX_ROM_BYTES);
     expect(rom.subarray(0, MSX_DRIVER_BYTES)).toEqual(driver);
@@ -16,7 +16,7 @@ describe('packMsxRad', () => {
     expect(String.fromCharCode(...rom.subarray(MSX_DRIVER_BYTES, MSX_DRIVER_BYTES + head.length))).toBe(head);
     const at = MSX_DRIVER_BYTES + head.length;
     expect(rom.subarray(at, at + rad.length)).toEqual(rad);
-    expect(rom.subarray(at + rad.length).every((b) => b === 0xFF)).toBe(true);
+    expect(rom.subarray(at + rad.length).every((b) => b === 0)).toBe(true);
   });
 
   it('rejects a driver without the AB cartridge header, non-RAD data and tunes past 48 KB', () => {
