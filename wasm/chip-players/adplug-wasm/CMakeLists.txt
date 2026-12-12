@@ -59,6 +59,7 @@ set(ADPLUG_SOURCES
     ${ADPLUG_DIR}/src/dtm.cpp
     ${ADPLUG_DIR}/src/flash.cpp
     ${ADPLUG_DIR}/src/fmc.cpp
+    ${ADPLUG_DIR}/src/fmk.cpp
     ${ADPLUG_DIR}/src/got.cpp
     ${ADPLUG_DIR}/src/herad.cpp
     ${ADPLUG_DIR}/src/hsc.cpp

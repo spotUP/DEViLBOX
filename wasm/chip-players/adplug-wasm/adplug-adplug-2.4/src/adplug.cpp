@@ -87,6 +87,7 @@
 #include "pis.h"
 #include "mtr.h"
 #include "plx.h"
+#include "fmk.h"
 
 /***** CAdPlug *****/
 
@@ -145,6 +146,7 @@ const CPlayerDesc CAdPlug::allplayers[] = {
   CPlayerDesc(CvgmPlayer::factory, "Video Game Music", ".vgm\0.vgz\0"),
   CPlayerDesc(CsopPlayer::factory, "Note Sequencer by sopepos", ".sop\0"),
   CPlayerDesc(CheradPlayer::factory, "Herbulot AdLib System", ".hsq\0.sqx\0.sdb\0.agd\0.ha2\0"),
+  CPlayerDesc(CfmkPlayer::factory, "FM-Kingtracker", ".fmk\0"),
   CPlayerDesc()
 };
 

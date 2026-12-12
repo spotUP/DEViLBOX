@@ -629,6 +629,60 @@ void adplug_add_companion(const uint8_t* data, uint32_t length, const char* name
     g_companions.push_back(c);
 }
 
+// Subsong the load chose because the player's own default writes no notes (-1 = player default kept).
+static int g_defaultSubsong = -1;
+
+// OPL sink that only notes whether a key-on was written; no synthesis.
+class CKeyOnProbeOpl : public Copl {
+public:
+    bool hit = false;
+    void write(int reg, int val) override {
+        reg &= 0xFF;
+        if (((reg & 0xF0) == 0xB0 && (reg & 0x0F) < 9 && (val & 0x20)) ||
+            (reg == 0xBD && (val & 0x20) && (val & 0x1F)))
+            hit = true;
+    }
+    void init() override {}
+};
+
+// Seconds between the first and last key-on within the first 10 s; -1 if none.
+static double probeKeyOnSpan(CPlayer* p, CKeyOnProbeOpl& opl) {
+    double t = 0.0, first = -1.0, last = -1.0;
+    while (t < 10.0) {
+        opl.hit = false;
+        bool more = p->update();
+        if (opl.hit) { if (first < 0.0) first = t; last = t; }
+        float r = p->getrefresh();
+        t += 1.0 / (r > 0.0f ? r : 70.0f);
+        if (!more) break;
+    }
+    return first < 0.0 ? -1.0 : last - first;
+}
+
+// Some players default to an empty subsong (Westwood ADL starts on 2; Dune II music sits in 6..8).
+// When the default writes no notes, pick the first subsong whose notes last 2 s (music, not a
+// one-shot effect), else the first that writes any note. Returns -1 to keep the default.
+static int chooseDefaultSubsong() {
+    CKeyOnProbeOpl opl;
+    CProvider_Memory provider(g_fileData, g_fileSize, std::string(g_filename));
+    CPlayer* p = CAdPlug::factory(std::string(g_filename), &opl, CAdPlug::players, provider);
+    if (!p) return -1;
+    int pick = -1;
+    int n = (int)p->getsubsongs();
+    if (n > 1 && probeKeyOnSpan(p, opl) < 0.0) {
+        int any = -1;
+        for (int s = 0; s < n && s < 256; s++) {
+            p->rewind(s);
+            double span = probeKeyOnSpan(p, opl);
+            if (span >= 2.0) { pick = s; break; }
+            if (span >= 0.0 && any < 0) any = s;
+        }
+        if (pick < 0) pick = any;
+    }
+    delete p;
+    return pick;
+}
+
 EMSCRIPTEN_KEEPALIVE
 int adplug_load(const uint8_t* data, uint32_t length, const char* filename) {
     if (!g_initialized || !g_opl || !g_mutingOpl) return -1;
@@ -683,6 +737,9 @@ int adplug_load(const uint8_t* data, uint32_t length, const char* filename) {
 
     strncpy(g_filename, filename, sizeof(g_filename) - 1);
     g_filename[sizeof(g_filename) - 1] = '\0';
+
+    g_defaultSubsong = chooseDefaultSubsong();
+    if (g_defaultSubsong >= 0) g_player->rewind(g_defaultSubsong);
 
     // Calculate samples per tick
     float refresh = g_player->getrefresh();
@@ -2195,7 +2252,9 @@ uint32_t adplug_capture_song() {
     int numSubsongs = capturePlayer->getsubsongs();
     const uint32_t MAX_TICKS = 50000;
 
-    for (int sub = 0; sub < std::max(1, numSubsongs); sub++) {
+    for (int i = 0; i < std::max(1, numSubsongs); i++) {
+        // Start from the subsong the load chose, so the grid matches what plays.
+        int sub = g_defaultSubsong >= 0 ? (g_defaultSubsong + i) % numSubsongs : i;
         captureOpl.init();
         capturePlayer->rewind(sub);
 
