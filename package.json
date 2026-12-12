@@ -2,7 +2,7 @@
   "name": "devilbox",
   "private": true,
   "version": "1.0.1",
-  "description": "DEViLBOX - TB-303 Acid Tracker with Devil Fish Mod",
+  "description": "DEViLBOX - Browser tracker, synth workstation, DJ and VJ desk for chip and Amiga music",
   "homepage": "https://spotup.github.io/DEViLBOX",
   "repository": {
     "type": "git",
