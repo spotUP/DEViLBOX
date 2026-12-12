@@ -29,7 +29,7 @@ import {
 import { WavetableEditor } from './editors/WavetableEditor';
 import { STUDIO_LOOP_PARAMS } from './editors/wavetable/waveformOps';
 import { cyclePitch } from '../../utils/audio/cyclePitch';
-import { viewLoopToSample, newSampleConfig, sampleAfterReplace, type SampleLoopView } from '../../utils/audio/sampleLoopView';
+import { viewLoopToSample, newSampleConfig, sampleAfterReplace, previewLoopSeconds, MIN_LOOP_VIEW_SPAN, type SampleLoopView } from '../../utils/audio/sampleLoopView';
 import { Button } from '@components/ui/Button';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { StemSeparatorPanel } from '@components/common/StemSeparatorPanel';
@@ -978,10 +978,10 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
 
       switch (target) {
         case 'loopStart':
-          updateParam('loopStart', Math.max(0, Math.min(pos, loopEnd - 0.005)));
+          updateParam('loopStart', Math.max(0, Math.min(pos, loopEnd - MIN_LOOP_VIEW_SPAN)));
           break;
         case 'loopEnd':
-          updateParam('loopEnd', Math.min(1, Math.max(pos, loopStart + 0.005)));
+          updateParam('loopEnd', Math.min(1, Math.max(pos, loopStart + MIN_LOOP_VIEW_SPAN)));
           break;
         case 'selection': {
           if (!audioBuffer) break;
@@ -1085,6 +1085,16 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
     previewSourcesRef.current = [];
   }, []);
 
+  // A loop handle moved while the preview plays: the looping source follows, so the drag is heard.
+  // shortcut: a pingpong preview loops a prebuilt cycle buffer and keeps its old points until replayed.
+  useEffect(() => {
+    const loopSrc = previewSourcesRef.current[1];
+    if (!loopSrc || !audioBuffer || loopType === 'pingpong' || loopSrc.buffer?.length !== audioBuffer.length) return;
+    const { loopStartSec, loopEndSec } = previewLoopSeconds(loopStart, loopEnd, audioBuffer.duration);
+    loopSrc.loopStart = loopStartSec;
+    loopSrc.loopEnd = loopEndSec;
+  }, [loopStart, loopEnd, loopType, audioBuffer]);
+
   const handlePlay = useCallback(async () => {
     console.log('[SampleEditor] handlePlay called ' + JSON.stringify({
       hasBuffer: !!audioBuffer,
@@ -1137,10 +1147,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
 
     // Loop region: the sample's own loop, in the editor's 0-1 form
     // (useSampleEditorState reads it from instrument.sample).
-    const loopStartNorm = Math.max(0, Math.min(0.99, loopStart));
-    const loopEndNorm = Math.max(loopStartNorm + 0.001, Math.min(1, loopEnd));
-    const loopStartSec = loopStartNorm * duration;
-    const loopEndSec = loopEndNorm * duration;
+    const { startNorm: loopStartNorm, endNorm: loopEndNorm, loopStartSec, loopEndSec } = previewLoopSeconds(loopStart, loopEnd, duration);
     const totalFrames = audioBuffer.length;
 
     console.log('[SampleEditor] play raw values ' + JSON.stringify({
@@ -1694,21 +1701,6 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
         </div>
       </div>
 
-      {/* ─── Spectrum Filter Panel ───────────────────────────────── */}
-      {showSpectrumFilter && (
-        <SampleSpectrumFilter
-          audioBuffer={audioBuffer}
-          selectionStart={selectionStart}
-          selectionEnd={selectionEnd}
-          onApply={async (buf) => {
-            const dataUrl = await bufferToDataUrl(buf);
-            handleBufferProcessed({ buffer: buf, dataUrl }, 'Filter');
-            setShowSpectrumFilter(false);
-          }}
-          onClose={() => setShowSpectrumFilter(false)}
-        />
-      )}
-
       {/* ─── Enhancement Panel ───────────────────────────────────── */}
       {showEnhancer && audioBuffer && (
         <SampleEnhancerPanel
@@ -1719,34 +1711,12 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
         />
       )}
 
-      {/* ─── Stem Separator Panel ────────────────────────────────── */}
-      {showStemSeparator && audioBuffer && (
-        <StemSeparatorPanel
-          audioBuffer={audioBuffer}
-          onReplace={handleStemReplace}
-          onExtract={handleStemExtract}
-          onExtractAll={handleStemExtractAll}
-          onClose={() => setShowStemSeparator(false)}
-        />
-      )}
-
       {/* ─── Error ───────────────────────────────────────────────── */}
       {error && (
         <div className="flex items-center gap-2 p-2 bg-accent-error/20 border border-accent-error/40 rounded text-accent-error text-xs select-text cursor-text">
           <AlertCircle size={14} className="shrink-0" />
           {error}
         </div>
-      )}
-
-      {/* ─── UADE Live Params (enhanced-scan instruments only) ──── */}
-      {(instrument.uadeChipRam?.sections?.volume != null ||
-        instrument.uadeChipRam?.sections?.period != null) && (
-        <UADELiveParamsBar instrument={instrument} />
-      )}
-
-      {/* ─── UADE Paula Debugger (all UADE instruments) ──────────── */}
-      {instrument.uadeChipRam != null && (
-        <UADEDebuggerPanel instruments={allInstruments} />
       )}
 
       {/* ─── Hidden file input ───────────────────────────────────── */}
@@ -1937,8 +1907,11 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
             </Button>
           </div>
 
+          {/* ─── Panels: as many columns as the width allows, so the editor fits one page ─── */}
+          <div className="grid gap-3 items-start grid-cols-[repeat(auto-fit,minmax(22rem,1fr))]">
           {/* ─── Parameters Panel ────────────────────────────────── */}
-          <div className="panel p-3 rounded-lg space-y-3">
+          <div className="panel p-3 rounded-lg grid gap-x-6 gap-y-3 items-start grid-cols-[repeat(auto-fit,minmax(16rem,1fr))]">
+            <div className="space-y-3">
             {/* Base Note (Sampler) */}
             {instrument.synthType === 'Sampler' && (
               <div className="grid grid-cols-2 gap-4">
@@ -1981,6 +1954,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
                 <span className="font-mono text-text-secondary text-xs">REVERSE</span>
               </label>
             </div>
+            </div>
 
             {/* ─── Loop Section ───────────────────────────────────── */}
             <SampleLoopEditor
@@ -1999,7 +1973,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
 
             {/* ─── Granular controls ──────────────────────────────── */}
             {isGranular && granular && (
-              <div className="border-t border-dark-border pt-3 space-y-3">
+              <div className="space-y-3">
                 <h4 className="font-mono text-accent-secondary text-xs font-bold flex items-center gap-2">
                   <Sparkles size={12} />
                   GRANULAR
@@ -2050,6 +2024,43 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
                 </label>
               </div>
             )}
+          </div>
+          {/* ─── Spectrum Filter Panel ───────────────────────────────── */}
+          {showSpectrumFilter && (
+            <SampleSpectrumFilter
+              audioBuffer={audioBuffer}
+              selectionStart={selectionStart}
+              selectionEnd={selectionEnd}
+              onApply={async (buf) => {
+                const dataUrl = await bufferToDataUrl(buf);
+                handleBufferProcessed({ buffer: buf, dataUrl }, 'Filter');
+                setShowSpectrumFilter(false);
+              }}
+              onClose={() => setShowSpectrumFilter(false)}
+            />
+          )}
+
+          {/* ─── Stem Separator Panel ────────────────────────────────── */}
+          {showStemSeparator && audioBuffer && (
+            <StemSeparatorPanel
+              audioBuffer={audioBuffer}
+              onReplace={handleStemReplace}
+              onExtract={handleStemExtract}
+              onExtractAll={handleStemExtractAll}
+              onClose={() => setShowStemSeparator(false)}
+            />
+          )}
+
+          {/* ─── UADE Live Params (enhanced-scan instruments only) ──── */}
+          {(instrument.uadeChipRam?.sections?.volume != null ||
+            instrument.uadeChipRam?.sections?.period != null) && (
+            <UADELiveParamsBar instrument={instrument} />
+          )}
+
+          {/* ─── UADE Paula Debugger (all UADE instruments) ──────────── */}
+          {instrument.uadeChipRam != null && (
+            <UADEDebuggerPanel instruments={allInstruments} />
+          )}
           </div>
 
           {/* ─── Help text ───────────────────────────────────────── */}

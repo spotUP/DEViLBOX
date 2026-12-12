@@ -224,7 +224,7 @@ export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
   }, [stopPreview]);
 
   return (
-    <div className="bg-dark-bgSecondary border border-dark-border rounded-lg overflow-hidden mb-4">
+    <div className="bg-dark-bgSecondary border border-dark-border rounded-lg overflow-hidden">
       {/* Header */}
       <div className="bg-accent-primary/10 border-b border-dark-border px-4 py-2 flex items-center justify-between">
         <h4 className="font-mono text-xs font-bold text-accent-primary flex items-center gap-2">
@@ -311,8 +311,8 @@ export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
       )}
 
       {/* Tier 1: Neural Super-Res — shown first so it's always visible */}
-      <div className="px-4 pt-3">
-        <div className="flex items-center gap-4 p-3 bg-accent-secondary/5 border border-accent-secondary/20 rounded-lg">
+      <div className="px-3 pt-2">
+        <div className="flex items-center gap-4 p-2 bg-accent-secondary/5 border border-accent-secondary/20 rounded-lg">
           <div className="flex items-center gap-2 shrink-0">
             <Sparkles size={16} className="text-accent-secondary" />
             <span className="text-[10px] font-bold text-accent-secondary uppercase tracking-wider">Neural 8-bit Upscaler</span>
@@ -328,9 +328,10 @@ export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
         </div>
       </div>
 
-      <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-6">
+      {/* One column per tool when the width allows: the tier wrappers are display:contents */}
+      <div className="p-3 grid gap-x-6 gap-y-3 items-start grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]">
         {/* Tier 2: Restoration Tools */}
-        <div className="space-y-6">
+        <div className="contents">
           {/* Exciter */}
           <div className="space-y-3">
             <div className="flex items-center gap-2">
@@ -348,7 +349,7 @@ export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
           </div>
 
           {/* Denoise */}
-          <div className="space-y-3 pt-4 border-t border-dark-border/50">
+          <div className="space-y-3">
             <div className="flex items-center gap-2">
               <Eraser size={14} className="text-accent-highlight" />
               <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">Quantization Denoise</span>
@@ -361,7 +362,7 @@ export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
         </div>
 
         {/* Tier 3: Modernizer Tools */}
-        <div className="space-y-6">
+        <div className="contents">
           {/* Transient Punch */}
           <div className="space-y-3">
             <div className="flex items-center gap-2">
@@ -375,7 +376,7 @@ export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
           </div>
 
           {/* Pseudo Stereo */}
-          <div className="space-y-3 pt-4 border-t border-dark-border/50">
+          <div className="space-y-3">
             <div className="flex items-center gap-2">
               <MoveHorizontal size={14} className="text-accent-primary" />
               <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">Pseudo Stereo</span>
@@ -388,7 +389,7 @@ export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
         </div>
 
         {/* Tier 4: Standard Edits */}
-        <div className="space-y-6">
+        <div className="contents">
           <div className="space-y-3">
             <div className="flex items-center gap-2">
               <Volume2 size={14} className="text-accent-success" />
@@ -414,7 +415,7 @@ export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
         </div>
 
         {/* Pro tip */}
-        <div className="md:col-span-3 pt-3 border-t border-dark-border">
+        <div>
           <div className="p-2 bg-dark-bg border border-dark-border rounded text-[9px] text-text-muted font-mono leading-tight">
             PRO TIP: Chain these tools! Denoise first, then AI Resurrect, then add Stereo Width.
           </div>

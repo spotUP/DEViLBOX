@@ -7,6 +7,7 @@
  */
 
 import { Toggle } from '@components/controls/Toggle';
+import { loopRegionOnEnable } from '@/utils/audio/sampleLoopView';
 import { Knob } from '@components/controls/Knob';
 import React, { useState } from 'react';
 import { Repeat } from 'lucide-react';
@@ -33,8 +34,8 @@ export const SampleLoopEditor: React.FC<SampleLoopEditorProps> = ({
 }) => {
   const [crossfadeMs, setCrossfadeMs] = useState(20);
   return (
-  <div className="border-t border-dark-border pt-3">
-    <div className="flex items-center gap-3 mb-2">
+  <div>
+    <div className="flex items-center gap-3 mb-2 flex-wrap">
       <label className="flex items-center gap-2 cursor-pointer">
         <Toggle label="Loop" value={loopEnabled} onChange={(v) => {
             const enabled = v;
@@ -42,8 +43,9 @@ export const SampleLoopEditor: React.FC<SampleLoopEditorProps> = ({
             // defaults (0..1), set it to a visible region (25%..75%) so
             // the loop handles are obvious and draggable instead of being
             // hidden behind the start/end handles at the canvas corners.
-            if (enabled && loopStart === 0 && loopEnd === 1) {
-              updateParams({ loopStart: 0.25, loopEnd: 0.75, loopEnabled: true });
+            const region = loopRegionOnEnable(loopStart, loopEnd);
+            if (enabled && (region.loopStart !== loopStart || region.loopEnd !== loopEnd)) {
+              updateParams({ ...region, loopEnabled: true });
             } else {
               updateParam('loopEnabled', enabled);
             }
@@ -86,7 +88,7 @@ export const SampleLoopEditor: React.FC<SampleLoopEditorProps> = ({
       )}
     </div>
     {loopEnabled && (
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 flex-wrap">
         <Button variant="ghost" size="sm" data-ui="button"
           onClick={doFitLoop}
           className={LOOP_ACTION_CLASS}
