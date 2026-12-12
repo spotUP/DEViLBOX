@@ -47,6 +47,12 @@ export function sampleEligibility(inst: InstrumentConfig): Eligibility {
   return 'eligible';
 }
 
+/** True while the instrument holds the enhancer's 16-bit output: persistSampleBuffer prefixes its sampleInfo name with LABEL. */
+export function holdsEnhancedSample(inst: InstrumentConfig): boolean {
+  const name = (inst.parameters?.sampleInfo as { name?: string } | undefined)?.name;
+  return !!name && (name === LABEL || name.startsWith(LABEL + '_'));
+}
+
 export interface EnhanceAllResult { done: number; skipped: number; failed: number; total: number }
 
 async function enhanceOne(inst: InstrumentConfig, chip: Original['chip'], gen: number): Promise<void> {

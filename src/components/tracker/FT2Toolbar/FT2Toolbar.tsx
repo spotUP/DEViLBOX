@@ -237,7 +237,12 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
         (i) => (i.parameters as Record<string, unknown> | undefined)?.cinter === 1,
       );
       const maxCh = Math.max(...patterns.map(p => p.channels.length));
-      if ((srcFmt === 'MOD' || isCinterSong) && !hasAnyConfirmedFormatViolation() && maxCh <= 4 && instruments.length <= 31) {
+      // .mod stores 8-bit PCM, so enhanced (16-bit) samples would be cut back; those songs save as .dbx.
+      const { holdsEnhancedSample } = await import('@lib/audio/enhanceAllSamples');
+      const enhancedCount = instruments.filter(holdsEnhancedSample).length;
+      if (srcFmt === 'MOD' && !isCinterSong && enhancedCount > 0) {
+        notify.info(`Saved as .dbx: ${enhancedCount} enhanced sample${enhancedCount === 1 ? '' : 's'} hold 16-bit audio that .mod would cut to 8-bit`, 6000);
+      } else if ((srcFmt === 'MOD' || isCinterSong) && !hasAnyConfirmedFormatViolation() && maxCh <= 4 && instruments.length <= 31) {
         try {
           const { downloadBytes } = await import('@lib/export/Cinter4ModSave');
           if (isCinterSong) {
