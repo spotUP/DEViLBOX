@@ -72,6 +72,8 @@ const LAYOUT: Record<number, { ids: number[]; kinds: Kind[]; ops?: number[]; fm:
  */
 const FM_TRANSPOSE = 0x30;
 const MAX_NOTE = 0xdf - 0x82;
+/** First FM key whose block 7 F-number passes 2047 after the driver's per-octave doubling (A-8: 1083 * 2), so it plays clamped. */
+const FM_TOP_AUDIBLE = 105;
 const MACRO_VOL = 0, MACRO_ARP = 1, MACRO_DUTY = 2, MACRO_PITCH = 4, MACRO_PHASE_RESET = 14;
 // Notes below octave 0 convert to negative values (C--1 = -12), so "no note" needs its own value; -1 stays empty (B--1 shares it).
 // MegadriveOverdrive FM5 C--1..C--3 were dropped as empty cells: no key-on at all.
@@ -1072,7 +1074,9 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
     const pss = Number(m.compatFlags.pitchSlideSpeed) || 1, tpf = (tempo + 1) / 128, fpf = tpf * fpt;
     // PSG3-rate noise maps every offset through noisePitch, so its driver key never passes MAX_NOTE (the easy region tops out at period 1).
     const easyMap = () => kind === 'noise' && !!(noise & 2);
-    const pLimit = () => (prate > 0 ? Math.min(119 - curNv, easyMap() ? 119 : MAX_NOTE - curKey) : -Math.min(curNv + 60, curKey)) * 128;
+    // Up: FM keys run to B-9 in mds_get_fm_pitch (block 7 doubling above A-7), so an FM slide stops where Furnace's does, or at the
+    // envelope's signed 16-bit offset (127 semitones); PSG keys stop at the driver's note-byte range. Down stops at key 0 (inaudible).
+    const pLimit = () => (prate > 0 ? Math.min(119 - curNv, kind === 'fm' ? 127 : easyMap() ? 119 : MAX_NOTE - curKey) : -Math.min(curNv + 60, curKey)) * 128;
     // MDSDRV extended node: frame k of a node is init + (k+1)*delta, held len+1 frames (mdsdrv.68k @extended).
     // Node 0 runs the slide up to the frame before the target, node 1 holds the target.
     const npNow = (f: number) => (npPath.length ? npPath[Math.min(npPath.length - 1, Math.max(0, f - npF0))] : curNv);
@@ -1616,7 +1620,8 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
           poff += prate * c.ticks[i] * fpt;
           if (prate > 0 ? poff >= lim : poff <= lim) {
             // Down: the driver's key 0 is Furnace note 60 (C-0, ~16 Hz), Furnace goes on to note 0 (~0.5 Hz): both inaudible, so only an up slide is lossy.
-            if (prate > 0 && lim !== (119 - curNv) * 128) lossy.add('01xx/02xx past the driver top key (held at the end key)');
+            // FM: from key 105 (A-8) up block 7 F-number is clamped to 2047 in Furnace and the driver alike, so an end key there sounds the same.
+            if (prate > 0 && lim !== (119 - curNv) * 128 && !(kind === 'fm' && curNv + lim / 128 >= FM_TOP_AUDIBLE)) lossy.add('01xx/02xx past the driver top key (held at the end key)');
             // Only Furnace's own target ends the slide: held at a driver end key it runs on, so the next note slides again (Puyopuyo FM6
             // 4.32 s: 02 20 on a 21 Hz kick hit key 0 and every later note played a semitone sharp).
             poff = lim; if (m.compatFlags.targetResetsSlides && lim === (prate > 0 ? 119 - curNv : -(curNv + 60)) * 128) prate = 0;
