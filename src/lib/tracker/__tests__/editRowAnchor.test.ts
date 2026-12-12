@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { editRowTop } from '../editRowAnchor';
+import { editBarRow, editRowTop, editRowWindow } from '../editRowAnchor';
 
 const ROW_H = 24;
 const centred = (h: number, rowH: number) => Math.floor(h / 2) - rowH / 2;
@@ -20,5 +20,31 @@ describe('editRowTop', () => {
   it('pins the row to the bottom edge once the deck reaches it', () => {
     expect(editRowTop(200, ROW_H, 600)).toBe(200 - ROW_H);
     expect(editRowTop(60, ROW_H, 1000)).toBe(60 - ROW_H);
+  });
+});
+
+describe('editBarRow', () => {
+  // The renderer's row Y: baseY + (i - vStart) * rowH, baseY = centerLineTop - topLines * rowH - smoothOffset.
+  const rowTop = (i: number, playRow: number, smoothOffset: number, h: number, rowH: number) => {
+    const { centerLineTop, topLines } = editRowWindow(h, rowH);
+    return centerLineTop - topLines * rowH - smoothOffset + (i - (playRow - topLines)) * rowH;
+  };
+
+  it('is the play row when the grid does not scroll between rows', () => {
+    expect(editBarRow(17, 0, ROW_H)).toBe(17);
+    expect(rowTop(17, 17, 0, 600, ROW_H)).toBe(editRowTop(600, ROW_H));
+  });
+
+  it('stays within half a row of the bar at every scroll phase, where the play row drifts a full row off', () => {
+    for (const rowH of [ROW_H, 12, 15 * 1.37]) {
+      const barTop = editRowTop(600, rowH);
+      let worstPlayRow = 0;
+      for (let p = 0; p <= 1; p += 1 / 64) {
+        const off = p * rowH;
+        expect(Math.abs(rowTop(editBarRow(17, off, rowH), 17, off, 600, rowH) - barTop)).toBeLessThanOrEqual(rowH / 2 + 1e-9);
+        worstPlayRow = Math.max(worstPlayRow, Math.abs(rowTop(17, 17, off, 600, rowH) - barTop));
+      }
+      expect(worstPlayRow).toBeCloseTo(rowH);
+    }
   });
 });

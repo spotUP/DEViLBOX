@@ -34,6 +34,16 @@ export function editRowWindow(
 }
 
 /**
+ * The row to highlight as current: the one lying most inside the edit bar. Row `r` is drawn at
+ * `barTop + (r - playRow) * rowH - smoothOffset`, so with sub-row scrolling the play row itself
+ * slides up to a full row above the bar before the next one takes over; the nearest row is never
+ * more than half a row off it.
+ */
+export function editBarRow(playRow: number, smoothOffset: number, rowH: number): number {
+  return playRow + Math.round(smoothOffset / rowH);
+}
+
+/**
  * The edit bar in CSS px of the grid element, as the renderer draws it. The
  * renderer lays the grid out in logical px (every length divided by `scale`)
  * and draws it `scale` times larger, so the bar's screen edges are the logical

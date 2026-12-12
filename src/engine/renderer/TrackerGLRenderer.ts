@@ -34,7 +34,7 @@ import { columnChars, computeCaretRect, computeFieldRect, FIELD_OUTLINE_STYLE, n
 import { effectCellWidth, emptyEffectText, furnaceEffectText } from '@/lib/tracker/effectNotation';
 import { anySoloActive, isChannelDimmed } from '@/lib/tracker/channelDim';
 import { noteValueToPitch, pitchName } from '@/lib/tracker/noteValue';
-import { editRowWindow } from '@/lib/tracker/editRowAnchor';
+import { editBarRow, editRowWindow } from '@/lib/tracker/editRowAnchor';
 import { DUB_PART_RGB } from '@/constants/dubPartColors';
 import type {
   PatternSnapshot,
@@ -521,6 +521,8 @@ export class TrackerGLRenderer {
     const vStart = currentRow - topLines;
     const visibleEnd = vStart + visibleLines;
     const baseY = centerLineTop - topLines * rowH - smoothOffset;
+    // Row shown as current (text colour, glow, gutter): the one inside the bar, not the one sliding out of it.
+    const barRow = editBarRow(currentRow, smoothOffset, rowH);
     const hlInterval = ui.rowHighlightInterval ?? 4;
     const hl2Interval = ui.rowSecondaryHighlightInterval ?? 0;
 
@@ -596,7 +598,7 @@ export class TrackerGLRenderer {
         this.addRect(0, y, width, rowH, [bgColor[0], bgColor[1], bgColor[2], alpha]);
         // Row number column in the card's own colour, on every row but the current one.
         const nb = colors.lineNumberBg;
-        if (nb && i !== currentRow) this.addRect(0, y, channelOffsets[0], rowH, [nb[0], nb[1], nb[2], isGhostRow ? 0.35 : 1]);
+        if (nb && i !== barRow) this.addRect(0, y, channelOffsets[0], rowH, [nb[0], nb[1], nb[2], isGhostRow ? 0.35 : 1]);
       }
     }
 
@@ -818,13 +820,13 @@ export class TrackerGLRenderer {
       // Line number — use pre-computed hex/dec tables
       // Glow trails behind the playhead: active row = white, rows above fade out
       const TRAIL_ROWS = 3;
-      const behind = isPlaying && !isGhostRow ? currentRow - i : -1;
+      const behind = isPlaying && !isGhostRow ? barRow - i : -1;
       const glow = behind >= 0 && behind <= TRAIL_ROWS ? 1 - behind / TRAIL_ROWS : 0;
       const bold = behind === 0 && !theme.font; // bold on the exact active row; a bitmap font has no bold
       // Card `grad`: text colour by distance from the current row, the middle entry on it, clamped at both ends.
       const grad = this.rowGrad;
-      this.rowText = i === currentRow && !isGhostRow ? colors.cursorRowText
-        : grad ? grad[Math.max(0, Math.min(grad.length - 1, i - currentRow + (grad.length >> 1)))] : null;
+      this.rowText = i === barRow && !isGhostRow ? colors.cursorRowText
+        : grad ? grad[Math.max(0, Math.min(grad.length - 1, i - barRow + (grad.length >> 1)))] : null;
       let lineNumStr: string;
       if (ui.showBeatLabels) {
         const beat = Math.floor(rowNum / hlInterval) + 1;
