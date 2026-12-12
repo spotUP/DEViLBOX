@@ -136,7 +136,8 @@ run_vitest_suites() {
 # every spelling, so the list is held to it. Tests that walk a directory (liveEditHeard, nativeExportReload
 # and exportDialogNativeOption walk public/data/songs; the scratch suites read
 # public/data/samples/packs) keep that directory whole, so public/data is NOT listed.
-# public/models keeps guitarml, the one subtree a test reads.
+# public/models keeps guitarml and enhancement (6 MB of ONNX the enhancedKeepsLowBand, enhancedMelodyIsHarmonic
+# and enhancedModIsBrighter suites read), the subtrees tests read.
 # Regression: src/__tests__/hookSnapshotLeavesOutThePathsNoTestReads.test.ts re-runs
 # the zero-hit check against these entries, so a test that starts reading one fails.
 #
@@ -151,7 +152,7 @@ run_vitest_suites() {
 #   trace*.json.gz      72 MB  browser traces at the repo root
 #   public/tumult/samples 254 MB  impulse-response samples fetched by the browser
 #   public/projectm/presets 115 MB / 9 795 files  Milkdrop presets fetched by the browser
-#   public/models       140 MB  glTF / glb, except guitarml (read by guitarMLWorkletDispose)
+#   public/models       140 MB  glTF / glb, except guitarml (read by guitarMLWorkletDispose) and enhancement
 #   public/{odin2/Odin2UI.*,surge,monique/MoniqueUI.*,kissofshame/ui} 96 MB  hardware-UI wasm bundles and skins
 #   (public/kissofshame/KissOfShame.{js,wasm,worklet.js} stays: masterPresetClaims measures the
 #   tape-sim claims through the real wasm; without it every tape claim measures dry)
@@ -169,7 +170,6 @@ SNAPSHOT_SKIPPED_PATHS=(
   /public/tumult/samples/
   /public/projectm/presets/
   /public/models/Technics_SL1200GR_gltf/
-  /public/models/enhancement/
   /public/models/vestax/
   /public/models/turntable.glb
   /public/models/vestax-mixer.glb
