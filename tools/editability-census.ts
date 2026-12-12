@@ -42,8 +42,20 @@ export async function measure(rel: string): Promise<Row> {
   try {
     raw = readFixture(rel);
     try {
-      const { parseModuleToSong } = await import('../src/lib/import/parseModuleToSong');
-      song = await parseModuleToSong(new File([raw.slice()], path.basename(rel)));
+      const file = new File([raw.slice()], path.basename(rel));
+      // Song kinds the app opens outside parseModuleToSong (sunvox, v2m, td-3, GoatTracker, project, header rips):
+      // open them as the app does (openSong), then read the song back from the stores the export reads.
+      const { classifySong, openSong } = await import('../src/lib/song/openSong');
+      const kind = await classifySong(file);
+      if (kind && kind !== 'module') {
+        const r = await openSong({ kind: 'file', file }, { origin: 'mcp', start: false, interactive: false });
+        if (!r.ok) throw new Error(`openSong ${kind}: ${r.error}`);
+        const { liveTrackerSong } = await import('../src/lib/song/liveSong');
+        song = liveTrackerSong();
+      } else {
+        const { parseModuleToSong } = await import('../src/lib/import/parseModuleToSong');
+        song = await parseModuleToSong(file);
+      }
     } catch (e) {
       try { song = await parseAs(rel, raw); } catch { return { ...base, error: `product: ${String((e as Error).message).slice(0, 110)}` }; }
     }
@@ -59,7 +71,7 @@ export async function measure(rel: string): Promise<Row> {
     else {
       const { exportNativeSong } = await import('../src/lib/export/nativeExportRouter'); // the app's own dispatch (Hively, FC, MED ...)
       const r = await exportNativeSong(song);
-      if (r) { row.route = 'native'; out = await normalizeExport(r); }
+      if (r) { row.route = `native ${r.filename}`; out = await normalizeExport(r); } // the file name says which writer ran
       // Chip dumps export their edits as a .fur for the same chip (owner 2026-12-12): exportable = the .fur reloads to the same grid.
       if (out && r?.filename.endsWith('.fur') && !rel.endsWith('.fur')) {
         const { parseModuleToSong } = await import('../src/lib/import/parseModuleToSong');
