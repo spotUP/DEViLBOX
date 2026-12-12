@@ -359,7 +359,9 @@ export class PlaybackCoordinator {
       noteTime = audioTime;
       time = audioTime + outputLatencySec(ctx.audioContext);
     } else if (ctx.audioContext) {
-      time = ctx.audioContext.currentTime;
+      // No render time: the report arrives about when its audio is rendered, so it is heard one output latency on.
+      noteTime = ctx.audioContext.currentTime;
+      time = noteTime + outputLatencySec(ctx.audioContext);
     } else {
       // No audio context wired — fall back to performance.now() in seconds.
       // Should never happen in production; only during tests with no engine.

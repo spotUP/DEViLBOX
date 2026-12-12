@@ -32,7 +32,7 @@ import { useTransportStore } from '@/stores/useTransportStore';
 import { useTrackerStore } from '@/stores/useTrackerStore';
 import { useWasmPositionStore } from '@/stores/useWasmPositionStore';
 import { resolveWasmPattern } from '@/components/tracker/wasmPatternHold';
-import { heardContextTime } from './audioLatency';
+import { displayRingTime } from './audioLatency';
 import { SCRATCH_PATTERNS, scratchEffectSlot, type ScratchPattern, type ScratchFrame } from './dj/DJScratchEngine';
 import { TurntablePhysics } from './turntable/TurntablePhysics';
 import { spinbackTrack, type PlatterTrack } from './turntable/platterGestures';
@@ -638,7 +638,7 @@ export class TrackerScratchController {
     // heard time (Tone.now() is lookAhead + output latency ahead of the view).
     const wasmPos = useWasmPositionStore.getState();
     const tracker = useTrackerStore.getState();
-    const heardTime = heardContextTime(Tone.getContext().rawContext as AudioContext);
+    const heardTime = displayRingTime(Tone.getContext().rawContext as AudioContext);
     const audioState = wasmPos.active ? null : replayer.getStateAtTime(heardTime);
     if (wasmPos.active) {
       this.scratchStartRow = wasmPos.row;
@@ -795,7 +795,7 @@ export class TrackerScratchController {
     // The row the view shows: a WASM engine's own row when one plays; peek, the canvas owns the display ring.
     const heardRow = (): number | undefined => {
       const wasm = useWasmPositionStore.getState();
-      return wasm.active ? wasm.row : replayer.getStateAtTime(heardContextTime(ctx), true)?.row;
+      return wasm.active ? wasm.row : replayer.getStateAtTime(displayRingTime(ctx), true)?.row;
     };
     const startRow = heardRow();
     const deadline = performance.now() + 2000;

@@ -1,15 +1,14 @@
 /**
  * DJ-C follow-up: the VJ pattern overlay read the replayer's display ring at
  * Tone.now() + 10 ms - ahead of the sound. It must read the row the listener
- * hears: the context's currentTime minus the output latency
- * (heardContextTime). Mounts the real overlay through its rAF loop with a
+ * hears: the context's currentTime (displayRingTime;
+ * the ring already stamps heard times). Mounts the real overlay through its rAF loop with a
  * tracker pattern in the stores and records the time it asks the ring for.
  */
 import '@/engine/dj/DJEngine'; // the mock first, alone: it must be registered before the store/engine import cycle starts
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
 
-const LATENCY = 0.0333;
 const CTX_TIME = 12.5;
 
 const probe = vi.hoisted(() => ({ times: [] as number[] }));
@@ -56,11 +55,11 @@ describe('VJ pattern overlay reads the heard row', () => {
   });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-  it('asks the display ring for currentTime minus output latency, not Tone.now() + 10 ms', () => {
+  it('asks the display ring for currentTime (its stamps are heard times), not Tone.now() + 10 ms', () => {
     render(<VJPatternOverlay sources={['tracker']} />);
     expect(rafCb).not.toBeNull();
     rafCb!(16); rafCb!(32);
     expect(probe.times.length).toBeGreaterThan(0); // sentinel: the loop ran and reached the ring
-    for (const t of probe.times) expect(t).toBeCloseTo(CTX_TIME - LATENCY, 9);
+    for (const t of probe.times) expect(t).toBeCloseTo(CTX_TIME, 9);
   });
 });

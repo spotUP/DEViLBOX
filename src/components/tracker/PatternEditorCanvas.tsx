@@ -58,7 +58,7 @@ import { getTrackerScratchController } from '@engine/TrackerScratchController';
 import { getFormatPlaybackState, getClockPosition } from '@engine/FormatPlaybackState';
 import { createChannelRowsClock, createRowProgressClock, sharedRowOfChannels } from '@engine/rowProgressClock';
 import * as Tone from 'tone';
-import { heardContextTime } from '@engine/audioLatency';
+import { displayRingTime } from '@engine/audioLatency';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { useDubStore } from '@stores/useDubStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
@@ -2463,7 +2463,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
             if (ss) { playRow = ss.row; playPatIdx = ss.pattern; smoothOffset = ss.smoothOffset; rowProgress = ss.smoothOffset / rowHeightRef.current; }
           } else {
             const replayer = getTrackerReplayer();
-            const audioTime = heardContextTime(Tone.getContext().rawContext as AudioContext);
+            const audioTime = displayRingTime(Tone.getContext().rawContext as AudioContext);
             const audioState = replayer.getStateAtTime(audioTime);
             if (audioState) {
               playRow = audioState.row;
@@ -2934,7 +2934,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         // stays on the edit cursor (init above) so the view freezes while the
         // song plays and rows can be repositioned/edited live (FT2).
         const replayer  = getTrackerReplayer();
-        const audioTime = heardContextTime(Tone.getContext().rawContext as AudioContext);
+        const audioTime = displayRingTime(Tone.getContext().rawContext as AudioContext);
         const audioState = replayer.getStateAtTime(audioTime);
 
         if (audioState) {

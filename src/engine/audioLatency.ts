@@ -129,13 +129,13 @@ export function slewPosition(shown: SlewedPosition | undefined, targetSec: numbe
 }
 
 /**
- * The audio-context time of the sample the listener hears now: the context's
- * currentTime minus the output latency. A display ring stamped in context
- * time (TrackerReplayer.getStateAtTime) is read at this time so the row on
- * screen is the row in the ear, not one scheduled ahead of it.
+ * The time to read a DisplayStateRing (TrackerReplayer.getStateAtTime) at now: the context's currentTime. Every
+ * ring writer stamps the HEARD time (render time + output latency, the clock ChannelMeterFeed note times use), so
+ * the latency is already in the stamp. Subtracting it again on read drew the grid one output latency behind the
+ * sound (measure_av_sync: -28 ms on every format).
  */
-export function heardContextTime(ctx: LatencySource & { currentTime: number }): number {
-  return Math.max(0, ctx.currentTime - outputLatencySec(ctx));
+export function displayRingTime(ctx: { currentTime: number }): number {
+  return Math.max(0, ctx.currentTime);
 }
 
 /** Longest output latency a heard-signal delay covers, seconds. */

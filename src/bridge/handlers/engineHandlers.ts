@@ -90,14 +90,14 @@ export async function measureAvSync(params: Record<string, unknown> = {}): Promi
   const durationMs = Math.min(60_000, Math.max(1000, typeof params.durationMs === 'number' ? params.durationMs : 10_000));
   const { startAvSyncRecording, stopAvSyncRecording, avSyncStats } = await import('../../engine/avSyncProbe');
   const { getDevilboxAudioContext } = await import('../../utils/audio-context');
-  const { heardContextTime, outputLatencySec } = await import('../../engine/audioLatency');
+  const { displayRingTime, outputLatencySec } = await import('../../engine/audioLatency');
   const ctx = getDevilboxAudioContext();
   startAvSyncRecording();
   await new Promise((r) => setTimeout(r, durationMs));
   const { notes, rows } = stopAvSyncRecording();
-  // The pattern editor shows a ring entry when heardContextTime(ctx) reaches its time: that many seconds after
-  // currentTime does, the clock the note times are on.
-  const rowShownLagSec = ctx.currentTime - heardContextTime(ctx);
+  // The pattern editor shows a ring entry when displayRingTime(ctx) reaches its time: that many seconds after
+  // currentTime does, the clock the note times are on (0: ring and note times are both heard times).
+  const rowShownLagSec = ctx.currentTime - displayRingTime(ctx);
   const ts = ctx.getOutputTimestamp();
   return {
     durationMs,

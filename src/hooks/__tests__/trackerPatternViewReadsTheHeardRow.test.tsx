@@ -1,14 +1,13 @@
 /**
  * The tracker pattern view picked its row from the replayer's display ring at
  * Tone.now() + 10 ms - ahead of the sound, so the play head led the audio. It
- * must ask for the row the listener hears: the context's currentTime minus the
- * output latency (heardContextTime). Mounts the real PatternEditorCanvas
+ * must ask for the row the listener hears: the context's currentTime (displayRingTime):
+ * the ring already stamps heard times. Mounts the real PatternEditorCanvas
  * (render-worker path) while playing and records the time it asks the ring for.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, act, cleanup } from '@testing-library/react';
 
-const LATENCY = 0.0333;
 const CTX_TIME = 12.5;
 const probe = vi.hoisted(() => ({ times: [] as number[] }));
 
@@ -51,10 +50,10 @@ describe('tracker pattern view reads the heard row', () => {
   });
   afterEach(() => { cleanup(); useTransportStore.setState({ isPlaying: false } as never); });
 
-  it('asks the display ring for currentTime minus output latency, not Tone.now() + 10 ms', async () => {
+  it('asks the display ring for currentTime (its stamps are heard times), not Tone.now() + 10 ms', async () => {
     render(<div style={{ width: 1200, height: 600 }}><PatternEditorCanvas /></div>);
     await act(async () => { await new Promise((r) => setTimeout(r, 120)); });
     expect(probe.times.length).toBeGreaterThan(0); // sentinel: the loop ran and reached the ring
-    for (const t of probe.times) expect(t).toBeCloseTo(CTX_TIME - LATENCY, 9);
+    for (const t of probe.times) expect(t).toBeCloseTo(CTX_TIME, 9);
   });
 });
