@@ -18,6 +18,7 @@ import { Toggle } from '@components/controls/Toggle';
 import type { SliceMode } from '../../types/beatSlicer';
 import { DEFAULT_BEAT_SLICE_CONFIG } from '../../types/beatSlicer';
 import { parseLoopBars, loopBarsForTempo } from '../../lib/audio/BeatSliceAnalyzer';
+import { useHoldRepeat } from '@hooks/useHoldRepeat';
 import { Button } from '@components/ui/Button';
 import { Knob } from '@components/controls/Knob';
 import {
@@ -77,6 +78,11 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({ slicer, audioB
     handleExportSlices, handleExportToDrumKit, handleExportToDrumPads,
     isolateDrums, stemHook, effectiveBuffer, handleToggleDrumIsolation,
   } = slicer;
+  // Hold to repeat the nudges; right button moves 10 units per step.
+  const holdNudge = {
+    start: { ms: useHoldRepeat((d, big) => nudgeEdge('start', d * (big ? 10 : 1), 'ms')), sample: useHoldRepeat((d, big) => nudgeEdge('start', d * (big ? 10 : 1), 'sample')) },
+    end: { ms: useHoldRepeat((d, big) => nudgeEdge('end', d * (big ? 10 : 1), 'ms')), sample: useHoldRepeat((d, big) => nudgeEdge('end', d * (big ? 10 : 1), 'sample')) },
+  };
 
   const sectionTitle = 'text-[10px] font-mono text-text-secondary';
   const hint = 'text-[9px] font-mono text-text-muted';
@@ -131,10 +137,10 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({ slicer, audioB
             return (
               <div key={edge} className="flex flex-wrap items-center gap-1">
                 <span className="w-10 text-[10px] font-mono text-text-muted">{edge === 'start' ? 'Start' : 'End'}</span>
-                <Button variant="default" size="sm" disabled={fixed} title="Earlier by 1 millisecond" onClick={() => nudgeEdge(edge, -1, 'ms')}>-1 ms</Button>
-                <Button variant="default" size="sm" disabled={fixed} title="Earlier by 1 sample" onClick={() => nudgeEdge(edge, -1, 'sample')}>-1 Sample</Button>
-                <Button variant="default" size="sm" disabled={fixed} title="Later by 1 sample" onClick={() => nudgeEdge(edge, 1, 'sample')}>+1 Sample</Button>
-                <Button variant="default" size="sm" disabled={fixed} title="Later by 1 millisecond" onClick={() => nudgeEdge(edge, 1, 'ms')}>+1 ms</Button>
+                <Button variant="default" size="sm" disabled={fixed} title="Earlier by 1 millisecond" {...holdNudge[edge].ms(-1)}>-1 ms</Button>
+                <Button variant="default" size="sm" disabled={fixed} title="Earlier by 1 sample" {...holdNudge[edge].sample(-1)}>-1 Sample</Button>
+                <Button variant="default" size="sm" disabled={fixed} title="Later by 1 sample" {...holdNudge[edge].sample(1)}>+1 Sample</Button>
+                <Button variant="default" size="sm" disabled={fixed} title="Later by 1 millisecond" {...holdNudge[edge].ms(1)}>+1 ms</Button>
                 <Button variant="ghost" size="sm" icon={<ZoomIn size={12} />} disabled={!canZoom}
                   title={`Zoom the waveform onto this marker (${edge === 'start' ? 'Z' : 'X'})`} onClick={() => zoomToEdge(edge)}>
                   {edge === 'start' ? 'Zoom to Start' : 'Zoom to End'}

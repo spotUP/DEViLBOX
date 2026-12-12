@@ -32,6 +32,7 @@ import { CustomSelect } from '@components/common/CustomSelect';
 import { Knob } from '@components/controls/Knob';
 
 import { Button } from '../../ui/Button';
+import { useHoldRepeat } from '@hooks/useHoldRepeat';
 /**
  * A SunTronicSynth made in an empty song has no decoded record: write the shipped template record
  * (the one its voice already keys) into the instrument, so the full editor opens on it.
@@ -324,6 +325,9 @@ export const SunTronicSynthControls: React.FC<SunTronicSynthControlsProps> = ({ 
     const nextVal = Math.max(0, Math.min(Math.max(0, len - 1), cur + delta));
     onChange({ [key]: nextVal } as Partial<SunTronicConfig>);
   }, [onChange]);
+  // Hold repeats; right button moves the loop point by 10.
+  const holdVolLoop = useHoldRepeat((dir, big) => setLoop('volEnvLoop', cfgRef.current.volEnvLen, dir * (big ? 10 : 1)));
+  const holdArpLoop = useHoldRepeat((dir, big) => setLoop('arpLoop', cfgRef.current.arpLen, dir * (big ? 10 : 1)));
 
   const wave1Len = config.wave1.length;
   const wave2Len = config.wave2.length;
@@ -379,8 +383,8 @@ export const SunTronicSynthControls: React.FC<SunTronicSynthControlsProps> = ({ 
       <Section title="Volume Envelope" extra={
         <div className="flex items-center gap-2 text-[10px] font-mono text-text-muted">
           <span>loop {config.volEnvLoop}/{config.volEnvLen}</span>
-          <Button variant="default" size="sm" data-ui="button" className="px-1.5 rounded border border-dark-border hover:border-accent-primary/50 text-text-secondary" onClick={() => setLoop('volEnvLoop', config.volEnvLen, -1)}>-</Button>
-          <Button variant="default" size="sm" data-ui="button" className="px-1.5 rounded border border-dark-border hover:border-accent-primary/50 text-text-secondary" onClick={() => setLoop('volEnvLoop', config.volEnvLen, +1)}>+</Button>
+          <Button variant="default" size="sm" data-ui="button" className="px-1.5 rounded border border-dark-border hover:border-accent-primary/50 text-text-secondary" {...holdVolLoop(-1)}>-</Button>
+          <Button variant="default" size="sm" data-ui="button" className="px-1.5 rounded border border-dark-border hover:border-accent-primary/50 text-text-secondary" {...holdVolLoop(1)}>+</Button>
         </div>
       }>
         <SignedTableCanvas
@@ -394,8 +398,8 @@ export const SunTronicSynthControls: React.FC<SunTronicSynthControlsProps> = ({ 
       <Section title="Arpeggio / Pitch Table" extra={
         <div className="flex items-center gap-2 text-[10px] font-mono text-text-muted">
           <span>loop {config.arpLoop}/{config.arpLen}</span>
-          <Button variant="default" size="sm" data-ui="button" className="px-1.5 rounded border border-dark-border hover:border-accent-primary/50 text-text-secondary" onClick={() => setLoop('arpLoop', config.arpLen, -1)}>-</Button>
-          <Button variant="default" size="sm" data-ui="button" className="px-1.5 rounded border border-dark-border hover:border-accent-primary/50 text-text-secondary" onClick={() => setLoop('arpLoop', config.arpLen, +1)}>+</Button>
+          <Button variant="default" size="sm" data-ui="button" className="px-1.5 rounded border border-dark-border hover:border-accent-primary/50 text-text-secondary" {...holdArpLoop(-1)}>-</Button>
+          <Button variant="default" size="sm" data-ui="button" className="px-1.5 rounded border border-dark-border hover:border-accent-primary/50 text-text-secondary" {...holdArpLoop(1)}>+</Button>
         </div>
       }>
         <SignedTableCanvas

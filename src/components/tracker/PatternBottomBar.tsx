@@ -16,6 +16,7 @@ import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import { formatColumnVisibility } from '@lib/formats/songCapabilities';
 import { TYPING_OCTAVE_HIGHEST, TYPING_OCTAVE_LOWEST } from '@/lib/tracker/noteValue';
 import { Button } from '../ui/Button';
+import { useHoldRepeat } from '@hooks/useHoldRepeat';
 
 const COLUMN_TOGGLES: { key: keyof ColumnVisibility; label: string; title: string }[] = [
   { key: 'note', label: 'Not', title: 'Note column' },
@@ -35,6 +36,15 @@ export const PatternBottomBar: React.FC = () => {
   const formatColumns: Partial<ColumnVisibility> = formatColumnVisibility({ volume: true, effect2: true, pan: true }, useSongCapabilities());
   const octave = useEditorStore(s => s.currentOctave);
   const setOctave = useEditorStore(s => s.setCurrentOctave);
+  // Store reads, not render values, so a held button never steps from a stale number. Right button: edit step by 4.
+  const holdStep = useHoldRepeat((dir, big) => {
+    const cur = useEditorStore.getState().editStep;
+    setEditStep(Math.max(0, Math.min(16, cur + dir * (big ? 4 : 1))));
+  });
+  const holdOctave = useHoldRepeat((dir) => {
+    const cur = useEditorStore.getState().currentOctave;
+    setOctave(Math.max(TYPING_OCTAVE_LOWEST, Math.min(TYPING_OCTAVE_HIGHEST, cur + dir)));
+  });
   const recordMode = useEditorStore(s => s.recordMode);
   const pasteMode = useEditorStore(s => s.pasteMode);
   const setPasteMode = useEditorStore(s => s.setPasteMode);
@@ -53,7 +63,7 @@ export const PatternBottomBar: React.FC = () => {
         <span className="text-[9px] font-mono text-ft2-textDim uppercase">Step</span>
         <div className="flex items-center">
           <Button variant="ghost" size="sm"
-            onClick={() => setEditStep(editStep - 1)}
+            {...holdStep(-1)}
             disabled={editStep <= 0}
             className="px-0.5 text-ft2-textDim hover:text-text-primary disabled:opacity-30 transition-colors"
           >
@@ -63,7 +73,7 @@ export const PatternBottomBar: React.FC = () => {
             {editStep}
           </span>
           <Button variant="ghost" size="sm"
-            onClick={() => setEditStep(editStep + 1)}
+            {...holdStep(1)}
             disabled={editStep >= 16}
             className="px-0.5 text-ft2-textDim hover:text-text-primary disabled:opacity-30 transition-colors"
           >
@@ -79,7 +89,7 @@ export const PatternBottomBar: React.FC = () => {
         <span className="text-[9px] font-mono text-ft2-textDim uppercase">Oct</span>
         <div className="flex items-center">
           <Button variant="ghost" size="sm"
-            onClick={() => setOctave(octave - 1)}
+            {...holdOctave(-1)}
             disabled={octave <= TYPING_OCTAVE_LOWEST}
             className="px-0.5 text-ft2-textDim hover:text-text-primary disabled:opacity-30 transition-colors"
           >
@@ -89,7 +99,7 @@ export const PatternBottomBar: React.FC = () => {
             {octave}
           </span>
           <Button variant="ghost" size="sm"
-            onClick={() => setOctave(octave + 1)}
+            {...holdOctave(1)}
             disabled={octave >= TYPING_OCTAVE_HIGHEST}
             className="px-0.5 text-ft2-textDim hover:text-text-primary disabled:opacity-30 transition-colors"
           >

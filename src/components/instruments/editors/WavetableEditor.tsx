@@ -19,6 +19,7 @@ import { Waves, Plus, Trash2, Copy, Wand2, FileUp } from 'lucide-react';
 import { WaveformThumbnail } from '@components/instruments/shared';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Button } from '@components/ui/Button';
+import { useHoldRepeat } from '@hooks/useHoldRepeat';
 import {
   StudioToolbar, DrawCanvas, HarmonicPanel, MathPanel, PresetBrowser, LivePanels,
   type StudioMode, type StudioLayout,
@@ -259,6 +260,13 @@ export const WavetableEditor: React.FC<WavetableEditorProps> = ({
     onChange({ ...wavetable, data: newData, len: snapped });
   };
 
+  // Length steps powers of two; right button takes two doublings at once. Hold repeats.
+  const holdLength = useHoldRepeat((dir, big) => {
+    let next = stepLengthPow2(targetConfig, length, dir);
+    if (big) next = stepLengthPow2(targetConfig, next, dir);
+    if (next !== length) resizeWavetable(next);
+  });
+
   const setMaxValueHandler = (newMax: number) => {
     if (newMax < 1 || newMax > 255) return;
     const scale = newMax / maxValue;
@@ -449,7 +457,7 @@ export const WavetableEditor: React.FC<WavetableEditorProps> = ({
             <div className="flex items-center gap-2">
               <span className="text-text-muted">Length:</span>
               <Button variant="ghost" size="sm"
-                onClick={() => resizeWavetable(stepLengthPow2(targetConfig, length, -1))}
+                {...holdLength(-1)}
                 className="text-text-muted hover:text-text-primary disabled:opacity-40"
                 disabled={targetConfig.lockedLen || length <= targetConfig.minLen}
               >
@@ -457,7 +465,7 @@ export const WavetableEditor: React.FC<WavetableEditorProps> = ({
               </Button>
               <span className="text-text-primary">{length}</span>
               <Button variant="ghost" size="sm"
-                onClick={() => resizeWavetable(stepLengthPow2(targetConfig, length, 1))}
+                {...holdLength(1)}
                 className="text-text-muted hover:text-text-primary disabled:opacity-40"
                 disabled={targetConfig.lockedLen || length >= targetConfig.maxLen}
               >

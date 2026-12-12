@@ -7,6 +7,7 @@
 import React, { useRef, useCallback, useEffect, useState } from 'react';
 import { useClickOutside } from '@hooks/useClickOutside';
 import { parseFT2NumericInput } from '@lib/tracker/ft2NumericInput';
+import { useHoldRepeat } from '@hooks/useHoldRepeat';
 
 interface PresetOption {
   label: string;
@@ -41,9 +42,6 @@ export const FT2NumericInput: React.FC<FT2NumericInputProps> = ({
   presets,
   showMax = false,
 }) => {
-  // Refs for hold-to-repeat functionality
-  const repeatIntervalRef = useRef<number | null>(null);
-  const repeatTimeoutRef = useRef<number | null>(null);
   const valueRef = useRef(value);
   const lastChangeRef = useRef(0);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -60,14 +58,6 @@ export const FT2NumericInput: React.FC<FT2NumericInputProps> = ({
   // Keep valueRef in sync — must be synchronous (not in useEffect)
   // to avoid stale reads when the prop changes between render and click
   valueRef.current = value;
-
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      if (repeatIntervalRef.current) clearInterval(repeatIntervalRef.current);
-      if (repeatTimeoutRef.current) clearTimeout(repeatTimeoutRef.current);
-    };
-  }, []);
 
   // Close menu when clicking outside
   useClickOutside(containerRef, () => setShowPresets(false), { enabled: showPresets });
@@ -95,42 +85,13 @@ export const FT2NumericInput: React.FC<FT2NumericInputProps> = ({
     onChange(newValue);
   }, [onChange, throttleMs]);
 
-  const handleIncrement = useCallback(() => {
-    const newValue = Math.min(max, valueRef.current + step);
+  // Right button (ProTracker / modern style) steps ten at a time, like PT2 tempo/position/pattern (+10).
+  const hold = useHoldRepeat((dir, big) => {
+    const newValue = Math.max(min, Math.min(max, valueRef.current + dir * step * (big ? 10 : 1)));
+    if (newValue === valueRef.current) return;
     valueRef.current = newValue;
     applyChange(newValue);
-  }, [max, step, applyChange]);
-
-  const handleDecrement = useCallback(() => {
-    const newValue = Math.max(min, valueRef.current - step);
-    valueRef.current = newValue;
-    applyChange(newValue);
-  }, [min, step, applyChange]);
-
-  const startRepeat = useCallback((action: () => void) => {
-    // Immediate first action
-    action();
-
-    // Clear any existing timers
-    if (repeatTimeoutRef.current) clearTimeout(repeatTimeoutRef.current);
-    if (repeatIntervalRef.current) clearInterval(repeatIntervalRef.current);
-
-    // Start repeating after initial delay (300ms), then repeat faster (80ms)
-    repeatTimeoutRef.current = window.setTimeout(() => {
-      repeatIntervalRef.current = window.setInterval(action, 80);
-    }, 300);
-  }, []);
-
-  const stopRepeat = useCallback(() => {
-    if (repeatTimeoutRef.current) {
-      clearTimeout(repeatTimeoutRef.current);
-      repeatTimeoutRef.current = null;
-    }
-    if (repeatIntervalRef.current) {
-      clearInterval(repeatIntervalRef.current);
-      repeatIntervalRef.current = null;
-    }
-  }, []);
+  });
 
   const formatValue = (val: number): string => {
     if (format === 'hex') {
@@ -209,19 +170,15 @@ export const FT2NumericInput: React.FC<FT2NumericInputProps> = ({
       <div className="ft2-numeric-arrows">
         <button
           className="ft2-arrow ft2-arrow-up"
-          onPointerDown={(e) => { e.preventDefault(); startRepeat(handleIncrement); }}
-          onPointerUp={stopRepeat}
-          onPointerLeave={stopRepeat}
-          title={`Increase ${label}`}
+          {...hold(1)}
+          title={`Increase ${label} (hold to repeat, right-click for bigger steps)`}
         >
           <span className="ft2-arrow-icon">&#9650;</span>
         </button>
         <button
           className="ft2-arrow ft2-arrow-down"
-          onPointerDown={(e) => { e.preventDefault(); startRepeat(handleDecrement); }}
-          onPointerUp={stopRepeat}
-          onPointerLeave={stopRepeat}
-          title={`Decrease ${label}`}
+          {...hold(-1)}
+          title={`Decrease ${label} (hold to repeat, right-click for bigger steps)`}
         >
           <span className="ft2-arrow-icon">&#9660;</span>
         </button>

@@ -11,6 +11,7 @@ import { useInstrumentTypeStore } from '@stores/useInstrumentTypeStore';
 import { instrumentTypeLabel, instrumentTypeColor } from '@/bridge/analysis/AudioSetInstrumentMap';
 import { getInstrumentSynthInfo } from '@constants/synthCategories';
 import * as LucideIcons from 'lucide-react';
+import { useHoldRepeat } from '@hooks/useHoldRepeat';
 import { useClickOutside } from '@hooks/useClickOutside';
 import { instrumentDisplayName } from '@/lib/instruments/instrumentDisplayName';
 
@@ -58,37 +59,10 @@ export const InstrumentSelector: React.FC<InstrumentSelectorProps> = () => {
     }
   }, [sortedInstruments, setCurrentInstrument]);
 
-  // Hold-to-repeat refs
-  const repeatIntervalRef = useRef<number | null>(null);
-  const repeatTimeoutRef = useRef<number | null>(null);
-
-  // Cleanup on unmount
-  useEffect(() => {
-    return () => {
-      if (repeatIntervalRef.current) clearInterval(repeatIntervalRef.current);
-      if (repeatTimeoutRef.current) clearTimeout(repeatTimeoutRef.current);
-    };
-  }, []);
-
-  const startRepeat = useCallback((action: () => void) => {
-    action();
-    if (repeatTimeoutRef.current) clearTimeout(repeatTimeoutRef.current);
-    if (repeatIntervalRef.current) clearInterval(repeatIntervalRef.current);
-    repeatTimeoutRef.current = window.setTimeout(() => {
-      repeatIntervalRef.current = window.setInterval(action, 80);
-    }, 300);
-  }, []);
-
-  const stopRepeat = useCallback(() => {
-    if (repeatTimeoutRef.current) {
-      clearTimeout(repeatTimeoutRef.current);
-      repeatTimeoutRef.current = null;
-    }
-    if (repeatIntervalRef.current) {
-      clearInterval(repeatIntervalRef.current);
-      repeatIntervalRef.current = null;
-    }
-  }, []);
+  // Right button jumps ten instruments (big step); hold repeats.
+  const hold = useHoldRepeat((dir, big) => {
+    for (let i = 0; i < (big ? 10 : 1); i++) navigateInstrument(dir);
+  });
 
   // Get icon component dynamically
   const getIcon = (iconName: string) => {
@@ -128,22 +102,14 @@ export const InstrumentSelector: React.FC<InstrumentSelectorProps> = () => {
       <div className="ft2-numeric-arrows">
         <button
           className="ft2-arrow ft2-arrow-up"
-          onMouseDown={() => startRepeat(() => navigateInstrument(1))}
-          onMouseUp={stopRepeat}
-          onMouseLeave={stopRepeat}
-          onTouchStart={() => startRepeat(() => navigateInstrument(1))}
-          onTouchEnd={stopRepeat}
+          {...hold(1)}
           title="Previous instrument"
         >
           <span className="ft2-arrow-icon">&#9650;</span>
         </button>
         <button
           className="ft2-arrow ft2-arrow-down"
-          onMouseDown={() => startRepeat(() => navigateInstrument(-1))}
-          onMouseUp={stopRepeat}
-          onMouseLeave={stopRepeat}
-          onTouchStart={() => startRepeat(() => navigateInstrument(1))}
-          onTouchEnd={stopRepeat}
+          {...hold(-1)}
           title="Next instrument"
         >
           <span className="ft2-arrow-icon">&#9660;</span>
