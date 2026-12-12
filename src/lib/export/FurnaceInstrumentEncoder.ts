@@ -53,7 +53,7 @@ export const DIV_INS_ADPCMA = 37;
 export const DIV_INS_ADPCMB = 38;
 
 /** All FM-based instrument types that have operator data */
-const FM_INSTRUMENT_TYPES = new Set([
+const FM_INSTRUMENT_TYPES: ReadonlySet<number> = new Set([
   DIV_INS_STD,  // STD can have FM data too
   DIV_INS_FM,
   DIV_INS_OPLL,
@@ -133,6 +133,7 @@ const CHIPTYPE_TO_DIV_INS: Record<number, number> = {
   1: DIV_INS_OPM,        // OPM → DIV_INS_OPM (33)
   2: DIV_INS_OPL,        // OPL → DIV_INS_OPL (14)
   11: DIV_INS_OPLL,      // OPLL → DIV_INS_OPLL (13)
+  12: DIV_INS_AY,        // AY-3-8910 → DIV_INS_AY (6); unmapped it fell through to 12 = VRC6
   13: DIV_INS_FM,        // OPNA → DIV_INS_FM (1) — same FM engine
   14: DIV_INS_FM,        // OPNB → DIV_INS_FM (1)
   22: DIV_INS_OPZ,       // OPZ → DIV_INS_OPZ (19)
@@ -143,7 +144,13 @@ const CHIPTYPE_TO_DIV_INS: Record<number, number> = {
   47: DIV_INS_FM,        // OPN2203 → DIV_INS_FM (1)
   48: DIV_INS_FM,        // OPNBB → DIV_INS_FM (1)
   49: DIV_INS_ESFM,      // ESFM → DIV_INS_ESFM (55)
+  50: 7,                 // AY8930 → DIV_INS_AY8930 (7)
 };
+
+/** An FM voice (operator data on an FM instrument type). PSG configs built on DEFAULT_FURNACE carry operators too. */
+export function isFmInstrumentConfig(config: FurnaceConfig): boolean {
+  return !!config.operators && config.operators.length > 0 && FM_INSTRUMENT_TYPES.has(resolveInsType(config));
+}
 
 export function resolveInsType(config: FurnaceConfig): number {
   // An explicit instrument type (Neo Geo SSG / ADPCM-A / ADPCM-B voice) wins over every inference below.

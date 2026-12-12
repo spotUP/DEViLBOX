@@ -20,7 +20,7 @@ import {
   type OscDataCallback
 } from './FurnaceDispatchEngine';
 import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
-import { encodeFurnaceInstrument, DIV_INS_AY, DIV_INS_ADPCMA, DIV_INS_ADPCMB } from '@lib/export/FurnaceInstrumentEncoder';
+import { encodeFurnaceInstrument, isFmInstrumentConfig, DIV_INS_AY, DIV_INS_ADPCMA, DIV_INS_ADPCMB } from '@lib/export/FurnaceInstrumentEncoder';
 import type { FurnaceConfig } from '@typedefs/instrument';
 import { FurnaceChipType } from '@engine/chips/FurnaceChipEngine';
 import { getToneEngine } from '@engine/ToneEngine';
@@ -278,7 +278,9 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
     // initPlatform already sets up the correct instrument (sample, wavetable, etc.).
     // Uploading an FM instrument would overwrite it, causing silence.
     const correctChipType = PLATFORM_TO_CHIPTYPE[this.platformType];
-    if (correctChipType === undefined && configFurnace.operators && configFurnace.operators.length > 0) {
+    // Gate on the instrument type, not on operators: every PSG config built on DEFAULT_FURNACE carries
+    // operators, so the old test skipped every AY/PSG upload and editor edits never reached the chip.
+    if (correctChipType === undefined && isFmInstrumentConfig(configFurnace)) {
       console.log(`[FurnaceDispatchSynth] Skipping FM instrument upload for non-FM platform ${this.platformType}`);
       this._pendingUploadConfig = null;
       return;
