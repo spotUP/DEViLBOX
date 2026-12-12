@@ -13,6 +13,8 @@
  * WAMGraphicEQ (its parameter ids exist only once the plugin has loaded).
  */
 
+import { EQ8_FREQ_RANGES } from '@/constants/eqPresets';
+
 export interface MasterFxParamDef {
   key: string;
   label: string;
@@ -75,13 +77,16 @@ const DEFS: Record<string, MasterFxParamDef[]> = {
     MIX,
   ],
   EQ8Band: [
-    log('hpFreq', 'High Pass Frequency', 20, 2000, 'Hz'),
-    log('lowShelfFreq', 'Low Shelf Frequency', 20, 1000, 'Hz'),
+    log('hpFreq', 'High Pass Frequency', ...EQ8_FREQ_RANGES.hpFreq, 'Hz'),
+    log('lowShelfFreq', 'Low Shelf Frequency', ...EQ8_FREQ_RANGES.lowShelfFreq, 'Hz'),
     lin('lowShelfGain', 'Low Shelf Gain', -36, 36, 'dB'),
-    ...peakBand(1, 36), ...peakBand(2, 36), ...peakBand(3, 36), ...peakBand(4, 36),
-    log('highShelfFreq', 'High Shelf Frequency', 1000, 20000, 'Hz'),
+    ...([1, 2, 3, 4] as const).flatMap((n) => {
+      const [freq, gain, q] = peakBand(n, 36);
+      return [{ ...freq, min: EQ8_FREQ_RANGES[`peak${n}Freq`][0], max: EQ8_FREQ_RANGES[`peak${n}Freq`][1] }, gain, q];
+    }),
+    log('highShelfFreq', 'High Shelf Frequency', ...EQ8_FREQ_RANGES.highShelfFreq, 'Hz'),
     lin('highShelfGain', 'High Shelf Gain', -36, 36, 'dB'),
-    log('lpFreq', 'Low Pass Frequency', 1000, 20000, 'Hz'),
+    log('lpFreq', 'Low Pass Frequency', ...EQ8_FREQ_RANGES.lpFreq, 'Hz'),
     MIX,
   ],
   EQ12Band: [

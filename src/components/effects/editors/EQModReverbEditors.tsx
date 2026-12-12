@@ -13,6 +13,7 @@ import { Toggle } from '@components/controls/Toggle';
 import { useEnhanceAllSamplesStore } from '@/lib/audio/enhanceAllSamples';
 import { SectionHeader, getParam, renderBpmSync, type VisualEffectEditorProps } from './shared';
 import { Button } from '../../ui/Button';
+import { EQ8_FREQ_RANGES } from '@/constants/eqPresets';
 
 const Section: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
@@ -1162,20 +1163,20 @@ export const EQ8BandEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpd
       <Section>
         <SectionHeader size="lg" tone="primary" title="Filters" />
         <div className="flex justify-around items-end">
-          <Knob value={hpFreq} min={20} max={2000} onChange={(v) => onUpdateParameter('hpFreq', v)}
+          <Knob value={hpFreq} min={EQ8_FREQ_RANGES.hpFreq[0]} max={EQ8_FREQ_RANGES.hpFreq[1]} onChange={(v) => onUpdateParameter('hpFreq', v)}
             label="HP Freq" tone="secondary" formatValue={fmtFreq} />
-          <Knob value={lpFreq} min={1000} max={20000} onChange={(v) => onUpdateParameter('lpFreq', v)}
+          <Knob value={lpFreq} min={EQ8_FREQ_RANGES.lpFreq[0]} max={EQ8_FREQ_RANGES.lpFreq[1]} onChange={(v) => onUpdateParameter('lpFreq', v)}
             label="LP Freq" tone="secondary" formatValue={fmtFreq} />
         </div>
       </Section>
       <Section>
         <SectionHeader size="lg" tone="primary" title="Shelves" />
         <div className="flex justify-around items-end">
-          <Knob value={lowShelfFreq} min={20} max={1000} onChange={(v) => onUpdateParameter('lowShelfFreq', v)}
+          <Knob value={lowShelfFreq} min={EQ8_FREQ_RANGES.lowShelfFreq[0]} max={EQ8_FREQ_RANGES.lowShelfFreq[1]} onChange={(v) => onUpdateParameter('lowShelfFreq', v)}
             label="Lo Freq" tone="primary" formatValue={fmtFreq} />
           <EQSlider value={lowShelfGain} min={-36} max={36}
             onChange={(v) => onUpdateParameter('lowShelfGain', v)} label="Lo Gain" color="var(--color-accent)" />
-          <Knob value={highShelfFreq} min={1000} max={20000} onChange={(v) => onUpdateParameter('highShelfFreq', v)}
+          <Knob value={highShelfFreq} min={EQ8_FREQ_RANGES.highShelfFreq[0]} max={EQ8_FREQ_RANGES.highShelfFreq[1]} onChange={(v) => onUpdateParameter('highShelfFreq', v)}
             label="Hi Freq" tone="secondary" formatValue={fmtFreq} />
           <EQSlider value={highShelfGain} min={-36} max={36}
             onChange={(v) => onUpdateParameter('highShelfGain', v)} label="Hi Gain" color="var(--color-accent-secondary)" />
@@ -1186,11 +1187,12 @@ export const EQ8BandEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpd
         const gain = getParam(effect, `peak${band}Gain`, 0);
         const q = getParam(effect, `peak${band}Q`, 1);
         const colors = ['#2563eb', '#3b82f6', '#60a5fa', '#93c5fd'];
+        const [fMin, fMax] = EQ8_FREQ_RANGES[`peak${band as 1 | 2 | 3 | 4}Freq`];
         return (
           <Section key={band}>
             <SectionHeader size="lg" color={colors[band - 1]} title={`Peak ${band}`} />
             <div className="flex justify-around items-end">
-              <Knob value={freq} min={20} max={20000} onChange={(v) => onUpdateParameter(`peak${band}Freq`, v)}
+              <Knob value={freq} min={fMin} max={fMax} onChange={(v) => onUpdateParameter(`peak${band}Freq`, v)}
                 label="Freq" color={colors[band - 1]} formatValue={fmtFreq} />
               <EQSlider value={gain} min={-36} max={36}
                 onChange={(v) => onUpdateParameter(`peak${band}Gain`, v)} label="Gain" color={colors[band - 1]} />

@@ -19,6 +19,12 @@ export interface EqPreset {
 }
 export interface EqBandValue { param: string; value: number }
 
+/** EQ8Band frequency ranges: the clamps in eq8-wasm/EQ8BandWASM.cpp (eq8_set_*). A wider UI range is a dead zone. */
+export const EQ8_FREQ_RANGES = {
+  hpFreq: [20, 1000], lpFreq: [1000, 20000], lowShelfFreq: [20, 500], highShelfFreq: [2000, 20000],
+  peak1Freq: [100, 2000], peak2Freq: [200, 5000], peak3Freq: [500, 10000], peak4Freq: [1000, 18000],
+} as const satisfies Record<string, readonly [number, number]>;
+
 export const GEQ31_FREQS = [20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600,
   2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000];
 
@@ -115,7 +121,7 @@ export const EQ_PRESET_LAYOUTS: Record<string, BandSlot[]> = {
     { param: `b${i + 1}Q`, min: 0.1, max: 10, fixed: () => 0.7 },
   ]),
   EQ8Band: [
-    { param: 'hpFreq', min: 20, max: 2000, fixed: (p) => p.hp ?? 20 },
+    { param: 'hpFreq', min: EQ8_FREQ_RANGES.hpFreq[0], max: EQ8_FREQ_RANGES.hpFreq[1], fixed: (p) => p.hp ?? 20 },
     { param: 'lpFreq', min: 1000, max: 20000, fixed: (p) => p.lp ?? 20000 },
     { param: 'lowShelfGain', min: -36, max: 36, at: 60 },
     { param: 'highShelfGain', min: -36, max: 36, at: 12000 },
