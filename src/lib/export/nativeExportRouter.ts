@@ -353,6 +353,14 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
       const { data, warnings } = applyMaxTraxGridEdits(useFormatStore.getState().maxTraxData ?? original, original, s.patterns);
       return { data: encodeMaxTrax(data), filename: `${baseName}.mxtx`, warnings };
     } },
+  // StarTrekker AM keeps format 'MOD'; its .mod with the synth bank as the .nt companion.
+  { id: 'startrekkerAM', matches: (s) => songIds(s).formatId === 'startrekkerAM',
+    run: async (s) => {
+      const { exportStartrekkerAM } = await import('./StartrekkerAMExporter');
+      const r = await exportStartrekkerAM(s);
+      return { data: new Uint8Array(await r.modData.arrayBuffer()), filename: r.modFilename, warnings: r.warnings,
+        companions: [{ name: r.ntFilename, data: new Uint8Array(await r.ntData.arrayBuffer()) }] };
+    } },
   // Fred Editor keeps format 'MOD'; its module (with the grid's edits) is the export.
   { id: 'fredEditor', matches: (s) => songIds(s).formatId === 'fredEditor',
     run: async (s) => { const { exportFredEditor } = await import('./FredEditorExporter'); return exportFredEditor(s); } },

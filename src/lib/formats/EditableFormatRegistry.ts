@@ -262,13 +262,15 @@ export function songLayoutFormatId(song: Pick<TrackerSong, 'uadePatternLayout' |
  * Formats whose parser sets no layout: the song carries its module in a field
  * of its own, and the native export router dispatches on that field.
  */
-type CarrierSong = Pick<TrackerSong, 'format' | 'actionamicsFileData' | 'activisionProFileData' | 'fredReplayerFileData' | 'davidWhittakerFileData'>;
+type CarrierSong = Pick<TrackerSong, 'format' | 'actionamicsFileData' | 'activisionProFileData' | 'fredReplayerFileData' | 'davidWhittakerFileData' | 'startrekkerAMFileData'>;
 const CARRIER_FORMAT_IDS: ReadonlyArray<readonly [formatId: string, carries: (song: CarrierSong) => boolean]> = [
   ['fredEditor', (song) => !!song.fredReplayerFileData],
   ['actionamics', (song) => (song.format as string) === 'AST' && !!song.actionamicsFileData],
   ['activisionPro', (song) => (song.format as string) === 'AVP' && !!song.activisionProFileData],
   // A David Whittaker song whose grid did not match the replayer walk opens in the scope view without a layout: its module still names it.
   ['davidWhittaker', (song) => !!song.davidWhittakerFileData],
+  // StarTrekker AM keeps format 'MOD' and no layout: its .mod (+ .nt) carrier names it.
+  ['startrekkerAM', (song) => !!song.startrekkerAMFileData],
 ];
 
 /** The editable formatId of a parsed song: its layout formatId, else the format its module carrier names. */
