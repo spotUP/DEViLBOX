@@ -87,6 +87,25 @@ export function gcd(a: number, b: number): number {
 }
 
 /**
+ * The row speed of a format that reports its sequencer steps (owner rule 2026-12-12): the most common step length in
+ * ticks (ties go to the shorter). A GCD row of 1 tick made the grid scroll far too fast between notes. A note off a
+ * row boundary sits on the row its tick falls in and carries a note delay of its offset (setNoteDelay), so grid time
+ * stays audio time. Used by Fred Gray and Future Composer BSI.
+ */
+export function modeStep(stepTicks: readonly number[]): number {
+  const counts = new Map<number, number>();
+  for (const d of stepTicks) if (d > 0) counts.set(d, (counts.get(d) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? 1;
+}
+
+/** A note `offset` ticks into its row: MOD EDx (note delay) in the first effect column. Offsets past 15 do not fit EDx. */
+export function setNoteDelay(cell: { effTyp: number; eff: number }, offset: number): void {
+  if (offset <= 0 || offset > 0x0f) return;
+  cell.effTyp = 0x0e;
+  cell.eff = 0xd0 | offset;
+}
+
+/**
  * The main step of a format whose notes carry authored durations and no speed command: the GCD of the two most
  * common gaps between consecutive onsets on one voice (deterministic, no threshold; ties go to the shorter gap).
  * `onsetsPerVoice` lists each voice's onset ticks in ascending order. With one distinct gap that gap is the step;

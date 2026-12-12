@@ -19,6 +19,7 @@ import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { fredGrayWalk, type FgWalk } from '@/engine/nuade/nuadeFredGrayWalk';
 import { periodToGridNote } from '@/lib/amiga/periodNotes';
+import { makeRowClock, modeStep, setNoteDelay } from './stepRowClock';
 
 const MAGIC_OFFSET = 0x24; // 36
 const MAGIC = 'FREDGRAY';
@@ -87,17 +88,17 @@ export async function parseFredGrayFile(buffer: ArrayBuffer, filename: string): 
   if (!walk) return null;
   const w = walk;
 
-  // One row per replayer step: a tick at which any voice reads a note byte (stepRowClock.ts: 1 grid row = 1 song step).
-  // The song speed is the most common step length; a step of another length carries a speed command (Fxx) on its row,
-  // and the next row sets the speed back, so grid time equals audio time. A voice's first read at a tick is its cell.
+  // Grid time equals audio time at ONE row speed: the most common step length (stepRowClock modeStep; a step is a tick
+  // at which any voice reads a note byte). Each note sits on the row its tick falls in, with a note delay (EDx) of its
+  // offset into the row; silence is empty rows. No Fxx: the playhead's tick follow ignores it. A voice's first read at
+  // a tick is its cell.
   const ticks = [...new Set(w.events.map((e) => e.tick))].sort((a, b) => a - b);
-  const rowOfTick = new Map(ticks.map((t, i) => [t, i]));
-  const rowTicks = ticks.map((t, i) => (i + 1 < ticks.length ? ticks[i + 1] - t : 0));
-  const tally = new Map<number, number>();
-  for (const d of rowTicks) if (d > 0) tally.set(d, (tally.get(d) ?? 0) + 1);
-  const speed = [...tally].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? 6;
+  const first = ticks[0];
+  const lastTick = ticks[ticks.length - 1] - first;
+  const speed = modeStep(ticks.slice(1).map((t, i) => t - ticks[i]));
+  const clock = makeRowClock([{ tick: 0, speed }]);
   const numChannels = Math.max(...w.events.map((e) => e.voice)) + 1;
-  const numPatterns = Math.ceil(ticks.length / ROWS);
+  const numPatterns = Math.ceil(clock.rowsForTicks(lastTick + 1) / ROWS);
   // shift: grid note minus stored note at this cell (null when the replayer gives the note no period).
   const cells = new Map<number, { at: number; nibble: boolean; shift: number | null }>();
   const key = (pat: number, row: number, ch: number) => (pat * ROWS + row) * numChannels + ch;
@@ -119,7 +120,7 @@ export async function parseFredGrayFile(buffer: ArrayBuffer, filename: string): 
     })),
   }));
   for (const e of w.events) {
-    const r = rowOfTick.get(e.tick)!;
+    const { row: r, offset } = clock.tickToRow(e.tick - first);
     const pat = Math.floor(r / ROWS), row = r % ROWS;
     if (cells.has(key(pat, row, e.voice))) continue;
     const stored = noteOfByte(e.byte, e.nibble, w);
@@ -129,16 +130,10 @@ export async function parseFredGrayFile(buffer: ArrayBuffer, filename: string): 
     // byte and stores it back as typed; upgrade when the grid grows a lower octave.
     const shift = heard !== 0 ? heard - base : base !== 0 ? 0 : null;
     cells.set(key(pat, row, e.voice), { at: e.at, nibble: e.nibble, shift });
-    patterns[pat].channels[e.voice].rows[row].note = stored === 0 || stored === NOTE_OFF || heard === 0 ? stored : heard;
+    const cell = patterns[pat].channels[e.voice].rows[row];
+    cell.note = stored === 0 || stored === NOTE_OFF || heard === 0 ? stored : heard;
+    if (cell.note !== 0) setNoteDelay(cell, offset);
   }
-
-  // Speed commands on channel 1 (display only: playback is the replayer's own).
-  let inForce = speed;
-  rowTicks.forEach((d, r) => {
-    if (d <= 0 || d === inForce || d > 0x1f) return;
-    const cell = patterns[Math.floor(r / ROWS)].channels[0].rows[r % ROWS];
-    cell.effTyp = 0x0f; cell.eff = d; inForce = d;
-  });
 
   const baseName = filename.split('/').pop() ?? filename;
   const moduleName = baseName.replace(/^gray\./i, '').replace(/\.gray$/i, '') || baseName;
@@ -163,7 +158,7 @@ export async function parseFredGrayFile(buffer: ArrayBuffer, filename: string): 
     // The playhead counts the player's interrupts; the walk's ticks are the same interrupts (tick 0 = the first), so
     // row 0 plays at the walk tick of its first note read.
     uadePlayerTickGrid: true,
-    uadePlayerFirstTick: ticks[0],
+    uadePlayerFirstTick: first,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,
     uadePatternLayout: {
