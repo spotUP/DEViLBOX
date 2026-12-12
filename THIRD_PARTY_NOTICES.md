@@ -853,6 +853,15 @@ of work make a project like DEViLBOX possible. In particular:
 
 ---
 
+## Bundled Song Data
+
+### DB.LIB (Drum Blaster v3.0)
+- **Author:** Larry Tipton, 1991-92; distributed as shareware by Epic MegaGames
+- **License:** Shareware (redistributable in unmodified form)
+- **Used for:** Sound library for the Drum Traker `.dtl` example songs (`public/data/songs/ad-lib/Drum Traker/Larry Tipton/db.lib`); the `.dtl` importer loads its 8-bit sounds as instruments
+
+---
+
 ## Sources not in the repository
 
 Two original player sources we study but may not redistribute, and one

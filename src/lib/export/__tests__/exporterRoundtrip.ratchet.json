@@ -264,6 +264,14 @@
       "cells": 1157,
       "bytes": 1157
     },
+    "dtl": {
+      "exporter": "Drum Traker (DtlExporter)",
+      "tier": "byte-exact",
+      "status": "byte-exact",
+      "matchPct": 1,
+      "cells": 2001,
+      "bytes": 2001
+    },
     "dynamicSynthesizer": {
       "exporter": "DynamicSynthesizerExporter.exportDynamicSynthesizer",
       "tier": "byte-exact",

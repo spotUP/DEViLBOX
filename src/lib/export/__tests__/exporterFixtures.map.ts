@@ -204,6 +204,7 @@ export const NAMED_EXPORTERS: NamedExporterTarget[] = [
   { id: 'oktalyzer', label: 'OKT (OktalyzerExporter)', fixture: 'public/data/songs/oktalyzer/les granges brulees.okta' },
   { id: 'klystrack', label: 'KT (KlysExporter)', fixture: 'public/data/songs/klystrack/Ocean Loader III.kt' },
   { id: 'inStereo1', label: 'IS10 (InStereo1Exporter)', fixture: 'public/data/songs/instereo!/fantasi8.is' },
+  { id: 'dtl', label: 'Drum Traker (DtlExporter)', fixture: 'public/data/songs/ad-lib/Drum Traker/Larry Tipton/bass beat.dtl' },
   { id: 'symphoniePro', label: 'Symphonie (SymphonieProExporter)', fixture: 'public/data/songs/symphonie/pas 2 jade.symmod' },
   // Store-dependent: reads useTrackerStore/useInstrumentStore, not the passed song. Headless
   // it exports from empty stores; kept for completeness, measured honestly.

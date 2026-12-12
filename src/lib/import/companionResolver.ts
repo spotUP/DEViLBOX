@@ -283,6 +283,11 @@ function specialCases(moduleName: string, siblings: string[]): string[] {
     const waves = find('waves.kwv');
     if (waves) out.push(waves);
   }
+  // Drum Traker: every .dtl plays its sounds from Drum Blaster's one library, DB.LIB, in the song's directory.
+  if (name.endsWith('.dtl')) {
+    const lib = find('db.lib');
+    if (lib) out.push(lib);
+  }
   return out;
 }
 
@@ -487,6 +492,7 @@ export async function modlandListing(
  */
 export function expectedCompanionNames(moduleName: string, head?: Uint8Array): string[] {
   if (lower(moduleName).endsWith('.kdm')) return ['waves.kwv'];
+  if (lower(moduleName).endsWith('.dtl')) return ['db.lib'];
   const { role } = splitName(moduleName);
   if (role === null) return [];
   // U4.5: a name alone never classifies a .sng. Only Richard Joseph's takes a

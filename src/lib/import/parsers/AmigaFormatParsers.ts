@@ -2937,6 +2937,19 @@ export async function tryRouteFormat(
     throw new Error(`Buzzic file did not decode: ${ctx.originalFileName}`);
   }
 
+  // ── Drum Traker (.dtl, Drum Blaster) ──────────────────────────────────────
+  if (matchesExt(filename, ['dtl'])) {
+    const { isDtlFormat, parseDtlFile } = await import('@lib/import/formats/DtlParser');
+    if (isDtlFormat(new Uint8Array(ctx.buffer))) {
+      // The sound library is a companion (companionResolver: db.lib beside the song), like KDM's waves.kwv.
+      const lib = [...(ctx.companionFiles ?? [])].find(([n]) => n.split('/').pop()?.toLowerCase() === 'db.lib')?.[1];
+      if (!lib) throw new Error(`${ctx.originalFileName}: Drum Traker needs its sound library DB.LIB. Open it together with the song (it sits in the same directory).`);
+      const song = await parseDtlFile(new Uint8Array(ctx.buffer), ctx.originalFileName, new Uint8Array(lib));
+      if (song) return song;
+    }
+    throw new Error(`Drum Traker file did not decode: ${ctx.originalFileName}`);
+  }
+
   // ── Ken Silverman KDM (.kdm) ────────────────────────────────────────────────
   if (matchesExt(filename, ['kdm'])) {
     const { isKdmFormat, parseKdmFile } = await import('@lib/import/formats/KdmParser');

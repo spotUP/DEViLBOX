@@ -76,7 +76,10 @@ export async function parseAs(rel: string, raw: Uint8Array): Promise<TrackerSong
       // StoneTracker keeps its samples in a companion .sps next to the .spm.
       song = /\.spm$/i.test(name)
         ? await Promise.resolve((parse as (b: ArrayBuffer | Uint8Array, n: string, bank: Uint8Array) => TrackerSong)(arg, name, readFixture(rel.replace(/\.spm$/i, '.sps'))))
-        : await Promise.resolve(parse(arg, name));
+        : /\.dtl$/i.test(name)
+          // Drum Traker songs take their sounds from the DB.LIB next to them.
+          ? await Promise.resolve((parse as (b: Uint8Array, n: string, lib: Uint8Array) => Promise<TrackerSong>)(raw, name, readFixture(rel.replace(/[^/]+$/, 'db.lib'))))
+          : await Promise.resolve(parse(arg, name));
     } catch {
       song = null;
     }
@@ -124,6 +127,10 @@ export async function invokeNamedExport(id: string, song: TrackerSong): Promise<
     case 'adPlug': {
       const { exportAdPlug } = await import('../AdPlugExporter');
       return normalizeExport(await exportAdPlug(song, 'rad'));
+    }
+    case 'dtl': {
+      const { exportDtl } = await import('../DtlExporter');
+      return normalizeExport(await exportDtl(song));
     }
     case 'jamCracker': {
       const { exportAsJamCracker } = await import('../JamCrackerExporter');

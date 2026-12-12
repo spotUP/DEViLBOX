@@ -100,6 +100,7 @@ export const FILE_DATA_FIELDS = [
   'actionamicsFileData',
   'monotoneFileData',
   'kdmFileData',
+  'dtlFileData',
   'sidWizardFileData',
   'kdmBankData',               // companion waves.kwv for KDM
   'pieceFileData',

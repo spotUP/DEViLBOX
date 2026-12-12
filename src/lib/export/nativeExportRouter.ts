@@ -357,6 +357,9 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
   // JayTrax: its module (with the grid's edits) is the export.
   { id: 'jxs', matches: (s) => songIds(s).format === 'JXS' && !!s.jxsFileData,
     run: async (s) => { const { exportJxs } = await import('./JxsExporter'); return exportJxs(s); } },
+  // Drum Traker: format 'XM' on the sample engine; its own .dtl with the grid written back.
+  { id: 'dtl', matches: (s) => !!s.dtlFileData,
+    run: async (s) => { const { exportDtl } = await import('./DtlExporter'); return exportDtl(s); } },
   // KDM: its module (with the grid's edits) is the export.
   { id: 'kdm', matches: (s) => songIds(s).format === 'KDM' && !!s.kdmFileData,
     run: async (s) => { const { exportKdm } = await import('./KdmExporter'); return exportKdm(s); } },

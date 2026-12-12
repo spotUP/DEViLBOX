@@ -1,8 +1,8 @@
 {
-  "generated": "2026-12-12T14:51:51.612Z",
+  "generated": "2026-12-12T15:27:17.794Z",
   "perEntry": 6,
-  "registryTotal": 298,
-  "covered": 207,
+  "registryTotal": 300,
+  "covered": 209,
   "entries": [
     {
       "id": "8 Voices",
@@ -80,6 +80,22 @@
       ],
       "total": 459,
       "dir": "/data/songs/ad-lib/Creative Music File"
+    },
+    {
+      "id": "ad-lib-Drum Traker",
+      "label": "ad-lib / Drum Traker",
+      "formatKey": "dtl",
+      "subformat": "Drum Traker",
+      "files": [
+        "/data/songs/ad-lib/Drum Traker/Larry Tipton/basic snare beat.dtl",
+        "/data/songs/ad-lib/Drum Traker/Larry Tipton/bass beat.dtl",
+        "/data/songs/ad-lib/Drum Traker/Larry Tipton/cymbol time.dtl",
+        "/data/songs/ad-lib/Drum Traker/Larry Tipton/first shot.dtl",
+        "/data/songs/ad-lib/Drum Traker/Larry Tipton/guitar rock.dtl",
+        "/data/songs/ad-lib/Drum Traker/Larry Tipton/hit the keyboard.dtl"
+      ],
+      "total": 15,
+      "dir": "/data/songs/ad-lib/Drum Traker"
     },
     {
       "id": "ad-lib-FM Tracker",
@@ -1299,6 +1315,16 @@
       ],
       "total": 2,
       "dir": "/data/songs/future-composer-1.3"
+    },
+    {
+      "id": "future-composer-bsi",
+      "label": "future-composer-bsi",
+      "formatKey": "fcBsi",
+      "files": [
+        "/data/songs/future-composer-bsi/newtek.bsi"
+      ],
+      "total": 1,
+      "dir": "/data/songs/future-composer-bsi"
     },
     {
       "id": "future-player",
@@ -10284,6 +10310,7 @@
         "basic snare beat.dtl",
         "bass beat.dtl",
         "cymbol time.dtl",
+        "db.lib",
         "first shot.dtl",
         "guitar rock.dtl",
         "hit the keyboard.dtl",
@@ -10305,6 +10332,7 @@
           "basic snare beat.dtl",
           "bass beat.dtl",
           "cymbol time.dtl",
+          "db.lib",
           "first shot.dtl",
           "guitar rock.dtl",
           "hit the keyboard.dtl",
