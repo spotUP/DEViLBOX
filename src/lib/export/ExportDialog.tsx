@@ -107,6 +107,8 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
           return await ex.handleExportMdRom((b, n) => saveAs(b, n), onClose);
         case 'dosCom':
           return await ex.handleExportDosCom((b, n) => saveAs(b, n), onClose);
+        case 'msxRom':
+          return await ex.handleExportMsxRom((b, n) => saveAs(b, n), onClose);
         case 'pceRom':
           return await ex.handleExportPceRom((b, n) => saveAs(b, n), onClose);
         case 'c64Prg':
@@ -515,6 +517,21 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                     >
                       <FileMusic size={24} className="mx-auto mb-2" />
                       <div className="font-mono text-sm font-semibold break-words leading-tight">MS-DOS AdLib Program ({ex.dosComExt})</div>
+                    </button>
+                  )}
+                  {ex.validModes.has('msxRom') && (
+                    <button
+                      onClick={() => ex.setExportMode('msxRom')}
+                      className={`
+                        p-4 min-w-0 whitespace-normal rounded-lg border-2 transition-all text-center
+                        ${ex.exportMode === 'msxRom'
+                          ? 'bg-accent-primary text-text-inverse border-accent-primary glow-sm'
+                          : 'bg-dark-bgSecondary text-text-primary border-dark-border hover:border-dark-borderLight'
+                        }
+                      `}
+                    >
+                      <FileMusic size={24} className="mx-auto mb-2" />
+                      <div className="font-mono text-sm font-semibold break-words leading-tight">MSX2 Moonsound Cartridge (.rom)</div>
                     </button>
                   )}
                   {ex.validModes.has('pceRom') && (
@@ -1204,6 +1221,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                   : ex.exportMode === 'gbRom' ? '.gb'
                   : ex.exportMode === 'mdRom' ? '.bin'
                   : ex.exportMode === 'dosCom' ? ex.dosComExt
+                  : ex.exportMode === 'msxRom' ? '.rom'
                   : ex.exportMode === 'pceRom' ? '.pce'
                   : ex.exportMode === 'c64Prg' ? '.prg'
                   : ex.exportMode === 'smsRom' ? '.sms'

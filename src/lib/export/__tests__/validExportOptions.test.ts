@@ -5,7 +5,7 @@ const none = { arcade: false, vectrex: false, zx128: false, zxbeeper: false };
 const base: ValidExportInput = {
   maxChannels: 4, instrumentCount: 1, synthTypes: ['Sampler'],
   nativeAvailable: false, adfAvailable: false, isFurnaceEditor: false, furnaceModuleAvailable: false,
-  furnaceAyAvailable: none, gbRom: false, mdRom: false, dosCom: false, pceRom: false, c64Prg: false, smsRom: false,
+  furnaceAyAvailable: none, gbRom: false, mdRom: false, dosCom: false, msxRom: false, pceRom: false, c64Prg: false, smsRom: false,
   nesRom: false, quadTone: false, tad: false,
 };
 const set = (o: Partial<ValidExportInput>) => [...validExportOptions({ ...base, ...o })].sort();

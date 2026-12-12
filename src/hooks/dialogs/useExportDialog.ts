@@ -12,6 +12,7 @@ import { validExportOptions } from '@/lib/export/validExportOptions';
 import { gbRomExportAvailable } from '@/lib/export/gb/gbExport';
 import { mdRomExportAvailable } from '@/lib/export/md/mdExport';
 import { dosComExportAvailable } from '@/lib/export/dos/dosRadExport';
+import { msxRomExportAvailable } from '@/lib/export/msx/msxRadExport';
 import { smsRomExportAvailable } from '@/lib/export/sms/smsExport';
 import { pceRomExportAvailable } from '@/lib/export/pce/pceExport';
 import { c64PrgExportAvailable } from '@/lib/export/c64/c64Export';
@@ -47,7 +48,7 @@ import { saveFurFileWasm, saveFurTextWasm, saveDmfFileWasm, loadFurFileWasm } fr
 
 // ── Types ───────────────────────────────────────────────────────────────────────
 
-export type ExportMode = 'song' | 'sfx' | 'instrument' | 'audio' | 'midi' | 'xm' | 'mod' | 'it' | 's3m' | 'chip' | 'nano' | 'native' | 'fur' | 'furText' | 'dmf' | 'furAy' | 'zxTap' | 'zxBeeperTap' | 'zxQuadToneTap' | 'vectrexCart' | 'nesRom' | 'gbRom' | 'mdRom' | 'dosCom' | 'smsRom' | 'ggRom' | 'pceRom' | 'c64Prg' | 'snesRom' | 'nsfe' | 'tad' | 'adf';
+export type ExportMode = 'song' | 'sfx' | 'instrument' | 'audio' | 'midi' | 'xm' | 'mod' | 'it' | 's3m' | 'chip' | 'nano' | 'native' | 'fur' | 'furText' | 'dmf' | 'furAy' | 'zxTap' | 'zxBeeperTap' | 'zxQuadToneTap' | 'vectrexCart' | 'nesRom' | 'gbRom' | 'mdRom' | 'dosCom' | 'msxRom' | 'smsRom' | 'ggRom' | 'pceRom' | 'c64Prg' | 'snesRom' | 'nsfe' | 'tad' | 'adf';
 export type DialogMode = 'export' | 'import';
 
 export type { ExportOptions };
@@ -99,6 +100,7 @@ export const FORMAT_EXTENSIONS: Record<ExportMode, string> = {
   gbRom: '.gb',
   mdRom: '.bin',
   dosCom: '.com',
+  msxRom: '.rom',
   smsRom: '.sms',
   pceRom: '.pce',
   c64Prg: '.prg',
@@ -500,6 +502,22 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
       setDosComBusy(false);
     }
   }, [metadata]);
+  // MSX2 + Moonsound cartridge ROM (Reality's RADPlayer in Z80 C + the .rad tune).
+  const msxRomAvailable = msxRomExportAvailable(useFormatStore((s) => s.radFileData));
+  const [msxRomBusy, setMsxRomBusy] = useState(false);
+  const handleExportMsxRom = useCallback(async (downloadFn: (blob: Blob, filename: string) => void, onClose: () => void) => {
+    setMsxRomBusy(true);
+    try {
+      const rom = await (await import('@lib/export/msx/msxRadExport')).exportMsxRom({ title: metadata.name || 'song', author: metadata.author || '' });
+      downloadFn(new Blob([rom as BlobPart], { type: 'application/octet-stream' }), `${metadata.name || 'song'}.rom`);
+      notify.success(`MSX cartridge ROM exported (${rom.byteLength} bytes).`);
+      onClose();
+    } catch (e) {
+      notify.error(e instanceof Error ? e.message : 'MSX export failed.');
+    } finally {
+      setMsxRomBusy(false);
+    }
+  }, [metadata]);
   // Master System / Game Gear ROM (Banjo player).
   const smsRomAvailable = smsRomExportAvailable(furnaceNative?.chipIds);
   const [smsRomBusy, setSmsRomBusy] = useState(false);
@@ -631,7 +649,7 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     nativeAvailable, adfAvailable,
     isFurnaceEditor: editorMode === 'furnace',
     furnaceModuleAvailable, furnaceAyAvailable,
-    gbRom: gbRomAvailable, mdRom: mdRomAvailable, dosCom: dosComAvailable, pceRom: pceRomAvailable, c64Prg: c64PrgAvailable,
+    gbRom: gbRomAvailable, mdRom: mdRomAvailable, dosCom: dosComAvailable, msxRom: msxRomAvailable, pceRom: pceRomAvailable, c64Prg: c64PrgAvailable,
     smsRom: smsRomAvailable, nesRom: nesRomAvailable, quadTone: quadToneAvailable, tad: tadAvailable,
   });
   // A song swap can invalidate the selected mode: fall back to the always-valid one.
@@ -870,6 +888,9 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     dosComAvailable,
     dosComExt,
     dosComBusy,
+    handleExportMsxRom,
+    msxRomAvailable,
+    msxRomBusy,
     handleExportSmsRom,
     smsRomAvailable,
     smsRomBusy,
