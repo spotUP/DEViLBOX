@@ -183,6 +183,8 @@ export function detectFormatFromContent(filename: string, bytes: Uint8Array): Fo
     default:
       break;
   }
+  // Future Composer BSI carries "FUCO" whatever the name says (fc.* prefix, .fc extension).
+  if (byName?.key === 'fc' && ascii(0, 'FUCO')) return byKey('fcBsi');
   return byName;
 }
 

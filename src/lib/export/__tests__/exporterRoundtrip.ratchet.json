@@ -336,6 +336,14 @@
       "cells": 13724,
       "bytes": 13724
     },
+    "fcBsi": {
+      "exporter": "FCBSIExporter.exportFCBSI",
+      "tier": "byte-exact",
+      "status": "byte-exact",
+      "matchPct": 1,
+      "cells": 196034,
+      "bytes": 196034
+    },
     "forgottenWorlds": {
       "exporter": "ForgottenWorldsExporter.exportForgottenWorlds",
       "tier": "byte-exact",

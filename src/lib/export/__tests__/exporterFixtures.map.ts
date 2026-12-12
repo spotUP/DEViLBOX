@@ -169,6 +169,7 @@ export const LAYOUT_FIXTURES: Record<string, string> = {
   xmf: 'public/templates/xmf.xmf',
   amosMusicBank: 'public/templates/amosMusicBank.abk',
   fredGray: 'public/data/songs/fred-gray/eco.gray',
+  fcBsi: 'public/data/songs/future-composer-bsi/newtek.bsi',
   // No committed fixture found (reported missing-fixture by the harness — Task 1.3):
   //   amosMusicBank, synthesis, dsm_dyn, xmf
 };
