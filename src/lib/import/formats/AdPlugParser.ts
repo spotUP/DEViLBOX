@@ -830,12 +830,8 @@ export function parseAdPlugFile(buffer: ArrayBuffer, filename?: string): Tracker
     case 'DRO': return parseDRO(buf, name);
     case 'IMF': return parseIMF(buf, name);
     case 'CMF': return parseCMF(buf, name);
-    default: {
-      // Unknown sub-format: return a minimal stub song
-      const instruments = [makeOPLInstrument(1, 'OPL2 FM')];
-      const patterns = [emptyPattern('p0', 'Pattern 1', 9, 64)];
-      const title = name.replace(/\.[^.]+$/, '');
-      return buildSong(`${title} (AdPlug)`, patterns, instruments, [0], 9, 6, 125);
-    }
+    default:
+      // Not a TS-parsed sub-format: the caller falls through to the AdPlug WASM extractor.
+      throw new Error(`AdPlugParser: ${name} is not RAD/HSC/DRO/IMF/CMF`);
   }
 }
