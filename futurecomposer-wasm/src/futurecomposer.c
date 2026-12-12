@@ -1809,3 +1809,70 @@ size_t fc_export(const FcModule* module, uint8_t* out, size_t max_size) {
     memcpy(out, module->original_data, total);
     return total;
 }
+
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// Keyboard-voice instrument blob (same walk as fcMacroReach in src/lib/import/formats/FCParser.ts)
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+size_t fc_instrument_blob(const FcModule* module, int inst, uint8_t* out, size_t max_size) {
+    if (!module || !out || inst < 0 || inst >= module->vol_num) return 0;
+    const FcVolSequence* vs = &module->vol_sequences[inst + 1];   // [0] is the silent sequence
+    const int num_macros = (module->frq_sequences_len - FC_SILENT_LEN - 1) / 64;
+
+    bool macro_used[256] = { false };
+    bool wave_used[90] = { false };
+    int todo[256];
+    int todo_n = 0;
+    if (vs->frq_number < num_macros) todo[todo_n++] = vs->frq_number;
+    while (todo_n > 0) {
+        int idx = todo[--todo_n];
+        if (macro_used[idx]) continue;
+        macro_used[idx] = true;
+        const uint8_t* mac = module->frq_sequences + FC_SILENT_LEN + idx * 64;
+        for (int i = 0; i < 64;) {
+            uint8_t b = mac[i];
+            if (b == 0xe1 || b == 0xe0) break;
+            if (b == 0xe2 || b == 0xe4) { if (i + 1 < 64 && mac[i + 1] < 90) wave_used[mac[i + 1]] = true; i += 2; continue; }
+            if (b == 0xe7) { if (i + 1 < 64 && mac[i + 1] < num_macros && todo_n < 256) todo[todo_n++] = mac[i + 1]; i += 2; continue; }
+            if (b == 0xe9 || b == 0xe3 || b == 0xea) { i += 3; continue; }
+            if (b == 0xe8) { i += 2; continue; }
+            i++;
+        }
+    }
+
+    size_t size = 67 + 1;
+    int n_macros = 0, n_waves = 0;
+    for (int i = 0; i < 256; i++) if (macro_used[i]) { size += 65; n_macros++; }
+    for (int i = 0; i < 90; i++) {
+        const FcSample* w = &module->samp_info[i];
+        if (wave_used[i] && w->address && w->length) { size += 7 + w->length; n_waves++; }
+        else wave_used[i] = false;   // multi-samples (SSMP) and empty slots are not sent
+    }
+    if (size > max_size) return 0;
+
+    out[0] = 2;
+    out[1] = vs->speed; out[2] = vs->frq_number;
+    out[3] = (uint8_t)vs->vib_speed; out[4] = (uint8_t)vs->vib_depth; out[5] = vs->vib_delay;
+    memcpy(out + 6, vs->values, 59);
+    out[65] = vs->frq_number;
+    out[66] = (uint8_t)n_macros;
+    size_t at = 67;
+    for (int i = 0; i < 256; i++) {
+        if (!macro_used[i]) continue;
+        out[at] = (uint8_t)i;
+        memcpy(out + at + 1, module->frq_sequences + FC_SILENT_LEN + i * 64, 64);
+        at += 65;
+    }
+    out[at++] = (uint8_t)n_waves;
+    for (int i = 0; i < 90; i++) {
+        if (!wave_used[i]) continue;
+        const FcSample* w = &module->samp_info[i];
+        out[at] = (uint8_t)i;
+        out[at + 1] = w->length & 0xff; out[at + 2] = w->length >> 8;
+        out[at + 3] = w->loop_start & 0xff; out[at + 4] = w->loop_start >> 8;
+        out[at + 5] = w->loop_length & 0xff; out[at + 6] = w->loop_length >> 8;
+        memcpy(out + at + 7, w->address, w->length);
+        at += 7 + w->length;
+    }
+    return at;
+}

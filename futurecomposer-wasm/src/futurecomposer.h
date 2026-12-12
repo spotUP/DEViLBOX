@@ -7,6 +7,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 typedef struct FcModule FcModule;
 
@@ -50,6 +53,11 @@ void fc_set_vol_byte(FcModule* module, int inst, int offset, int value);
 void fc_set_frq_byte(FcModule* module, int seq, int offset, int value);
 
 size_t fc_export(const FcModule* module, uint8_t* out, size_t max_size);
+
+// Instrument `inst` (0-based volume sequence) as the keyboard-voice blob fc_load_instrument() reads
+// (layout in fc-wasm/src/fc_synth.c): volume macro, the frequency macros it reaches, the waves they pick.
+// Returns the blob size, 0 when `inst` is out of range or `max_size` is too small.
+size_t fc_instrument_blob(const FcModule* module, int inst, uint8_t* out, size_t max_size);
 
 
 #ifdef __cplusplus

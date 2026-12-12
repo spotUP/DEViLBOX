@@ -353,3 +353,6 @@ sc-wasm/src/
 
 # Headless Furnace dev258 reference build for md-rom-check (local only)
 third-party/furnace-master/build-headless/
+
+# Native plugin build tree
+native-plugins/build/

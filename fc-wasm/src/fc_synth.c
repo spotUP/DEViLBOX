@@ -26,7 +26,12 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include <string.h>
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#else
+#define EMSCRIPTEN_KEEPALIVE /* native build (native-plugins/futurecomposer) */
+#endif
+#include "fc_synth.h"
 
 #define MAX_PLAYERS      8
 #define MAX_MACROS       256
@@ -101,6 +106,7 @@ typedef struct {
 
 typedef struct {
   Player players[MAX_PLAYERS];
+  int slotBusy[MAX_PLAYERS];   /* per context: a plugin host runs several instances in one process */
   int sampleRate;
 } Ctx;
 
@@ -349,14 +355,12 @@ void fc_dispose(void* ctxPtr) {
   free(ctx);
 }
 
-static int slot_busy[MAX_PLAYERS];
-
 EMSCRIPTEN_KEEPALIVE
 int fc_create_player(void* ctxPtr) {
   Ctx *ctx = (Ctx*)ctxPtr;
   if (!ctx) return -1;
   for (int i = 0; i < MAX_PLAYERS; i++) {
-    if (!slot_busy[i]) { slot_busy[i] = 1; free_player(&ctx->players[i]); return i; }
+    if (!ctx->slotBusy[i]) { ctx->slotBusy[i] = 1; free_player(&ctx->players[i]); return i; }
   }
   return -1;
 }
@@ -366,7 +370,7 @@ void fc_destroy_player(void* ctxPtr, int handle) {
   Ctx *ctx = (Ctx*)ctxPtr;
   if (!ctx || handle < 0 || handle >= MAX_PLAYERS) return;
   free_player(&ctx->players[handle]);
-  slot_busy[handle] = 0;
+  ctx->slotBusy[handle] = 0;
 }
 
 EMSCRIPTEN_KEEPALIVE
