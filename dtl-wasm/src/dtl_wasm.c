@@ -6,7 +6,7 @@
  * see the spec): a 256-byte measure is 16 steps x (8 digital tracks, bytes t*16+s, any nonzero byte
  * triggers the track's DB.LIB sound, then 8 SBFMDRV FM channels, bytes 128+ch*16+s, note numbers).
  * Digital sounds play unpitched at the Sound Blaster rate 1000000/floor(1000000/DT_rate) (11111 Hz),
- * mixed in 166-byte chunks; a step is DT_tempo chunks (fast CPU, adjustrate 0) and a hit is cut at
+ * mixed in 166-byte chunks; a step is DT_tempo - adjustrate chunks (minimum 3) and a hit is cut at
  * the end of its step. dtl_decode turns song + library into a 16-channel sample-tracker grid
  * (digital 0-7, FM 8-15) and signed 8-bit PCM; dtl_encode writes an (edited) grid back.
  * TypeScript only calls these and builds the song (DtlParser.ts / DtlExporter.ts).
@@ -22,6 +22,15 @@
 /* Mix chunk: bsize = 5000 / 30 (db.exe main); one chunk is one tracker tick. */
 #define DTL_CHUNK 166
 #define MAX_SOUNDS 64
+/*
+ * adjustrate (db.exe DS:00CF), set in main (04f5:021e-027d) from PCALIBRATE (0434:090c, the NOP count
+ * of a 60 us delay loop): <100 -> 10, <200 -> 9, <300 -> 8, <400 -> 7, <500 -> 6, <600 -> 5, else 0;
+ * DT_play (04f5:2884) plays tempo - adjustrate chunks per step. The value is machine dependent; 5 is
+ * the 386-class bucket (25-33 MHz). adjustrate 0 put the 15 shipped songs at 50-91 BPM, which the owner
+ * hears as too slow; 5 puts them at 67-167 BPM (median 112). shortcut: one fixed machine, revisit if a
+ * real-hardware recording disagrees.
+ */
+#define DTL_ADJUSTRATE 5
 /* Digital trigger byte 60 (all shipped songs) <-> grid note 49 (C-4, FT2 naming: sample at its own rate). */
 #define NOTE_SHIFT 11
 
@@ -83,7 +92,7 @@ int dtl_patterns(const uint8_t *song, int len) {
 }
 
 /*
- * out (int32): [0] patterns, [1] tempo (0x1D) = ticks per step, [2] tick BPM x1000, [3] output rate,
+ * out (int32): [0] patterns, [1] chunks per step (tempo 0x1D - adjustrate, minimum 3) = ticks per step, [2] tick BPM x1000, [3] output rate,
  * then per digital track 4 ints: sample offset in lib (-1 when the sound is missing), frames (cut at
  * one step), rate (the output rate, not the DB.LIB header rate: db.exe never resamples), FM instrument
  * byte of the same index (0xB9), then patterns*16*16 grid notes, [p][row][channel].
@@ -98,8 +107,9 @@ int dtl_decode(const uint8_t *song, int len, uint8_t *lib, int liblen, int32_t *
   for (int i = 0; i < ns; i++) for (int j = 0; j < snd[i].len; j++) lib[snd[i].off + j] ^= 0x80;
   out[0] = pats;
   int tempo = u16(song + 0x1D), rate = out_rate(song);
-  int step = (tempo < 3 ? 3 : tempo) * DTL_CHUNK; /* DT_play: N = tempo - adjustrate, minimum 3 */
-  out[1] = tempo; out[2] = tick_bpm_milli(song); out[3] = rate;
+  int chunks = tempo - DTL_ADJUSTRATE < 3 ? 3 : tempo - DTL_ADJUSTRATE; /* DT_play 04f5:2884-2892 */
+  int step = chunks * DTL_CHUNK;
+  out[1] = chunks; out[2] = tick_bpm_milli(song); out[3] = rate;
   for (int t = 0; t < DTL_TRACKS; t++) {
     int32_t *o = out + 4 + t * 4;
     o[0] = -1; o[1] = 0; o[2] = 0; o[3] = song[0xB9 + t];
@@ -128,11 +138,11 @@ int dtl_decode(const uint8_t *song, int len, uint8_t *lib, int liblen, int32_t *
 /*
  * Write `pats` patterns of grid notes ([p][row][channel], 0 = empty) over the original header into
  * `dst` (room for DTL_HEAD + pats*256); the tempo word comes from tracker speed and BPM
- * (step = speed * 2.5 / bpm s = tempo chunks). Returns the byte length, or -1.
+ * (step = speed * 2.5 / bpm s = tempo - adjustrate chunks). Returns the byte length, or -1.
  */
 int dtl_encode(const uint8_t *song, int len, const int32_t *grid, int pats, int speed, int bpm, uint8_t *dst) {
   if (dtl_patterns(song, len) < 0 || pats < 1 || pats > 65536 || speed < 1 || bpm < 1) return -1;
-  int tempo = (int)(((long long)speed * tick_bpm_milli(song) + bpm * 500LL) / (bpm * 1000LL));
+  int tempo = (int)(((long long)speed * tick_bpm_milli(song) + bpm * 500LL) / (bpm * 1000LL)) + DTL_ADJUSTRATE;
   memcpy(dst, song, DTL_HEAD);
   dst[0x1B] = (pats - 1) & 0xFF; dst[0x1C] = (pats - 1) >> 8;
   dst[0x1D] = tempo & 0xFF; dst[0x1E] = (tempo >> 8) & 0xFF;

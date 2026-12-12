@@ -60,10 +60,11 @@ describe('Drum Traker .dtl', () => {
     const t3 = song.patterns[0].channels[3].rows;
     expect([4, 12].map((r) => t3[r].note)).toEqual([49, 49]);
     expect(t3.filter((c) => c.note).length).toBe(2);
-    // Step = tempo (11) chunks of 166 bytes at 11111 Hz = 164.3 ms; tracker step = speed * 2.5 / BPM.
-    expect(song.initialSpeed).toBe(11);
+    // Step = tempo (11) - adjustrate (5) = 6 chunks of 166 bytes at 11111 Hz = 89.6 ms (167 BPM in 16ths);
+    // tracker step = speed * 2.5 / BPM.
+    expect(song.initialSpeed).toBe(6);
     const stepMs = (song.initialSpeed * 2500) / song.initialBPM;
-    expect(Math.abs(stepMs - (11 * 166 * 1000) / (1000000 / 90))).toBeLessThan(0.5);
+    expect(Math.abs(stepMs - (6 * 166 * 1000) / (1000000 / 90))).toBeLessThan(0.5);
     // FM channels (8-15) load muted; FM 8 carries notes 0x3C at steps 0, 2, 3, 8, 10, 11 as grid 49.
     const fm = song.patterns[0].channels[15];
     expect(fm.muted).toBe(true);

@@ -92,18 +92,32 @@ BIT_data (2e02), load_SBI_data (315c), vblastPlay (vblast segment).
 - **Cut**: the sample position resets at each step start and only tracks hit on this step mix,
   so a hit sounds for its own step only (at most DT_size bytes).
 - **Chunk**: bsize = 5000 / 30 = **166 bytes** = 14.94 ms at 11111 Hz.
-- **Step**: DT_play mixes and plays N chunks per step, N = DT_tempo - adjustrate, minimum 3.
-  adjustrate comes from a CPU calibration loop in main (delayctr < 100: 10, < 200: 9 ... < 600: 5,
-  else 0); the arrow keys change adjustrate, not DT_tempo. On a fast CPU (adjust 0) mixing overlaps
-  the previous chunk's DMA, so **step = DT_tempo x 14.94 ms** (bass beat, tempo 11: 164.3 ms).
+- **Step**: DT_play (04f5:2884-2892) plays N = DT_tempo (hdr 0x1D, DS:A17A) - adjustrate (DS:00CF)
+  chunks per step, minimum 3. Per chunk: MixSound(step) then DT_PlaySound (04f5:2b74), which busy-waits
+  on vblast_status (DS:1171) until the previous DMA block's IRQ, then vblastPlay(rate DS:A17C = 11000,
+  buffer _b0, length DS:CD7C = _b_size DS:00D7 (5000) / 30 = 166) starts one single-cycle DSP 0x14
+  block (vblast 09b9:0327, ISR 09b9:022e). So one chunk = one DMA block = 166 bytes = 14.94 ms; no
+  double buffering, no half-block IRQ, no other wait in the step loop (graphit 04f5:1127 only flips
+  the visual page).
+- **adjustrate is machine dependent** (re-derived 2026-12-12): main (04f5:021e-027d) maps the high
+  word of PCALIBRATE (0434:090c) to it. PCALIBRATE binary-searches the NOP count of a delay loop so
+  910 iterations fill one PIT wrap (about 60 us each): <100 -> 10, <200 -> 9, <300 -> 8, <400 -> 7,
+  <500 -> 6, <600 -> 5, else 0; under Windows enhanced mode it returns 1 (adjustrate 10). A 386/25
+  lands near 6, a 386/33 near the 5/0 boundary, a 486 at 0. The arrow keys move adjustrate (-20..30).
+  The code therefore proves step = max(3, DT_tempo - A) x 14.94 ms and leaves A to the machine.
+- **Which A**: the 15 Larry Tipton songs (tempo 11-20, snare on steps 4 and 12 = 16th grid) give
+  50-91 BPM at A = 0 (bass beat 164.3 ms per step, 91 BPM), which the owner heard as too slow twice;
+  A = 5 gives 67-167 BPM, median 112 (bass beat 6 chunks = 89.6 ms, 167 BPM; tempo 13-15 songs
+  100-125 BPM); A = 6 gives 72-201 BPM, median 125. DEViLBOX uses A = 5 (DTL_ADJUSTRATE), the
+  386-class bucket. Unverified against a real-hardware recording.
 
 ## DEViLBOX mapping (dtl-wasm)
 
 - 16 rows per pattern, 16 channels: 0-7 digital (note 49 = byte 0x3C, instrument = track), 8-15
   FM (note = byte - 11). One tracker tick = one 166-byte chunk: BPM 167 (167.3 exact), speed =
-  DT_tempo. Sample rate 11111 for every sound; frames cut at one step.
+  max(3, DT_tempo - 5). Sample rate 11111 for every sound; frames cut at one step.
 - FM channels load **muted with no instrument**: there is no SBFMDRV/FM.IBK engine yet. Their notes
   survive export. Follow-up: play them through an OPL engine with the FM.IBK SBI bank (on the same CD).
-- Not modelled: the averaging mix (tracker mixes additively) and slow-CPU adjustrate.
-- Export: dtl_encode writes the 16 x 16 grid back and the tempo word from speed x 167.3 / BPM;
+- Not modelled: the averaging mix (tracker mixes additively); adjustrate is fixed at 5.
+- Export: dtl_encode writes the 16 x 16 grid back and the tempo word from speed x 167.3 / BPM + 5 (a song with tempo below 8 does not round-trip);
   all 15 songs export byte-identical.

@@ -6,8 +6,9 @@
  * TypeScript only calls it and builds the sample-tracker song: 16 rows per pattern (one measure),
  * channels 0-7 the digital tracks (one DB.LIB sound each), channels 8-15 the FM channels.
  *
- * Timing and pitch are measured from db.exe (see the spec): a step is DT_tempo mix chunks of 166 bytes
- * at the Sound Blaster rate (11111 Hz), so one tracker tick is one chunk (BPM 167) and speed = tempo;
+ * Timing and pitch are measured from db.exe (see the spec): a step is DT_tempo - adjustrate (5, the
+ * 386-class CPU bucket) mix chunks of 166 bytes at the Sound Blaster rate (11111 Hz), so one tracker
+ * tick is one chunk (BPM 167) and speed = chunks per step (dtl_decode out[1]);
  * every sound plays unpitched at 11111 Hz. FM channels (SBFMDRV, FM.IBK instruments) have no engine
  * here yet: their notes load muted so they survive export.
  */
@@ -67,7 +68,7 @@ export async function parseDtlFile(bytes: Uint8Array, filename: string, lib: Uin
     const pats = m._dtl_decode(pSong, bytes.length, pLib, lib.length, pOut);
     if (pats < 0) return null;
     const o = m.HEAP32.subarray(pOut >> 2, (pOut >> 2) + outInts);
-    const [tempo, tickBpmMilli] = [o[1], o[2]];
+    const [chunks, tickBpmMilli] = [o[1], o[2]];
 
     const instruments: InstrumentConfig[] = [];
     for (let t = 0; t < DTL_TRACKS; t++) {
@@ -113,7 +114,7 @@ export async function parseDtlFile(bytes: Uint8Array, filename: string, lib: Uin
       songLength: positions.length,
       restartPosition: 0,
       numChannels: DTL_CHANNELS,
-      initialSpeed: Math.max(3, tempo),
+      initialSpeed: chunks,
       initialBPM: Math.round(tickBpmMilli / 1000),
       linearPeriods: false,
       dtlFileData: bytes.slice().buffer as ArrayBuffer,
