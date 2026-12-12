@@ -6,8 +6,8 @@
  * TypeScript only calls it and builds the sample-tracker song: 16 rows per pattern (one measure),
  * channels 0-7 the digital tracks (one DB.LIB sound each), channels 8-15 the FM channels.
  *
- * Timing and pitch are measured from db.exe (see the spec): a step is DT_tempo - adjustrate (5, the
- * 386-class CPU bucket) mix chunks of 166 bytes at the Sound Blaster rate (11111 Hz), so one tracker
+ * Timing and pitch are measured from db.exe (see the spec): a step is DT_tempo - adjustrate (6, DB.EXE
+ * on a 386) mix chunks of 166 bytes at the Sound Blaster rate (11111 Hz), so one tracker
  * tick is one chunk (BPM 167) and speed = chunks per step (dtl_decode out[1]);
  * every sound plays unpitched at 11111 Hz. FM channels (SBFMDRV, FM.IBK instruments) have no engine
  * here yet: their notes load muted so they survive export.

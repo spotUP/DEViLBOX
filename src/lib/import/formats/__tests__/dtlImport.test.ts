@@ -60,15 +60,23 @@ describe('Drum Traker .dtl', () => {
     const t3 = song.patterns[0].channels[3].rows;
     expect([4, 12].map((r) => t3[r].note)).toEqual([49, 49]);
     expect(t3.filter((c) => c.note).length).toBe(2);
-    // Step = tempo (11) - adjustrate (5) = 6 chunks of 166 bytes at 11111 Hz = 89.6 ms (167 BPM in 16ths);
+    // Step = tempo (11) - adjustrate (6, DB.EXE on a 386) = 5 chunks of 166 bytes at 11111 Hz = 74.7 ms;
     // tracker step = speed * 2.5 / BPM.
-    expect(song.initialSpeed).toBe(6);
+    expect(song.initialSpeed).toBe(5);
     const stepMs = (song.initialSpeed * 2500) / song.initialBPM;
-    expect(Math.abs(stepMs - (6 * 166 * 1000) / (1000000 / 90))).toBeLessThan(0.5);
+    expect(Math.abs(stepMs - (5 * 166 * 1000) / (1000000 / 90))).toBeLessThan(0.5);
     // FM channels (8-15) load muted; FM 8 carries notes 0x3C at steps 0, 2, 3, 8, 10, 11 as grid 49.
     const fm = song.patterns[0].channels[15];
     expect(fm.muted).toBe(true);
     expect(fm.rows.flatMap((c, r) => (c.note ? [r] : []))).toEqual([0, 2, 3, 8, 10, 11]);
+  });
+
+  it('guitar rock steps at DB.EXE-on-a-386 speed: tempo 13 - adjustrate 6 = 7 chunks', async () => {
+    const name = 'guitar rock.dtl';
+    const song = (await parseDtlFile(new Uint8Array(readFileSync(join(DIR, name))), name, LIB))!;
+    expect(song.initialSpeed).toBe(7);
+    const stepMs = (song.initialSpeed * 2500) / song.initialBPM;
+    expect(Math.abs(stepMs - (7 * 166 * 1000) / (1000000 / 90))).toBeLessThan(0.5);
   });
 
   it('a typed note survives export and reload', async () => {

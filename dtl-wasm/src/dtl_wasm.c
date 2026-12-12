@@ -25,12 +25,13 @@
 /*
  * adjustrate (db.exe DS:00CF), set in main (04f5:021e-027d) from PCALIBRATE (0434:090c, the NOP count
  * of a 60 us delay loop): <100 -> 10, <200 -> 9, <300 -> 8, <400 -> 7, <500 -> 6, <600 -> 5, else 0;
- * DT_play (04f5:2884) plays tempo - adjustrate chunks per step. The value is machine dependent; 5 is
- * the 386-class bucket (25-33 MHz). adjustrate 0 put the 15 shipped songs at 50-91 BPM, which the owner
- * hears as too slow; 5 puts them at 67-167 BPM (median 112). shortcut: one fixed machine, revisit if a
- * real-hardware recording disagrees.
+ * DT_play (04f5:2884) plays tempo - adjustrate chunks per step. The value is machine dependent; the
+ * owner chose DB.EXE on a 386, measured as the 6 bucket (thoughts/shared/research DTL facts, section 7):
+ * guitar rock.dtl tempo 13 -> 7 chunks = 104.6 ms per step. adjustrate 0 put the 15 shipped songs at
+ * 50-91 BPM, which the owner hears as too slow. shortcut: one fixed machine, revisit if a real-hardware
+ * recording disagrees.
  */
-#define DTL_ADJUSTRATE 5
+#define DTL_ADJUSTRATE 6
 /* Digital trigger byte 60 (all shipped songs) <-> grid note 49 (C-4, FT2 naming: sample at its own rate). */
 #define NOTE_SHIFT 11
 
