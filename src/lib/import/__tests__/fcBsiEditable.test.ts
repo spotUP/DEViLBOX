@@ -9,7 +9,6 @@ import { exportFCBSI } from '@/lib/export/FCBSIExporter';
 import { setGridBaseline, baselineOf } from '@/lib/song/gridBaseline';
 import { encodeStoredCell } from '@/engine/uade/UADEPatternEncoder';
 import { fcBsiWalk } from '@/engine/nuade/nuadeFcBsiWalk';
-import { modeStep } from '@/lib/import/formats/stepRowClock';
 import { populatePatternsFromChipRAM } from '@/engine/uade/UADEChipRAMPatternReader';
 import type { UADEChipEditor } from '@/engine/uade/UADEChipEditor';
 import { useTrackerStore } from '@/stores/useTrackerStore';
@@ -21,13 +20,13 @@ const load = async () => (await parseFCBSIFile(raw.buffer.slice(raw.byteOffset, 
 const diffAt = (a: Uint8Array, b: Uint8Array) => a.reduce<number[]>((l, v, k) => (v !== b[k] ? [...l, k] : l), []);
 
 describe('Future Composer BSI grid and export', () => {
-  it('grid time is audio time: row = most common step, no Fxx, each note on its tick row with EDx for its offset', async () => {
+  it('grid time is audio time: row = 6 ticks, no Fxx, each note on its tick row with EDx for its offset', async () => {
     const song = await load();
     const w = (await fcBsiWalk(bytes))!;
     const first = w.steps[0].tick;
     const last = w.steps[w.steps.length - 1];
     const speed = song.initialSpeed;
-    expect(speed).toBe(modeStep(w.steps.map((s) => s.ticks)));
+    expect(speed).toBe(6); // owner rule 2026-12-12: fixed 6 ticks a row, EDx for notes between rows
     const fxx = song.patterns.flatMap((p) => p.channels.flatMap((c) => c.rows.filter((r) => r.effTyp === 0x0f || r.effTyp2 === 0x0f)));
     expect(fxx).toEqual([]);
     expect(song.patterns.length * 64 * speed).toBeGreaterThanOrEqual(last.tick + last.ticks - first);
@@ -41,6 +40,9 @@ describe('Future Composer BSI grid and export', () => {
       expect(cell.note).not.toBe(0);
       expect([cell.effTyp, cell.eff]).toEqual(offset > 0 ? [0x0e, 0xd0 | offset] : [0, 0]);
     }
+    const edx = song.patterns.flatMap((p) => p.channels.flatMap((c) => c.rows.filter((r) => r.effTyp === 0x0e && r.eff >> 4 === 0xd)));
+    expect(edx.length).toBeGreaterThan(0);
+    expect(edx.every((r) => (r.eff & 0x0f) >= 1 && (r.eff & 0x0f) < 6)).toBe(true);
   });
 
   it('every cell with a place encodes back to its file byte, and the grid has notes', async () => {

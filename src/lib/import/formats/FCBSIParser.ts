@@ -5,7 +5,7 @@
  * sequences, 64 patterns of 256 bytes, the instrument table and the samples. A pattern byte below 0x30 is a note.
  *
  * Grid: nuade's replayer walks the song (nw_fcbsi_walk) and reports every sequencer step and every note byte a voice
- * starts. Grid time equals audio time at ONE row speed: the most common step length (stepRowClock modeStep). Each note
+ * starts. Grid time equals audio time at ONE row speed: 6 ticks (owner rule 2026-12-12, "fixed 6 ticks + EDx"). Each note
  * sits on the row its tick falls in with a note delay (EDx) of its offset into the row; silence is empty rows. No Fxx:
  * the playhead's tick follow ignores it, and the row clock already counts step lengths in ticks. The cell shows the note the byte plays (periodToGridNote of byte + sequence transpose); the
  * stored note is byte + 1 (byte 0 is a note). Saving writes each edited cell's byte back in place, so an unedited save
@@ -17,7 +17,7 @@ import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { fcBsiWalk } from '@/engine/nuade/nuadeFcBsiWalk';
 import { periodToGridNote } from '@/lib/amiga/periodNotes';
-import { makeRowClock, modeStep, setNoteDelay } from './stepRowClock';
+import { makeRowClock, setNoteDelay } from './stepRowClock';
 
 const ROWS = 64;
 const CHANNELS = 4;
@@ -40,7 +40,8 @@ export async function parseFCBSIFile(buffer: ArrayBuffer, filename: string): Pro
   const first = w.steps[0].tick;
   const last = w.steps[w.steps.length - 1];
   const endTick = last.tick + last.ticks - first;
-  const speed = modeStep(w.steps.map((s) => s.ticks));
+  // Fixed 6 ticks a row (owner rule 2026-12-12); a note between rows carries EDx (ED1..ED5) for its offset.
+  const speed = 6;
   const clock = makeRowClock([{ tick: 0, speed }]);
   const numPatterns = Math.ceil(clock.rowsForTicks(endTick) / ROWS);
   // shift: grid note minus stored note (byte + 1); maxStored: the highest stored note the transpose leaves room for.
