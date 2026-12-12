@@ -20,6 +20,7 @@
 import type { InstrumentConfig } from '@/types';
 import { cinter4ParseSampleName, cinter4ParamsToSampleName, cinter4ParamsToWords, type Cinter4Version } from '@/lib/import/formats/cinter4Params';
 import { readCinter4InstrumentParams, cinter4EffectiveWords, renderCinterVoice } from '@/engine/cinter4/cinter4Instrument';
+import { exportLoopPoints } from './exportLoopPoints';
 
 const MOD_HEADER_SIZE = 1084; // title(20) + 31×30 sample headers + 2 + 128 order + 4 tag
 
@@ -117,9 +118,10 @@ export function buildCinterModFromOpenMPT(
       name = inst.name;
       pcm = wavToInt8(inst.sample.audioBuffer);
       lengthWords = Math.floor(pcm.length / 2);
-      if (inst.sample.loop && inst.sample.loopEnd > inst.sample.loopStart) {
-        loopStart = Math.floor(inst.sample.loopStart / 2);
-        loopLength = Math.floor((inst.sample.loopEnd - inst.sample.loopStart) / 2);
+      const lp = exportLoopPoints(inst.sample, pcm.length);
+      if (lp.loopEnd > lp.loopStart) {
+        loopStart = Math.floor(lp.loopStart / 2);
+        loopLength = Math.floor((lp.loopEnd - lp.loopStart) / 2);
       }
     }
 

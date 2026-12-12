@@ -25,6 +25,7 @@ import type { TrackerCell, Pattern } from '@/types';
 import type { SoundMonConfig } from '@/types/instrument/exotic';
 import { noteToBpNote, soundMonStepIndex } from '@/lib/import/formats/SoundMonNotes';
 import { positionNoteTranspose } from './layoutPatch';
+import { exportLoopPoints } from './exportLoopPoints';
 
 export interface SoundMonExportResult {
   data: Blob;
@@ -398,8 +399,9 @@ export function exportSongToSoundMon(song: TrackerSong): SoundMonExportResult {
         try { pcm = extractPCM8FromWAV(inst.sample.audioBuffer); }
         catch { warnings.push(`Instrument ${i + 1}: PCM extraction failed.`); }
       }
-      const loop = inst.sample?.loopStart ?? 0;
-      const repeat = inst.sample?.loopEnd ? Math.max(2, (inst.sample.loopEnd - loop)) : 2;
+      const lp = exportLoopPoints(inst.sample, pcm.length);
+      const loop = lp.loopStart;
+      const repeat = lp.loopEnd > lp.loopStart ? Math.max(2, lp.loopEnd - loop) : 2;
       instrData.push({ isSynth: false, name: inst.name || '', pcm,
         volume: Math.min(64, Math.round((inst.volume ?? -6) > -60 ? 64 : 0)),
         loop, repeat, tableIdx: 0 });

@@ -32,6 +32,7 @@
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { encodeCBACell } from '@/engine/uade/encoders/ChuckBiscuitsEncoder';
+import { exportLoopPoints } from './exportLoopPoints';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -98,8 +99,7 @@ function extractSample(inst: TrackerSong['instruments'][0]): SampleInfo {
         pcm[j] = (s16 >> 8) & 0xFF;
       }
 
-      const loopStart = inst.sample?.loopStart ?? 0;
-      const loopEnd = inst.sample?.loopEnd ?? 0;
+      const { loopStart, loopEnd } = exportLoopPoints(inst.sample, pcm.length);
       const hasLoop = loopEnd > loopStart;
       const sampleRate = inst.sample?.sampleRate ?? 8363;
 

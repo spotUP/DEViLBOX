@@ -8,6 +8,7 @@ import type { InstrumentConfig } from '../../types/instrument';
 import { effectToVolumeColumnByte } from '../tracker/volumeColumn';
 import { originalSampleIfUnchanged } from '../import/InstrumentConverter';
 import { extractPCM8 } from './modExport';
+import { exportLoopPoints } from './exportLoopPoints';
 // EnvelopeConverter import removed - not currently used but available for future envelope export
 
 export interface XMExportOptions {
@@ -354,9 +355,8 @@ async function convertSamplerToXMInstrument(
     const panning = Math.round(((inst.pan + 100) / 200) * 255);
 
     // Loop points in bytes (8-bit samples = 1 byte/frame)
-    const loopStart = Math.max(0, sampleCfg.loopStart);
-    const loopEnd = Math.max(loopStart, sampleCfg.loopEnd);
-    const loopLength = sampleCfg.loop ? Math.max(0, loopEnd - loopStart) : 0;
+    const { loopStart, loopEnd } = exportLoopPoints(sampleCfg, rawPCM.byteLength);
+    const loopLength = loopEnd - loopStart;
 
     const loopType: 'none' | 'forward' | 'pingpong' =
       !sampleCfg.loop ? 'none' :

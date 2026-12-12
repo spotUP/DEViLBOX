@@ -16,6 +16,7 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { encodeQCCell } from '@/engine/uade/encoders/QuadraComposerEncoder';
 import { patchModuleByLayout } from './layoutPatch';
+import { exportLoopPoints } from './exportLoopPoints';
 
 // -- Binary helpers -----------------------------------------------------------
 
@@ -84,8 +85,7 @@ function extractSample(inst: TrackerSong['instruments'][number]): SampleInfo {
     pcm = padded;
   }
 
-  const loopStart = inst?.sample?.loopStart ?? 0;
-  const loopEnd = inst?.sample?.loopEnd ?? 0;
+  const { loopStart, loopEnd } = exportLoopPoints(inst?.sample, pcm.length);
   const hasLoop = loopEnd > loopStart && loopEnd <= pcm.length;
   const loopLength = hasLoop ? loopEnd - loopStart : 0;
 

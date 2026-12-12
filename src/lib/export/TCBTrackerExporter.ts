@@ -27,6 +27,7 @@
 import { patchModuleByLayout } from './layoutPatch';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { withPatternBreaks, padTo64Rows } from '@/lib/formats/patternBreakLength';
+import { exportLoopPoints } from './exportLoopPoints';
 
 const NUM_SAMPLES = 16;
 const HEADER_SIZE = 144;
@@ -116,8 +117,7 @@ function extractSampleFromInstrument(
     name: inst.name ?? '',
     volume,
     pcmSigned: pcm,
-    loopStart: inst.sample.loopStart ?? 0,
-    loopEnd: inst.sample.loopEnd ?? 0,
+    ...exportLoopPoints(inst.sample, pcm.length),
   };
 }
 

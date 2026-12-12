@@ -14,6 +14,7 @@
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { TrackerCell } from '@/types';
+import { exportLoopPoints } from './exportLoopPoints';
 
 // ── Amiga period table (same as AmigaUtils.ts) ─────────────────────────────
 // Index 0..35 → C-1 to B-3
@@ -343,9 +344,10 @@ export function exportAMOSMusicBank(song: TrackerSong): ArrayBuffer {
     writeU32BE(view, hdrBase + 0x00, sampleOff);
 
     // Repeat offset and loop length
-    const hasLoop = inst?.sample?.loop && (inst.sample.loopEnd ?? 0) > (inst.sample.loopStart ?? 0);
-    const loopStartBytes = hasLoop ? (inst.sample?.loopStart ?? 0) : 0;
-    const loopLenWords = hasLoop ? Math.floor(((inst.sample?.loopEnd ?? 0) - loopStartBytes) / 2) : 2;
+    const lp = exportLoopPoints(inst?.sample, pcm.length);
+    const hasLoop = lp.loopEnd > lp.loopStart;
+    const loopStartBytes = lp.loopStart;
+    const loopLenWords = hasLoop ? Math.floor((lp.loopEnd - loopStartBytes) / 2) : 2;
     const repeatOff = hasLoop ? sampleOff + loopStartBytes : sampleOff;
     writeU32BE(view, hdrBase + 0x04, repeatOff);
 

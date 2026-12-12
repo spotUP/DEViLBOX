@@ -28,6 +28,7 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { patchModuleByLayout, positionNoteTranspose } from './layoutPatch';
 import { fcVolSeqIndex, fcVolSequence } from '@/engine/uade/chipRamEncoders';
+import { exportLoopPoints } from './exportLoopPoints';
 
 function writeU16BE(view: DataView, off: number, val: number): void {
   view.setUint16(off, val, false);
@@ -138,8 +139,7 @@ export function exportFC(song: TrackerSong): ArrayBuffer {
         samplePCMs.push(pcm);
 
         // loopStart and loopLen in words (2 bytes each)
-        const loopStart = inst.sample?.loopStart ?? 0;
-        const loopEnd   = inst.sample?.loopEnd   ?? 0;
+        const { loopStart, loopEnd } = exportLoopPoints(inst.sample, pcm.length);
         const loopLen   = loopEnd > loopStart ? Math.ceil((loopEnd - loopStart) / 2) : 0;
         sampleDefs.push({
           len:       Math.ceil(frames / 2), // len in words

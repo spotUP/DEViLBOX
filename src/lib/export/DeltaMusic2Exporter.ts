@@ -20,6 +20,7 @@
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { patchModuleByLayout, positionNoteTranspose } from './layoutPatch';
+import { exportLoopPoints } from './exportLoopPoints';
 
 // ── Standard DM2 period table (85 entries, index 0 = no note) ────────────
 const DM2_PERIODS: number[] = [
@@ -302,9 +303,8 @@ export async function exportDeltaMusic2(
         sampleLenWords = Math.floor(pcm.length / 2);
 
         // Loop points
-        const loopStart = inst.sample!.loopStart ?? 0;
-        const loopEnd = inst.sample!.loopEnd ?? 0;
-        if (loopEnd > loopStart && inst.sample!.loop) {
+        const { loopStart, loopEnd } = exportLoopPoints(inst.sample, pcm.length);
+        if (loopEnd > loopStart) {
           repeatStartBytes = loopStart;
           repeatLenWords = Math.floor((loopEnd - loopStart) / 2);
         }

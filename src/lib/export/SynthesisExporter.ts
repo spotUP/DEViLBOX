@@ -26,6 +26,7 @@
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { patchModuleByLayout } from './layoutPatch';
+import { exportLoopPoints } from './exportLoopPoints';
 
 // ── Utility ────────────────────────────────────────────────────────────────
 
@@ -145,8 +146,7 @@ export async function exportSynthesis(
       sampleLengths.push(pcm.length);
 
       // Determine loop
-      const loopStart = inst.sample.loopStart ?? 0;
-      const loopEnd = inst.sample.loopEnd ?? 0;
+      const { loopStart, loopEnd } = exportLoopPoints(inst.sample, pcm.length);
       let waveformLength = 0;
       let repeatLength = 2; // default: no loop
 

@@ -29,6 +29,7 @@
  */
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
+import { exportLoopPoints } from './exportLoopPoints';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -212,8 +213,7 @@ function extractSample(inst: TrackerSong['instruments'][0]): DTMSampleData | nul
   }
 
   // Loop info
-  const loopStart = inst.sample?.loopStart ?? 0;
-  const loopEnd = inst.sample?.loopEnd ?? 0;
+  const { loopStart, loopEnd } = exportLoopPoints(inst.sample, pcm8.length);
   const loopLength = loopEnd > loopStart ? loopEnd - loopStart : 0;
 
   // Finetune: convert detune cents back to MOD finetune (0-15)

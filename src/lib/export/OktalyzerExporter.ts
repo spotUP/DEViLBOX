@@ -6,6 +6,7 @@
  */
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
+import { exportLoopPoints } from './exportLoopPoints';
 
 function writeStr(view: DataView, offset: number, str: string): void {
   for (let i = 0; i < str.length; i++) {
@@ -106,8 +107,7 @@ export function exportOktalyzer(song: TrackerSong): ArrayBuffer {
         const s16 = wav.getInt16(dataOffset + j * 2, true);
         pcm[j] = ((s16 >> 8) + 128) & 0xFF;
       }
-      loopStart = inst.sample.loopStart ?? 0;
-      loopEnd = inst.sample.loopEnd ?? 0;
+      ({ loopStart, loopEnd } = exportLoopPoints(inst.sample, frameCount));
     }
 
     samplePCMs.push(pcm);

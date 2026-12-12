@@ -17,6 +17,7 @@
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { encodeGameMusicCreatorCell } from '@/engine/uade/encoders/GameMusicCreatorEncoder';
+import { exportLoopPoints } from './exportLoopPoints';
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
@@ -75,11 +76,9 @@ export async function exportGameMusicCreator(
 
       // Loop: GMC loop is at the END of the sample
       // loopLength in words (1 word = 2 bytes)
-      const loopStart = inst.sample.loopStart ?? 0;
-      const loopEnd = inst.sample.loopEnd ?? 0;
+      const { loopStart, loopEnd } = exportLoopPoints(inst.sample, pcm.length);
       let loopLengthWords = 0;
-      // loopEnd defaults to the sample length when unlooped (createSamplerInstrument), so the loop flag decides.
-      if (inst.sample.loop && loopEnd > loopStart) {
+      if (loopEnd > loopStart) {
         loopLengthWords = Math.ceil((loopEnd - loopStart) / 2);
       }
 

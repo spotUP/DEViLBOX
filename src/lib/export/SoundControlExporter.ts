@@ -35,6 +35,7 @@
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { editedCells } from '@/lib/song/gridBaseline';
+import { exportLoopPoints } from './exportLoopPoints';
 
 // ── Binary write helpers ────────────────────────────────────────────────────
 
@@ -118,8 +119,7 @@ function extractSample(
     }
   }
 
-  const loopStartSamples = inst.sample?.loopStart ?? 0;
-  const loopEndSamples = inst.sample?.loopEnd ?? 0;
+  const { loopStart: loopStartSamples, loopEnd: loopEndSamples } = exportLoopPoints(inst.sample, frames);
 
   return {
     name: inst.name ?? '',

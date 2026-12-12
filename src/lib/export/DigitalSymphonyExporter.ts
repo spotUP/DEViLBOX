@@ -22,6 +22,7 @@ import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { TrackerCell } from '@/types';
 import { compressDSymLZW, decompressDSymLZW } from '@/lib/compression/DSymLZW';
 import { parseDigitalSymphonyFile } from '@/lib/import/formats/DigitalSymphonyParser';
+import { exportLoopPoints } from './exportLoopPoints';
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -313,9 +314,10 @@ export function exportDigitalSymphony(song: TrackerSong): ArrayBuffer {
     const nLength = pcm8 ? pcm8.length : 0;
 
     // Loop points are sample frames, as createSamplerInstrument writes them.
-    const loopEnabled = cfg.loop && cfg.loopType !== 'off';
-    const loopStart = loopEnabled ? Math.min(Math.round(cfg.loopStart ?? 0), nLength) : 0;
-    const loopEnd = loopEnabled ? Math.min(Math.round(cfg.loopEnd ?? 0), nLength) : 0;
+    const lp = exportLoopPoints(cfg, nLength);
+    const loopEnabled = lp.loopEnd > lp.loopStart;
+    const loopStart = Math.min(Math.round(lp.loopStart), nLength);
+    const loopEnd = Math.min(Math.round(lp.loopEnd), nLength);
     const loopLength = loopEnabled ? Math.max(loopEnd - loopStart, 0) : 0;
 
     // Volume 0-64 and finetune -8..7 live in the shared modPlayback metadata.

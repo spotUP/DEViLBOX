@@ -14,6 +14,7 @@ import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { Pattern } from '@/types';
 import { gridIsEdited } from '@/lib/song/gridBaseline';
 import { withPatternBreaks } from '@/lib/formats/patternBreakLength';
+import { exportLoopPoints } from './exportLoopPoints';
 
 export interface STXExportResult {
   data: Uint8Array;
@@ -154,8 +155,9 @@ export async function exportSTX(input: TrackerSong): Promise<STXExportResult> {
     const o = inst?.sample;
     const oLs = hv.getUint32(20, true), oLe = hv.getUint32(24, true);
     const oLoop = !!(hdr[31] & 1) && oLe > oLs && oLe <= origLen;
-    const nLs = Math.round(o?.loopStart ?? 0), nLe = Math.round(o?.loopEnd ?? 0);
-    const nLoop = !!o?.loop && nLe > nLs && nLe <= length;
+    const lp = exportLoopPoints(o, length);
+    const nLs = Math.round(lp.loopStart), nLe = Math.round(lp.loopEnd);
+    const nLoop = nLe > nLs && nLe <= length;
     if (frames && pcm && (nLoop !== oLoop || (nLoop && (nLs !== oLs || nLe !== oLe)) || (!hasOrig && nLoop))) {
       changed = true;
       hdr[31] = nLoop ? hdr[31] | 1 : hdr[31] & ~1;

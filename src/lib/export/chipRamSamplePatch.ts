@@ -20,6 +20,7 @@
  * unedited song stays byte-identical.
  */
 import type { InstrumentConfig, SampleConfig } from '@typedefs/instrument';
+import { exportLoopPoints } from './exportLoopPoints';
 
 /** 8-bit signed PCM of the instrument's sample (channel 0), from its WAV audioBuffer else its data URL. */
 export function samplePcm8(sample: SampleConfig | undefined): Int8Array | null {
@@ -89,9 +90,10 @@ export function applyChipRamSampleEdits(source: Uint8Array, instruments: readonl
     }
     if (sec.loopPtrField != null && sec.loopLenField != null) {
       const s = inst.sample;
-      const start = Math.min(s?.loopStart ?? 0, len) & ~1;
-      const end = Math.min(s?.loopEnd ?? 0, len) & ~1;
-      const looped = !!s?.loop && s.loopType !== 'off' && end - start > 2;
+      const lp = exportLoopPoints(s, len);
+      const start = Math.min(lp.loopStart, len) & ~1;
+      const end = Math.min(lp.loopEnd, len) & ~1;
+      const looped = !!s && s.loopType !== 'off' && end - start > 2;
       // The loop the module holds now, read as the parser reads it (a loop outside the sample is no loop). Write
       // the loop fields only when the wanted loop differs, so an untouched entry keeps its bytes.
       const curPtr = view.getUint32(sec.loopPtrField);

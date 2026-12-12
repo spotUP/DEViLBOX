@@ -16,6 +16,7 @@
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { parseUNICFile } from '@/lib/import/formats/UNICParser';
+import { exportLoopPoints } from './exportLoopPoints';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -166,8 +167,7 @@ async function buildUNIC(
         name: (inst.name ?? '').slice(0, 20),
         pcm,
         volume: pcm.length > 0 ? vol : 0,
-        loopStart: inst.sample?.loopStart ?? 0,
-        loopEnd: inst.sample?.loopEnd ?? 0,
+        ...exportLoopPoints(inst.sample, pcm.length),
         finetune,
       });
     } else {

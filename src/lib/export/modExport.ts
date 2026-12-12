@@ -24,6 +24,7 @@ import { leftOutInstrumentsWarning } from './moduleSampleInstruments';
 import { isWavBuffer, parseWavToAudioBuffer } from '@utils/audio/wavParser';
 import { bufferToAmigaPcm8 } from '@lib/audio/persistSampleBuffer';
 import { originalSampleIfUnchanged } from '@lib/import/InstrumentConverter';
+import { exportLoopPoints } from './exportLoopPoints';
 
 export interface ModExportOptions {
   bakeSynths?: boolean;
@@ -123,8 +124,7 @@ export async function exportSongToMOD(
     if (inst && pcm.length === 0 && options?.bakeSynths && inst.type !== 'sample') leftOut.push(inst);
     // MOD sample data is word-aligned; pad odd-length PCM by one byte.
     const evenPcm = (pcm.length & 1) ? (() => { const p = new Int8Array(pcm.length + 1); p.set(pcm); return p; })() : pcm;
-    const loopStartBytes = inst?.sample?.loopStart ?? 0;
-    const loopEndBytes = inst?.sample?.loopEnd ?? 0;
+    const { loopStart: loopStartBytes, loopEnd: loopEndBytes } = exportLoopPoints(inst?.sample, pcm.length);
     const loopLenBytes = loopEndBytes > loopStartBytes ? loopEndBytes - loopStartBytes : 0;
     // MOD volume is 0-64; instrument volume is dB. Default to full for real samples.
     let vol = 64;

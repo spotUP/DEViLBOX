@@ -26,6 +26,7 @@
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { encodeC67Pattern } from '@/engine/uade/encoders/CDFM67Encoder';
+import { exportLoopPoints } from './exportLoopPoints';
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -100,8 +101,7 @@ export async function exportCDFM67(
         warnings.push(`PCM instrument ${i + 1} "${inst.name}": failed to decode WAV data`);
       }
 
-      const loopStart = inst.sample?.loopStart ?? 0;
-      const loopEnd = inst.sample?.loopEnd ?? 0;
+      const { loopStart, loopEnd } = exportLoopPoints(inst.sample, pcm.length);
       const hasLoop = loopEnd > loopStart && loopEnd > 0;
 
       samplePCMs.push(pcm);

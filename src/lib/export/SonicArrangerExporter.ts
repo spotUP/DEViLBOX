@@ -21,6 +21,7 @@ import { editedCells } from '@/lib/song/gridBaseline';
 import { parseSonicArrangerFile } from '@/lib/import/formats/SonicArrangerParser';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { SonicArrangerConfig } from '@/types/instrument';
+import { exportLoopPoints } from './exportLoopPoints';
 
 // -- Binary write helpers (big-endian) ----------------------------------------
 
@@ -490,10 +491,11 @@ export async function exportSonicArranger(
       let repeatLenWords = 1; // 1 = no loop
 
       if (pcm.length > 0) {
-        if (sampleConfig && sampleConfig.loop && sampleConfig.loopEnd > sampleConfig.loopStart) {
+        const lp = exportLoopPoints(sampleConfig, pcm.length);
+        if (lp.loopEnd > lp.loopStart) {
           // Looping sample
-          waveformLenWords = Math.floor(sampleConfig.loopStart / 2);
-          repeatLenWords = Math.max(1, Math.floor((sampleConfig.loopEnd - sampleConfig.loopStart) / 2));
+          waveformLenWords = Math.floor(lp.loopStart / 2);
+          repeatLenWords = Math.max(1, Math.floor((lp.loopEnd - lp.loopStart) / 2));
           if (waveformLenWords === 0 && repeatLenWords * 2 >= pcm.length) {
             repeatLenWords = 0; // 0 = loop all
           }

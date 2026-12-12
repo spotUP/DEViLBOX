@@ -53,6 +53,7 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { gridNoteToStpByte } from '@/lib/import/formats/stpPitch';
 import { patchModuleByLayout } from './layoutPatch';
+import { exportLoopPoints } from './exportLoopPoints';
 
 // ── Binary helpers ─────────────────────────────────────────────────────────────
 
@@ -174,7 +175,7 @@ interface SampleData {
   loopLength: number; // in bytes
 }
 
-function extractSample(inst: { name?: string; sample?: { audioBuffer?: ArrayBuffer; loopStart?: number; loopEnd?: number }; volume?: number }): SampleData | null {
+function extractSample(inst: { name?: string; sample?: { audioBuffer?: ArrayBuffer; loop?: boolean; loopStart?: number; loopEnd?: number }; volume?: number }): SampleData | null {
   if (!inst.sample?.audioBuffer || inst.sample.audioBuffer.byteLength < 44) return null;
 
   const wav = new DataView(inst.sample.audioBuffer);
@@ -197,8 +198,7 @@ function extractSample(inst: { name?: string; sample?: { audioBuffer?: ArrayBuff
     }
   }
 
-  const loopStart = inst.sample.loopStart ?? 0;
-  const loopEnd = inst.sample.loopEnd ?? 0;
+  const { loopStart, loopEnd } = exportLoopPoints(inst.sample, pcm.length);
   const loopLength = loopEnd > loopStart ? loopEnd - loopStart : 0;
 
   // Volume: instrument volume is in dB (-60..0), map to 0-64

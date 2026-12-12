@@ -26,6 +26,7 @@
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { encodeStoredCell } from '@/engine/uade/UADEPatternEncoder';
+import { exportLoopPoints } from './exportLoopPoints';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -100,8 +101,7 @@ function extractSample(inst: TrackerSong['instruments'][number]): SampleInfo | n
 
   const volume = Math.min(64, Math.max(0, inst.metadata?.modPlayback?.defaultVolume ?? 64));
   const finetune = inst.metadata?.modPlayback?.finetune ?? 0;
-  const loopStart = inst.sample.loopStart ?? 0;
-  const loopEnd = inst.sample.loopEnd ?? 0;
+  const { loopStart, loopEnd } = exportLoopPoints(inst.sample, pcm.length);
   const loopLen = loopEnd > loopStart ? loopEnd - loopStart : 2;
 
   return {

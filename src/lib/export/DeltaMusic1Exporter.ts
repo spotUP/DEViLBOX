@@ -22,6 +22,7 @@ import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { DeltaMusic1Config } from '@/types';
 import { noteToDM1Index, gridEffectToDm1 } from '@/lib/import/formats/DeltaMusic1Notes';
 import { patchModuleByLayout, positionNoteTranspose } from './layoutPatch';
+import { exportLoopPoints } from './exportLoopPoints';
 
 // -- Constants ---------------------------------------------------------------
 
@@ -128,8 +129,7 @@ export async function exportDeltaMusic1(
       }
       sampleLenWords = Math.ceil(frames / 2);
 
-      const loopStart = inst.sample?.loopStart ?? 0;
-      const loopEnd = inst.sample?.loopEnd ?? 0;
+      const { loopStart, loopEnd } = exportLoopPoints(inst.sample, frames);
       if (loopEnd > loopStart) {
         repeatStartWords = Math.floor(loopStart / 2);
         repeatLenWords = Math.ceil((loopEnd - loopStart) / 2);

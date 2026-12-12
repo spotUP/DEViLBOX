@@ -16,6 +16,7 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { TrackerCell } from '@/types';
 import { encodeJCCell } from '@/engine/uade/encoders/JamCrackerEncoder';
+import { exportLoopPoints } from './exportLoopPoints';
 
 export interface JamExportResult {
   data: Blob;
@@ -130,7 +131,8 @@ export function buildJamBytes(
     } else if (inst.sample?.audioBuffer) {
       try {
         const pcm = extractPCM8FromWAV(inst.sample.audioBuffer);
-        const hasLoop = (inst.sample.loopEnd ?? 0) > (inst.sample.loopStart ?? 0);
+        const lp = exportLoopPoints(inst.sample, pcm.length);
+        const hasLoop = lp.loopEnd > lp.loopStart;
         instrFlags.push(hasLoop ? 0x01 : 0x00);
         pcmBuffers.push(pcm);
       } catch {

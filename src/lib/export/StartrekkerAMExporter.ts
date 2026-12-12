@@ -21,6 +21,7 @@ import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { NT_FULL_SIZE, writeAMBlock, writeNTHeader } from '@/engine/startrekker-am/stamNtBlock';
 import { DEFAULT_STARTREKKER_AM } from '@/types/instrument/defaults';
 import { encodeStartrekkerAMCell } from '@/engine/uade/encoders/StartrekkerAMEncoder';
+import { exportLoopPoints } from './exportLoopPoints';
 
 // ── Constants ───────────────────────────────────────────────────────────────
 
@@ -110,9 +111,8 @@ function buildMODFile(song: TrackerSong): Uint8Array {
       samplePCMs.push(pcm);
       sampleLens.push(Math.ceil(frames / 2)); // length in words
       sampleVols.push(Math.min(64, inst.volume ?? 64));
-      sampleLoopStarts.push(Math.ceil((inst.sample?.loopStart ?? 0) / 2));
-      const loopEnd = inst.sample?.loopEnd ?? 0;
-      const loopStart = inst.sample?.loopStart ?? 0;
+      const { loopStart, loopEnd } = exportLoopPoints(inst.sample, frames);
+      sampleLoopStarts.push(Math.ceil(loopStart / 2));
       sampleLoopLens.push(loopEnd > loopStart ? Math.ceil((loopEnd - loopStart) / 2) : 1);
     } else {
       samplePCMs.push(new Uint8Array(0));

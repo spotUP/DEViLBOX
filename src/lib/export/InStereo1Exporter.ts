@@ -26,6 +26,7 @@ import type { Pattern, TrackerCell } from '@/types';
 import { isInStereo1Format, parseInStereo1File } from '@/lib/import/formats/InStereo1Parser';
 import { xmToIs10Index } from '@/engine/uade/encoders/InStereo1Encoder';
 import { sampleIsEdited } from '@/lib/song/gridBaseline';
+import { exportLoopPoints } from './exportLoopPoints';
 
 // ── Write helpers (big-endian) ──────────────────────────────────────────────
 
@@ -402,9 +403,8 @@ export async function exportInStereo1(song: TrackerSong): Promise<InStereo1Expor
           pcmData,
         });
 
-        const loopStart = inst.sample.loopStart ?? 0;
-        const loopEnd = inst.sample.loopEnd ?? 0;
-        const hasLoop = inst.sample.loop && loopEnd > loopStart;
+        const { loopStart, loopEnd } = exportLoopPoints(inst.sample, pcmData.length);
+        const hasLoop = loopEnd > loopStart;
 
         // repeatLength: 0 = full loop, 2 = no loop, else actual loop length
         let repeatLength = 2; // no loop

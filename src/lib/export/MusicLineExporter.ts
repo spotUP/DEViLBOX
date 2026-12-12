@@ -22,6 +22,7 @@ import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { parseMusicLineFile } from '@/lib/import/formats/MusicLineParser';
 import type { Pattern } from '@/types';
 import type { InstrumentConfig } from '@/types/instrument';
+import { exportLoopPoints } from './exportLoopPoints';
 
 // ── Sequential binary writer ───────────────────────────────────────────────
 
@@ -267,11 +268,9 @@ function getInstVolumeML(inst: InstrumentConfig): number {
 function buildInstData(inst: InstrumentConfig, smplIdx: number, pcmLen: number): Uint8Array {
   const vol = getInstVolumeML(inst);
   const smplLenWords = Math.floor(pcmLen / 2);
-  const loop = inst.sample?.loop ?? false;
-  const loopStart = inst.sample?.loopStart ?? 0;
-  const loopEnd = inst.sample?.loopEnd ?? 0;
+  const { loopStart, loopEnd } = exportLoopPoints(inst.sample, pcmLen);
   const loopStartWords = Math.floor(loopStart / 2);
-  const loopLenWords = (loop && loopEnd > loopStart) ? Math.floor((loopEnd - loopStart) / 2) : 0;
+  const loopLenWords = (loopEnd > loopStart) ? Math.floor((loopEnd - loopStart) / 2) : 0;
   const smplType = inst.metadata?.mlSynthConfig?.waveformType ?? 0;
 
   const w = new ByteWriter();
@@ -317,10 +316,8 @@ function buildInstData(inst: InstrumentConfig, smplIdx: number, pcmLen: number):
  */
 function buildSmplExtraAndMeta(inst: InstrumentConfig, pcmLen: number): Uint8Array {
   const smplLenWords = Math.floor(pcmLen / 2);
-  const loop = inst.sample?.loop ?? false;
-  const loopStart = inst.sample?.loopStart ?? 0;
-  const loopEnd = inst.sample?.loopEnd ?? 0;
-  const loopLenWords = (loop && loopEnd > loopStart) ? Math.floor((loopEnd - loopStart) / 2) : 0;
+  const { loopStart, loopEnd } = exportLoopPoints(inst.sample, pcmLen);
+  const loopLenWords = (loopEnd > loopStart) ? Math.floor((loopEnd - loopStart) / 2) : 0;
   const smplType = inst.metadata?.mlSynthConfig?.waveformType ?? 0;
 
   const w = new ByteWriter();
@@ -476,8 +473,8 @@ function instrumentEdits(song: TrackerSong, pristine: TrackerSong, src: Uint8Arr
     if (vol !== getInstVolumeML(was)) { dv.setUint16(58, vol); changed = true; }
     const isWave = !!was.metadata?.mlSynthConfig;
     const loopWords = (c: InstrumentConfig) => {
-      const st = c.sample?.loopStart ?? 0, en = c.sample?.loopEnd ?? 0;
-      return [Math.floor(st / 2), c.sample?.loop && en > st ? Math.floor((en - st) / 2) : 0];
+      const { loopStart: st, loopEnd: en } = exportLoopPoints(c.sample, extractPcm(c).length);
+      return [Math.floor(st / 2), en > st ? Math.floor((en - st) / 2) : 0];
     };
     const [ls, ll] = loopWords(inst), [ols, oll] = loopWords(was);
     if (!isWave && (ls !== ols || ll !== oll)) { dv.setUint16(54, ls); dv.setUint16(56, ll); changed = true; }

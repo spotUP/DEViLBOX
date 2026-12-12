@@ -23,6 +23,7 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { encode669Cell } from '@/engine/uade/encoders/Composer667Encoder';
 import { patchModuleByLayout } from './layoutPatch';
+import { exportLoopPoints } from './exportLoopPoints';
 
 // -- Constants ----------------------------------------------------------------
 
@@ -107,8 +108,7 @@ function extractSample(
     }
   }
 
-  const loopStart = inst.sample.loopStart ?? 0;
-  const loopEnd = inst.sample.loopEnd ?? 0;
+  const { loopStart, loopEnd } = exportLoopPoints(inst.sample, frames);
 
   return {
     name: (inst.name ?? '').slice(0, 13),

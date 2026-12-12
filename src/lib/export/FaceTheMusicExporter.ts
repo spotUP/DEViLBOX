@@ -39,6 +39,7 @@ import { EMPTY_CELL, type TrackerCell } from '@/types';
 import { encodeFtmEventStream } from '@/engine/uade/encoders/FaceTheMusicEncoder';
 import { cellFieldsEqual } from '@/engine/uade/UADEPatternEncoder';
 import { parseFaceTheMusicFile } from '@/lib/import/formats/FaceTheMusicParser';
+import { exportLoopPoints } from './exportLoopPoints';
 
 // -- Constants ---------------------------------------------------------------
 
@@ -192,8 +193,7 @@ function extractSample(
     }
   }
 
-  const loopStart = sample.loopStart ?? 0;
-  const loopEnd = sample.loopEnd ?? 0;
+  const { loopStart, loopEnd } = exportLoopPoints(sample, pcm.length);
   const loopLength = loopEnd > loopStart ? loopEnd - loopStart : 0;
 
   // Validate loop points against PCM length

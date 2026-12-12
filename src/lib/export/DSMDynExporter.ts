@@ -26,6 +26,7 @@
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { withPatternBreaks } from '@/lib/formats/patternBreakLength';
+import { exportLoopPoints } from './exportLoopPoints';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -244,12 +245,11 @@ export async function exportDSMDyn(
     output[hOff + 26] = Math.min(64, Math.max(0, vol));
 
     // loopStart (u16LE, bytes)
-    const loopStart = inst?.sample?.loopStart ?? 0;
+    const { loopStart, loopEnd } = exportLoopPoints(inst?.sample, pcmLen);
     setU16LE(view, hOff + 27, loopStart & 0xFFFF);
 
     // loopLength (u16LE, bytes)
-    const loopEnd = inst?.sample?.loopEnd ?? 0;
-    const hasLoop = inst?.sample?.loop && loopEnd > loopStart;
+    const hasLoop = loopEnd > loopStart;
     const loopLength = hasLoop ? (loopEnd - loopStart) : 0;
     setU16LE(view, hOff + 29, loopLength & 0xFFFF);
 

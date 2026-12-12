@@ -6,6 +6,7 @@
 
 import { patchDigi1Module } from '@/lib/import/formats/DigiBooster1Layout';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
+import { exportLoopPoints } from './exportLoopPoints';
 
 function writeStr(buf: Uint8Array, offset: number, str: string, len: number): void {
   for (let i = 0; i < len; i++) {
@@ -154,8 +155,9 @@ export function exportDigiBooster(song: TrackerSong): ArrayBuffer {
     const pcm = samplePCMs[i];
     writeStr(smplData, smplPos, inst?.name ?? '', 30);
     writeU32BE(smplView, smplPos + 30, pcm.length);
-    writeU32BE(smplView, smplPos + 34, inst?.sample?.loopStart ?? 0);
-    writeU32BE(smplView, smplPos + 38, inst?.sample?.loopEnd ?? 0);
+    const lp = exportLoopPoints(inst?.sample, pcm.length);
+    writeU32BE(smplView, smplPos + 34, lp.loopStart);
+    writeU32BE(smplView, smplPos + 38, lp.loopEnd);
     smplData[smplPos + 42] = 64;  // volume
     smplPos += 50;
     smplData.set(pcm, smplPos);

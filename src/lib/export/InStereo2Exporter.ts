@@ -19,6 +19,7 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { patchModuleByLayout } from './layoutPatch';
 import type { InStereo2Config } from '@/types/instrument';
+import { exportLoopPoints } from './exportLoopPoints';
 
 export interface InStereo2ExportResult {
   data: Blob;
@@ -251,9 +252,8 @@ export async function exportInStereo2(song: TrackerSong): Promise<InStereo2Expor
     const pcm = extractSamplePCM(inst);
     samplePCMs.push(pcm);
 
-    const loopStart = inst.sample?.loopStart ?? 0;
-    const loopEnd = inst.sample?.loopEnd ?? 0;
-    const hasLoop = loopEnd > loopStart && loopEnd > 0;
+    const { loopStart, loopEnd } = exportLoopPoints(inst.sample, pcm.length);
+    const hasLoop = loopEnd > loopStart;
 
     let oneShotLength: number;
     let repeatLength: number;

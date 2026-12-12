@@ -25,6 +25,7 @@
  */
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
+import { exportLoopPoints } from './exportLoopPoints';
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -180,8 +181,7 @@ export async function exportDSS(
     }
 
     const sample = inst.sample;
-    const loopStartSamples = sample?.loopStart ?? 0;
-    const loopEndSamples   = sample?.loopEnd ?? 0;
+    const { loopStart: loopStartSamples, loopEnd: loopEndSamples } = exportLoopPoints(sample, pcm.length);
     const hasLoop = loopEndSamples > loopStartSamples;
 
     // DSS stores one-shot length and loop length separately.

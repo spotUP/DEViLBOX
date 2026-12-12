@@ -30,6 +30,7 @@
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { encodeNRUCell } from '@/engine/uade/encoders/NRUEncoder';
+import { exportLoopPoints } from './exportLoopPoints';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -241,9 +242,8 @@ export async function exportNRU(
     const lengthW = byteLen >> 1;
 
     // Loop info
-    const loopStart = inst.sample?.loopStart ?? 0;
-    const loopEnd   = inst.sample?.loopEnd ?? 0;
-    const hasLoop   = inst.sample?.loop && loopEnd > loopStart;
+    const { loopStart, loopEnd } = exportLoopPoints(inst.sample, pcm.length);
+    const hasLoop   = loopEnd > loopStart;
 
     let loopStartW = 0;
     let loopLenW   = 1; // 1 = no loop (NRU convention)

@@ -27,6 +27,7 @@
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { parseZoundMonitorFile } from '@/lib/import/formats/ZoundMonitorParser';
+import { exportLoopPoints } from './exportLoopPoints';
 
 // ── Constants ───────────────────────────────────────────────────────────────
 
@@ -243,8 +244,7 @@ export async function exportZoundMonitor(
       writeU16BE(output, off + 46, lenWords & 0xFFFF);
 
       // Repeat length in words (u16BE at offset 48)
-      const loopStart = inst.sample?.loopStart ?? 0;
-      const loopEnd = inst.sample?.loopEnd ?? 0;
+      const { loopStart, loopEnd } = exportLoopPoints(inst.sample, sampleLen * 2);
       const replen = loopEnd > loopStart ? Math.floor((loopEnd - loopStart) / 2) : 1;
       writeU16BE(output, off + 48, replen & 0xFFFF);
 

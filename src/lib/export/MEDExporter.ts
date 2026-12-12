@@ -9,6 +9,7 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { MED_NOTE_BASE_TRANSPOSE } from '@/lib/import/formats/MEDParser';
 import { unpackMmdc, repackMmdc } from '@/lib/import/formats/mmdcCodec';
+import { exportLoopPoints } from './exportLoopPoints';
 
 function writeU16BE(view: DataView, off: number, val: number): void {
   view.setUint16(off, val, false);
@@ -163,8 +164,7 @@ export function exportMED(song: TrackerSong): ArrayBuffer {
       view.setUint8(base + 5, 64);                         // volume=64
 
       const inst = song.instruments[i];
-      const loopStart = inst?.sample?.loopStart ?? 0;
-      const loopEnd   = inst?.sample?.loopEnd   ?? 0;
+      const { loopStart, loopEnd } = exportLoopPoints(inst?.sample, pcm.length);
       writeU16BE(view, base + 6, Math.ceil(loopStart / 2));
       writeU16BE(view, base + 8, Math.ceil(Math.max(0, loopEnd - loopStart) / 2));
     }

@@ -15,6 +15,7 @@ import type { TrackerCell } from '@/types';
 import { pcm8ToWAV } from '@/lib/import/formats/AmigaUtils';
 import { wavFrames } from './STXExporter';
 import { withPatternBreaks } from '@/lib/formats/patternBreakLength';
+import { exportLoopPoints } from './exportLoopPoints';
 
 export interface ULTExportResult {
   data: Uint8Array;
@@ -220,8 +221,9 @@ export async function exportULT(input: TrackerSong): Promise<ULTExportResult> {
     const bpf = is16 ? 2 : 1;
     const oLs = Math.floor(v.getUint32(b + 44, true) / bpf), oLe = Math.min(Math.floor(v.getUint32(b + 48, true) / bpf), Math.floor(len / bpf));
     const oLoop = !!(flags & 8) && oLe > oLs;
-    const nLs = Math.round(o?.loopStart ?? 0), nLe = Math.round(o?.loopEnd ?? 0);
-    const nLoop = !!o?.loop && nLe > nLs && nLe <= len / bpf;
+    const lp = exportLoopPoints(o, Math.floor(len / bpf));
+    const nLs = Math.round(lp.loopStart), nLe = Math.round(lp.loopEnd);
+    const nLoop = nLe > nLs && nLe <= len / bpf;
     if (o && (nLoop !== oLoop || (nLoop && (nLs !== oLs || nLe !== oLe)))) {
       head[b + 61] = nLoop ? (flags | 8) : (flags & ~(8 | 16));
       if (nLoop) { hv.setUint32(b + 44, nLs * bpf, true); hv.setUint32(b + 48, nLe * bpf, true); }

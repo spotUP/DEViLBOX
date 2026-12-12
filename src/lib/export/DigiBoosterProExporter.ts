@@ -22,6 +22,7 @@
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { parseDigiBoosterProFile, DBM_RAW_EFFECT_BASE } from '@/lib/import/formats/DigiBoosterProParser';
+import { exportLoopPoints } from './exportLoopPoints';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -213,10 +214,9 @@ function extractSampleData(
       beView.setInt16(i * 2, s16, false); // big-endian
     }
 
-    const hasLoop = inst.sample.loop === true;
-    const loopStart = inst.sample.loopStart ?? 0;
-    const loopEnd = inst.sample.loopEnd ?? frames;
-    const loopLength = hasLoop ? Math.max(0, loopEnd - loopStart) : 0;
+    const { loopStart, loopEnd } = exportLoopPoints(inst.sample, frames);
+    const hasLoop = loopEnd > loopStart;
+    const loopLength = loopEnd - loopStart;
     let flags = 0;
     if (hasLoop) {
       flags |= 0x01;
@@ -234,10 +234,9 @@ function extractSampleData(
       pcmBE[i] = (u8 - 128) & 0xFF; // unsigned → signed
     }
 
-    const hasLoop = inst.sample.loop === true;
-    const loopStart = inst.sample.loopStart ?? 0;
-    const loopEnd = inst.sample.loopEnd ?? frames;
-    const loopLength = hasLoop ? Math.max(0, loopEnd - loopStart) : 0;
+    const { loopStart, loopEnd } = exportLoopPoints(inst.sample, frames);
+    const hasLoop = loopEnd > loopStart;
+    const loopLength = loopEnd - loopStart;
     let flags = 0;
     if (hasLoop) {
       flags |= 0x01;

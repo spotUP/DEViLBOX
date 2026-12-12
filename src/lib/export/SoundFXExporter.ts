@@ -64,6 +64,7 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig } from '@/types/instrument/defaults';
 import { encodeSoundFXCell } from '@/engine/uade/encoders/soundfxCellCodec';
+import { exportLoopPoints } from './exportLoopPoints';
 
 export interface SoundFXExportResult {
   data: Blob;
@@ -120,10 +121,8 @@ export async function exportSoundFX(
           continue;
         }
 
-        const loopStart = inst.sample.loopStart ?? 0;
-        const loopEnd = inst.sample.loopEnd ?? 0;
-        // loopEnd defaults to the sample length when unlooped (createSamplerInstrument), so the loop flag decides.
-        const loopLength = inst.sample.loop && loopEnd > loopStart ? (loopEnd - loopStart) : 0;
+        const { loopStart, loopEnd } = exportLoopPoints(inst.sample, pcm.length);
+        const loopLength = loopEnd - loopStart;
 
         // Volume: instrument volume is in dB (-60 to 0), convert to 0-64
         let vol = 64;

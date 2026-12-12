@@ -20,6 +20,7 @@ import {
   type Cinter4Version,
 } from '@/lib/import/formats/cinter4Params';
 import { cinter4EffectiveWords, renderCinterVoice, readCinter4InstrumentParams } from '@/engine/cinter4/cinter4Instrument';
+import { exportLoopPoints } from './exportLoopPoints';
 
 export interface Cinter4ModExportOptions extends MODExportOptions {
   /**
@@ -126,9 +127,10 @@ export async function exportCinterMod(
       if (!originalSamples[inst.id]) {
         const pcm = wavToInt8(inst.sample.audioBuffer);
         if (pcm.length > 0) {
-          const loopLen = inst.sample.loop ? Math.max(0, inst.sample.loopEnd - inst.sample.loopStart) : 0;
+          const lp = exportLoopPoints(inst.sample, pcm.length);
+          const loopLen = lp.loopEnd - lp.loopStart;
           const volume = Math.round(Math.max(0, Math.min(64, 64 * Math.pow(10, (inst.volume ?? 0) / 20))));
-          originalSamples[inst.id] = makeParsedSample(inst.id, inst.name, pcm, inst.sample.loopStart, loopLen, volume);
+          originalSamples[inst.id] = makeParsedSample(inst.id, inst.name, pcm, lp.loopStart, loopLen, volume);
         }
       }
       return { ...inst, synthType: 'Sampler' };

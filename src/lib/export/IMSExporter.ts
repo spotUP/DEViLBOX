@@ -22,6 +22,7 @@
 import { withPatternBreaks } from '@/lib/formats/patternBreakLength';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { encodeIMSCell } from '@/engine/uade/encoders/IMSEncoder';
+import { exportLoopPoints } from './exportLoopPoints';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -117,8 +118,7 @@ export async function exportIMS(
         sampleLengths.push(lenWords);
 
         // Loop info (stored as byte offsets in TrackerSong, convert to words)
-        const loopStart = inst.sample?.loopStart ?? 0;
-        const loopEnd = inst.sample?.loopEnd ?? 0;
+        const { loopStart, loopEnd } = exportLoopPoints(inst.sample, frames);
         const loopStartWords = Math.floor(loopStart / 2);
         const loopLenWords = loopEnd > loopStart
           ? Math.ceil((loopEnd - loopStart) / 2)
