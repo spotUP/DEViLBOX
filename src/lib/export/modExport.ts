@@ -167,11 +167,19 @@ export async function exportSongToMOD(
   const output = new Uint8Array(HEADER + patternBytes + pcmBytes);
 
   // ── Header ──────────────────────────────────────────────────────────────────
-  writeStr(output, 0, title.slice(0, 20), 20);
+  // A name the import trimmed (space padding, control bytes, bytes after the NUL) is written as the file had it while unchanged.
+  const modData = importMetadata?.sourceFormat === 'MOD' ? importMetadata.modData : undefined;
+  // A song libopenmpt opened (M&K!, FA08 ...) has no MOD import metadata: its file's header holds the same fields.
+  const file = !modData?.rawSampleNames && song.libopenmptFileData && song.libopenmptFileData.byteLength >= 1084 ? new Uint8Array(song.libopenmptFileData) : undefined;
+  const fileStr = (off: number, len: number) => (file ? String.fromCharCode(...file.subarray(off, off + len)) : undefined);
+  // Importers drop control bytes and padding differently (MODParser trims, libopenmpt maps them): compare printable text only.
+  const printable = (s: string) => s.split('\0')[0].replace(/[\x00-\x1f]/g, '').trim();
+  const asRead = (raw: string | undefined, now: string) => (raw !== undefined && printable(now) === printable(raw) ? raw : now);
+  writeStr(output, 0, asRead(modData?.rawTitle ?? fileStr(0, 20), title.slice(0, 20)), 20);
   for (let i = 0; i < MAX_SAMPLES; i++) {
     const base = 20 + i * 30;
     const s = slots[i];
-    writeStr(output, base, s.name, 22);
+    writeStr(output, base, asRead(modData?.rawSampleNames?.[i] ?? fileStr(20 + i * 30, 22), s.name), 22);
     writeU16BE(output, base + 22, Math.floor(s.pcm.length / 2)); // length in words
     output[base + 24] = s.finetune & 0x0F;
     output[base + 25] = s.volume & 0xFF;
@@ -180,7 +188,6 @@ export async function exportSongToMOD(
   }
   output[950] = songLength & 0xFF;
   // Restart position and tag as the MOD import read them (FLT4, a restart of 13, ...); 127 / M.K. otherwise.
-  const modData = importMetadata?.sourceFormat === 'MOD' ? importMetadata.modData : undefined;
   output[951] = modData ? modData.restartPosition & 0xFF : 127;
   for (let i = 0; i < 128; i++) output[952 + i] = i < order.length ? order[i] : 0;
   const keepTag = modData?.moduleType?.length === 4 && song.numChannels === NUM_CHANNELS;

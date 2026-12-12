@@ -517,6 +517,9 @@ export interface ImportMetadata {
     patternOrderTable: number[]; // Pattern playback order (0-255 entries)
     /** Header volume of slots with no sample data (slot id -> 0-64); the MOD exporter writes it back. */
     emptySlotVolumes?: Record<number, number>;
+    /** The file's 20-byte title and 22-byte sample names, one char per byte (padding, control bytes kept); written back while the name is unchanged. */
+    rawTitle?: string;
+    rawSampleNames?: string[];
   };
 
   // Preserve original samples

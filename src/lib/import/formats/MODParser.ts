@@ -199,6 +199,9 @@ export async function parseMOD(buffer: ArrayBuffer, filename: string): Promise<{
     });
   });
   metadata.modData!.emptySlotVolumes = Object.fromEntries(emptySlotVolumes);
+  const rawBytes = (off: number, len: number) => String.fromCharCode(...new Uint8Array(buffer, off, len));
+  metadata.modData!.rawTitle = rawBytes(0, 20);
+  metadata.modData!.rawSampleNames = Array.from({ length: 31 }, (_, i) => rawBytes(20 + i * 30, 22));
 
   return { header, patterns, instruments, metadata };
 }
