@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseFurnaceSong } from '../../import/formats/FurnaceSongParser';
-import { arpTable, frameTempos, furnaceTickOf, furnaceToMds, Lossy, macroStep, mdsPsgPitch, furnaceDacGain, furnaceDacTable, pcmDacAtt, pcmDacScale, pcmGain, portaEnvelope, psgEnvelope, pitchEnvelope, relPitchAbs, portaPath, psgFix, psgVibMap, psgOffsets, vibNodeOff, vibOffsets, vibratoEnvelope, fmVibMap } from '../md/mdsSong';
+import { arpTable, frameTempos, furnaceTickOf, furnaceToMds, Lossy, macroStep, mdsPsgPitch, furnaceDacGain, furnaceDacTable, pcmDacAtt, pcmDacScale, pcmGain, portaEnvelope, psgEnvelope, psgEnvReleases, pitchEnvelope, relPitchAbs, portaPath, psgFix, psgVibMap, psgOffsets, vibNodeOff, vibOffsets, vibratoEnvelope, fmVibMap } from '../md/mdsSong';
 
 const ROOT = join(__dirname, '../../../..');
 // Bytes per command e0..ff, opcode included (mdsdrv.68k @cmd_length_table, as mdsSong.ts farLayout has it).
@@ -194,6 +194,15 @@ describe('PSG envelope rate', () => {
     expect(frames(env)).toBe(26);
     expect(steps(env).slice(0, 4)).toEqual([0x30, 0x21, 0x22, 0x13]);
     expect(env.slice(0, 7)).toEqual([0x30, 0x02, 3, 0x21, 0x02, 6, 0x22]);
+  });
+  it('a release point holds step rel at the driver sustain `01`; a release plays rel one more tick, then the rest (Shovel_Knight_Title PSG)', () => {
+    const dec = [15, 14, 13, 12, 12, 0];
+    const relIns = { macros: [{ code: 0, type: 0, mode: 0, length: dec.length, data: dec, speed: 1, delay: 0, loop: -1, release: 1 }] } as unknown as Parameters<typeof psgEnvelope>[0];
+    const lossy = new Lossy(), env = psgEnvelope(relIns, 184, lossy);
+    expect(env).toEqual([0x10, 0x02, 3, 0x11, 0x01, 0x11, 0x12, 0x23, 0x1f, 0x01, 0x00]);
+    expect(psgEnvReleases(env)).toBe(true);
+    expect(psgEnvReleases(psgEnvelope(ins, 184, new Lossy()))).toBe(false);
+    expect(lossy.list()).toEqual([]);
   });
 });
 

@@ -392,29 +392,52 @@ function framesOf(tv: { vals: number[]; loop: number }, tickHz: number, phase?: 
 export function psgEnvelope(ins: FurnaceInstrument | undefined, version: number, lossy: Lossy, tickHz = NTSC_HZ, phase?: HitPhase): number[] {
   const m = macro(ins, MACRO_VOL, version);
   if (!m) return [0x10, 0x01, 0x00];
-  const { vals, loop } = framesOf(ticksOf(m, lossy, 'PSG volume'), tickHz, phase);
-  const out: number[] = [];
-  let loopPos = -1;
-  const steps: number[] = [];
-  for (let t = 0; t < vals.length;) {
-    if (t === loop) loopPos = steps.length;
-    let n = 1;
-    while (n < 15 && t + n < vals.length && vals[t + n] === vals[t] && t + n !== loop) n++;
-    steps.push((n << 4) | (15 - Math.max(0, Math.min(15, vals[t]))));
-    t += n;
-  }
-  // Furnace silences a PSG note-off at once (no release point); the driver walks the remaining steps one per frame after key off
-  // (mds_psg_update_env), so every step after the first sits behind `02 <its pos>`: a no-op jump while held, silence once keyed off.
-  if (steps.length * 3 + 1 <= 0xff) {
-    const at = steps.map((_, k) => (k ? 3 * k : 0));
-    for (let k = 0; k < steps.length; k++) { if (k) out.push(0x02, at[k]); out.push(steps[k]); }
-    return loopPos >= 0 ? [...out, 0x02, at[loopPos]] : [...out, 0x01, 0x00];
+  // Release point (macroInt.cpp doMacro): held, the macro plays steps 0..rel and holds rel (or loops loop..rel); a release (=== / REL)
+  // goes on from rel+1. The driver's `01` is that point: held it sustains, a key-off reads on past it (mds_psg_update_env).
+  const len = m.length, lp = m.loop >= 0 && m.loop < len && m.loop !== 255 ? m.loop : -1;
+  const rel = m.release >= 0 && m.release < len ? m.release : -1;
+  if (rel >= 0 && lp >= 0 && lp < rel && rel < len - 1) lossy.add('PSG volume macro loop before its release point (a release silences)');
+  const relOn = rel >= 0 && rel < len - 1 && !(lp >= 0 && lp < rel);
+  const held = framesOf(ticksOf(rel >= 0 ? { ...m, length: rel + 1, loop: lp <= rel ? lp : -1, release: -1 } : m, lossy, 'PSG volume'), tickHz, phase);
+  // The release tick still plays rel (pos-- held it there), rel+1 one macro step later. shortcut: exact at speed 1; at speed > 1 the
+  // release lands on a step boundary.
+  const relM = relOn ? { ...m, data: m.data.slice(rel, len), length: len - rel, loop: lp >= 0 ? lp - rel : -1, delay: 0, release: -1 } : undefined;
+  const steps = (tv: { vals: number[]; loop: number }) => {
+    const out: number[] = [];
+    let loopPos = -1;
+    for (let t = 0; t < tv.vals.length;) {
+      if (t === tv.loop) loopPos = out.length;
+      let n = 1;
+      while (n < 15 && t + n < tv.vals.length && tv.vals[t + n] === tv.vals[t] && t + n !== tv.loop) n++;
+      out.push((n << 4) | (15 - Math.max(0, Math.min(15, tv.vals[t]))));
+      t += n;
+    }
+    return { out, loopPos };
+  };
+  const h = steps(held), r = relM ? steps(framesOf(ticksOf(relM, lossy, 'PSG volume'), tickHz)) : undefined;
+  // Furnace silences a PSG note-off at once; the driver walks the remaining steps one per frame after key off
+  // (mds_psg_update_env), so every held step after the first sits behind `02 <its pos>`: a no-op jump while held, silence once keyed
+  // off. Past `01` the key-off has set sustain again, so the release steps run plain. A hard note-off on an envelope with a release
+  // gets an E1 first (furnaceToMds), which stops the envelope at once.
+  const hb = h.out.length * 3 - 2;
+  if (hb + 3 + (r ? r.out.length + 2 : 0) <= 0xff) {
+    const at = h.out.map((_, k) => (k ? 3 * k : 0)), out: number[] = [];
+    for (let k = 0; k < h.out.length; k++) { if (k) out.push(0x02, at[k]); out.push(h.out[k]); }
+    if (!r) return h.loopPos >= 0 ? [...out, 0x02, at[h.loopPos]] : [...out, 0x01, 0x00];
+    out.push(0x01, ...r.out);
+    return r.loopPos >= 0 ? [...out, 0x02, hb + 1 + r.loopPos] : [...out, 0x01, 0x00];
   }
   lossy.add('PSG volume macro too long for a key-off jump per step (note-off walks the rest of the envelope)');
-  out.push(...steps);
-  if (loopPos >= 0) return [...out, 0x02, loopPos];
+  const out = [...h.out, ...(r ? [0x01, ...r.out] : [])], lpos = r ? (r.loopPos >= 0 ? h.out.length + 1 + r.loopPos : -1) : h.loopPos;
+  if (lpos >= 0) return [...out, 0x02, lpos];
   return [...out, 0x01, 0x00];
 }
+
+/** True when a PSG envelope has a release section after its sustain `01` (not only the closing `01 00`). */
+export const psgEnvReleases = (env: number[]): boolean => {
+  for (let i = 0; i < env.length; i += env[i] === 0x02 ? 2 : 1) if (env[i] === 0x01 && i < env.length - 2) return true;
+  return false;
+};
 
 /** Pitch envelope from an absolute pitch macro (1/128 semitone, Furnace linear pitch) in $100-per-semitone units. */
 export function pitchEnvelope(rm: FurnaceMacro, lossy: Lossy, tickHz = NTSC_HZ): number[] | undefined {
@@ -1127,6 +1150,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
     // the tick per channel), so an order boundary that restated every voice put the last channels' key-ons 4-6 ms after the tick
     // (Fancy_Promenard 3.86 s PSG2 +4.1 ms); Furnace writes nothing there.
     let drvVoice = -1;
+    let psgEnv = -1; // PSG envelope item of the last E1
     let dacMode = false, furnaceDac = false, sOff = 0; // sOff: 90xx-92xx offset bytes (playback.cpp chan.sampleOff, kept across rows)
     type Tok = { cmd: 'note' | 'tie' | 'rest'; n: number; t: number; pre: number[] };
     // A chunk's last token waits for the next chunk's first row: a 30xx note there keys it off one tick early (bytes stay the chunk's own).
@@ -1165,7 +1189,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         // EA on a dummy id sets the noise mode: an OP2-OP4 track leaves the LFO to OP1's channel 2 track.
         const lfo = songLfo && kind === 'fm' && op <= 1 ? [0xea, lfoOf(ins)] : [];
         const e1 = chunkStart && kind === 'fm' && vIns === drvVoice ? [] : [0xe1, vIns];
-        if (kind === 'fm') drvVoice = vIns;
+        if (kind === 'fm') drvVoice = vIns; else psgEnv = vIns;
         if (chunkStart && arpHold !== undefined) return [...e1, ...lfo, ...peg, 0xeb, 0, 0xe4, arpHold & 0xff, ...kvsCmd(outV, true)];
         return [...e1, ...lfo, ...peg, 0xeb, r.mtab + 1, ...tr, ...kvsCmd(outV, true)];
       };
@@ -1477,6 +1501,9 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         // A carried ECxx timer ending on this row's tick fires after the row runs (playback.cpp ticks cut after nextRow), so it keys off this row's note too.
         const rowCut = cutHere(delay), cutRow = rowCut && !isNote;
         if (rowCut && isNote) lossy.add('ECxx timer ending on a note row (Furnace keys the note off at once)');
+        // Furnace's note-off / ECxx silences a PSG note at once (sms.cpp NOTE_OFF), a release (=== / REL) only releases its macros: an
+        // envelope with a release section needs E1 (envelope stopped, mds cmd_ins_psg_env) before a hard key-off.
+        if ((cutRow || (isOff && nv === 253)) && sounding && kind !== 'fm' && psgEnv >= 0 && psgEnvReleases(items[psgEnv])) cmds.push(0xe1, psgEnv);
         if (cutRow) sounding = false;
         if (isNote || isOff || cutRow || cmds.length || i === 0 || rt0) {
           const prev = tok.length ? { t: tok.pop()!, emit } : carry;
