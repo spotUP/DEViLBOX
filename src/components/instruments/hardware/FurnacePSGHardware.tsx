@@ -11,7 +11,8 @@
 
 import React, { useRef, useEffect, useMemo, useCallback } from 'react';
 import { SDLHardwareWrapper, type SDLModule } from './SDLHardwareWrapper';
-import type { FurnaceConfig, SynthType } from '@typedefs/instrument';
+import { FurnaceMacroType, type FurnaceConfig, type SynthType } from '@typedefs/instrument';
+import { applyAyPanelControl, macroFirstStep, type AyPanelControl } from '@/lib/furnace/chipMacroProfiles';
 
 interface FurnacePSGHardwareProps {
   config: FurnaceConfig;
@@ -112,6 +113,19 @@ function getChipSubtype(config: FurnaceConfig, synthType?: SynthType): number {
   return CHIP_SUBTYPE_MAP[config.chipType] ?? 0;
 }
 
+/* ── AY: the panel's controls are the instrument's macros ──────────────── */
+
+const isAySubtype = (subtype: number): boolean => subtype === 5 || subtype === 14;
+
+/** The AY mixer step 1 (WAVE macro: bit 0 tone, bit 1 noise, bit 2 envelope); Furnace's default is tone. */
+const ayMixer = (config: FurnaceConfig): number => macroFirstStep(config.macros, FurnaceMacroType.WAVE) ?? 1;
+
+const AY_PANEL_CONTROLS: Partial<Record<number, AyPanelControl>> = {
+  [PARAM.WAVEFORM]: 'source',
+  [PARAM.NOISE]: 'noise',
+  [PARAM.AY_ENV_SHAPE]: 'envelopeShape',
+};
+
 /* ── Config → Buffer serialization (22 bytes, PSG_CONFIG_SIZE) ─────────── */
 /*
  * Buffer layout (from furnace_psg.h):
@@ -199,6 +213,11 @@ function configToBuffer(config: FurnaceConfig, synthType?: SynthType): Uint8Arra
     if (config.c64?.filterBP)                         flags |= 0x40; // bit6 = filterBP
     if (config.c64?.filterHP)                         flags |= 0x80; // bit7 = filterHP
   }
+  if (isAySubtype(subtype)) {
+    const mixer = ayMixer(config);
+    buf[1] = mixer & 4 ? 2 : mixer & 1 ? 0 : mixer & 2 ? 1 : 0;
+    if (mixer & 2) flags |= 0x01;
+  }
   buf[3] = flags;
 
   /* --- Envelope section (8 bytes) [4-11] — chip-dependent --- */
@@ -260,7 +279,7 @@ function configToBuffer(config: FurnaceConfig, synthType?: SynthType): Uint8Arra
     /* AY / PSG / AY8930 */
     buf[18] = config.psg?.noiseMode === 'periodic' ? 1 : 0;
     buf[19] = config.psg?.width ?? 0;
-    buf[20] = 0; /* ayEnvShape — stored on config if present */
+    buf[20] = macroFirstStep(config.macros, FurnaceMacroType.EX2) ?? 0;
     buf[21] = 0; /* reserved */
   }
 
@@ -282,6 +301,13 @@ export const FurnacePSGHardware: React.FC<FurnacePSGHardwareProps> = ({ config, 
     mod.onParamChange = (paramId: number, value: number) => {
       const c = { ...configRef.current };
       const subtype = getChipSubtype(c, synthType);
+      const ayControl = isAySubtype(subtype) ? AY_PANEL_CONTROLS[paramId] : undefined;
+      if (ayControl) {
+        const ay = { ...c, macros: applyAyPanelControl(c.macros, ayControl, value) };
+        configRef.current = ay;
+        onChangeRef.current(ay);
+        return;
+      }
 
       switch (paramId) {
         /* ── General params ────────────────────────────── */

@@ -224,3 +224,41 @@ export function withMacroFirstStep(macros: readonly FurnaceMacro[], code: number
   out[i] = { ...macros[i], data: [value, ...macros[i].data.slice(1)] };
   return out;
 }
+
+/** AY envelope shape the mixer's envelope bit starts with when the instrument has none: repeating saw down. */
+export const AY_DEFAULT_ENVELOPE_SHAPE = 8;
+
+/**
+ * `macros` with the AY mixer (WAVE macro, bit 2 = envelope) starting at `mixer`. Furnace's ay.cpp plays the
+ * envelope bit with whatever shape and period the chip holds, which is shape 0 at period 0 after reset: a
+ * decay to silence within a millisecond. So turning the envelope on also fills the empty shape slot (EX2)
+ * and, when both auto-envelope slots (EX3, ALG) are empty, sets auto-envelope 1:1 so the envelope repeats
+ * at the note's pitch, as an AY instrument in Furnace needs to be heard.
+ */
+export function withAyMixer(macros: readonly FurnaceMacro[], mixer: number): FurnaceMacro[] {
+  let out = withMacroFirstStep(macros, FurnaceMacroType.WAVE, mixer);
+  if ((mixer & 4) === 0) return out;
+  if (macroFirstStep(out, FurnaceMacroType.EX2) === undefined) {
+    out = withMacroFirstStep(out, FurnaceMacroType.EX2, AY_DEFAULT_ENVELOPE_SHAPE);
+  }
+  if (macroFirstStep(out, FurnaceMacroType.EX3) === undefined && macroFirstStep(out, FurnaceMacroType.ALG) === undefined) {
+    out = withMacroFirstStep(withMacroFirstStep(out, FurnaceMacroType.EX3, 1), FurnaceMacroType.ALG, 1);
+  }
+  return out;
+}
+
+/** An AY panel control of the PSG hardware UI. */
+export type AyPanelControl = 'source' | 'noise' | 'envelopeShape';
+
+/**
+ * An AY panel edit as the macros Furnace's ay.cpp plays: the Tone / Noise / Envelope source buttons
+ * (value 0/1/2) set the mixer, the noise box toggles its noise bit, the shape knob is the EX2 macro.
+ */
+export function applyAyPanelControl(macros: readonly FurnaceMacro[], control: AyPanelControl, value: number): FurnaceMacro[] {
+  const mixer = macroFirstStep(macros, FurnaceMacroType.WAVE) ?? 1;
+  switch (control) {
+    case 'source': return withAyMixer(macros, (1 << value) | (value !== 1 ? mixer & 2 : 0)); // the noise box's bit stays
+    case 'noise': return withAyMixer(macros, value ? mixer | 2 : mixer & ~2);
+    case 'envelopeShape': return withMacroFirstStep(macros, FurnaceMacroType.EX2, value);
+  }
+}

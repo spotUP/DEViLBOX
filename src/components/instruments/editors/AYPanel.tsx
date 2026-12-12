@@ -10,7 +10,7 @@ import { FurnaceMacroType, type FurnaceConfig, type FurnaceMacro } from '@typede
 import { Button } from '@components/ui/Button';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
-import { AY_ENVELOPE_SHAPE_NAMES, macroFirstStep, withMacroFirstStep } from '@/lib/furnace/chipMacroProfiles';
+import { AY_ENVELOPE_SHAPE_NAMES, macroFirstStep, withAyMixer, withMacroFirstStep } from '@/lib/furnace/chipMacroProfiles';
 import { ayEnvelopePoints } from '@/lib/furnace/ayEnvelope';
 
 export interface AYPanelProps {
@@ -88,7 +88,7 @@ export const AYPanel: React.FC<AYPanelProps> = ({ config, onChange, showNoise = 
             key={bit}
             label={label}
             value={(mixer & bit) !== 0}
-            onChange={(on) => setFirst(FurnaceMacroType.WAVE, on ? mixer | bit : mixer & ~bit)}
+            onChange={(on) => onChange({ macros: withAyMixer(macrosRef.current, on ? mixer | bit : mixer & ~bit) })}
             tone="primary"
           />
         ))}
