@@ -1505,6 +1505,89 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
 
   return (
     <div className="space-y-3" ref={containerRef} tabIndex={0} style={{ outline: 'none' }}>
+      {/* ─── Waveform canvas ─────────────────────────────────────── */}
+      <div
+        className={
+          'relative rounded-lg overflow-hidden border-2 transition-colors ' +
+          (isFileDraggingRef.current
+            ? 'border-accent-primary border-dashed bg-accent-primary/10'
+            : 'border-dark-border')
+        }
+        data-sample-drop-zone="true"
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
+      >
+        <canvas
+          ref={canvasRef}
+          className="w-full h-[150px]"
+          style={{ touchAction: 'none' }}
+          onPointerDown={handleCanvasPointerDown}
+          onPointerMove={handleCanvasPointerMove}
+          // Slice view: no select-all, a whole-sample selection is what Delete would wipe.
+          onDoubleClick={(e) => { e.preventDefault(); if (!showBeatSlicer) selectAll(); }}
+          onContextMenu={showBeatSlicer ? (e) => { e.preventDefault(); openSliceMenuAt(e.clientX, e.clientY); } : undefined}
+          {...(showBeatSlicer ? sliceLongPress : {})}
+        />
+        <canvas
+          ref={playheadCanvasRef}
+          className="absolute inset-0 w-full h-[150px] pointer-events-none"
+          
+        />
+        {/* Slice view: hit class label at each slice start; dimmed = detected, solid = set by hand. Click to change. */}
+        {showBeatSlicer && audioBuffer && slicer.slices.map((sl, i) => {
+          const hitClass = sl.hitClass ?? slicer.hitClasses[i];
+          const span = viewEnd - viewStart || 1;
+          const left = (sl.startFrame / audioBuffer.length - viewStart) / span;
+          const right = (sl.endFrame / audioBuffer.length - viewStart) / span;
+          if (!hitClass || right <= 0 || left >= 1) return null;
+          return (
+            <Button variant="ghost" size="sm"
+              key={sl.id} type="button"
+              className={`absolute bottom-1 px-1 rounded-sm text-[9px] font-mono text-text-inverse truncate ${sl.hitClass ? '' : 'opacity-50'}`}
+              style={{ left: `calc(${Math.max(0, left) * 100}% + 6px)`, maxWidth: `${(Math.min(1, right) - Math.max(0, left)) * 100}%`, backgroundColor: HIT_CLASS_COLORS[hitClass] }}
+              title={`Slice ${i + 1}: ${hitClassLabel(hitClass)} (${sl.hitClass ? 'set by hand' : 'detected'}). Click to change.`}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                setSelectedSliceId(sl.id);
+                setSliceMenu({ pos: { x: e.clientX, y: e.clientY }, kind: 'hitClass', index: i, frame: sl.startFrame });
+              }}
+            >
+              {hitClassLabel(hitClass)}
+            </Button>
+          );
+        })}
+        {isLoading && (
+          <div className="absolute inset-0 bg-dark-bg/80 flex items-center justify-center">
+            <div className="animate-spin w-8 h-8 border-2 border-accent-primary border-t-transparent rounded-full" />
+          </div>
+        )}
+      </div>
+
+      {/* ─── Minimap (when zoomed) ───────────────────────────────── */}
+      {audioBuffer && isZoomed && (
+        <canvas
+          ref={minimapRef}
+          className="w-full h-[20px] rounded border border-dark-border cursor-pointer"
+          
+          onClick={handleMinimapClick}
+        />
+      )}
+
+      {/* ─── Beat Slicer: actions and controls under the waveform ─── */}
+      {showBeatSlicer && audioBuffer && (
+        <BeatSlicerPanel slicer={slicer} audioBuffer={audioBuffer} onClose={() => setShowBeatSlicer(false)} />
+      )}
+      {sliceMenu && (
+        <ContextMenu
+          position={sliceMenu.pos}
+          onClose={() => setSliceMenu(null)}
+          items={sliceMenu.kind === 'hitClass'
+            ? sliceHitClassMenuItems(slicer, sliceMenu.index)
+            : sliceContextMenuItems(slicer, { onAddMarkerHere: () => addSliceMarkerAt(sliceMenu.frame) })}
+        />
+      )}
+
       {/* ─── Header ──────────────────────────────────────────────── */}
       <div className="flex items-center justify-between">
         <h3 className="font-mono text-text-primary text-sm font-bold flex items-center gap-2">
@@ -1659,89 +1742,6 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
       {/* ─── UADE Paula Debugger (all UADE instruments) ──────────── */}
       {instrument.uadeChipRam != null && (
         <UADEDebuggerPanel instruments={allInstruments} />
-      )}
-
-      {/* ─── Waveform canvas ─────────────────────────────────────── */}
-      <div
-        className={
-          'relative rounded-lg overflow-hidden border-2 transition-colors ' +
-          (isFileDraggingRef.current
-            ? 'border-accent-primary border-dashed bg-accent-primary/10'
-            : 'border-dark-border')
-        }
-        data-sample-drop-zone="true"
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-      >
-        <canvas
-          ref={canvasRef}
-          className="w-full h-[150px]"
-          style={{ touchAction: 'none' }}
-          onPointerDown={handleCanvasPointerDown}
-          onPointerMove={handleCanvasPointerMove}
-          // Slice view: no select-all, a whole-sample selection is what Delete would wipe.
-          onDoubleClick={(e) => { e.preventDefault(); if (!showBeatSlicer) selectAll(); }}
-          onContextMenu={showBeatSlicer ? (e) => { e.preventDefault(); openSliceMenuAt(e.clientX, e.clientY); } : undefined}
-          {...(showBeatSlicer ? sliceLongPress : {})}
-        />
-        <canvas
-          ref={playheadCanvasRef}
-          className="absolute inset-0 w-full h-[150px] pointer-events-none"
-          
-        />
-        {/* Slice view: hit class label at each slice start; dimmed = detected, solid = set by hand. Click to change. */}
-        {showBeatSlicer && audioBuffer && slicer.slices.map((sl, i) => {
-          const hitClass = sl.hitClass ?? slicer.hitClasses[i];
-          const span = viewEnd - viewStart || 1;
-          const left = (sl.startFrame / audioBuffer.length - viewStart) / span;
-          const right = (sl.endFrame / audioBuffer.length - viewStart) / span;
-          if (!hitClass || right <= 0 || left >= 1) return null;
-          return (
-            <Button variant="ghost" size="sm"
-              key={sl.id} type="button"
-              className={`absolute bottom-1 px-1 rounded-sm text-[9px] font-mono text-text-inverse truncate ${sl.hitClass ? '' : 'opacity-50'}`}
-              style={{ left: `calc(${Math.max(0, left) * 100}% + 6px)`, maxWidth: `${(Math.min(1, right) - Math.max(0, left)) * 100}%`, backgroundColor: HIT_CLASS_COLORS[hitClass] }}
-              title={`Slice ${i + 1}: ${hitClassLabel(hitClass)} (${sl.hitClass ? 'set by hand' : 'detected'}). Click to change.`}
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                setSelectedSliceId(sl.id);
-                setSliceMenu({ pos: { x: e.clientX, y: e.clientY }, kind: 'hitClass', index: i, frame: sl.startFrame });
-              }}
-            >
-              {hitClassLabel(hitClass)}
-            </Button>
-          );
-        })}
-        {isLoading && (
-          <div className="absolute inset-0 bg-dark-bg/80 flex items-center justify-center">
-            <div className="animate-spin w-8 h-8 border-2 border-accent-primary border-t-transparent rounded-full" />
-          </div>
-        )}
-      </div>
-
-      {/* ─── Minimap (when zoomed) ───────────────────────────────── */}
-      {audioBuffer && isZoomed && (
-        <canvas
-          ref={minimapRef}
-          className="w-full h-[20px] rounded border border-dark-border cursor-pointer"
-          
-          onClick={handleMinimapClick}
-        />
-      )}
-
-      {/* ─── Beat Slicer: actions and controls under the waveform ─── */}
-      {showBeatSlicer && audioBuffer && (
-        <BeatSlicerPanel slicer={slicer} audioBuffer={audioBuffer} onClose={() => setShowBeatSlicer(false)} />
-      )}
-      {sliceMenu && (
-        <ContextMenu
-          position={sliceMenu.pos}
-          onClose={() => setSliceMenu(null)}
-          items={sliceMenu.kind === 'hitClass'
-            ? sliceHitClassMenuItems(slicer, sliceMenu.index)
-            : sliceContextMenuItems(slicer, { onAddMarkerHere: () => addSliceMarkerAt(sliceMenu.frame) })}
-        />
       )}
 
       {/* ─── Hidden file input ───────────────────────────────────── */}
