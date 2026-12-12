@@ -26,6 +26,7 @@ struct Cell {
   int sampleOffset = -1;    // file offset of the byte holding the sample (0xD0+s, or s<<1 after 0xF0/0x1x), -1: none
   int ornamentOffset = -1;  // file offset of the ornament byte (0x40+o or 0xF0+o), -1: none
   bool lineStart = false;   // a line was decoded here (distinguishes D0 empty line from no line)
+  int lineBegin = -1, lineEnd = -1;  // file bytes of the line (opcodes, end byte, effect params), for a verbatim copy
 };
 
 struct SampleTick {
@@ -37,7 +38,10 @@ struct SampleTick {
 struct Sample { int loop = 0; std::vector<SampleTick> ticks; bool present = false; };
 struct Ornament { int loop = 0; std::vector<int> offsets; bool present = false; };
 
-struct Pattern { int rows = 0; std::vector<Cell> cell[3]; /* cell[ch][row] */ bool channelEndsMatch = true; };
+struct Pattern {
+  int rows = 0; std::vector<Cell> cell[3]; /* cell[ch][row] */ bool channelEndsMatch = true;
+  int at[3] = {-1, -1, -1}, end[3] = {-1, -1, -1};  // channel stream file range read (A: up to its 0x00 terminator)
+};
 
 struct Module {
   std::string magic, title, author;
@@ -45,6 +49,7 @@ struct Module {
   int noteTable = 0;     // header byte 99
   int speed = 3;         // byte 100
   int loopPos = 0;       // byte 102
+  int patPtr = 0;        // bytes 103..104: pattern table (6 bytes per pattern: A, B, C stream offsets)
   std::vector<int> positions;  // pattern index per position
   Sample samples[32];
   Ornament ornaments[16];

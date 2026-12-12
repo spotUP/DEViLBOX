@@ -1,12 +1,11 @@
 /**
  * Grid edits for a PT3 song playing on the aylet engine (the real Z80 player reads the module in Z80 memory).
  *
- * A grid note is the note byte the decoder found on that line (pt3NoteOffsets); the C++ module encodes the new note
- * (pt3_encode_note, the song's own note table) and the byte goes into the running tune's memory (AyletEngine.poke),
- * the .ay file (next load, export) and, for a .pt3 song, the module file (save, export). Every encoded byte ends the
- * line like the note byte it replaces, so the line layout stays. An instrument (= PT3 sample) or ornament edit
- * rewrites the line's existing sample / ornament byte in place (pt3_encode_sample / pt3_encode_ornament, same length). Lines with no note or sample byte, volumes
- * and effects are not edited: adding a byte would shift the module.
+ * Every edit goes through the C++ encoder (pt3Apply -> pt3_apply): the channel streams whose cells changed are
+ * re-encoded with the song's own opcodes, the rest of the module keeps its bytes. Note / sample / ornament changes
+ * rewrite the line's own bytes in place; volume and effect changes (also in empty cells) re-encode the line, and a
+ * stream that grows moves to the end of the module with its pattern table entry repointed. The live path and the
+ * .pt3 export (Pt3Exporter) share this one encoder.
  *
  * Two layouts:
  * - .pt3 song: zxtuneFileData is the module; ayFileData is the S.V. Bulba wrapper ending with the module, loaded at
@@ -14,48 +13,58 @@
  * - .ay EMUL song with the module in a memory block (pt3ModuleAt): the module is a view into ayFileData and the
  *   tune's own player reads it at pt3ModuleAt.z80Addr.
  */
+import type { TrackerCell } from '@/types';
 import type { TrackerSong } from '../TrackerReplayer';
 import type { LiveCellEdit } from '../replayer/liveCellEdits';
 
 /**
- * Writes each edit's note / sample / ornament byte into `file` (the PT3 module) in place and returns the bytes
- * written plus the Z80 address the .ay build loads the module at. Bytes that already play the cell's value are left
- * alone, so passing every grid cell of an unedited song writes nothing. The live path and the .pt3 export
- * (Pt3Exporter) share this.
+ * The module `file` with the song's grid plus `edits` encoded into it. Only the patterns the edits touch are sent,
+ * so an unedited song (or edits that repeat what the module plays) returns `file` byte for byte. `lossy` counts
+ * cells PT3 has no form for (unknown effect, note outside the note table, ...).
  */
-export async function writePt3Edits(song: TrackerSong, file: Uint8Array, edits: readonly LiveCellEdit[]): Promise<{ written: Array<[number, number]>; moduleAddr: number }> {
-  const written: Array<[number, number]> = [];
-  const offsets = song.pt3NoteOffsets;
-  if (!offsets) return { written, moduleAddr: 0 };
-  const { pt3EncodeNotes } = await import('./pt3EditWasm');
-  const { bytes, moduleAddr, xmOf, sampleByte, ornamentByte } = await pt3EncodeNotes(file.slice(), edits.map((e) => e.cell.note ?? 0));
-  const put = (off: number, b: number) => { file[off] = b; written.push([off, b]); };
-  edits.forEach(({ pattern, row, channel, cell }, i) => {
-    const off = offsets[pattern]?.[row]?.[channel] ?? -1;
-    if (off >= 0 && bytes[i] >= 0 && off < file.length && xmOf(file[off]) !== (cell.note ?? 0)) put(off, bytes[i]);
-    const sOff = song.pt3SampleOffsets?.[pattern]?.[row]?.[channel] ?? -1;
-    const b = sOff >= 0 && sOff < file.length && cell.instrument ? sampleByte(file[sOff], cell.instrument) : -1;
-    if (b >= 0 && b !== file[sOff]) put(sOff, b);
-    const oOff = song.pt3OrnamentOffsets?.[pattern]?.[row]?.[channel] ?? -1;
-    const ob = oOff >= 0 && oOff < file.length && (cell.ornament ?? -1) >= 0 ? ornamentByte(file[oOff], cell.ornament!) : -1;
-    if (ob >= 0 && ob !== file[oOff]) put(oOff, ob);
-  });
-  return { written, moduleAddr };
+export async function writePt3Edits(song: TrackerSong, file: Uint8Array, edits: readonly LiveCellEdit[]): Promise<{ bytes: Uint8Array; lossy: number; moduleAddr: number }> {
+  const grid = new Map<number, TrackerCell[][]>();
+  for (const { pattern, row, channel, cell } of edits) {
+    const pat = song.patterns[pattern];
+    if (!pat) continue;
+    let rows = grid.get(pattern);
+    if (!rows) {
+      rows = Array.from({ length: pat.length }, (_, r) => pat.channels.slice(0, 3).map((c) => c.rows[r]));
+      grid.set(pattern, rows);
+    }
+    if (rows[row] && channel < 3) rows[row][channel] = cell;
+  }
+  const { pt3Apply } = await import('./pt3EditWasm');
+  return pt3Apply(file, grid);
 }
 
 export async function applyPt3ModuleEdits(song: TrackerSong, edits: readonly LiveCellEdit[]): Promise<void> {
   if (!song.pt3NoteOffsets || !song.ayFileData) return;
-  const ay = new Uint8Array(song.ayFileData);
   const embedded = song.pt3ModuleAt;
   if (!embedded && !song.zxtuneFileData) return;
+  const ay = new Uint8Array(song.ayFileData);
   const file = embedded
     ? ay.subarray(embedded.offset, embedded.offset + embedded.length)
     : new Uint8Array(song.zxtuneFileData!);
-  const { written, moduleAddr } = await writePt3Edits(song, file, edits);
-  if (written.length === 0) return;
-  // .pt3: the wrapper ends with the module; mirror the bytes there. Embedded: `file` already is the module inside the .ay file.
-  if (!embedded) for (const [off, b] of written) ay[ay.length - file.length + off] = b;
+  const { bytes, lossy, moduleAddr } = await writePt3Edits(song, file, edits);
+  if (lossy > 0) console.warn(`[PT3] ${lossy} edited cell(s) have no PT3 form and were not written`);
+  const pokes: Array<[number, number]> = [];
+  for (let off = 0; off < bytes.length; off++) if (off >= file.length || bytes[off] !== file[off]) pokes.push([off, bytes[off]]);
+  if (pokes.length === 0) return;
+  if (bytes.length === file.length) {
+    file.set(bytes);  // embedded: `file` is the module inside the .ay file
+    if (!embedded) ay.set(bytes, ay.length - file.length);
+  } else if (embedded) {
+    // shortcut: an .ay memory block cannot grow in place (the tune's own player and data sit around it); an edit that
+    // moves a stream is not written. Upgrade by rebuilding the EMUL block list when such edits are needed.
+    console.warn('[PT3] edit needs a larger module; the .ay memory block cannot grow, edit not written');
+    return;
+  } else {
+    const { pt3AyBuild } = await import('./pt3EditWasm');
+    song.zxtuneFileData = bytes.slice().buffer;
+    song.ayFileData = await pt3AyBuild(bytes);
+  }
   const z80At = embedded ? embedded.z80Addr : moduleAddr;
   const { AyletEngine } = await import('../aylet/AyletEngine');
-  if (AyletEngine.hasInstance()) AyletEngine.getInstance().poke(written.map(([off, b]) => [z80At + off, b]));
+  if (AyletEngine.hasInstance()) AyletEngine.getInstance().poke(pokes.map(([off, b]) => [z80At + off, b]));
 }

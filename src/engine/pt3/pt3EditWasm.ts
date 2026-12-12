@@ -20,7 +20,6 @@ export interface Pt3EditModule {
   _pt3_pattern_rows(p: number): number;
   _pt3_xm_note(n: number): number;
   _pt3_pattern(p: number): number;
-  _pt3_encode_note(xm: number): number;
   _pt3_grid_close(): void;
   _pt3_ay_build(ptr: number, size: number): number;
   _pt3_ay_size(): number;
@@ -29,8 +28,9 @@ export interface Pt3EditModule {
   _pt3_sample_loop(i: number): number;
   _pt3_ornament_len(i: number): number;
   _pt3_ornament_loop(i: number): number;
-  _pt3_encode_sample(stored: number, s: number): number;
-  _pt3_encode_ornament(stored: number, o: number): number;
+  _pt3_apply(ptr: number, size: number, grid: number, gridLen: number): number;
+  _pt3_out_size(): number;
+  _pt3_lossy(): number;
   UTF8ToString(p: number): string;
 }
 export type CreatePt3Edit = (opts?: { locateFile?: (f: string) => string }) => Promise<Pt3EditModule>;
@@ -102,27 +102,47 @@ export async function pt3Grid(bytes: Uint8Array, create?: CreatePt3Edit): Promis
   }
 }
 
+/** Editable fields of a grid cell, in the order pt3_apply reads them (pt3_wasm.cpp kGridInts). */
+const gridInts = (c: TrackerCell | undefined): number[] =>
+  [c?.note ?? 0, c?.instrument ?? 0, c?.volume ?? 0, c?.effTyp ?? 0, c?.eff ?? 0, c?.effTyp2 ?? 0, c?.eff2 ?? 0, c?.ornament ?? -1];
+
 /**
- * The PT3 bytes for XM notes `xms` (C++ pt3_encode_note: the module's own note table; -1 = not encodable) and the
- * Z80 address the .ay build loads the module at (module offset k plays from address + k).
+ * The module with `patterns` (song pattern index -> rows x 3 cells) encoded into it (C++ pt3_apply): unchanged
+ * channels keep their bytes, changed ones are re-encoded. `lossy` counts cells with no PT3 form; `moduleAddr` is
+ * the Z80 address the .ay build loads the module at.
  */
-export async function pt3EncodeNotes(file: Uint8Array, xms: readonly number[], create?: CreatePt3Edit): Promise<{ bytes: number[]; moduleAddr: number; xmOf: (b: number) => number; sampleByte: (stored: number, s: number) => number; ornamentByte: (stored: number, o: number) => number }> {
+export async function pt3Apply(file: Uint8Array, patterns: ReadonlyMap<number, readonly (readonly TrackerCell[])[]>, create?: CreatePt3Edit): Promise<{ bytes: Uint8Array; lossy: number; moduleAddr: number }> {
+  const m = await pt3EditModule(create);
+  const grid = [patterns.size];
+  for (const [index, rows] of patterns) {
+    grid.push(index, rows.length);
+    for (const row of rows) for (let ch = 0; ch < 3; ch++) grid.push(...gridInts(row[ch]));
+  }
+  const ptr = m._malloc(file.length);
+  const gp = m._malloc(grid.length * 4);
+  m.HEAPU8.set(file, ptr);
+  m.HEAP32.set(grid, gp >> 2);
+  try {
+    const out = m._pt3_apply(ptr, file.length, gp, grid.length);
+    if (!out) throw new Error('PT3 song does not re-encode (module past 64 KB or not decodable)');
+    return { bytes: m.HEAPU8.slice(out, out + m._pt3_out_size()), lossy: m._pt3_lossy(), moduleAddr: m._pt3_ay_module_addr() };
+  } finally {
+    m._free(ptr);
+    m._free(gp);
+  }
+}
+
+/** The ZXAYEMUL wrapper (Bulba player + `file`) the aylet engine plays a .pt3 song from. */
+export async function pt3AyBuild(file: Uint8Array, create?: CreatePt3Edit): Promise<ArrayBuffer> {
   const m = await pt3EditModule(create);
   const ptr = m._malloc(file.length);
   m.HEAPU8.set(file, ptr);
   try {
-    if (!m._pt3_grid_open(ptr, file.length)) throw new Error(`PT3 song does not open: ${m.UTF8ToString(m._pt3_error())}`);
-    const bytes = xms.map((x) => m._pt3_encode_note(x));
-    const notes = Array.from({ length: 96 }, (_, n) => m._pt3_xm_note(n));
-    // XM note a module byte plays (-1: not a note byte), so an unchanged note keeps its stored byte.
-    const xmOf = (b: number) => (b >= 0x50 && b < 0x50 + 96 ? notes[b - 0x50] : b === 0xC0 ? 97 : b === 0xD0 ? 0 : -1);
-    // sampleByte works on the stored byte alone (no module state), so it stays valid after the grid closes.
-    const sampleByte = (stored: number, s: number) => m._pt3_encode_sample(stored, s);
-    const ornamentByte = (stored: number, o: number) => m._pt3_encode_ornament(stored, o);
-    return { bytes, moduleAddr: m._pt3_ay_module_addr(), xmOf, sampleByte, ornamentByte };
+    const ayPtr = m._pt3_ay_build(ptr, file.length);
+    if (!ayPtr) throw new Error('PT3 song too big for the .ay wrapper');
+    return m.HEAPU8.slice(ayPtr, ayPtr + m._pt3_ay_size()).buffer;
   } finally {
     m._free(ptr);
-    m._pt3_grid_close();
   }
 }
 

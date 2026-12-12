@@ -16,13 +16,13 @@ int argCount(int cmd) {  // SPCCOMS: C_GLISS 3, C_PORTM 5, C_SMPOS 1, C_ORPOS 1,
 // Decodes one channel stream; lines expand to rows (a line lasts `skip` rows, set by B1, default 1).
 // patRows < 0: channel A, run until the 0x00 terminator and report the row count.
 // shortcut: B/C rows are cut/padded to A's length, mismatch only flagged (channelEndsMatch).
-int decodeChannel(const R& r, size_t pos, int patRows, std::vector<Cell>& out, std::vector<std::string>& warn, int ch, int patNo) {
+int decodeChannel(const R& r, size_t& pos, int patRows, std::vector<Cell>& out, std::vector<std::string>& warn, int ch, int patNo) {
   int skip = 1, row = 0;
   size_t guard = 0;
   while (pos < r.n && guard++ < 100000) {
     if (r.u8(pos) == 0 && patRows < 0) break;       // A: pattern terminator
     if (patRows >= 0 && row >= patRows) break;
-    Cell c; c.lineStart = true;
+    Cell c; c.lineStart = true; c.lineBegin = (int)pos;
     std::vector<int> stack;  // effect opcodes in order; params follow the line, LIFO (handlers are pushed on SP)
     bool done = false;
     while (!done && pos < r.n) {
@@ -49,6 +49,7 @@ int decodeChannel(const R& r, size_t pos, int patRows, std::vector<Cell>& out, s
       Effect& e = c.effects[i]; e.cmd = (uint8_t)stack[i]; e.nargs = (uint8_t)argCount(stack[i]);
       for (int k = 0; k < e.nargs; k++) e.args[k] = (uint8_t)r.u8(pos++);
     }
+    c.lineEnd = (int)pos;
     if (skip < 1) skip = 256;  // asm: NtSkCn decrement from 0 wraps; PT3 compilers never emit 0
     int rowsHere = skip;
     if (patRows >= 0) { if ((int)out.size() < row + rowsHere) out.resize(row + rowsHere); out[row] = c; }
@@ -68,7 +69,7 @@ bool decode(const uint8_t* d, size_t n, Module& m, std::string& err) {
   m.title.assign((const char*)d + 30, 32); m.author.assign((const char*)d + 66, 32);
   for (std::string* s : {&m.title, &m.author}) { while (!s->empty() && (s->back() == ' ' || s->back() == 0)) s->pop_back(); }
   m.noteTable = d[99]; m.speed = d[100]; m.loopPos = d[102];
-  int patPtr = r.u16(103);
+  int patPtr = m.patPtr = r.u16(103);
   int maxPat = -1;
   for (size_t i = 201; i < n && d[i] != 0xFF; i++) { m.positions.push_back(d[i] / 3); maxPat = std::max(maxPat, d[i] / 3); }
   if (m.positions.empty()) { err = "empty position list"; return false; }
@@ -101,9 +102,13 @@ bool decode(const uint8_t* d, size_t n, Module& m, std::string& err) {
     size_t e = patPtr + 6 * pi;
     if (e + 6 > n) { m.warnings.push_back("pattern table past EOF at pattern " + std::to_string(pi)); continue; }
     Pattern& P = m.patterns[pi];
-    P.rows = decodeChannel(r, r.u16(e), -1, P.cell[0], m.warnings, 0, pi);
+    size_t pos = P.at[0] = r.u16(e);
+    P.rows = decodeChannel(r, pos, -1, P.cell[0], m.warnings, 0, pi);
+    P.end[0] = (int)pos;
     for (int ch = 1; ch < 3; ch++) {
-      int rows = decodeChannel(r, r.u16(e + 2 * ch), P.rows, P.cell[ch], m.warnings, ch, pi);
+      pos = P.at[ch] = r.u16(e + 2 * ch);
+      int rows = decodeChannel(r, pos, P.rows, P.cell[ch], m.warnings, ch, pi);
+      P.end[ch] = (int)pos;
       if (rows != P.rows) { P.channelEndsMatch = false; m.warnings.push_back("pattern " + std::to_string(pi) + " ch " + std::to_string(ch) + " row total " + std::to_string(rows) + " != A " + std::to_string(P.rows)); }
       P.cell[ch].resize(P.rows);
     }
