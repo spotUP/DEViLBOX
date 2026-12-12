@@ -1,0 +1,146 @@
+// Headless check, Atari ST .prg of an SNDH song (Export dialog tile): corpus SNDH -> packSndhPrg (the real exporter)
+// -> Hatari (bundled EmuTOS, GEMDOS drive autostart, fast-forward, no sound) with the YM2149 write trace and a debugger
+// breakpoint on the SNDH play entry. One Hatari at a time.
+// Usage: nice -n 19 npx tsx tools/atari-st-prg-check.mts [--only <path substring>] [--failed] [--verbose (change lists)]
+// Results: test-data/atari-st-prg-check.json (skips songs whose .prg hash has a recorded pass).
+// Pass = (a) the runner calls play at the tagged rate (+-10%), (b) the driver writes changing tone periods or volumes,
+// (c) YM writes still happen in the last 2 seconds and Hatari logged no CPU halt, (d) when psgplay (the in-app SNDH
+// engine) gives a tone-period change list, at least one channel's Hatari change list matches its first 24 entries
+// (>= 90%). Not every channel: timer effects (SID, sync-buzzer) rewrite tone registers between play calls, and the
+// two emulators' timers interleave those writes differently.
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { packSndhPrg } from '../src/lib/export/atari/sndhPrg';
+import { loadWebBundle } from '../src/test/wasm/webBundle';
+
+const ROOT = path.resolve(import.meta.dirname, '..');
+const SONGS = path.join(ROOT, 'public/data/songs/sndh');
+const RESULTS = path.join(ROOT, 'test-data/atari-st-prg-check.json');
+const args = process.argv.slice(2);
+const arg = (k: string): string | undefined => (args.includes(k) ? args[args.indexOf(k) + 1] : undefined);
+const RUN_VBLS = 1500;
+const SKIP_VBLS = 300; // init time after the runner starts, before play calls are counted
+const ST_CLOCK = 8010000;
+const PLAY_AT = 254 + 8; // runner length + SNDH play entry
+const CHANGES = 24;
+
+interface Verdict { pass: boolean; inputHash: string; rateHz: number; measuredHz: number; writes: number; toneValues: number; volValues: number; lateWrites: number; ref: string; note?: string }
+interface Psgplay {
+  _malloc(n: number): number; _free(p: number): void;
+  _psgplay_wasm_load(p: number, n: number, track: number, sampleRate: number): number;
+  _psgplay_wasm_step_frame(): number; _psgplay_wasm_get_regs(): number; _psgplay_wasm_free(): void;
+}
+const psg = await loadWebBundle<Psgplay>(path.join(ROOT, 'public/psgplay/Psgplay.js'), path.join(ROOT, 'public/psgplay/Psgplay.wasm'), 'createPsgplay');
+
+/** Per channel, the tone periods in the order they change (zeros and repeats dropped). */
+const changeLists = (snaps: number[][]): number[][] => [0, 1, 2].map((c) => {
+  const out: number[] = [];
+  for (const r of snaps) { const p = r[c * 2] | ((r[c * 2 + 1] & 15) << 8); if (p && p !== out[out.length - 1]) out.push(p); }
+  return out.slice(0, CHANGES + 4);
+});
+
+function psgplayLists(sndh: Uint8Array, track: number): number[][] {
+  const m = psg.module;
+  const p = m._malloc(sndh.length);
+  psg.heap().set(sndh, p);
+  const ok = m._psgplay_wasm_load(p, sndh.length, track, 0);
+  m._free(p);
+  if (ok !== 1) return [[], [], []];
+  const snaps: number[][] = [];
+  for (let f = 0; f < 3000 && m._psgplay_wasm_step_frame() === 1; f++) { const r = m._psgplay_wasm_get_regs(); snaps.push([...psg.heap().slice(r, r + 16)]); }
+  m._psgplay_wasm_free();
+  return changeLists(snaps);
+}
+
+/** Share of a's first CHANGES entries equal to b's at the best shift (-3..3), or null when a is too short to judge. */
+function matchShare(a: number[], b: number[]): number | null {
+  if (a.length < 4) return null;
+  const n = Math.min(CHANGES, a.length);
+  let best = 0;
+  for (let s = -3; s <= 3; s++) { let hit = 0; for (let i = 0; i < n; i++) if (a[i] === b[i + s]) hit++; best = Math.max(best, hit / n); }
+  return best;
+}
+
+function hatari(prgPath: string, dir: string): { out: string; trace: string } {
+  const start = path.join(dir, 'start.ini'), play = path.join(dir, 'play.ini'), trace = path.join(dir, 'ym.log');
+  // The runner's first long is "bra.w main" ($6000000e): TEXT of our program, not the desktop's.
+  writeFileSync(start, `b pc = TEXT && (pc).l = $6000000e :trace :once :quiet :file ${play}\n`);
+  writeFileSync(play, `e VBL\nb pc = "TEXT+${PLAY_AT}" && VBL > "VBL+${SKIP_VBLS}" :trace\n`);
+  const r = spawnSync('perl', ['-e', 'alarm 120; exec @ARGV', 'nice', '-n', '19', 'hatari', '--confirm-quit', 'off', '--fast-forward', 'on', '--sound', 'off',
+    '--trace', 'psg_write,video_vbl', '--trace-file', trace, '--run-vbls', String(RUN_VBLS), '--parse', start, prgPath],
+  { cwd: dir, env: { ...process.env, SDL_VIDEODRIVER: 'dummy', SDL_AUDIODRIVER: 'dummy' }, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28 });
+  const out = `${r.stdout}${r.stderr}`;
+  return { out, trace: existsSync(trace) ? readFileSync(trace, 'utf8') : '' };
+}
+
+function check(rel: string, sndh: Uint8Array): Verdict {
+  const { prg, info } = packSndhPrg(sndh);
+  const inputHash = createHash('sha1').update(prg).digest('hex').slice(0, 12);
+  const dir = mkdtempSync(path.join(tmpdir(), 'stprg-'));
+  try {
+    const prgPath = path.join(dir, 'SONG.PRG');
+    writeFileSync(prgPath, prg);
+    const { out, trace } = hatari(prgPath, dir);
+    const startVbl = Number(/#(\d+) \(dec\)/.exec(out)?.[1] ?? NaN);
+    const hits = Math.max(0, ...[...out.matchAll(/matched (\d+) times/g)].map((m) => Number(m[1])));
+    // YM writes stamped with the VBL number from the trace's own VBL lines.
+    // Absolute cycle time = the VBL's CPU clock + the write's cycle in the frame.
+    const writes: { t: number; at: number; reg: number; val: number }[] = [];
+    let frame = 0, frameLen = 0, base = 0;
+    for (const m of trace.matchAll(/^(?:VBL (\d+) |VBL=\d+ clock=(\d+)|ym write data reg=0x([0-9a-f]+) val=0x([0-9a-f]+) video_cyc=(\d+))/gm)) {
+      if (m[1]) { frame = Number(m[1]); continue; }
+      if (m[2]) { base = Number(m[2]); continue; }
+      frameLen = Math.max(frameLen, Number(m[5]));
+      writes.push({ t: frame, at: base + Number(m[5]), reg: parseInt(m[3], 16), val: parseInt(m[4], 16) });
+    }
+    frameLen = frameLen > 140000 ? 160256 : 133604; // PAL or NTSC ST frame
+    const fps = ST_CLOCK / frameLen;
+    const from = startVbl + SKIP_VBLS;
+    const measuredHz = hits / ((RUN_VBLS - from) / fps);
+    // Register snapshots per burst: a write more than 1 ms after the previous one starts a new burst (one play call).
+    const regs = new Array(16).fill(0), snaps: number[][] = [];
+    const tone = new Set<number>(), vol = new Set<number>();
+    let prevAt = -1, n = 0, late = 0;
+    for (const w of writes) {
+      if (w.t > startVbl && prevAt >= 0 && w.at - prevAt > ST_CLOCK / 1000) snaps.push([...regs]);
+      prevAt = w.at;
+      regs[w.reg & 15] = w.val;
+      if (w.t < from) continue;
+      n++;
+      if (w.t >= RUN_VBLS - 2 * fps) late++;
+      if (w.reg < 6) tone.add(((regs[(w.reg & ~1) + 1] & 15) << 8) | regs[w.reg & ~1]);
+      if (w.reg >= 8 && w.reg <= 10) vol.add(w.val & 31);
+    }
+    const hl = changeLists(snaps.filter((_, i) => i > 0));
+    const pl = psgplayLists(sndh, info.defaultSubtune);
+    if (args.includes('--verbose')) for (let c = 0; c < 3; c++) console.log(`ch${c} psgplay ${pl[c].slice(0, 12).join(',')}\nch${c} hatari  ${hl[c].slice(0, 12).join(',')}`);
+    const shares = pl.map((a, c) => matchShare(a, hl[c])).filter((s): s is number => s !== null);
+    const ref = shares.length ? shares.map((s) => s.toFixed(2)).join('/') : 'n/a';
+    const halted = /halt|double bus/i.test(out);
+    const pass = Number.isFinite(startVbl) && Math.abs(measuredHz - info.rateHz) <= info.rateHz * 0.1 && (tone.size >= 2 || vol.size >= 3)
+      && late > 0 && !halted && (!shares.length || Math.max(...shares) >= 0.9);
+    return { pass, inputHash, rateHz: info.rateHz, measuredHz: Number(measuredHz.toFixed(1)), writes: n, toneValues: tone.size, volValues: vol.size, lateWrites: late, ref, ...(halted ? { note: 'CPU halted' } : {}) };
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
+const files = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(path.join(d, f)).isDirectory() ? files(path.join(d, f)) : [path.join(d, f)]));
+mkdirSync(path.dirname(RESULTS), { recursive: true });
+const results: Record<string, Verdict> = existsSync(RESULTS) ? JSON.parse(readFileSync(RESULTS, 'utf8')) : {};
+let failed = 0;
+for (const file of files(SONGS).sort()) {
+  const rel = path.relative(SONGS, file);
+  if (arg('--only') && !rel.includes(arg('--only')!)) continue;
+  const prev = results[rel];
+  const sndh = new Uint8Array(readFileSync(file));
+  const hash = createHash('sha1').update(packSndhPrg(sndh).prg).digest('hex').slice(0, 12);
+  if (args.includes('--failed') ? !prev || prev.pass : prev?.pass && prev.inputHash === hash && !arg('--only')) continue;
+  const v = check(rel, sndh);
+  results[rel] = v;
+  writeFileSync(RESULTS, JSON.stringify(results, null, 2) + '\n');
+  if (!v.pass) failed++;
+  console.log(`${v.pass ? '[OK]' : '[FAIL]'} ${rel} rate=${v.rateHz} measured=${v.measuredHz} writes=${v.writes} tone=${v.toneValues} vol=${v.volValues} late=${v.lateWrites} ref=${v.ref}${v.note ? ' ' + v.note : ''}`);
+}
+process.exit(failed ? 1 : 0);

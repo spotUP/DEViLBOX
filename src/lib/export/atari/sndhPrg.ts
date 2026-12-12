@@ -24,6 +24,11 @@ const STUB_HEX =
 const STUB = Uint8Array.from(STUB_HEX.match(/../g) ?? [], (h) => parseInt(h, 16));
 const RATE_AT = 4;
 const SUBTUNE_AT = 6;
+/**
+ * Work memory reserved after the SNDH as the program's BSS (TOS clears it and places it right after the text).
+ * SNDH has no tag for it, and drivers ripped from demos often keep buffers past the end of their file.
+ */
+export const SNDH_WORK_BSS = 64 * 1024;
 /** The runner plays from the system 200 Hz Timer C: rates above it cannot be reached. */
 export const MAX_RATE_HZ = 200;
 
@@ -57,7 +62,7 @@ export function sndhPrgRefusal(info: SndhInfo): string | null {
   return null;
 }
 
-/** TOS .prg: 28-byte header, text = runner + SNDH, no data or BSS, empty relocation table (all code is PC-relative). */
+/** TOS .prg: 28-byte header, text = runner + SNDH, no data, SNDH_WORK_BSS of BSS, empty relocation table (all code is PC-relative). */
 export function packSndhPrg(sndh: Uint8Array, subtune?: number): { prg: Uint8Array; info: SndhInfo } {
   const info = readSndhInfo(sndh);
   const refusal = sndhPrgRefusal(info);
@@ -73,7 +78,8 @@ export function packSndhPrg(sndh: Uint8Array, subtune?: number): { prg: Uint8Arr
   dv.setUint16(28 + RATE_AT, info.rateHz);
   dv.setUint16(28 + SUBTUNE_AT, tune);
   prg.set(sndh, 28 + STUB.length);
-  // Header data/BSS/symbol lengths, flags and the relocation long stay 0.
+  dv.setUint32(14, SNDH_WORK_BSS);
+  // Header symbol length, flags and the relocation long stay 0.
   return { prg, info };
 }
 

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join } from 'path';
-import { packSndhPrg, readSndhInfo, sndhPrgRefusal } from '../sndhPrg';
+import { packSndhPrg, readSndhInfo, sndhPrgRefusal, SNDH_WORK_BSS } from '../sndhPrg';
 
 const CORPUS = join(__dirname, '../../../../../public/data/songs/sndh');
 const files = (dir: string): string[] =>
@@ -21,6 +21,7 @@ describe('SNDH -> Atari ST .prg', () => {
       expect(dv.getUint16(0)).toBe(0x601a);
       const textLen = dv.getUint32(2);
       expect(textLen % 2).toBe(0);
+      expect(dv.getUint32(14)).toBe(SNDH_WORK_BSS); // driver work memory past the file
       expect(prg.length).toBe(28 + textLen + 4);
       expect(dv.getUint32(28 + textLen)).toBe(0); // no relocation
       expect(dv.getUint16(28 + 4)).toBe(info.rateHz);
