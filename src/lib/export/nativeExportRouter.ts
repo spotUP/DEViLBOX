@@ -317,6 +317,9 @@ const holdsOwnModule = (s: TrackerSong): boolean =>
   FILE_DATA_FIELDS.some((f) => f !== 'libopenmptFileData' && !!(s as unknown as Record<string, unknown>)[f]);
 
 const NATIVE_EXPORTERS: NativeExporterEntry[] = [
+  // CheeseCutter reports format 'SID' (a chip-dump name); its own .ct with the editor's sequence edits patched in.
+  { id: 'cheeseCutter', matches: (s) => !!(s.cheeseCutterStoreData || s.cheeseCutterFileData),
+    run: async (s, baseName) => { const { exportCheeseCutter } = await import('./CheeseCutterExporter'); return exportCheeseCutter(s, baseName); } },
   { id: 'ixalance', matches: (s) => songIds(s).format === 'IXS' && !!s.ixsFileData,
     run: async (s, baseName) => { const { exportAsIxalance } = await import('./IxalanceExporter'); return exportAsIxalance(s, baseName); } },
   // The Psycle parser reports format 'MOD' (the engine plays the bytes); the source bytes name it.

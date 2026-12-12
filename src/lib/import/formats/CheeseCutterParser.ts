@@ -512,6 +512,7 @@ export async function parseCheeseCutterFile(
     commandTable,
     pointerTable: ptrs,
     sequenceAddrs: seqAddrs,
+    sourceFile: raw.slice(),
   };
 
   // ── Assemble TrackerSong ────────────────────────────────────────────

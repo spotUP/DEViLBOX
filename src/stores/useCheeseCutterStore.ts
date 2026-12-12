@@ -97,6 +97,7 @@ export interface CheeseCutterState {
   commandTable: Uint8Array | null;
   pointerTable: number[];
   sequenceAddrs: number[];
+  sourceFile: Uint8Array | null;
 
   // Editor state
   cursor: CCEditorCursor;
@@ -164,6 +165,8 @@ export interface CheeseCutterLoadPayload {
   pointerTable: number[];
   /** C64 address of each sequence's raw rows; absent in snapshots saved before live edit. */
   sequenceAddrs?: number[];
+  /** The .ct file as loaded (the native export patches edits into it); absent in older snapshots. */
+  sourceFile?: Uint8Array;
 }
 
 // ── Initial state ───────────────────────────────────────────────────────
@@ -212,6 +215,7 @@ export const useCheeseCutterStore = create<CheeseCutterState>()(
     commandTable: null,
     pointerTable: [],
     sequenceAddrs: [],
+    sourceFile: null,
 
     cursor: { ...INITIAL_CURSOR },
     orderCursor: 0,
@@ -249,6 +253,7 @@ export const useCheeseCutterStore = create<CheeseCutterState>()(
         state.commandTable = data.commandTable;
         state.pointerTable = data.pointerTable;
         state.sequenceAddrs = data.sequenceAddrs ?? [];
+        state.sourceFile = data.sourceFile ?? null;
         state.cursor = { ...INITIAL_CURSOR };
         state.orderCursor = 0;
         state.playing = false;
@@ -396,6 +401,7 @@ export const useCheeseCutterStore = create<CheeseCutterState>()(
         state.filterTable = null;
         state.commandTable = null;
         state.sequenceAddrs = [];
+        state.sourceFile = null;
         state.cursor = { ...INITIAL_CURSOR };
         state.orderCursor = 0;
         state.playing = false;
@@ -421,6 +427,6 @@ export function cheeseCutterPayloadOf(s: CheeseCutterState): CheeseCutterLoadPay
     highlight: s.highlight, highlightOffset: s.highlightOffset,
     sequences: s.sequences, trackLists: s.trackLists, instruments: s.instruments,
     waveTable: s.waveTable, pulseTable: s.pulseTable, filterTable: s.filterTable, commandTable: s.commandTable,
-    pointerTable: s.pointerTable, sequenceAddrs: s.sequenceAddrs,
+    pointerTable: s.pointerTable, sequenceAddrs: s.sequenceAddrs, sourceFile: s.sourceFile ?? undefined,
   };
 }
