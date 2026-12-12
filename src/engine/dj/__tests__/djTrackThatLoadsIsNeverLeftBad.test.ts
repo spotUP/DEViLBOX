@@ -20,7 +20,7 @@ vi.mock('@/lib/cloudSync', () => ({
   pullFromCloud: vi.fn(() => Promise.resolve(null)),
 }));
 vi.mock('@/hooks/useCloudSync', () => ({ SYNC_KEYS: { DJ_PLAYLISTS: 'dj-playlists' } }));
-vi.mock('@/stores/useAudioStore', () => ({ useAudioStore: { getState: () => ({ masterEffects: [] }) } }));
+vi.mock('@/stores/useAudioStore', () => ({ useAudioStore: { getState: () => ({ masterEffects: [] }), subscribe: () => () => {} } }));
 // Keep the audio engine out: the render is served from the audio cache.
 vi.mock('../DJEngine', () => ({ getDJEngine: vi.fn() }));
 vi.mock('../DJPipeline', () => ({ getDJPipeline: vi.fn(), analysisFromCachedAudio: vi.fn(() => undefined) }));
