@@ -174,7 +174,8 @@ export function crossfadeLoop(x: Float32Array, start: number, end: number, frame
 /**
  * Auto loop for a whole sample: the longest loop in the sustain whose two ends match. Both points sit on
  * rising zero crossings (level and slope agree across the wrap), the end in the last 40% of the sample,
- * the start past the attack, the loop at least a quarter of the sample. Of the pairs whose waveform
+ * the start past the attack, the loop at least a quarter of the sample. Only pairs whose loudness
+ * (RMS over 50 ms each side of the wrap) matches within 0.5 dB of the closest match count. Of those whose waveform
  * match is within `tolerance` of the best one, the longest wins, so one matching period is never
  * preferred over a long sustain. A chip-length sample (under 0.1 s) loops whole.
  */
@@ -193,14 +194,25 @@ export function findSustainLoop(x: Float32Array, sampleRate: number, tolerance =
   const ends = pick(Math.floor(len * 0.6), len - 1, 64);
   const starts = pick(Math.floor(len * 0.15), len - minLoop, 256);
   const w = Math.max(16, Math.round(sampleRate * 0.01));
-  const scored: { start: number; end: number; score: number }[] = [];
+  // The waveform score is normalised, so it barely sees loudness: also match the level heard just
+  // before the wrap against the level just after it (RMS over 50 ms, from a prefix sum of squares).
+  const sq = new Float64Array(len + 1);
+  for (let i = 0; i < len; i++) sq[i + 1] = sq[i] + x[i] * x[i];
+  const lw = Math.max(w, Math.round(sampleRate * 0.05));
+  const rms = (a: number, b: number) => Math.sqrt((sq[b] - sq[a]) / Math.max(1, b - a)) + 1e-9;
+  const scored: { start: number; end: number; score: number; level: number }[] = [];
   for (const end of ends) for (const start of starts) {
     if (end - start < minLoop) break;
-    scored.push({ start, end, score: mismatch(x, start, end, w) });
+    const span = Math.min(lw, end - start);
+    const level = Math.abs(Math.log(rms(start, start + span) / rms(end - span, end)));
+    scored.push({ start, end, score: mismatch(x, start, end, w), level });
   }
   if (!scored.length) return { start: minLoop, end: len }; // no zero crossings to match (noise floor, DC offset)
-  const best = scored.reduce((m, c) => Math.min(m, c.score), Infinity);
-  return scored
+  // Level within 0.5 dB (ln 1.06) of the closest level match the sample allows.
+  const bestLevel = scored.reduce((m, c) => Math.min(m, c.level), Infinity);
+  const levelled = scored.filter((c) => c.level <= bestLevel + 0.058);
+  const best = levelled.reduce((m, c) => Math.min(m, c.score), Infinity);
+  return levelled
     .filter((c) => c.score <= best + tolerance)
     .reduce((a, c) => (c.end - c.start > a.end - a.start || (c.end - c.start === a.end - a.start && c.score < a.score) ? c : a));
 }

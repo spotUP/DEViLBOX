@@ -109,3 +109,19 @@ describe('autoCrossfadeMs', () => {
     expect(autoCrossfadeMs(11025, 33075, 44100)).toBe(125);
   });
 });
+
+describe('findSustainLoop level match', () => {
+  it('picks two loop points with the same loudness on a swelling sustain', async () => {
+    const { findSustainLoop } = await import('../loopFit');
+    const sr = 22050, n = sr * 2;
+    // 220 Hz tone, envelope: attack, dip to 0.4 at 35%, swell to 1 at 65%, fade to 0.4 at the end.
+    const env = (t: number) => (t < 0.05 ? t / 0.05 : t < 0.35 ? 1 - 0.6 * (t - 0.05) / 0.3 : t < 0.65 ? 0.4 + 0.6 * (t - 0.35) / 0.3 : 1 - 0.6 * (t - 0.65) / 0.35);
+    const x = new Float32Array(n);
+    for (let i = 0; i < n; i++) x[i] = env(i / n) * Math.sin(2 * Math.PI * 220 * i / sr);
+    const { start, end } = findSustainLoop(x, sr);
+    const rms = (a: number, b: number) => { let s = 0; for (let i = a; i < b; i++) s += x[i] * x[i]; return Math.sqrt(s / (b - a)); };
+    const w = Math.round(sr * 0.05);
+    const db = Math.abs(20 * Math.log10(rms(start, start + w) / rms(end - w, end)));
+    expect(db).toBeLessThan(1);
+  });
+});
