@@ -11,7 +11,7 @@ import { renderNarrator } from '@/engine/narrator/narratorRender';
 import { useNarratorVoiceStore } from '@/stores/useNarratorVoiceStore';
 import type { NarratorConfig } from '@/types/instrument/tonejs';
 import { WaveformProcessor } from '../lib/audio/WaveformProcessor';
-import { fitLoop, crossfadeFrames } from '../lib/audio/loopFit';
+import { fitLoop, crossfadeFrames, autoCrossfadeMs } from '../lib/audio/loopFit';
 import { renderAdditiveSample, ADDITIVE_SAMPLE_RATE, type AdditiveSampleOptions } from '../lib/audio/renderAdditiveSample';
 import { stretchKeepPitch } from '../lib/audio/stretchKeepPitch';
 import { notify } from '../stores/useNotificationStore';
@@ -152,6 +152,8 @@ export interface SampleEditorState {
   doFitLoop: (even: boolean) => void;
   /** Blend the audio before the loop start into the loop's tail over `ms` milliseconds (undoable). */
   doCrossfadeLoop: (ms: number) => Promise<void>;
+  /** Crossfade length that fits the current loop (short loop, short fade). */
+  autoCrossfadeMs: number;
 
   // Params
   params: SampleEditorParams;
@@ -617,6 +619,10 @@ export function useSampleEditorState(opts: UseSampleEditorStateOptions): SampleE
     await applyOperation('Crossfade Loop', buf => WaveformProcessor.crossfadeLoop(buf, start, end, frames));
   }, [audioBuffer, loopView, applyOperation]);
 
+  const autoXfadeMs = audioBuffer
+    ? autoCrossfadeMs(Math.round(loopView.loopStart * audioBuffer.length), Math.round(loopView.loopEnd * audioBuffer.length), audioBuffer.sampleRate)
+    : 20;
+
   void instrumentId;
 
   return {
@@ -644,7 +650,7 @@ export function useSampleEditorState(opts: UseSampleEditorStateOptions): SampleE
     doFadeIn, doFadeOut, doVolumeUp, doVolumeDown,
     doReverse, doNormalize, doDcRemoval,
     doPasteReplace, doPasteMix, doAmplify, doResize, doInsertSilence, doResample, doStretch, doSpeech, doEcho, doAdditive,
-    doUndo, doRedo, doExportSample, doFindLoop, doSnapLoopToZero, doFitLoop, doCrossfadeLoop,
+    doUndo, doRedo, doExportSample, doFindLoop, doSnapLoopToZero, doFitLoop, doCrossfadeLoop, autoCrossfadeMs: autoXfadeMs,
     params, updateParam, updateParams: onUpdateParams,
   };
 }

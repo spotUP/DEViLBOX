@@ -25,6 +25,8 @@ interface SampleLoopEditorProps {
   doSnapLoopToZero: () => void;
   doFitLoop: () => void;
   doCrossfadeLoop: (ms: number) => void;
+  /** Crossfade length that fits the current loop; the knob shows it until it is turned. */
+  autoCrossfadeMs: number;
   /** The sample is not decoded yet: a loop region has no length to sit on. */
   disabled?: boolean;
 }
@@ -32,9 +34,11 @@ interface SampleLoopEditorProps {
 const LOOP_ACTION_CLASS = 'px-2 py-0.5 rounded text-[10px] font-mono text-accent-primary bg-accent-primary/10 border border-accent-primary/20 hover:bg-accent-primary/20 transition-colors';
 
 export const SampleLoopEditor: React.FC<SampleLoopEditorProps> = ({
-  loopEnabled, loopStart, loopEnd, loopType, updateParam, updateParams, doFindLoop, doSnapLoopToZero, doFitLoop, doCrossfadeLoop, disabled,
+  loopEnabled, loopStart, loopEnd, loopType, updateParam, updateParams, doFindLoop, doSnapLoopToZero, doFitLoop, doCrossfadeLoop, autoCrossfadeMs, disabled,
 }) => {
-  const [crossfadeMs, setCrossfadeMs] = useState(20);
+  // null = follow the loop size; a knob turn sets a fixed length.
+  const [crossfadeOverride, setCrossfadeMs] = useState<number | null>(null);
+  const crossfadeMs = crossfadeOverride ?? autoCrossfadeMs;
   return (
   <div>
     <div className="flex items-center gap-3 mb-2 flex-wrap">

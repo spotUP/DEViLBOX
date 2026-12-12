@@ -29,7 +29,7 @@ import {
 import { WavetableEditor } from './editors/WavetableEditor';
 import { STUDIO_LOOP_PARAMS } from './editors/wavetable/waveformOps';
 import { cyclePitch } from '../../utils/audio/cyclePitch';
-import { viewLoopToSample, newSampleConfig, sampleAfterReplace, previewLoopSeconds, MIN_LOOP_VIEW_SPAN, type SampleLoopView } from '../../utils/audio/sampleLoopView';
+import { viewLoopToSample, newSampleConfig, sampleAfterReplace, previewLoopSeconds, MIN_LOOP_VIEW_SPAN, buildPingPongCycle, type SampleLoopView } from '../../utils/audio/sampleLoopView';
 import { Button } from '@components/ui/Button';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { StemSeparatorPanel } from '@components/common/StemSeparatorPanel';
@@ -328,6 +328,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
     doSnapLoopToZero,
     doFitLoop,
     doCrossfadeLoop,
+    autoCrossfadeMs,
     params: editorParams,
     updateParam,
     updateParams,
@@ -470,11 +471,12 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
           } else if (loopType === 'pingpong') {
             const cycleDur = 2 * loopRegionDur;
             const cycleElapsed = (elapsed - preLoopDur) % cycleDur;
+            // Backward leg first: the attack already ran up to the loop end.
             if (cycleElapsed < loopRegionDur) {
-              progress = loopStartNorm + (cycleElapsed / loopRegionDur) * (loopEndNorm - loopStartNorm);
+              progress = loopEndNorm - (cycleElapsed / loopRegionDur) * (loopEndNorm - loopStartNorm);
             } else {
-              const back = cycleElapsed - loopRegionDur;
-              progress = loopEndNorm - (back / loopRegionDur) * (loopEndNorm - loopStartNorm);
+              const fwd = cycleElapsed - loopRegionDur;
+              progress = loopStartNorm + (fwd / loopRegionDur) * (loopEndNorm - loopStartNorm);
             }
           } else {
             const loopElapsed = (elapsed - preLoopDur) % loopRegionDur;
@@ -1180,8 +1182,8 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
       // Behavior depends on loopType:
       //   'forward'  → loops [loopStart, loopEnd]
       //   'pingpong' → loops a pre-built pingpong cycle buffer
-      //                (forward + reverse, mathematically continuous
-      //                across the wrap and the fwd↔rev turn)
+      //                (reverse + forward, continuous across the
+      //                attack handoff, the turn and the wrap)
       const XFADE_SEC = 0.005;
       const attackBufferSec = loopEndSec;
       const attackWallSec = attackBufferSec / playbackRate;
@@ -1215,33 +1217,17 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
       if (loopType === 'pingpong') {
         const startFrame = Math.round(loopStartNorm * totalFrames);
         const endFrame = Math.round(loopEndNorm * totalFrames);
-        const fwdLen = endFrame - startFrame;
-        const revLen = Math.max(0, fwdLen - 2);
-        const cycleLen = fwdLen + revLen;
+        const cycleLen = Math.max(0, 2 * (endFrame - startFrame) - 2);
         if (cycleLen > 0) {
-          // Cycle buffer:
-          //   dst[0..fwdLen-1]            = src[loopStart..loopEnd-1]
-          //   dst[fwdLen..fwdLen+revLen-1] = src[loopEnd-2..loopStart+1]
-          // Wrap (last reverse → first forward) is s[loopStart+1] →
-          //   s[loopStart] (adjacent in original). The fwd↔rev turn at
-          //   the cycle midpoint is s[loopEnd-1] → s[loopEnd-2] (also
-          //   adjacent). Both are mathematically continuous, so the
-          //   pingpong loop has no internal discontinuities — only the
-          //   attack→loop handoff (handled by the crossfade above).
+          // The attack ends at the loop end, so the cycle starts on the
+          // backward leg: the first loop-end crossing reverses.
           const cycleBuf = ctx.createBuffer(
             bufToPlay.numberOfChannels,
             cycleLen,
             bufToPlay.sampleRate,
           );
           for (let ch = 0; ch < bufToPlay.numberOfChannels; ch++) {
-            const src = bufToPlay.getChannelData(ch);
-            const dst = cycleBuf.getChannelData(ch);
-            for (let i = 0; i < fwdLen; i++) {
-              dst[i] = src[startFrame + i];
-            }
-            for (let i = 0; i < revLen; i++) {
-              dst[fwdLen + i] = src[startFrame + fwdLen - 2 - i];
-            }
+            cycleBuf.copyToChannel(buildPingPongCycle(bufToPlay.getChannelData(ch), startFrame, endFrame), ch);
           }
           loopSrc.buffer = cycleBuf;
           loopSrc.loopStart = 0;
@@ -1300,11 +1286,12 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
           // Pingpong: position oscillates between loopStart and loopEnd
           const cycleDur = 2 * loopRegionDur;
           const cycleElapsed = (elapsed - preLoopDur) % cycleDur;
+          // Backward leg first: the attack already ran up to the loop end.
           if (cycleElapsed < loopRegionDur) {
-            progress = loopStartNorm + ((cycleElapsed / loopRegionDur) * (loopEndNorm - loopStartNorm));
+            progress = loopEndNorm - ((cycleElapsed / loopRegionDur) * (loopEndNorm - loopStartNorm));
           } else {
-            const back = cycleElapsed - loopRegionDur;
-            progress = loopEndNorm - ((back / loopRegionDur) * (loopEndNorm - loopStartNorm));
+            const fwd = cycleElapsed - loopRegionDur;
+            progress = loopStartNorm + ((fwd / loopRegionDur) * (loopEndNorm - loopStartNorm));
           }
         } else {
           // Forward loop
@@ -1969,6 +1956,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
               // shortcut: 8-bit-only formats (MOD family) are taken as word-addressed loops; add a loop-alignment field to FormatConstraints when a format breaks that.
               doFitLoop={() => doFitLoop(!!songLimits && !songLimits.sampleBitDepth.includes(16))}
               doCrossfadeLoop={doCrossfadeLoop}
+              autoCrossfadeMs={autoCrossfadeMs}
               disabled={isLoading || !audioBuffer}
             />
 

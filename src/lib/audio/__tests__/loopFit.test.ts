@@ -2,7 +2,7 @@
  * Fit Loop and Crossfade Loop (src/lib/audio/loopFit.ts): a badly placed loop gets a seam with no
  * audible step, on a synthetic sine and on real MOD samples, and the crossfade touches only its fade.
  */
-import { it, expect } from 'vitest';
+import { it, expect, describe } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fitLoop, crossfadeLoop, crossfadeFrames, is8BitData } from '@/lib/audio/loopFit';
@@ -99,4 +99,13 @@ it('crossfade changes only the fade region, wraps seamlessly, and keeps 8-bit da
   // No audio before the loop start: nothing to fade from, nothing changes.
   expect(crossfadeFrames(0, 3000, 200)).toBe(0);
   expect(crossfadeLoop(x, 0, 3000, 200)).toEqual(x);
+});
+
+describe('autoCrossfadeMs', () => {
+  it('keeps a chip-length loop fade short and gives a long sustain loop a long fade', async () => {
+    const { autoCrossfadeMs } = await import('../loopFit');
+    expect(autoCrossfadeMs(32, 64, 8363)).toBe(1);
+    expect(autoCrossfadeMs(22050, 66150, 44100)).toBe(250);
+    expect(autoCrossfadeMs(11025, 33075, 44100)).toBe(125);
+  });
 });

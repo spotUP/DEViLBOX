@@ -146,6 +146,15 @@ export function crossfadeFrames(start: number, end: number, frames: number): num
 }
 
 /**
+ * Default crossfade length in ms for a loop: a quarter of the loop, no longer than the audio before
+ * the loop start, kept in 1..250 ms. A chip-length loop gets a short fade, a long sustain a long one.
+ */
+export function autoCrossfadeMs(start: number, end: number, sampleRate: number): number {
+  const frames = Math.min((end - start) / 4, start);
+  return Math.max(1, Math.min(250, Math.round((frames / sampleRate) * 1000)));
+}
+
+/**
  * A copy of `x` whose loop tail [end-n, end) fades out (equal power) while the audio before the loop
  * start [start-n, start) fades in, so the last loop frame leads into x[start] the way x[start-1] does.
  * Frames outside the fade are untouched; 8-bit data stays on the 8-bit grid.
