@@ -86,3 +86,15 @@ navigation, SampleEditor scroll, MacroEditor loop/release reset, JC303 tip cycle
 ChipSynth/Surge tab arrows. Wavetable height is a dropdown, not a stepper.
 The grep for candidate sites proves only spellings; other inline +/- buttons may
 exist outside the searched patterns.
+
+## Second sweep (same day): more sites converted
+
+- `src/components/grid/GridControls.tsx` octave down/up (1..6, same step on right button)
+- `src/components/ui/VirtualKeyboard.tsx` OCT -/+ (0..7)
+- `src/components/tracker/mobile/MobilePatternInput.tsx` piano octave arrows
+- `src/components/tracker/mobile/MobileTransportBar.tsx` MiniStepper (BPM 20..999, pattern): right button +-10, reads store state per repeat
+
+## Second sweep: skipped, not value steppers
+
+DeckNudge (already press-and-hold nudge with its own handler), EditorControlsBar background-mode prev/next, MobileTransportBar channel prev/next (view navigation), MIDIKnobControlBar / InstrumentKnobPanel / SCKnobPanel knob page arrows, StatusBar and Surge/ChipSynth tab arrows, ManualTab/HelpModal/wizard next-back, MacroEditor / MAMEMacroEditor / SequenceEditor / ArpeggioGrid / TFMXMacroEditor add/remove/insert step (structure edits), SequenceEditor loop/end clear, GridCell octave menu items and context-menu transposes (menu actions), rebirth EffectPanel `<`/`>` (canvas-drawn, wave pick), NumBox (typed input, no buttons).
+Unverified: grep by icon, text and onClick spellings only; custom canvas steppers and buttons built with other names may remain. Pre-existing lint left: VirtualKeyboard.tsx:33 ts-ignore.

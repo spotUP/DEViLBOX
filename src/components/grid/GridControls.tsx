@@ -6,6 +6,7 @@
 
 import React, { useState } from 'react';
 import { Trash2, Shuffle, ChevronUp, ChevronDown, Cable, Wand2 } from 'lucide-react';
+import { useHoldRepeat } from '@hooks/useHoldRepeat';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { ScaleSelector } from './ScaleSelector';
 import { MIDILearnPanel } from './MIDILearnPanel';
@@ -42,6 +43,7 @@ export const GridControls: React.FC<GridControlsProps> = ({
   cellSize = 28,
 }) => {
   const [showMIDIPanel, setShowMIDIPanel] = useState(false);
+  const holdOctave = useHoldRepeat((dir) => onBaseOctaveChange(Math.max(1, Math.min(6, baseOctave + dir))));
 
   return (
     <>
@@ -51,7 +53,7 @@ export const GridControls: React.FC<GridControlsProps> = ({
         <span className="text-xs text-text-muted uppercase">Octave</span>
         <div className="flex items-center">
           <button
-            onClick={() => onBaseOctaveChange(Math.max(1, baseOctave - 1))}
+            {...holdOctave(-1)}
             disabled={baseOctave <= 1}
             className="p-1 rounded hover:bg-dark-bgActive text-text-secondary hover:text-text-primary disabled:opacity-30 disabled:cursor-not-allowed"
           >
@@ -61,7 +63,7 @@ export const GridControls: React.FC<GridControlsProps> = ({
             {baseOctave}
           </span>
           <button
-            onClick={() => onBaseOctaveChange(Math.min(6, baseOctave + 1))}
+            {...holdOctave(1)}
             disabled={baseOctave >= 6}
             className="p-1 rounded hover:bg-dark-bgActive text-text-secondary hover:text-text-primary disabled:opacity-30 disabled:cursor-not-allowed"
           >

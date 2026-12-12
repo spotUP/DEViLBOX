@@ -8,6 +8,7 @@ import React, { useState, useCallback, useMemo } from 'react';
 import { useCursorStore } from '@stores';
 import { useEditorStore } from '@stores/useEditorStore';
 import { Piano, Delete, ChevronLeft, ChevronRight, Copy, Scissors, ChevronDown, ChevronUp } from 'lucide-react';
+import { useHoldRepeat } from '@hooks/useHoldRepeat';
 import { haptics } from '@/utils/haptics';
 import { TYPING_OCTAVE_HIGHEST, TYPING_OCTAVE_LOWEST } from '@/lib/tracker/noteValue';
 import { useSongCapabilities } from '@/hooks/useSongCapabilities';
@@ -245,6 +246,7 @@ const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
   compactMode = false,
 }) => {
   const hasNoteOff = useSongCapabilities().has('note-off');
+  const holdOctave = useHoldRepeat((dir) => (dir > 0 ? onOctaveUp() : onOctaveDown()));
   // Handle touch with pressure sensitivity (iOS 3D Touch / Force Touch)
   const handleKeyTouch = useCallback((semitone: number, _e: React.TouchEvent) => {
     if (mode === 'piano') {
@@ -273,7 +275,7 @@ const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
           /* Octave controls for note mode */
           <div className="flex items-center gap-1 bg-dark-bgTertiary rounded-lg p-1 h-full">
             <Button variant="ghost" size="sm"
-              onClick={onOctaveDown}
+              {...holdOctave(-1)}
               disabled={currentOctave === 0}
               className="piano-octave-btn h-full"
               aria-label="Octave down"
@@ -287,7 +289,7 @@ const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
               </div>
             </div>
             <Button variant="ghost" size="sm"
-              onClick={onOctaveUp}
+              {...holdOctave(1)}
               disabled={currentOctave === 7}
               className="piano-octave-btn h-full"
               aria-label="Octave up"

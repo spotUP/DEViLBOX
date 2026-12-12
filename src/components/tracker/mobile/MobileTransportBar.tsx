@@ -8,6 +8,7 @@ import React, { useCallback } from 'react';
 import { Circle, Play, Square, ChevronLeft, ChevronRight } from 'lucide-react';
 import * as Tone from 'tone';
 import { useTransportStore, useTrackerStore, useEditorStore, useInstrumentStore } from '@stores';
+import { useHoldRepeat } from '@hooks/useHoldRepeat';
 import { haptics } from '@/utils/haptics';
 import { useShallow } from 'zustand/react/shallow';
 import { CustomSelect } from '@components/common/CustomSelect';
@@ -29,13 +30,15 @@ interface MobileTransportBarProps {
 /** Compact stepper: [−] value [+] */
 const MiniStepper: React.FC<{
   value: string | number;
-  onIncrement: () => void;
-  onDecrement: () => void;
+  /** Step by one; the right mouse button passes big=true. */
+  onStep: (dir: 1 | -1, big: boolean) => void;
   disabled?: { min?: boolean; max?: boolean };
-}> = ({ value, onIncrement, onDecrement, disabled }) => (
+}> = ({ value, onStep, disabled }) => {
+  const hold = useHoldRepeat((dir, big) => { haptics.selection(); onStep(dir, big); });
+  return (
   <div className="flex items-center">
     <Button variant="default" size="sm"
-      onClick={() => { haptics.selection(); onDecrement(); }}
+      {...hold(-1)}
       disabled={disabled?.min}
       className="w-7 h-7 flex items-center justify-center rounded-l bg-dark-bgTertiary text-text-secondary disabled:opacity-30 active:bg-dark-bgHover active:scale-95 text-sm font-bold transition-transform"
     >
@@ -45,14 +48,15 @@ const MiniStepper: React.FC<{
       {value}
     </span>
     <Button variant="default" size="sm"
-      onClick={() => { haptics.selection(); onIncrement(); }}
+      {...hold(1)}
       disabled={disabled?.max}
       className="w-7 h-7 flex items-center justify-center rounded-r bg-dark-bgTertiary text-text-secondary disabled:opacity-30 active:bg-dark-bgHover active:scale-95 text-sm font-bold transition-transform"
     >
       +
     </Button>
   </div>
-);
+  );
+};
 
 export const MobileTransportBar: React.FC<MobileTransportBarProps> = ({
   mobileChannel,
@@ -149,8 +153,7 @@ export const MobileTransportBar: React.FC<MobileTransportBarProps> = ({
         <span className="text-[8px] text-text-muted font-mono">BPM</span>
         <MiniStepper
           value={bpm}
-          onIncrement={() => setBPM(Math.min(999, bpm + 1))}
-          onDecrement={() => setBPM(Math.max(20, bpm - 1))}
+          onStep={(dir, big) => setBPM(Math.max(20, Math.min(999, useTransportStore.getState().bpm + dir * (big ? 10 : 1))))}
           disabled={{ min: bpm <= 20, max: bpm >= 999 }}
         />
       </div>
@@ -160,8 +163,10 @@ export const MobileTransportBar: React.FC<MobileTransportBarProps> = ({
         <span className="text-[8px] text-text-muted font-mono">PAT</span>
         <MiniStepper
           value={currentPatternIndex.toString().padStart(2, '0')}
-          onIncrement={() => setCurrentPattern(Math.min(patternCount - 1, currentPatternIndex + 1))}
-          onDecrement={() => setCurrentPattern(Math.max(0, currentPatternIndex - 1))}
+          onStep={(dir, big) => {
+            const s = useTrackerStore.getState();
+            setCurrentPattern(Math.max(0, Math.min(s.patterns.length - 1, s.currentPatternIndex + dir * (big ? 10 : 1))));
+          }}
           disabled={{ min: currentPatternIndex <= 0, max: currentPatternIndex >= patternCount - 1 }}
         />
       </div>

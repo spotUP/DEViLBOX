@@ -4,6 +4,7 @@
  */
 
 import React, { useCallback, useState } from 'react';
+import { useHoldRepeat } from '@hooks/useHoldRepeat';
 import { haptics } from '@/utils/haptics';
 
 export interface VirtualKeyboardProps {
@@ -68,13 +69,15 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
     }
   }, [octave, onOctaveChange]);
 
+  const holdOctave = useHoldRepeat((dir) => (dir > 0 ? handleOctaveUp() : handleOctaveDown()));
+
   return (
     <div className={`virtual-keyboard ${className}`}>
       {/* Octave controls */}
       {onOctaveChange && (
         <div className="flex items-center justify-center gap-2 mb-2">
           <button
-            onClick={handleOctaveDown}
+            {...holdOctave(-1)}
             disabled={octave === 0}
             className="px-4 py-2 bg-dark-bgTertiary rounded-lg font-mono text-sm disabled:opacity-30 touch-target"
           >
@@ -84,7 +87,7 @@ export const VirtualKeyboard: React.FC<VirtualKeyboardProps> = ({
             {octave}
           </div>
           <button
-            onClick={handleOctaveUp}
+            {...holdOctave(1)}
             disabled={octave === 7}
             className="px-4 py-2 bg-dark-bgTertiary rounded-lg font-mono text-sm disabled:opacity-30 touch-target"
           >
