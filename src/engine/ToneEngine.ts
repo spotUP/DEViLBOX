@@ -3404,6 +3404,8 @@ export class ToneEngine {
           }
 
           startPlayerNote(player, safeTime);
+          // The editor's playhead runs at the speed and from the time the note really plays.
+          notifyInstrumentAttack(instrumentId, safeTime, player.playbackRate);
         } else {
           // Regular Sampler (or empty Sampler with no buffers)
           if (actualType === 'EmptySampler') return; // No sample data, skip silently
@@ -3509,6 +3511,7 @@ export class ToneEngine {
         }
 
         startPlayerNote(player, safeTime);
+        notifyInstrumentAttack(instrumentId, safeTime, player.playbackRate);
       } else if ((config.synthType as string) === 'NoiseSynth') {
         // NoiseSynth doesn't use note frequencies - just trigger at time with velocity
         const noiseSynth = instrument as Tone.NoiseSynth;

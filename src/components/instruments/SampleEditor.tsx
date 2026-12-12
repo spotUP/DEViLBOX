@@ -29,7 +29,7 @@ import {
 import { WavetableEditor } from './editors/WavetableEditor';
 import { STUDIO_LOOP_PARAMS } from './editors/wavetable/waveformOps';
 import { cyclePitch } from '../../utils/audio/cyclePitch';
-import { viewLoopToSample, newSampleConfig, sampleAfterReplace, previewLoopSeconds, MIN_LOOP_VIEW_SPAN, buildPingPongCycle, type SampleLoopView } from '../../utils/audio/sampleLoopView';
+import { viewLoopToSample, newSampleConfig, sampleAfterReplace, previewLoopSeconds, MIN_LOOP_VIEW_SPAN, buildPingPongCycle, advanceLoopPlayhead, type LoopPlayhead, type LoopType, type SampleLoopView } from '../../utils/audio/sampleLoopView';
 import { Button } from '@components/ui/Button';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { StemSeparatorPanel } from '@components/common/StemSeparatorPanel';
@@ -352,6 +352,17 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
     reverse,
   } = editorParams;
 
+  // The loop as it is now, read by the playhead animations each frame: a handle dragged while a note
+  // sounds moves the audio's next wrap, so it moves the playhead's too.
+  const liveLoopRef = useRef({ loopEnabled, loopStart, loopEnd, loopType });
+  liveLoopRef.current = { loopEnabled, loopStart, loopEnd, loopType };
+  /** The loop now in seconds of a buffer `duration` long, and how it plays ('off' when it does not loop). */
+  const liveLoopSeconds = useCallback((duration: number): { loopStartSec: number; loopEndSec: number; type: LoopType } => {
+    const l = liveLoopRef.current;
+    const { loopStartSec, loopEndSec } = previewLoopSeconds(l.loopStart, l.loopEnd, duration);
+    return { loopStartSec, loopEndSec, type: !l.loopEnabled ? 'off' : l.loopType === 'pingpong' ? 'pingpong' : 'forward' };
+  }, []);
+
   // ─── Playhead overlay — refs for flicker-free direct canvas draws ──
   const viewStartRef = useRef(viewStart);
   const viewEndRef = useRef(viewEnd);
@@ -438,12 +449,16 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
     let rafId = 0;
     let lastSeenAttack = -1;
     let attackCtxTime = 0;
+    let head: LoopPlayhead = { pos: 0, dir: 1 };
+    let headTime = 0;
 
     const tick = () => {
       const lastAttack = getInstrumentLastAttack(instrument.id);
       if (lastAttack !== null && lastAttack !== lastSeenAttack) {
         lastSeenAttack = lastAttack;
         attackCtxTime = lastAttack;
+        head = { pos: 0, dir: 1 };
+        headTime = lastAttack;
       }
 
       // Clear playhead when key is released
@@ -455,48 +470,19 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
       }
 
       if (lastSeenAttack > 0) {
-        const ctx = Tone.getContext().rawContext as AudioContext;
+        const now = (Tone.getContext().rawContext as AudioContext).currentTime;
         // Seconds of the sample played: a note an octave up plays it twice as fast.
-        const elapsed = (ctx.currentTime - attackCtxTime) * getInstrumentLastAttackRate(instrument.id);
-
-        let progress = 0;
-        if (loopEnabled) {
-          const loopStartNorm = Math.max(0, Math.min(0.99, loopStart));
-          const loopEndNorm = Math.max(loopStartNorm + 0.001, Math.min(1, loopEnd));
-          const loopRegionDur = (loopEndNorm - loopStartNorm) * duration;
-          const preLoopDur = loopEndNorm * duration;
-
-          if (elapsed < preLoopDur) {
-            progress = elapsed / duration;
-          } else if (loopType === 'pingpong') {
-            const cycleDur = 2 * loopRegionDur;
-            const cycleElapsed = (elapsed - preLoopDur) % cycleDur;
-            // Backward leg first: the attack already ran up to the loop end.
-            if (cycleElapsed < loopRegionDur) {
-              progress = loopEndNorm - (cycleElapsed / loopRegionDur) * (loopEndNorm - loopStartNorm);
-            } else {
-              const fwd = cycleElapsed - loopRegionDur;
-              progress = loopStartNorm + (fwd / loopRegionDur) * (loopEndNorm - loopStartNorm);
-            }
-          } else {
-            const loopElapsed = (elapsed - preLoopDur) % loopRegionDur;
-            progress = loopStartNorm + loopElapsed / duration;
-          }
-
-          if (elapsed > 60) {
-            lastSeenAttack = -1;
-            drawPlayhead(0);
-          } else {
-            drawPlayhead(progress);
-          }
+        if (now > headTime) {
+          const loop = liveLoopSeconds(duration);
+          head = advanceLoopPlayhead(head, (now - headTime) * getInstrumentLastAttackRate(instrument.id), loop.loopStartSec, loop.loopEndSec, loop.type);
+          headTime = now;
+        }
+        const looping = liveLoopRef.current.loopEnabled;
+        if (looping ? now - attackCtxTime > 60 : head.pos >= duration) {
+          lastSeenAttack = -1;
+          drawPlayhead(0);
         } else {
-          progress = elapsed / duration;
-          if (progress >= 1) {
-            lastSeenAttack = -1;
-            drawPlayhead(0);
-          } else {
-            drawPlayhead(progress);
-          }
+          drawPlayhead(head.pos / duration);
         }
       }
 
@@ -504,11 +490,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
     };
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [
-    isPlaying, audioBuffer, instrument.id,
-    loopEnabled, loopStart, loopEnd, loopType,
-    drawPlayhead,
-  ]);
+  }, [isPlaying, audioBuffer, instrument.id, drawPlayhead, liveLoopSeconds]);
 
   // ─── Scan current pattern for 9xx offset markers ─────────────────
   // Subscribe to pattern data so we re-scan when cells change
@@ -1270,48 +1252,29 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
       previewSourcesRef.current = [src];
     }
 
-    // Playhead animation
-    const startCtxTime = now;
-    const loopRegionDur = (loopEndSec - loopStartSec) / playbackRate;
-    const preLoopDur = loopEndSec / playbackRate;
+    // Playhead animation. The pingpong preview loops a cycle built at play time (it keeps its points
+    // until replayed), so its playhead keeps them too; a forward loop follows the handles.
+    const playLoop = { loopStartSec, loopEndSec, type: (loopEnabled ? loopType : 'off') as LoopType };
+    let head: LoopPlayhead = { pos: 0, dir: 1 };
+    let headTime = now;
 
     const animate = () => {
-      const elapsed = ctx.currentTime - startCtxTime;
-      let progress: number;
-
-      if (loopEnabled && loopRegionDur > 0) {
-        if (elapsed < preLoopDur) {
-          progress = (elapsed * playbackRate) / duration;
-        } else if (loopType === 'pingpong') {
-          // Pingpong: position oscillates between loopStart and loopEnd
-          const cycleDur = 2 * loopRegionDur;
-          const cycleElapsed = (elapsed - preLoopDur) % cycleDur;
-          // Backward leg first: the attack already ran up to the loop end.
-          if (cycleElapsed < loopRegionDur) {
-            progress = loopEndNorm - ((cycleElapsed / loopRegionDur) * (loopEndNorm - loopStartNorm));
-          } else {
-            const fwd = cycleElapsed - loopRegionDur;
-            progress = loopStartNorm + ((fwd / loopRegionDur) * (loopEndNorm - loopStartNorm));
-          }
-        } else {
-          // Forward loop
-          const loopElapsed = (elapsed - preLoopDur) % loopRegionDur;
-          progress = loopStartNorm + (loopElapsed * playbackRate) / duration;
-        }
-      } else {
-        // One-shot — animate from 0 to 1 over the sample's natural duration
-        progress = (elapsed * playbackRate) / duration;
-        if (progress >= 1) return; // onended will clear state
+      const t = ctx.currentTime;
+      if (t > headTime) {
+        const loop = loopType === 'pingpong' ? playLoop : liveLoopSeconds(duration);
+        head = advanceLoopPlayhead(head, (t - headTime) * playbackRate, loop.loopStartSec, loop.loopEndSec, loop.type);
+        headTime = t;
       }
-
-      drawPlayhead(progress);
+      // One-shot: onended clears the state.
+      if (!loopEnabled && head.pos >= duration) return;
+      drawPlayhead(head.pos / duration);
       animationRef.current = requestAnimationFrame(animate);
     };
     animate();
   }, [
     audioBuffer, isPlaying, playbackRate, reverse,
     loopEnabled, loopStart, loopEnd, loopType,
-    setIsPlaying, drawPlayhead, stopPreviewSources,
+    setIsPlaying, drawPlayhead, stopPreviewSources, liveLoopSeconds,
   ]);
 
   // ─── Keyboard shortcuts (focus-gated) ─────────────────────────────

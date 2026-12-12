@@ -141,3 +141,32 @@ export function buildPingPongCycle(src: Float32Array, startFrame: number, endFra
   for (let i = 0; i < len - 1; i++) cycle[len - 1 + i] = src[startFrame + 1 + i];
   return cycle;
 }
+
+/** Where the editor's playhead is in the sample: `pos` in seconds of the sample, `dir` -1 on a ping-pong's backward leg. */
+export interface LoopPlayhead { pos: number; dir: 1 | -1 }
+
+/**
+ * Move the playhead `dt` seconds of the sample (wall seconds x playback rate) the way Web Audio moves
+ * the sounding source: forward to the loop end, then wrapped to the loop start (a ping-pong reflects
+ * there instead). Stepped per frame with the loop as it is now, so a loop handle dragged while the
+ * note sounds moves the next wrap like it moves the audio's, instead of re-deriving the phase from the
+ * attack with the new region.
+ */
+export function advanceLoopPlayhead(p: LoopPlayhead, dt: number, loopStartSec: number, loopEndSec: number, loopType: LoopType): LoopPlayhead {
+  const region = loopEndSec - loopStartSec;
+  if (loopType === 'off' || region <= 0) return { pos: p.pos + dt, dir: 1 };
+  if (loopType === 'forward') {
+    const pos = p.pos + dt;
+    return { pos: pos >= loopEndSec ? loopStartSec + ((pos - loopEndSec) % region) : pos, dir: 1 };
+  }
+  if (p.dir === 1) {
+    const pos = p.pos + dt;
+    if (pos < loopEndSec) return { pos, dir: 1 };
+    const t = (pos - loopEndSec) % (2 * region);
+    return t < region ? { pos: loopEndSec - t, dir: -1 } : { pos: loopStartSec + (t - region), dir: 1 };
+  }
+  const pos = p.pos - dt;
+  if (pos > loopStartSec) return { pos, dir: -1 };
+  const t = (loopStartSec - pos) % (2 * region);
+  return t < region ? { pos: loopStartSec + t, dir: 1 } : { pos: loopEndSec - (t - region), dir: -1 };
+}
