@@ -20,6 +20,7 @@ import type { FormatEnginePreferences } from '@/stores/useSettingsStore';
 import { playsOnDedicatedEngine } from '@/engine/replayer/wasmEngineRegistry';
 import { gridOpensInScopeView } from '@/lib/tracker/gridOpensInScopeView';
 import { levelSamplerForUade } from '@/lib/import/uadeKeyLevel';
+import { isWholeSongSynth } from '@/engine/wholeSongSynths';
 import { parsedByExportableFormat } from '@/lib/formats/EditableFormatRegistry';
 import '@/lib/formats/EditableFormatRegistry.builtins';
 
@@ -217,6 +218,10 @@ export function retagInstrumentsForUadeAudio(
       // through UADE, but a key on the instrument plays that sample (period playback), where a
       // UADEEditableSynth key plays nothing (K8: Richard Joseph .sng/.ins held 24 such instruments).
       levelSamplerForUade(inst);
+      continue;
+    } else if (inst.synthType !== 'Synth' && inst.synthType !== 'Sampler' && !isWholeSongSynth(inst.synthType)) {
+      // A standalone voice the parser chose (e.g. Quartet PSG FurnaceAY with decoded macros) keeps it:
+      // the song still plays through UADE (suppressNotes), a key plays that voice, not the UADE "no keyboard voice" notice.
       continue;
     }
     inst.synthType = 'UADEEditableSynth';
