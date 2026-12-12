@@ -320,6 +320,9 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
   // CheeseCutter reports format 'SID' (a chip-dump name); its own .ct with the editor's sequence edits patched in.
   { id: 'cheeseCutter', matches: (s) => !!(s.cheeseCutterStoreData || s.cheeseCutterFileData),
     run: async (s, baseName) => { const { exportCheeseCutter } = await import('./CheeseCutterExporter'); return exportCheeseCutter(s, baseName); } },
+  // SID Factory II also reports format 'SID'; its own .sf2 PRG with the editor's edits written back.
+  { id: 'sidFactory2', matches: (s) => !!s.sf2StoreData,
+    run: async (s, baseName) => { const { exportSF2 } = await import('./SF2Exporter'); return exportSF2(s, baseName); } },
   { id: 'ixalance', matches: (s) => songIds(s).format === 'IXS' && !!s.ixsFileData,
     run: async (s, baseName) => { const { exportAsIxalance } = await import('./IxalanceExporter'); return exportAsIxalance(s, baseName); } },
   // The Psycle parser reports format 'MOD' (the engine plays the bytes); the source bytes name it.

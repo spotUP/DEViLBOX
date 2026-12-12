@@ -185,6 +185,7 @@ export function unpackSequence(mem: Uint8Array | ((addr: number) => number), sta
   const read = typeof mem === 'function' ? mem : (addr: number) => mem[addr];
   const events: SF2SeqEvent[] = [];
   let i = startAddr;
+  let duration = 0; // persists: the packer only writes a duration byte when it changes
 
   while (i < 0x10000 && events.length < 1024) {
     let value = read(i++);
@@ -208,7 +209,6 @@ export function unpackSequence(mem: Uint8Array | ((addr: number) => number), sta
     }
 
     // Duration byte (>= 0x80, < 0xA0)
-    let duration = 0;
     let tieNote = false;
     if (value >= 0x80 && value < 0xA0) {
       duration = value & 0x0F;
@@ -264,70 +264,68 @@ export interface SF2ExportOptions {
  * This preserves the driver binary, header structure, and any data we don't edit.
  */
 export function exportSF2File(opts: SF2ExportOptions): Uint8Array {
+  return writeSF2File(opts).data;
+}
+
+const sameEvents = (a: SF2SeqEvent[], b: SF2SeqEvent[]): boolean =>
+  a.length === b.length && a.every((e, i) => e.note === b[i].note && e.instrument === b[i].instrument && e.command === b[i].command);
+
+/**
+ * Write only what was edited: a sequence whose events differ from the loaded file's, an order list whose packed
+ * bytes differ, an instrument byte that differs. Everything else keeps the loaded bytes, so an unedited song comes
+ * back byte-identical. A sequence or order list that packs past its slot (sequenceSize / orderListSize) is not
+ * written - it would overrun its neighbour - and is reported in skipped.
+ */
+export function writeSF2File(opts: SF2ExportOptions): { data: Uint8Array; skipped: string[] } {
   const {
     rawFileData, loadAddress, musicData, c64Memory,
     sequences, orderLists, tableDefs, instruments,
   } = opts;
+  const skipped: string[] = [];
 
-  // Work on a copy of C64 memory
+  // The loaded file's memory image: the reference every edit is diffed against.
+  const orig = new Uint8Array(0x10000);
+  orig.set(rawFileData.subarray(2, 2 + Math.min(rawFileData.length - 2, 0x10000 - loadAddress)), loadAddress);
+  // Edited memory (table edits land here directly).
   const mem = new Uint8Array(c64Memory);
 
-  // ── Pack sequences into memory ──────────────────────────────────────
   for (const [seqIdx, events] of sequences) {
     if (seqIdx >= musicData.sequenceCount) continue;
-    const lo = mem[musicData.sequencePtrsLo + seqIdx];
-    const hi = mem[musicData.sequencePtrsHi + seqIdx];
-    const seqAddr = lo | (hi << 8);
+    const seqAddr = mem[musicData.sequencePtrsLo + seqIdx] | (mem[musicData.sequencePtrsHi + seqIdx] << 8);
     if (seqAddr === 0) continue;
-
+    if (sameEvents(unpackSequence(orig, seqAddr), events)) continue;
     const packed = packSequence(events);
-    // Write packed sequence (must fit within allocated space)
-    for (let i = 0; i < packed.length; i++) {
-      mem[seqAddr + i] = packed[i];
-    }
+    if (musicData.sequenceSize > 0 && packed.length > musicData.sequenceSize) { skipped.push(`sequence ${seqIdx}`); continue; }
+    mem.set(packed, seqAddr);
   }
 
-  // ── Pack order lists into memory ────────────────────────────────────
   for (let t = 0; t < orderLists.length && t < musicData.trackCount; t++) {
-    const olAddrLo = mem[musicData.orderListPtrsLo + t];
-    const olAddrHi = mem[musicData.orderListPtrsHi + t];
-    const olAddr = olAddrLo | (olAddrHi << 8);
+    const olAddr = mem[musicData.orderListPtrsLo + t] | (mem[musicData.orderListPtrsHi + t] << 8);
     if (olAddr === 0) continue;
-
     const packed = packOrderList(orderLists[t]);
-    for (let i = 0; i < packed.length; i++) {
-      mem[olAddr + i] = packed[i];
-    }
+    if (packed.every((b, i) => orig[olAddr + i] === b)) continue;
+    if (musicData.orderListSize > 0 && packed.length > musicData.orderListSize) { skipped.push(`order list ${t + 1}`); continue; }
+    mem.set(packed, olAddr);
   }
 
-  // ── Write instrument data from tables ───────────────────────────────
+  // Instrument rows, laid out as the parser read them; only bytes that differ from the loaded file.
   const instrTable = tableDefs.find(t => t.type === 0x80);
-  if (instrTable && instruments.length > 0) {
+  if (instrTable) {
     for (let i = 0; i < instruments.length && i < instrTable.rowCount; i++) {
       const addr = instrTable.address + i * instrTable.columnCount;
       const raw = instruments[i].rawBytes;
       for (let b = 0; b < Math.min(raw.length, instrTable.columnCount); b++) {
-        mem[addr + b] = raw[b];
+        if (raw[b] !== orig[addr + b]) mem[addr + b] = raw[b];
       }
     }
   }
 
-  // ── Rebuild PRG from patched memory ─────────────────────────────────
-  // Original rawFileData layout: [loadAddrLo, loadAddrHi, ...c64_data]
-  // c64_data starts at loadAddress in C64 memory space
-  const dataLen = rawFileData.length - 2; // minus 2-byte load address prefix
+  // Rebuild the PRG: the 2-byte load address, then the memory region the file covered.
   const prg = new Uint8Array(rawFileData.length);
-
-  // Copy load address prefix
   prg[0] = loadAddress & 0xFF;
   prg[1] = (loadAddress >> 8) & 0xFF;
-
-  // Copy patched C64 memory region back into PRG data
-  for (let i = 0; i < dataLen; i++) {
-    prg[2 + i] = mem[loadAddress + i];
-  }
-
-  return prg;
+  prg.set(mem.subarray(loadAddress, loadAddress + rawFileData.length - 2), 2);
+  return { data: prg, skipped };
 }
 
 // ── SF2 Engine ─────────────────────────────────────────────────────────
