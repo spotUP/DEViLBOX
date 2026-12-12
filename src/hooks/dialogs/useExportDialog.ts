@@ -768,7 +768,10 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     const result = await runNativeExport();
 
     if (!result) {
-      notify.error(hasSong ? 'No native exporter available for this format' : 'No song loaded');
+      // Name the file: the song's format tag (sc68, Special FX ... load as 'MOD') does not say which format was refused.
+      const { useFormatStore } = await import('@stores/useFormatStore');
+      const source = useFormatStore.getState().sourceFileName;
+      notify.error(hasSong ? `No native exporter for this format${source ? ` (${source})` : ''}: nothing was exported` : 'No song loaded');
       onClose();
       return;
     }

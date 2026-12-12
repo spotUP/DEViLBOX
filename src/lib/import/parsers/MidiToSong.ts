@@ -29,5 +29,6 @@ export async function parseMIDIFile(file: File, options?: MIDIImportOptions): Pr
     numChannels: maxChannels,
     initialSpeed: result.speed,
     initialBPM: result.bpm,
+    midiFileData: await file.arrayBuffer(), // the .mid itself: the native export writes .mid, not the XM the grid is tagged
   };
 }

@@ -8,6 +8,9 @@ import { patchDigi1Module } from '@/lib/import/formats/DigiBooster1Layout';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { exportLoopPoints } from './exportLoopPoints';
 
+/** Frames of the 16-bit mono WAV a sample's audioBuffer holds (data size at byte 40). */
+const wavFrames = (buf: ArrayBuffer): number => Math.floor(new DataView(buf).getUint32(40, true) / 2);
+
 function writeStr(buf: Uint8Array, offset: number, str: string, len: number): void {
   for (let i = 0; i < len; i++) {
     buf[offset + i] = i < str.length ? str.charCodeAt(i) & 0xFF : 0;
@@ -91,8 +94,9 @@ export function exportDigiBooster(song: TrackerSong): ArrayBuffer {
     writeStr(instData, base, inst?.name ?? '', 30);
     writeU16BE(instrView, base + 30, i + 1);  // sampleIdx = self
     instData[base + 32] = 64;                  // volume
-    writeU32BE(instrView, base + 36, inst?.sample?.loopStart ?? 0);
-    writeU32BE(instrView, base + 40, inst?.sample?.loopEnd ?? 0);
+    const lp = exportLoopPoints(inst?.sample, inst?.sample?.audioBuffer ? wavFrames(inst.sample.audioBuffer) : 0);
+    writeU32BE(instrView, base + 36, lp.loopStart);
+    writeU32BE(instrView, base + 40, lp.loopEnd);
   }
   chunks.push(iffChunk('INST', instData));
 
@@ -132,8 +136,7 @@ export function exportDigiBooster(song: TrackerSong): ArrayBuffer {
     const inst = song.instruments[i];
     if (inst?.sample?.audioBuffer) {
       const wav = new DataView(inst.sample.audioBuffer);
-      const dataLen = wav.getUint32(40, true);
-      const frames = Math.floor(dataLen / 2);
+      const frames = wavFrames(inst.sample.audioBuffer);
       const pcm8 = new Uint8Array(frames);
       for (let j = 0; j < frames; j++) {
         const s16 = wav.getInt16(44 + j * 2, true);
