@@ -402,6 +402,12 @@ MAME is licensed under **GPL-2.0+** (with BSD-3-Clause for certain components).
 - **License:** GPL-3.0
 - **Used for:** Atari ST .sc68/.sndh playback — 68000 + YM2149 + Paula emulation (compiled to WASM)
 
+### Quartet ST replay
+- **Authors:** Rob Povey / Kevin Cowtan (Microdeal / Illusions), (c) 1989-90
+- **Source:** the original Atari ST Quartet player program as embedded in sc68 `replay/quartet.bin` (offset 0x554), from `third-party/sc68-wothke/emscripten/htdocs/replay/quartet.bin`; bytes in `src/lib/export/atari/quartetStReplay.ts`
+- **License:** redistributed in sc68's GPL package; no separate licence statement for the replay itself. Shipped with the owner's approval and this credit.
+- **Used for:** the Atari ST program (.prg) export of Quartet ST songs, which runs this player unchanged. Credit: "Quartet replay (c) 1989-90 Rob Povey / Kevin Cowtan, via sc68".
+
 ### ZXTune
 - **Source:** https://github.com/niclasr/niclasr.github.io (ayumi core)
 - **License:** MIT (ayumi AY-3-8910 core)
