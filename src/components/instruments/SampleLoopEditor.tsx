@@ -2,11 +2,13 @@
  * SampleLoopEditor - Loop controls extracted from SampleEditor.
  *
  * Renders the loop enable checkbox, forward/pingpong type selector,
- * and auto-find button. Start/end are edited on the waveform.
+ * auto-find, Fit Loop (best seam near the current points) and Crossfade Loop
+ * (blend into the loop tail; length on the knob). Start/end are edited on the waveform.
  */
 
 import { Toggle } from '@components/controls/Toggle';
-import React from 'react';
+import { Knob } from '@components/controls/Knob';
+import React, { useState } from 'react';
 import { Repeat } from 'lucide-react';
 import type { LoopType } from '../../hooks/useSampleEditorState';
 
@@ -20,11 +22,17 @@ interface SampleLoopEditorProps {
   updateParams: (updates: Record<string, unknown>) => void;
   doFindLoop: () => void;
   doSnapLoopToZero: () => void;
+  doFitLoop: () => void;
+  doCrossfadeLoop: (ms: number) => void;
 }
 
+const LOOP_ACTION_CLASS = 'px-2 py-0.5 rounded text-[10px] font-mono text-accent-primary bg-accent-primary/10 border border-accent-primary/20 hover:bg-accent-primary/20 transition-colors';
+
 export const SampleLoopEditor: React.FC<SampleLoopEditorProps> = ({
-  loopEnabled, loopStart, loopEnd, loopType, updateParam, updateParams, doFindLoop, doSnapLoopToZero,
-}) => (
+  loopEnabled, loopStart, loopEnd, loopType, updateParam, updateParams, doFindLoop, doSnapLoopToZero, doFitLoop, doCrossfadeLoop,
+}) => {
+  const [crossfadeMs, setCrossfadeMs] = useState(20);
+  return (
   <div className="border-t border-dark-border pt-3">
     <div className="flex items-center gap-3 mb-2">
       <label className="flex items-center gap-2 cursor-pointer">
@@ -77,5 +85,22 @@ export const SampleLoopEditor: React.FC<SampleLoopEditorProps> = ({
         </>
       )}
     </div>
+    {loopEnabled && (
+      <div className="flex items-center gap-2">
+        <Button variant="ghost" size="sm" data-ui="button"
+          onClick={doFitLoop}
+          className={LOOP_ACTION_CLASS}
+          title="Move the loop start and end to the best matching seam near where they are now, for a loop without a click"
+        >Fit Loop</Button>
+        <Button variant="ghost" size="sm" data-ui="button"
+          onClick={() => doCrossfadeLoop(crossfadeMs)}
+          className={LOOP_ACTION_CLASS + ' ml-auto'}
+          title="Blend the audio before the loop start into the end of the loop, so the wrap has no click. Changes the sample; Undo restores it."
+        >Crossfade Loop</Button>
+        <span className="font-mono text-text-muted text-[10px]">Length {Math.round(crossfadeMs)} ms</span>
+        <Knob value={crossfadeMs} min={1} max={250} step={1} onChange={setCrossfadeMs} size="sm" hideValue title="Crossfade length in milliseconds" />
+      </div>
+    )}
   </div>
-);
+  );
+};

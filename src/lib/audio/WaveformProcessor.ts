@@ -5,6 +5,8 @@
  * Used by SampleEditor for cut/copy/paste, fade, normalize, etc.
  */
 
+import { crossfadeLoop } from './loopFit';
+
 export class WaveformProcessor {
 
   // ─── Helper: create buffer ───────────────────────────────────────────
@@ -462,6 +464,14 @@ export class WaveformProcessor {
       }
     }
     return bestIdx;
+  }
+
+  /** Equal-power crossfade of the audio before the loop start into the loop's tail (see loopFit.ts), every channel. */
+  public static crossfadeLoop(buffer: AudioBuffer, start: number, end: number, frames: number): AudioBuffer {
+    const { numberOfChannels: ch, length, sampleRate } = buffer;
+    const out = this.createBuffer(length, ch, sampleRate);
+    for (let c = 0; c < ch; c++) out.getChannelData(c).set(crossfadeLoop(buffer.getChannelData(c), start, end, frames));
+    return out;
   }
 
   /**

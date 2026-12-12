@@ -326,6 +326,8 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
     doExportSample,
     doFindLoop,
     doSnapLoopToZero,
+    doFitLoop,
+    doCrossfadeLoop,
     params: editorParams,
     updateParam,
     updateParams,
@@ -1515,6 +1517,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
           {audioBuffer && (
             <>
               <Button variant="ghost" size="sm"
+                aria-pressed={showBeatSlicer}
                 onClick={() => setShowBeatSlicer(!showBeatSlicer)}
                 className={
                   'flex items-center gap-1 px-2 py-1 rounded text-[10px] uppercase transition-colors ' +
@@ -1534,6 +1537,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
                 Beat Sync
               </Button>
               <Button variant="primary" size="sm"
+                aria-pressed={showSpectrumFilter}
                 onClick={() => setShowSpectrumFilter(!showSpectrumFilter)}
                 className={
                   'flex items-center gap-1 px-2 py-1 rounded text-[10px] uppercase transition-colors ' +
@@ -1567,6 +1571,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
                 To MIDI
               </Button>
               <Button variant="ghost" size="sm"
+                aria-pressed={showStemSeparator}
                 onClick={() => setShowStemSeparator(!showStemSeparator)}
                 className={
                   'flex items-center gap-1 px-2 py-1 rounded text-[10px] uppercase transition-colors ' +
@@ -1579,6 +1584,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
                 Stems
               </Button>
               <Button variant="primary" size="sm"
+                aria-pressed={showEnhancer}
                 onClick={() => setShowEnhancer(!showEnhancer)}
                 className={
                   'flex items-center gap-1 px-2 py-1 rounded text-[10px] uppercase transition-colors ' +
@@ -1981,6 +1987,9 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
               updateParams={updateParams}
               doFindLoop={doFindLoop}
               doSnapLoopToZero={doSnapLoopToZero}
+              // shortcut: 8-bit-only formats (MOD family) are taken as word-addressed loops; add a loop-alignment field to FormatConstraints when a format breaks that.
+              doFitLoop={() => doFitLoop(!!songLimits && !songLimits.sampleBitDepth.includes(16))}
+              doCrossfadeLoop={doCrossfadeLoop}
             />
 
             {/* ─── Granular controls ──────────────────────────────── */}

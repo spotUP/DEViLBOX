@@ -11,6 +11,7 @@ import { renderNarrator } from '@/engine/narrator/narratorRender';
 import { useNarratorVoiceStore } from '@/stores/useNarratorVoiceStore';
 import type { NarratorConfig } from '@/types/instrument/tonejs';
 import { WaveformProcessor } from '../lib/audio/WaveformProcessor';
+import { fitLoop, crossfadeFrames } from '../lib/audio/loopFit';
 import { renderAdditiveSample, ADDITIVE_SAMPLE_RATE, type AdditiveSampleOptions } from '../lib/audio/renderAdditiveSample';
 import { stretchKeepPitch } from '../lib/audio/stretchKeepPitch';
 import { notify } from '../stores/useNotificationStore';
@@ -147,6 +148,10 @@ export interface SampleEditorState {
   doExportSample: (format: SampleExportFormat) => Promise<void>;
   doFindLoop: () => void;
   doSnapLoopToZero: () => void;
+  /** Move the loop points to the best seam nearby; `even` keeps them on even frames (Amiga word offsets). */
+  doFitLoop: (even: boolean) => void;
+  /** Blend the audio before the loop start into the loop's tail over `ms` milliseconds (undoable). */
+  doCrossfadeLoop: (ms: number) => Promise<void>;
 
   // Params
   params: SampleEditorParams;
@@ -584,6 +589,34 @@ export function useSampleEditorState(opts: UseSampleEditorStateOptions): SampleE
     notify.success('Loop points snapped to zero crossings');
   }, [audioBuffer, loopView, onUpdateParams]);
 
+  const doFitLoop = useCallback((even: boolean) => {
+    const total = audioBuffer?.length ?? 0;
+    if (!audioBuffer || total < 4) return;
+    const fit = fitLoop(audioBuffer.getChannelData(0), Math.round(loopView.loopStart * total), Math.round(loopView.loopEnd * total), { even });
+    const fields = viewLoopToSample({ loopStart: fit.start / total, loopEnd: fit.end / total }, sample, audioBuffer.duration, audioBuffer.sampleRate);
+    if (!fields) return;
+    // The format stores the loop in the sample's own frames; even there too when its rate differs from the buffer's.
+    if (even) {
+      if (fields.loopStart !== undefined) fields.loopStart &= ~1;
+      if (fields.loopEnd !== undefined) fields.loopEnd &= ~1;
+    }
+    onUpdateSample(fields);
+    const step = (e: { jump: number }) => (e.jump * 100).toFixed(1);
+    notify.success(`Loop fitted: seam step ${step(fit.before)}% to ${step(fit.after)}%`);
+  }, [audioBuffer, loopView, sample, onUpdateSample]);
+
+  const doCrossfadeLoop = useCallback(async (ms: number) => {
+    if (!audioBuffer) return;
+    const total = audioBuffer.length;
+    const start = Math.round(loopView.loopStart * total), end = Math.round(loopView.loopEnd * total);
+    const frames = crossfadeFrames(start, end, Math.round((ms / 1000) * audioBuffer.sampleRate));
+    if (frames < 1) {
+      notify.warning('Crossfade needs audio before the loop start');
+      return;
+    }
+    await applyOperation('Crossfade Loop', buf => WaveformProcessor.crossfadeLoop(buf, start, end, frames));
+  }, [audioBuffer, loopView, applyOperation]);
+
   void instrumentId;
 
   return {
@@ -611,7 +644,7 @@ export function useSampleEditorState(opts: UseSampleEditorStateOptions): SampleE
     doFadeIn, doFadeOut, doVolumeUp, doVolumeDown,
     doReverse, doNormalize, doDcRemoval,
     doPasteReplace, doPasteMix, doAmplify, doResize, doInsertSilence, doResample, doStretch, doSpeech, doEcho, doAdditive,
-    doUndo, doRedo, doExportSample, doFindLoop, doSnapLoopToZero,
+    doUndo, doRedo, doExportSample, doFindLoop, doSnapLoopToZero, doFitLoop, doCrossfadeLoop,
     params, updateParam, updateParams: onUpdateParams,
   };
 }

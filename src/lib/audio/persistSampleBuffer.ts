@@ -8,7 +8,7 @@ import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { UADEEngine } from '@engine/uade/UADEEngine';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { bufferToDataUrl } from '@utils/audio/SampleProcessing';
-import { viewLoopToSample, newSampleConfig, type SampleLoopView } from '@utils/audio/sampleLoopView';
+import { viewLoopToSample, sampleAfterReplace, type SampleLoopView } from '@utils/audio/sampleLoopView';
 
 interface SampleInfoLike { name?: string }
 
@@ -75,9 +75,8 @@ export async function persistSampleBuffer(
   // would cause the engine to play the original unedited sample.
   // A loop view (0-1) is written against the NEW buffer, so loop frames follow a length change.
   const loopFields = loop ? viewLoopToSample(loop, instrument.sample, buffer.duration, buffer.sampleRate) : null;
-  if (instrument.sample || loopFields) {
-    updates.sample = { ...(instrument.sample ?? newSampleConfig(dataUrl)), ...loopFields, url: dataUrl, audioBuffer: undefined };
-  }
+  const sample = sampleAfterReplace(instrument.sample, dataUrl, loopFields);
+  if (sample) updates.sample = sample;
   updateInstrument(instrument.id, updates);
 
   // Write-back to UADE chip RAM when editing a UADE enhanced-mode sample: exactly the chip sample's byte
