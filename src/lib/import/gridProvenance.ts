@@ -724,6 +724,10 @@ export const DIRECT_GRIDS: readonly string[] = [
   'amComposer',
   // Dirk Bialluch: the MPTN event streams read by the player's own event rules to one row per sequencer turn (DirkBialluchParser.ts); no oracle yet.
   'dirkBialluch',
+  // Future Composer BSI: nuade's replayer walk (nw_fcbsi_walk) laid on one 6-tick row speed (FCBSIParser.ts), note bytes written in place; no oracle yet.
+  'fcBsi',
+  // Drum Traker: dtl-wasm decodes the stored 16-row patterns (DtlParser.ts).
+  'dtl',
 ];
 
 export function gridProvenanceOf(key: string): GridProvenance | null {

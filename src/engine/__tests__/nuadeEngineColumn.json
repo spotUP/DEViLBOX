@@ -15,7 +15,7 @@
   "ems": "UADEEditable",
   "emsv6": "UADEEditable",
   "fashiontracker": "UADEEditable",
-  "fcbsi": "tracker",
+  "fcbsi": "UADEEditable",
   "forgottenworlds": "UADEEditable",
   "fredgray": "UADEEditable",
   "gluemon": "UADEEditable",
@@ -76,7 +76,6 @@
  },
  "moved": [
   "hippelhip",
-  "fcbsi",
   "gmc"
  ]
 }

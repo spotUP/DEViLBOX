@@ -119,7 +119,7 @@ export function timeOrderPositions(
     }
     const patternIndex = song.songPositions[pos];
     const pattern = song.patterns[patternIndex];
-    const rows = pattern?.channels[0]?.rows.length ?? pattern?.length ?? 64;
+    const rows = pattern?.channels?.[0]?.rows.length ?? pattern?.length ?? 64; // a geometry-only grid (songTickGrid callers) has no channels
     if (startRow >= rows) startRow = 0;
     const start = t;
     const times: number[] = [];
@@ -132,7 +132,7 @@ export function timeOrderPositions(
       let brk: number | null = null;
       let delay = 0;
       if (pattern) {
-        for (let c = 0; c < pattern.channels.length; c++) {
+        for (let c = 0; c < (pattern.channels?.length ?? 0); c++) {
           const cell = pattern.channels[c].rows[r];
           if (!cell) continue;
           for (const [typ, v] of cellEffects(cell)) {
