@@ -22,6 +22,17 @@ vi.mock('@engine/libopenmpt/LibopenmptEngine', () => ({
 
 const ROOT = resolve(__dirname, '../../..');
 
+/** Node has no Web Audio: the MOD export decodes an url-only sample into an AudioBuffer. */
+class NodeAudioBuffer {
+  readonly length: number; readonly numberOfChannels: number; readonly sampleRate: number; private d: Float32Array[];
+  constructor(o: { length: number; numberOfChannels: number; sampleRate: number }) {
+    ({ length: this.length, numberOfChannels: this.numberOfChannels, sampleRate: this.sampleRate } = o);
+    this.d = Array.from({ length: o.numberOfChannels }, () => new Float32Array(o.length));
+  }
+  get duration(): number { return this.length / this.sampleRate; }
+  getChannelData(c: number): Float32Array { return this.d[c]; }
+}
+
 /** A MOD sample header: length, loop start and loop length in frames (the file stores words). */
 function modSampleHeader(mod: Uint8Array, n: number): { length: number; loopStart: number; loopEnd: number } {
   const at = 20 + 30 * (n - 1) + 22;
@@ -235,9 +246,16 @@ describe('a dragged loop reaches the libopenmpt song player', () => {
     expect(edited.level(0.05, 0.4) / plain.level(0.05, 0.4)).toBeLessThan(1.1);
 
     const { exportSongToMOD } = await import('@lib/export/modExport');
+    vi.stubGlobal('AudioBuffer', NodeAudioBuffer);
     const out = new Uint8Array(await (await exportSongToMOD({ ...song, instruments: useInstrumentStore.getState().instruments })).blob.arrayBuffer());
+    vi.unstubAllGlobals();
     expect(new TextDecoder().decode(out.subarray(1080, 1084))).toBe('M.K.');
-    // shortcut: no sample-length check; an enhanced sample (url only, no audioBuffer, no originalSamples) exports as an empty slot - fix extractPCM8 to decode + resample sample.url
+    // the 48 kHz sample is written back at the slot's own rate: 4 x SEG bytes (2 x SEG words), 8-bit, same pitch
+    expect((out[20 + 22] << 8) | out[20 + 23]).toBe(2 * SEG);
+    const exported = await renderLibopenmpt(out.buffer, 1);
+    expect(Math.abs(exported.crossings(0.05, 0.4) - want) / want).toBeLessThan(0.02);
+    expect(exported.level(0.05, 0.4) / plain.level(0.05, 0.4)).toBeGreaterThan(0.9);
+    expect(exported.level(0.05, 0.4) / plain.level(0.05, 0.4)).toBeLessThan(1.1);
 
     // reload: the stored bytes are the imported MOD; the enhanced sample lives in the instrument
     hotReload.mockClear();

@@ -21,6 +21,8 @@ import type { InstrumentConfig, TrackerCell } from '@/types';
 import { cellPeriod } from '@/lib/amiga/periodNotes';
 import { withPatternBreaks } from '@/lib/formats/patternBreakLength';
 import { leftOutInstrumentsWarning } from './moduleSampleInstruments';
+import { isWavBuffer, parseWavToAudioBuffer } from '@utils/audio/wavParser';
+import { bufferToAmigaPcm8 } from '@lib/audio/persistSampleBuffer';
 
 export interface ModExportOptions {
   bakeSynths?: boolean;
@@ -38,16 +40,29 @@ export interface ModExportResult {
   warnings: string[];
 }
 
-/** Decode an instrument's stored 16-bit WAV back to 8-bit signed PCM (MOD sample format). */
-function extractPCM8(inst: InstrumentConfig | undefined): Int8Array {
+/**
+ * The instrument's sample as 8-bit signed PCM (MOD sample format): the stored 16-bit WAV, or, when an edit
+ * left only sample.url (Enhance All Samples: a 48 kHz WAV, audioBuffer cleared), that WAV resampled to
+ * sample.sampleRate - the rate the MOD slot plays at, so pitch, length and loop frames stay as they are.
+ */
+async function extractPCM8(inst: InstrumentConfig | undefined): Promise<Int8Array> {
   const buf = inst?.sample?.audioBuffer;
-  if (!buf || buf.byteLength < 44) return new Int8Array(0);
-  const view = new DataView(buf);
-  const dataLen = view.getUint32(40, true);
-  const frames = Math.floor(dataLen / 2);
-  const out = new Int8Array(frames);
-  for (let i = 0; i < frames; i++) out[i] = view.getInt16(44 + i * 2, true) >> 8;
-  return out;
+  if (buf && buf.byteLength >= 44) {
+    const view = new DataView(buf);
+    const dataLen = view.getUint32(40, true);
+    const frames = Math.floor(dataLen / 2);
+    const out = new Int8Array(frames);
+    for (let i = 0; i < frames; i++) out[i] = view.getInt16(44 + i * 2, true) >> 8;
+    return out;
+  }
+  const url = inst?.sample?.url;
+  if (!url) return new Int8Array(0);
+  const data = await (await fetch(url)).arrayBuffer();
+  if (!isWavBuffer(data)) return new Int8Array(0);
+  const decoded = parseWavToAudioBuffer(data);
+  const length = Math.round(decoded.duration * (inst.sample?.sampleRate || decoded.sampleRate));
+  const pcm = bufferToAmigaPcm8(decoded, length);
+  return new Int8Array(pcm.buffer, pcm.byteOffset, pcm.length);
 }
 
 function writeStr(buf: Uint8Array, off: number, str: string, len: number): void {
@@ -102,7 +117,7 @@ export async function exportSongToMOD(
       });
       continue;
     }
-    const pcm = extractPCM8(inst);
+    const pcm = await extractPCM8(inst);
     // This writer writes any instrument with PCM; one with none is left out (an empty slot).
     if (inst && pcm.length === 0 && options?.bakeSynths && inst.type !== 'sample') leftOut.push(inst);
     // MOD sample data is word-aligned; pad odd-length PCM by one byte.
