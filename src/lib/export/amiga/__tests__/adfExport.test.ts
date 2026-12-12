@@ -90,8 +90,8 @@ describe('adf slot patcher', () => {
     const run = (author?: string) => buildAdf(song('ems/je taime.ems'), 'je taime.ems', m, async () => base.slice(), undefined, author).then((r) => r.data);
     const a = await run('Some Author');
     expect(String.fromCharCode(...a.subarray(300, 329))).toBe('Some Author'.padEnd(29, ' '));
-    expect(String.fromCharCode(...a.subarray(400, 400 + 16))).toBe('je taime  EMS   ');
-    expect(a.subarray(400 + 16, 440).every((b) => b === 0)).toBe(true);
+    expect(String.fromCharCode(...a.subarray(400, 400 + 13))).toBe('je taime  EMS');
+    expect(a.subarray(400 + 13, 440).every((b) => b === 0)).toBe(true);
     expect((await run()).subarray(300, 329).every((b) => b === 0x20)).toBe(true);
   });
 

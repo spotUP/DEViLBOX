@@ -44,7 +44,8 @@ ROWB    = 40
 PLANE   = ROWB*256
 BOT     = 216                   ; (5 + 22 bar rows) * 8
 TW      = 29                    ; title width
-SW      = 96                    ; scroll fallback slot bytes incl. NUL (builder writes at most SW-1)
+SW      = 192                   ; scroll slot bytes: base NUL custom NUL (builder keeps both NULs inside)
+MSGSZ   = 31*23+2+SW+6          ; song text, gap, custom text, gap (copies clamp at msg+MSGSZ)
 FW      = 32                    ; format name width (row 3 right of PAULA)
 HOOKMAX = 96
 C_TEXT  = 1
@@ -267,6 +268,21 @@ _screen_init:
 .vb:    moveq   #1,d2
 .vg:    dbf     d0,.vf
         rts
+        ; scroller append: a0 = NUL-terminated source (left past its NUL), a1 = dest, a2 = msg end (never written)
+.cpy:   move.b  (a0)+,d0
+        beq.b   .cpyd
+        cmp.l   a2,a1
+        bhs.b   .cpy
+        move.b  d0,(a1)+
+        bra.b   .cpy
+.cpyd:  rts
+        ; three-space gap (romScrollText's separator), clamped at a2
+.gap:   moveq   #2,d0
+.gp:    cmp.l   a2,a1
+        bhs.b   .gpd
+        move.b  #' ',(a1)+
+        dbf     d0,.gp
+.gpd:   rts
 .notthx:
         moveq   #19,d0
 .tc:    move.b  (a0)+,d1
@@ -325,15 +341,28 @@ _screen_init:
         sub.l   #msg,d0
         move.w  d0,msglen
 
-        ; no text from the song: the scroller shows adf_scroll (builder: file name and format name)
-.bars:  tst.w   msglen
-        bne.b   .hasmsg
-        lea     adf_scroll,a0
+        ; adf_scroll = base NUL custom NUL (builder). No song text: base + gap. Then a non-empty custom
+        ; (export dialog scroll text) is appended after a gap, with a gap before the wrap.
+.bars:  lea     adf_scroll,a0
         lea     msg,a1
-.fb:    move.b  (a0)+,d0
+        lea     msg+MSGSZ,a2
+        moveq   #0,d0
+        move.w  msglen,d0
+        add.l   d0,a1
+        tst.w   d0
+        bne.b   .fsk
+        bsr.w   .cpy
+        bsr.w   .gap
+        bra.b   .fcu
+.fsk:   tst.b   (a0)+                   ; song text wins: skip base
+        bne.b   .fsk
+        tst.b   (a0)
         beq.b   .fbd
-        move.b  d0,(a1)+
-        bra.b   .fb
+        bsr.w   .gap
+.fcu:   tst.b   (a0)
+        beq.b   .fbd
+        bsr.w   .cpy
+        bsr.w   .gap
 .fbd:   move.l  a1,d0
         sub.l   #msg,d0
         move.w  d0,msglen
@@ -1204,10 +1233,10 @@ _adf_author:                            ; TW printable ASCII bytes, space padded
 adf_author:     dcb.b TW,' '
         dc.b    0
         xdef    _adf_scroll
-_adf_scroll:                            ; SW bytes, NUL terminated; shown when the song has no text (manifest scrollSlot)
+_adf_scroll:                            ; SW bytes: base NUL custom NUL (manifest scrollSlot); base shown when the song has no text, custom appended
 adf_scroll:     dcb.b SW,0
         even
-msg:            ds.b 31*23+2
+msg:            ds.b MSGSZ
 timestr:        dc.b '{ 00:00',0
         even
 songstr:        ds.b 24

@@ -221,9 +221,18 @@ function adfTextBytes(text: string, bytes: number, pad: number): Uint8Array {
   return out;
 }
 
-/** Scroller text for a song that carries none: file name, two spaces, format name, the export dialog's scroll text, then a gap before it wraps; NUL padded, last byte always NUL (so the text is cut at bytes - 1). */
+/**
+ * Scroll slot `base NUL custom NUL`, NUL padded. base (file name, two spaces, format name) scrolls when the song carries
+ * no text; custom (the export dialog's scroll text, may be empty) is appended by the player (screen.s .bars) after the
+ * song text or the base. Each part is cut so both NULs stay inside `bytes`.
+ */
 export function adfScrollBytes(baseName: string, format: string, bytes: number): Uint8Array {
-  return adfTextBytes(`${romScrollText(`${adfSongName(baseName)}  ${format}`)}   `.slice(0, bytes - 1), bytes, 0);
+  const base = `${adfSongName(baseName)}  ${format}`.replace(/[^\x20-\x7e]/g, '?').slice(0, bytes - 2);
+  const custom = romScrollText('').replace(/[^\x20-\x7e]/g, '?').slice(0, bytes - base.length - 2);
+  const out = new Uint8Array(bytes);
+  out.set(adfTextBytes(base, base.length, 0));
+  out.set(adfTextBytes(custom, custom.length, 0), base.length + 1);
+  return out;
 }
 
 /** The Sonix driver takes 8192 B of MEMF_ANY per Synthesis instrument, all in one block (score.s falls back to the chip pool). */

@@ -31,11 +31,16 @@ describe('ROM scroll text', () => {
     expect(ascii(nesScrollText('song', {}, 256).subarray(224))).toBe(' '.repeat(32));
   });
 
-  it('Amiga disk scroller: printable ASCII, NUL terminated', () => {
+  it('Amiga disk scroller: slot is base NUL custom NUL, printable ASCII, both NULs inside the slot', () => {
+    expect(ascii(adfScrollBytes('tune.mod', 'protracker', 64))).toBe('tune  protracker'.padEnd(64, '\0'));
     setRomScrollText('Greets é');
+    expect(ascii(adfScrollBytes('tune.mod', 'protracker', 64))).toBe('tune  protracker\0Greets ?'.padEnd(64, '\0'));
+    setRomScrollText('x'.repeat(400));
     const b = adfScrollBytes('tune.mod', 'protracker', 64);
-    expect(ascii(b)).toContain('protracker   Greets ?');
-    expect(b[63]).toBe(0);
+    expect(ascii(b)).toBe(`tune  protracker\0${'x'.repeat(46)}\0`);
+    const long = adfScrollBytes('y'.repeat(100), 'f', 64);
+    expect(long.indexOf(0)).toBe(62);
+    expect(long[63]).toBe(0);
   });
 
   it('Vectrex cartridge scroller carries the text in the BIOS font', () => {

@@ -35,7 +35,7 @@ ANY_BYTES = 65536
 # for 8192 B of MEMF_ANY per synthesis instrument in one block (JaysSong2004XT: 22 = 180224 B).
 COMPANION_MODULE_SLOT = 20480
 TITLE_BYTES = 29              # screen.s TW
-SCROLL_BYTES = 96             # screen.s SW
+SCROLL_BYTES = 192            # screen.s SW
 FORMAT_BYTES = 32             # screen.s FW
 
 
@@ -524,7 +524,7 @@ SECTIONS {{
         **comp_layout,
         'titleSlot': {'diskOffset': title_off, 'bytes': TITLE_BYTES, 'note': 'ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)'},
         'authorSlot': {'diskOffset': author_off, 'bytes': TITLE_BYTES, 'note': 'ASCII, space padded; drawn after BY on row 2, all blanks = no BY line'},
-        'scrollSlot': {'diskOffset': scroll_off, 'bytes': SCROLL_BYTES, 'note': 'ASCII, NUL padded; scrolled when the song carries no text of its own'},
+        'scrollSlot': {'diskOffset': scroll_off, 'bytes': SCROLL_BYTES, 'note': 'ASCII base NUL custom NUL, NUL padded; base scrolled when the song carries no text, custom appended'},
         'bootblock': {'diskOffset': 0, 'bytes': 1024, 'checksumOffset': 4,
                       'note': 'the slot is outside the bootblock, so patching it keeps the checksum valid'},
         'memory': {k: f'0x{v:X}' for k, v in defs.items()},
