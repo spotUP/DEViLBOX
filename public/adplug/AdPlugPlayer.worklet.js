@@ -236,9 +236,21 @@ class AdPlugPlayerProcessor extends AudioWorkletProcessor {
       });
     }
 
-    // Throttle VU meters to ~47fps (every 8th call) — they don't need per-call updates
-    if (++this.positionReportCounter >= 8) {
+    // The replayer's cumulative note starts (OPL key-ons): a change posts the meters on this block, so a
+    // note is stamped to within one 128-frame block of its tick. Levels alone go every 8th call (~47 fps).
+    let noteStarts = null;
+    try {
+      if (this.module._adplug_get_note_starts) {
+        const n = this.module._adplug_get_num_audio_channels ? this.module._adplug_get_num_audio_channels() : 9;
+        noteStarts = Array.from(new Uint32Array(this.module.HEAPU8.buffer, this.module._adplug_get_note_starts(), n));
+      }
+    } catch (e) {
+      // Ignore — WASM memory may have grown/detached
+    }
+    const started = noteStarts !== null && (!this.postedStarts || noteStarts.some((c, i) => c !== this.postedStarts[i]));
+    if (++this.positionReportCounter >= 8 || started) {
       this.positionReportCounter = 0;
+      if (noteStarts) this.postedStarts = noteStarts;
       let channelLevels = null;
       try {
         if (this.module._adplug_get_channel_levels) {
@@ -258,7 +270,7 @@ class AdPlugPlayerProcessor extends AudioWorkletProcessor {
         // Ignore — WASM memory may have grown/detached
       }
       if (channelLevels) {
-        this.port.postMessage({ type: 'levels', channelLevels });
+        this.port.postMessage({ type: 'levels', channelLevels, noteStarts, audioTime: currentTime });
       }
     }
 

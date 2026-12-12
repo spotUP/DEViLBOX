@@ -13,6 +13,7 @@ class SoundControlProcessor extends AudioWorkletProcessor {
     this.initialized = false;
     this.playing = false;
     this.bufferSize = 128;
+    this.noteStartsPtr = 0; this.postedStarts = [0, 0, 0, 0]; this.peaks = [0, 0, 0, 0]; this.levelCounter = 0;
     this.framesPlayed = 0; this.postedTick = -1;      // frames the song has rendered since it last started: a swapped-in module catches up to here
     this.channelMask = null;
     this.subsong = 0;
@@ -131,6 +132,7 @@ class SoundControlProcessor extends AudioWorkletProcessor {
       const frameBytes = this.bufferSize * 4; // float32
       this.interleavedPtr = this.module._malloc(this.bufferSize * 2 * 4);
       for (let i = 0; i < 4; i++) this.chPtrs[i] = this.module._malloc(frameBytes);
+      this.noteStartsPtr = this.module._malloc(16);
       if (!this.interleavedPtr) { this.port.postMessage({ type: 'error', message: 'malloc failed for output buffer' }); return; }
       this.updateBufferViews();
       this.initialized = true;
@@ -188,6 +190,7 @@ class SoundControlProcessor extends AudioWorkletProcessor {
     if (this.module) {
       if (this.interleavedPtr) { this.module._free(this.interleavedPtr); this.interleavedPtr = 0; }
       for (let i = 0; i < 4; i++) { if (this.chPtrs[i]) { this.module._free(this.chPtrs[i]); this.chPtrs[i] = 0; } }
+      if (this.noteStartsPtr) { this.module._free(this.noteStartsPtr); this.noteStartsPtr = 0; }
     }
     this.interleavedBuf = null; this.chBufs = null; this.module = null; this.initialized = false; this.playing = false; this.lastHeapBuffer = null;
   }
@@ -226,6 +229,23 @@ class SoundControlProcessor extends AudioWorkletProcessor {
       }
       // Narrow the Amiga L/R toward mono per the stereo separation setting (worklets/channel-outputs.js).
       if (o) o.narrowStereo(outputL, outputR, rendered);
+
+      // Channel meters: peak level per voice and the replayer's cumulative note starts, stamped with
+      // the block's audio time. Posted on the block a note starts (the meters and the AV sync probe
+      // place it to within one 128-frame block of its tick) and every 8 blocks for the levels.
+      for (let c = 0; c < 4; c++) { const b = this.chBufs[c]; let p = this.peaks[c]; for (let i = 0; i < rendered; i++) { const v = Math.abs(b[i]); if (v > p) p = v; } this.peaks[c] = p; }
+      if (this.noteStartsPtr) {
+        this.module._sc_get_note_start_counts(this.handle, this.noteStartsPtr, 4);
+        const noteStarts = Array.from(new Uint32Array(this.module.HEAPU8.buffer, this.noteStartsPtr, 4));
+        const started = noteStarts.some((n, c) => n !== this.postedStarts[c]);
+        if (started || ++this.levelCounter >= 8) {
+          this.levelCounter = 0;
+          this.postedStarts = noteStarts;
+          // Voices mix at 0.5 full scale: report 0..1.
+          this.port.postMessage({ type: 'chLevels', levels: this.peaks.map((p) => Math.min(1, p * 2)), noteStarts, audioTime: currentTime });
+          this.peaks = [0, 0, 0, 0];
+        }
+      }
 
       // Every sample of each voice, for the oscilloscopes and the per-channel
       // role classifiers (worklets/channel-stream.js).

@@ -101,7 +101,10 @@ import {
   setEngineRowListener,
   engineSubscriptionCount,
 } from './replayer/NativeEngineRouting';
-import { setRowsCarryNotes } from './tone/channelMeterFeed';
+import { setRowsCarryNotes, ChannelMeterFeed } from './tone/channelMeterFeed';
+
+/** AdPlug's worklet levels + key-on counts to the channel meters. */
+const adplugMeterFeed = new ChannelMeterFeed();
 // ============================================================================
 // CONSTANTS (imported from replayer/PeriodTables.ts)
 // ============================================================================
@@ -3313,12 +3316,9 @@ export class TrackerReplayer {
           };
 
           // Subscribe to per-channel levels for VU meters
-          adplugPlayer.onChannelLevels = (levels: Float32Array) => {
-            const engine = getToneEngine();
-            const arr: number[] = [];
-            for (let i = 0; i < levels.length; i++) arr.push(levels[i]);
-            engine.updateRealtimeChannelLevels(arr);
-          };
+          // Note starts are the OPL key-ons the replayer counts, held until heard like the other worklet engines.
+          adplugMeterFeed.clearHeld();
+          adplugPlayer.onChannelLevels = (report, ctx) => adplugMeterFeed.reportFromWorklet(report, ctx);
 
           // Subscribe to live channel notes — fill pattern grid during playback.
           // This enriches the statically-extracted pattern data with real-time
@@ -3511,6 +3511,7 @@ export class TrackerReplayer {
           const p = getAdPlugPlayer();
           p.onPosition = null;
           p.onChannelLevels = null;
+          adplugMeterFeed.clearHeld();
           p.onChannelNotes = null;
           p.onEnded = null;
           p.stop();

@@ -26,6 +26,7 @@ size_t sc_render(ScModule* module, float* interleaved_stereo, size_t frames);
 size_t sc_render_multi(ScModule* module, float* ch0, float* ch1, float* ch2, float* ch3, size_t frames);
 
 bool sc_has_ended(const ScModule* module);
+void sc_get_note_start_counts(const ScModule* module, uint32_t* out, int n);
 
 // Edit API
 int sc_get_instrument_count(const ScModule* module);

@@ -9,6 +9,7 @@ import type { PlaybackCoordinator } from '@engine/PlaybackCoordinator';
 import type { TrackerSong } from '@engine/TrackerReplayer';
 import { tickGridPosition, type TickGrid } from '@/lib/tracker/tickGridPosition';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
+import { ChannelMeterFeed } from '../tone/channelMeterFeed';
 import {
   WASMChannelOutputsEngine,
   channelOutputNodeOptions,
@@ -39,6 +40,8 @@ export function soundControlGridTicks(frames: number, sampleRate: number, song: 
   const t = frames / sampleRate - lead / 50;
   return t < 0 ? -1 : Math.floor((t * (song.initialBPM || 125)) / 2.5 + 1e-9);
 }
+
+const meterFeed = new ChannelMeterFeed();
 
 export class SoundControlEngine extends WASMChannelOutputsEngine {
   /** The worklet narrows its Amiga L/R mix by the stereo separation setting (worklets/channel-outputs.js). */
@@ -107,6 +110,9 @@ export class SoundControlEngine extends WASMChannelOutputsEngine {
         case 'position':
           this._positionCallback?.(data.frames, data.audioTime);
           break;
+        case 'chLevels':
+          meterFeed.reportFromWorklet(data, this.audioContext);
+          break;
         case 'songEnd':
           this._songEndCallback?.();
           break;
@@ -133,6 +139,7 @@ export class SoundControlEngine extends WASMChannelOutputsEngine {
     await this._initPromise;
     if (!this.workletNode) throw new Error('SoundControlEngine not initialized');
     const answered = this.beginModuleLoad();
+    meterFeed.clearHeld();
     this.workletNode.port.postMessage({ type: 'loadModule', moduleData: buffer });
     await answered;
     this._hasModule = true;
@@ -165,7 +172,7 @@ export class SoundControlEngine extends WASMChannelOutputsEngine {
     this.workletNode?.port.postMessage({ type: 'play' });
     this.afterPlay();
   }
-  stop(): void { this.workletNode?.port.postMessage({ type: 'stop' }); }
+  stop(): void { meterFeed.clearHeld(); this.workletNode?.port.postMessage({ type: 'stop' }); }
   pause(): void { this.workletNode?.port.postMessage({ type: 'pause' }); }
 
   setMuteMask(mask: number): void {

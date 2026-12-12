@@ -335,6 +335,7 @@ static uint32_t computeCaptureTicksPerRow() {
 // OPL shadow registers for capture
 static uint8_t g_oplRegs[2][256];  // [chip][register]
 static bool g_oplKeyOn[2][9];      // per-chip per-channel key-on state
+static uint32_t g_noteStarts[18];  // cumulative key-on edges per channel (streaming), for the meters
 
 // Per-channel mute mask: bit N = 1 means channel N is ACTIVE, 0 = muted.
 // Supports up to 18 channels (2 OPL chips × 9 channels).
@@ -511,6 +512,8 @@ public:
             g_oplRegs[chip][reg & 0xFF] = (uint8_t)val;
             // Track key-on state
             if (reg >= 0xB0 && reg <= 0xB8) {
+                // Counted at the write: a retrigger (off then on inside one tick) is a note too.
+                if ((val & 0x20) && !g_oplKeyOn[chip][reg - 0xB0]) g_noteStarts[chip * 9 + reg - 0xB0]++;
                 g_oplKeyOn[chip][reg - 0xB0] = (val & 0x20) != 0;
             }
         }
@@ -711,6 +714,7 @@ int adplug_load(const uint8_t* data, uint32_t length, const char* filename) {
     g_mutingOpl->init();
     memset(g_channelState, 0, sizeof(g_channelState));
     memset(g_prevKeyOn, 0, sizeof(g_prevKeyOn));
+    memset(g_noteStarts, 0, sizeof(g_noteStarts));
     // Capture/D00 results belong to the previous song. adplug_get_patterns reads
     // g_captureTotalTicks for capture-type players, so stale ticks made the next
     // song skip its own capture and report the old pattern count.
@@ -793,6 +797,7 @@ void adplug_rewind(uint32_t subsong) {
         g_renderTickCount = 0;
         memset(g_channelState, 0, sizeof(g_channelState));
         memset(g_prevKeyOn, 0, sizeof(g_prevKeyOn));
+        memset(g_noteStarts, 0, sizeof(g_noteStarts));
         float refresh = g_player->getrefresh();
         if (refresh <= 0.0f) refresh = 70.0f;
         g_samplesPerTick = (double)g_sampleRate / (double)refresh;
@@ -908,6 +913,12 @@ void adplug_set_mute_mask(uint32_t mask) {
 EMSCRIPTEN_KEEPALIVE
 float* adplug_get_channel_levels() {
     return g_channelLevels;
+}
+
+/** Cumulative note starts (OPL key-on edges) per channel, 18 uint32; restart at 0 on load/rewind. */
+EMSCRIPTEN_KEEPALIVE
+uint32_t* adplug_get_note_starts() {
+    return g_noteStarts;
 }
 
 /**

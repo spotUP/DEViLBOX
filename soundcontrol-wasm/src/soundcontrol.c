@@ -218,6 +218,7 @@ typedef struct ScMixChannel {
     uint16_t volume;
     bool     active;
     bool     muted;
+    uint32_t note_starts;  // cumulative sample starts, for the channel meters
 } ScMixChannel;
 
 // --- Specific module info for 3.x (size-based identification) ---
@@ -374,6 +375,7 @@ static void ch_play_sample(ScMixChannel* c, const int8_t* data, uint32_t offset,
     c->loop_length   = 0;
     c->position_fp   = (uint64_t)offset << SAMPLE_FRAC_BITS;
     c->active        = true;
+    c->note_starts++;
 }
 
 static void ch_set_loop(ScMixChannel* c, uint32_t start, uint32_t length) {
@@ -1690,6 +1692,12 @@ void sc_set_channel_mask(ScModule* module, uint32_t mask) {
 
     for (int i = 0; i < 4; i++)
         module->channels[i].muted = ((mask >> i) & 1) == 0;
+}
+
+// Cumulative sample starts per channel (a new sample begins on the channel).
+void sc_get_note_start_counts(const ScModule* module, uint32_t* out, int n) {
+    if (!module || !out) return;
+    for (int i = 0; i < n && i < 4; i++) out[i] = module->channels[i].note_starts;
 }
 
 bool sc_has_ended(const ScModule* module) {

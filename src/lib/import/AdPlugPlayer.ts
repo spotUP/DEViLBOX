@@ -40,7 +40,8 @@ export class AdPlugPlayer {
   public onPosition: ((order: number, row: number, audioTime?: number, totalFrames?: number) => void) | null = null;
 
   /** Per-channel level callback — called ~47fps with float array (0-1 per channel). */
-  public onChannelLevels: ((levels: Float32Array) => void) | null = null;
+  /** Per-channel levels with the replayer's cumulative note starts (OPL key-ons), stamped with the worklet's audio time. */
+  public onChannelLevels: ((report: { levels: Float32Array; noteStarts: number[] | null; audioTime?: number }, ctx: AudioContext | null) => void) | null = null;
 
   /** Per-channel note state callback — called with position when channel notes change. */
   public onChannelNotes: ((notes: ChannelNoteEvent[], order: number, row: number) => void) | null = null;
@@ -168,16 +169,13 @@ export class AdPlugPlayer {
         break;
       case 'position':
         this.onPosition?.(data.order, data.row, data.audioTime, data.totalFrames);
-        if (data.channelLevels) {
-          this.onChannelLevels?.(data.channelLevels);
-        }
         if (data.channelNotes) {
           this.onChannelNotes?.(data.channelNotes, data.order, data.row);
         }
         break;
       case 'levels':
         if (data.channelLevels) {
-          this.onChannelLevels?.(data.channelLevels);
+          this.onChannelLevels?.({ levels: data.channelLevels, noteStarts: data.noteStarts ?? null, audioTime: data.audioTime }, this.context);
         }
         break;
       case 'ended':
