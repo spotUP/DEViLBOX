@@ -1151,6 +1151,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
     // (Fancy_Promenard 3.86 s PSG2 +4.1 ms); Furnace writes nothing there.
     let drvVoice = -1;
     let psgEnv = -1; // PSG envelope item of the last E1
+    let relHeld = false; // a PSG === left the note sounding (no release section) but Furnace's channel keyed off
     let dacMode = false, furnaceDac = false, sOff = 0; // sOff: 90xx-92xx offset bytes (playback.cpp chan.sampleOff, kept across rows)
     type Tok = { cmd: 'note' | 'tie' | 'rest'; n: number; t: number; pre: number[] };
     // A chunk's last token waits for the next chunk's first row: a 30xx note there keys it off one tick early (bytes stay the chunk's own).
@@ -1236,6 +1237,11 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         if (cell && cell.instrument >= 0) ins = cell.instrument;
         // PCM2 only plays sample instruments (sysDef.cpp: DIV_INS_AMIGA); MDSDRV id 0a has no FM voice.
         if (pcm2 && nv > NO_NOTE && nv < 253 && !isDac(ins)) { lossy.add('DualPCM PCM2: non-sample instrument note dropped'); nv = NO_NOTE; }
+        // === / REL on PSG only releases the macros (sms.cpp NOTE_OFF_ENV / ENV_RELEASE): with no release section in the envelope the
+        // note sounds on, so no key-off. === still keys the channel off in playback.cpp (a later 03xx / EAxx note is a plain note-on).
+        if ((kind === 'psg' || kind === 'noise') && (nv === 254 || nv === 255) && sounding && !(psgEnv >= 0 && psgEnvReleases(items[psgEnv]))) { relHeld ||= nv === 254; nv = NO_NOTE; }
+        else if (nv >= 253) relHeld = false;
+        else if (relHeld && nv > NO_NOTE) { sounding = false; relHeld = false; }
         // An OP2-OP4 instrument loads only its own operator (driver E1 on an operator track, Furnace genesisext.cpp commitStateExt).
         // shortcut: the algorithm stays OP1's (Furnace writes the operator instrument's to B2); flag when they differ.
         const algOf = (n: number) => (m.instruments[n]?.fm?.algorithm ?? 0) & 7;

@@ -549,6 +549,28 @@ describe('furnaceToMds', () => {
     rows[r]!.effects = fx.filter((e) => e.type !== 3);
     expect(withPorta).toBe(hex());
   });
+  it('Fancy_Promenard PSG: === and REL on an envelope with no release section only release the macros (sms.cpp NOTE_OFF_ENV), so the note sounds on', async () => {
+    // Parser cell codes: -1 empty, 180 OFF, 181 ===, 182 REL.
+    const m = await parse('Fancy_Promenard.fur');
+    const sub = m.subsongs[0], empty = (c: { note: number; effects?: unknown[] } | undefined) => !c || (c.note === -1 && !c.effects?.length);
+    const noRel = (i: number) => !m.instruments[i]?.macros.some((x) => x.code === 0 && x.length > 0 && x.release >= 0 && x.release < x.length - 1);
+    let hit: { rows: NonNullable<ReturnType<typeof m.patterns.get>>['rows']; r: number } | null = null;
+    for (let ch = sub.orders.length - 4; ch < sub.orders.length - 1 && !hit; ch++) for (const p of new Set(sub.orders[ch])) {
+      const rows = m.patterns.get(`0_${ch}_${p}`)?.rows;
+      if (!hit && rows && !rows.some((c) => c?.effects?.some((e) => e.type === 3 || e.type === 0xea))) for (let r = 0; r + 1 < rows.length; r++) {
+        const c = rows[r];
+        if (c && c.note >= 0 && c.note < 100 && c.instrument >= 0 && noRel(c.instrument) && empty(rows[r + 1])) { hit = { rows, r: r + 1 }; break; }
+      }
+    }
+    expect(hit).not.toBeNull();
+    const { rows, r } = hit!, was = rows[r], hex = () => Buffer.from(furnaceToMds(m).seq).toString('hex');
+    rows[r] = { note: -1, octave: 0, instrument: -1, volume: -1, effects: [] } as unknown as typeof was;
+    const held = hex();
+    for (const note of [181, 182]) { rows[r] = { note, octave: 0, instrument: -1, volume: -1, effects: [] } as unknown as typeof was; expect(hex()).toBe(held); }
+    rows[r] = { note: 180, octave: 0, instrument: -1, volume: -1, effects: [] } as unknown as typeof was;
+    expect(hex()).not.toBe(held); // a hard note-off still keys off
+    rows[r] = was;
+  });
   it('vibratoEnvelope: 04 47 plays a 16-frame cycle of 2 * ((7 * vibTable[pos] * 15) >> 4) / 15, first frame at pos 4, looping to frame 0', () => {
     const env = vibratoEnvelope(0, 4, 7), f = extFrames(env, 32);
     expect(cycleFrames(env)).toBe(16);
