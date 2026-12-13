@@ -203,6 +203,8 @@ struct DwModule {
 
     int sample_info_offset;
     int sample_data_offset;
+    // File offset of the lea displacement word that names the sample data (new player; -1: none).
+    int sample_data_lea_at;
     int sub_song_list_offset;
     int arpeggio_list_offset;
     int envelope_list_offset;
@@ -408,6 +410,7 @@ static bool tracks_add(DwModule* m, uint32_t offset, uint8_t* data, int length) 
 
 static bool extract_info_from_init_function(DwModule* m, const uint8_t* buf, int search_length) {
     int index;
+    m->sample_data_lea_at = -1;
 
     // Start to find the init function in the player
     for (index = 0; index < search_length; index += 2) {
@@ -500,6 +503,7 @@ static bool extract_info_from_init_function(DwModule* m, const uint8_t* buf, int
             return false;
 
         m->sample_data_offset = (((int8_t)buf[index + 8] << 8) | buf[index + 9]) + index + 8;
+        m->sample_data_lea_at = index + 8;
         index += 10;
 
         if ((buf[index] == 0x27) && (buf[index + 1] == 0x48) && (buf[index + 4] == 0xd0) && (buf[index + 5] == 0xfc)) {
@@ -2872,6 +2876,9 @@ int dw_walk(DwModule* m, int max_ticks, int32_t* out, int max_events, int32_t* i
  *   [0, file offset of the track, length in bytes (the end-of-track command included), 0]
  *   [1, file offset of a position-list entry, entry width in bytes (2 or 4), file offset of the track it names]
  *   [2, start offset (a pointer is relative to it), pointer width in bytes, 1 for an old player]   (always the first record)
+ *   [6, file offset of the sample data, file offset of the player's lea displacement word that names it (-1: none), 0]
+ *      (a grown track that a 16-bit pointer cannot reach at the end of the module goes in front of the sample data instead,
+ *      which moves the samples up: the player finds them only through that displacement)
  * Entries of every subsong and voice, in file order of reading. Returns the record count (at most max_records).
  */
 int dw_layout(const DwModule* m, int32_t* out, int max_records) {
@@ -2880,6 +2887,11 @@ int dw_layout(const DwModule* m, int32_t* out, int max_records) {
     {
         int32_t* r = out;
         r[0] = 2; r[1] = m->start_offset; r[2] = m->uses_32bit_pointers ? 4 : 2; r[3] = m->old_player ? 1 : 0;
+        n++;
+    }
+    if (n < max_records) {
+        int32_t* r = out + (size_t)n * 4;
+        r[0] = 6; r[1] = m->sample_data_offset; r[2] = m->sample_data_lea_at; r[3] = 0;
         n++;
     }
     // The pitch the replayer plays a note byte at (read_track_commands / do_frame_stuff): kind 3 = the period table

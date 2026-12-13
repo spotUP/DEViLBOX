@@ -82,6 +82,8 @@ export interface DwLayout {
   tracks: Array<{ offset: number; length: number }>;
   /** Every position-list entry of every subsong and voice: where it is, and the file offset of the track it names. */
   entries: Array<{ at: number; track: number }>;
+  /** The sample data: its file offset and the file offset of the player's lea displacement word that names it (-1: none). */
+  sampleData: { offset: number; leaAt: number };
   /** How the replayer turns a note byte into a period (davidWhittakerPitch.ts). */
   pitch: DwPitch;
 }
@@ -156,12 +158,13 @@ function readLayout(M: DwWasmModule, handle: number): DwLayout {
     const n = M._dw_layout(handle, out, MAX_LAYOUT_RECORDS);
     const dv = new DataView(M.HEAPU8.buffer);
     const pitch: DwPitch = { periods: [], oldPlayer: false, sampleTranspose: false, channelTranspose: false, globalTranspose: false, samples: [] };
-    const layout: DwLayout = { startOffset: 0, pointerWidth: 2, oldPlayer: false, tracks: [], entries: [], pitch };
+    const layout: DwLayout = { startOffset: 0, pointerWidth: 2, oldPlayer: false, tracks: [], entries: [], sampleData: { offset: -1, leaAt: -1 }, pitch };
     for (let i = 0; i < n; i++) {
       const r = [0, 4, 8, 12].map((o) => dv.getInt32(out + i * 16 + o, true));
       if (r[0] === 0) layout.tracks.push({ offset: r[1], length: r[2] });
       else if (r[0] === 1) layout.entries.push({ at: r[1], track: r[3] });
       else if (r[0] === 2) { layout.startOffset = r[1]; layout.pointerWidth = r[2]; layout.oldPlayer = r[3] === 1; }
+      else if (r[0] === 6) layout.sampleData = { offset: r[1], leaAt: r[2] };
       else if (r[0] === 3) {
         pitch.periods = new Array<number>(r[1]).fill(0);
         pitch.sampleTranspose = (r[2] & 1) !== 0; pitch.channelTranspose = (r[2] & 2) !== 0; pitch.globalTranspose = (r[2] & 4) !== 0;

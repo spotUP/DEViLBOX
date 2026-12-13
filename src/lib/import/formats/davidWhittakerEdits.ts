@@ -163,6 +163,7 @@ function growBlocks(
 
   let data = source;
   let patched = 0;
+  const sd = { ...layout.sampleData };   // moves up as grown tracks go in front of it
   for (const [block, inserts] of byBlock) {
     const track = layout.tracks.find((t) => t.offset === block);
     if (!track) { warnings.push(`block ${block}: the module's layout does not list it; not written`); continue; }
@@ -181,18 +182,45 @@ function growBlocks(
       patched += pad;
       continue;
     }
-    const at = data.length;
+    let at = data.length;
+    let size = bytes.length + 2;   // two spare bytes behind the block: the loader treats a read that ends exactly at the end of the file as a failure
+    if (layout.pointerWidth === 2 && at - layout.startOffset >= 0x8000) {
+      // The end of the module is past the 32 KiB a 16-bit pointer reaches. The samples are the module's tail and the player finds
+      // them only through one lea displacement, so the block goes in front of them and that displacement moves up by its size.
+      size = (bytes.length + 1) & ~1;   // the samples move by an even count: Paula reads them from word addresses
+      const disp = sd.leaAt >= 0 ? ((data[sd.leaAt] << 8) | data[sd.leaAt + 1]) << 16 >> 16 : 0;
+      if (sd.leaAt < 0 || sd.offset - layout.startOffset + size > 0x8000 || disp + size > 0x7fff || layout.tracks.some((t) => t.offset + t.length > sd.offset)) {
+        warnings.push(`block ${block}: the grown track would lie past the 32 KiB a 16-bit pointer reaches, and this module's sample data cannot move up to make room in front of it; not written`);
+        continue;
+      }
+      at = sd.offset;
+      sd.offset += size;
+      const next = new Uint8Array(data.length + size);
+      next.set(data.subarray(0, at));
+      next.set(bytes, at);
+      next.set(data.subarray(at), at + size);
+      next[sd.leaAt] = ((disp + size) >> 8) & 0xff;
+      next[sd.leaAt + 1] = (disp + size) & 0xff;
+      // a block an earlier edit appended past the samples moved with them
+      for (const e of layout.entries) {
+        let v = 0;
+        for (let i = 0; i < layout.pointerWidth; i++) v = (v << 8) | next[e.at + i];
+        if (v + layout.startOffset < at || e.track === block) continue;
+        v += size;
+        for (let i = 0; i < layout.pointerWidth; i++) next[e.at + i] = (v >>> (8 * (layout.pointerWidth - 1 - i))) & 0xff;
+      }
+      data = next;
+    } else {
+      const next = new Uint8Array(data.length + size);
+      next.set(data);
+      next.set(bytes, at);
+      data = next;
+    }
     const pointer = at - layout.startOffset;
-    if (layout.pointerWidth === 2 && pointer >= 0x8000) { warnings.push(`block ${block}: the grown track would lie past the 32 KiB a 16-bit pointer reaches; not written`); continue; }
-    // Two spare bytes behind the block: the loader treats a read that ends exactly at the end of the file as a failure.
-    const next = new Uint8Array(data.length + bytes.length + 2);
-    next.set(data);
-    next.set(bytes, at);
     for (const e of layout.entries) {
       if (e.track !== block) continue;
-      for (let i = 0; i < layout.pointerWidth; i++) next[e.at + i] = (pointer >>> (8 * (layout.pointerWidth - 1 - i))) & 0xff;
+      for (let i = 0; i < layout.pointerWidth; i++) data[e.at + i] = (pointer >>> (8 * (layout.pointerWidth - 1 - i))) & 0xff;
     }
-    data = next;
     patched += bytes.length;
   }
   return { data, patched };
