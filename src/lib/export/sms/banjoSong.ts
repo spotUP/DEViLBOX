@@ -6,6 +6,7 @@ import type { FurnaceInstrument, FurnaceMacro } from '../../import/formats/furna
 import { convertFurnaceNoteValue } from '../../import/formats/furnace/FurnacePatternParser';
 import { Lossy } from '../md/mdsSong';
 import { expandProcMacro } from '../nes/famistudioSong';
+import { keyOffClearsArp } from '../furnaceKeyOn';
 
 /** Driver routine addresses the song header points at (from public/sms/player.json). */
 export interface BanjoLayout {
@@ -153,10 +154,14 @@ export function pitchedNoiseNote(m: FurnaceModule, linear: boolean, tuneSemis: n
 /** Driver noise mode while a noise-channel pattern converts: bit 1 = tone 3 pitch, bit 0 = white (Banjo and Furnace start at 3). */
 interface NoiseState { mode: number; note: (nv: number) => number }
 
+/** Furnace chan.keyOn and whether its 00xy arp is on, carried across a channel's patterns in order (sms.cpp keyOffAffectsArp). */
+export interface ArpKeyState { keyOn: boolean; arp: boolean }
+
 /** One channel pattern as Banjo commands (json2sms pattern loop, SN76489 channel). */
 export function convertPattern(
   cellAt: (r: number) => { note: number; octave: number; instrument: number; volume: number; effects: { type: number; value: number }[] } | undefined,
   rows: number, sub: number, tb1: number, nIns: number, transpose: number, lossy: Lossy, noise?: NoiseState, oneSpeed = false,
+  ka: ArpKeyState = { keyOn: false, arp: false },
 ): number[] {
   const out: number[] = [];
   // curNote: the Banjo note the channel last keyed or slid to (-1 = none yet in this pattern); legato: EAxx state in this pattern.
@@ -169,13 +174,15 @@ export function convertPattern(
       curIns = cell.instrument;
       if (curIns < nIns) push(INSTRUMENT_CHANGE, curIns);
     }
+    // A note while the key is off clears Furnace's 00xy before this row's effects (playback.cpp 887-896); Banjo keeps its arp, so turn it off.
+    if (keyOffClearsArp(ka, cell) && ka.arp) { ka.arp = false; if (!fx.some((e) => e.type === 0x00)) push(ARPEGGIO_OFF); }
     for (const { type: t, value: v } of fx) {
       if (t === 0x20) {
         const mode = (v & 1) | ((v & 0x10) >> 3);
         if (noise) noise.mode = mode;
         push(SN_NOISE_MODE, mode);
       }
-      else if (t === 0x00) { if (v) push(ARPEGGIO, v); else push(ARPEGGIO_OFF); }
+      else if (t === 0x00) { ka.arp = v > 0; if (v) push(ARPEGGIO, v); else push(ARPEGGIO_OFF); }
       else if (t === 0x01 || t === 0x02 || t === 0x03) { if (v) push(t === 0x01 ? SLIDE_UP : t === 0x02 ? SLIDE_DOWN : SLIDE_PORTA, v); else push(SLIDE_OFF); }
       else if (t === 0x04) {
         const speed = v >> 4, amount = v & 0x0f;
@@ -278,12 +285,13 @@ export function furnaceToBanjo(m: FurnaceModule, subsong: number, layout: BanjoL
   const noise: NoiseState = { mode: 3, note: pitchedNoiseNote(m, linear, tuneSemis, tune) };
   for (let ch = 0; ch < CHANNELS; ch++) {
     orderKeys[ch] = [];
+    const ka: ArpKeyState = { keyOn: false, arp: false };
     for (let o = 0; o < ordersLen; o++) {
       const pat = s.orders[ch]?.[o] ?? 0;
       const startMode = noise.mode;
-      const key = ch === 3 ? `${ch}_${pat}_${startMode}` : `${ch}_${pat}`;
+      const key = `${ch}_${pat}_${ka.keyOn ? 1 : 0}${ka.arp ? 1 : 0}` + (ch === 3 ? `_${startMode}` : '');
       orderKeys[ch][o] = key;
-      const b = convertPattern((r) => cellAt(ch, pat, r), s.patLen, ch, tb1, instruments.length, ch < 3 ? transpose : 0, lossy, ch === 3 ? noise : undefined, s.speedPattern?.length === 1);
+      const b = convertPattern((r) => cellAt(ch, pat, r), s.patLen, ch, tb1, instruments.length, ch < 3 ? transpose : 0, lossy, ch === 3 ? noise : undefined, s.speedPattern?.length === 1, ka);
       if (patAddr.has(key)) continue;
       patAddr.set(key, at);
       patBlobs.push(b);

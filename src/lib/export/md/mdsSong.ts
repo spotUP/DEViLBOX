@@ -21,6 +21,7 @@ import type { FurnaceInstrument, FurnaceMacro } from '../../import/formats/furna
 import { convertFurnaceNoteValue } from '../../import/formats/furnace/FurnacePatternParser';
 import { arpFixedNote, arpIsFixed, expandProcMacro } from '../nes/famistudioSong';
 import { FurnaceSpeeds } from '../furnaceSpeeds';
+import { keyOffClearsArp } from '../furnaceKeyOn';
 
 export interface MdsKeyOn { tick: number; ch: number; note: number }
 export interface MdsSong {
@@ -980,6 +981,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
     // 00xy as Furnace's chan state (playback.cpp nextTick): arpStage steps note, +x, +y every arpSpeed Furnace ticks, each a LEGATO,
     // so slideCmd adds the offset the last step set (fxO) to its E4. fxRow: that offset per Furnace tick of this row from fxF0.
     // shortcut: the PSG period fix (psgFix) is the base note's, an arp step may land one period off; upgrade if a PSG arp is measured off.
+    const ko = { keyOn: false }; // Furnace chan.keyOn, for keyOffAffectsArp
     let fxArp = 0, fxSp = Math.max(1, s.arpLen ?? 1), fxTk = 1, fxSt = 255, fxO = 0, fxRow: number[] = [], fxF0 = 0, fxYield = false, fxRst = false;
     const fxArpAt = (f: number) => (fxRow.length ? fxRow[Math.max(0, Math.min(fxRow.length - 1, f - fxF0))] : fxO);
     // sTail: last Furnace tick a keyed-off slide still steps on. Furnace runs NOTE_PORTA while keyOff is set (playback.cpp:2537), so a
@@ -1289,8 +1291,10 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         i0 = i === 0;
         for (let k = 0; k < delay; k++) addTick(tickPre(tick + k), cutHere(k));
         if (cell && cell.volume >= 0) { vol = cell.volume; vol256 = vol << 8; if (!(kind === 'fm' && macOn)) cmds.push(...volCmd(outV = vol)); }
-        // A note clears 00xy on PSG (sms.cpp keyOffAffectsArp) and, under compatibleArpeggio, skips the arp on its tick (playback.cpp).
-        if (nv > NO_NOTE && nv < 253) { if (kind !== 'fm') fxArp = 0; if (fxArp && m.compatFlags.compatibleArpeggio) fxYield = true; }
+        // A note while the key is off clears 00xy on PSG (sms.cpp keyOffAffectsArp, playback.cpp 887-896); FM keeps it.
+        if (keyOffClearsArp(ko, cell) && kind !== 'fm') fxArp = 0;
+        // Under compatibleArpeggio a note skips the arp on its tick (playback.cpp).
+        if (nv > NO_NOTE && nv < 253) { if (fxArp && m.compatFlags.compatibleArpeggio) fxYield = true; }
         // E0xx arp speed: every channel's (arpSpeedGlobal) lands before any channel's tick runs.
         for (let c2 = 0; c2 < nCh; c2++) if (c2 === ch || m.compatFlags.arpSpeedGlobal) for (const e of cellAt(c2, c.o, r)?.effects ?? []) if (e.type === 0xe0 && e.value > 0) fxSp = e.value;
         for (const e of cell?.effects ?? []) {

@@ -12,6 +12,7 @@ import { convertFurnaceNoteValue } from '../../import/formats/furnace/FurnacePat
 import { Lossy } from '../md/mdsSong';
 import { expandProcMacro } from '../nes/famistudioSong';
 import { FurnaceSpeeds } from '../furnaceSpeeds';
+import { keyOffClearsArp } from '../furnaceKeyOn';
 import { furnaceSamplePcm } from '../../furnace/furnaceSampleDecode';
 
 /** dataBank/dataStart/dataEnd: free tail of the HuC data bank (MPR3, $6000-$7FFF), measured by tools/build-pce-player.sh. */
@@ -326,6 +327,7 @@ export function furnaceToHusic(m: FurnaceModule, subsong: number, player: Uint8A
     const evs: Ev[] = [{ frame: 0, kind: 'off', cmds: [] }];
     if (loopFrame > 0) evs.push({ frame: loopFrame, kind: 'mark', cmds: [] });
     if (stopped) evs.push({ frame: loopFrame, kind: 'off', cmds: [] });
+    const ko = { keyOn: false }; // Furnace chan.keyOn, for keyOffAffectsArp
     let ins = -1, chanVol = 31, noteFrame = 0, arpFx = 0, waveFx = 0, noiseFx = false;
     // Furnace pce.cpp chan.noise: set by 11xx or a duty macro, kept until one of them changes it (a new instrument without a duty macro keeps it).
     let noiseHeld = false;
@@ -361,6 +363,8 @@ export function furnaceToHusic(m: FurnaceModule, subsong: number, player: Uint8A
       const cell = cellAt(ch, row.o, row.r);
       let delay = 0, cut = -1, noteTick = -1;
       const cmds: number[] = [];
+      // pce.cpp keyOffAffectsArp: a note while the key is off clears 00xy before this row's effects (playback.cpp 887-896).
+      if (keyOffClearsArp(ko, cell)) arpFx = 0;
       let volChanged = false, slideSet = false, e12Semis = 0, e12Speed = 0, portaSet = false;
       for (const { type: t, value: v } of fxOf(ch, row.o, row.r)) {
         if (t === 0x08) cmds.push(PAN, v);

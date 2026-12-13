@@ -15,6 +15,7 @@ import type { FurnaceModule } from '../../import/formats/FurnaceSongParser';
 import type { FurnaceMacro } from '../../import/formats/furnace/FurnaceInstrumentParser';
 import type { FurnacePatternCell } from '../../import/formats/furnace/FurnacePatternParser';
 import { convertFurnaceNoteValue } from '../../import/formats/furnace/FurnacePatternParser';
+import { keyOffClearsArp } from '../furnaceKeyOn';
 import { tapBlock, header, codeBlocks, basicLoader } from './zxTap';
 import { FurnaceSpeeds } from '../furnaceSpeeds';
 
@@ -850,9 +851,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
         if (cell) {
           if (cell.instrument >= 0) st.ins = cell.instrument;
           // AY keyOffAffectsArp: a note while key is off clears the 00 arp before this row's effects (playback.cpp 887-896).
-          const nvKey = convertFurnaceNoteValue(cell);
-          if (nvKey >= 0 && nvKey < 253) { if (!st.keyOn) { st.arp = -1; st.arpV = 0; } st.keyOn = true; }
-          else if (nvKey === 253 || nvKey === 254) st.keyOn = false;
+          if (keyOffClearsArp(st, cell)) { st.arp = -1; st.arpV = 0; }
           for (const e of cell.effects) {
             if (e.type === 0x00) { st.arp = e.value > 0 ? arpOrnament(e.value) : -1; st.arpV = e.value; }
             if (e.type === 0x22) { envShape = e.value >> 4; st.env22 = (e.value & 15) !== 0; }
