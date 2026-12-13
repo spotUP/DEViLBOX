@@ -10,7 +10,7 @@
  */
 import * as webAudio from 'node-web-audio-api';
 import { dirname, join } from 'node:path';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { readFile } from 'node:fs/promises';
 import { resolveObjectURL } from 'node:buffer';
@@ -134,6 +134,8 @@ const DETERMINISTIC_PRELUDE = `{
   Object.defineProperty(globalThis, 'crypto', { configurable: true, value: {
     getRandomValues(a) { for (let i = 0; i < a.length; i++) a[i] = (next() * 256) | 0; return a; },
   } });
+  // The worklet thread has a node \`process\`; Emscripten glue would take its Node path (require). Web path, as in the page.
+  if (globalThis.process) globalThis.process.type = 'renderer';
 }
 `;
 
@@ -160,6 +162,24 @@ export function pruneStaleWorkletDirs(base = tmpdir()): void {
       try { stale = Date.now() - statSync(dir).mtimeMs > 3600_000; } catch { continue; }
     }
     if (stale) rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * A worklet module's relative ES imports (`from '../shared/timedEventQueue.js'`)
+ * resolve against the copy in `outDir`, so the imported files go there too,
+ * at the same relative place; without them the module fails to load and its
+ * processor is never registered.
+ */
+function copyRelativeImports(source: string, rel: string, root: string, outDir: string): void {
+  for (const m of source.matchAll(/\bfrom\s+['"](\.{1,2}\/[^'"]+)['"]/g)) {
+    const dep = join(dirname(rel), m[1]);
+    const out = join(outDir, dep);
+    if (existsSync(out)) continue;
+    const depSource = readFileSync(join(root, 'public', dep), 'utf8');
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(out, depSource);
+    copyRelativeImports(depSource, dep, root, outDir);
   }
 }
 
@@ -196,6 +216,7 @@ export function resolveWorkletsFromPublic(root = process.cwd()): void {
     const out = join(outDir, rel);
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, DETERMINISTIC_PRELUDE + source);
+    copyRelativeImports(source, rel, root, outDir);
     return track(original.call(this, out));
   };
   (patched as { _public?: boolean })._public = true;
