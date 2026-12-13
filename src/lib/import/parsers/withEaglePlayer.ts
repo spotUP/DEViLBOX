@@ -71,17 +71,20 @@ export async function withEaglePlayer(
   uadeFileName: string = ctx.originalFileName,
 ): Promise<TrackerSong> {
   let song: TrackerSong | null = null;
+  let refusal: Error | null = null;
   try {
     song = nativeParse ? await nativeParse(ctx.buffer, ctx.originalFileName) : null;
   } catch (e) {
-    console.warn(`[withEaglePlayer] ${formatId} parser refused ${ctx.originalFileName}: ${(e as Error).message}`);
+    refusal = e as Error;
+    console.warn(`[withEaglePlayer] ${formatId} parser refused ${ctx.originalFileName}: ${refusal.message}`);
   }
   if (!song || isStubGrid(song)) {
     try {
       song = await callUADE({ ...ctx, originalFileName: uadeFileName });
     } catch (e) {
       // No UADE scan (headless, or UADE refused): an empty grid still plays.
-      if (!song) throw e;
+      // The parser's reason names the cause (MIDI.Entity L0: no SMPL bank); UADE's only echoes it.
+      if (!song) throw refusal ?? e;
       console.warn(`[withEaglePlayer] ${formatId}: no UADE grid for ${ctx.originalFileName}: ${(e as Error).message}`);
     }
   }
