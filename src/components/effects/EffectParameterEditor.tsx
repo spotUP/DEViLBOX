@@ -6,6 +6,7 @@
  * UPDATED: Now uses VisualEffectEditors with knob-based interface
  */
 
+import { effectDisplayName } from '@constants/unifiedEffects';
 import React, { useMemo } from 'react';
 import type { EffectConfig } from '../../types/instrument';
 import { X, Volume2, AlertTriangle } from 'lucide-react';
@@ -175,7 +176,7 @@ const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
             <Volume2 size={18} className="text-text-primary" />
           </div>
           <div>
-            <h2 className="text-base font-black text-text-primary tracking-wide">{effect.type}</h2>
+            <h2 className="text-base font-black text-text-primary tracking-wide">{effectDisplayName(effect)}</h2>
             <div className="flex items-center gap-2 mt-0.5">
               {/* LED indicator */}
               <div

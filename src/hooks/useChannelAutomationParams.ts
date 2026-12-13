@@ -13,7 +13,7 @@ import {
   getMasterFxParamDefs, masterFxParamId, missingMasterFxParams, parseMasterFxParam,
   MASTER_FX_AUTOMATABLE_TYPES, pendingMasterFxParamId, parsePendingMasterFxParam,
 } from '@/engine/automation/MasterFxAutomationParams';
-import { AVAILABLE_EFFECTS } from '@constants/unifiedEffects';
+import { AVAILABLE_EFFECTS, effectDisplayName } from '@constants/unifiedEffects';
 import { buildEffectConfigFromAvailable } from '@/lib/effects/buildEffectConfigFromAvailable';
 import { fxChainActions, MASTER_FX_TARGET } from '@/components/effects/fxChainTarget';
 import { useAutomationStore } from '@/stores/useAutomationStore';
@@ -233,11 +233,6 @@ function missingMasterFxGroup(missing: string[]): ParameterGroup {
   };
 }
 
-/** The effect's name as the Master Effects modal shows it. */
-function masterFxLabel(type: string): string {
-  return AVAILABLE_EFFECTS.find((e) => e.type === type)?.label ?? type;
-}
-
 /**
  * One picker group per master effect the Global lane can drive: first the
  * chain's effects in chain order (numbered when a type repeats), then every
@@ -262,13 +257,13 @@ export function masterFxAutomationGroups(effects: EffectConfig[]): ParameterGrou
   const groups: ParameterGroup[] = [];
   effects.forEach((fx, i) => {
     if (getMasterFxParamDefs(fx.type).length === 0) return;
-    const name = masterFxLabel(fx.type);
+    const name = effectDisplayName(fx);
     const repeats = effects.filter((e) => e.type === fx.type).length > 1;
     groups.push(group(repeats ? `${name} (Slot ${i + 1})` : name, fx.type, (k) => masterFxParamId(fx.id, k)));
   });
   for (const type of MASTER_FX_AUTOMATABLE_TYPES) {
     if (effects.some((e) => e.type === type)) continue;
-    groups.push(group(masterFxLabel(type), type, (k) => pendingMasterFxParamId(type, k)));
+    groups.push(group(effectDisplayName({ type: type as EffectConfig['type'] }), type, (k) => pendingMasterFxParamId(type, k)));
   }
   return groups;
 }

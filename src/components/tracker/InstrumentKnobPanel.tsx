@@ -8,6 +8,7 @@
  * - Other synths → Generic oscillator/envelope/filter knobs
  */
 
+import { effectDisplayName } from '@constants/unifiedEffects';
 import React, { useCallback, useRef, memo, useState, useMemo, Suspense, lazy } from 'react';
 import { useInstrumentStore, useUIStore, useMIDIStore } from '@stores';
 import { useAudioStore } from '@stores/useAudioStore';
@@ -98,7 +99,7 @@ const TabbedFxPane: React.FC<{
                 : 'text-text-muted hover:text-text-secondary'
             }`}
           >
-            {fx.type}
+            {effectDisplayName(fx)}
           </Button>
         ))}
       </div>

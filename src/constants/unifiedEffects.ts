@@ -6,7 +6,7 @@
  */
 
 import { GUITARML_MODEL_REGISTRY } from './guitarMLRegistry';
-import type { EffectCategory } from '@typedefs/instrument';
+import type { EffectCategory, EffectConfig } from '@typedefs/instrument';
 
 export interface AvailableEffect {
   category: EffectCategory;
@@ -551,6 +551,11 @@ export const AVAILABLE_EFFECTS: AvailableEffect[] = [
   { category: 'wasm', type: 'OomekExciter', label: "Oomek Exciter", group: 'Distortion', description: 'Buzzmachine WASM effect' },
   { category: 'wasm', type: 'DedaCodeStereoGain', label: "DedaCode StereoGain", group: 'Dynamics', description: 'Buzzmachine WASM effect' },
 ];
+
+/** The name the UI shows for an effect. All neural models share type 'Neural', so they carry their own name. */
+export function effectDisplayName({ type, neuralModelName }: Pick<EffectConfig, 'type' | 'neuralModelName'>): string {
+  return neuralModelName || (AVAILABLE_EFFECTS.find((e) => e.category !== 'neural' && e.type === type)?.label ?? type);
+}
 
 /**
  * Get effects grouped by category

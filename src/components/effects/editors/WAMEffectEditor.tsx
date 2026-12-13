@@ -2,6 +2,7 @@
  * WAM 2.0 effect editor (native GUI embed) and Generic fallback editor
  */
 
+import { effectDisplayName } from '@constants/unifiedEffects';
 import React, { useEffect, useRef, useState } from 'react';
 import { Knob } from '@components/controls/Knob';
 import { getToneEngine } from '@engine/ToneEngine';
@@ -53,7 +54,7 @@ export const GenericEffectEditor: React.FC<VisualEffectEditorProps> = ({
       {/* Parameter knobs grid */}
       {params.length > 0 && (
         <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
-          <SectionHeader size="lg" color={WASM_ACCENT} title={effect.type} />
+          <SectionHeader size="lg" color={WASM_ACCENT} title={effectDisplayName(effect)} />
           <div className="flex flex-wrap justify-around items-end gap-y-4">
             {params.map(([key, value]) => {
               const range = inferParamRange(key, value);

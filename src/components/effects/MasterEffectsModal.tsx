@@ -3,6 +3,7 @@
  * Now supports both Tone.js and Neural effects in a single unified list
  */
 
+import { effectDisplayName } from '@constants/unifiedEffects';
 import { effectRouteText } from './effectRouteText';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Knob } from '@components/controls/Knob';
@@ -351,7 +352,7 @@ export const MasterEffectsModal: React.FC<MasterEffectsModalProps> = ({ isOpen, 
               masterEffects.map((fx, idx) => (
                 <React.Fragment key={fx.id}>
                   <span className={`whitespace-nowrap ${fx.enabled ? 'text-accent-success' : 'text-accent-error'}`}>
-                    {fx.type}
+                    {effectDisplayName(fx)}
                   </span>
                   {idx < masterEffects.length - 1 && <span>→</span>}
                 </React.Fragment>
@@ -414,7 +415,7 @@ export const MasterEffectsModal: React.FC<MasterEffectsModalProps> = ({ isOpen, 
             {editingEffect ? (
               <>
                 <div className="p-4 border-b border-dark-border bg-dark-bgSecondary">
-                  <h3 className="text-sm font-bold text-text-primary">{editingEffect.neuralModelName || editingEffect.type} Parameters</h3>
+                  <h3 className="text-sm font-bold text-text-primary">{effectDisplayName(editingEffect)} Parameters</h3>
                   <p className="text-xs text-text-muted">Adjust effect settings</p>
                   {isMaster && <AddSweepButton effect={editingEffect} />}
                 </div>
@@ -561,7 +562,7 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
             <span className="font-black text-sm text-text-primary tracking-wide truncate">
-              {effect.label ? `${effect.label} ${effect.neuralModelName || effect.type}` : effect.neuralModelName || effect.type}
+              {effect.label ? `${effect.label} ${effectDisplayName(effect)}` : effectDisplayName(effect)}
             </span>
             {effect.category === 'neural' && (
               <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider"

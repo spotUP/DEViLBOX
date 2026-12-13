@@ -2,6 +2,7 @@
  * Effect editor index — dispatcher, EFFECT_EDITORS map, and wrapper component
  */
 
+import { effectDisplayName } from '@constants/unifiedEffects';
 import React from 'react';
 import type { EffectConfig } from '@typedefs/instrument';
 import {
@@ -469,7 +470,7 @@ export const VisualEffectEditorWrapper: React.FC<VisualEffectEditorWrapperProps>
           </div>
           <div>
             <h2 className="text-base font-black text-text-primary tracking-wide">
-              {effect.neuralModelName || effect.type}
+              {effectDisplayName(effect)}
             </h2>
             <div className="flex items-center gap-2 mt-0.5">
               {/* LED indicator */}

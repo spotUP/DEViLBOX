@@ -8,6 +8,7 @@
  * embedded below — no duplicated ADSR / filter / oscillator controls.
  */
 
+import { effectDisplayName } from '@constants/unifiedEffects';
 import { Toggle } from '@components/controls/Toggle';
 import React, { useCallback, useEffect, useMemo, useState, Suspense, lazy } from 'react';
 import { useDrumPadStore } from '@/stores/useDrumPadStore';
@@ -447,7 +448,7 @@ const PadEffectsSection: React.FC<PadEffectsSectionProps> = ({ pad, onEffectsCha
             className="flex items-center justify-between px-2 py-1 border border-dark-borderLight rounded bg-dark-bgTertiary"
           >
             <Toggle
-              label={fx.type}
+              label={effectDisplayName(fx)}
               value={fx.enabled}
               onChange={(v) => updateEffect(idx, { enabled: v })}
               size="sm"

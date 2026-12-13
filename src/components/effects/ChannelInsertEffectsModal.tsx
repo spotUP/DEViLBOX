@@ -11,7 +11,7 @@ import { useMixerStore } from '@stores/useMixerStore';
 import { Modal } from '@components/ui/Modal';
 import { ModalHeader } from '@components/ui/ModalHeader';
 import { EffectParameterEditor } from './EffectParameterEditor';
-import { AVAILABLE_EFFECTS, getEffectsByGroup, type AvailableEffect } from '@constants/unifiedEffects';
+import { AVAILABLE_EFFECTS, effectDisplayName, getEffectsByGroup, type AvailableEffect } from '@constants/unifiedEffects';
 import { getDefaultEffectParameters } from '@engine/InstrumentFactory';
 import { CHANNEL_FX_PRESETS, getPresetsByTag, type ChannelFxPreset, type FxPreset, type FxTag } from '@constants/fxPresets';
 import type { EffectConfig, AudioEffectType as EffectType } from '@typedefs/instrument';
@@ -262,7 +262,7 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
                       }`}
                       title={fx.enabled ? 'Disable' : 'Enable'}
                     />
-                    <span className="text-xs font-mono truncate flex-1">{fx.type}</span>
+                    <span className="text-xs font-mono truncate flex-1">{effectDisplayName(fx)}</span>
                     <Button variant="ghost" size="sm"
                       onClick={(e) => { e.stopPropagation(); handleRemove(i); }}
                       className="text-text-muted hover:text-accent-error text-xs"

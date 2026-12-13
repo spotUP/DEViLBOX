@@ -3,6 +3,7 @@
  * Connects to useAudioStore for master effects management
  */
 
+import { effectDisplayName } from '@constants/unifiedEffects';
 import { effectRouteText } from './effectRouteText';
 import { AutoFxToggle } from './AutoFxToggle';
 import React, { useState, useCallback, useImperativeHandle, forwardRef, useRef, useEffect, useMemo } from 'react';
@@ -541,7 +542,7 @@ export const MasterEffectsPanel = forwardRef<MasterEffectsPanelHandle, MasterEff
             masterEffects.map((fx, idx) => (
               <React.Fragment key={fx.id}>
                 <span className={`whitespace-nowrap ${fx.enabled ? 'text-accent-success' : 'text-accent-error'}`}>
-                  {fx.type}
+                  {effectDisplayName(fx)}
                 </span>
                 {idx < masterEffects.length - 1 && <span>→</span>}
               </React.Fragment>

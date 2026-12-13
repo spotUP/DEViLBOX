@@ -3,6 +3,7 @@
  * Auto-generates parameter controls based on effect type
  */
 
+import { effectDisplayName } from '@constants/unifiedEffects';
 import React from 'react';
 import type { EffectConfig } from '@typedefs/instrument';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
@@ -352,7 +353,7 @@ export const EffectPanel: React.FC<EffectPanelProps> = ({ instrumentId, effect, 
       {/* Header */}
       <div className="flex items-center justify-between mb-4 pb-2 border-b border-ft2-border">
         <div className="flex items-center gap-2">
-          <div className="text-ft2-highlight text-sm font-bold">{effect.type}</div>
+          <div className="text-ft2-highlight text-sm font-bold">{effectDisplayName(effect)}</div>
           <div
             className={`
             px-2 py-0.5 text-xs font-bold border
