@@ -315,17 +315,26 @@ function sampleBytes(macros: FurnaceMacro[], lossy: Lossy, tickHz: number, toneS
 
 /** The bake in cands (PT3 sample bytes) that a bent bake b may share: same loop, length and volume/mixer bytes, and on every
  *  frame its tone offset plays within near cents of the true pitch (base + exact(i), the unrounded period) or no further
- *  off than b itself; of those the one with the least summed cents error. undefined when none qualifies. */
-export function nearestBake(cands: number[][], b: number[], base: number, exact: (i: number) => number, near: number): number[] | undefined {
+ *  off than b itself; of those the one with the least summed cents error. undefined when none qualifies.
+ *  env: the note's auto-envelope period (PT3 units), 0 for none. With it, a noise-masked frame may also hold another
+ *  envelope period offset (bits 1-5 of the first byte) when that moves the envelope within near cents of b's. */
+export function nearestBake(cands: number[][], b: number[], base: number, exact: (i: number) => number, near: number, env = 0): number[] | undefined {
   const off = (x: number[], i: number): number => ((x[4 + 4 * i] | (x[5 + 4 * i] << 8)) << 16) >> 16;
   const err = (x: number[], i: number): number => Math.abs(1200 * Math.log2(Math.max(1, base + off(x, i)) / Math.max(1, base + exact(i))));
+  const eo = (x: number[], i: number): number => (((x[2 + 4 * i] >> 1) & 31) << 27) >> 27;
+  // Cents between the envelope periods c and b play on frame i; Infinity when the first bytes differ in anything else.
+  const envErr = (c: number[], i: number): number => {
+    if (c[2 + 4 * i] === b[2 + 4 * i]) return 0;
+    if (!env || (c[2 + 4 * i] & 1) !== (b[2 + 4 * i] & 1) || (b[3 + 4 * i] & 0x80) === 0) return Infinity;
+    return Math.abs(1200 * Math.log2(Math.max(1, env + eo(c, i)) / Math.max(1, env + eo(b, i))));
+  };
   let best: number[] | undefined, bestErr = Infinity;
   for (const c of cands) {
     if (c[0] !== b[0] || c[1] !== b[1]) continue;
     let sum = 0;
     for (let i = 0; i < b[1] && sum < Infinity; i++) {
-      const e = err(c, i);
-      sum = c[2 + 4 * i] === b[2 + 4 * i] && c[3 + 4 * i] === b[3 + 4 * i] && e <= Math.max(near, err(b, i)) + 1e-9 ? sum + e : Infinity;
+      const e = err(c, i), ee = envErr(c, i);
+      sum = ee <= near + 1e-9 && c[3 + 4 * i] === b[3 + 4 * i] && e <= Math.max(near, err(b, i)) + 1e-9 ? sum + e + ee : Infinity;
     }
     if (sum < bestErr) { best = c; bestErr = sum; }
   }
@@ -595,7 +604,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   // (exact: unrounded period per frame), among those within near cents of it on every frame, or no further off than the
   // note's own bake; those share its key, its slot and its bentFrames weight.
   const bentCanon = new Map<string, number[]>(), bentNear: number[][] = [];
-  const nearBake = (b: number[], base: number, exact: (i: number) => number): number[] => nearestBake(bentNear, b, base, exact, near) ?? (bentNear.push(b), b);
+  const nearBake = (b: number[], base: number, exact: (i: number) => number, env: number): number[] => nearestBake(bentNear, b, base, exact, near, env) ?? (bentNear.push(b), b);
   /** Frame index a sample of this loop and length plays at position q. */
   const wrap = (loop: number, len: number, q: number): number => (q < len ? q : len <= loop ? len - 1 : loop + ((q - len) % (len - loop)));
   const bentPlay = (ch: number, f: number, k = '', pos = 0): void => {
@@ -640,7 +649,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
         const flat = sampleBytes(ins.macros, new Lossy(), hz, shift, forceEnv && !ins.macros.some((x) => x.code === MACRO_WAVE && x.length > 0), undefined, macroLinear, slide, undefined, vibLinear);
         const tone = (x: number[], i: number): number => (((x[4 + 4 * i] | (x[5 + 4 * i] << 8)) << 16) >> 16) + base! - shift;
         bentBad.set(k, [b[0], ...Array.from({ length: b[1] }, (_, i) => Number(Math.abs(1200 * Math.log2(Math.max(1, tone(flat, wrap(flat[0], flat[1], i))) / Math.max(1, tone(b, i)))) > BENT_CENTS))]);
-        bentCanon.set(k, nearBake(b, base! - shift, (i) => shift + exact[wrap(plain[0], plain[1], i)]));
+        bentCanon.set(k, nearBake(b, base! - shift, (i) => shift + exact[wrap(plain[0], plain[1], i)], vibOn && auto ? autoEnvPt3(auto) : 0));
       }
       b = bentCanon.get(k)!; k = b.join(',');
     }

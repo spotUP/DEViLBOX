@@ -297,6 +297,15 @@ describe('furnaceToPt3', () => {
     expect(nearestBake([own], own2, base, exact2, 35)).toBe(own);
     expect(nearestBake([own], own2, base, exact2, 20)).toBeUndefined();
   });
+  it('shares a bake whose envelope offset differs only within the tolerance, on envelope frames with noise off', () => {
+    // Vectrex_Torture: the per-sample envelope offset (901ca4c3ef) split 64 bakes into 81, past the 31 slots.
+    const envBake = (eo: number, b1 = 0x8f): number[] => [0, 1, (eo & 31) << 1, b1, 0, 0];
+    const base = 30, exact = (): number => 0;
+    expect(nearestBake([envBake(1)], envBake(0), base, exact, 35, 100)).toEqual(envBake(1)); // 101/100: 17c
+    expect(nearestBake([envBake(1)], envBake(0), base, exact, 35, 0)).toBeUndefined(); // no auto envelope: b0 must match
+    expect(nearestBake([envBake(3)], envBake(0), base, exact, 35, 100)).toBeUndefined(); // 103/100: 51c
+    expect(nearestBake([envBake(1, 0x0f)], envBake(0, 0x0f), base, exact, 35, 100)).toBeUndefined(); // noise on: bits are the noise period
+  });
   it('switches the sample with a 1-byte 0xD1..0xEF op on note rows and restates it at each pattern start', () => {
     // pt3player.asm PD_LP2: 0xD1..0xEF sets the sample alone; 0xF0..0xFF sets ornament + sample in 2 bytes.
     const mod = Object.assign(tinyModule(), { instruments: [{ macros: [{ code: 0, length: 4, loop: -1, release: 1, delay: 0, speed: 1, data: [15, 15, 8, 4] }] }] });
