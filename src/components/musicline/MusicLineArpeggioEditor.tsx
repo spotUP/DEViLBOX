@@ -816,7 +816,7 @@ export const MusicLineArpeggioEditor: React.FC<MusicLineArpeggioEditorProps> = (
           padding: '2px 0',
           userSelect: 'none',
           position: 'relative',
-          height: 14,
+          height: 18,
         }}
       >
         <div className="text-text-muted text-[9px]" style={{ width: ROW_NUM_WIDTH, textAlign: 'right', paddingRight: 4 }}>
@@ -851,7 +851,7 @@ export const MusicLineArpeggioEditor: React.FC<MusicLineArpeggioEditorProps> = (
           cursor: 'default',
         }}
       >
-        <div style={{ width: TOTAL_WIDTH }}>
+        <div data-dense-rows style={{ width: TOTAL_WIDTH }}>
           {rows.slice(0, tableLength).map((entry, rowIdx) => {
             const isSelectedRow = rowIdx === selRow;
             const isMarked = markRange !== null && rowIdx >= markRange[0] && rowIdx <= markRange[1];

@@ -490,7 +490,7 @@ export const MusicLineControls: React.FC<MusicLineControlsProps> = ({ instrument
           </section>
 
           {/* The arpeggio table keeps its own scroll area inside the single view */}
-          <section className="rounded-lg border border-dark-border bg-dark-bgSecondary p-3 flex flex-col h-[520px]">
+          <section className="rounded-lg border border-dark-border bg-dark-bgSecondary p-3 flex flex-col">
             <SectionLabel label="Arpeggio Table" color={colors.accent} />
             <ArpPanel instIdx={mlInstIdx} />
           </section>
@@ -660,11 +660,10 @@ function FxModuleHeader({ mod, enabled, expanded, onToggleEnabled, onToggleExpan
 }) {
   return (
     <div
-      className={`rounded ${enabled ? 'bg-dark-bgSecondary' : 'bg-dark-bg'} ${enabled ? '' : 'border border-dark-border'}`}
+      className={`rounded border border-dark-border ${enabled ? 'bg-dark-bgSecondary' : 'bg-dark-bg'}`}
       style={{
         display: 'flex', alignItems: 'center', gap: 8,
         padding: '5px 10px',
-        ...(enabled ? { border: `1px solid ${mod.color}40` } : {}),
         cursor: simple ? 'default' : 'pointer',
         opacity: enabled ? 1 : 0.5,
         transition: 'all 0.15s ease',
@@ -1058,10 +1057,7 @@ function ArpPanel({ instIdx }: ArpPanelProps) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flex: 1, minHeight: 0 }}>
       {/* Instrument arp config info */}
-      <div style={{
-        display: 'flex', gap: 16, padding: '8px 12px',
-        background: 'var(--color-bg-tertiary)', border: '1px solid var(--color-border)', borderRadius: 4, fontSize: 10,
-      }}>
+      <div className="bg-dark-bgTertiary border border-dark-border rounded" style={{ display: 'flex', gap: 16, padding: '8px 12px', fontSize: 10 }}>
         <span style={{ color: 'var(--color-text-muted)' }}>
           Table: <span style={{ color: 'var(--color-accent)' }}>{cfg.table >= 0 ? cfg.table : 'none'}</span>
         </span>

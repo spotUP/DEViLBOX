@@ -208,6 +208,16 @@
   transition: none;
 }
 
+/*
+ * Bevel looks: the same boxes are raised by their border and keep their own surface colour (owner
+ * 2026-12-13: "the panels are not beveled"). The side lists and value boxes are sunken wells.
+ */
+[data-format-treatments~="bevel"] [class~="border"]:where([class~="border-dark-border"], [class~="border-dark-borderLight"]):where(:not(input, textarea, select, button, .ft2-numeric-value, [data-ui="fader-track"], [data-order-list], [data-instrument-list])) {
+  border-color: var(--ft-control-border);
+  border-radius: 0;
+  box-shadow: var(--ft-raised-shadow);
+}
+
 /* Inputs: text and number fields, textarea, native select. */
 :is([data-format-treatments~="panelBevel"], [data-format-treatments~="darkInput"]) body :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select) {
   background: var(--ft-input-bg);
@@ -297,7 +307,7 @@
  * children. The border grows to 2px (dark) and the 2px light tone is an inset shadow beside it; the groove reads dark then light, downwards and to the right, on every side.
  * One candidate rule paints; the four side rules below only say which sides carry a line. The side
  * tokens do not inherit (@property), or a child would repeat its parent's line.
- * Left alone: real boxes (full border), controls, parts with their own bevel, accent / transparent /
+ * Left alone: rows of a dense table ([data-dense-rows]: the 4px groove covers their text), real boxes (full border), controls, parts with their own bevel, accent / transparent /
  * inline-coloured borders. ProTracker 2.3 (panelBevel) also skips surfaces: they carry the panel frame.
  * Tailwind's ring and shadow layers are kept behind the groove.
  * shortcut: the light half is an inset shadow, so a child with its own background flush against
@@ -318,7 +328,7 @@
 ):not(
   button, input, textarea, select, [class~="border"], [class~="border-2"], [style*="border"],
   [data-ui], [data-navbar], .ft2-toolbar, .ft2-numeric-value, [data-channel-header], [role="tab"],
-  [data-order-list], [data-order-list] *,
+  [data-order-list], [data-order-list] *, [data-dense-rows] *,
   [class*="border-accent"], [class*="border-transparent"], [class*="border-current"], [class*="border-["], [class*="border-dark-bg"]
 ) {
   border-width: var(--ft-etch-w-t) var(--ft-etch-w-r) var(--ft-etch-w-b) var(--ft-etch-w-l);
