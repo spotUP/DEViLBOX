@@ -792,6 +792,9 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     fnv: -1, pos: 0, slTarget: 0, slSpeed: 0, slNote: false, slTargetNote: 0,
     // PT3 glissando: CrTnSl the player holds, last emitted "d,s" ('' = stopped), counter back at d on the next row start.
     cur: 0, gl: '', glPhase: false,
+    // PT3 portamento (C_PORTM): porta = previous PT3 note + CrTnSl for a 03 note row; pt = the running one, off = tone
+    // offset from the row note, s signed step every d frames, cnt frames to the next step.
+    porta: null as { n: number; cur: number } | null, pt: null as { off: number; d: number; s: number; cnt: number } | null,
     // Furnace volume (<< 8) and 0Axy speed per tick; baked: the slide in the playing sample; outVol: PT3 channel volume.
     vol: VOL_TOP, volSpeed: 0, baked: undefined as VolSlide | undefined, bakeO: -1, bakeEnd: -1, outVol: 15,
     // Furnace outVol (ay.cpp): fOut once no vol macro runs; vmIns/vmTick: the note whose vol macro runs; stale: the
@@ -861,8 +864,8 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
    * PT3 plays CrTnSl + s * floor(f / d) at frame f of the row (period units added to the note period); (d, s) is the
    * least-squares fit to the period Furnace plays at each frame, the next row's first frame included.
    * prev: the channel's previous row and its frame count, when a slide starting here may pre-carry its first step there. */
-  const glissando = (st: (typeof chan)[number], spd: number, n: number, prev?: { e: Pt3Row; delay: number }): number[] | null => {
-    if (st.fnv < 0 || (st.slSpeed <= 0 && !st.gl)) return null;
+  const glissando = (st: (typeof chan)[number], spd: number, n: number, prev?: { e: Pt3Row; delay: number }): { op: number; args: number[] } | null => {
+    if (st.fnv < 0 || (st.slSpeed <= 0 && !st.gl && !st.pt)) return null;
     const posAt: number[] = [];
     let p = st.pos;
     for (let k = 0; k < spd; k++) {
@@ -874,7 +877,17 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     }
     const moving = posAt.some((x) => x !== st.pos);
     st.pos = p;
-    if (!moving) { const was = st.gl; st.gl = ''; return was ? [0, 0, 0] : null; }
+    // A running PT3 portamento ends on the row note by itself; a glissando now would slide from the old note.
+    // shortcut: a 01/02 started while it runs waits for it to end.
+    if (st.pt && !st.porta) {
+      if (moving && !st.slNote) lossy.add('pitch slide during a PT3 portamento (held until it ends)');
+      for (let f = 0; f < n && st.pt; f++) if (--st.pt.cnt === 0) {
+        st.pt.cnt = st.pt.d; st.pt.off += st.pt.s;
+        if (Math.sign(st.pt.off) !== -Math.sign(st.pt.s)) st.pt = null;
+      }
+      return null;
+    }
+    if (!moving) { const was = st.gl; st.gl = ''; return was ? { op: 0x01, args: [0, 0, 0] } : null; }
     const f0 = frames - n;
     // PT3 adds the slide in period units to the ornament-shifted tone: fit it at the step the ornament holds.
     const ob = ornaments[st.outOrn] ?? ornaments[0], held = (ob[2 + ob[0]] << 24) >> 24;
@@ -884,6 +897,35 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
       return clock / (16 * posHz(posAt[k]) * 2 ** (held / 12)) - base - st.cur;
     });
     const b0 = base + st.cur;
+    // 03 on a note row: the note byte zeroes CrTnSl, so a glissando starts on the new note. PT3's own portamento starts
+    // from the previous note + its CrTnSl (version 6+, pt3player.asm SETPORT/PrSlide), steps toward the row note and
+    // stops on it (CH_STPP), which is what Furnace's 03 does.
+    if (st.porta) {
+      const c0 = Math.round(pt3Period(tune, Math.max(0, Math.min(95, st.porta.n + held)), clock) - pt3Period(tune, Math.max(0, Math.min(95, st.n + held)), clock) + (tune.version >= 6 ? st.porta.cur : 0));
+      st.porta = null;
+      if (c0 !== 0) {
+        const run = (d: number, s: number): number[] => {
+          const out: number[] = []; let off = c0, cnt = d;
+          for (let f = 0; f <= n; f++) { out.push(off); if (off !== 0 && --cnt === 0) { cnt = d; off += s; if (Math.sign(off) !== Math.sign(c0)) off = 0; } }
+          return out;
+        };
+        let top = { bad: Infinity, err: Infinity, d: 1, s: 1 };
+        for (let d = 1; d <= n; d++) for (let a = 1; a <= 255; a++) {
+          const o = run(d, -Math.sign(c0) * a);
+          const nb = want.filter((w, f) => Math.abs(1200 * Math.log2(Math.max(1, b0 + o[f]) / Math.max(1, b0 + w))) > GLISS_REUSE_CENTS).length;
+          const err = want.reduce((acc, w, f) => acc + (o[f] - w) ** 2, 0);
+          if (nb < top.bad || (nb === top.bad && err < top.err)) top = { bad: nb, err, d, s: -Math.sign(c0) * a };
+        }
+        // Frame n is the next row's frame 0: carry the portamento state past this row.
+        st.pt = { off: c0, d: top.d, s: top.s, cnt: top.d };
+        for (let f = 0; f < n && st.pt; f++) if (--st.pt.cnt === 0) {
+          st.pt.cnt = st.pt.d; st.pt.off += st.pt.s;
+          if (Math.sign(st.pt.off) !== Math.sign(c0)) st.pt = null;
+        }
+        st.cur = 0; st.gl = '';
+        return { op: 0x02, args: [top.d, 0, 0, Math.abs(top.s), 0] };
+      }
+    }
     const worstCents = (d: number, s: number): number => Math.max(...want.map((w, f) => Math.abs(1200 * Math.log2(Math.max(1, b0 + s * Math.floor(f / d)) / Math.max(1, b0 + w)))));
     // Keep the running command when it still fits: one fewer 4-byte command per row (the module has one 16 KB bank).
     if (st.gl && st.glPhase) {
@@ -927,7 +969,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     if (c !== 0 && prev) { prev.e.ops.push(0x01); prev.e.args.unshift(prev.delay, c & 0xff, (c >> 8) & 0xff); st.cur += c; }
     st.cur += s * Math.floor(n / d);
     st.gl = `${d},${s}`; st.glPhase = n % d === 0;
-    return [d, s & 0xff, (s >> 8) & 0xff];
+    return { op: 0x01, args: [d, s & 0xff, (s >> 8) & 0xff] };
   };
   /** Furnace channel volume per tick from the note at (o, r) to the next note or note off in that pattern; rows past the
    *  pattern end keep the slide running. end: last row looked at. shortcut: rows past the song end repeat the last row length. */
@@ -1002,7 +1044,8 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
           if (cell.volume >= 0) st.vol = Math.min(15, cell.volume) << 8;
           for (const e of cell.effects) if (e.type === 0x0a) st.volSpeed = volSlideSpeed(e.value);
           let nv = convertFurnaceNoteValue(cell);
-          const prevPos = st.fnv >= 0 ? st.pos : -1;
+          const prevPos = st.fnv >= 0 ? st.pos : -1, prevN = st.n, prevCur = st.cur;
+          st.porta = null;
           // Release (254/255) runs the macros past their release point (ay.cpp std.release(); the note keeps sounding).
           // PT3 has no release: the note is retriggered with a sample of the macro tails. Note off (253) cuts.
           let tail = (nv === 254 || nv === 255) && st.on ? releaseIns(st.ins) : null;
@@ -1025,7 +1068,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
             st.n = p.n;
             note = 0x50 + p.n;
             // A PT3 note byte zeroes CrTnSl and the slide counter.
-            st.fnv = nv; st.pos = toPos(nv); st.cur = 0; st.gl = '';
+            st.fnv = nv; st.pos = toPos(nv); st.cur = 0; st.gl = ''; st.pt = null;
           }
           const isNote = note >= 0x50 && note < 0xc0;
           if (isNote) st.r6 = noiseFrom(ch, ticksAt - spd);
@@ -1053,6 +1096,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
           const wantVol = st.baked ? 15 : st.stale ? st.fOut : st.vol >> 8;
           if (wantVol !== st.outVol && (isNote || (cell.volume >= 0 && !st.baked))) { ops.push(0xc0 | wantVol); st.outVol = wantVol; }
           if (note === 0xc0) bentPlay(ch, frames - delay);
+          if (note === 0xc0) st.pt = null;
           if (note === 0xc0) st.slSpeed = 0; // shortcut: note off ends the slide (Furnace only with noteOffResetsSlides)
           if (slideOn(ch) && st.fnv >= 0) for (const e of cell.effects) {
             if (e.type === 0xe1 || e.type === 0xe2) {
@@ -1069,7 +1113,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
             if (e.type === 0x03) {
               if (e.value === 0) st.slSpeed = 0;
               else {
-                if (nv >= 0 && prevPos >= 0) st.pos = prevPos;
+                if (nv >= 0 && prevPos >= 0) { st.pos = prevPos; st.porta = { n: prevN, cur: prevCur }; }
                 st.slSpeed = e.value * slideMul; st.slTargetNote = st.fnv; st.slTarget = toPos(st.fnv); st.slNote = true;
               }
             }
@@ -1114,7 +1158,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
           if (st.vol <= 0 || st.vol >= VOL_TOP) { st.vol = Math.max(0, Math.min(VOL_TOP, st.vol)); st.volSpeed = 0; }
         }
         const gl = slideOn(ch) ? glissando(chan[ch], spd, delay, carry && prevRow && note === 0xd0 ? { e: prevRow.e[ch], delay: prevRow.delay } : undefined) : null;
-        if (gl) { ops.push(0x01); args.push(...gl); }
+        if (gl) { ops.push(gl.op); args.push(...gl.args); }
         // The player runs the special commands last-pushed first, so the last op's arguments come first.
         if (ch === 0 && delay !== curDelay) { curDelay = delay; ops.push(0x09); args.unshift(delay); }
         rows[ch].push({ ops, note, args });

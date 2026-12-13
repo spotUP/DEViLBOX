@@ -37,6 +37,26 @@ describe('furnaceToPt3', () => {
     expect(partial.lossy.some((x) => x.startsWith('effect E1'))).toBe(false);
     expect(Buffer.from(partial.module).equals(Buffer.from(r.module))).toBe(false);
   });
+  it('encodes 03 on a note row as PT3 portamento (C_PORTM), which starts at the old note, not as a glissando from the new one', () => {
+    const mod = tinyModule();
+    const rows = (mod.patterns.get('0_0_0') as unknown as { rows: { note: number; effects: { type: number; value: number }[] }[] }).rows;
+    rows[2].note = 55;
+    rows[2].effects = [{ type: 0x03, value: 0x10 }];
+    const m = furnaceToPt3(mod).module;
+    // Channel A stream of pattern 0 up to its end marker: the 03 row is 0x02 (C_PORTM), then a note byte, and the
+    // five C_PORTM bytes after the row (delay, 2 skipped tone-delta bytes, step lo, step hi = 0: automatic direction).
+    const patTab = m[103] | (m[104] << 8), a = m[patTab] | (m[patTab + 1] << 8);
+    const end = m.indexOf(0, a);
+    const stream = Array.from(m.slice(a, end + 8));
+    // Row 2 (55 = 0x7b): the command byte sits right before its note byte (0x02 elsewhere is an arg, e.g. of 0xB1).
+    const j = stream.indexOf(0x50 + 55 - 12);
+    expect(stream[j - 1]).toBe(0x02);
+    const [d, , , lo, hi] = stream.slice(j + 1, j + 6);
+    expect(hi).toBe(0);
+    expect(d).toBeGreaterThan(0);
+    expect(lo).toBeGreaterThan(0);
+  });
+
   it('pre-carries the first slide step onto the row before, so frame 0 of the slide row already moved (Furnace tick 0)', () => {
     // Vectrex_Torture o2 r10 (01 08 on a held note): PT3 outputs CrTnSl before stepping it, so the step must fire after the
     // last frame of the previous row: glissando delay = that row's 6 frames, the 0xd0 empty-row byte, then its arguments.

@@ -30,6 +30,7 @@ const FRAMES = Number(arg('--frames') ?? 1500);
 const DIR = arg('--dir') ?? 'ay8910';
 const OUT = arg('--out');
 const DUMP = arg('--dump')?.split('-').map(Number);
+const BAD = args.includes('--bad'); // print every pitch-bad frame as ch:frame:cents
 const SONGS = path.join(ROOT, 'public/data/songs/furnace', DIR);
 
 type Regs = number[]; // 14 AY registers
@@ -138,7 +139,7 @@ function pitchDiff(ref: ChState[][], got: ChState[][], lag: number): PitchDiff[]
       if (a.hz === null || x.hz === null) continue;
       d.both++;
       const cents = 1200 * Math.log2(x.hz / a.hz);
-      if (Math.abs(cents) > CENTS_TOL) { d.pitchBad++; d.first ??= `f${t} ref=${a.hz.toFixed(1)}Hz got=${x.hz.toFixed(1)}Hz (${Math.round(cents)}c)`; }
+      if (Math.abs(cents) > CENTS_TOL) { if (BAD) console.log(`bad ch${ch} f${t} ${Math.round(cents)}c`); d.pitchBad++; d.first ??= `f${t} ref=${a.hz.toFixed(1)}Hz got=${x.hz.toFixed(1)}Hz (${Math.round(cents)}c)`; }
     }
     return d;
   });
