@@ -1,14 +1,14 @@
 /**
  * Richard Joseph (rjp.* / *.sng) is editable end to end: one reachability test from the product load path (importTrackerModule)
  * through the keystroke entry (useTrackerStore.setCell, which calls sendCellEditsToEngine) to the engine that plays it
- * (UADE by default: the chip-RAM cell writer is handed the edited cell) and to Export (the registered exporter writes the
+ * (nuade by default since 9da151ecf7: its swapModule is handed the edited module) and to Export (the registered exporter writes the
  * edited note over the one note byte the layout names, nothing else). An unedited export is byte-identical to the source.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const sentinel = vi.hoisted(() => ({ writer: 0, exporter: 0, poked: [] as Array<{ pattern: number; row: number; channel: number }> }));
+const sentinel = vi.hoisted(() => ({ writer: 0, exporter: 0, swapped: [] as ArrayBuffer[] }));
 // Sentinel: Export reached the format's own registered exporter (EditableFormatRegistry.builtins.ts), not a generic fallback.
 vi.mock('@lib/export/RichardJosephExporter', async (importOriginal) => {
   const orig = await importOriginal<typeof import('@lib/export/RichardJosephExporter')>();
@@ -33,10 +33,11 @@ vi.mock('@engine/TrackerReplayer', async (orig) => {
   const replayer: object = new Proxy({}, { get: (_t, k) => (k === 'getSong' ? () => (globalThis as { __liveSong?: () => unknown }).__liveSong?.() ?? null : () => undefined) });
   return { ...(await orig<object>()), getTrackerReplayer: () => replayer, peekTrackerReplayer: () => replayer };
 });
-// The playing engine is UADE: a keystroke is poked into chip RAM through writeCellToChipRam, which records the cell it is handed.
-vi.mock('@/engine/uade/writeCellToChipRam', () => ({
-  writeCellToChipRam: async (_song: unknown, pattern: number, row: number, channel: number) => { sentinel.poked.push({ pattern, row, channel }); },
-}));
+// The playing engine is nuade (nuadeFormats.ts richardjoseph, role 'replace'): a running instance that records the module it is swapped to.
+vi.mock('@/engine/nuade/NuadeEngine', () => {
+  const instance = { swapModule: (m: ArrayBuffer) => { sentinel.swapped.push(m); } };
+  return { NuadeEngine: { hasInstance: () => true, getInstance: () => instance } };
+});
 
 import { exportNativeSong } from '@lib/export/nativeExportRouter';
 import { liveEditRoute } from '@/engine/replayer/liveCellEdits';
@@ -47,10 +48,10 @@ const raw = new Uint8Array(readFileSync(join(process.cwd(), 'public/data/songs/r
 const diffAt = (a: Uint8Array, b: Uint8Array) => a.reduce<number[]>((l, v, k) => (v !== b[k] ? [...l, k] : l), []);
 /** The swap runs after a debounce and a lazy import: wait for the engine to be handed a module, not a fixed time (a loaded machine is slower). */
 const settle = async () => {
-  for (let waited = 0; waited < 8000 && sentinel.poked.length === 0; waited += 50) await new Promise((r) => setTimeout(r, 50));
+  for (let waited = 0; waited < 8000 && sentinel.swapped.length === 0; waited += 50) await new Promise((r) => setTimeout(r, 50));
 };
 
-beforeEach(() => { sentinel.writer = 0; sentinel.poked = []; });
+beforeEach(() => { sentinel.writer = 0; sentinel.swapped = []; });
 
 describe('Richard Joseph is editable through the product load path', () => {
   it('an unedited song exports byte-identical, and a keystroke reaches the module the engine is handed', async () => {
@@ -62,7 +63,7 @@ describe('Richard Joseph is editable through the product load path', () => {
     } as never, { useLibopenmpt: true } as never);
     const { liveTrackerSong } = await import('@/lib/song/liveSong');
     (globalThis as { __liveSong?: () => unknown }).__liveSong = () => liveTrackerSong();
-    expect(liveEditRoute(liveTrackerSong())).toEqual({ route: 'chip-ram', engine: 'UADEEditable' });
+    expect(liveEditRoute(liveTrackerSong())).toEqual({ route: 'engine-swap', engine: 'Nuade' });
     expect(Array.from((await exportNativeSong(null, {}))!.data)).toEqual(Array.from(raw));
     expect(sentinel.exporter).toBe(1);
 
@@ -83,11 +84,17 @@ describe('Richard Joseph is editable through the product load path', () => {
 
     store.setCell(voice, row, { note: cell.note > 12 ? cell.note - 1 : cell.note + 1 });
     await settle();
-    expect(sentinel.poked).toEqual([{ pattern: pat, row, channel: voice }]);
+    expect(sentinel.swapped).toHaveLength(1);
+    const handed = new Uint8Array(sentinel.swapped[0]);
+    expect(handed.length).toBe(raw.length);
+    const h = diffAt(handed, raw);
+    expect(h.length).toBeGreaterThan(0);
+    expect(h.every((i) => i >= at && i < at + 1)).toBe(true);
     sentinel.writer = 0;
+    sentinel.exporter = 0; // the swap builds its module through the same exporter
     const edited = new Uint8Array((await exportNativeSong(null, {}))!.data);
     expect(sentinel.writer).toBeGreaterThan(0);
-    expect(sentinel.exporter).toBe(2);
+    expect(sentinel.exporter).toBe(1);
     expect(edited.length).toBe(raw.length);
     const d = diffAt(edited, raw);
     expect(d.length).toBeGreaterThan(0);
