@@ -9,7 +9,7 @@
  * back: voice 0 starts at base+16, each next voice right after the previous voice's 'F' record.
  * Stream (play routine, 4 sub-ticks per play call): 12-byte big-endian records, command word first.
  *   'P' 0x50  +2 duration (sub-ticks), +4 long frequency F, +8 unused: note on
- *   'R' 0x52  +2 duration: rest            'S' 0x53  +2 duration, +4 long target F, +8 long rate: slide, no retrigger
+ *   'R' 0x52  +2 duration: rest (note-off cell when a note sounds)  'S' 0x53  +2 duration, +4 long target F, +8 long rate: slide, no retrigger
  *             (rate 0 onto the sounding F is a tie that holds the note; the grid shows no cell for it)
  *   'V' 0x56  +8 long, only the low word (+10..+11) is read: it is 4 * instrument number, no time, no volume. Bytes +2..+9
  *             are never read by the player (editor leftovers) and stay byte-exact.
@@ -28,7 +28,7 @@
  */
 import type { Pattern, TrackerCell } from '@/types';
 import { cellFieldsEqual } from '@/engine/uade/UADEPatternEncoder';
-import { midiToNoteValue, noteValueToMidi } from '@/lib/tracker/noteValue';
+import { midiToNoteValue, noteValueToMidi, NOTE_OFF_VALUE } from '@/lib/tracker/noteValue';
 
 export const QUARTET_ROWS_PER_PATTERN = 64;
 const VOICES = 3;
@@ -234,7 +234,16 @@ export function buildQuartetGrid(buf: Uint8Array, sourceFile: string, subsong = 
           placements.push(lastPl[v]!);
         } else lastPl[v] = null;
       }
-      if (cmd === CMD.R) { curF[v] = null; lastPl[v] = null; }
+      if (cmd === CMD.R) {
+        // A rest after a sounding note silences the voice (play routine skips the tone write in state 'R'): note-off.
+        if (curF[v] !== null) {
+          const row = Math.floor(t / step);
+          const line = timelines[v];
+          while (line.length <= row) line.push(emptyCell());
+          if (!line[row].note) line[row] = { ...emptyCell(), note: NOTE_OFF_VALUE };
+        }
+        curF[v] = null; lastPl[v] = null;
+      }
       if (cmd === CMD.P || cmd === CMD.S || cmd === CMD.R) t += u16(buf, p + 2);
       p += REC;
     }

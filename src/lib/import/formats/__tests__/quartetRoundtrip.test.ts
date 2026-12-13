@@ -174,3 +174,34 @@ describe('Quartet PSG slide-at-rate-0 records are ties, not notes', () => {
     expect(f(0x18aa)).toBe(f(0x189e));
   });
 });
+
+describe('Quartet PSG rest records are note-offs in the grid', () => {
+  const rel = 'public/data/songs/quartet-psg/horror zombies from crypt.sqt';
+  const raw = new Uint8Array(readFileSync(join(process.cwd(), rel)));
+  const cell = (g: NonNullable<ReturnType<typeof buildQuartetGrid>>, ch: number, row: number) =>
+    g.patterns[Math.floor(row / QUARTET_ROWS_PER_PATTERN)].channels[ch].rows[row % QUARTET_ROWS_PER_PATTERN];
+
+  it('song 0 voice 1: note 0xbd2 on row 140, tie, rest 0xbea on row 145 is a note-off, next note 0xc02 on row 150', () => {
+    const g = buildQuartetGrid(raw, 'horror.sqt', 0)!;
+    expect(cell(g, 0, 140).note).toBe(58);
+    for (const r of [141, 142, 143, 144, 146, 147, 148, 149]) expect(cell(g, 0, r).note).toBe(0);
+    expect(cell(g, 0, 145)).toMatchObject({ note: 97, instrument: 0, effTyp: 0 });
+    expect(cell(g, 0, 150).note).toBe(53);
+  });
+
+  it('rests before any note (voice 1 intro, rows 0..79) show no note-off', () => {
+    const g = buildQuartetGrid(raw, 'horror.sqt', 0)!;
+    for (let r = 0; r < 80; r++) expect(cell(g, 0, r).note).toBe(0);
+  });
+
+  it('note-off cells are not edits: the unedited grid writes back byte-exact with no warnings', () => {
+    for (const s of [0, 1]) {
+      const g = buildQuartetGrid(raw, 'horror.sqt', s)!;
+      expect(g.patterns.some(p => p.channels.some(c => c.rows.some(r => r.note === 97)))).toBe(true);
+      const res = applyQuartetGridEdits(raw, g.patterns, s);
+      expect(res.warnings).toEqual([]);
+      expect(res.patched).toBe(0);
+      expect(Array.from(res.data)).toEqual(Array.from(raw));
+    }
+  });
+});
