@@ -309,6 +309,9 @@ void osl_set_pattern_cell(int32_t pattern, int32_t row, int32_t channel,
     if (!g_sf) return;
     PATTERNINDEX pat = static_cast<PATTERNINDEX>(pattern);
     if (!g_sf->Patterns.IsValidPat(pat)) return;
+    // GetpModCommand does not check; a write past the pattern corrupts the heap for every later load.
+    if (row < 0 || static_cast<ROWINDEX>(row) >= g_sf->Patterns[pat].GetNumRows()
+        || channel < 0 || channel >= g_sf->GetNumChannels()) return;
 
     ModCommand *m = g_sf->Patterns[pat].GetpModCommand(
         static_cast<ROWINDEX>(row),
@@ -329,7 +332,10 @@ int osl_resize_pattern(int32_t pattern, int32_t newRows) {
     if (!g_sf || newRows < 1 || newRows > 1024) return 0;
     PATTERNINDEX pat = static_cast<PATTERNINDEX>(pattern);
     if (!g_sf->Patterns.IsValidPat(pat)) return 0;
-    return g_sf->Patterns[pat].Resize(static_cast<ROWINDEX>(newRows)) ? 1 : 0;
+    if (g_sf->Patterns[pat].GetNumRows() == static_cast<ROWINDEX>(newRows)) return 1;
+    // Not held to the module type's own limits (MOD: exactly 64): an edited MOD plays as XM, and the
+    // MOD/S3M writers emit 64 rows with a pattern break for a shorter pattern.
+    return g_sf->Patterns[pat].Resize(static_cast<ROWINDEX>(newRows), false) ? 1 : 0;
 }
 
 EMSCRIPTEN_KEEPALIVE
