@@ -133,11 +133,12 @@ describe('ProTrekkr pitch', () => {
     m._free(out);
   });
 
-  it('every raw note except C-9 has its own grid value', () => {
+  it('every raw note up to B-8 has its own grid value; C-9..B-9 sit above the grid range and read as empty', () => {
     const values = Array.from({ length: 120 }, (_, raw) => protrekkrNoteToCell(raw));
-    expect(new Set(values).size).toBe(120);
-    expect(values.filter((v) => v === 0)).toEqual([]);
-    expect(values.indexOf(NOTE_OFF_VALUE)).toBe(108);   // the one known clash, see protrekkrNoteToCell
+    expect(new Set(values.slice(0, 108)).size).toBe(108);
+    expect(values.slice(0, 108).filter((v) => v === 0)).toEqual([]);
+    expect(values.slice(108)).toEqual(new Array(12).fill(0));   // never a note-off, see protrekkrNoteToCell
+    expect(values).not.toContain(NOTE_OFF_VALUE);
   });
 });
 

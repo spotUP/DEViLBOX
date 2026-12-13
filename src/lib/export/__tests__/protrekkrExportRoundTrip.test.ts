@@ -7,7 +7,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseProTrekkrFile, protrekkrNoteToCell } from '@/lib/import/formats/ProTrekkrParser';
-import { buildProTrekkrFile } from '@/lib/export/ProTrekkrExporter';
+import { buildProTrekkrFile, encodeProTrekkrCell } from '@/lib/export/ProTrekkrExporter';
 import { openProTrekkrSong } from '@/engine/protrekkr/protrekkrGridWasm';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { liveEditRoute, sendCellEditsToEngine } from '@/engine/replayer/liveCellEdits';
@@ -99,5 +99,15 @@ describe('ProTrekkr live edit', () => {
     // Everything but the edited note/instrument stays as the file has it.
     const at = m._ptk_cell(p, 2, 1);
     expect(Array.from(bytes.subarray(2))).toEqual(Array.from(m.HEAPU8.subarray(at + 2, at + 42)));
+  });
+
+  it('raw notes C-9..B-9 (108..119, above the grid) read as empty, never as a note off, and export keeps them', () => {
+    expect(protrekkrNoteToCell(107)).toBe(96);
+    for (let raw = 108; raw <= 119; raw++) expect(protrekkrNoteToCell(raw)).toBe(0);
+    expect(protrekkrNoteToCell(120)).toBe(97);
+    const base = new Uint8Array(42).fill(255);
+    base[0] = 112; base[1] = 0;
+    const out = encodeProTrekkrCell({ note: 0, instrument: 1, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 }, base, 1, 1);
+    expect(out[0]).toBe(112);
   });
 });

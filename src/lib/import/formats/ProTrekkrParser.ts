@@ -35,14 +35,15 @@ export function isProTrekkrFormat(data: ArrayBuffer): boolean {
 
 /**
  * The tracker's note value of a raw ProTrekkr note byte (0 = empty).
- * shortcut: raw 108 (C-9) lands on 97, the tracker's note-off value, and shows as a note off; widen the
- * tracker's note range before these songs become editable. The engine plays the file, so the sound is right.
+ * shortcut: raw 108..119 (C-9..B-9) play in ProTrekkr (replay.cpp plays every raw note < 120, NOTE_MAX 119) but sit
+ * above the grid's top note (B-7 stored, B-8 shown), so they read as empty, never as a note off or another command
+ * (noteValue.ts: out-of-range notes drop). The exporter's merge encode keeps their bytes, the engine plays the file.
+ * Upgrade when the tracker's note range grows past B-7.
  */
 export function protrekkrNoteToCell(raw: number): number {
   if (raw === RAW_NOTE_OFF) return NOTE_OFF_VALUE;
   if (raw > RAW_NOTE_MAX) return 0;
-  const pitch = raw - PROTREKKR_PITCH_OFFSET;
-  return pitch > 96 ? pitch : pitchToNoteValue(pitch);
+  return pitchToNoteValue(raw - PROTREKKR_PITCH_OFFSET);
 }
 
 /**
