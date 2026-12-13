@@ -72,6 +72,8 @@ public/roms/berzerk/
 public/roms/trackfld/
 public/roms/sinistar/
 *.zip
+# Sonix song zips are songs (module + instruments), served by the site
+!public/data/songs/sonix-music-driver/**/*.zip
 
 # NDA documents
 NI_NDA-NKS-SDK*
