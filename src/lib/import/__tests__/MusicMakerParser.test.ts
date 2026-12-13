@@ -57,14 +57,14 @@ describe("parseMusicMaker4VFile — axelf.mm4", () => {
       parseMusicMaker4VFile(loadBuf(FILE_4V), "axelf.mm4")
     ).not.toThrow();
   });
-  it("extracts Sampler instruments with real PCM data", () => {
-    const song = parseMusicMaker4VFile(loadBuf(FILE_4V), "axelf.mm4");
+  // FORM/MMV8 songs go through the sdata grid compiler (415f3b7c2a): the instruments are
+  // MusicMakerSynth slots and the engine plays the PCM from the original file bytes.
+  it("builds MusicMakerSynth instruments and keeps the file as engine data", () => {
+    const buf = loadBuf(FILE_4V);
+    const song = parseMusicMaker4VFile(buf, "axelf.mm4");
     expect(song.instruments.length).toBeGreaterThan(0);
-    const sampler = song.instruments.find((i) => i.synthType === "Sampler");
-    expect(sampler).toBeDefined();
-    expect(sampler!.sample?.audioBuffer).toBeDefined();
-    // Ensure at least one instrument has actual PCM bytes
-    expect((sampler!.sample!.audioBuffer as ArrayBuffer).byteLength).toBeGreaterThan(0);
+    expect(song.instruments.every((i) => i.synthType === "MusicMakerSynth")).toBe(true);
+    expect(new Uint8Array(song.musicMakerFileData!)).toEqual(new Uint8Array(buf));
   });
   it("uses 4 channels", () => {
     const song = parseMusicMaker4VFile(loadBuf(FILE_4V), "axelf.mm4");
@@ -87,13 +87,12 @@ describe("parseMusicMaker8VFile — crockett8.mm8", () => {
       parseMusicMaker8VFile(loadBuf(FILE_8V), "crockett8.mm8")
     ).not.toThrow();
   });
-  it("extracts Sampler instruments with real PCM data", () => {
-    const song = parseMusicMaker8VFile(loadBuf(FILE_8V), "crockett8.mm8");
+  it("builds MusicMakerSynth instruments and keeps the file as engine data", () => {
+    const buf = loadBuf(FILE_8V);
+    const song = parseMusicMaker8VFile(buf, "crockett8.mm8");
     expect(song.instruments.length).toBeGreaterThan(0);
-    const sampler = song.instruments.find((i) => i.synthType === "Sampler");
-    expect(sampler).toBeDefined();
-    expect(sampler!.sample?.audioBuffer).toBeDefined();
-    expect((sampler!.sample!.audioBuffer as ArrayBuffer).byteLength).toBeGreaterThan(0);
+    expect(song.instruments.every((i) => i.synthType === "MusicMakerSynth")).toBe(true);
+    expect(new Uint8Array(song.musicMakerFileData!)).toEqual(new Uint8Array(buf));
   });
   it("uses 8 channels", () => {
     const song = parseMusicMaker8VFile(loadBuf(FILE_8V), "crockett8.mm8");
