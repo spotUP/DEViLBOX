@@ -38,6 +38,9 @@ export async function measure(rel: string): Promise<Row> {
   const base: Row = { file: rel, formatId: '', registered: false, route: 'none', cells: 0, roundtrip: 'parse-error' };
   let raw: Uint8Array;
   let song;
+  // Export backfills module bytes from the format store (the app's load always rewrites it); a row parsed outside the
+  // stores would otherwise export the previous openSong row's bytes (BOOM's SidMon1 file under 4 other songs).
+  (await import('../src/stores/useFormatStore')).useFormatStore.getState().reset();
   // The product's one load path first (parseModuleToSong); the harness dispatch only where that path needs a browser.
   try {
     raw = readFixture(rel);
@@ -64,6 +67,9 @@ export async function measure(rel: string): Promise<Row> {
       try { song = await parseAs(rel, raw); } catch { return { ...base, error: `product: ${String((e as Error).message).slice(0, 110)}` }; }
     }
   } catch (e) { return { ...base, error: String((e as Error).message).slice(0, 120) }; }
+  // The edit baseline the app's load sets (applySong); without it a layout patch diffs against the previous row's grid.
+  const { baselineOf, extraBaselineOf, setGridBaseline } = await import('../src/lib/song/gridBaseline');
+  setGridBaseline(baselineOf(song.patterns), extraBaselineOf(song.patterns));
   const formatId = songFormatId(song);
   const d = formatId ? getEditableFormat(formatId) : undefined;
   const cells = song.patterns.reduce((n, p) => n + p.channels.reduce((m, c) => m + c.rows.filter((r) => r.note || r.instrument || r.effTyp || r.eff).length, 0), 0);
