@@ -7,6 +7,7 @@
  * window handler leave them alone. Keys not listed fall through to the shared canvas handler.
  *
  * Klystrack: third-party/klystrack-src/src/shortcutdefs.c (global shortcuts) and event.c (pattern editor).
+ * HivelyTracker: third-party/hivelytracker-master/gui.c (raw key codes from sdl/sdl_wrapper.c).
  */
 import { useEditorStore } from '@stores/useEditorStore';
 import { useTransportStore } from '@stores/useTransportStore';
@@ -17,7 +18,7 @@ import { soloChannel, unmuteAll } from '@/engine/keyboard/commands/channel';
 import { saveSong } from '@/engine/keyboard/commands/file';
 import { insertKlysStep, deleteKlysStep } from '@/components/klystrack/klysEdit';
 // The shared canvas undo stack (formatKeyboard.ts uses it for Ctrl+Z / Ctrl+Shift+Z in every canvas mode).
-import { redoHively } from '@/components/hively/hivelyEdit';
+import { redoHively, insertHivelyRow, deleteHivelyRow, copyHivelyTrack, pasteHivelyTrack } from '@/components/hively/hivelyEdit';
 import type { FormatKeyHost } from './formatKeyboard';
 
 /** klystron MUS_NOTE_RELEASE: the note-off a '1' in the note column writes (event.c). */
@@ -122,12 +123,70 @@ function klystrackKey(e: KeyboardEvent, host: FormatKeyHost | null, dryRun: bool
 }
 
 /**
+ * Space in HivelyTracker (gui.c code 64): always stops; playing goes to edit mode, otherwise edit mode toggles
+ * (at_doing D_PLAYING -> D_EDITING, D_EDITING <-> D_IDLE).
+ */
+function hivelySpace(): void {
+  const ed = useEditorStore.getState();
+  if (useTransportStore.getState().isPlaying) {
+    stopPlayback();
+    if (!ed.recordMode) ed.toggleRecordMode();
+  } else ed.toggleRecordMode();
+}
+
+/** The HivelyTracker keys (gui.c). Same contract as klystrackKey. */
+function hivelyKey(e: KeyboardEvent, host: FormatKeyHost | null, dryRun: boolean): boolean {
+  const act = (fn: () => void): true => {
+    if (!dryRun) { e.preventDefault(); fn(); }
+    return true;
+  };
+  const trackAtCursor = () => (host ? host.channels[host.getCursor().channelIndex]?.trackIndex : undefined);
+
+  // Right Alt plays the song, Right Amiga plays the current position (codes 101 / 103).
+  if (e.code === 'AltRight') return act(() => playSong());
+  if (e.code === 'MetaRight' || e.code === 'ContextMenu') return act(() => playPattern());
+  if (e.altKey) return false;
+  if (ctrlOf(e)) return e.key.toLowerCase() === 's' && !e.shiftKey ? act(() => saveSong()) : false;
+
+  const fkey = /^F([1-5])$/.exec(e.key);
+  if (fkey) {
+    const n = Number(fkey[1]);
+    // F1-F5 set the base octave (basekey = (F-1) * 12); never cut/copy/paste here.
+    if (!e.shiftKey) return act(() => useEditorStore.getState().setCurrentOctave(n));
+    // Shift+F3 cut, Shift+F4 copy, Shift+F5 paste the whole track under the cursor (the track buffer).
+    if (n < 3) return false;
+    return act(() => {
+      const t = trackAtCursor();
+      if (t == null) return;
+      if (n === 5) pasteHivelyTrack(t);
+      else copyHivelyTrack(t, n === 3);
+    });
+  }
+  if (e.shiftKey) {
+    // Shift+Enter inserts a row at the cursor; Shift+Backspace deletes the row above and moves up. Edit mode only.
+    if (e.key !== 'Enter' && e.key !== 'Backspace') return false;
+    return act(() => {
+      const t = trackAtCursor();
+      if (t == null || !host || !useEditorStore.getState().recordMode) return;
+      const row = host.getCursor().rowIndex;
+      if (e.key === 'Enter') { insertHivelyRow(t, row); return; }
+      if (row === 0) return;
+      deleteHivelyRow(t, row - 1);
+      host.setCursor((p) => ({ ...p, rowIndex: p.rowIndex - 1 }));
+    });
+  }
+  if (e.key === ' ') return act(hivelySpace);
+  return false;
+}
+
+/**
  * Act on `e` with the original tracker's keys when the active editor uses them. Returns true when the key
  * belongs to the original scheme (and, unless `dryRun`, was handled).
  */
 export function handleOriginalFormatKey(e: KeyboardEvent, host: FormatKeyHost | null, dryRun = false): boolean {
   switch (getEffectiveKeyScheme()) {
     case 'klystrack': return klystrackKey(e, host, dryRun);
+    case 'hively': return hivelyKey(e, host, dryRun);
     default: return false;
   }
 }

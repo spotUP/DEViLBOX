@@ -131,7 +131,7 @@ export const SCHEME_OWNER: Record<EditorMode, string | null> = {
   furnace: null,
   suntronic: null,
   tfmx: null,
-  hively: null,
+  hively: 'hively',
   klystrack: 'klystrack',
   jamcracker: null,
   // SID Factory II plugs in here: set 'sidfactory2' once SF2KeyboardHandler implements the original keys, registers
@@ -186,4 +186,5 @@ export function originalKeyOwnerClaims(e: KeyboardEvent): boolean {
 export const ORIGINAL_SCHEME_LABELS: Record<string, string> = {
   cheesecutter: 'CheeseCutter',
   klystrack: 'Klystrack',
+  hively: 'HivelyTracker',
 };

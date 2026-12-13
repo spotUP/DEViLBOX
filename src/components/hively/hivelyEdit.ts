@@ -138,6 +138,43 @@ export function deleteHivelyRow(trackIdx: number, rowIdx: number): void {
   pushHivelyTrackToEngine(trackIdx);
 }
 
+const EMPTY_HIVELY_STEP: HivelyNativeStep = { note: 0, instrument: 0, fx: 0, fxParam: 0, fxb: 0, fxbParam: 0 };
+
+/**
+ * HivelyTracker's track buffer (gui.c Shift+F3/F4/F5): a whole track, separate from the canvas selection clipboard.
+ * The canvas copy reads the selection state, which is stale when a key selects and copies in the same event.
+ */
+let hivelyTrackBuffer: HivelyNativeStep[] | null = null;
+
+/** Write `steps` into native track `trackIdx` (only rows that change, so undo holds no empty entries). */
+function writeHivelyTrack(trackIdx: number, steps: readonly HivelyNativeStep[]): void {
+  const fmt = useFormatStore.getState();
+  const track = fmt.hivelyNative?.tracks[trackIdx];
+  if (!track) return;
+  const rows: number[] = [];
+  track.steps.forEach((old, r) => {
+    const st = steps[r] ?? EMPTY_HIVELY_STEP;
+    if ((Object.keys(st) as (keyof HivelyNativeStep)[]).every((k) => old[k] === st[k])) return;
+    fmt.setHivelyTrackStep(trackIdx, r, { ...st });
+    rows.push(r);
+  });
+  projectHivelyTrack(trackIdx, rows);
+  pushHivelyTrackToEngine(trackIdx, rows);
+}
+
+/** Shift+F4 copy / Shift+F3 cut the whole track `trackIdx` to the track buffer (gui.c gui_copyregion). */
+export function copyHivelyTrack(trackIdx: number, cut = false): void {
+  const track = useFormatStore.getState().hivelyNative?.tracks[trackIdx];
+  if (!track) return;
+  hivelyTrackBuffer = track.steps.map((s) => ({ ...s }));
+  if (cut) writeHivelyTrack(trackIdx, []);
+}
+
+/** Shift+F5: paste the track buffer over track `trackIdx` (gui.c gui_paste). Empty buffer, nothing. */
+export function pasteHivelyTrack(trackIdx: number): void {
+  if (hivelyTrackBuffer) writeHivelyTrack(trackIdx, hivelyTrackBuffer);
+}
+
 /** The view's `onFormatCellChange` for the position it shows. */
 export function hivelyCellChangeFor(position: number): OnCellChange {
   return (channelIdx, rowIdx, columnKey, value) => editHivelyCell(position, channelIdx, rowIdx, columnKey, value);

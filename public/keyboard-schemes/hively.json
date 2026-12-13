@@ -1,0 +1,26 @@
+{
+  "name": "HivelyTracker",
+  "version": "1.0.0",
+  "description": "Original HivelyTracker keys (gui.c). Display only: the HivelyTracker editor handles these keys itself.",
+  "platform": {
+    "pc": {
+      "F1": "octave_1",
+      "F2": "octave_2",
+      "F3": "octave_3",
+      "F4": "octave_4",
+      "F5": "octave_5",
+      "Shift+F3": "cut_track",
+      "Shift+F4": "copy_track",
+      "Shift+F5": "paste_track",
+      "Space": "stop_and_toggle_edit_mode",
+      "Shift+Enter": "insert_row",
+      "Shift+Backspace": "delete_row_above",
+      "AltRight": "play_song",
+      "MetaRight": "play_pattern",
+      "ContextMenu": "play_pattern",
+      "Ctrl+S": "save_song",
+      "Ctrl+Z": "undo",
+      "Ctrl+Shift+Z": "redo"
+    }
+  }
+}
