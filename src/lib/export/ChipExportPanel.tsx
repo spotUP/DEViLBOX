@@ -157,11 +157,6 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
       return false;
     }
 
-    if (!chipTitle.trim()) {
-      notify.error('Please enter a title for your export.');
-      return false;
-    }
-
     // Show progress
     setIsRendering(true);
     setRenderProgress(0);
@@ -185,7 +180,8 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
       const ay8930 = nativeAy8930(native);
       const chipResult = await exportChipMusic(chipLogData, {
         format: chipFormat,
-        title: chipTitle || metadata.name || 'Untitled',
+        // An empty field means the prefilled (placeholder) song name
+        title: chipTitle.trim() || metadata.name || 'Untitled',
         author: chipAuthor || metadata.author || 'Unknown',
         loopPoint: loopPointSamples,
         vgm: { dataBlocks: chipRomBlocks, ayClock, ay8930Clock: ay8930?.clock, ay8930HalfClock: ay8930?.halfClock },

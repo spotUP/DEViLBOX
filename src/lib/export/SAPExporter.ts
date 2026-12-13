@@ -2,16 +2,13 @@
  * SAP (Slight Atari Player) Exporter
  * Atari 8-bit POKEY music format
  *
- * SAP Format Types:
- * - Type B: Binary load format (requires 6502 player routine)
- * - Type C: CMC (Chaos Music Composer) format
- * - Type D: Digitized sample format
- * - Type R: Raw register dump (our target - pure POKEY writes)
- * - Type S: SoftSynth format
+ * SAP types ASAP plays: B (6502 INIT + PLAYER routine), C (CMC), D (digi), S (softsynth).
+ * There is no "TYPE R" in ASAP: a file saying so is refused at load.
  *
- * We export Type R (raw) which is the simplest and most direct:
- * - Header with metadata
- * - Raw POKEY register dumps per frame
+ * We export TYPE B: a 76-byte 6502 player plus a change-only POKEY register stream.
+ * Stream, one entry per player call: count n, then n (register, value) pairs, register $00-$08
+ * for $D200-$D208 and $10-$18 for the second POKEY at $D210. Count $FF jumps to the loop frame,
+ * which (like frame 0) carries every register so the loop starts from a known state.
  */
 
 import { FurnaceChipType } from '../../engine/chips/FurnaceChipEngine';
@@ -75,6 +72,76 @@ function sapTiming(options: SAPExportOptions): { fps: number; fastplay?: number 
 /**
  * Build SAP text header
  */
+function hex4(n: number): string {
+  return n.toString(16).toUpperCase().padStart(4, '0');
+}
+
+// 6502 player, assembled at $1000. Zero page: $F0/$F1 stream pointer, $F2 register scratch.
+const SAP_CODE_ORG = 0x1000;
+const SAP_INIT = 0x1000;
+const SAP_PLAYER = 0x1011;
+const SAP_GET = 0x1037;
+const SAP_DATA_ORG = 0x1100;
+const SAP_IO_START = 0xd000; // $D000-$D7FF is hardware: the stream skips it
+const SAP_IO_END = 0xd800;
+const SAP_DATA_END = 0xfffa; // keep the 6502 vectors free
+
+function sapPlayerCode(data: number, loop: number): Uint8Array {
+  const lo = (a: number) => a & 0xff;
+  const hi = (a: number) => a >> 8;
+  return new Uint8Array([
+    // INIT $1000: ptr = data; SKCTL = 3 on both POKEYs (sound on)
+    0xa9, lo(data), 0x85, 0xf0, 0xa9, hi(data), 0x85, 0xf1,
+    0xa9, 0x03, 0x8d, 0x0f, 0xd2, 0x8d, 0x1f, 0xd2, 0x60,
+    // PLAYER $1011: n = get; if n == $FF { ptr = loop; n = get }
+    0x20, lo(SAP_GET), hi(SAP_GET), 0xc9, 0xff, 0xd0, 0x0b,
+    0xa9, lo(loop), 0x85, 0xf0, 0xa9, hi(loop), 0x85, 0xf1, 0x20, lo(SAP_GET), hi(SAP_GET),
+    // $1023: X = n; while X-- { reg = get; POKEY[reg] = get }
+    0xaa, 0xf0, 0x10,
+    0x20, lo(SAP_GET), hi(SAP_GET), 0x85, 0xf2, 0x20, lo(SAP_GET), hi(SAP_GET),
+    0xa4, 0xf2, 0x99, 0x00, 0xd2, 0xca, 0xd0, 0xf0, 0x60,
+    // get $1037: A = (ptr); ptr++, skipping $D000-$D7FF
+    0xa0, 0x00, 0xb1, 0xf0, 0xe6, 0xf0, 0xd0, 0x0c, 0xe6, 0xf1,
+    0xa4, 0xf1, 0xc0, hi(SAP_IO_START), 0xd0, 0x04, 0xa0, hi(SAP_IO_END), 0x84, 0xf1, 0x60,
+  ]);
+}
+
+/** 6502 address of stream byte `offset` (the stream skips the I/O hole). */
+function sapStreamAddr(offset: number): number {
+  const a = SAP_DATA_ORG + offset;
+  return a < SAP_IO_START ? a : a + (SAP_IO_END - SAP_IO_START);
+}
+
+/** Atari binary block: start, end (inclusive), bytes. */
+function binaryBlock(start: number, bytes: Uint8Array): Uint8Array {
+  const end = start + bytes.length - 1;
+  const out = new Uint8Array(4 + bytes.length);
+  out.set([start & 0xff, start >> 8, end & 0xff, end >> 8]);
+  out.set(bytes, 4);
+  return out;
+}
+
+/** Change-only register stream from per-frame register snapshots (see file header). */
+function buildRegisterStream(frames: Uint8Array, bytesPerFrame: number, loopFrame: number): { stream: Uint8Array; loopOffset: number } {
+  const out: number[] = [];
+  const prev = new Uint8Array(bytesPerFrame);
+  let loopOffset = 0;
+  const frameCount = frames.length / bytesPerFrame;
+  for (let f = 0; f < frameCount; f++) {
+    if (f === loopFrame) loopOffset = out.length;
+    const full = f === 0 || f === loopFrame;
+    const pairs: number[] = [];
+    for (let i = 0; i < bytesPerFrame; i++) {
+      const v = frames[f * bytesPerFrame + i];
+      if (full || v !== prev[i]) pairs.push(i < 9 ? i : 0x10 + i - 9, v);
+      prev[i] = v;
+    }
+    out.push(pairs.length / 2, ...pairs);
+  }
+  out.push(0xff);
+  return { stream: new Uint8Array(out), loopOffset };
+}
+
 function buildSAPHeader(
   options: SAPExportOptions,
   frameCount: number
@@ -86,8 +153,9 @@ function buildSAPHeader(
   lines.push(`NAME "${options.name || 'Untitled'}"`);
   lines.push(`DATE "${options.date || new Date().getFullYear()}"`);
 
-  // Type R (raw register dump)
-  lines.push('TYPE R');
+  lines.push('TYPE B');
+  lines.push(`INIT ${hex4(SAP_INIT)}`);
+  lines.push(`PLAYER ${hex4(SAP_PLAYER)}`);
 
   // Timing
   if (options.ntsc) {
@@ -154,7 +222,7 @@ function groupWritesByFrame(
 }
 
 /**
- * Build raw POKEY data for Type R
+ * Per-frame POKEY register snapshots
  * Each frame is 9 bytes (AUDF1-4, AUDC1-4, AUDCTL)
  * For stereo, 18 bytes per frame
  */
@@ -207,7 +275,7 @@ function buildRawPOKEYData(
 }
 
 /**
- * Export register log to SAP format (Type R)
+ * Export register log to SAP format (TYPE B, see file header)
  */
 export function exportToSAP(
   writes: RegisterWrite[],
@@ -218,23 +286,31 @@ export function exportToSAP(
   // A second POKEY's writes (port bit 0x10, see batchesToRegisterWrites) make the file stereo unless the caller says otherwise
   const opts: SAPExportOptions = { ...options, stereo: options.stereo ?? writes.some((w) => w.chipType === FurnaceChipType.POKEY && (w.port & 0x10) !== 0) };
 
-  // Build raw POKEY data
   const { data: rawData, frameCount } = buildRawPOKEYData(sortedWrites, opts);
+  const bytesPerFrame = opts.stereo ? 18 : 9;
+  const samplesPerFrame = 44100 / sapTiming(opts).fps;
+  const loopFrame = opts.loopPoint !== undefined ? Math.min(frameCount - 1, Math.max(0, Math.floor(opts.loopPoint / samplesPerFrame))) : 0;
+  const { stream, loopOffset } = buildRegisterStream(rawData, bytesPerFrame, loopFrame);
 
-  // Build header
-  const header = buildSAPHeader(opts, frameCount);
-  const headerBytes = new TextEncoder().encode(header);
+  const lowLen = SAP_IO_START - SAP_DATA_ORG;
+  if (stream.length > lowLen + (SAP_DATA_END - SAP_IO_END)) {
+    throw new Error(`SAP: song too long for Atari memory (${stream.length} bytes of register data, room for ${lowLen + SAP_DATA_END - SAP_IO_END})`);
+  }
 
-  // Combine header and data
-  // SAP Type R format: text header + 0xFF 0xFF + raw data
-  const totalSize = headerBytes.length + 2 + rawData.length;
-  const sap = new Uint8Array(totalSize);
+  const headerBytes = new TextEncoder().encode(buildSAPHeader(opts, frameCount));
+  const blocks = [
+    binaryBlock(SAP_CODE_ORG, sapPlayerCode(SAP_DATA_ORG, sapStreamAddr(loopOffset))),
+    binaryBlock(SAP_DATA_ORG, stream.subarray(0, lowLen)),
+    ...(stream.length > lowLen ? [binaryBlock(SAP_IO_END, stream.subarray(lowLen))] : []),
+  ];
 
+  // Text header, $FF $FF, then Atari binary blocks (later blocks need no $FF $FF)
+  const sap = new Uint8Array(headerBytes.length + 2 + blocks.reduce((n, b) => n + b.length, 0));
   sap.set(headerBytes, 0);
-  sap[headerBytes.length] = 0xFF;     // Binary data marker
-  sap[headerBytes.length + 1] = 0xFF;
-  sap.set(rawData, headerBytes.length + 2);
-
+  sap[headerBytes.length] = 0xff;
+  sap[headerBytes.length + 1] = 0xff;
+  let at = headerBytes.length + 2;
+  for (const b of blocks) { sap.set(b, at); at += b.length; }
   return sap;
 }
 

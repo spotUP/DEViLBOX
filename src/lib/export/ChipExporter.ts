@@ -321,6 +321,7 @@ export async function exportChipMusic(
       data = exportToSAP(writes, {
         name: options.title,
         author: options.author,
+        loopPoint: options.loopPoint,
         ...options.sap
       });
       break;

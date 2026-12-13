@@ -13,11 +13,8 @@
  * processor's port in-process, and process() is called by hand, block by block.
  */
 import { describe, it, expect, vi, beforeAll } from 'vitest';
-import fs from 'node:fs';
-import path from 'node:path';
-import { createRequire } from 'node:module';
-import { installFurnaceFileOpsWasm, readSong, repoRoot } from '@/lib/import/__tests__/furnaceFileOpsWasmHarness';
-import { batchesToRegisterWrites, type DispatchRegBatch } from '../dispatchRegCapture';
+import { setupDispatchCapture, captureBatches } from './dispatchCaptureHarness';
+import { batchesToRegisterWrites } from '../dispatchRegCapture';
 import { exportToVGM, type RegisterWrite } from '../VGMExporter';
 import { exportToPSG, exportToTAYM } from '../PSGExporter';
 import { exportToS98 } from '../S98Exporter';
@@ -33,89 +30,15 @@ vi.mock('@utils/audio-context', () => ({
   getNativeAudioNode: () => null,
 }));
 
-const RATE = 44100;
-const BLOCK = 128;
-const TOTAL_OUTPUTS = 1 + 4 + 32;   // FurnaceDispatchEngine: main + isolation slots + dub channels
-
-type Port = { postMessage: (m: unknown) => void; onmessage: ((e: { data: unknown }) => void) | null };
-type Processor = { port: Port; process: (i: unknown[], o: Float32Array[][], p: object) => boolean };
-
-/** Load the real worklet file as an AudioWorkletGlobalScope would, and return a processor instance. */
-function loadProcessor(toEngine: (m: unknown) => void): Processor {
-  const g = globalThis as Record<string, unknown>;
-  let Cls: (new () => Processor) | null = null;
-  g.sampleRate = RATE;
-  g.currentTime = 0;
-  g.AudioWorkletProcessor = class {
-    port: Port = { postMessage: (m) => queueMicrotask(() => toEngine(m)), onmessage: null };
-  };
-  g.registerProcessor = (_name: string, c: new () => Processor) => { Cls = c; };
-  new Function(fs.readFileSync(path.join(repoRoot, 'public/furnace-dispatch/FurnaceDispatch.worklet.js'), 'utf8'))();
-  // Emscripten glue in a jsdom window fetches the .wasm itself; hand it the bytes instead.
-  const dir = path.join(repoRoot, 'public/furnace-dispatch');
-  const factory = new Function('module', 'exports', 'define', 'require', '__dirname', '__filename',
-    `${fs.readFileSync(path.join(dir, 'FurnaceDispatch.js'), 'utf8')}\nreturn createFurnaceDispatch;`)(
-    undefined, undefined, undefined, createRequire(import.meta.url), dir, path.join(dir, 'FurnaceDispatch.js')) as (o: object) => Promise<unknown>;
-  const wasm = fs.readFileSync(path.join(dir, 'FurnaceDispatch.wasm'));
-  g.createFurnaceDispatch = (o: object) => factory({
-    ...o,
-    instantiateWasm: (imports: WebAssembly.Imports, done: (i: WebAssembly.Instance, m: WebAssembly.Module) => void) => {
-      void WebAssembly.instantiate(wasm, imports).then((r) => done(r.instance, r.module));
-      return {};
-    },
-  });
-  if (!Cls) throw new Error('worklet did not register a processor');
-  return new (Cls as new () => Processor)();
-}
-
-type Engine = {
-  handleWorkletMessage: (m: unknown) => void;
-  startWithCoordinator: (c: unknown, o: object) => Promise<{ started: boolean; cleanup?: () => void }>;
-  startRegCapture: () => void;
-  stopRegCapture: () => void;
-  getRegCaptureBatches: () => DispatchRegBatch[];
-};
-
-let engine: Engine;
-let proc: Processor;
-
-beforeAll(async () => {
-  installFurnaceFileOpsWasm();
-  const { FurnaceDispatchEngine } = await import('@engine/furnace-dispatch/FurnaceDispatchEngine');
-  engine = FurnaceDispatchEngine.getInstance() as unknown as Engine;
-  proc = loadProcessor((m) => engine.handleWorkletMessage(m));
-  const ready = new Promise<void>((resolve) => {
-    const orig = engine.handleWorkletMessage.bind(engine);
-    engine.handleWorkletMessage = (m) => { orig(m); if ((m as { type?: string }).type === 'ready') resolve(); };
-  });
-  proc.port.onmessage!({ data: { type: 'init', sampleRate: RATE } });
-  await ready;
-  // The engine's side of the bridge: its worklet node is the processor's port.
-  const e = engine as unknown as Record<string, unknown>;
-  e.workletNode = { port: { postMessage: (m: unknown) => queueMicrotask(() => proc.port.onmessage!({ data: m })) } };
-  e.initialized = true;
-  e._nativeCtx = null;
-}, 120000);
+beforeAll(setupDispatchCapture, 120000);
 
 /** Play `rel` for `seconds` through the worklet with register capture on; the batches, split by chip slot. */
 async function capture(rel: string, seconds: number) {
-  const { parseFurnaceFile } = await import('@/lib/import/parsers/FurnaceToSong');
-  const song = await parseFurnaceFile(readSong(rel), path.basename(rel));
-  const res = await engine.startWithCoordinator({ dispatchEnginePosition() {} }, {
-    song, synthBus: null, isStillCurrent: () => true, initialSongPos: 0, initialPattPos: 0,
-  });
-  expect(res.started).toBe(true);
-  engine.startRegCapture();
-  await new Promise((r) => setTimeout(r, 0));
-  const outputs = Array.from({ length: TOTAL_OUTPUTS }, () => [new Float32Array(BLOCK), new Float32Array(BLOCK)]);
-  for (let b = 0; b < (seconds * RATE) / BLOCK; b++) proc.process([], outputs, {});
-  engine.stopRegCapture();
-  await new Promise((r) => setTimeout(r, 0));
-  res.cleanup?.();
-  const ay = engine.getRegCaptureBatches().filter((b) => b.platformType === FurnaceDispatchPlatform.AY8910);
+  const { batches, native } = await captureBatches(rel, seconds);
+  const ay = batches.filter((b) => b.platformType === FurnaceDispatchPlatform.AY8910);
   const writes = batchesToRegisterWrites(ay);
   const chip = (n: number): RegisterWrite[] => writes.filter((w) => w.port >> 9 === n).map((w) => ({ ...w, port: w.port & 0x1FF }));
-  return { writes, chip0: chip(0), chip1: chip(1), native: song.furnaceNative! };
+  return { writes, chip0: chip(0), chip1: chip(1), native };
 }
 
 const pairs = (w: RegisterWrite[]) => w.flatMap((x) => [x.port, x.data]);

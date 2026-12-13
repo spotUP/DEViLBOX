@@ -105,6 +105,29 @@ describe('AY period rescale for raw-register players (SNDH, YM, PSG, TAYM, ZX ta
   });
 });
 
+/** Header text and the per-frame POKEY registers the TYPE B player writes (binary blocks -> memory -> stream at $1100). */
+function sapParts(sap: Uint8Array): { head: string; data: number[] } {
+  const bin = sap.findIndex((b, i) => b === 0xff && sap[i + 1] === 0xff) + 2;
+  const head = new TextDecoder().decode(sap.slice(0, bin));
+  const mem = new Uint8Array(0x10000);
+  for (let o = bin; o < sap.length;) {
+    if (sap[o] === 0xff && sap[o + 1] === 0xff) o += 2;
+    const start = sap[o] | (sap[o + 1] << 8), end = sap[o + 2] | (sap[o + 3] << 8);
+    mem.set(sap.subarray(o + 4, o + 5 + end - start), start);
+    o += 5 + end - start;
+  }
+  const width = head.includes('STEREO') ? 18 : 9;
+  let p = 0x1100;
+  const get = () => { const v = mem[p++]; if (p === 0xd000) p = 0xd800; return v; };
+  const regs = new Array(width).fill(0);
+  const data: number[] = [];
+  for (let n = get(); n !== 0xff; n = get()) {
+    for (let i = 0; i < n; i++) { const r = get(); regs[r < 0x10 ? r : r - 0x10 + 9] = get(); }
+    data.push(...regs);
+  }
+  return { head, data };
+}
+
 describe('SAP timing from the Furnace POKEY clockSel', () => {
   it('clockSel 0 (Furnace default) is NTSC, 1 is PAL, no POKEY is undefined', () => {
     const P = FurnaceDispatchPlatform.POKEY;
@@ -113,10 +136,6 @@ describe('SAP timing from the Furnace POKEY clockSel', () => {
     expect(nativePokeyNtsc({ chipIds: [FurnaceDispatchPlatform.AY8910] })).toBeUndefined();
   });
 
-  const sapParts = (sap: Uint8Array) => {
-    const bin = sap.findIndex((b, i) => b === 0xff && sap[i + 1] === 0xff) + 2;
-    return { head: new TextDecoder().decode(sap.slice(0, bin)), data: [...sap.slice(bin)] };
-  };
   const ticks: RegisterWrite[] = [
     { timestamp: 0, chipType: FurnaceChipType.POKEY, port: 0, data: 0x10 },
     { timestamp: 735, chipType: FurnaceChipType.POKEY, port: 0, data: 0x20 }, // tick 1 of a 60 Hz song
@@ -167,24 +186,18 @@ describe('SAP picks POKEY writes', () => {
     expect(getAvailableFormats(tia)).not.toContain('sap');
     expect(getAvailableFormats(tia)).toContain('tiuna');
     expect(getAvailableFormats(pokey)).toContain('sap');
-    const sap = exportToSAP([...tia, ...other]);
-    const bin = sap.findIndex((b, i) => b === 0xff && sap[i + 1] === 0xff) + 2;
-    expect([...sap.slice(bin)]).toEqual(new Array(9).fill(0)); // one silent frame, no TIA/AY bytes
+    expect(sapParts(exportToSAP([...tia, ...other])).data).toEqual(new Array(9).fill(0)); // one silent frame, no TIA/AY bytes
   });
   it('POKEY output bytes are unchanged (mono, 9-byte frames)', () => {
-    const sap = exportToSAP(pokey);
-    const bin = sap.findIndex((b, i) => b === 0xff && sap[i + 1] === 0xff) + 2;
-    expect([...sap.slice(bin)]).toEqual([0x55, 0xaf, 0, 0, 0, 0, 0, 0, 0, 0x55, 0xaf, 0, 0, 0, 0, 0, 0, 0x01]);
+    expect(sapParts(exportToSAP(pokey)).data).toEqual([0x55, 0xaf, 0, 0, 0, 0, 0, 0, 0, 0x55, 0xaf, 0, 0, 0, 0, 0, 0, 0x01]);
   });
   it('a second POKEY (port bit 0x10) makes a STEREO file with 18-byte frames, chip 2 in bytes 9-17', () => {
     const second: RegisterWrite[] = [
       { timestamp: 0, chipType: FurnaceChipType.POKEY, port: 0x10, data: 0x33 },
       { timestamp: 882, chipType: FurnaceChipType.POKEY, port: 0x18, data: 0x40 },
     ];
-    const sap = exportToSAP([...pokey, ...second]);
-    const bin = sap.findIndex((b, i) => b === 0xff && sap[i + 1] === 0xff) + 2;
-    expect(new TextDecoder().decode(sap.slice(0, bin))).toContain('STEREO');
-    const data = [...sap.slice(bin)];
+    const { head, data } = sapParts(exportToSAP([...pokey, ...second]));
+    expect(head).toContain('STEREO');
     expect(data.length).toBe(2 * 18); // 882 samples = frame 1 at 50 Hz
     expect(data.slice(0, 9)).toEqual([0x55, 0xaf, 0, 0, 0, 0, 0, 0, 0]); // first chip untouched by the second
     expect(data.slice(9, 18)).toEqual([0x33, 0, 0, 0, 0, 0, 0, 0, 0]);
