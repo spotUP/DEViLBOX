@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { furnaceToPt3, buildZxPt3Tap, nearestBake } from '../pt3Song';
+import { furnaceToPt3, buildZxPt3Tap, nearestBake, autoEnvPeriod } from '../pt3Song';
 import type { FurnaceModule } from '../../../import/formats/FurnaceSongParser';
 
 /** One AY song, one order, one pattern: C-4 on channel 0 with instrument 0, nothing elsewhere. */
@@ -136,6 +136,28 @@ describe('furnaceToPt3', () => {
       const envPeriod = (m: Uint8Array) => { const i = m.indexOf(0x18, 201); return (m[i + 1] << 8) | m[i + 2]; };
       expect(envPeriod(furnaceToPt3(held(0), 0, '', '', clock).module) / envPeriod(r.module)).toBeCloseTo(2 ** (19 / 12), 0); // integer periods: 159 / 52
     }
+  });
+  it('maps a tone period to the auto-envelope period as ay.cpp does: (freq * den / num) >> 4', () => {
+    expect(autoEnvPeriod(250, 1, 1)).toBe(15);
+    expect(autoEnvPeriod(211, 1, 2)).toBe(26);
+    expect(autoEnvPeriod(100, 3, 1)).toBe(2);
+  });
+  it('writes the auto-envelope period from a channel that does not play the envelope (Vectrex_Torture ins7)', () => {
+    // ch0: tone-only wave with auto-envelope 1/2; ch1: envelope wave plus a fixed 23xx period on the same row.
+    // ay.cpp writes ch0's auto period in the tick after all row effects, so ch1 plays ch0's period, not 0x80.
+    const mac = (code: number, data: number[]) => ({ code, length: data.length, loop: 255, release: 255, delay: 0, speed: 1, data });
+    const mod = tinyModule();
+    const rows1 = Array.from({ length: 4 }, (_, r) => ({ note: r === 0 ? 36 : -1, instrument: r === 0 ? 1 : -1, volume: -1, effects: r === 0 ? [{ type: 0x23, value: 0x80 }] : [] }));
+    Object.assign(mod, {
+      instruments: [{ macros: [mac(0, [15]), mac(3, [1]), mac(6, [8]), mac(7, [1]), mac(8, [2])] }, { macros: [mac(0, [15]), mac(3, [5]), mac(6, [8])] }],
+    });
+    mod.patterns.set('0_1_0', { rows: rows1 } as never);
+    const m = furnaceToPt3(mod).module;
+    const periods: number[] = [];
+    for (let i = 201; i < m.length - 2; i++) if (m[i] === 0x18 && m[i + 1] === 0) periods.push(m[i + 2]);
+    expect(periods.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(periods).size).toBe(1);
+    expect(periods[0]).not.toBe(0x80);
   });
   it('bakes a 0A volume slide and a later volume re-hit into the note sample', () => {
     // Drifting in Colour ch A: vol 15 + 0A0F on the note, vol 15 + 0A0F again two rows later without a note.

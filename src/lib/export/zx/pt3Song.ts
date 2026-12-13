@@ -65,6 +65,8 @@ const TONE_TABLES: Array<{ version: number; table: number; periods: number[] }> 
 ];
 interface Tuning { version: number; table: number; periods: number[]; noteOffset: number; cents: number }
 /** clock scales the table the way the Vectrex exporter retunes it (pt3Tables.ts): periods x clock / ZX_CLOCK. */
+/** AY envelope period for an auto-envelope num/den on a tone period (ay.cpp tick: (freq * den / num) >> 4). */
+export const autoEnvPeriod = (tone: number, num: number, den: number): number => Math.floor(Math.floor((tone * den) / num) / 16);
 const pt3Period = (t: Tuning, n: number, clock = ZX_CLOCK): number => t.periods[n % 12] * (clock / ZX_CLOCK) / 2 ** Math.floor(n / 12);
 /** Hz Furnace plays for note nv (C-0 = 0, A-4 = 57), period floor of the 12-bit AY counter included. */
 const furnaceHz = (tuningHz: number, nv: number, ayClock = AY_CLOCK_SEL[0]): number => Math.max(ayClock / (16 * 4095), tuningHz * 2 ** ((nv - 57) / 12));
@@ -832,7 +834,10 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   const posHz = (pos: number): number => (linear ? furnaceHz(tuneHz, pos / 128, srcClock) : srcClock / (16 * Math.max(1, pos)));
   const up = linear ? 1 : -1;
   // Hardware envelope: one generator per chip, shape (R13) and period are chip state in Furnace and in PT3.
-  let envShape = 0, envPeriod = 0;
+  // envPt3: the period (PT3 clock) an auto-envelope wrote last; ay.cpp writes it to the chip, so a later fixed-period note plays it too.
+  // envAutoRow: the row (rowIdx) on which an auto-envelope wrote envPt3; ay.cpp writes it in the tick, after every
+  // channel's row effects, so a 23xx/24xx on a later channel of that row does not replace it.
+  let envShape = 0, envPeriod = 0, envPt3: number | null = null, envAutoRow = -1;
   const firstVal = (macros: FurnaceMacro[], code: number): number | null => {
     const mac = macros.find((x) => x.code === code && x.length > 0);
     return mac ? mac.data[0] : null;
@@ -841,20 +846,25 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     const mac = macros.find((x) => x.code === code && x.length > 0);
     return mac ? mac.data[macroLoop(mac) >= 0 ? 0 : mac.length - 1] : null;
   };
+  /** Auto-envelope numerator/denominator in effect for a note: a non-looping macro ends on the value ay.cpp then holds; else the 29xy state. */
+  const autoRatio = (st: (typeof chan)[number], macros: FurnaceMacro[]): [number, number] => {
+    const numM = heldVal(macros, MACRO_AUTO_NUM), denM = heldVal(macros, MACRO_AUTO_DEN);
+    return numM !== null || denM !== null ? [numM ?? 1, denM ?? 1] : [st.autoNum, st.autoDen];
+  };
   /** PT3 envelope command bytes for a channel note: Furnace auto-envelope (ay.cpp: (freq * den / num) >> 4 on the played
    * tone period) or the fixed period, converted from the Furnace AY clock. */
   const envBytes = (st: (typeof chan)[number], macros: FurnaceMacro[], onNote = true, arpOff = 0): number[] => {
     const shapeM = onNote ? firstVal(macros, MACRO_ENV_SHAPE) : null;
     if (shapeM !== null) envShape = shapeM & 15;
-    // A non-looping auto-envelope macro ends on the value ay.cpp then holds for the rest of the note.
-    const numM = heldVal(macros, MACRO_AUTO_NUM), denM = heldVal(macros, MACRO_AUTO_DEN);
-    const num = numM !== null || denM !== null ? (numM ?? 1) : st.autoNum, den = numM !== null || denM !== null ? (denM ?? 1) : st.autoDen;
+    const [num, den] = autoRatio(st, macros);
     const fixedM = firstVal(macros, MACRO_ENV_PERIOD);
     let period: number;
     if (num > 0 && den > 0) {
       const tone = Math.max(0, Math.min(4095, Math.round(pt3Period(tune, Math.max(0, Math.min(95, st.n + arpOff)), clock)) + st.shift));
-      period = Math.floor(Math.floor((tone * den) / num) / 16);
-    } else period = Math.round(((fixedM ?? envPeriod) * clock) / srcClock);
+      period = envPt3 = autoEnvPeriod(tone, num, den); envAutoRow = rowIdx;
+      // ay.cpp keeps the last num/den a macro wrote in the channel state: a later note without the macros plays it.
+      st.autoNum = num; st.autoDen = den;
+    } else period = fixedM === null && envPt3 !== null ? envPt3 : Math.round(((fixedM ?? envPeriod) * clock) / srcClock);
     period = Math.max(0, Math.min(0xffff, period));
     // Shapes 0-3 play as 9 and 4-7 as 15 on the AY; PT3 has no 0x10 + 0 envelope byte.
     const shape = envShape < 4 ? 9 : envShape < 8 ? 15 : envShape;
@@ -1025,8 +1035,8 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
             if (e.type === 0x00) { st.arp = e.value > 0 ? arpOrnament(e.value) : -1; st.arpV = e.value; }
             if (e.type === 0x22) { envShape = e.value >> 4; st.env22 = (e.value & 15) !== 0; }
             if (e.type === 0x29) { st.autoNum = e.value >> 4; st.autoDen = e.value & 15; }
-            if (e.type === 0x23) envPeriod = (envPeriod & 0xff00) | e.value;
-            if (e.type === 0x24) envPeriod = (envPeriod & 0xff) | (e.value << 8);
+            if (e.type === 0x23) { envPeriod = (envPeriod & 0xff00) | e.value; if (envAutoRow !== rowIdx) envPt3 = null; }
+            if (e.type === 0x24) { envPeriod = (envPeriod & 0xff) | (e.value << 8); if (envAutoRow !== rowIdx) envPt3 = null; }
           }
           // Vibrato and E5 pitch are baked into the note's sample; a change while a note sounds switches to a sample that
           // bakes it from this row on (PT3 0xD1..0xEF keeps the sample position).
@@ -1131,7 +1141,9 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
             bentPlay(ch, frames - delay, lastBent, isNote ? 0 : frames - delay - st.noteFrame);
             const orn = st.arp >= 0 ? arpWithMacro(ins, st.arpV, st.arp) : ins.orn;
             if (sample === 0) { lossy.add('macro release tail (no free PT3 sample; note cut)'); note = 0xc0; }
-            else if (sampleUsesEnv(samples[sample - 1] ?? [])) {
+            // ay.cpp writes the auto-envelope period (and an ex2 shape) to the chip from any channel, also one that does not
+            // play the envelope: another channel's envelope follows this tone. Env_En stays masked by the sample's steps.
+            else if (sampleUsesEnv(samples[sample - 1] ?? []) || (isNote && autoRatio(st, ins.macros).every((x) => x > 0))) {
               // shortcut: PT3 retriggers R13 on every envelope command; Furnace only when the shape value changes.
               // Repeating shapes (8, 10, 12, 14) can differ in phase per note; exact only with a player that sets the period alone.
               // The envelope period is set once per note: it follows the step the ornament ends on (held), exact when the
