@@ -12,13 +12,20 @@ const COLOR_PAL = 4433618.75;
 export const AY_CLOCK_SEL = [COLOR_NTSC / 2, COLOR_PAL * 2 / 5, 1750000, 2000000, 1500000, 1000000, COLOR_NTSC / 4, COLOR_PAL * 3 / 8,
   COLOR_PAL * 3 / 16, COLOR_PAL / 4, 2097152, COLOR_NTSC, 3600000, 20000000 / 16, 1536000, 38400 * 13 * 4];
 
-/** Clock in Hz. On AY8930, clockSel 15 is not in the table and falls back to the default. */
+/**
+ * Clock in Hz that the song's period registers are written for. On AY8930, clockSel 15 is not in the table and falls
+ * back to the default. ay.cpp CHIP_DIVIDER is 16 instead of 8 for a YM2149 with halfClock (chipType 1, SEL pin low) and
+ * for the Sunsoft 5B (chipType 2): the chip divides its master clock by two, so the periods match half the clock.
+ */
 export function furnaceAyClock(chipFlags?: string, ay8930 = false): number {
   const f = parseChipFlags(chipFlags);
   const custom = Number(f.get('customClock') ?? 0);
-  if (custom > 0) return custom;
   const sel = Number(f.get('clockSel') ?? 0);
-  return (ay8930 && sel === 15 ? undefined : AY_CLOCK_SEL[sel]) ?? AY_CLOCK_SEL[0];
+  const master = custom > 0 ? custom : (ay8930 && sel === 15 ? undefined : AY_CLOCK_SEL[sel]) ?? AY_CLOCK_SEL[0];
+  const chipType = ay8930 ? 0 : Number(f.get('chipType') ?? 0);
+  const half = f.get('halfClock'); // DivConfig::getBool: "true", or a nonzero integer
+  const halved = chipType === 2 || (chipType === 1 && (half === 'true' || (parseInt(half ?? '', 10) || 0) !== 0));
+  return halved ? master / 2 : master;
 }
 
 /** Clock of the first AY8910 in a native Furnace song, or undefined when the song has none. */

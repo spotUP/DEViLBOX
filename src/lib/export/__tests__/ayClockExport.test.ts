@@ -22,6 +22,17 @@ describe('AY clock from Furnace chipFlags', () => {
     expect(furnaceAyClock('clockSel=15', true)).toBeCloseTo(1789772.7, 0);
   });
 
+  it('halves the clock for a YM2149 with halfClock and for the Sunsoft 5B (ay.cpp CHIP_DIVIDER 16)', () => {
+    expect(furnaceAyClock('clockSel=3\nchipType=1\nhalfClock=true')).toBe(1000000);
+    expect(furnaceAyClock('clockSel=3\nchipType=1\nhalfClock=1')).toBe(1000000);
+    expect(furnaceAyClock('clockSel=3\nchipType=1\nhalfClock=false')).toBe(2000000);
+    expect(furnaceAyClock('clockSel=3\nchipType=1')).toBe(2000000);
+    expect(furnaceAyClock('customClock=4000000\nchipType=1\nhalfClock=true')).toBe(2000000);
+    expect(furnaceAyClock('clockSel=3\nchipType=0\nhalfClock=true')).toBe(2000000); // AY-3-8910 has no SEL pin
+    expect(furnaceAyClock('clockSel=3\nchipType=2')).toBe(1000000);
+    expect(nativeAyClock({ chipIds: [FurnaceDispatchPlatform.AY8910], chipFlags: ['clockSel=3\nchipType=1\nhalfClock=true'] })).toBe(1000000);
+  });
+
   it('finds the AY8910 among native chips', () => {
     expect(nativeAyClock({ chipIds: [FurnaceDispatchPlatform.AY8910], chipFlags: ['clockSel=4'] })).toBe(1500000);
     expect(nativeAyClock({ chipIds: [], chipFlags: [] })).toBeUndefined();
