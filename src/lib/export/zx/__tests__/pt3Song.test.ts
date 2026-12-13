@@ -306,6 +306,18 @@ describe('furnaceToPt3', () => {
     expect(nearestBake([envBake(3)], envBake(0), base, exact, 35, 100)).toBeUndefined(); // 103/100: 51c
     expect(nearestBake([envBake(1, 0x0f)], envBake(0, 0x0f), base, exact, 35, 100)).toBeUndefined(); // noise on: bits are the noise period
   });
+  it('falls back to a bake of another shape (tick-rate stretch) only when no same-shape bake fits, comparing the played frames', () => {
+    // Vectrex_Torture: bakes stretched to a new tick rate after F0/FD/FE could never share with song-rate bakes.
+    const step = (o: number): number[] => [1, 15, o & 0xff, (o >> 8) & 0xff];
+    const base = 30, exact = (): number => 0;
+    const own = [0, 2, ...step(0), ...step(0)];
+    const stretched = [0, 4, ...step(0), ...step(0), ...step(0), ...step(0)]; // same pitch every frame, other shape
+    const off = [0, 4, ...step(0), ...step(0), ...step(2), ...step(2)]; // frames 2-3 (played by own's loop) 110c off
+    expect(nearestBake([stretched], own, base, exact, 35)).toBe(stretched);
+    expect(nearestBake([off], own, base, exact, 35)).toBeUndefined();
+    const same = [0, 2, ...step(0), ...step(0)];
+    expect(nearestBake([stretched, same], own, base, exact, 35)).toBe(same); // same shape wins
+  });
   it('switches the sample with a 1-byte 0xD1..0xEF op on note rows and restates it at each pattern start', () => {
     // pt3player.asm PD_LP2: 0xD1..0xEF sets the sample alone; 0xF0..0xFF sets ornament + sample in 2 bytes.
     const mod = Object.assign(tinyModule(), { instruments: [{ macros: [{ code: 0, length: 4, loop: -1, release: 1, delay: 0, speed: 1, data: [15, 15, 8, 4] }] }] });

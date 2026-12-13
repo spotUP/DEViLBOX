@@ -37,6 +37,9 @@ const ENV_MACROS = [MACRO_ENV_SHAPE, MACRO_AUTO_NUM, MACRO_AUTO_DEN, MACRO_ENV_P
 const MAX_SAMPLES = 31, MAX_ORNAMENTS = 15, MAX_TICKS = 64;
 /** A dropped pitch macro or vibrato sample frame counts as out of tune past this (the zx-pt3-check pitch tolerance). */
 const BENT_CENTS = 35;
+// A frame on the wrong noise period weighs two frames of bend error in the slot fill: measured on Vectrex_Torture,
+// 2 takes noiseBad 10/14 to 3/3 with pitch unchanged; 3 and above start costing bends (pitchBad 69 -> 90+).
+const NOISE_WEIGHT = 2;
 /** When bent samples run out of slots, a bent sample may play another bent bake of the same shape whose every frame stays
  * within these cents of its own pitch (one slot for both): tried in order, 0 = identical bakes only, until none is dropped. */
 const NEAR_LADDER = [0, 20, 35];
@@ -313,32 +316,42 @@ function sampleBytes(macros: FurnaceMacro[], lossy: Lossy, tickHz: number, toneS
   return out;
 }
 
-/** The bake in cands (PT3 sample bytes) that a bent bake b may share: same loop, length and volume/mixer bytes, and on every
- *  frame its tone offset plays within near cents of the true pitch (base + exact(i), the unrounded period) or no further
- *  off than b itself; of those the one with the least summed cents error. undefined when none qualifies.
+/** The bake in cands (PT3 sample bytes) that a bent bake b may share: same volume/mixer bytes, and on every frame its tone
+ *  offset plays within near cents of the true pitch (base + exact(i), the unrounded period) or no further off than b
+ *  itself; of those the one with the least summed cents error. undefined when none qualifies. A bake of another loop or
+ *  length (the same macros baked at another tick rate after F0/FD/FE) qualifies only when no bake of b's shape does; it is
+ *  compared frame by frame as both play, over the longer one and the lcm of both loops (capped at MAX_TICKS frames past it).
  *  env: the note's auto-envelope period (PT3 units), 0 for none. With it, a noise-masked frame may also hold another
  *  envelope period offset (bits 1-5 of the first byte) when that moves the envelope within near cents of b's. */
 export function nearestBake(cands: number[][], b: number[], base: number, exact: (i: number) => number, near: number, env = 0): number[] | undefined {
-  const off = (x: number[], i: number): number => ((x[4 + 4 * i] | (x[5 + 4 * i] << 8)) << 16) >> 16;
+  // Byte j of the step x plays at frame i.
+  const at = (x: number[], i: number, j: number): number => x[2 + 4 * stepAt(x[0], x[1], i) + j];
+  const off = (x: number[], i: number): number => ((at(x, i, 2) | (at(x, i, 3) << 8)) << 16) >> 16;
   const err = (x: number[], i: number): number => Math.abs(1200 * Math.log2(Math.max(1, base + off(x, i)) / Math.max(1, base + exact(i))));
-  const eo = (x: number[], i: number): number => (((x[2 + 4 * i] >> 1) & 31) << 27) >> 27;
+  const eo = (x: number[], i: number): number => (((at(x, i, 0) >> 1) & 31) << 27) >> 27;
   // Cents between the envelope periods c and b play on frame i; Infinity when the first bytes differ in anything else.
   const envErr = (c: number[], i: number): number => {
-    if (c[2 + 4 * i] === b[2 + 4 * i]) return 0;
-    if (!env || (c[2 + 4 * i] & 1) !== (b[2 + 4 * i] & 1) || (b[3 + 4 * i] & 0x80) === 0) return Infinity;
+    if (at(c, i, 0) === at(b, i, 0)) return 0;
+    if (!env || (at(c, i, 0) & 1) !== (at(b, i, 0) & 1) || (at(b, i, 1) & 0x80) === 0) return Infinity;
     return Math.abs(1200 * Math.log2(Math.max(1, env + eo(c, i)) / Math.max(1, env + eo(b, i))));
   };
-  let best: number[] | undefined, bestErr = Infinity;
-  for (const c of cands) {
-    if (c[0] !== b[0] || c[1] !== b[1]) continue;
-    let sum = 0;
-    for (let i = 0; i < b[1] && sum < Infinity; i++) {
-      const e = err(c, i), ee = envErr(c, i);
-      sum = ee <= near + 1e-9 && c[3 + 4 * i] === b[3 + 4 * i] && e <= Math.max(near, err(b, i)) + 1e-9 ? sum + e + ee : Infinity;
+  const gcd = (x: number, y: number): number => (y ? gcd(y, x % y) : x);
+  for (const same of [true, false]) {
+    let best: number[] | undefined, bestErr = Infinity;
+    for (const c of cands) {
+      if ((c[0] === b[0] && c[1] === b[1]) !== same) continue;
+      const lb = b[1] - b[0], lc = c[1] - c[0];
+      const frames = same ? b[1] : Math.max(b[1], c[1]) + Math.min(MAX_TICKS, (lb * lc) / gcd(lb, lc));
+      let sum = 0;
+      for (let i = 0; i < frames && sum < Infinity; i++) {
+        const e = err(c, i), ee = envErr(c, i);
+        sum = ee <= near + 1e-9 && at(c, i, 1) === at(b, i, 1) && e <= Math.max(near, err(b, i)) + 1e-9 ? sum + e + ee : Infinity;
+      }
+      if (sum < bestErr) { best = c; bestErr = sum; }
     }
-    if (sum < bestErr) { best = c; bestErr = sum; }
+    if (best) return best;
   }
-  return best;
+  return undefined;
 }
 
 /** Sample step playing at frame f of a note. */
@@ -474,7 +487,7 @@ export function furnaceToPt3(m: FurnaceModule, subsong = 0, title = '', author =
   // A cut tail silences the release and a dropped bend (pitch macro or vibrato) detunes a note: each bent-sample slot given up for tails
   // must save more cut notes than it detunes.
   // A cut tail goes silent, which counts double against a detuned note.
-  const lostNotes = (s: Pt3Song): number => s.lossy.reduce((n, l) => n + (/^(macro release tail \(no free PT3|pitch macro on some notes|vibrato or E5 pitch on some notes \(dropped)/.test(l) ? (l.startsWith('macro') ? 2 : 1) * Number(l.slice(l.lastIndexOf(':') + 1)) : 0), 0);
+  const lostNotes = (s: Pt3Song): number => s.lossy.reduce((n, l) => n + (/^(macro release tail \(no free PT3|pitch macro on some notes|vibrato or E5 pitch on some notes \(dropped|noise period on some notes \(sample shared)/.test(l) ? (l.startsWith('macro') ? 2 : 1) * Number(l.slice(l.lastIndexOf(':') + 1)) : 0), 0);
   const dropped = (s: Pt3Song): number => s.lossy.reduce((n, l) => n + (/^(pitch macro on some notes|vibrato or E5 pitch on some notes \(dropped)/.test(l) ? Number(l.slice(l.lastIndexOf(':') + 1)) : 0), 0);
   const search = (): { song: Pt3Song; mask: number } | null => {
     for (const mask of masks) {
@@ -635,12 +648,16 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     const pk = plain.join(','), variants = noiseVariants.get(pk) ?? [];
     const missed = (i: number): number => noiseMisses(samples[i - 1], r6 ?? [0], hz);
     const near = r6 ? variants.reduce((a, i) => (a === 0 || missed(i) < missed(a) ? i : a), 0) : 0;
-    if (near && (missed(near) === 0 || noiseUsed >= noiseCap || samples.length >= MAX_SAMPLES)) {
+    let b = r6 && !(near && missed(near) === 0) ? bakeNoise(plain, r6, hz) : plain;
+    // An extra variant competes with bent samples for the free slots by the frames it saves over the nearest variant
+    // (bentFrames key 'n' + its bytes): it is baked when the fill keeps that key, or within noiseCap.
+    const nk = near ? `n${b.join(',')}` : '';
+    if (nk) bentFrames.set(nk, (bentFrames.get(nk) ?? 0) + missed(near) * NOISE_WEIGHT);
+    if (near && (missed(near) === 0 || (noiseUsed >= noiseCap && !bentKeep.has(nk)) || samples.length >= MAX_SAMPLES)) {
       if (missed(near) > 0) lossy.add(`${NOISE_LOSS} (sample shared with the nearest one)`);
       if (cut) tailUses.set(pk, (tailUses.get(pk) ?? 0) + 1);
       return near;
     }
-    let b = r6 ? bakeNoise(plain, r6, hz) : plain;
     if (r6 && noiseMisses(b, r6, hz) > 0) lossy.add(`${NOISE_LOSS} (changes do not fit ${MAX_TICKS} frames)`);
     let k = b.join(',');
     if (bends) {
@@ -660,7 +677,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
       if (r6) noiseVariants.set(pk, [...variants, samples.length]);
       return samples.length;
     };
-    if (near) { noiseUsed++; return add(); }
+    if (near) { if (!bentKeep.has(nk)) noiseUsed++; return add(); }
     const vk = !pm && bends ? JSON.stringify([shift, forceEnv, slide, vib, cut]) : '';
     if (bends && (!bentKeep.has(k) || samples.length >= MAX_SAMPLES)) {
       // Vibrato/E5 bends by a fraction of the period, so the sample baked for a note k semitones away bends this one
