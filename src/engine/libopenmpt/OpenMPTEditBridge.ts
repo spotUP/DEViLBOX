@@ -532,6 +532,11 @@ async function shapeModule(osl: Soundlib, song: SongStructure, ops: number[] | n
     const id = song.patterns[i].id;
     if (_slotIds && id !== undefined && _slotIds[i] !== id) stale.add(i);
   }
+  // The importers drop the "+++" skip and "---" end markers from the positions; the module keeps them, so its order
+  // list is unchanged while the positions equal its playable entries.
+  const orders: number[] = [];
+  for (let i = 0, n = await osl.getNumOrders(); i < n; i++) orders.push(await osl.getOrderPattern(i));
+  if (sameOrders(song.songPositions, orders)) return { stale: [...stale], changed: changed || stale.size > 0 };
   for (let i = 0; i < song.songPositions.length; i++) {
     if ((await osl.getOrderPattern(i)) !== song.songPositions[i]) {
       await osl.setOrderPattern(i, song.songPositions[i]);
@@ -545,6 +550,20 @@ async function shapeModule(osl: Soundlib, song: SongStructure, ops: number[] | n
     changed = true;
   }
   return { stale: [...stale], changed: changed || stale.size > 0 };
+}
+
+/** Soundlib order markers (PATTERNINDEX): "+++" skip and "---" end. */
+const ORDER_SKIP = 0xFFFE;
+const ORDER_END = 0xFFFF;
+
+/**
+ * Whether the song's positions are the module's order list read as an importer reads it: markers dropped
+ * (OpenMPTConverter), or skips dropped and cut at the first end (S3MParser's readOrderList).
+ */
+function sameOrders(positions: readonly number[], orders: readonly number[]): boolean {
+  const end = orders.indexOf(ORDER_END);
+  const reads = [orders, end < 0 ? orders : orders.slice(0, end)].map(o => o.filter(p => p !== ORDER_SKIP && p !== ORDER_END));
+  return reads.some(r => r.length === positions.length && r.every((p, i) => p === positions[i]));
 }
 
 function patternIdsOf(song: SongStructure): string[] | null {
