@@ -27,6 +27,7 @@ import { playOpaqueUadeFrom } from '@engine/uade/opaqueUadeStart';
 import { registerPlayingEngine } from '@engine/replayer/NativeEngineRouting';
 import { computePlaybackFollow } from '@/lib/tracker/playbackFollow';
 import { computeEffectiveSongOrder } from '@/lib/tracker/playbackOrder';
+import { gtUltraOwnsTransport } from '@engine/gtultra/gtUltraTransport';
 
 export const usePatternPlayback = () => {
   const { patterns, currentPatternIndex, setCurrentPattern, patternOrder, currentPositionIndex, setCurrentPosition, } = useTrackerStore(useShallow((s) => ({
@@ -195,6 +196,10 @@ export const usePatternPlayback = () => {
   // NOTE: uses patternStructureKey instead of pattern/patterns to avoid full reloads
   // on cell content edits. Content changes are handled by the hot-swap effect above.
   useEffect(() => {
+    // GoatTracker Ultra plays in its own engine (useTransportStore routes play/stop
+    // to gtUltraPlay/gtUltraStop). Starting TrackerReplayer here would run an empty
+    // libopenmpt XM that streams 4 silent scope channels over GT's 3 and blanks the VUs.
+    if (gtUltraOwnsTransport(useFormatStore.getState().editorMode)) return;
     const replayer = replayerRef.current;
     const pattern = patternRef.current;
     const patterns = patternsRef.current;
