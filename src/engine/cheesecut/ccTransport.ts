@@ -8,6 +8,7 @@
 
 import * as Tone from 'tone';
 import { useTransportStore } from '@stores/useTransportStore';
+import { useTrackerStore } from '@stores/useTrackerStore';
 import { getToneEngine } from '@engine/ToneEngine';
 import { unlockIOSAudio } from '@utils/ios-audio-unlock';
 import { useCheeseCutterStore, type CCPlayStart } from '@stores/useCheeseCutterStore';
@@ -15,9 +16,14 @@ import { useCheeseCutterStore, type CCPlayStart } from '@stores/useCheeseCutterS
 export function ccPlayFrom(start: CCPlayStart): void {
   unlockIOSAudio();
   Tone.start(); // must run synchronously inside the key gesture (iOS)
-  const { isPlaying, stop, play } = useTransportStore.getState();
+  const { isPlaying, stop, play, setCurrentRow } = useTransportStore.getState();
   if (isPlaying) stop();
   useCheeseCutterStore.getState().requestPlayStart(start);
+  // The replayer's initial start seeks to the tracker position + transport row (usePatternPlayback);
+  // set them to the CC start (projection: tracker position = track-list position), else it starts
+  // at the current pattern. fromReplayer=true: no seek here, the restart below does it.
+  useTrackerStore.getState().setCurrentPosition(start.trk[0] ?? 0, true);
+  setCurrentRow(start.seq[0] ?? 0);
   getToneEngine()
     .init()
     .then(() => play())
