@@ -131,3 +131,37 @@ describe('Richard Joseph grid row is a speed count', () => {
     expect(song.patterns.some((p) => p.channels.some((ch) => ch.rows.some((c) => c.effTyp2 === 0x0e)))).toBe(false);
   });
 });
+
+// Sample descriptor as the replayer reads it (third-party/nuade/players/richardjoseph/rjp_module.c): +16 attack offset,
+// +18 attack length, +20 loop offset, +22 loop length (words; loop <= 1 word = none). Paula plays the attack once, then
+// repeats the loop. The parser read +16/+18/+20 as loop start / one-shot / loop length, so a key started at the sample
+// start instead of the attack and the loop came from the wrong field.
+describe('Richard Joseph instrument sample is what Paula plays', () => {
+  const SMP_BASE = 4; // the sample file's first long is not sample data (RJP_SAMPLE_BASE)
+
+  async function instrumentPcm(dir: string, name: string, inst: number) {
+    const sng = resolve(REF, dir, `${name}.sng`);
+    const ins = readFileSync(resolve(REF, dir, `${name}.ins`));
+    const companions = new Map([[`${name}.ins`, ins.buffer.slice(ins.byteOffset, ins.byteOffset + ins.byteLength)]]);
+    const song = await parseRJPFile(loadBuf(sng), `${name}.sng`, companions);
+    const sample = song.instruments[inst - 1].sample!;
+    const wav = new DataView(sample.audioBuffer as ArrayBuffer);
+    const pcm = (start: number, len: number) => Array.from({ length: len }, (_, i) => wav.getInt16(44 + (start + i) * 2, true) >> 8);
+    const smp = (start: number, len: number) => Array.from(new Int8Array(ins.buffer, ins.byteOffset + SMP_BASE + start, len));
+    return { sample, pcm, smp };
+  }
+
+  it('starts at the attack offset (cannon fodder intro, instrument 8: +16 = 546 words, +18 = 13720 words, no loop)', async () => {
+    const { sample, pcm, smp } = await instrumentPcm('richard-joseph', 'cannon fodder (intro)', 8);
+    expect(pcm(0, 27440)).toEqual(smp(101154 + 546 * 2, 27440));
+    expect(sample.loop).toBe(false);
+  });
+
+  it('plays the attack, then loops from +20 for +22 words (aquatic games, instrument 15: loop lies before the attack)', async () => {
+    const { sample, pcm, smp } = await instrumentPcm('richard-joseph/Richard Joseph', 'aquatic games', 15);
+    expect(pcm(0, 64)).toEqual(smp(2030 + 90 * 2, 64));
+    expect(pcm(64, 64)).toEqual(smp(2030 + 45 * 2, 64));
+    expect(sample.loop).toBe(true);
+    expect([sample.loopStart, sample.loopEnd]).toEqual([64, 128]);
+  });
+});

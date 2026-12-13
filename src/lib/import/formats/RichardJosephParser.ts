@@ -275,21 +275,29 @@ export async function parseRJPFile(
     if (descBase + 32 > buf.length) break;
 
     const smpOffset = u32BE(buf, descBase);         // +0: sample data offset in SMP file
-    const loopStartW = u16BE(buf, descBase + 16);   // +16: loop start in words
-    const oneShotW = u16BE(buf, descBase + 18);     // +18: one-shot length in words
-    const loopLenW = u16BE(buf, descBase + 20);     // +20: loop/repeat length in words
+    // Layout as the replayer reads it (third-party/nuade/players/richardjoseph/rjp_module.c rjp_read_instrument):
+    // Paula plays the attack once, then repeats the loop; a loop of 1 word or less is the driver's silence.
+    const attackOffW = u16BE(buf, descBase + 16);   // +16: attack offset in words
+    const attackW = u16BE(buf, descBase + 18);      // +18: attack length in words
+    const loopOffW = u16BE(buf, descBase + 20);     // +20: loop offset in words (from the sample start, not the attack)
+    const loopLenW = u16BE(buf, descBase + 22);     // +22: loop length in words (1 = no loop)
 
-    const loopStart = loopStartW * 2;
-    const loopEnd = loopStart + loopLenW * 2;
-    const lengthBytes = (oneShotW + loopLenW) * 2;
+    const hasLoop = loopLenW > 1;
+    const attackBytes = attackW * 2;
+    const loopBytes = hasLoop ? loopLenW * 2 : 0;
+    // The instrument PCM is attack then loop, the order Paula plays them (the loop may lie before or inside the attack).
+    const loopStart = hasLoop ? attackBytes : 0;
+    const loopEnd = loopStart + loopBytes;
+    const lengthBytes = attackBytes + loopBytes;
 
-    // The descriptor's offset names a 4-byte sample header (2 words); the player points Paula 4 bytes past it.
-    // Measured against the sample bytes in chip RAM (richardJosephKeys.test.ts): the PCM from the descriptor's
-    // offset itself started with the header (a click on every key and note) and ended 4 bytes short.
+    // The sample file's first long is not sample data; all sample offsets count from after it (RJP_SAMPLE_BASE).
     const SAMPLE_HEADER_BYTES = 4;
-    if (smpBuf && smpOffset + SAMPLE_HEADER_BYTES + lengthBytes <= smpBuf.length && lengthBytes > 2) {
-      // Extract real PCM from companion file
-      const pcm = smpBuf.slice(smpOffset + SAMPLE_HEADER_BYTES, smpOffset + SAMPLE_HEADER_BYTES + lengthBytes);
+    const attackAt = smpOffset + SAMPLE_HEADER_BYTES + attackOffW * 2;
+    const loopAt = smpOffset + SAMPLE_HEADER_BYTES + loopOffW * 2;
+    if (smpBuf && attackAt + attackBytes <= smpBuf.length && loopAt + loopBytes <= smpBuf.length && lengthBytes > 2) {
+      const pcm = new Uint8Array(lengthBytes);
+      pcm.set(smpBuf.subarray(attackAt, attackAt + attackBytes), 0);
+      pcm.set(smpBuf.subarray(loopAt, loopAt + loopBytes), attackBytes);
       instruments.push(
         createSamplerInstrument(
           i + 1,
@@ -314,8 +322,8 @@ export async function parseRJPFile(
         metadata: {
           rjpSample: {
             loopStart,
-            loopSize: loopLenW * 2,
-            hasLoop: loopLenW > 1,
+            loopSize: loopBytes,
+            hasLoop,
             lengthBytes,
           },
         },
