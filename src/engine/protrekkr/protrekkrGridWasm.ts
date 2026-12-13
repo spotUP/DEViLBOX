@@ -58,7 +58,7 @@ export interface ProTrekkrModule {
   _ptk_key_on(instrument: number, note: number, volume: number): void;
   _ptk_key_off(): void;
 }
-type CreateProTrekkr = (opts?: { locateFile?: (f: string) => string }) => Promise<ProTrekkrModule>;
+type CreateProTrekkr = (opts?: { locateFile?: (f: string) => string; wasmBinary?: Uint8Array }) => Promise<ProTrekkrModule>;
 
 let mod: Promise<ProTrekkrModule> | null = null;
 
@@ -68,8 +68,10 @@ export function protrekkrModule(): Promise<ProTrekkrModule> {
     // a browser worker has no window either: only a real node process (or vitest, which clears process.versions) loads from disk
     const node = !!import.meta.env.VITEST || (typeof process !== 'undefined' && !!process.versions?.node);
     const dir = node ? `${process.cwd()}/public/protrekkr/` : `${import.meta.env.BASE_URL}protrekkr/`;
-    mod = import(/* @vite-ignore */ `${node ? 'file://' : ''}${dir}ProTrekkrGrid.js`)
-      .then((m: { default: CreateProTrekkr }) => m.default(node ? { locateFile: (f) => dir + f } : undefined));
+    // happy-dom gives vitest a window, so Emscripten takes its web path (sync XHR): hand it the bytes from disk
+    const wasmBinary = node ? import(/* @vite-ignore */ 'node:fs').then((fs: typeof import('node:fs')) => fs.readFileSync(`${dir}ProTrekkrGrid.wasm`)) : undefined;
+    mod = Promise.all([import(/* @vite-ignore */ `${node ? 'file://' : ''}${dir}ProTrekkrGrid.js`), wasmBinary])
+      .then(([m, bin]: [{ default: CreateProTrekkr }, Uint8Array | undefined]) => m.default(node ? { locateFile: (f) => dir + f, wasmBinary: bin } : undefined));
   }
   return mod;
 }
