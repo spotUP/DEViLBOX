@@ -17,6 +17,13 @@ import { advancedEditFits } from '@lib/formats/songCapabilities';
 import { downloadPattern } from '@lib/export/PatternExport';
 import { downloadTrack } from '@lib/export/TrackExport';
 
+/** The list scrollTop that brings an item [itemTop, itemTop + itemHeight) into view with the least movement (block 'nearest'). */
+export function nearestScrollTop(scrollTop: number, viewHeight: number, itemTop: number, itemHeight: number): number {
+  if (itemTop < scrollTop) return itemTop;
+  if (itemTop + itemHeight > scrollTop + viewHeight) return itemTop + itemHeight - viewHeight;
+  return scrollTop;
+}
+
 export const PatternOrderSidebar: React.FC = () => {
   const patternOrder = useTrackerStore(s => s.patternOrder);
   const patterns = useTrackerStore(s => s.patterns);
@@ -45,9 +52,14 @@ export const PatternOrderSidebar: React.FC = () => {
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
 
-  // Auto-scroll to keep current position visible
+  // Keep the current position visible by scrolling the list alone, at once. A smooth scrollIntoView restarted its
+  // animation on every position change and scrolled the ancestors too; klystrack's position is the song ROW
+  // (patternOrder has one entry per row), so the strip jittered at row rate.
   useEffect(() => {
-    currentRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    const list = listRef.current, item = currentRef.current;
+    if (!list || !item) return;
+    const itemTop = item.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
+    list.scrollTop = nearestScrollTop(list.scrollTop, list.clientHeight, itemTop, item.offsetHeight);
   }, [currentPositionIndex]);
 
   // Click handler with shift/cmd multi-select
