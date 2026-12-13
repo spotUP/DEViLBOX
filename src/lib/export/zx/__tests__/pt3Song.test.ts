@@ -165,4 +165,41 @@ describe('furnaceToPt3', () => {
     // First tick: macro 5 + arp stage 0 (0) = 5; a pure effect ornament would start on 0.
     expect(values).toContain(5);
   });
+  it('plays only the arp macro while it runs under the old arp strategy, then the 00 effect', () => {
+    // AY-3-8910_Jam (oldArpStrategy): ins 3 arp macro after a 7c arp row; ay.cpp sets note + macro step each tick the macro runs.
+    const mod = Object.assign(tinyModule(), { compatFlags: { oldArpStrategy: true }, instruments: [{ macros: [
+      { code: 0, length: 1, loop: -1, delay: 0, speed: 1, data: [15] },
+      { code: 1, length: 3, loop: -1, delay: 0, speed: 1, data: [5, 4, 3] },
+    ] }] });
+    const rows = (mod.patterns.get('0_0_0') as unknown as { rows: { effects: { type: number; value: number }[] }[] }).rows;
+    rows[0].effects = [{ type: 0x00, value: 0x47 }];
+    const m = furnaceToPt3(mod).module;
+    const orns = Array.from({ length: 15 }, (_, n) => m[169 + 2 * n + 2] | (m[170 + 2 * n + 2] << 8)).filter((o) => o > 0 && o < m.length);
+    const seqs = orns.map((o) => Array.from({ length: m[o + 1] }, (_, k) => (m[o + 2 + k] << 24) >> 24).join(','));
+    expect(seqs).toContain('5,4,3,0,4,7');
+  });
+  it('keeps the stale outVol for a note without a vol macro under brokenOutVol', () => {
+    // AY-3-8910_Jam ch C: ins 3 (vol macro at 12) then ins 4 (wave macro only) with volume 4 sounds at 12 in Furnace.
+    const mk = (broken: boolean) => {
+      const mod = Object.assign(tinyModule(), { compatFlags: { brokenOutVol: broken }, instruments: [
+        { macros: [{ code: 0, length: 2, loop: -1, delay: 0, speed: 1, data: [15, 12] }] },
+        { macros: [{ code: 3, length: 1, loop: -1, delay: 0, speed: 1, data: [1] }] },
+      ] });
+      const rows = (mod.patterns.get('0_0_0') as unknown as { rows: { note: number; instrument: number; volume: number }[] }).rows;
+      Object.assign(rows[2], { note: 50, instrument: 1, volume: 4 });
+      return furnaceToPt3(mod).module;
+    };
+    const count = (m: Uint8Array, b: number) => m.filter((x) => x === b).length;
+    expect(count(mk(true), 0xcc) - count(mk(false), 0xcc)).toBe(1);
+    expect(count(mk(false), 0xc4) - count(mk(true), 0xc4)).toBe(1);
+  });
+  it('uses the value a non-looping auto-envelope macro ends on', () => {
+    // AyMate ins 1: auto-envelope numerator [2, 1] holds 1 after the first tick.
+    const mod = (num: number[]) => Object.assign(tinyModule(), { instruments: [{ macros: [
+      { code: 3, length: 1, loop: -1, delay: 0, speed: 1, data: [5] },
+      { code: 7, length: num.length, loop: 255, delay: 0, speed: 1, data: num },
+      { code: 8, length: 1, loop: 255, delay: 0, speed: 1, data: [1] },
+    ] }] });
+    expect(Buffer.from(furnaceToPt3(mod([2, 1])).module).equals(Buffer.from(furnaceToPt3(mod([1])).module))).toBe(true);
+  });
 });
