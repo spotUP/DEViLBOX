@@ -187,7 +187,7 @@ export function createMcpServer({ callBrowser = relayCallBrowser }: { callBrowse
     'get_pattern',
     'Get pattern data with rows and cells. Use compact=true to skip empty rows. Filter by channel indices.',
     {
-      patternIndex: z.number().int().min(0).optional().describe('Pattern index (default: current)'),
+      patternIndex: z.number().int().min(0).optional().describe('Pattern index (default: current pattern, the one at the playback position; stop keeps that position)'),
       startRow: z.number().int().min(0).optional().describe('First row (default: 0)'),
       endRow: z.number().int().min(0).optional().describe('Last row (default: pattern length - 1)'),
       channels: z.array(z.number().int().min(0)).optional().describe('Channel indices to include (default: all)'),
@@ -216,7 +216,7 @@ export function createMcpServer({ callBrowser = relayCallBrowser }: { callBrowse
     {
       channel: z.number().int().min(0).describe('Channel index'),
       row: z.number().int().min(0).describe('Row index'),
-      patternIndex: z.number().int().min(0).optional().describe('Pattern index (default: current)'),
+      patternIndex: z.number().int().min(0).optional().describe('Pattern index (default: current pattern, the one at the playback position; stop keeps that position)'),
     },
     (p) => call('get_cell', p),
   );
@@ -227,7 +227,7 @@ export function createMcpServer({ callBrowser = relayCallBrowser }: { callBrowse
     {
       channel: z.number().int().min(0).describe('Channel index'),
       column: z.enum(['note', 'instrument', 'volume', 'effect']).optional().describe('Column to read (default: note)'),
-      patternIndex: z.number().int().min(0).optional().describe('Pattern index (default: current)'),
+      patternIndex: z.number().int().min(0).optional().describe('Pattern index (default: current pattern, the one at the playback position; stop keeps that position)'),
     },
     (p) => call('get_channel_column', p),
   );
@@ -236,7 +236,7 @@ export function createMcpServer({ callBrowser = relayCallBrowser }: { callBrowse
     'search_pattern',
     'Search for cells matching criteria (note, instrument, effect type) across a pattern',
     {
-      patternIndex: z.number().int().min(0).optional().describe('Pattern index (default: current)'),
+      patternIndex: z.number().int().min(0).optional().describe('Pattern index (default: current pattern, the one at the playback position; stop keeps that position)'),
       note: z.number().int().optional().describe('Note value to search for'),
       instrument: z.number().int().optional().describe('Instrument number to search for'),
       effTyp: z.number().int().optional().describe('Effect type to search for'),
@@ -249,7 +249,7 @@ export function createMcpServer({ callBrowser = relayCallBrowser }: { callBrowse
     'get_pattern_stats',
     'Get pattern statistics: note density, instrument usage, effect usage, note distribution',
     {
-      patternIndex: z.number().int().min(0).optional().describe('Pattern index (default: current)'),
+      patternIndex: z.number().int().min(0).optional().describe('Pattern index (default: current pattern, the one at the playback position; stop keeps that position)'),
       wholeSong: z.boolean().optional().describe('Count note cells across every pattern instead (returns patternCount, noteCells, firstPatternWithNotes)'),
     },
     (p) => call('get_pattern_stats', p),
@@ -275,7 +275,7 @@ export function createMcpServer({ callBrowser = relayCallBrowser }: { callBrowse
     {
       channel: z.number().int().min(0).describe('Channel index'),
       row: z.number().int().min(0).describe('Row index'),
-      patternIndex: z.number().int().min(0).optional().describe('Pattern index (default: current)'),
+      patternIndex: z.number().int().min(0).optional().describe('Pattern index (default: current pattern, the one at the playback position; stop keeps that position)'),
       note: z.union([z.number(), z.string()]).optional().describe('Note: 1-96 (1 = C-0), -12..-1 = the octave below C-0 (c_1..b_1), 97=off, or "C-4"/"c_1"/"OFF"'),
       instrument: z.number().int().min(0).max(128).optional().describe('Instrument (1-128, 0=none)'),
       volume: z.number().int().min(0).max(255).optional().describe(VOLUME_COLUMN_DESC),
@@ -294,7 +294,7 @@ export function createMcpServer({ callBrowser = relayCallBrowser }: { callBrowse
     'set_cells',
     'Batch-set multiple cells. Each cell specifies channel, row, and data fields.',
     {
-      patternIndex: z.number().int().min(0).optional().describe('Pattern index (default: current)'),
+      patternIndex: z.number().int().min(0).optional().describe('Pattern index (default: current pattern, the one at the playback position; stop keeps that position)'),
       cells: z.array(z.object({
         channel: z.number().int().min(0),
         row: z.number().int().min(0),
@@ -319,7 +319,7 @@ export function createMcpServer({ callBrowser = relayCallBrowser }: { callBrowse
     {
       channel: z.number().int().min(0).describe('Channel index'),
       row: z.number().int().min(0).describe('Row index'),
-      patternIndex: z.number().int().min(0).optional().describe('Pattern index (default: current)'),
+      patternIndex: z.number().int().min(0).optional().describe('Pattern index (default: current pattern, the one at the playback position; stop keeps that position)'),
     },
     (p) => call('clear_cell', p),
   );
@@ -327,7 +327,7 @@ export function createMcpServer({ callBrowser = relayCallBrowser }: { callBrowse
   server.tool(
     'clear_pattern',
     'Clear all cells in a pattern',
-    { patternIndex: z.number().int().min(0).optional().describe('Pattern index (default: current)') },
+    { patternIndex: z.number().int().min(0).optional().describe('Pattern index (default: current pattern, the one at the playback position; stop keeps that position)') },
     (p) => call('clear_pattern', p),
   );
 
@@ -361,7 +361,7 @@ export function createMcpServer({ callBrowser = relayCallBrowser }: { callBrowse
       startRow: z.number().int().min(0).describe('First row'),
       endRow: z.number().int().min(0).describe('Last row'),
       step: z.number().int().min(1).optional().describe('Place every N rows (default: 1)'),
-      patternIndex: z.number().int().min(0).optional().describe('Pattern index (default: current)'),
+      patternIndex: z.number().int().min(0).optional().describe('Pattern index (default: current pattern, the one at the playback position; stop keeps that position)'),
       note: z.union([z.number(), z.string()]).optional().describe('Note value'),
       instrument: z.number().int().min(0).max(128).optional(),
       volume: z.number().int().min(0).max(255).optional().describe(VOLUME_COLUMN_DESC),
@@ -385,7 +385,7 @@ export function createMcpServer({ callBrowser = relayCallBrowser }: { callBrowse
       notes: z.array(z.union([z.number(), z.string()])).describe('Note values: ["C-4","D-4","E-4"] or [49,51,53]'),
       instrument: z.number().int().min(0).max(128).optional().describe('Instrument for all notes'),
       step: z.number().int().min(1).optional().describe('Row spacing between notes (default: 1)'),
-      patternIndex: z.number().int().min(0).optional().describe('Pattern index (default: current)'),
+      patternIndex: z.number().int().min(0).optional().describe('Pattern index (default: current pattern, the one at the playback position; stop keeps that position)'),
     },
     (p) => call('write_note_sequence', p),
   );
@@ -1438,7 +1438,7 @@ export function createMcpServer({ callBrowser = relayCallBrowser }: { callBrowse
     'render_pattern_text',
     'Render a pattern as ASCII tracker-style text (Row | Ch00 | Ch01 | ...). Great for visual inspection.',
     {
-      patternIndex: z.number().int().min(0).optional().describe('Pattern index (default: current)'),
+      patternIndex: z.number().int().min(0).optional().describe('Pattern index (default: current pattern, the one at the playback position; stop keeps that position)'),
       startRow: z.number().int().min(0).optional().describe('First row (default: 0)'),
       endRow: z.number().int().min(0).optional().describe('Last row (default: pattern end)'),
       channels: z.array(z.number().int().min(0)).optional().describe('Channel indices (default: all)'),
@@ -1454,7 +1454,7 @@ export function createMcpServer({ callBrowser = relayCallBrowser }: { callBrowse
     'validate_pattern',
     'Check a pattern for issues: notes without instruments, missing instruments, orphan note-offs, unusual volumes',
     {
-      patternIndex: z.number().int().min(0).optional().describe('Pattern index (default: current)'),
+      patternIndex: z.number().int().min(0).optional().describe('Pattern index (default: current pattern, the one at the playback position; stop keeps that position)'),
     },
     (p) => call('validate_pattern', p),
   );
@@ -2710,7 +2710,7 @@ export function createMcpServer({ callBrowser = relayCallBrowser }: { callBrowse
     'export_pattern_text',
     'Export a pattern as formatted text (tracker ASCII view or CSV). Useful for analysis, documentation, or piping to other tools.',
     {
-      patternIndex: z.number().optional().describe('Pattern index (default: current)'),
+      patternIndex: z.number().optional().describe('Pattern index (default: current pattern, the one at the playback position; stop keeps that position)'),
       format: z.enum(['tracker', 'csv']).optional().describe('"tracker" (ASCII tracker view, default) or "csv" (row,channel,note,instrument,volume,effectType,effectValue)'),
     },
     (p) => call('export_pattern_text', p),
