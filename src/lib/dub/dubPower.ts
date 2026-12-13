@@ -10,6 +10,7 @@
  */
 import { useDubStore } from '@/stores/useDubStore';
 import { useDrumPadStore } from '@/stores/useDrumPadStore';
+import { isAutoDubRunning, startAutoDub, stopAutoDub } from '@/engine/dub/AutoDub';
 
 /** Auto Dub on (and the bus with it) or off. */
 export function setAutoDubPower(on: boolean): void {
@@ -19,10 +20,16 @@ export function setAutoDubPower(on: boolean): void {
     useDrumPadStore.getState().setDubBus({ enabled: true, characterPreset });
   }
   useDubStore.getState().setAutoDubEnabled(on);
+  // The switch starts the performer itself. It used to start only from the
+  // Auto Dub settings component's effect, so with that component unmounted
+  // (strip collapsed to its handle) Dub School's Watch left Auto Dub enabled
+  // and idle (2026-12-05 "waiting for it to make a move that never happens").
+  if (on) startAutoDub();
+  else if (isAutoDubRunning()) stopAutoDub();
 }
 
 /** The Dub Bus on or off; off also stops Auto Dub. */
 export function setDubBusPower(on: boolean): void {
-  if (!on && useDubStore.getState().autoDubEnabled) useDubStore.getState().setAutoDubEnabled(false);
+  if (!on && useDubStore.getState().autoDubEnabled) setAutoDubPower(false);
   useDrumPadStore.getState().setDubBus({ enabled: on });
 }

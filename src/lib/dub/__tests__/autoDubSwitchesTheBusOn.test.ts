@@ -3,16 +3,25 @@
  * in the tracker view (owner 2026-10-08): the DJ view had an Auto Dub switch
  * and no bus switch, so Auto Dub could be on with nothing to play into.
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { useDubStore } from '@/stores/useDubStore';
 import { useDrumPadStore } from '@/stores/useDrumPadStore';
 import { setAutoDubPower, setDubBusPower } from '../dubPower';
 
+// The performer's timer loop, reduced to its running flag.
+const performer = vi.hoisted(() => ({ running: false }));
+vi.mock('@/engine/dub/AutoDub', () => ({
+  startAutoDub: () => { performer.running = true; },
+  stopAutoDub: () => { performer.running = false; },
+  isAutoDubRunning: () => performer.running,
+}));
+
 beforeEach(() => {
   useDubStore.getState().setAutoDubEnabled(false);
   useDrumPadStore.getState().setDubBus({ enabled: false });
+  performer.running = false;
 });
 
 describe('Auto Dub and the Dub Bus switch together', () => {
@@ -44,5 +53,15 @@ describe('Auto Dub and the Dub Bus switch together', () => {
     expect(strip).toMatch(/setAutoDubPower\(!autoDubEnabled\)/);
     expect(strip).toMatch(/setDubBusPower\(!busEnabled\)/);
     expect(read('bridge/handlers/writeHandlers.ts')).toMatch(/setAutoDubPower\(params\.enabled\)/);
+  });
+
+  it('Dub School Watch makes moves with no Auto Dub settings panel mounted: the switch starts the performer', () => {
+    setAutoDubPower(true);
+    expect(performer.running).toBe(true);
+    setAutoDubPower(false);
+    expect(performer.running).toBe(false);
+    setAutoDubPower(true);
+    setDubBusPower(false);
+    expect(performer.running).toBe(false);
   });
 });
