@@ -5,6 +5,7 @@ import { exportToVGM, type RegisterWrite } from '../VGMExporter';
 import { exportToPSG, exportToTAYM } from '../PSGExporter';
 import { exportToSNDH, exportToYM } from '../SNDHExporter';
 import { exportToS98 } from '../S98Exporter';
+import { readS98Header } from '../../import/formats/S98Parser';
 import { captureToFrames, encodeFrames } from '../zx/zxAyStream';
 import { FurnaceDispatchPlatform } from '../../../engine/furnace-dispatch/platforms';
 import { nativeAyClock, nativeAyYm2149 } from '../../furnace/ayClock';
@@ -40,12 +41,21 @@ const exportsOf = (w: RegisterWrite[]): Record<string, string> => ({
 });
 
 // Hashes produced by the exporters before AY instances were split (commit 419fb25f14): a single-AY song must not change.
-const BEFORE: Record<string, string> = { "psg":"9b4bbe475a4f36fc", "psgRescaled":"12c37a82fe189a10", "taym":"0ec15b8f02d40f77", "ym":"dd934436110f8272", "sndh":"500cea0095499045", "vgm":"e2eeeff3213244ee", "s98":"fdb858d0672787b0", "zx":"4c4c1b37bca6b32b" };
+// S98 retaken when the v3 device count at 0x1C was filled in (was 0 = one YM2608); the old bytes are kept below.
+const BEFORE: Record<string, string> = { "psg":"9b4bbe475a4f36fc", "psgRescaled":"12c37a82fe189a10", "taym":"0ec15b8f02d40f77", "ym":"dd934436110f8272", "sndh":"500cea0095499045", "vgm":"e2eeeff3213244ee", "s98":"e5fe0b45f85d6b09", "zx":"4c4c1b37bca6b32b" };
 
 describe('single-AY exports are unchanged by the TurboSound split', () => {
   it('matches the pre-split bytes with and without a slot tag', () => {
     expect(exportsOf(batchesToRegisterWrites(song()))).toEqual(BEFORE);
     expect(exportsOf(batchesToRegisterWrites(song(0)))).toEqual(BEFORE);
+  });
+
+  it('S98 differs from the pre-count golden only in the device count at 0x1C', () => {
+    const v = exportToS98(batchesToRegisterWrites(song()));
+    expect(new DataView(v.buffer).getUint32(0x1C, true)).toBe(1);
+    const old = v.slice(); old.set([0, 0, 0, 0], 0x1C);
+    expect(sha(old)).toBe('fdb858d0672787b0');
+    expect(readS98Header(v.buffer as ArrayBuffer).devices).toEqual([{ type: 1, clock: 2000000 }]);
   });
 });
 
@@ -116,6 +126,8 @@ describe('TurboSound: two AY instances', () => {
     // device table at 0x20: two YM2149-type (1) entries, then the type-0 terminator
     expect([dv.getUint32(0x20, true), dv.getUint32(0x24, true), dv.getUint32(0x30, true), dv.getUint32(0x34, true), dv.getUint32(0x40, true)])
       .toEqual([1, 1773400, 1, 2000000, 0]);
+    expect(dv.getUint32(0x1C, true)).toBe(2);
+    expect(readS98Header(v.buffer as ArrayBuffer).devices).toEqual([{ type: 1, clock: 1773400 }, { type: 1, clock: 2000000 }]);
     // walk the dump: commands 0x00 (device 0) and 0x02 (device 1); each stream equals its chip's own S98 dump
     const dump = (b: Uint8Array) => {
       const d = new DataView(b.buffer);

@@ -320,6 +320,7 @@ export function exportToS98(
   view.setUint32(16, tagOffset, true);         // Tag offset
   view.setUint32(20, dataDumpOffset, true);    // Data dump offset
   view.setUint32(24, loopOffset, true);        // Loop point offset
+  view.setUint32(28, chipIndexMap.size, true); // Device count (v3: 0 means one YM2608)
 
   // Write device table (starts at byte 32)
   s98.set(deviceTable, headerSize);
