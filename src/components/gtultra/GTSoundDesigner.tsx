@@ -331,9 +331,9 @@ const Section: React.FC<{ title: string; children: React.ReactNode; actions?: Re
   </div>
 );
 
-// A long label stacked over a switch wraps to several lines; beside it, it keeps the row one knob high.
+// A long label stacked over a switch wraps or spills onto its neighbour; beside it, it stays one line.
 const InlineToggle: React.FC<{ label: string; value: boolean; onChange: (on: boolean) => void }> = ({ label, value, onChange }) => (
-  <label className="flex items-center gap-1 text-text-secondary">
+  <label className="flex items-center gap-1 whitespace-nowrap text-text-secondary">
     <Toggle label={label} hideLabel value={value} onChange={onChange} size="sm" />
     {label}
   </label>
@@ -476,7 +476,7 @@ export const GTSoundDesigner: React.FC<GTSoundDesignerProps> = ({ bytesPanel }) 
   ].map(p => p.join(',')).join(' ');
 
   return (
-    <div className={`flex flex-col gap-1.5 p-1.5 text-[10px] font-mono text-text-primary ${showBytes ? '' : 'h-full'}`}>
+    <div className="flex flex-col gap-1.5 p-1.5 text-[10px] font-mono text-text-primary h-full">
       <div className="flex items-center gap-2">
         <span className="text-text-secondary">Instrument {currentInstrument}{inst.name ? `: ${inst.name}` : ''}</span>
         <Button size="sm" variant={playing ? 'primary' : 'default'} onClick={togglePlay}>{playing ? 'Stop' : 'Play'}</Button>
@@ -486,8 +486,8 @@ export const GTSoundDesigner: React.FC<GTSoundDesignerProps> = ({ bytesPanel }) 
       </div>
 
       {/* Three columns so the whole designer fits the Studio box without scrolling */}
-      {/* A long wave program scrolls inside its own column; with bytes shown the whole view scrolls. */}
-      <div className={`grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-1.5 ${showBytes ? '' : 'flex-1 min-h-0 overflow-y-auto'}`}>
+      {/* Each column scrolls its own content (a long wave program, the bytes). */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-1.5 flex-1 min-h-0 overflow-y-auto">
       <div className="flex flex-col gap-1 min-w-0 min-h-0 overflow-y-auto">
       <Section
         title="Presets"
@@ -527,13 +527,26 @@ export const GTSoundDesigner: React.FC<GTSoundDesignerProps> = ({ bytesPanel }) 
       <Section title="Start Waveform">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {WAVEFORMS.map(w => (
-            <Toggle key={w.bit} label={w.name} value={(firstwave & w.bit) !== 0} onChange={(on) => writeWaveBit(w.bit, on)} size="sm" />
+            <InlineToggle key={w.bit} label={w.name} value={(firstwave & w.bit) !== 0} onChange={(on) => writeWaveBit(w.bit, on)} />
           ))}
-          <Toggle label="Gate" value={(firstwave & 0x01) !== 0} onChange={(on) => writeWaveBit(0x01, on)} size="sm" />
-          <Toggle label="Sync" value={(firstwave & 0x02) !== 0} onChange={(on) => writeWaveBit(0x02, on)} size="sm" />
-          <Toggle label="Ring Modulation" value={(firstwave & 0x04) !== 0} onChange={(on) => writeWaveBit(0x04, on)} size="sm" />
+          <InlineToggle label="Gate" value={(firstwave & 0x01) !== 0} onChange={(on) => writeWaveBit(0x01, on)} />
+          <InlineToggle label="Sync" value={(firstwave & 0x02) !== 0} onChange={(on) => writeWaveBit(0x02, on)} />
+          <InlineToggle label="Ring Modulation" value={(firstwave & 0x04) !== 0} onChange={(on) => writeWaveBit(0x04, on)} />
         </div>
       </Section>
+
+      {/* In the first column, which has room: the column scrolls it, so it never runs under the table editor below. */}
+      {showBytes && (
+        <Section title="Bytes">
+          {bytesPanel}
+          <div className="flex flex-wrap gap-4">
+            <TableBytes adapter={adapter} kind="wave" ptr={inst.wavePtr} />
+            <TableBytes adapter={adapter} kind="pulse" ptr={inst.pulsePtr} />
+            <TableBytes adapter={adapter} kind="filter" ptr={inst.filterPtr} />
+            <TableBytes adapter={adapter} kind="speed" ptr={inst.speedPtr} />
+          </div>
+        </Section>
+      )}
 
       </div>
 
@@ -572,7 +585,8 @@ export const GTSoundDesigner: React.FC<GTSoundDesignerProps> = ({ bytesPanel }) 
                   onChange={(v) => editStep(i, { noteOffset: Number(v) })} />
               </div>
             )}
-            <Knob label="Wait" value={step.delay} min={0} max={step.keepWaveform ? 60 : 15} step={1} size="xs"
+            {/* The knob box is as wide as its label; "Wait" alone clipped the "15 frames" readout. */}
+            <Knob label="Wait Time" value={step.delay} min={0} max={step.keepWaveform ? 60 : 15} step={1} size="xs"
               formatValue={(v) => `${Math.round(v)} frames`} onChange={(v) => editStep(i, { delay: Math.round(v) })} />
             <Button size="sm" variant="ghost" onClick={() => writeWave(waveProg.steps.filter((_, n) => n !== i), waveProg.loopStep)}>Remove</Button>
           </div>
@@ -648,18 +662,6 @@ export const GTSoundDesigner: React.FC<GTSoundDesignerProps> = ({ bytesPanel }) 
       </Section>
       </div>
       </div>
-
-      {showBytes && (
-        <Section title="Bytes">
-          {bytesPanel}
-          <div className="flex flex-wrap gap-4">
-            <TableBytes adapter={adapter} kind="wave" ptr={inst.wavePtr} />
-            <TableBytes adapter={adapter} kind="pulse" ptr={inst.pulsePtr} />
-            <TableBytes adapter={adapter} kind="filter" ptr={inst.filterPtr} />
-            <TableBytes adapter={adapter} kind="speed" ptr={inst.speedPtr} />
-          </div>
-        </Section>
-      )}
     </div>
   );
 };

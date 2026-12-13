@@ -49,6 +49,9 @@ const TABLE_HELP: Record<TableType, string> = {
   speed: 'Speed table: vibrato and portamento speed and depth values',
 };
 
+// Column x positions: each header word ends before the next column at 11px mono ("Vibrato Speed" ~86px).
+const COL_X = { index: 4, left: 48, right: 144, info: 208 } as const;
+
 const hex2 = (v: number) => v.toString(16).toUpperCase().padStart(2, '0');
 const signed = (v: number) => (v > 127 ? v - 256 : v);
 
@@ -108,14 +111,14 @@ export const GTTableEditor: React.FC<{ width: number; height: number }> = ({ wid
     ctx.fillStyle = resolveColor('var(--color-bg-tertiary)');
     ctx.fillRect(0, 0, width, headerHeight);
     ctx.fillStyle = resolveColor('var(--color-text-secondary)');
-    ctx.fillText(' Index', 4, 2);
+    ctx.fillText('Index', COL_X.index, 2);
     ctx.fillStyle = activeCol === 0 ? resolveColor('var(--color-text)') : resolveColor('var(--color-text-muted)');
-    ctx.fillText(TABLE_COLUMNS[activeTable][0], 40, 2);
+    ctx.fillText(TABLE_COLUMNS[activeTable][0], COL_X.left, 2);
     ctx.fillStyle = activeCol === 1 ? resolveColor('var(--color-text)') : resolveColor('var(--color-text-muted)');
-    ctx.fillText(TABLE_COLUMNS[activeTable][1], 128, 2);
+    ctx.fillText(TABLE_COLUMNS[activeTable][1], COL_X.right, 2);
     if (activeTable === 'wave') {
       ctx.fillStyle = resolveColor('var(--color-border-light)');
-      ctx.fillText('Info', 170, 2);
+      ctx.fillText('Info', COL_X.info, 2);
     }
 
     const scrollTop = Math.max(0, tableCursor - Math.floor(visibleRows / 2));
@@ -131,7 +134,7 @@ export const GTTableEditor: React.FC<{ width: number; height: number }> = ({ wid
         ctx.fillStyle = 'rgba(255,255,255,0.08)';
         ctx.fillRect(0, y, width, ROW_H);
         // Highlight active column
-        const colX = activeCol === 0 ? 36 : 76;
+        const colX = (activeCol === 0 ? COL_X.left : COL_X.right) - 4;
         ctx.fillStyle = 'rgba(255,255,255,0.1)';
         ctx.fillRect(colX, y, 32, ROW_H);
         ctx.strokeStyle = 'rgba(255,255,255,0.5)';
@@ -141,30 +144,30 @@ export const GTTableEditor: React.FC<{ width: number; height: number }> = ({ wid
 
       // Index
       ctx.fillStyle = resolveColor('var(--color-text-muted)');
-      ctx.fillText(idx.toString(16).toUpperCase().padStart(2, '0'), 8, y + 1);
+      ctx.fillText(idx.toString(16).toUpperCase().padStart(2, '0'), COL_X.index + 4, y + 1);
 
       // Left value
       const left = table.left[idx];
       ctx.fillStyle = left === 0 ? 'var(--color-border-light)' : color;
-      ctx.fillText(left.toString(16).toUpperCase().padStart(2, '0'), 40, y + 1);
+      ctx.fillText(left.toString(16).toUpperCase().padStart(2, '0'), COL_X.left, y + 1);
 
       // Right value
       const right = table.right[idx];
       ctx.fillStyle = right === 0 ? 'var(--color-border-light)' : color;
-      ctx.fillText(right.toString(16).toUpperCase().padStart(2, '0'), 128, y + 1);
+      ctx.fillText(right.toString(16).toUpperCase().padStart(2, '0'), COL_X.right, y + 1);
 
       // Plain-language annotation per row
       const anno = (activeTable !== 'wave' || left !== 0) ? annotateEntry(activeTable, left, right) : '';
       if (anno) {
         ctx.fillStyle = resolveColor('var(--color-text-muted)');
-        ctx.fillText(anno, 170, y + 1);
+        ctx.fillText(anno, COL_X.info, y + 1);
       }
 
       // Visual bar for pulse/filter right value
       if (right > 0 && (activeTable === 'pulse' || activeTable === 'filter')) {
-        const barW = (right / 255) * (width - 180);
+        const barW = (right / 255) * (width - COL_X.info - 10);
         ctx.fillStyle = color + '22';
-        ctx.fillRect(170, y + 2, barW, ROW_H - 4);
+        ctx.fillRect(COL_X.info, y + 2, barW, ROW_H - 4);
       }
     }
   }, [size, width, contentHeight, activeTable, table, tableCursor, visibleRows, headerHeight, activeCol]);
@@ -187,7 +190,7 @@ export const GTTableEditor: React.FC<{ width: number; height: number }> = ({ wid
     if (idx < 0) return;
 
     // If clicking in the bar area (right side), use X position to set value
-    const barAreaStart = 170;
+    const barAreaStart = COL_X.info;
     const barAreaEnd = width - 10;
     if (x >= barAreaStart && (activeTable === 'pulse' || activeTable === 'filter' || activeTable === 'speed')) {
       const frac = Math.max(0, Math.min(1, (x - barAreaStart) / (barAreaEnd - barAreaStart)));
@@ -207,7 +210,7 @@ export const GTTableEditor: React.FC<{ width: number; height: number }> = ({ wid
     const idx = scrollTop + Math.floor((y - headerHeight) / ROW_H);
     if (idx < 255) setTableCursor(idx);
     // Detect column click
-    setActiveCol(x >= 110 && x < 165 ? 1 : 0);
+    setActiveCol(x >= COL_X.right - 8 && x < COL_X.info ? 1 : 0);
     setHexDigit(null);
     canvasRef.current?.focus();
   }, [tableCursor, visibleRows, headerHeight, setTableCursor]);
