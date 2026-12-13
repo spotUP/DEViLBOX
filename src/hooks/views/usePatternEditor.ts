@@ -87,6 +87,8 @@ export function usePatternEditor() {
   const storedColumnVisibility = useEditorStore((s) => s.columnVisibility);
   const caps = useSongCapabilities();
   const columnVisibility = useMemo(() => formatColumnVisibility(storedColumnVisibility, caps), [storedColumnVisibility, caps]);
+  // A format load or column toggle can hide the column the cursor stands on: move it to a drawn one.
+  useEffect(() => { useCursorStore.getState().snapCursorToShownColumn(); }, [columnVisibility]);
   const recordMode = useEditorStore((s) => s.recordMode);
 
   // ── Muted / solo arrays — separate useShallow to avoid infinite re-render ─

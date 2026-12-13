@@ -25,7 +25,7 @@ import type { useTrackerStore as _TrackerStoreType } from './useTrackerStore';
 import type { useEditorStore as _EditorStoreType } from './useEditorStore';
 import type { Pattern } from '@typedefs';
 import type { ColumnVisibility } from '@typedefs/tracker';
-import { formatColumnVisibility, songCapabilities } from '@lib/formats/songCapabilities';
+import { formatColumnVisibility, formatEffectColumns, songCapabilities, type SongCapabilities } from '@lib/formats/songCapabilities';
 import { FORMAT_LIMITS } from '@lib/formatCompatibility';
 import { stepRow } from '@/lib/tracker/cursorNavigation';
 import { stepChannel, visibleChannelMask } from '@/lib/tracker/visibleChannels';
@@ -79,6 +79,8 @@ interface CursorStore {
   applyEntryAdvance: (columnType: CursorPosition['columnType'], digitIndex: number) => void;
   moveCursorToChannel: (channel: number) => void;
   moveCursorToColumn: (columnType: CursorPosition['columnType']) => void;
+  /** Move the cursor off a column the grid stopped drawing (format load, column toggle) onto the note. */
+  snapCursorToShownColumn: () => void;
   moveCursorToChannelAndColumn: (channel: number, columnType: CursorPosition['columnType'], noteColumnIndex?: number, digitIndex?: number) => void;
   getColumnsForChannel: (channelIndex: number) => Array<{ type: CursorPosition['columnType']; nci: number }> | null;
 
@@ -119,51 +121,57 @@ function getEditorState(): ReturnType<typeof _EditorStoreType.getState> {
  */
 export function effectiveColumnVisibility(): ColumnVisibility {
   const vis = getEditorState().columnVisibility;
+  const caps = cursorSongCapabilities();
+  return caps ? formatColumnVisibility(vis, caps) : vis;
+}
+
+/** The loaded song's capabilities, read through storeAccess (null before the format store registers). */
+function cursorSongCapabilities(): SongCapabilities | null {
   // Structural type, not typeof useFormatStore: that type refers back to this store.
   const f = getFormatStoreRefOrNull()?.getState() as {
     activeFormatId?: string | null; editorMode?: string | null; songFormat?: string | null; songSourceFormat?: string | null;
     c64SidFileData?: unknown; furnaceNative?: { chipIds?: readonly number[] } | null;
   } | undefined;
-  if (!f) return vis;
-  return formatColumnVisibility(vis, songCapabilities({
+  if (!f) return null;
+  return songCapabilities({
     activeFormatId: f.activeFormatId, editorMode: f.editorMode, songFormat: f.songFormat, sourceFormat: f.songSourceFormat,
     hasRawSid: f.c64SidFileData != null, chipIds: f.furnaceNative?.chipIds,
-  }, FORMAT_LIMITS));
+  }, FORMAT_LIMITS);
 }
 
 type CursorPattern = Pattern;
 
-/** The columns the cursor can stand on in a channel, left to right. */
-function channelColumns(pattern: CursorPattern, channelIndex: number): ChannelColumn[] {
+/**
+ * The columns the cursor can stand on in a channel, left to right: exactly the cells the grid
+ * draws. Volume from the effective visibility, effect slots from the channel's drawn effect
+ * count (formatEffectColumns, as the renderer and click hit test), ornament from the cell.
+ * Cutoff/resonance/envMod/pan are automation lanes, never grid cells, so the cursor skips them.
+ */
+export function channelColumns(pattern: CursorPattern, channelIndex: number): ChannelColumn[] {
   const vis = effectiveColumnVisibility();
+  const channel = pattern.channels[channelIndex];
+  const effectCols = formatEffectColumns(channel?.channelMeta?.effectCols, cursorSongCapabilities()?.ui ?? null);
   const noteGroupCols: CursorPosition['columnType'][] = ['note'];
   if (vis.instrument) noteGroupCols.push('instrument');
   if (vis.volume) noteGroupCols.push('volume');
-  const totalNoteCols = pattern.channels[channelIndex]?.channelMeta?.noteCols ?? 1;
+  const totalNoteCols = channel?.channelMeta?.noteCols ?? 1;
   const cols: ChannelColumn[] = [];
   for (let nc = 0; nc < totalNoteCols; nc++) {
     for (const t of noteGroupCols) cols.push({ type: t, nci: nc });
   }
-  if (vis.effect) { cols.push({ type: 'effTyp', nci: 0 }); cols.push({ type: 'effParam', nci: 0 }); }
-  if (vis.effect2) { cols.push({ type: 'effTyp2', nci: 0 }); cols.push({ type: 'effParam2', nci: 0 }); }
-  if (vis.cutoff) cols.push({ type: 'cutoff', nci: 0 });
-  if (vis.resonance) cols.push({ type: 'resonance', nci: 0 });
-  if (vis.envMod) cols.push({ type: 'envMod', nci: 0 });
-  if (vis.pan) cols.push({ type: 'pan', nci: 0 });
+  if (vis.effect && effectCols >= 1) { cols.push({ type: 'effTyp', nci: 0 }); cols.push({ type: 'effParam', nci: 0 }); }
+  if (vis.effect2 && effectCols >= 2) { cols.push({ type: 'effTyp2', nci: 0 }); cols.push({ type: 'effParam2', nci: 0 }); }
   if (vis.flag1) cols.push({ type: 'flag1', nci: 0 });
   if (vis.flag2) cols.push({ type: 'flag2', nci: 0 });
   if (vis.probability) cols.push({ type: 'probability', nci: 0 });
-  if (pattern.channels[channelIndex]?.rows[0]?.ornament !== undefined) cols.push({ type: 'ornament', nci: 0 });
+  if (channel?.rows[0]?.ornament !== undefined) cols.push({ type: 'ornament', nci: 0 });
   return cols;
 }
 
-/** A jump (click, MCP move_cursor) to a hidden volume, second-effect or pan column lands on the note instead. */
-function shownColumn(columnType: CursorPosition['columnType']): CursorPosition['columnType'] {
-  const vis = effectiveColumnVisibility();
-  const hidden = columnType === 'volume' ? !vis.volume
-    : columnType === 'effTyp2' || columnType === 'effParam2' ? !vis.effect2
-    : columnType === 'pan' ? !vis.pan : false;
-  return hidden ? 'note' : columnType;
+/** A jump (click, MCP move_cursor) to a column the channel does not draw lands on the note instead. */
+function shownColumn(pattern: CursorPattern | undefined, channelIndex: number, columnType: CursorPosition['columnType']): CursorPosition['columnType'] {
+  if (!pattern) return columnType;
+  return channelColumns(pattern, channelIndex).some((c) => c.type === columnType) ? columnType : 'note';
 }
 
 
@@ -392,7 +400,16 @@ export const useCursorStore = create<CursorStore>()((set, get) => ({
   },
 
   moveCursorToColumn: (columnType) => {
-    set({ cursor: { ...get().cursor, columnType: shownColumn(columnType), digitIndex: 0 } });
+    const ts = getTrackerState();
+    const cur = get().cursor;
+    set({ cursor: { ...cur, columnType: shownColumn(ts.patterns[ts.currentPatternIndex], cur.channelIndex, columnType), digitIndex: 0 } });
+  },
+
+  snapCursorToShownColumn: () => {
+    const ts = getTrackerState();
+    const cur = get().cursor;
+    const columnType = shownColumn(ts.patterns[ts.currentPatternIndex], cur.channelIndex, cur.columnType);
+    if (columnType !== cur.columnType) set({ cursor: { ...cur, columnType, digitIndex: 0 } });
   },
 
   moveCursorToChannelAndColumn: (channel, columnType, noteColumnIndex, digitIndex) => {
@@ -401,7 +418,7 @@ export const useCursorStore = create<CursorStore>()((set, get) => ({
     if (channel >= 0 && channel < pattern.channels.length) {
       const maxNci = (pattern.channels[channel]?.channelMeta?.noteCols ?? 1) - 1;
       const nci = Math.min(noteColumnIndex ?? 0, maxNci);
-      set({ cursor: { ...get().cursor, channelIndex: channel, columnType: shownColumn(columnType), digitIndex: digitIndex ?? 0, noteColumnIndex: nci } });
+      set({ cursor: { ...get().cursor, channelIndex: channel, columnType: shownColumn(pattern, channel, columnType), digitIndex: digitIndex ?? 0, noteColumnIndex: nci } });
     }
   },
 
