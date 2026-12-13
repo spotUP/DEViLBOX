@@ -36,9 +36,11 @@ export function adscRouteFor(companionKeys: Iterable<string>): AdscRoute {
 export function modAMBankKey(filename: string, companionKeys: Iterable<string>): string | undefined {
   if (!/\.mod$/i.test(filename)) return undefined;
   const base = (filename.split('/').pop() ?? filename).toLowerCase();
+  // `x.nt` beside `x.mod`: the pair DEViLBOX's exporter wrote before 2026-12-13 (shared links hold it).
+  const stem = base.replace(/\.mod$/, '');
   for (const key of companionKeys) {
     const name = (key.split('/').pop() ?? key).toLowerCase();
-    if (name === `${base}.nt` || name === `${base}.as`) return key;
+    if (name === `${base}.nt` || name === `${base}.as` || name === `${stem}.nt`) return key;
   }
   return undefined;
 }

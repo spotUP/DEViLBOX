@@ -75,6 +75,8 @@ describe('StarTrekker AM .mod + .mod.nt', () => {
   it('a plain .mod without the .nt is not claimed by the rule', async () => {
     const { modAMBankKey } = await import('../adscRoute');
     expect(modAMBankKey('plain.mod', [])).toBeUndefined();
+    // The bank name DEViLBOX's exporter wrote before 2026-12-13 (m.mod + m.nt, share s.owDe9AhU).
+    expect(modAMBankKey('m.mod', ['m.nt'])).toBe('m.nt');
     expect(modAMBankKey('plain.mod', ['other.mod.nt'])).toBeUndefined();
     expect(modAMBankKey('plain.xm', ['plain.xm.nt'])).toBeUndefined();
     expect(modAMBankKey('amsyntdemo.mod', ['amsyntdemo.mod.nt'])).toBe('amsyntdemo.mod.nt');

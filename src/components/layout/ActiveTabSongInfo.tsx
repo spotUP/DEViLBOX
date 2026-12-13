@@ -10,15 +10,20 @@ import { SongScore } from '@/components/shared/SongScore';
 import { songTabInfo, type SongTabInfo } from '@/lib/song/songTabInfo';
 import { loadedFormat } from '@lib/import/FormatRegistry';
 import { heldModuleBytes } from '@/engine/formatFileDataFields';
+import { useSongCapabilities } from '@/hooks/useSongCapabilities';
+import { formatDisplayName } from '@/lib/formats/EditableFormatRegistry';
 
 export type ActiveTabSongInfoData = SongTabInfo & { songSourceKey: string | null; formatName: string | null };
 
 export function useActiveTabSongInfo(tabName: string): ActiveTabSongInfoData {
-  const { songDBInfo, sidMetadata, songSourceKey, sourceFileName, bytes } = useFormatStore(
-    useShallow((s) => ({ songDBInfo: s.songDBInfo, sidMetadata: s.sidMetadata, songSourceKey: s.songSourceKey, sourceFileName: s.sourceFileName, bytes: heldModuleBytes(s) }))
+  const { songDBInfo, sidMetadata, songSourceKey, sourceFileName, bytes, activeFormatId } = useFormatStore(
+    useShallow((s) => ({ activeFormatId: s.activeFormatId, songDBInfo: s.songDBInfo, sidMetadata: s.sidMetadata, songSourceKey: s.songSourceKey, sourceFileName: s.sourceFileName, bytes: heldModuleBytes(s) }))
   );
   const genre = useTrackerAnalysisStore(selectGenre);
-  return { ...songTabInfo({ tabName, songDBInfo, sidMetadata, genre }), songSourceKey, formatName: loadedFormat(sourceFileName, bytes)?.label ?? null };
+  // The parsed format id names the format (StarTrekker AM in a .mod); a native id without editor UI by its registry name; the file name only when no id is set.
+  const capsFormatName = useSongCapabilities().formatName;
+  const nativeName = activeFormatId ? formatDisplayName(activeFormatId) : null;
+  return { ...songTabInfo({ tabName, songDBInfo, sidMetadata, genre }), songSourceKey, formatName: capsFormatName ?? (nativeName !== activeFormatId ? nativeName : null) ?? loadedFormat(sourceFileName, bytes)?.label ?? null };
 }
 
 export const ActiveTabSongInfo: React.FC<{ info: ActiveTabSongInfoData }> = ({ info }) => (

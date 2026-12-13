@@ -218,7 +218,8 @@ export async function exportStartrekkerAM(
 
   const baseName = sanitizeName(song.name);
   const modFilename = baseName.endsWith('.mod') ? baseName : `${baseName}.mod`;
-  const ntFilename = modFilename.replace(/\.mod$/i, '.nt');
+  // StarTrekker names the bank after the whole module file (`x.mod.nt`); the loader keys the AM route on it.
+  const ntFilename = `${modFilename}.nt`;
 
   return {
     modData: new Blob([new Uint8Array(modBuf) as BlobPart], { type: 'application/octet-stream' }),

@@ -162,7 +162,7 @@ registerEditableFormat({ formatId: "soundFactoryStub", label: "", patternCodec: 
 registerEditableFormat({ formatId: "soundfx", label: "Sound-FX", newSong: { template: "templates/soundfx.sfx" }, patternCodec: { kind: "fixed" }, exporter: { module: "SoundFXExporter", fn: "exportSoundFX", byLayout: true } });
 registerEditableFormat({ formatId: "soundMaster", label: "Sound Master", newSong: { template: "templates/soundMaster.sm3" }, patternCodec: { kind: "fixed" }, exporter: { module: "SoundMasterExporter", fn: "exportSoundMaster", byLayout: true } });
 registerEditableFormat({ formatId: "soundMon", label: "SoundMon", patternCodec: { kind: "fixed" }, newSong: { template: "templates/soundmon.bp" }, exporter: { module: "SoundMonExporter", fn: "exportAsSoundMon" } });
-registerEditableFormat({ formatId: "startrekkerAM", label: "", patternCodec: { kind: "fixed" } });
+registerEditableFormat({ formatId: "startrekkerAM", label: "", uiName: "StarTrekker AM", patternCodec: { kind: "fixed" } });
 registerEditableFormat({ formatId: "steveTurner", label: "", patternCodec: { kind: "variable" }, exporter: { module: "SteveTurnerExporter", fn: "exportSteveTurner", byLayout: true } });
 registerEditableFormat({ formatId: "stk", label: "", patternCodec: { kind: "fixed" } });
 registerEditableFormat({ formatId: "stm", label: "Scream Tracker 2", patternCodec: { kind: "fixed" }, exporter: { module: "STMExporter", fn: "exportSTM", byLayout: true } });
