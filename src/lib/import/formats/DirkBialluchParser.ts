@@ -54,10 +54,14 @@ export type DbCellRef =
   /** The note event (code $01..$30 or $41..$70) at `at` shows in this row. */
   | { kind: 'note'; at: number }
   /** Turn `k` of the event at `at` that carries a wait (k = 0: the turn that read it); `program`: the voice's last one. */
-  | { kind: 'hold'; at: number; k: number; program: number };
+  | { kind: 'hold'; at: number; k: number; program: number }
+  /** The voice rests on the idle event at `at`, for the `k`th turn (from 0). The player reads that event again every turn. */
+  | { kind: 'idle'; at: number; k: number; program: number };
 
 export interface DbStep {
   rows: number;
+  /** False: no voice reaches an end event, so `rows` is where the last event ends. */
+  ended: boolean;
   transpose: number[];
   /** [row][voice] */
   cells: Array<Array<Pick<TrackerCell, 'note' | 'instrument' | 'volume'>>>;
@@ -134,10 +138,10 @@ export function readDirkBialluch(b: Uint8Array): DbModule | null {
     const at0 = l.sequence + step * 8;
     const voices = Array.from({ length: DB_VOICES }, (_, v) => ({
       base: dbPatternAddress(b, l, b[at0 + v * 2]), pos: 0, wait: 0, loop: 0, program: 0,
-      held: undefined as { at: number; k: number } | undefined,
+      held: undefined as { at: number; k: number } | undefined, idle: 0,
     }));
     const out: DbStep = {
-      rows: 0, cells: [], refs: [],
+      rows: 0, ended: false, cells: [], refs: [],
       transpose: Array.from({ length: DB_VOICES }, (_, v) => (b[at0 + v * 2 + 1] << 24) >> 24),
     };
     let ended = false;
@@ -162,7 +166,14 @@ export function readDirkBialluch(b: Uint8Array): DbModule | null {
           const isNote = code >= 0x01 && code <= 0x30;
           const isNoteWait = code >= 0x41 && code <= 0x70;
           const known = isNote || isNoteWait || [0x80, 0x81, 0x82, 0x83, 0x90, 0xa0, 0xa1, 0xa2, 0xa3, 0xa4, 0xb0, 0xb1, 0xb2, 0xc0, 0xd0, 0xf0, 0xf1, 0xfc, 0xfd, 0xfe].includes(code);
-          if (!known) break; // idle: the voice stays on this event
+          if (!known) { // idle: the voice stays on this event
+            // events read before it in this turn run again every turn, so a note put in between would too
+            if (pos === s.pos && at < l.patternsEnd) {
+              refs[v] = { kind: 'idle', at, k: s.idle++, program: s.program };
+              extents.set(s.base, Math.max(extents.get(s.base) ?? 0, pos + 1));
+            }
+            break;
+          }
           lastBusy = turn;
           if (code === 0xfc || code === 0xfd || code === 0xfe) { ended = true; break; }
           let store = false;
@@ -204,6 +215,7 @@ export function readDirkBialluch(b: Uint8Array): DbModule | null {
       out.refs.push(refs);
     }
     // a step with no end event: keep the rows something happened in
+    out.ended = ended;
     out.rows = ended ? out.cells.length : Math.max(1, Math.min(out.cells.length, lastBusy + 1));
     out.cells.length = out.rows;
     out.refs.length = out.rows;

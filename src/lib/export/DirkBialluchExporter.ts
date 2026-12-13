@@ -11,8 +11,11 @@
  *   the rest. That inserts 3 bytes, so the pattern table, the loop and jump targets the song reaches, and the
  *   word alignment of the tags that follow are fixed up.
  *
+ * - Note typed on a row where the voice idles (its pattern ran out before the step ended): a wait for the idle rows
+ *   before it and a note-with-wait event go in front of the idle event, with the same fix-ups.
+ *
  * Not stored (a warning says so): effect columns, a volume on a note with a wait (it always plays at 64), a note
- * on a row no event owns (loop, jump or idle rows).
+ * on a row no event owns (loop and jump rows, and rows whose events the player reads again every turn).
  */
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import {
@@ -34,6 +37,8 @@ export async function exportDirkBialluch(song: TrackerSong): Promise<{ data: Uin
   const patch = new Map<number, number[]>();
   /** Event offset -> row of its wait -> [note code, program] typed there. */
   const splits = new Map<number, Map<number, [number, number]>>();
+  /** Idle event offset -> idle row -> [note code, program] typed there. */
+  const idles = new Map<number, Map<number, [number, number]>>();
   let effects = false;
 
   const setPatch = (at: number, bytes: number[], where: string): void => {
@@ -75,16 +80,18 @@ export async function exportDirkBialluch(song: TrackerSong): Promise<{ data: Uin
         if (cell.note === 0) { warnings.push(`${where}: program or volume without a note; not stored`); continue; }
         if (cell.volume !== 0) warnings.push(`${where}: a typed note plays at volume 64; volume not stored`);
         const program = cell.instrument || ref.program || 1;
-        if (ref.k === 0) {
+        if (ref.kind === 'hold' && ref.k === 0) {
           if (src[ref.at] === 0x80) setPatch(ref.at, [0x40 + code, src[ref.at + 2], program], where);
           else warnings.push(`${where}: this row holds a volume or signal event; note not stored`);
           continue;
         }
-        const rows = splits.get(ref.at) ?? new Map<number, [number, number]>();
+        if (ref.k > 255) { warnings.push(`${where}: too far into an idle voice; note not stored`); continue; }
+        const typed = ref.kind === 'idle' ? idles : splits;
+        const rows = typed.get(ref.at) ?? new Map<number, [number, number]>();
         const prev = rows.get(ref.k);
         if (prev && (prev[0] !== code || prev[1] !== program)) warnings.push(`${where}: the same row shows in another cell with a different note; kept the first`);
         else rows.set(ref.k, [code, program]);
-        splits.set(ref.at, rows);
+        typed.set(ref.at, rows);
       }
     }
   });
@@ -92,7 +99,8 @@ export async function exportDirkBialluch(song: TrackerSong): Promise<{ data: Uin
   for (const [at, bytes] of patch) work.set(bytes, at);
 
   // cut waits: the event keeps the rows before the first typed note, each new note takes the rows up to the next
-  const inserts: Array<{ at: number; bytes: number[] }> = [];
+  /** `before`: the bytes belong to the event at `at`, so a pattern start or jump target there stays in front of them. */
+  const inserts: Array<{ at: number; bytes: number[]; before?: boolean }> = [];
   const cut = work.slice();
   for (const [at, rows] of splits) {
     const waitAt = at + (cut[at] === 0x80 ? 2 : 1);
@@ -103,8 +111,14 @@ export async function exportDirkBialluch(song: TrackerSong): Promise<{ data: Uin
     ks.forEach((k, i) => { const [code, program] = rows.get(k)!; bytes.push(0x40 + code, (ks[i + 1] ?? wait + 1) - k - 1, program); });
     inserts.push({ at: at + DB_EVENT_BYTES, bytes });
   }
-  inserts.sort((a, b) => a.at - b.at);
-  const shift = (o: number): number => inserts.reduce((n, ins) => (ins.at <= o ? n + ins.bytes.length : n), o);
+  for (const [at, rows] of idles) {
+    const ks = [...rows.keys()].sort((a, b) => a - b);
+    const bytes: number[] = ks[0] > 0 ? [0x80, 0, ks[0] - 1] : [];
+    ks.forEach((k, i) => { const [code, program] = rows.get(k)!; bytes.push(0x40 + code, (ks[i + 1] ?? k + 1) - k - 1, program); });
+    inserts.push({ at, bytes, before: true });
+  }
+  inserts.sort((a, b) => a.at - b.at); // stable: a cut wait's rest stays in front of the idle rows after it
+  const shift = (o: number): number => inserts.reduce((n, ins) => ((ins.before ? ins.at < o : ins.at <= o) ? n + ins.bytes.length : n), o);
 
   let fits = inserts.length > 0;
   if (fits) {
