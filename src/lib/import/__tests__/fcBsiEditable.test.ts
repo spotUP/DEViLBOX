@@ -120,7 +120,21 @@ describe('Future Composer BSI chip RAM read keeps the grid', () => {
   });
 });
 
-describe('Future Composer BSI note on an empty row', () => {
+// Slide state (fcbsi.c: 0x30..0x6F set the slide amount or direction) in force before pattern byte `pos`.
+const slideBefore = (buf: Uint8Array, base: number, pos: number) => {
+  let dir = 'carried', amount = -1;
+  for (let k = 0; k < pos; k++) {
+    const b = buf[base + k];
+    if (b === 0x3d) dir = 'up'; else if (b === 0x3e) dir = 'none'; else if (b === 0x3f) dir = 'down';
+    else if (b >= 0x30 && b < 0x70) amount = (b - 0x30) * 2;
+  }
+  return `${dir}:${amount}`;
+};
+
+describe.each(['newtek.bsi', 'song.bsi'])('Future Composer BSI note on an empty row (%s)', (NAME) => {
+  const raw = readFileSync(`public/data/songs/future-composer-bsi/${NAME}`);
+  const bytes = new Uint8Array(raw);
+  const load = async () => (await parseFCBSIFile(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer, NAME))!;
   type Hit = { pat: number; ch: number; row: number; note: number; instrument: number; filePat: number };
   // Empty rows that follow a note in the same channel: the voice holds that note there, so the insert can split it.
   const candidates = (song: TrackerSong): Hit[] => {
@@ -160,6 +174,12 @@ describe('Future Composer BSI note on an empty row', () => {
     expect(back.patterns[hit.pat].channels[hit.ch].rows[hit.row].note).toBe(hit.note);
     const after = new Set(notesOf(back));
     expect(before.filter((n) => !after.has(n))).toEqual([]);
+    // The inserted note plays with the slide state the held note had: no slide byte is added, so notes after keep theirs.
+    const base = 1028 + hit.filePat * 256;
+    const slides = (buf: Uint8Array) => [...buf.subarray(base, base + 256)].filter((b) => b >= 0x30 && b < 0x70);
+    expect(slides(data)).toEqual(slides(bytes));
+    const added = diffAt(data, bytes)[0] - base; // first changed byte = the 0x80|k in front of the held note
+    expect(slideBefore(data, base, added + 3)).toBe(slideBefore(bytes, base, added));
   });
 
   it('a pattern with no room for the insert is refused with a warning and left unchanged', async () => {

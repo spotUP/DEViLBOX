@@ -61,3 +61,15 @@ The voice holds a note of D steps over the empty row. The insert splits that not
 - `src/engine/__tests__/liveEditHeard.test.ts`, case fcBsi: ADD_ON_EMPTY_ROW now measures 'pass'.
 - With the hook disabled, all three tests fail.
 - Only newtek.bsi was measured. song.bsi was not run.
+
+## Follow-up 2026-12-13 (row FCBSI-ADD-SONGBSI)
+
+- song.bsi now runs the same "note on an empty row" tests (`describe.each` over newtek.bsi and song.bsi): the note saves,
+  reloads on its row, every original note keeps row/note/EDx, only one pattern changes; the full-pattern case is refused. Pass.
+- Slide state: the insert writes no slide byte (0x30..0x6F), so the new note plays with the slide amount and direction the
+  voice has at the held note (fcbsi.c `fcbsi_start_note` adds `slide_amount` to the period; `fcbsi_apply_slide` keeps the
+  direction), and notes after it keep theirs. The test asserts the slide bytes of the pattern are unchanged and the
+  slide state decoded before the new note equals the one before the held note. This is the replayer's own rule for a note
+  at that place, so no fix was needed.
+- Limit: in both measured hits the slide state comes from earlier patterns (no slide byte before the held note in its
+  pattern). The heard slide curve is not measured, because the walk reports periods without the slide.
