@@ -1,9 +1,10 @@
 // Census: which corpus songs are truly editable (grid edit reaches export)?
 // DOM-bound rows (it/s3m/xm/psm, soundMon/hippelCoSo via Tone): `CENSUS_ONLY=it,s3m nice -n 19 npx vitest run src/lib/export/__tests__/editabilityCensusRows.test.ts --maxWorkers=2` (same env as the exporter tests).
-// Usage: nice -n 19 npx tsx --tsconfig tsconfig.app.json tools/editability-census.ts [--only <substr>] [--all] [--failed]
+// Usage: nice -n 19 npx tsx --tsconfig tsconfig.app.json tools/editability-census.ts [--only <substr>] [--all] [--failed] (relaunches itself in that vitest wrapper)
 // Default = first indexed song per format directory (--all = every indexed song; companions never). Results: test-data/editability-census.json (resumable; recorded rows skipped).
 // Row: formatId (songFormatId) | registered (EditableFormatRegistry) | exporter route | nonEmpty cells | roundtrip (byte-exact / differs / fur-roundtrip / fur-differs / no-exporter / export-error / parse-error).
 // Reuses parseAs + exporters from the exporter round-trip harness. LIMIT: roundtrip is the unedited export; an edit-reaches-export check stays in the per-format *Editable tests.
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -12,8 +13,8 @@ const DIR = 'public/data/songs';
 const OUT = path.join(ROOT, 'test-data/editability-census.json');
 const args = process.argv.slice(2);
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : process.env.CENSUS_ONLY;
-const ALL = args.includes('--all');
-const FAILED = args.includes('--failed');
+const ALL = args.includes('--all') || !!process.env.CENSUS_ALL;
+const FAILED = args.includes('--failed') || !!process.env.CENSUS_FAILED;
 
 interface Row { file: string; formatId: string; registered: boolean; route: string; cells: number; roundtrip: string; error?: string; diff?: string }
 
@@ -124,5 +125,11 @@ export async function main() {
   const c = (k: string) => v.filter((r) => r.roundtrip === k).length;
   console.log(`rows ${v.length}: byte-exact ${c('byte-exact')}, fur-roundtrip ${c('fur-roundtrip')}, fur-differs ${c('fur-differs')}, differs ${c('differs')}, no-exporter ${c('no-exporter')}, export-error ${c('export-error')}, parse-error ${c('parse-error')}`);
 }
-// Under vitest (CENSUS_VITEST=1) the importing test runs main() inside the app's happy-dom env; DOM/Tone exporters need it.
-if (!process.env.VITEST) main().then(() => process.exit(0));
+// Rows run only inside the vitest wrapper (happy-dom, Web Audio, Vite's import.meta.env). Bare tsx has no import.meta.env,
+// so the product load path (companionFetch -> serverFS -> apiBase) threw on import and 21 rows were recorded as parse-error.
+if (!process.env.VITEST) {
+  const env = { ...process.env, CENSUS_RUN: '1', ...(only && { CENSUS_ONLY: only }),...(ALL && { CENSUS_ALL: '1' }), ...(FAILED && { CENSUS_FAILED: '1' }) };
+  const test = 'src/lib/export/__tests__/editabilityCensusRows.test.ts';
+  const r = spawnSync('nice', ['-n', '19', 'npx', 'vitest', 'run', test, '--maxWorkers=2'], { cwd: ROOT, env, stdio: 'inherit' });
+  process.exit(r.status ?? 1);
+}

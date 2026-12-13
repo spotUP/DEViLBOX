@@ -1,5 +1,6 @@
 // Runs tools/editability-census.ts rows inside the vitest happy-dom env (Tone/DOM-bound exporters fail under bare tsx).
-// Opt-in: does nothing unless CENSUS_ONLY is set (comma list of path substrings). Records into test-data/editability-census.json.
+// Opt-in: does nothing unless CENSUS_ONLY (comma list of path substrings) or CENSUS_RUN (set by `tsx tools/editability-census.ts`)
+// is set. Records into test-data/editability-census.json.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { it } from 'vitest';
@@ -8,7 +9,7 @@ import { PUBLIC, publicFile, servePublicWasm } from '../../../test/servePublicWa
 import type { ScanWorkerLike } from '../../../engine/uade/UadeScanClient';
 import type { UadeWorkletHost } from '../../../engine/uade/uadeWorkletHost';
 
-it.runIf(!!process.env.CENSUS_ONLY)('census rows', async () => {
+it.runIf(!!(process.env.CENSUS_ONLY || process.env.CENSUS_RUN))('census rows', async () => {
   // openSong (sunvox, v2m, td-3, GoatTracker, project rows) and the UADE scan need Web Audio + worklets: the real
   // node-web-audio-api, realtime contexts silenced (no speaker), before Tone loads.
   installRealWebAudio();
