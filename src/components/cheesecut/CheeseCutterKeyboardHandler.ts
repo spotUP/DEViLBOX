@@ -74,6 +74,9 @@ export function handleCheeseCutterKey(e: KeyboardEvent, original: boolean, dryRu
       case 'F2': act = () => ccPlayFrom(ccStartFromBeginning()); break;
       case 'F3': act = () => ccPlayFrom(ccStartFromCursor()); break;
       case 'F4': act = () => { stopPlayback(); }; break;
+      // sequencer.d:853-890: F5/F7 track list views, F6 sequence view
+      case 'F5': case 'F7': act = () => state.setSeqView('tracklist'); break;
+      case 'F6': act = () => state.setSeqView('sequence'); break;
       case 'Backspace': act = () => state.setPlaybackMark(state.orderCursor); break;
     }
     if (!act && (e.key === '-' || e.key === '<' || e.code === 'NumpadDivide') && e.code !== 'NumpadSubtract') {

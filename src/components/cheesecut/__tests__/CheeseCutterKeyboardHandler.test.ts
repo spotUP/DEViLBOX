@@ -40,6 +40,16 @@ describe('CheeseCutter original keys', () => {
     expect(transport.stopPlayback).toHaveBeenCalledOnce();
   });
 
+  it('F5 / F7 show the track list, F6 the sequences', () => {
+    useCheeseCutterStore.setState({ seqView: 'sequence' });
+    expect(key('F5')).toBe(true);
+    expect(useCheeseCutterStore.getState().seqView).toBe('tracklist');
+    key('F6');
+    expect(useCheeseCutterStore.getState().seqView).toBe('sequence');
+    key('F7');
+    expect(useCheeseCutterStore.getState().seqView).toBe('tracklist');
+  });
+
   it('octave keys - + / * < > clamp 0..6', () => {
     key('-'); expect(S().currentOctave).toBe(1);
     key('+'); key('>'); expect(S().currentOctave).toBe(3);

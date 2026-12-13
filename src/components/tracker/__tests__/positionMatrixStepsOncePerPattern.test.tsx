@@ -60,6 +60,8 @@ vi.mock('@/lib/modland/ModlandDetector', () => ({ checkModlandFile: vi.fn(async 
 vi.mock('@stores/useInstrumentTypeStore', () => ({
   useInstrumentTypeStore: { getState: () => ({ resetClassified: () => {}, classifyInstruments: () => {} }) },
 }));
+// CheeseCutterView's right pane (instrument editor) draws envelope canvases this test's canvas stub lacks; not under test here.
+vi.mock('@/components/instruments/controls/CheeseCutterControls', () => ({ CheeseCutterControls: () => null }));
 vi.mock('@/lib/songdb', () => ({ computeSongDBHash: () => '', lookupSongDB: async () => null }));
 const resolverCalls: Array<{ rowsArePositions: boolean }> = [];
 vi.mock('@/lib/tracker/playbackNavigation', async (orig) => {
@@ -99,12 +101,12 @@ async function openSong(path: string, type: string) {
 }
 
 /** The matrix is the first format canvas in the view (above the pattern editor in Hively and MusicLine). */
-function matrixPosts(): Msg[] {
+function matrixPosts(minCanvases = 2): Msg[] {
   const withEl = bridges
     .map((posts) => ({ posts, el: posts.find((m) => m.type === 'init')?.canvas?.el }))
     .filter((b): b is { posts: Msg[]; el: HTMLCanvasElement } => !!b.el && b.el.isConnected);
   withEl.sort((a, b) => (a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
-  expect(withEl.length).toBeGreaterThanOrEqual(2); // matrix + pattern editor both mounted
+  expect(withEl.length).toBeGreaterThanOrEqual(minCanvases); // matrix + pattern editor both mounted
   return withEl[0].posts;
 }
 
@@ -216,10 +218,13 @@ describe('position matrix steps once per pattern played, never per row', () => {
       const { useFormatStore } = await import('@stores/useFormatStore');
       expect(useFormatStore.getState().editorMode).toBe(song.mode);
       const View = await song.view();
+      // CheeseCutter shows one sequencer view at a time (original F5/F6); the matrix lives in the track-list view.
+      if (song.store === 'cc') (await import('@/stores/useCheeseCutterStore')).useCheeseCutterStore.setState({ seqView: 'tracklist' });
       render(<div style={{ width: 1200, height: 800 }}><View /></div>);
       await act(async () => { await new Promise((r) => setTimeout(r, 80)); });
       act(() => runFrames(2));
-      const posts = matrixPosts();
+      // CheeseCutter's track-list view replaces its sequence canvas (original layout), so only the matrix is drawn.
+      const posts = matrixPosts(song.store === 'cc' ? 1 : 2);
 
       const { useSF2Store } = await import('@/stores/useSF2Store');
       const { useCheeseCutterStore } = await import('@/stores/useCheeseCutterStore');

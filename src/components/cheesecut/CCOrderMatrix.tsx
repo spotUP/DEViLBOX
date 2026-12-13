@@ -48,10 +48,10 @@ interface Props {
   currentPosition: number;
   isPlaying: boolean;
   onPositionClick: (pos: number) => void;
-  /** Expanded height (useUIStore.orderMatrixHeight); the matrix's bottom edge drags it. */
-  height: number;
-  collapsed: boolean;
-  onToggleCollapse: () => void;
+  /** Expanded height; omitted, the matrix fills its parent (CheeseCutterView track-list pane). */
+  height?: number;
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
 }
 
 export const CCOrderMatrix: React.FC<Props> = React.memo(({ trackLists, currentPosition, isPlaying, onPositionClick, height, collapsed, onToggleCollapse }) => {

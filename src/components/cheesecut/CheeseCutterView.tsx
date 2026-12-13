@@ -1,21 +1,18 @@
 /**
- * CheeseCutterView — CheeseCutter pattern editor view (DOM mode).
+ * CheeseCutterView — CheeseCutter editor view (DOM mode).
  *
- * Layout (matches the original editor and GTUltraView):
- * +----------------------------------------------+
- * | Toolbar (CheeseCutter info, transport, HW)    |  36px
- * +----------------------------------------------+
- * | Track lists (V1 | V2 | V3, column-aligned)    |  useUIStore.orderMatrixHeight
- * +----------------------------------------------+
- * | PatternEditorCanvas (3 voices' sequences)     |
- * +----------------------------------------------+
+ * Layout matches the original screen (third-party/cheesecutter-src ui.d:350-385):
+ * +-----------------------------------------------------------+
+ * | Toolbar (CheeseCutter info, transport, HW)                 |  36px
+ * +-----------------------------+-----------------------------+
+ * | Sequencer (left half):      | Instrument table (right):   |
+ * | one view at a time, voices  | CheeseCutterControls, with  |
+ * | V1 | V2 | V3 side by side   | the wave/pulse/filter tables|
+ * |  - Sequence (F6): canvas    | tabbed in the same editor   |
+ * |  - Track list (F5/F7)       |                             |
+ * +-----------------------------+-----------------------------+
  *
- * CheeseCutter (src/seq/tracktable.d, sequencer.d) draws each voice's track value
- * (transpose + sequence) inside that voice's own column, above its sequence rows;
- * there is no side panel, so the track lists sit above their voices here.
- *
- * Uses the shared PatternEditorCanvas with FormatChannel[] from
- * useCheeseCutterFormatData, same approach as SF2View / GTUltraView.
+ * Mapping: thoughts/spot/cc-layout-original-2026-12-13.md
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
@@ -27,10 +24,15 @@ import { useCheeseCutterKeyboardHandler } from './CheeseCutterKeyboardHandler';
 import { useCheeseCutterEngine, useCheeseCutterLiveSync } from '@/hooks/useCheeseCutterEngine';
 import { SIDHardwareToggle } from '@/components/common/SIDHardwareToggle';
 import { CCOrderMatrix } from './CCOrderMatrix';
-import { MATRIX_COLLAPSED_HEIGHT } from '@/components/shared/SongOrderMatrix';
-import { useUIStore } from '@/stores/useUIStore';
+import { CheeseCutterControls } from '@/components/instruments/controls/CheeseCutterControls';
+import { Button } from '@/components/ui/Button';
+import type { CCSeqView } from '@/stores/useCheeseCutterStore';
 
 const TOOLBAR_H = 36;
+const SEQ_VIEWS: [CCSeqView, string, string][] = [
+  ['sequence', 'Sequences', 'Sequence view (F6)'],
+  ['tracklist', 'Track List', 'Track list view (F5)'],
+];
 
 export const CheeseCutterView: React.FC = () => {
   const { channels, ghostChannels, currentRow, currentOrderPos, isPlaying, handleCellChange } = useCheeseCutterFormatData();
@@ -51,9 +53,8 @@ export const CheeseCutterView: React.FC = () => {
   const currentSubtune = useCheeseCutterStore((s) => s.currentSubtune);
   const trackLists = useCheeseCutterStore((s) => s.trackLists);
   const orderCursor = useCheeseCutterStore((s) => s.orderCursor);
-  const ordersCollapsed = useUIStore((s) => s.orderMatrixCollapsed);
-  const toggleOrderMatrixCollapsed = useUIStore((s) => s.toggleOrderMatrixCollapsed);
-  const orderMatrixHeight = useUIStore((s) => s.orderMatrixHeight);
+  const seqView = useCheeseCutterStore((s) => s.seqView);
+  const setSeqView = useCheeseCutterStore((s) => s.setSeqView);
 
   useCheeseCutterKeyboardHandler(loaded);
   useCheeseCutterLiveSync();
@@ -129,60 +130,66 @@ export const CheeseCutterView: React.FC = () => {
           writeCount={hwWriteCount}
         />
         <span className="text-dark-border">|</span>
-        <button data-ui="button"
-          className="px-2 py-0.5 text-[10px] bg-dark-bgSecondary hover:bg-dark-bgTertiary text-text-secondary rounded border border-dark-border disabled:opacity-30"
+        <Button variant="default" size="sm"
           onClick={handlePrevPos}
           disabled={orderCursor <= 0}
         >
           Prev
-        </button>
+        </Button>
         <span className="text-accent-primary font-bold text-[11px] min-w-[50px] text-center">
           {orderCursor + 1}/{maxOlLen}
         </span>
-        <button data-ui="button"
-          className="px-2 py-0.5 text-[10px] bg-dark-bgSecondary hover:bg-dark-bgTertiary text-text-secondary rounded border border-dark-border disabled:opacity-30"
+        <Button variant="default" size="sm"
           onClick={handleNextPos}
           disabled={orderCursor >= maxOlLen - 1}
         >
           Next
-        </button>
+        </Button>
       </div>
 
-      {/* Main content: Track lists above the Pattern Editor */}
-      <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
-        {loaded && trackLists.length > 0 && (
-          <div className="flex-shrink-0 overflow-hidden border-b border-dark-border"
-            style={{ height: ordersCollapsed ? MATRIX_COLLAPSED_HEIGHT : orderMatrixHeight }}>
-            <CCOrderMatrix
-              trackLists={trackLists}
-              currentPosition={currentOrderPos}
-              isPlaying={isPlaying}
-              onPositionClick={handlePosClick}
-              height={orderMatrixHeight}
-              collapsed={ordersCollapsed}
-              onToggleCollapse={toggleOrderMatrixCollapsed}
-            />
+      {/* Main content: sequencer left, instrument + tables right (ui.d zone1 / zone2) */}
+      <div className="flex flex-1 min-h-0 overflow-hidden">
+        <div className="flex flex-col flex-[3] min-w-0 min-h-0 border-r border-dark-border">
+          <div role="tablist" aria-label="Sequencer view"
+            className="flex gap-1 px-2 py-1 border-b border-dark-border bg-dark-bgSecondary flex-shrink-0">
+            {SEQ_VIEWS.map(([id, label, tip]) => (
+              <Button variant="ghost" size="sm" key={id} role="tab" aria-selected={seqView === id} title={tip}
+                onClick={() => setSeqView(id)}
+                className={seqView === id ? 'text-accent-primary bg-dark-bgActive' : 'text-text-muted'}>
+                {label}
+              </Button>
+            ))}
+          </div>
+          <div className="flex-1 min-w-0 min-h-0 overflow-hidden">
+            {!loaded || channels.length === 0 ? (
+              <div className="flex items-center justify-center h-full text-text-muted text-sm">
+                {loaded ? 'Loading pattern data...' : 'Drop a .ct file to start editing'}
+              </div>
+            ) : seqView === 'tracklist' ? (
+              <CCOrderMatrix
+                trackLists={trackLists}
+                currentPosition={currentOrderPos}
+                isPlaying={isPlaying}
+                onPositionClick={handlePosClick}
+              />
+            ) : (
+              <PatternEditorCanvas
+                formatColumns={CC_COLUMNS}
+                formatChannels={channels}
+                formatGhostChannels={ghostChannels}
+                formatCurrentRow={currentRow}
+                formatIsPlaying={isPlaying}
+                onFormatCellChange={handleCellChange}
+                onFormatCursorChange={handleCursorChange}
+              />
+            )}
+          </div>
+        </div>
+        {loaded && (
+          <div className="flex-[2] min-w-0 min-h-0 overflow-auto bg-dark-bgSecondary">
+            <CheeseCutterControls />
           </div>
         )}
-
-        {/* Pattern Editor */}
-        <div className="flex-1 min-w-0 min-h-0 overflow-hidden">
-          {loaded && channels.length > 0 ? (
-            <PatternEditorCanvas
-              formatColumns={CC_COLUMNS}
-              formatChannels={channels}
-              formatGhostChannels={ghostChannels}
-              formatCurrentRow={currentRow}
-              formatIsPlaying={isPlaying}
-              onFormatCellChange={handleCellChange}
-              onFormatCursorChange={handleCursorChange}
-            />
-          ) : (
-            <div className="flex items-center justify-center h-full text-text-muted text-sm">
-              {loaded ? 'Loading pattern data...' : 'Drop a .ct file to start editing'}
-            </div>
-          )}
-        </div>
       </div>
     </div>
   );

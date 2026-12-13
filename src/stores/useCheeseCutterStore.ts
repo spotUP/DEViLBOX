@@ -52,6 +52,8 @@ export interface CCWaveTable {
 
 // ── Editor cursor ───────────────────────────────────────────────────────
 
+export type CCSeqView = 'sequence' | 'tracklist';
+
 export interface CCEditorCursor {
   channel: number;   // 0-2
   row: number;
@@ -102,6 +104,8 @@ export interface CheeseCutterState {
   // Editor state
   cursor: CCEditorCursor;
   orderCursor: number;
+  // Left sequencer pane shows one view at a time, as the original (F6 sequence, F5/F7 track list)
+  seqView: CCSeqView;
   playing: boolean;
   playbackPos: CCPlaybackPosition;
   editStep: number;
@@ -128,6 +132,7 @@ export interface CheeseCutterState {
   loadData: (data: CheeseCutterLoadPayload) => void;
   setCursor: (partial: Partial<CCEditorCursor>) => void;
   setOrderCursor: (pos: number) => void;
+  setSeqView: (view: CCSeqView) => void;
   setPlaying: (playing: boolean) => void;
   updatePlaybackPos: (pos: CCPlaybackPosition) => void;
   setCurrentSubtune: (idx: number) => void;
@@ -241,6 +246,7 @@ export const useCheeseCutterStore = create<CheeseCutterState>()(
 
     cursor: { ...INITIAL_CURSOR },
     orderCursor: 0,
+    seqView: 'sequence',
     playing: false,
     playbackPos: { ...INITIAL_PLAYBACK },
     editStep: 1,
@@ -300,6 +306,11 @@ export const useCheeseCutterStore = create<CheeseCutterState>()(
     setOrderCursor: (pos: number) =>
       set((state) => {
         state.orderCursor = pos;
+      }),
+
+    setSeqView: (view: CCSeqView) =>
+      set((state) => {
+        state.seqView = view;
       }),
 
     setPlaying: (playing: boolean) =>
