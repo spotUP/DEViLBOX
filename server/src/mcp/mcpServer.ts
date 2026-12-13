@@ -105,6 +105,8 @@ function textResult(data: unknown) {
  * today is 0x554). The cell stores a plain number with no cap, so the schema only bounds it to 16 bits.
  */
 export const EFF_TYP_MAX = 0xFFFF;
+// XM volume column byte (src/types/tracker.ts): 0 is the empty column, not volume 0.
+const VOLUME_COLUMN_DESC = 'Volume column byte, XM style: 0 = empty (reads back as 0), 0x10-0x50 = set volume 0-64. Omit to leave the column unchanged.';
 const effTypSchema = z.number().int().min(0).max(EFF_TYP_MAX).optional().describe('Effect type (standard below 0x40; format-private ids from 0x500)');
 
 export type BrowserCaller = (method: string, params: Record<string, unknown>) => Promise<unknown>;
@@ -276,7 +278,7 @@ export function createMcpServer({ callBrowser = relayCallBrowser }: { callBrowse
       patternIndex: z.number().int().min(0).optional().describe('Pattern index (default: current)'),
       note: z.union([z.number(), z.string()]).optional().describe('Note: 1-96 (1 = C-0), -12..-1 = the octave below C-0 (c_1..b_1), 97=off, or "C-4"/"c_1"/"OFF"'),
       instrument: z.number().int().min(0).max(128).optional().describe('Instrument (1-128, 0=none)'),
-      volume: z.number().int().min(0).max(255).optional().describe('Volume column'),
+      volume: z.number().int().min(0).max(255).optional().describe(VOLUME_COLUMN_DESC),
       effTyp: effTypSchema.describe('Effect type'),
       eff: z.number().int().min(0).max(255).optional().describe('Effect param'),
       effTyp2: effTypSchema.describe('2nd effect type'),
@@ -298,7 +300,7 @@ export function createMcpServer({ callBrowser = relayCallBrowser }: { callBrowse
         row: z.number().int().min(0),
         note: z.union([z.number(), z.string()]).optional(),
         instrument: z.number().int().min(0).max(128).optional(),
-        volume: z.number().int().min(0).max(255).optional(),
+        volume: z.number().int().min(0).max(255).optional().describe(VOLUME_COLUMN_DESC),
         effTyp: effTypSchema,
         eff: z.number().int().min(0).max(255).optional(),
         effTyp2: effTypSchema,
@@ -362,7 +364,7 @@ export function createMcpServer({ callBrowser = relayCallBrowser }: { callBrowse
       patternIndex: z.number().int().min(0).optional().describe('Pattern index (default: current)'),
       note: z.union([z.number(), z.string()]).optional().describe('Note value'),
       instrument: z.number().int().min(0).max(128).optional(),
-      volume: z.number().int().min(0).max(255).optional(),
+      volume: z.number().int().min(0).max(255).optional().describe(VOLUME_COLUMN_DESC),
       effTyp: effTypSchema,
       eff: z.number().int().min(0).max(255).optional(),
       effTyp2: effTypSchema.describe('2nd effect type'),

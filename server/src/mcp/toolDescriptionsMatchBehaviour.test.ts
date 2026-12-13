@@ -21,4 +21,13 @@ describe('MCP tool descriptions match what the page does', () => {
     expect(d).not.toMatch(/reset/i);
     expect(d).toMatch(/seek_to/);
   });
+
+  // setCell writes only given fields; an omitted volume stays 0, the XM empty byte. Agents read 0 as "volume zero".
+  it('cell tools say volume 0 is the empty column', async () => {
+    for (const name of ['set_cell', 'fill_range']) {
+      const d = (await toolOf(name)).inputSchema.properties?.volume?.description ?? '';
+      expect(d).toMatch(/0 = empty/);
+      expect(d).toMatch(/0x10-0x50/);
+    }
+  });
 });
