@@ -55,7 +55,6 @@ export const SunTronicView: React.FC = () => {
       if (width > 0) setContainerWidth(width);
     });
     ro.observe(el);
-    setContainerWidth(el.clientWidth || 800);
     return () => ro.disconnect();
   }, []);
 

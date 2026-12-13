@@ -48,7 +48,6 @@ export const HivelyView: React.FC<{ width?: number; height?: number }> = () => {
       if (width > 0) setContainerWidth(width);
     });
     ro.observe(el);
-    setContainerWidth(el.clientWidth || 800);
     return () => ro.disconnect();
   }, []);
 

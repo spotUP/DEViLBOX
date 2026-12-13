@@ -56,8 +56,6 @@ export const GTUltraView: React.FC<{ width?: number; height?: number }> = () => 
       if (height > 0) setContainerHeight(height);
     });
     ro.observe(el);
-    setContainerWidth(el.clientWidth || 800);
-    setContainerHeight(el.clientHeight || 600);
     return () => ro.disconnect();
   }, [viewMode]); // each view mode mounts its own container div
 
