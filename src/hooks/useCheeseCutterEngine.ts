@@ -111,7 +111,7 @@ export function ccSequenceWrites(prev: CCSequences, next: CCSequences, seqAddrs:
 }
 
 /**
- * Hook that pushes CheeseCutter sequence edits into the playing CheeseCutterEngine's RAM.
+ * Hook that pushes CheeseCutter voice mutes into the playing CheeseCutterEngine.
  * Call this once in the CheeseCutter view component tree.
  */
 /** Voice mute flags as the engine's mask: bit v set = voice v muted. */
@@ -120,15 +120,11 @@ export function ccMuteMask(channelMutes: boolean[]): number {
 }
 
 export function useCheeseCutterLiveSync(): void {
+  // Sequence edits reach the engine through installCCTrackerProjection (song lifetime); this hook carries mutes.
   useEffect(() => useCheeseCutterStore.subscribe((state, prevState) => {
-    const { addrs, values } = ccSequenceWrites(prevState.sequences, state.sequences, state.sequenceAddrs);
-    const muteChanged = state.channelMutes !== prevState.channelMutes;
-    if (addrs.length === 0 && !muteChanged) return;
+    if (state.channelMutes === prevState.channelMutes) return;
     void import('@/engine/cheesecut/CheeseCutterEngine').then(({ CheeseCutterEngine }) => {
-      if (!CheeseCutterEngine.hasInstance()) return;
-      const engine = CheeseCutterEngine.getInstance();
-      if (addrs.length > 0) engine.writeBytes(addrs, values);
-      if (muteChanged) engine.setMuteMask(ccMuteMask(state.channelMutes));
+      if (CheeseCutterEngine.hasInstance()) CheeseCutterEngine.getInstance().setMuteMask(ccMuteMask(state.channelMutes));
     });
   }), []);
 }

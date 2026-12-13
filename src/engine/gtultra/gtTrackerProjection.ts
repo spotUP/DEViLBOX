@@ -105,6 +105,24 @@ export function sendGTGridEdit(pos: number, channel: number, row: number, update
   if (writes.length) gt.refreshPatternData(writes[0].pattern);
 }
 
+/** Put a format projection (one tracker pattern per order position) into the tracker store. Shared by the GT, SF2 and CheeseCutter projections. */
+export async function setProjectedPatterns(patterns: Pattern[]): Promise<void> {
+  const { useTrackerStore } = await import('@/stores/useTrackerStore');
+  const t = useTrackerStore.getState();
+  useTrackerStore.setState({
+    patterns,
+    patternOrder: patterns.map((_, i) => i),
+    currentPatternIndex: Math.min(t.currentPatternIndex, patterns.length - 1),
+    currentPositionIndex: Math.min(t.currentPositionIndex, patterns.length - 1),
+  });
+}
+
+/** Move the grid to the playing order position when `mode` is the active editor. */
+export async function followPlayingPosition(mode: string, songPos: number): Promise<void> {
+  if ((await import('@/stores/useFormatStore')).useFormatStore.getState().editorMode !== mode) return;
+  (await import('@/stores/useTrackerStore')).useTrackerStore.getState().setCurrentPattern(songPos, true);
+}
+
 let installed = false;
 
 /**
@@ -119,16 +137,8 @@ export function installGTTrackerProjection(): void {
   const project = async () => {
     timer = null;
     if (!(await isGTSong())) return;
-    const { useTrackerStore } = await import('@/stores/useTrackerStore');
     const gt = useGTUltraStore.getState();
-    const patterns = projectGTSong(gt.sidCount * 3, gt.orderData, gt.patternData);
-    const t = useTrackerStore.getState();
-    useTrackerStore.setState({
-      patterns,
-      patternOrder: patterns.map((_, i) => i),
-      currentPatternIndex: Math.min(t.currentPatternIndex, patterns.length - 1),
-      currentPositionIndex: Math.min(t.currentPositionIndex, patterns.length - 1),
-    });
+    await setProjectedPatterns(projectGTSong(gt.sidCount * 3, gt.orderData, gt.patternData));
   };
   useGTUltraStore.subscribe((s, prev) => {
     // One projection per burst: a song load answers with one message per pattern.
@@ -137,9 +147,7 @@ export function installGTTrackerProjection(): void {
     }
     // The grid follows the playing order position.
     if (s.playing && s.playbackPos.songPos !== prev.playbackPos.songPos) {
-      void isGTSong().then(async (yes) => {
-        if (yes) (await import('@/stores/useTrackerStore')).useTrackerStore.getState().setCurrentPattern(s.playbackPos.songPos, true);
-      });
+      void followPlayingPosition('goattracker', s.playbackPos.songPos);
     }
   });
 }

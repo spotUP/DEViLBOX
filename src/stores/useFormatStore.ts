@@ -1712,10 +1712,14 @@ export const useFormatStore = create<FormatStore>()(
       // Populate SF2 store when SF2 format is detected
       if (song.sf2StoreData) {
         useSF2Store.getState().loadSF2Data(song.sf2StoreData);
+        // Grid / Piano Roll / Matrix show and edit the SF2 sequences
+        void import('@/engine/sf2/sf2TrackerProjection').then((m) => m.installSF2TrackerProjection());
       }
       // Populate CheeseCutter store when CheeseCutter format is detected
       if (song.cheeseCutterStoreData) {
         useCheeseCutterStore.getState().loadData(song.cheeseCutterStoreData);
+        // Grid / Piano Roll / Matrix show and edit the CheeseCutter sequences
+        void import('@/engine/cheesecut/ccTrackerProjection').then((m) => m.installCCTrackerProjection());
       }
     },
 
