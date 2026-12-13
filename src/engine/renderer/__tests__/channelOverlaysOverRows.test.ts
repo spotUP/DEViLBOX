@@ -54,7 +54,7 @@ const pattern: PatternSnapshot = {
   channels: OFFSETS.map((_, i) => ({ id: `c${i}`, effectCols: 2, rows: Array.from({ length: 64 }, () => emptyCell) })),
 };
 
-function input(cursorChannel: number, ghostLook?: ThemeSnapshot): TrackerRenderInput {
+function input(cursorChannel: number, ghostLook?: ThemeSnapshot, trackerVisualBg = false): TrackerRenderInput {
   return {
     patterns: ghostLook ? [pattern, { ...pattern, id: 'p1' }] : [pattern], currentPatternIndex: 0, scrollX: 0,
     cursor: { rowIndex: ghostLook ? 0 : 32, channelIndex: cursorChannel, columnType: 'note', digitIndex: 0 },
@@ -64,7 +64,7 @@ function input(cursorChannel: number, ghostLook?: ThemeSnapshot): TrackerRenderI
     ui: {
       useHex: true, blankEmpty: true, showGhostPatterns: !!ghostLook,
       columnVisibility: { flag1: false, flag2: false, probability: false },
-      trackerVisualBg: false, recordMode: false, rowHeight: 24,
+      trackerVisualBg, recordMode: false, rowHeight: 24,
       rowHighlightInterval: 4, rowSecondaryHighlightInterval: 16,
       showBeatLabels: false, noteDisplayOffset: 0, bookmarks: [],
     },
@@ -76,7 +76,7 @@ function input(cursorChannel: number, ghostLook?: ThemeSnapshot): TrackerRenderI
 let rects: Rect[];
 beforeEach(() => { rects = []; });
 
-function renderFrame(cursorChannel: number, ghostLook?: ThemeSnapshot): void {
+function renderFrame(cursorChannel: number, ghostLook?: ThemeSnapshot, trackerVisualBg = false): void {
   const canvas = { getContext: () => stubGl(), width: 0, height: 0 } as unknown as OffscreenCanvas;
   const proto = TrackerGLRenderer.prototype as unknown as RectInternals;
   const real = proto.addRect;
@@ -87,7 +87,7 @@ function renderFrame(cursorChannel: number, ghostLook?: ThemeSnapshot): void {
   try {
     const r = new TrackerGLRenderer(canvas);
     r.resize(WIDTH, HEIGHT, 1);
-    r.render(input(cursorChannel, ghostLook));
+    r.render(input(cursorChannel, ghostLook, trackerVisualBg));
   } finally {
     proto.addRect = real;
   }
@@ -95,7 +95,10 @@ function renderFrame(cursorChannel: number, ghostLook?: ThemeSnapshot): void {
 
 /** Full-height, channel-wide rects: the overlays (the channel border is 1px wide, the row backgrounds 24px high). */
 const overlays = () => rects.map((r, i) => ({ r, i })).filter(({ r }) => r.y === 0 && r.h === HEIGHT && r.w === CH_W);
-const lastRowBackground = () => rects.reduce((last, r, i) => (r.x === 0 && r.w === WIDTH && r.h === 24 && r.color[3] === 1 ? i : last), -1);
+const isFullRow = (r: Rect) => r.x === 0 && r.w === WIDTH && r.h === 24 && r.color[3] === 1;
+/** The edit-row bar is a full row too, in theme.rowCurrent, drawn over the overlays. */
+const isBar = (r: Rect) => isFullRow(r) && r.color.slice(0, 3).every(c => c === 0x22 / 255);
+const lastRowBackground = () => rects.reduce((last, r, i) => (isFullRow(r) && !isBar(r) ? i : last), -1);
 
 describe('channel overlays over the main rows', () => {
   it('draws the selected-channel highlight over the main rows', () => {
@@ -114,6 +117,13 @@ describe('channel overlays over the main rows', () => {
     const stripes = overlays().filter(({ r }) => r.x !== OFFSETS[2]);
     expect(stripes.map(({ r }) => r.x)).toEqual([OFFSETS[1], OFFSETS[3]]);
     for (const { i } of stripes) expect(i).toBeGreaterThan(lastRow);
+  });
+});
+
+describe('edit-row bar', () => {
+  it.each([false, true])('is the solid current-row colour (visual background %s)', (visualBg) => {
+    renderFrame(2, undefined, visualBg);
+    expect(rects.filter(isBar)).toHaveLength(1);
   });
 });
 

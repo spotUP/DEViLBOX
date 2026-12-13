@@ -39,8 +39,7 @@ export const FORMAT_ROLE_TOKENS: Record<FormatThemeRole, readonly ColorKey[]> = 
   rowBg: ['trackerRowEven', 'trackerRowOdd'],
   rowAltBg: ['trackerRowHighlight'],
   rowAltBg2: ['trackerRowHighlight2'],
-  // trackerCenterLine is the band the grid draws on the edit row; without it the user theme's faint glow shows through.
-  cursorRowBg: ['trackerRowCurrent', 'trackerCenterLine'],
+  cursorRowBg: ['trackerRowCurrent'],
   cursorRowText: ['currentRowText', 'trackerCursorRowText'],
   cursorBg: ['trackerRowCursor', 'trackerCursorBg'],
   cursorText: ['trackerCursorText'],
@@ -280,7 +279,7 @@ export function themeSnapshot(theme: Theme): ThemeSnapshot {
   return {
     accent:              c.accent,
     accentSecondary:     c.accentSecondary,
-    accentGlow:          c.trackerCenterLine ?? c.accentGlow,
+    accentGlow:          c.accentGlow,
     rowCurrent:          c.trackerRowCurrent,
     bg:                  c.trackerRowEven,
     rowNormal:           c.trackerRowOdd,

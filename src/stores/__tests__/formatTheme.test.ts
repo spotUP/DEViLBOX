@@ -5,7 +5,7 @@ import {
   fileThemeKeys, orderThemeKeys, furChipThemeKeys, headerThemeKeys, vuMeterLookScale,
   type FormatThemeRegistry,
 } from '../formatTheme';
-import { modernTheme, type Theme, type ThemeColors } from '../useThemeStore';
+import { modernTheme, themes, hardcoreThemes, type Theme, type ThemeColors } from '../useThemeStore';
 
 // Test colours only: not palette data.
 const filled = (fill: string): ThemeColors => ({
@@ -102,8 +102,19 @@ describe('themeSnapshot cursor roles', () => {
   });
   it('draws the edit-row band in the palette cursor-row colour, not the user theme glow', () => {
     const reg: FormatThemeRegistry = { platforms: {}, formats: { bar: { roles: { cursorRowBg: '#1a4d80' } } } };
-    const base: Theme = { ...modern, colors: { ...modern.colors, trackerCenterLine: 'rgba(255, 255, 255, 0.06)' } };
-    expect(themeSnapshot(resolveTheme(base, base, on(['bar']), reg)).accentGlow).toBe('#1a4d80');
+    expect(themeSnapshot(resolveTheme(user, modern, on(['bar']), reg)).rowCurrent).toBe('#1a4d80');
+  });
+  it('gives every app theme a solid bar that differs from the rows', () => {
+    for (const t of [...themes, ...hardcoreThemes]) {
+      const s = themeSnapshot(t);
+      expect(s.rowCurrent, t.id).toMatch(/^#[0-9a-f]{6}$/i);
+      expect([s.bg, s.rowNormal, s.rowHighlight, s.rowSecondaryHighlight], t.id).not.toContain(s.rowCurrent);
+    }
+  });
+  it('gives every format look a solid bar', () => {
+    for (const key of Object.keys(formatThemeRegistry.formats)) {
+      expect(themeSnapshot(resolveTheme(modernTheme, modernTheme, on([key]))).rowCurrent, key).toMatch(/^#[0-9a-f]{6}$/i);
+    }
   });
 });
 

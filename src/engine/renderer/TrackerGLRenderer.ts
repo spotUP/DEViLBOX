@@ -276,7 +276,6 @@ export class TrackerGLRenderer {
     rowNormal:           [0,0,0,1] as [number,number,number,number],
     rowHighlight:        [0,0,0,1] as [number,number,number,number],
     rowSecondaryHighlight: [0,0,0,1] as [number,number,number,number],
-    centerLine:          [0,0,0,1] as [number,number,number,number],
     rowCurrent:          [0,0,0,1] as [number,number,number,number],
     cursor:              [0,0,0,1] as [number,number,number,number],
     cursorSecondary:     [0,0,0,1] as [number,number,number,number],
@@ -480,7 +479,6 @@ export class TrackerGLRenderer {
       this.colors.rowNormal           = parseColor(theme.rowNormal);
       this.colors.rowHighlight        = parseColor(theme.rowHighlight);
       this.colors.rowSecondaryHighlight = parseColor(theme.rowSecondaryHighlight);
-      this.colors.centerLine          = parseRgba(theme.accentGlow);
       this.colors.rowCurrent          = parseColor(theme.rowCurrent);
       this.colors.cursor              = parseColor(theme.cursorBg ?? theme.accent);
       this.colors.cursorSecondary     = parseColor(theme.accentSecondary);
@@ -661,12 +659,8 @@ export class TrackerGLRenderer {
       }
     }
 
-    // Center line highlight
-    {
-      const [r, g, b, a] = colors.centerLine;
-      const alpha = ui.trackerVisualBg ? a * 0.5 : a;
-      this.addRect(0, centerLineTop, width, rowH, [r, g, b, alpha]);
-    }
+    // Edit-row bar: always solid, over the visual background too
+    this.addRect(0, centerLineTop, width, rowH, colors.rowCurrent);
 
     // Cursor caret background — drawn behind text so notes remain readable
     if (!pattern.channels[cursor.channelIndex]?.collapsed) {

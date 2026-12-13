@@ -50,7 +50,7 @@ export function look(device: FormatThemeDevice, c: DeviceCard): FormatThemeDescr
       ...(c.strict ? { bgTertiary: c.chrome, bgHover: c.chrome, bgActive: c.chrome, border: c.chromeText, borderLight: c.chromeText, textMuted: c.chromeText } : {}),
       // The cursor colour belongs to the screen; on the case, accents take the print colour.
       accent: c.chromeText, accentSecondary: c.chromeText, accentHighlight: c.chromeText, textInverse: c.chrome,
-      trackerRowOdd: c.alt, cellEmpty: c.num, trackerCenterLine: c.cur,
+      trackerRowOdd: c.alt, cellEmpty: c.num,
       fontFamily: FONT,
     },
     layers: {

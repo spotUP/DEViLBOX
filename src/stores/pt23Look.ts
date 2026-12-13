@@ -68,7 +68,6 @@ function layoutLook(base: FormatThemeDescriptor | undefined, scopeTrace: string 
           cellEmpty: roles.note ?? undefined,
           // pt2-clone vuMeterColors (gfx/pt2_gfx_vumeter.c): green at the foot, yellow, red at the top.
           vuMeter: '#00ee00', vuMeterRamp: ['#00ee00', '#ffff00', '#ff0000'],
-          trackerCenterLine: roles.cursorRowBg ?? undefined, // solid current row, no glow
           fontFamily: font, buttonRadius: '0',
         },
         layers: {
