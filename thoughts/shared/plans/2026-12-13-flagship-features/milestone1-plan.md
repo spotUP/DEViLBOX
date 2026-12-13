@@ -193,3 +193,9 @@ LOCAL, `http://localhost:5174/?quiet` (dev stack `npm run dev:fullstack`).
      names it (Recommended): one click, nothing lost, adds a library entry per conversion.
    - Download the converted song as a .dbx and keep the original open: no library entries, but the
      user must open the file to hear the result.
+
+## Owner answers (2026-12-13)
+
+1. ADPCM-A may carry music: yes, all 6 voices. The lint rule "reserved for sound effects" must not block a retargeted song; a converted song leaves no free ADPCM-A voice for game sound effects, and the report says so.
+2. Samples exceed the sample ROM: refuse the conversion. The report names the total size, the ROM limit and the instruments that cause the overflow. No automatic rate reduction.
+3. Original song: auto-save the original to the project library first, then open the converted song (SongSource 'retarget', lineage points at the saved original).
