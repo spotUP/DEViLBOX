@@ -53,7 +53,7 @@ export function playingDescriptor(song: TrackerSong): NativeEngineDescriptor | n
 
 /** Where a grid edit of a song goes (one per branch of sendCellEditsToEngine). */
 export type LiveEditRoute =
-  | 'sidwizard-module' | 'fred-module' | 'actionamics-module' | 'monotone-module' | 'kdm-module' | 'piece-module' | 'buz-module' | 't0ast-module' | 'berotracker-module' | 'organya-module' | 'pxtone-module' | 'aon-module' | 'piyopiyo-module' | 'pt3-module' | 'jxs-module' | 'activisionPro-module' | 'protrekkr-module'
+  | 'sidwizard-module' | 'fred-module' | 'actionamics-module' | 'monotone-module' | 'kdm-module' | 'piece-module' | 'buz-module' | 't0ast-module' | 'berotracker-module' | 'organya-module' | 'pxtone-module' | 'aon-module' | 'piyopiyo-module' | 'pt3-module' | 'jxs-module' | 'activisionPro-module' | 'protrekkr-module' | 'jamcracker-module'
   | 'track-index' | 'grid-cell' | 'engine-swap' | 'eagleplayer-module' | 'hippelst-module' | 'med-module' | 'chip-ram' | 'uade-module' | 'none';
 
 /**
@@ -82,6 +82,8 @@ export function liveEditRoute(song: TrackerSong): { route: LiveEditRoute; engine
   if (desc?.key === 'JxsReplayer') return at('jxs-module');
   if (desc?.key === 'ActivisionProReplayer') return at('activisionPro-module');
   if (desc?.key === 'ProTrekkr') return at('protrekkr-module');
+  // JamCracker keeps a UADE layout for its byte encoding, but plays in its own WASM: a chip-RAM write is not heard.
+  if (desc?.key === 'JamCracker') return at('jamcracker-module');
   if (desc && isTrackIndexEngine(desc.key)) return at('track-index');
   if (desc?.gridCellEdits || desc?.gridCellEditsWhen?.(song)) return at('grid-cell');
   if (desc?.liveSwap) return at('engine-swap');
@@ -131,6 +133,11 @@ export async function sendCellEditsToEngine(
     case 'kdm-module': {
       const { applyKdmModuleEdits } = await import('../kdm/kdmModuleEdits');
       await applyKdmModuleEdits(song, edits);
+      break;
+    }
+    case 'jamcracker-module': {
+      const { applyJamCrackerModuleEdits } = await import('../jamcracker/jamCrackerModuleEdits');
+      await applyJamCrackerModuleEdits(song, edits);
       break;
     }
     case 'piece-module': {
