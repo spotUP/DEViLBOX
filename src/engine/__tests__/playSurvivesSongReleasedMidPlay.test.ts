@@ -34,6 +34,7 @@ vi.mock('@lib/import/wasm/OpenMPTSoundlib', () => ({ preloadSoundlib: async () =
 vi.mock('@engine/libopenmpt/OpenMPTEditBridge', () => ({
   ownsSongData: () => true,
   reset: () => undefined,
+  releaseUnlessOwns: () => undefined,
   createModuleForSong: async () => { hook.duringBuild?.(); return null; },
 }));
 vi.mock('@/stores/useNotificationStore', () => ({ notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() } }));

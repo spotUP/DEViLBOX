@@ -1062,6 +1062,17 @@ export async function flush(): Promise<void> {
   }
 }
 
+/**
+ * Release the bridge unless its module holds the song `data` stands for (the
+ * same song reloading keeps it, and its edits). Run before a song reaches the
+ * store: pattern ids are no song identity (every OpenMPT import names its
+ * patterns pat-0, pat-1, ...), so a held module took the next song's
+ * structure sync and was reshaped to it (row 1191).
+ */
+export function releaseUnlessOwns(data: ArrayBuffer | undefined | null): void {
+  if (!ownsSongData(data)) reset();
+}
+
 /** Reset the bridge state (on song unload / new import). */
 export function reset(): void {
   if (_foreignLoads > 0) return;

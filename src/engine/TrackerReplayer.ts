@@ -2424,9 +2424,7 @@ export class TrackerReplayer {
     // the tracker song's: a DJ deck loading its song leaves it alone.
     const songData = song.libopenmptFileData;
     if (!this.isDJDeck) {
-      import('@engine/libopenmpt/OpenMPTEditBridge').then(b => {
-        if (!b.ownsSongData(songData)) b.reset();
-      }).catch(() => {});
+      import('@engine/libopenmpt/OpenMPTEditBridge').then(b => b.releaseUnlessOwns(songData)).catch(() => {});
     }
 
     this.song = song;

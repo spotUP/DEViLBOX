@@ -197,6 +197,9 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
   // A channel without an imported effect column count shows the columns its rows use (1 when its format stores one command).
   fillEffectColumnsFromData(song.patterns);
 
+  // The outgoing song's module leaves the edit bridge before this song's patterns reach the store: held, it took
+  // their structure sync and was reshaped to the new song (row 1191). An import whose parse adopted this song keeps it.
+  (await import('@engine/libopenmpt/OpenMPTEditBridge')).releaseUnlessOwns(song.engine.libopenmptFileData);
   const tracker = useTrackerStore.getState();
   useInstrumentStore.getState().loadInstruments(song.instruments, { skipPreload: true, sourceSong: song.metadata.name });
   // loadInstruments writes the store in a queued microtask; patterns go in
