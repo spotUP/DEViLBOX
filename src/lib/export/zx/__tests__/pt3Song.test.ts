@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { furnaceToPt3, buildZxPt3Tap } from '../pt3Song';
+import { furnaceToPt3, buildZxPt3Tap, nearestBake } from '../pt3Song';
 import type { FurnaceModule } from '../../../import/formats/FurnaceSongParser';
 
 /** One AY song, one order, one pattern: C-4 on channel 0 with instrument 0, nothing elsewhere. */
@@ -150,6 +150,26 @@ describe('furnaceToPt3', () => {
     Object.assign(mod.subsongs[0], { patLen: 64 });
     const r = furnaceToPt3(mod);
     expect(r.lossy.join(' | ')).not.toMatch(/vibrato or E5 pitch on some notes \(dropped/);
+  });
+  it('shares a near bake only within the tolerance of the true pitch, and picks the one closest to it', () => {
+    // Vectrex_Torture ch1 f2082-2111: a bake already ~20c off the true pitch took a share 30c further off (50c, heard flat),
+    // and the first matching bake became canonical even when a later one tracked the true pitch better.
+    const bake = (...offs: number[]): number[] => [0, offs.length, ...offs.flatMap((o) => [1, 15, o & 0xff, (o >> 8) & 0xff])];
+    const base = 30, exact = (): number => 0.3; // true period 30.3; own bake rounds to 30 (17c sharp)
+    const own = bake(0, 0);
+    const far = bake(-1, 0); // 29: 76c off on frame 0
+    const sharpish = bake(1, 0); // 31: 40c flat on frame 0, 23c from own
+    const close = bake(1, 1); // 31, 31
+    expect(nearestBake([sharpish], own, base, exact, 35)).toBeUndefined(); // 40c from the true pitch is past 35c
+    expect(nearestBake([far], own, base, exact, 60)).toBeUndefined();
+    expect(nearestBake([far], own, base, exact, 80)).toBe(far);
+    expect(nearestBake([own], sharpish, base, exact, 0)).toBe(own); // closer to the true pitch than its own bake: no detune
+    const ok = bake(0, 1); // frame 1: 31 is 40c off the true pitch, though only 23c from the own bake
+    expect(nearestBake([ok], own, base, exact, 35)).toBeUndefined();
+    const own2 = bake(1, 1), exact2 = (): number => 0.6; // true 30.6: 31 is 22c flat, 30 is 34c sharp
+    expect(nearestBake([own, close], own2, base, exact2, 35)).toBe(close); // both within 35c: the closer one, not the first
+    expect(nearestBake([own], own2, base, exact2, 35)).toBe(own);
+    expect(nearestBake([own], own2, base, exact2, 20)).toBeUndefined();
   });
   it('switches the sample with a 1-byte 0xD1..0xEF op on note rows and restates it at each pattern start', () => {
     // pt3player.asm PD_LP2: 0xD1..0xEF sets the sample alone; 0xF0..0xFF sets ornament + sample in 2 bytes.

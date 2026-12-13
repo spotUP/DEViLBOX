@@ -175,7 +175,7 @@ function vibPitch(v: Vib, T: number): number {
   const pos = ((v.phase ?? 0) + v.rate * (T - (v.start ?? 0) + 1)) & 63;
   return v.pitch + Math.trunc(((v.depth * VIB_TABLE[pos] * v.fine) >> 4) / 15);
 }
-function sampleBytes(macros: FurnaceMacro[], lossy: Lossy, tickHz: number, toneShift: number, forceEnv = false, basePeriod?: number, linear = true, slide?: VolSlide, vib?: Vib, vibLinear = linear): number[] {
+function sampleBytes(macros: FurnaceMacro[], lossy: Lossy, tickHz: number, toneShift: number, forceEnv = false, basePeriod?: number, linear = true, slide?: VolSlide, vib?: Vib, vibLinear = linear, exact?: number[]): number[] {
   const pick = (code: number): FurnaceMacro | undefined => macros.find((x) => x.code === code && x.length > 0);
   for (const mac of macros) if (mac.length > 0 && ![MACRO_VOL, MACRO_ARP, MACRO_NOISE, MACRO_WAVE, MACRO_PITCH, MACRO_PHASE_RESET, ...ENV_MACROS].includes(mac.code)) lossy.add(`macro code ${mac.code} (pitch or other)`);
   const pitch = basePeriod === undefined ? undefined : pick(MACRO_PITCH);
@@ -196,10 +196,12 @@ function sampleBytes(macros: FurnaceMacro[], lossy: Lossy, tickHz: number, toneS
   const skew = vib?.skew ?? 0, vStart = vib?.start ?? 0;
   const vp = (f: number): number => (vibOn ? vibPitch(vib, Math.max(vStart, at(f + skew))) : 0);
   // engine.cpp calcFreq: linear parts scale the period by 2^(-p/1536), period parts subtract (partial mode mixes them).
+  let raw = false; // exact: the unrounded offsets
   const toPer = (mp: number, vpf = 0): number => {
     let q = vibLinear ? basePeriod! * 2 ** (-vpf / 1536) : basePeriod! - vpf;
     q = linear ? q * 2 ** (-mp / 1536) : q - mp;
-    return Math.round(Math.max(0, Math.min(4095, q)) - basePeriod!);
+    const d = Math.max(0, Math.min(4095, q)) - basePeriod!;
+    return raw ? d : Math.round(d);
   };
   if (vibOn) {
     per = (f: number): number => toPer(0, vp(f));
@@ -275,6 +277,7 @@ function sampleBytes(macros: FurnaceMacro[], lossy: Lossy, tickHz: number, toneS
     }
   }
   const bend = idx.map((_, f) => (per ? per(f) : 0));
+  if (exact) { raw = true; exact.push(...idx.map((_, f) => (per ? per(f) : 0))); raw = false; }
   const reset = pick(MACRO_PHASE_RESET);
   // Phase reset (code 14) restarts the AY envelope; PT3 restarts it on each note, so only a reset after step 0 is lost.
   if (reset && reset.data.slice(1, reset.length).some((x) => x === 1) && w.some((x) => (x & 4) !== 0)) lossy.add('phase reset macro after the first step (envelope restart)');
@@ -295,6 +298,25 @@ function sampleBytes(macros: FurnaceMacro[], lossy: Lossy, tickHz: number, toneS
   while (k > 0 && (out[2 + (k - 1) * 4 + 1] & 15) === 0) k--;
   if (k < idx.length - 1 && out[0] >= k) { out.length = 2 + (k + 1) * 4; out[0] = k; out[1] = k + 1; }
   return out;
+}
+
+/** The bake in cands (PT3 sample bytes) that a bent bake b may share: same loop, length and volume/mixer bytes, and on every
+ *  frame its tone offset plays within near cents of the true pitch (base + exact(i), the unrounded period) or no further
+ *  off than b itself; of those the one with the least summed cents error. undefined when none qualifies. */
+export function nearestBake(cands: number[][], b: number[], base: number, exact: (i: number) => number, near: number): number[] | undefined {
+  const off = (x: number[], i: number): number => ((x[4 + 4 * i] | (x[5 + 4 * i] << 8)) << 16) >> 16;
+  const err = (x: number[], i: number): number => Math.abs(1200 * Math.log2(Math.max(1, base + off(x, i)) / Math.max(1, base + exact(i))));
+  let best: number[] | undefined, bestErr = Infinity;
+  for (const c of cands) {
+    if (c[0] !== b[0] || c[1] !== b[1]) continue;
+    let sum = 0;
+    for (let i = 0; i < b[1] && sum < Infinity; i++) {
+      const e = err(c, i);
+      sum = c[2 + 4 * i] === b[2 + 4 * i] && c[3 + 4 * i] === b[3 + 4 * i] && e <= Math.max(near, err(b, i)) + 1e-9 ? sum + e : Infinity;
+    }
+    if (sum < bestErr) { best = c; bestErr = sum; }
+  }
+  return best;
 }
 
 /** Sample step playing at frame f of a note. */
@@ -540,15 +562,11 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   // frames each bent sample plays (bentOpen: sample, start frame, start position per channel).
   const bentBad = new Map<string, number[]>(), bentFrames = new Map<string, number>();
   const bentOpen: ([string, number, number] | undefined)[] = [];
-  // Bent bakes by their own bytes -> the first bake of the same shape whose tone offsets play every frame within near cents
-  // (bentNear); those share its key, its slot and its bentFrames weight.
+  // Bent bakes by their own bytes -> the earlier bake of the same shape (bentNear) that plays closest to the true pitch
+  // (exact: unrounded period per frame), among those within near cents of it on every frame, or no further off than the
+  // note's own bake; those share its key, its slot and its bentFrames weight.
   const bentCanon = new Map<string, number[]>(), bentNear: number[][] = [];
-  const nearBake = (b: number[], base: number): number[] => {
-    const off = (x: number[], i: number): number => ((x[4 + 4 * i] | (x[5 + 4 * i] << 8)) << 16) >> 16;
-    const per = (x: number[], i: number): number => Math.max(1, base + off(x, i));
-    return bentNear.find((c) => c[0] === b[0] && c[1] === b[1] && Array.from({ length: b[1] }, (_, i) => i).every((i) =>
-      c[2 + 4 * i] === b[2 + 4 * i] && c[3 + 4 * i] === b[3 + 4 * i] && Math.abs(1200 * Math.log2(per(c, i) / per(b, i))) <= near)) ?? (bentNear.push(b), b);
-  };
+  const nearBake = (b: number[], base: number, exact: (i: number) => number): number[] => nearestBake(bentNear, b, base, exact, near) ?? (bentNear.push(b), b);
   /** Frame index a sample of this loop and length plays at position q. */
   const wrap = (loop: number, len: number, q: number): number => (q < len ? q : len <= loop ? len - 1 : loop + ((q - len) % (len - loop)));
   const bentPlay = (ch: number, f: number, k = '', pos = 0): void => {
@@ -572,7 +590,8 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     const pm = ins.macros.some((x) => x.code === MACRO_PITCH && x.length > 0);
     const bends = bend && (vibOn || pm);
     const base = bends ? pt3Period(tune, Math.max(0, Math.min(95, n)), clock) + shift : undefined;
-    const plain = sampleBytes(ins.macros, lossy, tickHz, shift, forceEnv && !ins.macros.some((x) => x.code === MACRO_WAVE && x.length > 0), base, macroLinear, slide, bends && vibOn ? vib : undefined, vibLinear);
+    const exact: number[] = [];
+    const plain = sampleBytes(ins.macros, lossy, tickHz, shift, forceEnv && !ins.macros.some((x) => x.code === MACRO_WAVE && x.length > 0), base, macroLinear, slide, bends && vibOn ? vib : undefined, vibLinear, exact);
     // The noise period is chip state (see noiseTimeline): the same sample may need another period on another note. Its
     // first variant takes the slot of the plain sample; the next ones are extra, up to noiseCap.
     const pk = plain.join(','), variants = noiseVariants.get(pk) ?? [];
@@ -592,7 +611,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
         const flat = sampleBytes(ins.macros, new Lossy(), tickHz, shift, forceEnv && !ins.macros.some((x) => x.code === MACRO_WAVE && x.length > 0), undefined, macroLinear, slide, undefined, vibLinear);
         const tone = (x: number[], i: number): number => (((x[4 + 4 * i] | (x[5 + 4 * i] << 8)) << 16) >> 16) + base! - shift;
         bentBad.set(k, [b[0], ...Array.from({ length: b[1] }, (_, i) => Number(Math.abs(1200 * Math.log2(Math.max(1, tone(flat, wrap(flat[0], flat[1], i))) / Math.max(1, tone(b, i)))) > BENT_CENTS))]);
-        bentCanon.set(k, nearBake(b, base! - shift));
+        bentCanon.set(k, nearBake(b, base! - shift, (i) => shift + exact[wrap(plain[0], plain[1], i)]));
       }
       b = bentCanon.get(k)!; k = b.join(',');
     }
