@@ -30,10 +30,14 @@ function encodeNibbledBits(bits: boolean[]): Uint8Array {
 }
 
 /**
- * Export a TD-3 pattern to a .seq file (146 bytes)
+ * Export a TD-3 pattern to a .seq file (146 bytes).
+ * `base` (a 146-byte .seq: header + the record this pattern was read from) is written over instead of a blank
+ * file: the bytes the grid does not hold (header, record word, the pitch of a rest, the trigger slots past the
+ * last trigger, the reserved word) stay the source's, so an edit changes only the bytes it reaches.
  */
-export function exportTD3PatternToSeq(data: TD3PatternData): Uint8Array {
-  const buffer = new Uint8Array(146);
+export function exportTD3PatternToSeq(data: TD3PatternData, base?: Uint8Array): Uint8Array {
+  const buffer = base && base.length >= 146 ? base.slice(0, 146) : new Uint8Array(146);
+  if (base && base.length >= 146) return writeRecord(buffer, data, true);
   const view = new DataView(buffer.buffer);
   
   // Magic bytes: 0x23985476 (Big Endian)
@@ -53,7 +57,10 @@ export function exportTD3PatternToSeq(data: TD3PatternData): Uint8Array {
   buffer[33] = 0x70;
   buffer[34] = 0x00;
   buffer[35] = 0x00;
-  
+  return writeRecord(buffer, data, false);
+}
+
+function writeRecord(buffer: Uint8Array, data: TD3PatternData, keepUnused: boolean): Uint8Array {
   const dataOffset = 36;
   
   const tieBits: boolean[] = Array(16).fill(false);
@@ -94,8 +101,9 @@ export function exportTD3PatternToSeq(data: TD3PatternData): Uint8Array {
     }
   }
   
-  // Write packed notes (nibbled)
+  // Write packed notes (nibbled). Over a source record, a rest keeps the source pitch and unused slots stay as read.
   for (let i = 0; i < 16; i++) {
+    if (keepUnused && (i >= pitchSequence.length || !pitchSequence[i])) continue;
     const val = pitchSequence[i] || 0;
     buffer[dataOffset + i * 2] = (val >> 4) & 0x0F;
     buffer[dataOffset + i * 2 + 1] = val & 0x0F;
@@ -103,6 +111,7 @@ export function exportTD3PatternToSeq(data: TD3PatternData): Uint8Array {
   
   // Write packed accents (nibbled)
   for (let i = 0; i < 16; i++) {
+    if (keepUnused && i >= accentSequence.length) continue;
     const val = accentSequence[i] ? 0x01 : 0x00;
     buffer[dataOffset + 32 + i * 2] = 0x00;
     buffer[dataOffset + 32 + i * 2 + 1] = val;
@@ -110,6 +119,7 @@ export function exportTD3PatternToSeq(data: TD3PatternData): Uint8Array {
   
   // Write packed slides (nibbled)
   for (let i = 0; i < 16; i++) {
+    if (keepUnused && i >= slideSequence.length) continue;
     const val = slideSequence[i] ? 0x01 : 0x00;
     buffer[dataOffset + 64 + i * 2] = 0x00;
     buffer[dataOffset + 64 + i * 2 + 1] = val;
@@ -120,8 +130,9 @@ export function exportTD3PatternToSeq(data: TD3PatternData): Uint8Array {
   buffer[dataOffset + 97] = data.triplet ? 0x01 : 0x00;
   
   // Length (Active steps)
-  buffer[dataOffset + 98] = 0x00; // High nibble
-  buffer[dataOffset + 99] = data.activeSteps & 0x0F; // Low nibble (1-16)
+  // Length (1-16) as two nibbles: 16 is 01 00, as the loader reads it ((hi << 4) | lo)
+  buffer[dataOffset + 98] = (data.activeSteps >> 4) & 0x0F;
+  buffer[dataOffset + 99] = data.activeSteps & 0x0F;
   
   // Tie and Rest bits (16 bits each, nibbled)
   buffer.set(encodeNibbledBits(tieBits), dataOffset + 102);

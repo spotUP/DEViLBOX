@@ -120,7 +120,7 @@ export interface OpenOptions {
   useLibopenmpt?: boolean;
   uadeMetadata?: UADEMetadata;
   midiOptions?: FileLoadOptions['midiOptions'];
-  /** TD-3 pattern files: replace or append. */
+  /** TD-3 pattern files: replace or append. Unset = replace: opening a file is a song load (the source .seq bytes ride along for export). */
   td3?: { replacePatterns?: boolean; preserveInstruments?: boolean };
   /** Aborting it cancels the open (the loading panel's Cancel does the same); checked between phases. */
   signal?: AbortSignal;
@@ -233,7 +233,8 @@ async function route(kind: SongKind, file: File, o: OpenOptions, companions?: Ma
     midiOptions: o.midiOptions,
     origin: o.origin,
     companionFiles: companions,
-    replacePatterns: o.td3?.replacePatterns,
+    // Append is the import dialog's explicit choice; any other open is a song load (it keeps td3FileData, so the export is the .seq).
+    replacePatterns: o.td3?.replacePatterns ?? true,
     preserveInstruments: o.td3?.preserveInstruments,
   };
   // A module is imported from the read it already has (the dialog's preview,

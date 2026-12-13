@@ -208,6 +208,26 @@ describe('every branch behind openSong is reached through it', { timeout: 120000
       expect(patternOrder.every((i) => patterns[i].channels.some((c) => c.rows.some((r) => r.note > 0)))).toBe(true);
     });
 
+    // Census 2026-12-13: an open without the dialog's choice took the append branch, lost td3FileData and exported .xm.
+    it('an open without a replace/append choice is a song load: unedited export is the source .seq, one note edit moves one pitch byte', async () => {
+      const src = new Uint8Array(bytesOf('public/data/songs/behringer-td-3/Acid Pattern 1.seq'));
+      expect((await openSong({ kind: 'bytes', name: 'Acid Pattern 1.seq', bytes: src.slice().buffer }, { origin: 'mcp' })).ok).toBe(true);
+      const { liveTrackerSong } = await import('@/lib/song/liveSong');
+      const { exportNativeSong } = await import('@/lib/export/nativeExportRouter');
+      const out = await exportNativeSong(liveTrackerSong());
+      expect(out?.filename.endsWith('.seq')).toBe(true);
+      expect(Array.from(out!.data)).toEqual(Array.from(src));
+
+      const tracker = useTrackerStore.getState();
+      const p0 = tracker.patterns[0];
+      const rows = p0.channels[0].rows.map((r, i) => (i === 0 ? { ...r, note: r.note + 1 } : r));
+      tracker.loadPatterns([{ ...p0, channels: [{ ...p0.channels[0], rows }, ...p0.channels.slice(1)] }, ...tracker.patterns.slice(1)]);
+      const edited = await exportNativeSong(liveTrackerSong());
+      const diff = Array.from(edited!.data).flatMap((v, i) => (v === src[i] ? [] : [i]));
+      expect(edited!.data.length).toBe(src.length);
+      expect(diff).toEqual([37]); // first pitch, low nibble (0x0a -> 0x0b)
+    });
+
     it('append mode onto a song with notes keeps its own order and adds the TD-3 patterns at the end', async () => {
       expect((await open('drum_song.mid', bytesOf('public/data/songs/midi/drum_song.mid'))).ok).toBe(true);
       const tracker = useTrackerStore.getState();

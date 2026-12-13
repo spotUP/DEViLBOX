@@ -37,12 +37,13 @@ export function parseTrackerNote(note: string): { semitone: number; octave: numb
   }
 
   // Parse note like "C-4", "F#3", "D#5"
-  const match = note.match(/^([A-G])(#?)(-?\d)$/);
+  // The separator is '-' or '#' ("D-2" is octave 2, never -2)
+  const match = note.match(/^([A-G])([#-]?)(\d)$/);
   if (!match) return null;
 
   const [, noteLetter, sharp, octaveStr] = match;
   const octave = parseInt(octaveStr, 10);
-  const noteName = noteLetter + (sharp || '');
+  const noteName = noteLetter + (sharp === '#' ? '#' : '');
   const semitone = NOTE_TO_SEMITONE[noteName];
 
   if (semitone === undefined) return null;
