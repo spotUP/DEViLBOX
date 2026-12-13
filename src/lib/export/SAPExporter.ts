@@ -148,10 +148,8 @@ function buildRawPOKEYData(
   const fps = options.ntsc ? 60 : 50;
   const samplesPerFrame = 44100 / fps;
 
-  // POKEY writes; songs with no POKEY keep the old TIA-then-everything fallback
-  const pokeyWrites = writes.filter(w => w.chipType === FurnaceChipType.POKEY);
-  const tiaWrites = writes.filter(w => w.chipType === FurnaceChipType.TIA);
-  const allWrites = pokeyWrites.length > 0 ? pokeyWrites : tiaWrites.length > 0 ? tiaWrites : writes;
+  // POKEY writes only: TIA or any other chip's registers poured into POKEY registers are garbage
+  const allWrites = writes.filter(w => w.chipType === FurnaceChipType.POKEY);
 
   // Group by frame
   const frameGroups = groupWritesByFrame(allWrites, samplesPerFrame);
@@ -237,12 +235,9 @@ export async function exportSAP(
 }
 
 /**
- * Check if log contains POKEY-compatible data
+ * Check if log contains POKEY writes
  */
 export function canExportSAP(writes: RegisterWrite[]): boolean {
-  // Check for TIA (which we use for POKEY) or any writes that look like POKEY
-  return writes.some(
-    w => w.chipType === FurnaceChipType.POKEY || w.chipType === FurnaceChipType.TIA ||
-         (w.port >= 0xD200 && w.port <= 0xD21F) // Direct POKEY address
-  );
+  // Same filter buildRawPOKEYData uses, so SAP is offered exactly when it has data to write
+  return writes.some(w => w.chipType === FurnaceChipType.POKEY);
 }

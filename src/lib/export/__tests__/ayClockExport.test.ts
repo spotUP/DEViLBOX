@@ -6,6 +6,7 @@ import { furnaceAyClock, nativeAyClock, nativePokeyNtsc, rescaleAyPeriod, rescal
 import { exportToSNDH, exportToYM } from '../SNDHExporter';
 import { exportToPSG, exportToTAYM } from '../PSGExporter';
 import { exportToSAP, canExportSAP } from '../SAPExporter';
+import { getAvailableFormats } from '../ChipExporter';
 import { FurnaceDispatchPlatform } from '../../../engine/furnace-dispatch/platforms';
 
 const writes: RegisterWrite[] = [
@@ -127,10 +128,21 @@ describe('SAP picks POKEY writes', () => {
     expect(canExportSAP(pokey)).toBe(true);
     expect([...exportToSAP([...pokey, ...other])]).toEqual([...exportToSAP(pokey)]);
   });
-  it('TIA-only songs keep the TIA path', () => {
+  it('a TIA-only capture is not offered SAP and never lands in POKEY registers', () => {
     const tia = pokey.map((w) => ({ ...w, chipType: FurnaceChipType.TIA }));
-    expect([...exportToSAP([...tia, ...other])]).toEqual([...exportToSAP(tia)]);
-    expect([...exportToSAP(tia)]).toEqual([...exportToSAP(pokey)]);
+    expect(canExportSAP(tia)).toBe(false);
+    expect(canExportSAP(other)).toBe(false);
+    expect(getAvailableFormats(tia)).not.toContain('sap');
+    expect(getAvailableFormats(tia)).toContain('tiuna');
+    expect(getAvailableFormats(pokey)).toContain('sap');
+    const sap = exportToSAP([...tia, ...other]);
+    const bin = sap.findIndex((b, i) => b === 0xff && sap[i + 1] === 0xff) + 2;
+    expect([...sap.slice(bin)]).toEqual(new Array(9).fill(0)); // one silent frame, no TIA/AY bytes
+  });
+  it('POKEY output bytes are unchanged (mono, 9-byte frames)', () => {
+    const sap = exportToSAP(pokey);
+    const bin = sap.findIndex((b, i) => b === 0xff && sap[i + 1] === 0xff) + 2;
+    expect([...sap.slice(bin)]).toEqual([0x55, 0xaf, 0, 0, 0, 0, 0, 0, 0, 0x55, 0xaf, 0, 0, 0, 0, 0, 0, 0x01]);
   });
   it('a second POKEY (port bit 0x10) makes a STEREO file with 18-byte frames, chip 2 in bytes 9-17', () => {
     const second: RegisterWrite[] = [
@@ -165,5 +177,14 @@ describe('TAYM states the song clock', () => {
     // first frame sets reg 0 = 0x40 unscaled
     const body = [...t.slice(psg + 16)];
     expect(body.slice(0, 4)).toEqual([0xFF, 0x00, 0x40, ...body.slice(3, 4)]);
+  });
+});
+
+describe('AY8930-only captures', () => {
+  it('are offered VGM but not the plain-AY formats (SNDH, YM, PSG, TAYM, S98)', () => {
+    const ay8930: RegisterWrite[] = [{ timestamp: 0, chipType: FurnaceChipType.AY8930, port: 0, data: 0x10 }];
+    const f = getAvailableFormats(ay8930);
+    expect(f).toContain('vgm');
+    for (const x of ['sndh', 'ym', 'psg', 'taym', 's98'] as const) expect(f).not.toContain(x);
   });
 });

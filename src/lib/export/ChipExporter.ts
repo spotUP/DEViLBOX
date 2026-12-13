@@ -108,7 +108,7 @@ export const FORMAT_INFO: Record<ChipExportFormat, {
     extension: 'sap',
     mimeType: 'application/octet-stream',
     description: 'Atari 8-bit music format for POKEY chip.',
-    supportedChips: [FurnaceChipType.POKEY, FurnaceChipType.TIA]
+    supportedChips: [FurnaceChipType.POKEY]
   },
   tiuna: {
     name: 'TIunA (Atari 2600)',
@@ -202,7 +202,7 @@ export function getAvailableFormats(writes: RegisterWrite[]): ChipExportFormat[]
     formats.push('zsm');
   }
 
-  // SAP requires POKEY-compatible
+  // SAP requires POKEY
   if (canExportSAP(writes)) {
     formats.push('sap');
   }
@@ -317,6 +317,7 @@ export async function exportChipMusic(
       break;
 
     case 'sap':
+      if (!canExportSAP(writes)) throw new Error('SAP needs POKEY register writes; this capture has none');
       data = exportToSAP(writes, {
         name: options.title,
         author: options.author,
