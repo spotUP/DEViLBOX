@@ -269,10 +269,12 @@ function sampleBytes(macros: FurnaceMacro[], lossy: Lossy, tickHz: number, toneS
   const out: number[] = [loop, idx.length];
   for (const [f, t] of idx.entries()) {
     const tone = (toneShift + bend[f]) & 0xffff;
-    const toneOn = (w[t] & 1) !== 0, noiseOn = (w[t] & 2) !== 0, envOn = (w[t] & 4) !== 0;
-    const b0 = (envOn ? 0 : 0x01) | (noiseOn ? ((31 - n[t]) & 31) << 1 : 0);
+    const toneOn = (w[t] & 1) !== 0, envOn = (w[t] & 4) !== 0;
     // ay.cpp outVol = vol * macro / 15; with no slide the PT3 channel volume does that product.
     const vt = slide ? Math.floor(((volAt(at(f)) >> 8) * Math.max(0, Math.min(15, v[t]))) / 15) : v[t];
+    // A silent frame masks its noise: the player lets every noise-enabled channel write the one noise register.
+    const noiseOn = (w[t] & 2) !== 0 && (vt > 0 || envOn);
+    const b0 = (envOn ? 0 : 0x01) | (noiseOn ? ((31 - n[t]) & 31) << 1 : 0);
     const b1 = (Math.max(0, Math.min(15, vt)) & 15) | (toneOn ? 0 : 0x10) | (noiseOn ? 0 : 0x80);
     out.push(b0, b1, tone & 0xff, tone >> 8);
   }
@@ -281,6 +283,44 @@ function sampleBytes(macros: FurnaceMacro[], lossy: Lossy, tickHz: number, toneS
   while (k > 0 && (out[2 + (k - 1) * 4 + 1] & 15) === 0) k--;
   if (k < idx.length - 1 && out[0] >= k) { out.length = 2 + (k + 1) * 4; out[0] = k; out[1] = k + 1; }
   return out;
+}
+
+/** Sample step playing at frame f of a note. */
+const stepAt = (loop: number, len: number, f: number): number => (f < len ? f : loop + ((f - loop) % (len - loop)));
+/** Noise periods a note hears: [sample step, R6] for every frame of the note whose step has noise on. r6: the chip's
+ * noise register per Furnace tick from the note to the channel's next note. len, loop: the (unrolled) step count. */
+function noiseFrames(b: number[], r6: number[], tickHz: number, len = b[1], loop = b[0]): [number, number][] {
+  const r = tickHz / FRAME_HZ, out: [number, number][] = [];
+  for (let f = 0; f < Math.max(1, Math.ceil(r6.length / r - 1e-9)); f++) {
+    const s = stepAt(loop, len, f);
+    if ((b[2 + stepAt(b[0], b[1], s) * 4 + 1] & 0x80) === 0) out.push([s, r6[Math.min(r6.length - 1, Math.floor(f * r + r / 2 + 1e-9))]]);
+  }
+  return out;
+}
+/** Frames of the note on which sample b writes another noise period than Furnace plays. */
+const noiseMisses = (b: number[], r6: number[], tickHz: number): number =>
+  noiseFrames(b, r6, tickHz).filter(([s, v]) => ((b[2 + s * 4] >> 1) & 31) !== v).length;
+/** Sample b with the noise periods of r6. A loop whose noise steps hear more than one period is unrolled by whole cycles
+ * until each step hears one (a song's noise pattern often repeats, so every loop of whole cycles is tried), or to the
+ * steps within MAX_TICKS that miss the fewest frames. */
+function bakeNoise(b: number[], r6: number[], tickHz: number): number[] {
+  const [loop, len] = b, cyc = len - loop;
+  let best: number[] = b, bestMiss = Infinity;
+  for (let n = len; n <= MAX_TICKS; n += cyc) for (let from = n - cyc; from >= loop; from -= cyc) {
+    const per = new Map<number, number>();
+    for (const [s, v] of noiseFrames(b, r6, tickHz, n, from)) if (!per.has(s)) per.set(s, v);
+    const out = [from, n];
+    let held = -1; // steps the note never reaches keep the last period
+    for (let s = 0; s < n; s++) {
+      const at = 2 + stepAt(loop, len, s) * 4, on = (b[at + 1] & 0x80) === 0;
+      held = per.get(s) ?? held;
+      out.push(on && held >= 0 ? (b[at] & ~0x3e) | (held << 1) : b[at], b[at + 1], b[at + 2], b[at + 3]);
+    }
+    const miss = noiseMisses(out, r6, tickHz);
+    if (miss < bestMiss) { best = out; bestMiss = miss; }
+    if (bestMiss === 0) return best;
+  }
+  return best;
 }
 
 /** Smallest period P (ticks) and first tick s with slide[t] === slide[t + P] for every t >= s, when the curve repeats at
@@ -320,8 +360,22 @@ export function furnaceToPt3(m: FurnaceModule, subsong = 0, title = '', author =
   // Per-note pitch-macro samples go first (fewer bent notes), then slides: a lost bend is one note, a lost slide a channel.
   const masks = [7, 3, 5, 6, 1, 2, 4, 0];
   let last: unknown;
-  const fit = (mask: number, bendCap: number, room?: Room, vibCap = 0): Built | null => {
-    try { return buildPt3(m, subsong, title, author, mask, clock, bendCap, room, vibCap); } catch (e) {
+  // Each build with the same build at another noiseCap, for withNoise.
+  const again = new Map<Pt3Song, { built: Built; refit: (noiseCap: number) => Built | null }>();
+  const remember = (built: Built, refit: (noiseCap: number) => Built | null): Built => { again.set(built.song, { built, refit }); return built; };
+  // Extra noise variants of a sample come last: they take only free slots and bytes, and never cost another loss.
+  const withNoise = (song: Pt3Song): Pt3Song => {
+    const { built, refit } = again.get(song)!;
+    const others = (s: Pt3Song): string => s.lossy.filter((l) => !l.startsWith(NOISE_LOSS)).join('|');
+    if (!song.lossy.some((l) => l.startsWith(NOISE_LOSS))) return song;
+    for (let cap = MAX_SAMPLES - built.samples; cap > 0; cap--) {
+      const t = refit(cap);
+      if (t && others(t.song) === others(song)) return t.song;
+    }
+    return song;
+  };
+  const fit = (mask: number, bendCap: number, room?: Room, vibCap = 0, noiseCap = 0): Built | null => {
+    try { return remember(buildPt3(m, subsong, title, author, mask, clock, bendCap, room, vibCap, noiseCap), (cap) => fit(mask, bendCap, room, vibCap, cap)); } catch (e) {
       if (!(e instanceof Error) || !e.message.startsWith('The PT3 module is')) throw e;
       last = e;
       return null;
@@ -366,18 +420,22 @@ export function furnaceToPt3(m: FurnaceModule, subsong = 0, title = '', author =
       if (c < cost) { out = t; cost = c; }
     }
     if (!out) continue;
+    out = withNoise(out);
     if (mask !== 7) for (let ch = 0; ch < 3; ch++) if (!((mask >> ch) & 1)) out.lossy.push(`pitch slides on channel ${ch + 1} (dropped so the module fits 16 KB)`);
     return out;
   }
   throw last;
 }
 
+/** Lossy item for notes that share a sample with another noise period. */
+const NOISE_LOSS = 'noise period on some notes';
+
 /** Free sample and ornament slots a build may give to release tails. */
 interface Room { samples: number; orns: number; keys?: Set<string> }
 /** tailUses: notes released into each tail sample (by sample bytes), cut or not. */
 interface Built { song: Pt3Song; samples: number; orns: number; tailUses: Map<string, number> }
 
-function buildPt3(m: FurnaceModule, subsong: number, title: string, author: string, slideMask: number, clock: number, bendCap = MAX_SAMPLES, room: Room = { samples: 0, orns: 0 }, vibCap = MAX_SAMPLES): Built {
+function buildPt3(m: FurnaceModule, subsong: number, title: string, author: string, slideMask: number, clock: number, bendCap = MAX_SAMPLES, room: Room = { samples: 0, orns: 0 }, vibCap = MAX_SAMPLES, noiseCap = MAX_SAMPLES): Built {
   const lossy = new Lossy();
   const s = m.subsongs[subsong];
   if (!s) throw new Error(`subsong ${subsong} missing`);
@@ -452,34 +510,53 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   };
   // A pitch macro bends by a fraction of the note's period, so its samples are made per note (n: PT3 note played).
   // Past bendCap bent samples (or the sample limit) a bent note falls back to its unbent sample.
-  let bent = 0, vibBent = 0;
+  let bent = 0, vibBent = 0, noiseUsed = 0;
+  const noiseVariants = new Map<string, number[]>(); // sample bytes before bakeNoise -> sample indexes
   // Baked vibrato samples per instrument and per vibrato setting: [PT3 note, sample index].
   const vibNear = new Map<Ins, Map<string, [number, number][]>>();
   // cut (a release tail): 0 when the tail has no free sample slot.
-  const sampleFor = (ins: Ins, shift: number, forceEnv: boolean, n: number, slide?: VolSlide, bend = true, cut = false, vib?: Vib): number => {
+  const sampleFor = (ins: Ins, shift: number, forceEnv: boolean, n: number, slide?: VolSlide, bend = true, cut = false, vib?: Vib, r6?: number[]): number => {
     const vibOn = vib !== undefined && (vib.pitch !== 0 || (vib.depth > 0 && vib.rate > 0));
     const pm = ins.macros.some((x) => x.code === MACRO_PITCH && x.length > 0);
     const bends = bend && (vibOn || pm);
     const base = bends ? pt3Period(tune, Math.max(0, Math.min(95, n)), clock) + shift : undefined;
-    const b = sampleBytes(ins.macros, lossy, tickHz, shift, forceEnv && !ins.macros.some((x) => x.code === MACRO_WAVE && x.length > 0), base, macroLinear, slide, bends && vibOn ? vib : undefined, vibLinear);
+    const plain = sampleBytes(ins.macros, lossy, tickHz, shift, forceEnv && !ins.macros.some((x) => x.code === MACRO_WAVE && x.length > 0), base, macroLinear, slide, bends && vibOn ? vib : undefined, vibLinear);
+    // The noise period is chip state (see noiseTimeline): the same sample may need another period on another note. Its
+    // first variant takes the slot of the plain sample; the next ones are extra, up to noiseCap.
+    const pk = plain.join(','), variants = noiseVariants.get(pk) ?? [];
+    const missed = (i: number): number => noiseMisses(samples[i - 1], r6 ?? [0], tickHz);
+    const near = r6 ? variants.reduce((a, i) => (a === 0 || missed(i) < missed(a) ? i : a), 0) : 0;
+    if (near && (missed(near) === 0 || noiseUsed >= noiseCap || samples.length >= MAX_SAMPLES)) {
+      if (missed(near) > 0) lossy.add(`${NOISE_LOSS} (sample shared with the nearest one)`);
+      if (cut) tailUses.set(pk, (tailUses.get(pk) ?? 0) + 1);
+      return near;
+    }
+    const b = r6 ? bakeNoise(plain, r6, tickHz) : plain;
+    if (r6 && noiseMisses(b, r6, tickHz) > 0) lossy.add(`${NOISE_LOSS} (changes do not fit ${MAX_TICKS} frames)`);
     const k = b.join(',');
     const hit = sampleKey.get(k);
     if (hit !== undefined) return hit;
+    const add = (): number => {
+      samples.push(b); sampleKey.set(k, samples.length);
+      if (r6) noiseVariants.set(pk, [...variants, samples.length]);
+      return samples.length;
+    };
+    if (near) { noiseUsed++; return add(); }
     const vk = !pm && bends ? JSON.stringify([shift, forceEnv, slide, vib, cut]) : '';
     if (bends && ((pm ? bent >= bendCap : vibBent >= vibCap) || samples.length >= MAX_SAMPLES)) {
       // Vibrato/E5 bends by a fraction of the period, so the sample baked for a note k semitones away bends this one
       // by 2^(k/12) times the right amount: under an octave away that is closer than the unbent note.
-      const near = vk ? vibNear.get(ins)?.get(vk)?.reduce<[number, number] | null>((a, c) => (Math.abs(c[0] - n) <= 3 && (!a || Math.abs(c[0] - n) < Math.abs(a[0] - n)) ? c : a), null) : null;
-      if (near) { lossy.add('vibrato or E5 pitch on some notes (sample shared with the nearest baked note)'); return near[1]; }
+      const nearVib = vk ? vibNear.get(ins)?.get(vk)?.reduce<[number, number] | null>((a, c) => (Math.abs(c[0] - n) <= 3 && (!a || Math.abs(c[0] - n) < Math.abs(a[0] - n)) ? c : a), null) : null;
+      if (nearVib) { lossy.add('vibrato or E5 pitch on some notes (sample shared with the nearest baked note)'); return nearVib[1]; }
       lossy.add(pm ? 'pitch macro on some notes (dropped so the module fits)' : 'vibrato or E5 pitch on some notes (dropped so the module fits)');
-      return sampleFor(ins, shift, forceEnv, n, slide, false, cut);
+      return sampleFor(ins, shift, forceEnv, n, slide, false, cut, undefined, r6);
     }
     if (bends) { if (pm) bent++; else vibBent++; }
-    if (cut) tailUses.set(k, (tailUses.get(k) ?? 0) + 1);
-    if (cut && (tailSamples >= room.samples || samples.length >= MAX_SAMPLES || (room.keys && !room.keys.has(k)))) return 0;
+    if (cut) tailUses.set(pk, (tailUses.get(pk) ?? 0) + 1);
+    if (cut && (tailSamples >= room.samples || samples.length >= MAX_SAMPLES || (room.keys && !room.keys.has(pk)))) return 0;
     if (cut) tailSamples++;
     if (samples.length >= MAX_SAMPLES) { lossy.add(`samples past ${MAX_SAMPLES} (sample ${MAX_SAMPLES} reused)`); return MAX_SAMPLES; }
-    samples.push(b); sampleKey.set(k, samples.length);
+    add();
     if (vk) {
       const byIns = vibNear.get(ins) ?? new Map<string, [number, number][]>();
       vibNear.set(ins, byIns.set(vk, [...(byIns.get(vk) ?? []), [n, samples.length]]));
@@ -539,6 +616,62 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   // Rows: Furnace speeds cycle per row (groove); 09 sets speed 1, 0F speed 2. Each row's PT3 delay is the frame
   // difference of the accumulated tick time, so 60 Hz songs and odd speeds keep their timing within one frame.
   const speeds = s.speedPattern?.length ? [...s.speedPattern] : s.speed2 !== s.speed1 ? [s.speed1, s.speed2] : [s.speed1];
+  /** Ticks of row (o, r), the idx-th played row; its 09 and 0F change the speed list first. */
+  const rowTicks = (list: number[], idx: number, o: number, r: number): number => {
+    for (let ch = 0; ch < CHANNELS; ch++) for (const e of cellAt(ch, o, r)?.effects ?? []) {
+      if (e.type === 0x09 && e.value > 0) list[0] = e.value;
+      if (e.type === 0x0f && e.value > 0) { if (list.length < 2) list.push(list[0]); list[1] = e.value; }
+    }
+    return list[idx % list.length];
+  };
+  /** The AY has one noise register (R6). In Furnace only a step of a running noise macro (31 - value) or effect 21xx
+   * writes it, the last channel wins, and the value stays for every later noise-on frame of any channel (ay.cpp tick,
+   * macroInt.cpp doMacro). r6: the register after each tick of the song; starts: the ticks where each channel's sample starts or stops.
+   * shortcut: a looped song plays the first pass's values again; upgrade if a song starts on noise without setting it. */
+  const noiseTimeline = (): { r6: number[]; starts: number[][] } => {
+    const list = [...speeds], r6: number[] = [], starts: number[][] = [[], [], []];
+    const run = starts.map(() => ({ ins: 0, mac: undefined as FurnaceMacro | undefined, pos: 0, wait: 0, began: false, released: false, on: false }));
+    let idx = 0, reg = 0;
+    for (let o = 0; o < endOrder; o++) for (let r = 0; r < orderLen[o]; r++) {
+      const spd = rowTicks(list, idx++, o, r);
+      for (const [ch, c] of run.entries()) {
+        const cell = cellAt(ch, o, r);
+        if (!cell) continue;
+        if (cell.instrument >= 0) c.ins = cell.instrument;
+        const nv = convertFurnaceNoteValue(cell);
+        // A release ends the span only when the tail plays as a sample of its own (releaseIns).
+        if (nv >= 0 && (nv <= 253 || releaseTail(m.instruments[c.ins]?.macros ?? []))) starts[ch].push(r6.length);
+        if (nv === 253) { c.mac = undefined; c.on = false; }
+        else if (nv > 253) c.released = true;
+        // A portamento (03) to a sounding note does not restart the macros.
+        else if (nv >= 0 && !(c.on && cell.effects.some((e) => e.type === 0x03 && e.value > 0))) {
+          Object.assign(c, { mac: m.instruments[c.ins]?.macros.find((x) => x.code === MACRO_NOISE && x.length > 0), pos: 0, wait: 0, began: true, released: false, on: true });
+        }
+        for (const e of cell.effects) if (e.type === 0x21) reg = (31 - e.value) & 31;
+      }
+      for (let t = 0; t < spd; t++) {
+        for (const c of run) {
+          if (!c.mac) continue;
+          if (c.wait > 0) { c.wait--; continue; }
+          const { data, length, delay, speed, loop, release } = c.mac;
+          const rel = release >= 0 && release < length ? release : length, lp = loop >= 0 && loop < length ? loop : -1;
+          c.wait = c.began && delay > 0 ? delay : Math.max(1, speed || 1) - 1;
+          c.began = false;
+          reg = (31 - data[c.pos++]) & 31;
+          if (c.pos > rel && !c.released) c.pos = lp >= 0 && lp < rel ? lp : c.pos - 1;
+          if (c.pos >= length) {
+            if (lp >= 0 && (lp >= rel || rel >= length)) c.pos = lp;
+            else c.mac = undefined;
+          }
+        }
+        r6.push(reg);
+      }
+    }
+    return { r6, starts };
+  };
+  const noise = noiseTimeline();
+  /** R6 per tick from the channel's note at tick t0 to its next note. */
+  const noiseFrom = (ch: number, t0: number): number[] => noise.r6.slice(t0, noise.starts[ch].find((x) => x > t0) ?? noise.r6.length);
   let speedIdx = 0, ticksAt = 0, frames = 0, curDelay = -1, firstDelay = -1;
   const chan = [0, 1, 2].map(() => ({ ins: -1, arp: -1, shift: 0, outSample: -1, outOrn: -1, n: 0, env22: false, autoNum: 0, autoDen: 0, envOut: false,
     // Furnace slide: note (nv), pitch in 1/128 note, target, speed per tick (0 = none), E1/E2 (target becomes the note).
@@ -552,8 +685,8 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     // Furnace outVol (ay.cpp): fOut once no vol macro runs; vmIns/vmTick: the note whose vol macro runs; stale: the
     // register plays fOut instead of the cell volume (brokenOutVol, see settleOutVol).
     fOut: 15, vmIns: -1, vmTick: 0, stale: false,
-    // on: a note sounds and is not released yet.
-    on: false }));
+    // on: a note sounds and is not released yet. r6: noise register per tick of the note (noiseFrom).
+    on: false, r6: undefined as number[] | undefined }));
   const flags = m.compatFlags ?? {};
   // linearPitch 1 before format 237 is the old partial mode (Furnace 0.6.8.3 engine.cpp calcFreq, linearPitch==1):
   // base is the AY period, channel pitch (04 vibrato, E5) scales it through pitchTable, the pitch macro is linear only
@@ -679,12 +812,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   for (let o = 0; o < endOrder; o++) {
     const rows: Array<{ ops: number[]; note: number; args: number[] }[]> = [[], [], []];
     for (let r = 0; r < orderLen[o]; r++) {
-      for (let ch = 0; ch < CHANNELS; ch++) for (const e of cellAt(ch, o, r)?.effects ?? []) {
-        if (e.type === 0x09 && e.value > 0) speeds[0] = e.value;
-        if (e.type === 0x0f && e.value > 0) { if (speeds.length < 2) speeds.push(speeds[0]); speeds[1] = e.value; }
-      }
-      const spd = speeds[speedIdx % speeds.length];
-      speedIdx++;
+      const spd = rowTicks(speeds, speedIdx++, o, r);
       ticksAt += spd;
       // Round half down: a tick at exactly the half-frame belongs to the frame whose midpoint it reaches (same convention as frameTicks).
       let delay = Math.ceil((ticksAt * FRAME_HZ) / tickHz - 0.5 - 1e-9) - frames;
@@ -750,6 +878,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
             st.fnv = nv; st.pos = toPos(nv); st.cur = 0; st.gl = '';
           }
           const isNote = note >= 0x50 && note < 0xc0;
+          if (isNote) st.r6 = noiseFrom(ch, ticksAt - spd);
           if (vibChanged && !isNote && st.on) lossy.add('vibrato or E5 change without a note (held until the next note)');
           // A note whose volume moves before the next note (0A, or cell volumes re-hitting a fade) bakes that curve into its
           // sample at channel volume 15. shortcut: the look-ahead stops at the pattern end; later changes are held.
@@ -784,7 +913,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
           }
           if (st.ins >= 0 && (note !== 0xd0 || cell.instrument >= 0)) {
             const ins = tail ?? instrument(st.ins);
-            const sample = sampleFor(ins, st.shift, st.env22, st.n, st.baked, true, tail !== null, st.vib);
+            const sample = sampleFor(ins, st.shift, st.env22, st.n, st.baked, true, tail !== null, st.vib, st.r6);
             const orn = st.arp >= 0 ? arpWithMacro(ins, st.arpV, st.arp) : ins.orn;
             if (sample === 0) { lossy.add('macro release tail (no free PT3 sample; note cut)'); note = 0xc0; }
             else if (sampleUsesEnv(samples[sample - 1] ?? [])) {
@@ -808,7 +937,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
             }
           }
           for (const e of cell.effects) {
-            if (e.type < 0 || [0x00, 0x04, 0x09, 0x0f, 0x0b, 0x0d, 0x22, 0x23, 0x24, 0x29, 0xe4, 0xe5].includes(e.type)) continue;
+            if (e.type < 0 || [0x00, 0x04, 0x09, 0x0f, 0x0b, 0x0d, 0x21, 0x22, 0x23, 0x24, 0x29, 0xe4, 0xe5].includes(e.type)) continue;
             if (e.type === 0xe3 && e.value === 0) continue;
             if (e.type === 0x0a && (isNote || e.value <= 0 || (st.baked && o === st.bakeO && r <= st.bakeEnd))) continue;
             if (slideOn(ch) && [0x01, 0x02, 0xe1, 0xe2].includes(e.type)) continue;

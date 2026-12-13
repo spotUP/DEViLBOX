@@ -202,4 +202,27 @@ describe('furnaceToPt3', () => {
     ] }] });
     expect(Buffer.from(furnaceToPt3(mod([2, 1])).module).equals(Buffer.from(furnaceToPt3(mod([1])).module))).toBe(true);
   });
+  it('writes the noise period the chip holds, not the one of the instrument that plays the noise', () => {
+    // AY-3-8910_Jam: ins 0 sets noise 31 (R6 0) once, ins 3 on a later channel sets 22 (R6 9) in the same tick. ay.cpp has one
+    // R6: the last write stays, so channel A's noise plays at 9. A later note on channel B (ins 2, R6 12) moves it again.
+    const mac = (code: number, data: number[], loop = 255) => ({ code, length: data.length, loop, release: 255, delay: 0, speed: 1, data });
+    const row = (note = -1, instrument = -1, effects: { type: number; value: number }[] = []) => ({ note, instrument, volume: -1, effects });
+    const periods = (a: unknown[], b: ReturnType<typeof row>[]) => {
+      const mod = Object.assign(tinyModule(), {
+        instruments: [{ macros: a }, { macros: [mac(3, [1]), mac(2, [22])] }, { macros: [mac(3, [1]), mac(2, [19])] }],
+        patterns: new Map([['0_0_0', { rows: [row(48, 0), row(), row(), row()] }], ['0_1_0', { rows: b }]]),
+      });
+      const r = furnaceToPt3(mod), m = r.module, ptr = m[105 + 2] | (m[106 + 2] << 8), loop = m[ptr], len = m[ptr + 1];
+      const step = (f: number) => (f < len ? f : loop + ((f - loop) % (len - loop)));
+      expect(r.lossy).toEqual([]);
+      return Array.from({ length: 24 }, (_, f) => (m[ptr + 2 + 4 * step(f)] >> 1) & 31);
+    };
+    const noise = mac(3, [2], 0), steady = [row(48, 1), row(), row(), row()];
+    expect(periods([noise, mac(2, [31])], steady)).toEqual(Array(24).fill(9));
+    expect(periods([noise], steady)).toEqual(Array(24).fill(9)); // no noise macro: the register is left alone
+    // Rows are 6 ticks: the change lands inside channel A's held note, so its one-step loop is unrolled.
+    expect(periods([noise], [row(48, 1), row(), row(48, 2), row()])).toEqual([...Array(12).fill(9), ...Array(12).fill(12)]);
+    // Effect 21 writes the register too.
+    expect(periods([noise], [row(-1, -1, [{ type: 0x21, value: 11 }]), row(), row(), row()])).toEqual(Array(24).fill(20));
+  });
 });

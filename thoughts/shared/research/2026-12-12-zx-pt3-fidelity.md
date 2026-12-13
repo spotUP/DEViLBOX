@@ -60,3 +60,40 @@ A vibrato cycle plus loop over 64 frames drifts. Fix needs a 16-bit offset in th
 
 `node_modules/.bin/tsx` disappeared mid-run (npx tried to fetch tsx 4.23.16, 404). Worked around with the cached npx tsx; Drifting, Flat Wave, Second_Addition, Vectrex not re-measured.
 vitest not run: other sessions had vitest running.
+
+## 2026-12-13: noise register (ledger rows 1098, 1126)
+
+Invariant: the AY has one noise register (R6). In Furnace only a step of a running noise macro (`31 - value`, ay.cpp) or effect
+21xx writes it, channels run in order so the last one wins, and the value stays for every later noise-on frame of any channel.
+The exporter treated noise as a held value of the playing instrument, with 31 (R6 0) when it had no noise macro.
+
+Judged against PT3's own model: the player ends a frame with `R6 = Ns_Base + AddToNs`. `Ns_Base` (pattern bytes 0x20..0x3F) is
+cleared at each position and added to every channel's offset, so it cannot hold a value per note. The sample noise offset can.
+
+Fix (src/lib/export/zx/pt3Song.ts):
+
+- `noiseTimeline` walks the song once and gives R6 per tick. `noiseFrom` cuts out the span of one note.
+- `bakeNoise` writes those periods into the note's sample. If a looped step hears several periods, it unrolls whole cycles and tries
+  every loop start, up to 64 frames. Jam channel A holds one note over a repeating 48-frame noise pattern, so it needs this.
+- `noiseVariants` / `noiseCap`: the first variant takes the slot of the plain sample. More variants use only free slots and bytes
+  (`withNoise`), and only if no other loss changes. Past that a note uses the variant with the fewest wrong frames and is listed as lossy.
+- A silent frame masks its noise, because the PT3 player lets every noise-enabled channel write R6.
+
+Result, noiseBad per channel A/B/C over the 1500 measured frames. All other bad counts are identical before and after.
+
+| Song | Before | After |
+|---|---|---|
+| AY-3-8910_Jam | 198/0/0 | 0/0/0 |
+| Drifting in Colour | 327/4/0 | 221/0/0 |
+| Vectrex_Torture | 0/26/29 | 0/24/28 |
+| remark_music | 16/1/0 | 0/0/0 |
+| vibe_zone | 0/0/312 | 0/0/0 |
+| AyMate, Flat Wave Society, cardboardmywater, demoscenetypebeat | 0/0/0 | 0/0/0 |
+| Second_Addition | not measured: 22429 bytes > 16384 | same |
+
+Open:
+
+- Drifting in Colour A 221: all 31 samples are used, so notes share a noise variant (216 notes listed as lossy).
+- Vectrex_Torture B 24, C 28: cause not looked at. The exporter lists no noise loss for this song.
+- Jam lists 7 notes whose noise changes do not fit 64 frames. They are not wrong in the measured 1500 frames; the rest is not measured.
+- Not modelled: note delay (ED) shifting a macro start, and a looped song carrying R6 from its end to its start.
