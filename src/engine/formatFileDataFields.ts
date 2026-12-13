@@ -79,6 +79,7 @@ export const FILE_DATA_FIELDS = [
   'tfmFileData',
   'sndhFileData',             // Atari ST SNDH for PsgplayEngine
   'hippelStFileData',         // Jochen Hippel Atari ST playback image for HippelStEngine
+  'furnaceFileData',          // module the Furnace loader opened (.fur .dmf .ftm): the native export saves edits over it
   'nedFileData',              // NerdTracker II .ned the song came from (NedExporter writes edits back)
   'nsfFileData',              // NSF/NSFe a converted Furnace song came from (fileSubsongs reopens another track)
   'gmeFileData',              // NSF/GBS/HES/KSS/SPC/VGM/GYM for GmeEngine (game-music-emu)

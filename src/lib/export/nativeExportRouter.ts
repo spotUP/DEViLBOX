@@ -544,25 +544,36 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
       const r = exportFurnaceModule({ ...s, instruments: [...withFurnaceDefaults(s.instruments)], chip, ...furnaceSettingsForExport(useProjectStore.getState().metadata) });
       return { data: r.bytes, filename: `${baseName}.fur`, warnings: [`${s.format} files stay read-only: your edits are saved as a Furnace module for the ${chip.name}.`, ...r.warnings] };
     } },
-  // FamiTracker (.ftm .0cc .dnm) loads through Furnace, and nothing writes a FamiTracker module: the edited song goes out
-  // as a real .fur from Furnace's own writer, never the FamiTracker bytes under a .fur name (furNoWriter below).
-  { id: 'famiTrackerFur', matches: (s) => !!s.furnaceNative && !!s.uadeEditableFileData && isFamiTrackerModule(s.uadeEditableFileData),
+  // Every song the Furnace loader opened (.fur, DefleMask .dmf, FamiTracker .ftm .0cc .dnm) goes out as a real .fur from
+  // Furnace's own writer with the grid, order and instrument edits; nothing writes .dmf or FamiTracker modules back.
+  { id: 'furnaceFile', matches: (s) => !!s.furnaceNative && !!s.furnaceFileData,
     run: async (s, baseName) => {
-      const { saveEditedFurFileWasm, loadFurFileWasm } = await import('@lib/import/wasm/FurnaceFileOps');
-      const { instrumentsFromLoaded } = await import('@lib/import/parsers/FurnaceToSong');
+      const { saveEditedFurFileWasm, saveFurFileWasm, loadFurFileWasm } = await import('@lib/import/wasm/FurnaceFileOps');
+      const source = s.furnaceFileData!;
+      const { instrumentsFromLoaded, isDMFFile } = await import('@lib/import/parsers/FurnaceToSong');
       const { furnaceIns2 } = await import('./furnaceInstrumentFiles');
       // An instrument goes back only when its INS2 differs from the as-loaded one's: an unedited instrument stays
       // Furnace's own conversion, untouched by the editor's INS2 encoder.
       const ins2Of = (i: InstrumentConfig) => (i.furnace?.furnaceIndex !== undefined ? furnaceIns2(i.name, i.furnace) : undefined);
-      const loaded = new Map((await instrumentsFromLoaded(await loadFurFileWasm(s.uadeEditableFileData!.slice(0))))
+      const loaded = new Map((await instrumentsFromLoaded(await loadFurFileWasm(source.slice(0))))
         .map((i) => [i.furnace?.furnaceIndex, ins2Of(i)]));
+      const unedited = new Uint8Array(await saveFurFileWasm()); // the loaded song saved untouched
       const instruments = s.instruments.flatMap((i) => {
         const now = ins2Of(i);
         const was = loaded.get(i.furnace?.furnaceIndex);
         return now && was && (now.length !== was.length || now.some((b, k) => b !== was[k])) ? [{ index: i.furnace!.furnaceIndex!, ins2: now }] : [];
       });
-      const fur = await saveEditedFurFileWasm(s.uadeEditableFileData!.slice(0), s.furnaceNative!, instruments);
-      return { data: new Uint8Array(fur), filename: `${baseName}.fur`, warnings: ['FamiTracker modules have no writer yet: your song is saved as a Furnace module (.fur), which Furnace and DEViLBOX open.'] };
+      const fur = new Uint8Array(await saveEditedFurFileWasm(source.slice(0), s.furnaceNative!, instruments));
+      const famiTracker = isFamiTrackerModule(source);
+      const dmf = isDMFFile(source);
+      const isFur = !famiTracker && !dmf;
+      // No edit changed what Furnace writes: an unedited .fur is the file it came from (another Furnace version's writer
+      // or compression level would differ byte-wise from this one's).
+      if (isFur && fur.length === unedited.length && fur.every((b, k) => b === unedited[k])) {
+        return { data: new Uint8Array(source.slice(0)), filename: `${baseName}.fur`, warnings: [] };
+      }
+      const from = famiTracker ? 'FamiTracker modules' : dmf ? 'DefleMask modules' : '';
+      return { data: fur, filename: `${baseName}.fur`, warnings: from ? [`${from} have no writer yet: your song is saved as a Furnace module (.fur), which Furnace and DEViLBOX open.`] : [] };
     } },
   // A Furnace song without Neo Geo voices has no module writer: say so rather than hand back the unedited original.
   { id: 'furNoWriter', matches: (s) => !!s.furnaceNative,

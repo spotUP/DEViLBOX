@@ -177,6 +177,8 @@ export interface FormatStore {
   /** NSF/NSFe a converted Furnace song came from: a subsong switch converts another track (lib/import/fileSubsongs) */
   nsfFileData: ArrayBuffer | null;
   nedFileData: ArrayBuffer | null;
+  /** Module the Furnace loader opened (.fur .dmf .ftm), saved over by the native export */
+  furnaceFileData: ArrayBuffer | null;
   /** Track GmeEngine starts (0-based), with gmeFileData */
   gmeTrack: number | null;
   /** Song AsapEngine starts (0-based), with asapFileData; null = the file's default */
@@ -775,6 +777,7 @@ export const useFormatStore = create<FormatStore>()(
     gmeFileData: null,
     nsfFileData: null,
     nedFileData: null,
+    furnaceFileData: null,
     gmeTrack: null,
     asapSong: null,
     nativeSubsongs: null,
@@ -1563,6 +1566,7 @@ export const useFormatStore = create<FormatStore>()(
         state.gmeFileData = (song as any).gmeFileData ?? null;
         state.nsfFileData = (song as any).nsfFileData ?? null;
         state.nedFileData = (song as any).nedFileData ?? null;
+        state.furnaceFileData = (song as any).furnaceFileData ?? null;
         state.gmeTrack = (song as any).gmeTrack ?? null;
         state.asapSong = (song as any).asapSong ?? null;
         // The new song's engine reports its subsongs once it has loaded.
@@ -1934,6 +1938,7 @@ export const useFormatStore = create<FormatStore>()(
       state.gmeFileData = null;
       state.nsfFileData = null;
       state.nedFileData = null;
+      state.furnaceFileData = null;
       state.gmeTrack = null;
       state.asapSong = null;
       state.nativeSubsongs = null;

@@ -130,6 +130,7 @@ export async function parseFurnaceFile(buffer: ArrayBuffer, _fileName: string, s
   try {
     const result = await parseFurnaceFileWasm(buffer, _fileName, subsong);
     console.log(`[FurnaceToSong] WASM success: ${result.patterns.length} patterns, ${result.instruments.length} instruments`);
+    result.furnaceFileData = buffer.slice(0); // the native export saves the edits over it with Furnace's writer
     return result;
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err);
@@ -155,7 +156,7 @@ export async function parseFurnaceFile(buffer: ArrayBuffer, _fileName: string, s
 }
 
 /** Check if a buffer is a DefleMask file (zlib-compressed with .DefleMask magic inside) */
-function isDMFFile(buffer: ArrayBuffer): boolean {
+export function isDMFFile(buffer: ArrayBuffer): boolean {
   const bytes = new Uint8Array(buffer);
   // Uncompressed DMF: starts with ".DefleMask" (0x2E 0x44 0x65)
   if (bytes[0] === 0x2E && bytes[1] === 0x44 && bytes[2] === 0x65) return true;

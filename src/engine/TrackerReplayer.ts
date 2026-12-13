@@ -436,6 +436,8 @@ export interface TrackerSong {
   /** NSF/NSFe a converted Furnace song came from (lib/import/fileSubsongs converts another track on a switch) */
   nsfFileData?: ArrayBuffer;
   nedFileData?: ArrayBuffer;
+  /** Module the Furnace loader opened (.fur, DefleMask .dmf, FamiTracker): the native export saves the edits over it (saveEditedFurFileWasm) */
+  furnaceFileData?: ArrayBuffer;
   /** Track GmeEngine starts (0-based) */
   gmeTrack?: number;
   /** Tracks the file holds (read from its header at import, before any engine loads): the subsong control shows from it. */

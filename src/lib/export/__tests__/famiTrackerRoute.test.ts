@@ -33,7 +33,7 @@ describe('FamiTracker route', () => {
     it('native export writes a .fur that reopens with the grid edits', async () => {
       const { exportNativeSong, selectNativeExporter } = await import('../nativeExportRouter');
       const { loadFurFileWasm } = await import('@lib/import/wasm/FurnaceFileOps');
-      expect(selectNativeExporter(song)?.id).toBe('famiTrackerFur');
+      expect(selectNativeExporter(song)?.id).toBe('furnaceFile');
       const native = song.furnaceNative!;
       const sub = native.subsongs[0];
       const [pi, pat] = [...sub.channels[0].patterns][0];
