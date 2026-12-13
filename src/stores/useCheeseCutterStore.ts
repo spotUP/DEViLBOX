@@ -115,6 +115,14 @@ export interface CheeseCutterState {
   clipboard: CCSequenceRow[] | null;
   /** Per voice: true = muted (sent to the engine as a mask by useCheeseCutterLiveSync). */
   channelMutes: boolean[];
+  /** Per voice: track-list position the original F1 ("play from mark") starts at; Backspace sets it. */
+  playbackMark: number[];
+  /** Start position for the next engine start (F1/F2/F3); NativeEngineRouting takes it once. */
+  pendingPlayStart: CCPlayStart | null;
+  /** Original ';' toggle: note entry also writes the active instrument. */
+  autoInsertInstrument: boolean;
+  /** Original memvalue: last value typed in the instrument/command column (-1 = none); Space re-inserts it. */
+  memValue: number;
 
   // Actions
   loadData: (data: CheeseCutterLoadPayload) => void;
@@ -137,7 +145,21 @@ export interface CheeseCutterState {
   toggleChannelMute: (ch: number) => void;
   /** Mute every other voice; soloing the only unmuted voice again unmutes all. */
   soloChannel: (ch: number) => void;
+  setPlaybackMark: (pos: number) => void;
+  requestPlayStart: (start: CCPlayStart) => void;
+  /** Returns the pending start and clears it. */
+  takePlayStart: () => CCPlayStart | null;
+  toggleAutoInsertInstrument: () => void;
+  setMemValue: (value: number) => void;
+  /** Original ',' key: toggle the tie flag of a row. */
+  toggleTie: (seqIdx: number, row: number) => void;
   reset: () => void;
+}
+
+/** Player start: per-voice track-list positions and per-voice sequence rows. */
+export interface CCPlayStart {
+  trk: number[];
+  seq: number[];
 }
 
 // ── Load payload ────────────────────────────────────────────────────────
@@ -228,6 +250,10 @@ export const useCheeseCutterStore = create<CheeseCutterState>()(
     redoStack: [],
     clipboard: null,
     channelMutes: [...NO_MUTES],
+    playbackMark: [0, 0, 0],
+    pendingPlayStart: null,
+    autoInsertInstrument: true,
+    memValue: -1,
 
     loadData: (data: CheeseCutterLoadPayload) =>
       set((state) => {
@@ -301,7 +327,7 @@ export const useCheeseCutterStore = create<CheeseCutterState>()(
 
     setCurrentOctave: (octave: number) =>
       set((state) => {
-        state.currentOctave = Math.max(0, Math.min(7, octave));
+        state.currentOctave = Math.max(0, Math.min(6, octave)); // original range 0..6
       }),
 
     setCurrentInstrument: (inst: number) =>
@@ -314,6 +340,38 @@ export const useCheeseCutterStore = create<CheeseCutterState>()(
         const seq = state.sequences[seqIdx];
         if (!seq || row < 0 || row >= seq.rows.length) return;
         (seq.rows[row] as Record<string, number | boolean>)[field] = value;
+      }),
+
+    setPlaybackMark: (pos: number) =>
+      set((state) => {
+        state.playbackMark = [pos, pos, pos];
+      }),
+
+    requestPlayStart: (start: CCPlayStart) =>
+      set((state) => {
+        state.pendingPlayStart = start;
+      }),
+
+    takePlayStart: () => {
+      const start = get().pendingPlayStart;
+      if (start) set((state) => { state.pendingPlayStart = null; });
+      return start;
+    },
+
+    toggleAutoInsertInstrument: () =>
+      set((state) => {
+        state.autoInsertInstrument = !state.autoInsertInstrument;
+      }),
+
+    setMemValue: (value: number) =>
+      set((state) => {
+        state.memValue = value;
+      }),
+
+    toggleTie: (seqIdx: number, row: number) =>
+      edit((state) => {
+        const r = state.sequences[seqIdx]?.rows[row];
+        if (r) r.tied = !r.tied;
       }),
 
     eraseEvent: (seqIdx: number, row: number) =>

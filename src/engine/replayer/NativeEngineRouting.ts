@@ -1082,7 +1082,20 @@ export async function startNativeEngines(
       const mult = ccState.speedMultiplier || 1;
 
       const { ccPlaybackImage } = await import('../cheesecut/ccTrackerProjection');
-      await cc.loadAndPlay(ccPlaybackImage(song.cheeseCutterFileData), 0, mult);
+      const image = ccPlaybackImage(song.cheeseCutterFileData);
+      // Original F1/F3 start offsets (player.d initPlayOffset): pointer bytes before init, sequence row after.
+      const start = ccState.takePlayStart();
+      const offset = start
+        ? (await import('../cheesecut/ccPlayOffset')).ccPlayOffsetWrites(new Uint8Array(image), ccState.version, start.trk, start.seq)
+        : null;
+      if (offset) {
+        const mem = new Uint8Array(image);
+        for (const w of offset.beforeInit) mem[w.addr] = w.value;
+      }
+      await cc.loadAndPlay(image, 0, mult);
+      if (offset && offset.afterInit.length) {
+        cc.writeBytes(offset.afterInit.map((w) => w.addr), offset.afterInit.map((w) => w.value));
+      }
 
       // Enable ASID/WebUSB hardware output if setting is on
       const { useSettingsStore } = await import('@stores/useSettingsStore');
