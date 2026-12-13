@@ -109,6 +109,10 @@ export function isNonSongAsset(relPath: string): boolean {
   if (/\.(dmw|dmp)$/.test(lower)) return true;
   // Office/PDF documents ride along in rip sets (nsf/!Composer Notes!.doc, !NSF MASTER LIST!.xls): notes, never songs.
   if (/\.(docx?|xlsx?|pdf|rtf)$/.test(lower)) return true;
+  // Audio recordings (nsf/Family Trainer - Aerobics Studio Sample 1.wav) are samples or renders, never a tracker song.
+  if (/\.(wav|flac|mp3)$/.test(lower)) return true;
+  // NES DPCM samples (nsf/!DPCM Sample Collection!/*.dmc) share .dmc with Atari Delta Music Composer; no Atari module lives in the NES set.
+  if (lower.startsWith('nsf/') && lower.endsWith('.dmc')) return true;
   return lower.startsWith('deflemask/') && !lower.endsWith('.dmf');
 }
 

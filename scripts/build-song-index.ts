@@ -205,6 +205,14 @@ function withoutCompanions(_dir: string, files: string[]): string[] {
     && !(existsSync(`${f}.info`) && isWorkbenchToolIcon(headOf(`${f}.info`, 0x31))));
 }
 
+/** No NUL and at least 90% printable (Latin-1 or tab/CR/LF): a readme or source file, never song data. Word-processor
+ *  notes carry a few control bytes (appetizer/lieder/Bitte Lesen ! = Appetizer:Write, 0x03/0x06). */
+function isTextNote(head: Uint8Array): boolean {
+  if (head.includes(0)) return false;
+  const printable = head.filter((b) => (b >= 0x20 && b !== 0x7f) || b === 0x09 || b === 0x0a || b === 0x0d).length;
+  return printable >= head.length * 0.9;
+}
+
 /** Every song file with the format (and chip) it detected as, so a file can be
  *  found by name and reported against its format's row. */
 const allSongFiles: Array<{ path: string; formatKey: string | null; subformat?: string }> = [];
@@ -214,8 +222,13 @@ function addRows(dirLabel: string, dir: string, allFiles: string[], subformat?: 
   if (files.length === 0) return;
   const byFormat = new Map<string | null, string[]>();
   for (const f of files) {
-    const det = detectFormatFromContent(basename(f).toLowerCase(), headOf(f));
+    const head = headOf(f);
+    const det = detectFormatFromContent(basename(f).toLowerCase(), head);
     const key = det?.key ?? null;
+    // Plain text that no format claims (appetizer/lieder/Bitte Lesen !), or claimed only by a name prefix
+    // (nsf/.../nsf.cpp), is a note or source file. A format's own extension keeps text-headed songs (RAD, EdLib).
+    // An empty file (nsf/.../NSFDialogModel.h) holds no song either.
+    if (head.length === 0 || (isTextNote(head) && !det?.extRegex?.test(basename(f).toLowerCase()))) continue;
     const list = byFormat.get(key);
     if (list) list.push(f); else byFormat.set(key, [f]);
     allSongFiles.push({ path: webPath(f), formatKey: key, ...(subformat ? { subformat } : {}) });

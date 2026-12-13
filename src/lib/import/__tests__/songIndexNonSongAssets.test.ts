@@ -41,6 +41,15 @@ describe('song index lists no DefleMask assets as songs', () => {
     expect(files.map(([p]) => p).filter((p) => /\.(docx?|xlsx?|ins)$|\/ins\.[^/]+$/i.test(p))).toEqual([]);
   });
 
+  // Census 2026-12-13: nsf DPCM samples (.dmc, detected as ASAP), .wav recordings and the appetizer readme were indexed.
+  it('treats audio recordings, NES DPCM samples and text notes as non-songs', () => {
+    expect(isNonSongAsset('nsf/Family Trainer - Aerobics Studio Sample 1.wav')).toBe(true);
+    expect(isNonSongAsset('nsf/!DPCM Sample Collection!/00.dmc')).toBe(true);
+    expect(isNonSongAsset('asap/song.dmc')).toBe(false);
+    const files = (JSON.parse(readFileSync(join(repoRoot, 'public/data/songs/files.json'), 'utf8')) as { files: [string, string | null][] }).files;
+    expect(files.map(([p]) => p).filter((p) => /\.(wav|flac|mp3|cpp|h)$|^\/data\/songs\/nsf\/.*\.dmc$|\/Bitte Lesen !$/i.test(p))).toEqual([]);
+  });
+
   // Census 2026-12-12: appetizer/Appetizer (the editor's hunk executable, WBTOOL icon) was the dir's first "song".
   it('skips a Workbench program beside the songs', () => {
     const icon = (n: string) => new Uint8Array(readFileSync(join(repoRoot, 'public/data/songs/appetizer', n)));
