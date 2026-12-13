@@ -317,8 +317,8 @@ describe('card looks', () => {
     expect(n).toBeGreaterThan(10);
   });
 
-  // Owner decision 2026-12-13: every retro skin uses one art-pixel size, controls carry a one-pixel border, labels none.
-  it('puts every bitmap look on the pixel grid with a one-pixel control border and borderless labels', () => {
+  // Owner decision 2026-12-13: every retro skin uses one art-pixel size, controls carry the look's --ft-border, labels none.
+  it("puts every bitmap look on the pixel grid with each look's control border and borderless labels", () => {
     const looks = { ...formatThemeRegistry.platforms, ...formatThemeRegistry.formats };
     let n = 0;
     for (const [key, d] of Object.entries(looks)) {
@@ -333,7 +333,7 @@ describe('card looks', () => {
     const css = readFileSync('src/styles/card-look.css', 'utf8').replace(/\s+/g, ' ');
     const grid = '[data-format-treatments~="pixelGrid"]';
     const both = `:is(${grid}, [data-format-treatments~="panelBevel"])`;
-    expect(css).toMatch(new RegExp(`${grid.replace(/[[\]~]/g, '\\$&')} body :is\\(button, [^{]*select, textarea, input:not\\([^{]*\\{ border-width: 1px !important; border-style: solid !important; \\}`));
+    expect(css).toMatch(new RegExp(`${grid.replace(/[[\]~]/g, '\\$&')} body :is\\(button, [^{]*select, textarea, input:not\\([^{]*\\{ border-width: var\\(--ft-border\\) !important; border-style: solid !important; \\}`));
     expect(css).toContain(`${both} body :is(label, [data-ui="badge"], span.instrument-badge, .instrument-badge--role > span) { border-width: 0 !important; }`);
     expect(css).toContain(`${both} body :is([data-ui="badge"], span.instrument-badge, .instrument-badge--role > span) { padding: 2px 4px !important; font-weight: 400 !important; }`);
     expect(css).toContain(`${both} body svg.lucide { width: 16px !important; height: 16px !important;`);

@@ -38,7 +38,7 @@ describe('resolveEntryProfile', () => {
 
 describe('keyboard preferences migration', () => {
   it('adds editBehaviour = follow-keymap to a version-0 state and keeps the rest', () => {
-    expect(migrateKeyboardPrefs({ activeScheme: 'protracker' }, 0)).toEqual({ activeScheme: 'protracker', editBehaviour: 'follow-keymap' });
+    expect(migrateKeyboardPrefs({ activeScheme: 'protracker' }, 0)).toEqual({ activeScheme: 'protracker', editBehaviour: 'follow-keymap', useGlobalSchemeFor: {} });
   });
   it('keeps a valid stored choice, replaces an invalid one', () => {
     expect(migrateKeyboardPrefs({ editBehaviour: 'openmpt' }, 1).editBehaviour).toBe('openmpt');
