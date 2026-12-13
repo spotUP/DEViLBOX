@@ -23,6 +23,8 @@ type Pair = readonly [light: string, dark: string];
 /** The mock's structural keys of one card (mock names; `dkin` is `darkInput`). */
 export interface CardStructure {
   font?: CardFont;
+  /** One virtual screen pixel in CSS px (integer): every length, border and glyph pixel is a multiple of it, one text size (treatment `pixelGrid`). */
+  px?: number;
   bevel?: Pair; btnBevel?: Pair;
   btnBg?: string; btnBorder?: string; btnText?: string;
   /** OctaMED v4 bevel direction: light top and right, dark bottom and left, 2 px sides. */
@@ -64,7 +66,8 @@ const MONO = 'ui-monospace, Menlo, monospace';
 const FONTS: Record<Exclude<CardFont, 'mono'>, LayerFont> = {
   pt: { family: "'PT2', monospace", cellPx: 8, rowPx: 12, url: '/fonts/pt2.ttf', big: PT2_BIG_FONT }, // @font-face in pt23-components.css
   ps2p: { family: "'PressStart2P', monospace", cellPx: 8, rowPx: 12, url: '/fonts/pressstart2p.ttf', big: PT2_BIG_FONT },
-  pet: { family: "'X16Petscii', monospace", cellPx: 8, rowPx: 12, uppercase: true, url: '/fonts/x16-petscii.ttf', big: PT2_BIG_FONT },
+  // Unscii8 (same 8 px cell) draws the glyphs PETSCII lacks (arrows, bars), so no fallback glyph breaks the pixel grid.
+  pet: { family: "'X16Petscii', 'Unscii8', monospace", cellPx: 8, rowPx: 12, uppercase: true, url: '/fonts/x16-petscii.ttf', big: PT2_BIG_FONT },
   atari8: { family: "'Atari8', monospace", cellPx: 8, rowPx: 12, url: '/fonts/atari8.ttf', big: PT2_BIG_FONT },
   atarist: { family: "'AtariST', monospace", cellPx: 16, rowPx: 16, url: '/fonts/atarist.ttf', big: PT2_BIG_FONT },
   zx: { family: "'ZXSpectrum', monospace", cellPx: 16, rowPx: 16, url: '/fonts/zxspectrum.ttf', big: PT2_BIG_FONT },
@@ -91,9 +94,14 @@ function layersOf(s: CardStructure): FormatThemeLayers {
   if (font) {
     treatments.push('pixelFont');
     cssVars['--ft-font-px'] = `${font.cellPx}px`;
-    cssVars['--ft-font-row'] = `${font.rowPx ?? font.cellPx}px`;
+    // a pixel-grid machine draws text rows edge to edge (C64: 40x25 cells of 8x8, no line gap)
+    cssVars['--ft-font-row'] = `${s.px ? font.cellPx : font.rowPx ?? font.cellPx}px`;
     if (font.uppercase) cssVars['--ft-case'] = 'uppercase';
-    Object.assign(cssVars, largeFontVars(font));
+    if (!s.px) Object.assign(cssVars, largeFontVars(font)); // a pixel-grid machine has one text size
+  }
+  if (s.px) {
+    treatments.push('pixelGrid');
+    cssVars['--ft-px'] = String(s.px);
   }
   if (s.btnBg || s.btnBorder || s.btnText) {
     treatments.push('buttonFace');
@@ -247,16 +255,16 @@ const EDITOR_STRUCTURE: Record<string, CardStructure> = {
   'impulse-tracker-2': { font: 'vga' },
   openmpt: { inBevel: true },
   furnace: { font: 'vga' },
-  'goattracker-2': { font: 'pet' },
-  'sid-factory-ii': { font: 'pet' },
+  'goattracker-2': { font: 'pet', px: 1 },
+  'sid-factory-ii': { font: 'pet', px: 1 },
   'vortex-tracker-ii': { font: 'zx' },
   'scream-tracker-3': { shadow: '#716748' }, // border #6d6345 lightened in hue: 3:1 from the label text #1f1a0c
   'scream-tracker-2': { font: 'vga' },
   'soundtracker-pro-ii': { font: 'topaz' },
   deflemask: { font: 'vga' },
   'madtracker-2': { font: 'vga' },
-  cheesecutter: { font: 'pet' },
-  'sid-wizard': { font: 'pet' },
+  cheesecutter: { font: 'pet', px: 1 },
+  'sid-wizard': { font: 'pet', px: 1 },
   digibooster: { font: 'topaz' },
   soundmon: { font: 'topaz' },
   'art-of-noise': { font: 'topaz' },

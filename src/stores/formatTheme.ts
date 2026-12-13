@@ -63,6 +63,7 @@ export type FormatThemeTreatment =
   | 'strict'      // fixed hardware palette: no blended or opacity shades
   | 'bevelTopRight' // OctaMED v4 bevel: light top and right, dark bottom and left, 2 px sides
   | 'flat'        // no bevels, no shadows
+  | 'pixelGrid'   // one virtual screen pixel of --ft-px CSS px: the whole page zoomed by that integer (card-look.css)
   | 'bevel'       // raised buttons
   | 'panelBevel'  // the whole ProTracker 2.3 look (src/styles/pt23-look.css); the mock's `panelBevel` key is `panelFrame` here
   | 'panelFrame'  // 2px bevel frame on the pattern, the side lists and the scopes (--ft-panel-light / --ft-panel-dark)

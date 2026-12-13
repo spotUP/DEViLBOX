@@ -294,6 +294,11 @@ describe('card looks', () => {
       const font = d.layers?.font;
       if (!font?.url) continue; // no bitmap face (mono)
       n++;
+      const vars0 = d.layers?.cssVars;
+      if (d.layers?.treatments?.includes('pixelGrid')) { // one text size on a pixel-grid machine: no large face
+        expect(vars0?.['--ft-font-large'], key).toBeUndefined();
+        continue;
+      }
       expect(font.big, key).toBeTruthy();
       expect(font.big!.family, `${key} big face is PT2Big (no real big font)`).toMatch(/^'PT2Big'/);
       const vars = d.layers?.cssVars;

@@ -26,6 +26,35 @@
 }
 
 /*
+ * One virtual screen pixel (owner 2026-12-13, SID editors: "we need to simulate using one pixel size ...
+ * everything has to be exactly on the pixel grid like a c64 would"). The page is laid out at one CSS px
+ * per machine pixel (pixelFont pins every text to the 8 px cell in src/index.css) and zoomed by the
+ * integer --ft-px, so every glyph pixel, border, padding and gap lands on whole multiples of it.
+ * Viewport units inside the zoom count the unzoomed viewport, so the app root takes the viewport
+ * divided by the scale (rounded down to whole pixels) and the h-screen/w-screen shells fill it. Canvases and images
+ * are scaled whole-pixel, never smoothed.
+ * shortcut: lengths that come out fractional from layout (flex shares, centring, percentages) stay off the grid; measured per look, see the ledger.
+ */
+[data-format-treatments~="pixelGrid"] {
+  zoom: var(--ft-px);
+}
+[data-format-treatments~="pixelGrid"] #root {
+  /* whole virtual pixels: an odd window width would put every box after the first flex split half a pixel off */
+  width: round(down, calc(100vw / var(--ft-px)), 1px);
+  height: round(down, calc(100vh / var(--ft-px)), 1px);
+  overflow: hidden;
+}
+[data-format-treatments~="pixelGrid"] #root .h-screen {
+  height: 100%;
+}
+[data-format-treatments~="pixelGrid"] #root .w-screen {
+  width: 100%;
+}
+[data-format-treatments~="pixelGrid"] :is(canvas, img, video) {
+  image-rendering: pixelated;
+}
+
+/*
  * Square corners on everything in a card look, as ProTracker 2.3 has in pt23-components.css
  * (owner 2026-12-13: "many chips/labels still dont look pixeled"): a rounded corner is drawn
  * with blended pixels. Device looks keep their radii: the case and its buttons are round plastic.
