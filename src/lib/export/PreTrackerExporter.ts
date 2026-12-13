@@ -66,9 +66,16 @@ export async function patchPreTrackerCells(buf: Uint8Array, patterns: Pattern[],
 export async function exportAsPreTracker(
   originalFilename?: string,
   patterns?: Pattern[],
+  fileData?: ArrayBuffer | null,
 ): Promise<PreTrackerExportResult> {
+  // No running engine: the song's own loaded bytes are the file; wave/instrument edits live only in the engine.
   if (!PreTrackerEngine.hasInstance()) {
-    throw new Error('PreTracker engine not loaded');
+    if (!fileData) throw new Error('PreTracker engine not loaded and the song holds no .prt bytes');
+    const buf = new Uint8Array(fileData).slice();
+    const warnings: string[] = [];
+    if (patterns) await patchPreTrackerCells(buf, patterns, warnings);
+    const baseName = originalFilename?.replace(/\.[^.]+$/, '') ?? 'pretracker';
+    return { data: new Blob([buf], { type: 'application/octet-stream' }), filename: `${baseName}.prt`, warnings };
   }
 
   const engine = PreTrackerEngine.getInstance();
