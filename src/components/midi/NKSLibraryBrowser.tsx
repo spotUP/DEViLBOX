@@ -19,6 +19,7 @@ import {
 } from '@/stores/useNKSLibraryStore';
 import { Button } from '@components/ui/Button';
 import { notify } from '@stores/useNotificationStore';
+import { useIsCoarsePointer } from '@hooks/useBreakpoint';
 import { useKontaktStore } from '@stores/useKontaktStore';
 
 
@@ -109,12 +110,14 @@ const LibraryRow = React.memo(({
   </div>
 ));
 
-const NKSPresetRow = React.memo(({ preset, onLoad }: {
+const NKSPresetRow = React.memo(({ preset, onLoad, coarsePointer }: {
   preset: NKSPreset;
   onLoad: (preset: NKSPreset) => void;
+  coarsePointer: boolean;
 }) => (
   <div
     className="flex items-center gap-2 px-3 py-1.5 hover:bg-dark-bgHover cursor-pointer group border-b border-dark-border/30"
+    onClick={coarsePointer ? () => onLoad(preset) : undefined}
     onDoubleClick={() => onLoad(preset)}
     title="Double-click to load"
   >
@@ -136,8 +139,8 @@ const NKSPresetRow = React.memo(({ preset, onLoad }: {
     <Button
       variant="ghost"
       size="sm"
-      className="opacity-0 group-hover:opacity-100 text-[9px] px-1.5 py-0.5 border border-accent-primary/40 text-accent-primary bg-accent-primary/10 flex-shrink-0"
-      onClick={() => onLoad(preset)}
+      className="opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 text-[9px] px-1.5 py-0.5 border border-accent-primary/40 text-accent-primary bg-accent-primary/10 flex-shrink-0"
+      onClick={(e) => { e.stopPropagation(); onLoad(preset); }}
     >
       ▶ Load
     </Button>
@@ -163,7 +166,7 @@ const DevilboxPresetRow = React.memo(({ preset, onLoad }: {
         {preset.tags[0]}
       </span>
     )}
-    <span className="opacity-0 group-hover:opacity-100 text-[9px] px-1.5 py-0.5 rounded bg-accent-primary/20 text-accent-primary border border-accent-primary/40 flex-shrink-0">
+    <span className="opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 text-[9px] px-1.5 py-0.5 rounded bg-accent-primary/20 text-accent-primary border border-accent-primary/40 flex-shrink-0">
       Load
     </span>
   </div>
@@ -215,6 +218,8 @@ export const NKSLibraryBrowser: React.FC<NKSLibraryBrowserProps> = ({ onLoadPres
   const bridgeStatus = useKontaktStore((state) => state.bridgeStatus);
 
   const [searchInput, setSearchInput] = useState(searchQuery);
+  // A finger has no double-click (iOS turns double-tap into zoom): one tap loads a preset.
+  const coarsePointer = useIsCoarsePointer();
   const [devilboxCategory, setDevilboxCategory] = useState('');
   const [activePreviewUrl, setActivePreviewUrl] = useState<string | null>(null);
   const searchTimer = useRef<number | null>(null);
@@ -561,6 +566,7 @@ export const NKSLibraryBrowser: React.FC<NKSLibraryBrowserProps> = ({ onLoadPres
                   key={preset.id}
                   preset={preset}
                   onLoad={handleLoadNKSPreset}
+                  coarsePointer={coarsePointer}
                 />
               )
             ))}

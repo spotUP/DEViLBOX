@@ -9,6 +9,7 @@ import { namesContainArt } from '@/lib/instruments/asciiArtNames';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useUIStore } from '@stores/useUIStore';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
+import { useIsCoarsePointer } from '@hooks/useBreakpoint';
 import { useShallow } from 'zustand/react/shallow';
 import { getSynthInfo, getInstrumentSynthInfo } from '@constants/synthCategories';
 import { getSynthBadge } from '@constants/channelTypeCompat';
@@ -129,6 +130,8 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
   variant = 'default',
 }) => {
   const { nameLength } = useSongCapabilities();
+  // A finger has no double-click (iOS turns double-tap into zoom): one tap opens the editor.
+  const coarsePointer = useIsCoarsePointer();
   const {
     instruments,
     currentInstrumentId,
@@ -682,7 +685,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
               <div
                 ref={isSelected ? selectedRef : undefined}
                 data-instrument-id={instrument.id}
-                onClick={() => handleSelect(instrument.id, instrument)}
+                onClick={() => { handleSelect(instrument.id, instrument); if (coarsePointer) onEditInstrument?.(instrument.id); }}
                 onDoubleClick={() => onEditInstrument?.(instrument.id)}
                 onPointerDown={() => handlePreviewDown(instrument)}
                 onPointerUp={handlePreviewUp}
@@ -854,7 +857,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
 
                 {/* Actions column (visible on hover, always when selected) */}
                 {showActions && (
-                  <div className={`instrument-action-buttons flex gap-0.5 justify-end ${isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition-opacity`}>
+                  <div className={`instrument-action-buttons flex gap-0.5 justify-end ${isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100'} transition-opacity`}>
                     <Button variant="ghost" size="sm"
                       onClick={(e) => handlePopOut(e, instrument.id)}
                       className={`p-0.5 rounded ${isSelected ? 'hover:bg-ft2-bg/20 text-ft2-bg' : 'hover:bg-ft2-border text-accent-highlight'}`}
@@ -949,7 +952,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
               <div
                 ref={isSelected ? selectedRef : undefined}
                 data-instrument-id={instrument.id}
-                onClick={() => handleSelect(instrument.id, instrument)}
+                onClick={() => { handleSelect(instrument.id, instrument); if (coarsePointer) onEditInstrument?.(instrument.id); }}
                 onDoubleClick={() => onEditInstrument?.(instrument.id)}
                 onPointerDown={() => handlePreviewDown(instrument)}
                 onPointerUp={handlePreviewUp}
@@ -1063,7 +1066,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
 
                 {/* Actions (on hover) */}
                 {showActions && (
-                  <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity">
                     <Button variant="ghost" size="sm"
                       onClick={(e) => handlePopOut(e, instrument.id)}
                       className="p-1 text-text-muted hover:text-accent-highlight"

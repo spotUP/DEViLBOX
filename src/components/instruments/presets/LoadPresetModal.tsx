@@ -19,6 +19,7 @@ import type { InstrumentConfig, InstrumentPreset } from '@typedefs/instrument';
 import { NKSLibraryBrowser, type PresetLoadEvent } from '@components/midi/NKSLibraryBrowser';
 import { setPendingPresetData } from '@lib/pendingPresetData';
 import { Button } from '@components/ui/Button';
+import { useIsCoarsePointer } from '@hooks/useBreakpoint';
 import { importPresetFiles, presetFileExtensions } from '@/lib/presetImport';
 import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 
@@ -51,6 +52,8 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
   const [activeCategory, setActiveCategory] = useState<PresetCategory>('Bass');
   const [userFilterCategory, setUserFilterCategory] = useState<UserPresetCategory | 'All'>('All');
   const [searchQuery, setSearchQuery] = useState('');
+  // A finger has no double-click (iOS turns double-tap into zoom): one tap loads the preset.
+  const coarsePointer = useIsCoarsePointer();
   const [selectedPresetName, setSelectedPresetName] = useState<string | null>(null);
   const [selectedUserPresetId, setSelectedUserPresetId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -585,7 +588,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                   return (
                     <Button variant="ghost" size="sm"
                       key={`${activeCategory}-${preset.name}-${index}`}
-                      onClick={() => handleFactoryPresetClick(preset)}
+                      onClick={() => coarsePointer ? handleLoadPreset(preset) : handleFactoryPresetClick(preset)}
                       onDoubleClick={() => handleLoadPreset(preset)}
                       className={`
                         p-3 rounded border-2 text-left transition-all group
@@ -640,7 +643,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                   return (
                     <div
                       key={preset.id}
-                      onClick={() => handleUserPresetClick(preset.id, preset.config)}
+                      onClick={() => coarsePointer ? handleLoadUserPreset(preset.id, preset.config) : handleUserPresetClick(preset.id, preset.config)}
                       onDoubleClick={() => handleLoadUserPreset(preset.id, preset.config)}
                       className={`
                         p-3 rounded border-2 text-left transition-all group cursor-pointer relative
@@ -653,7 +656,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                       {/* Delete button */}
                       <Button variant="default" size="sm"
                         onClick={(e) => handleDeleteUserPreset(e, preset.id)}
-                        className={`absolute top-1 right-1 p-1 rounded opacity-0 group-hover:opacity-100 transition-opacity ${
+                        className={`absolute top-1 right-1 p-1 rounded opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity ${
                           isSelected ? 'hover:bg-dark-bg/20 text-text-inverse/60' : 'hover:bg-accent-error/20 text-accent-error/60 hover:text-accent-error'
                         }`}
                         title="Delete preset"

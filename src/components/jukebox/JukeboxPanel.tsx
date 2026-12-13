@@ -39,6 +39,7 @@ import {
 } from '@/lib/jukebox/faultReports';
 import { searchModland } from '@/lib/modlandApi';
 import { reportLoadFailure } from '@/lib/song/reportLoadFailure';
+import { useIsCoarsePointer } from '@hooks/useBreakpoint';
 
 interface IndexEntry {
   id: string;
@@ -78,6 +79,8 @@ export const JukeboxPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => 
   const [take, setTake] = useState(0);
   /** Bumped by Next Song: plays the take once the new take's file is selected. */
   const [playRequest, setPlayRequest] = useState(0);
+  // A finger has no double-click (iOS turns double-tap into zoom).
+  const coarsePointer = useIsCoarsePointer();
   const [status, setStatus] = useState('');
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [judged, setJudged] = useState<Record<string, JukeboxVerdict>>({});
@@ -473,7 +476,8 @@ export const JukeboxPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => 
             <div
               key={e.uid ?? e.id}
               data-selected={isSel}
-              onClick={() => { setSelected(i); setTake(0); }}
+              // Finger: one tap plays, through playRequest so play() sees the row it selected.
+              onClick={() => { setSelected(i); setTake(0); if (coarsePointer) setPlayRequest((n) => n + 1); }}
               onDoubleClick={() => void play()}
               style={{ height: ROW_HEIGHT }}
               className={`px-2 flex items-center gap-2 cursor-pointer border-l-2 ${

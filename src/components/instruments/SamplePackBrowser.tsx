@@ -15,6 +15,7 @@ import { getAudioContext } from '../../audio/AudioContextSingleton';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import type { SampleData } from '@typedefs/drumpad';
 import { Modal } from '@components/ui/Modal';
+import { useIsCoarsePointer } from '@hooks/useBreakpoint';
 
 import { Button } from '../ui/Button';
 /** Returns true if the sample URL is cached in sample-packs-v1, or if the
@@ -65,6 +66,8 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
   const [selectedPack, setSelectedPack] = useState<SamplePack | null>(allPacks[0] || null);
   const [activeCategory, setActiveCategory] = useState<SampleCategory>('kicks');
   const [searchQuery, setSearchQuery] = useState('');
+  // A finger has no double-click (iOS turns double-tap into zoom).
+  const coarsePointer = useIsCoarsePointer();
   const [selectedSamples, setSelectedSamples] = useState<Set<string>>(new Set());
   const [lastSelectedIndex, setLastSelectedIndex] = useState<number | null>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -790,7 +793,7 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
                         {pack.isUserUploaded && (
                           <Button variant="ghost" size="sm"
                             onClick={(e) => handleDeletePack(e, pack.id)}
-                            className={`p-1 rounded opacity-0 group-hover:opacity-100 transition-opacity ${
+                            className={`p-1 rounded opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity ${
                               selectedPack?.id === pack.id ? 'hover:bg-ft2-bg/20 text-ft2-bg' : 'hover:bg-ft2-border text-accent-error'
                             }`}
                           >
@@ -931,7 +934,8 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
                             key={sample.url}
                             role="button"
                             tabIndex={0}
-                            onClick={(e) => handleSampleClick(sample, index, e)}
+                            // Finger: the first tap selects and previews, a tap on a selected sample loads (load reads the selection, so it cannot load in the selecting tap).
+                            onClick={(e) => (coarsePointer && isSelected) ? (isDrumpadMode ? handleLoadSampleDrumpad() : handleLoadSamples()) : handleSampleClick(sample, index, e)}
                             onDoubleClick={() => isDrumpadMode ? handleLoadSampleDrumpad() : handleLoadSamples()}
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') {
