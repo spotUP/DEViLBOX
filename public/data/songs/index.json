@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-13T12:40:41.332Z",
+  "generated": "2026-12-13T12:53:24.866Z",
   "perEntry": 6,
   "registryTotal": 301,
   "covered": 208,
@@ -228,13 +228,12 @@
       "formatKey": null,
       "subformat": "lieder",
       "files": [
-        "/data/songs/appetizer/lieder/Klassik SPINO.b)",
         "/data/songs/appetizer/lieder/Klassik.song",
         "/data/songs/appetizer/lieder/Klassik_A500!.song",
         "/data/songs/appetizer/lieder/Pop.song",
         "/data/songs/appetizer/lieder/Pop_A500!.song"
       ],
-      "total": 5,
+      "total": 4,
       "dir": "/data/songs/appetizer/lieder"
     },
     {

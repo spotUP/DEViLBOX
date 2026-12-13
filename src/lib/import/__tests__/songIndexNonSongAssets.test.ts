@@ -50,6 +50,13 @@ describe('song index lists no DefleMask assets as songs', () => {
     expect(files.map(([p]) => p).filter((p) => /\.(wav|flac|mp3|cpp|h)$|^\/data\/songs\/nsf\/.*\.dmc$|\/Bitte Lesen !$/i.test(p))).toEqual([]);
   });
 
+  // Owner 2026-12-13: Klassik SPINO.b) has blanked instrument names and can never open.
+  it('drops the damaged SMUS save Klassik SPINO.b) from the index', () => {
+    expect(isNonSongAsset('appetizer/lieder/Klassik SPINO.b)')).toBe(true);
+    const files = (JSON.parse(readFileSync(join(repoRoot, 'public/data/songs/files.json'), 'utf8')) as { files: [string, string | null][] }).files;
+    expect(files.some(([p]) => p.endsWith('/Klassik SPINO.b)'))).toBe(false);
+  });
+
   // Census 2026-12-12: appetizer/Appetizer (the editor's hunk executable, WBTOOL icon) was the dir's first "song".
   it('skips a Workbench program beside the songs', () => {
     const icon = (n: string) => new Uint8Array(readFileSync(join(repoRoot, 'public/data/songs/appetizer', n)));
