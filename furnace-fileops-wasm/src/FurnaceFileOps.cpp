@@ -437,6 +437,24 @@ void fur_set_cell(int subsong, int chan, int pat, int row, int col, int val) {
   p->newData[row][col] = (short)val;
 }
 
+/**
+ * Set one order-list entry (pattern index for chan at pos), so fur_save writes the edited order list.
+ */
+void fur_set_order(int subsong, int chan, int pos, int val) {
+  if (subsong < 0 || subsong >= (int)g_engine.song.subsong.size()) return;
+  if (chan < 0 || chan >= DIV_MAX_CHANS) return;
+  if (pos < 0 || pos >= DIV_MAX_PATTERNS) return;
+  if (val < 0 || val >= DIV_MAX_PATTERNS) return;
+  g_engine.song.subsong[subsong]->orders.ord[chan][pos] = (unsigned char)val;
+}
+
+/** Set the order-list length (1..DIV_MAX_PATTERNS). */
+void fur_set_orders_len(int subsong, int len) {
+  if (subsong < 0 || subsong >= (int)g_engine.song.subsong.size()) return;
+  if (len < 1 || len > DIV_MAX_PATTERNS) return;
+  g_engine.song.subsong[subsong]->ordersLen = len;
+}
+
 // ============================================================
 // Compat flags (for sequencer setup)
 // ============================================================
@@ -593,6 +611,30 @@ int fur_get_ins_data(int idx, uint8_t* buf, size_t bufLen) {
   return (int)sz;
 }
 
+/**
+ * Replace instrument idx with an INS2 block (the editor's encodeInstrumentAsINS2), read by Furnace's own
+ * DivInstrument::readInsData, so fur_save writes the edited instrument. Returns 0, or -1 (fur_get_error says why).
+ */
+int fur_set_ins_data(int idx, const uint8_t* data, size_t len) {
+  if (idx < 0 || idx >= (int)g_engine.song.ins.size() || !data) return -1;
+  DivInstrument* ins=new DivInstrument;
+  try {
+    SafeReader reader(data,len);
+    if (ins->readInsData(reader,DIV_ENGINE_VERSION,&g_engine.song)!=DIV_DATA_SUCCESS) {
+      delete ins;
+      snprintf(g_errorBuf,sizeof(g_errorBuf),"invalid INS2 instrument data");
+      return -1;
+    }
+  } catch (EndOfFileException& e) {
+    delete ins;
+    snprintf(g_errorBuf,sizeof(g_errorBuf),"premature end of INS2 data");
+    return -1;
+  }
+  delete g_engine.song.ins[idx];
+  g_engine.song.ins[idx]=ins;
+  return 0;
+}
+
 // ============================================================
 // Sample data access
 // ============================================================
@@ -613,6 +655,7 @@ int fur_get_sample_info(int idx, int field) {
     case 4: return s->loop ? 1 : 0;
     case 5: return (int)s->samples;
     case 6: return (int)s->getCurBufLen();
+    case 7: return (int)s->loopMode;  // loop direction: DIV_SAMPLE_LOOP_FORWARD / BACKWARD / PINGPONG
     default: return 0;
   }
 }

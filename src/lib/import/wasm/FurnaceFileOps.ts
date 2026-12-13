@@ -93,6 +93,9 @@ interface FurnaceFileOpsAPI {
   fur_get_order(subsong: number, chan: number, pos: number): number;
   fur_get_cell(subsong: number, chan: number, pat: number, row: number, col: number): number;
   fur_set_cell(subsong: number, chan: number, pat: number, row: number, col: number, val: number): void;
+  fur_set_order(subsong: number, chan: number, pos: number, val: number): void;
+  fur_set_orders_len(subsong: number, len: number): void;
+  fur_set_ins_data(idx: number, buf: number, len: number): number;
   fur_get_ins_data(idx: number, buf: number, bufLen: number): number;
   fur_get_sample_info(idx: number, field: number): number;
   fur_get_sample_name(idx: number): string;
@@ -167,6 +170,9 @@ function getAPI(m: WasmModule): FurnaceFileOpsAPI {
     fur_get_order: m.cwrap('fur_get_order', 'number', ['number', 'number', 'number']),
     fur_get_cell: m.cwrap('fur_get_cell', 'number', ['number', 'number', 'number', 'number', 'number']),
     fur_set_cell: m.cwrap('fur_set_cell', null, ['number', 'number', 'number', 'number', 'number', 'number']),
+    fur_set_order: m.cwrap('fur_set_order', null, ['number', 'number', 'number', 'number']),
+    fur_set_orders_len: m.cwrap('fur_set_orders_len', null, ['number', 'number']),
+    fur_set_ins_data: m.cwrap('fur_set_ins_data', 'number', ['number', 'number', 'number']),
     fur_get_ins_data: m.cwrap('fur_get_ins_data', 'number', ['number', 'number', 'number']),
     fur_get_sample_info: m.cwrap('fur_get_sample_info', 'number', ['number', 'number']),
     fur_get_sample_name: m.cwrap('fur_get_sample_name', 'string', ['number']),
@@ -494,9 +500,10 @@ export async function loadFurFileWasm(buffer: ArrayBuffer): Promise<{
       rate: centerRate,
       depth,                     // Preserve actual depth (1=DPCM, 3=YMZ, 5=ADPCM-A, etc.)
       samples: numSampleFrames,  // Frame count (used for compressed formats in uploadModuleSamplesToPlatform)
-      loopStart,
-      loopEnd,
-      loopMode: hasLoop ? 1 : 0,
+      // No loop = -1 points, as DivSample::putSampleData writes them (loop?loopStart:-1)
+      loopStart: hasLoop ? loopStart : -1,
+      loopEnd: hasLoop ? loopEnd : -1,
+      loopMode: api.fur_get_sample_info(i, 7), // DivSample loop direction (0 fwd, 1 back, 2 ping-pong); hasLoop is the on/off flag
       name: api.fur_get_sample_name(i),
     });
   }
@@ -788,11 +795,25 @@ export async function saveFurFileWasm(): Promise<ArrayBuffer> {
  * Load `source` (any module DivEngine::load reads, e.g. FamiTracker) into the engine, write the edited grid
  * (`native`, every subsong) over its cells and save it as .fur with Furnace's own writer (DivEngine::saveFur).
  * Unedited cells are written back as read, so an unedited song is Furnace's plain conversion of the file.
- * shortcut: cells only; order-list and instrument edits are not written back (no setter in the WASM yet).
+ * The order list (every subsong) is written back too, and each `instruments` entry replaces Furnace instrument
+ * `index` with its INS2 block (fur_set_ins_data, read by DivInstrument::readInsData).
  */
-export async function saveEditedFurFileWasm(source: ArrayBuffer, native: FurnaceNativeData): Promise<ArrayBuffer> {
+export async function saveEditedFurFileWasm(source: ArrayBuffer, native: FurnaceNativeData,
+  instruments: ReadonlyArray<{ index: number; ins2: Uint8Array }> = []): Promise<ArrayBuffer> {
+  const m = await getModule();
   await loadFurFileWasm(source);
   const api = cachedAPI!;
+  native.subsongs.forEach((sub, s) => {
+    api.fur_set_orders_len(s, sub.ordersLen);
+    sub.orders.forEach((chOrders, ch) => chOrders.forEach((pat, pos) => api.fur_set_order(s, ch, pos, pat)));
+  });
+  for (const { index, ins2 } of instruments) {
+    const ptr = m._malloc(ins2.length);
+    m.HEAPU8.set(ins2, ptr);
+    const r = api.fur_set_ins_data(index, ptr, ins2.length);
+    m._free(ptr);
+    if (r < 0) throw new Error(`Furnace instrument ${index} could not be written: ${api.fur_get_error()}`);
+  }
   native.subsongs.forEach((sub, s) => sub.channels.forEach((chan, ch) => {
     for (const [pi, pat] of chan.patterns) {
       pat.rows.forEach((row, r) => {

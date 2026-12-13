@@ -52,5 +52,43 @@ describe('FamiTracker route', () => {
       }
       expect(back.nativeData.subsongs[0].ordersLen).toBe(sub.ordersLen);
     }, 120_000);
+
+    it('native export keeps an order edit and an instrument edit, and leaves the other instruments as loaded', async () => {
+      const { exportNativeSong } = await import('../nativeExportRouter');
+      const { loadFurFileWasm } = await import('@lib/import/wasm/FurnaceFileOps');
+      const { instrumentsFromLoaded } = await import('@lib/import/parsers/FurnaceToSong');
+      const sub = song.furnaceNative!.subsongs[0];
+      const orig = await loadFurFileWasm(new Uint8Array(bytes).buffer as ArrayBuffer);
+      const newPat = (sub.orders[1][0] + 1) % 256;
+      sub.orders[1][0] = newPat;
+      const ins = song.instruments.find((i) => i.furnace?.furnaceIndex === 0)!;
+      ins.name = 'Edited lead';
+      const out = await exportNativeSong(song);
+      const back = await loadFurFileWasm(new Uint8Array(out!.data).buffer as ArrayBuffer);
+      expect(back.nativeData.subsongs[0].orders[1][0]).toBe(newPat);
+      expect(back.nativeData.subsongs[0].orders[0]).toEqual(sub.orders[0].slice(0, sub.ordersLen));
+      const backIns = await instrumentsFromLoaded(back);
+      expect(backIns.find((i) => i.furnace?.furnaceIndex === 0)?.name).toBe('Edited lead');
+      // unedited instruments are Furnace's own bytes, not the TS encoder's
+      for (let i = 1; i < orig.instrumentBinaries.length; i++) expect(back.instrumentBinaries[i]).toEqual(orig.instrumentBinaries[i]);
+    }, 120_000);
   });
+
+  it('a multi-subsong .ftm keeps every subsong\'s orders through export', async () => {
+    servePublicWasm();
+    const ftm = readFileSync(path.resolve(__dirname, '../../../..', 'public/data/songs/famitracker/kremlantis_vrc7.ftm'));
+    const { parseModuleToSong } = await import('@lib/import/parseModuleToSong');
+    const { exportNativeSong } = await import('../nativeExportRouter');
+    const { loadFurFileWasm } = await import('@lib/import/wasm/FurnaceFileOps');
+    const s = await parseModuleToSong(new File([new Uint8Array(ftm)], 'kremlantis_vrc7.ftm'));
+    const subs = s.furnaceNative!.subsongs;
+    const last = subs[subs.length - 1];
+    last.orders[0][0] = (last.orders[0][0] + 1) % 256;
+    const back = await loadFurFileWasm(new Uint8Array((await exportNativeSong(s))!.data).buffer as ArrayBuffer);
+    expect(back.nativeData.subsongs.length).toBe(subs.length);
+    subs.forEach((sub, i) => {
+      expect(back.nativeData.subsongs[i].ordersLen).toBe(sub.ordersLen);
+      expect(back.nativeData.subsongs[i].orders[0].slice(0, sub.ordersLen)).toEqual(sub.orders[0].slice(0, sub.ordersLen));
+    });
+  }, 120_000);
 });

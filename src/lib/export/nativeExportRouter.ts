@@ -24,6 +24,7 @@
  */
 
 import type { TrackerSong } from '@engine/TrackerReplayer';
+import type { InstrumentConfig } from '@/types';
 import '@lib/formats/EditableFormatRegistry.builtins';
 import { getLayoutExporters, songFormatId, songLayoutFormatId, type LayoutExporterEntry } from '@lib/formats/EditableFormatRegistry';
 import { lowOctaveExportRefusal } from '@/lib/tracker/noteValue';
@@ -547,8 +548,20 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
   // as a real .fur from Furnace's own writer, never the FamiTracker bytes under a .fur name (furNoWriter below).
   { id: 'famiTrackerFur', matches: (s) => !!s.furnaceNative && !!s.uadeEditableFileData && isFamiTrackerModule(s.uadeEditableFileData),
     run: async (s, baseName) => {
-      const { saveEditedFurFileWasm } = await import('@lib/import/wasm/FurnaceFileOps');
-      const fur = await saveEditedFurFileWasm(s.uadeEditableFileData!.slice(0), s.furnaceNative!);
+      const { saveEditedFurFileWasm, loadFurFileWasm } = await import('@lib/import/wasm/FurnaceFileOps');
+      const { instrumentsFromLoaded } = await import('@lib/import/parsers/FurnaceToSong');
+      const { furnaceIns2 } = await import('./furnaceInstrumentFiles');
+      // An instrument goes back only when its INS2 differs from the as-loaded one's: an unedited instrument stays
+      // Furnace's own conversion, untouched by the editor's INS2 encoder.
+      const ins2Of = (i: InstrumentConfig) => (i.furnace?.furnaceIndex !== undefined ? furnaceIns2(i.name, i.furnace) : undefined);
+      const loaded = new Map((await instrumentsFromLoaded(await loadFurFileWasm(s.uadeEditableFileData!.slice(0))))
+        .map((i) => [i.furnace?.furnaceIndex, ins2Of(i)]));
+      const instruments = s.instruments.flatMap((i) => {
+        const now = ins2Of(i);
+        const was = loaded.get(i.furnace?.furnaceIndex);
+        return now && was && (now.length !== was.length || now.some((b, k) => b !== was[k])) ? [{ index: i.furnace!.furnaceIndex!, ins2: now }] : [];
+      });
+      const fur = await saveEditedFurFileWasm(s.uadeEditableFileData!.slice(0), s.furnaceNative!, instruments);
       return { data: new Uint8Array(fur), filename: `${baseName}.fur`, warnings: ['FamiTracker modules have no writer yet: your song is saved as a Furnace module (.fur), which Furnace and DEViLBOX open.'] };
     } },
   // A Furnace song without Neo Geo voices has no module writer: say so rather than hand back the unedited original.

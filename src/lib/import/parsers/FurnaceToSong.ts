@@ -178,24 +178,14 @@ function isDMFFile(buffer: ArrayBuffer): boolean {
 /**
  * Parse using the FurnaceFileOps WASM module (byte-identical to Furnace CLI).
  */
-async function parseFurnaceFileWasm(buffer: ArrayBuffer, _fileName: string, subsong = 0): Promise<TrackerSong> {
-  const { loadFurFileWasm } = await import('@/lib/import/wasm/FurnaceFileOps');
+type FurnaceWasmLoad = Awaited<ReturnType<typeof import('@/lib/import/wasm/FurnaceFileOps')['loadFurFileWasm']>>;
+
+/** The song's instruments from a loadFurFileWasm result (INS2 blocks through the INS2 parser and the converter). No side effects, so an exporter can rebuild the as-loaded set. */
+export async function instrumentsFromLoaded(loaded: FurnaceWasmLoad): Promise<InstrumentConfig[]> {
   const { convertToInstrument } = await import('@lib/import/InstrumentConverter');
   const { parseInstrument } = await import('@lib/import/formats/furnace/FurnaceInstrumentParser');
   const { mapFurnaceInstrumentType } = await import('@lib/import/formats/FurnaceSongParser');
   const { BinaryReader } = await import('@/utils/BinaryReader');
-
-  // Hand the file to the WASM as it is. DivEngine::load() inflates it itself,
-  // keeping the data a DefleMask file's bad adler32 would otherwise cost
-  // (fileOpsCommon_patched.cpp). A second inflate here in pako was stricter
-  // than that one — it refused files the engine loads — and fed the engine
-  // bytes it then mistook for a failed zlib stream.
-  const loaded = await loadFurFileWasm(buffer);
-  // The file loaded, but not all of it: say so, rather than letting a song with
-  // missing drums pass for a complete one.
-  if (loaded.loadWarning) {
-    notify.warning(`"${_fileName}" loaded with damage: ${loaded.loadWarning}`, 10000);
-  }
 
   // Convert instruments from INS2 binary data extracted by WASM
   const instruments: InstrumentConfig[] = [];
@@ -278,6 +268,25 @@ async function parseFurnaceFileWasm(buffer: ArrayBuffer, _fileName: string, subs
       instruments.push({ id: i + 1, name: '', type: 'synth', synthType: 'ChipSynth', config: {} } as unknown as InstrumentConfig);
     }
   }
+  return instruments;
+}
+
+async function parseFurnaceFileWasm(buffer: ArrayBuffer, _fileName: string, subsong = 0): Promise<TrackerSong> {
+  const { loadFurFileWasm } = await import('@/lib/import/wasm/FurnaceFileOps');
+
+  // Hand the file to the WASM as it is. DivEngine::load() inflates it itself,
+  // keeping the data a DefleMask file's bad adler32 would otherwise cost
+  // (fileOpsCommon_patched.cpp). A second inflate here in pako was stricter
+  // than that one — it refused files the engine loads — and fed the engine
+  // bytes it then mistook for a failed zlib stream.
+  const loaded = await loadFurFileWasm(buffer);
+  // The file loaded, but not all of it: say so, rather than letting a song with
+  // missing drums pass for a complete one.
+  if (loaded.loadWarning) {
+    notify.warning(`"${_fileName}" loaded with damage: ${loaded.loadWarning}`, 10000);
+  }
+
+  const instruments = await instrumentsFromLoaded(loaded);
 
   // Convert active subsong patterns
   const activeSub = loaded.nativeData.subsongs[subsong] || loaded.nativeData.subsongs[0];

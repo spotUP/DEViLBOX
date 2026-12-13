@@ -25,7 +25,12 @@ function toFileInstrument(name: string, cfg: FurnaceConfig): FurnaceInstrument {
   } as unknown as FurnaceInstrument;
 }
 
+/** The store instrument as an INS2 block, the form Furnace's readInsData takes. */
+export function furnaceIns2(name: string, cfg: FurnaceConfig): Uint8Array {
+  return encodeInstrumentAsINS2(toFileInstrument(name, cfg), FUR_EXPORT_VERSION);
+}
+
 export function furnaceInstrumentFile(name: string, cfg: FurnaceConfig): Promise<FurnaceInstrumentFile> {
   const waves = cfg.wavetables.map((w) => ({ data: w.data, max: w.max ?? Math.max(1, ...w.data) }));
-  return instrumentFromIns2Wasm(encodeInstrumentAsINS2(toFileInstrument(name, cfg), FUR_EXPORT_VERSION), waves);
+  return instrumentFromIns2Wasm(furnaceIns2(name, cfg), waves);
 }
