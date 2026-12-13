@@ -247,6 +247,8 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
   // arrive here), never written beside it by an opener.
   if (song.engine.goatTrackerData) await fillGTUltraStore(song.engine.goatTrackerData, song.metadata.name);
   else await releaseGTUltraEngine(song);
+  // Klystrack: the tracker store mirrors klysNative, so Grid, Piano Roll and Matrix show the real song.
+  if (song.engine.klysNative) (await import('@/engine/klystrack/klysTrackerProjection')).installKlysTrackerProjection();
 
   const transport = useTransportStore.getState();
   transport.setBPM(song.bpm);

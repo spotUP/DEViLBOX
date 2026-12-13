@@ -944,6 +944,10 @@ export const useTrackerStore = create<TrackerStore>()(
       if (useFormatStore.getState().editorMode === 'goattracker') {
         void import('@engine/gtultra/gtTrackerProjection').then((m) => m.sendGTGridEdit(patternIndex, channelIndex, rowIndex, cellUpdate));
       }
+      // Klystrack: the grid is a projection of klysNative; write the step into the store and KlysEngine
+      if (useFormatStore.getState().editorMode === 'klystrack') {
+        void import('@engine/klystrack/klysTrackerProjection').then((m) => m.sendKlysGridEdit(patternIndex, channelIndex, rowIndex, cellUpdate));
+      }
       // Sync edit to OpenMPT soundlib if loaded (MOD/XM/IT/S3M)
       // Bridge is the primary edit path for libopenmpt formats — statically imported
       // to eliminate the async window where the store and soundlib could diverge.

@@ -16,25 +16,28 @@ import { useTransportStore } from '@stores/useTransportStore';
 
 const loadedFor = new WeakSet<ArrayBuffer>();
 
+/**
+ * Load `file` into KlysEngine for its song data, once per file. Also called when a klystrack song is applied
+ * (klysTrackerProjection), so Grid, Piano Roll and Matrix get the real song without KlysView mounting.
+ */
+export async function loadKlysSongData(file: ArrayBuffer): Promise<void> {
+  if (loadedFor.has(file) || useTransportStore.getState().isPlaying) return;
+  loadedFor.add(file); // claimed before the awaits: the view and the song apply may both ask
+  try {
+    const { KlysEngine } = await import('@/engine/klystrack/KlysEngine');
+    const engine = KlysEngine.getInstance();
+    await engine.ready();
+    await engine.loadSong(file.slice(0));
+  } catch (err) {
+    loadedFor.delete(file);
+    console.error('[useKlysSongData] the engine could not load the song:', err);
+  }
+}
+
 export function useKlysSongData(): void {
   const klysFileData = useFormatStore((s) => s.klysFileData);
 
   useEffect(() => {
-    if (!klysFileData || loadedFor.has(klysFileData)) return;
-    if (useTransportStore.getState().isPlaying) return;
-    let cancelled = false;
-    void (async () => {
-      const { KlysEngine } = await import('@/engine/klystrack/KlysEngine');
-      const engine = KlysEngine.getInstance();
-      await engine.ready();
-      if (cancelled) return;
-      try {
-        await engine.loadSong(klysFileData.slice(0));
-        loadedFor.add(klysFileData);
-      } catch (err) {
-        console.error('[useKlysSongData] the engine could not load the song:', err);
-      }
-    })();
-    return () => { cancelled = true; };
+    if (klysFileData) void loadKlysSongData(klysFileData);
   }, [klysFileData]);
 }
