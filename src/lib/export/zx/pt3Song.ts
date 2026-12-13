@@ -36,6 +36,9 @@ const ENV_MACROS = [MACRO_ENV_SHAPE, MACRO_AUTO_NUM, MACRO_AUTO_DEN, MACRO_ENV_P
 const MAX_SAMPLES = 31, MAX_ORNAMENTS = 15, MAX_TICKS = 64;
 /** A dropped pitch macro or vibrato sample frame counts as out of tune past this (the zx-pt3-check pitch tolerance). */
 const BENT_CENTS = 35;
+/** When bent samples run out of slots, a bent sample may play another bent bake of the same shape whose every frame stays
+ * within these cents of its own pitch (one slot for both): tried in order, 0 = identical bakes only, until none is dropped. */
+const NEAR_LADDER = [0, 20, 35];
 /** Furnace channel volume (playback.cpp): volume << 8 plus a fraction; the AY's volMax is (15 << 8) | 0xff. */
 const VOL_TOP = (15 << 8) | 0xff;
 /** Furnace channel volume (<< 8) after each tick from the note on (0A slides, later cell volumes); the last value holds. */
@@ -369,6 +372,7 @@ export function furnaceToPt3(m: FurnaceModule, subsong = 0, title = '', author =
   // Bent samples (pitch macro, vibrato) go first, those saving the fewest out-of-tune frames first, then slides: a lost bend is one note, a lost slide a channel.
   const masks = [7, 3, 5, 6, 1, 2, 4, 0];
   let last: unknown;
+  let near = 0; // the NEAR_LADDER step fit builds with
   // Each build with the same build at another noiseCap, for withNoise.
   const again = new Map<Pt3Song, { built: Built; refit: (noiseCap: number) => Built | null }>();
   const remember = (built: Built, refit: (noiseCap: number) => Built | null): Built => { again.set(built.song, { built, refit }); return built; };
@@ -384,7 +388,7 @@ export function furnaceToPt3(m: FurnaceModule, subsong = 0, title = '', author =
     return song;
   };
   const fit = (mask: number, room?: Room, bentKeep = new Set<string>(), noiseCap = 0): Built | null => {
-    try { return remember(buildPt3(m, subsong, title, author, mask, clock, room, bentKeep, noiseCap), (cap) => fit(mask, room, bentKeep, cap)); } catch (e) {
+    try { return remember(buildPt3(m, subsong, title, author, mask, clock, room, bentKeep, noiseCap, near), (cap) => fit(mask, room, bentKeep, cap)); } catch (e) {
       if (!(e instanceof Error) || !e.message.startsWith('The PT3 module is')) throw e;
       last = e;
       return null;
@@ -426,8 +430,17 @@ export function furnaceToPt3(m: FurnaceModule, subsong = 0, title = '', author =
   // must save more cut notes than it detunes.
   // A cut tail goes silent, which counts double against a detuned note.
   const lostNotes = (s: Pt3Song): number => s.lossy.reduce((n, l) => n + (/^(macro release tail \(no free PT3|pitch macro on some notes|vibrato or E5 pitch on some notes \(dropped)/.test(l) ? (l.startsWith('macro') ? 2 : 1) * Number(l.slice(l.lastIndexOf(':') + 1)) : 0), 0);
+  const dropped = (s: Pt3Song): number => s.lossy.reduce((n, l) => n + (/^(pitch macro on some notes|vibrato or E5 pitch on some notes \(dropped)/.test(l) ? Number(l.slice(l.lastIndexOf(':') + 1)) : 0), 0);
   for (const mask of masks) {
-    let out = withTails(mask);
+    // Near bakes share a slot only while bent samples are still dropped: each share detunes its notes a little.
+    let out: Pt3Song | null = null, best = 0;
+    for (const n of NEAR_LADDER) {
+      near = n;
+      const t = withTails(mask);
+      if (t && (!out || dropped(t) < dropped(out))) { out = t; best = n; }
+      if (!out || dropped(out) === 0) break;
+    }
+    near = best;
     if (!out) continue;
     out = withNoise(out);
     if (mask !== 7) for (let ch = 0; ch < 3; ch++) if (!((mask >> ch) & 1)) out.lossy.push(`pitch slides on channel ${ch + 1} (dropped so the module fits 16 KB)`);
@@ -445,7 +458,7 @@ interface Room { samples: number; orns: number; keys?: Set<string> }
 /** bentFrames: out-of-tune frames each bent sample (pitch macro, vibrato or E5; by sample bytes) saves, kept or not. */
 interface Built { song: Pt3Song; samples: number; orns: number; tailUses: Map<string, number>; bentFrames: Map<string, number> }
 
-function buildPt3(m: FurnaceModule, subsong: number, title: string, author: string, slideMask: number, clock: number, room: Room = { samples: 0, orns: 0 }, bentKeep = new Set<string>(), noiseCap = MAX_SAMPLES): Built {
+function buildPt3(m: FurnaceModule, subsong: number, title: string, author: string, slideMask: number, clock: number, room: Room = { samples: 0, orns: 0 }, bentKeep = new Set<string>(), noiseCap = MAX_SAMPLES, near = 0): Built {
   const lossy = new Lossy();
   const s = m.subsongs[subsong];
   if (!s) throw new Error(`subsong ${subsong} missing`);
@@ -527,6 +540,15 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   // frames each bent sample plays (bentOpen: sample, start frame, start position per channel).
   const bentBad = new Map<string, number[]>(), bentFrames = new Map<string, number>();
   const bentOpen: ([string, number, number] | undefined)[] = [];
+  // Bent bakes by their own bytes -> the first bake of the same shape whose tone offsets play every frame within near cents
+  // (bentNear); those share its key, its slot and its bentFrames weight.
+  const bentCanon = new Map<string, number[]>(), bentNear: number[][] = [];
+  const nearBake = (b: number[], base: number): number[] => {
+    const off = (x: number[], i: number): number => ((x[4 + 4 * i] | (x[5 + 4 * i] << 8)) << 16) >> 16;
+    const per = (x: number[], i: number): number => Math.max(1, base + off(x, i));
+    return bentNear.find((c) => c[0] === b[0] && c[1] === b[1] && Array.from({ length: b[1] }, (_, i) => i).every((i) =>
+      c[2 + 4 * i] === b[2 + 4 * i] && c[3 + 4 * i] === b[3 + 4 * i] && Math.abs(1200 * Math.log2(per(c, i) / per(b, i))) <= near)) ?? (bentNear.push(b), b);
+  };
   /** Frame index a sample of this loop and length plays at position q. */
   const wrap = (loop: number, len: number, q: number): number => (q < len ? q : len <= loop ? len - 1 : loop + ((q - len) % (len - loop)));
   const bentPlay = (ch: number, f: number, k = '', pos = 0): void => {
@@ -535,7 +557,8 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
       const loop = bad[0], len = bad.length - 1;
       let n = 0;
       for (let i = 0, q = o[2]; i < f - o[1]; i++, q++) n += bad[1 + wrap(loop, len, q)];
-      bentFrames.set(o[0], (bentFrames.get(o[0]) ?? 0) + n);
+      const ck = bentCanon.get(o[0])?.join(',') ?? o[0];
+      bentFrames.set(ck, (bentFrames.get(ck) ?? 0) + n);
     }
     bentOpen[ch] = k ? [k, f, pos] : undefined;
   };
@@ -560,16 +583,18 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
       if (cut) tailUses.set(pk, (tailUses.get(pk) ?? 0) + 1);
       return near;
     }
-    const b = r6 ? bakeNoise(plain, r6, tickHz) : plain;
+    let b = r6 ? bakeNoise(plain, r6, tickHz) : plain;
     if (r6 && noiseMisses(b, r6, tickHz) > 0) lossy.add(`${NOISE_LOSS} (changes do not fit ${MAX_TICKS} frames)`);
-    const k = b.join(',');
+    let k = b.join(',');
     if (bends) {
       lastBent = k;
       if (!bentBad.has(k)) {
         const flat = sampleBytes(ins.macros, new Lossy(), tickHz, shift, forceEnv && !ins.macros.some((x) => x.code === MACRO_WAVE && x.length > 0), undefined, macroLinear, slide, undefined, vibLinear);
         const tone = (x: number[], i: number): number => (((x[4 + 4 * i] | (x[5 + 4 * i] << 8)) << 16) >> 16) + base! - shift;
         bentBad.set(k, [b[0], ...Array.from({ length: b[1] }, (_, i) => Number(Math.abs(1200 * Math.log2(Math.max(1, tone(flat, wrap(flat[0], flat[1], i))) / Math.max(1, tone(b, i)))) > BENT_CENTS))]);
+        bentCanon.set(k, nearBake(b, base! - shift));
       }
+      b = bentCanon.get(k)!; k = b.join(',');
     }
     const hit = sampleKey.get(k);
     if (hit !== undefined) return hit;

@@ -114,7 +114,7 @@ describe('furnaceToPt3', () => {
     expect(samples).toContain('15,8,4');
   });
   it('falls back to the unbent sample once bent notes fill the 31 PT3 samples', () => {
-    const mod = Object.assign(tinyModule(), { instruments: [{ macros: [{ code: 0, length: 1, loop: -1, delay: 0, speed: 1, data: [15] }, { code: 4, length: 3, loop: -1, delay: 0, speed: 1, data: [0, 40, 80] }] }] });
+    const mod = Object.assign(tinyModule(), { instruments: [{ macros: [{ code: 0, length: 1, loop: -1, delay: 0, speed: 1, data: [15] }, { code: 4, length: 3, loop: -1, delay: 0, speed: 1, data: [0, 400, 800] }] }] }); // bends too far apart to share a near slot
     const rows = Array.from({ length: 64 }, (_, r) => ({ note: 24 + r, instrument: 0, volume: -1, effects: [] }));
     mod.patterns.set('0_0_0', { rows } as never);
     Object.assign(mod.subsongs[0], { patLen: 64 });
@@ -140,6 +140,16 @@ describe('furnaceToPt3', () => {
       for (let f = 0; f < m[ptr + 1]; f++) most = Math.max(most, Math.abs((m[ptr + 2 + 4 * f + 2] | (m[ptr + 2 + 4 * f + 3] << 8)) << 16 >> 16));
     }
     expect(most).toBeGreaterThan(40);
+  });
+  it('shares one slot between vibrato bakes that stay within a few cents of each other once bent samples outnumber the slots', () => {
+    // Vectrex_Torture ch0 f396-407: its vibrato sample fell just past the 31-slot cutoff and played flat. 60 notes with
+    // the same 04 vibrato bake 60 different tone offset tables, but each plays every frame within cents of its neighbours.
+    const mod = tinyModule();
+    const rows = Array.from({ length: 64 }, (_, r) => ({ note: r < 60 ? 12 + r : -1, instrument: r < 60 ? 0 : -1, volume: -1, effects: r < 60 ? [{ type: 0x04, value: 0x4f }] : [] }));
+    mod.patterns.set('0_0_0', { rows } as never);
+    Object.assign(mod.subsongs[0], { patLen: 64 });
+    const r = furnaceToPt3(mod);
+    expect(r.lossy.join(' | ')).not.toMatch(/vibrato or E5 pitch on some notes \(dropped/);
   });
   it('switches the sample with a 1-byte 0xD1..0xEF op on note rows and restates it at each pattern start', () => {
     // pt3player.asm PD_LP2: 0xD1..0xEF sets the sample alone; 0xF0..0xFF sets ornament + sample in 2 bytes.
