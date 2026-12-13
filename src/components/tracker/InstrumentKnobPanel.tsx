@@ -13,7 +13,7 @@ import React, { useCallback, useRef, memo, useState, useMemo, Suspense, lazy } f
 import { useInstrumentStore, useUIStore, useMIDIStore } from '@stores';
 import { useAudioStore } from '@stores/useAudioStore';
 import { useShallow } from 'zustand/react/shallow';
-import { ChevronDown, ChevronUp, X, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { Button } from '@components/ui/Button';
 import { Badge } from '@components/ui/Badge';
 import { themeHue } from '@components/ui/controlColor';
@@ -468,8 +468,11 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
         <Plus size={9} />
         Add
       </Button>
+      <Button variant="compact" onClick={toggleKnobPanelCollapsed} title="Collapse synth panel">
+        <ChevronUp size={9} />
+      </Button>
     </div>
-  ), []);
+  ), [toggleKnobPanelCollapsed]);
 
   // No instrument on this channel — render nothing
   if (!targetInstrument) {
@@ -511,9 +514,10 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
         <span className="text-text-secondary">{targetInstrument.name}</span>
       </div>
 
-      {/* Action buttons — always pinned to top-right */}
-      <div className="absolute top-1 right-1 z-[99990] flex items-center gap-1">
-        {knobPanelCollapsed ? (
+      {/* Expand button, collapsed only. Expanded, the collapse button sits in the Master FX header
+          so it never draws over the panel content (owner 2026-12-13). */}
+      {knobPanelCollapsed && (
+        <div className="absolute top-1 right-1 z-[99990] flex items-center gap-1">
           <Button variant="default" size="sm"
             className="p-2 text-text-secondary hover:text-text-primary bg-dark-bg/50 hover:bg-dark-bg/80 rounded-bl-lg"
             onClick={toggleKnobPanelCollapsed}
@@ -521,25 +525,8 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
           >
             <ChevronDown size={16} />
           </Button>
-        ) : (
-          <>
-            <Button variant="default" size="sm"
-              className="p-1.5 text-text-muted hover:text-text-primary bg-dark-bg/40 hover:bg-dark-bg/70 rounded transition-colors"
-              onClick={toggleKnobPanelCollapsed}
-              title="Collapse synth panel"
-            >
-              <ChevronUp size={14} />
-            </Button>
-            <Button variant="default" size="sm"
-              className="p-1.5 text-text-muted hover:text-accent-error bg-dark-bg/40 hover:bg-dark-bg/70 rounded transition-colors"
-              onClick={() => useUIStore.getState().setKnobPanelCollapsed(true)}
-              title="Close synth panel"
-            >
-              <X size={14} />
-            </Button>
-          </>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Full panel content — always in DOM, clipped when collapsed */}
       <div ref={contentRef} style={{
