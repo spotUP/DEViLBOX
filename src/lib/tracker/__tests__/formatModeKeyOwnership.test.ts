@@ -77,7 +77,12 @@ describe('effectiveKeyScheme (per-editor original key schemes)', () => {
 
   it('editors without an original scheme use the global scheme', () => {
     expect(effectiveKeyScheme('impulse-tracker', 'classic', {})).toBe('impulse-tracker');
-    expect(effectiveKeyScheme('impulse-tracker', 'sidfactory2', {})).toBe('impulse-tracker');
+    expect(effectiveKeyScheme('impulse-tracker', 'furnace', {})).toBe('impulse-tracker');
+  });
+
+  it('SID Factory II uses its original scheme unless the global override is on', () => {
+    expect(effectiveKeyScheme('impulse-tracker', 'sidfactory2', {})).toBe('sidfactory2');
+    expect(effectiveKeyScheme('impulse-tracker', 'sidfactory2', { sidfactory2: true })).toBe('impulse-tracker');
   });
 
   it('claim registry: claims while registered, released after', () => {

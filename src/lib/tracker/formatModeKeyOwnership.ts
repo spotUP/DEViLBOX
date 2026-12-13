@@ -134,9 +134,7 @@ export const SCHEME_OWNER: Record<EditorMode, string | null> = {
   hively: 'hively',
   klystrack: 'klystrack',
   jamcracker: null,
-  // SID Factory II plugs in here: set 'sidfactory2' once SF2KeyboardHandler implements the original keys, registers
-  // its claim, and public/keyboard-schemes/sidfactory2.json exists; add it to ORIGINAL_SCHEME_LABELS too.
-  sidfactory2: null,
+  sidfactory2: 'sidfactory2',
   cheesecutter: 'cheesecutter',
   musicline: null,
   goattracker: 'goattracker',
@@ -188,4 +186,5 @@ export const ORIGINAL_SCHEME_LABELS: Record<string, string> = {
   klystrack: 'Klystrack',
   hively: 'HivelyTracker',
   goattracker: 'GoatTracker',
+  sidfactory2: 'SID Factory II',
 };
