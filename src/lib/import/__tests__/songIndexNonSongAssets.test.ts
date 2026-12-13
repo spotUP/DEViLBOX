@@ -71,6 +71,14 @@ describe('song index lists no DefleMask assets as songs', () => {
     expect(files.filter(([p]) => truncated.some((t) => p.endsWith(t)))).toEqual([]);
   });
 
+  // Owner 2026-12-13: three Karl Morton .mus files are an unknown DOS game-driver format with no player.
+  it('drops the three unidentified Karl Morton .mus files from the index', () => {
+    const mus = ['karl-morton/boogie.mus', 'karl-morton/comic.mus', 'karl-morton/doink.mus'];
+    for (const p of mus) expect(isNonSongAsset(p)).toBe(true);
+    const files = (JSON.parse(readFileSync(join(repoRoot, 'public/data/songs/files.json'), 'utf8')) as { files: [string, string | null][] }).files;
+    expect(files.filter(([p]) => mus.some((m) => p.endsWith(m)))).toEqual([]);
+  });
+
   // Census 2026-12-12: appetizer/Appetizer (the editor's hunk executable, WBTOOL icon) was the dir's first "song".
   it('skips a Workbench program beside the songs', () => {
     const icon = (n: string) => new Uint8Array(readFileSync(join(repoRoot, 'public/data/songs/appetizer', n)));

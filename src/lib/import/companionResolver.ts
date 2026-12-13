@@ -118,6 +118,8 @@ export function isNonSongAsset(relPath: string): boolean {
   if (lower === 'appetizer/lieder/klassik spino.b)') return true;
   // Truncated Sonix zips (unzip -t fails), so they can never open (owner 2026-12-13). Files stay on disk.
   if (/^sonix-music-driver\/.*\/smus\.(mmhasami|rocket_ranger_sx(to|wn|zp))\.zip$/.test(lower)) return true;
+  // Unknown DOS game-driver format, no player (owner 2026-12-13; thoughts/shared/research/2026-12-13-karl-morton-mus-identify.md). Files stay on disk.
+  if (/^karl-morton\/(boogie|comic|doink)\.mus$/.test(lower)) return true;
   return lower.startsWith('deflemask/') && !lower.endsWith('.dmf');
 }
 

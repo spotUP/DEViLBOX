@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-13T14:14:01.012Z",
+  "generated": "2026-12-13T14:36:58.250Z",
   "perEntry": 6,
   "registryTotal": 301,
   "covered": 208,
@@ -120,6 +120,17 @@
       ],
       "total": 2,
       "dir": "/data/songs/ad-lib/Ken's AdLib Music"
+    },
+    {
+      "id": "ad-lib-MUS",
+      "label": "ad-lib / MUS",
+      "formatKey": "karlMorton",
+      "subformat": "MUS",
+      "files": [
+        "/data/songs/ad-lib/MUS/Nick Jones/first samurai.mus"
+      ],
+      "total": 1,
+      "dir": "/data/songs/ad-lib/MUS"
     },
     {
       "id": "ad-lib-Screamtracker 3 AdLib-s3m",
@@ -1607,18 +1618,6 @@
       ],
       "total": 3,
       "dir": "/data/songs/jesper-olsen"
-    },
-    {
-      "id": "karl-morton",
-      "label": "karl-morton",
-      "formatKey": "karlMorton",
-      "files": [
-        "/data/songs/karl-morton/boogie.mus",
-        "/data/songs/karl-morton/comic.mus",
-        "/data/songs/karl-morton/doink.mus"
-      ],
-      "total": 3,
-      "dir": "/data/songs/karl-morton"
     },
     {
       "id": "ken-silverman-kdm",
@@ -39996,13 +39995,6 @@
       "siblings": [
         "JO.GeorgGlaxo title",
         "WantedTeam.bin"
-      ]
-    },
-    "/data/songs/karl-morton": {
-      "siblings": [
-        "boogie.mus",
-        "comic.mus",
-        "doink.mus"
       ]
     },
     "/data/songs/ken-silverman-kdm": {
