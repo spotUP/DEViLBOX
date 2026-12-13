@@ -43,6 +43,7 @@ export const ALLOWED_CALLERS: readonly AllowedCaller[] = [
   { file: 'src/lib/song/acquireSource.ts', fn: 'acquireModlandCompanions', callee: 'downloadUADECompanions', count: 1, why: 'companion acquisition owner' },
   { file: 'src/lib/song/acquireSource.ts', fn: 'acquireNeighbourCompanions', callee: 'gatherCompanions', count: 1, why: 'companion acquisition owner' },
   { file: 'src/lib/modlandApi.ts', fn: 'modlandCompanions', callee: 'gatherCompanions', count: 1, why: 'Modland client: lists a song\'s partner files by Modland path; acquireSource reads through it' },
+  { file: 'src/lib/import/songZip.ts', fn: 'unpackSongZip', callee: 'gatherCompanions', count: 1, why: 'Song zip reader: resolves partner files with the zip as the folder listing; acquireSource reads through it' },
 
   // The UADE scan
   { file: 'src/engine/uade/UADEEngine.ts', fn: 'load', callee: 'scan', count: 1, why: 'UADE engine owner: the one scan per load, in the scan worker' },
