@@ -33,6 +33,7 @@ import { sdrOnsetTicks, buildSdrGrid } from '../formats/synthDreamGrid';
 import { buildBthGrid } from '../formats/beathovenGrid';
 import { sapOnsetsOf } from '../formats/SAPParser';
 import { daveLoweEncoderForStep } from '../formats/DaveLoweParser';
+import { dlPlayRows } from '../formats/daveLoweTimeline';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 
 let restore = () => {};
@@ -263,6 +264,9 @@ describe('step grid: Hippel CoSo through parseModuleToSong', () => {
 // Dave Lowe and Dave Lowe New: authored durations, no speed command. The step is the exact GCD of every duration, so every
 // event starts on the first tick of its row. The expected onsets come from an independent decoder over the section bytes
 // (the layout's carrier rows), and the grid encoder must hand the same durations back.
+// Dave Lowe New_v2.asm command table lbL00A3AE: argument bytes after words that keep the section going
+// (16 portamento, 20 vibrato, 24/28 their off, 44/48 LED filter, 52 flag); 0/36/40/56 end it.
+const DL_RAW_ARG_BYTES: Record<number, number> = { 16: 8, 20: 12, 24: 0, 28: 0, 44: 0, 48: 0, 52: 0 };
 const dlSectionOnsets = (bytes: number[]): { onsets: number[]; ticks: number } => {
   const w = (o: number) => (bytes[o] << 8) | bytes[o + 1];
   const onsets: number[] = [];
@@ -272,6 +276,7 @@ const dlSectionOnsets = (bytes: number[]): { onsets: number[]; ticks: number } =
     if (word > 100) { onsets.push(tick); tick += w(o); o += 2; }
     else if (word === 32) { tick += w(o); o += 2; }
     else if (word === 4 || word === 12) o += 4;
+    else if (DL_RAW_ARG_BYTES[word] !== undefined) o += DL_RAW_ARG_BYTES[word];   // commands that do not end the section
     else break;
   }
   return { onsets, ticks: tick };
@@ -294,24 +299,25 @@ describe('step grid: Dave Lowe and Dave Lowe New through parseModuleToSong', () 
       const sec = layout.filePatternAddrs.map((addr, i) => dlSectionOnsets(Array.from(file.subarray(addr, addr + layout.filePatternSizes[i]))));
       expect(sec.every((x) => x.ticks % s.step === 0), 'every section length is a step multiple').toBe(true);
 
+      // Grid = one shared tick timeline (686720fb0e): each channel's section plays are laid end to end and cut into
+      // 64-row slices; layout.sectionTimeline says which section play each grid row shows.
+      const tl = layout.sectionTimeline!;
+      expect(song.songPositions).toEqual(song.patterns.map((_, i) => i));
       let checked = 0;
-      let start = 0;
-      song.songPositions.forEach((pi, pos) => {
-        const pat = song.patterns[pi];
-        layout.trackMap[pos].forEach((fp, ch) => {
-          const shown: number[] = [];
-          pat.channels[ch].rows.forEach((cell, r) => { if (cell.note > 0 && cell.note !== 97) shown.push((start + r) * s.step); });   // (a rest after a note is a note-off cell, 97: not a note-on)
-          const want = fp < 0 ? [] : sec[fp].onsets.filter((t) => t / s.step < pat.length).map((t) => start * s.step + t);   // (the parsers cap a pattern at 256 rows)
-          expect(shown, `position ${pos} channel ${ch}`).toEqual(want);
-          checked += shown.length;
-          if (fp >= 0 && shown.length) {
-            const bytes = daveLoweEncoderForStep(s.step).encodePattern(pat.channels[ch].rows, ch);
-            expect(dlSectionOnsets(Array.from(bytes)).onsets, `re-encoded onsets, position ${pos} channel ${ch}`).toEqual(sec[fp].onsets.filter((t) => t / s.step < pat.length));
-          }
+      tl.plays.forEach((plays, ch) => {
+        const shown: number[] = [];
+        song.patterns.forEach((pat, pi) => pat.channels[ch].rows.forEach((cell, r) => {
+          if (cell.note > 0 && cell.note !== 97) shown.push((pi * tl.sliceRows + r) * s.step);   // (a rest after a note is a note-off cell, 97: not a note-on)
+        }));
+        const want = plays.flatMap((pl) => sec[pl.fp].onsets.filter((t) => t / s.step < pl.rows).map((t) => pl.start * s.step + t));
+        expect(shown, `channel ${ch}`).toEqual(want);
+        checked += shown.length;
+        plays.forEach((pl, i) => {
+          const bytes = daveLoweEncoderForStep(s.step).encodePattern(dlPlayRows(tl, song.patterns, ch, i), ch);
+          expect(dlSectionOnsets(Array.from(bytes)).onsets, `re-encoded onsets, channel ${ch} play ${i}`).toEqual(sec[pl.fp].onsets);
         });
-        start += pat.length;
       });
-      console.log(`DL ${s.path}: notes ${checked}, positions ${song.songPositions.length}`);
+      console.log(`DL ${s.path}: notes ${checked}, patterns ${song.patterns.length}`);
       expect(checked).toBeGreaterThan(100);
     });
   }
@@ -423,7 +429,8 @@ describe('step grid: Synth Dream through parseModuleToSong', () => {
 });
 
 describe('step grid: Beathoven through parseModuleToSong', () => {
-  for (const [file, step] of [['beathoven-synthesizer/beathoven_smallest.bss', 5], ['beathoven-synthesizer/tristar_cracktro.bss', 2]] as const) {
+  // initialSpeed is 50 Hz ticks per row: step times the module tempo (b863a2209c; tristar tempo 3, legacy N100 tempo 1)
+  for (const [file, step, ticksPerRow] of [['beathoven-synthesizer/beathoven_smallest.bss', 5, 5], ['beathoven-synthesizer/tristar_cracktro.bss', 2, 6]] as const) {
     it(`${file}: exact GCD step ${step}, every onset on row*step with no offset`, async () => {
       const ab = bytesOf(file);
       const before = vi.mocked(exactStepFromOnsets).mock.calls.length;
@@ -432,7 +439,8 @@ describe('step grid: Beathoven through parseModuleToSong', () => {
       const grid = buildBthGrid(new Uint8Array(ab));
       if (typeof grid === 'string') throw new Error(grid);
       expect(grid.step).toBe(step);
-      expect(song.initialSpeed).toBe(step);
+      expect(grid.ticksPerRow).toBe(ticksPerRow);
+      expect(song.initialSpeed).toBe(ticksPerRow);
       let placed = 0, wanted = 0;
       grid.onsets.forEach((ticks, v) => {
         const rows = song.patterns.flatMap((p) => p.channels[v].rows);
