@@ -192,10 +192,11 @@ export async function invokeNamedExport(id: string, song: TrackerSong): Promise<
       const { exportSymphonieProFile } = await import('../SymphonieProExporter');
       return normalizeExport(exportSymphonieProFile(song));
     }
-    case 'preTracker':
-      // exportAsPreTracker(baseName) serializes from live zustand stores, not the passed
-      // song — not measurable in a headless parse->export harness. Recorded honestly.
-      throw new Error('store-dependent exporter (reads live stores, not the parsed song)');
+    case 'preTracker': {
+      // No engine headless: the exporter patches the song's own .prt bytes (the app's router call).
+      const { exportAsPreTracker } = await import('../PreTrackerExporter');
+      return normalizeExport(await exportAsPreTracker(undefined, song.patterns, song.preTrackerFileData));
+    }
     default:
       throw new Error(`no invocation mapping for named exporter '${id}'`);
   }

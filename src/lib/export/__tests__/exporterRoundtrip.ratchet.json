@@ -809,12 +809,12 @@
       "bytes": 226184
     },
     "preTracker": {
-      "exporter": "PreTracker (PreTrackerExporter, store-dependent)",
-      "tier": "pattern-data",
-      "status": "store-dependent",
-      "matchPct": 0,
-      "cells": 0,
-      "bytes": 0
+      "exporter": "PreTracker (PreTrackerExporter)",
+      "tier": "byte-exact",
+      "status": "byte-exact",
+      "matchPct": 1,
+      "cells": 8860,
+      "bytes": 8860
     },
     "psa": {
       "exporter": "PSAExporter.exportPSA",
