@@ -213,3 +213,18 @@ it('an edited XM whose loader reused an empty sample slot writes that sample onc
   expect(await samplesOf(bytes)).toEqual(before);
   expect(names(await load(bytes.slice(0), 'song.xm'))).toEqual(shown);
 }, 120_000);
+
+it('a sample-mode IT shows sample names and keeps a renamed one through export and reload', async () => {
+  // The same song with the header's instrument-mode flag (0x2C bit 2) cleared: the soundlib then loads no instruments.
+  const source = bufferOf(readFixture(FILES.it));
+  new Uint8Array(source)[0x2c] &= ~4;
+  const before = await moduleNames(source);
+  expect(before.instruments).toEqual(before.samples);
+  const song = await load(source.slice(0), 'song.it');
+  expect(names(song)).toEqual(before.samples.map((n) => n.trim()));
+  song.instruments[1].name = 'sample mode name';
+  const { bytes } = await exportBytes(song);
+  expect((await load(bytes.slice(0), 'song.it')).instruments[1].name).toBe('sample mode name');
+  const after = await moduleNames(bytes);
+  expect(after.samples.filter((n, i) => n.trim() !== before.samples[i].trim())).toEqual(['sample mode name']);
+});
