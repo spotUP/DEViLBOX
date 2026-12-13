@@ -177,7 +177,7 @@
   transition: none;
 }
 
-/* ── Toggle: raised when off, sunken when on. Colours are inline in Toggle.tsx, hence !important. ── */
+/* ── Toggle: same face in both states, the thumb position alone shows it (owner 2026-12-13). Colours are inline in Toggle.tsx, hence !important. ── */
 
 [data-format-treatments~="panelBevel"] .toggle-switch {
   background: var(--ft-control-bg) !important;
@@ -186,19 +186,12 @@
   transition: none;
 }
 
-[data-format-treatments~="panelBevel"] .toggle-switch.toggle-on {
-  background: var(--ft-control-bg-active) !important;
-}
-
 [data-format-treatments~="panelBevel"] .toggle-thumb {
   background-color: var(--color-text) !important;
   box-shadow: none !important;
   transition: none !important;
 }
 
-[data-format-treatments~="panelBevel"] .toggle-on .toggle-thumb {
-  background-color: var(--ft-value-text, var(--color-text)) !important;
-}
 
 /* ── Switch3Way: sunken slot, raised block over the active option ───────── */
 

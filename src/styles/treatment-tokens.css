@@ -373,3 +373,16 @@
   vector-effect: non-scaling-stroke;
   stroke-width: 1px;
 }
+
+/* Toggle in every retro look: the track and thumb keep one colour, the thumb position alone
+   shows the state (owner 2026-12-13: switches "should not change color when active").
+   ProTracker 2.3 paints its own raised track in pt23-components.css. Inline colours in
+   Toggle.tsx, hence !important; the bevel border colour rule above is more specific. */
+[data-format-treatments]:not([data-format-treatments~="panelBevel"]) .toggle-switch {
+  background-color: var(--ft-input-bg, var(--color-bg)) !important;
+  border-color: var(--color-border-light) !important;
+}
+[data-format-treatments]:not([data-format-treatments~="panelBevel"]) .toggle-thumb {
+  background-color: var(--ft-control-bg, var(--color-text-muted)) !important;
+  box-shadow: none !important;
+}

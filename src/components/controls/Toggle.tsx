@@ -83,7 +83,8 @@ export const Toggle: React.FC<ToggleProps> = React.memo(({
             height: height - 6,
             borderRadius: '50%',
             backgroundColor: value ? '#fff' : thumbOffColor,
-            transform: `translateX(${value ? width - height + 2 : 0}px)`,
+            // Track inner width = width - 8 (2px border + 2px padding each side); thumb = height - 6.
+            transform: `translateX(${value ? width - height - 2 : 0}px)`,
             transition: 'transform 0.15s ease-out, background-color 0.15s',
             boxShadow: value ? `0 0 6px ${color}` : 'none',
           }}
