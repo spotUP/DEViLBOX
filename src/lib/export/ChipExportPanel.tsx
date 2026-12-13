@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useProjectStore, useTransportStore, useFormatStore, notify } from '@stores';
-import { nativeAyClock, nativePokeyNtsc } from '../furnace/ayClock';
+import { nativeAyClock, nativeAyYm2149, nativePokeyNtsc } from '../furnace/ayClock';
 import {
   ChipRecordingSession,
   exportChipMusic,
@@ -13,8 +13,16 @@ import {
 } from './ChipExporter';
 import type { VGMDataBlock } from './VGMExporter';
 import { Button } from '@components/ui/Button';
+import { AlertTriangle, Check, Repeat, Repeat1 } from 'lucide-react';
 
-interface ChipExportPanelProps {
+const QUICK_PRESETS: ReadonlyArray<{ fmt: ChipExportFormat; label: string }> = [
+  { fmt: 'vgm', label: 'Universal (VGM)' },
+  { fmt: 'gym', label: 'Genesis (GYM)' },
+  { fmt: 'nsf', label: 'NES (NSF)' },
+  { fmt: 'gbs', label: 'Game Boy (GBS)' },
+];
+
+export interface ChipExportPanelProps {
   handlerRef: React.MutableRefObject<(() => Promise<false | void>) | null>;
   isRendering: boolean;
   setIsRendering: (v: boolean) => void;
@@ -182,7 +190,7 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
         sndh: { ayClock },
         ym: { ayClock },
         psg: { ayClock },
-        taym: { ayClock },
+        taym: { ayClock, ym2149: nativeAyYm2149(native) },
         ...(ntsc === undefined ? {} : { sap: { ntsc } }),
       });
 
@@ -229,13 +237,10 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
                 Record
               </Button>
             ) : (
-              <button
-                onClick={stopChipRecording}
-                className="flex-1 px-4 py-2 rounded-lg bg-dark-bgHover text-text-primary font-mono text-sm hover:bg-dark-border transition-colors flex items-center justify-center gap-2"
-              >
-                <span className="w-3 h-3 bg-white" />
+              <Button variant="default" onClick={stopChipRecording} className="flex-1 justify-center gap-2">
+                <span className="w-3 h-3 bg-current" />
                 Stop
-              </button>
+              </Button>
             )}
           </div>
           <p className="text-xs font-mono text-text-muted mt-2">
@@ -276,33 +281,18 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
           <div className="bg-dark-bg border border-dark-border rounded-lg p-3">
             <div className="text-xs font-mono text-text-muted mb-2">QUICK PRESETS</div>
             <div className="grid grid-cols-2 gap-2">
-              <button
-                onClick={() => setChipFormat('vgm')}
-                className="px-3 py-2 rounded-lg bg-dark-bgSecondary border border-dark-border hover:border-accent-primary text-xs font-mono transition-colors text-left"
-              >
-                🌐 Universal (VGM)
-              </button>
-              <button
-                onClick={() => setChipFormat('gym')}
-                disabled={!availableChipFormats.includes('gym')}
-                className="px-3 py-2 rounded-lg bg-dark-bgSecondary border border-dark-border hover:border-accent-primary text-xs font-mono transition-colors text-left disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                🎮 Genesis (GYM)
-              </button>
-              <button
-                onClick={() => setChipFormat('nsf')}
-                disabled={!availableChipFormats.includes('nsf')}
-                className="px-3 py-2 rounded-lg bg-dark-bgSecondary border border-dark-border hover:border-accent-primary text-xs font-mono transition-colors text-left disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                🕹️ NES (NSF)
-              </button>
-              <button
-                onClick={() => setChipFormat('gbs')}
-                disabled={!availableChipFormats.includes('gbs')}
-                className="px-3 py-2 rounded-lg bg-dark-bgSecondary border border-dark-border hover:border-accent-primary text-xs font-mono transition-colors text-left disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                🎮 Game Boy (GBS)
-              </button>
+              {QUICK_PRESETS.map(({ fmt, label }) => (
+                <Button
+                  key={fmt}
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setChipFormat(fmt)}
+                  disabled={fmt !== 'vgm' && !availableChipFormats.includes(fmt)}
+                  className="justify-start font-mono text-xs border border-dark-border hover:border-accent-primary"
+                >
+                  {label}
+                </Button>
+              ))}
             </div>
           </div>
         )}
@@ -335,31 +325,24 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
               }[fmt] ?? { supported: false, type: 'none' };
 
               return (
-                <button
+                <Button
                   key={fmt}
+                  variant={chipFormat === fmt ? 'primary' : 'default'}
                   onClick={() => isAvailable && setChipFormat(fmt)}
-                  disabled={!isAvailable && chipWrites.length > 0}
-                  className={`
-                    p-3 rounded-lg text-left transition-all
-                    ${chipFormat === fmt
-                      ? 'bg-accent-primary text-text-inverse'
-                      : isAvailable || chipWrites.length === 0
-                      ? 'bg-dark-bg border border-dark-border hover:border-dark-borderLight'
-                      : 'bg-dark-bg border border-dark-border opacity-40 cursor-not-allowed'
-                    }
-                  `}
+                  disabled={!isAvailable}
+                  className="h-auto flex-col items-stretch gap-0 p-3 text-left"
                 >
-                  <div className="flex items-center justify-between">
-                    <div className="font-mono text-sm font-semibold">{info.name}</div>
+                  <span className="flex items-center justify-between font-mono text-sm">
+                    {info.name}
                     {loopSupport.type === 'custom' && (
-                      <span className="text-xs opacity-70" title="Custom loop point supported">🔁</span>
+                      <span title="Custom loop point supported"><Repeat1 size={12} className="opacity-70" /></span>
                     )}
                     {loopSupport.type === 'auto' && (
-                      <span className="text-xs opacity-70" title="Loops entire song automatically">↻</span>
+                      <span title="Loops entire song automatically"><Repeat size={12} className="opacity-70" /></span>
                     )}
-                  </div>
-                  <div className="text-xs opacity-70">.{info.extension}</div>
-                </button>
+                  </span>
+                  <span className="text-xs opacity-70">.{info.extension}</span>
+                </Button>
               );
             })}
           </div>
@@ -386,20 +369,20 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
 
                 if (loopType === 'custom') {
                   return (
-                    <div className="text-green-400">
-                      ✓ Loop point at row {chipLoopPoint} will be used
+                    <div className="flex items-center gap-1 text-accent-success">
+                      <Check size={12} /> Loop point at row {chipLoopPoint} will be used
                     </div>
                   );
                 } else if (loopType === 'auto') {
                   return (
-                    <div className="text-yellow-400">
-                      ⚠️ {chipFormat.toUpperCase()} loops entire song (custom loop points not supported)
+                    <div className="flex items-center gap-1 text-accent-warning">
+                      <AlertTriangle size={12} /> {chipFormat.toUpperCase()} loops entire song (custom loop points not supported)
                     </div>
                   );
                 } else {
                   return (
-                    <div className="text-yellow-400">
-                      ⚠️ {chipFormat.toUpperCase()} format does not support loop points
+                    <div className="flex items-center gap-1 text-accent-warning">
+                      <AlertTriangle size={12} /> {chipFormat.toUpperCase()} format does not support loop points
                     </div>
                   );
                 }
@@ -450,16 +433,18 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
               className="input flex-1 font-mono"
               placeholder="0"
             />
-            <button
+            <Button
+              variant="default"
+              size="sm"
               onClick={() => {
                 setChipLoopPoint(currentRow);
                 setLoopStartRow(currentRow);
               }}
-              className="px-3 py-2 rounded-lg bg-dark-bgHover text-text-primary font-mono text-xs hover:bg-dark-border transition-colors"
+              className="font-mono text-xs"
               title="Set loop point to current row"
             >
               From Cursor
-            </button>
+            </Button>
           </div>
           <p className="text-xs font-mono text-text-muted mt-2">
             {chipLoopPoint > 0

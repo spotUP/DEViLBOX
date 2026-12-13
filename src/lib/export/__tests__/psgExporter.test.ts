@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { encodePsg, encodeTaym } from '../PSGExporter';
+import { nativeAyYm2149 } from '../../furnace/ayClock';
+import { FurnaceDispatchPlatform } from '../../../engine/furnace-dispatch/platforms';
 import { isZxtuneFormat } from '../../import/formats/ZxtuneParser';
 import type { AyFrame } from '../zx/zxAyStream';
 
@@ -69,6 +71,26 @@ describe('PSG export', () => {
     expect(String.fromCharCode(...t.slice(chunks.CHIP + 24, chunks.CHIP + 28))).toBe('PSG0');
     expect(t[t.length - 1]).toBe(0xFD);
     expect(decodePsg(t.slice(chunks.PSG0)).length).toBe(frames.length);
+  });
+
+  it('writes the TAYM CHIP variant: 0 AY by default, 1 YM2149 when the song chip is a YM2149', () => {
+    const psg = encodePsg(frames);
+    const chipAt = (t: Uint8Array) => {
+      const dv = new DataView(t.buffer);
+      for (let o = 16; o < t.length; o += 8 + dv.getUint32(o + 4, true)) {
+        if (String.fromCharCode(...t.slice(o, o + 4)) === 'CHIP') return o + 8;
+      }
+      throw new Error('no CHIP');
+    };
+    const ay = encodeTaym(psg, frames.length, 1773400);
+    const ym = encodeTaym(psg, frames.length, 2000000, '', true);
+    expect(ay[chipAt(ay) + 5]).toBe(0);
+    expect(ym[chipAt(ym) + 4]).toBe(1);
+    expect(ym[chipAt(ym) + 5]).toBe(1);
+    expect(String.fromCharCode(...ym.slice(chipAt(ym) + 8, chipAt(ym) + 14))).toBe('YM2149');
+    expect(nativeAyYm2149({ chipIds: [FurnaceDispatchPlatform.AY8910], chipFlags: ['chipType=1'] })).toBe(true);
+    expect(nativeAyYm2149({ chipIds: [FurnaceDispatchPlatform.AY8910], chipFlags: [''] })).toBe(false);
+    expect(nativeAyYm2149({ chipIds: [FurnaceDispatchPlatform.POKEY], chipFlags: ['chipType=1'] })).toBe(false);
   });
 
   // Owner-supplied third-party dump. FF opens a frame: the file has "07 FF FE 0C 00 00", data right after FE.

@@ -16,6 +16,8 @@ export interface PSGExportOptions {
   title?: string;
   /** AY clock the writes were captured at. PSG is rescaled to the ZX 1.7734 MHz clock; TAYM states it in CHIP.clock_hz. Unknown = written raw. */
   ayClock?: number;
+  /** Song chip is a YM2149: TAYM writes CHIP.variant 1 (YM DAC curve). */
+  ym2149?: boolean;
 }
 
 export function canExportPSG(writes: RegisterWrite[]): boolean {
@@ -66,7 +68,7 @@ function chunk(tag: string, payload: Uint8Array): Uint8Array {
  * CHIP 32-byte record (clock_hz, type 1 = AY, frame_data_tag PSG0), empty timer pools, PSG0 = a standard Bulba
  * .psg with its $FD terminator. clock_hz carries the clock the periods were written for, so no rescale is needed.
  */
-export function encodeTaym(psg: Uint8Array, frameCount: number, clockHz: number, title = ''): Uint8Array {
+export function encodeTaym(psg: Uint8Array, frameCount: number, clockHz: number, title = '', ym2149 = false): Uint8Array {
   if (frameCount < 1) throw new Error('TAYM needs at least one frame');
   const trak = new Uint8Array(16);
   const tv = new DataView(trak.buffer);
@@ -77,8 +79,9 @@ export function encodeTaym(psg: Uint8Array, frameCount: number, clockHz: number,
   const chip = new Uint8Array(32);
   const cv = new DataView(chip.buffer);
   cv.setUint32(0, Math.round(clockHz), true);
-  chip[4] = 1; // AY family, variant 0
-  chip.set([...'AY-3-8910'].map((c) => c.charCodeAt(0)), 8);
+  chip[4] = 1; // AY family
+  chip[5] = ym2149 ? 1 : 0; // variant: 0 AY, 1 YM2149 (appendix A)
+  chip.set([...(ym2149 ? 'YM2149' : 'AY-3-8910')].map((c) => c.charCodeAt(0)), 8);
   chip.set([0x50, 0x53, 0x47, 0x30], 24); // PSG0
   const info = title ? new TextEncoder().encode(`title=${title}\0\0`) : null;
   const empties = ['TIMR', 'MODS', 'ACTN', 'LANE', 'TLAN', 'VU08', 'VU16', 'VU32'].map((t) => chunk(t, new Uint8Array(0)));
@@ -104,5 +107,5 @@ export function exportToPSG(writes: RegisterWrite[], opts: PSGExportOptions = {}
 /** TAYM keeps the captured periods and states the song clock in CHIP.clock_hz; unknown clock = ZX, as PSG assumes. */
 export function exportToTAYM(writes: RegisterWrite[], opts: PSGExportOptions = {}): Uint8Array {
   const frames = captureToFrames(writes, 44100);
-  return encodeTaym(encodePsg(frames), frames.length, opts.ayClock ?? ZX_AY_CLOCK, opts.title ?? '');
+  return encodeTaym(encodePsg(frames), frames.length, opts.ayClock ?? ZX_AY_CLOCK, opts.title ?? '', opts.ym2149);
 }

@@ -27,6 +27,12 @@ export function nativeAyClock(native?: { chipIds: number[]; chipFlags?: string[]
   return i < 0 ? undefined : furnaceAyClock(native?.chipFlags?.[i]);
 }
 
+/** First AY8910 of a native Furnace song is a YM2149 (ay.cpp setFlags chipType 1). */
+export function nativeAyYm2149(native?: { chipIds: number[]; chipFlags?: string[] } | null): boolean {
+  const i = native?.chipIds.indexOf(FurnaceDispatchPlatform.AY8910) ?? -1;
+  return i >= 0 && Number(parseChipFlags(native?.chipFlags?.[i]).get('chipType') ?? 0) === 1;
+}
+
 /** ZX Spectrum 128 AY clock: what PT3, PSG/TAYM and the ZX tape player assume. */
 export const ZX_AY_CLOCK = 1773400;
 

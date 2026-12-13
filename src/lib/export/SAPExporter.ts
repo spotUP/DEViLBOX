@@ -179,17 +179,10 @@ function buildRawPOKEYData(
     // Apply writes for this frame
     for (const write of frameWrites) {
       const reg = write.port & 0x0F; // POKEY register 0-15
-      if (reg <= 8) {
-        // Map to our 9-byte frame format
-        // Reorder: AUDF1, AUDC1, AUDF2, AUDC2, AUDF3, AUDC3, AUDF4, AUDC4, AUDCTL
-        // Original: 0,1,2,3,4,5,6,7,8 maps directly
-        currentState[reg] = write.data;
-
-        // For stereo, writes to $D210-$D218 go to second chip
-        if (options.stereo && write.port >= 0x10) {
-          currentState[9 + (reg)] = write.data;
-        }
-      }
+      // AUDF1, AUDC1 .. AUDF4, AUDC4, AUDCTL = registers 0-8 in order. Second POKEY ($D210-$D218) fills bytes 9-17;
+      // a mono file has no room for it, so its writes are dropped instead of overwriting the first chip.
+      const second = (write.port & 0x10) !== 0;
+      if (reg <= 8 && (!second || options.stereo)) currentState[(second ? 9 : 0) + reg] = write.data;
     }
 
     // Copy current state to frame
@@ -208,12 +201,14 @@ export function exportToSAP(
 ): Uint8Array {
   // Sort writes by timestamp
   const sortedWrites = [...writes].sort((a, b) => a.timestamp - b.timestamp);
+  // A second POKEY's writes (port bit 0x10, see batchesToRegisterWrites) make the file stereo unless the caller says otherwise
+  const opts: SAPExportOptions = { ...options, stereo: options.stereo ?? writes.some((w) => w.chipType === FurnaceChipType.POKEY && (w.port & 0x10) !== 0) };
 
   // Build raw POKEY data
-  const { data: rawData, frameCount } = buildRawPOKEYData(sortedWrites, options);
+  const { data: rawData, frameCount } = buildRawPOKEYData(sortedWrites, opts);
 
   // Build header
-  const header = buildSAPHeader(options, frameCount);
+  const header = buildSAPHeader(opts, frameCount);
   const headerBytes = new TextEncoder().encode(header);
 
   // Combine header and data

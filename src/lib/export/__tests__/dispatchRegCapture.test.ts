@@ -30,4 +30,14 @@ describe('batchesToRegisterWrites', () => {
     expect(batchesToRegisterWrites([{ platformType: 4, sample: 0, pairs: [1, 2] }])).toEqual([]);
     expect(batchesToRegisterWrites([{ platformType: P, sample: 0, pairs: [1, 2, 3] }])).toHaveLength(1);
   });
+
+  it('puts the second POKEY (slot 1) at port bit 0x10 for stereo SAP; other chips keep their port', () => {
+    const K = FurnaceDispatchPlatform.POKEY;
+    const log = batchesToRegisterWrites([
+      { platformType: K, sample: 0, pairs: [0, 0x55], slot: 0 },
+      { platformType: K, sample: 0, pairs: [8, 0x01], slot: 1 },
+      { platformType: P, sample: 0, pairs: [0x28, 0xf0], slot: 1 },
+    ]);
+    expect(log.map((w) => w.port)).toEqual([0x00, 0x18, 0x28]);
+  });
 });

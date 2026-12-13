@@ -127,7 +127,7 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
   /**
    * Start/stop register-write capture. While on, every chip's register writes
    * are drained after each chip tick and posted as 'regCapture' batches
-   * {platformType, sample, pairs} (sample = samples since capture start).
+   * {platformType, sample, pairs, slot} (sample = samples since capture start, slot = chipKey >> 16).
    * Off: _regCapture is null and the audio path does one null check per tick.
    */
   setRegCapture(enable) {
@@ -170,7 +170,7 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
     const heapBuf = this.getHeapBuffer();
     if (!heapBuf) return;
     const pairs = new Int32Array(heapBuf, cap.ptr, n * 2).slice();
-    cap.pending.push({ platformType: chip.platformType, sample, pairs });
+    cap.pending.push({ platformType: chip.platformType, sample, pairs, slot: chip.key >>> 16 });
   }
 
   /** Post batches collected so far (at most once per process block). */

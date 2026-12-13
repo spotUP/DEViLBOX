@@ -109,6 +109,23 @@ describe('SAP picks POKEY writes', () => {
     expect([...exportToSAP([...tia, ...other])]).toEqual([...exportToSAP(tia)]);
     expect([...exportToSAP(tia)]).toEqual([...exportToSAP(pokey)]);
   });
+  it('a second POKEY (port bit 0x10) makes a STEREO file with 18-byte frames, chip 2 in bytes 9-17', () => {
+    const second: RegisterWrite[] = [
+      { timestamp: 0, chipType: FurnaceChipType.POKEY, port: 0x10, data: 0x33 },
+      { timestamp: 882, chipType: FurnaceChipType.POKEY, port: 0x18, data: 0x40 },
+    ];
+    const sap = exportToSAP([...pokey, ...second]);
+    const bin = sap.findIndex((b, i) => b === 0xff && sap[i + 1] === 0xff) + 2;
+    expect(new TextDecoder().decode(sap.slice(0, bin))).toContain('STEREO');
+    const data = [...sap.slice(bin)];
+    expect(data.length).toBe(2 * 18); // 882 samples = frame 1 at 50 Hz
+    expect(data.slice(0, 9)).toEqual([0x55, 0xaf, 0, 0, 0, 0, 0, 0, 0]); // first chip untouched by the second
+    expect(data.slice(9, 18)).toEqual([0x33, 0, 0, 0, 0, 0, 0, 0, 0]);
+    expect(data[18 + 8]).toBe(0x01);
+    expect(data[18 + 17]).toBe(0x40);
+    // single POKEY stays mono
+    expect(new TextDecoder().decode(exportToSAP(pokey))).not.toContain('STEREO');
+  });
 });
 
 describe('TAYM states the song clock', () => {
