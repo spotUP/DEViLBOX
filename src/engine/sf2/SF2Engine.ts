@@ -328,6 +328,130 @@ export function writeSF2File(opts: SF2ExportOptions): { data: Uint8Array; skippe
   return { data: prg, skipped };
 }
 
+// ── Play from position (F2 / Shift+F2 / Ctrl+F2) ───────────────────────
+
+/** Per-track driver state poked after init; IDriverArchitecture::PlayMarkerInfo. */
+export interface SF2PlaybackIndices {
+  orderListIndex: number;
+  currentSequence: number;
+  currentTranspose: number;
+  sequenceIndex: number;
+  currentSequenceEventDuration: number;
+  tickCounter: number;
+  nextInstrument: number;
+  sequenceInUse: boolean;
+}
+
+type ReadByte = (addr: number) => number;
+
+function readPacked(read: ReadByte, addr: number, isEnd: (b: number) => boolean, extra = 0): number[] {
+  const out: number[] = [];
+  for (let a = addr; a < 0x10000 && out.length < 0x1000; a++) {
+    const b = read(a);
+    out.push(b);
+    if (isEnd(b)) {
+      for (let k = 1; k <= extra; k++) out.push(read(a + k));
+      break;
+    }
+  }
+  return out;
+}
+
+/**
+ * Driver state for every track when playback starts at an absolute event position (row from song start).
+ * Port of ComponentTrack::ComputePlaybackStateFromEventPosition (component_track.cpp:875) with
+ * GetEventPosDetails, DataSourceOrderList::GetIndexInPackedData and
+ * DataSourceSequence::GetEventPositionInPackedData, read from the packed data in C64 RAM.
+ * Null when any track has no valid state (the original then skips the post-init and plays from the top).
+ */
+export function computeSF2PlaybackIndices(read: ReadByte, music: SF2MusicData, eventPos: number): SF2PlaybackIndices[] | null {
+  const seqBytes = (seq: number): number[] => {
+    const addr = read(music.sequencePtrsLo + seq) | (read(music.sequencePtrsHi + seq) << 8);
+    return readPacked(read, addr, (b) => b === 0x7F);
+  };
+  const result: SF2PlaybackIndices[] = [];
+
+  for (let t = 0; t < music.trackCount; t++) {
+    const olAddr = read(music.orderListPtrsLo + t) | (read(music.orderListPtrsHi + t) << 8);
+    const ol = readPacked(read, olAddr, (b) => b >= 0xFE, 1);
+
+    // Unpacked entries: sequence per order index, and the packed-data offset of each sequence byte
+    const entrySeq: number[] = [];
+    const entryAt: number[] = [];
+    let loopOffset = -1;
+    for (let i = 0; i < ol.length; i++) {
+      if (ol[i] >= 0xFE) { if (ol[i] === 0xFF) loopOffset = ol[i + 1]; break; }
+      if (ol[i] < 0x80) { entrySeq.push(ol[i]); entryAt.push(i); }
+    }
+    const lengths = entrySeq.map((seq) => unpackSequence(read, read(music.sequencePtrsLo + seq) | (read(music.sequencePtrsHi + seq) << 8)).length);
+
+    // GetEventPosDetails: wrap positions past the end into the loop, then find order index + row
+    let pos = eventPos;
+    const maxPos = lengths.reduce((a, b) => a + b, 0);
+    if (pos >= maxPos && maxPos > 0) {
+      const loopEntry = entryAt.findIndex((at) => at >= loopOffset);
+      const loopPos = loopEntry < 0 ? 0 : lengths.slice(0, loopEntry).reduce((a, b) => a + b, 0);
+      const loopSize = maxPos - loopPos;
+      if (loopSize > 0) pos -= Math.floor((pos - loopPos) / loopSize) * loopSize;
+    }
+    let orderIdx = -1;
+    let row = 0;
+    for (let i = 0, start = 0; i < lengths.length; start += lengths[i], i++) {
+      if (pos >= start && pos < start + lengths[i]) { orderIdx = i; row = pos - start; break; }
+    }
+    if (orderIdx < 0) return null;
+
+    // GetIndexInPackedData: next order-list read offset (loop target when the next byte is the loop mark)
+    let transpose = 0;
+    for (let i = 0; i < entryAt[orderIdx]; i++) if (ol[i] >= 0x80) transpose = (((ol[i] & 0x7F) - 0x20) & 0xFF);
+    const at = entryAt[orderIdx];
+    const orderListIndex = ol[at + 1] === 0xFF ? ol[at + 2] : at + 1;
+    const sequence = entrySeq[orderIdx];
+
+    // GetEventPositionInPackedData
+    const data = seqBytes(sequence);
+    let ep = 0;
+    let index = 0;
+    let duration = 0;
+    let instrument = 0;
+    let found: SF2PlaybackIndices | null = null;
+    while (index < data.length) {
+      if (ep >= row) {
+        found = {
+          orderListIndex, currentSequence: sequence, currentTranspose: transpose,
+          sequenceIndex: index, currentSequenceEventDuration: duration, tickCounter: ep - row,
+          nextInstrument: instrument, sequenceInUse: data[index] !== 0x7F,
+        };
+        break;
+      }
+      while (index < data.length && data[index] >= 0x80) {
+        if (data[index] < 0xA0) duration = data[index] & 0x0F;
+        else if (data[index] < 0xC0) instrument = data[index];
+        index++;
+      }
+      ep += duration + 1;
+      index++;
+    }
+    if (!found) return null;
+
+    // No instrument yet in this sequence: the last one set in an earlier order-list sequence
+    for (let i = orderIdx - 1; i >= 0 && found.nextInstrument === 0; i--) {
+      const prev = seqBytes(entrySeq[i]);
+      for (let k = prev.length - 1; k >= 0; k--) {
+        if ((prev[k] & 0xE0) === 0xA0) { found.nextInstrument = prev[k]; break; }
+      }
+    }
+    result.push(found);
+  }
+  return result;
+}
+
+/** Event position the next SF2Engine.play() starts from (consumed once); null plays from the top. */
+let pendingPlayFromEventPos: number | null = null;
+export function queueSF2PlayFrom(eventPos: number | null): void {
+  pendingPlayFromEventPos = eventPos;
+}
+
 // ── SF2 Engine ─────────────────────────────────────────────────────────
 
 export class SF2Engine {
@@ -378,8 +502,29 @@ export class SF2Engine {
   /** Start playback */
   async play(): Promise<void> {
     if (!this.initialized) throw new Error('SF2Engine not initialized');
-    await this.sidEngine.play();
+    const from = pendingPlayFromEventPos;
+    pendingPlayFromEventPos = null;
+    await this.sidEngine.play(from === null ? undefined : () => this.postInitSetPlaybackIndices(from));
     this.startCapture();
+  }
+
+  /** DriverArchitectureSidFactory2::PostInitSetPlaybackIndices (driver_architecture_sidfactory2.cpp:29). */
+  private postInitSetPlaybackIndices(eventPos: number): void {
+    const dc = this.driverCommonData;
+    const music = this.musicData;
+    if (!dc || !music) return;
+    const info = computeSF2PlaybackIndices((a) => this.readRAM(a) ?? 0, music, eventPos);
+    if (!info) return;
+    info.forEach((p, i) => {
+      this.writeRAM(dc.orderListIndexAddress + i, p.orderListIndex);
+      this.writeRAM(dc.sequenceIndexAddress + i, p.sequenceIndex);
+      this.writeRAM(dc.tickCounterAddress + i, p.tickCounter);
+      this.writeRAM(dc.currentSequenceAddress + i, p.currentSequence);
+      this.writeRAM(dc.currentTransposeAddress + i, p.currentTranspose);
+      this.writeRAM(dc.currentSeqEventDurationAddress + i, p.currentSequenceEventDuration);
+      this.writeRAM(dc.sequenceInUseAddress + i, p.sequenceInUse ? 1 : 0);
+      if (p.nextInstrument >= 0x80) this.writeRAM(dc.nextInstrumentAddress + i, p.nextInstrument);
+    });
   }
 
   /** Stop playback */

@@ -91,6 +91,7 @@ import type { SF2SeqEvent } from '@/stores/useSF2Store';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { playSong, stopPlayback } from '@/engine/keyboard/commands/transport';
 import { saveSong } from '@/engine/keyboard/commands/file';
+import { queueSF2PlayFrom } from '@/engine/sf2/SF2Engine';
 
 // QWERTY → note offset (C-based, relative to current octave)
 const PIANO_MAP: Record<string, number> = {
@@ -125,6 +126,14 @@ function getCurrentTranspose(state: ReturnType<typeof useSF2Store.getState>, tra
   return state.orderLists[track].entries[state.orderCursor].transpose - 0xA0;
 }
 
+/** Absolute event position (row from song start) of an order index + row on a track; ComponentTrack event positions. */
+function eventPosOf(state: ReturnType<typeof useSF2Store.getState>, track: number, orderPos: number, row: number): number {
+  const entries = state.orderLists[track]?.entries ?? [];
+  let pos = row;
+  for (let i = 0; i < orderPos && i < entries.length; i++) pos += state.sequences.get(entries[i].seqIdx)?.length ?? 0;
+  return pos;
+}
+
 /** Keydown handler for the SF2 pattern editor. Exported so tests can drive it without React. */
 export function handleSF2KeyDown(e: KeyboardEvent): void {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
@@ -146,6 +155,21 @@ export function handleSF2KeyDown(e: KeyboardEvent): void {
       e.preventDefault();
       if (useTransportStore.getState().isPlaying) stopPlayback();
       else playSong();
+      return;
+    }
+    // F2 = from selected play marker, Shift+F2 = top of current sequence, Ctrl/Cmd+F2 = from cursor; all stop when playing
+    // (screen_edit.cpp Key.ScreenEdit.PlayFromMarker / PlayFromLast / PlayFromCursor).
+    if (e.key === 'F2' && !e.altKey && !(mod && e.shiftKey)) {
+      e.preventDefault();
+      if (useTransportStore.getState().isPlaying) { stopPlayback(); return; }
+      const track = state.cursor.channel;
+      const marker = state.playMarkers[state.selectedMarker];
+      queueSF2PlayFrom(
+        mod ? eventPosOf(state, track, state.orderCursor, state.cursor.row)
+          : e.shiftKey ? eventPosOf(state, track, state.orderCursor, 0)
+            : marker?.isSet ? eventPosOf(state, track, marker.orderPos, marker.eventPos) : 0,
+      );
+      playSong();
       return;
     }
     if (e.key === 'Escape') {

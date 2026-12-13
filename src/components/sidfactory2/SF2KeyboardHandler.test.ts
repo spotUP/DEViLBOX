@@ -8,10 +8,13 @@ const transport = vi.hoisted(() => ({ playSong: vi.fn(() => true), stopPlayback:
 const file = vi.hoisted(() => ({ saveSong: vi.fn(() => true) }));
 vi.mock('@/engine/keyboard/commands/transport', () => ({ playSong: transport.playSong, stopPlayback: transport.stopPlayback }));
 vi.mock('@/engine/keyboard/commands/file', () => ({ saveSong: file.saveSong }));
+const engine = vi.hoisted(() => ({ queueSF2PlayFrom: vi.fn() }));
+vi.mock('@/engine/sf2/SF2Engine', async (orig) => ({ ...(await orig<object>()), queueSF2PlayFrom: engine.queueSF2PlayFrom }));
 vi.mock('@/stores/useTransportStore', () => ({ useTransportStore: { getState: () => ({ isPlaying: transport.isPlaying }) } }));
 
 import { handleSF2KeyDown } from './SF2KeyboardHandler';
-import { useSF2Store, type SF2SeqEvent } from '@/stores/useSF2Store';
+import { useSF2Store, type SF2SeqEvent, type SF2MusicData } from '@/stores/useSF2Store';
+import { computeSF2PlaybackIndices } from '@/engine/sf2/SF2Engine';
 
 const E = (note: number): SF2SeqEvent => ({ note, instrument: 0x80, command: 0x80 });
 const EMPTY = E(0);
@@ -91,6 +94,38 @@ describe('SF2 keys match the original editor', () => {
     expect(transport.stopPlayback).toHaveBeenCalledTimes(1);
     key('Escape');
     expect(transport.stopPlayback).toHaveBeenCalledTimes(2);
+  });
+  it('F2 / Shift+F2 / Ctrl+F2 / Cmd+F2 play from marker, sequence top, cursor; stop when playing', () => {
+    useSF2Store.setState({
+      sequences: new Map([[0, [E(1), E(2), E(3), E(4)]], [1, [E(5), E(6), E(7)]]]),
+      orderLists: [{ entries: [{ seqIdx: 0, transpose: 0xA0 }, { seqIdx: 1, transpose: 0xA0 }], loopIndex: 0, hasLoop: true }],
+      orderCursor: 1, cursor: { row: 2, channel: 0, column: 2, digit: 0 },
+      playMarkers: [{ orderPos: 1, eventPos: 1, isSet: true }], selectedMarker: 0,
+    });
+    key('F2');
+    key('F2', { shiftKey: true });
+    key('F2', { ctrlKey: true });
+    key('F2', { metaKey: true });
+    expect(engine.queueSF2PlayFrom.mock.calls.map((c) => c[0])).toEqual([5, 4, 6, 6]);
+    expect(transport.playSong).toHaveBeenCalledTimes(4);
+    transport.isPlaying = true;
+    key('F2', { shiftKey: true });
+    expect(transport.stopPlayback).toHaveBeenCalledTimes(1);
+    expect(engine.queueSF2PlayFrom).toHaveBeenCalledTimes(4);
+  });
+  it('computeSF2PlaybackIndices finds order-list and sequence read positions like PostInitSetPlaybackIndices', () => {
+    const ram = new Uint8Array(0x10000);
+    const put = (a: number, b: number[]) => ram.set(b, a);
+    put(0x1000, [0x00]); put(0x1001, [0x20]); // order list ptr -> $2000
+    put(0x1010, [0x00, 0x00]); put(0x1020, [0x30, 0x31]); // seq ptrs -> $3000, $3100
+    put(0x2000, [0xA0, 0x00, 0xA2, 0x01, 0xFF, 0x00]);
+    put(0x3000, [0xA1, 0x81, 0x10, 0x11, 0x7F]); // 2 events, 2 rows each
+    put(0x3100, [0x80, 0x20, 0x21, 0x22, 0x7F]); // 3 events, 1 row each
+    const music = { trackCount: 1, orderListPtrsLo: 0x1000, orderListPtrsHi: 0x1001, sequencePtrsLo: 0x1010, sequencePtrsHi: 0x1020 } as SF2MusicData;
+    const at = (pos: number) => computeSF2PlaybackIndices((a) => ram[a], music, pos)![0];
+    expect(at(5)).toEqual({ orderListIndex: 0, currentSequence: 1, currentTranspose: 2, sequenceIndex: 2, currentSequenceEventDuration: 0, tickCounter: 0, nextInstrument: 0xA1, sequenceInUse: true });
+    expect(at(1)).toMatchObject({ orderListIndex: 2, currentSequence: 0, currentTranspose: 0, sequenceIndex: 3, currentSequenceEventDuration: 1, tickCounter: 1, nextInstrument: 0xA1 });
+    expect(at(7)).toMatchObject({ currentSequence: 0, sequenceIndex: 0, tickCounter: 0 }); // wraps into the loop
   });
   it('Ctrl+S saves the song', () => {
     key('s', { ctrlKey: true });

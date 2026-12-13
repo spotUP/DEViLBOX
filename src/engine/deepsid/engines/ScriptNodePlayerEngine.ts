@@ -217,7 +217,8 @@ export class ScriptNodePlayerEngine {
    * Calls _prepareTrackForPlayback directly, which invokes:
    *   _loadMusicData → backend.loadMusicData → WASM emu_load_file
    */
-  async play(_audioContext: AudioContext, outputNode?: AudioNode): Promise<void> {
+  /** afterInit runs once the tune's init routine has run and before the first play frame renders (SF2 play-from-position pokes). */
+  async play(_audioContext: AudioContext, outputNode?: AudioNode, afterInit?: () => void): Promise<void> {
     if (this.playing) return;
     if (!this.player) throw new Error('Player not initialized');
 
@@ -292,6 +293,7 @@ export class ScriptNodePlayerEngine {
       this.adapter.setNTSC(this.forcedClock === 'NTSC' ? 1 : 0);
       this.adapter.Module?.ccall?.('emu_set_subsong', 'number', ['number'], [this.subsong]);
     }
+    afterInit?.();
     if (this.forcedChipModel) this.setChipModel(this.forcedChipModel);
     this.applyVoiceMask();
     this.playing = true;

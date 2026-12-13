@@ -220,12 +220,14 @@ export class C64SIDEngine {
   /**
    * Start playback
    */
-  async play(): Promise<void> {
+  /** afterInit: see ScriptNodePlayerEngine.play (websid / tinyrsid only; other backends ignore it). */
+  async play(afterInit?: () => void): Promise<void> {
     if (!this.engine || !this.audioContext) {
       throw new Error('Engine not initialized');
     }
-    
-    await this.engine.play(this.audioContext, this.gainNode ?? undefined);
+
+    if (this.engine instanceof ScriptNodePlayerEngine) await this.engine.play(this.audioContext, this.gainNode ?? undefined, afterInit);
+    else await this.engine.play(this.audioContext, this.gainNode ?? undefined);
     // Each voice as an isolation output for the master-effect channel targets (websid only).
     if (this.engine instanceof ScriptNodePlayerEngine) {
       await this.engine.installVoiceSplit(this.audioContext, 3 * (this.header?.chipCount ?? 1));
