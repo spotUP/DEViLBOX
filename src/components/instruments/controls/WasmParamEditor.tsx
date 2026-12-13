@@ -13,8 +13,7 @@ import { CustomSelect } from '@components/common/CustomSelect';
 import { Toggle } from '@components/controls/Toggle';
 import React, { useState, useEffect } from 'react';
 import { Knob } from '@components/controls/Knob';
-import { useInstrumentColors } from '@/hooks/useInstrumentColors';
-import { SectionLabel } from '@components/instruments/shared';
+import { ParamSection, ParamKnobCell, PARAM_LABEL } from '@components/instruments/shared';
 
 // ── Param descriptor types ──────────────────────────────────────────────
 
@@ -33,8 +32,12 @@ export interface WasmParamDescriptor {
   type?: 'knob' | 'select' | 'checkbox';
   /** Options for 'select' type */
   options?: { value: number; label: string }[];
-  /** Section header to show before this param */
+  /** Starts a new section with this title; the params after it belong to it */
   section?: string;
+  /** Unit shown after the knob's value readout (only where the replayer's unit is known) */
+  unit?: string;
+  /** Value readout of the knob; overrides the default (signed for a range below zero) */
+  format?: (value: number) => string;
   /** Shown only when this returns true; reads the other params of the same instrument */
   visibleWhen?: (get: (key: string) => number | undefined) => boolean;
 }
@@ -86,111 +89,121 @@ export const WasmParamEditor: React.FC<WasmParamEditorProps> = ({
   instrumentNames,
 }) => {
   const [selectedInst, setSelectedInst] = useState(0);
-  const { accent, knob, panelStyle } = useInstrumentColors(descriptor.brandColor);
+  // The count can shrink under the selection when another song loads.
+  const inst = Math.min(selectedInst, Math.max(0, instrumentCount - 1));
 
   // Request params when instrument changes
   useEffect(() => {
     if (instrumentCount > 0) {
-      requestAllParams(selectedInst);
+      requestAllParams(inst);
     }
-  }, [selectedInst, instrumentCount, requestAllParams]);
+  }, [inst, instrumentCount, requestAllParams]);
 
   if (instrumentCount === 0) {
     return (
-      <div className="p-4 text-text-muted text-sm" style={panelStyle}>
-        No instrument data. Load a {descriptor.name} file first.
+      <div className="p-2 bg-dark-bg">
+        <ParamSection title={descriptor.name}>
+          <span className={PARAM_LABEL}>No instrument data. Load a {descriptor.name} file first.</span>
+        </ParamSection>
       </div>
     );
   }
 
-  return (
-    <div className="flex flex-col gap-2 p-3 text-xs" style={panelStyle}>
-      {/* Instrument selector */}
-      <div className="flex items-center gap-2 mb-1">
-        <span className="text-text-muted">Inst:</span>
-        <CustomSelect value={String(selectedInst)} onChange={(v) => setSelectedInst(Number(v))} options={Array.from({ length: instrumentCount }, (_, i) => ({ value: String(i), label: instrumentNames?.[i] || `Instrument ${i}` }))} />
-      </div>
+  const sections = groupSections(descriptor.params, (key) => getParam(inst, key));
 
-      {/* Parameters */}
-      <div className="flex flex-col gap-2">
-        {visibleParams(descriptor.params, (key) => getParam(selectedInst, key)).map(({ p, section }, idx) => (
-          <React.Fragment key={p.key}>
-            {section && <SectionLabel label={section} color={accent} />}
-            <ParamControl
-              descriptor={p}
-              value={getParam(selectedInst, p.key)}
-              onChange={(v) => setParam(selectedInst, p.key, v)}
-              knobColor={knob}
-              idx={idx}
-            />
-          </React.Fragment>
-        ))}
+  return (
+    <div className="flex flex-col gap-2 p-2 bg-dark-bg text-text-primary">
+      <ParamSection className="!flex-row flex-wrap items-center !gap-4">
+        <span className="text-[10px] font-mono uppercase tracking-widest text-accent-primary">{descriptor.name}</span>
+        <label className="flex items-center gap-2">
+          <span className={PARAM_LABEL}>Instrument</span>
+          <CustomSelect
+            value={String(inst)}
+            onChange={(v) => setSelectedInst(Number(v))}
+            options={Array.from({ length: instrumentCount }, (_, i) => ({ value: String(i), label: instrumentNames?.[i] || `Instrument ${i}` }))}
+            className={SELECT_CLASS}
+          />
+        </label>
+        <span className="text-[10px] font-mono text-text-muted">{inst + 1} of {instrumentCount}</span>
+      </ParamSection>
+
+      {/* As many columns as the panel has room for; each section is one card */}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-2 items-start">
+        {sections.map((section, i) => {
+          const selects = section.params.filter((p) => p.type === 'select' && p.options);
+          const toggles = section.params.filter((p) => p.type === 'checkbox');
+          const knobs = section.params.filter((p) => !selects.includes(p) && !toggles.includes(p));
+          const value = (p: WasmParamDescriptor) => getParam(inst, p.key) ?? p.min;
+          return (
+            <ParamSection key={`${i}-${section.title}`} title={section.title}>
+              {selects.map((p) => (
+                <label key={p.key} className="flex items-center gap-2">
+                  <span className={`${PARAM_LABEL} w-24 shrink-0`}>{p.label}</span>
+                  <CustomSelect
+                    value={String(value(p))}
+                    onChange={(v) => setParam(inst, p.key, Number(v))}
+                    options={p.options!.map((o) => ({ value: String(o.value), label: o.label }))}
+                    className={`${SELECT_CLASS} flex-1 min-w-0`}
+                  />
+                </label>
+              ))}
+              {toggles.length > 0 && (
+                <div className="flex flex-wrap gap-x-3 gap-y-2">
+                  {toggles.map((p) => (
+                    <Toggle key={p.key} label={p.label} value={value(p) !== 0} tone="primary" size="sm"
+                      onChange={(on) => setParam(inst, p.key, on ? 1 : 0)} />
+                  ))}
+                </div>
+              )}
+              {knobs.length > 0 && (
+                <div className="flex flex-wrap gap-x-1 gap-y-2">
+                  {knobs.map((p) => (
+                    <ParamKnobCell key={p.key} label={p.label}>
+                      <Knob
+                        value={value(p)}
+                        min={p.min}
+                        max={p.max}
+                        step={p.step ?? 1}
+                        size="sm"
+                        tone="primary"
+                        bipolar={p.min < 0}
+                        unit={p.unit}
+                        title={`${p.label} (${p.min} to ${p.max})`}
+                        formatValue={p.format ?? (p.min < 0 ? signed : whole)}
+                        onChange={(v) => setParam(inst, p.key, Math.round(v))}
+                      />
+                    </ParamKnobCell>
+                  ))}
+                </div>
+              )}
+            </ParamSection>
+          );
+        })}
       </div>
     </div>
   );
 };
 
-// A hidden param's section header moves to the next shown param of that section.
-function visibleParams(params: WasmParamDescriptor[], get: (key: string) => number | undefined): Array<{ p: WasmParamDescriptor; section?: string }> {
-  const out: Array<{ p: WasmParamDescriptor; section?: string }> = [];
-  let current: string | undefined;
-  let shown: string | undefined;
+const SELECT_CLASS = 'bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs';
+const whole = (v: number) => `${Math.round(v)}`;
+const signed = (v: number) => (v > 0 ? `+${Math.round(v)}` : `${Math.round(v)}`);
+
+/** The shown params grouped under their section titles; a section whose params are all hidden is left out. */
+export function groupSections(
+  params: WasmParamDescriptor[],
+  get: (key: string) => number | undefined,
+): Array<{ title: string; params: WasmParamDescriptor[] }> {
+  const out: Array<{ title: string; params: WasmParamDescriptor[] }> = [];
+  let current = 'General';
   for (const p of params) {
     if (p.section) current = p.section;
     if (p.visibleWhen && !p.visibleWhen(get)) continue;
-    out.push({ p, section: current !== shown ? current : undefined });
-    shown = current;
+    const last = out[out.length - 1];
+    if (last?.title === current) last.params.push(p);
+    else out.push({ title: current, params: [p] });
   }
   return out;
 }
-
-// ── Individual param control ────────────────────────────────────────────
-
-interface ParamControlProps {
-  descriptor: WasmParamDescriptor;
-  value: number | undefined;
-  onChange: (value: number) => void;
-  knobColor: string;
-  idx: number;
-}
-
-const ParamControl: React.FC<ParamControlProps> = ({ descriptor, value, onChange, knobColor }) => {
-  const val = value ?? descriptor.min;
-
-  if (descriptor.type === 'select' && descriptor.options) {
-    return (
-      <div className="flex items-center gap-2">
-        <span className="text-text-muted text-[10px] w-24">{descriptor.label}</span>
-        <CustomSelect value={String(val)} onChange={(v) => onChange(Number(v))} options={descriptor.options.map(o => ({ value: String(o.value), label: o.label }))} />
-      </div>
-    );
-  }
-
-  if (descriptor.type === 'checkbox') {
-    return (
-      <label className="flex items-center gap-2 text-[10px] text-text-muted">
-        <Toggle label={descriptor.label} value={val !== 0} onChange={(v) => onChange(v ? 1 : 0)} size="sm" hideLabel />
-        {descriptor.label}
-      </label>
-    );
-  }
-
-  // Default: knob
-  return (
-    <div className="inline-flex flex-col items-center gap-0.5">
-      <Knob
-        value={val}
-        min={descriptor.min}
-        max={descriptor.max}
-        step={descriptor.step ?? 1}
-        size="sm"
-        color={knobColor}
-        onChange={(v) => onChange(Math.round(v))}
-      />
-      <span className="text-text-muted text-[10px]">{descriptor.label}</span>
-    </div>
-  );
-};
 
 // ── Format descriptors ──────────────────────────────────────────────────
 
@@ -268,22 +281,22 @@ export const WASM_FORMAT_DESCRIPTORS: Record<string, WasmFormatDescriptor> = {
     brandColor: '#ff4466',
     params: [
       { key: 'volume', label: 'Volume', min: 0, max: 64, section: 'Sample' },
-      { key: 'sampleNumber', label: 'Sample #', min: 0, max: 255 },
-      { key: 'sampleNumber2', label: 'Sample #2', min: 0, max: 255 },
-      { key: 'sampleStartOffset', label: 'Start Ofs', min: 0, max: 65535 },
+      { key: 'sampleNumber', label: 'Sample Number', min: 0, max: 255 },
+      { key: 'sampleNumber2', label: 'Sample Number 2', min: 0, max: 255 },
+      { key: 'sampleStartOffset', label: 'Start Offset', min: 0, max: 65535 },
       { key: 'fineTune', label: 'Fine Tune', min: -128, max: 127 },
       { key: 'envelopeNumber', label: 'Envelope', min: 0, max: 255, section: 'Envelope' },
       { key: 'portamentoAdd', label: 'Portamento', min: 0, max: 255, section: 'Effects' },
-      { key: 'enabledEffectFlags', label: 'FX Flags', min: 0, max: 255 },
-      { key: 'stopResetEffectDelay', label: 'FX Delay', min: 0, max: 255 },
-      { key: 'arpeggioTable0', label: 'Arp 0', min: -128, max: 127, section: 'Arpeggio' },
-      { key: 'arpeggioTable1', label: 'Arp 1', min: -128, max: 127 },
-      { key: 'arpeggioTable2', label: 'Arp 2', min: -128, max: 127 },
-      { key: 'arpeggioTable3', label: 'Arp 3', min: -128, max: 127 },
+      { key: 'enabledEffectFlags', label: 'Effect Flags', min: 0, max: 255 },
+      { key: 'stopResetEffectDelay', label: 'Effect Delay', min: 0, max: 255 },
+      { key: 'arpeggioTable0', label: 'Arpeggio 0', min: -128, max: 127, section: 'Arpeggio' },
+      { key: 'arpeggioTable1', label: 'Arpeggio 1', min: -128, max: 127 },
+      { key: 'arpeggioTable2', label: 'Arpeggio 2', min: -128, max: 127 },
+      { key: 'arpeggioTable3', label: 'Arpeggio 3', min: -128, max: 127 },
       { key: 'fixedOrTransposedNote', label: 'Fixed Note', min: 0, max: 255, section: 'Pitch' },
       { key: 'transpose', label: 'Transpose', min: -128, max: 127 },
-      { key: 'vibratoNumber', label: 'Vibrato #', min: 0, max: 255, section: 'Vibrato' },
-      { key: 'vibratoDelay', label: 'Vib Delay', min: 0, max: 255 },
+      { key: 'vibratoNumber', label: 'Vibrato Number', min: 0, max: 255, section: 'Vibrato' },
+      { key: 'vibratoDelay', label: 'Vibrato Delay', min: 0, max: 255 },
     ],
   },
 
@@ -292,10 +305,10 @@ export const WASM_FORMAT_DESCRIPTORS: Record<string, WasmFormatDescriptor> = {
     brandColor: '#44aaff',
     params: [
       { key: 'speed', label: 'Speed', min: 0, max: 255, section: 'Voice' },
-      { key: 'frqNumber', label: 'Frq Table', min: 0, max: 255 },
-      { key: 'vibSpeed', label: 'Vib Speed', min: -128, max: 127, section: 'Vibrato' },
-      { key: 'vibDepth', label: 'Vib Depth', min: -128, max: 127 },
-      { key: 'vibDelay', label: 'Vib Delay', min: 0, max: 255 },
+      { key: 'frqNumber', label: 'Frequency Table', min: 0, max: 255 },
+      { key: 'vibSpeed', label: 'Vibrato Speed', min: -128, max: 127, section: 'Vibrato' },
+      { key: 'vibDepth', label: 'Vibrato Depth', min: -128, max: 127 },
+      { key: 'vibDelay', label: 'Vibrato Delay', min: 0, max: 255 },
     ],
   },
 
@@ -356,14 +369,14 @@ export const WASM_FORMAT_DESCRIPTORS: Record<string, WasmFormatDescriptor> = {
     name: 'Sound Control',
     brandColor: '#66cc44',
     params: [
-      { key: 'attackSpeed', label: 'Atk Speed', min: 0, max: 255, section: 'Envelope' },
-      { key: 'attackIncrement', label: 'Atk Inc', min: 0, max: 255 },
-      { key: 'decaySpeed', label: 'Dec Speed', min: 0, max: 255 },
-      { key: 'decayDecrement', label: 'Dec Dec', min: 0, max: 255 },
-      { key: 'decayValue', label: 'Dec Value', min: 0, max: 65535 },
-      { key: 'releaseSpeed', label: 'Rel Speed', min: 0, max: 255 },
-      { key: 'releaseDecrement', label: 'Rel Dec', min: 0, max: 255 },
-      { key: 'sampleCommandCount', label: 'Cmd Count', min: 0, max: 255, section: 'Script' },
+      { key: 'attackSpeed', label: 'Attack Speed', min: 0, max: 255, section: 'Envelope' },
+      { key: 'attackIncrement', label: 'Attack Increment', min: 0, max: 255 },
+      { key: 'decaySpeed', label: 'Decay Speed', min: 0, max: 255 },
+      { key: 'decayDecrement', label: 'Decay Decrement', min: 0, max: 255 },
+      { key: 'decayValue', label: 'Decay Value', min: 0, max: 65535 },
+      { key: 'releaseSpeed', label: 'Release Speed', min: 0, max: 255 },
+      { key: 'releaseDecrement', label: 'Release Decrement', min: 0, max: 255 },
+      { key: 'sampleCommandCount', label: 'Command Count', min: 0, max: 255, section: 'Script' },
     ],
   },
 
@@ -371,10 +384,10 @@ export const WASM_FORMAT_DESCRIPTORS: Record<string, WasmFormatDescriptor> = {
     name: 'Face The Music',
     brandColor: '#cc44ff',
     params: [
-      { key: 'oneshotLength', label: 'Oneshot Len', min: 0, max: 65535, section: 'Sample' },
+      { key: 'oneshotLength', label: 'Oneshot Length', min: 0, max: 65535, section: 'Sample' },
       { key: 'loopStart', label: 'Loop Start', min: 0, max: 65535 },
-      { key: 'loopLength', label: 'Loop Len', min: 0, max: 65535 },
-      { key: 'totalLength', label: 'Total Len', min: 0, max: 65535 },
+      { key: 'loopLength', label: 'Loop Length', min: 0, max: 65535 },
+      { key: 'totalLength', label: 'Total Length', min: 0, max: 65535 },
     ],
   },
 
@@ -385,7 +398,7 @@ export const WASM_FORMAT_DESCRIPTORS: Record<string, WasmFormatDescriptor> = {
       { key: 'volume', label: 'Volume', min: 0, max: 64, section: 'Sample' },
       { key: 'length', label: 'Length', min: 0, max: 131072 },
       { key: 'loopStart', label: 'Loop Start', min: 0, max: 131072 },
-      { key: 'loopLength', label: 'Loop Len', min: 0, max: 131072 },
+      { key: 'loopLength', label: 'Loop Length', min: 0, max: 131072 },
       { key: 'fineTune', label: 'Fine Tune', min: 0, max: 15 },
       { key: 'controlByte', label: 'Control', min: 0, max: 255 },
     ],
@@ -398,18 +411,18 @@ export const WASM_FORMAT_DESCRIPTORS: Record<string, WasmFormatDescriptor> = {
     name: 'Music-Assembler',
     brandColor: '#aaaa44',
     params: [
-      { key: 'sampleNumber', label: 'Sample #', min: 0, max: 255, section: 'Sample' },
+      { key: 'sampleNumber', label: 'Sample Number', min: 0, max: 255, section: 'Sample' },
       { key: 'attack', label: 'Attack', min: 0, max: 255, section: 'ADSR' },
-      { key: 'decaySustain', label: 'Decay/Sus', min: 0, max: 255 },
+      { key: 'decaySustain', label: 'Decay/Sustain', min: 0, max: 255 },
       { key: 'release', label: 'Release', min: 0, max: 255 },
       { key: 'hold', label: 'Hold', min: 0, max: 255 },
-      { key: 'vibratoDelay', label: 'Vib Delay', min: 0, max: 255, section: 'Vibrato' },
-      { key: 'vibratoSpeed', label: 'Vib Speed', min: 0, max: 255 },
-      { key: 'vibratoLevel', label: 'Vib Level', min: 0, max: 255 },
+      { key: 'vibratoDelay', label: 'Vibrato Delay', min: 0, max: 255, section: 'Vibrato' },
+      { key: 'vibratoSpeed', label: 'Vibrato Speed', min: 0, max: 255 },
+      { key: 'vibratoLevel', label: 'Vibrato Level', min: 0, max: 255 },
       { key: 'arpeggio', label: 'Arpeggio', min: 0, max: 255, section: 'Effects' },
-      { key: 'fxArpSpdlp', label: 'FX/Arp Spd', min: 0, max: 255 },
+      { key: 'fxArpSpdlp', label: 'Effect/Arpeggio Speed', min: 0, max: 255 },
       { key: 'keyWaveRate', label: 'Key/Wave', min: 0, max: 255 },
-      { key: 'waveLevelSpeed', label: 'Wave Lvl/Spd', min: 0, max: 255 },
+      { key: 'waveLevelSpeed', label: 'Wave Level/Speed', min: 0, max: 255 },
     ],
   },
 
@@ -417,16 +430,16 @@ export const WASM_FORMAT_DESCRIPTORS: Record<string, WasmFormatDescriptor> = {
     name: 'Ben Daglish',
     brandColor: '#44aaaa',
     params: [
-      { key: 'sampleNumber', label: 'Sample #', min: -32768, max: 32767, section: 'Sample' },
+      { key: 'sampleNumber', label: 'Sample Number', min: -32768, max: 32767, section: 'Sample' },
       { key: 'length', label: 'Length', min: 0, max: 65535 },
-      { key: 'loopOffset', label: 'Loop Ofs', min: 0, max: 131072 },
-      { key: 'loopLength', label: 'Loop Len', min: 0, max: 65535 },
+      { key: 'loopOffset', label: 'Loop Offset', min: 0, max: 131072 },
+      { key: 'loopLength', label: 'Loop Length', min: 0, max: 65535 },
       { key: 'volume', label: 'Volume', min: 0, max: 64 },
-      { key: 'volumeFadeSpeed', label: 'Vol Fade', min: -32768, max: 32767, section: 'Volume' },
-      { key: 'portamentoDuration', label: 'Porta Dur', min: -32768, max: 32767, section: 'Portamento' },
-      { key: 'portamentoAddValue', label: 'Porta Add', min: -32768, max: 32767 },
-      { key: 'vibratoDepth', label: 'Vib Depth', min: 0, max: 65535, section: 'Vibrato' },
-      { key: 'vibratoAddValue', label: 'Vib Add', min: 0, max: 65535 },
+      { key: 'volumeFadeSpeed', label: 'Volume Fade', min: -32768, max: 32767, section: 'Volume' },
+      { key: 'portamentoDuration', label: 'Portamento Duration', min: -32768, max: 32767, section: 'Portamento' },
+      { key: 'portamentoAddValue', label: 'Portamento Add', min: -32768, max: 32767 },
+      { key: 'vibratoDepth', label: 'Vibrato Depth', min: 0, max: 65535, section: 'Vibrato' },
+      { key: 'vibratoAddValue', label: 'Vibrato Add', min: 0, max: 65535 },
       { key: 'noteTranspose', label: 'Transpose', min: -32768, max: 32767, section: 'Pitch' },
       { key: 'fineTunePeriod', label: 'Fine Tune', min: 0, max: 65535 },
     ],
@@ -441,24 +454,24 @@ export const WASM_FORMAT_DESCRIPTORS: Record<string, WasmFormatDescriptor> = {
       { key: 'volume', label: 'Volume', min: 0, max: 64 },
       { key: 'fineTune', label: 'Fine Tune', min: 0, max: 15 },
       { key: 'waveform', label: 'Waveform', min: 0, max: 255 },
-      { key: 'envelopeStart', label: 'Env Start', min: 0, max: 255, section: 'Envelope' },
-      { key: 'envelopeAdd', label: 'Env Add', min: 0, max: 255 },
-      { key: 'envelopeEnd', label: 'Env End', min: 0, max: 255 },
-      { key: 'envelopeSub', label: 'Env Sub', min: 0, max: 255 },
-      { key: 'startOffset', label: 'Start Ofs', min: 0, max: 131072, section: 'Sample' },
+      { key: 'envelopeStart', label: 'Envelope Start', min: 0, max: 255, section: 'Envelope' },
+      { key: 'envelopeAdd', label: 'Envelope Add', min: 0, max: 255 },
+      { key: 'envelopeEnd', label: 'Envelope End', min: 0, max: 255 },
+      { key: 'envelopeSub', label: 'Envelope Sub', min: 0, max: 255 },
+      { key: 'startOffset', label: 'Start Offset', min: 0, max: 131072, section: 'Sample' },
       { key: 'length', label: 'Length', min: 0, max: 131072 },
       { key: 'loopStart', label: 'Loop Start', min: 0, max: 131072 },
-      { key: 'loopLength', label: 'Loop Len', min: 0, max: 131072 },
-      { key: 'synthLength', label: 'Synth Len', min: 0, max: 255, section: 'Synth' },
-      { key: 'vibParam', label: 'Vib Param', min: 0, max: 255 },
-      { key: 'vibDelay', label: 'Vib Delay', min: 0, max: 255 },
-      { key: 'vibWave', label: 'Vib Wave', min: 0, max: 3, type: 'select',
+      { key: 'loopLength', label: 'Loop Length', min: 0, max: 131072 },
+      { key: 'synthLength', label: 'Synth Length', min: 0, max: 255, section: 'Synth' },
+      { key: 'vibParam', label: 'Vibrato Parameter', min: 0, max: 255 },
+      { key: 'vibDelay', label: 'Vibrato Delay', min: 0, max: 255 },
+      { key: 'vibWave', label: 'Vibrato Wave', min: 0, max: 3, type: 'select',
         options: [{ value: 0, label: 'Sine' }, { value: 1, label: 'Triangle' }, { value: 2, label: 'Rectangle' }, { value: 3, label: 'Off' }] },
       { key: 'waveSpeed', label: 'Wave Speed', min: 0, max: 255, section: 'Wavetable' },
-      { key: 'waveLength', label: 'Wave Len', min: 0, max: 255 },
+      { key: 'waveLength', label: 'Wave Length', min: 0, max: 255 },
       { key: 'waveLoopStart', label: 'Wave Loop', min: 0, max: 255 },
-      { key: 'waveLoopLength', label: 'Wave Rpt', min: 0, max: 255 },
-      { key: 'waveLoopControl', label: 'Loop Ctrl', min: 0, max: 2, type: 'select',
+      { key: 'waveLoopLength', label: 'Wave Repeat', min: 0, max: 255 },
+      { key: 'waveLoopControl', label: 'Loop Control', min: 0, max: 2, type: 'select',
         options: [{ value: 0, label: 'Normal' }, { value: 1, label: 'Backwards' }, { value: 2, label: 'Ping-Pong' }] },
     ],
   },
@@ -470,10 +483,10 @@ export const WASM_FORMAT_DESCRIPTORS: Record<string, WasmFormatDescriptor> = {
       { key: 'volume', label: 'Volume', min: 0, max: 64, section: 'Sample' },
       { key: 'length', label: 'Length', min: 0, max: 131072 },
       { key: 'loopStart', label: 'Loop Start', min: 0, max: 131072 },
-      { key: 'loopLength', label: 'Loop Len', min: 0, max: 131072 },
+      { key: 'loopLength', label: 'Loop Length', min: 0, max: 131072 },
       { key: 'fineTune', label: 'Fine Tune', min: -8, max: 7 },
       { key: 'frequency', label: 'Frequency', min: 0, max: 65535 },
-      { key: 'startOffset', label: 'Start Ofs', min: 0, max: 65535 },
+      { key: 'startOffset', label: 'Start Offset', min: 0, max: 65535 },
     ],
   },
 
@@ -483,26 +496,26 @@ export const WASM_FORMAT_DESCRIPTORS: Record<string, WasmFormatDescriptor> = {
     params: [
       { key: 'volume', label: 'Volume', min: 0, max: 64, section: 'Sample' },
       { key: 'waveformNumber', label: 'Waveform', min: 0, max: 255 },
-      { key: 'waveformLength', label: 'Wave Len', min: 0, max: 65535 },
+      { key: 'waveformLength', label: 'Wave Length', min: 0, max: 65535 },
       { key: 'synthesisEnabled', label: 'Synth On', min: 0, max: 1, type: 'checkbox' },
       { key: 'adsrEnabled', label: 'ADSR On', min: 0, max: 1, type: 'checkbox', section: 'ADSR' },
-      { key: 'adsrTableNumber', label: 'ADSR Tbl', min: 0, max: 255 },
-      { key: 'adsrTableLength', label: 'ADSR Len', min: 0, max: 255 },
+      { key: 'adsrTableNumber', label: 'ADSR Table', min: 0, max: 255 },
+      { key: 'adsrTableLength', label: 'ADSR Length', min: 0, max: 255 },
       { key: 'egcMode', label: 'EGC Mode', min: 0, max: 3, section: 'EGC' },
-      { key: 'egcTableNumber', label: 'EGC Tbl', min: 0, max: 255 },
-      { key: 'egcTableLength', label: 'EGC Len', min: 0, max: 255 },
-      { key: 'egcOffset', label: 'EGC Ofs', min: 0, max: 255 },
-      { key: 'arpeggioStart', label: 'Arp Start', min: 0, max: 255, section: 'Arpeggio' },
-      { key: 'arpeggioLength', label: 'Arp Len', min: 0, max: 255 },
-      { key: 'arpeggioRepeatLength', label: 'Arp Rpt', min: 0, max: 255 },
-      { key: 'vibratoSpeed', label: 'Vib Speed', min: 0, max: 255, section: 'Vibrato' },
-      { key: 'vibratoLevel', label: 'Vib Level', min: 0, max: 255 },
-      { key: 'vibratoDelay', label: 'Vib Delay', min: 0, max: 255 },
-      { key: 'portamentoSpeed', label: 'Porta', min: 0, max: 255, section: 'Effects' },
+      { key: 'egcTableNumber', label: 'EGC Table', min: 0, max: 255 },
+      { key: 'egcTableLength', label: 'EGC Length', min: 0, max: 255 },
+      { key: 'egcOffset', label: 'EGC Offset', min: 0, max: 255 },
+      { key: 'arpeggioStart', label: 'Arpeggio Start', min: 0, max: 255, section: 'Arpeggio' },
+      { key: 'arpeggioLength', label: 'Arpeggio Length', min: 0, max: 255 },
+      { key: 'arpeggioRepeatLength', label: 'Arpeggio Repeat', min: 0, max: 255 },
+      { key: 'vibratoSpeed', label: 'Vibrato Speed', min: 0, max: 255, section: 'Vibrato' },
+      { key: 'vibratoLevel', label: 'Vibrato Level', min: 0, max: 255 },
+      { key: 'vibratoDelay', label: 'Vibrato Delay', min: 0, max: 255 },
+      { key: 'portamentoSpeed', label: 'Portamento', min: 0, max: 255, section: 'Effects' },
       { key: 'effect', label: 'Effect', min: 0, max: 255 },
-      { key: 'effectArg1', label: 'FX Arg 1', min: 0, max: 255 },
-      { key: 'effectArg2', label: 'FX Arg 2', min: 0, max: 255 },
-      { key: 'effectArg3', label: 'FX Arg 3', min: 0, max: 255 },
+      { key: 'effectArg1', label: 'Effect Argument 1', min: 0, max: 255 },
+      { key: 'effectArg2', label: 'Effect Argument 2', min: 0, max: 255 },
+      { key: 'effectArg3', label: 'Effect Argument 3', min: 0, max: 255 },
     ],
   },
 
@@ -635,8 +648,8 @@ export const WASM_FORMAT_DESCRIPTORS: Record<string, WasmFormatDescriptor> = {
     params: [
       { key: 'volume', label: 'Volume', min: 0, max: 64, section: 'Sample' },
       { key: 'length', label: 'Length', min: 0, max: 131072 },
-      { key: 'repeatStart', label: 'Rpt Start', min: 0, max: 131072 },
-      { key: 'repeatLength', label: 'Rpt Len', min: 0, max: 131072 },
+      { key: 'repeatStart', label: 'Repeat Start', min: 0, max: 131072 },
+      { key: 'repeatLength', label: 'Repeat Length', min: 0, max: 131072 },
       { key: 'mode', label: 'Mode', min: 0, max: 3 },
     ],
   },
@@ -646,38 +659,38 @@ export const WASM_FORMAT_DESCRIPTORS: Record<string, WasmFormatDescriptor> = {
     brandColor: '#ff6644',
     params: [
       { key: 'envVol', label: 'Volume', min: 0, max: 64, section: 'Sample' },
-      { key: 'instrumentNumber', label: 'Inst #', min: 0, max: 255 },
+      { key: 'instrumentNumber', label: 'Instrument Number', min: 0, max: 255 },
       { key: 'instType', label: 'Type', min: 0, max: 3, type: 'select', options: [
         { value: 0, label: 'Sample' }, { value: 1, label: 'Synth' },
         { value: 2, label: 'Hybrid' }, { value: 3, label: 'Sync' },
       ]},
       { key: 'period', label: 'Period', min: 0, max: 65535 },
       { key: 'sampleSize', label: 'Sample Size', min: 0, max: 65535 },
-      { key: 'repeatLen', label: 'Repeat Len', min: 0, max: 65535 },
+      { key: 'repeatLen', label: 'Repeat Length', min: 0, max: 65535 },
       { key: 'length', label: 'Length', min: 0, max: 65535 },
-      { key: 'attackSpeed', label: 'Atk Speed', min: 0, max: 255, section: 'ADSR' },
-      { key: 'attackVolume', label: 'Atk Vol', min: 0, max: 255 },
-      { key: 'decaySpeed', label: 'Dec Speed', min: 0, max: 255 },
-      { key: 'decayVolume', label: 'Dec Vol', min: 0, max: 255 },
-      { key: 'sustainDelay', label: 'Sus Delay', min: 0, max: 255 },
-      { key: 'releaseSpeed', label: 'Rel Speed', min: 0, max: 255 },
-      { key: 'releaseVolume', label: 'Rel Vol', min: 0, max: 255 },
-      { key: 'vibDelay', label: 'Vib Delay', min: 0, max: 255, section: 'Vibrato' },
-      { key: 'vibSpeed', label: 'Vib Speed', min: 0, max: 255 },
-      { key: 'vibAmpl', label: 'Vib Ampl', min: 0, max: 255 },
-      { key: 'arpSpeed', label: 'Arp Speed', min: 0, max: 255, section: 'Arpeggio' },
-      { key: 'arpCount', label: 'Arp Count', min: 0, max: 255 },
+      { key: 'attackSpeed', label: 'Attack Speed', min: 0, max: 255, section: 'ADSR' },
+      { key: 'attackVolume', label: 'Attack Volume', min: 0, max: 255 },
+      { key: 'decaySpeed', label: 'Decay Speed', min: 0, max: 255 },
+      { key: 'decayVolume', label: 'Decay Volume', min: 0, max: 255 },
+      { key: 'sustainDelay', label: 'Sustain Delay', min: 0, max: 255 },
+      { key: 'releaseSpeed', label: 'Release Speed', min: 0, max: 255 },
+      { key: 'releaseVolume', label: 'Release Volume', min: 0, max: 255 },
+      { key: 'vibDelay', label: 'Vibrato Delay', min: 0, max: 255, section: 'Vibrato' },
+      { key: 'vibSpeed', label: 'Vibrato Speed', min: 0, max: 255 },
+      { key: 'vibAmpl', label: 'Vibrato Amplitude', min: 0, max: 255 },
+      { key: 'arpSpeed', label: 'Arpeggio Speed', min: 0, max: 255, section: 'Arpeggio' },
+      { key: 'arpCount', label: 'Arpeggio Count', min: 0, max: 255 },
       { key: 'pulseStart', label: 'Pulse Start', min: 0, max: 255, section: 'Pulse' },
       { key: 'pulseEnd', label: 'Pulse End', min: 0, max: 255 },
       { key: 'pulseSpeed', label: 'Pulse Speed', min: 0, max: 255 },
       { key: 'pulseDelay', label: 'Pulse Delay', min: 0, max: 255 },
-      { key: 'pulseRateMin', label: 'Rate Min', min: 0, max: 255 },
+      { key: 'pulseRateMin', label: 'Rate Minimum', min: 0, max: 255 },
       { key: 'pulseRatePlus', label: 'Rate Plus', min: 0, max: 255 },
       { key: 'pulseShotCounter', label: 'Shot Count', min: 0, max: 255 },
       { key: 'blend', label: 'Blend', min: 0, max: 255, section: 'Blend' },
       { key: 'blendDelay', label: 'Blend Delay', min: 0, max: 255 },
       { key: 'blendShotCounter', label: 'Blend Shot', min: 0, max: 255 },
-      { key: 'instSync', label: 'Sync', min: 0, max: 1, type: 'checkbox', section: 'Misc' },
+      { key: 'instSync', label: 'Sync', min: 0, max: 1, type: 'checkbox', section: 'Miscellaneous' },
       { key: 'fineTune', label: 'Fine Tune', min: -128, max: 127 },
     ],
   },
@@ -689,7 +702,7 @@ export const WASM_FORMAT_DESCRIPTORS: Record<string, WasmFormatDescriptor> = {
       { key: 'volume', label: 'Volume', min: 0, max: 64, section: 'Sample' },
       { key: 'length', label: 'Length', min: 0, max: 131072 },
       { key: 'loopStart', label: 'Loop Start', min: 0, max: 131072 },
-      { key: 'loopLength', label: 'Loop Len', min: 0, max: 131072 },
+      { key: 'loopLength', label: 'Loop Length', min: 0, max: 131072 },
     ],
   },
 
@@ -700,7 +713,7 @@ export const WASM_FORMAT_DESCRIPTORS: Record<string, WasmFormatDescriptor> = {
       { key: 'volume', label: 'Volume', min: 0, max: 64, section: 'Sample' },
       { key: 'length', label: 'Length', min: 0, max: 131072 },
       { key: 'loopStart', label: 'Loop Start', min: 0, max: 131072 },
-      { key: 'loopLength', label: 'Loop Len', min: 0, max: 131072 },
+      { key: 'loopLength', label: 'Loop Length', min: 0, max: 131072 },
     ],
   },
 

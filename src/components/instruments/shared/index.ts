@@ -10,6 +10,8 @@ export { EditorHeader, VisualizationRow } from './EditorHeader';
 export type { EditorHeaderProps, VizMode } from './EditorHeader';
 export { SectionLabel } from './SectionLabel';
 export { SectionHeader } from './SectionHeader';
+export { ParamSection, ParamKnobCell, PARAM_LABEL } from './ParamSection';
+export type { ParamSectionProps, ParamKnobCellProps } from './ParamSection';
 export { EnvelopeVisualization } from './EnvelopeVisualization';
 export type { EnvelopeVisualizationProps } from './EnvelopeVisualization';
 export { SequenceEditor } from './SequenceEditor';

@@ -18,6 +18,7 @@ import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Button } from '@components/ui/Button';
+import { ParamSection, ParamKnobCell, PARAM_LABEL as LABEL } from '@components/instruments/shared';
 import type { InstrumentConfig } from '@/types';
 
 export interface ProTrekkrControlsProps {
@@ -139,8 +140,6 @@ const SOURCE_OPTIONS = [
 const NOTE_NAMES = ['C-', 'C#', 'D-', 'D#', 'E-', 'F-', 'F#', 'G-', 'G#', 'A-', 'A#', 'B-'];
 const noteName = (n: number) => `${NOTE_NAMES[n % 12]}${Math.floor(n / 12)}`;
 
-const LABEL = 'text-[10px] font-mono text-text-secondary';
-const PANEL = 'flex flex-col gap-2 p-2 rounded border border-dark-border bg-dark-bgSecondary';
 
 type Write = (updates: Record<string, number>) => void;
 type ReadParam = (key: string) => number;
@@ -150,7 +149,7 @@ const SliderKnobs: React.FC<{ params: SliderParam[]; read: ReadParam; write: Wri
     {params.map((p) => {
       const scale = p.scale ?? 1;
       return (
-        <div key={p.key} className="flex flex-col items-center w-[72px]">
+        <ParamKnobCell key={p.key} label={p.label}>
           <Knob
             value={read(p.key) / scale}
             min={0}
@@ -164,8 +163,7 @@ const SliderKnobs: React.FC<{ params: SliderParam[]; read: ReadParam; write: Wri
             formatValue={(v) => p.format(Math.round(v) * scale)}
             onChange={(v) => write({ [p.key]: Math.round(v) * scale })}
           />
-          <span className="text-[9px] font-mono text-text-muted text-center leading-tight">{p.label}</span>
-        </div>
+        </ParamKnobCell>
       );
     })}
   </div>
@@ -194,15 +192,16 @@ const Section: React.FC<SectionProps> = ({ title, params, read, write, randomExt
     write(updates);
   };
   return (
-    <div className={PANEL}>
-      <div className="flex items-center gap-1">
-        <span className="flex-1 text-[10px] font-mono uppercase tracking-widest text-accent-primary">{title}</span>
+    <ParamSection
+      title={title}
+      actions={<>
         <Button variant="ghost" size="sm" title={`Center every ${title} parameter`} onClick={center}>Center</Button>
         <Button variant="ghost" size="sm" title={`Randomize ${title}`} onClick={randomize}>Randomize</Button>
-      </div>
+      </>}
+    >
       {children}
       <SliderKnobs params={params} read={read} write={write} />
-    </div>
+    </ParamSection>
   );
 };
 
@@ -248,7 +247,7 @@ export const ProTrekkrControls: React.FC<ProTrekkrControlsProps> = ({ instrument
   return (
     <div className="flex flex-col gap-2 p-2 bg-dark-bg text-text-primary">
       {/* Top row of the original: Instrument (sample source), VCF Type */}
-      <div className={`${PANEL} !flex-row flex-wrap items-center gap-4`}>
+      <ParamSection className="!flex-row flex-wrap items-center !gap-4">
         <label className="flex items-center gap-2">
           <span className={LABEL}>Instrument</span>
           <CustomSelect
@@ -269,7 +268,7 @@ export const ProTrekkrControls: React.FC<ProTrekkrControlsProps> = ({ instrument
           />
         </label>
         <Choice label="Combine" options={COMBINE} value={read('osc_combine')} onPick={(v) => write({ osc_combine: v })} />
-      </div>
+      </ParamSection>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-2 items-start">
         <div className="flex flex-col gap-2">
@@ -302,8 +301,7 @@ export const ProTrekkrControls: React.FC<ProTrekkrControlsProps> = ({ instrument
       </div>
 
       {/* Sample side of the original instrument editor: Def.Vol and the per-split Base Note */}
-      <div className={PANEL}>
-        <span className="text-[10px] font-mono uppercase tracking-widest text-accent-primary">Sample</span>
+      <ParamSection title="Sample">
         <SliderKnobs
           {...section}
           params={[
@@ -313,7 +311,7 @@ export const ProTrekkrControls: React.FC<ProTrekkrControlsProps> = ({ instrument
             )),
           ]}
         />
-      </div>
+      </ParamSection>
     </div>
   );
 };
