@@ -7,12 +7,17 @@ import { headerChars } from '@/lib/tracker/caretGeometry';
 
 export const GT_NOTE_NAMES = ['C-', 'C#', 'D-', 'D#', 'E-', 'F-', 'F#', 'G-', 'G#', 'A-', 'A#', 'B-'];
 
+/** GoatTracker pattern note bytes (gtultra-wasm/src/gcommon.h): FIRSTNOTE = C-0. */
+export const GT_FIRSTNOTE = 0x60;
+export const GT_LASTNOTE = 0xBC;
+export const GT_REST = 0xBD;
+
 export function gtNoteToString(note: number): string {
-  if (note === 0 || note === 0xBD) return '...'; // 0=empty, 0xBD=REST
+  if (note === GT_REST) return '...';
   if (note === 0xBE) return '==='; // keyoff
   if (note === 0xBF) return '+++'; // keyon
-  if (note >= 0xC0) return '...'; // ENDPATT and other special values
-  const n = note - 1;
+  if (note < GT_FIRSTNOTE || note > GT_LASTNOTE) return '...'; // 0, ENDPATT and other non-notes
+  const n = note - GT_FIRSTNOTE;
   const octave = Math.floor(n / 12);
   const name = GT_NOTE_NAMES[n % 12];
   return `${name}${octave}`;
@@ -57,7 +62,7 @@ export const GTU_COLUMNS: ColumnDef[] = [
     emptyColor: 'var(--color-border-light)',
     emptyValue: 0,
     formatter: gtNoteToString,
-    noteBase: 1,
+    noteBase: GT_FIRSTNOTE,
   },
   {
     key: 'instrument',

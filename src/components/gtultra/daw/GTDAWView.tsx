@@ -22,6 +22,7 @@ import { useHiDpiCanvas, prepareHiDpiCanvas } from '@/hooks/useHiDpiCanvas';
 import { useGTUltraStore } from '@/stores/useGTUltraStore';
 import { GTToolbar } from '../GTToolbar';
 import { DAW_CSS, DAW_CH_CSS } from './dawColors';
+import { GT_FIRSTNOTE, GT_LASTNOTE } from '../gtuAdapter';
 import {
   encodeAD, encodeSR, attackLabel, decayLabel, sustainLabel,
   WAVEFORMS,
@@ -479,10 +480,9 @@ const DAWPianoRoll: React.FC = () => {
         const off = row * bpc;
         if (off >= pd.data.length) break;
         const noteVal = pd.data[off];
-        if (noteVal === 0 || noteVal >= 0xBD) continue;
-        if (noteVal < 1 || noteVal > 96) continue;
+        if (noteVal < GT_FIRSTNOTE || noteVal > GT_LASTNOTE) continue;
 
-        const midiNote = noteVal - 1 + 24;
+        const midiNote = noteVal - GT_FIRSTNOTE + 24;
         if (midiNote < MIN_NOTE || midiNote >= MAX_NOTE) continue;
 
         let noteLen = 1;
@@ -540,7 +540,7 @@ const DAWPianoRoll: React.FC = () => {
     const noteH = Math.max(2, gridH / VISIBLE_NOTES);
     const row = Math.max(0, Math.min(maxRows - 1, Math.floor((x - PIANO_W) / dawZoomX)));
     const note = Math.max(MIN_NOTE, Math.min(MAX_NOTE - 1, MAX_NOTE - 1 - Math.floor(y / noteH)));
-    const gtNote = note - 24 + 1;
+    const gtNote = note - 24 + GT_FIRSTNOTE;
 
     const bpc = 4;
     const existingNote = row * bpc < pd.data.length ? pd.data[row * bpc] : 0;
@@ -551,7 +551,7 @@ const DAWPianoRoll: React.FC = () => {
       engine.setPatternCell(dawSelectedPattern, row, 1, 0);
     } else if (existingNote === 0 || existingNote >= 0xBD) {
       // Place note
-      if (gtNote >= 1 && gtNote <= 95) {
+      if (gtNote >= GT_FIRSTNOTE && gtNote <= GT_LASTNOTE) {
         engine.setPatternCell(dawSelectedPattern, row, 0, gtNote);
         engine.setPatternCell(dawSelectedPattern, row, 1, currentInstrument);
         engine.jamNoteOn(dawSelectedChannel, gtNote, currentInstrument);
@@ -1110,8 +1110,8 @@ const DAWStepSequencer: React.FC = () => {
       engine.setPatternCell(dawSelectedPattern, step, 0, 0);
       engine.setPatternCell(dawSelectedPattern, step, 1, 0);
     } else {
-      // Place note C-3 (middle C area) = GT note 25 using current instrument
-      const defaultNote = 25; // C-3 in GT note numbering
+      // Place note C-2 (piano-roll middle, GT byte FIRSTNOTE + 24) using current instrument
+      const defaultNote = GT_FIRSTNOTE + 24;
       engine.setPatternCell(dawSelectedPattern, step, 0, defaultNote);
       engine.setPatternCell(dawSelectedPattern, step, 1, currentInstrument);
     }
