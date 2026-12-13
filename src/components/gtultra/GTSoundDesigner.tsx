@@ -322,13 +322,21 @@ const TableBytes: React.FC<{ adapter: SidDesignerAdapter; kind: SidTableKind; pt
 // ── Section frame ───────────────────────────────────────────────────────────
 
 const Section: React.FC<{ title: string; children: React.ReactNode; actions?: React.ReactNode }> = ({ title, children, actions }) => (
-  <div className="flex flex-col gap-1 p-1.5 bg-dark-bgSecondary border border-dark-border rounded">
+  <div className="flex flex-col gap-1 p-1 bg-dark-bgSecondary border border-dark-border rounded">
     <div className="flex items-center justify-between gap-2">
       <span className="text-[10px] font-mono text-text-secondary uppercase">{title}</span>
       {actions && <div className="flex flex-wrap gap-1">{actions}</div>}
     </div>
     {children}
   </div>
+);
+
+// A long label stacked over a switch wraps to several lines; beside it, it keeps the row one knob high.
+const InlineToggle: React.FC<{ label: string; value: boolean; onChange: (on: boolean) => void }> = ({ label, value, onChange }) => (
+  <label className="flex items-center gap-1 text-text-secondary">
+    <Toggle label={label} hideLabel value={value} onChange={onChange} size="sm" />
+    {label}
+  </label>
 );
 
 // ── Main component ─────────────────────────────────────────────────────────
@@ -473,14 +481,14 @@ export const GTSoundDesigner: React.FC<GTSoundDesignerProps> = ({ bytesPanel }) 
         <span className="text-text-secondary">Instrument {currentInstrument}{inst.name ? `: ${inst.name}` : ''}</span>
         <Button size="sm" variant={playing ? 'primary' : 'default'} onClick={togglePlay}>{playing ? 'Stop' : 'Play'}</Button>
         <div className="ml-auto">
-          <Toggle label="Show bytes" value={showBytes} onChange={setShowBytes} size="sm" />
+          <InlineToggle label="Show bytes" value={showBytes} onChange={setShowBytes} />
         </div>
       </div>
 
       {/* Three columns so the whole designer fits the Studio box without scrolling */}
       {/* A long wave program scrolls inside its own column; with bytes shown the whole view scrolls. */}
       <div className={`grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-1.5 ${showBytes ? '' : 'flex-1 min-h-0 overflow-y-auto'}`}>
-      <div className="flex flex-col gap-1.5 min-w-0 min-h-0 overflow-y-auto">
+      <div className="flex flex-col gap-1 min-w-0 min-h-0 overflow-y-auto">
       <Section
         title="Presets"
         actions={(
@@ -529,7 +537,7 @@ export const GTSoundDesigner: React.FC<GTSoundDesignerProps> = ({ bytesPanel }) 
 
       </div>
 
-      <div className="flex flex-col gap-1.5 min-w-0 min-h-0 overflow-y-auto">
+      <div className="flex flex-col gap-1 min-w-0 min-h-0 overflow-y-auto">
       <Section
         title="Wave Program"
         actions={(
@@ -541,8 +549,8 @@ export const GTSoundDesigner: React.FC<GTSoundDesignerProps> = ({ bytesPanel }) 
       >
         {waveProg.steps.length === 0 && <div className="text-text-muted">No wave program. Add a step or pick a chord.</div>}
         {waveProg.steps.map((step, i) => (
-          <div key={i} className="flex flex-wrap items-center gap-1.5 px-1 py-0.5 bg-dark-bgTertiary rounded">
-            <span className="w-10 text-text-muted">Step {i + 1}</span>
+          <div key={i} className="flex flex-wrap items-center gap-1 px-1 py-0.5 bg-dark-bgTertiary rounded">
+            <span className="w-8 text-text-muted">Step {i + 1}</span>
             {step.isCommand ? (
               <span className="w-48 text-accent-highlight">
                 {getCommandInfo((step.cmdByte ?? 0) & 0x0F).name}, value {step.cmdParam ?? 0}
@@ -551,15 +559,15 @@ export const GTSoundDesigner: React.FC<GTSoundDesignerProps> = ({ bytesPanel }) 
               <span className="w-48 text-text-secondary">Keep waveform</span>
             ) : (
               <>
-                <div className="w-32">
+                <div className="min-w-32">
                   <CustomSelect value={String(step.waveform & 0xF0)} options={WAVE_OPTIONS}
                     onChange={(v) => editStep(i, { waveform: Number(v) })} />
                 </div>
-                <Toggle label="Gate" value={step.gate} onChange={(on) => editStep(i, { gate: on })} size="sm" />
+                <InlineToggle label="Gate" value={step.gate} onChange={(on) => editStep(i, { gate: on })} />
               </>
             )}
             {!step.isCommand && (
-              <div className="w-28">
+              <div className="min-w-28">
                 <CustomSelect value={String(step.noteOffset)} options={noteOptions(step.noteOffset)}
                   onChange={(v) => editStep(i, { noteOffset: Number(v) })} />
               </div>
@@ -585,7 +593,7 @@ export const GTSoundDesigner: React.FC<GTSoundDesignerProps> = ({ bytesPanel }) 
 
       </div>
 
-      <div className="flex flex-col gap-1.5 min-w-0 min-h-0 overflow-y-auto">
+      <div className="flex flex-col gap-1 min-w-0 min-h-0 overflow-y-auto">
       <Section
         title="Pulse Width"
         actions={(
@@ -632,8 +640,10 @@ export const GTSoundDesigner: React.FC<GTSoundDesignerProps> = ({ bytesPanel }) 
             formatValue={(v) => `${Math.round(v)} frames`} onChange={(v) => writeGateTimer(0x3F, Math.round(v))} />
           <Knob label="Vibrato Delay" value={inst.vibdelay} min={0} max={255} step={1} size="xs"
             formatValue={(v) => `${Math.round(v)} frames`} onChange={(v) => adapter.writeInstrument({ vibdelay: Math.round(v) })} />
-          <Toggle label="Hard Restart" value={(gatetimer & 0x40) === 0} onChange={(on) => writeGateTimer(0x40, on ? 0 : 0x40)} size="sm" />
-          <Toggle label="Gate Off Before Note" value={(gatetimer & 0x80) === 0} onChange={(on) => writeGateTimer(0x80, on ? 0 : 0x80)} size="sm" />
+          <div className="flex flex-col gap-1">
+            <InlineToggle label="Hard Restart" value={(gatetimer & 0x40) === 0} onChange={(on) => writeGateTimer(0x40, on ? 0 : 0x40)} />
+            <InlineToggle label="Gate Off Before Note" value={(gatetimer & 0x80) === 0} onChange={(on) => writeGateTimer(0x80, on ? 0 : 0x80)} />
+          </div>
         </div>
       </Section>
       </div>

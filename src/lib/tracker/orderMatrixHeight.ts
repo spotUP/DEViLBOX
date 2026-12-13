@@ -35,7 +35,7 @@ export function clampDawBottomPanelHeight(height: unknown, columnHeight?: number
 /** GoatTracker Ultra Studio table editor below the sound designer, dragged from its top edge. */
 export const GT_STUDIO_TABLE_MIN_HEIGHT = 80;
 /** Until dragged (stored null), the table editor takes this share of the column under the toolbar. */
-export const GT_STUDIO_TABLE_DEFAULT_SHARE = 0.45;
+export const GT_STUDIO_TABLE_DEFAULT_SHARE = 0.4;
 
 /** Clamp a stored Studio table height; null (never dragged, or reset) stays null. */
 export function clampGtStudioTableHeight(height: unknown, columnHeight?: number): number | null {

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   clampDawBottomPanelHeight, clampDubDeckUserHeight, clampOrderMatrixHeight, DUB_DECK_MIN_HEIGHT,
-  GT_STUDIO_TABLE_MIN_HEIGHT, gtStudioTableRenderHeight, DAW_BOTTOM_PANEL_DEFAULT_HEIGHT, DAW_BOTTOM_PANEL_MIN_HEIGHT,
+  GT_STUDIO_TABLE_MIN_HEIGHT, GT_STUDIO_TABLE_DEFAULT_SHARE, gtStudioTableRenderHeight, DAW_BOTTOM_PANEL_DEFAULT_HEIGHT, DAW_BOTTOM_PANEL_MIN_HEIGHT,
   ORDER_MATRIX_DEFAULT_HEIGHT, ORDER_MATRIX_MIN_HEIGHT, PATTERN_EDITOR_MIN_HEIGHT, resizeStartHeight,
 } from '../orderMatrixHeight';
 import { useUIStore } from '@stores/useUIStore';
@@ -70,7 +70,7 @@ describe('GoatTracker Ultra DAW bottom panel height', () => {
 
 describe('GoatTracker Ultra Studio table height', () => {
   it('follows the default share until dragged, then the dragged height; the designer keeps its minimum', () => {
-    expect(gtStudioTableRenderHeight(null, 600)).toBe(Math.floor(600 * 0.45));
+    expect(gtStudioTableRenderHeight(null, 600)).toBe(Math.floor(600 * GT_STUDIO_TABLE_DEFAULT_SHARE));
     expect(gtStudioTableRenderHeight(300, 600)).toBe(300);
     expect(gtStudioTableRenderHeight(900, 600)).toBe(600 - PATTERN_EDITOR_MIN_HEIGHT);
     expect(gtStudioTableRenderHeight(5, 600)).toBe(GT_STUDIO_TABLE_MIN_HEIGHT);
