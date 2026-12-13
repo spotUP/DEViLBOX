@@ -23,7 +23,7 @@ import { parseAnsiMusicFile } from '../formats/AnsiMusicParser';
 import { WASM_ENGINES, shouldActivate } from '@/engine/replayer/wasmEngineRegistry';
 
 const fixture = (dir: string, name: string): Uint8Array => readFileSync(join(__dirname, 'fixtures', dir, name));
-const fileOf = (bytes: Uint8Array, name: string) => new File([bytes.slice().buffer as ArrayBuffer], name);
+const fileOf = (bytes: Uint8Array, name: string) => new File([Uint8Array.from(bytes).buffer as ArrayBuffer], name); // Buffer.slice() is a view; its .buffer is the whole Node pool
 
 beforeEach(() => { vi.mocked(parseMonotoneFile).mockClear(); vi.mocked(parseAnsiMusicFile).mockClear(); });
 
