@@ -15,6 +15,7 @@ import { useGlobalKeyboardHandler, getGlobalRegistry } from '@hooks/useGlobalKey
 import { useDialogKeyboard } from '@hooks/useDialogKeyboard';
 import { ConfirmDialog } from '@components/common/ConfirmDialog';
 import { DownloadModal } from '@components/dialogs/DownloadModal';
+import { FileBrowser } from '@components/dialogs/FileBrowser';
 
 afterEach(() => {
   cleanup();
@@ -79,5 +80,23 @@ describe('dialogOwnsKeyboard (tracker note gate)', () => {
     useUIStore.setState({ openModalCount: 1 });
     expect(dialogOwnsKeyboard()).toBe(true);
     useUIStore.setState({ openModalCount: 0 });
+  });
+
+  it('stays on while the file browser is open, on its local and online lists', async () => {
+    // Owner 2026-12-14: letters typed while browsing songs in the file dialog played notes.
+    vi.stubGlobal('fetch', async () => new Response('{}', { status: 404 }));
+    const { dialogOwnsKeyboard } = await import('@components/ui/useRegisterOpenModal');
+    useUIStore.setState({ modalOpen: null, openModalCount: 0 });
+    const make = (isOpen: boolean) => (
+      <FileBrowser isOpen={isOpen} mode="load" onClose={noop} onLoad={noop} onLoadTrackerModule={async () => {}} />
+    );
+    const { getAllByText, rerender } = render(make(true));
+    expect(dialogOwnsKeyboard()).toBe(true);
+    fireEvent.click(getAllByText('Online')[0]);
+    fireEvent.keyDown(document.body, { key: 'z' });
+    expect(dialogOwnsKeyboard()).toBe(true);
+    rerender(make(false));
+    expect(dialogOwnsKeyboard()).toBe(false);
+    vi.unstubAllGlobals();
   });
 });

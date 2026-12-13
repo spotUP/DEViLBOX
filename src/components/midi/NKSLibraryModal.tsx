@@ -8,12 +8,14 @@ import { X } from 'lucide-react';
 import { Button } from '@components/ui/Button';
 import { KontaktPlayer } from '@components/instruments/KontaktPlayer';
 import { useUIStore } from '@stores/useUIStore';
+import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 import { NKSLibraryBrowser, type PresetLoadEvent } from './NKSLibraryBrowser';
 import { notify } from '@stores/useNotificationStore';
 
 export const NKSLibraryModal: React.FC = () => {
   const modalOpen = useUIStore(s => s.modalOpen);
   const closeModal = useUIStore(s => s.closeModal);
+  useRegisterOpenModal(modalOpen === 'nks-library');
 
   if (modalOpen !== 'nks-library') return null;
 

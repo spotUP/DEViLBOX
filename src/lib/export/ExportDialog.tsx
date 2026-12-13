@@ -6,6 +6,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { X, Download, Upload, FileMusic, Zap, Settings, Volume2, Music2, Cpu, Cable } from 'lucide-react';
 import { useUIStore } from '@stores/useUIStore';
+import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 import { useMIDIStore } from '@stores/useMIDIStore';
 import { saveAs } from 'file-saver';
 import { useExportDialog } from '@hooks/dialogs/useExportDialog';
@@ -30,6 +31,7 @@ interface ExportDialogProps {
 
 export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) => {
   const ex = useExportDialog({ isOpen });
+  useRegisterOpenModal(isOpen);
 
   const [chipExtension, setChipExtension] = useState('vgm');
   const [scrollText, setScrollText] = useState('');

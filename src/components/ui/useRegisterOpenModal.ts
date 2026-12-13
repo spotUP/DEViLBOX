@@ -17,12 +17,11 @@ export function useRegisterOpenModal(isOpen: boolean): void {
 
 /**
  * True while a dialog owns the keyboard, so tracker note / format-key input stays off.
- * The count is the contract; the `.fixed.inset-0.z-50` selector still catches the few
- * overlays that predate it (ExportDialog, NKSLibraryModal). Before 2026-12-13 the note
- * gates used only that selector, which no counted dialog matches since they moved to
- * z-[99990]: typing to jump in the file dialog's online format list played the synth.
+ * The count is the only contract: every overlay that should own the keyboard registers
+ * (Modal, useModalClose, useDialogKeyboard, or useRegisterOpenModal directly). Before
+ * 2026-12-13 the gates used a `.fixed.inset-0.z-50` selector, which no dialog matches
+ * since they moved to z-[99990]: typing in a dialog played the synth.
  */
 export function dialogOwnsKeyboard(): boolean {
-  if (useUIStore.getState().openModalCount > 0) return true;
-  return typeof document !== 'undefined' && !!document.querySelector('.fixed.inset-0.z-50');
+  return useUIStore.getState().openModalCount > 0;
 }
