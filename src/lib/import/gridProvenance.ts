@@ -150,20 +150,20 @@ export const EXPORT_ROUND_TRIP: Record<string, ExportRoundTrip> = {
 export type LiveEditStatus = 'pass' | 'fail' | 'n/a';
 export const LIVE_EDIT: Record<string, LiveEditStatus> = {
   // OpenMPT-soundlib imports, measured 2026-11-25 (liveEditHeard.test.ts): chip-ram replayers hear the edit,
-  // the rest play on the TypeScript scheduler.
+  // 'pass' rows below that have no chip-ram replayer play in libopenmpt from the serialized edit; 'n/a' rows play on the TypeScript scheduler.
   soundfx: 'pass',
   graoumfTracker2: 'pass',
   gameMusicCreator: 'pass',
   digitalSymphony: 'n/a',
-  symphoniePro: 'n/a',
+  symphoniePro: 'pass',
   digiBoosterPro: 'n/a',
-  chuckBiscuits: 'n/a',
-  ams: 'n/a',
+  chuckBiscuits: 'pass',
+  ams: 'pass',
   // ToneEngine-group imports, measured 2026-11-25 (liveEditHeard.test.ts).
   iffSmus: 'pass',
   steveTurner: 'pass',
-  imagoOrpheus: 'n/a',
-  madTracker2: 'n/a',
+  imagoOrpheus: 'pass',
+  madTracker2: 'pass',
   pxtone: 'pass',
   piece: 'pass',
   beRoTracker: 'pass',
@@ -178,10 +178,10 @@ export const LIVE_EDIT: Record<string, LiveEditStatus> = {
   '669': 'pass',
   actionamics: 'pass',
   activisionPro: 'pass',
-  amf: 'n/a',
+  amf: 'pass',
   benDaglish: 'pass',
   cheesecutter: 'n/a',
-  composer667: 'n/a',
+  composer667: 'pass',
   customMade: 'pass',
   daveLowe: 'pass',
   davidWhittaker: 'pass',
@@ -190,19 +190,19 @@ export const LIVE_EDIT: Record<string, LiveEditStatus> = {
   digi: 'pass',
   digitalSonixChrome: 'pass',
   digitalSoundStudio: 'pass',
-  dtm: 'n/a',
+  dtm: 'pass',
   faceTheMusic: 'pass',
   far: 'pass',
   fc: 'pass',
   fred: 'pass',
   fur: 'n/a',
   futurePlayer: 'pass',
-  gdm: 'n/a',
+  gdm: 'pass',
   hippelCoso: 'pass',
   hvl: 'pass',
   inStereo2: 'pass',
   inStereoAmbiguous: 'pass',
-  it: 'n/a',
+  it: 'pass',
   jamcracker: 'pass',
   jochenHippel7V: 'pass',
   jochenHippelST: 'pass',
@@ -216,19 +216,19 @@ export const LIVE_EDIT: Record<string, LiveEditStatus> = {
   med: 'n/a',
   // .mmdc resolves to MMDC since d15a626ab1 (was 'med'): measured on captain planet - 1.mmdc, 2026-12-02
   mmdc: 'pass',
-  easyTrax: 'n/a',
-  mod: 'n/a',
+  easyTrax: 'pass',
+  mod: 'pass',
   mtm: 'pass',
   musicAssembler: 'pass',
   okt: 'pass',
   plm: 'pass',
-  psm: 'n/a',
+  psm: 'pass',
   ptm: 'pass',
   pumaTracker: 'pass',
   quadraComposer: 'pass',
   robHubbard: 'pass',
-  rtm: 'n/a',
-  s3m: 'n/a',
+  rtm: 'pass',
+  s3m: 'pass',
   sidFactory2: 'n/a',
   sidmon1: 'pass',
   sidmon2: 'pass',
@@ -265,12 +265,21 @@ export const LIVE_EDIT: Record<string, LiveEditStatus> = {
   tfmx: 'pass',
   ult: 'pass',
   unic: 'pass',
-  xm: 'n/a',
-  // OPL imports, measured 2026-11-26 (liveEditHeard.test.ts): the TypeScript scheduler voices the grid.
-  fmTracker: 'n/a',
-  cdfm67: 'n/a',
+  xm: 'pass',
+  // fmTracker, cdfm67: libopenmpt plays them, measured 2026-12-13.
+  fmTracker: 'pass',
+  cdfm67: 'pass',
   // Anders 0land, measured 2026-11-26: the edit swaps into the Nuade engine.
   anders0land: 'pass',
+  // amComposer, dirkBialluch: measured 2026-12-10 (liveEditHeard.test.ts), the edited module swaps into the Nuade engine.
+  amComposer: 'pass',
+  dirkBialluch: 'pass',
+  // sidWizard: the edit reaches the PSID that plays (sidWizardEditReachesPsid.test.ts).
+  sidWizard: 'pass',
+  // fcBsi: measured 2026-12-13 (liveEditHeard.test.ts), the edit is poked into the module UADE plays.
+  fcBsi: 'pass',
+  // dtl (Drum Traker): the parser makes an XM-class song that the TypeScript scheduler plays from the grid.
+  dtl: 'n/a',
 };
 
 /**
@@ -338,20 +347,20 @@ export const LIVE_EDIT_WHY: Record<string, string> = {
 export type AddOnEmptyRow = 'pass' | 'fail' | 'n/a';
 export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   // OpenMPT-soundlib imports, measured 2026-11-25 (liveEditHeard.test.ts): chip-ram replayers hear the edit,
-  // the rest play on the TypeScript scheduler.
+  // 'pass' rows below that have no chip-ram replayer play in libopenmpt from the serialized edit; 'n/a' rows play on the TypeScript scheduler.
   soundfx: 'pass',
   graoumfTracker2: 'pass',
   gameMusicCreator: 'pass',
   digitalSymphony: 'n/a',
-  symphoniePro: 'n/a',
+  symphoniePro: 'pass',
   digiBoosterPro: 'n/a',
-  chuckBiscuits: 'n/a',
-  ams: 'n/a',
+  chuckBiscuits: 'pass',
+  ams: 'pass',
   // ToneEngine-group imports, measured 2026-11-25 (liveEditHeard.test.ts).
   iffSmus: 'pass',
   steveTurner: 'pass',
-  imagoOrpheus: 'n/a',
-  madTracker2: 'n/a',
+  imagoOrpheus: 'pass',
+  madTracker2: 'pass',
   pxtone: 'pass',
   // t0ast: a note on an empty cell is heard live from its row on and reloads from T0astExporter's file (t0astLiveEditHeard.test.ts).
   t0ast: 'pass',
@@ -365,11 +374,11 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   actionamics: 'pass',
   // activisionPro: a note on a blank row is cut into the covering rest or held-note event (activisionProGrid.ts).
   activisionPro: 'pass',
-  amf: 'n/a',
+  amf: 'pass',
   // benDaglish: a note on a held row splits the covering note or rest command; the longer track moves to the file end (benDaglishEdits.ts).
   benDaglish: 'pass',
   cheesecutter: 'n/a',
-  composer667: 'n/a',
+  composer667: 'pass',
   // customMade: a note edit patches the track byte of an existing note (layoutPatch); a note on a blank row cuts the covering held note and the track moves to the file end (insertCustomMadeNote).
   customMade: 'pass',
   daveLowe: 'pass',
@@ -379,19 +388,19 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   digi: 'pass',
   digitalSonixChrome: 'pass',
   digitalSoundStudio: 'pass',
-  dtm: 'n/a',
+  dtm: 'pass',
   faceTheMusic: 'pass',
   far: 'pass',
   fc: 'pass',
   fred: 'pass',
   fur: 'n/a',
   futurePlayer: 'pass',
-  gdm: 'n/a',
+  gdm: 'pass',
   hippelCoso: 'pass',
   hvl: 'pass',
   inStereo2: 'pass',
   inStereoAmbiguous: 'pass',
-  it: 'n/a',
+  it: 'pass',
   jamcracker: 'pass',
   jochenHippel7V: 'pass',
   jochenHippelST: 'pass',
@@ -404,19 +413,19 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   med: 'n/a',
   // .mmdc resolves to MMDC since d15a626ab1 (was 'med'): measured on captain planet - 1.mmdc, 2026-12-02
   mmdc: 'pass',
-  easyTrax: 'n/a',
-  mod: 'n/a',
+  easyTrax: 'pass',
+  mod: 'pass',
   mtm: 'pass',
   musicAssembler: 'pass',
   okt: 'pass',
   plm: 'pass',
-  psm: 'n/a',
+  psm: 'pass',
   ptm: 'pass',
   pumaTracker: 'pass',
   quadraComposer: 'pass',
   robHubbard: 'pass',
-  rtm: 'n/a',
-  s3m: 'n/a',
+  rtm: 'pass',
+  s3m: 'pass',
   sidFactory2: 'n/a',
   sidmon1: 'pass',
   sidmon2: 'pass',
@@ -450,7 +459,7 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   mcmd: 'pass',
   // wallyBeben: a note on a row past its phrase's end copies the phrase to the file end with rests and the note, repointing its table entry (wallyBebenEdits.ts).
   wallyBeben: 'pass',
-  // richardJoseph: a note on the first blank row after a pattern's last event is inserted before its end-of-pattern byte; the pattern chunk and later pattern pointers grow by one (richardJosephEdits.ts).
+  // richardJoseph: a note inside a held row splits the hold, a note after a stopped voice goes before the end-of-pattern byte; the pattern chunk and later pattern pointers grow by one (richardJosephEdits.ts).
   richardJoseph: 'pass',
   fashionTracker: 'pass',
   davidHanney: 'pass',
@@ -463,12 +472,19 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   tfmx: 'pass',
   ult: 'pass',
   unic: 'pass',
-  xm: 'n/a',
-  // OPL imports, measured 2026-11-26 (liveEditHeard.test.ts): the TypeScript scheduler voices the grid.
-  fmTracker: 'n/a',
-  cdfm67: 'n/a',
+  xm: 'pass',
+  // fmTracker, cdfm67: libopenmpt plays them, measured 2026-12-13.
+  fmTracker: 'pass',
+  cdfm67: 'pass',
   // anders0land: a note on a row an event holds splits the event; the grown pattern moves to the end of the mdt chunk (insertAnders0landNote, nuadeAnders0landAddedNote.test.ts).
   anders0land: 'pass',
+  amComposer: 'pass',
+  // dirkBialluch: a note on a held row splits its event; on a row where the voice idles, waits and the note go in front of the idle event (DirkBialluchExporter.ts).
+  dirkBialluch: 'pass',
+  // fcBsi: no insert into the fixed 256-byte pattern yet (ledger row LIVE-EDIT-FCBSI-ADD).
+  fcBsi: 'fail',
+  // dtl: played from the grid; DtlExporter writes the whole grid.
+  dtl: 'n/a',
 };
 
 export const GRID_PLAN_FILE = 'thoughts/shared/plans/2026-10-07-grid-from-replayer-walk.md';

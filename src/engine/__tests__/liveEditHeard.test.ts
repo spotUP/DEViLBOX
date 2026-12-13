@@ -51,7 +51,7 @@ vi.mock('@/lib/songdb', () => ({ computeSongDBHash: () => '', lookupSongDB: asyn
 
 const ROOT = process.cwd();
 const SONGS = join(ROOT, 'public/data/songs');
-const WASM_BUNDLES: Array<[string, string]> = [['davidwhittaker', 'DavidWhittaker'], ['bd', 'Bd'], ['tfmx', 'TFMX'], ['pxtone', 'Pxtone'], ['digmug', 'DigMugEdit'], ['ixalance', 'IxalanceEdit'], ['cpsycle', 'CpsycleEdit'], ['eupmini', 'EupminiEdit']];
+const WASM_BUNDLES: Array<[string, string]> = [['davidwhittaker', 'DavidWhittaker'], ['bd', 'Bd'], ['tfmx', 'TFMX'], ['pxtone', 'Pxtone'], ['digmug', 'DigMugEdit'], ['ixalance', 'IxalanceEdit'], ['cpsycle', 'CpsycleEdit'], ['eupmini', 'EupminiEdit'], ['dtl', 'Dtl'], ['amf', 'AmfEdit'], ['psm', 'PsmEdit'], ['gdm', 'GdmEdit'], ['rtm', 'RtmEdit']];
 
 // The app's module graph is transformed on first import (minutes on a busy machine, nice 19): paid here, under its
 // own limit, not inside the first row's 180 s. applySong awaits the AutoDub import after setPatternOrder.
@@ -85,6 +85,15 @@ beforeAll(() => {
     queueMicrotask(() => node.onload?.(new Event('load')));
     return node;
   });
+});
+
+// These exporters import their glue from the site root, which vitest cannot resolve: hand them the one under public/. The module is kept.
+beforeAll(async () => {
+  const at = (dir: string) => ({ locateFile: (f: string) => join(ROOT, 'public', dir, f) });
+  await (await import('@/lib/export/AMFExporter')).amfEditModule(async () => (await import('../../../public/amf/AmfEdit.js')).default(at('amf')));
+  await (await import('@/lib/export/PSMExporter')).psmEditModule(async () => (await import('../../../public/psm/PsmEdit.js')).default(at('psm')));
+  await (await import('@/lib/export/GDMExporter')).gdmEditModule(async () => (await import('../../../public/gdm/GdmEdit.js')).default(at('gdm')));
+  await (await import('@/lib/export/RTMExporter')).rtmEditModule(async () => (await import('../../../public/rtm/RtmEdit.js')).default(at('rtm')));
 });
 
 const files: string[] = [];
@@ -211,6 +220,8 @@ export const UNMEASURED: Record<string, string> = {
   dariusZendeh: 'import runs the UADE scan (parseUADEFile), the node run has no UADE engine instance',
   tronic: 'import runs the UADE scan (parseUADEFile), the node run has no UADE engine instance',
   benDaglishSID: 'import runs the UADE scan (parseUADEFile), the node run has no UADE engine instance',
+  sidWizard: 'plays a PSID that SID-Maker builds from the edited .swm (route sidwizard-module), no playing descriptor here; its LIVE_EDIT row is measured by sidWizardEditReachesPsid.test.ts (OWN_TEST)',
+  sunvox: 'plays in the SunVox engine (songBranches .sunvox branch), not the import path this table renders; this path falls through to the UADE scan, which the node run has no engine for',
   kt: 'the song has no note cell to edit (a Klystrack instrument-only file)', xrns: 'the song has no note cell to edit',
 };
 
@@ -249,6 +260,7 @@ const OWN_TEST: Record<string, string> = {
   pt3: 'src/engine/__tests__/pt3LiveEditLands.test.ts',
   t0ast: 'src/engine/__tests__/t0astLiveEditHeard.test.ts',
   goatTracker: 'src/engine/__tests__/goatTrackerLiveEditHeard.test.ts',
+  sidWizard: 'src/lib/import/__tests__/sidWizardEditReachesPsid.test.ts',
 };
 /** UNMEASURED formats whose ADD_ON_EMPTY_ROW row a test of their own measures (live and through the exporter). */
 const OWN_ADD_TEST: Record<string, string> = {
@@ -318,6 +330,11 @@ describe('an edit in the grid is heard on the next play', { timeout: 180000 }, (
       const desc = playingDescriptor(liveTrackerSong());
       const route = liveEditRoute(liveTrackerSong());
       const loaded = desc ? asBytes(liveTrackerSong()[desc.fileDataKey] as ArrayBuffer).slice() : null;
+      // No WASM descriptor but the OpenMPT soundlib holds the song: libopenmpt plays it, and LibopenmptEngine loads the
+      // bridge's serialized module once an edit reached it (startWithCoordinator). Reference = that serialization unedited.
+      const bridge = await import('@engine/libopenmpt/OpenMPTEditBridge');
+      const viaLibopenmpt = !desc && bridge.ownsSongData(liveTrackerSong().libopenmptFileData);
+      const openmptRef = viaLibopenmpt ? await bridge.serialize() : null;
 
       // The edit: the store action a keystroke calls.
       const at = key === 'digitalSonixChrome'
@@ -345,7 +362,10 @@ describe('an edit in the grid is heard on the next play', { timeout: 180000 }, (
 
       let status: LiveEditStatus;
       let before = 'n/a';
-      if (!desc) {
+      if (viaLibopenmpt) {
+        const play = bridge.hasEdits() ? await bridge.serialize() : null;
+        status = openmptRef && play && !same(asBytes(play), asBytes(openmptRef)) ? 'pass' : 'fail';
+      } else if (!desc) {
         status = 'n/a'; // the TypeScript scheduler voices the grid: the edit is the grid
       } else {
         const song = liveTrackerSong();
@@ -368,7 +388,7 @@ describe('an edit in the grid is heard on the next play', { timeout: 180000 }, (
       // G5: a note on an empty row reaches the exported module.
       let add: Measured['add'] = 'n/a';
       // MaxTrax: notes are made by the editor's own score ops (no tracker-grid cell to put on an empty row).
-      if (desc && key !== 'maxTrax') {
+      if ((desc || viaLibopenmpt) && key !== 'maxTrax') {
         // Candidate blank cells of the first pattern, those straight after a note first (a command-stream voice holds that note
         // across them). A row between a format's timing units (David Whittaker counts waits in speed units) cannot start a note:
         // the cell passes when the first candidate that CAN is written and reloads with the note (at most 12 are tried).
@@ -424,7 +444,8 @@ describe('an edit in the grid is heard on the next play', { timeout: 180000 }, (
             if (out) {
               const { useFormatStore } = await import('@/stores/useFormatStore');
               // A reload opens the song with the companions it was loaded with (KDM waves.kwv), as editedModuleForPlay does.
-              const back = await parseModuleToSong(new File([new Uint8Array(out.data).buffer as ArrayBuffer], name), undefined, undefined, undefined, useFormatStore.getState().uadeCompanionFiles ?? undefined) as unknown as { patterns: Array<{ channels: Array<{ rows: Cell[] }> }> };
+              // A soundlib song is exported as another format (XM/IT) under its new name; Imago's .imf name would send it to the id Software IMF parser.
+              const back = await parseModuleToSong(new File([new Uint8Array(out.data).buffer as ArrayBuffer], viaLibopenmpt ? out.filename : name), undefined, undefined, undefined, useFormatStore.getState().uadeCompanionFiles ?? undefined) as unknown as { patterns: Array<{ channels: Array<{ rows: Cell[] }> }> };
               ok = back.patterns[e.p]?.channels[e.ch]?.rows[e.r]?.note === e.any;
               if (process.env.G24_DEBUG && !ok) console.log('[g24add]', key, 'cell', JSON.stringify(e), 'wanted', e.any, 'back', JSON.stringify(back.patterns[e.p]?.channels[e.ch]?.rows[e.r]), 'warnings', JSON.stringify(out.warnings).slice(0, 300), 'sizes', out.data.length);
             }
@@ -432,8 +453,8 @@ describe('an edit in the grid is heard on the next play', { timeout: 180000 }, (
         }
         add = candidates.length === 0 ? 'n/a' : ok ? 'yes' : 'no';
       }
-      measured[key] = { engine: desc?.key ?? 'tracker', route: route.route, status, add };
-      console.log(`[liveEdit] ${key} engine=${desc?.key ?? 'tracker'} route=${route.route} before=${before} heard=${status} add=${add}`);
+      measured[key] = { engine: desc?.key ?? (viaLibopenmpt ? 'libopenmpt' : 'tracker'), route: route.route, status, add };
+      console.log(`[liveEdit] ${key} engine=${desc?.key ?? (viaLibopenmpt ? 'libopenmpt' : 'tracker')} route=${route.route} before=${before} heard=${status} add=${add}`);
       expect(status, `${key} edit heard (gridProvenance LIVE_EDIT)`).toBe(LIVE_EDIT[key]);
       expect(add === 'yes' ? 'pass' : add === 'no' ? 'fail' : 'n/a', `${key} note on an empty row (gridProvenance ADD_ON_EMPTY_ROW)`).toBe(ADD_ON_EMPTY_ROW[key]);
     });
