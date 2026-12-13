@@ -75,3 +75,31 @@ describe('Sonic Arranger edit write-back', () => {
     expect(bytes).toEqual(src());
   });
 });
+
+// A 4EFA player binary (almighty.sa) plays on UADE: injectUADEPlayback hands its bytes over as uadeEditableFileData, with no
+// sonicArrangerFileData. The export rebuilt it as a SOARV1.0 file (113990 B for 93062 B) instead of patching the binary.
+describe('Sonic Arranger 4EFA player binary write-back', () => {
+  const RIP = join(process.cwd(), 'public/data/songs/sonic-arranger/almighty.sa');
+  const rip = () => new Uint8Array(readFileSync(RIP));
+  const loadRip = async (b: Uint8Array) => {
+    const s = await parseSonicArrangerFile(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer, 'almighty.sa');
+    s.uadeEditableFileData = b.slice().buffer;
+    setGridBaseline(baselineOf(s.patterns));
+    return s;
+  };
+
+  it('exports an unedited 4EFA song as the source bytes', async () => {
+    expect((await out(await loadRip(rip()))).bytes).toEqual(rip());
+  });
+
+  it('writes a note edit into the binary and re-imports it', async () => {
+    const song = await loadRip(rip());
+    const { p, c, r } = find(song, (x) => x.note > 20 && x.note < 70);
+    const was = song.patterns[p].channels[c].rows[r].note;
+    song.patterns[p].channels[c].rows[r].note = was + 2;
+    const { bytes, warnings } = await out(song);
+    expect(warnings).toEqual([]);
+    expect(bytes.length).toBe(rip().length);
+    expect((await loadRip(bytes)).patterns[p].channels[c].rows[r].note).toBe(was + 2);
+  });
+});

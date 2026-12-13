@@ -150,10 +150,13 @@ export async function exportSonicArranger(
   const warnings: string[] = [];
   const numChannels = 4;
 
-  // A loaded SOARV1.0 module: its bytes with the grid edits written into the shared track lines (byte-exact when unedited).
+  // A loaded module: its bytes with the grid edits written into the shared track lines (byte-exact when unedited).
+  // SOARV1.0 holds them in sonicArrangerFileData; a 4EFA player binary plays on UADE, so its bytes sit in uadeEditableFileData
+  // (the layout's offsets are file offsets in either form).
   const layout = song.uadePatternLayout;
-  if (song.sonicArrangerFileData && layout?.formatId === 'sonicArranger') {
-    const { bytes, unplaced } = patchModuleByLayout(new Uint8Array(song.sonicArrangerFileData), layout, song.patterns);
+  const moduleBytes = song.sonicArrangerFileData ?? song.uadeEditableFileData;
+  if (moduleBytes && layout?.formatId === 'sonicArranger') {
+    const { bytes, unplaced } = patchModuleByLayout(new Uint8Array(moduleBytes), layout, song.patterns);
     if (unplaced.length) warnings.push(`${unplaced.length} edited note(s) have no place in the module and were not written.`);
     // An instrument or effect the track line cannot carry is skipped by the layout; read the result back and name what did not land.
     const edits = editedCells(song.patterns);
