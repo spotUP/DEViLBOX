@@ -55,6 +55,12 @@ const GRID_ROW_NUMBERS = {
   fc: 'dec2', ahx: 'dec2', med: 'dec3', okt: 'hex2', fred: 'dec3', sa: 'dec3', tfmx: 'hex4', ml: 'hex2', sym: 'dec3', ma: 'dec2', mms: 'dec2',
 } as const satisfies Record<string, NonNullable<FormatThemeLayers['rowNumber']>>;
 
+/**
+ * Faces of machines drawn on one virtual-pixel grid (`pixelGrid`, 1 CSS px per machine pixel unless the card sets `px`):
+ * the C64 (owner 2026-12-13, SID editors) and the Amiga ("same for the amiga editors").
+ */
+const PIXEL_GRID_FONTS: ReadonlySet<CardFont> = new Set(['pet', 'topaz']);
+
 /** The mock's default face, for a card with no font key: no bitmap font, so no `pixelFont` and no grid font. */
 const MONO = 'ui-monospace, Menlo, monospace';
 
@@ -91,17 +97,18 @@ function layersOf(s: CardStructure): FormatThemeLayers {
   const treatments: FormatThemeTreatment[] = [];
   const cssVars: Record<`--ft-${string}`, string> = {};
   const font = s.font && s.font !== 'mono' ? FONTS[s.font] : undefined;
+  const px = s.px ?? (s.font && PIXEL_GRID_FONTS.has(s.font) ? 1 : undefined);
   if (font) {
     treatments.push('pixelFont');
     cssVars['--ft-font-px'] = `${font.cellPx}px`;
     // a pixel-grid machine draws text rows edge to edge (C64: 40x25 cells of 8x8, no line gap)
-    cssVars['--ft-font-row'] = `${s.px ? font.cellPx : font.rowPx ?? font.cellPx}px`;
+    cssVars['--ft-font-row'] = `${px ? font.cellPx : font.rowPx ?? font.cellPx}px`;
     if (font.uppercase) cssVars['--ft-case'] = 'uppercase';
-    if (!s.px) Object.assign(cssVars, largeFontVars(font)); // a pixel-grid machine has one text size
+    if (!px) Object.assign(cssVars, largeFontVars(font)); // a pixel-grid machine has one text size
   }
-  if (s.px) {
+  if (px) {
     treatments.push('pixelGrid');
-    cssVars['--ft-px'] = String(s.px);
+    cssVars['--ft-px'] = String(px);
   }
   if (s.btnBg || s.btnBorder || s.btnText) {
     treatments.push('buttonFace');
@@ -255,16 +262,16 @@ const EDITOR_STRUCTURE: Record<string, CardStructure> = {
   'impulse-tracker-2': { font: 'vga' },
   openmpt: { inBevel: true },
   furnace: { font: 'vga' },
-  'goattracker-2': { font: 'pet', px: 1 },
-  'sid-factory-ii': { font: 'pet', px: 1 },
+  'goattracker-2': { font: 'pet' },
+  'sid-factory-ii': { font: 'pet' },
   'vortex-tracker-ii': { font: 'zx' },
   'scream-tracker-3': { shadow: '#716748' }, // border #6d6345 lightened in hue: 3:1 from the label text #1f1a0c
   'scream-tracker-2': { font: 'vga' },
   'soundtracker-pro-ii': { font: 'topaz' },
   deflemask: { font: 'vga' },
   'madtracker-2': { font: 'vga' },
-  cheesecutter: { font: 'pet', px: 1 },
-  'sid-wizard': { font: 'pet', px: 1 },
+  cheesecutter: { font: 'pet' },
+  'sid-wizard': { font: 'pet' },
   digibooster: { font: 'topaz' },
   soundmon: { font: 'topaz' },
   'art-of-noise': { font: 'topaz' },

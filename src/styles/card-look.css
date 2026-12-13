@@ -53,6 +53,17 @@
 [data-format-treatments~="pixelGrid"] :is(canvas, img, video) {
   image-rendering: pixelated;
 }
+/*
+ * Icons on the same pixel as the font (owner 2026-12-13: "they need to use the same pixel size as their
+ * fonts and they need to be pixeled"): pt23-icons.css swaps every lucide icon for its 16x16 one-bit
+ * drawing, and the box is pinned to 16 virtual pixels (two 8 px cells) whatever size the call site
+ * asked for, so one icon pixel is one font pixel.
+ */
+[data-format-treatments~="pixelGrid"] body svg.lucide {
+  width: 16px !important;
+  height: 16px !important;
+  flex-shrink: 0;
+}
 
 /*
  * Square corners on everything in a card look, as ProTracker 2.3 has in pt23-components.css

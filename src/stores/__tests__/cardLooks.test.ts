@@ -244,6 +244,8 @@ describe('card looks', () => {
     expect(p('openmpt').layers?.font?.url).toBe('/fonts/ibm-vga-8x16.ttf');
     expect(p('tcb-tracker').layers?.font?.url).toBe('/fonts/atarist.ttf');
     for (const slug of ['ahx', 'octamed', 'sonic-arranger']) expect(p(slug).layers?.font?.url, slug).toBe('/fonts/topaz-unicode-ks13.ttf');
+    // Amiga editors sit on the one-pixel grid like the SID editors: one topaz size, 16 px rows
+    for (const slug of ['ahx', 'octamed', 'sonic-arranger']) expect(p(slug).layers?.treatments, slug).toContain('pixelGrid');
     expect(p('noisetracker').colors?.fontFamily).toBe("'PT2', monospace");
     // Chrome bevel pair: raised buttons, light first.
     for (const slug of ['noisetracker', 'openmpt', 'renoise']) {

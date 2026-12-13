@@ -1,7 +1,7 @@
 /**
  * ProTracker 2.3 look: every lucide icon the app renders has a pixel version (owner
- * 2026-12-07), swapped in by src/styles/pt23-icons.css under the look's `panelBevel` gate and
- * nowhere else. A new icon import fails here until `npx tsx tools/gen-pixel-icons.ts` is rerun.
+ * 2026-12-07), swapped in by src/styles/pt23-icons.css under PIXEL_ICON_GATE (the look's
+ * `panelBevel`, plus `pixelGrid` for the C64 and Amiga editor looks) and nowhere else. A new icon import fails here until `npx tsx tools/gen-pixel-icons.ts` is rerun.
  */
 import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
@@ -39,5 +39,6 @@ describe('ProTracker 2.3 pixel icons', () => {
       return [...reachable].filter((p) => registry.platforms[p]?.layers?.treatments?.includes('panelBevel'));
     };
     expect(gated()).toEqual(['protracker-2-3-devilbox-layout', 'soundtracker-pro-ii-devilbox-layout']);
+    expect(PIXEL_ICON_GATE).toBe(':is([data-format-treatments~="panelBevel"],[data-format-treatments~="pixelGrid"])');
   });
 });
