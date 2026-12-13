@@ -1016,6 +1016,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                   <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">GoatTracker player</h3>
                   <div className="space-y-3 text-sm font-mono text-text-secondary">
                     <div>The GoatTracker player and the song, relocated to the load address and zero page below.</div>
+                    <div className="text-xs font-mono text-text-muted">File format (.sid, .prg or .bin)</div>
                     <CustomSelect
                       value={ex.gtPlayerFormat}
                       onChange={(v) => ex.setGtPlayerFormat(v as GtExportFormat)}
