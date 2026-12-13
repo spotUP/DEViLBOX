@@ -2274,6 +2274,8 @@ class UADEProcessor extends AudioWorkletProcessor {
       w._uade_wasm_enable_paula_log(1);
       const ret = this._loadIntoWasm(this._lastData, this._lastHint);
       if (ret !== 0) { w._uade_wasm_enable_paula_log(0); return fail('Reload failed (ret=' + ret + ')'); }
+      // Scan the tune the load started, not the file's default subsong (which may be silent or end at once).
+      if (this._currentSubsong > 0) w._uade_wasm_set_subsong(this._currentSubsong);
       const sr = sampleRate || 44100;
       const CHUNK = Math.max(64, Math.round(sr / 100)); // 10 ms
       const chunks = Math.ceil(durationMs / 10);
@@ -2384,6 +2386,7 @@ class UADEProcessor extends AudioWorkletProcessor {
       w._uade_wasm_stop();
       const ret2 = this._loadIntoWasm(this._lastData, this._lastHint);
       if (ret2 !== 0) console.warn('[UADE.worklet] Post-paula-scan reload failed (ret=' + ret2 + ')');
+      else if (this._currentSubsong > 0) w._uade_wasm_set_subsong(this._currentSubsong);
       this._playing = false;
 
       // A shape whose channel volume was never above 0 is not heard (UADE's own idle buffer at start-up is one).

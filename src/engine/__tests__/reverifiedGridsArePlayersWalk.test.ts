@@ -172,7 +172,9 @@ describe('Digital Sonix & Chrome: UADE plays the grid, note for note, in all 13 
     const { parseDscFile } = await import('@/lib/import/formats/DigitalSonixChromeParser');
     const song = parseDscFile(ab(bytes), f);
     const rows = song.songPositions.reduce((n, p) => n + song.patterns[p].length, 0);
-    const secs = Math.min(200, Math.max(0, (rows * song.initialSpeed) / 50 - 0.2));
+    // A song shorter than twice the end margin (the 0.2 s effect files) is heard for half its length: the load itself plays no note.
+    const len = (rows * song.initialSpeed) / 50;
+    const secs = Math.min(200, Math.max(len / 2, len - 0.2));
     const grid: number[][] = [[], [], [], []];
     for (const p of song.songPositions) song.patterns[p].channels.forEach((c, ch) => c.rows.forEach((r) => { if (r.note > 0) grid[ch].push(periodToPitch(r.period!)); }));
     const session = new PaulaSession(mod as unknown as PaulaLogModule, bytes, f);
