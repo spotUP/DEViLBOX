@@ -665,13 +665,14 @@ export class TrackerGLRenderer {
 
     // Edit-row bar: always solid, over the visual background too
     this.addRect(0, centerLineTop, width, rowH, colors.rowCurrent);
+    // Bevel edge of the bar (one pixel of the look's font); the caret stays inside it so it never paints over it.
+    const barEdge = colors.rowBevelLight && colors.rowBevelDark ? (theme.font ? theme.font.sizePx / theme.font.cellPx : 1) : 0;
     if (colors.rowBevelLight && colors.rowBevelDark) {
-      const edge = theme.font ? theme.font.sizePx / theme.font.cellPx : 1; // one pixel of the look's font
       const [left, right] = theme.rowBevel?.topRight ? [colors.rowBevelDark, colors.rowBevelLight] : [colors.rowBevelLight, colors.rowBevelDark];
-      this.addRect(0, centerLineTop, edge, rowH, left);
-      this.addRect(width - edge, centerLineTop, edge, rowH, right);
-      this.addRect(0, centerLineTop, width, edge, colors.rowBevelLight);
-      this.addRect(0, centerLineTop + rowH - edge, width, edge, colors.rowBevelDark);
+      this.addRect(0, centerLineTop, barEdge, rowH, left);
+      this.addRect(width - barEdge, centerLineTop, barEdge, rowH, right);
+      this.addRect(0, centerLineTop, width, barEdge, colors.rowBevelLight);
+      this.addRect(0, centerLineTop + rowH - barEdge, width, barEdge, colors.rowBevelDark);
     }
 
     // Cursor caret background — drawn behind text so notes remain readable
@@ -733,9 +734,10 @@ export class TrackerGLRenderer {
       }
 
       const caretX = cursorX + caretOffX;
-      const caretY = centerLineTop;
+      const caretY = centerLineTop + barEdge;
       this.caretX0 = caretX; this.caretX1 = caretX + caretW;
-      this.caretY0 = caretY; this.caretY1 = caretY + rowH;
+      this.caretY0 = centerLineTop; this.caretY1 = centerLineTop + rowH;
+      const caretH = rowH - 2 * barEdge;
       // Field outline: lights up the whole field the caret is in.
       const { borderAlpha, fillAlpha, pad } = FIELD_OUTLINE_STYLE;
       const [cr, cg, cb] = colors.cursor;
@@ -745,17 +747,17 @@ export class TrackerGLRenderer {
         // Outline box around the caret cell only; the row text keeps its colour.
         this.caretX1 = this.caretX0;
         this.addRect(caretX - 1, caretY, caretW + 2, 1, colors.cursor);
-        this.addRect(caretX - 1, caretY + rowH - 1, caretW + 2, 1, colors.cursor);
-        this.addRect(caretX - 1, caretY, 1, rowH, colors.cursor);
-        this.addRect(caretX + caretW, caretY, 1, rowH, colors.cursor);
+        this.addRect(caretX - 1, caretY + caretH - 1, caretW + 2, 1, colors.cursor);
+        this.addRect(caretX - 1, caretY, 1, caretH, colors.cursor);
+        this.addRect(caretX + caretW, caretY, 1, caretH, colors.cursor);
       } else {
-        this.addRect(fx, caretY, fw, rowH, [cr, cg, cb, fillAlpha]);
-        this.addRect(caretX, caretY, caretW, rowH, colors.cursor);
+        this.addRect(fx, caretY, fw, caretH, [cr, cg, cb, fillAlpha]);
+        this.addRect(caretX, caretY, caretW, caretH, colors.cursor);
         const border: [number, number, number, number] = [cr, cg, cb, borderAlpha];
         this.addRect(fx, caretY, fw, 1, border);
-        this.addRect(fx, caretY + rowH - 1, fw, 1, border);
-        this.addRect(fx, caretY, 1, rowH, border);
-        this.addRect(fx + fw - 1, caretY, 1, rowH, border);
+        this.addRect(fx, caretY + caretH - 1, fw, 1, border);
+        this.addRect(fx, caretY, 1, caretH, border);
+        this.addRect(fx + fw - 1, caretY, 1, caretH, border);
       }
     }
 
