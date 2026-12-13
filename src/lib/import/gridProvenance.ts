@@ -493,6 +493,7 @@ export const GRID_PLAN_FILE = 'thoughts/shared/plans/2026-10-07-grid-from-replay
 export const WALK_GRIDS: Record<string, string> = {
   // C++ walk of the EUP event stream (eup_grid.cpp); the test plays EUPPlayer and compares every note.
   eupmini: 'src/lib/import/__tests__/eupminiWasmGridMatchesPlayer.test.ts',
+  protrekkr: 'src/lib/import/__tests__/protrekkrWasmGridMatchesPlayer.test.ts',
   sidmon1: 'src/engine/__tests__/sidmon1GridMatchesUade.test.ts',
   fred: 'src/lib/import/__tests__/fredEditorGridMatchesPlayer.test.ts',
   robHubbard: 'src/engine/__tests__/robHubbardGridIsPlayersWalk.test.ts',
