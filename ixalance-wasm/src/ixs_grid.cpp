@@ -249,6 +249,13 @@ EXPORT int ixs_edit_set(int p, int row, int ch, int note, int ins) {
 EXPORT int ixs_edit_save(void) {
   if (!g_grid) return -1;
   const std::vector<byte> &file = g_grid->file;
+  // No cell edited: the loaded file as it is (a re-pack recompresses the stream and changes every byte after 0x10).
+  bool dirty = false;
+  for (const GridPattern &gp : g_grid->patterns) dirty = dirty || gp.dirty;
+  if (!dirty) {
+    g_grid->saved = file;
+    return (int) g_grid->saved.size();
+  }
   uint32_t offset1 = rd32(&file[8]);
   uint32_t offset2 = rd32(&file[12]);
   uint32_t packedLen = rd32(&file[16]);

@@ -30,6 +30,13 @@ describe('Ixalance typed note round trip', () => {
     expect(rows(await load(await save(song)))).toEqual(rows(song));
   });
 
+  // An unedited save returns the loaded file: recompressing at level 9 changed andes.ixs from its default-level body.
+  it('saves an unedited song as the source bytes', async () => {
+    const src = new Uint8Array(readFileSync(join(process.cwd(), 'public/data/songs/ixs/andes.ixs')));
+    const song = await parseIxsFile('andes.ixs', src.slice().buffer);
+    expect(await save(song)).toEqual(src);
+  });
+
   it('reloads a changed note and a note typed in an empty cell of another channel, leaving every other cell', async () => {
     const song = await load(raw);
     const before = rows(song);
