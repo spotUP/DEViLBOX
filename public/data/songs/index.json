@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-13T14:13:13.602Z",
+  "generated": "2026-12-13T14:14:01.012Z",
   "perEntry": 6,
   "registryTotal": 301,
   "covered": 208,
@@ -4211,7 +4211,8 @@
           "when_i_fall_in_love.mid"
         ],
         "midi-loriciel": [
-          "MIDI.Entity L0"
+          "MIDI.Entity L0",
+          "SMPL.Entity L0"
         ],
         "mike-davies": [
           "strider.md"
@@ -40204,7 +40205,8 @@
     },
     "/data/songs/midi-loriciel": {
       "siblings": [
-        "MIDI.Entity L0"
+        "MIDI.Entity L0",
+        "SMPL.Entity L0"
       ]
     },
     "/data/songs/mod": {
