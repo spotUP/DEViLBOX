@@ -35,8 +35,8 @@ describe('companion discovery reaches the resolver', () => {
     const acquire = read('src/lib/song/acquireSource.ts');
     expect(acquire).toContain('await gatherCompanions(name, dir, bytes)');
     const fetcher = read('src/lib/import/companionFetch.ts');
-    expect(fetcher).toContain('resolveCompanions(filename, listing)');
-    expect(fetcher).toContain('resolveCompanions(filename, fresh)');
+    expect(fetcher).toContain('resolveCompanions(filename, listing, head)');
+    expect(fetcher).toContain('resolveCompanions(filename, fresh, head)');
   });
 
   it('folder drop: asks the resolver over the dropped names, keeping everything only when it names nothing', () => {

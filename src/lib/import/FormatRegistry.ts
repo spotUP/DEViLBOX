@@ -13,6 +13,7 @@ import { isRichardJosephSong } from './formats/RichardJosephDetect';
 import { isSunTronicV13Format } from './formats/SunTronicV13';
 import { isBugMonSave } from './formats/SidMon1Detect';
 import { isVoices8Format } from './formats/Voices8Detect';
+import { isIffSmusHeader } from './formats/IffSmusDetect';
 import { isZoundMonitorFormat } from './formats/ZoundMonitorDetect';
 import { hasMonotoneSignature } from './formats/monotoneGrid';
 import { isPieceFormat } from './formats/PieceParser';
@@ -43,8 +44,6 @@ export function isSongByName(name: string): boolean {
  * `filename` an extensionless Zound Monitor song (modland AJ/AJSong/AJSong; its
  * DTP_Check2 tag is four bytes, so only a name with no extension may take it).
  */
-const isIffSmusHeader = (b: Uint8Array): boolean =>
-  b.length >= 12 && String.fromCharCode(...b.subarray(0, 4)) === 'FORM' && String.fromCharCode(...b.subarray(8, 12)) === 'SMUS';
 
 /**
  * Ace Tracker (Atari Falcon, New Beat) module: 'AM01' at offset 0. The magic

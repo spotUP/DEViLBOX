@@ -37,6 +37,7 @@
  *     take `smp.set`; `sdr.monsterbusiness 5` owns nothing and must.
  */
 import { isRichardJosephSong } from './formats/RichardJosephDetect';
+import { isIffSmusHeader } from './formats/IffSmusDetect';
 
 /**
  * Words that mark one half of a multi-file format rather than the tune.
@@ -307,7 +308,7 @@ function specialCases(moduleName: string, siblings: string[]): string[] {
 }
 
 /** Shape 4: sample subdirectories, relative paths preserved. */
-function subdirectories(moduleName: string, listing: CompanionListing, sources: Record<string, string>): string[] {
+function subdirectories(moduleName: string, listing: CompanionListing, sources: Record<string, string>, head?: Uint8Array): string[] {
   const out: string[] = [];
   const name = lower(moduleName);
   const subdirs = listing.subdirs ?? {};
@@ -322,7 +323,8 @@ function subdirectories(moduleName: string, listing: CompanionListing, sources: 
   if (instr) for (const f of instr[1]) if (f.endsWith('.x')) out.push(`${instr[0]}/${f}`);
   // Sonix / smus / tiny keep them in Instruments/; Appetizer (`.song`, IFF
   // SMUS) in a German `instrumente/` beside the song's directory (`lieder/`).
-  if (/\.(smus|snx|tiny|song)$|^(smus|snx|tiny)\./.test(name)) {
+  // By content too: Appetizer saves under any name (`Klassik SPINO.b)`).
+  if (/\.(smus|snx|tiny|song)$|^(smus|snx|tiny)\./.test(name) || (head && isIffSmusHeader(head))) {
     // Sonix names instruments freely: `.instr`, `.ss`, or no extension at
     // all (CREATION/Instruments/LEDchord). Anything else in there is
     // Workbench litter (`.info`).
@@ -385,8 +387,8 @@ function dedupe(list: string[]): string[] {
   return out;
 }
 
-/** The companions a module should be registered with, tune-specific first. */
-export function resolveCompanions(moduleName: string, listing: CompanionListing): CompanionResolution {
+/** The companions a module should be registered with, tune-specific first. `head`: the module's first bytes, when held, for formats known by content (IFF SMUS). */
+export function resolveCompanions(moduleName: string, listing: CompanionListing, head?: Uint8Array): CompanionResolution {
   const module = splitName(moduleName);
   const sources: Record<string, string> = {};
   const ownSiblings = dedupe([
@@ -394,7 +396,7 @@ export function resolveCompanions(moduleName: string, listing: CompanionListing)
     ...suffixed(moduleName, listing.siblings),
     ...specialCases(moduleName, listing.siblings),
   ]).slice(0, MAX_COMPANIONS);
-  const ownSubdirs = dedupe(subdirectories(moduleName, listing, sources)).slice(0, MAX_SUBDIR_FILES);
+  const ownSubdirs = dedupe(subdirectories(moduleName, listing, sources, head)).slice(0, MAX_SUBDIR_FILES);
   const own = dedupe([...ownSiblings, ...ownSubdirs]);
   const bank = sharedBank(module, moduleName, listing.siblings, own.length > 0);
   const companions = bank ? [...own, bank] : own;

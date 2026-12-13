@@ -84,13 +84,14 @@ export async function gatherCompanions(
   }
 
   let listing = await io.listing(base);
-  let resolved = listing ? resolveCompanions(filename, listing) : null;
+  const head = moduleBytes ? new Uint8Array(moduleBytes, 0, Math.min(128, moduleBytes.byteLength)) : undefined;
+  let resolved = listing ? resolveCompanions(filename, listing, head) : null;
   // A song index older than the folder (cached by the browser, or built before a
   // partner was added: ken-silverman-kdm listed without waves.kwv until 2026-11-28)
   // hides a partner the format must have; the server's listing is the truth then.
   if ((!resolved || resolved.companions.length === 0) && io.freshListing && expectsCompanions(filename, moduleBytes)) {
     const fresh = await io.freshListing(base);
-    if (fresh) { listing = fresh; resolved = resolveCompanions(filename, fresh); }
+    if (fresh) { listing = fresh; resolved = resolveCompanions(filename, fresh, head); }
   }
   if (!listing || !resolved) return companions;
   // Zound Monitor: the Samples/ folder serves every song in the set; read only the files this song's sample table names.

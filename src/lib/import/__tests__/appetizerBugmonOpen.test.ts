@@ -89,6 +89,21 @@ describe('Appetizer companions', () => {
     expect(withAudio.length).toBeGreaterThan(0);
   });
 
+  // `Klassik SPINO.b)` is a SMUS save whose name says nothing: its header claims the instruments (census row 1574).
+  it('a SMUS save under any name gets ../instrumente by its header', async () => {
+    const name = 'Klassik SPINO.b)';
+    const bytes = ab(join(SONGS, 'appetizer/lieder', name));
+    expect(resolveCompanions(name, { siblings: [name], parentInstruments: { dir: 'instrumente', files: instrFiles } }).companions).toEqual([]);
+    const io: CompanionIO = {
+      listing: async () => ({ siblings: readdirSync(join(SONGS, 'appetizer/lieder')), parentInstruments: { dir: 'instrumente', files: instrFiles } }),
+      read: async (p) => { try { return ab(join(process.cwd(), 'public/data', p)); } catch { return null; } },
+    };
+    const found = await gatherCompanions(name, 'songs/appetizer/lieder/', bytes, io);
+    expect(found.get('instrumente/Geigen')?.byteLength).toBeGreaterThan(0);
+    // Its INS1 names are blanked (first byte NUL), so no instrument file matches; the score itself still parses.
+    expect((await parseIffSmusFile(bytes, name, found)).patterns.length).toBeGreaterThan(0);
+  });
+
   it('folder drop of appetizer/: instruments kept, other songs left out', () => {
     const f = (rel: string): File => { const file = new File([new Uint8Array([1])], rel.split('/').pop()!); Object.defineProperty(file, 'webkitRelativePath', { value: rel }); return file; };
     const main = f('appetizer/lieder/Klassik.song');
