@@ -25,3 +25,7 @@ emcmake cmake -S "$SRC" -B "$BUILD/cmake" -DCMAKE_BUILD_TYPE=Release -DNUADE_OUT
 cmake --build "$BUILD/cmake" --target Nuade -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
 OUT="$HERE/../public/nuade"
 ls -l "$OUT/Nuade.wasm" "$OUT/Nuade.js"
+
+# nuadeCompareTooling.test.ts (CI) requires an instrument check recorded for this exact Nuade.wasm.
+(cd "$HERE/.." && server/node_modules/.bin/tsx --tsconfig tsconfig.app.json tools/nuade/compare-batch.ts --only fcbsi)
+echo "Commit tools/nuade/nuade-compare.json together with Nuade.wasm"
