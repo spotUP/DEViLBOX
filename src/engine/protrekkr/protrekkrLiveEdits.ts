@@ -6,6 +6,7 @@
 import type { TrackerSong } from '../TrackerReplayer';
 import type { LiveCellEdit } from '../replayer/liveCellEdits';
 import { useFormatStore } from '@/stores/useFormatStore';
+import { useHistoryStore } from '@/stores/useHistoryStore';
 
 export async function applyProTrekkrLiveEdits(song: TrackerSong, edits: readonly LiveCellEdit[]): Promise<void> {
   if (!song.protrekkrFileData) return;
@@ -26,12 +27,20 @@ export async function applyProTrekkrLiveEdits(song: TrackerSong, edits: readonly
 /**
  * Switch a track on or off at one song position (the TRACK STATE table, ProTrekkr's Chan_Active_State). The table in
  * the format store is the edit's source of truth (the exporter writes it); the running replayer gets it at once.
+ * The press is one undo step; undo and redo come back through setProTrekkrTrackState.
  */
 export function toggleProTrekkrTrackState(position: number, track: number): void {
   const fmt = useFormatStore.getState();
   const row = fmt.positionTable?.voices[track]?.rows[position];
   if (!fmt.protrekkrFileData || !row) return;
-  const on = row[0] !== 'On';
+  const before = row[0] === 'On';
+  setProTrekkrTrackState(position, track, !before);
+  useHistoryStore.getState().pushTrackStateAction(
+    `Track ${track + 1} ${before ? 'Off' : 'On'} at position ${position}`, { position, track, before, after: !before });
+}
+
+/** Set one TRACK STATE cell in the format store and the running replayer (a press, an undo, a redo). */
+export function setProTrekkrTrackState(position: number, track: number, on: boolean): void {
   useFormatStore.setState((s) => {
     const r = s.positionTable?.voices[track]?.rows[position];
     if (r) r[0] = on ? 'On' : 'Off';

@@ -10,6 +10,8 @@ import { buildProTrekkrFile } from '@/lib/export/ProTrekkrExporter';
 import { openProTrekkrSong } from '@/engine/protrekkr/protrekkrGridWasm';
 import { toggleProTrekkrTrackState } from '@/engine/protrekkr/protrekkrLiveEdits';
 import { useFormatStore } from '@/stores/useFormatStore';
+import { useTrackerStore } from '@/stores/useTrackerStore';
+import { useHistoryStore } from '@/stores/useHistoryStore';
 
 const setActive = vi.fn();
 vi.mock('@/engine/protrekkr/ProTrekkrEngine', () => ({
@@ -52,6 +54,24 @@ describe('ProTrekkr per-position track state', () => {
     const states = (t: { positionTable?: typeof song.positionTable }) => t.positionTable?.voices.map((v) => v.rows.map((r) => r[0]));
     const want = states(song)!.map((rows, t) => rows.map((v, pos) => (pos === 1 && t === 0 ? after : v)));
     expect(states(reloaded)).toEqual(want);
+  });
+
+  it('undo and redo of a press restore the table and resend the state to the replayer', async () => {
+    const song = await load();
+    useFormatStore.setState({ positionTable: song.positionTable ?? null, protrekkrFileData: song.protrekkrFileData ?? null });
+    useHistoryStore.getState().clearHistory();
+    const state = () => useFormatStore.getState().positionTable?.voices[2]?.rows[3]?.[0];
+    const before = state();
+    toggleProTrekkrTrackState(3, 2);
+    expect(useHistoryStore.getState().getLastAction()?.type).toBe('TRACK_STATE');
+    setActive.mockClear();
+    useTrackerStore.getState().undoEdit();
+    await vi.waitFor(() => expect(state()).toBe(before));
+    await vi.waitFor(() => expect(setActive).toHaveBeenCalledWith(3, 2, before === 'On'));
+    setActive.mockClear();
+    useTrackerStore.getState().redoEdit();
+    await vi.waitFor(() => expect(state()).toBe(before === 'On' ? 'Off' : 'On'));
+    await vi.waitFor(() => expect(setActive).toHaveBeenCalledWith(3, 2, before !== 'On'));
   });
 
   it('keeps a track switched off through ptk_set_active across the restart at song end', async () => {

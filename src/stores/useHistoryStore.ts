@@ -59,7 +59,8 @@ export type ActionType =
   | 'DOUBLE_BLOCK'
   | 'HALVE_BLOCK'
   | 'BULK_BLOCK_EDIT'
-  | 'AUTOMATION_EDIT';
+  | 'AUTOMATION_EDIT'
+  | 'TRACK_STATE';
 
 /**
  * One pattern an action changed. `before: null` means the action appended this
@@ -97,6 +98,8 @@ export interface HistoryAction {
   coalesceKey?: string;
   /** Automation curves before and after (one sweep insert); undo and redo restore the whole list. */
   curves?: { before: AutomationCurve[]; after: AutomationCurve[] };
+  /** A ProTrekkr TRACK STATE toggle (track on/off at one song position); undo and redo resend it to the replayer. */
+  trackState?: { position: number; track: number; before: boolean; after: boolean };
 }
 
 interface HistoryStore {
@@ -129,6 +132,8 @@ interface HistoryStore {
   ) => void;
   /** One undo step for an automation edit: the curve list before and after (store arrays, immutable). */
   pushCurvesAction: (description: string, before: AutomationCurve[], after: AutomationCurve[]) => void;
+  /** One undo step for a ProTrekkr TRACK STATE toggle. */
+  pushTrackStateAction: (description: string, trackState: NonNullable<HistoryAction['trackState']>) => void;
   /** Pops the step and returns it; apply it with useTrackerStore.undoEdit, which calls this. */
   undo: () => HistoryAction | null;
   redo: () => HistoryAction | null;
@@ -167,6 +172,23 @@ function amendTop(
     else top.instruments.push(structuredClone(inst));
   }
   top.timestamp = Date.now();
+}
+
+/** Push a step that changes no pattern (automation curves, a track state toggle). */
+function pushSideAction(
+  state: Pick<HistoryStore, 'undoStack' | 'redoStack' | 'maxStackSize' | 'currentActionId'>,
+  step: Pick<HistoryAction, 'type' | 'description' | 'curves' | 'trackState'>,
+): void {
+  const action: HistoryAction = {
+    id: `action-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+    timestamp: Date.now(),
+    changes: [],
+    ...step,
+  };
+  state.undoStack.push(action);
+  if (state.undoStack.length > state.maxStackSize) state.undoStack.shift();
+  state.redoStack = [];
+  state.currentActionId = action.id;
 }
 
 export const useHistoryStore = create<HistoryStore>()(
@@ -221,20 +243,10 @@ export const useHistoryStore = create<HistoryStore>()(
       }),
 
     pushCurvesAction: (description, before, after) =>
-      set((state) => {
-        const action: HistoryAction = {
-          id: `action-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-          type: 'AUTOMATION_EDIT',
-          timestamp: Date.now(),
-          description,
-          changes: [],
-          curves: { before, after },
-        };
-        state.undoStack.push(action);
-        if (state.undoStack.length > state.maxStackSize) state.undoStack.shift();
-        state.redoStack = [];
-        state.currentActionId = action.id;
-      }),
+      set((state) => pushSideAction(state, { type: 'AUTOMATION_EDIT', description, curves: { before, after } })),
+
+    pushTrackStateAction: (description, trackState) =>
+      set((state) => pushSideAction(state, { type: 'TRACK_STATE', description, trackState: { ...trackState } })),
 
     // Undo last action
     undo: () => {
@@ -392,6 +404,7 @@ export const getActionTypeName = (type: ActionType): string => {
     HALVE_BLOCK: 'Halve Block',
     BULK_BLOCK_EDIT: 'Block Edit',
     AUTOMATION_EDIT: 'Automation Edit',
+    TRACK_STATE: 'Track State',
   };
   return names[type] || type;
 };

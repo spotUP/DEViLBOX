@@ -478,6 +478,11 @@ function applyHistoryStep(action: HistoryAction, dir: 'undo' | 'redo'): void {
     // Dynamic import: the automation store imports the tracker store lazily too (no static cycle).
     void import('./useAutomationStore').then(({ useAutomationStore }) => useAutomationStore.getState().restoreCurves(curves));
   }
+  if (action.trackState) {
+    const { position, track, before, after } = action.trackState;
+    void import('@/engine/protrekkr/protrekkrLiveEdits').then(({ setProTrekkrTrackState }) =>
+      setProTrekkrTrackState(position, track, dir === 'undo' ? before : after));
+  }
   if (action.cursor) restoreCursor(action.cursor);
 }
 
