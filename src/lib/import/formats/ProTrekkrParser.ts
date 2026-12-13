@@ -47,8 +47,9 @@ export function protrekkrNoteToCell(raw: number): number {
 
 /**
  * Volume column byte (XM form): the cell's volume 0..64, else its panning.
- * shortcut: ProTrekkr has a volume and a panning column, the tracker one; panning shows in 16 steps and only
- * where no volume is set. Give the cell a panning field when .ptk export is added.
+ * The full panning byte (0..128, every cell) is also kept in `cell.pan`, which the exporter writes back.
+ * shortcut: the grid has no pan column, so panning under a set volume is not visible; show it when the
+ * tracker grid grows a pan column.
  */
 export function volumeColumn(volume: number, panning: number): number {
   if (volume <= 64) return 0x10 + volume;
@@ -83,6 +84,7 @@ export async function parseProTrekkrFile(buffer: ArrayBuffer, filename: string):
       note: protrekkrNoteToCell(b[0]),
       instrument: instrumentAt(0),
       volume: volumeColumn(b[VOLUME_BYTE], b[VOLUME_BYTE + 1]),
+      ...(b[VOLUME_BYTE + 1] <= 128 ? { pan: b[VOLUME_BYTE + 1] } : {}),
       effTyp: b[EFFECT_BYTES], eff: b[EFFECT_BYTES + 1],
       effTyp2: effectCols[track] > 1 ? b[EFFECT_BYTES + 2] : 0, eff2: effectCols[track] > 1 ? b[EFFECT_BYTES + 3] : 0,
     };

@@ -2,15 +2,15 @@
  * ProTrekkr / NoiseTrekker export. The song file it was loaded from is opened in the ProTrekkr
  * module (protrekkr-wasm), every grid field that differs from what the importer read is written back
  * into the cell's raw bytes (ptk_set_cell), and ProTrekkr's own Save_Ptk + Pack_Data write the .ptk
- * (ptk_save). Bytes the grid does not show (extra note columns, raw notes above the grid range, panning
- * under a set volume) stay as they were. This file only maps grid fields to raw bytes.
+ * (ptk_save). The panning byte comes from cell.pan. Bytes the grid does not hold (raw notes above the
+ * grid range) stay as they were. This file only maps grid fields to raw bytes.
  */
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { TrackerCell } from '@/types';
 import { NOTE_OFF_VALUE, noteValueToPitch } from '@/lib/tracker/noteValue';
 import { getColumnField } from '@/lib/tracker/noteColumns';
-import { openProTrekkrSong } from '@/engine/protrekkr/protrekkrGridWasm';
+import { openProTrekkrSong, type ProTrekkrModule } from '@/engine/protrekkr/protrekkrGridWasm';
 import { PROTREKKR_PITCH_OFFSET, protrekkrNoteToCell, volumeColumn } from '@lib/import/formats/ProTrekkrParser';
 
 const CELL_BYTES = 42;
@@ -35,15 +35,33 @@ export function encodeProTrekkrCell(cell: TrackerCell, base: Uint8Array, noteCol
     if (note !== protrekkrNoteToCell(b[col * 2])) b[col * 2] = rawNote(note);
     if (instrument !== (b[col * 2 + 1] === 255 ? 0 : b[col * 2 + 1] + 1)) b[col * 2 + 1] = instrument === 0 ? 255 : instrument - 1;
   }
+  // Panning byte first (cell.pan, 0..128), then the volume column; both compare against the file's bytes.
+  const shownVolume = volumeColumn(b[VOLUME], b[PANNING]);
+  const pan = cell.pan ?? 255;
+  if (pan !== (b[PANNING] <= 128 ? b[PANNING] : 255)) b[PANNING] = pan;
   const vol = cell.volume ?? 0;
-  if (vol !== volumeColumn(b[VOLUME], b[PANNING])) {
+  if (vol !== shownVolume) {
     if (vol >= 0x10 && vol <= 0x50) b[VOLUME] = vol - 0x10;
     else if (vol >= 0xc0 && vol <= 0xcf) { b[VOLUME] = 255; b[PANNING] = (vol & 15) << 3; }
-    else { b[VOLUME] = 255; b[PANNING] = 255; }
+    else {
+      // shortcut: clearing a shown Cx clears the panning; clearing a set volume keeps the hidden panning,
+      // so a reload then shows that panning as Cx. Fix when the grid gets a pan column.
+      if (b[VOLUME] > 64) b[PANNING] = 255;
+      b[VOLUME] = 255;
+    }
   }
   const fx: Array<[number | undefined, number | undefined]> = [[cell.effTyp, cell.eff], [cell.effTyp2, cell.eff2], [cell.effTyp3, cell.eff3], [cell.effTyp4, cell.eff4]];
   fx.slice(0, Math.max(1, effectCols)).forEach(([t, v], i) => { b[FX + i * 2] = t ?? 0; b[FX + i * 2 + 1] = v ?? 0; });
   return b;
+}
+
+/** The raw bytes of a grid cell against the song open in `m`, or null when they equal what the song holds. */
+export function protrekkrCellBytes(m: ProTrekkrModule, cell: TrackerCell, pattern: number, row: number, track: number): Uint8Array | null {
+  if (track >= m._ptk_tracks() || row >= m._ptk_pattern_rows(pattern)) return null;
+  const at = m._ptk_cell(pattern, row, track);
+  const base = m.HEAPU8.slice(at, at + CELL_BYTES);
+  const bytes = encodeProTrekkrCell(cell, base, m._ptk_note_columns(track), m._ptk_effect_columns(track));
+  return bytes.every((v, i) => v === base[i]) ? null : bytes;
 }
 
 /** The .ptk bytes of the song, with the grid's edits. */
@@ -54,13 +72,9 @@ export async function buildProTrekkrFile(song: TrackerSong): Promise<Uint8Array>
   try {
     song.patterns.forEach((pattern, p) => {
       pattern.channels.forEach((channel, t) => {
-        const noteCols = m._ptk_note_columns(t);
-        const effectCols = m._ptk_effect_columns(t);
         channel.rows.forEach((cell, r) => {
-          const at = m._ptk_cell(p, r, t);
-          const base = m.HEAPU8.slice(at, at + CELL_BYTES);
-          const bytes = encodeProTrekkrCell(cell, base, noteCols, effectCols);
-          if (bytes.every((v, i) => v === base[i])) return;
+          const bytes = protrekkrCellBytes(m, cell, p, r, t);
+          if (!bytes) return;
           m.HEAPU8.set(bytes, buf);
           m._ptk_set_cell(p, r, t, buf);
         });

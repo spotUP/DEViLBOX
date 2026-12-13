@@ -73,6 +73,16 @@ class ProTrekkrProcessor extends AudioWorkletProcessor {
         await this.previewReady;
         if (this.previewOn) this.previewModule._ptk_key_off();
         break;
+      case 'setCell': {
+        // Live edit: the cell's 42 raw bytes; the shim keeps it across restart (song end, stop).
+        if (!this.open) break;
+        const m = this.module, ptr = m._malloc(42);
+        if (!ptr) break;
+        m.HEAPU8.set(data.bytes, ptr);
+        m._ptk_set_cell(data.pattern, data.row, data.track, ptr);
+        m._free(ptr);
+        break;
+      }
       case 'dispose': this.cleanup(); break;
     }
   }

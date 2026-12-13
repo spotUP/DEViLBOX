@@ -175,6 +175,11 @@ export class ProTrekkrEngine extends WASMChannelOutputsEngine {
   }
   noteOff(atTime?: number): void { this.workletNode?.port.postMessage({ type: 'noteOff', atTime }); }
 
+  /** Live edit: a cell's 42 raw bytes into the playing song (ptk_set_cell, kept across the restart at song end). */
+  setCell(pattern: number, row: number, track: number, bytes: Uint8Array): void {
+    this.workletNode?.port.postMessage({ type: 'setCell', pattern, row, track, bytes });
+  }
+
   onPositionUpdate(cb: (update: ProTrekkrPositionUpdate) => void): () => void {
     this._positionCallbacks.add(cb);
     return () => this._positionCallbacks.delete(cb);

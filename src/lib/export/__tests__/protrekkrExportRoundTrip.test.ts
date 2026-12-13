@@ -3,13 +3,19 @@
  * an edited cell reads back as written, and a cell written into the playing song (ptk_set_cell) survives
  * the restart the engine does at song end. Real songs of both file families.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseProTrekkrFile } from '@/lib/import/formats/ProTrekkrParser';
+import { parseProTrekkrFile, protrekkrNoteToCell } from '@/lib/import/formats/ProTrekkrParser';
 import { buildProTrekkrFile } from '@/lib/export/ProTrekkrExporter';
 import { openProTrekkrSong } from '@/engine/protrekkr/protrekkrGridWasm';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
+import { liveEditRoute, sendCellEditsToEngine } from '@/engine/replayer/liveCellEdits';
+
+const setCell = vi.fn();
+vi.mock('@/engine/protrekkr/ProTrekkrEngine', () => ({
+  ProTrekkrEngine: { hasInstance: () => true, getInstance: () => ({ setCell }) },
+}));
 
 const bufferOf = (file: string) => {
   const b = readFileSync(join(process.cwd(), 'public/data/songs', file));
@@ -50,5 +56,48 @@ describe('ptk_set_cell', () => {
     expect(m._ptk_restart()).toBe(1);
     const at = m._ptk_cell(0, 5, 1);
     expect([m.HEAPU8[at], m.HEAPU8[at + 1]]).toEqual([64, 3]);
+  });
+});
+
+describe('ProTrekkr panning (cell byte 33)', () => {
+  const file = 'protrekkr/primitive.ptk';
+  const cells = (s: TrackerSong) => s.patterns.flatMap((p) => p.channels.flatMap((c) => c.rows));
+
+  it('reads the panning under a set volume into cell.pan and writes it back', async () => {
+    const song = await parseProTrekkrFile(bufferOf(file), file);
+    const hidden = cells(song).filter((c) => (c.volume ?? 0) >= 0x10 && (c.volume ?? 0) <= 0x50 && c.pan !== undefined);
+    expect(hidden.length).toBeGreaterThan(0);
+    const back = await parseProTrekkrFile(toBuffer(await buildProTrekkrFile(song)), file);
+    expect(cells(back).map((c) => c.pan)).toEqual(cells(song).map((c) => c.pan));
+  });
+
+  it('reads an edited panning back as written, volume untouched', async () => {
+    const song = await parseProTrekkrFile(bufferOf(file), file);
+    const p = song.songPositions[0];
+    const cell = song.patterns[p].channels[0].rows[5];
+    Object.assign(cell, { volume: 0x30, pan: 100 });
+    const back = await parseProTrekkrFile(toBuffer(await buildProTrekkrFile(song)), file);
+    expect(back.patterns[p].channels[0].rows[5]).toMatchObject({ volume: 0x30, pan: 100 });
+  });
+});
+
+describe('ProTrekkr live edit', () => {
+  it('routes a grid edit to ProTrekkrEngine.setCell with the cell bytes', async () => {
+    const file = 'protrekkr/primitive.ptk';
+    const song = await parseProTrekkrFile(bufferOf(file), file);
+    expect(liveEditRoute(song).route).toBe('protrekkr-module');
+    const p = song.songPositions[0];
+    const cell = { ...song.patterns[p].channels[1].rows[2], note: 40, instrument: 3 };
+    setCell.mockClear();
+    await sendCellEditsToEngine(song, [{ pattern: p, row: 2, channel: 1, cell }]);
+    expect(setCell).toHaveBeenCalledTimes(1);
+    const [pattern, row, track, bytes] = setCell.mock.calls[0] as [number, number, number, Uint8Array];
+    expect([pattern, row, track, bytes.length]).toEqual([p, 2, 1, 42]);
+    const m = await openProTrekkrSong(new Uint8Array(song.protrekkrFileData!));
+    expect(protrekkrNoteToCell(bytes[0])).toBe(40);
+    expect(bytes[1]).toBe(2);
+    // Everything but the edited note/instrument stays as the file has it.
+    const at = m._ptk_cell(p, 2, 1);
+    expect(Array.from(bytes.subarray(2))).toEqual(Array.from(m.HEAPU8.subarray(at + 2, at + 42)));
   });
 });
