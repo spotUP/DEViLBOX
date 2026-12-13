@@ -110,6 +110,8 @@ export interface FormatUiCapabilities {
   family: FormatFamily;
   /** False for time-stream formats (raw SID, SC68): no row grid. */
   hasPatternGrid?: boolean;
+  /** False when the format editor's own store holds the patterns and the tracker store keeps a placeholder (GoatTracker): Grid, Piano Roll and Matrix read the tracker store. */
+  sharedPatternStore?: boolean;
   usesSamples?: boolean;
   /** Sound sources the format drives. Absent when chips vary per song (Furnace). */
   chipFamilies?: ChipFamily[];

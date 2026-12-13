@@ -263,7 +263,7 @@ setFormatUi("it", { family: "pc-tracker", usesSamples: true, chipFamilies: ["pcm
 setFormatUi("s3m", { family: "pc-tracker", usesSamples: true, chipFamilies: ["pcm"], macros: false, wavetables: false, filter: "none", limits: "S3M", noteColumns: 1, effectColumns: 1 }, "Scream Tracker S3M");
 // chipFamilies absent: Furnace chips vary per song; songCapabilities derives them from furnaceNative.chipIds (furnaceChipFamilies.ts).
 setFormatUi("furnace", { family: "chip-fm", macros: true, wavetables: true }, "Furnace");
-setFormatUi("goattracker", { family: "sid", usesSamples: false, chipFamilies: ["sid"], macros: false, wavetables: false, filter: "sid" }, "GoatTracker");
+setFormatUi("goattracker", { family: "sid", sharedPatternStore: false, usesSamples: false, chipFamilies: ["sid"], macros: false, wavetables: false, filter: "sid" }, "GoatTracker");
 setFormatUi("sidfactory2", { family: "sid", usesSamples: false, chipFamilies: ["sid"], macros: false, wavetables: false, filter: "sid" }, "SID Factory II");
 setFormatUi("cheesecutter", { family: "sid", usesSamples: false, chipFamilies: ["sid"], macros: false, wavetables: false, filter: "sid" }, "CheeseCutter");
 setFormatUi("sid", { family: "stream", hasPatternGrid: false, usesSamples: false, chipFamilies: ["sid"], macros: false, wavetables: false, filter: "sid", timeMode: true }, "SID file");
