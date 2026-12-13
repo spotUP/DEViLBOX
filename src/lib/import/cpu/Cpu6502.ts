@@ -9,6 +9,8 @@ export class Cpu6502 {
   private mem: MemoryMap;
   private A = 0; private X = 0; private Y = 0;
   private SP = 0xFD; private PC = 0;
+  /** Address of the instruction being executed (valid inside MemoryMap callbacks). */
+  opPC = 0;
   // Status flags as individual bits
   private N = 0; private V = 0; private B = 1;
   private D = 0; private I = 1; private Z = 0; private C = 0;
@@ -78,6 +80,7 @@ export class Cpu6502 {
 
   /** Execute one instruction, return cycles consumed. */
   step(): number {
+    this.opPC = this.PC;
     const op = this.fetch();
     switch (op) {
       // ── LDA ──

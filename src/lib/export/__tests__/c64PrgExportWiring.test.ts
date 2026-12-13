@@ -78,7 +78,7 @@ describe('.sid files to a Commodore 64 program (own embedded player)', () => {
   /** File offset of a C64 address in a .prg loading at $0801. */
   const at = (a: number): number => 2 + a - 0x0801;
 
-  it('places every PSID payload unchanged at its load address and calls its init and play', () => {
+  it('places every PSID payload at its load address, changed only where a SID store calls its meter stub, and calls init and play', () => {
     const files = readdirSync(dir).filter((f) => f.endsWith('.sid'));
     expect(files).toHaveLength(12);
     for (const f of files) {
@@ -87,7 +87,12 @@ describe('.sid files to a Commodore 64 program (own embedded player)', () => {
       const init = ((b[10] << 8) | b[11]) || load, play = (b[12] << 8) | b[13];
       const { prg, song } = psidToC64Prg(b);
       expect(word(prg, 0), f).toBe(0x0801);
-      expect(prg.subarray(at(load), at(load) + data.length), f).toEqual(data);
+      const got = prg.subarray(at(load), at(load) + data.length);
+      for (let i = 0; i < data.length; i++) {
+        if (got[i] === data[i]) continue;
+        const j = [i, i - 1, i - 2].find((k) => k >= 0 && got[k] === 0x20 && [0x8d, 0x8e, 0x8c, 0x9d, 0x99].includes(data[k]) && data[k + 2] >= 0xd3 && data[k + 2] <= 0xd4);
+        expect(j, `${f} byte $${(load + i).toString(16)}`).toBeDefined();
+      }
       const code = prg.subarray(at(0x080d), at(load));
       const jsr = (a: number): boolean => code.some((v, i) => v === 0x20 && word(code, i + 1) === a);
       expect(jsr(init) && jsr(play), f).toBe(true);

@@ -4,12 +4,15 @@
  * Layout: BASIC line `10 SYS2061` at $0801, boot code at $080D, zero padding,
  * the player at $1000, then the player screen (1000 screen codes + 1000
  * colours) right after the player. The boot code copies the screen to $0400 /
- * colour RAM, inits subtune 0 and starts a raster IRQ at line $80 that calls
- * play, counts the time and scrolls the message line.
+ * colour RAM, inits subtune 0, plays from CIA 1 timer A and runs two raster IRQs: line 240 sets the
+ * scroll row's $D016 fine scroll, line 251 resets it and steps the scroller once per frame (deferred
+ * after play when it cut into a nested play call). The main loop draws the meters once per frame.
  *
  * Screen = the 'c64' tile of thoughts/shared/design/player-ui/player-screens.html
- * (40x25 text, m 0, mx 1, three voice labels, time + song counter, coarse scroll).
+ * (40x25 text, m 0, mx 1, three voice labels, time + song counter, 1-pixel smooth scroll).
  */
+import { Cpu6502 } from '@/lib/import/cpu/Cpu6502';
+
 const BASIC = 0x0801;
 const CODE = 0x080d;
 const SCREEN = 0x0400;
@@ -100,15 +103,64 @@ export const c64CpuClock = (ntsc: boolean): number => (ntsc ? 1022727 : 985248);
 export interface C64PlayerEntry { init: number; play: number; song: number; songs: number; ciaFromInit: boolean }
 
 /** `hz` player calls per second, driven by CIA 1 timer A so any rate plays exact on the target machine (`ntsc`). */
+const SID_STORES = new Set([0x8d, 0x8e, 0x8c, 0x9d, 0x99]); // STA / STX / STY abs, STA abs,X, STA abs,Y
+
 /**
- * VU meters (`meters`, default on): SID registers are write-only, so init and play run with $01 = $34 (I/O banked out) and
- * their $D400-$D418 writes land in the RAM under the SID (ghost registers). After each call the ghost is copied to a buffer,
- * I/O comes back; the buffer goes to the SID at the start of the next interrupt (one call of latency, steady timing), per voice frequency / pulse / ADSR first and control last, then filter and
- * volume. The meters read the buffer: a gate-on hits the bar full, a held gate falls to the sustain level, gate off to 0.
- * OSC3 / ENV3 are copied into the ghost before play so a tune reading them still sees the chip. A CIA tune's own timer
- * writes ($DC04/$DC05) are copied through. Each frame the SID sees the frame's final register values in one burst, so a
- * value a tune writes and overwrites inside one call (a gate toggled off and on in the same call) does not reach the chip.
- * A tune that writes $01 itself loses the ghost: it plays direct from then on (init runs again direct) and the bars stay still.
+ * The player's SID store instructions, found by running init and `calls` play calls on a 6502 (Cpu6502) over a RAM image of
+ * the player: address -> [opcode, operand] for every STA/STX/STY abs and STA abs,X/Y inside the player that wrote only
+ * $D400-$D41F, and whose three bytes nothing wrote (no self-modified operand). Other SID writes (indirect, generated code,
+ * illegal opcodes) are not listed: they still reach the chip, the meters just do not see them.
+ */
+export interface SidStoreTrace {
+  /** Store address -> [opcode, operand]. */
+  sites: Map<number, [number, number]>;
+  /** Sites whose code init writes (relocated / unpacked players): patched in RAM after init, not in the file. */
+  late: Set<number>;
+  /** Play writes $01: an interrupt during play may find the KERNAL or I/O banked out. */
+  bank: boolean;
+}
+
+export function sidStoreSites(playerPrg: Uint8Array, init: number, play: number, song: number, normal: number, calls = 3000): SidStoreTrace {
+  const load = playerPrg[0] | (playerPrg[1] << 8), end = load + playerPrg.length - 2;
+  const ram = new Uint8Array(0x10000), touched = new Uint8Array(0x10000), ok = new Map<number, boolean>();
+  ram.set(playerPrg.subarray(2), load);
+  ram[1] = normal;
+  let raster = 0, bank = false;
+  const io = (a: number): boolean => a >= 0xd000 && a < 0xe000 && (ram[1] & 3) !== 0 && (ram[1] & 4) !== 0;
+  const cpu: Cpu6502 = new Cpu6502({
+    read: (a) => (!io(a) ? ram[a] : a === 0xd012 || (a >= 0xd41b && a <= 0xd41c) ? (raster = (raster + 1) & 0xff) : ram[a]),
+    write: (a, v) => {
+      if (!io(a)) { ram[a] = v; touched[a] = 1; if (a === 1 && inPlay) bank = true; return; }
+      if (a >= 0xd400 && a < 0xd800) ok.set(cpu.opPC, (ok.get(cpu.opPC) ?? true) && a < 0xd420);
+    },
+  });
+  let inPlay = false;
+  cpu.reset(init); cpu.setA(song); cpu.callSubroutine(init, 4_000_000);
+  const byInit = touched.slice();
+  touched.fill(0); inPlay = true;
+  for (let i = 0; i < calls; i++) cpu.callSubroutine(play, 200_000);
+  const sites = new Map<number, [number, number]>(), late = new Set<number>();
+  for (const [pc, good] of ok) {
+    if (!good || pc + 3 > 0x10000 || touched[pc] | touched[pc + 1] | touched[pc + 2]) continue;
+    const op = ram[pc], arg = ram[pc + 1] | (ram[pc + 2] << 8); // the code as init left it
+    if (!SID_STORES.has(op) || (arg >> 8) < 0xd3 || (arg >> 8) > 0xd4) continue;
+    sites.set(pc, [op, arg]);
+    if (pc < load || pc + 3 > end || byInit[pc] | byInit[pc + 1] | byInit[pc + 2]) late.add(pc);
+  }
+  return { sites, late, bank };
+}
+
+/** Scroll text for the player screen's bottom row as screen codes; the build ends it with 0 (screenCode never yields 0). */
+export function c64ScrollText(title: string, author: string, message?: string): number[] {
+  return [...(message || `${title} BY ${author}   ***   `).slice(0, 250)].map(screenCode); // shortcut: 250 characters, the index is one byte
+}
+
+/**
+ * VU meters (`meters`, default on): SID registers are write-only, so the player's SID store instructions (sidStoreSites) become a
+ * JSR to a stub that does the same store, then the same store into a shadow of the registers, and returns. Every write reaches the
+ * chip at the moment the player makes it, in its order (meters-off audio, each store 16 cycles later in the call); the meters read
+ * the shadow after play: a gate-on hits the bar full, a held gate falls to the sustain level, gate off to 0. A gate toggled off and
+ * on inside one call shows as held (the meters see the call's end state). A store the trace did not find goes to the chip unseen.
  */
 export function buildC64Prg(playerPrg: Uint8Array, title: string, author: string, message?: string, timing = { hz: 50, ntsc: false }, entry?: C64PlayerEntry, meters = true): Uint8Array {
   const latch = Math.round(c64CpuClock(timing.ntsc) / timing.hz) - 1, fps = Math.min(255, Math.max(1, Math.round(timing.hz))); // shortcut: clock runs fast above 255 Hz, upgrade if a song needs it
@@ -120,8 +172,7 @@ export function buildC64Prg(playerPrg: Uint8Array, title: string, author: string
   // BASIC ROM hides $A000-$BFFF from reads: a player or screen copy there runs with it banked out ($01 = $36, KERNAL stays for the IRQ).
   const basicOut = playerEnd + 2000 > 0xa000;
   const [scr, col] = c64Screen(title, author, entry?.songs, (entry?.song ?? 0) + 1);
-  const msg = (message || `${title} BY ${author}   ***   `).slice(0, 250);
-  const msgCodes = [...msg].map(screenCode);
+  const msgCodes = c64ScrollText(title, author, message);
   const timeAt = SCREEN + (ROWS - 3) * COLS + 3, rowMsg = SCREEN + (ROWS - 1) * COLS;
   const LDA_I = 0xa9, STA = 0x8d, LDA = 0xad, LDA_X = 0xbd, STA_X = 0x9d, INC = 0xee, DEC = 0xce, CMP_I = 0xc9, BNE = 0xd0;
 
@@ -137,61 +188,57 @@ export function buildC64Prg(playerPrg: Uint8Array, title: string, author: string
   s.o(0xe8); s.br(BNE, 'copy'); //               inx / bne copy
   const timer = (): void => { s.o(LDA_I, latch & 0xff); s.a(STA, 0xdc04); s.o(LDA_I, latch >> 8); s.a(STA, 0xdc05); }; // CIA 1 timer A period = clock / hz
   if (entry?.ciaFromInit) timer();
-  const NORMAL = basicOut ? 0x36 : 0x37, GHOST = 0x34, cia = !!entry?.ciaFromInit, drawDiv = Math.max(1, Math.round(timing.hz / 50));
-  let nmiLo = 0, nmiHi = 0;
-  if (meters) {
-    s.o(LDA_I, GHOST); s.o(0x85, 0x01);
-    s.o(LDA_I, 0); nmiLo = s.b.length - 1; s.a(STA, 0xfffa); s.o(LDA_I, 0); nmiHi = s.b.length - 1; s.a(STA, 0xfffb); // NMI (RESTORE) with KERNAL out: an RTI
-    s.o(0xa2, 0x1c); s.l('clr'); s.a(STA_X, 0xd400); s.o(0xca); s.br(0x10, 'clr'); // ghost registers start at 0
-    if (cia) { s.o(LDA_I, latch & 0xff); s.a(STA, 0xdc04); s.o(LDA_I, latch >> 8); s.a(STA, 0xdc05); } // ghost timer = the period already set
-    s.o(LDA_I, entry?.song ?? 0); s.a(0x20, init);
-    s.o(0xa5, 0x01); s.o(CMP_I, GHOST); s.br(0xf0, 'iok');
-    s.a(INC, 'NOG'); s.o(LDA_I, NORMAL); s.o(0x85, 0x01); s.o(LDA_I, entry?.song ?? 0); s.a(0x20, init); s.a(0x4c, 'idone');
-    s.l('iok'); s.a(0x20, 'flush'); s.l('idone');
-  } else { s.o(LDA_I, entry?.song ?? 0); s.a(0x20, init); } // jsr init (subtune in A)
+  // Raster lines (text rows start at 51 + 8 * row): the message row is row 24, lines 243-250. Meter level units are pixels.
+  const FX_LINE = 240, END_LINE = 251, MAX = BAR_ROWS * 8, ATK = 34, DCY = 2, HOLD = 25;
+  const NORMAL = basicOut ? 0x36 : 0x37;
+  const trace = sidStoreSites(playerPrg, init, play, entry?.song ?? 0, NORMAL);
+  const sites = meters ? trace.sites : new Map<number, [number, number]>(), nest = !trace.bank;
+  s.o(LDA_I, entry?.song ?? 0); s.a(0x20, init); // jsr init (subtune in A)
+  if (meters) for (const pc of trace.late) for (let k = 0; k < 3; k++) { s.a(LDA, `J${pc}+${k}`); s.a(STA, pc + k); } // code init wrote
   s.o(LDA_I, 0); const irqLo = s.b.length - 1; s.a(STA, 0x0314);
   s.o(LDA_I, 0); const irqHi = s.b.length - 1; s.a(STA, 0x0315);
   if (!entry?.ciaFromInit) timer();
   s.o(LDA_I, 0x81); s.a(STA, 0xdc0d); //          timer A IRQ on
   s.o(LDA_I, 0x11); s.a(STA, 0xdc0e); //          load latch, run continuous
-  s.o(LDA_I, 0x1b); s.a(STA, 0xd011); //          text mode
+  s.o(LDA_I, 0x1b); s.a(STA, 0xd011); //          text mode, raster compare bit 8 = 0
+  s.o(LDA_I, 0xc8); s.a(STA, 0xd016);
+  s.o(LDA_I, FX_LINE); s.a(STA, 0xd012); s.o(LDA_I, 1); s.a(STA, 0xd01a); s.a(STA, 0xd019); // raster IRQ on
   s.o(0x58); //                                   cli
-  s.l('loop'); s.a(0x4c, 'loop');
-  const irq = s.pc;
-  s.a(LDA, 0xdc0d); //                            ack the timer IRQ
+  // Main loop: meters once per frame (the raster IRQ sets FR after the message row); never delays the player.
+  s.l('loop'); s.a(LDA, 'FR'); s.br(0xf0, 'loop'); s.o(LDA_I, 0); s.a(STA, 'FR');
   if (meters) {
-    s.a(LDA, 'NOG'); s.br(0xf0, 'ghost'); s.a(0x20, play); s.a(0x4c, 'time');
-    // The previous call's registers go to the SID first, at a fixed point after the interrupt: play's run time varies per call and
-    // would jitter the burst; one call of latency keeps the write rate as steady as the timer.
-    s.l('ghost'); s.a(0x20, 'sidw'); s.a(LDA, 0xd41b); s.a(STA, 'R3'); s.a(LDA, 0xd41c); s.a(STA, 'R3+1');
-    s.o(LDA_I, GHOST); s.o(0x85, 0x01); s.a(LDA, 'R3'); s.a(STA, 0xd41b); s.a(LDA, 'R3+1'); s.a(STA, 0xd41c);
-    s.a(0x20, play);
-    s.o(0xa5, 0x01); s.o(CMP_I, GHOST); s.br(0xf0, 'pok'); s.a(INC, 'NOG'); s.a(0x4c, 'time'); // the tune set $01: leave it, play direct from now on
-    s.l('pok'); s.a(0x20, 'gcopy');
-    // Level per voice in half rows (0..34): gate-on edge = full, held gate falls 1 per call to the sustain level, off falls to 0.
+    // Level per voice in pixels (0..MAX): a gate-on (HIT, from the player IRQ) rises ATK per frame to full, then falls DCY per
+    // frame to the sustain level while the gate is held, to 0 after; the cap holds HOLD frames above the bar, then falls 1 per frame.
     s.o(0xa2, 2); s.l('mv');
-    s.a(0xbc, 'V7'); s.a(0xb9, 'BUF+4'); s.o(0x29, 0x09); s.o(CMP_I, 0x01); s.br(BNE, 'off'); // gate on, test bit off
-    s.a(0xb9, 'BUF+4'); s.o(0x29, 0xf0); s.br(0xf0, 'off'); //                                 a waveform selected
-    s.a(LDA, 'BUF+24'); s.o(0x29, 0x0f); s.br(0xf0, 'off'); //                                 master volume above 0
-    s.a(LDA_X, 'PG'); s.br(BNE, 'held'); s.o(LDA_I, 34); s.a(STA_X, 'LV'); s.o(LDA_I, 1); s.a(STA_X, 'PG');
-    s.l('held'); s.a(0xb9, 'BUF+6'); s.o(0x4a, 0x4a, 0x4a, 0x4a, 0xa8); s.a(0xb9, 'SUS'); s.a(0x4c, 'tg');
-    s.l('off'); s.o(LDA_I, 0); s.a(STA_X, 'PG');
-    s.l('tg'); s.a(0xdd, 'LV'); s.br(0xb0, 'up'); s.a(0xde, 'LV'); s.a(0x4c, 'pk');
-    s.l('up'); s.a(STA_X, 'LV');
-    s.l('pk'); s.a(LDA_X, 'LV'); s.a(0xdd, 'CP'); s.br(0x90, 'fc'); s.a(STA_X, 'CP'); s.o(LDA_I, 32); s.a(STA_X, 'HD'); s.a(0x4c, 'nv');
+    s.a(0xbc, 'V7'); s.a(LDA_X, 'HIT'); s.br(0xf0, 'nh'); s.o(LDA_I, 0); s.a(STA_X, 'HIT');
+    s.a(LDA, 'SH+24'); s.o(0x29, 0x0f); s.br(0xf0, 'nh'); s.o(LDA_I, MAX); s.a(STA_X, 'PK');
+    s.l('nh'); s.a(LDA_X, 'PK'); s.br(BNE, 'tg');
+    s.a(0xb9, 'SH+4'); s.o(0x29, 0x09); s.o(CMP_I, 0x01); s.br(BNE, 'z'); //  gate on, test bit off
+    s.a(0xb9, 'SH+4'); s.o(0x29, 0xf0); s.br(0xf0, 'z'); //                    a waveform selected
+    s.a(LDA, 'SH+24'); s.o(0x29, 0x0f); s.br(0xf0, 'z'); //                    master volume above 0
+    s.a(0xb9, 'SH+6'); s.o(0x4a, 0x4a, 0x4a, 0x4a, 0xa8); s.a(0xb9, 'SUS'); s.a(0x4c, 'tg');
+    s.l('z'); s.o(LDA_I, 0);
+    s.l('tg'); s.a(STA, 'T');
+    s.a(LDA_X, 'LV'); s.a(0xcd, 'T'); s.br(0xb0, 'dn');
+    s.o(0x69, ATK); s.a(0xcd, 'T'); s.br(0x90, 'st'); s.a(LDA, 'T');
+    s.l('st'); s.a(STA_X, 'LV'); s.a(0x4c, 'pk');
+    s.l('dn'); s.br(BNE, 'dd'); s.o(LDA_I, 0); s.a(STA_X, 'PK'); s.a(0x4c, 'pk'); // reached the target: attack done
+    s.l('dd'); s.o(0x38, 0xe9, DCY); s.br(0x90, 'dt'); s.a(0xcd, 'T'); s.br(0xb0, 'st');
+    s.l('dt'); s.a(LDA, 'T'); s.a(0x4c, 'st');
+    s.l('pk'); s.a(LDA_X, 'LV'); s.a(0xdd, 'CP'); s.br(0x90, 'fc'); s.a(STA_X, 'CP'); s.o(LDA_I, HOLD); s.a(STA_X, 'HD'); s.a(0x4c, 'nv');
     s.l('fc'); s.a(LDA_X, 'HD'); s.br(0xf0, 'dc'); s.a(0xde, 'HD'); s.a(0x4c, 'nv');
-    s.l('dc'); s.a(0xde, 'CP');
+    s.l('dc'); s.a(LDA_X, 'CP'); s.br(0xf0, 'nv'); s.a(0xde, 'CP');
     s.l('nv'); s.o(0xca); s.br(0x30, 'mvd'); s.a(0x4c, 'mv'); s.l('mvd');
-    // Draw once per screen frame: bars of 3 character cells at columns 14 / 18 / 22, rows 20 (bottom) up to 4, cap cell above.
-    s.a(DEC, 'DIV'); s.br(0xf0, 'dr'); s.a(0x4c, 'time');
-    s.l('dr'); s.o(LDA_I, drawDiv); s.a(STA, 'DIV');
+    // Draw: bars of 3 character cells at columns 14 / 18 / 22, rows 20 (bottom) up to 4; the top cell of a bar is a partial
+    // block (1/8 steps), the cap a full cell above it.
     s.o(0xa2, 2); s.l('dv'); s.a(0x8e, 'VX');
-    s.a(LDA_X, 'LV'); s.o(0x4a); s.a(STA, 'L');
-    s.a(LDA_X, 'CP'); s.br(0xf0, 'nc'); s.o(0x4a, CMP_I, BAR_ROWS); s.br(0x90, 'cs'); s.o(LDA_I, BAR_ROWS - 1); s.br(BNE, 'cs');
+    s.a(LDA_X, 'LV'); s.o(0x4a, 0x4a, 0x4a); s.a(STA, 'L'); s.a(LDA_X, 'LV'); s.o(0x29, 0x07); s.a(STA, 'P');
+    s.a(LDA_X, 'CP'); s.br(0xf0, 'nc'); s.o(0x4a, 0x4a, 0x4a, CMP_I, BAR_ROWS); s.br(0x90, 'cs'); s.o(LDA_I, BAR_ROWS - 1); s.br(BNE, 'cs');
     s.l('nc'); s.o(LDA_I, 0xff); s.l('cs'); s.a(STA, 'C');
     s.o(0xa0, BAR_ROWS - 1); s.l('bl');
     s.a(0xcc, 'L'); s.br(0xb0, 'nb'); s.o(LDA_I, 0xa0); s.a(0x99, 'CH'); s.o(LDA_I, C64_ROLE_COLOUR.bar); s.a(0x99, 'CL'); s.br(BNE, 'nx');
-    s.l('nb'); s.a(0xcc, 'C'); s.br(BNE, 'bk'); s.o(LDA_I, 0xa0); s.a(0x99, 'CH'); s.o(LDA_I, C64_ROLE_COLOUR.cap); s.a(0x99, 'CL'); s.br(BNE, 'nx');
+    s.l('nb'); s.br(BNE, 'nb2'); s.a(0xae, 'P'); s.br(0xf0, 'nb2'); s.a(LDA_X, 'PART'); s.a(0x99, 'CH'); s.o(LDA_I, C64_ROLE_COLOUR.bar); s.a(0x99, 'CL'); s.br(BNE, 'nx');
+    s.l('nb2'); s.a(0xcc, 'C'); s.br(BNE, 'bk'); s.o(LDA_I, 0xa0); s.a(0x99, 'CH'); s.o(LDA_I, C64_ROLE_COLOUR.cap); s.a(0x99, 'CL'); s.br(BNE, 'nx');
     s.l('bk'); s.o(LDA_I, 0x20); s.a(0x99, 'CH');
     s.l('nx'); s.o(0x88); s.br(0x10, 'bl');
     s.a(LDA, 'VX'); s.o(0x0a, 0x0a, 0xaa);
@@ -200,48 +247,68 @@ export function buildC64Prg(playerPrg: Uint8Array, title: string, author: string
       s.a(LDA, `CH+${r}`); for (let c = 0; c < 3; c++) s.a(STA_X, SCREEN + at + c);
       s.a(LDA, `CL+${r}`); for (let c = 0; c < 3; c++) s.a(STA_X, 0xd800 + at + c);
     }
-    s.a(0xae, 'VX'); s.o(0xca); s.br(0x30, 'time'); s.a(0x4c, 'dv');
-  } else s.a(0x20, play); //                      jsr play
-  s.l('time');
+    s.a(0xae, 'VX'); s.o(0xca); s.br(0x30, 'dvd'); s.a(0x4c, 'dv'); s.l('dvd');
+  }
+  s.a(0x4c, 'loop');
+  const irq = s.pc;
+  s.a(LDA, 0xd019); s.o(0x4a); s.br(0x90, 'cia'); s.a(0x4c, 'rast');
+  // Player IRQ (CIA 1 timer A). With the timer masked the raster IRQ may cut into play (a few dozen cycles), so the message row
+  // switches on time; not when play writes $01 (the IRQ could find the KERNAL banked out).
+  s.l('cia'); s.a(LDA, 0xdc0d);
+  if (nest) { s.o(LDA_I, 0x7f); s.a(STA, 0xdc0d); s.o(LDA_I, 1); s.a(STA, 'IP'); s.o(0x58); }
+  s.a(0x20, play); //                            jsr play
+  if (meters) { // gate-on edges per call into HIT (the call's end state)
+    s.o(0xa2, 2); s.l('ge'); s.a(0xbc, 'V7'); s.a(0xb9, 'SH+4'); s.o(0x29, 0x09, CMP_I, 0x01); s.br(BNE, 'gf');
+    s.a(LDA_X, 'GP'); s.br(BNE, 'gn'); s.o(LDA_I, 1); s.a(STA_X, 'GP'); s.a(STA_X, 'HIT'); s.br(BNE, 'gn');
+    s.l('gf'); s.o(LDA_I, 0); s.a(STA_X, 'GP');
+    s.l('gn'); s.o(0xca); s.br(0x10, 'ge');
+  }
+  if (nest) {
+    s.o(0x78); s.o(LDA_I, 0); s.a(STA, 'IP'); s.o(LDA_I, 0x81); s.a(STA, 0xdc0d); // a timer IRQ due meanwhile fires on rti
+    s.a(LDA, 'PEND'); s.br(0xf0, 'np'); s.o(LDA_I, 0); s.a(STA, 'PEND'); s.a(0x20, 'SCR'); s.l('np');
+  }
   // Time: mm:ss in screen RAM, one second per `fps` player calls.
-  s.a(DEC, 'FRM'); s.br(BNE, 'scroll');
+  s.a(DEC, 'FRM'); s.br(BNE, 'cx');
   s.o(LDA_I, fps); s.a(STA, 'FRM');
   for (const [d, lim] of [[4, 0x3a], [3, 0x36], [1, 0x3a]] as const) {
-    s.a(INC, timeAt + d); s.a(LDA, timeAt + d); s.o(CMP_I, lim); s.br(BNE, 'scroll'); s.o(LDA_I, 0x30); s.a(STA, timeAt + d);
+    s.a(INC, timeAt + d); s.a(LDA, timeAt + d); s.o(CMP_I, lim); s.br(BNE, 'cx'); s.o(LDA_I, 0x30); s.a(STA, timeAt + d);
   }
   s.a(INC, timeAt);
-  // Message: coarse scroll, one character every 8 frames over columns 1-38 of the last row.
-  s.l('scroll'); s.a(DEC, 'SCF'); s.br(BNE, 'out');
-  s.o(LDA_I, 8); s.a(STA, 'SCF');
-  s.o(0xa2, 0x00); s.l('sh'); s.a(LDA_X, rowMsg + 2); s.a(STA_X, rowMsg + 1); s.o(0xe8, 0xe0, 37); s.br(BNE, 'sh');
+  s.l('cx'); s.a(0x4c, 0xea81); //               restore registers, rti
+  // Raster IRQ: at FX_LINE (row 23's blank bottom lines) the message row's fine scroll + 38 columns, at END_LINE (row 24 done)
+  // back to 40 columns unscrolled, frame flag for the main loop. Late past END_LINE (play ran with interrupts off): both at once.
+  s.l('rast'); s.o(LDA_I, 1); s.a(STA, 0xd019);
+  s.a(LDA, 'RP'); s.br(BNE, 'rb');
+  s.a(LDA, 'FX'); s.a(STA, 0xd016); s.o(LDA_I, END_LINE); s.a(STA, 0xd012); s.a(INC, 'RP');
+  s.a(0x2c, 0xd011); s.br(0x30, 'rb'); s.a(LDA, 0xd012); s.o(CMP_I, END_LINE); s.br(0xb0, 'rb');
+  s.a(0x4c, 0xea81);
+  s.l('rb'); s.o(LDA_I, 0xc8); s.a(STA, 0xd016); s.o(LDA_I, FX_LINE); s.a(STA, 0xd012); s.o(LDA_I, 0); s.a(STA, 'RP'); s.a(INC, 'FR');
+  if (nest) { s.a(LDA, 'IP'); s.br(0xf0, 'sn'); s.a(INC, 'PEND'); s.a(0x4c, 0xea81); } // cut into play: scroll after it, never delay it
+  s.l('sn'); s.o(0x58); s.a(0x20, 'SCR'); s.a(0x4c, 0xea81); // the player IRQ may cut into the scroll
+  // Message: 1 pixel per frame on the last row (38-column mode there hides the edges); a character every 8 frames. Runs after
+  // row 24 is drawn (line 251 on), so the shift cannot tear.
+  s.l('SCR'); s.a(DEC, 'FX'); s.a(LDA, 'FX'); s.o(CMP_I, 0xbf); s.br(BNE, 'sx'); s.o(LDA_I, 0xc7); s.a(STA, 'FX');
+  s.o(0xa2, 0x00); s.l('sh'); s.a(LDA_X, rowMsg + 1); s.a(STA_X, rowMsg); s.o(0xe8, 0xe0, 39); s.br(BNE, 'sh');
   s.a(0xae, 'MP'); s.a(LDA_X, 'MSG'); s.br(BNE, 'put'); s.o(0xa2, 0x00); s.a(LDA, 'MSG');
-  s.l('put'); s.a(STA, rowMsg + 38); s.o(0xe8); s.a(0x8e, 'MP');
-  s.l('out'); s.a(0x4c, 0xea31); //               KERNAL keyboard scan + register restore
-  s.l('FRM'); s.o(fps); s.l('SCF'); s.o(8); s.l('MP'); s.o(0);
+  s.l('put'); s.a(STA, rowMsg + 39); s.o(0xe8); s.a(0x8e, 'MP');
+  s.l('sx'); s.o(0x60);
+  s.l('FRM'); s.o(fps); s.l('FX'); s.o(0xc7); s.l('RP'); s.o(0); s.l('FR'); s.o(0); s.l('MP'); s.o(0); s.l('IP'); s.o(0); s.l('PEND'); s.o(0);
   if (meters) {
-    // flush = gcopy, then sidw. gcopy: ghost -> BUF (I/O out), [CIA timer through], I/O in. sidw: BUF -> SID in ORD order.
-    s.l('flush'); s.a(0x20, 'gcopy'); s.a(0x4c, 'sidw');
-    s.l('gcopy'); s.o(0xa2, 24); s.l('g1'); s.a(LDA_X, 0xd400); s.a(STA_X, 'BUF'); s.o(0xca); s.br(0x10, 'g1');
-    if (cia) { s.a(LDA, 0xdc04); s.a(STA, 'T4'); s.a(LDA, 0xdc05); s.a(STA, 'T4+1'); }
-    s.o(LDA_I, NORMAL); s.o(0x85, 0x01);
-    if (cia) { s.a(LDA, 'T4'); s.a(STA, 0xdc04); s.a(LDA, 'T4+1'); s.a(STA, 0xdc05); }
-    s.o(0x60);
-    s.l('sidw'); s.o(0xa2, 24); s.l('g2'); s.a(0xbc, 'ORD'); s.a(0xb9, 'BUF'); s.a(0x99, 0xd400); s.o(0xca); s.br(0x10, 'g2');
-    s.o(0x60);
-    s.l('RTI'); s.o(0x40);
-    s.l('NOG'); s.o(0); s.l('R3'); s.o(0, 0); s.l('T4'); s.o(0, 0); s.l('VX'); s.o(0); s.l('L'); s.o(0); s.l('C'); s.o(0); s.l('DIV'); s.o(1);
-    s.l('V7'); s.o(0, 7, 14); s.l('PG'); s.o(0, 0, 0); s.l('LV'); s.o(0, 0, 0); s.l('CP'); s.o(0, 0, 0); s.l('HD'); s.o(0, 0, 0);
-    // Sustain nibble -> half rows (round(n * 34 / 15)).
-    s.l('SUS'); s.o(...Array.from({ length: 16 }, (_, n) => Math.round((n * 2 * BAR_ROWS) / 15)));
-    // Written last per voice: control after frequency / pulse / ADSR, so a gate sees its envelope. Read from index 24 down.
-    s.l('ORD'); s.o(...[0, 1, 2, 3, 5, 6, 4, 7, 8, 9, 10, 12, 13, 11, 14, 15, 16, 17, 19, 20, 18, 21, 22, 23, 24].reverse());
-    s.l('BUF'); s.o(...new Array(25).fill(0)); s.l('CH'); s.o(...new Array(BAR_ROWS).fill(0x20)); s.l('CL'); s.o(...new Array(BAR_ROWS).fill(0));
+    // Store stubs: the player's store, then the same store into the shadow (SH + register).
+    for (const [pc, [op, arg]] of sites) { s.l(`W${pc}`); s.a(op, arg); s.a(op, `SH+${arg - 0xd400}`); s.o(0x60); }
+    for (const pc of trace.late) { s.l(`J${pc}`); s.a(0x20, `W${pc}`); } // jsr stub, copied over the store after init
+    s.l('VX'); s.o(0); s.l('L'); s.o(0); s.l('P'); s.o(0); s.l('C'); s.o(0); s.l('T'); s.o(0);
+    s.l('V7'); s.o(0, 7, 14);
+    for (const n of ['GP', 'HIT', 'PK', 'LV', 'CP', 'HD']) { s.l(n); s.o(0, 0, 0); }
+    // Sustain nibble -> pixels (round(n * MAX / 15)); partial cells, 1/8 .. 7/8 from the bottom (screen codes, 7/8 reversed).
+    s.l('SUS'); s.o(...Array.from({ length: 16 }, (_, n) => Math.round((n * MAX) / 15)));
+    s.l('PART'); s.o(0x20, 0x64, 0x6f, 0x79, 0x62, 0xf8, 0xf7, 0xe3);
+    s.l('SH'); s.o(...new Array(32).fill(0)); s.l('CH'); s.o(...new Array(BAR_ROWS).fill(0x20)); s.l('CL'); s.o(...new Array(BAR_ROWS).fill(0));
   }
   // Screen code 0 is '@' and ends the message; screenCode never yields it.
   s.l('MSG'); s.o(...msgCodes, 0);
   const code = s.done();
   code[irqLo] = irq & 0xff; code[irqHi] = irq >> 8;
-  if (meters) { const rti = s.at('RTI'); code[nmiLo] = rti & 0xff; code[nmiHi] = rti >> 8; }
 
   const stub = [0x0b, 0x08, 0x0a, 0x00, 0x9e, ...'2061'.split('').map((c) => c.charCodeAt(0)), 0x00, 0x00, 0x00, ...code];
   const hex = (n: number): string => `$${n.toString(16).toUpperCase().padStart(4, '0')}`;
@@ -251,6 +318,7 @@ export function buildC64Prg(playerPrg: Uint8Array, title: string, author: string
   out[0] = BASIC & 0xff; out[1] = BASIC >> 8;
   out.set(stub, 2);
   out.set(playerPrg.subarray(2), 2 + (PLAYER - BASIC));
+  for (const pc of sites.keys()) if (!trace.late.has(pc)) { const w = s.at(`W${pc}`), o = 2 + (pc - BASIC); out[o] = 0x20; out[o + 1] = w & 0xff; out[o + 2] = w >> 8; }
   out.set(scr, 2 + (playerEnd - BASIC));
   out.set(col, 2 + (playerEnd - BASIC) + 1000);
   return out;

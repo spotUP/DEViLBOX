@@ -3,10 +3,11 @@
 // write stream is binned into ticks at the rate the wrapper drives play. Pass = after the first write, at least 95 % of ticks in
 // SECONDS of the wrapper's rate hold a SID write (CIA tunes faster than that fill every tick), the play calls (write bursts after a quiet gap of a quarter tick) are steady (95 % of intervals within 5 %
 // of the median) at 50 / 60 Hz for a VBI tune or at the period a CIA tune's own init writes, and the voices' gate bits switch on at least once (the tune makes sound, not just register setup).
-// VU meters: VICE tracepoints on three rows (bottom, middle, top) of each bar log every character the meter code stores; metersMove = a bar
-// cell changes during playback (meterChanges per voice). Fidelity: the same tune built without meters (no ghost registers) runs too; regsMatch =
+// VU meters (the player's SID stores patched to also write a shadow, src/lib/export/c64/c64Prg.ts sidStoreSites): VICE tracepoints on three rows (bottom, middle, top) of each bar log every character the meter code stores; metersMove = a bar
+// cell changes during playback (meterChanges per voice). Fidelity: the same tune built without meters (player unpatched) runs too; regsMatch =
 // share of play calls (write bursts) whose $D400-$D418 state equals the reference's (best offset of up to 2 calls), refGateOns = the reference's gate-on count.
-// Pass also needs metersMove (or meterFallback: the tune writes $01, so it plays direct with still bars) and gateOns within max(3, 5 %) of refGateOns (regsMatch is reported, not gated: burst phase can differ by a cycle).
+// Pass also needs metersMove and gateOns equal to refGateOns per voice (every gate-on edge reaches the chip) and writesMatch 1 (every SID write, value and order, equal to the unpatched build); regsMatch (end state per write burst) is a
+// diagnostic: a 200 Hz player whose writes spread over a call splits into different bursts when each store takes 16 cycles longer.
 // A file psidToC64Prg refuses is recorded with its reason. Results: test-data/c64-sid-prg-check.json (resumable; --only <name>, --failed).
 // Usage: nice -n 19 npx tsx --tsconfig tsconfig.app.json tools/c64-sid-prg-check.ts [--only <name>] [--failed] [--seconds N]
 import { execFileSync } from 'node:child_process';
@@ -24,10 +25,10 @@ const args = process.argv.slice(2);
 const opt = (k: string) => (args.includes(k) ? args[args.indexOf(k) + 1] : undefined);
 const only = opt('--only'), failedOnly = args.includes('--failed'), SECONDS = Number(opt('--seconds') ?? 10);
 
-interface Verdict { file: string; pass: boolean; cia?: boolean; refused?: string; hz?: number; ticks?: number; ticksWithWrites?: number; measuredHz?: number; gateOns?: number; refGateOns?: number; regsMatch?: number; voiceGateOns?: number[]; meterChanges?: number[]; metersMove?: boolean; meterFallback?: boolean; steady?: boolean; refMeasuredHz?: number; prgBytes?: number }
+interface Verdict { file: string; pass: boolean; cia?: boolean; refused?: string; hz?: number; ticks?: number; ticksWithWrites?: number; measuredHz?: number; gateOns?: number; refGateOns?: number; regsMatch?: number; writesMatch?: number; voiceGateOns?: number[]; meterChanges?: number[]; metersMove?: boolean; meterFallback?: boolean; steady?: boolean; refMeasuredHz?: number; prgBytes?: number }
 const results: Record<string, Verdict> = existsSync(RESULTS) ? JSON.parse(readFileSync(RESULTS, 'utf8')) : {};
 
-interface Run { first: number; hit: Set<number>; gaps: number[]; gateOns: number[]; states: string[]; meterChanges: number[]; meterStores: number }
+interface Run { seq: string[]; first: number; hit: Set<number>; gaps: number[]; gateOns: number[]; states: string[]; meterChanges: number[]; meterStores: number }
 
 /** Runs a .prg in VICE: SID writes binned per tick, end state per write burst, and (meters) the bar cells the meter code stores. */
 function run(prgBytes: Uint8Array, ntsc: boolean, hz: number, meters: boolean): Run {
@@ -43,7 +44,7 @@ function run(prgBytes: Uint8Array, ntsc: boolean, hz: number, meters: boolean): 
       '-autostartprgmode', '1', '+autostart-delay-random', '-limitcycles', String(Math.round((SECONDS + 8) * cpu)), '-autostart', prg],
     { stdio: 'ignore', timeout: 180000, cwd: dir });
   } catch { /* -limitcycles ends VICE with exit 1 */ }
-  const tick = cpu / hz, hit = new Set<number>(), gaps: number[] = [], gateOns = [0, 0, 0], states: string[] = [];
+  const tick = cpu / hz, hit = new Set<number>(), gaps: number[] = [], gateOns = [0, 0, 0], states: string[] = [], seq: string[] = [];
   let cyc = 0, first = -1, last = -1e9, lastBurst = -1;
   const ctrl = [0, 0, 0], regs = new Array<number>(25).fill(0);
   for (const line of existsSync(dump) ? readFileSync(dump, 'utf8').split('\n') : []) {
@@ -57,7 +58,7 @@ function run(prgBytes: Uint8Array, ntsc: boolean, hz: number, meters: boolean): 
     hit.add(t);
     if (cyc - last > tick / 4) { if (lastBurst >= 0) { gaps.push(cyc - lastBurst); states.push(regs.join(',')); } lastBurst = cyc; } // a play call: writes after a quiet gap
     last = cyc;
-    regs[reg] = val;
+    regs[reg] = val; seq.push(`${reg}:${val}`);
     if (reg === 4 || reg === 11 || reg === 18) { const vo = (reg - 4) / 7; if ((val & 1) && !(ctrl[vo] & 1)) gateOns[vo]++; ctrl[vo] = val; }
   }
   // Meter cells: per voice, value changes of a traced cell; only the meter draw stores with STA abs,X (X = 4 * voice).
@@ -75,7 +76,7 @@ function run(prgBytes: Uint8Array, ntsc: boolean, hz: number, meters: boolean): 
     prev.set(m[1], a[1]);
   }
   rmSync(dir, { recursive: true, force: true });
-  return { first, hit, gaps, gateOns, states, meterChanges, meterStores };
+  return { seq, first, hit, gaps, gateOns, states, meterChanges, meterStores };
 }
 
 for (const file of readdirSync(SONGS).filter((f) => /\.sid$/i.test(f)).sort()) {
@@ -96,18 +97,21 @@ for (const file of readdirSync(SONGS).filter((f) => /\.sid$/i.test(f)).sort()) {
     const [measuredHz, steady] = rate(a.gaps), [refMeasuredHz] = rate(ref.gaps);
     // CIA tunes (speed flag 1) play at the period their init writes, so their rate is the measured one; VBI tunes at 50 / 60 Hz.
     const rateOk = steady && (r.cia || Math.abs(measuredHz - r.hz) <= 0.05 * r.hz);
-    // The meter build writes a call's registers at the next interrupt and its first bursts differ (init flush), so align by the best offset.
+    // Both builds write from inside play at the same point of the frame (stores 16 cycles apart); the offset search only guards boot jitter.
     const n = Math.min(a.states.length, ref.states.length) - 2;
     const same = Math.max(...[-2, -1, 0, 1, 2].map((o) => a.states.slice(2, n).filter((x, i) => x === ref.states[i + 2 + o]).length));
     const regsMatch = n > 2 ? Math.round((same / (n - 2)) * 1000) / 1000 : 0;
+    // Every write, in order (the stubs add 16 cycles per store, so timing differs; content and order must not). The run's last
+    // ~2 calls may be cut at different points: compare the shorter sequence minus 100 writes.
+    const m = Math.min(a.seq.length, ref.seq.length) - 100;
+    const writesMatch = m > 0 ? Math.round((a.seq.slice(0, m).filter((x, i) => x === ref.seq[i]).length / m) * 1000) / 1000 : 0;
     const gateOns = a.gateOns.reduce((x, y) => x + y, 0), refGateOns = ref.gateOns.reduce((x, y) => x + y, 0);
-    // Fallback: the tune writes $01, plays direct and the meter code never draws (still bars by design).
     const meterFallback = a.meterStores === 0, metersMove = a.meterChanges.some((c) => c > 0);
-    v = { file, cia: r.cia, hz: Math.round(r.hz * 100) / 100, ticks, ticksWithWrites: a.hit.size, measuredHz, refMeasuredHz, steady, gateOns, refGateOns, regsMatch,
+    v = { file, cia: r.cia, hz: Math.round(r.hz * 100) / 100, ticks, ticksWithWrites: a.hit.size, measuredHz, refMeasuredHz, steady, gateOns, refGateOns, regsMatch, writesMatch,
       voiceGateOns: a.gateOns, meterChanges: a.meterChanges, metersMove, meterFallback, prgBytes: r.prg.length,
-      pass: a.first >= 0 && rateOk && gateOns > 0 && (metersMove || meterFallback) && Math.abs(gateOns - refGateOns) <= Math.max(3, 0.05 * refGateOns) };
+      pass: a.first >= 0 && rateOk && gateOns > 0 && metersMove && a.gateOns.join() === ref.gateOns.join() && writesMatch === 1 };
   }
   results[file] = v!;
   writeFileSync(RESULTS, JSON.stringify(results, null, 2));
-  console.log(`${v!.pass ? '[OK]  ' : '[FAIL]'} ${file} ${v!.refused ?? `${v!.ticksWithWrites}/${v!.ticks} ticks @ ${v!.hz} Hz ${v!.cia ? 'CIA' : 'VBI'} (measured ${v!.measuredHz} Hz), ${v!.gateOns}/${v!.refGateOns} gate-ons, regs ${v!.regsMatch}, meter changes ${v!.meterFallback ? 'none ($01 fallback)' : v!.meterChanges!.join('/')}${v!.steady === false ? `, unsteady (reference ${v!.refMeasuredHz} Hz)` : ''}`}`);
+  console.log(`${v!.pass ? '[OK]  ' : '[FAIL]'} ${file} ${v!.refused ?? `${v!.ticksWithWrites}/${v!.ticks} ticks @ ${v!.hz} Hz ${v!.cia ? 'CIA' : 'VBI'} (measured ${v!.measuredHz} Hz), ${v!.gateOns}/${v!.refGateOns} gate-ons, regs ${v!.regsMatch}, writes ${v!.writesMatch}, meter changes ${v!.meterFallback ? 'none (meter code never drew)' : v!.meterChanges!.join('/')}${v!.steady === false ? `, unsteady (reference ${v!.refMeasuredHz} Hz)` : ''}`}`);
 }
