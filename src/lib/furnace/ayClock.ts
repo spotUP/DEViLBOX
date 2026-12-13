@@ -26,3 +26,45 @@ export function nativeAyClock(native?: { chipIds: number[]; chipFlags?: string[]
   const i = native?.chipIds.indexOf(FurnaceDispatchPlatform.AY8910) ?? -1;
   return i < 0 ? undefined : furnaceAyClock(native?.chipFlags?.[i]);
 }
+
+/** ZX Spectrum 128 AY clock: what PT3, PSG/TAYM and the ZX tape player assume. */
+export const ZX_AY_CLOCK = 1773400;
+
+/** Clock-dependent AY register groups: [low reg, high reg or -1, max period]. Tone 12-bit, noise 5-bit, envelope 16-bit. */
+const AY_PERIODS: ReadonlyArray<readonly [number, number, number]> = [[0, 1, 4095], [2, 3, 4095], [4, 5, 4095], [6, -1, 31], [11, 12, 65535]];
+
+/** Period for a player at dstClock that sounds at the same Hz as `period` at srcClock (rounded, clamped to the register width). */
+export function rescaleAyPeriod(period: number, srcClock: number, dstClock: number, max: number): number {
+  return Math.min(max, Math.round((period * dstClock) / srcClock));
+}
+
+/**
+ * AY register writes captured at srcClock, retuned for a player that writes them raw at dstClock: every write to a tone,
+ * noise or envelope period register is replaced by both bytes of the rescaled period (from the tracked source state).
+ * Writes of other chips and other registers pass through. Port bits above 0x1FF (chip index) keep separate state.
+ */
+export function rescaleAyWrites<W extends { chipType: number; port: number; data: number }>(writes: readonly W[], srcClock: number, dstClock: number, ayChipType: number): W[] {
+  if (!(srcClock > 0) || Math.abs(srcClock - dstClock) < 1e-6) return [...writes];
+  const state = new Map<number, Uint8Array>();
+  const out: W[] = [];
+  for (const w of writes) {
+    const reg = w.port & 0x1FF, base = w.port - reg;
+    const grp = w.chipType === ayChipType ? AY_PERIODS.find(([lo, hi]) => reg === lo || reg === hi) : undefined;
+    if (!grp) { out.push(w); continue; }
+    let regs = state.get(base);
+    if (!regs) state.set(base, regs = new Uint8Array(16));
+    regs[reg] = w.data & 0xFF;
+    const [lo, hi, max] = grp;
+    const src = hi < 0 ? regs[lo] & 0x1F : regs[lo] | ((hi === 1 || hi === 3 || hi === 5 ? regs[hi] & 0x0F : regs[hi]) << 8);
+    const p = rescaleAyPeriod(src, srcClock, dstClock, max);
+    out.push({ ...w, port: base + lo, data: p & 0xFF });
+    if (hi >= 0) out.push({ ...w, port: base + hi, data: p >> 8 });
+  }
+  return out;
+}
+
+/** Furnace POKEY clockSel (pokey.cpp setFlags): 0 = NTSC 1.79 MHz, anything else = PAL. undefined when the song has no POKEY. */
+export function nativePokeyNtsc(native?: { chipIds: number[]; chipFlags?: string[] } | null): boolean | undefined {
+  const i = native?.chipIds.indexOf(FurnaceDispatchPlatform.POKEY) ?? -1;
+  return i < 0 ? undefined : !Number(parseChipFlags(native?.chipFlags?.[i]).get('clockSel') ?? 0);
+}

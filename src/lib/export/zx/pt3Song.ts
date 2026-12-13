@@ -18,7 +18,7 @@ import { convertFurnaceNoteValue } from '../../import/formats/furnace/FurnacePat
 import { keyOffClearsArp } from '../furnaceKeyOn';
 import { tapBlock, header, codeBlocks, basicLoader } from './zxTap';
 import { FurnaceSpeeds } from '../furnaceSpeeds';
-import { AY_CLOCK_SEL, furnaceAyClock } from '../../furnace/ayClock';
+import { AY_CLOCK_SEL, ZX_AY_CLOCK, furnaceAyClock } from '../../furnace/ayClock';
 
 export interface Pt3Song { module: Uint8Array; lossy: string[]; channelsWithNotes: boolean[]; frames: number }
 
@@ -49,7 +49,7 @@ const volSlideSpeed = (v: number): number => (v <= 0 ? 0 : (v & 15) ? -(v & 15) 
 const FRAME_HZ = 50;
 /** A running glissando is kept for the next row while its worst frame stays this close (the checker allows 35). */
 const GLISS_REUSE_CENTS = 30;
-const ZX_CLOCK = 1773400;
+const ZX_CLOCK = ZX_AY_CLOCK;
 /** Furnace AY clock by clockSel flag (ay.cpp setFlags; ay8930.cpp is the same except 15 = default), then customClock.
  * Non-linear slides move the period register, so their speed in Hz follows this clock (Vectrex songs use 4 = 1.5 MHz). */
 

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useProjectStore, useTransportStore, useFormatStore, notify } from '@stores';
-import { nativeAyClock } from '../furnace/ayClock';
+import { nativeAyClock, nativePokeyNtsc } from '../furnace/ayClock';
 import {
   ChipRecordingSession,
   exportChipMusic,
@@ -169,7 +169,9 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
       setRenderProgress(50);
 
       // Register writes were captured at the song's own AY clock; the header must say so.
-      const ayClock = nativeAyClock(useFormatStore.getState().furnaceNative);
+      const native = useFormatStore.getState().furnaceNative;
+      const ayClock = nativeAyClock(native);
+      const ntsc = nativePokeyNtsc(native);
       const chipResult = await exportChipMusic(chipLogData, {
         format: chipFormat,
         title: chipTitle || metadata.name || 'Untitled',
@@ -177,6 +179,10 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
         loopPoint: loopPointSamples,
         vgm: { dataBlocks: chipRomBlocks, ayClock },
         s98: { ayClock },
+        sndh: { ayClock },
+        psg: { ayClock },
+        taym: { ayClock },
+        ...(ntsc === undefined ? {} : { sap: { ntsc } }),
       });
 
       setRenderProgress(100);

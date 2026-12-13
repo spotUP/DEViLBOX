@@ -14,6 +14,7 @@
 
 import { type RegisterWrite } from './VGMExporter';
 import { FurnaceChipType } from '../../engine/chips/FurnaceChipEngine';
+import { rescaleAyWrites } from '../furnace/ayClock';
 
 // Number of AY/YM2149 registers captured per frame
 const AY_NUM_REGISTERS = 14;
@@ -32,6 +33,8 @@ export interface SNDHExportOptions {
   composer?: string;
   year?: string;
   loopFrame?: number; // Frame to loop back to (0 = loop from start)
+  /** AY clock the writes were captured at (the song's own). Unknown = treated as the ST's 2 MHz, written raw. */
+  ayClock?: number;
 }
 
 /**
@@ -423,7 +426,8 @@ export function exportToSNDH(
   writes: RegisterWrite[],
   options: SNDHExportOptions = {}
 ): Uint8Array {
-  const frames = buildFrames(writes);
+  // The SNDH stub writes the periods raw to the ST's 2 MHz YM: retune them from the capture clock.
+  const frames = buildFrames(options.ayClock ? rescaleAyWrites(writes, options.ayClock, ATARI_ST_CLOCK, FurnaceChipType.AY) : writes);
   if (frames.length === 0) {
     throw new Error('No AY/YM2149 register data to export');
   }
@@ -517,7 +521,8 @@ export function exportToYM(
   writeBE16(header, 0);
 
   // Master clock (BE uint32)
-  writeBE32(header, ATARI_ST_CLOCK);
+  // YM6 players honour this field, so the periods stay as captured
+  writeBE32(header, Math.round(options.ayClock ?? ATARI_ST_CLOCK));
 
   // Player frequency (BE uint16)
   writeBE16(header, PLAYER_FREQ);

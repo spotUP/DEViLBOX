@@ -4,7 +4,9 @@
  * Vectrex cart plays the module with the ZX player's numbers. A clock other than the ZX 1773400 Hz scales every
  * note period (the Vectrex AY runs at 1.5 MHz); furnaceToPt3 is run with the same clock.
  */
-export const ZX_PT3_CLOCK = 1773400;
+import { ZX_AY_CLOCK } from '../../furnace/ayClock';
+
+export const ZX_PT3_CLOCK = ZX_AY_CLOCK;
 export const VECTREX_AY_CLOCK = 1500000;
 
 const BASE: Record<string, number[]> = {

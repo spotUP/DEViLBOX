@@ -8,6 +8,7 @@ import { VGM_SAMPLE_RATE } from '../dispatchRegCapture';
 import type { RegisterWrite } from '../VGMExporter';
 import { switchSubsong } from '../../tracker/subsongSwitch';
 import { buildZxTap, fetchZxPlayer, type ZxTapResult } from './zxTap';
+import { nativeAyClock } from '../../furnace/ayClock';
 
 const MAX_RECORD_MS = 10 * 60 * 1000;
 
@@ -45,5 +46,5 @@ export async function recordZxTap(title: string, author = ''): Promise<ZxTapResu
     if (indices.length > 1) await switchSubsong(startSubsong);
     useTransportStore.getState().setIsLooping(wasLooping);
   }
-  return buildZxTap(songs, VGM_SAMPLE_RATE, await fetchZxPlayer(), title, author);
+  return buildZxTap(songs, VGM_SAMPLE_RATE, await fetchZxPlayer(), title, author, nativeAyClock(fmt.furnaceNative));
 }

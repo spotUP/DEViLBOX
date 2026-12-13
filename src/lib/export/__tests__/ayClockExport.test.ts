@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { exportToVGM, type RegisterWrite } from '../VGMExporter';
 import { exportToS98 } from '../S98Exporter';
 import { FurnaceChipType } from '../../../engine/chips/FurnaceChipEngine';
-import { furnaceAyClock, nativeAyClock } from '../../furnace/ayClock';
+import { furnaceAyClock, nativeAyClock, nativePokeyNtsc, rescaleAyPeriod, rescaleAyWrites } from '../../furnace/ayClock';
+import { exportToSNDH, exportToYM } from '../SNDHExporter';
+import { exportToPSG } from '../PSGExporter';
 import { FurnaceDispatchPlatform } from '../../../engine/furnace-dispatch/platforms';
 
 const writes: RegisterWrite[] = [
@@ -32,5 +34,57 @@ describe('AY clock from Furnace chipFlags', () => {
   it('writes the song AY clock into the S98 device table', () => {
     expect(u32(exportToS98(writes, { ayClock: 1500000 }), 0x24)).toBe(1500000);
     expect(u32(exportToS98(writes), 0x24)).toBe(2000000);
+  });
+});
+
+describe('AY period rescale for raw-register players (SNDH, YM, PSG, TAYM, ZX tape)', () => {
+  const hz = (clock: number, p: number) => clock / (16 * Math.max(1, p));
+  it('keeps tone, noise and envelope Hz, rounds, and clamps at 12/5/16 bits', () => {
+    expect(rescaleAyPeriod(254, 1500000, 2000000, 4095)).toBe(339); // 254*4/3 = 338.67
+    expect(rescaleAyPeriod(3, 1789773, 1773400, 31)).toBe(3);
+    expect(rescaleAyPeriod(4000, 1500000, 2000000, 4095)).toBe(4095);
+    expect(rescaleAyPeriod(30, 1500000, 2000000, 31)).toBe(31);
+    expect(rescaleAyPeriod(60000, 1500000, 2000000, 65535)).toBe(65535);
+    expect(rescaleAyPeriod(1000, 2000000, 1500000, 65535)).toBe(750);
+    for (let p = 20; p < 4096; p += 37) {
+      const q = rescaleAyPeriod(p, 1789773, 2000000, 4095);
+      if (q < 4095) expect(Math.abs(1200 * Math.log2(hz(2000000, q) / hz(1789773, p)))).toBeLessThan(1200 * Math.log2(1 + 0.5 / q) + 1e-9);
+    }
+  });
+  it('rewrites both bytes of a period from the tracked source state, other registers pass through', () => {
+    const AY = FurnaceChipType.AY;
+    const src: RegisterWrite[] = [
+      { timestamp: 0, chipType: AY, port: 0, data: 254 }, { timestamp: 0, chipType: AY, port: 1, data: 0 },
+      { timestamp: 0, chipType: AY, port: 6, data: 0xE0 | 30 }, { timestamp: 0, chipType: AY, port: 8, data: 15 },
+      { timestamp: 0, chipType: AY, port: 11, data: 0x34 }, { timestamp: 0, chipType: AY, port: 12, data: 0x12 },
+      { timestamp: 0, chipType: FurnaceChipType.OPN2, port: 0, data: 254 },
+    ];
+    const out = rescaleAyWrites(src, 1500000, 2000000, AY);
+    const last = (port: number) => out.filter((w) => w.chipType === AY && w.port === port).at(-1)?.data;
+    expect(last(0)! | (last(1)! << 8)).toBe(339);
+    expect(last(6)).toBe(31);
+    expect(last(8)).toBe(15);
+    expect(last(11)! | (last(12)! << 8)).toBe(Math.round(0x1234 * 4 / 3));
+    expect(out.find((w) => w.chipType === FurnaceChipType.OPN2)?.data).toBe(254);
+    expect(rescaleAyWrites(src, 2000000, 2000000, AY)).toEqual(src);
+  });
+  it('SNDH frames carry the 2 MHz period, YM6 carries the song clock, PSG the 1.7734 MHz period', () => {
+    const w: RegisterWrite[] = [{ timestamp: 0, chipType: FurnaceChipType.AY, port: 0, data: 254 }, { timestamp: 0, chipType: FurnaceChipType.AY, port: 1, data: 0 }];
+    const sndh = exportToSNDH(w, { ayClock: 1500000 });
+    const frame = [339 & 0xFF, 339 >> 8, 0, 0];
+    expect(sndh.some((_, i) => frame.every((b, k) => sndh[i + k] === b))).toBe(true);
+    expect(new DataView(exportToYM(w, { ayClock: 1500000 }).buffer).getUint32(22, false)).toBe(1500000);
+    const psg = exportToPSG(w, { ayClock: 1500000 });
+    expect([...psg.slice(17, 21)]).toEqual([0, Math.round(254 * 1773400 / 1500000) & 0xFF, 1, Math.round(254 * 1773400 / 1500000) >> 8]);
+    expect([...exportToPSG(w).slice(17)]).toEqual([0, 254]); // unknown clock: raw, as before (reg 1 = 0 is unchanged, not sent)
+  });
+});
+
+describe('SAP timing from the Furnace POKEY clockSel', () => {
+  it('clockSel 0 (Furnace default) is NTSC, 1 is PAL, no POKEY is undefined', () => {
+    const P = FurnaceDispatchPlatform.POKEY;
+    expect(nativePokeyNtsc({ chipIds: [P] })).toBe(true);
+    expect(nativePokeyNtsc({ chipIds: [P], chipFlags: ['clockSel=1'] })).toBe(false);
+    expect(nativePokeyNtsc({ chipIds: [FurnaceDispatchPlatform.AY8910] })).toBeUndefined();
   });
 });

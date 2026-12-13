@@ -3,6 +3,8 @@
  * built around public/zx/player.bin (register-stream player, see player.asm).
  */
 import { captureToFrames, encodeFrames, packSongs } from './zxAyStream';
+import { rescaleAyWrites, ZX_AY_CLOCK } from '../../furnace/ayClock';
+import { FurnaceChipType } from '../../../engine/chips/FurnaceChipEngine';
 import type { RegisterWrite } from '../VGMExporter';
 
 export interface ZxPlayer {
@@ -111,10 +113,11 @@ export function basicLoader(banks: number[], p: Pick<ZxPlayer, 'loadAddress' | '
 export interface ZxTapResult { tap: Uint8Array; frames: number; banks: number; dataBytes: number; seconds: number; songs: number }
 
 /** One song or several (subsongs, played with O and P on the Spectrum); each is one recorded playthrough. */
-export function buildZxTap(writes: readonly RegisterWrite[] | ReadonlyArray<readonly RegisterWrite[]>, sampleRate: number, player: ZxPlayer, title = 'devilbox', author = ''): ZxTapResult {
+/** srcClock: AY clock the writes were captured at; the 128K plays them raw at ZX_AY_CLOCK. Unknown = written raw. */
+export function buildZxTap(writes: readonly RegisterWrite[] | ReadonlyArray<readonly RegisterWrite[]>, sampleRate: number, player: ZxPlayer, title = 'devilbox', author = '', srcClock?: number): ZxTapResult {
   const songs = (writes.length > 0 && Array.isArray(writes[0]) ? writes : [writes]) as ReadonlyArray<readonly RegisterWrite[]>;
   if (songs.length > player.maxSongs || songs.length > 99) throw new Error(`The ZX Spectrum player holds at most ${Math.min(player.maxSongs, 99)} songs; this export has ${songs.length}.`);
-  const songFrames = songs.map((w) => captureToFrames(w, sampleRate));
+  const songFrames = songs.map((w) => captureToFrames(srcClock ? rescaleAyWrites(w, srcClock, ZX_AY_CLOCK, FurnaceChipType.AY) : w, sampleRate));
   if (songFrames.some((f) => f.length === 0)) throw new Error('No AY register writes were captured. Play a ZX Spectrum 128 (AY-3-8910) song through while recording.');
   const { banks, starts } = packSongs(songFrames.map(encodeFrames), player.usableBanks.length);
   const frames = songFrames.reduce((n, f) => n + f.length, 0);

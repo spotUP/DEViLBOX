@@ -10,9 +10,12 @@
 import { type RegisterWrite } from './VGMExporter';
 import { FurnaceChipType } from '../../engine/chips/FurnaceChipEngine';
 import { AY_REG_COUNT, captureToFrames, type AyFrame } from './zx/zxAyStream';
+import { rescaleAyWrites, ZX_AY_CLOCK } from '../furnace/ayClock';
 
 export interface PSGExportOptions {
   title?: string;
+  /** AY clock the writes were captured at. PSG/TAYM players run the ZX 1.7734 MHz clock; unknown = written raw. */
+  ayClock?: number;
 }
 
 export function canExportPSG(writes: RegisterWrite[]): boolean {
@@ -76,10 +79,10 @@ export function encodeTaym(psg: Uint8Array, title = ''): Uint8Array {
   return out;
 }
 
-export function exportToPSG(writes: RegisterWrite[], _opts: PSGExportOptions = {}): Uint8Array {
-  return encodePsg(captureToFrames(writes, 44100));
+export function exportToPSG(writes: RegisterWrite[], opts: PSGExportOptions = {}): Uint8Array {
+  return encodePsg(captureToFrames(opts.ayClock ? rescaleAyWrites(writes, opts.ayClock, ZX_AY_CLOCK, FurnaceChipType.AY) : writes, 44100));
 }
 
 export function exportToTAYM(writes: RegisterWrite[], opts: PSGExportOptions = {}): Uint8Array {
-  return encodeTaym(exportToPSG(writes), opts.title ?? '');
+  return encodeTaym(exportToPSG(writes, opts), opts.title ?? '');
 }
