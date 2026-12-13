@@ -255,6 +255,9 @@ const MAMEControls = lazy(() =>
 const WasmParamEditorWrapper = lazy(() =>
   import('@components/instruments/controls/WasmParamEditorWrapper').then(m => ({ default: m.WasmParamEditorWrapper }))
 );
+const ProTrekkrControls = lazy(() =>
+  import('@components/instruments/controls/ProTrekkrControls').then(m => ({ default: m.ProTrekkrControls }))
+);
 const FurnaceControls = lazy(() =>
   import('@components/instruments/controls/FurnaceControls').then(m => ({ default: m.FurnaceControls }))
 );
@@ -671,6 +674,10 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
     }
 
     // ── Descriptor-driven WASM replayer synths (same editor SynthTypeDispatcher shows) ──
+    // ProTrekkr has its own editor, laid out like the original ProTrekkr synth screen
+    if (synthType === 'ProTrekkrSynth') {
+      return <ProTrekkrControls instrument={instrument} onChange={onUpdate} />;
+    }
     if (WASM_FORMAT_DESCRIPTORS[synthType]) {
       return <WasmParamEditorWrapper synthType={synthType} instrument={instrument} onChange={onUpdate} />;
     }

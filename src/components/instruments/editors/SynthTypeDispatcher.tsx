@@ -163,6 +163,7 @@ const SawteethControls = lazy(() => import('../controls/SawteethControls').then(
 const FmplayerControls = lazy(() => import('../controls/FmplayerControls').then(m => ({ default: m.FmplayerControls })));
 const EupminiControls = lazy(() => import('../controls/EupminiControls').then(m => ({ default: m.EupminiControls })));
 const WasmParamEditorWrapper = lazy(() => import('../controls/WasmParamEditorWrapper').then(m => ({ default: m.WasmParamEditorWrapper })));
+const ProTrekkrControls = lazy(() => import('../controls/ProTrekkrControls').then(m => ({ default: m.ProTrekkrControls })));
 const WasmInfoEditor = lazy(() => import('../controls/WasmInfoEditor').then(m => ({ default: m.WasmInfoEditor })));
 const Cinter4Controls = lazy(() => import('../controls/Cinter4Controls').then(m => ({ default: m.Cinter4Controls })));
 import { CZ101PatchBrowser } from '../controls/CZ101PatchBrowser';
@@ -1730,11 +1731,15 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onVizModeChange={setVizMode}
         />
         <Suspense fallback={<LoadingControls />}>
-          <WasmParamEditorWrapper
-            synthType={instrument.synthType}
-            instrument={instrument}
-            onChange={handleChange}
-          />
+          {instrument.synthType === 'ProTrekkrSynth' ? (
+            <ProTrekkrControls instrument={instrument} onChange={handleChange} />
+          ) : (
+            <WasmParamEditorWrapper
+              synthType={instrument.synthType}
+              instrument={instrument}
+              onChange={handleChange}
+            />
+          )}
         </Suspense>
         {instrument.metadata?.soundFactoryInstrument && (
           <Suspense fallback={<LoadingControls />}>

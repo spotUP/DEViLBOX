@@ -6,17 +6,17 @@ import { SynthControlsRouter } from '@components/tracker/SynthControlsRouter';
 import { getSynthInfo } from '@constants/synthCategories';
 import type { InstrumentConfig } from '@/types';
 
-vi.mock('@components/instruments/controls/WasmParamEditorWrapper', () => ({
-  WasmParamEditorWrapper: ({ synthType }: { synthType: string }) => <div>wasm-param editor {synthType}</div>,
+vi.mock('@components/instruments/controls/ProTrekkrControls', () => ({
+  ProTrekkrControls: ({ instrument }: { instrument: InstrumentConfig }) => <div>ProTrekkr editor {instrument.synthType}</div>,
 }));
 
 afterEach(cleanup);
 
 describe('ProTrekkr instrument editor in the tracker knob panel', () => {
-  it('routes a ProTrekkrSynth instrument to the WASM parameter editor, not the generic fallback', async () => {
+  it('routes a ProTrekkrSynth instrument to the ProTrekkr editor, not the generic fallback', async () => {
     const instrument = { id: 12, name: 'SinePad', synthType: 'ProTrekkrSynth' } as unknown as InstrumentConfig;
     render(<SynthControlsRouter instrument={instrument} onUpdate={vi.fn()} fallback={<div>generic fallback</div>} />);
-    expect(await screen.findByText('wasm-param editor ProTrekkrSynth')).toBeTruthy();
+    expect(await screen.findByText('ProTrekkr editor ProTrekkrSynth')).toBeTruthy();
     expect(screen.queryByText('generic fallback')).toBeNull();
   });
 

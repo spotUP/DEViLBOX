@@ -1138,6 +1138,14 @@ export const useInstrumentStore = create<InstrumentStore>()(
         get().updateInstrument(id, updates);
         return;
       }
+      // ProTrekkr synth parameters reach the playing replayer only through updateInstrument's push
+      // (setInstrumentParams); the tracker knob panel sends every edit here, so without this the
+      // store changed and the sound did not.
+      if (current.synthType === 'ProTrekkrSynth' && updates.parameters) {
+        batch.flush();
+        get().updateInstrument(id, updates);
+        return;
+      }
 
       // Shallow-merge nested objects (same logic as updateInstrument's set())
       const merged = { ...current } as Record<string, any>;
