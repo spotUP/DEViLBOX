@@ -1177,7 +1177,8 @@ export async function loadAdPlugFile(file: File, companionFiles?: Map<string, Ar
         }
       }
       if (!ok) {
-        return { success: false, error: `AdPlug could not load: ${file.name}` };
+        const { adplugLoadError } = await import('@/lib/import/adplugLoadError');
+        return { success: false, error: adplugLoadError(file.name, arrayBuffer) };
       }
     }
 
