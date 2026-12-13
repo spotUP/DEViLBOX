@@ -144,7 +144,7 @@ const hex2 = (n: number) => n.toString(16).toUpperCase().padStart(2, '0');
 
 /** Global echo registers at the end of a row: Furnace stores 19-1C/3x while echo is off and writes them when 18xx turns it on. */
 interface EchoRegs { live: boolean; delay: number; volL: number; volR: number; feedback: number; fir: number[] }
-interface LinearRow { pos: number; row: number; ticks: number; noise: number; rate: number; timer?: number; echo: EchoRegs; firSteps?: Array<[number, number]> }
+interface LinearRow { pos: number; row: number; ticks: number; noise: number; rate: number; timer?: number; echo: EchoRegs; firSteps?: Array<[number, number]>; arpSpd?: number }
 
 /** First SNES channel index in the song and the SNES channel count. */
 function snesChannels(native: FurnaceNativeData): { first: number; count: number; chip: number } | null {
@@ -280,11 +280,13 @@ function writeTad(input: TadSongInput, sfx: boolean): TadSongResult {
   const visited = new Map<string, number>();
   let loopRow: number | null = null;
   let pos = 0, row = 0, noise = 0;
+  const arpGlobal = Number(native.compatFlags?.arpSpeedGlobal ?? 0) !== 0;
   const firBlender = new SnesFirBlender(gEcho.fir);
   while (rows.length < ROW_GUARD) {
     visited.set(`${pos}:${row}`, rows.length);
     let jump: number | null = null, brk: number | null = null, stop = false;
     const firFx: Array<{ cmd: number; val: number }> = [];
+    let arpSpd: number | undefined;
     for (let ch = 0; ch < nCh; ch++) {
       for (const e of cell(ch, pos, row)?.effects ?? []) {
         // playback.cpp:645-668: 0Fxx sets speed 2 of a two-speed song (no grooves), else speed 1; 09xx sets
@@ -295,6 +297,7 @@ function writeTad(input: TadSongInput, sfx: boolean): TadSongResult {
           if (!grooves.length) { if (e.val > 0) { speeds = [...speeds]; speeds[0] = e.val; } }
           else { const g = grooves[e.val]; if (g?.len) { speeds = g.val.slice(0, g.len); speedIdx = 0; } }
         }
+        else if (e.cmd === 0xe0 && e.val > 0 && arpGlobal) arpSpd = e.val; // arpSpeedGlobal: one E0 sets every channel (playback.cpp:1381-1384)
         else if (e.cmd === 0x1d) noise = e.val & 31; // snes.cpp:541 one noise clock for the whole chip
         else if (ch >= snes.first && ch < snes.first + snes.count && (e.cmd >= 0x18 && e.cmd <= 0x1c || e.cmd >= SNES_FIR_TAP_EFFECT && e.cmd <= SNES_FIR_BLEND_EFFECT)) {
           // snes.cpp:565-601, 574: 19-1C/3x always store their value; 18xx turns echo on (initEcho writes them all) or off.
@@ -329,7 +332,7 @@ function writeTad(input: TadSongInput, sfx: boolean): TadSongResult {
     }
     curRate = rowRate;
     if (gEcho.live) maxDelay = Math.max(maxDelay, gEcho.delay);
-    rows.push({ pos, row, ticks: (speeds[speedIdx++ % speeds.length] || 1) * k, noise, rate: rowRate, timer: rowTimer, echo: gEcho, firSteps });
+    rows.push({ pos, row, ticks: (speeds[speedIdx++ % speeds.length] || 1) * k, noise, rate: rowRate, timer: rowTimer, echo: gEcho, firSteps, arpSpd });
     if (stop) break;
     if (jump !== null || brk !== null) { pos = jump ?? pos + 1; row = brk ?? 0; }
     else if (++row >= sub.patLen) { pos++; row = 0; }
@@ -416,7 +419,7 @@ function writeTad(input: TadSongInput, sfx: boolean): TadSongResult {
     // pre: arp / volume macro steps played (slurred) before the note's held pitch and volume; ticks in TAD ticks.
     // v: the V of each step, hold: the V after the steps (only with a multi-step volume macro).
     type Pre = { steps: { p: number; ticks: number; v?: string; tok?: string }[]; hold?: string; gen?: (furnaceTicks: number, rel: number) => Pre['steps']; rel?: number };
-    type Pending = { tok: string; ticks: number; pre?: Pre; sl?: { a: number; b: number; smp: string; plain: string; oct: number; reg: (p: number, smp: string) => number }; ch?: number[] };
+    type Pending = { tok: string; ticks: number; pre?: Pre; sl?: { a: number; b: number; smp: string; plain: string; oct: number; reg: (p: number, smp: string) => number }; ch?: number[]; aph?: ArpPh; spd?: number };
     let pending: Pending = { tok: 'r', ticks: 0 };
     let notePre: Pending['pre']; // arp / volume steps of the sounding note, replayed by 0Cxx retrigger
     let carry = 0;
@@ -427,6 +430,15 @@ function writeTad(input: TadSongInput, sfx: boolean): TadSongResult {
     // 00xy is channel state in Furnace (playback.cpp:1293-1302): it stays until 0000. A note does not clear it on SNES
     // (keyOffAffectsArp is false, abstract.cpp:105; playback.cpp:887-896 only clears it when that is true).
     let arpSt = 0;
+    // Furnace 00xy phase (playback.cpp:2620-2645): stage (-1 before the first step), ticks to the next step, chord index sounding
+    // (0 note, 1 +x, 2 +y). The stage survives notes and 0000 unless a compat flag resets it (playback.cpp:1704-1706, 2622-2624).
+    type ArpPh = { st: number; left: number; cur: number; yld?: boolean };
+    const arpPh: ArpPh = { st: -1, left: 1, cur: 0 };
+    let arpSpd = Math.max(1, native.subsongs[input.subsong]?.arpLen ?? 1); // engine.cpp:2213
+    const cf = (f: string) => Number(native.compatFlags?.[f] ?? 0) !== 0;
+    const rowResetsArp = cf('rowResetsArpPos'), newNoteResetsArp = cf('resetArpPhaseOnNewNote'), compatArp = cf('compatibleArpeggio');
+    // One Furnace tick of the arp: true when it steps to the next chord note (sent as legato).
+    const arpTick = (ph: ArpPh, spd: number) => { if (--ph.left >= 1) return false; ph.left = spd; ph.st = ph.st >= 2 ? 0 : ph.st + 1; ph.cur = ph.st; return true; };
     let env: { mode: number; gain: number; adsr: number[] } | null = null;
     const pitchName = (p: number) => NOTE_NAMES[p % 12];
     // Furnace ticks to TAD ticks (rows are k Furnace-tick multiples; sound effects and songs over 125 Hz run at 125 Hz).
@@ -488,14 +500,37 @@ function writeTad(input: TadSongInput, sfx: boolean): TadSongResult {
           pending.tok = plain; oct = o2;
         }
       }
-      if (pending.ch && pending.tok.startsWith('{{') && pending.ticks > 0 && pending.ticks < 2 * pending.ch.length) {
-        // A broken chord needs 2 loops (compiler: "broken chord total length too short"): write the per-tick pitches out.
-        // A key-off note keeps 2 ticks for its last piece (KEY_OFF_TICK_DELAY), like the arp macro pieces above.
-        const ps = pending.ch, n = pending.ticks, end = slur || short;
-        for (let t = 0; t < n;) {
-          const len = !end && t === n - 2 ? 2 : 1, p = ps[t % ps.length], last = t + len >= n;
-          out.push(`o${Math.floor(p / 12)} ${pitchName(p)}%${len}${last && !end ? '' : ' &'}`);
-          t += len;
+      if (pending.ch && pending.aph && pending.tok.startsWith('{{') && pending.ticks > 0) {
+        // The chord's pieces from the Furnace arp phase at the token start: a new piece at every arp step.
+        const ps = pending.ch, spd = pending.spd ?? 1, end = slur || short, ph = { ...pending.aph };
+        const pcs: { i: number; t: number }[] = [];
+        const n = Math.max(1, Math.floor(pending.ticks / tickScale));
+        for (let t = 0; t < n; t++) {
+          if ((!(t === 0 && ph.yld) && arpTick(ph, spd)) || !pcs.length) pcs.push({ i: ph.cur, t: 0 });
+          pcs[pcs.length - 1].t += tickScale;
+        }
+        pcs[pcs.length - 1].t += pending.ticks - n * tickScale;
+        // A first piece off the chord's step grid (a phase carried from earlier notes) is written before the chord.
+        const head = pcs.length > 1 && (pcs[0].t !== spd * tickScale || pcs[1].i !== (pcs[0].i + 1) % 3) ? 1 : 0;
+        const rest = pcs.slice(head), total = rest.reduce((a, p) => a + p.t, 0), L = spd * tickScale;
+        // Compiler loop rule (channel_bc_generator.rs:861-891): 2 loops after the last note; also no shorter than the old per-tick limit.
+        let lastT = total % L;
+        if (!end && lastT === 0) lastT = L;
+        if (!end && lastT > 0 && lastT < 2) lastT = 2;
+        const inLoop = total >= lastT ? Math.floor((total - lastT) / L) : 0;
+        const chordOk = total >= 6 * L && Math.floor(inLoop / 3) + (inLoop % 3 ? 1 : 0) >= 2;
+        const piece = (p: number, t: number, tie: boolean) => out.push(`o${Math.floor(p / 12)} ${pitchName(p)}%${t}${tie ? ' &' : ''}`);
+        if (chordOk) {
+          if (head) piece(ps[pcs[0].i], pcs[0].t, true);
+          const s0 = rest[0].i;
+          if (head || s0 || spd !== 1) {
+            const rot = [ps[s0], ps[(s0 + 1) % 3], ps[(s0 + 2) % 3]];
+            out.push(`{{${rot.map((p) => `o${Math.floor(p / 12)} ${pitchName(p)}`).join(' ')}}}%${total}${L !== 1 ? `,%${L}` : ''}${end ? ' &' : ''}`);
+          } else out.push(`${pending.tok}%${total}${end ? ' &' : ''}`);
+        } else {
+          // Too short for a broken chord: write the pieces out. A key-off note keeps 2 ticks for its last piece (KEY_OFF_TICK_DELAY).
+          if (!end && pcs.length > 1 && pcs[pcs.length - 1].t < 2) { const l = pcs.pop()!; pcs[pcs.length - 1].t += l.t; }
+          pcs.forEach((p, k) => piece(ps[p.i], p.t, k < pcs.length - 1 || end));
         }
         oct = -1;
       } else if (pending.ticks > 0) out.push(`${pending.tok}%${pending.ticks}${slur || short ? ' &' : ''}`);
@@ -513,6 +548,24 @@ function writeTad(input: TadSongInput, sfx: boolean): TadSongResult {
     rows.forEach((r, i) => {
       const at = where(ch, r);
       const cl = cell(ch, r.pos, r.row);
+      // Arp phase over this row, Furnace tick by tick: rowPh at the row start, notePh at the note-on tick. Effects come first
+      // (E0xx sets the speed the next step reloads, playback.cpp:1379-1388); a slide holds the arp (portaSpeed, playback.cpp:2627).
+      // shortcut: a slide is taken as row-local like the slide tokens; Furnace holds the arp until the slide target is reached.
+      const fxv = (cmd: number) => { let v: number | undefined; for (const e of cl?.effects ?? []) if (e.cmd === cmd) v = e.val; return v; };
+      const e0 = (cf('arpSpeedGlobal') ? r.arpSpd : fxv(0xe0)) ?? 0;
+      if (e0) arpSpd = e0;
+      const rowArp = fxv(0x00) ?? arpSt;
+      const arpRuns = rowArp !== 0 && !fxv(0x01) && !fxv(0x02) && !fxv(0x03) && !((fxv(0xe1) ?? 0) & 15) && !((fxv(0xe2) ?? 0) & 15);
+      const fTicks = Math.round(r.ticks / tickScale), ed = fxv(0xed) ?? 0;
+      const noteAt = cl && cl.note >= 0 && cl.note < 180 ? (ed < fTicks ? ed : 0) : -1;
+      if (rowResetsArp) arpPh.st = -1;
+      const rowPh = { ...arpPh };
+      let notePh = rowPh;
+      for (let t = 0; t < fTicks; t++) {
+        if (t === noteAt) { arpPh.cur = 0; if (newNoteResetsArp) arpPh.st = -1; notePh = { ...arpPh, yld: compatArp && rowArp !== 0 }; }
+        if (arpRuns && !(t === noteAt && compatArp)) arpTick(arpPh, arpSpd);
+      }
+      if (rowArp === 0) arpPh.cur = 0; // 0000 sends the base note again (arp0Reset, playback.cpp:2614-2619)
       if (r.row === 0 || i === loopRow) cuts.push(out.length);
       if (r.row % 16 === 0 || i === loopRow) bars.push(out.length);
       // A row that keys a new note on must not slur the previous piece into it: a loop point, tempo or FIR command
@@ -652,6 +705,7 @@ function writeTad(input: TadSongInput, sfx: boolean): TadSongResult {
             else if (e.cmd < 0x93) { const sh = (e.cmd - 0x90) * 8; sampleOff = (sampleOff & ~(0xff << sh)) | (e.val << sh); soAt = sampleOff; }
           }
           else if ([0x00, 0x01, 0x02, 0x03, 0x0c, 0xe1, 0xe2, 0xec, 0xed, 0xfc].includes(e.cmd)) { /* applied with the note below */ }
+          else if (e.cmd === 0xe0) { /* arp speed: applied in the row's arp phase above (global flag: from the row pass) */ }
           else drop(`effect ${hex2(e.cmd)}xx`, at);
         }
         if (panP() !== lastP) { lastP = panP(); cmds.push(`p${lastP}`); }
@@ -717,6 +771,8 @@ function writeTad(input: TadSongInput, sfx: boolean): TadSongResult {
         const arpChanged = (ef.get(0x00) ?? arpSt) !== arpSt; // same value again: Furnace keeps the arp running, phase included
         arpSt = ef.get(0x00) ?? arpSt;
         const arp = arpSt;
+        // A new speed, or a row that restarts the phase, starts a new chord token.
+        const arpRestart = arp !== 0 && (e0 > 0 || rowResetsArp);
         cutAt = cut > 0 ? Math.max(cut, 2) : 0; // a key-off note needs 2 ticks
         relCut = !ef.get(0xec) && !!ef.get(0xfc); // FCxx = NOTE_OFF_ENV (macro release), ECxx = NOTE_OFF (playback.cpp:2589-2593)
         const left = Math.max(1, r.ticks - (delay < r.ticks ? delay : 0));
@@ -746,7 +802,7 @@ function writeTad(input: TadSongInput, sfx: boolean): TadSongResult {
             const end = clampP(from + (sp > 0 ? 1 : -1) * semis(Math.abs(sp), left));
             return end !== from && left <= 8 * Math.abs(end - from) && Math.min(from, end) >= 12 ? { tok: 'slide', end, first: from } : null; // slower slides give TAD portamento speed 0
           }
-          if (arp && from >= 0 && tickScale === 1) return { tok: 'arp', end: from, first: from };
+          if (arp && from >= 0 && Number.isInteger(tickScale)) return { tok: 'arp', end: from, first: from };
           return null;
         };
         const fxToken = (fx: { tok: string; end: number; first: number }, keepFirst: boolean): string => {
@@ -755,7 +811,7 @@ function writeTad(input: TadSongInput, sfx: boolean): TadSongResult {
             let o = oct, s = '';
             for (const p of ps) { if (Math.floor(p / 12) !== o) { o = Math.floor(p / 12); s += `o${o} `; } s += `${pitchName(p)} `; }
             for (const p of ps) widen(curSmp, p);
-            pending.ch = ps;
+            pending.ch = ps; pending.aph = noteAt >= 0 ? notePh : rowPh; pending.spd = arpSpd;
             oct = -1; // the chord ends on an unknown octave
             curNote = `o${Math.floor(fx.first / 12)} ${pitchName(fx.first)}`;
             curPitch = fx.first;
@@ -940,7 +996,7 @@ function writeTad(input: TadSongInput, sfx: boolean): TadSongResult {
           flush(true); out.push(...cmds);
           susRelease(instruments[ins]!.snes!);
           releaseTail(pre, el, cl.note === NOTE_RELEASE);
-        } else if (isOff || cmds.length || (sounding && curPitch >= 0 && (s01 || s02 || arpChanged || e12))) {
+        } else if (isOff || cmds.length || (sounding && curPitch >= 0 && (s01 || s02 || arpChanged || arpRestart || e12))) {
           flush(!isOff);
           out.push(...cmds);
           if (isOff) { sounding = false; curPitch = -1; pending = { tok: 'r', ticks: 0 }; }

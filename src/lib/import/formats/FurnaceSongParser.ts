@@ -1735,7 +1735,7 @@ async function parseOldFormat(
   subsong.timeBase = reader.readUint8();
   subsong.speed1 = reader.readUint8();
   subsong.speed2 = reader.readUint8();
-  subsong.arpLen = reader.readUint8();
+  subsong.arpLen = reader.readUint8(); if (version < 255) subsong.arpLen = 1; // fur.cpp:1055
   subsong.hz = reader.readFloat32();
 
   // Pattern/Order length
@@ -2218,7 +2218,7 @@ function parseSubSong(reader: BinaryReader, chans: number, version: number): Fur
   if (magic === 'SNG2') {
     // New subsong format
     subsong.hz = reader.readFloat32();
-    subsong.arpLen = reader.readUint8();
+    subsong.arpLen = reader.readUint8(); if (version < 255) subsong.arpLen = 1; // song.cpp:487
     reader.readUint8(); // effectSpeedDiv
     subsong.patLen = reader.readUint16();
     subsong.ordersLen = reader.readUint16();
@@ -2244,7 +2244,7 @@ function parseSubSong(reader: BinaryReader, chans: number, version: number): Fur
     subsong.timeBase = reader.readUint8();
     subsong.speed1 = reader.readUint8();
     subsong.speed2 = reader.readUint8();
-    subsong.arpLen = reader.readUint8();
+    subsong.arpLen = reader.readUint8(); if (version < 255) subsong.arpLen = 1; // song.cpp:568
     subsong.hz = reader.readFloat32();
     subsong.patLen = reader.readUint16();
     subsong.ordersLen = reader.readUint16();
@@ -3053,6 +3053,7 @@ export function buildFurnaceNativeData(module: FurnaceModule): FurnaceNativeData
       hz: sub.hz,
       virtualTempoN: sub.virtualTempo,
       virtualTempoD: sub.virtualTempoD,
+      arpLen: sub.arpLen,
     };
   });
 

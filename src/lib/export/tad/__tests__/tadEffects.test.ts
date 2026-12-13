@@ -73,6 +73,25 @@ describe('Furnace effects in the TAD writer', () => {
     expect(stopped.check.code, stopped.check.log).toBe(0);
   }, 60000);
 
+  it('continues the arp phase into the next note instead of restarting it (playback.cpp:2620-2645, 1704)', async () => {
+    // Furnace keeps arpStage across notes (resetArpPhaseOnNewNote is off): a note that starts mid-cycle starts on
+    // that step. Before the fix every chord token began at the base pitch. tetristheme rows are 3-tick multiples and its
+    // notes here 12 ticks, so the test sets arp speed 3 (E0 03, global in this pre-255 song): a 9-tick cycle.
+    // Note 2 (A) starts on stage 1 (+3 = C), note 3 (B, 24 ticks) on stage 2 (+7 = F#).
+    const { song, check } = await writeWithEffects([[0xe0, 0x03], [0x00, 0x37], [-1, 0], [-1, 0], [0x00, 0x00]]);
+    expect(song.mml).toContain('o4 g+%3 & o4 b%3 & o5 d+%3 & o4 g+%3');
+    expect(song.mml).toContain('o5 c%3 & o5 e%3 & o4 a%3 & o5 c%3');
+    expect(song.mml).toContain('{{o5 f+ o4 b o5 d}}%24,%3');
+    expect(check.code, `${check.log}\n${song.mml.slice(0, 3000)}`).toBe(0);
+  }, 60000);
+
+  it('maps E0xx arp speed to the broken-chord note length (playback.cpp:1379-1388)', async () => {
+    const { song, check } = await writeWithEffects([[0xe0, 0x02], [0x00, 0x37], [-1, 0], [0x00, 0x00]]);
+    expect(song.warnings.join('\n')).not.toMatch(/Dropped effect E0xx/);
+    expect(song.mml).toMatch(/\}\}%\d+,%2\b/);
+    expect(check.code, `${check.log}\n${song.mml.slice(0, 3000)}`).toBe(0);
+  }, 60000);
+
   it('maps retrigger, delayed release, note slides and legato; check passes', async () => {
     const { song, check } = await writeWithEffects([[0xfc, 0x02], [0xe1, 0x83], [0xe2, 0x82], [0xea, 1], [0x00, 0x00], [0xea, 0], [0x0c, 0x02]]);
     expect(song.warnings.join('\n')).not.toMatch(/Dropped effect (0C|FC|E1|E2|EA)xx/);
