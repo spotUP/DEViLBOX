@@ -30,6 +30,7 @@
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { exportLoopPoints } from './exportLoopPoints';
+import { encodeDTM204Cell } from '@/engine/uade/encoders/DTMEncoder';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -124,54 +125,6 @@ function encodePTCell(
   out[1] = periodLo;
   out[2] = ((instrument & 0x0F) << 4) | (effTyp & 0x0F);
   out[3] = eff & 0xFF;
-  return out;
-}
-
-/**
- * Encode a TrackerCell as a DTM 2.04 cell (4 bytes, note-encoded).
- * Layout matches DTMEncoder.ts and the parser's decode204Cell.
- *
- * Note encoding: octave = (xmNote - 12) / 12, semitone = (xmNote - 12) % 12
- *   byte[0] = (octave << 4) | semitone
- *
- * The parser does: xmNote = ((d0 >> 4) * 12) + (d0 & 0x0F) + 12
- * So to reverse: raw = xmNote - 12, octave = floor(raw / 12), semi = raw % 12
- */
-function encode204Cell(
-  note: number,
-  instrument: number,
-  volume: number,
-  effTyp: number,
-  eff: number,
-): Uint8Array {
-  const out = new Uint8Array(4);
-
-  // Byte 0: note as BCD
-  if (note > 0 && note !== 97) {
-    const raw = note; // grid = octave*12 + semitone (FT2 naming)
-    if (raw >= 0) {
-      const octave = Math.floor(raw / 12);
-      const semi = raw % 12;
-      out[0] = ((octave & 0x0F) << 4) | (semi & 0x0F);
-    }
-  }
-
-  // Byte 1: (volume << 2) | instrHi
-  // Parser: volField = d1 >> 2; volume = volField > 0 ? volField - 1 : 0
-  // Reverse: volField = volume > 0 ? volume + 1 : 0 (but 0 means "no volume column")
-  // If volume is 0, we still encode it as volField=1 if there is actual volume data.
-  // The parser treats volField=0 as "no volume column". We use volField = vol + 1 always
-  // when volume > 0, and 0 when volume == 0 (empty).
-  const vol = Math.min(62, volume);
-  const volField = vol > 0 ? vol + 1 : 0;
-  out[1] = ((volField & 0x3F) << 2) | ((instrument >> 4) & 0x03);
-
-  // Byte 2: (instrLo << 4) | effect
-  out[2] = ((instrument & 0x0F) << 4) | (effTyp & 0x0F);
-
-  // Byte 3: effect param
-  out[3] = eff & 0xFF;
-
   return out;
 }
 
@@ -429,7 +382,7 @@ export async function exportDTM(
         if (usePTFormat) {
           cellBytes = encodePTCell(note, instrument, effTyp, eff);
         } else {
-          cellBytes = encode204Cell(note, instrument, volume, effTyp, eff);
+          cellBytes = encodeDTM204Cell({ note, instrument, volume, effTyp, eff, effTyp2: 0, eff2: 0 });
         }
 
         daptData.set(cellBytes, cellOff);

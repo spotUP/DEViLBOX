@@ -34,10 +34,12 @@ function encodeDTM204Cell(cell: TrackerCell): Uint8Array {
     out[0] = ((Math.floor(raw / 12) & 0x0F) << 4) | (raw % 12);
   }
 
-  // Byte 1: (volume << 2) | instrHi
-  const vol = Math.min(62, cell.volume ?? 0);
+  // Byte 1: (volField << 2) | instrHi. volField 0 = no volume, N+1 = set volume N (0-62);
+  // the grid holds the XM volume column (0x10 + N), 0 = empty.
+  const vol = cell.volume ?? 0;
+  const volField = vol >= 0x10 && vol <= 0x50 ? Math.min(62, vol - 0x10) + 1 : 0;
   const instr = cell.instrument ?? 0;
-  out[1] = ((vol + 1) << 2) | ((instr >> 4) & 0x03);
+  out[1] = (volField << 2) | ((instr >> 4) & 0x03);
 
   // Byte 2: (instrLo << 4) | effect
   out[2] = ((instr & 0x0F) << 4) | ((cell.effTyp ?? 0) & 0x0F);
