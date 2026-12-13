@@ -93,7 +93,7 @@ export const FORMAT_INFO: Record<ChipExportFormat, {
       FurnaceChipType.OPN2, FurnaceChipType.OPM, FurnaceChipType.OPL3,
       FurnaceChipType.PSG, FurnaceChipType.AY, FurnaceChipType.GB,
       FurnaceChipType.NES, FurnaceChipType.PCE, FurnaceChipType.SCC,
-      FurnaceChipType.OPLL, FurnaceChipType.AY8930
+      FurnaceChipType.OPLL, FurnaceChipType.AY8930, FurnaceChipType.POKEY
     ]
   },
   zsm: {

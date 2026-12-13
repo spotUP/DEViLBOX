@@ -25,7 +25,7 @@ export interface DispatchRegBatch {
  * VGM chip type for a dispatch platform, or null when the exporter has no
  * mapping. The YM2610 family also has ROM blocks (VGM_MAPPED_PLATFORMS); AY8910 is mapped for the ZX .tap export,
  * AY8930 for VGM (AY chip type 0x03),
- * POKEY for SAP (VGM has no POKEY writer and skips it).
+ * POKEY for SAP and VGM, NES (2A03, real bus addresses $4000-$4017) for NSF and VGM.
  */
 export const VGM_MAPPED_PLATFORMS: readonly number[] = [
   FurnaceDispatchPlatform.YM2610_FULL,
@@ -47,6 +47,8 @@ export function vgmChipTypeOfPlatform(platformType: number): number | null {
       return FurnaceChipType.AY8930; // raw bus writes: ay8930.cpp bank switches in-band through register 0x0D
     case FurnaceDispatchPlatform.POKEY:
       return FurnaceChipType.POKEY;
+    case FurnaceDispatchPlatform.NES:
+      return FurnaceChipType.NES; // bus address & 0x1FF = $40xx register index, what VGM 0xB4 and NSFExporter read
     default:
       return null;
   }
@@ -73,6 +75,8 @@ export function batchesToRegisterWrites(batches: readonly DispatchRegBatch[]): R
     const portOr = chipType === FurnaceChipType.POKEY && b.slot === 1 ? 0x10
       : (chipType === FurnaceChipType.AY || chipType === FurnaceChipType.AY8930) && b.slot ? b.slot << 9 : 0;
     for (let i = 0; i + 1 < b.pairs.length; i += 2) {
+      // Control pseudo-addresses (0xffff0000 | ..., negative as int32; nes/nesCapture.ts) are bookkeeping, not bus writes
+      if ((b.pairs[i] >>> 0) >= 0xffff0000) continue;
       out.push({
         timestamp: b.sample,
         chipType,

@@ -20,15 +20,14 @@ async function songChipIds(rel: string): Promise<number[]> {
 }
 
 describe('chip export gating', () => {
-  it('a POKEY song lists SAP, not NSF or ZSM', async () => {
+  it('a POKEY song lists SAP and VGM, not NSF or ZSM', async () => {
     const ids = await songChipIds('misc/combat_vehicle_pokey.fur');
     expect(ids).toContain(FurnaceDispatchPlatform.POKEY);
     const f = formatsForChipTypes(captureChipTypesOf(ids));
     expect(f).toContain('sap');
     expect(f).not.toContain('nsf');
     expect(f).not.toContain('zsm');
-    // VGMExporter has no POKEY writer (getVGMCommand returns null), so VGM would come out empty
-    expect(f).not.toContain('vgm');
+    expect(f).toContain('vgm');
   });
 
   it('a 2A03 chip lists NSF and VGM, not SAP', () => {
@@ -37,9 +36,9 @@ describe('chip export gating', () => {
     expect(f).not.toContain('sap');
   });
 
-  it('a native 2A03 .fur lists no register-log format: its dispatch capture drops NES writes', async () => {
+  it('a native 2A03 .fur lists NSF and VGM: its dispatch capture keeps NES writes', async () => {
     const ids = await songChipIds('nes/Byte-Sized Bop.fur');
     expect(ids).toContain(FurnaceDispatchPlatform.NES);
-    expect(formatsForChipTypes(captureChipTypesOf(ids))).toEqual([]);
+    expect(formatsForChipTypes(captureChipTypesOf(ids))).toEqual(expect.arrayContaining(['nsf', 'vgm']));
   });
 });

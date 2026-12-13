@@ -124,6 +124,7 @@ const CHIP_CLOCKS: Record<number, number> = {
   [FurnaceChipType.PCE]: 3579545,
   [FurnaceChipType.SCC]: 3579545,
   [FurnaceChipType.SID]: 1000000,     // PAL
+  [FurnaceChipType.POKEY]: 1789773,   // Furnace pokey.cpp NTSC: COLOR_NTSC/2 (shortcut: PAL songs' 1773447 not read from chip flags)
 };
 
 export interface RegisterWrite {
@@ -302,6 +303,9 @@ function getVGMCommand(chipType: number, port: number): { cmd: number; adjustedP
     case FurnaceChipType.SCC:
       return { cmd: VGM_CMD.K051649, adjustedPort: port };
 
+    case FurnaceChipType.POKEY: // second POKEY (capture port bit 0x10): VGM second-chip bit 0x80 (vgmOps.cpp)
+      return { cmd: VGM_CMD.POKEY, adjustedPort: (port & 0x0F) | (port & 0x10 ? 0x80 : 0) };
+
     default:
       return null; // Unsupported chip
   }
@@ -458,6 +462,10 @@ export function exportToVGM(
   }
   if (usedChips.has(FurnaceChipType.SCC)) {
     view.setUint32(VGM_HEADER.K051649_CLOCK, CHIP_CLOCKS[FurnaceChipType.SCC], true);
+  }
+  if (usedChips.has(FurnaceChipType.POKEY)) {
+    const dual = writes.some((w) => w.chipType === FurnaceChipType.POKEY && w.port & 0x10) ? 0x40000000 : 0;
+    view.setUint32(VGM_HEADER.POKEY_CLOCK, (CHIP_CLOCKS[FurnaceChipType.POKEY] | dual) >>> 0, true);
   }
 
   // Handle loop point
