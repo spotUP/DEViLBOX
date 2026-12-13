@@ -49,4 +49,12 @@ describe('SoundFX export', () => {
     const back = await parse(out);
     expect(back.patterns[0].channels[0].rows[0].note).toBe(edited);
   });
+
+  // batdance.sfx never plays file pattern 2; a grid compacted to the referenced patterns wrote 1024 B less and renumbered positions.
+  it('unedited export with an unreferenced pattern is byte-exact', async () => {
+    const raw = new Uint8Array(readFileSync('public/data/songs/soundfx/batdance.sfx'));
+    const out = await exportBytes(await parse(raw));
+    expect(out.length).toBe(raw.length);
+    expect(diffOffsets(out, raw)).toEqual([]);
+  });
 });

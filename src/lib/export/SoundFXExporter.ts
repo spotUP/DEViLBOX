@@ -297,6 +297,8 @@ export async function exportSoundFX(
   output[SONG_INFO_OFFSET + 1] = 0; // pad byte
 
   // -- Song positions at offset 532 --
+  // Unused entries keep the source bytes: editors fill them differently (zeros, or 0..127 as in batdance.sfx).
+  if (srcFile && srcFile.length >= SONG_INFO_OFFSET + 2 + 128) output.set(srcFile.subarray(SONG_INFO_OFFSET + 2, SONG_INFO_OFFSET + 2 + 128), SONG_INFO_OFFSET + 2);
   for (let i = 0; i < songLength; i++) {
     output[SONG_INFO_OFFSET + 2 + i] = songPositions[i] & 0xFF;
   }

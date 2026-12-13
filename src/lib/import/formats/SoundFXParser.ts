@@ -306,9 +306,10 @@ export async function parseSoundFXFile(
 
   // -- Build patterns ---------------------------------------------------------
   // Each song position points to a block of 256 entries (64 rows * 4 channels)
-  // We deduplicate: unique pattern indices map to TrackerSong patterns
+  // Grid pattern N = file pattern N, every one up to the highest referenced (unreferenced ones included): the
+  // layout's offsets and the exporter address patterns by file index, so a compacted grid wrote the wrong blocks.
 
-  const uniquePatternIndices = [...new Set(songPositions)].sort((a, b) => a - b);
+  const uniquePatternIndices = songPositions.length ? Array.from({ length: highestPosition + 1 }, (_, i) => i) : [];
   const patternIndexMap = new Map<number, number>();
   const patterns: Pattern[] = [];
 
