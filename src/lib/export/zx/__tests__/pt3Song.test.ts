@@ -142,6 +142,27 @@ describe('furnaceToPt3', () => {
     expect(autoEnvPeriod(211, 1, 2)).toBe(26);
     expect(autoEnvPeriod(100, 3, 1)).toBe(2);
   });
+  it('exports 25xx/26xx envelope slides as PT3 C_ENGLS (special command 8), not as lossy effects', () => {
+    // ay.cpp: ayEnvSlideLow += ayEnvSlide each tick, period moves 1 per 8; 26 10 = +2 periods per 50 Hz frame = PT3 delay 1, add 2.
+    const build = (fx: { type: number; value: number }[]) => {
+      const mod = tinyModule();
+      const rows = Array.from({ length: 4 }, (_, r) => ({ note: r === 0 ? 36 : -1, instrument: r === 0 ? 0 : -1, volume: -1, effects: r === 0 ? fx : [] }));
+      Object.assign(mod, { instruments: [{ macros: [{ code: 0, length: 1, loop: 255, release: 255, delay: 0, speed: 1, data: [15] }, { code: 3, length: 1, loop: 255, release: 255, delay: 0, speed: 1, data: [5] }] }] });
+      mod.patterns.set('0_0_0', { rows } as never);
+      return furnaceToPt3(mod);
+    };
+    const plain = build([{ type: 0x23, value: 0x80 }]);
+    const slid = build([{ type: 0x23, value: 0x80 }, { type: 0x26, value: 0x10 }]);
+    expect(slid.lossy.some((x) => /effect 2[56]/.test(x))).toBe(false);
+    expect(slid.module.length - plain.module.length).toBe(4);
+    const m = Array.from(slid.module);
+    // Pattern tail: command 8, the note, then delay and 16-bit add; add / delay = 2 periods per frame at the PT3 clock.
+    const k = m.lastIndexOf(8);
+    const [d, lo, hi] = m.slice(k + 2, k + 5);
+    expect(d).toBeGreaterThan(0);
+    expect((lo + hi * 256) / d).toBeGreaterThan(1.9);
+    expect((lo + hi * 256) / d).toBeLessThan(2.1);
+  });
   it('writes the auto-envelope period from a channel that does not play the envelope (Vectrex_Torture ins7)', () => {
     // ch0: tone-only wave with auto-envelope 1/2; ch1: envelope wave plus a fixed 23xx period on the same row.
     // ay.cpp writes ch0's auto period in the tick after all row effects, so ch1 plays ch0's period, not 0x80.

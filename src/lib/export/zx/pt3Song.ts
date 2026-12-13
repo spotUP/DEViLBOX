@@ -838,6 +838,20 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   // envAutoRow: the row (rowIdx) on which an auto-envelope wrote envPt3; ay.cpp writes it in the tick, after every
   // channel's row effects, so a 23xx/24xx on a later channel of that row does not replace it.
   let envShape = 0, envPeriod = 0, envPt3: number | null = null, envAutoRow = -1;
+  // 25xx/26xx: chip-wide envelope slide (ay.cpp 655-672): every tick envSlideLow += envSlide, the period moves 1 per 8.
+  // PT3 C_ENGLS (pt3player.asm C_ENGLS / CHREGS): every Env_Del frames CurESld += ESldAdd; SETENV zeroes CurESld and CurEDel.
+  let envSlide = 0, envSlideLow = 0;
+  /** C_ENGLS arguments (delay, add lo, add hi) for the PT3 per-frame rate nearest Furnace's at this row's tick rate. */
+  const englsArgs = (hz: number): number[] => {
+    const r = (envSlide / 8) * (clock / srcClock) * (hz / FRAME_HZ);
+    let d = 0, a = 0;
+    for (let k = 1; k <= 255 && r !== 0; k++) {
+      const ak = Math.round(r * k);
+      if (ak !== 0 && (d === 0 || Math.abs(ak / k - r) < Math.abs(a / d - r) - 1e-9)) { d = k; a = ak; }
+      if (d > 0 && Math.abs(a / d - r) < 1e-9) break;
+    }
+    return [d, a & 0xff, (a >> 8) & 0xff];
+  };
   const firstVal = (macros: FurnaceMacro[], code: number): number | null => {
     const mac = macros.find((x) => x.code === code && x.length > 0);
     return mac ? mac.data[0] : null;
@@ -861,11 +875,12 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     let period: number;
     if (num > 0 && den > 0) {
       const tone = Math.max(0, Math.min(4095, Math.round(pt3Period(tune, Math.max(0, Math.min(95, st.n + arpOff)), clock)) + st.shift));
-      period = envPt3 = autoEnvPeriod(tone, num, den); envAutoRow = rowIdx;
+      period = envPt3 = autoEnvPeriod(tone, num, den);
+      envAutoRow = rowIdx;
       // ay.cpp keeps the last num/den a macro wrote in the channel state: a later note without the macros plays it.
       st.autoNum = num; st.autoDen = den;
     } else period = fixedM === null && envPt3 !== null ? envPt3 : Math.round(((fixedM ?? envPeriod) * clock) / srcClock);
-    period = Math.max(0, Math.min(0xffff, period));
+    period = Math.max(0, Math.min(0xffff, Math.round(period)));
     // Shapes 0-3 play as 9 and 4-7 as 15 on the AY; PT3 has no 0x10 + 0 envelope byte.
     const shape = envShape < 4 ? 9 : envShape < 8 ? 15 : envShape;
     return [0x10 + shape, period >> 8, period & 0xff];
@@ -1022,7 +1037,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
       for (let ch = 0; ch < CHANNELS; ch++) {
         const cell = cellAt(ch, o, r);
         const ops: number[] = [], args: number[] = [];
-        let note = 0xd0;
+        let note = 0xd0, slideCmd = false, envSet = false;
         const st = chan[ch];
         // Each pattern sets its channel volume, sample and ornament afresh: identical Furnace patterns then pack to the same PT3 bytes (shared),
         // and the song loop jumps in from the end, where the volume is whatever the last rows left.
@@ -1034,6 +1049,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
           for (const e of cell.effects) {
             if (e.type === 0x00) { st.arp = e.value > 0 ? arpOrnament(e.value) : -1; st.arpV = e.value; }
             if (e.type === 0x22) { envShape = e.value >> 4; st.env22 = (e.value & 15) !== 0; }
+            if (e.type === 0x25 || e.type === 0x26) { envSlide = e.type === 0x25 ? -e.value : e.value; slideCmd = true; }
             if (e.type === 0x29) { st.autoNum = e.value >> 4; st.autoDen = e.value & 15; }
             if (e.type === 0x23) { envPeriod = (envPeriod & 0xff00) | e.value; if (envAutoRow !== rowIdx) envPt3 = null; }
             if (e.type === 0x24) { envPeriod = (envPeriod & 0xff) | (e.value << 8); if (envAutoRow !== rowIdx) envPt3 = null; }
@@ -1151,11 +1167,11 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
               const ob = ornaments[orn], tail = ob.slice(2 + ob[0]), held = (tail[0] << 24) >> 24;
               if (tail.some((x) => x !== tail[0]) && (ins.macros.some((x) => (x.code === MACRO_AUTO_NUM || x.code === MACRO_AUTO_DEN) && x.length > 0) || st.autoNum > 0)) lossy.add('auto-envelope with arpeggio (period follows the row note only)');
               ops.unshift(...envBytes(st, ins.macros, true, held), sample * 2, ...(orn !== st.outOrn ? [0x40 | orn] : []));
-              st.outSample = sample; st.outOrn = orn; st.envOut = true;
+              st.outSample = sample; st.outOrn = orn; st.envOut = true; envSet = true;
             } else if (note === 0xd0 && st.envOut && cell.effects.some((e) => [0x22, 0x23, 0x24, 0x29].includes(e.type))) {
               // Envelope effect without a note: 0xB2..0xBF sets shape 1..14 and the period, keeping the sample.
               const ob = ornaments[orn], eb = envBytes(st, ins.macros, false, (ob[2 + ob[0]] << 24) >> 24);
-              if (eb[0] - 0x10 <= 14) ops.push(0xb1 + eb[0] - 0x10, eb[1], eb[2]);
+              if (eb[0] - 0x10 <= 14) { ops.push(0xb1 + eb[0] - 0x10, eb[1], eb[2]); envSet = true; }
               else lossy.add('envelope shape 15 set without a note (PT3 0xB2..0xBF reaches 1..14)');
             } else if (sample !== st.outSample || orn !== st.outOrn || st.envOut) {
               // On a note row (positions reset anyway) one changed field takes a 1-byte op: 0xD1..0xEF sample (0xD0 would end the row), 0x40..0x4F ornament.
@@ -1164,7 +1180,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
             }
           }
           for (const e of cell.effects) {
-            if (e.type < 0 || [0x00, 0x04, 0x09, 0x0f, 0x0b, 0x0d, 0xf0, 0xfd, 0xfe, 0x21, 0x22, 0x23, 0x24, 0x29, 0xe4, 0xe5].includes(e.type)) continue;
+            if (e.type < 0 || [0x00, 0x04, 0x09, 0x0f, 0x0b, 0x0d, 0xf0, 0xfd, 0xfe, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x29, 0xe4, 0xe5].includes(e.type)) continue;
             if (e.type === 0xe3 && e.value === 0) continue;
             if (e.type === 0x0a && (isNote || e.value <= 0 || (st.baked && o === st.bakeO && r <= st.bakeEnd))) continue;
             if (slideOn(ch) && [0x01, 0x02, 0xe1, 0xe2].includes(e.type)) continue;
@@ -1178,11 +1194,23 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
         }
         const gl = slideOn(ch) ? glissando(chan[ch], spd, delay, carry && prevRow && note === 0xd0 ? { e: prevRow.e[ch], delay: prevRow.delay } : undefined) : null;
         if (gl) { ops.push(gl.op); args.push(...gl.args); }
+        // SETENV stops the PT3 slide (CurEDel = 0) where Furnace's keeps running: restart it after every envelope set.
+        // shortcut: PT3 adds the first step after the frame's register write, one frame after ay.cpp; exact only with a player change.
+        if (slideCmd || (envSet && envSlide !== 0)) { ops.push(0x08); args.unshift(...englsArgs(row.hz)); }
         // The player runs the special commands last-pushed first, so the last op's arguments come first.
         if (ch === 0 && delay !== curDelay) { curDelay = delay; ops.push(0x09); args.unshift(delay); }
         rows[ch].push({ ops, note, args });
       }
       prevRow = { e: rows.map((c) => c[c.length - 1]), delay };
+      // ay.cpp tick(): the slide moves the chip period, so a later note's envelope set writes the slid period.
+      for (let k = 0; k < spd && envSlide !== 0; k++) {
+        envSlideLow += envSlide;
+        for (; envSlideLow > 7 || envSlideLow < -7; envSlideLow -= 8 * Math.sign(envSlideLow)) {
+          const dir = Math.sign(envSlideLow);
+          if (envPt3 !== null) envPt3 = Math.max(0, Math.min(0xffff, envPt3 + (dir * clock) / srcClock));
+          else envPeriod = Math.max(0, Math.min(0xffff, envPeriod + dir));
+        }
+      }
     }
   }
   const patternBytes: number[][][] = orderRows.map((rows) => rows.map((chRows) => {
