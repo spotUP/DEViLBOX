@@ -273,6 +273,24 @@ export function snapToPalette(color: string, palette: readonly string[] | undefi
   return best;
 }
 
+/** Raised edge of the edit-row bar: the look's bar bevel, else its panel or button bevel; none in a flat look. */
+function rowBevel(theme: Theme): ThemeSnapshot['rowBevel'] {
+  const { treatments = [], cssVars = {} } = theme.layers ?? {};
+  const pair = (name: string) => {
+    const light = cssVars[`--ft-${name}-light`];
+    const dark = cssVars[`--ft-${name}-dark`];
+    return light && dark ? { light, dark } : undefined;
+  };
+  const bar = pair('bar');
+  if (bar) return bar;
+  if (treatments.includes('flat')) return undefined;
+  if (treatments.includes('panelFrame') && pair('panel')) return pair('panel');
+  const bevel = treatments.includes('bevel') && pair('bevel');
+  if (bevel) return treatments.includes('bevelTopRight') ? { ...bevel, topRight: true } : bevel;
+  return treatments.includes('panelBevel') || theme.colors.buttonStyle === 'beveled'
+    ? { light: theme.colors.borderLight, dark: theme.colors.border } : undefined;
+}
+
 /** The colours the WebGL pattern renderer worker receives, from a resolved theme. */
 export function themeSnapshot(theme: Theme): ThemeSnapshot {
   const c = theme.colors;
@@ -281,6 +299,7 @@ export function themeSnapshot(theme: Theme): ThemeSnapshot {
     accentSecondary:     c.accentSecondary,
     accentGlow:          c.accentGlow,
     rowCurrent:          c.trackerRowCurrent,
+    rowBevel:            rowBevel(theme),
     bg:                  c.trackerRowEven,
     rowNormal:           c.trackerRowOdd,
     rowHighlight:        c.trackerRowHighlight,

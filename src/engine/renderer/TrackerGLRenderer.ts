@@ -277,6 +277,8 @@ export class TrackerGLRenderer {
     rowHighlight:        [0,0,0,1] as [number,number,number,number],
     rowSecondaryHighlight: [0,0,0,1] as [number,number,number,number],
     rowCurrent:          [0,0,0,1] as [number,number,number,number],
+    rowBevelLight:       null as [number,number,number,number] | null,
+    rowBevelDark:        null as [number,number,number,number] | null,
     cursor:              [0,0,0,1] as [number,number,number,number],
     cursorSecondary:     [0,0,0,1] as [number,number,number,number],
     text:                [0,0,0,1] as [number,number,number,number],
@@ -480,6 +482,8 @@ export class TrackerGLRenderer {
       this.colors.rowHighlight        = parseColor(theme.rowHighlight);
       this.colors.rowSecondaryHighlight = parseColor(theme.rowSecondaryHighlight);
       this.colors.rowCurrent          = parseColor(theme.rowCurrent);
+      this.colors.rowBevelLight       = theme.rowBevel ? parseColor(theme.rowBevel.light) : null;
+      this.colors.rowBevelDark        = theme.rowBevel ? parseColor(theme.rowBevel.dark) : null;
       this.colors.cursor              = parseColor(theme.cursorBg ?? theme.accent);
       this.colors.cursorSecondary     = parseColor(theme.accentSecondary);
       this.colors.text                = parseColor(theme.textNote);
@@ -661,6 +665,14 @@ export class TrackerGLRenderer {
 
     // Edit-row bar: always solid, over the visual background too
     this.addRect(0, centerLineTop, width, rowH, colors.rowCurrent);
+    if (colors.rowBevelLight && colors.rowBevelDark) {
+      const edge = theme.font ? theme.font.sizePx / theme.font.cellPx : 1; // one pixel of the look's font
+      const [left, right] = theme.rowBevel?.topRight ? [colors.rowBevelDark, colors.rowBevelLight] : [colors.rowBevelLight, colors.rowBevelDark];
+      this.addRect(0, centerLineTop, edge, rowH, left);
+      this.addRect(width - edge, centerLineTop, edge, rowH, right);
+      this.addRect(0, centerLineTop, width, edge, colors.rowBevelLight);
+      this.addRect(0, centerLineTop + rowH - edge, width, edge, colors.rowBevelDark);
+    }
 
     // Cursor caret background — drawn behind text so notes remain readable
     if (!pattern.channels[cursor.channelIndex]?.collapsed) {

@@ -1270,7 +1270,7 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
       "roles": {
         "rowBg": "#8888bb",
         "rowAltBg": "#8888bb",
-        "cursorRowBg": "#8888bb",
+        "cursorRowBg": "#334488",
         "cursorRowText": "#ffffff",
         "cursorBg": "#ff0000",
         "cursorText": "#ffffff",
@@ -1298,7 +1298,7 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowBg": "#000000",
         "rowAltBg": "#000000",
         "rowAltBg2": "#000000",
-        "cursorRowBg": "#000000",
+        "cursorRowBg": "#3a404c",
         "cursorRowText": "#22ee44",
         "cursorBg": "#0048d0",
         "cursorText": "#ffc2b8",
@@ -1414,8 +1414,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
       "roles": {
         "rowBg": "#000000",
         "rowAltBg": "#404040",
-        "cursorRowBg": "#000000",
-        "cursorRowText": "#ff0000",
+        "cursorRowBg": "#a0a0a0",
+        "cursorRowText": "#000000",
         "note": "#8080ff",
         "instrument": "#8080ff",
         "volume": "#8080ff",
@@ -1522,8 +1522,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowBg": "#000000",
         "rowAltBg": "#000000",
         "rowAltBg2": "#000000",
-        "cursorRowBg": "#000000",
-        "cursorRowText": "#ffbb00",
+        "cursorRowBg": "#bb44cc",
+        "cursorRowText": "#ffffff",
         "cursorBg": "#ffffff",
         "cursorText": "#0088ee",
         "note": "#ffbb00",
@@ -2222,8 +2222,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
       "roles": {
         "rowBg": "#dddddd",
         "rowAltBg": "#dddddd",
-        "cursorRowBg": "#dddddd",
-        "cursorRowText": "#000000",
+        "cursorRowBg": "#224466",
+        "cursorRowText": "#dddddd",
         "cursorBg": "#00aaff",
         "cursorText": "#224466",
         "note": "#000000",
@@ -2243,7 +2243,7 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
       "roles": {
         "rowBg": "#337799",
         "rowAltBg": "#337799",
-        "cursorRowBg": "#337799",
+        "cursorRowBg": "#000000",
         "cursorRowText": "#ffffff",
         "cursorBg": "#889977",
         "cursorText": "#000000",
@@ -2819,7 +2819,7 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "bg": "#050505",
       "alt": "#050505",
       "beat": "#050505",
-      "cur": "#050505",
+      "cur": "#3a5fb0",
       "curText": "#e0ecff",
       "note": "#e0ecff",
       "ins": "#8fb4ff",
@@ -3421,6 +3421,7 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "font": "topaz"
     },
     "formats": [
+      "fcbsi",
       "uade_bfc",
       "uade_bsi",
       "uade_fc_bsi"

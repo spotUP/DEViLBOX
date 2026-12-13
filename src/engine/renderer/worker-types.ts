@@ -15,6 +15,7 @@ export interface ThemeSnapshot {
   accentSecondary: string;
   accentGlow: string;
   rowCurrent: string;   // solid bar on the edit row
+  rowBevel?: { light: string; dark: string; topRight?: boolean }; // raised edge of that bar in a bevelled look (topRight: light from the top right); unset = flat
   bg: string;
   rowNormal: string;
   rowHighlight: string;

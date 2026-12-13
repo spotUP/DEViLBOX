@@ -125,6 +125,29 @@ describe('edit-row bar', () => {
     renderFrame(2, undefined, visualBg);
     expect(rects.filter(isBar)).toHaveLength(1);
   });
+
+  /** The bar's edge rects: [x, y relative to the bar, w, h, colour name], in the two test bevel colours. */
+  const edges = () => {
+    const barY = rects.find(isBar)!.y;
+    const name = (c: number[]) => ({ '1,0,1': 'light', '0,1,1': 'dark' })[c.slice(0, 3).join(',')];
+    return rects.filter(r => name(r.color)).map(r => [r.x, r.y - barY, r.w, r.h, name(r.color)]);
+  };
+  const rowBevel = { light: '#ff00ff', dark: '#00ffff' };
+
+  it('has no edges in a flat look', () => {
+    renderFrame(2);
+    expect(edges()).toEqual([]);
+  });
+  it('is raised in a bevelled look', () => {
+    renderFrame(2, { ...theme, rowBevel });
+    expect(edges()).toEqual([
+      [0, 0, 1, 24, 'light'], [WIDTH - 1, 0, 1, 24, 'dark'], [0, 0, WIDTH, 1, 'light'], [0, 23, WIDTH, 1, 'dark'],
+    ]);
+  });
+  it('swaps the side edges when the light comes from the top right', () => {
+    renderFrame(2, { ...theme, rowBevel: { ...rowBevel, topRight: true } });
+    expect(edges().slice(0, 2)).toEqual([[0, 0, 1, 24, 'dark'], [WIDTH - 1, 0, 1, 24, 'light']]);
+  });
 });
 
 describe('gutter divider', () => {

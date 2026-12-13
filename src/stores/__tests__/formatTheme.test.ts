@@ -3,7 +3,7 @@ import {
   formatColumnColor,
   resolveTheme, activeFormatThemeKey, themeSnapshot, instrumentGraphColors, snapToPalette, formatThemeRegistry,
   fileThemeKeys, orderThemeKeys, furChipThemeKeys, headerThemeKeys, vuMeterLookScale,
-  type FormatThemeRegistry,
+  pt23LookRegistry, type FormatThemeRegistry,
 } from '../formatTheme';
 import { modernTheme, themes, hardcoreThemes, type Theme, type ThemeColors } from '../useThemeStore';
 
@@ -111,10 +111,39 @@ describe('themeSnapshot cursor roles', () => {
       expect([s.bg, s.rowNormal, s.rowHighlight, s.rowSecondaryHighlight], t.id).not.toContain(s.rowCurrent);
     }
   });
-  it('gives every format look a solid bar', () => {
+  it('gives every format look a solid bar that differs from the plain rows', () => {
     for (const key of Object.keys(formatThemeRegistry.formats)) {
-      expect(themeSnapshot(resolveTheme(modernTheme, modernTheme, on([key]))).rowCurrent, key).toMatch(/^#[0-9a-f]{6}$/i);
+      const s = themeSnapshot(resolveTheme(modernTheme, modernTheme, on([key])));
+      expect(s.rowCurrent, key).toMatch(/^#[0-9a-f]{6}$/i);
+      expect([s.bg, s.rowNormal].map(c => c.toLowerCase()), key).not.toContain(s.rowCurrent.toLowerCase());
     }
+  });
+});
+
+describe('themeSnapshot edit-row bar bevel', () => {
+  const bevelOf = (key: string, reg = pt23LookRegistry()) => themeSnapshot(resolveTheme(modernTheme, modernTheme, on([key]), reg)).rowBevel;
+  const keyOf = (platform: string) => Object.entries(pt23LookRegistry().formats).find(([, d]) => d.platform === platform)![0];
+
+  it('raises the bar in the ProTracker 2.3 look', () => {
+    expect(bevelOf(keyOf('protracker-2-3-devilbox-layout'))).toEqual({ light: expect.any(String), dark: expect.any(String) });
+  });
+  it('raises the bar in the MusicLine look with its button bevel', () => {
+    expect(bevelOf('musicline')).toEqual({ light: '#ffffff', dark: '#000000' });
+  });
+  it('lights the bar from the top right in the OctaMED look', () => {
+    expect(bevelOf(keyOf('octamed'))?.topRight).toBe(true);
+  });
+  it('leaves flat looks and flat app themes without a bevel', () => {
+    for (const key of Object.keys(formatThemeRegistry.formats)) {
+      const t = resolveTheme(modernTheme, modernTheme, on([key]));
+      if (t.layers?.treatments?.includes('flat') && !t.layers.cssVars?.['--ft-bar-light']) expect(themeSnapshot(t).rowBevel, key).toBeUndefined();
+    }
+    expect(themeSnapshot(modernTheme).rowBevel).toBeUndefined();
+  });
+  it('raises the bar in the bevelled app themes', () => {
+    const bevelled = [...themes, ...hardcoreThemes].filter(t => t.colors.buttonStyle === 'beveled');
+    expect(bevelled.length).toBeGreaterThan(0);
+    for (const t of bevelled) expect(themeSnapshot(t).rowBevel, t.id).toEqual({ light: t.colors.borderLight, dark: t.colors.border });
   });
 });
 
