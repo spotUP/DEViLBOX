@@ -20,6 +20,7 @@ import type { FurnaceModule } from '../../import/formats/FurnaceSongParser';
 import type { FurnaceInstrument, FurnaceMacro } from '../../import/formats/furnace/FurnaceInstrumentParser';
 import { convertFurnaceNoteValue } from '../../import/formats/furnace/FurnacePatternParser';
 import { arpFixedNote, arpIsFixed, expandProcMacro } from '../nes/famistudioSong';
+import { FurnaceSpeeds } from '../furnaceSpeeds';
 
 export interface MdsKeyOn { tick: number; ch: number; note: number }
 export interface MdsSong {
@@ -640,10 +641,10 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
   };
 
   // 1. Order flow: (order, start row) pairs until one repeats (the loop target) or FFxx stops the song.
-  const speeds = s.speedPattern?.length ? [...s.speedPattern] : [s.speed1, s.speed2];
+  const speeds = new FurnaceSpeeds(s, m.grooves ?? []);
   const chunks: Array<{ o: number; rows: number[]; ticks: number[] }> = [];
   const seen = new Map<string, number>();
-  let o = 0, start = 0, speedIdx = 0, loopChunk = -1;
+  let o = 0, start = 0, loopChunk = -1;
   while (chunks.length < 4096) {
     const key = `${o}:${start}`;
     if (seen.has(key)) { loopChunk = seen.get(key)!; break; }
@@ -653,15 +654,14 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
     let next: [number, number] | null = null, stop = false;
     for (let r = start; r < s.patLen && !next && !stop; r++) {
       for (let ch = 0; ch < nCh; ch++) for (const e of cellAt(ch, o, r)?.effects ?? []) {
-        if (e.type === 0x09 && e.value > 0) speeds[0] = e.value;
-        if (e.type === 0x0f && e.value > 0) speeds[speeds.length > 1 ? 1 : 0] = e.value;
+        speeds.effect(e.type, e.value);
         if (e.type === 0x0b) next = [e.value, 0];
         if (e.type === 0x0d && !next) next = [o + 1, e.value];
         if (e.type === 0xff) stop = true;
       }
       c.rows.push(r);
       {
-        const sp = speeds[speedIdx++ % speeds.length];
+        const sp = speeds.next();
         if (sp % rowDiv) lossy.add(`row speed ${sp} not divisible by ${rowDiv} (tick rate above the driver maximum, row length rounded)`);
         c.ticks.push(Math.max(1, Math.round(sp / rowDiv)));
       }

@@ -26,3 +26,19 @@ describe('Banjo export: Furnace E1xy / E2xy shorthand slides', () => {
     expect(find(bytes, [SLIDE_PORTA, 8, LEGATO_ON, NOTE_ON | (first - 3), LEGATO_OFF])).toBeGreaterThanOrEqual(0);
   });
 });
+
+describe('Banjo export: Furnace 0F speed', () => {
+  const SET_SPEED_1 = 0x1a, SET_SPEED_2 = 0x1b;
+  const speed = (oneSpeed: boolean) =>
+    convertPattern((r) => [{ ...empty, effects: [{ type: 0x0f, value: 3 }] }][r], 1, 0, 1, 0, 0, new Lossy(), undefined, oneSpeed);
+  it('0F in a one-speed song sets both alternating driver speeds, as Furnace sets its only speed', () => {
+    const b = speed(true);
+    expect(find(b, [SET_SPEED_1, 3])).toBeGreaterThanOrEqual(0);
+    expect(find(b, [SET_SPEED_2, 3])).toBeGreaterThanOrEqual(0);
+  });
+  it('0F in a two-speed song sets speed 2 only', () => {
+    const b = speed(false);
+    expect(find(b, [SET_SPEED_2, 3])).toBeGreaterThanOrEqual(0);
+    expect(find(b, [SET_SPEED_1, 3])).toBe(-1);
+  });
+});

@@ -156,7 +156,7 @@ interface NoiseState { mode: number; note: (nv: number) => number }
 /** One channel pattern as Banjo commands (json2sms pattern loop, SN76489 channel). */
 export function convertPattern(
   cellAt: (r: number) => { note: number; octave: number; instrument: number; volume: number; effects: { type: number; value: number }[] } | undefined,
-  rows: number, sub: number, tb1: number, nIns: number, transpose: number, lossy: Lossy, noise?: NoiseState,
+  rows: number, sub: number, tb1: number, nIns: number, transpose: number, lossy: Lossy, noise?: NoiseState, oneSpeed = false,
 ): number[] {
   const out: number[] = [];
   // curNote: the Banjo note the channel last keyed or slid to (-1 = none yet in this pattern); legato: EAxx state in this pattern.
@@ -189,7 +189,9 @@ export function convertPattern(
         push(GAME_GEAR_PAN, left | right, mask | (mask << 4));
       } else if (t === 0x0b) push(ORDER_JUMP, v);
       else if (t === 0x0d) push(ORDER_NEXT);
-      else if (t === 0x09) { if (v) push(SET_SPEED_1, v * tb1); }
+      // Furnace: in a one-speed song 09 and 0F both set the only speed; Banjo alternates speed 1 and 2, so both get it.
+      // shortcut: grooves are not followed (09 then selects a groove in Furnace); upgrade when an SN7 song uses them.
+      else if (t === 0x09 || (t === 0x0f && oneSpeed)) { if (v) { push(SET_SPEED_1, v * tb1); if (oneSpeed) push(SET_SPEED_2, v * tb1); } }
       else if (t === 0x0f) { if (v) push(SET_SPEED_2, v * tb1); }
       else if (t === 0xed) push(NOTE_DELAY, v * tb1);
       else if (!HANDLED_EFFECTS.has(t)) lossy.add(`effect ${t.toString(16).toUpperCase().padStart(2, '0')}xx (not in Banjo)`);
@@ -281,7 +283,7 @@ export function furnaceToBanjo(m: FurnaceModule, subsong: number, layout: BanjoL
       const startMode = noise.mode;
       const key = ch === 3 ? `${ch}_${pat}_${startMode}` : `${ch}_${pat}`;
       orderKeys[ch][o] = key;
-      const b = convertPattern((r) => cellAt(ch, pat, r), s.patLen, ch, tb1, instruments.length, ch < 3 ? transpose : 0, lossy, ch === 3 ? noise : undefined);
+      const b = convertPattern((r) => cellAt(ch, pat, r), s.patLen, ch, tb1, instruments.length, ch < 3 ? transpose : 0, lossy, ch === 3 ? noise : undefined, s.speedPattern?.length === 1);
       if (patAddr.has(key)) continue;
       patAddr.set(key, at);
       patBlobs.push(b);

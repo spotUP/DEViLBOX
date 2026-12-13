@@ -226,3 +226,33 @@ describe('furnaceToPt3', () => {
     expect(periods([noise], [row(-1, -1, [{ type: 0x21, value: 11 }]), row(), row(), row()])).toEqual(Array(24).fill(20));
   });
 });
+
+/** Row length follows Furnace's speed state (playback.cpp: 09/0F in processRowPre, F0 in processRow, nextRow alternation). */
+describe('furnaceToPt3 row length', () => {
+  type Fx = { type: number; value: number };
+  const withRows = (fx: Record<number, Fx[]>, sub: Record<string, unknown> = {}, extra: Record<string, unknown> = {}): FurnaceModule => {
+    const mod = Object.assign(tinyModule(), extra);
+    const rows = (mod.patterns.get('0_0_0') as unknown as { rows: { effects: Fx[] }[] }).rows;
+    for (const [r, e] of Object.entries(fx)) rows[Number(r)].effects = e;
+    Object.assign(mod.subsongs[0], sub);
+    return mod;
+  };
+  it('0F in a one-speed song changes the only speed, no alternation', () => {
+    // Furnace: 6, 3, 3, 3 ticks at 50 Hz.
+    expect(furnaceToPt3(withRows({ 1: [{ type: 0x0f, value: 3 }] }, { speedPattern: [6] })).frames).toBe(15);
+  });
+  it('0F in an old two-speed file (no speed list) sets speed 2, which alternates', () => {
+    // Furnace reads old files as two speeds (song.cpp): 6, 3, 6, 3.
+    expect(furnaceToPt3(withRows({ 1: [{ type: 0x0f, value: 3 }] })).frames).toBe(18);
+  });
+  it('09 with grooves selects the groove and restarts it', () => {
+    const grooves = [{ len: 2, val: [4, 2, ...Array(14).fill(0)] }];
+    expect(furnaceToPt3(withRows({ 1: [{ type: 0x09, value: 0 }] }, { speedPattern: [6] }, { grooves })).frames).toBe(16);
+  });
+  it('F0 changes the tick rate from its row on', () => {
+    // F0 250 = 100 Hz: rows 2 and 3 take 3 frames each.
+    const r = furnaceToPt3(withRows({ 2: [{ type: 0xf0, value: 250 }] }, { speedPattern: [6] }));
+    expect(r.frames).toBe(18);
+    expect(r.lossy.join()).not.toMatch(/effect F0 ?$/m);
+  });
+});

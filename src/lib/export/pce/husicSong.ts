@@ -11,6 +11,7 @@ import type { FurnaceInstrument, FurnaceMacro } from '../../import/formats/furna
 import { convertFurnaceNoteValue } from '../../import/formats/furnace/FurnacePatternParser';
 import { Lossy } from '../md/mdsSong';
 import { expandProcMacro } from '../nes/famistudioSong';
+import { FurnaceSpeeds } from '../furnaceSpeeds';
 import { furnaceSamplePcm } from '../../furnace/furnaceSampleDecode';
 
 /** dataBank/dataStart/dataEnd: free tail of the HuC data bank (MPR3, $6000-$7FFF), measured by tools/build-pce-player.sh. */
@@ -147,14 +148,13 @@ export function furnaceToHusic(m: FurnaceModule, subsong: number, player: Uint8A
   // 1. Linear row order with Furnace's speed / jump rules, until a row repeats (the loop point).
   const rows: Array<{ o: number; r: number; tick: number; ticks: number; speed: number }> = [];
   const seen = new Map<number, number>();
-  let stopped = false, o = 0, r = 0, tick = 0, speedIdx = 0, sp1 = s.speed1, sp2 = s.speed2, loopRow = 0;
+  let stopped = false, o = 0, r = 0, tick = 0, loopRow = 0;
   // Virtual tempo (FDxx / FExx): Furnace adds N to an accumulator each engine tick and counts one row tick per D in it, so a row
   // of L row ticks lasts until the engine tick that brings the count to L. Effects inside a row (EDxx, ECxx, macros) stay on engine ticks.
   // Engine tick 0 already adds N once: its first row tick starts row 0, the rest count toward row 0.
   let vtN = s.virtualTempo > 0 ? s.virtualTempo : 150, vtD = s.virtualTempoD > 0 ? s.virtualTempoD : 150, acc = vtN - vtD, credit = 0;
   while (acc >= vtD) { acc -= vtD; credit++; }
-  const groove = s.speedPattern && s.speedPattern.length > 2 ? s.speedPattern : undefined;
-  if (s.speedPattern?.length && !groove) { sp1 = s.speedPattern[0]; sp2 = s.speedPattern[1] ?? s.speedPattern[0]; }
+  const speeds = new FurnaceSpeeds(s, m.grooves ?? []);
   for (;;) {
     const key = o * 4096 + r;
     const again = seen.get(key);
@@ -163,17 +163,16 @@ export function furnaceToHusic(m: FurnaceModule, subsong: number, player: Uint8A
     seen.set(key, rows.length);
     let jump = -1, brk = -1;
     for (let ch = 0; ch < CHANNELS; ch++) for (const { type: t, value: v } of fxOf(ch, o, r)) {
-      if (t === 0x09 && v) sp1 = v; else if (t === 0x0f && v) sp2 = v; else if (t === 0x0b) jump = v; else if (t === 0x0d) brk = v;
+      if (t === 0x09 || t === 0x0f) speeds.effect(t, v); else if (t === 0x0b) jump = v; else if (t === 0x0d) brk = v;
       else if (t === 0xfd && v) vtN = v; else if (t === 0xfe && v) vtD = v; else if (t === 0xff) stopped = true;
     }
-    const rowTicks = Math.max(1, (groove ? groove[speedIdx % groove.length] : speedIdx % 2 ? sp2 : sp1) * tb1);
+    const rowTicks = Math.max(1, speeds.next() * tb1);
     const start = tick;
     while (credit < rowTicks) { tick++; acc += vtN; while (acc >= vtD) { acc -= vtD; credit++; } }
     credit -= rowTicks;
     // shortcut: rows shorter than one engine tick (N > D * speed) keep one tick each; such songs drift.
     if (tick === start) tick++;
     rows.push({ o, r, tick: start, ticks: tick - start, speed: rowTicks });
-    speedIdx++;
     // FFxx: Furnace stops when this row's ticks run out (playback.cpp shallStopSched); the tracks then loop on one silent frame.
     if (stopped) break;
     if (jump >= 0 || brk >= 0) { o = jump >= 0 ? jump : o + 1; r = brk >= 0 ? brk : 0; }

@@ -16,6 +16,7 @@ import type { FurnaceMacro } from '../../import/formats/furnace/FurnaceInstrumen
 import type { FurnacePatternCell } from '../../import/formats/furnace/FurnacePatternParser';
 import { convertFurnaceNoteValue } from '../../import/formats/furnace/FurnacePatternParser';
 import { tapBlock, header, codeBlocks, basicLoader } from './zxTap';
+import { FurnaceSpeeds } from '../furnaceSpeeds';
 
 export interface Pt3Song { module: Uint8Array; lossy: string[]; channelsWithNotes: boolean[]; frames: number }
 
@@ -613,27 +614,43 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     return { n: edge, shift: want - Math.round(pt3Period(tune, edge, clock)) };
   };
 
-  // Rows: Furnace speeds cycle per row (groove); 09 sets speed 1, 0F speed 2. Each row's PT3 delay is the frame
-  // difference of the accumulated tick time, so 60 Hz songs and odd speeds keep their timing within one frame.
-  const speeds = s.speedPattern?.length ? [...s.speedPattern] : s.speed2 !== s.speed1 ? [s.speed1, s.speed2] : [s.speed1];
-  /** Ticks of row (o, r), the idx-th played row; its 09 and 0F change the speed list first. */
-  const rowTicks = (list: number[], idx: number, o: number, r: number): number => {
-    for (let ch = 0; ch < CHANNELS; ch++) for (const e of cellAt(ch, o, r)?.effects ?? []) {
-      if (e.type === 0x09 && e.value > 0) list[0] = e.value;
-      if (e.type === 0x0f && e.value > 0) { if (list.length < 2) list.push(list[0]); list[1] = e.value; }
+  // Rows: one timeline over the played order. Ticks come from Furnace's speed state (FurnaceSpeeds: 09, 0F, grooves); F0
+  // (rate = value * 2 / 5, at least 1 Hz) and FD/FE (virtual tempo) change the tick rate from their row on (playback.cpp).
+  // A rate segment starts at frame segF; segTick is the row's first tick in it. Each row's PT3 delay is the frame difference
+  // of the accumulated time, so 60 Hz songs and odd speeds keep their timing within one frame.
+  // shortcut: macros, vibrato, arps and noise keep the start rate (tickHz), and only channels A-C are read; upgrade if a song
+  // changes rate under held notes or sets the speed from a second chip's channel.
+  const timeline: Array<{ ticks: number; hz: number; segF: number; segTick: number }> = [];
+  {
+    const sp = new FurnaceSpeeds(s, m.grooves ?? []);
+    let div = baseHz, hz = tickHz, segF = 0, segTick = 0;
+    let vtN = s.virtualTempo > 0 ? s.virtualTempo : 150, vtD = s.virtualTempoD > 0 ? s.virtualTempoD : 150;
+    for (let o = 0; o < endOrder; o++) for (let r = 0; r < orderLen[o]; r++) {
+      for (let ch = 0; ch < CHANNELS; ch++) for (const e of cellAt(ch, o, r)?.effects ?? []) {
+        sp.effect(e.type, e.value);
+        const v = e.value < 0 ? 0 : e.value & 255;
+        if (e.type === 0xfd && v > 0) vtN = v;
+        else if (e.type === 0xfe && v > 0) vtD = v;
+        else if (e.type === 0xf0) div = Math.max(1, (v * 2) / 5);
+      }
+      const rowHz = (div * vtN) / vtD;
+      if (Math.abs(rowHz - hz) > 1e-9) { segF += (segTick * FRAME_HZ) / hz; segTick = 0; hz = rowHz; }
+      const ticks = sp.next();
+      timeline.push({ ticks, hz, segF, segTick });
+      segTick += ticks;
     }
-    return list[idx % list.length];
-  };
+    if (timeline.some((t) => t.hz !== tickHz)) lossy.add('tick rate change (F0/FD/FE): row lengths follow it, macros, vibrato and noise keep the start rate');
+  }
   /** The AY has one noise register (R6). In Furnace only a step of a running noise macro (31 - value) or effect 21xx
    * writes it, the last channel wins, and the value stays for every later noise-on frame of any channel (ay.cpp tick,
    * macroInt.cpp doMacro). r6: the register after each tick of the song; starts: the ticks where each channel's sample starts or stops.
    * shortcut: a looped song plays the first pass's values again; upgrade if a song starts on noise without setting it. */
   const noiseTimeline = (): { r6: number[]; starts: number[][] } => {
-    const list = [...speeds], r6: number[] = [], starts: number[][] = [[], [], []];
+    const r6: number[] = [], starts: number[][] = [[], [], []];
     const run = starts.map(() => ({ ins: 0, mac: undefined as FurnaceMacro | undefined, pos: 0, wait: 0, began: false, released: false, on: false }));
     let idx = 0, reg = 0;
     for (let o = 0; o < endOrder; o++) for (let r = 0; r < orderLen[o]; r++) {
-      const spd = rowTicks(list, idx++, o, r);
+      const spd = timeline[idx++].ticks;
       for (const [ch, c] of run.entries()) {
         const cell = cellAt(ch, o, r);
         if (!cell) continue;
@@ -672,7 +689,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   const noise = noiseTimeline();
   /** R6 per tick from the channel's note at tick t0 to its next note. */
   const noiseFrom = (ch: number, t0: number): number[] => noise.r6.slice(t0, noise.starts[ch].find((x) => x > t0) ?? noise.r6.length);
-  let speedIdx = 0, ticksAt = 0, frames = 0, curDelay = -1, firstDelay = -1;
+  let rowIdx = 0, row = timeline[0], ticksAt = 0, frames = 0, curDelay = -1, firstDelay = -1;
   const chan = [0, 1, 2].map(() => ({ ins: -1, arp: -1, shift: 0, outSample: -1, outOrn: -1, n: 0, env22: false, autoNum: 0, autoDen: 0, envOut: false,
     // Furnace slide: note (nv), pitch in 1/128 note, target, speed per tick (0 = none), E1/E2 (target becomes the note).
     // engine.cpp reset: vibratoFine 4 with non-linear pitch (linearPitch 0), else 15.
@@ -759,12 +776,12 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     const moving = posAt.some((x) => x !== st.pos);
     st.pos = p;
     if (!moving) { const was = st.gl; st.gl = ''; return was ? [0, 0, 0] : null; }
-    const t0 = ticksAt - spd, f0 = frames - n;
+    const f0 = frames - n;
     // PT3 adds the slide in period units to the ornament-shifted tone: fit it at the step the ornament holds.
     const ob = ornaments[st.outOrn] ?? ornaments[0], held = (ob[2 + ob[0]] << 24) >> 24;
     const base = pt3Period(tune, Math.max(0, Math.min(95, st.n + held)), clock) + st.shift;
     const want = Array.from({ length: n + 1 }, (_, f) => {
-      const k = Math.max(0, Math.min(spd - 1, Math.floor(((f0 + f + 0.5) * tickHz) / FRAME_HZ) - t0));
+      const k = Math.max(0, Math.min(spd - 1, Math.floor(((f0 + f + 0.5 - row.segF) * row.hz) / FRAME_HZ) - row.segTick));
       return clock / (16 * posHz(posAt[k]) * 2 ** (held / 12)) - base - st.cur;
     });
     const b0 = base + st.cur;
@@ -788,7 +805,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     return [d, s & 0xff, (s >> 8) & 0xff];
   };
   /** Furnace channel volume per tick from the note at (o, r) to the next note or note off in that pattern; rows past the
-   *  pattern end keep the slide running. end: last row looked at. shortcut: speed changes during the note are not seen. */
+   *  pattern end keep the slide running. end: last row looked at. shortcut: rows past the song end repeat the last row length. */
   const volumeCurve = (ch: number, o: number, r: number, vol: number, speed: number): { curve: number[]; end: number; slid: boolean } => {
     const curve: number[] = [], maxT = Math.ceil((MAX_TICKS * tickHz) / FRAME_HZ) + 1;
     let end = r, slid = false;
@@ -800,7 +817,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
         for (const e of c?.effects ?? []) if (e.type === 0x0a) speed = volSlideSpeed(e.value);
         end = rr;
       }
-      for (let t = 0, spd = speeds[(speedIdx - 1 + k) % speeds.length]; t < spd; t++) {
+      for (let t = 0, spd = timeline[Math.min(timeline.length - 1, rowIdx - 1 + k)].ticks; t < spd; t++) {
         if (speed !== 0) { slid = true; vol += speed; if (vol <= 0 || vol >= VOL_TOP) { vol = Math.max(0, Math.min(VOL_TOP, vol)); speed = 0; } }
         curve.push(vol);
       }
@@ -812,10 +829,11 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   for (let o = 0; o < endOrder; o++) {
     const rows: Array<{ ops: number[]; note: number; args: number[] }[]> = [[], [], []];
     for (let r = 0; r < orderLen[o]; r++) {
-      const spd = rowTicks(speeds, speedIdx++, o, r);
+      row = timeline[rowIdx++];
+      const spd = row.ticks;
       ticksAt += spd;
       // Round half down: a tick at exactly the half-frame belongs to the frame whose midpoint it reaches (same convention as frameTicks).
-      let delay = Math.ceil((ticksAt * FRAME_HZ) / tickHz - 0.5 - 1e-9) - frames;
+      let delay = Math.ceil(row.segF + ((row.segTick + spd) * FRAME_HZ) / row.hz - 0.5 - 1e-9) - frames;
       if (delay < 1) { lossy.add('row shorter than one 50 Hz frame (lengthened)'); delay = 1; }
       if (delay > 255) { lossy.add('row longer than 255 frames (cut)'); delay = 255; }
       frames += delay;
@@ -937,7 +955,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
             }
           }
           for (const e of cell.effects) {
-            if (e.type < 0 || [0x00, 0x04, 0x09, 0x0f, 0x0b, 0x0d, 0x21, 0x22, 0x23, 0x24, 0x29, 0xe4, 0xe5].includes(e.type)) continue;
+            if (e.type < 0 || [0x00, 0x04, 0x09, 0x0f, 0x0b, 0x0d, 0xf0, 0xfd, 0xfe, 0x21, 0x22, 0x23, 0x24, 0x29, 0xe4, 0xe5].includes(e.type)) continue;
             if (e.type === 0xe3 && e.value === 0) continue;
             if (e.type === 0x0a && (isNote || e.value <= 0 || (st.baked && o === st.bakeO && r <= st.bakeEnd))) continue;
             if (slideOn(ch) && [0x01, 0x02, 0xe1, 0xe2].includes(e.type)) continue;
