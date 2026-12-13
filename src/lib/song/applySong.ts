@@ -154,7 +154,7 @@ async function applyProjectExtras(x: ProjectExtras): Promise<void> {
   }
 }
 
-/** Hand a GoatTracker song to the GTUltra store: loaded now if its engine is up, else when it comes up (useGTUltraEngineInit). */
+/** Hand a GoatTracker song to the GTUltra store: loaded now if its engine is up, else when the engine started here comes up. */
 async function fillGTUltraStore(bytes: Uint8Array, name: string): Promise<void> {
   const { useGTUltraStore } = await import('@/stores/useGTUltraStore');
   const gt = useGTUltraStore.getState();
@@ -165,6 +165,20 @@ async function fillGTUltraStore(bytes: Uint8Array, name: string): Promise<void> 
     gt.setPendingSongData(new Uint8Array(bytes));
   }
   gt.setSongName(name);
+  // The engine lives as long as the song, not as long as GTUltraView: Grid, Piano Roll and
+  // Matrix unmount the view and must keep the song playing. The tracker store mirrors the song.
+  const { startGTUltraEngine } = await import('@/engine/gtultra/startGTUltraEngine');
+  const { installGTTrackerProjection } = await import('@/engine/gtultra/gtTrackerProjection');
+  installGTTrackerProjection();
+  void startGTUltraEngine();
+}
+
+/** A song that is not GoatTracker ends the GoatTracker song's engine, unless its instruments play through it. */
+async function releaseGTUltraEngine(song: SongToApply): Promise<void> {
+  if (song.instruments.some((i) => i.synthType === 'GTUltraSynth')) return;
+  const { useGTUltraStore } = await import('@/stores/useGTUltraStore');
+  if (!useGTUltraStore.getState().engine) return;
+  (await import('@/engine/gtultra/startGTUltraEngine')).stopGTUltraEngine();
 }
 
 /** Replace the current song with `song`. */
@@ -232,6 +246,7 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
   // the applied song's bytes (a file open, a restore, a tab and a sync all
   // arrive here), never written beside it by an opener.
   if (song.engine.goatTrackerData) await fillGTUltraStore(song.engine.goatTrackerData, song.metadata.name);
+  else await releaseGTUltraEngine(song);
 
   const transport = useTransportStore.getState();
   transport.setBPM(song.bpm);

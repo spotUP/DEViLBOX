@@ -940,6 +940,10 @@ export const useTrackerStore = create<TrackerStore>()(
       pushEditAction('EDIT_CELL', 'Edit cell', patternIndex, beforePattern, get().patterns[patternIndex]);
       // Apply the edit to a Furnace song: its native data, and the sequencer while it runs
       syncFurnaceCell(channelIndex, patternIndex, rowIndex, cellUpdate);
+      // GoatTracker: the grid is a projection of the GT Ultra song; write the cell into WASM
+      if (useFormatStore.getState().editorMode === 'goattracker') {
+        void import('@engine/gtultra/gtTrackerProjection').then((m) => m.sendGTGridEdit(patternIndex, channelIndex, rowIndex, cellUpdate));
+      }
       // Sync edit to OpenMPT soundlib if loaded (MOD/XM/IT/S3M)
       // Bridge is the primary edit path for libopenmpt formats — statically imported
       // to eliminate the async window where the store and soundlib could diverge.

@@ -135,12 +135,11 @@ describe('per-value limits', () => {
     expect(trackerViewFits(songCapabilities({}, LIMITS), 'grid')).toBe(true);
   });
 
-  it('GoatTracker keeps the Tracker view: Grid would unmount GTUltraView (engine stops) and show the blank placeholder', () => {
+  it('GoatTracker opens Grid, Piano Roll and Matrix: its song is projected into the tracker store (gtTrackerProjection)', () => {
     const gt = songCapabilities({ editorMode: 'goattracker' });
-    expect(trackerViewFits(gt, 'tracker')).toBe(true);
-    for (const mode of ['grid', 'pianoroll', 'matrix']) expect(trackerViewFits(gt, mode)).toBe(false);
-    // SID Factory II fills the tracker store from its parser, so its grid has data.
-    expect(trackerViewFits(songCapabilities({ editorMode: 'sidfactory2' }), 'grid')).toBe(true);
+    for (const mode of ['tracker', 'grid', 'pianoroll', 'matrix']) expect(trackerViewFits(gt, mode)).toBe(true);
+    // A stream format has no row grid.
+    expect(trackerViewFits(songCapabilities({ activeFormatId: 'sid' }), 'grid')).toBe(false);
   });
 });
 

@@ -343,8 +343,8 @@ export function formatColumnVisibility<T extends { volume: boolean; effect2: boo
 
 /**
  * Tracker sub-views a song can open: Matrix, Grid and Piano Roll edit the tracker store's pattern grid,
- * so a stream format, or one whose editor keeps its patterns in its own store (GoatTracker), keeps Tracker only.
+ * so a stream format keeps Tracker only. GoatTracker projects its song into that store (gtTrackerProjection).
  */
 export function trackerViewFits(caps: Pick<SongCapabilities, 'has' | 'ui'>, mode: string): boolean {
-  return mode === 'tracker' || (caps.has('pattern-grid') && caps.ui?.sharedPatternStore !== false);
+  return mode === 'tracker' || caps.has('pattern-grid');
 }
