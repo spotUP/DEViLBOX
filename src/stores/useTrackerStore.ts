@@ -77,6 +77,9 @@ import { useUIStore } from './useUIStore';
 import { notify } from './useNotificationStore';
 import * as OpenMPTEditBridge from '@engine/libopenmpt/OpenMPTEditBridge';
 
+/** Set while a grid edit runs through the Hively editor, which writes the tracker grid back through setCell. */
+let hivelyEditInFlight = false;
+
 // ── Debounced WASM engine re-export on cell edit ────────────────────────────
 // For non-UADE WASM engines (MusicLine, PumaTracker), edits require
 // re-exporting the TrackerSong to native format and reloading the engine.
@@ -1017,6 +1020,22 @@ export const useTrackerStore = create<TrackerStore>()(
               SunVoxEngine.getInstance().setPatternEvent(handle, patternIndex, channelIndex, rowIndex, nn, vv, mm, ccee, xxyy);
             });
           }).catch(() => { /* SunVox not active */ });
+        }
+      }
+      // HivelyTracker / AHX: route the grid edit through the Hively editor's
+      // own path (native track step + HivelyEngine.setTrackStep + projection
+      // to every position sharing the track). One tracker pattern per position.
+      // shortcut: note and instrument only; effects need an inverse of
+      // mapHvlEffect, add it when grid effect edits on Hively are wanted.
+      if (!hivelyEditInFlight && useFormatStore.getState().hivelyNative) {
+        const fields = (['note', 'instrument'] as const).filter((k) => cellUpdate[k] !== undefined);
+        if (fields.length) {
+          void import('@/components/hively/hivelyEdit').then(({ editHivelyCell }) => {
+            hivelyEditInFlight = true;
+            try {
+              for (const k of fields) editHivelyCell(patternIndex, channelIndex, rowIndex, k, cellUpdate[k] as number);
+            } finally { hivelyEditInFlight = false; }
+          }).catch(() => { /* Hively editor not loadable */ });
         }
       }
       // Sync edit to PreTracker WASM engine (direct cell write)
