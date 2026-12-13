@@ -7,7 +7,7 @@
 import type { FurnaceConfig } from '@typedefs/instrument';
 import { encodeInstrumentAsINS2, type FurnaceInstrument } from '@lib/import/formats/furnace/FurnaceInstrumentParser';
 import { instrumentFromIns2Wasm, type FurnaceInstrumentFile } from '@lib/import/wasm/FurnaceFileOps';
-import { FUR_EXPORT_VERSION } from './FurnaceModuleExporter';
+import { FUR_EXPORT_VERSION, toFileMacro } from './FurnaceModuleExporter';
 import { resolveInsType } from './FurnaceInstrumentEncoder';
 
 /** The file-level view of a store instrument: every chip block the config carries, FM operators when it has them. */
@@ -17,10 +17,10 @@ function toFileInstrument(name: string, cfg: FurnaceConfig): FurnaceInstrument {
     name,
     type: resolveInsType(cfg),
     fm: cfg.operators.length > 0 ? cfg : undefined,
-    macros: cfg.macros.filter((m) => m.data.length > 0),
+    macros: cfg.macros.filter((m) => m.data.length > 0).map(toFileMacro),
     samples: [],
     wavetables: [],
-    opMacroArrays: cfg.opMacroArrays?.map((a) => a.filter((m) => m.data.length > 0)),
+    opMacroArrays: cfg.opMacroArrays?.map((a) => a.filter((m) => m.data.length > 0).map(toFileMacro)),
     ...{ gb, c64, snes, n163, fds, es5506, multipcm, soundUnit, esfm, sid2 },
   } as unknown as FurnaceInstrument;
 }

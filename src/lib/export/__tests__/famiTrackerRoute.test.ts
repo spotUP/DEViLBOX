@@ -69,16 +69,24 @@ describe('FamiTracker route', () => {
       const orig = await loadFurFileWasm(new Uint8Array(bytes).buffer as ArrayBuffer);
       const newPat = (sub.orders[1][0] + 1) % 256;
       sub.orders[1][0] = newPat;
-      const ins = song.instruments.find((i) => i.furnace?.furnaceIndex === 0)!;
+      // a parameter edit too, not only the name: the first macro step of the first instrument that has a macro
+      const ins = song.instruments.find((i) => i.furnace?.furnaceIndex !== undefined && (i.furnace.macros[0]?.data.length ?? 0) > 0)!;
+      expect(ins).toBeDefined();
+      const editedIdx = ins.furnace!.furnaceIndex!;
       ins.name = 'Edited lead';
+      const macro = ins.furnace!.macros[0];
+      const newStep = macro.data[0] === 5 ? 6 : 5;
+      macro.data[0] = newStep;
       const out = await exportNativeSong(song);
       const back = await loadFurFileWasm(new Uint8Array(out!.data).buffer as ArrayBuffer);
       expect(back.nativeData.subsongs[0].orders[1][0]).toBe(newPat);
       expect(back.nativeData.subsongs[0].orders[0]).toEqual(sub.orders[0].slice(0, sub.ordersLen));
       const backIns = await instrumentsFromLoaded(back);
-      expect(backIns.find((i) => i.furnace?.furnaceIndex === 0)?.name).toBe('Edited lead');
+      const backEdited = backIns.find((i) => i.furnace?.furnaceIndex === editedIdx);
+      expect(backEdited?.name).toBe('Edited lead');
+      expect(backEdited?.furnace?.macros.find((m) => m.code === macro.code)?.data[0]).toBe(newStep);
       // unedited instruments are Furnace's own bytes, not the TS encoder's
-      for (let i = 1; i < orig.instrumentBinaries.length; i++) expect(back.instrumentBinaries[i]).toEqual(orig.instrumentBinaries[i]);
+      for (let i = 0; i < orig.instrumentBinaries.length; i++) if (i !== editedIdx) expect(back.instrumentBinaries[i]).toEqual(orig.instrumentBinaries[i]);
     }, 120_000);
   });
 

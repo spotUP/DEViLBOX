@@ -446,7 +446,8 @@ function encodeRows(rows: FileCell[]): Bytes {
 
 // -- Instruments ------------------------------------------------------------------
 
-function toFileMacro(m: FurnaceMacro): FileMacro {
+/** A store macro in the field shape encodeInstrumentAsINS2 reads (length, 255 = no loop/release). */
+export function toFileMacro(m: FurnaceMacro): FileMacro {
   return {
     code: m.code ?? 0,
     length: Math.min(255, m.data.length),
