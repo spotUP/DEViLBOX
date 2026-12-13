@@ -2,7 +2,7 @@
  * The format setting defaulted Chuck Biscuits (.cba, an Atari ST format that
  * UADE, an Amiga player, cannot play) to 'uade', while the .cba import route
  * ignored the setting and always used libopenmpt. The route now honours the
- * setting: 'native' runs our ChuckBiscuitsParser, anything else libopenmpt.
+ * setting: 'native' runs our ChuckBiscuitsParser, anything else libopenmpt. A ChipTracker module named .cba opens as ChipTracker.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -37,10 +37,13 @@ describe('Chuck Biscuits routing follows the setting', () => {
     expect(song?.libopenmptFileData?.byteLength).toBe(cba.byteLength);
   });
 
-  it("a .cba that is not Chuck Biscuits (jukebox chiptracker.cba) still goes to libopenmpt", async () => {
+  // 74ee8d229e: the corpus chiptracker.cba is a ChipTracker (KRIS) module and opens on the ChipTracker parser, whose export is byte-exact.
+  it("a .cba that is a ChipTracker module (jukebox chiptracker.cba) opens as ChipTracker, not Chuck Biscuits or libopenmpt", async () => {
     const { tryRouteFormat } = await import('../parsers/AmigaFormatParsers');
-    const song = await tryRouteFormat(otherBuf(), 'chiptracker.cba', 'chiptracker.cba', { chuckBiscuits: 'native' } as never, 0);
-    expect(song).toBe(LIBOPENMPT_SONG);
+    const song = await tryRouteFormat(otherBuf(), 'chiptracker.cba', 'chiptracker.cba', { chuckBiscuits: 'native', kris: 'native' } as never, 0);
+    expect(song).not.toBe(LIBOPENMPT_SONG);
+    expect(song?.uadePatternLayout?.formatId).toBe('kris');
+    expect(song?.patterns.length).toBeGreaterThan(0);
   });
 
   it("any other setting goes to libopenmpt (UADE cannot play .cba)", async () => {
