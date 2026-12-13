@@ -473,8 +473,9 @@ EMSCRIPTEN_KEEPALIVE
 int gt_export_ex(int format, int loadAddr, int zeroPage, unsigned char* outBuf, int maxLen) {
     if (editorInfo.maxSIDChannels == 0) editorInfo.maxSIDChannels = 3;
     if (editorInfo.adparam == 0) editorInfo.adparam = 0x0f00;
-    editorInfo.optimizepulse = 1;
-    editorInfo.optimizerealtime = 1;
+    /* Pulse and realtime optimization stay the song's own (settings block, or off): gplay.c honours the same
+     * flags, so forcing them on here made the .sid hold vibrato and skip pulse on tick 0 where the editor
+     * does not, and left the editor playing that way after the export. */
     editorInfo.finevibrato = 1;
     fileformat = format;
     playerversion = PLAYER_BUFFERED | (format == FORMAT_SID ? PLAYER_AUTHORINFO : 0);
