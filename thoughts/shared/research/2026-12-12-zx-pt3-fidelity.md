@@ -97,3 +97,6 @@ Open:
 - Vectrex_Torture B 24, C 28: cause not looked at. The exporter lists no noise loss for this song.
 - Jam lists 7 notes whose noise changes do not fit 64 frames. They are not wrong in the measured 1500 frames; the rest is not measured.
 - Not modelled: note delay (ED) shifting a macro start, and a looped song carrying R6 from its end to its start.
+- Vectrex check (same module on the Z80 player and the 6809 port): 8 of 10 songs have 0 differences. Second_Addition does not fit, as before.
+  Drifting in Colour has 62 differences, all in register 7 (tone A bit, first at tick 1093). The exporter from before this change also gives 62,
+  so this change did not cause them. The last stored pass was from 19 November. Cause not looked at.
