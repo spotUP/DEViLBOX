@@ -24,4 +24,13 @@ describe('themeAtScale', () => {
       expect(readFileSync(resolve(process.cwd(), 'src/workers', worker), 'utf8')).toMatch(/themeAtScale\(theme, (dpr \* scale|deviceScale)\)/);
     }
   });
+  it('wakes the idle frame loop when a grid face finishes loading, in both grid workers', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    for (const worker of ['tracker-render.worker.ts', 'readonly-pattern.worker.ts']) {
+      const src = readFileSync(resolve(process.cwd(), 'src/workers', worker), 'utf8');
+      const call = src.slice(src.lastIndexOf('loadThemeFonts('));
+      expect(call.slice(0, call.indexOf('});'))).toContain('frameLoop?.wake()');
+    }
+  });
 });

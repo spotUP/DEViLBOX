@@ -120,7 +120,8 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
         return;
       }
       // Bitmap grid font: a worker cannot see document fonts (same as tracker-render.worker).
-      loadThemeFonts(theme, () => { renderer?.refreshFont(); dirty = true; });
+      // The face loads after the loop may have gone idle: wake it, or the fallback-font frame stays up.
+      loadThemeFonts(theme, () => { renderer?.refreshFont(); dirty = true; frameLoop?.wake(); });
       startRAF();
       (self as unknown as Worker).postMessage({ type: 'ready' });
       break;

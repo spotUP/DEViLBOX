@@ -275,6 +275,8 @@ function loadThemeFont(t: ThemeSnapshot | null): void {
   loadThemeFonts(t, () => {
     if (renderer && 'refreshFont' in renderer) renderer.refreshFont();
     dirty = true;
+    // A font load is no message: wake the idle loop, or the fallback-font frame stays up until play.
+    frameLoop?.wake();
   });
 }
 
