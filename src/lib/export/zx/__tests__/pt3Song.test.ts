@@ -106,6 +106,21 @@ describe('furnaceToPt3', () => {
     const ptrA1 = word(word(103) + 2 * bm[201 + 1]);
     expect(at).toBeLessThan(ptrA1);
   });
+  it('refits a slide row with the next row in view, since its last step lands on frame 0 of the next row (Vectrex_Torture f468)', () => {
+    // PT3 steps CrTnSl after a row's last frame, so the 01 on row 1 still moves frame 0 of row 2, where Furnace already
+    // takes the first 02 step. Row 1's step is fitted against row 2's frames too; a slide that just stops leaves it alone.
+    const song = (follow: { type: number; value: number }): string[] => {
+      const mod = tinyModule();
+      const rows = (mod.patterns.get('0_0_0') as unknown as { rows: { effects: { type: number; value: number }[] }[] }).rows;
+      rows[1].effects = [{ type: 0x01, value: 0x10 }];
+      rows[2].effects = [follow];
+      const m = furnaceToPt3(mod).module, out: string[] = [];
+      m.forEach((_, i) => { if (m[i] === 0x01 && m[i + 1] === 0xd0) out.push([m[i + 2], m[i + 3], m[i + 4]].join(',')); });
+      return out;
+    };
+    expect(song({ type: 0x01, value: 0 })[0]).toBe('1,246,255');
+    expect(song({ type: 0x02, value: 0x10 })[0]).toBe('1,248,255');
+  });
   it('models non-linear slides at the song AY clock (clockSel 4 = Vectrex 1.5 MHz), not at the 1.79 MHz default', () => {
     // Vectrex_Torture ch1: Furnace slides the period register, so at 1.5 MHz the slide is 1.19x faster in pitch.
     const song = (clockSel: number | null, slide: boolean): FurnaceModule => {

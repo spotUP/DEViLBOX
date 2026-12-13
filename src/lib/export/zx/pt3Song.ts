@@ -831,6 +831,8 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     fnv: -1, pos: 0, slTarget: 0, slSpeed: 0, slNote: false, slTargetNote: 0,
     // PT3 glissando: CrTnSl the player holds, last emitted "d,s" ('' = stopped), counter back at d on the next row start.
     cur: 0, gl: '', glPhase: false,
+    // The 01 the previous row emitted (see glissando's two-row fit): its frame wants, base, pre-carry, (d, s), frames, end frame.
+    lastGl: null as { w: number[]; b0: number; c: number; d: number; s: number; n: number; end: number } | null,
     // PT3 portamento (C_PORTM): porta = previous PT3 note + CrTnSl for a 03 note row; pt = the running one, off = tone
     // offset from the row note, s signed step every d frames, cnt frames to the next step.
     porta: null as { n: number; cur: number } | null, pt: null as { off: number; d: number; s: number; cnt: number } | null,
@@ -944,6 +946,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
    * least-squares fit to the period Furnace plays at each frame, the next row's first frame included.
    * prev: the channel's previous row and its frame count, when a slide starting here may pre-carry its first step there. */
   const glissando = (st: (typeof chan)[number], spd: number, n: number, prev?: { e: Pt3Row; delay: number }): { op: number; args: number[] } | null => {
+    const last = st.lastGl; st.lastGl = null;
     if (st.fnv < 0 || (st.slSpeed <= 0 && !st.gl && !st.pt)) return null;
     const posAt: number[] = [];
     let p = st.pos;
@@ -975,7 +978,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
       const k = Math.max(0, Math.min(spd - 1, Math.floor(((f0 + f + 0.5 - row.segF) * row.hz) / FRAME_HZ) - row.segTick));
       return clock / (16 * posHz(posAt[k]) * 2 ** (held / 12)) - base - st.cur;
     });
-    const b0 = base + st.cur;
+    let b0 = base + st.cur;
     // 03 on a note row: the note byte zeroes CrTnSl, so a glissando starts on the new note. PT3's own portamento starts
     // from the previous note + its CrTnSl (version 6+, pt3player.asm SETPORT/PrSlide), steps toward the row note and
     // stops on it (CH_STPP), which is what Furnace's 03 does.
@@ -1016,16 +1019,50 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     // CH_NOAC), so this row starts at offset c; c and the row's (d, s) are fitted together (c = 0: no pre-carry).
     // A note byte zeroes CrTnSl before its row's commands run, so a previous note row still carries.
     const clamp = (v: number): number => Math.max(-32768, Math.min(32767, v));
-    const bad = (c: number, d: number, s: number): number =>
-      want.filter((w, f) => Math.abs(1200 * Math.log2(Math.max(1, b0 + c + s * Math.floor(f / d)) / Math.max(1, b0 + w))) > GLISS_REUSE_CENTS).length;
-    let best = { err: Infinity, d: 1, s: 0, c: 0 };
-    for (let d = 1; d <= n; d++) {
-      let num = 0, den = 0;
-      want.forEach((w, f) => { const q = Math.floor(f / d); num += q * w; den += q * q; });
-      const s = den ? clamp(Math.round(num / den)) : 0;
-      const err = want.reduce((a, w, f) => a + (s * Math.floor(f / d) - w) ** 2, 0);
-      if (err < best.err - 1e-9) best = { err, d, s, c: 0 };
+    const badOf = (ws: number[], b: number, c: number, d: number, s: number): number =>
+      ws.filter((w, f) => Math.abs(1200 * Math.log2(Math.max(1, b + c + s * Math.floor(f / d)) / Math.max(1, b + w))) > GLISS_REUSE_CENTS).length;
+    const bad = (c: number, d: number, s: number): number => badOf(want, b0, c, d, s);
+    /** Least-squares (d, s) for frame wants ws (offset 0 at frame 0). */
+    const fit = (ws: number[]): { err: number; d: number; s: number; c: number } => {
+      let top = { err: Infinity, d: 1, s: 0, c: 0 };
+      for (let d = 1; d < ws.length; d++) {
+        let num = 0, den = 0;
+        ws.forEach((w, f) => { const q = Math.floor(f / d); num += q * w; den += q * q; });
+        const s = den ? clamp(Math.round(num / den)) : 0;
+        const err = ws.reduce((a, w, f) => a + (s * Math.floor(f / d) - w) ** 2, 0);
+        if (err < top.err - 1e-9) top = { err, d, s, c: 0 };
+      }
+      return top;
+    };
+    // Two-row fit: frame 0 here plays what the previous row's 01 reached after its last frame (its step there is one
+    // Furnace no longer takes once this row's slide replaces it). Refit that 01 with this row's frames as its target
+    // too, and keep it when the two rows together leave fewer frames out of tune.
+    if (last && prev && last.end === f0 && prev.e.ops.includes(0x01)) {
+      const a = prev.e.args, i = a.length - 3;
+      if (a[i] === last.d && a[i + 1] === (last.s & 0xff) && a[i + 2] === ((last.s >> 8) & 0xff)) {
+        const endOld = last.s * Math.floor(last.n / last.d);
+        const score = (d: number, s: number): { bad: number; err: number; delta: number } => {
+          const delta = s * Math.floor(last.n / d) - endOld, w1 = want.map((w) => w - delta), f1 = fit(w1);
+          const rowK = last.w.reduce((acc, w, f) => acc + (last.c + s * Math.floor(f / d) - w) ** 2, 0);
+          return { bad: badOf(last.w, last.b0, last.c, d, s) + badOf(w1, b0 + delta, 0, f1.d, f1.s), err: rowK + f1.err, delta };
+        };
+        // Only the step size moves: a changed delay put the previous row out of tune in the Furnace comparison
+        // (Vectrex_Torture f444-449) though this model scored it better.
+        const d = last.d;
+        let top = { ...score(d, last.s), s: last.s };
+        const was = top.bad;
+        for (let s = clamp(last.s - 32); s <= clamp(last.s + 32); s++) {
+          const sc = score(d, s);
+          if (sc.bad < top.bad || (sc.bad === top.bad && sc.err < top.err - 1e-9)) top = { ...sc, s };
+        }
+        if (top.bad < was) {
+          a[i + 1] = top.s & 0xff; a[i + 2] = (top.s >> 8) & 0xff;
+          st.cur += top.delta; b0 += top.delta;
+          for (let f = 0; f < want.length; f++) want[f] -= top.delta;
+        }
+      }
     }
+    let best = fit(want);
     // A pre-carry is taken only when it leaves fewer frames of this row out of tune than the plain fit.
     if (prev && !st.gl && !prev.e.ops.includes(0x01)) {
       const s0 = Math.round(want[0]);
@@ -1048,6 +1085,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     if (c !== 0 && prev) { prev.e.ops.push(0x01); prev.e.args.unshift(prev.delay, c & 0xff, (c >> 8) & 0xff); st.cur += c; }
     st.cur += s * Math.floor(n / d);
     st.gl = `${d},${s}`; st.glPhase = n % d === 0;
+    st.lastGl = { w: want.slice(0, n), b0, c, d, s, n, end: frames };
     return { op: 0x01, args: [d, s & 0xff, (s >> 8) & 0xff] };
   };
   /** Furnace channel volume per tick from the note at (o, r) to the next note or note off in that pattern; rows past the
