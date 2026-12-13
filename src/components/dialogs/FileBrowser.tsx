@@ -13,6 +13,7 @@ import { hasElectronFS } from '@utils/electron';
 import { useFileNavigation, isTrackerModule, type FileSource, getLastFileSource, setLastFileSource } from './useFileNavigation';
 import { OnlinePanel } from './FilePreviewPanel';
 import { useModalClose } from '@hooks/useDialogKeyboard';
+import { useIsCoarsePointer } from '@hooks/useBreakpoint';
 import { useDialogTypingTrap } from '@hooks/useDialogTypingTrap';
 import { Button } from '@components/ui/Button';
 
@@ -60,6 +61,8 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
     await onPickFile(await file.arrayBuffer(), file.name);
     onClose();
   }, [onPickFile, onClose]);
+  // A finger has no double-click (iOS turns double-tap into zoom): one tap loads a file.
+  const coarsePointer = useIsCoarsePointer();
   const navKeyRef = useRef<(e: KeyboardEvent) => void>(() => {});
   const typingTrap = useDialogTypingTrap((e) => navKeyRef.current(e));
 
@@ -378,6 +381,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                         }
                         // Files: select on single click
                         nav.setSelectedFile(file);
+                        if (coarsePointer && mode === 'load') nav.handleLoad(file);
                       }}
                       onDoubleClick={() => {
                         if (file.isDirectory) return;

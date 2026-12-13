@@ -9,6 +9,7 @@ import { acquireModlandCompanions } from '@/lib/song/acquireSource';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Folder, FileAudio, ArrowLeft, Globe, Search, Loader2, Download, AlertCircle, Play, Square } from 'lucide-react';
 import { CustomSelect } from '@components/common/CustomSelect';
+import { useIsCoarsePointer } from '@hooks/useBreakpoint';
 import {
   searchModland,
   getModlandFormats,
@@ -695,6 +696,8 @@ const ONLINE_LIMIT = 50;
 export const OnlinePanel: React.FC<OnlinePanelProps> = ({ isOpen, onLoadTrackerModule, onClose }) => {
   // The last search and its results come back when the dialog reopens.
   const [remembered] = useState(() => readFileBrowserMemory().online);
+  // A finger has no double-click (iOS turns double-tap into zoom): one tap loads.
+  const coarsePointer = useIsCoarsePointer();
   const restoredSearch = useRef(remembered);
   const [query, setQuery] = useState(remembered?.query ?? '');
   const [source, setSource] = useState<SearchSource>(remembered?.source ?? 'all');
@@ -1042,6 +1045,7 @@ export const OnlinePanel: React.FC<OnlinePanelProps> = ({ isOpen, onLoadTrackerM
                   key={`${item.source}:${item.key}`}
                   className="relative overflow-hidden flex items-center gap-3 px-3 py-2 bg-dark-bgTertiary rounded border border-transparent
                              hover:bg-dark-bgHover hover:border-dark-border transition-colors group cursor-pointer"
+                  onClick={coarsePointer ? () => handleLoad(item) : undefined}
                   onDoubleClick={() => handleLoad(item)}
                 >
                   <FileAudio size={16} className="text-text-muted flex-shrink-0" />
@@ -1077,18 +1081,18 @@ export const OnlinePanel: React.FC<OnlinePanelProps> = ({ isOpen, onLoadTrackerM
                         className={`p-1.5 rounded transition-all flex-shrink-0 ${
                           previewingKey === item.key
                             ? 'text-accent-success bg-accent-success/15 hover:bg-accent-success/25 opacity-100'
-                            : 'text-accent-primary bg-accent-primary/10 hover:bg-accent-primary/20 opacity-0 group-hover:opacity-100'
+                            : 'text-accent-primary bg-accent-primary/10 hover:bg-accent-primary/20 opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100'
                         }`}
                         title={previewingKey === item.key ? 'Stop preview' : 'Preview'}
                       >
                         {previewingKey === item.key ? <Square size={14} /> : <Play size={14} />}
                       </Button>
                       <Button variant="ghost" size="sm"
-                        onClick={() => handleLoad(item)}
+                        onClick={(e) => { e.stopPropagation(); handleLoad(item); }}
                         className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded
                                    bg-accent-primary/10 text-accent-primary border border-accent-primary/30
                                    hover:bg-accent-primary/20 hover:text-accent-highlight transition-colors
-                                   opacity-0 group-hover:opacity-100 flex-shrink-0"
+                                   opacity-0 group-hover:opacity-100 [@media(hover:none)]:opacity-100 flex-shrink-0"
                       >
                         <Download size={12} />
                         Load

@@ -51,6 +51,36 @@ describe('Mod Archive in the Online panel', () => {
     expect(calls.some((c) => c.includes('/modarchive/download?id=42'))).toBe(true);
   });
 
+  it('loads on a single tap when the pointer is a finger, and not on a single mouse click', async () => {
+    const stubPointer = (coarse: boolean) => vi.stubGlobal('matchMedia', (query: string) => ({
+      media: query, matches: query.includes('pointer: coarse') ? coarse : false, onchange: null,
+      addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {},
+      dispatchEvent: () => false,
+    }));
+    const findRow = async (view: ReturnType<typeof render>) => {
+      fireEvent.change(view.container.querySelector('input') as HTMLInputElement, { target: { value: 'tune' } });
+      return waitFor(() => {
+        const el = view.getByText('tune.it - Tune').closest('div[class*="cursor-pointer"]');
+        expect(el).not.toBeNull();
+        return el as HTMLElement;
+      }, { timeout: 4000 });
+    };
+
+    stubPointer(false);
+    const mouseLoads: string[] = [];
+    const mouseView = render(<OnlinePanel isOpen onClose={() => {}} onLoadTrackerModule={async (_b, name) => { mouseLoads.push(name); }} />);
+    fireEvent.click(await findRow(mouseView));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(mouseLoads).toHaveLength(0);
+    cleanup();
+
+    stubPointer(true);
+    const tapLoads: string[] = [];
+    const tapView = render(<OnlinePanel isOpen onClose={() => {}} onLoadTrackerModule={async (_b, name) => { tapLoads.push(name); }} />);
+    fireEvent.click(await findRow(tapView));
+    await waitFor(() => expect(tapLoads).toEqual(['tune.it']), { timeout: 4000 });
+  });
+
   it('shows the title next to the filename only when it adds something', () => {
     const base = { id: 1, format: 'IT', author: 'a', filename: 'a.it', title: 'Song', extension: 'it', bytes: 1, genre: '' };
     expect(modArchiveDisplayName(base)).toBe('a.it - Song');
