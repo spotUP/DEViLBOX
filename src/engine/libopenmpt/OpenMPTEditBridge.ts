@@ -53,6 +53,8 @@ let _edited = false;
 let _owned = new WeakSet<ArrayBuffer>();
 /** Store pattern id held in each module pattern slot; null until known. */
 let _slotIds: string[] | null = null;
+/** Module order slot per song position while the module's list keeps order markers (positionToSlot). */
+let _positionSlots: { slots: number[]; count: number } | null = null;
 /**
  * Sample slots this bridge filled from an editor Sampler instrument (never an
  * imported sample), keyed by instrument id, with the sample source written
@@ -253,7 +255,9 @@ async function writeCell(
       { effTyp: cell.effTyp8 ?? 0, eff: cell.eff8 ?? 0 },
     ]);
     volume = folded.volume;
-    const fx = mapEffectToOpenMPT(folded.command.effTyp, folded.command.eff);
+    // The editor's Bxx counts song positions, the module's counts order slots ("+++"/"---" markers included).
+    const eff = folded.command.effTyp === POSITION_JUMP ? Math.min(positionToSlot(folded.command.eff), 0xFF) : folded.command.eff;
+    const fx = mapEffectToOpenMPT(folded.command.effTyp, eff);
     command = fx.cmd;
     param   = fx.param;
   }
@@ -312,6 +316,7 @@ export function markLoaded(format: SaveFormat, source?: ArrayBuffer, patternIds?
   _owned = new WeakSet<ArrayBuffer>();
   if (source) _owned.add(source);
   _slotIds = patternIds ? [...patternIds] : null;
+  _positionSlots = null; // read by scanModule
   _samplerSlots = new Map();
   _samplerSeen = new Map();
   scanModule();
@@ -331,6 +336,7 @@ function scanModule(): void {
     }
     _moduleHasInstruments = info.numInstruments > 0;
     _heldAtLoad = held;
+    _positionSlots = readPositionSlots(await readOrders(osl));
   }).catch(() => undefined);
 }
 
@@ -534,9 +540,15 @@ async function shapeModule(osl: Soundlib, song: SongStructure, ops: number[] | n
   }
   // The importers drop the "+++" skip and "---" end markers from the positions; the module keeps them, so its order
   // list is unchanged while the positions equal its playable entries.
-  const orders: number[] = [];
-  for (let i = 0, n = await osl.getNumOrders(); i < n; i++) orders.push(await osl.getOrderPattern(i));
-  if (sameOrders(song.songPositions, orders)) return { stale: [...stale], changed: changed || stale.size > 0 };
+  const orders = await readOrders(osl);
+  if (sameOrders(song.songPositions, orders)) {
+    _positionSlots = readPositionSlots(orders);
+    return { stale: [...stale], changed: changed || stale.size > 0 };
+  }
+  // The list below becomes the positions, one slot each: every module Bxx counting marker slots moves, so all
+  // patterns take the store's cells again (their Bxx count positions).
+  if (_positionSlots) song.patterns.forEach((_, i) => stale.add(i));
+  _positionSlots = null;
   for (let i = 0; i < song.songPositions.length; i++) {
     if ((await osl.getOrderPattern(i)) !== song.songPositions[i]) {
       await osl.setOrderPattern(i, song.songPositions[i]);
@@ -555,6 +567,40 @@ async function shapeModule(osl: Soundlib, song: SongStructure, ops: number[] | n
 /** Soundlib order markers (PATTERNINDEX): "+++" skip and "---" end. */
 const ORDER_SKIP = 0xFFFE;
 const ORDER_END = 0xFFFF;
+/** Position jump in the XM numbering the cells use. */
+const POSITION_JUMP = 0x0B;
+
+async function readOrders(osl: Soundlib): Promise<number[]> {
+  const orders: number[] = [];
+  for (let i = 0, n = await osl.getNumOrders(); i < n; i++) orders.push(await osl.getOrderPattern(i));
+  return orders;
+}
+
+/** The module's order slots that hold a pattern, plus the slot count; null when every slot does. */
+function readPositionSlots(orders: readonly number[]): { slots: number[]; count: number } | null {
+  const slots = orders.flatMap((p, i) => (p === ORDER_SKIP || p === ORDER_END ? [] : [i]));
+  return slots.length === orders.length ? null : { slots, count: orders.length };
+}
+
+/**
+ * Song position -> module order slot. The importers drop the order markers from the positions (and remap Bxx with
+ * them, orderMarkers.ts); the module keeps them until an order edit rewrites its list. Past the last position the
+ * offset continues behind the module's last slot.
+ */
+export function positionToSlot(position: number): number {
+  const map = _positionSlots;
+  if (!map) return position;
+  return position < map.slots.length ? map.slots[position] : map.count + position - map.slots.length;
+}
+
+/** Module order slot -> song position; a marker slot gives the next position, the inverse of positionToSlot. */
+export function slotToPosition(slot: number): number {
+  const map = _positionSlots;
+  if (!map) return slot;
+  if (slot >= map.count) return map.slots.length + slot - map.count;
+  const next = map.slots.findIndex(s => s >= slot);
+  return next < 0 ? map.slots.length : next;
+}
 
 /**
  * Whether the song's positions are the module's order list read as an importer reads it: markers dropped
@@ -1032,6 +1078,7 @@ export function reset(): void {
   _dxxBcd = true;
   _owned = new WeakSet<ArrayBuffer>();
   _slotIds = null;
+  _positionSlots = null;
   _samplerSlots = new Map();
   _samplerSeen = new Map();
   _moduleHasInstruments = false;

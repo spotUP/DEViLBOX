@@ -78,6 +78,11 @@ export class LibopenmptEngine {
   private _onPositionTick: ((audioTime: number, row: number, order: number, speed: number, tempo: number) => void) | null = null;
   private _durationSeconds: number = 0;
   private _lastOrder: number = 0;
+  /**
+   * Song position <-> module order slot of the tune the edit bridge owns (its order list may keep "+++"/"---"
+   * markers the song positions drop); null = one slot per position. The worklet speaks slots, callers positions.
+   */
+  private _orders: { toSlot(position: number): number; toPosition(slot: number): number } | null = null;
   private _lastRow: number = 0;
   private _lastSpeed: number = 6;
   private _lastTempo: number = 125;
@@ -192,14 +197,15 @@ export class LibopenmptEngine {
   private handleMessage(msg: MessageEvent): void {
     const { cmd, order, pattern, row, chLevels, chState, audioTime, speed, tempo } = msg.data;
     switch (cmd) {
-      case 'pos':
-        this._lastOrder = order;
+      case 'pos': {
+        const position = this._orders ? this._orders.toPosition(order) : order;
+        this._lastOrder = position;
         this._lastRow = row;
         this._lastSpeed = speed ?? 6;
         this._lastTempo = tempo ?? 125;
-        if (this._playing) this._onPosition?.(order, pattern, row, audioTime);
+        if (this._playing) this._onPosition?.(position, pattern, row, audioTime);
         // Unthrottled tick callback for SynthEffectProcessor (fires every ~2.9ms)
-        if (this._playing) this._onPositionTick?.(audioTime, row, order, this._lastSpeed, this._lastTempo);
+        if (this._playing) this._onPositionTick?.(audioTime, row, position, this._lastSpeed, this._lastTempo);
         // The module's own pattern rows say when a note starts (sent once per row
         // change). libopenmpt's channel VU is smoothed, so a note retriggered on a
         // channel that is still sounding moves it by less than any jump threshold.
@@ -232,6 +238,7 @@ export class LibopenmptEngine {
           this._onChannelState(state, time);
         }
         break;
+      }
       case 'meta':
         if (msg.data.meta?.dur > 0) {
           this._durationSeconds = msg.data.meta.dur;
@@ -553,9 +560,10 @@ export class LibopenmptEngine {
     this.workletNode.port.postMessage({ cmd: 'setMuteMask', val: mask });
   }
 
-  /** Seek to a specific order and row. */
-  seekTo(order: number, row: number): void {
+  /** Seek to a song position and row. */
+  seekTo(position: number, row: number): void {
     if (!this.workletNode) return;
+    const order = this._orders ? this._orders.toSlot(position) : position;
     this.workletNode.port.postMessage({ cmd: 'setOrderRow', val: { o: order, r: row } });
     this._onTransportEvent?.('seek', order, row);
   }
@@ -639,7 +647,9 @@ export class LibopenmptEngine {
     // The bridge clears its dirty flag and cancels any pending hot-reload timer.
     let tuneData: ArrayBuffer = opts.song.libopenmptFileData;
     const bridge = opts.editBridge === false ? null : await import('@engine/libopenmpt/OpenMPTEditBridge');
-    if (bridge?.ownsSongData(opts.song.libopenmptFileData)) await bridge.syncSongStructure(opts.song);
+    const owned = !!bridge?.ownsSongData(opts.song.libopenmptFileData);
+    if (owned) await bridge!.syncSongStructure(opts.song);
+    this._orders = owned ? { toSlot: bridge!.positionToSlot, toPosition: bridge!.slotToPosition } : null;
     if (bridge?.isActive() && (bridge.isDirty() || bridge.hasEdits())) {
       const serialized = await bridge.serialize();
       if (serialized) {
@@ -696,7 +706,7 @@ export class LibopenmptEngine {
     };
 
     // Sent on every start so a previous subsong's loop order never carries over (-1 clears it).
-    this.workletNode?.port.postMessage({ cmd: 'config', val: { loopStartOrder: opts.loopStartOrder ?? -1 } });
+    this.workletNode?.port.postMessage({ cmd: 'config', val: { loopStartOrder: opts.loopStartOrder === undefined ? -1 : (this._orders?.toSlot(opts.loopStartOrder) ?? opts.loopStartOrder) } });
 
     // Start playback unless the replayer is muted (paused-on-load case).
     if (!opts.startMuted) {
