@@ -28,6 +28,7 @@ export const ChannelContextMenu: React.FC<ChannelContextMenuProps> = ({
   return (
     <DropdownButton
       items={buildMenuItems}
+      dataUi="button"
       className={`
         p-1 rounded transition-colors
         ${isLiveMode

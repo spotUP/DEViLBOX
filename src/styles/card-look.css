@@ -81,6 +81,36 @@
   border-width: var(--ft-border) !important;
   border-style: solid !important;
 }
+/*
+ * One control height for every pixel look (owner 2026-12-13: "all buttons needs to be the same height and have
+ * the same borders in the retro themes"): 24 px = a 16 px icon or text row (the largest bitmap cell), 2 px
+ * padding and the 2 px border, top and bottom. Every Tailwind h-* / py-* a call site picked gives way to it.
+ * Kept out: a button that holds a layout (card, tile, list row: it contains a div, p, img, canvas or table),
+ * a textarea, an edge strip that stretches along a panel (data-ft-free-height), and the FT2 spinner pair,
+ * whose two arrows share one control height between them (12 px each, rule below).
+ */
+[data-format-treatments~="pixelGrid"] body :is(button, [role="button"], [data-ui="button"], [data-ui="select"], select, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="hidden"], [type="color"])):not(:has(div, p, img, canvas, table), [data-ft-free-height], .ft2-numeric-arrows .ft2-arrow) {
+  height: 24px !important;
+  min-height: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  box-sizing: border-box !important;
+}
+[data-format-treatments~="pixelGrid"] body .ft2-numeric-arrows {
+  height: 24px;
+  align-self: center;
+}
+[data-format-treatments~="pixelGrid"] body .ft2-numeric-arrows .ft2-arrow {
+  flex: 0 0 12px;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  box-sizing: border-box !important;
+}
+/* The channel header row is 28 px tall: 2 px above and below the 24 px controls (py-1 would push them out of it). */
+[data-format-treatments~="pixelGrid"] body [data-channel-header] {
+  padding-top: 2px !important;
+  padding-bottom: 2px !important;
+}
 /* ProTracker 2.3 (`panelBevel`) shares the label half: its buttons and inputs already carry the bevel frame.
    A badge (instrument type, loaded-format chip) is a label: no border, regular weight (bold smears a
    bitmap face), whole-pixel padding so the text is not tight to the fill. */

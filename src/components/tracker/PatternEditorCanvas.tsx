@@ -129,7 +129,7 @@ const CollapsedChannelHeader: React.FC<{
       >
         <Headphones size={12} />
       </button>
-      <button
+      <button data-ui="button"
         onClick={onExpand}
         className="p-0.5 rounded transition-colors text-text-muted hover:text-text-primary hover:bg-dark-bgHover"
         title="Expand Channel"
@@ -3516,7 +3516,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                                 >
                                   <Headphones size={12} />
                                 </button>
-                                <button
+                                <button data-ui="button"
                                   onClick={() => _toggleChannelCollapse(idx)}
                                   className="p-1 rounded transition-colors text-text-muted hover:text-text-primary hover:bg-dark-bgHover"
                                   title="Collapse Channel"
@@ -3718,7 +3718,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                           >
                             <Headphones size={12} />
                           </button>
-                          <button
+                          <button data-ui="button"
                             onClick={() => _toggleChannelCollapse(idx)}
                             className="p-1 rounded transition-colors text-text-muted hover:text-text-primary hover:bg-dark-bgHover"
                             title="Collapse Channel"

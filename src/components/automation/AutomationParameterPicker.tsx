@@ -96,7 +96,7 @@ export const AutomationParameterPicker: React.FC<AutomationParameterPickerProps>
         })}
 
         {/* Add parameter button */}
-        <button
+        <button data-ui="button"
           onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect();
             setAnchor({ left: r.left, top: r.bottom + 4 });

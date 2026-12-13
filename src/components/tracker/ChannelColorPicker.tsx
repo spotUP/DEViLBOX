@@ -120,7 +120,7 @@ export const ChannelColorPicker: React.FC<ChannelColorPickerProps> = ({
 
   return (
     <>
-      <button
+      <button data-ui="button"
         ref={buttonRef}
         type="button"
         onClick={handleButtonClick}
