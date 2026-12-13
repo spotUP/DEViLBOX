@@ -157,8 +157,9 @@ export const LIVE_EDIT: Record<string, LiveEditStatus> = {
   digitalSymphony: 'n/a',
   symphoniePro: 'pass',
   digiBoosterPro: 'n/a',
-  chuckBiscuits: 'pass',
   ams: 'pass',
+  // ProTrekkr / NoiseTrekker grid WASM, measured 2026-12-13 (liveEditHeard.test.ts, noisetrekker-2/money.ntk).
+  protrekkr: 'pass',
   // ToneEngine-group imports, measured 2026-11-25 (liveEditHeard.test.ts).
   iffSmus: 'pass',
   steveTurner: 'pass',
@@ -354,8 +355,9 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   digitalSymphony: 'n/a',
   symphoniePro: 'pass',
   digiBoosterPro: 'n/a',
-  chuckBiscuits: 'pass',
   ams: 'pass',
+  // ProTrekkr / NoiseTrekker grid WASM, measured 2026-12-13 (liveEditHeard.test.ts, noisetrekker-2/money.ntk).
+  protrekkr: 'pass',
   // ToneEngine-group imports, measured 2026-11-25 (liveEditHeard.test.ts).
   iffSmus: 'pass',
   steveTurner: 'pass',

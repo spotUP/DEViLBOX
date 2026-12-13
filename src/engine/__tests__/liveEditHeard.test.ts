@@ -201,6 +201,7 @@ const UNCONFIRMED: string[] = [];
  * open units of G19: measure them where the engine runs (MCP get_audio_level on the live app).
  */
 export const UNMEASURED: Record<string, string> = {
+  chuckBiscuits: 'no real song exists to measure with: the only corpus .cba (chuck-biscuits/chiptracker.cba) carries KRIS at 952 and opens as ChipTracker since 74ee8d229e, so the earlier pass rows were measured on a ChipTracker file',
   goatTracker: 'import falls to the UADE scan (parseUADEFile) in node; plays in the GTUltra worklet; its LIVE_EDIT and ADD_ON_EMPTY_ROW rows are measured by goatTrackerLiveEditHeard.test.ts (OWN_TEST, OWN_ADD_TEST)',
   nru: 'no real song exists to measure with: the only corpus .nru (formats/howiedavies.nru) is an Amiga executable (hunk 000003f3), not a NoiseRunner module (no M.K. at 1080), and modland has no NoiseRunner directory (2026-11-26, 404)',
   karlMorton: 'no real song exists to measure with: public/data/songs and test-data hold no Karl Morton (SONG chunk) module (first samurai.mus is another format), and modland has no Karl Morton directory (2026-11-26, 404)',
