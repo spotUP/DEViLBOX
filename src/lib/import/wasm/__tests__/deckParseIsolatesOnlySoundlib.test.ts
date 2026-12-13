@@ -21,6 +21,8 @@ vi.mock('@lib/import/wasm/OpenMPTSoundlib', () => ({
   loadModule: vi.fn(async (b: ArrayBuffer) => { osl.loaded.push(b); return true; }),
   saveModule: vi.fn(async () => osl.saved),
   getSampleInfo: async () => ({ length: 0 }),
+  // attachOpenMPTSamples reads each instrument's own sample slot (6434e7a7b1).
+  getInstrumentSample: async (instrIdx: number) => instrIdx,
 }));
 // The slow, non-soundlib part of a deck parse (a UADE scan): it ends when the test opens the gate.
 vi.mock('@/lib/import/parsers/AmigaFormatParsers', () => ({
