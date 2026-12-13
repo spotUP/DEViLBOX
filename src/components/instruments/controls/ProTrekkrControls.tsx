@@ -18,7 +18,14 @@ import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Button } from '@components/ui/Button';
-import { ParamSection, ParamKnobCell, PARAM_LABEL as LABEL } from '@components/instruments/shared';
+import {
+  ParamSection, ParamKnobCell, PARAM_LABEL as LABEL,
+  EnvelopeVisualization, FilterFrequencyResponse, WaveformThumbnail,
+  type FilterType, type WaveformThumbnailProps,
+} from '@components/instruments/shared';
+import { LFOVisualizer } from '@components/visualization';
+import { useThemeStore } from '@stores/useThemeStore';
+import { useTransportStore } from '@stores/useTransportStore';
 import type { InstrumentConfig } from '@/types';
 
 export interface ProTrekkrControlsProps {
@@ -137,6 +144,18 @@ const SOURCE_OPTIONS = [
   ...Array.from({ length: 128 }, (_, i) => ({ value: String(i + 2), label: `Instrument ${i}` })),
 ];
 
+/** Waveform picture per stored waveform value; Instrument (5) and Off (4) have none. */
+const WAVEFORM_SHAPE: Record<number, Extract<WaveformThumbnailProps, { type: string }>['type']> = {
+  0: 'sine', 1: 'saw', 2: 'square', 3: 'noise', 6: 'triangle',
+};
+/** Response curve per filter type; No Filter (2) has none. */
+const FILTER_SHAPE: Record<number, { type: FilterType; poles: 2 | 4 }> = {
+  0: { type: 'lowpass', poles: 2 }, 1: { type: 'highpass', poles: 2 },
+  3: { type: 'lowpass', poles: 4 }, 4: { type: 'bandpass', poles: 4 },
+};
+/** Full envelope time: slider 128 * 512 stored units per step. */
+const TIME_FULL = 128 * 512;
+
 const NOTE_NAMES = ['C-', 'C#', 'D-', 'D#', 'E-', 'F-', 'F#', 'G-', 'G#', 'A-', 'A#', 'B-'];
 const noteName = (n: number) => `${NOTE_NAMES[n % 12]}${Math.floor(n / 12)}`;
 
@@ -244,6 +263,46 @@ export const ProTrekkrControls: React.FC<ProTrekkrControlsProps> = ({ instrument
   const splits = Array.from({ length: 16 }, (_, s) => s).filter((s) => params[`basenote_${s}`] !== undefined);
   const section = { read, write };
 
+  const accent = useThemeStore((s) => s.getCurrentTheme().colors.accent);
+  const lfoColor = useThemeStore((s) => s.getCurrentTheme().colors.accentSecondary);
+  const bpm = useTransportStore((s) => s.bpm);
+
+  // The visualizers draw the same parameters the knobs edit.
+  const waveform = (key: string) => {
+    const shape = WAVEFORM_SHAPE[read(key)];
+    return shape ? <WaveformThumbnail type={shape} width={240} height={36} color={accent} /> : null;
+  };
+  const envelope = (source: string) => (
+    <EnvelopeVisualization
+      mode="linear"
+      attack={read(`${source}_attack`) / TIME_FULL}
+      decay={read(`${source}_decay`) / TIME_FULL}
+      sustain={read(`${source}_sustain`) / 128}
+      release={read(`${source}_release`) / TIME_FULL}
+      color={accent}
+      width="auto"
+      height={48}
+    />
+  );
+  // synth.cpp: one sine cycle = 360 * SamplesPerTick * 0.000277 * (period * 2 + 1) samples.
+  // shortcut: assumes the default 4 ticks per beat, read the song's value if a song changes it.
+  const lfoScope = (source: string, label: string) => (
+    <LFOVisualizer
+      instrumentId={instrument.id}
+      waveform="sine"
+      rate={4 / (360 * 0.000277 * (read(`${source}_period`) * 2 + 1))}
+      syncToBPM
+      bpm={bpm}
+      depth={100}
+      width="auto"
+      height={40}
+      color={lfoColor}
+      backgroundColor="var(--color-bg)"
+      label={label}
+    />
+  );
+  const filterShape = FILTER_SHAPE[read('vcf_type')];
+
   return (
     <div className="flex flex-col gap-2 p-2 bg-dark-bg text-text-primary">
       {/* Top row of the original: Instrument (sample source), VCF Type */}
@@ -275,12 +334,16 @@ export const ProTrekkrControls: React.FC<ProTrekkrControlsProps> = ({ instrument
           <Section title="Oscillator 1" params={OSCILLATOR_1} {...section}
             randomExtra={() => ({ osc_1_waveform: Math.floor(Math.random() * 7) })}>
             <Choice label="Waveform" options={WAVEFORMS} value={read('osc_1_waveform')} onPick={(v) => write({ osc_1_waveform: v })} />
+            {waveform('osc_1_waveform')}
+            {envelope('env_1')}
             <Toggle label="Sub Oscillator" value={read('osc_3_switch') !== 0} tone="primary" size="sm"
               onChange={(on) => write({ osc_3_switch: on ? 1 : 0 })} />
           </Section>
           <Section title="Oscillator 2" params={OSCILLATOR_2} {...section}
             randomExtra={() => ({ osc_2_waveform: Math.floor(Math.random() * 7) })}>
             <Choice label="Waveform" options={WAVEFORMS} value={read('osc_2_waveform')} onPick={(v) => write({ osc_2_waveform: v })} />
+            {waveform('osc_2_waveform')}
+            {envelope('env_2')}
             <Toggle label="Sync" value={read('osc_sync') !== 0} tone="primary" size="sm"
               onChange={(on) => write({ osc_sync: on ? 1 : 0 })} />
           </Section>
@@ -288,9 +351,23 @@ export const ProTrekkrControls: React.FC<ProTrekkrControlsProps> = ({ instrument
 
         <div className="flex flex-col gap-2">
           <Section title="Filter" params={FILTER} {...section}
-            randomExtra={() => ({ vcf_type: Math.floor(Math.random() * 5) })} />
-          <Section title="LFO 1" params={lfo('lfo_1')} {...section} />
-          <Section title="LFO 2" params={lfo('lfo_2')} {...section} />
+            randomExtra={() => ({ vcf_type: Math.floor(Math.random() * 5) })}>
+            {filterShape && (
+              <FilterFrequencyResponse
+                filterType={filterShape.type} poles={filterShape.poles}
+                cutoff={read('vcf_cutoff') / 127} resonance={read('vcf_resonance') / 127}
+                color={accent} width={280} height={56}
+              />
+            )}
+          </Section>
+          <Section title="LFO 1" params={lfo('lfo_1')} {...section}>
+            {lfoScope('lfo_1', 'LFO 1')}
+            {envelope('lfo_1')}
+          </Section>
+          <Section title="LFO 2" params={lfo('lfo_2')} {...section}>
+            {lfoScope('lfo_2', 'LFO 2')}
+            {envelope('lfo_2')}
+          </Section>
         </div>
 
         <div className="flex flex-col gap-2">

@@ -12,6 +12,17 @@ vi.mock('@components/controls/Knob', () => ({
   }) => <div data-testid={`knob ${title}`} onClick={() => onChange(max)}>{formatValue(value)}</div>,
 }));
 
+// Stand-in visualizers (jsdom has no canvas): each prints the props it was given.
+vi.mock('@components/instruments/shared', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@components/instruments/shared')>()),
+  EnvelopeVisualization: (p: { attack: number; sustain: number }) => <div data-testid="envelope">{`${p.attack} ${p.sustain}`}</div>,
+  FilterFrequencyResponse: (p: { filterType: string; poles: number; cutoff: number }) => <div data-testid="filter curve">{`${p.filterType} ${p.poles} ${p.cutoff}`}</div>,
+  WaveformThumbnail: (p: { type: string }) => <div data-testid="waveform">{p.type}</div>,
+}));
+vi.mock('@components/visualization', () => ({
+  LFOVisualizer: (p: { label: string; waveform: string }) => <div data-testid="lfo">{`${p.label} ${p.waveform}`}</div>,
+}));
+
 afterEach(cleanup);
 
 const mount = (parameters: Record<string, number>) => {
@@ -60,5 +71,22 @@ describe('ProTrekkrControls', () => {
     expect(lastParameters(onChange).osc_1_waveform).toBe(6);
     fireEvent.click(screen.getByTitle('Center every Filter parameter'));
     expect(lastParameters(onChange)).toMatchObject({ vcf_cutoff: 64, vcf_resonance: 64, osc_1_waveform: 6 });
+  });
+
+  it('draws the waveform, envelope, filter and LFO pictures from the same parameters the knobs edit', () => {
+    mount({ osc_1_waveform: 6, osc_2_waveform: 4, env_1_attack: 32768, env_1_sustain: 64, vcf_type: 3, vcf_cutoff: 127 });
+    // Oscillator 2 is Off: no waveform picture.
+    expect(screen.getAllByTestId('waveform').map((e) => e.textContent)).toEqual(['triangle']);
+    // Oscillator 1, Oscillator 2, LFO 1, LFO 2 envelopes.
+    const envelopes = screen.getAllByTestId('envelope');
+    expect(envelopes).toHaveLength(4);
+    expect(envelopes[0].textContent).toBe('0.5 0.5');
+    expect(screen.getByTestId('filter curve').textContent).toBe('lowpass 4 1');
+    expect(screen.getAllByTestId('lfo').map((e) => e.textContent)).toEqual(['LFO 1 sine', 'LFO 2 sine']);
+  });
+
+  it('draws no filter curve for No Filter', () => {
+    mount({ vcf_type: 2 });
+    expect(screen.queryByTestId('filter curve')).toBeNull();
   });
 });
