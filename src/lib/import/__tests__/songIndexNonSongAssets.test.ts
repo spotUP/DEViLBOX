@@ -7,7 +7,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { isNonSongAsset } from '../companionResolver';
+import { isNonSongAsset, isWorkbenchToolIcon, partnerlessFilesIn } from '../companionResolver';
 import { repoRoot } from './furnaceFileOpsWasmHarness';
 
 describe('song index lists no DefleMask assets as songs', () => {
@@ -26,5 +26,28 @@ describe('song index lists no DefleMask assets as songs', () => {
     };
     const bad = idx.entries.filter((e) => e.formatKey === null && e.files.some((f) => f.includes('/deflemask/')));
     expect(bad.map((e) => e.label)).toEqual([]);
+  });
+
+  // Census 2026-12-12: nsf/!Composer Notes!.doc and richard-joseph/bob4.ins were indexed and failed as UADE ret=-1.
+  it('treats rip-set documents and lone instrument banks as non-songs', () => {
+    expect(isNonSongAsset('nsf/!Composer Notes!.doc')).toBe(true);
+    expect(isNonSongAsset('nsf/!NSF MASTER LIST!.xlsx')).toBe(true);
+    expect(isNonSongAsset('nsf/Development/Documents/x.docx')).toBe(true);
+    expect([...partnerlessFilesIn({ siblings: ['bob4.ins', 'blob.sng', 'blob.ins', 'ins.tune'] })].sort())
+      .toEqual(['bob4.ins', 'ins.tune']);
+  });
+  it('files.json lists no .doc/.xls or .ins file', () => {
+    const files = (JSON.parse(readFileSync(join(repoRoot, 'public/data/songs/files.json'), 'utf8')) as { files: [string, string | null][] }).files;
+    expect(files.map(([p]) => p).filter((p) => /\.(docx?|xlsx?|ins)$|\/ins\.[^/]+$/i.test(p))).toEqual([]);
+  });
+
+  // Census 2026-12-12: appetizer/Appetizer (the editor's hunk executable, WBTOOL icon) was the dir's first "song".
+  it('skips a Workbench program beside the songs', () => {
+    const icon = (n: string) => new Uint8Array(readFileSync(join(repoRoot, 'public/data/songs/appetizer', n)));
+    expect(isWorkbenchToolIcon(icon('Appetizer.info'))).toBe(true);
+    expect(isWorkbenchToolIcon(icon('Lieder.info'))).toBe(false);
+    const files = (JSON.parse(readFileSync(join(repoRoot, 'public/data/songs/files.json'), 'utf8')) as { files: [string, string | null][] }).files;
+    expect(files.some(([p]) => p === '/data/songs/appetizer/Appetizer')).toBe(false);
+    expect(files.some(([p]) => p === '/data/songs/appetizer/lieder/Pop.song')).toBe(true);
   });
 });

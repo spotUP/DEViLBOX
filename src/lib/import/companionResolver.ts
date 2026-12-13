@@ -107,7 +107,18 @@ export function isInSampleDirectory(relPath: string): boolean {
 export function isNonSongAsset(relPath: string): boolean {
   const lower = relPath.toLowerCase();
   if (/\.(dmw|dmp)$/.test(lower)) return true;
+  // Office/PDF documents ride along in rip sets (nsf/!Composer Notes!.doc, !NSF MASTER LIST!.xls): notes, never songs.
+  if (/\.(docx?|xlsx?|pdf|rtf)$/.test(lower)) return true;
   return lower.startsWith('deflemask/') && !lower.endsWith('.dmf');
+}
+
+/**
+ * True when an AmigaOS icon (`<file>.info`, DiskObject) marks its file as a
+ * Workbench program (do_Type WBTOOL = 3 at byte 0x30): the editor binary a
+ * rip set ships beside its songs (appetizer/Appetizer), never a song itself.
+ */
+export function isWorkbenchToolIcon(info: Uint8Array): boolean {
+  return info.length > 0x30 && info[0] === 0xe3 && info[1] === 0x10 && info[0x30] === 3;
 }
 
 /** The shared sample bank SynthDream and SynthPack keep per directory. */
@@ -579,10 +590,14 @@ export const PARTNER_REQUIRED_ROLES: ReadonlySet<string> = new Set(['jpn', 'jpnd
 export function partnerlessFilesIn(listing: CompanionListing): Set<string> {
   const out = new Set<string>();
   const names = new Set(listing.siblings.map(lower));
+  let claimed: Set<string> | undefined;
   for (const file of listing.siblings) {
     const { role } = splitName(file);
     if (role !== null && PARTNER_REQUIRED_ROLES.has(role)
       && resolveCompanions(file, listing).companions.length === 0) out.add(file);
+    // A lone instrument bank (Richard Joseph `<tune>.ins`, Infogrames `<set>.ins`) no listed song claims:
+    // richard-joseph/bob4.ins offered alone is UADE "Cannot play file" / ret=-1.
+    if (role === 'ins' && !(claimed ??= companionFilesIn(listing)).has(file)) out.add(file);
     const owner = /^(.+)\.(nt|as)$/i.exec(file);
     if (owner && !names.has(lower(owner[1]))) out.add(file);
   }

@@ -101,8 +101,9 @@ export async function measure(rel: string): Promise<Row> {
 
 export async function main() {
   const rows: Record<string, Row> = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : {};
-  for (const f of Object.keys(rows)) if (!existsSync(path.join(ROOT, f))) delete rows[f]; // moved or removed songs
   let files = songFiles();
+  const indexed = new Set(files);
+  for (const f of Object.keys(rows)) if (!indexed.has(f)) delete rows[f]; // moved, removed, or no longer indexed as a song
   if (!ALL) { const seen = new Set<string>(); files = files.filter((f) => { const k = keyOf(f); if (seen.has(k)) return false; seen.add(k); return true; }); }
   if (only) files = files.filter((f) => only.split(',').some((o) => f.includes(o)));
   if (FAILED) files = files.filter((f) => rows[f] && !['byte-exact'].includes(rows[f].roundtrip));

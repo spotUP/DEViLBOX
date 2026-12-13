@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-12T15:27:17.794Z",
+  "generated": "2026-12-13T10:57:35.255Z",
   "perEntry": 6,
   "registryTotal": 301,
   "covered": 210,
@@ -221,16 +221,6 @@
       ],
       "total": 4,
       "dir": "/data/songs/anders-oland"
-    },
-    {
-      "id": "appetizer",
-      "label": "appetizer",
-      "formatKey": null,
-      "files": [
-        "/data/songs/appetizer/Appetizer"
-      ],
-      "total": 1,
-      "dir": "/data/songs/appetizer"
     },
     {
       "id": "appetizer-lieder",
@@ -1321,9 +1311,10 @@
       "label": "future-composer-bsi",
       "formatKey": "fcBsi",
       "files": [
-        "/data/songs/future-composer-bsi/newtek.bsi"
+        "/data/songs/future-composer-bsi/newtek.bsi",
+        "/data/songs/future-composer-bsi/song.bsi"
       ],
-      "total": 1,
+      "total": 2,
       "dir": "/data/songs/future-composer-bsi"
     },
     {
@@ -1931,14 +1922,14 @@
       "label": "nsf",
       "formatKey": null,
       "files": [
-        "/data/songs/nsf/!Composer Notes!.doc",
-        "/data/songs/nsf/!NES_TO_PAL!.xlsx",
-        "/data/songs/nsf/!NSF Definitive List!.xls",
-        "/data/songs/nsf/!NSF MASTER LIST!.xls",
-        "/data/songs/nsf/!NSF MASTER LIST!.xlsx",
-        "/data/songs/nsf/!NSF Ripping Log!.xls"
+        "/data/songs/nsf/Family Trainer - Aerobics Studio Sample 1.wav",
+        "/data/songs/nsf/Family Trainer - Aerobics Studio Sample 2.wav",
+        "/data/songs/nsf/Family Trainer - Aerobics Studio Sample 3.wav",
+        "/data/songs/nsf/Family Trainer - Aerobics Studio Sample 4.wav",
+        "/data/songs/nsf/Family Trainer - Aerobics Studio Sample 5.wav",
+        "/data/songs/nsf/Family Trainer - Aerobics Studio Sample 6.wav"
       ],
-      "total": 28,
+      "total": 21,
       "dir": "/data/songs/nsf"
     },
     {
@@ -2013,7 +2004,7 @@
         "/data/songs/nsf/Development/CutterCross Public NSF Collection/SabreROMs/SabreUNROM_Canyon.nes",
         "/data/songs/nsf/Development/CutterCross Public NSF Collection/SabreROMs/SabreUNROM_DemoTracks.nes"
       ],
-      "total": 534,
+      "total": 532,
       "dir": "/data/songs/nsf/Development"
     },
     {
@@ -2531,10 +2522,9 @@
       "dir": "/data/songs/real-tracker"
     },
     {
-      "id": "richard-joseph-Richard Joseph",
-      "label": "richard-joseph / Richard Joseph",
+      "id": "richard-joseph",
+      "label": "richard-joseph",
       "formatKey": "richardJoseph",
-      "subformat": "Richard Joseph",
       "files": [
         "/data/songs/richard-joseph/Richard Joseph/aquatic games.sng",
         "/data/songs/richard-joseph/Richard Joseph/blob.sng",
@@ -3226,16 +3216,6 @@
       ],
       "total": 1,
       "dir": "/data/songs/tsm/aliens"
-    },
-    {
-      "id": "tss",
-      "label": "tss",
-      "formatKey": null,
-      "files": [
-        "/data/songs/tss/salamander boss.tss"
-      ],
-      "total": 1,
-      "dir": "/data/songs/tss"
     },
     {
       "id": "ultra-tracker-ult",
@@ -3987,7 +3967,8 @@
           "starglide1.fc"
         ],
         "future-composer-bsi": [
-          "newtek.bsi"
+          "newtek.bsi",
+          "song.bsi"
         ],
         "future-player": [
           "hybris.fp",
@@ -7249,9 +7230,6 @@
           "we music two",
           "zoids"
         ],
-        "tss": [
-          "salamander boss.tss"
-        ],
         "tunefish": [
           "tunefish-noremorse.xrns"
         ],
@@ -7288,6 +7266,7 @@
           "wavesabre-punqtured.xrns"
         ],
         "xm": [
+          "Organic - Lez Rok.xm",
           "flo boarding - level 1.xm"
         ],
         "ym": [
@@ -10395,6 +10374,24 @@
         "coop-Metal": [
           "breaking wind.d00",
           "fis3.d00",
+          "lollypop (recovered) - dreamland leveltune.d00",
+          "lollypop (recovered) - game over jingle 1.d00",
+          "lollypop (recovered) - game over jingle 2.d00",
+          "lollypop (recovered) - game over.d00",
+          "lollypop (recovered) - gameover jingle v2.0.d00",
+          "lollypop (recovered) - generel end-mon.d00",
+          "lollypop (recovered) - get ready.d00",
+          "lollypop (recovered) - highscore.d00",
+          "lollypop (recovered) - ice hut sublevel.d00",
+          "lollypop (recovered) - level complete v2.0.d00",
+          "lollypop (recovered) - mansion leveltune.d00",
+          "lollypop (recovered) - mansion sublevel.d00",
+          "lollypop (recovered) - spookville level.d00",
+          "lollypop (recovered) - the wishing well.d00",
+          "lollypop (recovered) - the witch house.d00",
+          "lollypop (recovered) - toyfactory sublevel 2.d00",
+          "lollypop (recovered) - underground level.d00",
+          "lollypop (recovered) - underground sublevel.d00",
           "lollypop (single songs) - bossfight.d00",
           "lollypop (single songs) - candy hill (main).d00",
           "lollypop (single songs) - candy hill (the cake).d00",
@@ -10427,6 +10424,7 @@
           "lollypop - title tune.d00",
           "lollypop - toy factory.d00",
           "lollypop - underground.d00",
+          "soul-john (preview).d00",
           "super nova.d00",
           "volly3.d00"
         ]
@@ -10548,6 +10546,24 @@
       "siblings": [
         "breaking wind.d00",
         "fis3.d00",
+        "lollypop (recovered) - dreamland leveltune.d00",
+        "lollypop (recovered) - game over jingle 1.d00",
+        "lollypop (recovered) - game over jingle 2.d00",
+        "lollypop (recovered) - game over.d00",
+        "lollypop (recovered) - gameover jingle v2.0.d00",
+        "lollypop (recovered) - generel end-mon.d00",
+        "lollypop (recovered) - get ready.d00",
+        "lollypop (recovered) - highscore.d00",
+        "lollypop (recovered) - ice hut sublevel.d00",
+        "lollypop (recovered) - level complete v2.0.d00",
+        "lollypop (recovered) - mansion leveltune.d00",
+        "lollypop (recovered) - mansion sublevel.d00",
+        "lollypop (recovered) - spookville level.d00",
+        "lollypop (recovered) - the wishing well.d00",
+        "lollypop (recovered) - the witch house.d00",
+        "lollypop (recovered) - toyfactory sublevel 2.d00",
+        "lollypop (recovered) - underground level.d00",
+        "lollypop (recovered) - underground sublevel.d00",
         "lollypop (single songs) - bossfight.d00",
         "lollypop (single songs) - candy hill (main).d00",
         "lollypop (single songs) - candy hill (the cake).d00",
@@ -10580,6 +10596,7 @@
         "lollypop - title tune.d00",
         "lollypop - toy factory.d00",
         "lollypop - underground.d00",
+        "soul-john (preview).d00",
         "super nova.d00",
         "volly3.d00"
       ]
@@ -23423,7 +23440,8 @@
     },
     "/data/songs/future-composer-bsi": {
       "siblings": [
-        "newtek.bsi"
+        "newtek.bsi",
+        "song.bsi"
       ]
     },
     "/data/songs/future-player": {
@@ -65703,16 +65721,6 @@
         "SabreUNROM_WhenTheClockHandsStallOST.nes"
       ]
     },
-    "/data/songs/nsf/Development/Documents": {
-      "siblings": [
-        "CAPCOM1990.txt",
-        "Capmusfrm.txt",
-        "EXTRA.TXT",
-        "Hudson Soft's Bizarre Sound Effect Initalization With RoboWarrior's NSF.txt",
-        "NSF Documents.txt",
-        "RAW PCM NES Conversion Method By Vuurniac Squarewave.docx"
-      ]
-    },
     "/data/songs/nsf/Development/FDS Explorer": {
       "siblings": [
         "FDSExplorer.exe",
@@ -95610,11 +95618,6 @@
         ]
       }
     },
-    "/data/songs/tss": {
-      "siblings": [
-        "salamander boss.tss"
-      ]
-    },
     "/data/songs/tunefish": {
       "siblings": [
         "tunefish-noremorse.xrns"
@@ -95672,6 +95675,7 @@
     },
     "/data/songs/xm": {
       "siblings": [
+        "Organic - Lez Rok.xm",
         "flo boarding - level 1.xm"
       ]
     },

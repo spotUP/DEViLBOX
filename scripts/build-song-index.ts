@@ -17,10 +17,10 @@
  * Regenerate after adding songs:
  *     npx tsx --tsconfig tsconfig.app.json scripts/build-song-index.ts
  */
-import { readdirSync, statSync, writeFileSync, openSync, readSync, closeSync } from 'node:fs';
+import { existsSync, readdirSync, statSync, writeFileSync, openSync, readSync, closeSync } from 'node:fs';
 import { join, relative, basename, dirname, sep } from 'node:path';
 import { FORMAT_REGISTRY, detectFormatFromContent, isSongByName } from '../src/lib/import/FormatRegistry';
-import { MAX_SUBDIR_FILES, isInSampleDirectory, isNonSongAsset, nonSongFilesIn } from '../src/lib/import/companionResolver';
+import { MAX_SUBDIR_FILES, isInSampleDirectory, isNonSongAsset, isWorkbenchToolIcon, nonSongFilesIn } from '../src/lib/import/companionResolver';
 
 const ROOT = process.cwd();
 const SONGS_ROOT = join(ROOT, 'public/data/songs');
@@ -201,7 +201,8 @@ function isCompanionFile(f: string): boolean {
   return up !== own && companionsIn(up).has(relative(up, f).toLowerCase());
 }
 function withoutCompanions(_dir: string, files: string[]): string[] {
-  return files.filter((f) => !isInSampleDirectory(relative(SONGS_ROOT, f)) && !isNonSongAsset(relative(SONGS_ROOT, f).split(sep).join('/')) && !isCompanionFile(f));
+  return files.filter((f) => !isInSampleDirectory(relative(SONGS_ROOT, f)) && !isNonSongAsset(relative(SONGS_ROOT, f).split(sep).join('/')) && !isCompanionFile(f)
+    && !(existsSync(`${f}.info`) && isWorkbenchToolIcon(headOf(`${f}.info`, 0x31))));
 }
 
 /** Every song file with the format (and chip) it detected as, so a file can be
