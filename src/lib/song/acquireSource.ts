@@ -7,6 +7,7 @@
  * companions then travel WITH the load into the engine, which owns the set.
  */
 import { directoryOfFile, gatherCompanions } from '@/lib/import/companionFetch';
+import { isZipBytes, unpackSongZip } from '@/lib/import/songZip';
 import { setSongLoadPhase } from '@/stores/useSongLoadStore';
 import type { SongSourceRef } from './openSong';
 
@@ -25,8 +26,26 @@ export async function acquireNeighbourCompanions(name: string, dir: string, byte
   return found.size ? found : undefined;
 }
 
-/** `publishPhase` false for a deck open: it must not write into the editor's loading state. */
+/**
+ * `publishPhase` false for a deck open: it must not write into the editor's loading state.
+ * A zip holding one module and its partners opens as that module (songZip.ts), whatever the source.
+ */
 export async function acquire(src: SongSourceRef, publishPhase = true): Promise<{ file: File; companions?: Companions }> {
+  const got = await acquireRaw(src, publishPhase);
+  const zipped = await unzippedSong(got.file);
+  if (!zipped) return got;
+  return { file: zipped.file, companions: zipped.companions.size ? zipped.companions : got.companions };
+}
+
+/** The module inside a song zip, or null when `file` is no zip (or a zip that holds no single module). */
+export async function unzippedSong(file: File): Promise<{ file: File; companions: Companions } | null> {
+  if (!isZipBytes(new Uint8Array(await file.slice(0, 4).arrayBuffer()))) return null;
+  // A truncated zip (no central directory) is left as it came: the load reports it the way it did before.
+  const song = await unpackSongZip(await file.arrayBuffer()).catch(() => null);
+  return song && { file: new File([song.bytes], song.name, { type: 'application/octet-stream' }), companions: song.companions };
+}
+
+async function acquireRaw(src: SongSourceRef, publishPhase: boolean): Promise<{ file: File; companions?: Companions }> {
   const phase = (): void => { if (publishPhase) setSongLoadPhase('companions'); };
   switch (src.kind) {
     case 'prepared':

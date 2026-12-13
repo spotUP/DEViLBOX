@@ -40,7 +40,7 @@ import { askImportDialog, type ImportAnswer } from '@/lib/song/importRequest';
 import { isAdPlugWasmFormat } from '@/lib/import/adplugFormats';
 import { detectFormatFromContent, isSupportedByHeader } from '@/lib/import/FormatRegistry';
 import { suppressFormatChecks, restoreFormatChecks } from '@/lib/formatCompatibility';
-import { acquire, companionList } from './acquireSource';
+import { acquire, companionList, unzippedSong } from './acquireSource';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { DeckId } from '@/engine/dj/DeckEngine';
 import { withSongLoad } from '@/lib/song/songLifecycle';
@@ -161,6 +161,8 @@ export type SongKind = 'upRough' | 'v2m' | 'goatTracker' | 'adplug' | 'sunvox' |
  * known by its header.
  */
 export async function classifySong(file: File): Promise<SongKind | null> {
+  // A song zip is what it holds (acquire unpacks it the same way).
+  file = (await unzippedSong(file))?.file ?? file;
   const filename = file.name.toLowerCase();
   if (filename.endsWith('.v2m')) return 'v2m';
   if (filename.endsWith('.uprough-song.json')) return 'upRough';
