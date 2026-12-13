@@ -13,6 +13,7 @@
 
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { resolveColor } from '@components/ui/controlColor';
+import { useHiDpiCanvas, prepareHiDpiCanvas } from '@/hooks/useHiDpiCanvas';
 import { useGTUltraStore } from '../../stores/useGTUltraStore';
 import { GTUltraTableStudioModal } from './GTUltraTableStudioModal';
 
@@ -87,19 +88,15 @@ export const GTTableEditor: React.FC<{ width: number; height: number }> = ({ wid
   const headerHeight = 16;
   const contentHeight = height - tabHeight - headerHeight;
   const visibleRows = Math.floor(contentHeight / ROW_H);
+  const size = useHiDpiCanvas(canvasRef, width, contentHeight);
 
   const table = tableData[activeTable] ?? { left: new Uint8Array(255), right: new Uint8Array(255) };
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = prepareHiDpiCanvas(canvas, size);
     if (!ctx) return;
-
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = width * dpr;
-    canvas.height = contentHeight * dpr;
-    ctx.scale(dpr, dpr);
 
     ctx.fillStyle = resolveColor('var(--color-bg)');
     ctx.fillRect(0, 0, width, contentHeight);
@@ -170,7 +167,7 @@ export const GTTableEditor: React.FC<{ width: number; height: number }> = ({ wid
         ctx.fillRect(170, y + 2, barW, ROW_H - 4);
       }
     }
-  }, [width, contentHeight, activeTable, table, tableCursor, visibleRows, headerHeight, activeCol]);
+  }, [size, width, contentHeight, activeTable, table, tableCursor, visibleRows, headerHeight, activeCol]);
 
   // Convert pointer position to table index
   const pointerToIdx = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {

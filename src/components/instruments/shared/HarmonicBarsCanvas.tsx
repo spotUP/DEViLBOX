@@ -4,6 +4,7 @@
  */
 
 import React, { useRef, useEffect, useCallback } from 'react';
+import { useHiDpiCanvas, prepareHiDpiCanvas } from '@/hooks/useHiDpiCanvas';
 
 interface HarmonicBarsCanvasProps {
   /** Harmonic amplitude values, 0-1 normalized */
@@ -30,7 +31,7 @@ interface HarmonicBarsCanvasProps {
   showLabels?: boolean;
   /** Label color */
   labelColor?: string;
-  /** Enable DPI scaling (default false) */
+  /** Fluid CSS width (100%) instead of the fixed width; the backing store is dpr-scaled either way (default false) */
   hiDpi?: boolean;
   /** Called with normalized (0-1) coordinates when drag starts */
   onDragStart?: (nx: number, ny: number) => void;
@@ -54,23 +55,15 @@ export const HarmonicBarsCanvas: React.FC<HarmonicBarsCanvasProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dragging = useRef(false);
+  // Backing store always matches CSS size * dpr; hiDpi only picks a fluid (100%) CSS width.
+  const size = useHiDpiCanvas(canvasRef, width, height);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = prepareHiDpiCanvas(canvas, size);
     if (!ctx) return;
-
-    const dpr = hiDpi ? (window.devicePixelRatio || 1) : 1;
-    const w = hiDpi ? canvas.clientWidth : width;
-    const h = hiDpi ? canvas.clientHeight : height;
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
-    if (!hiDpi) {
-      canvas.style.width = `${w}px`;
-      canvas.style.height = `${h}px`;
-    }
-    ctx.scale(dpr, dpr);
+    const { width: w, height: h } = size;
 
     // Background
     ctx.fillStyle = backgroundColor;
@@ -125,7 +118,7 @@ export const HarmonicBarsCanvas: React.FC<HarmonicBarsCanvasProps> = ({
       ctx.lineWidth = 1;
       ctx.strokeRect(0, 0, w, h);
     }
-  }, [harmonics, count, width, height, barColor, highlightColor, backgroundColor, gridColor, borderColor, gradient, showLabels, labelColor, hiDpi]);
+  }, [harmonics, count, width, height, barColor, highlightColor, backgroundColor, gridColor, borderColor, gradient, showLabels, labelColor, size]);
 
   const getCoords = useCallback((e: React.MouseEvent) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -140,14 +133,12 @@ export const HarmonicBarsCanvas: React.FC<HarmonicBarsCanvasProps> = ({
   return (
     <canvas
       ref={canvasRef}
-      width={hiDpi ? undefined : width}
-      height={hiDpi ? undefined : height}
       style={{
         cursor: hasInteraction ? 'crosshair' : undefined,
         touchAction: 'none',
         borderRadius: 4,
         width: hiDpi ? '100%' : width,
-        height: hiDpi ? height : height,
+        height,
       }}
       onPointerDown={hasInteraction ? (e) => {
         dragging.current = true;

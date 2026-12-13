@@ -8,6 +8,7 @@
 
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { resolveColor } from '@components/ui/controlColor';
+import { useHiDpiCanvas, prepareHiDpiCanvas } from '@/hooks/useHiDpiCanvas';
 import { Button } from '@components/ui/Button';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
@@ -108,6 +109,7 @@ interface DrawCanvasProps {
 
 const DrawCanvas: React.FC<DrawCanvasProps> = ({ values, color, label, onDraw }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const size = useHiDpiCanvas(canvasRef, 280, DRAW_H);
   const isDragging = useRef(false);
   const localValues = useRef<number[]>([...values]);
 
@@ -116,15 +118,14 @@ const DrawCanvas: React.FC<DrawCanvasProps> = ({ values, color, label, onDraw })
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = prepareHiDpiCanvas(canvas, size);
     if (!ctx) return;
-    const w = canvas.width, h = canvas.height;
-    const dpr = window.devicePixelRatio || 1;
+    const { width: w, height: h } = size;
     ctx.clearRect(0, 0, w, h);
 
     // Background grid
     ctx.strokeStyle = resolveColor('var(--color-bg-secondary)');
-    ctx.lineWidth = dpr;
+    ctx.lineWidth = 1;
     for (let i = 0; i <= 4; i++) {
       const y = (i / 4) * h;
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
@@ -138,14 +139,14 @@ const DrawCanvas: React.FC<DrawCanvasProps> = ({ values, color, label, onDraw })
       const barH = v * h;
       ctx.globalAlpha = 0.5;
       ctx.fillStyle = color;
-      ctx.fillRect(i * barW + 1 * dpr, h - barH, barW - 2 * dpr, barH);
+      ctx.fillRect(i * barW + 1, h - barH, barW - 2, barH);
       ctx.globalAlpha = 1;
     }
 
     // Line
     ctx.beginPath();
     ctx.strokeStyle = color;
-    ctx.lineWidth = 1.5 * dpr;
+    ctx.lineWidth = 1.5;
     for (let i = 0; i < DRAW_STEPS; i++) {
       const x = (i + 0.5) * barW;
       const y = h - (vals[i] ?? 0) * h;
@@ -155,11 +156,11 @@ const DrawCanvas: React.FC<DrawCanvasProps> = ({ values, color, label, onDraw })
 
     // Label
     if (label) {
-      ctx.font = `${9 * dpr}px monospace`;
+      ctx.font = '9px monospace';
       ctx.fillStyle = resolveColor('var(--color-text-muted)');
-      ctx.fillText(label, 4 * dpr, 10 * dpr);
+      ctx.fillText(label, 4, 10);
     }
-  }, [color, label]);
+  }, [color, label, size]);
 
   useEffect(() => { draw(); }, [draw, values]);
 
@@ -192,13 +193,9 @@ const DrawCanvas: React.FC<DrawCanvasProps> = ({ values, color, label, onDraw })
     onDraw([...localValues.current]);
   }, [onDraw]);
 
-  const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-
   return (
     <canvas
       ref={canvasRef}
-      width={Math.round(280 * dpr)}
-      height={Math.round(DRAW_H * dpr)}
       style={{ width: '100%', height: DRAW_H, borderRadius: 4, background: resolveColor('var(--color-bg)'), border: `1px solid ${resolveColor('var(--color-border)')}`, cursor: 'crosshair' }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}

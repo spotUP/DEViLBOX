@@ -13,6 +13,7 @@
 
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { resolveColor } from '@components/ui/controlColor';
+import { useHiDpiCanvas, prepareHiDpiCanvas } from '@/hooks/useHiDpiCanvas';
 import { useGTUltraStore } from '../../stores/useGTUltraStore';
 
 const ROW_H = 16;
@@ -35,17 +36,13 @@ export const GTOrderList: React.FC<{
 
   const visibleRows = Math.floor((height - HEADER_H) / ROW_H);
   const totalLen = orderData.length > 0 ? orderData[0].length : 0;
+  const size = useHiDpiCanvas(canvasRef, width, height);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = prepareHiDpiCanvas(canvas, size);
     if (!ctx) return;
-
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
-    ctx.scale(dpr, dpr);
 
     ctx.fillStyle = resolveColor('var(--color-bg)');
     ctx.fillRect(0, 0, width, height);
@@ -113,7 +110,7 @@ export const GTOrderList: React.FC<{
         }
       }
     }
-  }, [width, height, orderData, playbackPos.position, orderCursor, channelCount, visibleRows, totalLen, channelCol]);
+  }, [size, width, height, orderData, playbackPos.position, orderCursor, channelCount, visibleRows, totalLen, channelCol]);
 
   const handleClick = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
     const rect = canvasRef.current!.getBoundingClientRect();
@@ -190,8 +187,6 @@ export const GTOrderList: React.FC<{
   return (
     <canvas
       ref={canvasRef}
-      width={width}
-      height={height}
       style={{ width, height, borderBottom: '1px solid var(--color-border)', outline: 'none' }}
       tabIndex={0}
       onClick={handleClick}

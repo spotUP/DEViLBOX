@@ -11,6 +11,7 @@
  */
 
 import React, { useEffect, useRef } from 'react';
+import { useHiDpiCanvas, prepareHiDpiCanvas } from '@/hooks/useHiDpiCanvas';
 import { fft } from '@/lib/audio/SpectralFilter';
 import { toFloat } from './waveformOps';
 
@@ -51,22 +52,18 @@ export const LivePanels: React.FC<LivePanelsProps> = ({
   data, maxValue, compareData, compareMax,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  // Fixed CSS size; the hook is only for dpr tracking (redraw on screen/zoom change).
+  const { dpr } = useHiDpiCanvas(canvasRef, 260, 140);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const dpr = window.devicePixelRatio || 1;
     const w = 260;
     const h = 140;
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
     canvas.style.width = w + 'px';
     canvas.style.height = h + 'px';
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.scale(dpr, dpr);
+    const ctx = prepareHiDpiCanvas(canvas, { width: w, height: h, dpr });
+    if (!ctx) return;
 
     const cs = getComputedStyle(canvas);
     const bgColor = cs.getPropertyValue('--color-bg').trim() || '#0f0c0c';
@@ -124,7 +121,7 @@ export const LivePanels: React.FC<LivePanelsProps> = ({
       ctx.stroke();
       ctx.globalAlpha = 1;
     }
-  }, [data, maxValue, compareData, compareMax]);
+  }, [data, maxValue, compareData, compareMax, dpr]);
 
   return (
     <div className="space-y-1 p-2 bg-dark-bgSecondary rounded border border-dark-border">

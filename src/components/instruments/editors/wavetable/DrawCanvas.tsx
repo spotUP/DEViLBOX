@@ -14,6 +14,7 @@
  */
 
 import React, { useRef, useEffect, useCallback, useState } from 'react';
+import { useHiDpiCanvas, prepareHiDpiCanvas } from '@/hooks/useHiDpiCanvas';
 import type { ChipTarget } from './chipTargets';
 import { penInterpolate } from './waveformOps';
 
@@ -44,23 +45,18 @@ export const DrawCanvas: React.FC<DrawCanvasProps> = ({
   const lastIdxRef = useRef<number | null>(null);
 
   const length = data.length || 32;
+  // Fixed CSS size; the hook is only for dpr tracking (redraw on screen/zoom change).
+  const { dpr } = useHiDpiCanvas(canvasRef, Math.max(320, length * 12), height);
 
   const drawAll = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const dpr = window.devicePixelRatio || 1;
     const logicalWidth = Math.max(320, length * 12);
     const logicalHeight = height;
-
-    canvas.width = logicalWidth * dpr;
-    canvas.height = logicalHeight * dpr;
     canvas.style.width = logicalWidth + 'px';
     canvas.style.height = logicalHeight + 'px';
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.scale(dpr, dpr);
+    const ctx = prepareHiDpiCanvas(canvas, { width: logicalWidth, height: logicalHeight, dpr });
+    if (!ctx) return;
 
     const w = logicalWidth;
     const h = logicalHeight;
@@ -234,7 +230,7 @@ export const DrawCanvas: React.FC<DrawCanvasProps> = ({
         ctx.globalAlpha = 1;
       }
     }
-  }, [data, maxValue, length, height, chipTarget, compareData, chipPreviewData, showSymmetryOverlay, showZeroCrossings]);
+  }, [data, maxValue, length, height, chipTarget, compareData, chipPreviewData, showSymmetryOverlay, showZeroCrossings, dpr]);
 
   useEffect(() => {
     drawAll();
