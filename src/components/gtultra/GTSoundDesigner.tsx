@@ -97,7 +97,7 @@ function holdRows(frames: number): Array<{ time: number }> {
 
 // ── Draw Canvas — shared drag-to-draw pattern ──────────────────────────────
 
-const DRAW_H = 100;
+const DRAW_H = 56;
 const DRAW_STEPS = 32;
 
 interface DrawCanvasProps {
@@ -322,7 +322,7 @@ const TableBytes: React.FC<{ adapter: SidDesignerAdapter; kind: SidTableKind; pt
 // ── Section frame ───────────────────────────────────────────────────────────
 
 const Section: React.FC<{ title: string; children: React.ReactNode; actions?: React.ReactNode }> = ({ title, children, actions }) => (
-  <div className="flex flex-col gap-2 p-2 bg-dark-bgSecondary border border-dark-border rounded">
+  <div className="flex flex-col gap-1 p-1.5 bg-dark-bgSecondary border border-dark-border rounded">
     <div className="flex items-center justify-between gap-2">
       <span className="text-[10px] font-mono text-text-secondary uppercase">{title}</span>
       {actions && <div className="flex flex-wrap gap-1">{actions}</div>}
@@ -468,7 +468,7 @@ export const GTSoundDesigner: React.FC<GTSoundDesignerProps> = ({ bytesPanel }) 
   ].map(p => p.join(',')).join(' ');
 
   return (
-    <div className="flex flex-col gap-2 p-2 text-[10px] font-mono text-text-primary">
+    <div className={`flex flex-col gap-1.5 p-1.5 text-[10px] font-mono text-text-primary ${showBytes ? '' : 'h-full'}`}>
       <div className="flex items-center gap-2">
         <span className="text-text-secondary">Instrument {currentInstrument}{inst.name ? `: ${inst.name}` : ''}</span>
         <Button size="sm" variant={playing ? 'primary' : 'default'} onClick={togglePlay}>{playing ? 'Stop' : 'Play'}</Button>
@@ -477,6 +477,10 @@ export const GTSoundDesigner: React.FC<GTSoundDesignerProps> = ({ bytesPanel }) 
         </div>
       </div>
 
+      {/* Three columns so the whole designer fits the Studio box without scrolling */}
+      {/* A long wave program scrolls inside its own column; with bytes shown the whole view scrolls. */}
+      <div className={`grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-1.5 ${showBytes ? '' : 'flex-1 min-h-0 overflow-y-auto'}`}>
+      <div className="flex flex-col gap-1.5 min-w-0 min-h-0 overflow-y-auto">
       <Section
         title="Presets"
         actions={(
@@ -497,23 +501,23 @@ export const GTSoundDesigner: React.FC<GTSoundDesignerProps> = ({ bytesPanel }) 
       </Section>
 
       <Section title="Envelope">
-        <div className="flex items-center gap-3">
-          <Knob label="Attack" value={ad >> 4} min={0} max={15} step={1} size="sm"
+        <div className="flex items-center gap-2">
+          <Knob label="Attack" value={ad >> 4} min={0} max={15} step={1} size="xs"
             formatValue={(v) => `${ATTACK_MS[Math.round(v)]} ms`} onChange={(v) => writeNibble('ad', true, Math.round(v))} />
-          <Knob label="Decay" value={ad & 15} min={0} max={15} step={1} size="sm"
+          <Knob label="Decay" value={ad & 15} min={0} max={15} step={1} size="xs"
             formatValue={(v) => `${DECAY_MS[Math.round(v)]} ms`} onChange={(v) => writeNibble('ad', false, Math.round(v))} />
-          <Knob label="Sustain" value={sr >> 4} min={0} max={15} step={1} size="sm"
+          <Knob label="Sustain" value={sr >> 4} min={0} max={15} step={1} size="xs"
             formatValue={(v) => `${Math.round(v * 100 / 15)} %`} onChange={(v) => writeNibble('sr', true, Math.round(v))} />
-          <Knob label="Release" value={sr & 15} min={0} max={15} step={1} size="sm"
+          <Knob label="Release" value={sr & 15} min={0} max={15} step={1} size="xs"
             formatValue={(v) => `${DECAY_MS[Math.round(v)]} ms`} onChange={(v) => writeNibble('sr', false, Math.round(v))} />
-          <svg viewBox="0 0 100 42" className="flex-1 h-12 bg-dark-bg border border-dark-border rounded">
+          <svg viewBox="0 0 100 42" className="flex-1 min-w-16 h-10 bg-dark-bg border border-dark-border rounded">
             <polyline points={env} fill="none" stroke={accent} strokeWidth={1.5} />
           </svg>
         </div>
       </Section>
 
       <Section title="Start Waveform">
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {WAVEFORMS.map(w => (
             <Toggle key={w.bit} label={w.name} value={(firstwave & w.bit) !== 0} onChange={(on) => writeWaveBit(w.bit, on)} size="sm" />
           ))}
@@ -523,6 +527,9 @@ export const GTSoundDesigner: React.FC<GTSoundDesignerProps> = ({ bytesPanel }) 
         </div>
       </Section>
 
+      </div>
+
+      <div className="flex flex-col gap-1.5 min-w-0 min-h-0 overflow-y-auto">
       <Section
         title="Wave Program"
         actions={(
@@ -534,17 +541,17 @@ export const GTSoundDesigner: React.FC<GTSoundDesignerProps> = ({ bytesPanel }) 
       >
         {waveProg.steps.length === 0 && <div className="text-text-muted">No wave program. Add a step or pick a chord.</div>}
         {waveProg.steps.map((step, i) => (
-          <div key={i} className="flex flex-wrap items-center gap-2 px-1 py-0.5 bg-dark-bgTertiary rounded">
-            <span className="w-12 text-text-muted">Step {i + 1}</span>
+          <div key={i} className="flex flex-wrap items-center gap-1.5 px-1 py-0.5 bg-dark-bgTertiary rounded">
+            <span className="w-10 text-text-muted">Step {i + 1}</span>
             {step.isCommand ? (
-              <span className="w-56 text-accent-highlight">
+              <span className="w-48 text-accent-highlight">
                 {getCommandInfo((step.cmdByte ?? 0) & 0x0F).name}, value {step.cmdParam ?? 0}
               </span>
             ) : step.keepWaveform ? (
-              <span className="w-56 text-text-secondary">Keep waveform</span>
+              <span className="w-48 text-text-secondary">Keep waveform</span>
             ) : (
               <>
-                <div className="w-40">
+                <div className="w-32">
                   <CustomSelect value={String(step.waveform & 0xF0)} options={WAVE_OPTIONS}
                     onChange={(v) => editStep(i, { waveform: Number(v) })} />
                 </div>
@@ -552,7 +559,7 @@ export const GTSoundDesigner: React.FC<GTSoundDesignerProps> = ({ bytesPanel }) 
               </>
             )}
             {!step.isCommand && (
-              <div className="w-36">
+              <div className="w-28">
                 <CustomSelect value={String(step.noteOffset)} options={noteOptions(step.noteOffset)}
                   onChange={(v) => editStep(i, { noteOffset: Number(v) })} />
               </div>
@@ -576,6 +583,9 @@ export const GTSoundDesigner: React.FC<GTSoundDesignerProps> = ({ bytesPanel }) 
         )}
       </Section>
 
+      </div>
+
+      <div className="flex flex-col gap-1.5 min-w-0 min-h-0 overflow-y-auto">
       <Section
         title="Pulse Width"
         actions={(
@@ -601,12 +611,12 @@ export const GTSoundDesigner: React.FC<GTSoundDesignerProps> = ({ bytesPanel }) 
           </>
         )}
       >
-        <div className="flex items-center gap-3">
-          <div className="w-32">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="w-28">
             <CustomSelect value={String(filterProg.mode)} options={FILTER_MODES.map(m => ({ value: String(m.value), label: m.label }))}
               onChange={(v) => writeFilter({ mode: Number(v) })} />
           </div>
-          <Knob label="Resonance" value={filterProg.resonance} min={0} max={15} step={1} size="sm"
+          <Knob label="Resonance" value={filterProg.resonance} min={0} max={15} step={1} size="xs"
             onChange={(v) => writeFilter({ resonance: Math.round(v) })} />
           {[1, 2, 3].map(voice => (
             <Toggle key={voice} label={`Voice ${voice}`} size="sm" value={(filterProg.voices & (1 << (voice - 1))) !== 0}
@@ -617,15 +627,17 @@ export const GTSoundDesigner: React.FC<GTSoundDesignerProps> = ({ bytesPanel }) 
       </Section>
 
       <Section title="Timing">
-        <div className="flex items-center gap-3">
-          <Knob label="Gate Timer" value={gatetimer & 0x3F} min={1} max={63} step={1} size="sm"
+        <div className="flex flex-wrap items-center gap-2">
+          <Knob label="Gate Timer" value={gatetimer & 0x3F} min={1} max={63} step={1} size="xs"
             formatValue={(v) => `${Math.round(v)} frames`} onChange={(v) => writeGateTimer(0x3F, Math.round(v))} />
-          <Knob label="Vibrato Delay" value={inst.vibdelay} min={0} max={255} step={1} size="sm"
+          <Knob label="Vibrato Delay" value={inst.vibdelay} min={0} max={255} step={1} size="xs"
             formatValue={(v) => `${Math.round(v)} frames`} onChange={(v) => adapter.writeInstrument({ vibdelay: Math.round(v) })} />
           <Toggle label="Hard Restart" value={(gatetimer & 0x40) === 0} onChange={(on) => writeGateTimer(0x40, on ? 0 : 0x40)} size="sm" />
           <Toggle label="Gate Off Before Note" value={(gatetimer & 0x80) === 0} onChange={(on) => writeGateTimer(0x80, on ? 0 : 0x80)} size="sm" />
         </div>
       </Section>
+      </div>
+      </div>
 
       {showBytes && (
         <Section title="Bytes">
