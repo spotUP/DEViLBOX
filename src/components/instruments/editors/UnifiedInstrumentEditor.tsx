@@ -240,7 +240,7 @@ export function getEditorMode(
   if (synthType === 'MusicMakerSynth') return 'wasm-info';
   if (synthType === 'IxalanceSynth') return 'wasm-info';
   if (synthType === 'CpsycleSynth') return 'wasm-info';
-  if (synthType === 'ProTrekkrSynth') return 'wasm-info';
+  if (synthType === 'ProTrekkrSynth') return 'wasm-param';
   if (synthType === 'PumaTrackerSynth') return 'wasm-info';
   if (synthType === 'HippelSynth') return 'wasm-info';
   if (synthType === 'Cinter4Synth') return 'cinter4';

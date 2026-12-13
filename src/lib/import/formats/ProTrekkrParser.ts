@@ -59,7 +59,7 @@ export function volumeColumn(volume: number, panning: number): number {
 }
 
 export async function parseProTrekkrFile(buffer: ArrayBuffer, filename: string): Promise<TrackerSong> {
-  const { openProTrekkrSong } = await import('@/engine/protrekkr/protrekkrGridWasm');
+  const { openProTrekkrSong, readProTrekkrParams } = await import('@/engine/protrekkr/protrekkrGridWasm');
   let m: Awaited<ReturnType<typeof openProTrekkrSong>>;
   try {
     m = await openProTrekkrSong(new Uint8Array(buffer));
@@ -149,6 +149,7 @@ export async function parseProTrekkrFile(buffer: ArrayBuffer, filename: string):
   const instruments: InstrumentConfig[] = slots.slice(0, Math.max(1, lastInstrument)).map((s, i) => ({
     id: i + 1, name: s.name || `Instrument ${i + 1}`, type: 'synth' as const,
     synthType: 'ProTrekkrSynth' as const, effects: [], volume: 0, pan: 0,
+    parameters: readProTrekkrParams(m, i),
   } as InstrumentConfig));
   for (const p of patterns) {
     p.importMetadata.originalPatternCount = patterns.length;

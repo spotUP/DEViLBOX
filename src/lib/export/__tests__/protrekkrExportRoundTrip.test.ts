@@ -111,3 +111,19 @@ describe('ProTrekkr live edit', () => {
     expect(out[0]).toBe(112);
   });
 });
+
+describe('ProTrekkr instrument parameters (Synth_Parameters via ptk_instrument_param)', () => {
+  it('reads an edited synth parameter back after export', async () => {
+    const file = 'protrekkr/primitive.ptk';
+    const song = await parseProTrekkrFile(bufferOf(file), file);
+    const inst = song.instruments.find((i) => i.synthType === 'ProTrekkrSynth' && i.parameters && 'vcf_cutoff' in i.parameters);
+    expect(inst).toBeDefined();
+    const params = inst!.parameters as Record<string, number>;
+    const cutoff = params.vcf_cutoff === 17 ? 18 : 17;
+    const wave = params.osc_1_waveform === 6 ? 1 : 6;
+    params.vcf_cutoff = cutoff;
+    params.osc_1_waveform = wave;
+    const back = await parseProTrekkrFile(toBuffer(await buildProTrekkrFile(song)), file);
+    expect(back.instruments.find((i) => i.id === inst!.id)?.parameters).toMatchObject({ vcf_cutoff: cutoff, osc_1_waveform: wave });
+  });
+});

@@ -87,6 +87,17 @@ class ProTrekkrProcessor extends AudioWorkletProcessor {
         // Live edit: a track on/off at one position; the shim keeps it across restart.
         if (this.open) this.module._ptk_set_active(data.position, data.track, data.on ? 1 : 0);
         break;
+      case 'setInstrumentParams': {
+        // Live edit: synth parameters of one instrument slot by field name; heard from the next note,
+        // the shim keeps them across restart.
+        if (!this.open) break;
+        const m = this.module;
+        for (let id = 0, n = m._ptk_param_count(); id < n; id++) {
+          const v = data.params[m.UTF8ToString(m._ptk_param_name(id))];
+          if (typeof v === 'number') m._ptk_set_instrument_param(data.instrument, id, v | 0);
+        }
+        break;
+      }
       case 'dispose': this.cleanup(); break;
     }
   }

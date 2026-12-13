@@ -178,7 +178,60 @@ const ParamControl: React.FC<ParamControlProps> = ({ descriptor, value, onChange
 
 // ── Format descriptors ──────────────────────────────────────────────────
 
+// ProTrekkr synth: keys are the Synth_Parameters field names the shim reads and writes (ptk_shim.cpp).
+// Ranges follow CSynth::ChangeParameters: modulation amounts centre on 64, envelope times are samples / 512.
+const PTK_WAVES = ['Sine', 'Sawtooth', 'Pulse', 'White Noise', 'Off', 'Sample', 'Triangle'].map((label, value) => ({ value, label }));
+const PTK_MOD_TARGETS: Array<[string, string]> = [
+  ['osc_1_pw', 'Oscillator 1 Pulse Width'], ['osc_2_pw', 'Oscillator 2 Pulse Width'],
+  ['osc_1_pitch', 'Oscillator 1 Pitch'], ['osc_2_pitch', 'Oscillator 2 Pitch'],
+  ['osc_1_volume', 'Oscillator 1 Volume'], ['osc_2_volume', 'Oscillator 2 Volume'],
+  ['vcf_cutoff', 'Filter Cutoff'], ['vcf_resonance', 'Filter Resonance'],
+];
+const ptkModulation = (src: string, title: string): WasmParamDescriptor[] => PTK_MOD_TARGETS.map(([t, label], i) => (
+  { key: `${src}_${t}`, label, min: 0, max: 128, section: i === 0 ? `${title} Modulation` : undefined }));
+const ptkShape = (src: string, title: string, maxTime: number): WasmParamDescriptor[] => [
+  { key: `${src}_attack`, label: 'Attack', min: 0, max: maxTime, section: title },
+  { key: `${src}_decay`, label: 'Decay', min: 0, max: maxTime },
+  { key: `${src}_sustain`, label: 'Sustain', min: 0, max: 128 },
+  { key: `${src}_release`, label: 'Release', min: 0, max: maxTime },
+  { key: `${src}_disto`, label: 'Distortion', min: 0, max: 128 },
+];
+const PROTREKKR_DESCRIPTOR: WasmFormatDescriptor = {
+  name: 'ProTrekkr Synth',
+  brandColor: '#44aaff',
+  params: [
+    { key: 'osc_1_waveform', label: 'Oscillator 1 Waveform', min: 0, max: 6, type: 'select', options: PTK_WAVES, section: 'Oscillators' },
+    { key: 'osc_2_waveform', label: 'Oscillator 2 Waveform', min: 0, max: 6, type: 'select', options: PTK_WAVES },
+    { key: 'osc_combine', label: 'Combine', min: 0, max: 3, type: 'select', options: ['Add', 'Subtract', 'Multiply', 'Divide'].map((label, value) => ({ value, label })) },
+    { key: 'osc_1_pw', label: 'Oscillator 1 Pulse Width', min: 0, max: 512 },
+    { key: 'osc_2_pw', label: 'Oscillator 2 Pulse Width', min: 0, max: 512 },
+    { key: 'osc_2_detune', label: 'Oscillator 2 Detune', min: 0, max: 128 },
+    { key: 'osc_2_finetune', label: 'Oscillator 2 Finetune', min: 0, max: 127 },
+    { key: 'osc_sync', label: 'Oscillator Sync', min: 0, max: 1, type: 'checkbox' },
+    { key: 'osc_3_volume', label: 'Sub Oscillator Volume', min: 0, max: 128 },
+    { key: 'osc_3_switch', label: 'Sub Oscillator', min: 0, max: 1, type: 'checkbox' },
+    { key: 'osc_3_interval', label: 'Sub Oscillator Interval', min: 0, max: 24 },
+    { key: 'vcf_type', label: 'Filter Type', min: 0, max: 4, type: 'select', options: ['Low Pass', 'High Pass', 'Off', 'Moog Low Pass', 'Moog Band Pass'].map((label, value) => ({ value, label })), section: 'Filter' },
+    { key: 'vcf_cutoff', label: 'Cutoff', min: 0, max: 127 },
+    { key: 'vcf_resonance', label: 'Resonance', min: 0, max: 127 },
+    ...ptkShape('env_1', 'Envelope 1', 65535),
+    ...ptkShape('env_2', 'Envelope 2', 65535),
+    { key: 'lfo_1_period', label: 'LFO 1 Period', min: 0, max: 128, section: 'LFO Rates' },
+    { key: 'lfo_2_period', label: 'LFO 2 Period', min: 0, max: 128 },
+    ...ptkShape('lfo_1', 'LFO 1 Envelope', 65535),
+    ...ptkShape('lfo_2', 'LFO 2 Envelope', 65535),
+    ...ptkModulation('env_1', 'Envelope 1'),
+    ...ptkModulation('env_2', 'Envelope 2'),
+    ...ptkModulation('lfo_1', 'LFO 1'),
+    ...ptkModulation('lfo_2', 'LFO 2'),
+    { key: 'ptc_glide', label: 'Glide', min: 0, max: 128, section: 'Global' },
+    { key: 'disto', label: 'Distortion', min: 0, max: 128 },
+    { key: 'glb_volume', label: 'Volume', min: 0, max: 128 },
+  ],
+};
+
 export const WASM_FORMAT_DESCRIPTORS: Record<string, WasmFormatDescriptor> = {
+  ProTrekkrSynth: PROTREKKR_DESCRIPTOR,
   ActivisionProWasmSynth: {
     name: 'Activision Pro',
     brandColor: '#ff4466',

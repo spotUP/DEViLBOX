@@ -12,6 +12,7 @@ import { TAL_NATIVE_FACTORY_PRESETS } from '@engine/tal-noizemaker/talNativePres
 import { adoptCz101TonesFrom } from './cz101UserPatches';
 import { classifySampleEdit, propagateSampleEditToSong } from '@/lib/song/sampleEdit';
 import { keepAcrossHmr } from '@/lib/dev/keepAcrossHmr';
+import { markInstrumentEdited } from '@/lib/song/gridBaseline';
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import type {
@@ -1021,6 +1022,15 @@ export const useInstrumentStore = create<InstrumentStore>()(
               for (const key of Object.keys(upd)) {
                 const block = (updatedInstrument as unknown as Record<string, unknown>)[key];
                 if (WASM_FORMAT_CONFIG_KEYS.has(key) && block) engine.updateNativeSynthConfig(id, block);
+              }
+              // ProTrekkr synth parameters: into the playing replayer (heard from the next note); a later
+              // Play and the export rebuild the module with them (ProTrekkrExporter writes instrument.parameters).
+              if (updatedInstrument.synthType === 'ProTrekkrSynth' && upd.parameters && updatedInstrument.parameters) {
+                const params = updatedInstrument.parameters as Record<string, unknown>;
+                markInstrumentEdited();
+                void import('@engine/protrekkr/ProTrekkrEngine').then(({ ProTrekkrEngine }) => {
+                  if (ProTrekkrEngine.hasInstance()) ProTrekkrEngine.getInstance().setInstrumentParams(id - 1, params);
+                });
               }
               return; // Handled — WASM engine runs independently, no invalidation needed
             }

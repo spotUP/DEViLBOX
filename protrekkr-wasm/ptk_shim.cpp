@@ -16,6 +16,7 @@
 #include <map>
 #include <cstdlib>
 #include <cstring>
+#include <cstddef>
 #include <vector>
 
 extern Uint8* Mod_Memory;
@@ -53,6 +54,8 @@ std::vector<uint8_t> g_file;
 // so every edit is written again after each open
 std::map<int, std::array<uint8_t, PATTERN_BYTES>> g_edits;
 std::map<int, char> g_active_edits;  // track on/off by position * MAX_TRACKS + track, kept the same way
+std::map<int, int> g_param_edits;    // synth parameter by instrument * 256 + parameter id, kept the same way
+static void ptk_apply_param_edits();
 std::vector<uint8_t> g_saved;
 std::vector<int32_t> g_log;         // pos, row, track, column, note, instrument
 bool g_log_on = false;
@@ -84,6 +87,7 @@ int open_file() {
   for (const auto& [key, bytes] : g_edits)
     std::memcpy(RawPatterns + key * PATTERN_BYTES, bytes.data(), PATTERN_BYTES);
   for (const auto& [key, on] : g_active_edits) Chan_Active_State[key / MAX_TRACKS][key % MAX_TRACKS] = on;
+  ptk_apply_param_edits();
   Ptk_SetPosition(0);
   g_bpm = Beats_Per_Min;
   g_tpb = Ticks_Per_Beat;
@@ -111,6 +115,7 @@ EMSCRIPTEN_KEEPALIVE int ptk_open(const uint8_t* data, int size) {
   g_file.assign(data, data + size);
   g_edits.clear();
   g_active_edits.clear();
+  g_param_edits.clear();
   g_ended = 0;
   return open_file();
 }
@@ -263,4 +268,108 @@ EMSCRIPTEN_KEEPALIVE void ptk_key_on(int instr, int note, float volume) {
                       Song_Position, Pattern_Line);
 }
 
+
+// ---- synth instrument parameters (PARASynth, read by Save_Ptk and by
+// ChangeParameters at every note trigger, so a set is heard from the next note) ----
+
+struct PtkParam { const char* name; size_t off; size_t size; };
+#define PTK_P(f) { #f, offsetof(Synth_Parameters, f), sizeof(((Synth_Parameters*)0)->f) }
+static const PtkParam g_params[] = {
+  PTK_P(osc_1_waveform),
+  PTK_P(osc_2_waveform),
+  PTK_P(osc_combine),
+  PTK_P(osc_1_pw),
+  PTK_P(osc_2_pw),
+  PTK_P(osc_2_detune),
+  PTK_P(osc_2_finetune),
+  PTK_P(vcf_cutoff),
+  PTK_P(vcf_resonance),
+  PTK_P(vcf_type),
+  PTK_P(env_1_attack),
+  PTK_P(env_1_decay),
+  PTK_P(env_1_sustain),
+  PTK_P(env_1_release),
+  PTK_P(env_2_attack),
+  PTK_P(env_2_decay),
+  PTK_P(env_2_sustain),
+  PTK_P(env_2_release),
+  PTK_P(lfo_1_period),
+  PTK_P(lfo_2_period),
+  PTK_P(lfo_1_osc_1_pw),
+  PTK_P(lfo_1_osc_2_pw),
+  PTK_P(lfo_1_osc_1_pitch),
+  PTK_P(lfo_1_osc_2_pitch),
+  PTK_P(lfo_1_osc_1_volume),
+  PTK_P(lfo_1_osc_2_volume),
+  PTK_P(lfo_1_vcf_cutoff),
+  PTK_P(lfo_1_vcf_resonance),
+  PTK_P(lfo_2_osc_1_pw),
+  PTK_P(lfo_2_osc_2_pw),
+  PTK_P(lfo_2_osc_1_pitch),
+  PTK_P(lfo_2_osc_2_pitch),
+  PTK_P(lfo_2_osc_1_volume),
+  PTK_P(lfo_2_osc_2_volume),
+  PTK_P(lfo_2_vcf_cutoff),
+  PTK_P(lfo_2_vcf_resonance),
+  PTK_P(env_1_osc_1_pw),
+  PTK_P(env_1_osc_2_pw),
+  PTK_P(env_1_osc_1_pitch),
+  PTK_P(env_1_osc_2_pitch),
+  PTK_P(env_1_osc_1_volume),
+  PTK_P(env_1_osc_2_volume),
+  PTK_P(env_1_vcf_cutoff),
+  PTK_P(env_1_vcf_resonance),
+  PTK_P(env_2_osc_1_pw),
+  PTK_P(env_2_osc_2_pw),
+  PTK_P(env_2_osc_1_pitch),
+  PTK_P(env_2_osc_2_pitch),
+  PTK_P(env_2_osc_1_volume),
+  PTK_P(env_2_osc_2_volume),
+  PTK_P(env_2_vcf_cutoff),
+  PTK_P(env_2_vcf_resonance),
+  PTK_P(osc_3_volume),
+  PTK_P(osc_3_switch),
+  PTK_P(ptc_glide),
+  PTK_P(glb_volume),
+  PTK_P(disto),
+  PTK_P(lfo_1_attack),
+  PTK_P(lfo_1_decay),
+  PTK_P(lfo_1_sustain),
+  PTK_P(lfo_1_release),
+  PTK_P(lfo_2_attack),
+  PTK_P(lfo_2_decay),
+  PTK_P(lfo_2_sustain),
+  PTK_P(lfo_2_release),
+  PTK_P(lfo_1_disto),
+  PTK_P(lfo_2_disto),
+  PTK_P(env_1_disto),
+  PTK_P(env_2_disto),
+  PTK_P(osc_sync),
+  PTK_P(osc_3_interval),
+};
+static const int g_param_count = (int)(sizeof(g_params) / sizeof(g_params[0]));
+
+EMSCRIPTEN_KEEPALIVE int ptk_param_count() { return g_param_count; }
+EMSCRIPTEN_KEEPALIVE const char* ptk_param_name(int id) {
+  return id >= 0 && id < g_param_count ? g_params[id].name : "";
+}
+EMSCRIPTEN_KEEPALIVE int ptk_instrument_param(int inst, int id) {
+  if (inst < 0 || inst >= 128 || id < 0 || id >= g_param_count) return 0;
+  const unsigned char* p = (const unsigned char*)&PARASynth[inst] + g_params[id].off;
+  if (g_params[id].size == 1) return *p;
+  int v; std::memcpy(&v, p, sizeof v); return v;
+}
+EMSCRIPTEN_KEEPALIVE void ptk_set_instrument_param(int inst, int id, int value) {
+  if (inst < 0 || inst >= 128 || id < 0 || id >= g_param_count) return;
+  unsigned char* p = (unsigned char*)&PARASynth[inst] + g_params[id].off;
+  g_param_edits[inst * 256 + id] = value;
+  if (g_params[id].size == 1) { *p = (unsigned char)value; return; }
+  std::memcpy(p, &value, sizeof value);
+}
 }  // extern "C"
+
+namespace {
+void ptk_apply_param_edits() {
+  for (const auto& [key, value] : g_param_edits) ptk_set_instrument_param(key / 256, key % 256, value);
+}
+}  // namespace

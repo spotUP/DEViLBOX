@@ -11,7 +11,7 @@ import type { TrackerCell } from '@/types';
 import type { PositionTable } from '@/types/tracker';
 import { NOTE_OFF_VALUE, noteValueToPitch } from '@/lib/tracker/noteValue';
 import { getColumnField } from '@/lib/tracker/noteColumns';
-import { openProTrekkrSong, type ProTrekkrModule } from '@/engine/protrekkr/protrekkrGridWasm';
+import { openProTrekkrSong, writeProTrekkrParams, type ProTrekkrModule } from '@/engine/protrekkr/protrekkrGridWasm';
 import { PROTREKKR_PITCH_OFFSET, protrekkrNoteToCell, volumeColumn } from '@lib/import/formats/ProTrekkrParser';
 
 const CELL_BYTES = 42;
@@ -96,6 +96,10 @@ export async function buildProTrekkrFile(song: TrackerSong): Promise<Uint8Array>
       });
     });
     for (const [pos, t, on] of protrekkrTrackStateEdits(m, song.positionTable)) m._ptk_set_active(pos, t, on ? 1 : 0);
+    // Instrument id N is slot N-1; Save_Ptk writes the synth parameters from these slots.
+    for (const inst of song.instruments) {
+      if (inst.synthType === 'ProTrekkrSynth' && inst.parameters && inst.id >= 1 && inst.id <= 128) writeProTrekkrParams(m, inst.id - 1, inst.parameters);
+    }
     const size = m._ptk_save();
     const out = m._ptk_saved();
     return m.HEAPU8.slice(out, out + size);

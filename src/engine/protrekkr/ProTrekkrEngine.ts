@@ -181,6 +181,11 @@ export class ProTrekkrEngine extends WASMChannelOutputsEngine {
     this.workletNode?.port.postMessage({ type: 'setActive', position, track, on });
   }
 
+  /** Live edit: synth parameters of one instrument slot (0-based), keyed by Synth_Parameters field name. */
+  setInstrumentParams(instrument: number, params: Record<string, unknown>): void {
+    this.workletNode?.port.postMessage({ type: 'setInstrumentParams', instrument, params });
+  }
+
   onPositionUpdate(cb: (update: ProTrekkrPositionUpdate) => void): () => void {
     this._positionCallbacks.add(cb);
     return () => this._positionCallbacks.delete(cb);

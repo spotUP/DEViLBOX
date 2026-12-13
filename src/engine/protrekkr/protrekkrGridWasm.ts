@@ -45,6 +45,11 @@ export interface ProTrekkrModule {
   _ptk_instrument_name(instrument: number): number;
   /** Bit 0: has samples, bit 1: has a synthesizer. */
   _ptk_instrument_kind(instrument: number): number;
+  /** Synth parameters: count, field name, read and write one PARASynth field of an instrument. */
+  _ptk_param_count(): number;
+  _ptk_param_name(id: number): number;
+  _ptk_instrument_param(instrument: number, id: number): number;
+  _ptk_set_instrument_param(instrument: number, id: number, value: number): void;
   _ptk_log_enable(on: number): void;
   _ptk_log_count(): number;
   /** Per started note: position, row, track, note column, raw note, instrument (int32 each). */
@@ -79,4 +84,19 @@ export async function openProTrekkrSong(bytes: Uint8Array): Promise<ProTrekkrMod
   m._free(ptr);
   if (!ok) throw new Error(m.UTF8ToString(m._ptk_error()));
   return m;
+}
+
+/** The synth parameters of one instrument slot, keyed by Synth_Parameters field name. */
+export function readProTrekkrParams(m: ProTrekkrModule, instrument: number): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (let id = 0, n = m._ptk_param_count(); id < n; id++) out[m.UTF8ToString(m._ptk_param_name(id))] = m._ptk_instrument_param(instrument, id);
+  return out;
+}
+
+/** Write the given synth parameters into one instrument slot (unknown keys and non-numbers are skipped). */
+export function writeProTrekkrParams(m: ProTrekkrModule, instrument: number, params: Record<string, unknown>): void {
+  for (let id = 0, n = m._ptk_param_count(); id < n; id++) {
+    const v = params[m.UTF8ToString(m._ptk_param_name(id))];
+    if (typeof v === 'number') m._ptk_set_instrument_param(instrument, id, v | 0);
+  }
 }
