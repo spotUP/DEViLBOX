@@ -15,7 +15,8 @@ import { mapNoteToOpenMPT } from '@lib/import/wasm/OpenMPTConverter';
 import { songUsesAmigaPeriods } from '@/lib/amiga/periodNotes';
 import { flowRules, bcdToRow } from '@/lib/tracker/flowRules';
 import { cellScratchCommands } from '@engine/dj/DJScratchEngine';
-import { writesAsModuleSample, instrumentsLeftOutOfModule, leftOutInstrumentsWarning } from './moduleSampleInstruments';
+import { capInstrumentName, instrumentNameLimit } from '@/lib/formats/songCapabilities';
+import { writesAsModuleSample, instrumentsLeftOutOfModule, leftOutInstrumentsWarning, droppedRowsWarnings } from './moduleSampleInstruments';
 
 export interface OpenMPTExportOptions {
   format: SaveFormat;
@@ -137,7 +138,9 @@ export async function exportWithOpenMPT(
       const numRows = pat.length || 64;
 
       // Resize pattern if needed
-      await osl.resizePattern(p, numRows);
+      if (!(await osl.resizePattern(p, numRows))) {
+        warnings.push(`Pattern ${p} has ${numRows} rows, more than ${format.toUpperCase()} can hold; the rows that do not fit are missing.`);
+      }
 
       // Write cells
       for (let r = 0; r < numRows; r++) {
@@ -167,6 +170,8 @@ export async function exportWithOpenMPT(
       }
     }
 
+    warnings.push(...droppedRowsWarnings(patterns, format));
+
     if (droppedScratch.length > 0) {
       warnings.push(`${droppedScratch.length} scratch command(s) (effect X) dropped: ${format.toUpperCase()} cannot hold them (${droppedScratch.join('; ')}).`);
     }
@@ -186,6 +191,10 @@ export async function exportWithOpenMPT(
         warnings.push(`Failed to write sample data for instrument ${inst.id} "${inst.name}"`);
       }
     }
+
+    // Every instrument is named, a left-out synth too: its cells still carry the number.
+    const nameLimit = instrumentNameLimit({ activeFormatId: format });
+    for (const inst of instruments) await osl.setInstrumentName(inst.id, capInstrumentName(inst.name ?? '', nameLimit));
 
     const leftOut = leftOutInstrumentsWarning(instrumentsLeftOutOfModule(instruments), format);
     if (leftOut) warnings.push(leftOut);

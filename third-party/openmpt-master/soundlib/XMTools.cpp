@@ -272,7 +272,11 @@ void XMInstrumentHeader::ConvertToMPT(ModInstrument &mptIns) const
 		}
 	}
 
+#ifdef DEVILBOX_SOUNDLIB // DEViLBOX: a name ends at its null byte, as our XM importer reads it; some files hold garbage after it
+	mptIns.name = mpt::trim_right(std::string(mpt::String::ReadBuf(mpt::String::maybeNullTerminated, name)));
+#else
 	mptIns.name = mpt::String::ReadBuf(mpt::String::spacePadded, name);
+#endif
 
 	// Old MPT backwards compatibility
 	if(!instrument.midiEnabled)

@@ -124,6 +124,7 @@ target_link_options(OpenMPTSoundlib PRIVATE
 '_osl_save_xm_mod_panned',\
 '_osl_ensure_sample_slot',\
 '_osl_clear_sample',\
+'_osl_set_instrument_name',\
 '_osl_save_mod',\
 '_osl_save_xm',\
 '_osl_save_it',\
@@ -145,7 +146,7 @@ target_link_options(OpenMPTSoundlib PRIVATE
 '_osl_get_midi_macro_string',\
 '_osl_set_midi_macro_string'\
 ]"
-  "SHELL:-s EXPORTED_RUNTIME_METHODS=['ccall','cwrap','UTF8ToString','stringToUTF8','HEAPU8','HEAP32','HEAPF32']"
+  "SHELL:-s EXPORTED_RUNTIME_METHODS=['ccall','cwrap','UTF8ToString','stringToUTF8','lengthBytesUTF8','HEAPU8','HEAP32','HEAPF32']"
   "SHELL:-s ALLOW_MEMORY_GROWTH=1"
   "SHELL:-s INITIAL_MEMORY=33554432"
   "SHELL:-s STACK_SIZE=1048576"

@@ -173,6 +173,20 @@ export async function getSampleNames(): Promise<string[]> {
   return JSON.parse(m.UTF8ToString(ptr));
 }
 
+/**
+ * Name the editor's instrument `idx` (1-based); the soundlib picks the name the editor shows (instrument or sample).
+ * `name` holds one byte per character (capInstrumentName). True when the module changed.
+ */
+export async function setInstrumentName(idx: number, name: string): Promise<boolean> {
+  const m = await getModule();
+  const ptr = m._malloc(name.length + 1);
+  for (let i = 0; i < name.length; i++) m.HEAPU8[ptr + i] = name.charCodeAt(i);
+  m.HEAPU8[ptr + name.length] = 0;
+  const changed = m._osl_set_instrument_name(idx, ptr) !== 0;
+  m._free(ptr);
+  return changed;
+}
+
 // ─── Pattern read/write ────────────────────────────────────────────────────
 
 export async function getNumPatterns(): Promise<number> {

@@ -884,7 +884,11 @@ bool CSoundFile::ReadXM(FileReader &file, ModLoadingFlags loadFlags)
 					sampleHeader.ConvertToMPT(Samples[mptSample]);
 					instrHeader.instrument.ApplyAutoVibratoToMPT(Samples[mptSample]);
 
+#ifdef DEVILBOX_SOUNDLIB // DEViLBOX: a name ends at its null byte, as our XM importer reads it; some files hold garbage after it
+					m_szNames[mptSample] = mpt::trim_right(std::string(mpt::String::ReadBuf(mpt::String::maybeNullTerminated, sampleHeader.name)));
+#else
 					m_szNames[mptSample] = mpt::String::ReadBuf(mpt::String::spacePadded, sampleHeader.name);
+#endif
 					if(madeWith[verFT2Generic | verFT2Clone] && madeWith[verNewModPlug | verPlayerPRO] && !madeWith[verConfirmed]
 						&& (sampleHeader.reserved > 22 || std::find_if(std::begin(sampleHeader.name) + sampleHeader.reserved, std::end(sampleHeader.name), [](char c) { return c != ' '; }) != std::end(sampleHeader.name)))
 					{

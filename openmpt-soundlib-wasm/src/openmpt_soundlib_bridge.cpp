@@ -139,6 +139,8 @@ static void json_escape(char *dst, int maxlen, const char *src) {
         if (ch == '\r') { src++; continue; }
         if (ch == '\t') { dst[i++] = '\\'; dst[i++] = 't'; src++; continue; }
         if (ch < 0x20) { src++; continue; }
+        // Module text is one byte per character; the reader decodes UTF-8 (a raw high byte came out as U+FFFD).
+        if (ch >= 0x80) { dst[i++] = static_cast<char>(0xC0 | (ch >> 6)); dst[i++] = static_cast<char>(0x80 | (ch & 0x3F)); src++; continue; }
         dst[i++] = *src++;
     }
     dst[i] = '\0';
@@ -691,6 +693,66 @@ int osl_clear_sample(int32_t sampleIdx) {
     std::vector<bool> keep(static_cast<size_t>(sampleIdx) + 1, true);
     keep[static_cast<size_t>(sampleIdx)] = false;
     g_sf->RemoveSelectedSamples(keep);
+    return 1;
+}
+
+/** A name as the editor shows it: control bytes out, spaces off both ends. */
+static std::string shown_name(const std::string &name) {
+    std::string out;
+    for (const char ch : name) {
+        if (ch == '\0') break;
+        if (static_cast<unsigned char>(ch) >= 0x20) out += ch;
+    }
+    const auto blank = [](char ch) { return ch == ' ' || ch == '\xA0'; };
+    while (!out.empty() && blank(out.back())) out.pop_back();
+    size_t lead = 0;
+    while (lead < out.size() && blank(out[lead])) lead++;
+    return out.substr(lead);
+}
+
+/**
+ * Name the editor's instrument idx (1-based), one byte per character.
+ * A module without instruments: the name of sample idx (the slot is made when
+ * the module has fewer). IT: the instrument's name; its samples keep theirs.
+ * XM: the editor shows the name of the instrument's first sample, and the
+ * instrument's own name only where that is empty, so the one shown is written.
+ * Returns 1 when the module changed; 0 when it already shows that name (its
+ * bytes stay as loaded) or has no such instrument.
+ */
+EMSCRIPTEN_KEEPALIVE
+int osl_set_instrument_name(int32_t idx, const char *name) {
+    if (!g_sf || !name || idx < 1) return 0;
+    const std::string wanted = shown_name(name);
+
+    ModInstrument *ins = nullptr;
+    SAMPLEINDEX smp = 0;
+    if (g_sf->GetNumInstruments() > 0) {
+        if (idx > static_cast<int32_t>(g_sf->GetNumInstruments())) return 0;
+        ins = g_sf->Instruments[idx];
+        if (!ins) return 0;
+        if (g_sf->GetType() == MOD_TYPE_XM) {
+            const auto used = ins->GetSamples(); // ordered, lowest first
+            if (!used.empty() && *used.begin() <= g_sf->GetNumSamples()
+                && !shown_name(g_sf->m_szNames[*used.begin()]).empty())
+                smp = *used.begin();
+            // The editor shows the first sample of the file, which the note map may never play: the loader put it
+            // directly before the ones it does play. Its name is not an edit.
+            if (smp > 1 && !wanted.empty() && shown_name(g_sf->m_szNames[smp - 1]) == wanted) {
+                bool owned = false;
+                for (INSTRUMENTINDEX i = 1; i <= g_sf->GetNumInstruments() && !owned; i++)
+                    owned = g_sf->IsSampleReferencedByInstrument(smp - 1, i);
+                if (!owned) return 0;
+            }
+        }
+    } else {
+        if (idx > static_cast<int32_t>(g_sf->GetNumSamples()) && (wanted.empty() || !osl_ensure_sample_slot(idx))) return 0;
+        smp = static_cast<SAMPLEINDEX>(idx);
+    }
+
+    const std::string current = smp ? std::string(g_sf->m_szNames[smp]) : std::string(ins->name);
+    if (shown_name(current) == wanted) return 0;
+    if (smp) g_sf->m_szNames[smp] = wanted;
+    else ins->name = wanted;
     return 1;
 }
 

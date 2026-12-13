@@ -575,8 +575,10 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
       const bridge = await import('@engine/libopenmpt/OpenMPTEditBridge');
       if (source && bridge.ownsSongData(source) && bridge.getFormat() === format) {
         await bridge.syncSongStructure(s);
+        await bridge.syncInstrumentNames(s.instruments);
         const data = bridge.hasEdits() || bridge.isDirty() ? await bridge.serialize() : source;
-        if (data) return { data, filename: `${baseName}.${format}`, warnings: [] };
+        const { droppedRowsWarnings } = await import('./moduleSampleInstruments');
+        if (data) return { data, filename: `${baseName}.${format}`, warnings: droppedRowsWarnings(s.patterns, format) };
       }
       const { exportWithOpenMPT } = await import('./OpenMPTExporter');
       return exportWithOpenMPT(s.patterns, s.instruments, s.songPositions, { format, moduleName: s.name, initialBPM: s.initialBPM, initialSpeed: s.initialSpeed, songFormat: s.format });

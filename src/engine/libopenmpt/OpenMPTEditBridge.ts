@@ -22,6 +22,7 @@ import { mapNoteToOpenMPT } from '@lib/import/wasm/OpenMPTConverter';
 import { bcdToRow } from '@/lib/tracker/flowRules';
 import { foldEffectColumnsForXM } from '@/lib/tracker/volumeColumn';
 import { writesAsModuleSample } from '@/lib/export/moduleSampleInstruments';
+import { capInstrumentName } from '@/lib/formats/songCapabilities';
 import { noteToMidi, xmNoteToToneJS } from '@/lib/xmConversions';
 import { getNormalizedVolume, instrumentOffsetDb } from '@engine/factories/volumeNormalization';
 
@@ -571,6 +572,30 @@ export async function syncSongStructure(song: SongStructure): Promise<boolean> {
     // Marked inside the op, so a flush queued after it sees the edit.
     if (shaped) markEdited();
     return shaped;
+  });
+}
+
+/**
+ * Longest name the soundlib holds in memory. Not the format's limit: the file writer cuts to that, and a loaded name
+ * one byte over it (IT holds 26, the writer keeps 25) must compare equal to itself.
+ */
+const SOUNDLIB_NAME_LENGTH = 31;
+
+/**
+ * Write the editor's instrument names into the module before it is saved. A name the module already shows is left
+ * as loaded, so a song with no rename stays unedited. Returns whether a name changed.
+ */
+export async function syncInstrumentNames(instruments: readonly Pick<InstrumentConfig, 'id' | 'name'>[]): Promise<boolean> {
+  if (!_loaded) return false;
+  return queueWrite(async (osl) => {
+    let changed = false;
+    for (const { id, name } of instruments) {
+      // U+FFFD is a byte an older import could not read, kept in a restored session: the module has the real one.
+      if (name?.includes('\uFFFD')) continue;
+      if (await osl.setInstrumentName(id, capInstrumentName(name ?? '', SOUNDLIB_NAME_LENGTH))) changed = true;
+    }
+    if (changed) markEdited();
+    return changed;
   });
 }
 

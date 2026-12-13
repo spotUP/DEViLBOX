@@ -20,7 +20,7 @@ import type { TrackerSong } from '@engine/TrackerReplayer';
 import type { InstrumentConfig, TrackerCell } from '@/types';
 import { cellPeriod } from '@/lib/amiga/periodNotes';
 import { withPatternBreaks } from '@/lib/formats/patternBreakLength';
-import { leftOutInstrumentsWarning } from './moduleSampleInstruments';
+import { droppedRowsWarnings, leftOutInstrumentsWarning } from './moduleSampleInstruments';
 import { isWavBuffer, parseWavToAudioBuffer } from '@utils/audio/wavParser';
 import { bufferToAmigaPcm8 } from '@lib/audio/amigaPcm8';
 import { originalSampleIfUnchanged } from '@lib/import/InstrumentConverter';
@@ -160,9 +160,7 @@ export async function exportSongToMOD(
   for (const p of order) if (p > maxOrder) maxOrder = p;
   const numPatterns = Math.max(song.patterns.length, maxOrder + 1);
   if (song.songPositions.length > 128) warnings.push(`Song has ${song.songPositions.length} positions; truncated to 128.`);
-  patterns.forEach((pat, i) => {
-    if ((pat?.length ?? 0) > ROWS) warnings.push(`Pattern ${i} has ${pat.length} rows but MOD holds 64; extra rows truncated.`);
-  });
+  warnings.push(...droppedRowsWarnings(patterns, 'mod'));
   if (song.numChannels > NUM_CHANNELS) warnings.push(`Exported as ${NUM_CHANNELS}-channel MOD; extra channels were dropped.`);
 
   // ── Size + allocate ─────────────────────────────────────────────────────────
