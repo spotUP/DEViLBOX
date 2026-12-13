@@ -122,6 +122,25 @@ describe('furnaceToPt3', () => {
     expect(r.lossy.join(' | ')).toContain('pitch macro on some notes (dropped so the module fits)');
     expect(r.module.length).toBeGreaterThan(0);
   });
+  it('keeps the vibrato sample that bends the most frames when vibrato samples outnumber the free PT3 slots', () => {
+    // Vectrex_Torture: 40 vibrato samples for 31 slots. The long held note must keep its sample over short early notes.
+    const mod = tinyModule();
+    const rows = Array.from({ length: 64 }, (_, r) => ({ note: r < 40 ? 72 : r === 40 ? 24 : -1, instrument: r <= 40 ? 0 : -1, volume: -1, effects: r < 40 ? [{ type: 0x04, value: 0x41 + (r % 14) + 16 * (r >> 4) }] : r === 40 ? [{ type: 0x04, value: 0x4f }] : [] }));
+    mod.patterns.set('0_0_0', { rows } as never);
+    mod.patterns.set('0_0_1', { rows: Array.from({ length: 64 }, () => ({ note: -1, instrument: -1, volume: -1, effects: [] })) } as never);
+    Object.assign(mod.subsongs[0], { patLen: 64, ordersLen: 2, orders: [[0, 1], [0, 0], [0, 0]] });
+    const r = furnaceToPt3(mod);
+    expect(r.lossy.join(' | ')).toMatch(/vibrato/);
+    // The C-2 note (largest period) bends by far the most: its sample holds the largest tone offset in the module.
+    const m = r.module;
+    let most = 0;
+    for (let s = 1; s < 32; s++) {
+      const ptr = m[105 + 2 * s] | (m[106 + 2 * s] << 8);
+      if (!ptr) continue;
+      for (let f = 0; f < m[ptr + 1]; f++) most = Math.max(most, Math.abs((m[ptr + 2 + 4 * f + 2] | (m[ptr + 2 + 4 * f + 3] << 8)) << 16 >> 16));
+    }
+    expect(most).toBeGreaterThan(40);
+  });
   it('switches the sample with a 1-byte 0xD1..0xEF op on note rows and restates it at each pattern start', () => {
     // pt3player.asm PD_LP2: 0xD1..0xEF sets the sample alone; 0xF0..0xFF sets ornament + sample in 2 bytes.
     const mod = Object.assign(tinyModule(), { instruments: [{ macros: [{ code: 0, length: 4, loop: -1, release: 1, delay: 0, speed: 1, data: [15, 15, 8, 4] }] }] });
