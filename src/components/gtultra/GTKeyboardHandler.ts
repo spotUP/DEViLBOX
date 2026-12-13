@@ -15,6 +15,7 @@ import { useEffect, useCallback } from 'react';
 import { useGTUltraStore } from '../../stores/useGTUltraStore';
 import { notify } from '../../stores/useNotificationStore';
 import { gtCopy, gtPaste, gtDelete, gtTranspose, gtInsertRow, gtDeleteRow, gtInterpolate } from './GTBlockOperations';
+import { handleOriginalFormatKey } from '../tracker/originalFormatKeys';
 
 // QWERTY → note offset (C-based, relative to current octave)
 const PIANO_MAP: Record<string, number> = {
@@ -54,6 +55,8 @@ export function useGTKeyboardHandler(active: boolean) {
     if (!active) return;
     // Don't intercept when in text inputs
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+    // Original GoatTracker keys (scheme 'goattracker') are acted on by the canvas handler (originalFormatKeys.ts).
+    if (handleOriginalFormatKey(e, null, true)) return;
 
     const state = useGTUltraStore.getState();
     const { cursor, editStep, currentOctave, currentInstrument, recordMode, engine } = state;

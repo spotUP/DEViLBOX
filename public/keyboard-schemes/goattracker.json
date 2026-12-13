@@ -1,0 +1,25 @@
+{
+  "name": "GoatTracker",
+  "version": "1.0.0",
+  "description": "Original GoatTracker 2 keys (gfkeys.c F-keys, gpattern.c pattern editor). Display only: the GT editor acts on these keys in originalFormatKeys.ts.",
+  "platform": {
+    "pc": {
+      "F1": "play_song_start",
+      "Shift+F1": "play_song_start_follow",
+      "F2": "play_pattern_start",
+      "Shift+F2": "play_pattern_start_follow",
+      "F4": "stop",
+      "Shift+F4": "mute_channel",
+      "Space": "toggle_record_mode",
+      "Insert": "insert_row",
+      "Delete": "delete_row",
+      "Shift+Q": "transpose_up_semitone",
+      "Shift+A": "transpose_down_semitone",
+      "Shift+W": "transpose_up_octave",
+      "Shift+S": "transpose_down_octave",
+      "Shift+X": "cut",
+      "Shift+C": "copy",
+      "Shift+V": "paste"
+    }
+  }
+}

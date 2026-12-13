@@ -139,7 +139,7 @@ export const SCHEME_OWNER: Record<EditorMode, string | null> = {
   sidfactory2: null,
   cheesecutter: 'cheesecutter',
   musicline: null,
-  goattracker: null,
+  goattracker: 'goattracker',
   maxtrax: null,
   sc68: null,
 };
@@ -187,4 +187,5 @@ export const ORIGINAL_SCHEME_LABELS: Record<string, string> = {
   cheesecutter: 'CheeseCutter',
   klystrack: 'Klystrack',
   hively: 'HivelyTracker',
+  goattracker: 'GoatTracker',
 };

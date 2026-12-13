@@ -8,6 +8,8 @@
  *
  * Klystrack: third-party/klystrack-src/src/shortcutdefs.c (global shortcuts) and event.c (pattern editor).
  * HivelyTracker: third-party/hivelytracker-master/gui.c (raw key codes from sdl/sdl_wrapper.c).
+ * GoatTracker: gtultra-wasm/src/gfkeys.c (F-keys) and gpattern.c (pattern editor). The GT keys act on the GT
+ * store and its block operations, the same cursor and selection the GT pro-view handler (GTKeyboardHandler) uses.
  */
 import { useEditorStore } from '@stores/useEditorStore';
 import { useTransportStore } from '@stores/useTransportStore';
@@ -19,6 +21,8 @@ import { saveSong } from '@/engine/keyboard/commands/file';
 import { insertKlysStep, deleteKlysStep } from '@/components/klystrack/klysEdit';
 // The shared canvas undo stack (formatKeyboard.ts uses it for Ctrl+Z / Ctrl+Shift+Z in every canvas mode).
 import { redoHively, insertHivelyRow, deleteHivelyRow, copyHivelyTrack, pasteHivelyTrack } from '@/components/hively/hivelyEdit';
+import { useGTUltraStore } from '@/stores/useGTUltraStore';
+import { gtCopy, gtPaste, gtDelete, gtTranspose, gtInsertRow, gtDeleteRow } from '@/components/gtultra/GTBlockOperations';
 import type { FormatKeyHost } from './formatKeyboard';
 
 /** klystron MUS_NOTE_RELEASE: the note-off a '1' in the note column writes (event.c). */
@@ -179,6 +183,55 @@ function hivelyKey(e: KeyboardEvent, host: FormatKeyHost | null, dryRun: boolean
   return false;
 }
 
+/** GoatTracker F1/F2 (gfkeys.c): play from song start or pattern start; Shift/Ctrl turns follow on. */
+function gtPlay(fromPos: number, follow: boolean): void {
+  const gt = useGTUltraStore.getState();
+  if (!gt.engine) return;
+  gt.setFollowPlay(follow);
+  gt.engine.play(gt.currentSong, fromPos, 0);
+  gt.setPlaying(true);
+}
+
+/** The GoatTracker 2 keys (gfkeys.c, gpattern.c). Same contract as klystrackKey; acts on the GT store. */
+function goattrackerKey(e: KeyboardEvent, _host: FormatKeyHost | null, dryRun: boolean): boolean {
+  const act = (fn: () => void): true => {
+    if (!dryRun) { e.preventDefault(); fn(); }
+    return true;
+  };
+  if (e.altKey) return false;
+  const ctrl = ctrlOf(e);
+  const shiftOrCtrl = e.shiftKey || ctrl;
+  const gt = () => useGTUltraStore.getState();
+
+  switch (e.key) {
+    case 'F1': return act(() => gtPlay(0, shiftOrCtrl));
+    case 'F2': return act(() => gtPlay(gt().playbackPos.position, shiftOrCtrl));
+    case 'F4': return act(() => {
+      const s = gt();
+      if (shiftOrCtrl) { s.toggleChannelMute(s.cursor.channel); return; }
+      s.engine?.stop();
+      s.setPlaying(false);
+    });
+    case ' ':
+      // Plain Space toggles record mode (gpattern.c); Shift/Ctrl+Space (play from position) is not mapped.
+      return shiftOrCtrl ? false : act(() => gt().setRecordMode(!gt().recordMode));
+    case 'Insert': return shiftOrCtrl ? false : act(() => gtInsertRow());
+    case 'Delete': return shiftOrCtrl ? false : act(() => gtDeleteRow());
+  }
+  if (!shiftOrCtrl) return false;
+  // Letter commands by physical key: Shift or Ctrl unless noted (Ctrl+A select all, Ctrl+S save stay app keys).
+  switch (e.code) {
+    case 'KeyQ': return act(() => gtTranspose(1));
+    case 'KeyW': return act(() => gtTranspose(12));
+    case 'KeyA': return e.shiftKey && !ctrl ? act(() => gtTranspose(-1)) : false;
+    case 'KeyS': return e.shiftKey && !ctrl ? act(() => gtTranspose(-12)) : false;
+    case 'KeyX': return act(() => { gtCopy(); gtDelete(); });
+    case 'KeyC': return act(() => gtCopy());
+    case 'KeyV': return act(() => gtPaste());
+    default: return false;
+  }
+}
+
 /**
  * Act on `e` with the original tracker's keys when the active editor uses them. Returns true when the key
  * belongs to the original scheme (and, unless `dryRun`, was handled).
@@ -187,6 +240,7 @@ export function handleOriginalFormatKey(e: KeyboardEvent, host: FormatKeyHost | 
   switch (getEffectiveKeyScheme()) {
     case 'klystrack': return klystrackKey(e, host, dryRun);
     case 'hively': return hivelyKey(e, host, dryRun);
+    case 'goattracker': return goattrackerKey(e, host, dryRun);
     default: return false;
   }
 }
