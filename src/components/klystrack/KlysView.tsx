@@ -6,9 +6,9 @@
  * (nativeExportRouter, KT), and instruments are edited in the instrument panel (SynthTypeDispatcher,
  * editor mode 'klystrack'). The song's real data comes from the engine (useKlysSongData).
  *
- * Position: klystrack's song position is a song ROW. The tracker position (currentPositionIndex) is that row,
- * written from the engine while playing and from a matrix press while stopped - one source for the matrix and
- * the grid. The grid shows the sequence step holding that row, every channel at its own offset into its
+ * Position: the tracker position (currentPositionIndex) is the sequence step and the transport row the song row
+ * inside it (klysTrackerProjection), written from the engine while playing and from a matrix press while stopped -
+ * one source for the matrix and the grid. The grid shows that step, every channel at its own offset into its
  * pattern (klysToFormatChannels), so the play row is the same row on every channel.
  */
 
@@ -28,13 +28,14 @@ import { useKlysSongData } from '@/hooks/useKlysSongData';
 export const KlysView: React.FC = () => {
   useKlysSongData();
   const nativeData = useFormatStore((s) => s.klysNative);
-  const songRow = useTrackerStore((s) => s.currentPositionIndex);
+  // Tracker position = sequence step, tracker row = song row inside it (klysTrackerProjection).
+  const position = useTrackerStore((s) => s.currentPositionIndex);
+  const currentRow = useTransportStore((s) => s.currentRow);
   const isPlaying = useTransportStore((s) => s.isPlaying);
   const editorFullscreen = useUIStore((s) => s.editorFullscreen);
 
   const steps = useMemo(() => (nativeData ? klysSequenceSteps(nativeData) : [0]), [nativeData]);
-  // The sequence step holding the song row: the grid's cells change once per step, not once per row.
-  const { start, length } = nativeData ? klysWindowAt(nativeData, steps, songRow) : { start: 0, length: 1 };
+  const { start, length } = nativeData ? klysWindowAt(nativeData, steps, steps[position] ?? 0) : { start: 0, length: 1 };
   const channels = useMemo(
     () => (nativeData ? klysToFormatChannels(nativeData, { start, length }) : []),
     [nativeData, start, length],
@@ -51,20 +52,20 @@ export const KlysView: React.FC = () => {
 
   // Smooth scroll: feed the format playback clock straight from the engine (as JamCracker / GT Ultra do), so
   // the canvas rAF loop scrolls at row rate instead of waiting for the deferred store position per song row.
-  // The clock row is the song row inside the window of the step that holds it.
+  // The engine reports the row inside the sequence step.
   useEffect(() => {
     if (!nativeData || !KlysEngine.hasInstance()) return;
     const unsub = KlysEngine.getInstance().onPositionUpdate((update) => {
-      setFormatPlaybackRow(update.songPos - klysWindowAt(nativeData, steps, update.songPos).start);
+      setFormatPlaybackRow(update.row);
       setFormatPlaybackPlaying(true);
     });
     return () => { unsub(); setFormatPlaybackPlaying(false); };
-  }, [nativeData, steps]);
+  }, [nativeData]);
 
   // A press on the matrix moves the edit position while stopped; while playing the engine owns it.
-  const handlePositionClick = useCallback((row: number) => {
-    if (!useTransportStore.getState().isPlaying) useTrackerStore.getState().setCurrentPosition(row);
-  }, []);
+  const handlePositionClick = useCallback((songRow: number) => {
+    if (!useTransportStore.getState().isPlaying) useTrackerStore.getState().setCurrentPosition(klysStepIndexAt(steps, songRow));
+  }, [steps]);
 
   if (!nativeData) {
     return (
@@ -84,7 +85,8 @@ export const KlysView: React.FC = () => {
             { label: 'Tick Rate', value: `${nativeData.songRate} Hz` },
             { label: 'Patterns', value: nativeData.patterns.length },
             { label: 'Channels', value: nativeData.channels },
-            { label: 'Song Row', value: `${songRow} / ${nativeData.songLength}` },
+            { label: 'Position', value: `${position} / ${steps.length}` },
+            { label: 'Song Row', value: `${start + currentRow} / ${nativeData.songLength}` },
           ]}
         />
       )}
@@ -93,7 +95,7 @@ export const KlysView: React.FC = () => {
         <div className="flex-shrink-0 border-b border-dark-border">
           <KlysPositionEditor
             nativeData={nativeData}
-            songRow={songRow}
+            songRow={start}
             isPlaying={isPlaying}
             onPositionClick={handlePositionClick}
           />
@@ -106,7 +108,7 @@ export const KlysView: React.FC = () => {
             formatColumns={KLYS_COLUMNS}
             formatChannels={channels}
             formatGhostChannels={ghostChannels}
-            formatCurrentRow={songRow - start}
+            formatCurrentRow={currentRow}
             formatIsPlaying={isPlaying}
             onFormatCellChange={handleCellChange}
           />

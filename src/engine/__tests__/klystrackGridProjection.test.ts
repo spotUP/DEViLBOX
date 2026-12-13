@@ -30,8 +30,12 @@ describe('klystrack grid projection', () => {
     useFormatStore.setState({ klysNative: native, klysFileData: song.klysFileData, editorMode: 'klystrack' });
 
     const { patterns, patternOrder } = projectKlysSong(native);
-    expect(patternOrder.length).toBe(Math.max(1, native.songLength));
     const steps = klysSequenceSteps(native);
+    // KLYS-ORDER-STEPS (owner 2026-12-14): one order entry per sequence step, not one per song row (1632 here).
+    expect(native.songLength).toBe(1632);
+    expect(patternOrder).toEqual(steps.map((_, i) => i));
+    expect(patternOrder.length).toBeLessThan(100);
+    expect(patterns.reduce((n, p) => n + p.length, 0)).toBe(native.songLength - steps[0]!);
     let notes = 0;
     patterns.forEach((p, pi) => p.channels.forEach((c, ch) => c.rows.forEach((cell, r) => {
       const at = klysCellAt(native, ch, steps[pi]! + r);

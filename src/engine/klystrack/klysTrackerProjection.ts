@@ -6,9 +6,9 @@
  *
  *   tracker pattern p   = sequence step p (klysSequenceSteps): song rows steps[p] .. steps[p+1]-1,
  *                         every channel at its own offset into its pattern (klysCellAt), as KlysView draws it.
- *   tracker position r  = song row r (patternOrder[r] = the step holding row r). KlysView and the engine
- *                         position both treat currentPositionIndex as the song row, so the order keeps one
- *                         entry per song row.
+ *   tracker position p  = sequence step p (patternOrder[p] = p), tracker row = song row inside the step.
+ *                         KlysEngine reports and seeks in step + row; it converts to the absolute song row at
+ *                         the wasm boundary only (klys_set_song_position, g_mus.song_position).
  *
  * A grid edit (useTrackerStore.setCell) goes through klysCellChangeFor, the KlysView's own write path
  * (store + KlysEngine.setPatternStep); the klysNative update re-projects every step sharing the pattern.
@@ -21,7 +21,7 @@ import type { Pattern, TrackerCell } from '@/types';
 import type { KlysNativeData } from '@/types/tracker';
 import { emptyPattern } from '@/lib/import/formats/Sc68Parser';
 import { NOTE_OFF_VALUE } from '@/lib/tracker/noteValue';
-import { klysCellAt, klysSequenceSteps, klysStepIndexAt, klysWindowAt } from '@/components/klystrack/klysAdapter';
+import { klysCellAt, klysSequenceSteps, klysWindowAt } from '@/components/klystrack/klysAdapter';
 import { klysCellChangeFor } from '@/components/klystrack/klysEdit';
 import { useFormatStore } from '@stores/useFormatStore';
 
@@ -43,7 +43,7 @@ export function trackerNoteToKlys(n: number): number | null {
   return n >= 1 && n <= KLYS_LAST_NOTE + 1 ? n - 1 : null;
 }
 
-/** Build the tracker patterns (one per sequence step) and the order (one entry per song row). */
+/** Build the tracker patterns and the order: one of each per sequence step. */
 export function projectKlysSong(native: KlysNativeData): { patterns: Pattern[]; patternOrder: number[] } {
   const steps = klysSequenceSteps(native);
   const patterns = steps.map((start, i) => {
@@ -65,7 +65,7 @@ export function projectKlysSong(native: KlysNativeData): { patterns: Pattern[]; 
     });
     return pattern;
   });
-  const patternOrder = Array.from({ length: Math.max(1, native.songLength) }, (_, row) => klysStepIndexAt(steps, row));
+  const patternOrder = steps.map((_, i) => i);
   return { patterns, patternOrder };
 }
 
@@ -96,6 +96,9 @@ async function project(): Promise<void> {
   if (!native) return;
   const { useTrackerStore } = await import('@/stores/useTrackerStore');
   const { patterns, patternOrder } = projectKlysSong(native);
+  const steps = klysSequenceSteps(native);
+  // Dynamic like klysEdit: a static engine import would join the stores' import cycle.
+  void import('./KlysEngine').then(({ KlysEngine }) => { if (KlysEngine.hasInstance()) KlysEngine.getInstance().setSequenceSteps(steps); });
   const pos = Math.min(useTrackerStore.getState().currentPositionIndex, patternOrder.length - 1);
   useTrackerStore.setState({ patterns, patternOrder, currentPositionIndex: pos, currentPatternIndex: patternOrder[pos] });
 }

@@ -51,20 +51,14 @@ function klysStepAtCursor(host: FormatKeyHost): { patternIdx: number; stepIdx: n
 }
 
 /**
- * Klystrack play (action.c play(from_cursor)): mus_set_song at song row 0 (F5) or at the cursor's song row (F6).
- * The song row becomes the tracker position, which the engine start seeks to (KlysEngine.seekToRow).
+ * Klystrack play (action.c play(from_cursor)): F5 from song row 0. F6 is the shared play from cursor: the tracker
+ * position is the sequence step the view shows and the cursor row is the row inside it (KlysEngine.seekToRow).
  */
-function klysPlayFrom(songRow: number, start: () => boolean): void {
+function klysPlaySong(): void {
   const transport = useTransportStore.getState();
   if (transport.isPlaying) transport.stop();
-  useTrackerStore.getState().setCurrentPosition(songRow);
-  start();
-}
-
-/** The song row under the cursor: row r of the klystrack view is song row firstRowNumber + r (klysToFormatChannels). */
-function klysSongRowAtCursor(host: FormatKeyHost): number {
-  const pos = host.getCursor();
-  return (host.channels[pos.channelIndex]?.firstRowNumber ?? 0) + pos.rowIndex;
+  useTrackerStore.getState().setCurrentPosition(0);
+  playSong();
 }
 
 /**
@@ -82,11 +76,11 @@ function klystrackKey(e: KeyboardEvent, host: FormatKeyHost | null, dryRun: bool
 
   if (!e.altKey) {
     switch (e.key) {
-      case 'F5': if (!ctrl && !e.shiftKey) return act(() => klysPlayFrom(0, playSong)); break;
+      case 'F5': if (!ctrl && !e.shiftKey) return act(() => klysPlaySong()); break;
       case 'F6':
         if (ctrl) break;
         if (e.shiftKey) return act(() => playPattern());
-        return act(() => { if (host) klysPlayFrom(klysSongRowAtCursor(host), playFromCursor); });
+        return act(() => { playFromCursor(); });
       case 'F8': if (!ctrl && !e.shiftKey) return act(() => stopPlayback()); break;
       case 'F9': if (!ctrl && !e.shiftKey) return act(() => stepOctave(-1)); break;
       case 'F10': if (!ctrl && !e.shiftKey) return act(() => stepOctave(+1)); break;

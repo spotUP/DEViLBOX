@@ -9,6 +9,7 @@ import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { ChannelMeterFeed } from '../tone/channelMeterFeed';
 import { PositionCallbacks, type EnginePositionUpdate } from '@engine/wasm/PositionCallbacks';
 import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
+import { klysStepIndexAt } from '@/components/klystrack/klysAdapter';
 import {
   WASMSingletonBase,
   createWASMAssetsCache,
@@ -123,12 +124,15 @@ export class KlysEngine extends WASMSingletonBase {
   private _resolveSong: ((info: KlysSongInfo) => void) | null = null;
   private _rejectSong: ((err: Error) => void) | null = null;
   /**
-   * Position reports in the house shape (EnginePositionUpdate): row = the
-   * pattern step channel 0 plays, songPos = the song ROW (g_mus.song_position),
-   * klystrack's position unit. One shape means NativeEngineRouting wires it
-   * once, through its generic subscription.
+   * Position reports in the house shape (EnginePositionUpdate): songPos = the
+   * sequence step (tracker position, klysTrackerProjection), row = the song row
+   * inside that step. The worklet reports the absolute song row
+   * (g_mus.song_position); emit converts it with _steps. One shape means
+   * NativeEngineRouting wires it once, through its generic subscription.
    */
   private readonly _positions = new PositionCallbacks();
+  /** Song row at which each sequence step starts (klysSequenceSteps), set by the tracker projection. */
+  private _steps: readonly number[] = [0];
   private _songEndCallbacks: Set<() => void> = new Set();
   private _songDataCallbacks: Set<(data: KlysSongData) => void> = new Set();
   private _lastSongData: KlysSongData | null = null;
@@ -230,7 +234,10 @@ export class KlysEngine extends WASMSingletonBase {
           break;
 
         case 'position':
-          this._positions.emit({ songPos: data.songPosition, row: data.patternPosition });
+          {
+            const step = klysStepIndexAt(this._steps, data.songPosition);
+            this._positions.emit({ songPos: step, row: Math.max(0, data.songPosition - (this._steps[step] ?? 0)) });
+          }
           break;
 
         case 'programStatus':
@@ -330,12 +337,17 @@ export class KlysEngine extends WASMSingletonBase {
     this.workletNode?.port.postMessage({ type: 'enableOsc' });
   }
 
+  /** The song rows at which the sequence steps start: the step + row <-> song row conversion. */
+  setSequenceSteps(steps: readonly number[]): void {
+    this._steps = steps.length > 0 ? steps : [0];
+  }
+
   /**
-   * Start at song row `songPos` (klystrack play from cursor: mus_set_song at the row). Klystrack's position IS the
-   * song row, so the pattern row is not used. NativeEngineRouting calls it before play().
+   * Start at row `row` of sequence step `songPos` (klystrack play from cursor: mus_set_song at the song row).
+   * The wasm takes the absolute song row. NativeEngineRouting calls it before play().
    */
-  seekToRow(songPos: number, _row: number): void {
-    this.workletNode?.port.postMessage({ type: 'setSongPosition', position: songPos });
+  seekToRow(songPos: number, row: number): void {
+    this.workletNode?.port.postMessage({ type: 'setSongPosition', position: (this._steps[songPos] ?? 0) + row });
   }
 
   stop(): void {
@@ -363,9 +375,7 @@ export class KlysEngine extends WASMSingletonBase {
 
   /**
    * Drive the replayer's coordinator from the engine's own position: the
-   * playing row (channel 0's pattern step) and the song position, which in
-   * klystrack is the song ROW (g_mus.song_position; sequence entries and the
-   * parser's songPositions are indexed by it). With this wired the replayer
+   * sequence step and the song row inside it (the tracker position and row). With this wired the replayer
    * skips its TS scheduler, which would otherwise tick the parser's stub song
    * at its estimated BPM and write the transport row at the wrong rate.
    */

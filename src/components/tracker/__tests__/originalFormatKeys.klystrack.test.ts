@@ -63,8 +63,8 @@ describe('klystrack original keys', () => {
     expect(cmd.playFromCursor).toHaveBeenCalledTimes(1);
     expect(cmd.playPattern).toHaveBeenCalledTimes(1);
     expect(cmd.stopPlayback).toHaveBeenCalledTimes(1);
-    // F5 starts at song row 0; F6 at the cursor's song row (window start 10 + cursor row 3), as klystrack play(from_cursor).
-    expect(setCurrentPosition.mock.calls).toEqual([[0], [13]]);
+    // F5 starts at step 0; F6 keeps the shown step (tracker position) and plays from the cursor row inside it.
+    expect(setCurrentPosition.mock.calls).toEqual([[0]]);
   });
 
   it('F9 / F10 step the octave', () => {

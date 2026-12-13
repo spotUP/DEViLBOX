@@ -53,8 +53,7 @@ export const PatternOrderSidebar: React.FC = () => {
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
 
   // Keep the current position visible by scrolling the list alone, at once. A smooth scrollIntoView restarted its
-  // animation on every position change and scrolled the ancestors too; klystrack's position is the song ROW
-  // (patternOrder has one entry per row), so the strip jittered at row rate.
+  // animation on every position change and scrolled the ancestors too, so a fast-changing position jittered.
   useEffect(() => {
     const list = listRef.current, item = currentRef.current;
     if (!list || !item) return;
