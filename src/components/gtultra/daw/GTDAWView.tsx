@@ -18,6 +18,7 @@
 
 import React, { useCallback, useRef, useEffect, useState } from 'react';
 import { resolveColor } from '@components/ui/controlColor';
+import { useHiDpiCanvas, prepareHiDpiCanvas } from '@/hooks/useHiDpiCanvas';
 import { useGTUltraStore } from '@/stores/useGTUltraStore';
 import { GTToolbar } from '../GTToolbar';
 import { DAW_CSS, DAW_CH_CSS } from './dawColors';
@@ -39,19 +40,6 @@ const TOOLBAR_H = 36;
 const HANDLE_H = 6;
 const SIDEBAR_W = 480;
 const ARRANGEMENT_H = 180;
-
-/** Bumps when the canvas's parent box changes size, so a draw effect that lists it re-measures and redraws. */
-function useParentResizeTick(ref: React.RefObject<HTMLElement | null>): number {
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    const parent = ref.current?.parentElement;
-    if (!parent) return;
-    const ro = new ResizeObserver(() => setTick(t => t + 1));
-    ro.observe(parent);
-    return () => ro.disconnect();
-  }, [ref]);
-  return tick;
-}
 
 // ─── Root Layout ───
 
@@ -133,7 +121,7 @@ export const GTDAWView: React.FC = () => {
 
 const DAWArrangement: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const sizeTick = useParentResizeTick(canvasRef);
+  const size = useHiDpiCanvas(canvasRef, 800, ARRANGEMENT_H);
   const orderData = useGTUltraStore((s) => s.orderData);
   const patternData = useGTUltraStore((s) => s.patternData);
   const sidCount = useGTUltraStore((s) => s.sidCount);
@@ -152,18 +140,9 @@ const DAWArrangement: React.FC = () => {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = prepareHiDpiCanvas(canvas, size);
     if (!ctx) return;
-
-    const rect = canvas.parentElement?.getBoundingClientRect();
-    const w = rect?.width || 800;
-    const h = rect?.height || ARRANGEMENT_H;
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
-    canvas.style.width = `${w}px`;
-    canvas.style.height = `${h}px`;
-    ctx.scale(dpr, dpr);
+    const { width: w, height: h } = size;
 
     ctx.fillStyle = DAW_CSS.bg;
     ctx.fillRect(0, 0, w, h);
@@ -244,7 +223,7 @@ const DAWArrangement: React.FC = () => {
         ctx.fillRect(phX, 0, 2, h);
       }
     }
-  }, [orderData, patternData, channelCount, playing, playbackPos, dawSelectedChannel, dawSelectedPattern, sizeTick]);
+  }, [orderData, patternData, channelCount, playing, playbackPos, dawSelectedChannel, dawSelectedPattern, size]);
 
   const handleClick = useCallback((e: React.MouseEvent) => {
     const canvas = canvasRef.current;
@@ -419,7 +398,7 @@ const PIANO_W = 40;
 
 const DAWPianoRoll: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const sizeTick = useParentResizeTick(canvasRef);
+  const size = useHiDpiCanvas(canvasRef, 800, 400);
   const patternData = useGTUltraStore((s) => s.patternData);
   const playbackPos = useGTUltraStore((s) => s.playbackPos);
   const playing = useGTUltraStore((s) => s.playing);
@@ -442,18 +421,9 @@ const DAWPianoRoll: React.FC = () => {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = prepareHiDpiCanvas(canvas, size);
     if (!ctx) return;
-
-    const rect = canvas.parentElement?.getBoundingClientRect();
-    const w = rect?.width || 800;
-    const h = rect?.height || 400;
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
-    canvas.style.width = `${w}px`;
-    canvas.style.height = `${h}px`;
-    ctx.scale(dpr, dpr);
+    const { width: w, height: h } = size;
 
     const gridW = w - PIANO_W;
     const velH = 40;
@@ -551,7 +521,7 @@ const DAWPianoRoll: React.FC = () => {
       ctx.fillStyle = DAW_CSS.accentWarm;
       ctx.fillRect(PIANO_W + playbackPos.row * cellW, 0, 2, h);
     }
-  }, [pd, maxRows, dawSelectedChannel, playing, playbackPos, dawZoomX, chColor, sizeTick]);
+  }, [pd, maxRows, dawSelectedChannel, playing, playbackPos, dawZoomX, chColor, size]);
 
   const handleClick = useCallback((e: React.MouseEvent) => {
     if (!engine || !pd) return;
@@ -752,14 +722,14 @@ function getPulseWidthFrac(pulsePtr: number, tableData: Record<string, { left: U
 
 const WaveformMiniCanvas: React.FC<{ bit: number; isOn: boolean; pulseWidthFrac: number }> = ({ bit, isOn, pulseWidthFrac }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const size = useHiDpiCanvas(canvasRef, 36, 20);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = prepareHiDpiCanvas(canvas, size);
     if (!ctx) return;
-    const w = canvas.width;
-    const h = canvas.height;
+    const { width: w, height: h } = size;
     ctx.clearRect(0, 0, w, h);
 
     const color = isOn ? DAW_CSS.success : DAW_CSS.textMuted;
@@ -800,9 +770,9 @@ const WaveformMiniCanvas: React.FC<{ bit: number; isOn: boolean; pulseWidthFrac:
     }
     ctx.stroke();
     ctx.globalAlpha = 1;
-  }, [bit, isOn, pulseWidthFrac]);
+  }, [bit, isOn, pulseWidthFrac, size]);
 
-  return <canvas ref={canvasRef} width={36} height={20} style={{ width: 36, height: 20, flexShrink: 0 }} />;
+  return <canvas ref={canvasRef} style={{ width: 36, height: 20, flexShrink: 0 }} />;
 };
 
 // ─── Instrument Designer Sidebar ───
