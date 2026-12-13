@@ -835,9 +835,8 @@ bool CSoundFile::ReadXM(FileReader &file, ModLoadingFlags loadFlags)
 
 			// Read sample headers
 			std::vector<SAMPLEINDEX> sampleSlots = AllocateXMSamples(*this, instrHeader.numSamples);
-#ifdef DEVILBOX_SOUNDLIB // DEViLBOX: keep the instrument's first file sample; the keyboard below may not map it
-			if(!sampleSlots.empty())
-				m_xmFirstSample[instr] = sampleSlots[0];
+#ifdef DEVILBOX_SOUNDLIB // DEViLBOX: keep the instrument's file samples in order; the keyboard below may not map them all
+			m_xmSampleSlots[instr] = sampleSlots;
 #endif
 
 			// Update sample assignment map
@@ -1387,6 +1386,12 @@ bool CSoundFile::SaveXM(std::ostream &f, bool compatibilityExport)
 			Instruments[ins]->GetSamples(sampleAssigned);
 		}
 	}
+#ifdef DEVILBOX_SOUNDLIB // DEViLBOX: a sample loaded with an instrument belongs to it, mapped or not; no other instrument may claim it below
+	for(const auto &slots : m_xmSampleSlots)
+		for(SAMPLEINDEX smp : slots)
+			if(smp < sampleAssigned.size())
+				sampleAssigned[smp] = true;
+#endif
 
 	// Writing instruments
 	for(INSTRUMENTINDEX ins = 1; ins <= writeInstruments; ins++)
@@ -1403,6 +1408,29 @@ bool CSoundFile::SaveXM(std::ostream &f, bool compatibilityExport)
 				samples = std::move(sampleList.samples);
 				if(sampleList.tooManySamples)
 					AddToLog(LogInformation, MPT_UFORMAT("Instrument {} references too many samples, only the first {} will be exported.")(ins, samples.size()));
+#ifdef DEVILBOX_SOUNDLIB
+				// DEViLBOX: upstream saves only key-mapped samples, in key order, so unmapped samples of a loaded XM are lost and
+				// the reload shows other names. Save the instrument's file samples in file order, then any other mapped sample.
+				if(!m_xmSampleSlots[ins].empty())
+				{
+					const size_t maxSamples = compatibilityExport ? 16 : 32;
+					std::vector<SAMPLEINDEX> order;
+					for(SAMPLEINDEX smp : m_xmSampleSlots[ins])
+						if(smp <= GetNumSamples() && !mpt::contains(order, smp) && order.size() < maxSamples)
+							order.push_back(smp);
+					for(SAMPLEINDEX smp : samples)
+						if(!mpt::contains(order, smp) && order.size() < maxSamples)
+							order.push_back(smp);
+					samples = std::move(order);
+					for(size_t i = 0; i < std::size(insHeader.instrument.sampleMap); i++)
+					{
+						const SAMPLEINDEX key = Instruments[ins]->Keyboard[i + 12];
+						const auto it = std::find(samples.begin(), samples.end(), key);
+						insHeader.instrument.sampleMap[i] = (key > 0 && it != samples.end()) ? static_cast<uint8>(std::distance(samples.begin(), it)) : 0;
+					}
+					insHeader.numSamples = static_cast<uint16>(samples.size());
+				}
+#endif
 
 				if(samples.size() > 0 && samples[0] <= GetNumSamples())
 				{

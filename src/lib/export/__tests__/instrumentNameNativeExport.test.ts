@@ -135,3 +135,32 @@ it('an unedited XM with an unmapped first sample exports the bytes it was loaded
   const { bytes } = await exportBytes(await load(source.slice(0), 'song.xm'));
   expect(Buffer.compare(Buffer.from(bytes), Buffer.from(source))).toBe(0);
 });
+
+it('an edited XM keeps every sample, unmapped ones included, with the names the editor showed', async () => {
+  // OpenMPT's XM writer saved only key-mapped samples: unmapped sample data was lost and slots renumbered.
+  const samplesOf = async (bytes: ArrayBuffer) => {
+    const osl = await import('@lib/import/wasm/OpenMPTSoundlib');
+    expect(await osl.loadModule(bytes.slice(0))).toBeTruthy();
+    const { numSamples } = await osl.getModuleInfo();
+    const out: Array<[string, number]> = [];
+    for (let s = 1; s <= numSamples; s++) {
+      const info = await osl.getSampleInfo(s);
+      out.push([info.name, info.length]);
+    }
+    return out;
+  };
+  const source = bufferOf(readFixture('public/data/songs/xm/Organic - Lez Rok.xm'));
+  const before = await samplesOf(source);
+  const song = await load(source.slice(0), 'song.xm');
+  const shown = names(song);
+  const pat = song.songPositions[0];
+  const cell = { ...song.patterns[pat].channels[0].rows[0] };
+  cell.note = cell.note === 49 ? 50 : 49;
+  song.patterns[pat].channels[0].rows[0] = cell;
+  const bridge = await import('@engine/libopenmpt/OpenMPTEditBridge');
+  await bridge.syncCellEdit(pat, 0, 0, cell, cell);
+  const { bytes } = await exportBytes(song);
+  expect(Buffer.compare(Buffer.from(bytes), Buffer.from(source))).not.toBe(0);
+  expect(await samplesOf(bytes)).toEqual(before);
+  expect(names(await load(bytes.slice(0), 'song.xm'))).toEqual(shown);
+});

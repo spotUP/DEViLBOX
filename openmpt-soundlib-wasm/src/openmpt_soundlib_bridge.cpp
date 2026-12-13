@@ -716,8 +716,8 @@ static std::string shown_name(const std::string &name) {
  * the module has fewer). IT: the instrument's name; its samples keep theirs.
  * XM: the editor shows the name of the instrument's first sample in the file,
  * and the instrument's own name only where that is empty. The name is written
- * where the reload shows it: the first sample the XM writer saves, or the
- * instrument when that sample has no name.
+ * where the reload shows it: the first sample the XM writer saves (the first
+ * file sample), or the instrument when that sample has no name.
  * Returns 1 when the module changed; 0 when it already shows that name (its
  * bytes stay as loaded) or has no such instrument.
  */
@@ -733,15 +733,16 @@ int osl_set_instrument_name(int32_t idx, const char *name) {
         ins = g_sf->Instruments[idx];
         if (!ins) return 0;
         if (g_sf->GetType() == MOD_TYPE_XM) {
-            // The reload shows the first sample the XM writer saves: the first one the keyboard reaches, in key order
-            // (XMInstrument::GetSampleList); unmapped samples are not saved at all.
-            SAMPLEINDEX saved = 0;
+            // The editor shows the instrument's first sample in the file, which the loader recorded (the note map may
+            // never reach it); the XM writer saves the file samples first, in file order, so the reload shows it too.
+            // An instrument not loaded from XM saves its first key-mapped sample first (XMInstrument::GetSampleList).
+            const auto &slots = g_sf->m_xmSampleSlots[idx];
+            const SAMPLEINDEX first = slots.empty() ? 0 : slots[0];
+            SAMPLEINDEX saved = first;
             for (size_t k = 12; k < 12 + 96 && !saved; k++) saved = ins->Keyboard[k];
             if (saved && saved <= g_sf->GetNumSamples() && !shown_name(g_sf->m_szNames[saved]).empty())
                 smp = saved;
-            // The editor shows the instrument's first sample in the file, which the loader recorded (the note map may
-            // never reach it); a name it already shows is not an edit.
-            const SAMPLEINDEX first = g_sf->m_xmFirstSample[idx];
+            // A name the editor already shows is not an edit.
             if (first && first <= g_sf->GetNumSamples()) {
                 const std::string firstName = shown_name(g_sf->m_szNames[first]);
                 if ((firstName.empty() ? shown_name(ins->name) : firstName) == wanted) return 0;

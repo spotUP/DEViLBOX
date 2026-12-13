@@ -527,8 +527,8 @@ public:
 	std::array<SNDMIXPLUGIN, MAX_MIXPLUGINS> m_MixPlugins;  // Mix plugins
 	uint32 m_loadedPlugins = 0;                             // Not a PLUGINDEX because number of loaded plugins may exceed MAX_MIXPLUGINS during MIDI conversion
 	mpt::charbuf<MAX_SAMPLENAME> m_szNames[MAX_SAMPLES];  // Sample names
-#ifdef DEVILBOX_SOUNDLIB // DEViLBOX: an XM instrument's first sample in the file (the name the editor shows); its note map may not reach it. 0: none or not loaded from XM
-	SAMPLEINDEX m_xmFirstSample[MAX_INSTRUMENTS] = {};
+#ifdef DEVILBOX_SOUNDLIB // DEViLBOX: an XM instrument's samples in file order, unmapped ones included ([0] is the name the editor shows); the XM writer saves them all in this order. Empty: not loaded from XM
+	std::vector<SAMPLEINDEX> m_xmSampleSlots[MAX_INSTRUMENTS];
 #endif
 
 	Version m_dwCreatedWithVersion;
