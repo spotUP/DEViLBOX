@@ -57,6 +57,9 @@ export const PLAYABLE_FORMATS: Record<string, string> = {
   // registered song extension) never reached the index, /modland/list did not show it, and the
   // online load fetched the song without its bank.
   'Stonetracker': 'spm',
+  // MIDI Loriciel: MIDI.<tune> + SMPL.<tune> bank. Same gap: only the MIDI. prefix is registered, so
+  // the SMPL. bank was never indexed and the online load had no bank (2026-12-13).
+  'MIDI-Loriciel': 'midi',
 
   // TFMX variants (prefix-style: mdat.songname / smpl.songname)
   'TFMX': 'tfmx',
