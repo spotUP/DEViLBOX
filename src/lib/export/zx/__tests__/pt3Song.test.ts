@@ -151,6 +151,23 @@ describe('furnaceToPt3', () => {
     expect(new Set(tones).size).toBeGreaterThan(2);
   });
 
+  it('plays a 04 vibrato set on a row with no note from that row on, by a sample switch that keeps the position', () => {
+    // Vectrex_Torture ch0 f396: 04 mid-note. pt3player.asm PD_SAM (0xD1..0xEF) sets the sample and keeps PsInSm.
+    const mod = tinyModule();
+    const rows = (mod.patterns.get('0_0_0') as unknown as { rows: { effects: { type: number; value: number }[] }[] }).rows;
+    rows[2].effects = [{ type: 0x04, value: 0x48 }];
+    const r = furnaceToPt3(mod);
+    expect(r.lossy.filter((x) => /04|vibrato/.test(x))).toEqual([]);
+    const m = r.module, patTab = m[103] | (m[104] << 8), a = m[patTab] | (m[patTab + 1] << 8);
+    const chA = Array.from(m.subarray(a, m.indexOf(0, a)));
+    expect(chA).toContain(0xd2);
+    // Note frame 12 plays sample position 1 (2-frame sample, loop 1): the new sample bends from there, phase 0 at the 04 row.
+    const ptr = m[105 + 4] | (m[106 + 4] << 8);
+    const tones = Array.from({ length: m[ptr + 1] - 1 }, (_, f) => (m[ptr + 2 + 4 * (f + 1) + 2] | (m[ptr + 2 + 4 * (f + 1) + 3] << 8)) << 16 >> 16);
+    expect(tones[0]).toBeLessThan(0);
+    expect(new Set(tones).size).toBeGreaterThan(2);
+  });
+
   it('sums an 00 arp effect with the instrument arp macro, as ay.cpp calcArp does', () => {
     // AY-3-8910_Jam ins 3: arp macro falls one semitone per tick; 00 on the row adds on top, never replaces it.
     const mod = Object.assign(tinyModule(), { instruments: [{ macros: [

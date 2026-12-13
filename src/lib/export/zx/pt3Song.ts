@@ -159,14 +159,15 @@ function frameTicks(lenTicks: number, loopTick: number, tickHz: number, lossy: L
 /** slide: the note's volume curve baked in (effect 0Axy and cell volumes); the channel volume is then 15. */
 /** Channel pitch state a note's sample bakes in (playback.cpp): vibrato 04xy (depth y, rate x, fine E4, sine shape) and
  *  E5xx fine pitch, both in the same 1/128 note (linear) or period units as the pitch macro. */
-export interface Vib { depth: number; rate: number; fine: number; pitch: number }
+export interface Vib { depth: number; rate: number; fine: number; pitch: number; start?: number; phase?: number; skew?: number }
 const VIB_TABLE = Array.from({ length: 64 }, (_, i) => Math.trunc(127 * Math.sin((i / 64) * 2 * Math.PI)));
 /** Vibrato plus E5 pitch on Furnace tick T of the note. The vibrato position is 0 on the note and advances by the rate on
  *  every tick, the note tick included (playback.cpp: commit note resets it, then the per-tick block adds the rate).
+ *  A change without a note (start > 0) counts from the note tick of that row, from the position it had there (phase).
  *  shortcut: compat flag continuousVibrato (position kept across notes) is not read; upgrade when a song sets it. */
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 function vibPitch(v: Vib, T: number): number {
-  const pos = (v.rate * (T + 1)) & 63;
+  const pos = ((v.phase ?? 0) + v.rate * (T - (v.start ?? 0) + 1)) & 63;
   return v.pitch + Math.trunc(((v.depth * VIB_TABLE[pos] * v.fine) >> 4) / 15);
 }
 function sampleBytes(macros: FurnaceMacro[], lossy: Lossy, tickHz: number, toneShift: number, forceEnv = false, basePeriod?: number, linear = true, slide?: VolSlide, vib?: Vib, vibLinear = linear): number[] {
@@ -187,7 +188,8 @@ function sampleBytes(macros: FurnaceMacro[], lossy: Lossy, tickHz: number, toneS
   const r = tickHz / FRAME_HZ, at = (f: number): number => Math.floor(f * r + r / 2 + 1e-9);
   let per: ((f: number) => number) | null = null;
   const vibOn = vib !== undefined && basePeriod !== undefined && (vib.pitch !== 0 || (vib.depth > 0 && vib.rate > 0));
-  const vp = (f: number): number => (vibOn ? vibPitch(vib, at(f)) : 0);
+  const skew = vib?.skew ?? 0, vStart = vib?.start ?? 0;
+  const vp = (f: number): number => (vibOn ? vibPitch(vib, Math.max(vStart, at(f + skew))) : 0);
   // engine.cpp calcFreq: linear parts scale the period by 2^(-p/1536), period parts subtract (partial mode mixes them).
   const toPer = (mp: number, vpf = 0): number => {
     let q = vibLinear ? basePeriod! * 2 ** (-vpf / 1536) : basePeriod! - vpf;
@@ -202,10 +204,13 @@ function sampleBytes(macros: FurnaceMacro[], lossy: Lossy, tickHz: number, toneS
     while (pv <= MAX_TICKS && Math.abs(((pv * r) / V) % 1) > 1e-6 && Math.abs(((pv * r) / V) % 1) < 1 - 1e-6) pv++;
     const cyc = idx.length - loop, P = (cyc * pv) / gcd(cyc, pv);
     const wrap = (f: number): number => (f < idx.length ? idx[f] : idx[loop + ((f - idx.length) % cyc)]);
-    if (V > 1) {
+    // A vibrato started mid-note loops only from a frame it already runs on (whole macro cycles later).
+    while (vStart > 0 && at(loop + skew) < vStart && loop + cyc < MAX_TICKS) loop += cyc;
+    if (V > 1 || loop !== ft.loop) {
       // The vibrato phase must also match at the loop start: from frame loop on, every P frames repeat.
       if (loop + P > MAX_TICKS) lossy.add(`vibrato cycle does not fit ${MAX_TICKS} frames at ${tickHz} Hz (phase drifts)`);
       idx = Array.from({ length: Math.min(MAX_TICKS, loop + P) }, (_, f) => wrap(f));
+      loop = Math.min(loop, idx.length - 1);
     }
   }
   if (pitch && basePeriod !== undefined) {
@@ -705,7 +710,9 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     fOut: 15, vmIns: -1, vmTick: 0, stale: false,
     // on: a note sounds and is not released yet. r6: noise register per tick of the note (noiseFrom).
     // keyOn: Furnace's chan.keyOn (playback.cpp): false at start and after note off / release, not after macro release.
-    on: false, keyOn: false, r6: undefined as number[] | undefined }));
+    on: false, keyOn: false, r6: undefined as number[] | undefined,
+    // Furnace vibratoPos at the row start (advances only while the depth is set); note tick and frame of the playing note.
+    vpos: 0, noteTick: 0, noteFrame: 0 }));
   const flags = m.compatFlags ?? {};
   // linearPitch 1 before format 237 is the old partial mode (Furnace 0.6.8.3 engine.cpp calcFreq, linearPitch==1):
   // base is the AY period, channel pitch (04 vibrato, E5) scales it through pitchTable, the pitch macro is linear only
@@ -859,7 +866,8 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
             if (e.type === 0x23) envPeriod = (envPeriod & 0xff00) | e.value;
             if (e.type === 0x24) envPeriod = (envPeriod & 0xff) | (e.value << 8);
           }
-          // Vibrato and E5 pitch are baked into the note's sample; a change while a note sounds waits for the next note.
+          // Vibrato and E5 pitch are baked into the note's sample; a change while a note sounds switches to a sample that
+          // bakes it from this row on (PT3 0xD1..0xEF keeps the sample position).
           const vibWas = JSON.stringify(st.vib);
           for (const e of cell.effects) {
             if (e.type === 0x04) st.vib = { ...st.vib, depth: e.value & 15, rate: e.value >> 4 };
@@ -901,7 +909,18 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
           }
           const isNote = note >= 0x50 && note < 0xc0;
           if (isNote) st.r6 = noiseFrom(ch, ticksAt - spd);
-          if (vibChanged && !isNote && st.on) lossy.add('vibrato or E5 change without a note (held until the next note)');
+          if (isNote) { st.vib = { ...st.vib, start: 0, phase: 0, skew: 0 }; st.vpos = 0; st.noteTick = ticksAt - spd; st.noteFrame = frames - delay; }
+          else if (vibChanged && st.on) {
+            // The old sample plays on from position p at note frame F: the new one bakes the change from tick S at frame p.
+            const old = samples[st.outSample - 1], F = frames - delay - st.noteFrame;
+            const p = !old ? F : F < old[1] ? F : old[0] + ((F - old[1]) % (old[1] - old[0]));
+            st.vib = { ...st.vib, start: ticksAt - spd - st.noteTick, phase: st.vpos, skew: F - p };
+            if (cell.instrument < 0) {
+              const sample = old && !st.envOut && st.ins >= 0 ? sampleFor(instrument(st.ins), st.shift, st.env22, st.n, st.baked, true, false, st.vib, st.r6) : 0;
+              if (sample > 0 && p < samples[sample - 1][1]) { if (sample !== st.outSample) { ops.push(0xd0 + sample); st.outSample = sample; } }
+              else lossy.add('vibrato or E5 change without a note (held until the next note)');
+            }
+          }
           // A note whose volume moves before the next note (0A, or cell volumes re-hitting a fade) bakes that curve into its
           // sample at channel volume 15. shortcut: the look-ahead stops at the pattern end; later changes are held.
           if (isNote) {
@@ -966,6 +985,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
             lossy.add(`effect ${e.type.toString(16).toUpperCase().padStart(2, '0')}`);
           }
         }
+        if (st.vib.depth > 0) st.vpos = (st.vpos + st.vib.rate * spd) & 63;
         for (let k = 0; k < spd && st.volSpeed !== 0; k++) {
           st.vol += st.volSpeed;
           if (st.vol <= 0 || st.vol >= VOL_TOP) { st.vol = Math.max(0, Math.min(VOL_TOP, st.vol)); st.volSpeed = 0; }
