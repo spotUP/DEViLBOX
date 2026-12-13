@@ -149,7 +149,7 @@ export function instrumentNameLimit(input: SongCapabilityInput): number | null {
 
 /** `name` as a fixed byte field can hold it: cut at `limit`, and '?' for a character outside the field's one byte. */
 export function capInstrumentName(name: string, limit: number | null): string {
-  return limit === null ? name : name.replace(/[^\u0000-\u00ff]/gu, '?').slice(0, limit);
+  return limit === null ? name : name.replace(/[\u0100-\u{10ffff}]/gu, '?').slice(0, limit);
 }
 
 function present(ui: FormatUiCapabilities | null, limits: FormatConstraints | null, cap: SongCapability): boolean {
