@@ -9,11 +9,12 @@ import AdmZip from 'adm-zip';
 import fs from 'fs';
 import path from 'path';
 import db from '../db/database';
-import { LINE_REGEX, parseAllmodsLine, type ParsedEntry } from './modlandAllmods';
+import { LINE_REGEX, acceptanceFingerprint, parseAllmodsLine, type ParsedEntry } from './modlandAllmods';
 import { companionPathsIn, type ListedFile } from './modlandCompanions';
 
 // 4: Stonetracker joined the whitelist, so its SPS sample banks are indexed (and listable as companions).
-const MODLAND_INDEX_SCHEMA_VERSION = '4';
+// The registry fingerprint rides along: a format added to the loader re-indexes the listing.
+const MODLAND_INDEX_SCHEMA_VERSION = `4:${acceptanceFingerprint()}`;
 
 // ── State ───────────────────────────────────────────────────────────────────
 

@@ -4,8 +4,11 @@
  * frontend type-check and tests can import it without server/node_modules.
  */
 
+import { createHash } from 'crypto';
 import path from 'path';
 import { isSupportedFormat } from '../../../src/lib/import/formatFilenameMatcher';
+import { FORMAT_REGISTRY } from '../../../src/lib/import/formatRegistryData';
+import { UADE_EXTENSIONS } from '../../../src/lib/import/uadeExtensions';
 
 // ── Format whitelist (modland folder name → file extension) ─────────────────
 
@@ -229,6 +232,20 @@ export const PLAYABLE_FORMATS: Record<string, string> = {
   'Medley': 'mso',
 };
 
+
+/**
+ * Fingerprint of everything parseAllmodsLine accepts: the format registry's
+ * extension regexes and prefixes, the UADE extension set and the folder table.
+ * The index stores it, so a newly supported format re-indexes on the next
+ * server start instead of staying hidden until the 24-hour refresh.
+ */
+export function acceptanceFingerprint(): string {
+  const registry = FORMAT_REGISTRY.map(f => [f.matchMode, f.extRegex?.source ?? '', f.prefixes ?? []]);
+  return createHash('sha256')
+    .update(JSON.stringify([registry, [...UADE_EXTENSIONS].sort(), PLAYABLE_FORMATS]))
+    .digest('hex')
+    .slice(0, 16);
+}
 
 // Line format: <filesize>\t<Format>/<Author>/<filename>
 export const LINE_REGEX = /^\d+\t([^/]+)\/([^/]+)\/(.+)$/;
