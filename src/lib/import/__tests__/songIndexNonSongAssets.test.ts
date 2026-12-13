@@ -57,6 +57,20 @@ describe('song index lists no DefleMask assets as songs', () => {
     expect(files.some(([p]) => p.endsWith('/Klassik SPINO.b)'))).toBe(false);
   });
 
+  // Owner 2026-12-13: four Sonix zips are truncated (unzip -t fails) and can never open.
+  it('drops the truncated Sonix zips from the index', () => {
+    const truncated = [
+      'sonix-music-driver/Bernie_Whang_&_Brian_Howarth_&_Nigel_Spencer/Bo_Jackson_Baseball/smus.mmhasami.zip',
+      'sonix-music-driver/Bill_Williams_&_Bob_Lindstrom_&_Larry_Garner/Rocket_Ranger/smus.Rocket_Ranger_SxTO.zip',
+      'sonix-music-driver/Bill_Williams_&_Bob_Lindstrom_&_Larry_Garner/Rocket_Ranger/smus.Rocket_Ranger_SxWN.zip',
+      'sonix-music-driver/Bill_Williams_&_Bob_Lindstrom_&_Larry_Garner/Rocket_Ranger/smus.Rocket_Ranger_SxZP.zip',
+    ];
+    for (const p of truncated) expect(isNonSongAsset(p)).toBe(true);
+    expect(isNonSongAsset('sonix-music-driver/Bill_Williams_&_Bob_Lindstrom_&_Larry_Garner/Rocket_Ranger/smus.Rocket_Ranger_SxAE.zip')).toBe(false);
+    const files = (JSON.parse(readFileSync(join(repoRoot, 'public/data/songs/files.json'), 'utf8')) as { files: [string, string | null][] }).files;
+    expect(files.filter(([p]) => truncated.some((t) => p.endsWith(t)))).toEqual([]);
+  });
+
   // Census 2026-12-12: appetizer/Appetizer (the editor's hunk executable, WBTOOL icon) was the dir's first "song".
   it('skips a Workbench program beside the songs', () => {
     const icon = (n: string) => new Uint8Array(readFileSync(join(repoRoot, 'public/data/songs/appetizer', n)));

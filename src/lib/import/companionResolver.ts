@@ -116,6 +116,8 @@ export function isNonSongAsset(relPath: string): boolean {
   if (lower.startsWith('nsf/') && lower.endsWith('.dmc')) return true;
   // Damaged IFF SMUS save: its four instrument names are blanked, so it can never open (owner 2026-12-13). File stays on disk.
   if (lower === 'appetizer/lieder/klassik spino.b)') return true;
+  // Truncated Sonix zips (unzip -t fails), so they can never open (owner 2026-12-13). Files stay on disk.
+  if (/^sonix-music-driver\/.*\/smus\.(mmhasami|rocket_ranger_sx(to|wn|zp))\.zip$/.test(lower)) return true;
   return lower.startsWith('deflemask/') && !lower.endsWith('.dmf');
 }
 
