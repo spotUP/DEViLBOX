@@ -11,6 +11,7 @@ import { type SIDEngineType } from '@stores/useSettingsStore';
 import { SID_ENGINES } from '@engine/deepsid/DeepSIDEngineManager';
 import { useModlandContributionModal } from '@stores/useModlandContributionModal';
 import { Toggle } from '@components/controls/Toggle';
+import { ORIGINAL_SCHEME_LABELS } from '@lib/tracker/formatModeKeyOwnership';
 import { KeyboardShortcutSheet } from '@components/tracker/KeyboardShortcutSheet';
 import { MacroSlotsPanel } from '@components/tracker/MacroSlotsPanel';
 import { BG_MODES, getBgModeLabel } from '@/components/tracker/TrackerVisualBackground';
@@ -680,6 +681,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                     </div>
                     <span className="text-[9px] text-ft2-textDim font-mono">{editBehaviourDescription(s.editBehaviour)}</span>
                   </div>
+
+                  {Object.entries(ORIGINAL_SCHEME_LABELS).map(([schemeId, editorName]) => (
+                    <div key={schemeId} className="flex items-center justify-between">
+                      <div className="flex flex-col">
+                        <label className="text-ft2-text text-xs font-mono">{editorName}: Use global keyboard scheme</label>
+                        <span className="text-[9px] text-ft2-textDim font-mono">Off: the {editorName} editor uses the original {editorName} keys</span>
+                      </div>
+                      <Toggle label="" value={!!s.useGlobalSchemeFor[schemeId]} onChange={(v) => s.setUseGlobalSchemeFor(schemeId, v)} size="sm" />
+                    </div>
+                  ))}
 
                   <div className="flex items-center justify-between">
                     <div className="flex flex-col">

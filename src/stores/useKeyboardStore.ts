@@ -5,13 +5,25 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { DEFAULT_EDIT_BEHAVIOUR, isEditBehaviourChoice, type EditBehaviourChoice } from '@/lib/tracker/entryAdvanceProfiles';
 
-/** Persisted schema version of 'keyboard-preferences'. 1 added `editBehaviour`. */
-export const KEYBOARD_PREFS_VERSION = 1;
+/** Persisted schema version of 'keyboard-preferences'. 1 added `editBehaviour`, 2 added `useGlobalSchemeFor`. */
+export const KEYBOARD_PREFS_VERSION = 2;
 
-/** Migration of the persisted state; exported for tests. Unknown or missing editBehaviour -> Follow keyboard scheme. */
+/**
+ * Migration of the persisted state; exported for tests. Unknown or missing editBehaviour -> Follow keyboard scheme.
+ * Missing or malformed useGlobalSchemeFor -> {} (every editor on its original scheme).
+ */
 export function migrateKeyboardPrefs(persisted: unknown, _fromVersion: number): Record<string, unknown> {
   const p = (persisted && typeof persisted === 'object' ? persisted : {}) as Record<string, unknown>;
-  return { ...p, editBehaviour: isEditBehaviourChoice(p.editBehaviour) ? p.editBehaviour : DEFAULT_EDIT_BEHAVIOUR };
+  const raw = p.useGlobalSchemeFor;
+  const useGlobalSchemeFor: Record<string, boolean> = {};
+  if (raw && typeof raw === 'object') {
+    for (const [k, v] of Object.entries(raw as Record<string, unknown>)) if (typeof v === 'boolean') useGlobalSchemeFor[k] = v;
+  }
+  return {
+    ...p,
+    editBehaviour: isEditBehaviourChoice(p.editBehaviour) ? p.editBehaviour : DEFAULT_EDIT_BEHAVIOUR,
+    useGlobalSchemeFor,
+  };
 }
 
 export type PlatformOverride = 'auto' | 'mac' | 'pc';
@@ -30,6 +42,9 @@ interface KeyboardState {
   /** What the cursor does after a data entry: a tracker's behaviour, or follow the keyboard scheme / song format. */
   editBehaviour: EditBehaviourChoice;
   setEditBehaviour: (choice: EditBehaviourChoice) => void;
+  /** Per-editor override, keyed by original scheme id (SCHEME_OWNER): true = the editor uses the global scheme. */
+  useGlobalSchemeFor: Record<string, boolean>;
+  setUseGlobalSchemeFor: (originalScheme: string, useGlobal: boolean) => void;
   setActiveScheme: (scheme: string) => void;
   setPlatformOverride: (platform: PlatformOverride) => void;
   setCustomBinding: (keyCombo: string, command: string, platform: 'pc' | 'mac') => void;
@@ -47,6 +62,11 @@ export const useKeyboardStore = create<KeyboardState>()(
       customBindingsVersion: 0,
       baseScheme: 'fasttracker2',
       editBehaviour: DEFAULT_EDIT_BEHAVIOUR,
+      useGlobalSchemeFor: {},
+
+      setUseGlobalSchemeFor: (originalScheme: string, useGlobal: boolean) => {
+        set({ useGlobalSchemeFor: { ...get().useGlobalSchemeFor, [originalScheme]: useGlobal } });
+      },
 
       setEditBehaviour: (choice: EditBehaviourChoice) => {
         if (!isEditBehaviourChoice(choice)) return;

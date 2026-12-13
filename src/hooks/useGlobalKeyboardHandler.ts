@@ -19,6 +19,7 @@ import { KeyComboFormatter } from '@engine/keyboard/KeyComboFormatter';
 import type { PlatformType, CommandContext, Command } from '@engine/keyboard/types';
 import { useVocoderStore } from '@stores/useVocoderStore';
 import { markKeyHandled } from '@lib/tracker/keyHandledSentinel';
+import { originalKeyOwnerClaims } from '@lib/tracker/formatModeKeyOwnership';
 
 // Import command implementations
 import { playRow } from '@engine/keyboard/commands/playRow';
@@ -1918,6 +1919,12 @@ export function useGlobalKeyboardHandler(options: UseGlobalKeyboardHandlerOption
       // is on the inner .cm-content child — so isContentEditable alone misses the case
       // where e.target is the root div itself (e.g. after Tab-key focus).
       if (isTextEntryTarget(e.target)) {
+        return;
+      }
+
+      // An editor running its original key scheme (e.g. CheeseCutter) owns the keys that scheme defines while it is
+      // shown; its own window handler runs them. SCHEME_OWNER / registerOriginalKeyOwner in formatModeKeyOwnership.
+      if (originalKeyOwnerClaims(e)) {
         return;
       }
 

@@ -115,3 +115,74 @@ export const ENTRY_OWNER: Record<EditorMode, EntryOwner> = {
 export function windowHandlerWritesCells(editorMode: EditorMode): boolean {
   return ENTRY_OWNER[editorMode] === 'window';
 }
+
+/**
+ * Which ORIGINAL tracker key scheme a format editor follows by default (owner design 2026-12-13,
+ * thoughts/spot/editor-key-scheme-design-2026-12-13.md). null = the editor has no original scheme yet and uses the
+ * global scheme. A non-null entry names the scheme the editor's own keyboard handler implements; Settings can switch
+ * each editor back to the global scheme ("Use global keyboard scheme").
+ *
+ * Plug-in point for further editors: add the scheme id here, implement the keys in the editor's handler, register a
+ * claim with registerOriginalKeyOwner while the editor is mounted, and add public/keyboard-schemes/<id>.json for the
+ * shortcut sheet.
+ */
+export const SCHEME_OWNER: Record<EditorMode, string | null> = {
+  classic: null,
+  furnace: null,
+  suntronic: null,
+  tfmx: null,
+  hively: null,
+  klystrack: null,
+  jamcracker: null,
+  // SID Factory II plugs in here: set 'sidfactory2' once SF2KeyboardHandler implements the original keys, registers
+  // its claim, and public/keyboard-schemes/sidfactory2.json exists; add it to ORIGINAL_SCHEME_LABELS too.
+  sidfactory2: null,
+  cheesecutter: 'cheesecutter',
+  musicline: null,
+  goattracker: null,
+  maxtrax: null,
+  sc68: null,
+};
+
+/**
+ * The key scheme in force for an editor: its original scheme unless the per-editor override asks for the global one.
+ * Grid, Piano Roll and Matrix pass the loaded song's editor mode, so they follow the song's format scheme too.
+ */
+export function effectiveKeyScheme(
+  globalScheme: string,
+  editorMode: EditorMode,
+  useGlobalFor: Readonly<Record<string, boolean>>,
+): string {
+  const original = SCHEME_OWNER[editorMode];
+  if (!original || useGlobalFor[original]) return globalScheme;
+  return original;
+}
+
+/** True when the effective scheme is an editor's original scheme (keys owned by the editor's handler). */
+export function isOriginalScheme(scheme: string): boolean {
+  return Object.values(SCHEME_OWNER).includes(scheme);
+}
+
+type KeyClaim = (e: KeyboardEvent) => boolean;
+const keyClaims = new Set<KeyClaim>();
+
+/**
+ * An editor running its original scheme claims the keys that scheme defines, so the app-wide handler steps aside for
+ * them (original keys win while the editor is shown). Both listeners sit on window, so the global capture handler
+ * asks the claims first instead of relying on listener order. Returns the unregister function.
+ */
+export function registerOriginalKeyOwner(claim: KeyClaim): () => void {
+  keyClaims.add(claim);
+  return () => { keyClaims.delete(claim); };
+}
+
+/** Whether a mounted original-scheme editor claims this key. */
+export function originalKeyOwnerClaims(e: KeyboardEvent): boolean {
+  for (const claim of keyClaims) if (claim(e)) return true;
+  return false;
+}
+
+/** Editor names for the per-editor "Use global keyboard scheme" setting, one per original scheme in SCHEME_OWNER. */
+export const ORIGINAL_SCHEME_LABELS: Record<string, string> = {
+  cheesecutter: 'CheeseCutter',
+};

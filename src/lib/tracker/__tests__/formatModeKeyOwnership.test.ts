@@ -65,3 +65,26 @@ describe('formatModeOwnsEditKey (LOW: format-mode double-handling)', () => {
     expect(formatModeOwnsEditKey('hively', key('a'))).toBe(false);
   });
 });
+
+import { effectiveKeyScheme, SCHEME_OWNER, registerOriginalKeyOwner, originalKeyOwnerClaims } from '../formatModeKeyOwnership';
+
+describe('effectiveKeyScheme (per-editor original key schemes)', () => {
+  it('CheeseCutter uses its original scheme unless the global override is on', () => {
+    expect(SCHEME_OWNER.cheesecutter).toBe('cheesecutter');
+    expect(effectiveKeyScheme('fasttracker2', 'cheesecutter', {})).toBe('cheesecutter');
+    expect(effectiveKeyScheme('fasttracker2', 'cheesecutter', { cheesecutter: true })).toBe('fasttracker2');
+  });
+
+  it('editors without an original scheme use the global scheme', () => {
+    expect(effectiveKeyScheme('impulse-tracker', 'classic', {})).toBe('impulse-tracker');
+    expect(effectiveKeyScheme('impulse-tracker', 'sidfactory2', {})).toBe('impulse-tracker');
+  });
+
+  it('claim registry: claims while registered, released after', () => {
+    const e = new KeyboardEvent('keydown', { key: 'F1' });
+    const release = registerOriginalKeyOwner((ev) => ev.key === 'F1');
+    expect(originalKeyOwnerClaims(e)).toBe(true);
+    release();
+    expect(originalKeyOwnerClaims(e)).toBe(false);
+  });
+});

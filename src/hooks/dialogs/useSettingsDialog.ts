@@ -228,6 +228,8 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
   const platformOverride = useKeyboardStore((s) => s.platformOverride);
   const editBehaviour = useKeyboardStore((s) => s.editBehaviour);
   const setEditBehaviour = useKeyboardStore((s) => s.setEditBehaviour);
+  const useGlobalSchemeFor = useKeyboardStore((s) => s.useGlobalSchemeFor);
+  const setUseGlobalSchemeFor = useKeyboardStore((s) => s.setUseGlobalSchemeFor);
   const setPlatformOverride = useKeyboardStore((s) => s.setPlatformOverride);
 
   // ── Store: useModlandContributionModal ───────────────────────────────────
@@ -400,7 +402,7 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
     showGhostPatterns, setShowGhostPatterns, showPartColors, setShowPartColors, smoothScrolling, setSmoothScrolling,
     recReleaseEnabled, setRecReleaseEnabled,
     // Keyboard store
-    activeScheme, setActiveScheme, platformOverride, setPlatformOverride, editBehaviour, setEditBehaviour,
+    activeScheme, setActiveScheme, platformOverride, setPlatformOverride, editBehaviour, setEditBehaviour, useGlobalSchemeFor, setUseGlobalSchemeFor,
     // Modland contribution
     clearDismissedHashes,
     // Local state

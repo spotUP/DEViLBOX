@@ -3,11 +3,11 @@
  * Provides keyboard shortcuts, effect commands reference, and tutorials
  */
 
+import { useEffectiveKeyScheme } from '@hooks/useEffectiveKeyScheme';
 import React, { useState, useEffect, useMemo } from 'react';
 import { X, Keyboard, Zap, BookOpen, Cpu, Book } from 'lucide-react';
 import { EFFECT_COMMANDS, TUTORIAL_STEPS, type HelpTab } from '@/data/helpContent';
 import { useHelpDialog } from '@hooks/dialogs/useHelpDialog';
-import { useKeyboardStore } from '../../stores/useKeyboardStore';
 import { ManualTab } from './ManualTab';
 
 interface HelpModalProps {
@@ -87,7 +87,7 @@ function buildShortcutGroups(schemeData: Record<string, string> | null): Shortcu
 export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTab = 'shortcuts' }) => {
   const h = useHelpDialog({ isOpen, initialTab });
   const [schemeData, setSchemeData] = useState<Record<string, string> | null>(null);
-  const activeScheme = useKeyboardStore((s) => s.activeScheme);
+  const activeScheme = useEffectiveKeyScheme();
 
   // Load the active keyboard scheme JSON for the shortcuts tab
   useEffect(() => {
