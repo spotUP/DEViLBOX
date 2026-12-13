@@ -15,7 +15,7 @@ import { useTrackerStore } from '@stores/useTrackerStore';
 import { hivelyStepToCell } from '@/lib/import/formats/HivelyParser';
 import type { HivelyNativeStep } from '@/types/tracker';
 import type { OnCellChange } from '@/components/shared/format-editor-types';
-import { limitedEntry } from '@/hooks/tracker/input/useEffectInput';
+import { limitedEntry } from '@/hooks/useSongCapabilities';
 
 /** The native step update a column value means (fx columns pack effect << 8 | parameter). */
 export function hivelyStepUpdate(columnKey: string, value: number): Partial<HivelyNativeStep> | null {

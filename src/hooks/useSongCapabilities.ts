@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useFormatStore } from '@stores/useFormatStore';
-import { songCapabilities, type SongCapabilities } from '@/lib/formats/songCapabilities';
+import { songCapabilities, limitCellEntry, type SongCapabilities, type CellEntryField } from '@/lib/formats/songCapabilities';
 import { FORMAT_LIMITS } from '@lib/formatCompatibility';
 import { editorModeOfSong, type EditorModeSongFields } from '@/lib/formats/editorModeOfSong';
 import { notify } from '@stores/useNotificationStore';
@@ -51,4 +51,13 @@ export function songCapabilitiesOf(
     songFormat: song.format, editorMode: editorModeOfSong(song),
     hasRawSid: song.c64SidFileData != null, chipIds: song.furnaceNative?.chipIds,
   }, FORMAT_LIMITS);
+}
+
+/** Format limit gate for typed cell values, keyboard and mobile (songCapabilities.limitCellEntry):
+ *  the value to store, clamped to the format's range, or null (with a warning) when the format cannot store it. */
+export function limitedEntry(field: CellEntryField, value: number, effTyp?: number): number | null {
+  const r = limitCellEntry(activeSongCapabilities().limits, field, value, effTyp);
+  if (r.ok) return r.value;
+  notify.warning(r.reason);
+  return null;
 }

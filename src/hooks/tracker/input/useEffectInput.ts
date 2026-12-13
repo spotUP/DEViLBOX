@@ -22,8 +22,6 @@ import { effectNotationOf, furnaceEffectTypeAfterDigit } from '@lib/tracker/effe
 import { applyVolumeHighNibble, applyVolumeLowNibble } from '@lib/tracker/volumeColumnEdit';
 import { useFormatStore } from '@stores/useFormatStore';
 import { notify } from '@/stores/useNotificationStore';
-import { limitCellEntry, type CellEntryField } from '@/lib/formats/songCapabilities';
-import { activeSongCapabilities } from '@/hooks/useSongCapabilities';
 import { neoGeoDroppedEffectWarning } from '@/lib/export/neogeo/neoGeoChannelEffects';
 
 // One warning per dropped message (channel kind + effect) per session; entry is never blocked.
@@ -39,14 +37,9 @@ export function refuseEffect(effTyp: number): boolean {
   return reason !== null;
 }
 
-/** Format limit gate for typed cell values, keyboard and mobile (songCapabilities.limitCellEntry):
- *  the value to store, clamped to the format's range, or null (with a warning) when the format cannot store it. */
-export function limitedEntry(field: CellEntryField, value: number, effTyp?: number): number | null {
-  const r = limitCellEntry(activeCapabilities().limits, field, value, effTyp);
-  if (r.ok) return r.value;
-  notify.warning(r.reason);
-  return null;
-}
+// limitedEntry lives in useSongCapabilities (no hook imports), so hivelyEdit can use it without an import cycle.
+import { activeSongCapabilities, limitedEntry } from '@/hooks/useSongCapabilities';
+export { limitedEntry };
 
 export const useEffectInput = (refs: TrackerInputRefs) => {
   const { cursorRef } = refs;
