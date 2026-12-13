@@ -2,7 +2,7 @@
  * XRNS edit round trip: an unedited song exports as the original file, and grid edits (note, instrument, volume,
  * an extra note column, a note in a track with no lines) survive export and reload while every other cell stays.
  */
-import { describe, it, expect, vi, beforeAll } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { TrackerSong } from '@engine/TrackerReplayer';
@@ -19,17 +19,6 @@ vi.mock('@stores/useInstrumentTypeStore', () => ({
 vi.mock('@/lib/songdb', () => ({ computeSongDBHash: () => '', lookupSongDB: async () => null }));
 
 const SONG = resolve(__dirname, '../../../../public/data/songs/wavesabre/wavesabre-punqtured.xrns');
-
-// happy-dom's XML parser stops at CDATA (Renoise plugin chunks); real browsers do not. Turn CDATA into escaped text.
-beforeAll(() => {
-  const Base = globalThis.DOMParser;
-  globalThis.DOMParser = class extends Base {
-    parseFromString(s: string, type: DOMParserSupportedType): Document {
-      const flat = s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (_, t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;'));
-      return super.parseFromString(flat, type);
-    }
-  } as typeof DOMParser;
-});
 
 async function load(bytes: ArrayBuffer): Promise<TrackerSong> {
   const { parseModuleToSong } = await import('@/lib/import/parseModuleToSong');
