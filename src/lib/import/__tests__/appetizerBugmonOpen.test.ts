@@ -26,6 +26,23 @@ describe('BugMon editor saves', () => {
       expect([rip[0], rip[1]]).toEqual([0x41, 0xfa]);
     });
   }
+  it('an unedited BugMon save exports as the file that was loaded, and a note edit survives the save', async () => {
+    const { exportSidMon1 } = await import('@/lib/export/SidMon1Exporter');
+    const bytes = async (s: Awaited<ReturnType<typeof exportSidMon1>>) => new Uint8Array(await s.data.arrayBuffer());
+    for (const name of ['BOOM', 'MIN F0RSTE', 'SLETTER', 'SOLDIER']) {
+      const buf = ab(join(SONGS, 'bugmon', name));
+      expect(Array.from(await bytes(await exportSidMon1(parseSidMon1File(buf, name)))), name).toEqual(Array.from(new Uint8Array(buf)));
+    }
+    const buf = ab(join(SONGS, 'bugmon', 'BOOM'));
+    const song = parseSidMon1File(buf, 'BOOM');
+    const rows = song.patterns[0].channels.flatMap((c, ch) => c.rows.map((cell, r) => ({ cell, r, ch })));
+    const hit = rows.find((x) => (x.cell.note ?? 0) > 0 && (x.cell.note ?? 0) < 90)!;
+    hit.cell.note = (hit.cell.note ?? 0) + 1;
+    const out = await bytes(await exportSidMon1(song));
+    expect(out.length).toBe(buf.byteLength);
+    const back = parseSidMon1File(out.slice().buffer, 'BOOM');
+    expect(back.patterns[0].channels[hit.ch].rows[hit.r].note).toBe(hit.cell.note);
+  });
   it('leaves a real rip unchanged', () => {
     const buf = ab(join(SONGS, 'sidmon-1/anarchy.sid1'));
     expect(bugmonToRip(buf)).toBe(buf);

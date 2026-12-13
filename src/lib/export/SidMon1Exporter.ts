@@ -37,7 +37,7 @@ export async function exportSidMon1(song: TrackerSong): Promise<SidMon1ExportRes
     throw new Error('SidMon 1 export needs the loaded module (uadeEditableFileData)');
   }
   const out = new Uint8Array(song.uadeEditableFileData.slice(0));
-  const { parseSidMon1File } = await import('@/lib/import/formats/SidMon1Parser');
+  const { parseSidMon1File, ripToBugmon } = await import('@/lib/import/formats/SidMon1Parser');
   const loaded = parseSidMon1File(song.uadeEditableFileData.slice(0), song.name || 'module');
   const layout = loaded.uadePatternLayout!;
 
@@ -92,6 +92,9 @@ export async function exportSidMon1(song: TrackerSong): Promise<SidMon1ExportRes
     written++;
   }
   if (written > 0) warnings.push(`${written} edited cell(s) written into the module`);
+  // A BugMon / SidMon editor save loads as a player-rip copy; it saves back in the editor's layout while the
+  // rows keep their slots. A grown pattern does not fit a 32-row slot: that export stays a player rip.
+  module = ripToBugmon(module) ?? module;
 
   const baseName = (song.name || 'untitled')
     .replace(/\s*\[SidMon 1\.0\]\s*$/, '')

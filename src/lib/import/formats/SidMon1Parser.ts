@@ -99,6 +99,31 @@ export function bugmonToRip(buffer: ArrayBuffer): ArrayBuffer {
   return out.buffer;
 }
 
+/**
+ * The editor save a bugmonToRip copy came from, with in-place edits kept; null when the bytes are not
+ * a bugmonToRip copy or no longer have its shape (a grown pattern moved the rows).
+ * Row bytes 5-7 of a save slot are unused by the player and come back as 0 (every known save holds 0 there).
+ */
+export function ripToBugmon(rip: Uint8Array): Uint8Array | null {
+  const P = 52;
+  if (rip.length < P + BM_PAT_START || u32BE(rip, 0) !== (0x41fa0000 | (P - 2)) || u32BE(rip, 4) !== 0xd1e8ffd4) return null;
+  const saveLen = u32BE(rip, P + 0x20);
+  if (saveLen < BM_PAT_START + 0x100 || (saveLen - BM_PAT_START) % 0x100 !== 0) return null;
+  const slots = (saveLen - BM_PAT_START) / 0x100;
+  const ppBase = BM_PAT_START + slots * 32 * 5;
+  const sampleTable = ppBase + slots * 4 + 4;
+  if (rip.length !== P + sampleTable + 4) return null;
+  const fixed = [0x24, 0x624, 0xc24, 0x1224, 0x1824, 0x2024, 0x2424, 0x2450, BM_PAT_START, ppBase, sampleTable];
+  if (fixed.some((v, k) => u32BE(rip, 8 + k * 4) !== v)) return null;
+  for (let k = 1; k < slots; k++) if (u32BE(rip, P + ppBase + k * 4) !== k * 32 * 5) return null;
+  const out = new Uint8Array(saveLen);
+  out.set(rip.subarray(P, P + BM_PAT_START), 0);
+  for (let r = 0; r < slots * 32; r++) {
+    out.set(rip.subarray(P + BM_PAT_START + r * 5, P + BM_PAT_START + r * 5 + 5), BM_PAT_START + r * 8);
+  }
+  return isBugMonSave(out) ? out : null;
+}
+
 // ── Format detection ──────────────────────────────────────────────────────────
 
 /**
