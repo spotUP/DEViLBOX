@@ -35,6 +35,8 @@ export interface WasmParamDescriptor {
   options?: { value: number; label: string }[];
   /** Section header to show before this param */
   section?: string;
+  /** Shown only when this returns true; reads the other params of the same instrument */
+  visibleWhen?: (get: (key: string) => number | undefined) => boolean;
 }
 
 export interface WasmFormatDescriptor {
@@ -111,9 +113,9 @@ export const WasmParamEditor: React.FC<WasmParamEditorProps> = ({
 
       {/* Parameters */}
       <div className="flex flex-col gap-2">
-        {descriptor.params.map((p, idx) => (
+        {visibleParams(descriptor.params, (key) => getParam(selectedInst, key)).map(({ p, section }, idx) => (
           <React.Fragment key={p.key}>
-            {p.section && <SectionLabel label={p.section} color={accent} />}
+            {section && <SectionLabel label={section} color={accent} />}
             <ParamControl
               descriptor={p}
               value={getParam(selectedInst, p.key)}
@@ -127,6 +129,20 @@ export const WasmParamEditor: React.FC<WasmParamEditorProps> = ({
     </div>
   );
 };
+
+// A hidden param's section header moves to the next shown param of that section.
+function visibleParams(params: WasmParamDescriptor[], get: (key: string) => number | undefined): Array<{ p: WasmParamDescriptor; section?: string }> {
+  const out: Array<{ p: WasmParamDescriptor; section?: string }> = [];
+  let current: string | undefined;
+  let shown: string | undefined;
+  for (const p of params) {
+    if (p.section) current = p.section;
+    if (p.visibleWhen && !p.visibleWhen(get)) continue;
+    out.push({ p, section: current !== shown ? current : undefined });
+    shown = current;
+  }
+  return out;
+}
 
 // ── Individual param control ────────────────────────────────────────────
 
@@ -179,7 +195,10 @@ const ParamControl: React.FC<ParamControlProps> = ({ descriptor, value, onChange
 // ── Format descriptors ──────────────────────────────────────────────────
 
 // ProTrekkr synth: keys are the Synth_Parameters field names the shim reads and writes (ptk_shim.cpp).
-// Ranges follow CSynth::ChangeParameters: modulation amounts centre on 64, envelope times are samples / 512.
+// Ranges follow CSynth::ChangeParameters: modulation amounts centre on 64; envelope times are samples,
+// the original editor's slider is samples / 512 over 0..128, so 65536 at the top.
+// Synthprg decides sample versus synth as the replayer does: 0 plays the sample only (synth parameters
+// hidden), 1 runs the synth on this instrument's sample, n runs it on the sample of instrument n - 2.
 const PTK_WAVES = ['Sine', 'Sawtooth', 'Pulse', 'White Noise', 'Off', 'Sample', 'Triangle'].map((label, value) => ({ value, label }));
 const PTK_MOD_TARGETS: Array<[string, string]> = [
   ['osc_1_pw', 'Oscillator 1 Pulse Width'], ['osc_2_pw', 'Oscillator 2 Pulse Width'],
@@ -196,37 +215,49 @@ const ptkShape = (src: string, title: string, maxTime: number): WasmParamDescrip
   { key: `${src}_release`, label: 'Release', min: 0, max: maxTime },
   { key: `${src}_disto`, label: 'Distortion', min: 0, max: 128 },
 ];
+const PTK_SYNTH_PARAMS: WasmParamDescriptor[] = [
+  { key: 'osc_1_waveform', label: 'Oscillator 1 Waveform', min: 0, max: 6, type: 'select', options: PTK_WAVES, section: 'Oscillators' },
+  { key: 'osc_2_waveform', label: 'Oscillator 2 Waveform', min: 0, max: 6, type: 'select', options: PTK_WAVES },
+  { key: 'osc_combine', label: 'Combine', min: 0, max: 3, type: 'select', options: ['Add', 'Subtract', 'Multiply', 'Divide'].map((label, value) => ({ value, label })) },
+  { key: 'osc_1_pw', label: 'Oscillator 1 Pulse Width', min: 0, max: 512 },
+  { key: 'osc_2_pw', label: 'Oscillator 2 Pulse Width', min: 0, max: 512 },
+  { key: 'osc_2_detune', label: 'Oscillator 2 Detune', min: 0, max: 128 },
+  { key: 'osc_2_finetune', label: 'Oscillator 2 Finetune', min: 0, max: 127 },
+  { key: 'osc_sync', label: 'Oscillator Sync', min: 0, max: 1, type: 'checkbox' },
+  { key: 'osc_3_volume', label: 'Sub Oscillator Volume', min: 0, max: 128 },
+  { key: 'osc_3_switch', label: 'Sub Oscillator', min: 0, max: 1, type: 'checkbox' },
+  { key: 'osc_3_interval', label: 'Sub Oscillator Interval', min: 0, max: 24 },
+  { key: 'vcf_type', label: 'Filter Type', min: 0, max: 4, type: 'select', options: ['Low Pass', 'High Pass', 'Off', 'Moog Low Pass', 'Moog Band Pass'].map((label, value) => ({ value, label })), section: 'Filter' },
+  { key: 'vcf_cutoff', label: 'Cutoff', min: 0, max: 127 },
+  { key: 'vcf_resonance', label: 'Resonance', min: 0, max: 127 },
+  ...ptkShape('env_1', 'Envelope 1', 65536),
+  ...ptkShape('env_2', 'Envelope 2', 65536),
+  { key: 'lfo_1_period', label: 'LFO 1 Period', min: 0, max: 128, section: 'LFO Rates' },
+  { key: 'lfo_2_period', label: 'LFO 2 Period', min: 0, max: 128 },
+  ...ptkShape('lfo_1', 'LFO 1 Envelope', 65536),
+  ...ptkShape('lfo_2', 'LFO 2 Envelope', 65536),
+  ...ptkModulation('env_1', 'Envelope 1'),
+  ...ptkModulation('env_2', 'Envelope 2'),
+  ...ptkModulation('lfo_1', 'LFO 1'),
+  ...ptkModulation('lfo_2', 'LFO 2'),
+  { key: 'ptc_glide', label: 'Glide', min: 0, max: 128, section: 'Global' },
+  { key: 'disto', label: 'Distortion', min: 0, max: 128 },
+  { key: 'glb_volume', label: 'Volume', min: 0, max: 128 },
+];
 const PROTREKKR_DESCRIPTOR: WasmFormatDescriptor = {
   name: 'ProTrekkr Synth',
   brandColor: '#44aaff',
   params: [
-    { key: 'osc_1_waveform', label: 'Oscillator 1 Waveform', min: 0, max: 6, type: 'select', options: PTK_WAVES, section: 'Oscillators' },
-    { key: 'osc_2_waveform', label: 'Oscillator 2 Waveform', min: 0, max: 6, type: 'select', options: PTK_WAVES },
-    { key: 'osc_combine', label: 'Combine', min: 0, max: 3, type: 'select', options: ['Add', 'Subtract', 'Multiply', 'Divide'].map((label, value) => ({ value, label })) },
-    { key: 'osc_1_pw', label: 'Oscillator 1 Pulse Width', min: 0, max: 512 },
-    { key: 'osc_2_pw', label: 'Oscillator 2 Pulse Width', min: 0, max: 512 },
-    { key: 'osc_2_detune', label: 'Oscillator 2 Detune', min: 0, max: 128 },
-    { key: 'osc_2_finetune', label: 'Oscillator 2 Finetune', min: 0, max: 127 },
-    { key: 'osc_sync', label: 'Oscillator Sync', min: 0, max: 1, type: 'checkbox' },
-    { key: 'osc_3_volume', label: 'Sub Oscillator Volume', min: 0, max: 128 },
-    { key: 'osc_3_switch', label: 'Sub Oscillator', min: 0, max: 1, type: 'checkbox' },
-    { key: 'osc_3_interval', label: 'Sub Oscillator Interval', min: 0, max: 24 },
-    { key: 'vcf_type', label: 'Filter Type', min: 0, max: 4, type: 'select', options: ['Low Pass', 'High Pass', 'Off', 'Moog Low Pass', 'Moog Band Pass'].map((label, value) => ({ value, label })), section: 'Filter' },
-    { key: 'vcf_cutoff', label: 'Cutoff', min: 0, max: 127 },
-    { key: 'vcf_resonance', label: 'Resonance', min: 0, max: 127 },
-    ...ptkShape('env_1', 'Envelope 1', 65535),
-    ...ptkShape('env_2', 'Envelope 2', 65535),
-    { key: 'lfo_1_period', label: 'LFO 1 Period', min: 0, max: 128, section: 'LFO Rates' },
-    { key: 'lfo_2_period', label: 'LFO 2 Period', min: 0, max: 128 },
-    ...ptkShape('lfo_1', 'LFO 1 Envelope', 65535),
-    ...ptkShape('lfo_2', 'LFO 2 Envelope', 65535),
-    ...ptkModulation('env_1', 'Envelope 1'),
-    ...ptkModulation('env_2', 'Envelope 2'),
-    ...ptkModulation('lfo_1', 'LFO 1'),
-    ...ptkModulation('lfo_2', 'LFO 2'),
-    { key: 'ptc_glide', label: 'Glide', min: 0, max: 128, section: 'Global' },
-    { key: 'disto', label: 'Distortion', min: 0, max: 128 },
-    { key: 'glb_volume', label: 'Volume', min: 0, max: 128 },
+    { key: 'synthprg', label: 'Synth', min: 0, max: 129, type: 'select', section: 'Instrument', options: [
+      { value: 0, label: 'Off (Sample Only)' }, { value: 1, label: 'On (This Instrument Sample)' },
+      ...Array.from({ length: 128 }, (_, n) => ({ value: n + 2, label: `On (Instrument ${n.toString(16).toUpperCase().padStart(2, '0')} Sample)` })),
+    ] },
+    { key: 'sample_vol', label: 'Sample Volume', min: 0, max: 128 },
+    ...Array.from({ length: 16 }, (_, s): WasmParamDescriptor => ({
+      key: `basenote_${s}`, label: `Split ${s + 1} Base Note`, min: 0, max: 119, section: s === 0 ? 'Sample Splits' : undefined,
+      visibleWhen: (get) => (get(`sample_type_${s}`) ?? 0) !== 0,
+    })),
+    ...PTK_SYNTH_PARAMS.map((p): WasmParamDescriptor => ({ ...p, visibleWhen: (get) => (get('synthprg') ?? 1) !== 0 })),
   ],
 };
 

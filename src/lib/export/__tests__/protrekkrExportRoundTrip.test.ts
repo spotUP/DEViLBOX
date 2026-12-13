@@ -126,4 +126,20 @@ describe('ProTrekkr instrument parameters (Synth_Parameters via ptk_instrument_p
     const back = await parseProTrekkrFile(toBuffer(await buildProTrekkrFile(song)), file);
     expect(back.instruments.find((i) => i.id === inst!.id)?.parameters).toMatchObject({ vcf_cutoff: cutoff, osc_1_waveform: wave });
   });
+
+  it('round-trips Synthprg, Sample_Vol and a split base note; sample_type is read-only', async () => {
+    const file = 'protrekkr/primitive.ptk';
+    const song = await parseProTrekkrFile(bufferOf(file), file);
+    const inst = song.instruments.find((i) => i.synthType === 'ProTrekkrSynth' && i.parameters && 'synthprg' in i.parameters);
+    expect(inst).toBeDefined();
+    const params = inst!.parameters as Record<string, number>;
+    const untouched = { ...params };
+    const synthprg = params.synthprg === 0 ? 1 : 0;
+    const vol = params.sample_vol === 64 ? 96 : 64;
+    const note = params.basenote_0 === 48 ? 36 : 48;
+    params.synthprg = synthprg; params.sample_vol = vol; params.basenote_0 = note;
+    params.sample_type_0 = untouched.sample_type_0 ? 0 : 1;
+    const back = (await parseProTrekkrFile(toBuffer(await buildProTrekkrFile(song)), file)).instruments.find((i) => i.id === inst!.id)?.parameters;
+    expect(back).toMatchObject({ synthprg, sample_vol: vol, basenote_0: note, sample_type_0: untouched.sample_type_0 });
+  });
 });

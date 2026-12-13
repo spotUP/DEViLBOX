@@ -88,14 +88,11 @@ class ProTrekkrProcessor extends AudioWorkletProcessor {
         if (this.open) this.module._ptk_set_active(data.position, data.track, data.on ? 1 : 0);
         break;
       case 'setInstrumentParams': {
-        // Live edit: synth parameters of one instrument slot by field name; heard from the next note,
-        // the shim keeps them across restart.
-        if (!this.open) break;
-        const m = this.module;
-        for (let id = 0, n = m._ptk_param_count(); id < n; id++) {
-          const v = data.params[m.UTF8ToString(m._ptk_param_name(id))];
-          if (typeof v === 'number') m._ptk_set_instrument_param(data.instrument, id, v | 0);
-        }
+        // Live edit: parameters of one instrument slot by field name; heard from the next note,
+        // the shim keeps them across restart. Both instances: the song and the keyboard preview voice.
+        if (this.open) this.applyParams(this.module, data.instrument, data.params);
+        if (this.previewReady) await this.previewReady;
+        if (this.previewOn) this.applyParams(this.previewModule, data.instrument, data.params);
         break;
       }
       case 'dispose': this.cleanup(); break;
@@ -103,6 +100,13 @@ class ProTrekkrProcessor extends AudioWorkletProcessor {
   }
 
   /** Give the preview instance the song's instruments (made on the first call). */
+  applyParams(m, instrument, params) {
+    for (let id = 0, n = m._ptk_param_count(); id < n; id++) {
+      const v = params[m.UTF8ToString(m._ptk_param_name(id))];
+      if (typeof v === 'number') m._ptk_set_instrument_param(instrument, id, v | 0);
+    }
+  }
+
   async previewLoad(buffer) {
     if (!this.module || !buffer) return;
     this.previewOn = false;

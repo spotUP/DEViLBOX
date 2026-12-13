@@ -16,6 +16,7 @@
 #include <map>
 #include <cstdlib>
 #include <cstring>
+#include <cmath>
 #include <cstddef>
 #include <vector>
 
@@ -269,12 +270,25 @@ EMSCRIPTEN_KEEPALIVE void ptk_key_on(int instr, int note, float volume) {
 }
 
 
-// ---- synth instrument parameters (PARASynth, read by Save_Ptk and by
-// ChangeParameters at every note trigger, so a set is heard from the next note) ----
+// ---- instrument parameters (PARASynth and the per-instrument fields below, read by Save_Ptk and
+// at every note trigger, so a set is heard from the next note) ----
 
-struct PtkParam { const char* name; size_t off; size_t size; };
-#define PTK_P(f) { #f, offsetof(Synth_Parameters, f), sizeof(((Synth_Parameters*)0)->f) }
+// at: the field of instrument i; flags: PTK_SCALED (a float 0..1 given as 0..128, as the original
+// editor's slider), PTK_READ_ONLY (read for the editor, never written).
+enum { PTK_SCALED = 1, PTK_READ_ONLY = 2 };
+struct PtkParam { const char* name; unsigned char* (*at)(int i); size_t size; int flags; };
+#define PTK_P(f) { #f, [](int i) { return (unsigned char*)&PARASynth[i].f; }, sizeof(PARASynth[0].f), 0 }
+// Per-instrument fields outside Synth_Parameters: Synthprg (0 synth off, 1 synth on this instrument's
+// sample, n synth on instrument n - 2's sample), Sample_Vol, and per split the base note from which
+// the split plays (Sp_Player picks the highest split whose base note <= note and that holds a sample).
+#define PTK_SPLIT(s) \
+  { "basenote_" #s, [](int i) { return (unsigned char*)&Basenote[i][s]; }, sizeof(Basenote[0][0]), 0 }, \
+  { "sample_type_" #s, [](int i) { return (unsigned char*)&SampleType[i][s]; }, sizeof(SampleType[0][0]), PTK_READ_ONLY }
 static const PtkParam g_params[] = {
+  { "synthprg", [](int i) { return (unsigned char*)&Synthprg[i]; }, sizeof(Synthprg[0]), 0 },
+  { "sample_vol", [](int i) { return (unsigned char*)&Sample_Vol[i]; }, sizeof(Sample_Vol[0]), PTK_SCALED },
+  PTK_SPLIT(0), PTK_SPLIT(1), PTK_SPLIT(2), PTK_SPLIT(3), PTK_SPLIT(4), PTK_SPLIT(5), PTK_SPLIT(6), PTK_SPLIT(7),
+  PTK_SPLIT(8), PTK_SPLIT(9), PTK_SPLIT(10), PTK_SPLIT(11), PTK_SPLIT(12), PTK_SPLIT(13), PTK_SPLIT(14), PTK_SPLIT(15),
   PTK_P(osc_1_waveform),
   PTK_P(osc_2_waveform),
   PTK_P(osc_combine),
@@ -355,15 +369,21 @@ EMSCRIPTEN_KEEPALIVE const char* ptk_param_name(int id) {
 }
 EMSCRIPTEN_KEEPALIVE int ptk_instrument_param(int inst, int id) {
   if (inst < 0 || inst >= 128 || id < 0 || id >= g_param_count) return 0;
-  const unsigned char* p = (const unsigned char*)&PARASynth[inst] + g_params[id].off;
-  if (g_params[id].size == 1) return *p;
+  const PtkParam& d = g_params[id];
+  const unsigned char* p = d.at(inst);
+  if (d.size == 1) return *p;
+  if (d.flags & PTK_SCALED) { float f; std::memcpy(&f, p, sizeof f); return (int)std::lround(f * 128.0f); }
   int v; std::memcpy(&v, p, sizeof v); return v;
 }
 EMSCRIPTEN_KEEPALIVE void ptk_set_instrument_param(int inst, int id, int value) {
   if (inst < 0 || inst >= 128 || id < 0 || id >= g_param_count) return;
-  unsigned char* p = (unsigned char*)&PARASynth[inst] + g_params[id].off;
+  const PtkParam& d = g_params[id];
+  // unchanged: leave the stored value as it is (a scaled float keeps its full precision on export)
+  if ((d.flags & PTK_READ_ONLY) || ptk_instrument_param(inst, id) == value) return;
+  unsigned char* p = d.at(inst);
   g_param_edits[inst * 256 + id] = value;
-  if (g_params[id].size == 1) { *p = (unsigned char)value; return; }
+  if (d.size == 1) { *p = (unsigned char)value; return; }
+  if (d.flags & PTK_SCALED) { const float f = value / 128.0f; std::memcpy(p, &f, sizeof f); return; }
   std::memcpy(p, &value, sizeof value);
 }
 }  // extern "C"

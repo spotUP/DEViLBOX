@@ -9,6 +9,7 @@ import { holdEngineOutput, releaseEngineOutput } from '../wasm/engineKeyHold';
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { useFormatStore } from '@/stores/useFormatStore';
+import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { ProTrekkrEngine } from './ProTrekkrEngine';
 import { PROTREKKR_PITCH_OFFSET } from '@lib/import/formats/ProTrekkrParser';
 
@@ -47,6 +48,10 @@ export class ProTrekkrSynth implements DevilboxSynth {
     if (!data || data === this.loadedFor) return;
     this.engine.previewLoad(data.slice(0));
     this.loadedFor = data;
+    // The voice opens the original file; the store holds the edits made since, the same push as an edit.
+    for (const inst of useInstrumentStore.getState().instruments) {
+      if (inst.synthType === 'ProTrekkrSynth' && inst.parameters) this.engine.setInstrumentParams(inst.id - 1, inst.parameters);
+    }
   }
 
   triggerAttack(note?: string | number, time?: number, velocity = 1): void {
