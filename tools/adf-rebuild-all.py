@@ -9,8 +9,8 @@ its provenWith module, and runs build_adf.py --publish DIR --publish-name KEY. O
 written to DIR/rebuild-verdicts.json as each finishes; finished OK rows are skipped (resumable).
 Module path: files named provenWith.name under public/data/songs, test-data, third-party whose size is
 provenWith.bytes; several with identical content -> first sorted; differing content -> AMBIGUOUS row.
-Companion templates stage from the module's original directory (siblings are the companions); others from
-a temp dir holding only the module. Exit 1 if any row is not OK (OK = rc 0 and authorSlot + scrollSlot).
+Companion templates stage from the module's original directory (siblings are the companions), or from a temp
+dir with their one companion when several songs share the directory; others from a temp dir holding only the module. Exit 1 if any row is not OK (OK = rc 0 and authorSlot + scrollSlot).
 """
 import argparse, hashlib, json, os, shutil, subprocess, sys, tempfile, time
 
@@ -42,12 +42,25 @@ def pick(entry, cands):
     return ok[0], ok
 
 
+def single_companion(module, e):
+    """The one SMP.* sibling a single-companion template stages, or None to stage from the module's own dir.
+    Song dirs hold several songs of a format, and the stager takes every SMP.* file it finds there."""
+    if "companionSlot" not in e or "companionTable" in e:
+        return None
+    d, name = os.path.split(module)
+    smp = [f for f in sorted(os.listdir(d)) if f.lower().startswith("smp.")]
+    own = [f for f in smp if f[4:].lower() == name.partition(".")[2].lower()]
+    fit = own or [f for f in smp if os.path.getsize(os.path.join(d, f)) <= e["companionSlot"]["maxBytes"]]
+    return os.path.join(d, fit[0]) if len(smp) > 1 and len(fit) == 1 else None
+
+
 def args_for(key, e, module):
     a = ["--module", module, "--publish-name", key, "--target", e["target"]]
     if key in NATIVE_KEYS:
         return a + ["--native", NATIVE_KEYS[key]]
     a += ["--player", e.get("player", key)]
-    if e["moduleSlot"]["maxBytes"] != DEFAULT_SLOT:
+    # build_adf's default slot is smaller for companion templates, so those always pass theirs.
+    if e["moduleSlot"]["maxBytes"] != DEFAULT_SLOT or "companionSlot" in e:
         a += ["--slot-bytes", str(e["moduleSlot"]["maxBytes"])]
     if "companionSlot" in e:
         a += ["--companion-slot-bytes", str(e["companionSlot"]["maxBytes"])]
@@ -90,9 +103,11 @@ def main():
             row.update(verdict="AMBIGUOUS" if cands else "MISSING", rc=None, candidates=cands)
         else:
             tmp = None
-            if "companionSlot" not in e:
+            comp = single_companion(module, e)
+            if "companionSlot" not in e or comp:
                 tmp = tempfile.mkdtemp(prefix="adfmod-")
-                shutil.copyfile(module, os.path.join(tmp, os.path.basename(module)))
+                for f in filter(None, (module, comp)):
+                    shutil.copyfile(f, os.path.join(tmp, os.path.basename(f)))
                 module = os.path.join(tmp, os.path.basename(module))
             cmd = [sys.executable, BUILD, "--out", os.path.join(out, "build", key), "--publish", out] + args_for(key, e, module)
             r = subprocess.run(["nice", "-n", "19"] + cmd, capture_output=True, text=True)
