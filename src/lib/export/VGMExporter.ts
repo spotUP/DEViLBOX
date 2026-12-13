@@ -100,6 +100,8 @@ const VGM_HEADER = {
   YM3812_CLOCK: 0x50,
   YMF262_CLOCK: 0x5C,
   AY8910_CLOCK: 0x74,
+  AY8910_TYPE: 0x78,     // 0x00 AY8910, 0x03 AY8930, 0x10 YM2149 (vgmOps.cpp ayConfig)
+  AY8910_FLAGS: 0x79,
   GB_DMG_CLOCK: 0x80,
   NES_APU_CLOCK: 0x84,
   HUC6280_CLOCK: 0x94,
@@ -155,6 +157,10 @@ export interface VGMExportOptions {
   loopPoint?: number;  // Sample position for loop
   /** AY8910 clock of the source song (Furnace chipFlags); the fixed default otherwise. */
   ayClock?: number;
+  /** AY8930 master clock of the source song (nativeAy8930); the AY default otherwise. */
+  ay8930Clock?: number;
+  /** AY8930 halfClock flag: AY flags bit 0x10, as Furnace's VGM export writes it. */
+  ay8930HalfClock?: boolean;
 }
 
 /**
@@ -280,6 +286,7 @@ function getVGMCommand(chipType: number, port: number): { cmd: number; adjustedP
     case FurnaceChipType.PSG:
       return { cmd: VGM_CMD.SN76489, adjustedPort: 0 }; // PSG is data-only
 
+    case FurnaceChipType.AY8930: // same AY8910 command; the header's chip type byte makes it an AY8930
     case FurnaceChipType.AY: // second AY (chip index port >> 9, TurboSound): VGM dual-chip register bit 0x80
       return { cmd: VGM_CMD.AY8910, adjustedPort: (port & 0xFF) | (port >> 9 ? 0x80 : 0) };
 
@@ -317,6 +324,11 @@ export function exportToVGM(
     usedChips.add(write.chipType);
   }
 
+  // VGM has one AY chip type per file: with a plain AY present, AY8930 writes are left out (shortcut: mixed AY + AY8930
+  // songs lose the AY8930, as before AY8930 capture existed; split per-type into two VGMs if such a song turns up).
+  const ay8930 = usedChips.has(FurnaceChipType.AY8930) && !usedChips.has(FurnaceChipType.AY);
+  if (!ay8930) usedChips.delete(FurnaceChipType.AY8930);
+
   // Sort writes by timestamp
   const sortedWrites = [...writes].sort((a, b) => a.timestamp - b.timestamp);
 
@@ -352,7 +364,7 @@ export function exportToVGM(
     lastTimestamp = write.timestamp;
 
     // Convert to VGM command
-    const vgmCmd = getVGMCommand(write.chipType, write.port);
+    const vgmCmd = write.chipType === FurnaceChipType.AY8930 && !ay8930 ? null : getVGMCommand(write.chipType, write.port);
     if (vgmCmd) {
       if (write.chipType === FurnaceChipType.PSG) {
         // PSG only needs command + data
@@ -428,6 +440,12 @@ export function exportToVGM(
     // VGM dual chip: clock bit 30 set when a second AY was written
     const dualAy = writes.some((w) => w.chipType === FurnaceChipType.AY && w.port >> 9) ? 0x40000000 : 0;
     view.setUint32(VGM_HEADER.AY8910_CLOCK, (Math.round(options.ayClock ?? CHIP_CLOCKS[FurnaceChipType.AY]) | dualAy) >>> 0, true);
+  }
+  if (ay8930) {
+    const dual = writes.some((w) => w.chipType === FurnaceChipType.AY8930 && w.port >> 9) ? 0x40000000 : 0;
+    view.setUint32(VGM_HEADER.AY8910_CLOCK, (Math.round(options.ay8930Clock ?? CHIP_CLOCKS[FurnaceChipType.AY]) | dual) >>> 0, true);
+    view.setUint8(VGM_HEADER.AY8910_TYPE, 0x03);
+    view.setUint8(VGM_HEADER.AY8910_FLAGS, 0x01 | (options.ay8930HalfClock ? 0x10 : 0)); // legacy output (+ clock divider)
   }
   if (usedChips.has(FurnaceChipType.GB)) {
     view.setUint32(VGM_HEADER.GB_DMG_CLOCK, CHIP_CLOCKS[FurnaceChipType.GB], true);

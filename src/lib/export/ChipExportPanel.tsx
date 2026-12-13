@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useProjectStore, useTransportStore, useFormatStore, notify } from '@stores';
-import { nativeAyClock, nativeAyYm2149, nativePokeyNtsc } from '../furnace/ayClock';
+import { nativeAy8930, nativeAyClock, nativeAyYm2149, nativePokeyNtsc } from '../furnace/ayClock';
 import { FurnaceChipType } from '../../engine/chips/FurnaceChipEngine';
 import {
   ChipRecordingSession,
@@ -182,12 +182,13 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
       const ayClock = nativeAyClock(native);
       const ayClock2 = nativeAyClock(native, 1); // TurboSound second AY: its own system entry's clock
       const ntsc = nativePokeyNtsc(native);
+      const ay8930 = nativeAy8930(native);
       const chipResult = await exportChipMusic(chipLogData, {
         format: chipFormat,
         title: chipTitle || metadata.name || 'Untitled',
         author: chipAuthor || metadata.author || 'Unknown',
         loopPoint: loopPointSamples,
-        vgm: { dataBlocks: chipRomBlocks, ayClock },
+        vgm: { dataBlocks: chipRomBlocks, ayClock, ay8930Clock: ay8930?.clock, ay8930HalfClock: ay8930?.halfClock },
         s98: { ayClock, ayClock2 },
         sndh: { ayClock },
         ym: { ayClock },

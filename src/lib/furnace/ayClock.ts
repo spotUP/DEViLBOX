@@ -48,6 +48,17 @@ export function nativeAyYm2149(native?: NativeChips, slot = 0): boolean {
   return i >= 0 && Number(parseChipFlags(native?.chipFlags?.[i]).get('chipType') ?? 0) === 1;
 }
 
+/**
+ * VGM clock and halfClock flag of the first AY8930 in a native Furnace song, or undefined when absent. Mirrors vgmOps.cpp:
+ * the header holds the master clock and halfClock goes in the AY flags byte (0x10), not into the clock.
+ */
+export function nativeAy8930(native?: NativeChips): { clock: number; halfClock: boolean } | undefined {
+  const i = native?.chipIds.indexOf(FurnaceDispatchPlatform.AY8930) ?? -1;
+  if (i < 0) return undefined;
+  const half = parseChipFlags(native?.chipFlags?.[i]).get('halfClock');
+  return { clock: furnaceAyClock(native?.chipFlags?.[i], true), halfClock: half === 'true' || (parseInt(half ?? '', 10) || 0) !== 0 };
+}
+
 /** ZX Spectrum 128 AY clock: what PT3, PSG/TAYM and the ZX tape player assume. */
 export const ZX_AY_CLOCK = 1773400;
 

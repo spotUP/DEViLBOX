@@ -24,6 +24,7 @@ export interface DispatchRegBatch {
 /**
  * VGM chip type for a dispatch platform, or null when the exporter has no
  * mapping. The YM2610 family also has ROM blocks (VGM_MAPPED_PLATFORMS); AY8910 is mapped for the ZX .tap export,
+ * AY8930 for VGM (AY chip type 0x03),
  * POKEY for SAP (VGM has no POKEY writer and skips it).
  */
 export const VGM_MAPPED_PLATFORMS: readonly number[] = [
@@ -42,6 +43,8 @@ export function vgmChipTypeOfPlatform(platformType: number): number | null {
       return FurnaceChipType.OPNB;
     case FurnaceDispatchPlatform.AY8910:
       return FurnaceChipType.AY;
+    case FurnaceDispatchPlatform.AY8930:
+      return FurnaceChipType.AY8930; // raw bus writes: ay8930.cpp bank switches in-band through register 0x0D
     case FurnaceDispatchPlatform.POKEY:
       return FurnaceChipType.POKEY;
     default:
@@ -63,7 +66,7 @@ export function batchesToRegisterWrites(batches: readonly DispatchRegBatch[]): R
     if (chipType === null) continue;
     // Stereo SAP: the second POKEY sits at $D210, so its registers get bit 0x10 (SAPExporter reads that bit)
     const portOr = chipType === FurnaceChipType.POKEY && b.slot === 1 ? 0x10
-      : chipType === FurnaceChipType.AY && b.slot ? b.slot << 9 : 0;
+      : (chipType === FurnaceChipType.AY || chipType === FurnaceChipType.AY8930) && b.slot ? b.slot << 9 : 0;
     for (let i = 0; i + 1 < b.pairs.length; i += 2) {
       out.push({
         timestamp: b.sample,

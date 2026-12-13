@@ -65,6 +65,7 @@ const CHIP_NAMES: Record<number, string> = {
   [FurnaceChipType.PCE]: 'HuC6280 (PCE)',
   [FurnaceChipType.SCC]: 'K051649 (SCC)',
   [FurnaceChipType.AY]: 'AY-3-8910',
+  [FurnaceChipType.AY8930]: 'AY8930',
   [FurnaceChipType.OPLL]: 'YM2413 (OPLL)',
   [FurnaceChipType.SID]: 'SID',
   [FurnaceChipType.TIA]: 'TIA (Atari 2600)',
@@ -92,7 +93,7 @@ export const FORMAT_INFO: Record<ChipExportFormat, {
       FurnaceChipType.OPN2, FurnaceChipType.OPM, FurnaceChipType.OPL3,
       FurnaceChipType.PSG, FurnaceChipType.AY, FurnaceChipType.GB,
       FurnaceChipType.NES, FurnaceChipType.PCE, FurnaceChipType.SCC,
-      FurnaceChipType.OPLL
+      FurnaceChipType.OPLL, FurnaceChipType.AY8930
     ]
   },
   zsm: {
