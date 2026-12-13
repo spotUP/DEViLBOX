@@ -52,6 +52,11 @@ export function vgmChipTypeOfPlatform(platformType: number): number | null {
   }
 }
 
+/** Chip types a capture of a song with these chips (FurnaceNativeData.chipIds) can contain: unmapped platforms are dropped. */
+export function captureChipTypesOf(chipIds: readonly number[]): number[] {
+  return [...new Set(chipIds.map(vgmChipTypeOfPlatform).filter((t): t is number => t !== null))];
+}
+
 /**
  * Convert drained batches into exporter log entries. The dispatch address
  * carries the port: 0x100 and above is port 1 (VGMExporter splits on that), so

@@ -5,6 +5,7 @@ import { FurnaceChipType } from '../../engine/chips/FurnaceChipEngine';
 import {
   ChipRecordingSession,
   exportChipMusic,
+  formatsForChipTypes,
   getAvailableFormats,
   getLogStatistics,
   parseRegisterLog,
@@ -13,6 +14,8 @@ import {
   type RegisterWrite,
 } from './ChipExporter';
 import type { VGMDataBlock } from './VGMExporter';
+import { captureChipTypesOf } from './dispatchRegCapture';
+import { platformName } from '../../engine/furnace-dispatch/samplePosition';
 import { Button } from '@components/ui/Button';
 import { AlertTriangle, Check, Repeat, Repeat1 } from 'lucide-react';
 
@@ -22,6 +25,8 @@ const QUICK_PRESETS: ReadonlyArray<{ fmt: ChipExportFormat; label: string }> = [
   { fmt: 'nsf', label: 'NES (NSF)' },
   { fmt: 'gbs', label: 'Game Boy (GBS)' },
 ];
+
+const ALL_FORMATS: readonly ChipExportFormat[] = ['vgm', 'gym', 'nsf', 'gbs', 'spc', 'zsm', 'sap', 'tiuna', 's98', 'sndh', 'ym', 'psg', 'taym'];
 
 export interface ChipExportPanelProps {
   handlerRef: React.MutableRefObject<(() => Promise<false | void>) | null>;
@@ -56,6 +61,17 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
   const [chipTitle, setChipTitle] = useState('');
   const [chipAuthor, setChipAuthor] = useState('');
   const [chipLoopPoint, setChipLoopPoint] = useState(0);
+
+  // Formats offered: from the capture once there is one, else from the native song's chip list; null = not known until a capture.
+  const furnaceNative = useFormatStore((s) => s.furnaceNative);
+  const shownFormats = chipWrites.length > 0 ? availableChipFormats
+    : furnaceNative ? formatsForChipTypes(captureChipTypesOf(furnaceNative.chipIds)) : null;
+  const usedChipNames = chipWrites.length > 0 ? getLogStatistics(chipWrites).usedChips.map((c) => c.name)
+    : (furnaceNative?.chipIds ?? []).map(platformName);
+
+  useEffect(() => {
+    if (shownFormats && shownFormats.length > 0 && !shownFormats.includes(chipFormat)) setChipFormat(shownFormats[0]);
+  }, [shownFormats, chipFormat]);
 
   const chipRecordingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Record started the playback itself, so Stop ends it. */
@@ -280,13 +296,12 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
           <div className="bg-dark-bg border border-dark-border rounded-lg p-3">
             <div className="text-xs font-mono text-text-muted mb-2">QUICK PRESETS</div>
             <div className="grid grid-cols-2 gap-2">
-              {QUICK_PRESETS.map(({ fmt, label }) => (
+              {QUICK_PRESETS.filter(({ fmt }) => availableChipFormats.includes(fmt)).map(({ fmt, label }) => (
                 <Button
                   key={fmt}
                   variant="ghost"
                   size="sm"
                   onClick={() => setChipFormat(fmt)}
-                  disabled={fmt !== 'vgm' && !availableChipFormats.includes(fmt)}
                   className="justify-start font-mono text-xs border border-dark-border hover:border-accent-primary"
                 >
                   {label}
@@ -301,10 +316,16 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
           <label className="block text-xs font-mono text-text-muted mb-2">
             EXPORT FORMAT
           </label>
+          {shownFormats === null ? (
+            <p className="text-xs font-mono text-text-muted">Record the song to see which chip formats fit its chips.</p>
+          ) : shownFormats.length === 0 ? (
+            <p className="text-xs font-mono text-accent-warning">
+              This song uses {usedChipNames.join(', ') || 'no recorded chip'}; no chip format covers them.
+            </p>
+          ) : (
           <div className="grid grid-cols-2 gap-2">
-            {(['vgm', 'gym', 'nsf', 'gbs', 'spc', 'zsm', 'sap', 'tiuna', 's98', 'sndh', 'ym', 'psg', 'taym'] as ChipExportFormat[]).map((fmt) => {
+            {ALL_FORMATS.filter((fmt) => shownFormats.includes(fmt)).map((fmt) => {
               const info = FORMAT_INFO[fmt];
-              const isAvailable = availableChipFormats.includes(fmt) || chipWrites.length === 0;
 
               // Loop support indicators
               const loopSupport = {
@@ -327,8 +348,7 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
                 <Button
                   key={fmt}
                   variant={chipFormat === fmt ? 'primary' : 'default'}
-                  onClick={() => isAvailable && setChipFormat(fmt)}
-                  disabled={!isAvailable}
+                  onClick={() => setChipFormat(fmt)}
                   className="h-auto flex-col items-stretch gap-0 p-3 text-left"
                 >
                   <span className="flex items-center justify-between font-mono text-sm">
@@ -345,6 +365,7 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
               );
             })}
           </div>
+          )}
 
           {/* Loop point warning/info */}
           {chipLoopPoint > 0 && (

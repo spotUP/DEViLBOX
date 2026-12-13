@@ -249,6 +249,11 @@ export function getAvailableFormats(writes: RegisterWrite[]): ChipExportFormat[]
   return formats;
 }
 
+/** Formats for a set of chip types (a song's chips before any capture): the same checks as a capture with one write per chip. */
+export function formatsForChipTypes(chipTypes: readonly number[]): ChipExportFormat[] {
+  return getAvailableFormats(chipTypes.map((chipType) => ({ timestamp: 0, chipType, port: 0, data: 0 })));
+}
+
 /**
  * Get statistics about the captured log
  */
