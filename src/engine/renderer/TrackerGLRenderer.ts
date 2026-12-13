@@ -1249,13 +1249,16 @@ export class TrackerGLRenderer {
     tailColor: [number,number,number,number] = color,
     tailFrom = 0,
   ): void {
-    const caretText = y >= this.caretY0 && y < this.caretY1 ? this.colors.cursorText : null;
+    // Test the glyph's middle: at a fractional fit scale the atlas cell is a little taller than the row, so its top
+    // sits just above the bar and the next row's top just inside it (the caret text tinted the row below).
+    const mid = y + atlas.glyphLogicalHeight / 2;
+    const caretText = mid >= this.caretY0 && mid < this.caretY1 ? this.colors.cursorText : null;
     for (let si = 0; si < str.length; si++) {
       const info = atlas.lookup.get(str[si]);
       if (!info) continue;
       const cx = glyphX(x, si, atlas.advance, atlas.dpr);
-      const mid = cx + atlas.advance / 2;
-      const c = caretText && mid >= this.caretX0 && mid < this.caretX1 ? caretText : si >= tailFrom ? tailColor : color;
+      const midX = cx + atlas.advance / 2;
+      const c = caretText && midX >= this.caretX0 && midX < this.caretX1 ? caretText : si >= tailFrom ? tailColor : color;
       this.addGlyph(cx, y, info, c);
       if (bold) this.addGlyph(cx + 1, y, info, c); // fake bold: double-strike offset
     }

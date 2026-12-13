@@ -54,7 +54,7 @@ const pattern: PatternSnapshot = {
   channels: OFFSETS.map((_, i) => ({ id: `c${i}`, effectCols: 2, rows: Array.from({ length: 64 }, () => emptyCell) })),
 };
 
-function input(cursorChannel: number, ghostLook?: ThemeSnapshot, trackerVisualBg = false): TrackerRenderInput {
+function input(cursorChannel: number, ghostLook?: ThemeSnapshot, trackerVisualBg = false, rowHeight = 24): TrackerRenderInput {
   return {
     patterns: ghostLook ? [pattern, { ...pattern, id: 'p1' }] : [pattern], currentPatternIndex: 0, scrollX: 0,
     cursor: { rowIndex: ghostLook ? 0 : 32, channelIndex: cursorChannel, columnType: 'note', digitIndex: 0 },
@@ -64,7 +64,7 @@ function input(cursorChannel: number, ghostLook?: ThemeSnapshot, trackerVisualBg
     ui: {
       useHex: true, blankEmpty: true, showGhostPatterns: !!ghostLook,
       columnVisibility: { flag1: false, flag2: false, probability: false },
-      trackerVisualBg, recordMode: false, rowHeight: 24,
+      trackerVisualBg, recordMode: false, rowHeight,
       rowHighlightInterval: 4, rowSecondaryHighlightInterval: 16,
       showBeatLabels: false, noteDisplayOffset: 0, bookmarks: [],
     },
@@ -76,7 +76,7 @@ function input(cursorChannel: number, ghostLook?: ThemeSnapshot, trackerVisualBg
 let rects: Rect[];
 beforeEach(() => { rects = []; });
 
-function renderFrame(cursorChannel: number, ghostLook?: ThemeSnapshot, trackerVisualBg = false): void {
+function renderFrame(cursorChannel: number, ghostLook?: ThemeSnapshot, trackerVisualBg = false, rowHeight = 24): void {
   const canvas = { getContext: () => stubGl(), width: 0, height: 0 } as unknown as OffscreenCanvas;
   const proto = TrackerGLRenderer.prototype as unknown as RectInternals;
   const real = proto.addRect;
@@ -87,7 +87,7 @@ function renderFrame(cursorChannel: number, ghostLook?: ThemeSnapshot, trackerVi
   try {
     const r = new TrackerGLRenderer(canvas);
     r.resize(WIDTH, HEIGHT, 1);
-    r.render(input(cursorChannel, ghostLook, trackerVisualBg));
+    r.render(input(cursorChannel, ghostLook, trackerVisualBg, rowHeight));
   } finally {
     proto.addRect = real;
   }
@@ -150,6 +150,62 @@ describe('edit-row bar', () => {
   });
 });
 
+describe('caret inside the edit bar', () => {
+  /** Cursor-colour rects (theme.cursorBg) relative to the bar, for a bevelled bitmap-font look of the given font / row size. */
+  const caretVsBar = (cellPx: number, rowHeight: number) => {
+    const look: ThemeSnapshot = { ...theme, cursorBg: '#6a989c', rowBevel: { light: '#ff00ff', dark: '#00ffff' },
+      font: { family: 'f', sizePx: 10, cellPx } };
+    rects = [];
+    renderFrame(2, look, false, rowHeight);
+    const bar = rects.find(r => r.x === 0 && r.w === WIDTH && r.h === rowHeight && r.color.slice(0, 3).every(c => c === 0x22 / 255))!;
+    const caret = rects.filter(r => r.color.join(',') === [0x6a / 255, 0x98 / 255, 0x9c / 255, 1].join(','));
+    return { bar, caret };
+  };
+  // PT2.3 (8px font, row 15 units), PreTracker (Topaz) and klystrack (VGA): 16px fonts, row 10 units.
+  it.each([[8, 15], [16, 10], [16, 24], [8, 24]])('font %ipx, row %i: caret lies inside the bar bevel with real height', (cellPx, rowHeight) => {
+    const { bar, caret } = caretVsBar(cellPx, rowHeight);
+    expect(bar).toBeDefined();
+    expect(caret).toHaveLength(1);
+    const [c] = caret;
+    const edge = 10 / cellPx;
+    expect(c.y).toBeCloseTo(bar.y + edge);
+    expect(c.y + c.h).toBeCloseTo(bar.y + bar.h - edge);
+    expect(c.h).toBeGreaterThan(rowHeight / 2);
+  });
+});
+
+describe('caret text colour at a fractional fit scale', () => {
+  // Live PreTracker / klystrack measure: fitScale 1.9398, dpr 2 -> row 19 / 1.9398 = 9.795 units, atlas cell
+  // ceil(10 * 3.8796) / 3.8796 = 10.053 units. Each glyph top sits 0.129 above its row.
+  it('tints the text on the edit bar, not the row below it', () => {
+    const look: ThemeSnapshot = { ...theme, cursorBg: '#6a989c', cursorText: '#010203', font: { family: 'f', sizePx: 10, cellPx: 16, rowPx: 10.053 } };
+    const out: { mid: number; color: number[] }[] = [];
+    let glyphH = 0;
+    const proto = TrackerGLRenderer.prototype as unknown as GlyphInternals;
+    const realGlyph = proto.addGlyph;
+    const realString = proto.addGlyphString;
+    // The mocked atlas has no glyphs; give every character one so the colour pick runs, and record it.
+    proto.addGlyph = (_x, y, _info, color) => { out.push({ mid: y + glyphH / 2, color: [...color] }); };
+    proto.addGlyphString = function (str, x, y, atlas, ...rest) {
+      glyphH = (atlas as { glyphLogicalHeight: number }).glyphLogicalHeight;
+      return realString.call(this, str, x, y, { ...(atlas as object), lookup: { get: () => ({}) } }, ...rest);
+    };
+    // A note on the edit row (row 0 with a ghost look) and the row under it; empty cells draw nothing (blankEmpty).
+    const rows = pattern.channels[2].rows;
+    rows[0] = rows[1] = { ...emptyCell, note: 49 };
+    try { renderFrame(2, look, false, 9.795); } finally {
+      proto.addGlyph = realGlyph; proto.addGlyphString = realString; rows[0] = rows[1] = emptyCell;
+    }
+    const tinted = out.filter(g => g.color.slice(0, 3).map(c => Math.round(c * 255)).join(',') === '1,2,3');
+    expect(tinted.length).toBeGreaterThan(0);
+    const barTop = Math.floor(HEIGHT / 2) - 9.795 / 2;
+    for (const g of tinted) {
+      expect(g.mid).toBeGreaterThanOrEqual(barTop);
+      expect(g.mid).toBeLessThan(barTop + 9.795);
+    }
+  });
+});
+
 describe('gutter divider', () => {
   it('draws the leftmost channel divider down to the bottom of the grid', () => {
     renderFrame(2);
@@ -159,7 +215,10 @@ describe('gutter divider', () => {
 });
 
 type Glyphs = { str: string; x: number; y: number; color: number[] };
-type GlyphInternals = { addGlyphString: (str: string, x: number, y: number, ...rest: unknown[]) => void };
+type GlyphInternals = {
+  addGlyphString: (str: string, x: number, y: number, ...rest: unknown[]) => void;
+  addGlyph: (x: number, y: number, info: unknown, color: number[]) => void;
+};
 
 /** Row-number strings (x = 4) drawn in one frame, with the colour each was drawn in. */
 function lineNumbers(look: ThemeSnapshot): Glyphs[] {
