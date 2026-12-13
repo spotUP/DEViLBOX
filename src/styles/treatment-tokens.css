@@ -69,6 +69,10 @@
 [data-format-treatments~="bevel"][data-format-treatments~="buttonFace"] {
   --ft-input-shadow: inset 1px 1px 0 var(--ft-bevel-dark), inset -1px -1px 0 var(--ft-bevel-light);
   --ft-raised-shadow: inset 1px 1px 0 var(--ft-bevel-light), inset -1px -1px 0 var(--ft-bevel-dark);
+  /* A switched-on button keeps its face; the swapped bevel alone shows the state (owner
+     2026-12-13: "the retro switch buttons shall not add a cyan bg when switched"). */
+  --ft-control-bg-active: var(--ft-control-bg);
+  --ft-control-text-active: var(--ft-control-text);
 }
 
 /* OctaMED Pro v4 bevel (rustuition painter.rs bevel()): light on top and RIGHT, dark on bottom and
