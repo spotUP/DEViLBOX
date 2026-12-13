@@ -316,6 +316,7 @@ bool Cd00Player::update()
       note = LOBYTE(pattpos);
       fx = pattpos >> 12;
       fxop = pattpos & 0x0fff;
+      sequenceWord(c, pattpos);
       channel[c].pattpos++;
       pattpos = INDEX_OK(patt, channel[c].pattpos) ?
 	LE_WORD(&patt[channel[c].pattpos]) : 0;

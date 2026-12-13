@@ -4,6 +4,8 @@
 #include <string>
 #include <vector>
 
+#include <silentopl.h>
+
 #include "bbmp_players.h"
 
 // The converter lives in an anonymous namespace of its file; it is compiled here.
@@ -63,7 +65,82 @@ class CedlPlayer : public GuardedD00 {
   std::string gettype() override { return "EdLib song (" + GuardedD00::gettype() + ")"; }
 };
 
+// Plays a D00 song on a silent chip and notes what its sequences say.
+class D00Probe : public GuardedD00 {
+ public:
+  explicit D00Probe(Copl* opl) : GuardedD00(opl, true) {}
+
+  void run(size_t maxSteps, std::vector<BbmpD01Event>& events, std::vector<long long>& stepTicks) {
+    const long long most = static_cast<long long>(1200 * getrefresh());
+    bool goesOn = true;
+    for (tick_ = 1; goesOn && tick_ <= most; tick_++) {
+      if (steps()) {
+        if (stepTicks.size() == maxSteps) return;
+        stepTicks.push_back(tick_);
+      }
+      heard_.clear();
+      goesOn = update();
+      for (BbmpD01Event& e : heard_) {
+        const auto& ch = channel[e.track];
+        e.instrument = ch.inst;
+        e.volume = ch.vol;
+        e.vibrato = ch.vibdepth ? ch.vibdepth << 8 | (ch.vibspeed & 0xFF) : -1;
+        e.slide = ch.slide;
+        events.push_back(e);
+      }
+    }
+  }
+
+ protected:
+  void sequenceWord(unsigned char chan, unsigned short word) override {
+    const int cnt = word >> 8, fx = word >> 12;
+    int note = word & 0xFF;
+    BbmpD01Event e{tick_, chan, false, false, 0x7E, 0, 0, 0, -1, 0};
+    if (version ? cnt < 0x40 : !fx) {
+      if (note == 0 || (note == 0x80 && version)) {
+        e.rest = true;
+      } else if (note != 0x7E && note != 0x80) {   // v0: 0x80 does not key off
+        e.tie = version ? cnt >= 0x20 : cnt == 1;
+        if (version && note > 0x80) note -= 0x80;   // locked: no track transpose
+        static const int fnum[12] = {340, 363, 385, 408, 432, 458, 485, 514, 544, 577, 611, 647};
+        e.typed = note;
+        e.freq = fnum[note % 12] | (note / 12 & 7) << 10;
+      }
+    } else if (fx == 6) {   // cut
+      e.rest = true;
+    } else {
+      return;   // an effect: the note it belongs to follows
+    }
+    heard_.push_back(e);
+  }
+
+ private:
+  long long tick_ = 0;
+  std::vector<BbmpD01Event> heard_;
+
+  // Whether a track takes a step in the coming tick (the test update() makes).
+  bool steps() const {
+    for (const auto& ch : channel)
+      if (ch.speed && (version < 3 ? ch.del == 0 : ch.del > 0x7F)) return true;
+    return false;
+  }
+};
+
 }  // namespace
 }  // namespace misc
+
+bool bbmpD00Events(const char* data, size_t size, int subsong, size_t maxSteps,
+                   std::vector<BbmpD01Event>& events, std::vector<long long>& stepTicks) {
+  events.clear();
+  stepTicks.clear();
+  std::vector<uint8_t> file(data, data + size);
+  misc::MemoryProvider provider(file);
+  CSilentopl silent;
+  misc::D00Probe probe(&silent);
+  if (!probe.load("song.d00", provider)) return false;
+  probe.rewind(subsong);
+  probe.run(maxSteps, events, stepTicks);
+  return !events.empty();
+}
 
 CPlayer* bbmpEdlFactory(Copl* opl) { return new misc::CedlPlayer(opl); }

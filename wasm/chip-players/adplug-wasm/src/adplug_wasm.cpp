@@ -171,15 +171,6 @@ static CpisPlayerAccessor* asPisPlayer() {
 // actual D00 format data structures so effects like vibrato, slide, SpFX,
 // LevelPuls, set-instrument, set-volume are all captured.
 
-// D00 note table (same as in d00.cpp)
-static const uint16_t d00_notetable[12] = {340,363,385,408,432,458,485,514,544,577,611,647};
-
-// Local LE16 reader for D00 extraction (defined before accessor classes)
-static inline uint16_t d00ReadLE16(const uint16_t* val) {
-    const uint8_t* b = (const uint8_t*)val;
-    return (uint16_t)((b[1] << 8) + b[0]);
-}
-
 struct D00Cell {
     uint8_t note;       // 0=empty, 1-96=note, 127=note-off
     uint8_t inst;       // 0=none, 1-based instrument
@@ -194,11 +185,11 @@ struct D00Cell {
 // Storage for pre-extracted D00 pattern grid
 static std::vector<D00Cell> g_d00Grid;   // [row * 9 + channel]
 static uint32_t g_d00GridRows = 0;
-static uint32_t g_d00GridChannels = 9;
 static bool g_d00NativeExtracted = false;
+static std::vector<long long> g_d00StepTicks;   // rendered ticks at which each grid row starts
 
-// Pre-extract D00 patterns by simulating the sequencer (no OPL, just data walking)
-static void d00NativeExtract(Cd00PlayerAccessor* dp);
+// EdLib D00 (.d00, .edl): grid built from the D00 player's own sequence reads (dry run)
+static void d00NativeExtract();
 
 // EdLib D01: grid built from the bbmp D01 replayer's own events (dry run, exact tick timing).
 // 9 OPL tracks + track 9 = SB sample track. Row = ticks done / gcd of the tracks' row lengths.
@@ -728,6 +719,7 @@ int adplug_load(const uint8_t* data, uint32_t length, const char* filename) {
     g_d00Grid.clear();
     g_d00GridRows = 0;
     g_d00NativeExtracted = false;
+    g_d00StepTicks.clear();
     g_d01Grid.clear();
     g_d01GridRows = 0;
 
@@ -766,21 +758,7 @@ int adplug_load(const uint8_t* data, uint32_t length, const char* filename) {
     // Detect player type for pattern extraction
     detectPlayerType();
 
-    // D00 native extraction — walk order lists + sequences to build pattern grid.
-    // Falls back to OPL capture (triggered by TypeScript) if extraction produces
-    // too few rows (e.g., some packed v4 files with unusual sequence layouts).
-    if (g_playerType == PT_D00) {
-        auto* dp = asD00Player();
-        if (dp) {
-            d00NativeExtract(dp);
-            if (g_d00NativeExtracted && g_d00GridRows < 4) {
-                // Suspiciously few rows — disable native and let OPL capture handle it
-                g_d00NativeExtracted = false;
-                g_d00GridRows = 0;
-                g_d00Grid.clear();
-            }
-        }
-    }
+    if (g_playerType == PT_D00) d00NativeExtract();
     if (g_playerType == PT_OPL_CAPTURE) d01NativeExtract();
 
     return 0;
@@ -801,7 +779,9 @@ void adplug_rewind(uint32_t subsong) {
         float refresh = g_player->getrefresh();
         if (refresh <= 0.0f) refresh = 70.0f;
         g_samplesPerTick = (double)g_sampleRate / (double)refresh;
-        if (g_playerType == PT_D01) d01NativeExtract();  // grid follows the subsong that plays
+        // the grid follows the subsong that plays
+        if (g_playerType == PT_D00) d00NativeExtract();
+        if (g_playerType == PT_D01) d01NativeExtract();
     }
 }
 
@@ -1041,6 +1021,7 @@ public:
     using Cd00Player::header1;
     using Cd00Player::filedata;
     using Cd00Player::filesize;
+    using Cd00Player::cursubsong;
 };
 
 class CldsPlayerAccessor : public CldsPlayer {
@@ -1148,230 +1129,6 @@ static Cd00PlayerAccessor* asD00Player() {
     return reinterpret_cast<Cd00PlayerAccessor*>(g_player);
 }
 
-// ── D00 Native Pattern Extraction Implementation ──────────────────────────
-static void d00NativeExtract(Cd00PlayerAccessor* dp) {
-    g_d00NativeExtracted = false;
-    g_d00GridRows = 0;
-    g_d00Grid.clear();
-
-    if (!dp || !dp->filedata) return;
-
-    uint16_t tpoinOff;
-    uint8_t globalSpeed;
-    if (dp->version > 1) {
-        tpoinOff = d00ReadLE16(&dp->header->tpoin);
-        globalSpeed = dp->header->speed;
-    } else {
-        tpoinOff = d00ReadLE16(&dp->header1->tpoin);
-        globalSpeed = dp->header1->speed;
-    }
-    if (globalSpeed == 0) globalSpeed = 6;
-
-    struct Stpoin {
-        uint16_t ptr[9];
-        uint8_t volume[9];
-        uint8_t dummy[5];
-    };
-
-    if (tpoinOff + sizeof(Stpoin) > dp->filesize) return;
-    Stpoin tpoin;
-    memcpy(&tpoin, dp->filedata + tpoinOff, sizeof(Stpoin));
-
-    struct ChanSim {
-        const uint16_t* order;
-        uint32_t ordpos;
-        uint16_t speed;
-        int16_t transpose;
-        uint16_t inst;
-        uint8_t vol;
-        bool ended;
-        uint16_t rhcnt;
-        uint16_t del;
-        uint32_t pattpos;
-        const uint16_t* patt;
-        bool pattValid;
-    };
-    ChanSim ch[9];
-    memset(ch, 0, sizeof(ch));
-
-    for (int c = 0; c < 9; c++) {
-        uint16_t ptr = d00ReadLE16(&tpoin.ptr[c]);
-        if (ptr && ptr + 4 <= dp->filesize) {
-            ch[c].speed = d00ReadLE16((const uint16_t*)(dp->filedata + ptr));
-            ch[c].order = (const uint16_t*)(dp->filedata + ptr + 2);
-            ch[c].vol = tpoin.volume[c];
-            ch[c].inst = c;
-        } else {
-            ch[c].ended = true;
-        }
-        ch[c].pattValid = false;
-    }
-
-    g_d00Grid.resize(D00_MAX_ROWS * D00_MAX_CHANNELS);
-    memset(g_d00Grid.data(), 0, g_d00Grid.size() * sizeof(D00Cell));
-
-    auto safeRead16 = [&](const uint16_t* ptr) -> uint16_t {
-        const char* p = (const char*)ptr;
-        if (p < dp->filedata || p + 2 > dp->filedata + dp->filesize) return 0xFFFF;
-        return d00ReadLE16(ptr);
-    };
-
-    uint32_t totalRows = 0;
-
-    for (uint32_t row = 0; row < D00_MAX_ROWS; row++) {
-        bool allEnded = true;
-
-        for (int c = 0; c < 9; c++) {
-            if (ch[c].ended) continue;
-            allEnded = false;
-
-            if (ch[c].del > 0) {
-                ch[c].del--;
-                continue;
-            }
-
-            if (ch[c].rhcnt > 0) {
-                ch[c].rhcnt--;
-                ch[c].del = ch[c].speed > 0 ? ch[c].speed - 1 : 0;
-                continue;
-            }
-
-            bool needOrder = !ch[c].pattValid;
-
-            if (needOrder) {
-d00_readorder:
-                uint16_t ord = safeRead16(&ch[c].order[ch[c].ordpos]);
-                if (ord == 0xFFFE) {
-                    ch[c].ended = true;
-                    continue;
-                }
-                if (ord == 0xFFFF) {
-                    uint16_t target = safeRead16(&ch[c].order[ch[c].ordpos + 1]);
-                    if (target == ch[c].ordpos || target > 4096) {
-                        ch[c].ended = true;
-                        continue;
-                    }
-                    ch[c].ordpos = target;
-                    goto d00_readorder;
-                }
-                if (ord >= 0x9000) {
-                    ch[c].speed = ord & 0xFF;
-                    ch[c].ordpos++;
-                    goto d00_readorder;
-                }
-                if (ord >= 0x8000) {
-                    int16_t trans = ord & 0xFF;
-                    if (ord & 0x100) trans = -trans;
-                    ch[c].transpose = trans;
-                    ch[c].ordpos++;
-                    ord = safeRead16(&ch[c].order[ch[c].ordpos]);
-                }
-
-                if (!dp->seqptr) { ch[c].ended = true; continue; }
-                uint16_t seqOff = safeRead16(&dp->seqptr[ord]);
-                if (seqOff == 0xFFFF || seqOff + 2 > dp->filesize) {
-                    ch[c].ended = true;
-                    continue;
-                }
-                ch[c].patt = (const uint16_t*)(dp->filedata + seqOff);
-                ch[c].pattpos = 0;
-                ch[c].pattValid = true;
-            }
-
-d00_readseq:
-            {
-                uint16_t pattword = safeRead16(&ch[c].patt[ch[c].pattpos]);
-                if (pattword == 0xFFFF) {
-                    ch[c].pattpos = 0;
-                    ch[c].ordpos++;
-                    ch[c].pattValid = false;
-                    goto d00_readorder;
-                }
-
-                uint8_t cnt = (pattword >> 8) & 0xFF;
-                uint8_t note = pattword & 0xFF;
-                uint8_t fx = (pattword >> 12) & 0x0F;
-                uint16_t fxop = pattword & 0x0FFF;
-                ch[c].pattpos++;
-
-                D00Cell& cell = g_d00Grid[row * D00_MAX_CHANNELS + c];
-
-                bool isNoteEvent = (dp->version > 0) ? (cnt < 0x40) : (!fx);
-
-                if (isNoteEvent) {
-                    if (note == 0 || note == 0x80) {
-                        cell.note = 97; // XM note-off
-                        if (dp->version > 0) ch[c].rhcnt = cnt;
-                    } else if (note == 0x7E) {
-                        if (dp->version > 0) ch[c].rhcnt = cnt;
-                    } else {
-                        uint8_t playNote = note;
-                        if (dp->version > 0) {
-                            if (note > 0x80) playNote = note - 0x80;
-                            else playNote = note + ch[c].transpose;
-                        } else {
-                            if (cnt < 2) playNote = note + ch[c].transpose;
-                        }
-                        if (playNote > 0 && playNote < 127) {
-                            cell.note = playNote;
-                            cell.inst = (ch[c].inst & 0xFF) + 1;
-                        }
-                        if (dp->version > 0) {
-                            uint8_t dur = cnt;
-                            if (cnt >= 0x20) dur = cnt - 0x20;
-                            ch[c].rhcnt = dur;
-                        }
-                    }
-                } else {
-                    uint8_t effType = 0, effParam = 0;
-                    switch (fx) {
-                        case 6:
-                            cell.note = 97;
-                            ch[c].rhcnt = fxop & 0xFF;
-                            ch[c].del = ch[c].speed > 0 ? ch[c].speed - 1 : 0;
-                            continue;
-                        case 7:
-                            effType = 0x04;
-                            effParam = ((fxop >> 8) & 0x0F) << 4 | (fxop & 0x0F);
-                            break;
-                        case 8:
-                            break;
-                        case 9:
-                            effType = 0x0C;
-                            effParam = 63 - (fxop & 63);
-                            break;
-                        case 0xB:
-                            break;
-                        case 0xC:
-                            ch[c].inst = fxop & 0xFF;
-                            break;
-                        case 0xD:
-                            effType = 0x01;
-                            effParam = fxop & 0xFF;
-                            break;
-                        case 0xE:
-                            effType = 0x02;
-                            effParam = fxop & 0xFF;
-                            break;
-                    }
-                    cell.effTyp = effType;
-                    cell.eff = effParam;
-                    goto d00_readseq;
-                }
-
-                ch[c].del = ch[c].speed > 0 ? ch[c].speed - 1 : 0;
-            }
-        }
-
-        if (allEnded) break;
-        totalRows = row + 1;
-    }
-
-    g_d00GridRows = totalRows;
-    g_d00Grid.resize(totalRows * D00_MAX_CHANNELS);
-    g_d00NativeExtracted = true;
-}
-
 // Read little-endian uint16_t (matches d00.cpp's LE_WORD)
 static inline uint16_t readLE16(const uint16_t* val) {
     const uint8_t* b = (const uint8_t*)val;
@@ -1423,7 +1180,56 @@ static uint32_t d00InstrumentCount() {
     return count;
 }
 
-// Detect player type after loading by checking the type string
+// One EdLib event (D01 or D00) as a grid cell. lastVolume: the track's volume at its previous event.
+static void writeEdlibCell(D00Cell& c, const BbmpD01Event& e, int& lastVolume) {
+    if (e.rest || e.typed == 0) c.note = 97;  // key off
+    else if (e.typed != 0x7e && e.freq) {     // 0x7e: effects only, no new note
+        // Typed note (no order-list transpose), named by the same fnum table as every OPL grid.
+        c.note = fnum_to_note((uint16_t)(e.freq & 0x3ff), (uint8_t)(e.freq >> 10));
+        if (!e.tie) c.inst = (uint8_t)(e.instrument + 1);
+    }
+    if (e.slide > 0) { c.effTyp = 0x01; c.eff = (uint8_t)std::min(255, (int)e.slide); }
+    else if (e.slide < 0) { c.effTyp = 0x02; c.eff = (uint8_t)std::min(255, -(int)e.slide); }
+    else if (e.vibrato >= 0) {
+        c.effTyp = 0x04;
+        c.eff = (uint8_t)((((e.vibrato >> 8) & 0xf) << 4) | std::min(15, e.vibrato & 0xff));
+    } else if (e.volume != lastVolume) {
+        c.effTyp = 0x0C; c.eff = (uint8_t)(63 - (e.volume & 0x3f));  // EdLib volume is attenuation
+    }
+    lastVolume = e.volume;
+}
+
+static void d00NativeExtract() {
+    g_d00NativeExtracted = false;
+    g_d00GridRows = 0;
+    g_d00Grid.clear();
+    g_d00StepTicks.clear();
+    auto* dp = asD00Player();
+    std::vector<BbmpD01Event> events;
+    if (!dp || !dp->filedata ||
+        !bbmpD00Events(dp->filedata, dp->filesize, dp->cursubsong, D00_MAX_ROWS, events, g_d00StepTicks) ||
+        g_d00StepTicks.size() < 4) {   // hardly a song: the OPL capture makes the grid
+        g_d00StepTicks.clear();
+        return;
+    }
+    g_d00GridRows = (uint32_t)g_d00StepTicks.size();
+    g_d00Grid.assign((size_t)g_d00GridRows * D00_MAX_CHANNELS, D00Cell{});
+    int lastVolume[D00_MAX_CHANNELS];
+    for (int& v : lastVolume) v = -1;
+    size_t row = 0;
+    for (const auto& e : events) {   // in tick order, each on a step tick
+        while (g_d00StepTicks[row] < e.tick) row++;
+        writeEdlibCell(g_d00Grid[row * D00_MAX_CHANNELS + e.track], e, lastVolume[e.track]);
+    }
+    g_d00NativeExtracted = true;
+}
+
+// The D00 grid row that plays after the ticks rendered so far.
+static uint32_t d00PlayingRow() {
+    auto next = std::upper_bound(g_d00StepTicks.begin(), g_d00StepTicks.end(), (long long)g_renderTickCount);
+    return next == g_d00StepTicks.begin() ? 0 : (uint32_t)(next - g_d00StepTicks.begin() - 1);
+}
+
 static void d01NativeExtract() {
     g_d01Grid.clear();
     g_d01GridRows = 0;
@@ -1442,25 +1248,12 @@ static void d01NativeExtract() {
         uint32_t row = (uint32_t)(e.tick / rowTicks);
         if (row >= rows || e.track < 0 || e.track >= D01_CHANNELS) continue;
         D00Cell& c = g_d01Grid[(size_t)row * D01_CHANNELS + e.track];
-        if (e.rest || e.typed == 0) c.note = 97;  // key off
-        else if (e.typed != 0x7e && e.freq) {     // 0x7e: effects only, no new note
-            // Typed note (no order-list transpose), named by the same fnum table as every OPL grid.
-            c.note = fnum_to_note((uint16_t)(e.freq & 0x3ff), (uint8_t)(e.freq >> 10));
-            if (!e.tie) c.inst = (uint8_t)(e.instrument + 1);
-        }
-        if (e.slide > 0) { c.effTyp = 0x01; c.eff = (uint8_t)std::min(255, (int)e.slide); }
-        else if (e.slide < 0) { c.effTyp = 0x02; c.eff = (uint8_t)std::min(255, -(int)e.slide); }
-        else if (e.vibrato >= 0) {
-            c.effTyp = 0x04;
-            c.eff = (uint8_t)((((e.vibrato >> 8) & 0xf) << 4) | std::min(15, e.vibrato & 0xff));
-        } else if (e.volume != lastVolume[e.track]) {
-            c.effTyp = 0x0C; c.eff = (uint8_t)(63 - (e.volume & 0x3f));  // D01 volume is attenuation
-        }
-        lastVolume[e.track] = e.volume;
+        writeEdlibCell(c, e, lastVolume[e.track]);
     }
     g_d01GridRows = rows;
 }
 
+// Detect player type after loading by checking the type string
 static void detectPlayerType() {
     g_playerType = PT_UNKNOWN;
     if (!g_player) return;
@@ -1737,6 +1530,10 @@ uint32_t adplug_get_channels() {
 EMSCRIPTEN_KEEPALIVE
 uint32_t adplug_get_speed() {
     if (g_playerType == PT_D01) return g_captureTicksPerRow;
+    if (g_d00NativeExtracted) {   // rows may swing (v3/v4): the average
+        const long long ticks = g_d00StepTicks.back() - g_d00StepTicks.front(), rows = g_d00GridRows - 1;
+        return (uint32_t)((ticks + rows / 2) / rows);
+    }
     return g_player ? g_player->getspeed() : 6;
 }
 
@@ -1766,6 +1563,7 @@ uint32_t adplug_get_restart_pos() {
 
 EMSCRIPTEN_KEEPALIVE
 uint32_t adplug_get_position() {
+    if (g_d00NativeExtracted) return d00PlayingRow() / 64;
     // For capture-based formats (D00, SOP, HERAD, etc.), the player's getorder()
     // returns 0 because these formats don't track position internally.
     // Use tick-based computation from the render tick counter instead.
@@ -1778,6 +1576,7 @@ uint32_t adplug_get_position() {
 
 EMSCRIPTEN_KEEPALIVE
 uint32_t adplug_get_row() {
+    if (g_d00NativeExtracted) return d00PlayingRow() % 64;
     if (g_captureTicksPerRow > 0 && g_renderTickCount > 0) {
         uint32_t globalRow = g_renderTickCount / g_captureTicksPerRow;
         return globalRow % 64;

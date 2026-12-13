@@ -33,6 +33,11 @@ struct BbmpD01Event {
 // Runs the playing subsong of a D01 player dry, with its own replayer: every event and the ticks
 // per grid row. False when `p` is no D01 player.
 bool bbmpD01Events(CPlayer* p, std::vector<BbmpD01Event>& events, int& rowTicks);
+// The same for a D00 song (`data` = the file as the D00 player holds it), run by AdPlug's own D00
+// player. `stepTicks` gets every tick on which a track takes a step, in order, at most `maxSteps`.
+// D00 step lengths differ between tracks and swing in v3/v4, so each step tick is one grid row.
+bool bbmpD00Events(const char* data, size_t size, int subsong, size_t maxSteps,
+                   std::vector<BbmpD01Event>& events, std::vector<long long>& stepTicks);
 // The D01 instruments: their count, and the 16 bytes of one (nullptr when out of range or no D01).
 int bbmpD01InstrumentCount(CPlayer* p);
 const unsigned char* bbmpD01Instrument(CPlayer* p, int index);

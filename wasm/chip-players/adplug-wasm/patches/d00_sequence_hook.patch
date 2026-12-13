@@ -1,0 +1,23 @@
+--- a/src/d00.h
++++ b/src/d00.h
+@@ -99,6 +99,10 @@
+   char *filedata;
+   unsigned long filesize;
+ 
++  // DEViLBOX: called for every sequence word the player reads (pattern ends excluded),
++  // before the word takes effect. The pattern grid is built from it.
++  virtual void sequenceWord(unsigned char /*chan*/, unsigned short /*word*/) {}
++
+  private:
+   void setvolume(unsigned char chan);
+   void setfreq(unsigned char chan);
+--- a/src/d00.cpp
++++ b/src/d00.cpp
+@@ -316,6 +316,7 @@
+       note = LOBYTE(pattpos);
+       fx = pattpos >> 12;
+       fxop = pattpos & 0x0fff;
++      sequenceWord(c, pattpos);
+       channel[c].pattpos++;
+       pattpos = INDEX_OK(patt, channel[c].pattpos) ?
+ 	LE_WORD(&patt[channel[c].pattpos]) : 0;

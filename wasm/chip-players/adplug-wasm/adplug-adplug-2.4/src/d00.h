@@ -99,6 +99,10 @@ class Cd00Player: public CPlayer
   char *filedata;
   unsigned long filesize;
 
+  // DEViLBOX: called for every sequence word the player reads (pattern ends excluded),
+  // before the word takes effect. The pattern grid is built from it.
+  virtual void sequenceWord(unsigned char /*chan*/, unsigned short /*word*/) {}
+
  private:
   void setvolume(unsigned char chan);
   void setfreq(unsigned char chan);
