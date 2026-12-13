@@ -18,10 +18,10 @@ import { exportToNSF, canExportNSF, type NSFExportOptions } from './NSFExporter'
 import { exportToGBS, canExportGBS, type GBSExportOptions } from './GBSExporter';
 import { exportToSPC, canExportSPC, type SPCExportOptions } from './SPCExporter';
 import { exportToS98, canExportS98, type S98ExportOptions } from './S98Exporter';
-import { exportToSNDH, canExportSNDH, type SNDHExportOptions } from './SNDHExporter';
+import { exportToSNDH, exportToYM, canExportSNDH, type SNDHExportOptions } from './SNDHExporter';
 import { exportToPSG, exportToTAYM, canExportPSG, type PSGExportOptions } from './PSGExporter';
 
-export type ChipExportFormat = 'vgm' | 'zsm' | 'sap' | 'tiuna' | 'gym' | 'nsf' | 'gbs' | 'spc' | 's98' | 'sndh' | 'psg' | 'taym';
+export type ChipExportFormat = 'vgm' | 'zsm' | 'sap' | 'tiuna' | 'gym' | 'nsf' | 'gbs' | 'spc' | 's98' | 'sndh' | 'ym' | 'psg' | 'taym';
 
 export interface ChipExportOptions {
   format: ChipExportFormat;
@@ -40,6 +40,7 @@ export interface ChipExportOptions {
   spc?: Partial<SPCExportOptions>;
   s98?: Partial<S98ExportOptions>;
   sndh?: Partial<SNDHExportOptions>;
+  ym?: Partial<SNDHExportOptions>;
   psg?: Partial<PSGExportOptions>;
   taym?: Partial<PSGExportOptions>;
 }
@@ -67,6 +68,7 @@ const CHIP_NAMES: Record<number, string> = {
   [FurnaceChipType.OPLL]: 'YM2413 (OPLL)',
   [FurnaceChipType.SID]: 'SID',
   [FurnaceChipType.TIA]: 'TIA (Atari 2600)',
+  [FurnaceChipType.POKEY]: 'POKEY (Atari 8-bit)',
   [FurnaceChipType.VERA]: 'VERA (X16)',
   [FurnaceChipType.SNES]: 'SPC700 (SNES)',
 };
@@ -105,7 +107,7 @@ export const FORMAT_INFO: Record<ChipExportFormat, {
     extension: 'sap',
     mimeType: 'application/octet-stream',
     description: 'Atari 8-bit music format for POKEY chip.',
-    supportedChips: [FurnaceChipType.TIA] // We map TIA to POKEY
+    supportedChips: [FurnaceChipType.POKEY, FurnaceChipType.TIA]
   },
   tiuna: {
     name: 'TIunA (Atari 2600)',
@@ -157,6 +159,13 @@ export const FORMAT_INFO: Record<ChipExportFormat, {
     extension: 'sndh',
     mimeType: 'application/octet-stream',
     description: 'Atari ST music format for YM2149 (AY-compatible) chip.',
+    supportedChips: [FurnaceChipType.AY]
+  },
+  ym: {
+    name: 'YM6 (AY/YM register dump)',
+    extension: 'ym',
+    mimeType: 'application/octet-stream',
+    description: 'Leonard YM6 register dump at 50 Hz with the song clock in the header. Plays in ST-Sound, Ay_Emul and ZXTune.',
     supportedChips: [FurnaceChipType.AY]
   },
   psg: {
@@ -229,7 +238,7 @@ export function getAvailableFormats(writes: RegisterWrite[]): ChipExportFormat[]
 
   // SNDH requires AY/YM2149
   if (canExportSNDH(writes)) {
-    formats.push('sndh');
+    formats.push('sndh', 'ym');
   }
 
   if (canExportPSG(writes)) {
@@ -368,6 +377,14 @@ export async function exportChipMusic(
         title: options.title,
         composer: options.author,
         ...options.sndh
+      });
+      break;
+
+    case 'ym':
+      data = exportToYM(writes, {
+        title: options.title,
+        composer: options.author,
+        ...options.ym
       });
       break;
 

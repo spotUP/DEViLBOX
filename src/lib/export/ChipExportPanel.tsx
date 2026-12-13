@@ -180,6 +180,7 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
         vgm: { dataBlocks: chipRomBlocks, ayClock },
         s98: { ayClock },
         sndh: { ayClock },
+        ym: { ayClock },
         psg: { ayClock },
         taym: { ayClock },
         ...(ntsc === undefined ? {} : { sap: { ntsc } }),
@@ -312,7 +313,7 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
             EXPORT FORMAT
           </label>
           <div className="grid grid-cols-2 gap-2">
-            {(['vgm', 'gym', 'nsf', 'gbs', 'spc', 'zsm', 'sap', 'tiuna'] as ChipExportFormat[]).map((fmt) => {
+            {(['vgm', 'gym', 'nsf', 'gbs', 'spc', 'zsm', 'sap', 'tiuna', 's98', 'sndh', 'ym', 'psg', 'taym'] as ChipExportFormat[]).map((fmt) => {
               const info = FORMAT_INFO[fmt];
               const isAvailable = availableChipFormats.includes(fmt) || chipWrites.length === 0;
 
@@ -328,6 +329,7 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
                 tiuna: { supported: false, type: 'none' },
                 s98: { supported: true, type: 'custom' },
                 sndh: { supported: false, type: 'none' },
+                ym: { supported: false, type: 'none' },
                 psg: { supported: false, type: 'none' },
                 taym: { supported: false, type: 'none' },
               }[fmt] ?? { supported: false, type: 'none' };
@@ -377,6 +379,7 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
                   tiuna: 'none',
                   s98: 'custom',
                   sndh: 'none',
+                  ym: 'none',
                   psg: 'none',
                   taym: 'none',
                 }[chipFormat] ?? 'none';

@@ -46,15 +46,29 @@ describe('PSG export', () => {
     expect(d.includes(0xFE)).toBe(true); // 4 empty frames compressed
   });
 
-  it('wraps in TAYM with TRAK, CHIP, PSG0', () => {
+  it('wraps in TAYM per draft 0.1: TRAK record, INFO, CHIP with clock, PSG0 with FD', () => {
     const psg = encodePsg(frames);
-    const t = encodeTaym(psg, 'x');
+    const t = encodeTaym(psg, frames.length, 2000000, 'x');
     expect(String.fromCharCode(...t.slice(0, 4))).toBe('TAYM');
     const dv = new DataView(t.buffer);
     expect(dv.getUint32(12, true)).toBe(t.length - 16);
+    const chunks: Record<string, number> = {};
     const tags: string[] = [];
-    for (let o = 16; o < t.length; o += 8 + dv.getUint32(o + 4, true)) tags.push(String.fromCharCode(...t.slice(o, o + 4)));
-    expect(tags[0]).toBe('TRAK'); expect(tags[1]).toBe('CHIP'); expect(tags.at(-1)).toBe('PSG0');
+    for (let o = 16; o < t.length; o += 8 + dv.getUint32(o + 4, true)) {
+      const tag = String.fromCharCode(...t.slice(o, o + 4));
+      tags.push(tag); chunks[tag] = o + 8;
+    }
+    expect(tags.slice(0, 4)).toEqual(['TRAK', 'INFO', 'CHIP', 'TIMR']);
+    expect(tags.at(-1)).toBe('PSG0');
+    expect(dv.getUint32(chunks.TRAK, true)).toBe(50 * 65536);
+    expect(dv.getUint32(chunks.TRAK + 4, true)).toBe(frames.length);
+    expect(dv.getUint32(chunks.TRAK + 8, true)).toBe(0xFFFFFFFF);
+    expect(t[chunks.TRAK + 12]).toBe(1);
+    expect(dv.getUint32(chunks.CHIP, true)).toBe(2000000);
+    expect(t[chunks.CHIP + 4]).toBe(1);
+    expect(String.fromCharCode(...t.slice(chunks.CHIP + 24, chunks.CHIP + 28))).toBe('PSG0');
+    expect(t[t.length - 1]).toBe(0xFD);
+    expect(decodePsg(t.slice(chunks.PSG0)).length).toBe(frames.length);
   });
 
   // Owner-supplied third-party dump. FF opens a frame: the file has "07 FF FE 0C 00 00", data right after FE.

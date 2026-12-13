@@ -148,15 +148,10 @@ function buildRawPOKEYData(
   const fps = options.ntsc ? 60 : 50;
   const samplesPerFrame = 44100 / fps;
 
-  // Filter to POKEY writes only
-  const pokeyWrites = writes.filter(
-    w => w.chipType === FurnaceChipType.TIA // TIA maps to POKEY in our enum
-    // Note: If there's a dedicated POKEY type, use that instead
-  );
-
-  // Check for any writes at all
-  // If no direct POKEY writes, try generic approach
-  const allWrites = pokeyWrites.length > 0 ? pokeyWrites : writes;
+  // POKEY writes; songs with no POKEY keep the old TIA-then-everything fallback
+  const pokeyWrites = writes.filter(w => w.chipType === FurnaceChipType.POKEY);
+  const tiaWrites = writes.filter(w => w.chipType === FurnaceChipType.TIA);
+  const allWrites = pokeyWrites.length > 0 ? pokeyWrites : tiaWrites.length > 0 ? tiaWrites : writes;
 
   // Group by frame
   const frameGroups = groupWritesByFrame(allWrites, samplesPerFrame);
@@ -252,7 +247,7 @@ export async function exportSAP(
 export function canExportSAP(writes: RegisterWrite[]): boolean {
   // Check for TIA (which we use for POKEY) or any writes that look like POKEY
   return writes.some(
-    w => w.chipType === FurnaceChipType.TIA ||
+    w => w.chipType === FurnaceChipType.POKEY || w.chipType === FurnaceChipType.TIA ||
          (w.port >= 0xD200 && w.port <= 0xD21F) // Direct POKEY address
   );
 }

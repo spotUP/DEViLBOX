@@ -21,7 +21,8 @@ export interface DispatchRegBatch {
 
 /**
  * VGM chip type for a dispatch platform, or null when the exporter has no
- * mapping. The YM2610 family also has ROM blocks (VGM_MAPPED_PLATFORMS); AY8910 is mapped for the ZX .tap export.
+ * mapping. The YM2610 family also has ROM blocks (VGM_MAPPED_PLATFORMS); AY8910 is mapped for the ZX .tap export,
+ * POKEY for SAP (VGM has no POKEY writer and skips it).
  */
 export const VGM_MAPPED_PLATFORMS: readonly number[] = [
   FurnaceDispatchPlatform.YM2610_FULL,
@@ -39,6 +40,8 @@ export function vgmChipTypeOfPlatform(platformType: number): number | null {
       return FurnaceChipType.OPNB;
     case FurnaceDispatchPlatform.AY8910:
       return FurnaceChipType.AY;
+    case FurnaceDispatchPlatform.POKEY:
+      return FurnaceChipType.POKEY;
     default:
       return null;
   }

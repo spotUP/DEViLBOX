@@ -26,6 +26,7 @@ describe('batchesToRegisterWrites', () => {
 
   it('drops platforms without a VGM mapping and ignores a dangling odd element', () => {
     expect(vgmChipTypeOfPlatform(4)).toBeNull();
+    expect(vgmChipTypeOfPlatform(FurnaceDispatchPlatform.POKEY)).toBe(FurnaceChipType.POKEY);
     expect(batchesToRegisterWrites([{ platformType: 4, sample: 0, pairs: [1, 2] }])).toEqual([]);
     expect(batchesToRegisterWrites([{ platformType: P, sample: 0, pairs: [1, 2, 3] }])).toHaveLength(1);
   });

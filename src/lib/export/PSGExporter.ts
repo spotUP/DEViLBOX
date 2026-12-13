@@ -5,16 +5,16 @@
  * PSG: "PSG" 1A, 12 zero bytes, then per frame: FF (frame start) then (reg,value)*; runs of frame starts with no data
  * between them are FE n (n*4 frames) plus FF for the remainder. FF opens a frame (zxtune INT_BEGIN), it does not close
  * one: real dumps (test-data/psg/uranus.psg) put data straight after FE. No FD end marker (EOF ends the stream).
- * TAYM: header "TAYM" u16 version=1, u16 headerSize=16, u32 flags, u32 chunk bytes; chunks tag+u32 len+payload.
+ * TAYM: see encodeTaym.
  */
 import { type RegisterWrite } from './VGMExporter';
 import { FurnaceChipType } from '../../engine/chips/FurnaceChipEngine';
-import { AY_REG_COUNT, captureToFrames, type AyFrame } from './zx/zxAyStream';
+import { AY_REG_COUNT, ZX_FRAME_HZ, captureToFrames, type AyFrame } from './zx/zxAyStream';
 import { rescaleAyWrites, ZX_AY_CLOCK } from '../furnace/ayClock';
 
 export interface PSGExportOptions {
   title?: string;
-  /** AY clock the writes were captured at. PSG/TAYM players run the ZX 1.7734 MHz clock; unknown = written raw. */
+  /** AY clock the writes were captured at. PSG is rescaled to the ZX 1.7734 MHz clock; TAYM states it in CHIP.clock_hz. Unknown = written raw. */
   ayClock?: number;
 }
 
@@ -61,12 +61,30 @@ function chunk(tag: string, payload: Uint8Array): Uint8Array {
   return b;
 }
 
-/** TAYM with TRAK, CHIP (one AY) and PSG0; the timer/modulation pools stay empty. */
-export function encodeTaym(psg: Uint8Array, title = ''): Uint8Array {
-  const trak = new TextEncoder().encode(title);
-  const chip = Uint8Array.from([1]); // chip type 1 = AY
+/**
+ * TAYM draft 0.1 (github.com/ruguevara/taym docs/TAYM-format-draft-0.1.md): TRAK 16-byte record, INFO title,
+ * CHIP 32-byte record (clock_hz, type 1 = AY, frame_data_tag PSG0), empty timer pools, PSG0 = a standard Bulba
+ * .psg with its $FD terminator. clock_hz carries the clock the periods were written for, so no rescale is needed.
+ */
+export function encodeTaym(psg: Uint8Array, frameCount: number, clockHz: number, title = ''): Uint8Array {
+  if (frameCount < 1) throw new Error('TAYM needs at least one frame');
+  const trak = new Uint8Array(16);
+  const tv = new DataView(trak.buffer);
+  tv.setUint32(0, ZX_FRAME_HZ * 65536, true); // 16.16 Hz
+  tv.setUint32(4, frameCount, true);
+  tv.setUint32(8, 0xFFFFFFFF, true); // no loop
+  trak[12] = 1; // chip_count
+  const chip = new Uint8Array(32);
+  const cv = new DataView(chip.buffer);
+  cv.setUint32(0, Math.round(clockHz), true);
+  chip[4] = 1; // AY family, variant 0
+  chip.set([...'AY-3-8910'].map((c) => c.charCodeAt(0)), 8);
+  chip.set([0x50, 0x53, 0x47, 0x30], 24); // PSG0
+  const info = title ? new TextEncoder().encode(`title=${title}\0\0`) : null;
   const empties = ['TIMR', 'MODS', 'ACTN', 'LANE', 'TLAN', 'VU08', 'VU16', 'VU32'].map((t) => chunk(t, new Uint8Array(0)));
-  const chunks = [chunk('TRAK', trak), chunk('CHIP', chip), ...empties, chunk('PSG0', psg)];
+  const psgFd = new Uint8Array(psg.length + 1);
+  psgFd.set(psg); psgFd[psg.length] = 0xFD;
+  const chunks = [chunk('TRAK', trak), ...(info ? [chunk('INFO', info)] : []), chunk('CHIP', chip), ...empties, chunk('PSG0', psgFd)];
   const total = chunks.reduce((n, c) => n + c.length, 0);
   const out = new Uint8Array(16 + total);
   const dv = new DataView(out.buffer);
@@ -83,6 +101,8 @@ export function exportToPSG(writes: RegisterWrite[], opts: PSGExportOptions = {}
   return encodePsg(captureToFrames(opts.ayClock ? rescaleAyWrites(writes, opts.ayClock, ZX_AY_CLOCK, FurnaceChipType.AY) : writes, 44100));
 }
 
+/** TAYM keeps the captured periods and states the song clock in CHIP.clock_hz; unknown clock = ZX, as PSG assumes. */
 export function exportToTAYM(writes: RegisterWrite[], opts: PSGExportOptions = {}): Uint8Array {
-  return encodeTaym(exportToPSG(writes, opts), opts.title ?? '');
+  const frames = captureToFrames(writes, 44100);
+  return encodeTaym(encodePsg(frames), frames.length, opts.ayClock ?? ZX_AY_CLOCK, opts.title ?? '');
 }

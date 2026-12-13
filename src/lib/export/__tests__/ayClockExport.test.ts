@@ -4,7 +4,8 @@ import { exportToS98 } from '../S98Exporter';
 import { FurnaceChipType } from '../../../engine/chips/FurnaceChipEngine';
 import { furnaceAyClock, nativeAyClock, nativePokeyNtsc, rescaleAyPeriod, rescaleAyWrites } from '../../furnace/ayClock';
 import { exportToSNDH, exportToYM } from '../SNDHExporter';
-import { exportToPSG } from '../PSGExporter';
+import { exportToPSG, exportToTAYM } from '../PSGExporter';
+import { exportToSAP, canExportSAP } from '../SAPExporter';
 import { FurnaceDispatchPlatform } from '../../../engine/furnace-dispatch/platforms';
 
 const writes: RegisterWrite[] = [
@@ -86,5 +87,43 @@ describe('SAP timing from the Furnace POKEY clockSel', () => {
     expect(nativePokeyNtsc({ chipIds: [P] })).toBe(true);
     expect(nativePokeyNtsc({ chipIds: [P], chipFlags: ['clockSel=1'] })).toBe(false);
     expect(nativePokeyNtsc({ chipIds: [FurnaceDispatchPlatform.AY8910] })).toBeUndefined();
+  });
+});
+
+describe('SAP picks POKEY writes', () => {
+  const pokey: RegisterWrite[] = [
+    { timestamp: 0, chipType: FurnaceChipType.POKEY, port: 0, data: 0x55 },
+    { timestamp: 0, chipType: FurnaceChipType.POKEY, port: 1, data: 0xaf },
+    { timestamp: 882, chipType: FurnaceChipType.POKEY, port: 8, data: 0x01 },
+  ];
+  const other: RegisterWrite[] = [
+    { timestamp: 0, chipType: FurnaceChipType.AY, port: 0, data: 0x11 },
+    { timestamp: 441, chipType: FurnaceChipType.AY, port: 1, data: 0x22 },
+  ];
+  it('ignores other chips when POKEY writes exist', () => {
+    expect(canExportSAP(pokey)).toBe(true);
+    expect([...exportToSAP([...pokey, ...other])]).toEqual([...exportToSAP(pokey)]);
+  });
+  it('TIA-only songs keep the TIA path', () => {
+    const tia = pokey.map((w) => ({ ...w, chipType: FurnaceChipType.TIA }));
+    expect([...exportToSAP([...tia, ...other])]).toEqual([...exportToSAP(tia)]);
+    expect([...exportToSAP(tia)]).toEqual([...exportToSAP(pokey)]);
+  });
+});
+
+describe('TAYM states the song clock', () => {
+  it('writes CHIP.clock_hz = song AY clock and keeps raw periods', () => {
+    const t = exportToTAYM(writes, { ayClock: 2000000 });
+    const dv = new DataView(t.buffer);
+    let chip = -1, psg = -1;
+    for (let o = 16; o < t.length; o += 8 + dv.getUint32(o + 4, true)) {
+      const tag = String.fromCharCode(...t.slice(o, o + 4));
+      if (tag === 'CHIP') chip = o + 8;
+      if (tag === 'PSG0') psg = o + 8;
+    }
+    expect(u32(t, chip)).toBe(2000000);
+    // first frame sets reg 0 = 0x40 unscaled
+    const body = [...t.slice(psg + 16)];
+    expect(body.slice(0, 4)).toEqual([0xFF, 0x00, 0x40, ...body.slice(3, 4)]);
   });
 });
