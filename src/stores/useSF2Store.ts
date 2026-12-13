@@ -238,8 +238,12 @@ export interface SF2StoreState {
 
   // Sequence editing
   setSequenceCell: (seqIdx: number, row: number, field: keyof SF2SeqEvent, value: number) => void;
-  insertRow: (seqIdx: number, row: number) => void;
-  deleteRow: (seqIdx: number, row: number) => void;
+  /** Insert an empty row at `row`. grow=false keeps the length (last row drops), like original SF2 Insert. */
+  insertRow: (seqIdx: number, row: number, grow?: boolean) => void;
+  /** Delete `row`, shifting later rows up. shrink=false keeps the length (empty row appended), like original SF2 Delete. */
+  deleteRow: (seqIdx: number, row: number, shrink?: boolean) => void;
+  /** Empty every event in [fromRow, toRow] without touching the clipboard (original EraseSequenceLinesInMarkedArea). */
+  eraseBlock: (seqIdx: number, fromRow: number, toRow: number) => void;
   eraseEvent: (seqIdx: number, row: number) => void;
   eraseEventLine: (seqIdx: number, row: number) => void;
 
@@ -542,13 +546,16 @@ export const useSF2Store = create<SF2StoreState>((set, get) => ({
     };
   }),
 
-  insertRow: (seqIdx, row) => set((s) => {
+  insertRow: (seqIdx, row, grow = true) => set((s) => {
     const seqs = new Map(s.sequences);
     const seq = seqs.get(seqIdx);
     if (!seq) return {};
+    // Original InsertSequenceLine: a fixed-length insert into a 1-row sequence does nothing
+    if (!grow && seq.length <= 1) return {};
     const undoEntry: SF2UndoEntry = { type: 'sequence', key: seqIdx, before: [...seq.map(e => ({ ...e }))] };
     const newSeq = [...seq];
     newSeq.splice(row, 0, { ...EMPTY_EVENT });
+    if (!grow) newSeq.pop();
     seqs.set(seqIdx, newSeq);
     return {
       sequences: seqs,
@@ -557,13 +564,16 @@ export const useSF2Store = create<SF2StoreState>((set, get) => ({
     };
   }),
 
-  deleteRow: (seqIdx, row) => set((s) => {
+  deleteRow: (seqIdx, row, shrink = true) => set((s) => {
     const seqs = new Map(s.sequences);
     const seq = seqs.get(seqIdx);
-    if (!seq || seq.length <= 1 || row >= seq.length) return {};
+    if (!seq || row >= seq.length) return {};
+    // A 1-row sequence cannot shrink; a fixed-length delete still clears its row (original DeleteSequenceLine)
+    if (shrink && seq.length <= 1) return {};
     const undoEntry: SF2UndoEntry = { type: 'sequence', key: seqIdx, before: [...seq.map(e => ({ ...e }))] };
     const newSeq = [...seq];
     newSeq.splice(row, 1);
+    if (!shrink) newSeq.push({ ...EMPTY_EVENT });
     seqs.set(seqIdx, newSeq);
     return {
       sequences: seqs,
@@ -595,6 +605,23 @@ export const useSF2Store = create<SF2StoreState>((set, get) => ({
     const newSeq = [...seq];
     // Erase all fields on this row across all columns
     newSeq[row] = { note: 0, instrument: 0x80, command: 0x80 };
+    seqs.set(seqIdx, newSeq);
+    return {
+      sequences: seqs,
+      undoStack: [...s.undoStack.slice(-(MAX_UNDO - 1)), undoEntry],
+      redoStack: [],
+    };
+  }),
+
+  eraseBlock: (seqIdx, fromRow, toRow) => set((s) => {
+    const seqs = new Map(s.sequences);
+    const seq = seqs.get(seqIdx);
+    if (!seq) return {};
+    const from = Math.max(0, Math.min(fromRow, toRow));
+    const to = Math.min(seq.length - 1, Math.max(fromRow, toRow));
+    const undoEntry: SF2UndoEntry = { type: 'sequence', key: seqIdx, before: [...seq.map(e => ({ ...e }))] };
+    const newSeq = [...seq];
+    for (let i = from; i <= to; i++) newSeq[i] = { ...EMPTY_EVENT };
     seqs.set(seqIdx, newSeq);
     return {
       sequences: seqs,

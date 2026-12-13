@@ -26,11 +26,12 @@
  *   Ctrl+Space  = Erase entire event line
  *   Shift+Space = Toggle gate (note 0x00 ↔ 0x7E)
  *   Shift+Enter = Toggle tie note (instrument 0x80 ↔ 0x90)
- *   Delete      = Clear value at cursor column only
+ *   Delete      = Delete row, shift rows up, length kept (marked: erase marked rows)
  *   Ctrl+Delete = Delete row + shrink sequence
- *   Backspace   = Clear row + move up
- *   Ctrl+Bksp   = Delete row + shrink + move up
- *   Insert      = Insert blank row
+ *   Backspace   = Delete row above + move up, length kept (marked: erase marked rows)
+ *   Ctrl+Bksp   = Delete row above + shrink + move up
+ *   Insert      = Insert blank row, length kept (last row drops)
+ *   Ctrl+Insert = Insert blank row + grow sequence
  *   Ctrl+Shift+Down = Fill gate until next note event
  *   Ctrl+Shift+Up   = Fill gate since previous note event
  *
@@ -38,7 +39,7 @@
  *   Ctrl+C      = Copy (marked region or full sequence)
  *   Ctrl+V      = Paste at cursor
  *   Ctrl+Z      = Undo
- *   Ctrl+Shift+Z / Ctrl+Y = Redo
+ *   Ctrl+Shift+Z / Ctrl+Y / Ctrl+X = Redo
  *
  * Selection:
  *   Shift+Up    = Extend mark upward
@@ -61,7 +62,7 @@
  * Display:
  *   Ctrl+U      = Toggle hex uppercase/lowercase
  *   Ctrl+N      = Toggle notation mode (Sharp/Flat)
- *   Ctrl+S      = Quick save (export download)
+ *   Ctrl+S      = Quick save (save song)
  *
  * Play markers:
  *   Alt+1-8     = Select play marker slot
@@ -84,9 +85,12 @@
  * Column order: 0=Instrument, 1=Command, 2=Note (matching original)
  */
 
-import { useEffect, useCallback } from 'react';
+import { useEffect } from 'react';
 import { useSF2Store } from '@/stores/useSF2Store';
 import type { SF2SeqEvent } from '@/stores/useSF2Store';
+import { useTransportStore } from '@/stores/useTransportStore';
+import { playSong, stopPlayback } from '@/engine/keyboard/commands/transport';
+import { saveSong } from '@/engine/keyboard/commands/file';
 
 // QWERTY → note offset (C-based, relative to current octave)
 const PIANO_MAP: Record<string, number> = {
@@ -95,6 +99,8 @@ const PIANO_MAP: Record<string, number> = {
   'q': 12, '2': 13, 'w': 14, '3': 15, 'e': 16, 'r': 17,
   '5': 18, 't': 19, '6': 20, 'y': 21, '7': 22, 'u': 23,
   'i': 24, '9': 25, 'o': 26, '0': 27, 'p': 28,
+  // Original config.ini Key.Notes.Octave1 = "zsxdcvgbhnjm,l."
+  ',': 12, 'l': 13, '.': 14,
 };
 
 function hexVal(char: string): number | null {
@@ -119,9 +125,8 @@ function getCurrentTranspose(state: ReturnType<typeof useSF2Store.getState>, tra
   return state.orderLists[track].entries[state.orderCursor].transpose - 0xA0;
 }
 
-export function useSF2KeyboardHandler(active: boolean) {
-  const handleKeyDown = useCallback((e: KeyboardEvent) => {
-    if (!active) return;
+/** Keydown handler for the SF2 pattern editor. Exported so tests can drive it without React. */
+export function handleSF2KeyDown(e: KeyboardEvent): void {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
 
     const state = useSF2Store.getState();
@@ -132,16 +137,20 @@ export function useSF2KeyboardHandler(active: boolean) {
     if (mod && e.key === 'z' && !e.shiftKey) { e.preventDefault(); state.undo(); return; }
     if (mod && e.key === 'z' && e.shiftKey) { e.preventDefault(); state.redo(); return; }
     if (mod && e.key === 'y') { e.preventDefault(); state.redo(); return; }
+    // Original config.ini binds Redo to Ctrl+X as well as Ctrl+Y (Windows/Linux section; macOS uses Cmd+Shift+Z)
+    if (e.ctrlKey && !e.metaKey && e.key === 'x' && !e.shiftKey) { e.preventDefault(); state.redo(); return; }
 
-    // ── Transport: F1=Play, Escape=Stop ──
+    // ── Transport: F1 = play from start (stop if playing), Escape = stop ──
+    // Goes through the global transport; store.playing is only a mirror flag set by SF2Engine.
     if (e.key === 'F1' && !mod && !e.shiftKey) {
       e.preventDefault();
-      state.setPlaying(!state.playing);
+      if (useTransportStore.getState().isPlaying) stopPlayback();
+      else playSong();
       return;
     }
     if (e.key === 'Escape') {
       e.preventDefault();
-      state.setPlaying(false);
+      stopPlayback();
       return;
     }
 
@@ -362,19 +371,10 @@ export function useSF2KeyboardHandler(active: boolean) {
       state.setOrderLoopPoint(cursor.channel, state.orderCursor);
       return;
     }
-    // Ctrl+S = Quick save (export)
-    if (mod && e.key === 's') {
+    // Ctrl+S = Quick save (original Key.ScreenEdit.QuickSave): save the song
+    if (mod && e.key === 's' && !e.shiftKey) {
       e.preventDefault();
-      const data = state.exportSF2File();
-      if (data) {
-        const blob = new Blob([new Uint8Array(data)], { type: 'application/octet-stream' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = (state.songName || 'untitled') + '.sf2';
-        a.click();
-        URL.revokeObjectURL(url);
-      }
+      saveSong();
       return;
     }
 
@@ -556,49 +556,41 @@ export function useSF2KeyboardHandler(active: boolean) {
       return;
     }
 
-    // ── Insert/Delete ──
-    if (e.key === 'Insert' && !mod) {
+    // ── Insert / Delete / Backspace (original ComponentTrack::DoInsert/DoDelete/DoBackspace) ──
+    const marking = state.markStart !== null;
+    // Insert = insert empty row, sequence length kept; Ctrl+Insert = insert and grow
+    if (e.key === 'Insert') {
       e.preventDefault();
-      if (seqIdx !== null) state.insertRow(seqIdx, cursor.row);
+      state.clearMark();
+      if (seqIdx !== null) state.insertRow(seqIdx, cursor.row, mod);
       return;
     }
-    // Ctrl+Delete = delete row + shrink
-    if (e.key === 'Delete' && mod) {
-      e.preventDefault();
-      if (seqIdx !== null) {
-        state.deleteRow(seqIdx, cursor.row);
-        const newMax = seq ? seq.length - 2 : 63;
-        if (cursor.row > newMax) state.setCursor({ row: Math.max(0, newMax) });
-      }
-      return;
-    }
-    // Delete = clear value at cursor column
-    if (e.key === 'Delete' && !mod) {
+    // Delete = delete row, shift up, length kept; Ctrl+Delete = delete and shrink.
+    // With a mark: Delete erases the marked rows; Ctrl+Delete drops the mark first.
+    if (e.key === 'Delete') {
       e.preventDefault();
       if (seqIdx === null) return;
-      // Col 0=instrument, 1=command, 2=note
-      const field: keyof SF2SeqEvent = cursor.column === 0 ? 'instrument' : cursor.column === 1 ? 'command' : 'note';
-      const emptyVal = cursor.column === 2 ? 0 : 0x80;
-      state.setSequenceCell(seqIdx, cursor.row, field, emptyVal);
+      if (marking) {
+        state.clearMark();
+        if (!mod) { state.eraseBlock(seqIdx, state.markStart!, state.markEnd ?? state.markStart!); return; }
+      }
+      state.deleteRow(seqIdx, cursor.row, mod);
+      const newMax = (useSF2Store.getState().sequences.get(seqIdx)?.length ?? 1) - 1;
+      if (cursor.row > newMax) state.setCursor({ row: Math.max(0, newMax) });
       return;
     }
-    // Ctrl+Backspace = delete row + shrink + move up
-    if (e.key === 'Backspace' && mod) {
+    // Backspace = delete the row above and move up (Ctrl = shrink). Row 0 does nothing.
+    // With a mark: erase the marked rows instead.
+    if (e.key === 'Backspace') {
       e.preventDefault();
-      if (seqIdx !== null) {
-        state.deleteRow(seqIdx, cursor.row);
-        const newMax = seq ? seq.length - 2 : 63;
-        state.setCursor({ row: Math.max(0, Math.min(cursor.row - 1, newMax)) });
+      if (seqIdx === null || cursor.row === 0) return;
+      if (marking) {
+        state.clearMark();
+        state.eraseBlock(seqIdx, state.markStart!, state.markEnd ?? state.markStart!);
+        return;
       }
-      return;
-    }
-    // Backspace = clear row + move up
-    if (e.key === 'Backspace' && !mod) {
-      e.preventDefault();
-      if (seqIdx !== null) {
-        state.eraseEvent(seqIdx, cursor.row);
-        state.setCursor({ row: Math.max(0, cursor.row - 1) });
-      }
+      state.setCursor({ row: cursor.row - 1 });
+      state.deleteRow(seqIdx, cursor.row - 1, mod);
       return;
     }
 
@@ -653,11 +645,12 @@ export function useSF2KeyboardHandler(active: boolean) {
         return;
       }
     }
-  }, [active]);
+}
 
+export function useSF2KeyboardHandler(active: boolean) {
   useEffect(() => {
     if (!active) return;
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [active, handleKeyDown]);
+    window.addEventListener('keydown', handleSF2KeyDown);
+    return () => window.removeEventListener('keydown', handleSF2KeyDown);
+  }, [active]);
 }
