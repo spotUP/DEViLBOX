@@ -54,6 +54,7 @@ const AWAITING_LIVE_REMEASURE = new Set([
   'Dumble Lead',
   'RAT + Delay',
   'Paula Dub Sirens',
+  'Amiga Bass Cannon',
   'Chipgold',
   'Paula Sings',
   'Exotic Shimmer',

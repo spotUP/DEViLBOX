@@ -975,8 +975,8 @@ export const FX_PRESETS: FxPreset[] = [
   { name: 'Amiga Bass Cannon', amigaCurve: 'amiga-sub-air', description: 'Thunderous 8-bit bass — sub enhancement, saturation, heavy compression', tags: ['Amiga', 'Bass', 'Loud'], gainCompensationDb: -5.4,
     effects: [
       { category: 'wasm', type: 'BassEnhancer', enabled: true, wet: 100, parameters: { frequency: 80, amount: 0.7, drive: 0.3, mix: 0.6 } },
-      { category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 40, parameters: { drive: 45, tone: 8000 } },
-      { category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -22, ratio: 6, attack: 0.04, release: 0.12, knee: 6 } },
+      { category: 'tonejs', type: 'TapeSaturation', enabled: true, wet: 70, parameters: { drive: 75, tone: 8000 } },
+      { category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -22, ratio: 6, attack: 0.08, release: 0.12, knee: 6 } },
       { category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 10.0, mid: -0.5, high: -1.0, lowFrequency: 80, highFrequency: 5000 } },
     ] },
   { name: 'Tracker Dance Floor', description: 'ProTracker rave — aggressive compression, bass, hihat sizzle', tags: ['Amiga', 'DJ', 'Loud'], gainCompensationDb: -2,
@@ -1004,10 +1004,11 @@ export const FX_PRESETS: FxPreset[] = [
   { name: 'Paula Dub Sirens', description: 'Amiga dub — space echo, spring tank, heavy subs', tags: ['Amiga', 'Dub', 'Dub Siren', 'Dub Echo', 'Bass'], gainCompensationDb: 4.9,
     effects: [
       { category: 'wasm', type: 'BassEnhancer', enabled: true, wet: 100, parameters: { frequency: 60, amount: 0.8, drive: 0.2, mix: 0.6 } },
-      { category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 9.0, mid: -1.0, high: -0.5, lowFrequency: 90, highFrequency: 5000 } },
       { category: 'tonejs', type: 'Compressor', enabled: true, wet: 100, parameters: { threshold: -16, ratio: 3.5, attack: 0.008, release: 0.18 } },
-      { category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 45, parameters: { mode: 4, rate: 300, intensity: 0.5, echoVolume: 0.7, reverbVolume: 0.2, bpmSync: 1, syncDivision: '1/4' } },
+      // Echo repeats keep their bass (bass +8) and lose treble, and the sub EQ sits last so it lifts the repeats and the spring too.
+      { category: 'tonejs', type: 'SpaceEcho', enabled: true, wet: 45, parameters: { mode: 4, rate: 300, intensity: 0.5, echoVolume: 0.7, reverbVolume: 0.2, bass: 8, treble: -8, bpmSync: 1, syncDivision: '1/4' } },
       { category: 'wasm', type: 'SpringReverb', enabled: true, wet: 35, parameters: { decay: 0.7, damping: 0.45, tension: 0.45, mix: 0.5, drip: 0.5, diffusion: 0.6 } },
+      { category: 'tonejs', type: 'EQ3', enabled: true, wet: 100, parameters: { low: 12.0, mid: -3.0, high: -4.0, lowFrequency: 60, highFrequency: 5000 } },
     ] },
   { name: 'Amiga Multiband', amigaCurve: 'amiga-sub-air', description: 'Multiband control — tighten lows, scoop mids, open highs', tags: ['Amiga', 'Compression', 'Loud'], gainCompensationDb: -4.9,
     effects: [
