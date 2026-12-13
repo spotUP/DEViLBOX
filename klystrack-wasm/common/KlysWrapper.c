@@ -1378,6 +1378,20 @@ int klys_set_wavetable_data(int i, const Sint16 *data, int n, int loopBegin, int
  * transport stopped would also play the song. Unbinding it keeps its position and state (only the pointer moves)
  * and the channels still run their instrument programs; binding it again resumes exactly where it was.
  */
+/*
+ * Start the song at song row `pos`: klystrack's play(from_cursor) (action.c) calls
+ * mus_set_song(&mused.mus, &mused.song, mused.current_sequencepos), which resets the
+ * channels and the sequencer and plays on from that row.
+ */
+EMSCRIPTEN_KEEPALIVE
+void klys_set_song_position(int pos)
+{
+    if (!g_initialized || !g_song_loaded) return;
+    if (pos < 0) pos = 0;
+    mus_set_song(&g_mus, &g_song, (Uint16)pos);
+    g_song_attached = 1;
+}
+
 EMSCRIPTEN_KEEPALIVE
 void klys_set_song_running(int on)
 {

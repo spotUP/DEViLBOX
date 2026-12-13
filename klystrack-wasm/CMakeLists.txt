@@ -102,6 +102,7 @@ if(EMSCRIPTEN)
         "_klys_set_wavetable_data"
         "_klys_preview_note_on"
         "_klys_set_song_running"
+        "_klys_set_song_position"
         "_klys_preview_note_off"
         "_klys_get_channel_program"
         "_klys_get_channel_voice"

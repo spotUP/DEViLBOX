@@ -330,6 +330,14 @@ export class KlysEngine extends WASMSingletonBase {
     this.workletNode?.port.postMessage({ type: 'enableOsc' });
   }
 
+  /**
+   * Start at song row `songPos` (klystrack play from cursor: mus_set_song at the row). Klystrack's position IS the
+   * song row, so the pattern row is not used. NativeEngineRouting calls it before play().
+   */
+  seekToRow(songPos: number, _row: number): void {
+    this.workletNode?.port.postMessage({ type: 'setSongPosition', position: songPos });
+  }
+
   stop(): void {
     meterFeed.clearHeld();
     this.workletNode?.port.postMessage({ type: 'stop' });

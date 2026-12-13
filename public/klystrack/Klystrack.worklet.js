@@ -83,6 +83,10 @@ class KlystrackProcessor extends AudioWorkletProcessor {
         if (this.wasm) this.wasm._klys_pause(1);
         break;
 
+      case 'setSongPosition':
+        if (this.wasm) this.wasm._klys_set_song_position(data.position | 0);
+        break;
+
       case 'setLooping':
         this.looping = data.value !== false;
         break;

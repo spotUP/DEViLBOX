@@ -12,9 +12,11 @@
  * pattern (klysToFormatChannels), so the play row is the same row on every channel.
  */
 
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import { useTrackerStore, useFormatStore, useUIStore } from '@stores';
 import { useTransportStore } from '@stores/useTransportStore';
+import { KlysEngine } from '@engine/klystrack/KlysEngine';
+import { setFormatPlaybackRow, setFormatPlaybackPlaying } from '@engine/FormatPlaybackState';
 import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
 import { FormatInfoBar } from '@/components/shared/FormatInfoBar';
 import { KlysPositionEditor } from './KlysPositionEditor';
@@ -46,6 +48,18 @@ export const KlysView: React.FC = () => {
     [nativeData, steps, start],
   );
   const handleCellChange = useMemo(() => klysCellChangeFor({ start, length }), [start, length]);
+
+  // Smooth scroll: feed the format playback clock straight from the engine (as JamCracker / GT Ultra do), so
+  // the canvas rAF loop scrolls at row rate instead of waiting for the deferred store position per song row.
+  // The clock row is the song row inside the window of the step that holds it.
+  useEffect(() => {
+    if (!nativeData || !KlysEngine.hasInstance()) return;
+    const unsub = KlysEngine.getInstance().onPositionUpdate((update) => {
+      setFormatPlaybackRow(update.songPos - klysWindowAt(nativeData, steps, update.songPos).start);
+      setFormatPlaybackPlaying(true);
+    });
+    return () => { unsub(); setFormatPlaybackPlaying(false); };
+  }, [nativeData, steps]);
 
   // A press on the matrix moves the edit position while stopped; while playing the engine owns it.
   const handlePositionClick = useCallback((row: number) => {

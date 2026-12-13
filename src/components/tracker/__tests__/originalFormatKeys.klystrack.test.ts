@@ -20,6 +20,7 @@ import { handleOriginalFormatKey } from '../originalFormatKeys';
 import type { FormatKeyHost } from '../formatKeyboard';
 import { useEditorStore } from '@stores/useEditorStore';
 import { useTransportStore } from '@stores/useTransportStore';
+import { useTrackerStore } from '@stores/useTrackerStore';
 
 const key = (k: string, opts: KeyboardEventInit = {}) => new KeyboardEvent('keydown', { key: k, ...opts });
 
@@ -28,7 +29,7 @@ function makeHost(row = 3): FormatKeyHost & { cursor: { channelIndex: number; ro
   const host = {
     cursor,
     columns: [{ key: 'note', type: 'note' }],
-    channels: [{ label: 'c', patternLength: 16, rows: [], trackIndex: 5, trackRowOffset: 8 }],
+    channels: [{ label: 'c', patternLength: 16, rows: [], trackIndex: 5, trackRowOffset: 8, firstRowNumber: 10 }],
     isPlaying: () => false,
     playbackRow: () => 0,
     getCursor: () => cursor,
@@ -51,6 +52,8 @@ describe('klystrack original keys', () => {
   });
 
   it('F5 plays the song, F6 plays from the cursor, Shift+F6 loops the pattern, F8 stops', () => {
+    const setCurrentPosition = vi.fn();
+    useTrackerStore.setState({ setCurrentPosition });
     const host = makeHost();
     expect(handleOriginalFormatKey(key('F5'), host)).toBe(true);
     expect(handleOriginalFormatKey(key('F6'), host)).toBe(true);
@@ -60,6 +63,8 @@ describe('klystrack original keys', () => {
     expect(cmd.playFromCursor).toHaveBeenCalledTimes(1);
     expect(cmd.playPattern).toHaveBeenCalledTimes(1);
     expect(cmd.stopPlayback).toHaveBeenCalledTimes(1);
+    // F5 starts at song row 0; F6 at the cursor's song row (window start 10 + cursor row 3), as klystrack play(from_cursor).
+    expect(setCurrentPosition.mock.calls).toEqual([[0], [13]]);
   });
 
   it('F9 / F10 step the octave', () => {

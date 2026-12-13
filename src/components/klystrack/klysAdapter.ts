@@ -155,6 +155,8 @@ export function klysToFormatChannels(nativeData: KlysNativeData, window: KlysWin
       // Insert / delete step (originalFormatKeys): row 0 is step trackRowOffset of pattern trackIndex.
       trackIndex: head?.patternIdx,
       trackRowOffset: head?.stepIdx,
+      // The gutter numbers song rows like klystrack's pattern view (pattern.c), not rows of the window.
+      firstRowNumber: window.start,
       isPatternChannel: true,
     });
   }

@@ -13,6 +13,7 @@
  */
 import { useEditorStore } from '@stores/useEditorStore';
 import { useTransportStore } from '@stores/useTransportStore';
+import { useTrackerStore } from '@stores/useTrackerStore';
 import { getEffectiveKeyScheme } from '@hooks/useEffectiveKeyScheme';
 import { playSong, playPattern, stopPlayback } from '@/engine/keyboard/commands/transport';
 import { playFromCursor } from '@/engine/keyboard/commands/playFromCursor';
@@ -50,6 +51,23 @@ function klysStepAtCursor(host: FormatKeyHost): { patternIdx: number; stepIdx: n
 }
 
 /**
+ * Klystrack play (action.c play(from_cursor)): mus_set_song at song row 0 (F5) or at the cursor's song row (F6).
+ * The song row becomes the tracker position, which the engine start seeks to (KlysEngine.seekToRow).
+ */
+function klysPlayFrom(songRow: number, start: () => boolean): void {
+  const transport = useTransportStore.getState();
+  if (transport.isPlaying) transport.stop();
+  useTrackerStore.getState().setCurrentPosition(songRow);
+  start();
+}
+
+/** The song row under the cursor: row r of the klystrack view is song row firstRowNumber + r (klysToFormatChannels). */
+function klysSongRowAtCursor(host: FormatKeyHost): number {
+  const pos = host.getCursor();
+  return (host.channels[pos.channelIndex]?.firstRowNumber ?? 0) + pos.rowIndex;
+}
+
+/**
  * The klystrack keys. Returns true when the key is klystrack's; `dryRun` answers without acting (the claim check),
  * and then `host` may be null.
  */
@@ -64,10 +82,11 @@ function klystrackKey(e: KeyboardEvent, host: FormatKeyHost | null, dryRun: bool
 
   if (!e.altKey) {
     switch (e.key) {
-      case 'F5': if (!ctrl && !e.shiftKey) return act(() => playSong()); break;
+      case 'F5': if (!ctrl && !e.shiftKey) return act(() => klysPlayFrom(0, playSong)); break;
       case 'F6':
         if (ctrl) break;
-        return act(() => (e.shiftKey ? playPattern() : playFromCursor()));
+        if (e.shiftKey) return act(() => playPattern());
+        return act(() => { if (host) klysPlayFrom(klysSongRowAtCursor(host), playFromCursor); });
       case 'F8': if (!ctrl && !e.shiftKey) return act(() => stopPlayback()); break;
       case 'F9': if (!ctrl && !e.shiftKey) return act(() => stepOctave(-1)); break;
       case 'F10': if (!ctrl && !e.shiftKey) return act(() => stepOctave(+1)); break;

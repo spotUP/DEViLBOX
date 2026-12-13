@@ -221,6 +221,9 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
     supportsResume: true,
     needsDirectRouting: true,
     staticRef: null,
+    // Play from a song row (F6, Play at a clicked position): the song position is the song row (KlysEngine.seekToRow).
+    startTargetOf: (_song, songPos, row) => positionRowTarget(songPos, row),
+    startAt: seekToPositionRow,
     dynamicResolver: async () => (await import('@/engine/klystrack/KlysEngine')).KlysEngine as unknown as WASMSingletonStatic,
   },
   {

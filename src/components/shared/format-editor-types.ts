@@ -115,6 +115,8 @@ export interface FormatChannel {
   trackIndex?: number;
   /** Track step that row 0 of this channel shows (klystrack windows start mid-pattern); 0 when unset */
   trackRowOffset?: number;
+  /** Number the gutter shows for row 0 (klystrack numbers song rows, not window rows); the row index when unset */
+  firstRowNumber?: number;
   /** Per-channel column override — when set, this channel uses these columns instead of the global formatColumns */
   columns?: ColumnDef[];
   /**
@@ -255,10 +257,12 @@ export function formatChannelsToSnapshot(
     };
   });
 
+  const firstRowNumber = channels.find(c => c.firstRowNumber !== undefined)?.firstRowNumber;
   return {
     id: patternId,
     length,
     channels: channelSnapshots,
+    ...(firstRowNumber ? { rowNumbers: Array.from({ length }, (_, i) => firstRowNumber + i) } : {}),
   };
 }
 
