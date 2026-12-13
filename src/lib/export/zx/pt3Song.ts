@@ -67,6 +67,12 @@ interface Tuning { version: number; table: number; periods: number[]; noteOffset
 /** clock scales the table the way the Vectrex exporter retunes it (pt3Tables.ts): periods x clock / ZX_CLOCK. */
 /** AY envelope period for an auto-envelope num/den on a tone period (ay.cpp tick: (freq * den / num) >> 4). */
 export const autoEnvPeriod = (tone: number, num: number, den: number): number => Math.floor(Math.floor((tone * den) / num) / 16);
+/** A live auto-envelope: num/den, the note's Furnace tone period (fur), the envelope slide's step per tick (add) and
+ * the PT3 clock over the Furnace AY clock (k). */
+export interface AutoEnv { num: number; den: number; fur: number; add: number; k: number }
+/** PT3 envelope period for the period ay.cpp writes when the tone period is x times the note's: the floor happens in
+ * Furnace units, then the clock conversion rounds to the nearest PT3 period. */
+export const autoEnvPt3 = (a: AutoEnv, x = 1): number => Math.round((autoEnvPeriod(Math.round(a.fur * x), a.num, a.den) + a.add) * a.k);
 const pt3Period = (t: Tuning, n: number, clock = ZX_CLOCK): number => t.periods[n % 12] * (clock / ZX_CLOCK) / 2 ** Math.floor(n / 12);
 /** Hz Furnace plays for note nv (C-0 = 0, A-4 = 57), period floor of the 12-bit AY counter included. */
 const furnaceHz = (tuningHz: number, nv: number, ayClock = AY_CLOCK_SEL[0]): number => Math.max(ayClock / (16 * 4095), tuningHz * 2 ** ((nv - 57) / 12));
@@ -177,7 +183,7 @@ function vibPitch(v: Vib, T: number): number {
   const pos = ((v.phase ?? 0) + v.rate * (T - (v.start ?? 0) + 1)) & 63;
   return v.pitch + Math.trunc(((v.depth * VIB_TABLE[pos] * v.fine) >> 4) / 15);
 }
-function sampleBytes(macros: FurnaceMacro[], lossy: Lossy, tickHz: number, toneShift: number, forceEnv = false, basePeriod?: number, linear = true, slide?: VolSlide, vib?: Vib, vibLinear = linear, exact?: number[]): number[] {
+function sampleBytes(macros: FurnaceMacro[], lossy: Lossy, tickHz: number, toneShift: number, forceEnv = false, basePeriod?: number, linear = true, slide?: VolSlide, vib?: Vib, vibLinear = linear, exact?: number[], auto?: AutoEnv): number[] {
   const pick = (code: number): FurnaceMacro | undefined => macros.find((x) => x.code === code && x.length > 0);
   for (const mac of macros) if (mac.length > 0 && ![MACRO_VOL, MACRO_ARP, MACRO_NOISE, MACRO_WAVE, MACRO_PITCH, MACRO_PHASE_RESET, ...ENV_MACROS].includes(mac.code)) lossy.add(`macro code ${mac.code} (pitch or other)`);
   const pitch = basePeriod === undefined ? undefined : pick(MACRO_PITCH);
@@ -291,7 +297,12 @@ function sampleBytes(macros: FurnaceMacro[], lossy: Lossy, tickHz: number, toneS
     const vt = slide ? Math.floor(((volAt(at(f)) >> 8) * Math.max(0, Math.min(15, v[t]))) / 15) : v[t];
     // A silent frame masks its noise: the player lets every noise-enabled channel write the one noise register.
     const noiseOn = (w[t] & 2) !== 0 && (vt > 0 || envOn);
-    const b0 = (envOn ? 0 : 0x01) | (noiseOn ? ((31 - n[t]) & 31) << 1 : 0);
+    // A vibrato moves the auto-envelope period on every tick (ay.cpp writes it whenever the frequency changes): with the
+    // noise masked, bits 1-5 of the step are the player's signed envelope period offset (pt3player.asm CH_ENV).
+    // shortcut: a step with noise on keeps the note's period (the bits hold the noise there), exact only with a player change.
+    let eo = 0;
+    if (auto && per && !noiseOn) { raw = true; eo = Math.max(-16, Math.min(15, autoEnvPt3(auto, (basePeriod! + per(f)) / basePeriod!) - autoEnvPt3(auto))); raw = false; }
+    const b0 = (envOn ? 0 : 0x01) | (noiseOn ? ((31 - n[t]) & 31) << 1 : (eo & 31) << 1);
     const b1 = (Math.max(0, Math.min(15, vt)) & 15) | (toneOn ? 0 : 0x10) | (noiseOn ? 0 : 0x80);
     out.push(b0, b1, tone & 0xff, tone >> 8);
   }
@@ -602,31 +613,31 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   // Baked vibrato samples per instrument and per vibrato setting: [PT3 note, sample index].
   const vibNear = new Map<Ins, Map<string, [number, number][]>>();
   // cut (a release tail): 0 when the tail has no free sample slot.
-  const sampleFor = (ins: Ins, shift: number, forceEnv: boolean, n: number, slide?: VolSlide, bend = true, cut = false, vib?: Vib, r6?: number[]): number => {
+  const sampleFor = (ins: Ins, shift: number, forceEnv: boolean, n: number, slide?: VolSlide, bend = true, cut = false, vib?: Vib, r6?: number[], auto?: AutoEnv, hz = tickHz): number => {
     if (bend) lastBent = '';
     const vibOn = vib !== undefined && (vib.pitch !== 0 || (vib.depth > 0 && vib.rate > 0));
     const pm = ins.macros.some((x) => x.code === MACRO_PITCH && x.length > 0);
     const bends = bend && (vibOn || pm);
     const base = bends ? pt3Period(tune, Math.max(0, Math.min(95, n)), clock) + shift : undefined;
     const exact: number[] = [];
-    const plain = sampleBytes(ins.macros, lossy, tickHz, shift, forceEnv && !ins.macros.some((x) => x.code === MACRO_WAVE && x.length > 0), base, macroLinear, slide, bends && vibOn ? vib : undefined, vibLinear, exact);
+    const plain = sampleBytes(ins.macros, lossy, hz, shift, forceEnv && !ins.macros.some((x) => x.code === MACRO_WAVE && x.length > 0), base, macroLinear, slide, bends && vibOn ? vib : undefined, vibLinear, exact, bends && vibOn ? auto : undefined);
     // The noise period is chip state (see noiseTimeline): the same sample may need another period on another note. Its
     // first variant takes the slot of the plain sample; the next ones are extra, up to noiseCap.
     const pk = plain.join(','), variants = noiseVariants.get(pk) ?? [];
-    const missed = (i: number): number => noiseMisses(samples[i - 1], r6 ?? [0], tickHz);
+    const missed = (i: number): number => noiseMisses(samples[i - 1], r6 ?? [0], hz);
     const near = r6 ? variants.reduce((a, i) => (a === 0 || missed(i) < missed(a) ? i : a), 0) : 0;
     if (near && (missed(near) === 0 || noiseUsed >= noiseCap || samples.length >= MAX_SAMPLES)) {
       if (missed(near) > 0) lossy.add(`${NOISE_LOSS} (sample shared with the nearest one)`);
       if (cut) tailUses.set(pk, (tailUses.get(pk) ?? 0) + 1);
       return near;
     }
-    let b = r6 ? bakeNoise(plain, r6, tickHz) : plain;
-    if (r6 && noiseMisses(b, r6, tickHz) > 0) lossy.add(`${NOISE_LOSS} (changes do not fit ${MAX_TICKS} frames)`);
+    let b = r6 ? bakeNoise(plain, r6, hz) : plain;
+    if (r6 && noiseMisses(b, r6, hz) > 0) lossy.add(`${NOISE_LOSS} (changes do not fit ${MAX_TICKS} frames)`);
     let k = b.join(',');
     if (bends) {
       lastBent = k;
       if (!bentBad.has(k)) {
-        const flat = sampleBytes(ins.macros, new Lossy(), tickHz, shift, forceEnv && !ins.macros.some((x) => x.code === MACRO_WAVE && x.length > 0), undefined, macroLinear, slide, undefined, vibLinear);
+        const flat = sampleBytes(ins.macros, new Lossy(), hz, shift, forceEnv && !ins.macros.some((x) => x.code === MACRO_WAVE && x.length > 0), undefined, macroLinear, slide, undefined, vibLinear);
         const tone = (x: number[], i: number): number => (((x[4 + 4 * i] | (x[5 + 4 * i] << 8)) << 16) >> 16) + base! - shift;
         bentBad.set(k, [b[0], ...Array.from({ length: b[1] }, (_, i) => Number(Math.abs(1200 * Math.log2(Math.max(1, tone(flat, wrap(flat[0], flat[1], i))) / Math.max(1, tone(b, i)))) > BENT_CENTS))]);
         bentCanon.set(k, nearBake(b, base! - shift, (i) => shift + exact[wrap(plain[0], plain[1], i)]));
@@ -648,7 +659,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
       const nearVib = vk ? vibNear.get(ins)?.get(vk)?.reduce<[number, number] | null>((a, c) => (Math.abs(c[0] - n) <= 3 && (!a || Math.abs(c[0] - n) < Math.abs(a[0] - n)) ? c : a), null) : null;
       if (nearVib) { lossy.add('vibrato or E5 pitch on some notes (sample shared with the nearest baked note)'); return nearVib[1]; }
       lossy.add(pm ? 'pitch macro on some notes (dropped so the module fits)' : 'vibrato or E5 pitch on some notes (dropped so the module fits)');
-      return sampleFor(ins, shift, forceEnv, n, slide, false, cut, undefined, r6);
+      return sampleFor(ins, shift, forceEnv, n, slide, false, cut, undefined, r6, undefined, hz);
     }
     if (cut) tailUses.set(pk, (tailUses.get(pk) ?? 0) + 1);
     if (cut && (tailSamples >= room.samples || samples.length >= MAX_SAMPLES || (room.keys && !room.keys.has(pk)))) return 0;
@@ -715,7 +726,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   // (rate = value * 2 / 5, at least 1 Hz) and FD/FE (virtual tempo) change the tick rate from their row on (playback.cpp).
   // A rate segment starts at frame segF; segTick is the row's first tick in it. Each row's PT3 delay is the frame difference
   // of the accumulated time, so 60 Hz songs and odd speeds keep their timing within one frame.
-  // shortcut: macros, vibrato, arps and noise keep the start rate (tickHz), and only channels A-C are read; upgrade if a song
+  // shortcut: arps keep the start rate (tickHz; samples are baked at the row's rate), and only channels A-C are read; upgrade if a song
   // changes rate under held notes or sets the speed from a second chip's channel.
   const timeline: Array<{ ticks: number; hz: number; segF: number; segTick: number }> = [];
   {
@@ -736,7 +747,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
       timeline.push({ ticks, hz, segF, segTick });
       segTick += ticks;
     }
-    if (timeline.some((t) => t.hz !== tickHz)) lossy.add('tick rate change (F0/FD/FE): row lengths follow it, macros, vibrato and noise keep the start rate');
+    if (timeline.some((t) => t.hz !== tickHz)) lossy.add('tick rate change (F0/FD/FE): row lengths and samples follow it, arps keep the start rate');
   }
   /** The AY has one noise register (R6). In Furnace only a step of a running noise macro (31 - value) or effect 21xx
    * writes it, the last channel wins, and the value stays for every later noise-on frame of any channel (ay.cpp tick,
@@ -847,8 +858,10 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     let d = 0, a = 0;
     for (let k = 1; k <= 255 && r !== 0; k++) {
       const ak = Math.round(r * k);
-      if (ak !== 0 && (d === 0 || Math.abs(ak / k - r) < Math.abs(a / d - r) - 1e-9)) { d = k; a = ak; }
-      if (d > 0 && Math.abs(a / d - r) < 1e-9) break;
+      // The rate error drifts over a note (16 frames weighed) and a step of ak lands at once: a long delay with a big
+      // step would hold the period for a whole row and then jump.
+      const cost = (x: number, y: number): number => Math.abs(x / y - r) * 16 + Math.abs(x);
+      if (ak !== 0 && (d === 0 || cost(ak, k) < cost(a, d) - 1e-9)) { d = k; a = ak; }
     }
     return [d, a & 0xff, (a >> 8) & 0xff];
   };
@@ -867,15 +880,30 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   };
   /** PT3 envelope command bytes for a channel note: Furnace auto-envelope (ay.cpp: (freq * den / num) >> 4 on the played
    * tone period) or the fixed period, converted from the Furnace AY clock. */
+  // envLive: a channel with auto-envelope and vibrato writes the period on every tick (ay.cpp tick: freqChanged), before
+  // the chip-wide slide adds its step: the slide never accumulates, the period is the auto period plus one tick's step.
+  // shortcut: stays set until that channel's next envelope set (ay.cpp: until its vibrato or ratio ends); a slide under
+  // 8 (a step on some ticks only) counts as none.
+  let envLive: (typeof chan)[number] | null = null;
+  const autoOf = (st: (typeof chan)[number], macros: FurnaceMacro[], arpOff = 0): AutoEnv | undefined => {
+    const [num, den] = autoRatio(st, macros);
+    if (num <= 0 || den <= 0) return undefined;
+    const live = st.vib.depth > 0 && st.vib.rate > 0;
+    // The Furnace tone period: from the note, or past the PT3 note range from the shifted edge period.
+    const fur = st.shift === 0 ? srcClock / (16 * furnaceHz(tuneHz, st.n + arpOff + tune.noteOffset, srcClock))
+      : ((pt3Period(tune, Math.max(0, Math.min(95, st.n + arpOff)), clock) + st.shift) * srcClock) / clock;
+    return { num, den, fur: Math.max(0, Math.min(4095, Math.round(fur))), add: live ? Math.trunc(envSlide / 8) : 0, k: clock / srcClock };
+  };
   const envBytes = (st: (typeof chan)[number], macros: FurnaceMacro[], onNote = true, arpOff = 0): number[] => {
     const shapeM = onNote ? firstVal(macros, MACRO_ENV_SHAPE) : null;
     if (shapeM !== null) envShape = shapeM & 15;
     const [num, den] = autoRatio(st, macros);
     const fixedM = firstVal(macros, MACRO_ENV_PERIOD);
     let period: number;
+    if (envLive === st) envLive = null;
     if (num > 0 && den > 0) {
-      const tone = Math.max(0, Math.min(4095, Math.round(pt3Period(tune, Math.max(0, Math.min(95, st.n + arpOff)), clock)) + st.shift));
-      period = envPt3 = autoEnvPeriod(tone, num, den);
+      period = envPt3 = autoEnvPt3(autoOf(st, macros, arpOff)!);
+      if (st.vib.depth > 0 && st.vib.rate > 0) envLive = st;
       envAutoRow = rowIdx;
       // ay.cpp keeps the last num/den a macro wrote in the channel state: a later note without the macros plays it.
       st.autoNum = num; st.autoDen = den;
@@ -1105,7 +1133,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
             const p = !old ? F : F < old[1] ? F : old[0] + ((F - old[1]) % (old[1] - old[0]));
             st.vib = { ...st.vib, start: ticksAt - spd - st.noteTick, phase: st.vpos, skew: F - p };
             if (cell.instrument < 0) {
-              const sample = old && !st.envOut && st.ins >= 0 ? sampleFor(instrument(st.ins), st.shift, st.env22, st.n, st.baked, true, false, st.vib, st.r6) : 0;
+              const sample = old && !st.envOut && st.ins >= 0 ? sampleFor(instrument(st.ins), st.shift, st.env22, st.n, st.baked, true, false, st.vib, st.r6, undefined, row.hz) : 0;
               if (sample > 0) bentPlay(ch, frames - delay, lastBent, p);
               if (sample > 0 && p < samples[sample - 1][1]) { if (sample !== st.outSample) { ops.push(0xd0 + sample); st.outSample = sample; } }
               else lossy.add('vibrato or E5 change without a note (held until the next note)');
@@ -1153,7 +1181,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
           }
           if (st.ins >= 0 && (note !== 0xd0 || cell.instrument >= 0)) {
             const ins = tail ?? instrument(st.ins);
-            const sample = sampleFor(ins, st.shift, st.env22, st.n, st.baked, true, tail !== null, st.vib, st.r6);
+            const sample = sampleFor(ins, st.shift, st.env22, st.n, st.baked, true, tail !== null, st.vib, st.r6, isNote ? autoOf(st, ins.macros) : undefined, row.hz);
             bentPlay(ch, frames - delay, lastBent, isNote ? 0 : frames - delay - st.noteFrame);
             const orn = st.arp >= 0 ? arpWithMacro(ins, st.arpV, st.arp) : ins.orn;
             if (sample === 0) { lossy.add('macro release tail (no free PT3 sample; note cut)'); note = 0xc0; }
@@ -1196,14 +1224,14 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
         if (gl) { ops.push(gl.op); args.push(...gl.args); }
         // SETENV stops the PT3 slide (CurEDel = 0) where Furnace's keeps running: restart it after every envelope set.
         // shortcut: PT3 adds the first step after the frame's register write, one frame after ay.cpp; exact only with a player change.
-        if (slideCmd || (envSet && envSlide !== 0)) { ops.push(0x08); args.unshift(...englsArgs(row.hz)); }
+        if (!envLive && (slideCmd || (envSet && envSlide !== 0))) { ops.push(0x08); args.unshift(...englsArgs(row.hz)); }
         // The player runs the special commands last-pushed first, so the last op's arguments come first.
         if (ch === 0 && delay !== curDelay) { curDelay = delay; ops.push(0x09); args.unshift(delay); }
         rows[ch].push({ ops, note, args });
       }
       prevRow = { e: rows.map((c) => c[c.length - 1]), delay };
       // ay.cpp tick(): the slide moves the chip period, so a later note's envelope set writes the slid period.
-      for (let k = 0; k < spd && envSlide !== 0; k++) {
+      for (let k = 0; k < spd && envSlide !== 0 && !envLive; k++) {
         envSlideLow += envSlide;
         for (; envSlideLow > 7 || envSlideLow < -7; envSlideLow -= 8 * Math.sign(envSlideLow)) {
           const dir = Math.sign(envSlideLow);

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { furnaceToPt3, buildZxPt3Tap, nearestBake, autoEnvPeriod } from '../pt3Song';
+import { furnaceToPt3, buildZxPt3Tap, nearestBake, autoEnvPeriod, autoEnvPt3 } from '../pt3Song';
 import type { FurnaceModule } from '../../../import/formats/FurnaceSongParser';
 
 /** One AY song, one order, one pattern: C-4 on channel 0 with instrument 0, nothing elsewhere. */
@@ -459,5 +459,17 @@ describe('furnaceToPt3 row length', () => {
     const r = furnaceToPt3(withRows({ 2: [{ type: 0xf0, value: 250 }] }, { speedPattern: [6] }));
     expect(r.frames).toBe(18);
     expect(r.lossy.join()).not.toMatch(/effect F0 ?$/m);
+  });
+});
+
+describe('autoEnvPt3', () => {
+  // Vectrex_Torture: tone period 416 at 1.5 MHz, ratio 1/2, envelope slide 8: ay.cpp writes 52 + 1 = 53 on every tick.
+  const a = { num: 1, den: 2, fur: 416, add: 1, k: 1773400 / 1500000 };
+  it('floors in Furnace units, adds the slide step, then converts the clock', () => {
+    expect(autoEnvPt3(a)).toBe(63);
+    expect(autoEnvPt3({ ...a, add: 0 })).toBe(61);
+  });
+  it('follows a bent tone period', () => {
+    expect(autoEnvPt3(a, 432 / 416)).toBe(65);
   });
 });
