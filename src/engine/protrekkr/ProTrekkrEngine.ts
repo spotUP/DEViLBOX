@@ -180,6 +180,11 @@ export class ProTrekkrEngine extends WASMChannelOutputsEngine {
     this.workletNode?.port.postMessage({ type: 'setCell', pattern, row, track, bytes });
   }
 
+  /** Live edit: switch a track on or off at one song position (ptk_set_active, kept across the restart). */
+  setActive(position: number, track: number, on: boolean): void {
+    this.workletNode?.port.postMessage({ type: 'setActive', position, track, on });
+  }
+
   onPositionUpdate(cb: (update: ProTrekkrPositionUpdate) => void): () => void {
     this._positionCallbacks.add(cb);
     return () => this._positionCallbacks.delete(cb);

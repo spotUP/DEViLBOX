@@ -75,6 +75,8 @@ export function liveTrackerSong(overrides: Partial<TrackerSong> = {}): TrackerSo
     furnaceWavetables: fmt.furnaceWavetables ?? undefined,
     furnaceActiveSubsong: fmt.furnaceActiveSubsong ?? undefined,
     channelTrackTables: fmt.channelTrackTables ?? undefined,
+    // ProTrekkr: the per-position track on/off state the exporter writes (TRACK STATE table).
+    positionTable: fmt.positionTable ?? undefined,
     channelTrackTransposes: fmt.channelTrackTransposes ?? undefined,
     channelSpeeds: fmt.channelSpeeds ?? undefined,
     channelGrooves: fmt.channelGrooves ?? undefined,

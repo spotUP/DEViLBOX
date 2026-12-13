@@ -8,6 +8,7 @@
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { TrackerCell } from '@/types';
+import type { PositionTable } from '@/types/tracker';
 import { NOTE_OFF_VALUE, noteValueToPitch } from '@/lib/tracker/noteValue';
 import { getColumnField } from '@/lib/tracker/noteColumns';
 import { openProTrekkrSong, type ProTrekkrModule } from '@/engine/protrekkr/protrekkrGridWasm';
@@ -64,6 +65,20 @@ export function protrekkrCellBytes(m: ProTrekkrModule, cell: TrackerCell, patter
   return bytes.every((v, i) => v === base[i]) ? null : bytes;
 }
 
+/** The track on/off cells of the song's TRACK STATE table that differ from the opened file: [position, track, on]. */
+export function protrekkrTrackStateEdits(m: ProTrekkrModule, table: PositionTable | undefined): Array<[number, number, boolean]> {
+  const edits: Array<[number, number, boolean]> = [];
+  const tracks = m._ptk_tracks();
+  table?.voices.forEach((voice, t) => {
+    if (t >= tracks) return;
+    voice.rows.forEach((row, pos) => {
+      const on = row[0] === 'On';
+      if (on !== (m._ptk_active(pos, t) !== 0)) edits.push([pos, t, on]);
+    });
+  });
+  return edits;
+}
+
 /** The .ptk bytes of the song, with the grid's edits. */
 export async function buildProTrekkrFile(song: TrackerSong): Promise<Uint8Array> {
   if (!song.protrekkrFileData) throw new Error('ProTrekkr export needs the song file it was loaded from');
@@ -80,6 +95,7 @@ export async function buildProTrekkrFile(song: TrackerSong): Promise<Uint8Array>
         });
       });
     });
+    for (const [pos, t, on] of protrekkrTrackStateEdits(m, song.positionTable)) m._ptk_set_active(pos, t, on ? 1 : 0);
     const size = m._ptk_save();
     const out = m._ptk_saved();
     return m.HEAPU8.slice(out, out + size);

@@ -71,7 +71,9 @@ export async function editedModuleForPlay(
   if (desc.key === 'MusicMaker' && song.musicMakerFileData && gridIsEdited(song.patterns)) {
     return (await import('@/lib/export/MusicMakerExporter')).editedMusicMakerIff(song);
   }
-  if (NOT_RELOADABLE.has(desc.key) || !(gridIsEdited(song.patterns) || sampleIsEdited() || instrumentIsEdited())) return null;
+  const trackStateEdited = desc.key === 'ProTrekkr'
+    && await (await import('@/engine/protrekkr/protrekkrLiveEdits')).protrekkrTrackStateIsEdited(song);
+  if (NOT_RELOADABLE.has(desc.key) || !(gridIsEdited(song.patterns) || sampleIsEdited() || instrumentIsEdited() || trackStateEdited)) return null;
   const loaded = song[desc.fileDataKey] as ArrayBuffer | Uint8Array | undefined;
   const carriesEdit = (d: ArrayBuffer | Uint8Array | null | undefined): d is ArrayBuffer | Uint8Array => {
     if (!d) return false;

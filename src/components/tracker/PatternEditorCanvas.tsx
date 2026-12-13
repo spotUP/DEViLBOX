@@ -191,7 +191,7 @@ interface PatternEditorCanvasProps {
   onFormatCursorChange?: (cursor: { channelIndex: number; rowIndex: number; columnIndex: number }) => void;
   /** Called with the row the user pressed on in THIS canvas. Unlike onFormatCursorChange (the cursor is shared by every
    *  format canvas on screen) it never fires for a move made in another canvas. A position matrix uses it to seek. */
-  onFormatRowClick?: (row: number) => void;
+  onFormatRowClick?: (row: number, channel: number) => void;
   /** Hide VU meters (for sub-editors like perf list that aren't main song views) */
   hideVUMeters?: boolean;
   /** Hide automation lanes overlay (for order matrices that reuse PatternEditorCanvas) */
@@ -972,7 +972,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       }
 
       setFormatCursor({ channelIndex: chIdx, rowIndex: rowIdx, columnIndex: colIdx });
-      onFormatRowClickRef.current?.(rowIdx);
+      onFormatRowClickRef.current?.(rowIdx, chIdx);
       containerRef.current?.focus({ preventScroll: true });
       return;
     }

@@ -68,8 +68,8 @@ interface SongOrderMatrixProps {
   isPlaying?: boolean;
   /** Cell edit callback */
   onCellChange?: OnCellChange;
-  /** The user pressed on a position row of this matrix (seek there) */
-  onPositionClick?: (position: number) => void;
+  /** The user pressed on a position row of this matrix (seek there); `channel` is the voice pressed */
+  onPositionClick?: (position: number, channel: number) => void;
   /** Collapsed state */
   collapsed?: boolean;
   /** Toggle collapse */

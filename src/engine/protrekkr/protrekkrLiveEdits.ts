@@ -5,6 +5,7 @@
  */
 import type { TrackerSong } from '../TrackerReplayer';
 import type { LiveCellEdit } from '../replayer/liveCellEdits';
+import { useFormatStore } from '@/stores/useFormatStore';
 
 export async function applyProTrekkrLiveEdits(song: TrackerSong, edits: readonly LiveCellEdit[]): Promise<void> {
   if (!song.protrekkrFileData) return;
@@ -20,4 +21,30 @@ export async function applyProTrekkrLiveEdits(song: TrackerSong, edits: readonly
     // A cell edited back to the file's bytes still goes out: the replayer may hold an earlier edit of it.
     engine.setCell(pattern, row, channel, protrekkrCellBytes(m, cell, pattern, row, channel) ?? m.HEAPU8.slice(at, at + 42));
   }
+}
+
+/**
+ * Switch a track on or off at one song position (the TRACK STATE table, ProTrekkr's Chan_Active_State). The table in
+ * the format store is the edit's source of truth (the exporter writes it); the running replayer gets it at once.
+ */
+export function toggleProTrekkrTrackState(position: number, track: number): void {
+  const fmt = useFormatStore.getState();
+  const row = fmt.positionTable?.voices[track]?.rows[position];
+  if (!fmt.protrekkrFileData || !row) return;
+  const on = row[0] !== 'On';
+  useFormatStore.setState((s) => {
+    const r = s.positionTable?.voices[track]?.rows[position];
+    if (r) r[0] = on ? 'On' : 'Off';
+  });
+  void import('./ProTrekkrEngine').then(({ ProTrekkrEngine }) => {
+    if (ProTrekkrEngine.hasInstance()) ProTrekkrEngine.getInstance().setActive(position, track, on);
+  });
+}
+
+/** True when the song's TRACK STATE table differs from its file: Play then loads the exported song. */
+export async function protrekkrTrackStateIsEdited(song: TrackerSong): Promise<boolean> {
+  if (!song.protrekkrFileData || !song.positionTable) return false;
+  const { openProTrekkrSong } = await import('./protrekkrGridWasm');
+  const { protrekkrTrackStateEdits } = await import('@/lib/export/ProTrekkrExporter');
+  return protrekkrTrackStateEdits(await openProTrekkrSong(new Uint8Array(song.protrekkrFileData)), song.positionTable).length > 0;
 }

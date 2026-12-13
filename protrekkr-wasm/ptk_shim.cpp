@@ -51,6 +51,7 @@ std::vector<uint8_t> g_file;
 // cell edits by (pattern, row, track): open_file reloads g_file on restart and at song end,
 // so every edit is written again after each open
 std::map<int, std::array<uint8_t, PATTERN_BYTES>> g_edits;
+std::map<int, char> g_active_edits;  // track on/off by position * MAX_TRACKS + track, kept the same way
 std::vector<uint8_t> g_saved;
 std::vector<int32_t> g_log;         // pos, row, track, column, note, instrument
 bool g_log_on = false;
@@ -81,6 +82,7 @@ int open_file() {
   if (!synthw_protrekkr_open("", g_file.data(), g_file.size(), 0, &g_info)) return 0;
   for (const auto& [key, bytes] : g_edits)
     std::memcpy(RawPatterns + key * PATTERN_BYTES, bytes.data(), PATTERN_BYTES);
+  for (const auto& [key, on] : g_active_edits) Chan_Active_State[key / MAX_TRACKS][key % MAX_TRACKS] = on;
   Ptk_SetPosition(0);
   g_bpm = Beats_Per_Min;
   g_tpb = Ticks_Per_Beat;
@@ -107,6 +109,7 @@ extern "C" {
 EMSCRIPTEN_KEEPALIVE int ptk_open(const uint8_t* data, int size) {
   g_file.assign(data, data + size);
   g_edits.clear();
+  g_active_edits.clear();
   g_ended = 0;
   return open_file();
 }
@@ -182,6 +185,13 @@ EMSCRIPTEN_KEEPALIVE int ptk_tpb() { return g_tpb; }
 EMSCRIPTEN_KEEPALIVE int ptk_shuffle() { return g_shuffle; }
 // The sequencer can switch a track off at one position; its notes are then not played.
 EMSCRIPTEN_KEEPALIVE int ptk_active(int position, int track) { return Chan_Active_State[position][track] != 0; }
+// Switch a track on or off at one position, in the playing song (kept across restart) and the next save.
+EMSCRIPTEN_KEEPALIVE void ptk_set_active(int position, int track, int on) {
+  if (position < 0 || position >= 256 || track < 0 || track >= MAX_TRACKS) return;
+  const char v = on ? TRUE : FALSE;
+  g_active_edits[position * MAX_TRACKS + track] = v;
+  Chan_Active_State[position][track] = v;
+}
 EMSCRIPTEN_KEEPALIVE const char* ptk_instrument_name(int i) {
   static char name[sizeof(nameins[0]) + 1];
   std::memcpy(name, nameins[i], sizeof(nameins[0]));

@@ -83,6 +83,10 @@ class ProTrekkrProcessor extends AudioWorkletProcessor {
         m._free(ptr);
         break;
       }
+      case 'setActive':
+        // Live edit: a track on/off at one position; the shim keeps it across restart.
+        if (this.open) this.module._ptk_set_active(data.position, data.track, data.on ? 1 : 0);
+        break;
       case 'dispose': this.cleanup(); break;
     }
   }

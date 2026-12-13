@@ -1,6 +1,6 @@
 /**
- * SongPositionTable — the original editor's read-only position lists (Future Composer, Fred Editor,
- * Music Assembler) above the pattern grid. Thin data adapter over SongOrderMatrix; draws nothing
+ * SongPositionTable — the original editor's position lists (Future Composer, Fred Editor,
+ * Music Assembler: read-only; ProTrekkr TRACK STATE: a press toggles the cell) above the pattern grid. Thin data adapter over SongOrderMatrix; draws nothing
  * when the loaded song has no position table.
  */
 import React from 'react';
@@ -9,6 +9,7 @@ import { useFormatStore, useTrackerStore } from '@stores';
 import { useTransportStore } from '@stores/useTransportStore';
 import { positionTableChannels } from '@/lib/tracker/positionTable';
 import { SongOrderMatrix, MATRIX_COLLAPSED_HEIGHT } from './SongOrderMatrix';
+import { toggleProTrekkrTrackState } from '@/engine/protrekkr/protrekkrLiveEdits';
 
 const POSITION_TABLE_HEIGHT = 200;
 
@@ -18,6 +19,8 @@ export const SongPositionTable: React.FC = () => {
   const isPlaying = useTransportStore((s) => s.isPlaying);
   const collapsed = useUIStore((s) => s.orderMatrixCollapsed);
   const toggleCollapsed = useUIStore((s) => s.toggleOrderMatrixCollapsed);
+  // ProTrekkr's TRACK STATE is editable: a press toggles the track at that position. Other formats stay read-only.
+  const isProTrekkr = useFormatStore((s) => s.protrekkrFileData !== null);
   if (!table) return null;
   const channels = positionTableChannels(table);
   return (
@@ -30,6 +33,7 @@ export const SongPositionTable: React.FC = () => {
       isPlaying={table.followsSongPosition ? isPlaying : false}
       collapsed={collapsed}
       onToggleCollapse={toggleCollapsed}
+      onPositionClick={isProTrekkr ? toggleProTrekkrTrackState : undefined}
     />
   );
 };

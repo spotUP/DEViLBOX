@@ -40,6 +40,8 @@ export interface ProTrekkrModule {
   _ptk_bpm(): number;
   _ptk_tpb(): number;
   _ptk_active(position: number, track: number): number;
+  /** Switch a track on (1) or off (0) at one position; kept across restart and in the next save. */
+  _ptk_set_active(position: number, track: number, on: number): void;
   _ptk_instrument_name(instrument: number): number;
   /** Bit 0: has samples, bit 1: has a synthesizer. */
   _ptk_instrument_kind(instrument: number): number;
