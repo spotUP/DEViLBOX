@@ -367,8 +367,8 @@ export const GridSequencer: React.FC<GridSequencerProps> = ({ channelIndex }) =>
           stepIndex,
         });
       }
-      // Toggle note with Enter or Space
-      else if (e.key === 'Enter' || e.key === ' ') {
+      // Toggle note with Enter. Space is transport only (useTrackerInput owns it).
+      else if (e.key === 'Enter') {
         e.preventDefault();
         handleNoteClick(noteIndex, stepIndex);
       }
@@ -564,7 +564,7 @@ export const GridSequencer: React.FC<GridSequencerProps> = ({ channelIndex }) =>
           <div className="flex items-center gap-6 text-[10px] text-text-muted flex-wrap">
             <span className="font-semibold text-text-secondary">Keyboard:</span>
             <span>Arrows: navigate</span>
-            <span>Enter/Space: toggle</span>
+            <span>Enter: toggle</span>
             <span>A: accent</span>
             <span>S: slide</span>
             <span>M: mute</span>
