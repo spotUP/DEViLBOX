@@ -8,6 +8,7 @@
  */
 
 import { useGTUltraStore, type GTSelection } from '../../stores/useGTUltraStore';
+import { GT_REST } from './gtuAdapter';
 
 /** A copied block of pattern cells */
 export interface GTClipboard {
@@ -30,13 +31,16 @@ function getPatternForChannel(channel: number): number {
   return od[pos] ?? 0;
 }
 
+/** A blank GoatTracker row: REST note, no instrument/command/data. */
+const emptyCell = (): Uint8Array => Uint8Array.of(GT_REST, 0, 0, 0);
+
 /** Read a single cell from the pattern data cache */
 function readCell(patternNum: number, row: number): Uint8Array {
   const state = useGTUltraStore.getState();
   const pd = state.patternData.get(patternNum);
-  if (!pd) return new Uint8Array(4);
+  if (!pd) return emptyCell();
   const offset = row * BYTES_PER_CELL;
-  if (offset + BYTES_PER_CELL > pd.data.length) return new Uint8Array(4);
+  if (offset + BYTES_PER_CELL > pd.data.length) return emptyCell();
   return pd.data.slice(offset, offset + BYTES_PER_CELL);
 }
 
@@ -144,7 +148,7 @@ export function gtDelete(): void {
   const engine = state.engine;
   if (!engine) return;
 
-  const empty = new Uint8Array(4);
+  const empty = emptyCell();
   for (let ch = sel.startChannel; ch <= sel.endChannel; ch++) {
     const patNum = getPatternForChannel(ch);
     for (let r = sel.startRow; r <= sel.endRow; r++) {
@@ -172,7 +176,7 @@ export function gtInsertRow(): void {
     writeCell(patNum, r, cell);
   }
   // Clear the inserted row
-  writeCell(patNum, cursor.row, new Uint8Array(4));
+  writeCell(patNum, cursor.row, emptyCell());
 
   engine.requestPatternData(patNum);
 }
@@ -194,7 +198,7 @@ export function gtDeleteRow(): void {
     writeCell(patNum, r, cell);
   }
   // Clear the last row
-  writeCell(patNum, patternLength, new Uint8Array(4));
+  writeCell(patNum, patternLength, emptyCell());
 
   engine.requestPatternData(patNum);
 }

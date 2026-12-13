@@ -22,7 +22,7 @@ import { useHiDpiCanvas, prepareHiDpiCanvas } from '@/hooks/useHiDpiCanvas';
 import { useGTUltraStore } from '@/stores/useGTUltraStore';
 import { GTToolbar } from '../GTToolbar';
 import { DAW_CSS, DAW_CH_CSS } from './dawColors';
-import { GT_FIRSTNOTE, GT_LASTNOTE } from '../gtuAdapter';
+import { GT_FIRSTNOTE, GT_LASTNOTE, GT_REST } from '../gtuAdapter';
 import {
   encodeAD, encodeSR, attackLabel, decayLabel, sustainLabel,
   WAVEFORMS,
@@ -545,11 +545,11 @@ const DAWPianoRoll: React.FC = () => {
     const bpc = 4;
     const existingNote = row * bpc < pd.data.length ? pd.data[row * bpc] : 0;
 
-    if (e.button === 2 || (existingNote > 0 && existingNote < 0xBD)) {
+    if (e.button === 2 || (existingNote >= GT_FIRSTNOTE && existingNote <= GT_LASTNOTE)) {
       // Delete
-      engine.setPatternCell(dawSelectedPattern, row, 0, 0);
+      engine.setPatternCell(dawSelectedPattern, row, 0, GT_REST);
       engine.setPatternCell(dawSelectedPattern, row, 1, 0);
-    } else if (existingNote === 0 || existingNote >= 0xBD) {
+    } else {
       // Place note
       if (gtNote >= GT_FIRSTNOTE && gtNote <= GT_LASTNOTE) {
         engine.setPatternCell(dawSelectedPattern, row, 0, gtNote);
@@ -593,7 +593,7 @@ const DAWPianoRoll: React.FC = () => {
         if (pd) {
           const bpc = 4;
           const off = row * bpc;
-          if (off < pd.data.length && pd.data[off] > 0 && pd.data[off] < 0xBD) {
+          if (off < pd.data.length && pd.data[off] >= GT_FIRSTNOTE && pd.data[off] <= GT_LASTNOTE) {
             setLongPressMenu({ x: touch.clientX, y: touch.clientY, row, note: midiNote });
           }
         }
@@ -621,7 +621,7 @@ const DAWPianoRoll: React.FC = () => {
 
   const handleLongPressDelete = useCallback(() => {
     if (!longPressMenu || !engine) return;
-    engine.setPatternCell(dawSelectedPattern, longPressMenu.row, 0, 0);
+    engine.setPatternCell(dawSelectedPattern, longPressMenu.row, 0, GT_REST);
     engine.setPatternCell(dawSelectedPattern, longPressMenu.row, 1, 0);
     useGTUltraStore.getState().refreshPatternData(dawSelectedPattern);
     setLongPressMenu(null);
@@ -1092,9 +1092,9 @@ const DAWStepSequencer: React.FC = () => {
     const bpc = 4; // bytes per cell
     const off = step * bpc;
     if (off >= pd.data.length) return false;
-    // A note exists if noteVal > 0 and < 0xBD
+    // A note exists if the byte is FIRSTNOTE..LASTNOTE
     const noteVal = pd.data[off];
-    return noteVal > 0 && noteVal < 0xBD;
+    return noteVal >= GT_FIRSTNOTE && noteVal <= GT_LASTNOTE;
   }, [pd]);
 
   const toggleStep = useCallback((_ch: number, step: number) => {
@@ -1103,11 +1103,11 @@ const DAWStepSequencer: React.FC = () => {
     const off = step * bpc;
     if (off >= pd.data.length) return;
     const noteVal = pd.data[off];
-    const hasNote = noteVal > 0 && noteVal < 0xBD;
+    const hasNote = noteVal >= GT_FIRSTNOTE && noteVal <= GT_LASTNOTE;
 
     if (hasNote) {
       // Clear
-      engine.setPatternCell(dawSelectedPattern, step, 0, 0);
+      engine.setPatternCell(dawSelectedPattern, step, 0, GT_REST);
       engine.setPatternCell(dawSelectedPattern, step, 1, 0);
     } else {
       // Place note C-2 (piano-roll middle, GT byte FIRSTNOTE + 24) using current instrument

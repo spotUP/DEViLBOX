@@ -60,7 +60,7 @@ export const GTU_COLUMNS: ColumnDef[] = [
     type: 'note',
     color: GT_COLORS.orders,
     emptyColor: 'var(--color-border-light)',
-    emptyValue: 0,
+    emptyValue: GT_REST, // GoatTracker's empty note byte; 0 is not a GT note value
     formatter: gtNoteToString,
     noteBase: GT_FIRSTNOTE,
   },
