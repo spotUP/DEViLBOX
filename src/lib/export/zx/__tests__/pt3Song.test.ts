@@ -57,6 +57,24 @@ describe('furnaceToPt3', () => {
     expect(lo).toBeGreaterThan(0);
   });
 
+  it('starts a 03 after a slide on the note nearest the slid pitch under header version 3, whose portamento drops CrTnSl', () => {
+    // Vectrex_Torture ch0 f528-575: a C_PORTM there starts at the unslid old note (OLDPRTM) and is off by up to 17 semitones.
+    const mod = tinyModule();
+    const rows = (mod.patterns.get('0_0_0') as unknown as { rows: { note: number; effects: { type: number; value: number }[] }[] }).rows;
+    rows[1].effects = [{ type: 0x01, value: 0x08 }];
+    rows[2].note = 55;
+    rows[2].effects = [{ type: 0x03, value: 0x10 }];
+    const m = furnaceToPt3(mod).module;
+    expect(String.fromCharCode(m[13])).toBe('3');
+    const patTab = m[103] | (m[104] << 8), a = m[patTab] | (m[patTab + 1] << 8);
+    const stream = Array.from(m.slice(a, m.indexOf(0, a) + 8));
+    // 01 08 moves C-4 up 1.5 semitones by row 2 (6 ticks of 32/128): the row starts on C#4 or D-4 and glides from there.
+    expect(stream).not.toContain(0x50 + 55 - 12);
+    const j = stream.findIndex((b) => b === 0x50 + 37 || b === 0x50 + 38);
+    expect(j).toBeGreaterThan(0);
+    expect(stream[j - 1]).not.toBe(0x02);
+  });
+
   it('pre-carries the first slide step onto the row before, so frame 0 of the slide row already moved (Furnace tick 0)', () => {
     // Vectrex_Torture o2 r10 (01 08 on a held note): PT3 outputs CrTnSl before stepping it, so the step must fire after the
     // last frame of the previous row: glissando delay = that row's 6 frames, the 0xd0 empty-row byte, then its arguments.

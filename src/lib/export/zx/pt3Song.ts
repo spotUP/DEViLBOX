@@ -1044,7 +1044,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
           if (cell.volume >= 0) st.vol = Math.min(15, cell.volume) << 8;
           for (const e of cell.effects) if (e.type === 0x0a) st.volSpeed = volSlideSpeed(e.value);
           let nv = convertFurnaceNoteValue(cell);
-          const prevPos = st.fnv >= 0 ? st.pos : -1, prevN = st.n, prevCur = st.cur;
+          const prevPos = st.fnv >= 0 ? st.pos : -1, prevN = st.n, prevCur = st.cur, prevPt = st.pt;
           st.porta = null;
           // Release (254/255) runs the macros past their release point (ay.cpp std.release(); the note keeps sounding).
           // PT3 has no release: the note is retriggered with a sample of the macro tails. Note off (253) cuts.
@@ -1113,7 +1113,14 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
             if (e.type === 0x03) {
               if (e.value === 0) st.slSpeed = 0;
               else {
-                if (nv >= 0 && prevPos >= 0) { st.pos = prevPos; st.porta = { n: prevN, cur: prevCur }; }
+                if (nv >= 0 && prevPos >= 0 && tune.version < 6 && (prevCur !== 0 || prevPt)) {
+                  // Header version 3 (OLDPRTM) starts C_PORTM at PrNote without CrTnSl, and PrNote is still the old note
+                  // while a C_PORTM runs: start on the PT3 note nearest the pitch Furnace slid to and glide from there.
+                  const want = clock / (16 * posHz(prevPos));
+                  let n0 = 0;
+                  for (let k = 1; k < 96; k++) if (Math.abs(Math.log(pt3Period(tune, k, clock) / want)) < Math.abs(Math.log(pt3Period(tune, n0, clock) / want))) n0 = k;
+                  st.pos = prevPos; st.n = n0; st.shift = 0; note = 0x50 + n0;
+                } else if (nv >= 0 && prevPos >= 0) { st.pos = prevPos; st.porta = { n: prevN, cur: prevCur }; }
                 st.slSpeed = e.value * slideMul; st.slTargetNote = st.fnv; st.slTarget = toPos(st.fnv); st.slNote = true;
               }
             }
