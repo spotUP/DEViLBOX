@@ -273,7 +273,7 @@
 
 [data-format-treatments~="bevel"] ::-webkit-scrollbar-thumb {
   background: var(--ft-control-bg, var(--color-bg-active));
-  border: 1px solid;
+  border: var(--ft-border) solid;
   border-color: var(--ft-control-border);
   border-radius: 0;
 }

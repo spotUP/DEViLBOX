@@ -35,8 +35,14 @@
  * are scaled whole-pixel, never smoothed.
  * shortcut: lengths that come out fractional from layout (flex shares, centring, percentages) stay off the grid; measured per look, see the ledger.
  */
+/* One border width for every retro look (owner 2026-12-13: "2px is correct 1px is wrong"): two screen
+   pixels; on a zoomed pixel grid whole virtual pixels, never less than one. */
+[data-format-treatments] {
+  --ft-border: 2px;
+}
 [data-format-treatments~="pixelGrid"] {
   zoom: var(--ft-px);
+  --ft-border: round(up, calc(2px / var(--ft-px)), 1px);
 }
 [data-format-treatments~="pixelGrid"] #root {
   /* whole virtual pixels: an odd window width would put every box after the first flex split half a pixel off */
@@ -68,11 +74,11 @@
 
 /*
  * One border rule for every pixel look (owner 2026-12-13: "some inputs/buttons/labels have borders some
- * have not"): a button, select or text input carries a border exactly one virtual pixel wide, a plain
+ * have not"): a button, select or text input carries a border var(--ft-border) wide (2 screen px), a plain
  * label or badge carries none. Colours stay with the look (bevel pair, button face, theme border).
  */
 [data-format-treatments~="pixelGrid"] body :is(button, [role="button"], [data-ui="button"], [data-ui="select"], select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="hidden"])) {
-  border-width: 1px !important;
+  border-width: var(--ft-border) !important;
   border-style: solid !important;
 }
 /* ProTracker 2.3 (`panelBevel`) shares the label half: its buttons and inputs already carry the bevel frame.
@@ -110,14 +116,14 @@
 
 /* Button face in the editor's own colours (mock class `btnc`: 2 px border). */
 [data-format-treatments~="buttonFace"] :is(.ft2-btn, .ft2-arrow, [data-ui="button"], [data-ui="select"]) {
-  border-width: 2px;
+  border-width: var(--ft-border);
   border-style: solid;
   border-radius: 0;
 }
 
-/* OctaMED v4 buttons: 1 px top and bottom, 2 px sides (colours: treatment-tokens.css). */
+/* OctaMED v4 buttons: one retro border width on all sides (colours: treatment-tokens.css). */
 [data-format-treatments~="bevelTopRight"] :is(.ft2-btn, .ft2-arrow, [data-ui="button"], [data-ui="select"]) {
-  border-width: 1px 2px;
+  border-width: var(--ft-border);
 }
 
 /* Raised buttons: light on top and left, dark on bottom and right; pressed swaps them. */
@@ -128,7 +134,7 @@
 
 /* A bevel look without a button face: <Button> and the select trigger have no border of their own to carry the bevel. */
 [data-format-treatments~="bevel"]:not([data-format-treatments~="buttonFace"]) :is([data-ui="button"], [data-ui="select"]) {
-  border-width: 1px;
+  border-width: var(--ft-border);
 }
 
 /* The other shared parts of a bevel look: square, solid border (colours: treatment-tokens.css). */
@@ -137,7 +143,7 @@
   border-radius: 0 !important;
 }
 [data-format-treatments~="bevel"] .toggle-thumb {
-  border-width: 1px;
+  border-width: var(--ft-border);
 }
 
 /* Vector screen (mock class `vec`): no button fills, every stroke and glyph glows in its own colour. */
@@ -194,7 +200,7 @@
  * a card's own list colours win.
  */
 [data-format-treatments~="bevel"] [data-order-list] > :is(div:first-child, button) {
-  border: 1px solid;
+  border: var(--ft-border) solid;
   border-color: var(--ft-control-border);
   border-radius: 0;
   background: var(--ft-control-bg, var(--color-bg-active));
@@ -208,7 +214,7 @@
   box-shadow: var(--ft-input-shadow);
 }
 [data-format-treatments~="bevel"] [data-order-list] > :has(> [draggable]) {
-  border: 1px solid;
+  border: var(--ft-border) solid;
   border-color: var(--ft-input-border);
   box-shadow: var(--ft-input-shadow);
 }
@@ -236,7 +242,7 @@
  * wrappers, which paint nothing. Before `sideList`: a card's own list colours win.
  */
 [data-format-treatments~="bevel"] [data-instrument-list] {
-  border: 1px solid;
+  border: var(--ft-border) solid;
   border-color: var(--ft-input-border);
   box-shadow: var(--ft-input-shadow);
 }
@@ -338,3 +344,12 @@
   background: var(--knob-pointer, var(--color-accent));
   mask-image: var(--knob-strip-p);
 }
+
+/* Tailwind hairlines (panels, dividers, chips) in a retro look: the same width as the controls. */
+[data-format-treatments] body .border { border-width: var(--ft-border); }
+[data-format-treatments] body .border-t { border-top-width: var(--ft-border); }
+[data-format-treatments] body .border-b { border-bottom-width: var(--ft-border); }
+[data-format-treatments] body .border-l { border-left-width: var(--ft-border); }
+[data-format-treatments] body .border-r { border-right-width: var(--ft-border); }
+[data-format-treatments] body .border-x { border-left-width: var(--ft-border); border-right-width: var(--ft-border); }
+[data-format-treatments] body .border-y { border-top-width: var(--ft-border); border-bottom-width: var(--ft-border); }
