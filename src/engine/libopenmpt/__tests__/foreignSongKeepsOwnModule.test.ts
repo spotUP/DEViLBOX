@@ -56,4 +56,25 @@ describe('a song loaded while the bridge holds another song keeps its own module
     expect(cellsOf(back)).toEqual(want);
     expect(back.songPositions).toEqual(b.songPositions);
   }, 60000);
+
+  it('a song change while a DJ deck parses still releases song A\'s module', async () => {
+    bridge.reset();
+    const a = await parseWithOpenMPT(read('public/data/songs/mod/a sleep so deep.mod'), 'a sleep so deep.mod');
+    expect(bridge.isActive()).toBe(true);
+    const b = await parseWithOpenMPT(read('public/data/songs/xm/flo boarding - level 1.xm'), 'flo boarding - level 1.xm', true);
+    expect(b.patterns.some(p => a.patterns.some(q => q.id === p.id))).toBe(true);
+
+    // applySong runs beside a deck parse (isolateForeignLoad): reset() is a no-op in there, the release must not be.
+    await bridge.isolateForeignLoad(async () => {
+      bridge.releaseUnlessOwns(b.libopenmptFileData);
+      expect(bridge.isActive()).toBe(false);
+    });
+    expect(bridge.isActive()).toBe(false); // the deck's restore does not bring song A back
+    expect(await bridge.syncSongStructure({ numChannels: b.numChannels, patterns: b.patterns, songPositions: b.songPositions })).toBe(false);
+    expect(await adoptOpenMPTModule(b)).toBe(true);
+    const back = await parseWithOpenMPT((await bridge.serialize())!, 'back.xm', true);
+    expect(back.numChannels).toBe(b.numChannels);
+    expect(cellsOf(back)).toEqual(cellsOf(b));
+    expect(back.songPositions).toEqual(b.songPositions);
+  }, 60000);
 });

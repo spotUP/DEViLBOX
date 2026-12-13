@@ -49,3 +49,53 @@ the slot ids are now always the held song's, since every song change passes rese
 
 - `syncSongStructure`'s id guard stays as a backstop; it is still not a song identity check.
 - Browser confirmation not done (agent told not to touch the tab).
+
+## Follow-up 2026-12-13: callers review (bridgecallers agent)
+
+### (1) nativeExportRouter `openMpt` entry
+
+Guarded by `bridge.ownsSongData(source) && getFormat() === format`, where `source` is the exported song's
+`libopenmptFileData` or the format store's. Ownership is buffer identity (`_owned` WeakSet), not pattern ids, so the
+sync + serialize only run when the bridge holds the very bytes the store's song names. After new_song / a tab /
+a non-import load the format store's buffer is the new song's (applyEditorMode) or null, and applySong released the
+bridge unless it owned that buffer: export falls to `exportWithOpenMPT` from the stores. A built module (fresh song,
+createModuleForSong) lives only on the replayer's song, never in the format store, so export never serializes it.
+Safe; no change.
+
+### (2) Whole-song replacements outside applySong
+
+`tracker.loadPatterns` call sites (grep of every `loadPatterns` reference incl. destructured, then each read):
+7 store calls outside applySong's own (useExportDialog only passes the action through; SequencerEngine.loadPatterns
+is another class). Count checked twice: once from the reference grep, once from the store interface member
+(`useTrackerStore.ts:774`) reached only via getState()/selector/destructure, all in that list.
+
+| Caller | What it replaces | Why safe |
+|---|---|---|
+| TFMXView subsong change | same TFMX file, other subsong | same song; TFMX plays natively, no libopenmpt bytes in the format store |
+| subsongSwitch `furnace` | same .fur, other subsong | furnaceNative: no built module, bridge released at applySong |
+| UnifiedFileLoader DB303 append | appends to the current song | same song, structural edit the bridge should follow |
+| songBranches TD-3 append (non-replace) | appends, or replaces a blank song's patterns | same song; a built module declines the id-less sync and is rebuilt at the next play (loadSong release), never exported |
+| UADEChipRAMPatternReader | UADE song's own grid | UADE song: no libopenmpt bytes, bridge released at applySong |
+| UADEEngine deferred capture | UADE song's own grid | same |
+| applySong | every opener | releaseUnlessOwns (749f12f2a0) |
+
+Other paths: useTrackerStore.reset (FT2 toolbar Clear Song/Reset) clears format store libopenmptFileData, so export
+and the next play (loadSong release) drop the bridge; its fresh pattern id shares nothing so the sync declines.
+new_song / startNewSong / tabs (addTab, setActiveTab, closeTab) / project / revision / share / collaboration
+(SongSyncLayer) / subsong reopen / switchFormatEngine all go through openSong / openSavedSong -> applySong.
+History undo restores per-pattern edits of the same song, never a song replace. Other `useTrackerStore.setState`
+writers are in-song edits.
+
+### Gap found and fixed
+
+`releaseUnlessOwns` called `reset()`, which is a no-op while `_foreignLoads > 0` (a DJ deck parse in
+`isolateForeignLoad`). A tracker song load beside a deck parse kept song A's module active; B's patterns then
+reached the store and the structure sync reshaped A (row 1191 again). Fix: `releaseUnlessOwns` clears the state
+directly (`clearState`, the old `reset` body); `reset()` keeps the guard for the deck parse's own calls. The deck's
+finally then sees `_loaded` false and does not restore A. Regression: second case in
+`foreignSongKeepsOwnModule.test.ts` (fails before, passes after).
+
+### Still open
+
+- syncSongStructure's id guard is still not song identity (backstop only).
+- Browser confirmation not done.

@@ -1070,12 +1070,18 @@ export async function flush(): Promise<void> {
  * structure sync and was reshaped to it (row 1191).
  */
 export function releaseUnlessOwns(data: ArrayBuffer | undefined | null): void {
-  if (!ownsSongData(data)) reset();
+  // The tracker's own song change, so also inside isolateForeignLoad (a DJ deck parsing beside it): reset()'s
+  // guard there is for the deck parse's resets. Skipped, the bridge kept song A while song B reached the store.
+  if (!ownsSongData(data)) clearState();
 }
 
 /** Reset the bridge state (on song unload / new import). */
 export function reset(): void {
   if (_foreignLoads > 0) return;
+  clearState();
+}
+
+function clearState(): void {
   if (_hotReloadTimer) {
     clearTimeout(_hotReloadTimer);
     _hotReloadTimer = null;
