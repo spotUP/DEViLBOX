@@ -56,7 +56,7 @@ function firstFile(exts: string[]): string {
 
 // The formats of the round-trip walk: every one has a native exporter in the router.
 const SONG_FILES: Array<[string, () => string]> = [
-  ['SunTronic mule.src', () => join(SONGS, 'SUNTronicTunes/mule.src')],
+  ['SunTronic mule.src', () => join(SONGS, 'suntronic/mule.src')],
   ['Rob Hubbard', () => firstFile(['.rh'])],
   ['David Whittaker', () => firstFile(['.dw'])],
   ['Ben Daglish', () => firstFile(['.bd'])],
