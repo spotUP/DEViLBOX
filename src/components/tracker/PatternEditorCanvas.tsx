@@ -2092,6 +2092,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     // Create canvas imperatively — prevents StrictMode double-transferControlToOffscreen error
     const canvas = document.createElement('canvas');
     canvas.style.cssText = `display:block;width:${dimensions.width}px;height:${dimensions.height}px;`;
+    // The worker sizes this canvas's box when it has drawn at the new size; the resize observer must not.
+    canvas.dataset.sizedByWorker = '';
     canvas.oncontextmenu = (e) => e.preventDefault();
     // Marks this node as ours, not React's — see the cleanup above.
     canvas.dataset.imperativeCanvas = '';
@@ -2122,7 +2124,11 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         bridge.post({ type: 'previewCells', preview: useVoicePreviewStore.getState().preview });
       },
       onMessage: (msg) => {
-        if (msg.type === 'booting') {
+        if (msg.type === 'drawn') {
+          // The box follows the bitmap, never ahead of it (see the 'drawn' reply).
+          canvas.style.width = `${msg.w}px`;
+          canvas.style.height = `${msg.h}px`;
+        } else if (msg.type === 'booting') {
           // Worker module + its (heavy) render imports finished loading; only
           // GL/shader init remains, so a clock is meaningful from here on.
           if (startEvent('booting') === 'booted') {
@@ -3091,7 +3097,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         const { width, height } = entry.contentRect;
         if (width > 0 && height > 0) {
           setDimensions({ width, height });
-          if (canvasRef.current) {
+          if (canvasRef.current && !('sizedByWorker' in canvasRef.current.dataset)) {
             canvasRef.current.style.width  = `${width}px`;
             canvasRef.current.style.height = `${height}px`;
           }
@@ -3103,7 +3109,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     const rect = container.getBoundingClientRect();
     if (rect.width > 0 && rect.height > 0) {
       setDimensions({ width: rect.width, height: rect.height });
-      if (canvasRef.current) {
+      if (canvasRef.current && !('sizedByWorker' in canvasRef.current.dataset)) {
         canvasRef.current.style.width  = `${rect.width}px`;
         canvasRef.current.style.height = `${rect.height}px`;
       }
