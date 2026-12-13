@@ -54,6 +54,14 @@ describe('DivCompatFlags coverage', () => {
     expect(cpp).toEqual(ts);
   });
 
+  it('fileops names the struct bytes in song.h order with song.h types', async () => {
+    const { DIV_COMPAT_FLAG_FIELDS } = await import('@lib/import/wasm/FurnaceFileOps');
+    const src = read('third-party/furnace-master/src/engine/song.h');
+    const body = src.slice(src.indexOf('struct DivCompatFlags'), src.indexOf('bool areDefaults'));
+    const typed = [...body.matchAll(/^\s+(bool|unsigned char)\s+([A-Za-z0-9_]+);/gm)].map((m) => [m[2], m[1] === 'bool']);
+    expect(DIV_COMPAT_FLAG_FIELDS).toEqual(typed);
+  });
+
   it('dispatch engine sends every field in struct order', () => {
     const eng = read('src/engine/furnace-dispatch/FurnaceDispatchEngine.ts');
     const body = eng.slice(eng.indexOf('new Uint8Array(58)'));

@@ -345,6 +345,7 @@ async function parseFurnaceFileWasm(buffer: ArrayBuffer, _fileName: string, subs
     virtualTempoN: activeSub.virtualTempoN,
     virtualTempoD: activeSub.virtualTempoD,
     grooves: loaded.nativeData.grooves?.map(g => g.val),
+    compatFlags: loaded.nativeData.compatFlags, // by name too (FurnaceFileOps): the .fur writer reads them
     furnaceWavetables: loaded.wavetables.length > 0 ? loaded.wavetables : undefined,
     furnaceSamples: loaded.samples.length > 0 ? loaded.samples : undefined,
     furnaceNative: loaded.nativeData,

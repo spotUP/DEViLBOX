@@ -263,6 +263,11 @@ function convertFurnaceInstrument(
     ops: furnaceData.fm?.ops ?? 4,
     opllPreset: furnaceData.fm?.opllPreset ?? 0,
     block: furnaceData.fm?.block ?? 0,
+    // LD feature (Furnace writes it with FM in a song's INS2): dropped, the .fur save left the block out.
+    fixedDrums: furnaceData.fm?.fixedDrums,
+    kickFreq: furnaceData.fm?.kickFreq,
+    snareHatFreq: furnaceData.fm?.snareHatFreq,
+    tomTopFreq: furnaceData.fm?.tomTopFreq,
 
     // Operators (provide empty array if no FM)
     operators: furnaceData.fm?.operators?.map(op => ({

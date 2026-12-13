@@ -524,6 +524,13 @@ export async function loadFurFileWasm(buffer: ArrayBuffer): Promise<{
     // Also store linearPitch for the dispatch engine compat flag setter
     linearPitch: packedFlagsExt & 0x3,
   };
+  // The flags by name, read from the same struct bytes: exporters (the .fur writer) and native ports read the names.
+  // Every DivCompatFlags field is one byte (bool / unsigned char), so byte i is field i.
+  if (dispatchFlagsBytes.length === DIV_COMPAT_FLAG_FIELDS.length) {
+    DIV_COMPAT_FLAG_FIELDS.forEach(([name, isBool], i) => {
+      compatFlags[name] = isBool ? dispatchFlagsBytes[i] !== 0 : dispatchFlagsBytes[i];
+    });
+  } else console.warn(`[FurnaceFileOps] DivCompatFlags is ${dispatchFlagsBytes.length} bytes, expected ${DIV_COMPAT_FLAG_FIELDS.length}: flags by name left out`);
 
   // Extract mix volumes (matching upstream Furnace playback.cpp nextBuf)
   const masterVol = api.fur_get_master_vol();
@@ -711,6 +718,29 @@ export async function saveNedFileWasm(
 }
 
 /** Compaction stats of the last nsfToFurWasm call (gridFit, parity in permille). */
+/**
+ * DivCompatFlags fields (third-party/furnace-master/src/engine/song.h) in struct order, [name, is bool]. All one byte
+ * wide, so the struct bytes fur_get_dispatch_compat_flags hands back are these fields in order.
+ */
+export const DIV_COMPAT_FLAG_FIELDS: ReadonlyArray<readonly [string, boolean]> = [
+  ['limitSlides', true], ['linearPitch', false], ['pitchSlideSpeed', false], ['loopModality', false],
+  ['delayBehavior', false], ['jumpTreatment', false], ['properNoiseLayout', true], ['waveDutyIsVol', true],
+  ['resetMacroOnPorta', true], ['legacyVolumeSlides', true], ['compatibleArpeggio', true],
+  ['noteOffResetsSlides', true], ['targetResetsSlides', true], ['arpNonPorta', true], ['algMacroBehavior', true],
+  ['brokenShortcutSlides', true], ['ignoreDuplicateSlides', true], ['stopPortaOnNoteOff', true],
+  ['continuousVibrato', true], ['brokenDACMode', true], ['oneTickCut', true], ['newInsTriggersInPorta', true],
+  ['arp0Reset', true], ['brokenSpeedSel', true], ['noSlidesOnFirstTick', true], ['rowResetsArpPos', true],
+  ['ignoreJumpAtEnd', true], ['buggyPortaAfterSlide', true], ['gbInsAffectsEnvelope', true], ['sharedExtStat', true],
+  ['ignoreDACModeOutsideIntendedChannel', true], ['e1e2AlsoTakePriority', true], ['newSegaPCM', true],
+  ['fbPortaPause', true], ['snDutyReset', true], ['pitchMacroIsLinear', true], ['oldOctaveBoundary', true],
+  ['noOPN2Vol', true], ['newVolumeScaling', true], ['volMacroLinger', true], ['brokenOutVol', true],
+  ['brokenOutVol2', true], ['e1e2StopOnSameNote', true], ['brokenPortaArp', true], ['snNoLowPeriods', true],
+  ['disableSampleMacro', true], ['oldArpStrategy', true], ['brokenPortaLegato', true], ['brokenFMOff', true],
+  ['preNoteNoEffect', true], ['oldDPCM', true], ['resetArpPhaseOnNewNote', true], ['ceilVolumeScaling', true],
+  ['oldAlwaysSetVolume', true], ['oldSampleOffset', true], ['oldCenterRate', true], ['noVolSlideReset', true],
+  ['arpSpeedGlobal', true],
+];
+
 export interface NsfConvertStats {
   speed: number; phase: number; gridFit: number; parity: number; matchFrames: number; activeFrames: number;
   dpcmHits: number; dpcmTrigs: number; channelPatterns: number; orders: number; instruments: number;

@@ -40,7 +40,8 @@ describe('Furnace song settings', () => {
     expect(mod.systemName).toBe('My Board');
     expect(mod.tuning).toBeCloseTo(432, 3);
     const sub = mod.subsongs[0];
-    expect(sub.arpLen).toBe(3);
+    // Furnace reads arpLen as 1 for version < 255 (fur.cpp:1055); the exporter writes 232.
+    expect(sub.arpLen).toBe(1);
     expect(sub.speedPattern).toEqual([6, 4, 5]);
     expect([sub.virtualTempo, sub.virtualTempoD]).toEqual([200, 100]);
     // Neo Geo export writes the rate Timer B can run at (50 Hz -> 50.32 Hz)

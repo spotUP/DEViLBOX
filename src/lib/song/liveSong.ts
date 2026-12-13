@@ -71,6 +71,7 @@ export function liveTrackerSong(overrides: Partial<TrackerSong> = {}): TrackerSo
     hivelyMeta: fmt.hivelyMeta ?? undefined,
     klysNative: fmt.klysNative ?? undefined,
     furnaceNative: fmt.furnaceNative ?? undefined,
+    compatFlags: fmt.furnaceNative?.compatFlags, // the loaded module's flags; furnaceData below wins when present
     furnaceSamples: fmt.furnaceSamples ?? undefined,
     furnaceWavetables: fmt.furnaceWavetables ?? undefined,
     furnaceActiveSubsong: fmt.furnaceActiveSubsong ?? undefined,
@@ -140,7 +141,7 @@ export function liveTrackerSong(overrides: Partial<TrackerSong> = {}): TrackerSo
     song.hz = furnaceData.hz;
     song.virtualTempoN = furnaceData.virtualTempoN;
     song.virtualTempoD = furnaceData.virtualTempoD;
-    song.compatFlags = furnaceData.compatFlags;
+    song.compatFlags = furnaceData.compatFlags ?? song.compatFlags;
     song.grooves = furnaceData.grooves;
   }
   return { ...(song as unknown as TrackerSong), ...overrides };

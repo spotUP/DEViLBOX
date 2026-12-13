@@ -196,7 +196,7 @@ function block(tag: string, body: Bytes): Uint8Array {
 /** The compat flag bytes of INFO: new-song values, overridden by the loaded module's flags (Furnace key names). */
 function infoCompatFlags(flags: Record<string, unknown>, warnings: string[]): number[][] {
   const known = new Set(INFO_COMPAT_FLAGS.flat().map(([k]) => k));
-  const lost = Object.keys(flags).filter((k) => !known.has(k));
+  const lost = Object.keys(flags).filter((k) => !known.has(k) && !k.startsWith('_')); // _packed etc.: the sequencer's copy
   if (lost.length > 0) warnings.push(`Compat flags Furnace 0.6.8.3 does not have, left out: ${lost.join(', ')}`);
   return INFO_COMPAT_FLAGS.map((run) => run.map(([k, def]) => {
     const v = flags[k];
@@ -538,12 +538,14 @@ function encodeSmp2(sample: FurnaceUserSample): Uint8Array {
  */
 function encodeModuleSmp2(sample: FurnaceModuleSample): Uint8Array {
   const rate = Math.round(sample.rate);
+  const loops = sample.loopStart >= 0 && sample.loopEnd >= 0;
   const b = new Bytes()
     .str(sample.name)
     .u32(sample.samples ?? sample.data.length)
     .u32(rate).u32(rate)
     .u8(sample.depth).u8(sample.loopMode).u8(0).u8(0)
-    .u32(sample.loopStart >>> 0).u32(sample.loopEnd >>> 0); // -1 = no loop
+    // putSampleData writes loop ? loopStart/loopEnd : -1 (loop = both >= 0); a loaded unlooped sample holds loopEnd = its length.
+    .u32(loops ? sample.loopStart : 0xffffffff).u32(loops ? sample.loopEnd : 0xffffffff);
   for (let i = 0; i < 4; i++) b.u32(0xffffffff);
   if (sample.depth === 16) for (let i = 0; i < sample.data.length; i++) b.u16(sample.data[i] & 0xffff);
   else for (let i = 0; i < sample.data.length; i++) b.u8(sample.data[i] & 0xff);
