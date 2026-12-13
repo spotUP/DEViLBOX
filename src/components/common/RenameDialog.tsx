@@ -17,11 +17,13 @@ interface RenameDialogProps {
   title?: string;
   /** Input placeholder (default: 'Enter name') */
   placeholder?: string;
+  /** Longest name the input takes (default: no limit) */
+  maxLength?: number;
 }
 
 export const RenameDialog: React.FC<RenameDialogProps> = ({
   isOpen, currentName, onConfirm, onClose,
-  title = 'Rename', placeholder = 'Enter name',
+  title = 'Rename', placeholder = 'Enter name', maxLength,
 }) => {
   useRegisterOpenModal(isOpen);
   const [name, setName] = useState(currentName);
@@ -74,6 +76,7 @@ export const RenameDialog: React.FC<RenameDialogProps> = ({
             ref={inputRef}
             type="text"
             value={name}
+            maxLength={maxLength}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={handleKeyDown}
             className="w-full px-3 py-2 bg-dark-bg border border-dark-border rounded text-sm text-text-primary

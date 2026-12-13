@@ -41,6 +41,8 @@ export interface SongCapabilities {
   family: FormatFamily | null;
   ui: FormatUiCapabilities | null;
   limits: FormatConstraints | null;
+  /** Longest instrument or sample name the format's file stores, null = no limit. */
+  nameLength: number | null;
   has(cap: SongCapability): boolean;
   /** Why a capability is missing, null when present. */
   reason(cap: SongCapability): string | null;
@@ -88,6 +90,68 @@ export function resolveCapabilityFormatId(input: SongCapabilityInput): string | 
     ?? (input.hasRawSid ? withUi('sid') : null);
 }
 
+/**
+ * Instrument and sample name field per format id, in bytes (one byte per character), as the writer
+ * named on each line stores it. Exporter files live in src/lib/export.
+ *
+ * No entry = no limit: the name has no fixed field. Furnace, Hively, Sawteeth and IFF SMUS store a
+ * name of any length; OctaMED, 669, Graoumf Tracker 2, Symphonie, PumaTracker, SID Factory II and
+ * CheeseCutter exports write no instrument name at all. Add an entry together with the writer.
+ */
+const INSTRUMENT_NAME_LENGTHS: Readonly<Record<string, number>> = {
+  mod: 22, // modExport.ts sample header
+  xm: 22, // XMExporter.ts instrument and sample header
+  it: 25, // soundlib ITTools.h name[26], last byte is the terminator
+  s3m: 27, // soundlib S3MTools.h name[28], last byte is the terminator
+  sonicArranger: 30, // SonicArrangerExporter.ts
+  stx: 27, // STXExporter.ts
+  soundfx: 22, // SoundFXExporter.ts
+  synthesis: 27, // SynthesisExporter.ts
+  soundControl: 16, // SoundControlExporter.ts
+  stp: 30, // STPExporter.ts
+  amosMusicBank: 16, // AMOSMusicBankExporter.ts
+  kris: 22, // KRISExporter.ts
+  digiBooster: 30, // DigiBoosterExporter.ts
+  digiBoosterPro: 30, // DigiBoosterProExporter.ts
+  dtm_204: 22, // DTMExporter.ts
+  dtm_pt: 22, // DTMExporter.ts
+  quadraComposer: 20, // QuadraComposerExporter.ts
+  zoundMonitor: 40, // ZoundMonitorExporter.ts
+  startrekkerAM: 22, // StartrekkerAMExporter.ts
+  faceTheMusic: 30, // FaceTheMusicExporter.ts
+  ims: 22, // IMSExporter.ts
+  inStereo1: 23, // InStereo1Exporter.ts
+  inStereo2: 20, // InStereo2Exporter.ts
+  chuckBiscuits: 32, // ChuckBiscuitsExporter.ts
+  unic: 20, // UNICExporter.ts
+  dss: 30, // DSSExporter.ts
+  dsm_dyn: 22, // DSMDynExporter.ts
+  oktalyzer: 20, // OktalyzerExporter.ts
+  soundMon: 24, // soundMonExport.ts
+  musicLine: 31, // MusicLineExporter.ts, 32-byte field with a terminator
+  digitalMugician: 12, // DigitalMugicianExporter.ts
+  composer667: 13, // Composer667Exporter.ts
+  tcbTracker: 8, // TCBTrackerExporter.ts
+  sidMon2: 31, // SidMon2Writer.ts
+  digitalSymphony: 63, // DigitalSymphonyExporter.ts, 6-bit length byte
+  jamCracker: 31, // jamExport.ts
+  ult: 32, // ULTExporter.ts
+  klystrack: 32, // KlysEngine.ts
+  jxs: 31, // jxsInstrument.ts, 32-byte field with a terminator
+};
+
+/** Longest instrument name the song's format stores, null = no limit (blank project, unknown format, no fixed field). */
+export function instrumentNameLimit(input: SongCapabilityInput): number | null {
+  // Most native formats have no `ui` block, so the active id is read before the capability resolution drops it.
+  const id = input.activeFormatId || resolveCapabilityFormatId(input);
+  return (id && INSTRUMENT_NAME_LENGTHS[id]) || null;
+}
+
+/** `name` as a fixed byte field can hold it: cut at `limit`, and '?' for a character outside the field's one byte. */
+export function capInstrumentName(name: string, limit: number | null): string {
+  return limit === null ? name : name.replace(/[^\u0000-\u00ff]/gu, '?').slice(0, limit);
+}
+
 function present(ui: FormatUiCapabilities | null, limits: FormatConstraints | null, cap: SongCapability): boolean {
   if (!ui) return true;
   switch (cap) {
@@ -121,7 +185,7 @@ export function songCapabilities(
   // A playback-only source (UADE, raw SID) plays the original binary: no editable grid, no dispatch chips.
   const has = (cap: SongCapability) => ((cap !== 'pattern-edit' && cap !== 'chip-registers') || sourceEditable) && present(ui, limits, cap);
   return {
-    formatId, formatName, family: ui?.family ?? null, ui, limits,
+    formatId, formatName, family: ui?.family ?? null, ui, limits, nameLength: instrumentNameLimit(input),
     has,
     reason: (cap) => has(cap) ? null : `${formatName ?? 'Playback-only'} songs have no ${CAP_NAMES[cap]}`,
     instrumentFits: (synthType) => isSynthAllowed(formatId, synthType),

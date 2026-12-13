@@ -54,7 +54,7 @@ import { recognizeCinter4Instruments } from '@engine/cinter4/cinter4Recognize';
 import { getFormatStoreRefOrNull, getTrackerStoreRef, registerInstrumentStore } from './storeAccess';
 import { applyWavesampleIdMap } from '@engine/musicline/wavesampleCleanup';
 import { isSynthAllowed, formatDisplayName } from '@/lib/formats/EditableFormatRegistry';
-import { resolveCapabilityFormatId } from '@/lib/formats/songCapabilities';
+import { resolveCapabilityFormatId, instrumentNameLimit, capInstrumentName, type SongCapabilityInput } from '@/lib/formats/songCapabilities';
 import { notify } from './useNotificationStore';
 import { KEYLESS_REPLAYER_SYNTH_TYPES } from '@/engine/wholeSongSynths';
 import { checkFormatViolation, getActiveFormatLimits, isViolationConfirmed } from '@/lib/formatCompatibility';
@@ -148,18 +148,26 @@ function triggerWasmReexport(): void {
 }
 
 /**
- * Format instrument lock (N14). Null = the synth type may be created now; else
- * the full-English reason. Reads the loaded format late-bound (useFormatStore
- * imports this store, so a static import would cycle).
+ * Identity of the loaded format, the same fields useSongCapabilities resolves, so the store refuses
+ * what the UI greys out. Read late-bound: useFormatStore imports this store, a static import would cycle.
  */
-export function synthRefusal(synthType: SynthType): string | null {
+function loadedFormat(): SongCapabilityInput {
   const f = getFormatStoreRefOrNull()?.getState() as
     { activeFormatId?: string | null; editorMode?: string | null; songFormat?: string | null; songSourceFormat?: string | null; c64SidFileData?: unknown } | undefined;
-  // Same resolution as useSongCapabilities, so the store refuses what the picker greys out.
-  const formatId = resolveCapabilityFormatId({
+  return {
     activeFormatId: f?.activeFormatId, editorMode: f?.editorMode, songFormat: f?.songFormat, sourceFormat: f?.songSourceFormat,
     hasRawSid: f?.c64SidFileData != null,
-  });
+  };
+}
+
+/** A new or changed instrument name as the loaded format can store it. Loaded names never pass here. */
+function capName(name: string): string {
+  return capInstrumentName(name, instrumentNameLimit(loadedFormat()));
+}
+
+/** Format instrument lock (N14). Null = the synth type may be created now; else the full-English reason. */
+export function synthRefusal(synthType: SynthType): string | null {
+  const formatId = resolveCapabilityFormatId(loadedFormat());
   if (isSynthAllowed(formatId, synthType)) return null;
   return `${formatDisplayName(formatId as string)} cannot hold ${synthType} instruments. Only the instrument types of this format can be added.`;
 }
@@ -536,6 +544,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
     updateInstrument: (id, updates) => {
       const retyped = get().instruments.find((inst) => inst.id === id);
       if (updates.synthType && retyped && updates.synthType !== retyped.synthType && refuseSynth(updates.synthType)) return;
+      if (updates.name && updates.name !== retyped?.name) updates = { ...updates, name: capName(updates.name) };
       // A native setBfree preset is the instrument's setbfree config: the editor and later knob moves read it from there.
       const bfreePreset = (updates as { setbfreeNativePatch?: string }).setbfreeNativePatch;
       if (bfreePreset) {
@@ -1110,6 +1119,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
       // 3. Batch the Zustand store write for next animation frame
       const current = get().instruments.find((inst) => inst.id === id);
       if (!current) return;
+      if (updates.name && updates.name !== current.name) updates = { ...updates, name: capName(updates.name) };
       // A sample edit (loop on, loop moved, data replaced) is no knob drag: the engine's Players and
       // the song players only hear it through updateInstrument's sample-edit path. The instrument
       // editor sends every edit here, so without this a loop set in the sample editor stayed silent.
@@ -1310,6 +1320,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
     },
 
     createInstrument: (config) => {
+      if (config?.name) config = { ...config, name: capName(config.name) };
       const built = buildInstrumentConfig(0, config);
       if (refuseSynth(built.synthType)) return -1;
       if (built.synthType && KEYLESS_REPLAYER_SYNTH_TYPES.has(built.synthType)) {
@@ -1346,6 +1357,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
 
     addInstrument: (config) => {
       if (refuseSynth(config.synthType)) return undefined;
+      if (config.name) config = { ...config, name: capName(config.name) };
       // An out-of-range id (0, a Date.now() timestamp) asks for a new one. A sample instrument in a
       // song with a slot limit (a loaded MOD/S3M) takes the lowest empty slot, else nothing is added.
       const needsId = config.id < 1 || config.id > 128;
@@ -1496,7 +1508,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
       set((state) => {
         const cloned: InstrumentConfig = structuredClone(original);
         cloned.id = newId;
-        cloned.name = `${original.name} (Copy)`;
+        cloned.name = capName(`${original.name} (Copy)`);
         const at = state.instruments.findIndex((i) => i.id === newId);
         if (at >= 0) state.instruments[at] = cloned; else state.instruments.push(cloned);
         state.currentInstrumentId = newId;
@@ -1954,6 +1966,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
         if (instrument) {
           Object.assign(instrument, preset.config);
           instrument.id = targetInstrumentId; // Preserve the ID
+          if (preset.config.name) instrument.name = capName(preset.config.name);
         }
       });
 
@@ -2087,7 +2100,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
             inst.furnace = config;
             // A stale raw Furnace blob would override the freshly parsed config in the hardware editor.
             delete inst.rawBinaryData;
-            if (name) inst.name = name;
+            if (name) inst.name = capName(name);
           });
           return;
         }
@@ -2097,7 +2110,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
         set((state) => {
           const newInstrument: InstrumentConfig = {
             id: newId,
-            name: name || 'Furnace Patch',
+            name: capName(name || 'Furnace Patch'),
             type: 'synth',
             synthType: 'Furnace',
             furnace: config,
@@ -2125,7 +2138,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
             inst.furnace = config;
             // A stale raw Furnace blob would override the freshly parsed config in the hardware editor.
             delete inst.rawBinaryData;
-            if (name) inst.name = name;
+            if (name) inst.name = capName(name);
           });
           return;
         }
@@ -2135,7 +2148,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
         set((state) => {
           const newInstrument: InstrumentConfig = {
             id: newId,
-            name: name || 'DefleMask Patch',
+            name: capName(name || 'DefleMask Patch'),
             type: 'synth',
             synthType: 'Furnace', // We use the Furnace engine for DMF playback
             furnace: config,

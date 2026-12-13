@@ -412,6 +412,13 @@ function syncBulkEdit(
   debouncedWasmEngineReexport();
 }
 
+/** Put a recorded name back as it was: the store cuts a new name to the format's length, a loaded one may be longer. */
+function restoreInstrumentName({ id, name }: { id: number; name: string }): void {
+  const stored = useInstrumentStore.getState().instruments.find((x) => x.id === id);
+  if (!stored || stored.name === name) return;
+  useInstrumentStore.setState((s) => ({ instruments: s.instruments.map((x) => (x.id === id ? { ...x, name } : x)) }));
+}
+
 /** Write instrument changes through useInstrumentStore (undo restores `before`, redo `after`). */
 export function applyInstrumentChanges(changes: InstrumentChange[], dir: 'undo' | 'redo'): void {
   const inst = useInstrumentStore.getState();
@@ -419,7 +426,7 @@ export function applyInstrumentChanges(changes: InstrumentChange[], dir: 'undo' 
     const target = dir === 'undo' ? c.before : c.after;
     const exists = useInstrumentStore.getState().instruments.some((x) => x.id === c.id);
     if (!target) { if (exists) inst.deleteInstrument(c.id); continue; }
-    if (!exists) { inst.addInstrument(structuredClone(target)); continue; }
+    if (!exists) { inst.addInstrument(structuredClone(target)); restoreInstrumentName(target); continue; }
     // updateInstrument merges one level deep (instrument, then e.g. sample), so keys the other side
     // added are cleared explicitly at both levels: undoing a slice in a reused empty slot drops its audio.
     const other = (dir === 'undo' ? c.after : c.before) as Record<string, unknown> | null;
@@ -433,6 +440,7 @@ export function applyInstrumentChanges(changes: InstrumentChange[], dir: 'undo' 
       }
     }
     inst.updateInstrument(c.id, { ...next, ...update } as Parameters<typeof inst.updateInstrument>[1]);
+    restoreInstrumentName(target);
   }
 }
 

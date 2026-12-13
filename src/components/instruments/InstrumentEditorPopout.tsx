@@ -7,6 +7,7 @@
 
 import React, { useState, useCallback, useEffect } from 'react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
+import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import { getSynthInfo, getInstrumentSynthInfo } from '@constants/synthCategories';
 import { UnifiedInstrumentEditor } from './editors';
 import { TestKeyboard } from './shared';
@@ -21,6 +22,7 @@ import { Button } from '../ui/Button';
 type EditorTab = 'sound' | 'effects';
 
 export const InstrumentEditorPopout: React.FC = () => {
+  const { nameLength } = useSongCapabilities();
   const instruments = useInstrumentStore((state) => state.instruments);
   const currentInstrumentId = useInstrumentStore((state) => state.currentInstrumentId);
   const updateInstrument = useInstrumentStore((state) => state.updateInstrument);
@@ -108,6 +110,7 @@ export const InstrumentEditorPopout: React.FC = () => {
               <input
                 type="text"
                 value={currentInstrument.name}
+                maxLength={nameLength ?? undefined}
                 placeholder={instrumentDisplayName(currentInstrument)}
                 onChange={(e) => updateInstrument(currentInstrument.id, { name: e.target.value })}
                 className="bg-transparent text-text-primary font-semibold text-lg focus:outline-none focus:ring-1 focus:ring-accent-primary rounded px-1 -ml-1"

@@ -8,6 +8,7 @@ import React, { useState, useRef, useEffect, useCallback, useMemo, memo } from '
 import { namesContainArt } from '@/lib/instruments/asciiArtNames';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useUIStore } from '@stores/useUIStore';
+import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import { useShallow } from 'zustand/react/shallow';
 import { getSynthInfo, getInstrumentSynthInfo } from '@constants/synthCategories';
 import { getSynthBadge } from '@constants/channelTypeCompat';
@@ -127,6 +128,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
   onEditInstrument,
   variant = 'default',
 }) => {
+  const { nameLength } = useSongCapabilities();
   const {
     instruments,
     currentInstrumentId,
@@ -728,6 +730,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                     ref={editInputRef}
                     type="text"
                     value={editingName}
+                    maxLength={nameLength ?? undefined}
                     onChange={(e) => setEditingName(e.target.value)}
                     onBlur={handleSaveEdit}
                     onKeyDown={handleEditKeyDown}
@@ -986,6 +989,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                     ref={editInputRef}
                     type="text"
                     value={editingName}
+                    maxLength={nameLength ?? undefined}
                     onChange={(e) => setEditingName(e.target.value)}
                     onBlur={handleSaveEdit}
                     onKeyDown={handleEditKeyDown}

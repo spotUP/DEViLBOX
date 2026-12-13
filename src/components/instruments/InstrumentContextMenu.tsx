@@ -19,6 +19,7 @@ import { ContextMenu, useContextMenu, type MenuItemType } from '@components/comm
 import { RenameDialog } from '@components/common/RenameDialog';
 import { ConfirmDialog } from '@components/common/ConfirmDialog';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
+import { useSongCapabilities } from '@hooks/useSongCapabilities';
 
 interface InstrumentContextMenuProps {
   instrumentId: number;
@@ -37,6 +38,7 @@ export const InstrumentContextMenu: React.FC<InstrumentContextMenuProps> = ({
   className,
 }) => {
   const { position, open, close, isOpen } = useContextMenu();
+  const { nameLength } = useSongCapabilities();
   const instruments = useInstrumentStore((s) => s.instruments);
   const setCurrentInstrument = useInstrumentStore((s) => s.setCurrentInstrument);
   const cloneInstrument = useInstrumentStore((s) => s.cloneInstrument);
@@ -204,6 +206,7 @@ export const InstrumentContextMenu: React.FC<InstrumentContextMenuProps> = ({
         onClose={() => setShowRenameDialog(false)}
         title="Rename Instrument"
         placeholder="Enter instrument name"
+        maxLength={nameLength ?? undefined}
       />
 
       {/* Reset Confirmation Dialog */}

@@ -22,6 +22,7 @@ import { InstrumentList } from './InstrumentList';
 import * as LucideIcons from 'lucide-react';
 import { X, Check, Search, Settings, Sparkles, Music2, Save, Keyboard, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, ExternalLink, Plus } from 'lucide-react';
 import { useUIStore } from '@stores/useUIStore';
+import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { focusPopout } from '@components/ui/PopOutWindow';
 import { CollapsedPanelStrip } from '@components/ui/CollapsedPanelStrip';
@@ -58,6 +59,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
 }) => {
   // D1 phone-layout signal (coarse pointer + small screen), not raw width.
   const { isPhone } = useResponsiveSafe();
+  const { nameLength } = useSongCapabilities();
   const instruments = useInstrumentStore((state) => state.instruments);
   const currentInstrumentId = useInstrumentStore((state) => state.currentInstrumentId);
   const createInstrument = useInstrumentStore((state) => state.createInstrument);
@@ -299,6 +301,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
                 <input
                   type="text"
                   value={instrumentName}
+                  maxLength={nameLength ?? undefined}
                   onChange={(e) => setInstrumentName(e.target.value)}
                   className="px-3 py-1 text-sm bg-dark-bg border border-dark-border text-text-primary rounded focus:border-accent-primary focus:outline-none font-mono"
                   placeholder="Instrument name..."
@@ -473,6 +476,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
                         <input
                           type="text"
                           value={currentInstrument.name}
+                          maxLength={nameLength ?? undefined}
                           placeholder={instrumentDisplayName(currentInstrument)}
                           onChange={(e) => updateInstrument(currentInstrument.id, { name: e.target.value })}
                           className="bg-transparent text-text-primary font-semibold text-lg focus:outline-none focus:ring-1 focus:ring-accent-primary rounded px-1 -ml-1"

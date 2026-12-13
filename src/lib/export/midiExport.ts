@@ -435,7 +435,8 @@ function generateTrackChunk(track: MIDITrack): Uint8Array {
   // Track name meta event
   const nameBytes = new TextEncoder().encode(track.name);
   eventData.push(writeVLQ(0)); // Delta time 0
-  eventData.push(new Uint8Array([0xff, META_EVENT.TRACK_NAME, nameBytes.length]));
+  eventData.push(new Uint8Array([0xff, META_EVENT.TRACK_NAME]));
+  eventData.push(writeVLQ(nameBytes.length)); // one raw byte broke the track above 127
   eventData.push(nameBytes);
 
   // Sort events by tick
