@@ -395,6 +395,7 @@ export function furnaceToPt3(m: FurnaceModule, subsong = 0, title = '', author =
   const masks = [7, 3, 5, 6, 1, 2, 4, 0];
   let last: unknown;
   let near = 0; // the NEAR_LADDER step fit builds with
+  let carry = true; // slide pre-carry on (see glissando); its commands cost bytes, so a song near 16 KB may build better without
   // Each build with the same build at another noiseCap, for withNoise.
   const again = new Map<Pt3Song, { built: Built; refit: (noiseCap: number) => Built | null }>();
   const remember = (built: Built, refit: (noiseCap: number) => Built | null): Built => { again.set(built.song, { built, refit }); return built; };
@@ -410,7 +411,7 @@ export function furnaceToPt3(m: FurnaceModule, subsong = 0, title = '', author =
     return song;
   };
   const fit = (mask: number, room?: Room, bentKeep = new Set<string>(), noiseCap = 0): Built | null => {
-    try { return remember(buildPt3(m, subsong, title, author, mask, clock, room, bentKeep, noiseCap, near), (cap) => fit(mask, room, bentKeep, cap)); } catch (e) {
+    try { return remember(buildPt3(m, subsong, title, author, mask, clock, room, bentKeep, noiseCap, near, carry), (cap) => fit(mask, room, bentKeep, cap)); } catch (e) {
       if (!(e instanceof Error) || !e.message.startsWith('The PT3 module is')) throw e;
       last = e;
       return null;
@@ -453,21 +454,32 @@ export function furnaceToPt3(m: FurnaceModule, subsong = 0, title = '', author =
   // A cut tail goes silent, which counts double against a detuned note.
   const lostNotes = (s: Pt3Song): number => s.lossy.reduce((n, l) => n + (/^(macro release tail \(no free PT3|pitch macro on some notes|vibrato or E5 pitch on some notes \(dropped)/.test(l) ? (l.startsWith('macro') ? 2 : 1) * Number(l.slice(l.lastIndexOf(':') + 1)) : 0), 0);
   const dropped = (s: Pt3Song): number => s.lossy.reduce((n, l) => n + (/^(pitch macro on some notes|vibrato or E5 pitch on some notes \(dropped)/.test(l) ? Number(l.slice(l.lastIndexOf(':') + 1)) : 0), 0);
-  for (const mask of masks) {
-    // Near bakes share a slot only while bent samples are still dropped: each share detunes its notes a little.
-    let out: Pt3Song | null = null, best = 0;
-    for (const n of NEAR_LADDER) {
-      near = n;
-      const t = withTails(mask);
-      if (t && (!out || dropped(t) < dropped(out))) { out = t; best = n; }
-      if (!out || dropped(out) === 0) break;
+  const search = (): { song: Pt3Song; mask: number } | null => {
+    for (const mask of masks) {
+      // Near bakes share a slot only while bent samples are still dropped: each share detunes its notes a little.
+      let out: Pt3Song | null = null, best = 0;
+      for (const n of NEAR_LADDER) {
+        near = n;
+        const t = withTails(mask);
+        if (t && (!out || dropped(t) < dropped(out))) { out = t; best = n; }
+        if (!out || dropped(out) === 0) break;
+      }
+      near = best;
+      if (!out) continue;
+      out = withNoise(out);
+      if (mask !== 7) for (let ch = 0; ch < 3; ch++) if (!((mask >> ch) & 1)) out.lossy.push(`pitch slides on channel ${ch + 1} (dropped so the module fits 16 KB)`);
+      return { song: out, mask };
     }
-    near = best;
-    if (!out) continue;
-    out = withNoise(out);
-    if (mask !== 7) for (let ch = 0; ch < 3; ch++) if (!((mask >> ch) & 1)) out.lossy.push(`pitch slides on channel ${ch + 1} (dropped so the module fits 16 KB)`);
-    return out;
-  }
+    return null;
+  };
+  // The pre-carry commands cost bytes: a song at the 16 KB cap keeps it only if no slide, bend or tail is lost for it.
+  const a = search();
+  if (a && a.mask === 7 && lostNotes(a.song) === 0) return a.song;
+  carry = false;
+  const b = search();
+  const rank = (r: { song: Pt3Song; mask: number }): number[] => [masks.indexOf(r.mask), dropped(r.song), lostNotes(r.song)];
+  if (a && (!b || rank(a).every((x, k) => x <= rank(b)[k]))) return a.song;
+  if (b) return b.song;
   throw last;
 }
 
@@ -480,7 +492,10 @@ interface Room { samples: number; orns: number; keys?: Set<string> }
 /** bentFrames: out-of-tune frames each bent sample (pitch macro, vibrato or E5; by sample bytes) saves, kept or not. */
 interface Built { song: Pt3Song; samples: number; orns: number; tailUses: Map<string, number>; bentFrames: Map<string, number> }
 
-function buildPt3(m: FurnaceModule, subsong: number, title: string, author: string, slideMask: number, clock: number, room: Room = { samples: 0, orns: 0 }, bentKeep = new Set<string>(), noiseCap = MAX_SAMPLES, near = 0): Built {
+/** One channel row before packing: inline ops, the note byte (0xd0 = none), then the special command arguments. */
+type Pt3Row = { ops: number[]; note: number; args: number[] };
+
+function buildPt3(m: FurnaceModule, subsong: number, title: string, author: string, slideMask: number, clock: number, room: Room = { samples: 0, orns: 0 }, bentKeep = new Set<string>(), noiseCap = MAX_SAMPLES, near = 0, carry = true): Built {
   const lossy = new Lossy();
   const s = m.subsongs[subsong];
   if (!s) throw new Error(`subsong ${subsong} missing`);
@@ -844,8 +859,9 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   };
   /** Furnace slide over this row's ticks -> PT3 glissando arguments (delay, step lo, step hi), or null for no command.
    * PT3 plays CrTnSl + s * floor(f / d) at frame f of the row (period units added to the note period); (d, s) is the
-   * least-squares fit to the period Furnace plays at each frame, the next row's first frame included. */
-  const glissando = (st: (typeof chan)[number], spd: number, n: number): number[] | null => {
+   * least-squares fit to the period Furnace plays at each frame, the next row's first frame included.
+   * prev: the channel's previous row and its frame count, when a slide starting here may pre-carry its first step there. */
+  const glissando = (st: (typeof chan)[number], spd: number, n: number, prev?: { e: Pt3Row; delay: number }): number[] | null => {
     if (st.fnv < 0 || (st.slSpeed <= 0 && !st.gl)) return null;
     const posAt: number[] = [];
     let p = st.pos;
@@ -874,15 +890,41 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
       const [pd, ps] = st.gl.split(',').map(Number);
       if (worstCents(pd, ps) <= GLISS_REUSE_CENTS) { st.cur += ps * Math.floor(n / pd); st.glPhase = n % pd === 0; return null; }
     }
-    let best = { err: Infinity, d: 1, s: 0 };
+    // Furnace moves on tick 0 of the slide row, PT3 outputs CrTnSl before stepping it, so frame 0 of a row cannot move.
+    // A glissando on the previous row with delay = its frame count steps once (by c), after its last frame (pt3player.asm
+    // CH_NOAC), so this row starts at offset c; c and the row's (d, s) are fitted together (c = 0: no pre-carry).
+    // A note byte zeroes CrTnSl before its row's commands run, so a previous note row still carries.
+    const clamp = (v: number): number => Math.max(-32768, Math.min(32767, v));
+    const bad = (c: number, d: number, s: number): number =>
+      want.filter((w, f) => Math.abs(1200 * Math.log2(Math.max(1, b0 + c + s * Math.floor(f / d)) / Math.max(1, b0 + w))) > GLISS_REUSE_CENTS).length;
+    let best = { err: Infinity, d: 1, s: 0, c: 0 };
     for (let d = 1; d <= n; d++) {
       let num = 0, den = 0;
       want.forEach((w, f) => { const q = Math.floor(f / d); num += q * w; den += q * q; });
-      const s = den ? Math.max(-32768, Math.min(32767, Math.round(num / den))) : 0;
+      const s = den ? clamp(Math.round(num / den)) : 0;
       const err = want.reduce((a, w, f) => a + (s * Math.floor(f / d) - w) ** 2, 0);
-      if (err < best.err - 1e-9) best = { err, d, s };
+      if (err < best.err - 1e-9) best = { err, d, s, c: 0 };
     }
-    const { d, s } = best;
+    // A pre-carry is taken only when it leaves fewer frames of this row out of tune than the plain fit.
+    if (prev && !st.gl && !prev.e.ops.includes(0x01)) {
+      const s0 = Math.round(want[0]);
+      let top = { bad: bad(0, best.d, best.s), err: Infinity, d: best.d, s: best.s, c: 0 };
+      for (let c = s0 - 3; c <= s0 + 3; c++) {
+        if (c === 0) continue;
+        for (let d = 1; d <= n; d++) {
+          let num = 0, den = 0;
+          want.forEach((w, f) => { const q = Math.floor(f / d); num += q * (w - c); den += q * q; });
+          for (const s of den ? new Set([clamp(Math.floor(num / den)), clamp(Math.ceil(num / den))]) : [0]) {
+            const nb = bad(clamp(c), d, s);
+            const err = want.reduce((a, w, f) => a + (c + s * Math.floor(f / d) - w) ** 2, 0);
+            if (nb < top.bad || (nb === top.bad && top.c !== 0 && err < top.err)) top = { bad: nb, err, d, s, c: clamp(c) };
+          }
+        }
+      }
+      if (top.c !== 0) best = { err: top.err, d: top.d, s: top.s, c: top.c };
+    }
+    const { d, s, c } = best;
+    if (c !== 0 && prev) { prev.e.ops.push(0x01); prev.e.args.unshift(prev.delay, c & 0xff, (c >> 8) & 0xff); st.cur += c; }
     st.cur += s * Math.floor(n / d);
     st.gl = `${d},${s}`; st.glPhase = n % d === 0;
     return [d, s & 0xff, (s >> 8) & 0xff];
@@ -908,10 +950,14 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     return { curve, end, slid };
   };
   const channelsWithNotes = [false, false, false];
-  const patternBytes: number[][][] = []; // [order][channel]
+  const orderRows: Pt3Row[][][] = []; // [order][channel][row], packed after all orders so a later row can still add a command
+  // The rows just written and their frame count; none at the loop start (the song end plays before it on the repeat).
+  let prevRow: { e: Pt3Row[]; delay: number } | null = null;
   for (let o = 0; o < endOrder; o++) {
-    const rows: Array<{ ops: number[]; note: number; args: number[] }[]> = [[], [], []];
+    const rows: Pt3Row[][] = [[], [], []];
+    orderRows.push(rows);
     for (let r = 0; r < orderLen[o]; r++) {
+      if (o === loopOrder && r === 0) prevRow = null;
       row = timeline[rowIdx++];
       const spd = row.ticks;
       ticksAt += spd;
@@ -1067,28 +1113,29 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
           st.vol += st.volSpeed;
           if (st.vol <= 0 || st.vol >= VOL_TOP) { st.vol = Math.max(0, Math.min(VOL_TOP, st.vol)); st.volSpeed = 0; }
         }
-        const gl = slideOn(ch) ? glissando(chan[ch], spd, delay) : null;
+        const gl = slideOn(ch) ? glissando(chan[ch], spd, delay, carry && prevRow && note === 0xd0 ? { e: prevRow.e[ch], delay: prevRow.delay } : undefined) : null;
         if (gl) { ops.push(0x01); args.push(...gl); }
         // The player runs the special commands last-pushed first, so the last op's arguments come first.
         if (ch === 0 && delay !== curDelay) { curDelay = delay; ops.push(0x09); args.unshift(delay); }
         rows[ch].push({ ops, note, args });
       }
+      prevRow = { e: rows.map((c) => c[c.length - 1]), delay };
     }
-    patternBytes.push(rows.map((chRows) => {
-      const out: number[] = [];
-      let skip = -1;
-      for (let i = 0; i < chRows.length;) {
-        let j = i + 1;
-        while (j < chRows.length && chRows[j].ops.length === 0 && chRows[j].note === 0xd0) j++;
-        const want = j - i;
-        if (want !== skip) { out.push(0xb1, want); skip = want; }
-        out.push(...chRows[i].ops, chRows[i].note, ...chRows[i].args);
-        i = j;
-      }
-      out.push(0);
-      return out;
-    }));
   }
+  const patternBytes: number[][][] = orderRows.map((rows) => rows.map((chRows) => {
+    const out: number[] = [];
+    let skip = -1;
+    for (let i = 0; i < chRows.length;) {
+      let j = i + 1;
+      while (j < chRows.length && chRows[j].ops.length === 0 && chRows[j].note === 0xd0) j++;
+      const want = j - i;
+      if (want !== skip) { out.push(0xb1, want); skip = want; }
+      out.push(...chRows[i].ops, chRows[i].note, ...chRows[i].args);
+      i = j;
+    }
+    out.push(0);
+    return out;
+  }));
   for (let ch = 0; ch < CHANNELS; ch++) bentPlay(ch, frames);
 
   // Module layout.

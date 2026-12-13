@@ -37,6 +37,37 @@ describe('furnaceToPt3', () => {
     expect(partial.lossy.some((x) => x.startsWith('effect E1'))).toBe(false);
     expect(Buffer.from(partial.module).equals(Buffer.from(r.module))).toBe(false);
   });
+  it('pre-carries the first slide step onto the row before, so frame 0 of the slide row already moved (Furnace tick 0)', () => {
+    // Vectrex_Torture o2 r10 (01 08 on a held note): PT3 outputs CrTnSl before stepping it, so the step must fire after the
+    // last frame of the previous row: glissando delay = that row's 6 frames, the 0xd0 empty-row byte, then its arguments.
+    const song = (noteOnSlideRow: boolean): Uint8Array => {
+      const mod = tinyModule();
+      const rows = (mod.patterns.get('0_0_0') as unknown as { rows: { note: number; instrument: number; effects: { type: number; value: number }[] }[] }).rows;
+      rows[2].effects = [{ type: 0x01, value: 0x20 }];
+      if (noteOnSlideRow) Object.assign(rows[2], { note: 50, instrument: 0 });
+      return furnaceToPt3(mod).module;
+    };
+    const has = (m: Uint8Array, seq: number[]) => m.some((_, i) => seq.every((b, k) => m[i + k] === b));
+    expect(has(song(false), [0x01, 0xd0, 6])).toBe(true);
+    // A note byte on the slide row zeroes CrTnSl, so a pre-carry there would be lost: none is written.
+    expect(has(song(true), [0x01, 0xd0, 6])).toBe(false);
+    // Pattern break: order 0 ends at its D00 row (row 1), so that row, not the pattern's last row, plays before the slide on
+    // order 1 row 0 and takes the pre-carry; the slide row then sits at the start of pattern 1.
+    const brk = tinyModule();
+    const p0 = (brk.patterns.get('0_0_0') as unknown as { rows: { note: number; instrument: number; volume: number; effects: { type: number; value: number }[] }[] }).rows;
+    p0[1].effects = [{ type: 0x0d, value: 0 }];
+    const p1 = p0.map((c) => ({ ...c, note: -1, instrument: -1, effects: [] as { type: number; value: number }[] }));
+    p1[0].effects = [{ type: 0x01, value: 0x20 }];
+    brk.patterns.set('0_0_1', { rows: p1 } as never);
+    Object.assign(brk.subsongs[0], { ordersLen: 2, orders: [[0, 1], [0, 0], [0, 0]] });
+    const bm = furnaceToPt3(brk).module;
+    const at = bm.findIndex((_, i) => [0x01, 0xd0, 6].every((b, k) => bm[i + k] === b));
+    expect(at).toBeGreaterThan(0);
+    // The carry sits in order 0's pattern: before channel A's stream of position 1 (pattern table at the word at 103, 6 bytes a pattern).
+    const word = (o: number): number => bm[o] | (bm[o + 1] << 8);
+    const ptrA1 = word(word(103) + 2 * bm[201 + 1]);
+    expect(at).toBeLessThan(ptrA1);
+  });
   it('models non-linear slides at the song AY clock (clockSel 4 = Vectrex 1.5 MHz), not at the 1.79 MHz default', () => {
     // Vectrex_Torture ch1: Furnace slides the period register, so at 1.5 MHz the slide is 1.19x faster in pitch.
     const song = (clockSel: number | null, slide: boolean): FurnaceModule => {
