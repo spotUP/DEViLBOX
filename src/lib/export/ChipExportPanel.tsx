@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useProjectStore, useTransportStore, notify } from '@stores';
+import { useProjectStore, useTransportStore, useFormatStore, notify } from '@stores';
+import { nativeAyClock } from '../furnace/ayClock';
 import {
   ChipRecordingSession,
   exportChipMusic,
@@ -167,12 +168,15 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
 
       setRenderProgress(50);
 
+      // Register writes were captured at the song's own AY clock; the header must say so.
+      const ayClock = nativeAyClock(useFormatStore.getState().furnaceNative);
       const chipResult = await exportChipMusic(chipLogData, {
         format: chipFormat,
         title: chipTitle || metadata.name || 'Untitled',
         author: chipAuthor || metadata.author || 'Unknown',
         loopPoint: loopPointSamples,
-        vgm: { dataBlocks: chipRomBlocks },
+        vgm: { dataBlocks: chipRomBlocks, ayClock },
+        s98: { ayClock },
       });
 
       setRenderProgress(100);

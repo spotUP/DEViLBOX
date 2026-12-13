@@ -77,6 +77,8 @@ export interface S98ExportOptions {
   game?: string;
   year?: string;
   loopPoint?: number;  // Sample position for loop
+  /** AY clock of the source song (Furnace chipFlags); the fixed device default otherwise. */
+  ayClock?: number;
 }
 
 /**
@@ -106,7 +108,7 @@ function createPSFTag(options: S98ExportOptions): Uint8Array {
 /**
  * Build the S98 device info table from used chips
  */
-function buildDeviceTable(usedChips: Set<number>): {
+function buildDeviceTable(usedChips: Set<number>, ayClock?: number): {
   table: Uint8Array;
   chipIndexMap: Map<number, number>;
 } {
@@ -136,7 +138,7 @@ function buildDeviceTable(usedChips: Set<number>): {
     const offset = i * 16;
     const s98Type = devices[i].s98Type;
     view.setUint32(offset, s98Type, true);                  // Device type
-    view.setUint32(offset + 4, S98_CLOCKS[s98Type], true);  // Clock Hz
+    view.setUint32(offset + 4, Math.round(devices[i].furnaceType === FurnaceChipType.AY && ayClock ? ayClock : S98_CLOCKS[s98Type]), true);  // Clock Hz
     view.setUint32(offset + 8, 0, true);                    // Pan
     view.setUint32(offset + 12, 0, true);                   // Reserved
   }
@@ -215,7 +217,7 @@ export function exportToS98(
   }
 
   // Build device table and chip → device index map
-  const { table: deviceTable, chipIndexMap } = buildDeviceTable(usedChips);
+  const { table: deviceTable, chipIndexMap } = buildDeviceTable(usedChips, options.ayClock);
 
   // Header layout: 32 bytes fixed + device table, then data starts
   const headerSize = 32;

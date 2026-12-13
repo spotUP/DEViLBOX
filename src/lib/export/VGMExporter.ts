@@ -153,6 +153,8 @@ export interface VGMExportOptions {
   releaseDate?: string;
   sampleRate?: number;
   loopPoint?: number;  // Sample position for loop
+  /** AY8910 clock of the source song (Furnace chipFlags); the fixed default otherwise. */
+  ayClock?: number;
 }
 
 /**
@@ -423,7 +425,7 @@ export function exportToVGM(
     view.setUint32(VGM_HEADER.YMF262_CLOCK, CHIP_CLOCKS[FurnaceChipType.OPL3], true);
   }
   if (usedChips.has(FurnaceChipType.AY)) {
-    view.setUint32(VGM_HEADER.AY8910_CLOCK, CHIP_CLOCKS[FurnaceChipType.AY], true);
+    view.setUint32(VGM_HEADER.AY8910_CLOCK, Math.round(options.ayClock ?? CHIP_CLOCKS[FurnaceChipType.AY]), true);
   }
   if (usedChips.has(FurnaceChipType.GB)) {
     view.setUint32(VGM_HEADER.GB_DMG_CLOCK, CHIP_CLOCKS[FurnaceChipType.GB], true);

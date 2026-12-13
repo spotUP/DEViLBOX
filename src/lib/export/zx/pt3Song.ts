@@ -18,7 +18,7 @@ import { convertFurnaceNoteValue } from '../../import/formats/furnace/FurnacePat
 import { keyOffClearsArp } from '../furnaceKeyOn';
 import { tapBlock, header, codeBlocks, basicLoader } from './zxTap';
 import { FurnaceSpeeds } from '../furnaceSpeeds';
-import { parseChipFlags } from '../../furnace/snesDsp';
+import { AY_CLOCK_SEL, furnaceAyClock } from '../../furnace/ayClock';
 
 export interface Pt3Song { module: Uint8Array; lossy: string[]; channelsWithNotes: boolean[]; frames: number }
 
@@ -52,16 +52,6 @@ const GLISS_REUSE_CENTS = 30;
 const ZX_CLOCK = 1773400;
 /** Furnace AY clock by clockSel flag (ay.cpp setFlags; ay8930.cpp is the same except 15 = default), then customClock.
  * Non-linear slides move the period register, so their speed in Hz follows this clock (Vectrex songs use 4 = 1.5 MHz). */
-const COLOR_NTSC = 315e6 / 88, COLOR_PAL = 4433618.75;
-const AY_CLOCK_SEL = [COLOR_NTSC / 2, COLOR_PAL * 2 / 5, 1750000, 2000000, 1500000, 1000000, COLOR_NTSC / 4, COLOR_PAL * 3 / 8,
-  COLOR_PAL * 3 / 16, COLOR_PAL / 4, 2097152, COLOR_NTSC, 3600000, 20000000 / 16, 1536000, 38400 * 13 * 4];
-function furnaceAyClock(m: FurnaceModule): number {
-  const f = parseChipFlags(m.chipFlags?.[0]);
-  const custom = Number(f.get('customClock') ?? 0);
-  if (custom > 0) return custom;
-  const sel = Number(f.get('clockSel') ?? 0);
-  return (m.systems[0] === AY8930 && sel === 15 ? undefined : AY_CLOCK_SEL[sel]) ?? AY_CLOCK_SEL[0];
-}
 
 /** Octave-1 tone periods (PT3 notes 0..11) the player depacks, by header table number; table 2 differs between
  * versions 3.0..3.4r (old, header version 3) and 3.4x+ (new, version 6). From MM-PTxPlay.asm T_PACK/NT_DATA; the
@@ -496,7 +486,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   if (!s) throw new Error(`subsong ${subsong} missing`);
   if (m.systems[0] !== AY8910 && m.systems[0] !== AY8930) throw new Error(`first chip is system ${m.systems[0]}, not an AY`);
   if (m.systems[0] === AY8930) lossy.add('AY8930 enhanced mode (played as AY-3-8910)');
-  const srcClock = furnaceAyClock(m);
+  const srcClock = furnaceAyClock(m.chipFlags?.[0], m.systems[0] === AY8930);
   for (const sys of m.systems.slice(1)) lossy.add(`second chip system ${sys} (channels dropped; one AY only)`);
   if (m.subsongs.length > 1) lossy.add('other subsongs (only one exported)');
   const baseHz = s.hz > 0 ? s.hz : FRAME_HZ;
