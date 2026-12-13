@@ -28,6 +28,7 @@ export const formatReplayerSynthEntries: Record<string, SynthInfo> = {
   JxsWasmSynth: replayer('JxsWasmSynth', 'JayTrax Replayer', 'JayTrax song instrument on the native replayer', ['Chiptune', 'Module editing'], ['chiptune-computer']),
   MonotoneWasmSynth: replayer('MonotoneWasmSynth', 'MONOTONE Replayer', 'MONOTONE PC speaker tracker instrument on the native replayer', ['PC speaker', 'Module editing'], ['chiptune-computer']),
   PieceWasmSynth: replayer('PieceWasmSynth', 'Aquaplus P/ECE Replayer', 'Aquaplus P/ECE handheld music driver instrument on the native replayer', ['Handheld', 'Module editing'], ['chiptune-console']),
+  ProTrekkrSynth: replayer('ProTrekkrSynth', 'ProTrekkr Synth', 'ProTrekkr / NoiseTrekker instrument (synth, sample splits) on the native replayer', PC, ['chiptune-computer']),
   RonKlarenWasmSynth: replayer('RonKlarenWasmSynth', 'Ron Klaren Replayer', 'Ron Klaren Sound Module instrument on the native replayer', AMIGA, ['chiptune-computer']),
   SoundControlWasmSynth: replayer('SoundControlWasmSynth', 'Sound Control Replayer', 'Sound Control instrument on the native replayer', AMIGA, ['chiptune-computer']),
   SoundFactory2WasmSynth: replayer('SoundFactory2WasmSynth', 'Sound Factory 2 Replayer', 'Sound Factory 2 instrument on the native replayer', AMIGA, ['chiptune-computer']),

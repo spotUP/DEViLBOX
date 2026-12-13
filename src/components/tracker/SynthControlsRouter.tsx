@@ -38,6 +38,7 @@ import { DEFAULT_SFIZZ } from '@engine/sfizz/SfizzSynth';
 import { DEFAULT_ZYNADDSUBFX } from '@engine/zynaddsubfx/ZynAddSubFXSynth';
 import { deepMerge } from '@lib/migration';
 import { pushGTUltraInstrument } from '@stores/useGTUltraStore';
+import { WASM_FORMAT_DESCRIPTORS } from '@components/instruments/controls/WasmParamEditor';
 import { isMAMEChipType } from '@constants/chipParameters';
 import { SYNTH_REGISTRY } from '@engine/vstbridge/synth-registry';
 import { getInstrumentLayout } from '@/constants/synthLayouts';
@@ -250,6 +251,9 @@ const CMIControls = lazy(() =>
 );
 const MAMEControls = lazy(() =>
   import('@components/instruments/controls/MAMEControls').then(m => ({ default: m.MAMEControls }))
+);
+const WasmParamEditorWrapper = lazy(() =>
+  import('@components/instruments/controls/WasmParamEditorWrapper').then(m => ({ default: m.WasmParamEditorWrapper }))
 );
 const FurnaceControls = lazy(() =>
   import('@components/instruments/controls/FurnaceControls').then(m => ({ default: m.FurnaceControls }))
@@ -664,6 +668,11 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
     if (synthType === 'Furnace' || synthType.startsWith('Furnace')) {
       const cfg = deepMerge(DEFAULT_FURNACE, instrument.furnace || {});
       return <FurnaceControls config={cfg} instrumentId={instrument.id} onChange={(u) => onUpdate({ furnace: { ...cfg, ...u } })} />;
+    }
+
+    // ── Descriptor-driven WASM replayer synths (same editor SynthTypeDispatcher shows) ──
+    if (WASM_FORMAT_DESCRIPTORS[synthType]) {
+      return <WasmParamEditorWrapper synthType={synthType} instrument={instrument} onChange={onUpdate} />;
     }
 
     // ── Synths with declarative layouts (DOMSynthPanel) ──
