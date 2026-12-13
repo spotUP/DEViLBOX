@@ -5,12 +5,11 @@
  * importChoice, owner decision D1) through useImportRequestStore, or the
  * toolbar opens it empty and the person picks a file inside. The dialog's
  * Import hands its choices back to the open that asked, or - opened empty - to
- * a new openSong. It writes no settings (D4). Furnace and MIDI files get their
- * own dialog because they take their own settings.
+ * a new openSong. It writes no settings (D4). MIDI files get their own dialog
+ * because they take their own settings.
  */
 import React, { useCallback } from 'react';
 import { ImportModuleDialog, type ImportOptions } from '@components/dialogs/ImportModuleDialog';
-import { ImportFurnaceDialog } from '@components/dialogs/ImportFurnaceDialog';
 import { ImportMIDIDialog } from '@components/dialogs/ImportMIDIDialog';
 import type { ModuleInfo } from '@lib/import/ModuleLoader';
 import { openSong } from '@/lib/song/openSong';
@@ -49,9 +48,6 @@ export const ImportDialogHost: React.FC<ImportDialogHostProps> = ({ open, onClos
     if (!result.ok && !result.cancelled) reportLoadFailure(`${file.name}: ${result.error}`);
   }, []);
 
-  if (/\.(fur|dmf)$/i.test(fileName)) {
-    return <ImportFurnaceDialog isOpen={isOpen} onClose={close} onImport={importChosen} initialFile={request?.prepared.file ?? null} />;
-  }
   if (/\.(mid|midi)$/i.test(fileName)) {
     return <ImportMIDIDialog isOpen={isOpen} onClose={close} onImport={importChosen} initialFile={request?.prepared.file ?? null} />;
   }

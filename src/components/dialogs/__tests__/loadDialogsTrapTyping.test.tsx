@@ -12,7 +12,6 @@ import { FileBrowser } from '../FileBrowser';
 import { ImportModuleDialog } from '../ImportModuleDialog';
 import { ImportAudioDialog } from '../ImportAudioDialog';
 import { ImportMIDIDialog } from '../ImportMIDIDialog';
-import { ImportFurnaceDialog } from '../ImportFurnaceDialog';
 import { ImportTD3Dialog } from '../ImportTD3Dialog';
 import { ImportDBXDialog } from '../ImportDBXDialog';
 import { ImportInstrumentDialog } from '../ImportInstrumentDialog';
@@ -28,7 +27,6 @@ const DIALOGS: Array<[string, () => React.ReactElement]> = [
   ['module import', () => <ImportModuleDialog isOpen onClose={noop} onImport={noop} />],
   ['audio import', () => <ImportAudioDialog isOpen onClose={noop} />],
   ['MIDI import', () => <ImportMIDIDialog isOpen onClose={noop} onImport={noop} />],
-  ['Furnace import', () => <ImportFurnaceDialog isOpen onClose={noop} onImport={noop} />],
   ['TD-3 import', () => <ImportTD3Dialog isOpen onClose={noop} onImport={noop} />],
   ['DBX import', () => <ImportDBXDialog isOpen file={file} onConfirm={noop} onCancel={noop} />],
   ['instrument import', () => <ImportInstrumentDialog isOpen file={file} onConfirm={noop} onCancel={noop} />],

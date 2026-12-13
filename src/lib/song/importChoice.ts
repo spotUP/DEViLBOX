@@ -17,8 +17,8 @@ import type { PreparedSong } from '@/lib/song/openSong';
 /** Formats whose song needs an external Instruments/ or Samples/ folder beside it. */
 const MULTI_FILE_FORMAT_KEYS: ReadonlySet<string> = new Set(['iffSmus', 'zoundMonitor']);
 
-/** Files that have a dialog of their own because they take settings. */
-const OWN_DIALOG = /\.(fur|dmf|mid|midi)$/i;
+/** Files that have a dialog of their own because they take settings. Furnace songs take none and load straight in. */
+const OWN_DIALOG = /\.(mid|midi)$/i;
 
 /** The names a module expects beside it, from the one companion resolver (bob4e.dum -> bob4e.ins). */
 export function expectedCompanion(filename: string, head?: Uint8Array): { names: string[]; description: string } | null {
