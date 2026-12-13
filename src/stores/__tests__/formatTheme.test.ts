@@ -118,6 +118,16 @@ describe('themeSnapshot cursor roles', () => {
       expect([s.bg, s.rowNormal].map(c => c.toLowerCase()), key).not.toContain(s.rowCurrent.toLowerCase());
     }
   });
+  it('shows the caret box on the edit-row bar in every format look (StarTrekker, PreTracker, klystrack)', () => {
+    const bad: string[] = [];
+    for (const reg of [formatThemeRegistry, pt23LookRegistry()]) {
+      for (const key of Object.keys(reg.formats)) {
+        const s = themeSnapshot(resolveTheme(modernTheme, modernTheme, on([key]), reg));
+        if ((s.cursorBg ?? s.accent).toLowerCase() === s.rowCurrent.toLowerCase()) bad.push(key);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
 });
 
 describe('themeSnapshot edit-row bar bevel', () => {

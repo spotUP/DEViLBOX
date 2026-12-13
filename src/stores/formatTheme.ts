@@ -295,6 +295,10 @@ function rowBevel(theme: Theme): ThemeSnapshot['rowBevel'] {
 /** The colours the WebGL pattern renderer worker receives, from a resolved theme. */
 export function themeSnapshot(theme: Theme): ThemeSnapshot {
   const c = theme.colors;
+  // A caret in the bar's own colour vanishes on it (card looks set cursorBg = cur): draw it inverse, bar text on bar colour.
+  const barText = c.trackerCursorRowText ?? c.text;
+  const caretOnBar = (c.trackerCursorBg ?? c.accent).toLowerCase() === c.trackerRowCurrent.toLowerCase()
+    && barText.toLowerCase() !== c.trackerRowCurrent.toLowerCase();
   return {
     accent:              c.accent,
     accentSecondary:     c.accentSecondary,
@@ -313,8 +317,8 @@ export function themeSnapshot(theme: Theme): ThemeSnapshot {
     textInstrument:      c.cellInstrument,
     textVolume:          c.cellVolume,
     textEffect:          c.cellEffect,
-    cursorBg:            c.trackerCursorBg,
-    cursorText:          c.trackerCursorText,
+    cursorBg:            caretOnBar ? barText : c.trackerCursorBg,
+    cursorText:          caretOnBar ? c.trackerRowCurrent : c.trackerCursorText,
     cursorRowText:       c.trackerCursorRowText,
     textEffectParam:     c.trackerEffectParam,
     font:                theme.layers?.font && { family: theme.layers.font.family, sizePx: GRID_CELL_UNITS, cellPx: theme.layers.font.cellPx, rowPx: gridRowUnits(theme.layers.font), url: theme.layers.font.url, big: theme.layers.font.big },
