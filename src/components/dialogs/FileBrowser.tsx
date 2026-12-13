@@ -425,7 +425,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                           <History size={14} />
                         </Button>
                       )}
-                      {!pickMode && <Button variant="ghost" size="sm"
+                      {!pickMode && nav.canDelete(file) && <Button variant="ghost" size="sm"
                         onClick={(e) => {
                           e.stopPropagation();
                           nav.handleDelete(file);

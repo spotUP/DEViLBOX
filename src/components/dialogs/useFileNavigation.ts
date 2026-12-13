@@ -787,7 +787,13 @@ export function useFileNavigation({
   };
 
   // Delete file
+  // Only cloud files and files from the user's opened local folder can be deleted;
+  // bundled and server library songs are read-only.
+  const canDelete = (file: FileItem) =>
+    (file.source === 'cloud' && !!file.cloudId) || !!file.handle;
+
   const handleDelete = async (file: FileItem) => {
+    if (!canDelete(file)) return;
     if (!confirm(`Delete "${file.name}"?`)) return;
 
     try {
@@ -798,7 +804,7 @@ export function useFileNavigation({
       }
 
       const dirHandle = getCurrentDirectory();
-      if (dirHandle) {
+      if (dirHandle && file.handle) {
         await deleteFile(file.name, dirHandle);
       }
       loadFiles();
@@ -823,6 +829,7 @@ export function useFileNavigation({
     setError,
     selectedFile,
     setSelectedFile,
+    canDelete,
     saveFilename,
     setSaveFilename,
     hasFilesystemAccess,
