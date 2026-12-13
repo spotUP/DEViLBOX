@@ -194,7 +194,7 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
         ym: { ayClock },
         psg: { ayClock },
         taym: { ayClock, ym2149: nativeAyYm2149(native), ayClock2, ym2149Chip2: nativeAyYm2149(native, 1) },
-        ...(ntsc === undefined ? {} : { sap: { ntsc } }),
+        ...(ntsc === undefined ? {} : { sap: { ntsc, tickHz: native?.subsongs[native.activeSubsong]?.hz } }),
       });
 
       setRenderProgress(100);

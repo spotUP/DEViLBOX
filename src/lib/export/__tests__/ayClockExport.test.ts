@@ -112,6 +112,38 @@ describe('SAP timing from the Furnace POKEY clockSel', () => {
     expect(nativePokeyNtsc({ chipIds: [P], chipFlags: ['clockSel=1'] })).toBe(false);
     expect(nativePokeyNtsc({ chipIds: [FurnaceDispatchPlatform.AY8910] })).toBeUndefined();
   });
+
+  const sapParts = (sap: Uint8Array) => {
+    const bin = sap.findIndex((b, i) => b === 0xff && sap[i + 1] === 0xff) + 2;
+    return { head: new TextDecoder().decode(sap.slice(0, bin)), data: [...sap.slice(bin)] };
+  };
+  const ticks: RegisterWrite[] = [
+    { timestamp: 0, chipType: FurnaceChipType.POKEY, port: 0, data: 0x10 },
+    { timestamp: 735, chipType: FurnaceChipType.POKEY, port: 0, data: 0x20 }, // tick 1 of a 60 Hz song
+  ];
+
+  it('a 60 Hz NTSC song (combat_vehicle_pokey.fur: clockSel 0, hz 60) keeps the default frame and no FASTPLAY', () => {
+    const sap = exportToSAP(ticks, { ntsc: true, tickHz: 60, date: '2026' });
+    expect([...sap]).toEqual([...exportToSAP(ticks, { ntsc: true, date: '2026' })]);
+    expect(sapParts(sap).head).toContain('NTSC');
+    expect(sapParts(sap).head).not.toContain('FASTPLAY');
+  });
+
+  it('a 60 Hz song on a PAL POKEY gets FASTPLAY 259 and one frame per tick, so tick 1 is not folded into frame 0', () => {
+    const { head, data } = sapParts(exportToSAP(ticks, { tickHz: 60 }));
+    expect(head).toContain('FASTPLAY 259'); // 1773447 / 114 / 60
+    expect(head).not.toContain('NTSC');
+    expect(data.length).toBe(2 * 9);
+    expect([data[0], data[9]]).toEqual([0x10, 0x20]);
+  });
+
+  it('a 50 Hz song on an NTSC POKEY (314 lines/tick > 312) plays each tick twice at FASTPLAY 157', () => {
+    const w: RegisterWrite[] = [ticks[0], { ...ticks[1], timestamp: 882 }];
+    const { head, data } = sapParts(exportToSAP(w, { ntsc: true, tickHz: 50 }));
+    expect(head).toContain('FASTPLAY 157');
+    expect(data.length).toBe(3 * 9); // 100 Hz frames: tick 1 starts at frame 2
+    expect([data[0], data[9], data[18]]).toEqual([0x10, 0x10, 0x20]);
+  });
 });
 
 describe('SAP picks POKEY writes', () => {

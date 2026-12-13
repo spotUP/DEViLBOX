@@ -54,6 +54,22 @@ export interface SAPExportOptions {
   ntsc?: boolean;       // NTSC timing (default: PAL)
   fastplay?: number;    // Lines per frame (default: 312 PAL, 262 NTSC)
   loopPoint?: number;   // Frame number for loop
+  tickHz?: number;      // Song tick rate (Furnace subsong hz): one data frame per tick, FASTPLAY set to match
+}
+
+/**
+ * Data frame rate and FASTPLAY line count. Without tickHz: one frame per video frame (50/60), no FASTPLAY.
+ * With tickHz: frames at the song's tick rate, FASTPLAY = scanlines per tick (POKEY clock / 114 per line),
+ * repeating each tick k times when one tick is longer than the 312 lines a SAP player call may span.
+ */
+function sapTiming(options: SAPExportOptions): { fps: number; fastplay?: number } {
+  const ntsc = !!options.ntsc;
+  const hz = options.tickHz;
+  if (!hz || hz <= 0) return { fps: ntsc ? 60 : 50, fastplay: options.fastplay };
+  const lineRate = (ntsc ? POKEY_CLOCKS.NTSC : POKEY_CLOCKS.PAL) / 114;
+  const fps = hz * Math.ceil(lineRate / hz / 312);
+  const lines = Math.round(lineRate / fps);
+  return { fps, fastplay: options.fastplay ?? (lines === (ntsc ? 262 : 312) ? undefined : lines) };
 }
 
 /**
@@ -83,9 +99,10 @@ function buildSAPHeader(
     lines.push('STEREO');
   }
 
-  // Fastplay (frames per interrupt)
-  if (options.fastplay) {
-    lines.push(`FASTPLAY ${options.fastplay}`);
+  // Fastplay (scanlines per player call)
+  const { fps, fastplay } = sapTiming(options);
+  if (fastplay) {
+    lines.push(`FASTPLAY ${fastplay}`);
   }
 
   // Number of subsongs
@@ -97,7 +114,7 @@ function buildSAPHeader(
   }
 
   // Duration in frames (for players that support it)
-  lines.push(`TIME ${formatTime(frameCount, options.ntsc ? 60 : 50)}`);
+  lines.push(`TIME ${formatTime(frameCount, fps)}`);
 
   // Empty line before binary data
   lines.push('');
@@ -145,8 +162,7 @@ function buildRawPOKEYData(
   writes: RegisterWrite[],
   options: SAPExportOptions
 ): { data: Uint8Array; frameCount: number } {
-  const fps = options.ntsc ? 60 : 50;
-  const samplesPerFrame = 44100 / fps;
+  const samplesPerFrame = 44100 / sapTiming(options).fps;
 
   // POKEY writes only: TIA or any other chip's registers poured into POKEY registers are garbage
   const allWrites = writes.filter(w => w.chipType === FurnaceChipType.POKEY);
