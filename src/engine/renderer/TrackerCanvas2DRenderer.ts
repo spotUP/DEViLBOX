@@ -35,7 +35,7 @@ import {
   CHANNEL_COLOR_TINT_ALPHA, CHANNEL_STRIPE_ALPHA, CURSOR_CHANNEL_TINT_ALPHA,
   MUTED_OVERLAY_ALPHA, MUTED_TEXT_ALPHA, isStripedChannel,
 } from './channelOverlayStyle';
-import { noteValueToPitch, pitchName } from '@/lib/tracker/noteValue';
+import { formatNoteText, noteValueToPitch, pitchName } from '@/lib/tracker/noteValue';
 
 const ROW_HEIGHT   = 24;
 const CHAR_WIDTH   = 10;
@@ -343,7 +343,7 @@ export class TrackerCanvas2DRenderer {
             let str: string;
             if (col.type === 'note') {
               const table = NOTE_CACHE.get(displayOffset) ?? buildNoteTable(displayOffset);
-              str = isEmpty ? '---' : (table[val] ?? '???');
+              str = isEmpty ? '---' : formatNoteText(col, val, table);
             } else {
               switch (col.hexDigits) {
                 case 1:  str = isEmpty ? '·' : (HEX1[val & 0xF] ?? '0'); break;

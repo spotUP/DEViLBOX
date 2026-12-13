@@ -158,6 +158,13 @@ export interface ColumnSpec {
   emptyValue: number;
   color: [number, number, number, number];
   emptyColor: [number, number, number, number];
+  /** type 'note': the value meaning C-0 on the column's own scale (ColumnDef.noteBase); absent = grid note values. */
+  noteBase?: number;
+  /** type 'note': the column's pitch range in semitones above C-0 (ColumnDef.noteMin / noteCount). */
+  noteMin?: number;
+  noteCount?: number;
+  /** type 'note' with noteBase: the column formatter's text per value 0..255, for the non-pitch values. */
+  noteText?: string[];
 }
 
 // ─── Channel layout ───────────────────────────────────────────────────────────

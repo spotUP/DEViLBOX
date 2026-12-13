@@ -150,3 +150,21 @@ export function lowOctaveExportRefusal(patterns: Parameters<typeof countLowOctav
   return `${format} has no notes below C-0, and this song has ${n} note${n === 1 ? '' : 's'} in the octave below it (c_1 to b_1). `
     + 'Transpose them up an octave, or export to a format that holds them (MIDI, or the song\'s own format).';
 }
+
+/**
+ * Text a format note column draws for a stored value. A column on its own scale (`noteBase` given, e.g. GoatTracker
+ * 0x60 = C-0) is moved onto the grid's note values (1 = C-0) so `table` (with the song's display offset) names it;
+ * its non-pitch values (keyoff, keyon) come from the column's own formatter text. Without `noteBase` the value is
+ * already a grid note value. The XM table indexed by a raw GoatTracker byte named octaves 10+ ("F-12"), four glyphs in
+ * a three-glyph column, over the instrument digits (owner, 2026-12-13).
+ */
+export function formatNoteText(
+  col: { noteBase?: number; noteMin?: number; noteCount?: number; noteText?: readonly string[] },
+  val: number, table: readonly string[],
+): string {
+  if (col.noteBase === undefined) return table[val] ?? '---';
+  const semis = val - col.noteBase;
+  const min = col.noteMin ?? 0;
+  if (semis >= min && semis < min + (col.noteCount ?? NOTE_HIGHEST)) return table[semis + 1] ?? '---';
+  return col.noteText?.[val] ?? '---';
+}

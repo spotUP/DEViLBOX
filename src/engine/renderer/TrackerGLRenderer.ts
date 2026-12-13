@@ -34,7 +34,7 @@ import { DL_EFFECT_GLYPH } from '@/lib/import/formats/daveLoweEffectGlyphs';
 import { columnChars, computeCaretRect, computeFieldRect, FIELD_OUTLINE_STYLE, noteColGroupWidth } from '@/lib/tracker/caretGeometry';
 import { effectCellWidth, emptyEffectText, furnaceEffectText } from '@/lib/tracker/effectNotation';
 import { anySoloActive, isChannelDimmed } from '@/lib/tracker/channelDim';
-import { noteValueToPitch, pitchName } from '@/lib/tracker/noteValue';
+import { formatNoteText, noteValueToPitch, pitchName } from '@/lib/tracker/noteValue';
 import { editBarRow, editRowWindow } from '@/lib/tracker/editRowAnchor';
 import { DUB_PART_RGB } from '@/constants/dubPartColors';
 import type {
@@ -917,7 +917,7 @@ export class TrackerGLRenderer {
 
             let str: string;
             if (col.type === 'note') {
-              str = isEmpty ? '---' : (noteTable[val] ?? '---');
+              str = isEmpty ? '---' : formatNoteText(col, val, noteTable);
             } else if (isEmpty) {
               // Show dots for empty hex cells, matching normal mode
               switch (col.hexDigits) {

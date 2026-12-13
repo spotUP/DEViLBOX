@@ -63,6 +63,7 @@ export const GTU_COLUMNS: ColumnDef[] = [
     emptyValue: GT_REST, // GoatTracker's empty note byte; 0 is not a GT note value
     formatter: gtNoteToString,
     noteBase: GT_FIRSTNOTE,
+    noteCount: GT_LASTNOTE - GT_FIRSTNOTE + 1, // C-0..G#7; 0xBD+ are REST/keyoff/keyon
   },
   {
     key: 'instrument',

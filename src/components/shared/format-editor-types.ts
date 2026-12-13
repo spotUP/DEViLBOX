@@ -196,7 +196,16 @@ export function toColumnSpec(col: ColumnDef): ColumnSpec {
     // A format palette, when active, owns the column text colour (same roles as the standard grid).
     color: parseColorToRgba(formatColumnColor(useThemeStore.getState().getCurrentTheme(), col) ?? col.color),
     emptyColor: parseColorToRgba(col.emptyColor),
+    ...(col.type === 'note' && col.noteBase !== undefined ? { noteBase: col.noteBase, noteMin: col.noteMin, noteCount: col.noteCount, noteText: noteTextTable(col.formatter) } : {}),
   };
+}
+
+const NOTE_TEXT_CACHE = new WeakMap<(value: number) => string, string[]>();
+/** The formatter's text for every byte value, built once per formatter (toColumnSpec runs on every UI post). */
+function noteTextTable(formatter: (value: number) => string): string[] {
+  let t = NOTE_TEXT_CACHE.get(formatter);
+  if (!t) { t = Array.from({ length: 256 }, (_, v) => formatter(v)); NOTE_TEXT_CACHE.set(formatter, t); }
+  return t;
 }
 
 /**
