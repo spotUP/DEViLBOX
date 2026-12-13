@@ -18,6 +18,7 @@ import { convertFurnaceNoteValue } from '../../import/formats/furnace/FurnacePat
 import { keyOffClearsArp } from '../furnaceKeyOn';
 import { tapBlock, header, codeBlocks, basicLoader } from './zxTap';
 import { FurnaceSpeeds } from '../furnaceSpeeds';
+import { parseChipFlags } from '../../furnace/snesDsp';
 
 export interface Pt3Song { module: Uint8Array; lossy: string[]; channelsWithNotes: boolean[]; frames: number }
 
@@ -49,9 +50,18 @@ const FRAME_HZ = 50;
 /** A running glissando is kept for the next row while its worst frame stays this close (the checker allows 35). */
 const GLISS_REUSE_CENTS = 30;
 const ZX_CLOCK = 1773400;
-/** Furnace's default AY clock (clockSel 0). Notes below its 12-bit period floor play at period 4095 in Furnace too.
- * shortcut: clockSel flags are not read, upgrade when a song sets another AY clock. */
-const FURNACE_AY_CLOCK = 1789773;
+/** Furnace AY clock by clockSel flag (ay.cpp setFlags; ay8930.cpp is the same except 15 = default), then customClock.
+ * Non-linear slides move the period register, so their speed in Hz follows this clock (Vectrex songs use 4 = 1.5 MHz). */
+const COLOR_NTSC = 315e6 / 88, COLOR_PAL = 4433618.75;
+const AY_CLOCK_SEL = [COLOR_NTSC / 2, COLOR_PAL * 2 / 5, 1750000, 2000000, 1500000, 1000000, COLOR_NTSC / 4, COLOR_PAL * 3 / 8,
+  COLOR_PAL * 3 / 16, COLOR_PAL / 4, 2097152, COLOR_NTSC, 3600000, 20000000 / 16, 1536000, 38400 * 13 * 4];
+function furnaceAyClock(m: FurnaceModule): number {
+  const f = parseChipFlags(m.chipFlags?.[0]);
+  const custom = Number(f.get('customClock') ?? 0);
+  if (custom > 0) return custom;
+  const sel = Number(f.get('clockSel') ?? 0);
+  return (m.systems[0] === AY8930 && sel === 15 ? undefined : AY_CLOCK_SEL[sel]) ?? AY_CLOCK_SEL[0];
+}
 
 /** Octave-1 tone periods (PT3 notes 0..11) the player depacks, by header table number; table 2 differs between
  * versions 3.0..3.4r (old, header version 3) and 3.4x+ (new, version 6). From MM-PTxPlay.asm T_PACK/NT_DATA; the
@@ -67,10 +77,10 @@ interface Tuning { version: number; table: number; periods: number[]; noteOffset
 /** clock scales the table the way the Vectrex exporter retunes it (pt3Tables.ts): periods x clock / ZX_CLOCK. */
 const pt3Period = (t: Tuning, n: number, clock = ZX_CLOCK): number => t.periods[n % 12] * (clock / ZX_CLOCK) / 2 ** Math.floor(n / 12);
 /** Hz Furnace plays for note nv (C-0 = 0, A-4 = 57), period floor of the 12-bit AY counter included. */
-const furnaceHz = (tuningHz: number, nv: number): number => Math.max(FURNACE_AY_CLOCK / (16 * 4095), tuningHz * 2 ** ((nv - 57) / 12));
+const furnaceHz = (tuningHz: number, nv: number, ayClock = AY_CLOCK_SEL[0]): number => Math.max(ayClock / (16 * 4095), tuningHz * 2 ** ((nv - 57) / 12));
 /** Table, version and note offset with the smallest worst-case pitch error over the notes the song uses. The residual
  * is a PT3 limit: the player has four fixed tone tables and no fine tune. */
-function pickTuning(tuningHz: number, notes: number[], clock = ZX_CLOCK): Tuning {
+function pickTuning(tuningHz: number, notes: number[], clock = ZX_CLOCK, ayClock = AY_CLOCK_SEL[0]): Tuning {
   const hz = tuningHz > 0 ? tuningHz : 440;
   const used = notes.length ? notes : [48, 57, 60];
   let best: Tuning | undefined;
@@ -80,7 +90,7 @@ function pickTuning(tuningHz: number, notes: number[], clock = ZX_CLOCK): Tuning
     for (const nv of used) {
       const n = nv - k;
       if (n < 0 || n > 95) continue;
-      worst = Math.max(worst, Math.abs(1200 * Math.log2(clock / (16 * pt3Period(cand, n, clock)) / furnaceHz(hz, nv))));
+      worst = Math.max(worst, Math.abs(1200 * Math.log2(clock / (16 * pt3Period(cand, n, clock)) / furnaceHz(hz, nv, ayClock))));
     }
     cand.cents = worst;
     if (!best || worst < best.cents - 1e-9) best = cand;
@@ -486,6 +496,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   if (!s) throw new Error(`subsong ${subsong} missing`);
   if (m.systems[0] !== AY8910 && m.systems[0] !== AY8930) throw new Error(`first chip is system ${m.systems[0]}, not an AY`);
   if (m.systems[0] === AY8930) lossy.add('AY8930 enhanced mode (played as AY-3-8910)');
+  const srcClock = furnaceAyClock(m);
   for (const sys of m.systems.slice(1)) lossy.add(`second chip system ${sys} (channels dropped; one AY only)`);
   if (m.subsongs.length > 1) lossy.add('other subsongs (only one exported)');
   const baseHz = s.hz > 0 ? s.hz : FRAME_HZ;
@@ -682,14 +693,14 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     const nv = cell ? convertFurnaceNoteValue(cell) : -1;
     if (nv >= 0 && nv < 253) used.add(nv);
   }
-  const tune = pickTuning(m.tuning, [...used], clock);
+  const tune = pickTuning(m.tuning, [...used], clock, srcClock);
   if (tune.cents > 35) lossy.add(`tone table off by up to ${Math.round(tune.cents)} cents (PT3 has four fixed tables, no fine tune)`);
   /** PT3 note and sample tone offset for Furnace note nv: past C-1..B-8 the edge note plays with the period difference. */
   const placeNote = (nv: number): { n: number; shift: number } => {
     const n = nv - tune.noteOffset;
     if (n >= 0 && n <= 95) return { n, shift: 0 };
     const edge = n < 0 ? 0 : 95;
-    const want = Math.max(1, Math.min(4095, Math.round(clock / (16 * furnaceHz(m.tuning > 0 ? m.tuning : 440, nv)))));
+    const want = Math.max(1, Math.min(4095, Math.round(clock / (16 * furnaceHz(m.tuning > 0 ? m.tuning : 440, nv, srcClock)))));
     return { n: edge, shift: want - Math.round(pt3Period(tune, edge, clock)) };
   };
 
@@ -809,8 +820,8 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   };
   const tuneHz = m.tuning > 0 ? m.tuning : 440;
   // Slide position: 1/128 note (linear) or Furnace AY period (non-linear, so pitch up = smaller value).
-  const toPos = (nv: number): number => (linear ? nv * 128 : FURNACE_AY_CLOCK / (16 * furnaceHz(tuneHz, nv)));
-  const posHz = (pos: number): number => (linear ? furnaceHz(tuneHz, pos / 128) : FURNACE_AY_CLOCK / (16 * Math.max(1, pos)));
+  const toPos = (nv: number): number => (linear ? nv * 128 : srcClock / (16 * furnaceHz(tuneHz, nv, srcClock)));
+  const posHz = (pos: number): number => (linear ? furnaceHz(tuneHz, pos / 128, srcClock) : srcClock / (16 * Math.max(1, pos)));
   const up = linear ? 1 : -1;
   // Hardware envelope: one generator per chip, shape (R13) and period are chip state in Furnace and in PT3.
   let envShape = 0, envPeriod = 0;
@@ -835,7 +846,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     if (num > 0 && den > 0) {
       const tone = Math.max(0, Math.min(4095, Math.round(pt3Period(tune, Math.max(0, Math.min(95, st.n + arpOff)), clock)) + st.shift));
       period = Math.floor(Math.floor((tone * den) / num) / 16);
-    } else period = Math.round(((fixedM ?? envPeriod) * clock) / FURNACE_AY_CLOCK);
+    } else period = Math.round(((fixedM ?? envPeriod) * clock) / srcClock);
     period = Math.max(0, Math.min(0xffff, period));
     // Shapes 0-3 play as 9 and 4-7 as 15 on the AY; PT3 has no 0x10 + 0 envelope byte.
     const shape = envShape < 4 ? 9 : envShape < 8 ? 15 : envShape;

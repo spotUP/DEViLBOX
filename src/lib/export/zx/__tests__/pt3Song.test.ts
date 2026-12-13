@@ -37,6 +37,20 @@ describe('furnaceToPt3', () => {
     expect(partial.lossy.some((x) => x.startsWith('effect E1'))).toBe(false);
     expect(Buffer.from(partial.module).equals(Buffer.from(r.module))).toBe(false);
   });
+  it('models non-linear slides at the song AY clock (clockSel 4 = Vectrex 1.5 MHz), not at the 1.79 MHz default', () => {
+    // Vectrex_Torture ch1: Furnace slides the period register, so at 1.5 MHz the slide is 1.19x faster in pitch.
+    const song = (clockSel: number | null, slide: boolean): FurnaceModule => {
+      const mod = Object.assign(tinyModule(), { version: 240, compatFlags: { linearPitch: 0 } });
+      if (clockSel !== null) Object.assign(mod, { chipFlags: [`clockSel=${clockSel}\n`] });
+      const rows = (mod.patterns.get('0_0_0') as unknown as { rows: { effects: { type: number; value: number }[] }[] }).rows;
+      if (slide) rows[1].effects = [{ type: 0x02, value: 0x20 }];
+      return mod;
+    };
+    const bytes = (m: FurnaceModule) => Buffer.from(furnaceToPt3(m).module);
+    expect(bytes(song(4, false)).equals(bytes(song(null, false)))).toBe(true);
+    expect(bytes(song(0, true)).equals(bytes(song(null, true)))).toBe(true);
+    expect(bytes(song(4, true)).equals(bytes(song(null, true)))).toBe(false);
+  });
   it('plays macros up to their release point and holds there, as Furnace does until note release', () => {
     // "Drifting in Colour" ELd Saw: tone+envelope wave, +19 arp, auto-envelope 1/6, all with release 0 then a plain-tone tail.
     const mac = (code: number, data: number[], release: number) => ({ code, length: data.length, loop: 255, release, delay: 0, speed: 1, data });
