@@ -213,6 +213,22 @@ export function stemOf(name: string): string {
   return splitName(name).stem;
 }
 
+/**
+ * The name a companion takes beside a module re-saved as `moduleName`: a role-word half of a stem pair
+ * (`smpl.jaguar`, `jaguar.smp`) gets the module's stem in the same position (`smpl.<tune>`), so the pair still
+ * resolves. A shared bank, a subdirectory file, or a module name with no role word keeps its name.
+ */
+export function companionNameFor(companion: string, moduleName: string): string {
+  const base = companion.split('/').pop() ?? companion;
+  const mod = moduleName.split('/').pop() ?? moduleName;
+  if (base !== companion || isSharedBank(base) || splitName(base).role === null || splitName(mod).role === null) return companion;
+  const modDot = mod.indexOf('.');
+  const modRoleFirst = ROLE_WORDS.has(lower(mod.slice(0, modDot)));
+  const stem = modRoleFirst ? mod.slice(modDot + 1) : mod.slice(0, modDot);
+  const dot = base.indexOf('.');
+  return ROLE_WORDS.has(lower(base.slice(0, dot))) ? `${base.slice(0, dot)}.${stem}` : `${stem}.${base.slice(dot + 1)}`;
+}
+
 function lower(s: string): string { return s.toLowerCase(); }
 
 /**

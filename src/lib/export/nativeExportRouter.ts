@@ -794,6 +794,13 @@ async function dispatchNativeExport(song: TrackerSong): Promise<RawExportResult 
     if (result && gridIsEdited(song.patterns)) result.warnings.push('This format has no export writer: this is the original file, your edits are not included.');
   }
 
+  // A writer of only the module half (TFMX mdat, rjp/jpn/qpa ... + smp): the companions the song was opened with go
+  // along, named after the written module, or a share / save reopens it without its samples.
+  if (result && !result.companions?.length && song.uadeCompanionFiles?.size) {
+    const { companionNameFor } = await import('@lib/import/companionResolver');
+    result.companions = [...song.uadeCompanionFiles].map(([name, data]) => ({ name: companionNameFor(name, result!.filename), data: new Uint8Array(data.slice(0)) }));
+  }
+
   return result;
 }
 
