@@ -56,7 +56,7 @@ export const GTDAWView: React.FC = () => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', background: DAW_CSS.bg, color: DAW_CSS.text, fontFamily: '"JetBrains Mono", monospace' }}>
       {/* Toolbar — shared with Pro mode */}
-      <div style={{ height: TOOLBAR_H, flexShrink: 0 }}>
+      <div style={{ minHeight: TOOLBAR_H, flexShrink: 0 }}>
         <GTToolbar />
       </div>
 
@@ -102,8 +102,10 @@ export const GTDAWView: React.FC = () => {
             label="Resize the bottom panel"
             onResize={(h, el) => {
               const viewH = el.parentElement?.clientHeight;
+              // The toolbar wraps onto more rows when narrow: subtract its real height.
+              const toolbarH = (el.parentElement?.firstElementChild as HTMLElement | null)?.offsetHeight ?? TOOLBAR_H;
               useUIStore.getState().setGtDawBottomPanelHeight(
-                h, viewH === undefined ? undefined : viewH - TOOLBAR_H - ORDER_MATRIX_MIN_HEIGHT - 2 * HANDLE_H,
+                h, viewH === undefined ? undefined : viewH - toolbarH - ORDER_MATRIX_MIN_HEIGHT - 2 * HANDLE_H,
               );
             }}
             onReset={() => useUIStore.getState().setGtDawBottomPanelHeight(DAW_BOTTOM_PANEL_DEFAULT_HEIGHT)}

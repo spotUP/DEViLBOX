@@ -49,6 +49,9 @@ export const GTUltraView: React.FC<{ width?: number; height?: number }> = () => 
   const orderMatrixHeight = useUIStore(s => s.orderMatrixHeight);
   const studioTableStored = useUIStore(s => s.gtStudioTableHeight);
   const studioTableRef = useRef<HTMLDivElement>(null);
+  // The toolbar wraps onto more rows when narrow; the Studio table clamp uses its real height.
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const [toolbarHeight, setToolbarHeight] = useState(TOOLBAR_H);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -59,8 +62,11 @@ export const GTUltraView: React.FC<{ width?: number; height?: number }> = () => 
       if (height > 0) setContainerHeight(height);
     });
     ro.observe(el);
-    return () => ro.disconnect();
-  }, [viewMode]); // each view mode mounts its own container div
+    const tb = toolbarRef.current;
+    const tro = tb ? new ResizeObserver(() => setToolbarHeight(tb.offsetHeight)) : null;
+    if (tb) tro?.observe(tb);
+    return () => { ro.disconnect(); tro?.disconnect(); };
+  }, [viewMode, editorFullscreen]); // each view mode mounts its own container div
 
   // Pattern keys only where the pattern is visible, so Studio never writes unseen notes.
   useGTKeyboardHandler(viewMode === 'pro');
@@ -79,11 +85,11 @@ export const GTUltraView: React.FC<{ width?: number; height?: number }> = () => 
 
   // Studio mode: visual sound designer plus the table editor (its Studio button opens the Waveform Studio)
   if (viewMode === 'studio') {
-    const studioColumnH = containerHeight - TOOLBAR_H - HANDLE_H;
+    const studioColumnH = containerHeight - toolbarHeight - HANDLE_H;
     const studioTableH = gtStudioTableRenderHeight(studioTableStored, studioColumnH);
     return (
       <div ref={containerRef} className="flex flex-col w-full h-full bg-dark-bg text-text-primary">
-        <div style={{ height: `${TOOLBAR_H}px`, flexShrink: 0 }}>
+        <div ref={toolbarRef} style={{ minHeight: `${TOOLBAR_H}px`, flexShrink: 0 }}>
           <GTToolbar />
         </div>
         <div className="flex-1 min-h-0 overflow-auto">
@@ -114,7 +120,7 @@ export const GTUltraView: React.FC<{ width?: number; height?: number }> = () => 
     }}>
       {!editorFullscreen && (
         <>
-          <div style={{ height: `${TOOLBAR_H}px`, flexShrink: 0 }}>
+          <div ref={toolbarRef} style={{ minHeight: `${TOOLBAR_H}px`, flexShrink: 0 }}>
             <GTToolbar />
           </div>
 

@@ -315,18 +315,9 @@ export const GTTableEditor: React.FC<{ width: number; height: number }> = ({ wid
             key={t}
             title={TABLE_HELP[t]}
             onClick={() => { setActiveTable(t); setHexDigit(null); }}
-            style={{
-              flex: 1,
-              background: activeTable === t ? resolveColor('var(--color-bg)') : 'transparent',
-              color: activeTable === t ? TABLE_COLORS[t] : resolveColor('var(--color-text-muted)'),
-              border: 'none',
-              borderBottom: activeTable === t ? `2px solid ${TABLE_COLORS[t]}` : '2px solid transparent',
-              cursor: 'pointer',
-              fontFamily: '"JetBrains Mono", monospace',
-              fontSize: 10,
-              fontWeight: 'bold',
-              textTransform: 'uppercase',
-            }}
+            // Text follows the theme so it reads on the tab surface; the table colour is the underline only.
+            className={`flex-1 border-0 border-b-2 cursor-pointer font-mono text-[10px] uppercase ${activeTable === t ? 'bg-dark-bg text-text-primary' : 'bg-transparent text-text-muted'}`}
+            style={{ borderBottomColor: activeTable === t ? TABLE_COLORS[t] : 'transparent' }}
           >
             {t}
           </button>
@@ -334,18 +325,7 @@ export const GTTableEditor: React.FC<{ width: number; height: number }> = ({ wid
         <button
           onClick={() => setStudioOpen(true)}
           title="Open Waveform Studio (draw, harmonic, math, presets)"
-          style={{
-            padding: '0 10px',
-            background: 'transparent',
-            color: '#22d3ee',
-            border: 'none',
-            borderLeft: '1px solid var(--color-border)',
-            cursor: 'pointer',
-            fontFamily: '"JetBrains Mono", monospace',
-            fontSize: 10,
-            fontWeight: 'bold',
-            textTransform: 'uppercase',
-          }}
+          className="px-2.5 bg-transparent border-0 border-l border-dark-border cursor-pointer font-mono text-[10px] uppercase text-accent-highlight"
         >
           Studio
         </button>

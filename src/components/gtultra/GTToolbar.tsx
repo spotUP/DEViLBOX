@@ -41,7 +41,7 @@ const ViewModeSwitch: React.FC = () => {
           key={id}
           onClick={() => handleSwitch(id)}
           className={`${BTN} ${viewMode === id
-            ? 'bg-accent-highlight/30 text-accent-highlight border-accent-highlight/50 font-bold'
+            ? 'bg-accent-highlight text-text-inverse border-accent-highlight'
             : BTN_DEFAULT
           }`}
           title={id === 'daw' ? 'Switch to DAW mode (visual editor)' : id === 'studio' ? 'Switch to Studio mode (sound designer and table Waveform Studio)' : 'Switch to Pro mode (hex tracker)'}
@@ -123,9 +123,9 @@ export const GTToolbar: React.FC<{ width?: number; height?: number }> = () => {
   }, [engine, songName]);
 
   return (
-    <div className={`flex items-center gap-1.5 px-2 bg-ft2-header border-b border-ft2-border font-mono text-xs h-9 ${recordMode ? 'ring-1 ring-inset ring-accent-error/60' : ''}`}>
-      {/* Controls scroll sideways when the column is narrow (instrument list open); the view switch stays pinned. */}
-      <div className="flex flex-1 min-w-0 items-center gap-1.5 overflow-x-auto overflow-y-hidden [&>*]:flex-shrink-0">
+    <div className={`flex items-center gap-1.5 px-2 bg-ft2-header border-b border-ft2-border font-mono text-xs min-h-9 py-1 ${recordMode ? 'ring-1 ring-inset ring-accent-error/60' : ''}`}>
+      {/* Controls wrap onto more rows when the column is narrow, so no label or value is hidden; the view switch stays pinned. */}
+      <div className="flex flex-1 min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 [&>*]:flex-shrink-0">
       {/* GT-specific file ops */}
       <button onClick={handleSave} className={BTN_DEFAULT} title="Save .sng">Save</button>
       <button ref={exportRef} onClick={() => setExportOpen((o) => !o)} className={BTN_DEFAULT} title="Export the song for a C64, a SID player or as raw data">Export</button>
@@ -245,7 +245,7 @@ export const GTToolbar: React.FC<{ width?: number; height?: number }> = () => {
       <button
         onClick={() => setSidCount(sidCount === 1 ? 2 : 1)}
         title={sidCount === 1 ? 'Switch to dual SID (6ch)' : 'Switch to single SID (3ch)'}
-        className={`${BTN} ${sidCount === 2 ? 'bg-accent-success/20 text-accent-success border-accent-success/50 font-bold' : BTN_DEFAULT}`}
+        className={`${BTN} ${sidCount === 2 ? 'bg-accent-success text-text-inverse border-accent-success' : BTN_DEFAULT}`}
       >
         {sidCount === 2 ? '2xSID' : '1xSID'}
       </button>
