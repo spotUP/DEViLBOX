@@ -53,7 +53,8 @@ export function vgmChipTypeOfPlatform(platformType: number): number | null {
  * Convert drained batches into exporter log entries. The dispatch address
  * carries the port: 0x100 and above is port 1 (VGMExporter splits on that), so
  * the address passes through unchanged in `port`; the value is masked to a byte.
- * Batches of a platform with no VGM mapping are dropped. A second POKEY gets port bit 0x10.
+ * Batches of a platform with no VGM mapping are dropped. A second POKEY gets port bit 0x10; a further AY (TurboSound)
+ * gets its slot in the port bits above 0x1FF (slot << 9), the chip index rescaleAyWrites and captureToFrames read.
  */
 export function batchesToRegisterWrites(batches: readonly DispatchRegBatch[]): RegisterWrite[] {
   const out: RegisterWrite[] = [];
@@ -61,7 +62,8 @@ export function batchesToRegisterWrites(batches: readonly DispatchRegBatch[]): R
     const chipType = vgmChipTypeOfPlatform(b.platformType);
     if (chipType === null) continue;
     // Stereo SAP: the second POKEY sits at $D210, so its registers get bit 0x10 (SAPExporter reads that bit)
-    const portOr = chipType === FurnaceChipType.POKEY && b.slot === 1 ? 0x10 : 0;
+    const portOr = chipType === FurnaceChipType.POKEY && b.slot === 1 ? 0x10
+      : chipType === FurnaceChipType.AY && b.slot ? b.slot << 9 : 0;
     for (let i = 0; i + 1 < b.pairs.length; i += 2) {
       out.push({
         timestamp: b.sample,

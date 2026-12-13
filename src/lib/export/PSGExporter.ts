@@ -65,29 +65,38 @@ function chunk(tag: string, payload: Uint8Array): Uint8Array {
 
 /**
  * TAYM draft 0.1 (github.com/ruguevara/taym docs/TAYM-format-draft-0.1.md): TRAK 16-byte record, INFO title,
- * CHIP 32-byte record (clock_hz, type 1 = AY, frame_data_tag PSG0), empty timer pools, PSG0 = a standard Bulba
- * .psg with its $FD terminator. clock_hz carries the clock the periods were written for, so no rescale is needed.
+ * CHIP array of 32-byte records (clock_hz, type 1 = AY, frame_data_tag PSGn), one per stream (TurboSound = two AY
+ * records, draft section 6), empty timer pools, PSGn = a standard Bulba .psg with its $FD terminator. Every stream must
+ * decode to frameCount frames. clock_hz carries the clock the periods were written for, so no rescale is needed.
  */
-export function encodeTaym(psg: Uint8Array, frameCount: number, clockHz: number, title = '', ym2149 = false): Uint8Array {
+export function encodeTaym(psg: Uint8Array | readonly Uint8Array[], frameCount: number, clockHz: number, title = '', ym2149 = false): Uint8Array {
   if (frameCount < 1) throw new Error('TAYM needs at least one frame');
+  // shortcut: every AY record takes the first chip's clock and variant; per-chip flags would need nativeAyClock per slot
+  const psgs = psg instanceof Uint8Array ? [psg] : psg;
   const trak = new Uint8Array(16);
   const tv = new DataView(trak.buffer);
   tv.setUint32(0, ZX_FRAME_HZ * 65536, true); // 16.16 Hz
   tv.setUint32(4, frameCount, true);
   tv.setUint32(8, 0xFFFFFFFF, true); // no loop
-  trak[12] = 1; // chip_count
-  const chip = new Uint8Array(32);
+  trak[12] = psgs.length; // chip_count
+  const chip = new Uint8Array(32 * psgs.length);
   const cv = new DataView(chip.buffer);
-  cv.setUint32(0, Math.round(clockHz), true);
-  chip[4] = 1; // AY family
-  chip[5] = ym2149 ? 1 : 0; // variant: 0 AY, 1 YM2149 (appendix A)
-  chip.set([...(ym2149 ? 'YM2149' : 'AY-3-8910')].map((c) => c.charCodeAt(0)), 8);
-  chip.set([0x50, 0x53, 0x47, 0x30], 24); // PSG0
+  psgs.forEach((_, i) => {
+    const o = i * 32;
+    cv.setUint32(o, Math.round(clockHz), true);
+    chip[o + 4] = 1; // AY family
+    chip[o + 5] = ym2149 ? 1 : 0; // variant: 0 AY, 1 YM2149 (appendix A)
+    chip.set([...(ym2149 ? 'YM2149' : 'AY-3-8910')].map((c) => c.charCodeAt(0)), o + 8);
+    chip.set([0x50, 0x53, 0x47, 0x30 + i], o + 24); // PSG0, PSG1...
+  });
   const info = title ? new TextEncoder().encode(`title=${title}\0\0`) : null;
   const empties = ['TIMR', 'MODS', 'ACTN', 'LANE', 'TLAN', 'VU08', 'VU16', 'VU32'].map((t) => chunk(t, new Uint8Array(0)));
-  const psgFd = new Uint8Array(psg.length + 1);
-  psgFd.set(psg); psgFd[psg.length] = 0xFD;
-  const chunks = [chunk('TRAK', trak), ...(info ? [chunk('INFO', info)] : []), chunk('CHIP', chip), ...empties, chunk('PSG0', psgFd)];
+  const streams = psgs.map((p, i) => {
+    const psgFd = new Uint8Array(p.length + 1);
+    psgFd.set(p); psgFd[p.length] = 0xFD;
+    return chunk(`PSG${i}`, psgFd);
+  });
+  const chunks = [chunk('TRAK', trak), ...(info ? [chunk('INFO', info)] : []), chunk('CHIP', chip), ...empties, ...streams];
   const total = chunks.reduce((n, c) => n + c.length, 0);
   const out = new Uint8Array(16 + total);
   const dv = new DataView(out.buffer);
@@ -100,12 +109,21 @@ export function encodeTaym(psg: Uint8Array, frameCount: number, clockHz: number,
   return out;
 }
 
+/** PSG holds one AY: a TurboSound song exports its first chip only (the export panel says so). */
 export function exportToPSG(writes: RegisterWrite[], opts: PSGExportOptions = {}): Uint8Array {
   return encodePsg(captureToFrames(opts.ayClock ? rescaleAyWrites(writes, opts.ayClock, ZX_AY_CLOCK, FurnaceChipType.AY) : writes, 44100));
 }
 
-/** TAYM keeps the captured periods and states the song clock in CHIP.clock_hz; unknown clock = ZX, as PSG assumes. */
+/**
+ * TAYM keeps the captured periods and states the song clock in CHIP.clock_hz; unknown clock = ZX, as PSG assumes.
+ * A TurboSound song (AY writes with chip index 1, port >> 9) gets a second CHIP record and PSG1; both streams are padded
+ * to one frame count, as the draft requires.
+ */
 export function exportToTAYM(writes: RegisterWrite[], opts: PSGExportOptions = {}): Uint8Array {
-  const frames = captureToFrames(writes, 44100);
-  return encodeTaym(encodePsg(frames), frames.length, opts.ayClock ?? ZX_AY_CLOCK, opts.title ?? '', opts.ym2149);
+  const chips = [captureToFrames(writes, 44100, 0)];
+  const second = captureToFrames(writes, 44100, 1);
+  if (second.length > 0) chips.push(second);
+  const n = Math.max(...chips.map((f) => f.length));
+  const psgs = chips.map((f) => encodePsg([...f, ...Array.from({ length: n - f.length }, (): AyFrame => [])]));
+  return encodeTaym(psgs.length === 1 ? psgs[0] : psgs, n, opts.ayClock ?? ZX_AY_CLOCK, opts.title ?? '', opts.ym2149);
 }

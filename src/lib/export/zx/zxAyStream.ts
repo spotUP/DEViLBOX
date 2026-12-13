@@ -20,12 +20,15 @@ export type AyFrame = Array<number | undefined>;
  * they must merge (above 50 Hz), the last value per register wins, except register 13: an envelope retrigger that
  * would be overwritten moves to the next tick's frame when that tick writes no retrigger of its own, else it is lost.
  * Frames stay anchored to real time: no tick ever lands more than half a frame from its exact position.
+ * Only AY instance `chip` is framed (single-chip players take chip 0); a second TurboSound AY is never mixed in.
  */
-export function captureToFrames(writes: readonly RegisterWrite[], sampleRate: number): AyFrame[] {
-  const ay = writes.filter((w) => w.chipType === FurnaceChipType.AY && (w.port & 0x1FF) < AY_REG_COUNT);
+export function captureToFrames(writes: readonly RegisterWrite[], sampleRate: number, chip = 0): AyFrame[] {
+  const all = writes.filter((w) => w.chipType === FurnaceChipType.AY && (w.port & 0x1FF) < AY_REG_COUNT);
+  // `chip` = AY instance (port >> 9, see batchesToRegisterWrites); every chip shares the first AY write as frame 0
+  const ay = all.filter((w) => w.port >> 9 === chip);
   if (ay.length === 0) return [];
   ay.sort((a, b) => a.timestamp - b.timestamp); // stable: same-timestamp order kept
-  const origin = ay[0].timestamp;
+  const origin = all.reduce((m, w) => Math.min(m, w.timestamp), Infinity);
   const gap = sampleRate / 1000;
   const frames: AyFrame[] = [];
   let last = -1;

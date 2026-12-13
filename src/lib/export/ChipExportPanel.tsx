@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useProjectStore, useTransportStore, useFormatStore, notify } from '@stores';
 import { nativeAyClock, nativeAyYm2149, nativePokeyNtsc } from '../furnace/ayClock';
+import { FurnaceChipType } from '../../engine/chips/FurnaceChipEngine';
 import {
   ChipRecordingSession,
   exportChipMusic,
@@ -387,6 +388,14 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
                   );
                 }
               })()}
+            </div>
+          )}
+
+          {/* TurboSound: single-AY formats hold the first chip only; TAYM and VGM carry both */}
+          {(chipFormat === 'psg' || chipFormat === 'ym' || chipFormat === 'sndh')
+            && chipWrites.some((w) => w.chipType === FurnaceChipType.AY && w.port >> 9) && (
+            <div className="mt-2 flex items-center gap-1 text-xs text-accent-warning">
+              <AlertTriangle size={12} /> {chipFormat.toUpperCase()} holds one AY chip: only the first of the two TurboSound chips is exported (TAYM and VGM keep both)
             </div>
           )}
         </div>

@@ -50,9 +50,9 @@ export function canExportSNDH(writes: RegisterWrite[]): boolean {
  * Each frame is 14 bytes — the state of AY registers 0-13.
  */
 function buildFrames(writes: RegisterWrite[]): Uint8Array[] {
-  // Filter to AY writes only, sorted by timestamp
+  // First AY only (chip index port >> 9 = 0): the ST has one YM, a TurboSound second chip is left out, never mixed
   const ayWrites = writes
-    .filter(w => w.chipType === FurnaceChipType.AY)
+    .filter(w => w.chipType === FurnaceChipType.AY && w.port >> 9 === 0)
     .sort((a, b) => a.timestamp - b.timestamp);
 
   if (ayWrites.length === 0) return [];

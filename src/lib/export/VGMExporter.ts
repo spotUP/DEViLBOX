@@ -280,8 +280,8 @@ function getVGMCommand(chipType: number, port: number): { cmd: number; adjustedP
     case FurnaceChipType.PSG:
       return { cmd: VGM_CMD.SN76489, adjustedPort: 0 }; // PSG is data-only
 
-    case FurnaceChipType.AY:
-      return { cmd: VGM_CMD.AY8910, adjustedPort: port };
+    case FurnaceChipType.AY: // second AY (chip index port >> 9, TurboSound): VGM dual-chip register bit 0x80
+      return { cmd: VGM_CMD.AY8910, adjustedPort: (port & 0xFF) | (port >> 9 ? 0x80 : 0) };
 
     case FurnaceChipType.GB:
       return { cmd: VGM_CMD.GB_DMG, adjustedPort: port };
@@ -425,7 +425,9 @@ export function exportToVGM(
     view.setUint32(VGM_HEADER.YMF262_CLOCK, CHIP_CLOCKS[FurnaceChipType.OPL3], true);
   }
   if (usedChips.has(FurnaceChipType.AY)) {
-    view.setUint32(VGM_HEADER.AY8910_CLOCK, Math.round(options.ayClock ?? CHIP_CLOCKS[FurnaceChipType.AY]), true);
+    // VGM dual chip: clock bit 30 set when a second AY was written
+    const dualAy = writes.some((w) => w.chipType === FurnaceChipType.AY && w.port >> 9) ? 0x40000000 : 0;
+    view.setUint32(VGM_HEADER.AY8910_CLOCK, (Math.round(options.ayClock ?? CHIP_CLOCKS[FurnaceChipType.AY]) | dualAy) >>> 0, true);
   }
   if (usedChips.has(FurnaceChipType.GB)) {
     view.setUint32(VGM_HEADER.GB_DMG_CLOCK, CHIP_CLOCKS[FurnaceChipType.GB], true);
