@@ -13,7 +13,7 @@
 | Type-check (strict) | `npm run type-check` (`tsc -b --force` — catch more than `tsc --noEmit`) |
 | Type-check (incremental, while iterating) | `npm run type-check:fast` (`tsc -b`, reuses `node_modules/.tmp/*.tsbuildinfo`; seconds after a small edit). Agents use it between edits; `npm run type-check` stays the gate before commit / done |
 | Lint | `npm run lint` |
-| Test (interactive watch) | `npm run test` |
+| Test (interactive UI) | `npm run test:ui` (`vitest --ui`; `npm run test` is a single `vitest run`) |
 | Test (CI mode, headless) | `npm run test:ci` |
 | Build production | `npm run build` |
 | Deploy | `git push origin main` (CI build + server pull auto — never `gh-pages`) |
@@ -33,7 +33,7 @@ DEViLBOX bump global "MCP preferred" to **MCP required**. Playwright bundled Chr
 
 Always debug via DEViLBOX MCP (`get_console_errors`, `play_fur`, `load_file`, `get_audio_level`, `play` / `stop`). Need first:
 
-1. `npm run dev` running.
+1. `npm run dev:fullstack` running (agents: `DEVILBOX_NO_RELOAD=1 npm run dev:fullstack`). Plain `npm run dev` has no relay.
 2. Browser open at `http://localhost:5174`.
 3. Click browser once, unlock AudioContext.
 
@@ -41,7 +41,7 @@ Always debug via DEViLBOX MCP (`get_console_errors`, `play_fur`, `load_file`, `g
 
 **Before first MCP write: read [`docs/AGENT_TRACKER_GUIDE.md`](docs/AGENT_TRACKER_GUIDE.md).** Hosted page share local relay — confirm `location.host` is `localhost:5174` before every write batch. Effect commands: call `get_mcp_help` with format-family topic (`pc-tracker-composing`, `neo-geo-composing`), never guess `effTyp`. Tool `ok` not proof — read cells back.
 
-MCP say "No browser connected" — check `lsof -nP -iTCP:4003 -sTCP:LISTEN` confirm Express own port 4003, then reconnect Claude Code. Full troubleshoot: `docs/MCP_DEBUGGING_GUIDE.md`. ~130 tools by category — call `get_mcp_help` for live catalogue.
+MCP say "No browser connected" — check `lsof -nP -iTCP:4003 -sTCP:LISTEN` confirm Express own port 4003, then reconnect Claude Code. Full troubleshoot: `docs/MCP_DEBUGGING_GUIDE.md`. Tools by category — call `get_mcp_help` for live catalogue.
 
 **Always stop playback when test done.** Playing song keep audio graph, WASM engines, render loop hot — heat + battery drain. After any MCP test start playback (`play`, `play_fur`, `load_file`+play, `trigger_note`), finish with `stop` (plus `release_all_notes` if notes triggered) before task end.
 
@@ -114,10 +114,6 @@ See [`docs/CONTROL_PATTERNS.md`](docs/CONTROL_PATTERNS.md) full pattern + refere
 Gist: **never** capture `config` direct in `useCallback`; mirror in `useRef`, read `configRef.current` in callback, list only `onChange` in deps. Avoid stale-closure bug where rapid knob input cause controls interfere each other.
 
 Every knob in app must use `@components/controls/Knob` and pass right `paramKey` prop when value can be driven by MIDI CC — see `docs/CONTROL_PATTERNS.md` for imperative fast-path, `parameterRouter` table, knob perf invariant (no CSS transition, no idle drop-shadow, `React.memo`-skip on subscribed value, rAF-batched store write).
-
-### Build verification — strict mode required
-
-Global rule say "run project type-check after every change". DEViLBOX bump this: `npm run type-check` (`tsc -b --force`) catch error `tsc --noEmit` miss (TS6133 unused var, strict null / undefined, enum syntax under `erasableSyntaxOnly`). Don't mark task done till pass no error.
 
 ## Synth implementation references
 
