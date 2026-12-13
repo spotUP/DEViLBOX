@@ -204,8 +204,9 @@ export function useCheeseCutterKeyboardHandler(active: boolean) {
       handleCheeseCutterKey(e, isOriginal());
     };
     window.addEventListener('keydown', onKeyDown);
-    // Original keys win over app shortcuts while the CheeseCutter editor is mounted.
-    const release = registerOriginalKeyOwner((e) => isOriginal() && handleCheeseCutterKey(e, true, true));
+    // One owner per key: the canvas and the global handler skip every key this listener acts on.
+    const release = registerOriginalKeyOwner((e) =>
+      !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) && handleCheeseCutterKey(e, isOriginal(), true));
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       release();

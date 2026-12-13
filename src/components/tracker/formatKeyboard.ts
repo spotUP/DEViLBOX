@@ -13,6 +13,7 @@
  */
 import { useEditorStore } from '@stores/useEditorStore';
 import { useUIStore } from '@stores/useUIStore';
+import { useCursorStore } from '@stores/useCursorStore';
 import { useFormatStore } from '@stores/useFormatStore';
 import { isTextEntryTarget } from '@/lib/keyboard/isTextEntryTarget';
 import { isKeyHandled } from '@/lib/tracker/keyHandledSentinel';
@@ -23,7 +24,7 @@ import { stepChannel } from '@/lib/tracker/visibleChannels';
 import { planNoteEntry, planCursorEntry, typedPitch, type EntryContext } from '@/lib/tracker/formatEntryPlan';
 import { undoHively, redoHively, insertHivelyRow, deleteHivelyRow } from '@/components/hively/hivelyEdit';
 import { typedNoteValue } from '@/components/shared/format-editor-types';
-import { registerOriginalKeyOwner } from '@/lib/tracker/formatModeKeyOwnership';
+import { registerOriginalKeyOwner, originalKeyOwnerClaims, type KeyClaim } from '@/lib/tracker/formatModeKeyOwnership';
 import { handleOriginalFormatKey } from './originalFormatKeys';
 import type { ColumnDef, FormatChannel, OnCellChange } from '@/components/shared/format-editor-types';
 
@@ -405,6 +406,11 @@ export function formatKeyOwnedBy(
   return !focused?.closest?.(`[${POSITION_MATRIX_ATTR}="true"]`);
 }
 
+/** Show a format store's own cursor on the canvas, so the cursor shown is the cursor its key listener edits (SF2, CheeseCutter). */
+export function showFormatStoreCursor(c: { channel: number; row: number; column: number }): void {
+  useCursorStore.getState().setFormatCursor({ channelIndex: c.channel, rowIndex: c.row, columnIndex: c.column });
+}
+
 /** Listen on the window for as long as a format canvas is mounted. Returns the detach function. */
 /** Edit mode and playback as the entry plan sees them: an always-writing host (an instrument table) is edit-on and stopped. */
 export function entryModes(host: Pick<FormatKeyHost, 'alwaysWrites' | 'isPlaying'>, recordMode: boolean): { recordMode: boolean; isPlaying: boolean } {
@@ -412,9 +418,12 @@ export function entryModes(host: Pick<FormatKeyHost, 'alwaysWrites' | 'isPlaying
 }
 
 export function attachFormatKeyboard(getHost: () => FormatKeyHost | null): () => void {
+  const ownClaim: KeyClaim = (e) => !!getHost() && formatKeyIsForUs(e) && handleOriginalFormatKey(e, null, true);
   const down = (e: KeyboardEvent) => {
     const host = getHost();
     if (!host || !formatKeyIsForUs(e)) return;
+    // One owner per key: a key another editor's listener claims (SF2, CheeseCutter) acts there, never here too.
+    if (originalKeyOwnerClaims(e, ownClaim)) return;
     handleFormatKey(e, host);
   };
   const up = (e: KeyboardEvent) => {
@@ -424,7 +433,7 @@ export function attachFormatKeyboard(getHost: () => FormatKeyHost | null): () =>
   };
   window.addEventListener('keydown', down);
   window.addEventListener('keyup', up);
-  const unclaim = registerOriginalKeyOwner((e) => !!getHost() && formatKeyIsForUs(e) && handleOriginalFormatKey(e, null, true));
+  const unclaim = registerOriginalKeyOwner(ownClaim);
   return () => {
     unclaim();
     window.removeEventListener('keydown', down);

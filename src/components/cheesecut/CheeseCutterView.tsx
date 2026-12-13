@@ -20,6 +20,7 @@ import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
 import { CC_COLUMNS } from './cheeseCutterAdapter';
 import { useCheeseCutterFormatData } from './useCheeseCutterFormatData';
 import { useCheeseCutterStore } from '@/stores/useCheeseCutterStore';
+import { showFormatStoreCursor } from '@/components/tracker/formatKeyboard';
 import { useCheeseCutterKeyboardHandler } from './CheeseCutterKeyboardHandler';
 import { useCheeseCutterEngine, useCheeseCutterLiveSync } from '@/hooks/useCheeseCutterEngine';
 import { SIDHardwareToggle } from '@/components/common/SIDHardwareToggle';
@@ -57,6 +58,8 @@ export const CheeseCutterView: React.FC = () => {
   const setSeqView = useCheeseCutterStore((s) => s.setSeqView);
 
   useCheeseCutterKeyboardHandler(loaded);
+  // The key listener moves the store cursor; the canvas shows it.
+  useEffect(() => useCheeseCutterStore.subscribe((s, prev) => { if (s.cursor !== prev.cursor) showFormatStoreCursor(s.cursor); }), []);
   useCheeseCutterLiveSync();
 
   // Hardware SID output bridge

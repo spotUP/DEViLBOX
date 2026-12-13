@@ -20,6 +20,7 @@ import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
 import { SF2_COLUMNS } from './sf2Adapter';
 import { useSF2FormatData } from './useSF2FormatData';
 import { useSF2Store } from '@/stores/useSF2Store';
+import { showFormatStoreCursor } from '@/components/tracker/formatKeyboard';
 import { SF2OrderMatrix } from './SF2OrderMatrix';
 import { useSF2KeyboardHandler } from './SF2KeyboardHandler';
 import { useSF2LiveSync, useSF2Engine } from '@/hooks/useSF2Engine';
@@ -53,6 +54,8 @@ export const SF2View: React.FC = () => {
   const songNames = useSF2Store((s) => s.songNames);
 
   useSF2KeyboardHandler(loaded);
+  // The key listener moves the store cursor; the canvas shows it.
+  useEffect(() => useSF2Store.subscribe((s, prev) => { if (s.cursor !== prev.cursor) showFormatStoreCursor(s.cursor); }), []);
   useSF2LiveSync();
 
   // Hardware SID output bridge

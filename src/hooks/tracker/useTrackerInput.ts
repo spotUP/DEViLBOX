@@ -23,7 +23,7 @@ import { amplifySelectionHelper } from '@stores/tracker/patternEditActions';
 import { resolveFt2BlockKey } from '@lib/tracker/blockKeymap';
 import { isKeyHandled } from '@lib/tracker/keyHandledSentinel';
 import { handleOriginalFormatKey } from '@/components/tracker/originalFormatKeys';
-import { formatModeOwnsEditKey, windowHandlerWritesCells } from '@lib/tracker/formatModeKeyOwnership';
+import { formatModeOwnsEditKey, windowHandlerWritesCells, originalKeyOwnerClaims } from '@lib/tracker/formatModeKeyOwnership';
 import { formatKeyOwnedBy } from '@components/tracker/formatKeyboard';
 import { clearFieldAtCursor, clearCellAtCursor, backspaceField } from '@engine/keyboard/commands/edit';
 import { patternSourceEditable } from '@lib/formats/songCapabilities';
@@ -203,7 +203,7 @@ export const useTrackerInput = () => {
         return;
       }
       // Original tracker keys of a format-canvas editor (klystrack, HivelyTracker) belong to the canvas handler.
-      if (handleOriginalFormatKey(e, null, true)) return;
+      if (handleOriginalFormatKey(e, null, true) || originalKeyOwnerClaims(e)) return;
 
       // ── Delegate to sub-hooks (order matters) ──
 

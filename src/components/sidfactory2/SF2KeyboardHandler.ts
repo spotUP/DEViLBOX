@@ -93,6 +93,7 @@ import { playSong, stopPlayback } from '@/engine/keyboard/commands/transport';
 import { saveSong } from '@/engine/keyboard/commands/file';
 import { queueSF2PlayFrom } from '@/engine/sf2/SF2Engine';
 import { getEffectiveKeyScheme } from '@hooks/useEffectiveKeyScheme';
+import { registerOriginalKeyOwner } from '@/lib/tracker/formatModeKeyOwnership';
 
 // QWERTY → note offset (C-based, relative to current octave)
 const PIANO_MAP: Record<string, number> = {
@@ -409,7 +410,7 @@ export function handleSF2KeyDown(e: KeyboardEvent, original = true, dryRun = fal
 
     // ── Navigation: Tab/Shift+Tab ──
     if (e.key === 'Tab') {
-      if (dryRun) return false; e.preventDefault();
+      if (dryRun) return true; e.preventDefault();
       if (e.shiftKey) {
         state.setCursor({ channel: Math.max(0, cursor.channel - 1), column: 0, digit: 0 });
       } else {
@@ -464,7 +465,7 @@ export function handleSF2KeyDown(e: KeyboardEvent, original = true, dryRun = fal
 
     // ── Mark block: Shift+Up/Down ──
     if (e.shiftKey && !mod && e.key === 'ArrowUp') {
-      if (dryRun) return false; e.preventDefault();
+      if (dryRun) return true; e.preventDefault();
       const newRow = Math.max(0, cursor.row - 1);
       if (state.markStart === null) {
         // Start marking from current row
@@ -481,7 +482,7 @@ export function handleSF2KeyDown(e: KeyboardEvent, original = true, dryRun = fal
       return true;
     }
     if (e.shiftKey && !mod && e.key === 'ArrowDown') {
-      if (dryRun) return false; e.preventDefault();
+      if (dryRun) return true; e.preventDefault();
       const newRow = Math.min(maxRow, cursor.row + 1);
       if (state.markStart === null) {
         state.setMark(cursor.row, newRow);
@@ -627,7 +628,7 @@ export function handleSF2KeyDown(e: KeyboardEvent, original = true, dryRun = fal
     if (cursor.column === 2 && !mod) {
       const noteOffset = PIANO_MAP[e.key.toLowerCase()];
       if (noteOffset !== undefined) {
-        if (dryRun) return false; e.preventDefault();
+        if (dryRun) return true; e.preventDefault();
         if (seqIdx === null) return true;
         // Subtract transposition so stored value is absolute (matches original)
         const transpose = getCurrentTranspose(state, cursor.channel);
@@ -646,7 +647,7 @@ export function handleSF2KeyDown(e: KeyboardEvent, original = true, dryRun = fal
     if (cursor.column < 2 && !mod) {
       const h = hexVal(e.key);
       if (h !== null) {
-        if (dryRun) return false; e.preventDefault();
+        if (dryRun) return true; e.preventDefault();
         if (seqIdx === null) return true;
 
         // Validate: instrument first digit must be 0-1 (max 0x1F=31)
@@ -683,9 +684,13 @@ export const isSF2Original = (): boolean => getEffectiveKeyScheme() === 'sidfact
 export function useSF2KeyboardHandler(active: boolean) {
   useEffect(() => {
     if (!active) return;
-    // The canvas and the global handler skip what this handler claims (originalFormatKeys 'sidfactory2').
     const onKey = (e: KeyboardEvent) => { handleSF2KeyDown(e, isSF2Original()); };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    // One owner per key: the canvas and the global handler skip every key this listener acts on.
+    const release = registerOriginalKeyOwner((e) => handleSF2KeyDown(e, isSF2Original(), true));
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      release();
+    };
   }, [active]);
 }

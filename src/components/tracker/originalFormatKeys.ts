@@ -22,7 +22,6 @@ import { insertKlysStep, deleteKlysStep } from '@/components/klystrack/klysEdit'
 // The shared canvas undo stack (formatKeyboard.ts uses it for Ctrl+Z / Ctrl+Shift+Z in every canvas mode).
 import { redoHively, insertHivelyRow, deleteHivelyRow, copyHivelyTrack, pasteHivelyTrack } from '@/components/hively/hivelyEdit';
 import { useGTUltraStore } from '@/stores/useGTUltraStore';
-import { handleSF2KeyDown } from '@/components/sidfactory2/SF2KeyboardHandler';
 import { gtCopy, gtPaste, gtDelete, gtTranspose, gtInsertRow, gtDeleteRow } from '@/components/gtultra/GTBlockOperations';
 import type { FormatKeyHost } from './formatKeyboard';
 
@@ -242,9 +241,6 @@ export function handleOriginalFormatKey(e: KeyboardEvent, host: FormatKeyHost | 
     case 'klystrack': return klystrackKey(e, host, dryRun);
     case 'hively': return hivelyKey(e, host, dryRun);
     case 'goattracker': return goattrackerKey(e, host, dryRun);
-    // SF2's own window listener (useSF2KeyboardHandler) acts; here only the claim, so the canvas and the
-    // global handler step aside and the key acts once.
-    case 'sidfactory2': return handleSF2KeyDown(e, true, true);
     default: return false;
   }
 }

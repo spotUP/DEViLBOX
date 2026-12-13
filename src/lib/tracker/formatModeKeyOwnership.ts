@@ -161,7 +161,7 @@ export function isOriginalScheme(scheme: string): boolean {
   return Object.values(SCHEME_OWNER).includes(scheme);
 }
 
-type KeyClaim = (e: KeyboardEvent) => boolean;
+export type KeyClaim = (e: KeyboardEvent) => boolean;
 const keyClaims = new Set<KeyClaim>();
 
 /**
@@ -174,9 +174,9 @@ export function registerOriginalKeyOwner(claim: KeyClaim): () => void {
   return () => { keyClaims.delete(claim); };
 }
 
-/** Whether a mounted original-scheme editor claims this key. */
-export function originalKeyOwnerClaims(e: KeyboardEvent): boolean {
-  for (const claim of keyClaims) if (claim(e)) return true;
+/** Whether a mounted original-scheme editor claims this key. `except` leaves out the asker's own claim. */
+export function originalKeyOwnerClaims(e: KeyboardEvent, except?: KeyClaim): boolean {
+  for (const claim of keyClaims) if (claim !== except && claim(e)) return true;
   return false;
 }
 
