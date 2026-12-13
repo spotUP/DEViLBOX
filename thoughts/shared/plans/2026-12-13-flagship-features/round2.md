@@ -317,3 +317,12 @@ Order after it: C1 (Microscope, size M, quick visible win) beside B1 (journal on
    - Yes, with automatic credits from lineage and a takedown route (Recommended): matches tracker and remix culture; the site carries some rights risk.
    - Only when every source is the author's own or marked free by licence field: safest, blocks most of the "harvest to page" story.
    - Yes, but as unlisted pages only (link works, not shown on profiles): middle path, weak discovery.
+
+## Owner answers (2026-12-13)
+
+1. Converted song lives as a new song beside the original, linked by lineage.
+2. Retarget planner is TypeScript, pure functions on the song model (accepted exception to "conversion is C++ in WASM").
+3. A target is done when the report lists every change and the converted song exports 1:1 by the existing check table. No per-target listening sign-off.
+4. .dbx keeps everything, with checkpoints; compaction only on user request; samples stored once by hash.
+5. Song page default: song, credits, lineage, Remix button on; history stripped unless the author ticks "include history"; author may turn Remix off.
+6. Harvested / converted material may be published, with automatic credits from lineage and a takedown route.
