@@ -1050,6 +1050,7 @@ ORG_API void organya_context_deinit(organya_context *context)
         if (context->percussion_wave_data[i].data != NULL)
         {
             ORG_FREE(context->percussion_wave_data[i].data);
+            context->percussion_wave_data[i].data = NULL;
         }
     }
 }
@@ -1650,6 +1651,7 @@ ORG_PRIVATE void organya_internal_sound_deinit(organya_internal_sound *sound)
     if (sound->data != NULL)
     {
         ORG_FREE(sound->data);
+        sound->data = NULL; /* Unload, deinit and the next load all pass through here */
     }
 }
 
