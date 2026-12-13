@@ -172,3 +172,51 @@ export function buildQuartetPcmInstruments(grid: QuartetPcmGrid, set: Uint8Array
       : createSamplerInstrument(slot + 1, '', new Uint8Array(2), 64, GRID_SAMPLE_RATE, 0, 0);
   });
 }
+
+/** Voice word (first, second byte) that plays `cell`, or null when the grid holds no note the replayer can play. */
+function quartetPcmWord(cell: TrackerCell): [number, number] | null {
+  if (!cell.note) return cell.effTyp === 3 ? [0, GLIDE_MARKER] : [0, 0];
+  const code = cell.volume >= 0x11 && cell.volume <= 0x50 ? cell.volume - 0x11 : 0x3f;
+  const sample = Math.max(0, Math.min(SAMPLES - 1, (cell.instrument || 1) - 1));
+  // octave 1 plays the table period; 2/3 halve it, 0 doubles it (octave 0 with volume code 0 would read as no note)
+  for (const octave of [1, 2, 0]) {
+    if (octave === 0 && code === 0) continue;
+    for (let note = 1; note <= 12; note++) {
+      if (periodToGridNote(quartetPcmPeriod(octave, note)) === cell.note) return [(octave << 6) | code, (sample << 4) | note];
+    }
+  }
+  return null;
+}
+
+/**
+ * The song file with the grid written back (inverse of buildQuartetPcmGrid). A cell that still decodes to what the
+ * file holds keeps its bytes, so an unedited grid is byte-exact; rows past the song end extend it in front of the
+ * end words. Returns the bytes and how many cells could not be written (note out of range, other effects).
+ */
+export function encodeQuartetPcmSong(buf: Uint8Array, patterns: Pattern[]): { data: Uint8Array; dropped: number } {
+  const rows = quartetPcmRowCount(buf) ?? 0;
+  const original = buildQuartetPcmGrid(buf, '');
+  const cells: TrackerCell[][] = patterns.flatMap((p) => Array.from({ length: p.length }, (_, r) =>
+    Array.from({ length: QUARTET_PCM_VOICES }, (_, v) => p.channels[v]?.rows[r] ?? emptyCell())));
+  let last = rows;
+  cells.forEach((row, i) => { if (i >= rows && row.some((c) => c.note || c.effTyp)) last = i + 1; });
+  const out = new Uint8Array(buf.length + (last - rows) * ROW_BYTES);
+  out.set(buf.subarray(0, HEADER));
+  out.set(buf.subarray(HEADER + rows * ROW_BYTES), HEADER + last * ROW_BYTES);
+  let dropped = 0;
+  for (let row = 0; row < last; row++) {
+    for (let v = 0; v < QUARTET_PCM_VOICES; v++) {
+      const o = HEADER + row * ROW_BYTES + v * 2;
+      const cell = cells[row]?.[v] ?? emptyCell();
+      const was = row < rows ? original?.patterns[Math.floor(row / QUARTET_PCM_ROWS_PER_PATTERN)].channels[v].rows[row % QUARTET_PCM_ROWS_PER_PATTERN] : undefined;
+      if (was && was.note === cell.note && was.instrument === cell.instrument && was.volume === cell.volume && was.effTyp === cell.effTyp) {
+        out[o] = buf[o]; out[o + 1] = buf[o + 1];
+        continue;
+      }
+      const word = quartetPcmWord(cell);
+      if (!word || (cell.effTyp && cell.effTyp !== 3) || cell.eff || cell.effTyp2 || cell.eff2) dropped++;
+      [out[o], out[o + 1]] = word ?? [0, 0];
+    }
+  }
+  return { data: out, dropped };
+}

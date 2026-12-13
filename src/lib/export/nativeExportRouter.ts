@@ -330,6 +330,9 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
   // SID-Wizard also reports format 'SID'; its own .swm with the grid written back by the SID-Wizard wasm.
   { id: 'sidWizard', matches: (s) => !!s.sidWizardFileData,
     run: async (s, baseName) => { const { exportSidWizard } = await import('./SIDWizardExporter'); return exportSidWizard(s, baseName); } },
+  // Quartet PCM (qpa.*) reports format 'MOD' for UADE; its song file with the grid written back. The PSG/ST variants carry a layout instead.
+  { id: 'quartetPcm', matches: (s) => /^qpa\./i.test(s.uadeEditableFileName?.split('/').pop() ?? '') && !!s.uadeEditableFileData && !s.uadeVariableLayout && !s.uadePatternLayout,
+    run: async (s) => { const { exportQuartetPcm } = await import('./QuartetPcmExporter'); return exportQuartetPcm(s); } },
   { id: 'ixalance', matches: (s) => songIds(s).format === 'IXS' && !!s.ixsFileData,
     run: async (s, baseName) => { const { exportAsIxalance } = await import('./IxalanceExporter'); return exportAsIxalance(s, baseName); } },
   // The Psycle parser reports format 'MOD' (the engine plays the bytes); the source bytes name it.
