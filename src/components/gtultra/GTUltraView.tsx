@@ -27,12 +27,13 @@ import { GTSoundDesigner } from './GTSoundDesigner';
 import { GTTableEditor } from './GTTableEditor';
 import { useGTUltraStore } from '../../stores/useGTUltraStore';
 import { useUIStore } from '../../stores/useUIStore';
+import { VerticalResizeHandle } from '@components/ui/VerticalResizeHandle';
+import { gtStudioTableRenderHeight } from '@/lib/tracker/orderMatrixHeight';
 
 const GTDAWView = lazy(() => import('./daw/GTDAWView').then(m => ({ default: m.GTDAWView })));
 
 const TOOLBAR_H = 36;
-// Studio: the table editor takes this share of the column, the designer above scrolls in the rest.
-const STUDIO_TABLE_SHARE = 0.45;
+const HANDLE_H = 6;
 
 export const GTUltraView: React.FC<{ width?: number; height?: number }> = () => {
   const viewMode = useGTUltraStore((s) => s.viewMode);
@@ -46,6 +47,8 @@ export const GTUltraView: React.FC<{ width?: number; height?: number }> = () => 
   const ordersCollapsed = useUIStore(s => s.orderMatrixCollapsed);
   const toggleOrderMatrixCollapsed = useUIStore(s => s.toggleOrderMatrixCollapsed);
   const orderMatrixHeight = useUIStore(s => s.orderMatrixHeight);
+  const studioTableStored = useUIStore(s => s.gtStudioTableHeight);
+  const studioTableRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -76,6 +79,8 @@ export const GTUltraView: React.FC<{ width?: number; height?: number }> = () => 
 
   // Studio mode: visual sound designer plus the table editor (its Studio button opens the Waveform Studio)
   if (viewMode === 'studio') {
+    const studioColumnH = containerHeight - TOOLBAR_H - HANDLE_H;
+    const studioTableH = gtStudioTableRenderHeight(studioTableStored, studioColumnH);
     return (
       <div ref={containerRef} className="flex flex-col w-full h-full bg-dark-bg text-text-primary">
         <div style={{ height: `${TOOLBAR_H}px`, flexShrink: 0 }}>
@@ -84,8 +89,17 @@ export const GTUltraView: React.FC<{ width?: number; height?: number }> = () => 
         <div className="flex-1 min-h-0 overflow-auto">
           <GTSoundDesigner />
         </div>
-        <div className="flex-shrink-0 border-t border-dark-border">
-          <GTTableEditor width={containerWidth} height={Math.floor((containerHeight - TOOLBAR_H) * STUDIO_TABLE_SHARE)} />
+        {/* Table editor below the designer: its top edge drags; until dragged it takes the default share. */}
+        <VerticalResizeHandle
+          height={studioTableH}
+          panelRef={studioTableRef}
+          growsUpward
+          label="Resize the table editor"
+          onResize={(h) => useUIStore.getState().setGtStudioTableHeight(h, studioColumnH)}
+          onReset={() => useUIStore.getState().setGtStudioTableHeight(null)}
+        />
+        <div ref={studioTableRef} className="flex-shrink-0">
+          <GTTableEditor width={containerWidth} height={studioTableH} />
         </div>
       </div>
     );

@@ -11,7 +11,8 @@ import { useSettingsStore } from './useSettingsStore';
 import { clampZoomPercent, ZOOM_DEFAULT_PERCENT } from '@/lib/tracker/patternZoom';
 import { markInstrumentEditorOpenStart } from '@/lib/perf/instrumentEditorOpenMarks';
 import {
-  clampDawBottomPanelHeight, clampOrderMatrixHeight, DAW_BOTTOM_PANEL_DEFAULT_HEIGHT, ORDER_MATRIX_DEFAULT_HEIGHT,
+  clampDawBottomPanelHeight, clampDubDeckUserHeight, clampGtStudioTableHeight, clampOrderMatrixHeight,
+  DAW_BOTTOM_PANEL_DEFAULT_HEIGHT, ORDER_MATRIX_DEFAULT_HEIGHT,
 } from '@/lib/tracker/orderMatrixHeight';
 
 /** The fit-all-channels setting from before the pattern view went fullscreen; null while not fullscreen. */
@@ -144,6 +145,10 @@ interface UIStore {
   orderMatrixHeight: number;
   /** Height (px) of the GoatTracker Ultra DAW bottom panel, dragged from its top edge; persisted. */
   gtDawBottomPanelHeight: number;
+  /** Height (px) of the GoatTracker Ultra Studio table editor, dragged from its top edge; null = default share. Persisted. */
+  gtStudioTableHeight: number | null;
+  /** Dragged height (px) of the Dub Deck strip; null = sized by its content. Persisted. */
+  dubDeckUserHeight: number | null;
   oscilloscopeVisible: boolean;
   autoCompactApplied: boolean; // Track if we've already auto-compacted this session
   showSamplePackModal: boolean;
@@ -255,6 +260,10 @@ interface UIStore {
   setOrderMatrixHeight: (height: number, columnHeight?: number) => void;
   /** Set the DAW bottom panel height; clamped so the piano roll in a `columnHeight` px column keeps its minimum. */
   setGtDawBottomPanelHeight: (height: number, columnHeight?: number) => void;
+  /** Set the Studio table height (null resets to the default share); the designer in a `columnHeight` px column keeps its minimum. */
+  setGtStudioTableHeight: (height: number | null, columnHeight?: number) => void;
+  /** Set the dragged Dub Deck height; null goes back to content height. */
+  setDubDeckUserHeight: (height: number | null) => void;
   toggleOscilloscopeVisible: () => void;
   setOscilloscopeVisible: (visible: boolean) => void;
   applyAutoCompact: () => void; // Auto-collapse panels on small screens
@@ -377,6 +386,8 @@ export const useUIStore = create<UIStore>()(
       orderMatrixCollapsed: false,
       orderMatrixHeight: ORDER_MATRIX_DEFAULT_HEIGHT,
       gtDawBottomPanelHeight: DAW_BOTTOM_PANEL_DEFAULT_HEIGHT,
+      gtStudioTableHeight: null,
+      dubDeckUserHeight: null,
       oscilloscopeVisible: true,
       autoCompactApplied: false,
       showSamplePackModal: false,
@@ -658,6 +669,16 @@ export const useUIStore = create<UIStore>()(
       setGtDawBottomPanelHeight: (height, columnHeight) =>
         set((state) => {
           state.gtDawBottomPanelHeight = clampDawBottomPanelHeight(height, columnHeight);
+        }),
+
+      setGtStudioTableHeight: (height, columnHeight) =>
+        set((state) => {
+          state.gtStudioTableHeight = clampGtStudioTableHeight(height, columnHeight);
+        }),
+
+      setDubDeckUserHeight: (height) =>
+        set((state) => {
+          state.dubDeckUserHeight = clampDubDeckUserHeight(height);
         }),
 
       toggleOscilloscopeVisible: () =>
@@ -980,6 +1001,8 @@ export const useUIStore = create<UIStore>()(
         }
         merged.orderMatrixHeight = clampOrderMatrixHeight(merged.orderMatrixHeight);
         merged.gtDawBottomPanelHeight = clampDawBottomPanelHeight(merged.gtDawBottomPanelHeight);
+        merged.gtStudioTableHeight = clampGtStudioTableHeight(merged.gtStudioTableHeight);
+        merged.dubDeckUserHeight = clampDubDeckUserHeight(merged.dubDeckUserHeight);
         return merged;
       },
       partialize: (state) => ({
@@ -993,6 +1016,8 @@ export const useUIStore = create<UIStore>()(
         cmiCollapsed: state.cmiCollapsed,
         orderMatrixHeight: state.orderMatrixHeight,
         gtDawBottomPanelHeight: state.gtDawBottomPanelHeight,
+        gtStudioTableHeight: state.gtStudioTableHeight,
+        dubDeckUserHeight: state.dubDeckUserHeight,
         oscilloscopeVisible: state.oscilloscopeVisible,
         sidebarCollapsed: state.sidebarCollapsed,
         trackerZoom: state.trackerZoom,

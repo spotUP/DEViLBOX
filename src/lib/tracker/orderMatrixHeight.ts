@@ -32,6 +32,35 @@ export function clampDawBottomPanelHeight(height: unknown, columnHeight?: number
   return clampPanelHeight(height, DAW_BOTTOM_PANEL_DEFAULT_HEIGHT, DAW_BOTTOM_PANEL_MIN_HEIGHT, columnHeight);
 }
 
+/** GoatTracker Ultra Studio table editor below the sound designer, dragged from its top edge. */
+export const GT_STUDIO_TABLE_MIN_HEIGHT = 80;
+/** Until dragged (stored null), the table editor takes this share of the column under the toolbar. */
+export const GT_STUDIO_TABLE_DEFAULT_SHARE = 0.45;
+
+/** Clamp a stored Studio table height; null (never dragged, or reset) stays null. */
+export function clampGtStudioTableHeight(height: unknown, columnHeight?: number): number | null {
+  return clampOptionalPanelHeight(height, GT_STUDIO_TABLE_MIN_HEIGHT, columnHeight);
+}
+
+/** Rendered Studio table height: the dragged one, else the default share; the designer above keeps PATTERN_EDITOR_MIN_HEIGHT. */
+export function gtStudioTableRenderHeight(stored: number | null, columnHeight: number): number {
+  const wanted = stored ?? Math.floor(columnHeight * GT_STUDIO_TABLE_DEFAULT_SHARE);
+  return clampPanelHeight(wanted, GT_STUDIO_TABLE_MIN_HEIGHT, GT_STUDIO_TABLE_MIN_HEIGHT, columnHeight);
+}
+
+/** Dub Deck strip below the pattern grid, dragged from its top edge. Its CSS cap (75cqh) still bounds the top. */
+export const DUB_DECK_MIN_HEIGHT = 60;
+
+/** Clamp a dragged Dub Deck height; null means the deck follows its content (with its glide). */
+export function clampDubDeckUserHeight(height: unknown): number | null {
+  return clampOptionalPanelHeight(height, DUB_DECK_MIN_HEIGHT);
+}
+
+function clampOptionalPanelHeight(height: unknown, min: number, columnHeight?: number): number | null {
+  if (typeof height !== 'number' || !Number.isFinite(height)) return null;
+  return clampPanelHeight(height, min, min, columnHeight);
+}
+
 function clampPanelHeight(height: unknown, def: number, min: number, columnHeight?: number): number {
   if (typeof height !== 'number' || !Number.isFinite(height)) return def;
   const max = columnHeight !== undefined && columnHeight > 0

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
-  clampDawBottomPanelHeight, clampOrderMatrixHeight, DAW_BOTTOM_PANEL_DEFAULT_HEIGHT, DAW_BOTTOM_PANEL_MIN_HEIGHT,
+  clampDawBottomPanelHeight, clampOrderMatrixHeight,
+  GT_STUDIO_TABLE_MIN_HEIGHT, gtStudioTableRenderHeight, DAW_BOTTOM_PANEL_DEFAULT_HEIGHT, DAW_BOTTOM_PANEL_MIN_HEIGHT,
   ORDER_MATRIX_DEFAULT_HEIGHT, ORDER_MATRIX_MIN_HEIGHT, PATTERN_EDITOR_MIN_HEIGHT, resizeStartHeight,
 } from '../orderMatrixHeight';
 import { useUIStore } from '@stores/useUIStore';
@@ -66,3 +67,27 @@ describe('GoatTracker Ultra DAW bottom panel height', () => {
     setGtDawBottomPanelHeight(DAW_BOTTOM_PANEL_DEFAULT_HEIGHT);
   });
 });
+
+describe('GoatTracker Ultra Studio table height', () => {
+  it('follows the default share until dragged, then the dragged height; the designer keeps its minimum', () => {
+    expect(gtStudioTableRenderHeight(null, 600)).toBe(Math.floor(600 * 0.45));
+    expect(gtStudioTableRenderHeight(300, 600)).toBe(300);
+    expect(gtStudioTableRenderHeight(900, 600)).toBe(600 - PATTERN_EDITOR_MIN_HEIGHT);
+    expect(gtStudioTableRenderHeight(5, 600)).toBe(GT_STUDIO_TABLE_MIN_HEIGHT);
+  });
+
+  it('is persisted, clamped on write and on read, and resets to null', () => {
+    const { setGtStudioTableHeight } = useUIStore.getState();
+    setGtStudioTableHeight(5000, 500);
+    expect(useUIStore.getState().gtStudioTableHeight).toBe(500 - PATTERN_EDITOR_MIN_HEIGHT);
+    const opts = useUIStore.persist.getOptions();
+    const saved = opts.partialize!(useUIStore.getState()) as Record<string, unknown>;
+    expect(saved.gtStudioTableHeight).toBe(500 - PATTERN_EDITOR_MIN_HEIGHT);
+    const current = useUIStore.getState();
+    expect(opts.merge!({ gtStudioTableHeight: 2 }, current).gtStudioTableHeight).toBe(GT_STUDIO_TABLE_MIN_HEIGHT);
+    expect(opts.merge!({ gtStudioTableHeight: 'x' }, current).gtStudioTableHeight).toBeNull();
+    setGtStudioTableHeight(null);
+    expect(useUIStore.getState().gtStudioTableHeight).toBeNull();
+  });
+});
+
