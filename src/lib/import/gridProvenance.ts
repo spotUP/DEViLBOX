@@ -481,8 +481,9 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   amComposer: 'pass',
   // dirkBialluch: a note on a held row splits its event; on a row where the voice idles, waits and the note go in front of the idle event (DirkBialluchExporter.ts).
   dirkBialluch: 'pass',
-  // fcBsi: no insert into the fixed 256-byte pattern yet (ledger row LIVE-EDIT-FCBSI-ADD).
-  fcBsi: 'fail',
+  // fcBsi: the insert splits the held note's duration (0x80|k, held, 0x80|(D-k), new, 0x80|D) inside its 256-byte
+  // pattern; no room for 4 more bytes is refused with the export warning (fcBsiEditable.test.ts).
+  fcBsi: 'pass',
   // dtl: played from the grid; DtlExporter writes the whole grid.
   dtl: 'n/a',
 };

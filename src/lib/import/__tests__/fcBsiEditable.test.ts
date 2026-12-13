@@ -12,6 +12,7 @@ import { fcBsiWalk } from '@/engine/nuade/nuadeFcBsiWalk';
 import { populatePatternsFromChipRAM } from '@/engine/uade/UADEChipRAMPatternReader';
 import type { UADEChipEditor } from '@/engine/uade/UADEChipEditor';
 import { useTrackerStore } from '@/stores/useTrackerStore';
+import type { TrackerSong } from '@/engine/TrackerReplayer';
 
 const NAME = 'newtek.bsi';
 const raw = readFileSync(`public/data/songs/future-composer-bsi/${NAME}`);
@@ -116,5 +117,81 @@ describe('Future Composer BSI chip RAM read keeps the grid', () => {
     expect(r.nonEmptyCells).toBeGreaterThan(0);
     expect(before.flat(2).filter(([, ins]) => ins > 0).length).toBeGreaterThan(0);
     expect(grid()).toEqual(before);
+  });
+});
+
+describe('Future Composer BSI note on an empty row', () => {
+  type Hit = { pat: number; ch: number; row: number; note: number; instrument: number; filePat: number };
+  // Empty rows that follow a note in the same channel: the voice holds that note there, so the insert can split it.
+  const candidates = (song: TrackerSong): Hit[] => {
+    const layout = song.uadePatternLayout!;
+    const out: Hit[] = [];
+    song.patterns.forEach((p, pat) => p.channels.forEach((c, ch) => {
+      let above: { note: number; instrument: number; at: number } | null = null;
+      c.rows.forEach((cell, row) => {
+        const at = layout.getCellFileOffset!(pat, row, ch);
+        if (cell.note !== 0 && at >= 0) above = { note: cell.note, instrument: cell.instrument, at };
+        else if (cell.note === 0 && above) out.push({ pat, ch, row, note: above.note, instrument: above.instrument, filePat: (above.at - 1028) >> 8 });
+      });
+    }));
+    return out;
+  };
+  const notesOf = (song: TrackerSong) => song.patterns.flatMap((p, pat) => p.channels.flatMap((c, ch) =>
+    c.rows.flatMap((cell, row) => (cell.note !== 0 ? [`${pat}:${ch}:${row}:${cell.note}:${cell.effTyp}:${cell.eff}`] : []))));
+
+  it('saves the note, reloads it on its row and keeps every other note and its timing', async () => {
+    const song = await load();
+    setGridBaseline(baselineOf(song.patterns));
+    const before = notesOf(song);
+    let saved: { hit: Hit; data: Uint8Array } | null = null;
+    for (const hit of candidates(song).slice(0, 40)) {
+      const cell = song.patterns[hit.pat].channels[hit.ch].rows[hit.row];
+      Object.assign(cell, { note: hit.note, instrument: hit.instrument });
+      const r = await exportFCBSI(song);
+      Object.assign(cell, { note: 0, instrument: 0 });
+      if (r.warnings.length === 0) { saved = { hit, data: r.data }; break; }
+    }
+    expect(saved).not.toBeNull();
+    const { hit, data } = saved!;
+    expect(data.length).toBe(bytes.length);
+    // Only the held note's pattern changes.
+    expect(diffAt(data, bytes).every((k) => k >= 1028 + hit.filePat * 256 && k < 1028 + (hit.filePat + 1) * 256)).toBe(true);
+    const back = (await parseFCBSIFile(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer, NAME))!;
+    expect(back.patterns[hit.pat].channels[hit.ch].rows[hit.row].note).toBe(hit.note);
+    const after = new Set(notesOf(back));
+    expect(before.filter((n) => !after.has(n))).toEqual([]);
+  });
+
+  it('a pattern with no room for the insert is refused with a warning and left unchanged', async () => {
+    // Fill the free tail of the held note's pattern with its last duration byte (a no-op the replayer reads),
+    // so the 4 bytes the insert needs are not there.
+    const probe = await load();
+    setGridBaseline(baselineOf(probe.patterns));
+    let hit: Hit | undefined;
+    for (const h of candidates(probe).slice(0, 40)) {
+      const p = bytes.subarray(1028 + h.filePat * 256, 1028 + (h.filePat + 1) * 256);
+      if (!(p.indexOf(0xff) > 0 && p.subarray(0, p.indexOf(0xff)).some((b) => b >= 0x80 && b < 0xc0))) continue;
+      // Only a cell the unfilled module accepts proves the refusal comes from the missing room.
+      const cell = probe.patterns[h.pat].channels[h.ch].rows[h.row];
+      Object.assign(cell, { note: h.note, instrument: h.instrument });
+      const ok = (await exportFCBSI(probe)).warnings.length === 0;
+      Object.assign(cell, { note: 0, instrument: 0 });
+      if (ok) { hit = h; break; }
+    }
+    expect(hit).toBeDefined();
+    if (!hit) return;
+    const full = bytes.slice();
+    const base = 1028 + hit.filePat * 256;
+    const end = full.subarray(base, base + 256).indexOf(0xff);
+    const lastD = [...full.subarray(base, base + end)].reverse().find((b) => b >= 0x80 && b < 0xc0)!;
+    full.fill(lastD, base + end, base + 0xfe);
+    full[base + 0xfe] = 0xff;
+    const song = (await parseFCBSIFile(full.buffer.slice(0) as ArrayBuffer, NAME))!;
+    expect(notesOf(song)).toEqual(notesOf(probe));
+    setGridBaseline(baselineOf(song.patterns));
+    Object.assign(song.patterns[hit.pat].channels[hit.ch].rows[hit.row], { note: hit.note, instrument: hit.instrument });
+    const r = await exportFCBSI(song);
+    expect(r.warnings.join(' ')).toMatch(/not saved/);
+    expect(diffAt(r.data, full)).toEqual([]);
   });
 });

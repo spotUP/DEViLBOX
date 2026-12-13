@@ -24,6 +24,21 @@ const ROWS = 64;
 const CHANNELS = 4;
 const NOTE_BYTES = 0x30;
 const MAX_INDEX = 83; // fcbsi_periods has 84 entries; byte + transpose must stay inside
+const PATTERN_OFFSET = 4 + 4 * 256; // "FUCO" + four voice sequences
+const PATTERN_BYTES = 256;
+const END = 0xff; // pattern end byte; position 0xFF also ends the pattern (fcbsi.c)
+
+/** The notes of one pattern's bytes as fcbsi.c reads them: each lasts the duration (0x80-0xBF) in force at its fetch. */
+function decodeFcBsiPattern(buf: Uint8Array, base: number, entryD: number) {
+  const notes: { pos: number; start: number; d: number }[] = [];
+  let d = entryD, start = 0, pos = 0;
+  for (; pos < END && buf[base + pos] !== END; pos++) {
+    const b = buf[base + pos];
+    if (b < NOTE_BYTES) { notes.push({ pos, start, d }); start += d; }
+    else if (b >= 0x80 && b < 0xc0) d = (b & 0x3f) || 64;
+  }
+  return { notes, end: pos };
+}
 
 const emptyCell = (): TrackerCell => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
 
@@ -91,6 +106,64 @@ export async function parseFCBSIFile(buffer: ArrayBuffer, filename: string): Pro
   });
   const cellAt = (pat: number, row: number, ch: number) => cells.get(key(pat, row, ch));
 
+  // Insert plan (thoughts/shared/research/2026-12-13-fcbsi-add-on-empty-row.md): a note on an empty row splits the note
+  // the voice holds there. The held note's D steps become k + (D-k): `0x80|k, held, 0x80|(D-k), new, 0x80|D`. The last
+  // byte restores D, so later notes and later patterns keep their timing. Steps are counted from the walk, per voice.
+  const stepTicks = w.steps.map((s) => s.tick);
+  const stepIndex = (tick: number) => {
+    let lo = 0, hi = stepTicks.length - 1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (stepTicks[mid] <= tick) lo = mid; else hi = mid - 1; }
+    return lo;
+  };
+  interface VoiceNote { tick: number; pat: number; playStart: number; shift: number | null; maxStored: number }
+  const voiceNotes: VoiceNote[][] = Array.from({ length: CHANNELS }, () => []);
+  // Per file pattern: the duration in force when a play of it starts, or null when plays disagree (insert refused).
+  const entryD = new Map<number, number | null>();
+  for (let v = 0; v < CHANNELS; v++) {
+    const own = w.notes.filter((e) => e.voice === v);
+    let playStart = -1, prevAt = -1, prevPat = -1;
+    own.forEach((e, i) => {
+      const pat = (e.at - PATTERN_OFFSET) >> 8;
+      if (pat !== prevPat || e.at <= prevAt) {
+        playStart = e.tick; // the first note of a play starts at the play's first step
+        const next = own[i + 1];
+        if (next) {
+          const d = stepIndex(next.tick) - stepIndex(e.tick);
+          const known = entryD.get(pat);
+          entryD.set(pat, known === undefined || known === d ? d : null);
+        }
+      }
+      prevAt = e.at; prevPat = pat;
+      const heard = periodToGridNote(e.period);
+      voiceNotes[v].push({ tick: e.tick, pat, playStart, shift: heard !== 0 ? heard - (e.byte + 1) : null,
+        maxStored: Math.min(NOTE_BYTES, MAX_INDEX - e.transpose + 1) });
+    });
+  }
+  const insertNote = (bytes: Uint8Array, pat: number, row: number, ch: number, cell: TrackerCell): Uint8Array | null => {
+    const from = first + (pat * ROWS + row) * speed;
+    const target = stepTicks.find((t) => t >= from && t < from + speed);
+    if (target === undefined) return null;
+    const held = voiceNotes[ch].filter((n) => n.tick < target).pop();
+    if (!held || held.shift === null) return null;
+    const d0 = entryD.get(held.pat);
+    if (d0 === undefined || d0 === null) return null; // plays of this pattern enter with different durations
+    const note = (cell.note ?? 0) - held.shift;
+    if (note < 1 || note > held.maxStored) return null;
+    const t = stepIndex(target) - stepIndex(held.playStart);
+    const base = PATTERN_OFFSET + held.pat * PATTERN_BYTES;
+    const { notes, end } = decodeFcBsiPattern(bytes, base, d0);
+    const split = notes.find((n) => n.start < t && t < n.start + n.d);
+    // shortcut: no room for 4 more bytes (or no terminator) refuses the insert; upgrade by moving the pattern to a free slot.
+    if (!split || end >= END || end + 4 > END) return null;
+    const k = t - split.start;
+    const out = bytes.slice();
+    const p = base + split.pos;
+    out.set(bytes.subarray(p + 1, base + end), p + 5);
+    out.set([0x80 | k, bytes[p], 0x80 | ((split.d - k) & 0x3f), note - 1, 0x80 | (split.d & 0x3f)], p);
+    out[base + end + 4] = END;
+    return out;
+  };
+
   return {
     name: `${moduleName} [Future Composer BSI]`,
     format: 'MOD' as TrackerFormat,
@@ -138,6 +211,7 @@ export async function parseFCBSIFile(buffer: ArrayBuffer, filename: string): Pro
       },
       // A pattern byte plays at every step that replays the pattern.
       propagateSharedCells: true,
+      insertNote,
     } satisfies UADEPatternLayout,
   };
 }
