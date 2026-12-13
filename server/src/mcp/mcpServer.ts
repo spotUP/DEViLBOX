@@ -497,7 +497,7 @@ export function createMcpServer({ callBrowser = relayCallBrowser }: { callBrowse
     },
     (p) => call('play', p),
   );
-  server.tool('stop', 'Stop playback and reset position', {}, () => call('stop'));
+  server.tool('stop', 'Stop playback. Like the toolbar Stop, the order position and current pattern stay where playback stopped: the next play starts at row 0 of that position, and cell tools without patternIndex edit that pattern. Use seek_to { position: 0 } to start from the top.', {}, () => call('stop'));
   server.tool('pause', 'Pause playback (resume with play)', {}, () => call('pause'));
 
   server.tool(
