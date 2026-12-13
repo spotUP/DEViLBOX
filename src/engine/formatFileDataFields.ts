@@ -45,6 +45,7 @@ export const FILE_DATA_FIELDS = [
   'eupPcmBankData',           // companion PMB PCM bank for Eupmini
   'ixsFileData',
   'psycleFileData',
+  'protrekkrFileData',
   'sc68FileData',
   'zxtuneFileData',
   'pumaTrackerFileData',

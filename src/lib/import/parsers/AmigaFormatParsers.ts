@@ -3031,6 +3031,14 @@ export async function tryRouteFormat(
     }
   }
 
+  // ── ProTrekkr and NoiseTrekker (.ptk, .ntk) ─────────────────────────────
+  if (matchesExt(filename, ['ptk', 'ntk'])) {
+    const { isProTrekkrFormat, parseProTrekkrFile } = await import('@lib/import/formats/ProTrekkrParser');
+    if (isProTrekkrFormat(buffer)) {
+      return parseProTrekkrFile(buffer, originalFileName);
+    }
+  }
+
   // ── QSF — Capcom QSound (.qsf, .miniqsf) ────────────────────────────────────
   if (matchesExt(filename, ['qsf', 'miniqsf'])) {
     const { isQsfFormat, parseQsfFile } = await import('@lib/import/formats/QsfParser');

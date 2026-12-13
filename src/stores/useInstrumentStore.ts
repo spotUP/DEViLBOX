@@ -1011,7 +1011,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
               'JamCrackerSynth', 'MaxTraxSynth', 'FCSynth', 'SoundMonSynth', 'SidMonSynth',
               'DigMugSynth', 'DeltaMusic1Synth', 'DeltaMusic2Synth', 'FredSynth', 'TFMXSynth',
               'SonicArrangerSynth', 'HippelCoSoSynth', 'RobHubbardSynth', 'HippelStSynth', 'DavidWhittakerSynth',
-              'OctaMEDSynth', 'SidMon1Synth', 'MusicLineSynth', 'KlysSynth', 'JxsSynth', 'FuturePlayerSynth', 'SteveTurnerSynth', 'JxsWasmSynth', 'DavidWhittakerWasmSynth', 'FutureComposerWasmSynth',
+              'OctaMEDSynth', 'SidMon1Synth', 'MusicLineSynth', 'KlysSynth', 'JxsSynth', 'ProTrekkrSynth', 'FuturePlayerSynth', 'SteveTurnerSynth', 'JxsWasmSynth', 'DavidWhittakerWasmSynth', 'FutureComposerWasmSynth',
             ];
             if (wasmSynthTypes.includes(updatedInstrument.synthType)) {
               // A format-block edit (editor, MCP, undo) re-uploads that block to every running voice of this

@@ -474,6 +474,12 @@ MAME is licensed under **GPL-2.0+** (with BSD-3-Clause for certain components).
 ### Cpsycle
 - **Used for:** .psy (Psycle tracker) format playback (compiled to WASM)
 
+### ProTrekkr
+- **Author:** Franck "hitchhikr" Charlet; based on NoiseTrekker by Juan Antonio Arguelles Rius (Arguru)
+- **Source:** https://github.com/hitchhikr/protrekkr, as carried by https://github.com/arnaud-neny/rePlayer, with the bounds checks of https://github.com/creep-ltx/bbmp (GPL-3.0-or-later)
+- **License:** BSD 2-Clause (protrekkr-wasm/protrekkr/LICENSE)
+- **Used for:** .ptk and .ntk (ProTrekkr, NoiseTrekker) format playback (compiled to WASM)
+
 ### V2 Synthesizer / V2M Player
 - **Author:** Tammo "kb" Hinrichs (Farbrausch)
 - **License:** Public Domain

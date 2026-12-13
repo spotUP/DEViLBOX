@@ -1683,6 +1683,7 @@ export function getFormatState(): Record<string, unknown> {
       format.eupFileData && 'eupmini',
       format.ixsFileData && 'ixalance',
       format.psycleFileData && 'psycle',
+      format.protrekkrFileData && 'protrekkr',
       format.sc68FileData && 'sc68',
       format.zxtuneFileData && 'zxtune',
       format.pumaTrackerFileData && 'pumatracker',

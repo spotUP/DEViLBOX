@@ -364,6 +364,8 @@ export interface TrackerSong {
   ixsFileData?: ArrayBuffer;
   /** Raw Psycle (.psy) binary for loading into the CpsycleEngine WASM */
   psycleFileData?: ArrayBuffer;
+  /** Raw ProTrekkr or NoiseTrekker (.ptk, .ntk) binary, played by the ProTrekkr WASM replayer */
+  protrekkrFileData?: ArrayBuffer;
   /** Raw ZXTune binary for loading into the ZxtuneEngine WASM */
   zxtuneFileData?: ArrayBuffer;
   /** Raw SC68/SNDH binary for loading into the Sc68Engine WASM */

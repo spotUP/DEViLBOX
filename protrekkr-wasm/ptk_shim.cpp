@@ -1,0 +1,217 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// DEViLBOX's interface to the ProTrekkr replayer: the player for the worklet, and
+// the song's own data for the pattern grid. The replayer itself is in protrekkr/,
+// the loader checks around it in bbmp/ (see PROVENANCE.md).
+
+#include "engine.h"
+
+#include <include/version.h>
+#include <replay/include/replay.h>
+#include <files/include/files.h>
+
+#include <emscripten.h>
+
+#include <algorithm>
+#include <cstdlib>
+#include <cstring>
+#include <vector>
+
+extern Uint8* Mod_Memory;
+extern Synth_Parameters PARASynth[128];
+extern char nameins[128][20];
+extern char SampleName[128][16][64];
+extern int done;
+extern int Song_Position_Visual;
+extern int Pattern_Line_Visual;
+extern int Chan_Mute_State[MAX_TRACKS];
+extern float sp_Tvol_Mod[MAX_TRACKS];
+extern CSynth Synthesizer[MAX_TRACKS][MAX_POLYPHONY];
+extern int sp_Stage[MAX_TRACKS][MAX_POLYPHONY];
+Uint32 STDCALL Mixer(Uint8* Buffer, Uint32 Len);
+int Get_Free_Sub_Channel(int channel, int polyphony);
+void Schedule_Instrument(int channel, int sub_channel, int inote, int sample, unsigned int offset,
+                         int glide, int Play_Selection, int midi_sub_channel, float vol, int Pos,
+                         int Row);
+
+// Written by the two lines marked DEViLBOX in replay.cpp.
+float ptk_track_level[MAX_TRACKS];
+void ptk_log_note(int track, int column, int note, int instr, int pos, int row);
+
+namespace {
+
+const int kMaxFrames = 4096;
+const int kNoteOff = 120;
+const int kNoNote = 121;
+const int kKeyVoices = 8;
+
+synth_info g_info;
+std::vector<uint8_t> g_file;
+std::vector<int32_t> g_log;         // pos, row, track, column, note, instrument
+bool g_log_on = false;
+int g_ended = 0;
+unsigned g_muted = 0;
+float g_tracks[MAX_TRACKS][kMaxFrames];
+uint32_t g_starts[MAX_TRACKS];      // notes started per track, for the level meters
+float g_bpm;                        // the song's own start values: effects change the live ones
+int g_tpb, g_shuffle;
+
+int g_home[128];                    // keyboard: the track an instrument is played on
+int g_key_track = -1, g_key_voice = -1;
+
+void apply_mute() {
+  for (int t = 0; t < MAX_TRACKS; ++t) Chan_Mute_State[t] = (g_muted >> t) & 1;
+}
+
+int open_file() {
+  // the replayer keeps its song in globals and allocates without freeing the last one
+  if (Mod_Memory) { free(Mod_Memory); Mod_Memory = nullptr; }
+  if (RawPatterns) { free(RawPatterns); RawPatterns = nullptr; }
+  std::memset(&g_info, 0, sizeof(g_info));
+  std::memset(g_starts, 0, sizeof(g_starts));
+  std::memset(g_tracks, 0, sizeof(g_tracks));
+  g_log.clear();
+  g_key_track = g_key_voice = -1;
+  Song_Position = Pattern_Line = 0;
+  if (!synthw_protrekkr_open("", g_file.data(), g_file.size(), 0, &g_info)) return 0;
+  Ptk_SetPosition(0);
+  g_bpm = Beats_Per_Min;
+  g_tpb = Ticks_Per_Beat;
+  g_shuffle = shuffle_amount;
+  apply_mute();
+  return 1;
+}
+
+unsigned char* cell(int pattern, int row, int track) {
+  return RawPatterns + pattern * PATTERN_LEN + row * PATTERN_ROW_LEN + track * PATTERN_BYTES;
+}
+
+}  // namespace
+
+void ptk_log_note(int track, int column, int note, int instr, int pos, int row) {
+  ++g_starts[track];
+  if (g_log_on) g_log.insert(g_log.end(), {pos, row, track, column, note, instr});
+}
+
+extern "C" {
+
+// ---- player ----
+
+EMSCRIPTEN_KEEPALIVE int ptk_open(const uint8_t* data, int size) {
+  g_file.assign(data, data + size);
+  g_ended = 0;
+  return open_file();
+}
+EMSCRIPTEN_KEEPALIVE const char* ptk_error() { return g_info.error; }
+
+// The song from its start, with everything its effects changed put back.
+EMSCRIPTEN_KEEPALIVE int ptk_restart() { return open_file(); }
+
+// Always fills `frames`: past its end a song goes on where its sequence says.
+EMSCRIPTEN_KEEPALIVE int ptk_render(float* out, int frames) {
+  frames = std::min(frames, kMaxFrames);
+  for (int i = 0; i < frames; ++i) {
+    // one frame a call, so that the level of every track can be read in between
+    int tries = 0;
+    while (!Mixer(reinterpret_cast<Uint8*>(out + 2 * i), 1)) {
+      if (!Song_Playing && !open_file()) return i;   // effect 0F 00 stopped the song
+      if (++tries == 1) ++g_ended;
+      if (tries > 4) return i;
+    }
+    for (int t = 0; t < Song_Tracks; ++t) g_tracks[t][i] = ptk_track_level[t] / 32767.0f * mas_vol;
+  }
+  return frames;
+}
+EMSCRIPTEN_KEEPALIVE int ptk_ended() { return g_ended; }
+EMSCRIPTEN_KEEPALIVE int ptk_position() { return Song_Position_Visual; }
+EMSCRIPTEN_KEEPALIVE int ptk_row() { return Pattern_Line_Visual; }
+EMSCRIPTEN_KEEPALIVE void ptk_seek(int position) { Ptk_SetPosition(position); }
+EMSCRIPTEN_KEEPALIVE void ptk_mute(unsigned mask) { g_muted = mask; apply_mute(); }
+EMSCRIPTEN_KEEPALIVE const float* ptk_track_buffer(int track) { return g_tracks[track]; }
+EMSCRIPTEN_KEEPALIVE uint32_t ptk_note_starts(int track) { return g_starts[track]; }
+
+// ---- the song's data ----
+
+EMSCRIPTEN_KEEPALIVE int ptk_duration_ms() { return static_cast<int>(g_info.duration_ms); }
+EMSCRIPTEN_KEEPALIVE const char* ptk_title() { return g_info.title; }
+EMSCRIPTEN_KEEPALIVE const char* ptk_type() { return g_info.type; }
+EMSCRIPTEN_KEEPALIVE int ptk_tracks() { return Song_Tracks; }
+EMSCRIPTEN_KEEPALIVE int ptk_song_length() { return Song_Length; }
+EMSCRIPTEN_KEEPALIVE int ptk_sequence(int position) { return pSequence[position]; }
+EMSCRIPTEN_KEEPALIVE int ptk_pattern_rows(int pattern) { return patternLines[pattern]; }
+EMSCRIPTEN_KEEPALIVE const uint8_t* ptk_cell(int pattern, int row, int track) { return cell(pattern, row, track); }
+EMSCRIPTEN_KEEPALIVE int ptk_note_columns(int track) { return Channels_MultiNotes[track]; }
+EMSCRIPTEN_KEEPALIVE int ptk_effect_columns(int track) { return Channels_Effects[track]; }
+EMSCRIPTEN_KEEPALIVE float ptk_bpm() { return g_bpm; }
+EMSCRIPTEN_KEEPALIVE int ptk_tpb() { return g_tpb; }
+EMSCRIPTEN_KEEPALIVE int ptk_shuffle() { return g_shuffle; }
+// The sequencer can switch a track off at one position; its notes are then not played.
+EMSCRIPTEN_KEEPALIVE int ptk_active(int position, int track) { return Chan_Active_State[position][track] != 0; }
+EMSCRIPTEN_KEEPALIVE const char* ptk_instrument_name(int i) {
+  static char name[sizeof(nameins[0]) + 1];
+  std::memcpy(name, nameins[i], sizeof(nameins[0]));
+  return name;
+}
+// bit 0: the instrument has samples, bit 1: it has a synthesizer
+EMSCRIPTEN_KEEPALIVE int ptk_instrument_kind(int i) {
+  int kind = Synthprg[i] ? 2 : 0;
+  for (int s = 0; s < MAX_INSTRS_SPLITS; ++s) if (SampleType[i][s]) kind |= 1;
+  return kind;
+}
+
+// ---- what the replayer triggered (tests) ----
+
+EMSCRIPTEN_KEEPALIVE void ptk_log_enable(int on) { g_log_on = on != 0; g_log.clear(); }
+EMSCRIPTEN_KEEPALIVE int ptk_log_count() { return static_cast<int>(g_log.size() / 6); }
+EMSCRIPTEN_KEEPALIVE const int32_t* ptk_log_ptr() { return g_log.data(); }
+
+// ---- keyboard ----
+//
+// The replayer has one song in its globals, so keys are played in a second instance
+// of this module: the same song with its patterns emptied. Tracks have their own
+// filter, sends and volume, so an instrument is played on the first track that uses it.
+
+EMSCRIPTEN_KEEPALIVE int ptk_key_open(const uint8_t* data, int size) {
+  g_muted = 0;
+  if (!ptk_open(data, size)) return 0;
+  std::fill(g_home, g_home + 128, 0);
+  for (int t = Song_Tracks - 1; t >= 0; --t)
+    for (int pos = 0; pos < Song_Length; ++pos)
+      for (int row = 0; row < patternLines[pSequence[pos]]; ++row)
+        for (int c = 0; c < Channels_MultiNotes[t]; ++c) {
+          const int instr = cell(pSequence[pos], row, t)[c * 2 + 1];
+          if (instr < 128) g_home[instr] = t;
+        }
+  for (int p = 0; p < MAX_PATTERNS; ++p)
+    for (int row = 0; row < MAX_ROWS; ++row)
+      for (int t = 0; t < MAX_TRACKS; ++t) {
+        unsigned char* c = cell(p, row, t);
+        for (int i = 0; i < PATTERN_VOLUME; i += 2) { c[i] = kNoNote; c[i + 1] = 255; }
+        c[PATTERN_VOLUME] = c[PATTERN_PANNING] = 255;
+        std::memset(c + PATTERN_FX, 0, PATTERN_BYTES - PATTERN_FX);
+      }
+  for (int t = 0; t < MAX_TRACKS; ++t) {
+    Channels_Polyphony[t] = kKeyVoices;
+    for (int pos = 0; pos < MAX_SEQUENCES; ++pos) Chan_Active_State[pos][t] = TRUE;
+  }
+  return 1;
+}
+
+EMSCRIPTEN_KEEPALIVE void ptk_key_off() {
+  if (g_key_track < 0) return;
+  // as Sp_Player does it for a note off in a pattern
+  Synthesizer[g_key_track][g_key_voice].Note_Off();
+  sp_Stage[g_key_track][g_key_voice] = PLAYING_SAMPLE_NOTEOFF;
+  g_key_track = -1;
+}
+
+EMSCRIPTEN_KEEPALIVE void ptk_key_on(int instr, int note, float volume) {
+  if (instr < 0 || instr >= 128 || note < 0 || note >= kNoteOff) return;
+  ptk_key_off();
+  g_key_track = g_home[instr];
+  g_key_voice = std::max(0, Get_Free_Sub_Channel(g_key_track, kKeyVoices));
+  sp_Tvol_Mod[g_key_track] = 1.0f;
+  Schedule_Instrument(g_key_track, g_key_voice, note, instr, 0, FALSE, FALSE, 1, volume,
+                      Song_Position, Pattern_Line);
+}
+
+}  // extern "C"

@@ -35,6 +35,8 @@ export const NATIVE_WHOLE_PLAYER_TYPES: ReadonlySet<string> = new Set([
   'DeltaMusic1Synth', 'DeltaMusic2Synth',
   // JayTrax: the JXS WASM replayer plays the module; JxsSynth is the keyboard voice only
   'JxsSynth',
+  // ProTrekkr: the ProTrekkr WASM replayer plays the song; ProTrekkrSynth is the keyboard voice only
+  'ProTrekkrSynth',
 ]);
 
 /**

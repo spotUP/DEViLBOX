@@ -333,6 +333,7 @@ export type SynthType =
   | 'OrganyaSynth'             // Organya (Cave Story wavetable)
   | 'IxalanceSynth'            // Ixalance (transpiled x86 IT replayer)
   | 'CpsycleSynth'             // Cpsycle (Psycle tracker plugin-based)
+  | 'ProTrekkrSynth'           // ProTrekkr and NoiseTrekker (replayer plays the song and the keyboard)
   | 'PumaTrackerSynth'         // PumaTracker (transpiled 68k)
   | 'HippelSynth'              // Hippel whole-song playback (libtfmxaudiodecoder)
   | 'Cinter4Synth'             // Cinter4 Amiga synthesizer (transpiled 68k WASM)

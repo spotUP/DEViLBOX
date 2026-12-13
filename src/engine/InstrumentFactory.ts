@@ -30,6 +30,7 @@ import { SidMonSynth } from './sidmon/SidMonSynth';
 import { MusicLineSynth } from './musicline/MusicLineSynth';
 import { DigMugSynth } from './digmug/DigMugSynth';
 import { JxsSynth } from './jxs/JxsSynth';
+import { ProTrekkrSynth } from './protrekkr/ProTrekkrSynth';
 import { FCSynth } from './fc/FCSynth';
 import { TFMXSynth } from './tfmx/TFMXSynth';
 import { FredSynth } from './fred/FredSynth';
@@ -777,6 +778,10 @@ export class InstrumentFactory {
       case 'JxsSynth':
       case 'JxsWasmSynth': // picker replayer type: the format's keyboard voice
         instrument = new JxsSynth(config.id);
+        break;
+
+      case 'ProTrekkrSynth':
+        instrument = new ProTrekkrSynth(config.id);
         break;
 
       case 'FutureComposerWasmSynth': // picker replayer type: the FC keyboard voice (the replayer has no note routine)

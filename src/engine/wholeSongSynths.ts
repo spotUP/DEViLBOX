@@ -24,7 +24,7 @@
  */
 export const WHOLE_SONG_SYNTH_TYPES: ReadonlySet<string> = new Set([
   'ActionamicsWasmSynth', 'MonotoneWasmSynth', 'KdmWasmSynth', 'BuzWasmSynth', 'PieceWasmSynth', 'T0astWasmSynth', 'Voices8WasmSynth', 'JxsWasmSynth', 'BeRoTrackerWasmSynth', 'AxsWasmSynth', 'ActivisionProWasmSynth', 'ArtOfNoiseSynth', 'AsapSynth',
-  'BenDaglishSynth', 'Cinter4Synth', 'CpsycleSynth', 'DavidWhittakerWasmSynth',
+  'BenDaglishSynth', 'Cinter4Synth', 'CpsycleSynth', 'ProTrekkrSynth', 'DavidWhittakerWasmSynth',
   'DeltaMusic1WasmSynth', 'DeltaMusic2WasmSynth', 'DigMugWasmSynth', 'DssWasmSynth',
   'EupminiSynth', 'FaceTheMusicWasmSynth', 'FmplayerSynth',
   'FredReplayerWasmSynth2', 'FutureComposerWasmSynth', 'FuturePlayerSynth', 'GmcWasmSynth',

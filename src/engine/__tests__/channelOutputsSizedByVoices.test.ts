@@ -36,9 +36,11 @@ const PROOF_TITLE = "describe('NuadeEngine node is sized by the loaded song'";
 /**
  * Engines whose replayer carries more than 8 voices: the source file -> the voice count of the replayer's channel table.
  * JayTrax: jxs-wasm/src/jxs_wasm.cpp, "Voices in the song (1..16)", channel arrays indexed c < 16.
+ * ProTrekkr: protrekkr-wasm/protrekkr/replay/lib, MAX_TRACKS 16, one buffer per track.
  */
 const MORE_THAN_EIGHT_VOICES: Readonly<Record<string, number>> = {
   'jxs/JxsEngine.ts': 16,
+  'protrekkr/ProTrekkrEngine.ts': 16,
   // MONOTONE: up to 12 tracks share one speaker; the worklet splits it per sounding track (93441c2d55).
   'monotone/MonotoneEngine.ts': 12,
 };

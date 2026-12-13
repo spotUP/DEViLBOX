@@ -2211,6 +2211,15 @@ export const FORMAT_REGISTRY: FormatDefinition[] = [
     nativeOnly: true,
   },
   {
+    key: 'protrekkr',
+    label: 'ProTrekkr',
+    description: 'ProTrekkr and NoiseTrekker tracker song',
+    family: 'chip-dump',
+    matchMode: 'extension',
+    extRegex: /\.(ptk|ntk)$/i,
+    nativeOnly: true,
+  },
+  {
     // Own key so its grid status (C++ decode, live edit) is not claimed for the other ZXTune formats.
     key: 'pt3',
     label: 'Pro Tracker 3',

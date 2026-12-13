@@ -1,0 +1,32 @@
+# ProTrekkr / NoiseTrekker replayer
+
+`protrekkr/` is the loader and replayer of ProTrekkr 2.8.2 without its user interface,
+as rePlayer carries it: <https://github.com/arnaud-neny/rePlayer>, commit
+e3bf02cb41a40cdaebf8dc80efc0ae5ac488dc38, path `source/Replays/ProTrekkr/protrekkr`.
+License BSD 2-clause (`protrekkr/LICENSE`, headers kept).
+
+`bbmp/` is vendored verbatim (license headers kept) from <https://github.com/creep-ltx/bbmp>,
+commit dabb44b4ee7919d0f030335900831a53006c9488, license GPL-3.0-or-later.
+
+| Here | Upstream |
+| --- | --- |
+| `bbmp/ptk_engine.cpp`, `bbmp/engine.h` | `csrc/synth/` |
+| `bbmp/ptk_win/*` | `csrc/synth/ptk_win/` (the few Windows codec declarations the sample unpacker names) |
+| `bbmp/LICENSE.protrekkr.txt` | `licences/protrekkr.txt` |
+
+## Patches in protrekkr/
+
+From bbmp (`tools/build-synth.sh`, section "protrekkr"), marked `modland`:
+
+- `files/synths.cpp` (3 places): songs older than the portable format hold the synthesizer
+  settings as they lay in memory, 156 bytes, not `sizeof` the present struct.
+- `files/files.cpp` (5 places): reading past the end of a damaged song is refused, and a
+  sample longer than the rest of the file is not allocated.
+- `replay/replay.cpp`: a tempo of zero no longer divides by zero.
+- `replay/include/synth.h`, `samples/aiff/include/aiff.h`: `Uint64` is `uint64_t`.
+
+DEViLBOX's own, in `replay/replay.cpp`, marked `DEViLBOX`: every note start is reported to
+`ptk_log_note`, and the level of every track after its volume goes to `ptk_track_level`
+(meters and scopes). Neither changes the sound.
+
+DEViLBOX's own files (not upstream): `ptk_shim.cpp`, `CMakeLists.txt`.

@@ -65,6 +65,11 @@ const FORMAT_INFO: Record<string, { name: string; description: string; color: st
     description: 'Ixalance music system (IXS). Transpiled x86 replayer with internal Impulse Tracker engine.',
     color: 'var(--color-accent-secondary)',
   },
+  ProTrekkrSynth: {
+    name: 'ProTrekkr',
+    description: 'ProTrekkr and NoiseTrekker songs (PTK, NTK). Plays samples, synthesizer instruments and two TB-303 lines.',
+    color: 'var(--color-accent-secondary)',
+  },
   CpsycleSynth: {
     name: 'Cpsycle',
     description: 'Psycle tracker format. Plugin-based synthesis — instruments are defined by plugin chains.',

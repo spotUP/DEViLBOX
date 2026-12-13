@@ -15,6 +15,7 @@ import { InStereo1Engine } from '../../instereo1/InStereo1Engine';
 import { InStereo2Engine } from '../../instereo2/InStereo2Engine';
 import { IxalanceEngine } from '../../ixalance/IxalanceEngine';
 import { JxsEngine } from '../../jxs/JxsEngine';
+import { ProTrekkrEngine } from '../../protrekkr/ProTrekkrEngine';
 import { KdmEngine } from '../../kdm/KdmEngine';
 import { MaEngine } from '../../ma/MaEngine';
 import { MaxTraxEngine } from '../../maxtrax/MaxTraxEngine';
@@ -59,6 +60,7 @@ const ROWS: Record<string, Row> = {
   InStereo2: { dir: 'instereo2', stem: 'InStereo2', engine: InStereo2Engine, success: paula },
   Ixalance: { dir: 'ixalance', stem: 'Ixalance', engine: IxalanceEngine, success: ok },
   Jxs: { dir: 'jxs', stem: 'Jxs', engine: JxsEngine, success: { type: 'moduleLoaded', channels: 4, durationMs: 1000, tracks: 1 } },
+  ProTrekkr: { dir: 'protrekkr', stem: 'ProTrekkr', engine: ProTrekkrEngine, success: { type: 'moduleLoaded', channels: 4, durationMs: 1000 } },
   Kdm: { dir: 'kdm', stem: 'Kdm', engine: KdmEngine, success: { type: 'moduleLoaded', channels: 1, totalTicks: 100 }, extra: [buf()] },
   Ma: { dir: 'ma', stem: 'Ma', engine: MaEngine, success: ok },
   // MaxTrax answers moduleLoaded with the maxtrax_load result: 0 is success, anything else a refusal.

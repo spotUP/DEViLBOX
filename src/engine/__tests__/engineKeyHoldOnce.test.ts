@@ -54,7 +54,7 @@ describe('engine key hold reaches the master once', () => {
   it.each([
     'steveturner/SteveTurnerSynth', 'futureplayer/FuturePlayerSynth', 'jamcracker/JamCrackerSynth', 'tfmx/TFMXSynth',
     'sonic-arranger/SonicArrangerSynth', 'deltamusic1/DeltaMusic1Synth', 'deltamusic2/DeltaMusic2Synth',
-    'digmug/DigMugSynth', 'instereo1/InStereo1Synth', 'instereo2/InStereo2Synth', 'jxs/JxsSynth',
+    'digmug/DigMugSynth', 'instereo1/InStereo1Synth', 'instereo2/InStereo2Synth', 'jxs/JxsSynth', 'protrekkr/ProTrekkrSynth',
     'musicline/MusicLineSynth', 'maxtrax/MaxTraxSynth', 'davidwhittaker/DavidWhittakerSynth', 'klystrack/KlysSynth',
     'pretracker/PreTrackerSynth', 'medley/MedleySynth',
   ])('%s holds its engine through engineKeyHold', (name) => {

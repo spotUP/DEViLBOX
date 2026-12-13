@@ -1,0 +1,75 @@
+/**
+ * Main-thread ProTrekkr module (protrekkr-wasm build, public/protrekkr/ProTrekkrGrid.js): the same replayer
+ * and loader the worklet plays with. The importer and the tests read the song out of its memory, so the
+ * grid holds what the engine plays. This file only loads the module and copies the song bytes in.
+ */
+
+export interface ProTrekkrModule {
+  HEAPU8: Uint8Array;
+  HEAP32: Int32Array;
+  HEAPF32: Float32Array;
+  UTF8ToString(p: number): string;
+  _malloc(n: number): number;
+  _free(p: number): void;
+  _ptk_open(ptr: number, size: number): number;
+  _ptk_error(): number;
+  _ptk_restart(): number;
+  _ptk_render(out: number, frames: number): number;
+  _ptk_ended(): number;
+  _ptk_position(): number;
+  _ptk_row(): number;
+  _ptk_seek(position: number): void;
+  _ptk_mute(mutedTracks: number): void;
+  _ptk_track_buffer(track: number): number;
+  _ptk_duration_ms(): number;
+  _ptk_title(): number;
+  _ptk_type(): number;
+  _ptk_tracks(): number;
+  _ptk_song_length(): number;
+  _ptk_sequence(position: number): number;
+  _ptk_pattern_rows(pattern: number): number;
+  /** The 42 bytes of a cell: 16 note/instrument pairs, volume, panning, 4 effect/data pairs. */
+  _ptk_cell(pattern: number, row: number, track: number): number;
+  _ptk_note_columns(track: number): number;
+  _ptk_effect_columns(track: number): number;
+  _ptk_bpm(): number;
+  _ptk_tpb(): number;
+  _ptk_active(position: number, track: number): number;
+  _ptk_instrument_name(instrument: number): number;
+  /** Bit 0: has samples, bit 1: has a synthesizer. */
+  _ptk_instrument_kind(instrument: number): number;
+  _ptk_log_enable(on: number): void;
+  _ptk_log_count(): number;
+  /** Per started note: position, row, track, note column, raw note, instrument (int32 each). */
+  _ptk_log_ptr(): number;
+  _ptk_key_open(ptr: number, size: number): number;
+  _ptk_key_on(instrument: number, note: number, volume: number): void;
+  _ptk_key_off(): void;
+}
+type CreateProTrekkr = (opts?: { locateFile?: (f: string) => string }) => Promise<ProTrekkrModule>;
+
+let mod: Promise<ProTrekkrModule> | null = null;
+
+/** The shared module. Node (tests, CLI tools) loads it from public/protrekkr on disk. */
+export function protrekkrModule(): Promise<ProTrekkrModule> {
+  if (!mod) {
+    // a browser worker has no window either: only a real node process (or vitest, which clears process.versions) loads from disk
+    const node = !!import.meta.env.VITEST || (typeof process !== 'undefined' && !!process.versions?.node);
+    const dir = node ? `${process.cwd()}/public/protrekkr/` : `${import.meta.env.BASE_URL}protrekkr/`;
+    mod = import(/* @vite-ignore */ `${node ? 'file://' : ''}${dir}ProTrekkrGrid.js`)
+      .then((m: { default: CreateProTrekkr }) => m.default(node ? { locateFile: (f) => dir + f } : undefined));
+  }
+  return mod;
+}
+
+/** Open a song in the shared module; throws with the loader's reason when it refuses the file. */
+export async function openProTrekkrSong(bytes: Uint8Array): Promise<ProTrekkrModule> {
+  const m = await protrekkrModule();
+  const ptr = m._malloc(bytes.length);
+  if (!ptr) throw new Error('out of memory');
+  m.HEAPU8.set(bytes, ptr);
+  const ok = m._ptk_open(ptr, bytes.length);
+  m._free(ptr);
+  if (!ok) throw new Error(m.UTF8ToString(m._ptk_error()));
+  return m;
+}

@@ -1,8 +1,8 @@
 {
   "generated": "2026-12-12T15:27:17.794Z",
   "perEntry": 6,
-  "registryTotal": 300,
-  "covered": 209,
+  "registryTotal": 301,
+  "covered": 210,
   "entries": [
     {
       "id": "8 Voices",
@@ -2434,6 +2434,18 @@
       ],
       "total": 2,
       "dir": "/data/songs/protracker-iff"
+    },
+    {
+      "id": "protrekkr-2",
+      "label": "protrekkr-2",
+      "formatKey": "protrekkr",
+      "files": [
+        "/data/songs/protrekkr-2/aulral.ptk",
+        "/data/songs/protrekkr-2/comic bakery remix.ptk",
+        "/data/songs/protrekkr-2/unit5 (303s units test).ptk"
+      ],
+      "total": 3,
+      "dir": "/data/songs/protrekkr-2"
     },
     {
       "id": "psm",
@@ -4915,6 +4927,14 @@
         "noiserunner": [
           "howiedavies.nru"
         ],
+        "noisetrekker": [
+          "d.m.turner remix.ntk",
+          "robot-ballet.ntk"
+        ],
+        "noisetrekker-2": [
+          "money.ntk",
+          "unionjack.ntk"
+        ],
         "nsf": [
           "!BUGGY NSF!.txt",
           "!Changelog!.txt",
@@ -6365,6 +6385,15 @@
         "protracker-iff": [
           "rew_vibr.ptm",
           "the drainer.ptm"
+        ],
+        "protrekkr": [
+          "devenirunpoulet.ptk",
+          "primitive.ptk"
+        ],
+        "protrekkr-2": [
+          "aulral.ptk",
+          "comic bakery remix.ptk",
+          "unit5 (303s units test).ptk"
         ],
         "psm": [
           "Epic Pinball - Song 0 - Title.psm"
@@ -52373,6 +52402,18 @@
         "howiedavies.nru"
       ]
     },
+    "/data/songs/noisetrekker": {
+      "siblings": [
+        "d.m.turner remix.ntk",
+        "robot-ballet.ntk"
+      ]
+    },
+    "/data/songs/noisetrekker-2": {
+      "siblings": [
+        "money.ntk",
+        "unionjack.ntk"
+      ]
+    },
     "/data/songs/nsf/!DPCM Sample Collection!": {
       "siblings": [
         "(Konami, Contra Force) Hit 1.dmc",
@@ -87352,6 +87393,19 @@
       "siblings": [
         "rew_vibr.ptm",
         "the drainer.ptm"
+      ]
+    },
+    "/data/songs/protrekkr": {
+      "siblings": [
+        "devenirunpoulet.ptk",
+        "primitive.ptk"
+      ]
+    },
+    "/data/songs/protrekkr-2": {
+      "siblings": [
+        "aulral.ptk",
+        "comic bakery remix.ptk",
+        "unit5 (303s units test).ptk"
       ]
     },
     "/data/songs/psm": {
