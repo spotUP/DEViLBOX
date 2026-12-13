@@ -69,3 +69,15 @@ describe('one-off overlays own the keyboard', () => {
     expect(execute).not.toHaveBeenCalled();
   });
 });
+
+describe('dialogOwnsKeyboard (tracker note gate)', () => {
+  it('is on while a counted dialog is open, whatever its z-index class', async () => {
+    const { dialogOwnsKeyboard } = await import('@components/ui/useRegisterOpenModal');
+    useUIStore.setState({ modalOpen: null, openModalCount: 0 });
+    expect(dialogOwnsKeyboard()).toBe(false);
+    // FileBrowser / Modal render at z-[99990]; only the count says they are open.
+    useUIStore.setState({ openModalCount: 1 });
+    expect(dialogOwnsKeyboard()).toBe(true);
+    useUIStore.setState({ openModalCount: 0 });
+  });
+});

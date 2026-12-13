@@ -25,6 +25,7 @@ import { isKeyHandled } from '@lib/tracker/keyHandledSentinel';
 import { handleOriginalFormatKey } from '@/components/tracker/originalFormatKeys';
 import { formatModeOwnsEditKey, windowHandlerWritesCells, originalKeyOwnerClaims } from '@lib/tracker/formatModeKeyOwnership';
 import { formatKeyOwnedBy } from '@components/tracker/formatKeyboard';
+import { dialogOwnsKeyboard } from '@components/ui/useRegisterOpenModal';
 import { clearFieldAtCursor, clearCellAtCursor, backspaceField } from '@engine/keyboard/commands/edit';
 import { patternSourceEditable } from '@lib/formats/songCapabilities';
 
@@ -177,10 +178,8 @@ export const useTrackerInput = () => {
         return;
       }
 
-      // Ignore if a modal is open (z-50 is modal z-index)
-      if (document.querySelector('.fixed.inset-0.z-50')) {
-        return;
-      }
+      // Ignore while a dialog owns the keyboard
+      if (dialogOwnsKeyboard()) return;
 
       const key = e.key;
       const keyLower = key.toLowerCase();

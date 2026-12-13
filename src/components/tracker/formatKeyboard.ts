@@ -16,6 +16,7 @@ import { useUIStore } from '@stores/useUIStore';
 import { useCursorStore } from '@stores/useCursorStore';
 import { useFormatStore } from '@stores/useFormatStore';
 import { isTextEntryTarget } from '@/lib/keyboard/isTextEntryTarget';
+import { dialogOwnsKeyboard } from '@components/ui/useRegisterOpenModal';
 import { isKeyHandled } from '@/lib/tracker/keyHandledSentinel';
 import { stepRow, jumpRow, startHeldRepeat } from '@/lib/tracker/cursorNavigation';
 import { isManualRowNavAllowed } from '@/lib/tracker/playbackNavigation';
@@ -385,7 +386,7 @@ export function handleFormatKey(e: KeyboardEvent, host: FormatKeyHost): void {
 export function formatKeyIsForUs(e: KeyboardEvent): boolean {
   if (isKeyHandled(e)) return false;
   if (isTextEntryTarget(e.target)) return false;
-  if (typeof document !== 'undefined' && document.querySelector('.fixed.inset-0.z-50')) return false;
+  if (dialogOwnsKeyboard()) return false;
   return true;
 }
 
