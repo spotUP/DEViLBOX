@@ -165,6 +165,19 @@ describe('furnaceToPt3', () => {
     // First tick: macro 5 + arp stage 0 (0) = 5; a pure effect ornament would start on 0.
     expect(values).toContain(5);
   });
+  it('clears the 00 arp on a note after a note off, as AY keyOffAffectsArp does', () => {
+    // Vectrex_Torture ch0: 00 47 chord, note off, then a lead note with no effect plays plain in Furnace.
+    const mk = (row2: { type: number; value: number }[]) => {
+      const mod = tinyModule();
+      const rows = (mod.patterns.get('0_0_0') as unknown as { rows: { note: number; effects: { type: number; value: number }[] }[] }).rows;
+      rows[0].effects = [{ type: 0x00, value: 0x47 }];
+      rows[1].note = 180;
+      rows[2].note = 48;
+      rows[2].effects = row2;
+      return Buffer.from(furnaceToPt3(mod).module);
+    };
+    expect(mk([]).equals(mk([{ type: 0x00, value: 0 }]))).toBe(true);
+  });
   it('plays only the arp macro while it runs under the old arp strategy, then the 00 effect', () => {
     // AY-3-8910_Jam (oldArpStrategy): ins 3 arp macro after a 7c arp row; ay.cpp sets note + macro step each tick the macro runs.
     const mod = Object.assign(tinyModule(), { compatFlags: { oldArpStrategy: true }, instruments: [{ macros: [

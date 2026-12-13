@@ -703,7 +703,8 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     // register plays fOut instead of the cell volume (brokenOutVol, see settleOutVol).
     fOut: 15, vmIns: -1, vmTick: 0, stale: false,
     // on: a note sounds and is not released yet. r6: noise register per tick of the note (noiseFrom).
-    on: false, r6: undefined as number[] | undefined }));
+    // keyOn: Furnace's chan.keyOn (playback.cpp): false at start and after note off / release, not after macro release.
+    on: false, keyOn: false, r6: undefined as number[] | undefined }));
   const flags = m.compatFlags ?? {};
   // linearPitch 1 before format 237 is the old partial mode (Furnace 0.6.8.3 engine.cpp calcFreq, linearPitch==1):
   // base is the AY period, channel pitch (04 vibrato, E5) scales it through pitchTable, the pitch macro is linear only
@@ -848,6 +849,10 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
         if (r === 0) { st.outVol = -1; st.outSample = -1; st.outOrn = -1; }
         if (cell) {
           if (cell.instrument >= 0) st.ins = cell.instrument;
+          // AY keyOffAffectsArp: a note while key is off clears the 00 arp before this row's effects (playback.cpp 887-896).
+          const nvKey = convertFurnaceNoteValue(cell);
+          if (nvKey >= 0 && nvKey < 253) { if (!st.keyOn) { st.arp = -1; st.arpV = 0; } st.keyOn = true; }
+          else if (nvKey === 253 || nvKey === 254) st.keyOn = false;
           for (const e of cell.effects) {
             if (e.type === 0x00) { st.arp = e.value > 0 ? arpOrnament(e.value) : -1; st.arpV = e.value; }
             if (e.type === 0x22) { envShape = e.value >> 4; st.env22 = (e.value & 15) !== 0; }
