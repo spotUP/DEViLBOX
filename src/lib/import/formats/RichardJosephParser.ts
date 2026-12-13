@@ -56,8 +56,12 @@ function u16BE(buf: Uint8Array, off: number): number {
   return ((buf[off] << 8) | buf[off + 1]) >>> 0;
 }
 
-/** The layout plus where a note on the first silent row after a voice's list stops is inserted (richardJosephEdits.ts). */
+/** A blank row inside a held row: the byte that ends the held row, the row length in force, and the counts before the blank row. */
+export interface RJPHoldSlot { endAt: number; rowLength: number; counts: number }
+
+/** The layout plus where a typed note is inserted (richardJosephEdits.ts): after a voice's list stops, or inside a held row. */
 export interface RJPLayout extends UADEPatternLayout {
+  holdSlot: (pattern: number, row: number, channel: number) => RJPHoldSlot | undefined;
   appendSlot: (pattern: number, row: number, channel: number) => { eopAt: number; patOffset: number } | undefined;
 }
 
@@ -141,7 +145,7 @@ export function rjpNoteByte(xmNote: number): number {
 }
 
 /** One sequencer row of a voice: where it starts and how long it holds, in ticks, and the byte that ends it (-1 none). */
-interface RJPRow { tick: number; ticks: number; speed: number; cell: TrackerCell; offset: number }
+interface RJPRow { tick: number; ticks: number; speed: number; rowLength: number; cell: TrackerCell; offset: number }
 interface RJPVoice {
   rows: RJPRow[];
   /** Ticks to the first time the voice's pattern list wraps or stops. */
@@ -200,7 +204,7 @@ function walkVoice(buf: Uint8Array, c: RJPChunks, sequence: number, limit: numbe
     if (stop || offset < 0) break;
     if (slide && cell.effTyp === 0) { cell.effTyp = 0x03; cell.eff = 0x20; }
     const ticks = (rowLength || 256) * (speed || 256);
-    rows.push({ tick, ticks, speed: speed || 256, cell, offset });
+    rows.push({ tick, ticks, speed: speed || 256, rowLength: rowLength || 256, cell, offset });
     tick += ticks;
   }
   return { rows, passTicks: tick, end };
@@ -345,6 +349,8 @@ export async function parseRJPFile(
   const cellOffsetMap = new Map<string, { fileOffset: number; byteLen: number }>();
   // The first silent row after a voice's list stops: where a new note goes (the end-of-pattern byte it is inserted before).
   const appendMap = new Map<string, { eopAt: number; patOffset: number }>();
+  // The blank rows a held row covers, where the hold can be cut for a new note.
+  const holdMap = new Map<string, RJPHoldSlot>();
 
   if (numSubsongs > 0 && chunks.stepPtrs.size >= 4 && chunks.patternPtrs.size >= 4) {
     // Find first non-empty subsong (sequence 0 = voice inactive)
@@ -394,6 +400,12 @@ export async function parseRJPFile(
         grid[at.p][ch][at.row] = delay > 0 && r.cell.note > 0 ? { ...r.cell, effTyp2: 0x0e, eff2: 0xd0 | Math.min(delay, 15) } : r.cell;
         // The byte that ends the row (note, release or end-of-row) is the cell's one-byte slot for editing
         cellOffsetMap.set(`${at.p}:${at.row}:${ch}`, { fileOffset: r.offset, byteLen: 1 });
+        for (let counts = 1; counts < r.rowLength; counts++) {
+          const held = slot(r.tick + counts * r.speed);
+          if (!held || r.tick + counts * r.speed >= total) break;
+          const key = `${held.p}:${held.row}:${ch}`;
+          if (!cellOffsetMap.has(key) && !holdMap.has(key)) holdMap.set(key, { endAt: r.offset, rowLength: r.rowLength, counts });
+        }
       }
       // A voice whose list stops falls silent: a note on its first silent row goes before its last end-of-pattern byte
       const at = voice.end ? slot(voice.end.tick) : null;
@@ -473,6 +485,7 @@ export async function parseRJPFile(
 
   const uadePatternLayout: RJPLayout = {
     formatId: 'richardJoseph',
+    holdSlot: (pattern, row, channel) => holdMap.get(`${pattern}:${row}:${channel}`),
     appendSlot: (pattern, row, channel) => appendMap.get(`${pattern}:${row}:${channel}`),
     patternDataFileOffset: chunks.patternData.offset,
     bytesPerCell: 1, // the byte that ends the row (commands before it are a prefix)

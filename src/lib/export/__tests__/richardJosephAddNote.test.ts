@@ -1,9 +1,9 @@
 /**
  * Richard Joseph: a note on the first silent row after a voice's pattern list stops grows the pattern stream by one byte
- * before the last end-of-pattern byte (richardJosephEdits.ts). The grid is the replayer's tick timeline, so a byte
- * inserted anywhere else would move every later row of the voice; the corpus songs all loop, so the test song is
+ * before the last end-of-pattern byte (richardJosephEdits.ts); the corpus songs all loop, so the test song is
  * cannon fodder (intro).sng with each voice's list made to stop at its first end marker (the entry after it set to 0).
  * Reloaded, the note stands on that row; a row further down is refused with nothing written.
+ * A note typed inside a held row cuts the hold: checked on the song as it ships, where every other cell must stay.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -28,6 +28,8 @@ function stopEveryVoice(file: Uint8Array): Uint8Array {
   }
   return out;
 }
+
+const shipped = new Uint8Array(readFileSync(join(process.cwd(), 'public/data/songs/richard-joseph', NAME)));
 
 async function load(bytes: Uint8Array) {
   const { parseModuleToSong } = await import('@lib/import/parseModuleToSong');
@@ -77,5 +79,23 @@ describe('Richard Joseph note on a blank row', () => {
     const res = await exportOf(song);
     expect(res.warnings.join('\n')).toMatch(/not written/);
     expect(Array.from(res.data)).toEqual(Array.from(raw));
+  }, 120000);
+
+  it('takes a note inside a held row of the song as it ships, and moves no other note', async () => {
+    const base = await load(shipped);
+    const before = base.patterns.map((p) => p.channels.map((c) => c.rows.map((cell) => cell.note)));
+    const channels = base.patterns[0].channels;
+    const c = channels.findIndex((ch) => ch.rows.some((cell, r) => r > 0 && cell.note === 0 && ch.rows[r - 1].note > 0 && ch.rows[r - 1].note < 97));
+    const r = channels[c].rows.findIndex((cell, i) => i > 0 && cell.note === 0 && channels[c].rows[i - 1].note > 0 && channels[c].rows[i - 1].note < 97);
+    channels[c].rows[r].note = 30;
+    const res = await exportOf(base);
+    expect(res.warnings).toEqual([]);
+    const after = (await load(res.data)).patterns.map((p) => p.channels.map((ch) => ch.rows.map((cell) => cell.note)));
+    expect(after[0][c][r]).toBe(30);
+    expect(after.length).toBe(before.length);
+    const changed = before.flatMap((p, pi) => p.flatMap((ch, ci) => ch.flatMap((n, ri) => (after[pi][ci][ri] !== n ? [{ was: n, now: after[pi][ci][ri] }] : []))));
+    expect(changed.length).toBeGreaterThan(0);
+    // The pattern is shared, so the note may show elsewhere too, but only ever as the new note on a blank row.
+    expect(changed.every((x) => x.was === 0 && x.now === 30)).toBe(true);
   }, 120000);
 });
