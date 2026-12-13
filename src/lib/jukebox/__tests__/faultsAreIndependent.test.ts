@@ -83,8 +83,9 @@ describe('reporting round trip', () => {
     const dir = mkdtempSync(join(tmpdir(), 'jukebox-report-'));
     const state = join(dir, 'state.json');
     writeFileSync(state, JSON.stringify({ sonix: { status: 'works', patternQuality: 'full', editability: 'full' } }));
-    child = spawn('npx', ['tsx', 'tools/format-server.ts', `--port=${PORT}`, `--state=${state}`], { stdio: 'pipe' });
-    // Wait for the server, however long `npx tsx` takes to start on a busy
+    // The server package's installed tsx: the root package has none, so `npx tsx` downloads it in CI.
+    child = spawn('server/node_modules/.bin/tsx', ['tools/format-server.ts', `--port=${PORT}`, `--state=${state}`], { stdio: 'pipe' });
+    // Wait for the server, however long `tsx` takes to start on a busy
     // machine - and never run the tests without it. The old loop gave up after
     // 10 s and went on regardless, so under the pre-push gate's load every case
     // failed against no server with "expected [] to deeply equal [...]".
