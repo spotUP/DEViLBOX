@@ -835,6 +835,10 @@ bool CSoundFile::ReadXM(FileReader &file, ModLoadingFlags loadFlags)
 
 			// Read sample headers
 			std::vector<SAMPLEINDEX> sampleSlots = AllocateXMSamples(*this, instrHeader.numSamples);
+#ifdef DEVILBOX_SOUNDLIB // DEViLBOX: keep the instrument's first file sample; the keyboard below may not map it
+			if(!sampleSlots.empty())
+				m_xmFirstSample[instr] = sampleSlots[0];
+#endif
 
 			// Update sample assignment map
 			for(size_t k = 0 + 12; k < 96 + 12; k++)

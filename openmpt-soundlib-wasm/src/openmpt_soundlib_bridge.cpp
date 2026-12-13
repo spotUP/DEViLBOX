@@ -714,8 +714,10 @@ static std::string shown_name(const std::string &name) {
  * Name the editor's instrument idx (1-based), one byte per character.
  * A module without instruments: the name of sample idx (the slot is made when
  * the module has fewer). IT: the instrument's name; its samples keep theirs.
- * XM: the editor shows the name of the instrument's first sample, and the
- * instrument's own name only where that is empty, so the one shown is written.
+ * XM: the editor shows the name of the instrument's first sample in the file,
+ * and the instrument's own name only where that is empty. The name is written
+ * where the reload shows it: the first sample the XM writer saves, or the
+ * instrument when that sample has no name.
  * Returns 1 when the module changed; 0 when it already shows that name (its
  * bytes stay as loaded) or has no such instrument.
  */
@@ -731,17 +733,18 @@ int osl_set_instrument_name(int32_t idx, const char *name) {
         ins = g_sf->Instruments[idx];
         if (!ins) return 0;
         if (g_sf->GetType() == MOD_TYPE_XM) {
-            const auto used = ins->GetSamples(); // ordered, lowest first
-            if (!used.empty() && *used.begin() <= g_sf->GetNumSamples()
-                && !shown_name(g_sf->m_szNames[*used.begin()]).empty())
-                smp = *used.begin();
-            // The editor shows the first sample of the file, which the note map may never play: the loader put it
-            // directly before the ones it does play. Its name is not an edit.
-            if (smp > 1 && !wanted.empty() && shown_name(g_sf->m_szNames[smp - 1]) == wanted) {
-                bool owned = false;
-                for (INSTRUMENTINDEX i = 1; i <= g_sf->GetNumInstruments() && !owned; i++)
-                    owned = g_sf->IsSampleReferencedByInstrument(smp - 1, i);
-                if (!owned) return 0;
+            // The reload shows the first sample the XM writer saves: the first one the keyboard reaches, in key order
+            // (XMInstrument::GetSampleList); unmapped samples are not saved at all.
+            SAMPLEINDEX saved = 0;
+            for (size_t k = 12; k < 12 + 96 && !saved; k++) saved = ins->Keyboard[k];
+            if (saved && saved <= g_sf->GetNumSamples() && !shown_name(g_sf->m_szNames[saved]).empty())
+                smp = saved;
+            // The editor shows the instrument's first sample in the file, which the loader recorded (the note map may
+            // never reach it); a name it already shows is not an edit.
+            const SAMPLEINDEX first = g_sf->m_xmFirstSample[idx];
+            if (first && first <= g_sf->GetNumSamples()) {
+                const std::string firstName = shown_name(g_sf->m_szNames[first]);
+                if ((firstName.empty() ? shown_name(ins->name) : firstName) == wanted) return 0;
             }
         }
     } else {

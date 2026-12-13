@@ -115,3 +115,23 @@ it('a loaded S3M with a pattern made longer than 64 rows says so on export', asy
   const { warnings } = await exportBytes(song);
   expect(warnings).toEqual(['Pattern 0 has 128 rows but S3M holds 64; extra rows truncated.']);
 });
+
+// Instrument 2's first sample in the file is on no key of its note map: the rename went to the lowest mapped sample,
+// and the reload showed the old name.
+it('an XM instrument whose first sample is unmapped keeps its new name through export and reload', async () => {
+  const source = bufferOf(readFixture('public/data/songs/xm/Organic - Lez Rok.xm'));
+  const before = await moduleNames(source);
+  const song = await load(source.slice(0), 'song.xm');
+  song.instruments[1].name = 'first sample';
+  const { bytes } = await exportBytes(song);
+  expect((await load(bytes.slice(0), 'song.xm')).instruments[1].name).toBe('first sample');
+  // The saved file drops unmapped samples, so sample slots renumber; the other instruments keep their names.
+  const others = (n: string[]) => n.filter((_, i) => i !== 1);
+  expect(others((await moduleNames(bytes)).instruments)).toEqual(others(before.instruments));
+});
+
+it('an unedited XM with an unmapped first sample exports the bytes it was loaded from', async () => {
+  const source = bufferOf(readFixture('public/data/songs/xm/Organic - Lez Rok.xm'));
+  const { bytes } = await exportBytes(await load(source.slice(0), 'song.xm'));
+  expect(Buffer.compare(Buffer.from(bytes), Buffer.from(source))).toBe(0);
+});
