@@ -25,7 +25,7 @@ export const ActiveTabSongInfo: React.FC<{ info: ActiveTabSongInfoData }> = ({ i
   <>
     <span>{info.displayName}</span>
     {info.formatName && (
-      <span className="ml-1.5 px-1 text-[10px] font-mono text-accent-primary bg-accent-primary/20 border border-accent-primary/40 rounded" title="Loaded module format">{info.formatName}</span>
+      <span data-ui="badge" className="ml-1.5 px-1 text-[10px] font-mono text-accent-primary bg-accent-primary/20 border border-accent-primary/40 rounded" title="Loaded module format">{info.formatName}</span>
     )}
     {info.songSourceKey && <span className="ml-1.5 inline-flex"><SongScore fileName={info.songSourceKey} /></span>}
     {info.authors && <span className="ml-1.5 text-xs text-text-muted">by {info.authors}</span>}

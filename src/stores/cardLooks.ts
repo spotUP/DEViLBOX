@@ -55,12 +55,6 @@ const GRID_ROW_NUMBERS = {
   fc: 'dec2', ahx: 'dec2', med: 'dec3', okt: 'hex2', fred: 'dec3', sa: 'dec3', tfmx: 'hex4', ml: 'hex2', sym: 'dec3', ma: 'dec2', mms: 'dec2',
 } as const satisfies Record<string, NonNullable<FormatThemeLayers['rowNumber']>>;
 
-/**
- * Faces of machines drawn on one virtual-pixel grid (`pixelGrid`, 1 CSS px per machine pixel unless the card sets `px`):
- * the C64 (owner 2026-12-13, SID editors) and the Amiga ("same for the amiga editors").
- */
-const PIXEL_GRID_FONTS: ReadonlySet<CardFont> = new Set(['pet', 'topaz']);
-
 /** The mock's default face, for a card with no font key: no bitmap font, so no `pixelFont` and no grid font. */
 const MONO = 'ui-monospace, Menlo, monospace';
 
@@ -97,7 +91,9 @@ function layersOf(s: CardStructure): FormatThemeLayers {
   const treatments: FormatThemeTreatment[] = [];
   const cssVars: Record<`--ft-${string}`, string> = {};
   const font = s.font && s.font !== 'mono' ? FONTS[s.font] : undefined;
-  const px = s.px ?? (s.font && PIXEL_GRID_FONTS.has(s.font) ? 1 : undefined);
+  // Every bitmap face sits on one virtual-pixel grid (`pixelGrid`, 1 CSS px per machine pixel unless the card sets `px`):
+  // owner 2026-12-13, "our retro skins use different pixel sizes" - one art pixel for text, icons, borders and gaps.
+  const px = s.px ?? (font ? 1 : undefined);
   if (font) {
     treatments.push('pixelFont');
     cssVars['--ft-font-px'] = `${font.cellPx}px`;

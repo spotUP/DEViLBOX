@@ -17,7 +17,7 @@ describe('card looks', () => {
     const theme = resolve(['nsf']);
     expect(theme.colors.bg).toBe('#e9e1cb');
     expect(theme.layers?.device).toBeUndefined();
-    expect(theme.layers?.treatments).toEqual(['pixelFont']);
+    expect(theme.layers?.treatments).toEqual(['pixelFont', 'pixelGrid']);
     expect(theme.layers?.font?.url).toBe('/fonts/pressstart2p.ttf');
     expect(theme.layers?.cssVars?.['--ft-font-px']).toBe('8px');
   });
@@ -55,7 +55,7 @@ describe('card looks', () => {
 
   it('lays the editor structure over the generated palette', () => {
     const theme = resolve(['xm']);
-    expect(theme.layers?.treatments).toEqual(['pixelFont', 'buttonFace', 'bevel', 'labelText']); // pixelFont: the chrome font (vga) of palettes.json
+    expect(theme.layers?.treatments).toEqual(['pixelFont', 'pixelGrid', 'buttonFace', 'bevel', 'labelText']); // pixelFont: the chrome font (vga) of palettes.json
     expect(theme.layers?.cssVars).toMatchObject({ '--ft-btn-bg': '#828286', '--ft-bevel-light': '#cbcbd3', '--ft-scope-trace': '#7d92aa' });
     expect(formatThemeRegistry.platforms['fasttracker-2'].roles).toEqual(FORMAT_THEME_PALETTES.platforms['fasttracker-2'].roles);
   });
@@ -315,5 +315,27 @@ describe('card looks', () => {
       expect(css, `${key} @font-face ${family}`).toContain(`font-family: ${family}; src: url('${font.big!.url}')`);
     }
     expect(n).toBeGreaterThan(10);
+  });
+
+  // Owner decision 2026-12-13: every retro skin uses one art-pixel size, controls carry a one-pixel border, labels none.
+  it('puts every bitmap look on the pixel grid with a one-pixel control border and borderless labels', () => {
+    const looks = { ...formatThemeRegistry.platforms, ...formatThemeRegistry.formats };
+    let n = 0;
+    for (const [key, d] of Object.entries(looks)) {
+      if (!d.layers?.font?.url || d.layers.device || d.layers.treatments?.includes('panelBevel')) continue; // a device case scales its own screen; PT2.3 keeps its 8/12 rows (pt23Look.ts)
+      n++;
+      expect(d.layers.treatments, key).toContain('pixelGrid');
+      const vars = d.layers.cssVars;
+      expect(vars?.['--ft-font-row'], `${key} row is the cell, a whole multiple of the art pixel`).toBe(vars?.['--ft-font-px']);
+      expect(Number.isInteger(Number(vars?.['--ft-px'] ?? '1')), `${key} art pixel is whole`).toBe(true);
+    }
+    expect(n).toBeGreaterThan(10);
+    const css = readFileSync('src/styles/card-look.css', 'utf8').replace(/\s+/g, ' ');
+    const grid = '[data-format-treatments~="pixelGrid"]';
+    const both = `:is(${grid}, [data-format-treatments~="panelBevel"])`;
+    expect(css).toMatch(new RegExp(`${grid.replace(/[[\]~]/g, '\\$&')} body :is\\(button, [^{]*select, textarea, input:not\\([^{]*\\{ border-width: 1px !important; border-style: solid !important; \\}`));
+    expect(css).toContain(`${both} body :is(label, [data-ui="badge"], span.instrument-badge, .instrument-badge--role > span) { border-width: 0 !important; }`);
+    expect(css).toContain(`${both} body :is([data-ui="badge"], span.instrument-badge, .instrument-badge--role > span) { padding: 2px 4px !important; font-weight: 400 !important; }`);
+    expect(css).toContain(`${both} body svg.lucide { width: 16px !important; height: 16px !important;`);
   });
 });

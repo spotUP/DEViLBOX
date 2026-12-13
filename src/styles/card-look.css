@@ -59,10 +59,38 @@
  * drawing, and the box is pinned to 16 virtual pixels (two 8 px cells) whatever size the call site
  * asked for, so one icon pixel is one font pixel.
  */
-[data-format-treatments~="pixelGrid"] body svg.lucide {
+/* ProTracker 2.3 (`panelBevel`) draws the same 16x16 one-bit icons: same box, so no icon is scaled off its pixel. */
+:is([data-format-treatments~="pixelGrid"], [data-format-treatments~="panelBevel"]) body svg.lucide {
   width: 16px !important;
   height: 16px !important;
   flex-shrink: 0;
+}
+
+/*
+ * One border rule for every pixel look (owner 2026-12-13: "some inputs/buttons/labels have borders some
+ * have not"): a button, select or text input carries a border exactly one virtual pixel wide, a plain
+ * label or badge carries none. Colours stay with the look (bevel pair, button face, theme border).
+ */
+[data-format-treatments~="pixelGrid"] body :is(button, [role="button"], [data-ui="button"], [data-ui="select"], select, textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="hidden"])) {
+  border-width: 1px !important;
+  border-style: solid !important;
+}
+/* ProTracker 2.3 (`panelBevel`) shares the label half: its buttons and inputs already carry the bevel frame.
+   A badge (instrument type, loaded-format chip) is a label: no border, regular weight (bold smears a
+   bitmap face), whole-pixel padding so the text is not tight to the fill. */
+:is([data-format-treatments~="pixelGrid"], [data-format-treatments~="panelBevel"]) body :is(label, [data-ui="badge"], span.instrument-badge, .instrument-badge--role > span) {
+  border-width: 0 !important;
+}
+:is([data-format-treatments~="pixelGrid"], [data-format-treatments~="panelBevel"]) body :is([data-ui="badge"], span.instrument-badge, .instrument-badge--role > span) {
+  padding: 2px 4px !important;
+  font-weight: 400 !important;
+}
+/* The spinner pair shares one line: no gap (two arrows in an even box came out 8.5 px each), one border between them. */
+[data-format-treatments~="pixelGrid"] body .ft2-numeric-arrows {
+  gap: 0;
+}
+[data-format-treatments~="pixelGrid"] body .ft2-numeric-arrows .ft2-arrow + .ft2-arrow {
+  border-top-width: 0 !important;
 }
 
 /*
