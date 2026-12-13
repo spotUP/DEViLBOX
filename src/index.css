@@ -1976,7 +1976,8 @@
 
 .ft2-toolbar-row {
   display: flex;
-  flex-wrap: nowrap;
+  /* Wrap, never squeeze: a narrow toolbar (side panel open) puts sections on a new line instead of overlapping them. */
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   min-height: 32px;
@@ -2010,10 +2011,10 @@
 }
 
 /* Column width preferences — allow shrinking to fit single row */
-.ft2-col-1 { flex: 0 1 auto; }
-.ft2-col-2 { flex: 0 1 auto; }
-.ft2-col-3 { flex: 0 1 auto; }
-.ft2-col-4 { flex: 0 1 auto; }
+.ft2-col-1 { flex: 0 0 auto; }
+.ft2-col-2 { flex: 0 0 auto; }
+.ft2-col-3 { flex: 0 0 auto; }
+.ft2-col-4 { flex: 0 0 auto; }
 
 .ft2-section-playback {
   flex-shrink: 0;

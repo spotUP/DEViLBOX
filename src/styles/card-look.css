@@ -353,3 +353,9 @@
 [data-format-treatments] body .border-r { border-right-width: var(--ft-border); }
 [data-format-treatments] body .border-x { border-left-width: var(--ft-border); border-right-width: var(--ft-border); }
 [data-format-treatments] body .border-y { border-top-width: var(--ft-border); border-bottom-width: var(--ft-border); }
+
+/* No spinner on a button in a retro look (owner 2026-12-13): the original trackers had none, and a
+   rotating anti-aliased arc is off the pixel grid. The button stays disabled while it waits. */
+[data-format-treatments] body [data-ui="button-spinner"] {
+  display: none;
+}
