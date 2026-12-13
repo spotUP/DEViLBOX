@@ -18,10 +18,14 @@ export interface HeightGlideProps {
   className?: string;
   /** Classes of the inner box: the one sized by the content and measured. */
   contentClassName?: string;
+  /** Inline style of the inner box, e.g. a dragged fixed height. */
+  contentStyle?: React.CSSProperties;
+  /** False drops the transition, e.g. while a resize handle is dragged, so the box tracks the pointer. */
+  glide?: boolean;
   ref?: React.Ref<HTMLDivElement>;
 }
 
-export const HeightGlide: React.FC<HeightGlideProps> = ({ children, className = '', contentClassName = '', ref }) => {
+export const HeightGlide: React.FC<HeightGlideProps> = ({ children, className = '', contentClassName = '', contentStyle, glide = true, ref }) => {
   const contentRef = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState<number>();
   useLayoutEffect(() => {
@@ -36,10 +40,10 @@ export const HeightGlide: React.FC<HeightGlideProps> = ({ children, className = 
   return (
     <div
       ref={ref}
-      className={`overflow-hidden transition-[height] duration-200 ease-out motion-reduce:transition-none ${className}`}
+      className={`overflow-hidden ${glide ? 'transition-[height] duration-200 ease-out motion-reduce:transition-none' : ''} ${className}`}
       style={{ height }}
     >
-      <div ref={contentRef} className={contentClassName}>{children}</div>
+      <div ref={contentRef} className={contentClassName} style={contentStyle}>{children}</div>
     </div>
   );
 };

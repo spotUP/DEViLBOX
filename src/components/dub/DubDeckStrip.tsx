@@ -47,6 +47,7 @@ import { setChannelRole } from '@/lib/dub/channelRole';
 import { useControllerLamps } from '@/hooks/useControllerLamps';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { HeightGlide } from '@components/ui/HeightGlide';
+import { VerticalResizeHandle } from '@components/ui/VerticalResizeHandle';
 import { ChannelShapeSelect, ChannelShapeKnob } from './ChannelShapeSlot';
 import { CONTROLLER_LAYOUTS } from '@/midi/controllerLayouts';
 import { getDJControllerMapper } from '@/midi/DJControllerMapper';
@@ -269,6 +270,12 @@ export const DubDeckStrip: React.FC = () => {
   // Owner 2026-12-06: one size only, Full, and collapsible to a thin handle.
   // stripCollapsed is not persisted and starts true, so every load starts collapsed.
   const deckHidden = stripCollapsed;
+  // Owner 2026-12-13 "Drag handle, keep glide": a dragged height wins over the content height
+  // until the handle is double-clicked; open/close still glides, a drag tracks the pointer.
+  const userHeight = useUIStore(s => s.dubDeckUserHeight);
+  const publishedDeckHeight = useUIStore(s => s.dubDeckHeight);
+  const glideRef = useRef<HTMLDivElement>(null);
+  const [resizing, setResizing] = useState(false);
   const ghostBus = useDubStore(s => s.ghostBus);
   const setGhostBus = useDubStore(s => s.setGhostBus);
   const masterChorus = useDubStore(s => s.masterChorus);
@@ -1788,8 +1795,25 @@ export const DubDeckStrip: React.FC = () => {
      * 2026-10-24). The glide is on the outer box, which is what the pattern
      * editor gives way to and what deckRef publishes, so the editor follows it
      * frame by frame with its edit row held in place. */
+    /* deckRef sits on the wrapper so the published height includes the handle. */
+    <div ref={deckRef} className="shrink-0 flex flex-col">
+    {!deckHidden && (
+      /* Pointer events from the captured handle still bubble here, so the glide is off for the drag only. */
+      <div onPointerDown={() => setResizing(true)} onPointerUp={() => setResizing(false)} onPointerCancel={() => setResizing(false)}>
+        <VerticalResizeHandle
+          height={userHeight ?? publishedDeckHeight}
+          panelRef={glideRef}
+          growsUpward
+          label="Resize the Dub Deck"
+          onResize={(h) => useUIStore.getState().setDubDeckUserHeight(h)}
+          onReset={() => useUIStore.getState().setDubDeckUserHeight(null)}
+        />
+      </div>
+    )}
     <HeightGlide
-      ref={deckRef}
+      ref={glideRef}
+      glide={!resizing}
+      contentStyle={!deckHidden && userHeight !== null ? { height: userHeight } : undefined}
       className="shrink-0 bg-dark-bgSecondary"
       /* Capped at 75 % of the tracker editor column (cqh; the column is the
          size container, TrackerView), not of the viewport: the column is the
@@ -2544,5 +2568,6 @@ export const DubDeckStrip: React.FC = () => {
       )}
       </>)}
     </HeightGlide>
+    </div>
   );
 };

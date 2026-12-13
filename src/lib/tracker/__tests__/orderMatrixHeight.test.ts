@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  clampDawBottomPanelHeight, clampOrderMatrixHeight,
+  clampDawBottomPanelHeight, clampDubDeckUserHeight, clampOrderMatrixHeight, DUB_DECK_MIN_HEIGHT,
   GT_STUDIO_TABLE_MIN_HEIGHT, gtStudioTableRenderHeight, DAW_BOTTOM_PANEL_DEFAULT_HEIGHT, DAW_BOTTOM_PANEL_MIN_HEIGHT,
   ORDER_MATRIX_DEFAULT_HEIGHT, ORDER_MATRIX_MIN_HEIGHT, PATTERN_EDITOR_MIN_HEIGHT, resizeStartHeight,
 } from '../orderMatrixHeight';
@@ -91,3 +91,17 @@ describe('GoatTracker Ultra Studio table height', () => {
   });
 });
 
+describe('Dub Deck dragged height', () => {
+  it('is null (content height) until dragged, clamped to its minimum, persisted, and resets to null', () => {
+    expect(clampDubDeckUserHeight(undefined)).toBeNull();
+    expect(clampDubDeckUserHeight(10)).toBe(DUB_DECK_MIN_HEIGHT);
+    const { setDubDeckUserHeight } = useUIStore.getState();
+    setDubDeckUserHeight(321.6);
+    expect(useUIStore.getState().dubDeckUserHeight).toBe(322);
+    const opts = useUIStore.persist.getOptions();
+    expect((opts.partialize!(useUIStore.getState()) as Record<string, unknown>).dubDeckUserHeight).toBe(322);
+    expect(opts.merge!({ dubDeckUserHeight: 'x' }, useUIStore.getState()).dubDeckUserHeight).toBeNull();
+    setDubDeckUserHeight(null);
+    expect(useUIStore.getState().dubDeckUserHeight).toBeNull();
+  });
+});
