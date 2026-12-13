@@ -86,10 +86,11 @@
  * the same borders in the retro themes"): 24 px = a 16 px icon or text row (the largest bitmap cell), 2 px
  * padding and the 2 px border, top and bottom. Every Tailwind h-* / py-* a call site picked gives way to it.
  * Kept out: a button that holds a layout (card, tile, list row: it contains a div, p, img, canvas or table),
- * a textarea, an edge strip that stretches along a panel (data-ft-free-height), and the FT2 spinner pair,
- * whose two arrows share one control height between them (12 px each, rule below).
+ * a textarea, an edge strip that stretches along a panel (data-ft-free-height), and the FT2 spinner arrows:
+ * owner 2026-12-13 "All to 24px": the pair is one 24 px control, its box carries the border and the two
+ * arrows split the inside (rule below). The toggle switch holds its thumb div but is a control: kept in.
  */
-[data-format-treatments~="pixelGrid"] body :is(button, [role="button"], [data-ui="button"], [data-ui="select"], select, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="hidden"], [type="color"])):not(:has(div, p, img, canvas, table), [data-ft-free-height], .ft2-numeric-arrows .ft2-arrow) {
+[data-format-treatments~="pixelGrid"] body :is(button, [role="button"], [data-ui="button"], [data-ui="select"], select, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="hidden"], [type="color"])):not(:has(div, p, img, canvas, table):not(.toggle-switch), [data-ft-free-height], .ft2-numeric-arrows .ft2-arrow) {
   height: 24px !important;
   min-height: 0 !important;
   padding-top: 0 !important;
@@ -99,12 +100,26 @@
 [data-format-treatments~="pixelGrid"] body .ft2-numeric-arrows {
   height: 24px;
   align-self: center;
+  box-sizing: border-box;
+  border: var(--ft-border) solid var(--color-border);
 }
 [data-format-treatments~="pixelGrid"] body .ft2-numeric-arrows .ft2-arrow {
-  flex: 0 0 12px;
+  flex: 1 1 0;
   padding-top: 0 !important;
   padding-bottom: 0 !important;
+  border-width: 0 !important;
   box-sizing: border-box !important;
+}
+/* Order-list rows are controls too (owner 2026-12-13 "All to 24px"): position and pattern number share one
+   24 px line instead of stacking two text rows. */
+[data-format-treatments~="pixelGrid"] body [data-order-list] [draggable] {
+  height: 24px !important;
+  padding: 0 4px !important;
+  box-sizing: border-box !important;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom-width: var(--ft-border) !important;
 }
 /* The channel header row is 28 px tall: 2 px above and below the 24 px controls (py-1 would push them out of it). */
 [data-format-treatments~="pixelGrid"] body [data-channel-header] {
@@ -126,7 +141,7 @@
   gap: 0;
 }
 [data-format-treatments~="pixelGrid"] body .ft2-numeric-arrows .ft2-arrow + .ft2-arrow {
-  border-top-width: 0 !important;
+  border-top-width: var(--ft-border) !important;
 }
 
 /*

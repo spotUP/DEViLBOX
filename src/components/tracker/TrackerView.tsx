@@ -717,7 +717,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
 
         {/* Instrument Panel Toggle Button - Flex item 3 */}
         {isWide && (
-          <Button variant="default" size="sm" data-ft-free-height
+          <Button variant="default" size="sm"
             onClick={() => setShowInstrumentPanel(!showInstrumentPanel)}
             className={`
               flex-shrink-0 w-6 flex items-center justify-center
