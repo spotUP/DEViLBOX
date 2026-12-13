@@ -79,7 +79,16 @@ export interface S98ExportOptions {
   loopPoint?: number;  // Sample position for loop
   /** AY clock of the source song (Furnace chipFlags); the fixed device default otherwise. */
   ayClock?: number;
+  /** TurboSound second AY (port >> 9 = 1), from its own Furnace system entry; the first AY's clock otherwise. */
+  ayClock2?: number;
 }
+
+/**
+ * Device key: the FurnaceChipType, plus the AY chip index (port >> 9, TurboSound) above bit 16. The first instance
+ * keys as the bare chip type, so single-chip files keep their device table.
+ */
+const deviceKey = (chipType: number, port: number): number =>
+  chipType === FurnaceChipType.AY ? chipType | ((port >> 9) << 16) : chipType;
 
 /**
  * Check if register writes can be exported to S98 format
@@ -108,25 +117,27 @@ function createPSFTag(options: S98ExportOptions): Uint8Array {
 /**
  * Build the S98 device info table from used chips
  */
-function buildDeviceTable(usedChips: Set<number>, ayClock?: number): {
+function buildDeviceTable(usedChips: Set<number>, ayClock?: number, ayClock2?: number): {
   table: Uint8Array;
   chipIndexMap: Map<number, number>;
 } {
-  const devices: { s98Type: number; furnaceType: number }[] = [];
+  const devices: { s98Type: number; key: number; clock: number }[] = [];
   const chipIndexMap = new Map<number, number>();
 
-  // Collect devices, sorted by S98 type for deterministic order
-  Array.from(usedChips).forEach(chipType => {
+  // Collect devices, sorted by S98 type (then chip index) for deterministic order
+  Array.from(usedChips).forEach(key => {
+    const chipType = key & 0xFFFF, index = key >> 16;
     const s98Type = CHIP_TO_S98[chipType];
-    if (s98Type !== undefined) {
-      devices.push({ s98Type, furnaceType: chipType });
-    }
+    if (s98Type === undefined) return;
+    const clock = chipType !== FurnaceChipType.AY ? S98_CLOCKS[s98Type]
+      : (index > 0 ? ayClock2 ?? ayClock : ayClock) || S98_CLOCKS[s98Type];
+    devices.push({ s98Type, key, clock });
   });
-  devices.sort((a, b) => a.s98Type - b.s98Type);
+  devices.sort((a, b) => a.s98Type - b.s98Type || a.key - b.key);
 
-  // Map FurnaceChipType → device index
+  // Map device key → device index
   for (let i = 0; i < devices.length; i++) {
-    chipIndexMap.set(devices[i].furnaceType, i);
+    chipIndexMap.set(devices[i].key, i);
   }
 
   // 16 bytes per device entry + 16 bytes for terminator (type 0)
@@ -138,7 +149,7 @@ function buildDeviceTable(usedChips: Set<number>, ayClock?: number): {
     const offset = i * 16;
     const s98Type = devices[i].s98Type;
     view.setUint32(offset, s98Type, true);                  // Device type
-    view.setUint32(offset + 4, Math.round(devices[i].furnaceType === FurnaceChipType.AY && ayClock ? ayClock : S98_CLOCKS[s98Type]), true);  // Clock Hz
+    view.setUint32(offset + 4, Math.round(devices[i].clock), true);  // Clock Hz
     view.setUint32(offset + 8, 0, true);                    // Pan
     view.setUint32(offset + 12, 0, true);                   // Reserved
   }
@@ -186,7 +197,7 @@ function getS98CommandByte(
   port: number,
   chipIndexMap: Map<number, number>
 ): number | null {
-  const deviceIndex = chipIndexMap.get(chipType);
+  const deviceIndex = chipIndexMap.get(deviceKey(chipType, port));
   if (deviceIndex === undefined) return null;
 
   // Dual-port chips: port >= 0x100 maps to port 1
@@ -212,12 +223,12 @@ export function exportToS98(
   const usedChips = new Set<number>();
   for (const write of writes) {
     if (S98_SUPPORTED_CHIPS.has(write.chipType)) {
-      usedChips.add(write.chipType);
+      usedChips.add(deviceKey(write.chipType, write.port));
     }
   }
 
   // Build device table and chip → device index map
-  const { table: deviceTable, chipIndexMap } = buildDeviceTable(usedChips, options.ayClock);
+  const { table: deviceTable, chipIndexMap } = buildDeviceTable(usedChips, options.ayClock, options.ayClock2);
 
   // Header layout: 32 bytes fixed + device table, then data starts
   const headerSize = 32;

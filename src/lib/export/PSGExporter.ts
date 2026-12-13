@@ -18,6 +18,9 @@ export interface PSGExportOptions {
   ayClock?: number;
   /** Song chip is a YM2149: TAYM writes CHIP.variant 1 (YM DAC curve). */
   ym2149?: boolean;
+  /** TurboSound second AY (dispatch slot 1), from its own Furnace system entry: TAYM's second CHIP record. Unset = the first chip's. */
+  ayClock2?: number;
+  ym2149Chip2?: boolean;
 }
 
 export function canExportPSG(writes: RegisterWrite[]): boolean {
@@ -68,10 +71,12 @@ function chunk(tag: string, payload: Uint8Array): Uint8Array {
  * CHIP array of 32-byte records (clock_hz, type 1 = AY, frame_data_tag PSGn), one per stream (TurboSound = two AY
  * records, draft section 6), empty timer pools, PSGn = a standard Bulba .psg with its $FD terminator. Every stream must
  * decode to frameCount frames. clock_hz carries the clock the periods were written for, so no rescale is needed.
+ * clockHz / ym2149 may be given per chip; a chip without its own entry takes the first chip's.
  */
-export function encodeTaym(psg: Uint8Array | readonly Uint8Array[], frameCount: number, clockHz: number, title = '', ym2149 = false): Uint8Array {
+export function encodeTaym(psg: Uint8Array | readonly Uint8Array[], frameCount: number, clockHz: number | readonly number[], title = '', ym2149: boolean | readonly boolean[] = false): Uint8Array {
   if (frameCount < 1) throw new Error('TAYM needs at least one frame');
-  // shortcut: every AY record takes the first chip's clock and variant; per-chip flags would need nativeAyClock per slot
+  const clocks = typeof clockHz === 'number' ? [clockHz] : clockHz;
+  const yms = typeof ym2149 === 'boolean' ? [ym2149] : ym2149;
   const psgs = psg instanceof Uint8Array ? [psg] : psg;
   const trak = new Uint8Array(16);
   const tv = new DataView(trak.buffer);
@@ -83,10 +88,11 @@ export function encodeTaym(psg: Uint8Array | readonly Uint8Array[], frameCount: 
   const cv = new DataView(chip.buffer);
   psgs.forEach((_, i) => {
     const o = i * 32;
-    cv.setUint32(o, Math.round(clockHz), true);
+    const ym = yms[i] ?? yms[0] ?? false;
+    cv.setUint32(o, Math.round(clocks[i] ?? clocks[0]), true);
     chip[o + 4] = 1; // AY family
-    chip[o + 5] = ym2149 ? 1 : 0; // variant: 0 AY, 1 YM2149 (appendix A)
-    chip.set([...(ym2149 ? 'YM2149' : 'AY-3-8910')].map((c) => c.charCodeAt(0)), o + 8);
+    chip[o + 5] = ym ? 1 : 0; // variant: 0 AY, 1 YM2149 (appendix A)
+    chip.set([...(ym ? 'YM2149' : 'AY-3-8910')].map((c) => c.charCodeAt(0)), o + 8);
     chip.set([0x50, 0x53, 0x47, 0x30 + i], o + 24); // PSG0, PSG1...
   });
   const info = title ? new TextEncoder().encode(`title=${title}\0\0`) : null;
@@ -117,7 +123,7 @@ export function exportToPSG(writes: RegisterWrite[], opts: PSGExportOptions = {}
 /**
  * TAYM keeps the captured periods and states the song clock in CHIP.clock_hz; unknown clock = ZX, as PSG assumes.
  * A TurboSound song (AY writes with chip index 1, port >> 9) gets a second CHIP record and PSG1; both streams are padded
- * to one frame count, as the draft requires.
+ * to one frame count, as the draft requires. Each CHIP record carries its own chip's clock and YM2149 flag.
  */
 export function exportToTAYM(writes: RegisterWrite[], opts: PSGExportOptions = {}): Uint8Array {
   const chips = [captureToFrames(writes, 44100, 0)];
@@ -125,5 +131,6 @@ export function exportToTAYM(writes: RegisterWrite[], opts: PSGExportOptions = {
   if (second.length > 0) chips.push(second);
   const n = Math.max(...chips.map((f) => f.length));
   const psgs = chips.map((f) => encodePsg([...f, ...Array.from({ length: n - f.length }, (): AyFrame => [])]));
-  return encodeTaym(psgs.length === 1 ? psgs[0] : psgs, n, opts.ayClock ?? ZX_AY_CLOCK, opts.title ?? '', opts.ym2149);
+  const clock = opts.ayClock ?? ZX_AY_CLOCK, ym = opts.ym2149 ?? false;
+  return encodeTaym(psgs.length === 1 ? psgs[0] : psgs, n, [clock, opts.ayClock2 ?? clock], opts.title ?? '', [ym, opts.ym2149Chip2 ?? ym]);
 }

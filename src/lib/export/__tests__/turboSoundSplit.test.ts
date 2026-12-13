@@ -7,6 +7,7 @@ import { exportToSNDH, exportToYM } from '../SNDHExporter';
 import { exportToS98 } from '../S98Exporter';
 import { captureToFrames, encodeFrames } from '../zx/zxAyStream';
 import { FurnaceDispatchPlatform } from '../../../engine/furnace-dispatch/platforms';
+import { nativeAyClock, nativeAyYm2149 } from '../../furnace/ayClock';
 
 const RATE = 44100;
 /** The unrescaled single-chip Bulba stream TAYM embeds. */
@@ -98,5 +99,43 @@ describe('TurboSound: two AY instances', () => {
     for (let i = 0; i + 2 < v.length; i++) if (v[i] === 0xA0) regs.push(v[i + 1]);
     expect(regs.some((r) => r >= 0x80 && r < 0x8E)).toBe(true);
     expect(new DataView(exportToVGM(single, { ayClock: 1773400 }).buffer).getUint32(0x74, true)).toBe(1773400);
+  });
+  it('TAYM takes each CHIP record clock and YM2149 flag from its own chip', () => {
+    const t = exportToTAYM(turbo, { ayClock: 1773400, ym2149: false, ayClock2: 1000000, ym2149Chip2: true });
+    const dv = new DataView(t.buffer);
+    let o = 16;
+    while (String.fromCharCode(...t.slice(o, o + 4)) !== 'CHIP') o += 8 + dv.getUint32(o + 4, true);
+    const c = o + 8;
+    expect([dv.getUint32(c, true), t[c + 5], dv.getUint32(c + 32, true), t[c + 37]]).toEqual([1773400, 0, 1000000, 1]);
+    expect(String.fromCharCode(...t.slice(c + 40, c + 46))).toBe('YM2149');
+  });
+
+  it('S98 writes the second AY as its own device with its own clock and command byte 0x02', () => {
+    const v = exportToS98(turbo, { ayClock: 1773400, ayClock2: 2000000 });
+    const dv = new DataView(v.buffer);
+    // device table at 0x20: two YM2149-type (1) entries, then the type-0 terminator
+    expect([dv.getUint32(0x20, true), dv.getUint32(0x24, true), dv.getUint32(0x30, true), dv.getUint32(0x34, true), dv.getUint32(0x40, true)])
+      .toEqual([1, 1773400, 1, 2000000, 0]);
+    // walk the dump: commands 0x00 (device 0) and 0x02 (device 1); each stream equals its chip's own S98 dump
+    const dump = (b: Uint8Array) => {
+      const d = new DataView(b.buffer);
+      const per = new Map<number, number[]>();
+      for (let i = d.getUint32(0x14, true); b[i] !== 0xFD;) {
+        if (b[i] === 0xFF) i++; else if (b[i] === 0xFE) i += 5;
+        else { const k = per.get(b[i]) ?? []; k.push(b[i + 1], b[i + 2]); per.set(b[i], k); i += 3; }
+      }
+      return per;
+    };
+    const both = dump(v);
+    expect([...both.keys()].sort()).toEqual([0, 2]);
+    expect(both.get(0)).toEqual(dump(exportToS98(single)).get(0));
+    const secondOnly = turbo.slice(single.length).map((w) => ({ ...w, port: w.port & 0x1FF }));
+    expect(both.get(2)).toEqual(dump(exportToS98(secondOnly)).get(0));
+  });
+
+  it('reads the second AY clock and YM2149 flag from the song\'s second AY8910 system entry', () => {
+    const native = { chipIds: [FurnaceDispatchPlatform.POKEY, FurnaceDispatchPlatform.AY8910, FurnaceDispatchPlatform.AY8910], chipFlags: ['', 'clockSel=3', 'clockSel=5\nchipType=1'] };
+    expect([nativeAyClock(native), nativeAyClock(native, 1), nativeAyClock(native, 2)]).toEqual([2000000, 1000000, undefined]);
+    expect([nativeAyYm2149(native), nativeAyYm2149(native, 1)]).toEqual([false, true]);
   });
 });

@@ -28,15 +28,23 @@ export function furnaceAyClock(chipFlags?: string, ay8930 = false): number {
   return halved ? master / 2 : master;
 }
 
-/** Clock of the first AY8910 in a native Furnace song, or undefined when the song has none. */
-export function nativeAyClock(native?: { chipIds: number[]; chipFlags?: string[] } | null): number | undefined {
-  const i = native?.chipIds.indexOf(FurnaceDispatchPlatform.AY8910) ?? -1;
+type NativeChips = { chipIds: number[]; chipFlags?: string[] } | null | undefined;
+
+/** Song index of the AY8910 at dispatch slot `slot` (0 first, 1 the TurboSound second chip), or -1. */
+function ayIndex(native: NativeChips, slot: number): number {
+  let n = 0;
+  return native?.chipIds.findIndex((id) => id === FurnaceDispatchPlatform.AY8910 && n++ === slot) ?? -1;
+}
+
+/** Clock of the AY8910 at dispatch slot `slot` (default the first) in a native Furnace song, or undefined when absent. */
+export function nativeAyClock(native?: NativeChips, slot = 0): number | undefined {
+  const i = ayIndex(native, slot);
   return i < 0 ? undefined : furnaceAyClock(native?.chipFlags?.[i]);
 }
 
-/** First AY8910 of a native Furnace song is a YM2149 (ay.cpp setFlags chipType 1). */
-export function nativeAyYm2149(native?: { chipIds: number[]; chipFlags?: string[] } | null): boolean {
-  const i = native?.chipIds.indexOf(FurnaceDispatchPlatform.AY8910) ?? -1;
+/** AY8910 at dispatch slot `slot` (default the first) of a native Furnace song is a YM2149 (ay.cpp setFlags chipType 1). */
+export function nativeAyYm2149(native?: NativeChips, slot = 0): boolean {
+  const i = ayIndex(native, slot);
   return i >= 0 && Number(parseChipFlags(native?.chipFlags?.[i]).get('chipType') ?? 0) === 1;
 }
 

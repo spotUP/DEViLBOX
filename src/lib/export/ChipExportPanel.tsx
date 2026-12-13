@@ -180,6 +180,7 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
       // Register writes were captured at the song's own AY clock; the header must say so.
       const native = useFormatStore.getState().furnaceNative;
       const ayClock = nativeAyClock(native);
+      const ayClock2 = nativeAyClock(native, 1); // TurboSound second AY: its own system entry's clock
       const ntsc = nativePokeyNtsc(native);
       const chipResult = await exportChipMusic(chipLogData, {
         format: chipFormat,
@@ -187,11 +188,11 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
         author: chipAuthor || metadata.author || 'Unknown',
         loopPoint: loopPointSamples,
         vgm: { dataBlocks: chipRomBlocks, ayClock },
-        s98: { ayClock },
+        s98: { ayClock, ayClock2 },
         sndh: { ayClock },
         ym: { ayClock },
         psg: { ayClock },
-        taym: { ayClock, ym2149: nativeAyYm2149(native) },
+        taym: { ayClock, ym2149: nativeAyYm2149(native), ayClock2, ym2149Chip2: nativeAyYm2149(native, 1) },
         ...(ntsc === undefined ? {} : { sap: { ntsc } }),
       });
 
@@ -391,11 +392,11 @@ export const ChipExportPanel: React.FC<ChipExportPanelProps> = ({
             </div>
           )}
 
-          {/* TurboSound: single-AY formats hold the first chip only; TAYM and VGM carry both */}
+          {/* TurboSound: single-AY formats hold the first chip only; TAYM, VGM and S98 carry both */}
           {(chipFormat === 'psg' || chipFormat === 'ym' || chipFormat === 'sndh')
             && chipWrites.some((w) => w.chipType === FurnaceChipType.AY && w.port >> 9) && (
             <div className="mt-2 flex items-center gap-1 text-xs text-accent-warning">
-              <AlertTriangle size={12} /> {chipFormat.toUpperCase()} holds one AY chip: only the first of the two TurboSound chips is exported (TAYM and VGM keep both)
+              <AlertTriangle size={12} /> {chipFormat.toUpperCase()} holds one AY chip: only the first of the two TurboSound chips is exported (TAYM, VGM and S98 keep both)
             </div>
           )}
         </div>
