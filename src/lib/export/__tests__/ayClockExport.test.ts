@@ -90,6 +90,18 @@ describe('AY period rescale for raw-register players (SNDH, YM, PSG, TAYM, ZX ta
     expect([...psg.slice(17, 21)]).toEqual([0, Math.round(254 * 1773400 / 1500000) & 0xFF, 1, Math.round(254 * 1773400 / 1500000) >> 8]);
     expect([...exportToPSG(w).slice(17)]).toEqual([0, 254]); // unknown clock: raw, as before (reg 1 = 0 is unchanged, not sent)
   });
+  it('a 1 MHz song doubles its periods for the 2 MHz ST; a 2 MHz song is byte-identical to the raw export', () => {
+    const w: RegisterWrite[] = [
+      { timestamp: 0, chipType: FurnaceChipType.AY, port: 0, data: 254 }, { timestamp: 0, chipType: FurnaceChipType.AY, port: 1, data: 0 },
+      { timestamp: 0, chipType: FurnaceChipType.AY, port: 6, data: 10 }, { timestamp: 0, chipType: FurnaceChipType.AY, port: 11, data: 0x00 },
+      { timestamp: 0, chipType: FurnaceChipType.AY, port: 12, data: 0x10 },
+    ];
+    const has = (b: Uint8Array, seq: number[]) => b.some((_, i) => seq.every((v, k) => b[i + k] === v));
+    // ST frame order: regs 0..13; 1 MHz -> tone 508 (0x1FC), noise 20, envelope 0x2000
+    expect(has(exportToSNDH(w, { ayClock: 1000000 }), [0xFC, 0x01, 0, 0, 0, 0, 20])).toBe(true);
+    expect(has(exportToSNDH(w, { ayClock: 1000000 }), [0x00, 0x20])).toBe(true);
+    expect(exportToSNDH(w, { ayClock: 2000000 })).toEqual(exportToSNDH(w));
+  });
 });
 
 describe('SAP timing from the Furnace POKEY clockSel', () => {
