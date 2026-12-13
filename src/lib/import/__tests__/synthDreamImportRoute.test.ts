@@ -1,6 +1,6 @@
 /**
  * SynthDream phase A2: loading an sdr.* file through the app's import entry point (parseModuleToSong)
- * yields the SynthDream decoder's grid, while playback stays on UADE / nuade (uadeEditableFileData).
+ * yields the SynthDream decoder's grid, while nuade plays the module (nuadeFileData).
  * Expected first note (voice 0, tick 0 = tracker note 49, instrument column 1) is derived by hand in
  * src/lib/import/formats/__tests__/synthDreamGrid.test.ts.
  */
@@ -15,7 +15,7 @@ vi.mock('@lib/import/formats/SynthDreamParser', async (importOriginal) => {
 });
 
 describe('sdr.* import route', () => {
-  it('parseModuleToSong gives the SynthDream grid and keeps UADE playback', async () => {
+  it('parseModuleToSong gives the SynthDream grid and plays it on nuade', async () => {
     const { parseModuleToSong } = await import('../parseModuleToSong');
     const raw = readFileSync(join(process.cwd(), 'public/data/songs/synth-dream/sdr.monsterbusiness_5'));
     const file = new File([new Uint8Array(raw)], 'sdr.monsterbusiness_5');
@@ -24,6 +24,11 @@ describe('sdr.* import route', () => {
     const cell = song.patterns[0].channels[0].rows[0];
     expect([cell.note, cell.instrument]).toEqual([49, 1]);
     expect((song as unknown as { uadeVariableLayout?: { formatId: string } }).uadeVariableLayout?.formatId).toBe('synthDream');
-    expect((song as unknown as { uadeEditableFileData?: ArrayBuffer }).uadeEditableFileData?.byteLength).toBe(raw.byteLength);
+    // Synth Dream is a nuade 'replace' row (src/engine/nuade/nuadeFormats.ts): nuade plays the module, UADE's field comes
+    // off and is named in nuadeModuleFields so the exporter still finds the bytes.
+    expect(song.nuadePlayerId).toBe('synthdream');
+    expect(new Uint8Array(song.nuadeFileData!)).toEqual(new Uint8Array(raw));
+    expect(song.uadeEditableFileData).toBeUndefined();
+    expect(song.nuadeModuleFields).toContain('uadeEditableFileData');
   });
 });
