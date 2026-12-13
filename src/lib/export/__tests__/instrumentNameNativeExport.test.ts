@@ -164,3 +164,52 @@ it('an edited XM keeps every sample, unmapped ones included, with the names the 
   expect(await samplesOf(bytes)).toEqual(before);
   expect(names(await load(bytes.slice(0), 'song.xm'))).toEqual(shown);
 });
+
+it('an edited XM whose loader reused an empty sample slot writes that sample once', async () => {
+  // The soundlib holds 3999 samples. Past that, the XM loader gives a new sample an earlier instrument's empty slot;
+  // the writer still listed that slot under the earlier instrument too, so the sample was saved twice.
+  // No song in the corpus has that many samples, so the file is built here.
+  const parts: number[] = [];
+  const u8 = (...b: number[]) => parts.push(...b.map((x) => x & 0xff));
+  const u16 = (x: number) => u8(x, x >> 8);
+  const u32 = (x: number) => u8(x, x >> 8, x >> 16, x >> 24);
+  const str = (s: string, len: number) => u8(...Array.from({ length: len }, (_, i) => s.charCodeAt(i) || 0));
+  const INSTRUMENTS = 125;
+  str('Extended Module: ', 17); str('slots', 20); u8(0x1a); str('DEViLBOX', 20); u16(0x104);
+  u32(276); u16(1); u16(0); u16(2); u16(1); u16(INSTRUMENTS); u16(1); u16(6); u16(125); str('', 256);
+  u32(9); u8(0); u16(64); u16(5 + 127); u8(49, 1, 0, 0, 0); u8(...new Array(128 - 1).fill(0x80));
+  for (let ins = 1; ins <= INSTRUMENTS; ins++) {
+    // Instrument 1: one sample with data, then 31 empty ones; every other instrument: 32 samples with data.
+    const hasData = (s: number) => ins > 1 || s === 0;
+    u32(263); str(`ins ${ins}`, 22); u8(0); u16(32); u32(40); str('', 263 - 33);
+    for (let s = 0; s < 32; s++) {
+      u32(hasData(s) ? 2 + (s % 3) : 0); u32(0); u32(0); u8(64, 0, 0, 128, 0, 0); str(`i${ins} s${s}`, 22);
+    }
+    for (let s = 0; s < 32; s++) if (hasData(s)) u8(...new Array(2 + (s % 3)).fill(1));
+  }
+  const source = new Uint8Array(parts).buffer;
+
+  const samplesOf = async (bytes: ArrayBuffer) => {
+    const osl = await import('@lib/import/wasm/OpenMPTSoundlib');
+    expect(await osl.loadModule(bytes.slice(0))).toBeTruthy();
+    const { numSamples } = await osl.getModuleInfo();
+    const out: string[] = [];
+    for (let s = 1; s <= numSamples; s++) {
+      const info = await osl.getSampleInfo(s);
+      if (info.length > 0) out.push(`${info.name.trim()}:${info.length}`);
+    }
+    return out.sort();
+  };
+  const before = await samplesOf(source);
+  expect(before).toContain('i125 s31:3'); // the sample that took instrument 1's empty slot
+  const song = await load(source.slice(0), 'song.xm');
+  const shown = names(song);
+  const cell = { ...song.patterns[0].channels[0].rows[0], note: 50 };
+  song.patterns[0].channels[0].rows[0] = cell;
+  const bridge = await import('@engine/libopenmpt/OpenMPTEditBridge');
+  await bridge.syncCellEdit(0, 0, 0, cell, cell);
+  const { bytes } = await exportBytes(song);
+  expect(Buffer.compare(Buffer.from(bytes), Buffer.from(source))).not.toBe(0);
+  expect(await samplesOf(bytes)).toEqual(before);
+  expect(names(await load(bytes.slice(0), 'song.xm'))).toEqual(shown);
+}, 120_000);

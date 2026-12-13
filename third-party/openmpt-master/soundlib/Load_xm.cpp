@@ -168,6 +168,10 @@ static std::vector<SAMPLEINDEX> AllocateXMSamples(CSoundFile &sndFile, SAMPLEIND
 					// Empty sample slot that is not occupied by the current instrument. Yay!
 					candidateSlot = j;
 
+#ifdef DEVILBOX_SOUNDLIB // DEViLBOX: the slot now holds this instrument's sample; the instrument that loaded it no longer owns it
+					for(auto &slots : sndFile.m_xmSampleSlots)
+						slots.erase(std::remove(slots.begin(), slots.end(), candidateSlot), slots.end());
+#endif
 					// Remove unused sample from instrument sample assignments
 					for(INSTRUMENTINDEX ins = 1; ins <= sndFile.GetNumInstruments(); ins++)
 					{
@@ -197,6 +201,10 @@ static std::vector<SAMPLEINDEX> AllocateXMSamples(CSoundFile &sndFile, SAMPLEIND
 			if(unusedSampleCount > 0)
 			{
 				sndFile.RemoveSelectedSamples(usedSamples);
+#ifdef DEVILBOX_SOUNDLIB // DEViLBOX: removed samples (their slots get reused) belong to no instrument any more
+				for(auto &slots : sndFile.m_xmSampleSlots)
+					slots.erase(std::remove_if(slots.begin(), slots.end(), [&](SAMPLEINDEX smp) { return smp < usedSamples.size() && !usedSamples[smp]; }), slots.end());
+#endif
 				// Remove unused samples from instrument sample assignments
 				for(INSTRUMENTINDEX ins = 1; ins <= sndFile.GetNumInstruments(); ins++)
 				{
@@ -1414,13 +1422,21 @@ bool CSoundFile::SaveXM(std::ostream &f, bool compatibilityExport)
 				if(!m_xmSampleSlots[ins].empty())
 				{
 					const size_t maxSamples = compatibilityExport ? 16 : 32;
+					const auto &keys = Instruments[ins]->Keyboard;
+					const auto mapped = [&](SAMPLEINDEX smp) { return smp > 0 && std::find(keys.begin() + 12, keys.begin() + 108, smp) != keys.begin() + 108; };
 					std::vector<SAMPLEINDEX> order;
 					for(SAMPLEINDEX smp : m_xmSampleSlots[ins])
-						if(smp <= GetNumSamples() && !mpt::contains(order, smp) && order.size() < maxSamples)
+						if(smp <= GetNumSamples() && !mpt::contains(order, smp))
 							order.push_back(smp);
 					for(SAMPLEINDEX smp : samples)
-						if(!mpt::contains(order, smp) && order.size() < maxSamples)
+						if(!mpt::contains(order, smp))
 							order.push_back(smp);
+					// Over the cap (16 in a compatibility export) the last unmapped samples go first, so no key-mapped sample is lost.
+					for(size_t i = order.size(); i-- > 0 && order.size() > maxSamples;)
+						if(!mapped(order[i]))
+							order.erase(order.begin() + i);
+					if(order.size() > maxSamples)
+						order.resize(maxSamples);
 					samples = std::move(order);
 					for(size_t i = 0; i < std::size(insHeader.instrument.sampleMap); i++)
 					{
