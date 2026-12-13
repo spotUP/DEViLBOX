@@ -165,6 +165,17 @@ export async function parseProTrekkrFile(buffer: ArrayBuffer, filename: string):
     patterns,
     instruments,
     songPositions,
+    // Patterns are shared between positions, but the sequencer switches tracks off per position (Chan_Active_State).
+    // Read-only here; the exporter writes over the loaded bytes, so the state round-trips untouched.
+    positionTable: {
+      followsSongPosition: true,
+      title: 'TRACK STATE',
+      voices: Array.from({ length: numChannels }, (_, t) => ({
+        label: `Channel ${t + 1}`,
+        columns: ['State'],
+        rows: songPositions.map((_, pos) => [m._ptk_active(pos, t) ? 'On' : 'Off']),
+      })),
+    },
     songLength: songPositions.length,
     restartPosition: 0,
     numChannels,
