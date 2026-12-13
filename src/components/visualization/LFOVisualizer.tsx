@@ -131,7 +131,7 @@ export const LFOVisualizer: React.FC<LFOVisualizerProps> = ({
       });
 
       // Clear
-      ctx.fillStyle = backgroundColor;
+      ctx.fillStyle = resolveColor(backgroundColor); // canvas ignores var(...) strings
       ctx.fillRect(0, 0, logicalWidth, height);
 
       // Center line
