@@ -104,9 +104,9 @@ const VGM_HEADER = {
   AY8910_FLAGS: 0x79,
   GB_DMG_CLOCK: 0x80,
   NES_APU_CLOCK: 0x84,
-  HUC6280_CLOCK: 0x94,
+  HUC6280_CLOCK: 0xA4,   // VGM 1.71 spec; 0x94 is the OKIM6258/K054539/C140 flags word
   K051649_CLOCK: 0x9C,
-  POKEY_CLOCK: 0xD4,
+  POKEY_CLOCK: 0xB0,
 } as const;
 
 // Standard chip clocks
