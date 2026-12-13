@@ -13,7 +13,6 @@ import { useVisibleChannelMask } from '@/hooks/tracker/useVisibleChannelMask';
 import { isChannelVisible } from '@/lib/tracker/visibleChannels';
 import { headerChars } from '@/lib/tracker/caretGeometry';
 
-export const FURNACE_ORDER_MATRIX_HEIGHT = 200;
 export const FURNACE_ORDER_MATRIX_COLLAPSED_HEIGHT = 28;
 
 function formatHex2(val: number): string {

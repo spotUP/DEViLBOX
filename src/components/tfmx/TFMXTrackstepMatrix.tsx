@@ -14,7 +14,6 @@ import type { TFMXNativeData } from '@/types/tfmxNative';
 import { tfmxTrackstepCellEdit, tfmxTrackstepCellText, tfmxPatternHighlightRows, effeCommandToString } from './tfmxAdapter';
 import { headerChars } from '@/lib/tracker/caretGeometry';
 
-export const TFMX_MATRIX_HEIGHT = 200;
 export const TFMX_MATRIX_COLLAPSED_HEIGHT = MATRIX_COLLAPSED_HEIGHT;
 
 // Cells that are not a plain pattern + transpose carry SPECIAL + row index; the formatter

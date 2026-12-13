@@ -45,6 +45,7 @@ export const GTUltraView: React.FC<{ width?: number; height?: number }> = () => 
   const [containerHeight, setContainerHeight] = useState(600);
   const ordersCollapsed = useUIStore(s => s.orderMatrixCollapsed);
   const toggleOrderMatrixCollapsed = useUIStore(s => s.toggleOrderMatrixCollapsed);
+  const orderMatrixHeight = useUIStore(s => s.orderMatrixHeight);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -105,13 +106,14 @@ export const GTUltraView: React.FC<{ width?: number; height?: number }> = () => 
             <GTToolbar />
           </div>
 
-          {/* Half the pattern editor's height (flex 1 : 2), clipped so the
-              matrix never draws over the scopes strip below it. */}
+          {/* Height dragged from the matrix's bottom edge (useUIStore.orderMatrixHeight),
+              clipped so the matrix never draws over the scopes strip below it. */}
           <div style={ordersCollapsed
             ? { height: GT_ORDER_MATRIX_COLLAPSED_HEIGHT, flexShrink: 0, overflow: 'hidden' }
-            : { flex: '1 1 0', minHeight: 0, overflow: 'hidden' }}>
+            : { height: orderMatrixHeight, flexShrink: 0, overflow: 'hidden' }}>
             <GTOrderMatrix
               width={containerWidth}
+              height={orderMatrixHeight}
               collapsed={ordersCollapsed}
               onToggleCollapse={toggleOrderMatrixCollapsed}
             />

@@ -3,7 +3,8 @@
  *
  * The toolbar, channel status and track table sat together in one block capped at 220px; the first two take
  * about 150px, so the track table showed a single row (owner, 2026-12-13: "some of them are hardly visible").
- * jsdom has no layout: this asserts the flex rules, not pixels.
+ * The table's height is then dragged from its bottom edge (2026-12-13, useUIStore.orderMatrixHeight).
+ * jsdom has no layout: this asserts the flex rules and the style height, not measured pixels.
  */
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, cleanup, screen, act } from '@testing-library/react';
@@ -18,11 +19,12 @@ import { MusicLineView } from '../MusicLineView';
 describe('MusicLine editor heights', () => {
   afterEach(() => {
     cleanup();
-    useUIStore.setState({ orderMatrixCollapsed: false });
+    useUIStore.setState({ orderMatrixCollapsed: false, orderMatrixHeight: 200 });
   });
 
-  it('splits the height 1 : 2 with a floor each, and gives it all to the patterns when collapsed', () => {
+  it('gives the track table the shared dragged height and the rest to the patterns, all of it when collapsed', () => {
     useFormatStore.setState({ channelTrackTables: [[0, 1], [0, 1]] });
+    useUIStore.setState({ orderMatrixHeight: 260 });
     const { container } = render(<MusicLineView />);
     const table = screen.getByTestId('musicline-track-table');
     const patterns = screen.getByTestId('musicline-patterns');
@@ -34,13 +36,15 @@ describe('MusicLine editor heights', () => {
     expect(view.className).toContain('overflow-y-auto');
     expect(container.innerHTML).not.toContain('max-height');
 
-    expect(table.className).toMatch(/\bflex-1 min-h-\[140px\]/);
-    expect(patterns.className).toMatch(/flex-\[2\] min-h-\[140px\]/);
-    expect((table.firstElementChild as HTMLElement).style.height).toBe('100%'); // fills its share
+    // Owner 2026-12-13: the split is dragged from the matrix's bottom edge (useUIStore.orderMatrixHeight).
+    expect(table.className).toContain('flex-shrink-0');
+    expect(patterns.className).toMatch(/\bflex-1 min-h-\[140px\]/);
+    expect((table.firstElementChild as HTMLElement).style.height).toBe('260px');
+    expect(screen.getByRole('separator', { name: 'Resize TRACK TABLE' })).toBeTruthy();
 
     act(() => useUIStore.getState().toggleOrderMatrixCollapsed());
-    expect(table.className).toContain('flex-shrink-0');
     expect(table.className).not.toContain('min-h-');
+    expect(screen.queryByRole('separator')).toBeNull();
     expect(screen.getByTitle('Expand TRACK TABLE')).toBeTruthy();
   });
 });

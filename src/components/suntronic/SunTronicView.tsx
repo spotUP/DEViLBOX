@@ -24,7 +24,6 @@ import { useTransportStore } from '@stores/useTransportStore';
 import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
 import {
   SunTronicPositionEditor,
-  SUNTRONIC_MATRIX_HEIGHT,
   SUNTRONIC_MATRIX_COLLAPSED_HEIGHT,
 } from './SunTronicPositionEditor';
 
@@ -41,8 +40,9 @@ export const SunTronicView: React.FC = () => {
   const [editPosition, setEditPosition] = useState(0);
   const matrixCollapsed = useUIStore(s => s.orderMatrixCollapsed);
   const toggleOrderMatrixCollapsed = useUIStore(s => s.toggleOrderMatrixCollapsed);
+  const orderMatrixHeight = useUIStore(s => s.orderMatrixHeight);
 
-  const positionH = matrixCollapsed ? SUNTRONIC_MATRIX_COLLAPSED_HEIGHT : SUNTRONIC_MATRIX_HEIGHT;
+  const positionH = matrixCollapsed ? SUNTRONIC_MATRIX_COLLAPSED_HEIGHT : orderMatrixHeight;
 
   // Measure container width for SunTronicPositionEditor (canvas-based, needs numeric width)
   const containerRef = useRef<HTMLDivElement>(null);

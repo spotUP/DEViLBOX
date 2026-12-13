@@ -14,7 +14,6 @@ import { klysSequenceSteps, klysStepIndexAt } from './klysAdapter';
 import { klysSequenceChange } from './klysEdit';
 import { headerChars } from '@/lib/tracker/caretGeometry';
 
-export const KLYS_MATRIX_HEIGHT = 200;
 
 // ─── Column definitions ─────────────────────────────────────────────────────
 
@@ -73,6 +72,7 @@ export const KlysPositionEditor: React.FC<KlysPositionEditorProps> = ({
   const numChannels = nativeData.channels;
   const matrixCollapsed = useUIStore((s) => s.orderMatrixCollapsed);
   const toggleOrderMatrixCollapsed = useUIStore((s) => s.toggleOrderMatrixCollapsed);
+  const orderMatrixHeight = useUIStore((s) => s.orderMatrixHeight);
 
   const formatColumns = useMemo<ColumnDef[]>(() => [makePatternColumn(), makeOffsetColumn()], []);
 
@@ -110,7 +110,7 @@ export const KlysPositionEditor: React.FC<KlysPositionEditorProps> = ({
   return (
     <SongOrderMatrix
       label="Sequence"
-      height={KLYS_MATRIX_HEIGHT}
+      height={orderMatrixHeight}
       collapsed={matrixCollapsed}
       onToggleCollapse={toggleOrderMatrixCollapsed}
       formatColumns={formatColumns}

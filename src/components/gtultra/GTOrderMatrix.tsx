@@ -8,7 +8,6 @@ import { useGTUltraStore } from '../../stores/useGTUltraStore';
 import { SongOrderMatrix } from '@/components/shared/SongOrderMatrix';
 import type { ColumnDef, FormatChannel, OnCellChange } from '@/components/shared/format-editor-types';
 
-export const GT_ORDER_MATRIX_HEIGHT = 200;
 export const GT_ORDER_MATRIX_COLLAPSED_HEIGHT = 28;
 
 // ─── Order command coloring ──────────────────────────────────────────────────

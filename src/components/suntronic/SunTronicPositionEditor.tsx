@@ -17,7 +17,6 @@ import { useFormatStore } from '@stores';
 import { SongOrderMatrix, MATRIX_COLLAPSED_HEIGHT } from '@/components/shared/SongOrderMatrix';
 import type { ColumnDef, FormatChannel, OnCellChange } from '@/components/shared/format-editor-types';
 
-export const SUNTRONIC_MATRIX_HEIGHT = 200;
 export const SUNTRONIC_MATRIX_COLLAPSED_HEIGHT = MATRIX_COLLAPSED_HEIGHT;
 
 function makeBlockColumn(): ColumnDef {

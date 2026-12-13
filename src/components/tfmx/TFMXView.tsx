@@ -22,7 +22,7 @@ import { useTransportStore } from '@stores/useTransportStore';
 import { useWasmPositionStore } from '@stores/useWasmPositionStore';
 import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
 // tfmxAdapter used for format-mode single-pattern view (reserved for future per-pattern editing)
-import { TFMXTrackstepMatrix, TFMX_MATRIX_HEIGHT, TFMX_MATRIX_COLLAPSED_HEIGHT } from './TFMXTrackstepMatrix';
+import { TFMXTrackstepMatrix, TFMX_MATRIX_COLLAPSED_HEIGHT } from './TFMXTrackstepMatrix';
 import { TFMXPatternPool, TFMX_POOL_WIDTH } from './TFMXPatternPool';
 import { getTrackerReplayer } from '@engine/TrackerReplayer';
 
@@ -44,8 +44,9 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
   const [activeStepIdx, setActiveStepIdx] = useState(0);
   const matrixCollapsed = useUIStore(s => s.orderMatrixCollapsed);
   const toggleOrderMatrixCollapsed = useUIStore(s => s.toggleOrderMatrixCollapsed);
+  const orderMatrixHeight = useUIStore(s => s.orderMatrixHeight);
 
-  const matrixH = matrixCollapsed ? TFMX_MATRIX_COLLAPSED_HEIGHT : TFMX_MATRIX_HEIGHT;
+  const matrixH = matrixCollapsed ? TFMX_MATRIX_COLLAPSED_HEIGHT : orderMatrixHeight;
 
   // Build mapping: flattened pattern index → native trackstep index
   const flatToTrackstep = useMemo(() => {

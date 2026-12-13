@@ -38,9 +38,9 @@ describe('GoatTracker order matrix', () => {
   // Owner, same day: "the pattern order matrix is bigger than the pattern
   // editor - make it half as high" and "the oscilloscopes leak under the
   // order matrix": a fixed 200 px canvas with no clipping.
-  it('is half the pattern editor\'s height and clipped to its box', () => {
+  it('takes the shared order matrix height and is clipped to its box', () => {
     const view = readFileSync(resolve(__dirname, '../../gtultra/GTUltraView.tsx'), 'utf8');
-    expect(view).toMatch(/\{ flex: '1 1 0', minHeight: 0, overflow: 'hidden' \}/);
+    expect(view).toMatch(/\{ height: orderMatrixHeight, flexShrink: 0, overflow: 'hidden' \}/);
     expect(view).toMatch(/<div style=\{\{ flex: '2 1 0', minHeight: 0, overflow: 'hidden' \}\}>\s*<PatternEditorCanvas\s*formatColumns=\{GTU_COLUMNS\}/);
   });
 });

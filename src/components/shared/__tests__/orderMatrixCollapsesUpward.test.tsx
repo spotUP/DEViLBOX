@@ -40,6 +40,17 @@ describe('the order matrix above the pattern editor collapses upward', () => {
     ]) {
       const src = readFileSync(join(process.cwd(), `src/components/${f}.tsx`), 'utf-8');
       expect(src, f).toContain('toggleOrderMatrixCollapsed');
+      // and the shared dragged height (owner 2026-12-13: drag to choose which editor gets the most space)
+      const heightOwner = f === 'tracker/MusicLineTrackTableEditor' ? 'musicline/MusicLineView' : f;
+      expect(readFileSync(join(process.cwd(), `src/components/${heightOwner}.tsx`), 'utf-8'), heightOwner).toContain('orderMatrixHeight');
     }
+  });
+
+  it('expanded, the bottom edge carries a resize handle', () => {
+    const html = renderToStaticMarkup(
+      <SongOrderMatrix label="Orders" height={200} formatColumns={[]} formatChannels={[]} collapsed={false} onToggleCollapse={() => {}} />,
+    );
+    expect(html).toContain('role="separator"');
+    expect(html).toContain('aria-label="Resize Orders"');
   });
 });

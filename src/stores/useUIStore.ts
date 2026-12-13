@@ -10,6 +10,7 @@ import type { MainView } from './uiViews';
 import { useSettingsStore } from './useSettingsStore';
 import { clampZoomPercent, ZOOM_DEFAULT_PERCENT } from '@/lib/tracker/patternZoom';
 import { markInstrumentEditorOpenStart } from '@/lib/perf/instrumentEditorOpenMarks';
+import { clampOrderMatrixHeight, ORDER_MATRIX_DEFAULT_HEIGHT } from '@/lib/tracker/orderMatrixHeight';
 
 /** The fit-all-channels setting from before the pattern view went fullscreen; null while not fullscreen. */
 let fitBeforeFullscreen: boolean | null = null;
@@ -137,6 +138,8 @@ interface UIStore {
   cmiCollapsed: boolean;
   /** Order / position matrix above the pattern editor folded up to its handle. Shared by every format view; not persisted, starts expanded. */
   orderMatrixCollapsed: boolean;
+  /** Expanded height (px) of that matrix, dragged from its bottom edge. Shared by every format view; persisted. */
+  orderMatrixHeight: number;
   oscilloscopeVisible: boolean;
   autoCompactApplied: boolean; // Track if we've already auto-compacted this session
   showSamplePackModal: boolean;
@@ -244,6 +247,8 @@ interface UIStore {
   toggleCMICollapsed: () => void;
   setCMICollapsed: (collapsed: boolean) => void;
   toggleOrderMatrixCollapsed: () => void;
+  /** Set the matrix height; clamped so the pattern editor in a `columnHeight` px column keeps its minimum. */
+  setOrderMatrixHeight: (height: number, columnHeight?: number) => void;
   toggleOscilloscopeVisible: () => void;
   setOscilloscopeVisible: (visible: boolean) => void;
   applyAutoCompact: () => void; // Auto-collapse panels on small screens
@@ -364,6 +369,7 @@ export const useUIStore = create<UIStore>()(
       scCollapsed: true, // SC panel collapsed by default
       cmiCollapsed: false, // CMI panel expanded by default to show rich editor
       orderMatrixCollapsed: false,
+      orderMatrixHeight: ORDER_MATRIX_DEFAULT_HEIGHT,
       oscilloscopeVisible: true,
       autoCompactApplied: false,
       showSamplePackModal: false,
@@ -635,6 +641,11 @@ export const useUIStore = create<UIStore>()(
       toggleOrderMatrixCollapsed: () =>
         set((state) => {
           state.orderMatrixCollapsed = !state.orderMatrixCollapsed;
+        }),
+
+      setOrderMatrixHeight: (height, columnHeight) =>
+        set((state) => {
+          state.orderMatrixHeight = clampOrderMatrixHeight(height, columnHeight);
         }),
 
       toggleOscilloscopeVisible: () =>
@@ -955,6 +966,7 @@ export const useUIStore = create<UIStore>()(
           console.warn(`[useUIStore] Invalid persisted activeView "${merged.activeView}", resetting to "tracker"`);
           merged.activeView = 'tracker';
         }
+        merged.orderMatrixHeight = clampOrderMatrixHeight(merged.orderMatrixHeight);
         return merged;
       },
       partialize: (state) => ({
@@ -966,6 +978,7 @@ export const useUIStore = create<UIStore>()(
         knobPanelCollapsed: state.knobPanelCollapsed,
         scCollapsed: state.scCollapsed,
         cmiCollapsed: state.cmiCollapsed,
+        orderMatrixHeight: state.orderMatrixHeight,
         oscilloscopeVisible: state.oscilloscopeVisible,
         sidebarCollapsed: state.sidebarCollapsed,
         trackerZoom: state.trackerZoom,

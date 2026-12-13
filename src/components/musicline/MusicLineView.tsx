@@ -22,7 +22,7 @@ export const MusicLineView: React.FC = () => {
   const mlFormatData = useMusicLineFormatData();
   const channelTrackTables = useFormatStore((s) => s.channelTrackTables);
   const patternCount = useTrackerStore((s) => s.patterns.length);
-  const matrixCollapsed = useUIStore((s) => s.orderMatrixCollapsed);
+  const orderMatrixHeight = useUIStore((s) => s.orderMatrixHeight);
 
   /** Run a cleanup, report the count in the status bar. */
   const cleanup = useCallback((run: () => number, noun: string, nothing: string) => () => {
@@ -72,12 +72,13 @@ export const MusicLineView: React.FC = () => {
         <MusicLineToolbar numChannels={channelTrackTables?.length ?? 0} />
         <MusicLineChannelStatus />
       </div>
-      {/* Per-channel track table matrix: half the pattern editor's height (flex 1 : 2, as in GTUltraView) */}
+      {/* Per-channel track table matrix: height dragged from its bottom edge (useUIStore.orderMatrixHeight) */}
       <div
         data-testid="musicline-track-table"
-        className={`px-3 border-b border-dark-border overflow-hidden ${matrixCollapsed ? 'flex-shrink-0' : 'flex-1 min-h-[140px]'}`}
+        className={`px-3 border-b border-dark-border overflow-hidden flex-shrink-0`}
       >
         <MusicLineTrackTableEditor
+          height={orderMatrixHeight}
           onSeek={(pos) => {
             useTrackerStore.getState().setCurrentPosition(pos);
             getTrackerReplayer().jumpToPosition(pos, 0);
@@ -85,7 +86,7 @@ export const MusicLineView: React.FC = () => {
         />
       </div>
       {/* Per-channel PatternEditorCanvas — each channel scrolls independently */}
-      <div data-testid="musicline-patterns" className="flex-[2] min-h-[140px] overflow-hidden flex flex-row">
+      <div data-testid="musicline-patterns" className="flex-1 min-h-[140px] overflow-hidden flex flex-row">
         {mlFormatData.channels.map((ch, chIdx) => (
           <div
             key={chIdx}

@@ -18,7 +18,7 @@ import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
 import { HIVELY_COLUMNS, hivelyToFormatChannels } from './hivelyAdapter';
 import { adjacentFormatPositions } from '@/components/shared/format-editor-types';
 import { hivelyCellChangeFor } from './hivelyEdit';
-import { HivelyPositionEditor, HIVELY_MATRIX_HEIGHT, HIVELY_MATRIX_COLLAPSED_HEIGHT } from './HivelyPositionEditor';
+import { HivelyPositionEditor, HIVELY_MATRIX_COLLAPSED_HEIGHT } from './HivelyPositionEditor';
 
 const TOOLBAR_H = 36;
 
@@ -33,8 +33,9 @@ export const HivelyView: React.FC<{ width?: number; height?: number }> = () => {
   const [editPosition, setEditPosition] = useState(0);
   const matrixCollapsed = useUIStore(s => s.orderMatrixCollapsed);
   const toggleOrderMatrixCollapsed = useUIStore(s => s.toggleOrderMatrixCollapsed);
+  const orderMatrixHeight = useUIStore(s => s.orderMatrixHeight);
 
-  const positionH = matrixCollapsed ? HIVELY_MATRIX_COLLAPSED_HEIGHT : HIVELY_MATRIX_HEIGHT;
+  const positionH = matrixCollapsed ? HIVELY_MATRIX_COLLAPSED_HEIGHT : orderMatrixHeight;
 
   // Measure container width for HivelyPositionEditor (canvas-based, needs numeric width)
   const containerRef = useRef<HTMLDivElement>(null);

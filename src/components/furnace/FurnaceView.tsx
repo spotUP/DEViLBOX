@@ -15,7 +15,7 @@ import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { useTrackerStore, useFormatStore, useUIStore } from '@stores';
 import { useTransportStore } from '@stores/useTransportStore';
 import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
-import { FurnaceOrderEditor, FURNACE_ORDER_MATRIX_HEIGHT, FURNACE_ORDER_MATRIX_COLLAPSED_HEIGHT } from './FurnaceOrderEditor';
+import { FurnaceOrderEditor, FURNACE_ORDER_MATRIX_COLLAPSED_HEIGHT } from './FurnaceOrderEditor';
 import { FurnaceMemoryComposition } from './FurnaceMemoryComposition';
 import { FURNACE_SNES_CHIP_ID } from '@/lib/export/tad/tadSongWriter';
 import { Button } from '@components/ui/Button';
@@ -38,8 +38,9 @@ export const FurnaceView: React.FC<{ width?: number; height?: number }> = () => 
   const [editPosition, setEditPosition] = useState(0);
   const orderCollapsed = useUIStore(s => s.orderMatrixCollapsed);
   const toggleOrderMatrixCollapsed = useUIStore(s => s.toggleOrderMatrixCollapsed);
+  const orderMatrixHeight = useUIStore(s => s.orderMatrixHeight);
 
-  const orderH = orderCollapsed ? FURNACE_ORDER_MATRIX_COLLAPSED_HEIGHT : FURNACE_ORDER_MATRIX_HEIGHT;
+  const orderH = orderCollapsed ? FURNACE_ORDER_MATRIX_COLLAPSED_HEIGHT : orderMatrixHeight;
 
   // Measure container width for FurnaceOrderEditor (canvas-based, needs numeric width)
   const containerRef = useRef<HTMLDivElement>(null);

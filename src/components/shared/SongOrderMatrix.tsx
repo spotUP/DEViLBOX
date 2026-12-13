@@ -15,6 +15,9 @@
 import React, { useState, useCallback, useRef } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { Button } from '@components/ui/Button';
+import { VerticalResizeHandle } from '@components/ui/VerticalResizeHandle';
+import { useUIStore } from '@stores/useUIStore';
+import { ORDER_MATRIX_DEFAULT_HEIGHT } from '@/lib/tracker/orderMatrixHeight';
 import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
 import type { ColumnDef, FormatChannel, OnCellChange } from '@/components/shared/format-editor-types';
 
@@ -197,6 +200,22 @@ export const SongOrderMatrix: React.FC<SongOrderMatrixProps> = ({
     </div>
   ) : null;
 
+  // Owner 2026-12-13: drag the matrix's bottom edge to share the column with the pattern editor below.
+  // The height is useUIStore.orderMatrixHeight, which every collapsible caller passes back as `height`
+  // (less any strip the caller keeps under the matrix inside that height).
+  const resizeHandle = onToggleCollapse && height !== undefined ? (
+    <VerticalResizeHandle
+      height={height}
+      label={`Resize ${label}`}
+      onResize={(h, el) => {
+        // A caller may pass less than the stored height (TFMX keeps a strip below the matrix); keep that offset.
+        const ui = useUIStore.getState();
+        ui.setOrderMatrixHeight(h + ui.orderMatrixHeight - height, el.closest('[data-tracker-editor]')?.clientHeight);
+      }}
+      onReset={() => useUIStore.getState().setOrderMatrixHeight(ORDER_MATRIX_DEFAULT_HEIGHT)}
+    />
+  ) : null;
+
   if (collapsed) {
     return <div style={{ width: width ?? '100%' }}>{handle}</div>;
   }
@@ -232,6 +251,7 @@ export const SongOrderMatrix: React.FC<SongOrderMatrixProps> = ({
         />
       </div>
       {handle}
+      {resizeHandle}
     </div>
   );
 };

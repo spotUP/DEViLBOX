@@ -11,14 +11,13 @@ import { positionTableChannels } from '@/lib/tracker/positionTable';
 import { SongOrderMatrix, MATRIX_COLLAPSED_HEIGHT } from './SongOrderMatrix';
 import { toggleProTrekkrTrackState } from '@/engine/protrekkr/protrekkrLiveEdits';
 
-const POSITION_TABLE_HEIGHT = 200;
-
 export const SongPositionTable: React.FC = () => {
   const table = useFormatStore((s) => s.positionTable);
   const position = useTrackerStore((s) => s.currentPositionIndex);
   const isPlaying = useTransportStore((s) => s.isPlaying);
   const collapsed = useUIStore((s) => s.orderMatrixCollapsed);
   const toggleCollapsed = useUIStore((s) => s.toggleOrderMatrixCollapsed);
+  const height = useUIStore((s) => s.orderMatrixHeight);
   // ProTrekkr's TRACK STATE is editable: a press toggles the track at that position. Other formats stay read-only.
   const isProTrekkr = useFormatStore((s) => s.protrekkrFileData !== null);
   if (!table) return null;
@@ -26,7 +25,7 @@ export const SongPositionTable: React.FC = () => {
   return (
     <SongOrderMatrix
       label={table.title ?? 'POSITIONS'}
-      height={collapsed ? MATRIX_COLLAPSED_HEIGHT : POSITION_TABLE_HEIGHT}
+      height={collapsed ? MATRIX_COLLAPSED_HEIGHT : height}
       formatColumns={channels[0]?.columns ?? []}
       formatChannels={channels}
       currentRow={table.followsSongPosition ? position : 0}
