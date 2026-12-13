@@ -24,7 +24,7 @@ add_library(ptk OBJECT
 set_source_files_properties(${P}/replay/wavpack.cpp PROPERTIES COMPILE_DEFINITIONS __GCC__)
 target_include_directories(ptk PRIVATE ${P} bbmp/ptk_win bbmp)
 target_compile_definitions(ptk PRIVATE
-    __STAND_ALONE__ __WINAMP__ __REPLAYER__ __MP3_CODEC__ __GSM_CODEC__ __AT3_CODEC__)
+    __STAND_ALONE__ __WINAMP__ DEVILBOX_SAVE __REPLAYER__ __MP3_CODEC__ __GSM_CODEC__ __AT3_CODEC__)
 target_compile_options(ptk PRIVATE -O2 -std=gnu++17 -w -sUSE_ZLIB=1)
 
 set(LINK_COMMON

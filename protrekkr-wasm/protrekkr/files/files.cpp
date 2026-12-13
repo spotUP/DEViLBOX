@@ -975,6 +975,8 @@ void Pack_Sample(FILE *FileHandle, short *Sample, int Size, char Pack_Type, int 
     }
     if(PackedSample) free(PackedSample);
 }
+#endif
+#if !defined(__WINAMP__) || defined(DEVILBOX_SAVE) // DEViLBOX: the replayer build can save (ptk_save)
 
 // ------------------------------------------------------
 // Write data into a module file
@@ -1146,7 +1148,7 @@ int Get_File_Size(ReplayerFile& Handle)
     return int(Handle.maxSize);
 }
 
-#if !defined(__WINAMP__)
+#if !defined(__WINAMP__) || defined(DEVILBOX_SAVE) // DEViLBOX: the replayer build can save (ptk_save)
 
 // ------------------------------------------------------
 // Remvove the spaces chars located at the end of a string
@@ -1190,6 +1192,7 @@ int Save_Ptk(char *FileName, int NewFormat, int Simulate, Uint8 *Memory)
         Mod_Simulate = Simulate;
     }
 
+#if !defined(DEVILBOX_SAVE) // DEViLBOX: memory saves only
     if(!Simulate)
     {
         if(NewFormat)
@@ -1207,6 +1210,7 @@ int Save_Ptk(char *FileName, int NewFormat, int Simulate, Uint8 *Memory)
         in = fopen(Temph, "wb");
     }
     else
+#endif
     {
         in = (FILE *) -1;
     }
@@ -1216,7 +1220,9 @@ int Save_Ptk(char *FileName, int NewFormat, int Simulate, Uint8 *Memory)
         if(NewFormat)
         {
             // .ptp
+#if !defined(DEVILBOX_SAVE)
             Ok_Memory = Save_Ptp(in, Simulate, FileName);
+#endif
         }
         else
         {
@@ -1544,6 +1550,7 @@ int Save_Ptk(char *FileName, int NewFormat, int Simulate, Uint8 *Memory)
             Write_Mod_Data_Swap(&tb303engine[1].tbVolume, sizeof(float), 1, in);
         }
 
+#if !defined(DEVILBOX_SAVE)
         if(!Simulate)
         {
             fclose(in);
@@ -1566,11 +1573,14 @@ int Save_Ptk(char *FileName, int NewFormat, int Simulate, Uint8 *Memory)
             }
         }
         if(!Ok_Memory) Status_Box("Not Enough Memory.", TRUE);
+#endif
     }
+#if !defined(DEVILBOX_SAVE)
     else
     {
         if(!Simulate) Status_Box("Module Saving Failed.", TRUE);
     }
+#endif
 
     return(Mod_Length);
 }
@@ -1781,7 +1791,7 @@ void Swap_Sample(short *buffer, int sample, int bank)
 #endif
 }
 
-#if !defined(__WINAMP__)
+#if !defined(__WINAMP__) || defined(DEVILBOX_SAVE) // DEViLBOX: Write_Data* for ptk_save
 // ------------------------------------------------------
 // Create a new buffer and switch the endianness of a sample
 short *Swap_New_Sample(short *buffer, int sample, int bank)

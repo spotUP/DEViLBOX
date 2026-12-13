@@ -50,7 +50,7 @@ export function protrekkrNoteToCell(raw: number): number {
  * shortcut: ProTrekkr has a volume and a panning column, the tracker one; panning shows in 16 steps and only
  * where no volume is set. Give the cell a panning field when .ptk export is added.
  */
-function volumeColumn(volume: number, panning: number): number {
+export function volumeColumn(volume: number, panning: number): number {
   if (volume <= 64) return 0x10 + volume;
   if (panning <= 128) return 0xc0 | Math.min(15, panning >> 3);
   return 0;

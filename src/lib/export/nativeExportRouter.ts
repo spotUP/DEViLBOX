@@ -226,6 +226,7 @@ const NATIVE_FORMAT_LABELS: Record<string, string> = {
   t0ast: 'T0AST (.t0ast)',
   beRoTracker: 'BeRoTracker (.brt)',
   ned: 'NerdTracker II (.ned)',
+  proTrekkr: 'ProTrekkr (.ptk)',
 };
 
 /** Human label of the matched non-Amiga exporter for the song (live song when null), or null for the Amiga text. */
@@ -386,6 +387,9 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
   // BeRoTracker: its song file (with the grid's edits and order list) is the export.
   { id: 'beRoTracker', matches: (s) => songIds(s).format === 'BeRoTracker' && !!s.beRoTrackerFileData,
     run: async (s) => { const { exportBeRoTracker } = await import('./BeRoTrackerExporter'); return exportBeRoTracker(s); } },
+  // ProTrekkr / NoiseTrekker: the song saved by ProTrekkr's own Save_Ptk, with the grid's edits.
+  { id: 'proTrekkr', matches: (s) => !!s.protrekkrFileData,
+    run: async (s, baseName) => { const { exportProTrekkr } = await import('./ProTrekkrExporter'); return exportProTrekkr(s, baseName); } },
   // P/ECE music driver: its song file (edits written in as made) is the export.
   { id: 'piece', matches: (s) => songIds(s).format === 'PIECE' && !!s.pieceFileData,
     run: async (s) => { const { exportPiece } = await import('./PieceExporter'); return exportPiece(s); } },

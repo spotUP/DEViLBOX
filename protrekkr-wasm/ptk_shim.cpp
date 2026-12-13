@@ -12,6 +12,8 @@
 #include <emscripten.h>
 
 #include <algorithm>
+#include <array>
+#include <map>
 #include <cstdlib>
 #include <cstring>
 #include <vector>
@@ -46,6 +48,10 @@ const int kKeyVoices = 8;
 
 synth_info g_info;
 std::vector<uint8_t> g_file;
+// cell edits by (pattern, row, track): open_file reloads g_file on restart and at song end,
+// so every edit is written again after each open
+std::map<int, std::array<uint8_t, PATTERN_BYTES>> g_edits;
+std::vector<uint8_t> g_saved;
 std::vector<int32_t> g_log;         // pos, row, track, column, note, instrument
 bool g_log_on = false;
 int g_ended = 0;
@@ -73,6 +79,8 @@ int open_file() {
   g_key_track = g_key_voice = -1;
   Song_Position = Pattern_Line = 0;
   if (!synthw_protrekkr_open("", g_file.data(), g_file.size(), 0, &g_info)) return 0;
+  for (const auto& [key, bytes] : g_edits)
+    std::memcpy(RawPatterns + key * PATTERN_BYTES, bytes.data(), PATTERN_BYTES);
   Ptk_SetPosition(0);
   g_bpm = Beats_Per_Min;
   g_tpb = Ticks_Per_Beat;
@@ -98,6 +106,7 @@ extern "C" {
 
 EMSCRIPTEN_KEEPALIVE int ptk_open(const uint8_t* data, int size) {
   g_file.assign(data, data + size);
+  g_edits.clear();
   g_ended = 0;
   return open_file();
 }
@@ -139,6 +148,33 @@ EMSCRIPTEN_KEEPALIVE int ptk_song_length() { return Song_Length; }
 EMSCRIPTEN_KEEPALIVE int ptk_sequence(int position) { return pSequence[position]; }
 EMSCRIPTEN_KEEPALIVE int ptk_pattern_rows(int pattern) { return patternLines[pattern]; }
 EMSCRIPTEN_KEEPALIVE const uint8_t* ptk_cell(int pattern, int row, int track) { return cell(pattern, row, track); }
+// Write one cell, 42 bytes in RawPatterns layout, into the playing song (and the next save).
+EMSCRIPTEN_KEEPALIVE void ptk_set_cell(int pattern, int row, int track, const uint8_t* bytes) {
+  if (pattern < 0 || pattern >= MAX_PATTERNS || row < 0 || row >= MAX_ROWS || track < 0 || track >= MAX_TRACKS) return;
+  const int key = static_cast<int>((cell(pattern, row, track) - RawPatterns) / PATTERN_BYTES);
+  std::array<uint8_t, PATTERN_BYTES> copy;
+  std::memcpy(copy.data(), bytes, PATTERN_BYTES);
+  g_edits[key] = copy;
+  std::memcpy(cell(pattern, row, track), bytes, PATTERN_BYTES);
+}
+// The song as a packed .ptk through the vendored Save_Ptk + Pack_Data, as Pack_Module writes it.
+EMSCRIPTEN_KEEPALIVE int ptk_save() {
+  char name[21] = {0};
+  Uint8* keep = Mod_Memory;           // Save_Ptk points Mod_Memory at its buffer
+  int depack = Save_Ptk(name, FALSE, SAVE_CALCLEN, nullptr);
+  std::vector<Uint8> raw(depack);
+  Save_Ptk(name, FALSE, SAVE_WRITEMEM, raw.data());
+  Mod_Memory = keep;
+  int len = depack;
+  Uint8* packed = Pack_Data(raw.data(), &len);
+  g_saved.assign({'P', 'R', 'O', 'T', 'R', 'E', 'K', 'V', 0});
+  const uint8_t* d = reinterpret_cast<const uint8_t*>(&depack);  // wasm is little-endian, as the file
+  g_saved.insert(g_saved.end(), d, d + 4);
+  g_saved.insert(g_saved.end(), packed, packed + len);
+  free(packed);
+  return static_cast<int>(g_saved.size());
+}
+EMSCRIPTEN_KEEPALIVE const uint8_t* ptk_saved() { return g_saved.data(); }
 EMSCRIPTEN_KEEPALIVE int ptk_note_columns(int track) { return Channels_MultiNotes[track]; }
 EMSCRIPTEN_KEEPALIVE int ptk_effect_columns(int track) { return Channels_Effects[track]; }
 EMSCRIPTEN_KEEPALIVE float ptk_bpm() { return g_bpm; }

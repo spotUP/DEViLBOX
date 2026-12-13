@@ -29,4 +29,10 @@ DEViLBOX's own, in `replay/replay.cpp`, marked `DEViLBOX`: every note start is r
 `ptk_log_note`, and the level of every track after its volume goes to `ptk_track_level`
 (meters and scopes). Neither changes the sound.
 
+DEViLBOX save patches, marked `DEViLBOX`: `files/files.cpp` and `files/reverbs.cpp` build
+`Save_Ptk`, `Pack_Data`, `Write_Mod_Data*`, `Write_Data*` and `Save_Reverb_Data` under
+`DEVILBOX_SAVE` (set in `CMakeLists.txt`), with the file and status-box calls left out, so
+`ptk_save` can write a .ptk from memory. `files/include/reverbs.h` declares
+`Save_Reverb_Data` with `FILE *out` to match its definition.
+
 DEViLBOX's own files (not upstream): `ptk_shim.cpp`, `CMakeLists.txt`.

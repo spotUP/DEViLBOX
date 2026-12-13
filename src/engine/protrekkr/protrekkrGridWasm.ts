@@ -30,6 +30,11 @@ export interface ProTrekkrModule {
   _ptk_pattern_rows(pattern: number): number;
   /** The 42 bytes of a cell: 16 note/instrument pairs, volume, panning, 4 effect/data pairs. */
   _ptk_cell(pattern: number, row: number, track: number): number;
+  /** Write a cell's 42 bytes into the song; kept across restart and in the next save. */
+  _ptk_set_cell(pattern: number, row: number, track: number, bytes: number): void;
+  /** Pack the song through the vendored Save_Ptk; returns the size, the bytes are at _ptk_saved(). */
+  _ptk_save(): number;
+  _ptk_saved(): number;
   _ptk_note_columns(track: number): number;
   _ptk_effect_columns(track: number): number;
   _ptk_bpm(): number;

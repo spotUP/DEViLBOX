@@ -61,7 +61,7 @@ void Load_Reverb_Data(int (*Read_Function)(void *, int ,int, ReplayerFile&),
     }
 }
 
-#if !defined(__WINAMP__)
+// DEViLBOX: Save_Reverb_Data builds in the replayer too (ptk_save)
 // ------------------------------------------------------
 // Save the data to a reverb file (or a module)
 void Save_Reverb_Data(int (*Write_Function)(void *, int ,int, FILE *),
@@ -83,6 +83,7 @@ void Save_Reverb_Data(int (*Write_Function)(void *, int ,int, FILE *),
     }
 }
 
+#if !defined(__WINAMP__)
 // ------------------------------------------------------
 // Load a reverb file
 void Load_Reverb(char *FileName)

@@ -46,7 +46,7 @@ void Load_Reverb_Data(int (*Read_Function)(void *, int ,int, ReplayerFile&),
                       ReplayerFile& in, int New);
 void Save_Reverb_Data(int (*Write_Function)(void *, int ,int, FILE *),
                       int (*Write_Function_Swap)(void *, int ,int, FILE *),
-                      ReplayerFile& in);
+                      FILE *out); // DEViLBOX: matches the definition (rePlayer changed only the declaration)
 void Load_Reverb(char *FileName);
 void Save_Reverb(void);
 void Load_Old_Reverb_Presets(int Type);
