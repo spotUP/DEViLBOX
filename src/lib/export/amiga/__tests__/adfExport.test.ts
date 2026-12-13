@@ -51,7 +51,7 @@ const CASES: Array<[string, string]> = [
 ];
 
 describe('adf slot patcher', () => {
-  it.each(CASES)('%s picks %s and patches only its slot and length word', async (path, name) => {
+  it.each(CASES)('%s picks %s and patches only its module, length, title and scroll slots', async (path, name) => {
     const mod = song(path);
     expect(adfTemplateFor(mod, path)).toBe(name);
     const e = manifest.templates[name];
@@ -67,7 +67,8 @@ describe('adf slot patcher', () => {
       const inSlot = i >= diskOffset && i < diskOffset + maxBytes;
       const inLen = i >= lw && i < lw + 4;
       const inTitle = i >= e.titleSlot.diskOffset && i < e.titleSlot.diskOffset + e.titleSlot.bytes;
-      if (!inSlot && !inLen && !inTitle && r.data[i] !== base[i]) throw new Error(`byte ${i} changed outside the slot`);
+      const inScroll = e.scrollSlot !== undefined && i >= e.scrollSlot.diskOffset && i < e.scrollSlot.diskOffset + e.scrollSlot.bytes;
+      if (!inSlot && !inLen && !inTitle && !inScroll && r.data[i] !== base[i]) throw new Error(`byte ${i} changed outside the slots`);
     }
     expect(r.filename.endsWith('.adf')).toBe(true);
   });
