@@ -949,7 +949,8 @@ export async function startNativeEngines(
 
       // SF2 files: use SF2Engine for live editing support
       if (hasSF2Data && sf2State.descriptor && sf2State.driverCommon && sf2State.musicData) {
-        const engine = new SF2Engine(song.c64SidFileData);
+        const { sf2PlaybackImage } = await import('../sf2/sf2TrackerProjection');
+        const engine = new SF2Engine(sf2PlaybackImage(song.c64SidFileData));
         engine.setDriverInfo({
           descriptor: sf2State.descriptor,
           driverCommon: sf2State.driverCommon,
@@ -1080,7 +1081,8 @@ export async function startNativeEngines(
       const ccState = useCheeseCutterStore.getState();
       const mult = ccState.speedMultiplier || 1;
 
-      await cc.loadAndPlay(song.cheeseCutterFileData, 0, mult);
+      const { ccPlaybackImage } = await import('../cheesecut/ccTrackerProjection');
+      await cc.loadAndPlay(ccPlaybackImage(song.cheeseCutterFileData), 0, mult);
 
       // Enable ASID/WebUSB hardware output if setting is on
       const { useSettingsStore } = await import('@stores/useSettingsStore');

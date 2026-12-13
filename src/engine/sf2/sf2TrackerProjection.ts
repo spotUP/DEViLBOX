@@ -102,6 +102,18 @@ export function sendSF2GridEdit(pos: number, track: number, row: number, update:
   }
 }
 
+/**
+ * The PSID a play start loads: the loaded file's PSID header with the store's edited PRG behind it.
+ * Edits live in useSF2Store; the song's PSID is the file as loaded, so loading it bare drops them.
+ */
+export function sf2PlaybackImage(psid: Uint8Array): Uint8Array {
+  const prg = useSF2Store.getState().exportSF2File();
+  if (!prg || prg.length > psid.length) return psid;
+  const out = psid.slice();
+  out.set(prg, out.length - prg.length);
+  return out;
+}
+
 /** Write every sequence whose events changed into the running SF2Engine. */
 async function writeChangedSequences(next: Map<number, SF2SeqEvent[]>, prev: Map<number, SF2SeqEvent[]>): Promise<void> {
   const { peekTrackerReplayer } = await import('@/engine/TrackerReplayer');

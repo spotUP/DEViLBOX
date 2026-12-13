@@ -112,6 +112,20 @@ export function sendCCGridEdit(pos: number, voice: number, row: number, update: 
   }
 }
 
+/**
+ * The C64 image a play start loads: the loaded file's image with every sequence of the store written into it.
+ * Edits live in useCheeseCutterStore; the file image is the song as loaded, so loading it bare drops them.
+ */
+export function ccPlaybackImage(fileData: ArrayBuffer): ArrayBuffer {
+  const s = useCheeseCutterStore.getState();
+  if (!s.loaded) return fileData;
+  // Diffed against empty sequences = every row, plus the end marker.
+  const { addrs, values } = ccSequenceWrites(s.sequences.map(() => ({ rows: [] })), s.sequences, s.sequenceAddrs);
+  const mem = new Uint8Array(fileData.slice(0));
+  addrs.forEach((a, i) => { if (a < mem.length) mem[a] = values[i]; });
+  return mem.buffer;
+}
+
 let installed = false;
 
 /** Keep the tracker store projected from useCheeseCutterStore while a CheeseCutter song is active. Idempotent. */
