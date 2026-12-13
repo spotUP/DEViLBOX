@@ -1877,11 +1877,9 @@
    "shot": "shots/cheesecutter.jpg",
    "shotSource": "https://www.youtube.com/watch?v=gjlIN6ehqqI (frame at 40% of the video)",
    "chrome": {
-    "panel": "#696969",
-    "bevelLight": "#696969",
-    "bevelDark": "#696969",
+    "panel": "#000000",
     "font": "vga",
-    "source": "Measured 2026-12-09 by PIL on shots/cheesecutter.jpg, colours quantised to 3 bits per channel, reported value = most common exact colour in the bin. Panel = largest non-black chrome colour; edges = 1px runs of >=6 same-colour pixels adjacent to panel pixels, direction by top-left vs bottom-right share. flat: no consistent light/dark edge direction around the panel (light and dark edge pixels split ~50/50 between top-left and bottom-right sides, or one edge colour absent), bevels set equal to panel. Coordinates (first pixel found): panel #696969@(68,0); font vga."
+    "source": "Measured 2026-12-09 by PIL on shots/cheesecutter.jpg, colours quantised to 3 bits per channel, reported value = most common exact colour in the bin. Panel = largest non-black chrome colour; edges = 1px runs of >=6 same-colour pixels adjacent to panel pixels, direction by top-left vs bottom-right share. flat: no consistent light/dark edge direction around the panel (light and dark edge pixels split ~50/50 between top-left and bottom-right sides, or one edge colour absent), bevels set equal to panel. Coordinates (first pixel found): panel #696969@(68,0); font vga. 2026-12-13: panel set to #000000 (the original screen body is black; #696969 is only the title strip, and green labels were unreadable on it)."
    }
   },
   {

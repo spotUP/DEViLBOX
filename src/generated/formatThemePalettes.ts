@@ -929,9 +929,7 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "cursorText": "#ffffff"
       },
       "chrome": {
-        "panel": "#696969",
-        "bevelLight": "#696969",
-        "bevelDark": "#696969"
+        "panel": "#000000"
       }
     },
     "sid-wizard": {
@@ -4386,10 +4384,6 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
   },
   "cheesecutter": {
     "font": "vga",
-    "bevel": [
-      "#696969",
-      "#696969"
-    ],
     "labelText": "#588d43",
     "sideBg": "#000000",
     "sideText": "#9ad284"
