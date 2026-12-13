@@ -1,0 +1,133 @@
+/**
+ * Original tracker keys for the editors that draw on the shared format canvas (formatKeyboard.ts).
+ *
+ * When the editor's effective key scheme is its original tracker's (useEffectiveKeyScheme), the keys below act
+ * the way the original program does and win over app shortcuts: attachFormatKeyboard registers
+ * `handleOriginalFormatKey(e, null, true)` as an original-key claim, so the global handler and the tracker
+ * window handler leave them alone. Keys not listed fall through to the shared canvas handler.
+ *
+ * Klystrack: third-party/klystrack-src/src/shortcutdefs.c (global shortcuts) and event.c (pattern editor).
+ */
+import { useEditorStore } from '@stores/useEditorStore';
+import { useTransportStore } from '@stores/useTransportStore';
+import { getEffectiveKeyScheme } from '@hooks/useEffectiveKeyScheme';
+import { playSong, playPattern, stopPlayback } from '@/engine/keyboard/commands/transport';
+import { playFromCursor } from '@/engine/keyboard/commands/playFromCursor';
+import { soloChannel, unmuteAll } from '@/engine/keyboard/commands/channel';
+import { saveSong } from '@/engine/keyboard/commands/file';
+import { insertKlysStep, deleteKlysStep } from '@/components/klystrack/klysEdit';
+// The shared canvas undo stack (formatKeyboard.ts uses it for Ctrl+Z / Ctrl+Shift+Z in every canvas mode).
+import { redoHively } from '@/components/hively/hivelyEdit';
+import type { FormatKeyHost } from './formatKeyboard';
+
+/** klystron MUS_NOTE_RELEASE: the note-off a '1' in the note column writes (event.c). */
+const KLYS_NOTE_RELEASE = 0xFE;
+
+const ctrlOf = (e: KeyboardEvent) => e.ctrlKey || e.metaKey;
+
+/** Space in klystrack and HivelyTracker: stop when playing, otherwise toggle edit mode. */
+function spaceStopOrEdit(): void {
+  if (useTransportStore.getState().isPlaying) stopPlayback();
+  else useEditorStore.getState().toggleRecordMode();
+}
+
+function stepOctave(delta: number): void {
+  const ed = useEditorStore.getState();
+  ed.setCurrentOctave(ed.currentOctave + delta);
+}
+
+/** The klystrack pattern step under the cursor: channel trackIndex is the pattern, trackRowOffset its first step. */
+function klysStepAtCursor(host: FormatKeyHost): { patternIdx: number; stepIdx: number } | null {
+  const pos = host.getCursor();
+  const ch = host.channels[pos.channelIndex];
+  if (ch?.trackIndex == null) return null;
+  return { patternIdx: ch.trackIndex, stepIdx: (ch.trackRowOffset ?? 0) + pos.rowIndex };
+}
+
+/**
+ * The klystrack keys. Returns true when the key is klystrack's; `dryRun` answers without acting (the claim check),
+ * and then `host` may be null.
+ */
+function klystrackKey(e: KeyboardEvent, host: FormatKeyHost | null, dryRun: boolean): boolean {
+  const ctrl = ctrlOf(e);
+  const act = (fn: () => void): true => {
+    if (!dryRun) { e.preventDefault(); fn(); }
+    return true;
+  };
+  const keypadPlus = e.code === 'NumpadAdd';
+  const keypadMinus = e.code === 'NumpadSubtract';
+
+  if (!e.altKey) {
+    switch (e.key) {
+      case 'F5': if (!ctrl && !e.shiftKey) return act(() => playSong()); break;
+      case 'F6':
+        if (ctrl) break;
+        return act(() => (e.shiftKey ? playPattern() : playFromCursor()));
+      case 'F8': if (!ctrl && !e.shiftKey) return act(() => stopPlayback()); break;
+      case 'F9': if (!ctrl && !e.shiftKey) return act(() => stepOctave(-1)); break;
+      case 'F10': if (!ctrl && !e.shiftKey) return act(() => stepOctave(+1)); break;
+      case ' ': if (!ctrl && !e.shiftKey) return act(spaceStopOrEdit); break;
+    }
+    if (ctrl) {
+      const k = e.key.toLowerCase();
+      if (k === 's' && !e.shiftKey) return act(() => saveSong());
+      if (k === 'y' && !e.shiftKey) return act(() => redoHively());
+      if (k === 'm') return act(() => (e.shiftKey ? soloChannel() : unmuteAll()));
+      if (k === 'd' && !e.shiftKey) return act(() => host?.setSelection(null));
+      if (e.key === 'Insert' && !e.shiftKey) return act(() => host?.copy());
+      if (e.key === 'Delete' && !e.shiftKey) return act(() => { host?.clearSelection(); host?.setSelection(null); });
+    }
+    if (e.shiftKey && !ctrl && e.key === 'Insert') return act(() => host?.paste());
+    // Shift+keypad +/- transpose the selection a semitone; Ctrl+Shift an octave.
+    if (e.shiftKey && (keypadPlus || keypadMinus)) {
+      const semis = (keypadPlus ? 1 : -1) * (ctrl ? 12 : 1);
+      return act(() => host?.transpose(semis));
+    }
+  }
+
+  // Pattern editing below works in edit mode only, like event.c.
+  if (ctrl || e.altKey || e.shiftKey) return false;
+  const editing = useEditorStore.getState().recordMode;
+  if (e.key === 'Insert') {
+    return act(() => {
+      if (!editing || !host) return;
+      const at = klysStepAtCursor(host);
+      if (at) insertKlysStep(at.patternIdx, at.stepIdx);
+    });
+  }
+  if ((e.key === 'Backspace' || e.key === 'Delete') && (!dryRun ? !host?.getSelection() : true)) {
+    // Backspace moves up first and deletes that step (nothing at row 0); Delete removes the step at the cursor.
+    // Both shift the rest of the pattern up. A selection keeps the shared handler's clear.
+    if (dryRun) return editing;
+    if (!editing || !host) return false;
+    return act(() => {
+      const back = e.key === 'Backspace';
+      if (back && host.getCursor().rowIndex === 0) return;
+      const at = klysStepAtCursor(host);
+      if (!at) return;
+      deleteKlysStep(at.patternIdx, back ? at.stepIdx - 1 : at.stepIdx);
+      if (back) host.setCursor((p) => ({ ...p, rowIndex: p.rowIndex - 1 }));
+    });
+  }
+  if (e.key === '1' && host && editing) {
+    const pos = host.getCursor();
+    const cols = host.channels[pos.channelIndex]?.columns ?? host.columns;
+    if (cols[pos.columnIndex]?.type !== 'note' || !host.onCellChange) return false;
+    return act(() => {
+      host.onCellChange?.(pos.channelIndex, pos.rowIndex, cols[pos.columnIndex].key, KLYS_NOTE_RELEASE);
+      host.setCursor((p) => ({ ...p, rowIndex: Math.min(p.rowIndex + 1, (host.channels[p.channelIndex]?.patternLength ?? 1) - 1) }));
+    });
+  }
+  return false;
+}
+
+/**
+ * Act on `e` with the original tracker's keys when the active editor uses them. Returns true when the key
+ * belongs to the original scheme (and, unless `dryRun`, was handled).
+ */
+export function handleOriginalFormatKey(e: KeyboardEvent, host: FormatKeyHost | null, dryRun = false): boolean {
+  switch (getEffectiveKeyScheme()) {
+    case 'klystrack': return klystrackKey(e, host, dryRun);
+    default: return false;
+  }
+}

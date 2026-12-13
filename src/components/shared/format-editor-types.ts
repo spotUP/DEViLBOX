@@ -113,6 +113,8 @@ export interface FormatChannel {
   rows: FormatCell[];
   /** Native track index (e.g. Hively track pool index) for insert/delete row operations */
   trackIndex?: number;
+  /** Track step that row 0 of this channel shows (klystrack windows start mid-pattern); 0 when unset */
+  trackRowOffset?: number;
   /** Per-channel column override — when set, this channel uses these columns instead of the global formatColumns */
   columns?: ColumnDef[];
   /**

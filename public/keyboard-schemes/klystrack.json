@@ -1,0 +1,37 @@
+{
+  "name": "Klystrack",
+  "version": "1.0.0",
+  "description": "Original klystrack keys (shortcutdefs.c, event.c). Display only: the klystrack editor handles these keys itself.",
+  "platform": {
+    "pc": {
+      "F5": "play_song",
+      "F6": "play_from_cursor",
+      "Shift+F6": "play_pattern_loop",
+      "F8": "stop",
+      "F9": "octave_down",
+      "F10": "octave_up",
+      "Space": "stop_or_toggle_edit_mode",
+      "Insert": "insert_step",
+      "Backspace": "delete_step_above",
+      "Delete": "delete_step",
+      "1": "note_release",
+      "Ctrl+S": "save_song",
+      "Ctrl+Z": "undo",
+      "Ctrl+Y": "redo",
+      "Ctrl+C": "copy",
+      "Ctrl+X": "cut",
+      "Ctrl+V": "paste",
+      "Ctrl+Insert": "copy",
+      "Shift+Insert": "paste",
+      "Ctrl+Delete": "clear_selection",
+      "Ctrl+A": "select_all",
+      "Ctrl+D": "deselect",
+      "Ctrl+M": "unmute_all",
+      "Ctrl+Shift+M": "solo_channel",
+      "Shift+NumpadAdd": "transpose_up",
+      "Shift+NumpadSubtract": "transpose_down",
+      "Ctrl+Shift+NumpadAdd": "transpose_octave_up",
+      "Ctrl+Shift+NumpadSubtract": "transpose_octave_down"
+    }
+  }
+}

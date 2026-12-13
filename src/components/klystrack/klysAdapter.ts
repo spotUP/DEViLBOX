@@ -152,6 +152,9 @@ export function klysToFormatChannels(nativeData: KlysNativeData, window: KlysWin
       label: head ? `${ch + 1}: Pattern ${head.patternIdx}${transpose}` : `Channel ${ch + 1}`,
       patternLength: window.length,
       rows,
+      // Insert / delete step (originalFormatKeys): row 0 is step trackRowOffset of pattern trackIndex.
+      trackIndex: head?.patternIdx,
+      trackRowOffset: head?.stepIdx,
       isPatternChannel: true,
     });
   }

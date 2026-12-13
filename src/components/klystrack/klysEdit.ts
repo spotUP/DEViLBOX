@@ -43,6 +43,31 @@ function pushStep(patternIdx: number, stepIdx: number): void {
   });
 }
 
+const EMPTY_STEP = { note: 0xFF, instrument: 0xFF, ctrl: 0, volume: 0xFF, command: 0 } as const;
+
+/**
+ * Shift the steps of pattern `patternIdx` from `stepIdx` on by one (klystrack Insert / Backspace in the pattern
+ * editor, event.c): `dir` +1 opens an empty step at stepIdx and drops the last; -1 removes stepIdx and leaves an
+ * empty last step. The pattern length stays (the original grows or shrinks it only with Alt).
+ */
+function shiftKlysSteps(patternIdx: number, stepIdx: number, dir: 1 | -1): void {
+  const steps = useFormatStore.getState().klysNative?.patterns[patternIdx]?.steps;
+  if (!steps || stepIdx < 0 || stepIdx >= steps.length) return;
+  const snapshot = steps.map((s) => ({ ...s }));
+  const set = useFormatStore.getState().setKlysPatternStep;
+  for (let i = stepIdx; i < snapshot.length; i++) {
+    const src = dir === 1 ? (i === stepIdx ? EMPTY_STEP : snapshot[i - 1]) : (snapshot[i + 1] ?? EMPTY_STEP);
+    for (const f of STEP_FIELDS as readonly StepField[]) set(patternIdx, i, f, src[f]);
+    pushStep(patternIdx, i);
+  }
+}
+
+/** Insert an empty step at `stepIdx` of pattern `patternIdx`, shifting the rest down. */
+export function insertKlysStep(patternIdx: number, stepIdx: number): void { shiftKlysSteps(patternIdx, stepIdx, 1); }
+
+/** Delete step `stepIdx` of pattern `patternIdx`, shifting the rest up. */
+export function deleteKlysStep(patternIdx: number, stepIdx: number): void { shiftKlysSteps(patternIdx, stepIdx, -1); }
+
 /**
  * The pattern grid's cell edit for a window of song rows (klysToFormatChannels): row r of channel ch is the
  * step that channel plays at song row window.start + r. A row where the channel plays nothing has no step to edit.

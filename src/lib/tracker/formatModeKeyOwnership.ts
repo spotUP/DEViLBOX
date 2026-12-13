@@ -132,7 +132,7 @@ export const SCHEME_OWNER: Record<EditorMode, string | null> = {
   suntronic: null,
   tfmx: null,
   hively: null,
-  klystrack: null,
+  klystrack: 'klystrack',
   jamcracker: null,
   // SID Factory II plugs in here: set 'sidfactory2' once SF2KeyboardHandler implements the original keys, registers
   // its claim, and public/keyboard-schemes/sidfactory2.json exists; add it to ORIGINAL_SCHEME_LABELS too.
@@ -185,4 +185,5 @@ export function originalKeyOwnerClaims(e: KeyboardEvent): boolean {
 /** Editor names for the per-editor "Use global keyboard scheme" setting, one per original scheme in SCHEME_OWNER. */
 export const ORIGINAL_SCHEME_LABELS: Record<string, string> = {
   cheesecutter: 'CheeseCutter',
+  klystrack: 'Klystrack',
 };

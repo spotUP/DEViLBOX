@@ -23,6 +23,8 @@ import { stepChannel } from '@/lib/tracker/visibleChannels';
 import { planNoteEntry, planCursorEntry, typedPitch, type EntryContext } from '@/lib/tracker/formatEntryPlan';
 import { undoHively, redoHively, insertHivelyRow, deleteHivelyRow } from '@/components/hively/hivelyEdit';
 import { typedNoteValue } from '@/components/shared/format-editor-types';
+import { registerOriginalKeyOwner } from '@/lib/tracker/formatModeKeyOwnership';
+import { handleOriginalFormatKey } from './originalFormatKeys';
 import type { ColumnDef, FormatChannel, OnCellChange } from '@/components/shared/format-editor-types';
 
 export interface FormatCursor { channelIndex: number; rowIndex: number; columnIndex: number }
@@ -58,6 +60,8 @@ export interface FormatKeyHost {
 export function handleFormatKey(e: KeyboardEvent, host: FormatKeyHost): void {
   const pos = host.getCursor();
   if (!host.columns || !host.channels) return;
+  // The original tracker's keys win when the editor uses its original scheme (originalFormatKeys.ts).
+  if (handleOriginalFormatKey(e, host)) return;
     const chCols = host.channels[pos.channelIndex]?.columns ?? host.columns;
     const col = chCols[pos.columnIndex];
     const numRows = host.channels[pos.channelIndex]?.patternLength ?? host.channels[0]?.patternLength ?? 0;
@@ -420,7 +424,9 @@ export function attachFormatKeyboard(getHost: () => FormatKeyHost | null): () =>
   };
   window.addEventListener('keydown', down);
   window.addEventListener('keyup', up);
+  const unclaim = registerOriginalKeyOwner((e) => !!getHost() && formatKeyIsForUs(e) && handleOriginalFormatKey(e, null, true));
   return () => {
+    unclaim();
     window.removeEventListener('keydown', down);
     window.removeEventListener('keyup', up);
   };
