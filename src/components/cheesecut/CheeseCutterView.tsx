@@ -1,15 +1,18 @@
 /**
  * CheeseCutterView — CheeseCutter pattern editor view (DOM mode).
  *
- * Layout (matches SF2View):
+ * Layout (matches the original editor and GTUltraView):
  * +----------------------------------------------+
  * | Toolbar (CheeseCutter info, transport, HW)    |  36px
- * +----------+-----------------------------------+
- * | Order    | PatternEditorCanvas               |
- * | Matrix   | (3 channels from current order    |
- * | (3 cols) |  position's sequences)            |
- * | 150px    |                                   |
- * +----------+-----------------------------------+
+ * +----------------------------------------------+
+ * | Track lists (V1 | V2 | V3, column-aligned)    |  useUIStore.orderMatrixHeight
+ * +----------------------------------------------+
+ * | PatternEditorCanvas (3 voices' sequences)     |
+ * +----------------------------------------------+
+ *
+ * CheeseCutter (src/seq/tracktable.d, sequencer.d) draws each voice's track value
+ * (transpose + sequence) inside that voice's own column, above its sequence rows;
+ * there is no side panel, so the track lists sit above their voices here.
  *
  * Uses the shared PatternEditorCanvas with FormatChannel[] from
  * useCheeseCutterFormatData, same approach as SF2View / GTUltraView.
@@ -24,6 +27,8 @@ import { useCheeseCutterKeyboardHandler } from './CheeseCutterKeyboardHandler';
 import { useCheeseCutterEngine, useCheeseCutterLiveSync } from '@/hooks/useCheeseCutterEngine';
 import { SIDHardwareToggle } from '@/components/common/SIDHardwareToggle';
 import { CCOrderMatrix } from './CCOrderMatrix';
+import { MATRIX_COLLAPSED_HEIGHT } from '@/components/shared/SongOrderMatrix';
+import { useUIStore } from '@/stores/useUIStore';
 
 const TOOLBAR_H = 36;
 
@@ -46,6 +51,9 @@ export const CheeseCutterView: React.FC = () => {
   const currentSubtune = useCheeseCutterStore((s) => s.currentSubtune);
   const trackLists = useCheeseCutterStore((s) => s.trackLists);
   const orderCursor = useCheeseCutterStore((s) => s.orderCursor);
+  const ordersCollapsed = useUIStore((s) => s.orderMatrixCollapsed);
+  const toggleOrderMatrixCollapsed = useUIStore((s) => s.toggleOrderMatrixCollapsed);
+  const orderMatrixHeight = useUIStore((s) => s.orderMatrixHeight);
 
   useCheeseCutterKeyboardHandler(loaded);
   useCheeseCutterLiveSync();
@@ -140,16 +148,21 @@ export const CheeseCutterView: React.FC = () => {
         </button>
       </div>
 
-      {/* Main content: Order Matrix + Pattern Editor */}
-      <div className="flex flex-1 min-h-0 overflow-hidden">
-        {/* Order Matrix (left panel) */}
+      {/* Main content: Track lists above the Pattern Editor */}
+      <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
         {loaded && trackLists.length > 0 && (
-          <CCOrderMatrix
-            trackLists={trackLists}
-            currentPosition={currentOrderPos}
-            isPlaying={isPlaying}
-            onPositionClick={handlePosClick}
-          />
+          <div className="flex-shrink-0 overflow-hidden border-b border-dark-border"
+            style={{ height: ordersCollapsed ? MATRIX_COLLAPSED_HEIGHT : orderMatrixHeight }}>
+            <CCOrderMatrix
+              trackLists={trackLists}
+              currentPosition={currentOrderPos}
+              isPlaying={isPlaying}
+              onPositionClick={handlePosClick}
+              height={orderMatrixHeight}
+              collapsed={ordersCollapsed}
+              onToggleCollapse={toggleOrderMatrixCollapsed}
+            />
+          </div>
         )}
 
         {/* Pattern Editor */}

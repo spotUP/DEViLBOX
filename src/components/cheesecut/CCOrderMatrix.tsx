@@ -13,8 +13,6 @@ import type { ColumnDef, FormatChannel } from '@/components/shared/format-editor
 import type { CCTrackListEntry } from '@/stores/useCheeseCutterStore';
 import { headerChars } from '@/lib/tracker/caretGeometry';
 
-export const CC_ORDER_MATRIX_W = 240;
-
 const hex2 = (v: number) => v.toString(16).toUpperCase().padStart(2, '0');
 
 export const CC_ORDER_COLUMNS: ColumnDef[] = [
@@ -50,20 +48,25 @@ interface Props {
   currentPosition: number;
   isPlaying: boolean;
   onPositionClick: (pos: number) => void;
+  /** Expanded height (useUIStore.orderMatrixHeight); the matrix's bottom edge drags it. */
+  height: number;
+  collapsed: boolean;
+  onToggleCollapse: () => void;
 }
 
-export const CCOrderMatrix: React.FC<Props> = React.memo(({ trackLists, currentPosition, isPlaying, onPositionClick }) => {
+export const CCOrderMatrix: React.FC<Props> = React.memo(({ trackLists, currentPosition, isPlaying, onPositionClick, height, collapsed, onToggleCollapse }) => {
   const formatChannels = useMemo(() => ccTrackListsToFormatChannels(trackLists), [trackLists]);
   return (
-    <div className="flex-shrink-0 border-r border-dark-border" style={{ width: CC_ORDER_MATRIX_W }}>
-      <SongOrderMatrix
-        label="TRACK LISTS"
-        formatColumns={CC_ORDER_COLUMNS}
-        formatChannels={formatChannels}
-        currentRow={currentPosition}
-        isPlaying={isPlaying}
-        onPositionClick={onPositionClick}
-      />
-    </div>
+    <SongOrderMatrix
+      label="TRACK LISTS"
+      height={height}
+      formatColumns={CC_ORDER_COLUMNS}
+      formatChannels={formatChannels}
+      currentRow={currentPosition}
+      isPlaying={isPlaying}
+      onPositionClick={onPositionClick}
+      collapsed={collapsed}
+      onToggleCollapse={onToggleCollapse}
+    />
   );
 });
