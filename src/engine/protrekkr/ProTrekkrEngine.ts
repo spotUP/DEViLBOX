@@ -152,10 +152,6 @@ export class ProTrekkrEngine extends WASMChannelOutputsEngine {
   }
   pause(): void { this.workletNode?.port.postMessage({ type: 'pause' }); }
 
-  // shortcut: the replayer mixes its send effects into one stereo pair, so a track has no separate dry output
-  // to isolate; give the shim one when a channel insert must work on these songs.
-  override supportsIsolationSlots(): boolean { return false; }
-
   /** Mixer mute/solo: bit c set = voice c audible. Muted voices are silent in the main mix and in their per-voice outputs. */
   setMuteMask(mask: number): void {
     this._muteMask = mask;

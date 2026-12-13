@@ -93,6 +93,7 @@ char sp_split[MAX_TRACKS][MAX_POLYPHONY];
 int Chan_Mute_State[MAX_TRACKS];   // 0->Normal 1->Muted
 void ptk_log_note(int track, int column, int note, int instr, int pos, int row); /* DEViLBOX: ptk_shim.cpp */
 extern float ptk_track_level[MAX_TRACKS]; /* DEViLBOX: ptk_shim.cpp */
+extern unsigned ptk_isolated; /* DEViLBOX: ptk_shim.cpp, tracks held by isolation slots */
 float oldspawn[MAX_TRACKS];
 float roldspawn[MAX_TRACKS];
 char LFO_ON[MAX_TRACKS];
@@ -4193,6 +4194,8 @@ ByPass_Wav:
 #endif
 
         ptk_track_level[c] = (All_Signal_L + All_Signal_R) * 0.5f; /* DEViLBOX */
+        /* DEViLBOX: an isolated track leaves the mix and the delay/chorus sends; its slot plays ptk_track_level */
+        if((ptk_isolated >> c) & 1) continue;
 
         // Store to global signals
         left_float += All_Signal_L;

@@ -287,9 +287,11 @@ class ProTrekkrProcessor extends AudioWorkletProcessor {
     // Linear resample from the engine's 44.1 kHz to the context rate.
     const ratio = 44100 / sampleRate;
     const need = Math.floor(this.frac + (n - 1) * ratio) + 2;
-    this.module._ptk_mute(this.muteMask);
-    this.fill(need);
     const o = this._outs;
+    this.module._ptk_mute(this.muteMask);
+    // Tracks in isolation slots leave the C mix (replay.cpp); o.write below puts them in their slot outputs.
+    this.module._ptk_isolate(o ? o.isolatedMask : 0);
+    this.fill(need);
     if (this.qlen < need) return true;
     for (let i = 0; i < n; i++) {
       const pos = this.frac + i * ratio;

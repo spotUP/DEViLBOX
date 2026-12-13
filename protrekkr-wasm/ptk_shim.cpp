@@ -37,6 +37,7 @@ void Schedule_Instrument(int channel, int sub_channel, int inote, int sample, un
 
 // Written by the two lines marked DEViLBOX in replay.cpp.
 float ptk_track_level[MAX_TRACKS];
+unsigned ptk_isolated = 0;  // replay.cpp skips these tracks in the mix (ptk_isolate)
 void ptk_log_note(int track, int column, int note, int instr, int pos, int row);
 
 namespace {
@@ -138,6 +139,8 @@ EMSCRIPTEN_KEEPALIVE int ptk_position() { return Song_Position_Visual; }
 EMSCRIPTEN_KEEPALIVE int ptk_row() { return Pattern_Line_Visual; }
 EMSCRIPTEN_KEEPALIVE void ptk_seek(int position) { Ptk_SetPosition(position); }
 EMSCRIPTEN_KEEPALIVE void ptk_mute(unsigned mask) { g_muted = mask; apply_mute(); }
+// Tracks held by the worklet's isolation slots (bit t): out of the stereo mix, still in their track buffers.
+EMSCRIPTEN_KEEPALIVE void ptk_isolate(unsigned mask) { ptk_isolated = mask; }
 EMSCRIPTEN_KEEPALIVE const float* ptk_track_buffer(int track) { return g_tracks[track]; }
 EMSCRIPTEN_KEEPALIVE uint32_t ptk_note_starts(int track) { return g_starts[track]; }
 
