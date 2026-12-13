@@ -206,6 +206,7 @@ export const SongOrderMatrix: React.FC<SongOrderMatrixProps> = ({
   const resizeHandle = onToggleCollapse && height !== undefined ? (
     <VerticalResizeHandle
       height={height}
+      panelRef={wrapperRef}
       label={`Resize ${label}`}
       onResize={(h, el) => {
         // A caller may pass less than the stored height (TFMX keeps a strip below the matrix); keep that offset.

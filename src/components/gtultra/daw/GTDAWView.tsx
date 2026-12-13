@@ -30,10 +30,13 @@ import { getPresetCategories, getPresetsByCategory, type GTSIDPreset } from '@/c
 import { Oscilloscope } from '@/components/visualization/Oscilloscope';
 import { VerticalResizeHandle } from '@components/ui/VerticalResizeHandle';
 import { useUIStore } from '@stores/useUIStore';
-import { ORDER_MATRIX_DEFAULT_HEIGHT, ORDER_MATRIX_MIN_HEIGHT, PATTERN_EDITOR_MIN_HEIGHT } from '@/lib/tracker/orderMatrixHeight';
+import {
+  DAW_BOTTOM_PANEL_DEFAULT_HEIGHT, ORDER_MATRIX_DEFAULT_HEIGHT, ORDER_MATRIX_MIN_HEIGHT, PATTERN_EDITOR_MIN_HEIGHT,
+} from '@/lib/tracker/orderMatrixHeight';
 
 const TOOLBAR_H = 36;
-const BOTTOM_H = 220;
+/** VerticalResizeHandle bar height (h-1.5). */
+const HANDLE_H = 6;
 const SIDEBAR_W = 480;
 const ARRANGEMENT_H = 180;
 
@@ -57,6 +60,9 @@ export const GTDAWView: React.FC = () => {
   const dawSidebarOpen = useGTUltraStore((s) => s.dawSidebarOpen);
   // Owner 2026-12-13: the arrangement shares the order-matrix height every format view drags.
   const arrangementH = useUIStore((s) => s.orderMatrixHeight);
+  const bottomH = useUIStore((s) => s.gtDawBottomPanelHeight);
+  const arrangementRef = useRef<HTMLDivElement>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
   const ready = !!engine;
 
   return (
@@ -77,11 +83,12 @@ export const GTDAWView: React.FC = () => {
             {/* Left: Arrangement + Piano Roll stacked */}
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
               {/* A height stored by a taller view shrinks here (down to the minimum) before the piano roll loses its room. */}
-              <div style={{ height: arrangementH, flexShrink: 1, minHeight: ORDER_MATRIX_MIN_HEIGHT }}>
+              <div ref={arrangementRef} style={{ height: arrangementH, flexShrink: 1, minHeight: ORDER_MATRIX_MIN_HEIGHT }}>
                 <DAWArrangement />
               </div>
               <VerticalResizeHandle
                 height={arrangementH}
+                panelRef={arrangementRef}
                 label="Resize the arrangement"
                 onResize={(h, el) => useUIStore.getState().setOrderMatrixHeight(h, el.parentElement?.clientHeight)}
                 onReset={() => useUIStore.getState().setOrderMatrixHeight(ORDER_MATRIX_DEFAULT_HEIGHT)}
@@ -99,8 +106,21 @@ export const GTDAWView: React.FC = () => {
             )}
           </div>
 
-          {/* Bottom panel */}
-          <div style={{ height: BOTTOM_H, flexShrink: 0, borderTop: `1px solid ${DAW_CSS.panelBorder}` }}>
+          {/* Bottom panel: its top edge drags; the piano roll keeps its minimum while the arrangement can shrink to its own. */}
+          <VerticalResizeHandle
+            height={bottomH}
+            panelRef={bottomRef}
+            growsUpward
+            label="Resize the bottom panel"
+            onResize={(h, el) => {
+              const viewH = el.parentElement?.clientHeight;
+              useUIStore.getState().setGtDawBottomPanelHeight(
+                h, viewH === undefined ? undefined : viewH - TOOLBAR_H - ORDER_MATRIX_MIN_HEIGHT - 2 * HANDLE_H,
+              );
+            }}
+            onReset={() => useUIStore.getState().setGtDawBottomPanelHeight(DAW_BOTTOM_PANEL_DEFAULT_HEIGHT)}
+          />
+          <div ref={bottomRef} style={{ height: bottomH, flexShrink: 0, borderTop: `1px solid ${DAW_CSS.panelBorder}` }}>
             <DAWBottomPanel />
           </div>
         </>

@@ -10,7 +10,9 @@ import type { MainView } from './uiViews';
 import { useSettingsStore } from './useSettingsStore';
 import { clampZoomPercent, ZOOM_DEFAULT_PERCENT } from '@/lib/tracker/patternZoom';
 import { markInstrumentEditorOpenStart } from '@/lib/perf/instrumentEditorOpenMarks';
-import { clampOrderMatrixHeight, ORDER_MATRIX_DEFAULT_HEIGHT } from '@/lib/tracker/orderMatrixHeight';
+import {
+  clampDawBottomPanelHeight, clampOrderMatrixHeight, DAW_BOTTOM_PANEL_DEFAULT_HEIGHT, ORDER_MATRIX_DEFAULT_HEIGHT,
+} from '@/lib/tracker/orderMatrixHeight';
 
 /** The fit-all-channels setting from before the pattern view went fullscreen; null while not fullscreen. */
 let fitBeforeFullscreen: boolean | null = null;
@@ -140,6 +142,8 @@ interface UIStore {
   orderMatrixCollapsed: boolean;
   /** Expanded height (px) of that matrix, dragged from its bottom edge. Shared by every format view; persisted. */
   orderMatrixHeight: number;
+  /** Height (px) of the GoatTracker Ultra DAW bottom panel, dragged from its top edge; persisted. */
+  gtDawBottomPanelHeight: number;
   oscilloscopeVisible: boolean;
   autoCompactApplied: boolean; // Track if we've already auto-compacted this session
   showSamplePackModal: boolean;
@@ -249,6 +253,8 @@ interface UIStore {
   toggleOrderMatrixCollapsed: () => void;
   /** Set the matrix height; clamped so the pattern editor in a `columnHeight` px column keeps its minimum. */
   setOrderMatrixHeight: (height: number, columnHeight?: number) => void;
+  /** Set the DAW bottom panel height; clamped so the piano roll in a `columnHeight` px column keeps its minimum. */
+  setGtDawBottomPanelHeight: (height: number, columnHeight?: number) => void;
   toggleOscilloscopeVisible: () => void;
   setOscilloscopeVisible: (visible: boolean) => void;
   applyAutoCompact: () => void; // Auto-collapse panels on small screens
@@ -370,6 +376,7 @@ export const useUIStore = create<UIStore>()(
       cmiCollapsed: false, // CMI panel expanded by default to show rich editor
       orderMatrixCollapsed: false,
       orderMatrixHeight: ORDER_MATRIX_DEFAULT_HEIGHT,
+      gtDawBottomPanelHeight: DAW_BOTTOM_PANEL_DEFAULT_HEIGHT,
       oscilloscopeVisible: true,
       autoCompactApplied: false,
       showSamplePackModal: false,
@@ -646,6 +653,11 @@ export const useUIStore = create<UIStore>()(
       setOrderMatrixHeight: (height, columnHeight) =>
         set((state) => {
           state.orderMatrixHeight = clampOrderMatrixHeight(height, columnHeight);
+        }),
+
+      setGtDawBottomPanelHeight: (height, columnHeight) =>
+        set((state) => {
+          state.gtDawBottomPanelHeight = clampDawBottomPanelHeight(height, columnHeight);
         }),
 
       toggleOscilloscopeVisible: () =>
@@ -967,6 +979,7 @@ export const useUIStore = create<UIStore>()(
           merged.activeView = 'tracker';
         }
         merged.orderMatrixHeight = clampOrderMatrixHeight(merged.orderMatrixHeight);
+        merged.gtDawBottomPanelHeight = clampDawBottomPanelHeight(merged.gtDawBottomPanelHeight);
         return merged;
       },
       partialize: (state) => ({
@@ -979,6 +992,7 @@ export const useUIStore = create<UIStore>()(
         scCollapsed: state.scCollapsed,
         cmiCollapsed: state.cmiCollapsed,
         orderMatrixHeight: state.orderMatrixHeight,
+        gtDawBottomPanelHeight: state.gtDawBottomPanelHeight,
         oscilloscopeVisible: state.oscilloscopeVisible,
         sidebarCollapsed: state.sidebarCollapsed,
         trackerZoom: state.trackerZoom,

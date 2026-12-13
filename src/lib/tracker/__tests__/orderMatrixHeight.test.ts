@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
-  clampOrderMatrixHeight, ORDER_MATRIX_DEFAULT_HEIGHT, ORDER_MATRIX_MIN_HEIGHT, PATTERN_EDITOR_MIN_HEIGHT,
+  clampDawBottomPanelHeight, clampOrderMatrixHeight, DAW_BOTTOM_PANEL_DEFAULT_HEIGHT, DAW_BOTTOM_PANEL_MIN_HEIGHT,
+  ORDER_MATRIX_DEFAULT_HEIGHT, ORDER_MATRIX_MIN_HEIGHT, PATTERN_EDITOR_MIN_HEIGHT, resizeStartHeight,
 } from '../orderMatrixHeight';
 import { useUIStore } from '@stores/useUIStore';
 
@@ -30,5 +31,38 @@ describe('order matrix height', () => {
     expect(opts.merge!({ orderMatrixHeight: 2 }, current).orderMatrixHeight).toBe(ORDER_MATRIX_MIN_HEIGHT);
     expect(opts.merge!({}, current).orderMatrixHeight).toBe(current.orderMatrixHeight);
     setOrderMatrixHeight(ORDER_MATRIX_DEFAULT_HEIGHT);
+  });
+
+  it('starts a drag from the rendered height, the stored one only when unmeasured', () => {
+    // A short column holds a stored 400 at 250: the drag starts at 250, so the first move does not jump.
+    expect(resizeStartHeight(400, 250)).toBe(250);
+    expect(resizeStartHeight(400, 400)).toBe(400);
+    expect(resizeStartHeight(400, 0)).toBe(400);
+    expect(resizeStartHeight(400, undefined)).toBe(400);
+  });
+});
+
+describe('GoatTracker Ultra DAW bottom panel height', () => {
+  it('clamps to its minimum and leaves the piano roll its minimum', () => {
+    expect(clampDawBottomPanelHeight(10)).toBe(DAW_BOTTOM_PANEL_MIN_HEIGHT);
+    expect(clampDawBottomPanelHeight(900, 500)).toBe(500 - PATTERN_EDITOR_MIN_HEIGHT);
+    expect(clampDawBottomPanelHeight(undefined)).toBe(DAW_BOTTOM_PANEL_DEFAULT_HEIGHT);
+  });
+
+  it('is persisted, clamped on write and on read', () => {
+    const { setGtDawBottomPanelHeight } = useUIStore.getState();
+    setGtDawBottomPanelHeight(5000, 400);
+    expect(useUIStore.getState().gtDawBottomPanelHeight).toBe(400 - PATTERN_EDITOR_MIN_HEIGHT);
+
+    const opts = useUIStore.persist.getOptions();
+    const saved = opts.partialize!(useUIStore.getState()) as Record<string, unknown>;
+    expect(saved.gtDawBottomPanelHeight).toBe(400 - PATTERN_EDITOR_MIN_HEIGHT);
+
+    const current = useUIStore.getState();
+    expect(opts.merge!({ gtDawBottomPanelHeight: 2 }, current).gtDawBottomPanelHeight).toBe(DAW_BOTTOM_PANEL_MIN_HEIGHT);
+    // Settings saved before the field existed read as the default.
+    expect(opts.merge!({}, { ...current, gtDawBottomPanelHeight: DAW_BOTTOM_PANEL_DEFAULT_HEIGHT }).gtDawBottomPanelHeight)
+      .toBe(DAW_BOTTOM_PANEL_DEFAULT_HEIGHT);
+    setGtDawBottomPanelHeight(DAW_BOTTOM_PANEL_DEFAULT_HEIGHT);
   });
 });
