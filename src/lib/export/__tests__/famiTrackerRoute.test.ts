@@ -30,6 +30,14 @@ describe('FamiTracker route', () => {
       expect(song.patterns.length).toBeGreaterThan(0);
     });
 
+    // It plays through Furnace: the UADE carrier switched on the UADE engine and its live-edit path (bridge reports
+    // 'uade-editable', export dialog, restore) for a song UADE never plays.
+    it('carries its bytes in furnaceFileData only, never the UADE carrier', () => {
+      expect(song.furnaceFileData?.byteLength).toBe(bytes.byteLength);
+      expect(song.uadeEditableFileData).toBeUndefined();
+      expect(song.uadeEditableFileName).toBeUndefined();
+    });
+
     it('native export writes a .fur that reopens with the grid edits', async () => {
       const { exportNativeSong, selectNativeExporter } = await import('../nativeExportRouter');
       const { loadFurFileWasm } = await import('@lib/import/wasm/FurnaceFileOps');

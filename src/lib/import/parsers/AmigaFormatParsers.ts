@@ -225,13 +225,10 @@ export async function tryRouteFormat(
 
   // ── FamiTracker / 0CC / Dn-FamiTracker (.ftm .0cc .dnm, or any name) ──────
   // `.ftm` is also Face the Music (magic "FTMN"), so decide by magic, not extension; the Furnace WASM
-  // loader (ftm.cpp) does the actual parse. The bytes ride along so export can name the source format.
+  // loader (ftm.cpp) does the actual parse; parseFurnaceFile keeps the bytes in furnaceFileData like every Furnace song.
   if (isFamiTrackerModule(buffer)) {
     const { parseFurnaceFile } = await import('./FurnaceToSong');
-    const song = await parseFurnaceFile(buffer, originalFileName, subsong);
-    song.uadeEditableFileData = buffer.slice(0);
-    song.uadeEditableFileName = originalFileName;
-    return song;
+    return parseFurnaceFile(buffer, originalFileName, subsong);
   }
 
   // ── Oktalyzer ────────────────────────────────────────────────────────────
