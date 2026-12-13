@@ -16,6 +16,11 @@ import {
 
 const meterFeed = new ChannelMeterFeed();
 
+/** Byte offset of each column in a JamCracker note (nt_* in JamCrackerProReplay.c): the `field` of setPatternCell. */
+export const JC_NOTE_FIELD = {
+  period: 0, instrument: 1, speed: 2, arpeggio: 3, vibrato: 4, phase: 5, volume: 6, porta: 7,
+} as const;
+
 export interface JamCrackerTuneInfo {
   songLength: number;
   numPatterns: number;

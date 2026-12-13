@@ -15,7 +15,7 @@ import React, { useCallback } from 'react';
 import { useTransportStore } from '@stores/useTransportStore';
 import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
 import { JAMCRACKER_COLUMNS } from './jamcrackerAdapter';
-import { JamCrackerEngine } from '@engine/jamcracker/JamCrackerEngine';
+import { JamCrackerEngine, JC_NOTE_FIELD } from '@engine/jamcracker/JamCrackerEngine';
 import { useJamCrackerData } from '@/hooks/useJamCrackerData';
 
 const TOOLBAR_H = 36;
@@ -30,10 +30,7 @@ export const JamCrackerView: React.FC = () => {
 
   const handleCellChange = useCallback((channelIdx: number, rowIdx: number, columnKey: string, value: number) => {
     if (!JamCrackerEngine.hasInstance() || patIdx < 0) return;
-    const fieldMap: Record<string, number> = {
-      period: 0, instrument: 1, speed: 2, arpeggio: 3, vibrato: 4, volume: 5, porta: 6,
-    };
-    const fieldIdx = fieldMap[columnKey] ?? 0;
+    const fieldIdx = JC_NOTE_FIELD[columnKey as keyof typeof JC_NOTE_FIELD] ?? 0;
     JamCrackerEngine.getInstance().setPatternCell(patIdx, rowIdx, channelIdx, fieldIdx, value);
     refreshPatternData();
   }, [patIdx, refreshPatternData]);
