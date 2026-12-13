@@ -25,6 +25,21 @@
   text-transform: var(--ft-case, none);
 }
 
+/*
+ * Square corners on everything in a card look, as ProTracker 2.3 has in pt23-components.css
+ * (owner 2026-12-13: "many chips/labels still dont look pixeled"): a rounded corner is drawn
+ * with blended pixels. Device looks keep their radii: the case and its buttons are round plastic.
+ */
+[data-format-treatments]:not([data-format-treatments~="panelBevel"], [data-format-device]) body *,
+[data-format-treatments]:not([data-format-treatments~="panelBevel"], [data-format-device]) body *::before,
+[data-format-treatments]:not([data-format-treatments~="panelBevel"], [data-format-device]) body *::after {
+  border-radius: 0 !important;
+}
+/* <Badge>: the edge in the label's own colour, not a 40% blend of it (inline style, hence !important). */
+[data-format-treatments]:not([data-format-treatments~="panelBevel"], [data-format-device]) [data-ui="badge"] {
+  border-color: currentColor !important;
+}
+
 /* Button face in the editor's own colours (mock class `btnc`: 2 px border). */
 [data-format-treatments~="buttonFace"] :is(.ft2-btn, .ft2-arrow, [data-ui="button"], [data-ui="select"]) {
   border-width: 2px;
