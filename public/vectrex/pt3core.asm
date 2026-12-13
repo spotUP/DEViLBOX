@@ -415,6 +415,7 @@ c_delay: lda ,y+
 chregs: clr Ampl
         lda Flags,u
         lsra
+        lda #0          ; Z80 BIT leaves A = 0 for CH_EXIT; LDA keeps the carry. Without it the gliss flag reached the mixer
         lbcc ch_exit    ; disabled: tone registers keep their value, mixer gets 0
         stx tonep
         ldx OrnPtr,u
