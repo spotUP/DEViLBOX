@@ -299,6 +299,8 @@ void playroutine(GTOBJECT *gt)
 
 			cptr->lastpattptr = cptr->pattptr;
 			cptr->lastsongptr = cptr->songptr;
+			cptr->playrow = gt->startpattpos;
+			cptr->playsongptr = cptr->songptr;
 
 			if (cptr->tempo < 2) cptr->tempo = 0;
 
@@ -490,6 +492,14 @@ void playroutine(GTOBJECT *gt)
 
 			// Tick 0
 		TICK0:
+
+			// The row fetched gatetimer ticks ago starts sounding now; pattptr already
+			// points at the next row and songptr past the current order entry.
+			if (cptr->lastpattptr != 0x7fffffff)
+			{
+				cptr->playrow = cptr->lastpattptr / 4;
+				cptr->playsongptr = cptr->lastsongptr ? cptr->lastsongptr - 1 : 0;
+			}
 
 			cptr->portCounter++;
 			// Advance in sequencer
@@ -1649,3 +1659,10 @@ int getFilterType(GTOBJECT *gt, int ch)
 }
 
 
+
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+// Sounding row / order entry of channel 0, for the editor playhead
+EMSCRIPTEN_KEEPALIVE int gt_get_play_row(void) { return gtObject.chn[0].playrow; }
+EMSCRIPTEN_KEEPALIVE int gt_get_play_pos(void) { return gtObject.chn[0].playsongptr; }
+#endif

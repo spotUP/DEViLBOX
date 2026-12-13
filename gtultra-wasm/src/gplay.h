@@ -68,6 +68,10 @@ typedef struct
   unsigned char lastsongptr;
   unsigned char lastpattnum;
 
+  // Row and order entry whose note is sounding: latched at TICK0, not at fetch
+  int playrow;
+  int playsongptr;
+
 } CHN;
 
 

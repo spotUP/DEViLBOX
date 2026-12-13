@@ -8,6 +8,7 @@
 import { preprocessEmscriptenJS } from '../mame/mame-wasm-loader';
 import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
+import { outputLatencyFrames } from '../audioLatency';
 import type { GTUltraConfig } from '@/types/instrument/exotic';
 
 // Cache fetched WASM+JS across instances
@@ -238,7 +239,7 @@ export class GTUltraEngine {
   // --- Playback ---
 
   play(songNum = 0, fromPos = 0, fromRow = 0): void {
-    this.post({ type: 'play', songNum, fromPos, fromRow });
+    this.post({ type: 'play', songNum, fromPos, fromRow, latencyFrames: outputLatencyFrames(this.context) });
   }
 
   stop(): void {

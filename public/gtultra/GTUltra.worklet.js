@@ -47,6 +47,11 @@ class GTUltraProcessor extends AudioWorkletProcessor {
           this._isPlaying = this.module.cwrap('gt_is_playing', 'number', []);
           this._getCurrentRow = this.module.cwrap('gt_get_current_row', 'number', []);
           this._getCurrentPos = this.module.cwrap('gt_get_current_pos', 'number', []);
+          // Sounding row/order (latched at TICK0); fetch-pointer getters lead by a row
+          if (this.module._gt_get_play_row) {
+            this._getCurrentRow = this.module.cwrap('gt_get_play_row', 'number', []);
+            this._getCurrentPos = this.module.cwrap('gt_get_play_pos', 'number', []);
+          }
           this._newSong = this.module.cwrap('gt_new_song', null, []);
           this._enableAsid = this.module.cwrap('gt_enable_asid', null, ['number']);
           this._setSidModel = this.module.cwrap('gt_set_sid_model', null, ['number']);
@@ -178,6 +183,10 @@ class GTUltraProcessor extends AudioWorkletProcessor {
         }
         this._play(msg.songNum || 0, msg.fromPos || 0, msg.fromRow || 0);
         this.playing = true;
+        // Hold position reports back until the frames they describe reach the speaker
+        this.latencyFrames = msg.latencyFrames || 0;
+        this.framesPlayed = 0;
+        this.posQueue = [];
         this._debugCounter = 0;
         break;
       }
@@ -614,6 +623,8 @@ class GTUltraProcessor extends AudioWorkletProcessor {
       done += len;
     }
 
+    if (this.playing) this.framesPlayed = (this.framesPlayed || 0) + frames;
+
     // Send position updates every 2 blocks (~5.8ms at 44.1kHz) for smooth scrolling
     if (++this.posCounter >= 2) {
       this.posCounter = 0;
@@ -625,12 +636,19 @@ class GTUltraProcessor extends AudioWorkletProcessor {
           tblPos.push(this._getTablePositions(ch));
         }
       }
-      this.port.postMessage({
-        type: 'position',
-        row: this._getCurrentRow(),
-        pos: this._getCurrentPos(),
-        tablePositions: tblPos,
-      });
+      const q = this.posQueue || (this.posQueue = []);
+      q.push({ row: this._getCurrentRow(), pos: this._getCurrentPos(), played: this.framesPlayed || 0 });
+      const heard = (this.framesPlayed || 0) - (this.latencyFrames || 0);
+      let latest = null;
+      while (q.length && q[0].played <= heard) latest = q.shift();
+      if (latest) {
+        this.port.postMessage({
+          type: 'position',
+          row: latest.row,
+          pos: latest.pos,
+          tablePositions: tblPos,
+        });
+      }
     }
 
     return true;
