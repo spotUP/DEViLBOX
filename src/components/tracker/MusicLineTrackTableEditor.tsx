@@ -65,9 +65,11 @@ const packEntry = (entry: number, transpose: number): number => (entry & 0xFFFF)
 
 interface MusicLineTrackTableEditorProps {
   onSeek?: (position: number) => void;
+  /** Height in pixels; omitted, the matrix fills its parent */
+  height?: number;
 }
 
-export const MusicLineTrackTableEditor: React.FC<MusicLineTrackTableEditorProps> = ({ onSeek }) => {
+export const MusicLineTrackTableEditor: React.FC<MusicLineTrackTableEditorProps> = ({ onSeek, height }) => {
   const matrixCollapsed = useUIStore((s) => s.orderMatrixCollapsed);
   const toggleOrderMatrixCollapsed = useUIStore((s) => s.toggleOrderMatrixCollapsed);
   const channelTrackTables = useFormatStore((state) => state.channelTrackTables);
@@ -145,7 +147,7 @@ export const MusicLineTrackTableEditor: React.FC<MusicLineTrackTableEditorProps>
   return (
     <SongOrderMatrix
       label="TRACK TABLE"
-      height={160}
+      height={height}
       collapsed={matrixCollapsed}
       onToggleCollapse={toggleOrderMatrixCollapsed}
       formatColumns={formatColumns}

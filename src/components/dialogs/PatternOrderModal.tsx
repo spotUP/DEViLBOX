@@ -161,6 +161,7 @@ export const PatternOrderModal: React.FC<PatternOrderModalProps> = ({ onClose })
         <div className="flex-1 overflow-y-auto p-4 bg-ft2-bg">
           {hasPerChannelTables ? (
             <MusicLineTrackTableEditor
+              height={160}
               onSeek={(pos) => {
                 setCurrentPosition(pos);
                 getTrackerReplayer().jumpToPosition(pos, 0);

@@ -22,6 +22,7 @@ export const MusicLineView: React.FC = () => {
   const mlFormatData = useMusicLineFormatData();
   const channelTrackTables = useFormatStore((s) => s.channelTrackTables);
   const patternCount = useTrackerStore((s) => s.patterns.length);
+  const matrixCollapsed = useUIStore((s) => s.orderMatrixCollapsed);
 
   /** Run a cleanup, report the count in the status bar. */
   const cleanup = useCallback((run: () => number, noun: string, nothing: string) => () => {
@@ -33,9 +34,9 @@ export const MusicLineView: React.FC = () => {
   const handleMergeEqualWavesamples = useMemo(() => cleanup(() => useFormatStore.getState().mergeEqualMusicLineWavesamples(), 'equal wavesample', 'No equal wavesamples found'), [cleanup]);
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-dark-bg">
-      {/* Per-channel track table matrix */}
-      <div className="flex-shrink-0 border-b border-dark-border" style={{ maxHeight: 220, overflowY: 'auto' }}>
+    // Too short for both editors' minimum heights, the view scrolls instead of squeezing one of them away.
+    <div className="flex-1 h-full flex flex-col min-h-0 overflow-y-auto bg-dark-bg">
+      <div className="flex-shrink-0">
         <div className="px-3 pt-3 pb-1 flex items-center gap-2">
           <span className="text-sm font-bold text-ft2-text">MusicLine Editor</span>
           <span className="text-xs text-accent-primary bg-accent-primary/10 px-1.5 py-0.5 rounded border border-accent-primary/30">
@@ -70,17 +71,21 @@ export const MusicLineView: React.FC = () => {
         </div>
         <MusicLineToolbar numChannels={channelTrackTables?.length ?? 0} />
         <MusicLineChannelStatus />
-        <div className="px-3 pb-3">
-          <MusicLineTrackTableEditor
-            onSeek={(pos) => {
-              useTrackerStore.getState().setCurrentPosition(pos);
-              getTrackerReplayer().jumpToPosition(pos, 0);
-            }}
-          />
-        </div>
+      </div>
+      {/* Per-channel track table matrix: half the pattern editor's height (flex 1 : 2, as in GTUltraView) */}
+      <div
+        data-testid="musicline-track-table"
+        className={`px-3 border-b border-dark-border overflow-hidden ${matrixCollapsed ? 'flex-shrink-0' : 'flex-1 min-h-[140px]'}`}
+      >
+        <MusicLineTrackTableEditor
+          onSeek={(pos) => {
+            useTrackerStore.getState().setCurrentPosition(pos);
+            getTrackerReplayer().jumpToPosition(pos, 0);
+          }}
+        />
       </div>
       {/* Per-channel PatternEditorCanvas — each channel scrolls independently */}
-      <div className="flex-1 min-h-0 overflow-hidden flex flex-row">
+      <div data-testid="musicline-patterns" className="flex-[2] min-h-[140px] overflow-hidden flex flex-row">
         {mlFormatData.channels.map((ch, chIdx) => (
           <div
             key={chIdx}
