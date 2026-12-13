@@ -416,7 +416,7 @@ function writeTad(input: TadSongInput, sfx: boolean): TadSongResult {
     // pre: arp / volume macro steps played (slurred) before the note's held pitch and volume; ticks in TAD ticks.
     // v: the V of each step, hold: the V after the steps (only with a multi-step volume macro).
     type Pre = { steps: { p: number; ticks: number; v?: string; tok?: string }[]; hold?: string; gen?: (furnaceTicks: number, rel: number) => Pre['steps']; rel?: number };
-    type Pending = { tok: string; ticks: number; pre?: Pre; sl?: { a: number; b: number; smp: string; plain: string; oct: number; reg: (p: number, smp: string) => number } };
+    type Pending = { tok: string; ticks: number; pre?: Pre; sl?: { a: number; b: number; smp: string; plain: string; oct: number; reg: (p: number, smp: string) => number }; ch?: number[] };
     let pending: Pending = { tok: 'r', ticks: 0 };
     let notePre: Pending['pre']; // arp / volume steps of the sounding note, replayed by 0Cxx retrigger
     let carry = 0;
@@ -424,6 +424,9 @@ function writeTad(input: TadSongInput, sfx: boolean): TadSongResult {
     let hasNotes = false;
     // Effect state of this channel (Furnace effects that TAD holds as channel state).
     let curSmp = '', curPitch = -1, echoOn = echoUsed && ((echo.mask >> c) & 1) === 1, pmOn = false, vib = '0', det = '', fine = 0, inv = 'i0', noiseOn = false, vibWant: { d: number; q: number } | null = null, trem: { d: number; q: number } | null = null, lastTrem = '', volSlide = 0, slideSkip = 0, lastEnv = '', legatoOn = false, sampleOff = 0, insId = -1, relTok = '';
+    // 00xy is channel state in Furnace (playback.cpp:1293-1302): it stays until 0000. A note does not clear it on SNES
+    // (keyOffAffectsArp is false, abstract.cpp:105; playback.cpp:887-896 only clears it when that is true).
+    let arpSt = 0;
     let env: { mode: number; gain: number; adsr: number[] } | null = null;
     const pitchName = (p: number) => NOTE_NAMES[p % 12];
     // Furnace ticks to TAD ticks (rows are k Furnace-tick multiples; sound effects and songs over 125 Hz run at 125 Hz).
@@ -485,7 +488,17 @@ function writeTad(input: TadSongInput, sfx: boolean): TadSongResult {
           pending.tok = plain; oct = o2;
         }
       }
-      if (pending.ticks > 0) out.push(`${pending.tok}%${pending.ticks}${slur || short ? ' &' : ''}`);
+      if (pending.ch && pending.tok.startsWith('{{') && pending.ticks > 0 && pending.ticks < 2 * pending.ch.length) {
+        // A broken chord needs 2 loops (compiler: "broken chord total length too short"): write the per-tick pitches out.
+        // A key-off note keeps 2 ticks for its last piece (KEY_OFF_TICK_DELAY), like the arp macro pieces above.
+        const ps = pending.ch, n = pending.ticks, end = slur || short;
+        for (let t = 0; t < n;) {
+          const len = !end && t === n - 2 ? 2 : 1, p = ps[t % ps.length], last = t + len >= n;
+          out.push(`o${Math.floor(p / 12)} ${pitchName(p)}%${len}${last && !end ? '' : ' &'}`);
+          t += len;
+        }
+        oct = -1;
+      } else if (pending.ticks > 0) out.push(`${pending.tok}%${pending.ticks}${slur || short ? ' &' : ''}`);
       pending = { tok: slur ? curNote : 'r', ticks: 0 };
     };
     // Sustain mode keeps the note's macros running through the release (snes.cpp:402-420: NOTE_OFF skips macroInit when
@@ -700,7 +713,10 @@ function writeTad(input: TadSongInput, sfx: boolean): TadSongResult {
         // E1xy/E2xy: slide y semitones up/down at speed x*4 (playback.cpp:1391-1445), like 03xx towards that note.
         const e1 = ef.get(0xe1) ?? 0, e2 = ef.get(0xe2) ?? 0;
         const e12 = e1 & 15 ? e1 : e2 & 15 ? e2 : 0, e12Dir = e1 & 15 ? 1 : -1;
-        const s03 = ef.get(0x03) ?? 0, s01 = ef.get(0x01) ?? 0, s02 = ef.get(0x02) ?? 0, arp = ef.get(0x00) ?? 0;
+        const s03 = ef.get(0x03) ?? 0, s01 = ef.get(0x01) ?? 0, s02 = ef.get(0x02) ?? 0;
+        const arpChanged = (ef.get(0x00) ?? arpSt) !== arpSt; // same value again: Furnace keeps the arp running, phase included
+        arpSt = ef.get(0x00) ?? arpSt;
+        const arp = arpSt;
         cutAt = cut > 0 ? Math.max(cut, 2) : 0; // a key-off note needs 2 ticks
         relCut = !ef.get(0xec) && !!ef.get(0xfc); // FCxx = NOTE_OFF_ENV (macro release), ECxx = NOTE_OFF (playback.cpp:2589-2593)
         const left = Math.max(1, r.ticks - (delay < r.ticks ? delay : 0));
@@ -739,6 +755,7 @@ function writeTad(input: TadSongInput, sfx: boolean): TadSongResult {
             let o = oct, s = '';
             for (const p of ps) { if (Math.floor(p / 12) !== o) { o = Math.floor(p / 12); s += `o${o} `; } s += `${pitchName(p)} `; }
             for (const p of ps) widen(curSmp, p);
+            pending.ch = ps;
             oct = -1; // the chord ends on an unknown octave
             curNote = `o${Math.floor(fx.first / 12)} ${pitchName(fx.first)}`;
             curPitch = fx.first;
@@ -923,7 +940,7 @@ function writeTad(input: TadSongInput, sfx: boolean): TadSongResult {
           flush(true); out.push(...cmds);
           susRelease(instruments[ins]!.snes!);
           releaseTail(pre, el, cl.note === NOTE_RELEASE);
-        } else if (isOff || cmds.length || (sounding && curPitch >= 0 && (s01 || s02 || arp || e12))) {
+        } else if (isOff || cmds.length || (sounding && curPitch >= 0 && (s01 || s02 || arpChanged || e12))) {
           flush(!isOff);
           out.push(...cmds);
           if (isOff) { sounding = false; curPitch = -1; pending = { tok: 'r', ticks: 0 }; }

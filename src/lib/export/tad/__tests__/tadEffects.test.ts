@@ -60,6 +60,19 @@ describe('Furnace effects in the TAD writer', () => {
     expect(check.code, `${check.log}\n${song.mml.slice(0, 3000)}`).toBe(0);
   }, 60000);
 
+  it('keeps a 00xy arpeggio on later notes until 0000 (playback.cpp:1293-1302; SNES keyOffAffectsArp is false)', async () => {
+    // The first pattern plays more than once, so compare the two edits with each other: 00 on note 1 only, then 0000
+    // on note 2 (one arp note per pass) against no 00 on note 2 and 0000 on note 3 (two arp notes per pass).
+    // Before the fix both gave the same count: note 2 played plain.
+    const chords = (mml: string) => mml.match(/\{\{/g)?.length ?? 0;
+    const held = await writeWithEffects([[0x00, 0x37], [-1, 0], [0x00, 0x00]]);
+    const stopped = await writeWithEffects([[0x00, 0x37], [0x00, 0x00], [-1, 0]]);
+    expect(chords(stopped.song.mml)).toBeGreaterThan(0);
+    expect(chords(held.song.mml)).toBe(2 * chords(stopped.song.mml));
+    expect(held.check.code, held.check.log).toBe(0);
+    expect(stopped.check.code, stopped.check.log).toBe(0);
+  }, 60000);
+
   it('maps retrigger, delayed release, note slides and legato; check passes', async () => {
     const { song, check } = await writeWithEffects([[0xfc, 0x02], [0xe1, 0x83], [0xe2, 0x82], [0xea, 1], [0x00, 0x00], [0xea, 0], [0x0c, 0x02]]);
     expect(song.warnings.join('\n')).not.toMatch(/Dropped effect (0C|FC|E1|E2|EA)xx/);
