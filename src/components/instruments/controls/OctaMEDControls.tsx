@@ -9,7 +9,6 @@ import { Button } from '@components/ui/Button';
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import type { OctaMEDConfig, UADEChipRamInfo } from '@/types/instrument';
 import { Knob } from '@components/controls/Knob';
-import { useTrackerStore } from '@stores';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import { SectionLabel, SequenceEditor } from '@components/instruments/shared';
 import { UADEChipEditor } from '@engine/uade/UADEChipEditor';
@@ -57,35 +56,6 @@ export const OctaMEDControls: React.FC<OctaMEDControlsProps> = ({ config, onChan
     return chipEditorRef.current;
   }
 
-  const handleExport = useCallback(() => {
-    const editor = getEditor();
-    if (!editor || !uadeChipRam) return;
-    void editor.exportModule(uadeChipRam.moduleBase, uadeChipRam.moduleSize, 'module.med');
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [uadeChipRam]);
-
-  const [exportingMod, setExportingMod] = useState(false);
-  const handleExportMod = useCallback(async () => {
-    setExportingMod(true);
-    try {
-      const { exportBakedMod } = await import('@/lib/export/moduleExportService');
-      const result = await exportBakedMod();
-
-      const url = URL.createObjectURL(result.blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = result.filename;
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      console.error('[OctaMEDControls] Export MOD failed:', err);
-    } finally {
-      setExportingMod(false);
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const numChannels = useTrackerStore((s) => s.patterns[0]?.channels.length ?? 4);
   const { accent, knob, dim, panelBg, panelStyle } = useInstrumentColors('#44aaff', { knob: '#66bbff', dim: '#001833' });
 
   const upd = useCallback(<K extends keyof OctaMEDConfig>(key: K, value: OctaMEDConfig[K]) => {
@@ -380,25 +350,6 @@ export const OctaMEDControls: React.FC<OctaMEDControlsProps> = ({ config, onChan
             {label}
           </Button>
         ))}
-        <div className="ml-auto flex items-center gap-2 mr-2">
-          {numChannels <= 4 && (
-            <Button variant="compact"
-              onClick={() => { void handleExportMod(); }}
-              disabled={exportingMod}
-              className="px-3 py-1.5 text-[10px] uppercase tracking-wider border rounded transition-colors" style={{ cursor: exportingMod ? 'wait' : 'pointer' }}
-            >
-              {exportingMod ? 'Exporting...' : 'Export .mod'}
-            </Button>
-          )}
-          {uadeChipRam && (
-            <Button variant="compact"
-              onClick={handleExport}
-              className="px-3 py-1.5 text-[10px] uppercase tracking-wider border rounded transition-colors"
-            >
-              Export .med
-            </Button>
-          )}
-        </div>
       </div>
 
       {activeTab === 'params'   && renderParams()}

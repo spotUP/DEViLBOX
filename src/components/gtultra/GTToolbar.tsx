@@ -4,16 +4,13 @@
  */
 
 import { Toggle } from '@components/controls/Toggle';
-import React, { useCallback, useState, useEffect, useRef } from 'react';
-import { AnchoredPopover } from '../ui/AnchoredPopover';
+import React, { useCallback, useState, useEffect } from 'react';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { useGTUltraStore, type GTSidModel, type GTViewMode } from '../../stores/useGTUltraStore';
 import { getGTUltraASIDBridge } from '../../engine/gtultra/GTUltraASIDBridge';
 import { SIDHardwareToggle } from '../common/SIDHardwareToggle';
 import { withKey } from './gtKeyTable';
 import { AUTO_ADVANCE_LABEL } from './GTKeyboardHandler';
-import { notify } from '@stores/useNotificationStore';
-import { validateGtExportOptions, GT_DEFAULT_LOAD_ADDRESS, GT_DEFAULT_ZERO_PAGE } from '../../lib/export/c64/gtExportOptions';
 
 const BTN = 'px-2 py-0.5 text-[10px] font-mono border cursor-pointer transition-colors';
 const BTN_DEFAULT = `${BTN} bg-ft2-header text-ft2-textDim border-ft2-border hover:bg-ft2-border hover:text-ft2-text`;
@@ -61,7 +58,6 @@ export const GTToolbar: React.FC<{ width?: number; height?: number }> = () => {
   const tempo = useGTUltraStore((s) => s.tempo);
   const playbackPos = useGTUltraStore((s) => s.playbackPos);
   const followPlay = useGTUltraStore((s) => s.followPlay);
-  const engine = useGTUltraStore((s) => s.engine);
   const setSidCount = useGTUltraStore((s) => s.setSidCount);
   const setSidModel = useGTUltraStore((s) => s.setSidModel);
   const setFollowPlay = useGTUltraStore((s) => s.setFollowPlay);
@@ -77,77 +73,14 @@ export const GTToolbar: React.FC<{ width?: number; height?: number }> = () => {
   const setCurrentSong = useGTUltraStore((s) => s.setCurrentSong);
   const patternLength = useGTUltraStore((s) => s.patternLength);
 
-  const handleSave = useCallback(() => { engine?.saveSng(); }, [engine]);
-  const [loadAddressText, setLoadAddressText] = useState(GT_DEFAULT_LOAD_ADDRESS.toString(16).toUpperCase());
-  const [zeroPageText, setZeroPageText] = useState(GT_DEFAULT_ZERO_PAGE.toString(16).toUpperCase());
-  const exportWith = useCallback((run: (o: { loadAddress: number; zeroPage: number }) => void) => {
-    const o = { loadAddress: parseInt(loadAddressText, 16), zeroPage: parseInt(zeroPageText, 16) };
-    const err = validateGtExportOptions(o);
-    if (err) notify.error(err); else run(o);
-  }, [loadAddressText, zeroPageText]);
-  const handleExportPrg = useCallback(() => exportWith((o) => engine?.exportPrg(o)), [engine, exportWith]);
-  const handleExportSid = useCallback(() => exportWith((o) => engine?.exportSid(o)), [engine, exportWith]);
-  const handleExportBin = useCallback(() => exportWith((o) => engine?.exportBin(o)), [engine, exportWith]);
-  const [exportOpen, setExportOpen] = useState(false);
-  const exportRef = useRef<HTMLButtonElement>(null);
   const autoAdvanceMode = useGTUltraStore((s) => s.autoAdvanceMode);
   const cycleAutoAdvanceMode = useGTUltraStore((s) => s.cycleAutoAdvanceMode);
-  const exportItems = [
-    { label: 'C64 Program (.prg)', hint: 'Runs on a C64: load address header, player and song', run: handleExportPrg },
-    { label: 'SID Music File (.sid)', hint: 'For SID players and emulators', run: handleExportSid },
-    { label: 'Raw Binary (.bin)', hint: 'Same data as the program, without the load address header', run: handleExportBin },
-  ];
 
-  // Wire save/export callbacks
-  useEffect(() => {
-    if (!engine) return;
-    const download = (data: ArrayBuffer | null, ext: string, mime: string) => {
-      if (!data) return;
-      const blob = new Blob([data], { type: mime });
-      const name = (songName || 'untitled').replace(/[^a-zA-Z0-9_-]/g, '_') + ext;
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = name; a.click();
-      URL.revokeObjectURL(url);
-    };
-    engine.callbacks.onSngData = (d) => download(d, '.sng', 'application/octet-stream');
-    engine.callbacks.onPrgData = (d) => download(d, '.prg', 'application/octet-stream');
-    engine.callbacks.onSidData = (d) => download(d, '.sid', 'audio/prs.sid');
-    engine.callbacks.onBinData = (d) => download(d, '.bin', 'application/octet-stream');
-    return () => {
-      engine.callbacks.onSngData = undefined;
-      engine.callbacks.onPrgData = undefined;
-      engine.callbacks.onSidData = undefined;
-      engine.callbacks.onBinData = undefined;
-    };
-  }, [engine, songName]);
 
   return (
     <div className={`flex items-center gap-1.5 px-2 bg-ft2-header border-b border-ft2-border font-mono text-xs min-h-9 py-1 ${recordMode ? 'ring-1 ring-inset ring-accent-error/60' : ''}`}>
       {/* Controls wrap onto more rows when the column is narrow, so no label or value is hidden; the view switch stays pinned. */}
       <div className="flex flex-1 min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 [&>*]:flex-shrink-0">
-      {/* GT-specific file ops */}
-      <button onClick={handleSave} className={BTN_DEFAULT} title="Save .sng">Save</button>
-      <button ref={exportRef} onClick={() => setExportOpen((o) => !o)} className={BTN_DEFAULT} title="Export the song for a C64, a SID player or as raw data">Export</button>
-      <AnchoredPopover open={exportOpen} onClose={() => setExportOpen(false)} anchorRef={exportRef} className="w-72 bg-dark-bgSecondary border border-dark-border p-1 font-mono text-[10px]">
-        {exportItems.map((it) => (
-          <button key={it.label} onClick={() => { setExportOpen(false); it.run(); }} className="block w-full text-left px-2 py-1 hover:bg-dark-bgHover">
-            <span className="text-text-primary">{it.label}</span>
-            <span className="block text-text-muted">{it.hint}</span>
-          </button>
-        ))}
-      </AnchoredPopover>
-      <label className="text-ft2-textDim" title="Player load address in hex, page aligned, at least 0400, not overlapping D000-DFFF">
-        Load Address $
-        <input value={loadAddressText} onChange={(e) => setLoadAddressText(e.target.value)} maxLength={4} className={`${SEL} w-12 ml-0.5`} />
-      </label>
-      <label className="text-ft2-textDim" title="Zero page address in hex, 02 to FE">
-        Zero Page $
-        <input value={zeroPageText} onChange={(e) => setZeroPageText(e.target.value)} maxLength={2} className={`${SEL} w-8 ml-0.5`} />
-      </label>
-
-      <div className="w-px h-5 bg-ft2-border mx-0.5" />
-
       {/* Record */}
       <button
         onClick={() => setRecordMode(!recordMode)}

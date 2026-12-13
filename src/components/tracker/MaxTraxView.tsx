@@ -12,12 +12,10 @@
  */
 
 import React, { useMemo, useState } from 'react';
-import { Button } from '@components/ui/Button';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { useMaxTraxGrid } from '@/hooks/useMaxTraxGrid';
 import { useFormatStore } from '@stores';
 import { MaxTraxGrid } from './MaxTraxGrid';
-import { notify } from '@stores/useNotificationStore';
 import { MaxTraxControls } from '@/components/instruments/controls/MaxTraxControls';
 import { decodeMaxTraxSamples } from '@/lib/import/formats/maxtrax/maxtraxFormat';
 
@@ -53,28 +51,6 @@ export const MaxTraxView: React.FC = () => {
   const scoreOptions = scoreCount > 0
     ? Array.from({ length: scoreCount }, (_, i) => ({ value: String(i), label: `Score ${i + 1}` }))
     : [{ value: '0', label: 'Score 1' }];
-
-  const runExportDownload = async (verb: 'save' | 'export') => {
-    const capitalized = verb === 'save' ? 'Save' : 'Export';
-    const past = verb === 'save' ? 'Saved' : 'Exported';
-    try {
-      const { exportNativeFile } = await import('@lib/export/moduleExportService');
-      const { downloadBytes } = await import('@lib/export/Cinter4ModSave');
-      const res = await exportNativeFile();
-      if (res) {
-        downloadBytes(res.data, res.filename);
-        notify.success(`${past} ${res.filename}`, 2000);
-      } else {
-        notify.warning(`Nothing to ${verb} — load a MaxTrax file first.`, 3000);
-      }
-    } catch (err) {
-      console.error(`[MaxTraxView] ${verb} error`, err);
-      notify.error(`${capitalized} failed: ${err instanceof Error ? err.message : String(err)}`, 5000);
-    }
-  };
-
-  const handleSave = () => runExportDownload('save');
-  const handleExport = () => runExportDownload('export');
 
   return (
     <div className="flex flex-col flex-1 min-h-0 bg-dark-bg">
@@ -121,15 +97,6 @@ export const MaxTraxView: React.FC = () => {
             />
           </div>
         )}
-
-        <div className="ml-auto flex items-center gap-1">
-          <Button variant="primary" onClick={handleSave}>
-            Save
-          </Button>
-          <Button variant="default" onClick={handleExport}>
-            Export
-          </Button>
-        </div>
       </div>
 
       {/* Main area: grid + right panel */}

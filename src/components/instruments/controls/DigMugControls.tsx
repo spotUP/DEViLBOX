@@ -137,17 +137,6 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
     [upd, uadeChipRam, getEditor],
   );
 
-  const handleExport = useCallback(async () => {
-    if (!uadeChipRam) return;
-    try {
-      await getEditor().exportModule(
-        uadeChipRam.moduleBase,
-        uadeChipRam.moduleSize,
-        'digmug_module.dm',
-      );
-    } catch (e) { console.error('[DigMugControls] Export failed:', e); }
-  }, [uadeChipRam, getEditor]);
-
   const updateWavetable = useCallback((slot: 0 | 1 | 2 | 3, value: number) => {
     const wt: [number, number, number, number] = [...configRef.current.wavetable] as [number, number, number, number];
     wt[slot] = value;
@@ -575,17 +564,6 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
       {activeTab === 'main'     && renderMain()}
       {activeTab === 'arpeggio' && renderArpeggio()}
       {activeTab === 'sample'   && renderSample()}
-      {uadeChipRam && (
-        <div className="flex justify-end px-3 py-2 border-t border-opacity-30"
-          style={{ borderColor: dim }}>
-          <Button variant="compact"
-            className="text-[10px] px-2 py-1 rounded opacity-70 hover:opacity-100 transition-colors"
-            onClick={() => void handleExport()}
-          >
-            Export .dm (Amiga)
-          </Button>
-        </div>
-      )}
     </div>
   );
 };

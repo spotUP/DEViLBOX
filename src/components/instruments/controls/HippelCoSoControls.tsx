@@ -27,7 +27,6 @@ import type { SequencePreset } from '@components/instruments/shared';
 import { UADEChipEditor } from '@/engine/uade/UADEChipEditor';
 import { UADEEngine } from '@/engine/uade/UADEEngine';
 import { useTrackerStore } from '@stores/useTrackerStore';
-import { Download } from 'lucide-react';
 import { HippelCoSoSynth } from '@/engine/hippelcoso/HippelCoSoSynth';
 import { HippelCoSoEngine } from '@/engine/hippelcoso/HippelCoSoEngine';
 
@@ -437,22 +436,6 @@ export const HippelCoSoControls: React.FC<HippelCoSoControlsProps> = ({
           >
             SMP
           </Button>
-          {uadeChipRam && (
-            <Button variant="default" size="sm" data-ui="button"
-              onClick={() => {
-                const editor = getEditor();
-                if (editor && uadeChipRam) {
-                  editor.exportModule(uadeChipRam.moduleBase, uadeChipRam.moduleSize, 'module.hipc')
-                    .catch(console.error);
-                }
-              }}
-              className="flex items-center gap-1 px-2 py-1 text-[10px] font-mono bg-dark-bgSecondary hover:bg-dark-bg border border-dark-border rounded transition-colors text-accent-primary"
-              title="Export module with current edits"
-            >
-              <Download size={10} />
-              Export .hipc
-            </Button>
-          )}
         </div>
       </div>
       <div className="flex flex-1 min-h-0">

@@ -589,21 +589,6 @@ export const DeltaMusic2Controls: React.FC<DeltaMusic2ControlsProps> = ({
       {activeTab === 'table'      && renderTable()}
       {activeTab === 'waveform'   && renderWaveform()}
 
-      {uadeChipRam && (
-        <div className="flex justify-end px-3 py-2 border-t border-opacity-30"
-          style={{ borderColor: dim }}>
-          <Button variant="compact"
-            className="text-[10px] px-2 py-1 rounded opacity-70 hover:opacity-100 transition-colors"
-            onClick={() => void getEditor().exportModule(
-              uadeChipRam.moduleBase,
-              uadeChipRam.moduleSize,
-              'song.dm2',
-            )}
-          >
-            Export .dm2 (Amiga)
-          </Button>
-        </div>
-      )}
     </div>
   );
 };

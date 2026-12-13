@@ -56,7 +56,6 @@ import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
 import type { ColumnDef, FormatChannel, FormatCell, OnCellChange } from '@/components/shared/format-editor-types';
 import { UADEChipEditor } from '@/engine/uade/UADEChipEditor';
 import { UADEEngine } from '@/engine/uade/UADEEngine';
-import { Download } from 'lucide-react';
 
 interface SidMonControlsProps {
   config: SidMonConfig;
@@ -483,22 +482,6 @@ export const SidMonControls: React.FC<SidMonControlsProps> = ({
             {label}
           </Button>
         ))}
-        {uadeChipRam && (
-          <Button variant="default" size="sm" data-ui="button"
-            onClick={() => {
-              const editor = getEditor();
-              if (editor && uadeChipRam) {
-                editor.exportModule(uadeChipRam.moduleBase, uadeChipRam.moduleSize, 'sidmon2_instrument.sm2')
-                  .catch(console.error);
-              }
-            }}
-            className="ml-auto flex items-center gap-1 px-2 py-1 text-[10px] font-mono bg-dark-bgSecondary hover:bg-dark-bg border rounded transition-colors"
-            title="Export module with current edits"
-          >
-            <Download size={10} />
-            Export .sm2 (Amiga)
-          </Button>
-        )}
       </div>
       {activeTab === 'main'     && renderMain()}
       {activeTab === 'filter'   && renderFilter()}

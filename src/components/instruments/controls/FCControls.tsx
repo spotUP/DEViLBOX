@@ -230,12 +230,6 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
           <Button size="sm" variant={showSamplePane ? 'primary' : 'ghost'} onClick={() => setShowSamplePane((v) => !v)}>
             Samples
           </Button>
-          {uadeChipRam && (
-            <Button size="sm" variant="default"
-              onClick={() => void getEditor().exportModule(uadeChipRam.moduleBase, uadeChipRam.moduleSize, 'song.fc')}>
-              Export .fc (Amiga)
-            </Button>
-          )}
         </div>
       </div>
       <div className="flex flex-1 min-h-0 gap-2 p-2">

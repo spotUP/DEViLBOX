@@ -3,7 +3,7 @@
  * ONE input, the live song.
  *
  * Through the real top-level entries - the Module export panel, the MIDI
- * panel, the OctaMED "Export .mod" button, MCP export_mod / export_midi - a
+ * panel, MCP export_mod / export_midi - a
  * song with a cell edited since it was loaded (never played) exports WITH the
  * edit, and the entries that share a writer give the same bytes. The sentinel
  * counts the calls into moduleExportService. OctaMED used to build its song by
@@ -11,7 +11,7 @@
  * order with automation where MCP exported the order list without.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { render, cleanup, fireEvent, screen } from '@testing-library/react';
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
@@ -52,8 +52,7 @@ vi.mock('../moduleExportService', async (importOriginal) => {
 
 import { ModuleExportPanel } from '../ModuleExportPanel';
 import { MidiExportPanel } from '../MidiExportPanel';
-import { OctaMEDControls } from '@/components/instruments/controls/OctaMEDControls';
-import { exportModuleFile, exportBakedMod, exportMidiFile } from '../moduleExportService';
+import { exportModuleFile, exportMidiFile } from '../moduleExportService';
 import { exportMod, exportMidi } from '@/bridge/handlers/writeHandlers';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
@@ -92,15 +91,6 @@ async function moduleFromPanel(): Promise<number[]> {
   return bytes(downloads[0]);
 }
 
-async function bakedModFromOctaMED(): Promise<number[]> {
-  downloads.length = 0;
-  render(<OctaMEDControls config={{} as never} onChange={() => {}} />);
-  fireEvent.click(screen.getByText('Export .mod'));
-  await waitFor(() => expect(downloads).toHaveLength(1), { timeout: 20000 });
-  cleanup();
-  return bytes(downloads[0]);
-}
-
 async function midiFromPanel(): Promise<number[]> {
   downloads.length = 0;
   const handlerRef: React.MutableRefObject<(() => Promise<false | void>) | null> = { current: null };
@@ -123,11 +113,10 @@ describe('one input for module and MIDI export (U3b)', () => {
 
     const before = {
       openmpt: await moduleFromPanel(),
-      baked: await bakedModFromOctaMED(),
       midi: await midiFromPanel(),
     };
     await editWithoutPlaying();
-    vi.mocked(exportModuleFile).mockClear(); vi.mocked(exportBakedMod).mockClear(); vi.mocked(exportMidiFile).mockClear();
+    vi.mocked(exportModuleFile).mockClear(); vi.mocked(exportMidiFile).mockClear();
 
     // OpenMPT writer: the panel and MCP export_mod.
     const panelMod = await moduleFromPanel();
@@ -136,11 +125,6 @@ describe('one input for module and MIDI export (U3b)', () => {
     expect(songInput(panelMod)).not.toEqual(songInput(before.openmpt));
     expect(songInput(panelMod).cell).toMatchObject({ note: 37, instrument: 1 });
     expect(songInput(fromB64(mcpMod.modBase64 as string))).toEqual(songInput(panelMod));
-
-    // The OctaMED button: the baked MOD writer, same live song.
-    const baked = await bakedModFromOctaMED();
-    expect(exportBakedMod).toHaveBeenCalledTimes(1);
-    expect(baked).not.toEqual(before.baked);
 
     // MIDI: the panel (full song) and MCP export_midi (song) give the same file, with the edit.
     const panelMidi = await midiFromPanel();

@@ -15,6 +15,7 @@ import { dosComExportAvailable } from '@/lib/export/dos/dosRadExport';
 import { msxRomExportAvailable } from '@/lib/export/msx/msxRadExport';
 import { smsRomExportAvailable } from '@/lib/export/sms/smsExport';
 import { pceRomExportAvailable } from '@/lib/export/pce/pceExport';
+import { validateGtExportOptions, GT_DEFAULT_LOAD_ADDRESS, GT_DEFAULT_ZERO_PAGE, type GtExportFormat } from '@/lib/export/c64/gtExportOptions';
 import { c64PrgExportAvailable, c64PrgFromGoatTrackerAvailable, c64PrgFromSidAvailable } from '@/lib/export/c64/c64Export';
 import { useGTUltraStore } from '@/stores/useGTUltraStore';
 import { nesRomExportAvailable, nesTempoWarning, type NesRegionChoice } from '@/lib/export/nes/nesExport';
@@ -53,7 +54,7 @@ import { saveFurFileWasm, saveFurTextWasm, saveDmfFileWasm, loadFurFileWasm } fr
 
 // ── Types ───────────────────────────────────────────────────────────────────────
 
-export type ExportMode = 'song' | 'sfx' | 'instrument' | 'audio' | 'midi' | 'xm' | 'mod' | 'it' | 's3m' | 'chip' | 'nano' | 'native' | 'fur' | 'furText' | 'dmf' | 'furAy' | 'zxTap' | 'zxBeeperTap' | 'zxQuadToneTap' | 'vectrexCart' | 'nesRom' | 'gbRom' | 'mdRom' | 'dosCom' | 'msxRom' | 'smsRom' | 'ggRom' | 'pceRom' | 'c64Prg' | 'atariStPrg' | 'snesRom' | 'nsfe' | 'tad' | 'adf';
+export type ExportMode = 'song' | 'sfx' | 'instrument' | 'audio' | 'midi' | 'xm' | 'mod' | 'it' | 's3m' | 'chip' | 'nano' | 'native' | 'fur' | 'furText' | 'dmf' | 'furAy' | 'zxTap' | 'zxBeeperTap' | 'zxQuadToneTap' | 'vectrexCart' | 'nesRom' | 'gbRom' | 'mdRom' | 'dosCom' | 'msxRom' | 'smsRom' | 'ggRom' | 'pceRom' | 'c64Prg' | 'gtPlayer' | 'atariStPrg' | 'snesRom' | 'nsfe' | 'tad' | 'adf';
 export type DialogMode = 'export' | 'import';
 
 export type { ExportOptions };
@@ -109,6 +110,7 @@ export const FORMAT_EXTENSIONS: Record<ExportMode, string> = {
   smsRom: '.sms',
   pceRom: '.pce',
   c64Prg: '.prg',
+  gtPlayer: '.prg',
   atariStPrg: '.prg',
   ggRom: '.gg',
   snesRom: '.sfc',
@@ -594,6 +596,32 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
       setC64PrgBusy(false);
     }
   }, [metadata, c64PrgFromGt, c64PrgFromSid]);
+  // GoatTracker Ultra player builds (.prg / .sid / .bin) from the engine, at a chosen load address and zero page.
+  const gtEngine = useGTUltraStore((s) => s.engine);
+  const gtPlayerAvailable = editorMode === 'goattracker' && !!gtEngine;
+  const [gtPlayerFormat, setGtPlayerFormat] = useState<GtExportFormat>('sid');
+  const [gtLoadAddressText, setGtLoadAddressText] = useState(GT_DEFAULT_LOAD_ADDRESS.toString(16).toUpperCase());
+  const [gtZeroPageText, setGtZeroPageText] = useState(GT_DEFAULT_ZERO_PAGE.toString(16).toUpperCase());
+  const [gtPlayerBusy, setGtPlayerBusy] = useState(false);
+  const handleExportGtPlayer = useCallback(async (downloadFn: (blob: Blob, filename: string) => void, onClose: () => void) => {
+    if (!gtEngine) return;
+    const opts = { loadAddress: parseInt(gtLoadAddressText, 16), zeroPage: parseInt(gtZeroPageText, 16) };
+    const err = validateGtExportOptions(opts);
+    if (err) { notify.error(err); return; }
+    setGtPlayerBusy(true);
+    try {
+      const { enginePlayerFile } = await import('@lib/export/c64/c64Export');
+      const data = await enginePlayerFile(gtEngine, gtPlayerFormat, opts);
+      const mime = gtPlayerFormat === 'sid' ? 'audio/prs.sid' : 'application/octet-stream';
+      downloadFn(new Blob([data as BlobPart], { type: mime }), `${metadata.name || 'song'}.${gtPlayerFormat}`);
+      notify.success(`GoatTracker .${gtPlayerFormat} exported (${data.byteLength} bytes).`);
+      onClose();
+    } catch (e) {
+      notify.error(e instanceof Error ? e.message : 'GoatTracker export failed.');
+    } finally {
+      setGtPlayerBusy(false);
+    }
+  }, [gtEngine, gtLoadAddressText, gtZeroPageText, gtPlayerFormat, metadata]);
   // Atari ST program: the SNDH file's own 68000 driver (no edits: SNDH is a read-only scope).
   // Quartet ST: the original Atari Quartet player with the edited .4v and its sample bank.
   // Quartet PSG: the edited .sqt, which is its own original 68000 driver.
@@ -723,7 +751,7 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     furnaceModuleAvailable, furnaceAyAvailable,
     gbRom: gbRomAvailable, mdRom: mdRomAvailable, dosCom: dosComAvailable, msxRom: msxRomAvailable, pceRom: pceRomAvailable, c64Prg: c64PrgAvailable,
     smsRom: smsRomAvailable, nesRom: nesRomAvailable, quadTone: quadToneAvailable, tad: tadAvailable, zxPt3: zxPt3Available,
-    atariStPrg: atariStPrgOk,
+    atariStPrg: atariStPrgOk, gtPlayer: gtPlayerAvailable,
   });
   // A song swap can invalidate the selected mode: fall back to the always-valid one.
   useEffect(() => {
@@ -976,6 +1004,8 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     handleExportC64Prg,
     c64PrgAvailable,
     c64PrgBusy,
+    handleExportGtPlayer, gtPlayerBusy, gtPlayerFormat, setGtPlayerFormat,
+    gtLoadAddressText, setGtLoadAddressText, gtZeroPageText, setGtZeroPageText,
     handleExportAtariStPrg,
     atariStPrgBusy,
     handleExportNsfe,

@@ -47,7 +47,6 @@ import type { ColumnDef, FormatChannel, FormatCell, OnCellChange } from '@/compo
 import { UADEChipEditor } from '@/engine/uade/UADEChipEditor';
 import { UADEEngine } from '@/engine/uade/UADEEngine';
 import { FredEngine } from '@/engine/fred/FredEngine';
-import { Download } from 'lucide-react';
 
 import { Button } from '../../ui/Button';
 interface FredControlsProps {
@@ -345,24 +344,6 @@ export const FredControls: React.FC<FredControlsProps> = ({ config, onChange, ua
           </Button>
         ))}
       </div>
-      {uadeChipRam && (
-        <div className="flex justify-end px-3 py-1 border-b" style={{ borderColor: dim }}>
-          <Button variant="default" size="sm" data-ui="button"
-            onClick={() => {
-              const editor = getEditor();
-              if (editor && uadeChipRam) {
-                editor.exportModule(uadeChipRam.moduleBase, uadeChipRam.moduleSize, 'fred_module.fred')
-                  .catch(console.error);
-              }
-            }}
-            className="flex items-center gap-1 px-2 py-1 text-[10px] font-mono bg-dark-bgSecondary hover:bg-dark-bg border rounded transition-colors"
-            title="Export module with current edits"
-          >
-            <Download size={10} />
-            Export .fred (Amiga)
-          </Button>
-        </div>
-      )}
       {activeTab === 'envelope' && renderEnvelope()}
       {activeTab === 'pwm'      && renderPWM()}
       {activeTab === 'arpeggio' && renderArpeggio()}

@@ -15,6 +15,7 @@ import { ModuleExportPanel } from './ModuleExportPanel';
 import { ChipExportPanel } from './ChipExportPanel';
 import { notify } from '@stores/useNotificationStore';
 import { CustomSelect } from '@components/common/CustomSelect';
+import type { GtExportFormat } from '@lib/export/c64/gtExportOptions';
 import { NES_REGION_LABELS, type NesRegionChoice } from './nes/nesExport';
 import { AY_SCRAMBLE_TARGETS, type AyScrambleTarget } from './FurnaceExporter';
 import { setRomScrollText } from './romScrollText';
@@ -119,6 +120,8 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
           return await ex.handleExportPceRom((b, n) => saveAs(b, n), onClose);
         case 'c64Prg':
           return await ex.handleExportC64Prg((b, n) => saveAs(b, n), onClose);
+        case 'gtPlayer':
+          return await ex.handleExportGtPlayer((b, n) => saveAs(b, n), onClose);
         case 'atariStPrg':
           return await ex.handleExportAtariStPrg((b, n) => saveAs(b, n), onClose);
         case 'smsRom':
@@ -572,6 +575,21 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       <div className="font-mono text-sm font-semibold break-words leading-tight">Commodore 64 Program (.prg)</div>
                     </button>
                   )}
+                  {ex.validModes.has('gtPlayer') && (
+                    <button
+                      onClick={() => ex.setExportMode('gtPlayer')}
+                      className={`
+                        p-4 min-w-0 whitespace-normal rounded-lg border-2 transition-all text-center
+                        ${ex.exportMode === 'gtPlayer'
+                          ? 'bg-accent-primary text-text-inverse border-accent-primary glow-sm'
+                          : 'bg-dark-bgSecondary text-text-primary border-dark-border hover:border-dark-borderLight'
+                        }
+                      `}
+                    >
+                      <FileMusic size={24} className="mx-auto mb-2" />
+                      <div className="font-mono text-sm font-semibold break-words leading-tight">GoatTracker Player (.sid / .prg / .bin)</div>
+                    </button>
+                  )}
                   {ex.validModes.has('atariStPrg') && (
                     <button
                       onClick={() => ex.setExportMode('atariStPrg')}
@@ -993,6 +1011,33 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                 </div>
               )}
 
+              {ex.exportMode === 'gtPlayer' && (
+                <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
+                  <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">GoatTracker player</h3>
+                  <div className="space-y-3 text-sm font-mono text-text-secondary">
+                    <div>The GoatTracker player and the song, relocated to the load address and zero page below.</div>
+                    <CustomSelect
+                      value={ex.gtPlayerFormat}
+                      onChange={(v) => ex.setGtPlayerFormat(v as GtExportFormat)}
+                      options={[
+                        { value: 'sid', label: 'SID music file (.sid), for SID players and emulators' },
+                        { value: 'prg', label: 'Commodore 64 program (.prg), load address header, player and song' },
+                        { value: 'bin', label: 'Raw binary (.bin), the program without the load address header' },
+                      ]}
+                    />
+                    <label className="block text-xs font-mono text-text-muted" htmlFor="export-gt-load-address">
+                      Load address (hex, page aligned, at least 0400, not overlapping D000-DFFF)
+                    </label>
+                    <input id="export-gt-load-address" type="text" maxLength={4} value={ex.gtLoadAddressText} onChange={(e) => ex.setGtLoadAddressText(e.target.value)} className="input w-full" />
+                    <label className="block text-xs font-mono text-text-muted" htmlFor="export-gt-zero-page">
+                      Zero page (hex, 02 to FE)
+                    </label>
+                    <input id="export-gt-zero-page" type="text" maxLength={2} value={ex.gtZeroPageText} onChange={(e) => ex.setGtZeroPageText(e.target.value)} className="input w-full" />
+                    {ex.gtPlayerBusy && <div className="text-xs font-mono text-accent-primary">Building the player.</div>}
+                  </div>
+                </div>
+              )}
+
               {ex.exportMode === 'atariStPrg' && (
                 <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
                   <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">
@@ -1276,6 +1321,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                   : ex.exportMode === 'msxRom' ? '.rom'
                   : ex.exportMode === 'pceRom' ? '.pce'
                   : ex.exportMode === 'c64Prg' ? '.prg'
+                  : ex.exportMode === 'gtPlayer' ? `.${ex.gtPlayerFormat}`
                   : ex.exportMode === 'atariStPrg' ? '.prg'
                   : ex.exportMode === 'smsRom' ? '.sms'
                   : ex.exportMode === 'ggRom' ? '.gg'

@@ -38,21 +38,6 @@ export const JamCrackerView: React.FC = () => {
     refreshPatternData();
   }, [patIdx, refreshPatternData]);
 
-  const handleExport = useCallback(async () => {
-    if (!JamCrackerEngine.hasInstance()) return;
-    const data = await JamCrackerEngine.getInstance().save();
-    if (data.length === 0) return;
-    const blob = new Blob([data.buffer as ArrayBuffer], { type: 'application/octet-stream' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'export.jam';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  }, []);
-
   const toolbarInfo = [
     `Speed: ${speed ?? 6}`,
     `Patterns: ${songInfo?.numPats ?? '?'}`,
@@ -61,15 +46,6 @@ export const JamCrackerView: React.FC = () => {
     patIdx >= 0 ? `Pat: ${patIdx}` : '',
     numRows > 0 ? `Rows: ${numRows}` : '',
   ].filter(Boolean).join('  |  ');
-
-  const toolbarSlot = (
-    <button data-ui="button"
-      className="px-2 py-0.5 text-xs bg-accent-success/30 hover:bg-accent-success text-accent-success rounded border border-accent-success"
-      onClick={handleExport}
-    >
-      Export .jam
-    </button>
-  );
 
   return (
     <div style={{
@@ -89,7 +65,6 @@ export const JamCrackerView: React.FC = () => {
       }}>
         <div style={{ fontWeight: 'bold', minWidth: '40px' }}>JAM</div>
         <div style={{ flex: 1, fontSize: '11px', color: 'var(--color-text-muted)' }}>{toolbarInfo}</div>
-        {toolbarSlot}
       </div>
 
       {/* Pattern Editor — only mount once pattern data is loaded so the worker

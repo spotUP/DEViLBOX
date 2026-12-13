@@ -24,7 +24,6 @@ import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
 // tfmxAdapter used for format-mode single-pattern view (reserved for future per-pattern editing)
 import { TFMXTrackstepMatrix, TFMX_MATRIX_COLLAPSED_HEIGHT } from './TFMXTrackstepMatrix';
 import { TFMXPatternPool, TFMX_POOL_WIDTH } from './TFMXPatternPool';
-import { getTrackerReplayer } from '@engine/TrackerReplayer';
 
 const TOOLBAR_H = 36;
 
@@ -106,44 +105,6 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
 
   // Pattern cell editing is handled by the standard PatternEditorCanvas
   // via useTrackerStore's setCell, which patches tfmxFileData directly.
-
-  // Export TFMX
-  // The macro editor patches tfmxFileData in place at the original chip RAM
-  // offsets, so the easiest correct export is to download that buffer directly
-  // — it is byte-identical to the original mdat with all edits applied.
-  // Falls back to TFMXExporter rebuild only if no in-memory buffer is present.
-  const handleExport = useCallback(async () => {
-    const fileData = useFormatStore.getState().tfmxFileData;
-    const fileName = useFormatStore.getState().uadeEditableFileName ?? 'mdat.export';
-    if (fileData && fileData.byteLength > 0) {
-      const blob = new Blob([fileData as ArrayBuffer], { type: 'application/octet-stream' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = fileName.split('/').pop() ?? 'mdat.export';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      return;
-    }
-    // Fallback for TFMX songs created from scratch (no in-memory mdat buffer)
-    const song = getTrackerReplayer().getSong();
-    if (!song) return;
-    const { exportTFMX } = await import('@lib/export/TFMXExporter');
-    const result = await exportTFMX(song);
-    const url = URL.createObjectURL(result.data);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = result.filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    if (result.warnings.length > 0) {
-      console.warn('[TFMXExport]', result.warnings.join('; '));
-    }
-  }, []);
 
   // Subsong switching — re-parse the file with a different subsong index
   const handleSubsongChange = useCallback(async (newSubsong: number) => {
@@ -228,10 +189,6 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
         )}
         <span style={{ color: 'var(--color-text-muted)' }}>|</span>
         <span style={{ fontSize: '11px', color: 'var(--color-text-muted)', flex: 1 }}>{toolbarInfo}</span>
-        <button data-ui="button"
-          className="px-2 py-0.5 text-xs bg-accent-warning/30 hover:bg-accent-warning text-accent-warning rounded border border-accent-warning"
-          onClick={handleExport}
-        >Export MDAT</button>
       </div>
       )}
 

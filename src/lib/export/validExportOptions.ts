@@ -30,6 +30,8 @@ export interface ValidExportInput {
   zxPt3: boolean;
   /** An SNDH song is loaded: its own 68000 driver in an Atari ST program. */
   atariStPrg: boolean;
+  /** A GoatTracker Ultra song with its engine running: the engine's own player builds (.prg / .sid / .bin). */
+  gtPlayer?: boolean;
 }
 
 const isSampleVoice = (t: string) => t === 'Sampler' || t === 'Player';
@@ -48,7 +50,7 @@ export function validExportOptions(i: ValidExportInput): Set<ExportMode> {
   add(i.furnaceAyAvailable.zx128 || i.zxPt3, 'zxTap');
   add(i.furnaceAyAvailable.vectrex, 'vectrexCart');
   add(i.furnaceAyAvailable.zxbeeper, 'zxBeeperTap');
-  add(i.gbRom, 'gbRom'); add(i.mdRom, 'mdRom'); add(i.dosCom, 'dosCom'); add(i.msxRom, 'msxRom'); add(i.pceRom, 'pceRom'); add(i.c64Prg, 'c64Prg'); add(i.atariStPrg, 'atariStPrg');
+  add(i.gbRom, 'gbRom'); add(i.mdRom, 'mdRom'); add(i.dosCom, 'dosCom'); add(i.msxRom, 'msxRom'); add(i.pceRom, 'pceRom'); add(i.c64Prg, 'c64Prg'); add(i.atariStPrg, 'atariStPrg'); add(!!i.gtPlayer, 'gtPlayer');
   add(i.smsRom, 'smsRom', 'ggRom'); add(i.nesRom, 'nesRom', 'nsfe');
   add(i.quadTone, 'zxQuadToneTap'); add(i.tad, 'snesRom', 'tad');
   add(i.nativeAvailable, 'native'); add(i.adfAvailable, 'adf');

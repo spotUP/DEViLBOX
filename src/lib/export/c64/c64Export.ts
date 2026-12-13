@@ -1,7 +1,8 @@
 import { useFormatStore } from '@stores';
 import { useGTUltraStore } from '@/stores/useGTUltraStore';
 import { FurnaceDispatchPlatform } from '../../../engine/furnace-dispatch/platforms';
-import type { GTUltraEngine } from '../../../engine/gtultra/GTUltraEngine';
+import type { GTUltraEngine, GtExportAddresses } from '../../../engine/gtultra/GTUltraEngine';
+import type { GtExportFormat } from './gtExportOptions';
 import { gtUltraTimingOf, parseGoatTrackerSng, writeGoatTrackerSng } from '../../import/formats/GoatTrackerSid';
 import { liveFurnaceModule } from '../liveFurModule';
 import { loadGTUltraModule } from '../../../engine/gtultra/gtUltraModule';
@@ -64,6 +65,22 @@ export function engineSng(engine: GTUltraEngine): Promise<Uint8Array> {
     const timer = setTimeout(() => done(() => reject(new Error('The GoatTracker engine did not answer.'))), 5000);
     engine.callbacks.onSngData = (d) => done(() => (d ? resolve(new Uint8Array(d)) : reject(new Error('The GoatTracker engine could not save the song.'))));
     engine.saveSng();
+  });
+}
+
+/** The GoatTracker Ultra engine's own player build of the song (relocated .prg, .sid or raw .bin) at the given addresses. */
+export function enginePlayerFile(engine: GTUltraEngine, format: GtExportFormat, opts: GtExportAddresses): Promise<Uint8Array> {
+  const key = format === 'prg' ? 'onPrgData' : format === 'sid' ? 'onSidData' : 'onBinData';
+  return new Promise((resolve, reject) => {
+    const prev = engine.callbacks[key];
+    const done = (fn: () => void): void => {
+      clearTimeout(timer);
+      engine.callbacks[key] = prev;
+      fn();
+    };
+    const timer = setTimeout(() => done(() => reject(new Error('The GoatTracker engine did not answer.'))), 5000);
+    engine.callbacks[key] = (d) => done(() => (d ? resolve(new Uint8Array(d)) : reject(new Error(`The GoatTracker engine could not build the .${format}.`))));
+    if (format === 'prg') engine.exportPrg(opts); else if (format === 'sid') engine.exportSid(opts); else engine.exportBin(opts);
   });
 }
 

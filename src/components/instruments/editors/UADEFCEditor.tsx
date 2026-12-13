@@ -24,7 +24,7 @@ import React, { useEffect, useState, useCallback, useRef } from 'react';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { UADEChipEditor } from '@engine/uade/UADEChipEditor';
 import { UADEEngine } from '@engine/uade/UADEEngine';
-import { Download, AlertCircle, RefreshCcw, Music } from 'lucide-react';
+import { AlertCircle, RefreshCcw, Music } from 'lucide-react';
 
 import { Button } from '../../ui/Button';
 interface Props {
@@ -140,7 +140,6 @@ export function UADEFCEditor({ instrument }: Props) {
   const [freqMacro, setFreqMacro] = useState<Uint8Array | null>(null);
   const [loading, setLoading]     = useState(false);
   const [error, setError]         = useState<string | null>(null);
-  const [exporting, setExporting] = useState(false);
 
   // Lazy-initialise the chip editor singleton reference
   if (!editorRef.current) {
@@ -221,20 +220,6 @@ export function UADEFCEditor({ instrument }: Props) {
     }
   }, [freqMacro, chipRam, volMacro]);
 
-  // ── Export handler ──────────────────────────────────────────────────────────
-
-  const handleExport = useCallback(async () => {
-    if (!chipRam || !editorRef.current) return;
-    setExporting(true);
-    try {
-      const filename = `${instrument.name || 'fc_module'}.mod`;
-      await editorRef.current.exportModule(chipRam.moduleBase, chipRam.moduleSize, filename);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setExporting(false);
-    }
-  }, [chipRam, instrument.name]);
 
   // ── Guard: not loaded via UADE ──────────────────────────────────────────────
 
@@ -288,15 +273,6 @@ export function UADEFCEditor({ instrument }: Props) {
           >
             <RefreshCcw size={10} className={loading ? 'animate-spin' : ''} />
             Reload
-          </Button>
-          <Button variant="default" size="sm" data-ui="button"
-            onClick={handleExport}
-            disabled={exporting}
-            className="flex items-center gap-1 px-2 py-1 text-[10px] font-mono bg-dark-bgSecondary hover:bg-dark-bg border border-dark-border rounded transition-colors disabled:opacity-50"
-            title="Export module with current edits"
-          >
-            <Download size={10} />
-            Export
           </Button>
         </div>
       </div>
