@@ -45,7 +45,6 @@ vi.mock('../moduleExportService', async (importOriginal) => {
   return {
     ...real,
     exportModuleFile: vi.fn(real.exportModuleFile),
-    exportBakedMod: vi.fn(real.exportBakedMod),
     exportMidiFile: vi.fn(real.exportMidiFile),
   };
 });

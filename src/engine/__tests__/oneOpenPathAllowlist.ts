@@ -56,7 +56,6 @@ export const ALLOWED_CALLERS: readonly AllowedCaller[] = [
   // Export: the services and the writers they own
   { file: 'src/lib/export/moduleExportService.ts', fn: 'exportNativeFile', callee: 'exportNativeSong', count: 1, why: `${EXPORT_SERVICE}: the one door to the native export router, song read live` },
   { file: 'src/lib/export/moduleExportService.ts', fn: 'exportModuleFile', callee: 'exportWithOpenMPT', count: 1, why: EXPORT_SERVICE },
-  { file: 'src/lib/export/moduleExportService.ts', fn: 'exportBakedMod', callee: 'exportSongToMOD', count: 1, why: EXPORT_SERVICE },
   { file: 'src/lib/export/audioExportService.ts', fn: 'exportAudio', callee: 'renderUADEToWav', count: 1, why: 'audio export owner: the explicit raw option' },
   { file: 'src/lib/export/audioExport.ts', fn: 'captureLiveSong', callee: 'captureAudioLiveToBuffer', count: 1, why: 'audio export owner: the live capture of the export tap' },
   { file: 'src/lib/export/nativeExportRouter.ts', fn: 'run', callee: 'exportWithOpenMPT', count: 1, why: 'native export router owner: the XM/IT/S3M dispatch (6f6b4ad41)' },
