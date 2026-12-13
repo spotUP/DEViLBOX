@@ -755,6 +755,32 @@ export async function saveFurFileWasm(): Promise<ArrayBuffer> {
 }
 
 /**
+ * Load `source` (any module DivEngine::load reads, e.g. FamiTracker) into the engine, write the edited grid
+ * (`native`, every subsong) over its cells and save it as .fur with Furnace's own writer (DivEngine::saveFur).
+ * Unedited cells are written back as read, so an unedited song is Furnace's plain conversion of the file.
+ * shortcut: cells only; order-list and instrument edits are not written back (no setter in the WASM yet).
+ */
+export async function saveEditedFurFileWasm(source: ArrayBuffer, native: FurnaceNativeData): Promise<ArrayBuffer> {
+  await loadFurFileWasm(source);
+  const api = cachedAPI!;
+  native.subsongs.forEach((sub, s) => sub.channels.forEach((chan, ch) => {
+    for (const [pi, pat] of chan.patterns) {
+      pat.rows.forEach((row, r) => {
+        // Grid note back to the raw Furnace value (inverse of the +60 strip in loadFurFileWasm)
+        api.fur_set_cell(s, ch, pi, r, 0, row.note < 0 || row.note >= 252 ? row.note : row.note + 60);
+        api.fur_set_cell(s, ch, pi, r, 1, row.ins);
+        api.fur_set_cell(s, ch, pi, r, 2, row.vol);
+        row.effects.slice(0, chan.effectCols).forEach((fx, x) => {
+          api.fur_set_cell(s, ch, pi, r, 3 + x * 2, fx.cmd);
+          api.fur_set_cell(s, ch, pi, r, 4 + x * 2, fx.val);
+        });
+      });
+    }
+  }));
+  return saveFurFileWasm();
+}
+
+/**
  * Save the song the WASM engine holds as DefleMask .dmf (DivEngine::saveDMF).
  * Throws with saveDMF's own message when the song cannot be a .dmf (more than one
  * system, or a system DefleMask lacks). `warnings` are saveDMF's notes on what it dropped.
