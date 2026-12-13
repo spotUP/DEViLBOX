@@ -30,9 +30,14 @@ struct BassEnhancerInstance {
     float lp_z1R = 0, lp_z2R = 0;
     float lp_a1 = 0, lp_a2 = 0, lp_b0 = 0, lp_b1 = 0, lp_b2 = 0;
 
-    // Sub-harmonic oscillator state (frequency divider)
-    float subPhaseL = 0, subPhaseR = 0;
-    float prevSignL = 0, prevSignR = 0;
+    // Sub-harmonic divider: a +-1 square that flips on each rising zero crossing of the bass band
+    // (once per cycle = half the frequency). Schmitt-armed below -10% of the envelope so noise near
+    // zero does not chatter.
+    float subSignL = 1, subSignR = 1;
+    bool armedL = false, armedR = false;
+
+    // Second LP pair at the crossover: smooths the divider square into a sub tone
+    float sz1L = 0, sz2L = 0, sz1R = 0, sz2R = 0;
 
     // Envelope follower for sub level
     float envL = 0, envR = 0;
@@ -40,8 +45,9 @@ struct BassEnhancerInstance {
     void init(float sr) {
         sampleRate = sr;
         lp_z1L = lp_z2L = lp_z1R = lp_z2R = 0;
-        subPhaseL = subPhaseR = 0;
-        prevSignL = prevSignR = 0;
+        subSignL = subSignR = 1;
+        armedL = armedR = false;
+        sz1L = sz2L = sz1R = sz2R = 0;
         envL = envR = 0;
         updateFilter();
     }
@@ -60,22 +66,20 @@ struct BassEnhancerInstance {
         lp_a2 = (1.0f - alpha) / a0;
     }
 
-    float filterLP_L(float in) {
-        float out = lp_b0 * in + lp_b1 * lp_z1L + lp_b2 * lp_z2L - lp_a1 * lp_z1L - lp_a2 * lp_z2L;
-        // Direct Form II
-        float w = in - lp_a1 * lp_z1L - lp_a2 * lp_z2L;
-        out = lp_b0 * w + lp_b1 * lp_z1L + lp_b2 * lp_z2L;
-        lp_z2L = lp_z1L;
-        lp_z1L = w;
+    // Direct Form II biquad with the crossover coefficients
+    float lp(float in, float& z1, float& z2) {
+        float w = in - lp_a1 * z1 - lp_a2 * z2;
+        float out = lp_b0 * w + lp_b1 * z1 + lp_b2 * z2;
+        z2 = z1;
+        z1 = w;
         return out;
     }
 
-    float filterLP_R(float in) {
-        float w = in - lp_a1 * lp_z1R - lp_a2 * lp_z2R;
-        float out = lp_b0 * w + lp_b1 * lp_z1R + lp_b2 * lp_z2R;
-        lp_z2R = lp_z1R;
-        lp_z1R = w;
-        return out;
+    static float divide(float bass, float env, float& sign, bool& armed) {
+        float h = 0.1f * env;
+        if (bass < -h) armed = true;
+        else if (armed && bass > h) { sign = -sign; armed = false; }
+        return sign;
     }
 
     void process(const float* inL, const float* inR, float* outL, float* outR, int n) {
@@ -83,8 +87,8 @@ struct BassEnhancerInstance {
 
         for (int i = 0; i < n; i++) {
             // Isolate bass
-            float bassL = filterLP_L(inL[i]);
-            float bassR = filterLP_R(inR[i]);
+            float bassL = lp(inL[i], lp_z1L, lp_z2L);
+            float bassR = lp(inR[i], lp_z1R, lp_z2R);
 
             // Track envelope for sub level
             float absL = std::abs(bassL);
@@ -93,16 +97,9 @@ struct BassEnhancerInstance {
             envR = (absR > envR) ? absR : absR + envCoeff * (envR - absR);
 
             // Generate sub-harmonic (octave below via zero-crossing frequency divider)
-            float signL = bassL >= 0 ? 1.0f : -1.0f;
-            float signR = bassR >= 0 ? 1.0f : -1.0f;
-            if (signL != prevSignL) subPhaseL = -subPhaseL;
-            if (signR != prevSignR) subPhaseR = -subPhaseR;
-            prevSignL = signL;
-            prevSignR = signR;
-
-            // Sub = square wave at half frequency, scaled by envelope
-            float subL = (subPhaseL >= 0 ? 1.0f : -1.0f) * envL;
-            float subR = (subPhaseR >= 0 ? 1.0f : -1.0f) * envR;
+            // Sub = square at half frequency, scaled by envelope, low-passed into a tone
+            float subL = lp(divide(bassL, envL, subSignL, armedL) * envL, sz1L, sz2L);
+            float subR = lp(divide(bassR, envR, subSignR, armedR) * envR, sz1R, sz2R);
 
             // Optional saturation on sub
             if (drive > 0.01f) {

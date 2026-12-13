@@ -73,7 +73,8 @@ export async function multitoneGainDb(
  */
 export function noiseSource(color: 'white' | 'pink', seed0: number): () => number {
   let seed = seed0;
-  const rnd = () => { seed = (seed * 1103515245 + 12345) >>> 0; return (seed / 2 ** 32) * 2 - 1; };
+  // Math.imul: a plain product passes 2^53, loses its low bits and falls into a 419-sample cycle (a 115 Hz buzz, not noise).
+  const rnd = () => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed / 2 ** 32) * 2 - 1; };
   if (color === 'white') return rnd;
   let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
   const pink = () => {

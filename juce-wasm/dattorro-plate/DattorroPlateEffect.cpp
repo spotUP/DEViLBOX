@@ -127,17 +127,19 @@ private:
      *
      * The tank's output energy grows with its feedback g, and its damping
      * loses some of each pass, so the growth is 1/(1 - rho*g^2) rather than
-     * 1/(1 - g^2), on top of a fixed tap gain. Measured 2026-09-30 (headless,
+     * 1/(1 - g^2), on top of a fixed tap gain. Measured 2026-12-13 (headless,
      * the real WASM, pink noise, 100 % wet, 8 s so the long tails settle,
-     * default damping 0.35): +4.2 dB at decay 0.1 rising to +11.4 dB at 0.95;
-     * 4.2 dB - 10*log10(1 - 0.897*g^2) fits every decay within 0.35 dB. That
+     * default damping 0.35): +4.2 dB at decay 0.1 rising to +14 dB at 0.95;
+     * 4.25 dB - 10*log10(1 - 0.992*g^2) fits 0.1-0.95 within 0.15 dB. The
+     * first fit (0.897) used a test noise that repeated every 419 samples and
+     * left the plate up to 2.8 dB hot. The unscaled level
      * made the dub bus's plate drown the mix ("the echo/reverb is still on
      * overdrive drowning everything"). The inverse is applied here, as the
      * Dragonfly reverbs are scaled at source (combSumNorm).
      */
     double outNorm_ = 1.0;
-    static constexpr double PLATE_TAP_GAIN_DB = 4.2;
-    static constexpr double TANK_LOSS_RHO = 0.897;
+    static constexpr double PLATE_TAP_GAIN_DB = 4.25;
+    static constexpr double TANK_LOSS_RHO = 0.992;
     void updateOutNorm() {
         const double g = std::min(1.0, std::max(0.0, static_cast<double>(params_[PARAM_DECAY])));
         outNorm_ = std::sqrt(1.0 - TANK_LOSS_RHO * g * g) * std::pow(10.0, -PLATE_TAP_GAIN_DB / 20.0);
