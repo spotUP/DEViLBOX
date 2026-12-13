@@ -164,6 +164,7 @@ export function detectFormatFromContent(filename: string, bytes: Uint8Array): Fo
       if (hasMonotoneSignature(bytes)) return byKey('monotone');
       break;
     case 'mod':
+    case 'cba': // a Chuck Biscuits module starts 'CBA'; a ChipTracker module named .cba carries KRIS
       // ChipTracker (KRIS) modules circulate named .mod; they carry 'KRIS' at
       // offset 952 where a ProTracker module has sample headers, and the MOD
       // parser rejects them.

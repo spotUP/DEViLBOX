@@ -19,6 +19,16 @@ async function save(song: Awaited<ReturnType<typeof load>>): Promise<Uint8Array>
 }
 
 describe('KRIS export keeps the module', () => {
+  it('a ChipTracker module named .cba opens as ChipTracker and exports byte-identical', async () => {
+    const { parseModuleToSong } = await import('@/lib/import/parseModuleToSong');
+    const { songFormatId } = await import('@/lib/formats/EditableFormatRegistry');
+    const raw = new Uint8Array(readFileSync('public/data/songs/chuck-biscuits/chiptracker.cba'));
+    const song = await parseModuleToSong(new File([raw.slice()], 'chiptracker.cba'));
+    expect(songFormatId(song)).toBe('kris');
+    const out = new Uint8Array(await (await exportKRIS(song)).data.arrayBuffer());
+    expect(out.length).toBe(raw.length);
+    expect(out.every((b, i) => b === raw[i])).toBe(true);
+  });
   it('unedited export is byte-identical', async () => {
     const raw = new Uint8Array(readFileSync(FIXTURE));
     const out = await save(await load(raw));

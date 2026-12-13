@@ -949,7 +949,8 @@ export async function tryRouteFormat(
   // ── Chuck Biscuits / Black Artist ────────────────────────────────────────
   // .cba files — Atari ST format; UADE (Amiga) cannot play it. Honours the
   // 'native' setting (own parser, libopenmpt plays it), else libopenmpt parses.
-  if (matchesExt(filename, ['cba'])) {
+  // A ChipTracker module named .cba (KRIS at 952) goes on to the ChipTracker branch by its content.
+  if (matchesExt(filename, ['cba']) && detectFormatFromContent(filename, new Uint8Array(buffer))?.key !== 'kris') {
     if (prefs.chuckBiscuits === 'native') {
       try {
         const { isChuckBiscuitsFormat, parseChuckBiscuitsFile } = await import('@lib/import/formats/ChuckBiscuitsParser');
