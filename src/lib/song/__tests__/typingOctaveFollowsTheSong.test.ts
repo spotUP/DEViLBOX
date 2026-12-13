@@ -64,8 +64,6 @@ describe('the typing octave follows the opened song', { timeout: 120000 }, () =>
   // opened two octaves down too, with ProTracker period semantics in the replayer.
   it.each([
     ['SID', 'public/data/songs/sid/abaddon-starfish-test.sid'],
-    ['HVL', 'public/data/songs/hivelytracker/waiting for a message.hvl'],
-    ['AHX', 'public/data/songs/ahx/amanda.ahx'],
     ['NSF', 'public/data/songs/nsf/dr mario.nsf'],
     ['VGM', 'public/data/songs/vgm/BeyondSN.vgm'],
     ['KT', 'public/data/songs/klystrack/Ocean Loader III.kt'],
@@ -76,6 +74,16 @@ describe('the typing octave follows the opened song', { timeout: 120000 }, () =>
     expect(useEditorStore.getState().currentOctave).toBe(4);
   });
 
+  // HivelyTracker's default basekey 24 (gui.c:80): Z types note 25, Q note 37, both inside the 60-note column.
+  it.each([
+    ['HVL', 'public/data/songs/hivelytracker/waiting for a message.hvl'],
+    ['AHX', 'public/data/songs/ahx/amanda.ahx'],
+  ])('%s opens at HivelyTracker typing octave 2', async (_label, rel) => {
+    useEditorStore.getState().setCurrentOctave(4);
+    expect((await open(rel)).ok).toBe(true);
+    expect(useEditorStore.getState().currentOctave).toBe(2);
+  });
+
   // The replayer cannot be built in node (Tone needs a browser): its period mode is the same rule by reference.
   it('TrackerReplayer takes its period mode from the same rule', () => {
     const tr = readFileSync(resolve(ROOT, 'src/engine/TrackerReplayer.ts'), 'utf8');
@@ -83,7 +91,8 @@ describe('the typing octave follows the opened song', { timeout: 120000 }, () =>
   });
 
   it('the rule: only the note-number and chip formats keep octave 4', () => {
-    for (const f of ['XM', 'IT', 'S3M', 'AdPlug', 'SID', 'HVL', 'AHX', 'NSF', 'VGM']) { expect(songUsesAmigaPeriods(f)).toBe(false); expect(typingOctaveFor(f)).toBe(4); }
+    for (const f of ['HVL', 'AHX']) { expect(songUsesAmigaPeriods(f)).toBe(false); expect(typingOctaveFor(f)).toBe(2); }
+    for (const f of ['XM', 'IT', 'S3M', 'AdPlug', 'SID', 'NSF', 'VGM']) { expect(songUsesAmigaPeriods(f)).toBe(false); expect(typingOctaveFor(f)).toBe(4); }
     for (const f of ['MOD', 'UADE', 'OKT', 'MED', 'FC', 'JamCracker', 'ML']) { expect(songUsesAmigaPeriods(f)).toBe(true); expect(typingOctaveFor(f)).toBe(2); }
   });
 

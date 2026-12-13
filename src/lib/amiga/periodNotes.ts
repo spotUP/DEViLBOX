@@ -160,7 +160,16 @@ export const PROTRACKER_TYPING_OCTAVE = 2;
 /** The editor's typing octave for every other format. */
 export const DEFAULT_TYPING_OCTAVE = 4;
 
+/**
+ * HivelyTracker's default basekey is 24 (gui.c:80) and a piano key writes
+ * note i + basekey + 1 (gui.c:7859, note 1 = the lowest C), so Z types
+ * semitone 24 above the bottom: typing octave 2. F1-F5 set basekey (F-1)*12.
+ */
+export const HIVELY_TYPING_OCTAVE = 2;
+const HIVELY_FORMATS: ReadonlySet<string> = new Set(['AHX', 'HVL']);
+
 /** The typing octave a song of this format starts with. */
 export function typingOctaveFor(format: string): number {
+  if (HIVELY_FORMATS.has(format)) return HIVELY_TYPING_OCTAVE;
   return songUsesAmigaPeriods(format) ? PROTRACKER_TYPING_OCTAVE : DEFAULT_TYPING_OCTAVE;
 }
