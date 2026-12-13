@@ -28,17 +28,35 @@ import {
 import { EnvelopeVisualization } from '@components/instruments/shared';
 import { getPresetCategories, getPresetsByCategory, type GTSIDPreset } from '@/constants/gtultraPresets';
 import { Oscilloscope } from '@/components/visualization/Oscilloscope';
+import { VerticalResizeHandle } from '@components/ui/VerticalResizeHandle';
+import { useUIStore } from '@stores/useUIStore';
+import { ORDER_MATRIX_DEFAULT_HEIGHT, ORDER_MATRIX_MIN_HEIGHT, PATTERN_EDITOR_MIN_HEIGHT } from '@/lib/tracker/orderMatrixHeight';
 
 const TOOLBAR_H = 36;
 const BOTTOM_H = 220;
 const SIDEBAR_W = 480;
 const ARRANGEMENT_H = 180;
 
+/** Bumps when the canvas's parent box changes size, so a draw effect that lists it re-measures and redraws. */
+function useParentResizeTick(ref: React.RefObject<HTMLElement | null>): number {
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const parent = ref.current?.parentElement;
+    if (!parent) return;
+    const ro = new ResizeObserver(() => setTick(t => t + 1));
+    ro.observe(parent);
+    return () => ro.disconnect();
+  }, [ref]);
+  return tick;
+}
+
 // ─── Root Layout ───
 
 export const GTDAWView: React.FC = () => {
   const engine = useGTUltraStore((s) => s.engine);
   const dawSidebarOpen = useGTUltraStore((s) => s.dawSidebarOpen);
+  // Owner 2026-12-13: the arrangement shares the order-matrix height every format view drags.
+  const arrangementH = useUIStore((s) => s.orderMatrixHeight);
   const ready = !!engine;
 
   return (
@@ -58,10 +76,17 @@ export const GTDAWView: React.FC = () => {
           <div style={{ flex: 1, display: 'flex', minHeight: 0, overflow: 'hidden' }}>
             {/* Left: Arrangement + Piano Roll stacked */}
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-              <div style={{ height: ARRANGEMENT_H, flexShrink: 0, borderBottom: `1px solid ${DAW_CSS.panelBorder}` }}>
+              {/* A height stored by a taller view shrinks here (down to the minimum) before the piano roll loses its room. */}
+              <div style={{ height: arrangementH, flexShrink: 1, minHeight: ORDER_MATRIX_MIN_HEIGHT }}>
                 <DAWArrangement />
               </div>
-              <div style={{ flex: 1, minHeight: 0 }}>
+              <VerticalResizeHandle
+                height={arrangementH}
+                label="Resize the arrangement"
+                onResize={(h, el) => useUIStore.getState().setOrderMatrixHeight(h, el.parentElement?.clientHeight)}
+                onReset={() => useUIStore.getState().setOrderMatrixHeight(ORDER_MATRIX_DEFAULT_HEIGHT)}
+              />
+              <div style={{ flex: 1, minHeight: PATTERN_EDITOR_MIN_HEIGHT }}>
                 <DAWPianoRoll />
               </div>
             </div>
@@ -88,6 +113,7 @@ export const GTDAWView: React.FC = () => {
 
 const DAWArrangement: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const sizeTick = useParentResizeTick(canvasRef);
   const orderData = useGTUltraStore((s) => s.orderData);
   const patternData = useGTUltraStore((s) => s.patternData);
   const sidCount = useGTUltraStore((s) => s.sidCount);
@@ -198,7 +224,7 @@ const DAWArrangement: React.FC = () => {
         ctx.fillRect(phX, 0, 2, h);
       }
     }
-  }, [orderData, patternData, channelCount, playing, playbackPos, dawSelectedChannel, dawSelectedPattern]);
+  }, [orderData, patternData, channelCount, playing, playbackPos, dawSelectedChannel, dawSelectedPattern, sizeTick]);
 
   const handleClick = useCallback((e: React.MouseEvent) => {
     const canvas = canvasRef.current;
@@ -373,6 +399,7 @@ const PIANO_W = 40;
 
 const DAWPianoRoll: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const sizeTick = useParentResizeTick(canvasRef);
   const patternData = useGTUltraStore((s) => s.patternData);
   const playbackPos = useGTUltraStore((s) => s.playbackPos);
   const playing = useGTUltraStore((s) => s.playing);
@@ -504,7 +531,7 @@ const DAWPianoRoll: React.FC = () => {
       ctx.fillStyle = DAW_CSS.accentWarm;
       ctx.fillRect(PIANO_W + playbackPos.row * cellW, 0, 2, h);
     }
-  }, [pd, maxRows, dawSelectedChannel, playing, playbackPos, dawZoomX, chColor]);
+  }, [pd, maxRows, dawSelectedChannel, playing, playbackPos, dawZoomX, chColor, sizeTick]);
 
   const handleClick = useCallback((e: React.MouseEvent) => {
     if (!engine || !pd) return;

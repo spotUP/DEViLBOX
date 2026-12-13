@@ -20,13 +20,20 @@ Furnace, Hively/AHX, TFMX, SunTronic, Klystrack, GoatTracker Ultra (was a 1:2 fl
 
 One height is shared by all views (same as the shared collapse flag).
 
+GoatTracker Ultra DAW mode (`GTDAWView`): the arrangement timeline above the piano roll was a fixed 180 px; it now uses the same `orderMatrixHeight` with a handle under it (clamp measured from the arrangement + piano-roll column, so the bottom panel and toolbar are not counted). The arrangement shrinks (min 60 px) before the piano roll drops under 160 px when a taller height was stored by another view. Both canvases now redraw on a ResizeObserver tick (before, they redrew only on data changes, so a window resize also left them stale).
+
 ## Views without a handle, and why
 
 - CheeseCutter (`CCOrderMatrix`), SID Factory II (`SF2OrderMatrix`): matrix sits beside the grid, not above; no vertical split to resize.
 - TrackerView pattern-order sidebar: horizontal, left side.
 - Dub deck strip: own collapse and container-query cap.
 - Toolbar, instrument knob panel, scopes, editor controls, pattern bottom bar, chop strip: content-sized bars, nothing to trade space with.
-- JamCracker, MaxTrax, Sc68: not inspected (open gap).
+- CheeseCutter, SID Factory II: re-checked 2026-12-13. Only toolbar + side-by-side matrix/grid; no table or instrument panel stacked above/below the grid. Not applicable (horizontal resize out of scope).
+- JamCracker: toolbar + pattern editor only, no matrix. Not applicable.
+- MaxTrax: toolbar + grid with a right-side controls panel (`w-56`). Not applicable.
+- Sc68: `Sc68Visualizer` is a header + scope canvas, no editor. Not applicable.
+- GoatTracker Ultra DAW bottom panel (fixed 220 px, mixer/steps/presets/scope tabs): stacked below, still fixed. Would need its own height setting; left open.
+- `SequenceMatrixEditor` (shared/) still has `MATRIX_HEIGHT = 200` but nothing imports the component: dead code, no view affected.
 - Popped-out windows: no `[data-tracker-editor]` ancestor, so only the 1200 px max applies.
 
 ## Owner test (LOCAL)
