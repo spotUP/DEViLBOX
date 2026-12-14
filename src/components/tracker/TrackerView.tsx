@@ -43,7 +43,6 @@ import { MobilePatternInput } from './mobile/MobilePatternInput';
 import { MobileTransportBar } from './mobile/MobileTransportBar';
 import { useMobileTrackerInput } from './mobile/useMobileTrackerInput';
 import { ResponsivePanel } from '@components/layout/responsive/ResponsivePanel';
-import { DeepSIDPanel } from './sid/DeepSIDPanel';
 import { MobilePanelBar } from '@components/layout/responsive/MobilePanelBar';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { useMIDIFeedback } from '@hooks/useMIDIFeedback';
@@ -448,7 +447,6 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
   return isGTDAWMode ? (
     <div className="flex-1 min-h-0 flex flex-row bg-dark-bg overflow-hidden">
       <div className="flex-1 min-w-0 flex flex-col"><GTUltraView /></div>
-      <DeepSIDPanel />
     </div>
   ) : (
     <div className="flex-1 min-h-0 flex flex-col bg-dark-bg overflow-y-hidden" data-tracker-case="true">
@@ -704,7 +702,6 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
             <MinimapWrapper />
           </ResponsivePanel>
         )}
-        {!editorFullscreen && <DeepSIDPanel />}
 
         {/* DJ Pitch Slider - Flex item 3 (hidden in fullscreen) */}
         {!editorFullscreen && (

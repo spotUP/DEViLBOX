@@ -1,5 +1,5 @@
 /**
- * ModuleInfoButton — info button for non-SID modules with metadata. The format
+ * ModuleInfoButton — info button for modules with metadata (C64 SID songs show DeepSID info). The format
  * name itself shows in the active project tab (ActiveTabSongInfo).
  */
 
@@ -16,8 +16,7 @@ export const ModuleInfoButton: React.FC = React.memo(() => {
   const [showInfo, setShowInfo] = useState(false);
 
   const importMeta = patterns[0]?.importMetadata;
-  // SID files get the docked DeepSID panel in the tracker view instead of the modal
-  if (sidMetadata || !(songDBInfo || importMeta?.modData)) return null;
+  if (!(sidMetadata || songDBInfo || importMeta?.modData)) return null;
 
   return (
     <>

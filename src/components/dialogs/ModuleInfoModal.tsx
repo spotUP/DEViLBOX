@@ -13,6 +13,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { X, Disc3, Database, Zap, Settings, MessageSquare } from 'lucide-react';
 import { useUIStore } from '@stores/useUIStore';
 import { FurnaceSongInfoEditor } from './FurnaceSongInfoEditor';
+import { DeepSIDInfo } from '@components/tracker/sid/DeepSIDPanel';
 import { furnaceModuleExportAvailable } from '@/lib/export/FurnaceModuleExporter';
 import { useModalClose } from '@hooks/useDialogKeyboard';
 
@@ -119,7 +120,7 @@ export const ModuleInfoModal: React.FC<Props> = ({ isOpen, onClose }) => {
     };
   }, [songDBInfo, patterns, instruments, modlandResult, importMeta, modData, metadata.name]);
 
-  if (!isOpen || sidMetadata) return null;
+  if (!isOpen) return null;
 
   const hasModland = !!(info.modlandArtist || info.modlandFormat || info.modlandTitle);
   const hasSongDB = !!(info.album || info.year || info.authors.length || info.publishers.length);
@@ -132,7 +133,7 @@ export const ModuleInfoModal: React.FC<Props> = ({ isOpen, onClose }) => {
       >
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-2.5 border-b border-dark-border">
-          <span className="text-sm font-bold text-text-primary">Module Info</span>
+          <span className="text-sm font-bold text-text-primary">{sidMetadata ? 'SID Information' : 'Module Info'}</span>
           <Button variant="default" size="sm" className="ml-auto mr-2" onClick={() => useUIStore.getState().openModal('songMetadata')}>
             Edit Metadata
           </Button>
@@ -142,6 +143,9 @@ export const ModuleInfoModal: React.FC<Props> = ({ isOpen, onClose }) => {
         </div>
 
         {/* Content */}
+        {sidMetadata ? (
+          <div className="flex-1 overflow-y-auto scrollbar-modern"><DeepSIDInfo /></div>
+        ) : (
         <div className="flex-1 overflow-y-auto px-4 py-2 space-y-0">
           {/* Module */}
           <SectionHeader icon={<Disc3 size={12} />} title="Module" />
@@ -214,6 +218,7 @@ export const ModuleInfoModal: React.FC<Props> = ({ isOpen, onClose }) => {
             </>
           )}
         </div>
+        )}
       </div>
     </div>
   );

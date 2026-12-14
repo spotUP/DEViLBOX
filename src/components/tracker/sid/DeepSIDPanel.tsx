@@ -1,5 +1,5 @@
 /**
- * DeepSIDPanel — docked panel in the tracker view for C64 SID songs.
+ * DeepSIDInfo — the C64 SID part of the Song Info dialog (ModuleInfoModal).
  *
  * Shows what DeepSID knows that the tracker does not: the composer's photo and
  * profile, STIL notes for the current subtune, player (driver) info, CSDb,
@@ -12,9 +12,7 @@
 
 import React, { useState } from 'react';
 import { ChevronDown, ChevronRight, ExternalLink, Loader2, Download, Play } from 'lucide-react';
-import { ResponsivePanel } from '@components/layout/responsive/ResponsivePanel';
 import { Button } from '@components/ui/Button';
-import { useFormatStore } from '@stores';
 import { getComposerPhotoUrl } from '@/lib/sid/composerApi';
 import { useSIDInfoPanel, sidHvscPath } from '@/hooks/useSIDInfoPanel';
 import { SIDSTILTab } from './SIDSTILTab';
@@ -44,7 +42,7 @@ const Section: React.FC<{ title: string; defaultOpen?: boolean; children: React.
   );
 };
 
-const DeepSIDPanelBody: React.FC = () => {
+export const DeepSIDInfo: React.FC = () => {
   const {
     sidMetadata, composer, composerLoading, fileInfo,
     tunes, tunesTotal, loadingTuneId, handleLoadTune, handleEditAsGoatTracker,
@@ -61,7 +59,7 @@ const DeepSIDPanelBody: React.FC = () => {
   const displayTunes = showAllTunes ? tunes : tunes.slice(0, DISCOGRAPHY_PREVIEW);
 
   return (
-    <aside data-sid-panel className="flex h-full w-72 shrink-0 flex-col overflow-y-auto border-l border-dark-border bg-dark-bgSecondary text-xs text-text-primary scrollbar-modern">
+    <div data-sid-panel className="flex flex-col text-xs text-text-primary">
       <Section title="Composer" defaultOpen>
         {composerLoading ? (
           <div className="flex items-center gap-2 text-text-muted"><Loader2 size={12} className="animate-spin" />Loading composer profile</div>
@@ -196,16 +194,6 @@ const DeepSIDPanelBody: React.FC = () => {
       <div className="p-2">
         <Button variant="default" size="sm" onClick={handleEditAsGoatTracker} className="w-full">Edit as GoatTracker Song</Button>
       </div>
-    </aside>
-  );
-};
-
-export const DeepSIDPanel: React.FC = () => {
-  const hasSid = useFormatStore((s) => s.sidMetadata != null);
-  if (!hasSid) return null;
-  return (
-    <ResponsivePanel id="sid-info" title="SID Information" phone="sheet">
-      <DeepSIDPanelBody />
-    </ResponsivePanel>
+    </div>
   );
 };
