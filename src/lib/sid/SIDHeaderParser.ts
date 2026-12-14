@@ -132,6 +132,16 @@ export function sidPlaybackModel(info: Pick<SIDHeaderInfo, 'chipModel'> | null |
   return info?.chipModel === '8580' ? '8580' : '6581';
 }
 
+/**
+ * The reSID model index (0 = 6581, 1 = 8580) an editor engine (GT Ultra) plays: the SID Settings
+ * forced model, else the engine's own song/toolbar choice.
+ */
+export function sidModelIndexFor(setting: SidChipModelSetting | undefined, current: 0 | 1): 0 | 1 {
+  if (setting === '8580') return 1;
+  if (setting === '6581') return 0;
+  return current;
+}
+
 /** The SID Settings clock choice: the header's, or a PAL / NTSC the user forces. */
 export type SidClockSetting = 'auto' | 'PAL' | 'NTSC';
 

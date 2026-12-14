@@ -54,7 +54,8 @@ class GTUltraProcessor extends AudioWorkletProcessor {
           }
           this._newSong = this.module.cwrap('gt_new_song', null, []);
           this._enableAsid = this.module.cwrap('gt_enable_asid', null, ['number']);
-          this._setSidModel = this.module.cwrap('gt_set_sid_model', null, ['number']);
+          // C signature is gt_set_sid_model(chip, model): a one-argument wrap passed the model as chip and left model 0 (6581)
+          this._setSidModel = this.module.cwrap('gt_set_sid_model', null, ['number', 'number']);
           this._setSidCount = this.module.cwrap('gt_set_sid_count', null, ['number']);
           this._jamNoteOn = this.module.cwrap('gt_jam_note_on', null, ['number', 'number', 'number']);
           this._jamNoteOff = this.module.cwrap('gt_jam_note_off', null, ['number']);
@@ -228,7 +229,7 @@ class GTUltraProcessor extends AudioWorkletProcessor {
 
       case 'setSidModel': {
         if (!this.ready) return;
-        this._setSidModel(msg.model);
+        this._setSidModel(0, msg.model);
         break;
       }
 

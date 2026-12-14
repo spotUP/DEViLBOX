@@ -23,15 +23,7 @@ import { setFormatPlaybackRow } from '@engine/FormatPlaybackState';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { getToneEngine } from '@engine/ToneEngine';
 import { useSettingsStore } from '@/stores/useSettingsStore';
-import type { SidChipModelSetting } from '@/lib/sid/SIDHeaderParser';
-import type { GTSidModel } from '@/stores/useGTUltraStore';
-
-/** The reSID model GT Ultra plays: the SID Settings forced model, else the song/toolbar choice. */
-export function gtSidModelFor(setting: SidChipModelSetting | undefined, current: GTSidModel): GTSidModel {
-  if (setting === '8580') return 1;
-  if (setting === '6581') return 0;
-  return current;
-}
+import { sidModelIndexFor } from '@/lib/sid/SIDHeaderParser';
 
 /** Populate DEViLBOX instrument store from GT Ultra WASM instrument data */
 function populateInstrumentStore(): void {
@@ -171,7 +163,7 @@ async function setup(): Promise<GTUltraEngine | null> {
     onError: (err) => console.error('[GTUltra] Engine error:', err),
   });
 
-  const startModel = gtSidModelFor(useSettingsStore.getState().sidChipModel, useGTUltraStore.getState().sidModel);
+  const startModel = sidModelIndexFor(useSettingsStore.getState().sidChipModel, useGTUltraStore.getState().sidModel);
   useGTUltraStore.setState({ sidModel: startModel });
   await gtEngine.init(startModel);
   await gtEngine.ready;
@@ -181,7 +173,7 @@ async function setup(): Promise<GTUltraEngine | null> {
   chipModelUnsub = useSettingsStore.subscribe((state, prev) => {
     if (state.sidChipModel === prev.sidChipModel) return;
     const gt = useGTUltraStore.getState();
-    const model = gtSidModelFor(state.sidChipModel, gt.sidModel);
+    const model = sidModelIndexFor(state.sidChipModel, gt.sidModel);
     if (model !== gt.sidModel) gt.setSidModel(model);
   });
   // Route through master effects chain (not directly to destination)
