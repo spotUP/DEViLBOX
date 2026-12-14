@@ -14,9 +14,7 @@ import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import { EnvelopeVisualization, ParamSection, PARAM_LABEL } from '@components/instruments/shared';
 import { Toggle } from '@components/controls/Toggle';
 import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
-import { useThemeStore } from '@stores';
 import { formatGridWidth } from '@/components/tracker/formatChannelLayout';
-import { gridRowUnits, DEFAULT_GRID_ROW_UNITS } from '@stores/formatTheme';
 import {
   HIVELY_PERFLIST_COLUMNS,
   hivelyPerfListToFormatChannel,
@@ -28,9 +26,6 @@ interface HivelyControlsProps {
   instrumentId: number;
   onChange: (updates: Partial<HivelyConfig>) => void;
 }
-
-/** Channel header plus column label row of the format grid, in px. */
-const PERF_HEADER_PX = 50;
 
 /** Panel width that fits every column label at scale 1: the grid's own width plus the panel's padding and border. */
 const PERF_LIST_PANEL_PX = formatGridWidth(HIVELY_PERFLIST_COLUMNS) + 24;
@@ -61,7 +56,6 @@ export const HivelyControls: React.FC<HivelyControlsProps> = ({
   config,
   onChange,
 }) => {
-  const perfRowPx = useThemeStore(s => gridRowUnits(s.getCurrentTheme().layers?.font) ?? DEFAULT_GRID_ROW_UNITS);
   const [perfCursorY, setPerfCursorY] = useState(0);
 
   const configRef = useRef(config);
@@ -269,7 +263,7 @@ export const HivelyControls: React.FC<HivelyControlsProps> = ({
       >
         {/* The grid centres the cursor row, so 2n-1 rows keep all n steps in view wherever the cursor is.
             Capped by the editor height (max-h-full on the section); the grid scrolls past that. */}
-        <div className="min-h-0" style={{ height: PERF_HEADER_PX + (2 * Math.max(1, config.performanceList.entries.length) - 1) * perfRowPx }}>
+        <div className="min-h-0 flex flex-col">
           <PatternEditorCanvas
             formatColumns={HIVELY_PERFLIST_COLUMNS}
             formatChannels={perfListChannels}
@@ -278,6 +272,7 @@ export const HivelyControls: React.FC<HivelyControlsProps> = ({
             onFormatCellChange={perfListCellChange}
             onFormatKey={perfListKey}
             hideVUMeters={true}
+            fitRows={2 * Math.max(1, config.performanceList.entries.length) - 1}
           />
         </div>
       </ParamSection>
