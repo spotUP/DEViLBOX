@@ -487,11 +487,12 @@ const fdsVol = (c: number, mv: number, flags: Parameters<typeof scaleVol>[2]): n
 const fdsTrackVol = (c: number, e: number): number => (c === 15 ? e : 2 * Math.floor((c * Math.min(15, e >> 1)) / 15));
 
 export interface FurnaceWaveSynth { wave1: number; wave2: number; rateDivider: number; effect: number; global: boolean; speed: number; param1: number; param2: number }
-/** Per-frame FDS wave output of one note under Furnace's wave synth (waveSynth.cpp tick / changeWave1, width 64, height 63),
+/** Per-frame wave output of one note under Furnace's wave synth (waveSynth.cpp tick / changeWave1; width W, height H:
+ *  FDS 64 x 63, PCE 32 x 31),
  *  with the wave macro applied first each frame as fds.cpp tick does. `wave(n)` = wave n scaled to 0-63 (changeWave1).
  *  Returns the frames up to the first repeated state and the frame the rest loops to (undefined: no repeat within `cap`). */
-export function fdsWaveSynthFrames(ws: FurnaceWaveSynth, wave: (n: number) => number[], macro: { vals: number[]; loop: number } | undefined, cap = 1024): { frames: number[][]; loop: number | undefined } {
-  const W = 64, H = 63, eff = ws.effect, p1 = ws.param1;
+export function fdsWaveSynthFrames(ws: FurnaceWaveSynth, wave: (n: number) => number[], macro: { vals: number[]; loop: number } | undefined, cap = 1024, W = 64, H = 63): { frames: number[][]; loop: number | undefined } {
+  const eff = ws.effect, p1 = ws.param1;
   let wave1 = wave(ws.wave1), out = [...wave1], pos = 0, stage = 0, dir = false, div = 0, first = true, cur = -1;
   const wave2 = wave(ws.wave2), frames: number[][] = [], seen = new Map<string, number>();
   const run = (f: () => void): void => { for (let i = 0; i <= ws.speed; i++) { f(); if (++pos >= W) { pos = 0; wrap(); } } };

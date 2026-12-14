@@ -10,7 +10,7 @@ import type { FurnaceModule } from '../../import/formats/FurnaceSongParser';
 import type { FurnaceInstrument, FurnaceMacro } from '../../import/formats/furnace/FurnaceInstrumentParser';
 import { convertFurnaceNoteValue } from '../../import/formats/furnace/FurnacePatternParser';
 import { Lossy } from '../md/mdsSong';
-import { expandProcMacro } from '../nes/famistudioSong';
+import { expandProcMacro, fdsWaveSynthFrames, type FurnaceWaveSynth } from '../nes/famistudioSong';
 import { FurnaceSpeeds } from '../furnaceSpeeds';
 import { keyOffClearsArp } from '../furnaceKeyOn';
 import { furnaceSamplePcm } from '../../furnace/furnaceSampleDecode';
@@ -130,6 +130,16 @@ export function husicSystemsSupported(sys: readonly number[]): boolean {
 }
 
 export function furnaceToHusic(m: FurnaceModule, subsong: number, player: Uint8Array, layout: HusicLayout): HusicSong {
+  try {
+    return toHusic(m, subsong, player, layout, true);
+  } catch (e) {
+    // Baked wave-synth frames cost 32 bytes each; a song that fills the driver banks without them still exports, unbaked.
+    if (!(e instanceof Error) || !e.message.includes('song tables need')) throw e;
+    return toHusic(m, subsong, player, layout, false);
+  }
+}
+
+function toHusic(m: FurnaceModule, subsong: number, player: Uint8Array, layout: HusicLayout, bakeSynth: boolean): HusicSong {
   if (!husicSystemsSupported(m.systems)) {
     throw new Error(`HuSIC export needs a PC Engine song (one HuC6280); systems are ${m.systems.map((x) => x.toString(16)).join(',')}`);
   }
@@ -221,6 +231,41 @@ export function furnaceToHusic(m: FurnaceModule, subsong: number, player: Uint8A
       insFrames.set(k, mac ? macroFrames(mac, m.version, hz, lossy, what) : undefined);
     }
     return insFrames.get(k);
+  };
+  // Furnace DivWaveSynth::changeWave1 (waveSynth.cpp 271): sample i = data[i * len / 32] * 31 / max, truncated, clamped 0..31.
+  const wave31 = (w: { width: number; height: number; data: number[] } | undefined): number[] => {
+    const n = Math.max(1, w?.width || w?.data.length || 1), top = Math.max(1, w?.height || 31); // Furnace height = maximum sample value (31 on PCE)
+    return Array.from({ length: 32 }, (_, k) => Math.max(0, Math.min(31, Math.trunc(((w?.data[Math.floor((k * n) / 32)] ?? 0) * 31) / top))));
+  };
+  // Wave synth (instrument WS tab). pce.cpp NOTE_ON runs ws.init, then each tick the wave macro (changeWave1) and ws.tick ->
+  // updateWave rewrite the 32-sample wave. The driver only steps a wave envelope, so a non-global synth is baked per
+  // instrument: each distinct synth output becomes an extra wavetable (after the song's), the frames a wave envelope.
+  // Returns the note's wave like the macro path: >= 0 fixed wave, < 0 = -1 - wave envelope; undefined = no synth.
+  const baseKeys = m.wavetables.map((w) => wave31(w).join(','));
+  // A synth frame equal to a song wavetable reuses that slot: tables are tight (fd_PCB fills both banks).
+  const baseWaves = m.wavetables.length || 1, synthWaves: string[] = [], synthWave = new Map<number, number | undefined>();
+  const wsWave = (insIdx: number): number | undefined => {
+    if (synthWave.has(insIdx)) return synthWave.get(insIdx);
+    const ws = (m.instruments[insIdx]?.fm as { ws?: FurnaceWaveSynth & { enabled?: boolean } } | undefined)?.ws;
+    let r: number | undefined;
+    if (ws?.enabled && ws.global) lossy.add('global wave synth (macro waves only)');
+    else if (ws?.enabled && !bakeSynth) lossy.add('wave synth not baked: song tables full (needs a bigger player data bank)');
+    else if (ws?.enabled) {
+      const mac = macroOf(m.instruments[insIdx], MACRO_WAVE);
+      const wm = mac ? macroFrames(mac, m.version, FRAME_HZ, lossy, 'wave') : undefined; // hz = FRAME_HZ: one value per engine tick
+      const sim = fdsWaveSynthFrames(ws, (n) => wave31(m.wavetables[n]), wm, 1024, 32, 31);
+      if (sim.loop === undefined) lossy.add('wave synth not repeating within 1024 ticks (last wave held)');
+      const tl = sim.frames.length, tloop = sim.loop ?? tl - 1;
+      // Engine ticks -> 60 Hz frames as macroFrames does (exact at 60 Hz; other rates are already reported quantized).
+      const n = Math.max(1, Math.round((tl * FRAME_HZ) / hz));
+      const keys = Array.from({ length: n }, (_, f) => sim.frames[Math.min(tl - 1, Math.floor((f * hz) / FRAME_HZ))].join());
+      const vals = keys.map((k) => { const b = baseKeys.indexOf(k); if (b >= 0) return b; const i = synthWaves.indexOf(k); return baseWaves + (i >= 0 ? i : synthWaves.push(k) - 1); });
+      if (baseWaves + synthWaves.length > 0xfe) lossy.add('wave synth needs more than 254 wavetables (wave index wraps)');
+      const f = { vals: vals.map((v) => v & 0xff), loop: Math.min(n - 1, Math.round((tloop * FRAME_HZ) / hz)) };
+      r = new Set(f.vals).size > 1 ? -1 - waveEnv.level(f) : f.vals[0];
+    }
+    synthWave.set(insIdx, r);
+    return r;
   };
   // elapsed: frames since the note started. A volume column change on a held note rescales the macro where it is
   // running (Furnace keeps the macro position), it does not restart it.
@@ -421,7 +466,7 @@ export function furnaceToHusic(m: FurnaceModule, subsong: number, player: Uint8A
         if (!slurIn) noteFrame = at;
         if (isSampleIns(m.instruments[insIdx]) && !noiseStart(insIdx)) lossy.add('sample instrument without a usable sample played as a wavetable tone');
         const wf = framesOf(insIdx, MACRO_WAVE, 'wave');
-        const wave = wf && new Set(wf.vals).size > 1 ? -1 - waveEnv.level(wf) : wf ? wf.vals[0] : waveFx;
+        const wave = wsWave(insIdx) ?? (wf && new Set(wf.vals).size > 1 ? -1 - waveEnv.level(wf) : wf ? wf.vals[0] : waveFx);
         const af0 = arpFrames(insIdx, arpFx);
         const df = ch >= 4 && !noiseFx ? framesOf(insIdx, MACRO_DUTY, 'noise') : undefined;
         const pf = framesOf(insIdx, MACRO_PITCH, 'pitch'), rel = !!macroOf(m.instruments[insIdx], MACRO_PITCH)?.mode;
@@ -633,11 +678,9 @@ export function furnaceToHusic(m: FurnaceModule, subsong: number, player: Uint8A
   ptrs[6] = alloc([0, 0]); // LFO: unused
   const waves = m.wavetables.length ? m.wavetables : [{ width: 32, height: 32, data: Array.from({ length: 32 }, (_, i) => (i < 16 ? i * 2 : 62 - i * 2)) }];
   if (!m.wavetables.length) lossy.add('song has no wavetables (triangle used)');
-  const waveTable = alloc(new Array<number>(waves.length * 2).fill(0));
-  waves.forEach((w, i) => {
-    const n = Math.max(1, w.width || w.data.length), top = Math.max(1, w.height || 31); // Furnace height = maximum sample value (31 on PCE)
-    put16(waveTable + 2 * i, alloc(Array.from({ length: 32 }, (_, k) => Math.max(0, Math.min(31, Math.round(((w.data[Math.floor((k * n) / 32)] ?? 0) * 31) / top))))));
-  });
+  const allWaves = [...waves.map(wave31), ...synthWaves.map((k) => k.split(',').map(Number))];
+  const waveTable = alloc(new Array<number>(allWaves.length * 2).fill(0));
+  allWaves.forEach((w, i) => put16(waveTable + 2 * i, alloc(w)));
   ptrs.forEach((p, i) => put16(header + 2 * i, p));
   // XPCM table: addr16, len16 (bytes), bank8, padded to 8 bytes. Each sample sits at the start of its own bank after the track banks.
   const xpcmTable = xpcm.length ? alloc(xpcm.flatMap((b, i) => [...w16(WINDOW + 0x2000), ...w16(b.length), layout.firstFreeBank + banks.length + i, 0, 0, 0])) : ptrs[4];
