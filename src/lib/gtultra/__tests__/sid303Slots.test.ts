@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 vi.mock('@engine/ToneEngine', () => import('@/test/mocks/silentToneEngine'));
 import { useGTUltraStore, type GTInstrumentView } from '@/stores/useGTUltraStore';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
-import { createSid303, createSidDrumKit, findFreeSid303Slot, getSid303, upgradeSid303Instruments, DEFAULT_SID303, SID303_GATETIMER, SID_DRUM_GATETIMER, SID_DRUM_KIT_SIZE } from '../sid303';
+import { createSid303, createSidDrumKit, findFreeSid303Slot, getSid303, upgradeSid303Instruments, DEFAULT_SID303, OLD_DEFAULT_SID303, SID303_GATETIMER, SID_DRUM_GATETIMER, SID_DRUM_KIT_SIZE } from '../sid303';
 
 const empty = (): GTInstrumentView => ({ ad: 0, sr: 0, vibdelay: 0, gatetimer: 0, firstwave: 0, name: '', wavePtr: 0, pulsePtr: 0, filterPtr: 0, speedPtr: 0 });
 const table = () => ({ left: new Uint8Array(255), right: new Uint8Array(255) });
@@ -106,9 +106,30 @@ describe('SID 303 sets from older songs', () => {
     const after = useGTUltraStore.getState().instrumentData.slice(made.slot, made.slot + 4);
     for (const x of after) {
       expect(x.gatetimer).toBe(SID303_GATETIMER);
-      expect(x.firstwave).toBe(0x20);
+      expect(x.firstwave).toBe(0x09);
     }
     expect(useGTUltraStore.getState().instrumentData.slice(1, 5).map(x => x.gatetimer)).toEqual([0, 0, 0, 0]); // the song's own instruments untouched
+  });
+
+  it('an untouched pre-LMan default set (gatetimer 0x41, old default names) becomes the LMan default; a tuned set keeps its knobs', () => {
+    const made = createSid303(OLD_DEFAULT_SID303, 0)!;
+    const tuned = createSid303({ ...OLD_DEFAULT_SID303, cutoff: 0.5 }, 1)!;
+    const s = useGTUltraStore.getState();
+    const isSet = (i: number) => (i >= made.slot && i < made.slot + 4) || (i >= tuned.slot && i < tuned.slot + 4);
+    useGTUltraStore.setState({ instrumentData: s.instrumentData.map((x, i) => (isSet(i) ? { ...x, gatetimer: 0x41, firstwave: 0x20 } : x)) });
+    expect(upgradeSid303Instruments()).toEqual([made.slot, tuned.slot]);
+    const now = getSid303(made.slot)!.cfg;
+    expect(now.cutoff).toBeCloseTo(DEFAULT_SID303.cutoff, 2);
+    expect(now.envMod).toBeCloseTo(DEFAULT_SID303.envMod, 2);
+    expect(now.gateLength).toBeCloseTo(DEFAULT_SID303.gateLength, 2);
+    const kept = getSid303(tuned.slot)!.cfg;
+    expect(kept.cutoff).toBeCloseTo(0.5, 2);
+    expect(kept.envMod).toBeCloseTo(OLD_DEFAULT_SID303.envMod, 2);
+    for (const slot of [made.slot, tuned.slot]) {
+      const x = useGTUltraStore.getState().instrumentData[slot];
+      expect([x.gatetimer, x.firstwave, x.ad, x.sr]).toEqual([SID303_GATETIMER, 0x09, 0x00, 0xe4]);
+    }
+    expect(upgradeSid303Instruments()).toEqual([]);
   });
 
   it('a drum kit saved before the hard restart (gatetimer 0x41) gets 0x02 on load; look-alike user instruments stay', () => {
@@ -127,16 +148,16 @@ describe('SID 303 sets from older songs', () => {
     useGTUltraStore.setState({
       tableData: { ...s.tableData, wave },
       instrumentData: s.instrumentData.map((x, i) => {
-        if (kitSlots.includes(i)) return { ...x, gatetimer: SID303_GATETIMER };
-        if (i === 1) return { ...kick, gatetimer: SID303_GATETIMER, wavePtr: 201 };
-        if (i === 2) return { ...s.instrumentData[made.slot + 1], gatetimer: SID303_GATETIMER, ad: 0xa2 };
-        if (i === 3) return { ...x, gatetimer: SID303_GATETIMER };
+        if (kitSlots.includes(i)) return { ...x, gatetimer: 0x41 };
+        if (i === 1) return { ...kick, gatetimer: 0x41, wavePtr: 201 };
+        if (i === 2) return { ...s.instrumentData[made.slot + 1], gatetimer: 0x41, ad: 0xa2 };
+        if (i === 3) return { ...x, gatetimer: 0x41 };
         return x;
       }),
     });
     expect(upgradeSid303Instruments()).toEqual(kitSlots);
     const after = useGTUltraStore.getState().instrumentData;
     for (const i of kitSlots) expect(after[i].gatetimer).toBe(SID_DRUM_GATETIMER);
-    expect([1, 2, 3].map(i => after[i].gatetimer)).toEqual([SID303_GATETIMER, SID303_GATETIMER, SID303_GATETIMER]);
+    expect([1, 2, 3].map(i => after[i].gatetimer)).toEqual([0x41, 0x41, 0x41]);
   });
 });

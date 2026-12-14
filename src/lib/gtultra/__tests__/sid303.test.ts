@@ -22,10 +22,10 @@ describe('SID 303 register mapping', () => {
   });
 
   it('accent: LMan envelopes, higher filter peak, same resting cutoff', () => {
-    expect([normal.ad, normal.sr]).toEqual([0x12, 0x29]); // LMan normal 303 voice
-    expect([accent.ad, accent.sr]).toEqual([0x19, 0x90]); // LMan accent (A2) voice
+    // LMan "Acid" and "Acid Accent" share one amplitude envelope: the accent is filter only
+    expect([normal.ad, normal.sr]).toEqual([0x00, 0xe4]);
+    expect([accent.ad, accent.sr]).toEqual([0x00, 0xe4]);
     expect(accent.filter.right[1]).toBeGreaterThan(normal.filter.right[1]);
-    expect(accent.filter.right.at(-2)).toBe(normal.filter.right.at(-2));
   });
 
   it('envelope modulation 0 leaves the cutoff on the base', () => {
@@ -34,13 +34,14 @@ describe('SID 303 register mapping', () => {
   });
 
   it('gate length: gated voices clear the gate bit, held voices never do', () => {
-    // note init plays the gate-off first wave; the wave table's first row opens the gate
-    expect(normal.firstwave & 1).toBe(0);
-    expect(normal.wave.left[0]).toBe(0x21);
-    expect(normal.wave.left[2] & 1).toBe(0);
+    // note init plays test bit + gate (oscillator reset); the wave table's first row is the gated waveform
+    expect(normal.firstwave).toBe(0x09);
+    expect(normal.wave.left).toEqual([0x21, 0xff]); // full gate length: the hard restart ends the note
+    const half = compileSid303({ ...cfg, gateLength: 0.5 }, 1).voices[0].wave.left;
+    expect(half[0]).toBe(0x21);
+    expect(half.at(-2)! & 1).toBe(0);
     // a delay row of N keeps the gate N + 2 frames (measured in sid303Lman.test.ts)
     expect(compileSid303({ ...cfg, gateLength: 0 }, 1).voices[0].wave.left).toEqual([0x21, 0x20, 0xff]);
-    expect(compileSid303({ ...cfg, gateLength: 1 }, 1).voices[0].wave.left[1]).toBe(13);
     for (const v of [normalHeld, accentHeld]) expect(v.wave.left).toEqual([0x21, 0xff]);
   });
 
@@ -56,10 +57,11 @@ describe('SID 303 register mapping', () => {
   });
 
   it('waveform switch and chip calibration', () => {
-    expect(normal.firstwave).toBe(0x20);
+    expect(normal.firstwave).toBe(0x09);
     expect(patch.pulse).toBeNull();
     const square = compileSid303({ ...cfg, waveform: 'square' }, 1);
-    expect(square.voices[0].firstwave).toBe(0x40);
+    expect(square.voices[0].firstwave).toBe(0x09);
+    expect(square.voices[0].wave.left[0]).toBe(0x41);
     expect(square.pulse).not.toBeNull();
     expect(hzToCutoffRegister(1000, 0)).not.toBe(hzToCutoffRegister(1000, 1));
     for (const model of [0, 1] as const) {

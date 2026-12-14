@@ -1,5 +1,6 @@
 // LMan replication: per-frame SID register trace (GoatTracker WASM, 50 Hz) of the default SID 303
-// (accent + normal note) and the SID drum kit, checked against the tables in
+// (accent + normal note) and the SID drum kit, checked against LMan's GoatTracker source
+// (thoughts/shared/research/2026-12-14-sid303-lman-deep.md) and the drum tables in
 // thoughts/shared/research/2026-12-14-lman-sid303-study.md ("Replication result").
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -80,26 +81,42 @@ const gateRun = (f: Frame[], voice: number, from: number) => { let n = 0; while 
 const hex = (n: number) => n.toString(16).toUpperCase().padStart(2, '0');
 
 describe('LMan replication (8580, 50 Hz trace)', () => {
-  it('303: saw only, LMan envelopes, flat normal cutoff, linear accent fall to the base, 4 of 6 frames gated, no hard restart', async () => {
-    const f = await trace();
-    const [acc, nor] = onsets(f, 0);
-    // trace table for the study doc
-    for (const [label, on] of [['accent', acc], ['normal', nor]] as const) {
-      console.log(label, f.slice(on - 1, on + 6).map((x) => `${hex(x.ctl[0])}/${hex(x.ad[0])}${hex(x.sr[0])}/${x.cut}/${hex(x.resRoute)}`).join(' '));
+  // Source: public/data/songs/goat-tracker-ultra/LMan/$3LMan-SID-Chip-Club-Menu.sng (50 Hz, tempo 6).
+  // Instrument 02 "Acid": AD 00, SR E4, first wave 09, gate timer 02, wave rows 09-0A `21 00 / FF 00`,
+  // filter rows 06-0B `90 F1 / 00 1A / 02 FA / 04 FE / 00 01 / FF 00`.
+  // Instrument 08 "Acid Accent": same envelope and wave, filter rows 0C-10 `90 F1 / 00 2A / 02 F2 / 04 FE / FF 00`.
+  // Slide: pattern 05 `F-3 08 000 | G-2 02 302`, speed table row 02 = `02 AA`.
+  it('303 default compiles to the bytes of LMan\'s "Acid" and "Acid Accent" instruments', () => {
+    const patch = compileSid303(DEFAULT_SID303, 1, 1);
+    const rows = (p: Sid303Rows) => p.left.map((l, i) => `${hex(l)} ${hex(p.right[i])}`);
+    const [normal, accent, normalHeld, accentHeld] = patch.voices;
+    expect(rows(normal.filter)).toEqual(['90 F1', '00 1A', '02 FA', '04 FE', '00 01', 'FF 00']);
+    expect(rows(accent.filter)).toEqual(['90 F1', '00 2A', '02 F2', '04 FE', 'FF 00']);
+    for (const v of patch.voices) {
+      expect([v.ad, v.sr, v.firstwave]).toEqual([0x00, 0xe4, 0x09]);
+      expect(v.wave.left).toEqual([0x21, 0xff]);
     }
-    expect(f.slice(acc - 1, nor + 6).every((x) => (x.ctl[0] & 0xf0) === 0x20)).toBe(true); // saw only, never pulse or a pulse mix
-    expect([f[acc].ad[0], f[acc].sr[0]]).toEqual([0x19, 0x90]);
-    expect([f[nor].ad[0], f[nor].sr[0]]).toEqual([0x12, 0x29]);
-    expect(f[acc - 1].ctl[0]).toBe(0x20); // gate-off init frame, no hard-restart ADSR (would read 0F00)
-    expect(f[acc - 1].ad[0]).not.toBe(0x0f);
-    expect(gateRun(f, 0, acc)).toBe(4);
-    expect(gateRun(f, 0, nor)).toBe(4);
-    expect(f[acc].resRoute).toBe(0xf1); // resonance 15, voice 1
-    expect(f[acc].mode & 0x70).toBe(0x10); // low pass
-    // LMan A2: base 4 + 13, linear fall to the base in ~85 ms. 50 Hz mod rows round 8 to 7 on frame 3.
-    expect(sid303CutoffCurve(4, 13, 80.3, 50)).toEqual([17, 14, 11, 8, 4]);
-    expect(f.slice(acc, acc + 6).map((x) => x.cut)).toEqual([17, 14, 11, 7, 4, 4]);
-    expect(f.slice(nor, nor + 4).map((x) => x.cut)).toEqual([4, 4, 4, 4]);
+    expect(rows(normalHeld.filter)).toEqual(rows(normal.filter));
+    expect(rows(accentHeld.filter)).toEqual(rows(accent.filter));
+    expect(SID303_GATETIMER).toBe(0x02);
+    expect(patch.pulse).toBeNull();
+    expect(Math.abs(patch.slideSpeed - 0x02aa) / 0x02aa).toBeLessThan(0.01);
+    expect(sid303CutoffCurve(1, 25, 119.5, 50)).toEqual([26, 20, 14, 12, 10, 8, 6, 1]);
+    expect(sid303CutoffCurve(1, 25, 119.5, 50, 16)).toEqual([42, 28, 14, 12, 10, 8, 6]);
+  });
+
+  it('303 trace: test-bit note start, hard restart, cutoff 42 and 26 falling per frame, saw only', async () => {
+    const f = await trace();
+    const inits = f.flatMap((x, i) => (x.ctl[0] === 0x09 ? [i] : []));
+    const [acc, nor] = inits;
+    expect(nor - acc).toBe(12);
+    expect(f.slice(acc + 1, acc + 10).map((x) => x.ctl[0])).toEqual(Array(9).fill(0x21)); // saw + gate until the hard restart
+    expect(f.slice(nor - 2, nor).map((x) => x.ctl[0] & 1)).toEqual([0, 0]); // gate timer 2: gate off two frames before the next note
+    expect([f[acc + 1].ad[0], f[acc + 1].sr[0]]).toEqual([0x00, 0xe4]);
+    expect(f[acc + 1].resRoute).toBe(0xf1); // resonance 15, voice 1
+    expect(f[acc + 1].mode & 0x70).toBe(0x10); // low pass
+    expect(f.slice(acc + 1, acc + 9).map((x) => x.cut)).toEqual([42, 28, 14, 12, 10, 8, 6, 6]);
+    expect(f.slice(nor + 1, nor + 9).map((x) => x.cut)).toEqual([26, 20, 14, 12, 10, 8, 6, 1]);
   }, 30000);
 
   it('kick: test-bit init, noise click, pulse drop, saw tail, filter 32 then 16 falling; hats: short noise gates', async () => {

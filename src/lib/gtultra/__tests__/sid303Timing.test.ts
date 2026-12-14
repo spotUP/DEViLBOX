@@ -78,23 +78,24 @@ async function trace(model: 0 | 1) {
 }
 
 describe.each([0, 1] as const)('SID 303 in a clean song with drums (model %i)', (model) => {
-  it('plays one row every 6 frames, peaks the filter on gate-on, slides without retrigger, drums stay off the filter', async () => {
+  it('plays one row every 6 frames, peaks the filter one frame after note init, slides without retrigger, drums stay off the filter', async () => {
     const f = await trace(model);
     const patch = compileSid303(DEFAULT_SID303, model, 1);
-    // note starts: the gate rises (plain note) or the frequency moves under a held gate (slide)
-    const starts = f.flatMap((x, i) => (i > 0 && ((x.gate && !f[i - 1].gate) || (x.freq !== f[i - 1].freq && x.gate && f[i - 1].gate)) ? [i] : []));
-    const first = starts[0];
-    // GoatTracker starts wave and filter programs one frame after note init, so a plain note sounds
-    // on row frame + 1 while a slide (no init) moves on the row frame itself.
-    expect(starts.slice(0, LINE.length)).toEqual(LINE.map(([, , s], r) => first + 6 * r - s));
+    const rises = f.flatMap((x, i) => (i > 0 && x.gate && !f[i - 1].gate ? [i] : []));
+    const first = rises[0];
+    // Note init plays first wave 09 (test bit + gate) on the row frame after a two-frame hard restart;
+    // a slide (tone portamento, no init) keeps the gate and has no rise.
+    expect(rises.filter((i) => i < first + 6 * LINE.length)).toEqual(LINE.flatMap(([, , s], r) => (s ? [] : [first + 6 * r])));
     LINE.forEach(([, a, s], r) => {
       if (s) return;
-      const on = first + 6 * r;
-      expect(f[on].cut).toBe(patch.voices[a].filter.right[1]); // envelope peak lands with the attack
-      if (patch.voices[a].filter.left.length > 3) expect(f[on].cut).toBeGreaterThan(f[on - 1].cut); // accents only; normal notes stay on the base
+      const on = first + 6 * r + 1; // GoatTracker starts wave and filter programs one frame after note init
+      expect(f[on].cut).toBe(patch.voices[a].filter.right[1]); // envelope peak lands with the waveform
+      expect(f[on].cut).toBeGreaterThan(f[on - 1].cut); // every note sweeps, accents from a higher peak
     });
-    const slide = first + 11; // step 2 slides from the held step 1
-    expect(f[slide - 1].gate).toBe(1); // held note keeps the gate up into the slide
+    const slide = first + 12; // step 2 slides from the held step 1
+    expect(f[slide - 1].gate).toBe(1); // no hard restart before a slide
+    expect(f[slide].freq).not.toBe(f[slide - 1].freq); // the pitch moves on the row frame
+    expect(f[slide + 5].freq).toBe(f[slide + 4].freq); // and arrives within the row
     expect(f[slide + 1].cut).toBeLessThanOrEqual(f[slide - 1].cut); // no new sweep on the slide
     expect(f.slice(first + 1).every((x) => x.route === 1)).toBe(true); // only voice 1 routed
   }, 30000);

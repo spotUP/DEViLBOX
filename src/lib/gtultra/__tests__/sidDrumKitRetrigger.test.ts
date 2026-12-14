@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { compileSidDrumKit, SID303_GATETIMER, SID_DRUM_GATETIMER, type Sid303Rows } from '../sid303';
+import { compileSidDrumKit, SID_DRUM_GATETIMER, type Sid303Rows } from '../sid303';
 
 const DIR = join(__dirname, '../../../../public/gtultra');
 const SR = 48000, TICK = SR / 50;
@@ -19,7 +19,7 @@ async function load(): Promise<M> {
 const KIT = compileSidDrumKit();
 
 /** Engine with the kit in instruments 1..12, stopped (jam mode). */
-async function kitEngine(gatetimer = SID303_GATETIMER) {
+async function kitEngine(gatetimer = 0x41 /* kit before the hard restart */) {
   const m = await load();
   const c = m.cwrap.bind(m);
   c('gt_init', null, ['number', 'number'])(SR, 1);
