@@ -5,7 +5,7 @@
  * off the note it jammed (GoatTracker's own keyOff), and a key that lost its channel to a newer key must not
  * cut that newer note.
  */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { renderHook, cleanup } from '@testing-library/react';
 import { useGTKeyboardHandler } from '../GTKeyboardHandler';
 import { useGTDAWKeyboardHandler } from '@/hooks/useGTDAWKeyboardHandler';
@@ -101,5 +101,20 @@ describe('GoatTracker DAW view keyboard jam', () => {
     key('keydown', 'c', 'KeyC');
     key('keydown', 'c', 'KeyC', true);
     expect(calls).toEqual(['on ch2 i1']);
+  });
+
+  it('a second note within the preview time is not cut off by the first note\'s release', () => {
+    vi.useFakeTimers();
+    try {
+      key('keydown', 'c', 'KeyC');
+      vi.advanceTimersByTime(150);
+      key('keydown', 'd', 'KeyD');
+      vi.advanceTimersByTime(100); // the first note's 200 ms release would land 50 ms into the second note
+      expect(calls).toEqual(['on ch2 i1', 'on ch2 i1']);
+      vi.advanceTimersByTime(100);
+      expect(calls).toEqual(['on ch2 i1', 'on ch2 i1', 'off ch2']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

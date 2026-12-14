@@ -72,6 +72,8 @@ typedef struct
   int playrow;
   int playsongptr;
 
+  // Key released before its jam note keyed: release on the frame after the key-on
+  unsigned char releasePending;
 } CHN;
 
 

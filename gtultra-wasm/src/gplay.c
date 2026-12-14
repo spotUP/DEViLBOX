@@ -199,6 +199,7 @@ void playtestnote(int note, int ins, int chnnum, GTOBJECT *gt)
 	}
 
 	gt->chn[c2].requestKeyOff = 0xff;
+	gt->chn[c2].releasePending = 0;
 	gt->chn[c2].instr = ins;
 	gt->chn[c2].newnote = note;
 	gt->chn[c2].pan = 0x7;
@@ -214,6 +215,12 @@ void playtestnote(int note, int ins, int chnnum, GTOBJECT *gt)
 void releasenote(int chnnum, GTOBJECT *gt)
 {
 	int c2 = getActualChannel(editorInfo.esnum, chnnum);	// 0-12
+	// A tap shorter than the hard restart would mask the coming key-on (gate & requestKeyOff): every tap must sound
+	if (gt->chn[c2].newnote)
+	{
+		gt->chn[c2].releasePending = 1;
+		return;
+	}
 	gt->chn[c2].gate = 0xfe;
 	gt->chn[c2].requestKeyOff = 0xfe;
 }
@@ -446,6 +453,14 @@ void playroutine(GTOBJECT *gt)
 		for (c = 0; c < MAX_PLAY_CH; c++)
 		{
 			int sidIndex = c / 3;
+
+			// The deferred release lands one frame after the key-on, so the SID sees the gate open
+			if (cptr->releasePending && !cptr->newnote)
+			{
+				cptr->releasePending = 0;
+				cptr->gate = 0xfe;
+				cptr->requestKeyOff = 0xfe;
+			}
 
 			iptr = &instr[cptr->instr];
 

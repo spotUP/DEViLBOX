@@ -41,6 +41,9 @@ function claimsDawNoteKey(e: KeyboardEvent): boolean {
   return !e.ctrlKey && !e.metaKey && NOTE_MAP[e.key.toLowerCase()] !== undefined;
 }
 
+/** Preview release timer per channel: a newer note on the channel cancels the older note's release, or it cuts the newer one off. */
+const previewOff = new Map<number, ReturnType<typeof setTimeout>>();
+
 const BOTTOM_PANELS = ['mixer', 'tables', 'monitor', 'presets', 'clips'] as const;
 
 export function useGTDAWKeyboardHandler(active: boolean): void {
@@ -293,9 +296,11 @@ export function useGTDAWKeyboardHandler(active: boolean): void {
 
       // Jam preview
       engine?.jamNoteOn(dawSelectedChannel, noteValue, currentInstrument);
-      setTimeout(() => {
+      clearTimeout(previewOff.get(dawSelectedChannel));
+      previewOff.set(dawSelectedChannel, setTimeout(() => {
+        previewOff.delete(dawSelectedChannel);
         engine?.jamNoteOff(dawSelectedChannel);
-      }, 200);
+      }, 200));
       return;
     }
   }, [active]);
