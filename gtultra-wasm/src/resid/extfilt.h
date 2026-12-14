@@ -60,6 +60,11 @@ protected:
   // State of filters.
   sound_sample Vlp[2]; // lowpass
   sound_sample Vhp[2]; // highpass
+  // Bits the >> 20 drops from dVhp, carried to the next step (DEViLBOX):
+  // without it Vhp stops tracking once w0hp*(Vlp - Vhp) < 2^20, leaving a
+  // wandering DC of up to ~1e4 units (~0.03 full scale) per filter instance,
+  // so per-voice stems would not sum to the mix.
+  sound_sample Vhp_rem[2];
   sound_sample Vo[2];
 
   // Cutoff frequencies.
@@ -103,7 +108,9 @@ void ExternalFilter::clock(sound_sample Vi,int LR)
   // Vhp = Vhp + w0hp*(Vlp - Vhp)*delta_t;
 
   sound_sample dVlp = (w0lp >> 8)*(Vi - Vlp[LR]) >> 12;
-  sound_sample dVhp = w0hp*(Vlp[LR] - Vhp[LR]) >> 20;
+  sound_sample hp = w0hp*(Vlp[LR] - Vhp[LR]) + Vhp_rem[LR];
+  sound_sample dVhp = hp >> 20;
+  Vhp_rem[LR] = hp - (dVhp << 20);
   Vo[LR] = Vlp[LR] - Vhp[LR];
   Vlp[LR] += dVlp;
   Vhp[LR] += dVhp;
@@ -143,7 +150,9 @@ void ExternalFilter::clock(cycle_count delta_t,
     // Vhp = Vhp + w0hp*(Vlp - Vhp)*delta_t;
 
     sound_sample dVlp = (w0lp*delta_t_flt >> 8)*(Vi - Vlp[LR]) >> 12;
-    sound_sample dVhp = w0hp*delta_t_flt*(Vlp[LR] - Vhp[LR]) >> 20;
+    sound_sample hp = w0hp*delta_t_flt*(Vlp[LR] - Vhp[LR]) + Vhp_rem[LR];
+    sound_sample dVhp = hp >> 20;
+    Vhp_rem[LR] = hp - (dVhp << 20);
     Vo[LR] = Vlp[LR] - Vhp[LR];
     Vlp[LR] += dVlp;
     Vhp[LR] += dVhp;

@@ -77,6 +77,7 @@ void ExternalFilter::reset()
 	{
 		Vlp[i] = 0;
 		Vhp[i] = 0;
+		Vhp_rem[i] = 0;
 	//	Vo[i] = 0;
 	}
 }

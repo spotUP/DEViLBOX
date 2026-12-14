@@ -46,6 +46,11 @@ SID::SID()
 	voice_tap[0] = voice_tap[1] = voice_tap[2] = 0;
 	voice_tap_pos = 0;
 	voice_tap_cap = 0;
+	voice_stem[0] = voice_stem[1] = voice_stem[2] = 0;
+	voice_stem_pos = 0;
+	voice_stem_cap = 0;
+	stem_prev[0] = stem_prev[1] = stem_prev[2] = 0;
+	split_stem_dc();
 	sampleL = 0;
 	sampleR = 0;
 	fir = 0;
@@ -77,6 +82,17 @@ SID::~SID()
 // ----------------------------------------------------------------------------
 // Set chip model.
 // ----------------------------------------------------------------------------
+// Each stem takes a third of the mixer DC offsets, so the three stems sum to
+// the main mix exactly and each stem stays near zero (the main path removes
+// the DC through mixer_DC when the external filter is disabled).
+void SID::split_stem_dc()
+{
+	for (int v = 0; v < 3; v++) {
+		stem_filter[v].mixer_DC = filter.mixer_DC / 3 + (v == 0 ? filter.mixer_DC % 3 : 0);
+		stem_extfilt[v].mixer_DC = extfilt.mixer_DC / 3 + (v == 0 ? extfilt.mixer_DC % 3 : 0);
+	}
+}
+
 void SID::set_chip_model(chip_model model)
 {
 	for (int i = 0; i < 3; i++) {
@@ -85,6 +101,11 @@ void SID::set_chip_model(chip_model model)
 
 	filter.set_chip_model(model);
 	extfilt.set_chip_model(model);
+	for (int v = 0; v < 3; v++) {
+		stem_filter[v].set_chip_model(model);
+		stem_extfilt[v].set_chip_model(model);
+	}
+	split_stem_dc();
 }
 
 
@@ -98,6 +119,7 @@ void SID::reset()
 	}
 	filter.reset();
 	extfilt.reset();
+	for (int v = 0; v < 3; v++) { stem_filter[v].reset(); stem_extfilt[v].reset(); }
 
 	bus_value = 0;
 	bus_value_ttl = 0;
@@ -128,6 +150,46 @@ void SID::set_voice_tap(short *v0, short *v1, short *v2, int cap)
 	voice_tap[2] = v2;
 	voice_tap_pos = 0;
 	voice_tap_cap = cap;
+}
+
+void SID::set_voice_stems(short *v0, short *v1, short *v2, int cap)
+{
+	voice_stem[0] = v0;
+	voice_stem[1] = v1;
+	voice_stem[2] = v2;
+	voice_stem_pos = 0;
+	voice_stem_cap = cap;
+}
+
+// Left side of each voice's stem, scaled and clipped like output().
+void SID::stem_sample(short *dst)
+{
+	const int range = 1 << 16;
+	const int half = range >> 1;
+	for (int v = 0; v < 3; v++) {
+		int o = stem_extfilt[v].output(0) / ((4095 * 255 >> 7) * 3 * 15 * 2 / range);
+		if (o >= half) o = half - 1;
+		if (o < -half) o = -half;
+		dst[v] = (short)o;
+	}
+}
+
+// Each stem filter hears one voice (left side only: the bridge mixes only the
+// left buffer of every chip) and no EXT IN.
+void SID::clock_stems(const float *voiceLR)
+{
+	for (int v = 0; v < 3; v++) {
+		stem_filter[v].clock(v == 0 ? voiceLR[0] : 0, v == 1 ? voiceLR[1] : 0, v == 2 ? voiceLR[2] : 0, 0, 0);
+		stem_extfilt[v].clock(stem_filter[v].output(0), 0);
+	}
+}
+
+void SID::clock_stems(cycle_count delta_t, const float *voiceLR)
+{
+	for (int v = 0; v < 3; v++) {
+		stem_filter[v].clock(delta_t, v == 0 ? voiceLR[0] : 0, v == 1 ? voiceLR[1] : 0, v == 2 ? voiceLR[2] : 0, 0, 0);
+		stem_extfilt[v].clock(delta_t, stem_filter[v].output(0), 0);
+	}
 }
 
 void SID::tap_voices()
@@ -302,15 +364,19 @@ void SID::write(reg8 offset, reg8 value)
 		break;
 	case 0x15:
 		filter.writeFC_LO(value);
+		for (int v = 0; v < 3; v++) stem_filter[v].writeFC_LO(value);
 		break;
 	case 0x16:
 		filter.writeFC_HI(value);
+		for (int v = 0; v < 3; v++) stem_filter[v].writeFC_HI(value);
 		break;
 	case 0x17:
 		filter.writeRES_FILT(value);
+		for (int v = 0; v < 3; v++) stem_filter[v].writeRES_FILT(value);
 		break;
 	case 0x18:
 		filter.writeMODE_VOL(value);
+		for (int v = 0; v < 3; v++) stem_filter[v].writeMODE_VOL(value);
 		break;
 	default:
 		break;
@@ -440,6 +506,7 @@ void SID::write_state(const State& state)
 void SID::enable_filter(bool enable)
 {
 	filter.enable_filter(enable);
+	for (int v = 0; v < 3; v++) stem_filter[v].enable_filter(enable);
 }
 
 
@@ -449,6 +516,7 @@ void SID::enable_filter(bool enable)
 void SID::enable_external_filter(bool enable)
 {
 	extfilt.enable_filter(enable);
+	for (int v = 0; v < 3; v++) stem_extfilt[v].enable_filter(enable);
 }
 
 
@@ -724,6 +792,7 @@ void SID::clock()
 		// Clock external filter.
 		extfilt.clock(filter.output(i), i);
 	}
+	if (voice_stem[0]) clock_stems(voiceLR);
 }
 
 
@@ -829,6 +898,7 @@ void SID::clock(cycle_count delta_t)
 		// Clock external filter.
 		extfilt.clock(delta_t, filter.output(i), i);
 	}
+	if (voice_stem[0]) clock_stems(delta_t, voiceLR);
 }
 
 
@@ -889,6 +959,12 @@ int SID::clock_fast(cycle_count& delta_t, short* buf, int n, int bufferHalfSize,
 
 		output(&L, &R);
 		tap_voices();
+		if (voice_stem[0] && voice_stem_pos < voice_stem_cap) {
+			short st[3];
+			stem_sample(st);
+			for (int v = 0; v < 3; v++) voice_stem[v][voice_stem_pos] = st[v];
+			voice_stem_pos++;
+		}
 		buf[s *interleave] = L;
 		buf[bufferHalfSize + (s*interleave)] = R;
 
@@ -936,6 +1012,7 @@ int SID::clock_interpolate(cycle_count& delta_t, short* buf, int n, int bufferHa
 		if (i < delta_t_sample) {
 			//	sample_prev = output();
 			output(&sample_prevL, &sample_prevR);
+			if (voice_stem[0]) stem_sample(stem_prev);
 			clock();
 		}
 
@@ -945,6 +1022,16 @@ int SID::clock_interpolate(cycle_count& delta_t, short* buf, int n, int bufferHa
 
 		output(&sample_nowL, &sample_nowR);
 		tap_voices();
+		if (voice_stem[0]) {
+			short st[3];
+			stem_sample(st);
+			for (int v = 0; v < 3; v++) {
+				if (voice_stem_pos < voice_stem_cap)
+					voice_stem[v][voice_stem_pos] = stem_prev[v] + (sample_offset*(st[v] - stem_prev[v]) >> FIXP_SHIFT);
+				stem_prev[v] = st[v];
+			}
+			if (voice_stem_pos < voice_stem_cap) voice_stem_pos++;
+		}
 
 		//		short sample_now = output();
 		buf[s *interleave] = sample_prevL + (sample_offset*(sample_nowL - sample_prevL) >> FIXP_SHIFT);
@@ -960,6 +1047,7 @@ int SID::clock_interpolate(cycle_count& delta_t, short* buf, int n, int bufferHa
 	if (i < delta_t) {
 		//	sample_prev = output();
 		output(&sample_prevL, &sample_prevR);
+		if (voice_stem[0]) stem_sample(stem_prev);
 		clock();
 	}
 	sample_offset -= delta_t << FIXP_SHIFT;

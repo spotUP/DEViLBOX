@@ -18,6 +18,8 @@ class GTUltraProcessor extends AudioWorkletProcessor {
     // Per-voice audio for the oscilloscopes and channel meters (enableOsc)
     this.oscEnabled = false;
     this._stream = null;
+    // Isolation slots (worklets/channel-outputs.js): outputs 1..4 carry the voices taken out of output 0
+    this._outs = globalThis.DevilboxChannelOutputs ? new globalThis.DevilboxChannelOutputs() : null;
 
     // Wrapped WASM functions
     this._init = null;
@@ -29,6 +31,7 @@ class GTUltraProcessor extends AudioWorkletProcessor {
   }
 
   async handleMessage(msg) {
+    if (this._outs && this._outs.handleMessage(msg)) return;
     switch (msg.type) {
       case 'init': {
         try {
@@ -81,6 +84,11 @@ class GTUltraProcessor extends AudioWorkletProcessor {
           this._getMaxChannels = this._getChannelCount;
           // Each SID voice's own output, written by reSID beside the mix
           this._getVoiceTap = this.module.cwrap('gt_get_voice_tap', 'number', ['number']);
+          // Per-voice filtered stems that sum to the mix (reSID stem filters), for the isolation slots
+          if (this.module._gt_get_stem) {
+            this._enableStems = this.module.cwrap('gt_enable_stems', null, ['number']);
+            this._getStem = this.module.cwrap('gt_get_stem', 'number', ['number', 'number']);
+          }
           this._getVoiceTapCount = this.module.cwrap('gt_get_voice_tap_count', 'number', ['number']);
 
           // Editing
@@ -579,6 +587,7 @@ class GTUltraProcessor extends AudioWorkletProcessor {
       outL[start + i] = heapF32[offL + i];
       if (outR !== outL) outR[start + i] = heapF32[offR + i];
     }
+    this.routeStems(outL, outR, start, len, heapF32);
 
     // Per-voice audio (worklets/channel-stream.js): the voices reSID just
     // rendered, 3 per SID chip, in channel order.
@@ -598,8 +607,35 @@ class GTUltraProcessor extends AudioWorkletProcessor {
     }
   }
 
+  /**
+   * Isolation slots: voices in a slot leave the main mix (output 0) and play on
+   * outputs 1..4 (public/deepsid/SIDVoiceRouter.worklet.js sidVoiceRoute). The
+   * stems are reSID's per-voice filtered outputs and sum to the mix; the
+   * filter's DC and digi playback stay in the main mix.
+   */
+  routeStems(outL, outR, start, len, heapF32) {
+    const masks = this._outs && this._outs.slotMasks;
+    const want = !!(masks && this._getStem && globalThis.sidVoiceRoute && (masks[0] | masks[1] | masks[2] | masks[3]));
+    if (want !== !!this._stemsOn && this._enableStems) {
+      this._enableStems(want ? 1 : 0);
+      this._stemsOn = want;
+      return; // the stems start with the next render
+    }
+    if (!want || !this._outputs) return;
+    const voices = this._getMaxChannels ? this._getMaxChannels() : 3;
+    const input = [outL.subarray(start, start + len), outR.subarray(start, start + len)];
+    for (let v = 0; v < voices; v++) {
+      input.push(heapF32.subarray(this._getStem(v, 0) >> 2, (this._getStem(v, 0) >> 2) + len));
+      input.push(heapF32.subarray(this._getStem(v, 1) >> 2, (this._getStem(v, 1) >> 2) + len));
+    }
+    const outs = this._outputs.map((o) => o.map((ch) => ch.subarray(start, start + len)));
+    globalThis.sidVoiceRoute(input, voices, masks, outs, len);
+  }
+
   process(inputs, outputs) {
     if (!this.ready) return true;
+    for (let o = 1; o < outputs.length; o++) for (const ch of outputs[o]) ch.fill(0);
+    this._outputs = outputs;
 
     // Count down jam release and deactivate when done
     if (this.jamReleaseCountdown > 0) {

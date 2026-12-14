@@ -22,6 +22,9 @@ export async function gtUltraPlay(): Promise<boolean> {
   const ctx = Tone.getContext().rawContext as AudioContext;
   if (ctx.state !== 'running') await ctx.resume();
   resetFormatPlaybackState();
+  // The engine isolates voices (master effects aimed at channels); lazy import keeps the store graph acyclic
+  const { registerLoadedSongEngine } = await import('@engine/replayer/NativeEngineRouting');
+  registerLoadedSongEngine(gtEngine);
   gtEngine.play();
   gtStore.setPlaying(true);
   setFormatPlaybackPlaying(true);

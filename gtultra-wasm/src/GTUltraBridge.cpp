@@ -593,6 +593,23 @@ int gt_get_voice_tap_count(int voice) {
     return sid_voice_tap_count(voice / 3);
 }
 
+/* Per-voice filtered stems for channel isolation: off until the worklet
+ * isolates a voice. Voice v's stem goes to the side its chip is mixed to in
+ * gt_render_audio, so the stems sum to the mix (minus mixer DC / digi). */
+static short gt_voice_stem[12][GT_TAP_CAP];
+static float gt_stem_out[12][2][GT_TAP_CAP];
+static int gt_stems_enabled = 0;
+
+EMSCRIPTEN_KEEPALIVE
+void gt_enable_stems(int on) { gt_stems_enabled = on ? 1 : 0; }
+
+/* Stereo float stem of voice v from the last render: [0] left, [1] right. */
+EMSCRIPTEN_KEEPALIVE
+float* gt_get_stem(int voice, int side) {
+    if (voice < 0 || voice >= 12 || side < 0 || side > 1) return 0;
+    return gt_stem_out[voice][side];
+}
+
 EMSCRIPTEN_KEEPALIVE
 void gt_render_audio(float* outL, float* outR, int frames) {
     /* Render audio via reSID into temp buffers then convert to float */
@@ -618,6 +635,7 @@ void gt_render_audio(float* outL, float* outR, int frames) {
 
     /* Per-voice scope taps: the chips write each voice's output beside the mix */
     sid_set_voice_taps(&gt_voice_tap[0][0], GT_TAP_CAP);
+    sid_set_voice_stems(gt_stems_enabled ? &gt_voice_stem[0][0] : 0, GT_TAP_CAP);
 
     /* Run play routine + fill SID buffer */
     sid_fillbuffer(sid0buf, sid1buf, sid2buf, sid3buf, samplesToRender, samplesToRender, editorInfo.adparam);
@@ -643,6 +661,20 @@ void gt_render_audio(float* outL, float* outR, int frames) {
         int r = (gt_sid_count >= 2 ? sid1buf[i] : sid0buf[i]) + (gt_sid_count >= 4 ? sid3buf[i] : 0);
         outL[i] = l / 32768.0f;
         outR[i] = r / 32768.0f;
+    }
+
+    /* Same chip-to-side mixing as above, per voice. */
+    if (gt_stems_enabled) {
+        for (int v = 0; v < gt_sid_count * 3 && v < 12; v++) {
+            int chip = v / 3;
+            float onL = (chip == 0 || chip == 2) ? 1.0f : 0.0f;
+            float onR = (chip == 1 || chip == 3 || (chip == 0 && gt_sid_count < 2)) ? 1.0f : 0.0f;
+            for (int i = 0; i < samplesToRender; i++) {
+                float x = gt_voice_stem[v][i] / 32768.0f;
+                gt_stem_out[v][0][i] = x * onL;
+                gt_stem_out[v][1][i] = x * onR;
+            }
+        }
     }
 }
 

@@ -295,6 +295,19 @@ void sid_set_voice_taps(short *tap, int cap)
 	}
 }
 
+// Point every existing chip's filtered voice stems at stem[chip*3+voice]
+// (cap samples each) and restart them. stem == NULL turns them off.
+void sid_set_voice_stems(short *stem, int cap)
+{
+	SID *chips[4] = { sid, sid2, sid3, sid4 };
+	for (int c = 0; c < 4; c++)
+	{
+		if (!chips[c]) continue;
+		if (stem) chips[c]->set_voice_stems(stem + (c*3+0)*cap, stem + (c*3+1)*cap, stem + (c*3+2)*cap, cap);
+		else chips[c]->set_voice_stems(0, 0, 0, 0);
+	}
+}
+
 // Samples the chip's tap received since sid_set_voice_taps.
 int sid_voice_tap_count(int chip)
 {

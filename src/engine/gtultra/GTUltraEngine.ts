@@ -86,6 +86,9 @@ export class GTUltraEngine {
     if (!workletLoaded.has(this.context)) {
       // Shared per-voice stream (oscilloscopes, channel meters), before the engine's own worklet
       await this.context.audioWorklet.addModule(`${baseUrl}worklets/channel-stream.js`);
+      // Isolation slots: slot state (channel-outputs.js) and the stem router (sidVoiceRoute)
+      await this.context.audioWorklet.addModule(`${baseUrl}worklets/channel-outputs.js`);
+      await this.context.audioWorklet.addModule(`${baseUrl}deepsid/SIDVoiceRouter.worklet.js`);
       await this.context.audioWorklet.addModule(
         `${baseUrl}gtultra/GTUltra.worklet.js${CACHE_BUST}`
       );
@@ -115,8 +118,9 @@ export class GTUltraEngine {
 
     // Create worklet node
     this.workletNode = new AudioWorkletNode(this.context, 'gtultra-processor', {
-      outputChannelCount: [2],
-      numberOfOutputs: 1,
+      // Output 0 = mix, outputs 1..4 = isolation slots (GTUltra.worklet.js routeStems)
+      outputChannelCount: [2, 2, 2, 2, 2],
+      numberOfOutputs: 5,
     });
 
     this.workletNode.port.onmessage = (e) => this.handleMessage(e.data);
@@ -220,6 +224,30 @@ export class GTUltraEngine {
         this.callbacks.onSidData?.(msg.data as ArrayBuffer | null);
         break;
     }
+  }
+
+  // ── Channel isolation (IsolationCapableEngine, ChannelRoutedEffects) ──
+  // Channel c (chip c / 3, voice c % 3) is bit c of a slot mask.
+
+  getWorkletNode(): AudioWorkletNode | null { return this.disposed ? null : this.workletNode; }
+
+  getAudioContext(): AudioContext | null { return this.context; }
+
+  isAvailable(): boolean { return this.getWorkletNode() !== null; }
+
+  supportsIsolationSlots(): boolean { return this.getWorkletNode() !== null; }
+
+  /** GoatTracker has no per-channel dub outputs; the dub bus taps the whole mix. */
+  supportsDubSends(): boolean { return false; }
+
+  maxIsolationSlots(): number { return 4; }
+
+  addIsolation(slotIndex: number, channelMask: number): void {
+    this.post({ type: 'addIsolation', slotIndex, channelMask });
+  }
+
+  removeIsolation(slotIndex: number): void {
+    this.post({ type: 'removeIsolation', slotIndex });
   }
 
   private post(msg: Record<string, unknown>): void {

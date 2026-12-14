@@ -94,6 +94,15 @@ public:
   void set_voice_tap(short *v0, short *v1, short *v2, int cap);
   int voice_tap_count() const { return voice_tap_pos; }
 
+  // Per-voice filtered stems for channel isolation (DEViLBOX). Each voice
+  // also runs through its own copy of the filter + external filter (the
+  // filter is linear, so the three copies sum to the shared one), scaled
+  // like output(): the left side of the three stems sums to the left mix
+  // (each stem carries a third of the mixer DC; EXT IN is in no stem).
+  // Null = off (no extra work).
+  void set_voice_stems(short *v0, short *v1, short *v2, int cap);
+  int voice_stem_count() const { return voice_stem_pos; }
+
 protected:
   static double I0(double x);
   RESID_INLINE int clock_fast(cycle_count& delta_t, short* buf, int n, int bufferHalfSize,
@@ -110,6 +119,16 @@ protected:
   int voice_tap_pos;
   int voice_tap_cap;
   void tap_voices();
+  short *voice_stem[3];
+  int voice_stem_pos;
+  int voice_stem_cap;
+  short stem_prev[3];
+  Filter stem_filter[3];
+  ExternalFilter stem_extfilt[3];
+  void stem_sample(short *dst);
+  void clock_stems(const float *voiceLR);
+  void clock_stems(cycle_count delta_t, const float *voiceLR);
+  void split_stem_dc();
   Filter filter;
   ExternalFilter extfilt;
   Potentiometer potx;
