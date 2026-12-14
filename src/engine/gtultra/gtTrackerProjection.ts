@@ -120,7 +120,8 @@ export async function setProjectedPatterns(patterns: Pattern[]): Promise<void> {
 /** Move the grid to the playing order position when `mode` is the active editor. */
 export async function followPlayingPosition(mode: string, songPos: number): Promise<void> {
   if ((await import('@/stores/useFormatStore')).useFormatStore.getState().editorMode !== mode) return;
-  (await import('@/stores/useTrackerStore')).useTrackerStore.getState().setCurrentPattern(songPos, true);
+  // Position, not pattern: the order/position counter reads currentPositionIndex (projection: pattern i = position i).
+  (await import('@/stores/useTrackerStore')).useTrackerStore.getState().setCurrentPosition(songPos, true);
 }
 
 let installed = false;
