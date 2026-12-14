@@ -189,6 +189,12 @@ export function createSid303(cfg: Sid303Config, voice = 0): { slot: number; spee
   return slot ? { slot, speedPtr: installSid303(slot, cfg, voice) } : null;
 }
 
+/** Instrument gatetimer: hard restart 2 ticks before the next note (GoatTracker's standard).
+ *  The fetch value must be 1..tempo-1: value 0 (the old 0x40) makes the playroutine fetch a row only
+ *  every second row, so the 303 ran at half tempo against the drums and the row before a slide was cut short.
+ *  The hard restart also keeps the SID ADSR delay bug off the next attack; slides (command 3) skip it. */
+export const SID303_GATETIMER = 0x02;
+
 /**
  * Write the patch into GoatTracker instrument slots firstSlot..firstSlot+3, which must be empty
  * or already this SID 303 (createSid303 finds them). Table rows go only where no other instrument
@@ -203,8 +209,7 @@ export function installSid303(firstSlot: number, cfg: Sid303Config, voice = 0): 
   let speedPtr = useGTUltraStore.getState().instrumentData[firstSlot]?.speedPtr ?? 0;
   patch.voices.forEach((v, i) => {
     const a = createGoatTrackerAdapter(firstSlot + i);
-    // gatetimer 0x40: no automatic gate-off / hard restart before the next note (the wave program gates)
-    a.writeInstrument({ ad: v.ad, sr: v.sr, firstwave: v.firstwave, gatetimer: 0x40, vibdelay: 0 });
+    a.writeInstrument({ ad: v.ad, sr: v.sr, firstwave: v.firstwave, gatetimer: SID303_GATETIMER, vibdelay: 0 });
     if (v.wave) a.writeProgram('wave', v.wave.left.length, program(v.wave));
     else a.setTablePointer('wave', 0);
     a.writeProgram('filter', v.filter.left.length, program(v.filter));
