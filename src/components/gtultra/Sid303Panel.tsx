@@ -6,7 +6,7 @@ import React from 'react';
 import { Knob } from '@components/controls/Knob';
 import { Button } from '@components/ui/Button';
 import { useGTUltraStore } from '@stores/useGTUltraStore';
-import { DEFAULT_SID303, createSid303, findFreeSid303Slot, getSid303, installSid303, setSid303Knob, type Sid303Config, type Sid303KnobKey } from '@/lib/gtultra/sid303';
+import { DEFAULT_SID303, createSid303, createSidDrumKit, findFreeSid303Slot, getSid303, installSid303, setSid303Knob, type Sid303Config, type Sid303KnobKey } from '@/lib/gtultra/sid303';
 
 const KNOBS: Array<[Sid303KnobKey, string]> = [
   ['cutoff', 'Cutoff'], ['resonance', 'Resonance'], ['envMod', 'Envelope Modulation'], ['decay', 'Decay'],
@@ -30,6 +30,10 @@ export const Sid303Panel: React.FC<{ slot: number }> = ({ slot }) => {
       if (!made) return;
       if (made.slot !== slot) useGTUltraStore.getState().setCurrentInstrument(made.slot);
     };
+    const createKit = () => {
+      const made = createSidDrumKit();
+      if (made && made.slot !== slot) useGTUltraStore.getState().setCurrentInstrument(made.slot);
+    };
     return (
       <div className="p-4 flex flex-col gap-3 items-start">
         <div className="text-[10px] font-mono text-text-secondary">
@@ -39,6 +43,9 @@ export const Sid303Panel: React.FC<{ slot: number }> = ({ slot }) => {
         </div>
         <Button variant="primary" size="sm" disabled={!free} onClick={create}>
           {free ? `Create SID 303 in instruments ${hex(free)} to ${hex(free + 3)}` : 'Create SID 303'}
+        </Button>
+        <Button variant="default" size="sm" disabled={!free} onClick={createKit}>
+          {free ? `Create SID drum kit (kick, three hats) in instruments ${hex(free)} to ${hex(free + 3)}` : 'Create SID drum kit'}
         </Button>
       </div>
     );

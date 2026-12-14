@@ -27,8 +27,13 @@ export interface Sid303Config {
   gateLength: number;
 }
 
+/**
+ * Defaults reproduce LMan's main 303 patch (Age_We_Aceeed_SCC_Extended, 8580; study in
+ * thoughts/shared/research/2026-12-14-lman-sid303-study.md): base cutoff register 4, resonance 15,
+ * no filter envelope on normal notes, accent peak +13 (his A2), back to the base 80 ms after onset.
+ */
 export const DEFAULT_SID303: Sid303Config = {
-  waveform: 'saw', cutoff: 0.5, resonance: 0.7, envMod: 0.5, decay: 0.3, accent: 0.7, slideTime: 0.16, gateLength: 0.2,
+  waveform: 'saw', cutoff: 4 / 64, resonance: 1, envMod: 0, decay: 0.3, accent: 13 / 32, slideTime: 0.16, gateLength: 0.2,
 };
 
 export type SidChipModel = 0 | 1; // 0 = 6581, 1 = 8580
@@ -64,17 +69,7 @@ export interface Sid303Patch {
 
 const PAL_CLOCK = 985248;
 const noteHz = (gtNote: number) => 16.3516 * Math.pow(2, gtNote / 12); // GoatTracker note 0 = C-0
-const ACCENT_DECAY_MS = 100; // the 303 snaps the filter envelope to its shortest decay on accent
 const MAX_FILTER_ROWS = 40;
-/**
- * Per chip model: shift of the base cutoff (octaves) and filter envelope depth (octaves at Envelope
- * Modulation 1). Fitted to DB303 renders; numbers in thoughts/shared/plans/2026-12-14-sid-303-and-dub-siren.md.
- */
-export const SID303_CALIBRATION: Record<SidChipModel, { baseOctaves: number; envOctaves: number }> = {
-  0: { baseOctaves: -1.5, envOctaves: 6 },
-  1: { baseOctaves: -1.5, envOctaves: 6 },
-};
-
 /**
  * DB303 resonance (0..1) to the SID resonance nibble. Measured resonance-peak prominence (C-2 saw,
  * cutoff 866 Hz, max harmonic gain over resonance 0, minus the fundamental's): DB303 reaches 65/85/95
@@ -90,47 +85,77 @@ export function resonanceRegister(r: number): number {
   return 15;
 }
 
-/** 303 filter envelope as a GoatTracker filter program: set, then run-length coded per-frame steps. */
-function filterProgram(baseHz: number, peakOctaves: number, decayMs: number, resonance: number, voiceMask: number, model: SidChipModel, fps: number): Sid303Rows {
-  const tau = (decayMs / 1000) * fps / Math.LN10; // decay time = fall to 10 percent
-  const reg = (frame: number) => hzToCutoffRegister(baseHz * Math.pow(2, peakOctaves * Math.exp(-frame / tau)), model);
-  const base = hzToCutoffRegister(baseHz, model);
-  const left = [0x90, 0x00]; // low pass + resonance/routing, then the peak in the same frame
-  const right = [(resonanceRegister(resonance) << 4) | (voiceMask & 7), reg(0)];
-  let prev = reg(0), runSpeed = 0, runLen = 0;
+/** Base cutoff register (knob 0..1 = register 0..64; LMan automates his base between 3 and 31). */
+export const sid303BaseRegister = (cutoff: number) => Math.round(Math.max(0, Math.min(1, cutoff)) * 64);
+/** Envelope depth in cutoff register units ADDED to the base: Envelope Modulation for every note, plus Accent on accents (LMan: +6/+13/+29). */
+const depthRegisters = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 32);
+/** Time from the onset back to the base cutoff: 20 ms .. 2 s, 0.3 = 80 ms (LMan: base 17 frames at 200 Hz after gate-on). */
+export const sid303DecayMs = (decay: number) => 20 * Math.pow(100, decay);
+/** LMan holds the peak for 2 frames at 200 Hz (10 ms) before the linear fall. */
+const PEAK_HOLD_MS = 5;
+
+/**
+ * Cutoff register per player frame: peak on the onset frame, held, then a straight line (in register
+ * units, LMan's per-frame -1 steps) down to the base at decayMs. Frame 0 = onset.
+ */
+export function sid303CutoffCurve(base: number, depth: number, decayMs: number, fps: number): number[] {
+  const out: number[] = [];
+  for (let f = 0; ; f++) {
+    const t = (f * 1000) / fps;
+    const v = t <= PEAK_HOLD_MS ? base + depth : Math.max(base, Math.round(base + depth - (depth * (t - PEAK_HOLD_MS)) / Math.max(1, decayMs - PEAK_HOLD_MS)));
+    out.push(Math.min(255, v));
+    if (v <= base) return out;
+  }
+}
+
+/** Per-frame cutoff values as filter table rows: set the first, then run-length coded modulation, land on the last, stop. */
+function cutoffRows(values: number[], left: number[], right: number[]): void {
+  left.push(0x00); right.push(values[0]);
+  let runSpeed = 0, runLen = 0;
   const flush = () => { if (runLen) { left.push(runLen); right.push(runSpeed & 0xff); runLen = 0; } };
-  for (let f = 1; prev > base && left.length < MAX_FILTER_ROWS; f++) {
-    const next = Math.max(base, Math.min(prev, reg(f)));
-    const speed = next - prev;
+  for (let f = 1; f < values.length - 1 && left.length < MAX_FILTER_ROWS; f++) {
+    const speed = values[f] - values[f - 1];
     if (speed !== runSpeed || runLen === 0x7f) flush();
-    runSpeed = speed; runLen++; prev = next;
+    runSpeed = speed; runLen++;
   }
   flush();
-  left.push(0x00, 0xff); right.push(base, 0x00); // land exactly on the base, stop
+  if (values.length > 1) { left.push(0x00); right.push(values[values.length - 1]); }
+  left.push(0xff); right.push(0x00);
+}
+
+/** 303 filter envelope as a GoatTracker filter program: low pass + resonance/routing, then the cutoff curve. */
+function filterProgram(base: number, depth: number, decayMs: number, resonance: number, voiceMask: number, fps: number): Sid303Rows {
+  const left = [0x90], right = [(resonanceRegister(resonance) << 4) | (voiceMask & 7)];
+  cutoffRows(depth > 0 ? sid303CutoffCurve(base, depth, decayMs, fps) : [base], left, right);
   return { left, right };
 }
 
+/** LMan's envelopes: normal AD $12 SR $29, accent AD $19 SR $90 (louder, longer decay, sustain 9). */
+export const SID303_ADSR = { normal: { ad: 0x12, sr: 0x29 }, accent: { ad: 0x19, sr: 0x90 } } as const;
+
 export function compileSid303(cfg: Sid303Config, model: SidChipModel, voiceMask = 1, fps = 50): Sid303Patch {
+  void model; // the LMan law is in register units, measured on the 8580; the 6581 plays the same registers
   const square = cfg.waveform === 'square';
   // GoatTracker runs the filter program (top of the frame) and the wave table from the frame after
   // note init, like its C64 player. So the note-on frame keeps the gate off and the wave table's
-  // first row opens it: the attack and the filter envelope peak land on the same frame.
+  // first row opens it: the attack and the filter envelope peak land on the same frame. LMan opens
+  // the gate 5 ms (one 200 Hz frame, control $01) before the waveform; at 50 Hz that pre-gate frame
+  // would cost 20 ms of an 80 ms note, so the gate and the waveform start together here.
   const wave = square ? 0x41 : 0x21;
   const firstwave = wave & 0xfe;
-  const cal = SID303_CALIBRATION[model];
-  const baseHz = 314 * Math.pow(2394 / 314, cfg.cutoff) * Math.pow(2, cal.baseOctaves);
-  const decayMs = 100 * Math.pow(10, cfg.decay); // fitted: DB303 brightness falls about twice as fast as its nominal 200-2000 ms
-  const res = cfg.resonance;
-  const normalFilter = filterProgram(baseHz, cfg.envMod * cal.envOctaves, decayMs, res, voiceMask, model, fps);
-  const accentFilter = filterProgram(baseHz, cfg.envMod * cal.envOctaves + cfg.accent, ACCENT_DECAY_MS, res, voiceMask, model, fps);
+  const base = sid303BaseRegister(cfg.cutoff);
+  const decayMs = sid303DecayMs(cfg.decay);
+  const normalDepth = depthRegisters(cfg.envMod);
+  const normalFilter = filterProgram(base, normalDepth, decayMs, cfg.resonance, voiceMask, fps);
+  const accentFilter = filterProgram(base, normalDepth + depthRegisters(cfg.accent), decayMs, cfg.resonance, voiceMask, fps);
+  // wave-table delay before the gate-off row; 0.2 = gate up 4 of 6 frames at tempo 6 (LMan: 16 of 24 at 200 Hz)
   const gateFrames = Math.max(1, Math.min(15, Math.round(1 + cfg.gateLength * 14)));
-  const gated: Sid303Rows = { left: [wave, gateFrames, firstwave, 0xff], right: [0x80, 0x80, 0x80, 0x00] };
+  // Measured by trace (sid303Lman.test.ts): a delay row of N keeps the gate open N + 2 frames.
+  const hold = gateFrames > 2 ? [gateFrames - 2] : gateFrames === 2 ? [wave] : [];
+  const gated: Sid303Rows = { left: [wave, ...hold, firstwave, 0xff], right: [0x80, ...hold.map(() => 0x80), 0x80, 0x00] };
   const heldRows: Sid303Rows = { left: [wave, 0xff], right: [0x80, 0x00] };
-  // The SID has no velocity: the envelope always attacks to 15, the sustain level is the VCA level.
-  // Normal note: drop to the sustain at once. Accent: same sustain, slow decay = louder first ~200 ms.
-  const sr = ((15 - Math.round(cfg.accent * 7)) << 4) | 1;
   const voice = (accent: boolean, held: boolean): Sid303Voice => ({
-    ad: accent ? 0x09 : 0x00, sr, firstwave,
+    ...(accent ? SID303_ADSR.accent : SID303_ADSR.normal), firstwave,
     wave: held ? heldRows : gated,
     filter: accent ? accentFilter : normalFilter,
   });
@@ -158,27 +183,43 @@ const KNOB_KEYS = ['cutoff', 'resonance', 'envMod', 'decay', 'accent', 'slideTim
 const hex2 = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).toUpperCase().padStart(2, '0');
 /**
  * The knob values ride in the four instrument names, the only free-text field a .sng keeps,
- * so a saved song reopens with its knobs: "303 ccrreedd" (cutoff, resonance, envelope
- * modulation, decay), "303A aassggw" (accent, slide, gate, waveform*4 + filter channel).
+ * so a saved song reopens with its knobs: "303L ccrreedd" (cutoff, resonance, envelope
+ * modulation, decay), "303M aassggw" (accent, slide, gate, waveform*4 + filter channel).
+ * Sets named "303 " / "303A " come from the compiler before the LMan law (Hz cutoff, exponential
+ * decay, envelope on every note); getSid303 converts their knobs.
  */
-function sid303Names(cfg: Sid303Config, voice: number): [string, string, string, string] {
+export function sid303Names(cfg: Sid303Config, voice: number): [string, string, string, string] {
   const k = KNOB_KEYS.map(key => hex2(cfg[key]));
   const wv = ((cfg.waveform === 'square' ? 4 : 0) | (voice & 3)).toString(16).toUpperCase();
-  return [`303 ${k.slice(0, 4).join('')}`, `303A ${k.slice(4).join('')}${wv}`, '303 Slide', '303A Slide'];
+  return [`303L ${k.slice(0, 4).join('')}`, `303M ${k.slice(4).join('')}${wv}`, '303L Slide', '303M Slide'];
+}
+
+/** Knobs of a pre-LMan set in the LMan law: same base cutoff and decay time, envelope on accents only. */
+function fromLegacyKnobs(old: Sid303Config, model: SidChipModel): Sid303Config {
+  const oldBaseHz = 314 * Math.pow(2394 / 314, old.cutoff) * Math.pow(2, -1.5);
+  const oldDecayMs = 100 * Math.pow(10, old.decay);
+  return {
+    ...old,
+    cutoff: hzToCutoffRegister(oldBaseHz, model) / 64,
+    decay: Math.max(0, Math.min(1, Math.log(oldDecayMs / 20) / Math.log(100))),
+    envMod: DEFAULT_SID303.envMod,
+    accent: DEFAULT_SID303.accent,
+  };
 }
 
 /** Knob values of the SID 303 whose first instrument is `firstSlot`, read back from the instrument names; undefined if it is not one. */
-export function getSid303(firstSlot: number): { cfg: Sid303Config; voice: number } | undefined {
-  const data = useGTUltraStore.getState().instrumentData;
-  const a = /^303 ([0-9A-F]{8})$/.exec(data[firstSlot]?.name ?? '');
-  const b = /^303A ([0-9A-F]{6})([0-7])$/.exec(data[firstSlot + 1]?.name ?? '');
-  if (!a || !b) return undefined;
-  const bytes = (a[1] + b[1]).match(/../g)!.map(h => parseInt(h, 16) / 255);
+export function getSid303(firstSlot: number): { cfg: Sid303Config; voice: number; legacy: boolean } | undefined {
+  const { instrumentData: data, sidModel } = useGTUltraStore.getState();
+  const a = /^303(L?) ([0-9A-F]{8})$/.exec(data[firstSlot]?.name ?? '');
+  const b = /^303([AM]) ([0-9A-F]{6})([0-7])$/.exec(data[firstSlot + 1]?.name ?? '');
+  const legacy = a?.[1] === '' && b?.[1] === 'A';
+  if (!a || !b || (!legacy && !(a[1] === 'L' && b[1] === 'M'))) return undefined;
+  const bytes = (a[2] + b[2]).match(/../g)!.map(h => parseInt(h, 16) / 255);
   const cfg = { ...DEFAULT_SID303 };
   KNOB_KEYS.forEach((key, i) => { cfg[key] = bytes[i]; });
-  const wv = parseInt(b[2], 16);
+  const wv = parseInt(b[3], 16);
   cfg.waveform = wv & 4 ? 'square' : 'saw';
-  return { cfg, voice: Math.min(2, wv & 3) };
+  return { cfg: legacy ? fromLegacyKnobs(cfg, sidModel as SidChipModel) : cfg, voice: Math.min(2, wv & 3), legacy };
 }
 
 /** Instruments and speed-table rows that pattern cells play (commands 1-4 take a speed-table pointer). */
@@ -209,11 +250,10 @@ export function createSid303(cfg: Sid303Config, voice = 0): { slot: number; spee
   return slot ? { slot, speedPtr: installSid303(slot, cfg, voice) } : null;
 }
 
-/** Instrument gatetimer: hard restart 2 ticks before the next note (GoatTracker's standard).
- *  The fetch value must be 1..tempo-1: value 0 (the old 0x40) makes the playroutine fetch a row only
- *  every second row, so the 303 ran at half tempo against the drums and the row before a slide was cut short.
- *  The hard restart also keeps the SID ADSR delay bug off the next attack; slides (command 3) skip it. */
-export const SID303_GATETIMER = 0x02;
+/** Instrument gatetimer $41: fetch the next row 1 tick early (must be 1..tempo-1; value 0 halves
+ *  the tempo), bit 6 = no gate-off and no hard restart at the fetch. LMan uses no hard restart; the
+ *  wave table's gate-off row sets the note length, and slides (command 3) keep the gate. */
+export const SID303_GATETIMER = 0x41;
 
 /**
  * Write the patch into GoatTracker instrument slots firstSlot..firstSlot+3, which must be empty
@@ -225,14 +265,9 @@ export function installSid303(firstSlot: number, cfg: Sid303Config, voice = 0): 
   const names = sid303Names(cfg, voice);
   const model = useGTUltraStore.getState().sidModel as SidChipModel;
   const patch = compileSid303(cfg, model, voiceMask);
-  const program = (rows: Sid303Rows) => () => rows;
   let speedPtr = useGTUltraStore.getState().instrumentData[firstSlot]?.speedPtr ?? 0;
   patch.voices.forEach((v, i) => {
-    const a = createGoatTrackerAdapter(firstSlot + i);
-    a.writeInstrument({ ad: v.ad, sr: v.sr, firstwave: v.firstwave, gatetimer: SID303_GATETIMER, vibdelay: 0 });
-    a.writeProgram('wave', v.wave.left.length, program(v.wave));
-    a.writeProgram('filter', v.filter.left.length, program(v.filter));
-    if (patch.pulse) a.writeProgram('pulse', patch.pulse.left.length, program(patch.pulse));
+    const a = writeGTVoice(firstSlot + i, v, patch.pulse, names[i]);
     if (i === 0) {
       if (!speedPtr) {
         const t = a.readTable('speed');
@@ -246,9 +281,58 @@ export function installSid303(firstSlot: number, cfg: Sid303Config, voice = 0): 
       }
     }
     a.setTablePointer('speed', speedPtr);
-    writeGTInstrumentName(firstSlot + i, names[i]);
   });
   return speedPtr;
+}
+
+/** One GoatTracker instrument from a compiled voice (gatetimer $41, tables where free), named. */
+function writeGTVoice(slot: number, v: Sid303Voice | SidDrumVoice, pulse: Sid303Rows | null, name: string) {
+  const program = (rows: Sid303Rows) => () => rows;
+  const a = createGoatTrackerAdapter(slot);
+  a.writeInstrument({ ad: v.ad, sr: v.sr, firstwave: v.firstwave, gatetimer: SID303_GATETIMER, vibdelay: 0 });
+  a.writeProgram('wave', v.wave.left.length, program(v.wave));
+  if (v.filter) a.writeProgram('filter', v.filter.left.length, program(v.filter));
+  if (pulse) a.writeProgram('pulse', pulse.left.length, program(pulse));
+  writeGTInstrumentName(slot, name);
+  return a;
+}
+
+export interface SidDrumVoice { name: string; ad: number; sr: number; firstwave: number; wave: Sid303Rows; filter: Sid303Rows | null; pulse: Sid303Rows | null }
+
+/** GoatTracker wave-table absolute note (right byte $80 + note, C-0 = 0). */
+const absNote = (name: string) => {
+  const m = /^([A-G])(#?)(\d)$/.exec(name)!;
+  return 0x80 + 'C D EF G A B'.indexOf(m[1]) + (m[2] ? 1 : 0) + 12 * Number(m[3]);
+};
+
+/**
+ * LMan's SID drums (study section "Drums") at 50 Hz, one 200 Hz frame group per GoatTracker frame.
+ * Kick: test-bit reset with the gate off on the init frame, noise click at A#7, pulse drop A-3 to
+ * D#2, sawtooth tail at A-1, gate off at 80 ms; filter 32 resonance 0 on voices 1+2, then 16 with
+ * resonance 8 falling to 2 (LMan routes $03: the kick on voice 2 shares the 303's filter on voice 1).
+ * Hats: noise at F#7/A#7, unfiltered, one short gate; Tick starts from the test bit; Soft swells.
+ */
+export function compileSidDrumKit(): SidDrumVoice[] {
+  const rows = (pairs: Array<[number, number]>): Sid303Rows => ({ left: pairs.map(p => p[0]), right: pairs.map(p => p[1]) });
+  return [
+    {
+      name: 'SID Kick', ad: 0x1f, sr: 0xf0, firstwave: 0x08,
+      wave: rows([[0x81, absNote('A#7')], [0x41, absNote('A3')], [0x41, absNote('D#2')], [0x21, absNote('A1')], [0x20, 0x80], [0xff, 0x00]]),
+      filter: rows([[0x90, 0x03], [0x00, 32], [0x90, 0x83], [0x00, 16], [0x03, 0xfc], [0x01, 0xfe], [0xff, 0x00]]),
+      pulse: rows([[0x88, 0x00], [0xff, 0x00]]),
+    },
+    { name: 'SID Hat', ad: 0xa1, sr: 0x10, firstwave: 0x80, wave: rows([[0x81, absNote('F#7')], [0x80, 0x80], [0xff, 0x00]]), filter: null, pulse: null },
+    { name: 'SID Hat Tick', ad: 0x00, sr: 0x50, firstwave: 0x08, wave: rows([[0x81, absNote('A#7')], [0x80, 0x80], [0xff, 0x00]]), filter: null, pulse: null },
+    { name: 'SID Hat Soft', ad: 0xd1, sr: 0x1f, firstwave: 0x80, wave: rows([[0x81, absNote('F#7')], [0x01, 0x80], [0x80, 0x80], [0xff, 0x00]]), filter: null, pulse: null },
+  ];
+}
+
+/** Create the SID drum kit (kick + three hats) in the first free run of four instruments; never overwrites. Null when there is no free run. */
+export function createSidDrumKit(): { slot: number } | null {
+  const slot = findFreeSid303Slot();
+  if (!slot) return null;
+  compileSidDrumKit().forEach((v, i) => writeGTVoice(slot + i, v, v.pulse, v.name));
+  return { slot };
 }
 
 export type Sid303KnobKey = typeof KNOB_KEYS[number];
@@ -266,7 +350,7 @@ export function setSid303Knob(firstSlot: number, key: Sid303KnobKey, value: numb
 
 /**
  * Bring SID 303 sets saved by an older compiler up to the current patch (gatetimer 0x40 before
- * 625d61cbb8, gate-on firstwave before the filter-onset fix), from the knob values in their names.
+ * 625d61cbb8, gate-on firstwave before the filter-onset fix, pre-LMan "303 " names), from the knob values in their names.
  * Runs when a song loads. Returns the first slots it reinstalled.
  */
 export function upgradeSid303Instruments(): number[] {
@@ -276,7 +360,7 @@ export function upgradeSid303Instruments(): number[] {
     const known = getSid303(s);
     if (!known) continue;
     const want = compileSid303(known.cfg, useGTUltraStore.getState().sidModel as SidChipModel).voices;
-    if (want.some((v, i) => data[s + i]?.gatetimer !== SID303_GATETIMER || data[s + i]?.firstwave !== v.firstwave)) {
+    if (known.legacy || want.some((v, i) => data[s + i]?.gatetimer !== SID303_GATETIMER || data[s + i]?.firstwave !== v.firstwave)) {
       installSid303(s, known.cfg, known.voice);
       done.push(s);
     }

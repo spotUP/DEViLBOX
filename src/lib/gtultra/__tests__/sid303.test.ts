@@ -21,19 +21,16 @@ describe('SID 303 register mapping', () => {
     for (let i = 2; i < f.left.length - 2; i++) expect(f.right[i] === 0 || f.right[i] >= 0x80).toBe(true); // sweep holds or falls, never rises
   });
 
-  it('accent: louder start, higher filter peak, shorter filter decay, same resting level', () => {
-    expect(accent.sr).toBe(normal.sr);
-    expect(normal.sr >> 4).toBeLessThan(15); // sustain below the attack peak leaves room for the accent
-    expect(accent.ad & 0x0f).toBeGreaterThan(normal.ad & 0x0f); // slow decay from 15 = louder first part
+  it('accent: LMan envelopes, higher filter peak, same resting cutoff', () => {
+    expect([normal.ad, normal.sr]).toEqual([0x12, 0x29]); // LMan normal 303 voice
+    expect([accent.ad, accent.sr]).toEqual([0x19, 0x90]); // LMan accent (A2) voice
     expect(accent.filter.right[1]).toBeGreaterThan(normal.filter.right[1]);
-    expect(sweepFrames(accent.filter)).toBeLessThan(sweepFrames(normal.filter));
     expect(accent.filter.right.at(-2)).toBe(normal.filter.right.at(-2));
   });
 
   it('envelope modulation 0 leaves the cutoff on the base', () => {
     const flat = compileSid303({ ...cfg, envMod: 0, accent: 0 }, 1).voices[0];
     expect(sweepFrames(flat.filter)).toBe(0);
-    expect(flat.sr >> 4).toBe(15);
   });
 
   it('gate length: gated voices clear the gate bit, held voices never do', () => {
@@ -41,8 +38,9 @@ describe('SID 303 register mapping', () => {
     expect(normal.firstwave & 1).toBe(0);
     expect(normal.wave.left[0]).toBe(0x21);
     expect(normal.wave.left[2] & 1).toBe(0);
-    expect(compileSid303({ ...cfg, gateLength: 0 }, 1).voices[0].wave.left[1]).toBe(1);
-    expect(compileSid303({ ...cfg, gateLength: 1 }, 1).voices[0].wave.left[1]).toBe(15);
+    // a delay row of N keeps the gate N + 2 frames (measured in sid303Lman.test.ts)
+    expect(compileSid303({ ...cfg, gateLength: 0 }, 1).voices[0].wave.left).toEqual([0x21, 0x20, 0xff]);
+    expect(compileSid303({ ...cfg, gateLength: 1 }, 1).voices[0].wave.left[1]).toBe(13);
     for (const v of [normalHeld, accentHeld]) expect(v.wave.left).toEqual([0x21, 0xff]);
   });
 

@@ -91,11 +91,11 @@ describe.each([0, 1] as const)('SID 303 in a clean song with drums (model %i)', 
       if (s) return;
       const on = first + 6 * r;
       expect(f[on].cut).toBe(patch.voices[a].filter.right[1]); // envelope peak lands with the attack
-      expect(f[on].cut).toBeGreaterThan(f[on - 1].cut);
+      if (patch.voices[a].filter.left.length > 3) expect(f[on].cut).toBeGreaterThan(f[on - 1].cut); // accents only; normal notes stay on the base
     });
     const slide = first + 11; // step 2 slides from the held step 1
     expect(f[slide - 1].gate).toBe(1); // held note keeps the gate up into the slide
-    expect(f[slide + 1].cut).toBeLessThan(f[slide - 1].cut); // filter keeps decaying, no new sweep
+    expect(f[slide + 1].cut).toBeLessThanOrEqual(f[slide - 1].cut); // no new sweep on the slide
     expect(f.slice(first + 1).every((x) => x.route === 1)).toBe(true); // only voice 1 routed
   }, 30000);
 });

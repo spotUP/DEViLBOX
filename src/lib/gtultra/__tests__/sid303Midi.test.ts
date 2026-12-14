@@ -42,7 +42,7 @@ describe('SID 303 knobs are MIDI drivable', () => {
     await vi.waitFor(() => expect(getSid303(slot)?.cfg.cutoff).toBeCloseTo(0.8, 2));
     expect(snapshot()).toBe(viaPanel);
     expect(getSid303(slot)?.voice).toBe(1);
-    expect(useGTUltraStore.getState().instrumentData[slot].name).toMatch(/^303 CC/);
+    expect(useGTUltraStore.getState().instrumentData[slot].name).toMatch(/^303L CC/);
   });
 
   it('unknown sid303 keys and non-SID-303 instruments change nothing', async () => {
