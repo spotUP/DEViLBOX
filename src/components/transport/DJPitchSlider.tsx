@@ -3,9 +3,9 @@
  *
  * Custom-drawn vertical fader:
  * - Thin center groove (the track)
- * - Rectangular handle with three horizontal ribs
+ * - Rectangular handle showing the current value
  * - Center reference mark at 0 position
- * - Range: -12 to +12 semitones
+ * - Range: -16 to +16 semitones
  * - Double-click / right-click to reset
  */
 
@@ -153,19 +153,6 @@ export const DJPitchSlider: React.FC<DJPitchSliderProps> = ({
         Pitch
       </span>
 
-      {/* Value readout */}
-      <span
-        data-ui="pitch-value"
-        className={`text-[10px] font-mono font-bold text-center cursor-pointer flex-shrink-0 transition-colors ${
-          atCenter ? 'text-text-muted' : 'text-accent-warning'
-        }`}
-        onDoubleClick={resetPitch}
-        onContextMenu={(e) => { e.preventDefault(); resetPitch(); }}
-        title="Double-click or right-click to reset"
-      >
-        {displayValue}
-      </span>
-
       {/* ── Scale + Housing ─────────────────────────────────────────── */}
       <div className="relative flex-1 min-h-0 w-full">
 
@@ -175,11 +162,6 @@ export const DJPitchSlider: React.FC<DJPitchSliderProps> = ({
           const isMajor = label !== '';
           return (
             <div key={i} className="flex items-center justify-end gap-0" style={{ flex: 1 }}>
-              {isMajor && (
-                <span className={`text-[6px] font-mono leading-none ${label === '0' ? 'text-accent-warning/60' : 'text-text-muted/40'}`}>
-                  {label}
-                </span>
-              )}
               <div className={`h-px flex-shrink-0 ${isMajor ? 'w-1.5' : 'w-1'} ${label === '0' ? 'bg-accent-warning/40' : 'bg-text-muted/30'}`} />
             </div>
           );
@@ -208,7 +190,9 @@ export const DJPitchSlider: React.FC<DJPitchSliderProps> = ({
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
           onLostPointerCapture={handleLostPointerCapture}
+          onDoubleClick={resetPitch}
           onContextMenu={(e) => { e.preventDefault(); resetPitch(); }}
+          title="Drag to change pitch. Double-click or right-click to reset"
         />
 
         {/* ── Fader handle (SL-1200 style) ─────────────────────────── */}
@@ -231,21 +215,15 @@ export const DJPitchSlider: React.FC<DJPitchSliderProps> = ({
                 : 'inset 0 1px 0 rgba(255,255,255,0.08)',
             }}
           >
-            {/* Top rib */}
-            <div
-              className="absolute inset-x-2 h-px"
-              style={{ top: 5, background: isDragging ? 'rgba(251,191,36,0.4)' : 'rgba(255,255,255,0.12)' }}
-            />
-            {/* Middle rib — slightly brighter, acts as center groove */}
-            <div
-              className="absolute inset-x-2 h-px"
-              style={{ top: '50%', transform: 'translateY(-50%)', background: isDragging ? 'rgba(251,191,36,0.6)' : 'rgba(255,255,255,0.18)' }}
-            />
-            {/* Bottom rib */}
-            <div
-              className="absolute inset-x-2 h-px"
-              style={{ bottom: 5, background: isDragging ? 'rgba(251,191,36,0.4)' : 'rgba(255,255,255,0.12)' }}
-            />
+            {/* Value readout inside the cap: the side scale had no room for numbers */}
+            <span
+              data-ui="pitch-value"
+              className={`absolute inset-0 flex items-center justify-center text-[10px] font-mono leading-none ${
+                atCenter ? 'text-text-muted' : 'text-accent-warning'
+              }`}
+            >
+              {displayValue}
+            </span>
           </div>
         </div>
       </div>{/* Housing */}
