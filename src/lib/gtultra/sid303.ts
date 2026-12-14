@@ -353,50 +353,46 @@ const absNote = (name: string) => {
 };
 
 /**
- * LMan's SID drums (study section "Drums") at 50 Hz, one 200 Hz frame group per GoatTracker frame.
- * Kick: test-bit reset with the gate off on the init frame, noise click at A#7, pulse drop A-3 to
- * D#2, sawtooth tail at A-1, gate off at 80 ms; filter 32 resonance 0 on voices 1+2, then 16 with
- * resonance 8 falling to 2 (LMan routes $03: the kick on voice 2 shares the 303's filter on voice 1).
- * Hats: noise at F#7/A#7, unfiltered, one short gate; Tick starts from the test bit; Soft swells.
+ * The SID drum kit: LMan's drum techniques (thoughts/shared/research/2026-12-14-lman-drums-technique.md) with our own
+ * values; no table data is taken from his tunes. Every drum starts from the test bit (first wave $08) so each hit
+ * is identical, and every delay and gate-off row keeps the pitch ($80; a $00 note byte jumps back to the played note). Pitch and decay targets come from the per-frame
+ * measurement of his digi drums; the digis themselves cannot play here (GoatTracker writes the SID once per frame).
  */
 export function compileSidDrumKit(): SidDrumVoice[] {
   const rows = (pairs: Array<[number, number]>): Sid303Rows => ({ left: pairs.map(p => p[0]), right: pairs.map(p => p[1]) });
+  const KEEP = 0x80; // wave-table note byte: no pitch change
   return [
+    // Kick: noise click, then a triangle drop B-2, G-2, D-2 to G-1 (his digi kicks: about 125 -> 50 Hz in 4-5 frames),
+    // one decay from the hit (sustain 0, decay 7, release 7 so the gate-off does not cut it). Low pass, resonance 2,
+    // voices 1+2, cutoff 48 falling 8 per frame to 8 (only when the song keeps the kit's filter rows).
     {
-      name: 'SID Kick', ad: 0x1f, sr: 0xf0, firstwave: 0x08,
-      wave: rows([[0x81, absNote('A#7')], [0x41, absNote('A3')], [0x41, absNote('D#2')], [0x21, absNote('A1')], [0x20, 0x80], [0xff, 0x00]]),
-      filter: rows([[0x90, 0x03], [0x00, 32], [0x90, 0x83], [0x00, 16], [0x03, 0xfc], [0x01, 0xfe], [0xff, 0x00]]),
-      pulse: rows([[0x88, 0x00], [0xff, 0x00]]),
+      name: 'SID Kick', ad: 0x07, sr: 0x07, firstwave: 0x08,
+      wave: rows([[0x81, absNote('G7')], [0x11, absNote('B2')], [0x11, absNote('G2')], [0x11, absNote('D2')], [0x11, absNote('G1')], [0x05, KEEP], [0x10, KEEP], [0xff, 0x00]]),
+      filter: rows([[0x90, 0x23], [0x00, 48], [0x05, 0xf8], [0xff, 0x00]]), pulse: null,
     },
-    { name: 'SID Hat', ad: 0xa1, sr: 0x10, firstwave: 0x80, wave: rows([[0x81, absNote('F#7')], [0x80, 0x80], [0xff, 0x00]]), filter: null, pulse: null },
-    { name: 'SID Hat Tick', ad: 0x00, sr: 0x50, firstwave: 0x08, wave: rows([[0x81, absNote('A#7')], [0x80, 0x80], [0xff, 0x00]]), filter: null, pulse: null },
-    { name: 'SID Hat Soft', ad: 0xd1, sr: 0x1f, firstwave: 0x80, wave: rows([[0x81, absNote('F#7')], [0x01, 0x80], [0x80, 0x80], [0xff, 0x00]]), filter: null, pulse: null },
-    // 808_Love (study "808_Love drum instruments"): one 200 Hz table row per call, 4 calls per GoatTracker frame.
-    // Snare = two instruments on two channels on the same row: triangle body F-4, E-4 -> F-3 (unfiltered), and noise at
-    // $FD2E (A#7). LMan's gate 17 calls = 4 pregate + 13 sounding; GoatTracker's init frame is gate-off, so 3 sounding frames.
-    { name: 'SID Snare Tone', ad: 0x33, sr: 0x18, firstwave: 0x08, wave: rows([[0x11, absNote('F4')], [0x11, absNote('F3')], [0x11, absNote('F3')], [0x10, 0x80], [0xff, 0x00]]), filter: null, pulse: null },
-    { name: 'SID Snare Noise', ad: 0x32, sr: 0x35, firstwave: 0x08, wave: rows([[0x81, absNote('A#7')], [0x81, absNote('A#7')], [0x80, 0x80], [0xff, 0x00]]), filter: null, pulse: null },
-    // Clap: test bit ($89) held, noise windows at calls 6-7 and 10-13 -> burst, test-bit gap, burst at 20 ms each; the
-    // release (SR $46) carries the tail. Resonant high pass ($D418 $4F, $D417 $F1 on voice 1), cutoff $078 -> $06A
-    // ($D416 15 -> 13). Routing is fixed to voice 1 as in 808_Love: put the clap on channel 1. After the release tail
-    // (10 frames) the program takes voice 1 out of the filter, so a later unfiltered drum on channel 1 stays dry.
+    // Hats: high noise, one short gate, unfiltered. Closed (release 2), Tick (release 0), Open (gate 3 frames, release 6).
+    { name: 'SID Hat', ad: 0x00, sr: 0x82, firstwave: 0x08, wave: rows([[0x81, absNote('G#7')], [0x80, KEEP], [0xff, 0x00]]), filter: null, pulse: null },
+    { name: 'SID Hat Tick', ad: 0x00, sr: 0x60, firstwave: 0x08, wave: rows([[0x81, absNote('A7')], [0x80, KEEP], [0xff, 0x00]]), filter: null, pulse: null },
+    { name: 'SID Hat Soft', ad: 0x00, sr: 0xa6, firstwave: 0x08, wave: rows([[0x81, absNote('G7')], [0x01, KEEP], [0x80, KEEP], [0xff, 0x00]]), filter: null, pulse: null },
+    // Snare: two instruments on two channels, same row. Tone: triangle G-5 then C-5 (his digi snare tail sits near
+    // 530 Hz). Noise: one loud frame then a lower noise frame (digi: a 1-frame burst near 2 kHz zero-crossing rate).
+    { name: 'SID Snare Tone', ad: 0x26, sr: 0x01, firstwave: 0x08, wave: rows([[0x11, absNote('G5')], [0x11, absNote('C5')], [0x11, absNote('C5')], [0x10, KEEP], [0xff, 0x00]]), filter: null, pulse: null },
+    { name: 'SID Snare Noise', ad: 0x05, sr: 0x05, firstwave: 0x08, wave: rows([[0x81, absNote('D7')], [0x81, absNote('A6')], [0x80, KEEP], [0xff, 0x00]]), filter: null, pulse: null },
+    // Clap: noise burst, test-bit gap, burst, then the release tail through a resonant high pass on voice 1 (put it on
+    // channel 1). After the tail the program takes voice 1 out of the filter so a later dry drum on channel 1 stays dry.
     {
-      name: 'SID Clap', ad: 0x24, sr: 0x46, firstwave: 0x08,
-      wave: rows([[0x81, absNote('G6')], [0x89, absNote('G#6')], [0x81, absNote('A#6')], [0x80, absNote('G#5')], [0xff, 0x00]]),
-      filter: rows([[0xc0, 0xf1], [0x00, 15], [0x02, 0xff], [0x0a, 0x00], [0xc0, 0x00], [0xff, 0x00]]), pulse: null,
+      name: 'SID Clap', ad: 0x03, sr: 0x05, firstwave: 0x08,
+      wave: rows([[0x81, absNote('A6')], [0x89, absNote('A6')], [0x81, absNote('F6')], [0x80, KEEP], [0xff, 0x00]]),
+      filter: rows([[0xc0, 0xd1], [0x00, 20], [0x02, 0xfe], [0x0a, 0x00], [0xc0, 0x00], [0xff, 0x00]]), pulse: null,
     },
-    // Cowbell = two instruments on channels 2 and 3 on the same row: pulse/saw alternating with a pitch toggle
-    // (V2 C#5/C-5 = $24DD/$22D1, V3 G#5/G-5 = $3744/$3428), PW $700, unfiltered, gate 40 ms, release 0. LMan
-    // alternates every 5 ms call; here every 20 ms frame.
-    { name: 'SID Cowbell Low', ad: 0x22, sr: 0x00, firstwave: 0x08, wave: rows([[0x41, absNote('C#5')], [0x21, absNote('C5')], [0x20, 0x80], [0xff, 0x00]]), filter: null, pulse: rows([[0x87, 0x00], [0xff, 0x00]]) },
-    { name: 'SID Cowbell High', ad: 0x22, sr: 0x00, firstwave: 0x08, wave: rows([[0x41, absNote('G#5')], [0x21, absNote('G5')], [0x20, 0x80], [0xff, 0x00]]), filter: null, pulse: rows([[0x87, 0x00], [0xff, 0x00]]) },
-    // Toms: 808_Love's click + sub voice (AD $13 SR $00, pulse click at $189C = F#4, then triangle, gate 24 calls) with
-    // the 808_Love kick's triangle pitch drop (falls to the note in 7 calls) at tom pitches. Unfiltered, so they do
-    // not take the shared filter from the 303.
-    ...([['Low', 'G2', 'D3'], ['Mid', 'C3', 'G3'], ['High', 'F3', 'C4']] as const).map(([n, note, start]): SidDrumVoice => ({
-      name: `SID Tom ${n}`, ad: 0x13, sr: 0x00, firstwave: 0x08,
-      wave: rows([[0x41, absNote('F#4')], [0x11, absNote(start)], [0x11, absNote(note)], [0x11, absNote(note)], [0x11, absNote(note)], [0x10, 0x80], [0xff, 0x00]]),
-      filter: null, pulse: rows([[0x88, 0x00], [0xff, 0x00]]),
+    // Cowbell: two instruments on two channels, same row; pulse then saw with a one-semitone toggle, PW $600, gate 2 frames.
+    { name: 'SID Cowbell Low', ad: 0x23, sr: 0x00, firstwave: 0x08, wave: rows([[0x41, absNote('D5')], [0x21, absNote('C#5')], [0x20, KEEP], [0xff, 0x00]]), filter: null, pulse: rows([[0x86, 0x00], [0xff, 0x00]]) },
+    { name: 'SID Cowbell High', ad: 0x23, sr: 0x00, firstwave: 0x08, wave: rows([[0x41, absNote('A5')], [0x21, absNote('G#5')], [0x20, KEEP], [0xff, 0x00]]), filter: null, pulse: rows([[0x86, 0x00], [0xff, 0x00]]) },
+    // Toms: pulse click, then a triangle drop from a fifth above to the tom pitch, unfiltered.
+    ...([['Low', 'A2', 'E3'], ['Mid', 'D3', 'A3'], ['High', 'G3', 'D4']] as const).map(([n, note, start]): SidDrumVoice => ({
+      name: `SID Tom ${n}`, ad: 0x25, sr: 0x01, firstwave: 0x08,
+      wave: rows([[0x41, absNote('D5')], [0x11, absNote(start)], [0x11, absNote(note)], [0x11, absNote(note)], [0x11, absNote(note)], [0x10, KEEP], [0xff, 0x00]]),
+      filter: null, pulse: rows([[0x84, 0x00], [0xff, 0x00]]),
     })),
   ];
 }
@@ -419,9 +415,9 @@ export const SID303_KNOB_KEYS: readonly Sid303KnobKey[] = KNOB_KEYS;
 /**
  * Set one SID 303 knob (0..1). The one write path for the panel knobs and MIDI (`sid303.<key>`
  * through parameterRouter): reinstalls the four instruments and saves the value in their names.
- * No-op when `firstSlot` is not a SID 303.
  * Cutoff and resonance also reach the sounding note on the next frame (gt_live_filter), and in record
  * mode while playing they are written into the pattern as GoatTracker C / B commands.
+ * No-op when `firstSlot` is not a SID 303.
  */
 export function setSid303Knob(firstSlot: number, key: Sid303KnobKey, value: number): void {
   const known = getSid303(firstSlot);

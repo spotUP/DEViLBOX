@@ -30,7 +30,9 @@ async function load(): Promise<M> {
 const FIRST_303 = 1, KIT = 5, KICK = KIT, HAT = KIT + 1, TICK = KIT + 2, SOFT = KIT + 3, CLAP = KIT + 6;
 const A1 = 21, G2 = 31, A2 = 33, C3 = 36, E3 = 40, G3 = 43, A3 = 45;
 type Step = [note: number, accent: 0 | 1, slide: 0 | 1]; // slide = glide in from the previous note
-const HALF: Step[] = [[A1, 0, 0], [A2, 0, 0], [A1, 0, 0], [A2, 1, 0], [A3, 0, 1], [A1, 0, 0], [G2, 0, 0], [A2, 1, 0], [A1, 0, 0], [A3, 0, 0], [A2, 0, 0], [G3, 1, 0], [A2, 0, 1], [A1, 0, 0]];
+// Kick rows (r % 4 === 0) carry no sub note and no slide target: LMan's acid line "fills the rest" around the kick.
+// An A-1 (55 Hz) from silence on the beat, or a slid note sitting on the closed filter tail, sounds like a second kick.
+const HALF: Step[] = [[A2, 0, 0], [A1, 0, 0], [A1, 0, 0], [A2, 1, 0], [A3, 0, 0], [A2, 0, 1], [G2, 0, 0], [A2, 1, 0], [A3, 0, 0], [A1, 0, 0], [A2, 0, 0], [G3, 1, 0], [A2, 0, 0], [A3, 0, 1]];
 const LINE: Step[] = [...HALF, [C3, 0, 0], [A3, 1, 0], ...HALF, [E3, 0, 0], [G3, 1, 0]];
 const LINES: Step[][] = [LINE, LINE.map(([n, a, s]) => [n - 4, a, s])]; // second pattern: the same line on F
 const ROWS = LINE.length;
@@ -44,6 +46,7 @@ async function build(): Promise<Uint8Array> {
   c('gt_set_sid_model', null, ['number', 'number'])(0, 1);
   c('gt_set_song_name', null, ['string'])('SID 303 Acid Test');
   c('gt_set_author_name', null, ['string'])('DEViLBOX');
+  c('gt_set_copyright', null, ['string'])('8580'); // chip tag: the loader plays this song on the 8580
   const setT = c('gt_set_table_entry', null, ['number', 'number', 'number', 'number']);
   const next = [1, 1, 1, 1];
   const put = (t: number, r: Sid303Rows | null) => {
@@ -109,6 +112,8 @@ describe('SID 303 acid test song', () => {
       expect(accents / (ROWS / 16)).toBeLessThanOrEqual(4);
       expect(slides).toBeGreaterThan(0);
       expect(line.some(([, a], r) => a && r % 4 === 3)).toBe(true); // accent on the 16th before a kick
+      // nothing kick-like under the kick: no note below 70 Hz (A-1 55 Hz, F-1 44 Hz) and no slide on a kick row
+      line.forEach(([n, , s], r) => { if (r % 4 === 0) expect([n >= A2 - 4, s]).toEqual([true, 0]); });
     }
   }, 30000);
 });

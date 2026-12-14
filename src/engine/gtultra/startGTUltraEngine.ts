@@ -23,7 +23,7 @@ import { setFormatPlaybackRow } from '@engine/FormatPlaybackState';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { getToneEngine } from '@engine/ToneEngine';
 import { useSettingsStore } from '@/stores/useSettingsStore';
-import { sidModelIndexFor } from '@/lib/sid/SIDHeaderParser';
+import { sidModelIndexFor, sngChipTag } from '@/lib/sid/SIDHeaderParser';
 
 /** Populate DEViLBOX instrument store from GT Ultra WASM instrument data */
 function populateInstrumentStore(): void {
@@ -44,6 +44,8 @@ let bridgeUnsub: (() => void) | null = null;
 let chipModelUnsub: (() => void) | null = null;
 /** Bumped by stop, so a bring-up still in flight drops its engine. */
 let generation = 0;
+/** Set by a song load, so the next song info applies the song's chip tag once (a later toolbar pick stays). */
+let chipTagPending = false;
 
 /** Start the engine once; resolves with the running engine (or null if it was stopped while starting). */
 export function startGTUltraEngine(): Promise<GTUltraEngine | null> {
@@ -133,6 +135,14 @@ async function setup(): Promise<GTUltraEngine | null> {
       const store = useGTUltraStore.getState();
       store.setSongName(info.name);
       store.setSongAuthor(info.author);
+      if (chipTagPending) {
+        chipTagPending = false;
+        const tag = sngChipTag(info);
+        if (tag !== null) {
+          const model = sidModelIndexFor(useSettingsStore.getState().sidChipModel, tag);
+          if (model !== store.sidModel) store.setSidModel(model);
+        }
+      }
       if (info.channelCount > 3) store.setSidCount(2);
       else store.setSidCount(1);
       if (info.numPatterns > 0) store.refreshAllPatterns(info.numPatterns);
@@ -154,6 +164,7 @@ async function setup(): Promise<GTUltraEngine | null> {
       const newSidCount = (channelCount && channelCount > 3) ? 2 : 1;
       console.log(`[GTUltra] onSongLoaded: channelCount=${channelCount} → sidCount=${newSidCount}`);
       store.setSidCount(newSidCount as 1 | 2);
+      chipTagPending = true;
       store.refreshSongInfo();
       store.refreshAllOrders();
       store.refreshAllInstruments();

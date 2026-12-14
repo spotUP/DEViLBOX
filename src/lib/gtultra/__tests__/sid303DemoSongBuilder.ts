@@ -1,0 +1,134 @@
+// Shared builder for the SID 303 mode demo songs (sid303DevilFishSong.test.ts, sid303ScreamsSong.test.ts): same
+// headless GoatTracker WASM path as sid303AcidSong.test.ts. Per section: one 303 set on channel 1 playing the acid
+// line twice (on A, then on F), the SID drum kit on channel 2, channel 3 silent. The song is tagged 8580.
+import { expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { compileSid303, compileSidDrumKit, SID303_GATETIMER, SID_DRUM_GATETIMER, sid303Names, sid303Step, type Sid303Config, type Sid303Rows } from '../sid303';
+
+const DIR = join(__dirname, '../../../../public/gtultra');
+export const SONG_DIR = join(__dirname, '../../../../public/data/songs/goat-tracker-ultra/test');
+export const TEMPO = 6, SR = 48000, FRAME = SR / 50;
+export interface M { cwrap: (n: string, r: string | null, a: string[]) => (...a: unknown[]) => number; _malloc: (n: number) => number; HEAPU8: Uint8Array }
+
+async function load(): Promise<M> {
+  const js = readFileSync(join(DIR, 'GTUltra.js'), 'utf8');
+  const f = new Function('require', '__dirname', '__filename', `${js}\nreturn createGTUltra;`)(createRequire(import.meta.url), DIR, join(DIR, 'GTUltra.js')) as (o: object) => Promise<M>;
+  return f({ wasmBinary: readFileSync(join(DIR, 'GTUltra.wasm')), locateFile: () => '/x', print: () => {}, printErr: () => {} });
+}
+
+const A1 = 21, G2 = 31, A2 = 33, C3 = 36, E3 = 40, G3 = 43, A3 = 45;
+type Step = [note: number, accent: 0 | 1, slide: 0 | 1]; // slide = glide in from the previous note
+// The acid test line (sid303AcidSong.test.ts), then the same line on F.
+const HALF: Step[] = [[A1, 0, 0], [A2, 0, 0], [A1, 0, 0], [A2, 1, 0], [A3, 0, 1], [A1, 0, 0], [G2, 0, 0], [A2, 1, 0], [A1, 0, 0], [A3, 0, 0], [A2, 0, 0], [G3, 1, 0], [A2, 0, 1], [A1, 0, 0]];
+const LINE: Step[] = [...HALF, [C3, 0, 0], [A3, 1, 0], ...HALF, [E3, 0, 0], [G3, 1, 0]];
+export const LINES: Step[][] = [LINE, LINE.map(([n, a, s]) => [n - 4, a, s])];
+export const ROWS = LINE.length;
+
+// Kit voices used (compileSidDrumKit indices): kick, hat, hat tick, hat soft, clap. One voice: kick on 1 and 3, clap on 2 and 4.
+const KIT_USED = [0, 1, 2, 3, 6];
+const drum = (r: number) => (r % 8 === 0 ? 0 : r % 8 === 4 ? 4 : r % 4 === 2 ? 1 : r === ROWS - 1 ? 3 : r % 2 ? 2 : -1);
+
+export interface DemoSection { name: string; cfg: Sid303Config }
+
+/** Builds the song in a fresh engine; positions 2 * s and 2 * s + 1 are section s. */
+export async function buildDemoSong(title: string, sections: DemoSection[]): Promise<{ m: M; c: M['cwrap']; bytes: Uint8Array }> {
+  const m = await load();
+  const c = m.cwrap.bind(m);
+  c('gt_init', null, ['number', 'number'])(SR, 1);
+  c('gt_new_song', null, [])();
+  c('gt_set_sid_model', null, ['number', 'number'])(0, 1);
+  c('gt_set_song_name', null, ['string'])(title);
+  c('gt_set_author_name', null, ['string'])('DEViLBOX');
+  c('gt_set_copyright', null, ['string'])('8580'); // the loader reads this tag to pick the 8580
+  const setT = c('gt_set_table_entry', null, ['number', 'number', 'number', 'number']);
+  const next = [1, 1, 1, 1];
+  const tables = new Map<string, number>(); // identical programs share their table rows
+  const put = (t: number, r: Sid303Rows | null) => {
+    if (!r) return 0;
+    const key = `${t} ${JSON.stringify(r)}`;
+    const known = tables.get(key);
+    if (known) return known;
+    const start = next[t];
+    r.left.forEach((l, i) => setT(t, start - 1 + i, l, r.right[i]));
+    next[t] += r.left.length;
+    tables.set(key, start);
+    return start;
+  };
+  const tp = c('gt_set_instrument_table_ptr', null, ['number', 'number', 'number']);
+  let nextIns = 1;
+  const addIns = (v: { ad: number; sr: number; firstwave: number; wave: Sid303Rows; filter: Sid303Rows | null }, pulse: Sid303Rows | null, name: string, gatetimer: number) => {
+    const ins = nextIns++;
+    c('gt_set_instrument_ad', null, ['number', 'number', 'number'])(ins, v.ad >> 4, v.ad & 15);
+    c('gt_set_instrument_sr', null, ['number', 'number', 'number'])(ins, v.sr >> 4, v.sr & 15);
+    c('gt_set_instrument_firstwave', null, ['number', 'number'])(ins, v.firstwave);
+    c('gt_set_instrument_gatetimer', null, ['number', 'number'])(ins, gatetimer);
+    tp(ins, 0, put(0, v.wave)); tp(ins, 1, put(1, pulse)); tp(ins, 2, put(2, v.filter));
+    c('gt_set_instrument_name', null, ['number', 'string'])(ins, name);
+    return ins;
+  };
+  // The SID has one filter: the kit plays unfiltered so it never takes the sweep from the 303 (sid303AcidSong.test.ts).
+  const kitAll = compileSidDrumKit();
+  const kit = KIT_USED.map(i => addIns({ ...kitAll[i], filter: null }, kitAll[i].pulse, kitAll[i].name, SID_DRUM_GATETIMER));
+  const cell = c('gt_set_pattern_cell', null, ['number', 'number', 'number', 'number', 'number', 'number']);
+  const len = c('gt_set_pattern_length', null, ['number', 'number']);
+  const order = c('gt_insert_order', null, ['number', 'number', 'number', 'number']);
+  // Patterns 0-5 stay empty (sid303AcidSong.test.ts). 6 = drums, 7 = silent channel 3, 8+ = 303 lines.
+  len(6, ROWS); len(7, ROWS);
+  for (let r = 0; r < ROWS; r++) {
+    const d = drum(r);
+    cell(6, r, d >= 0 ? 0x60 + 36 : 0xbd, d >= 0 ? kit[d] : 0, 0, 0);
+    cell(7, r, 0xbd, 0, 0, 0);
+  }
+  cell(6, ROWS, 0xff, 0, 0, 0); cell(7, ROWS, 0xff, 0, 0, 0);
+  let pos = 0;
+  sections.forEach((s, b) => {
+    const patch = compileSid303(s.cfg, 1, 1); // 8580, filter on voice 1
+    const speedPtr = put(3, { left: [patch.slideSpeed >> 8], right: [patch.slideSpeed & 0xff] });
+    const names = sid303Names(s.cfg, 0);
+    const slots = patch.voices.map((v, i) => addIns(v, patch.pulse, names[i], SID303_GATETIMER));
+    slots.forEach(i => tp(i, 3, speedPtr));
+    LINES.forEach((line, l) => {
+      const pat = 8 + b * 2 + l;
+      len(pat, ROWS);
+      line.forEach(([note, accent, slide], r) => {
+        const k = sid303Step(slots[0], speedPtr, { accent: !!accent, slide: !!slide, nextSlides: !!line[r + 1]?.[2] });
+        cell(pat, r, 0x60 + note, k.instrument, k.command, k.data);
+      });
+      cell(pat, ROWS, 0xff, 0, 0, 0);
+      [pat, 6, 7].forEach((p, ch) => order(0, ch, pos, p));
+      pos++;
+    });
+  });
+  for (let ch = 0; ch < 3; ch++) c('gt_delete_order', null, ['number', 'number', 'number'])(0, ch, pos); // the new song's own pattern 0 entry
+  expect(nextIns - 1).toBeLessThanOrEqual(63);
+  next.forEach((n, t) => expect(n, `table ${t} rows`).toBeLessThanOrEqual(256));
+  c('gt_play', null, ['number', 'number', 'number'])(0, 0, 0); // fills the unset editor settings that the save writes
+  const out = m._malloc(65536);
+  const n = c('gt_save_sng', 'number', ['number', 'number'])(out, 65536);
+  expect(n).toBeGreaterThan(100);
+  return { m, c, bytes: m.HEAPU8.slice(out, out + n) };
+}
+
+export interface PosTrace { gate303: number; gateDrum: number; cutoffs: number[]; filterType: Set<number>; ad303: Set<number> }
+/** Plays the built song from position 0 and records per song position what the 303 voice and the filter did. */
+export function tracePositions(m: M, c: M['cwrap'], positions: number): PosTrace[] {
+  const regs = c('gt_get_sid_registers', 'number', ['number']);
+  const render = c('gt_render_audio', null, ['number', 'number', 'number']);
+  const L = m._malloc(FRAME * 4), R = m._malloc(FRAME * 4);
+  c('gt_play', null, ['number', 'number', 'number'])(0, 0, 0);
+  const out: PosTrace[] = [];
+  for (let p = 0; p < positions; p++) {
+    const t: PosTrace = { gate303: 0, gateDrum: 0, cutoffs: [], filterType: new Set(), ad303: new Set() };
+    for (let f = 0; f < ROWS * TEMPO; f++) {
+      render(L, R, FRAME);
+      const h = m.HEAPU8, rp = regs(0);
+      if (f < 2 * TEMPO) continue; // the first rows can still carry the position before
+      t.gate303 += h[rp + 4] & 1; t.gateDrum += h[rp + 11] & 1;
+      t.cutoffs.push(h[rp + 0x16]); t.filterType.add(h[rp + 0x18] & 0x70); t.ad303.add(h[rp + 5]);
+    }
+    out.push(t);
+  }
+  return out;
+}

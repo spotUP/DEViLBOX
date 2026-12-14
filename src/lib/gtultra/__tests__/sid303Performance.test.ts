@@ -42,6 +42,7 @@ async function build(): Promise<{ bytes: Uint8Array; sweep: Sid303SweepData; fra
   c('gt_set_sid_model', null, ['number', 'number'])(0, 1);
   c('gt_set_song_name', null, ['string'])('SID 303 Acid Sweeps');
   c('gt_set_author_name', null, ['string'])('DEViLBOX');
+  c('gt_set_copyright', null, ['string'])('8580'); // chip tag: the loader plays this song on the 8580
   const setT = c('gt_set_table_entry', null, ['number', 'number', 'number', 'number']);
   const next = [1, 1, 1, 1];
   const put = (t: number, r: Sid303Rows | null) => {

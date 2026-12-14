@@ -142,6 +142,14 @@ export function sidModelIndexFor(setting: SidChipModelSetting | undefined, curre
   return current;
 }
 
+/**
+ * The chip a GoatTracker .sng names in its info strings: the plain-text tag "8580" in the author or
+ * copyright field means 8580 (1). The format has no chip field and real GoatTracker ignores the text.
+ */
+export function sngChipTag(info: { author?: string; copyright?: string }): 1 | null {
+  return /\b8580\b/.test(`${info.author ?? ''} ${info.copyright ?? ''}`) ? 1 : null;
+}
+
 /** The SID Settings clock choice: the header's, or a PAL / NTSC the user forces. */
 export type SidClockSetting = 'auto' | 'PAL' | 'NTSC';
 
