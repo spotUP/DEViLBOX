@@ -13,7 +13,7 @@ describe('DigiBooster 1.x editable grid', () => {
     const song = await parseModuleToSong(new File([bytes], 'the_day_after.digi'));
 
     const layout = song.uadePatternLayout!;
-    expect(layout.formatId).toBe('digiBooster1');
+    expect(layout.formatId).toBe('digiBooster');
     expect(song.numChannels).toBe(8);
     let notes = 0;
     song.patterns.forEach((p) => p.channels.forEach((c) => c.rows.forEach((cell) => { if (cell.note > 0) notes++; })));

@@ -566,7 +566,7 @@ function parseOriginalDigiBooster(buf: Uint8Array, filename: string): TrackerSon
     uadeEditableFileData: buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer,
     uadeEditableFileName: filename,
     uadePatternLayout: {
-      formatId: 'digiBooster1',
+      formatId: 'digiBooster', // registered id, shared with DBMX/DBM0; the exporter tells 1.x apart by magic (isDigiBooster1Song)
       patternDataFileOffset: DIGI1_HEADER_SIZE,
       bytesPerCell: 4,
       rowsPerPattern: DIGI1_ROWS,

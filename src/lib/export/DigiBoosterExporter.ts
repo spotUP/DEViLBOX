@@ -36,9 +36,15 @@ function iffChunk(id: string, data: Uint8Array): Uint8Array {
   return result;
 }
 
+/** Was this song loaded from a DigiBooster 1.x module ("DIGI Booster module" magic)? Its layout id is the registered `digiBooster`, shared with DBMX/DBM0. */
+export function isDigiBooster1Song(song: TrackerSong): song is TrackerSong & { uadeEditableFileData: ArrayBuffer } {
+  if (song.uadePatternLayout?.formatId !== 'digiBooster' || !song.uadeEditableFileData) return false;
+  return new TextDecoder('latin1').decode(new Uint8Array(song.uadeEditableFileData, 0, Math.min(19, song.uadeEditableFileData.byteLength))) === 'DIGI Booster module';
+}
+
 /** A DigiBooster 1.x song: the module it was loaded from with the grid's edits written in (patterns repacked when packed). */
 export function patchDigiBooster1Module(song: TrackerSong): Uint8Array | null {
-  if (song.uadePatternLayout?.formatId !== 'digiBooster1' || !song.uadeEditableFileData) return null;
+  if (!isDigiBooster1Song(song)) return null;
   return patchDigi1Module(new Uint8Array(song.uadeEditableFileData), song.patterns);
 }
 
