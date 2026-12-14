@@ -23,7 +23,7 @@
  */
 
 import { getDevilboxAudioContext } from '@/utils/audio-context';
-import { getSettingsStoreRefOrNull, rebuildDubConnections, scheduleWasmEffectRebuild } from '@stores/storeAccess';
+import { rebuildDubConnections, scheduleWasmEffectRebuild } from '@stores/storeAccess';
 
 /** Mutable cache stored as a static field on each subclass. */
 export interface WASMAssetsCache {
@@ -336,13 +336,11 @@ export function channelOutputNodeOptions(voices: number): AudioWorkletNodeOption
 export abstract class WASMChannelOutputsEngine extends WASMSingletonBase {
   private _nodeReady = false;
 
-  /** Engines whose worklet narrows its hard-panned mix by the stereo separation setting (see supportsStereoSeparation). */
-  private static readonly stereoSeparationEngines = new Set<WASMChannelOutputsEngine>();
-
   /**
-   * Whether the worklet applies `setStereoSeparation` (worklets/channel-outputs.js narrowStereo). Such an engine
-   * routes directly, so the replayer's separation node never reaches it: the base applies the stored setting
-   * when the node reports ready, and forwardStereoSeparation() pushes slider changes live.
+   * Whether the worklet applies `setStereoSeparation` (worklets/channel-outputs.js narrowStereo). The engine's
+   * output is routed into the replayer's StereoSeparationNode, which applies the app setting for every engine,
+   * so the base holds this internal stage at identity (100%) when the node reports ready: narrowing here too
+   * applied the setting twice.
    */
   protected supportsStereoSeparation(): boolean {
     return false;
@@ -353,23 +351,10 @@ export abstract class WASMChannelOutputsEngine extends WASMSingletonBase {
     this.workletNode?.port.postMessage({ type: 'setStereoSeparation', value: percent });
   }
 
-  /** Push the setting to every live engine that supports it (the settings dialog's slider). */
-  static forwardStereoSeparation(percent: number): void {
-    for (const engine of WASMChannelOutputsEngine.stereoSeparationEngines) {
-      if (engine.isDisposed) WASMChannelOutputsEngine.stereoSeparationEngines.delete(engine);
-      else engine.setStereoSeparation(percent);
-    }
-  }
-
   /** Called by the subclass when its worklet reports ready. */
   protected markNodeReady(): void {
     this._nodeReady = true;
-    if (this.supportsStereoSeparation()) {
-      WASMChannelOutputsEngine.stereoSeparationEngines.add(this);
-      const settings = getSettingsStoreRefOrNull()?.getState() as { stereoSeparation?: number } | undefined;
-      // settings not loaded (DJ render worker): the worklet default (full Amiga) applies
-      if (settings?.stereoSeparation !== undefined) this.setStereoSeparation(settings.stereoSeparation);
-    }
+    if (this.supportsStereoSeparation()) this.setStereoSeparation(100);
   }
 
   /**

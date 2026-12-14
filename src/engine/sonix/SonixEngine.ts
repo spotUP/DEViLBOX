@@ -140,10 +140,8 @@ export class SonixEngine extends WASMChannelOutputsEngine {
               Array.from({ length: numChannels }, (_, i) => `CH${i + 1}`),
             );
           }
-          // Apply the app's stereo separation to the freshly loaded song.
-          void import('@stores/useSettingsStore').then(({ useSettingsStore }) => {
-            this.setStereoSeparation(useSettingsStore.getState().stereoSeparation);
-          }).catch(() => { /* settings not ready */ });
+          // Internal stage at full: the replayer's StereoSeparationNode applies the app setting.
+          this.setStereoSeparation(100);
           break;
         }
 

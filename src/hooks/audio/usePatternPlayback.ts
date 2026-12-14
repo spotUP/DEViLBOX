@@ -497,8 +497,14 @@ export const usePatternPlayback = () => {
           });
         }
 
-        // Apply stored stereo separation (overrides format default from loadSong)
-        replayer.setStereoSeparation(useSettingsStore.getState().stereoSeparation);
+        // Apply stored stereo separation (overrides format default from loadSong):
+        // mode + both values, as DeckEngine does — mode/ModPlug never reached the tracker replayer.
+        {
+          const sep = useSettingsStore.getState();
+          replayer.setStereoSeparation(sep.stereoSeparation);
+          replayer.setModplugSeparation(sep.modplugSeparation);
+          replayer.setStereoSeparationMode(sep.stereoSeparationMode);
+        }
 
         // The Cinter4 WASM player is linear (no tracker-driven position) — forward the
         // target position to it as a 50 Hz tick so Play Pattern / mid-song start actually

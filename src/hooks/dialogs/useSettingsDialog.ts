@@ -16,7 +16,6 @@ import { useAudioStore } from '@stores/useAudioStore';
 import { useDJStore } from '@stores/useDJStore';
 import { useModlandContributionModal } from '@stores/useModlandContributionModal';
 import { getTrackerReplayer } from '@engine/TrackerReplayer';
-import { WASMChannelOutputsEngine } from '@engine/wasm/WASMSingletonBase';
 import { getDJEngineIfActive } from '@engine/dj/DJEngine';
 import { BG_MODES, getBgModeLabel } from '@/components/tracker/TrackerVisualBackground';
 import { getASIDDeviceManager, isASIDSupported } from '@lib/sid/ASIDDeviceManager';
@@ -86,14 +85,6 @@ export const VU_MODE_OPTIONS = [
 
 // ─── Helper (not exported — internal to hook) ────────────────────────────────
 
-/** Forward stereo separation to libopenmpt WASM worklet (0-200 scale). */
-function applyLibopenmptSeparation(percent200: number): void {
-  import('@engine/libopenmpt/LibopenmptEngine').then(({ LibopenmptEngine }) => {
-    if (LibopenmptEngine.hasInstance()) {
-      LibopenmptEngine.getInstance().setStereoSeparation(percent200);
-    }
-  }).catch((err) => console.warn('Failed to apply stereo separation:', err));
-}
 
 // ─── Hook ────────────────────────────────────────────────────────────────────
 
@@ -293,25 +284,12 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
       djEng.deckA.replayer.setStereoSeparationMode(mode);
       djEng.deckB.replayer.setStereoSeparationMode(mode);
     }
-    const val = mode === 'pt2'
-      ? useSettingsStore.getState().stereoSeparation * 2
-      : useSettingsStore.getState().modplugSeparation;
-    applyLibopenmptSeparation(val);
   }, [setStereoSeparationMode]);
 
   const setStereoSeparationValue = useCallback((v: number) => {
     setStereoSeparation(v);
+    // The replayer's StereoSeparationNode applies it to every engine routed through it.
     getTrackerReplayer().setStereoSeparation(v);
-    applyLibopenmptSeparation(v * 2);
-    // Cinter uses direct routing (bypasses the replayer separation node) — forward live.
-    const cinter = (globalThis as { __devilboxActiveCinter4Engine?: { setStereoSeparation(p: number): void } }).__devilboxActiveCinter4Engine;
-    if (cinter) cinter.setStereoSeparation(v);
-    // Sonix mixes in its own WASM (bypasses the replayer separation node) — forward live.
-    void import('@engine/sonix/SonixEngine').then(({ SonixEngine }) => {
-      if (SonixEngine.hasInstance()) SonixEngine.getInstance().setStereoSeparation(v);
-    }).catch(() => { /* engine not loaded */ });
-    // Direct-routed Amiga worklets (channel-outputs.js narrowStereo) take the setting live through the engine registry.
-    WASMChannelOutputsEngine.forwardStereoSeparation(v);
     const djEng = getDJEngineIfActive();
     if (djEng) {
       djEng.deckA.replayer.setStereoSeparation(v);
@@ -322,7 +300,6 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
   const setModplugSeparationValue = useCallback((v: number) => {
     setModplugSeparation(v);
     getTrackerReplayer().setModplugSeparation(v);
-    applyLibopenmptSeparation(v);
     const djEng = getDJEngineIfActive();
     if (djEng) {
       djEng.deckA.replayer.setModplugSeparation(v);

@@ -133,12 +133,9 @@ export class Cinter4Engine extends WASMChannelOutputsEngine {
     // Vite module-duplication issue where hasInstance() can read false.
     (globalThis as { __devilboxActiveCinter4Engine?: Cinter4Engine }).__devilboxActiveCinter4Engine = this;
 
-    // Apply the DEViLBOX stereo separation (Cinter uses direct routing, so it
-    // bypasses the replayer's separation node — narrow the hard Amiga L/R here).
-    try {
-      const { useSettingsStore } = await import('@stores/useSettingsStore');
-      this.setStereoSeparation(useSettingsStore.getState().stereoSeparation);
-    } catch { /* settings not ready — worklet default (25%) applies */ }
+    // Hold the worklet's own narrowing (default 25%) at full: the output is routed
+    // into the replayer's StereoSeparationNode, which applies the app setting.
+    this.setStereoSeparation(100);
     await answered;
   }
 

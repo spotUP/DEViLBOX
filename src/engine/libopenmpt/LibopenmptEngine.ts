@@ -681,10 +681,10 @@ export class LibopenmptEngine {
       this._routed = true;
     }
 
-    // Apply current stereo separation setting from the settings store.
-    {
-      this.setStereoSeparation(resolvePremixedSeparation(useSettingsStore.getState()));
-    }
+    // Stereo separation: routed into the replayer's StereoSeparationNode, which
+    // applies the setting for every engine, so the internal stage stays at
+    // identity (100) — applying both narrowed twice. Unrouted: apply it here.
+    this.setStereoSeparation(opts.destination ? 100 : resolvePremixedSeparation(useSettingsStore.getState()));
 
     // Position subscription. The worklet posts position updates ~344 times/sec
     // at 44.1kHz; we throttle to row-change events and dispatch through the

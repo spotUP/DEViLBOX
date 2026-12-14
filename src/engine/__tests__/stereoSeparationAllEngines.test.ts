@@ -1,10 +1,9 @@
 /**
- * The stereo separation setting reaches every direct-routed Amiga worklet. These engines hard-pan Paula voices
- * LRRL inside their own worklet and route straight to the output, so the replayer's separation node never sees
- * them (Sound Factory first, 2026-11-05; the other 21 ignored the slider). Each case drives the real path:
- * settings store -> engine (markNodeReady applies the stored value; forwardStereoSeparation is the slider)
- * -> the engine's port message -> the real worklet + WASM with a real song, measuring the side energy it renders.
- * The call counts per engine are the sentinel that the new code ran.
+ * Direct-routed Amiga worklets hard-pan Paula voices LRRL inside their own worklet. Their output is routed into
+ * the replayer's StereoSeparationNode (NativeEngineRouting openEngineRouting), which applies the app setting for
+ * every engine. The worklet's own narrowStereo stage must therefore stay at identity: applying the setting there
+ * too narrowed twice (2026-12-14). Each case drives the real path: markNodeReady -> the engine's port message ->
+ * the real worklet + WASM with a real song, and checks the full hard pan survives even with the store at 0%.
  */
 import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
 import { startWorklet, loadSharedWorkletScripts, songBuffer, stereoOutputs, type JsTransform } from './workletHarness';
@@ -43,7 +42,7 @@ const ENGINES: Array<[string, string, string, string, string, JsTransform?]> = [
 
 type FakeEngine = WASMChannelOutputsEngine & { workletNode: AudioWorkletNode | null; markNodeReady(): void; _disposed: boolean };
 const created: FakeEngine[] = [];
-afterEach(() => { for (const e of created.splice(0)) e._disposed = true; WASMChannelOutputsEngine.forwardStereoSeparation(useSettingsStore.getState().stereoSeparation); });
+afterEach(() => { for (const e of created.splice(0)) e._disposed = true; });
 
 function sideEnergy(proc: { process(i: Float32Array[][], o: Float32Array[][]): boolean }, blocks: number): number {
   let side = 0;
@@ -55,7 +54,7 @@ function sideEnergy(proc: { process(i: Float32Array[][], o: Float32Array[][]): b
   return side;
 }
 
-describe('stereo separation reaches every direct-routed Amiga worklet', { timeout: 120000 }, () => {
+describe('direct-routed Amiga worklets leave stereo separation to the replayer node', { timeout: 120000 }, () => {
   it('narrowStereo: 0% leaves no side energy, 100% keeps the hard pan, 50% halves the side', () => {
     const Outs = (globalThis as unknown as { DevilboxChannelOutputs: new () => { handleMessage(d: unknown): boolean; narrowStereo(l: Float32Array, r: Float32Array, n: number): void } }).DevilboxChannelOutputs;
     const run = (value: number | null) => {
@@ -77,7 +76,7 @@ describe('stereo separation reaches every direct-routed Amiga worklet', { timeou
     expect(half.r[0]).toBeCloseTo(0.25, 7);
   });
 
-  it.each(ENGINES)('%s: stored setting on node ready, live slider through the registry', async (dir, stem, modPath, cls, song, transform) => {
+  it.each(ENGINES)('%s: node ready holds the worklet at full pan whatever the store says', async (dir, stem, modPath, cls, song, transform) => {
     const Engine = (await import(/* @vite-ignore */ modPath) as Record<string, { prototype: object }>)[cls];
     const { proc, send } = await startWorklet(dir, stem, transform);
     await send({ type: 'loadModule', moduleData: songBuffer(song) });
@@ -90,27 +89,20 @@ describe('stereo separation reaches every direct-routed Amiga worklet', { timeou
     created.push(engine);
     const setSep = vi.spyOn(engine, 'setStereoSeparation');
 
-    // 1. Node ready with the store at 0%: the stored setting is applied (the song-load path).
+    // Store at 0%: the replayer node narrows the routed output; the worklet itself must not.
     useSettingsStore.setState({ stereoSeparation: 0 });
     engine.markNodeReady();
-    await vi.waitFor(() => expect(setSep).toHaveBeenCalledWith(0));
-    const mono = sideEnergy(proc, 300);
-
-    // 2. The settings dialog slider to 100%: forwarded to this engine through the registry.
-    useSettingsStore.setState({ stereoSeparation: 100 });
-    WASMChannelOutputsEngine.forwardStereoSeparation(100);
-    expect(setSep).toHaveBeenLastCalledWith(100);
+    await vi.waitFor(() => expect(setSep).toHaveBeenCalledWith(100));
     const full = sideEnergy(proc, 300);
 
-    expect(posts.map((m) => (m as { type: string; value: number }).value)).toEqual([0, 100]);
-    expect(full, `${stem}: hard pan returns at 100%`).toBeGreaterThan(0);
-    expect(mono, `${stem}: no side energy at 0%`).toBeLessThan(full * 1e-6);
+    expect(posts.map((m) => (m as { type: string; value: number }).value)).toEqual([100]);
+    expect(full, `${stem}: hard pan kept inside the worklet`).toBeGreaterThan(0);
   });
 
   // Nuade separates inside its own mixer (the worklet scales the percent to nw_set_separation 0..1), so the narrowStereo
   // helper is not involved and must not swallow the message:
   // the engine converts the app's percent and the worklet's rendered side energy follows it.
-  it('nuade: stored setting on node ready, live slider through the registry', async () => {
+  it('nuade: node ready holds the mixer at full pan whatever the store says', async () => {
     const { NuadeEngine } = await import('@engine/nuade/NuadeEngine');
     const { proc, send, posted } = await startWorklet('nuade', 'Nuade');
     await send({ type: 'loadModule', bytes: songBuffer(`${S}/bp-soundmon-3/antidust.bp3`), playerId: '', fileName: 'antidust.bp3', companions: [] });
@@ -126,16 +118,10 @@ describe('stereo separation reaches every direct-routed Amiga worklet', { timeou
 
     useSettingsStore.setState({ stereoSeparation: 0 });
     engine.markNodeReady();
-    await vi.waitFor(() => expect(setSep).toHaveBeenCalledWith(0));
-    const mono = sideEnergy(proc, 300);
-
-    useSettingsStore.setState({ stereoSeparation: 100 });
-    WASMChannelOutputsEngine.forwardStereoSeparation(100);
-    expect(setSep).toHaveBeenLastCalledWith(100);
+    await vi.waitFor(() => expect(setSep).toHaveBeenCalledWith(100));
     const full = sideEnergy(proc, 300);
 
-    expect(posts.map((m) => (m as { value: number }).value)).toEqual([0, 100]);
-    expect(full, 'nuade: hard pan returns at 100%').toBeGreaterThan(0);
-    expect(mono, 'nuade: no side energy at 0%').toBeLessThan(full * 1e-6);
+    expect(posts.map((m) => (m as { value: number }).value)).toEqual([100]);
+    expect(full, 'nuade: hard pan kept inside the mixer').toBeGreaterThan(0);
   });
 });

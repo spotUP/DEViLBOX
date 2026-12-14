@@ -35,7 +35,7 @@ import { PatternAccessor } from './PatternAccessor';
 import { getToneEngine } from './ToneEngine';
 import { SynthRegistry } from './registry/SynthRegistry';
 import { StereoSeparationNode } from './StereoSeparationNode';
-import { resolvePt2NodeSeparation } from './stereoSeparationPolicy';
+import { resolveTrackerNodeSeparation } from './stereoSeparationPolicy';
 // getNativeAudioNode used in audio-context utilities
 import { getAutomationPlayer } from './AutomationPlayer';
 import { flushMasterFxLaneValues } from '@/midi/performance/parameterRouter';
@@ -2296,9 +2296,20 @@ export class TrackerReplayer {
       // the PT2 pan-scaling loop above can't separate it. The policy drives the
       // post-mix StereoSeparationNode for those and leaves it at identity for
       // pure-Tone songs (so pan scaling isn't double-applied).
-      this.separationNode.setSeparation(resolvePt2NodeSeparation(
-        this.stereoSeparation, this.useLibopenmptPlayback, this.routedNativeEngines.size));
+      this.refreshSeparationNode();
     }
+  }
+
+  /**
+   * Re-resolve the post-mix StereoSeparationNode from the current mode and values.
+   * The single place every engine's separation is applied: the PT2 value depends on
+   * how many native engines are routed, so this also runs once they are routed.
+   */
+  private refreshSeparationNode(): number {
+    const nodeSep = resolveTrackerNodeSeparation(this.stereoMode, this.stereoSeparation,
+      this.modplugSeparation, this.useLibopenmptPlayback, this.routedNativeEngines.size);
+    this.separationNode.setSeparation(nodeSep);
+    return nodeSep;
   }
 
   getStereoSeparation(): number {
@@ -2316,9 +2327,7 @@ export class TrackerReplayer {
       // When mixing is pre-mixed native (libopenmpt or a direct-routed native
       // engine), the policy drives the StereoSeparationNode (0-100 → 0-200); for
       // pure-Tone songs it returns identity and per-channel pan scaling handles it.
-      const nodeSep = resolvePt2NodeSeparation(
-        this.stereoSeparation, this.useLibopenmptPlayback, this.routedNativeEngines.size);
-      this.separationNode.setSeparation(nodeSep);
+      const nodeSep = this.refreshSeparationNode();
       if (nodeSep === 100) {
         for (const ch of this.channels) {
           this.applyChannelPan(ch);
@@ -2326,7 +2335,7 @@ export class TrackerReplayer {
       }
     } else {
       // Activate post-mix node; set all channels to full (unscaled) basePan
-      this.separationNode.setSeparation(this.modplugSeparation);
+      this.refreshSeparationNode();
       for (const ch of this.channels) {
         ch.panNode.pan.rampTo(ch.basePan, 0.02);
       }
@@ -2824,6 +2833,8 @@ export class TrackerReplayer {
         { songPos: this.songPos, row: this.pattPos },
       );
       _playLog('startNativeEngines');
+      // Natives are routed now: the PT2 node value depends on that count.
+      this.refreshSeparationNode();
       if (gen !== this._playGeneration) {
         // A stale start's SID is held by nobody else: stop it here.
         if (result.c64SidEngine) stopC64SidEngine(result.c64SidEngine);
@@ -3131,6 +3142,7 @@ export class TrackerReplayer {
         if (!this.isDJDeck) {
           this.routedNativeEngines.add('LibopenmptSynth');
         }
+        this.refreshSeparationNode();
 
         // The isolation engine of this song, as a native engine is, and it
         // belongs to the loaded song: Stop keeps it, loading another tune
