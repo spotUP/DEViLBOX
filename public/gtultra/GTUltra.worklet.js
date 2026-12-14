@@ -341,6 +341,14 @@ class GTUltraProcessor extends AudioWorkletProcessor {
         break;
       }
 
+      case 'liveFilter': {
+        // SID 303 knob under a held note: shift the sounding filter now, optionally record B/C
+        if (!this.ready || !this.module._gt_live_filter) return;
+        const pat = this.module._gt_live_filter(msg.firstInstr, msg.cutoffDelta, msg.resonance, msg.record ? 1 : 0);
+        if (pat >= 0) this.handleMessage({ type: 'getPatternData', pattern: pat });
+        break;
+      }
+
       case 'setPatternCell': {
         if (!this.ready) return;
         // Read existing cell values, then overwrite the target column

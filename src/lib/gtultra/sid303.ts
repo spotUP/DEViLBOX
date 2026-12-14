@@ -416,10 +416,22 @@ export const SID303_KNOB_KEYS: readonly Sid303KnobKey[] = KNOB_KEYS;
  * Set one SID 303 knob (0..1). The one write path for the panel knobs and MIDI (`sid303.<key>`
  * through parameterRouter): reinstalls the four instruments and saves the value in their names.
  * No-op when `firstSlot` is not a SID 303.
+ * Cutoff and resonance also reach the sounding note on the next frame (gt_live_filter), and in record
+ * mode while playing they are written into the pattern as GoatTracker C / B commands.
  */
 export function setSid303Knob(firstSlot: number, key: Sid303KnobKey, value: number): void {
   const known = getSid303(firstSlot);
-  if (known) installSid303(firstSlot, { ...known.cfg, [key]: Math.max(0, Math.min(1, value)) }, known.voice);
+  if (!known) return;
+  const v = Math.max(0, Math.min(1, value));
+  installSid303(firstSlot, { ...known.cfg, [key]: v }, known.voice);
+  if (key !== 'cutoff' && key !== 'resonance') return;
+  const { engine, recordMode, playing } = useGTUltraStore.getState();
+  engine?.liveFilter(
+    firstSlot,
+    key === 'cutoff' ? sid303BaseRegister(v) - sid303BaseRegister(known.cfg.cutoff) : 0,
+    key === 'resonance' ? resonanceRegister(v) : -1,
+    recordMode && playing,
+  );
 }
 
 /**

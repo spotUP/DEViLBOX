@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest';
 
 vi.mock('@/engine/ToneEngine', () => {
   const engine = new Proxy({}, { get: () => () => Promise.resolve() });
@@ -31,6 +31,9 @@ const snapshot = () => {
 
 describe('SID 303 knobs are MIDI drivable', () => {
   beforeEach(freshSong);
+  // parameterRouter starts loading the DJ engine graph at import; let it finish so a cold worker
+  // does not close with module fetches pending (unhandled rejections fail the run).
+  afterAll(() => Promise.all([import('@/engine/dj/DJEngine'), import('@/engine/dj/DJActions')]).then(() => undefined), 60_000);
 
   it('a routed sid303.cutoff writes the same GT instruments and tables as the panel knob', async () => {
     const slot = useGTUltraStore.getState().currentInstrument;

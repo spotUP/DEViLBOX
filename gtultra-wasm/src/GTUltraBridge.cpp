@@ -1077,6 +1077,58 @@ void gt_jam_note_off(int channel) {
     gtObject.chn[channel].gate = 0;
 }
 
+/* --- SID 303 live filter knobs ---
+ * A SID 303 patch is 4 instruments (firstInstr..firstInstr+3) whose filter
+ * table program is the 303 envelope. A knob move recompiles those programs,
+ * which only reaches the next note. This applies the move to the sounding
+ * note too, on the next playroutine frame:
+ *   cutoffDelta  added to filterInfo[sid].filtercutoff (a delta, so a running
+ *                envelope keeps its shape and just moves by the knob step);
+ *   resonance    0..15 replaces the resonance nibble of filterctrl, -1 = keep.
+ * With record set and the song playing, the result is also written into the
+ * channel's current pattern row as GoatTracker command C (cutoff) or B (filter
+ * control), so it saves in .sng and exports in .sid. A row whose command
+ * column holds another command (slide, A, ...) is left alone, channels whose
+ * voice is not routed through the filter are skipped, and note rows
+ * are skipped: the note's own filter program resets cutoff/ctrl on its first
+ * frame, so a command there would be dead.
+ * Returns the recorded pattern number, or -1 when nothing was written. */
+EMSCRIPTEN_KEEPALIVE
+int gt_live_filter(int firstInstr, int cutoffDelta, int resonance, int record) {
+    int recordedPattern = -1;
+    int sidDone = 0;
+    for (int c = 0; c < MAX_PLAY_CH; c++) {
+        CHN *cptr = &gtObject.chn[c];
+        if (cptr->instr < firstInstr || cptr->instr > firstInstr + 3) continue;
+        int sid = c / 3;
+        FILTERINFO *f = &gtObject.filterInfo[sid];
+        if (!(sidDone & (1 << sid))) {
+            sidDone |= 1 << sid;
+            int cut = f->filtercutoff + cutoffDelta;
+            f->filtercutoff = (unsigned char)(cut < 0 ? 0 : cut > 255 ? 255 : cut);
+            if (resonance >= 0)
+                f->filterctrl = (unsigned char)(((resonance & 15) << 4) | (f->filterctrl & 0x0f));
+        }
+        if (!record || gtObject.songinit != PLAY_PLAYING || cptr->lastpattptr == 0x7fffffff) continue;
+        /* Only the voice routed through the filter: an idle channel still carrying the instrument number is not it */
+        if (!(f->filterctrl & (1 << (c % 3)))) continue;
+        int pat = cptr->lastpattnum;
+        int row = cptr->lastpattptr / 4;
+        if (pat < 0 || pat >= MAX_PATT || row < 0 || row >= MAX_PATTROWS) continue;
+        unsigned char *cell = &pattern[pat][row * 4];
+        if (cell[0] >= FIRSTNOTE && cell[0] <= LASTNOTE) continue;
+        int cmd = resonance >= 0 ? CMD_SETFILTERCTRL : CMD_SETFILTERCUTOFF;
+        int data = resonance >= 0 ? f->filterctrl : f->filtercutoff;
+        if (cmd == CMD_SETFILTERCTRL && data == 0) continue; /* B00 would stop the filter program */
+        if (cell[2] != 0 && cell[2] != cmd) continue;
+        undoAreaSetCheckForChange(UNDO_AREA_PATTERN, pat, 1);
+        cell[2] = (unsigned char)cmd;
+        cell[3] = (unsigned char)data;
+        recordedPattern = pat;
+    }
+    return recordedPattern;
+}
+
 EMSCRIPTEN_KEEPALIVE
 void gt_play_test_note(int channel, int note, int instrNum) {
     // If song is in PLAY_STOP state, force transition to PLAY_STOPPED first

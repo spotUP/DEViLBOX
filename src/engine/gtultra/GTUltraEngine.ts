@@ -295,6 +295,15 @@ export class GTUltraEngine {
     this.releaseTestNote(channel, time);
   }
 
+  /**
+   * SID 303 knob under a held note (gt_live_filter): shift the sounding filter cutoff by cutoffDelta and set
+   * the resonance nibble (-1 = keep) on the next frame for channels playing instruments firstInstr..firstInstr+3.
+   * With record, also write GoatTracker command C / B into the current row; the pattern comes back as patternData.
+   */
+  liveFilter(firstInstr: number, cutoffDelta: number, resonance: number, record: boolean): void {
+    this.post({ type: 'liveFilter', firstInstr, cutoffDelta, resonance, record });
+  }
+
   /** Drop jam notes already sent ahead that have not keyed yet. */
   cancelJamNotes(): void {
     this.post({ type: 'cancelNotes' });
