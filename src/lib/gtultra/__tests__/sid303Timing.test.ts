@@ -1,10 +1,11 @@
 // SID 303 timing in a clean GoatTracker song with a drum channel: rows land every `tempo` frames,
-// a slide glides without retriggering gate or filter, and the drum voice never touches the filter.
+// the filter envelope peaks on the gate-on frame, a slide glides without retriggering gate or
+// filter, and the drum voice never touches the filter.
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { compileSid303, DEFAULT_SID303, SID303_GATETIMER, sid303Step } from '../sid303';
+import { compileSid303, DEFAULT_SID303, resonanceRegister, SID303_GATETIMER, sid303Step } from '../sid303';
 
 const DIR = join(__dirname, '../../../../public/gtultra');
 const SR = 48000, TICK = SR / 50;
@@ -46,7 +47,7 @@ async function trace(model: 0 | 1) {
   };
   patch.voices.forEach((v, i) => {
     setIns(1 + i, v.ad, v.sr, v.firstwave, SID303_GATETIMER);
-    tp(1 + i, 0, v.wave ? put(0, v.wave) : 0);
+    tp(1 + i, 0, put(0, v.wave));
     tp(1 + i, 1, pulsePtr);
     tp(1 + i, 2, put(2, v.filter));
     tp(1 + i, 3, speedPtr);
@@ -77,16 +78,33 @@ async function trace(model: 0 | 1) {
 }
 
 describe.each([0, 1] as const)('SID 303 in a clean song with drums (model %i)', (model) => {
-  it('plays one row every 6 frames, slides without retrigger, drums stay off the filter', async () => {
+  it('plays one row every 6 frames, peaks the filter on gate-on, slides without retrigger, drums stay off the filter', async () => {
     const f = await trace(model);
-    // note starts: gate rises or frequency changes
-    const starts = f.flatMap((x, i) => (i > 0 && (x.freq !== f[i - 1].freq || (x.gate && !f[i - 1].gate)) ? [i] : []));
+    const patch = compileSid303(DEFAULT_SID303, model, 1);
+    // note starts: the gate rises (plain note) or the frequency moves under a held gate (slide)
+    const starts = f.flatMap((x, i) => (i > 0 && ((x.gate && !f[i - 1].gate) || (x.freq !== f[i - 1].freq && x.gate && f[i - 1].gate)) ? [i] : []));
     const first = starts[0];
-    expect(starts.slice(0, LINE.length)).toEqual(LINE.map((_, r) => first + 6 * r));
-    const slide = first + 12; // step 2 slides from the held step 1
+    // GoatTracker starts wave and filter programs one frame after note init, so a plain note sounds
+    // on row frame + 1 while a slide (no init) moves on the row frame itself.
+    expect(starts.slice(0, LINE.length)).toEqual(LINE.map(([, , s], r) => first + 6 * r - s));
+    LINE.forEach(([, a, s], r) => {
+      if (s) return;
+      const on = first + 6 * r;
+      expect(f[on].cut).toBe(patch.voices[a].filter.right[1]); // envelope peak lands with the attack
+      expect(f[on].cut).toBeGreaterThan(f[on - 1].cut);
+    });
+    const slide = first + 11; // step 2 slides from the held step 1
     expect(f[slide - 1].gate).toBe(1); // held note keeps the gate up into the slide
     expect(f[slide + 1].cut).toBeLessThan(f[slide - 1].cut); // filter keeps decaying, no new sweep
-    expect(f[first + 6 + 1].cut).toBeGreaterThan(f[first + 6 - 1].cut); // a plain note does sweep
     expect(f.slice(first + 1).every((x) => x.route === 1)).toBe(true); // only voice 1 routed
   }, 30000);
+});
+
+describe('SID 303 resonance', () => {
+  it('maps DB303 resonance to the SID nibble by matched peak prominence', () => {
+    expect([0, 0.25, 0.5, 0.7, 0.9, 1].map(resonanceRegister)).toEqual([0, 8, 12, 14, 15, 15]);
+    const all = Array.from({ length: 101 }, (_, i) => resonanceRegister(i / 100));
+    expect(all.every((v, i) => i === 0 || v >= all[i - 1])).toBe(true);
+    expect(compileSid303({ ...DEFAULT_SID303, resonance: 0.7 }, 1, 1).voices[0].filter.right[0] >> 4).toBe(14);
+  });
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { compileSid303, sid303Step, hzToCutoffRegister, DEFAULT_SID303, type Sid303Rows } from '../sid303';
+import { compileSid303, sid303Step, hzToCutoffRegister, resonanceRegister, DEFAULT_SID303, type Sid303Rows } from '../sid303';
 
 /** Frames the filter program spends sweeping (sum of the modulation row times). */
 const sweepFrames = (p: Sid303Rows) => p.left.reduce((n, l) => n + (l >= 0x01 && l <= 0x7f ? l : 0), 0);
@@ -12,7 +12,7 @@ describe('SID 303 register mapping', () => {
   it('filter program: low pass with resonance and routing, peak, sweep, base, stop', () => {
     const f = normal.filter;
     expect(f.left[0]).toBe(0x90);
-    expect(f.right[0]).toBe((Math.round(0.6 * 15) << 4) | 0b010);
+    expect(f.right[0]).toBe((resonanceRegister(0.6) << 4) | 0b010);
     expect(f.left[1]).toBe(0x00); // peak cutoff set in the same frame
     expect(f.left.at(-1)).toBe(0xff);
     expect(f.left.at(-2)).toBe(0x00);
@@ -37,11 +37,13 @@ describe('SID 303 register mapping', () => {
   });
 
   it('gate length: gated voices clear the gate bit, held voices never do', () => {
-    expect(normal.wave!.left[1] & 1).toBe(0);
-    expect(compileSid303({ ...cfg, gateLength: 0 }, 1).voices[0].wave!.left[0]).toBe(1);
-    expect(compileSid303({ ...cfg, gateLength: 1 }, 1).voices[0].wave!.left[0]).toBe(15);
-    expect(normalHeld.wave).toBeNull();
-    expect(accentHeld.wave).toBeNull();
+    // note init plays the gate-off first wave; the wave table's first row opens the gate
+    expect(normal.firstwave & 1).toBe(0);
+    expect(normal.wave.left[0]).toBe(0x21);
+    expect(normal.wave.left[2] & 1).toBe(0);
+    expect(compileSid303({ ...cfg, gateLength: 0 }, 1).voices[0].wave.left[1]).toBe(1);
+    expect(compileSid303({ ...cfg, gateLength: 1 }, 1).voices[0].wave.left[1]).toBe(15);
+    for (const v of [normalHeld, accentHeld]) expect(v.wave.left).toEqual([0x21, 0xff]);
   });
 
   it('slide: tone portamento on the target note, held instrument on the note before', () => {
@@ -56,10 +58,10 @@ describe('SID 303 register mapping', () => {
   });
 
   it('waveform switch and chip calibration', () => {
-    expect(normal.firstwave).toBe(0x21);
+    expect(normal.firstwave).toBe(0x20);
     expect(patch.pulse).toBeNull();
     const square = compileSid303({ ...cfg, waveform: 'square' }, 1);
-    expect(square.voices[0].firstwave).toBe(0x41);
+    expect(square.voices[0].firstwave).toBe(0x40);
     expect(square.pulse).not.toBeNull();
     expect(hzToCutoffRegister(1000, 0)).not.toBe(hzToCutoffRegister(1000, 1));
     for (const model of [0, 1] as const) {

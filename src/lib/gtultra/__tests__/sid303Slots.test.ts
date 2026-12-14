@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 vi.mock('@engine/ToneEngine', () => import('@/test/mocks/silentToneEngine'));
 import { useGTUltraStore, type GTInstrumentView } from '@/stores/useGTUltraStore';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
-import { createSid303, findFreeSid303Slot, getSid303, DEFAULT_SID303 } from '../sid303';
+import { createSid303, findFreeSid303Slot, getSid303, upgradeSid303Instruments, DEFAULT_SID303, SID303_GATETIMER } from '../sid303';
 
 const empty = (): GTInstrumentView => ({ ad: 0, sr: 0, vibdelay: 0, gatetimer: 0, firstwave: 0, name: '', wavePtr: 0, pulsePtr: 0, filterPtr: 0, speedPtr: 0 });
 const table = () => ({ left: new Uint8Array(255), right: new Uint8Array(255) });
@@ -91,5 +91,23 @@ describe('SID 303 Create picks free slots', () => {
     expect(listed?.gtUltra?.ad).toBe(gt.ad);
     expect(listed?.gtUltra?.filterPtr).toBe(gt.filterPtr);
     expect(listed?.name).toBe(gt.name);
+  });
+});
+
+describe('SID 303 sets from older songs', () => {
+  beforeEach(loadSong);
+
+  it('a set saved with gatetimer 0x40 and gate-on first wave is reinstalled on load, a current set is left alone', () => {
+    const made = createSid303(DEFAULT_SID303, 0)!;
+    expect(upgradeSid303Instruments()).toEqual([]); // current patch: nothing to do
+    const s = useGTUltraStore.getState();
+    useGTUltraStore.setState({ instrumentData: s.instrumentData.map((x, i) => i >= made.slot && i < made.slot + 4 ? { ...x, gatetimer: 0x40, firstwave: 0x21 } : x) });
+    expect(upgradeSid303Instruments()).toEqual([made.slot]);
+    const after = useGTUltraStore.getState().instrumentData.slice(made.slot, made.slot + 4);
+    for (const x of after) {
+      expect(x.gatetimer).toBe(SID303_GATETIMER);
+      expect(x.firstwave).toBe(0x20);
+    }
+    expect(useGTUltraStore.getState().instrumentData.slice(1, 5).map(x => x.gatetimer)).toEqual([0, 0, 0, 0]); // the song's own instruments untouched
   });
 });

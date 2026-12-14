@@ -53,7 +53,7 @@ export function hzToCutoffRegister(hz: number, model: SidChipModel): number {
 }
 
 export interface Sid303Rows { left: number[]; right: number[] }
-export interface Sid303Voice { ad: number; sr: number; firstwave: number; wave: Sid303Rows | null; filter: Sid303Rows }
+export interface Sid303Voice { ad: number; sr: number; firstwave: number; wave: Sid303Rows; filter: Sid303Rows }
 export interface Sid303Patch {
   /** normal, accent, normal held, accent held */
   voices: [Sid303Voice, Sid303Voice, Sid303Voice, Sid303Voice];
@@ -75,13 +75,28 @@ export const SID303_CALIBRATION: Record<SidChipModel, { baseOctaves: number; env
   1: { baseOctaves: -1.5, envOctaves: 6 },
 };
 
+/**
+ * DB303 resonance (0..1) to the SID resonance nibble. Measured resonance-peak prominence (C-2 saw,
+ * cutoff 866 Hz, max harmonic gain over resonance 0, minus the fundamental's): DB303 reaches 65/85/95
+ * percent of its top at 0.25/0.5/0.7; the 8580 reaches the same fractions at 8/12/14 (4.9/6.6/7.3 of
+ * 7.6 dB), the 6581 tops out near 8 dB from 11 up. Linear round(r * 15) put 0.7 at 11 (6.2 dB on 8580).
+ */
+const RES_CURVE: Array<[db303: number, sid: number]> = [[0, 0], [0.25, 8], [0.5, 12], [0.7, 14], [0.9, 15]];
+export function resonanceRegister(r: number): number {
+  for (let i = 1; i < RES_CURVE.length; i++) {
+    const [x0, y0] = RES_CURVE[i - 1], [x1, y1] = RES_CURVE[i];
+    if (r <= x1) return Math.round(y0 + (Math.max(r, x0) - x0) / (x1 - x0) * (y1 - y0));
+  }
+  return 15;
+}
+
 /** 303 filter envelope as a GoatTracker filter program: set, then run-length coded per-frame steps. */
 function filterProgram(baseHz: number, peakOctaves: number, decayMs: number, resonance: number, voiceMask: number, model: SidChipModel, fps: number): Sid303Rows {
   const tau = (decayMs / 1000) * fps / Math.LN10; // decay time = fall to 10 percent
   const reg = (frame: number) => hzToCutoffRegister(baseHz * Math.pow(2, peakOctaves * Math.exp(-frame / tau)), model);
   const base = hzToCutoffRegister(baseHz, model);
   const left = [0x90, 0x00]; // low pass + resonance/routing, then the peak in the same frame
-  const right = [(Math.round(resonance * 15) << 4) | (voiceMask & 7), reg(0)];
+  const right = [(resonanceRegister(resonance) << 4) | (voiceMask & 7), reg(0)];
   let prev = reg(0), runSpeed = 0, runLen = 0;
   const flush = () => { if (runLen) { left.push(runLen); right.push(runSpeed & 0xff); runLen = 0; } };
   for (let f = 1; prev > base && left.length < MAX_FILTER_ROWS; f++) {
@@ -97,7 +112,11 @@ function filterProgram(baseHz: number, peakOctaves: number, decayMs: number, res
 
 export function compileSid303(cfg: Sid303Config, model: SidChipModel, voiceMask = 1, fps = 50): Sid303Patch {
   const square = cfg.waveform === 'square';
-  const firstwave = square ? 0x41 : 0x21;
+  // GoatTracker runs the filter program (top of the frame) and the wave table from the frame after
+  // note init, like its C64 player. So the note-on frame keeps the gate off and the wave table's
+  // first row opens it: the attack and the filter envelope peak land on the same frame.
+  const wave = square ? 0x41 : 0x21;
+  const firstwave = wave & 0xfe;
   const cal = SID303_CALIBRATION[model];
   const baseHz = 314 * Math.pow(2394 / 314, cfg.cutoff) * Math.pow(2, cal.baseOctaves);
   const decayMs = 100 * Math.pow(10, cfg.decay); // fitted: DB303 brightness falls about twice as fast as its nominal 200-2000 ms
@@ -105,13 +124,14 @@ export function compileSid303(cfg: Sid303Config, model: SidChipModel, voiceMask 
   const normalFilter = filterProgram(baseHz, cfg.envMod * cal.envOctaves, decayMs, res, voiceMask, model, fps);
   const accentFilter = filterProgram(baseHz, cfg.envMod * cal.envOctaves + cfg.accent, ACCENT_DECAY_MS, res, voiceMask, model, fps);
   const gateFrames = Math.max(1, Math.min(15, Math.round(1 + cfg.gateLength * 14)));
-  const gated: Sid303Rows = { left: [gateFrames, firstwave & 0xfe, 0xff], right: [0x80, 0x80, 0x00] };
+  const gated: Sid303Rows = { left: [wave, gateFrames, firstwave, 0xff], right: [0x80, 0x80, 0x80, 0x00] };
+  const heldRows: Sid303Rows = { left: [wave, 0xff], right: [0x80, 0x00] };
   // The SID has no velocity: the envelope always attacks to 15, the sustain level is the VCA level.
   // Normal note: drop to the sustain at once. Accent: same sustain, slow decay = louder first ~200 ms.
   const sr = ((15 - Math.round(cfg.accent * 7)) << 4) | 1;
   const voice = (accent: boolean, held: boolean): Sid303Voice => ({
     ad: accent ? 0x09 : 0x00, sr, firstwave,
-    wave: held ? null : gated,
+    wave: held ? heldRows : gated,
     filter: accent ? accentFilter : normalFilter,
   });
   // shortcut: one constant-rate speed, sized so an octave from C-2 takes the slide time;
@@ -210,8 +230,7 @@ export function installSid303(firstSlot: number, cfg: Sid303Config, voice = 0): 
   patch.voices.forEach((v, i) => {
     const a = createGoatTrackerAdapter(firstSlot + i);
     a.writeInstrument({ ad: v.ad, sr: v.sr, firstwave: v.firstwave, gatetimer: SID303_GATETIMER, vibdelay: 0 });
-    if (v.wave) a.writeProgram('wave', v.wave.left.length, program(v.wave));
-    else a.setTablePointer('wave', 0);
+    a.writeProgram('wave', v.wave.left.length, program(v.wave));
     a.writeProgram('filter', v.filter.left.length, program(v.filter));
     if (patch.pulse) a.writeProgram('pulse', patch.pulse.left.length, program(patch.pulse));
     if (i === 0) {
@@ -243,4 +262,25 @@ export const SID303_KNOB_KEYS: readonly Sid303KnobKey[] = KNOB_KEYS;
 export function setSid303Knob(firstSlot: number, key: Sid303KnobKey, value: number): void {
   const known = getSid303(firstSlot);
   if (known) installSid303(firstSlot, { ...known.cfg, [key]: Math.max(0, Math.min(1, value)) }, known.voice);
+}
+
+/**
+ * Bring SID 303 sets saved by an older compiler up to the current patch (gatetimer 0x40 before
+ * 625d61cbb8, gate-on firstwave before the filter-onset fix), from the knob values in their names.
+ * Runs when a song loads. Returns the first slots it reinstalled.
+ */
+export function upgradeSid303Instruments(): number[] {
+  const data = useGTUltraStore.getState().instrumentData;
+  const done: number[] = [];
+  for (let s = 1; s + 3 <= 63; s++) {
+    const known = getSid303(s);
+    if (!known) continue;
+    const want = compileSid303(known.cfg, useGTUltraStore.getState().sidModel as SidChipModel).voices;
+    if (want.some((v, i) => data[s + i]?.gatetimer !== SID303_GATETIMER || data[s + i]?.firstwave !== v.firstwave)) {
+      installSid303(s, known.cfg, known.voice);
+      done.push(s);
+    }
+    s += 3;
+  }
+  return done;
 }
