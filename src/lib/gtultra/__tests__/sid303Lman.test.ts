@@ -19,8 +19,14 @@ async function load(): Promise<M> {
 
 export interface Frame { ctl: number[]; freq: number[]; ad: number[]; sr: number[]; cut: number; resRoute: number; mode: number }
 
-/** 8-row song at tempo 6: ch1 303 accent row 0, normal row 2; ch2 kick row 4; ch3 Hat row 1, Tick row 3, Soft row 5. */
-async function trace(): Promise<Frame[]> {
+type Cells = Array<Array<[number, number] | null>>;
+/** Default: 8-row song at tempo 6: ch1 303 accent row 0, normal row 2; ch2 kick row 4; ch3 Hat row 1, Tick row 3, Soft row 5.
+ *  Instruments 1-4 are the SID 303, 5.. the drum kit in compileSidDrumKit order. */
+async function trace(cells: Cells = [
+  [[24, 2], null, [24, 1], null, null, null, null, null],
+  [null, null, null, null, [24, 5], null, null, null],
+  [null, [60, 6], null, [60, 7], null, [60, 8], null, null],
+]): Promise<Frame[]> {
   const m = await load();
   const c = m.cwrap.bind(m);
   c('gt_init', null, ['number', 'number'])(SR, 1);
@@ -49,11 +55,6 @@ async function trace(): Promise<Frame[]> {
   patch.voices.forEach((v, i) => setIns(1 + i, v, patch.pulse));
   compileSidDrumKit().forEach((v, i) => setIns(5 + i, v, v.pulse));
   const pat = c('gt_get_pattern_ptr', 'number', ['number']);
-  const cells: Array<Array<[number, number] | null>> = [
-    [[24, 2], null, [24, 1], null, null, null, null, null],
-    [null, null, null, null, [24, 5], null, null, null],
-    [null, [60, 6], null, [60, 7], null, [60, 8], null, null],
-  ];
   cells.forEach((rows, ch) => {
     c('gt_set_pattern_length', null, ['number', 'number'])(ch, rows.length);
     const p = pat(ch);
@@ -65,7 +66,7 @@ async function trace(): Promise<Frame[]> {
   const L = m._malloc(TICK * 4), R = m._malloc(TICK * 4);
   c('gt_play', null, ['number', 'number', 'number'])(0, 0, 0);
   const frames: Frame[] = [];
-  for (let f = 0; f < 6 * 8; f++) {
+  for (let f = 0; f < 6 * cells[0].length; f++) {
     render(L, R, TICK);
     const rp = regs(0), h = m.HEAPU8;
     const v = (k: number) => [0, 7, 14].map((o) => h[rp + o + k]);
@@ -114,5 +115,70 @@ describe('LMan replication (8580, 50 Hz trace)', () => {
     expect(hats.map((h) => gateRun(f, 2, h))).toEqual([1, 1, 3]);
     expect(f[hats[1] - 1].ctl[2]).toBe(0x08); // Tick starts from the test bit
     expect(f.slice(0, 48).every((x) => (x.resRoute & 4) === 0)).toBe(true); // hats unfiltered
+  }, 30000);
+});
+
+// 808_Love drums (study "808_Love drum instruments", 200 Hz) traced at 50 Hz. Kit slots: 9 snare tone, 10 snare noise,
+// 11 clap, 12/13 cowbell low/high, 14-16 toms. One note row = 6 frames; drums sit 2 rows apart.
+const _ = null;
+const KIT808: Cells = [
+  [[24, 9], _, [24, 11], _, _, _, [24, 14], _, _, _, _, _],
+  [[24, 10], _, _, _, [24, 12], _, _, _, [24, 15], _, _, _],
+  [_, _, _, _, [24, 13], _, _, _, _, _, [24, 16], _],
+];
+/** True when the 16-bit SID frequency is within half a semitone of LMan's raw register value. */
+const near = (got: number, lman: number) => Math.abs(12 * Math.log2(got / lman)) < 0.5;
+const show = (f: Frame[], v: number, at: number, n: number) => f.slice(at - 1, at + n).map((x) => `${hex(x.ctl[v])}/${x.freq[v].toString(16)}/${x.cut}/${hex(x.resRoute)}/${hex(x.mode)}`).join(' ');
+
+describe('808_Love drums (8580, 50 Hz trace)', () => {
+  it('snare: triangle body F-4 -> F-3 on one voice, A#7 noise on the next, same frame, both unfiltered', async () => {
+    const f = await trace(KIT808);
+    const [t] = onsets(f, 0), [n] = onsets(f, 1);
+    console.log('snare tone', show(f, 0, t, 5), '| noise', show(f, 1, n, 4));
+    expect(n).toBe(t);
+    expect(f[t - 1].ctl[0]).toBe(0x08);
+    expect(f.slice(t, t + 4).map((x) => x.ctl[0])).toEqual([0x11, 0x11, 0x11, 0x10]);
+    expect(near(f[t].freq[0], 0x1739)).toBe(true);
+    expect(near(f[t + 1].freq[0], 0x0b9c)).toBe(true);
+    expect(f.slice(n, n + 3).map((x) => x.ctl[1])).toEqual([0x81, 0x81, 0x80]);
+    expect(near(f[n].freq[1], 0xfd2e)).toBe(true);
+    expect([f[t].ad[0], f[t].sr[0], f[n].ad[1], f[n].sr[1]]).toEqual([0x33, 0x18, 0x32, 0x35]);
+    expect(f.slice(t, t + 4).every((x) => (x.resRoute & 3) === 0)).toBe(true);
+  }, 30000);
+
+  it('clap: test-bit held, noise burst / gap / burst, resonant high pass on voice 1, cutoff 15 -> 13', async () => {
+    const f = await trace(KIT808);
+    const c = onsets(f, 0)[1];
+    console.log('clap', show(f, 0, c, 5));
+    expect(f.slice(c - 1, c + 4).map((x) => x.ctl[0])).toEqual([0x08, 0x81, 0x89, 0x81, 0x80]);
+    expect(near(f[c].freq[0], 0x684c)).toBe(true);
+    expect(near(f[c + 3].freq[0], 0x3742)).toBe(true);
+    expect(f[c].resRoute).toBe(0xf1);
+    expect(f[c].mode & 0xf0).toBe(0x40);
+    expect(f.slice(c, c + 3).map((x) => x.cut)).toEqual([15, 14, 13]);
+  }, 30000);
+
+  it('cowbell: voices 2 and 3 together, pulse then saw with the pitch toggle, 540/800 Hz pairs, gate 2 frames', async () => {
+    const f = await trace(KIT808);
+    const [lo] = onsets(f, 1).slice(1), [hi] = onsets(f, 2);
+    console.log('cowbell low', show(f, 1, lo, 3), '| high', show(f, 2, hi, 3));
+    expect(hi).toBe(lo);
+    expect(f.slice(lo, lo + 3).map((x) => [x.ctl[1], x.ctl[2]])).toEqual([[0x41, 0x41], [0x21, 0x21], [0x20, 0x20]]);
+    expect([near(f[lo].freq[1], 0x24dd), near(f[lo + 1].freq[1], 0x22d1), near(f[hi].freq[2], 0x3744), near(f[hi + 1].freq[2], 0x3428)]).toEqual([true, true, true, true]);
+    expect([f[lo].ad[1], f[lo].sr[1]]).toEqual([0x22, 0x00]);
+  }, 30000);
+
+  it('toms: pulse click at F#4, triangle drop to G-2 / C-3 / F-3, gate 5 frames, unfiltered', async () => {
+    const f = await trace(KIT808);
+    const toms = [[0, onsets(f, 0)[2]], [1, onsets(f, 1)[2]], [2, onsets(f, 2)[1]]] as const;
+    const ends = [0x0685, 0x08b3, 0x0b9c]; // G-2, C-3, F-3 PAL (study: click + sub, 808_Love kick drop shape)
+    toms.forEach(([v, t], i) => {
+      console.log(`tom ${i}`, show(f, v, t, 6));
+      expect(f.slice(t, t + 6).map((x) => x.ctl[v])).toEqual([0x41, 0x11, 0x11, 0x11, 0x11, 0x10]);
+      expect(near(f[t].freq[v], 0x189c)).toBe(true);
+      expect(f[t + 1].freq[v]).toBeGreaterThan(f[t + 2].freq[v]);
+      expect(near(f[t + 2].freq[v], ends[i])).toBe(true);
+      expect((f[t].resRoute >> v) & 1).toBe(0);
+    });
   }, 30000);
 });

@@ -235,12 +235,16 @@ function patternRefs(): { instruments: Set<number>; speedRows: Set<number> } {
   return { instruments, speedRows };
 }
 
-/** First slot of four consecutive empty, unplayed GoatTracker instruments (1..63), or 0 when the song has no such run. */
-export function findFreeSid303Slot(): number {
+/** First slot of `count` consecutive empty, unplayed GoatTracker instruments (1..63), or 0 when the song has no such run. */
+export function findFreeSid303Slot(count = 4): number {
   const data = useGTUltraStore.getState().instrumentData;
   const played = patternRefs().instruments;
   const free = (i: number) => !!data[i] && isGTInstrumentEmpty(data[i]) && !played.has(i);
-  for (let s = 1; s + 3 <= 63; s++) if (free(s) && free(s + 1) && free(s + 2) && free(s + 3)) return s;
+  for (let s = 1; s + count - 1 <= 63; s++) {
+    let n = 0;
+    while (n < count && free(s + n)) n++;
+    if (n === count) return s;
+  }
   return 0;
 }
 
@@ -324,12 +328,43 @@ export function compileSidDrumKit(): SidDrumVoice[] {
     { name: 'SID Hat', ad: 0xa1, sr: 0x10, firstwave: 0x80, wave: rows([[0x81, absNote('F#7')], [0x80, 0x80], [0xff, 0x00]]), filter: null, pulse: null },
     { name: 'SID Hat Tick', ad: 0x00, sr: 0x50, firstwave: 0x08, wave: rows([[0x81, absNote('A#7')], [0x80, 0x80], [0xff, 0x00]]), filter: null, pulse: null },
     { name: 'SID Hat Soft', ad: 0xd1, sr: 0x1f, firstwave: 0x80, wave: rows([[0x81, absNote('F#7')], [0x01, 0x80], [0x80, 0x80], [0xff, 0x00]]), filter: null, pulse: null },
+    // 808_Love (study "808_Love drum instruments"): one 200 Hz table row per call, 4 calls per GoatTracker frame.
+    // Snare = two instruments on two channels on the same row: triangle body F-4, E-4 -> F-3 (unfiltered), and noise at
+    // $FD2E (A#7). LMan's gate 17 calls = 4 pregate + 13 sounding; GoatTracker's init frame is gate-off, so 3 sounding frames.
+    { name: 'SID Snare Tone', ad: 0x33, sr: 0x18, firstwave: 0x08, wave: rows([[0x11, absNote('F4')], [0x11, absNote('F3')], [0x11, absNote('F3')], [0x10, 0x80], [0xff, 0x00]]), filter: null, pulse: null },
+    { name: 'SID Snare Noise', ad: 0x32, sr: 0x35, firstwave: 0x08, wave: rows([[0x81, absNote('A#7')], [0x81, absNote('A#7')], [0x80, 0x80], [0xff, 0x00]]), filter: null, pulse: null },
+    // Clap: test bit ($89) held, noise windows at calls 6-7 and 10-13 -> burst, test-bit gap, burst at 20 ms each; the
+    // release (SR $46) carries the tail. Resonant high pass ($D418 $4F, $D417 $F1 on voice 1), cutoff $078 -> $06A
+    // ($D416 15 -> 13). Routing is fixed to voice 1 as in 808_Love: put the clap on channel 1. After the release tail
+    // (10 frames) the program takes voice 1 out of the filter, so a later unfiltered drum on channel 1 stays dry.
+    {
+      name: 'SID Clap', ad: 0x24, sr: 0x46, firstwave: 0x08,
+      wave: rows([[0x81, absNote('G6')], [0x89, absNote('G#6')], [0x81, absNote('A#6')], [0x80, absNote('G#5')], [0xff, 0x00]]),
+      filter: rows([[0xc0, 0xf1], [0x00, 15], [0x02, 0xff], [0x0a, 0x00], [0xc0, 0x00], [0xff, 0x00]]), pulse: null,
+    },
+    // Cowbell = two instruments on channels 2 and 3 on the same row: pulse/saw alternating with a pitch toggle
+    // (V2 C#5/C-5 = $24DD/$22D1, V3 G#5/G-5 = $3744/$3428), PW $700, unfiltered, gate 40 ms, release 0. LMan
+    // alternates every 5 ms call; here every 20 ms frame.
+    { name: 'SID Cowbell Low', ad: 0x22, sr: 0x00, firstwave: 0x08, wave: rows([[0x41, absNote('C#5')], [0x21, absNote('C5')], [0x20, 0x80], [0xff, 0x00]]), filter: null, pulse: rows([[0x87, 0x00], [0xff, 0x00]]) },
+    { name: 'SID Cowbell High', ad: 0x22, sr: 0x00, firstwave: 0x08, wave: rows([[0x41, absNote('G#5')], [0x21, absNote('G5')], [0x20, 0x80], [0xff, 0x00]]), filter: null, pulse: rows([[0x87, 0x00], [0xff, 0x00]]) },
+    // Toms: 808_Love's click + sub voice (AD $13 SR $00, pulse click at $189C = F#4, then triangle, gate 24 calls) with
+    // the 808_Love kick's triangle pitch drop (falls to the note in 7 calls) at tom pitches. Unfiltered, so they do
+    // not take the shared filter from the 303.
+    ...([['Low', 'G2', 'D3'], ['Mid', 'C3', 'G3'], ['High', 'F3', 'C4']] as const).map(([n, note, start]): SidDrumVoice => ({
+      name: `SID Tom ${n}`, ad: 0x13, sr: 0x00, firstwave: 0x08,
+      wave: rows([[0x41, absNote('F#4')], [0x11, absNote(start)], [0x11, absNote(note)], [0x11, absNote(note)], [0x11, absNote(note)], [0x10, 0x80], [0xff, 0x00]]),
+      filter: null, pulse: rows([[0x88, 0x00], [0xff, 0x00]]),
+    })),
   ];
 }
 
-/** Create the SID drum kit (kick + three hats) in the first free run of four instruments; never overwrites. Null when there is no free run. */
+/** Instruments in the SID drum kit. */
+export const SID_DRUM_KIT_SIZE = compileSidDrumKit().length;
+
+/** Create the SID drum kit (kick, three hats, two-part snare, clap, two-part cowbell, three toms) in the first free run
+ *  of SID_DRUM_KIT_SIZE instruments; never overwrites. Null when there is no free run. */
 export function createSidDrumKit(): { slot: number } | null {
-  const slot = findFreeSid303Slot();
+  const slot = findFreeSid303Slot(SID_DRUM_KIT_SIZE);
   if (!slot) return null;
   compileSidDrumKit().forEach((v, i) => writeGTVoice(slot + i, v, v.pulse, v.name));
   return { slot };

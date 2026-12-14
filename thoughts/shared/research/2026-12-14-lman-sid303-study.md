@@ -516,3 +516,18 @@ by per-frame `$D400-$D418` trace of the GoatTracker Ultra WASM at 50 Hz: `src/li
 - 50 Hz modulation rows round the accent fall: 17, 14, 11, 7, 4 against the exact linear 17, 14, 11, 8, 4.
 - One filter per chip: on rows where kick and 303 start together the kick's filter program (started later in channel order) wins, as in LMan's shared `$03` routing. Song row 0 traces cutoff 32, 16, 12, 8, 4, 2 for the accent there.
 - Wave-table delay rows: a delay of N keeps the gate open N + 2 frames (measured), so gate lengths are 1, 2, 3..15 frames.
+
+### 808_Love drums at 50 Hz (SID-808-KIT, 2026-12-14)
+
+Traced per frame in `src/lib/gtultra/__tests__/sid303Lman.test.ts` ("808_Love drums"), 8580, kit slots after the kick and hats.
+Format: control/freq/$D416/$D417/$D418, first column is the gate-off init frame.
+
+| Drum | Channels | Traced | Match vs 808_Love |
+|---|---|---|---|
+| Snare Tone + Noise | two instruments, two channels, same row | tone `11`/$173C (F-4), `11`/$0B9E x2, `10`; noise `81`/$F820 x2, `80`; AD/SR $33/$18 and $32/$35; unfiltered | tone 1 frame at F-4 (LMan: 2 calls F-4/E-4), then F-3; noise A#7 vs $FD2E (0.4 semitone low, nearest note) |
+| Clap | channel 1 (routing fixed to voice 1) | `81`/$6853, `89`/$6E87, `81`/$7C10, `80`/$3744; $D418 $4F, $D417 $F1, cutoff 15, 14, 13 | burst, test gap, burst at 20 ms each (LMan 10 ms burst, 10 ms gap, 20 ms burst); voice 1 leaves the filter 10 frames later |
+| Cowbell Low + High | two instruments, channels 2 and 3, same row | `41`/$24E2 then `21`/$22D0 (C#5, C-5); `41`/$3744 then `21`/$3429 (G#5, G-5); PW $700; gate 2 frames | LMan alternates every 5 ms call (4 swaps per frame); here one swap per 20 ms, so the 200 Hz alternation buzz is gone. Gate 40 ms = LMan's 8 calls |
+| Toms Low/Mid/High | any channel | `41`/$189E click (F#4), `11` start a fifth up, `11` x3 at G-2/C-3/F-3, `10`; AD/SR $13/$00 | click + sub envelope and click pitch from 808_Love; drop is 1 frame (808_Love kick drop is 7 calls); end pitches are a design choice (808_Love has no tom) |
+
+Not put in `sid303-acid-test.sng`: the 808_Love snare needs two channels on the same row, so replacing slot 14 alone would
+either drop the noise layer or need pattern edits.
