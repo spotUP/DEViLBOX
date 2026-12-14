@@ -1,0 +1,99 @@
+# Tomy Tracker (SG.*)
+
+Status: derived from source, not an original document.
+Sources read: src/lib/import/formats/TomyTrackerParser.ts:1-206; src/engine/uade/encoders/TomyTrackerEncoder.ts:28-56; third-party/nuade/players/tomytracker/tomytracker.c:1-60, 113-135, 173, 190-245, 332-500, 531-602; third-party/nuade/include/nuade/players/tomytracker.h:21-125
+Confidence: high. The nuade replayer is a line translation of the Wanted Team eagleplayer and names every header field; the parser agrees on the pattern block and the cell encoding.
+
+## 1. Identification
+Confidence: high.
+
+Parser `isTomyTrackerFormat` (TomyTrackerParser.ts:62-83), a copy of DTP_Check2 from the eagleplayer:
+- file size >= 1728 (MIN_FILE_SIZE, :28);
+- D1 = u32 at 0: 1 <= D1 <= 0x200000, even;
+- D2 = u32 at 4: D2 <= D1, even, D2 >= 704, (D2 - 704) % 1024 == 0.
+
+Replayer check (tomytracker.c:17-26, 173): module larger than 0x6C0; order count word at 0x1BC has high byte 0 and low byte below 0x80; restart word at 0x1BA is 1..order count. The replayer also walks the song once at open time (WALK_ROW_BUDGET, :50-52) and refuses an arpeggio combined with a speed above 32 (:191-245, :285).
+
+## 2. File layout
+Confidence: high.
+
+| Offset | Size | Field | Source |
+|---|---|---|---|
+| 0x000 | u32 | total module size (D1) | tomytracker.c:4, :18; parser :62-72 |
+| 0x004 | u32 | offset of the sample block (D2). It equals the end of the pattern block, so the parser uses it for the pattern count: (D2 - 0x2C0) / 0x400 | tomytracker.c:19; parser :108-109 |
+| 0x008 | 31 x 14 | instruments 1..31 (see section 5) | tomytracker.c:20-22, :123-130; tomytracker.h:21 |
+| 0x1BA | u16 | restart entry, 1-based order index | tomytracker.c:23, :113-115 |
+| 0x1BC | u16 | order count, high byte 0, low byte < 0x80. Parser reads the low byte at 0x1BD | tomytracker.c:24-26; parser ORDER_COUNT_OFFSET |
+| 0x1C0 | u16 x count | order list: byte offset of a 1 KB pattern from 0x2C0. Parser: pattern = byte[0x1C0 + 2i] >> 2 | tomytracker.c:25, :117-121; parser :113-120 |
+| 0x2C0 | 0x400 each | patterns: 64 rows x 4 voices x 4 bytes | tomytracker.c:27-30; parser :40 |
+| D2 | to D1 | sample block; instrument offsets are relative to it | tomytracker.c:6, :124-129 |
+
+## 3. Song structure
+Confidence: high.
+
+One song per file. The order list plays from entry 0. After the last entry, play goes to the restart entry minus 1 and the player reports a loop (tomytracker.c:531-543; tomytracker.h:31). Pattern break (effect 11) sets the row offset to 0x3F0, so the next row step ends the pattern (tomytracker.c:36, :462-464). No subsongs.
+
+## 4. Pattern and command encoding
+Confidence: high.
+
+Cell = 4 bytes (tomytracker.c:6-7, :29-33; TomyTrackerEncoder.ts:31-56):
+
+| Byte | Meaning |
+|---|---|
+| 0 | effect number x 4 (must be a multiple of 4, below 14 x 4; else the open-time check fails, :195-198) |
+| 1 | effect parameter |
+| 2 | instrument number x 7 (0 = keep) |
+| 3 | note = period table index x 2; 0 = no note; 36 periods 856..113 (:38-39, :54-58) |
+
+Effects (tomytracker.h:54-68):
+
+| No. | Name | When | Action |
+|---|---|---|---|
+| 0 | None | - | - |
+| 1, 2 | Tone portamento | row: set target; ticks: slide | speed comes from the high byte of the voice volume word (:335-350, :494) |
+| 3 | Slide up | ticks | period down, clamp 0x71 (:359, :40) |
+| 4 | Slide down | ticks | period up, clamp 0x358 (:368, :41) |
+| 5 | Vibrato | ticks | 32-step quarter-sine table (:377, :44, :60) |
+| 6 | Vibrato + volume slide | ticks | both (:436-438) |
+| 7 | Volume slide | ticks | volume 0..0x40 (:388) |
+| 8 | Arpeggio | ticks | phase 0 note, 1 high nibble, 2 low nibble; phase from speed - counter, 32-entry table (:407-420, :45) |
+| 9 | Nop | row | nothing |
+| 10 | Set volume | row | low byte of the volume word = param (:459-461) |
+| 11 | Pattern break | row | next pattern (:462-464) |
+| 12 | Filter | row | LED filter bit; no audio effect in nuade (tomytracker.h:66) |
+| 13 | Speed | row | counter = speed = param (:465-468) |
+
+Grid mapping (encoder): note = (byte3 >> 1) + 12 (TOMY_NOTE_BASE, :28); effTyp = byte0 >> 2; eff = byte1; instrument = byte2 / 7. Encode is the inverse.
+
+## 5. Instruments and samples
+Confidence: high for the replayer, low for the parser.
+
+Instrument n (1..31) at 8 + (n - 1) x 14 (tomytracker.c:123-130):
+
+| Off | Size | Field |
+|---|---|---|
+| 0 | u16 | volume (low byte); the high byte feeds the portamento speed |
+| 2 | u32 | sample start, relative to the sample block |
+| 6 | u16 | length in words |
+| 8 | u32 | loop start, relative to the sample block |
+| 12 | u16 | loop length in words |
+
+A note writes start and length to Paula, then the loop after the DMA start (:475-487). The parser does not decode instruments: it makes MAX_SAMPLES = 30 placeholders (TomyTrackerParser.ts:31, :125-135).
+
+## 6. Playback timing
+Confidence: high.
+
+50 Hz CIA tick (tomytracker.h:23-25). Default speed 6 ticks per row (tomytracker.c:35, :578). Row effects run on the row tick; tick effects run on the other ticks (:422-470).
+
+## 7. Unknowns
+Confidence: partial.
+
+- Whether the original editor wrote effects 1 and 2 with different meanings; the replayer treats them the same (tomytracker.h:55).
+- How the high byte of the instrument volume word is set by the editor; the replayer only reads it as portamento speed.
+
+## Conflicts
+
+- Instrument count: parser 30 placeholders (TomyTrackerParser.ts:31); replayer and eagleplayer 31 (tomytracker.h:21). A cell with instrument 31 has no instrument slot in DEViLBOX. Minor, display only, since playback reads the module bytes.
+- The parser ignores the restart word at 0x1BA; the grid always loops to order 0. Display only.
+- Stale comment "Actual audio playback is always delegated to UADE" (TomyTrackerParser.ts:91); playback is the nuade player.
+- No conflict on the pattern block: D2 is the sample-block offset in the replayer and the end of the pattern block in the parser; both are the same value.

@@ -1,0 +1,51 @@
+# AM-Composer 1.2 (.amc, amc.*)
+Status: derived from source, not an original document.
+Sources read: src/lib/import/formatRegistryData.ts:2691-2700; src/lib/import/formats/AmComposerParser.ts:1-120; third-party/nuade/players/amcomposer/amcomposer.c:1-50, 106-175, 252-337, 355-405 (C translation of the Wanted Team eagleplayer). No docs/formats text exists for this format.
+Confidence: high. Parser comment and the nuade replayer agree on every field; small gaps listed in 7.
+
+## 1. Identification
+- Extension `.amc` or prefix `amc.` (formatRegistryData.ts:2696-2697).
+- Magic: 16 bytes `AMC V1.2 REPLAY!` at offset 0, file >= 0x48 bytes (AmComposerParser.ts:71-76; amcomposer.c:24).
+
+## 2. File layout (big-endian)
+| Offset | Size | Field | Source |
+|---|---|---|---|
+| 0x00 | 16 | magic | amcomposer.c:4 |
+| 0x10 | u16 | steps in song | amcomposer.c:162; AmComposerParser.ts:84 |
+| 0x18 | 4 x u32 | note stream offset per voice (file-relative) | amcomposer.c:165 |
+| 0x28 | 4 x u32 | effect stream offset per voice | amcomposer.c:166 |
+| 0x39 | u8 | CIA timer of the tick, in units of 256 CIA cycles | amcomposer.c:8, 31-32, 163 |
+| 0x30-0x38, 0x3A-0x47 | - | not read | unknown |
+| 0x48 | 16 each | instruments, until first note stream (count = (noteStream0 - 0x48)/16) | amcomposer.c:119-145; AmComposerParser.ts:86 |
+| after streams | - | sample data, addressed by instrument offsets | amcomposer.c:9 |
+
+Instrument (16 bytes): u32 sample offset (file-relative), u16 length in words, u32 loop offset, u16 loop length in words, 4 unused bytes (amcomposer.c:8-9). Instrument byte N in a note addresses record N-1 (amcomposer.c:106-108). Load fails if a sample ends past the file (amcomposer.c:168-175).
+
+## 3. Song structure
+- No order list or patterns. Each of 4 voices has one note stream and one effect stream, both sorted by step.
+- A stream entry is read only when its step equals the current step (amcomposer.c:301-304, 346-349). When the step counter reaches `steps`, all streams restart from 0 (amcomposer.c:228-235, 356-360).
+- Streams end with `{steps, 0xFFFF}` (AmComposerParser.ts:96).
+
+## 4. Stream encoding
+- Note entry (6 bytes): u16 step, u8 instrument, u8 volume, u16 period (AmComposerParser.ts:99; amcomposer.c:282-298). A note switches DMA off; DMA starts next tick. It cancels slide and arpeggio.
+- Effect entry: u16 step, u8 command, arguments (AmComposerParser.ts:47-55; amcomposer.c:310-337):
+  - 1 set period: unused byte, u16 period.
+  - 2 slide: u8 rate, u16 delta, u16 ticks, u16 start period. Every `rate` ticks the period drops by delta, for `ticks` ticks (amcomposer.c:252-268).
+  - 3 set volume: unused byte, u16 volume.
+  - 4 arpeggio: u8 ticks, 8 x u16 periods; cycles through the 8 periods one per tick, starting at index 1 (amcomposer.c:270-279, 330-334).
+  - 7 filter: u8 (LED filter; ignored by nuade, amcomposer.c:336-337).
+  - Other commands: no arguments, no effect.
+- Volume scaling: AUDxVOL = ((v*64) & 0xFFFF) >> 6 (amcomposer.c:115-117).
+
+## 5. Instruments and samples
+Raw signed 8-bit samples; one-shot part then loop part as in 2. No envelopes or finetune.
+
+## 6. Playback timing
+- Tick length = timer byte x 256 CIA cycles (amcomposer.c:405). Timer 0 never ticks (amcomposer.c:168).
+- One step every 4 ticks (AMC_TICKS_PER_STEP, amcomposer.c:392-397; AmComposerParser.ts:15).
+- Raw Amiga periods are stored; DEViLBOX maps with periodNotes.ts (428 = C-2), no transpose (AmComposerParser.ts:16-19).
+
+## 7. Unknowns
+- Header bytes 0x12-0x17, 0x38, 0x3A-0x47 and instrument bytes 12-15: not read by either source.
+- Meaning of effect commands 0, 5, 6, 8+ in the original editor: unknown (player ignores them).
+- DEViLBOX grid rejects modules whose streams are not back to back in voice order (AmComposerParser.ts:78-82); such files fall to UADE.

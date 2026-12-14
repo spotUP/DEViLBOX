@@ -6,7 +6,7 @@
 export interface FormatDocEntry {
   title: string;
   file: string;
-  source: 'hdf' | 'web';
+  source: 'hdf' | 'web' | 'derived';
   language: 'en' | 'de';
 }
 

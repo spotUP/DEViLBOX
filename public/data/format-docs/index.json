@@ -1,4 +1,12 @@
 {
+ "amComposer": [
+  {
+   "title": "Format notes (derived from the player code): amComposer",
+   "source": "derived",
+   "language": "en",
+   "file": "amComposer/amComposer.md.txt"
+  }
+ ],
  "amf": [
   {
    "title": "Format specification: Advanced Module Format (.amf)",
@@ -67,6 +75,14 @@
    "source": "web",
    "language": "en",
    "file": "digitalMugician/DigitalMugician-manual-1990-OCR.txt"
+  }
+ ],
+ "digitalSonixChrome": [
+  {
+   "title": "Format notes (derived from the player code): digitalSonixChrome",
+   "source": "derived",
+   "language": "en",
+   "file": "digitalSonixChrome/digitalSonixChrome.md.txt"
   }
  ],
  "dmf": [
@@ -741,6 +757,14 @@
    "file": "soundMon/BPSoundMon.doc.txt"
   }
  ],
+ "soundPlayer": [
+  {
+   "title": "Format notes (derived from the player code): soundPlayer",
+   "source": "derived",
+   "language": "en",
+   "file": "soundPlayer/soundPlayer.md.txt"
+  }
+ ],
  "startrekkerAM": [
   {
    "title": "Format specification: Startrekker (.mod)",
@@ -829,6 +853,22 @@
    "source": "web",
    "language": "en",
    "file": "tfmx/The Final Musicsystem eXtended Professional v2.0 (.mdat, .smpl).txt"
+  }
+ ],
+ "timFollin": [
+  {
+   "title": "Format notes (derived from the player code): timFollin",
+   "source": "derived",
+   "language": "en",
+   "file": "timFollin/timFollin.md.txt"
+  }
+ ],
+ "tomyTracker": [
+  {
+   "title": "Format notes (derived from the player code): tomyTracker",
+   "source": "derived",
+   "language": "en",
+   "file": "tomyTracker/tomyTracker.md.txt"
   }
  ],
  "ult": [

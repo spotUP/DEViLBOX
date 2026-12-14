@@ -4,7 +4,7 @@
  * capability lookup the button reads (nativeFormatId) returns that key for such a song.
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { getEditableFormat } from '@/lib/formats/EditableFormatRegistry';
 import { songCapabilities } from '@/lib/formats/songCapabilities';
@@ -30,5 +30,13 @@ describe('format docs index ids', () => {
   it('resolves classic-container songs (no layout id) to their ui id', () => {
     expect(songCapabilities({ songFormat: 'XM' }).nativeFormatId).toBe('xm');
     expect(songCapabilities({ songFormat: 'AHX' }).nativeFormatId).toBe('hively');
+  });
+});
+
+describe('format docs index files', () => {
+  it('points every entry at an existing file', () => {
+    const root = join(__dirname, '../../../../public/data/format-docs');
+    const files = Object.values(index).flatMap((v) => (v as { file: string }[]).map((e) => e.file));
+    expect(files.filter((f) => !existsSync(join(root, f)))).toEqual([]);
   });
 });

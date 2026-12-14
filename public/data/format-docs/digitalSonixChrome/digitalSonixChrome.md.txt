@@ -1,0 +1,78 @@
+# Digital Sonix & Chrome (dsc.*)
+
+Status: derived from source, not an original document.
+Sources read: thoughts/shared/research/2026-10-06_digitalsonixchrome-format.md (1-124, 241-260; reversed from UADE DigitalSonixChrome_v1.asm and checked on 14 corpus files); src/lib/import/formats/DigitalSonixChromeParser.ts (40, 88-140); src/lib/import/formatRegistryData.ts:1574; third-party/nuade/players/dsc/dsc.c (1-24, 221, 272-294).
+Confidence: high. The research note was reversed from the complete eagleplayer asm and tested on the corpus; the nuade replayer header and tempo formula agree with it.
+
+## 1. Identification
+
+- Registry: formatRegistryData.ts:1574, prefix `dsc.` only (no extension match).
+- Origin: Wanted Team eagleplayer around the "Dragon's Breath" (1990) replayer by Andrew E. Bailey and David M. Hanlon (research note :10-12). The replayer is compiled C (dsc.c:2-3).
+- Detector `isDscFormat` (DigitalSonixChromeParser.ts:88-140), from the asm Check2:
+  - file length >= 18 (MIN_FILE_SIZE, :40);
+  - word at 0 non-zero; byte at 2 non-zero; byte at 3 non-zero;
+  - long at 4: non-zero, even, <= 0x80000, < file size;
+  - long at 8: non-zero, <= 0x20000;
+  - byte at 3 >= 2; then (byte3 - 1) 6-byte steps, each long non-negative and even (CheckOne loop).
+- Naming disagreement: the parser detector calls byte 2 `nLengths` and byte 3 `nSamples`; the research note (:38-39) calls byte 2 nRecords and byte 3 nEntries, and dsc.c:5 lists "sound and song-entry counts". The CheckOne loop walks 6-byte steps (entry size), so the byte driving it is the entry count. The note's names match the module code; the detector's variable names are misleading.
+
+## 2. File layout (big-endian; research note :32-46, dsc.c:18-20)
+
+| Offset | Size | Field |
+|--------|------|-------|
+| 0 | u16 | tempo |
+| 2 | u8 | nRecords (sounds; table is nRecords x 18) |
+| 3 | u8 | nEntries (song entries; table is nEntries x 6, last all zero) |
+| 4 | u32 | pcmSize (sample data at end of file) |
+| 8 | u32 | trackLen (track block = 4 x trackLen bytes) |
+| 12 | nEntries x 6 | entries |
+| 12 + nEntries x 6 | 4 x trackLen | tracks |
+| + 4 x trackLen | nRecords x 18 | records |
+| + nRecords x 18 | pcmSize | 8-bit signed PCM |
+
+Every corpus file ends exactly at the end of the PCM (note :46).
+
+Entry (6 bytes, note :48-52): +0 u32 firstRow (row offset into each track); +4 u8 repeats (0 ends the subsong); +5 u8 rows in the block.
+
+## 3. Song structure
+
+- Four parallel byte tracks of trackLen rows; on each row voice v reads `ptr + v * trackLen`, then ptr++ (note :54-58).
+- Row step: read 4 bytes, trigger, row counter++. At `rows`: counter 0, repeats--; repeat the block or go to the next entry. An entry with repeats 0 goes back to the subsong's first entry and calls SongEnd (note :84-92).
+- Subsongs: Init(n) starts after the n-th entry with repeats 0. The trailing all-zero entry counts as a subsong too (note :85-89).
+
+## 4. Pattern / command encoding
+
+One byte per voice per row is the whole song (note :59-61):
+- 0..nRecords-1: trigger that record on the voice.
+- 0xFF: nothing (previous sound keeps playing).
+- No effect, volume or note-off column. Other bytes never occur in the corpus; the DEViLBOX encoder decodes them as empty (note :118-121).
+
+DEViLBOX grid (note :105-117): one pattern per distinct (firstRow, rows) block; note = periodToNote(record.period); instrument = record index + 1.
+
+## 5. Instruments and samples
+
+Record, 18 bytes (note :63-72); the record is the note:
+
+| Offset | Size | Field |
+|--------|------|-------|
+| +0 | u16 | period (AUDxPER) |
+| +2 | u32 | length in bytes (AUDxLEN = length / 2) |
+| +6 | u32 | loopStart in bytes; repeat part = [loopStart, length) |
+| +10 | u16 | repeats; IRQ counter = repeats + 1 |
+| +12 | u32 | pcmOffset relative to the PCM block |
+| +16 | u8 | volume (`AND #$7F`) |
+| +17 | u8 | pad, never read |
+
+A record plays its sample once, then its repeat part `repeats` times, then silence (note :74-80; dsc.c:8-9). Several records can share one sample at different periods.
+
+## 6. Playback timing
+
+- Ticks per row = (tempo / 2 + 1500) / tempo, signed truncating divide (note :36; dsc.c:23-24, 272).
+- Tick = DTP_Interrupt, 50 Hz. The first row plays on the first tick (note :93-94; dsc.c:273).
+- Corpus tempos 261..418 give speed 4..6 (note :95).
+
+## 7. Unknowns
+
+- Behaviour with overlapping (firstRow, rows) blocks: allowed by the format, absent from the corpus (note :252-256).
+- Rows byte 0 would mean 2^32 rows; never in the corpus (note :52).
+- The sound-effect path (per-voice requests with priority) exists in the replayer but no song data drives it (note :98-103).

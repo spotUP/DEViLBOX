@@ -1,0 +1,90 @@
+# Tim Follin / Follin Player II (tf.*, .tf)
+
+Status: derived from source, not an original document.
+Sources read: third-party/nuade/players/timfollin/tfol_layout.h:1-28, tfol_internal.h:1-94, tfol_module.c:1-226, tfol.c:1-40, 108-122, 355-440; third-party/nuade/include/nuade/players/timfollin.h (TFOL_VOICES, TFOL_TICK_LENGTH); src/lib/import/formats/TimFollinParser.ts:1-60; src/lib/import/formats/timFollinGrid.ts:1-30, 273-283; src/lib/export/TimFollinExporter.ts:1-27.
+Confidence: high. The nuade port carries Check2, the relocation and an open-time proof; the grid (timFollinGrid.ts) cites the same functions.
+
+## 1. Identification
+
+Confidence: high (tfol_module.c:34-130).
+
+- Name: prefix `tf.` or extension `.tf` (TimFollinParser.ts:14).
+- Branch A: the file starts with 6 `jmp abs.l` (0x4EF9) slots of 6 bytes. The song table is at 0x432. Address delta = minus the long at offset 2.
+- Branch B: optional Atari TOS header (word 0x601A, 0x1C bytes). Then a data mark word 0x1010 or 0x1012. The song table starts after the mark. The four stream addresses of song 0 must be equal. Delta = file offset of the byte pattern 0x81043202 0x8F00 (the song 0 stream) minus that address.
+- Both: the first 81 longs of the table have a zero high byte; long 82 does not (the relocation list ends there). Files over 0x4000000 bytes are refused.
+- Subsong count = number of `jmp` slots among the first 15 slots (minimum 1).
+- tfol_module_prove refuses a module whose streams leave the modelled behaviour (fetch over 65536 events, bad address, unknown command).
+
+## 2. File layout (song table)
+
+Confidence: high (tfol_layout.h:6-12). Every address is a 68k address; file offset = address + delta.
+
+| Table offset | Size | Field |
+|---|---|---|
+| +0x000 | 4 | unused long |
+| +0x004 | 16 x 16 | 16 songs, 4 voice stream addresses each |
+| +0x104 | 16 x 4 | instrument table address per song (table = one address per instrument) |
+| +0x144 | 16 | voice count per song (4 = four voices, other = three) |
+| +0x194 | var | relocation list of InitPlayer (longs until one with a zero high word) |
+
+## 3. Song structure
+
+Confidence: high.
+
+- Subsong n (0-based) plays song (n + 1) & 15 (tfol_internal.h:35-37). Song 14 is the silent song (tfol.c:114).
+- Each voice runs its own byte stream. No patterns and no order list: structure comes from Call/Return (stack of 4 entries per voice), LoopStart/LoopEnd and Jump.
+- DEViLBOX grid: one row = one 50 Hz tick; a note sits on its start tick, the hold is empty rows; 64-row display patterns; byte-exact carriers in `blockRows` (timFollinGrid.ts:12-15).
+
+## 4. Stream encoding
+
+Confidence: high (tfol_module.c:186-226; tfol.c:363-438).
+
+- Byte 0x01..0x7F: note. One length byte follows, unless a NoteLength command set the voice's note length.
+- Byte 0 or bit 7 set: command = byte & 0x7F; argument bytes follow. Call and Jump carry an address long aligned to an even file offset.
+
+| Cmd | Name | Args | Effect |
+|---|---|---|---|
+| 0 | Nop | 0 | nothing |
+| 1 | Instrument | 1 | select instrument |
+| 2 | Call | addr | push return, jump |
+| 3 | Return | 0 | pop |
+| 4 | LoopStart | 1 | loop count, loop start = next event |
+| 5 | LoopEnd | 0 | count - 1; non-zero jumps to loop start |
+| 6 | Envelope | 3 | a0 hi*4 start level, lo*4 sustain; a1 hi attack rate, lo release rate; a2 state start |
+| 7 | Portamento | 1 | rate |
+| 8 | Vibrato | 3 | depth, up ticks, down ticks |
+| 9 | PitchModulation | 4 | delay, amount, ticks, start direction |
+| 0x0A | Transpose | 1 | transpose |
+| 0x0B | NoteLength | 1 | fixed note length (notes become one byte) |
+| 0x0C | EnvelopeRestart | 1 | non-zero = restart envelope per note |
+| 0x0D | WaveFlags | 1 | bit 7 note off, bit 6 second sample, bits 0-5 second sample entry |
+| 0x0E | SweepRate | 1 | rate, resets the sweep |
+| 0x0F | Stop | 0 | stop voice, end fetch |
+| 0x10 | EnvelopeStep | 1 | step |
+| 0x11 | SkipTranspose | 0 | next note ignores transpose |
+| 0x12 | Jump | addr | jump |
+
+Command >= 0x13: invalid. Notes index a table of 128 period words; the eagleplayer's table has 95 periods, then its own data bytes (tfol.c:18, 32-33).
+
+## 5. Instruments and samples
+
+Confidence: high for record shape, partial for the parameter block.
+
+- Instrument = word sample length in words (0 = 65536 words), a parameter block, the sample at +0x32 (tfol_layout.h:12; tfol_module.c:166-178).
+- Instruments 0..3 are swept: positions 4..0x1E of the sample grow and shrink, start at 7; the reset fills 8 bytes of 0x80 then 24 zeros from record offset 2 (tfol_internal.h:15-27).
+- Parameter block bytes +2..+0x31 other than the sweep: unknown.
+
+## 6. Playback timing
+
+Confidence: high.
+
+- One tick = TFOL_TICK_LENGTH 14187 Paula clocks (CIA latch, 50 Hz PAL). Per tick: voices with a second sample switch, then sweep, envelope, pitch effects, note counter; fetch when the counter runs out (tfol.c:6-7).
+
+## 7. Unknowns
+
+- Instrument parameter block layout beyond the length word and the sweep area.
+- Meaning of jump slots past the first 6 beyond the subsong count.
+
+## Conflicts
+
+None found. Parser and grid cite the replayer functions directly; exporter patches note edits into the same streams (TimFollinExporter.ts:2-4).

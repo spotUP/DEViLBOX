@@ -90,6 +90,16 @@ function main(): void {
     }
   }
 
+  // Derived docs (our own reading of the code): only those that state plain "Confidence: high." ship; never over an existing set.
+  const derivedDir = join(DOCS, 'derived');
+  for (const id of existsSync(derivedDir) ? readdirSync(derivedDir).sort() : []) {
+    const p = join(derivedDir, id, `${id}.md`);
+    if (id.startsWith('batch-') || !existsSync(p) || index[id]) continue;
+    const text = readFileSync(p, 'utf8');
+    if (!/^Confidence:\s*high\./m.test(text.split('\n').slice(0, 30).join('\n'))) continue;
+    emit(id, `${id}.md`, text, { title: `Format notes (derived from the player code): ${id}`, source: 'derived', language: 'en' });
+  }
+
   const sorted = Object.fromEntries(Object.entries(index).sort(([a], [b]) => a.localeCompare(b)));
   writeFileSync(join(OUT, 'index.json'), JSON.stringify(sorted, null, 1) + '\n');
   console.log(`[OK] ${Object.keys(sorted).length} ids, ${Object.values(sorted).flat().length} docs -> ${OUT}`);

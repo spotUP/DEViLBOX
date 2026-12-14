@@ -1,0 +1,70 @@
+# Sound Player (sjs.* song + smp.* samples)
+Status: derived from source, not an original document.
+Sources read: src/lib/import/formatRegistryData.ts:1404-1415; src/lib/import/formats/SoundPlayerParser.ts:1-60; src/lib/import/formats/soundPlayerCodec.ts:1-140; thoughts/shared/research/2026-10-06_soundplayer-format.md:15-125 (traced from third-party/uade-3.05/amigasrc/players/wanted_team/SoundPlayer/src/SoundPlayer_v1.asm, "SoundPlayer V4.05", Scott Johnston).
+Confidence: high. Header, row encoding, command table and walk are traced from the eagleplayer asm with line labels; the research note reports note-on timing measured against UADE Paula logs on 5 songs (within one player tick) and an all-256 command round-trip test.
+
+## 1. Identification
+- Prefix `sjs.` (formatRegistryData.ts:1409). Samples in a companion `SMP.<tune>` file (DTP_ExtLoad rewrites `SJS` in the name to `SMP`; research note :18).
+- Detector (SoundPlayerParser.ts:22-23, from SoundPlayer_v1.asm Check2): byte 1 in $0B..$A0, byte 2 = 7 or 15, and the first row is a command-only row (the same command for every voice). Minimum file size 15 (SoundPlayerParser.ts MIN_FILE_SIZE).
+
+## 2. File layout: SJS (song)
+| Offset | Size | Field | Source |
+|---|---|---|---|
+| 0 | u8 | CIA timer low byte | soundPlayerCodec.ts:9; InitSound :515-524 |
+| 1 | u8 | CIA timer high byte (timer = byte1<<8 \| byte0, little-endian word) | same |
+| 2 | u8 | voice mask: bit N = Paula voice N played (7 = 3 voices, 15 = 4) | soundPlayerCodec.ts:11; lbC0639D6 :764 |
+| 3 | 12 x n | rows: per voice v, 3 bytes at +3v: note, instrument, command | soundPlayerCodec.ts:12, `decodeSoundPlayerModule` |
+| end | rest | bytes after last whole row (none in corpus), kept verbatim | `tail` |
+
+## 3. Song structure
+- No order list, no patterns. One shared row array; each voice has its own pointer into it (starting one row before row 0) and walks it independently: waits, loops, park and song end move only that voice's pointer (soundPlayerCodec.ts:15-23; research :37-48).
+- A row tick comes every 6 player ticks (counter reload 5, lbC063D18).
+- Song end: every voice ends with $DE; in all 31 corpus songs all played voices reach it on the same row tick (305..1025 row ticks). Voices restart at row 0; loop state survives. No subsongs (research :92-96).
+- DEViLBOX grid: a row-tick timeline, one grid row = one row tick; rows a voice spends waiting have no bytes behind them (cell offset -1).
+
+## 4. Cell encoding: [note, instrument, command]
+- Note: 0 = no note; 1..39 = period SP_PERIODS[note-1] ($434, $3F8, $3C0, then $358 = 856 ... $71 = 113). Notes 1-3 = G#0/A-0/A#0, 4..39 = C-1..B-3 (no B-0). Bytes > 39 would read past the table (none in corpus) (soundPlayerCodec.ts SP_PERIODS; research :56-60).
+- Instrument: 1-based sample slot, only read with a note (research :62-64).
+- Command byte (jump table lbW0642F4; `decodeSPCommand`):
+
+| Byte | Effect |
+|---|---|
+| $00 | none |
+| $01 / $02 | filter off (BSET #1,$BFE001) / filter on (BCLR) |
+| $03-$42 | volume = byte - 3 (0..63) |
+| $43 | this voice's DMA off (note cut) |
+| $57-$88 | wait: hold voice on this row for byte - $56 row ticks (1..50) |
+| $A7-$B0 | volume +1 every (byte - $A6) player ticks, up to 63 |
+| $B1-$BA | volume -1 every (byte - $B0) player ticks, down to 0 |
+| $BB-$CE | set game sync flag byte - $BB |
+| $CF / $D0 | hold on / off (sample not re-pointed to its loop / empty sample after the one-shot) |
+| $D1 | clear all 20 sync flags |
+| $D2-$DB | loop start, count = byte - $D1 (armed only when no loop runs) |
+| $DC | loop end: count 0 -> idle, else count-1 and jump to loop-start row |
+| $DD | park: pointer -= 12, re-read this row forever |
+| $DE | song end: pointer = start, dtg_SongEnd |
+| $DF-$E4 | ADKCON set $8000 \| {1,2,4,$10,$20,$40} (modulation on) |
+| $E5-$F8 | clear sync flag byte - $E5 |
+| $F9-$FD | ADKCON clear {1,2,4,$10,$20} (modulation off) |
+| $44-$56, $89-$A6, $FE, $FF | jump table entry 0 = RTS: ignored by V4.05 (600+ occurrences in played voices) |
+
+DEViLBOX private grid effect ids 0x63..0x69 (soundPlayerEffectGlyphs.ts).
+
+## 5. Instruments and samples: SMP file (research :105-112)
+- InstallSamples walks from offset 0 in 4-byte steps, slot number +1 per step; at a `FORM` it fills the slot and skips the chunk (FORM + 8 + length). Slot numbers therefore skip gaps (sjs.tune6: slots 1, 2, 5, 12, 13). At most 38 slots.
+- Each FORM is IFF 8SVX: VHDR (searched in first $400 bytes) gives one-shot length and repeat length; BODY (first $800 bytes) start. Loop start = BODY + one-shot.
+- Playback: one-shot part, then the repeat part loops (or an empty word when repeat = 0, unless hold $CF).
+- No envelopes or synthesis; volume only by commands.
+
+## 6. Playback timing
+- CIA timer: one player tick = timer / 709379 s (PAL CIA clock, soundPlayerCodec.ts SP_CIA_CLOCK). Row tick = 6 player ticks.
+- Note-on: Paula started on the next player tick, i.e. player tick 6(t+1)+1 for row tick t (research :50-52).
+- Period table as in section 4; ProTracker naming via periodToNote.
+
+## 7. Unknowns
+- Meaning of the 20 game sync flags to the host game: unknown (only set/cleared).
+- In voice-mask-7 songs the fourth column of every row is never read; rows past a voice's $DE are never read (research :98-103). Content unknown (leftover data).
+- Voice struct bytes beyond +0 pointer, +4 loop pointer, +8 start, +12 loop count, +13 wait: not described.
+
+## Conflicts
+- None found between codec, parser comment and research note.
