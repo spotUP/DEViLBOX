@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseProTrekkrFile, protrekkrNoteToCell } from '@/lib/import/formats/ProTrekkrParser';
 import { buildProTrekkrFile, encodeProTrekkrCell } from '@/lib/export/ProTrekkrExporter';
-import { openProTrekkrSong } from '@/engine/protrekkr/protrekkrGridWasm';
+import { openProTrekkrSong, readProTrekkrField, writeProTrekkrField } from '@/engine/protrekkr/protrekkrGridWasm';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { liveEditRoute, sendCellEditsToEngine } from '@/engine/replayer/liveCellEdits';
 
@@ -141,5 +141,36 @@ describe('ProTrekkr instrument parameters (Synth_Parameters via ptk_instrument_p
     params.sample_type_0 = untouched.sample_type_0 ? 0 : 1;
     const back = (await parseProTrekkrFile(toBuffer(await buildProTrekkrFile(song)), file)).instruments.find((i) => i.id === inst!.id)?.parameters;
     expect(back).toMatchObject({ synthprg, sample_vol: vol, basenote_0: note, sample_type_0: untouched.sample_type_0 });
+  });
+});
+
+describe('ProTrekkr song fields (ptk_set_field) through ptk_save', () => {
+  // master, reverb and track effect fields the reverb/master and track effects panels edit
+  const edits: [string, number, number][] = [
+    ['master.volume', 0, 0.5],
+    ['master.comp_threshold', 0, 40],
+    ['master.comp_ratio', 0, 20],
+    ['reverb.stereo_amount', 0, 33],
+    ['track.flanger_on', 1, 1],
+    ['track.flanger_delay', 1, 300],
+    ['track.flanger_feedback', 1, -0.25],
+    ['track.lfo_on', 2, 1],
+    ['track.lfo_rate', 2, 0.005],
+    ['track.compress', 3, 1],
+    ['track.comp_threshold', 3, 25],
+    ['track.comp_ratio', 3, 60],
+    ['track.disto_threshold', 0, 16000],
+    ['track.chorus_send', 0, 64],
+  ];
+
+  it('reloads every edited field as written', async () => {
+    const m = await openProTrekkrSong(new Uint8Array(bufferOf('protrekkr/primitive.ptk')));
+    for (const [name, i, v] of edits) writeProTrekkrField(m, name, i, v);
+    const written = edits.map(([name, i]) => readProTrekkrField(m, name, i));
+    const size = m._ptk_save();
+    const saved = m.HEAPU8.slice(m._ptk_saved(), m._ptk_saved() + size);
+    await openProTrekkrSong(saved);   // ptk_open drops the kept edits, so only the file carries them
+    expect(edits.map(([name, i]) => readProTrekkrField(m, name, i))).toEqual(written);
+    expect(written[edits.findIndex(([n]) => n === 'track.flanger_delay')]).toBe(300);
   });
 });

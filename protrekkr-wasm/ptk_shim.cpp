@@ -406,8 +406,11 @@ EMSCRIPTEN_KEEPALIVE void ptk_set_instrument_param(int inst, int id, int value) 
 
 // flags: PTK_F_READ_ONLY (never written), and what a set must recompute because the replayer derives it
 // at load: PTK_F_REVERB (Initreverb), PTK_F_TEMPO (samples per tick), PTK_F_CHORUS (chorus counters);
-// PTK_F_LOOP clamps a loop point to the split's sample length.
-enum { PTK_F_READ_ONLY = 1, PTK_F_REVERB = 2, PTK_F_TEMPO = 4, PTK_F_CHORUS = 8, PTK_F_LOOP = 16 };
+// PTK_F_LOOP clamps a loop point to the split's sample length. Per track, as the load does: PTK_F_COMP
+// (Mas_Compressor_Set_Variables, the live threshold/ratio), PTK_F_FLANGER (read offsets from the delay),
+// PTK_F_CHORUS_SEND (CCoef from CSend); PTK_F_COMP on a master field sets the master compressor.
+enum { PTK_F_READ_ONLY = 1, PTK_F_REVERB = 2, PTK_F_TEMPO = 4, PTK_F_CHORUS = 8, PTK_F_LOOP = 16,
+       PTK_F_COMP = 32, PTK_F_FLANGER = 64, PTK_F_CHORUS_SEND = 128, PTK_F_MASTER_COMP = 256 };
 // acc reads index i of the field; given v, it first writes v converted to the field's own type.
 // lo < hi: a set is clamped to lo..hi.
 struct PtkField { const char* name; int count; double (*acc)(int i, const double* v); int flags; double lo, hi; };
@@ -436,8 +439,8 @@ static const PtkField g_fields[] = {
   PTK_F("master.bpm", 1, Beats_Per_Min, PTK_F_TEMPO, 1, 255),
   PTK_F("master.tpb", 1, Ticks_Per_Beat, PTK_F_TEMPO, 1, 32),
   PTK_F("master.volume", 1, mas_vol, 0, 0, 1),
-  PTK_F("master.comp_threshold", 1, mas_comp_threshold_Master, 0, 0.01, 100),
-  PTK_F("master.comp_ratio", 1, mas_comp_ratio_Master, 0, 0.01, 100),
+  PTK_F("master.comp_threshold", 1, mas_comp_threshold_Master, PTK_F_MASTER_COMP, 0.01, 100),
+  PTK_F("master.comp_ratio", 1, mas_comp_ratio_Master, PTK_F_MASTER_COMP, 0.01, 100),
   PTK_F("master.shuffle", 1, shuffle_amount, PTK_F_TEMPO, 0, 100),
   PTK_F("master.use_cubic", 1, Use_Cubic, 0, 0, 0),
   PTK_F("master.feedback", 1, Feedback, 0, 0, 0),
@@ -467,10 +470,10 @@ static const PtkField g_fields[] = {
   PTK_TRACK("disto_threshold", DThreshold, 0, 0, 0),
   PTK_TRACK("disto_clamp", DClamp, 0, 0, 0),
   PTK_TRACK("reverb_send", DSend, 0, 0, 0),
-  PTK_TRACK("chorus_send", CSend, 0, 0, 0),
+  PTK_TRACK("chorus_send", CSend, PTK_F_CHORUS_SEND, 0, 0),
   PTK_TRACK("polyphony", Channels_Polyphony, 0, 1, MAX_POLYPHONY),
-  PTK_TRACK("comp_threshold", mas_comp_threshold_Track, 0, 0.01, 100),
-  PTK_TRACK("comp_ratio", mas_comp_ratio_Track, 0, 0.01, 100),
+  PTK_TRACK("comp_threshold", mas_comp_threshold_Track, PTK_F_COMP, 0.01, 100),
+  PTK_TRACK("comp_ratio", mas_comp_ratio_Track, PTK_F_COMP, 0.01, 100),
   PTK_TRACK("compress", Compress_Track, 0, 0, 1),
   PTK_TRACK("lfo_on", LFO_ON, 0, 0, 1),
   PTK_TRACK("lfo_rate", LFO_RATE, 0, 0, 0),
@@ -484,7 +487,7 @@ static const PtkField g_fields[] = {
   PTK_TRACK("flanger_rate", FLANGER_RATE, 0, 0, 0),
   PTK_TRACK("flanger_amplitude", FLANGER_AMPL, 0, 0, 0),
   PTK_TRACK("flanger_feedback", FLANGER_FEEDBACK, 0, 0, 0),
-  PTK_TRACK("flanger_delay", FLANGER_DELAY, 0, 0, 0),
+  PTK_TRACK("flanger_delay", FLANGER_DELAY, PTK_F_FLANGER, 0, 8192),
   PTK_TRACK("disclap", Disclap, 0, 0, 1),
   PTK_SAMPLE("loop_start", LoopStart, PTK_F_LOOP, 0, 0),
   PTK_SAMPLE("loop_end", LoopEnd, PTK_F_LOOP, 0, 0),
@@ -527,10 +530,24 @@ static void ptk_field_effects(int flags) {
     SamplesPerSub = SamplesPerTick / 6;
     g_bpm = Beats_Per_Min; g_tpb = Ticks_Per_Beat; g_shuffle = shuffle_amount;
   }
+#if defined(PTK_LIMITER_MASTER)
+  if (flags & PTK_F_MASTER_COMP)   // as Init_Tracker_Context_After_ModLoad does
+    Mas_Compressor_Set_Variables_Master(mas_comp_threshold_Master, mas_comp_ratio_Master);
+#endif
   if (flags & PTK_F_CHORUS) {   // as Post_Song_Init does
     lchorus_counter = MIX_RATE; rchorus_counter = MIX_RATE;
     lchorus_counter2 = MIX_RATE - lchorus_delay; rchorus_counter2 = MIX_RATE - rchorus_delay;
   }
+}
+// what the load derives from one track's field (files.cpp Load_Ptk, Init_Tracker_Context_After_ModLoad)
+static void ptk_track_effects(int flags, int t) {
+#if defined(PTK_LIMITER_TRACKS)
+  if (flags & PTK_F_COMP) Mas_Compressor_Set_Variables_Track(t, mas_comp_threshold_Track[t], mas_comp_ratio_Track[t]);
+#endif
+#if defined(PTK_FLANGER)
+  if (flags & PTK_F_FLANGER) FLANGER_OFFSET2[t] = FLANGER_OFFSET1[t] = float(FLANGER_OFFSET[t] - FLANGER_DELAY[t]);
+#endif
+  if (flags & PTK_F_CHORUS_SEND) CCoef[t] = float((float)CSend[t] / 127.0f);
 }
 // returns the flags whose recompute is due, 0 when nothing was written
 static int ptk_write_field(int id, int index, double value) {
@@ -543,6 +560,7 @@ static int ptk_write_field(int id, int index, double value) {
   if (f.acc(index, nullptr) == value) return 0;
   g_field_edits[id << 16 | index] = value;
   f.acc(index, &value);
+  ptk_track_effects(f.flags, index);
   return f.flags | 0x8000;
 }
 static int ptk_field_id(const char* name) {

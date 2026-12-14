@@ -1844,8 +1844,17 @@ int PTKEXPORT Ptk_InitModule(Uint8 *Module, int start_position)
         // Master compressor
         if(Comp_Flag)
         {
+#if !defined(__STAND_ALONE__) || defined(__WINAMP__)
+            // DEViLBOX: the file holds the editor values (0.01..100, Save_Ptk); this build gates
+            // on mas_comp_ratio_Master, so derive the live threshold/ratio as files.cpp Load_Ptk does.
+            float Comp_Threshold, Comp_Ratio;
+            Mod_Dat_Read(&Comp_Threshold, sizeof(float));
+            Mod_Dat_Read(&Comp_Ratio, sizeof(float));
+            Mas_Compressor_Set_Variables_Master(Comp_Threshold, Comp_Ratio);
+#else
             Mod_Dat_Read(&mas_threshold_Master, sizeof(float));
             Mod_Dat_Read(&mas_ratio_Master, sizeof(float));
+#endif
         }
 #endif
 
@@ -1854,8 +1863,16 @@ int PTKEXPORT Ptk_InitModule(Uint8 *Module, int start_position)
 #if defined(PTK_LIMITER_TRACKS)
         if(Comp_Flag)
         {
+#if !defined(__STAND_ALONE__) || defined(__WINAMP__)
+            // DEViLBOX: editor values in the file, as for the master above
+            Mod_Dat_Read(&mas_comp_threshold_Track, sizeof(float) * Song_Tracks);
+            Mod_Dat_Read(&mas_comp_ratio_Track, sizeof(float) * Song_Tracks);
+            for(int ct = 0; ct < Song_Tracks; ct++)
+                Mas_Compressor_Set_Variables_Track(ct, mas_comp_threshold_Track[ct], mas_comp_ratio_Track[ct]);
+#else
             Mod_Dat_Read(&mas_threshold_Track, sizeof(float) * Song_Tracks);
             Mod_Dat_Read(&mas_ratio_Track, sizeof(float) * Song_Tracks);
+#endif
             Mod_Dat_Read(&Compress_Track, sizeof(char) * Song_Tracks);
         }
 #endif
@@ -2094,8 +2111,12 @@ void Reset_Values(void)
         }
 
 #if defined(PTK_LIMITER_MASTER)
+#if defined(__STAND_ALONE__) && !defined(__WINAMP__)
         mas_comp_threshold_Master = 100.0f;
         mas_comp_ratio_Master = 0;
+#endif
+        // DEViLBOX: this build keeps the song's master compressor settings across play/stop
+        // (they are loaded by Ptk_InitModule and edited live); only the running state is cleared.
         rms_sumL_Master = 0;
         rms_sumR_Master = 0;
         mas_envL_Master = 0;

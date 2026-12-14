@@ -19,6 +19,7 @@ import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Button } from '@components/ui/Button';
 import { ProTrekkrMidiPanel } from './ProTrekkrMidiPanel';
+import { ProTrekkrEffectsPanel } from './ProTrekkrEffectsPanel';
 import {
   ParamSection, ParamKnobCell, PARAM_LABEL as LABEL,
   EnvelopeVisualization, FilterFrequencyResponse, WaveformThumbnail,
@@ -382,6 +383,7 @@ export const ProTrekkrControls: React.FC<ProTrekkrControlsProps> = ({ instrument
       <ProTrekkrSamplePage slot={instrument.id - 1} read={read} write={write} noteName={noteName} />
 
       <ProTrekkrMidiPanel slot={instrument.id - 1} />
+      <ProTrekkrEffectsPanel />
     </div>
   );
 };
