@@ -4480,6 +4480,7 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "btnText": "#000000"
   },
   "pretracker": {
+    "font": "topaz",
     "bevel": [
       "#d5c9c8",
       "#483c3b"

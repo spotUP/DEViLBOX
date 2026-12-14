@@ -2843,6 +2843,7 @@
     "bevelLight": "#d5c9c8",
     "bevelDark": "#483c3b",
     "text": "#ffffff",
+    "font": "topaz ahx",
     "source": "Measured 2026-12-08 by ImageMagick histogram (whole frame and role crops) of the owner capture, raw pixel values. Owner capture 2026-12-08 of PreTracker v1.0 (PC tool by Pink/Abyss, Windows window), main screen with sequence and pattern editor (amiga-hardcore/shots/pretracker-main-pattern.png). The instrument editor capture (amiga-hardcore/shots/pretracker-instrument-editor.png) is from version 1.0, an old release with a similar layout to the current one."
    }
   },
