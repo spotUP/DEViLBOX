@@ -1,0 +1,1152 @@
+   ___________
+              \
+               \
+          ----- \     /|\   ---------|    |  ----  -----  ---  -------------
+         /       \   / | \  |   |    |    | |     /        |  /
+         ------   \ /  |  \ |   |    |----| |---  ------   |  ------
+               \   |   |   \|   |    |    | |           \  |        \
+   -------------   |   |    |   |    |    |  ------------ -----------
+                                          |
+                                          |_________________________________
+                                          
+                A Synthetic & SampleSound GameTrack Arranger !
+                            Version 4.2 (Pal/NTSC)
+
+                            Code by Casrten Herbst
+                       Additional Code by Branko Mikic.
+
+ Inhalt : -------------------------------------------------------------------
+ Einleitung......................................................Kapitel I
+ Der Sequencer...................................................Kapitel II
+ Der Pattern Editor..............................................Kapitel III
+ Der Instrument Editor...........................................Kapitel IV
+ Der Wave Editor.................................................Kapitel V
+ Die Arpeggio Tabelle............................................Kapitel VI 
+ Das Disk Menu...................................................Kapitel VII
+ Der Filerequester (Abbildung)...................................Kapitel VIII
+ Das HEX Dezimale Zahlensystem...................................Anhang A
+ Der Replayer....................................................Anhang B
+ ----------------------------------------------------------------------------
+ 
+ Einleitung.
+
+ sie  haben  sich entschlossen das 'Synthesis V4.2' Musik-Programm
+ zu  benutzen.  Wir danken ihnen für ihr Vertrauen, und hoffen sie
+ werden viel Spass mit unserem Programm haben.
+ Synthesis ist ein Programm das fantastische Klangmöglichtkeiten
+ mit einer ausgereiften Bediener-Oberfläche verbindet. Wir haben
+ in unserem Programm sehr viel Wert darauf gelegt, das der
+ Computer dem Komponisten beim Arbeiten hilft, und nicht der
+ Komponist zum Sklaven des Computers wird, indem er sich mit
+ Eingabe Techniken rumschlagen muß, die Ihm völlig unsinnig
+ erscheinen. Aus diesem Grund haben wir einen Synthesizer
+ ähnlichen Aufbau mit den Klangmöglichkeiten eines  Amigas
+ verbunden. Die  Profi-Komponisten unter ihnen werden überrascht
+ sein, wie viele Möglichkeiten Synthesis Ihnen bietet, ohne Sie
+ mit viel Vorwissen über die Sound-Hardware zu belasten.
+ Auch die Programmierer unter ihnen können jetzt in die Hände
+ klatschen, denn mit dem beigefügten Sythesizer kann man jetzt
+ auch Songs erstellen, die ein Minimum an Speicher verbrauchen.
+
+ Lade Anweisungen !!!
+ Schalten sie ihren Computer ein und legen sie anstatt der Workbench
+ die  Synthesis Programm Diskette ein. Sie haben unter anderem auch
+ die  Möglichkeit Synthesis von der Workbench aus zu starten.
+ Sollten sie jedoch das Modell 1000 des Amiga's besitzen, laden
+ sie vorher die Kickstart ein, und gehen dann genau so wie oben
+ beschrieben vor.
+
+ Der Aufbau dieser Anleitung.
+ Um die Maximale Uebersicht zu wahren beginnt jedes Kapitel immer
+ mit dem Bildschirmaufbau des betroffenen Programmteils von 
+ Synthesis.Desweiteren werden im Anleitungs text,wenn es noetig
+ ist, Ausschnitte des Screens noch einmal dargestellt.
+
+Der Sequencer-----------------------------------------------------------------
+
+Step  Voice 1     Voice 2     Voice 3     Voice 4       Synthesis Main Screen  
+nr.  Padr St Nt  Padr St Nt  Padr St Nt  Padr St Nt    Global Arranger Gadgets 
+000  0000 00 00  0000 00 00  0000 00 00  0000 00 00  ----------- -------------
+001  0000 00 00  0000 00 00  0000 00 00  0000 00 00  |PLAY SONG| | STOP SONG |
+002  0000 00 00  0000 00 00  0000 00 00  0000 00 00  ----------- -------------
+003  0000 00 00  0000 00 00  0000 00 00  0000 00 00  ----------- -------------
+004  0000 00 00  0000 00 00  0000 00 00  0000 00 00  |NOTE EDIT| | DISK MENU |
+005  0000 00 00  0000 00 00  0000 00 00  0000 00 00  ----------- -------------
+006  0000 00 00  0000 00 00  0000 00 00  0000 00 00  ----------- -------------
+007  0000 00 00  0000 00 00  0000 00 00  0000 00 00  |CLEAR ALL| |AUTO PREFS.|
+008  0000 00 00  0000 00 00  0000 00 00  0000 00 00  ----------- -------------
+
+Actual pos: 000 F1   Global Synthesizer / Arranger Preferences   Voice control
+Start  pos: 000 F2  Overtab length  009 K/L Last  ADSR  $00 H/J   -----------
+Stop   pos: 000 F3  Last SynthWave  $00 Q/W Last  E.G.  $00 N/M   | 1 - On  |
+Repeat pos: 000 F4  Last SampleIns  $00 R/T Last Instr  $00 G/V   | 2 - On  |
+Song speed: 000 -/= Last NoteAddr. 0000 Z/X SongTracer   On [O]   | 3 - On  |
+Track len.: 000 [/] Last Song Used   00 U/I SongPlayer  Off  F5   | 4 - On  |
+Which song: 000 </> Copy 000 - 000 [F8/9/A] Noise Len.  $00 ;/'   -----------
+
+
+
+
+
+            ------------  ------------  ------------  ------------
+
+
+
+
+ Der Sequencer 
+
+ Bevor wir mit der erklaerung der einzelnen Funktionen von Synthesis beginnen,
+ muessen wir erst einmal einige Grundsaetzliche Dinge zum Thema Song Structure
+ deutlich machen. Da ist einmal die OverTable, die das Herz des Sequencers
+                                                      darstellt.Das verstaend-
+ Step  Voice 1     Voice 2     Voice 3     Voice 4    nis der OverTable Funkt-
+ nr.  Padr St Nt  Padr St Nt  Padr St Nt  Padr St Nt  ion ist von besonderer 
+ 000  0000 00 00  0000 00 00  0000 00 00  0000 00 00  wichtigkeit da mit 
+ 001  0000 00 00  0000 00 00  0000 00 00  0000 00 00  dieser Tabelle unsere 
+ 002  0000 00 00  0000 00 00  0000 00 00  0000 00 00  Patterns (Music Teil-
+ 003  0000 00 00  0000 00 00  0000 00 00  0000 00 00  stuecke) erst zu einem
+ 004  0000 00 00  0000 00 00  0000 00 00  0000 00 00  richtigen Music Stueck
+ 005  0000 00 00  0000 00 00  0000 00 00  0000 00 00  von mehreren Minuten
+ 006  0000 00 00  0000 00 00  0000 00 00  0000 00 00  werden.Damit sie sehen
+ 007  0000 00 00  0000 00 00  0000 00 00  0000 00 00  Um welchen Teil des
+ 008  0000 00 00  0000 00 00  0000 00 00  0000 00 00  Sequencers es sich
+                                                      Handelt habe ich den
+ entsprechenden Bildausschnitt,zur besseren Uebersicht, hier noch einmal
+ Dargestellt. Die OverTable ist eine Tabelle, die aus vier Spalten besteht.
+ Diese Spalten nennen wir Tracks. Jeder Track repräsentiert eine Stimme des
+ Amigas. Trägt man nun eine Pattern-Adresse in einen der vier Track's ein,
+ so wird dieses Pattern auf dem jeweiligem Track abgespielt. Die OverTable
+ Im Detail :
+
+  Step  Voice 1     Voice 2     Voice 3     Voice 4   
+  nr.  Padr St Nt  Padr St Nt  Padr St Nt  Padr St Nt
+  000  0000 00 00  0000 00 00  0000 00 00  0000 00 00
+  001  0000 00 00  0000 00 00  0000 00 00  0000 00 00
+ [002  0000 00 00  0000 00 00  0000 00 00  0000 00 00] OverTable -
+    |     |  |  |                                          Einheit
+    |     |  |  Note Transpose
+    |     |  |
+    |     |  Sound Transpose
+    |     |
+    |     Pattern-Adresse
+    |
+  Over Table Position
+
+ Wie  sie  schon  sicherlich  bemerkt  haben,  stehen  hinter der
+ Pattern-Adresse  im  OverTable,  noch  zwei  weitere  Werte.  Den
+ Ersten nennen wir 'Sound Transpose'.  Für das bessere Verständnis
+ haben wir hierzu zwei Beispiele vorbereitet.
+
+ Beispiel 1:
+ Angenommen   sie   haben   sich   zwei   Bass   Instrumente   auf
+ Instrumentenplatz  1  und  auf  Instrumentplatz 3 kreiert,und nur
+ Instrument  1 ab Pattern Adresse 10 benutzt.  Sie möchten nun den
+ gleichen Pattern mit Instrument 3 abspielen, wobei sie keine Note
+ in  Pattern  10  verändern  wollen.  Dann sieht die Eintragung im
+ OverTable folgendermaßen aus:
+
+ Pos   Padr St Nt
+ 000   0010 00 00 ->Pattern Adresse 10 mit dort angegebenem Instr.
+ 001   0010 02 00 ->Pattern Adresse 10 mit Instrument 3 (1+2 = 3)
+ 002   0010 03 00 ->Pattern Adresse 10 mit Instrument 4 (1+3 = 4)
+ 003   0010 05 00 ->Pattern Adresse 10 mit Instrument 6 (1+5 = 6)
+   |     |   |  |
+   |     |   |  Noten Transpose
+   |     |   |
+   |     |   Sound Transpose
+   |     |
+   |     Pattern Adresse
+   |
+   Position
+ 
+ Die  02  bei "St" ist  der  Additions Wert für Instrument 1, also
+ Instrumentnummer  im  Pattern  +  SoundTranspose  = zu spielendes
+ neues   Instrument.    In   unserem   Beipiel   Instrument   1  +
+ Soundtranspose 2 = Instrument 3.  Sie sehen also, eine Eintragung
+ bei Sound Transpose verändert die Eintragung im Pattern.
+ Ähnlich  verhält  es  sich mit dem zweiten  Wert jedoch wird hier
+ die Noten Höhe des jeweiligen Patterns beeinflußt.
+
+ Auch hier ein Beispiel:
+ Sie  haben  wieder ihr Bass Instrument 1 auf  Pattern Adresse 10,
+ und möchten nun den gesamten Pattern einen Halbton höher spielen.
+ Als  Beispiel  haben  sie  den Ton "D-1" im Pattern 10 angegeben.
+ Die OverTable eintragung würde nun folgendermaßen aussehen:
+
+ Pos   Padr St Nt
+ 000   0010 00 00 ->Pat.10 mit der Note, die im Pattern steht.
+ 001   0010 00 01 ->Pat.10 plus  1 Halbton  = Tonhöhe "D#1" (Dis')
+ 002   0010 00 ff ->Pat.10 minus 1 Halbton  = "C#1" (Cis')
+ 003   0010 02 02 ->Pat.10 plus  2 HalbTöne = "E-1" (E')/mit Instr.3
+   |     |   |  |
+   |     |   |  Noten Transpose
+   |     |   |
+   |     |   Sound Transpose
+   |     |
+   |     Pattern Adresse
+   |
+   Position
+ 
+ Sie   sehen   nun,   man   kann  auch   beide  Werte  miteinander
+ kombinieren.  Die Formel des SoundTranspose funktionniert genauso
+ wie die des NoteTranspose:  Original Note + Note Transpose = Neue
+ zu  spielende  Note.   In unserem Fall:  Original Note 'D' + Note
+ Transpose '1' = Neue zu spielende Note 'Dis'.
+ An   dieser   Stelle   sei  auch  darauf   hingewiesen,  daß  die
+ Zahlenwerte  für  das  Sound-  und  Notetranspose hexadezimal und
+ vorzeichenbehaftet  sind.   Es  sind  also  auch  negative  Werte
+ möglich.
+ 
+ Achtung !!!
+ Sie   sollten  immer  darauf  achten, das  sie  niemals  zwischen
+ Pattern-Adresse   $0000  und  $000f  (Hexdezimales  Zahlensystem,
+ Anhang  A)  Noten  eintragen, den diese Adressen sollten im Normalfall
+ für ein Leerpattern benutzt werden.(Wird im Pattern Editor nochmal
+ erklaert!)
+
+ Actual pos: 000 F1   Die OverTable braucht jetzt dringend noch einige
+ Start  pos: 000 F2   Parameter um richtig Arbeiten zu koennen.
+ Stop   pos: 000 F3   Die Links aufgefuehrten Funktionen dienen zur
+ Repeat pos: 000 F4   Kontrolle der OverTable.Ohne diese Parameter
+ Song speed: 000 -/=  wuerde nur eine OverTable einheit abgespielt 
+ Track len.: 000 [/]  werden da der Replayer noch nicht weiss 
+ Which song: 000 </>  wie lang unsere Sequenz ist oder mit welcher
+                      Geschwindigkeit der Song Abgespielt werden soll.
+ Im folgenden werde ich die OverTable kontroll Funktionen Beschreiben :
+
+ Actual Pos. (F1) : Hier werden gleich Zwei Funktionen erfuellt.
+                    1. Wenn ein Song Abgespielt wird, koennen sie hier
+                       ablesen an welcher Position der Replayer sich
+                       gerade befindet.
+                    2. Durch druecken der F1 Taste koennen sie den Song
+                       an jeder belibigen OverTable Position starten.
+
+ Start Pos.  (F2) : Hiermit wird die Position eingestellt an der unser
+                    Replayer seine Arbeit aufnehmen soll.
+
+ Stop Pos.   (F3) : Markiert das Ende unseres Songs
+
+ Repeat Pos. (F4) : Markiert die Position, an der unser Replayer wieder
+                    anfaengt wenn das Song Ende erreicht wurde.
+
+ Song Speed  (-/=): Mit den tasten [-] und [=] Wird hier die globale
+                    Song Geschwindigkeit eingestellt.
+
+ Track Len.  ([/]): Mit dieser Funktion wird die laenge unserer Patterns 
+                    in "Anzahl der zu spielenden Noten ab Patternadresse X"
+                    eingestellt.   
+
+ Alle Oben genannten Funktionen Koennen nur dann eingestellt werden wenn
+ vorher der SongTracer abgeschaltet wurde das bei eingeschaltetem SongTracer
+ das Auf und Ab wandern in der OverTable,mittels der Cursor tasten,verhindert  
+ wird.
+
+ Which Song  (</>): An dieser stelle Koennen sie einstellen, welchen der
+                    Maximal 32 gleichzeitig im Ram haltbaren Songs sie
+                    bearbeiten wollen.(jeder Song benutzt die gleiche
+                    OverTable.die Songs unterscheiden sich nur in der
+                    einstellung der OverTable kontrollen !)
+
+  Global Synthesizer / Arranger Preferences  Voice control  Neben den Lokalen
+ Overtab length  009 K/L Last  ADSR  $00 H/J  -----------   Parametern gibt
+ Last SynthWave  $00 Q/W Last  E.G.  $00 N/M  | 1 - On  |   es noch eine reihe
+ Last SampleIns  $00 R/T Last Instr  $00 G/V  | 2 - On  |   von Globalen Para-
+ Last NoteAddr. 0000 Z/X SongTracer   On [O]  | 3 - On  |   metern die fuer
+ Last Song Used   00 U/I SongPlayer  Off  F5  | 4 - On  |   den Replayer und
+ Copy 000 - 000 [F8/9/A] Noise Len.  $00 ;/'  -----------   im Besonderen fuer
+                                                            das Diskmenu von
+ Wichtigkeit sind.Bei den Globalen Synthesizer und Arranger Parametern wird 
+ festgelegt, wieviele daten beim Abspeichern eines Songs auf die Diskette
+ Geschriben werden Sollen.(Sie muessen diese Werte nicht grundsaetzlich
+ von hand eingeben da es die Funktion "Auto Prefs" gibt, aber sie sind dadurch
+ in der lage mehr daten Abzuspeichern als sie Tatsaechlich in ihrerem Song
+ benoetigen, was bei IN GAME SOUNDS sehr wichtig ist da Die Auto Prefs
+ Funktion nur daten ermittelt die fuer den Song benoetigt werden.)
+ Die Globalen Parameter im Ueberblick :
+
+ Overtab Length (K/L) : Hiermit geben sie an wieviele OverTable einheiten
+                        sie fuer ihre Songs benutzen moechten.
+
+ Last SynthWave (Q/W) : Markiert die Letzte Synth und Effect Wellenform,
+                        die Abgespeichert werden soll.  
+ 
+ Last SampleIns (R/T) : Markiert das Letzte Sample das Abgespeichert werden
+                        Soll.
+
+ Last NoteAddr. (Z/X) : Markiert den Beginn der Lezten Pattern Adresse.
+
+ Last Song Used (U/I) : Hier wird angegeben wieviele Songs sich Gleich-
+                        zeitig im Ram Befinden sollen. 
+
+ Last ADSR      (H/J) : Markiert die Letzte ADSR Kurve.
+
+ Last E.G.      (N/M) : Markiert die Letzte Envelope Generator Wave.
+
+ Last Instr.    (G/V) : Markiert das Letzte Instrument und den Letzten
+                        Sound Effect.
+
+ SongTracer      (O)  : Schaltet das Mitscrollen der OverTable waehrend
+                        des Song Abspielens Aus und Ein
+
+ SongPlayer      (F5) : Schaltet den SongPlayer Ein und Aus
+
+ Noise Len.     (;/') : Erlaubt es ihnen ein Rauschen belibiger laenge auf
+                        SynthWave Nr.0 zu generieren.
+
+ Filter On/Of     (P) : Diese Funktion besitzt keine anzeige im Synthesis
+                        Desktop. (Wazu auch,die Power LED ist ja anzeige
+                        genug !) Sie koennen hiermit den eingebauten
+                        Tiefpass Filter ein und Ausschalten.
+
+ Voice Controll       : Hier koennen sie die 4 Stimmen des Amiga getrennt
+                        Ein und Aus schalten.Sie koennen jeden Track ein und
+                        aus schalten indem sie auf dem KeyPad die ziffern
+                        7 (Voice 1), 4 (Voice 2), 1 (Voice 3) und 0 (Voice 4)
+                        druecken. Nochmaliges druecken dieser tasten schaltet
+                        die Betreffenden Kanaele wieder ein.
+
+ ----------- -------------  Im Sequencer gibt es auch einige Buttons die sie
+ |PLAY SONG| | STOP SONG |  mit der Maus Anklicken koennen und folgende  
+ ----------- -------------  Funktionen haben : 
+ ----------- -------------  Play Song  : Startet Einen Kompletten Song
+ |NOTE EDIT| | DISK MENU |  Stop Song  : Bringt ben Replayer zum Schweigen.
+ ----------- -------------  Note Edit  : Verzweigt in den Pattern Editor.
+ ----------- -------------  Disk Menu  : Verzweigt in das Disk Menu.
+ |CLEAR ALL| |AUTO PREFS.|  Clear All  : Loecht saemtliche Daten aus dem Ram.
+ ----------- -------------  Auto Prefs.: Activiert den Automatischen Parameter
+                                         Finder.
+ Zur benutzung Von "Auto Prefs." hier noch ein nuetzlicher Tip :
+ Es ist Besser die Auto Prefs. Funktion Grundsaetzlich vor dem Abspeichern
+ aufzurufen, da dann niemals irgend welche Daten beim Speichern verloren
+ gehen koennen weil sie im Global Synth./Arranger Parameterteil ausversehen
+ vergessen wurden. Am besten also immer erst "Auto Prefs." aufrufen,dann
+ Eventuell vorhandene In Game Sounds von hand einbinden und erst dann
+ mit dem Abspeichern des fertigen Moduls fortfahren.
+
+
+Der Pattern Editor------------------------------------------------------------
+
+                                    Note Editor                            
+
+  FxNames   Addr Notes Inst Arp Effect        Press [RETURN] to change Instr.
+0 -NoEffect 0010  ---   00   0   000         ---------------------------------
+1 -SlideU/D 0011  ---   00   0   000         |          Instruments          |
+2 -Res.ADSR 0012  ---   00   0   000         ---------------------------------
+3 -Res.EGC. 0013  ---   00   0   000         ---------------------------------
+4 -TrackLen 0014  ---   00   0   000         |        Arpeggio tables        |
+5 -SkipStNt 0015  ---   00   0   000         ---------------------------------
+6 -SyncMark 0016  ---   00   0   000         ---------------------------------
+7 -LedOnOff 0017  ---   00   0   000         | Waveform-, EG- & ADSR-tables  |
+8 -SngSpeed 0018  ---   00   0   000         ---------------------------------
+9 +FxOnOff  0019  ---   00   0   000           Press [HELP] for a STOP mark 
+A +FxChange 001A  ---   00   0   000           Quant: 0  Change:[-]/[ENTER] 
+B +ChngPar1 001B  ---   00   0   000         ---------------------------------
+C +ChngPar2 001C  ---   00   0   000             2 3   5 6 7   9 0   = \ 
+D +ChngPar3 001D  ---   00   0   000            q w e r t y u i o p [ ]  
+E +EGC.>Off 001E  ---   00   0   000             s d   g h j   l ;      key
+F -New Vol. 001F  ---   00   0   000            z x c v b n m , . /    board
+
+Noteedit: Off (F8)   Cursorfollower: Off (F9)   Songplayer: Off (F10)--------|
+Selected octave: 3  (F1-F5)   Play with instrument: 01 (F6/F7)---------------|
+
+
+
+ Der Pattern Editor
+
+ Wenn sie die [RETURN] taste betaetigen gelangen sie vom Sequencer aus in den
+ Pattern Editor.Der Pattern Editor ist Unmittelbar mit dem Sequencer verbunden,
+                                         da hier erst die eigentlichen Noten
+   FxNames   Addr Notes Inst Arp Effect  fuer unsere Komposition in den Speicher
+ 0 -NoEffect 0010  ---   00   0   000    geschrieben werden koennen.
+ 1 -SlideU/D 0011  ---   00   0   000    Im gegensatz zu diversen anderen Music
+ 2 -Res.ADSR 0012  ---   00   0   000    Systemen,existieren bei uns NICHT 4
+ 3 -Res.EGC. 0013  ---   00   0   000    solcher Patterns nebeneinander und
+ 4 -TrackLen 0014  ---   00   0   000    unsere Patterns sind auch NICHT in
+ 5 -SkipStNt 0015  ---   00   0   000    viele Einzel-Patterns mit konstanter
+ 6 -SyncMark 0016  ---   00   0   000    anzahl Noten aufgeteil.Bei uns wird
+ 7 -LedOnOff 0017  ---   00   0   000    nur ein Track dargestellt (nahmlich
+ 8 -SngSpeed 0018  ---   00   0   000    der auf den der OverTable cursor
+ 9 +FxOnOff  0019  ---   00   0   000    beim einsprung in den Pattern Editor
+ A +FxChange 001A  ---   00   0   000    zeigte !).Anstelle der vielen kleinen
+ B +ChngPar1 001B  ---   00   0   000    Patterns tritt bei uns eine Sehr
+ C +ChngPar2 001C  ---   00   0   000    Grosse Pattern Tabelle aus der wir
+ D +ChngPar3 001D  ---   00   0   000    uns Teilstuecke (Sog. Sequencen) 
+ E +EGC.>Off 001E  ---   00   0   000    Herrausgreifen.Deshalb sprechen wir
+ F -New Vol. 001F  ---   00   0   000    Bei eintragungen in die OverTable
+                                         auch nicht von Patterns sondern von
+ Pattern ADRESSEN.Durch dieses Verfahren sind wir in der Lage einen Echo
+ Effekt zu erzeugen ohne dass wir dafuer Zwei patterns Brauchen.
+ Falls soetwas gefragt ist brauchen wir nur auf Track 1 z.b. eine 10 als
+ Pattern Adresse anzugeben und auf Track 2 dann eine 11 oder ein 0F,was
+ bewirkt das Track 2 das gleiche spielt wie Track 1 jedoch ist Track 2
+ dann um eine Note Versetzt (Stereo Echo leicht gemacht !!!)
+ Falls sie jedoch ein System mit Pattern Nummerierung bevorzugen so ist
+ das kein problem : Lassen sie einfach die Standarteinstellung von 16 
+ Noten pro Pattern stehen und arbeiten sie wie gewohnt, wobei sie nur
+ eine Null hinter ihre gewohnte Pattern Nummer setzen muessen.
+ Jetzt wird auch klar warum Noten besser NICHT zwichen den adressen
+ $00 und $0F gesetzt weden solten,denn das wuerde bedeuten das immer
+ dann wenn die Patternadresse $00 aufgerufen wird Noten abgespielt
+ werden wuerden,was natuerlich stoerend wirkt da man ja auch mal pausen
+ von mehr als 16 Noten haben moechte.Doch nun zurueck zu unserem Pattern. 
+ Sehen wir uns den Aufbau der Noteneintragung doch mal genauer an :
+
+  Addr Notes Inst Arp Effect 
+  0010  ---   00   0   000  
+    |    |     |   |    |
+    |    |     |   |     ----Effect Nummer und Parameter
+    |    |     |   |         Z.b.: FX 1=Slide Geschwindigkeit 2 = 102
+    |    |     |   |
+    |    |     |    ---------Speed Konforme Arpeggio Effekt Adresse
+    |    |     |             (Wert zwichen 1-F,wird beim Arpeggio Tabelle
+    |    |     |             Editor noch Erklaert)
+    |    |     |
+    |    |      -------------Instrument Nummer
+    |    |
+    |     -------------------Noten Eintragung oder Stop Marke (HELP taste)
+    |           
+     ------------------------Aktuelle Patternadresse (In Diesem falle der
+                             Anfang eines Standard Patterns mit 16 Noten)
+
+ Wie wir nun wissen,ist der Pattern Editor fuer unsere Noten verwaltung
+ zustaendig.Doch das ist laengst nicht alles denn es Fehlen noch die Effekte.
+ Hier folgt nun eine Auflistung und Beschreibung aller Pattern Effekte :
+
+ 0 -NoEffect = Kein Effekt (Normal stellung)
+
+ 1 -SlideU/D = Ein sehr belibter Effekt der Weiche uebergaenge von einer Note
+               zur anderen Ermoeglicht.Parameter : Geschwindigkeit in HEX.
+               (Vorzeichenbehaftet,Es geht also auch nach Unten)
+  
+ 2 -Res.ADSR = Ermoeglicht einen Neustart der ADSR kurve.Parameter :
+               Position an dem die ADSR neu gestartet werden soll in HEX.
+
+ 3 -Res.EGC. = Wie Res.ADSR,Der Effekt wirkt jedoch nun auf den Envelope
+               Generator (Hat nur einen sinn wenn das EGcounting lauft)
+
+ 4 -TrackLen = Erlaubt das Verandern der Patterngroesse waehren des 
+               Abspielens.Parameter : Neue Patterngroesse in HEX.
+
+ 5 -SkipStNt = Erlaubt das Abschalten des Sound und Note Transpose,was bei
+               Patterns wo sich z.b. Bass und Drum Sounds abwechseln als sehr
+               nuetzlich koennte hatt (Drums sperren und den Bass Transponieren)
+               Parameter : 01 St Sperren,02 Nt Sperren und 03 Alles Sperren.
+
+ 6 -SyncMark = Diese Funktion stellt eine Verbindung zu ihrem Programm her.
+               Das was sie als Parameter angeben koennen sie in ihrem eigenen
+               Programm abfragen, (SyncMark Offset) und somit ihr Programm und
+               ihre Music Syncroniesieren (Z.b.:Animation eines Taenzers !)
+               Achtung : Der zuletzt eingetragene Sync Wert beleibt solange
+               Aktiv bis eine neue Sync Marke gesetzt wird.
+
+ 7 -LedOnOff = Aktiviert/Desaktiviert den Tifpass filter. Parameter :
+               0 = Aus / 1= Ein
+
+ 8 -SngSpeed = Setzt eine neue Song Geschwindigkeit.
+
+ 9 +FxOnOff  = Schaltet den Variablen Parameter Synthesizer ein oder aus.
+               Parameter : 00 = Einschalten / 01 = Ausschalten.
+               Vorsicht : Diese Effekte wirken solange bis sie wieder auf
+               00 zurueck gesetzt werden. (Auch wenn ein neues Instument
+               angeschlagen wird) Sie sollten bei verwendung dieser mit >+<
+               gekennzeichneten Effekte umbedingt auf den SoundTranspese (St)
+               im OverTable bei solchen Patterns Verzichten,da sich die 
+               einzelnen Synthesizer Parameter von Instrument zu Instrument
+               doch Gravierend unterscheiden Koennen.
+
+ A +FxChange = Gestattet es ihnen den Parameter Synthesiszer Effekt zu
+               wechseln.Auch hier ist Vorsicht geboten,denn es ist darauf
+               zu achten das die Synthesizer Parameter auch Kompatibel zu
+               dem neuen Synthesizer Effekt ist.
+
+ B +ChngPar1 = Erlaubt es ihnen den Ersten Synthesizer Effeke Parameter zu
+               Veraendern.
+
+ C +ChngPar2 = Erlaubt es ihnen den Zweiten Synthesizer Effeke Parameter zu
+               Veraendern.
+
+ D +ChngPar3 = Erlaubt es ihnen den Dritten Synthesizer Effeke Parameter zu
+               Veraendern.
+
+ E +EGC.>Off = Schaltet den Envelope Genearator counter aus und gleichzeitig
+               einen eventuell eingetragenen Variablen Synthesizer Effekt Ein.
+               Parameter : 00 = Ein / 01 = EGC Ausschalten
+               Auch dieser Effect muss Nachtraeglich mit E00 wieder in die
+               ursprungs position gesetzt werden wenn der EGC erwuencht ist.
+ 
+ F -New Vol. = Setzt eine neue Instrumenten Lautstaerke. Parameter : 00-3F
+               Auch diesen Effect muessen sie mit F00 zurueck setzen wenn
+               sie wieder die original Lautstaerken Benutzen Moechten.
+
+ Andere Funktionen des Pattern Editors.
+ Der Pattern Editor bietet noch einige andere Funktionen die fuer das Arbeiten 
+ unerlaesslich sind.
+
+ NoteEdit       (F8) : Schaltet die Editor freigabe ein und aus.
+ 
+ CursorFollower (F9) : Schaltet einen Speciellen SongTracer ein und aus.
+                       (der Cursor wandert im Pattern mit wenn ein Song
+                       Abgespielt wird und es wird immer der Aktuelle 
+                       Pattern angezeigt,in verbindung mit F8 ist sogar
+                       Realtime Recording Moeglich !!!)
+
+ SongPlayer    (F10) : Schaltet den Replayer Ein und Aus.
+
+ Select Oct. (F1-F5) : Bewirkt einen Tastatur-Shift mit dem es moeglich
+                       ist alle 6 Octaven auf der Amiga Tastatur zu spielen. 
+
+ Play Instr. (F6/F7) : Hiermit wird eingestellt mit welchem Istrument sie
+                       ihren Pattern gestalten moechten.
+ 
+ Quant     (-/ENTER) : Einstellung des Quantizers (Noten Eingabe Sprung)
+  
+ Instrument Gadget       : Ein Mausklick auf dieses Gadget bringt sie in
+                           Den Instrument Parameter Editor.
+ 
+ Arpeggio tables Gadget  : Befoerdert sie in den Arpeggio Tabellen Editor.
+
+ Waveform,EG,ADSR Gadget : Bringt sie in den Wave Editor.
+
+
+ An dieser stelle moechte ich noch einmal etwas zum thema Tastatur Steuerung 
+ loswerden : Die [RETURN] taste bringt sie IMMER von einem Editor part in
+ den Naechsten und zwar in volgender reihenfolge :
+ Sequencer -> Note Editor -> Instrument Editor -> Wave Editor / Arp. Editor
+                                   |                          |
+                                    ----Staendiger Wechsel----
+ Die [ESC] taste bringt sie in umgekehrter Reihenfolge wieder zum Sequencer.
+ Die Funktion der [RETURN] taste liegt auch auf der Mittleren Maustaste
+ Falls sie eine maus mit 3 Knoepfen haben) und die [ESC] test kann durch
+ die Rechte Maustaste ersaetzt werden.
+  
+
+Der Instrument Editor---------------------------------------------------------
+
+                               - Edit Instruments -
+
+Instrument number: $00   "F1"-"F2"            Fast Increase/Decrease "F6"-"F7"
+Waveform name (only samples): #000:SynthesisWaveform__________________________
+------------------------------------------------------------------------------
+   $00    Which Waveform/Sample nr.  |   $00    Portamento speed
+   on     Synthetic mode             |   $00    Arpeggio startaddr
+ $0000    Length of Waveform/Sample  |   $00    Arpeggio length
+ $0000    Repeat of sample           |   $00    Add Arpeggio repeatlength
+   $00    Volume ($00-$3f)           | Negator  Which Synthesis Mode (EGC Off)
+   $00    ADSR table On/Off          |   $00    Start Position              
+   $00    Which ADSR table           |   $00    Stop Position               
+ $0000    Length of ADSR table       |   $00    SlowMotion Level            
+   $00    Vibrato Delay              |---------------------------------------- 
+   $00    Vibrato speed              ||              Attention :             |
+   $00    Vibrato level              || Please make sure that the E.G. is OFF|
+   $00    EGC offset                 ||if you use an Synthesis FX coz the EG.|
+   $00    EGC (0=off/1=ones/2=repeat)||   turn off all Synthesis features !  |
+   $00    Which EG table             ||And allways look at your Rastertime !!|
+ $0000    Length of EG table         |---------------------------------------- 
+-------------------------------------------------------------------------------
+ Copy Instr number $00 (F3/F4)   Stand on destination, Execute COPY with (F5)
+ F8-F10 = Oktave 1-6                    Rastertime Used By the Relayer : 0000
+
+
+ Der Instrument Editor.
+
+ Dieser Programmteil von Synthesis versaetzt sie in die lage sehr komplexe
+ Synthesizer Sounds auf ihrem Amiga zu gestalten.Der Instrument Editor erlaubt
+ von Normalen ChipSounds bis zu Komplexen FractalSounds so ziemlich alles
+ was mit der Soundhardware des Amiga zu machen ist.Wie gewohnt beschreiben wir
+ erst einmal grundlegende Funktionen des Editors, und gehen dann ins Detail
+ mit den Einzelnen Parametern.
+
+ Instrument Nummer (F1/F2) : Blaettert zwichen deneinzelnen Instrumenten um.
+                             (es sind 255 Instrumente pro Modul moeglich !)
+
+ Waveform Name             : Zeigt den namen eines eventuell benutzten Saples
+                             an. (Bei ChipSounds Steht hier SynthesisWaveform)
+
+ Copy Instr Nummer (F3/F4) : Stellt das Quell-Instrument fuer die Copy
+                             Funktion ein.
+
+ Copy Instrument      (F5) : Kopiert ein mit "Copy Instr Nummer" Spezifiziertes
+                             Instrument auf einen belibigen neuen Instrument
+                             platz.
+
+ Octaven Select   (F8-F10) : Dient zur auswahl einer Octave um das Erzeugte
+                             Instrument durch einfaches spielen auf der Tastatur
+                             in belibigen Tonhoehen zu testen.
+
+ RasterTime Used By The... : Zeigt an, wieviel Rechenzeit fuer ihr Instrument
+                             bzw. Modul vom System benoetigt wird.
+ 
+ Die Bedinung des Instrument Editors.
+ Wenn sie sich im Instrument Editor befinden, sehen sie einen Pfeil der von
+ einem Parameter Namen auf einen Wert zeigt.Diesen Wert veraendern sie wenn 
+ sie die Cursortasten (Links/Rechts) oder F6/F7 betaetigen.Die Funktionstasten
+ bewirken ein auf/ab zaehlen in 16ner schritten waehrend die Cursortasten nur
+ um 1 den wert veraendern.Mit der Cursor Rauf und Runter tasten bewegen sie
+ den Pfeil auf einen anderen Parameter. Und das sind sie, die Parameter :
+
+ Which Waveform/Sample nr.  : Hier wird ein Geladenes Sample ausgewaehlt oder
+                              eine Synthesizer Wave aus der WaveTable
+                              eingetragen.
+                              Anmerkung : Wenn sie hier [RETURN] druecken
+                              gelangen sie in den Waveform Editor/Waveforms.
+
+ Synthetic mode             : Legt fest ob es sich bei diesem Instrument um ein
+                              Sample oder um ein ChipSound (Synthesizer Modus)
+                              handelt. 
+
+ Length of Waveform/Sample  : Bei Samples wird hier die Laenge wie sie im IFF-
+                              header steht angezeigt,bei ChipSounds muss hier
+                              die Laenge der Waveform angegeben Werden.
+
+ Repeat of sample           : Zeigt bei Sample betrieb den RepeatPoint an.
+                              Bei ChipSounds ist diese Funktion sinnlos.
+
+ Volume ($00-$3f)           : Hier wird die Lautstaerke ihres Instruments 
+                              festgelegt.
+
+ ADSR table On/Off          : Schaltet die Huellkurve ein oder aus
+
+ Which ADSR table           : Hier geben sie an, welche Huellkurve (ADSR) sie
+                              fuer ihr Instrument benutzen Moechten.
+                              Anmerkung : Wenn sie hier [RETURN] druecken
+                              gelangen sie in den Waveform Editor/ADSR Table.
+
+ Length of ADSR table       : Hier wird die laenge ihres Lautstaerkenverlaufs
+                              (Der ADSR kurve) festgelegt.
+
+ Vibrato Delay              : Zeit in Fuenfzigstel sekunden bis zum Aktivieren
+                              des Vibrato.
+
+ Vibrato speed              : Schwingungs geschwindigkeit des Vibratos.
+
+ Vibrato level              : Schwindungstiefe des Vibratos.
+
+ EGC offset                 : Zeit bis zum Aktivieren des Envelope Generators.
+
+ EGC (0=off/1=ones/2=repeat): Envelope Generator Counter modus :
+                              0 = Aus / 1 = Einmal / 2 = Dauerhaft.
+
+ Which EG table             : Auswahl der Envelope Generator wellenform.
+                              Anmerkung : Wenn sie hier [RETURN] druecken
+                              gelangen sie in den Waveform Editor/EG Table.
+
+ Length of EG table         : Legt die Laenge der Envelope Generator Wave
+                              fest. 
+
+ Portamento speed           : Legt fest, Ob und wenn ja in wieviel Schritten
+                              ein weicher uebergang von einer Note zur naechsten
+                              Note gebildet werden soll. 
+
+ Arpeggio startaddr         : Setzt den anfang einer Arpeggio Liste
+                              (Einerstellen = X Richtung / Zehnerstellen =
+                              Y Richtung { Siehe Arpeggieditor } )
+                              Anmerkung : Wenn sie hier [RETURN] druecken
+                              gelangen sie in den Arpeggio Editor.
+
+ Arpeggio length            : Legt fest wieviele Arpeggios am Anfang gespielt
+                              werden sollen.
+                              Anmerkung : Wenn sie hier [RETURN] druecken
+                              gelangen sie in den Arpeggio Editor.
+
+ Add Arpeggio repeatlength  : Hier wird die Leange der Arpeggio repeat Tabelle
+                              eingestellt.Die Startposition der Repeat Tabelle
+                              wird folgendermassen ermittelt:
+                              ArpStartaddr+ArpLength = Start der RepeatTable
+                              Anmerkung : Wenn sie hier [RETURN] druecken
+                              gelangen sie in den Arpeggio Editor.
+
+ Which Synthesis Mode       : Hier Koennen sie einen Variablen Syntesizer
+                              Effekt auswaehlen.Welche Effekte im einzelnen
+                              geboten werden wird spaeter erklaert.
+                              Anmerkung : Wenn sie hier [RETURN] druecken
+                              gelangen sie in den Waveform Editor/ScopeView.
+
+ Synthesis Parameter 1      : Hier werden die Parameter fuer die Variablen
+                              Syntesizer module eingestellt. 
+
+ Synthesis Parameter 2      : Hier werden die Parameter fuer die Variablen
+                              Syntesizer module eingestellt. 
+
+ Synthesis Parameter 3      : Hier werden die Parameter fuer die Variablen
+                              Syntesizer module eingestellt. 
+
+ Die Variablen Synthesizer Effekt Module.
+ Zu der erklaerung deiser Effekte muss ich noch etwas Sagen :
+ Die Hexdezimalen Nummern vor den Effekten entsprichen den Tatsaechlichen
+ Effekt Nummern, die sie auch bei dem Pattern Effekt "FxChange" benutzen
+ sollten.
+
+ 00 = NoEffect : Bedeutet das kein Effekt Aktiv ist. Parameter :
+                 Keine
+
+ 01 = Rotate1  : Rotiert das Klangmaterial in Y Richtung. Parameter :
+                 Start = Rotiere von...
+                 End   = Rotiere Bis
+                 Speed = Wie Schnell
+
+ 02 = Rotate2  : Rotiert das Klangmaterial in X Richtung. Parameter :
+                 Start = Rotiere von...
+                 End   = Rotiere Bis
+                 SlowM.= Bremse um Faktor
+                
+ 03 = Alien    : Addiert eine zweite Wave auf das Klangmaterial. Parameter :
+                 Source= Waveform die auf das Klangmaterial addiert wird
+                 End   = Addiere bis zu X Bytes
+                 SlowM.= Bremse um Faktor
+
+ 04 = Negator  : Negiert Das ganze Klangmaterial langsam durch. Parameter :
+                 Start = Negiere von...
+                 End   = Negiere Bis
+                 SlowM.= Bremse um Faktor
+
+ 05 = PolyNeg  : Negiert Nur ein Byte durch das Klangmaterial durch. Parameter :
+                 Start = Negiere von...
+                 End   = Negiere Bis
+                 SlowM.= Bremse um Faktor
+
+ 06 = Shaker1  : Schuettelt das Klangmaterial auf dem Grafphen einer 
+                 Belibigen Waveform. Parameter :
+                 Source= Waveform die den Shake-Graphen Liefert
+                 MixIn = Anzahl Bytes die Veraendert werden sollen
+                 SlowM.= Bremse um Faktor
+  
+ 07 = Shaker2  : Schuettelt das Klangmaterial auf dem Grafphen einer 
+                 Belibigen Waveform und Negiert dabei. Parameter :
+                 Source= Waveform die den Shake-Graphen Liefert
+                 MixIn = Anzahl Bytes die Veraendert werden sollen
+                 SlowM.= Bremse um Faktor
+
+ 08 = AMF/LFO  : Verschiebt die Frequenz um den Graphen einer 
+                 Belibigen Waveform. Parameter :
+                 Source= Waveform die dem AMF-Graphen Liefert
+                 End   = Die Groesse des AMF/LFO Graphen.
+                 SlowM.= Bremse um Faktor
+
+ 09 = Laser    : Zieht die Frequenz in eine belibige Richtung. Parameter:
+                 Speed = Vorzeichenbehaftete Geschwindigkeit
+                 Time  = Anzahl der Laser Schritte (Wie oft)
+                 SlowM.= Bremse um Faktor
+
+ 0A = Oct.Fx1  : Bewirkt ein ewiges UpSamplen der Waveform. Parameter :
+                 Mixin = Anzahl der zu UpSampelnden Bytes
+                 ----- = Nicht Benoetigt
+                 SlowM.= Bremse um Faktor
+
+ 0B = Oct.Fx2  : Bewirkt ein ewiges DownSamplen der Waveform. Parameter :
+                 Mixin = Anzahl der zu DownSampelnden Bytes
+                 ----- = Nicht Benoetigt
+                 SlowM.= Bremse um Faktor
+
+ 0C = Alising  : Verzerrt bzw. Glaettet das Klangmaterial. Parameter :
+                 MixIn = Anzahl Bytes die Veraendert werden sollen
+                 Level = Staerke der Verzerrung (01=Glaettung >10=Verz.)
+                 SlowM.= Bremse um Faktor
+
+ 0D = EG-FX-1  : Fractal Sound Methode 1. Parameter :
+                 MixIn = Anzahl Bytes die Veraendert werden sollen
+                 EGwave= Envelope Generator nummer                 
+                 SlowM.= Bremse um Faktor
+
+ 0E = EG-FX-2  : Fractal Sound Methode 2. Parameter :
+                 MixIn = Anzahl Bytes die Veraendert werden sollen
+                 EGwave= Envelope Generator nummer                 
+                 SlowM.= Bremse um Faktor
+
+ 0F = Changer  : Transformiert das Klangmaterial in eine belibige
+                 Waveform. Parameter :
+                 Dest. = Ziel Waveform in die Transformiert wird
+                 MixIn = Anzahl Bytes die Veraendert werden sollen
+                 SlowM.= Bremse um Faktor
+
+ 10 = FM Drum  : Zieht die Frequenz Sehr schnell nach unten. Parameter :
+                 Level = Wert, der von der Frequenz abgezogen werden soll.
+                 Factor= Multiplikator des Levels.
+                 Depth = Anzahl der auszufuehrenden Schritte.
+
+ Zum Schluss noch eine Anmerkung hierzu : Bis auf die Effekte AMF/LFO,Laser,
+ und FM Drum kann keiner dieser Effekte bei Samples eingesaetzt werden.
+
+
+Der Wave Editor----------------------------------------------------------------
+
+                    The Waveform - EGtable - ADSRtable Editor.
+
+|                                                               |
+|                                                               |
+|                                                               |
+|                                                               |  Status
+----------------------------------------------------------------- --------    
+|                                                               |   Mark
+|                                                               |
+|                                                               |
+|                                                               |
+
+Type of editing:             -----Use CSR Up/Down to change the Wavetype.-----
+Which number: $00            ---Use CSR Left/Right to change the Wavenumber---
+
+                             -Other Editor Funktions-
+------------------------------------------------------------------------------ 
+| [F1] : Create a Sinus Preset    [7/9] : Left  Mark The Wave Mover/Controll |
+| [F2] : Create a Triangle Preset  [5]  : Mark/Move       [Fa] UpSample      |
+| [F3] : Create a Ramp Preset     [1/3] : Right Mark    |------[8]------|    |
+| [F4] : Create a Square Preset   [F07] : Copy  Wave   [4]  Move-Wave  [6]   |
+| [F5] : Delete a WaveTable       [F08] : Paste Wave    |------[2]------|    |
+| [F6] : Negate a WaveTable       [TAB] : MixIn Wave     [F9] DownSample     |
+------------------------------------------------------------------------------ 
+
+ Der Wave Editor.
+ Dieser Editor wird nur dann benutzt wenn sie Synthetic Instrumente nutzen
+ wollen oder Samples mit einem AMF bzw. LFO Effekt versehen moechten.
+ Der Wave Editor bietet 3 Betribsarten und einen Integrierten Scopeview
+ (Speicher Osziloscope fuer Synth Instrumente).Zwichen den einzelnen 
+ Betriebsarten koennen sie mittels der Cursor Auf/Ab Tasten hin und her
+ Schalten.Die Cursor Links und Rechts Tasten dienen zur wahl der WaveNummer.
+ Wenn sie jedoch vom Instrument Editor aus, mit [RETURN], in diesen Editor
+ gelangt sind befinden sie sich automatisch an der Position die im Instrument
+ Editor eingestellt gewesen ist.Mit der [RETURN] Taste kehren sie immer in
+ den Instrument Editor zurueck.
+ In der Oberen Bildhaelfte sehen sie ein feld das an einen Oszilografen
+ errinnert.Sie koennen mit der Maus eine belibige Wellenform dort einzeichnen
+ oder durch verschidene Funktionen sich eine Wellenform erstellen Lassen.
+ Unter der Wellenform befindet sich ein Lineal das sie fuer die ermittlung der
+ Laenge ihrer Wellenform benoetigen.Jeder lange Strich repaesentiert dabei
+ 16 (in HEX $10) bytes.
+
+ Die Funktionen.  
+ 
+ Create Sinus       (F1) : Erstellt eine Sinus Schwingung
+
+ Create Triangle    (F2) : Erstellt eine Dreieck Schwingung  
+ 
+ Create Ramp        (F3) : Erstellt einen Saegezahn
+
+ Create Square      (F4) : Erstellt ein Rechteck
+
+ Delete WaveTable   (F5) : Loecht Eine Waveform 
+
+ Negate WaveTable   (F6) : "Kippt" eine Waveform
+
+ Left  Mark        [7/9] : Bewegt den Linken Markierungs Balken.
+
+ Mark/Move          [5]  : Schaltet auf Markieren oder Verschieben um.
+
+ Right Mark        [1/3] : Bewegt den Rechten Markierungs Balken oder im
+                           Verschibe modus beide balken.
+
+ Copy  Wave        [F07] : Kopiert eine WaveForm in den Copy Speicher
+
+ Paste Wave        [F08] : Kopiert eine WaveForm aus dem Copy Speicher
+
+ MixIn Wave        [TAB] : Kopiert eine WaveForm aus dem Copy Speicher
+                           im PixelSkip Verfahren.(Nuetzlich fuer Space
+                           Invaders Sound bei verwendung im AMF/LFO)
+
+ DownSample         (F9) : Verdoppelt die WaveFormlaenge.
+
+ UpSample          (F10) : Halbiert die WaveFormlaenge.
+
+ Die Keypad Tasten [4] , [8] , [6] und [2] Scrollen die WaveForm die durch
+ die beiden Markierungsbalken eingerahmt sind in alle 4 Richtungen.
+
+
+
+Die Arpeggio Tabelle----------------------------------------------------------
+
+                           - Edit Arpeggiotable -
+
+     Use the Cursor-Keys to move your cursor. All values must be in HEX.
+          Y Axis = Arpeggio Number. X Axis = Arpeggio Stepcounter.
+
+ Number   0   1   2   3   4   5   6   7   8   9   A   B   C   D   E   F
+------------------------------------------------------------------------------
+    0    00  00  00  00  00  00  00  00  00  00  00  00  00  00  00  00
+    1    00  00  00  00  00  00  00  00  00  00  00  00  00  00  00  00
+    2    00  00  00  00  00  00  00  00  00  00  00  00  00  00  00  00
+    3    00  00  00  00  00  00  00  00  00  00  00  00  00  00  00  00
+    4    00  00  00  00  00  00  00  00  00  00  00  00  00  00  00  00
+    5    00  00  00  00  00  00  00  00  00  00  00  00  00  00  00  00
+    6    00  00  00  00  00  00  00  00  00  00  00  00  00  00  00  00
+    7    00  00  00  00  00  00  00  00  00  00  00  00  00  00  00  00
+    8    00  00  00  00  00  00  00  00  00  00  00  00  00  00  00  00
+    9    00  00  00  00  00  00  00  00  00  00  00  00  00  00  00  00
+    A    00  00  00  00  00  00  00  00  00  00  00  00  00  00  00  00
+    B    00  00  00  00  00  00  00  00  00  00  00  00  00  00  00  00
+    C    00  00  00  00  00  00  00  00  00  00  00  00  00  00  00  00
+    D    00  00  00  00  00  00  00  00  00  00  00  00  00  00  00  00
+    E    00  00  00  00  00  00  00  00  00  00  00  00  00  00  00  00
+    F    00  00  00  00  00  00  00  00  00  00  00  00  00  00  00  00
+
+ Der Arpeggio Editor.
+
+ In diesem Editor Koennen sie mehrere Arpeggios definieren. Alle werte
+ sind dabei Vorzeichenbehaftete HEX zahlen die die Noten differenzen
+ angeben.Mit dem Cursor Tasten bewegen sie den Cursor durch die Tabelle.
+
+ Synthesis 4.2 unterstuetzt 2 Arten von Arpeggios :
+ 
+ 1. Pattern Arp : Im Pattern Arp wird immer eine ganze Arpeggio leiste
+                  Eingetragen (Davon gibt es 15 Stueck von 1-F)
+                  Die Leisten nummer, die sie benutzen wollen muessen
+                  sie in die Pattern Tabelle unter ARP eintragen.
+                  Die fuer diese Methode in frage kommenden Leisten sind
+                  in der Y Achse nummeriert.
+                  Achtung : Diese Arpeggio methode ist Geschwindigkeits
+                  Konform ! D.h. Wenn eine Song Geschwindigkeit von 3
+                  eingestellt wurde, werden 3 nur Arpeggio werte Gespielt.
+                  Bei einer Geschwindigkeit von 4 werden 4 Arpeggios Gespielt
+                  aber je groesser der Geschwindigkeits wert ist deto Langsamer
+                  weden die einzelnen werte Gespielt.
+
+ 2. Instr. ARP  : Wenn ein Instrument Arpeggio definiert ist wird diser
+                  immer mit der gleichen Geschwindigkeit gespielt.
+                  Der Vorteil des Instrumenten Arpeggios ist der das man
+                  sich die werte auch aus der mitte der Arpeggio tabelle
+                  lesen kann.
+
+
+
+Das Disk Menu-----------------------------------------------------------------
+
+
+                              -------------------- 
+                              |  DISK I/O  MENU  |
+                              -------------------- 
+ Attention Please : Please change your disk only at this screen. (Disk-Crash)
+------------------------------------------------------------------------------       SONG DATA         SONG MODULE       SYNTHETICBANK        IFFSAMPLE      
+      SONG DATA         SONG MODULE       SYNTHETICBANK        IFFSAMPLE
+   ---------------    ---------------    ---------------    ---------------
+   |   L O A D   |    |   L O A D   |    |   L O A D   |    |   L O A D   |
+   ---------------    ---------------    ---------------     --------------
+   ---------------    ---------------    ---------------    ---------------
+   |   S A V E   |    |   S A V E   |    |   S A V E   |    | DELETE DISK |
+   ---------------    ---------------    ---------------    ---------------
+   ---------------    ---------------    ---------------    ---------------
+   | D E L E T E |    | D E L E T E |    | D E L E T E |    | DELETE MEM. |
+   ---------------    ---------------    ---------------    ---------------
+
+ Free memory in CHIPMEM:  
+ InstrName(1/2) #001:________________________________ InstrumentNr.:$00 (-/=)
+
+
+ Das Diskmenu.
+
+ Ueber das Disk Menu gibt es nicht sehr viel zu sagen da alle funktionen
+ (Soweit es die Gadgets angeht) selbst erklaerend sind.Aus diesem grunde
+ Beschraenke ich mich darauf, nur noch grundlegendes wissen zu vermitteln,
+ von dem ich glaube das es nicht durch den auf der Arbeitsflaeche befind-
+ lichen Text hinnreichen erklaert ist.
+
+ Song Data     : Musicstuecke die als Songdata Abgespeichert werden besitzen
+                 keinen Replayer und keine Samples.Die Samples werden nach dem
+                 Laden der Songdaten von anderen Disketten nachgeladen.Dieses
+                 geht aber nur dann wenn die Samples von Disketten mit dem Namen
+                 "Sample Disk #xxx:" geladen wurden. Das "xxx" ist eine Nummer
+                 von 001 bis 255 die sie hinter das # direkt anfuegen muessen.
+                 Wenn sie Samples von solchen Disketten Laden wollen, muessen 
+                 sie die Disketten Nummer der gewuenchten Diskette bei InstrName
+                 Eintragen und dann die funktion Load Iff Sample anklicken.
+                 Nachden ein Musikstueck das mit Solchen Disketten Kennungen
+                 erstellt ist Abgespeichert wurde, werden die samples bei jedem
+                 erneuten Ladevorgang selbststaendig von diesen Disketten in
+                 den Speicher gelesen.
+                 Achtung : Bei InstrName steht immer eine Null als Standard
+                 wert,Da eine Null fuer das Laden von Disketten mit belibigen
+                 Namen reserviert ist, ist es leider unmoeglich die Samples
+                 mit einer Null bei InstrName selbststaendig zu Laden da der
+                 Disketten Name in diesem falle vergessen wird !!! 
+                 Sie koennen ihren Song aber IMMER als modul abspeichern.
+
+ SongModule    : Speichert alle Songdaten und Samples mit dem Replayer zusammen
+                 auf Diskette.
+
+ SyntheticBank : Speicher Alle im Ram befindlichen Instrumente mit ausnahme
+                 der Samples auf Diskette ab.
+
+ IffSample     : Liest Iff Samples von der bei InstrName Spezifizierten
+                 Diskette in den Speicher.
+
+
+ InsrName (1/2): Legt den Sample Pfad auf "Sample Disk #xxx:" oder
+                 wenn eine "000" angegeben ist auf "DF0:" 
+
+ InstrNr. (-/=): Blaettert zwichen den eingeladenen Samples um.
+
+
+ CHIPMEM       : Zeigt den Verbeibenden Speicher an.
+
+
+Der Filerequester-------------------------------------------------------------
+
+------------------------------------------------------------------------------
+| Filerequester : Load Module                                                |
+| ---------------------------------------------- --------  ----------------- |
+| |                                            | |  Up  |  |      OK!      | |
+| |                                            | --------  ----------------- |
+| |                                            | --------  ----------------- |
+| |                                            | |PARENT|  |    CANCEL!    | |
+| |                                            | --------  ----------------- |
+| |                                            | --------  ----------------- |
+| |                                            | | Down |  |  REREAD DIR.  | |
+| ---------------------------------------------- --------  ----------------- |
+|  Drawer  >DF1:Modules____________________________________________________  |
+|  Filename>MySong_________________________________________________________  |
+------------------------------------------------------------------------------
+
+ Das Hexadezimales Zahenlen System
+
+ Hexadezimale  Zahlen  werden zur Basis 16 dargestellt, daß heißt
+ jede  Stelle  kann  16  verschiedene Zustände annehmen.  Dies be-
+ deutet  jedoch,  daß  die  Ziffern 0 bis 9 nicht mehr ausreichen.
+ Zur  Darstellung  der  Zustände  10  bis  15  werden  deshalb die
+ Buchstaben A bis F verwendet.
+
+ Beispiel:
+
+ $1F  steht für die Dezimalzahl 31.  Man erechnet die Dezimalzahl
+ ähnlich  wie bei den Binärzahlen.  Der Unterschied ist jedoch das
+ die  rechte  Ziffer  für  den  Wert 16^0 steht, die nächste linke
+ Ziffer für 16^1, die nächste für 16^2 und so weiter.
+
+   Beispiele:
+
+   $2A3C =
+   2 * 16^3  + A  * 16^2 + 3 * 16^1 + C  * 16^0 =
+   2 * 4096  + 10 * 256  + 3 * 16   + 12 * 1    =
+   8192      + 2560      + 48       + 12        =
+   10812
+
+   $F3 =
+   F  * 16^1 + 3  * 16^0 =
+   15 * 16   + 3  * 1    =  240 + 3  = 243
+
+ Die  Beziehung zum Binärsystem ergibt sich, wenn man sich einmal
+ ein  Byte  im Binärsystem anschaut.  Ein Byte besteht genau aus 8
+ Bit,  das  heißt  aus  8 Binärstellen.  Ein Byte mit dem Wert 163
+ sieht  binär  so  %11000011, hexadezimal so $A3 aus.  Rechnet man
+ die  oberen  und  unteren  vier Stellen der Binärzahl getrennt in
+ Dezimal  um,  so  erhält  man %1100 = 10 und %0011 = 3.  Die Zehn
+ würde  im  hexadezimal System als 'A' dargestellt.  Setzt man nun
+ beide  Ergebnisse  zusammen, erhält man A3 und das entspricht der
+ Hexadezimaldarstellung.   So  läßt  sich für all Binärzahlen ver-
+ fahren.  Das Verfahren läßt sich zudem auch umdrehen.  Man erhält
+ somit für
+
+   $2BF4 =  % 0010 1101 1111 0100.
+
+ Doch  kann man mit Hexadezimalen bzw.  Binärzahlen auch negative
+ Zahlen  darstellen.   Dies  braucht man zum Beispiel um mit einem
+ Effekt  einen  Ton  noch  oben  (positiv)  oder  auch  nach unten
+ (negativ) zu ziehen.
+
+ Kann  eine  Zahl  entweder positiv oder negativ sein, so erkennt
+ man  die  negative  Binärzahl ganz einfach daran, daß die höchste
+ Stelle  1  ist.   %1111  1110  wäre z.B.  eine negative Zahl.  Im
+ hexadezimalen  System  sähe sie so aus $FE.  Doch welche Zahl ist
+ das  ?   Man  erhält  sie, indem man auf die größte mit n Stellen
+ darstellbare Binär- bzw.  Hex-Zahl eine 1 addiert, und von der zu
+ bestimmenden  Zahl  abzieht,  wie von einer vorzeichenlosen Zahl.
+ Das  hört sich komplizierter an, als es ist.  So folgt aus obigem
+ Beispiel :
+
+ %11111110   ist   achtstellig.   Addiert  man  auf  die  größte
+ achtstellige   Binärzahl   %11111111  eine  1,  so  erhält  man
+ %100000000.
+
+   % 1111 1110 - %1 0000 0000    =
+         254   -     256         =
+                                 = -2
+
+ $FE  ist  zweistellig.  Die größte zweistellige Hexzahl ist $FF.
+ Addiert man eine 1 erhält man $100.
+
+   $ FE - $100 =
+    254 - 256  =  -2
+
+
+
+ --- Kurze Umrechnungstabelle
+
+   $20 = 32    |  $1c = 28   |  $0e = 14        | $fe = -2 / 254
+   $1f = 31    |    ....     |    ...           | $fd = -3 / 253
+   $1e = 30    |  $10 = 16   |  $00 = 0         |     ...
+   $1d = 29    |  $0f = 15   |  $ff = -1 / 255  | $f0 = -16/ 248
+
+
+  Der Replayer.
+
+;*****************************************************************
+;*  The Synthesis 4.2 ObjectReplayer Offsets - 22.April 1992     *
+;*---------------------------------------------------------------*
+;*  $04 = "h.Pc" Check Mark (Use this to check Modules)          *
+;*  $08 = InitStuff  (Songnumber in D0)                          *
+;*  $0c = ReplaySong (Call By VBI of Rwait)                      *
+;*  $12 = Stop Muzak (DMA off)                                   *
+;*  $16 = Insert Syntheffect     Channel in D1.L / Note in D0.L  *
+;*---------------------------------------------------------------*
+;*  $1c = Voice 0 On/Off |     All this Flags are in Byte Size   *
+;*  $1d = Voice 1 On/Off |__   Use this Offsets with this way :  *
+;*  $1e = Voice 2 On/Off  __ ------>>> $00=Off / $ff=On          *
+;*  $1f = Voice 3 On/Off |     To Switch On / Off Some Channels  *
+;*  Use This Feature Before you go on to make an SynthEffect !!  *
+;*  $20 = SyncMark                                               *
+;*---------------------------------------------------------------*
+;*       Replayer Coding & Example Source By Carsten Herbst      *
+;*          Copyright 1992 The Silicon Audio Department         *
+;*****************************************************************
+
+RasterStart:	lea	Replayer(pc),A6 ;Replayer Adress to A6
+		cmp.l	#"h.Pc",4(A6)	;Check ModuleReplayer
+		bne	ModulError	;No Replayer = Exit
+		bset	#1,$bfe001	;Filter Off
+		moveq	#0,d0		;Select Song Nr. 00
+		jsr	$08(A6)		;Init the SongData
+Loop:		cmp.b	#$c0,$dff006	;Wait For RasterLine $c0
+		bne	loop		;Loop Until $c0 is Reached
+		move.w	#$0f0f,$dff180  ;Show RasterTime
+		jsr	$0c(A6)		;Play Muzak
+		move.w	#$0000,$dff180  ;Show Rastetime (Final)
+		cmp.b	#$ff,$20(a6)	;Wait For SyncMark
+		beq	SyncExit	;Loop Until SyncMark =$ff
+		btst	#6,$bfe001	;Wait for left MouseButton
+		bne	loop		;Loop Until Pressed
+SyncExit:	bclr	#1,$bfe001	;Filter On
+		jsr	$12(A6)		;Stop Muzak
+ModulError:	rts
+;------------------------------------------------------------------
+Install_VBI:	cmp.l	#"h.Pc",Replayer+$4 ;Check ModuleReplayer
+		bne	VBIerror	    ;No Replayer = Exit
+		Bset	#1,$bfe001
+		Moveq	#0,d0
+		jsr	Replayer+$08
+		move.w	#$4000,$dff09a
+		move.l	$6c.w,VB_oldint+2
+		move.l	#VB_int,$6c.w
+		move.w	#$780,$dff09c
+		move.w	#$780,$dff09a
+		move.w	#$c000,$dff09a
+		moveq	#0,d0
+VBIerror:	rts
+Remove_VBI:	move.w	#$4000,$dff09a
+		move.l	VB_oldint+2,$6c.w
+		move.w	#$c000,$dff09a
+		jsr	Replayer+$12
+		Bclr	#1,$bfe001
+		rts
+VB_int:		btst	#5,$dff01f
+		beq.s	VB_oldint
+		movem.l	d0-d7/a0-a6,-(sp)
+		Jsr	Replayer+$0c
+		movem.l	(sp)+,d0-d7/a0-a6
+VB_oldint:	jmp	0
+;------------------------------------------------------------------
+SynthFxExample:	lea	Replayer(pc),a6 ;Replayer Adress to A6
+		Move.b	#$00,$1f(a6)    ;Switch Voice 3 Off
+		move.l	#$03,d1		;Voice 3 For SynthFx
+		move.l	#$d4030000,d0	;Note Nr.$d4,Instr.3,No Fx
+		jsr	$16(A6)		;Start the Effect
+		;WaitRoutine		;Wait Some VBI's Before you
+		move.b	#$ff,$1f(A6)    ;Switch Voice 3 On
+		rts
+;------------------------------------------------------------------
+Replayer:	incbin	"Synthesis 4.2 Workdisk:Modules/Replay Test Modul"
+

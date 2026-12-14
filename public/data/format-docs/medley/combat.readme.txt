@@ -1,0 +1,28 @@
+
+combat.readme
+
+This is a Medley Sound module written for a never finished game.
+Estimated creation date: 1990.
+
+This music is to backup the game combat mode. Themeless. Only 3 channels,
+leaving one free for sound effects. I still like the sharp impulsive part
+(subsong #4) on a high volume level :)
+
+
+Module song contents:
+
+ 1-6  these are sub parts of the main song.
+ 7    this is the main song.
+
+
+Usage:
+
+Run "msplay combat.mso". Then enter "s7" to start the main song.
+You may want to toggle the filter with "f".
+
+
+Enjoy!
+
+Paul van der Valk
+18-apr-1998
+

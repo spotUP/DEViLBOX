@@ -1,0 +1,1132 @@
+*********************************************************************
+***       Here are the indispensable instructions for the         ***
+***                                                               ***
+***                  Amiga FUTURE COMPOSER V1.4                   ***
+***                                                               ***
+***        --  The future of amiga music is synthetic  --         ***
+***                                                               ***
+*********************************************************************
+***   Update V1.2:                                                ***
+** The first version (V1.0) had a bug in the LOAD MODULE routine.  **
+** Only modules including samples, could be loaded. If there were  **
+** no samples, the program would CRASH!   This is now fixed.       **
+***                                                               ***
+*********************************************************************
+***   Update V1.3:                                                ***
+** A number of functions has been added to the pattern-editor.     **
+**  You can now select if you want to hear the note you enter in   **
+** the pattern.  Keypad "-" = ON.    ENTER = OFF.                  **
+** The note will be played with the instrument-number entered in   **
+** the box labelled 'editsound' ('sound' in version 1.4).          **
+** Editsound is also the number that will be entered in the info-  **
+** byte next to the note if you edit WITH sound on. (The number is **
+** the same as the soundnumber in the sound-editor!) Use "+" & "-" **
+** to change the number.                                           **
+** If you edit WITHOUT sound on, the infobyte will not be changed! **
+**  You can also PLAY patterns inside the pattern-editor. Press    **
+** HELP or the 'Play patt.' icon to play.  Press ENTER to stop.    **
+** The pattern that will be played is the one the cursor is inside.**
+** (If you try to play patterns from the demotunes, you will not   **
+** get a good result! This is because most of the patterns are     **
+** meant to be played with a soundtranspose, and therefore the     **
+** most infobytes will be zero (= sound 0) !!)                     **
+**  Speed: you can ofcourse also change the pattern playspeed.     **
+** (Click mouse on the speednumber, and type in the new one)       **
+**  Now you can also go to the other screens via the keyboard!!!   **
+** Use keypad. 9 = Main   6 = Pattern-editor   3 = Sound-editor    **
+***                                                               ***
+*********************************************************************
+***   Update V1.4   also called  Project: FC14                    ***
+** There are many new features in this updated version, so         **
+** the whole text has been revised. All the features will be       **
+** mentioned here, so you get to know what's new...                **
+**                                                                 **
+** 1.  WAVEFORM editor.                                            **
+** 2.  Clear patterns                                              **
+** 3.  Save samples & waveforms                                    **
+** 4.  Pitch-bend command   (Sound-editor)                         **
+** 5.  Volume-slide command (Sound-editor)                         **
+** 6.  Error messages and Yes/No requests                          **
+** 7.  Built in HELP screen! (Press HELP)                          **
+** 8.  Maximum sample-length 50000 (old = 32K)                     **
+** 8.  Cursor down after note-input!                               **
+** 9.  Now handles up to 100 samples (old = 10)                    **
+**     by using samplepacks.                                       **
+** 10. Enhanced portamento (can now slide slower)                  **
+** 11. One more octave (low)                                       **
+** 12. Pattern break function                                      **
+** 13. New Sample-info/sound nr. display                           **
+** 14. Debugged and optimized replay-routine                       **
+**     (uses less rastertime than deltamusic !!)                   **
+**                                                                 **
+**              Official release date:  30/6 1990                  **
+**       At the Silents and Red Sector Amiga conference            **
+***                                                               ***
+*********************************************************************
+
+
+
+The FUTURE-COMPOSER was written by SUPERSERO of THE SUPERIONS,
+mainly because sidmon was lame and disappointing. But it was also
+meant as an alternative to the soundtrackers, which was for samples only.
+
+The FUTURE-COMPOSER is based on a music routine by: JOCHEN HIPPEL  
+                                                    ¯¯¯¯¯¯¯¯¯¯¯¯¯  
+In the previous versions of this doc-file, i wrote that the replayer
+originated in DAVID WHITTAKER'S music from the game ASTAROTH.
+This is NOT the truth!!  I only thought so because the first tune i heard
+using this replayer, was ASTAROTH by David Whittaker!
+Why he used it, i don't know.
+
+An apology for this mistake must go to JOCHEN HIPPEL.
+Personally i would feel very bad if someone else got the credit for some
+work i had done.
+
+
+The replayer has been optimized, and the portamento routine has been
+enhanced. All portamento action in the old modules will automatically
+be changed when they are loaded. Also, some new commands has been added.
+
+
+
+
+
+
+                The CONTENTS of this instruction manual:
+                ----------------------------------------
+                                                        
+  01:  Introduction to the Future-Composer
+  02:  What to find on which screens.
+  03:  Important notes!
+  04:  THE MAIN SCREEN
+  05:  THE SOUND EDITOR
+  06:  THE PATTERN EDITOR
+  07:  THE WAVEFORM EDITOR
+  08:  Samplepacks
+  09:  Compability. V1.4 versus V1.0 - V1.3
+  10:  How to load & play a module (For the first-time user)
+  11:  How to load & play a sound  (For the first-time user)
+  12:  The Replay routine (Seka source-code)
+  13:  A list of all KEYBOARD functions
+
+
+
+
+
+                    INTRODUCTION TO THE FUTURE-COMPOSER.
+                    ¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯
+
+The Future-composer is not just another soundtracker, it's more like the
+competition that will wipe it out!
+This is because the Future-Composer has some great advantages compared
+to the soundtracker, the main advantage being its ability to produce
+SYNTHETIC SOUNDS! (and of course still being able to use samples).
+The building and sequencing of patterns is also far more flexible, and
+less memory consuming. The synthsounds does not take up much memory
+either, making the soundmodules relative short. The use of samples will
+ofcourse make the soundmodules bigger, but as the most samples (with the
+exception of drums, speech etc.) can be replaced by a synthsound, the
+soundmodules will probably never reach the immense size of a soundtracker
+module.
+
+NOTE!
+If you haven't seen the Future-Composer yet, i recommend that you do it now
+in order to get an overview and thus being able to follow the rest of
+the explanation/instructions more easily!
+
+
+
+
+
+
+                     WHAT TO FIND ON WHICH SCREENS?
+                     ¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯
+
+The FUTURE-COMPOSER is build up differently than the legendary SOUNDTRACKER.
+Instead of only 1 screen, it consists of 4 screens:
+
+1: The MAIN SCREEN.
+-------------------
+This is the screen you are presented with when the program starts.
+Here you control the DISK functions (load, save & dir),
+the pattern SEQUENCER, the replay SPEED, the SAMPLEINFO, and
+the swithching to the other screens (the waveform-editor can only
+be accessed by pressing "." on the keypad, but the pattern-editor
+and the sound-editor can be accessed both by icon and keyboard).
+
+2: The PATTERN EDITOR.
+----------------------
+Here you can of course edit the patterns, as the name implies.
+Patterns are where you enter the note data! (i.e  C#2, D-4 etc.)
+Four patterns can be edited simultaniously, and 128 patterns
+are available for your piece of music.
+
+3: The SOUND EDITOR.
+--------------------
+On this screen you can edit the VOLUME-Modulation, the FREQUENCE-Modulation,
+and the use of waveforms, which basicly are what the synthsounds are made of.
+
+4: The WAVEFORM EDITOR.
+-----------------------
+On this screen you can edit waveforms, both graphically & by hex input.
+Waveforms are nothing but very short samples, and they determine the "SOUND",
+while the notes determine the pitch (frequence) of the sound.
+There are 80 ($0a-$59) waveforms available.
+
+5: The HELP SCREEN:
+-------------------
+On this screen is a list of important keyboard functions, for all 4 screens.
+
+
+
+                             IMPORTANT NOTES!
+                             ¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯
+On all four screens in the Future-Composer, you will see some black boxes
+with white hexa-decimal numbers inside.
+These numbers can all be changed by moving the mousepointer into the boxes
+and then press the left mousebutton. The flashing cursor will then be in the
+box, and you simply type the new number. This could for an example be the
+repeatlength of a sample, or the source/destination for the copy routine.
+ALL inputs are in hexadecimal !!!
+
+Also the text in the long black boxes above and below the dir window (which
+are the filename and the dirpath) can be changed the same way the numbers could be
+be changed (but of course you can type text instead of just hex numbers).
+
+
+A HELP screen is now available by holding down the HELP key.
+This can be done form all four screens. The HELP screen contains info
+about the keyboard functions for all four screens!
+
+
+The memory allocated for Samples, are 100000 bytes!
+
+
+
+
+
+
+
+                            THE MAIN-SCREEN.
+                            ¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯
+
+On the upper part of this screen, just below the colorful FUTURE COMPOSER logo,
+you will find the pattern SEQUENCER.
+Above the sequencer window is some strange text: SP  PT TR ST  and RS.
+This indicates what info the coloumn below contains.
+SP = STEP
+PT = PATTERN
+TR = TRANSPOSE
+ST = SOUND TRANSPOSE
+RS = REPLAY SPEED
+
+A pattern sequence is a number of STEPS long.
+For each STEP, a PATTERN, a TRANSPOSE value, and a SOUND TRANSPOSE value
+must be entered for all 4 sound channels.
+
+It is possible to change the REPLAY SPEED for each step.
+If the REPLAY SPEED = 0, the speed will not be changed.
+If the REPLAY SPEED = 0 in the first step, then the replay speed will be
+set to the default value 3 !!!
+
+The PATTERN number is simply the pattern that should be played.
+
+The TRANSPOSE value is a number that is added to ALL the notes in the
+pattern, giving you the possibility to play a pattern, a number of halfnotes
+higher or lower than the original values entered in the pattern.
+
+The SOUND TRANSPOSE is a number that is added to the instrument, giving
+you the possibility to play a pattern with different instruments 
+(normally you would have to make two patterns with equal notes, but diffe-
+rent instruments).
+
+
+Next to the sequencer window, you will find 6 icons labelled:
+PLAY  STOP  LOAD  SAVE  TYPE  QUIT.
+
+PLAY will start playing the sequence, from the position entered in the
+box called FIRST STEP, and restart when the sequence position entered in
+the box called LAST STEP, has been played.
+
+STOP will stop playing.
+
+LOAD will load the filename entered in the box above the text 'filetype',
+from the directory path entered in the box below the directory window.
+Three filetypes can be loaded: SYNTHSOUND  WAVE/SAMPLE  MODULE.
+
+TYPE:
+When you press this icon, you will switch between the 3 filetypes:
+SYNTHSOUND, WAVE/SAMPLE, and MODULE  (Shown in the box called 'filetype')
+Before you load anything, you must make sure that the filetype is right.
+The first 4 bytes of a module is 'SMOD' or 'FC14' and the first 4 bytes of
+a soundfile is 'SYNT'. After one of these files have been loaded the program
+checks if the filetype is correct, and if not, the action will be aborted.
+If the filetype is WAVE/SAMPLE, anything will ofcourse be accepted as a sample
+but if the sample nr. is >9 then it's a wave and the max. length is 256 bytes!
+
+
+SAVE: Press this to save either a MODULE, WAVE/SAMPLE or a SYNTHSOUND.
+The filetype must be set to the type of file you wish to save.
+After pressing SAVE, you will be requested to press either Y or N (Yes/No),
+to verify that you really want to save!
+
+To save a synthsound you must enter the number of the sound in the box called
+SOUND(instr). And remember to set the filetype to SYNTHSOUND.
+Then type a filename and set the dirpath (e.g. Df0:sounds/), and press SAVE.
+
+To save a Wave/Sample you must enter the number of the Wave/Sample in the box
+called WAVE/SAMPLE. And remember to set the filetype to WAVE/SAMPLE.
+Then type a filename and set the dirpath (e.g. Df0:samples/), and press SAVE.
+
+IMPORTANT NOTE when saving a MODULE!
+If you wish to save a module, you must set the FIRST STEP and LAST STEP,
+to the start and end of your song. If your song is from step $00 to $d3,
+and first step is set to $cf, only the steps from $cf to $d3 is saved !!!!
+All used patterns and synthsounds will automatically be saved right.
+All samples and waveforms that are not 000 in length will be saved !! 
+
+
+
+
+QUIT will simply quit the program (and return to CLI).
+
+
+
+SOUND(instr):
+This is the synthsound number. That means if you want to load or save 
+the synthsound to/from volume-modulation-sequence #06, you must enter the
+number 06 in the box (the synthsound number is the same as the volume-seq-
+uence number. See the explanation of the sound-editor).
+This can be done with keypad-keys: 7 and 8, or with the mouse + the keys 0-9
+on the main keyboard.
+
+
+On the left, below the sequencer window, are the boxes in which you must
+enter FIRST STEP and LAST STEP.
+You can also enter a number in CURRENT STEP, which will result in a jump
+to the position you entered (editor mode only).
+Pressing the ENTER key will set CURRENT STEP to 00.
+
+
+Pressing the icon with the red text 'EDIT PATTERNS' will switch to the 
+PATTERN-EDITOR screen.  (You can also use Keypad key 6)
+
+Pressing the icon with the red text 'EDIT SOUNDS' will switch to the 
+SOUND-EDITOR screen.    (You can also use Keypad key 3)
+
+
+
+Between the two icons with red text, you can find the sample info,
+and the soundnumber SOUND(instr).
+
+WAVE/SAMPLE is the sample number, and is a number from $00-$59.
+(only 10 samples can be used! Though each sample can be a pack with 10 samples).
+If the number is in the range from $00-$09, it is a SAMPLE   (Max 50000 bytes).
+If the number is in the range from $0a-$59, it is a waveform (Max 256 bytes).
+
+SAMPLE LENGTH is automatically set to the size of the loaded sample when it
+has been loaded, but you can change it in case you only want a part of the
+sample to be played.
+The maximal size of a sample is 50000 bytes. If you load a larger sample,
+the rest will be cut off.
+
+REPEAT START is an offset. That means, a value that is added to the start-
+address of the sample, and the result is a new startaddress.
+If you want to repeat the last $0300 bytes of a $0400 bytes long sample,
+you simply set the REPEAT START to $0100 and the REPEAT LENGTH to $0300.
+
+REPEAT LENGTH is the number of bytes in a sample that should
+be played again and again, when the sample has been played once.
+It is used to make loops on samples.
+The minimum value of the REPEAT LENGTH is $0002 !!!, and the value must
+always be an EVEN value.
+
+If you don't want repeat on the samples, simply set the repeat-start to
+the same value as the sample-length, and set the repeatlength to $0002 !!!
+I.e. if the length is $1846, you enter this:  Sample length   1846
+                                              Repeat start    1846
+                                              Repeat length   0002
+You can do this because the two first bytes
+after the sample are cleared when the sample
+has been loaded. Then the sample data that
+is repeated will be $0000 = no sound.
+
+
+
+
+On the lower right side of the screen you can find the DIRECTORY window,
+the FILENAME, and the DIRPATH.
+To get a directory from the disk, you must enter a dirpath.
+6 icons have preset dirpaths. DF0:  DF0:SOUNDS/  DF0:MODULES/
+                              DF1:  DF1:SOUNDS/  DF1:MODULES/
+But you can enter any dirpath by typing it in the dirpath-box.
+But REMEMBER TO WRITE A "/" AFTER THE DIRPATH (e.g. df0:Samples/)
+
+When the dirpath is ok, press the icon 'DIR' and the directory will be
+read from the disk and printed in the directory window, which is just to
+the left of the 'DIR' icon. If dirpath is invalid, a flashing message
+will indicate this.
+If the directory contains more than 7 files, you can see the other files
+by pressing the arrows above and below the 'DIR' icon.
+
+The seventh icon 'CLEAR' will simply clear the filename.
+
+To enter a filename, you can either type it in the filenamebox or just 
+press a name in the directory window (it will the be transfered to the
+filenamebox.
+The filenamebox is placed just above the filetypebox which is just above
+the directory window.
+
+
+
+
+
+
+
+                            THE SOUND-EDITOR.
+                            ¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯
+
+In order to get any sound out of the composer, you need to use this editor.
+First you edit the volume-sequence, as this contains most of the data for
+the sound, as well as the volume(s).
+On screen in the editor is a list of all the sequence-commands, and a list
+of which bytes contains what data, but here they are once more (explained
+more thoroughly)
+
+
+VOLUME MODULATION SEQUENCE:
+The sequence number = SOUND(instr)!
+
+The following data must be in every volume modulation sequence!
+
+Byte 0: Sequence execution speed.
+Byte 1: Which Frequence modulation sequence to use.
+Byte 2: Vibrato speed
+Byte 3: Vibrato amplitude
+Byte 4: Delay before vibrato start
+Byte 5: Initial volume
+
+These bytes are sound DATA. All values from Byte 6-63 are VOLUME only,
+except when it is a COMMAND.
+The volume modulation sequence has 4 commands.
+END      Byte value E1
+LOOP     Byte value E0, value of next byte is the position to loop to.
+SUSTAIN  Byte value E8, value of next byte is the sustain time.
+VOLSLIDE Byte value Ea, the next two bytes is STEP(slide-speed) and TIME.
+
+Now it is time for some examples:
+---------------------------------
+VOL.SEQ1: 01 00 01 02 00 3f e1
+
+VOL.SEQ2: 01 00 01 02 00 3f 38 30 28 20 18 10 e8 20 18 20 28 30 38 3f e1
+
+VOL.SEQ3: 01 00 01 02 00 3f 38 30 28 20 18 10 e8 20 18 20 28 30 38 e0 05
+
+VOL.SEQ4: 01 00 01 02 00 3f ea fe 10 e1
+
+VOL.SEQ5: 01 00 01 02 00 00 ea 02 20 e1
+
+
+In SEQ1 the volume is $3f at all time.
+
+In SEQ2 the volume varies from $3f to $10 in steps of 8, then sustains the
+volume at the value $10 for 20 frames, then goes up to $3f again, in
+steps of 8. The volume will remain at $3f for the rest of the time.
+
+In SEQ3 the volume will be as in SEQ2, but instead of remaining at $3f in
+the end, it will loop to position #5, and thus repeat the sequence.
+
+In SEQ4 the new volume-slide command is used. It will DECREASE the volume
+from $3f to $3f+($10*$fe) = $1f  ($fe = -2).
+
+In SEQ5 the new volume-slide command is used. It will INCREASE the volume
+from $00 to $40 in steps of 2 ($02), $20 times.
+
+
+The seq. execution speed equals the time between change of volume.
+This is not used with the new volume-slide command !!
+
+
+FREQUENCE MODULATION SEQUENCE:
+In the beginning of a frequence-modulation sequence you always need to
+select a waveform (the sound itself). SAMPLES are treated as waveforms,
+and therefore the samples also needs modulation sequences to be played.
+The following data must be in the beginning of every freq.sequence:
+e2 XX , e4 XX or e9 XX YY  Where XX is the waveform number.
+-----   -----    --------  And YY is the number of the sample in a pack
+                           that you want to play.
+
+The waveform-numbers from $00 to $09 are reserved for samples.
+The waveform-numbers from $0a to $59 are for the WAVEFORMS.
+
+
+All values from Byte 2-63 are TRANSPOSE values,
+except when it is a COMMAND.
+The frequence modulation sequence has 7 commands.
+END             Byte value E1
+LOOP            Byte value E0, the next byte is the position to loop to.
+SET WAVEFORM    Byte value E2, the next byte is the waveform number.
+CHANGE WAVEFORM Byte value E4, the next byte is the new waveform number.
+NEW VIBRATO     Byte value E3, the two next bytes are SPEED & AMPLITUDE.
+SUSTAIN         Byte value E8, the next byte is the sustain time.
+NEW SEQUENCE    Byte value E7, the next byte is the freq.modulation sequence
+                to jump to. This way you can have very a comprehensive freq.
+                modulation and get some nice effects. Also used for strings.
+
+SET PACK-WAVE   Byte value E9, the next byte(1) is the sample nr. and the
+                next byte(2) is the number of sample in the sample-pack that
+                you want to play. (E9 01 03 : Sample 01 must be a PACK.
+                And the fourth sample from that pack will be played.
+                It's the fourth because the 1st sample is 00, the 2nd is 01,
+                the 3rd is 02, the 4th is 03, and so on).
+
+PITCH BEND      Byte value EA, the next byte(1) is the bend-step (speed) and
+                the next value(2) is the time to sustain to bending.
+
+
+
+EXAMPLES:
+
+This will play sample 04 without any effects, and the volume $3f.
+VOL:  01 00 00 00 00 3f e1
+
+FRQ:  e2 04 00 e1
+
+
+This will play sample 04 without any effects, but the note is locked.
+(If the third byte of the FRQ sequence is negative, you will only be able
+to play the waveform in ONE note.  E.g. if it is locked to C#2 and you type
+D-3 in a pattern, it will be played as C#2 !!)
+
+VOL:  01 00 00 00 00 3f e1
+
+FRQ:  e2 04 a7 e1
+
+
+This will play waveform $35 with a little vibrato.
+VOL:  01 00 01 02 00 3f e1
+
+FRQ:  e2 35 00 e1
+
+
+This will change waveforms during play, with a little vibrato
+(Check out some of the strings from the SOUNDS dir)
+.
+VOL:  01 00 01 02 05 3f e1
+
+FRQ:  e2 0a 00 00 00 e4 0b 00 00 00 e4 0c 00 00 00 e4 0b 00 00 00 e0 00
+
+
+This will play waveform $31 with continous arpeggio.
+VOL:  01 00 00 00 00 3f e1
+
+FRQ:  e2 31 00 03 07 0c e0 02
+
+
+This will play waveform $2a with arpeggio and volume fade.
+VOL:  01 00 00 00 00 3f ea fb 30 e1
+
+FRQ:  e2 2a 00 03 07 0c e0 02
+
+
+Try loading some sounds, and experiment. That way you will learn easier !!
+Or load a module and play its sounds.
+
+
+
+To hear/play a sound:
+Ofcourse you must first make a sound (or load one from the SOUNDS dir).
+Then press the icon PLAY or the 0 key on the keypad.
+Now you can no longer edit the sequences, but you can play the sound
+using the keyboard.
+The keys F1-F4 selects octaves.  F1=1&2 F2=2&3 F3=3&4 F4=4&5
+Two octaves can be played simultaniously.
+The upper part of the keyboard is the higher octave, and the lower part
+of the keyboard is the lower octave.
+
+The notes have been assigned to the same keys as in the soundtracker.
+
+The higher octave:
+23 567  = the notes  C# D#    F# G# A#  
+qwertyu = the notes  C  D  E  F  G  A  B
+
+The lower octave:
+sd ghj  = the notes  C# D#    F# G# A#  
+zxcvbnm = the notes  C  D  E  F  G  A  B
+
+The note B equals the note H !!!
+Some countries use B, others use H.
+
+
+To hear/play other sounds you can press the keys 7 & 8 on the keypad
+to decrease/increase the soundnumber (volume modulation sequence number).
+To see the sound's frequence modulation sequence, you can press the
+keys 4 &5  on the keypad to decrease/increase the sequencenumber until it
+matches the one in the second byte of the volume modulation sequence.
+
+To stop playing a sound, press the STOP icon, or press the ENTER key on
+the keypad.
+To switch between the frequence and the volume sequence, press RETURN.
+Use cursor keys to move the flashing cursor.
+Use backspace to delete the number on the left of the cursor.
+Use F9 and F10 to delete/insert a byte.
+
+
+
+
+
+
+
+
+                           THE PATTERN EDITOR:
+                           ¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯
+
+This is probably where the future-composer differs most from the soundtracker.
+In the future-composer, a PATTERN is 32 steps long, and is only for one
+channel unlike the soundtracker's which is for all 4 channels.
+That does not mean that you can only use 1 soundchannel, because in the
+SEQUENCER on screen 1, you tell each soundchannel which pattern to play.
+Four patterns are shown on screen, though. But this is only to help you
+get an overview if, let's say, you use 4 different patterns in a sequence.
+
+There's a number above each pattern. This is the pattern number you use in
+the sequencer. The number/pattern can be changed by placing the pointer over
+the number and press left mouse button. The cursor will now be over the 
+number, and you simply type in the new number.
+The numbers can also be changed by pressing the 7-8, 4-5, 1-2, 0-. keys on
+the keypad (without having used the mouse).
+
+
+CONTENTS OF A PATTERN:
+----------------------
+
+               E-2  01
+               ---  00
+               ---  00
+               C#1  03
+               \ /  \|
+                |    \__Info byte (HEXADECIMAL).
+              Note.     ¯¯¯¯¯¯¯¯¯
+
+
+Note:     This is simply the note that is played with the instrument
+-----     defined in the lower 5 bits of the info-byte.
+
+Info:     This byte contains the instrument number and portamento info.
+-----
+This is the functions of the 8 bits:
+Bit 7   = Portamento ON  (Hex value $80)
+Bit 6   = Portamento OFF (Hex value $40)
+Bit 5   = no function. Always set to 0
+Bit 4-0 = Instrument number (= Volume sequence number)
+
+VERY IMPORTANT NOTE:
+When you select portamento ON, TWO infobytes are used.
+The one next to the note, and the one below the first infobyte.
+
+EXAMPLE:  C#4 80 <-- infobyte #1
+          --- 23 <-- infobyte #2
+          --- 00
+          --- 00
+          --- 40
+
+
+In the example note C#4 is played with instrument 0, portamento is ON
+Portamento speed = 3, and the portamento direction is down (bit 5 is set).
+After a short period of time, the portamento stops ($40).
+The portamento also stops if a new note is played!
+
+In infobyte #2, the lower 5 bits (bit 0-4) determines the portamento speed.
+Bit 5 equals the portamento direction. If the bit=0 then the direction is
+up. If the bit=1 then the direction is down.
+
+The instrument number equals the Volume sequence number. If the instru-
+ment number is 04 then volume-sequence 04 is used!
+
+
+                   THE NEW PATTERN BREAK COMMAND:
+                   ¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯
+In the pattern editor you can press 'P' to input a 'note' named "END".
+When the "END" is read by the replayer, it will stop playing the current
+pattern and begin to play the next, just as if the whole pattern had
+been played. This can be used to align the pattern-size to your needs.
+(The max length of a pattern is 32 steps).
+
+EXAMPLE:  C-2 04     This pattern is only 5 steps long.
+          --- 00
+          E-2 04
+          --- 00
+          --- 00
+          END 00
+          --- 00
+          --- 00
+
+
+
+In the pattern editor you can press the keys F6 and F7 to decrease/increase
+the note values in the pattern.
+If the note C-2 is increased, it will become C#2.
+If the note C-2 is decreased, it will become B#1.
+
+The keys F9 and F10 are used to delete/insert a note.
+DELETE will move all notes below the cursor, one step up.
+INSERT will move all notes from the cursor-position, one step down.
+
+
+
+                   ENTERING NOTES IN A PATTERN:
+                   ¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯
+To enter a note, the flashing cursor must be in inside a pattern.
+You then press a key to enter a note with the octave selected by
+pressing one of the keys F1-F5.
+
+These are the keys you can use to enter notes:
+23 567  = the notes  C# D#    F# G# A#  
+qwertyu = the notes  C  D  E  F  G  A  B
+
+
+There are two modes of note-input:
+----------------------------------
+1. With sound on.
+This is activated by pressing the '-' key on the keypad.
+When you enter a note, it will be played, and the number
+in the box called 'sound', will automatically be entered in the infobyte.
+(The number in the 'sound' box can be changed with "+" and "-").
+
+2. Without sound on.
+This is the default setting. If the edit mode is sound on, you can
+press ENTER to edit without sound on.
+In this mode the infobyte will NOT be changed!!
+
+
+To play a pattern, simply press the icon "Play patt."
+The pattern that will be played, is the one the cursor is inside!
+
+
+
+COPYING one pattern to another:
+Right next to the COPY icon, you must enter the source and destination
+patterns, and the press the COPY icon.
+
+                   THE NEW CLEAR PATTERN(S) ICON:
+                   ¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯
+Enter the start and end patterns next to the copy icon, and press CLR.
+
+
+
+
+
+
+
+
+                          THE WAVEFORM EDITOR:
+                          ¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯
+
+The waveform editor is the strongest enhancement yet.
+It makes it possible to shape your own waveforms. This can be done in
+two ways:  Hexadecimal input & direct drawing with the mouse.
+
+In hexadecimal input you simply type the waveform (sample) values in
+the hexa-decimal display window.
+
+Drawing with the mouse can be done in two ways:
+
+1. Follow the mouse:
+This works just like DRAW in DELUXE PAINT.
+
+2. LINE:
+This works just like LINE in DELUXE PAINT.
+You press the LINE icon, move the mousepointer into the waveform-window
+and press the leftmouse and keep it pressed.  A line will then be drawn
+between the position where you pressed the button, and the current position.
+When you release the button, the line is drawn and you return to DRAW mode.
+
+
+SIZE/2:
+¯¯¯¯¯¯¯
+This will reduce the wave-length to half it size, by creating a
+new waveform that consists of every second sample-value from
+the original waveform. Try it out.
+
+
+FLIP X:
+¯¯¯¯¯¯¯
+This will simply mirror (horizontal) the ranged part of
+the waveform.
+
+
+FLIP Y:
+¯¯¯¯¯¯¯
+This will simply mirror (Vertical) the ranged part of
+the waveform.
+
+
+ROT. (Rotate) Up, Down, Left, Right:
+¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯
+This will rotate the ranged part of the waveform.
+
+
+ZERO RANGE:
+¯¯¯¯¯¯¯¯¯¯¯
+This will set the ranged area to all zeros!
+
+
+MIX RANGE:
+¯¯¯¯¯¯¯¯¯¯
+This will add the buffer to the ranged area.
+the number of bytes that will be mixed (added) is the same as
+the size of the range!
+
+
+COPY BUFFER TO RANGE:
+¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯
+This will simply copy from the buffer to the range.
+the number of bytes that will be copied is the same as
+the size of the range!
+
+
+COPY RANGE TO BUFFER:
+¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯
+This will simply copy from the range to the buffer.
+the number of bytes that will be copied is the same as
+the size of the range!
+
+
+RANGE:
+¯¯¯¯¯¯
+The two hexa-decimal numbers are the start/end positions
+of the rangemarks.
+
+
+RANGEMARK DISPLAY ON/OFF:
+¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯
+This turns the rangemark sprites ON or OFF.
+The rangemarkdisplay enables you to see exactly what
+part of the waveform you have ranged!
+
+
+CURRENT WAVEFORM:
+¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯
+This is the waveform number ($0a-$59).
+The number can be changed with the keypad keys 7 and 8.
+
+
+WAVEFORM LENGTH:
+¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯
+This number determines the length of the waveform.
+If you want to change it, move the mousepointer into the
+box with the number, and press the left mousebutton.
+now type the new number. MAX $100, and always an even number!
+If you type a larger number, it will automatically be set to $100.
+If you type an odd number, it will automatically be made even.
+
+
+When you start the future-composer, all the waveforms from the
+earlier versions will be present (waveforms $0a-$37).
+
+
+
+
+
+
+                         THE SAMPLEPACKS:
+                         ¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯
+This idea is taken from the new Jochen Hippel player, and
+i changed the structure, so it now takes less processor-time.
+The samplepacks are loaded as a normal sample!
+Example:
+You set the sample number to 04, and load a sample-pack.
+Then you go to the sound-editor and type for an example:
+VOL: 01 00 00 00 00 3f e1
+
+FRQ: e9 04 00 00 e1
+      \  \  \  \  \____End sequence
+       \  \  \  \______Transpose value
+        \  \  \________Use the 1st sample in this pack
+         \  \__________The samplepack is loaded as sample #4
+          \____________E9 = Set sample/waveform from a pack
+
+E9 has the same function as E2 (= set waveform) but it uses 2 info bytes!
+If you had loaded a normal sample, E2 should have been used instead.
+FRQ: e2 04 00 e1  (00 is the transpose value).
+
+
+If there is 5 samples in the pack, you choose the sample like this:
+e9 04 00 , e9 04 01 , e9 04 02 , e9 04 03 , e9 04 04
+
+Which means that the third byte is the number of the sample
+(in the pack) you want to play.
+
+HOW TO MAKE A SAMPLEPACK?
+-------------------------
+On this disk there should be a file called "Samplepack-maker".
+In this program you can load up to 10 samples, and save
+them as one file, a samplepack.
+
+The structure of the pack:
+--------------------------
+The first four bytes are "SSMP"
+Then comes 10*16 bytes sampleinfo (16 bytes for each sample)
+Then comes 10*16 bytes samplenames (16 bytes for each name)
+And then comes the sampledata.
+
+Why use samplepacks?
+--------------------
+There are two reasons for this. The first is because it enables
+you to use more than 10 samples which was the maximum in V1.0 - V1.3
+The second reason is if for an example you often use the same two
+drums and a hihat, you could pack these, and thus make it faster
+to load (you only load one sample instead of three).
+
+
+
+
+                    COMPABILITY. V1.4 versus V1.0 - V1.3
+                    ¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯
+In the future composer V1.4 , you can load modules from all earlier
+versions. The modules will simply be 'converted'.
+The modules from the early versions can NOT be played with the
+replayer_V1.4   And the modules from v1.4 can not be played with
+the replayer from the earlier versions!
+On this disk both the new V1.4 replayer, and a debugged optimized
+version of the old replayer, should be present!
+
+All modules saved with the Future-Composer V1.4 will be V1.4 modules!
+If you have loaded a V1.0 - V1.3 module, and saved it again, it will
+be a V1.4 module (And needs the V1.4 replayer to be played!!).
+
+
+
+
+
+
+                     HOW TO LOAD & PLAY A MODULE.
+                     ¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯
+
+Press the icon 'MODULES' (there is one for both Df0: and Df1:).
+Press the icon 'DIR', and wait until the disk directory has been read.
+Select a file by pressing its name in the directory-window.
+Press the icon 'TYPE' once or more, until the FILETYPE is 'MODULE'.
+Press the icon 'LOAD', and wait for the module to be loaded.
+Press the icon 'PLAY', and listen to the music...
+
+
+
+
+                  HOW TO LOAD & PLAY A SYNTHSOUND.
+                  ¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯
+Press the icon 'SOUNDS' (there is one for both Df0: and Df1:).
+Press the icon 'DIR', and wait until the disk directory has been read.
+Select a file by pressing its name in the directory-window.
+Press the icon 'TYPE' once or more, until the FILETYPE is 'SYNTHSOUND'.
+Set the soundnumber by pressing the keypad-keys 7 and 8.
+If no sounds has been loaded before, you don't need to change the number.
+If a sound has been loaded and you want load a new one, but still keep the
+old one, change the soundnumbernumber.
+Press the icon 'LOAD', and wait for the SOUND to be loaded (very fast).
+Press the icon 'EDIT SOUNDS', and you will be in the Sound-editor.
+Press the icon 'PLAY' or the keypad-key 0
+Now try pressing some of the keys on the keyboard.
+(Look futher down in the text to see all the keyfunctions available!!).
+If you have loaded more sound, you can switch between'em by pressing the
+keypad-keys 7 and 8.
+To stop playing, just press the icon 'STOP', or the keypad-key ENTER.
+
+You can also try to load a module (See above) and then enter the sound-editor,
+then there will be a lot of sounds you can have fun with.
+Some sounds does only sound good when they are played in the right octave(s),
+so try to change this when you are playing (Keys f1 f2 f3 f4)
+
+
+
+
+
+
+
+                          THE REPLAYROUTINE
+                          ¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯¯
+The Replayroutine on the Future-composer disk is for using your
+music in demos, intros, games etc.
+It was written using the Seka-assembler and the source of the routine
+can directly be incorporated in your sourcecode.
+Load the source of the playroutine with the SEKA-assembler. Assemble, then
+load your module into the label 'MODULE'.
+
+The V1.0 - V1.3 replayers had 2 bugs. They could not play the lowest octave
+(Period values from $06b0 to $0d60) and could not change the replay speed.
+This is now fixed (v1.4)
+
+
+How to play a song:
+-------------------
+To initialize:
+                bsr INIT_MUSIC
+
+To play:
+                bsr PLAY_MUSIC  (Once every frame)
+
+To stop:
+                bsr END_MUSIC
+
+
+
+
+
+
+
+Here is a list of the KEYBOARD functions for each of the four screens.
+(The cursorkeys are used on all 4 screens to move the flashing cursor)
+
+
+                                MAIN SCREEN:
+                                ------------
+
+F6 = Set sequence copy START
+F7 = Set sequence copy END
+F8 = COPY sequences from START to END to cursor-position
+
+F9 = Delete sequence  (Moves all sequences below cursorpos. one step up)
+F10 = Insert sequence (Moves all sequences from cursorpos. one step down)
+
+Keypad 7 = Decrease sound number
+Keypad 8 = Increase sound number
+Keypad 4 = Decrease Sample number
+Keypad 5 = Increase Sample number
+
+Return = exit from text or hexadecimal input
+
+Keypad ENTER = set current step to 0
+
+Keypad 6 = Go to PATTERN editor
+Keypad 3 = Go to SOUND editor
+Keypad . = Go to WAVEFORM editor
+
+HELP = Help screen (for keyboard functions).
+
+When the music is playing:  Cursor down = Fast forward
+
+
+
+
+                              PATTERN EDITOR:
+                              ---------------
+
+F1 = Select octave 1
+F2 = Select octave 2
+F3 = Select octave 3
+F4 = Select octave 4
+F5 = Select octave 5
+
+F6 = All notes in current pattern one halfnote down
+F7 = All notes in current pattern one halfnote up
+
+F9 = Delete note  (Moves all notes below cursorpos. one step up)
+F10 = Insert note (Moves all notes from cursorpos. one step down)
+
+DEL = Delete note under cursor (No moving is done)
+
+Keypad 7 = Decrease Pattern1 number
+Keypad 8 = Increase Pattern1 number
+Keypad 4 = Decrease Pattern2 number
+Keypad 5 = Increase Pattern2 number
+Keypad 1 = Decrease Pattern3 number
+Keypad 2 = Increase Pattern3 number
+Keypad 0 = Decrease Pattern4 number
+Keypad . = Increase Pattern4 number
+
+23 567  = the notes  C#x  D#x       F#x  G#x  A#x      
+qwertyu = the notes  C-x  D-x  E-x  F-x  G-x  A-x  B-x 
+(Where x is the selected octave)
+
+Keypad 9 = Go to main screen
+Keypad 3 = Go to sound editor
+(The waveform editor can not be accessed from the pattern editor!)
+
+Keypad - = Edit with sound ON
+ENTER    = Stop edit with sound on (normal)
+
++ = Increase sound nr.
+- = Decrease sound nr.
+
+P = set 'END' mark in pattern (pattern break)
+
+HELP = Help screen (for keyboard functions).
+
+
+
+
+
+
+                             SOUND EDITOR:
+                             -------------
+
+F9 = delete byte from sequence
+F10 = insert byte in sequence
+
+RETURN = Switch between Volume and Frequence modulation sequence edit
+
+F1 = Select octaves 1 and 2
+F2 = Select octaves 2 and 3
+F3 = Select octaves 3 and 4
+F4 = Select octaves 4 and 5
+
+Keypad 0      = Keyplay ON
+Keypad ENTER  = Playmode OFF
+
+Keypad 7 = Decrease volume sequence number (SOUND NUMBER)
+Keypad 8 = Increase volume sequence number (SOUND NUMBER)
+Keypad 4 = Decrease frequence sequence number
+Keypad 5 = Increase frequence sequence number
+
+Keypad 9 = Go to Main screen
+Keypad 6 = Go to PATTERN editor
+Keypad . = Go to WAVEFORM editor
+
+HELP = Help screen (for keyboard functions).
+
+
+WHEN KEYPLAY = ON:
+The following keys are used for playing different notes with the current
+sound in the selected octaves.
+
+The higher octave:
+23 567  = the notes  C# D#    F# G# A#  
+qwertyu = the notes  C  D  E  F  G  A  B
+
+The lower octave:
+sd ghj  = the notes  C# D#    F# G# A#  
+zxcvbnm = the notes  C  D  E  F  G  A  B
+
+
+
+
+
+                           WAVEFORM EDITOR:
+                           ----------------
+
+
+Keypad 7 = Decrease WAVEFORM number
+Keypad 8 = Increase WAVEFORM number
+
+Keypad 1 = Decrease rangemark1
+Keypad 2 = Increase rangemark1
+
+Keypad 0 = Decrease rangemark2
+Keypad . = Increase rangemark2
+
+Keypad 9 = Go to Main screen
+Keypad 6 = Go to PATTERN editor
+Keypad 3 = Go to SOUND editor
+
+ENTER    = Stop sound/music
+
+HELP = Help screen (for keyboard functions).
+
+
+
+
+             this is the end of the FUTURE-COMPOSER doc-file.
+             ------------------------------------------------
+
+
+

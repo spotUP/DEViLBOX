@@ -1,0 +1,45 @@
+
+Syntracker v1.7 *AGA fixed*
+
+Syntracker was written in 1991 by Bastian Spiegel (aka flink, aka twiCe/lego).
+It was written on a kick1.2 Amiga500 in 100% 68K Assembler using MasterSeka.
+
+Features:
+	- Synthetic waves 
+		- Lowpass filter (interpolation)
+		- ADSR envelopes
+		- Instruments 0x00-0x0f
+	- Sampled waves
+		- max. sample size=64k
+		- Instruments 0x10-0x1f
+	- per-track playlist
+
+Player Commands:
+	A: <y><x> set arpeggio (basenote, basenote+y, basenote+x)
+	O:  0 <x> set arpeggio speed x
+	U:  0 <x> portamento up x
+	D:  0 <x> portamento down x
+	V: <y><x> set vibrato speed y, intensity x
+    	L:    <x> set loudness
+	B: <y><x> break (yx>0= jump to position yx, yx==0 = jump to next position)
+	F:    <x> set hardware filter
+ 
+Running:
+	The program code is located at absolute addresses.
+	This program will refuse to run/cause guru meditations
+	if you start it from the workbench.
+	Please use a fresh startup-shell w/o any others processes running.
+	I am using kick1.3 and a 1MB Chip / 0MB fake / 0MB fast setting on my
+	linux box running UAE.
+	
+
+	have phun!
+
+			Bastian Spiegel (aka flink).
+
+
+
+p.s.: yes , the mouse pointer seems to go nuts when crossing the 0x100 scanline :)
+
+
+	

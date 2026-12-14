@@ -1,0 +1,2419 @@
+
+Sonic Arranger 1.46 ­­­­­­­­­­­­­­­­­­­­­­­­­­ Inhaltsverzeichnis
+
+Einleitung..........................................Abschnitt 0.1
+Allgemeines.........................................Abschnitt 0.2
+
+SEQUENCER
+Grundsätzliches.....................................Abschnitt 1.0
+Over Table..........................................Abschnitt 1.1
+Song Kontrolle......................................Abschnitt 1.2
+Block Funktionen....................................Abschnitt 1.3
+Stimmen Kontrolle...................................Abschnitt 1.4
+Equilizer...........................................Abschnitt 1.5
+Zeit und Speicher Kontrolle.........................Abschnitt 1.6
+Rechenzeit und Takt Kontrolle.......................Abschnitt 1.7
+
+PATTERN EDITOR
+Grundsätzliches.....................................Abschnitt 2.0
+Pattern Table.......................................Abschnitt 2.1
+Pattern Kontrolle...................................Abschnitt 2.2
+Pattern Funktionen..................................Abschnitt 2.3
+Grundsätzliches zu Gadget Benutzung.................Abschnitt 2.4
+
+INSTRUMENT EDITOR
+Grundsätzliches.....................................Abschnitt 3.0
+Wellenform Fenster..................................Abschnitt 3.1
+Wellenform Funktionen...............................Abschnitt 3.2
+Instrument Parameter................................Abschnitt 3.3
+
+DISK MENU
+Funktionsweise......................................Abschnitt 4.0
+
+OPTIMIZER
+Grundsätzliches.....................................Abschnitt 5.0
+Kill Instrument Gaps................................Abschnitt 5.1
+Kill Pattern Gaps...................................Abschnitt 5.2
+Transpose Finder....................................Abschnitt 5.3
+Optimize All........................................Abschnitt 5.4
+Kill Double Patterns................................Abschnitt 5.5
+Split Over Table Steps..............................Abschnitt 5.6
+Expand Song.........................................Abschnitt 5.7
+
+GLOBAL GADGETS
+Die globalen Gadgets am unteren Bildschirmrand......Abschnitt 6.0
+
+Tastatur Belegung........................................Anhang A
+Bildschirm Aufteilungen..................................Anhang B
+Hexdezimales Zahlensystem................................Anhang C
+Benutzung des Replayer's.................................Anhang D
+Programmierer Philosophie................................Anhang E
+
+
+
+Sonic Arranger ­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­ Abschnitt 0.1
+
+ --- Einleitung
+
+
+Sehr geehrte Damen und Herren,
+
+sie  haben  sich entschlossen das 'Sonic Arranger' Musik-Programm
+zu  benutzen.  Wir danken ihnen für ihr Vertrauen, und hoffen sie
+werden viel Spass mit unserem Programm haben.
+
+Der   'Sonic   Arranger'   ist   ein  Programm  das  fantastische
+Klangmöglichtkeiten  mit  einer  ausgereiften Bediener-Oberfläche
+verbindet.   Sie werden sich jetzt fragen, warum gerade ein Musik
+Editor  in  dieser  Zeit,  wo es auf einem Computer wie dem Amiga
+schon  sehr  viele  Programme dieses Genre gibt.  Wir möchten sie
+jedoch  darauf hinweisen, daß wir den 'Sonic Arranger' nicht erst
+seit gestern entwickelt haben.  In unserem Musik-Programm stecken
+fast  2  Jahre  Entwicklungszeit.   Wir haben in unserem Programm
+sehr  viel  Wert  darauf gelegt, das der Computer dem Komponisten
+beim  Arbeiten  hilft,  und  nicht  der Komponist zum Sklaven des
+Computers  wird,  indem er sich mit Eingabe Techniken rumschlagen
+muß,  die Ihm völlig unsinnig erscheinen.  Aus diesem Grund haben
+wir einen Synthesizer ähnlichen Aufbau mit den Klangmöglichkeiten
+eines  Amigas  verbunden.   Selbst  wenn  sie  nicht  komponieren
+können,  und  ihre  ersten Schritte versuchen möchten, dann haben
+sie  auf  jeden Fall die richtige Wahl mit unserem Musik-Programm
+getroffen.   Die  Profi-Komponisten unter ihnen werden überrascht
+sein,  wie viele Möglichkeiten der 'Sonic Arranger' Ihnen bietet,
+ohne  Sie mit viel Vorwissen über die Sound-Hardware zu belasten.
+Auch  die  Programmierer  unter  ihnen  können jetzt in die Hände
+klatschen,  denn  mit  dem  beigefügten Sythesizer kann man jetzt
+auch  Songs  erstellen,  die ein Minimum an Speicher verbrauchen.
+Außerdem  ist  der  Sonic  Arranger  in  der Lage Module des weit
+verbreiteten  Soundtrackers  zu erkennen, sowie mit dem Optimizer
+die  Song  Daten  um  ca.   20-80  % zu optimieren.  Das bedeutet
+erheblich weniger Song Daten, mehr Speicher für sie als Anwender.
+
+
+
+ --- Hier noch einige technische Daten:
+
+-  abwärts  und  aufwärts  kompatibel  auf  allen  Amiga's, allen
+   Kickstarts und jeder FestPlatte
+
+-  voll  multitaskingfähig  -  der  Sonic  Arranger  bindet  sich
+   automatisch  in  das  Betriebssysten  ein,  ohne über illegale
+   Vektoren,  Tricks  und andere verbotene 'Kniffe' das Betriebs-
+   system zu stören.
+
+-  voll lauffähig auf dem Amiga 3000.
+
+-  durch ein neues Datenformat sehr speicherplatzsparend.
+
+-  geringer Rechenzeitverbrauch des Replayer's.
+
+-  polyphones Spielen möglich.
+
+-  sehr effizientes Instrument System.
+
+-  effizienter Optimizer.
+
+Doch  möchten wir sie nun nicht mehr mit Einzelheiten belästigen,
+und können jetzt nur noch mit dem Wunsch, daß sie viel Erfolg mit
+unserem Programm haben werden, verbleiben.
+
+
+      Braintrace Design im Jahre 1991
+
+
+Sonic Arranger ­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­ Abschnitt 0.2
+
+Wer sollte was lesen ???
+
+Achten sie darauf, daß sie beim lesen wirklich alles konzentriert
+verstehen.  Versuchen sie nicht alles schnell mal auszuprobieren.
+Dieses  würde  ihren zeitliche Rahmen problemlos sprengen.  Diese
+Anleitung  kann  während  des  Arbeitens, sowohl auch als 'Roman'
+gelesesn  werden.   Bitte  haben  Sie  Verständnis, daß wir nicht
+alles  genaustens erklären können, denn die Fachliteratur für die
+Sound-Hardware  des Amiga's umfasst teilweise schon viele hundert
+Seiten.   Daher  erklären  wir  nur  grundlegende Prinzipien, von
+denen  wir  glauben,  daß  ein  Benutzer  in  der Lage ist sie zu
+verstehen.
+
+Die  Fortgeschrittenen  finden  eine  komplette  Tastaturbelegung
+aller einzelnen Menupunkte im Anhang A, und können deshalb diesen
+Teil überspringen.
+
+
+Lade Anweisungen !!!
+
+Schalten  sie  ihren  Computer  ein  und  legen  sie  anstatt der
+Workbench  die  Sonic  Arranger Programm Diskette ein.  Sie haben
+unter  anderem  auch  die  Möglichkeit den Sonic Arranger von der
+Workbench aus zu starten.
+
+Sollten  sie  jedoch  das Modell 1000 des Amiga's besitzen, laden
+sie  vorher  das  Kickstart ein, und gehen dann genau so wie oben
+beschrieben vor.
+
+
+Kompatibilität und Konfiguration !!!
+
+Das  Sonic  Arranger  lauft auf allen Amiga's von Version 1.2 bis
+2.04.   Es  wurde  auf  allen  Amiga  unter härtesten Bedingungen
+getestet.   Sollte  es  einmal  Schwierigkeiten geben, lassen sie
+sich von einem Fachhändler weiterhelfen.  Es wird 1 Megabyte oder
+mehr  Speicher  wärmstens  empfohlen,  ist  jedoch nicht zwingend
+erforderlich.
+
+
+Copyright !!!
+
+Sonic Arranger (C)1990,1991 Braintrace Design.
+
+ Wenn  sie  Musikstücke  kommerziell  nutzen  möchten,  sind  Sie
+verpflichtet  die  Registrierkarte auszufüllen, und an uns zurück
+zu   senden.    Andernfalls  behalten  wir  uns  das  Recht  vor,
+Lizenzgebühren  einzuklagen.   Durch  das Zurückschicken der aus-
+gefüllten  Registrierkarte  erhält  der  Benutzer,  auf  den  die
+Registrierkarte  ausgestellt  ist,  das  Recht  seine Musikstücke
+vorbehaltlos  kommerziell  zu vermarkten.  Desweiteren können nur
+registrierte Benutzer den Update Service nutzen.
+
+Bei  einem  Verkauf an Dritte muß dies dem Hersteller schriftlich
+mitgeteilt werden.  Dies ermöglicht auch dem neuen Benutzer seine
+Musikstücke  kommerziell  zu  vermarkten.  Beim Verkauf des Sonic
+Arrangers an Dritte erlischt für den Verkäufer das Lisenzrecht.
+
+
+Sequencer ­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­ Abschnitt 1.0
+
+Abschnitt 1.0: Grundsätzliches ----------------------------------
+
+ Wozu brauchen wir einen Sequencer ?
+
+ Sicher, man könnte die Noten alle der Reihe nach in den Speicher
+tippen,  jedoch  verbraucht  diese  Methode  sehr  viel Speicher.
+Damit  aber  für  den  Spieldesigner  mehr  Speicher für Grafik-,
+Programm-  und  Sounddaten  zur Verfügen steht, verwenden wir ein
+Verfahren, welches wir "OverTable Splitting" nennen.
+
+
+Abschnitt 1.1: Der OverTable ------------------------------------
+
+ --- Was ist ein Pattern ?
+
+ Musiker   wissen  bereits  um  was  es  sich  handelt,  da  aber
+unterschiedliche  Musikprogramme  unterschiedliche  Verfahren zur
+Patternaufteilung benutzen, wird hier der Aufbau des Patterns zum
+besseren Verständnis nochmal erklärt.
+
+ Ein  Pattern  ist eine Tabelle die Noten, Instrument Nummern und
+Effekte  beinhaltet.   Beim  Sonic  Arranger  gibt  es eine lange
+Tabelle  für  Noten,  die mit derzeit 65536 Noten sehr gross ist.
+Jeder  dieser Noten ist eine Zahl zugeordnet.  Diesen Wert nennen
+wir  Pattern-Adresse.   Ab  einer  frei wählbaren Pattern-Adresse
+werden zwischen 1 und 64 Noten zu einen Teilstück zusammengefaßt.
+Diese  Teilstücke  nennen  wir Patterns.  Standardmäßig bilden 16
+Noten ein Pattern.
+
+
+ --- Was ist ein OverTable ?
+
+ Nun  kommt  der  OverTable  ins  Spiel.   Der OverTable ist eine
+zweite  Tabelle,  die  aus  vier  Spalten besteht.  Diese Spalten
+nennen  wir  Tracks.   Jeder  Track repräsentiert eine Stimme des
+Amigas.   Trägt  man  nun  eine Pattern-Adresse in einen der vier
+Track's  ein,  so  wird  dieses  Pattern auf dem jeweiligem Track
+abgespielt.  Und so sieht er aus, der OverTable:
+
+        Track1      Track2      Track3     Track 4
+ Pos  Addr St Nt  Addr St Nt  Addr St Nt  Addr St Nt
+ 000  0000 00 00  0000 00 00  0000 00 00  0000 00 00
+ 001  0000 00 00  0000 00 00  0000 00 00  0000 00 00
+[002  0000 00 00  0000 00 00  0000 00 00  0000 00 00] OverTable -
+   |     |  |  |                                          Einheit
+   |     |  |  Note Transpose
+   |     |  |
+   |     |  Sound Transpose
+   |     |
+   |     Pattern-Adresse
+   |
+ Over Table Position
+
+ Achtung !!!
+ Sie   sollten  immer  darauf  achten,das  sie  niemals  zwischen
+Pattern-Adresse   $0000  und  $000f  (Hexdezimales  Zahlensystem,
+Anhang  C)  Noten  eintragen, den diese sollten im Normalfall für
+ein Leerpattern benutzt werden.
+
+
+ --- Pattern Kontrollen !
+
+ Wie  sie  schon  sicherlich  bemerkt  haben,  stehen  hinter der
+Pattern-Adresse  im  OverTable,  noch  zwei  weitere  Werte.  Den
+Ersten nennen wir 'Sound Transpose'.  Für das bessere Verständnis
+haben wir hierzu zwei Beispiele vorbereitet.
+
+ Beispiel 1:
+
+ Angenommen   sie   haben   sich   zwei   Bass   Instrumente  auf
+Instrumentenplatz  1  und  auf  Instrumentplatz 3 kreiert,und nur
+Instrument  1 ab Pattern Adresse 10 benutzt.  Sie möchten nun den
+gleichen Pattern mit Instrument 3 abspielen, wobei sie keine Note
+in  Pattern  10  verändern  wollen.  Dann sieht die Eintragung im
+OverTable folgendermaßen aus:
+
+         Track 1
+Pos   Addr St Nt
+000   0010 00 00 ->Pattern Adresse 10 mit dort angegebenem Instr.
+001   0010 02 00 ->Pattern Adresse 10 mit Instrument 3 (1+2 = 3)
+002   0010 03 00 ->Pattern Adresse 10 mit Instrument 4 (1+3 = 4)
+003   0010 05 00 ->Pattern Adresse 10 mit Instrument 6 (1+5 = 6)
+  |     |   |  |
+  |     |   |  Noten Transpose
+  |     |   |
+  |     |   Sound Transpose
+  |     |
+  |     Pattern Adresse
+  |
+  Position
+
+ Die  02  bei  St  ist  der  AdditionsWert für Instrument 1, also
+Instrumentnummer  im  Pattern  +  SoundTranspose  = zu spielendes
+neues   Instrument.    In   unserem   Beipiel   Instrument   1  +
+Soundtranspose 2 = Instrument 3.  Sie sehen also, eine Eintragung
+bei Sound Transpose verändert die Eintragung im Pattern.
+
+ Ähnlich  verhält  es  sich mit dem zweiten Wert jedoch wird hier
+die Noten Höhe des jeweiligen Patterns beeinflußt.
+
+ Auch hier ein Beispiel:
+
+ Sie  haben  wieder ihr Bass Instrument 1 auf Pattern Adresse 10,
+und möchten nun den gesamten Pattern einen Halbton höher spielen.
+Als  Beispiel  haben  sie  den Ton "D-1" im Pattern 10 angegeben.
+Die OverTableeintragung würde nun folgendermaßen aussehen:
+
+         Track 1
+Pos   Addr St Nt
+000   0010 00 00 ->Pat.10 mit der Note, die im Pattern steht.
+001   0010 00 01 ->Pat.10 plus 1 Halbton = Tonhöhe "D#1" (Dis')
+002   0010 00 ff ->Pat.10 minus 1 Halbton = "C#1" (Cis')
+003   0010 02 02 ->Pat.10 plus 2 HalbTöne ="E-1" (E')/mit Instr.3
+  |     |   |  |
+  |     |   |  Noten Transpose
+  |     |   |
+  |     |   Sound Transpose
+  |     |
+  |     Pattern Adresse
+  |
+  Position
+
+ Sie   sehen   nun,   man   kann  auch  beide  Werte  miteinander
+kombinieren.  Die Formel des SoundTranspose funktionniert genauso
+wie die des NoteTranspose:  Original Note + Note Transpose = Neue
+zu  spielende  Note.   In unserem Fall:  Original Note 'D' + Note
+Transpose '1' = Neue zu spielende Note 'Dis'.
+
+ Sollten  Ihnen dies als Anfänger zu kompliziert sein, können Sie
+erstmal auf diese Funktionen verzichten.  Und wenn Sie einen Song
+fertiggestellt  haben,  können sie den Optimizer in Aktion treten
+lassen.   Er  wird  Ihnen die ganze Arbeit nachträglich abnehmen.
+(siehe Abschnitt 5.0 - Optimizer)
+
+ An   dieser   Stelle   sei  auch  darauf  hingewiesen,  daß  die
+Zahlenwerte  für  das  Sound-  und  Notetranspose hexadezimal und
+vorzeichenbehaftet  sind.   Es  sind  also  auch  negative  Werte
+möglich.
+
+
+
+ Abschnitt 1.1 A: Zusätzliche Funktionen ------------------------
+
+ Unter  dem  OverTable  sehen sie noch einige Gadgets, welche den
+OverTable direkt beeinflußen können.
+
+
+ --- 1.Song Follower
+
+ Zur  optischen  Kontrolle  während  des  Abspielens  Ihres Songs
+können  sie  den  'Song  Follower'  (zu deutsch:  Lied-Verfolger)
+benuzten.   Der  Song Follower setzt den OverTable Cursor während
+des  Abspielens  immer  auf die aktuelle OverTable Position.  Das
+Verschieben  der  OverTable Position ist bei eingeschaltetem Song
+Follower und eingeschaltetem Song Play (s.u) nicht möglich.
+
+
+ --- 2.Song Player
+
+ Bei  kompositionskritischen  Stellen kommt der "Song Player" zum
+Zuge.   Er  erlaubt  es ihnen den Song an einer beliebigen Stelle
+anzuhalten.  Anschließend können Sie einige Veränderungen am Song
+vorzunehmen,  und  durch erneutes Anklicken können sie dort fort-
+fahren, wo sie den Song abgebrochen haben.
+
+
+ --- 3.Swap Voices
+
+ Nehmen   wir  an,  Sie  haben  einen  Song  fertiggestellt,  und
+erkennen, daß der gewünschte Stereo-Effekt ausbleibt, dann können
+sie  einfach mit der "Swap Voices" Funktion zwei beliebige Tracks
+austauschen.   Sollte  ein  Block  markiert  sein,  so werden die
+Tracks nur innerhalb des Blocks getauscht.
+
+Die genaue Tastenbelegunge finden Sie im Anhang A.
+
+
+
+Abschnitt 1.2: Die Song Kontrolle -------------------------------
+
+ Die  Song Kontrolle (engl.:  Song Control) ist das Herzstück des
+OverTable.   Mit ihm werden Parameter wie Start, Stop, Repeat und
+Length etc.  festgelegt.  Die Funktionen im Detail:
+
+
+ --- 1.Which Position
+
+ Diese  Funktion  ist  gleichzeitig  auch  die  Anzeige  für  die
+aktuelle  OverTable  Position.   Egal an welcher Position im Lied
+sie  sich  gerade  befinden,  durch betätigen der "F1" Taste läßt
+sich der Song an jeder beliebigen Stelle starten.
+
+
+ --- 2.Start Position
+
+ Die Start Funktion markiert den Anfang des Songs Abschnittes.
+
+
+ --- 3.Stop Position
+
+ Wie  der  Name  es  schon sagt, diese Funktion markiert das Ende
+eines Song's.
+
+
+ --- 4.Repeat Position
+
+ Die  Repeat  Position  setzt  den  Loop  Punkt eines Songs fest.
+Damit  wird  es  möglich  Song's  zu kreieren, die unendlich lang
+abgespielt  werden  können, ohne jedesmal ganz von vorne beginnen
+zu  müssen,  obwohl  dies  natürlich  auch möglich ist.  In einem
+solchen Fall müssen Start- und Repeatposition identisch sein.
+
+
+ --- 5.Pattern Length
+
+ Hiermit  stellen  sie  die  Anzahl  der  Noten  pro Pattern ein.
+ACHTUNG!!!   Durch das Verändern der Pattern Grösse wird auch der
+Leer-Pattern  grösser,  zudem  sollten  Sie  sich  klarmachen mit
+welcher  Patternlänge  sie  arbeiten  möchten,  BEVOR Sie mit der
+Arbeit  beginnen.  Der Standardwert beträgt 16 Noten pro Pattern.
+Die  Patternanfänge  verschieben  sich  natürlich, wenn Sie nach-
+träglich die Pattern Länge verändern.
+
+
+ --- 6.Over Table Length
+
+ Hiermit  legen sie die Anzahl der OverTable Einheiten fest.  Sie
+dürfen  dieses  nicht  mit  der  Stop  Position  der  Songs Länge
+verwechseln.   Ein OverTable, der länger als der eigentliche Song
+ist  eignet sich besonders gut für mehrere Song's in einem Modul.
+(als  Modul  bezeichnen  wir  eine komplette Song-Datei mit allen
+nötigen Daten für den Sonic Arranger)
+
+
+ --- 7.Which Song
+
+ Dient  zur  Auswahl  anderer  Song's,  die  sich in der gleichen
+OverTable  befinden.  Dazu muß allerdings zuerst "Num.  of Songs"
+auf  einen  Wert größer 1 gesetzt werden.  Danach kann mit dieser
+Einstellung zwischen allen Songs umgeschaltet werden.
+
+
+ --- 8.Num. of Songs
+
+ Mit  dieser  Funktion  haben  sie  die  Möglichkeit festzulegen,
+wieviele  Song's  pro  Modul  sie  benuzten  möchten.  Achten sie
+darauf  das  alle  Start,  Stop,  Pattern Length und Repeat Werte
+für  das  neue  Lied  richtig gesetzt werden.  Mit dieser Methode
+haben  sie  die Möglichtkeit 32 Song's auf einmal in einenm Modul
+zu verwenden.  Die Songs benutzen den OverTable, die Notentabelle
+und Instrumente gemeinsam.  Eine Anwendung wäre ein Liedmodul für
+ein  Spiel.   Für  eine Solches benötigt man eine Spielmusik, ein
+Lied  für  die  HighScore Liste und das Auswahlmenu, SoundEffekte
+für Schüsse und ähnliches.
+
+
+ --- 9.Song Speed
+
+ Mit  der Song Speed Funktion haben sie die Möglchkeit eine grobe
+Geschwindigkeitsveränderung vorzunehmen.
+
+
+ --- 10.Irqs per Second
+
+ Da  der  Replayer mehrmals in der Sekunde aufgerufen wird, kommt
+es  gelegtlich  zu  Fällen,  in  denen  man  sich eine stufenlose
+Geschwingkeitsregulierung  wünscht.   Das  kann  mittels  dieser
+Funktion  erreicht werden.  Die tatsächliche Geschwindigkeit wird
+im   Status   Fenster  angezeigt.   Eine  kleine  Anmerkung  für
+Programmierer:   Wenn  diese  Funktion  benutzt  wird,  kann  der
+Replayer  nicht  mehr  im Vertical Blank Interrupt oder mit hilfe
+des Raster Waits arbeiten.  Der Timer Interrupt ist dann zwingend
+erforderlich.   (  Von  anderen  Techniken, wie das Verändern und
+Manipulieren  des  Rasterstrahl-Rregisters  möchten  wir dringend
+abraten.)
+
+
+
+Abschnitt 1.3: Block Funktionen ---------------------------------
+
+ Die Block Funktion beziehen sich hier nur auf den OverTable.  Da
+ein  Song  immer  eine  gewisse  Kontinuität aufweist, könnte man
+jetzt  eigentlich  Pattern  Adressen  immer der reihe nach in den
+OverTable  eintragen.  Theoretisch ist es möglich, praktisch aber
+unrentabel.    Daher   bietet   das   Sonic  Arranger  ihnen  die
+Möglichtkeit  sich  wiederholende  Passagen  zu markieren, und an
+beliebigen Stellen im Over Table wieder einzufügen.
+
+
+ --- Block Start
+
+ Markiert den Start Punkt eines Blocks.
+
+
+ --- Block End
+
+ Markiert  der  End-Punkt  eines Blocks.  Zur optischen Kontrolle
+färbt sich der markierte Bereich schwarz.
+
+
+ --- Block Copy
+
+ Überschreibt  den  Over Table an einer beliebigen Stelle mit dem
+Inhalt  des  markierten  Blocks.   Vorsicht  Daten,  die  bereits
+vorhanden sind, werden überschrieben !!!
+
+ --- Block Cut
+
+ Löscht einem markierten Bereich im Over Table.
+
+
+ --- Block Insert
+
+ Fügt  einen  Block  in  den  OverTable ein.  Hierbei gehen keine
+Daten verloren, die OverTable Länge wird automatisch angeglichen.
+
+
+ --- Block Unmark
+
+ Macht eine (versehentliche) Markierung rückgängig.
+
+
+ --- Block Prepare
+
+ Diese  Funktion  füllt  den  Block  Pattern Addressen auf freien
+Patterns,  in  die  sie  nach Herzenslust Noten eintippen können.
+Diese  Methode führt natürlich zu einem sehr unkomplexen Lied und
+verschlingt  somit natürlich viel Speicherplatz.  Deshalb sollten
+Sie  den  Optimizer  nach der Fertigstellung des Song's benutzen.
+Diese  Funktion  ist  in  der  jetzigen Version von SonicArranger
+etwas   veraltet.    Der   NoteEditor   bietet  Ihnen  jetzt  die
+Möglichkeit einer voll-automatischen Pattern und Notenverwaltung.
+(s.  NoteEditor)
+
+
+
+
+Abschnitt 1.4: Voice Control ------------------------------------
+
+ Mit  diesen  Gadget's  können  sie  einzelne  Track's  ein  bzw.
+ausschalten.   Ferner können sie den eingebauten Tief Pass Filter
+kontrollieren.   (Der  Low  Pass Filter funktionert nicht auf dem
+Amiga 1000 und einigen Amiga 500/2000 Modellen.)
+
+
+
+Abschnitt 1.5: Equilizer ----------------------------------------
+
+ Der  Equilizer  dient  als  Hilfe  zur  besseren Abschätzung der
+Lautstärke.   Dieser  Equilizer  hält  sich im Gegensatz zu manch
+anderen  Musik  Programmen  an  die  tatsäliche  Lautstärke  die
+abgespielt  wird,  bei reinen Samples ist dies jedoch nur bedingt
+möglich.
+
+
+
+Abschnitt 1.6: Time Control -------------------------------------
+
+ Dieses  ist  nur  eines  von zwei Status Fenstern in denen Ihnen
+ständig  Informationen  bezüglich  des  freien Speichers, der ak-
+tuellen  Systemzeit,  der  Song Spiel Dauer und der Zeit, die der
+Song schon abgespielt hat, zur Verfügung gestellt werden.
+
+
+
+Abschnitt 1.7:  Raster Control -----------------------------------
+
+ In  diesem  zweiten  Status  Fenster  sind Informationen für den
+Programmierer  festgehalten.   Folgende  Informationen stehen zur
+Verfügung.
+
+ --- Central Processing Unit Usage (average)
+
+ Zeigt die durchschnittliche Prozessor Belastung in Prozent an.
+
+
+ --- Central Processing Unit E-Clocks (average)
+
+ Zeigt die durchschnittliche Prozessor Belastung in E-Takt Zyklen
+an.  ( E-Takt = MasterTakt ( 7 Mhz / 100 ).
+
+ --- Beats per Minute
+
+ Diese  zeigt  die  genaue Geschwindigkeit des Song's in Schlägen
+pro Minute an.
+
+
+Pattern Menu ­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­
+
+Abschnitt 2.0 :   Grundsätzliches -------------------------------
+
+In  Abschnitt 1.1 wurde schon auf einfache Weise erklärt, was ein
+Pattern ist.  Wir wissen jetzt bereits, wie ein Pattern aufgebaut
+ist,  jedoch kennen wir die Einzelheiten nicht.  Hier möchten wir
+Ihnen den grundlegenden Aufbau genauer erklären.  Wenn Sie Anhang
+C noch nicht gelesen haben, möchten wir Sie bitten, dies jetzt zu
+tun, denn das hexdezimale Zahlen System ist nun erforderlich.
+
+
+
+Abschnitt 2.1 :   Pattern Table ---------------------------------
+
+ ---  Was ist ein Pattern ?
+
+ Beim  Sonic  Arranger  existiert  eine riesige Tabelle, die alle
+notwendigen  Daten  zum  Spielen eines Tones enthält.  Jede Zeile
+dieser  Tabelle  repräsentiert eine 4'tel Note.  Jede Note in der
+Tabelle ist von 0000 an hexdezmial aufsteigend nummeriert.  Diese
+Nummern     nennen     wir    Pattern    Adressen,    wohlgemerkt
+'Pattern-Adressen'.
+
+ Beim  Sonic  Arranger ist die Pattern Länge abhängig von Pattern
+Length.  Der Standardwert für Pattern Length beträgt 16 Noten pro
+Pattern.   Das  erste  Pattern  ab  Pattern  Addresse  0  ist als
+Leerpattern  gedacht  und  sollte nicht benutzt werden.  Wenn man
+also  auf Null 16 addiert, kommt man auf 16 oder Hexdezimal $10 .
+Daß  heißt,  der  erste  Pattern  würde  bei  Pattern Adresse $10
+beginnen.    Ein   Pattern   besteht   also  aus  vielen  kleinen
+Teilstücken  der  riesigen Tabelle, es gilt also die grundlegende
+Regel:
+
+ Ab Pattern Adresse beginnt ein Pattern, und es wird dann jeweils
+immer   die  in  Pattern  Length  eingetragene  Länge  gespielt.
+Mathematisch sieht das ganze folgendermassen aus:
+
+ Pattern Adresse + Pattern Length = Pattern
+
+ In  unserem  Fall  würde der Bereich von $0000-$000f ein Pattern
+sein  und der Bereich von $0010 bis $001f ein neuer Pattern sein.
+Vergessen  sie  niemals,  daß  man im OverTable immer die Pattern
+Adrresse  und  nicht  die  Pattern Nummer einträgt.  Dies hat den
+Vorteil,  daß  man  in  bestimmten  Fällen die Pattern Adresse um
+einen  Wert  verschieben  kann.   Dadurch  kommen  Stereo Effekte
+zustande, ohne einen neuen Pattern eingeben zu müssen.
+
+ Wenn  sie  ins  Pattern  Menu  gelangen,  sehen  sie zuerst vier
+Spalten.  Machen sie jedoch nicht den Fehler zu glauben, da seien
+vier verschiedene Tabellen.  Die vier Spalten dienen zur besseren
+Übersicht;  es  werden  lediglich  nur  4  Patterns  aus  unserer
+riesigen Tabelle angezeigt.  Dies können natürlich auch 4 gleiche
+Patterns  sein,  obwohl  dieser nur einmal im Speicher existiert.
+Man  könnte  die  Spalten  auch  als  eine chronologische Anzeige
+sehen,  in  der  alle Noten in der Anordnung angezeigt werden, in
+der sie auch abgespielt werden.
+
+ Und so sieht ein Pattern aus unserer riesigen Tabelle aus:
+
+ --- Pattern ---
+
+   = ---   00  0 000 -> Pos.$10 Pattern Adresse/Pattern Start
+     ---   00  0 000 -> Pos.$11
+     ---   00  0 000 -> Pos.$12
+     ---   00  0 000 -> Pos.$13
+   - ---   00  0 000 -> Pos.$14  \
+     ---   00  0 000 -> Pos.$15   \__ 4  4tel Noten = 1 ganze
+     ---   00  0 000 -> Pos.$16   /
+     ---   00  0 000 -> Pos.$17  /
+   - ---   00  0 000 -> Pos.$18
+     ---   00  0 000 -> Pos.$19
+     ---   00  0 000 -> Pos.$1a
+     ---   00  0 000 -> Pos.$1b
+   - ---   00  0 000 -> Pos.$1c
+     ---   00  0 000 -> Pos.$1d
+     ---   00  0 000 -> Pos.$1e
+     ---   00  0 000 -> Pos.$1f Pattern Ende
+   = ---   00  0 000 -> Pos.$20 Neuer Pattern Start ab Adresse 20
+     ---   00  0 000 -> Pos.$21
+     ---   00  0 000 -> Pos.$22
+     ---   00  0 000 -> Pos.$23
+     |     |  |   |
+     |     |  |   Effekt
+     |     |  |
+     |     |  Arpeggio und Skip Sound- und NoteTranspose Flags
+     |     |
+     |    Instrument Nummer
+    Note
+
+
+ Das  System  mit  den  Patterns  ist  wirklich  nicht einfach zu
+verstehen,  doch  beachten  sie, daß all dies nicht zwingend ist.
+Das  System  ist  so  ausgelegt  das  Profi Komponisten die schon
+Erfahrung  mit  diesem  System  haben,  sofort  loslegen  können.
+Zählen  sie  sich  jedoch  zu  den  Anfängern,  nehmen sie einige
+Voreinstellungen  für  den OverTable (genaueres in Abschnitt 1.0)
+vor,  kreieren  sie  ein  paar  Instrumente  (Abschnitt  3.0) und
+begeben  sie  sich  dann  in  das  Pattern  Menu.  Sie können nun
+fröhlich  drauf  los  tippen, wobei natürlich der Speichervorteil
+vorerst  wegfällt.   Doch  genau  hierzu  haben wir den Optimizer
+(Abschnitt 5.0) entwickelt.
+
+
+
+
+Abschnitt 2.1 a:  Noten Informationen eines Patterns ------------
+
+ ---  2.1.1. Die Note
+
+ Hier  folgen  nun  einige  grundlegende Darstellungsformen.  Als
+erstes   die  Note.   Sie  besteht  aus  drei  Informationen  dem
+Notenwert,  dem Halbton, und der Octave des jeweiligen Tones.  Im
+Pattern sieht das folgendermassen aus:
+
+         C-2 00  0 000 -> Note C in Octave 2
+         D#3 00  0 000 -> Note Dis in Octave 3
+         A-1 00  0 000 -> Note A in Octave 1
+        / | \
+       /  |  \
+      /   |   \
+     /    |    Octave
+    /   HalbTon
+NotenHöhe
+
+ Doch  auf  welchen  Tasten  liegt welche Note ?  Abhilfe schafft
+hier Foto 5.  Dort finden sie graphisch dargestellt die Klaviatur
+auf ihrem Rechner.
+ In  dem  Notenfeld können jedoch nicht nur Noten stehen, sondern
+auch Kontrollzeichen.  Sie beeinflußen direkt die Tonausgabe oder
+ein Instrument. Folgende Kontrollzeichen existieren bis jetzt:
+
+   ^^^ 00  0 000     Force Quiet -
+                     Jede Tonausgabe wird abgebrochen. Dieses
+                     Zeichen erhält man durch Drücken der Back-
+                     spacetaste.
+
+   +++ 00  0 000     Hold note -
+                     Dient zum Halten der letzten Note. Dafür muß
+                     eine ADSR Hüllkurve definiert sein, sowie
+                     Sustain-Point und Speed eingestellt sein.
+                     Man erhält dieses Zeichen durch Drücken der
+                     Help-Taste. Siehe Kapitel 3 für weitere
+                     Information.
+
+
+
+ --- 2.1.2. Das Instrument
+
+ Jedes  Instrument  bekommt eine Nummer zugewiesen.  Diese Nummer
+wird  beim  Eintippen  einer  Note automatisch von Sonic Arranger
+eingesetzt,  je  nachdem welches Instrument sie ausgewählt haben.
+Sie  können  natürlich  auch die Instrumenten-Nummer nachträglich
+verändern.
+
+          C-2 01  0 000 -> Note C in Octave 2 mit Instrument 1
+          D#3 02  0 000 -> Note Dis in Octave 3 mit Instrment 2
+          A-1 06  0 000 -> Note A in Octave 1 mit Instrument 6
+              |
+            Das Instrument
+
+
+
+ --- 2.1.3. Der Arpeggio
+
+ --- Was ist ein Arpeggio ?
+
+ Bevor  wir  ihnen  zeigen,  wo  man  einen  Arpeggio  im Pattern
+einträgt, müssen wir vorher erst einmal definieren, was überhaupt
+ein  Arpeggio  ist.   Beim Arpeggio werden drei Töne (z.B.  einen
+Arkord)  auf  einem  Kanal  gespielt.   Dies klingt zu erst recht
+fantastisch,  aber  natürlich  kann man auf einem Kanal nur einen
+Ton  spielen.   Der  Trick  liegt  darin,  daß diese drei Töne so
+schnell  hintereinander  gespielt  werden,  daß  man den Eindruck
+bekommt,  man  spielte drei Noten.  Jedoch hat der Arpeggio einen
+Nachteil.   Der  Arpeggio  verfremdet  so  stark  die  eigentlich
+Klangfarbe  eines  Tones,  daß  man  eher eine Art Blubbern hört.
+Deswegen  werden  Arpeggio's  in Fachkreisen auch gerne Blubber's
+genannt.   Doch  wo gibt man Arpeggio's eigentlich an?  Der Sonic
+Arranger bietet hier zwei Möglichkeiten an.  Einmal kann man sich
+die  Mühe  machen und Arpeggio's direkt bei den Effekten angeben.
+Hierzu  lesen  Sie  bitte  den  nachfolgenden  Effekte Abschnitt.
+Andererseits  gibt  es  noch eine tippfreundlichere Methode.  Man
+gibt jeden Arpeggio in eine Tabelle ein, und trägt im Pattern nur
+den  Start Punkt dieser Arpeggio-Tabelle ein.  Und hierfür bietet
+der  Sonic  Arranger  im  Pattern  eine  Arpeggiospalte  an.  Die
+Arpeggio-Tabelle  ist  Bestandteil  jedes  Instrumentes, und wird
+auch im Instrument Editor verändert.
+
+ Die   Nummer   der   Arpeggioliste   wird  nach  den  Instrument
+Informationen  eingetragen.  Dieses macht aber der Sonic Arranger
+nicht automatisch.  Wenn sie eine Arpeggio Tabelle kreiert haben,
+müssen sie selbst auch eintragen, mit welchem Tabelle-Eintrag der
+Arpeggio gespielt wird.
+
+       C-2 01  0 000 ->Note C/Octave 2/Instrument 1
+       D#3 02  1 000 ->Note Dis/Oct. 3/Instr. 2/Arpeggio Liste 1
+       A-1 06  3 000 ->Note A/Oct. 1/Instr.t 6/Arpeggio Liste 3
+               |
+              Nummer der Arpeggio Liste
+
+
+
+ --- 2.1.4. Die Effekte
+
+ Nun  kommen  wir  zum  eindeutig spannenstem Teil, den Effekten.
+Die  Effekte  sind,  genau  wie  die Note, aus drei Informationen
+aufgebaut.  Diese sehen wie folgt aus:
+
+      [ Note ][ Instument ][ Effekt ]
+
+       C-2 01  0 C14 ->Note C/Oct. 2/Instr. 1 und ...
+                / | \                ... setze Lautstärke auf $14
+               /  |  Effektwert 2 \_ oder 8 Bit Zahl entweder mit
+              /  Effektwert 1     /    oder ohne Vorzeichen
+            Effekt Nummer
+
+ Ein  Effekt  setzt sich immer aus den selben Kriterien zusammen.
+Der  Effekt  Nummer,  die  bestimmt  um  welchen  Effekt  es sich
+eigentlich  handelt,  und die beiden Effektwerte, diese bestimmen
+wie  und  in welchem Mass der Effekt eintritt.  Der Effekt ist im
+Allgemeinen  immer  nur  solange  aktiv,  solange  sie auch einen
+Effekt angegeben haben.  Es reicht also nicht wenn sie den Effekt
+einmal  angegeben.   Möchten  sie  einen Effekt über eine längere
+Zeit  halten,  dann  müssen  sie  auch  den  Effekt so oft tippen
+solange  er  gehalten  werden  soll.   Ausnahmen  davon  sind  im
+Folgenden extra erwähnt.
+
+Hier nun eine genaue Beschreibung aller Effekte.
+
+
+
+ --- 2.4.1. Der Arpeggio Effekt                         Nummer: 0
+
+ Was  ein  Arpeggio  ist  haben  wir  bereits  im Abschnitt 2.1.3
+beschrieben.   Hier  lernen  wir  nun  die direkte Eingabemethode
+kennen.   Der  Arpeggio hat die Effekt Nummer 0.  Wenn die Effekt
+Werte  auch auf 0 stehen wird kein Arpeggio Effekt gespielt.  Die
+Effekt  Werte  bestimmen  nun  wie hoch die anderen zwei TonHöhen
+sind.   Als Grund Ton wird immer die im Pattern eingetragene Note
+genommen.    Das   System   ist  eigentlich  dasselbe,  wie  beim
+Soundtranspose  (Abschnitt  1.0) des OverTable.  Hier ein kleines
+Beispiel.
+
+ Angenommen wir möchte den Griff D' F' A' spielen, dann würde die
+Eintragung im Pattern folgendermaßen aussehen:
+
+ Als Erstes wäre da der Grund Ton, dieser ist immer der unterste,
+nicht  wie  man annehmen könnte in der Mitte.  Also der Grund Ton
+in unserem Beispiel ist D'.
+
+   D-2 01 0 000   -> Tonhöhe D=Grund Ton/Instrument 1
+
+ Wenn  wir  nun  das  F'  erreichen  wollen  müssen  wir auf D' 3
+HalbTöne addieren, das heißt der erste Effekt Wert beträgt 3.
+
+   D-2 01 0 030 -> Tonhöhe D/Instrument 1/Arpeggio 0030 = D' F'
+
+ Als letzter Ton bleibt das A'.  Also addieren wir wieder auf D',
+wohlgemerkt  auf  D'  nicht  auf  F',  7  HalbTöne.   Als letzter
+Arpeggio  Wert  tragen  wir  eine  7 ein und voila, wir haben den
+Arkord D' F' A'.
+
+   D-2 01 0 037->Tonhöhe D/Instrument 1/Arpeggio 037 = D' F' A'
+    |   |   |||
+    |   |   ||Arpeggio Wert 2
+    |   |   |Arpeggio Wert 1
+    |   |   Effekt Nummer 0=Arpeggio
+    |   Instrument 1
+   Grund Ton D'
+
+
+
+ --- 2.4.2. Der Slide Up/Down                    Effekt Nummer: 1
+
+ --- Was ist ein Slide Up ( Pitch Bend ) ?
+
+ Sicher  haben  sie  schon mal gehört, wenn in einer Melodie eine
+Tonhöhe  ganz  sanft  zur nächsten schwingt, und nicht abrupt auf
+ein  neue  Tonhöhe  gesetzt  wird.   Dieser  Effekt  erzielt  das
+gleiche,  auch hier ist der Effekt Wert entscheidend für das ganz
+sanfte 'sliden'.  Auch hier wieder ein Beispiel:
+
+ Nehmen  wir  wieder den Grund Ton D' und wir möchten nun auf den
+Ton F' Sliden.  Hierfür gibt es mehrer Möglichkeiten:
+
+ 1.Beispiel:
+
+   D-2 01 0107->GrundTon D'/Instrument 1/Slide 7 Einheiten rauf.
+
+ Dieses  Beispiel  slidet  sehr abrupt rauf,innerhalb eines Noten
+Schrittes.   Der  Slide-Wert ist übrigens von der Oktave abhängig
+in  der er benutzt wird.  Obiges Beispiel slidet nur ungefähr bis
+F'.   Es  empfiehlt  sich  also  die  F-2  direkt  unter D-2 ohne
+Instrumentangabe  zu  schreiben.   Die Frequenz wird dann auf den
+richtigen Wert korregiert.
+
+
+ 2.Beispiel:
+
+   D-2 01 0 102->GrundTon D'/Instrument 1/Slide 2 Einheiten rauf.
+   --- 00 0 102->Slide 2 Einheiten rauf.
+   --- 00 0 102->Slide 2 Einheiten rauf.
+   --- 00 0 101->Slide 1 Einheiten rauf.
+         -----------------------
+        = 7 Einheiten insgesamt
+
+ Dieses  Beispiel  slidet schon etwas weicher,in 3 Notenschritten
+wird  die Tonhöhe um 2 Einheiten und in einem Notenschritt um eine
+Einheit rauf geslidet.
+
+
+3.Beispiel:
+
+   D-2 01 0 101->GrundTon D'/Instrument 1/Slide 1 Einheit rauf.
+   --- 00 0 101->Slide 1 Einheit rauf.
+   --- 00 0 101->Slide 1 Einheit rauf.
+   --- 00 0 101->Slide 1 Einheit rauf.
+   --- 00 0 101->Slide 1 Einheit rauf.
+   --- 00 0 101->Slide 1 Einheit rauf.
+   --- 00 0 101->Slide 1 Einheit rauf.
+         -----------------------
+        = 7 Einheiten.
+
+ Eindeutig  die weicheste Methode zu sliden.  In 7 Notenschritten
+wird  immer  um  eine  Einheit  geslidet.  Auch so kommen wir auf
+unsere  (ungefähr)  Tonhöhe  F'.  Sie sehen die Möglichtkeiten zu
+sliden sind unbegrenzt.  Achten sie immer nur darauf, daß sie die
+richtige  Addition wählen, sonst kommt es sehr schnell zu Fehlern
+in   der   durch   das  sliden  erreichten  Tonhöhe.   Wenn  die
+Effectargumente  auf  negative  Werte  gesetzt  werden, dann wird
+natürlich nach unten geslidet.  ( s.  Anhang C ).
+
+
+
+ --- 2.4.3 Restart Adsr                          Effekt Nummer: 2
+
+ Durch diesen Effect wird die Lautstärke Hüllkurve neu gestartet.
+Die Hüllkurve wird im nächsten Abschnitt erklärt.
+
+
+
+ --- 2.4.4 Der Effect Descriptor                 Effekt Nummer: 3
+
+ Dieser  Effect  setzt  die  Nummer eines Effect Descriptors.  Es
+handelt  sich  dabei  um  eine  Tabelle,  die  elementare Effecte
+enthält  (  Warten,  LVOs,  PitchBend  etc  ).   Die Tabelle wird
+entweder  bis  zum  Ende ausgeführt, oder aber durch Setzen einer
+neuen Note abgebrochen.
+
+ !!!!  Dieser Effect ist noch nicht implementiert -> Update !!!!
+
+
+
+ --- 2.4.5 Der Vibrato                           Effekt Nummer: 4
+
+ --- Was ist ein Vibrato ?
+
+ Ein  Vibrato  hat ebenfalls einen Einfluß auf die Tonhöhe.  Wenn
+ein  Ton nicht ganz genau eine Tonhöhe hat, sondern periodisch um
+den   Grundton   herumschwingt,  dann  nennt  man  diesen  Effekt
+'Vibrato'.   Zum  Einsatz  kommt der Vibrato, wenn sie die Effekt
+Nummer  4  wählen.   Doch  zu  den  anderen Effekten gibt es zwei
+Unterschiede   im  Vibrato.   Das  erste  Argument  bestimmt  die
+Geschwindigkeit, und das zweite die Tiefe des Vibrators.
+
+ Diesmal nehmen wir den Grund Ton E'.  Dieser soll nun periodisch
+schwingen.
+
+   E-2 01 0 401   ->  Grund Ton E'/Instrument 1/Vibrato Speed 0
+   --- 00 0 000   ->  Vibrato immer noch an             Tiefe 1
+   --- 00 0 000   ->  Vibrato immer noch an
+   --- 00 0 000   ->  Vibrato immer noch an
+   --- 00 0 000   ->  Vibrato immer noch an
+   --- 00 0 400   ->  Kein Ton/kein Instrument/Vibrato aus
+
+ Wie  sie  sicherlich schon erkannt haben, unterscheidet sich der
+Vibrato   von   den  anderen  Effekten.   Wenn  man  den  Vibrato
+anschaltet,   bleibt  dieser  solange  an,  bis  sie  ihn  wieder
+ausschalten.
+
+
+
+ --- 2.4.5                                       Effekt Nummer: 5
+
+ Sync  Effekt.   Die  durch EV1 und EV2 gebildete Zahl zwischen 0
+und  255  wird  ohne Änderung an den externen Replayer übergeben.
+Spiele und Games können so syncronisiert werden.  (s.  Replayer )
+
+
+
+ --- 2.4.6                                       Effekt Nummer: 6
+
+ Set   MasterVolume.    Mit   diesem  Kommando  lässt  sich  die
+MasterVolume,   d.h.    die   max.    Gesamtlautstärke   setzen.
+Wertebereich :  0 bis 63.
+
+
+
+ --- 2.4.7  Set Portamento                       Effekt Nummer: 7
+
+ Mit  diesem  Effect  läßt sich ein Portamento von der vorherigen
+Note  auf  die aktuelle Note einstellen.  Die Argumente bestimmen
+dabei  das  Tempo.   Der  Portamento  wird  im  nächsten Karpitel
+genauer erklärt.  Beispiel:
+
+   C-2 01 0 000   -> Note C' Instr. 1
+   --- 00 0 000
+   F-2 01 0 706   -> Es wird mit Tempo 6 von C' nach F' gezogen.
+
+
+
+ --- 2.4.8 Der Skip Portamento Effekt            Effekt Nummer: 8
+
+ Mit  diesem  Effect  wird jedes Portamento für die aktuelle Note
+verboten.  Die Argumente sind hierbei bedeutungslos.
+
+
+
+ --- 2.4.9 Der SetPatternLength Effekt           Effekt Nummer: 9
+
+ Mit  diesem Effekt kann man die Patternlänge neu festlegen.  Die
+Effektparameter geben hierbei die neue Patternlänge
+
+
+
+ --- 2.4.10 Der Volume Slide                     Effekt Nummer: A
+
+ --- Was ist ein Volume Slide ?
+
+ Den   Begriff  Slide  kennen  wir  nun  schon,  nur  daß  er  im
+Zusammenhang  mit  der  Tonhöhe  bisher  erklärt worden ist.  Der
+Begriff  'Volume' kommt aus dem Englischen, und bedeutet schlicht
+Lautstärke,  so  wie  Sie es sicherlich von ihrer Hifi Anlage her
+kennen.   Nehmen  wir an, Sie haben einen Ton oder ein Sample das
+ohne  Ausklang  ständig  gespielt wird.  Sie möchten nun, daß der
+Ton kurzfristig ausgeblendet wird, dann können Sie die Lautstärke
+langsam  runtersetzen  in  dem sie den Effekt A benutzen.  Nehmem
+wir  an,  Sie haben das Instrument 1 mit einem Sample belegt, und
+volle  Lautstäke  eingestellt.   Das sind maxmimal $40 Lautstärke
+Einheiten  beim  Amiga.  Desweiteren existiert ein Loop-Punkt, so
+der  englische  Ausdruck  für  Instrumente die unendlich lang ab-
+gespielt  werden,  und  möchten nun dieses Instrument ausblenden.
+Dann würde der Pattern Eintrag folgendermassen aussehen:
+
+F-1 01 0 Aff -> Tonhöhe F'/Instr. 1/Lautstärke-1=neue Lautstärke
+--- 00 0 Aff -> Lautstärke - 1 = neue Lautstärke
+--- 00 0 Afc -> Lautstärke - 4 = neue Lautstärke
+--- 00 0 Afe -> Lautstärke - 2 = neue Lautstärke
+
+oder in unserem Beispiel,
+
+F-1 01 0 Aff -> aktuelle Lautstärke $40 - 1 = $3f
+--- 00 0 Aff -> aktuelle Lautstärke $3f - 1 = $3e
+--- 00 0 Aff -> aktuelle Lautstärke $3e - 1 = $3d
+--- 00 0 Aff -> aktuelle Lautstärke $3d - 1 = $3c
+--- 00 0 Aff -> aktuelle Lautstärke $3c - 1 = $3b
+--- 00 0 Aff -> aktuelle Lautstärke $3b - 1 = $3a
+
+ Doch  mit  dem  Volume  Slide  haben  Sie  auch  die Möglichkeit
+einzublenden,  hierfür  wird  entsprechend ein positiver Wert als
+Effektargument  benutzt.  Falls Sie sich mit vorzeichenbehafteten
+Hexadezimalzahlen  nicht  so  auskennen, so sollten Sie jetzt den
+Anhang C studieren.
+
+F-1 01 0 A01-> aktuelle Lautstärke $0 + 1 = $1
+--- 00 0 A02-> aktuelle Lautstärke $1 + 2 = $3
+--- 00 0 A01-> aktuelle Lautstärke $2 + 1 = $4
+--- 00 0 A01-> aktuelle Lautstärke $3 + 1 = $5
+--- 00 0 A01-> aktuelle Lautstärke $4 + 1 = $6
+--- 00 0 A01-> aktuelle Lautstärke $5 + 1 = $7
+
+
+
+ --- 2.4.11 Der Jmp Pattern Effekt               Effekt Nummer: B
+
+ Dieser   Effekt   ist  eigentlich  eine  Abspielkontrolle.   Das
+Argument  gibt  nämlich hierbei an, an welcher OverTable Position
+das  Lied  fortgesetzt  werden  soll.   Dieser  Effekt  hat  mehr
+historische Gründe und sollte nicht mehr benutzt werden.
+
+
+
+
+ --- 2.4.12 Der Set Volume Effekt                Effekt Nummer: C
+
+ Auch  hier  wieder eine Möglichkeit Lautstärken zu beeinflussen,
+doch  der  Unterschied  zum  Volume  Slide besteht darin, daß mit
+diesem  Effekt  eine Lautstärke gesetzt wird, und nicht geslidet.
+Nehmen wir an, Sie haben Instrument 1 benutzt und möchten nun die
+Lautstärke  ständig an und ausschalten.  Hierfür bietet das Sonic
+Arranger diesen Effekt an.
+
+F-1 01 0 C00 -> Tonhöhe F'/ Instr. 1 / Setze Lautstärke auf $00
+--- 00 0 C40 -> Setze Lautstärke auf $40
+--- 00 0 C1E -> Setze Lautstärke auf $1e
+--- 00 0 C40 -> Setze Lautstärke auf $40
+
+ Effekte  die  in  irgendeiner  Weise  die  Lautstärke  des Tones
+beeinflussen  nennt  man  auch  Tremolo.   Allerdings sei hier an
+dieser  Stelle  darauf  hingewiesen,  daß  der  Instrument Editor
+einfachere Möglichkeiten bietet, einen Tremolo zu erzeugen.
+
+
+
+ --- 2.4.13 Der Pattern Break                    Effekt Nummer: D
+
+ Diese Funktion sollten nur erfahrene Musiker benutzten, denn der
+Effekt  D  bricht einfach einen Pattern ab, daß heisst, sämtliche
+Noten die unter dem D Effekt sind, werden nicht gespielt, sondern
+der  nächste  Pattern  wird  begonnen.   Dieser  Effekt dient zur
+Taktänderung eines Pattern, z.B.  für Inserts oder Auftakte.
+
+
+
+ --- 2.4.14 Der Low Pass Filter                  Effekt Nummer: E
+
+ Mit  diesem  Effekt  haben  sie  die  Möglichkeit  an bestimmten
+Stellen  des  Songs  den  eingebauten Tief Pass Filter des Amigas
+ein-  und  auszuschalten.  Zur Kontrolle, ob der Tief Pass Filter
+an oder aus ist, leuchtet im entsprechendem Zustand die Power Led
+des  Amigas  heller  oder dunkler.  Die Besitzer eines Amiga 1000
+kommen  leider  nicht  in diesen Genuss.  Sie sehen lediglich die
+Led um den Zustand zu kontrollieren.  Doch seien sie vorgewarnt !
+Spielen  Sie  nicht  mit  der Led.  Besitzer eines Amiga 500/2000
+würden ihnen dieses Übel nehmen.  Auch dieser Effekt funktioniert
+nach  dem  Vibrato  Prinzip,  man  kann  ihn ausschalten und dann
+bleibt er solange aus, bis sie ihn wieder anschalten.
+
+F-2 01 0 E01 ->Der Tief Pass ist nun ausgeschaltet.
+--- 00 0 000
+F-2 01 0 000
+--- 00 0 000
+F-2 01 0 000
+F-2 01 0 E00 ->Hier schaltet sich der Tief Pass Filter wieder ein.
+--- 00 0 000
+F-2 01 0 000
+--- 00 0 000
+F-2 01 0 000
+
+ Hinweis !!!
+ Wenn  sie  den  Sonic Arranger einladen ist der Tief Pass Filter
+automatisch    von   unserem   Programm   ausgeschaltet   worden.
+Verzichten  sie  aber  trotzdem auf diese Funktion, wird der Tief
+Pass  Filter  vom  Replayer  NICHT  eingeschaltet.  Wenn sie also
+viele  Song's  für  Anwendeungen in eigenen Programmen benutzten,
+und sie möchten in den Genuß des Tief Pass Filters kommen, bietet
+es sich an dieses bereits im Song zu tun.
+
+
+
+ --- 2.4.15 Die Song Speed                       Effekt Nummer: F
+
+ Die  Song  Speed,  zu  deutsch  Lied  Geschwindigkeit,  gibt  an
+wieviele  Interrupts pro Note verwendet werden sollen.  Je größer
+der Wert, desto genauer manche Effekte, aber auch desto langsamer
+wird das Lied insgesamt.  Hier folgendes Beispiel:
+
+--- 00 0 F08 -> setze Geschwindigkeit auf 8
+--- 00 0 000
+--- 00 0 000
+--- 00 0 000
+--- 00 0 F05 -> setze neue Geschwindigkeit auf 5
+--- 00 0 000
+
+
+
+
+Abschnitt: 2.2   Pattern Control --------------------------------
+
+ --- Allgemeines
+
+ Die  Pattern  Control  (zu deutsch:Pattern Kontrolle) beinhaltet
+Werkzeuge die ihnen den Umgang mit den Pattern Editor erleichtern
+sollen.  Als da wären:
+
+
+ --- 2.2.1 Das Instrument
+
+ Jedes Instrument bekommt eine Nummer zugewiesen.  Diese bestimmt
+mit  welchem Instrument sie gerade spielen.  Mittels des Plus und
+Minus  Zeichens  können  sie  die  Instrument Nummer erhöhen oder
+erniedrigen.
+
+
+ --- 2.2.2 Die Octave
+
+ Die  Tastatur  des  Amiga  kann  durch  ihre begrenzte Anzahl an
+Tasten  leider  nur  2  Octaven  aufnehmen.   Wenn  sie  nun also
+Instrumente  haben,  die in einer anderen Octave gespielt werden,
+dann  können  sie  wieder mittels des Plus und Minus Zeichens mit
+der  Maus die Octave eines Instrumentes erhöhen oder erniedrigen.
+Der Sonic Arranger bietet einen Bereich von 10 Octaven an.
+
+
+ --- 2.2.3 Das Quantizing
+
+ Der  Cursor  im  Pattern  Editor springt immer nur um eine Zeile
+nach  unten,  mit  dem  Quantize  haben  sie die Möglichkeit, den
+Cursor  beliebig  viele  Zeilen  nach  einer  Eingabe springen zu
+lassen.    Auch  hier  wieder  das  Plus  und  Minus  Symbol  zur
+Einstellung.
+
+
+ --- 2.2.4 Die PlayPos und die EditPos Funktion
+
+ Nehmen wir an, Ihr Song befindet sich in einem fortgeschrittenem
+Stadium,  und  sie  möchten  nun  einige  Fehler ausbessern, dann
+können  sie mit der PlayPos Funktion auf eine bestimmte OverTable
+Einheit schalten, und sich diesen Part nochmal genau anhören.  In
+Kombination  mit  dem  Song Follower haben sie auch eine optische
+Kontrolle.   Die  EditPos  ist eigentlich keine Funktion, sondern
+eine  Anzeige, die die aktuelle OverTable Einheit an der sie sich
+zuletzt  befunden  haben,  als sie in das Pattern Menu gesprungen
+sind, anzeigt.
+
+
+ --- 2.2.5 Das polyphone Spielen
+
+ Diese  Funktion  ermöglicht  es  ihnen,  wie auf einen richtigen
+Keyboard  Polyphon zu spielen.  Das heisst sie können mehrstimmig
+spielen.
+ Wenn "Edit = On" ist, dann bedeutet dies, daß nach jeder Eingabe
+der   Cursor   in   eine   freie  Spalte  wandert.   Oder  anders
+ausgedrückt,  Ihre  Eingabe wandert nicht in ein Pattern, sondern
+verteilt  sich  auf  mehere.   Allerdings  ist  hierbei anzuraten
+TnsLnk (s.u) auf "Off" zu stellen.
+
+
+ --- 2.2.6 Der Song Follower
+
+ Zu  deutsch 'Song Verfolger'.  Sie haben mit dieser Funktion die
+Möglichkeit  einer optischen Kontrolle währen der Song abgespielt
+wird.
+
+
+ --- 2.2.7 Die Arpeggio und Effekt Default Werte
+
+ Auch hier wieder ein Werkzeug, welches viel Tipp Arbeit erspart.
+Die  Default  Werte  werden  bei  jeder  Noteneingabe automatisch
+gesetzt.  Hier ein kleines Beispiel.
+
+1. Stellen sie eine beliebige Zahl bei Arpeggio ein.
+2. Klicken sie nun auf das Wort Edit  (Edit Off -> Edit On)
+3. Tippen sie einfach einige Noten ein.
+
+Sie  sehen, anstatt der Null bei Arpeggio wurde nun ihre Zahl bei
+Arpeggio eingetragen.  Genau so verhält es sich mit den Effekten.
+Arpeggio  und  Effekte sind natürlich frei kombinierbar.  Es wird
+immer  der  Wert übernommen, auch wenn sie Noten löschen, der bei
+den Default Werten eingetragen ist.
+ Dieses  Feature läßt sich mit dem 'Use Defaults' Gadget ein- und
+ausschalten.   Wenn "off" angezeigt wird, werden entsprechend nur
+Nullwerte als Vorgabe benutzt.
+
+
+ --- 2.2.8 Die Jump Funktion
+
+ Nehmen  wir  an, ihr Song hat bereits eine stattliche Grösse und
+sie  möchten  nun  von  Over  Table  Position eins bis Over Table
+Position  achtzig  springen, dann müssen sie natürlich nicht alle
+achtzig  Schritte scrollen, sondern werden durch Klicken auf Jump
+zu  einer  Eingabe gefordert.  Diese bestimmt wohin sie springen.
+Wenn  sie  also  achtzig eingeben, landen sie auch bei Over Table
+Position achtzig.
+
+
+ --- 2.2.9 Die Arp-Generator
+
+ Diese  Funktion  hilft Ihnen bei der Bestimung der Halbtonstufen
+für einen Effekt-Arpeggio.  Dafür ist der Generator durch Klicken
+auf  das  Gadget  rechts  neben  dem  Defaultwert  für  Arpeggios
+einzuschalten.  Jeweils drei Eingaben werden jetzt automatisch in
+einen  Notenwert und passenden Arpeggioeffekt zusammengefaßt, und
+an  die  aktuelle Position eingetragen.  Danach schaltet sich der
+Generator  automatisch aus.  Der gefundene Arpeggiowert muß jetzt
+natürlich  noch  an  alle folgenden Positionen übertragen werden,
+denn sonst ist er nur für eine Note hörbar.
+
+
+
+ --- 2.2.10 Die Edit Funktion
+
+ Diese ermöglicht ihnen erst überhaupt eine Pattern Eingabe, denn
+wenn  Edit  auf  Off  steht  können  Sie  keine Eingaben in einen
+Pattern  machen.   Dies  hat  den  Vorteil,  daß  Sie erstmal ein
+bißchen  mit  dem neuen Instrument rumexpermentieren können.  Sie
+haben  auch die Möglichkeit die Edit und Songfollower Funktion zu
+kombinieren.   So  können Noten eingeben werden, während der Song
+abgespielt  wird.   Unter  Musikern  nennt  diese Art der Eingabe
+'Real Time Recording'.
+
+
+ --- 2.2.11 Global Edit
+
+ Im  Programm  durch  das 'Global Edit'-Gadget repräsentiert, ist
+diese  Funktion  eine  der  stärksten  die  der Sonic Arranger zu
+bieten  hat.   Solange  die 'Global Edit'-Funktion AUS ist, setzt
+der  Sonic Arranger, falls nötig, automatisch einen neuen Pattern
+in  den  OverTable,  wenn  sie  im  Pattern  Editor  gerade  eine
+Veränderung  vornehmen.   Alle  Daten  werden  dabei  in das neue
+Pattern kopiert und detranponiert.  Zusammengefaßt bedeutet dies,
+daß   jede  Änderung  am  Lied  nur  LOKAL  erfolgt.   Somit  ist
+sichergestellt,  daß, wenn das Pattern ab Addresse $0060 zwölfmal
+vorkommt,  dieses  trotzdem  nur  für die aktuelle Cursorposition
+geändert  wird.   In  disem  Fall  wird  eben  ein  neues Pattern
+angelegt  und die Daten kopiert und dann geändert.
+Doch Vorsicht !  Möchten sie einen bereits erstellten Pattern für
+alle  Positionen im Lied verändern, dann muß die Funktion 'Global
+Edit' EIN-geschaltet werden, sonst setzt ihnen der Sonic Arranger
+wieder einen neuen Pattern an diese Stelle.
+
+
+ --- 2.2.12 Das Pattern Play
+
+ Zu  deutsch 'Der Pattern Spieler' spielt immer nur einen Pattern
+zu  Überprüfung  nach  Fehlern  ab.   Es  wird  immer der Pattern
+abgespielt, der bei PlayPos auch im Over Table eingetragen ist.
+
+
+ --- 2.2.13  4_Rows - automatische SpaltenbewegungW
+ 
+ Wenn  diese  Funktion  aktiviert  ist, wird der Cursor bei jeder
+Noteneingabe  automatisch  in  die  nächste  freie Spalte bewegt.
+Abgeschaltete   Splaten   (s.    VoiceControls)   werden  hierbei
+ausgespart.
+ Beispiel:  Sie schalten die vierte Spalte (Stimme) ab.  Wenn Sie
+jetzt  'Edit'  und '4 Rows' einschalten, werden alle Noten nur in
+die ersten drei Splaten eingetragen.  Wenn Sie den Cursor manuell
+auf eine ausgeschaltete Spalte bewegen, können Sie natürlich auch
+hier eine Note eingeben.
+
+
+Abschnitt 2.3: Zusätzliche Pattern Funktionen -------------------
+
+ --- 2.3.1 Die Voice Control
+
+ Diese  Funktion  wurde  bereits  genau in Abschnitt 1.4 erklärt.
+Die  Voice  Control kontrolliert, welche der vier Stimmen Amiga's
+gespielt wird.
+
+
+ --- 2.3.2 Die Block Funktionen
+
+ Manchmal  möchte  man  bestimmte  Teile eines Patterns in andere
+Pattern kopieren.  Hierzu dienen die Block Funktionen.
+
+
+ --- 2.3.3 Block Mark
+
+ Markieren sie sich einen Block, indem sie mit dem Cursor auf den
+StartPunkt  des  Bereiches,  den  sie  kopieren  möchten,  gehen.
+Drücken  sie  nun  die Taste 'F7'.  Bewegen sie den Cursor nun an
+den  Endpunkt  ihres  zu  kopierenden  Bereiches, und drücken nun
+wieder  die  'F7' Taste.  Sie sehen nun das der Markierte Bereich
+mit einem B voran gekennzeichnet ist.
+
+
+ --- 2.3.4 Block Copy
+
+ Begeben  sich  sich  mit  dem  Cursor  an  die  gewünschte  Ziel
+Position,  und drücken nun die 'F8' Taste.  Sie sehen nun das ihr
+markierter Bereich in ihren Zielbereich kopiert worden ist.
+
+
+ --- 2.3.5 Block Unmark
+
+ Möchten sie nun den Block wieder unsichtbar machen, dann drücken
+sie  die Kombination Shift+'F7', und die B's vor ihrem markierten
+Block sind nun wieder verschwunden.
+
+
+ --- 2.3.6 Block Clear
+
+ Wenn  sie  nun der Meinung sind, sie brauchen die Daten in ihrem
+Block  nicht mehr, dann können sie mit Shift+'F8' diesen löschen.
+Doch  Vorsicht  !   Ein  gelöschter  Block kann nicht mehr zurück
+geholt werden.
+
+
+ --- 2.3.7 Block Echo
+
+ Diese Funktion ist noch nicht implementiert.
+
+
+ --- 2.3.8 Block Up
+
+ Angenommen sie möchten sämtliche Noten in einem Pattern um einen
+Schritt verschieben, dann markieren sie sich einen BLock, wie bei
+Block  Mark  beschrieben,  und drücken nun 'F9'.  Sie sehen sämt-
+liche  Noten  des  markierten Bereiches wurden um eine Zeile nach
+oben verschoben.
+
+
+ --- 2.3.9 Block Down
+
+ In  unserem  Programm  abgekürzt  mit  'Blk  Dn'  bewirkt, diese
+Funktion  das  Gegenteil von Block Up,hier wird der Block nämlich
+nach unten verschoben.
+
+
+
+Abschnitt 2.4: Grundsätzliches zur Gadget Benutzung -------------
+
+Viele  Menu  Punkte  konnten  wegen  des  Platzmangels  nicht mit
+eigenen  Kästchen  abgegrenzt  werden.  Deshalb wird immer direkt
+auf die 'On' und 'Off' Schalter geklickt.  Möchten sie jedoch auf
+die  Maus  Bedienung  verzichten, lesen sie bitte Anhang A.  Dort
+sind sämtliche Tastaturbelegungen aufgefürht.
+
+
+Abschnitt 3.0:  Das Instrument Menu ­­­­­­­­­­­­­­­­­­­­­­­­­­­­­
+
+ --- Grundsätzliches:
+
+ Nun  wird es noch einmal richtig spannend, denn wir kommen jetzt
+zum  wichtigsten  Teil  des Sonic Arrangers.  Wie sie von anderen
+Musikprogrammen vieleicht schon wissen, ist der Amiga in der lage
+Samples  abzuspielen.   Doch  das ist nicht alles was man mit der
+Sound  Harwdware  machen  kann.   Ein  Ton setzt sich aus mehrern
+Grund Kriterien zusammen:
+
+   Frequenz    - Ton Höhe
+   Wellenform  - Klang Farbe (englisch:Waveform)
+   Lautstärke  - (englisch:Volume)
+
+
+ --- Die Frequenz
+
+ Diese bestimmt die Ton Höhe,eine Frequenz wird in Herz gemessen.
+Die Frequenz ergibt sich aus zwei Punkten.
+
+1.  Die vom Amiga gesetzte DMA-Rate für die Hardware.
+
+2.  Die Frequenz ergibt sich außerdem aus der Länge der Waveform.
+Es  sinnvoll  für  synthetische  Klänge nur Waveformlängen zu be-
+nutzten,  die eine Potenz von 2 sind, da unser Programm auf diese
+Größen geeicht ist.  Wenn sie dennoch Wellenformen anderer Längen
+benutzen möchten, dann sollten sie aber das Fine Tuning benuzten,
+da   sonst   ihr  Instrument  in  der  Tonhöhe  zu  den  anderen
+Instrumenten verstimmt ist.
+
+
+ --- Die Waveform
+
+ Es  gibt  vier  Grund  Wellenformen  aus  denen  sich  jeder Ton
+zusammensetzt.  Diese sind:
+
+      Sinus       - englisch Sinus
+      Rechteck    - englisch Square
+      Sägezahn    - englisch Ramp
+      Dreieck     - englisch Triangle
+      Puls        - englisch Puls
+
+ Die Waveform bestimmt welche Klangfarbe ein Ton hat, dabei gilt:
+Je  grösser  die  Differenzen  in der Amplitude der Waveform sind
+desto  agressiver klingt das Instrument.  Z.B.  ist ein Sinus ein
+ausgesprochen weicher Ton während ein Sägezahn agressiver klingt.
+Es  gibt  aber  noch  eine  Menge  Effekte die das Klangverhalten
+beeinflussen.   Für die gezielte Klangsynthese ist es wichtig den
+Klang des gewünchten Instrumentes genau zu kennen, sonst wird die
+Benutzung  des Synthesizers zum Glücksspiel mit sehr viel Testen.
+Für  den  Anfänger  habe wir eine kleine Tabelle angelegt,aus der
+sie  ersehen  können,  welche  Waveformart  sich  am  besten  für
+bestimmte  Instrumente  eignet.   Die  folgende Tabelle ist nicht
+unbedingt  der  einzigste  Weg  mit  dem  sich  die  aufgeführten
+Instrumente  kreieren  lassen.   Sie  finden  besimmt noch andere
+Wege.
+
+ Waveform  | Dreieck/Sinus | Rechteck   | Puls      | Sägezahn
+-----------------------------------------------------------------
+Instrument | Flöte         | Klarinette | Chemballo | Cello
+           | Glockenspiel  | Flöte      | Piano     | Viola
+           | Vibraphone    | Xylophon   | Obö       | Violine
+           |               | orgel      | Fagot     | Blechbläser
+           |               |            | Strings   |
+
+
+
+Abschnitt 3.1: Der Waveform Editor ------------------------------
+
+ Der  Wave Editor wird benutzt um Samples (Digitalisierte Sounds)
+anzuzeigen  oder um Waveforms zu bearbeiten.  Wenn der 'Synthetic
+Mode  Off' ist wird das Editor Fenster zum Anzeigen des aktuellen
+Samples  benutzt.   Ist  jedoch  der 'Synthetic Mode On' wird die
+aktuelle  Waveform  dargestellt.   Um  eine Waveform zu verändern
+brauchen  sie  eigentlich  nur in das Editor Fenster mit der Maus
+etwas  hinein  zu  malen.   Wenn sie eine Waveform kreiert haben,
+können  sie  sich  diese  sofort, durch einfaches Spielen auf der
+Tastatur  anhören.  Was sie nun hören ist lediglich die Waveform,
+welche  erst  noch  mittels  der  Effekte  und der Adsr Kurve zum
+richtigen  Instrument wird.  Links neben dem Editor Fenster sehen
+sie  einige  Funktionen  mit  dessen  Hilfe  sie sehr schnell und
+elegant  Waveforms  erstellen  können.   Die  Hilfsfunktionen  im
+Überblick :
+
+
+ --- 3.2.1 Mode
+
+ Da  der  Sonic  Arranger  nur  ein  Editor Fenster zur Verfügung
+stellen  kann, muß zwischen Waveforms, Effect Waves, ADSR Kurven,
+ScopeView  und  AMF  Waves  umgeschaltet  werden um die jeweilige
+Waveform  zu  bearbeiten.   Hier nun eine Erklärung der einzelnen
+Darstellungsarten.
+
+ --- 3.2.1.1 Waveform
+
+ Diese  bestimmt  wie  schon  erklärt  die  Klang  Farbe  des In-
+strumentes.   Der  Null-Wert  des  Waveform  befindet sich in der
+Mitte.
+
+ --- 3.2.1.2 ADSR
+
+ Bedeutet   'Attack  Delay  Sustain  Release',  zu  deutsch  etwa
+Lautstärken  Hüllkurve.   Der  Null  Wert befindet sich hier ganz
+unten  im  Wave  Fenster.  Je höher sie eine Wellenform beginnen,
+desto  lauter schlägt das Instrument an.  Die ADSR Kurve wird von
+links nach rechts abgetastet.
+
+ --- 3.2.1.3 AMF
+
+ Der  AMF  gilt  als  reiner Effekt.  Es ist nicht ratsam mit ihm
+Instrumente zu definieren, ihrer Fantasie ist jedoch keine Grenze
+gesetzt.    Der  AMF,  besser  bekannt  als  LFO  (Low  Frequency
+Oscilator),  verändert  je nach Amplitudenhöhe die Frequenz ihres
+Instrumentes.   Damit  lassen sich Geräusche ähnlich wie aus Tele
+Spielen erzeugen.
+
+ --- 3.2.1.4 Effekt
+
+ Es  würde  zu weit führen jeden Effect in seiner Einzelheit hier
+zu  erklären,  deshalb  beschränken  wir uns darauf, daß hier die
+Wellenform  für  gewisse  Effecte  angezeigt  wird.  Benötigt der
+aktuelle  Effekt  keine  Wellenform,  so  ist die Anzeige mit dem
+Modus  'Wave'  identisch,  jedoch wird zusätzlich noch die Start-
+und Stopwerte, bzw.  die Start- und Repeatlänge angezeigt.
+
+ --- 3.2.1.5 ScopeView
+
+ Diese  Darstellungsart  dient dazu, den Verlauf einer Wellenform
+oder  eines  Samples  optisch  zu überwachen.  Die Anzeige stellt
+alle  vier  Stimmen  nebeneinander dar.  Während auf einem System
+mit  MC68020/30  eine  große  Genauigkeit der Darstellung möglich
+ist,   kommt   es   auf  einem  Standard  Amiga  mit  MC68000  zu
+Genauigkeitseinbuße,  d.h.   die Anzeige wird weniger oft auf den
+aktuellen   Stand   gebracht.    Die   Anzeige   kann   ebenfalls
+gelegendlich  'karken'  oder  'ruckeln'.  Dies resultiert daraus,
+daß, wann immer entschieden werden mußte, ob das Multitasking des
+Amiga  oder  ein  Unterprogramm  des  SonicArranger Vorrang haben
+soll,  zu  Gunsten  des  Multitaskings  und  den  eventuell  noch
+parallel laufenden Programmen entschieden wurde.
+
+
+
+ ---- 3.2.2 Presets
+
+ Unterhalb  dieser  Überschrift befinden sich Gadgets, welche die
+Waveform direkt beeinflussen.  Dabei handelt es sich um:
+
+   Clear  - Löscht die aktuelle Waveform.
+   Square - Erzeugt eine Rechteckschwingung
+   Line   - Erzeugt eine TopLine (gut für den negator effekt)
+   Sinus  - Erzeugt Eine Sinusschwingung
+   Ramp   - Erzeugt eine Sägezahnschwingung
+   Trigl. - Erzeugt eine Dreiecksschwingung
+
+   Rept.  - Hier lasst sich einstellen wie oft eine Schwingung
+            in das Editor Fenster geschrieben wird.
+   Ampl.  - Einstellung der Grösst-möglichen Amplitude.
+   Skip.  - Einstellbarer Spalten-Sprung Generator
+
+   <--            - Verschiebung nach links
+   -->            - Verschiebung nach rechts
+  Pfeil Oben      - Verschiebung nach oben
+  Pfeil  Unten    - Verschiebung nach unten
+
+Pfeil Oben und Unten - Die Funktion zieht die Waveform nach
+                       oben und nach unten gleichzeitig.
+                       Die Waveform wird also ausreinander
+                       gezogen,achten sie immer darauf das
+                       sich ihre Waveform in der mitte
+                       der Amplitude befindet.
+
+      -><-   - Upsample Funktion (Verdoppelung der frequence)
+      <-->   - Downsample Funktion (Halbierung der Frequence)
+
+ Wenn  sie  diese  Funktion ausprobieren, werden sie feststellen,
+das  die Presets nicht sofort in voller Amplitudengrösse erstellt
+weden.   Das  liegt  daran,das  die  Presets IMMER in die bereits
+bestehende  Waveform  gemischt wird.  Wenn sie z.b.  einen reinen
+Sinus  Ton  haben  möchten müssen sie das Sinus Preset ca.  5 mal
+anwählen.  Das mag am Anfang noch etwas verwirren, wird sich aber
+später  noch  als  nützlich  erweisen, denn sie haben dadurch die
+Möglichkeit beliebig viele Wavefoms ineinander zu mischen.
+
+
+
+Abschnitt 3.3: Die Parameter ------------------------------------
+
+
+ --- 3.3.1 Die Instrumente
+
+ Hier können sie das zu bearbeitende Instrument auswählen.
+
+
+ --- 3.3.2 Der Name
+
+ Sie  können  durch  einfaches  Anklicken  dieser  Funktion ihren
+Instrumenten einen eigenen Namen geben.
+
+
+ --- 3.3.3 Der Arpeggio Table
+
+ Mit  dieser Funktion gelangen sie in den Arpeggio Editor, in dem
+Sie  eine  Arpeggio-Tabelle  erstellen  können.   Die Tabelle ist
+folgendermassen aufgebaut:
+
+              LE RE 01 02 03 04 05 06 07 08 09 10 11 12 13 14
+Arpeggio-> 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+Nummer  -> 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+        -> 02 03 03 00 03 05 00 03 07 00 00 00 00 00 00 00 00
+              |  |  |~~~~~~~ |~~~~~~~
+              |  |  |        Wiederholungsteil
+              |  |  Startteil
+              |  Wiederholungslänge
+              Startlänge
+
+ Der  erste  Wert  LE  gibt an wieviele Werte nur einmal gespielt
+werden  sollen.   Der Zweite gibt an wieviel Werte danach ständig
+wiederholt werden sollen.
+
+
+ --- 3.3.4 Der Synthetic Mode
+
+ Diese   funktion  definiert  ihr  Instrument  als  Synthetisches
+Instrument,  wenn  der  Synhtetic  Mode auf on steht, andernfalls
+handelt es sich bei ihrem Instrument um ein Sample.
+
+
+ --- 3.3.5 Die Waveform Nummer/Sample Nummer
+
+ Jede  Waveform  enthält  eine  Nummer.  Diese Nummer wird in das
+jeweilige  Instrument eingetragen, so brauchen sie nicht mehrmals
+die gleiche Waveform zu malen.  Beispiel:
+
+ Instrument 1, 2, 3 und 4 können alle Waveform Nummer 2 benutzen,
+wenn  sie  bei  Waveform Nummer die entsprechende Zahl eintragen.
+Wenn  einmal  von einer Waveform nur ein Teil zu sehen ist, liegt
+das   daran,  das  unterschiedliche  Waveformen  unterschiedliche
+Längen besitzten können.
+
+ Jedes   Sample   bekommt   ebenfalls   beim  Laden  eine  Nummer
+zugewiesen.   Es  stehen  dafür die Zahlen zwischen 0 und 63 ( $0
+bis  $3f ) zu Verfügung.  Jede Nummer steht für einen Sampleslot.
+Im  Diskmenu  kann  nun mit dem Lademodus 'Samples' ein IFF- oder
+Rawsample  in  einen Slot geladen werden.  Falls sie also Samples
+benutzen  möchten,  schalten  sie  den Synthetic Mode auf Off und
+stellen  Sie die Slotnummer bei SampleWaveNum ein.  Jetzt ist ihr
+Instrument als Sample definiert.
+
+
+ --- 3.3.6 Die Länge eines Sample/Waveform
+
+ Sollte ihr Synthetic Mode auf On stehen beziehen sich die Längen
+auf  die  Waveform,  die  sie  gemalt  haben.   Die  Längen einer
+Waveform  können unterschiedlich sein.  Sollte ihr Synthetic Mode
+auf  Off  gestellt  sein, dann dienen die Length und Repeat Werte
+lediglich  als  Anzeigen  für die Samples, diese können natürlich
+auch verändert werden.  (Nützlich wenn Samples geloopt werden.)
+
+
+ --- 3.3.7 Der Repeat Wert
+
+ Fällt   bei   synthetischen   Instrumenten  aus,  da  sich  die
+Wellenformen  sowieso wiederholen.  Für Samples jedoch möchte man
+manchmal ein Sample das endlos lang spielt.  Dafür ist der Repeat
+Wert da,mit ihm kann man den Loop Punkt eines Samples festsetzen.
+Hat  Repeat denn Wert Null, so wird da gesamte Sample wiederholt.
+Ist  der  Wert  jedoch  Eins,  so  wird  nach  dem  Abspielen des
+Startteils  abgebrochen.   Jede  andere  Zahl  gibt die Länge des
+Repeatteils an.
+
+
+ --- 3.3.8 Die Master Volume
+
+ Sie  bestimmt  immer die globale Lautstärke.  Auch wenn sie eine
+ADSR  Kurve  mit vollem Ausschlag erstellt haben, wird die Master
+Volume ihr Instrument immer beinflussen.
+
+
+ --- 3.3.9 Das Fine Tuning
+
+ Sollten  sie  einmal  den Eindruck haben eines ihrer Instrumente
+ist  in  der  Tonhöhe nicht passend zu den anderen, haben sie die
+Möglichkeit  mit  Fine  Tuning  dieses  auszubessern.   Auch  zur
+Erzeugung  von  Schwebungen  unter  verwendung von zwei oder mehr
+Instrumenten  nutzbar.   Dabei  werden  zwei  oder  mehr  gleiche
+Instrumente  erzeugt,  die  sich  nur  im FineTuneing geringfügig
+unterscheiden.   Spielt  man diese gemeinsam an, so entsteht eine
+Schwebung.
+
+
+ --- 3.3.10 Das Portamento
+
+ Die  Portamento  Funktion slidet immer von der zuletz gespielten
+Note  zu  neuen  gespielten  Note.   Sie haben die Möglichkeit in
+ihrem  Instrument die Geschwindigkeit des Sliden's zu definieren.
+Eine  Null  bedeutet  in  diesem  Fall,  daß  ihr Instrument ohne
+Portamento gespielt.
+
+
+ --- 3.3.11 Der Vibrato
+
+ --- Was ist ein Vibrato ?
+
+ Ein  Vibrato hat ebenfalls einen Einfluss auf die Tonhöhe.  Wenn
+ein  Ton nicht ganz genau eine Tonhöhe hat, sondern periodisch um
+den  Grund  Ton  herumschwingt,  dann  nennt  man  diesen  Effekt
+'Vibrato'.    Hier   noch   einige  Einstellungen  die  genauerer
+Erklärung bedürfen.
+
+ --- 3.3.11.1 Vibrato Delay
+
+ Dieser Wert bestimmt wie schnell der Vibrato sein soll.
+
+ --- 3.3.11.2 Vibrato Speed
+
+ Speed zu deutsch geschwindigkeit des Vibratos.
+
+ --- 3.3.11.3 Vibrato Level
+
+ Diese  Funktion  bestimmt in welchem Mass ihr Effekt eintritt.Je
+niedriger  ihr  Vibrato  Level  ist  desto  weniger  schwingt der
+Vibrato um Grund Ton.
+
+
+
+ --- 3.3.12 Der AMF
+
+ --- Was ist ein AMF ?
+
+ Dieser Effekt hat eine gewisse Ähnlichkeit mit dem Vibrato, auch
+er beeinflusst die Tonhöhe.  Der Unterschied ist, daß mit dem AMF
+die  Tonhöhe  kontrolliert werden kann.  Die Tonhöhe, die der AMF
+angiebt,  wird  durch  eine Waveform kontrolliert.  Der Nullpunkt
+ist  hierbei  in der Mitte, wie bei der Wellenform.  Wenn sie zum
+Beispiel  eine  Sinus  Wellenform  wählen, würde der Ton zu einer
+Polizei Sirene werden.
+
+ --- 3.3.12.1 AMF Wave
+
+ Auch  bei  AMF  sind  mehrere  Wellenformen möglich, die für das
+gleiche  Instrument  benutzt  werden  können.  Deshalb ist es er-
+forderlich eine AMF Wave anzugeben.
+
+ --- 3.3.12.2 AMF Delay
+
+ Wie  beim  Vibrato  kann  auch  für  den Amf die Geschwindigkeit
+eingestellt werden, in der er angewandt wird.
+
+ --- 3.3.12.3 AMF Length
+
+ Auch  AMF  Waves  haben  eine  bestimmte Länge.  Diese wird hier
+eingetragen.
+
+ --- 3.3.12.4 AMF Repeat
+
+ Die  AMF  ist  in der Lage seine Tonhöhen Modulationen unendlich
+fortzuführen durch einen Loop Punkt,der hier frei wählbar ist.
+
+
+
+ --- 3.3.13 Die ADSR
+
+ Die  ADSR  beeinflusst  die Lautstärke eines Tones mittels einer
+Waveform.   Steht  eine  Null auf ADSR Length so wird der Ton mit
+der   Mastervolume  gespielt,  und  kein  ADSR  ist  aktiv.   Der
+Nullpunkt  ist  hier ganz unten im Waveform.  Hier gilt die Regel
+je  höher  der Punkt ist mit dem sie die Waveform beginnen, desto
+lauter beginnt auch dieses Instrument.
+
+ --- 3.3.13.1 ADSR Wave
+
+ Auch eine ADSR kann von mehrern Instrumenten gleichzeitig benutz
+werden.(siehe AMF)
+
+ --- 3.3.13.2 ADSR Delay
+
+ Delay  bedeutet  hier,  daß  ein  Punkt der ADSR Waveform länger
+abgetastet  wird,  so daß sich die ADSR in die Länge ziehen lässt
+ohne die eigentliche ADSR Waveform zu verändern.
+
+ --- 3.3.13.3 ADSR Repeat
+
+ Hiermit lässt sich ein Repeat Point setzen, der es ihnen erlaubt
+einen Tremolo Effekt zu kreieren.
+
+ --- 3.3.13.4 Sustain Point
+
+ Da  einige  Instrumente,  wie  Klaviere,  je  nach  Anschlag und
+Methode,  entweder kürzer oder länger klingen, muß natürlich auch
+in  Sonic  Arranger diesem Rechnung getragen werden.  Der Sustain
+Punkt  gibt  eine ADSR Position an, an der die Abtastung entweder
+angehalten,   der  Ton  somit  gehalten  wird,  oder  verlangsamt
+fortgesetzt  wird,  der  Ton  somit  langsam  ausklingt.  Wie die
+Anschlagmethode bestimmt wird entnimmt man dem vorigen Abschnitt.
+
+ --- 3.3.13.5 Sustain Value
+
+ Ist  dieser  Wert  Null  so wird die Abtastung angehalten, jeder
+Wert größer 1 verlangsamt die Abtastung zunehmend.
+
+
+
+
+ --- 3.3.14 Die Instrument Copy
+
+ Diese  Funktion  dient  zum kopieren von Instrumenten auf andere
+Instrument  Plätze.   (Vorsicht:Samples  werden  nicht  kopiert,
+lediglich  die Instrument Informationen) Begeben sie sich mit der
+'F1'  Taste  einen  Instrument Platz rauf oder mit der 'F2' Taste
+einen  Instrument  Platz  runter  bis  sie  sich auf einem leeren
+Instrumenten  Platz befinden.  Stellen sie bei 'Copy from' das zu
+kopierende  Instrument  ein, und klicken sie nun auf 'Copy from'.
+Nnun   wird   das   eingestellte  Instrument  auf  den  aktuellen
+Instrumenten Platz kopiert.
+
+
+ --- 3.3.15 Die Effekte
+
+ Die  unten  besprochenen  Effekte  sind  nur  für  synthetische
+Instrumente  vorgesehen.  Sie können deshalb im Samplemodus nicht
+benutzt werden.
+ Der  Zahlenwert  von  'EffDelay' bremst mit zunehmend Zahlenwert
+den aktuellen Effekt ab.
+
+ --- 3.3.15.1  Wave Negator
+
+ Zwischen dem angegebenen Start- und Stopwert wird die Wellenform
+fortlaufend negiert.
+
+ --- 3.3.15.2  Free Negator
+
+ Dieser  Effekt  benötigt eine Effektwave.  Sie gibt an wie stark
+die  aktuelle Wellenform negiert werden soll.  Die Negierung wird
+steigendem  Graphen  der Effektwave stärker.  Der Nullpunkt liegt
+dabei am unteren Rand des Displays.
+
+ --- 3.3.15.3  Rotate Vertical
+
+ Dieser  Effekt  rotiert  in  dem  gegebenen  Bereich  alle Werte
+vertikal.    Die   Stärke  der  Verschiebung  wird  in  DeltaVal
+angegeben.  Ein Wert von Null bedeutet keine Verschiebung.
+
+ --- 3.3.15.4  Rotate Horizontal
+
+ Wie  'Rotate  Vertikal',  nur  wird  hierbei  horizontal um eine
+Position rotiert.  Ein DeltaVal entfällt hierbei.
+
+ --- 3.3.15.5  Alien Voice
+
+ Diesen   Effekt   haben  wir  so  genannt,  weil  bei  richtiger
+Einstellung  und  Octave,  Klänge  entstehen,  wie  Sie  von  den
+Monstern aus dem Film Alien bekannt sind.
+ In  dem  angegebenen Bereich werden auf die Wellenformwerte, die
+korrepondierenden Werte der Effektwave addiert.
+
+ --- 3.3.15.6  Polynegator
+
+ In  dem  angegebenen  Bereich wird jeweils fortlaufend ein Punkt
+negiert.  Die übrige Wellenform ist normal.
+
+ --- 3.3.15.7  Shack Wave 1
+
+ Nach  den  Angaben der Effektwellenform wird die Soundwellenform
+horizontal auf- und abrotiert.
+
+ --- 3.3.15.8  Shack Wave 2
+
+ Wie der letzte Effekt, doch wird zusätzlich noch negiert.
+
+ --- 3.3.15.9  Metamorphose
+
+ Wandel   die   Soundwellenform   im  gegebenen  Bereich  in  die
+Effektwellenform um.
+
+ --- 3.3.15.10 Detune
+
+ Addiert  'Detune'  solange  auf  die  aktuelle  Frequenz, wie in
+'Repeat'   angegeben.    Mit   diesem   Effekt  lassen  sich  gut
+Laserschüsse erzeugen.
+
+ --- 3.3.15.11 Wave Alias
+
+ Stellt  zwischen  der  Start-  und  Stopposition  eine  Relation
+zwischen  benachtbarten  Wellenformwerte  auf.   Abhängig  davon
+werden  die  Werte  angeglichen.  'DeltaVal' bestimmt die Art der
+Relation.
+
+ --- 3.3.15.12 Noise Generator
+
+ Füllt den Arbeitsbereich mit Zufallszahlen ( horiz. Rasterpos.)
+
+ --- 3.3.15.13 Low Pass Filter mit fester Filterschwelle
+ --- 3.3.15.14 Low Pass Filter mit Schwellwerttabelle
+
+ Diese   Funktionen   filtern  die  hohen  Frequenzen  aus  einer
+Wellenform.   Die  Filterschwelle wird mit DeltaVal bzw.  in eine
+Effektwellenform für jeden Wert einzeln eingestellt.
+
+ --- 3.3.15.15 Oszilator 1
+
+ Dieser  Effekt  ist  der  gleiche wie Metamorphose.  Jedoch wird
+hier  ständig  zwischen  der  Wellenform und der Effektwellenform
+hin- und zurücktransformiert.
+
+ --- 3.3.15.16 Noise Gen 2
+
+ Füllt den Arbeitsbereich mit Zufallszahlen (weißes Rauschen).
+
+
+
+Abschnitt 4.0:  Das Disk Menu ­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­
+
+ Der Filerequester
+
+ Mit  diesem Menü werden Sie oft arbeiten müssen.  Alle Lade- und
+Speicheroperationen  von  Liedmodulen und Instrumenten werden von
+hier  aus  gesteuert.   Der  Filerequester  gliedert sich in drei
+Bereiche;  den  Gadgets  für  die  verschiedenen Operationen oben
+links;  dem  Anzeigefenster  für  die  Fileeinträge,  sowie  den
+Steuerfeldern  für  die  Anzeige  oben  mitte bis rechts; und der
+Auswahlbereich  für  Instrumente sowie der Informationsbereich im
+unteren Requesterabschnitt.
+
+ Mit den Feldern Module, Instr und Sample/Synth wird bestimmt, ob
+Liedmodule bzw.  Sample/Synth.-Instrumente geladen werden sollen.
+Die jeweils aktive Einstellung wird in Gelb angezeigt.
+
+ Mit  den  Feldern  Df0:, Df1:, Dh0:  und Dh1:  kann der Pfadname
+für den Requester schnell gewechselt werden.  Um den Pfadnamen zu
+ändern,  besteht des Weiteren noch die Möglichkeit mit dem Gadget
+Parent  in  ein  höheres  Verzeichniss  zu  wechseln,  bzw.   den
+Pfadnamen   direkt   im   Textfeld  am  oberen  Requesterrand  zu
+editieren.
+
+ Mit  den  Feldern Load item, Save item, Del item wird die Aktion
+gewählt,  die  auf  das  im unteren Textfeld angezeigte, gewählte
+File  angewandt  werden  soll.   Es  handelt  sich  dabei  um die
+Operationen  Laden,  Speichern  und Löschen eines Files.  Um eine
+File  aus  dem  Auswahlfeld  in  der  Mitte  zwischen  den beiden
+Textfeldern in das untere Textfeld zu kopieren, genügt es mit der
+Maus  auf  gewünschte  File  einmal  zu  klicken.  Wenn Sie einen
+Doppelklick  ausführen,  so  wird  automatisch  die Ladeoperation
+gewählt.
+
+ Da   das   Auswahlfeld   nur   sieben   Einträge  fassen  kann,
+Verzeichnisse  jedoch  meist  mehr  Einträge  haben,  besteht die
+Möglichkeit mit den Feldern Up, A-Up, A-Down und Down die Anzeige
+nach   oben  und  unten  zu  verschieben.   Das  "A"  steht  für
+alphanumerisch,  und bedeutet, daß zum nächsten Anfangsbuchstaben
+im Display gesprungen wird.
+
+ Im  unteren  Abschnitt existieren noch die Felder Add.  und Sub.
+Wenn sie sich im Instrumentenmodus befinden, werden hinter diesen
+Feldern die bereits geladen Samples, sowie die noch freien Plätze
+mit  ihrer  Nummer angezeigt.  ALLE Lade- und Speicheroperationen
+werden   immer  in  Bezug  auf  das  hier  angezeigte  Instrument
+durchgeführt.   Befindet  sich  bereits  ein  Instrument an einem
+Speicherplatz,  so  wird  es  durch  die  nächste  Ladeoperation
+überschrieben.    Überprüfen   sie  also  vor  dem  Laden  Ihre
+Einstellung.
+
+ Desweiteren  befinden  sich  noch  Speicheranzeigen,  sowie  ein
+Infofeld  im  Requester,  deren Bedeutung sich von selbst ergeben
+dürfte.
+
+
+
+Abschnitt 5.0: Der Optimizer ­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­
+
+ --- Grundsätzliches
+
+ Der Optimizer dient dazu, die interne Songstruktur, sowie dessen
+Aufbau  zu  optimieren.   Der Vorgang ist weitgehend automatisch,
+und   bedarf   deshalb   keiner  ausgedehnten  Beschreibung.   Im
+Folgenden  wird  jede Funktion kurz umrißen, um die Auswirkung zu
+verdeutlichen.   In jedem Fall ist nach dem Optimieren zu prüfen,
+ob das Lied noch genauso klingt, wie zuvor.
+
+
+ --- 5.1 Kill Instrument Gaps
+
+ Diese  Funktion versucht alle Instrumentdaten so eng wie möglich
+zu  packen.   Lücken  werden  elemeniert,  und  die  Instrumente
+beginnen alle bei Eintrag $01.
+
+
+ --- 5.2 Kill Pattern Gaps
+
+ Diese  Funktion elemeniert alle ungenutzten Lücken im NoteTable.
+Alle verwendeten Patterns liegen danach hintereineinder.
+
+
+ --- 5.3 Transpose Finder
+
+ Diese    Funktion    sucht   alle   Sound-   und   Notetranspose
+Möglichkeiten,  und  trägt  Sie  im  OverTable  ein.  Nach dieser
+Funktion   sollten  die  beiden  zuvor  beschriebenen  Funktionen
+angewandt werden.
+
+
+ --- 5.4 Optimize All
+
+ Hier   werden   nur   die  anderen  Optimierungen  in  richtiger
+Reihenfolge aufgerufen.
+
+
+ --- 5.5 Kill Double Pattern
+
+ Alle Patterns, die doppelt vorkommen, werden elemeniert.  Danach
+sind die beiden ersten Funktionen aufzurufen.
+
+
+ --- 5.6 Split OverTable Steps
+
+ In dieser  Funktion  wird versucht, die Pattens zu teilen, sodaß
+weniger  Noten  pro  Pattern  verwendet werden.  Dadurch wird dir
+Chance, daß die anderen Funktionen erfolgreich sind, erhöht.
+
+
+ --- 5.7 Expand Song
+
+ Hierbei wird der Song im wahrsten Sinne des Wortes de-optimiert.
+Alle  Transpose  werden entfernt, und alle Pattern der Reihe nach
+numerisch  sortiert.   Diese  Funktion  ist  wie  die letzte eine
+Hilfsfunktion  um  die  Algorithmen  der  anderen  Funktionen  zu
+beschleunigen und zu vereinfachen.
+
+
+Abschnitt 6.0: Die globalen Gadgets ­­­­­­­­­­­­­­­­­­­­­­­­­­­­­
+
+
+ --- Die Global Gadgets
+
+ Unter  jedem  der  drei Bildschirme binden sich 14 Gadgets.  Mit
+diesen  wird  zwischen  den  drei  Bildschirmen umgeschaltet, der
+Filerequester  und  das  Optimizer-Men  eingeblendet,  sowie  der
+SongPlayer kontroliert.
+
+
+ --- SongPlayer Kontrollen
+
+ Die  Gadgets StartPlay, StopPlay, Begin, End, FBW und FFW dienen
+dazu  ein  Lied  zu  starten  bzw.  an verschiedene Positionen zu
+spulen.    FBW   bedeutet   dabei  FastBackWard  und  spult  eine
+OverTableZeile  zurück.   FFW  heißt analog FastForWard und spult
+eine Zeile vor.
+
+
+ --- Menü Selektoren
+
+ Mit den Gadgets Sequencer, Pattern Ed, Instruments, DiskMenu und
+Optimizer  wird  zwischen  den  verschiedenen Menüs umgeschaltet.
+Dies  geschieht entweder durch Klicken in das entsprechende Feld,
+oder  durch  Drücken der Taste ALT plus dem ersten Buchstaben des
+Gadgettextes.
+
+
+ --- Verschiedenes
+
+ Ganz  rechts  befinden  sich  die vier Felder Delete All, About,
+Help  und  Quit  Prg.   Delete  All  löschte  alle  Tabellen  und
+Liedinformation.   Man  kann  diese Funktion durch Anklicken oder
+durch  Drücken der Tasten ALT + Del aufrufen.  About zeigt einige
+Informationen   zum   Programm  an.   Der  Aufruf  erfolgt  durch
+anklicken oder durch die Tasten ALT-Help.
+
+ 'ALT-Shift-Help'  öffnet  ein  Textwindow.   In  Ihm  wird  eine
+Hilfestellung  für  die  Tastenbelegung angezeigt.  Der Text kann
+durch  das ProptionalGadget oder durch die Cursortasten gescrollt
+werden.
+
+ 'Quit Prg' verläßt das Program.  Durch die Maus oder durch ALT-Q
+wird diese Funktion aufgerufen.
+
+
+Anhang A:  Tastaturbelegung zu Sonic Arranger V 1.3 ­­­­­­­­­­­­­
+
+
+ --- Globale Tasten ( in allen Screens ) ------------------------
+
+ ?                       `                      |  ShowColors on/off
+ ß   Polyphone on/off    ´ Songfollower on/off  \  Filter on/off
+
+ *  Patternplay on/off   Ä  Reststart song      ^  Go to end
+ +  Play on/off          ä  FastBackWard        #  fastForWard
+
+  Keypad 1-4   Voices on/off
+  Keypad 5-9   Octaves
+
+
+ --- Sequencer --------------------------------------------------
+
+   Return      go Pattern Ed
+   i/o         Pattern Length       p/ü      OverTableLen
+   j/k         WhichSong            i/ö      NumofSongs
+   n/m         SongSpeed            ,/.      IrqRate
+
+   KP-shift 1-4  SwapTrack Voice 1
+   KP-alt   1-4  SwapTrack Voice 2
+   KP  0    Insert OT-Line
+   KP  .    Delete OT-Line
+
+   f1    WhichStep                  F1
+   f2    StartStep                  F2
+   f3    StopStep                   F3
+   f4    RepeatStep                 F4
+   f5    Start/Stop Song            F5
+   f6    Block Start/Stop           F6    Block Unmark
+   f7    Block Cut                  F7
+   f8    Block Copy                 F8    Block Insert
+   f9    Prepare Position           F9    Prepare Block
+   f10                              F10
+
+ --- Pattern ----------------------------------------------------
+
+   Return      go Instrument ed
+   Esc         go Sequencer
+   ~           Get Seq Pos
+   shift-~     Toggle 'Use defaults'
+   ctrl-~      One-Shot Akkord-Generator start
+   alt-~       Toggle 'Poly-Row'-Modus
+   Tab         Get PlayPos
+
+   f1    InstNum +                  F1    Arpeggio +
+   f2       "    -                  F2       "     -
+   f3    Effect  +                  F3    Effect Val +
+   f4       "    -                  F4       "     -
+   f5    Jump                       F5    Quantum +
+   f6    TransLink                  F6    Quantum -
+   f7    BlockMark                  F7    BlockUnMark
+   f8    Copy                       F8    Clear
+   f9    RollUp                     F9    RollDown
+   f10   EditUp                     F10   Block Echo
+
+
+ --- Instrument Editor ------------------------------------------
+
+   Return      go Pattern Ed
+   Esc         go Sequencer
+
+   Cursor      Scroll Waveform
+ shift +
+   C           ClearWave            i/o   Repeat +/-
+   Q           Square               j/k   Amplitude +/-
+   L           Line                 n/m   Skip +/-
+   S           Sinus                ,/.   CopyFrom +/-
+   R           Ramp                 -     CopyInst
+   T           Triangle             Del   ClearInst
+   D / U       Sample Down / UP
+   E           ExpandWave
+
+   f1    InstNum +                  F1
+   f2       "    -                  F2
+   f6    Wave                       F6
+   f7    Effect                     F7
+   f8    Adsr                       F8
+   f9    Amf                        F9
+   f10   Arpeditor                  F10
+
+
+ --- Disk Menu --------------------------------------------------
+
+   Return   Edit Filename
+shift-"     Edit Drawer
+Cursor
+
+   f1    InstNum +                  F1
+   f2       "    -                  F2
+   f3    Load                       F3
+   f4    Save                       F4
+   f5    Delete                     F5
+   f6    Play Start/Stop            F6
+   f7    ParentDir                  F7
+   f8    Go Module Directory        F8
+   f9    Go IFF 8SVX Data Directory F9
+   f10   Go Instrument Data Dir.    F10
+
+
+
+
+Anhang B : Die Bildschirmaufteilung ­­­­­­­­­­­­­­­­­­­­­­­­­­­­­
+
+ Es  befinden sich die Bilder auf der Diskette.  Sie können durch
+Doppelklick auf das entsprechende Icon angezeigt werden.
+
+
+
+
+Anhang C  ­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­
+
+ --- Binäres oder Duales Zahlensystem
+
+  In  diesem  Zahlensystem werden Zahlen in Bezug auf die Basis 2
+dargestellt,  d.h.   es  werden nur die Zahlen 0 und 1 verwendet.
+Jede Stelle einer Binärzahl kann also nur zwei Zustände annehmen,
+die  Ziffern 0 und 1 .  Im Gegensatz dazu kann jede Dezimalstelle
+genau 10 verschiedene Zustände annehmen, die Ziffern 0 bis 9.  Da
+das  Binärsystem  nur  zwei Zustände hat, sind die Binärzahlen im
+Vergleich zu anderen Zahlensystem viel länger.
+
+ Beispiel:
+
+ %0000_0001_1101_0110  steht  für  die  Dezimalziffer  470.   Man
+erhält  diese  Zahl  indem  man jede Ziffer mit Ihrem Stellenwert
+multipliziert.   Dabei steht die rechteste Ziffer einer Binärzahl
+für  den Wert 2 ^ 0 = 1, die nächste Ziffer links davon für 2 ^ 1
+=  2,  die  nächste  für  2  ^  2 = 4 und so weiter bis zur n-ten
+Ziffer,  die  für  2 ^ n steht.  So würde die Binärzahl %1011 wie
+folgt decodiert werden :
+
+   %1011 =
+   1 * 2^3  + 0 * 2^2  + 1 * 2^1 + 1 * 2^0 =
+   1 * 8    + 0 * 4    + 1 * 2   + 1 * 1   =
+   8        + 0        + 2       + 1       = 11
+
+
+ %1011  ist  somit  das  binäre  Equivalent  zur  Dezimalzahl 11.
+Analog  verfährt  man  bei  längeren Zahlen.  Wie man sich leicht
+denken kann, wird diese Umrechnung natürlich immer umständlicher.
+Somit  verwendet  man  in  der  Computertechnik ein Zahlenformat,
+welches  sich  leicht  in Binärzahlen umwandeln läßt, und bei dem
+die   Umrechnung   in  Dezimalzahlen  nur  mit  geringem  Aufwand
+verbunden ist -- das Hexadezimalsystem.
+
+
+
+ --- Hexadezimales System
+
+ Hexadezimale  Zahlen  werden zur Basis 16 dargestellt, daß heißt
+jede  Stelle  kann  16  verschiedene Zustände annehmen.  Dies be-
+deutet  jedoch,  daß  die  Ziffern 0 bis 9 nicht mehr ausreichen.
+Zur  Darstellung  der  Zustände  10  bis  15  werden  deshalb die
+Buchstaben A bis F verwendet.
+
+ Beispiel:
+
+ $1F  steht für die Dezimalzahl 31.  Man erechnet die Dezimalzahl
+ähnlich  wie bei den Binärzahlen.  Der Unterschied ist jedoch das
+die  rechte  Ziffer  für  den  Wert 16^0 steht, die nächste linke
+Ziffer für 16^1, die nächste für 16^2 und so weiter.
+
+   Beispiele:
+
+   $2A3C =
+   2 * 16^3  + A  * 16^2 + 3 * 16^1 + C  * 16^0 =
+   2 * 4096  + 10 * 256  + 3 * 16   + 12 * 1    =
+   8192      + 2560      + 48       + 12        =
+   10812
+
+   $F3 =
+   F  * 16^1 + 3  * 16^0 =
+   15 * 16   + 3  * 1    =  240 + 3  = 243
+
+ Die  Beziehung zum Binärsystem ergibt sich, wenn man sich einmal
+ein  Byte  im Binärsystem anschaut.  Ein Byte besteht genau aus 8
+Bit,  das  heißt  aus  8 Binärstellen.  Ein Byte mit dem Wert 163
+sieht  binär  so  %11000011, hexadezimal so $A3 aus.  Rechnet man
+die  oberen  und  unteren  vier Stellen der Binärzahl getrennt in
+Dezimal  um,  so  erhält  man %1100 = 10 und %0011 = 3.  Die Zehn
+würde  im  hexadezimal System als 'A' dargestellt.  Setzt man nun
+beide  Ergebnisse  zusammen, erhält man A3 und das entspricht der
+Hexadezimaldarstellung.   So  läßt  sich für all Binärzahlen ver-
+fahren.  Das Verfahren läßt sich zudem auch umdrehen.  Man erhält
+somit für
+
+   $2BF4 =  % 0010 1101 1111 0100.
+
+ Doch  kann man mit Hexadezimalen bzw.  Binärzahlen auch negative
+Zahlen  darstellen.   Dies  braucht man zum Beispiel um mit einem
+Effekt  einen  Ton  noch  oben  (positiv)  oder  auch  nach unten
+(negativ) zu ziehen.
+
+ Kann  eine  Zahl  entweder positiv oder negativ sein, so erkennt
+man  die  negative  Binärzahl ganz einfach daran, daß die höchste
+Stelle  1  ist.   %1111  1110  wäre z.B.  eine negative Zahl.  Im
+hexadezimalen  System  sähe sie so aus $FE.  Doch welche Zahl ist
+das  ?   Man  erhält  sie, indem man auf die größte mit n Stellen
+darstellbare Binär- bzw.  Hex-Zahl eine 1 addiert, und von der zu
+bestimmenden  Zahl  abzieht,  wie von einer vorzeichenlosen Zahl.
+Das  hört sich komplizierter an, als es ist.  So folgt aus obigem
+Beispiel :
+
+ %11111110   ist   achtstellig.   Addiert  man  auf  die  größte
+achtstellige   Binärzahl   %11111111  eine  1,  so  erhält  man
+%100000000.
+
+   % 1111 1110 - %1 0000 0000    =
+         254   -     256         =
+                                 = -2
+
+ $FE  ist  zweistellig.  Die größte zweistellige Hexzahl ist $FF.
+Addiert man eine 1 erhält man $100.
+
+   $ FE - $100 =
+    254 - 256  =  -2
+
+
+
+ --- Kurze Umrechnungstabelle
+
+   $20 = 32    |  $1c = 28   |  $0e = 14        | $fe = -2 / 254
+   $1f = 31    |    ....     |    ...           | $fd = -3 / 253
+   $1e = 30    |  $10 = 16   |  $00 = 0         |     ...
+   $1d = 29    |  $0f = 15   |  $ff = -1 / 255  | $f0 = -16/ 248
+
+
+
+
+Anhang   D ­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­
+
+--- Der Replayer
+
+ Der  Assembler  Sourcecode  für  den  Replayer befindet sich auf
+Diskette.   Er ist ausreichend dokumentiert, und sollte für jeden
+Assemblerprogrammierer verständlich sein.
+
+ Ein  Fähigkeit  des  Replayers,  nämlich das Einfügen von Sound-
+Effekten in das laufende Lied.  Anwendungen in diesem Sinne wären
+zum  Beispiel  Schüsse,  Explosionen  oder ähnliches.  Allerdings
+sind  hierfür  die  Kenntniss  des  internen  Notenaufbaus, sowie
+einige Richtlinien bei der Liedkomposition zu beachten.
+ Fangen  wir  mit  dem  Einfachen  an,  der  Liedkomposition.  Da
+SonicArranger  versucht  möchlichst  optimal zu speichern, werden
+alle  nicht benötigten Instrumente beim Speichern ausgespart.  Um
+dies  zu  vermeiden,  denn  man  möchte  ja seine Explosionen und
+Effekte mitabspeichern, kann man nun folgendes machen :
+ Man  erhöht  den  'Num of Songs' Zähler im Sequencer um Eins und
+legt damit ein weiteres Lied an.  Nur enthält diesmal dieses Lied
+ausschließlich  Dummynoten  mit  den  Instrumentennummern, die in
+jedem  Fall  mitabgespeichert  werden müssen.  SonicArranger wird
+nun  während  des  Speicherns  das  Modul  und  alle seine Lieder
+analysieren,   und   dabei  die  in  den  Dummynoten  angegebenen
+Instrumente ebenfalls mitspeichern.
+ Um  die  im  Modul  gespeicherten  Instrumente in Ihrem Programm
+benutzen  zu können, müssen Sie sich des 'SynthEffekt' Einsprungs
+des  Replayers  bedienen.   Diese  Routine wird mit einer Note in
+Register  d0  und  der  Stimmennummer  in  d1  angesprungen.  Die
+Stimmennummer darf im Bereich von Null bis Drei liegen.  Die Note
+ist wie folt aufgebaut:
+
+
+        $00 00 0 000  <-- Langwort
+         \| \| | |
+          |  | | |_ Effektnummer und seine Parameter
+          |  | |
+          |  | |_ Arpeggionummmer  ( 0 - 3 )
+          |  |
+          |  |_ Instrumentnummer ( 1 - 255 )
+          |
+          |_ Notenwert  ( 1 - 121)
+
+ Der  Aufruf  von SynthEffekt unterbricht die laufende Tonausgabe
+der  angegeben Stimme um die gewünschte Note zu spielen.  Mit der
+nächsten  Note  des Liedes wird mit der ursprünglichen Tonausgabe
+fortgefahren.   Wird  dauerhafte  Kontrolle  über eine Stimme des
+Amigas   gewünscht,  muß  das  entsprechende  Flag  im  Replayer
+gelöscht.  ( s.  Replayer.asm )
+ Es sind sowohl Beispiele für Assembler, asl auch C Programmierer
+auf der Diskette.
+
+
+
+Anhang   E ­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­­
+
+Die Programmierer über das Programm
+
+Unsere  einschlägigen  Erfahrungen  mit  anderen Musik Programmen
+zeigten uns, daß ein Replayer noch so gut sein kann, und trotzdem
+aufgrund  eines mangelhaften Editors nicht den Weg zum Profi-User
+findet.   Aus  diesem Grunde haben wir vor ca.  zwei Jahren damit
+begonnen  ein  Musikprogramm  zu  entwickeln  das mehrere von uns
+gesetzte  Standard's  erfüllt.   Wir  wollten  von  Anfang an ein
+Programm entwickeln, das folgende Fähigkeiten besitzt:
+
+- eine sinnvolle Anordnung sämtlicher Bedienungs Elemente.
+- volle Tastatur Steuerung.
+- voll MultiTasking fähig und absturzsicher.
+- volle  Ausnutzung  der  Sound  Hardware  bei minimalem Speicher
+  Bedarf.
+- automatisches  Optimizer  System,  welches den Song's auf einen
+  minimale  Größe   bringt, ohne  den Song zu crunchen (optimiert
+  ablauffähig !!)
+- maximale  Übersicht, daß  heisst alle  Parameter Teile in einem
+  Screen.
+
+ Desweiteren  war  es  für  uns sehr wichtig, sicherzustellen, da
+unser  Programm  auf  wirklch  jedem  Amiga  bei jeder beliebigen
+Konfiguration  und  jeder  beliebigen Kickstart Version lauffähig
+ist, was leider nicht viele Programme von sich behaupten können.
+
+ Allerdings  erwarten  wir  von  den Benutzern, daß Sie sich auch
+fair  verhalten.   Wer das Programm benutzt, und für seine Spiele
+oder  ähnliches  einsetzt,  der sollte es sich auch kaufen.  Ganz
+abgesehen  davon,  daß  er  damit in den Genuß von Updates kommt.
+Auch  ermöglicht  er  uns,  weiter  Programme  für  den  Amiga zu
+schreiben.   Dies  geht  nämlich nur, wenn die Erlöse ausreichen,
+davon auch leben zu können.
+
+ Schülern  oder  Studenten können eine 50 % Rabatt Version direkt
+bei  uns  bestellen.   Wir  möchten  das jedem, der SonicArranger
+benutzt  und  eben  Schüler  oder  Student  ist, nahelegen dieses
+Angebot  wahrzunehmen.   Ist  es  denn nicht besser, Geld für ein
+sinnvolles  Tool  auszugeben,  anstatt  es für sinn- und hirnlose
+Spiele  zum  Fenster  hinauszuwerfen?   Ein  Spiel  wird  schnell
+langweilig,  ein Tool ist jedoch ein kreatives Werkzeug, daß Euch
+hilft musikalische Ideen umzusetzen.
+
+
+
+
+Wir danken vielen hilfreichen Freunden:
+
+   Markus Forschler     ( für das viele Testen, und für die
+                          vielen Verbesserungs vorschläge )
+
+   Michael Wanger       ( für einige Demo Musiken )
+
+   Mark Oliver Spengler ( danke für die Tips )
+
+   Karsten Obarski      ( für  einige  gute  Vorschläge, die in
+                          unserer  Update  Version  vieleicht
+                          berücksichtig werden.  )
+
+   Stefan Böhm          ( für das Logo )
+
+   Jean Michel Jarre &  ( für die tolle Background Musik die wir
+   Vangelis               während  der  Arbeit  hörten. ( insbe-
+                          sonders beim tippen dieser Anleitung ))
+
+
+
+
+      BrainTrace Design im Jahre 1991
+

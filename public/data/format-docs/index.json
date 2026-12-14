@@ -1,0 +1,950 @@
+{
+ "amf": [
+  {
+   "title": "Format specification: Advanced Module Format (.amf)",
+   "source": "web",
+   "language": "en",
+   "file": "amf/Advanced Module Format (.amf).txt"
+  }
+ ],
+ "ams": [
+  {
+   "title": "Format specification: Velvet Studio v2.2, Advanced Module System (.ams)",
+   "source": "web",
+   "language": "en",
+   "file": "ams/Velvet Studio v2.2, Advanced Module System (.ams).txt"
+  }
+ ],
+ "aProSys": [
+  {
+   "title": "AProSys.doc",
+   "source": "hdf",
+   "language": "en",
+   "file": "aProSys/AProSys.doc.txt"
+  },
+  {
+   "title": "Aprosys.readme",
+   "source": "hdf",
+   "language": "en",
+   "file": "aProSys/Aprosys.readme.txt"
+  }
+ ],
+ "artOfNoise": [
+  {
+   "title": "Format specification: Art Of Noise (.aon)",
+   "source": "web",
+   "language": "en",
+   "file": "artOfNoise/Art Of Noise (.aon).txt"
+  }
+ ],
+ "deltaMusic1": [
+  {
+   "title": "DeltaMusic.doc",
+   "source": "hdf",
+   "language": "en",
+   "file": "deltaMusic1/DeltaMusic.doc.txt"
+  }
+ ],
+ "deltaMusic2": [
+  {
+   "title": "DeltaMusicII.doc",
+   "source": "hdf",
+   "language": "en",
+   "file": "deltaMusic2/DeltaMusicII.doc.txt"
+  }
+ ],
+ "digiBooster": [
+  {
+   "title": "Format specification: DIGI Booster v1.6 (.digi)",
+   "source": "web",
+   "language": "en",
+   "file": "digiBooster/DIGI Booster v1.6 (.digi).txt"
+  }
+ ],
+ "digitalMugician": [
+  {
+   "title": "DigitalMugician-manual-1990-OCR",
+   "source": "web",
+   "language": "en",
+   "file": "digitalMugician/DigitalMugician-manual-1990-OCR.txt"
+  }
+ ],
+ "dmf": [
+  {
+   "title": "Format specification: X-Tracker, Delusion Digital Music Format v4 (.dmf)",
+   "source": "web",
+   "language": "en",
+   "file": "dmf/X-Tracker, Delusion Digital Music Format v4 (.dmf).txt"
+  }
+ ],
+ "dss": [
+  {
+   "title": "DSS.Doc",
+   "source": "hdf",
+   "language": "en",
+   "file": "dss/DSS.Doc.txt"
+  }
+ ],
+ "earAche": [
+  {
+   "title": "EarAche.doc",
+   "source": "hdf",
+   "language": "en",
+   "file": "earAche/EarAche.doc.txt"
+  },
+  {
+   "title": "EarAcheTips.doc",
+   "source": "hdf",
+   "language": "en",
+   "file": "earAche/EarAcheTips.doc.txt"
+  }
+ ],
+ "faceTheMusic": [
+  {
+   "title": "INHALT",
+   "source": "hdf",
+   "language": "de",
+   "file": "faceTheMusic/INHALT.txt"
+  },
+  {
+   "title": "NEUHEITEN",
+   "source": "hdf",
+   "language": "de",
+   "file": "faceTheMusic/NEUHEITEN.txt"
+  }
+ ],
+ "far": [
+  {
+   "title": "Format specification: Farandole Composer (.far)",
+   "source": "web",
+   "language": "en",
+   "file": "far/Farandole Composer (.far).txt"
+  }
+ ],
+ "fastTracker2": [
+  {
+   "title": "FastTracker2-2.08-manual",
+   "source": "web",
+   "language": "en",
+   "file": "fastTracker2/FastTracker2-2.08-manual.txt"
+  }
+ ],
+ "fcBsi": [
+  {
+   "title": "FutureComposerBSI.readme",
+   "source": "hdf",
+   "language": "en",
+   "file": "fcBsi/FutureComposerBSI.readme.txt"
+  }
+ ],
+ "format669": [
+  {
+   "title": "Format specification: Composer 669 (.669)",
+   "source": "web",
+   "language": "en",
+   "file": "format669/Composer 669 (.669).txt"
+  }
+ ],
+ "fredEditor": [
+  {
+   "title": "FredEditor.doc",
+   "source": "hdf",
+   "language": "en",
+   "file": "fredEditor/FredEditor.doc.txt"
+  },
+  {
+   "title": "README.TXT",
+   "source": "hdf",
+   "language": "en",
+   "file": "fredEditor/README.TXT"
+  }
+ ],
+ "futureComposer": [
+  {
+   "title": "FutureComposer.doc",
+   "source": "hdf",
+   "language": "en",
+   "file": "futureComposer/FutureComposer.doc.txt"
+  },
+  {
+   "title": "FutureComposer1.2-Superserions",
+   "source": "web",
+   "language": "en",
+   "file": "futureComposer/FutureComposer1.2-Superserions.txt"
+  }
+ ],
+ "gdm": [
+  {
+   "title": "Format specification: General Digital Music (.gdm)",
+   "source": "web",
+   "language": "en",
+   "file": "gdm/General Digital Music (.gdm).txt"
+  }
+ ],
+ "hivelyAHX": [
+  {
+   "title": "Format specification: Abyss' Highest eXperience (.ahx)",
+   "source": "web",
+   "language": "en",
+   "file": "hivelyAHX/Abyss' Highest eXperience (.ahx).txt"
+  },
+  {
+   "title": "HivelyTracker Documentation",
+   "source": "web",
+   "language": "en",
+   "file": "hivelyAHX/commandref.html.txt"
+  },
+  {
+   "title": "HivelyTracker Documentation",
+   "source": "web",
+   "language": "en",
+   "file": "hivelyAHX/getstarted.html.txt"
+  },
+  {
+   "title": "HivelyTracker Documentation",
+   "source": "web",
+   "language": "en",
+   "file": "hivelyAHX/index.html.txt"
+  },
+  {
+   "title": "HivelyTracker Documentation",
+   "source": "web",
+   "language": "en",
+   "file": "hivelyAHX/introduction.html.txt"
+  },
+  {
+   "title": "HivelyTracker Documentation",
+   "source": "web",
+   "language": "en",
+   "file": "hivelyAHX/keyref.html.txt"
+  },
+  {
+   "title": "HivelyTracker Documentation",
+   "source": "web",
+   "language": "en",
+   "file": "hivelyAHX/mixingnotes.html.txt"
+  }
+ ],
+ "hivelyHVL": [
+  {
+   "title": "HivelyTracker Documentation",
+   "source": "web",
+   "language": "en",
+   "file": "hivelyHVL/commandref.html.txt"
+  },
+  {
+   "title": "HivelyTracker Documentation",
+   "source": "web",
+   "language": "en",
+   "file": "hivelyHVL/getstarted.html.txt"
+  },
+  {
+   "title": "HivelyTracker Documentation",
+   "source": "web",
+   "language": "en",
+   "file": "hivelyHVL/index.html.txt"
+  },
+  {
+   "title": "HivelyTracker Documentation",
+   "source": "web",
+   "language": "en",
+   "file": "hivelyHVL/introduction.html.txt"
+  },
+  {
+   "title": "HivelyTracker Documentation",
+   "source": "web",
+   "language": "en",
+   "file": "hivelyHVL/keyref.html.txt"
+  },
+  {
+   "title": "HivelyTracker Documentation",
+   "source": "web",
+   "language": "en",
+   "file": "hivelyHVL/mixingnotes.html.txt"
+  }
+ ],
+ "ice": [
+  {
+   "title": "Format specification: Soundtracker v2.6 & IceTracker (.st26)",
+   "source": "web",
+   "language": "en",
+   "file": "ice/Soundtracker v2.6 & IceTracker (.st26).txt"
+  }
+ ],
+ "imf": [
+  {
+   "title": "Format specification: Imago Orpheus Music Editor v1.0 (.imf)",
+   "source": "web",
+   "language": "en",
+   "file": "imf/Imago Orpheus Music Editor v1.0 (.imf).txt"
+  }
+ ],
+ "it": [
+  {
+   "title": "Format specification: Impulse Tracker (.it)",
+   "source": "web",
+   "language": "en",
+   "file": "it/Impulse Tracker (.it).txt"
+  }
+ ],
+ "jamCracker": [
+  {
+   "title": "JamCrackerPro.doc",
+   "source": "hdf",
+   "language": "en",
+   "file": "jamCracker/JamCrackerPro.doc.txt"
+  }
+ ],
+ "jasonPage": [
+  {
+   "title": "Format specification: Jason Page (jpn., smp.)",
+   "source": "web",
+   "language": "en",
+   "file": "jasonPage/Jason Page (jpn., smp.).txt"
+  }
+ ],
+ "klystrack": [
+  {
+   "title": "README",
+   "source": "web",
+   "language": "en",
+   "file": "klystrack/README.md.txt"
+  },
+  {
+   "title": "Clipboard",
+   "source": "web",
+   "language": "en",
+   "file": "klystrack/wiki__Clipboard.md.txt"
+  },
+  {
+   "title": "Commands",
+   "source": "web",
+   "language": "en",
+   "file": "klystrack/wiki__Commands.md.txt"
+  },
+  {
+   "title": "Effects",
+   "source": "web",
+   "language": "en",
+   "file": "klystrack/wiki__Effects.md.txt"
+  },
+  {
+   "title": "FAQ",
+   "source": "web",
+   "language": "en",
+   "file": "klystrack/wiki__FAQ.md.txt"
+  },
+  {
+   "title": "Features",
+   "source": "web",
+   "language": "en",
+   "file": "klystrack/wiki__Features.md.txt"
+  },
+  {
+   "title": "Home",
+   "source": "web",
+   "language": "en",
+   "file": "klystrack/wiki__Home.md.txt"
+  },
+  {
+   "title": "InstrumentEditor",
+   "source": "web",
+   "language": "en",
+   "file": "klystrack/wiki__InstrumentEditor.md.txt"
+  },
+  {
+   "title": "IntroductionToTrackers",
+   "source": "web",
+   "language": "en",
+   "file": "klystrack/wiki__IntroductionToTrackers.md.txt"
+  },
+  {
+   "title": "KeyboardShortcuts",
+   "source": "web",
+   "language": "en",
+   "file": "klystrack/wiki__KeyboardShortcuts.md.txt"
+  },
+  {
+   "title": "ModuleImport",
+   "source": "web",
+   "language": "en",
+   "file": "klystrack/wiki__ModuleImport.md.txt"
+  },
+  {
+   "title": "PatternEditor",
+   "source": "web",
+   "language": "en",
+   "file": "klystrack/wiki__PatternEditor.md.txt"
+  },
+  {
+   "title": "SequenceEditor",
+   "source": "web",
+   "language": "en",
+   "file": "klystrack/wiki__SequenceEditor.md.txt"
+  },
+  {
+   "title": "Tutorials",
+   "source": "web",
+   "language": "en",
+   "file": "klystrack/wiki__Tutorials.md.txt"
+  }
+ ],
+ "markII": [
+  {
+   "title": "MarkII_help.txt",
+   "source": "hdf",
+   "language": "en",
+   "file": "markII/MarkII_help.txt"
+  }
+ ],
+ "mdl": [
+  {
+   "title": "Format specification: Digitrakker v1.1 (.mdl)",
+   "source": "web",
+   "language": "en",
+   "file": "mdl/Digitrakker v1.1 (.mdl).txt"
+  }
+ ],
+ "med_mmd0": [
+  {
+   "title": "MED.doc",
+   "source": "hdf",
+   "language": "en",
+   "file": "med_mmd0/MED.doc.txt"
+  },
+  {
+   "title": "History",
+   "source": "hdf",
+   "language": "en",
+   "file": "med_mmd0/History.txt"
+  },
+  {
+   "title": "ReadMe",
+   "source": "hdf",
+   "language": "en",
+   "file": "med_mmd0/ReadMe.txt"
+  },
+  {
+   "title": "MEDPlayer.doc",
+   "source": "hdf",
+   "language": "en",
+   "file": "med_mmd0/MEDPlayer.doc.txt"
+  },
+  {
+   "title": "MEDPlayerLib.DOC",
+   "source": "hdf",
+   "language": "en",
+   "file": "med_mmd0/MEDPlayerLib.DOC.txt"
+  },
+  {
+   "title": "MODPlayer.DOC",
+   "source": "hdf",
+   "language": "en",
+   "file": "med_mmd0/MODPlayer.DOC.txt"
+  }
+ ],
+ "med_mmd1": [
+  {
+   "title": "MED.doc",
+   "source": "hdf",
+   "language": "en",
+   "file": "med_mmd1/MED.doc.txt"
+  },
+  {
+   "title": "History",
+   "source": "hdf",
+   "language": "en",
+   "file": "med_mmd1/History.txt"
+  },
+  {
+   "title": "ReadMe",
+   "source": "hdf",
+   "language": "en",
+   "file": "med_mmd1/ReadMe.txt"
+  },
+  {
+   "title": "MEDPlayer.doc",
+   "source": "hdf",
+   "language": "en",
+   "file": "med_mmd1/MEDPlayer.doc.txt"
+  },
+  {
+   "title": "MEDPlayerLib.DOC",
+   "source": "hdf",
+   "language": "en",
+   "file": "med_mmd1/MEDPlayerLib.DOC.txt"
+  },
+  {
+   "title": "MODPlayer.DOC",
+   "source": "hdf",
+   "language": "en",
+   "file": "med_mmd1/MODPlayer.DOC.txt"
+  }
+ ],
+ "medley": [
+  {
+   "title": "MedleySoundEditor.doc",
+   "source": "hdf",
+   "language": "en",
+   "file": "medley/MedleySoundEditor.doc.txt"
+  },
+  {
+   "title": "xplay.readme",
+   "source": "hdf",
+   "language": "en",
+   "file": "medley/xplay.readme.txt"
+  },
+  {
+   "title": "atmos.readme",
+   "source": "hdf",
+   "language": "en",
+   "file": "medley/atmos.readme.txt"
+  },
+  {
+   "title": "birdfx.readme",
+   "source": "hdf",
+   "language": "en",
+   "file": "medley/birdfx.readme.txt"
+  },
+  {
+   "title": "combat.readme",
+   "source": "hdf",
+   "language": "en",
+   "file": "medley/combat.readme.txt"
+  },
+  {
+   "title": "imploder4.readme",
+   "source": "hdf",
+   "language": "en",
+   "file": "medley/imploder4.readme.txt"
+  },
+  {
+   "title": "msplay.readme",
+   "source": "hdf",
+   "language": "en",
+   "file": "medley/msplay.readme.txt"
+  }
+ ],
+ "mod": [
+  {
+   "title": "Format specification: Protracker (.mod)",
+   "source": "web",
+   "language": "en",
+   "file": "mod/Protracker (.mod).txt"
+  },
+  {
+   "title": "Format specification: Protracker effects (MODFIL12.TXT) (.mod)",
+   "source": "web",
+   "language": "en",
+   "file": "mod/Protracker effects (MODFIL12.TXT) (.mod).txt"
+  }
+ ],
+ "mt2": [
+  {
+   "title": "Format specification: MadTracker v2.0 (.mt2)",
+   "source": "web",
+   "language": "en",
+   "file": "mt2/MadTracker v2.0 (.mt2).txt"
+  }
+ ],
+ "mtm": [
+  {
+   "title": "Format specification: MultiTracker (.mtm)",
+   "source": "web",
+   "language": "en",
+   "file": "mtm/MultiTracker (.mtm).txt"
+  }
+ ],
+ "multiMediaSound": [
+  {
+   "title": "mms.doc",
+   "source": "hdf",
+   "language": "en",
+   "file": "multiMediaSound/mms.doc.txt"
+  }
+ ],
+ "musicLine": [
+  {
+   "title": "MlineEng",
+   "source": "web",
+   "language": "en",
+   "file": "musicLine/MlineEng.guide.txt"
+  }
+ ],
+ "musicMaker": [
+  {
+   "title": "MusicMakerV8.doc",
+   "source": "hdf",
+   "language": "en",
+   "file": "musicMaker/MusicMakerV8.doc.txt"
+  }
+ ],
+ "octamed_mmd0": [
+  {
+   "title": "MED.doc",
+   "source": "hdf",
+   "language": "en",
+   "file": "octamed_mmd0/MED.doc.txt"
+  },
+  {
+   "title": "History",
+   "source": "hdf",
+   "language": "en",
+   "file": "octamed_mmd0/History.txt"
+  },
+  {
+   "title": "ReadMe",
+   "source": "hdf",
+   "language": "en",
+   "file": "octamed_mmd0/ReadMe.txt"
+  },
+  {
+   "title": "MEDPlayer.doc",
+   "source": "hdf",
+   "language": "en",
+   "file": "octamed_mmd0/MEDPlayer.doc.txt"
+  },
+  {
+   "title": "MEDPlayerLib.DOC",
+   "source": "hdf",
+   "language": "en",
+   "file": "octamed_mmd0/MEDPlayerLib.DOC.txt"
+  },
+  {
+   "title": "MODPlayer.DOC",
+   "source": "hdf",
+   "language": "en",
+   "file": "octamed_mmd0/MODPlayer.DOC.txt"
+  }
+ ],
+ "octamed_mmd1": [
+  {
+   "title": "MED.doc",
+   "source": "hdf",
+   "language": "en",
+   "file": "octamed_mmd1/MED.doc.txt"
+  },
+  {
+   "title": "History",
+   "source": "hdf",
+   "language": "en",
+   "file": "octamed_mmd1/History.txt"
+  },
+  {
+   "title": "ReadMe",
+   "source": "hdf",
+   "language": "en",
+   "file": "octamed_mmd1/ReadMe.txt"
+  },
+  {
+   "title": "MEDPlayer.doc",
+   "source": "hdf",
+   "language": "en",
+   "file": "octamed_mmd1/MEDPlayer.doc.txt"
+  },
+  {
+   "title": "MEDPlayerLib.DOC",
+   "source": "hdf",
+   "language": "en",
+   "file": "octamed_mmd1/MEDPlayerLib.DOC.txt"
+  },
+  {
+   "title": "MODPlayer.DOC",
+   "source": "hdf",
+   "language": "en",
+   "file": "octamed_mmd1/MODPlayer.DOC.txt"
+  }
+ ],
+ "oktalyzer": [
+  {
+   "title": "Format specification: Oktalyzer (.okta)",
+   "source": "web",
+   "language": "en",
+   "file": "oktalyzer/Oktalyzer (.okta).txt"
+  }
+ ],
+ "plm": [
+  {
+   "title": "Format specification: Disorder Tracker 2 (.plm)",
+   "source": "web",
+   "language": "en",
+   "file": "plm/Disorder Tracker 2 (.plm).txt"
+  }
+ ],
+ "preTracker": [
+  {
+   "title": "PreTracker Help",
+   "source": "web",
+   "language": "en",
+   "file": "preTracker/PreTracker Help.txt"
+  }
+ ],
+ "pt36": [
+  {
+   "title": "Format specification: Protracker 2.3A & miscellaneous info (.mod)",
+   "source": "web",
+   "language": "en",
+   "file": "pt36/Protracker 2.3A & miscellaneous info (.mod).txt"
+  }
+ ],
+ "ptm": [
+  {
+   "title": "Format specification: Polytracker v2.03 (.ptm)",
+   "source": "web",
+   "language": "en",
+   "file": "ptm/Polytracker v2.03 (.ptm).txt"
+  }
+ ],
+ "pumaTracker": [
+  {
+   "title": "PumaTracker.doc",
+   "source": "hdf",
+   "language": "en",
+   "file": "pumaTracker/PumaTracker.doc.txt"
+  }
+ ],
+ "quartet": [
+  {
+   "title": "Format specification: Quartet ST",
+   "source": "web",
+   "language": "en",
+   "file": "quartet/Quartet ST.txt"
+  }
+ ],
+ "richardJoseph": [
+  {
+   "title": "Format specification: Richard Joseph Player (.sng, .ins)",
+   "source": "web",
+   "language": "en",
+   "file": "richardJoseph/Richard Joseph Player (.sng, .ins).txt"
+  }
+ ],
+ "rtm": [
+  {
+   "title": "Format specification: Real Tracker v1.12 (.rtm)",
+   "source": "web",
+   "language": "en",
+   "file": "rtm/Real Tracker v1.12 (.rtm).txt"
+  }
+ ],
+ "s3m": [
+  {
+   "title": "Format specification: Scream Tracker v3.20 (.s3m)",
+   "source": "web",
+   "language": "en",
+   "file": "s3m/Scream Tracker v3.20 (.s3m).txt"
+  },
+  {
+   "title": "Format specification: Scream Tracker v3.20 effects (.s3m)",
+   "source": "web",
+   "language": "en",
+   "file": "s3m/Scream Tracker v3.20 effects (.s3m).txt"
+  }
+ ],
+ "sidMon1": [
+  {
+   "title": "SidMon.doc",
+   "source": "hdf",
+   "language": "en",
+   "file": "sidMon1/SidMon.doc.txt"
+  },
+  {
+   "title": "Info-SIDMon.txt",
+   "source": "hdf",
+   "language": "en",
+   "file": "sidMon1/Info-SIDMon.txt"
+  },
+  {
+   "title": "SIDMonFinal.doc",
+   "source": "hdf",
+   "language": "en",
+   "file": "sidMon1/SIDMonFinal.doc.txt"
+  },
+  {
+   "title": "Info-SIDMonFinal.txt",
+   "source": "hdf",
+   "language": "en",
+   "file": "sidMon1/Info-SIDMonFinal.txt"
+  }
+ ],
+ "sonicArranger": [
+  {
+   "title": "SonicArrangerEng.doc",
+   "source": "hdf",
+   "language": "en",
+   "file": "sonicArranger/SonicArrangerEng.doc.txt"
+  },
+  {
+   "title": "SonicArrangerGer.doc",
+   "source": "hdf",
+   "language": "de",
+   "file": "sonicArranger/SonicArrangerGer.doc.txt"
+  },
+  {
+   "title": "ReadMe",
+   "source": "hdf",
+   "language": "en",
+   "file": "sonicArranger/ReadMe.txt"
+  }
+ ],
+ "sonixMusicDriver": [
+  {
+   "title": "Sonix.doc",
+   "source": "hdf",
+   "language": "en",
+   "file": "sonixMusicDriver/Sonix.doc.txt"
+  }
+ ],
+ "soundFactory": [
+  {
+   "title": "Kurzinfo.doc",
+   "source": "hdf",
+   "language": "de",
+   "file": "soundFactory/Kurzinfo.doc.txt"
+  },
+  {
+   "title": "snr.doc",
+   "source": "hdf",
+   "language": "en",
+   "file": "soundFactory/snr.doc.txt"
+  }
+ ],
+ "soundfx": [
+  {
+   "title": "Format specification: SoundFX v1.3 (.sfx)",
+   "source": "web",
+   "language": "en",
+   "file": "soundfx/SoundFX v1.3 (.sfx).txt"
+  }
+ ],
+ "soundMon": [
+  {
+   "title": "BPSoundMon.doc",
+   "source": "hdf",
+   "language": "en",
+   "file": "soundMon/BPSoundMon.doc.txt"
+  }
+ ],
+ "startrekkerAM": [
+  {
+   "title": "Format specification: Startrekker (.mod)",
+   "source": "web",
+   "language": "en",
+   "file": "startrekkerAM/Startrekker (.mod).txt"
+  }
+ ],
+ "stm": [
+  {
+   "title": "Format specification: Scream Tracker v1.0 (.stm)",
+   "source": "web",
+   "language": "en",
+   "file": "stm/Scream Tracker v1.0 (.stm).txt"
+  }
+ ],
+ "stoneTracker": [
+  {
+   "title": "StoneTracker_E",
+   "source": "web",
+   "language": "en",
+   "file": "stoneTracker/StoneTracker_E.Guide.txt"
+  }
+ ],
+ "stx": [
+  {
+   "title": "Format specification: STMIK v1.1 (.stx)",
+   "source": "web",
+   "language": "en",
+   "file": "stx/STMIK v1.1 (.stx).txt"
+  }
+ ],
+ "symphoniePro": [
+  {
+   "title": "Symphonie",
+   "source": "web",
+   "language": "de",
+   "file": "symphoniePro/Symphonie.guide.txt"
+  }
+ ],
+ "synthesis": [
+  {
+   "title": "SynthesisEng.doc",
+   "source": "hdf",
+   "language": "en",
+   "file": "synthesis/SynthesisEng.doc.txt"
+  },
+  {
+   "title": "SynthesisGer.doc",
+   "source": "hdf",
+   "language": "de",
+   "file": "synthesis/SynthesisGer.doc.txt"
+  },
+  {
+   "title": "SynthesisTips.txt",
+   "source": "hdf",
+   "language": "en",
+   "file": "synthesis/SynthesisTips.txt"
+  }
+ ],
+ "synTracker": [
+  {
+   "title": "Syntracker.doc",
+   "source": "hdf",
+   "language": "en",
+   "file": "synTracker/Syntracker.doc.txt"
+  }
+ ],
+ "tcbTracker": [
+  {
+   "title": "tcb_tracker_1.0_manual_1990",
+   "source": "web",
+   "language": "en",
+   "file": "tcbTracker/tcb_tracker_1.0_manual_1990.txt"
+  }
+ ],
+ "tfmx": [
+  {
+   "title": "Format specification: The Final Musicsystem eXtended Professional v2.0 (.mdat, .smpl)",
+   "source": "web",
+   "language": "en",
+   "file": "tfmx/The Final Musicsystem eXtended Professional v2.0 (.mdat, .smpl).txt"
+  }
+ ],
+ "tfmx7v": [
+  {
+   "title": "readme.txt",
+   "source": "hdf",
+   "language": "en",
+   "file": "tfmx7v/readme.txt"
+  }
+ ],
+ "ult": [
+  {
+   "title": "Format specification: Ultratracker v1.4-6 (.ult)",
+   "source": "web",
+   "language": "en",
+   "file": "ult/Ultratracker v1.4-6 (.ult).txt"
+  }
+ ],
+ "xm": [
+  {
+   "title": "Format specification: FT2 effects list",
+   "source": "web",
+   "language": "en",
+   "file": "xm/FT2 effects list.txt"
+  },
+  {
+   "title": "Format specification: FastTracker 2 v2.04 (.xm)",
+   "source": "web",
+   "language": "en",
+   "file": "xm/FastTracker 2 v2.04 (.xm).txt"
+  }
+ ],
+ "zoundMonitor": [
+  {
+   "title": "INFORMATION-FILE",
+   "source": "hdf",
+   "language": "en",
+   "file": "zoundMonitor/INFORMATION-FILE.txt"
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+MultiMedia Sound V1.18
+----------------------
+Originally called "SoundFX" from LINEL, but last version was
+released as "MultiMedia Sound".
+
+Big thanks to Christian Haller for sending me the program.
+
+am-fm / DEViANCE
+
+P.S: You can load SFX & Soundtracker modules using the "Grab song"
+option.

@@ -1,0 +1,291 @@
+Some help regarding    EarAche v 1.05
+this_file:251190
+-----------------------------------------------------
+
+The program needs a datafile to work. It must be in the dir assign'ed
+
+assign EARACHE:  df0:here/it_is    {Or anywhere else}
+
+If your assign isn't correct, the program won't run...
+
+-----------Remember:
+$ = hex     (16)
+# = decimal (10)
+ (most numbers are in hex. In the program ALL are in hex.)
+--------------
+
+
+	This musicprogram is quite easy to get familiar with. There are only
+	a few things that dosn't quite explain themselves.
+
+
+	The program is divided in to 3 logic screen. These are :
+
+TRKS	Compose the music (called TRacKS), edit the FXs
+	The window is divided in to 3 blocks:
+		POS where notes are put together
+		TRK tells which POS-lines to play at which speed
+		FX  defines what wave,volume,and effects a note has.
+
+
+DEFS	DEFine Sounds. Draw curves (WAVE,ADSR,ARPP) and edit FXs
+	A big window to draw in, a toolbox at the bottom (incl coords)
+	a controldisplay at the right showing what you are drawing and a
+	ZAP button for delete the current drawing (NO UNDO !)
+
+DISK	Load and save SONG,FX,MODU and WAVE. Other diskoperations
+	click to select a file,or click 'file' to type in name.
+
+------------------------------   FX   ---------------------------------	
+
+	Is a bit like what other programs call 'instrument'
+
+	There are #256 FXs, numbered in hex as 00-FF. The number of the FX
+	you are looking at is shown under the icon 'FX'
+
+WAVE	The FX concists of a WAVE, which can be a sample or drawn in DEFS, or
+ xx	something else, the program donsn't care, it just sends the data to
+	the D/A  (Digital to Analog) -converters.
+
+TIME	If xx is set to 00, the sample is played once. If $xx > 0
+ xx	the sample is played for $xx/#50 seconds.
+
+DV	Default volume. if no ADSR is used, this is volume the sample is 
+xx	played at.
+
+ADSR	The number of the ADSR-curve used.(00-7f) Use the small numbers first
+ xx	to save memoryspace. The volume for the sample is fetched from the
+	curve as follows:
+
+DELAY	xx represents the delay in $xx/#50sec before the first data in the
+xx yy	curve is fetched. Till then the DV is used. If xx=00 no ADSR is used.
+	yy is the delay in $yy/#50sec between the folowing data.
+	The ADSR effect is used for instance to
+	-make a sound start very quietly, then burst out.
+	-make a sound die out slowly.
+
+DA	When you draw a wave, it might not be tuned right. $xx is a
+xx	correctionfactor to the note you play. You find an FX that you
+	think plays good C , and then try, by changing DA, to make it sound
+	right. This function can also be used to create disharmonies, if
+	desired. It can, of course, also be used for digitized waves.
+
+ARPP	xx is the number of the ARPP-curve used (00-7f) the data is added to
+ xx	the playspeed of the sample, thus it can be used to create:
+	-gliding
+	-waving sounds, like a bell
+
+DELAY	like for the ADSR xx represents the time in $xx/#50sec before the
+xx yy	first data is fetched. if xx=00 no ARPP is used.
+	yy is the delay between the following data,and should, to get a good
+	sound, be kept small.
+
+TRAN-SPOSE If you press on the text ARPP-DELAY, it changes to TRAN-SPOSE.
+ xx  yy zz Then you cannot use ARPP, but you've got a new effect.
+	   It works like this:
+	if xx=00 then nothing happens
+	if yy=00 and xx<>00 then the note you wrote in POS is played half
+		the time,the other half the note+xx halfnotes is played.
+	The same system for yy<>0 and xx<>0 and zz<>0
+	This can be used to create a sound like if you played the 2,3 or 4
+	notes in each voice, that is it sounds like 2,3 or 4 independent
+	voices.
+
+	To learn using the FX there is only one way: Try any crazy Idea
+	you get, maybe one of them sounds good...good luck !!
+
+--------------------------------  TRKS  --------------------------------
+
+To switch voices on/off, press the icons with the text ON or OFF
+
+In the bottom-right corner of the screen, there is a box with two lines
+of text and a OK and NO -button. This is a toolbox.
+
+To switch function, press the text-lines.
+To select a function, press the OK-button.
+
+Having selected a function, you'll see a new text saying 
+MARK AT BEGIN    ARE YOU SURE?      or whatever...
+
+Again you can switch the text by pressing it, and 'select' it by OK
+As an example, lets look at MOVE NOTES. You find this text, and press OK.
+Then the text-box reads: MARK AT BEGIN which you do by placing the cursor
+in the notes, in one of the corners of the rectangle you wish to move.
+You then press OK, and the text changes to MARK AT END Put the cursor in
+the opposite corner of the rectangle (the order makes no difference!)
+and press OK again. MARK AT WHERETO it sais now. You position the cursor
+at the TOP-LEFT corner of where you wish the notes to be moved to...
+And press OK. The notes are copied, and the text is back to MOVE NOTES...
+The other functions work much the same, only they don't all take so much
+extra information..
+--------------------------------  DEFS  --------------------------------
+
+	When you have loaded a wave and had a bit of fun playing with the
+	FX, you find that you need to draw a lot of curves. This is done on
+	the DEFS-screen.
+
+
+WAVE/ADSR/ARPP  At the top-right the is a icon with these three options.
+ xx	It selects which kind of curve you are looking at. If you work on
+        WAVE 11, and switch to ADSR, you'll see the last ADSR you worked
+        on, not neccecerely xx=11. When you return to WAVE, it's 11 again.
+
+WAVE	When you want to draw a new wave, click xx up untill you find a wave
+ xx	with the len=2 or one you wish to delete. MAKE SURE YOU DONT CLICK UP
+	XX FURTHER THAN YOU NEED, CAUSE SPACE IS RESERVED IN MEMORY FOR ALL
+	THE WAVES UPTO THE HIGHEST NUMBER YOU HAVE MADE XX BE !!!!!!!!!!!!
+	Click len to make it bigger, but it's recommended to keep len <$40
+	because it's easier to edit and they can play higher notes.
+	The toolbox below the drawing-window shows the coordinates when you
+	put the pointer within the window. When you place the pointer
+	elsewhere, it shows the operation that will be performed if you press
+	the '!' icon. To change operation, press the text. There are the
+	following options:
+	(OCT-UP/DW only work on WAVES)
+	
+	ADD xx yy	adds the curve xx to the curve yy, result in yy
+	SUB xx yy	subs ==========================================
+	OCT UP xx (yy)	halves the length of wave xx, thereby lifting it
+			one octave up. yy is not used.
+	OCT DW xx (yy)	doubbles the length of wave xx, thereby lowering it
+			one octave. yy is not used.
+
+	If you have drawn a curve, and you wish to redraw it, perform this:
+	SUB xx xx	Clears the wave xx
+
+ADSR	The len makes no sense here, though all ADSR-curves are 64 bytes in
+	mem. You can set volumes from 00-$40.
+	There is a bit of text on the screen, saying
+	RESTART = -1
+	STOP = -2
+	This means, that if you set a volume to -1, the data is fetched from
+	the beginning of the curve again. If you set a -2, the current volume
+	is maintained and datafetching stops.
+
+ARPP	The len is the part of the curve, that is used, but as with ADSR, it
+	allways uses 64 bytes of memory.
+	If we call the playspeed f, then this curve is f'
+	You can also read the curve as a lot of data.(obviously!)
+	-Every data is the change in playspeed since last data.
+	Some usefull curves:
+	10,-10	len=2		Makes the sound wave around the note.
+	10,-8	len=2		Still waves, but glides a bit
+	1,1	len=2		Same glide as before, but no waving.
+	To maintain the same note, make sure that the sum of all data = 0
+
+--------------------------------  DISK  -------------------------------
+
+	A SONG is a workfile that you can load and reedit later.
+	A MODU cannot be loaded into the editor, is a bit longer, and
+	is used like this:
+
+	If  we call the address of where you have loaded the song 'music' :
+
+init:	jsr	music
+
+vertikal_blank_interrupt: jsr	music+4
+
+	to stop the music, just stop calling the replay and write:
+
+	move.w	#$f,$dff096
+
+	To turn of sound DMA, then you've got total silence.
+	(To do it right, you should also stop the channels, but...)
+
+	The disk-window is so easy to use, that no help is needed. 
+	Just a few words on the errors that can occur :
+
+INVALID DIRECTORY    If you press DF1 and dont have an extra drive this is
+	what you get, but it can also show up, if you press DF0, while the
+	drive isn't ready, or if the DIR dosn't exist.
+
+SAVING - PLEASE WAIT! Saving a SONG/MODU takes a long time. Everything not used
+	in the song will be deleted, and that takes a lot of time. Consider
+	the time it takes to check all notes to find out which FXs are used,
+	then check which WAVEs,ADSRs,ARPPs they use, then move everything
+	round, so that nothing innecessery is saved. So just relax, and DON'T
+	TOUCH THE DISK TO BE SAVED ON !! (Until the text disappears and the
+	drive stoppes.)
+
+DELETE FAILED  Often for the same reason as invalid dir, but could be a bad
+	file, or a protected file, or WRITEPROTECTED DISK !!!!!
+
+USER BREAK !! While reading a dir, you can break it by pressing the left
+	mousebutton.
+
+SONGSTRUCTURE CORRUPT Means you are trying to load a file, which isn't a song
+	or dosn't exist. Or there is a normal diskerror, like read-error. 
+        Or the disk isn't ready..
+
+OUT OF MEMORY  If you try to load a WAVE or FX (which includes a wave..)
+	That is bigger than the space left. Often the program will try to
+	fit the WAVE into the space thats left, that means no message !!
+	But it's hard to fill up more than 256 kbyte of workspace !!(220 kb
+	for waves...) If you do it anyway, you sure are stupid. No one needs
+	more than 100 kbyte, but you'll see. Due to the FX-system, you can
+	make the same sample sound like many different things, so there's no
+	reason why you should use so much mem !! Anyway a lot of sounds can
+	be made with a handdrawn wave and some ADSR and ARPP tricks..Thats
+	what they're made for !!
+
+LOADING	can take quite some time too, if the file is big.
+	Be carefull when loading FX !!!!
+	It's loaded onto the FX that you are looking at on the other screens
+	so make sure that you don't allready use that FX !!
+	It's only the FX-data that is loaded onto. The waves is just added
+	as the last wave, so is the ADSR & ARPP -curves.
+
+--------------------------  SOME KEYS  ---------------------------
+
+F1-F4	Octave,f1=low,f4=high
+F5	Make POS goto the line that is BEG in TRK (just try it..)
+
+F6-F10	Jump up and down in POS:
+F6  +6   = 6
+F7  -6   = 6
+F8  +$10 =16
+F9  -$10 =16
+F10 +$40 =64
+
+numpad: -/+    = FX down/up
+
+Left  shift    = left  mousebutton
+right shift    = right mousebutton
+
+Caps lock/ALT
+ - cursorkeys  = mouse-movements
+
+SPACE in TRK makes a GTO and puts cursor in end for the line to goto.
+SPACE in POS delestes note an skips to next line.
+
+The notes are put with a C on  ZQ,I  whereas the , and Q plays the same note
+the halfnotes are in the line just above these, put like on a piano.
+
+
+You had probably forgotten, but this program is SHAREWARE, which means, that
+I'd like if you sent me a bit of money if you use the program. Let's just say 
+15 US$ (20 DM, 100 Dkr) or whatever that is in another currency within the EC.
+
+Looking forward to your letter explaining me, what I MUST change in the next
+version to make this the ultimate soundmachine...
+
+
+Responsible for this text and EarAche :
+
+
+Morten Grouleff
+C/O Geert Grouleff
+Lyngbyvej 30
+8570 Trustrup
+Denmark
+
+
+{My parent's address, course I move around a lot.}
+-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-
+
+I dont like giving greetings away; they make people think that getting them
+  is all that life's about. BUT I must make an exeption !   I hereby Thank
+  the people at AMIGA Faszination (German disk-magasin) for getting my Prg
+  spread round Germany. I recommend you to get hold of a copy of the MAG,
+  it's quite good...
+

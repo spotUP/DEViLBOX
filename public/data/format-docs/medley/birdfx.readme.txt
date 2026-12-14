@@ -1,0 +1,58 @@
+
+birdfx.readme
+
+This is a Medley Sound module written for a never finished game.
+It contains two forest and one cricket background 'song', and a
+number of spell 'jingles'.
+
+I personally like this module a lot. For under 7000 bytes you get a
+load of bird sound effects, combined into two random playing 'forest
+songs'. In additon there is a handfull of spell effects, each with
+a different set of instruments.
+
+*all* sounds are synthesized, the largest sample is a repetitive
+waveform of 32, perhaps 64 bytes. 
+
+This release is dedicated to Tim Blake, Steve Hillage, Roger Powell and 
+Floyd, who have done great things with analogue synths :^)
+
+
+Module song contents:
+
+  2.  Some Birds
+  3.  More Birds
+ 21.  Crickets
+
+Jingles (basicly short songs, that can be used with the 'j' command):
+
+  1. Jingle 1
+  4. Jingle 2
+  5. Jingle 3
+  6. Jingle 4
+  7. Jingle 5
+  8. Jingle 6
+  9. Jingle 7
+ 10. Jingle 8
+
+ 11-20: solo birds
+
+Usage:
+
+Run "msplay birdfx.mso". 
+
+Enter "s2" or "s3" to start a random forest 'song'. The two differ in
+intensity (frequency of triggered birds). The effects are rather soft,
+you may want to increase the volume.
+
+As an alternative to the forest you can enter "s21" to lay down a cricket 
+background.
+
+You can now interrupt the forest with a 'spell' (enter "j1", "j4", "j5" etc.)
+or a 'near bird' ("j11", "j12" .. "j20").
+
+
+Enjoy!
+
+Paul van der Valk
+30-may-1998
+

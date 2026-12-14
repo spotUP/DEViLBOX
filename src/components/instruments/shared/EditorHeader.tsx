@@ -48,6 +48,7 @@ import {
 } from '@/types/instrument';
 
 import { Button } from '../../ui/Button';
+import { FormatDocsHelp } from './FormatDocsHelp';
 export type VizMode = 'oscilloscope' | 'spectrum' | 'spectrogram' | 'lissajous';
 
 export interface EditorHeaderProps {
@@ -240,7 +241,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
     return (
       <>
         {customHeader}
-        {notExportable && <div className="flex px-4 py-1 bg-dark-bgSecondary">{notExportable}</div>}
+        <div className="flex items-center gap-2 px-4 empty:hidden bg-dark-bgSecondary">{notExportable}<FormatDocsHelp /></div>
         {!hideVisualization && (
           <VisualizationRow
             instrument={instrument}
@@ -288,6 +289,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
           <div className="flex items-center gap-2 flex-shrink-0">
             {/* Custom Header Controls (injected from parent) */}
             {customHeaderControls}
+            <FormatDocsHelp />
 
             {/* Live Mode Toggle */}
             <Button variant="default" size="sm"

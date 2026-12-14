@@ -1,0 +1,34 @@
+HivelyTracker v1.9 from IRIS & Up Rough!
+
+Credits
+
+HivelyTracker was coded by Xeron/IRIS (pete@gordon.plus)
+
+68k and AROS ports done by BuZz (buzz@exotica.org.uk)
+
+OS X port done by Deltafire
+
+Haiku port done by Pulkomandy
+
+GUI design and skins by Spot/Up Rough
+
+The included tunes were created by Xeron/IRIS, Varthall/Up Rough, Oxide/Sonik and Syphus
+
+Many thanks to pieknyman, passing_by, kode54, pachuco for helping to improve the replayer accuracy! You all rule!
+
+HivelyTracker is based upon the AHX module format by Dexter/Abyss and Pink/Abyss
+
+Large parts of "ahxplay.library" by Ilkka Lehtoranta and Per Johansson were referenced for the replayer
+Thanks to everyone who contributed patches, you're all credited in the ChangeLog!
+
+Contents
+
+* Introduction
+
+* Getting started
+
+* Command reference
+
+* Keyboard reference
+
+* Mixing notes

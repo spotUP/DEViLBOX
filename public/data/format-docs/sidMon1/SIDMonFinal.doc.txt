@@ -1,0 +1,300 @@
+
+the complete manual for SIDMON release version 2.1
+
+typed for your pleasure by "Bug" !!
+                           -----
+
+
+SIDMON - THE PROGRAM
+
+With the program Sidmon you can do the following things:
+- design your own 'synthesized' sounds, using waveforms etc.
+- loading and using your own digitized sound-samples
+- combining these two forms of sound and process them in your songs
+- making these songs (with the Amiga's 4 audio channels) using the
+  sequencer part of Sidmon
+- adding some effects to your sounds and songs like pitch-bends,
+  arpeggios, speed-change, pattern length-change, pattern-transpose,
+  waveform-mixing, phasing, ADSR (Attack-Decay-Sustain-Release),
+  and storing everything on disks
+- using Sidmon productions in your own programs with the playroutine
+
+
+THE INDIVIDUAL PARTS OF SIDMON AND WHAT YOU CAN DO WITH THEM
+
+* THE INSTRUMENT EDITOR
+
+This is the part of Sidmon where you can define your own synthesized
+sounds. I will start with explaining the functions for your sounds.
+In the top left of the instrument editor screen is written INSTRUMENT
+NR, with a tiny little window after it, this gadget has two functions,
+a - (minus) on one side and a + (plus) on the other side. In the tiny
+box there is a number . If you click once on the '+' gadget with
+your left mousebutton the number in the box will increase by 1 (it will
+read '001') and ofcourse if you click on the '-' gadget the number will
+decrease by 1 etc.. There's a repeat fucntion if you keep the mouse-
+button pressed on the gadget. The usage of these '+' and '-' gadgets
+and numbers in little boxes must be kept in mind, because it applies to
+almost every other function that will be described from now on.
+As I said, the first function reads INSTRUMENT NR and is the counter of
+your instruments. This function must be used in combination with the
+function beneath it, named USE WAVEFORM NR. For example: you have just
+created an instrument and you want to use it in your song.. The number
+of the waveform of your instrument is 2.. Click '+' till the number
+reads 2 by USE WAVEFORM NR.. You want it to be instrument number 1..
+Click '+' till the number by INSTRUMENT NR reads 1, and you are ready
+to go and create your second instrument on another  waveform number
+and so on..
+You can create fifteen different synthesized waveforms in all (1 up to
+and including 15). Every instrument having a higher value than 15 (16
+up to and including 63) is reserved and can only be used for sampled
+sounds (more details in the SAMPLE-MENU part of this manual).
+Waveforms can be created in the graphic display window in the middle
+right of the screen, you can draw your own waveform with your mouse
+pressing the left mousebutton changing the sound.
+To actually hear the sound of the waveform you are creating, you must
+first select the waveform and the instrument (as explained above),
+selecting the number of each waveform you are creating, as seclectable
+on top of the graphic display of the waveform (SHOWING WAVE-NR); then
+you must select a volume (from 0 up to and incl.255) in the ADSR-menu
+(for example set the MAX ATTACK VOLUME and the ATTACT SPEED on 255).
+     If you have done all this you should be able to play your sounds
+on the keyboard. You can play the whole range of notes Sidmon can
+produce on your keyboard, changing the octaves with the function keys
+F1 (lowest octave), F2, F3, F4 (highest octave). You can copy an
+instrument to the buffer with F6 and paste it with F7.
+
+The first waveform (#1) in Sidmon has been given an extra: It is
+continually being 'flipped' to produce a special sound in comparism
+to the remaining fourteen waveforms. The speed of the flipping can
+be controlled using the SPD fucntion in the bottom left corner of the
+screen (the higher the value, the slower the flipping becomes).
+
+The next function (beneath the instrument function) is the ability to
+create 'arpeggios'. An arpeggio is a sound consisting of 15 very fast
+changes of pitch (exclusve of 0). When the pitch-changing is done very
+fast it sounds like a normal chord.
+This function is, like the instrument function, also divided in two
+parts: ARPEGGIO BYTE COUNT and ARPEGGIO BYTE. ARPEGGIO BYTE COUNT is
+the counter of the individual pitch-changes in the arpeggio (0 up to
+and incl.15). These individual pitch-heights can range from 0 up to
+and incl.255 and can be selected in ARPEGGIO BYTE.
+
+The next function (beneath the arpeggio-function) is the phase-function
+With this function you can give your instrument a phasing-effect. The
+two parts of the function are: PHASE-SHIFT and PHASE-SPEED. The number
+you select with PHASE-SHIFT is the number of the waveform which will
+modulate your instrument. Phasing is a technique which continually
+oscillates the pitch around a note. If the waveform you want to be
+phased has for example a sinus-form, then the pitch will oscillate
+around the note like a sinus-curve. The PHASE-SPEED is the time in 1/50
+(0.02) of a second, after which the sound will start phasing. The
+PITCH-FALL (bend) function will be described later on.
+
+Beneath the PITCH-FALL (bend) is the ADSR menu. You can split a sound
+into four stages of volume: Attack-, Decay-, Sustain-, Release-stage.
+The ADSR-menu has seven parts...
+MAX ATTACK VOLUME selects the maximum volume-peak (the attack);
+ATTACK SPEED selects the time from 0 to that volume-peak;
+DECAY VOLUME UNTIL selects the next lower volume to be reached;
+DECAY SPEED selects the speed till that lower volume;
+SUSTAIN TIME selects the time the volume sustains at the same level;
+RELEASE VOLUME UNTIL selects the end-volume (lower than previous vol.);
+RELEASE SPEED selects the time to that end-volume.
+
+In the top right corner of the instrument editor screen is the FINE
+TUNING function. This function applies to leaded sound samples which
+sound out of tune in comparism to the rest. You can then try to tune
+it with FINE-TUNING (there are 5 FINE-TUNING values).
+
+With the UP SAMPLE function you can let Sidmon calculate the displayed
+waveform to 1 octave higher. You can repeat this process to reach
+higher octaves. The DOWN SAMPLE function does the reverse of what UP
+SAMPLE does.
+
+With the SAMPLE MENU-gadget you can enter the sample menu screen, this
+will be described later in this manual.
+
+With the ACCEPT PRESET function (beneath DOWN SAMPLE) you can accept a
+preset waveform (like a Sinus for ex.) which you then can select with
+WAVE-PRESET NR (beneath ACCEPT PRESET).
+
+With RETURN TO SONGEDITOR-gadget you can enter the songeditor-screen,
+this will be described later in this manual.
+
+The bottom bar of the instrument editor is taken up by the MIX WAVEF.
+function. With this function you can mix two (or four) waveforms to
+another, which will give you a special sound. The speed of mixing can
+be controlled by the SPD-function in the bottom left corner of the
+current screen. You can for instance mix waveform 1 and waveform 2 to
+waveform 3 with a given speed (this may sound a bit hard, but try it-
+it's very easy).
+
+The PITCH-FALL (bend) function (between PHASE-SPEED and MAX ATTACK
+VOLUME, is a typical function which alters the pitch of your sound
+constantly when a selecting a number other than zero. But this can
+also be achieved in the pattern menu with the pitch bend options.
+
+THE SAMPLE MENU
+
+As mentioned before, you can use instrument 16 up to and incl.63 for
+sampled sounds (see introduction). These sounds samples (or just
+samples for short) can be loaded into Sidmon tith the 'LOAD SAMPLE
+FROM, SAMPLE-START, LOOP-END' gadget. You can specify the drive from
+which the sample must be read by pressing either DF0, DF1, DF2, or DF3
+(the default is DF1). When a drive is selected the directory of your
+disk will be displayed in the window right of the drive-gadgets.
+(you can use the arrow on the right of the screen to move thru the dir)
+here you can select the filename of your sample. Click it and it will
+appear in the SAMPLENAME-window (you can ofcourse type it there by
+yourself, clicking the window first) and if you click the LOAD SAMPLE
+[ ] gadget it will be loaded into the selectable instrument-number
+(SAMPLE NR) in the top left of the screen.
+Note: SAMPLE-START, LOOP-START and LOOP-END are displayer in bytes !!
+If you want a sampled sound to hold (loop) after you play it (like
+strings for example) you must select an area of the sample to loop
+continously after it is played once. This area is selectable in Sidmon
+and starts at the LOOP-START function and ends at the LOOP-END
+function. You can select both till you are satisfied with the loop.
+But Sidmon can help you a little with searching the perfect loop, with
+its SEARCH LOOPEND function. This function will automatically search
+for peaks in the invicible sample-waveform so it will take minimal ad-
+justemnst for the user to reach the perfect loop. You may have to press
+SEARCH LOOPEND more than once to find the loop but eventally you'll get
+as close as possible to the perfect loop.
+With BACK TO INSTR.EDITOR-gadget you can leave the sample-menu.
+
+
+THE PATTERN EDITOR
+
+The pattern editor screen can be reached; just like the instrument
+editor, from the song editor screen.
+With the pattern editor you can make pattern of notes. Patterns are
+the individual editable parts of your song. You can assemble all the
+patterns you have made into a song in the SONG EDITOR screen (will
+be described later on).
+
+You can select the pattern you want to work on with the PATTERN NR
+function, in the top middle of the screen.
+
+With BACK TO SONG-EDIT (top left and right corners) you can return to
+Sidmon's main screen, the song editor screen.
+
+The standard pattern is divided into 64 steps. If you click the EDIT
+gadget you can edit the pattern; entering and deleting notes and
+spesifications behind it, with your keyboard. To hear what you are
+editing, you must first click the PLAY gadget (the first time). Before
+you enter the notes you must specify the instrument nr you want to use
+playing the notes, unless you do this you won't hear anything. When you
+want to change an instrument number, just type the new number behind
+the first note of the range of notes to play with the new instrument.
+With the STOP function you can stop your patterns from playing and/or
+exit the editing-mode. There's more you can do in the patterns.. :
+
+In the BEND TO column you can enter a note to which the note in the
+note-column, BEND SPEED... a value from 1 up to and including 128 will
+cause an up-bend; a value from 129 up to and incl.255 will result
+in a down-bend.
+With the function key F10 you can clear a pattern; with F6 you copy a
+pattern to the buffer; with F7 you can then put it back (on another
+pattern number, if you have selected it). With the DEL-key you can
+delete a note (hold it and watch), an instrument or both ;
+or you can delete a bendnote, bendspeed or both. With the cursor keys
+you can control the cursor on the screen, AND as mentioned before
+select octave with the first four function keys, lower to higher.
+
+By the following function described you HAVE TO ENTER A NOTE AND ITS
+INSTRUMENT ! And of course the specifications described below.
+When you don't enter a note in the BEND TO column and you do enter a
+value between 0 and (incl.) 255 in BEND SPEED column, you can adjust
+the volume of your sound. The volume of this sound in the instrument
+editor will automatically be changed to the new volume that was
+entered in the pattern editor.
+You can change the speed of play at any time in the pattern by doing
+the following:
+During the editing, select the lowest octave (F1) and go to the BEND
+TO column. Now you can change the speed by entering the "S-key" from
+your keyboard and typing the speed-value behind it (in the BEND SPEED
+colum). In this way you can also change the pattern lenght by entering
+the "X-key" on your keyboard (also in lowest octave mode and during
+the editing). And aq number of the new lenght in the BENDSPEED column.
+You can still edit 64 notes but there will be less played.
+
+Final note: never JUST enter an instrument, bendnote or speed !
+
+
+THE SONG EDITOR
+
+This is the main screen of Sidmon and the screen you are presented with
+when you have loaded Sidmon.
+With the song editor you can assemble your patterns into a song and save
+it to disk.
+In the middle of the screen (left of SAVE SONG) is the SEQUENCE NR
+function. Here you can select the sequence number you want. A song
+exists out of a range of sequence numbers (a song in Sidmon is a
+sequence of patterns played on up to 4 voices at once). The total of
+the sequence numbers used in a song must be selected in the SONG LENGHT
+function (beneath SEQUENCE NR). In the top of the screen you can see
+CHANNEL 1, CHANNEL 2, CHANNEL 3, CHANNEL 4. These indicates the indi-
+vidual Amiga audio channels. Beneath each of them is the PATTERN NR
+function. Here you can select the patterns you want Sidmon to play in
+a sequence number you have selected (you can select up to and including
+159 patterns from the pattern editor). By the way, the regular "rule"
+is to put the BASS in channel 3, the DRUMS in channel 4, the LEAD in
+channel 1 and the COMP in channel 2. You can also from this menu play
+and stop your song clicking on their gadgets (stop your song before
+loading or saving!!).
+You can change the speed of play with the SPEED function (beneath
+SONG LENGHT). The lower the number, the faster speed becomes. The
+number can range from 1 up to and including 239. You can change the
+pitch of (transpose) a whole pattern at once in your song by using the
+PAT.TRANSPOSE option. The loading of a song goes exactly like loading
+a sample (described earlier), including the drive selection and the
+directory system. If you want to load a song which includes samples,
+you must after loading the song go to the sample-menu and load the
+samples separately. This is due to the fact that samples of one song
+might be saved to different disks.
+
+The last option is SAVE AS IMAGE MODULE. This option must only be
+pressed when the song is ready and you want to use it in your own
+program. !! DON't FORGET TO SAVE IT WITH ANOTHER FILENAME !!
+(because Sidmon can't load the song back).
+The file Sidmon generated is a relocatable machinecode file. You can
+use it anywhere in the Chip-Memory.
+
+e.g suppose you named your final file "finalsong" and you use the
+SEKA-assembler. Type in SEKA (just an example):
+
+SEKA>ri
+FILENAME>finalsong
+DEST>$50000
+END>
+
+now type j $50000 followed by <return> and VOILA !
+
+
+
+Note: When in the sample-menu, if you load an IFF-sample Sidmon will
+      recognize this and delete the IFF-header.
+
+
+
+      *THE END*
+
+      typed for your pleasure by "BUG" !!
+                                 -----
+
+      Please support these two leading european boards:
+
+      Crystal Palace (ACC HQ) - Holland - +31-2975-30299
+      The Pleasure Dome (FLT) - Sweden  - +46-16-127263
+
+
+
+NOTE: Before you are able to save a song as image-module or as a normal song
+      you have to load a sample
+
+
+
+
+

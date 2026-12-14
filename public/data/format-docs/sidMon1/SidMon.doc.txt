@@ -1,0 +1,12 @@
+1. Load this program.
+2. Load/make your song.
+3. ex. if song = 40 sequences, goto sequence (pattern) 39
+   - song will start on the next sequence
+4. Press QUICKLY play + stop (very fast)
+5. Insert empty disk
+6. Hold the HELP-key for ca.10 seconds
+   - two files will now be saved:
+   SMOPfilename = playroutine, -> $30000
+   SMODfilename = sound-datas, -> $40000
+7. Pack the files with TETRA, JMP $31f00
+

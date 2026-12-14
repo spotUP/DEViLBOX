@@ -1,0 +1,1711 @@
+- by Softeyes 
+
+
+[-5) 
+@w 
+= 
+[=] 
+put 
+> 
+(725 
+cS 
+[-5) 
+a 
+
+
+THE DIGITAL MUGICIAN 
+
+
+For Your Commodore Amiga Computer 
+Produced By Softeyes 
+©1990 Thalamus 
+
+
+WARNING 
+
+
+Mugician is copy protected, so you cannot 
+make copies in the normal way. 
+If you try to make copies the hard way, you 
+may damage the original beyond repair. 
+
+
+CONTENTS 
+
+
+7 INTRODUCTION 
+
+
+8 THE LIST OF MUGICIAN PASSWORD CODES 
+8 THE BASICS OF SOUND AND MUSIC 
+
+10 THE WAY TO WORK WITH Mugician 
+
+lt THE INSTRUMENT EDITOR 
+
+
+16 THE SAMPLE EDITOR 
+
+
+21 THE PATTERN EDITOR 
+24 THE SONG EDITOR 
+
+
+27 THE PROGRAMMER’S CORNER 
+
+
+WELCOME TO THE WORLD OF MUGICIAN! 
+
+
+First of all, thank you for purchasing our music editor for the Amiga. 
+Please allow us to introduce ourselves... 
+Softeyes consists of four members: 
+Reinier van Vliet, the programmer of Mugician. 
+Ramon Braumiller, our musical magician who is responsible for the demonstration tunes. 
+Pieter Opdam, programmer and graphic artist for other projects 
+(his contribution to Mugician was a lot of moral support when we needed it). 
+Metin Seven, the graphic artist of Mugician and writer of this manual. 
+
+
+5 
+
+
+WHAT EXACTLY IS MUGICIAN? 
+
+
+As the name suggests, Mugician is a real 
+musical magician. It puts at your disposal the 
+possibility to work musical miracles with your 
+Amiga. Mugician is a very versatile music 
+utility program that provides the professional 
+with a very powerful set of musical tools for 
+the Amiga. Despite its vast number of 
+advanced possibilities Mugician is still easy 
+enough to use, so even a beginner can almost 
+immediately start experimenting and making 
+music. 
+
+Mugician utilizes the vast sonic power of 
+the Amiga’s Paula audiochip. For those of you 
+who don’t know much about the Amiga yet: 
+the Amiga has no synthesizer chip. However, 
+the mean machine is capable of handling and 
+manipulating sound samples (small digitised 
+parts of music) in such a way that synthesis 
+can be simulated through the use of sample 
+recalculation and manipulation. _ ; 
+
+Mugician lets you work with either plain 
+samples (including the possibility of sampling 
+
+
+and manipulating your own sounds) or 
+simulated synthesizing (complete with a 
+graphic waveform display and a range of 
+optional effects). 
+
+The major advantage of using synthesized 
+waveforms is that you can apply a lot of 
+special effects to them, which is very useful 
+for creating special sound effects for your 
+songs, games, demos etc. The second is that 
+waveforms use comparatively little memory 
+space. And furthermore, you can create very 
+clear sounds that are free of noise, biassing 
+etc. 
+
+When the sounds you create are to your 
+satisfaction, you can edit the instruments in 
+patterns (adding additional effects like pitch 
+bends etc) and assemble them into songs. 
+
+Mugician also has a MIDI option, but it’s 
+limited. If you have an Amiga MIDI interface, 
+you can connect your keyboard to it and use 
+Mugician as a sound module. We have also 
+included a MIDI THRU function. 
+
+
+MUGICIAN PASSWORD 
+CODES 
+| After you put the Mugician disk in the disk | 
+drive, the program displays a coordinate, eg | 
+D3, and asks you to type the corresponding | 
+
+password from the following list: 
+
+
+A B Cc 
+0 RVV TUG METIN | 
+1 JLG FRANKIE OLLIE 
+|2 THIJS AMIGA FREAK | 
+3 MARKL CREATURE THALAMUS | 
+4 MUZAK MUGICIAN REIN | 
+|5 BLOODY VBIKE CASH 
+D E F 
+0 RAMON SOFTEYES VWING 
+1 APEX MIKE CAROL 
+2 FOFT SAUS LAMER 
+\3 ZZAP64 REDDY DISX 
+4 PIETER SEVEN BRAUMAUL 
+15 LOADSA TGM DROL 
+Type the password and hit RETURN to 
+continue. 
+If you accidentally type the wrong password, 
+don’t panic, you get two more chances. 
+
+
+CIES {QV 
+
+
+THE BASICS OF SOUND AND 
+MUSIC 
+
+
+The two most important properties of sound 
+are: 
+
+AMPLITUDE: the maximum displacement 
+from the mean position in one sound cycle. The 
+SOUND VOLUME (loudness) is a function of 
+the amplitude and is measured in decibels. If 
+the amplitude is doubled, the sound volume is 
+increased by 10 dB. To the average human ear 
+20 dB is a whisper and 130 dB makes you 
+rapidly deaf. 
+
+FREQUENCY: the number of vibrations per 
+second. The PITCH is a function of the 
+FREQUENCY. To be audible the frequency of a 
+sound must be between 20 and 20,000 hertz. 
+
+The sound is determined by the shape of the 
+waveform. 
+
+In analog systems the waveform is 
+represented as variations in voltage or current. 
+To manipulate waveforms with Mugician these 
+electric currents have to be converted to digital 
+data. To do so, a sound sampling device has to 
+be used (not included with Mugician but 
+relatively inexpensive and available from most 
+computer shops) together with sampling 
+software (included!). way 
+
+A sound sampler is an analog-to-digita 
+converter. The analog signal of the sound is 
+input to the sampler via a DIN plug oF phono 
+
+
+———— 
+
+
+connector. At regular intervals, under software 
+control, the signal is measured and the result 
+is transferred to the parallel port of your 
+AMIGA and then stored in memory asa 
+SAMPLE. 
+
+To be confusing, one single measurement is 
+called a sample but also a whole block of 
+related samples is called a sample. The 
+SAMPLING RATE is the number of 
+measurements per second. For high quality 
+samples a high sampling rate is required. The 
+sampling rate must be at least twice the 
+frequency of the sound to be sampled or the 
+sound will be distorted by so called ALIASING. 
+
+
+But enough about sound, let’s talk 
+music...! 
+
+
+In Mugician the notes are indicated by the 
+letters: 
+
+
+CC? DDFEF Ft GG#AA#B 
+
+
+— followed by their octave number. 
+
+
+An octave consists of one complete range of 
+these notes. An adjacent range is one octave 
+higher. 
+
+While you’re in the instrument editor, you 
+can hear how waveforms sound by pressing one 
+(or more for a chord) of the following keys, each 
+of which corresponds with the note straight 
+below: 
+
+
+2 3 5 6 7 
+Q Ww E R T ) U_ lLete 
+C C# D D# E F Fé G G# A A# B C 
+and 
+
+S D G H J 
+Z 4 ewe B N M , ete 
+C c# p bD# E F F# G G# A A# B C 
+
+
+(one octave lower) 
+
+
+..just like the white and black keys of an ordinary piano. 
+
+
+9 
+
+
+THE WAY TO WORK WITH MUGICIAN 
+
+
+The general way to create a song with 
+Mugician is as follows: 
+
+
+1. Go to the INSTRUMENT EDITOR. 
+Select an instrument number and assign a 
+waveform (0 to 31) or sample (32 to 63) to this 
+instrument. Next you create, choose or load a 
+waveform or sample. For samples, you first go 
+to the SAMPLE EDITOR. If wanted, apply 
+special effects to this instrument. NOTE: some 
+effects only apply to waveforms, others to both 
+waveforms and samples, eg vibrato and 
+arpeggio. These are explained in detail further 
+on in this manual. 
+
+
+2. Go to the PATTERN EDITOR. Create 
+patterns using the created instruments, Add 
+the special effects to the parts of the patterns. 
+
+
+10 
+
+
+3. Return to the SONG EDITOR. Group the 
+patterns together into SEQUENCES and group 
+these sequences together into a song. Entire 
+patterns may be transposed up or down by up 
+to 36 notes (3 octaves). 
+
+
+ADVICE: Start with small pieces and let 
+your song gradually grow into a mugical 
+masterpiece. Proceed step by step through the 
+manual, trying out everything In length and 
+when you’ve got the hang of it, read the 
+manual again and discover things that you 
+already forgot or did not quite understand. 
+Don’t be afraid to experiment, even the 
+composer of the accompanying Songs still 
+discovers new possibilities and boldly goes 
+where no man has gone before (beam me up, 
+Scotty). 
+
+
+THE DIGITAL MUGICIAN PART ONE: 
+
+
+THE INSTRUMENT EDITOR 
+
+
+When Mugician has loaded, you'll see the 
+SONG EDITOR — the main screen. A demo 
+tune has also been loaded automatically, along 
+with its patterns which you can view in the 
+PATTERN EDITOR, and its sounds which 
+you can try out in the INSTRUMENT 
+EDITOR. You can play the song with its data 
+in the SONG EDITOR (see the corresponding 
+part of this manual for more details). 
+
+We won’t refer to this standard tune any 
+further, as you should learn how to construct 
+your own tunes from scratch. The demo can be 
+analyzed as an example of a finished project. 
+
+
+1 
+
+
+Usually, the first step you take in Mugician is 
+defining your sounds. The main screen where 
+this occurs is the instrument editor. Click on 
+GO TO INSTEDIT to enter it. Now you see a 
+screen stuffed with all kinds of gadgets. Don’t 
+panic. 
+
+In the top right quarter of the screen you can 
+see the graphic display of the currently 
+selected waveform. The counter is positioned 
+on the top left of the display and can range 
+from 0 to 31. You can change the waveform 
+display number by using the WAVE UP and 
+WAVE DOWN gadgets to the right of the 
+display. 
+
+You can draw your own waveform in the 
+display window, or use some of the functions 
+mentioned later on to manipulate the sound it 
+represents. 
+
+
+You can decrease or increase a counter value 
+with the ‘-’ or ‘+’ gadget, left and right of a 
+counter window. This applies to a lot of 
+functions in Mugician. 
+
+We will first explain every function of the 
+instrument editor to you. 
+
+INST NR is your instrument counter. It may 
+range from 1 to 64, It works in combination 
+with WAVE NR (beneath it). This WAVE NR 
+
+
+function is divided in two parts: wave numbers 
+1-32 can only be used for waveforms and 
+numbers 32-64 must be used for samples, 
+which you can create in the sample menu 
+(discussed later on in this manual). You can 
+assign any waveform (0-32) or sample (32-64) 
+from WAVE NR to an INST NR. 
+
+For example: you have created a sound with 
+waveform number 10 and you want it to be 
+your instrument number 1, for later use in the 
+pattern editor (of course also explained 
+elsewhere in this booklet). WAVE NR must 
+read 10 and INST NR must read 1. Next you 
+have created a sample on waveform number 33 
+and you want it to be instrument number 2. 
+Click on the ‘-’ or ‘+’ icon of the INST NR 
+counter until it reads 2. Now select 33 in the 
+WAVE NR counter and you are ready to 
+proceed with instrument number 3...! 
+
+With LENGTH you can select the length of 
+your waveform, from 2 to 128 (please note that 
+the size of a sample can’t be selected here but 
+only in the sample editor). 
+
+
+To actually hear a sound, you must first create 
+a volume envelope. In most programs, this is 
+done by setting Attack, Decay, Sustain and 
+Release values. However, in Mugician you can 
+draw a detailed graphic course which 
+represents the volume envelope for your sound, 
+The volume envelope is stored as one of the 32 
+waveforms. Of course you can create different 
+volume waveforms for different sounds. The 
+
+
+12 
+
+
+trade-off of many different volumes is that you 
+have less waveforms left for your ‘synth’ 
+instruments. 
+
+To assign a volume envelope waveform to 
+your instrument, simply select the number of 
+the waveform in the VOLUME gadget. With 
+the VOLSPD function you can set the time (in 
+50ths of second) in which your volume 
+traverses the chosen waveform. 
+
+
+With the VOLLOOP function you can choose 
+whether your volume should ‘loop’ or not. If you 
+select YES, the volume envelope will 
+continuously start again when it has reached 
+its end. If you select NO, the volume will hold 
+the last value of the envelope. 
+
+
+You can play your selected sound at any time, 
+in any screen with the keyboard, changing 
+between octaves with the Fl, F2 and F3 keys. 
+All four available voices can be used at once. 
+(There is one exception: in the song editor you 
+must first activate the PLAY SONG option 
+and shut off one or more voices to hear what 
+you are playing, You can play along in realtime 
+with one or more patterns in your song.) 
+
+
+FINETUNE is a function which applies to 
+samples which sound out of tune in comparison 
+to the other sounds. You can try to make the 
+sample sound less false by trying different 
+values. 
+
+PITCH ranges from 0 to 32 and works to the 
+
+
+same principle as the VOLUME function, in 
+the way that it also uses waveforms. By 
+drawing a waveform and selecting it in 
+PITCH, you can create a pitch envelope. 
+
+PITCHSPD controls the speed of the pitch 
+envelope, the same way VOLSPEED does with 
+VOLUME. You can also loop your pitch 
+envelope. 
+
+PITLOOP allows you to select the point 
+where the loop must restart when the wave has 
+ended, according to the scale beneath the 
+waveform display (0-128). DELAY controls the 
+time after the note has started, in 50ths of a 
+second, when the pitch envelope is activated. 
+
+
+An ARPEGGIO is a chord whose notes are 
+played in succession rather’ than 
+simultaneously. To create an arpeggio, you 
+must enter the offset values from your base- 
+note (the note you play) for every separate part 
+of the range that forms the chord. An arpeggio 
+in Mugician can exist out of 32 steps in all. 
+
+ARP NR is the number of the selected 
+arpeggio. In Mugician you can create seven 
+different arpeggios (0 = no arpeggio!), apart 
+from the 32 waveforms and samples. 
+
+ARP CNT lets you select the desired step to 
+be changed with ARP VAL which lets you 
+select the note value for each step. 
+
+
+With the BACK TO SONGMENU gadget you 
+“an return to the song menu. 
+With TO SAMPLE EDITOR you can enter 
+
+
+13 
+
+
+the sample menu. You can only go to this menu 
+when you have selected a sample in the 
+instrument editor (waveform 32 and up). 
+
+You can also load, save and delete a 
+waveform to or from disk. When you activate 
+one of these functions, a file requester will 
+appear, allowing you to select a drive and to 
+enter/choose a name. To enter a name, click in 
+the name window first. To select an existing 
+name out of the list, move the mousepointer 
+over the name and click the left mousebutton. 
+Arrow©up and arrow-down let you browse 
+through the name list. OK or double-click will 
+perform the selected task. CANCEL will annul 
+the task. This also applies to the load, save and 
+delete functions in other screens. 
+
+
+THE EFFECT EDITOR (screen centre) is the 
+spot where you can add special effects to your 
+waveforms. You can select one or two 
+waveforms which can be used in conjunction 
+with the effects. 
+
+With every effect there is a destination 
+waveform number. Every time you play a note 
+with an effect, the waveform from SOURCE 
+WAVE 1 is copied (or combined with SOURCE 
+WAVE 2) to the waveform in WAVENR, after 
+which this waveform is processed to obtain the 
+desired effect. WAVENR lets you select the 
+desired wave on which the effect applies. 
+
+When you play a note on the keyboard, the 
+graphic waveform display will show the 
+destination wave with the effect unless you 
+
+
+hold down the left mouse button. EFFECT NR 
+lets you select the desired effect. The 
+description will be displayed in a window 
+beneath it. 
+
+The EFFECT SPD counter is situated 
+directly under the effect description. With this 
+function you can control the delay (in 50ths of a 
+second) in your effect. There are fifteen 
+different effects on waveforms in all: 
+
+
+(0) NONE, which means no effect is used. 
+This is the default setting. 
+
+(1) FILTER is an effect which smoothens 
+your waveform. SOURCE WAVE 1 applies to 
+this effect. 
+
+(2) MIXING mixes SOURCE WAVE 1 and 
+SOURCE WAVE 2 together to the selected 
+destination waveform. Here SOURCE WAVE 1 
+and 2 run out of phase which gives a 
+constantly changing sound. 
+
+(3) SCROLL LEFT copies SOURCE WAVE 1 
+to the waveform in WAVENR and 
+subsequently scrolls the destination waveform 
+to the left (with wraparound). This effect is 
+used when the LENGTH of your waveform is 
+smaller than 128 bytes. In this case you hear a 
+constantly changing smaller part of the 
+origina] 128-byte waveform. 
+
+(4) SCROLL RIGHT: As (3), but to the 
+right. 
+
+(5) UPSAMPLE copies SOURCE WAVE 1 
+to the waveform in WAVENR and sub- 
+sequently Samples up this waveform 
+
+
+14 
+
+
+(upsampling = calculating the waveform one 
+octave higher). 
+
+(6) DOWNSAMPLE. As (5), but down- 
+sampling (ie one octave lower). 
+
+(7) NEGATE copies SOURCE WAVE 1 to 
+the waveform in WAVENR and subsequently 
+mirrors this waveform byte by byte (with the 0- 
+axis as mirror-line) until the value of the 
+LENGTH function has been reached and then 
+starts again from the beginning. 
+
+(8) MAD MIX copies SOURCE WAVE 1 to 
+the waveform in WAVENR and subsequently 
+mixes this waveform according to the course of 
+SOURCE WAVE 2, in order to create a ‘mad’ 
+sounding sound. 
+
+(9) ADDITION copies SOURCE WAVE 1 to 
+the waveform in WAVENR and repeatedly 
+adds up SOURCE WAVE 2 to this waveform. 
+
+(10) FILTER 2: A faster variant of the 
+FILTER effect (SOURCE WAVE 1). 
+
+(11) MORPHING. WAVENR starts with 
+SOURCE WAVE 1 and gradually transforms 
+into WAVE FORM 2 and back (64 steps in all). 
+Thereafter the effect is repeated. 
+
+(12) MORPHING FAST: As (LD, but 16 
+steps in all. 
+
+(13) FILTER 3: The third FILTER variation 
+(again SOURCE WAVE lb. 
+
+(14) POLYGATE: As (7) but a second 
+negation starts after the delay specified in 
+SOURCE WAVE 2 (in 50ths of a second). 
+
+(15) COLGATE. This is in fact the FILTER 
+function, working with SOURCE WAVE 1, but 
+
+
+it upsamples with & rate you can select with 
+the SOURCE WAVE 2 counter (in 50ths of a 
+second). So it constantly tops off the high 
+pitched sounds due to the upsampling. 
+
+
+With the COPY WAVE function you can copy a 
+waveform to the copy buffer and with PASTE 
+WAVE you can paste to any wavenr. The buffer 
+stays intact until you overwrite the buffer. 
+
+
+In the bottom right quarter of the screen are 
+some more functions you can apply to a 
+waveform. DOWNSAMPLE lowers your 
+waveform by one octave by halving it. 
+UPSAMPLE is the opposite, it doubles the 
+waveform. WARNING: upsampling may alter 
+the waveform information, so after upsampling 
+and subsequently downsampling your 
+waveform is not the same as it was. 
+
+With SCR LEFT you can scroll your 
+waveform to the left and with SCR RIGHT to 
+
+
+the right. 
+FLIP-X mirrors a waveform horizontally and 
+
+
+FLIP-Y vertically. 
+
+The ZERO icon, with the arrow, resets your 
+waveform to a line on the horizontal 0-axis. It 
+does not reset the counters. 
+
+With PRESET you can make a selection out 
+of some preset waveform types: four sine waves 
+with different amplitudes, a sawtooth and a 
+square wave. 
+
+CLEAR ALL is the icon with which you 
+clear everything in the instrument editor. 
+
+
+15 
+
+
+WARNING: Make sure you have saved your 
+work to disk before activating this function 
+(though, of course, the program asks for 
+confirmation). 
+
+SAMPLECOLLECT is an icon that works 
+in combination with its counter. It lets you 
+collect 128 bytes from samplememory into your 
+waveform display. You can use this to create a 
+waveform out of a sample. 
+
+
+With GENERATE DELAYED  3-DI- 
+MENSIONAL WAVEFORM COURSE 
+DISPLAY (sounds heavy, does it not?!) you can 
+create a ‘three-dimensional’ graphic of the 
+waveform course and it’s volume versus time. 
+Try to change the values of the VOLUME for 
+different results. This function does not apply 
+to samples. 
+
+
+THE DIGITAL MUGICIAN PART TWO: THE SAMPLE EDITOR 
+
+
+As said before in the instrument part, 
+instruments 32 to 63 are reserved for sampled 
+sounds. As mentioned in the introduction, 
+sampled sounds are digitized pieces of analog, 
+real-life soundwaves. The amount of memory 
+space they require depends on the sampling 
+rate and the time the sample takes. For shortly 
+sampled instruments which do not need a high 
+sampling rate, like a drum sound, even 2 
+kilobytes can be sufficient on the Amiga, 
+
+
+To enter the sample editor click on TO 
+SAMPLE EDITOR in the instrument menu, 
+Remember to first select a wave number which 
+
+
+16 
+
+
+is equal to or higher than 32. You can see a 
+large window which is used to display a 
+graphic representation of the sound sample 
+data. This window is 288 pixels long and 
+therefore can contain the data of up to 288 
+samplepoints. If you have a (part of a) sample 
+of 288 bytes or less, the graph gives a real 
+representation of the waveform of that sample. 
+If the displayed sample is longer, then 288 
+evenly spaced bytes (samplepoints) are 
+displayed in the window. If, for instance, the 
+sample is 2880 bytes long, then every tenth 
+byte is displayed. This does not give a real 
+representation af the sample, but at best an 
+indication of the type of waveform of which the 
+sample exists. 
+
+You can select a range within the window, to 
+which some functions can be applied. 
+
+SELECT ALL selects the full window 
+display as a range. 
+
+CLEAR SELECTED deselects the selected 
+range (it does not affect the selected sample 
+data). 
+
+The storage facility for sound samples in 
+Mugician is in the shape of one big sample 
+buffer. You can create a whole range of 
+samples, all behind each other, and scroll 
+through the range with the functions found in 
+the sample data window (displayed in 
+hexadecimal values): 
+
+
+BEGIN marks the start of the sample range 
+displayed in the graphic window. The lowest 
+value of BEGIN is also the lowest possible 
+value from which you can store samples. 
+
+END marks the end of the sample data 
+displayed in the graphic window. The highest 
+possible value of END is the end of the sample 
+memory buffer. 
+
+With LOAD RAW SAMPLE you can load 
+plain sample data into the buffer. To do this, 
+you must first select a BEGIN value and an 
+END value, from where and to where the 
+sample must be loaded into the buffer. 
+
+For example: the sample buffer is empty. You 
+want to load a bassdrum sample from 0-3000. 
+First select a sample nr (waveform nr 32 or 
+higher) and an instrument number in the 
+instrument editor (which you can go to by 
+using the BACK TO INST ED icon) and 
+return to the sample menu. 
+
+Select 0 in the BEGIN counter and 3000 in 
+the END counter (if you don’t specify an end 
+nr, a default sample length of 2000 bytes is 
+assumed). Now load your sample. You may find 
+that your sample had a length of less then 
+3000 bytes, judging from the graphic display, so 
+the END value was too high. Simply reduce 
+END till the display is completely filled with 
+the data and shows no empty space behind 
+your sample. 
+
+An alternative is to simply select the sample 
+range you want and click in the box with the 
+BEGIN value. The begin and end values are 
+
+
+17 
+
+
+now automatically set to the selected range. 
+Next you want to load a second sample, right 
+behind your bassdrum sample. Select another 
+waveform number in the instrument menu and 
+go back to the sample editor. Now click on the 
+BEGIN counter value display and this value 
+will automatically change into the END value 
+of the previous sample (you can also do this 
+manually, of course). The END value is 
+automatically set to the BEGIN value plus 
+2000.If you want to load a smaller or larger 
+sample, just change the END value 
+accordingly. Now you can load your second 
+sample right behind the bassdrum and so on, 
+until you have enough samples or the highest 
+possible END value is reached. 
+
+Note: if you click on the BEGIN counter 
+value display there will be a default END 
+value of 2000 higher then the BEGIN value. If 
+you select a range and click on the BEGIN 
+counter, the start of the range will be set in 
+BEGIN and the end of the range will be set in 
+END. 
+
+LOOPSTART will be reset to 0, which 
+means no loop! 
+
+You can create a so-called loop in your 
+sample. A loop is a continuous replay of a 
+selected part of your sample, after it has been 
+played once. The point from where the sample 
+must repeat constantly is called looppoint or 
+loopstart, You can use this function if you want 
+a note to hold for a certain time. With 
+LOOPSTART you can indicate the looppoint 
+
+
+a ey ee eS ee ee ae yey Sega ene 
+
+
+Mugician to search for a good loop itself. The 
+only thing you may have to do is place the 
+looppointer somewhat left to where you think 
+your mouse and left button: keep the left the best looppoint is positioned. Try clicking on 
+mousebutton pressed after clicking it on the SEARCH LOOPSTART several times until 
+imaginary horizontal line right to the you’ re satisfied. 
+
+‘loopstart’ indication on the bottom left of the If it’s one of those days when nothing seems 
+graphic display. Now move your mouse to the to go right and you've still found no adequate 
+left or right on this vertical height and you will looppoint, there’s one last chance before you 
+see the looppoint indication line moving along. pull your hair out: 
+
+Usually it’s quite difficult to find the ‘perfect’ CREATE ARTIFICIAL LOOP recalculates 
+looppoint. The sample end has to match the just a very few bytes from the sample-end until 
+loopstart, so it can smoothly cycle over and it corresponds with the loopstart. Be careful 
+over again. using this option: your sample might get 
+
+To help you a bit more, Mugician offers you damaged beyond repair if you use it the wrong 
+the LOOP MAGNIFICATION option. After way. 
+
+
+activating this function the graphic display 
+splits into two halves, separated by a vertical Remember: LOOPSTART zero means no loop. 
+
+
+line. The left part of the window displays a You can achieve this easily by clicking on the 
+detailed range of the very end of the sample LOOPSTART counter window. This is also 
+while the right part displays the start of your called ‘one shot’. 
+
+looppoint and a little bit of sample data to the 
+
+pce of that. So the middle of the display is the Okay, that’s enough about loops. 
+
+ooppoint. 
+
+Now you can move both the sample END and You can also load an IFF sample (eg created 
+the LOOPPOINT counter, comparing the two with Aegis’ Audiomaster) into Mugician. The 
+parts. If they match, you’ll probably be very reason why we’ve included separate loading 
+close to a good loop, options for raw and IFF sound samples is that 
+
+But there’s even more to help you find an IFF samples contain a file header which 
+adequate loop. In the bottom left corner of the sounds like an annoying tick when loaded as a 
+comple editor screen you will find two raw sample. When you load an IFF sample 
+
+unctions: with the corresponding function, this header 
+
+SEARCH LOOPSTART will cause will automatically be ignored. 
+
+
+18 
+
+
+in a sample. 
+You can also do this manually, by using the 
+
+
+looppoint-indicator which you can control with 
+
+
+= 
+
+
+Sample data (BEGIN-END) can be stored on 
+disk with SAVE RAW SAMPLE and deleted 
+with KILL FILE. 
+
+CLEAR ALL clears everything in the 
+sample editor, all sample data is reset to zero, 
+all BEGIN and END values are reset to 
+default. As with every clear option, make sure 
+that the data you erase is safely stored on disk 
+before activating the function (every clear 
+option in Mugician asks you to press the right 
+mousebutton to confirm; press the left button 
+to cancel the operation). 
+
+
+You can also manipulate your ranged sample 
+data with the selected block options. CUT cuts 
+a selected range out of a sample. The last part 
+is shifted to the left over the cut range. The 
+END value is adjusted to the new situation — 
+it does not effect the other samples. 
+
+ZERO does not remove the range, but only 
+zeros it. 
+
+COPY remembers the BEGIN and END 
+values of your selected range. The selected 
+range can then be copied into a newly indicated 
+range with PASTE. If this new range is smaller 
+than the copied one, only the space of the new 
+range will be used. If the new range is bigger 
+than the copied one, or if only the beginning of 
+the new range is given, the entire remembered 
+range is pasted. You can paste within the 
+original sample as well as into other samples. 
+
+With COMBINE you’re able to mix the 
+range that you selected with COPY with a new 
+
+
+19 
+
+
+range. 
+
+REVERSE flips a range horizontally (back 
+end first). 
+
+RANDOM mixes a random noise through a 
+range. 
+
+SAMPLE UP upsamples a range by one 
+octave and SAMPLE DOWN downsamples a 
+range by one octave. 
+
+NOISE REDUCTION filters the noise out of 
+a range. 
+
+ZOOM IN magnifies a range and ZOOM 
+OUT zooms back to the standard display. 
+
+CHANGE AMPLITUDE changes the 
+loudness by X%, where X may range from 50 to 
+200. If the values reach their highest peak or 
+higher, they will stay at this maximum height 
+(clipping). 
+
+
+If you own a parallel type sound sampler (not a 
+joystick port model, like Mimeties’ 
+Soundscape sampler), you can also sample your 
+own sounds into Mugician. 
+
+We’ve chosen an alternative way to indicate 
+the sampling rate, instead of frequency 
+expressed in hertz. The range to choose from in 
+the SAMPLE SPEED gadget varies from 1 to 
+56. These values correspond to the highest 
+pitched note to be sampled. 
+
+So 1=C-1; 18 = C-2; 25 = C-3; 37 = C-4; 
+
+49 = C-5; 50 = C#5; 51 = D-5; 56 = G-5, etc. 
+
+The sampling rate is automatically set to a 
+value that ensures a correct sampling result. 
+
+You can select the desired size of your sample 
+
+
+by modifying the BEGIN and END values. 
+
+With the THRESHOLD option you can 
+enter the value of detection sensitivity for the 
+input signal. Mugician will then start to 
+sample automatically after it has detected the 
+input signal. If you set the THRESHOLD 
+value to 0, you can sample manually. | 
+
+Click on MONITOR to hear the input signal 
+through the audio channels directly. The 
+quality of the sound is not as good here as it 
+would be if you sampled the same sound 
+without monitoring, due to the fact that the 
+screen doesn’t blank while monitoring and 
+Mugician has to convert the input to the audio 
+channels. Press your left mousebutton to exit 
+the MONITOR function. 
+
+To sample a sound, click on SAMPLE and 
+the sampling will start as soon as the 
+THRESHOLD value has been reached by the 
+input sound. In case of manual sampling, you 
+will hear the input sound first after activating 
+the SAMPLE icon. Press your left 
+mousebutton at the moment you wish to start 
+the actual sampling. The sampling stops as 
+soon as the END value has been reached. You 
+can abort the sampling by pressing your right 
+mousebutton. 
+
+
+20 
+
+
+Additional notes: 
+— A sample can never be smaller than 288 
+
+
+bytes, because that equals the size of the 
+graphic sample data display; 
+
+— If you move the looppoint too close to the 
+sample end (144 bytes distance!) while using 
+the LOOP MAGNIFICATION option, the 
+graphic display may show some data which 
+does not have anything to do with the sample 
+(the display is too large). 
+
+
+THE DIGITAL MUGICIAN PART THREE: THE PATTERN EDITOR 
+
+
+The pattern editor is the screen where you can 
+edit your sounds into a number of sequences, 
+with which you can then form your songs in the 
+song editor. The patterns work with steps of 
+time, each pattern being 64 steps long. The 
+length of the time can be set in the pattern 
+(described further in this section), or in the 
+song editor. 
+
+To enter the pattern editor, click on the GO 
+TO PATEDIT icon in the song editor. _ 
+
+In the top left of the screen you will discover 
+the PATTERN NR counter, in which you can 
+
+
+21 
+
+
+select 255 different patterns to edit. 
+
+In the top right you can see GO TO 
+SONGED, which speaks for itself. 
+
+PLAY plays a pattern from step 0 and STOP 
+stops the playing or editing at any time. You 
+can play along while a pattern is playing (or 
+not) on the keyboard. 
+
+With EDIT WITH QUANTITZE you can edit 
+a Mugician pattern, entering notes with the 
+keyboard (octaves: F1, F2, F3) and eventually 
+selecting other options, discussed later on. By 
+using the quantize counter you can quantize 
+the input by steps of 2. 
+
+Quantizing is primarily used to prevent (the 
+beginner) from going off beat. If you enter a 
+note while in edit mode, Mugician will 
+automatically put it behind the nearest step 
+value which is divisible through the quantize 
+value. 
+
+Be careful with quantizing, because every 
+input note which does not fit in the remainder 
+of the pattern anymore, according to the 
+quantize value, will be put at the beginning of 
+the pattern, overwriting what was already 
+there (wrap around). 
+
+If the quantize counter reads 0, there will be 
+no quantizing and also no overwriting due to 
+this wrap around. 
+
+
+The pattern display window is divided into 
+four columns with different functions. In edit 
+mode you can enter notes behind each step in 
+the ‘note’ column. You can choose your 
+instrument with the ‘current instrument’ 
+counter. This instrument number will be 
+automatically displayed behind the entered 
+note in the “inst” column. Entering 0 in this 
+column means playing the last referenced 
+instrument. 
+
+You can move around with your cursor keys 
+and enter different input in each column. To 
+stop editing, simply press STOP. 
+
+
+Behind each note, you can enter a desired 
+effect, applying to the note. Under the effects’ 
+three columns, respectively ‘val1’, ‘val2’ and 
+‘description’. The edit mode must be activated 
+to enter the input, of course. An effect can only 
+be entered behind a note. 
+
+In value 1 you can enter a note to which the 
+note in the ‘note’ column must bend. The speed 
+and direction to bend (up or down) can be 
+entered in the value 2 column, where 0-128 
+cause up-bends with different speeds and 129- 
+255 cause down-bends with different speeds. 
+
+If you position your cursor in the ‘description’ 
+column, you can choose between twelve 
+different effects by pressing the F9 (one effect 
+down) and F10 (one effect up) function keys: 
+
+NONE means no effect. This is the default 
+
+
+setting. 
+NO EFFECT INIT causes the effect inside 
+
+
+22 
+
+
+OEE 
+
+
+an instrument (produced in the instrument 
+editor) not to reinitialize when the next note is 
+played, so the effect starts at the first note and 
+then continues at its own rate. A note must be 
+initialized first for this to have effect. In this 
+way you can play different notes with an effect 
+without its touch returning every time it is 
+played. The volume and pitch will be initialized 
+though. This function does not apply to 
+samples. 
+
+NO VOLUME INIT acts in the same way as 
+NO EFFECT INIT, but now 
+
+the volume of the instrument will not be 
+initialized. This can also be used with samples 
+(except for the effect part, of course). 
+
+NO EFFECT + VOLUME INIT causes both 
+the effect and the volume not to be initialized. 
+
+With PATTERN LENGTH you can select 
+the length of the pattern in steps (1-64), to be 
+entered in val2, The value must be lower than 
+the step for this to have effect, otherwise the 
+pattern remains the old length and the next 
+pattern will have the new one — so be careful. 
+
+With SONG SPEED you can change the 
+speed of play by using val2 (1-15). This speed 
+remains until the next SONG SPEED occurs. 
+
+L.E.D. ON switches your Amiga’s power 
+LED on, and L.E.D. OFF switches it off. These 
+effects are only useful for those among you who 
+own an Amiga 500 or 2000 where the power 
+LED is connected to the low-pass audio filter. 
+When you switch the LED off/on in these 
+models, the filter will automatically be 
+
+
+eee 
+
+
+switched off/on. The quality of the sound 
+output will be crisper when the filter is 
+inactive, because higher frequencies will be 
+allowed to pass through. 
+
+L.E.D. RAPID toggles your power LED 
+on/off rapidly, for a special kind of sound on the 
+models discussed above. 
+
+NO D.M.A. has only effect on waveforms. 
+Put this in the description and the waveform 
+will be finished in the pattern before starting 
+the next waveform. This is to avoid an 
+annoying tick which sometimes occurs if a new 
+waveform is started when the previous one has 
+not finished yet. This can have the annoying 
+effect that your waveform is simply started too 
+late but your note height and volume is 
+initiated at once. 
+
+With ARPEGGIO CHANGE you can select 
+from the seven possible arpeggios by using 
+val2. By using this effect you do not have to 
+
+assign different instruments to your arpeggios. 
+
+NOTE WANDER lets the last played note 
+bend to the next note with val2 as bend speed. 
+The difference between this and a normal pitch 
+bend is, that it makes no use of vall and there 
+is no pitch, effect and volume initialization. 
+You can use this option when you want a note 
+which is already playing to bend off in any 
+direction without the note being initialized 
+again. 
+
+SHUFFLE is one of the more powerful 
+options of Mugician. It lets you make dynamic 
+Speed changes in your song. The music isn’t 
+
+
+23 
+
+
+played in a regular beat but in a slightly ‘jerky 
+beat. This gives a surprisingly catchy effect to 
+your song. The shuffle value must be entered 
+in vall. This value is a combined value out of 
+two values. Eg, if you want to dynamically 
+change the speeds between 6 and 8 fiftieths of 
+a second you must enter the value: 8 * (16) + 6 
+= 128 + 6 = 134 (simple eh?). 
+
+
+The ‘Del’ key has different effects on different 
+positions in a pattern. If you position the 
+cursor on a note, everything will be cleared on 
+that line. If you position the cursor on an 
+instrument, only the instrument will be 
+cleared. When the cursor is positioned on vall, 
+vall + val2 + description will be cleared. 
+
+Pressing “Del” on val2 only causes val2 to be 
+cleared and pressing the key on description 
+will clear the same as when you ‘Del’ vall. 
+
+
+You can copy a pattern to the internal buffer 
+with the F6 key and paste it back with F7. The 
+copy buffer stays intact whatever you do until 
+you press F6 again to overwrite it with another 
+copy. 
+
+LOAD PATTERN loads a pattern from disk 
+into the pattern editor and SAVE PATTERN 
+saves a pattern to disk. DELETE FILES 
+deletes one or more files from disk. 
+
+There are two different clear-options in the 
+pattern editor: CLEAR only clears the current 
+pattern and CLEAR ALL clears all patterns. 
+
+
+THE DIGITAL MUGICIAN PART FOUR: THE SONG EDITOR 
+
+
+This is the part where the final step in 
+constructing a Mugician masterpiece takes 
+place, and is the screen you are presented with 
+when Mugician is first loaded. 
+
+In the song editor you can assemble patterns 
+produced in the pattern editor into a song. A 
+song in Mugician exists out of a range of 
+sequences. A sequence can contain up to four 
+patterns at once, played simultaneously 
+through the four available audio channels. 
+
+In addition, you can create eight different 
+songs with the same instruments and have 
+them all in memory at once. 255 possible 
+
+
+patterns can be used in all songs. Select your 
+song with the SONG NR counter and enter a 
+song name for each of them, if you like, in the 
+SONG NAME window (12 characters or less). 
+When you choose a different song, the 
+SEQUENCE NR counter (discussed below) 
+will automatically turn to zero. 
+
+To assign patterns to a sequence, first select 
+a sequence number in the SEQUENCE NR 
+counter (in the middle right of the screen) and 
+then select the pattern numbers for each audio 
+channel in the ‘pattern’ column. The audio 
+voices can be toggled off/on with the 
+corresponding icons beneath the channel 
+indications. 
+
+If you do not want any pattern to play in one 
+or more channels, you can make use of the so- 
+called ghost pattern, pattern number 0, which 
+is non-editable in the pattern editor but does 
+exist in the song editor. It functions as an 
+empty pattern. 
+
+You can transpose a complete pattern up or 
+down one or more notes by selecting the right 
+value behind your pattern in the ‘transpose’ 
+column. In this way you do not have to create a 
+whole new pattern with the same, lower or 
+higher notes. 
+
+You must indicate the end of your song in the 
+
+
+24 
+
+
+SONG END counter. The SONG END value is 
+the sequence number the song must reach to 
+end/restart: the last SEQUENCE NR which 
+must be played in the song plus one. 
+
+You can also loop a song, by selecting ‘yes’ in 
+the SONG LOOP gadget and choosing a 
+sequence number from where the song must 
+repeat in LOOP SEQ. Of course, SONG END 
+can never contain a lower value than LOOP 
+SEQ. 
+
+A song can be played from the current 
+sequence number with PLAY SONG and 
+stopped at any time with STOP SONG.The 
+speed of your song can be controlled with the 
+use of SONG SPEED, in which the counter 
+indicates the progress of a pattern step in 
+50ths of a second. 
+
+A song can be loaded and saved, as a module 
+(along with its patterns and instruments), with 
+the LOAD and SAVE gadgets. With KILL, you 
+can delete files from disk. 
+
+With CLEAR! you can clear everything (!) in 
+the memory of Mugician, including songs, 
+patterns and instruments. Be very careful 
+using this function. The same goes for the 
+EXIT option which quits the Mugician 
+program. Make sure you have saved all your 
+precious work to disk before leaving. 
+
+In the bottom of the screen you can witness 
+the ‘frequency response diagram’. It is divided 
+into two parts: on the left side of the display is 
+a volume level indicator for each channel and 
+next to that is the actual frequency indicator. It 
+
+
+25 
+
+
+shows the height of the notes which are being 
+played on any channel during a song. 
+
+
+By clicking on the AMIGA MIDI MODULE 
+icon, Mugician’s MIDI facility will be activated, 
+overlapping the top of the screen with a new 
+window. If you own an Amiga MIDI interface, 
+you can let Mugician act as a sound module for 
+your keyboard. 
+
+You can assign an instrument to each of four 
+different MIDI channels in Mugician by 
+selecting the desired instrument with the 
+counters (or through the use of MIDI Program 
+Change, if your equipment includes this 
+function). 
+
+With MIDI MERGE ON and MIDI 
+MERGE OFF you can toggle Mugician’s ‘MIDI 
+THRU’ support on/off. 
+
+If you have had enough of MIDI, it is possible 
+to leave the AMIGA MIDI MODULE by 
+activating the EXIT MIDI gadget. 
+
+
+BEES : assholes =e Jide Lone RISC Na ee s 
+CHANNEL ASSIGN ALSO mole pRESSABle: 
+RL Se 
+
+
+AF me JF me] Fe 
+
+
+MD MERGE ON. 
+
+
+AICHE —  MOlCHANNEL? 
+Gisxmmoie nner iNet ASSicn: Sic 
+
+
+That’s all, folks...! Feel free to send your useful 
+suggestions for forthcoming Mugician updates 
+or complaints about terrible bugs in this 
+version (which we cannot imagine, but...) to 
+the publisher who will contact us. Thank you. 
+
+
+SOME TIPS WHICH MIGHT PROVE 
+USEFUL 
+
+
+— To improve convenience, it’s suggested you 
+create different directories for the different file- 
+types, like waveforms, patterns and songs. 
+
+
+— If you can’t understand what some of the 
+functions do, feel free to nose around in the 
+demo song which uses almost every function 
+available, or just fool around with it until you 
+get the hang of it. You’ ll find some things are 
+easier than they sound. 
+
+
+— Note that there is not a real copybuffer 
+available in the sample editor due to memory 
+space: only the BEGIN and END values of the 
+range to be copied are stored. This means that 
+the pasted part can never overlap the original 
+part, or the original part will be damaged. If 
+you copy a range over itself and then want to 
+paste it somewhere else your copy is also 
+
+
+damaged. 
+
+
+— When starting Mugician always remember 
+to make sure there are NO VIRUSES resident 
+in memory. This can be done by turning off the 
+computer’s power for 30 seconds before loading. 
+
+
+— When saving your mugical masterpieces to 
+disk always make sure you have two versions 
+on disk or have a backup of your disk safely 
+stowed away. Nothing is more frustrating than, 
+
+
+26 
+
+
+when due to a disk error, your music is 
+damaged forever. 
+
+
+— Beware of loading songs!! If you load a song, 
+Mugician first clears all data and then tries to 
+load the song. So, for example, if the current 
+song is not on disk your data is lost! So 
+remember: always save your data first before 
+
+
+loading or clearing!!! 
+
+
+— Beware of saving songs!! If you save a song, 
+Mugician first scans all your used sequences 
+and remembers the highest used pattern. Then 
+Mugician scans the used patterns and searches 
+for the highest used instrument number 
+(waveforms and samples ditto). This is done for 
+maximum compactness on disk. So if you have 
+only created a few stunning patterns of music 
+with thrilling sounds BUT haven’t grouped 
+them into a song, SAVE SONG will think no 
+patterns are used and need not be saved! (So 
+always make a dummy song using the highest 
+used pattern which contains the highest used 
+instrument numbers, — or just save the 
+patterns one by one to disk.) 
+
+
+———————— 
+
+
+| 
+
+
+THE PROGRAMMER’S CORNER 
+
+
+This chapter is written by the programmer of 
+Mugician and intended for all mugicians who 
+want to use the music created with Mugician 
+outside Mugician, for instance in games, 
+demos, etc. It’s assumed you’re familiar with 
+assembling on the Amiga. 
+
+When you've finished a song you save it on 
+disk and leave Mugician. Now you load an 
+assembler (preferably the Seka Assembler) 
+and load the MUGIPLAYER machine code 
+into the assembler (use RI command) on any 
+memory location (in CHIPMEM) you prefer. 
+
+The MUGIPLAYER datafile is located on 
+your songdisk and not on your Mugician 
+masterdisk. Now read your song as a 
+DATAFILE (Read-Image) starting at the 
+memory location of the player plus 5878 bytes. 
+
+When you’ve done all this simply enter J 
+player (Memory location where you have 
+loaded it) and voila: the heavenly tune flows 
+out of your boxes again. 
+
+
+To explain all this here’s an example: 
+load SEKA and type: 
+SEKA>RI <CR> 
+FILENAME>MUGIPLAYER <CR> 
+BEGIN>$30000 <CR> 
+END> <CR> 
+
+
+27 
+
+
+Now the player is located at $30000 
+
+
+Now read the song: 
+SEKA=RI <CR> 
+FILENAME>THIS IS MY SONG <CR> 
+BEGIN>$30000+5878 <CR> 
+END> <CR> 
+
+
+Now start it with: 
+SEKA>j $30000 and there is your song! 
+
+
+The following lines are meant for ad- 
+vanced programmers only!! 
+
+
+For the more advanced programmers, the 
+Mugician playroutine has a powerful 
+subroutine, called ‘HANDLES’ (at 
+PLAYER+64 bytes). This routine allows the 
+programmer to check the status of the playing 
+song and to start (or stop) some effects on the 
+played song. 
+
+In this way the games programmer can use 
+sound as an integral part of the game (eg to 
+enhance suspense or draw attention) without 
+having to have a great number of slightly 
+different songs and patterns in one game. 
+
+
+When you BSR or JSR to this routine you have The Mugician musicplayroutine uses the 
+to have a number from 0-7 in DO. VERTICALBLANK-INTERRUPT and is 
+activated this way in your program: 
+d0=0 ; Reset all ; (command 6 and 7 are cancelled). 
+
+
+moveg #x,d0 ;SONGNR (0-7) 
+d0=1 ; Which song? ; Returns a value in d0 with jsr PLAYROUTINE+504 ;(MUSIC init + MUSIC 
+the specific song-nr currently being played. on) 
+
+
+d0=2 ; Status ; Returns the current seq-nr in dl  jsr PLAYROUTINE+816 ;(stop MUSIC) 
+and the current step in the pattern in dO (0-63). 
+
+movegq #x,d0 ;command 0-7 
+d0=3 ; Status instr ; Returns in d0-d3 the current jsr PLAYROUTINE+64 _ ;described above 
+
+
+instrument nrs being played on channel 1-4. 
+If you don’t want to use the interrupt but want 
+
+
+d0=4 ; Cur.fregs ; Returns the current frequencies —_ tg control the player yourself, add these lines to 
+
+
+being played on channel 1-4 in register d0-d3 your program: 
+d0=5 : Cur.volumes ; Returns the current volumes 
+Se. g 5 : move.l #$4e714e71,PLAYROUTINE+776 ;nop,nop 
+being played on channel 1-4 in register d0-d3 move.l #$4e714e71,PLAYROUTINE+780 ;nop,nop 
+: 1 #$4e714e71,PLAYROUTINE+784 ;nop,nop 
+d0=6 ; Outoftune ; Needs channel nr in dl (1-4) move ? alba 
+and an offset value in d2 (0-15) (experiment with move.w #$4e71,PLAYROUTINE+788 oes 
+sens) move.l #$4e714e71,PLAYROUTINE+840 ;nop,nop 
+
+
+d0=7 : Newsongspd ; Needs new songspd een move.| Be gg Site ha a ;nop,nop 
+raphe aE as See aa os on how - 1 ove.w #$4e75,PLAYROUTINE+1172 _ rts 
+
+
+where: 
+
+
+moveq #x,d0 sSSONGNR (0-7) 
+The commands 6 and 7 could be used to give jsr PLAYROUTINE+504  ;(MUSIC init) 
+
+
+the music the correct feel to the stage the game 
+is in, eg when your time is running out, the 
+music starts accelerating. 
+
+
+jsr PLAYROUTINE+862_ ;Play 1 note (this one 
+must be JSRed to 50 times a second) 
+
+
+28 
+
+
+eee eee SS 
+
+
+jsr PLAYROUTINE+816 _ ;(stop MUSIC) 
+
+
+moveg #x,d0 ;command 0-7 
+jsr PLAYROUTINE+64 ;described above 
+
+
+If you haven’t got a clue what the last 
+paragraph was about we suggest you buy 
+a book about 68000 machine code on the 
+Amiga and study it, so you too can use 
+these tunes for whatever purpose you 
+like. 
+
+
+We wish you much fun and success with 
+
+
+THE DIGITAL MUGICIAN 
+
+
+29 
+
+
+MUGICIAN is another in an on-going series of entertainment software brought to you by 
+THALAMUS 
+and 
+Softeyes 
+Reinier van Vliet, the programmer of Mugician. 
+Ramon Braumiiller, our musical magician who is responsible for the demonstration tunes. 
+Pieter Opdam, programmer and graphic artist for other projects 
+(his contribution to Mugician was a lot of moral support when we needed it). 
+Metin Seven, the graphic artist of Mugician and writer of this manual 
+with assistance from 
+Dynamo David JLG Birch 
+Franco Frey, whose financial assistance made Mugician possible 
+Oli Frey for air brush wielding, design and packaging 
+
+
+In the improbable event of this product being faulty, please return it to the original place of 
+purchase. 
+Audiovisual concept, label and program 
+© 1990 
+
+
+THALAMUS LIMITED 
+1 Saturn House, Calleva Park, Aldermaston, Berkshire RG7 4QW 
+
+
+Unauthorised copying, hiring, lending, scoffing, 
+public performance and broadcasting are strictly 
+prohibited. 
+
+If you have written any computer software you 
+think is up to THALAMUS standards, contact 
+
+
+David Birch at the above address for a 
+confidential assessment. 
+
+
+ait 
+
+
+THE DIGITAL MUGICIAN 
+
+
+For Your Commodore Amiga Computer 
+Produced By Softeyes 
+©1990 Thalamus 
+
+

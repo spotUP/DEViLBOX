@@ -1,0 +1,57 @@
++------------------------------------------------------+
+|                                                      |
+|      D i g i t a l    S o u n d    S t u d i o       |
+|                                                      |
++------------------------------------------------------+
+
+
+
+· To install Digital Sound Studio on a Hard Disk, you
+  just have to drag the DSS drawer from the floppy disk
+  to the destination window on your hard disk.
+
+  If you have enough room on your hard disk, you can
+  move the Demo drawer. It contains 2 demo files (a
+  sampled sound and an executable Tracker module).
+
+  If you use this method to install DSS on a hard disk,
+  you will not have to copy the special DSS fonts into
+  the Fonts: directory of your System disk.
+
+
+
+
+
+-----------------------
+Last Minute Information -- (not included in the manual)
+-----------------------
+
+· If your sampler is not a Perfect Sound 3:
+  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   · "Monitoring - Recording" screen, Spectrum analyser:
+     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   · If your Amiga has a 68020, a 68030  or a 68040
+     processor, the spectrum analyze graphic display
+     will be enhanced: twice more frequency range bars,
+     a finer vertical resolution and a better sound quality.
+
+
+   · A gadget has been added to the right of the "Spectrum
+     Analyze" gadget (vertical bars). This gadget is
+     referenced "Hz". When you select it, a special
+     requester ask you to enter a decimal value for
+     programming the refreshing rate of the graphical
+     display. A low value will give a better sound quality
+     and a large frequency bandwidth analyze. A high value
+     will reduce the frequency bandwidth and the sound
+     quality.
+
+     You will have to find the lowest usable value
+     corresponding to your Amiga configuration by yourself.
+     The Spectrum analyzer is very CPU-speed sensitive: the
+     results will be different if you have Fast RAM or
+     an accelerator board.
+
+     The value you select with the 'Hz' gadget will be
+     saved into the configuration file when you select the
+     Project/Save/Preferences menu.

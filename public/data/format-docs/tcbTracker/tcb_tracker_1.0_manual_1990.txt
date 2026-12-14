@@ -1,0 +1,1174 @@
+                                                        -Tca TRACKER-
+                                                              BY
+                                                   ANDERS "AN COOL" NILSSON
+T       R   A           C              K   E   R
+ \
+                                                            TCB TRACKER VERSION 1.0,
+ JI
+' ;
+                                                                SEPTEMBER 1990
+~ ~',                                                 DEVELOPED AT SEABEAR STUDIOS,
+                                                           STOCKHOLM, SWEDEN
+
+                                                        PROGRAM COPYRIGHT 1990 MPH
+a                                              I
+•                                              •                             MANUAL
+                                                                  BY LG NILSSON & PHILlP HARMAN
+                                                                   MANUAL COPYRIGHT 1990 MPH
+
+                                                                              MPH
+                                                                  10 CHANDLERS COURT, EATON ,
+                                                                   NORWICH , NR4 6EY, ENGLAND
+
+                                                                 TEL: GREAT BRITAIN 0603503382
+
+                                                                            PRINTED BY
+                                                                          CATION PRINTING
+                      Jll                            • t4 ST. AUGUSTINES STREET , NORWICH, ENGLAND
+
+                     AlA RI                          Thanks to Geoff at Accent for coordinating the production of the
+                TCB TRACKER                              boxes and all other for artwork for the -TCB TRACKER-
+
+            REOU IRES D/S DRIVE COLOUR
+                     MON ITOR                       -TCB TRACKER- is a trademark of SEABEAR STUDIOS and MPH.
+                  TCB TRACKER IS A
+                                                           ATARI and STISTE are trademarks of ATARI CORP
+                  4 CHANNEL MUSIC                              ST REPLAY is a trademark of MICRODEAL.
+                 SYNTHESIZER , DRUM                              AMIGA is a trademark of COMMODORE.
+                MACHINE, AND MI XING               DOLBY is a trademark of DOLBY LABORATORIES LICENSING CORP
+                    STUDIO WHICH
+                  SUPPORTS STEREO
+                   SOUND" FOR THE
+                        ATAR I
+                                                                                                                        1
+                            COPYRIGHT                                                               TABLE OF CONTENTS
+Thank you for purchasing the ·TCB TRACKER·. Please read this note carefully as It       INTRODUCTION                                   5
+contains important information concerning the copyright on this program and                                                            7
+                                                                                        INSTALLATION
+Information on our teclYiical ~.
+                                                                                               I",ORTANT NOTE                          7
+PLAIN ENGLISH BIT                                                                              TH:: FILES ON rH:: DISK                 7
+                                                                                               SOUND EOUIPM:NT                         8
+This program is protected by the English copyright law. This means that It IS Illegal
+                                                                                               SLPPORT                                 8
+for you to lend or copy this program. The only exception to this IS that you are
+entitled to make one back up of the object code for security purposes only              YOUR FIRST LESSON                              9
+                                                                                               PLAYING AROUND WITH THE ·TCB TRACKER·   9
+OFFICIAL BIT                                                                                   MAKING YClUl OWN MUSIC                  10
+All Rights reserved WOf1dwide. No part of this publication may be reproduced or         EVERY ·TCB TRACKER- FUNCTION IN DETAIL         13
+transmitted in any form or by any means, including photocopying and recording                  TH:: LEFT SIDE                          13
+without the written permission of the copyright holder. Such written permission                         TH:: COMMAND BUTTONS           13
+must also be obtained before any part of this publication is stored In a retneval                                                      16
+                                                                                                        -TCB TRACKER· FILE SELECTOR
+system of any nature.
+                                                                                                        THE INFORMATION FIELD          17
+It is an infringement of the copyright pertaining to the ·TCB TRACKER and It'S
+                                                                                                        THE TRACK BUTTONS              18
+associated documentation to copy, by any means whatsoever, any part of lhe
+TCB TRACKER- for any reason other than that for the purposes of making a                                TH:: CLOSE BOX                 18
+security back·up of the object code.                                                                    THE TONE CONTROLLERS           18
+                                                                                                        THE ICON MEMJ                  19
+TECHNICAL SUPPORT                                                                                       TH:: MINI BUTTONS              22
+At MPH, we put a lot of effort into our software packages and tailoring them 10                         THE MODE INDICATORS            23
+work correctly on every connputer system. If however, you do have any problems,                THE MIDDLE SECTION                      24
+then please contact us BY POST giving as much information as possible, so that                          THE PRESET FACTORY             25
+we we are able to help solve your problems as quickly as possible. HowevElf, we
+                                                                                                        THE TRACK DISPLAY              26
+only give technical support TO REGISTERED USERS so it is vital that you return
+yotJ registration card to us.                                                                  rH:: RIGHT SIDE                         27
+                                                                                                        MORE ABOUT LOOPING             29
+USING·TCB TRACKER· FILES IN YOUR OWN                                                                    rH:: SPECIAL EFFECTS LIST      30
+PROGRAMS                                                                                THE KEYBOARD                                   32
+                                                                                               THE CURSOR KEYBOARD                     32
+If you wish to use ·TCB TRACKER- files in your own programs, you are welcome to
+do so, on the condition that you acknowledge MPH's copyright                                   THE MJMERIC KEYPAD                      33
+                                                                                               THE FUNCTION KEYS                       34
+A sentence like this acceptable...
+                                                                                               TH:: FUNCTION KEYS + SHIFT              34
+               ·SOUND CREATED USING THE ·TeB TRACKER· BY M"I-r                                 THE FUNCTION KEYS + ALTERNATE           34
+
+2                                                                                                                                           3
+            Tt-E ST TYPEWRITER KEYBOARD AS                                         INTRODUCTION
+            A PIANO KEYBOARD                           37
+           TJ-E MIDI KEYBOARD AND MIDI CLOCK           37    Congralulallons on purchasing the -TCB TRACKER-, the most advanced and most
+           SET COLC>lRS                                3B    versatile software based, Music Workstation available for the Atari ST computer..
+    THE MOUSE                                          :Jl   Until row, the best music on the Atari either sounded like the rrusic used on the
+    MAKING YOUR OWN SAMPLES                            :Jl   intro screen of the -TCB TRACKER-, or sampled rrusic which eats memory and
+    TIPS AND TRICKS                                          disk space_Now, it is possible to use the -TCB TRACKER- as an instrument to
+                                                       :Jl
+    APPENDIX A - HEX TABLE                                   create sound modules of excellent q.Jality.
+                                                       «>
+    APPENDIX B - HELP SCREENS                                This manual is designed to help you get the most out of the program and we urge
+                                                       41    you to famil iarise yourself with the manual before undertaking too much work with
+            HELP SCREEN 1 - FUNCTION KEYS              41    the -TCB TRACKER-.
+           HELP SCREEN 2 - FUNCTION KEYS + SHIFT       41    The -TCB TRACKER- is a very user friendly, and yet extremely powerful drum
+           HELP SCREEN 3 - FUNCTION KEYS + ALTERNATE   41    machine, s8qJencer, synthesizer and mixer. The sound generation capabilities of
+           HELP SCREEN 4 - NUMERIC KEYPAD              42    the -TCB TRACKER- include 16 independent voices (samples), each of which can
+           HELP SCREEN 5 - TYPEWRITER KEYBOARD         42    be assigned to any of the 4 tracks. Each of these samples has its own voltrne and
+    APPENDIX C - ERROR CODES                                 lunlng control to give the maximum amount of ftexibility over the final sound_
+                                                       43
+           TCB TRACKER ERROR CODES                           You will soon find out that your -TCB TRACKER- functions very effectively as a
+                                                       43
+                                                             "tapeless studio"_ Unlike tape recorders, which record the actual sounds made by
+           GEMDOS ERROR CODES                          43    Instruments, the -TCB TRACKER- sequencer records the digital controller
+    APPENDIX D - FILE FORMAT                           44    Information So every time you play back a sequence it is a first generation
+           -TCB TRACKER- MOIJU..E AND SONG FILES       44    performance_
+           BYTES USED AFTER THE PATIERNS IN MODULES    44    Programming of the songs can be accomplished either in real time or by the
+    APPENDIX E - REPLA Y ROUTINES                      45    means of the "step programming" method_This baSically breaks down each beat
+           INCLUDING -TCB TRACKER- FILES IN                  into a series of steps, which can then be varied to suit the desired rhythm. The
+           YOUR OWN PROGRAMS                                 same method is used on professional drum machines.
+                                                       46
+                                                             The songs are created by playing on the Atari's typewriter keyboard or on a MIDI
+                                                             piano keyboard. Each sample is then stored into a "pattem". The -TCB TRACKER-
+                                                             can playback the 4 tracks simultaneously, and functions in many ways like a 4
+                                                             tra c k digital tape recorder. There can be up to 128 patterns in the -TCB
+                                                             TRACKER'S- memory and each pattern can hold 256 notes (64 notes on each
+                                                             track).
+                                                             By constructing songs in this fashiOf\ the -TGB TRACKER- makes it very easy to
+                                                             arrange songs by recording a verse into one pattem (or as many as you need), a
+                                                             chorus into another, and a bridge into another and then making a list of the
+                                                             pattems into a song with as many verses, chonus.es, breaks and bridges as you
+                                                             desire.
+                                                             The -TCB TRACKER- has many editing capabilities which allow the user to alter
+
+
+
+4                                                                                                                                            5
+any of the data after recording it Notes can be transposed, copied or erased and
+timing can be corrected. Whole patterns and tracks can also be cop ied and
+                                                                                                                  INSTALLATION
+modified Even With all this flexibil ity, the · TCB TRACKER· IS very easy to use, SlncO
+these features do not get in the way of the more basic operations like recording          The first thing to do, is to make a backup of the original program disk that comes
+and plaYing back.                                                                         with the package. You can copy the disk to another 3.5" floppy disk or to a hard
+                                                                                          disk. If you are not familiar with this procedure, consult your Atari ST Operation
+                                                                                          Manual. The program comes on a double sided, unprotected disk for your
+                                                                                          convenience.
+
+                                                                                          IMPORTANT NOTE
+                                                                                          This disk is not copy protected for YOUR CONVENIENCE. It is illegal to make
+                                                                                          copies of this disk that are NOT for your OWN use and you will be liable to
+                                                                                          prosecution should you infringe this copyright.
+
+                                                                                          THE FILES ON THE DISK
+                                                                                          Your backup disk should contain the following files:
+                                                                                                TRACKERPRG                The program file.
+                                                                                                SAWLES.SPl                Folder
+                                                                                                ".SPl                     Separate sampled instn.ments.
+                                                                                                SONGS.SPl                 Folder
+                                                                                                ".SNG                     Song files containing the music w ithout the
+                                                                                                                          samples but with information about the used
+                                                                                                                          &amples.
+                                                                                                MODU..ESMOD               Folder
+                                                                                                "MOD .                    Modules. A complete set of samples and a song.
+                                                                                                OESKTOPINF                You should know by now what this is...
+                                                                                                 READ ME                  This file contains the latest information about the
+                                                                                                                          version of . TCB TRACKER· supplied and any
+                                                                                                                          additions to the manual.
+                                                                                                 REPLAY TRACKERGFA A GFA BASIC routine for the Atari STFM to play '
+                                                                                                                   TCB TRACKER· modules from your own program
+                                                                                                 TRACKERE.GFA             A GFA BASIC routine for the Atari STE to play' TCB
+                                                                                                                          TRACKER· modules from your own program.
+
+
+
+
+6                                                                                                                                                                          7
+      TRACKER.S                 AA assembler routine for the Atari STFM to play                            YOUR FIRST LESSON
+                                TCB TRACKER· modules frOOl you own program
+      TRACKERES                 An assembler routine for the Ata" STE to play              PLAYING AROUND WITH THE ·TCa TRACKER·
+                                TCB TRACKER· modules from your own program
+                                                                                           The best way to get familiar with the . TCB TRACKER · IS to load a module into the
+      TRACKER.ROT               The modJle playing routine for the Atari STFM that
+                                                                                           computer Click on "MODULES" to the left of the sc reen, (If it is not already
+                                you call from your own programs.
+                                                                                           hlghtlghted), and then click on "LOAD" (or slmpty press [9Jon the numerIC keypad)
+      TRACKEREROT               The module playing routine for the Atari STE that          The fIle selector has now appeared shoWing a list of the modules on the disk.
+                                you call from your own programs.                           Select one of the modutes and click on the "YES" box or press Slmpty press
+The ·TCB TRACKER· runs on any Atari ST/ STE computer with at least 5121< o f               [RETURNJ When the module is loaded Into memory click on "EXIT" on the right
+RAM. It works with the Atari colour monitor or any other colour monitor or TV In low       hand side of the file selecto r. Now, click on "PLAY" or press [E NTERJ on the
+resolution. Monochrome monitors are not supported in this version of the, Te S             numeric keypad and you will hear the muSIC ptay. Ctlck on "STOP" or press [OJ on
+TRACKER· If you do not use a hard disk, we recommend that you save your work               the numeric keypad and the music will stop. Loading and plaYing all other modules
+on a separate disk, and not on the program d isk.                                          IS done In the same way
+You cannot use the ·TCB TRACKER· with any Accessory programs as all nomnal                 Click on "STOP" and activate the mOnitor (MON) by pressing [ALTJ Fl Monitor
+GEM funct ions are d is.abled. MPH can in no way guarantee the use of the TCB              mode ON IS d ,sptayed down to the right of the screen. Play on the keys on the
+TRACKER· together with any Accessory or other type of utility program.                     keyboard Change Instruments, "samples", by clicking on the arrows to the teft of
+                                                                                           the "SAM#" marker or press the right mouse button listen to the different sounds
+SOUND EQUIPMENT                                                                            by pressing some 01 the keys on the typewriter keyboard.
+The easie st way to li sten to the ' TCB TRACKER· is through the TV/ m Oni tor             Press [ENTERJ again and play the song Click on the track buttons [1J, [21 [3J and
+speaker. But thiS by no means the best way to listen to the muSIC. Try to use a HIFI       [4 J on top of the teft side tn thiS way you can setect which tracks you listen to
+for better sound quality. Many modem TV/monitors have separate audiO outputs               Acllvate all tracks again and move over to the right hand side of the screen. Now
+Connect these to the AUX input on your HiFi. lf you have got an Ata" STE, connect          we shall change the tempo of the song by clicking on the arrows beside the tempo
+the phone stereo audio outputs on the rear panel direct to the AUX stereo Input on         marker "TEMP" Click on the up arrow and the tempo will Increase Click on the
+your HiFi.                                                                                 down arrow and the tempo will d ecrease. Notice that the p atte rn "PATT" and
+                                                                                           POSition "POS" markers change as the song plays Let's activate the CYCLE mode
+SUPPORT                                                                                    by pressing [ ALTJ· F2. CYCLE m ode ON is displayed down to the right o f the
+                                                                                           screen ThiS makes the chosen PATTE RN play ove r and ove r again. Pla y and
+Here at MPH, we are continually striving to make this product better. If you have
+                                                                                           analyse the selec ted pattern. Look at how It has been construc ted. Move on to the
+any suggestions on how we can improve this program then please write to us
+                                                                                           next pattem and examine that in the same way_ Click on "STOP" Now, it's time to
+(stating your registrat ion number) and giving us details about your s.uggesllons
+                                                                                           STEP through a pattern. Just press the DOWN ARROW on the keyboard once.
+We shall also be setting up a special user group for the users of the · TCB
+                                                                                           Press It again Every lime you press the dow n arrow, the ·TCB TRACKER· moves
+TRACKER·.
+                                                                                           one step ahead listen to the d ifferent Instruments. Press the LP ARROW and you
+More details about the user group can be found elsewhere in the package.                   will take one step back. Press the LEFT and RIGHT ARROWS and the c ursor is
+                                                                                           moving Sideways to the other TRACKS ThiS is the technique that you Will use
+                                                                                           when you compose your own songs. It's c alled "STEP PROGRAMMING" This is
+                                                                                            also the method that you use when you examine a pattern In slow motion
+
+
+
+
+8                                                                                                                                                                           9
+
+                                                                                       I
+                                                                                                  Ba,',OrLJ11 and so on until you come back to STEP 00 again. Once again, turn the
+MAKING YOUR OWN MUSIC
+                                                                                                  RECORD mode OFF and listen to the beat.
+First, format a disk.. then load the file TRACKER.PRG into the c~er. Make SLfe
+                                                                                                  OK stop the muSIC and select Sample 2, the SnareDn..m, and calibfate the sound
+that both the PATTERN and POSITION indicators (top n\1lt of the screen) are set to
+                                                                                                  In the same way as before Tum the RECORD mode ON but remain In TRACK 2.
+00
+                                                                                                  Move forward With the Cllsor to STEP 04. If everything IS as it should be, you will
+The first thing to do is to load some instrunents or "samples" into memory To do                  have a BassOnum at the current STEP Press the SnareDnum key and change the
+this, press [8] on the numeric keypad or click on "SAMPLE" to the left on the                     note from the BassDrum to a SnareDnum. Cha<nge every second BassOrum to a
+screen, followed by "LOAD". The file selector will now appear shoWing a list of the               SnareDrum unlil you come back round to STEP 00 again. As always, turn the
+samp les on the disk. Select one of the samples and confirm your chOice by                         RECORD OFF and listen to how your masterpiece is coming along.
+clicking on the "YES" box or by pressing [RETURN]. Start off with your favounte
+                                                                                                  If you have navigated correctly until now, you should have a standard 4 /4 rock
+HIHat on sample O. Don1 exit the file selector box Just yet. Instead click on the up
+                                                                                                  beat Get your newly formatted disk and SAVE the MODULE To do thiS, highlight
+arrow by the sample marker, "SAMII", or press the right mouse button once so that
+the sample marker is set to 1. Now load a BassDrum into sample 1. Continue by
+Loading a SnareDrum into sample 2, a Bass into sample 3 and a melody
+                                                                                              I   the word "MODULE", and then press "SAVE" Pressing [6] on the numenc keypad
+                                                                                                  does the same thing. Click on "YES", If all is OK, and wnte TEST In the File Selector.
+                                                                                                  Press [RETURN~ The first part of your masterpiece IS created and saved to disk.
+instrLJ11ent (Tn..mpel, Sax or Synth) into sample 4 For now, we shall lust use these
+five Instruments so eXit the file selector box and activate the CYCLE mode by
+pressing [ALT]-F2.                                                                            I   Tum the computer off and have a well deserved tea break!"
+
+
+                                                                                                   Welcome back! Turn the computer on again and load the -TCB TRACKER-. Load
+The best way to start recording IS to use the HIHat as a metronome (clock) Place
+                                                                                                   your module TEST and let us continue.
+the cursor on TRACK 1 by USing the arrow keys Make slle the STEP COUNTER IS
+set to 00 (The first note In the pattem). Select sample O. Activate the MONITOR by            [    The first thing to do IS to make the rhythm a little more eXiling. We shall continue to
+pressing [ALT]-F1 (You must hear what you are playing). Now, tum up the volume on                  use the STEP PROGRAMMING METHOD again, adding fust one sample at a time.
+your monitor 1 TV 1HIFi and press any key... for instance [M~ Old the HHat sound                   Let's start off With the BassDrurn (BD). In TRACK 2, add a BD at STEP 07, 16, 17, 27,
+normal? Was It to hl\1l? Try [N], [B], [V], [q [X] or [Z]. Was It to low? Try [01 [W], [R),        37 and 3E Don't forget to activate the "RECORD" buttonl Click on "PLAY" and
+[T], [Y) etc. Play around and get accustomed to the keyboard When you have                         list;'" A lot ·better ...isn't It? In the same TRACK, add a SnareDrum (SO) at STEP 3A
+found a note that you like, activate the RECORD button and press that key once                     and 3D listen Nice ending!
+again. Congratulat ions l You have just recorded your first note in the -TCB
+TRACKER-I                                                                                     [    The HIHat (HH) is too loud. Let's change the volume Select sample 0. Click on the
+                                                                                                   DOWN ARROW to the left of the "VOl" marker at the nght Side of the screen. Turn
+Some letters and numbers have appeared in the TRACK 1 area to confirm that you                     the volLJ11e down to 60. Confirm the changes by clicking on the VOL. button In the
+have written a note. Don't worry about these for now as they shall be explalOed In                 middle section Still too loud? Change It down to 50 Now, that's better ThiS time,
+detaillater Press [SPACE) and a pause is inserted. Press your chosen key again                     we are gOing to SAVE SONG. To do thiS, highlight the word SONG on the left of the
+and continue With key/space/key/space/key/space ... until you have written the                     screen and then press "SAVE" or lust press [4) on the nLJ11enc keypad. Click on
+first pattem In TRACK 1 (that is when the notes are coming back again after step                   "YES", If all IS OK, and write TEST2 In the File Selector Press [RETURN). The
+3F). Click on "PLAY" or press [ENTER] on the numeric key pad and you should now                    second part of your masterpiece IS created and saved to disk Time for another
+be heanng the HiHat plaYing. Change the tempo to your taste by clicking on the                      five minute coffee break!
+arrows beside the "TEMP" marker to the ri\1lt on the screen                                         Let's add the Bass on TRACK 4. Play a C2[,) on STEP 00, 03 and 06, an A 1 [N] on
+Stop the mUSIC and turn the RECORD mode OFF. Select sample 1, the BassDnxn                          STEP 10. 13 and 16, and play an F1 [V) on STEP 20, 23 and 26, a G1 [B) on STEP 30,
+and choose the best sound as before. This time, go to TRACK 2 and turn the                          33, and 36. listen .. I third< we've heard this before'
+RECORD mode ON again Enter a BassDrum at STEP 00 in TRACK 2. Press                                  Now all you have to do IS to add the melody IOstn..ment on TRACK 3, cha<nge the
+SPACE three times. BassDrum SPACE three times. BassDn..m. SPACE three times                         bassllne a bit, add a note here and there and play around with the HiHat .. and
+
+
+
+
+10                                                                                                                                                                                      11
+                                                                                              [
+suddenly... it's a true masterpiece! SAVE SONG as TEST3. Call your friends anc                  EVERY· TCa TRACKER·
+open the· TCB TRACKER· DISCO' From new on, you are on your own. To Compose
+the music of your dreams, the · TCB TRACKER· is your instrunent                                  FUNCTION IN DETAIL
+We have deliberately leh track three empty because we can't 'spoon feed' you or
+think up your master pieces all the time If you have had any trouble creating thiS
+test song, then we recommend that you go back to the start and try again,
+because becoming familiar with the editing procedure of the ·TCB TRACKER IS
+vi tal If you do not have a MIDI keyboard as thiS IS the main way of creating the
+songs. Even if you do own a MIDI keyboard, then you will still need to understanc
+the step programming method because you will need this to tidy up the song
+Once you get proficient with editing in the step prograrrrning method, then you can
+use the · TCB TRACKER· to compose all your n-uSIC.
+
+
+
+
+                                                                                                      . TCa TRACKER· SCREEN
+
+                                                                                      THE LEFT SIDE
+
+                                                                                      THE COMMAND BUTTONS
+                                                                                         PLAY           This button ac ts like the PLAY button on a tape
+                                                                                                        recorder Click on It and the song will start playing
+                                                                                         REC            This button acts like the RECORD button on a tape
+                                                                                                        recorder. In RECORD mode you can enter netes in
+                                                                                                        any pattern with any sample. Every time you press
+                                                                                                        a note key, the STEP counter will advance one
+                                                                                                        step anc a nete is written in the TRACK display. If
+                                                                                                        you use the SET OFFSET utility in the preset
+                                                                                                        factory, you can alter the step rate for the STEP
+                                                                                                        COUNTER The defaut value IS 01, but if you set it
+
+
+
+
+12                                                                                                                                                      13
+            to 2, then the sampte will onty be RECORDED                LOAD SAMPLE   Load a sample from disk. First cl ick on SAMPLE,
+            every two steps. tf you set it to 4, then the sampte                     then click on "LOAD". A sample is the Instrument,
+            will be recorded every fourth step etc. By using                         voice or sound you use in your composition.
+            this, the timing will always be perfect. See SET           LOAD MOOULE   Load a module from disk. First click on MODULE,
+            OFFSET (SO) Be careful with this button, as it is                        then click on "LOAD". A module is a complete set
+            very easy to destroy your work by mistake, If you                        of sarrples and a song.
+            forget to turn RECORD off after a successful
+                                                                       SAVE SONG     Save a song to diSk. First click on SONG, then click
+            record ing.
+                                                                                     on "SAVE".
+                                                                       SAVESAWPLE    Save a sarrple to disk. First click on SAMPLE, then
+                                                                                     click on "SAVE"
+                                                                       SAVE MOOULE   Save a module to disk. First click on MOOULE, then
+                                                                                     click on ·SAVE".
+                                                                       DISK DRIVE    To the right of the SONG, SAMPLE and MODULE
+                                                                                     signs are three small buttons located. One L.P, one
+                                                                                     DOWN ARROW and a LETTER BOX. This letter
+                                                                                     box is showing the current disk drive. If you have
+                                                                                     got an hard disk or an extra disk drive, you can
+                                                                                     choose whatever drive or dIrectory you use by
+                                                                                     these arrows You don't have to leave the file
+                                                                                     selector to change disk drive, of course
+
+
+            Wh ile most programm ing is done using
+            the step method, it is also possible to program In
+            real time by a tap method. First click on RECORD
+            then PLAY Sometimes it may be easier to use thiS
+            method when the mythm is running fa irly slow so
+            that synchronization is easier.
+STOF        This button acts like a stop button on a tape
+            recorder. Click ing the 'STOP" button wi ll stop
+            playing a song or stop record ing a pattern in real
+            time.
+LOAD SONG   Load a song from disk. First click on SONG, then
+            cl ick on "LOAD". The song files are conta ining
+            complete songs but not any samples ThiS is
+            because you can save a lot of space on disks as
+            you can use the same sarrples in different songs
+            The song files uses a fraction of space on the disk
+            compared to modules.
+                                                                   I
+14                                                                                                                                    15
+                                                                   I
+                                                                                    clicking on the XIT sign 10 tile fight A fllename IS made up of a maximum of 8
+·Tca TRACKER· FILE SELECTOR                                                         characters lor the name and 3 characters for the file's extension. You don't have to
+                                                                                    worry about the last 3 characters because the -TeS TRACKER- automatically
+                                                                                    adds them In lor you le "SNG" lor song, "SPL" lor sample and "MOO" lor module
+                                                                                    You will never see the file extensions In the . TCB TRACKER· Ille selector, but you
+                                                                                    can I lnd them on the d isk In the dlfectory 01 the GEM desktop The· TCB
+                                                                                    TRACKER only Identifies files with the correct extenS ions i.e ·SNG", · SPL" and
+                                                                                    "MOO" Files w ith other extensions Will not be displayed In the ·TCB TRACKER· file
+                                                                                    selector If you try to load a file with the correct extension, but with the wrong
+                                                                                    format (le, old ·TCB TRACKER· or Am lgaMOD files), then the background will turn
+                                                                                    red and an error message wil l appear
+
+
+
+
+                                                                                    Press ISPACE] to exit the box
+
+                                                                                    When you want to enter a new name, cl ick on the top hne In the the file selector
+                                                                                    and a cursor will appear You can now type the file name of the file you wish to
+                                                                                    load/ save
+The ·TCB TRACKER· has its own custom version of the Atari GEM file selector          The TCB TRACKER · Will only recognise folders w ith · SNG", "SPL" and "MOD"
+Here you can choose to SAVE or LOAD a SONG, a SAMPLE or a MODULE The                 extensions that are placed in the root directory To eX it a folder, you must click on
+command that caused the file selector to appear is displayed on top. Cl ick on a     the close oox In the top left of corner of the file selector
+file and a YES/NO alert box will pop up.
+                                                                                     THE INFORMATION FIELD
+
+
+
+
+One of the main diHerences between the standard GEM file selector and . TCB
+TRACKER· file selector is that you can alter any value or activate any button on
+the main screen wh,le the ' TCB TRACKER· lile selector is being d isplayed ThiS            MEM                       ThiS MEMORY field contains information about
+method gives a big advantage when you want to load or save many sal1l)les at                                         how rruch free RAM you have got In the computer
+the same time. For Instance, you can load a HiHat on sample 1, click the nght                                        at the moment.
+mouse button, load next sample and so on. You can even listen to the new sal1lJ1e
+without leaving the file selector. The only way to leave the file selector IS by
+
+
+                                                                                                                                                                       17
+16
+                                                                            lA
+     MOO             This field contains the Information about how rruch
+                     RAM the current MODULE uses at the momenl
+                     The files on the disk and the hies In memory may
+                                                                            I    BASS            Click on the BASS Slgl and move the cursor In the
+                                                                                                 tone meter to alter the amount of BASS. This only
+                                                                                                 works on the STE
+                     vary about 1<. because of the special data layoul
+                                                                                 TREBLE          Cl ick on the TREBLE sign and move the cursor In
+                     in the memory of the -TCB TRACKER-.
+                                                                                                 the tone meter to alter the arTlOU1t of TREBLE ThiS
+     SNGNAME         ThiS field contains the current SONG or MODULE                              only works on the STE
+                     name.
+     SPLNAME         This field contains the current SAM'lE name                 THE ICON MENU
+
+     THE TRACK BUTTONS
+
+
+
+
+     12 3 4          These buttons on the le~ side, under the MPH logo,
+                     control which tracks are active. The default setting
+                     is all tracks 00 Click on the track you want to turn
+                     off. Click it once more to turn it back on again. In
+                     stereo mode tracks 1and 4 are assigned to the left
+                     channel (L) and tracks 2 & 3 are assigned to the
+                     rig:,t chamel (R)                                                           You usually operate the cursor in the Track Display
+                                                                                 MOUSE EDIT
+                                                                                                 by uSing the arrow keys on the keyboard. As you
+     THE CLOSE BOX
+                                                                                                 become more experienced or ,f you like to use the
+                                                                                                 mouse to speed up the cursor movement, then
+                                                                                                 c lick on thiS icon. In MOUSE EDIT mode you can
+                                                                                                 operate the cursor in turbo speed.
+                                                                                 HELP            If you are unsure of any command or any keyboard
+     EXIT            Click on the Close Box on top of the left side to
+                                                                                                 shortcuts, then cl ick here or press the help key
+                     EXIT the -TCB TRACKER- and return to the GEM
+                     desktop. An alert box will ask you to confirm that
+                     you want to quit, in case you clicked on there by
+                     mistake.
+
+     THE TONE CONTROLLERS                                                        AMIGA           The -TCB TRACKER- uses a sampling resolution of
+                                                                                                 10 KHz. The Amga samplings only uses 83KHz.
+                                                                                                 When you play a converted Amlga module In the -
+                                                                                                 TCB TRACKER-. the pitch will be too high so all
+                                                                                                 samples will sourd like Donald Duck The remedy
+
+
+
+18                                                                                                                                                   19
+                                                                          ~ I
+                                                                            I
+                                                                                ,m
+                 IS to activate this icon. This will bring the ·TCB             MIDI           Click on this icon to activate MIDI when you want
+                 TRACKER- down to the Amiga level. The effect IS            I                  to use a MIDI keyboard to enter the notes, Instead
+                 almost like pressing the Dolby button on a tape                               of the Atari keyboard. Connect the MIDI OUT port
+                 recorder.                                                  I                  on your keyboard to the MIDI IN port on the Atan
+                                                                                               computer A C2 on the MIDI keyboard corresponds
+     STEMOOE     Select this icon if you have got an Atari STE. ThiS
+                 will turn the -TCB TRACKER· into STEREO mode
+                                                                            I                  to a Cl In the' TCB TRACKER-.
+                 Notice that the volcme falls when you activate thiS
+                 ICon. Be careful when you change back to MONO
+                                                                            I                  It IS possible to use the ·TCB TRACKER- as a slave
+                                                                                               s8Q.,Jencer, as it can read MIDI clock. Comect your
+                 again. It's easy to blow up the speakers. 11 you do        I                  keyboard (or any other instrument that sends MIDI
+                 not have have an STE. then this icon will have no                             clock) to the -TCB TRACKER- and let It play In
+                 effect.                                                    I                  sync Also see MIDI KEYBOARC and MIDI CLOCK
+
+     DRUM EDIT   In DRUM EDIT mode the .TCB TRACKER- tums Into
+                 a real dnrn machine. It is now possible to access
+                                                                            I   DISKINFO
+                                                                                               sections.
+                                                                                               This icon gives Information about remaining disk
+                 all of the 16 samples from the keyboard In thiS
+                 mode each sample is assigned to a special key
+                                                                            I                  space in kilobytes of the current disk drive
+
+
+                    SAMPLE NO KEY            NOTE
+                                                                            I
+                      SampleO=
+                      Sample 1=
+                                    Z
+                                    X
+                                      or
+                                      or
+                                              Cl
+                                              Dl                            I
+                      Sample 2 =
+                      Sarnpe3=
+                                    C
+                                    V
+                                      or
+                                      or
+                                              El
+                                              Fl
+                                                                            I
+                      Sample 4 =
+                      Sample5=
+                                    B
+                                    N
+                                      or
+                                      or
+                                              Gl
+                                              Al
+                                                                            I   TOGGLE ICONS   Click here to discover seven new icons Click
+                                                                                               again to return to the onglnal set.
+                      Sample 6 =    M or      HI                            I
+                      Sample 7 =      or      C2
+                      Sample 8 =
+                      Sample 9 =
+                                      or
+                                    I or
+                                              D2
+                                              E2
+                                                                            I
+                      Sample A =    Q or      F2                            I   NEW            To clear all of the -TCB TRACKER-'s memory and
+                      Sample B =    W or      G2                                               relnitiahze its variables, click on the NEW icon. This
+                      Sample C =    E or      A2                            I                  coomand will erase the SONG, the MOOULE and
+                                                                                               all SAMPLES from the computer's mennory
+                      Sample D =
+                      Sample E =
+                                    R or
+                                    T or
+                                              H2
+                                              C3                            I
+                      Sample F =    Y or      D3
+                 In this way you can for instance play Bass Drum on         I   CLEAR SONG     Click on this icon to delete a song from the
+                                                                                               computer's memory. The samples Will be left
+                 the "Z" key, Snare Drum on the "X" key and HiHat on                           intact.
+                 the ·C· key at the same time. The default note for
+                 all samples is set to C2. This will of course not SUit
+                 all souncs. To change the note, please use TUNE                CLEAR SAMPLE   Click on this icon to delete a sample from the
+                 DRUMS (TD) in the Preset Factory. After uSing                                 computer memory. This command will not clear all
+                 DRUM EDIT, you can continue working with your                                 samples, just the current sample showing in the
+                 ITMJsic in normal mode again                                                  information field.
+
+
+
+20                                                                                                                                               21
+     STEREO MONO    Toggle lhe stereo mode ON I OFF on the Ata" STE.        THE MODE INDICATORS
+                    If you have not got an Atari STE. then this icon will
+                    have no effect
+
+
+
+
+     m
+     LOUOt>ESS      This icon will work on any Atari ST in 'normal' mode
+                    (STE mode off). When this icon is activated. It
+                    makes the sound louder, brighter, and in some
+                    cases, noisier
+
+     RESERVED       Not used In this version of the -TCB TRACKER-
+
+                                                                            SHIFT          Toggle SHIFT ON / OFF w ith the [SHIFT] key
+                                                                            ALT            Toggle ALTERNATE ON / OFF with the [ALT] key If
+                                                                                           both the [SHIFT] and the [ALTJ keys are acllve. then
+                                                                                           the [SHIFT] key w ill take priority.
+     THE MINI BUTTONS
+                                                                            MON            Activate the monitor when you want to listen to the
+     INS            Click thiS to INSERT a PATTERN at the current                          recorded samples at the current STEP Move the
+
+     mu
+     DEL
+                    POSITION.
+
+
+                    Click this to DELETE a PATTERN at the current
+                                                                                           cursor up and down with the arrow keys to move
+                                                                                           forwards and backwards In the song. Toggle the
+                                                                                           MONITOR mode ON/ OFF by pressing [ALT]-Fl
+                    POSITION                                                CYCLE          ThiS button locks the chosen PATTERN Into a
+     Dl~                                                                                   CYCLE. The PATTERN will play over and over
+                                                                                           again. The position and the restart markers are
+     FND            Click this to FIND the next empty PATTERN.                             both d isabled. Toggle the CYCLE mode ON/ OFF
+                                                                                           by pressing [ALT]-F2_The CYCLE mode is perfect
+     .rllll                                                                                to work with when you compose a song. This IS
+                                                                                           especially helpful If you like to record In real time
+                                                                                           with the tap method
+                                                                            MUTE           Activate th iS Indicator if you want to MUTE the
+                                                                                           SPECIAL effects In the PATTERN or the entire
+                                                                                           SONG If thiS Indicator is on. then all values set by
+                                                                                           USing the SPECIAL command w ill be disabled The
+                                                                                           SPECIAL values will not d isappear for good. they
+                                                                                           w ill only be hidden for as long as the MUTE IS on_
+                                                                                           SPECIAL "D" will not be muted as It has no effect.
+                                                                                           Toggle the MUTE ON / OFF by pressing [ALT]-F3
+                                                                                           Also see SPEC in the Marker section.
+
+
+
+
+22                                                                                                                                         23
+     THE MIDDLE SECTION                                                        EXT                The CENTRAL GLOBE DISPLAY is triggered by the
+                                                                           [                      EXTERNAL sound source. To get an outs ide sound
+                                                                                                  into the -TCB TRACKER- you MUST use the ST
+                                                                                                  REPLAY cartr idge. Also see LINE E I.
+
+                                                                               THE PRESET FACTORY
+
+
+
+
+                                                                           I   TO (TUNE DRUMS)    The drum factory is open when you are in DRUM
+                                                                                                  EDIT mode. This sets all the drums to the note of
+                                                                                                  your choice. First pick the sample you want to tune.
+     VOL         Click here to confirm any VOLUME changes made                                    and then c lick on the TO arrows to get the right
+                 in the Marker Section.                                                           sound. Verify the changes by presSing the aligned
+     TRAN        Cl ick here to c onfirm any TRANSPOSE changes                                    key (please consult the list in the DRUM EDIT
+                 made in the Marker Section.                                                      section). When you are satisfied with the sound,
+     LOOP        Cl ick here to confirm any LOOP changes made In                                  move on to the next sample and continue in the
+                 the Marker Section.                                                              same way. When you have tuned all the samples,
+                                                                                                  you have got a comp lete drum set at your
+     LlNEE I     Click this button to toggle the LINE ON/ OFF. The
+                                                                                                  fingertips. Clicking on the TO sign and the data is
+                 default setting for this IS off. Tum the LINE on if you
+                                                                                                  set to normal (C2).
+                 want to check the sound level or impress those
+                 around you . The micro button ~E" stands for                  SS (SET SPECIAL)   Use this utility If you want to change the default
+                 EXTERNAL and m icro button "I " stands fo r                                      settings on the SPECIAL marker. Using th is, it is
+                 INTERNAL.                                                                        possible to change the direct ion and speed of the
+                                                                                                  PITCH BEND effect
+                 The micro buttons sets which sound source
+                 triggers the line. Setting the line to INTERNAL is                               Slow down 0000 - 7FFF Speed Up
+                 used when you want the -TCB TRACKER- to                                          Slow down FFFF - 8000 Speed Up
+                 trigger the line. Select EXTERNAL if you want to                                 You can also use Spec ial effect "B" by changing
+                 trigger the line trom an outside source. Use the ST                              the value to 02. Click on the SS sign and the data is
+                 REPLAY cartridge to trigger the outside source.                                  reset to the default value Also see SPEC in the
+     INT         The CENTRAL GLOBE DISPLAY is triggered by the                                    MARKERS sect ion.
+                 INTERNAL source. This is the way to "see " the                SET OFFSET         Th is works with the COPY TRACK WITH OFFSET
+                 sounds in the -TCB TRACKER-. If something is                                     command ([ALT - F4]) and RECORD. When you
+                 moving in the display but you can't hear anything,                               alter the SET OFFSET to 02, then the -TCB
+                 then you may have a sound problem. The default                                   TRACKER will record every second step. When
+                 setting for the GLOBE is ON                                                      you set the OFFSET to three , then the -TCB
+
+
+
+24                                                                                                                                                25
+                                               TRACKER- will record every third step etc. Clicking      THE RIGHT SIDE
+                                               00 So. sigl will reset the offset to the default value
+                                               Also see COPY TRACK WITH o.FFSET                         The Markers:
+
+ THE TRACK DISPLAY
+                       .- ...... ..
+                           "              ,                     .'-.
+                                                            "........
+                                    ,-'
+                                                       ~.      .        '
+         .... ,.-.,    "       ',' "'"    ",                                  ,   '.--'
+     39 1 - -00001'" FU26001 - -0000 - -00001
+     3A OU3310 H 2600H 1660 --0000
+     36 - -0000 FU2600 ' - -0000 ' - -0000
+
+
+   I
+              lmCiC~rS                    i."llls                       1"4r.ms           Slsl5ls
+     3D --0000 FU2600 --0000 --0000
+     3E OU3340 H 2600 E 2460 . --0000
+     3F - -0000 FU2600 " - -0000 · - -0000
+The TRACK DISPLAY IS your workbench. This IS where you can see all of the
+entered data The display contains most of the So.NG information that will be
+saved to disk You can move the CURSo.R in the display with the arrow keys 00 the
+keyboard You camet work with the mouse by "poinllng and clicking" in thiS area In
+the normal way (also see MOUSE EDIT).
+To the far left the STEP Co.WTER is located The remaining area IS OCCUPied by
+Ihe TRACK INFO The TRACK INFo. is arranged In the following order on each
+STEP NOTE-(SHARP)-o.CTAVE-KEY-SAMPLE-SPECIAL
+The FIRST letter is the NOTE (CD,E,F,G,A,H)_                                                                  PATT       Chocse the PATTERN you want to play or record It
+The SECOND character is the SHARP Slgl "#" A half note up_ (#,)                                                          is possible to write as many as 128 different
+                                                                                                                         patterns In the same song. (HEX 00 - 7F)_ 64
+The THIRD figure IS the o.CTAVE number (1,2,3)
+                                                                                                                         STEPS is the default length of an empty pattern.
+The FOURTH figure is the KEY number (0,1,2,3,4,5,6,7,8,9AB)                                                              You can change the length of the pattern by using
+The FIFTH figure IS the SAMPLE number... (0,1,2,3,4,5,6,7,8,9 A,B,C,D,E,F)                                               the SPECIAL marker but that IS explained In the
+The StXTH figure is the SPECIAL effect number (0,1,2,3,4,5,6,7,8 9A,B,CD):,F)                                            explanation of SPEC. The up/down arrows are
+                                                                                                                         used to select a PATTERN_All PATTERN changes
+Example l'
+                                                                                                                         are effective as soon as they are entered Clicking
+      F-1580                                  ThiS IS an "F" note in the first octave played with                        00 the "PATT" Slgl resets to the the PATTERN to the
+                                              sample 8 and no special effect is used.                                    default 00.
+Example 2:                                                                                                               Choose the Po.SITlo.N that you want the pattern to
+                                                                                                              Po.S
+      C#21AD                                  This is a "C#" note in the second octave played                            be played in. It IS possible to enter 128 different
+                                              with sample A and special effect D is used                                 Po.SITlo.NS In the sanne song. (HEX 00 - 7F). The
+In the TRACK DISPLA~ the active STEP is located in the middle in inverse Video                                           default setting IS 00, which IS the song start All
+You can see three steps behind and three steps ahead of the cment step                                                   songs start at Po.SITlo.N 00 and Increases one
+                                                                                                                         step ahead for every new PATTERN. With the
+
+
+
+26                                                                                                                                                                      27
+                                                                                                    changes by clicking on the "VOL." button in the
+            POSITION marker you decide in what order the                                            middle section. This is to spare the CPU from
+            PATTERNS will be played. First determine the                                            unnecessary mathematical calculations. Use the
+            POSITION you want. then set the PATTERN runber                                          VOLUME marker to get a satisfying mix. Click on
+            After that, move the POSITION one step ahead                                            the "VOl." sign and the VOLUME resets to the
+            and choose the next PATTERN of your choice To                                           default level.
+            see if you have got the order in the way you                                            The lOOP functIOn triggers the sample to p lay
+                                                                          LOOP
+            desired, set the POSITION marker to 00 (song                                            continuously. Use this function when you want a
+            start) and click on the "POS." up arrow Now you                                         sound to conlinue longer than the actual sample.
+            shall see the different PATTERN numbers change                                          You have got (;5536 d ifferent values to choose
+            when you let the POSITION runbers IOcrease                                              from (HEX FFFF'). The up/down arrows are used to
+            The up/ down arrows are used to select a now                                            select a new LOOP position. LOOP changes are
+            POSITION. POSITION changes are effective as                                             not effective as soon as they are entered. You
+            soon as they are entered. Click on the "POS" Sign                                       must c onfirm the changes by click ing on the
+            and the POSITION number resets to the default                                           "LOOP" button in the middle section. Click on the
+            value.                                                                                  "LOOP" s ign and the LOOP value resets to the
+     RES    Set the RESTART position by this marf<er If the lasl                                    default 0000
+            pattem in the song is played at, let's say POSItion
+                                                                    MORE ABOUT LOOPING
+            12, you should set the RESTART position to t3,f you
+            want the song to loop. If you want a real end, use an   After making a sample it is often necessary to loop (play over and over) a portion
+            empty pattern at position 13 and set the restart        of the somd so It can be sustained indefinitely when the key IS held down. Getting
+            position to 14. After the RESTART position the song     a good loop tends to be the most difficult part of sampl ing One of the fUldamental
+            will continue at position 00 again. The up/ down        challenges of sampling is to make eHiclent use of the computer's memory. You
+            arrows are used to select a new RESTART                 Simply cannot sample the entire duration of every event. Plus. you usually want a
+            position RESTART changes are effective as soon          sOll1d to contime playing, regardless of how long the original event was. This is
+            as they are entered. Click on the "RES " Sign and       why we use lOOPING.
+            the RESTART position resets to the default 00
+                                                                    When we loop a segment of sound, what we are doing is plaYing a sample through
+     SPL#   Choose the SAMPLE you want to play or record            to the end and then instantly starting back at the beginning of the loop. as if playing
+            You can load up to 16 d ifferent samples In one         one continuous sound. It is similar to a seg-flent of recording tape with the two
+            module. (!-EX 0 - F). The up/down arrows are used       ends spliced together so that it cycles repeatE!dly.
+            to select a new SAMPLE. SAMPLE changes are
+            effective as soon as they are entered. Click on the     Let's assune that a low nete on a grand piano can last up to 30 seconds from the
+            "SPL #" sign and the chosen SAMPLE resets to the        time the key is struck to the time it decays Into silence. Sampling thiS entire event
+            default o.                                              does net make sense because you could use up all your compute(s memory on
+     VOL                                                            this one nete, leaving ne memory for other samples. This is net only a problem for
+            Set the VOLUvE on each sample "", 1:1 I :tllS marker
+                                                                    the -TCB TRACKER- and Atari computers, but for professional samplers costing
+            There are 128 volume levels (HEX 00 . 7F) The
+            default sett ing is 7F (very loud). The up/ down        over £3000.
+            arrows are used to select a new VOLUME                  When you loop a sample. it is important thal the beginning and end of the loop
+            However. VOLUME changes are not effective as            match up to form a continuous wave shape. Otherwise the loop will pop or click
+            soon as they are entered. You must ,confirm any
+
+
+                                                                                                                                                      29
+28
+each time it reaches the splice point. For this reason, the best loop paints are                  olf ct "C" ThiS method will create an echo or a gap in the music depending on
+those which occur where the wave crosses the zero line and where the direction                    how many steps the Interrupt is active
+of the wave at the start of the toop matches that at the end of the loop.
+                                                                                                  SPECIAL "D" is no effect, it Just ends the current PATTERN at the STEP of your
+The best way to find out if a loop is fight for a given sOUld is to try it and see how it         choice. ThIS IS great for an intra, an ending, a short fill or anything else you want to
+sOUlds. Some sOUlds are easy too loop. Other sOUlds seem to defy all attempts                     c reate, that will not engage all 64 steps in the pattern. SPECIAL "D" IS also the
+to find a good loop Especially difficult to loop are those sOUlds whose timbre and                major tool to use when you want to compose a song outSide the common 4/4
+volume change radically over time In fact. the best way to learn about lOOPing, IS                beat Compose a waltz in 3/4, a samba or a complicated Jazz rhythm in 7/5 or
+to experiment with moving the loop start around and listening to the results.                     13/4 any time Signature is pOSSible to construct with the SPECIAL "D" marker.
+       TEM'                      Click here to change the TEMPO of a pa ttern or                  JJst count the steps
+                                 song. The up/down arrows are used to select a                    After the SPECIAL "D" marker IS executed the pattem will cycle or conllnue With
+                                 new TEMPO TEMPO changes are effective as                         the next pattern In the song. The up/down arrows are used to select a SPECIAL
+                                 soon as they are entered Clicking on the "TEMP"                  rumber SPECIAL effect changes are effective as soon as they are entered, if the
+                                 Sign resets the TEMPO to the default beat A.                     MUTE Indicator IS set to OFF Also see MUTE In the Mode Indicators secllon and
+       SPEC                      This is the SPECIAL effects marker 16 numbers                    SS In the Preset Factory. Clicking on the "SPEC" sign and the SPECIAL effect
+                                 can be entered (HEX O· F). The default setting IS 0              resets to the default value.
+THE SPECIAL EFFECTS LIST                                                                                 TRAN                      TRANSPOSE the current sample up or down one
+                                                                                                                                   octave in half note steps ThiS is the way to change
+                    o
+                                                                                            ~ I
+                                 Normal! Off                                                                                       the key of the music when you have mixed
+                    1· A         Pitch Bend (10 different default settings)                                                         samples that have not been sampled In the same
+                    B            Interrupt sample                                                                                   key The up/down arrows are used to select a new
+                    C            Continue sample after Intern.pt                                                                    key. TRANSPOSE changes are not effecllve as
+                    D            EndPattem                                                                                          soon as they are entered You must confirm the
+                    E            Reserved                                                                                           changes by clicking on the "TRAN" button in the
+                    F            Reserved                                                                                           middle section. Click on the "TRAN" sign and the
+                                                                                                                                    TRANSPOSE changes resets to normal.
+When the SPECIAL effect is set to "0", no effect is written at the current STEp' In
+the current TRACK. This works like MUTE ON, in the Mode Indicators area. The
+effects is tumed off.
+
+If you set the SPECIAL effect to "1", a PITCH BEND effect will be activated ThiS
+effect is determined by what values you have entered in the Preset Factory on the
+SS (SET SPECIAL) marker. You can use the default settings or set up to 10 new
+Pitch Bends (HEX 1 . A) by yourself. A Pitch Bend will smoothly glide a note up or
+down, fast or slow. It's up to you to decide the direction and speed.
+
+Choose SPECIAL effect "B" if you want to interrupt a sample at the current STEP.
+and store the remaining sOUld in mennory. Only the first section of the sample Will
+be played. If you use SPECIAL "B" together with a SET SPECIAL (SS) value of 02,
+then the sample will not be interrupted. Instead, it will be played as usual, but the
+remaining sound will be stored in memory. To continue the sample, pick SPECIAL
+
+
+
+30                                                                                                                                                                                     31
+                                                                                                         number of functions. You can l..Ildo your last action
+                    THE KEYBOARD                                                                         by pressing [UNDOJ on the computer keyboard.
+                                                                                                         This is very helpful when something doesn't turn
+KEYBOARD SHORTCUTS - Many commands, which appear in both the screen                                      out as intended. Flemember that it is only the last
+and keyboard section, are described more elaborately in the screen section.                              action that can biB undone. If something strange
+                                                                                                         happens as a result of a command or a procedure,
+                                                                                                         don't do anything to try to repair it before you try to
+                                                                                                         Undo_
+                                                                                     [ESCJ               Press the [ESCJ k'3Y to EXIT -TCB TRACKER- and
+                                                                                                         return to the GEM desktop. An alert box will appear
+                                                                                                         before returning you to the desktop to conform that
+                                                                                                         you actually want to leave the -TCB TRACKER-
+
+                                                                                  THE NUMERIC KEY PAD
+
+
+THE CURSOR KEYBOARD
+
+
+
+
+     [HELPJ                 Press the [HELPJ key if you are stuck.                   [ENTER)-            PLAY This button acts like the PLAY button on a
+     [INSERTJ               Press the [INSERTJ key if you want to insert a                               tape recorder. Press ENTER and the song or
+                            space (empty note ) at the current STEP. Th is                               pattern will start playing.
+                            corrmand moves all notes one step forward in the         [I   RECORD         This button acts like the RECORD button on a tape
+                            active TRACK. Please note that the last note in the                          recorder. Press (full stop) and ENTER and you can
+                            TRACK, in the operative PATTERN will be lost at                              use the tap method to record in real time.
+                            every insert moment.                                     [OJ STOP            Th is button acts like a STOP button on a tape
+     [DELETEJ               Press the [DELETEJ key if you want to delete a note                          recorder. Pressing the "0" button will stop playing a
+                            or space at the current STEP. This command                                   song or stop recording a pattern in real time.
+                            moves all the notes one step back in the TRACK, in       [4J SAVE SONG       Save a song to disk
+                            the operative PATTERN.
+                                                                                     [5J SAVE SAMPLE     Save a sample to disk
+     [CLRHOMEJ              Press the [CLR HOMEJ key if you want to go to the
+                                                                                     [6J SAVE MOCLH..E   Save a module to disk.
+                            beginning of the song (POSITION 00).
+                                                                                     [7J LOAD SONG       Load a song from disk.
+     [UNDOJ                 The Undo command allows you to directly undo a
+
+
+
+32                                                                                                                                                          33
+     [8J LOAD SAMPLE        Load a ~Ie frexn d isk                                   F7 GOTO STEP 00       This command resets the STEP COlJ'JTER to the
+                                                                                                           begiming of the current PATTERN (STEP 00).
+     [9J LOAD MOOULE        Load a module from disk.
+                                                                                     F8 GOTO STEP 10       This command moves the STEP COUNTER to
+     OPEN BRACKET           Fast increase the LOOP values.
+                                                                                                           STEP 10 in the current PATTERN.
+     CLOSE BRACKET          Fast decrease the LOOP values.
+                                                                                     F9 GOTO STEP 20       Th is command moves the STEP COUNTER to
+THE FUNCTION KEYS                                                                                          STEP 20 in the current PATTERN.
+                                                                                     FlO GOTO STEP 30      This command moves the STEP COUNTER to
+     Fl CUTTRACK            CUT a TRACK from the active pattern into the                                   STEP 30 in the current PATTERN.
+                            TCB TRACKER -' s buffer. When you use this
+                            command the TRACK will be deleted. To get It          THE FUNCTION KEYS + SHIFT
+                            back again in the same p lace, just press F2 to
+                            PASTEi!.                                                 Fl SET START OF BLOCK        This corrmand marks the BLOCK START
+                                                                                                         in the current TRACK.
+     F2 PASTE TRACK         PASTE a TRACK In the same pattem or any pattern
+                            in the song. It is also possible to paste the TRACK      F2 SET END OF BLOCK             This cOO1mand marks the BLOCK END in
+                            to another MOOU..E or SONG. Before you PASTE a                                  the current TRACK. At the same time the BLOCK
+                            TRACK you rrust CUT it With Ft                                                  will be CUT to the -TCB TRACKER- buffer.
+
+     F3 CUT PATTERN         CUT a PATTERN to the -TCB TRACKER- buffer.               F3 PASTE BLOCK         PASTE a BLOCK in the same TRACK or any other
+                            When you use this ccxnmand the PATTERN will be                                  TRACK in the song. You can also paste a BLOCK
+                            deleted. To get it back again, just press F4 to                                 to any other song or module. Before you PASTE a
+                            PASTEi!.                                                                        BLOCK, you must define it with [SHIFTJ - Fl and
+                                                                                                            [SHIFTJ-F2.
+     F4 PASTE A PATTERN PASTE a PATTERN anywhere in the song It IS also
+                        possible to paste the pattem to another song or                 (Use the block cexnmands when you want to move a part of a TRACK)
+                        module.Before you PASTE a PATTERN you must                   F4 REPLACE SPECIAL SAMPLE             Use this utility to REPLACE the
+                        CUT it with F3.                                                                  SAMPLE at the current STEP in the active TRACK
+     F5 OVERLAY TRACK       To OVERLAY a TRACK is almost the same as                                     with the SAMPLE set by the "SAM#" marker This is
+                            mixing two tracks together. OVERLAY TRACK IS                                 the way to change sample 5 to, let's say, sample 6
+                            another way to PASTE. First CUT the TRACK as                                 in the TRACK , w ithout the necessity to s t ep
+                            usual with Ft Then press F5 to OVERLAY the                                   program all the notes again w ith the new sample.
+                            TRACK. A normal PASTE will wipe out all the              F5 CUT SPECIAL SM'PlE                 This ut ility will CUT the SAMPLE
+                            existing notes in a TRACK. but when you OVERLAY                             at the current STEP to the -TCB TRACKER'S-
+                            a TRACK you will mix the TRACK from the buffer                              buffer. PASTE It as usual with F2 This ccxnmand is
+                            with the current TRACK. The cut buffer will have                            very helpful, if for instance you want to copy a
+                            priority if notes collide on the same STEP                                  BassDn.m from a TRACK but don't want any other
+     F6 UNDERLAY TRACK To UNDERLAY a TRACK is similar to OVERLAY                                            instrument.
+                       TRACK. First CUT the TRACK as usual with Ft                   F6 TRANSPOSE SPECIAL SAMPLE          Use this corrmand if you want to
+                       Then press F6 to UNDERLAY the TRACK. The                                        TRANSPOSE the SAMPLE at the current STEP.
+                       d ifference from OVERLAY TRACK is that the                                      First click on the arrows to the left of the "TRAN"
+                       current TRACK w ill have priority if notes collide on                           sign in the Markers Section Then press [SHIFTJ-F6
+                       the same STEP
+
+
+
+34                                                                                                                                                      35
+                                                                                                                       TRACKER· buffer. This corrmand is determined by
+                             to TRANSPOSE the SAMPLE at the current STEP                                               what values you have entered in the preset factory
+                             All other samples in the TRACK will not be                                                on the SO marker. If the marker is at 01, then every
+                             touched.                                                                                  note will be copied, if it is set at two, then every
+     F7 DELETE SPECIAL SAMPLE DELETE the SAMPlE in the TRACK at the                                                    second nete will be copied etc. Press F2 to paste
+                         current STEP                                                                                  it. Also see SET OFFSET (SO).
+     F8 STRETCH TRACK        This corrrnand is useful if you want ll1()(e space In
+                             between netes. It wor1<s together with [SHIFT)-F9       THE ST TYPEWRITER KEYBOARD
+                             For instance, if you use sixteen notes as the           AS A PIANO KEYBOARD
+                             smallest part and want to change it to thirty ,
+                             second netes, press [SHIFT)- F8. When you press
+                             the key, the TRACK will be twice as big. Don't
+                             forget to change the TEM'O if you want to play the
+                             track in the same beat as before.
+     F9 PASTE THE LEFTOVER STEPS             When you STRETCH a TRACK it
+                         w ill be twice as big as before. The LEFTOVER
+                         STEPS w ill be CUT to the -TCB TRACKER- buffer
+                         PASTE these steps wherever you want them with
+                         [SHIFT)·F9. This will usually be at the same TRACK
+                         in the next pattern
+     Fl0 REVERSE TRACK       If you want to reverse the TRACK, then press            You can play in three octaves on the keyboard.
+                             [SHIFT)·FlO
+                                                                                     A, F, K,', 1, 5, S, =, ) and ' are net used when playing
+THE FUNCTION KEYS + ALTERNATE
+                                                                                     THE MIDI KEYBOARD AND MIDI CLOCK
+     Fl TURN MONITOR ON I OFF Activate this indicator when you want to
+                        listen to the sounds you are playing or recording at         Instead of using the Atari typewriter keyboard as a piano you can use a MIDI
+                        the current STEP This is useful when you record              keyboard to enter the netes. Click on the MIDI button to activate MIDI. Connect the
+                        and want to play in perfect sync.                            MIDI OUT port on your keyboard to the MIDI IN port on the Atari. MIDI uses S'pin
+                                                                                     180 degree DIN comectors. lf you are unable to obtain these leads from your local
+     F2 TOGGLE CYCLE ON I OFF This button locks the chosen PATTERN
+                                                                                     music shop, then you can buy them from MPH.
+                        into a CYCLE The PATTERN will play over and over
+                            again . The position and restart markers are             The -TCB TRACKER- receives MIDI in OMNI mode, i.e. you can play on any of the
+                            disabled                                                 16 MIDI channels. If pOSSible, set your keyboard in MONO mode as it is not
+     F3 TOGGLE MUTE ON I OFF      Activate this indicator if you want to MUTE        possible to play more than one nete at a time. If you play in POLY mode, and hit
+                         the SPECIAL effects in the PATTERN or the entire            more than one key at the same time, only one note (the first) will be played or
+                         SONG. If this indicator is on, all values set by            recorded
+                         SPECIAL will have ne effect. Also see The Mode
+                                                                                     For professional musicians it is possible to use the ·TCB TRACKER- as a slave
+                         Indicator section and SPEC in the Marker section
+                                                                                     sequencer I sampler I drum machine, as it can read MIDI CLOCK. Sirrply hook up
+     F4 COPY TRACK WITH OFFSET            Copy every nete, every second              your sequencer, dn.m machine or any other tool that sends MIDI CLOCK, to the .
+                        note, every third note, or whatever·to the -TCB
+
+
+                                                                                                                                                                       37
+36
+TCB TRACKER· and let it play along with your other instnrnents In perfect sync                                        THE MOUSE
+You will soon find a new potential in your music system with new eXiting special
+eHects frOOl the ' TCB TRACKER·.
+                                                                                         Mouse operation in the' TCB TRACKER· is quite normal; lust point and click. Setect
+The Atari STs MIDI OUT port is not used in the· TCB TRACKER·.                            and deselect everything with the LEFT MOUSE BUTTON. There are a few
+                                                                                         exceptions thoug'l.
+SET COLOURS                                                                              1) You can't double click.
+It IS possible to change the colours of the SCREEN display, the activated                2) By click ing the RIGHT MOUSE BUTTON once, you will increase the sample
+BUTTONS, the TRACK cursor and the LINE. Just press [\ ] (the key between [LEFT           marker by one. By cl icking BOTH MOUSE BUTTONS once, you will move
+SHIFT] and [Z]) and you have got 20 different colours to choose from. Aner that,         downwards to the next sample. Watch the information field to see the sample
+
+
+
+                                                                                     •
+activate [SHIFT] and press [\ ] again. Now you can cycle through the 20 colours of       names change. Also see MOUSE EDIT
+the track cursor and the line. Deselect [SHIFT] and select [ALT] and you can cycle
+through the 20 colours of the activated buttons. This makes up for 8000 diHerent
+combinations. Pick the colours that suit your taste and mood the best.
+                                                                                               MAKING YOUR OWN SAMPLES
+                                                                                         At the moment the ' TCB TRACKER· has no special hardware to make samples.
+                                                                                         But it is possible to use ST REPLAY from Microdeal to create samples that will
+                                                                                         work well in the -TCBTRACKER-.
+
+
+                                                                                                               TIPS AND TRICKS
+                                                                                         On the STE In stereo mode you have got two tracks to the left (1 & 4) and two
+                                                                                         tracks to the right (2 & 3). The problem is to put a sound In the middle. If you for
+                                                                                         instance want the BassDn..m in the middle section, you must use two tracks at the
+                                                                                         same time. One on the lell side and one on the right at the same step.
+
+                                                                                         To save space on disks and speed up the load/save rout ine, the best way to war!<
+                                                                                         With ·TCB TRACKER· is to construct a module with your favourite sannples. Then
+                                                                                         you only have to load the module once. After that you can load and save your
+                                                                                         dlHerent songs as "songs" and not modules.
+
+
+
+
+38                                                                                                                                                                       39
+                                       I
+                                       I
+                                       I      APPENDIX B • HELP SCREENS
+         APPENDIX A • HEX TABLE        I
+                0=0      10=16         I   HELP SCREEN 1 • FUNCTION KEYS
+                1=1
+                2=2
+                         11=17
+                         12=18
+                                       I           F1 - CUTTRACK
+                3=3                                F2 - PASTE TRACK
+                         13= 19        1
+                4=4      14=20                     F3 - CUT PATIERN
+                5= 5     15=21         I           F4 - flI\STEPATIERN
+                                                   F5 - OVERLAY TRACK
+                6=6      16=22
+                7=7      17=23         1
+                                                   F6 - UNDERLAY TRACK
+                                                   F7 - GOTO STEP 00
+                8=8
+                9=9
+                         18=24
+                         19=25
+                                       I           F8 - GOTO STEP 10
+                                                   F9 - GOTO STEP 20
+                A=1O     1A=26
+                B= 11    18=27         1           F10 - GOTO STEP 30
+                C = 12
+                0 = 13
+                E= 14
+                F=15
+                         1C = 28
+                         1)=29
+                         10=30
+                         l' =31    ,I  I   HELP SCREEN 2 • FUNCTION KEYS + SHIFT
+                                                   F1 - SET BLOCK START
+                                                   F2 - SETBLOCKENJ
+                                                   F3 - PASTE BLOCK
+                                                   F4 - REPLACE SPECIAL SAMPLE
+                                                   F5 - COPY SPECIAL SAMPLE
+                                                   F6 - TRANSPOSE SPECIAL SAMPLE
+                                                   F7 -DELETE SPECIAL SAMPLE
+                                                   F8 -STRETCH TRACK
+
+                                   I               F9 -PASTE THE LEFTOVER STEPS
+                                                   F10 - CUT TRACK REVERSED
+
+                                           HELP SCREEN 3 • FUNCTION KEYS + ALTERNATE
+                                                   F1 -TOGGLE MONITOR ON-OFF
+                                                   F2 -TOGGLE CYCLE ON-OFF
+                                                   F3 - TOGGLE MUTE ON-OFF
+
+                                   I               F4 - COPY TRACK WITH OFFSET
+                                                   F5 -RESERVED
+                                                   F6 -RESERVED
+                                                   F7 -RESERVED
+                                   I               F8 -RESERVED
+                                                   F9 -RESERVED
+                                                   F10 - RESERVED
+
+                                   I                                               41
+    40                                 1
+
+                                   I   I
+
+•
+HELP SCREEN 4 • NUMERIC KEYPAD                                   APPENDIX C • ERROR CODES
+       ENTER - PLAY
+       0     - STOP                                       TCB TRACKER ERROR CODES
+             - RECORD                  [REC]
+       4     - SAVE SONG               [SNG]              In some parts of the TCB TRACKER the program checks itself to make sure
+       5     - SAVE SAMPLE             [SPL]              nothing that is wrong. If any errors occur during these checks, then the background
+       6     - SAVE MODULE             [MOD]              turns red and a message with an internal error message will pop up. If this should
+       7     - LOADSONG                [SNG]              happen, please write to MPH, giving the internal error number and an exact
+       8     - LOADSAMPLE              [SPL]              description of what you were doing that caused the error. This will help us track
+       9     - LOAD MOOULE             [MOD]              down any obscure bugs and correct them as quickly as possible.
+       (     - FAST INCREASE LOOP
+             - FAST DECREASE LOOP
+                                                          There are of course some -normal" errors that may OCClX. These indLde trying to
+       )
+                                                          save a file larger than the free disk space or trying to save a file on a write
+HELP SCREEN 5 • TYPEWRITER KEYBOARD                       protected disk. Almost all these "normal " errors appear when you access the disk
+                                                          dove in any way. Below is a list of the error codes -TCB TRACKER- recognises.
+        \         -SET SCREEN COLOL.f1S                   Most of them you will never see.
+        SHIFT-\   - SET LINE At\{) CLRSOR COLOL.f1S
+        ALT -\    - SET ACTIVE BUTTON COLOURS             Press [SPACE] to exit the ERROR BOX.
+        RETURN    -YES - OK
+        Ut\OO     - UNDO LAST COMMAt\O                    GEMDOS ERROR CODES
+        HELP      - ENTER HELP SCREENS                              01        GENERAL ERROR This code appears when you try to save a
+        INS       - INSERT A SPACE IN A TRACK                                 file on a write protected disk or when you try to load or save a
+        DEL       -DELETE A NOTE OR SPACE                                     file on an unforrnatted disk. .. or if you forgot to put in a disk in
+        CLRHOME   - GOTO SONG START I POSITION 00                             the drive.
+        ESC       - EXIT -TCB TRACKER-
+                                                                    21        FILE NOT FOUND This code appears when you try to load a
+                                                                              file that does not exist on the disk.
+                                                                    22        PATHNAME NOT FOUND This code appears when you try to
+                                                                              access a folder that does not exist on the disk
+                                                                    23        TOO MANY FILES OPEN
+                                                                   24         ACCESS NOT POSSIBLE
+                                                                   25         INVALID HANDLE NUMBER
+                                                                   27        NOT ENOUGH MEMORY This c ode appears when you try to
+                                                                              save a fi le larger than the free disk space or when you try to
+                                                                             load a file larger than your free RAM.
+                                                                   28         INVALID MEMORY BLOCK ADDRESS
+                                                                   2E         INVALID DRIVE SPECIFICATION
+                                                                   31        NO MORE FILES
+
+
+
+
+42                                                                                                                                            43
+
+                                                      l
+        APPENDIX D • FILE FORMAT                                                     APPENDIX E • REPLAY ROUTINES
+
+• TCB TRACKER· MODULE AND SONG FILES                                               INCLUDING ·TCB TRACKER· FILES IN YOUR OWN
+This is the file format used in TCB TRACKER songs and modules.
+                                                                                   PROGRAMS
+              BYTE                                                                 It IS very Simple to Include TCB TRACKER modules in your own programs. Both
+              0-7            - AN COOL. - Header-                                  BASIC and assembler rout ines are included on the disk. A ~C" routine w ill
+                                                                                   matenalize In the near future. The assembler rout ine is only recommended for
+              8-11           - Number of patterns in the song-
+                                                                                   experienced prograrrmers.
+              12             - Tempo-
+                                                                                   There are differences between the BASIC and assembler routine. In assembler
+              13             -Empty-
+                                                                                   you can n..n other routines Simultaneously while the music is playing. In BASIC, you
+              14-141         -Pattern pointers (128 bytes)-                        can JUst play the module. Remember that the replay routine is using the 06-07/ A2-
+              142-143        . Restart value-                                      A6 registers. The assembler routine is only using timer B but you have to call the
+              144-145        - Amlga button on (1) or off (0)-                     sequencer part every VBI. That will be understood when you study the source
+                                                                                   code on the disk.
+              146-273        - The sample names (8·16 bytes)-
+              274-305        - The special values (16·2bytes)-                     It IS also possible to see what is replayed by the routine, by looking in address
+                                                                                   Replay rout+$514 for the STE and Replay rout+$562 for the ST. From these
+              306-X          - The pattems (512 bytes each)-
+                                                                                   variables and four words further you w ill see the notes and samples in track 1, 2, 3
+                                                                                   and 4 The format is the same as described in the Track Display paragraph
+BYTES USED AFTER THE PATTERNS IN MODULES
+                                                                                   When you play TCB TRACKER modules in your own program you are using just
+              BYTE                                                                 37% of the CPU time on the ST, 31% if the Amiga button is on. The STE IS uSing
+              0-3            The size of all samples together and this header-     29% of the CPU time, 25% if the Amiga button is activated.
+                             4-67 -The volcme of the samples in the first byte,
+                             then an empty byte. Atter that, one word containing
+                             the loop value-
+              68-195 -       The first long word contains the offset value from
+                             the address where the patterns end. The other
+                             long word contains the size of the sample-196-X -
+                             Start of sample data-
+
+
+
+
+44                                                                                                                                                                 45
+; I
+
+,I               THE ·TCa TRACKER· CODES
+
+ I    Wtlcn H'
+          wing
+                  TCB TRACKER· is loaded, you w, be prompted to enter one of the
+                  :>des
+ I
+ I       T
+                  lDE No 6 "OGON
+                 'OD: M 7 FLlCKA
+                                                TCBCODEN032 100MEG
+                                                TCB CODE No 33 MIDI CLOCK
+ I       T l      lOE No 8 STEP ASIDE           TCBCODEN034 KOLl AHIT
+
+ I       T -<3 ODE No 9 ADD A NOTE
+         T 'B     lOl No 10 TCB
+                                                T'~B CODE No 35   MOOG
+                                                TCB CODE No 36 CHIPS
+ I       T :sr'1D Noll TRACKER                  TSB CODE No 37 PUMP IT UP
+
+ I       T 1 00i No 12 UTI'.E G
+             .B Q[' No 13      vIKKE DRAG
+                                                T':B CODE No 38 BASSLlNE
+                                                T ;B C0DE No 39 C-DDLY
+ I       T             No '4 BERWALD            T':BCODEN040 MPH
+
+ I       T 8C         'No15 MULU
+         T:B 01 JE No 16 SAM COOKE
+                                                TCB CODE No 41 CABLE TV
+                                                TCB CODE No 42 GETRYGGEN
+         T " (" 10 No 17 POWER PACK             T":B CODE No 43 BEEFEATERS
+         T H       No Il ANCOOL                 T~B   'ODE No 44 PL AY' 1ST
+           8       NG3tBPM                      T 8C0I1EN045 J6,13bC<3il2
+             R         Ne 20 iM2'49             T IV'OIJE No 46    LVI'
+             K         No21 JC SHUA             T "COl No4T I\I:WY'.AFl
+         T             No 22   ~hINA F,)(   )   T H ~OIJE No 48 PATT~RN 12
+         T K     (,,>ENe23       lUME'TH        Tt;8 ;ODE No 49 .3TOCKHOLM
+         T             No24    ;EABEAR          TCB COIlE No 50    ,OWAF
+         T t-l         Ne 2" '-'TAR[ LiST       T B   OIlENo~l    POSI TION9
+                       No 26 OH NOOOH           TC B CODE No <;2 ANNIKA
+         T       01    t lo 27 NC VIRU"         T B OOEN053        >RRHY'hM
+         T'            No 28 MFl PHILlP         TCBCOIlENo<;4 WATTAHEc,;.
+         T.B OOE Ne 29 BACH                     T 'B CODE No 55 COl DCUT
+         T 1CODE No 30 MEGA CRIBB
+         T '1 'ODE No 31 COKE
+

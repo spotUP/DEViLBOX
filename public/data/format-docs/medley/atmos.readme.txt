@@ -1,0 +1,27 @@
+
+atmos.readme
+
+This is a Medley Sound module written for a never finished game.
+Estimated creation date: 1990.
+
+In case you think this one sounds familiar: the background pattern is 
+taken from the imploder 4 music (or the other way round, don't remember).
+
+
+Module song contents:
+
+ 1.  atmos1   - the main song
+ 2.  atm.b    - a shortcut to the second part of the song
+
+
+Usage:
+
+Run "msplay atmos.mso". Then enter "s1" to start the main song.
+You may want to toggle the filter with "f".
+
+
+Enjoy!
+
+Paul van der Valk
+18-apr-1998
+

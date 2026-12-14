@@ -1,0 +1,298 @@
+<< SoundMon v2.2 update >>
+
+What is changed :
+
+-Several new synth effects have been added, they are accessible via the 'fx'
+ options, the following FX are available:
+ 1 - Averaging - this is a new effect which avarages the waveform, just try
+     it and see what is does.
+ 2 - Inversion - this effect inverts the waveform (just like EG, but this
+     one does it a bit slower, instead of the direct change of EG)
+ 3 - Backward Inversion - This option transforms the waveform back to the
+     orginal.
+ 4 - Transform - Starts transforming the waveform slowly into the waveform
+     which can be found in the next table.
+ 5 - Backward Transform - transforms the waveform back to the orginal.
+ 6 - Wavechange - sudden change of the waveform.
+ (more to come in later updates..)
+
+ Options 3 & 5 are only usefull after using option 1,2,4 or 6 since they
+ return to the orginal waveform, use options D & B (see below) to do this.
+
+ When using averaging, the fastest speed is achieved at speed 1 and the
+ slowest at 255, with inversion and transform however, the fastest is 255
+ and the slowest 1 (too high speeds can create some weird sounds).
+
+ When using transform or inversion, it is possible that you change too much
+ of the waveform (especially at high speeds), when this happens try to
+ change the amplitude of the waveform by using 'change volume'.
+
+-Also a file requester has been added, this is the arp.library file request-
+ er and also the arp.library should be on the system disk (in the libs
+ directory) for this to work. (when you remove the arp.library loading will
+ be as it was in the older soundmon versions).
+
+-Save Sample option has been added.
+
+-A new synth option called 'MOD' (=modulation) has been added, the use of
+ this one is to modulate the averaging effect, but can also be used with-
+ out averaging.
+
+-Several extra options in the waveform editor have been added, which
+ include 'Mix Waveform', 'Change Volume' and also some presets (sine,
+ triangle, ramp up, ramp down, noise etc.) have been added. These are all
+ accessible via the pull-down menus or some specified function keys (look
+ in menus).
+
+-Some options have been changed, or have been added, options (for use in
+ patterns) now include:
+ 0 - arpeggio once
+ 1 - set volume
+ 2 - set speed
+ 3 - filter control
+ 4 - period lift up
+ 5 - period lift down
+ 6 - vibrato (unlike v2.1+ now vibrato is set to zero, each time a new note
+     is played).
+ 7 - jump to step (bug fixed in v2.2).
+ 8 - set autoslide
+ 9 - set continous arpeggio
+ A - transpose control
+ B - change fx type (for example b 01 set averaging on, b 02 inversion,
+     b 00 turns all off).
+ C - not used
+ D - Changes from inversion to backward inversion (or vice versa) or from
+     Transform to backward transform.
+ E - Reset ADSR on synth sound, but not EG, averaging, transform etc.
+ F - Same as E but does not reset ADSR either (just changes note).
+
+ E & F now also work on samples, if you played a sample, you can use E & F
+ to play a new note without restarting the sample.
+
+ data bytes with option D,E or F will invoke arpeggio (same as option 9).
+ For example 'E 37' will start arpeggio '37' and reset ADSR without reset-
+ ting other synth fx.
+
+-The replayer has been speeded up a little, note that the 'FX' modes use
+ rather a lot of rastertime (depending on the effect), now a song with 4
+ channels using synth sounds with the most complex soundfx can use up to
+ 60 rasterlines, (a only samples song uses worst case only 19 rasterlines).
+
+-Note that the new editor is 8 Kb shorter than the V2.1+ one, this is be-
+ cause some routines were rewritten, which also speeds up the editor a bit.
+
+Last remark: Due to the great changes in the sound structure, you cannot
+play old modules with the new replayer. However, if you load an old song
+into the new editor it is automatically converted to the new song structure
+so if you re-save it, you can use the new replayer (which uses a little
+less rastertime than the old replayer).
+
+Finally....Ain't more to say about the new FX, the best way is to try them
+out for yourself. Some sample modules are on the disk, and they are of
+course done by Sebastiaan 'Zzzax' Lentfert.
+
+
+P.S.: In this version instrument load & save will not work (I disabled it),
+      this is because the great changes in the instrument structure, in
+      future versions this will probably be re-enabled, so...wait and see.
+      (By the way...Waveform load & save still works !).
+
+
+--------------------------------------------------------------------------
+           The Sound Monitor KeyBoard function keys description
+--------------------------------------------------------------------------
+
+Use The following keys:
+a) In step edit mode:
+   F1 - Load Song
+   F2 - Save Song
+   F3 - Play Song all over
+   F4 - Play Song from current step
+   F5 - Stop Playing
+   F6 - Change Songlength
+   F7 - Save Module
+   F8 - Edit current Sample
+   F9 - Insert Step
+   F10- Delete Step
+   =  - Toggle Noteinsert (for patterneditor)
+   \  - Toggle KeyBoardPlay (for patterneditor)
+   [  - Shift KeyBoard to lower octave (dito.)
+   ]  - Shift KeyBoard to higher octave (and again)
+   ESC- Clear Song
+   `  - Goto
+   DEL- Reload Samples
+   HELP- Quit
+   A-F/0-9 - Edit data
+
+   Keypad:
+   +  - Next Sample
+   -  - Previous Sample
+   ENTER   - Use Preset (When presets are loaded). The Preset file is named
+             PLST, and is in the same format as the soundtracker PLST. (so
+             you can use ST's PED too).
+             Use cursor keys to select preset, RETURN to use, ENTER to cancel
+   *  - Asks for a samplename (without diskname) and searches this one in the
+        presets list and loads it. (Where a '*' in the samplename stands for
+        any number of any kind of char. For example:
+        BASS* could mean BASSDRUM or BASSGUITAR or BASS.
+        Note that BASS*DRUM is the same as BASS* cause wildcards are only
+        usefull at the end of the samplename).
+
+b) In Pattern edit mode:
+   Most keys do the same except,
+   F9 - Copy Pattern
+   F10- Clear Pattern
+   The keyboard is now transfered into a Piano-like keyboard as follows
+
+             2     3           5     6     7           9     0
+            C#2   D#2         F#2   G#2   A#2         C#3   D#3
+
+          Q     W     E     R     T     Y     U     I     O     P
+         C-2   D-2   E-2   F-2   G-2   A-2   B-2   C-3   D-3   E-3
+
+             S     D           G     H     J           L     ;
+            C#1   D#1         F#1   G#1   A#1         C#2   D#2
+
+          Z     X     C     V     B     N     M     ,     .     /
+         C-1   D-1   E-1   F-1   G-1   A-1   B-1   C-2   D-2   E-2
+
+(Like SoundTracker...)
+
+--------------------------------------------------------------------------
+   Technical Details:
+
+   This is the second version of my soundeditor, the first one was written
+   in Basic (yes, Basic). The player was created in august 1988, so was
+   the first editor. This second version was written entirely in assembler
+   (yes, Assembler !!!), and it was created in four days (from 29-1-1989
+   till 1-2-1989). The source code is over 60Kbytes long. In the near
+   future I will problaly improve some functions (like the character-read-
+   routine and the keyboard-play-routine). Brian's soundmon contains the
+   following options:
+   0 = arpeggio
+   1 = set volume
+   2 = set tempo (6=normal,1=fastest)
+   3 = set LED status
+   4 = slide up
+   5 = slide down
+   6 = set repeat counter
+   7 = decreases repeat counter and branches to pattern number in data
+       when repeat counter reached zero
+   8 = Set Auto Slide
+   9 = Set Auto Arpeggio
+   A = Transposes off. As follows: If the hi-nibble of the data is not
+       zero then transpose is turned off, if the low-nibble of the data is
+       not zero then soundtranspose is turned off.
+       Example: A-00 ->normal, A-10->no transpose, A-01->no soundtranspose
+                and A-11 is no transpose and no soundtranspose.
+
+   Options 6 & 7 can be used to repeat a song part several times.
+   Problaly there will be some options added in the future.
+
+   You can edit up to 341 (=$155) patterns, because I allocated 16Kb of
+   memory for the patterns, if you need more -> call me. The maximum
+   samplelength = 65534 bytes.
+
+   Update 29-3-1989: Today I added Module Saving, use the normal Player to
+   play modules, adjust the length of the 'bpsong: blk.b' to the module
+   length and set the length of 's1-sf' to zero.
+   Modules are saved in 'ST-00:MODULES/"
+
+   For more detailed instructions read: BS.DOC (also on this disk)
+
+   Brian's Soundmon was created by Brian Postma.
+
+
+Additional info for the Soundmon with Synthetical Sounds (V2.0 and higher)
+--------------------------------------------------------------------------
+
+<Introduction>
+
+WARNING !! Soundmon V2.0 and replayer are NOT public domain, any copying
+or spreading is strictly forbidden. Any commercial use of the player and
+its source needs written permission of the author. Any non-commercial use
+of the replayer needs credits to be send to me (Brian Postma) or in case
+of demos credits to THE TIMECIRCLE.
+
+In versions V2.0 and higher it is possible to create so called synthtetic
+sounds. This means that you don't use samples but create your own sounds.
+For other documentations read file BS.DOC and BSKeys.DOC, these give more
+detailed information about how to create songs. (they are the docs from
+the older versions V1.1 and V1.0).
+
+
+<How to create sounds>
+
+To create sounds, there are several options available. But first you need
+a basic waveform on which your sound is based. To get intro waveform edit
+mode, select an instrument, press 'F8' (or select 'edit instrument' from
+the menus) and turn 'Synthetic Mode' on. You can now press F10 to get into
+waveform edit mode. You can draw your waveform using the mouse or load one
+of the presets from the disk. Waveforms are split up in so called 'Tables'
+,each table is 64 bytes long.
+
+After you have drawn your initial waveform you should press ESC to go back
+to the instrument edit part. Here you can enter your sound data, like what
+waveform you used, the length of the waveform (note that waveforms can be
+longer than 1 table but also be shorter). There are several other options
+avaiable like ADSR, LFO and EG. All of them need a waveform. Here is some
+info about them:
+-ADSR : ADSR stands for ATTACK-DECAY-SUSTAIN-RELEASE. This name is not
+ completly legitimate becoz the soundmon does not just require ADSR data
+ but instead you can draw a waveform which determines your volume setting.
+-LFO : LFO can be used for a so-called Frequency Modulation of your wave-
+ form which is mostly used to create a 'Vibrato' effect.
+-EG : EG is used to create some filter-like sounds. Note : EG was created
+ for use on square waveforms. However it can be used on other waveforms
+ but the sounds can sound very noise in that case. Also note that EG takes
+ up the most of the players CPU time.
+All of these options require:
+-A waveform : this determines how the sound changes. Note: When you use
+ LFO and normal sound-waves the zero line is in the middle of the screen,
+ when using EG and ADSR however, the zero-line is at the bottom.
+-Control Data : When control is set to zero the option is off. When it is
+ set to one, the waveform is used once and stops at the last data of the
+ waveform. When control is set to two, it repeats the waveforms continues-
+ ly.
+The best way to figure all this out is to experiment with it a lot, remem-
+ber, creating good sounds takes up lot of practice.
+
+
+<Other options>
+
+Some new options avaiable:
+-By pressing 'U' and 'D' in waveform edit mode you can either (U)p- or
+ (D)own-sample a table.
+-The following in-pattern options are also new:
+ option E : This one does not restart the EG counter for that sound
+ option F : This one does also not restart the EG counter but on top of
+            it, it also doesn't restart the ADSR counter.
+ Note: Before one of these to work, you must have played the sound with-
+       out these options.
+ option 7 : This one has been changed since the V1.1 version, now this
+            option can be used to jump (always) to a step from the
+            current position, so it can be used to create loops, or to
+            quit a pattern before it is finished.
+ option 6 : This option creates a vibrato effect, where the data byte
+            determines the depth of the vibrato (01 is max, ff is min,
+            00 is off), the vibrato stays active until you stop it (also
+            when you play an other instrument). Note: Vibrato won't work
+            on instruments that use LFO.
+-For show-cases I also added what I call superplaymode this play-mode can
+ be accessed by pressing '(' or ')' on the numeric-keypad or by selecting
+ 'Play Complete ++' or 'Play Part ++' from the menus. One remark to this
+ option: Since it was only meant to be for show, it disables multitasking,
+ so before you use this option, make sure all the drives are off and don't
+ exchange disks whilst playing in superplaymode otherwise your disks may
+ be damaged !!!
+
+This sums up this (short) documentation, the best is you just try it.
+
+--------------------------------------------------------------------------
+Thanx go to : 
+-Sebastiaan Lentfert : For asking me to write the synthetic mode, being
+                       my testpilot and creating those awesome demonstra-
+                       tion songs.
+-Queensryche/Rush/Metallica/Sanctuary/Megadeth : for aural stimulation
+                                                 during creation time.
+

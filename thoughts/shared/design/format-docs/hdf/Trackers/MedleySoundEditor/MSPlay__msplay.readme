@@ -1,0 +1,71 @@
+
+msplay.readme
+
+This is the Medley Sound stand alone player. 
+
+Usage:  msplay [filename]
+
+If the filename is not given you are prompted for one. The file should be
+a valid Medley Sound Object file (*.mso).
+
+A desription of the menu options is given below. Note that everything is
+from memory, so the info can be inacurate and/or incomplete.
+
+
+ s     List the songs in an archive. An MS module can contain up to 255 songs.
+
+ s N   Plays song number N.
+
+ t     List the tracks in an archive.  An MS module can contain up to 255 tracks.
+
+ t N   plays track number N. This command will play a single track. 
+       The tempo will be inapropriate, it is hardcoded. The purpose of this 
+       command is to monitor a track.
+
+ i     List the instrument in an archive. An MS module can contain up to 255
+       instruments.
+
+ i N   Select instrument N. This is only useful if a track doesn't contain
+       intermediate instrument changes. Suppose you have a classical songs,
+       say a piano piece with only 1 instrument definition at the start of
+       a track (or song). You can then use the 'i' command to select another
+       instrument while the track plays.
+
+ a N   Advance song. Performs a fast forward. Can be quite useful really.
+       The argument is in 'ticks', which is a song dependant measurement of
+       time. Usualkly quite small (t/20th..1/100th of a second).
+
+ j N   Play jingle N. A jingle is basicly a song that interrupts another song.
+
+ p     Pause.
+
+ c     Continue.
+
+ I     (note the uppercase) load instruments. I'll have to sort this one
+       out one day. It can either overwrite or append to the current loaded
+       instruments. An instrument file is just another *.mso file. The 
+       Medley Sound format is very modular. You can create libraries
+       of tracks/songs/instruments/waves easily by exporting the relevant
+       items.
+
+ f     Toggles audio filter on/off.
+
+ u     User defs. Will have to sort it out.
+
+ q     Quit program.
+
+
+History:
+
+* xx-xxx-1990 - v2.6
+
+* 18-apr-1998 - first release :)
+
+
+
+Enjoy!
+
+
+Paul van der Valk
+18-apr-1998
+
