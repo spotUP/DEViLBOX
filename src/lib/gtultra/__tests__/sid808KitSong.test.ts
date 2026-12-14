@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { compileSidDrumKit, SID303_GATETIMER, type Sid303Rows } from '../sid303';
+import { compileSidDrumKit, SID_DRUM_GATETIMER, type Sid303Rows } from '../sid303';
 
 const DIR = join(__dirname, '../../../../public/gtultra');
 const SONG = join(__dirname, '../../../../public/data/songs/goat-tracker-ultra/test/sid808-kit-test.sng');
@@ -53,7 +53,7 @@ async function build(): Promise<Uint8Array> {
     c('gt_set_instrument_ad', null, ['number', 'number', 'number'])(ins, v.ad >> 4, v.ad & 15);
     c('gt_set_instrument_sr', null, ['number', 'number', 'number'])(ins, v.sr >> 4, v.sr & 15);
     c('gt_set_instrument_firstwave', null, ['number', 'number'])(ins, v.firstwave);
-    c('gt_set_instrument_gatetimer', null, ['number', 'number'])(ins, SID303_GATETIMER);
+    c('gt_set_instrument_gatetimer', null, ['number', 'number'])(ins, SID_DRUM_GATETIMER);
     const tp = c('gt_set_instrument_table_ptr', null, ['number', 'number', 'number']);
     tp(ins, 0, put(0, v.wave)); tp(ins, 1, put(1, v.pulse)); tp(ins, 2, put(2, v.filter));
     c('gt_set_instrument_name', null, ['number', 'string'])(ins, v.name);
