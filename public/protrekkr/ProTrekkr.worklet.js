@@ -86,6 +86,18 @@ class ProTrekkrProcessor extends AudioWorkletProcessor {
       case 'set303Step':
         if (this.open) this.module._ptk_303_set_step(data.unit, data.pattern, data.step, data.tone, data.flags >>> 0);
         break;
+      case 'setField': {
+        // Live edit: one song field by name (ptk_shim.cpp field table), e.g. a 303 knob; the shim keeps it across restart.
+        if (!this.open) break;
+        const m = this.module;
+        if (!m.ptkFieldIds) {
+          m.ptkFieldIds = new Map();
+          for (let id = 0, n = m._ptk_field_count(); id < n; id++) m.ptkFieldIds.set(m.UTF8ToString(m._ptk_field_name(id)), id);
+        }
+        const id = m.ptkFieldIds.get(data.name);
+        if (id !== undefined) m._ptk_set_field(id, data.index, data.value);
+        break;
+      }
       case 'set303Mute':
         if (this.open) this.module._ptk_303_set_mute(data.unit, data.on ? 1 : 0);
         break;

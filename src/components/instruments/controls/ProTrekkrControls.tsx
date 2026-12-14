@@ -13,12 +13,13 @@
  * instrument store forwards them to ProTrekkrEngine.setInstrumentParams.
  */
 
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Button } from '@components/ui/Button';
 import { ProTrekkrMidiPanel } from './ProTrekkrMidiPanel';
+import { ProTrekkr303Editor } from './ProTrekkr303Editor';
 import { ProTrekkrEffectsPanel } from './ProTrekkrEffectsPanel';
 import {
   ParamSection, ParamKnobCell, PARAM_LABEL as LABEL,
@@ -251,6 +252,7 @@ const Choice: React.FC<{
 );
 
 export const ProTrekkrControls: React.FC<ProTrekkrControlsProps> = ({ instrument, onChange }) => {
+  const [show303, setShow303] = useState(false);
   const params = (instrument.parameters ?? {}) as Record<string, number>;
 
   // docs/CONTROL_PATTERNS.md: callbacks read the current parameters from a ref, never from a closure.
@@ -381,6 +383,11 @@ export const ProTrekkrControls: React.FC<ProTrekkrControlsProps> = ({ instrument
 
       {/* Sample side of the original instrument editor: splits, waveform, loops, tune, volume, beat sync */}
       <ProTrekkrSamplePage slot={instrument.id - 1} read={read} write={write} noteName={noteName} />
+
+      <div className="flex">
+        <Button size="sm" onClick={() => setShow303(true)} title="Edit the two 303 units of the song">Open 303 Editor</Button>
+      </div>
+      <ProTrekkr303Editor isOpen={show303} onClose={() => setShow303(false)} />
 
       <ProTrekkrMidiPanel slot={instrument.id - 1} />
       <ProTrekkrEffectsPanel />

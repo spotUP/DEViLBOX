@@ -178,6 +178,11 @@ export class ProTrekkrEngine extends WASMChannelOutputsEngine {
     this.workletNode?.port.postMessage({ type: 'set303Step', unit, pattern, step, tone, flags });
   }
 
+  /** Live edit: one song field by name (ptk_set_field), e.g. a 303 knob. */
+  setField(name: string, index: number, value: number): void {
+    this.workletNode?.port.postMessage({ type: 'setField', name, index, value });
+  }
+
   /** Hand the worklet the song's bytes for its keyboard copy of the module. */
   previewLoad(buffer: ArrayBuffer): void {
     this.workletNode?.port.postMessage({ type: 'previewLoad', buffer });

@@ -146,7 +146,12 @@ async function project(): Promise<void> {
   const fmt = useFormatStore.getState();
   const fileData = fmt.protrekkrFileData;
   if (!fileData) return;
-  const file = await ptk303File(fileData);
+  const loaded = await ptk303File(fileData);
+  // Scale and pattern length come from the 303 editor's field edits when there are any.
+  const edits = fmt.protrekkrFieldEdits;
+  const file: Ptk303File = { ...loaded,
+    scale: loaded.scale.map((v, u) => edits[`303.scale:${u}`] ?? v),
+    length: loaded.length.map((v, i) => edits[`303.length:${i}`] ?? v) };
   const { useTrackerStore } = await import('@/stores/useTrackerStore');
   const ts = useTrackerStore.getState();
   const tracks = (await openProTrekkrSong(new Uint8Array(fileData)))._ptk_tracks();
