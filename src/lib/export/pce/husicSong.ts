@@ -135,7 +135,6 @@ export function furnaceToHusic(m: FurnaceModule, subsong: number, player: Uint8A
   }
   const lossy = new Lossy();
   const s = m.subsongs[subsong];
-  const tb1 = (s.timeBase ?? 0) + 1;
   const hz = s.hz > 0 ? s.hz : 60;
   const delayBehavior = Number((m.compatFlags as Record<string, unknown> | undefined)?.delayBehavior ?? 2);
   const flag = (k: string) => Number((m.compatFlags as Record<string, unknown> | undefined)?.[k] ?? 0) > 0;
@@ -167,7 +166,8 @@ export function furnaceToHusic(m: FurnaceModule, subsong: number, player: Uint8A
       if (t === 0x09 || t === 0x0f) speeds.effect(t, v); else if (t === 0x0b) jump = v; else if (t === 0x0d) brk = v;
       else if (t === 0xfd && v) vtN = v; else if (t === 0xfe && v) vtD = v; else if (t === 0xff) stopped = true;
     }
-    const rowTicks = Math.max(1, speeds.next() * tb1);
+    // No timeBase here: the parser already multiplied the speeds (fur.cpp), and Furnace no longer applies it in playback.
+    const rowTicks = Math.max(1, speeds.next());
     const start = tick;
     while (credit < rowTicks) { tick++; acc += vtN; while (acc >= vtD) { acc -= vtD; credit++; } }
     credit -= rowTicks;
