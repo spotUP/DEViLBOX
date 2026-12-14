@@ -115,6 +115,8 @@ import type {
 // ============================================================================
 
 export interface InstrumentMetadata {
+  /** ProTrekkr: this slot is the song's built-in 303 unit (0 = 303 Unit 1, 1 = 303 Unit 2), not a synth instrument. */
+  protrekkr303Unit?: 0 | 1;
   importedFrom?: 'MOD' | 'XM' | 'IT' | 'S3M' | 'FUR' | 'XRNS';
   originalEnvelope?: EnvelopePoints; // Preserved point-based volume envelope for FT2 processing
   panningEnvelope?: EnvelopePoints; // Preserved panning envelope for FT2 processing

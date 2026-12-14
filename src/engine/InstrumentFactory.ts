@@ -781,7 +781,7 @@ export class InstrumentFactory {
         break;
 
       case 'ProTrekkrSynth':
-        instrument = new ProTrekkrSynth(config.id);
+        instrument = new ProTrekkrSynth(config.id, config.metadata?.protrekkr303Unit);
         break;
 
       case 'FutureComposerWasmSynth': // picker replayer type: the FC keyboard voice (the replayer has no note routine)

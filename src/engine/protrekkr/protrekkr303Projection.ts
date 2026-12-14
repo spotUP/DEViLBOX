@@ -142,6 +142,32 @@ function stepValue(file: Ptk303File, s: Ptk303Step): { tone: number; flags: numb
 let carrier: { tracks: number; units: number[]; steps: Map<number, (Ptk303Step | null)[][]> } | null = null;
 let lastKey = '';
 
+/**
+ * Gives each 303 unit the song fires its own instrument slot ("303 Unit 1/2", metadata.protrekkr303Unit), so it can
+ * be selected and edited like any instrument and the grid cells carry its number. The slot has no ProTrekkr
+ * parameters, so the exporter and the replayer skip it. Returns the slot id per unit (0 when the unit is unused).
+ * shortcut: the slot takes the next free id; a song that later uses that slot number for a real instrument collides.
+ * shortcut: a slot of a unit the song stops firing is kept, not removed.
+ */
+async function ensurePtk303Slots(units: number[]): Promise<number[]> {
+  const { useInstrumentStore } = await import('@stores/useInstrumentStore');
+  const ids = [0, 0];
+  for (const u of units) {
+    const store = useInstrumentStore.getState();
+    const found = store.instruments.find((i) => i.metadata?.protrekkr303Unit === u);
+    if (found) { ids[u] = found.id; continue; }
+    const current = store.currentInstrumentId;
+    store.addInstrument({
+      id: 0, name: PTK303_UNIT_NAMES[u], type: 'synth', synthType: 'ProTrekkrSynth', effects: [], volume: 0, pan: 0,
+      metadata: { protrekkr303Unit: u as 0 | 1 },
+    });
+    const after = useInstrumentStore.getState();
+    ids[u] = after.instruments.find((i) => i.metadata?.protrekkr303Unit === u)?.id ?? 0;
+    if (current) after.setCurrentInstrument(current);
+  }
+  return ids;
+}
+
 async function project(): Promise<void> {
   const fmt = useFormatStore.getState();
   const fileData = fmt.protrekkrFileData;
@@ -159,19 +185,21 @@ async function project(): Promise<void> {
   const { steps, used } = simulatePtk303(real, ts.patternOrder, tracks, file);
   const units = [0, 1].filter((u) => used[u]);
   carrier = { tracks, units, steps };
+  const slots = await ensurePtk303Slots(units);
   const patterns = ts.patterns.map((p, pi) => {
     const rows = steps.get(pi);
     const virtual = units.map((u, k): ChannelData => {
       const prev = p.channels[tracks + k];
       return {
         id: `ptk303-${u}`, name: PTK303_UNIT_NAMES[u], muted: prev?.muted ?? false, solo: prev?.solo ?? false,
-        collapsed: false, volume: 100, pan: 0, instrumentId: null, color: null,
+        collapsed: false, volume: 100, pan: 0, instrumentId: slots[u], color: null,
         rows: Array.from({ length: p.length }, (_, r): TrackerCell => {
           const s = rows?.[u][r];
           const base: TrackerCell = { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
           if (!s) return base;
           const v = stepValue(file, s);
-          return { ...base, ...ptk303StepToCell(v.tone, v.flags) };
+          const cell = { ...base, ...ptk303StepToCell(v.tone, v.flags) };
+          return cell.note > 0 && cell.note !== NOTE_OFF_VALUE ? { ...cell, instrument: slots[u] } : cell;
         }),
       };
     });

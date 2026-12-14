@@ -17,16 +17,24 @@ export function protrekkrNoteForKey(midi: number): number {
   return Math.max(0, Math.min(119, midi - 11 + PROTREKKR_PITCH_OFFSET));
 }
 
+/** The 303 tone a MIDI key plays: grid pitch (MIDI - 11) is TD3 C-2 (XM 25) at tone -12 (protrekkr303Projection.ts). */
+export function ptk303ToneForKey(midi: number): number {
+  return Math.max(-12, Math.min(24, midi - 48));
+}
+
 export class ProTrekkrSynth implements DevilboxSynth {
   private engine: ProTrekkrEngine;
   readonly output: GainNode;
   readonly name = 'ProTrekkrSynth';
   private loadedFor: ArrayBuffer | null = null;
   private instrumentNumber: number;
+  private unit303: 0 | 1 | undefined;
 
-  /** `instrumentNumber`: the 1-based ProTrekkr instrument (the number the grid cells carry). */
-  constructor(instrumentNumber: number) {
+  /** `instrumentNumber`: the 1-based ProTrekkr instrument (the number the grid cells carry).
+   *  `unit303`: the slot is a 303 unit (protrekkr303Projection.ts), so a key plays that unit. */
+  constructor(instrumentNumber: number, unit303?: 0 | 1) {
     this.instrumentNumber = instrumentNumber;
+    this.unit303 = unit303;
     this.engine = ProTrekkrEngine.getInstance();
     this.output = getDevilboxAudioContext().createGain();
     // The first synth holds the engine output while no song routes it (engineKeyHold).
@@ -55,12 +63,19 @@ export class ProTrekkrSynth implements DevilboxSynth {
         if (inst.synthType === 'ProTrekkrSynth' && inst.parameters) this.engine.setInstrumentParams(inst.id - 1, inst.parameters);
       }
     });
+    // Song fields edited since (303 knobs), keyed "name:index".
+    for (const [key, value] of Object.entries(useFormatStore.getState().protrekkrFieldEdits ?? {})) {
+      const at = key.lastIndexOf(':');
+      this.engine.setField(key.slice(0, at), Number(key.slice(at + 1)), value);
+    }
   }
 
   triggerAttack(note?: string | number, time?: number, velocity = 1): void {
     if (this.instrumentNumber <= 0 || note === undefined) return;
     this.loadModule();
-    this.engine.noteOn(this.instrumentNumber, protrekkrNoteForKey(typeof note === 'string' ? noteToMidi(note) : note), velocity, time);
+    const midi = typeof note === 'string' ? noteToMidi(note) : note;
+    if (this.unit303 !== undefined) this.engine.noteOn(this.instrumentNumber, ptk303ToneForKey(midi), velocity, time, this.unit303);
+    else this.engine.noteOn(this.instrumentNumber, protrekkrNoteForKey(midi), velocity, time);
   }
   triggerRelease(_note?: string | number, time?: number): void { this.engine.noteOff(time); }
   releaseAll(): void { this.engine.noteOff(); }

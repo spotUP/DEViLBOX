@@ -188,8 +188,9 @@ export class ProTrekkrEngine extends WASMChannelOutputsEngine {
     this.workletNode?.port.postMessage({ type: 'previewLoad', buffer });
   }
   /** One key: the 1-based instrument (the cell's instrument byte) at the replayer's raw note number, volume 0..1. */
-  noteOn(instrument: number, note: number, volume: number, atTime?: number): void {
-    this.workletNode?.port.postMessage({ type: 'noteOn', atTime, instrument, note, volume });
+  /** `unit303`: play the note on that 303 unit (`note` is then the unit's tone, C-2 = 0) instead of `instrument`. */
+  noteOn(instrument: number, note: number, volume: number, atTime?: number, unit303?: 0 | 1): void {
+    this.workletNode?.port.postMessage({ type: 'noteOn', atTime, instrument, note, volume, unit303 });
   }
   noteOff(atTime?: number): void { this.workletNode?.port.postMessage({ type: 'noteOff', atTime }); }
 

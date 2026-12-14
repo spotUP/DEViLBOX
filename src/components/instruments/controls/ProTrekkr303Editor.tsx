@@ -3,13 +3,14 @@
  * two units, 4 banks of 8 patterns of up to 16 steps, the knobs, scale and pattern length, and the step
  * controls of the original screen (13-key keyboard, Step Back / Forward, Note, Slide, Accent, Transpose
  * Up / Down, All Notes Up / Down, copy buffers, random, clear, reset). The original editor is mouse only.
+ * Shown as the editor of a "303 Unit" instrument slot: the full DB303 panel (fields ProTrekkr lacks render
+ * disabled) above the pattern sequencer of that unit.
  * Edits are song-field edits (protrekkr303Editor.ts): the grid's 303 channels show them, the replayer plays them.
  */
-import React, { useEffect, useRef, useState } from 'react';
-import { Modal } from '@components/ui/Modal';
-import { ModalHeader } from '@components/ui/ModalHeader';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import type { TB303Config } from '@typedefs/instrument';
 import { Button } from '@components/ui/Button';
-import { TB303ClassicKnobs } from '@components/instruments/controls/TB303ClassicKnobs';
+import { JC303StyledKnobPanel } from '@components/instruments/controls/JC303StyledKnobPanel';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { ParamSection, PARAM_LABEL as LABEL } from '@components/instruments/shared';
@@ -20,7 +21,7 @@ import {
   PTK303_ACCENT, PTK303_DOWN, PTK303_NOTE, PTK303_SLIDE, PTK303_UP, ptk303PatternIndex, ptk303PatternOp,
   ptk303ShiftTones, ptk303StepIndex, ptk303WrapStep, setPtk303Field, setPtk303Step, type Ptk303PatternData,
 } from '@/engine/protrekkr/protrekkr303Editor';
-import { PTK303_KNOB_FIELDS, ptk303KnobAdapter } from '@/engine/protrekkr/protrekkr303KnobAdapter';
+import { PTK303_KNOB_FIELDS, PTK303_PANEL_PARAMS, applyPtk303PanelChange, ptk303PanelConfig } from '@/engine/protrekkr/protrekkr303KnobAdapter';
 
 const KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B', 'C (upper)'];
 const BANKS = ['A', 'B', 'C', 'D'];
@@ -34,23 +35,20 @@ const COPY_BUFFERS = [0, 1, 2, 3].map((b) => ({ value: String(b), label: `Copy B
 type FileFields = Record<string, number[]>;
 
 export interface ProTrekkr303EditorProps {
-  isOpen: boolean;
-  onClose: () => void;
+  /** 0 = 303 Unit 1, 1 = 303 Unit 2. */
+  unit: number;
 }
 
-export const ProTrekkr303Editor: React.FC<ProTrekkr303EditorProps> = ({ isOpen, onClose }) => {
+export const ProTrekkr303Editor: React.FC<ProTrekkr303EditorProps> = ({ unit }) => {
   const fileData = useFormatStore((s) => s.protrekkrFileData);
   const edits = useFormatStore((s) => s.protrekkrFieldEdits);
   const [file, setFile] = useState<FileFields | null>(null);
-  const [unit, setUnit] = useState(0);
   const [editSteps, setEditSteps] = useState<number[][]>(() => [0, 1].map(() => Array(32).fill(0)));
   const [copyBuffer, setCopyBuffer] = useState(0);
   const [buffers, setBuffers] = useState<(Ptk303PatternData | null)[]>([null, null, null, null]);
-  const unitRef = useRef(unit);
-  unitRef.current = unit;
 
   useEffect(() => {
-    if (!fileData || !isOpen) return;
+    if (!fileData) return;
     let live = true;
     void openProTrekkrSong(new Uint8Array(fileData)).then((m) => {
       const read = (name: string, n: number) => Array.from({ length: n }, (_, i) => readProTrekkrField(m, name, i));
@@ -59,21 +57,20 @@ export const ProTrekkr303Editor: React.FC<ProTrekkr303EditorProps> = ({ isOpen, 
       if (live) setFile(f);
     }).catch((err) => console.warn('[ProTrekkr303Editor] could not read the 303 data:', err));
     return () => { live = false; };
-  }, [fileData, isOpen]);
+  }, [fileData]);
 
-  const unitNow = useRef(() => unitRef.current).current;
+  const panelConfigRef = useRef<TB303Config | null>(null);
+  const onPanelChange = useCallback((updates: Partial<TB303Config>) => {
+    if (panelConfigRef.current) applyPtk303PanelChange(updates, panelConfigRef.current, unit);
+  }, [unit]);
 
-  if (!isOpen) return null;
   if (!fileData || !file) {
-    return (
-      <Modal isOpen={isOpen} onClose={onClose} size="fullscreen" closeOnEnter={false}>
-        <ModalHeader title="303 Editor" onClose={onClose} />
-        <div className="p-4 text-text-muted font-mono text-xs">{fileData ? 'Reading the 303 data...' : 'Load a ProTrekkr song to edit its 303 units.'}</div>
-      </Modal>
-    );
+    return <div className="p-4 text-text-muted font-mono text-xs">{fileData ? 'Reading the 303 data...' : 'Load a ProTrekkr song to edit its 303 units.'}</div>;
   }
 
   const val = (name: string, index: number) => protrekkrFieldValue(edits, file[name], name, index);
+  const panelConfig = ptk303PanelConfig((f) => val(f, unit));
+  panelConfigRef.current = panelConfig;
   const pattern = val('303.selectedpattern', unit);
   const length = Math.min(16, Math.max(1, val('303.length', ptk303PatternIndex(unit, pattern))));
   const step = Math.min(editSteps[unit][pattern], length - 1);
@@ -95,16 +92,13 @@ export const ProTrekkr303Editor: React.FC<ProTrekkr303EditorProps> = ({ isOpen, 
   const toneName = (s: number) => ((stepFlags(s) & PTK303_NOTE) ? KEYS[stepTone(s)]?.replace(' (upper)', "'") ?? String(stepTone(s)) : 'Rest');
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} size="fullscreen" closeOnEnter={false} closeOnBackdropClick={false}>
-      <ModalHeader title="303 Editor" subtitle={`Unit ${unit + 1}, Bank ${BANKS[bank]}, Pattern ${(pattern % 8) + 1}`} onClose={onClose} />
       <div className="flex flex-col gap-2 p-3 overflow-auto bg-dark-bg text-text-primary">
+        {/* Full DB303 panel; key remounts its live-subscribed knobs per unit. */}
+        <JC303StyledKnobPanel key={unit} config={panelConfig} onChange={onPanelChange} enabledParams={PTK303_PANEL_PARAMS}
+          headerActions={<Button size="sm" title="Copy the tune knob of the other unit"
+            onClick={() => setPtk303Field('303.tune', unit, val('303.tune', 1 - unit))}>Tune To Other Unit</Button>} />
         <ParamSection className="!flex-row flex-wrap items-center !gap-4">
-          <div className="flex items-center gap-1">
-            <span className={LABEL}>Unit</span>
-            {[0, 1].map((u) => (
-              <Button key={u} size="sm" variant={u === unit ? 'primary' : 'default'} onClick={() => setUnit(u)}>303 Unit {u + 1}</Button>
-            ))}
-          </div>
+          <span className={LABEL}>{`303 Unit ${unit + 1}, Bank ${BANKS[bank]}, Pattern ${(pattern % 8) + 1}`}</span>
           <div className="flex items-center gap-1">
             <span className={LABEL}>Bank</span>
             {BANKS.map((b, i) => (
@@ -131,22 +125,6 @@ export const ProTrekkr303Editor: React.FC<ProTrekkr303EditorProps> = ({ isOpen, 
             <span className="font-mono text-xs w-6 text-center">{scale}</span>
             <Button size="sm" onClick={() => setScale(scale + 1)}>+</Button>
           </div>
-        </ParamSection>
-
-        <ParamSection className="!flex-row flex-wrap items-end !gap-4">
-          {/* Shared classic 303 knob row (also the DB303 panel), driven by the ProTrekkr adapter. */}
-          <TB303ClassicKnobs adapter={ptk303KnobAdapter((f) => val(f, unit), unitNow)} size="sm" />
-          <div className="flex flex-col gap-1">
-            <span className={LABEL}>Waveform</span>
-            <div className="flex gap-1">
-              {['Sawtooth', 'Square'].map((w, i) => (
-                <Button key={w} size="sm" variant={val('303.waveform', unit) === i ? 'primary' : 'default'}
-                  onClick={() => setPtk303Field('303.waveform', unit, i)}>{w}</Button>
-              ))}
-            </div>
-          </div>
-          <Button size="sm" title="Copy the tune knob of the other unit"
-            onClick={() => setPtk303Field('303.tune', unit, val('303.tune', 1 - unit))}>Tune To Other Unit</Button>
         </ParamSection>
 
         <ParamSection>
@@ -188,7 +166,6 @@ export const ProTrekkr303Editor: React.FC<ProTrekkr303EditorProps> = ({ isOpen, 
           <Button size="sm" onClick={() => writePattern(ptk303PatternOp(patternData(), 'reset'))}>Reset Pattern</Button>
         </ParamSection>
       </div>
-    </Modal>
   );
 };
 

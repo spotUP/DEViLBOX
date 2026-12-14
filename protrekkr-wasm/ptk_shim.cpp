@@ -44,6 +44,7 @@ unsigned ptk_303_muted = 0; // replay.cpp drops these 303 units from the mix (pt
 #if defined(PTK_303)
 extern para303 tb303[2];
 extern gear303 tb303engine[2];
+extern unsigned char track3031, track3032;
 #endif
 extern int SamplesPerTick;
 extern unsigned int SamplesPerSub;
@@ -79,6 +80,8 @@ int g_tpb, g_shuffle;
 
 int g_home[128];                    // keyboard: the track an instrument is played on
 int g_key_track = -1, g_key_voice = -1;
+int g_home303[2] = {0, 0}; // the track a 303 unit plays on: the last effect 0x31/0x32 in the song
+int g_key_303 = -1;        // the 303 unit a key plays, -1: none
 
 void apply_mute() {
   for (int t = 0; t < MAX_TRACKS; ++t) Chan_Mute_State[t] = (g_muted >> t) & 1;
@@ -248,6 +251,14 @@ EMSCRIPTEN_KEEPALIVE int ptk_key_open(const uint8_t* data, int size) {
           const int instr = cell(pSequence[pos], row, t)[c * 2 + 1];
           if (instr < 128) g_home[instr] = t;
         }
+  g_home303[0] = g_home303[1] = 0;
+  for (int t = Song_Tracks - 1; t >= 0; --t)
+    for (int pos = 0; pos < Song_Length; ++pos)
+      for (int row = 0; row < patternLines[pSequence[pos]]; ++row)
+        for (int fx = 0; fx < MAX_FX; ++fx) {
+          const int eff = cell(pSequence[pos], row, t)[PATTERN_FX + fx * 2];
+          if (eff == 0x31 || eff == 0x32) g_home303[eff - 0x31] = t;
+        }
   for (int p = 0; p < MAX_PATTERNS; ++p)
     for (int row = 0; row < MAX_ROWS; ++row)
       for (int t = 0; t < MAX_TRACKS; ++t) {
@@ -264,6 +275,14 @@ EMSCRIPTEN_KEEPALIVE int ptk_key_open(const uint8_t* data, int size) {
 }
 
 EMSCRIPTEN_KEEPALIVE void ptk_key_off() {
+#if defined(PTK_303)
+  if (g_key_303 >= 0) {
+    // as Note_Off_303 does it
+    tb303engine[g_key_303].RampVolume = 0.0f;
+    tb303engine[g_key_303].Note_Off = TRUE;
+    g_key_303 = -1;
+  }
+#endif
   if (g_key_track < 0) return;
   // as Sp_Player does it for a note off in a pattern
   Synthesizer[g_key_track][g_key_voice].Note_Off();
@@ -279,6 +298,32 @@ EMSCRIPTEN_KEEPALIVE void ptk_key_on(int instr, int note, float volume) {
   sp_Tvol_Mod[g_key_track] = 1.0f;
   Schedule_Instrument(g_key_track, g_key_voice, note, instr, 0, FALSE, FALSE, 1, volume,
                       Song_Position, Pattern_Line);
+}
+
+// A key on a 303 unit: one note of the unit, as Fire303 starts it and Go303 plays a step, on the
+// unit's home track. The step is a plain note (no slide, accent or transpose); the sequencer stays off.
+EMSCRIPTEN_KEEPALIVE void ptk_key_on_303(int unit, int note, float volume) {
+#if defined(PTK_303)
+  if (unit < 0 || unit > 1) return;
+  ptk_key_off();
+  if (unit == 0) track3031 = g_home303[0]; else track3032 = g_home303[1];
+  gear303& e = tb303engine[unit];
+  para303& p = tb303[unit];
+  const int pat = p.selectedpattern & 31;
+  const int last = std::max(0, p.patternlength[pat] - 1);
+  e.tbPattern = pat;
+  e.tbLine = 0;
+  e.Note_Off = FALSE;
+  e.tbTargetRealVolume = volume;
+  e.tbCurMultiple = p.scale;
+  const flag303 keep0 = p.flag[pat][0], keepLast = p.flag[pat][last];
+  flag303 plain; std::memset(&plain, 0, sizeof plain); plain.pause = 1;
+  p.flag[pat][0] = p.flag[pat][last] = plain;
+  e.tbNoteOn(note, &p);
+  p.flag[pat][0] = keep0; p.flag[pat][last] = keepLast;
+  e.tbPattern = 255;
+  g_key_303 = unit;
+#endif
 }
 
 

@@ -67,7 +67,7 @@ class ProTrekkrProcessor extends AudioWorkletProcessor {
       case 'previewLoad': this.previewReady = this.previewLoad(data.buffer); break;
       case 'noteOn':
         await this.previewReady;
-        if (this.previewOn) { this.pqlen = 0; this.pfrac = 0; this.previewModule._ptk_key_on(data.instrument - 1, data.note, data.volume); }
+        if (this.previewOn) { this.pqlen = 0; this.pfrac = 0; if (data.unit303 !== undefined) this.previewModule._ptk_key_on_303(data.unit303, data.note, data.volume); else this.previewModule._ptk_key_on(data.instrument - 1, data.note, data.volume); }
         break;
       case 'noteOff':
         await this.previewReady;
@@ -88,14 +88,10 @@ class ProTrekkrProcessor extends AudioWorkletProcessor {
         break;
       case 'setField': {
         // Live edit: one song field by name (ptk_shim.cpp field table), e.g. a 303 knob; the shim keeps it across restart.
-        if (!this.open) break;
-        const m = this.module;
-        if (!m.ptkFieldIds) {
-          m.ptkFieldIds = new Map();
-          for (let id = 0, n = m._ptk_field_count(); id < n; id++) m.ptkFieldIds.set(m.UTF8ToString(m._ptk_field_name(id)), id);
-        }
-        const id = m.ptkFieldIds.get(data.name);
-        if (id !== undefined) m._ptk_set_field(id, data.index, data.value);
+        // Both instances: the song and the keyboard preview voice.
+        if (this.open) this.applyField(this.module, data);
+        if (this.previewReady) await this.previewReady;
+        if (this.previewOn) this.applyField(this.previewModule, data);
         break;
       }
       case 'set303Mute':
@@ -118,6 +114,15 @@ class ProTrekkrProcessor extends AudioWorkletProcessor {
   }
 
   /** Give the preview instance the song's instruments (made on the first call). */
+  applyField(m, data) {
+    if (!m.ptkFieldIds) {
+      m.ptkFieldIds = new Map();
+      for (let id = 0, n = m._ptk_field_count(); id < n; id++) m.ptkFieldIds.set(m.UTF8ToString(m._ptk_field_name(id)), id);
+    }
+    const id = m.ptkFieldIds.get(data.name);
+    if (id !== undefined) m._ptk_set_field(id, data.index, data.value);
+  }
+
   applyParams(m, instrument, params) {
     for (let id = 0, n = m._ptk_param_count(); id < n; id++) {
       const v = params[m.UTF8ToString(m._ptk_param_name(id))];
