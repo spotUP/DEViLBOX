@@ -273,6 +273,7 @@ function _regBitmask(name: string, Engine: any, chLimit?: number): void {
   }
 }
 
+let _sidEditorMutes: typeof import('../lib/mixer/sidEditorMutes') | null = null;
 let _resolveMuteRegistryReady: () => void = () => {};
 /** Resolves once every engine the mute mask can reach is registered (tests). */
 export const muteRegistryReady: Promise<void> = new Promise((resolve) => { _resolveMuteRegistryReady = resolve; });
@@ -355,6 +356,9 @@ void (async () => {
 
     // ── FurnaceDispatchEngine — per-channel mute ───────────────────────────
     import('../engine/furnace-dispatch/FurnaceDispatchEngine').then((mod) => { _furnaceDispatchEngineRef = mod.FurnaceDispatchEngine; }).catch(() => {}),
+
+    // ── SID editors (GT Ultra, SF2, CheeseCutter) — their stores own the mutes ──
+    import('../lib/mixer/sidEditorMutes').then((mod) => { _sidEditorMutes = mod; }).catch(() => {}),
 
     // ── SunVoxEngine — for VU polling ──────────────────────────────────────
     import('../engine/sunvox/SunVoxEngine').then((mod) => { _sunVoxEngineRef = mod.SunVoxEngine; }).catch(() => {}),
@@ -473,6 +477,14 @@ function forwardReplayerMuteMask(channels: MixerChannelState[], isSoloing: boole
       }
     } catch (e: any) {
       console.warn('[Mixer] setChannelOn error:', e?.message);
+    }
+  }
+
+  if (_sidEditorMutes) {
+    try {
+      _sidEditorMutes.forwardSidEditorMutes(useFormatStore.getState().editorMode, mask);
+    } catch (e: any) {
+      console.warn('[Mixer] SID editor mute error:', e?.message);
     }
   }
 

@@ -185,6 +185,8 @@ export interface GTUltraState {
   setJamMode: (jam: boolean) => void;
   setClipboardInstrument: (inst: number) => void;
   toggleChannelMute: (ch: number) => void;
+  /** Replace the muted set from a mask (bit c = channel c muted) and hand it to the engine. */
+  setMutedMask: (mask: number) => void;
   /** Mute every other channel; soloing the only unmuted channel again unmutes all. */
   soloChannel: (ch: number) => void;
   setOrderClipboard: (data: Uint8Array | null) => void;
@@ -428,6 +430,12 @@ export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
   toggleChannelMute: (ch) => {
     const mutedChannels = new Set(get().mutedChannels);
     if (mutedChannels.has(ch)) mutedChannels.delete(ch); else mutedChannels.add(ch);
+    set({ mutedChannels });
+    get().engine?.setMuteMask(muteMaskOf(mutedChannels));
+  },
+  setMutedMask: (mask) => {
+    const mutedChannels = new Set<number>();
+    for (let c = 0; c < get().sidCount * 3; c++) if ((mask >> c) & 1) mutedChannels.add(c);
     set({ mutedChannels });
     get().engine?.setMuteMask(muteMaskOf(mutedChannels));
   },
