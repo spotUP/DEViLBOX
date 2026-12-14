@@ -115,6 +115,8 @@ export interface MarkCookseyPlacement {
   /** Stored byte range that still plays a note of the table for the transpose in force; 0..0x5F when absent. */
   minByte?: number;
   maxByte?: number;
+  /** The Paula period the replayer writes (table word * base period >> 16), when it is off the grid note's; new player only. */
+  period?: number;
   /** The old player's 04 retune: a new period on the sounding sample, not restarted (its cell carries tone portamento 300). */
   retune?: boolean;
 }
@@ -159,10 +161,10 @@ function newPlayerReader(buf: Uint8Array, t: MarkCookseyTables, subsong: number)
     if (rec < 0 || rec + 24 > buf.length) return 0;
     return u32(buf, rec) !== 0 ? u16(buf, rec + 20) : u16(buf, rec + 22);
   };
-  const gridNote = (index: number, instr: number): number => {
+  const paulaPeriod = (index: number, instr: number): number => {
     const w = t.period + ((index * 4) & 0xffff) * 2;
     if (index < 0 || w + 2 > buf.length) return 0;
-    return periodToGridNote(Math.floor((u16(buf, w) * basePeriod(instr)) / 65536));
+    return Math.floor((u16(buf, w) * basePeriod(instr)) / 65536);
   };
   const step: StreamReader['step'] = (_voice, w, blockOf, place) => {
     for (let guard = 0; guard < COMMAND_LIMIT; guard++) {
@@ -174,8 +176,8 @@ function newPlayerReader(buf: Uint8Array, t: MarkCookseyTables, subsong: number)
       if (op < NOTE_OPS) {
         const instr = buf[at + 1];
         if (byte <= MAX_NOTE_BYTE) {
-          const note = gridNote(byte + w.transpose, instr);
-          if (note > 0) place(w, { offset: at, note, delta: note - byte, instrument: instr + 1 });
+          const period = paulaPeriod(byte + w.transpose, instr), note = periodToGridNote(period);
+          if (note > 0) place(w, { offset: at, note, delta: note - byte, instrument: instr + 1, period });
         }
         return Math.max(buf[at + 2], 1);
       }

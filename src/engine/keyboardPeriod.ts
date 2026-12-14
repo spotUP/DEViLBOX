@@ -31,8 +31,12 @@ export function keyboardPeriod(
   note: string,
   amigaMode: boolean,
   given?: number,
+  detune = 0,
 ): number | undefined {
   if (given) return given;
+  // detune: the sample's cents off its grid note (a format whose base period is off ProTracker's, Mark Cooksey), so the
+  // key plays the song's real period, not the table's.
+  if (detune) { const p = keyboardPeriod(modPlayback, note, amigaMode); return p && p * 2 ** (-detune / 1200); }
   if (!modPlayback?.usePeriodPlayback || !amigaMode) return undefined;
   const n = gridNoteOfName(note);
   const period = noteToPeriod(n);

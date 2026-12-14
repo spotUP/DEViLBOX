@@ -65,7 +65,7 @@ describe('keyboardPeriod', () => {
 
   it('ToneEngine takes the period at both attack entry points and TrackerReplayer tells it the song mode', () => {
     const te = readFileSync(resolve(ROOT, 'src/engine/ToneEngine.ts'), 'utf8');
-    const calls = te.match(/period = keyboardPeriod\(config\.metadata\?\.modPlayback, note, this\.amigaPeriodSong, period\);/g) ?? [];
+    const calls = te.match(/period = keyboardPeriod\(config\.metadata\?\.modPlayback, note, this\.amigaPeriodSong, period, config\.sample\?\.detune\);/g) ?? [];
     expect(calls).toHaveLength(2);
     const tr = readFileSync(resolve(ROOT, 'src/engine/TrackerReplayer.ts'), 'utf8');
     expect(tr).toContain('getToneEngine().amigaPeriodSong = !this.useXMPeriods;');

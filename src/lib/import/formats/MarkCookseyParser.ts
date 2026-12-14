@@ -41,6 +41,7 @@ import { buildMarkCookseyGrid, findMarkCookseyOldTables, findMarkCookseyTables, 
 import { fileSubsongsField, type FileSubsongs } from '../fileSubsongs';
 import { encodeMODCell, decodeMODCell } from '@/engine/uade/encoders/MODEncoder';
 import { createSamplerInstrument } from './AmigaUtils';
+import { noteToPeriod } from '@/lib/amiga/periodNotes';
 
 // ── Binary helpers ─────────────────────────────────────────────────────────
 
@@ -467,7 +468,13 @@ export async function parseMarkCookseyFile(
         if (w32(rec + 8) !== 0) { const env = rec + 8 + w32(rec + 8); const held = new Map<number, number>(); for (let e = env; e < Math.min(env + 256, buf.length) && buf[e] !== 0; e++) held.set(buf[e], (held.get(buf[e]) ?? 0) + 1); for (const [l, n] of held) if (level < 0 || n > held.get(level)!) level = l; }
         const gain = w16(rec + 26);
         const paula = Math.min(64, (level < 0 ? (gain * scale) >> 8 : ((((level + 1) * scale) & 0xffff) * gain) >> 16) >> 1);
-        instruments[id - 1] = createSamplerInstrument(id, '', pcm, scale > 0 ? paula : 64, 8287, loopStart, loopEnd);
+        const inst = createSamplerInstrument(id, '', pcm, scale > 0 ? paula : 64, 8287, loopStart, loopEnd);
+        // The period is the table word times this record's base period (>> 16), so a base off ProTracker's leaves every note
+        // the same few cents off its grid note (31537 on all of bombjack's: period 348 on E-2's 339, 45 cents flat). A key
+        // plays the grid note's table period (keyboardPeriod), so the residual goes in the detune: the mean over its notes.
+        const cents = grid.placements.filter(pl => pl.instrument === id && pl.period && noteToPeriod(pl.note)).map(pl => 1200 * Math.log2(noteToPeriod(pl.note) / pl.period!));
+        if (cents.length && inst.sample) inst.sample.detune = Math.round(10 * cents.reduce((a, c) => a + c, 0) / cents.length) / 10;
+        instruments[id - 1] = inst;
       }
     }
     for (let id = 1; id <= top; id++) instruments[id - 1] ??= { id, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0 } as InstrumentConfig;

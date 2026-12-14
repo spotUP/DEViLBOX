@@ -3221,7 +3221,7 @@ export class ToneEngine {
     const keyed = period === undefined; // keyboardPeriod below gives a key a period too
     const givenVelocity = velocity; // a retry after load scales it again, so it gets the unscaled one
     velocity = keyboardVelocity(config.metadata?.modPlayback, velocity, this.amigaPeriodSong, period);
-    period = keyboardPeriod(config.metadata?.modPlayback, note, this.amigaPeriodSong, period);
+    period = keyboardPeriod(config.metadata?.modPlayback, note, this.amigaPeriodSong, period, config.sample?.detune);
     if (ToneEngine.NOTE_DEBUG) {
       console.log(`[NOTE] ▶ attack id=${instrumentId} ${config.synthType} ${note} ch=${channelIndex ?? '-'} vel=${velocity.toFixed(2)}`);
     }
@@ -4107,7 +4107,7 @@ export class ToneEngine {
   ): void {
     recordNoteTrigger('triggerNote', instrumentId, note, channelIndex, time);
     velocity = keyboardVelocity(config.metadata?.modPlayback, velocity, this.amigaPeriodSong, period);
-    period = keyboardPeriod(config.metadata?.modPlayback, note, this.amigaPeriodSong, period);
+    period = keyboardPeriod(config.metadata?.modPlayback, note, this.amigaPeriodSong, period, config.sample?.detune);
     const safeTime = this.getSafeTime(time);
     if (safeTime === null) {
       if (ToneEngine.NOTE_DEBUG) {
