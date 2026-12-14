@@ -13,9 +13,9 @@ Census: scratch script over FurnaceSongParser output; checker: tools/pce-rom-che
 | Wavetable scaling (non-31 height) | Peace (32x15, 8x7) | all waves | exact (Furnace changeWave1 truncation); was rounded | husicSong.ts wave31 |
 | Global wave synth | none in corpus | 0 | dropped (lossy note) | husicSong.ts wsWave |
 | phaseReset macro (14) | continuity_error | 3 instruments | dropped: hus.c:247 snd_chg skips same wave; fix = alternate duplicate slot | hus.c:240-247 |
-| 07xx tremolo | Warpdrive | - | dropped | husicSong.ts HANDLED set (~line 29) |
-| F4xx / 84xx | Processing Plant | 26 / 4 | dropped | HANDLED set |
-| Volume slide over volume macro | Contest, Final_Fight, fd_PCB | 384 / 42 / 492 | dropped | husicSong.ts ~484 |
+| 07xx tremolo | Warpdrive | - | exact (per-tick tremTable bake, 12f74d7ca0); over a volume macro still dropped | Warpdrive PASS vol 100, volExact 98.74, lossy 0 |
+| F4xx / 84xx | Processing Plant | 30 / 4 | 84xx exact, F3/F4 exact on macro-free instruments (12f74d7ca0); PP F4 all sit on volume-macro instruments, so still dropped there | PP PASS vol 98.88, pan 100 |
+| Volume slide over volume macro | Contest, Final_Fight, fd_PCB, Processing Plant | 384 / 42 / 492 / 1782 | dropped; re-bake per level measured: PP needs 1000+ envelopes, vol 98.9 -> 57.3, reverted. Needs driver channel volume scaling the envelope (hus.c + player rebuild) | husicSong.ts tickVol |
 | Note release (macro release points) | Peace | 242 | approximated (macro plays through) | husicSong.ts ~40, ~480 |
 | More than 128 volume envelopes | Processing Plant | 47 fall back | approximated (fixed volume) | husicSong.ts ~280 |
 | Tick rate 66 Hz | Peace | song | approximated (quantized to 60 Hz) | husicSong.ts ~186 |
