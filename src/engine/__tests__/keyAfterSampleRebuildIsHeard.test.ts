@@ -36,3 +36,10 @@ it('a key on a still-decoding sample waits for the load before any synth hook ca
   expect(attack.indexOf('const keyed = period === undefined')).toBeLessThan(attack.indexOf('period = keyboardPeriod('));
   expect(source).toMatch(/if \(!keyed \|\| this\.retryingAttack\.has\(key\)\) return false;/);
 });
+
+it('the retry after load gets the unscaled velocity, so keyboardVelocity scales it only once', () => {
+  const source = readFileSync(resolve(__dirname, '../ToneEngine.ts'), 'utf8');
+  const attack = source.slice(source.indexOf('public triggerNoteAttack('));
+  expect(attack.indexOf('const givenVelocity = velocity')).toBeLessThan(attack.indexOf('velocity = keyboardVelocity('));
+  expect(attack).toMatch(/this\.retryAfterLoad\([^;]*note, givenVelocity,/);
+});

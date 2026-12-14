@@ -3219,6 +3219,7 @@ export class ToneEngine {
   ): void {
     recordNoteTrigger('triggerNoteAttack', instrumentId, note, channelIndex);
     const keyed = period === undefined; // keyboardPeriod below gives a key a period too
+    const givenVelocity = velocity; // a retry after load scales it again, so it gets the unscaled one
     velocity = keyboardVelocity(config.metadata?.modPlayback, velocity, this.amigaPeriodSong, period);
     period = keyboardPeriod(config.metadata?.modPlayback, note, this.amigaPeriodSong, period);
     if (ToneEngine.NOTE_DEBUG) {
@@ -3312,7 +3313,7 @@ export class ToneEngine {
     // asynchronously: the next key lands on an unloaded buffer. Wait for the load and play it, on every
     // path (the registry's Sampler hook dropped it silently).
     if (sampleVoiceLoading(instrument)) {
-      this.retryAfterLoad(this.getInstrumentKey(instrumentId, channelIndex), instrumentId, note, velocity, config, keyed, accent, slide, channelIndex, hammer);
+      this.retryAfterLoad(this.getInstrumentKey(instrumentId, channelIndex), instrumentId, note, givenVelocity, config, keyed, accent, slide, channelIndex, hammer);
       return;
     }
 
