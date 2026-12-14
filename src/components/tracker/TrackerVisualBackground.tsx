@@ -8,6 +8,8 @@
  */
 
 import React, { useRef, useEffect, useCallback } from 'react';
+import { canvasPixelRatio } from '@/lib/canvasPixelRatio';
+import { useCanvasPixelRatio } from '@hooks/useCanvasPixelRatio';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { useTransportStore } from '@stores';
 import { useVisualizationAnimation } from '@hooks/useVisualizationAnimation';
@@ -142,6 +144,7 @@ export const TrackerVisualBackground: React.FC<TrackerVisualBackgroundProps> = R
   // WebGL init + canvas sizing — restarts only when canvas size changes.
   // The animation loop itself is driven by the shared gated hook below so it
   // fully stops (0 CPU) when playback is stopped or the tab is hidden.
+  const pixelRatio = useCanvasPixelRatio(); // re-size on a look switch
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || width === 0 || height === 0) return;
@@ -162,7 +165,7 @@ export const TrackerVisualBackground: React.FC<TrackerVisualBackgroundProps> = R
       cacheRef.current = createRendererCache(gl);
     }
 
-    const dpr = Math.min(window.devicePixelRatio, 2);
+    const dpr = Math.min(canvasPixelRatio(), 2);
     const drawW = Math.round(width * dpr);
     const drawH = Math.round(height * dpr);
 
@@ -176,7 +179,7 @@ export const TrackerVisualBackground: React.FC<TrackerVisualBackgroundProps> = R
       // Disconnect analysers when size effect re-runs / unmounts
       try { getToneEngine().disableAnalysers(ANALYSER_OWNER); } catch { /* ignore */ }
     };
-  }, [width, height]);
+  }, [width, height, pixelRatio]);
 
   // Render one WebGL frame. Returns true when there was audio activity so the
   // hook can drop to half-rate while idle. AudioMotion modes render via the
@@ -189,7 +192,7 @@ export const TrackerVisualBackground: React.FC<TrackerVisualBackgroundProps> = R
     const bg = modeRef.current;
     if (bg.type !== 'webgl') return false;
 
-    const dpr = Math.min(window.devicePixelRatio, 2);
+    const dpr = Math.min(canvasPixelRatio(), 2);
     const drawW = Math.round(width * dpr);
     const drawH = Math.round(height * dpr);
     gl.viewport(0, 0, drawW, drawH);

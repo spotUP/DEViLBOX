@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type RefObject } from 'react';
+import { useCanvasPixelRatio } from './useCanvasPixelRatio';
 
 export interface HiDpiCanvasSize {
   /** Displayed width in CSS pixels (drawing coordinates). */
@@ -8,7 +9,7 @@ export interface HiDpiCanvasSize {
   dpr: number;
 }
 
-const currentDpr = (): number => (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+const deviceDpr = (): number => (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
 
 /**
  * Tracks a canvas's displayed CSS size and the device pixel ratio, so the
@@ -22,7 +23,9 @@ export function useHiDpiCanvas(
   fallbackHeight: number,
 ): HiDpiCanvasSize {
   const [cssSize, setCssSize] = useState<{ width: number; height: number } | null>(null);
-  const [dpr, setDpr] = useState(currentDpr);
+  const [screenDpr, setScreenDpr] = useState(deviceDpr);
+  // 1 under a retro look (pixel grid), else the device ratio; re-renders on a look switch.
+  const dpr = useCanvasPixelRatio();
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -38,11 +41,11 @@ export function useHiDpiCanvas(
 
   useEffect(() => {
     // A resolution query matches only the current dpr; its change event fires when dpr moves.
-    const mq = window.matchMedia(`(resolution: ${dpr}dppx)`);
-    const onChange = () => setDpr(currentDpr());
+    const mq = window.matchMedia(`(resolution: ${screenDpr}dppx)`);
+    const onChange = () => setScreenDpr(deviceDpr());
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
-  }, [dpr]);
+  }, [screenDpr]);
 
   const width = cssSize?.width ?? fallbackWidth;
   const height = cssSize?.height ?? fallbackHeight;

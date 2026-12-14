@@ -9,6 +9,8 @@
  */
 
 import { resolveColor } from '@components/ui/controlColor';
+import { canvasPixelRatio } from '@/lib/canvasPixelRatio';
+import { useCanvasPixelRatio } from '@hooks/useCanvasPixelRatio';
 import React, { useCallback, useEffect, useRef, memo } from 'react';
 import { useVisualizationAnimation } from '@hooks/useVisualizationAnimation';
 import { useTrackerStore, useSettingsStore } from '@stores';
@@ -134,6 +136,7 @@ export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOf
   // devicePixelRatio, so a ratio cached at mount drew the meters scaled and shifted
   // right after a browser zoom or a move to another display. Observing the
   // device-pixel box also fires when only the ratio changes.
+  const pixelRatio = useCanvasPixelRatio(); // re-size on a look switch
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -141,8 +144,9 @@ export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOf
     const observer = new ResizeObserver((entries) => {
       const entry = entries[0];
       if (!entry) return;
-      const device = entry.devicePixelContentBoxSize?.[0];
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = canvasPixelRatio();
+      // Device-pixel box is exact at the device ratio only; a retro look sizes at 1 canvas px per layout px.
+      const device = dpr === window.devicePixelRatio ? entry.devicePixelContentBoxSize?.[0] : undefined;
       const bw = device ? device.inlineSize : Math.round(entry.contentRect.width * dpr);
       const bh = device ? device.blockSize : Math.round(entry.contentRect.height * dpr);
       if (canvas.width !== bw || canvas.height !== bh) {
@@ -156,7 +160,7 @@ export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOf
       observer.observe(canvas);
     }
     return () => observer.disconnect();
-  }, []);
+  }, [pixelRatio]);
 
   // Meters move only with sound: the shared gated loop (useFrameGate) runs
   // while the app sounds, through the ~2 s fall-off after it stops.
@@ -177,7 +181,7 @@ export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOf
       const dt = lastTickRef.current > 0 ? Math.min(now - lastTickRef.current, 100) : REFERENCE_FRAME_MS; // cap at 100ms to avoid huge jumps
       lastTickRef.current = now;
 
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = canvasPixelRatio();
       const cw = canvas.width / dpr;
       const ch = canvas.height / dpr;
 

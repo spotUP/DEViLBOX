@@ -7,6 +7,8 @@
  */
 
 import React, { useEffect, useRef, memo, useCallback } from 'react';
+import { canvasPixelRatio } from '@/lib/canvasPixelRatio';
+import { useCanvasPixelRatio } from '@hooks/useCanvasPixelRatio';
 import { useTrackerStore } from '@stores';
 import { useShallow } from 'zustand/react/shallow';
 import { useTransportStore } from '@stores/useTransportStore';
@@ -60,12 +62,13 @@ export const TrackScopesStrip: React.FC<TrackScopesStripProps> = memo(({ channel
   }, []);
 
   // Canvas resize
+  const pixelRatio = useCanvasPixelRatio(); // re-size on a look switch
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const parent = canvas.parentElement;
     if (!parent) return;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = canvasPixelRatio();
     const ro = new ResizeObserver((entries) => {
       const { width, height } = entries[0].contentRect;
       const bw = Math.round(width * dpr);
@@ -78,7 +81,7 @@ export const TrackScopesStrip: React.FC<TrackScopesStripProps> = memo(({ channel
     });
     ro.observe(parent);
     return () => ro.disconnect();
-  }, []);
+  }, [pixelRatio]);
 
   const drawWaveform = useCallback((
     ctx: CanvasRenderingContext2D,
@@ -111,7 +114,7 @@ export const TrackScopesStrip: React.FC<TrackScopesStripProps> = memo(({ channel
       const ctx = canvas.getContext('2d');
       if (!ctx) return false;
 
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = canvasPixelRatio();
       const cw = canvas.width / dpr;
       const ch = canvas.height / dpr;
       if (cw < 10 || ch < 10) return false;

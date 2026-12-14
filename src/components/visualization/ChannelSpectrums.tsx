@@ -3,6 +3,8 @@
  */
 
 import React, { useRef, useEffect, useState, useCallback } from 'react';
+import { canvasPixelRatio } from '@/lib/canvasPixelRatio';
+import { useCanvasPixelRatio } from '@hooks/useCanvasPixelRatio';
 import { resolveColor } from '@components/ui/controlColor';
 import { getToneEngine } from '@engine/ToneEngine';
 import { useTrackerStore, useTransportStore } from '@stores';
@@ -43,6 +45,7 @@ export const ChannelSpectrums: React.FC<ChannelSpectrumsProps> = ({ height = 100
   }, []);
 
   // Size the canvas + enable analysers; disable on unmount to save CPU.
+  const pixelRatio = useCanvasPixelRatio(); // re-size on a look switch
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -50,7 +53,7 @@ export const ChannelSpectrums: React.FC<ChannelSpectrumsProps> = ({ height = 100
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = canvasPixelRatio();
     canvas.width = width * dpr;
     canvas.height = height * dpr;
     ctx.scale(dpr, dpr);
@@ -62,7 +65,7 @@ export const ChannelSpectrums: React.FC<ChannelSpectrumsProps> = ({ height = 100
       // Disable analysers to save CPU when visualization unmounts
       engine.disableAnalysers(canvasRef);
     };
-  }, [width, height, channelCount, pattern]);
+  }, [width, height, channelCount, pattern, pixelRatio]);
 
   const onFrame = useCallback((): boolean => {
     const canvas = canvasRef.current;

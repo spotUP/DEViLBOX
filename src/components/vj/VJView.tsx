@@ -14,6 +14,8 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { canvasPixelRatio } from '@/lib/canvasPixelRatio';
+import { useCanvasPixelRatio } from '@hooks/useCanvasPixelRatio';
 import { useFrameGate } from '@hooks/useFrameGate';
 import * as Tone from 'tone';
 import { TurntablePhysics } from '@engine/turntable/TurntablePhysics';
@@ -137,8 +139,8 @@ export const VJCanvas = React.forwardRef<VJCanvasHandle, VJCanvasProps>(
           // Enforce minimum canvas dimensions to avoid zero-size WebGL textures
           const cw = Math.max(canvas.clientWidth, 320);
           const ch = Math.max(canvas.clientHeight, 240);
-          const w = Math.round(cw * devicePixelRatio);
-          const h = Math.round(ch * devicePixelRatio);
+          const w = Math.round(cw * canvasPixelRatio());
+          const h = Math.round(ch * canvasPixelRatio());
           canvas.width = w;
           canvas.height = h;
 
@@ -146,7 +148,7 @@ export const VJCanvas = React.forwardRef<VJCanvasHandle, VJCanvasProps>(
           const visualizer = butterchurn.createVisualizer(ctx, canvas, {
             width: w,
             height: h,
-            pixelRatio: devicePixelRatio,
+            pixelRatio: canvasPixelRatio(),
           });
 
           // Connect to master audio output
@@ -200,12 +202,13 @@ export const VJCanvas = React.forwardRef<VJCanvasHandle, VJCanvasProps>(
     }, [running]);
 
     // Handle resize
+    const pixelRatio = useCanvasPixelRatio(); // re-size on a look switch
     useEffect(() => {
       const canvas = canvasRef.current;
       if (!canvas || !visualizerRef.current) return;
       const handleResize = () => {
-        const w = Math.round(Math.max(canvas.clientWidth, 320) * devicePixelRatio);
-        const h = Math.round(Math.max(canvas.clientHeight, 240) * devicePixelRatio);
+        const w = Math.round(Math.max(canvas.clientWidth, 320) * canvasPixelRatio());
+        const h = Math.round(Math.max(canvas.clientHeight, 240) * canvasPixelRatio());
         canvas.width = w;
         canvas.height = h;
         visualizerRef.current?.setRendererSize(w, h);
@@ -214,7 +217,7 @@ export const VJCanvas = React.forwardRef<VJCanvasHandle, VJCanvasProps>(
       const observer = new ResizeObserver(handleResize);
       observer.observe(canvas);
       return () => observer.disconnect();
-    }, [ready]);
+    }, [ready, pixelRatio]);
 
     // Cleanup on unmount
     useEffect(() => {

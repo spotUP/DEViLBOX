@@ -10,6 +10,8 @@
  */
 
 import React, { useRef, useEffect, useCallback, useState, useLayoutEffect } from 'react';
+import { canvasPixelRatio } from '@/lib/canvasPixelRatio';
+import { useCanvasPixelRatio } from '@hooks/useCanvasPixelRatio';
 import { resolveColor } from '@components/ui/controlColor';
 import { useVisualizationAnimation } from '@hooks/useVisualizationAnimation';
 import { getToneEngine } from '@engine/ToneEngine';
@@ -65,6 +67,7 @@ export const InstrumentOscilloscope: React.FC<InstrumentOscilloscopeProps> = ({
   }, [width]);
 
   // Setup High-DPI canvas size and context scaling
+  const pixelRatio = useCanvasPixelRatio(); // re-size on a look switch
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -72,7 +75,7 @@ export const InstrumentOscilloscope: React.FC<InstrumentOscilloscopeProps> = ({
     const ctx = canvas.getContext('2d', { alpha: true });
     if (!ctx) return;
 
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = canvasPixelRatio();
     
     // Set physical dimensions
     canvas.width = logicalWidth * dpr;
@@ -84,7 +87,7 @@ export const InstrumentOscilloscope: React.FC<InstrumentOscilloscopeProps> = ({
     
     contextRef.current = ctx;
     gradientCache.clear();
-  }, [logicalWidth, height]);
+  }, [logicalWidth, height, pixelRatio]);
 
   // Animation frame callback
   const onFrame = useCallback((): boolean => {

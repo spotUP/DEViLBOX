@@ -10,6 +10,7 @@
  */
 
 import React, { useRef, useEffect, useCallback, useState } from 'react';
+import { canvasPixelRatio } from '@/lib/canvasPixelRatio';
 import {
   Maximize2, Minimize2, ChevronLeft, ChevronRight, Shuffle, Play, Pause,
 } from 'lucide-react';
@@ -223,7 +224,7 @@ export const DeckVisualizer: React.FC<DeckVisualizerProps> = ({ deckId, resetKey
     const container = containerRef.current;
     if (!canvas || !gl || !cache || !container) return false;
 
-    const dpr = Math.min(window.devicePixelRatio, 2);
+    const dpr = Math.min(canvasPixelRatio(), 2);
     const w = container.clientWidth;
     const h = container.clientHeight;
     const drawW = Math.round(w * dpr);

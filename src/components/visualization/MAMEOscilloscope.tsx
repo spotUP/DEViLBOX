@@ -6,6 +6,8 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+import { canvasPixelRatio } from '@/lib/canvasPixelRatio';
+import { useCanvasPixelRatio } from '@hooks/useCanvasPixelRatio';
 import { getToneEngine } from '@engine/ToneEngine';
 import { resolveColor } from '@components/ui/controlColor';
 
@@ -46,6 +48,7 @@ export function MAMEOscilloscope({
   useEffect(() => { centerLineColorRef.current = centerLineColor; }, [centerLineColor]);
   useEffect(() => { waveColorRef.current = waveColor; }, [waveColor]);
 
+  const pixelRatio = useCanvasPixelRatio(); // re-size on a look switch
   useEffect(() => {
     const engine = getToneEngine();
     const synth = engine.getMAMEChipSynth(instrumentId);
@@ -80,7 +83,7 @@ export function MAMEOscilloscope({
         return;
       }
 
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = canvasPixelRatio();
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
 
@@ -171,7 +174,7 @@ export function MAMEOscilloscope({
         cancelAnimationFrame(animFrameRef.current);
       }
     };
-  }, [instrumentId]);
+  }, [instrumentId, pixelRatio]);
 
   if (!isActive) {
     return null;

@@ -3,6 +3,8 @@
  */
 
 import React, { useRef, useEffect, useState, useCallback } from 'react';
+import { canvasPixelRatio } from '@/lib/canvasPixelRatio';
+import { useCanvasPixelRatio } from '@hooks/useCanvasPixelRatio';
 import { resolveColor } from '@components/ui/controlColor';
 import { getToneEngine } from '@engine/ToneEngine';
 import { useVisualizationAnimation } from '@hooks/useVisualizationAnimation';
@@ -34,6 +36,7 @@ export const CircularVU: React.FC<CircularVUProps> = ({ height = 100 }) => {
     return () => resizeObserver.disconnect();
   }, []);
 
+  const pixelRatio = useCanvasPixelRatio(); // re-size on a look switch
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -41,7 +44,7 @@ export const CircularVU: React.FC<CircularVUProps> = ({ height = 100 }) => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = canvasPixelRatio();
     canvas.width = width * dpr;
     canvas.height = height * dpr;
     ctx.scale(dpr, dpr);
@@ -64,7 +67,7 @@ export const CircularVU: React.FC<CircularVUProps> = ({ height = 100 }) => {
       gradient.addColorStop(1, '#00d4aa');
       gradientCacheRef.current.push(gradient);
     }
-  }, [width, height]);
+  }, [width, height, pixelRatio]);
 
   const onFrame = useCallback((): boolean => {
     const canvas = canvasRef.current;

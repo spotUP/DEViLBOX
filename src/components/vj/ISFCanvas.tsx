@@ -6,6 +6,8 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { canvasPixelRatio } from '@/lib/canvasPixelRatio';
+import { useCanvasPixelRatio } from '@hooks/useCanvasPixelRatio';
 import { ISFEngine, type AudioUniforms } from '@engine/vj/isf/ISFEngine';
 import { ISF_PRESETS } from '@engine/vj/isf/ISFPresets';
 import { AudioDataBus } from '@engine/vj/AudioDataBus';
@@ -114,19 +116,20 @@ export const ISFCanvas = React.forwardRef<ISFCanvasHandle, ISFCanvasProps>(
     }, [ready, shaderError]);
 
     // Resize handling
+    const pixelRatio = useCanvasPixelRatio(); // re-size on a look switch
     useEffect(() => {
       const canvas = canvasRef.current;
       if (!canvas || !engineRef.current) return;
       const handleResize = () => {
-        const w = canvas.clientWidth * devicePixelRatio;
-        const h = canvas.clientHeight * devicePixelRatio;
+        const w = canvas.clientWidth * canvasPixelRatio();
+        const h = canvas.clientHeight * canvasPixelRatio();
         engineRef.current?.resize(w, h);
       };
       handleResize();
       const observer = new ResizeObserver(handleResize);
       observer.observe(canvas);
       return () => observer.disconnect();
-    }, [ready]);
+    }, [ready, pixelRatio]);
 
     const doLoadPreset = useCallback((idx: number) => {
       const preset = ISF_PRESETS[idx];

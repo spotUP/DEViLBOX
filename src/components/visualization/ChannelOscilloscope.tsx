@@ -8,6 +8,7 @@
  */
 
 import { useRef, useCallback, useMemo } from 'react';
+import { canvasPixelRatio } from '@/lib/canvasPixelRatio';
 import { useOscilloscopeStore, liveScopeFrame } from '@stores/useOscilloscopeStore';
 import { useVisualizationAnimation } from '@hooks/useVisualizationAnimation';
 import { useTransportStore } from '@stores';
@@ -79,7 +80,7 @@ export function ChannelOscilloscope({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = canvasPixelRatio();
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
 

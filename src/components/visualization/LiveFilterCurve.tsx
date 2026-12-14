@@ -10,6 +10,8 @@
  */
 
 import React, { useRef, useCallback, useLayoutEffect, useState, useEffect } from 'react';
+import { canvasPixelRatio } from '@/lib/canvasPixelRatio';
+import { useCanvasPixelRatio } from '@hooks/useCanvasPixelRatio';
 import { resolveColor } from '@components/ui/controlColor';
 import { getVisualizationData } from '@stores/useVisualizationStore';
 
@@ -169,13 +171,14 @@ export const LiveFilterCurve: React.FC<LiveFilterCurveProps> = ({
   );
 
   // Setup High-DPI canvas size and context scaling
+  const pixelRatio = useCanvasPixelRatio(); // re-size on a look switch
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) return;
 
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = canvasPixelRatio();
     canvas.width = logicalWidth * dpr;
     canvas.height = height * dpr;
     
@@ -183,7 +186,7 @@ export const LiveFilterCurve: React.FC<LiveFilterCurveProps> = ({
     ctx.scale(dpr, dpr);
     
     contextRef.current = ctx;
-  }, [logicalWidth, height]);
+  }, [logicalWidth, height, pixelRatio]);
 
   // Animation frame callback
   const onFrame = useCallback((): boolean => {

@@ -3,6 +3,8 @@
  */
 
 import React, { useRef, useEffect, useState } from 'react';
+import { canvasPixelRatio } from '@/lib/canvasPixelRatio';
+import { useCanvasPixelRatio } from '@hooks/useCanvasPixelRatio';
 import { resolveColor } from '@components/ui/controlColor';
 import { getToneEngine } from '@engine/ToneEngine';
 import { useTrackerStore } from '@stores';
@@ -41,6 +43,7 @@ export const ChannelWaveforms: React.FC<ChannelWaveformsProps> = ({ height = 100
     return () => resizeObserver.disconnect();
   }, []);
 
+  const pixelRatio = useCanvasPixelRatio(); // re-size on a look switch
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -49,7 +52,7 @@ export const ChannelWaveforms: React.FC<ChannelWaveformsProps> = ({ height = 100
     if (!ctx) return;
 
     let mounted = true;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = canvasPixelRatio();
     canvas.width = width * dpr;
     canvas.height = height * dpr;
     ctx.scale(dpr, dpr);
@@ -145,7 +148,7 @@ export const ChannelWaveforms: React.FC<ChannelWaveformsProps> = ({ height = 100
       // Disable analysers to save CPU when visualization unmounts
       engine.disableAnalysers(canvasRef);
     };
-  }, [width, height, channelCount, pattern]);
+  }, [width, height, channelCount, pattern, pixelRatio]);
 
   return (
     <div className="w-full h-full flex items-center justify-center">

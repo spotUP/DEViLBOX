@@ -3,6 +3,8 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { canvasPixelRatio } from '@/lib/canvasPixelRatio';
+import { useCanvasPixelRatio } from '@hooks/useCanvasPixelRatio';
 import { useAudioStore, useTransportStore } from '@stores';
 import { resolveColor } from '@components/ui/controlColor';
 
@@ -49,6 +51,7 @@ export const Oscilloscope: React.FC<OscilloscopeProps> = ({
 
   const isPlaying = useTransportStore((state) => state.isPlaying);
 
+  const pixelRatio = useCanvasPixelRatio(); // re-size on a look switch
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -57,7 +60,7 @@ export const Oscilloscope: React.FC<OscilloscopeProps> = ({
     if (!ctx) return;
 
     // Set canvas resolution — DPR-aware for retina screens
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = canvasPixelRatio();
     canvas.width = actualWidth * dpr;
     canvas.height = height * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -227,7 +230,7 @@ export const Oscilloscope: React.FC<OscilloscopeProps> = ({
         cancelAnimationFrame(animationRef.current);
       }
     };
-  }, [actualWidth, height, mode, analyserNode, fftNode, isPlaying]);
+  }, [actualWidth, height, mode, analyserNode, fftNode, isPlaying, pixelRatio]);
 
   return (
     <div ref={containerRef} className={width === 'auto' ? 'w-full' : ''}>

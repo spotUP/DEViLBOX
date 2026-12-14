@@ -9,6 +9,8 @@
  */
 
 import React, { useEffect, useRef } from 'react';
+import { canvasPixelRatio } from '@/lib/canvasPixelRatio';
+import { useCanvasPixelRatio } from '@hooks/useCanvasPixelRatio';
 import { AudioDataBus } from '@engine/vj/AudioDataBus';
 
 interface DJOscilloscopeProps {
@@ -29,6 +31,7 @@ export const DJOscilloscope: React.FC<DJOscilloscopeProps> = ({
   const busRef = useRef<AudioDataBus | null>(null);
   const rafRef = useRef(0);
 
+  const pixelRatio = useCanvasPixelRatio(); // re-size on a look switch
   useEffect(() => {
     const bus = AudioDataBus.getShared();
     busRef.current = bus;
@@ -47,7 +50,7 @@ export const DJOscilloscope: React.FC<DJOscilloscopeProps> = ({
 
       const w = width ?? container?.clientWidth ?? 300;
       const h = height ?? container?.clientHeight ?? 80;
-      const dpr = devicePixelRatio;
+      const dpr = canvasPixelRatio();
       let resized = false;
       if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
         canvas.width = w * dpr;
@@ -117,7 +120,7 @@ export const DJOscilloscope: React.FC<DJOscilloscopeProps> = ({
 
     rafRef.current = requestAnimationFrame(render);
     return () => cancelAnimationFrame(rafRef.current);
-  }, [width, height, color]);
+  }, [width, height, color, pixelRatio]);
 
   return (
     <div ref={containerRef} className={className ?? 'w-full h-full'}>

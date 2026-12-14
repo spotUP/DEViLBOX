@@ -11,6 +11,8 @@
  */
 
 import React, { useRef, useEffect, useCallback, useState, useLayoutEffect } from 'react';
+import { canvasPixelRatio } from '@/lib/canvasPixelRatio';
+import { useCanvasPixelRatio } from '@hooks/useCanvasPixelRatio';
 import { useVisualizationAnimation } from '@hooks/useVisualizationAnimation';
 import { getToneEngine } from '@engine/ToneEngine';
 
@@ -82,13 +84,14 @@ export const InstrumentSpectrum: React.FC<InstrumentSpectrumProps> = ({
   }, [width]);
 
   // Setup High-DPI canvas size and context scaling
+  const pixelRatio = useCanvasPixelRatio(); // re-size on a look switch
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) return;
 
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = canvasPixelRatio();
     canvas.width = logicalWidth * dpr;
     canvas.height = height * dpr;
     
@@ -103,7 +106,7 @@ export const InstrumentSpectrum: React.FC<InstrumentSpectrumProps> = ({
     gradient.addColorStop(0.5, color);
     gradient.addColorStop(1, color);
     gradientRef.current = gradient;
-  }, [logicalWidth, height, color, colorEnd]);
+  }, [logicalWidth, height, color, colorEnd, pixelRatio]);
 
   // Animation frame callback
   const onFrame = useCallback((): boolean => {

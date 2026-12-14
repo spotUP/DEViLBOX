@@ -56,7 +56,8 @@
 [data-format-treatments~="pixelGrid"] #root .w-screen {
   width: 100%;
 }
-[data-format-treatments~="pixelGrid"] :is(canvas, img, video) {
+[data-format-treatments~="pixelGrid"] :is(canvas, img, video),
+[data-format-treatments~="panelBevel"] canvas {
   image-rendering: pixelated;
 }
 /*

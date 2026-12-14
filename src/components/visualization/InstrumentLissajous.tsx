@@ -10,6 +10,8 @@
  */
 
 import React, { useRef, useEffect, useCallback, useState, useLayoutEffect } from 'react';
+import { canvasPixelRatio } from '@/lib/canvasPixelRatio';
+import { useCanvasPixelRatio } from '@hooks/useCanvasPixelRatio';
 import { resolveColor } from '@components/ui/controlColor';
 import { useVisualizationAnimation } from '@hooks/useVisualizationAnimation';
 import { getToneEngine } from '@engine/ToneEngine';
@@ -55,20 +57,21 @@ export const InstrumentLissajous: React.FC<InstrumentLissajousProps> = ({
   }, [width]);
 
   // Setup High-DPI canvas
+  const pixelRatio = useCanvasPixelRatio(); // re-size on a look switch
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) return;
 
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = canvasPixelRatio();
     canvas.width = logicalWidth * dpr;
     canvas.height = height * dpr;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.scale(dpr, dpr);
 
     contextRef.current = ctx;
-  }, [logicalWidth, height]);
+  }, [logicalWidth, height, pixelRatio]);
 
   const onFrame = useCallback((): boolean => {
     const ctx = contextRef.current;

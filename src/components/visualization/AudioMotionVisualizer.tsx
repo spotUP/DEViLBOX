@@ -6,6 +6,7 @@
  */
 
 import React, { useRef, useEffect } from 'react';
+import { useCanvasPixelRatio } from '@hooks/useCanvasPixelRatio';
 import AudioMotionAnalyzer from 'audiomotion-analyzer';
 import { getDevilboxAudioContext, getNativeAudioNode } from '@/utils/audio-context';
 import { getToneEngine } from '@/engine/ToneEngine';
@@ -28,6 +29,11 @@ export const AudioMotionVisualizer: React.FC<AudioMotionVisualizerProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const analyzerRef = useRef<AudioMotionAnalyzer | null>(null);
+  // Determine low-res mode for small containers (toolbar)
+  // A retro look draws one canvas px per look pixel; audioMotion's pixel ratio is dpr / (loRes + 1).
+  // shortcut: exact only at dpr 2 (retina), a dpr-1 screen keeps one canvas px per layout px; upgrade if audioMotion gains a pixelRatio option.
+  const pixelRatio = useCanvasPixelRatio();
+  const loRes = (height !== undefined && height <= 100) || (pixelRatio === 1 && window.devicePixelRatio >= 2);
 
   // Create and connect the analyzer on mount, destroy on unmount
   useEffect(() => {
@@ -42,8 +48,6 @@ export const AudioMotionVisualizer: React.FC<AudioMotionVisualizerProps> = ({
       return;
     }
 
-    // Determine low-res mode for small containers (toolbar)
-    const loRes = height !== undefined && height <= 100;
 
     const presetOptions = AUDIOMOTION_PRESETS[preset] ?? AUDIOMOTION_PRESETS.ledBars;
 
@@ -105,6 +109,12 @@ export const AudioMotionVisualizer: React.FC<AudioMotionVisualizerProps> = ({
     const presetOptions = AUDIOMOTION_PRESETS[preset] ?? AUDIOMOTION_PRESETS.ledBars;
     analyzer.setOptions(presetOptions);
   }, [preset]);
+
+  // Look switch: follow the pixel grid without recreating the analyzer
+  useEffect(() => {
+    const analyzer = analyzerRef.current;
+    if (analyzer && !analyzer.isDestroyed) analyzer.setOptions({ loRes });
+  }, [loRes]);
 
   return (
     <div

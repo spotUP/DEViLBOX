@@ -11,6 +11,8 @@
  */
 
 import React, { useRef, useCallback, useEffect, useState, useLayoutEffect } from 'react';
+import { canvasPixelRatio } from '@/lib/canvasPixelRatio';
+import { useCanvasPixelRatio } from '@hooks/useCanvasPixelRatio';
 import { resolveColor } from '@components/ui/controlColor';
 import { useVisualizationAnimation } from '@hooks/useVisualizationAnimation';
 import { useVisualizationStore } from '@stores/useVisualizationStore';
@@ -92,20 +94,21 @@ export const LFOVisualizer: React.FC<LFOVisualizerProps> = ({
   }, [width]);
 
   // Setup High-DPI canvas
+  const pixelRatio = useCanvasPixelRatio(); // re-size on a look switch
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) return;
 
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = canvasPixelRatio();
     canvas.width = logicalWidth * dpr;
     canvas.height = height * dpr;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.scale(dpr, dpr);
 
     contextRef.current = ctx;
-  }, [logicalWidth, height]);
+  }, [logicalWidth, height, pixelRatio]);
 
   // Dimensions
   const padding = { top: 4, right: 4, bottom: 16, left: 4 };

@@ -15,6 +15,7 @@
  */
 
 import React, { useRef, useEffect, useCallback, useState } from 'react';
+import { canvasPixelRatio } from '@/lib/canvasPixelRatio';
 import { resolveColor } from '@components/ui/controlColor';
 import { useDJStore } from '@/stores/useDJStore';
 import { useDeckVisualizationData } from '@/hooks/dj/useDeckVisualizationData';
@@ -71,7 +72,7 @@ const ScopeCanvas: React.FC<ScopeCanvasProps> = ({ deckId, channel, size, muted,
     const canvas = canvasRef.current;
     if (!canvas) return false;
 
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = canvasPixelRatio();
 
     if (canvas.width !== size * dpr || canvas.height !== size * dpr) {
       canvas.width = size * dpr;

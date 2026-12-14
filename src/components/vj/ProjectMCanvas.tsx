@@ -16,6 +16,8 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { canvasPixelRatio } from '@/lib/canvasPixelRatio';
+import { useCanvasPixelRatio } from '@hooks/useCanvasPixelRatio';
 import { useFrameGate } from '@hooks/useFrameGate';
 import { ProjectMEngine } from '@engine/vj/ProjectMEngine';
 import { AudioDataBus } from '@engine/vj/AudioDataBus';
@@ -145,8 +147,8 @@ export const ProjectMCanvas = React.forwardRef<VJCanvasHandle, ProjectMCanvasPro
           const engine = new ProjectMEngine();
           const cw = canvas.clientWidth;
           const ch = canvas.clientHeight;
-          const w = Math.round(Math.max(cw, 320) * devicePixelRatio);
-          const h = Math.round(Math.max(ch, 240) * devicePixelRatio);
+          const w = Math.round(Math.max(cw, 320) * canvasPixelRatio());
+          const h = Math.round(Math.max(ch, 240) * canvasPixelRatio());
           canvas.width = w;
           canvas.height = h;
 
@@ -410,12 +412,13 @@ export const ProjectMCanvas = React.forwardRef<VJCanvasHandle, ProjectMCanvasPro
     }, [ready, visible]);
 
     // Resize
+    const pixelRatio = useCanvasPixelRatio(); // re-size on a look switch
     useEffect(() => {
       const canvas = canvasRef.current;
       if (!canvas || !engineRef.current) return;
       const handleResize = () => {
-        const w = Math.round(canvas.clientWidth * devicePixelRatio);
-        const h = Math.round(canvas.clientHeight * devicePixelRatio);
+        const w = Math.round(canvas.clientWidth * canvasPixelRatio());
+        const h = Math.round(canvas.clientHeight * canvasPixelRatio());
         canvas.width = w;
         canvas.height = h;
         engineRef.current?.setSize(w, h);
@@ -423,7 +426,7 @@ export const ProjectMCanvas = React.forwardRef<VJCanvasHandle, ProjectMCanvasPro
       const observer = new ResizeObserver(handleResize);
       observer.observe(canvas);
       return () => observer.disconnect();
-    }, [ready]);
+    }, [ready, pixelRatio]);
 
     // Imperative API — smooth=true enables projectM's native soft cut (crossfade).
     // Safe because VJView alternates layers so projectM never does back-to-back swaps.

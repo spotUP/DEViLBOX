@@ -4,6 +4,8 @@
  */
 
 import React, { useEffect, useRef } from 'react';
+import { canvasPixelRatio } from '@/lib/canvasPixelRatio';
+import { useCanvasPixelRatio } from '@hooks/useCanvasPixelRatio';
 import { resolveColor } from '@components/ui/controlColor';
 import { useTrackerStore, useTransportStore, useSettingsStore } from '@stores';
 import { getToneEngine } from '@engine/ToneEngine';
@@ -73,6 +75,7 @@ export const ChannelLevelsCompact: React.FC<ChannelLevelsCompactProps> = ({
   useEffect(() => { heightRef.current = height; }, [height]);
 
   // Start/stop animation - loop defined inside effect to avoid self-referencing
+  const pixelRatio = useCanvasPixelRatio(); // re-size on a look switch
   useEffect(() => {
     if (!isPlaying) {
       if (animationRef.current) {
@@ -85,7 +88,7 @@ export const ChannelLevelsCompact: React.FC<ChannelLevelsCompactProps> = ({
       if (canvas && container) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
-          const dpr = window.devicePixelRatio || 1;
+          const dpr = canvasPixelRatio();
           const actualWidth = cachedWidthRef.current || container.clientWidth;
           canvas.width = actualWidth * dpr;
           canvas.height = height * dpr;
@@ -142,7 +145,7 @@ export const ChannelLevelsCompact: React.FC<ChannelLevelsCompactProps> = ({
       const nc = numChannelsRef.current;
       const h = heightRef.current;
 
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = canvasPixelRatio();
       const actualWidth = cachedWidthRef.current || 200;
       if (canvas.width !== Math.ceil(actualWidth * dpr) || canvas.height !== Math.ceil(h * dpr)) {
         canvas.width = Math.ceil(actualWidth * dpr);
@@ -270,7 +273,7 @@ export const ChannelLevelsCompact: React.FC<ChannelLevelsCompactProps> = ({
         animationRef.current = null;
       }
     };
-  }, [isPlaying, numChannels, height]);
+  }, [isPlaying, numChannels, height, pixelRatio]);
 
   return (
     <div ref={containerRef} className={width === 'auto' ? 'w-full' : ''}>
