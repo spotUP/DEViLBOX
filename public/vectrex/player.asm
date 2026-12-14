@@ -399,7 +399,7 @@ screen: jsr Intensity_7F       ; brightest preset: BIOS-style dot text reads das
         lda scrt
         inca
         sta scrt
-        cmpa #8          ; one character per 8 frames (6.25 characters per second; 2 was unreadable)
+        cmpa #9          ; one character per 9 frames: a character is 9 units wide at scale $7F, so 1 unit per frame
         blo scd
         clr scrt
         lda scr
@@ -420,6 +420,7 @@ scc:    lda ,x+
         ldu #buf
         lda #-122
         ldb #-54         ; 12 characters centred (the 16 character window started at -72)
+        subb scrt        ; per-unit scroll: the window slides left 1 unit a frame between character steps
         jmp ptxt
         include pt3core.asm
 data:

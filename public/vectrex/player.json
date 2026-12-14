@@ -1,13 +1,13 @@
 {
- "size": 3195,
+ "size": 3198,
  "titleOffset": 17,
  "titleLength": 16,
- "dataOffset": 3195,
+ "dataOffset": 3198,
  "authorOffset": 39,
  "authorLength": 16,
  "scrollOffset": 56,
  "scrollLength": 128,
- "ntOffset": 2747,
- "vtOffset": 2939,
+ "ntOffset": 2750,
+ "vtOffset": 2942,
  "maxCartridge": 32768
 }
