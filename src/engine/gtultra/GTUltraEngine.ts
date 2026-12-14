@@ -254,12 +254,17 @@ export class GTUltraEngine {
 
   // --- Jam mode ---
 
+  /**
+   * Keyboard jam. Goes through GoatTracker's own jam routine (playtestnote): hard restart before the note when the
+   * instrument asks for one, and a fixed key-on latency. gt_jam_note_on only queued the note for the free-running
+   * TICK0 (0-5 frames late) with no gate-off, so the same key sounded different on every press.
+   */
   jamNoteOn(channel: number, note: number, instrument: number, time?: number): void {
-    this.post({ type: 'jamNoteOn', channel, note, instrument, time });
+    this.playTestNote(channel, note, instrument, time);
   }
 
   jamNoteOff(channel: number, time?: number): void {
-    this.post({ type: 'jamNoteOff', channel, time });
+    this.releaseTestNote(channel, time);
   }
 
   /** Drop jam notes already sent ahead that have not keyed yet. */

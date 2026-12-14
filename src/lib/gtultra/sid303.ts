@@ -258,6 +258,9 @@ export function createSid303(cfg: Sid303Config, voice = 0): { slot: number; spee
  *  the tempo), bit 6 = no gate-off and no hard restart at the fetch. LMan uses no hard restart; the
  *  wave table's gate-off row sets the note length, and slides (command 3) keep the gate. */
 export const SID303_GATETIMER = 0x41;
+/** Drum kit gatetimer: hard restart (ADSR $0F00, gate off) two frames before every hit. Without it each hit starts
+ *  from the envelope level and ADSR rate-counter phase the previous hit left, so the same drum sounds different. */
+export const SID_DRUM_GATETIMER = 0x02;
 
 /**
  * Write the patch into GoatTracker instrument slots firstSlot..firstSlot+3, which must be empty
@@ -290,10 +293,10 @@ export function installSid303(firstSlot: number, cfg: Sid303Config, voice = 0): 
 }
 
 /** One GoatTracker instrument from a compiled voice (gatetimer $41, tables where free), named. */
-function writeGTVoice(slot: number, v: Sid303Voice | SidDrumVoice, pulse: Sid303Rows | null, name: string) {
+function writeGTVoice(slot: number, v: Sid303Voice | SidDrumVoice, pulse: Sid303Rows | null, name: string, gatetimer = SID303_GATETIMER) {
   const program = (rows: Sid303Rows) => () => rows;
   const a = createGoatTrackerAdapter(slot);
-  a.writeInstrument({ ad: v.ad, sr: v.sr, firstwave: v.firstwave, gatetimer: SID303_GATETIMER, vibdelay: 0 });
+  a.writeInstrument({ ad: v.ad, sr: v.sr, firstwave: v.firstwave, gatetimer, vibdelay: 0 });
   a.writeProgram('wave', v.wave.left.length, program(v.wave));
   if (v.filter) a.writeProgram('filter', v.filter.left.length, program(v.filter));
   if (pulse) a.writeProgram('pulse', pulse.left.length, program(pulse));
@@ -366,7 +369,7 @@ export const SID_DRUM_KIT_SIZE = compileSidDrumKit().length;
 export function createSidDrumKit(): { slot: number } | null {
   const slot = findFreeSid303Slot(SID_DRUM_KIT_SIZE);
   if (!slot) return null;
-  compileSidDrumKit().forEach((v, i) => writeGTVoice(slot + i, v, v.pulse, v.name));
+  compileSidDrumKit().forEach((v, i) => writeGTVoice(slot + i, v, v.pulse, v.name, SID_DRUM_GATETIMER));
   return { slot };
 }
 

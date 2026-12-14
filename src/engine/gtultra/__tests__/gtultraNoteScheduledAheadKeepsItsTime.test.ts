@@ -103,7 +103,7 @@ describe('note scheduled ahead keeps its time on GTUltra', () => {
     synth.triggerRelease(62, t0 + 0.17);
     expect(keyed).toEqual([]);
     renderBlocks(proc, 0.3);
-    expect(keyed.map((k) => k.ev)).toEqual(['on', 'off']);
+    expect(keyed.map((k) => k.ev)).toEqual(['test-on', 'test-off']);
     expect(Math.abs(keyed[0].at - (t0 + 0.05))).toBeLessThanOrEqual(1 / RATE);
     expect(Math.abs(keyed[1].at - (t0 + 0.17))).toBeLessThanOrEqual(1 / RATE);
   });
@@ -125,11 +125,11 @@ describe('note scheduled ahead keeps its time on GTUltra', () => {
     other.triggerAttack(62, now + 0.06, 0.8);
     synth.triggerRelease(60, now + 0.1);
     renderBlocks(proc, 0.3);
-    const on = keyed.find((k) => k.ev === 'on' && k.note === 60 + 0x60)!;
-    const off = keyed.find((k) => k.ev === 'off')!;
+    const on = keyed.find((k) => k.ev === 'test-on' && k.note === 60 + 0x60)!;
+    const off = keyed.find((k) => k.ev === 'test-off')!;
     expect(off.ch).toBe(on.ch);
-    expect(keyed.filter((k) => k.ev === 'on').map((k) => k.ch)).not.toContain(undefined);
-    expect(new Set(keyed.filter((k) => k.ev === 'on').map((k) => k.ch)).size).toBe(2);
+    expect(keyed.filter((k) => k.ev === 'test-on').map((k) => k.ch)).not.toContain(undefined);
+    expect(new Set(keyed.filter((k) => k.ev === 'test-on').map((k) => k.ch)).size).toBe(2);
   });
 
   it('releaseAll cancels the rows already sent for later', () => {
@@ -138,7 +138,7 @@ describe('note scheduled ahead keeps its time on GTUltra', () => {
     synth.triggerAttack(60, now + 0.1, 0.8);
     synth.releaseAll();
     renderBlocks(proc, 0.2);
-    expect(keyed.map((k) => k.ev)).toEqual(['off']);
+    expect(keyed.map((k) => k.ev)).toEqual(['test-off']);
   });
 
   it('an idle worklet keys a note due mid-block at its frame and renders the frames after it', () => {
@@ -153,7 +153,7 @@ describe('note scheduled ahead keeps its time on GTUltra', () => {
     expect(keyed).toEqual([]);
     blockFrames.length = 0;
     renderBlocks(proc, 0.1);
-    expect(keyed.map((k) => k.ev)).toEqual(['on']);
+    expect(keyed.map((k) => k.ev)).toEqual(['test-on']);
     const noteBlock = Math.floor((0.05 * RATE) / BLOCK);
     // The harness stamps a key with the frames rendered so far; an idle segment renders none, so the stamp is the block start.
     // The key's frame is proven by the frames rendered after it below.
