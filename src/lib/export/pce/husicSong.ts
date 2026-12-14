@@ -23,6 +23,8 @@ export const PCE_SYSTEM_ID = 0x05;
 const CHANNELS = 6, FRAME_HZ = 60, BANK = 0x2000, WINDOW = 0x4000, MAX_ROWS = 20000, PSG_CLOCK = 3579545, XPCM_HZ = 6991.29, XPCM_MAX = BANK * 2;
 const MACRO_VOL = 0, MACRO_ARP = 1, MACRO_DUTY = 2, MACRO_WAVE = 3, MACRO_PITCH = 4, MACRO_PANL = 12, MACRO_PANR = 13, NONE = 0xff, INS_AMIGA = 4; // INS_AMIGA = DIV_INS_AMIGA
 const FREQ_TABLE = 0x2d; // `_freq` sits after LL0's strings (25 bytes) and the 20-byte author field in the const bank; asserted below
+// Furnace tremTable (engine.cpp): raised cosine 0..255 over 128 steps.
+const TREM_TABLE = Array.from({ length: 128 }, (_, i) => Math.trunc(255 * 0.5 * (1 - Math.cos((i / 128) * 2 * Math.PI))));
 const NOISE_FREQ = [4, 13, 15, 18, 21, 23, 25, 27, 29, 31, 0, 2]; // Furnace pce.cpp noiseFreq (old noise layout)
 // HuSIC track commands (hmckc output / hus.c SEQ_xx)
 const XPCM = 0xef, SLUR = 0xe9, PORTA = 0xeb, PAN = 0xf0, WAVE = 0xf1, NOISE = 0xf2, WAIT = 0xf4, NOTE_ENV = 0xf7, PITCH_ENV = 0xf8, REST = 0xfc, VOLUME = 0xfd, WAVE_ENV = 0xfe, PAN_ENV = 0xe6, JUMP = 0xee;
@@ -379,6 +381,8 @@ function toHusic(m: FurnaceModule, subsong: number, player: Uint8Array, layout: 
     const noiseStart = (insIdx: number) => { const df = framesOf(insIdx, MACRO_DUTY, 'noise'); return ch >= 4 && (noiseFx || (df ? frameAt(df, 0) > 0 : noiseHeld)); };
     // Furnace volume slide (0Axy, playback.cpp): volume is kept << 8, volSpeed = x*64 up / -y*64 down per tick.
     let volFine = 31 << 8, volSpeed = 0;
+    // 07xy tremolo and 84xy panbrello (playback.cpp): y depth, x rate per tick; positions wrap at 128 and 256.
+    let trem = 0, tremPos = 0, tremOut = -1, panb = 0, panPos = 0, panOut = -1;
     // Tone portamento (03xx): Furnace slides baseFreq by speed per tick (linear pitch: speed*pitchSlideSpeed / 128
     // semitone; else period units). The driver gets a slurred note with a constant $EB period step, then a slurred
     // target note on arrival.
@@ -424,7 +428,11 @@ function toHusic(m: FurnaceModule, subsong: number, player: Uint8Array, layout: 
         else if (t === 0xe4) vibFine = v;
         else if (t === 0xe5) pitchFx = v - 0x80;
         else if ((t === 0xe1 || t === 0xe2) && v & 15) { e12Semis = (t === 0xe1 ? 1 : -1) * (v & 15); e12Speed = (v >> 4) * 4; }
-        else if (t === 0x0a) volSpeed = !v ? 0 : v & 15 ? -(v & 15) * 64 : (v >> 4) * 64;
+        // volume slides and tremolo exclude each other (playback.cpp 0Axy/F3xx/F4xx clear tremolo; 07xy with depth clears the slide).
+        else if (t === 0x0a) { volSpeed = !v ? 0 : v & 15 ? -(v & 15) * 64 : (v >> 4) * 64; trem = 0; }
+        else if (t === 0xf3 || t === 0xf4) { volSpeed = t === 0xf3 ? v : -v; trem = 0; }
+        else if (t === 0x07) { if (!(trem & 15)) tremPos = 0; trem = v; if (v & 15) volSpeed = 0; else volChanged = true; }
+        else if (t === 0x84) { if (!(panb & 15)) panPos = 0; panb = v; }
         // EDxx counts engine ticks; Furnace tests it against the row speed (row ticks), not the row's engine length (playback.cpp delayBehavior).
         // shortcut: a lax delay past the row end is held at the next row start; split the note across rows if a song needs more.
         else if (t === 0xed && (delayBehavior === 2 || (delayBehavior === 1 ? v <= row.speed : v < row.speed))) delay = Math.min(v, row.ticks);
@@ -525,13 +533,34 @@ function toHusic(m: FurnaceModule, subsong: number, player: Uint8Array, layout: 
       if (nv === 254 || nv === 255) lossy.add('note release (keeps sounding)');
       if (cut >= 0 && cut < row.ticks) { dropSnap(frameOf(row.tick + cut)); toneOn = false; }
       if (cut >= 0 && cut < row.ticks) evs.push({ frame: frameOf(row.tick + cut), kind: 'off', cmds: [] });
-      if (volSpeed) {
-        if (framesOf(Math.max(0, ins), MACRO_VOL, 'volume')) lossy.add('volume slide over a volume macro');
-        else for (let k = 0; k < row.ticks; k++) {
+      const tickVol = (k: number, v: number) => evs.push({ frame: frameOf(row.tick + k), kind: 'cont', cmds: [], vol: 0x80 | v });
+      if (volChanged || isNote) tremOut = -1;
+      // shortcut: per-tick volume over a volume macro stays dropped. Re-baking the macro per level (volCode with elapsed) was tried:
+      // Processing Plant F4xx then needs 1000+ volume envelopes and falls back to fixed volume (volumeMatch 98.9 -> 57.3).
+      // Upgrade with a driver-side channel volume that scales the envelope (hus.c), not more baked envelopes.
+      if ((volSpeed || trem & 15) && framesOf(Math.max(0, ins), MACRO_VOL, 'volume')) lossy.add(`${volSpeed ? 'volume slide' : 'tremolo'} over a volume macro`);
+      else if (volSpeed) {
+        for (let k = 0; k < row.ticks; k++) {
           volFine = Math.max(0, Math.min(31 << 8, volFine + volSpeed));
-          if (volFine >> 8 !== chanVol) { chanVol = volFine >> 8; evs.push({ frame: frameOf(row.tick + k), kind: 'cont', cmds: [], vol: 0x80 | chanVol }); }
+          if (volFine >> 8 !== chanVol) { chanVol = volFine >> 8; tickVol(k, chanVol); }
+        }
+      } else if (trem & 15) {
+        for (let k = 0; k < row.ticks; k++) {
+          tremPos = (tremPos + (trem >> 4)) & 127;
+          const tv = Math.max(0, volFine - TREM_TABLE[tremPos] * (trem & 15)) >> 8;
+          if (tv !== tremOut) { tremOut = tv; tickVol(k, tv); }
         }
       }
+      if (panb & 15) {
+        for (let k = 0; k < row.ticks; k++) {
+          panPos = (panPos + (panb >> 4)) & 255;
+          const ramp = (panPos & 0x3f) << 2, q = panPos & 0xc0;
+          const l = ((q === 0 ? ramp : q === 0x40 ? 0xff - ramp : 0) * (panb & 15)) / 15 ^ 0xff;
+          const r = ((q === 0x80 ? ramp : q === 0xc0 ? 0xff - ramp : 0) * (panb & 15)) / 15 ^ 0xff;
+          const pan = (l & 0xf0) | (r >> 4);
+          if (pan !== panOut) { panOut = pan; evs.push({ frame: frameOf(row.tick + k), kind: 'cont', cmds: [PAN, pan] }); }
+        }
+      } else panOut = -1;
     }
     const sorted = evs.filter((e) => e.frame < endFrame).sort((a, b) => a.frame - b.frame)
       .filter((e, i, a) => !e.owner || !a.some((x, j) => j < i && !x.owner && x !== e.owner && x.frame > e.owner!.frame && (x.kind === 'note' || x.kind === 'off')));
