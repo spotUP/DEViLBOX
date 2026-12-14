@@ -1,9 +1,9 @@
 /**
  * HivelyControls.tsx - HivelyTracker / AHX instrument editor
  *
- * Ports the HivelyTracker instrument editor 1:1 with all parameters:
- * volume, wave length, ADSR envelope, vibrato, square wave modulation,
- * filter modulation, hard cut, and performance list editor.
+ * One screen laid out like the AHX instrument editor: the parameter list on the left, the
+ * performance settings and legends in the middle, the performance editor table on the right.
+ * Serves both AHX and HivelyTracker instruments.
  */
 
 import { Button } from '@components/ui/Button';
@@ -11,7 +11,8 @@ import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import type { HivelyConfig, HivelyPerfEntryConfig } from '@/types/instrument';
 import { Knob } from '@components/controls/Knob';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
-import { EnvelopeVisualization, SectionLabel } from '@components/instruments/shared';
+import { EnvelopeVisualization, ParamSection, PARAM_LABEL } from '@components/instruments/shared';
+import { Toggle } from '@components/controls/Toggle';
 import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
 import {
   HIVELY_PERFLIST_COLUMNS,
@@ -25,29 +26,38 @@ interface HivelyControlsProps {
   onChange: (updates: Partial<HivelyConfig>) => void;
 }
 
-type HivelyTab = 'main' | 'perflist';
-
 const WAVE_LENGTH_LABELS = ['4', '8', '16', '32', '64', '128'];
 
-// Performance list effect names (reference grid)
-const PL_FX_NAMES: Record<number, string> = {
-  0x0: 'Filter', 0x1: 'Slide Up', 0x2: 'Slide Dn', 0x3: 'Square',
-  0x4: 'Flt Mod', 0x5: 'Jump', 0x6: 'Raw Tri', 0x7: 'Raw Saw',
-  0x8: 'Raw Sqr', 0x9: 'Raw Nse', 0xA: '--', 0xB: '--',
-  0xC: 'Volume', 0xD: '--', 0xE: '--', 0xF: 'Speed',
-};
+// Legends of the AHX performance editor, in the original's wording.
+const PL_WAVEFORMS: ReadonlyArray<readonly [string, string]> = [
+  ['0', 'Hold Wave'], ['1', 'Triangle'], ['2', 'Sawtooth'], ['3', 'Square'], ['4', 'White Noise'], ['*', 'Fixed'],
+];
+const PL_COMMANDS: ReadonlyArray<readonly [string, string]> = [
+  ['0', 'Init Filter'], ['1', 'Slide Up'], ['2', 'Slide Down'], ['3', 'Init Square'],
+  ['4', 'Toggle Modulation'], ['5', 'Jump Step'], ['6', 'Raw Triangle'], ['7', 'Raw Sawtooth'],
+  ['8', 'Raw Square'], ['9', 'Raw Noise'], ['C', 'Volume'], ['F', 'Speed'],
+];
+
+const Legend: React.FC<{ rows: ReadonlyArray<readonly [string, string]> }> = ({ rows }) => (
+  <div className="flex flex-col text-[10px] font-mono text-text-secondary">
+    {rows.map(([code, name]) => (
+      <span key={code}><span className="text-accent-primary">{code}</span> {name}</span>
+    ))}
+  </div>
+);
+
+const fmt = (v: number) => Math.round(v).toString();
 
 export const HivelyControls: React.FC<HivelyControlsProps> = ({
   config,
   onChange,
 }) => {
-  const [activeTab, setActiveTab] = useState<HivelyTab>('main');
   const [perfCursorY, setPerfCursorY] = useState(0);
 
   const configRef = useRef(config);
   useEffect(() => { configRef.current = config; }, [config]);
 
-  const { accent: accentColor, knob: knobColor, dim: dimColor, panelBg, panelStyle } = useInstrumentColors('#44ff88', { knob: '#66ddaa', dim: '#1a3328' });
+  const { knob: knobColor } = useInstrumentColors('#44ff88', { knob: '#66ddaa', dim: '#1a3328' });
   // Update helpers using refs to avoid stale state
   const updateParam = useCallback(<K extends keyof HivelyConfig>(key: K, value: HivelyConfig[K]) => {
     onChange({ [key]: value } as Partial<HivelyConfig>);
@@ -78,196 +88,6 @@ export const HivelyControls: React.FC<HivelyControlsProps> = ({
     if (perfCursorY >= entries.length) setPerfCursorY(entries.length - 1);
   }, [onChange, perfCursorY]);
 
-  // ── Number input box (HVL style) ──
-  const NumberBox: React.FC<{
-    label: string; value: number; min: number; max: number;
-    onChange: (v: number) => void; format?: 'dec' | 'hex'; width?: string;
-  }> = ({ label, value, min, max, onChange: onBoxChange, width = '48px' }) => (
-    <div className="flex items-center gap-1.5">
-      <span className="text-[10px] text-text-secondary w-16 text-right whitespace-nowrap">{label}</span>
-      <input
-        type="number"
-        value={value}
-        min={min}
-        max={max}
-        onChange={(e) => {
-          const v = parseInt(e.target.value);
-          if (!isNaN(v)) onBoxChange(Math.max(min, Math.min(max, v)));
-        }}
-        className="text-xs font-mono text-center border rounded px-1 py-0.5"
-        style={{
-          width,
-          background: 'var(--color-bg-tertiary)',
-          borderColor: dimColor,
-          color: accentColor,
-        }}
-      />
-    </div>
-  );
-
-  // ── MAIN TAB ──
-  const renderMainTab = () => (
-    <div className="flex flex-col gap-4 p-3 overflow-y-auto synth-controls-flow" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
-      {/* Volume & Wave Length */}
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
-        <SectionLabel color={accentColor} label="Volume & Wave" />
-        <div className="flex items-center gap-3">
-          <Knob value={config.volume} min={0} max={64} step={1}
-            onChange={(v) => updateParam('volume', Math.round(v))}
-            label="Volume" color={knobColor} size="md"
-            formatValue={(v) => Math.round(v).toString()} />
-          <div className="flex flex-col gap-1">
-            <span className="text-[10px] text-text-secondary uppercase tracking-wide">Wave Length</span>
-            <div className="flex gap-1">
-              {WAVE_LENGTH_LABELS.map((label, i) => (
-                <Button variant="compact" aria-pressed={config.waveLength === i} key={i}
-                  onClick={() => updateParam('waveLength', i)}
-                  className={`px-2 py-1 text-xs font-mono rounded transition-colors ${config.waveLength === i ? 'bg-accent-primary text-text-inverse border-accent-primary' : ''}`}>
-                  {label}
-                </Button>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Envelope ADSR */}
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
-        <SectionLabel color={accentColor} label="Envelope" />
-        <div className="grid grid-cols-4 gap-3">
-          <div className="flex flex-col items-center gap-2">
-            <Knob value={config.envelope.aFrames} min={1} max={255} step={1}
-              onChange={(v) => updateEnvelope({ aFrames: Math.round(v) })}
-              label="A.Time" color={knobColor}
-              formatValue={(v) => Math.round(v).toString()} />
-            <Knob value={config.envelope.aVolume} min={0} max={64} step={1}
-              onChange={(v) => updateEnvelope({ aVolume: Math.round(v) })}
-              label="A.Vol" color={knobColor}
-              formatValue={(v) => Math.round(v).toString()} />
-          </div>
-          <div className="flex flex-col items-center gap-2">
-            <Knob value={config.envelope.dFrames} min={1} max={255} step={1}
-              onChange={(v) => updateEnvelope({ dFrames: Math.round(v) })}
-              label="D.Time" color={knobColor}
-              formatValue={(v) => Math.round(v).toString()} />
-            <Knob value={config.envelope.dVolume} min={0} max={64} step={1}
-              onChange={(v) => updateEnvelope({ dVolume: Math.round(v) })}
-              label="D.Vol" color={knobColor}
-              formatValue={(v) => Math.round(v).toString()} />
-          </div>
-          <div className="flex flex-col items-center gap-2">
-            <Knob value={config.envelope.sFrames} min={1} max={255} step={1}
-              onChange={(v) => updateEnvelope({ sFrames: Math.round(v) })}
-              label="S.Time" color={knobColor}
-              formatValue={(v) => Math.round(v).toString()} />
-          </div>
-          <div className="flex flex-col items-center gap-2">
-            <Knob value={config.envelope.rFrames} min={1} max={255} step={1}
-              onChange={(v) => updateEnvelope({ rFrames: Math.round(v) })}
-              label="R.Time" color={knobColor}
-              formatValue={(v) => Math.round(v).toString()} />
-            <Knob value={config.envelope.rVolume} min={0} max={64} step={1}
-              onChange={(v) => updateEnvelope({ rVolume: Math.round(v) })}
-              label="R.Vol" color={knobColor}
-              formatValue={(v) => Math.round(v).toString()} />
-          </div>
-        </div>
-        <div className="mt-2">
-          <EnvelopeVisualization
-            mode="steps"
-            attackVol={config.envelope.aVolume}
-            attackSpeed={config.envelope.aFrames}
-            decayVol={config.envelope.dVolume}
-            decaySpeed={config.envelope.dFrames}
-            sustainVol={config.envelope.dVolume}
-            sustainLen={config.envelope.sFrames}
-            releaseVol={config.envelope.rVolume}
-            releaseSpeed={config.envelope.rFrames}
-            maxVol={64}
-            color={knobColor}
-            width={320}
-            height={56}
-          />
-        </div>
-      </div>
-
-      {/* Vibrato */}
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
-        <SectionLabel color={accentColor} label="Vibrato" />
-        <div className="flex items-center gap-4">
-          <Knob value={config.vibratoDelay} min={0} max={255} step={1}
-            onChange={(v) => updateParam('vibratoDelay', Math.round(v))}
-            label="Delay" color={knobColor}
-            formatValue={(v) => Math.round(v).toString()} />
-          <Knob paramKey="hively.vibratoDepth" value={config.vibratoDepth} min={0} max={15} step={1}
-            onChange={(v) => updateParam('vibratoDepth', Math.round(v))}
-            label="Depth" color={knobColor}
-            formatValue={(v) => Math.round(v).toString()} />
-          <Knob paramKey="hively.vibratoSpeed" value={config.vibratoSpeed} min={0} max={63} step={1}
-            onChange={(v) => updateParam('vibratoSpeed', Math.round(v))}
-            label="Speed" color={knobColor}
-            formatValue={(v) => Math.round(v).toString()} />
-        </div>
-      </div>
-
-      {/* Square Wave Modulation */}
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
-        <SectionLabel color={accentColor} label="Square Modulation" />
-        <div className="flex items-center gap-4">
-          <Knob value={config.squareLowerLimit} min={0} max={255} step={1}
-            onChange={(v) => updateParam('squareLowerLimit', Math.round(v))}
-            label="Lower" color={knobColor}
-            formatValue={(v) => Math.round(v).toString()} />
-          <Knob value={config.squareUpperLimit} min={0} max={255} step={1}
-            onChange={(v) => updateParam('squareUpperLimit', Math.round(v))}
-            label="Upper" color={knobColor}
-            formatValue={(v) => Math.round(v).toString()} />
-          <Knob paramKey="hively.squareSpeed" value={config.squareSpeed} min={0} max={63} step={1}
-            onChange={(v) => updateParam('squareSpeed', Math.round(v))}
-            label="Speed" color={knobColor}
-            formatValue={(v) => Math.round(v).toString()} />
-        </div>
-      </div>
-
-      {/* Filter Modulation */}
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
-        <SectionLabel color={accentColor} label="Filter Modulation" />
-        <div className="flex items-center gap-4">
-          <Knob value={config.filterLowerLimit} min={0} max={127} step={1}
-            onChange={(v) => updateParam('filterLowerLimit', Math.round(v))}
-            label="Lower" color={knobColor}
-            formatValue={(v) => Math.round(v).toString()} />
-          <Knob paramKey="hively.filterUpper" value={config.filterUpperLimit} min={0} max={63} step={1}
-            onChange={(v) => updateParam('filterUpperLimit', Math.round(v))}
-            label="Upper" color={knobColor}
-            formatValue={(v) => Math.round(v).toString()} />
-          <Knob paramKey="hively.filterSpeed" value={config.filterSpeed} min={0} max={63} step={1}
-            onChange={(v) => updateParam('filterSpeed', Math.round(v))}
-            label="Speed" color={knobColor}
-            formatValue={(v) => Math.round(v).toString()} />
-        </div>
-      </div>
-
-      {/* Hard Cut */}
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
-        <SectionLabel color={accentColor} label="Hard Cut" />
-        <div className="flex items-center gap-4">
-          <Button variant="compact" aria-pressed={!!config.hardCutRelease}
-            onClick={() => updateParam('hardCutRelease', !config.hardCutRelease)}
-            className={`px-3 py-1.5 text-xs font-mono rounded transition-colors ${config.hardCutRelease ? 'bg-accent-primary text-text-inverse border-accent-primary' : ''}`}>
-            {config.hardCutRelease ? 'ON' : 'OFF'}
-          </Button>
-          <Knob value={config.hardCutReleaseFrames} min={0} max={7} step={1}
-            onChange={(v) => updateParam('hardCutReleaseFrames', Math.round(v))}
-            label="Frames" color={knobColor}
-            formatValue={(v) => Math.round(v).toString()}
-            disabled={!config.hardCutRelease} />
-        </div>
-      </div>
-    </div>
-  );
-
-  // ── PERFORMANCE LIST TAB — PatternEditorCanvas in format mode ──
   const perfListChannels = useMemo(
     () => hivelyPerfListToFormatChannel(config),
     [config]
@@ -277,35 +97,154 @@ export const HivelyControls: React.FC<HivelyControlsProps> = ({
     [config, onChange]
   );
 
-  const renderPerfListTab = () => {
-    const entries = config.performanceList.entries;
+  const env = config.envelope;
+  const knobRow = 'flex flex-wrap items-start gap-x-1 gap-y-2';
 
-    return (
-      <div className="flex flex-col gap-2 p-3" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
-        {/* Speed + controls */}
-        <div className="flex items-center gap-3 mb-1">
-          <NumberBox label="Speed" value={config.performanceList.speed}
-            min={0} max={255} onChange={(v) => updatePerfList({ speed: v })} />
-          <NumberBox label="Length" value={entries.length}
-            min={1} max={255} onChange={() => {}} />
-          <div className="flex gap-1 ml-auto">
-            <Button variant="compact"
-              onClick={() => insertPerfRow(perfCursorY)}
-              className="px-3 py-2 text-xs font-mono rounded border transition-colors hover:opacity-80 min-h-[36px]"
-              title="Insert row (Shift+Enter)">
-              +Row
-            </Button>
-            <Button variant="compact"
-              onClick={() => deletePerfRow(perfCursorY)}
-              className="px-3 py-2 text-xs font-mono rounded border transition-colors hover:opacity-80 min-h-[36px] text-accent-error"
-              title="Delete row (Shift+Backspace)">
-              -Row
-            </Button>
+  // Arrangement of the AHX instrument editor: parameter list on the left (volume and wave
+  // length, envelope, vibrato, square and filter modulation), the performance settings and the
+  // waveform and command legends in the middle, the performance editor table on the right.
+  return (
+    <div data-ui="hively-editor" className="flex gap-2 p-2 min-h-[360px]" style={{ height: 'calc(var(--app-vh) - 280px)' }}>
+      <div className="grid grid-cols-2 content-start gap-2 w-[548px] shrink-0 overflow-y-auto">
+        <ParamSection className="col-span-2">
+          <div className={knobRow}>
+            <Knob value={config.volume} min={0} max={64} step={1}
+              onChange={(v) => updateParam('volume', Math.round(v))}
+              label="Volume" color={knobColor} size="sm" formatValue={fmt} />
+            <div className="flex flex-col gap-1">
+              <span className={PARAM_LABEL}>Wave Length</span>
+              <div className="flex gap-1">
+                {WAVE_LENGTH_LABELS.map((label, i) => (
+                  <Button variant="compact" aria-pressed={config.waveLength === i} key={i}
+                    onClick={() => updateParam('waveLength', i)}
+                    className={`px-2 text-xs font-mono ${config.waveLength === i ? 'bg-accent-primary text-text-inverse border-accent-primary' : ''}`}>
+                    {label}
+                  </Button>
+                ))}
+              </div>
+            </div>
           </div>
-        </div>
+        </ParamSection>
 
-        {/* Pattern editor in format mode */}
-        <div style={{ flex: 1, minHeight: 200 }}>
+        <ParamSection title="Envelope" className="col-span-2">
+          <div className={knobRow}>
+            <Knob value={env.aFrames} min={1} max={255} step={1}
+              onChange={(v) => updateEnvelope({ aFrames: Math.round(v) })}
+              label="Attack" color={knobColor} size="sm" formatValue={fmt} />
+            <Knob value={env.aVolume} min={0} max={64} step={1}
+              onChange={(v) => updateEnvelope({ aVolume: Math.round(v) })}
+              label="Volume" color={knobColor} size="sm" formatValue={fmt} />
+            <Knob value={env.dFrames} min={1} max={255} step={1}
+              onChange={(v) => updateEnvelope({ dFrames: Math.round(v) })}
+              label="Decay" color={knobColor} size="sm" formatValue={fmt} />
+            <Knob value={env.dVolume} min={0} max={64} step={1}
+              onChange={(v) => updateEnvelope({ dVolume: Math.round(v) })}
+              label="Volume" color={knobColor} size="sm" formatValue={fmt} />
+            <Knob value={env.sFrames} min={1} max={255} step={1}
+              onChange={(v) => updateEnvelope({ sFrames: Math.round(v) })}
+              label="Sustain" color={knobColor} size="sm" formatValue={fmt} />
+            <Knob value={env.rFrames} min={1} max={255} step={1}
+              onChange={(v) => updateEnvelope({ rFrames: Math.round(v) })}
+              label="Release" color={knobColor} size="sm" formatValue={fmt} />
+            <Knob value={env.rVolume} min={0} max={64} step={1}
+              onChange={(v) => updateEnvelope({ rVolume: Math.round(v) })}
+              label="Volume" color={knobColor} size="sm" formatValue={fmt} />
+          </div>
+          <EnvelopeVisualization
+            mode="steps"
+            attackVol={env.aVolume}
+            attackSpeed={env.aFrames}
+            decayVol={env.dVolume}
+            decaySpeed={env.dFrames}
+            sustainVol={env.dVolume}
+            sustainLen={env.sFrames}
+            releaseVol={env.rVolume}
+            releaseSpeed={env.rFrames}
+            maxVol={64}
+            color={knobColor}
+            width={320}
+            height={48}
+          />
+        </ParamSection>
+
+        <ParamSection title="Vibrato">
+          <div className={knobRow}>
+            <Knob value={config.vibratoDelay} min={0} max={255} step={1}
+              onChange={(v) => updateParam('vibratoDelay', Math.round(v))}
+              label="Delay" color={knobColor} size="sm" formatValue={fmt} />
+            <Knob paramKey="hively.vibratoDepth" value={config.vibratoDepth} min={0} max={15} step={1}
+              onChange={(v) => updateParam('vibratoDepth', Math.round(v))}
+              label="Depth" color={knobColor} size="sm" formatValue={fmt} />
+            <Knob paramKey="hively.vibratoSpeed" value={config.vibratoSpeed} min={0} max={63} step={1}
+              onChange={(v) => updateParam('vibratoSpeed', Math.round(v))}
+              label="Speed" color={knobColor} size="sm" formatValue={fmt} />
+          </div>
+        </ParamSection>
+
+        <ParamSection title="Square Modulation">
+          <div className={knobRow}>
+            <Knob value={config.squareLowerLimit} min={0} max={255} step={1}
+              onChange={(v) => updateParam('squareLowerLimit', Math.round(v))}
+              label="Lower Limit" color={knobColor} size="sm" formatValue={fmt} />
+            <Knob value={config.squareUpperLimit} min={0} max={255} step={1}
+              onChange={(v) => updateParam('squareUpperLimit', Math.round(v))}
+              label="Upper Limit" color={knobColor} size="sm" formatValue={fmt} />
+            <Knob paramKey="hively.squareSpeed" value={config.squareSpeed} min={0} max={63} step={1}
+              onChange={(v) => updateParam('squareSpeed', Math.round(v))}
+              label="Speed" color={knobColor} size="sm" formatValue={fmt} />
+          </div>
+        </ParamSection>
+
+        <ParamSection title="Filter Modulation">
+          <div className={knobRow}>
+            <Knob value={config.filterLowerLimit} min={0} max={127} step={1}
+              onChange={(v) => updateParam('filterLowerLimit', Math.round(v))}
+              label="Lower Limit" color={knobColor} size="sm" formatValue={fmt} />
+            <Knob paramKey="hively.filterUpper" value={config.filterUpperLimit} min={0} max={63} step={1}
+              onChange={(v) => updateParam('filterUpperLimit', Math.round(v))}
+              label="Upper Limit" color={knobColor} size="sm" formatValue={fmt} />
+            <Knob paramKey="hively.filterSpeed" value={config.filterSpeed} min={0} max={63} step={1}
+              onChange={(v) => updateParam('filterSpeed', Math.round(v))}
+              label="Speed" color={knobColor} size="sm" formatValue={fmt} />
+          </div>
+        </ParamSection>
+      </div>
+
+      <div className="flex flex-col gap-2 w-[150px] shrink-0 overflow-y-auto">
+        <ParamSection>
+          <div className={knobRow}>
+            <Knob value={config.performanceList.speed} min={0} max={255} step={1}
+              onChange={(v) => updatePerfList({ speed: Math.round(v) })}
+              label="Speed" color={knobColor} size="sm" formatValue={fmt} />
+            <Knob value={config.hardCutReleaseFrames} min={0} max={7} step={1}
+              onChange={(v) => updateParam('hardCutReleaseFrames', Math.round(v))}
+              label="Hard Cut" color={knobColor} size="sm" formatValue={fmt}
+              disabled={!config.hardCutRelease} />
+          </div>
+          <span className={PARAM_LABEL}>Length {config.performanceList.entries.length}</span>
+          <div className="flex items-center gap-2">
+            <Toggle label="Release Cut" hideLabel size="sm" value={!!config.hardCutRelease}
+              onChange={(v) => updateParam('hardCutRelease', v)} />
+            <span className={PARAM_LABEL}>Release Cut</span>
+          </div>
+        </ParamSection>
+        <ParamSection title="Waveforms"><Legend rows={PL_WAVEFORMS} /></ParamSection>
+        <ParamSection title="Commands"><Legend rows={PL_COMMANDS} /></ParamSection>
+      </div>
+
+      <ParamSection
+        title="Performance Editor"
+        className="flex-1 min-w-[260px]"
+        actions={<>
+          <Button variant="compact" onClick={() => insertPerfRow(perfCursorY)} title="Insert row (Shift+Enter)">
+            Insert Row
+          </Button>
+          <Button variant="compact" onClick={() => deletePerfRow(perfCursorY)} title="Delete row (Shift+Backspace)">
+            Delete Row
+          </Button>
+        </>}
+      >
+        <div className="flex-1 min-h-[200px]">
           <PatternEditorCanvas
             formatColumns={HIVELY_PERFLIST_COLUMNS}
             formatChannels={perfListChannels}
@@ -315,38 +254,7 @@ export const HivelyControls: React.FC<HivelyControlsProps> = ({
             hideVUMeters={true}
           />
         </div>
-
-        {/* Effect reference */}
-        <div className="mt-2 p-2 rounded border text-[10px] font-mono grid grid-cols-4 gap-x-3 gap-y-1"
-          style={{ borderColor: dimColor, color: 'var(--color-text-muted)' }}>
-          {Object.entries(PL_FX_NAMES).map(([code, name]) => (
-            <span key={code}>
-              <span style={{ color: accentColor }}>{parseInt(code).toString(16).toUpperCase()}</span>
-              ={name}
-            </span>
-          ))}
-        </div>
-      </div>
-    );
-  };
-
-
-  return (
-    <div className="flex flex-col h-full">
-      {/* Tab bar */}
-      <div className="flex border-b" style={{ borderColor: dimColor }}>
-        {([['main', 'Parameters'], ['perflist', 'Perf. List']] as const).map(([id, label]) => (
-          <Button variant="default" size="sm" role="tab" aria-selected={activeTab === id} key={id}
-            onClick={() => setActiveTab(id)}
-            className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors border-b-2 ${activeTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}>
-            {label}
-          </Button>
-        ))}
-      </div>
-
-      {/* Tab content */}
-      {activeTab === 'main' && renderMainTab()}
-      {activeTab === 'perflist' && renderPerfListTab()}
+      </ParamSection>
     </div>
   );
 };

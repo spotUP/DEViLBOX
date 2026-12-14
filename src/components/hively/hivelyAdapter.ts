@@ -132,8 +132,6 @@ export function hivelyToFormatChannels(
 
 function hex1(val: number): string { return (val & 0xF).toString(16).toUpperCase(); }
 
-// Waveform names for display (matches HivelyTracker)
-const WAVE_NAMES = ['Tri', 'Saw', 'Sqr', 'Nse', 'FTr', 'FSw', 'FSq', 'FNs'];
 
 /**
  * Column definitions for the Hively performance list editor.
@@ -168,13 +166,14 @@ export const HIVELY_PERFLIST_COLUMNS: ColumnDef[] = [
     key: 'waveform',
     label: 'Waveform',
     headerChars: headerChars('Waveform'),
-    charWidth: 3,
+    // The digit AHX shows (0 hold, 1 triangle, 2 sawtooth, 3 square, 4 noise); the editor's legend names them.
+    charWidth: 1,
     type: 'hex',
     color: 'var(--color-cell-instrument)',
     emptyColor: 'var(--color-cell-empty)',
     emptyValue: 0,
     hexDigits: 1,
-    formatter: (val: number) => WAVE_NAMES[val & 7] ?? hex1(val),
+    formatter: hex1,
   },
   {
     key: 'fx1',
