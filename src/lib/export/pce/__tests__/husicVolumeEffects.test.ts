@@ -22,4 +22,11 @@ describe('HuSIC volume and pan effects', () => {
   it('bakes F4xx fine slides and 84xx panbrello (Processing Plant)', async () => {
     expect((await lossyOf('Processing Plant 2025 Edit.fur')).filter((l) => /F4xx|84xx/.test(l))).toEqual([]);
   });
+  it('plays volume slides over a volume macro through the driver channel attenuation ($F3)', async () => {
+    for (const song of ['Processing Plant 2025 Edit.fur', 'fd_PCB.fur', 'Final_Fight_Metro_City_Slums.fur']) {
+      const lossy = await lossyOf(song);
+      expect(lossy.filter((l) => l.includes('over a volume macro'))).toEqual([]);
+      expect(lossy.filter((l) => l.includes('more than 128 volume envelopes'))).toEqual([]);
+    }
+  });
 });

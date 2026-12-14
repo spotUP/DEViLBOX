@@ -10,7 +10,7 @@ const root = join(__dirname, '../../../../..');
 const player = readFileSync(join(root, 'public/pce/player.pce'));
 const layout = JSON.parse(readFileSync(join(root, 'public/pce/player.json'), 'utf8')) as HusicLayout;
 // Argument byte counts of the HuSIC track commands the converter writes ($EE = bank jump).
-const ARGS: Record<number, number> = { 0xe9: 0, 0xeb: 2, 0xee: 3, 0xf0: 1, 0xf1: 1, 0xf2: 1, 0xf4: 1, 0xf7: 1, 0xf8: 1, 0xfa: 1, 0xfc: 1, 0xfd: 1, 0xfe: 1 };
+const ARGS: Record<number, number> = { 0xe9: 0, 0xeb: 2, 0xee: 3, 0xf0: 1, 0xf1: 1, 0xf2: 1, 0xf3: 1, 0xf4: 1, 0xf7: 1, 0xf8: 1, 0xfa: 1, 0xfc: 1, 0xfd: 1, 0xfe: 1 };
 type Cmd = { frame: number; op: number; arg: number };
 
 async function track(song: string, ch: number, frames: number): Promise<Cmd[]> {
@@ -34,11 +34,12 @@ async function track(song: string, ch: number, frames: number): Promise<Cmd[]> {
 
 describe('HuSIC volume column on a held note', () => {
   // Ma-Da-Ra ch1 fades by volume column cells (o0 r72..) with no note. Each cell must continue the instrument's volume macro
-  // from where it runs (a new envelope per step, not the macro restarted from its first, loudest frame).
-  it('emits a distinct volume envelope per fade step instead of restarting the macro', async () => {
+  // from where it runs (not the macro restarted from its first, loudest frame). Each step is a distinct channel
+  // attenuation ($F3) over the running macro envelope, or a distinct baked envelope ($FD) when attenuation is off.
+  it('emits a distinct volume level per fade step instead of restarting the macro', async () => {
     const cmds = await track('pce/Ma-Da-Ra.fur', 1, 600);
-    const vols = cmds.filter((c) => c.op === 0xfd && c.arg < 0x80).map((c) => c.arg);
-    expect(new Set(vols).size).toBeGreaterThanOrEqual(5);
+    const steps = cmds.filter((c) => c.op === 0xf3 || (c.op === 0xfd && c.arg < 0x80)).map((c) => `${c.op}:${c.arg}`);
+    expect(new Set(steps).size).toBeGreaterThanOrEqual(5);
   });
 
   // pcengineasdmo ch5 "Cra" rows carry 03FF: Furnace restarts no macro there. A full note per row replayed volume

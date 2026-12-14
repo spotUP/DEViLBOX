@@ -27,13 +27,14 @@ const FREQ_TABLE = 0x2d; // `_freq` sits after LL0's strings (25 bytes) and the 
 const TREM_TABLE = Array.from({ length: 128 }, (_, i) => Math.trunc(255 * 0.5 * (1 - Math.cos((i / 128) * 2 * Math.PI))));
 const NOISE_FREQ = [4, 13, 15, 18, 21, 23, 25, 27, 29, 31, 0, 2]; // Furnace pce.cpp noiseFreq (old noise layout)
 // HuSIC track commands (hmckc output / hus.c SEQ_xx)
-const XPCM = 0xef, SLUR = 0xe9, PORTA = 0xeb, PAN = 0xf0, WAVE = 0xf1, NOISE = 0xf2, WAIT = 0xf4, NOTE_ENV = 0xf7, PITCH_ENV = 0xf8, REST = 0xfc, VOLUME = 0xfd, WAVE_ENV = 0xfe, PAN_ENV = 0xe6, JUMP = 0xee;
+const XPCM = 0xef, SLUR = 0xe9, PORTA = 0xeb, PAN = 0xf0, WAVE = 0xf1, NOISE = 0xf2, WAIT = 0xf4, NOTE_ENV = 0xf7, PITCH_ENV = 0xf8, REST = 0xfc, VOLUME = 0xfd, CHATT = 0xf3, WAVE_ENV = 0xfe, PAN_ENV = 0xe6, JUMP = 0xee;
 const HANDLED = new Set([0x00, 0x01, 0x02, 0x03, 0x04, 0xe1, 0xe2, 0xe3, 0xe4, 0xe5, 0x08, 0x09, 0x0a, 0x0b, 0x0d, 0x0f, 0x10, 0x11, 0x80, 0xec, 0xed, 0xff]);
 
 interface Frames { vals: number[]; loop: number }
 // glide: a slurred note (no envelope reset, no key-on volume); with port, the driver then slides by port per frame.
+// att: driver channel attenuation ($F3, 31 - channel volume, bit 7 = subtract) that scales the volume envelope output as Furnace does.
 // owner: a mid-note segment (noise mode switched by the duty macro) of this note; dropped when another note or off comes first.
-interface Ev { frame: number; kind: 'note' | 'off' | 'cont' | 'mark'; cmds: number[]; note?: number; dda?: boolean; vol?: number; glide?: { port?: [number, number] }; owner?: Ev }
+interface Ev { frame: number; kind: 'note' | 'off' | 'cont' | 'mark'; cmds: number[]; note?: number; dda?: boolean; vol?: number; att?: number; glide?: { port?: [number, number] }; owner?: Ev }
 
 /** Furnace macro (tick rate `hz`) as per-frame values at the driver's 60 Hz, loop index or -1 (hold the last value). */
 function macroFrames(raw: FurnaceMacro, version: number, hz: number, lossy: Lossy, what: string): Frames | undefined {
@@ -319,11 +320,16 @@ function toHusic(m: FurnaceModule, subsong: number, player: Uint8Array, layout: 
     const vals = Array.from({ length: n }, (_, i) => (((l ? frameAt(l, i) : 15) & 15) << 4) | ((r ? frameAt(r, i) : 15) & 15));
     return envIdx(panEnv.add([n & 0xff, n >> 8, lc & 0xff, lc >> 8, ...vals], 4 + (lp >= 0 ? lp : n)), 'pan');
   };
-  const volCode = (insIdx: number, chanVol: number, elapsed = 0): number => {
+  // The driver's $F3 attenuation scales the envelope as Furnace does: linear floor, or subtract (bit 7) for newVolumeScaling.
+  // shortcut: ceilVolumeScaling has no driver mode and stays baked per level; add one when a song needs it.
+  const chAtt = !ceilVol;
+  const attByte = (level: number) => (newVol && level < 31 ? 0x80 | (31 - level) : 31 - level);
+  const attOf = (insIdx: number) => chAtt && !!framesOf(insIdx, MACRO_VOL, 'volume');
+  const volCode = (insIdx: number, chanVol: number, elapsed = 0, att = attOf(insIdx)): number => {
     const f0 = framesOf(insIdx, MACRO_VOL, 'volume');
     if (!f0) return 0x80 | chanVol;
     const f = shiftFrames(f0, elapsed);
-    const i = volEnv.level({ vals: f.vals.map((v) => scale(chanVol, Math.max(0, Math.min(31, v)))), loop: f.loop });
+    const i = volEnv.level({ vals: f.vals.map((v) => scale(att ? 31 : chanVol, Math.max(0, Math.min(31, v)))), loop: f.loop });
     if (i >= 0x80) { lossy.add('more than 128 volume envelopes (fixed volume used)'); return 0x80 | chanVol; }
     return i;
   };
@@ -462,7 +468,7 @@ function toHusic(m: FurnaceModule, subsong: number, player: Uint8Array, layout: 
         // Furnace pce.cpp: an Amiga-type or useSample instrument plays its sample through DDA; the driver streams it as XPCM ($EF 01).
         // With noise on (channels 5-6) the HuC6280 outputs noise over DDA (pce_psg.cpp), so that note takes the tone path below.
         curNv = nv; toneOn = false; noteFrame = at; noteTick = delay;
-        evs.push({ frame: at, kind: 'note', cmds, note: xpcmIndex(Math.max(0, ins), nv), dda: true, vol: volCode(Math.max(0, ins), chanVol) });
+        evs.push({ frame: at, kind: 'note', cmds, note: xpcmIndex(Math.max(0, ins), nv), dda: true, vol: volCode(Math.max(0, ins), chanVol, 0, false) });
       } else if (isNote) {
         // Furnace: a note under 03xx restarts no macro. Noise has no period to glide, so it is a slurred noise note
         // (volume envelope runs on). A full note here replayed envelope frame 0 on every row (pcengineasdmo ch5 "Cra").
@@ -471,6 +477,7 @@ function toHusic(m: FurnaceModule, subsong: number, player: Uint8Array, layout: 
         curNv = nv; toneOn = !(ch >= 4 && noiseFx);
         const insIdx = Math.max(0, ins);
         const slurVol = slurIn && volChanged ? volCode(insIdx, chanVol, Math.max(0, at - noteFrame)) : undefined;
+        const slurAtt = slurVol === undefined ? undefined : attOf(insIdx) ? attByte(chanVol) : 0;
         if (!slurIn) noteFrame = at;
         if (isSampleIns(m.instruments[insIdx]) && !noiseStart(insIdx)) lossy.add('sample instrument without a usable sample played as a wavetable tone');
         const wf = framesOf(insIdx, MACRO_WAVE, 'wave');
@@ -499,8 +506,8 @@ function toHusic(m: FurnaceModule, subsong: number, player: Uint8Array, layout: 
           const envCmds = [NOISE, noise ? 1 : 0, NOTE_ENV, ne, PITCH_ENV, 0xff];
           const ev: Ev = f0
             ? { frame: frameOf(row.tick + delay) + f0, kind: 'note', cmds: envCmds, note, glide: {}, owner }
-            : slurIn ? { frame: at, kind: 'note', cmds: [...cmds, ...envCmds], note, glide: {}, vol: slurVol, owner }
-            : { frame: at, kind: 'note', cmds: [...cmds, ...(wave < 0 ? [WAVE_ENV, -1 - wave] : [WAVE, wave]), ...(anyPan ? [PAN_ENV, panEnvOf(insIdx)] : []), ...envCmds], note, vol: volCode(insIdx, chanVol) };
+            : slurIn ? { frame: at, kind: 'note', cmds: [...cmds, ...envCmds], note, glide: {}, vol: slurVol, att: slurAtt, owner }
+            : { frame: at, kind: 'note', cmds: [...cmds, ...(wave < 0 ? [WAVE_ENV, -1 - wave] : [WAVE, wave]), ...(anyPan ? [PAN_ENV, panEnvOf(insIdx)] : []), ...envCmds], note, vol: volCode(insIdx, chanVol), att: attOf(insIdx) ? attByte(chanVol) : 0 };
           owner ??= ev;
           evs.push(ev);
           pend.push({ ev, tick: row.tick + delay, f0, nv, af: arpOn ? af0 : undefined, pf, rel, noise, arpOn });
@@ -508,7 +515,7 @@ function toHusic(m: FurnaceModule, subsong: number, player: Uint8Array, layout: 
         if (df) noiseHeld = noiseAt(df.loop >= 0 ? df.loop : df.vals.length - 1);
         noteTick = delay;
       } else if (nv === 253) { dropSnap(at); toneOn = false; evs.push({ frame: at, kind: 'off', cmds }); }
-      else if (cmds.length || volChanged) evs.push({ frame: at, kind: 'cont', cmds, vol: volChanged ? volCode(Math.max(0, ins), chanVol, Math.max(0, at - noteFrame)) : undefined });
+      else if (cmds.length || volChanged) evs.push({ frame: at, kind: 'cont', cmds, ...(volChanged ? { vol: volCode(Math.max(0, ins), chanVol, Math.max(0, at - noteFrame)), att: attOf(Math.max(0, ins)) ? attByte(chanVol) : 0 } : {}) });
       // Furnace keeps an 01/02 slide (portaSpeed) running into later notes (each restarts from its own pitch); only an
       // E1/E2 note slide, whose target belongs to the old note, ends with a new note here.
       if (noteTick >= 0 && !slideSet && slideTo !== undefined) slide = 0;
@@ -533,12 +540,12 @@ function toHusic(m: FurnaceModule, subsong: number, player: Uint8Array, layout: 
       if (nv === 254 || nv === 255) lossy.add('note release (keeps sounding)');
       if (cut >= 0 && cut < row.ticks) { dropSnap(frameOf(row.tick + cut)); toneOn = false; }
       if (cut >= 0 && cut < row.ticks) evs.push({ frame: frameOf(row.tick + cut), kind: 'off', cmds: [] });
-      const tickVol = (k: number, v: number) => evs.push({ frame: frameOf(row.tick + k), kind: 'cont', cmds: [], vol: 0x80 | v });
+      // Over a volume macro the per-tick level goes to the driver attenuation ($F3), which scales the running envelope.
+      const macroAtt = attOf(Math.max(0, ins));
+      const tickVol = (k: number, v: number) => evs.push({ frame: frameOf(row.tick + k), kind: 'cont', cmds: [], ...(macroAtt ? { att: attByte(v) } : { vol: 0x80 | v }) });
       if (volChanged || isNote) tremOut = -1;
-      // shortcut: per-tick volume over a volume macro stays dropped. Re-baking the macro per level (volCode with elapsed) was tried:
-      // Processing Plant F4xx then needs 1000+ volume envelopes and falls back to fixed volume (volumeMatch 98.9 -> 57.3).
-      // Upgrade with a driver-side channel volume that scales the envelope (hus.c), not more baked envelopes.
-      if ((volSpeed || trem & 15) && framesOf(Math.max(0, ins), MACRO_VOL, 'volume')) lossy.add(`${volSpeed ? 'volume slide' : 'tremolo'} over a volume macro`);
+      // Re-baking the macro per level was rejected: Processing Plant then needs 1000+ volume envelopes (volumeMatch 98.9 -> 57.3).
+      if ((volSpeed || trem & 15) && !macroAtt && framesOf(Math.max(0, ins), MACRO_VOL, 'volume')) lossy.add(`${volSpeed ? 'volume slide' : 'tremolo'} over a volume macro`);
       else if (volSpeed) {
         for (let k = 0; k < row.ticks; k++) {
           volFine = Math.max(0, Math.min(31 << 8, volFine + volSpeed));
@@ -638,25 +645,28 @@ function toHusic(m: FurnaceModule, subsong: number, player: Uint8Array, layout: 
         p.cmds.push(...e.cmds);
         if (e.kind === 'note' || e.kind === 'off') { p.kind = e.kind; p.note = e.note; p.dda = e.dda; p.vol = e.vol; p.glide = e.glide; }
         else if (e.vol !== undefined && p.kind !== 'off') p.vol = e.vol;
+        if (e.att !== undefined) p.att = e.att;
         if (e.kind === 'mark') p.cmds.push(-1);
         if (p.kind === 'mark') p.kind = 'cont';
       } else merged.push({ ...e, cmds: e.kind === 'mark' ? [-1, ...e.cmds] : [...e.cmds], kind: e.kind === 'mark' ? 'cont' : e.kind });
     }
     unit([]);
     starts.push(here());
-    let loopAt = starts[starts.length - 1], sounding = false, curVol = -1, xpcmOn = false;
+    let loopAt = starts[starts.length - 1], sounding = false, curVol = -1, xpcmOn = false, curAtt = 0; // driver clears $F3 at song start
+    const anyAtt = merged.some((x) => x.att);
     const state = new Map<number, number>(); // last value per command, so unchanged setup is not re-sent
     merged.forEach((e, i) => {
       const len = (merged[i + 1]?.frame ?? endFrame) - e.frame;
       const out: number[] = [];
       for (let k = 0; k < e.cmds.length; k++) {
         const c = e.cmds[k];
-        if (c === -1) { if (out.length) unit(out.splice(0)); unit([]); loopAt = here(); state.clear(); curVol = -1; if (merged.some((x) => x.dda)) unit([XPCM, 0]); xpcmOn = false; continue; }
+        if (c === -1) { if (out.length) unit(out.splice(0)); unit([]); loopAt = here(); state.clear(); curVol = -1; if (anyAtt) curAtt = -1; if (merged.some((x) => x.dda)) unit([XPCM, 0]); xpcmOn = false; continue; }
         const v = e.cmds[++k];
         if (state.get(c) !== v || c === PAN || (c === PAN_ENV && v !== 0xff)) { out.push(c, v); state.set(c, v); }
       }
       if (e.kind === 'note' && !!e.dda !== xpcmOn) { unit([XPCM, e.dda ? 1 : 0]); xpcmOn = !!e.dda; }
       if (out.length) unit(out);
+      if (e.kind !== 'off' && e.att !== undefined && e.att !== curAtt) { unit([CHATT, e.att]); curAtt = e.att; }
       if (e.kind === 'note') {
         if (e.vol !== undefined && e.vol !== curVol) { unit([VOLUME, e.vol]); curVol = e.vol; }
         if (e.glide) unit([...(e.glide.port ? [PORTA, ...e.glide.port] : []), SLUR]);

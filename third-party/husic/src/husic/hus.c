@@ -97,6 +97,8 @@ char	ch_vol[MAX_CH];
 char	ch_bank[MAX_CH];
 
 char	ch_lastvol[MAX_CH];
+/* DEViLBOX: channel attenuation (31-vol, bit 7 = subtract mode) set by $F3, scales mixvol output */
+char	ch_catt[MAX_CH];
 char	ch_lasttone[MAX_CH];
 
 char  ch_efx[MAX_CH];
@@ -211,6 +213,13 @@ char val;
 	poke( SND_MIX , 0xC0 | val );
 	return;
  }
+
+  /* DEViLBOX: scale by the channel volume. Bit 7 set: max(0, val-att) (Furnace newVolumeScaling),
+     else floor(val*(31-att)/31) (Furnace linear scaling). */
+  if (ch_catt[reg_ch] & 0x80)
+		val = val > (ch_catt[reg_ch] & 31) ? val - (ch_catt[reg_ch] & 31) : 0;
+  else if (ch_catt[reg_ch])
+		val = (val * (31 - ch_catt[reg_ch])) / 31;
 
   if (val)
 		val |= 0x80;
@@ -327,6 +336,7 @@ char songno;
 		ch_efx[i] = 0;
 		ch_rst[i] = 0;
 		ch_lastvol[i] = 0x00;
+		ch_catt[i] = 0x00; /* DEViLBOX */
 	}
 
 	for( i = 0; i < 2; i++ )
@@ -487,6 +497,18 @@ SEQ_FE:
 SEQ_F9:
 #endasm
     seq_ptr += 2;
+#asm
+	jmp endpoint
+#endasm
+
+#asm
+; DEViLBOX: $F3: channel attenuation
+SEQ_F3:
+#endasm
+/* DEViLBOX: $F3:チャンネル減衰 引数:1 (31-vol) */
+		j = *(++seq_ptr); seq_ptr++;
+		ch_catt[ch] = j;
+
 #asm
 	jmp endpoint
 #endasm
@@ -975,7 +997,7 @@ _seqproc:
 	dw   SEQ_F0 - 1
 	dw   SEQ_F1 - 1
 	dw   SEQ_F2 - 1
-	dw   endpoint - 1 ; f3
+	dw   SEQ_F3 - 1 ; f3 DEViLBOX: channel attenuation
 	dw   SEQ_F4 - 1
 	dw   endpoint - 1 ; f5
 	dw   endpoint - 1 ; f6

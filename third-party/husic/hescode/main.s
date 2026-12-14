@@ -711,6 +711,44 @@ LL27:
 	__lbra	LL32
 LL33:
 
+	; DEViLBOX: scale by the channel volume (F3 sets _ch_catt = 31-vol, bit 7 = subtract mode):
+	; bit 7 clear: val = floor(val*(31-att)/31), Furnace linear volume scaling.
+	; bit 7 set:   val = max(0, val-att), Furnace newVolumeScaling. att 0 = identity.
+	ldy	_reg_ch
+	lda	_ch_catt,Y
+	beq	.vs_done
+	bpl	.vs_mul
+	and	#31
+	sta	<__temp+1
+	__ldb_s	0
+	txa
+	sec
+	sbc	<__temp+1
+	bcs	.vs_pos
+	cla
+.vs_pos:
+	tax
+	bra	.vs_store
+.vs_mul:
+	eor	#31
+	sta	<__temp+1
+	__ldb_s	0
+	stx	<__temp
+	cla
+	clx
+	ldy	<__temp+1
+	beq	.vs_store
+.vs_l:	clc
+	adc	<__temp
+	cmp	#31
+	bcc	.vs_n
+	sbc	#31
+	inx
+.vs_n:	dey
+	bne	.vs_l
+.vs_store:
+	__stb_s	0
+.vs_done:
 	__ldb_s	0
 	__tstw
 	__lbeq	LL34
@@ -1063,6 +1101,12 @@ LL49:
 	__pushw
 	__ldwi	0
 	__stbps
+	; DEViLBOX: ch_catt[i] = 0 (no channel attenuation at song start)
+	__ldwi	_ch_catt
+	__addw_s	4
+	__pushw
+	__ldwi	0
+	__stbps
 	__lbra	LL48
 LL50:
 
@@ -1346,6 +1390,20 @@ SEQ_FD:
 	__pushw
 	__ldw_s	6
 	  call	_set_vol
+	jmp endpoint
+; DEViLBOX: $F3: channel attenuation (31-vol) that scales the envelope output in _mixvol
+SEQ_F3:
+	incw	_seq_ptr
+	__ldw	_seq_ptr
+	__ldb_p
+	__stw_s	4
+	__ldw	_seq_ptr
+	incw	_seq_ptr
+	__ldwi	_ch_catt
+	__addw_s	10
+	__pushw
+	__ldw_s	6
+	__stbps
 	jmp endpoint
 ; $FC: 休符(REST)
 SEQ_FC:
@@ -2221,7 +2279,7 @@ _seqproc:
 	dw   SEQ_F0 - 1
 	dw   SEQ_F1 - 1
 	dw   SEQ_F2 - 1
-	dw   endpoint - 1 ; f3
+	dw   SEQ_F3 - 1 ; f3 DEViLBOX: channel attenuation
 	dw   SEQ_F4 - 1
 	dw   endpoint - 1 ; f5
 	dw   endpoint - 1 ; f6
@@ -3934,6 +3992,7 @@ _ch_cnt:		.ds	6
 _ch_vol:		.ds	6
 _ch_bank:		.ds	6
 _ch_lastvol:		.ds	6
+_ch_catt:		.ds	6
 _ch_lasttone:		.ds	6
 _ch_efx:		.ds	6
 _ch_rst:		.ds	6
