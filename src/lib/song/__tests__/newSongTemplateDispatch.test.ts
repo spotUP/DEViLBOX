@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { listNewSongFormats } from '@lib/formats/EditableFormatRegistry';
 import '@lib/formats/EditableFormatRegistry.builtins';
-import { installDwNodeFetch } from '@lib/import/__tests__/helpers/dwNodeFetch';
+import { installWasmNodeFetches } from '@lib/import/__tests__/helpers/dwNodeFetch';
 
 const uadeCalls: string[] = [];
 vi.mock('@lib/import/formats/UADEParser', async (importOriginal) => {
@@ -32,16 +32,18 @@ import { parseModuleToSong } from '@lib/import/parseModuleToSong';
 /**
  * Templates this test cannot judge. SCUMM's template is the real song
  * zaktitle.scumm; its parser is a stub whose magic check rejects that file, so
- * UADE builds the grid by design.
+ * UADE builds the grid by design. GoatTracker's .sng opens in loadSongFile's
+ * GoatTracker branch (GTUltra engine), never parseModuleToSong: goatTrackerNewSong.test.ts.
  */
-const NOT_JUDGED = new Set(['scumm']);
+const NOT_JUDGED = new Set(['scumm', 'goattracker']);
 
 const formats = listNewSongFormats().filter((f) => !NOT_JUDGED.has(f.formatId));
 
 describe('New Song templates open through the product import without UADE', () => {
   let restoreFetch: () => void = () => {};
   beforeAll(() => {
-    restoreFetch = installDwNodeFetch();
+    // DigitalMugician's parser loads public/digmug/DigMugEdit; without it the native parse aborts and the import falls to UADE.
+    restoreFetch = installWasmNodeFetches([['davidwhittaker', 'DavidWhittaker'], ['digmug', 'DigMugEdit']]);
   });
   afterAll(() => restoreFetch());
 

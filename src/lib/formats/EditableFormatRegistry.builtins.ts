@@ -188,6 +188,8 @@ registerEditableFormat({ formatId: "unic", label: "", newSong: { template: "temp
 registerEditableFormat({ formatId: "xm", label: "XM", patternCodec: { kind: "variable" } });
 registerEditableFormat({ formatId: "xmf", label: "XMF", newSong: { template: "templates/xmf.xmf" }, patternCodec: { kind: "fixed" }, exporter: { module: "XMFExporter", fn: "exportXMF", byLayout: true } });
 registerEditableFormat({ formatId: "zoundMonitor", label: "Zound Monitor", newSong: { template: "templates/zoundMonitor.sng" }, patternCodec: { kind: "fixed" }, exporter: { module: "ZoundMonitorExporter", fn: "exportZoundMonitor", byLayout: true } });
+// Editor-owned formats (no pattern codec here): the wizard opens their template, which loads into the format's own editor.
+registerEditableFormat({ formatId: "goattracker", label: "", newSong: { template: "templates/goattracker.sng", name: "GoatTracker Ultra" } });
 
 // -- Instrument kinds each format can hold (N14). Formats not listed stay unlocked.
 // Sample-only trackers hold sampled instruments; synth trackers add their own
