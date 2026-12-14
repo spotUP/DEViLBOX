@@ -177,18 +177,23 @@
   color: var(--color-cell-note);
 }
 
-/* Sample list: label grey, no blue text (owner 2026-12-07). */
+/* Sample list: the pattern editor's instrument-cell colour (owner 2026-12-14, replaces the 2026-12-07 label grey). */
 [data-format-treatments~="panelBevel"] .instrument-list-item,
 [data-format-treatments~="panelBevel"] .instrument-list-item :is(div, span) {
-  color: var(--color-text-secondary);
+  color: var(--color-cell-instrument);
 }
 
-[data-format-treatments~="panelBevel"] :is([data-order-list] [data-current], .instrument-list-item.bg-ft2-cursor) {
+/* Selected sample: the pattern editor's outline cursor on the pattern black, not the grey edit-row fill (owner 2026-12-14). */
+[data-format-treatments~="panelBevel"] .instrument-list-item.bg-ft2-cursor {
+  box-shadow: inset 0 0 0 2px var(--color-tracker-row-cursor);
+}
+
+[data-format-treatments~="panelBevel"] [data-order-list] [data-current] {
   background-color: var(--color-tracker-row-current);
 }
 
-[data-format-treatments~="panelBevel"] :is([data-order-list] [data-current], .instrument-list-item.bg-ft2-cursor),
-[data-format-treatments~="panelBevel"] :is([data-order-list] [data-current], .instrument-list-item.bg-ft2-cursor) :is(div, span) {
+[data-format-treatments~="panelBevel"] [data-order-list] [data-current],
+[data-format-treatments~="panelBevel"] [data-order-list] [data-current] :is(div, span) {
   color: var(--ft-value-text, var(--color-text));
 }
 
