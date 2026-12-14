@@ -21,6 +21,7 @@
 
 import { useEffect } from 'react';
 import { useCheeseCutterStore } from '@/stores/useCheeseCutterStore';
+import { useTrackerStore } from '@/stores/useTrackerStore';
 import type { CCSequenceRow } from '@/stores/useCheeseCutterStore';
 import { registerOriginalKeyOwner } from '@/lib/tracker/formatModeKeyOwnership';
 import { getEffectiveKeyScheme } from '@hooks/useEffectiveKeyScheme';
@@ -91,7 +92,7 @@ export function handleCheeseCutterKey(e: KeyboardEvent, original: boolean, dryRu
     if (k === 'z' && !e.shiftKey) act = () => state.undo();
     else if (k === 'r' && !e.shiftKey) act = () => state.redo();
     else if (k === 's' && !e.shiftKey && original) act = () => { saveSong(); };
-    else if (voice >= 0) act = () => (e.shiftKey ? state.soloChannel(voice) : state.toggleChannelMute(voice));
+    else if (voice >= 0) act = () => (e.shiftKey ? useTrackerStore.getState().toggleChannelSolo(voice) : useTrackerStore.getState().toggleChannelMute(voice)); // mixer owns mute/solo
   }
   if (!act && e.altKey && !ctrl && seqIdx !== null) {
     if (e.code === 'KeyC' && seq) act = () => state.copyBlock(seqIdx, 0, seq.rows.length - 1);

@@ -13,6 +13,7 @@ vi.mock('@hooks/useEffectiveKeyScheme', () => ({ getEffectiveKeyScheme: () => 'c
 
 import { handleCheeseCutterKey } from '../CheeseCutterKeyboardHandler';
 import { useCheeseCutterStore, type CCSequenceRow } from '@/stores/useCheeseCutterStore';
+import { useMixerStore } from '@/stores/useMixerStore';
 
 const blank = (): CCSequenceRow => ({ instrument: -1, tied: false, note: 0, command: 0 });
 const S = () => useCheeseCutterStore.getState();
@@ -34,6 +35,18 @@ beforeEach(() => {
 });
 
 describe('CheeseCutter original keys', () => {
+  it('Ctrl+Shift+digit solos and Ctrl+digit mutes through the mixer (single mute/solo state)', () => {
+    useMixerStore.getState().resetMuteState(3);
+    const M = () => useMixerStore.getState();
+    key('@', { code: 'Digit2', ctrlKey: true, shiftKey: true });
+    expect(M().channels[1].soloed).toBe(true);
+    expect(M().isSoloing).toBe(true);
+    key('@', { code: 'Digit2', ctrlKey: true, shiftKey: true });
+    expect(M().isSoloing).toBe(false);
+    key('1', { code: 'Digit1', ctrlKey: true });
+    expect(M().channels[0].muted).toBe(true);
+  });
+
   it('F1-F4: play from mark / start / cursor, stop', () => {
     key('F1'); key('F2'); key('F3'); key('F4');
     expect(transport.ccPlayFrom.mock.calls.map((c) => c[0])).toEqual(['mark', 'start', 'cursor']);

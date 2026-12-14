@@ -87,6 +87,7 @@
 
 import { useEffect } from 'react';
 import { useSF2Store } from '@/stores/useSF2Store';
+import { useTrackerStore } from '@/stores/useTrackerStore';
 import type { SF2SeqEvent } from '@/stores/useSF2Store';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { playSong, stopPlayback } from '@/engine/keyboard/commands/transport';
@@ -195,7 +196,7 @@ export function handleSF2KeyDown(e: KeyboardEvent, original = true, dryRun = fal
     if (mod && !e.altKey && (e.key === '1' || e.key === '2' || e.key === '3')) {
       if (dryRun) return true; e.preventDefault();
       const ch = parseInt(e.key) - 1;
-      if (ch < state.trackCount) state.toggleChannelMute(ch);
+      if (ch < state.trackCount) useTrackerStore.getState().toggleChannelMute(ch);
       return true;
     }
 

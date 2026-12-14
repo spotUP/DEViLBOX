@@ -13,6 +13,7 @@
 
 import { useEffect, useCallback } from 'react';
 import { useGTUltraStore } from '../../stores/useGTUltraStore';
+import { useTrackerStore } from '../../stores/useTrackerStore';
 import { notify } from '../../stores/useNotificationStore';
 import { gtCopy, gtPaste, gtDelete, gtTranspose, gtInsertRow, gtDeleteRow, gtInterpolate } from './GTBlockOperations';
 import { handleOriginalFormatKey } from '../tracker/originalFormatKeys';
@@ -194,7 +195,8 @@ export function useGTKeyboardHandler(active: boolean) {
       if (digitCh >= 0) {
         e.preventDefault();
         if (digitCh < state.sidCount * 3) {
-          if (e.shiftKey) state.soloChannel(digitCh); else state.toggleChannelMute(digitCh);
+          // The mixer owns mute/solo (it forwards to this store); a store-local write would diverge from it.
+          if (e.shiftKey) useTrackerStore.getState().toggleChannelSolo(digitCh); else useTrackerStore.getState().toggleChannelMute(digitCh);
         }
         return;
       }
@@ -479,7 +481,7 @@ export function useGTKeyboardHandler(active: boolean) {
       e.preventDefault();
       const ch = DIGIT_CODES.indexOf(e.code);
       if (ch < state.sidCount * 3) {
-        state.toggleChannelMute(ch);
+        useTrackerStore.getState().toggleChannelMute(ch);
       }
       return;
     }
