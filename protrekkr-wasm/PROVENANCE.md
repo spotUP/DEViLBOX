@@ -30,7 +30,9 @@ DEViLBOX's own, in `replay/replay.cpp`, marked `DEViLBOX`: every note start is r
 (meters and scopes). Neither changes the sound. A track whose bit is set in `ptk_isolated`
 (set by `ptk_isolate` from the worklet's isolation mask) is left out of the main mix, the
 delay/chorus sends and the scopes, so an isolation slot can carry it alone; with no mask set
-the sound is unchanged.
+the sound is unchanged. In the 303 mix a unit whose bit is set in `ptk_303_muted` (set by
+`ptk_303_set_mute`) has its sample dropped after `tbGetSample`, so its engine keeps running; with
+no bit set the sound is unchanged.
 
 DEViLBOX save patches, marked `DEViLBOX`: `files/files.cpp` and `files/reverbs.cpp` build
 `Save_Ptk`, `Pack_Data`, `Write_Mod_Data*`, `Write_Data*` and `Save_Reverb_Data` under

@@ -94,6 +94,7 @@ int Chan_Mute_State[MAX_TRACKS];   // 0->Normal 1->Muted
 void ptk_log_note(int track, int column, int note, int instr, int pos, int row); /* DEViLBOX: ptk_shim.cpp */
 extern float ptk_track_level[MAX_TRACKS]; /* DEViLBOX: ptk_shim.cpp */
 extern unsigned ptk_isolated; /* DEViLBOX: ptk_shim.cpp, tracks held by isolation slots */
+extern unsigned ptk_303_muted; /* DEViLBOX: ptk_shim.cpp, bit u silences 303 unit u (the engine keeps running) */
 float oldspawn[MAX_TRACKS];
 float roldspawn[MAX_TRACKS];
 char LFO_ON[MAX_TRACKS];
@@ -3722,14 +3723,14 @@ ByPass_Wav:
 #if defined(PTK_303)
         if(track3031 == c && Chan_Active_State[Song_Position][c])
         {
-            Signal_303 = tb303engine[0].tbGetSample(&tb303[0]);
+            Signal_303 = tb303engine[0].tbGetSample(&tb303[0]); if(ptk_303_muted & 1) Signal_303 = 0; /* DEViLBOX */
             All_Signal_L += Signal_303;
             if(grown) All_Signal_R += Signal_303;
             gotsome = TRUE;
         }
         if(track3032 == c && Chan_Active_State[Song_Position][c])
         {
-            Signal_303 = tb303engine[1].tbGetSample(&tb303[1]);
+            Signal_303 = tb303engine[1].tbGetSample(&tb303[1]); if(ptk_303_muted & 2) Signal_303 = 0; /* DEViLBOX */
             All_Signal_L += Signal_303;
             if(grown) All_Signal_R += Signal_303;
             gotsome = TRUE;

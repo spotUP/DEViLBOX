@@ -57,6 +57,24 @@ export interface ProTrekkrModule {
   _ptk_key_open(ptr: number, size: number): number;
   _ptk_key_on(instrument: number, note: number, volume: number): void;
   _ptk_key_off(): void;
+  /** Song fields (master, reverb, track FX, samples, MIDI, 303): id by name, index per field. Edits survive restarts and save. */
+  _ptk_field_count(): number;
+  _ptk_field_name(id: number): number;
+  _ptk_field_size(id: number): number;
+  _ptk_field_read_only(id: number): number;
+  _ptk_field(id: number, index: number): number;
+  _ptk_set_field(id: number, index: number, value: number): void;
+  /** Sample PCM (int16) of instrument i, split s, channel ch; 0 when empty. Length is the sample.length field. */
+  _ptk_sample_pcm(instrument: number, split: number, channel: number): number;
+  _ptk_303_scale(unit: number): number;
+  _ptk_303_length(unit: number, pattern: number): number;
+  _ptk_303_tone(unit: number, pattern: number, step: number): number;
+  _ptk_303_flags(unit: number, pattern: number, step: number): number;
+  _ptk_303_set_step(unit: number, pattern: number, step: number, tone: number, flags: number): void;
+  _ptk_303_set_length(unit: number, pattern: number, length: number): void;
+  /** Playback-only mute of one 303 unit (not saved). */
+  _ptk_303_set_mute(unit: number, on: number): void;
+  _ptk_303_mute(): number;
 }
 type CreateProTrekkr = (opts?: { locateFile?: (f: string) => string; wasmBinary?: Uint8Array }) => Promise<ProTrekkrModule>;
 
@@ -101,4 +119,36 @@ export function writeProTrekkrParams(m: ProTrekkrModule, instrument: number, par
     const v = params[m.UTF8ToString(m._ptk_param_name(id))];
     if (typeof v === 'number') m._ptk_set_instrument_param(instrument, id, v | 0);
   }
+}
+
+const fieldIds = new WeakMap<ProTrekkrModule, Map<string, number>>();
+
+/** Field id by name ('master.bpm', 'track.cutoff', 'sample.loop_start', '303.tune', ...); throws on an unknown name. */
+export function protrekkrFieldId(m: ProTrekkrModule, name: string): number {
+  let ids = fieldIds.get(m);
+  if (!ids) {
+    ids = new Map();
+    for (let id = 0, n = m._ptk_field_count(); id < n; id++) ids.set(m.UTF8ToString(m._ptk_field_name(id)), id);
+    fieldIds.set(m, ids);
+  }
+  const id = ids.get(name);
+  if (id === undefined) throw new Error(`unknown ProTrekkr field ${name}`);
+  return id;
+}
+
+/** Read one song field. Index: track, unit, inst*16+split for samples, entry for arrays; 0 for scalars. */
+export function readProTrekkrField(m: ProTrekkrModule, name: string, index = 0): number {
+  return m._ptk_field(protrekkrFieldId(m, name), index);
+}
+
+/** Write one song field; the shim keeps the edit across restarts and ptk_save writes it. */
+export function writeProTrekkrField(m: ProTrekkrModule, name: string, index: number, value: number): void {
+  m._ptk_set_field(protrekkrFieldId(m, name), index, value);
+}
+
+/** Copy of one sample channel's PCM, or null when the slot is empty. */
+export function protrekkrSamplePcm(m: ProTrekkrModule, instrument: number, split: number, channel: number): Int16Array | null {
+  const ptr = m._ptk_sample_pcm(instrument, split, channel);
+  const len = readProTrekkrField(m, 'sample.length', instrument * 16 + split);
+  return ptr && len > 0 ? new Int16Array(m.HEAPU8.buffer, ptr, len).slice() : null;
 }

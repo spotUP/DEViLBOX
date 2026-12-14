@@ -40,6 +40,14 @@ void Schedule_Instrument(int channel, int sub_channel, int inote, int sample, un
 // Written by the two lines marked DEViLBOX in replay.cpp.
 float ptk_track_level[MAX_TRACKS];
 unsigned ptk_isolated = 0;  // replay.cpp skips these tracks in the mix (ptk_isolate)
+unsigned ptk_303_muted = 0; // replay.cpp drops these 303 units from the mix (ptk_303_set_mute)
+#if defined(PTK_303)
+extern para303 tb303[2];
+extern gear303 tb303engine[2];
+#endif
+extern int SamplesPerTick;
+extern unsigned int SamplesPerSub;
+void Initreverb(void);
 void ptk_log_note(int track, int column, int note, int instr, int pos, int row);
 
 namespace {
@@ -57,6 +65,8 @@ std::map<int, std::array<uint8_t, PATTERN_BYTES>> g_edits;
 std::map<int, char> g_active_edits;  // track on/off by position * MAX_TRACKS + track, kept the same way
 std::map<int, int> g_param_edits;    // synth parameter by instrument * 256 + parameter id, kept the same way
 static void ptk_apply_param_edits();
+std::map<int, double> g_field_edits; // song field by id << 16 | index (ptk_set_field), kept the same way
+static void ptk_apply_field_edits();
 std::vector<uint8_t> g_saved;
 std::vector<int32_t> g_log;         // pos, row, track, column, note, instrument
 bool g_log_on = false;
@@ -89,6 +99,7 @@ int open_file() {
     std::memcpy(RawPatterns + key * PATTERN_BYTES, bytes.data(), PATTERN_BYTES);
   for (const auto& [key, on] : g_active_edits) Chan_Active_State[key / MAX_TRACKS][key % MAX_TRACKS] = on;
   ptk_apply_param_edits();
+  ptk_apply_field_edits();
   Ptk_SetPosition(0);
   g_bpm = Beats_Per_Min;
   g_tpb = Ticks_Per_Beat;
@@ -117,6 +128,7 @@ EMSCRIPTEN_KEEPALIVE int ptk_open(const uint8_t* data, int size) {
   g_edits.clear();
   g_active_edits.clear();
   g_param_edits.clear();
+  g_field_edits.clear();
   g_ended = 0;
   return open_file();
 }
@@ -386,10 +398,214 @@ EMSCRIPTEN_KEEPALIVE void ptk_set_instrument_param(int inst, int id, int value) 
   if (d.flags & PTK_SCALED) { const float f = value / 128.0f; std::memcpy(p, &f, sizeof f); return; }
   std::memcpy(p, &value, sizeof value);
 }
+
+// ---- song fields: master, reverb, per track, per sample split, 303 and MIDI. All are globals that
+// Save_Ptk writes, so an edit is saved as it is; one table so the editor reads and sets each the same way.
+// Index: per track the track, per instrument the instrument, per split instrument * 16 + split,
+// per 303 unit the unit, 303 pattern length unit * 32 + pattern, 303 step unit * 512 + pattern * 16 + step.
+
+// flags: PTK_F_READ_ONLY (never written), and what a set must recompute because the replayer derives it
+// at load: PTK_F_REVERB (Initreverb), PTK_F_TEMPO (samples per tick), PTK_F_CHORUS (chorus counters);
+// PTK_F_LOOP clamps a loop point to the split's sample length.
+enum { PTK_F_READ_ONLY = 1, PTK_F_REVERB = 2, PTK_F_TEMPO = 4, PTK_F_CHORUS = 8, PTK_F_LOOP = 16 };
+// acc reads index i of the field; given v, it first writes v converted to the field's own type.
+// lo < hi: a set is clamped to lo..hi.
+struct PtkField { const char* name; int count; double (*acc)(int i, const double* v); int flags; double lo, hi; };
+extern "C++" {
+template <class T> double ptk_access(T& r, const double* v) { if (v) r = (T)*v; return (double)r; }
+#if defined(PTK_303)
+// a 303 step's flags as the 4-byte word Save_303_Data writes: slide bit 0, accent 1, transpose up 2,
+// transpose down 3, pause 4; the editor changes only the bits it means and keeps the rest
+static_assert(sizeof(flag303) == 4, "flag303 is saved as 4 bytes");
+static double ptk_access(flag303& r, const double* v) {
+  Uint32 w;
+  if (v) { w = (Uint32)*v; std::memcpy(&r, &w, 4); }
+  std::memcpy(&w, &r, 4);
+  return w;
+}
+#endif
+}  // extern "C++"
+#define PTK_F(n, cnt, ref, fl, lo, hi) { n, cnt, [](int i, const double* v) { return ptk_access(ref, v); }, fl, lo, hi }
+#define PTK_TRACK(n, ref, fl, lo, hi) PTK_F("track." n, MAX_TRACKS, ref[i], fl, lo, hi)
+#define PTK_SAMPLE(n, ref, fl, lo, hi) PTK_F("sample." n, MAX_INSTRS * 16, ref[i / 16][i % 16], fl, lo, hi)
+#define PTK_303K(f, lo, hi) PTK_F("303." #f, 2, tb303[i].f, 0, lo, hi)
+
+static const PtkField g_fields[] = {
+  PTK_F("master.compressor", 1, compressor, 0, 0, 1),
+  PTK_F("master.c_threshold", 1, c_threshold, PTK_F_REVERB, 0, 0),
+  PTK_F("master.bpm", 1, Beats_Per_Min, PTK_F_TEMPO, 1, 255),
+  PTK_F("master.tpb", 1, Ticks_Per_Beat, PTK_F_TEMPO, 1, 32),
+  PTK_F("master.volume", 1, mas_vol, 0, 0, 1),
+  PTK_F("master.comp_threshold", 1, mas_comp_threshold_Master, 0, 0.01, 100),
+  PTK_F("master.comp_ratio", 1, mas_comp_ratio_Master, 0, 0.01, 100),
+  PTK_F("master.shuffle", 1, shuffle_amount, PTK_F_TEMPO, 0, 100),
+  PTK_F("master.use_cubic", 1, Use_Cubic, 0, 0, 0),
+  PTK_F("master.feedback", 1, Feedback, 0, 0, 0),
+  PTK_F("master.chorus_delay_left", 1, lchorus_delay, PTK_F_CHORUS, 0, MIX_RATE - 1),
+  PTK_F("master.chorus_delay_right", 1, rchorus_delay, PTK_F_CHORUS, 0, MIX_RATE - 1),
+  PTK_F("master.chorus_feedback_left", 1, lchorus_feedback, 0, 0, 0),
+  PTK_F("master.chorus_feedback_right", 1, rchorus_feedback, 0, 0, 0),
+#if defined(PTK_COMPRESSOR)
+  PTK_F("reverb.echoes", 1, num_echoes, PTK_F_REVERB, 0, MAX_COMB_FILTERS),
+  PTK_F("reverb.delay", MAX_COMB_FILTERS, delays[i], PTK_F_REVERB, 0, 0),
+  PTK_F("reverb.decay", MAX_COMB_FILTERS, decays[i], PTK_F_REVERB, 0, 0),
+#endif
+  PTK_F("reverb.filter_cutoff", 1, Reverb_Filter_Cutoff, PTK_F_REVERB, 0, 0),
+  PTK_F("reverb.filter_resonance", 1, Reverb_Filter_Resonance, PTK_F_REVERB, 0, 0),
+  PTK_F("reverb.stereo_amount", 1, Reverb_Stereo_Amount, PTK_F_REVERB, 0, 255),
+  PTK_F("reverb.damp", 1, Reverb_Damp, PTK_F_REVERB, 0, 0),
+  PTK_TRACK("volume", Track_Volume, 0, 0, 0),
+  PTK_TRACK("surround", Track_Surround, 0, 0, 1),
+  PTK_F("track.eq_low", MAX_TRACKS, EqDat[i].lg, 0, 0, 0),
+  PTK_F("track.eq_mid", MAX_TRACKS, EqDat[i].mg, 0, 0, 0),
+  PTK_F("track.eq_high", MAX_TRACKS, EqDat[i].hg, 0, 0, 0),
+  PTK_TRACK("cutoff", TCut, 0, 0, 0),
+  PTK_TRACK("icut", ICut, 0, 0, 0),
+  PTK_TRACK("pan", TPan, 0, 0, 1),
+  PTK_TRACK("filter_type", FType, 0, 0, 0),
+  PTK_TRACK("resonance", FRez, 0, 0, 0),
+  PTK_TRACK("disto_threshold", DThreshold, 0, 0, 0),
+  PTK_TRACK("disto_clamp", DClamp, 0, 0, 0),
+  PTK_TRACK("reverb_send", DSend, 0, 0, 0),
+  PTK_TRACK("chorus_send", CSend, 0, 0, 0),
+  PTK_TRACK("polyphony", Channels_Polyphony, 0, 1, MAX_POLYPHONY),
+  PTK_TRACK("comp_threshold", mas_comp_threshold_Track, 0, 0.01, 100),
+  PTK_TRACK("comp_ratio", mas_comp_ratio_Track, 0, 0.01, 100),
+  PTK_TRACK("compress", Compress_Track, 0, 0, 1),
+  PTK_TRACK("lfo_on", LFO_ON, 0, 0, 1),
+  PTK_TRACK("lfo_rate", LFO_RATE, 0, 0, 0),
+  PTK_TRACK("lfo_filter", LFO_AMPL_FILTER, 0, 0, 0),
+  PTK_TRACK("lfo_volume", LFO_AMPL_VOLUME, 0, 0, 0),
+  PTK_TRACK("lfo_panning", LFO_AMPL_PANNING, 0, 0, 0),
+  PTK_TRACK("lfo_rate_scale", LFO_RATE_SCALE, 0, 0, 0),
+  PTK_TRACK("flanger_on", FLANGER_ON, 0, 0, 1),
+  PTK_TRACK("flanger_amount", FLANGER_AMOUNT, 0, 0, 0),
+  PTK_TRACK("flanger_dephase", FLANGER_DEPHASE, 0, 0, 0),
+  PTK_TRACK("flanger_rate", FLANGER_RATE, 0, 0, 0),
+  PTK_TRACK("flanger_amplitude", FLANGER_AMPL, 0, 0, 0),
+  PTK_TRACK("flanger_feedback", FLANGER_FEEDBACK, 0, 0, 0),
+  PTK_TRACK("flanger_delay", FLANGER_DELAY, 0, 0, 0),
+  PTK_TRACK("disclap", Disclap, 0, 0, 1),
+  PTK_SAMPLE("loop_start", LoopStart, PTK_F_LOOP, 0, 0),
+  PTK_SAMPLE("loop_end", LoopEnd, PTK_F_LOOP, 0, 0),
+  PTK_SAMPLE("loop_type", LoopType, 0, 0, 0),
+  PTK_SAMPLE("length", Sample_Length, PTK_F_READ_ONLY, 0, 0),   // the PCM is never resized here
+  PTK_SAMPLE("finetune", Finetune, 0, -128, 127),
+  PTK_SAMPLE("amplify", Sample_Amplify, 0, 0, 0),
+  PTK_SAMPLE("decay", FDecay, 0, 0, 0),
+  PTK_SAMPLE("channels", Sample_Channels, PTK_F_READ_ONLY, 0, 0),
+  PTK_F("sample.beat_sync", 128, Beat_Sync[i], 0, 0, 1),
+  PTK_F("sample.beat_lines", 128, Beat_Lines[i], 0, 0, 0),
+  PTK_F("midi.program", MAX_INSTRS, Midiprg[i], 0, 0, 0),
+  PTK_F("midi.track_program", MAX_TRACKS, Chan_Midi_Prg[i], 0, 0, 0),
+#if defined(PTK_303)
+  PTK_303K(enabled, 0, 1),
+  PTK_303K(selectedpattern, 0, 31),
+  PTK_303K(tune, 0, 255),
+  PTK_303K(cutoff, 0, 255),
+  PTK_303K(resonance, 0, 255),
+  PTK_303K(envmod, 0, 255),
+  PTK_303K(decay, 0, 255),
+  PTK_303K(accent, 0, 255),
+  PTK_303K(waveform, 0, 1),
+  PTK_303K(scale, 0, 255),
+  PTK_F("303.volume", 2, tb303engine[i].tbVolume, 0, 0, 0),
+  PTK_F("303.length", 64, tb303[i / 32].patternlength[i % 32], 0, 1, 16),
+  PTK_F("303.tone", 1024, tb303[i / 512].tone[(i / 16) % 32][i % 16], 0, 0, 255),
+  PTK_F("303.flags", 1024, tb303[i / 512].flag[(i / 16) % 32][i % 16], 0, 0, 0),
+#endif
+};
+static const int g_field_count = (int)(sizeof(g_fields) / sizeof(g_fields[0]));
+
+// recompute what the replayer derived at load from the fields a set changed
+static void ptk_field_effects(int flags) {
+#if defined(PTK_COMPRESSOR)
+  if (flags & PTK_F_REVERB) Initreverb();
+#endif
+  if (flags & PTK_F_TEMPO) {   // as effects 0F/F0 do
+    SamplesPerTick = (int)((60 * MIX_RATE) / (Beats_Per_Min * Ticks_Per_Beat));
+    SamplesPerSub = SamplesPerTick / 6;
+    g_bpm = Beats_Per_Min; g_tpb = Ticks_Per_Beat; g_shuffle = shuffle_amount;
+  }
+  if (flags & PTK_F_CHORUS) {   // as Post_Song_Init does
+    lchorus_counter = MIX_RATE; rchorus_counter = MIX_RATE;
+    lchorus_counter2 = MIX_RATE - lchorus_delay; rchorus_counter2 = MIX_RATE - rchorus_delay;
+  }
+}
+// returns the flags whose recompute is due, 0 when nothing was written
+static int ptk_write_field(int id, int index, double value) {
+  if (id < 0 || id >= g_field_count || index < 0 || index >= g_fields[id].count) return 0;
+  const PtkField& f = g_fields[id];
+  if (f.flags & PTK_F_READ_ONLY) return 0;
+  if (f.lo < f.hi) value = std::min(std::max(value, f.lo), f.hi);
+  if (f.flags & PTK_F_LOOP) value = std::min(value, (double)Sample_Length[index / 16][index % 16]);
+  // unchanged: no write, so an unedited song saves byte-identical (a float read back as a double is exact)
+  if (f.acc(index, nullptr) == value) return 0;
+  g_field_edits[id << 16 | index] = value;
+  f.acc(index, &value);
+  return f.flags | 0x8000;
+}
+static int ptk_field_id(const char* name) {
+  for (int id = 0; id < g_field_count; ++id) if (!std::strcmp(g_fields[id].name, name)) return id;
+  return -1;
+}
+
+EMSCRIPTEN_KEEPALIVE int ptk_field_count() { return g_field_count; }
+EMSCRIPTEN_KEEPALIVE const char* ptk_field_name(int id) { return id >= 0 && id < g_field_count ? g_fields[id].name : ""; }
+EMSCRIPTEN_KEEPALIVE int ptk_field_size(int id) { return id >= 0 && id < g_field_count ? g_fields[id].count : 0; }
+EMSCRIPTEN_KEEPALIVE int ptk_field_read_only(int id) { return id >= 0 && id < g_field_count && (g_fields[id].flags & PTK_F_READ_ONLY); }
+EMSCRIPTEN_KEEPALIVE double ptk_field(int id, int index) {
+  if (id < 0 || id >= g_field_count || index < 0 || index >= g_fields[id].count) return 0;
+  return g_fields[id].acc(index, nullptr);
+}
+EMSCRIPTEN_KEEPALIVE void ptk_set_field(int id, int index, double value) {
+  ptk_field_effects(ptk_write_field(id, index, value));
+}
+
+// ---- sample PCM: RawSamples of instrument i, split s, channel ch (0 left/mono, 1 right), as
+// sample.length 16-bit frames; 0 when the split holds no sample ----
+EMSCRIPTEN_KEEPALIVE const short* ptk_sample_pcm(int i, int s, int ch) {
+  if (i < 0 || i >= MAX_INSTRS || s < 0 || s >= MAX_INSTRS_SPLITS || ch < 0 || ch > 1) return nullptr;
+  return RawSamples[i][ch][s];
+}
+
+#if defined(PTK_303)
+// ---- 303 (two units, 32 patterns of 16 steps): the named calls the editor uses, over the table ----
+static bool ptk_303_ok(int u, int p, int s) { return u >= 0 && u < 2 && p >= 0 && p < 32 && s >= 0 && s < 16; }
+EMSCRIPTEN_KEEPALIVE int ptk_303_scale(int u) { return u >= 0 && u < 2 ? tb303[u].scale : 0; }
+EMSCRIPTEN_KEEPALIVE int ptk_303_length(int u, int p) { return ptk_303_ok(u, p, 0) ? tb303[u].patternlength[p] : 0; }
+EMSCRIPTEN_KEEPALIVE int ptk_303_tone(int u, int p, int s) { return ptk_303_ok(u, p, s) ? tb303[u].tone[p][s] : 0; }
+EMSCRIPTEN_KEEPALIVE unsigned ptk_303_flags(int u, int p, int s) {
+  return ptk_303_ok(u, p, s) ? (unsigned)ptk_access(tb303[u].flag[p][s], nullptr) : 0;
+}
+EMSCRIPTEN_KEEPALIVE void ptk_303_set_step(int u, int p, int s, int tone, unsigned flags) {
+  if (!ptk_303_ok(u, p, s)) return;
+  static const int tone_id = ptk_field_id("303.tone"), flags_id = ptk_field_id("303.flags");
+  ptk_write_field(tone_id, u * 512 + p * 16 + s, tone);
+  ptk_write_field(flags_id, u * 512 + p * 16 + s, flags);
+}
+EMSCRIPTEN_KEEPALIVE void ptk_303_set_length(int u, int p, int length) {
+  if (!ptk_303_ok(u, p, 0)) return;
+  static const int id = ptk_field_id("303.length");
+  ptk_write_field(id, u * 32 + p, length);
+}
+// playback only, never saved: the unit's output is dropped in the mix (replay.cpp, DEViLBOX lines)
+EMSCRIPTEN_KEEPALIVE void ptk_303_set_mute(int u, int on) {
+  if (u < 0 || u > 1) return;
+  ptk_303_muted = on ? (ptk_303_muted | 1u << u) : (ptk_303_muted & ~(1u << u));
+}
+EMSCRIPTEN_KEEPALIVE unsigned ptk_303_mute() { return ptk_303_muted; }
+#endif
 }  // extern "C"
 
 namespace {
 void ptk_apply_param_edits() {
   for (const auto& [key, value] : g_param_edits) ptk_set_instrument_param(key / 256, key % 256, value);
+}
+void ptk_apply_field_edits() {
+  int flags = 0;
+  const auto edits = g_field_edits;   // ptk_write_field stores into g_field_edits again
+  for (const auto& [key, value] : edits) flags |= ptk_write_field(key >> 16, key & 0xffff, value);
+  ptk_field_effects(flags);
 }
 }  // namespace
