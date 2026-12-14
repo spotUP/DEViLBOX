@@ -203,6 +203,128 @@
    "file": "fredEditor/README.TXT"
   }
  ],
+ "furnace": [
+  {
+   "title": "1-intro_README",
+   "source": "web",
+   "language": "en",
+   "file": "furnace/1-intro_README.md.txt"
+  },
+  {
+   "title": "1-intro_concepts",
+   "source": "web",
+   "language": "en",
+   "file": "furnace/1-intro_concepts.md.txt"
+  },
+  {
+   "title": "1-intro_faq",
+   "source": "web",
+   "language": "en",
+   "file": "furnace/1-intro_faq.md.txt"
+  },
+  {
+   "title": "1-intro_glossary",
+   "source": "web",
+   "language": "en",
+   "file": "furnace/1-intro_glossary.md.txt"
+  },
+  {
+   "title": "1-intro_quickstart",
+   "source": "web",
+   "language": "en",
+   "file": "furnace/1-intro_quickstart.md.txt"
+  },
+  {
+   "title": "2-interface_README",
+   "source": "web",
+   "language": "en",
+   "file": "furnace/2-interface_README.md.txt"
+  },
+  {
+   "title": "2-interface_components",
+   "source": "web",
+   "language": "en",
+   "file": "furnace/2-interface_components.md.txt"
+  },
+  {
+   "title": "2-interface_effect-list-window",
+   "source": "web",
+   "language": "en",
+   "file": "furnace/2-interface_effect-list-window.md.txt"
+  },
+  {
+   "title": "2-interface_keyboard",
+   "source": "web",
+   "language": "en",
+   "file": "furnace/2-interface_keyboard.md.txt"
+  },
+  {
+   "title": "2-interface_menu-bar",
+   "source": "web",
+   "language": "en",
+   "file": "furnace/2-interface_menu-bar.md.txt"
+  },
+  {
+   "title": "2-interface_order-list",
+   "source": "web",
+   "language": "en",
+   "file": "furnace/2-interface_order-list.md.txt"
+  },
+  {
+   "title": "2-interface_play-edit-controls",
+   "source": "web",
+   "language": "en",
+   "file": "furnace/2-interface_play-edit-controls.md.txt"
+  },
+  {
+   "title": "2-interface_song-info",
+   "source": "web",
+   "language": "en",
+   "file": "furnace/2-interface_song-info.md.txt"
+  },
+  {
+   "title": "2-interface_speed",
+   "source": "web",
+   "language": "en",
+   "file": "furnace/2-interface_speed.md.txt"
+  },
+  {
+   "title": "2-interface_subsongs",
+   "source": "web",
+   "language": "en",
+   "file": "furnace/2-interface_subsongs.md.txt"
+  },
+  {
+   "title": "3-pattern_README",
+   "source": "web",
+   "language": "en",
+   "file": "furnace/3-pattern_README.md.txt"
+  },
+  {
+   "title": "3-pattern_effects",
+   "source": "web",
+   "language": "en",
+   "file": "furnace/3-pattern_effects.md.txt"
+  },
+  {
+   "title": "4-instrument_README",
+   "source": "web",
+   "language": "en",
+   "file": "furnace/4-instrument_README.md.txt"
+  },
+  {
+   "title": "5-wave_README",
+   "source": "web",
+   "language": "en",
+   "file": "furnace/5-wave_README.md.txt"
+  },
+  {
+   "title": "6-sample_README",
+   "source": "web",
+   "language": "en",
+   "file": "furnace/6-sample_README.md.txt"
+  }
+ ],
  "futureComposer": [
   {
    "title": "FutureComposer.doc",
@@ -232,6 +354,14 @@
    "language": "en",
    "partial": true,
    "file": "glueMon/glueMon.md.txt"
+  }
+ ],
+ "goattracker": [
+  {
+   "title": "GoatTracker-2.77-readme",
+   "source": "web",
+   "language": "en",
+   "file": "goattracker/GoatTracker-2.77-readme.txt"
   }
  ],
  "hivelyAHX": [
@@ -770,6 +900,28 @@
    "source": "web",
    "language": "en",
    "file": "s3m/Scream Tracker v3.20 effects (.s3m).txt"
+  }
+ ],
+ "sc68": [
+  {
+   "title": "README",
+   "source": "web",
+   "language": "en",
+   "file": "sc68/README.txt"
+  },
+  {
+   "title": "sc68-player",
+   "source": "web",
+   "language": "en",
+   "file": "sc68/sc68-player.txt"
+  }
+ ],
+ "sidfactory2": [
+  {
+   "title": "SIDFactoryII-user-manual",
+   "source": "web",
+   "language": "en",
+   "file": "sidfactory2/SIDFactoryII-user-manual.txt"
   }
  ],
  "sidMon1": [

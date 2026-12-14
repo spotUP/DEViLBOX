@@ -41,11 +41,11 @@ describe('format pattern editors reach their docs', () => {
     formatDocsOf(docsIndex, songCapabilities({ editorMode: editorMode as never, activeFormatId }).nativeFormatId)?.length ?? 0;
 
   // A song without a layout id (New Song, restored session, AHX classic container) still opens its editor's manual.
-  it.each(['hively', 'klystrack', 'jamcracker', 'musicline', 'tfmx'])('%s editor without a layout id', (mode) => {
+  it.each(['hively', 'klystrack', 'jamcracker', 'musicline', 'tfmx', 'goattracker', 'sidfactory2', 'furnace', 'sc68'])('%s editor without a layout id', (mode) => {
     expect(docsOfMode(mode)).toBeGreaterThan(0);
   });
 
-  it.each([['hively', 'hivelyHVL'], ['hively', 'hivelyAHX'], ['jamcracker', 'jamCracker'], ['musicline', 'musicLine'], ['klystrack', 'klystrack'], ['tfmx', 'tfmx']])(
+  it.each([['goattracker', 'goattracker'], ['sidfactory2', 'sidfactory2'], ['furnace', 'furnace'], ['sc68', 'sc68'], ['hively', 'hivelyHVL'], ['hively', 'hivelyAHX'], ['jamcracker', 'jamCracker'], ['musicline', 'musicLine'], ['klystrack', 'klystrack'], ['tfmx', 'tfmx']])(
     '%s editor with layout id %s', (mode, id) => expect(docsOfMode(mode, id)).toBeGreaterThan(0));
 
   it('AHX classic container reaches the Hively manual', () => {
@@ -53,7 +53,7 @@ describe('format pattern editors reach their docs', () => {
   });
 
   // No bundled manual: these editors show no Help button.
-  it.each(['goattracker', 'sidfactory2', 'cheesecutter', 'furnace', 'maxtrax', 'sc68'])('%s editor has no docs', (mode) => {
+  it.each(['cheesecutter', 'maxtrax'])('%s editor has no docs', (mode) => {
     expect(docsOfMode(mode)).toBe(0);
   });
 });

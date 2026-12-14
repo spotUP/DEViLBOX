@@ -57,3 +57,8 @@ Files under web/<registryId>/. Not committed. "spec" = file-format specification
 | sidMon2, sawteeth, inStereo1, inStereo2, soundMaster, fashionTracker, ems, emsv6, musicAssembler, pt41, actionamics, futurePlayer | not found (Aminet, archive.org, web search; exotica.org.uk blocks automated fetch) | - | - | - |
 | jxs | not found (archive.org has only jaytrax_arm.exe) | - | - | - |
 | tonyWilliams, quadraComposer | not searched (budget) | - | - | - |
+| goattracker | saved (manual) | https://sourceforge.net/projects/goattracker2/ (GoatTracker_2.77.zip, readme.txt) | web/goattracker/GoatTracker-2.77-readme.txt | GPL (GoatTracker release) |
+| sidfactory2 | saved (manual) | https://github.com/Chordian/sidfactory2 (dist/documentation/user_manual.pdf, pdftotext -layout) | web/sidfactory2/SIDFactoryII-user-manual.txt | repo licence (GPL) |
+| cheesecutter | not found (http://theyamo.kapsi.fi/ccutter returns 401; vendored third-party/cheesecutter-src/doc has only man pages) | - | - | - |
+| furnace | saved (manual, 20 pages: intro, quickstart, interface, pattern, effects, instrument, wave, sample) | https://github.com/tildearrow/furnace/tree/master/doc (raw.githubusercontent.com .../doc/<section>/<page>.md) | web/furnace/*.md | GPL v2 or later (Furnace repo) |
+| sc68 | saved (project README + sc68 player options; no editor manual exists, sc68 is a player) | https://github.com/Zeinok/sc68 (README, sc68/sc68.texi); https://sc68.atari.org/ is only a news page | web/sc68/README.txt, sc68-player.txt | GPL (sc68 repo) |
