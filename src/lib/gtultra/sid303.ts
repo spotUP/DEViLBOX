@@ -24,6 +24,7 @@
 import { createGoatTrackerAdapter, writeGTInstrumentName } from './gtDesignerAdapter';
 import { useGTUltraStore, isGTInstrumentEmpty } from '@/stores/useGTUltraStore';
 import { applyDevilFish, devilFishName, parseDevilFishName, type DevilFishConfig } from './sid303DevilFish';
+import { acidName, applyAcid, parseAcidName, type AcidConfig } from './sid303AcidModes';
 
 /** All values 0..1, same normalisation as the DB303 knobs. */
 export interface Sid303Config {
@@ -37,6 +38,8 @@ export interface Sid303Config {
   gateLength: number;
   /** Devil Fish mode (sid303DevilFish.ts). Absent = the plain 303. */
   devilFish?: DevilFishConfig;
+  /** Acid mode: squelch and scream shaping (sid303AcidModes.ts). Absent = the plain 303. */
+  acid?: AcidConfig;
 }
 
 /**
@@ -201,7 +204,8 @@ export function compileSid303(cfg: Sid303Config, model: SidChipModel, voiceMask 
     pulse: square ? { left: [0x88, 0xff], right: [0x00, 0x00] } : null,
     slideSpeed: Math.min(0x7fff, Math.round(octave / slideFrames)),
   };
-  return cfg.devilFish ? applyDevilFish(patch, cfg, cfg.devilFish, fps) : patch;
+  const shaped = cfg.devilFish ? applyDevilFish(patch, cfg, cfg.devilFish, fps) : patch;
+  return cfg.acid ? applyAcid(shaped, cfg, cfg.acid, fps) : shaped;
 }
 
 /** Pattern cell for one 303 step: which of the four instruments, and the slide command. */
@@ -225,7 +229,7 @@ const hex2 = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 255).toStri
 export function sid303Names(cfg: Sid303Config, voice: number): [string, string, string, string] {
   const k = KNOB_KEYS.map(key => hex2(cfg[key]));
   const wv = ((cfg.waveform === 'square' ? 4 : 0) | (voice & 3)).toString(16).toUpperCase();
-  return [`303L ${k.slice(0, 4).join('')}`, `303M ${k.slice(4).join('')}${wv}`, cfg.devilFish ? devilFishName(cfg.devilFish) : '303L Slide', '303M Slide'];
+  return [`303L ${k.slice(0, 4).join('')}`, `303M ${k.slice(4).join('')}${wv}`, cfg.devilFish ? devilFishName(cfg.devilFish) : '303L Slide', cfg.acid ? acidName(cfg.acid) : '303M Slide'];
 }
 
 /** Knobs of a pre-LMan set in the LMan law: same base cutoff and decay time, default envelope and accent depths. */
@@ -249,7 +253,7 @@ export function getSid303(firstSlot: number): { cfg: Sid303Config; voice: number
   const legacy = a?.[1] === '' && b?.[1] === 'A';
   if (!a || !b || (!legacy && !(a[1] === 'L' && b[1] === 'M'))) return undefined;
   const bytes = (a[2] + b[2]).match(/../g)!.map(h => parseInt(h, 16) / 255);
-  const cfg: Sid303Config = { ...DEFAULT_SID303, devilFish: parseDevilFishName(data[firstSlot + 2]?.name) };
+  const cfg: Sid303Config = { ...DEFAULT_SID303, devilFish: parseDevilFishName(data[firstSlot + 2]?.name), acid: parseAcidName(data[firstSlot + 3]?.name) };
   KNOB_KEYS.forEach((key, i) => { cfg[key] = bytes[i]; });
   const wv = parseInt(b[3], 16);
   cfg.waveform = wv & 4 ? 'square' : 'saw';

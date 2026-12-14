@@ -7,6 +7,8 @@ import { Knob } from '@components/controls/Knob';
 import { Button } from '@components/ui/Button';
 import { useGTUltraStore } from '@stores/useGTUltraStore';
 import { DEFAULT_SID303, createSid303, createSidDrumKit, findFreeSid303Slot, SID_DRUM_KIT_SIZE, getSid303, installSid303, setSid303Knob, type Sid303Config, type Sid303KnobKey } from '@/lib/gtultra/sid303';
+import { CustomSelect } from '@components/common/CustomSelect';
+import { ACID_ENVELOPES, ACID_MODES, ACID_PASS_BANDS, DEFAULT_ACID, type AcidConfig, type AcidKnobKey } from '@/lib/gtultra/sid303AcidModes';
 import { DEFAULT_DEVILFISH, DEVILFISH_PRESETS, DEVILFISH_SWEEP_SPEEDS, type DevilFishConfig, type DevilFishKnobKey } from '@/lib/gtultra/sid303DevilFish';
 
 const KNOBS: Array<[Sid303KnobKey, string]> = [
@@ -16,6 +18,15 @@ const KNOBS: Array<[Sid303KnobKey, string]> = [
 const DEVILFISH_KNOBS: Array<[DevilFishKnobKey, string]> = [
   ['accentDecay', 'Accent Decay'], ['accentSweep', 'Accent Sweep'], ['softAttack', 'Soft Attack'], ['filterFm', 'Filter Modulation'],
 ];
+const ACID_KNOBS: Array<[AcidKnobKey, string]> = [
+  ['rise', 'Rise Time'], ['pulseWidth', 'Pulse Width'], ['tailResonance', 'Tail Resonance'], ['accentResonance', 'Accent Resonance'],
+];
+const PASS_BAND_LABELS = { low: 'Low Pass', lowBand: 'Low Pass + Band Pass', band: 'Band Pass' } as const;
+const ENVELOPE_LABELS = { fall: 'Fall', rise: 'Rise', riseFall: 'Rise Then Fall' } as const;
+const ACID_MODE_OPTIONS = (['Sound', 'Squelch', 'Scream'] as const).map((group) => ({
+  label: group === 'Sound' ? 'Sound Modes' : group === 'Squelch' ? 'Squelches' : 'Screams',
+  options: ACID_MODES.filter((m) => m.group === group).map((m) => ({ value: m.name, label: m.name })),
+}));
 const SWEEP_SPEED_LABELS = { fast: 'Fast', normal: 'Normal', slow: 'Slow' } as const;
 export const Sid303Panel: React.FC<{ slot: number }> = ({ slot }) => {
   // The knob values live in the GT instrument names (store), so MIDI writes show here too.
@@ -30,6 +41,13 @@ export const Sid303Panel: React.FC<{ slot: number }> = ({ slot }) => {
     if (now) installSid303(slot, { ...now.cfg, devilFish: change ? { ...(now.cfg.devilFish ?? DEFAULT_DEVILFISH), ...change } : undefined }, now.voice);
   };
   const fish = cfg.devilFish;
+  const setAcid = (change: Partial<AcidConfig> | null) => {
+    const now = getSid303(slot);
+    if (now) installSid303(slot, { ...now.cfg, acid: change ? { ...(now.cfg.acid ?? DEFAULT_ACID), ...change } : undefined }, now.voice);
+  };
+  const acid = cfg.acid;
+  // A mode is a starting point: it sets the 303 knobs and the acid shaping; the selector shows it while both still match.
+  const acidMode = ACID_MODES.find((m) => acid && JSON.stringify(m.acid) === JSON.stringify(acid))?.name ?? '';
   const hex = (n: number) => n.toString(16).toUpperCase().padStart(2, '0');
   // re-render when patterns change so the free-slot search stays current
   useGTUltraStore((s) => s.patternData);
@@ -112,6 +130,43 @@ export const Sid303Panel: React.FC<{ slot: number }> = ({ slot }) => {
           <div className="text-[10px] font-mono text-text-muted leading-relaxed">
             <div>Devil Fish on the SID: accents get their own decay and a cutoff sweep that rises before it falls; Soft Attack slows normal notes only.</div>
             <div>Filter Modulation moves the cutoff once per player frame (25 Hz), not at audio rate. Overdrive, Filter Tracking and Muffler are not possible on one SID voice and are left out.</div>
+          </div>
+        </>
+      )}
+      <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono text-text-secondary">
+        <span>Acid Mode</span>
+        <CustomSelect value={acidMode} placeholder={acid ? 'Custom' : 'Off'} options={ACID_MODE_OPTIONS}
+          onChange={(name) => {
+            const mode = ACID_MODES.find((m) => m.name === name);
+            if (mode) write({ cfg: { ...cfg, ...mode.knobs, acid: mode.acid }, voice });
+          }} />
+        <Button size="sm" variant={acid ? 'default' : 'primary'} onClick={() => setAcid(null)}>Off</Button>
+        <Button size="sm" variant={acid ? 'primary' : 'default'} onClick={() => setAcid({})}>On</Button>
+      </div>
+      {acid && (
+        <>
+          <div className="flex flex-wrap items-end gap-4">
+            {ACID_KNOBS.map(([key, label]) => (
+              <Knob key={key} label={label} size="md" min={0} max={1} value={acid[key]} onChange={(v) => setAcid({ [key]: v })} />
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono text-text-secondary">
+            <span>Filter Output</span>
+            {ACID_PASS_BANDS.map((band) => (
+              <Button key={band} size="sm" variant={acid.passBand === band ? 'primary' : 'default'} onClick={() => setAcid({ passBand: band })}>{PASS_BAND_LABELS[band]}</Button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono text-text-secondary">
+            <span>Cutoff Envelope</span>
+            {ACID_ENVELOPES.map((envelope) => (
+              <Button key={envelope} size="sm" variant={acid.envelope === envelope ? 'primary' : 'default'} onClick={() => setAcid({ envelope })}>{ENVELOPE_LABELS[envelope]}</Button>
+            ))}
+            <Button size="sm" variant={acid.accentOnly ? 'primary' : 'default'} onClick={() => setAcid({ accentOnly: !acid.accentOnly })}>Rise On Accents Only</Button>
+            <Button size="sm" variant={acid.sawPulse ? 'primary' : 'default'} onClick={() => setAcid({ sawPulse: !acid.sawPulse })}>Sawtooth + Pulse</Button>
+          </div>
+          <div className="text-[10px] font-mono text-text-muted leading-relaxed">
+            <div>Scream on the SID: Band Pass output, a narrow pulse and a rising cutoff. Band Pass is 6 to 12 dB quieter than Low Pass; Low Pass + Band Pass keeps the bass.</div>
+            <div>A scream needs a long note: tie steps with the slide instruments. The emulated 8580 filter does not self-oscillate or overdrive, so resonance alone cannot scream.</div>
           </div>
         </>
       )}
