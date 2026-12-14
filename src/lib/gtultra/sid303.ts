@@ -389,7 +389,8 @@ export function setSid303Knob(firstSlot: number, key: Sid303KnobKey, value: numb
 /**
  * Bring SID 303 sets saved by an older compiler up to the current patch (gatetimer 0x40 before
  * 625d61cbb8, gate-on firstwave before the filter-onset fix, pre-LMan "303 " names), from the knob values in their names.
- * Runs when a song loads. Returns the first slots it reinstalled.
+ * Also gives SID drum kit instruments saved before the hard restart (gatetimer 0x41) gatetimer 0x02.
+ * Runs when a song loads. Returns the 303 first slots it reinstalled, then the kit slots it changed.
  */
 export function upgradeSid303Instruments(): number[] {
   const data = useGTUltraStore.getState().instrumentData;
@@ -403,6 +404,24 @@ export function upgradeSid303Instruments(): number[] {
       done.push(s);
     }
     s += 3;
+  }
+  // Kit instruments saved before 62cdace857 carry gatetimer 0x41 (no hard restart), so their noise drums ring.
+  // Only an exact kit instrument (name, envelope, first wave, every table row) gets the hard restart; a user
+  // instrument that merely looks like one is left alone.
+  const kit = new Map(compileSidDrumKit().map(v => [v.name.slice(0, 15), v])); // names are stored clipped to 15 characters
+  const tables = useGTUltraStore.getState().tableData;
+  const rowsAt = (kind: 'wave' | 'pulse' | 'filter', ptr: number, want: Sid303Rows | null) => {
+    if (!want) return ptr === 0;
+    const t = tables[kind];
+    return ptr > 0 && !!t && want.left.every((l, i) => t.left[ptr - 1 + i] === l && t.right[ptr - 1 + i] === want.right[i]);
+  };
+  for (let s = 1; s <= 63; s++) {
+    const x = data[s];
+    const v = x && kit.get(x.name);
+    if (!v || x.gatetimer !== SID303_GATETIMER || x.vibdelay !== 0 || x.ad !== v.ad || x.sr !== v.sr || x.firstwave !== v.firstwave) continue;
+    if (!rowsAt('wave', x.wavePtr, v.wave) || !rowsAt('pulse', x.pulsePtr, v.pulse) || !rowsAt('filter', x.filterPtr, v.filter)) continue;
+    createGoatTrackerAdapter(s).writeInstrument({ gatetimer: SID_DRUM_GATETIMER });
+    done.push(s);
   }
   return done;
 }

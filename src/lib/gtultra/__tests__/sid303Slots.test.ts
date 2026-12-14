@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 vi.mock('@engine/ToneEngine', () => import('@/test/mocks/silentToneEngine'));
 import { useGTUltraStore, type GTInstrumentView } from '@/stores/useGTUltraStore';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
-import { createSid303, findFreeSid303Slot, getSid303, upgradeSid303Instruments, DEFAULT_SID303, SID303_GATETIMER } from '../sid303';
+import { createSid303, createSidDrumKit, findFreeSid303Slot, getSid303, upgradeSid303Instruments, DEFAULT_SID303, SID303_GATETIMER, SID_DRUM_GATETIMER, SID_DRUM_KIT_SIZE } from '../sid303';
 
 const empty = (): GTInstrumentView => ({ ad: 0, sr: 0, vibdelay: 0, gatetimer: 0, firstwave: 0, name: '', wavePtr: 0, pulsePtr: 0, filterPtr: 0, speedPtr: 0 });
 const table = () => ({ left: new Uint8Array(255), right: new Uint8Array(255) });
@@ -109,5 +109,34 @@ describe('SID 303 sets from older songs', () => {
       expect(x.firstwave).toBe(0x20);
     }
     expect(useGTUltraStore.getState().instrumentData.slice(1, 5).map(x => x.gatetimer)).toEqual([0, 0, 0, 0]); // the song's own instruments untouched
+  });
+
+  it('a drum kit saved before the hard restart (gatetimer 0x41) gets 0x02 on load; look-alike user instruments stay', () => {
+    const made = createSidDrumKit()!;
+    const kitSlots = Array.from({ length: SID_DRUM_KIT_SIZE }, (_, i) => made.slot + i);
+    expect(upgradeSid303Instruments()).toEqual([]); // current kit: nothing to do
+    // Pre-62cdace857 kit: identical bytes, gatetimer 0x41. Slot 1 is a user copy of the kick with one table row changed,
+    // slot 2 a user instrument named like the hat with its own envelope, slot 3 a 0x41 instrument with no kit name.
+    const s = useGTUltraStore.getState();
+    const kick = s.instrumentData[made.slot];
+    const wave = { left: s.tableData.wave.left.slice(), right: s.tableData.wave.right.slice() };
+    const len = 6;
+    wave.left.set(wave.left.slice(kick.wavePtr - 1, kick.wavePtr - 1 + len), 200);
+    wave.right.set(wave.right.slice(kick.wavePtr - 1, kick.wavePtr - 1 + len), 200);
+    wave.right[201] ^= 1;
+    useGTUltraStore.setState({
+      tableData: { ...s.tableData, wave },
+      instrumentData: s.instrumentData.map((x, i) => {
+        if (kitSlots.includes(i)) return { ...x, gatetimer: SID303_GATETIMER };
+        if (i === 1) return { ...kick, gatetimer: SID303_GATETIMER, wavePtr: 201 };
+        if (i === 2) return { ...s.instrumentData[made.slot + 1], gatetimer: SID303_GATETIMER, ad: 0xa2 };
+        if (i === 3) return { ...x, gatetimer: SID303_GATETIMER };
+        return x;
+      }),
+    });
+    expect(upgradeSid303Instruments()).toEqual(kitSlots);
+    const after = useGTUltraStore.getState().instrumentData;
+    for (const i of kitSlots) expect(after[i].gatetimer).toBe(SID_DRUM_GATETIMER);
+    expect([1, 2, 3].map(i => after[i].gatetimer)).toEqual([SID303_GATETIMER, SID303_GATETIMER, SID303_GATETIMER]);
   });
 });

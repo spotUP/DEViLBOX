@@ -29,7 +29,7 @@ import { sidModelIndexFor } from '@/lib/sid/SIDHeaderParser';
 function populateInstrumentStore(): void {
   // Wait for WASM instrument data callbacks (63 instruments sent individually)
   setTimeout(() => {
-    // SID 303 sets saved by an older compiler (gatetimer 0x40, gate-on firstwave) get the current patch.
+    // SID 303 sets saved by an older compiler (gatetimer 0x40, gate-on firstwave) get the current patch; old kit drums get the hard restart.
     upgradeSid303Instruments();
     const gtStore = useGTUltraStore.getState();
     const instruments = gtStore.buildInstrumentConfigs();
