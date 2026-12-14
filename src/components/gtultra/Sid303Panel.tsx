@@ -6,15 +6,13 @@ import React, { useRef, useState } from 'react';
 import { Knob } from '@components/controls/Knob';
 import { Button } from '@components/ui/Button';
 import { useGTUltraStore } from '@stores/useGTUltraStore';
-import { DEFAULT_SID303, getSid303, installSid303, type Sid303Config } from '@/lib/gtultra/sid303';
+import { DEFAULT_SID303, createSid303, findFreeSid303Slot, getSid303, installSid303, type Sid303Config } from '@/lib/gtultra/sid303';
 
 type KnobKey = Exclude<keyof Sid303Config, 'waveform'>;
 const KNOBS: Array<[KnobKey, string]> = [
   ['cutoff', 'Cutoff'], ['resonance', 'Resonance'], ['envMod', 'Envelope Modulation'], ['decay', 'Decay'],
   ['accent', 'Accent'], ['slideTime', 'Slide Time'], ['gateLength', 'Gate Length'],
 ];
-const LAST_FIRST_SLOT = 60; // four slots, GoatTracker has instruments 1..63
-
 export const Sid303Panel: React.FC<{ slot: number }> = ({ slot }) => {
   const known = getSid303(slot);
   const [cfg, setCfg] = useState<Sid303Config>(known?.cfg ?? DEFAULT_SID303);
@@ -26,17 +24,27 @@ export const Sid303Panel: React.FC<{ slot: number }> = ({ slot }) => {
     setSpeedPtr(installSid303(slot, next.cfg, next.voice));
   };
   const hex = (n: number) => n.toString(16).toUpperCase().padStart(2, '0');
+  // re-render when the song changes so the free-slot search stays current
+  useGTUltraStore((s) => s.instrumentData);
+  useGTUltraStore((s) => s.patternData);
 
-  if (slot < 1 || slot > LAST_FIRST_SLOT) {
-    return <div className="p-4 text-[10px] font-mono text-text-muted">Select an instrument from 01 to {hex(LAST_FIRST_SLOT)}: the SID 303 needs four instrument slots.</div>;
-  }
   if (speedPtr < 0) {
+    const free = findFreeSid303Slot();
+    const create = () => {
+      const made = createSid303(state.current.cfg, state.current.voice);
+      if (!made) return;
+      if (made.slot === slot) setSpeedPtr(made.speedPtr); else useGTUltraStore.getState().setCurrentInstrument(made.slot);
+    };
     return (
       <div className="p-4 flex flex-col gap-3 items-start">
         <div className="text-[10px] font-mono text-text-secondary">
-          The SID 303 writes instruments {hex(slot)} to {hex(slot + 3)} and their wave, pulse, filter and speed table rows. Existing data in those four instruments is replaced.
+          {free
+            ? `The SID 303 uses four empty instruments, ${hex(free)} to ${hex(free + 3)}, and free wave, pulse, filter and speed table rows. Nothing in the song is overwritten.`
+            : 'No room for a SID 303: it needs four empty instruments in a row (no name, no tables, no envelope, not used in any pattern). Clear four instruments to make room.'}
         </div>
-        <Button variant="primary" size="sm" onClick={() => write(state.current)}>Create SID 303 in instruments {hex(slot)} to {hex(slot + 3)}</Button>
+        <Button variant="primary" size="sm" disabled={!free} onClick={create}>
+          {free ? `Create SID 303 in instruments ${hex(free)} to ${hex(free + 3)}` : 'Create SID 303'}
+        </Button>
       </div>
     );
   }

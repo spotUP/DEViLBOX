@@ -15,6 +15,7 @@ import { useGTUltraStore } from '@/stores/useGTUltraStore';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { GTUltraEngine } from './GTUltraEngine';
+import { mirrorGTInstrument } from '@/lib/gtultra/gtDesignerAdapter';
 import { getGTUltraASIDBridge } from './GTUltraASIDBridge';
 import { getSIDHardwareManager } from '@/lib/sid/SIDHardwareManager';
 import { setFormatPlaybackRow } from '@engine/FormatPlaybackState';
@@ -117,28 +118,7 @@ async function setup(): Promise<GTUltraEngine | null> {
     onOrderData: (channel, data) => useGTUltraStore.getState().updateOrderData(channel, data),
     onInstrumentData: (instrument, data) => {
       useGTUltraStore.getState().updateInstrumentData(instrument, data);
-      // Sync to DEViLBOX instrument store
-      const instStore = useInstrumentStore.getState();
-      const existing = instStore.instruments.find(i => i.id === instrument);
-      if (existing && existing.synthType === 'GTUltraSynth') {
-        const instView = useGTUltraStore.getState().instrumentData[instrument];
-        if (instView) {
-          instStore.updateInstrument(instrument, {
-            gtUltra: {
-              ad: instView.ad,
-              sr: instView.sr,
-              vibdelay: instView.vibdelay,
-              gatetimer: instView.gatetimer,
-              firstwave: instView.firstwave,
-              name: instView.name || '',
-              wavePtr: instView.wavePtr,
-              pulsePtr: instView.pulsePtr,
-              filterPtr: instView.filterPtr,
-              speedPtr: instView.speedPtr,
-            },
-          });
-        }
-      }
+      mirrorGTInstrument(instrument, false);
     },
     onTableData: (tableType, left, right) => useGTUltraStore.getState().updateTableData(tableType, left, right),
     onSidRegisters: (sidIdx, data) => useGTUltraStore.getState().updateSidRegisters(sidIdx, data),

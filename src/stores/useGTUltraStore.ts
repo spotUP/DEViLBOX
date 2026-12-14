@@ -575,40 +575,46 @@ export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
 
     for (let i = 1; i <= 63; i++) {
       const inst = instrumentData[i];
-      if (!inst) continue;
-      // Skip empty instruments — keep if ANY meaningful data is present
-      const hasEnvelope = inst.ad !== 0 || inst.sr !== 0;
-      const hasWave = inst.firstwave !== 0 || inst.wavePtr !== 0;
-      const hasTables = inst.pulsePtr !== 0 || inst.filterPtr !== 0 || inst.speedPtr !== 0;
-      const hasName = inst.name && inst.name.trim() !== '' && !inst.name.startsWith('Instrument ');
-      if (!hasEnvelope && !hasWave && !hasTables && !hasName) continue;
-
-      configs.push({
-        id: i,
-        name: inst.name?.trim() || '',
-        type: 'synth',
-        synthType: 'GTUltraSynth',
-        volume: 0,
-        pan: 0,
-        effects: [],
-        gtUltra: {
-          ad: inst.ad,
-          sr: inst.sr,
-          vibdelay: inst.vibdelay,
-          gatetimer: inst.gatetimer,
-          firstwave: inst.firstwave,
-          name: inst.name || '',
-          wavePtr: inst.wavePtr,
-          pulsePtr: inst.pulsePtr,
-          filterPtr: inst.filterPtr,
-          speedPtr: inst.speedPtr,
-        },
-      });
+      if (inst && !isGTInstrumentEmpty(inst)) configs.push(gtInstrumentConfig(i, inst));
     }
 
     return configs;
   },
 }));
+
+/** No envelope, waveform, table pointer or real name (GoatTracker's "Instrument N" placeholder counts as none). */
+export function isGTInstrumentEmpty(inst: GTInstrumentView): boolean {
+  const hasEnvelope = inst.ad !== 0 || inst.sr !== 0;
+  const hasWave = inst.firstwave !== 0 || inst.wavePtr !== 0;
+  const hasTables = inst.pulsePtr !== 0 || inst.filterPtr !== 0 || inst.speedPtr !== 0;
+  const hasName = !!inst.name && inst.name.trim() !== '' && !inst.name.startsWith('Instrument ');
+  return !hasEnvelope && !hasWave && !hasTables && !hasName;
+}
+
+/** The DEViLBOX instrument-list entry for GoatTracker instrument `id`. */
+export function gtInstrumentConfig(id: number, inst: GTInstrumentView): InstrumentConfig {
+  return {
+    id,
+    name: inst.name?.trim() || '',
+    type: 'synth',
+    synthType: 'GTUltraSynth',
+    volume: 0,
+    pan: 0,
+    effects: [],
+    gtUltra: {
+      ad: inst.ad,
+      sr: inst.sr,
+      vibdelay: inst.vibdelay,
+      gatetimer: inst.gatetimer,
+      firstwave: inst.firstwave,
+      name: inst.name || '',
+      wavePtr: inst.wavePtr,
+      pulsePtr: inst.pulsePtr,
+      filterPtr: inst.filterPtr,
+      speedPtr: inst.speedPtr,
+    },
+  };
+}
 
 /** Push the changed fields of a GTUltra instrument to the running engine (editor edits; the store write is the caller's). */
 export function pushGTUltraInstrument(id: number, config: GTUltraConfig, updates: Partial<GTUltraConfig>): void {

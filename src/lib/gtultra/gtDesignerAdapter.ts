@@ -3,7 +3,8 @@
  * Reads useGTUltraStore on every call (no stale closures) and mirrors each engine write
  * into the store at once, because the worker refresh round trip is async.
  */
-import { useGTUltraStore, type GTInstrumentView } from '@/stores/useGTUltraStore';
+import { useGTUltraStore, gtInstrumentConfig, isGTInstrumentEmpty, type GTInstrumentView } from '@/stores/useGTUltraStore';
+import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { allocateSequence } from './gtTableMemory';
 import type {
   SidDesignerAdapter, SidDesignerInstrument, SidInstrumentPatch, SidTableBytes, SidTableKind,
@@ -23,6 +24,29 @@ function patchInstrument(inst: number, patch: Partial<GTInstrumentView>): void {
     if (instrumentData[inst]) instrumentData[inst] = { ...instrumentData[inst], ...patch };
     return { instrumentData };
   });
+  mirrorGTInstrument(inst, true);
+}
+
+/**
+ * Copy GoatTracker instrument `id` from useGTUltraStore into the DEViLBOX instrument list
+ * (what the instrument panel and MCP get_instrument read). `addMissing` lists a slot that
+ * was empty until now; the engine read-back passes false and leaves song loading to loadInstruments.
+ */
+export function mirrorGTInstrument(id: number, addMissing: boolean): void {
+  const view = useGTUltraStore.getState().instrumentData[id];
+  if (!view || id < 1 || id > 63) return;
+  const list = useInstrumentStore.getState();
+  const existing = list.instruments.find(i => i.id === id);
+  const cfg = gtInstrumentConfig(id, view);
+  if (existing?.synthType === 'GTUltraSynth') list.updateInstrument(id, { name: cfg.name, gtUltra: cfg.gtUltra });
+  else if (!existing && addMissing && !isGTInstrumentEmpty(view)) list.addInstrument(cfg);
+}
+
+/** Rename GoatTracker instrument `inst` (16-byte name field: at most 15 characters plus the terminator). */
+export function writeGTInstrumentName(inst: number, name: string): void {
+  const clipped = name.slice(0, 15);
+  useGTUltraStore.getState().engine?.setInstrumentName(inst, clipped);
+  patchInstrument(inst, { name: clipped });
 }
 
 function writeRows(kind: SidTableKind, rows: Array<[row: number, l: number, r: number]>): void {

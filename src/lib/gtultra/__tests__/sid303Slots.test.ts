@@ -1,0 +1,92 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+
+vi.mock('@/engine/ToneEngine', () => {
+  const engine = new Proxy({}, { get: () => () => Promise.resolve() });
+  return { getToneEngine: () => engine };
+});
+import { useGTUltraStore, type GTInstrumentView } from '@/stores/useGTUltraStore';
+import { useInstrumentStore } from '@/stores/useInstrumentStore';
+import { createSid303, findFreeSid303Slot, getSid303, DEFAULT_SID303 } from '../sid303';
+
+const empty = (): GTInstrumentView => ({ ad: 0, sr: 0, vibdelay: 0, gatetimer: 0, firstwave: 0, name: '', wavePtr: 0, pulsePtr: 0, filterPtr: 0, speedPtr: 0 });
+const table = () => ({ left: new Uint8Array(255), right: new Uint8Array(255) });
+
+/** Song with instruments 1-4 in use, each with a two-row wave program and a filter program. */
+function loadSong(): void {
+  const instrumentData = Array.from({ length: 64 }, empty);
+  const wave = table(), filter = table(), pulse = table(), speed = table();
+  for (let i = 1; i <= 4; i++) {
+    instrumentData[i] = { ...empty(), ad: 0x0a, sr: 0xa9, firstwave: 0x41, name: `Lead ${i}`, wavePtr: i * 2 - 1, filterPtr: i * 2 - 1 };
+    wave.left[i * 2 - 2] = 0x41; wave.right[i * 2 - 2] = 0x80; wave.left[i * 2 - 1] = 0xff;
+    filter.left[i * 2 - 2] = 0x90; filter.right[i * 2 - 2] = 0xf1; filter.left[i * 2 - 1] = 0xff;
+  }
+  speed.left[0] = 0x01; speed.right[0] = 0x20; // vibrato row in use
+  useGTUltraStore.setState({ engine: null, sidModel: 1, instrumentData, tableData: { wave, pulse, filter, speed }, patternData: new Map() });
+}
+
+const snapshot = () => {
+  const s = useGTUltraStore.getState();
+  return JSON.stringify({
+    inst: s.instrumentData.slice(1, 5),
+    tables: Object.fromEntries(Object.entries(s.tableData).map(([k, t]) => [k, [Array.from(t.left), Array.from(t.right)]])),
+  });
+};
+
+describe('SID 303 Create picks free slots', () => {
+  beforeEach(loadSong);
+
+  it('song with instruments 1-4: Create uses 5-8 and leaves 1-4 and their table rows byte-identical', () => {
+    const before = snapshot();
+    const s0 = useGTUltraStore.getState();
+    const usedRows = (k: 'wave' | 'filter' | 'speed') => Array.from(s0.tableData[k].left).map((l, r) => l || s0.tableData[k].right[r] ? r : -1).filter(r => r >= 0);
+    const used = { wave: usedRows('wave'), filter: usedRows('filter'), speed: usedRows('speed') };
+    const made = createSid303(DEFAULT_SID303, 0);
+    expect(made?.slot).toBe(5);
+    const s = useGTUltraStore.getState();
+    for (const k of ['wave', 'filter', 'speed'] as const) {
+      for (const r of used[k]) {
+        expect(s.tableData[k].left[r]).toBe(s0.tableData[k].left[r]);
+        expect(s.tableData[k].right[r]).toBe(s0.tableData[k].right[r]);
+      }
+    }
+    expect(JSON.parse(snapshot()).inst).toEqual(JSON.parse(before).inst);
+    for (let i = 5; i <= 8; i++) expect(s.instrumentData[i].filterPtr).toBeGreaterThan(8); // after the song's own rows
+    expect(made!.speedPtr).toBe(2); // speed row 1 belongs to the song
+  });
+
+  it('skips a slot a pattern plays even when its instrument data is empty', () => {
+    const data = new Uint8Array(4 * 4);
+    data[1] = 6; // row 0 plays instrument 6
+    useGTUltraStore.setState({ patternData: new Map([[0, { length: 4, data }]]) });
+    expect(findFreeSid303Slot()).toBe(7);
+  });
+
+  it('no run of four empty slots: nothing to create', () => {
+    const instrumentData = useGTUltraStore.getState().instrumentData.map((x, i) => (i % 4 === 0 ? { ...x, name: 'X' } : x));
+    useGTUltraStore.setState({ instrumentData });
+    expect(findFreeSid303Slot()).toBe(0);
+    expect(createSid303(DEFAULT_SID303, 0)).toBeNull();
+  });
+
+  it('knob values travel in the instrument names, so they are saved with the song', () => {
+    const cfg = { ...DEFAULT_SID303, waveform: 'square' as const, cutoff: 0.25, resonance: 1, accent: 0.5 };
+    const made = createSid303(cfg, 2)!;
+    const names = useGTUltraStore.getState().instrumentData.slice(made.slot, made.slot + 4).map(i => i.name);
+    for (const n of names) expect(n.length).toBeLessThanOrEqual(15);
+    const back = getSid303(made.slot)!;
+    expect(back.voice).toBe(2);
+    expect(back.cfg.waveform).toBe('square');
+    expect(back.cfg.cutoff).toBeCloseTo(0.25, 2);
+    expect(back.cfg.resonance).toBe(1);
+  });
+
+  it('Create mirrors the four instruments into the instrument list (MCP get_instrument)', () => {
+    const made = createSid303(DEFAULT_SID303, 0)!;
+    const gt = useGTUltraStore.getState().instrumentData[made.slot + 1];
+    const listed = useInstrumentStore.getState().instruments.find(i => i.id === made.slot + 1);
+    expect(listed?.synthType).toBe('GTUltraSynth');
+    expect(listed?.gtUltra?.ad).toBe(gt.ad);
+    expect(listed?.gtUltra?.filterPtr).toBe(gt.filterPtr);
+    expect(listed?.name).toBe(gt.name);
+  });
+});

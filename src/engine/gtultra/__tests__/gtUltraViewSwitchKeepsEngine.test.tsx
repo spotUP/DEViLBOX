@@ -23,10 +23,12 @@ describe('GT Ultra view switch', () => {
     const daw = renderHook(() => useGTUltraEngineInit());
     vi.runAllTimers();
     expect(stop).not.toHaveBeenCalled();
-    expect(start).toHaveBeenCalledTimes(1);
+    // since f307edc621 every mount asks for the engine (startGTUltraEngine reuses a live one)
+    // and no view unmount disposes it, so Grid, Piano Roll and Matrix keep playing
+    expect(start).toHaveBeenCalledTimes(2);
 
     daw.unmount();
     vi.runAllTimers();
-    expect(stop).toHaveBeenCalledTimes(1);
+    expect(stop).not.toHaveBeenCalled();
   });
 });

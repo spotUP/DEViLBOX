@@ -12,8 +12,8 @@
  * tone portamento (command 3) with the speed pointer; GoatTracker then keeps the gate and
  * does not restart the filter program, like the 303.
  */
-import { createGoatTrackerAdapter } from './gtDesignerAdapter';
-import { useGTUltraStore } from '@/stores/useGTUltraStore';
+import { createGoatTrackerAdapter, writeGTInstrumentName } from './gtDesignerAdapter';
+import { useGTUltraStore, isGTInstrumentEmpty } from '@/stores/useGTUltraStore';
 
 /** All values 0..1, same normalisation as the DB303 knobs. */
 export interface Sid303Config {
@@ -134,16 +134,69 @@ export function sid303Step(firstSlot: number, speedPtr: number, step: { accent?:
   };
 }
 
-// shortcut: session memory only, the song file stores the compiled tables, not the knob values;
-// upgrade to a song-side chunk when a reloaded song must reopen with its knobs.
-const installed = new Map<number, { cfg: Sid303Config; voice: number }>();
-/** Knob values last written to this slot in this session, if any. */
-export const getSid303 = (firstSlot: number) => installed.get(firstSlot);
+const KNOB_KEYS = ['cutoff', 'resonance', 'envMod', 'decay', 'accent', 'slideTime', 'gateLength'] as const;
+const hex2 = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).toUpperCase().padStart(2, '0');
+/**
+ * The knob values ride in the four instrument names, the only free-text field a .sng keeps,
+ * so a saved song reopens with its knobs: "303 ccrreedd" (cutoff, resonance, envelope
+ * modulation, decay), "303A aassggw" (accent, slide, gate, waveform*4 + filter channel).
+ */
+function sid303Names(cfg: Sid303Config, voice: number): [string, string, string, string] {
+  const k = KNOB_KEYS.map(key => hex2(cfg[key]));
+  const wv = ((cfg.waveform === 'square' ? 4 : 0) | (voice & 3)).toString(16).toUpperCase();
+  return [`303 ${k.slice(0, 4).join('')}`, `303A ${k.slice(4).join('')}${wv}`, '303 Slide', '303A Slide'];
+}
 
-/** Write the patch into GoatTracker instrument slots firstSlot..firstSlot+3. Returns the speed pointer for slides (0 = tables full). */
+/** Knob values of the SID 303 whose first instrument is `firstSlot`, read back from the instrument names; undefined if it is not one. */
+export function getSid303(firstSlot: number): { cfg: Sid303Config; voice: number } | undefined {
+  const data = useGTUltraStore.getState().instrumentData;
+  const a = /^303 ([0-9A-F]{8})$/.exec(data[firstSlot]?.name ?? '');
+  const b = /^303A ([0-9A-F]{6})([0-7])$/.exec(data[firstSlot + 1]?.name ?? '');
+  if (!a || !b) return undefined;
+  const bytes = (a[1] + b[1]).match(/../g)!.map(h => parseInt(h, 16) / 255);
+  const cfg = { ...DEFAULT_SID303 };
+  KNOB_KEYS.forEach((key, i) => { cfg[key] = bytes[i]; });
+  const wv = parseInt(b[2], 16);
+  cfg.waveform = wv & 4 ? 'square' : 'saw';
+  return { cfg, voice: Math.min(2, wv & 3) };
+}
+
+/** Instruments and speed-table rows that pattern cells play (commands 1-4 take a speed-table pointer). */
+function patternRefs(): { instruments: Set<number>; speedRows: Set<number> } {
+  const instruments = new Set<number>(), speedRows = new Set<number>();
+  for (const { length, data } of useGTUltraStore.getState().patternData.values()) {
+    for (let r = 0; r < length && r * 4 + 3 < data.length; r++) {
+      instruments.add(data[r * 4 + 1]);
+      const cmd = data[r * 4 + 2];
+      if (cmd >= 1 && cmd <= 4 && data[r * 4 + 3]) speedRows.add(data[r * 4 + 3]);
+    }
+  }
+  return { instruments, speedRows };
+}
+
+/** First slot of four consecutive empty, unplayed GoatTracker instruments (1..63), or 0 when the song has no such run. */
+export function findFreeSid303Slot(): number {
+  const data = useGTUltraStore.getState().instrumentData;
+  const played = patternRefs().instruments;
+  const free = (i: number) => !!data[i] && isGTInstrumentEmpty(data[i]) && !played.has(i);
+  for (let s = 1; s + 3 <= 63; s++) if (free(s) && free(s + 1) && free(s + 2) && free(s + 3)) return s;
+  return 0;
+}
+
+/** Create a SID 303 in the first free run of four instruments; never overwrites. Null when there is no free run. */
+export function createSid303(cfg: Sid303Config, voice = 0): { slot: number; speedPtr: number } | null {
+  const slot = findFreeSid303Slot();
+  return slot ? { slot, speedPtr: installSid303(slot, cfg, voice) } : null;
+}
+
+/**
+ * Write the patch into GoatTracker instrument slots firstSlot..firstSlot+3, which must be empty
+ * or already this SID 303 (createSid303 finds them). Table rows go only where no other instrument
+ * or loose data sits. Returns the speed pointer for slides (0 = tables full).
+ */
 export function installSid303(firstSlot: number, cfg: Sid303Config, voice = 0): number {
   const voiceMask = 1 << voice;
-  installed.set(firstSlot, { cfg, voice });
+  const names = sid303Names(cfg, voice);
   const model = useGTUltraStore.getState().sidModel as SidChipModel;
   const patch = compileSid303(cfg, model, voiceMask);
   const program = (rows: Sid303Rows) => () => rows;
@@ -159,7 +212,9 @@ export function installSid303(firstSlot: number, cfg: Sid303Config, voice = 0): 
     if (i === 0) {
       if (!speedPtr) {
         const t = a.readTable('speed');
-        speedPtr = Array.from(t.left).findIndex((l, r) => l === 0 && t.right[r] === 0) + 1;
+        const taken = patternRefs().speedRows;
+        useGTUltraStore.getState().instrumentData.forEach(d => taken.add(d.speedPtr));
+        speedPtr = Array.from(t.left).findIndex((l, r) => l === 0 && t.right[r] === 0 && !taken.has(r + 1)) + 1;
       }
       if (speedPtr) {
         a.writeTableByte('speed', 'left', speedPtr - 1, patch.slideSpeed >> 8);
@@ -167,6 +222,7 @@ export function installSid303(firstSlot: number, cfg: Sid303Config, voice = 0): 
       }
     }
     a.setTablePointer('speed', speedPtr);
+    writeGTInstrumentName(firstSlot + i, names[i]);
   });
   return speedPtr;
 }
