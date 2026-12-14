@@ -1040,17 +1040,27 @@ export const useTrackerStore = create<TrackerStore>()(
       // HivelyTracker / AHX: route the grid edit through the Hively editor's
       // own path (native track step + HivelyEngine.setTrackStep + projection
       // to every position sharing the track). One tracker pattern per position.
-      // shortcut: note and instrument only; effects need an inverse of
-      // mapHvlEffect, add it when grid effect edits on Hively are wanted.
+      // Effect columns go back through hvlEffectFromCell (inverse of the importer's mapHvlEffect);
+      // a grid effect HVL has no equivalent for is not written back.
       if (!hivelyEditInFlight && useFormatStore.getState().hivelyNative) {
         const fields = (['note', 'instrument'] as const).filter((k) => cellUpdate[k] !== undefined);
-        if (fields.length) {
-          void import('@/components/hively/hivelyEdit').then(({ editHivelyCell }) => {
-            hivelyEditInFlight = true;
-            try {
-              for (const k of fields) editHivelyCell(patternIndex, channelIndex, rowIndex, k, cellUpdate[k] as number);
-            } finally { hivelyEditInFlight = false; }
-          }).catch(() => { /* Hively editor not loadable */ });
+        const fx1 = cellUpdate.effTyp !== undefined || cellUpdate.eff !== undefined;
+        const fx2 = cellUpdate.effTyp2 !== undefined || cellUpdate.eff2 !== undefined;
+        if (fields.length || fx1 || fx2) {
+          // Read now: an earlier edit's projection may rewrite this cell before the import resolves.
+          const cell = get().patterns[patternIndex]?.channels[channelIndex]?.rows[rowIndex];
+          void Promise.all([import('@/components/hively/hivelyEdit'), import('@/lib/import/formats/HivelyParser')])
+            .then(([{ editHivelyCell }, { hvlEffectFromCell }]) => {
+              const fxValue = (t: number, e: number) => { const h = hvlEffectFromCell(t, e); return h ? (h.fx << 8) | h.fxParam : null; };
+              hivelyEditInFlight = true;
+              try {
+                for (const k of fields) editHivelyCell(patternIndex, channelIndex, rowIndex, k, cellUpdate[k] as number);
+                const v1 = fx1 && cell ? fxValue(cell.effTyp, cell.eff) : null;
+                if (v1 !== null) editHivelyCell(patternIndex, channelIndex, rowIndex, 'fx1', v1);
+                const v2 = fx2 && cell ? fxValue(cell.effTyp2, cell.eff2) : null;
+                if (v2 !== null) editHivelyCell(patternIndex, channelIndex, rowIndex, 'fx2', v2);
+              } finally { hivelyEditInFlight = false; }
+            }).catch(() => { /* Hively editor not loadable */ });
         }
       }
       // Sync edit to PreTracker WASM engine (direct cell write)

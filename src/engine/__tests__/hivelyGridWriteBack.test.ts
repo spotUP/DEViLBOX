@@ -43,4 +43,20 @@ describe('Hively: a grid setCell edit reaches the native track and the engine', 
     expect(setTrackStep.mock.calls[0][1]).toBe(row);
     expect(setTrackStep.mock.calls[0][2]).toBe(note);
   });
+
+  it('writes both effect columns back as HVL effects (inverse of mapHvlEffect)', async () => {
+    setTrackStep.mockClear();
+    const row = 9;
+    const trackIdx = useFormatStore.getState().hivelyNative!.positions[0].track[1];
+    useTrackerStore.getState().setCell(1, row, { effTyp: 0x0A, eff: 0x21 }, 0); // volume slide -> HVL A21
+    useTrackerStore.getState().setCell(1, row, { effTyp2: 0x08, eff2: 0x80 }, 0); // panning -> HVL 780
+
+    await vi.waitFor(() => expect(useFormatStore.getState().hivelyNative!.tracks[trackIdx].steps[row].fxb).toBe(0x7), { timeout: 5000 });
+    const st = useFormatStore.getState().hivelyNative!.tracks[trackIdx].steps[row];
+    expect([st.fx, st.fxParam, st.fxb, st.fxbParam]).toEqual([0xA, 0x21, 0x7, 0x80]);
+    await vi.waitFor(() => expect(setTrackStep).toHaveBeenCalledWith(trackIdx, row, 0, 0, 0xA, 0x21, 0, 0), { timeout: 5000 });
+    // The grid reads back the projection of the native step.
+    const cell = useTrackerStore.getState().patterns[0].channels[1].rows[row];
+    expect([cell.effTyp, cell.eff, cell.effTyp2, cell.eff2]).toEqual([0x0A, 0x21, 0x08, 0x80]);
+  });
 });

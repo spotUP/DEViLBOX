@@ -560,6 +560,22 @@ function mapHvlEffect(hvlFx: number, hvlParam: number): { effTyp: number; eff: n
 }
 
 /**
+ * Inverse of mapHvlEffect for a grid effect column: the HVL fx nibble + parameter a grid effTyp/eff means.
+ * null = the grid effect has no HVL equivalent (the edit is not written back). Effects HVL keeps in other
+ * grid columns (4 Filter Override = flag1, 9 Square Offset = flag2, C Set Volume = volume) are not reached here.
+ */
+export function hvlEffectFromCell(effTyp: number, eff: number): { fx: number; fxParam: number } | null {
+  const param = eff & 0xFF;
+  switch (effTyp) {
+    case 0x00: return param === 0 ? { fx: 0, fxParam: 0 } : null; // empty; XM arpeggio has no HVL effect
+    case 0x08: return { fx: 0x7, fxParam: param }; // Panning -> HVL 7
+    case 0x01: case 0x02: case 0x03: case 0x05: case 0x0A: case 0x0B: case 0x0D: case 0x0E: case 0x0F:
+      return { fx: effTyp, fxParam: param };
+    default: return null;
+  }
+}
+
+/**
  * One Hively track step as the grid cell: the TYPED step note, as HivelyTracker's track editor shows it
  * (HVL note 1 = C-0 = XM note 1; effects map many-to-one onto XM columns). The per-position transpose stays in
  * the position list and is applied only at play time (HivelyEngine, PatternAccessor.getHivelyRow). The ONE projection of a native
