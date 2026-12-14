@@ -133,8 +133,8 @@ function pitchDiff(ref: ChState[][], got: ChState[][], lag: number): PitchDiff[]
       if (a.envHz !== null && x.envHz !== null) {
         d.envBoth = (d.envBoth ?? 0) + 1;
         const ec = 1200 * Math.log2(x.envHz / a.envHz);
-        if (Math.abs(ec) > CENTS_TOL || a.shape !== x.shape) { d.envBad = (d.envBad ?? 0) + 1; d.envFirst ??= `f${t} env ref=${a.envHz.toFixed(1)}Hz/${a.shape} got=${x.envHz.toFixed(1)}Hz/${x.shape}`; }
-      } else if (a.envHz !== null || x.envHz !== null) d.envBad = (d.envBad ?? 0) + 1;
+        if (Math.abs(ec) > CENTS_TOL || a.shape !== x.shape) { if (BAD) console.log(`envbad ch${ch} f${t} ${Math.round(ec)}c ${a.shape}/${x.shape}`); d.envBad = (d.envBad ?? 0) + 1; d.envFirst ??= `f${t} env ref=${a.envHz.toFixed(1)}Hz/${a.shape} got=${x.envHz.toFixed(1)}Hz/${x.shape}`; }
+      } else if (a.envHz !== null || x.envHz !== null) { if (BAD) console.log(`envbad ch${ch} f${t} ${a.envHz === null ? 'got-only' : 'ref-only'}`); d.envBad = (d.envBad ?? 0) + 1; }
       if (a.noise !== null && x.noise !== null && a.noise !== x.noise) d.noiseBad = (d.noiseBad ?? 0) + 1;
       if (a.hz === null || x.hz === null) continue;
       d.both++;
