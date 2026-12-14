@@ -518,6 +518,13 @@ export const useInstrumentStore = create<InstrumentStore>()(
           useEditorStore.getState().setCurrentOctave(inst.defaultOctave!);
         }).catch(() => { /* ignore if store not ready */ });
       }
+      // GoatTracker's keyboard jam and note entry read the GT store's instrument: follow the list selection, or every
+      // key keeps playing slot 1 (the drum kit's kick) whatever SID instrument is picked here.
+      if (inst.synthType === 'GTUltraSynth' && id >= 1 && id <= 63) {
+        import('./useGTUltraStore').then(({ useGTUltraStore }) => {
+          useGTUltraStore.getState().setCurrentInstrument(id);
+        }).catch(() => { /* ignore if store not ready */ });
+      }
       // Auto-enable 303 flag columns when selecting a TB-303/Buzz3o3 instrument
       if (inst.synthType === 'TB303' || inst.synthType === 'Buzz3o3') {
         import('./useEditorStore').then(({ useEditorStore }) => {
