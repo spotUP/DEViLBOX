@@ -45,4 +45,25 @@ describe('fast hex digits', () => {
     handleFormatKey(key('5'), host);
     expect(writes).toEqual([0x02, 0x25]);
   });
+
+  it("the editor's own key handler runs first and keeps hex digits for the cell", () => {
+    const channels: FormatChannel[] = [{ label: 'T', patternLength: 2, rows: [{ v: 0 }, { v: 0 }] }];
+    const writes: number[] = [];
+    const ownKeys: Array<[string, number]> = [];
+    const host: FormatKeyHost = {
+      columns: [{ key: 'v', label: 'v', charWidth: 1, type: 'hex', hexDigits: 1, color: 'x', emptyColor: 'x', emptyValue: 0, formatter: String }],
+      channels, alwaysWrites: true, isPlaying: () => false, playbackRow: () => 0,
+      getCursor: () => ({ channelIndex: 0, rowIndex: 1, columnIndex: 0 }), setCursor: () => {},
+      getSelection: () => null, setSelection: () => {},
+      onCellChange: (_c, _r, _k, value) => { writes.push(value); },
+      onKey: (e, cursor) => { if (e.key !== 'Enter') return false; ownKeys.push([e.key, cursor.rowIndex]); return true; },
+      copy: () => {}, clearSelection: () => {}, paste: () => {}, transpose: () => {},
+      hexTyped: { current: null }, heldArrow: { current: null }, arrowRaf: { current: 0 },
+    };
+    const key = (k: string) => ({ key: k, preventDefault: () => {}, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, repeat: false }) as unknown as KeyboardEvent;
+    handleFormatKey(key('Enter'), host);
+    handleFormatKey(key('1'), host);
+    expect(ownKeys).toEqual([['Enter', 1]]);
+    expect(writes).toEqual([1]);
+  });
 });

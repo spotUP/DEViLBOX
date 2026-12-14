@@ -14,6 +14,8 @@ import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import { EnvelopeVisualization, ParamSection, PARAM_LABEL } from '@components/instruments/shared';
 import { Toggle } from '@components/controls/Toggle';
 import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
+import { useThemeStore } from '@stores';
+import { gridRowUnits, DEFAULT_GRID_ROW_UNITS } from '@stores/formatTheme';
 import {
   HIVELY_PERFLIST_COLUMNS,
   hivelyPerfListToFormatChannel,
@@ -25,6 +27,9 @@ interface HivelyControlsProps {
   instrumentId: number;
   onChange: (updates: Partial<HivelyConfig>) => void;
 }
+
+/** Channel header plus column label row of the format grid, in px. */
+const PERF_HEADER_PX = 50;
 
 const WAVE_LENGTH_LABELS = ['4', '8', '16', '32', '64', '128'];
 
@@ -52,6 +57,7 @@ export const HivelyControls: React.FC<HivelyControlsProps> = ({
   config,
   onChange,
 }) => {
+  const perfRowPx = useThemeStore(s => gridRowUnits(s.getCurrentTheme().layers?.font) ?? DEFAULT_GRID_ROW_UNITS);
   const [perfCursorY, setPerfCursorY] = useState(0);
 
   const configRef = useRef(config);
@@ -87,6 +93,18 @@ export const HivelyControls: React.FC<HivelyControlsProps> = ({
     onChange({ performanceList: { ...configRef.current.performanceList, entries } });
     if (perfCursorY >= entries.length) setPerfCursorY(entries.length - 1);
   }, [onChange, perfCursorY]);
+
+  // Enter toggles the Fixed flag of the step at the cursor (HivelyTracker keyref: "In instrument editor: Toggle fixed").
+  const perfListKey = useCallback((e: KeyboardEvent, cursor: { rowIndex: number }, dryRun?: boolean) => {
+    if (e.key !== 'Enter' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return false;
+    const entries = [...configRef.current.performanceList.entries];
+    const entry = entries[cursor.rowIndex];
+    if (!entry) return false;
+    if (dryRun) return true;
+    entries[cursor.rowIndex] = { ...entry, fixed: !entry.fixed };
+    updatePerfList({ entries });
+    return true;
+  }, [updatePerfList]);
 
   const perfListChannels = useMemo(
     () => hivelyPerfListToFormatChannel(config),
@@ -234,7 +252,7 @@ export const HivelyControls: React.FC<HivelyControlsProps> = ({
 
       <ParamSection
         title="Performance Editor"
-        className="flex-1 min-w-[260px]"
+        className="flex-1 min-w-[260px] self-start max-h-full min-h-0"
         actions={<>
           <Button variant="compact" onClick={() => insertPerfRow(perfCursorY)} title="Insert row (Shift+Enter)">
             Insert Row
@@ -244,13 +262,16 @@ export const HivelyControls: React.FC<HivelyControlsProps> = ({
           </Button>
         </>}
       >
-        <div className="flex-1 min-h-[200px]">
+        {/* The grid centres the cursor row, so 2n-1 rows keep all n steps in view wherever the cursor is.
+            Capped by the editor height (max-h-full on the section); the grid scrolls past that. */}
+        <div className="min-h-0" style={{ height: PERF_HEADER_PX + (2 * Math.max(1, config.performanceList.entries.length) - 1) * perfRowPx }}>
           <PatternEditorCanvas
             formatColumns={HIVELY_PERFLIST_COLUMNS}
             formatChannels={perfListChannels}
             formatCurrentRow={0}
             formatIsPlaying={false}
             onFormatCellChange={perfListCellChange}
+            onFormatKey={perfListKey}
             hideVUMeters={true}
           />
         </div>

@@ -188,6 +188,8 @@ interface PatternEditorCanvasProps {
   formatSeparateEditor?: boolean;
   onFormatCellChange?: OnCellChange;
   /** Called when the format cursor moves (row/channel/column). Lets parent sync external state. */
+  /** The editor's own keys, checked before the shared format keys; return true when handled. */
+  onFormatKey?: (e: KeyboardEvent, cursor: FormatCursor, dryRun?: boolean) => boolean;
   onFormatCursorChange?: (cursor: { channelIndex: number; rowIndex: number; columnIndex: number }) => void;
   /** Called with the row the user pressed on in THIS canvas. Unlike onFormatCursorChange (the cursor is shared by every
    *  format canvas on screen) it never fires for a move made in another canvas. A position matrix uses it to seek. */
@@ -224,6 +226,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   formatSeparateEditor = false,
   onFormatCellChange,
   onFormatCursorChange,
+  onFormatKey,
   onFormatRowClick,
   hideVUMeters = false,
   hideAutomationLanes: hideAutoLanesProp = false,
@@ -1302,6 +1305,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       setFormatSelection(v);
     },
     onCellChange: onFormatCellChange,
+    onKey: onFormatKey,
     copy: formatCopySelection,
     clearSelection: formatClearSelection,
     paste: formatPasteClipboard,

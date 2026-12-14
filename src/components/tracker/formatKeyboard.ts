@@ -48,6 +48,9 @@ export interface FormatKeyHost {
   getSelection(): FormatSelection | null;
   setSelection(next: FormatSelection | null | ((prev: FormatSelection | null) => FormatSelection | null)): void;
   onCellChange?: OnCellChange;
+  /** The editor's own row keys (e.g. Enter toggles a step flag); true when the key is its own. Checked first.
+   *  With dryRun it only answers, so the app-wide handler can step aside. */
+  onKey?: (e: KeyboardEvent, cursor: FormatCursor, dryRun?: boolean) => boolean;
   copy(): void;
   clearSelection(): void;
   paste(): void;
@@ -62,6 +65,7 @@ export interface FormatKeyHost {
 export function handleFormatKey(e: KeyboardEvent, host: FormatKeyHost): void {
   const pos = host.getCursor();
   if (!host.columns || !host.channels) return;
+  if (host.onKey?.(e, pos)) { e.preventDefault(); return; }
   // The original tracker's keys win when the editor uses its original scheme (originalFormatKeys.ts).
   if (handleOriginalFormatKey(e, host)) return;
     const chCols = host.channels[pos.channelIndex]?.columns ?? host.columns;
@@ -419,7 +423,11 @@ export function entryModes(host: Pick<FormatKeyHost, 'alwaysWrites' | 'isPlaying
 }
 
 export function attachFormatKeyboard(getHost: () => FormatKeyHost | null): () => void {
-  const ownClaim: KeyClaim = (e) => !!getHost() && formatKeyIsForUs(e) && handleOriginalFormatKey(e, null, true);
+  const ownClaim: KeyClaim = (e) => {
+    const host = getHost();
+    if (!host || !formatKeyIsForUs(e)) return false;
+    return !!host.onKey?.(e, host.getCursor(), true) || handleOriginalFormatKey(e, null, true);
+  };
   const down = (e: KeyboardEvent) => {
     const host = getHost();
     if (!host || !formatKeyIsForUs(e)) return;
