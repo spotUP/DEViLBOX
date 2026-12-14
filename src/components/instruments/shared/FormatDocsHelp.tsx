@@ -8,7 +8,7 @@ import { Button } from '@components/ui/Button';
 import { Modal } from '@components/ui/Modal';
 import { ModalHeader } from '@components/ui/ModalHeader';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
-import { useFormatDocsStore } from '@stores/useFormatDocsStore';
+import { useFormatDocsStore, formatDocsOf } from '@stores/useFormatDocsStore';
 import { formatDisplayName } from '@/lib/formats/EditableFormatRegistry';
 
 const LANGUAGE_NAME = { en: 'English', de: 'German' } as const;
@@ -23,7 +23,7 @@ export const FormatDocsHelp: React.FC = () => {
   useEffect(() => { void useFormatDocsStore.getState().loadIndex(); }, []);
 
   // Docs are keyed by registry id (tools/bundle-format-docs.ts); a native format without a `ui` block still has its own id.
-  const docs = nativeFormatId ? index?.[nativeFormatId] : undefined;
+  const docs = formatDocsOf(index, nativeFormatId);
   const file = docs?.find((d) => d.file === picked)?.file ?? docs?.[0]?.file;
   useEffect(() => {
     if (open && file) void useFormatDocsStore.getState().loadText(file);

@@ -142,9 +142,9 @@ const INSTRUMENT_NAME_LENGTHS: Readonly<Record<string, number>> = {
   jxs: 31, // jxsInstrument.ts, 32-byte field with a terminator
 };
 
-/** The song's own registry id: most native formats have no `ui` block, so the active id is read before the capability resolution drops it. */
+/** The song's own registry id: most native formats have no `ui` block, so the active id and the editor mode's id are read around the capability resolution that drops them. */
 export function nativeFormatId(input: SongCapabilityInput): string | null {
-  return input.activeFormatId || resolveCapabilityFormatId(input);
+  return input.activeFormatId || resolveCapabilityFormatId(input) || formatIdOfMode(input.editorMode) || null;
 }
 
 /** Longest instrument name the song's format stores, null = no limit (blank project, unknown format, no fixed field). */

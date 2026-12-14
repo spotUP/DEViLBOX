@@ -8,6 +8,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { getEditableFormat } from '@/lib/formats/EditableFormatRegistry';
 import { songCapabilities } from '@/lib/formats/songCapabilities';
+import { formatDocsOf } from '@stores/useFormatDocsStore';
+import type { FormatDocEntry } from '@/lib/formatDocs/convert';
 
 const index = JSON.parse(readFileSync(join(__dirname, '../../../../public/data/format-docs/index.json'), 'utf8')) as Record<string, unknown>;
 
@@ -30,6 +32,29 @@ describe('format docs index ids', () => {
   it('resolves classic-container songs (no layout id) to their ui id', () => {
     expect(songCapabilities({ songFormat: 'XM' }).nativeFormatId).toBe('xm');
     expect(songCapabilities({ songFormat: 'AHX' }).nativeFormatId).toBe('hively');
+  });
+});
+
+describe('format pattern editors reach their docs', () => {
+  const docsIndex = index as Record<string, FormatDocEntry[]>;
+  const docsOfMode = (editorMode: string, activeFormatId: string | null = null) =>
+    formatDocsOf(docsIndex, songCapabilities({ editorMode: editorMode as never, activeFormatId }).nativeFormatId)?.length ?? 0;
+
+  // A song without a layout id (New Song, restored session, AHX classic container) still opens its editor's manual.
+  it.each(['hively', 'klystrack', 'jamcracker', 'musicline', 'tfmx'])('%s editor without a layout id', (mode) => {
+    expect(docsOfMode(mode)).toBeGreaterThan(0);
+  });
+
+  it.each([['hively', 'hivelyHVL'], ['hively', 'hivelyAHX'], ['jamcracker', 'jamCracker'], ['musicline', 'musicLine'], ['klystrack', 'klystrack'], ['tfmx', 'tfmx']])(
+    '%s editor with layout id %s', (mode, id) => expect(docsOfMode(mode, id)).toBeGreaterThan(0));
+
+  it('AHX classic container reaches the Hively manual', () => {
+    expect(formatDocsOf(docsIndex, songCapabilities({ songFormat: 'AHX' }).nativeFormatId)?.length).toBeGreaterThan(0);
+  });
+
+  // No bundled manual: these editors show no Help button.
+  it.each(['goattracker', 'sidfactory2', 'cheesecutter', 'furnace', 'maxtrax', 'suntronic', 'sc68'])('%s editor has no docs', (mode) => {
+    expect(docsOfMode(mode)).toBe(0);
   });
 });
 

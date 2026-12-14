@@ -11,6 +11,14 @@ interface FormatDocsState {
   loadText: (file: string) => Promise<void>;
 }
 
+/** Editor-mode format ids whose docs sit under another registry id. Mode 'hively' covers HVL and AHX; without a layout to tell them apart it gets the HivelyTracker (HVL) manual. */
+const DOCS_ALIASES: Readonly<Record<string, string>> = { hively: 'hivelyHVL' };
+
+/** The bundled manuals of a format id (useSongCapabilities().nativeFormatId), undefined when it has none. */
+export function formatDocsOf(index: Record<string, FormatDocEntry[]> | null, id: string | null): FormatDocEntry[] | undefined {
+  return id ? index?.[id] ?? index?.[DOCS_ALIASES[id] ?? ''] : undefined;
+}
+
 let indexRequested = false;
 const textsRequested = new Set<string>();
 
