@@ -1,6 +1,6 @@
-ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ
+─────────────────────────────────────────────────────
 DELUSION DIGITAL MUSIC FILEFORMAT  V0.16B1 (25/12/93)
-ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ
+─────────────────────────────────────────────────────
 
 Sorry dudes, some stuff is still in German, but who carez ;-)
 Will be converted to English soon.... Ask us for probz
@@ -9,7 +9,7 @@ Will be converted to English soon.... Ask us for probz
 EXTENSION IS  ".DMF"
 
 Header [DDMF]:
-ÍÍÍÍÍÍÍÍÍÍÍÍÍÍ
+══════════════
              ID                   "DDMF"                   4   BYTES
              VERSION              current is 04            1   BYTE
              TRACKER NAME         ex. "XTRACKER" ;-)       8   BYTES
@@ -20,13 +20,13 @@ Header [DDMF]:
 
 
 InfoHeader [INFO]:
-ÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ
+══════════════════
              ID                   "INFO"                   4   BYTES
              INFO_SIZE            Jump Bytes to next Block 1   LONGINT
 
 
 Composer Message [CMSG]:
-ÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ
+════════════════════════
              ID                   "CMSG"                    4  BYTES
              MSG_SIZE             Jump Bytes to next Block  1  LONGINT
              Filler                                         1  BYTE
@@ -34,7 +34,7 @@ Composer Message [CMSG]:
 
 
 Sequencer [SEQU]:
-ÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ
+═════════════════
              ID                   "SEQU"
              SEQU_SIZE            Jump Bytes to next Block 1   LONGINT
              SEQU LOOP START                               1   WORD
@@ -43,7 +43,7 @@ Sequencer [SEQU]:
 
 
 Pattern [PATT]:
-ÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ
+═══════════════
 
              ID                   "PATT"                   4   BYTES
              PATT_SIZE            Jump Bytes to next Block 1   LONGINT
@@ -54,9 +54,9 @@ Pattern [PATT]:
 For 1 to MAX PATTERN:
 
                TRACK ENTRYS         Tracks (max.32)          1   BYTE
-               BEAT                 HI³LOW                   1   BYTE
-                                     ³  ³
-                    Ticks per Beat ÄÄÙ  ÀÄÄ Beats per Measure
+               BEAT                 HI│LOW                   1   BYTE
+                                     │  │
+                    Ticks per Beat ──┘  └── Beats per Measure
 
                MAX TICK             Ticks the Pattern is     1   WORD
                                     long. (max. 512)
@@ -69,37 +69,37 @@ Track Datastream: <Global Track> ((<Info byte> <X Data bytes>) * MAX Tracks)
                       ...
 
 GLOBAL TRACK
-ÄÄÄÄÄÄÄÄÄÄÄÄÄ
+─────────────
 
                 EFFECT               the global effect        1   BYTE
                 DATA                 the data for gl. eff.    1   BYTE
                                      only stored if EFFECT>0
 
- Getrennte allgemeine Spur fr:
+ Getrennte allgemeine Spur für:
 
   Speed, Delays, Beat/Tick Change, Flags, General Volume
 
 
 INFO BYTE
-ÄÄÄÄÄÄÄÄÄÄ
+──────────
 
 XXXXXXXX  = Info Byte
-³³³³³³³³
-³³³³³³³x not used
-³³³³³³1 Effekt VOLUME / 0 not stored
-³³³³³1 Effekt NOTE / 0 not stored
-³³³³1 Effekt INSTRUMENT / 0 not stored
-³³³1 Volume stored / 0 not stored
-³³1 Note stored / 0 not stored
-³1 Instrument stored / 0 not stored
+││││││││
+│││││││x not used
+││││││1 Effekt VOLUME / 0 not stored
+│││││1 Effekt NOTE / 0 not stored
+││││1 Effekt INSTRUMENT / 0 not stored
+│││1 Volume stored / 0 not stored
+││1 Note stored / 0 not stored
+│1 Instrument stored / 0 not stored
 1 Counter to next Info Byte / 0 not stored, next Info Byte in 1 Tick
 
-Wenn ein Bit im Info gesetzt ist ein Daten Byte fr den Eintrag
+Wenn ein Bit im Info gesetzt ist ein Daten Byte für den Eintrag
 gespeichert bei Effekten sind 2 Daten Byte (Effekt Nr. und Effekt Daten)
 gespeichert.
 
-Counter ist ein Z„hler in Ticks bis zum n„chsten Info Byte wenn Counter Bit
-in Info = 0 dann ist fr den n„chsten Tick wieder ein Info Byte
+Counter ist ein Zähler in Ticks bis zum nächsten Info Byte wenn Counter Bit
+in Info = 0 dann ist für den nächsten Tick wieder ein Info Byte
 vorhanden.
 
 Effekt Gruppen:
@@ -110,36 +110,36 @@ NOTE: Portamento, Tremolo, Vibrato, Arpeggio
 
 VOLUME: Set, Slide, Tremolo, Vibrato, Arpeggio, Stereo
 
-Es k”nnten also maximal 3 Effekte gleichzeitig ausgel”st werden jeder in
-einem anderen Bereich. Maximale Gr”sse eines Track Eintrags sind 11 Byte
+Es könnten also maximal 3 Effekte gleichzeitig ausgelöst werden jeder in
+einem anderen Bereich. Maximale Grösse eines Track Eintrags sind 11 Byte
 (Info=0FEh).
 
 
 Def.: Note
 
-       0       = Keine Žnderung
+       0       = Keine Änderung
        1-108   = Note in Halbtonschritten,  C0=1 bis H8=108
                  Dies entspricht einer Midi Note mit 1 addiert
        109-128 = nicht defined
        129-236 = Set Note Buffer
                  Die Note wird in den Note Buffer gespeichert und nicht
-                 gespielt, eine spielende Note wird dabei nicht ver„ndert.
-                 Das MSBit wird gel”scht die Noten entsprechen dann den
+                 gespielt, eine spielende Note wird dabei nicht verändert.
+                 Das MSBit wird gelöscht die Noten entsprechen dann den
                  Noten 1-108.
 
-                 Der Note Buffer wird als 2 Parameter fr Note Effekte
-                 verwendet z.B. fr Tone Portamentos wo die Effekt Daten
-                 schon fr den Steigungsgrad vergeben sind.
-                 Note Buffer k”nnte man auch dazu verwenden um Noten aus
-                 zuklammern, also um auszuprobieren wie sich das Stck
-                 ohne diese Note anh”rt ;-)
+                 Der Note Buffer wird als 2 Parameter für Note Effekte
+                 verwendet z.B. für Tone Portamentos wo die Effekt Daten
+                 schon für den Steigungsgrad vergeben sind.
+                 Note Buffer könnte man auch dazu verwenden um Noten aus
+                 zuklammern, also um auszuprobieren wie sich das Stück
+                 ohne diese Note anhört ;-)
 
        237-254 = nicht definiert
        255     = Note Off
 
 Def.: Volume
 
-       0 = keine Žnderung
+       0 = keine Änderung
        1 - 255 = Volume (255=Max Volume, linear Scale)
 
   For 1 to MAX TICKS:
@@ -151,7 +151,7 @@ Def.: Volume
     For 1 to MAX TRACKS
 
       PatternEntry:
-      ÄÄÄÄÄÄÄÄÄÄÄÄÄ
+      ─────────────
       Info Byte                      1 BYTE
       (Counter Byte)                 1  "
       (Instrument Byte)              1  "
@@ -167,7 +167,7 @@ END MAX PATTERN
 
 
 Instrument [INST]:
-ÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ
+═══════════════════
 
 Ist dieser Block nicht vorhanden zeigen die Instrument Nr. im Pattern
 direkt auf die Samples im [SMPI] Block.
@@ -193,7 +193,7 @@ direkt auf die Samples im [SMPI] Block.
 For 1 to RANGE ENTRYS
              RANGE DEFINITION
              SMPI NR              Nr. des Samples im [SMPI] Block
-                                  das fr diesen Bereich gespielt
+                                  das für diesen Bereich gespielt
                                   wird                      1  BYTE
              RANGE_Length         Halbtonschritte der dieser Eintrag
                                   gilt                      1  BYTE
@@ -205,7 +205,7 @@ END RANGE DEFINTION
 
 
 SampleInfo [SMPI]:
-ÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ
+══════════════════
              ID                   "SMPI"                   4   BYTES
              SMPI_SIZE            Jump Bytes to next Block 1   LONGINT
              MAX SAMPLES          max. 250                 1   BYTE
@@ -245,7 +245,7 @@ END MAX SAMPLES
 
 
 SampleData [SAMPD]:
-ÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ
+═══════════════════
              ID                   "SMPD"                   4   BYTES
              SMPD_SIZE            Jump Bytes to next Block 1   LONGINT
 
@@ -256,22 +256,22 @@ Stream:    <DataLength> <Sample Data> <DataLength> <Sample Data>
 
 
 [Ende]:      ID                   "ENDE"
-ÍÍÍÍÍÍÍ
+═══════
 
 END DDMF
 
-ÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ
+═════════════════════════════════════════════════════════════════════════════
 
-Das DMF Format ist somit folgende Bl”cke unterteilt:
+Das DMF Format ist somit folgende Blöcke unterteilt:
 
 [DDMF] Format Kennzeichnung. The almighty DELUSION DIGITAL MUSIC FORMAT ;-)
 
-[INFO] Info wird nur wenn n”tig gespeichert. Defintion fehlt...
+[INFO] Info wird nur wenn nötig gespeichert. Defintion fehlt...
 
 [SEQU] Sequencer, solange wie der Block
 
-[PATT] Pattern Data, es ist fr jeden Pattern eine beliebige Track Zahl
-       m”glich sonst werden bei 16 Spuren z.b. in einem Pattern nur 4 bentzt
+[PATT] Pattern Data, es ist für jeden Pattern eine beliebige Track Zahl
+       möglich sonst werden bei 16 Spuren z.b. in einem Pattern nur 4 benützt
        werden zuviel Overhead gespeichert.
 
 [SMPI] Info der Samples.

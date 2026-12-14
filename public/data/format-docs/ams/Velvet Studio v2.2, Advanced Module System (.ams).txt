@@ -1,4 +1,4 @@
-                ÄÄÄÄÄ  Velvet Studio. AMS Format v2.2 ÄÄÄÄÄÄ
+                ─────  Velvet Studio. AMS Format v2.2 ──────
                            Advanced Module System
 
                                 Revision 1.0
@@ -19,11 +19,11 @@ Offs   Byte(s)	Desc
 +11	1	Default Commands (1-7)
 +12	1	Default	Rows (0-255)
 +13     2       Flags:uuuuuuuumfsuuuuu
-                      ³³³³³³³³³³³ÀÁÁÁÁÄ Unused
-                      ³³³³³³³³³³ÀÄÄÄÄÄÄ	1=Stereo,0=Mono
-                      ³³³³³³³³³ÀÄÄÄÄÄÄÄ Use Linear freq table.
-                      ³³³³³³³³ÀÄÄÄÄÄÄÄÄ MIDI channels are used in tune.
-		      ÀÁÁÁÁÁÁÁÄÄÄÄÄÄÄÄÄ Unused
+                      │││││││││││└┴┴┴┴─ Unused
+                      ││││││││││└──────	1=Stereo,0=Mono
+                      │││││││││└─────── Use Linear freq table.
+                      ││││││││└──────── MIDI channels are used in tune.
+		      └┴┴┴┴┴┴┴───────── Unused
 
 
 [Instrument]
@@ -40,10 +40,10 @@ Offs   Byte(s)	Desc
         1       Number of volume points    (0-63)
         x*3     Volume envelope info.
                 uuuuuttx xxxxxxxx yyyyyyyy
-                ³³³³³³³³ ³³³³³³³³ ÀÁÁÁÁÁÁÁÄ Volume (0-7f)
-                ³³³³³³³ÀÄÁÁÁÁÁÁÁÁÄÄÄÄÄÄÄÄÄÄ Delta X
-                ³³³³³ÀÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ Curve (0=Line,1=sine 1, 2=sine 2)
-                ÀÁÁÁÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ Reserved for future use.
+                ││││││││ ││││││││ └┴┴┴┴┴┴┴─ Volume (0-7f)
+                │││││││└─┴┴┴┴┴┴┴┴────────── Delta X
+                │││││└┴──────────────────── Curve (0=Line,1=sine 1, 2=sine 2)
+                └┴┴┴┴────────────────────── Reserved for future use.
 
         1       Panning Env. Speed
         1       Panning sustain point
@@ -52,10 +52,10 @@ Offs   Byte(s)	Desc
         1       Number of panning points   (0-63)
         x*3     Points for panning envelope
                 uuuuuttx xxxxxxxx yyyyyyyy
-                ³³³³³³³³ ³³³³³³³³ ÀÁÁÁÁÁÁÁÄ Pan value (0-ff)
-                ³³³³³³³ÀÄÁÁÁÁÁÁÁÁÄÄÄÄÄÄÄÄÄÄ Delta X
-                ³³³³³ÀÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ Curve (0=Line,1=sine 1, 2=sine 2)
-                ÀÁÁÁÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ Reserved for future use.
+                ││││││││ ││││││││ └┴┴┴┴┴┴┴─ Pan value (0-ff)
+                │││││││└─┴┴┴┴┴┴┴┴────────── Delta X
+                │││││└┴──────────────────── Curve (0=Line,1=sine 1, 2=sine 2)
+                └┴┴┴┴────────────────────── Reserved for future use.
 
         1       Vibrato Env. Speed
         1       Vibrato sustain point
@@ -64,33 +64,33 @@ Offs   Byte(s)	Desc
         1       Number of vibrato points   (0-63)
         x*3     Points for vibrato envelope
                 uuuuuttx xxxxxxxx yyyyyyyy
-                ³³³³³³³³ ³³³³³³³³ ÀÁÁÁÁÁÁÁÄ Vibrato depth (0-ff)
-                ³³³³³³³ÀÄÁÁÁÁÁÁÁÁÄÄÄÄÄÄÄÄÄÄ Delta X
-                ³³³³³ÀÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ Curve (0=Line,1=sine 1, 2=sine 2)
-                ÀÁÁÁÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ Reserved for future use.
+                ││││││││ ││││││││ └┴┴┴┴┴┴┴─ Vibrato depth (0-ff)
+                │││││││└─┴┴┴┴┴┴┴┴────────── Delta X
+                │││││└┴──────────────────── Curve (0=Line,1=sine 1, 2=sine 2)
+                └┴┴┴┴────────────────────── Reserved for future use.
 
         1       Shadow Instrument. If non-zero, the value=the shadowed inst.
         2       Vib.Amplify+Volume fadeout
                 fedcba9876543210
-                ³³³³ÀÁÁÁÁÁÁÁÁÁÁÁ Volume Fadeout.
-                ³³ÀÁÄÄÄÄÄÄÄÄÄÄÄÄ Vibrato Amplify
-                ÀÁÄÄÄÄÄÄÄÄÄÄÄÄÄÄ Reserved
+                ││││└┴┴┴┴┴┴┴┴┴┴┴ Volume Fadeout.
+                ││└┴──────────── Vibrato Amplify
+                └┴────────────── Reserved
 
         2       Envelope flags:
                 fedcba9876543210
-                ³³³³³³³³³³³³³³³À Volume :Loop on
-                ³³³³³³³³³³³³³³ÀÄ Volume :Sustain on
-                ³³³³³³³³³³³³³ÀÄÄ Volume :Envelope on
-                ³³³³³³³³³³³³ÀÄÄÄ Panning:Loop on
-                ³³³³³³³³³³³ÀÄÄÄÄ Panning:Sustain on
-                ³³³³³³³³³³ÀÄÄÄÄÄ Panning:Envelope on
-                ³³³³³³³³³ÀÄÄÄÄÄÄ Vibrato:Loop on
-                ³³³³³³³³ÀÄÄÄÄÄÄÄ Vibrato:Sustain on
-                ³³³³³³³ÀÄÄÄÄÄÄÄÄ Vibrato:Envelope on
-                ³³³³³³ÀÄÄÄÄÄÄÄÄÄ Volume :Break Loop
-                ³³³³³ÀÄÄÄÄÄÄÄÄÄÄ Panning:Break Loop
-                ³³³³ÀÄÄÄÄÄÄÄÄÄÄÄ Vibrato:Break Loop
-                ÀÁÁÁÄÄÄÄÄÄÄÄÄÄÄÄ Reserved
+                │││││││││││││││└ Volume :Loop on
+                ││││││││││││││└─ Volume :Sustain on
+                │││││││││││││└── Volume :Envelope on
+                ││││││││││││└─── Panning:Loop on
+                │││││││││││└──── Panning:Sustain on
+                ││││││││││└───── Panning:Envelope on
+                │││││││││└────── Vibrato:Loop on
+                ││││││││└─────── Vibrato:Sustain on
+                │││││││└──────── Vibrato:Envelope on
+                ││││││└───────── Volume :Break Loop
+                │││││└────────── Panning:Break Loop
+                ││││└─────────── Vibrato:Break Loop
+                └┴┴┴──────────── Reserved
 
 [Sample]       (repeated for each sample in the Instrument)
         1       Length of SampName (max 22 bytes)
@@ -104,21 +104,21 @@ Offs   Byte(s)	Desc
         1       Relative note (signed byte)
         1       Volume (0-127)
         1       Info Byte 76543210
-                          ³³³³³³ÀÁÄ Pack Method
-                          ³³³³³ÀÄÄÄ 16 bit sample
-                          ³³³³ÀÄÄÄÄ Looped sample
-                          ³³³ÀÄÄÄÄÄ PingPong loop
-                          ³³ÀÄÄÄÄÄÄ Reserved
-                          ³ÀÄÄÄÄÄÄÄ Direction (1=Reversed)
-                          ÀÄÄÄÄÄÄÄÄ Reserved
+                          ││││││└┴─ Pack Method
+                          │││││└─── 16 bit sample
+                          ││││└──── Looped sample
+                          │││└───── PingPong loop
+                          ││└────── Reserved
+                          │└─────── Direction (1=Reversed)
+                          └──────── Reserved
 
  Data for rest of Instruments are exactly the same!
 
 [Text]
         1       Length of Composer name (max 30 bytes)
         x       Composer Name
-      Ú>1       Length of ChannelName (max 11 bytes)
-      ÀÄx       ChannelName
+      ┌>1       Length of ChannelName (max 11 bytes)
+      └─x       ChannelName
         4       Length of Description (packed, inclusive header)
          4       Length of Description (unpacked)
          1       Version of packroutine (currently 01h)
@@ -194,7 +194,7 @@ Offset	Desc
 
 
 
-                ÄÄÄÄÄ  Velvet Studio. AIS Format v1.0 ÄÄÄÄÄÄ
+                ─────  Velvet Studio. AIS Format v1.0 ──────
                          Advanced Instrument System
 
 
@@ -212,7 +212,7 @@ Offset  bytes   Desc
 The actual sampledata is stored right after the Instrument data.
 
 
-                ÄÄÄÄÄ  Velvet Studio ASE Format v1.0 ÄÄÄÄÄÄ
+                ─────  Velvet Studio ASE Format v1.0 ──────
                            Advanced Sample System
 
 Offset  Bytes   Desc
@@ -229,13 +229,13 @@ Offset  Bytes   Desc
 	1	Relative note (signed byte)
 	1	Volume (0-127)
 	1	Info Byte 76543210
-                          ³³³³³³ÀÁÄ Pack Method
-                          ³³³³³ÀÄÄÄ 16 bit sample
-                          ³³³³ÀÄÄÄÄ Looped sample
-                          ³³³ÀÄÄÄÄÄ PingPong loop
-                          ³³ÀÄÄÄÄÄÄ Reserved
-                          ³ÀÄÄÄÄÄÄÄ Direction (1=Reversed)
-                          ÀÄÄÄÄÄÄÄÄ Reserved
+                          ││││││└┴─ Pack Method
+                          │││││└─── 16 bit sample
+                          ││││└──── Looped sample
+                          │││└───── PingPong loop
+                          ││└────── Reserved
+                          │└─────── Direction (1=Reversed)
+                          └──────── Reserved
 	x	Sample data. Maybe packed.
 
 
@@ -247,11 +247,11 @@ Offset  Bytes   Desc
 
 
 
-                   ÄÄÄÄ== Velvet Studio Misc Info ==ÄÄÄÄ
+                   ────== Velvet Studio Misc Info ==────
 
 
 * The BPM Fraction value is multiplied with 26 to be able to do some
-  optimizations. (9*26÷255) Values can range from 0*26 to 9*26.
+  optimizations. (9*26≈255) Values can range from 0*26 to 9*26.
 
 * The Default Channels/Command/Rows can be ignored since they are only used
   internally in VS.
@@ -270,7 +270,7 @@ Offset  Bytes   Desc
 
 
 
-                       ÄÄÄÄÄÄÄÄÄÄÄÄÄ Volume ÄÄÄÄÄÄÄÄÄÄÄÄÄ
+                       ───────────── Volume ─────────────
 
 To calculate the final volume of a channel, use the following formula:
 
@@ -278,7 +278,7 @@ To calculate the final volume of a channel, use the following formula:
 
 
 
-                       ÄÄÄÄÄÄÄÄÄÄÄÄÄ PanPot ÄÄÄÄÄÄÄÄÄÄÄÄÄ
+                       ───────────── PanPot ─────────────
 
 Sample panposition ranges from 0 to 15, where 0 means CH(annel). If it is set
 to CH, then use the default channel panpot instead of the sample panpot.
@@ -297,7 +297,7 @@ some value, that value is used instead, unless a 8xx is inserted on the same
 row as the note... Confusing? well, read it again...
 
 
-                       ÄÄÄÄÄÄÄÄÄÄÄÄÄÄ Freq ÄÄÄÄÄÄÄÄÄÄÄÄÄÄ
+                       ────────────── Freq ──────────────
 
 Notes ranges from 0 to 119 (C-0 - B-9)
 
@@ -314,7 +314,7 @@ Freq = C4Rate*2 ^ ((Note+FreqAdd) / 12 - 4)
 
 (Actually the same as FT2, but with some minor modifications)
 
-                       ÄÄÄÄÄÄÄÄÄÄÄÄ FineTune ÄÄÄÄÄÄÄÄÄÄÄÄ
+                       ──────────── FineTune ────────────
 AmigaFreq:
 
 If FineTune>7 Then FineTune=ABS(FineTune-16)
@@ -329,7 +329,7 @@ If FineTune>7 Then FreqAdd=NEG((FineTune-16)/8) Else FreqAdd=NEG(FineTune/8)
 (one note equals to 1 FreqAdd)
 
 
-                      ÄÄÄÄÄÄÄÄÄÄÄÄ Envelopes ÄÄÄÄÄÄÄÄÄÄÄÄ
+                      ──────────── Envelopes ────────────
 
 The envelope speed for each envelope is determined by the "Envelope Speed
 byte". This value is actually the "BPM" of the envelope speed, since a value
@@ -383,16 +383,16 @@ Amp 80h, Ampf 0 = Amp 40h, Ampf 1 = Amp 20h, Ampf 2 = Amp 10h, Ampf 3
 The following routine is used to unpack samples. If the Pack Method bits is
 set to 01, then use this routine.
 
-;²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²
+;▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
 ;                             UnPack sample method 1
-;²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²²
+;▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
 ; Input:
 ;         esi = input offset
 ;         edi = dest offset
 ;         ecx = input size
 ; Output:
 ;         ecx = output size
-;±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±±
+;▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒
 UnPackMethod1   Proc    Near
         pushad
         mov     inputoffset,esi

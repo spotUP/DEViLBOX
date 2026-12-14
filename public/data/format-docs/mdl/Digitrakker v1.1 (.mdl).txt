@@ -7,15 +7,15 @@ Description by: prodatron / n-Factor
 Taken from:	Digitrakker 3.0
 Note:		Digital music format
 
-                                                      ÚÄ-Ä--úú ú ú úú--Ä-Ä¿
-ÕÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ³    ÛÞ  n-Factor's ³ÍÍ¸
-ÃÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ³    ÛÞ             ³ÄÄ´
-³                                                     ³ ÞÛÛÛÞ  ß ÞÛÛÛÝ  ß ³  ³
-³   ððð DIGITRAKKER ððð FILE-FORMAT DESCRIPTION ððð   ³ Û  ÛÞ ÛÞ Û  ÛÞ ÛÞ ³  ³
-³                                                     ³ ÞÛÛÛÞ ÛÞ ÞÛÛÛÞ ÛÞ ³  ³
-ÃÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ³             ÛÞ    ³ÄÄ´
-ÔÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ³  t r a k kÞÛÛÝe r ³ÍÍ¾
-                                                      ÀÄ-Ä--úú ú ú úú--Ä-ÄÙ
+                                                      ┌─-─--·· · · ··--─-─┐
+╒═════════════════════════════════════════════════════│    █▐  n-Factor's │══╕
+├─────────────────────────────────────────────────────│    █▐             │──┤
+│                                                     │ ▐███▐  ▀ ▐███▌  ▀ │  │
+│   ≡≡≡ DIGITRAKKER ≡≡≡ FILE-FORMAT DESCRIPTION ≡≡≡   │ █  █▐ █▐ █  █▐ █▐ │  │
+│                                                     │ ▐███▐ █▐ ▐███▐ █▐ │  │
+├─────────────────────────────────────────────────────│             █▐    │──┤
+╘═════════════════════════════════════════════════════│  t r a k k▐██▌e r │══╛
+                                                      └─-─--·· · · ··--─-─┘
 
 --------------------------- by prodatron/n-Factor ----------------------------
 
@@ -28,9 +28,9 @@ are not answered in here, just contact me.
 
 
 
-ÉÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ»
-º                        THE SONGMODULE-FORMAT  (MDL)                   V1.1 º
-ÈÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼
+╔════════════════════════════════════════════════════════════════════════════╗
+║                        THE SONGMODULE-FORMAT  (MDL)                   V1.1 ║
+╚════════════════════════════════════════════════════════════════════════════╝
 
 Offset Lenght Description
 
@@ -75,9 +75,9 @@ Offset Lenght Description
 
 The next block will be at offset (006 + <blocklength>).
 
-ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
-³                          The Song-Infoblock  (IN)                          ³
-ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+┌────────────────────────────────────────────────────────────────────────────┐
+│                          The Song-Infoblock  (IN)                          │
+└────────────────────────────────────────────────────────────────────────────┘
 
 Offset Lenght Description
 
@@ -98,9 +98,9 @@ Offset Lenght Description
  ???  <chnnam>  the names for every channel (8 chars for one name).
 		<chnnam> = 8 * <number of channels>
 
-ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
-³                            The Songmessage (ME)                            ³
-ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+┌────────────────────────────────────────────────────────────────────────────┐
+│                            The Songmessage (ME)                            │
+└────────────────────────────────────────────────────────────────────────────┘
 
 Offset Lenght Description
 
@@ -109,9 +109,9 @@ Offset Lenght Description
  006    ???     songmessage; every line is closed with the CR-char (13). A
 		0-byte stands at the end of the whole text.
 
-ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
-³                           The Patterndatas  (PA)                           ³
-ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+┌────────────────────────────────────────────────────────────────────────────┐
+│                           The Patterndatas  (PA)                           │
+└────────────────────────────────────────────────────────────────────────────┘
 
 Offset Lenght Description
 
@@ -136,9 +136,9 @@ this methode: If the song contains equal tracks at several positions in
 the patterns, these double tracks will only saved one time.
 Track 0 is not saved and represents an empty track.
 
-ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
-³                            The Trackdatas  (TR)                            ³
-ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+┌────────────────────────────────────────────────────────────────────────────┐
+│                            The Trackdatas  (TR)                            │
+└────────────────────────────────────────────────────────────────────────────┘
 
 Offset Lenght Description
 
@@ -188,9 +188,9 @@ When you copy the track into a pattern just take the number of positions you
 need for the pattern (if the pattern has a length of 64 positions only take
 the first 64 positions from the track).
 
-ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
-³                           The Instruments (II)                             ³
-ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+┌────────────────────────────────────────────────────────────────────────────┐
+│                           The Instruments (II)                             │
+└────────────────────────────────────────────────────────────────────────────┘
 
 Offset Lenght Description
 
@@ -231,9 +231,9 @@ The structure of one instrument-sample datablock:
                 bit 6   -> ** reserved ** (should be set to <0>)
                 bit 7   -> flag, if frequencyenvelope is used
 
-ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
-³                         The Volume-Envelopes  (VE)                         ³
-ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+┌────────────────────────────────────────────────────────────────────────────┐
+│                         The Volume-Envelopes  (VE)                         │
+└────────────────────────────────────────────────────────────────────────────┘
 
 Offset Lenght Description
 
@@ -257,9 +257,9 @@ The structure of one envelope-datablock:
  032    001     bit 0-3 -> loop-start (0-14)
 		bit 4-7 -> loop-end (0-14)
 
-ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
-³                         The Panning-Envelopes (PE)                         ³
-ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+┌────────────────────────────────────────────────────────────────────────────┐
+│                         The Panning-Envelopes (PE)                         │
+└────────────────────────────────────────────────────────────────────────────┘
 
 Offset Lenght Description
 
@@ -270,9 +270,9 @@ Offset Lenght Description
 		<pe-lar> = 33 * number of saved pan-envelopes
 		see at "VE" for the description of an envelope-datablock
 
-ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
-³                        The Frequency-Envelopes (FE)                        ³
-ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+┌────────────────────────────────────────────────────────────────────────────┐
+│                        The Frequency-Envelopes (FE)                        │
+└────────────────────────────────────────────────────────────────────────────┘
 
 Offset Lenght Description
 
@@ -283,9 +283,9 @@ Offset Lenght Description
                 <fe-lar> = 33 * number of saved frq-envelopes
 		see at "VE" for the description of an envelope-datablock
 
-ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
-³                         The Sample-Infoblocks (IS)                         ³
-ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+┌────────────────────────────────────────────────────────────────────────────┐
+│                         The Sample-Infoblocks (IS)                         │
+└────────────────────────────────────────────────────────────────────────────┘
 
 Offset Lenght Description
 
@@ -313,9 +313,9 @@ The structure of one sample-infoblock:
                            2=16bit packing, 3=not defined)
                 bit 4-7 -> ** reserved ** (should be set to <0>)
 
-ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
-³                            The Sampledatas (SA)                            ³
-ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+┌────────────────────────────────────────────────────────────────────────────┐
+│                            The Sampledatas (SA)                            │
+└────────────────────────────────────────────────────────────────────────────┘
 
 Offset Lenght Description
 
@@ -331,7 +331,7 @@ following datastream.
 
 
 The description of the sample-packmethode (1) [8bit packing]:...
-ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ
+────────────────────────────────────────────────────────────────
 
 This methode is based on the huffman-algorithm. It's an easy form, but very
 fast and effective on samples. The packed sample is a bit-datastream:
@@ -350,24 +350,24 @@ have the following form:
 xxx1s      => byte = <xxx> ; if s=1 then byte = byte xor 255
 
 To depack one byte, you have to use the following algorithm:
-ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
-³       read bit                                                             ³
-³       sign = bit                                                           ³
-³       read bit                                                             ³
-³       if bit = 1                                                           ³
-³               then  read [3bits]                                           ³
-³                     byte = [3bits]                                         ³
-³                     goto next                                              ³
-³               else  byte = 8                                               ³
-³loop:  read bit                                                             ³
-³       if bit = 0                                                           ³
-³               then  byte = byte + 16                                       ³
-³                     goto loop                                              ³
-³               else  read [4bits]                                           ³
-³                     byte = byte + [4bits]                                  ³
-³next:   if sign = 1                                                         ³
-³               then byte = byte xor 255                                     ³
-ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+┌────────────────────────────────────────────────────────────────────────────┐
+│       read bit                                                             │
+│       sign = bit                                                           │
+│       read bit                                                             │
+│       if bit = 1                                                           │
+│               then  read [3bits]                                           │
+│                     byte = [3bits]                                         │
+│                     goto next                                              │
+│               else  byte = 8                                               │
+│loop:  read bit                                                             │
+│       if bit = 0                                                           │
+│               then  byte = byte + 16                                       │
+│                     goto loop                                              │
+│               else  read [4bits]                                           │
+│                     byte = byte + [4bits]                                  │
+│next:   if sign = 1                                                         │
+│               then byte = byte xor 255                                     │
+└────────────────────────────────────────────────────────────────────────────┘
 
 Two examples:
 
@@ -389,7 +389,7 @@ next sampleposition
 
 
 The description of the sample-packmethode (2) [16bit packing]:...
-ÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ
+────────────────────────────────────────────────────────────────
 
 This works as methode (1) but it only crunches every 2nd byte (the high-
 bytes of 16 bit samples). So when you depack 16 bit samples, you have to
@@ -399,9 +399,9 @@ Only the highbytes are delta-values. So take the lowbytes as they are.
 Go on this way for the whole sample!
 
 
-ÚÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ¿
-³                    ** Differences to older formats **                      ³
-ÀÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÙ
+┌────────────────────────────────────────────────────────────────────────────┐
+│                    ** Differences to older formats **                      │
+└────────────────────────────────────────────────────────────────────────────┘
 
 Changes from v0.0 to v1.0:
 - block "PN" (patternnames) doesn't exist in v1.0-modules (patternnames now
@@ -431,9 +431,9 @@ Extension from v1.0 to v1.1:
 
 
 
-ÉÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ»
-º                        THE INSTRUMENT-FORMAT  (IST)                   V0.1 º
-ÈÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼
+╔════════════════════════════════════════════════════════════════════════════╗
+║                        THE INSTRUMENT-FORMAT  (IST)                   V0.1 ║
+╚════════════════════════════════════════════════════════════════════════════╝
 
 The IST-format has the same structure like the MDL-format:
 
@@ -459,9 +459,9 @@ The instrument-infoblock ("II") contains one instrument only.
 
 
 
-ÉÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ»
-º                          THE SAMPLE-FORMAT  (SPL)                     V0.0 º
-ÈÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍÍ¼
+╔════════════════════════════════════════════════════════════════════════════╗
+║                          THE SAMPLE-FORMAT  (SPL)                     V0.0 ║
+╚════════════════════════════════════════════════════════════════════════════╝
 
 Here comes the description for the old sample-format "SPL", which was used in
 older tracker-versions (V2.0-V2.2). This format isn't supported any longer in

@@ -10,13 +10,39 @@ export interface FormatDocEntry {
   language: 'en' | 'de';
 }
 
-/** Bytes to text: valid UTF-8 (incl. ASCII) stays, anything else is read as ISO-8859-1. */
+/** CP437 (DOS) bytes 0x80-0xFF; TextDecoder has no CP437. */
+const CP437_HIGH =
+  'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»' +
+  '░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀' +
+  'αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■\u00a0';
+
+/**
+ * DOS text (PC tracker specs) draws tables with CP437 box bytes 0xB0-0xDF; in ISO-8859-1 that
+ * range is mostly capital accented letters, rare next to the lower-case umlauts of Amiga docs.
+ */
+function looksCp437(bytes: Uint8Array): boolean {
+  // Amiga Latin-1 docs also use 0xB0-0xDF (bullets, superscripts, Å); only DOS docs draw
+  // horizontal rules, so also require a run of 3+ line/shade/block bytes (─ ═ ░ ▒ ▓ █ ▄ ▀).
+  const RULE = new Set([0xc4, 0xcd, 0xb0, 0xb1, 0xb2, 0xdb, 0xdc, 0xdf]);
+  let high = 0, box = 0, run = 0, ruled = false;
+  for (let i = 0; i < bytes.length; i++) {
+    const b = bytes[i];
+    if (b >= 0x80) { high++; if (b >= 0xb0 && b <= 0xdf) box++; }
+    run = RULE.has(b) && b === bytes[i - 1] ? run + 1 : RULE.has(b) ? 1 : 0;
+    if (run >= 3) ruled = true;
+  }
+  return ruled && box * 2 > high;
+}
+
+/** Bytes to text: valid UTF-8 (incl. ASCII) stays, DOS box-drawing text is read as CP437, anything else as ISO-8859-1. */
 export function decodeDoc(bytes: Uint8Array): string {
   let text: string;
   try {
     text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   } catch {
-    text = new TextDecoder('iso-8859-1').decode(bytes);
+    text = looksCp437(bytes)
+      ? Array.from(bytes, (b) => (b < 0x80 ? String.fromCharCode(b) : CP437_HIGH[b - 0x80])).join('')
+      : new TextDecoder('iso-8859-1').decode(bytes);
   }
   return text.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
 }

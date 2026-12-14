@@ -1,17 +1,17 @@
-     ÖÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄÄ·
-     º                                          Ö          ·
-     ÇÄÄÄ  ÖÄÄÄÄ·  ·ÄÄÄÄ·  ÖÄÄÄÄ·  ·ÄÄÄÄ·  ÖÄÄÄÄº  ÖÄÄÄÄ·  º  ÖÄÄÄÄ·
-     º     ÖÄÄÄ º  º       ÖÄÄÄ º  º    º  º    º  º    º  º  º ÄÄÄ½
-     º     º    º  º       º    º  º    º  º    º  º    º  º  º    º
-     ½     ÓÄÄÄÄ½  ½       ÓÄÄÄÄ½  ½    Ó  ÓÄÄÄÄÓ  ÓÄÄÄÄ½  Ó  ÓÄÄÄÄ½
-     ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
-                                               ÄÄÄÄÄÄÍÍÍÍÍÍ COMPOSER
-              Ö                      Ò
-              º         ÄÒÄ     ·    º      ÖÄÄ·        ÄÒÄ
-           ÖÄÄº Ò ÖÄÄ· Ò º ÖÄÄ· º    º ·ÄÄ· ºÄ  Ò ·ÄÄ· Ò º ·  Ö
-           ÓÄÄ½ Ð ÓÄÄº Ð Ó ÓÄÄÓ Ó    Ó ½  Ó Ó   Ð ½  Ó Ð Ó ÓÄÄ¶
-                     ½                                        ½  93!
-     ßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßßß
+     ╓─────────────────────────────────────────────────────────────╖
+     ║                                          ╓          ╖
+     ╟───  ╓────╖  ╖────╖  ╓────╖  ╖────╖  ╓────║  ╓────╖  ║  ╓────╖
+     ║     ╓─── ║  ║       ╓─── ║  ║    ║  ║    ║  ║    ║  ║  ║ ───╜
+     ║     ║    ║  ║       ║    ║  ║    ║  ║    ║  ║    ║  ║  ║    ║
+     ╜     ╙────╜  ╜       ╙────╜  ╜    ╙  ╙────╙  ╙────╜  ╙  ╙────╜
+     ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                                               ──────══════ COMPOSER
+              ╓                      ╥
+              ║         ─╥─     ╖    ║      ╓──╖        ─╥─
+           ╓──║ ╥ ╓──╖ ╥ ║ ╓──╖ ║    ║ ╖──╖ ║─  ╥ ╖──╖ ╥ ║ ╖  ╓
+           ╙──╜ ╨ ╙──║ ╨ ╙ ╙──╙ ╙    ╙ ╜  ╙ ╙   ╨ ╜  ╙ ╨ ╙ ╙──╢
+                     ╜                                        ╜  93!
+     ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 
 
 
@@ -45,7 +45,7 @@ Note that with the way the file magic(s) are set up, you can see the name of
 the song by TYPEing it from DOS. For example, if the song name was
 "StarLit MoonRise" then you would see when you typed it out:
 
-FARþStarLit MoonRise
+FAR■StarLit MoonRise
 
 In case you're teeming over with all the anxiety of all the wasted information
 in the header, just think back to the last time you saw a tracker that saved
@@ -54,7 +54,7 @@ Borland C.
 
 len      desc
 -----------------------------------------------------------------------------
- 4       "FARþ" (file magic)
+ 4       "FAR■" (file magic)
  40      Song name
  3       13,10,26 (bytes) (end of file chars)
  2       Remaining length of header in bytes
@@ -264,7 +264,7 @@ out the file to see the long name for it.
 
 len      desc
 ----------------------------------------------------------------------------
- 4       "FSMþ" - File magic
+ 4       "FSM■" - File magic
  32      Sample name
  3       (10,13,26)
  4      Length of sample (currently only support up to 64k samples)
@@ -297,7 +297,7 @@ len      desc
 
 len        desc
 ---------------------------------------------------------------------------
- 4         "FPTþ" File magic
+ 4         "FPT■" File magic
  32        Pattern Name
  3         (10,13,26)
  2         PatStore array length (PatSize)(Total remaining length of file)

@@ -571,82 +571,6 @@
    "file": "musicMaker/MusicMakerV8.doc.txt"
   }
  ],
- "octamed_mmd0": [
-  {
-   "title": "MED.doc",
-   "source": "hdf",
-   "language": "en",
-   "file": "octamed_mmd0/MED.doc.txt"
-  },
-  {
-   "title": "History",
-   "source": "hdf",
-   "language": "en",
-   "file": "octamed_mmd0/History.txt"
-  },
-  {
-   "title": "ReadMe",
-   "source": "hdf",
-   "language": "en",
-   "file": "octamed_mmd0/ReadMe.txt"
-  },
-  {
-   "title": "MEDPlayer.doc",
-   "source": "hdf",
-   "language": "en",
-   "file": "octamed_mmd0/MEDPlayer.doc.txt"
-  },
-  {
-   "title": "MEDPlayerLib.DOC",
-   "source": "hdf",
-   "language": "en",
-   "file": "octamed_mmd0/MEDPlayerLib.DOC.txt"
-  },
-  {
-   "title": "MODPlayer.DOC",
-   "source": "hdf",
-   "language": "en",
-   "file": "octamed_mmd0/MODPlayer.DOC.txt"
-  }
- ],
- "octamed_mmd1": [
-  {
-   "title": "MED.doc",
-   "source": "hdf",
-   "language": "en",
-   "file": "octamed_mmd1/MED.doc.txt"
-  },
-  {
-   "title": "History",
-   "source": "hdf",
-   "language": "en",
-   "file": "octamed_mmd1/History.txt"
-  },
-  {
-   "title": "ReadMe",
-   "source": "hdf",
-   "language": "en",
-   "file": "octamed_mmd1/ReadMe.txt"
-  },
-  {
-   "title": "MEDPlayer.doc",
-   "source": "hdf",
-   "language": "en",
-   "file": "octamed_mmd1/MEDPlayer.doc.txt"
-  },
-  {
-   "title": "MEDPlayerLib.DOC",
-   "source": "hdf",
-   "language": "en",
-   "file": "octamed_mmd1/MEDPlayerLib.DOC.txt"
-  },
-  {
-   "title": "MODPlayer.DOC",
-   "source": "hdf",
-   "language": "en",
-   "file": "octamed_mmd1/MODPlayer.DOC.txt"
-  }
- ],
  "oktalyzer": [
   {
    "title": "Format specification: Oktalyzer (.okta)",
@@ -895,18 +819,16 @@
  ],
  "tfmx": [
   {
+   "title": "readme.txt",
+   "source": "hdf",
+   "language": "en",
+   "file": "tfmx/readme.txt"
+  },
+  {
    "title": "Format specification: The Final Musicsystem eXtended Professional v2.0 (.mdat, .smpl)",
    "source": "web",
    "language": "en",
    "file": "tfmx/The Final Musicsystem eXtended Professional v2.0 (.mdat, .smpl).txt"
-  }
- ],
- "tfmx7v": [
-  {
-   "title": "readme.txt",
-   "source": "hdf",
-   "language": "en",
-   "file": "tfmx7v/readme.txt"
   }
  ],
  "ult": [

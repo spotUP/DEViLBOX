@@ -6,6 +6,12 @@ describe('format docs conversion', () => {
     expect(decodeDoc(Uint8Array.from([0x42, 0xe4, 0x72]))).toBe('Bär');
     expect(decodeDoc(new TextEncoder().encode('Bär\r\n'))).toBe('Bär\n');
   });
+  it('reads DOS box-drawing text as CP437', () => {
+    expect(decodeDoc(Uint8Array.from([0xda, 0xc4, 0xc4, 0xc4, 0xbf, 0x0a, 0xb3, 0x41, 0x82, 0xb3]))).toBe('┌───┐\n│Aé│');
+    // Amiga Latin-1 bullets and superscripts sit in the same byte range but draw no rules
+    expect(decodeDoc(Uint8Array.from([0xb7, 0x20, 0x41, 0xb9, 0xb2, 0x20, 0xc5]))).toBe('· A¹² Å');
+    expect(decodeDoc(Uint8Array.from([0xdc, 0x62, 0x65, 0x72, 0x20, 0xe4]))).toBe('Über ä');
+  });
   it('strips AmigaGuide commands', () => {
     const t = stripAmigaGuide('@database x\n@node main "Main"\nSee @{"the page" link page2} now\n@endnode');
     expect(t).toBe('See the page now');
