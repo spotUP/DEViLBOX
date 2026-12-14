@@ -56,6 +56,11 @@ function releaseJamKey(code: string): void {
   useGTUltraStore.getState().engine?.jamNoteOff(channel);
 }
 
+/** Focus lost (window blur, tab hidden, view unmounted): the key-ups never arrive, so gate off every held jam note. */
+function releaseAllJamKeys(): void {
+  for (const code of [...heldJamKeys.keys()]) releaseJamKey(code);
+}
+
 /** A piano key on the note column jams through this handler, so the app-wide note input must not jam it a second time. */
 function claimsJamKey(e: KeyboardEvent): boolean {
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return false;
@@ -140,10 +145,12 @@ export function useGTKeyboardHandler(active: boolean) {
         const FIRSTNOTE = 0x60; // GT note base offset (96)
         const noteVal = FIRSTNOTE + currentOctave * 12 + noteOffset;
         if (noteVal >= FIRSTNOTE && noteVal <= 0xBC) {
-          // Jam: play the note through the SID engine
-          engine?.jamNoteOn(cursor.channel, noteVal, currentInstrument);
-          for (const [code, ch] of heldJamKeys) if (ch === cursor.channel) heldJamKeys.delete(code);
-          heldJamKeys.set(e.code, cursor.channel);
+          // Jam: play the note through the SID engine. OS key repeat must not retrigger a held key: one key, one note-on.
+          if (!e.repeat) {
+            engine?.jamNoteOn(cursor.channel, noteVal, currentInstrument);
+            for (const [code, ch] of heldJamKeys) if (ch === cursor.channel) heldJamKeys.delete(code);
+            heldJamKeys.set(e.code, cursor.channel);
+          }
 
           // Record: write to pattern via WASM
           if (recordMode) {
@@ -511,13 +518,19 @@ export function useGTKeyboardHandler(active: boolean) {
   useEffect(() => {
     if (!active) return;
     const handleKeyUp = (e: KeyboardEvent) => releaseJamKey(e.code);
+    const handleHidden = () => { if (document.visibilityState === 'hidden') releaseAllJamKeys(); };
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
+    window.addEventListener('blur', releaseAllJamKeys);
+    document.addEventListener('visibilitychange', handleHidden);
     // One owner per key: without the claim useNoteInput also jammed it through ToneEngine on another SID voice.
     const release = registerOriginalKeyOwner(claimsJamKey);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
+      window.removeEventListener('blur', releaseAllJamKeys);
+      document.removeEventListener('visibilitychange', handleHidden);
+      releaseAllJamKeys();
       release();
     };
   }, [active, handleKeyDown]);

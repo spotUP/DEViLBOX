@@ -8,6 +8,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { renderHook, cleanup } from '@testing-library/react';
 import { useGTKeyboardHandler } from '../GTKeyboardHandler';
+import { useGTDAWKeyboardHandler } from '@/hooks/useGTDAWKeyboardHandler';
 import { useGTUltraStore } from '@/stores/useGTUltraStore';
 import { originalKeyOwnerClaims } from '@/lib/tracker/formatModeKeyOwnership';
 
@@ -17,8 +18,8 @@ const engine = {
   jamNoteOff: (ch: number) => calls.push(`off ch${ch}`),
 };
 
-const key = (type: 'keydown' | 'keyup', k: string, code: string) =>
-  window.dispatchEvent(new KeyboardEvent(type, { key: k, code, bubbles: true, cancelable: true }));
+const key = (type: 'keydown' | 'keyup', k: string, code: string, repeat = false) =>
+  window.dispatchEvent(new KeyboardEvent(type, { key: k, code, repeat, bubbles: true, cancelable: true }));
 
 describe('GoatTracker keyboard jam', () => {
   beforeEach(() => {
@@ -61,5 +62,44 @@ describe('GoatTracker keyboard jam', () => {
     expect(originalKeyOwnerClaims(new KeyboardEvent('keydown', { key: 'q', code: 'KeyQ' }))).toBe(true);
     useGTUltraStore.setState({ cursor: { channel: 0, row: 0, column: 1, digit: 0 } });
     expect(originalKeyOwnerClaims(new KeyboardEvent('keydown', { key: 'q', code: 'KeyQ' }))).toBe(false);
+  });
+
+  it('OS key repeat on a held key does not retrigger the jam: one key, one note-on', () => {
+    key('keydown', 'q', 'KeyQ');
+    key('keydown', 'q', 'KeyQ', true);
+    key('keydown', 'q', 'KeyQ', true);
+    key('keyup', 'q', 'KeyQ');
+    expect(calls).toEqual(['on ch0 i1', 'off ch0']);
+  });
+
+  it('the window losing focus gates off every held jam note (the key-ups never arrive)', () => {
+    key('keydown', 'q', 'KeyQ');
+    useGTUltraStore.setState({ cursor: { channel: 1, row: 0, column: 0, digit: 0 } });
+    key('keydown', 'w', 'KeyW');
+    window.dispatchEvent(new Event('blur'));
+    expect(calls).toEqual(['on ch0 i1', 'on ch1 i1', 'off ch0', 'off ch1']);
+    key('keyup', 'q', 'KeyQ');
+    expect(calls).toHaveLength(4);
+  });
+});
+
+describe('GoatTracker DAW view keyboard jam', () => {
+  beforeEach(() => {
+    calls.length = 0;
+    useGTUltraStore.setState({
+      engine: { ...engine, setPatternCell: () => {} } as unknown as ReturnType<typeof useGTUltraStore.getState>['engine'],
+      currentInstrument: 1, currentOctave: 4, dawSelectedPattern: 0, dawSelectedChannel: 2,
+      refreshPatternData: () => {},
+    });
+    renderHook(() => useGTDAWKeyboardHandler(true));
+  });
+  afterEach(cleanup);
+
+  it('a note key jams once, held or not, and the app-wide note input steps aside for it', () => {
+    // useTrackerInput is mounted beside the DAW view: without the claim its useNoteInput jammed 'c' a second time.
+    expect(originalKeyOwnerClaims(new KeyboardEvent('keydown', { key: 'c', code: 'KeyC' }))).toBe(true);
+    key('keydown', 'c', 'KeyC');
+    key('keydown', 'c', 'KeyC', true);
+    expect(calls).toEqual(['on ch2 i1']);
   });
 });

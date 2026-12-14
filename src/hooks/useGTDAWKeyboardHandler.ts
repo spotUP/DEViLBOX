@@ -18,6 +18,7 @@
 
 import { useEffect, useCallback } from 'react';
 import { useGTUltraStore } from '@/stores/useGTUltraStore';
+import { registerOriginalKeyOwner } from '@/lib/tracker/formatModeKeyOwnership';
 
 // Letter note → semitone within octave (1-based, C=1 .. B=12)
 const NOTE_MAP: Record<string, number> = {
@@ -32,6 +33,13 @@ const SHARP_MAP: Record<string, number> = {
   'g': 9,  // G#
   'a': 11, // A#
 };
+
+/** A-G note keys belong to this handler, so the app-wide useNoteInput must not jam them a second time. */
+function claimsDawNoteKey(e: KeyboardEvent): boolean {
+  const tag = (e.target as HTMLElement | null)?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return false;
+  return !e.ctrlKey && !e.metaKey && NOTE_MAP[e.key.toLowerCase()] !== undefined;
+}
 
 const BOTTOM_PANELS = ['mixer', 'tables', 'monitor', 'presets', 'clips'] as const;
 
@@ -274,6 +282,8 @@ export function useGTDAWKeyboardHandler(active: boolean): void {
       }
 
       e.preventDefault();
+      // OS key repeat: a held key places and previews its note once.
+      if (e.repeat) return;
       const noteValue = currentOctave * 12 + noteInOctave;
 
       // Place note in pattern
@@ -293,6 +303,10 @@ export function useGTDAWKeyboardHandler(active: boolean): void {
   useEffect(() => {
     if (!active) return;
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    const release = registerOriginalKeyOwner(claimsDawNoteKey);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      release();
+    };
   }, [active, handleKeyDown]);
 }
