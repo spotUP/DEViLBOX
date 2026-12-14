@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom';
 import { haptics } from '@/utils/haptics';
 import { subscribeToParamLiveValue } from '@/midi/performance/parameterRouter';
 import { wakeMaster } from '@engine/audio/masterIdle';
+import { knobKeyStep, roundKnobKeyValue } from './knobKeyStep';
 
 interface KnobProps {
   // Core (both versions)
@@ -485,7 +486,7 @@ export const Knob: React.FC<KnobProps> = React.memo(({
   // Handle keyboard navigation for accessibility
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
     let newValue = value;
-    const stepSize = step || (logarithmic ? (max - min) / 100 : (max - min) / 50);
+    const stepSize = knobKeyStep(min, max, step);
     const largeStep = stepSize * 10;
 
     switch (e.key) {
@@ -520,16 +521,10 @@ export const Knob: React.FC<KnobProps> = React.memo(({
     }
 
     // Round to reasonable precision or apply step
-    if (step !== undefined && step > 0) {
-      newValue = Math.round(newValue / step) * step;
-    } else if (max - min > 100) {
-      newValue = Math.round(newValue);
-    } else {
-      newValue = Math.round(newValue * 10) / 10;
-    }
+    newValue = roundKnobKeyValue(newValue, min, max, step);
 
     setValue(newValue);
-  }, [value, min, max, logarithmic, step, setValue]);
+  }, [value, min, max, step, setValue]);
 
   // Cleanup any pending RAF and timers on unmount
   useEffect(() => {
