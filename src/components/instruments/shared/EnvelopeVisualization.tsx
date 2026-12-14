@@ -25,6 +25,8 @@
 
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { msEnvelopeLayout } from '../curves/commonCurveModels';
+import { canvasPixelRatio } from '@/lib/canvasPixelRatio';
+import { useCanvasPixelRatio } from '@hooks/useCanvasPixelRatio';
 
 // ── Shared style constants ─────────────────────────────────────────────────────
 
@@ -148,6 +150,7 @@ export const EnvelopeVisualization: React.FC<EnvelopeVisualizationProps> = (prop
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [measuredWidth, setMeasuredWidth] = useState<number>(0);
+  const pixelRatio = useCanvasPixelRatio(); // re-draw on a look switch
 
   const isAuto = props.width === 'auto';
   const w: number = isAuto ? measuredWidth : (typeof props.width === 'number' ? props.width : 280);
@@ -177,7 +180,7 @@ export const EnvelopeVisualization: React.FC<EnvelopeVisualizationProps> = (prop
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = canvasPixelRatio();
     canvas.width        = w * dpr;
     canvas.height       = h * dpr;
     canvas.style.width  = `${w}px`;
@@ -205,7 +208,7 @@ export const EnvelopeVisualization: React.FC<EnvelopeVisualizationProps> = (prop
     } else {
       drawSteps(ctx, w, h, props, strokeColor);
     }
-  }, [props, w, h, strokeColor, bgColor]);
+  }, [props, w, h, strokeColor, bgColor, pixelRatio]);
 
   useEffect(() => { draw(); }, [draw]);
 
