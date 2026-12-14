@@ -83,7 +83,7 @@ import type {
 import TrackerWorkerFactory from '@/workers/tracker-render.worker.ts?worker';
 import type { ColumnDef, FormatChannel, OnCellChange } from '@/components/shared/format-editor-types';
 import { attachFormatKeyboard, formatKeyOwnedBy, POSITION_MATRIX_ATTR, type FormatKeyHost, type FormatCursor } from './formatKeyboard';
-import { formatChannelLayout, formatGutterWidth, FORMAT_CHAR_WIDTH, FORMAT_GUTTER_WIDTH, FORMAT_COLUMN_GAP, FORMAT_CHANNEL_PAD } from './formatChannelLayout';
+import { formatChannelLayout, formatColumnLefts, formatGutterWidth, FORMAT_CHAR_WIDTH, FORMAT_GUTTER_WIDTH, FORMAT_COLUMN_GAP, FORMAT_CHANNEL_PAD } from './formatChannelLayout';
 import { toColumnSpec, formatPatternSnapshots, pasteFormatRows, type FormatGhostChannels } from '@/components/shared/format-editor-types';
 import { transposeFormatNote } from './formatTranspose';
 import { TrackerCanvas2DRenderer } from '@engine/renderer/TrackerCanvas2DRenderer';
@@ -196,6 +196,9 @@ interface PatternEditorCanvasProps {
   onFormatRowClick?: (row: number, channel: number) => void;
   /** Hide VU meters (for sub-editors like perf list that aren't main song views) */
   hideVUMeters?: boolean;
+  /** Size the grid to this many rows below its own header and scroll strip, at its own row height; the parent's
+   *  max height still caps it (the grid scrolls past that). Leave out to fill the parent. */
+  fitRows?: number;
   /** Hide automation lanes overlay (for order matrices that reuse PatternEditorCanvas) */
   hideAutomationLanes?: boolean;
   /** Channel index offset for automation lanes in per-channel format mode.
@@ -229,6 +232,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   onFormatKey,
   onFormatRowClick,
   hideVUMeters = false,
+  fitRows,
   hideAutomationLanes: hideAutoLanesProp = false,
   formatChannelOffset = 0,
   alignToMainLayout = false,
@@ -492,6 +496,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   // The row-number gutter holds the digits the theme's row number format asks for (TFMX card: 4 hex digits).
   const LINE_NUMBER_WIDTH = useThemeStore(s => formatGutterWidth(s.getCurrentTheme().layers?.rowNumber));
   const rowNumberDigits = useThemeStore(s => Number(s.getCurrentTheme().layers?.rowNumber?.slice(-1) ?? 2));
+  const baseRowUnits = useThemeStore(s => gridRowUnits(s.getCurrentTheme().layers?.font) ?? 24);
   // Gutter header as the original editor words it ("Pos", "STEP").
   const formatUi = useSongCapabilities().ui;
   const rowLabel = formatUi?.rowLabel ?? 'ROW';
@@ -962,17 +967,12 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       const rowIdx = Math.max(0, Math.min(numRows - 1, currentDisplayRow + rowOffset));
 
       // Find column
-      const FORMAT_COL_GAP = 4;
       const chCols = formatChannels[chIdx]?.columns ?? formatColumns;
-      const localX = (relX - channelOffsets[chIdx]) / fitScale - 2; // scale-1 px, as the renderer lays columns out
+      const localX = (relX - channelOffsets[chIdx]) / fitScale; // scale-1 px, as the renderer lays columns out
+      const lefts = formatColumnLefts(chCols, channelWidths[chIdx] / fitScale, CHAR_WIDTH);
+      // Last column whose left edge (less half the gap) is at or before the click.
       let colIdx = 0;
-      let px = 0;
-      for (let ci = 0; ci < chCols.length; ci++) {
-        const colW = columnChars(chCols[ci]) * CHAR_WIDTH + FORMAT_COL_GAP;
-        if (localX < px + colW) { colIdx = ci; break; }
-        px += colW;
-        if (ci === chCols.length - 1) colIdx = ci;
-      }
+      for (let ci = 1; ci < chCols.length; ci++) if (localX >= lefts[ci] - 2) colIdx = ci;
 
       setFormatCursor({ channelIndex: chIdx, rowIndex: rowIdx, columnIndex: colIdx });
       onFormatRowClickRef.current?.(rowIdx, chIdx);
@@ -3272,7 +3272,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const mobileTrigger = { level: 0, triggered: false };
 
   return (
-    <div className="flex flex-col h-full" onContextMenuCapture={(e) => { e.preventDefault(); }}>
+    <div className={`flex flex-col ${fitRows ? 'min-h-0' : 'h-full'}`} onContextMenuCapture={(e) => { e.preventDefault(); }}>
       {/* Mobile Channel Header */}
       {isMobile && (
         <div className="flex-shrink-0 bg-dark-bgTertiary border-b border-dark-border relative touch-none" {...channelHeaderGestures}>
@@ -3540,8 +3540,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                     {formatChannels.map((ch, chIdx) => {
                       if (channelWidths[chIdx] <= 0) return null; // hidden (FormatChannel.hidden)
                       const chCols = ch.columns ?? formatColumns;
-                      const FORMAT_COL_GAP = 4;
-                      let px = 2 * fitScale;
+                      const lefts = formatColumnLefts(chCols, channelWidths[chIdx] / fitScale, CHAR_WIDTH);
                       return (
                         <div
                           key={chIdx}
@@ -3549,9 +3548,9 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                           style={{ width: channelWidths[chIdx] }}
                         >
                           {chCols.map((col, ci) => {
-                            const colLeft = px;
-                            const colWidth = (columnChars(col) * CHAR_WIDTH + FORMAT_COL_GAP) * fitScale;
-                            px += colWidth;
+                            // The column's slot (glyphs plus half a gap each side), so the label centres over the glyphs.
+                            const colLeft = (lefts[ci] - FORMAT_COLUMN_GAP / 2) * fitScale;
+                            const colWidth = (columnChars(col) * CHAR_WIDTH + FORMAT_COLUMN_GAP) * fitScale;
                             return (
                               <span
                                 key={ci}
@@ -3748,6 +3747,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                   ref={containerRef}
                   className={`flex-1 relative overflow-hidden touch-none focus:outline-none focus:ring-1 focus:ring-accent-primary/30 ${trackerVisualBg ? 'bg-transparent' : 'bg-dark-bg'} ${recordModeBorderClass(recordMode)}`}
                   data-pattern-editor="true"
+                  // Row height as the worker draws it (the canvas's own fitScale, not the published trackerScale).
+                  style={fitRows ? { flex: '0 1 auto', minHeight: 0, height: fitRows * Math.round(baseRowUnits * fitScale) } : undefined}
                   {...(separateEditor ? { [POSITION_MATRIX_ATTR]: 'true' } : {})}
         /* No min height: the dub deck takes up to 75cqh of this column, and a floor
            here made the grid overflow its slot and paint over the deck's top. */

@@ -38,6 +38,17 @@ export function formatGridWidth(columns: readonly ColumnDef[]): number {
   return FORMAT_GUTTER_WIDTH + content + FORMAT_CHANNEL_PAD;
 }
 
+/**
+ * Left edge of each column's glyphs inside a channel, in scale-1 px, as the renderer draws them: the content is
+ * centred in the channel (TrackerGLRenderer / TrackerCanvas2DRenderer data-driven path). Header labels and hit-tests
+ * read this so they line up with the drawn columns.
+ */
+export function formatColumnLefts(columns: readonly ColumnDef[], channelWidth: number, charWidth = FORMAT_CHAR_WIDTH, columnGap = FORMAT_COLUMN_GAP): number[] {
+  const content = columns.reduce((sum, col) => sum + columnChars(col) * charWidth + columnGap, 0) - columnGap;
+  let x = Math.floor((channelWidth - content) / 2);
+  return columns.map(col => { const left = x; x += columnChars(col) * charWidth + columnGap; return left; });
+}
+
 export interface FormatChannelLayout {
   numChannels: number;
   channelOffsets: number[];
