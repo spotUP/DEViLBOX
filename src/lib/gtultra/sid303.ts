@@ -226,3 +226,16 @@ export function installSid303(firstSlot: number, cfg: Sid303Config, voice = 0): 
   });
   return speedPtr;
 }
+
+export type Sid303KnobKey = typeof KNOB_KEYS[number];
+export const SID303_KNOB_KEYS: readonly Sid303KnobKey[] = KNOB_KEYS;
+
+/**
+ * Set one SID 303 knob (0..1). The one write path for the panel knobs and MIDI (`sid303.<key>`
+ * through parameterRouter): reinstalls the four instruments and saves the value in their names.
+ * No-op when `firstSlot` is not a SID 303.
+ */
+export function setSid303Knob(firstSlot: number, key: Sid303KnobKey, value: number): void {
+  const known = getSid303(firstSlot);
+  if (known) installSid303(firstSlot, { ...known.cfg, [key]: Math.max(0, Math.min(1, value)) }, known.voice);
+}

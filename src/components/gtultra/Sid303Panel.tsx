@@ -2,38 +2,33 @@
  * SID 303 — minimal knob panel over src/lib/gtultra/sid303.ts.
  * Follow-up: replace with the DB303 panel through its adapter once that refactor lands.
  */
-import React, { useRef, useState } from 'react';
+import React from 'react';
 import { Knob } from '@components/controls/Knob';
 import { Button } from '@components/ui/Button';
 import { useGTUltraStore } from '@stores/useGTUltraStore';
-import { DEFAULT_SID303, createSid303, findFreeSid303Slot, getSid303, installSid303, type Sid303Config } from '@/lib/gtultra/sid303';
+import { DEFAULT_SID303, createSid303, findFreeSid303Slot, getSid303, installSid303, setSid303Knob, type Sid303Config, type Sid303KnobKey } from '@/lib/gtultra/sid303';
 
-type KnobKey = Exclude<keyof Sid303Config, 'waveform'>;
-const KNOBS: Array<[KnobKey, string]> = [
+const KNOBS: Array<[Sid303KnobKey, string]> = [
   ['cutoff', 'Cutoff'], ['resonance', 'Resonance'], ['envMod', 'Envelope Modulation'], ['decay', 'Decay'],
   ['accent', 'Accent'], ['slideTime', 'Slide Time'], ['gateLength', 'Gate Length'],
 ];
 export const Sid303Panel: React.FC<{ slot: number }> = ({ slot }) => {
+  // The knob values live in the GT instrument names (store), so MIDI writes show here too.
+  const instrumentData = useGTUltraStore((s) => s.instrumentData);
   const known = getSid303(slot);
-  const [cfg, setCfg] = useState<Sid303Config>(known?.cfg ?? DEFAULT_SID303);
-  const [voice, setVoice] = useState(known?.voice ?? 0);
-  const [speedPtr, setSpeedPtr] = useState(() => (known ? useGTUltraStore.getState().instrumentData[slot]?.speedPtr ?? 0 : -1));
-  const state = useRef({ cfg, voice });
-  const write = (next: { cfg: Sid303Config; voice: number }) => {
-    state.current = next; setCfg(next.cfg); setVoice(next.voice);
-    setSpeedPtr(installSid303(slot, next.cfg, next.voice));
-  };
+  const cfg = known?.cfg ?? DEFAULT_SID303, voice = known?.voice ?? 0;
+  const speedPtr = known ? instrumentData[slot]?.speedPtr ?? 0 : -1;
+  const write = (next: { cfg: Sid303Config; voice: number }) => { installSid303(slot, next.cfg, next.voice); };
   const hex = (n: number) => n.toString(16).toUpperCase().padStart(2, '0');
-  // re-render when the song changes so the free-slot search stays current
-  useGTUltraStore((s) => s.instrumentData);
+  // re-render when patterns change so the free-slot search stays current
   useGTUltraStore((s) => s.patternData);
 
   if (speedPtr < 0) {
     const free = findFreeSid303Slot();
     const create = () => {
-      const made = createSid303(state.current.cfg, state.current.voice);
+      const made = createSid303(DEFAULT_SID303, 0);
       if (!made) return;
-      if (made.slot === slot) setSpeedPtr(made.speedPtr); else useGTUltraStore.getState().setCurrentInstrument(made.slot);
+      if (made.slot !== slot) useGTUltraStore.getState().setCurrentInstrument(made.slot);
     };
     return (
       <div className="p-4 flex flex-col gap-3 items-start">
@@ -53,18 +48,18 @@ export const Sid303Panel: React.FC<{ slot: number }> = ({ slot }) => {
       <div className="flex flex-wrap items-end gap-4">
         {KNOBS.map(([key, label]) => (
           <Knob key={key} label={label} size="md" min={0} max={1} value={cfg[key]}
-            onChange={(v) => write({ ...state.current, cfg: { ...state.current.cfg, [key]: v } })} />
+            paramKey={`sid303.${key}`} onChange={(v) => setSid303Knob(slot, key, v)} />
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono text-text-secondary">
         <span>Waveform</span>
         {(['saw', 'square'] as const).map((w) => (
           <Button key={w} size="sm" variant={cfg.waveform === w ? 'primary' : 'default'}
-            onClick={() => write({ ...state.current, cfg: { ...state.current.cfg, waveform: w } })}>{w === 'saw' ? 'Sawtooth' : 'Square'}</Button>
+            onClick={() => write({ cfg: { ...cfg, waveform: w }, voice })}>{w === 'saw' ? 'Sawtooth' : 'Square'}</Button>
         ))}
         <span className="ml-4">Filter follows channel</span>
         {[0, 1, 2].map((v) => (
-          <Button key={v} size="sm" variant={voice === v ? 'primary' : 'default'} onClick={() => write({ ...state.current, voice: v })}>{v + 1}</Button>
+          <Button key={v} size="sm" variant={voice === v ? 'primary' : 'default'} onClick={() => write({ cfg, voice: v })}>{v + 1}</Button>
         ))}
       </div>
       <div className="text-[10px] font-mono text-text-muted leading-relaxed">

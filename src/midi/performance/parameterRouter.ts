@@ -321,6 +321,13 @@ const MASTER_SEND_PARAM = 'dub.masterSend';
  * A button press arrives as 1 and its release as 0; only the press acts, so a
  * transport button does not fire twice per tap.
  */
+function routeSid303Parameter(key: string, value: number): void {
+  void Promise.all([import('@/lib/gtultra/sid303'), import('@/stores/useGTUltraStore')]).then(([sid303, { useGTUltraStore }]) => {
+    const knob = sid303.SID303_KNOB_KEYS.find((k) => k === key);
+    if (knob) sid303.setSid303Knob(useGTUltraStore.getState().currentInstrument, knob, value);
+  });
+}
+
 function routeTransportParameter(param: string, value: number): void {
   if (value <= 0.5) return;
 
@@ -1014,6 +1021,13 @@ export function routeParameterToEngine(
   // curve-triggered dub moves are tagged 'lane' (DubRecorder ignores).
   if (param.startsWith('dub.')) {
     routeDubParameter(param, normalizedValue, source);
+    return;
+  }
+
+  // SID 303 knobs live in GoatTracker instrument data, not an InstrumentConfig: the same
+  // setter the panel calls, on the GT instrument the panel shows.
+  if (param.startsWith('sid303.')) {
+    routeSid303Parameter(param.slice(7), normalizedValue);
     return;
   }
 
