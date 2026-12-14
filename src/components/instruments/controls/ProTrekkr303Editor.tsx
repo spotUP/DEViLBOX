@@ -9,7 +9,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Modal } from '@components/ui/Modal';
 import { ModalHeader } from '@components/ui/ModalHeader';
 import { Button } from '@components/ui/Button';
-import { Knob } from '@components/controls/Knob';
+import { TB303ClassicKnobs } from '@components/instruments/controls/TB303ClassicKnobs';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { ParamSection, PARAM_LABEL as LABEL } from '@components/instruments/shared';
@@ -20,15 +20,11 @@ import {
   PTK303_ACCENT, PTK303_DOWN, PTK303_NOTE, PTK303_SLIDE, PTK303_UP, ptk303PatternIndex, ptk303PatternOp,
   ptk303ShiftTones, ptk303StepIndex, ptk303WrapStep, setPtk303Field, setPtk303Step, type Ptk303PatternData,
 } from '@/engine/protrekkr/protrekkr303Editor';
+import { PTK303_KNOB_FIELDS, ptk303KnobAdapter } from '@/engine/protrekkr/protrekkr303KnobAdapter';
 
 const KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B', 'C (upper)'];
 const BANKS = ['A', 'B', 'C', 'D'];
-/** The knobs of the original, 0..127 (middle click there resets to 64). */
-const KNOBS = [
-  { name: '303.tune', label: 'Tune' }, { name: '303.cutoff', label: 'Cutoff' }, { name: '303.resonance', label: 'Resonance' },
-  { name: '303.envmod', label: 'Envelope Modulation' }, { name: '303.decay', label: 'Decay' }, { name: '303.accent', label: 'Accent' },
-];
-const UNIT_FIELDS = [...KNOBS.map((k) => k.name), '303.waveform', '303.scale', '303.selectedpattern', '303.volume'];
+const UNIT_FIELDS = [...Object.values(PTK303_KNOB_FIELDS), '303.waveform', '303.scale', '303.selectedpattern', '303.volume'];
 const STEP_FLAGS = [
   { bit: PTK303_NOTE, label: 'Note (off = Rest)' }, { bit: PTK303_SLIDE, label: 'Slide' }, { bit: PTK303_ACCENT, label: 'Accent' },
   { bit: PTK303_UP, label: 'Transpose Up' }, { bit: PTK303_DOWN, label: 'Transpose Down' },
@@ -65,11 +61,7 @@ export const ProTrekkr303Editor: React.FC<ProTrekkr303EditorProps> = ({ isOpen, 
     return () => { live = false; };
   }, [fileData, isOpen]);
 
-  // Knob handlers made once; they read the unit from the ref (docs/CONTROL_PATTERNS.md).
-  const knobHandlers = useRef<Record<string, (v: number) => void>>(Object.fromEntries([
-    ...KNOBS.map((k) => [k.name, (v: number) => setPtk303Field(k.name, unitRef.current, Math.round(v))]),
-    ['303.volume', (v: number) => setPtk303Field('303.volume', unitRef.current, v / 100)],
-  ])).current;
+  const unitNow = useRef(() => unitRef.current).current;
 
   if (!isOpen) return null;
   if (!fileData || !file) {
@@ -142,12 +134,8 @@ export const ProTrekkr303Editor: React.FC<ProTrekkr303EditorProps> = ({ isOpen, 
         </ParamSection>
 
         <ParamSection className="!flex-row flex-wrap items-end !gap-4">
-          {KNOBS.map((k) => (
-            <Knob key={k.name} label={k.label} value={val(k.name, unit)} min={0} max={127} step={1} defaultValue={64}
-              size="sm" onChange={knobHandlers[k.name]} />
-          ))}
-          <Knob label="Volume" value={Math.round(val('303.volume', unit) * 100)} min={0} max={100} step={1} defaultValue={50}
-            size="sm" unit="%" onChange={knobHandlers['303.volume']} />
+          {/* Shared classic 303 knob row (also the DB303 panel), driven by the ProTrekkr adapter. */}
+          <TB303ClassicKnobs adapter={ptk303KnobAdapter((f) => val(f, unit), unitNow)} size="sm" />
           <div className="flex flex-col gap-1">
             <span className={LABEL}>Waveform</span>
             <div className="flex gap-1">
