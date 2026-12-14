@@ -137,6 +137,10 @@ function hex1(val: number): string { return (val & 0xF).toString(16).toUpperCase
  * Column definitions for the Hively performance list editor.
  * Colours come from the theme's tracker-cell variables.
  */
+/** Columns a label needs in the AHX theme's 16px pixel font (8px a letter, 10px a grid column); the shared headerChars
+ *  assumes the 9px header font and would clip these labels. */
+const labelChars = (label: string): number => Math.ceil(label.length * 0.8);
+
 export const HIVELY_PERFLIST_COLUMNS: ColumnDef[] = [
   {
     key: 'note',
@@ -153,7 +157,7 @@ export const HIVELY_PERFLIST_COLUMNS: ColumnDef[] = [
   {
     key: 'fixed',
     label: 'Fixed',
-    headerChars: headerChars('Fixed'),
+    headerChars: labelChars('Fixed'),
     charWidth: 1,
     type: 'hex',
     color: 'var(--color-cell-accent)',
@@ -165,7 +169,7 @@ export const HIVELY_PERFLIST_COLUMNS: ColumnDef[] = [
   {
     key: 'waveform',
     label: 'Waveform',
-    headerChars: headerChars('Waveform'),
+    headerChars: labelChars('Waveform'),
     // The digit AHX shows (0 hold, 1 triangle, 2 sawtooth, 3 square, 4 noise); the editor's legend names them.
     charWidth: 1,
     type: 'hex',
@@ -178,7 +182,7 @@ export const HIVELY_PERFLIST_COLUMNS: ColumnDef[] = [
   {
     key: 'fx1',
     label: 'Effect 1',
-    headerChars: headerChars('Effect 1'),
+    headerChars: labelChars('Effect 1'),
     charWidth: 1,
     type: 'hex',
     color: 'var(--color-cell-effect)',
@@ -190,7 +194,7 @@ export const HIVELY_PERFLIST_COLUMNS: ColumnDef[] = [
   {
     key: 'fxParam1',
     label: 'Parameter 1',
-    headerChars: headerChars('Parameter 1'),
+    headerChars: labelChars('Parameter 1'),
     charWidth: 2,
     type: 'hex',
     color: 'var(--color-cell-effect)',
@@ -202,7 +206,7 @@ export const HIVELY_PERFLIST_COLUMNS: ColumnDef[] = [
   {
     key: 'fx2',
     label: 'Effect 2',
-    headerChars: headerChars('Effect 2'),
+    headerChars: labelChars('Effect 2'),
     charWidth: 1,
     type: 'hex',
     color: 'var(--color-accent-secondary)',
@@ -214,7 +218,7 @@ export const HIVELY_PERFLIST_COLUMNS: ColumnDef[] = [
   {
     key: 'fxParam2',
     label: 'Parameter 2',
-    headerChars: headerChars('Parameter 2'),
+    headerChars: labelChars('Parameter 2'),
     charWidth: 2,
     type: 'hex',
     color: 'var(--color-accent-secondary)',

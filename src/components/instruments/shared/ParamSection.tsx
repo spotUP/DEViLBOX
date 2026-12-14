@@ -14,11 +14,12 @@ export interface ParamSectionProps {
   /** Buttons at the right of the title row. */
   actions?: React.ReactNode;
   className?: string;
+  style?: React.CSSProperties;
   children?: React.ReactNode;
 }
 
-export const ParamSection: React.FC<ParamSectionProps> = ({ title, actions, className = '', children }) => (
-  <div className={`flex flex-col gap-2 p-2 rounded border border-dark-border bg-dark-bgSecondary ${className}`}>
+export const ParamSection: React.FC<ParamSectionProps> = ({ title, actions, className = '', style, children }) => (
+  <div className={`flex flex-col gap-2 p-2 rounded border border-dark-border bg-dark-bgSecondary ${className}`} style={style}>
     {title !== undefined && (
       <div className="flex items-center gap-1">
         <span className="flex-1 text-[10px] font-mono uppercase tracking-widest text-accent-primary">{title}</span>

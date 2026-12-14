@@ -15,6 +15,7 @@ import { EnvelopeVisualization, ParamSection, PARAM_LABEL } from '@components/in
 import { Toggle } from '@components/controls/Toggle';
 import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
 import { useThemeStore } from '@stores';
+import { formatGridWidth } from '@/components/tracker/formatChannelLayout';
 import { gridRowUnits, DEFAULT_GRID_ROW_UNITS } from '@stores/formatTheme';
 import {
   HIVELY_PERFLIST_COLUMNS,
@@ -30,6 +31,9 @@ interface HivelyControlsProps {
 
 /** Channel header plus column label row of the format grid, in px. */
 const PERF_HEADER_PX = 50;
+
+/** Panel width that fits every column label at scale 1: the grid's own width plus the panel's padding and border. */
+const PERF_LIST_PANEL_PX = formatGridWidth(HIVELY_PERFLIST_COLUMNS) + 24;
 
 const WAVE_LENGTH_LABELS = ['4', '8', '16', '32', '64', '128'];
 
@@ -122,8 +126,8 @@ export const HivelyControls: React.FC<HivelyControlsProps> = ({
   // length, envelope, vibrato, square and filter modulation), the performance settings and the
   // waveform and command legends in the middle, the performance editor table on the right.
   return (
-    <div data-ui="hively-editor" className="flex gap-2 p-2 min-h-[360px]" style={{ height: 'calc(var(--app-vh) - 280px)' }}>
-      <div className="grid grid-cols-2 content-start gap-2 w-[548px] shrink-0 overflow-y-auto">
+    <div data-ui="hively-editor" className="flex gap-2 p-2 min-h-[360px] overflow-x-auto" style={{ height: 'calc(var(--app-vh) - 280px)' }}>
+      <div className="grid grid-cols-2 content-start gap-2 w-[548px] min-w-[280px] shrink overflow-y-auto">
         <ParamSection className="col-span-2">
           <div className={knobRow}>
             <Knob value={config.volume} min={0} max={64} step={1}
@@ -252,7 +256,8 @@ export const HivelyControls: React.FC<HivelyControlsProps> = ({
 
       <ParamSection
         title="Performance Editor"
-        className="flex-1 min-w-[260px] self-start max-h-full min-h-0"
+        className="flex-1 self-start max-h-full min-h-0"
+        style={{ minWidth: PERF_LIST_PANEL_PX }}
         actions={<>
           <Button variant="compact" onClick={() => insertPerfRow(perfCursorY)} title="Insert row (Shift+Enter)">
             Insert Row
