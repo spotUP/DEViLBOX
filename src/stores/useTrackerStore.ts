@@ -1040,17 +1040,20 @@ export const useTrackerStore = create<TrackerStore>()(
       // HivelyTracker / AHX: route the grid edit through the Hively editor's
       // own path (native track step + HivelyEngine.setTrackStep + projection
       // to every position sharing the track). One tracker pattern per position.
-      // Effect columns go back through hvlEffectFromCell (inverse of the importer's mapHvlEffect);
-      // a grid effect HVL has no equivalent for is not written back.
+      // Effect columns go back through hvlEffectFromCell, volume/flag1/flag2 through hvlColumnEffectEdit
+      // (inverses of the importer's mapHvlEffect); a grid effect HVL has no equivalent or slot for is not written back.
       if (!hivelyEditInFlight && useFormatStore.getState().hivelyNative) {
         const fields = (['note', 'instrument'] as const).filter((k) => cellUpdate[k] !== undefined);
         const fx1 = cellUpdate.effTyp !== undefined || cellUpdate.eff !== undefined;
         const fx2 = cellUpdate.effTyp2 !== undefined || cellUpdate.eff2 !== undefined;
-        if (fields.length || fx1 || fx2) {
+        // Only columns the edit changes: a full-cell write (note entry) must not clear an untouched C/4/9.
+        const prevCell = beforePattern?.channels[channelIndex]?.rows[rowIndex];
+        const colFx = (['volume', 'flag1', 'flag2'] as const).filter((k) => k in cellUpdate && cellUpdate[k] !== prevCell?.[k]);
+        if (fields.length || fx1 || fx2 || colFx.length) {
           // Read now: an earlier edit's projection may rewrite this cell before the import resolves.
           const cell = get().patterns[patternIndex]?.channels[channelIndex]?.rows[rowIndex];
           void Promise.all([import('@/components/hively/hivelyEdit'), import('@/lib/import/formats/HivelyParser')])
-            .then(([{ editHivelyCell }, { hvlEffectFromCell }]) => {
+            .then(([{ editHivelyCell }, { hvlEffectFromCell, hvlColumnEffectEdit }]) => {
               const fxValue = (t: number, e: number) => { const h = hvlEffectFromCell(t, e); return h ? (h.fx << 8) | h.fxParam : null; };
               hivelyEditInFlight = true;
               try {
@@ -1059,6 +1062,15 @@ export const useTrackerStore = create<TrackerStore>()(
                 if (v1 !== null) editHivelyCell(patternIndex, channelIndex, rowIndex, 'fx1', v1);
                 const v2 = fx2 && cell ? fxValue(cell.effTyp2, cell.eff2) : null;
                 if (v2 !== null) editHivelyCell(patternIndex, channelIndex, rowIndex, 'fx2', v2);
+                // volume / flag1 / flag2 are HVL C / 4 / 9 in one of the step's two fx slots.
+                for (const k of colFx) {
+                  const nat = useFormatStore.getState().hivelyNative;
+                  const step = nat?.tracks[nat.positions[patternIndex]?.track[channelIndex] ?? -1]?.steps[rowIndex];
+                  const v = cellUpdate[k];
+                  const param = typeof v !== 'number' || v < 0 || (k === 'volume' && v === 0) ? null : v;
+                  const edit = step ? hvlColumnEffectEdit(step, k, param) : null;
+                  if (edit) editHivelyCell(patternIndex, channelIndex, rowIndex, edit.slot, edit.value);
+                }
               } finally { hivelyEditInFlight = false; }
             }).catch(() => { /* Hively editor not loadable */ });
         }

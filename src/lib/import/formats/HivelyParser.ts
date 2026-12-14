@@ -576,6 +576,29 @@ export function hvlEffectFromCell(effTyp: number, eff: number): { fx: number; fx
 }
 
 /**
+ * Inverse of mapHvlEffect for the grid columns that carry an HVL effect outside the effect columns:
+ * volume = C Set Volume, flag1 = 4 Filter Override, flag2 = 9 Square Offset. Returns the fx slot of the
+ * native step to write and its (fx << 8) | param value: the slot already holding that effect, else an
+ * empty slot. null = both slots hold other effects (the edit is not written back).
+ * `param` null clears the effect. shortcut: grid volume 0 means "no C effect" (the projection writes 0 for
+ * that), so a typed C00 clears instead of setting volume 0; upgrade when the grid gets an empty volume value.
+ */
+export function hvlColumnEffectEdit(
+  step: { fx: number; fxParam: number; fxb: number; fxbParam: number },
+  column: 'volume' | 'flag1' | 'flag2',
+  param: number | null,
+): { slot: 'fx1' | 'fx2'; value: number } | null {
+  const fx = column === 'volume' ? 0xC : column === 'flag1' ? 0x4 : 0x9;
+  const value = param === null ? 0 : (fx << 8) | (param & 0xFF);
+  if (step.fx === fx) return { slot: 'fx1', value };
+  if (step.fxb === fx) return { slot: 'fx2', value };
+  if (param === null) return null; // nothing to clear
+  if (step.fx === 0 && step.fxParam === 0) return { slot: 'fx1', value };
+  if (step.fxb === 0 && step.fxbParam === 0) return { slot: 'fx2', value };
+  return null;
+}
+
+/**
  * One Hively track step as the grid cell: the TYPED step note, as HivelyTracker's track editor shows it
  * (HVL note 1 = C-0 = XM note 1; effects map many-to-one onto XM columns). The per-position transpose stays in
  * the position list and is applied only at play time (HivelyEngine, PatternAccessor.getHivelyRow). The ONE projection of a native
