@@ -230,7 +230,7 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "musicline": {
       "platform": "musicline-editor"
     },
-    "amiga_formats_catchall.prt": {
+    "pretracker.prt": {
       "platform": "pretracker"
     },
     "graoumftracker2": {

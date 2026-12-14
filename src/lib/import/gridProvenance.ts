@@ -685,7 +685,7 @@ export const DIRECT_GRIDS: readonly string[] = [
   'inStereoAmbiguous', 'hippelCoso', 'tfmx', 'artOfNoise', 'digitalSymphony', 'graoumfTracker2',
   'symphoniePro', 'digiBoosterPro', 'pumaTracker', 'synthesis', 'digitalSoundStudio',
   'chuckBiscuits', 'iceTracker', 'gameMusicCreator', 'faceTheMusic', 'soundControl', 'kris',
-  'deltaMusic1', 'ams', 'iffSmus', 'richardJoseph', 'daveLowe', 'pt36', 'jeroenTel',
+  'deltaMusic1', 'ams', 'iffSmus', 'richardJoseph', 'daveLowe', 'pt36', 'preTracker', 'jeroenTel',
   'zoundMonitor', 'tcbTracker', 'steveTurner', 'musicMaker', 'maxTrax', 'fashionTracker',
   'soundPlayer', 'customMade', 'peterVerswyvelenPacker', 'tronic', 'anders0land', 'robHubbardST', 'artAndMagic', 'goatTracker',
   // SID-Wizard: sidwiz_bridge.cpp swm_decode reads the stored patterns and orderlists; edits go back through swm_set_cell/swm_encode and SID-Maker (sidWizardEditReachesPsid.test.ts).
