@@ -90,8 +90,8 @@ describe('LMan replication (8580, 50 Hz trace)', () => {
     const patch = compileSid303(DEFAULT_SID303, 1, 1);
     const rows = (p: Sid303Rows) => p.left.map((l, i) => `${hex(l)} ${hex(p.right[i])}`);
     const [normal, accent, normalHeld, accentHeld] = patch.voices;
-    expect(rows(normal.filter)).toEqual(['90 F1', '00 1A', '02 FA', '04 FE', '00 01', 'FF 00']);
-    expect(rows(accent.filter)).toEqual(['90 F1', '00 2A', '02 F2', '04 FE', 'FF 00']);
+    expect(rows(normal.filter)).toEqual(['90 F1', '00 1A', '02 FA', '02 FD', '01 FC', '00 01', 'FF 00']);
+    expect(rows(accent.filter)).toEqual(['90 F1', '00 2A', '02 F2', '02 FD', '01 FC', '00 01', 'FF 00']);
     for (const v of patch.voices) {
       expect([v.ad, v.sr, v.firstwave]).toEqual([0x00, 0xe4, 0x09]);
       expect(v.wave.left).toEqual([0x21, 0xff]);
@@ -101,8 +101,9 @@ describe('LMan replication (8580, 50 Hz trace)', () => {
     expect(SID303_GATETIMER).toBe(0x02);
     expect(patch.pulse).toBeNull();
     expect(Math.abs(patch.slideSpeed - 0x02aa) / 0x02aa).toBeLessThan(0.01);
-    expect(sid303CutoffCurve(1, 25, 119.5, 50)).toEqual([26, 20, 14, 12, 10, 8, 6, 1]);
-    expect(sid303CutoffCurve(1, 25, 119.5, 50, 16)).toEqual([42, 28, 14, 12, 10, 8, 6]);
+    expect(sid303CutoffCurve(1, 25, 119.5, 50)).toEqual([26, 20, 14, 11, 8, 4, 1]); // LMan: 26 20 14 12 10 8 6 1; our tail falls to the base in a line
+    expect(sid303CutoffCurve(1, 25, 119.5, 50, 16)).toEqual([42, 28, 14, 11, 8, 4, 1]);
+    expect(sid303CutoffCurve(0, 128, 119.5, 50, 128)).toEqual([255, 162, 67, 50, 34, 17, 0]); // knob range: register 0 to the top
   });
 
   it('303 trace: test-bit note start, hard restart, cutoff 42 and 26 falling per frame, saw only', async () => {
@@ -115,8 +116,8 @@ describe('LMan replication (8580, 50 Hz trace)', () => {
     expect([f[acc + 1].ad[0], f[acc + 1].sr[0]]).toEqual([0x00, 0xe4]);
     expect(f[acc + 1].resRoute).toBe(0xf1); // resonance 15, voice 1
     expect(f[acc + 1].mode & 0x70).toBe(0x10); // low pass
-    expect(f.slice(acc + 1, acc + 9).map((x) => x.cut)).toEqual([42, 28, 14, 12, 10, 8, 6, 6]);
-    expect(f.slice(nor + 1, nor + 9).map((x) => x.cut)).toEqual([26, 20, 14, 12, 10, 8, 6, 1]);
+    expect(f.slice(acc + 1, acc + 9).map((x) => x.cut)).toEqual([42, 28, 14, 11, 8, 4, 1, 1]);
+    expect(f.slice(nor + 1, nor + 9).map((x) => x.cut)).toEqual([26, 20, 14, 11, 8, 4, 1, 1]);
   }, 30000);
 
   it('kick: test-bit init, noise click, pulse drop, saw tail, filter 32 then 16 falling; hats: short noise gates', async () => {

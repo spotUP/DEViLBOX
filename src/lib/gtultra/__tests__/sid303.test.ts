@@ -5,7 +5,7 @@ import { compileSid303, sid303Step, hzToCutoffRegister, resonanceRegister, DEFAU
 const sweepFrames = (p: Sid303Rows) => p.left.reduce((n, l) => n + (l >= 0x01 && l <= 0x7f ? l : 0), 0);
 
 describe('SID 303 register mapping', () => {
-  const cfg = { ...DEFAULT_SID303, cutoff: 0.7, resonance: 0.6, envMod: 0.6, decay: 0.6, accent: 0.8 };
+  const cfg = { ...DEFAULT_SID303, cutoff: 0.2, resonance: 0.6, envMod: 0.6, decay: 0.6, accent: 0.8 };
   const patch = compileSid303(cfg, 1, 0b010);
   const [normal, accent, normalHeld, accentHeld] = patch.voices;
 

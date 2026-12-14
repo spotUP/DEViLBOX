@@ -39,10 +39,10 @@ export interface Sid303Config {
 /**
  * Defaults compile to LMan's "Acid" / "Acid Accent" instruments byte for byte ($3LMan-SID-Chip-Club-Menu.sng):
  * base cutoff register 1, resonance 15, envelope depth 25 (peak 26), accent +16 (peak 42), 6 frames
- * of decay at 50 Hz, slide speed $02A8 (his speed row 02 is $02AA), gate up until the hard restart.
+ * of decay at 50 Hz (the tail falls to the base, LMan's stops on a 20 % shelf), slide speed $02A8 (his speed row 02 is $02AA), gate up until the hard restart.
  */
 export const DEFAULT_SID303: Sid303Config = {
-  waveform: 'saw', cutoff: 4 / 255, resonance: 1, envMod: 199 / 255, decay: 99 / 255, accent: 128 / 255, slideTime: 49 / 255, gateLength: 1,
+  waveform: 'saw', cutoff: 1 / 255, resonance: 1, envMod: 50 / 255, decay: 99 / 255, accent: 32 / 255, slideTime: 49 / 255, gateLength: 1,
 };
 /** The defaults before the LMan source study. A set still named with these knobs was never tuned, so it upgrades to DEFAULT_SID303. */
 export const OLD_DEFAULT_SID303: Sid303Config = {
@@ -98,33 +98,39 @@ export function resonanceRegister(r: number): number {
   return 15;
 }
 
-/** Base cutoff register (knob 0..1 = register 0..64; LMan's Acid base is 1, his HVSC tunes automate it between 3 and 31). */
-export const sid303BaseRegister = (cutoff: number) => Math.round(Math.max(0, Math.min(1, cutoff)) * 64);
-/** Envelope depth in cutoff register units ADDED to the base: Envelope Modulation for every note (LMan: +25), plus Accent on accents (LMan: +16). */
-const depthRegisters = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 32);
+/**
+ * Base cutoff register: knob 0..1 = the whole $D416 range 0..255 (LMan's Acid base is 1, his HVSC tunes automate it
+ * between 3 and 31). Register 0 is the bottom of the chip: about 30 Hz on the 8580, about 200 Hz on the 6581.
+ */
+export const sid303BaseRegister = (cutoff: number) => Math.round(Math.max(0, Math.min(1, cutoff)) * 255);
+/**
+ * Envelope depth in cutoff register units ADDED to the base: Envelope Modulation for every note (LMan: +25), plus
+ * Accent on accents (LMan: +16). 0..128 each: both at full open the filter from register 0 to the top (the curve clamps at 255).
+ */
+export const sid303DepthRegisters = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 128);
 /** Envelope decay time: 20 ms .. 2 s. LMan's Acid falls for 6 frames at 50 Hz (120 ms). */
 export const sid303DecayMs = (decay: number) => 20 * Math.pow(100, decay);
 
 /**
  * Cutoff register per player frame, frame 0 = onset. The shape is LMan's Acid filter program
  * (26, 20, 14, 12, 10, 8, 6, then the base 1): a fast fall to 52 % of the depth over the first third
- * of the decay, a slow fall to 20 %, then the base. An accent (accentDepth given) adds its depth to
- * the peak; the boost is gone at the knee, and the cutoff then stays on the 20 % shelf instead of
- * dropping to the base (his Acid Accent: 42, 28, 14, 12, 10, 8, 6).
- * shortcut: the 52 % / 20 % fractions come from one patch; re-measure if another LMan patch differs.
+ * of the decay, then a slow fall. His tail stops at 20 % of the depth; ours falls all the way to the
+ * base, because at wide depths that shelf keeps the filter open (owner: "make the filters go lower").
+ * An accent (accentDepth given) adds its depth to the peak; the boost is gone at the knee
+ * (his Acid Accent: 42, 28, 14, ...).
+ * shortcut: the 52 % knee comes from one patch; re-measure if another LMan patch differs.
  */
 export function sid303CutoffCurve(base: number, depth: number, decayMs: number, fps: number, accentDepth?: number): number[] {
   const frames = Math.max(1, Math.round((decayMs * fps) / 1000));
   const knee = Math.max(1, Math.round(frames / 3));
-  const kneeValue = base + Math.round(depth * 0.52), endValue = base + Math.round(depth * 0.2);
+  const kneeValue = base + Math.round(depth * 0.52);
   const out: number[] = [];
   for (let f = 0; f <= frames; f++) {
     const v = f <= knee
       ? base + depth + ((kneeValue - base - depth) * f + (accentDepth ?? 0) * (knee - f)) / knee
-      : kneeValue + ((endValue - kneeValue) * (f - knee)) / (frames - knee);
+      : kneeValue + ((base - kneeValue) * (f - knee)) / (frames - knee);
     out.push(Math.max(0, Math.min(255, Math.round(v))));
   }
-  if (accentDepth === undefined) out.push(base);
   while (out.length > 1 && out[out.length - 1] === out[out.length - 2]) out.pop();
   return out;
 }
@@ -168,9 +174,9 @@ export function compileSid303(cfg: Sid303Config, model: SidChipModel, voiceMask 
   const firstwave = SID303_FIRSTWAVE;
   const base = sid303BaseRegister(cfg.cutoff);
   const decayMs = sid303DecayMs(cfg.decay);
-  const normalDepth = depthRegisters(cfg.envMod);
+  const normalDepth = sid303DepthRegisters(cfg.envMod);
   const normalFilter = filterProgram(base, normalDepth, decayMs, cfg.resonance, voiceMask, fps);
-  const accentFilter = filterProgram(base, normalDepth, decayMs, cfg.resonance, voiceMask, fps, depthRegisters(cfg.accent));
+  const accentFilter = filterProgram(base, normalDepth, decayMs, cfg.resonance, voiceMask, fps, sid303DepthRegisters(cfg.accent));
   // Gate Length full (LMan): no gate-off row, the hard restart ends the note. Below full: wave-table delay before a gate-off row.
   const gateFrames = Math.max(1, Math.min(15, Math.round(1 + cfg.gateLength * 14)));
   // Measured by trace (sid303Lman.test.ts): a delay row of N keeps the gate open N + 2 frames.
@@ -224,7 +230,7 @@ function fromLegacyKnobs(old: Sid303Config, model: SidChipModel): Sid303Config {
   const oldDecayMs = 100 * Math.pow(10, old.decay);
   return {
     ...old,
-    cutoff: hzToCutoffRegister(oldBaseHz, model) / 64,
+    cutoff: hzToCutoffRegister(oldBaseHz, model) / 255,
     decay: Math.max(0, Math.min(1, Math.log(oldDecayMs / 20) / Math.log(100))),
     envMod: DEFAULT_SID303.envMod,
     accent: DEFAULT_SID303.accent,
