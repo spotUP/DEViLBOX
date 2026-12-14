@@ -121,14 +121,6 @@
    "file": "far/Farandole Composer (.far).txt"
   }
  ],
- "fastTracker2": [
-  {
-   "title": "FastTracker2-2.08-manual",
-   "source": "web",
-   "language": "en",
-   "file": "fastTracker2/FastTracker2-2.08-manual.txt"
-  }
- ],
  "fcBsi": [
   {
    "title": "FutureComposerBSI.readme",
@@ -937,6 +929,12 @@
    "source": "web",
    "language": "en",
    "file": "xm/FastTracker 2 v2.04 (.xm).txt"
+  },
+  {
+   "title": "FastTracker2-2.08-manual",
+   "source": "web",
+   "language": "en",
+   "file": "xm/FastTracker2-2.08-manual.txt"
   }
  ],
  "zoundMonitor": [

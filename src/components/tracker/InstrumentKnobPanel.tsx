@@ -22,6 +22,7 @@ import { ScrollLockContainer } from '@components/ui/ScrollLockContainer';
 import { Knob } from '@components/controls/Knob';
 import { resolveParamKey } from '@components/controls/resolveParamKey';
 import { SynthControlsRouter } from './SynthControlsRouter';
+import { FormatDocsHelp } from '@components/instruments/shared/FormatDocsHelp';
 import { getInstrumentSynthInfo } from '@constants/synthCategories';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import type { TB303Config, EffectConfig, InstrumentConfig, SynthType } from '@typedefs/instrument';
@@ -541,7 +542,7 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
         <div className="flex overflow-hidden">
           {/* Synth controls — takes more space */}
           <div className="flex-[2] min-w-0 flex flex-col">
-            <SectionHeader label={synthType === 'TB303' ? 'TB-303' : (targetInstrument ? getInstrumentSynthInfo(targetInstrument).name : 'Synth')} color={themeHue(getSynthColor(synthType))} />
+            <SectionHeader label={synthType === 'TB303' ? 'TB-303' : (targetInstrument ? getInstrumentSynthInfo(targetInstrument).name : 'Synth')} color={themeHue(getSynthColor(synthType))} actions={<FormatDocsHelp />} />
             <div className={isTB303Height ? 'flex-1 min-h-0 overflow-auto' : ''}>
               {isTB303 && targetInstrument.tb303 ? (
                 <ScrollLockContainer className="w-full">

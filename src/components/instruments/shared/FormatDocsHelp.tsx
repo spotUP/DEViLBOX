@@ -9,11 +9,12 @@ import { Modal } from '@components/ui/Modal';
 import { ModalHeader } from '@components/ui/ModalHeader';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import { useFormatDocsStore } from '@stores/useFormatDocsStore';
+import { formatDisplayName } from '@/lib/formats/EditableFormatRegistry';
 
 const LANGUAGE_NAME = { en: 'English', de: 'German' } as const;
 
 export const FormatDocsHelp: React.FC = () => {
-  const { formatId, formatName } = useSongCapabilities();
+  const { nativeFormatId, formatId, formatName } = useSongCapabilities();
   const index = useFormatDocsStore((s) => s.index);
   const texts = useFormatDocsStore((s) => s.texts);
   const [open, setOpen] = useState(false);
@@ -21,7 +22,8 @@ export const FormatDocsHelp: React.FC = () => {
 
   useEffect(() => { void useFormatDocsStore.getState().loadIndex(); }, []);
 
-  const docs = formatId ? index?.[formatId] : undefined;
+  // Docs are keyed by registry id (tools/bundle-format-docs.ts); a native format without a `ui` block still has its own id.
+  const docs = nativeFormatId ? index?.[nativeFormatId] : undefined;
   const file = docs?.find((d) => d.file === picked)?.file ?? docs?.[0]?.file;
   useEffect(() => {
     if (open && file) void useFormatDocsStore.getState().loadText(file);
@@ -37,7 +39,7 @@ export const FormatDocsHelp: React.FC = () => {
         Help
       </Button>
       <Modal isOpen={open} onClose={() => setOpen(false)} size="2xl" className="flex flex-col max-h-[85vh]">
-        <ModalHeader title={`${formatName ?? formatId} manual`} icon={<BookOpen size={16} />} onClose={() => setOpen(false)} />
+        <ModalHeader title={`${formatName ?? (nativeFormatId ? formatDisplayName(nativeFormatId) : formatId)} manual`} icon={<BookOpen size={16} />} onClose={() => setOpen(false)} />
         <div className="flex flex-1 min-h-0 bg-dark-bg">
           <ul className="w-56 flex-shrink-0 overflow-y-auto border-r border-dark-border bg-dark-bgSecondary" data-testid="format-docs-list">
             {docs.map((d) => (

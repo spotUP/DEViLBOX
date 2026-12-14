@@ -41,6 +41,8 @@ export interface SongCapabilities {
   family: FormatFamily | null;
   ui: FormatUiCapabilities | null;
   limits: FormatConstraints | null;
+  /** The song's own registry id (layout, carrier or engine id), else formatId; null = blank project. Keys per-format data that needs no `ui` block (name length, manuals). */
+  nativeFormatId: string | null;
   /** Longest instrument or sample name the format's file stores, null = no limit. */
   nameLength: number | null;
   has(cap: SongCapability): boolean;
@@ -140,10 +142,14 @@ const INSTRUMENT_NAME_LENGTHS: Readonly<Record<string, number>> = {
   jxs: 31, // jxsInstrument.ts, 32-byte field with a terminator
 };
 
+/** The song's own registry id: most native formats have no `ui` block, so the active id is read before the capability resolution drops it. */
+export function nativeFormatId(input: SongCapabilityInput): string | null {
+  return input.activeFormatId || resolveCapabilityFormatId(input);
+}
+
 /** Longest instrument name the song's format stores, null = no limit (blank project, unknown format, no fixed field). */
 export function instrumentNameLimit(input: SongCapabilityInput): number | null {
-  // Most native formats have no `ui` block, so the active id is read before the capability resolution drops it.
-  const id = input.activeFormatId || resolveCapabilityFormatId(input);
+  const id = nativeFormatId(input);
   return (id && INSTRUMENT_NAME_LENGTHS[id]) || null;
 }
 
@@ -185,7 +191,7 @@ export function songCapabilities(
   // A playback-only source (UADE, raw SID) plays the original binary: no editable grid, no dispatch chips.
   const has = (cap: SongCapability) => ((cap !== 'pattern-edit' && cap !== 'chip-registers') || sourceEditable) && present(ui, limits, cap);
   return {
-    formatId, formatName, family: ui?.family ?? null, ui, limits, nameLength: instrumentNameLimit(input),
+    formatId, formatName, family: ui?.family ?? null, ui, limits, nativeFormatId: nativeFormatId(input), nameLength: instrumentNameLimit(input),
     has,
     reason: (cap) => has(cap) ? null : `${formatName ?? 'Playback-only'} songs have no ${CAP_NAMES[cap]}`,
     instrumentFits: (synthType) => isSynthAllowed(formatId, synthType),
