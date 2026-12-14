@@ -3555,7 +3555,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                             return (
                               <span
                                 key={ci}
-                                className="absolute top-0 bottom-0 flex items-center text-[9px] font-mono uppercase truncate pointer-events-none"
+                                className="absolute top-0 bottom-0 flex items-center justify-center text-[9px] font-mono uppercase truncate pointer-events-none"
                                 style={{
                                   left: colLeft,
                                   width: colWidth,
