@@ -1730,22 +1730,25 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           vizMode={vizMode}
           onVizModeChange={setVizMode}
         />
-        <Suspense fallback={<LoadingControls />}>
-          {instrument.synthType === 'ProTrekkrSynth' ? (
-            <ProTrekkrControls instrument={instrument} onChange={handleChange} />
-          ) : (
-            <WasmParamEditorWrapper
-              synthType={instrument.synthType}
-              instrument={instrument}
-              onChange={handleChange}
-            />
-          )}
-        </Suspense>
-        {instrument.metadata?.soundFactoryInstrument && (
+        {/* The container clips (overflow hidden); the body scrolls; no-columns so the tall editor is not split into CSS columns */}
+        <div className="synth-editor-content synth-editor-content--no-columns overflow-y-auto">
           <Suspense fallback={<LoadingControls />}>
-            <SoundFactoryControls instrument={instrument} onChange={handleChange} />
+            {instrument.synthType === 'ProTrekkrSynth' ? (
+              <ProTrekkrControls instrument={instrument} onChange={handleChange} />
+            ) : (
+              <WasmParamEditorWrapper
+                synthType={instrument.synthType}
+                instrument={instrument}
+                onChange={handleChange}
+              />
+            )}
           </Suspense>
-        )}
+          {instrument.metadata?.soundFactoryInstrument && (
+            <Suspense fallback={<LoadingControls />}>
+              <SoundFactoryControls instrument={instrument} onChange={handleChange} />
+            </Suspense>
+          )}
+        </div>
       </div>
     );
   }

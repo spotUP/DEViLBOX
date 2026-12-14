@@ -331,6 +331,8 @@ export const ProTrekkrControls: React.FC<ProTrekkrControlsProps> = ({ instrument
           />
         </label>
         <Choice label="Combine" options={COMBINE} value={read('osc_combine')} onPick={(v) => write({ osc_combine: v })} />
+        {/* Top row so it is reachable without scrolling past the sample page */}
+        <Button size="sm" onClick={() => setShow303(true)} title="Edit the two 303 units of the song">Open 303 Editor</Button>
       </ParamSection>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-2 items-start">
@@ -384,9 +386,6 @@ export const ProTrekkrControls: React.FC<ProTrekkrControlsProps> = ({ instrument
       {/* Sample side of the original instrument editor: splits, waveform, loops, tune, volume, beat sync */}
       <ProTrekkrSamplePage slot={instrument.id - 1} read={read} write={write} noteName={noteName} />
 
-      <div className="flex">
-        <Button size="sm" onClick={() => setShow303(true)} title="Edit the two 303 units of the song">Open 303 Editor</Button>
-      </div>
       <ProTrekkr303Editor isOpen={show303} onClose={() => setShow303(false)} />
 
       <ProTrekkrMidiPanel slot={instrument.id - 1} />
