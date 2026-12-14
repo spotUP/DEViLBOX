@@ -7,8 +7,8 @@
  "titleOffset": 7425,
  "authorOffset": 7436,
  "scrollOffset": 7453,
- "noteTableOffset": 6707,
- "noteCutOffset": 5240,
+ "noteTableOffset": 6740,
+ "noteCutOffset": 5265,
  "sources": [
   "public/gb/huge-player.asm",
   "tools/build-gb-player.sh",
@@ -18,5 +18,5 @@
   "third-party/hugedriver/include/hUGE_note_table.inc",
   "public/gb/screen_font.inc"
  ],
- "sourceHash": "b5e30effdac434a30d3ce6105534cff2f4d19c64"
+ "sourceHash": "6fc9747c72d11c98dd1dd31d058ac91190672c61"
 }

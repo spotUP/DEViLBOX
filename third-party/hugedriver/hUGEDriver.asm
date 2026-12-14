@@ -66,6 +66,8 @@ ticks_per_row: db
 ;; DEViLBOX: Furnace speed alternation. The other speed of a two-entry speed pattern (0 = none);
 ;; swapped with ticks_per_row at every row boundary. Outside start_zero so hUGE_init keeps it.
 speed_alt: db
+;; DEViLBOX: $80 while ticks_per_row holds speed 2 (toggled at each swap); Fxy bit 7 names the speed it sets.
+speed_phase: db
 ;; DEViLBOX: Furnace tone-porta curves (song descriptor bytes 24-25). 3xx with bit 7 set = curve x & $7F:
 ;; a pointer table, each entry -> [ticks] + one period word per tick from tick 0; the target after that.
 porta_curves: dw
@@ -202,6 +204,8 @@ hUGE_init::
     ;; DEViLBOX: the byte after the descriptor pointers is the alternate speed
     ld a, [hl+]
     ld [speed_alt], a
+    xor a
+    ld [speed_phase], a
     ld a, [hl+]
     ld [porta_curves], a
     ld a, [hl]
@@ -956,8 +960,22 @@ ENDR
 fx_set_speed:
     ret nz
 
+    ;; DEViLBOX: with two speeds, C bit 7 picks speed 1 or 2; write the slot that holds it now.
+    ld a, [speed_alt]
+    and a
     ld a, c
+    jr z, .cur
+    ld a, [speed_phase]
+    xor c
+    and $80
+    res 7, c
+    ld a, c
+    jr nz, .alt
+.cur:
     ld [ticks_per_row], a
+    ret
+.alt:
+    ld [speed_alt], a
     ret
 
 
@@ -2209,6 +2227,9 @@ ENDC
     ld [speed_alt], a
     ld a, b
     ld [ticks_per_row], a
+    ld a, [speed_phase]
+    xor $80
+    ld [speed_phase], a
 .no_speed_alt:
     xor a
     ;; Below code relies on a == 0

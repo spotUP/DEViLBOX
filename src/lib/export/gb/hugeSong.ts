@@ -305,7 +305,6 @@ function mapEffect(type: number, value: number, kind: Kind, jumpTarget: (order: 
     case 0x0a: return 0xa00 | v;
     case 0x0b: { const t = jumpTarget(v); return t < 255 ? 0xb00 | (t + 1) : undefined; } // hUGE stores order + 1 in one byte
     case 0x0d: return 0xd00 | (Math.min(v, ROWS - 1) + 1); // hUGE stores row + 1
-    case 0x09: case 0x0f: return 0xf00 | v;
     case 0xec: return 0xe00 | v;
     case 0xed: return 0x700 | v;
     case 0x12: return kind === 'duty' ? 0x900 | ((v & 3) << 6) : undefined;
@@ -337,7 +336,17 @@ function convert(m: FurnaceModule, subsong: number, room: Record<Kind, number>):
   if (timerTma && Math.abs(4096 / (256 - timerTma) - s.hz) > 0.5) lossy.add(`tick rate ${s.hz} Hz played at ${(4096 / (256 - timerTma)).toFixed(2)} Hz`);
   const speeds = s.speedPattern?.length ? s.speedPattern : [s.speed1, s.speed2];
   if (speeds.length > 2) lossy.add(`speed pattern of ${speeds.length} steps (first two kept)`);
-  const speedAlt = speeds[1] !== undefined && speeds[1] !== speeds[0] ? Math.min(255, Math.max(1, speeds[1])) : 0;
+  // Two speeds always alternate in the driver (even when equal), so a later 09xx / 0Fxx can make them differ.
+  const speedAlt = speeds.length >= 2 ? Math.min(255, Math.max(1, speeds[1])) : 0;
+  const grooved = (m.grooves ?? []).length > 0;
+  // Furnace (FurnaceSpeeds): 09 sets speed 1 (with grooves it picks a groove); 0F sets speed 2 when the list has two entries
+  // and there are no grooves, else speed 1. hUGE Fxy with two speeds: bit 7 = which speed, low 7 bits = ticks.
+  const speedFx = (type: number, v: number): number | undefined => {
+    if (v === 0 || (type === 0x09 && grooved)) return undefined;
+    if (!speedAlt) return 0xf00 | v;
+    if (v > 127) lossy.add(`speed ${v} clamped to 127 (two-speed song)`);
+    return 0xf00 | (type === 0x0f && speeds.length === 2 && !grooved ? 0x80 : 0) | Math.min(v, 127);
+  };
   if (m.subsongs.length > 1) lossy.add('other subsongs (only one exported)');
   const cellAt = (ch: number, o: number, r: number): FurnacePatternCell | undefined => m.patterns.get(`${subsong}_${ch}_${s.orders[ch]?.[o]}`)?.rows[r];
 
@@ -473,7 +482,8 @@ function convert(m: FurnaceModule, subsong: number, room: Record<Kind, number>):
               if ((e.type === 0x13 || e.type === 0x14) && ch === 0) {
                 sweep = e.type === 0x13 ? (sweep & 8) | (e.value & 0x77) : (sweep & 0xf7) | (e.value & 1 ? 8 : 0);
                 h = 0x600 | sweep;
-              } else h = mapEffect(e.type, e.value, kind, (ord) => orderStart[ord] ?? 0, waveNo);
+              } else if (e.type === 0x09 || e.type === 0x0f) h = speedFx(e.type, e.value & 0xff);
+              else h = mapEffect(e.type, e.value, kind, (ord) => orderStart[ord] ?? 0, waveNo);
               if (h === undefined) { if (!((e.type === 0 || e.type === 3) && (e.value & 0xff) === 0)) lossy.add(`effect ${e.type.toString(16).padStart(2, '0').toUpperCase()}${FX_NAMES[e.type] ? ` (${FX_NAMES[e.type]})` : ''}`); continue; }
               if ((h & 0xf00) === 0x800) pan = h;
               // 13xx + 14xx in one cell: both update the same NR10 shadow, so the later 6xy carries both.

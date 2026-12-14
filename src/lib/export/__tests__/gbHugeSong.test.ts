@@ -75,6 +75,19 @@ describe('hUGEDriver Game Boy export', () => {
     expect(b.join(',')).toContain('192,121,224,16,201'); // routine: ret nz; ld a,c; ldh [$10],a; ret
   });
 
+  it('two-speed song: 0Fxx sets speed 2 and 09xx speed 1 (hUGE Fxy bit 7 picks the speed)', async () => {
+    const fur = readFileSync(join(ROOT, 'public/data/songs/furnace/gameboy/lagtrain.fur'));
+    const m = await parseFurnaceSong(fur.buffer.slice(fur.byteOffset, fur.byteOffset + fur.length));
+    const s = m.subsongs[0];
+    s.speed1 = 6; s.speed2 = 3; s.speedPattern = [6, 3]; m.grooves = [];
+    const rows = m.patterns.get(`0_0_${s.orders[0][0]}`)!.rows;
+    for (const [r, type, value] of [[3, 0x0f, 0x04], [5, 0x09, 0x05]] as const) { rows[r].effects = [{ type, value }]; rows[r].volume = -1; }
+    const b = furnaceToHuge(m).blob;
+    expect([b[0], b[23]]).toEqual([6, 3]); // speed 1 starts, speed 2 alternates
+    const cell = (v: number) => { for (let i = 0; i + 2 < b.length; i++) if ((b[i + 1] & 15) === 0xf && b[i + 2] === v) return true; return false; };
+    expect(cell(0x84) && cell(0x05)).toBe(true); // 0F04 -> F84 (speed 2), 0905 -> F05 (speed 1)
+  });
+
   it('lagtrain.fur: a note with a volume beside an effect carries the volume in an instrument variant', async () => {
     const fur = readFileSync(join(ROOT, 'public/data/songs/furnace/gameboy/lagtrain.fur'));
     const m = await parseFurnaceSong(fur.buffer.slice(fur.byteOffset, fur.byteOffset + fur.length));
