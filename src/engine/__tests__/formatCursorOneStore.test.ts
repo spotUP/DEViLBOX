@@ -82,6 +82,21 @@ for (const [mode, columns] of [['hively', HIVELY_COLUMNS], ['klystrack', KLYS_CO
       expect(host.getCursor().channelIndex).toBe(0); // wraps like the classic editor (P14g)
     });
 
+    // Ledger 2184: the caret stops only on the columns the canvas draws (formatColumns), then the next channel.
+    it('ArrowRight walks every drawn column once, then the next channel', () => {
+      const { host } = makeHost(columns);
+      detach = attachFormatKeyboard(() => host);
+      const steps: string[] = [];
+      for (let i = 0; i < columns.length; i++) {
+        press(recButton, 'ArrowRight');
+        const c = host.getCursor();
+        steps.push(`${c.channelIndex}:${c.columnIndex}`);
+      }
+      const expected = columns.map((_, i) => `0:${i + 1}`);
+      expected[columns.length - 1] = '1:0';
+      expect(steps).toEqual(expected);
+    });
+
     it('typing in a text input still goes to the input, not the song', () => {
       const { host, written } = makeHost(columns);
       detach = attachFormatKeyboard(() => host);
