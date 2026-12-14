@@ -17,6 +17,7 @@ import { useTrackerStore } from '../../stores/useTrackerStore';
 import { notify } from '../../stores/useNotificationStore';
 import { gtCopy, gtPaste, gtDelete, gtTranspose, gtInsertRow, gtDeleteRow, gtInterpolate } from './GTBlockOperations';
 import { handleOriginalFormatKey } from '../tracker/originalFormatKeys';
+import { registerOriginalKeyOwner } from '@/lib/tracker/formatModeKeyOwnership';
 
 // QWERTY → note offset (C-based, relative to current octave)
 const PIANO_MAP: Record<string, number> = {
@@ -43,6 +44,24 @@ const hex2 = (n: number): string => n.toString(16).toUpperCase().padStart(2, '0'
 /** Digit1..Digit6 -> channel 0..5 for the mute / solo keys. */
 const DIGIT_CODES = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'];
 export const AUTO_ADVANCE_LABEL = { note: 'cursor moves after a note', all: 'cursor moves after every entry', off: 'cursor stays' } as const;
+
+/** Held jam keys: KeyboardEvent.code -> SID channel its note sounds on. A key that lost its channel to a newer key is dropped. */
+const heldJamKeys = new Map<string, number>();
+
+/** Key released: gate off the note it jammed, as GoatTracker's keyOff does (the jam is a held note, not a one-shot). */
+function releaseJamKey(code: string): void {
+  const channel = heldJamKeys.get(code);
+  if (channel === undefined) return;
+  heldJamKeys.delete(code);
+  useGTUltraStore.getState().engine?.jamNoteOff(channel);
+}
+
+/** A piano key on the note column jams through this handler, so the app-wide note input must not jam it a second time. */
+function claimsJamKey(e: KeyboardEvent): boolean {
+  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return false;
+  if (e.ctrlKey || e.metaKey) return false;
+  return useGTUltraStore.getState().cursor.column === 0 && PIANO_MAP[e.key.toLowerCase()] !== undefined;
+}
 
 function notifyEditIgnored(): void {
   const now = Date.now();
@@ -123,6 +142,8 @@ export function useGTKeyboardHandler(active: boolean) {
         if (noteVal >= FIRSTNOTE && noteVal <= 0xBC) {
           // Jam: play the note through the SID engine
           engine?.jamNoteOn(cursor.channel, noteVal, currentInstrument);
+          for (const [code, ch] of heldJamKeys) if (ch === cursor.channel) heldJamKeys.delete(code);
+          heldJamKeys.set(e.code, cursor.channel);
 
           // Record: write to pattern via WASM
           if (recordMode) {
@@ -489,7 +510,15 @@ export function useGTKeyboardHandler(active: boolean) {
 
   useEffect(() => {
     if (!active) return;
+    const handleKeyUp = (e: KeyboardEvent) => releaseJamKey(e.code);
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    // One owner per key: without the claim useNoteInput also jammed it through ToneEngine on another SID voice.
+    const release = registerOriginalKeyOwner(claimsJamKey);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+      release();
+    };
   }, [active, handleKeyDown]);
 }
