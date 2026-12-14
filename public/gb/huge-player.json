@@ -3,12 +3,12 @@
  "songOffset": 8192,
  "songCapacity": 24576,
  "tickAddress": 424,
- "rateOffset": 7424,
- "titleOffset": 7425,
- "authorOffset": 7436,
- "scrollOffset": 7453,
- "noteTableOffset": 6740,
- "noteCutOffset": 5265,
+ "rateOffset": 7907,
+ "titleOffset": 7908,
+ "authorOffset": 7919,
+ "scrollOffset": 7936,
+ "noteTableOffset": 7256,
+ "noteCutOffset": 5781,
  "sources": [
   "public/gb/huge-player.asm",
   "tools/build-gb-player.sh",
@@ -18,5 +18,5 @@
   "third-party/hugedriver/include/hUGE_note_table.inc",
   "public/gb/screen_font.inc"
  ],
- "sourceHash": "6fc9747c72d11c98dd1dd31d058ac91190672c61"
+ "sourceHash": "ca6887617ea773c2084f82cd169021ed165bf4ae"
 }

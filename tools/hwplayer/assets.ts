@@ -88,16 +88,23 @@ writeFileSync(join(here, '../../third-party/amiga-adf/amiga/screen_font.i'), `; 
 console.log(`amiga screen_font.i ${amigaGlyphs.length} glyphs`);
 
 // Game Boy hUGEDriver player (public/gb/huge-player.asm): 2bpp tiles, colour index = DMG shade of the design's dmgPal()
-// (0 bg, 1 logo, 2 dim/bar/time, 3 text). 0-63 text glyphs, 64-127 dim glyphs, 128-191 logo glyphs, 192-200 bar body
-// with 0-8 filled rows, 201-209 bar edge (pixel 6 barlo, pixel 7 gap), 210 play. Then the CGB palette 0 (bg logo bar text).
+// (0 bg, 1 logo, 2 dim/bar/time, 3 text). 0-63 text glyphs, 64-127 dim glyphs, 128-191 logo glyphs, 192-216 bar body
+// (NES slot scheme: 0-8 fill, 9-24 peak cap), 217-241 bar edge (pixel 6 barlo, pixel 7 gap), 242 play. Then the CGB palette 0 (bg logo bar text).
 const gb: number[][] = [];
 const gbTile = (lo: number[], hi: number[]) => gb.push(lo.flatMap((b, y) => [b, hi[y]]));
 for (const g of nesGlyphs) gbTile(g, g);
 for (const g of nesGlyphs) gbTile(zero(), g);
 for (const g of nesGlyphs) gbTile(g, zero());
-for (const edge of [false, true]) for (let f = 0; f <= 8; f++) {
-  const on = (y: number) => y >= 8 - f;
-  gbTile(Array.from({ length: 8 }, (_, y) => (on(y) && edge ? 0x02 : 0)), Array.from({ length: 8 }, (_, y) => (on(y) ? (edge ? 0xfc : 0xff) : 0)));
+for (const edge of [false, true]) for (let slot = 0; slot < 25; slot++) { // the NES slot scheme above, cap in colour 3 (text)
+  const fill = slot <= 8 ? slot : slot >= 17 && slot <= 23 ? slot - 16 : 0;
+  const capLo = slot >= 9 && slot <= 16 ? slot - 9 : slot >= 17 && slot <= 23 ? slot - 16 : slot === 24 ? -1 : -9;
+  const lo = zero(); const hi = zero();
+  for (let hb = 0; hb < 8; hb++) {
+    const y = 7 - hb;
+    if (capLo !== -9 && (hb === capLo || hb === capLo + 1)) { lo[y] = edge ? 0xfe : 0xff; hi[y] = lo[y]; }
+    else if (hb < fill) { lo[y] = edge ? 0x02 : 0; hi[y] = edge ? 0xfc : 0xff; }
+  }
+  gbTile(lo, hi);
 }
 gbTile(zero(), glyph5(FONT.play));
 const rgb555 = (hex: string) => [1, 3, 5].reduce((w, i, k) => w | (Math.round((parseInt(hex.slice(i, i + 2), 16) / 255) * 31) << (5 * k)), 0);

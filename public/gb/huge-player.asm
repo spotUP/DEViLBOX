@@ -5,14 +5,15 @@
 ; Screen: thoughts/shared/design/player-ui/player-screens.html, Game Boy layout (20x18 tiles), tiles from tools/hwplayer/assets.ts.
 include "include/hardware.inc"
 
-DEF BAR_BOTTOM EQU _SCRN0 + 13 * 32 + 2   ; bars: rows 4-13, 4 tiles per channel from column 2
+DEF BAR_TOP EQU _SCRN0 + 4 * 32 + 2      ; bars: rows 4-13, 4 tiles per channel from column 2 (16 per row)
 DEF TIME_AT EQU _SCRN0 + 15 * 32 + 2
 DEF SCROLL_ROW EQU _SCRN0 + 17 * 32
 DEF T_DIM EQU 64                          ; tile set offsets (assets.ts): text 0, dim 64, logo 128
 DEF T_LOGO EQU 128
 DEF T_BODY EQU 192
-DEF T_EDGE EQU 201
-DEF T_PLAY EQU 210
+DEF T_EDGE EQU 217                        ; bar tiles: NES slot scheme (assets.ts), 0-8 fill, 9-24 peak cap
+DEF T_PLAY EQU 242
+DEF HOLD EQU 32                           ; frames the peak cap rests before it falls (as the NES player)
 
 SECTION "VBlank", ROM0[$0040]
     jp vblank_isr
@@ -103,6 +104,25 @@ vblank_isr:
     push hl
     xor a
     ldh [rSCX], a
+    ; bars: copy the 10x16 tile rows built last frame (bar_buf) to the map. IME is off here, so the stack pointer
+    ; may walk the buffer: 75 M-cycles a row, 768 in all; with the rest below the VRAM part ends near 980 of 1140.
+    ld [sp_save], sp
+    ld sp, bar_buf
+FOR R, 10
+    ld hl, BAR_TOP + R * 32
+    REPT 8
+    pop de
+    ld [hl], e
+    inc l
+    ld [hl], d
+    inc l
+    ENDR
+ENDR
+    ld hl, sp_save
+    ld a, [hli]
+    ld h, [hl]
+    ld l, a
+    ld sp, hl
     ld a, [use_timer]
     and a
     jr nz, .no_tick
@@ -163,11 +183,8 @@ vblank_isr:
     sub $20
     ld [hl], a
 .bars:
-    ld a, [bar_ch]
-    inc a
-    and 3
-    ld [bar_ch], a
-    call draw_bar
+    ei                      ; VRAM work done: the rest only touches WRAM, so the timer tick may interrupt it
+    call bars_update
     pop hl
     pop de
     pop bc
@@ -187,9 +204,140 @@ put_bcd:
     ld [hli], a
     ret
 
-; a = channel 0-3: bar height = channel volume * 5 px (NRx2 envelope start or NR32 level, 0 when NR52 says off),
-; falling 4 px per redraw.
-draw_bar:
+SECTION "Bars", ROM0
+
+; Every frame, every bar: level = channel volume * 5 px (instant rise, 1 px fall); peak cap follows the level,
+; rests HOLD frames, falls 1 px. Then the 10 tile slots per bar go to bar_buf (top row first) for the next VBlank.
+bars_update:
+    ld c, 0
+.ch:
+    ld a, c
+    call chan_px
+    ld b, a
+    ld hl, bar_level
+    ld e, c
+    ld d, 0
+    add hl, de
+    ld a, [hl]
+    and a
+    jr z, .low
+    dec a
+.low:
+    cp b
+    jr nc, .lvl
+    ld a, b
+.lvl:
+    ld [hl], a
+    ld [cur_l], a
+    ld hl, bar_cap
+    add hl, de
+    cp [hl]
+    jr c, .cap_fall
+    ld [hl], a              ; level at or above the cap: the cap rides on it and the hold restarts
+    ld hl, bar_hold
+    add hl, de
+    ld [hl], HOLD
+    jr .cap_done
+.cap_fall:
+    ld hl, bar_hold
+    add hl, de
+    ld a, [hl]
+    and a
+    jr z, .cap_drop
+    dec [hl]
+    jr .cap_done
+.cap_drop:
+    ld hl, bar_cap
+    add hl, de
+    dec [hl]                ; cap > level >= 0
+.cap_done:
+    ld hl, bar_cap
+    add hl, de
+    ld a, [hl]
+    ld [cur_c], a
+    ld a, c
+    add a, a
+    add a, a
+    ld e, a
+    ld hl, bar_buf
+    add hl, de
+    ld a, 9                 ; tile row from the bottom, top first
+.row:
+    ld [cur_b], a
+    add a, a
+    add a, a
+    add a, a
+    ld b, a
+    ld a, [cur_l]
+    sub b
+    jr nc, .pos
+    xor a
+.pos:
+    cp 9
+    jr c, .fill
+    ld a, 8
+.fill:
+    ld b, a                 ; b = fill of this tile 0-8
+    ld a, [cur_c]
+    rrca
+    rrca
+    rrca
+    and $1F
+    ld d, a                 ; d = tile row of the cap
+    ld a, [cur_c]
+    and 7
+    ld e, a                 ; e = cap pixel in its tile
+    ld a, [cur_b]
+    cp d
+    jr nz, .not_cap
+    ld a, b                 ; cap tile: fill <= cap pixel. A gap between them has no tile (NES scheme): the cap stays
+    and a                   ; exact, the fill snaps to the nearer of 0 and the cap pixel (error <= 3 px, cap tile only)
+    jr z, .cap_only
+    cp e
+    jr nc, .on_top
+    add a, a
+    cp e
+    jr c, .cap_only
+.on_top:
+    ld a, e
+    add 16                  ; slots 17-23: cap on a fill of h rows
+    jr .have
+.cap_only:
+    ld a, e
+    add 9                   ; slots 9-16: cap only
+    jr .have
+.not_cap:
+    dec a
+    cp d
+    jr nz, .plain
+    ld a, e
+    cp 7
+    jr nz, .plain
+    ld a, 24                ; a cap at pixel 7 spills one row into the tile above
+    jr .have
+.plain:
+    ld a, b
+.have:
+    add T_BODY
+    ld [hli], a
+    ld [hli], a
+    ld [hli], a
+    add T_EDGE - T_BODY
+    ld [hl], a
+    ld de, 16 - 3
+    add hl, de
+    ld a, [cur_b]
+    sub 1
+    jr nc, .row
+    inc c
+    ld a, c
+    cp 4
+    jp nz, .ch
+    ret
+
+; a = channel 0-3 -> a = bar target in px: volume * 5 (NRx2 envelope start or NR32 level, 0 when NR52 says off).
+; Keeps c.
+chan_px:
     ld c, a
     ld b, 1
     and a
@@ -238,58 +386,12 @@ draw_bar:
     add a, a
     add a, a
     add a, b                ; vol * 5 (0-75 of 80 px)
-    ld b, a
-    ld hl, bar_level
-    ld e, c
-    ld d, 0
-    add hl, de
-    ld a, [hl]
-    sub 4
-    jr nc, .fall
-    xor a
-.fall:
-    cp b
-    jr nc, .keep
-    ld a, b
-.keep:
-    ld [hl], a
-    ld b, a                 ; b = px left to draw
-    ld a, c
-    add a, a
-    add a, a
-    ld e, a
-    ld hl, BAR_BOTTOM
-    add hl, de
-    ld d, 10
-.row:
-    ld a, b
-    cp 8
-    jr c, .part
-    ld a, 8
-.part:
-    ld e, a
-    ld a, b
-    sub e
-    ld b, a
-    ld a, T_BODY
-    add e
-    ld [hli], a
-    ld [hli], a
-    ld [hli], a
-    add T_EDGE - T_BODY
-    ld [hl], a
-    ld a, l
-    sub 32 + 3
-    ld l, a
-    jr nc, .nc
-    dec h
-.nc:
-    dec d
-    jr nz, .row
     ret
 
 nrx2_regs: db LOW(rAUD1ENV), LOW(rAUD2ENV), 0, LOW(rAUD4ENV)
 wave_vol: db 0, 15, 7, 3
+
+SECTION "Init", ROM0
 
 ; hl = map address, de = text, b = length, c = tile set offset
 put_text:
@@ -361,12 +463,12 @@ screen_init:
     ld [frame_cnt], a
     ld [secs], a
     ld [mins], a
-    ld [bar_ch], a
-    ld hl, bar_level
+    ld hl, bar_level        ; bar_level, bar_cap, bar_hold, bar_buf: zero (bar_buf 0 = blank tile for the first frame)
+    ld b, 12 + 160
+.zero_bars:
     ld [hli], a
-    ld [hli], a
-    ld [hli], a
-    ld [hl], a
+    dec b
+    jr nz, .zero_bars
     ld a, LCDCF_ON | LCDCF_BG8000 | LCDCF_BGON
     ldh [rLCDC], a
     ret
@@ -386,6 +488,7 @@ clear_map:
     ldh [rVBK], a
     ret
 
+SECTION "Strings", ROM0
 s_logo: db "DEVILBOX"
 s_by: db "BY "
 s_chip: db "DMG APU"
@@ -394,6 +497,7 @@ s_labels: db "1   2   3   4"
 s_time: db "00:00"
 s_song: db "SONG 1/1"
 
+SECTION "Tiles", ROM0
 include "screen_font.inc"
 
 SECTION "PlayerVars", WRAM0
@@ -404,11 +508,17 @@ secs: db
 mins: db
 scroll_x: db
 scroll_pos: db
-bar_ch: db
-bar_level: ds 4
+bar_level: ds 4             ; px 0-75 (keep bar_level..bar_buf contiguous: screen_init zeroes them in one run)
+bar_cap: ds 4
+bar_hold: ds 4
+bar_buf: ds 160             ; next frame's bar tiles, map rows 4-13 x columns 2-17
+sp_save: dw
+cur_l: db
+cur_c: db
+cur_b: db
 
 ; Patched by the exporter (offsets in huge-player.json): tick rate, title, author, scroller text (256 chars, wraps).
-SECTION "ScreenText", ROM0[$1D00]
+SECTION "ScreenText", ROM0[$2000 - 285]   ; ends right below the song
 scr_rate:: db 0             ; timer TMA at 4096 Hz; 0 = VBlank
 scr_title:: ds 11, $20
 scr_author:: ds 17, $20
