@@ -268,6 +268,15 @@ export class ScriptNodePlayerEngine {
     // WebSID traces each voice's output (emu_load_file reads this): the channel meters and scopes read it.
     if (this.engineType === 'websid') this.adapter?.enableScope?.(true);
 
+    // websidplay: emu_load_file frees the previous SidTune while libsidplayfp's player still points at it, and the
+    // emu_set_subsong that follows re-applies the config: when it differs from the last applied one (a forced model
+    // or clock from the previous start), Player::config walks the freed tune and aborts (abort(3), every later start
+    // silent). Put both overrides back to "from the tune" (-1) while that tune is still alive, so the config matches.
+    if (this.engineType === 'websidplay') {
+      this.adapter?.setSID6581?.(-1);
+      this.adapter?.setNTSC?.(-1);
+    }
+
     // Feed data directly: _prepareTrackForPlayback → _initIfNeeded → _loadMusicData → WASM
     const success = this.player._prepareTrackForPlayback(
       filename,
