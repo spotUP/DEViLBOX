@@ -27,7 +27,11 @@ xs            equ $C8A6
 stat          equ $C8B0       ; $80, "SONG 01/01  MM:SS", $80 (ptxt reads back to a byte >= $80)
 clk           equ stat+13     ; "MM:SS" inside the status line
 vcnt          equ $C922       ; vlist vector count
-blist         equ $C900       ; bar vector list (copy of sBars, heights patched)
+blist         equ $CA00       ; bar vector list (copy of sBars, heights patched; 68 bytes, past the pt3core RAM)
+lvl           equ $C8E0       ; 3 drawn bar heights (units at scale $7F): rise at once, fall 1 unit a frame
+cap           equ $C8E3       ; 3 peak cap heights, never below the bar
+hold          equ $C8E6       ; 3 cap hold counters
+CAPHOLD       equ 32          ; frames a cap holds before it falls 1 unit a frame
 buf           equ $C8D1       ; $80 at buf-1, 12 char scroller window, $80 (12 not 16: frame budget)
         org $0000
         fcc "g GCE 2026"
@@ -99,10 +103,11 @@ sStat:  fcb $80
         fcc "SONG 01/01  00:00" ; no PLAYING/PAUSED: the player has no pause, and the 9 characters do not fit the frame
         fcb $80
 sStatEnd:
-sBars:  ; 3 bars at scale $7F: up h, right 20, down h, move right 80 (h written each frame)
-        fcb 0,0,$FF,0,20,$FF,0,0,$FF,0,80,0
-        fcb 0,0,$FF,0,20,$FF,0,0,$FF,0,80,0
-        fcb 0,0,$FF,0,20,$FF,0,0,$FF
+sBars:  ; 3 bars for vlist4 (dy, dx, beam, scale): up h, right 20, down h, move up c, cap left 20, move down c right 100
+        ; (h, c written each frame). Lines and moves at scale $7F; the two 20 wide lines as 80 at scale $20 (same width, a quarter of the time).
+        fcb 0,0,$FF,$7F,0,80,$FF,$20,0,0,$FF,$7F,0,0,0,$7F,0,-80,$FF,$20,0,100,0,$7F
+        fcb 0,0,$FF,$7F,0,80,$FF,$20,0,0,$FF,$7F,0,0,0,$7F,0,-80,$FF,$20,0,100,0,$7F
+        fcb 0,0,$FF,$7F,0,80,$FF,$20,0,0,$FF,$7F,0,0,0,$7F,0,-80,$FF,$20
 sBarsEnd:
 fontR:  ; BIOS Char_Table ($F9D4+$20, 7 rows x 80 chars) bit-reversed and shifted left one (bit 0 stays dark) for the right-to-left rows
         fcb $00,$08,$14,$14,$08,$26,$08,$10,$10,$04,$08,$00,$00,$00,$00,$20
@@ -153,6 +158,10 @@ bc:     lda ,x+
         sta ,u+
         cmpx #sBarsEnd
         bne bc
+        ldx #lvl
+bz:     clr ,x+         ; bar, cap and hold state to 0
+        cmpx #hold+3
+        bne bz
         lda #$80
         sta buf-1
         sta buf+12
@@ -317,9 +326,12 @@ thead:  stb <$00
         inc <$00
         rts
 ; Vector list at X, vcnt vectors: dy, dx, beam pattern ($FF line, 0 move). DP=$D0, scale already in T1 low.
-; The BIOS Draw_VL_mode costs about 125 cycles a vector on top of the scale; this loop about 65.
+; The BIOS Draw_VL_mode costs about 125 cycles a vector on top of the scale; this loop about 50: the next dy, dx
+; and the count run while the ramp is on (the shortest scale used, $20, leaves room). The wait polls the T1 counter
+; high byte, which is 0 while the ramp runs (scale < 256) and $FF once T1 has run out, so A and B stay free.
+; The prefetch reads 2 bytes past the list end (harmless).
 vlist:  ldd ,x++
-        sta <$01        ; dy to the DAC
+vl:     sta <$01        ; dy to the DAC
         clr <$00        ; mux on, Y sample/hold
         lda ,x+         ; beam pattern (also the sample/hold settle time)
         nop
@@ -327,12 +339,39 @@ vlist:  ldd ,x++
         stb <$01        ; dx
         sta <$0A        ; beam
         clr <$05        ; T1 start: ramp on for the scale time
-        ldb #$40
-vw:     bitb <$0D
-        beq vw
-        clr <$0A        ; beam off
+        ldd ,x++        ; next vector
         dec vcnt
-        bne vlist
+        beq vz
+vw:     tst <$05
+        bpl vw
+        clr <$0A        ; beam off
+        bra vl
+vz:     tst <$05
+        bpl vz
+        clr <$0A
+        rts
+; vlist with a scale byte per vector (dy, dx, beam, scale), same pipelining. Leaves T1 low at the last scale.
+vlist4: ldd ,x
+v4:     sta <$01        ; dy to the DAC
+        clr <$00        ; mux on, Y sample/hold
+        lda 3,x         ; scale (with the store, the sample/hold settle time)
+        sta <$04
+        inc <$00        ; mux off
+        stb <$01        ; dx
+        lda 2,x         ; beam
+        sta <$0A
+        clr <$05        ; T1 start
+        ldd 4,x         ; next vector
+        leax 4,x
+        dec vcnt
+        beq v4z
+v4w:    tst <$05
+        bpl v4w
+        clr <$0A
+        bra v4
+v4z:    tst <$05
+        bpl v4z
+        clr <$0A
         rts
 screen: jsr Intensity_7F       ; brightest preset: BIOS-style dot text reads dashed at $5F
         jsr Reset0Ref
@@ -356,28 +395,48 @@ screen: jsr Intensity_7F       ; brightest preset: BIOS-style dot text reads das
         jsr Moveto_d
         lda #$7F        ; scale $7F, coordinates x2 (same size as the old scale $FF bars)
         sta <$04
-        lda vol         ; bar heights x6 into the RAM list
-        ldb #6
-        mul
-        stb blist
-        negb
-        stb blist+6
-        lda vol+1
-        ldb #6
-        mul
-        stb blist+12
-        negb
-        stb blist+18
-        lda vol+2
-        ldb #6
-        mul
-        stb blist+24
-        negb
-        stb blist+30
+        ldu #vol        ; per bar: level = max(volume x6, level - 1); cap rises with it, holds CAPHOLD frames, falls 1 a frame
+        ldy #lvl
         ldx #blist
-        lda #11
+vul:    lda ,u+
+        ldb #6
+        mul             ; B = new level
+        lda ,y
+        beq vnew
+        deca
+        sta ,y          ; previous level - 1
+vnew:   cmpb ,y
+        bls vkeep
+        stb ,y
+vkeep:  ldb ,y          ; B = bar
+        cmpb 3,y
+        bls vcap
+        stb 3,y         ; bar above the cap: cap jumps up and holds
+        lda #CAPHOLD
+        sta 6,y
+        bra vdraw
+vcap:   tst 6,y
+        beq vfall
+        dec 6,y
+        bra vdraw
+vfall:  cmpb 3,y
+        beq vdraw       ; cap resting on the bar
+        dec 3,y
+vdraw:  stb ,x          ; up h
+        negb
+        stb 8,x         ; down h
+        lda 3,y
+        sta 12,x        ; move up c
+        nega
+        sta 20,x        ; move down c (not in the last bar's list; byte 20 of bar 3 is past the end and unused)
+        leax 24,x
+        leay 1,y
+        cmpy #lvl+3
+        bne vul
+        ldx #blist
+        lda #(sBarsEnd-sBars)/4
         sta vcnt
-        jsr vlist
+        jsr vlist4
         jsr Reset0Ref
 ;MK 3
         ldu #sPlat
