@@ -23,6 +23,7 @@
  */
 import { createGoatTrackerAdapter, writeGTInstrumentName } from './gtDesignerAdapter';
 import { useGTUltraStore, isGTInstrumentEmpty } from '@/stores/useGTUltraStore';
+import { applyDevilFish, devilFishName, parseDevilFishName, type DevilFishConfig } from './sid303DevilFish';
 
 /** All values 0..1, same normalisation as the DB303 knobs. */
 export interface Sid303Config {
@@ -34,6 +35,8 @@ export interface Sid303Config {
   accent: number;
   slideTime: number;
   gateLength: number;
+  /** Devil Fish mode (sid303DevilFish.ts). Absent = the plain 303. */
+  devilFish?: DevilFishConfig;
 }
 
 /**
@@ -136,7 +139,7 @@ export function sid303CutoffCurve(base: number, depth: number, decayMs: number, 
 }
 
 /** Per-frame cutoff values as filter table rows: set the first, then run-length coded modulation; a last step that breaks the run is a set row. */
-function cutoffRows(values: number[], left: number[], right: number[]): void {
+export function cutoffRows(values: number[], left: number[], right: number[]): void {
   left.push(0x00); right.push(values[0]);
   let runSpeed = 0, runLen = 0;
   const flush = () => { if (runLen) { left.push(runLen); right.push(runSpeed & 0xff); runLen = 0; } };
@@ -193,11 +196,12 @@ export function compileSid303(cfg: Sid303Config, model: SidChipModel, voiceMask 
   // per interval if slides sound uneven.
   const slideFrames = Math.max(1, ((2 + 160 * cfg.slideTime) / 1000) * fps);
   const octave = (noteHz(36) - noteHz(24)) * 16777216 / PAL_CLOCK;
-  return {
+  const patch: Sid303Patch = {
     voices: [voice(false, false), voice(true, false), voice(false, true), voice(true, true)],
     pulse: square ? { left: [0x88, 0xff], right: [0x00, 0x00] } : null,
     slideSpeed: Math.min(0x7fff, Math.round(octave / slideFrames)),
   };
+  return cfg.devilFish ? applyDevilFish(patch, cfg, cfg.devilFish, fps) : patch;
 }
 
 /** Pattern cell for one 303 step: which of the four instruments, and the slide command. */
@@ -221,7 +225,7 @@ const hex2 = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 255).toStri
 export function sid303Names(cfg: Sid303Config, voice: number): [string, string, string, string] {
   const k = KNOB_KEYS.map(key => hex2(cfg[key]));
   const wv = ((cfg.waveform === 'square' ? 4 : 0) | (voice & 3)).toString(16).toUpperCase();
-  return [`303L ${k.slice(0, 4).join('')}`, `303M ${k.slice(4).join('')}${wv}`, '303L Slide', '303M Slide'];
+  return [`303L ${k.slice(0, 4).join('')}`, `303M ${k.slice(4).join('')}${wv}`, cfg.devilFish ? devilFishName(cfg.devilFish) : '303L Slide', '303M Slide'];
 }
 
 /** Knobs of a pre-LMan set in the LMan law: same base cutoff and decay time, default envelope and accent depths. */
@@ -245,7 +249,7 @@ export function getSid303(firstSlot: number): { cfg: Sid303Config; voice: number
   const legacy = a?.[1] === '' && b?.[1] === 'A';
   if (!a || !b || (!legacy && !(a[1] === 'L' && b[1] === 'M'))) return undefined;
   const bytes = (a[2] + b[2]).match(/../g)!.map(h => parseInt(h, 16) / 255);
-  const cfg = { ...DEFAULT_SID303 };
+  const cfg: Sid303Config = { ...DEFAULT_SID303, devilFish: parseDevilFishName(data[firstSlot + 2]?.name) };
   KNOB_KEYS.forEach((key, i) => { cfg[key] = bytes[i]; });
   const wv = parseInt(b[3], 16);
   cfg.waveform = wv & 4 ? 'square' : 'saw';
