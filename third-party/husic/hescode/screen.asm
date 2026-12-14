@@ -161,27 +161,62 @@ s_init:
 	  tax
 	  lda	s_h
 	  jsr	_put.vram
-	  stw	#s_tiles,<_si
-	  ldx	#2
-.pg:	  cly
-.tl:	  lda	[_si],y
-	  sta	video_data_l
-	  iny
-	  lda	[_si],y
+	  ; bar tiles, generated: index v*90 + c*9 + f. v 0 = inner column, 1 = right edge column;
+	  ; f = filled pixel rows from the cell bottom (0-8); cap pixel rows c-1 and c from the bottom (c 9 = no cap),
+	  ; so bar tops and peak caps move one pixel at a time (design bars(): cy = bot - cap - 2, 2 px tall).
+	  stz	s_i
+.gv:	  stz	s_m
+.gc:	  stz	s_base
+.gf:	  lda	#7
+	  sta	s_r
+.gr:	  lda	s_r
+	  inc	A
+	  cmp	s_m
+	  beq	.gk
+	  lda	s_r
+	  cmp	s_m
+	  beq	.gk
+	  cmp	s_base
+	  bcc	.gl
+	  stz	video_data_l
+	  stz	video_data_h
+	  bra	.gn
+.gk:	  lda	#255
+	  ldx	s_i
+	  beq	.gk2
+	  dec	A
+.gk2:	  sta	video_data_l
 	  sta	video_data_h
-	  iny
-	  bne	.tl
-	  inc	<_si+1
+	  bra	.gn
+.gl:	  ldx	s_i
+	  bne	.ge
+	  lda	#255
+	  sta	video_data_l
+	  stz	video_data_h
+	  bra	.gn
+.ge:	  lda	#252
+	  sta	video_data_l
+	  lda	#2
+	  sta	video_data_h
+.gn:	  dec	s_r
+	  bpl	.gr
+	  ldx	#8
+.gz:	  stz	video_data_l
+	  stz	video_data_h
 	  dex
-	  bne	.pg
-.t2:	  lda	[_si],y
-	  sta	video_data_l
-	  iny
-	  lda	[_si],y
-	  sta	video_data_h
-	  iny
-	  cpy	#64
-	  bne	.t2
+	  bne	.gz
+	  inc	s_base
+	  lda	s_base
+	  cmp	#9
+	  bne	.gf
+	  inc	s_m
+	  lda	s_m
+	  cmp	#10
+	  bne	.gc
+	  inc	s_i
+	  lda	s_i
+	  cmp	#2
+	  bne	.gv
 	  ; copy title and author out of the song bank
 	  cly
 .ct:	  lda	LL0,y
@@ -215,16 +250,28 @@ s_init:
 	  jsr	s_app
 	  stz	s_sp
 	  stz	s_sd
+	  ; two HuC scroll windows: 0 = static screen lines 0-207 at BAT y 0, 1 = scroll row lines 208-223 at BAT y 208.
+	  ; Window 0 must exist: with only the scroll window, the whole frame kept its BYR and the screen showed
+	  ; the scroll row at the top and everything else pushed down.
 	  stz	scroll_xl
 	  stz	scroll_xh
+	  stz	scroll_yl
 	  stz	scroll_yh
+	  stz	scroll_top
+	  stz	scroll_xl+1
+	  stz	scroll_xh+1
+	  stz	scroll_yh+1
+	  stz	scroll_cr+2
+	  stz	scroll_cr+3
 	  lda	#208
-	  sta	scroll_yl
-	  sta	scroll_top
-	  lda	#224
 	  sta	scroll_bottom
+	  sta	scroll_yl+1
+	  sta	scroll_top+1
+	  lda	#224
+	  sta	scroll_bottom+1
 	  lda	#$C1
 	  sta	scroll_cr
+	  sta	scroll_cr+1
 	  stz	s_f
 	  stz	s_sec
 	  stz	s_min
@@ -335,35 +382,35 @@ s_frame:
 	  lda	s_r
 	  add	#5
 	  jsr	s_at
+	  ; cell tile = c*9 + f (see s_init): f = clamp(level - base, 0, 8), c = cap + 1 - base when in 0-8, else 9
 	  ldx	s_i
 	  lda	s_lvl,x
 	  sec
 	  sbc	s_base
-	  bcc	.em
-	  beq	.em
-	  cmp	#8
-	  bcc	.pf
+	  bcs	.f1
+	  cla
+.f1:	  cmp	#9
+	  bcc	.f2
 	  lda	#8
-.pf:	  dec	A
+.f2:	  sta	s_ka
+	  lda	s_cap,x
+	  beq	.n9
+	  inc	A
+	  sec
+	  sbc	s_base
+	  bcc	.n9
+	  cmp	#9
+	  bcs	.n9
+	  sta	s_t
+	  asl	A
+	  asl	A
+	  asl	A
+	  add	s_t
+	  bra	.ck
+.n9:	  lda	#81
+.ck:	  add	s_ka
 	  sta	s_ka
-	  add	#8
-	  sta	s_kb
-	  bra	.wr
-.em:	  lda	s_cap,x
-	  beq	.no
-	  dec	A
-	  lsr	A
-	  lsr	A
-	  lsr	A
-	  cmp	s_m
-	  bne	.no
-	  lda	#16
-	  sta	s_ka
-	  lda	#17
-	  sta	s_kb
-	  bra	.wr
-.no:	  lda	#$FF
-	  sta	s_ka
+	  add	#90
 	  sta	s_kb
 .wr:	  lda	s_ka
 	  jsr	s_emit
@@ -398,35 +445,44 @@ s_frame:
 	  jsr	s_chr
 	  lda	s_sec
 	  jsr	s_two
-	  ; smooth scroll: one pixel per frame through BXR via a raster split at the scroll row (scanline 208);
-	  ; the row is redrawn (33 cells from column 0) only when a whole cell has passed.
+	  ; smooth scroll: the vsync hook (_vsync_drv in main.s) moves BXR of window 1 one pixel per frame, so the motion
+	  ; does not depend on how long this loop takes. The BAT row is 64 cells (512 px) wide; keep the text written
+	  ; up to 40 cells past the left edge (33 are visible), one cell per pass. s_sd = next BAT column to write.
+.wa:	  sei
+	  lda	scroll_xl+1
+	  ldx	scroll_xh+1
+	  cli
+	  lsr	A
+	  lsr	A
+	  lsr	A
+	  cpx	#0
+	  beq	.wc
+	  ora	#32
+.wc:	  sta	s_t
 	  lda	s_sd
-	  inc	A
-	  and	#7
-	  sta	s_sd
-	  sta	scroll_xl
-	  stz	scroll_xh
-	  bne	.rt
-	  inc	s_sp
-	  lda	s_sp
-	  cmp	s_len
-	  bcc	.dr
-	  stz	s_sp
-.dr:	  ldx	#0
+	  sec
+	  sbc	s_t
+	  and	#63
+	  cmp	#40
+	  bcs	.rt
+	  ldx	s_sd
 	  lda	#26
 	  jsr	s_at
 	  lda	#$10
 	  sta	s_pal
 	  ldy	s_sp
-	  ldx	#33
-.sc:	  lda	s_msg,y
+	  lda	s_msg,y
 	  jsr	s_chr
 	  iny
 	  cpy	s_len
 	  bcc	.ok
 	  cly
-.ok:	  dex
-	  bne	.sc
+.ok:	  sty	s_sp
+	  lda	s_sd
+	  inc	A
+	  and	#63
+	  sta	s_sd
+	  bra	.wa
 .rt:	  rts
 
 s_logo:	.db "DEVILBOX",0
@@ -443,41 +499,4 @@ s_paltab:
 	.dw $049,$0ba,$049,$049
 	.dw $049,$18f,$049,$049
 	.dw $049,$049,$049,$049
-s_tiles:
-	.db 0,0,0,0,0,0,0,0,0,0,0,0,0,0,255,0
-	.db 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	.db 0,0,0,0,0,0,0,0,0,0,0,0,255,0,255,0
-	.db 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	.db 0,0,0,0,0,0,0,0,0,0,255,0,255,0,255,0
-	.db 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	.db 0,0,0,0,0,0,0,0,255,0,255,0,255,0,255,0
-	.db 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	.db 0,0,0,0,0,0,255,0,255,0,255,0,255,0,255,0
-	.db 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	.db 0,0,0,0,255,0,255,0,255,0,255,0,255,0,255,0
-	.db 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	.db 0,0,255,0,255,0,255,0,255,0,255,0,255,0,255,0
-	.db 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	.db 255,0,255,0,255,0,255,0,255,0,255,0,255,0,255,0
-	.db 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	.db 0,0,0,0,0,0,0,0,0,0,0,0,0,0,252,2
-	.db 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	.db 0,0,0,0,0,0,0,0,0,0,0,0,252,2,252,2
-	.db 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	.db 0,0,0,0,0,0,0,0,0,0,252,2,252,2,252,2
-	.db 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	.db 0,0,0,0,0,0,0,0,252,2,252,2,252,2,252,2
-	.db 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	.db 0,0,0,0,0,0,252,2,252,2,252,2,252,2,252,2
-	.db 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	.db 0,0,0,0,252,2,252,2,252,2,252,2,252,2,252,2
-	.db 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	.db 0,0,252,2,252,2,252,2,252,2,252,2,252,2,252,2
-	.db 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	.db 252,2,252,2,252,2,252,2,252,2,252,2,252,2,252,2
-	.db 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	.db 255,255,255,255,0,0,0,0,0,0,0,0,0,0,0,0
-	.db 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-	.db 254,254,254,254,0,0,0,0,0,0,0,0,0,0,0,0
-	.db 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 	.endp

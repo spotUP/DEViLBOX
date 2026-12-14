@@ -84,6 +84,16 @@ _timer_pcm:
 ;  .proc _vsync_drv
 ; VSYNC割り込み
 _vsync_drv:
+	; DEViLBOX: this hook replaces the library vsync handler (bit 5 of irq_m set), so call it here: it builds the
+	; scroll-window display list, sets BXR/BYR for line 0 and arms RCR. Without it the screen's raster split never runs.
+	; DEViLBOX: smooth scroller: move BXR of scroll window 1 (screen.asm) one pixel per frame, 9-bit wrap (64-cell BAT)
+	inc	scroll_xl+1
+	bne	.sx
+	inc	scroll_xh+1
+.sx:	lda	scroll_xh+1
+	and	#1
+	sta	scroll_xh+1
+	jsr	_vsync_hndl		; library handler lives in the fixed bank ($E000), no mapping needed
 	__ldw <__temp
 	__stw <__vs_temp
 	__ldw <__ptr
