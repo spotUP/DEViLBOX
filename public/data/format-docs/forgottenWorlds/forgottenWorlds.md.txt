@@ -1,0 +1,55 @@
+# Forgotten Worlds (.fw, fw.*)
+Status: derived from source, not an original document.
+Sources read: src/lib/import/formatRegistryData.ts:916-927; src/lib/import/formats/ForgottenWorldsParser.ts:1-70; third-party/nuade/players/forgottenworlds/forgottenworlds.c:1-64, 105-330, grep 360-412; third-party/nuade/include/nuade/players/forgottenworlds.h:20-23.
+Confidence: high for layout, commands and envelope (replayer read in full for those paths); the stream is the game's own sound driver data, the replayer lives in the eagleplayer, not in the module (forgottenworlds.c:1-3).
+
+## 1. Identification
+- Extension `.fw` or prefix `fw.`; detectFn `isForgottenWorldsFormat`; UADE fallback (formatRegistryData.ts:916-927).
+- Magic "FWMP" (0x46574D50) at offset 0; parser also needs length >= 0x18 (ForgottenWorldsParser.ts:31-34; forgottenworlds.c:29).
+
+## 2. File layout (big-endian; DATA_BASE = 0x10)
+| Offset | Size | Field | Source |
+|---|---|---|---|
+| 0x00 | 4 | "FWMP" | forgottenworlds.c:29 |
+| 0x04 | u32 | pattern table offset, from 0x10 | forgottenworlds.c:113 |
+| 0x08 | u32 | instrument table offset, from 0x10 | forgottenworlds.c:114 |
+| 0x0C | u32 | sample table offset, from 0x10 | forgottenworlds.c:115 |
+| 0x10 | 4 x u16 | song table: per voice, distance from 0x10 to its command stream | forgottenworlds.c:5-7; parser 54 |
+| pattern table | s16 per entry | distance of pattern n from the table start | forgottenworlds.c:255-260 |
+| instrument table | 8 bytes per entry | see section 5 | forgottenworlds.c:129-136 |
+| sample table | 8 bytes per entry | s16 start (from sample table), u16 length words, s16 repeat (from sample start), u16 repeat length words | forgottenworlds.c:138-146 |
+Instrument count = (sample table - instrument table) / 8 (forgottenworlds.c:385).
+
+## 3. Song structure
+- One stream per voice (4 voices); no order list or patterns in the tracker sense. Sub-patterns are reached by the call command; one return address per voice (no nesting) (forgottenworlds.c:252-260).
+- Loop command jumps back to the voice's stream start (loop_start = stream start, forgottenworlds.c:368).
+- Subsongs: one song table only; no subsong selection found in the sources read.
+
+## 4. Stream encoding (forgottenworlds.c:49-54, 271-305)
+| Byte | Args | Meaning |
+|---|---|---|
+| 0x00-0x7F | 1 | note: pitch index into the period table, then length in ticks (0 = 256 per parser comment, ForgottenWorldsParser.ts:9). Restarts sample and envelope |
+| 0x80 | 0 | end: stops the voice and ends the whole tick (later voices do not run this tick); also writes a zero word at the repeat block of the last instrument command run this tick |
+| 0x82 | 0 | loop to stream start |
+| 0x84 | 1 | instrument: signed byte number |
+| 0x86 | 1 | rest: length in ticks |
+| 0x88 | 1 | call: signed pattern number; target = pattern table + s16(pattern table + 2n) |
+| 0x8A | 0 | return from call |
+| other >= 0x80 | - | invalid; the original jumps through a bad table entry; nuade stalls the voice |
+Command bytes are processed until a note or rest (bounded to 4096 per tick in nuade).
+
+## 5. Instruments and samples
+- Instrument record (8 bytes, only 6 read): +0 sample offset low byte, +1 sustain, +2 attack, +3 decay, +4 hold, +5 release (forgottenworlds.c:129-136). Bytes +6, +7 unused here.
+- Sample address quirk: the instrument number * 8 word keeps its high byte when the sample byte is loaded, so instruments 32 and above add that high byte to the sample offset (forgottenworlds.c:235-242).
+- Sample plays once, then loops its repeat block (forgottenworlds.c:150-161).
+- Envelope per tick: level starts at `attack`; attack adds `attack` up to 0x40; decay adds `decay` (signed wrap; ends at <= sustain); hold counts `hold` ticks; release adds `release` until bit 7 sets, then 0. Hold = 0 means no envelope and the volume register is not written (forgottenworlds.c:165-207).
+
+## 6. Playback timing
+- Tick = DeliTracker default 50 Hz CIA tick: 14187 / 709379 s (forgottenworlds.h:20-23). Durations are in ticks; no speed or tempo field.
+- Period table: 47 entries, notes 0..46, 0x6B0 (1712, "C-0") down to 0x07F, last entry 0 (forgottenworlds.c:57-62).
+
+## 7. Unknowns
+- Instrument record bytes 6-7.
+- Whether a length byte of 0 means 256: stated in the parser comment; the replayer pre-decrements a u8-sized counter (`--v->ticks`), consistent but the field type was not checked.
+- Eagleplayer volume/balance scaling is left out of nuade (identity at defaults) (forgottenworlds.c:16-18).
+- No parser/replayer conflicts found.

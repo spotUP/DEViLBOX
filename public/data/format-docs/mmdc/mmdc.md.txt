@@ -1,0 +1,92 @@
+# MMDC / MED Packer (mmdc.* prefix, .mmdc)
+Status: derived from source, not an original document.
+Sources read: src/lib/import/formatRegistryData.ts:1044-1055 (registry), src/lib/import/formats/MMDCParser.ts:1-100 (detector, import), src/lib/import/formats/mmdcCodec.ts:1-205 (block codec, index), third-party/nuade/players/mmdc/mmdc_module.c:1-232 (loader), third-party/nuade/players/mmdc/mmdc.c:1-620 (replayer, translated from the UADE eagleplayer MMDC), third-party/nuade/include/nuade/players/mmdc.h:24,68-84 (constants, effect enum), docs/formats/MMDC.md (older sibling note). Original asm exists but was not read: third-party/uade-3.05/amigasrc/players/wanted_team/MMDC/src/MMDC_v3.asm.
+Confidence: high for container, cell and effect semantics (nuade replayer is a line-by-line translation); partial for instrument bytes 4-5 and sample type word.
+
+## 1. Identification
+- Registry: matchMode both, `extRegex /\.mmdc$/i`, prefix `mmdc.` (formatRegistryData.ts:1045-1052). Native parser MMDCParser, UADE fallback.
+- Detector (MMDCParser.ts:44-71, mirrors DTP_Check2):
+  - bytes 0..3 = `MMDC` (0x4D4D4443)
+  - u16BE(16) == 0
+  - u16BE(18) != 0, bit 15 clear, bit 0 clear
+  - u16BE(u16BE(18)) == 0
+  - minimum 20 bytes.
+- The nuade loader states the same check as "a zero word at 0x10 and a block array at a positive even offset below 0x8000 whose first entry has a zero high word" (mmdc_module.c:35-36). Same rule: u32 at 0x10 is the block-array offset, so its high word is 0 and the word at that offset is the high word of block 0's offset.
+
+## 2. File layout
+All values big-endian. All offsets are file offsets that InitPlayer relocates (mmdc_module.c:3-6).
+
+| Offset | Size | Field | Source |
+|---|---|---|---|
+| 0x00 | 4 | `MMDC` | MMDCParser.ts:48-54 |
+| 0x04 | 4 | length (HEADER_LENGTH; use not traced) | mmdc_module.c:15 |
+| 0x08 | 4 | offset of song structure | mmdcCodec.ts:86, mmdc_module.c:16 |
+| 0x10 | 4 | offset of block-pointer array | mmdcCodec.ts:87 |
+| 0x18 | 4 | offset of sample-record pointer array | mmdcCodec.ts:88 |
+| 0x20 | 4 | relocated by the repacker; meaning unknown | mmdcCodec.ts:141 |
+| header size 0x34 | | | mmdc_module.c:14 |
+
+Block count = number of u32 slots between block array and sample array ((sampleArray-blockArray)>>2); song+0x1F8 must not exceed it (mmdcCodec.ts:89-92). Sample slots run up to the first block (mmdc_module.c:88-89).
+
+Song structure (size 0x314, mmdc_module.c:25-38):
+
+| Song offset | Size | Field |
+|---|---|---|
+| 0x000 | 8 x n | instruments (8 bytes each; 0x1F8/8 = 63 slots implied, loop bound not traced) |
+| 0x1F8 | 2 | block count |
+| 0x1FA | 2 | song length (play-sequence length) |
+| 0x1FC | 256 | play sequence (one byte per position; 0x2FC-0x1FC) |
+| 0x2FC | 2 | start tempo |
+| 0x2FE | 1 | play transpose (signed) |
+| 0x2FF | 1 | flags; bit 0x20 = ST slides |
+| 0x301 | 1 | slide limit |
+| 0x302 | 16 | track volumes (per track) |
+| 0x312 | 1 | master volume |
+
+Instrument (8 bytes, mmdc_module.c:55-58): +0 u16 repeat start, +2 u16 repeat length in words, +4..+5 unknown (not read), +6 u8 volume, +7 s8 transpose.
+
+Sample record (mmdc_module.c:108-121): must be on an even offset; u32 length, u16 type (not interpreted by nuade), then sample data (record + 6). Data may be cut short by end of file.
+
+Block (mmdcCodec.ts:5-6, mmdc_module.c:5-6): u8 track count (1..4, mmdc_module.c:126), u8 lines-1, then ONE run-length stream that expands to tracks*lines*3 bytes:
+- header < 0x80: copy header+1 literal bytes
+- header >= 0x80: emit (255-header)+1 zero bytes.
+
+## 3. Song structure
+Play sequence of block numbers, length at song+0x1FA; a position entry is limited to the blocks the song has (mmdc.c:191). Speed is fixed at 6 ticks per line (mmdc.h:24, MMDC_TICKS_PER_LINE). Block ends or a position request move to the next position; running out of the sequence calls SongEnd (mmdc.c:185). No subsongs in the sources.
+
+## 4. Cell and command encoding
+Unpacked cell = 3 bytes (mmdc_module.c:50-57):
+- note = byte0 & 0x3F (0 = none)
+- instrument = (byte1 >> 4) | (byte0 bit7 ? 0x10 : 0) | (byte0 bit6 ? 0x20 : 0)
+- effect = byte1 & 0x0F, param = byte2.
+DEViLBOX unpacks to an MMD0 image and decodes cells with MEDParser (MMDCParser.ts:12-14).
+
+Effects (mmdc.h:68-78; mmdc.c:258-290 line tick, 440-470 later ticks):
+
+| Cmd | Effect |
+|---|---|
+| 0 | Arpeggio: note, +hi nibble, +lo nibble on ticks 0/3, 1/4, 2/5 (mmdc.c:315-337) |
+| 1 | Slide up: period -= param each tick, floor 0x71 |
+| 2 | Slide down: period += param each tick, ceiling 0x358 |
+| 3 | Tone portamento: the cell note is the target, not started (mmdc.c:212-222) |
+| 4 | Vibrato: param hi = speed-1, lo = depth; 32-entry sine table, delta = table*depth>>6 (mmdc.c:389-399) |
+| 5 | Period lowered by param on ticks 0..2, then period variable restored (mmdc.c:466) |
+| A, D | Volume slide: hi nibble nonzero raises by hi, else lowers by param; clamp 0..0x40; skipped when ST-slides flag set and slide_limit <= tick (mmdc.c:108-110, 402-420) |
+| B | Position jump to param if param <= song length |
+| C | Set volume, param read as BCD, max 0x40 |
+| F | Misc, by param: 00 next block; 01..F0 set tempo; F1 retrigger at tick 3; F2 delay note to tick 3; F3 retrigger every tick from tick 2; F8 filter on, F9 filter off (enum only; no handler found in mmdc.c); FD change pitch of running note without restart; FE stop song; FF voice off (DMA off) |
+| 6-9, E | Not in the enum; no effect in the replayer |
+
+Volume of a voice = instrument or command volume x track volume x master volume, as 16-bit products ((v*track)&0xFFFF*master >>4 >>8) (mmdc.c:129-135).
+
+## 5. Instruments and samples
+Plain PCM samples with repeat start/length from the instrument record (section 2). No envelopes or synthesis in the sources. An instrument without a sample record plays nothing (mmdc.c:137-138). Loop may run past the end of the file; nuade models the memory behind the module (mmdc.c:15-17).
+
+## 6. Playback timing
+- CIA timer driven. Tempo 1..10: timer from table {2417, 4833, 7250, 9666, 12083, 14500, 16916, 19332, 21436, 24163}; tempo > 10: timer = 470000 / tempo (mmdc.c:30, 56-59, 115-123). A new timer value is heard from the tick after the next (mmdc.c:596).
+- Period table: 36 entries (C-1 856 to B-3 113), then the top octave repeated three more times (mmdc.c:43-49). Note index = (note + instrument transpose + play transpose) - 1, byte arithmetic, out-of-table notes folded by octaves (mmdc.c:150-160). Index is doubled as a byte, so only the low 7 bits count; indices past the table read replayer variables (mmdc.c:75-105).
+
+## 7. Unknowns
+- Header 0x04 and 0x20 meaning; instrument bytes 4-5; sample type word.
+- F8/F9 filter: listed in the enum, no handler found in the nuade replayer.
+- docs/formats/MMDC.md names an author and says pattern count at u16BE(556); neither is in the replayer. 556 = 0x34 + 0x1F8, which matches the block count only when the song structure starts at 0x34 (not verified for all files).

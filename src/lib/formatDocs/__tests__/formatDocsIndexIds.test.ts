@@ -53,7 +53,7 @@ describe('format pattern editors reach their docs', () => {
   });
 
   // No bundled manual: these editors show no Help button.
-  it.each(['goattracker', 'sidfactory2', 'cheesecutter', 'furnace', 'maxtrax', 'suntronic', 'sc68'])('%s editor has no docs', (mode) => {
+  it.each(['goattracker', 'sidfactory2', 'cheesecutter', 'furnace', 'maxtrax', 'sc68'])('%s editor has no docs', (mode) => {
     expect(docsOfMode(mode)).toBe(0);
   });
 });
@@ -63,5 +63,19 @@ describe('format docs index files', () => {
     const root = join(__dirname, '../../../../public/data/format-docs');
     const files = Object.values(index).flatMap((v) => (v as { file: string }[]).map((e) => e.file));
     expect(files.filter((f) => !existsSync(join(root, f)))).toEqual([]);
+  });
+});
+
+describe('partial derived docs', () => {
+  const entries = Object.values(index).flatMap((v) => v as FormatDocEntry[]);
+
+  it('flags partial only on derived docs', () => {
+    expect(entries.filter((e) => e.partial && e.source !== 'derived')).toEqual([]);
+  });
+
+  it('ships the owner-approved partial docs with the flag', () => {
+    for (const id of ['steveBarrett', 'tronic', 'specialFX', 'sunTronic']) {
+      expect((index[id] as FormatDocEntry[]).every((e) => e.partial === true)).toBe(true);
+    }
   });
 });

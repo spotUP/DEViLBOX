@@ -1,0 +1,66 @@
+# Rob Hubbard ST (rho.* prefix, .rho)
+Status: derived from source, not an original document.
+Sources read: src/lib/import/formatRegistryData.ts:1696-1705; src/lib/import/formats/RobHubbardSTParser.ts:1-231; third-party/nuade/players/robhubbardst/robhubbardst.c:1-40, 206-346, 378-470; third-party/nuade/players/robhubbardst/rhst_module.h:14-44; third-party/nuade/players/robhubbardst/rhst_module.c:1-11, 207-300, 334-355; third-party/nuade/include/nuade/players/robhubbardst.h:18-27.
+Confidence: high for detection, song table, track lists and the stream command set (importer lengths and the nuade C replayer agree); partial for the instrument record layout (only the semitone-list envelope was traced). The nuade port accepts only three known builds (battleships, goldrunner, jupiterprobe; rhst_module.c:9-11, 157).
+
+## 1. Identification
+- Prefix `rho.` (registry description, formatRegistryData.ts; parser strips `rho.` / `.rho`, RobHubbardSTParser.ts parse).
+- Detector `isRobHubbardSTFormat` (RobHubbardSTParser.ts), from Rob Hubbard ST_v2.asm DTP_Check2: length >= 60, u32 at 0 == `0x00407F40`, u32 at 4 == `0x00C081C0`, u32 at 56 == `0x41FAFFEE` (big-endian). Per rhst_module.c:6-7 the first two longs are waveforms of the first two channels and 0x38 is the hardware-init's first instruction.
+
+## 2. File layout
+The module is an Atari ST (YM2149) replayer patched to drive Paula: code plus tables (robhubbardst.c:1-10).
+| Item | Where | Source |
+|---|---|---|
+| Channel waveforms | header: four words each at 0x00, 0x08, 0x10, 0x18, 0x28 | robhubbardst.c TONE_* defines |
+| Song table T | scan from 180 for `7E02 41FA d16` (moveq #2,d7; lea T(pc),a2); T = pos(d16)+d16; accepted when u32(T) > 0 and u32(T) % 12 == 0 | RobHubbardSTParser.ts findRobHubbardSTSongTable |
+| Period table | scan for `41FA d16 D040 3800 3A30`; table = pos(d16)+d16; u16 per semitone (battleships: 0x6C8, 3421 at index 0, 428 at index 36) | RobHubbardSTParser.ts findPeriodTable |
+| Instruments | 16 entries (rhst_module.h:21), each pointing at a semitone list ending in 0x87 | rhst_module.c:296, 334-336 |
+
+### Song table (big-endian)
+- u32 at T = table size; sub-songs = u32(T)/12 (rhst_module.c:260; parser).
+- Each sub-song: 3 x u32, one per voice, offset from T to that voice's track list.
+- Track list: u32 entries, each an offset from T to a stream block; 0 ends the list and the voice restarts at entry 0 (parser header; robhubbardst.c:178).
+
+## 3. Song structure
+- Three voices (YM2149 A/B/C) on Paula channels 0-2; channel 3 is silent (robhubbardst.c:8-10). Paula channel 1 plays noise (module code bytes) when the mixer enables noise for voice 2.
+- The sequencer steps every `tempo` ticks (robhubbardst.c:464-475); each voice holds a note for `step_length` steps.
+- Song end: wrap of the longest track list, or command 0x8E (robhubbardst.c:19-20).
+- Importer: grid from sub-song 0 only, one row per duration unit, 64 rows per pattern; tempo taken from the first tempo byte seen, default 6, BPM 125 (parser).
+
+## 4. Stream command encoding (rhst_module.h:14-44; robhubbardst.c:235-346)
+| Byte | Bytes | Meaning |
+|---|---|---|
+| 00-7F | 1 | note (semitone index into period table); starts envelope unless tie set. Ends the step |
+| 80 | 1 | rest: volume 0, envelope off. Ends the step |
+| 81 / 82 / 83 | 1 | vibrato off / full / half |
+| 84 | 3 | slide: s8 step, u8 delay |
+| 85 | 1 | portamento down (note index -1 per tick while held) |
+| 86 | 1 | portamento up (+1 per tick) |
+| 87 | 1 | next track (next track-list entry); also the end byte of instrument semitone lists |
+| 88 | 3 | vibrato: u8 step, u8 depth |
+| 89 | 2 | noise frequency: u8 |
+| 8A / 8B / 8C | 1 | mixer: tone only / noise only / tone and noise for this voice |
+| 8D | 1 | percussion flag |
+| 8E | 1 | stop (song end) |
+| 8F | 1 | rest keeping volume (envelope off). Ends the step |
+| 90 | 1 | tie (next note does not restart the envelope) |
+| 91 | 1 | noise trigger |
+| 92-B7 | - | index (byte & 0x3F) past the jump table: the nuade port refuses modules that reach them |
+| B8-BF | 1 | tempo = byte - 0xB7 (1..8) |
+| C0-CF | 1 | instrument = byte - 0xC0 (semitone-list envelope) |
+| D0-DF | 4 | volume envelope: start volume = byte - 0xD0, then attack rate, decay rate, phase (delay) bytes |
+| E0-FF | 1 | note length = byte - 0xDF (1..32 steps), kept per voice across blocks |
+
+## 5. Instruments
+- Instrument = a list of semitone offsets added to the note, ending with 0x87 and repeating (rhst_module.c:334-336).
+- Volume envelope set by D0-DF: delay, attack adds `rate` up to 15, then decay subtracts (robhubbardst.c:349-370); rate >= 16 counts down in 16s first.
+- Vibrato, slide, portamento and noise per the commands above. Chip volume converted to Paula volume by `paula_volume` (robhubbardst.c:105).
+- Importer creates placeholder instruments, one per C0-CF index used (parser).
+
+## 6. Playback timing
+- 50 Hz DeliTracker tick: RHST_TICK_LENGTH 14187 at the 709379 Hz CIA clock (robhubbardst.h:20-23).
+- Period = periodTable[note + semitone offset] (robhubbardst.c:407, parser comment). Grid note named via periodToGridNote (no base constant).
+
+## 7. Unknowns and conflicts
+- Unknown: the full voice-record and instrument byte layout (rhst_module.c:34 "Offsets in a voice record" not read); the vibrato/slide formulas in detail; which of the three builds differ in output stage (rhst_module.c:63-206).
+- Importer vs replayer: the importer uses only the first tempo byte (`if (!speed)`), the replayer applies every one. The importer treats 0x8F as a rest that advances time, matching the replayer's EndStep. No byte-length conflicts found.

@@ -1,0 +1,87 @@
+# Special FX / JD (.jd, jd.*, doda.*)
+
+Status: derived from source, not an original document.
+Sources read: src/lib/import/formatRegistryData.ts:1197; src/lib/import/formats/SpecialFXParser.ts:1-210 (detector, analyseSpecialFX); third-party/nuade/players/specialfx/specialfx.c:1-140, 448-535, 555-640, 788-800, 835-1045; third-party/nuade/include/nuade/players/specialfx.h:22-23.
+Confidence: high for stream grammar, commands and instrument record (replayer read in full for those paths); partial for table location (code-scan heuristics per build); low for envelope and pitch-sequence table byte formats (not read).
+
+## 1. Identification
+
+Confidence: high.
+
+Byte check (SpecialFXParser.ts:51-84, from UADE `Special FX_v2.asm` Check2): file >= 16 bytes; four `bra.w` opcodes (`$6000`) at offsets 0, 4, 8, 12; each displacement word (offsets 2, 6, 10, 14) is non-zero, positive (bit 15 clear) and even.
+
+Not to be confused with Sound FX (.sfx, SoundFXParser.ts) - unrelated format (parser header).
+
+## 2. File layout
+
+Confidence: partial.
+
+A .jd file is a relocatable 68000 program: the sound driver, song data and 8SVX samples (specialfx.c:3-7). About a dozen driver builds exist. There is no fixed header beyond the bra.w jump table; all tables are found by scanning the code.
+
+| Item | How it is located | Source |
+|---|---|---|
+| Entry points (init, play, ...) | bra.w jump table at 0x00-0x0F | specialfx.c:4-7 |
+| Link base | `lea` of the period table gives the absolute link address; `base` maps absolute to file offset | specialfx.c:10-11, parser header |
+| Song table | init: `lea songs / asl.w #3,d0` (8 bytes per subsong) | specialfx.c:448 |
+| Voice count | `moveq #2,d7` / `moveq #3,d7` (dbra: 3 or 4 voices) | specialfx.c:105-106 |
+| Subsong count | `cmp.w #n,d0` + `bcs` in init | specialfx.c:466-471 |
+| Pattern table, pitch-seq table, envelope table | `lea` scans; some builds use relative (offset) entries | specialfx.c:448-535, table_data |
+| Instruments | 16-byte records, filled by the setup routine from 8SVX FORMs | specialfx.c:119-128, 555-640 |
+
+Build flags found by code scan: `zero_wait_halts`, `activity_overwrite`, `volume_half`, `vibrato_shift` (1-3; 0 = reject), `track_pattern_byte` (HH build) (specialfx.c:515-535).
+
+## 3. Song structure
+
+Confidence: high.
+
+- Subsong = four words in the song table; word + signed offset = that voice's track list (parser header).
+- Track list bytes (specialfx.c:72-79, 835-876): `< $80` pattern number; `$80` end (jump to loop point, or the voice stops if none); `$81` loop point; `$82 tt` transpose (signed); `$83 nn` pattern repeats; `$84 pp` pattern number (HH build, song start only).
+- Song end: the eagleplayer counts voices reaching the track-list end; when every voice has, the song played through (specialfx.c:823-825).
+
+## 4. Pattern encoding
+
+Confidence: high.
+
+Pattern bytes: `< $80` note, then one wait byte unless fixed length is on; `$80-$9F` commands; `$A0+` ignored (parser header; specialfx.c:916-985).
+
+| Byte | Operands | Meaning |
+|---|---|---|
+| $80 | - | End pattern (loop / repeat / next track entry) |
+| $81 | - | Pattern loop point |
+| $84 | len | Fixed length on |
+| $85 | - | Fixed length off |
+| $86 | - | Long wait: wait += $100 |
+| $87 | (wait) | Rest: volume 0, envelope off; followed by wait |
+| $88 | offset, ticks | Slide down from a higher note |
+| $89 / $8A | offset, ticks / - | Arpeggio on / off |
+| $8B / $8C | delay, offset, speed / - | Vibrato on / off |
+| $8D / $8E | table index / - | Pitch sequence on / off |
+| $8F | table index | Envelope select |
+| $90 | n | Instrument select |
+| others | - | No-op (LED filter in some builds) |
+
+Arpeggio, vibrato and pitch sequence replace each other (Flag_PitchEffects). Note: transpose added unless the instrument has NoTranspose; period = word at periodTable + 2*(note - instrument base_note) (specialfx.c:788-792).
+
+## 5. Instruments
+
+Confidence: high for the record, partial for the 8SVX walk.
+
+Record, 16 bytes big-endian, absolute addresses (specialfx.c:119-128): i16 base_note, u32 sample, u16 sample_words, u32 repeat, u16 repeat_words, u16 flag. The setup routine fills records from 8SVX FORMs: VHDR one-shot / repeat sample counts plus BODY (specialfx.c:625-640). Empty repeat points at a 2-byte silence.
+
+## 6. Playback timing
+
+Confidence: high.
+
+One driver tick per 50 Hz interrupt (DeliTracker default), JD_TIMEBASE_HZ 709379 (specialfx.h:22-23). A note or rest waits `wait` ticks (wait byte or fixed length, plus $100 per long-wait). Vibrato step uses `vibrato_shift` per build.
+
+DEViLBOX grid: tick grid of subsong 1, one row per GCD of event ticks; track lists and played patterns are file blocks carried byte-exact in `blockRows` (parser header).
+
+## 7. Unknowns
+
+- Envelope table byte format and pitch-sequence step format beyond the 2-byte header (wait, repeats): not read.
+- Full list of the dozen builds and which games use which: not listed in the sources read.
+- Exact role of `activity_overwrite` and `volume_half` flags: not read.
+
+## Conflicts
+
+- Registry lists prefixes `doda.` and `jd.` (formatRegistryData.ts:1197); parser header mentions only `JD.`. Detector is byte-based, so prefix only matters for routing.

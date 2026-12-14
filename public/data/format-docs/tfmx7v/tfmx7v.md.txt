@@ -1,0 +1,99 @@
+# Jochen Hippel 7V / TFMX-7V (tfmx7v.*, hip7.*, S7G.*)
+
+Status: derived from source, not an original document.
+Sources read: src/lib/formats/EditableFormatRegistry.builtins.ts:29; src/lib/import/parsers/UADEPrefixParsers.ts:78; src/lib/import/formats/JochenHippel7VParser.ts:1-80, 290-406; src/engine/uade/encoders/TFMX7VEncoder.ts:1-40; third-party/nuade/players/hippel7v/h7v_internal.h:1-123, h7v_module.c:1-298, h7v_voice.c:1-215, 477-478, hippel7v.c:6-8, 143-182; third-party/nuade/include/nuade/players/hippel7v.h:22-36; third-party/nuade/players/hippel/hippel_effects.h:20-26.
+Confidence: high for header, tables, track entries and pattern rows (nuade replayer port, with the eagleplayer check in the parser comment agreeing); partial for frequency/volume sequence commands (enum names only, not every handler read).
+
+## 1. Identification
+
+Confidence: high.
+
+- Prefixes `tfmx7v.`, `tfhd7v.` (UADEPrefixParsers.ts:78); parser comment also names `S7G.` and `hip7.` (JochenHippel7VParser.ts:33).
+- Path B, raw song: `TFMX` at 0, byte 4 = 0, then the size arithmetic over the header counts must land on the first sample record, whose start long is 0, whose length word is non-zero, and whose next record starts at length*2 (h7v_module.c:141-160; parser comment JochenHippel7VParser.ts:20-31).
+- Path A, replayer in front: file starts with `bra.w` (0x6000); within the first 11 words after the branch target the pair `move.w d1,(a0)` (0x3081) + `lea d16(pc),a0` (0x41FA) is searched; the lea displacement leads to the header (h7v_module.c:15-19, 58-61). The port also accepts one fixed 20-byte game entry stub before the `bra.w` (h7v_module.c:51-53), which the eagleplayer's Check2 refuses.
+- Both header searches (check path and init path) must agree (h7v_module.c:162-173).
+
+## 2. File layout
+
+Confidence: high. Big-endian. Offsets relative to the `TFMX` header (h7v_module.c:116-136, 182-212).
+
+| Offset | Size | Field |
+|---|---|---|
+| 0x00 | 4 | `TFMX` |
+| 0x04 | 2 | fseq_last (frequency sequences - 1, must be <= 0xFF) |
+| 0x06 | 2 | vseq_last (volume sequences / instruments - 1) |
+| 0x08 | 2 | pattern_last |
+| 0x0A | 2 | track_last (track positions - 1) |
+| 0x0C | 2 | pattern_size (bytes per pattern) |
+| 0x0E | 2 | unknown (not read by the port) |
+| 0x10 | 2 | subsong_last (also the subsong count; subsongs are 1-based) |
+| 0x12 | 2 | sample_count |
+| 0x14 | 12 | unknown (header is 0x20 bytes, HEADER_SIZE) |
+| 0x20 | (fseq_last+1) x 64 | frequency sequences |
+| next | (vseq_last+1) x 64 | volume sequences = instruments |
+| next | (pattern_last+1) x pattern_size | patterns |
+| next | (track_last+1) x 28 | track positions: 7 entries x 4 bytes |
+| next | (subsong_last+1) x 8 | subsong records |
+| next | sample_count x 0x1E | sample records |
+| next | var | sample data |
+
+Table sizes are added as sign-extended 16-bit words, as the replayer does (h7v_module.c:176-180).
+
+## 3. Song structure
+
+Confidence: high.
+
+- 7 tracks (H7V_TRACKS 7): tracks 0-2 play on their own Paula channels, tracks 3-6 are software-mixed into Paula channel 0 (hippel7v.h:22-29, h7v_internal.h:15).
+- Track position = 7 four-byte entries: pattern, note transpose, instrument transpose, command byte (h7v_module.c:249-253).
+- Command byte high nibble (h7v_internal.h:27-33, h7v_voice.c:119-133): 0x8 stop song; 0xD tempo, the next entry's fourth byte (signed) is the mixer tempo offset; 0xE speed = low nibble; 0xF voice volume = low nibble through hip_level_percent. Other values do nothing.
+- Track position 0 is never played; its first entry holds the mixer settings: byte 2 = signed tempo offset, byte 3 non-zero = hard clip, else sum / 4 (h7v_internal.h:43-47, h7v_module.c:260-261).
+- Subsong record, 8 bytes: word first position, word last position, word at +6 speed (h7v_module.c:264-270). Word at +4 unknown.
+- At the end position a track wraps to the subsong start (h7v_voice.c:109-113).
+- DEViLBOX grid: one pattern per track step of the walked subsong; the 0xFx volume command shows in row 0's volume column (JochenHippel7VParser.ts:313-321).
+
+## 4. Pattern encoding
+
+Confidence: high (h7v_voice.c:12-22, 165-187).
+
+Rows are 2 bytes; a pattern ends at pattern_size bytes or at a row whose note (byte 0 & 0x7F) is 1.
+
+| Byte | Bits | Meaning |
+|---|---|---|
+| 0 | 0-6 | note (0 = empty row, 1 = pattern end) |
+| 0 | 7 | no instrument start: the note changes, the instrument is not restarted |
+| 1 | 0-4 | instrument (plus the entry's instrument transpose) |
+| 1 | 5 (0x20) | portamento, using the previous row's info byte as the speed (h7v_voice.c:477-478) |
+| 1 | 6 (0x40) | use the previous row's info byte as the frequency sequence number |
+| 1 | 7 | unknown |
+
+"Previous row's info byte": for row 0 the replayer reads the pattern's last info byte (h7v_voice.c:179-182).
+
+## 5. Instruments and samples
+
+Confidence: partial.
+
+Volume sequence (64 bytes) = instrument: byte 0 speed, byte 1 frequency sequence (0x80 = none), bytes 2-4 vibrato parameters, sequence data from byte 5 (h7v_voice.c:146-164). Vseq commands: E0 jump (position counted from the header), E1-E7 hold, E8 wait n ticks (h7v_voice.c:42-45).
+
+Frequency sequence commands (h7v_voice.c:28-40): E0 jump, E1 hold, E2 start sample, E3 vibrato speed depth, E4 switch sample at next loop, E5 sweep window (sample, pos.w, length.w, delta.w, speed), E6 sweep change, E7 start sample unless current, E8 wait, E9 start one sample of a sample pack, EA random volume reduction. Values below 0xE0 are note offsets or volumes (exact semantics not read).
+
+Sample record (0x1E bytes, h7v_module.c:273-278): +0x12 long start into sample data, +0x16 word length (words), +0x1A word loop offset (bytes), +0x1C word loop length (words). Bytes 0x00-0x11 and 0x18-0x19: unknown (likely a name; not read by the port).
+
+## 6. Playback timing
+
+Confidence: high.
+
+- Timebase PAL colour clock 3546895 Hz (hippel7v.h:26-27). One tick = one mix buffer: buffer length 256 + tempo_offset in 256ths of the 50 Hz length (h7v_internal.h:46). With offset 0 this is 50 Hz.
+- Mixer plays at Paula period 149, nominal 24 kHz (eagleplayer cfg) (h7v_internal.h:18-21).
+- Speed counter: rows advance when it reaches 0 (hippel7v.c:146-148).
+- Period table: hippel_effects.h `periods[HIP_PERIOD_COUNT]` (shared Hippel table); base octave not re-measured here.
+
+## 7. Unknowns
+
+- Header words 0x0E and 0x14-0x1F; subsong word +4; sample record bytes 0x00-0x11 and 0x18-0x19.
+- Info byte bit 7.
+- Exact non-command byte meaning in frequency and volume sequences.
+
+## Conflicts
+
+- TFMX7VEncoder.ts:5-8 describes note bit 7 as "portamento marker (no instrument trigger, use existing instrument with portamento slide)". The replayer treats bit 7 only as "no instrument start"; portamento is info bit 5 (h7v_voice.c:17-22, 185, 477). Comment error; the encoder writes fresh cells either way.
+- Parser layout constants cite libtfmxaudiodecoder (JochenHippel7VParser.ts:48); the runtime replayer is the nuade port. Sample struct size agrees (30 = 0x1E).

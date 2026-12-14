@@ -1,4 +1,13 @@
 {
+ "actionamics": [
+  {
+   "title": "Format notes (derived from the player code): actionamics",
+   "source": "derived",
+   "language": "en",
+   "partial": true,
+   "file": "actionamics/actionamics.md.txt"
+  }
+ ],
  "amComposer": [
   {
    "title": "Format notes (derived from the player code): amComposer",
@@ -23,6 +32,15 @@
    "file": "ams/Velvet Studio v2.2, Advanced Module System (.ams).txt"
   }
  ],
+ "anders0land": [
+  {
+   "title": "Format notes (derived from the player code): anders0land",
+   "source": "derived",
+   "language": "en",
+   "partial": true,
+   "file": "anders0land/anders0land.md.txt"
+  }
+ ],
  "aProSys": [
   {
    "title": "AProSys.doc",
@@ -43,6 +61,15 @@
    "source": "web",
    "language": "en",
    "file": "artOfNoise/Art Of Noise (.aon).txt"
+  }
+ ],
+ "chuckBiscuits": [
+  {
+   "title": "Format notes (derived from the player code): chuckBiscuits",
+   "source": "derived",
+   "language": "en",
+   "partial": true,
+   "file": "chuckBiscuits/chuckBiscuits.md.txt"
   }
  ],
  "deltaMusic1": [
@@ -145,6 +172,15 @@
    "file": "fcBsi/FutureComposerBSI.readme.txt"
   }
  ],
+ "forgottenWorlds": [
+  {
+   "title": "Format notes (derived from the player code): forgottenWorlds",
+   "source": "derived",
+   "language": "en",
+   "partial": true,
+   "file": "forgottenWorlds/forgottenWorlds.md.txt"
+  }
+ ],
  "format669": [
   {
    "title": "Format specification: Composer 669 (.669)",
@@ -187,6 +223,15 @@
    "source": "web",
    "language": "en",
    "file": "gdm/General Digital Music (.gdm).txt"
+  }
+ ],
+ "glueMon": [
+  {
+   "title": "Format notes (derived from the player code): glueMon",
+   "source": "derived",
+   "language": "en",
+   "partial": true,
+   "file": "glueMon/glueMon.md.txt"
   }
  ],
  "hivelyAHX": [
@@ -533,6 +578,15 @@
    "file": "medley/msplay.readme.txt"
   }
  ],
+ "mmdc": [
+  {
+   "title": "Format notes (derived from the player code): mmdc",
+   "source": "derived",
+   "language": "en",
+   "partial": true,
+   "file": "mmdc/mmdc.md.txt"
+  }
+ ],
  "mod": [
   {
    "title": "Format specification: Protracker (.mod)",
@@ -595,6 +649,42 @@
    "file": "oktalyzer/Oktalyzer (.okta).txt"
   }
  ],
+ "paulRobotham": [
+  {
+   "title": "Format notes (derived from the player code): paulRobotham",
+   "source": "derived",
+   "language": "en",
+   "partial": true,
+   "file": "paulRobotham/paulRobotham.md.txt"
+  }
+ ],
+ "paulShields": [
+  {
+   "title": "Format notes (derived from the player code): paulShields",
+   "source": "derived",
+   "language": "en",
+   "partial": true,
+   "file": "paulShields/paulShields.md.txt"
+  }
+ ],
+ "paulSummers": [
+  {
+   "title": "Format notes (derived from the player code): paulSummers",
+   "source": "derived",
+   "language": "en",
+   "partial": true,
+   "file": "paulSummers/paulSummers.md.txt"
+  }
+ ],
+ "piyoPiyo": [
+  {
+   "title": "Format notes (derived from the player code): piyoPiyo",
+   "source": "derived",
+   "language": "en",
+   "partial": true,
+   "file": "piyoPiyo/piyoPiyo.md.txt"
+  }
+ ],
  "plm": [
   {
    "title": "Format specification: Disorder Tracker 2 (.plm)",
@@ -649,6 +739,15 @@
    "source": "web",
    "language": "en",
    "file": "richardJoseph/Richard Joseph Player (.sng, .ins).txt"
+  }
+ ],
+ "robHubbardST": [
+  {
+   "title": "Format notes (derived from the player code): robHubbardST",
+   "source": "derived",
+   "language": "en",
+   "partial": true,
+   "file": "robHubbardST/robHubbardST.md.txt"
   }
  ],
  "rtm": [
@@ -749,6 +848,15 @@
    "file": "soundfx/SoundFX v1.3 (.sfx).txt"
   }
  ],
+ "soundMaster": [
+  {
+   "title": "Format notes (derived from the player code): soundMaster",
+   "source": "derived",
+   "language": "en",
+   "partial": true,
+   "file": "soundMaster/soundMaster.md.txt"
+  }
+ ],
  "soundMon": [
   {
    "title": "BPSoundMon.doc",
@@ -765,12 +873,39 @@
    "file": "soundPlayer/soundPlayer.md.txt"
   }
  ],
+ "specialFX": [
+  {
+   "title": "Format notes (derived from the player code): specialFX",
+   "source": "derived",
+   "language": "en",
+   "partial": true,
+   "file": "specialFX/specialFX.md.txt"
+  }
+ ],
+ "speedySystem": [
+  {
+   "title": "Format notes (derived from the player code): speedySystem",
+   "source": "derived",
+   "language": "en",
+   "partial": true,
+   "file": "speedySystem/speedySystem.md.txt"
+  }
+ ],
  "startrekkerAM": [
   {
    "title": "Format specification: Startrekker (.mod)",
    "source": "web",
    "language": "en",
    "file": "startrekkerAM/Startrekker (.mod).txt"
+  }
+ ],
+ "steveBarrett": [
+  {
+   "title": "Format notes (derived from the player code): steveBarrett",
+   "source": "derived",
+   "language": "en",
+   "partial": true,
+   "file": "steveBarrett/steveBarrett.md.txt"
   }
  ],
  "stm": [
@@ -795,6 +930,15 @@
    "source": "web",
    "language": "en",
    "file": "stx/STMIK v1.1 (.stx).txt"
+  }
+ ],
+ "sunTronic": [
+  {
+   "title": "Format notes (derived from the player code): sunTronic",
+   "source": "derived",
+   "language": "en",
+   "partial": true,
+   "file": "sunTronic/sunTronic.md.txt"
   }
  ],
  "symphoniePro": [
@@ -855,6 +999,24 @@
    "file": "tfmx/The Final Musicsystem eXtended Professional v2.0 (.mdat, .smpl).txt"
   }
  ],
+ "tfmx7v": [
+  {
+   "title": "Format notes (derived from the player code): tfmx7v",
+   "source": "derived",
+   "language": "en",
+   "partial": true,
+   "file": "tfmx7v/tfmx7v.md.txt"
+  }
+ ],
+ "thomasHermann": [
+  {
+   "title": "Format notes (derived from the player code): thomasHermann",
+   "source": "derived",
+   "language": "en",
+   "partial": true,
+   "file": "thomasHermann/thomasHermann.md.txt"
+  }
+ ],
  "timFollin": [
   {
    "title": "Format notes (derived from the player code): timFollin",
@@ -863,12 +1025,30 @@
    "file": "timFollin/timFollin.md.txt"
   }
  ],
+ "tme": [
+  {
+   "title": "Format notes (derived from the player code): tme",
+   "source": "derived",
+   "language": "en",
+   "partial": true,
+   "file": "tme/tme.md.txt"
+  }
+ ],
  "tomyTracker": [
   {
    "title": "Format notes (derived from the player code): tomyTracker",
    "source": "derived",
    "language": "en",
    "file": "tomyTracker/tomyTracker.md.txt"
+  }
+ ],
+ "tronic": [
+  {
+   "title": "Format notes (derived from the player code): tronic",
+   "source": "derived",
+   "language": "en",
+   "partial": true,
+   "file": "tronic/tronic.md.txt"
   }
  ],
  "ult": [

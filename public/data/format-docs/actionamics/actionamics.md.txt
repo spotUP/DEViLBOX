@@ -1,0 +1,101 @@
+# Actionamics Sound Tool (.act, .ast)
+Status: derived from source, not an original document.
+Sources read: src/lib/import/formatRegistryData.ts:715-724; src/lib/import/formats/ActionamicsModule.ts:1-230 (decoder, layout comment); src/lib/import/formats/ActionamicsParser.ts:1-60; src/lib/import/formats/actionamicsEffectGlyphs.ts:1-42; actionamics-wasm/src/actionamics.c:16-70, 548-596, 680-700, 800-840, 885-900, 1233-1400, 1436-1442, 1530-1532 (C port of NostalgicPlayer ActionamicsWorker.cs, per ActionamicsParser.ts:11-12).
+Confidence: high for layout, track encoding and effect list (importer and replayer agree byte for byte); partial for list/envelope semantics and position-transpose use, which were not traced.
+
+## 1. Identification
+- Extensions `.act`, `.ast` (formatRegistryData.ts:720).
+- Detector: file length >= 90 and the ASCII string `ACTIONAMICS SOUND TOOL` at offset 62 (ActionamicsModule.ts `isActionamicsModule`; ActionamicsParser.ts:9).
+
+## 2. File layout (all big-endian)
+| Offset | Size | Field | Source |
+|---|---|---|---|
+| 0 | u16 | tempo (BPM; ticks per frame = rate*2.5/tempo) | ActionamicsModule.ts decode `u16(b,0)`; actionamics.c:1530-1532, 1784 |
+| 2 | 15 x u32 | section lengths L[0..14] | ActionamicsModule.ts `lengths` |
+| 62 | 22 | signature | ActionamicsModule.ts |
+| 62+L[0] | u32 | module info: total length (sample PCM ends there) | ActionamicsModule.ts `moduleInfoOffset`, `totalLength` |
+| +L[1] | 3 x L[2] | position lists: track numbers, note transposes (s8), instrument transposes (s8); each 4 voices x (L[2]/4) bytes, voice-major. L[2]=L[3]=L[4] or the decoder rejects | ActionamicsModule.ts positions loop |
+| next | L[5] | instruments, 32 bytes each | ActionamicsModule.ts; actionamics.c:568-596 |
+| next | L[6], L[7], L[8] | sample-number lists, arpeggio lists, frequency lists: 16 signed bytes per list | ActionamicsModule.ts `readLists` |
+| next | L[9], L[10] | skipped by both decoders; content unknown | ActionamicsModule.ts `songsOffset` |
+| next | L[11] | sub-songs, 4 bytes: start, end, loop position, speed. All-zero entries (start=end=loop=0) are dropped | ActionamicsModule.ts; actionamics.c loader (lines ~628-660) |
+| next | L[12] | skipped; content unknown | ActionamicsModule.ts `samplesOffset` |
+| next | L[13] | sample headers, 64 bytes each | ActionamicsModule.ts; actionamics.c:680-700 |
+| next | L[14] | track offset table, u16 per entry (one more entry than tracks), then track data, then sample PCM | ActionamicsModule.ts header comment and `numOffsets` |
+
+### Instrument (32 bytes) (actionamics.c:548-596; importer reads only bytes 0,4,8,14)
+| Off | Field |
+|---|---|
+| 0-3 | sample-number list info: list number, number of values, start-counter delta, counter end value |
+| 4-7 | arpeggio list info (same 4 fields) |
+| 8-11 | frequency list info (same 4 fields) |
+| 12 | portamento increment (s8) |
+| 13 | portamento delay |
+| 14 | note transpose (s8), added to every note (actionamics.c:886) |
+| 15 | skipped, unknown |
+| 16-22 | attack end volume, attack speed, decay end volume, decay speed, sustain delay, release end volume, release speed |
+| 23-31 | skipped, unknown |
+
+### Sample header (64 bytes) (actionamics.c:680-700; ActionamicsModule.ts)
+| Off | Field |
+|---|---|
+| 0-3 | skipped, unknown |
+| 4 | u16 length (words) |
+| 6 | u16 loop start (words) |
+| 8 | u16 loop length (words; loop used when > 1, ActionamicsParser.ts) |
+| 10 | u16 effect start position |
+| 12 | u16 effect length; high byte = arpeggio list number |
+| 14 | u16 effect speed |
+| 16 | u16 effect mode |
+| 18 | s16 effect increment value |
+| 20 | s32 effect position |
+| 24 | u16 effect speed counter |
+| 32-63 | name, NUL-terminated ASCII (importer) |
+Bytes 26-31: not read by either source; unknown.
+
+## 3. Song structure
+- 4 voices. Each position names, per voice, a track number plus note and instrument transposes (layout above). How the replayer applies the two position transposes was not traced: unknown here.
+- Sub-song: start/end/loop position and initial speed (actionamics.c:1436). Rows per position default 64 (actionamics.c:1442), changed by effect 0x75.
+- DEViLBOX grid: one pattern per song position of sub-song 0 with the rows the replayer actually plays (ActionamicsParser.ts:4-8).
+
+## 4. Track encoding (actionamics.c:800-840 = ActionamicsModule.ts decodeAstTrack)
+Per row, per voice, only when the voice's delay counter is 0:
+- `0x80-0xFF`: delay; empty rows = `~byte & 0xFF`. Row ends.
+- `0x70-0x7F`: effect + 1 argument byte. Row ends.
+- `0x00-0x6F`: note; then next byte: delay (ends), effect+arg (ends), or instrument byte; after the instrument, a delay byte or effect+arg.
+
+Effects (enum actionamics.c:22-40; names actionamicsEffectGlyphs.ts):
+| Byte | Effect | Behaviour (actionamics.c) |
+|---|---|---|
+| 70 | arpeggio | per tick (speed counter != 0): note + hi nibble / 0 / lo nibble / 0 by measure counter (1233-1238) |
+| 71 | slide up | period -= arg each tick (1240) |
+| 72 | slide down | period += arg each tick (1245) |
+| 73 | volume slide after envelope | acts once envelope state is DONE (1250+) ; detail not traced |
+| 74 | vibrato | not traced |
+| 75 | set rows | rows per position = arg (1271) |
+| 76 | sample offset | offset = arg<<7 words; 0 reuses last arg; past end gives length 1 (1275-1287) |
+| 77 | note delay | delay counter = arg if non-zero (1289) |
+| 78 | mute | arg != 0 on tick 0: volume 0, tremolo reset (1297) |
+| 79 | sample restart | restart after arg ticks (1306) |
+| 7A | tremolo | not traced (1317) |
+| 7B | break | row position = rows-1 (1344) |
+| 7C | set volume | volume = arg*4, clamp 255 (1348) |
+| 7D | volume slide | tick 0 starts from instrument attack speed, then slides (1355) |
+| 7E | volume slide + vibrato | not traced |
+| 7F | set speed | only when arg < 31 (1368) |
+Effects 70-74 run when speed counter != 0; the rest are dispatched separately (1377-1400).
+
+## 5. Instruments and samples
+- Instrument = sample-number list, arpeggio list, frequency list (16-byte signed lists stepped by counters, actionamics.c:1043-1126), portamento, ADSR-style envelope (states attack/decay/sustain/release, actionamics.c:42-48, 973-1001).
+- Note start: sample = first entry of the instrument's sample-number list; period index = final note + first entry of the sample's arpeggio list (actionamics.c:888-900).
+- Sample effect (start/length/speed/mode/increment) modulates the sample; exact modes not traced: unknown.
+- DEViLBOX builds a sampler instrument at 8287 Hz from the first sample of the list (ActionamicsParser.ts).
+
+## 6. Playback timing
+- Tempo word = BPM; one tick every sample_rate*2.5/tempo samples (actionamics.c:1530-1532).
+- Period table `act_periods[73]`: index 0 = 0, indexes 1-72 from 5760 down to 95; 856 at index 37, 428 at index 49 (actionamics.c:54-63). Paula clock 3546895 (PAL) (actionamics.c:16).
+
+## 7. Unknowns
+- Sections L[0] head, L[1] (beyond the u32), L[9], L[10], L[12]: content unknown.
+- Instrument bytes 15 and 23-31; sample header bytes 0-3 and 26-31: unknown.
+- How position note/instrument transposes are applied; vibrato, tremolo, effect 73/7E detail; sample effect modes: not traced.

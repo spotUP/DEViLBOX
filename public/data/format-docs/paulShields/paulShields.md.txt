@@ -1,0 +1,84 @@
+# Paul Shields (.ps, prefix ps.)
+
+Status: derived from source, not an original document.
+Sources read: src/lib/import/formatRegistryData.ts:1494, src/lib/import/formats/PaulShieldsParser.ts (header comment 1-40), third-party/nuade/players/paulshields/ps_internal.h (1-95), ps_module.c (56-215), ps_sequencer.c (1-104), ps_voice.c (100-108, 225-290), paulshields.c:1-3, docs/formats/PaulShields.md (not cross-read in detail).
+Confidence: high for the short and long layouts (replayer read directly); partial for the old layout (command enum only, ps_old.c not read).
+
+## 1. Identification
+
+- Registry key `paulShields`, extension `.ps`, prefix `ps.`, both (formatRegistryData.ts:1494). Paul Shields / Paul Hunter music system, 1988-91.
+- Three layouts (ps_module.c:56-93, parser header 11-30). Bytes 0..9 are zero in all of them.
+
+| Layout | Parser name | Sample record | Tables at | Voices at | Marker |
+|--------|-------------|---------------|-----------|-----------|--------|
+| Short | New (Format=1) | 10 bytes | 0xA0 | 0xA4 | u32 at base+u16(0xA0) == 0x00B400B6 |
+| Long | Old (Format=-1) | 32 bytes | 0x200 | 0x204 | u32 at base+u16(0x200) == 0x02140216 |
+| Old | Very old (Format=0) | 32 bytes | 0x200 | 0x202 | word before first order list end is 0xFFEC (loop) or 0xFFE8 (stop) |
+
+- Detection: the four voice order-list words are equal at the parser's offsets (164/168/172/176 short; 516..528 long; 514..526 old).
+
+## 2. File layout (ps_internal.h:5-8)
+
+| Part | Content | Source |
+|------|---------|--------|
+| 0 | 16 sample records (10 or 32 bytes) | ps_internal.h:5 |
+| tables_offset | u16 offsets: pitch envelope table, volume envelope table (short/long); instrument table (old) | ps_module.c:60-86 |
+| voices_offset | 4 x (u16 start volume, u16 order list offset) | ps_module.c:130-138 |
+| then | order lists, patterns, envelopes | ps_internal.h:7 |
+| last | sample bytes; start = end of the highest order list | ps_module.c:212-215 |
+
+Sample record, short (ps_module.c:200-205): +2 length words, +4 s16 loop offset, +6 loop length words, +8 tune; volume 0.
+Sample record, long/old: +0x16 length words, +0x18 volume, +0x1A s16 loop offset, +0x1C loop length words, +0x1E tune.
+
+## 3. Song structure (order lists, ps_voice.c:225-290)
+
+Per voice a list of u16 words:
+- Word < 0xFFE8: pattern offset (bits 0-14). Bit 15 set: a u16 repeat count follows; otherwise 1 repeat.
+- Word >= 0xFFE8, step 4: code. Index `(word - 0xFFE8) / 4`:
+
+| Index | Short / Long | Old | Args |
+|-------|--------------|-----|------|
+| 0 (0xFFE8) | Volume slide | Stop | slide: u16 target, u16 rate |
+| 1 (0xFFEC) | Pitch offset | Loop | pitch offset: s16 note offset |
+| 2 (0xFFF0) | Loop | Volume slide | - |
+| 3 (0xFFF4) | Stop | All-voice volume slide | all slide: u16 target, u16 rate |
+| 4 (0xFFF8) | All-voice volume slide | Pitch offset | |
+| 5 (0xFFFC) | Pitch tune | Pitch tune | tune: s16 |
+
+## 4. Pattern encoding (short and long, ps_sequencer.c:33-100)
+
+Command bytes are multiples of 4 (jump table):
+
+| Byte | Meaning | Args |
+|------|---------|------|
+| 0x00 | Note: period in 1/8 semitones (note << 3) | note, duration |
+| 0x04 | Select sample | number |
+| 0x08 | Volume override | volume |
+| 0x0C, 0x3C | Next pattern (repeat, then next order entry) | - |
+| 0x10 | Rest (release) | duration |
+| 0x14 | Pitch envelope, direct periods | table byte position |
+| 0x18 | Volume envelope | table byte position |
+| 0x1C | Pitch envelope, note units | table byte position |
+| 0x20 | Slide: start note, target note, duration; then note starts | 3+ |
+| 0x2C | Restart order list | - |
+| 0x30 | Stop song | - |
+| 0x24, 0x28, 0x34, 0x38 | Undefined; songs using them are refused | |
+
+Duration (ps_voice.c:100-108): one byte; if 0, a u16 follows.
+Envelopes end with 0x80 (hold last value).
+
+Old layout (ps_internal.h:51-65): byte < 0x80 = note; 0x80 rest, 0x84 slide, 0x88 volume override, 0x8C instrument, 0x90 next pattern, 0x94 / 0x98 / 0x9C filter on / off / off alias (no effect in UADE), 0xA4 no-op, 0xB0 volume override alias, 0xB4 level only.
+
+## 5. Instruments / samples
+
+Short/long: no instrument records; the pattern picks a sample (0x04) and envelopes separately. Old: instrument table at tables_offset selects sample and envelopes (layout detail not traced).
+
+## 6. Playback timing
+
+One replayer interrupt per tick (paulshields.c:1-3); rate constant not found (50 Hz assumed, UNCERTAIN). Per tick: volume slide, pattern read when duration ran out, volume envelope, period slide, pitch envelope (ps_sequencer.c:2-4, 103-104).
+
+## 7. Unknowns and conflicts
+
+- CONFLICT sample count: parser NUM_SAMPLES = 15; nuade reads 16 sample records (ps_internal.h:5). 16 x 10 = 0xA0 and 16 x 32 = 0x200 match the table offsets, so 16 is consistent.
+- CONFLICT old-layout pointer: parser comment says the sample-block pointer word is at 516; nuade uses tables at 0x200 (512) and voices at 0x202 (514).
+- Old-layout instrument record and ps_old.c details not traced.

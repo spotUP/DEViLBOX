@@ -1,0 +1,80 @@
+# Speedy System (.ss, ss.*)
+
+Status: derived from source, not an original document.
+Sources read: src/lib/import/formatRegistryData.ts:827; src/lib/import/formats/SpeedySystemParser.ts:1-200; src/engine/uade/encoders/SpeedySystemEncoder.ts:1-40; third-party/nuade/players/speedysystem/ss_internal.h:1-80, speedysystem.c:1-25, speedysystem_nuade.c:1-50; third-party/nuade/include/nuade/players/speedysystem.h:22-25; src/lib/import/formats/SpeedyA1SystemParser.ts:1-30 (sibling only).
+Confidence: high for layout, cell encoding and envelope (replayer header and encoder agree); partial for effect semantics beyond 0x50/0x51.
+
+## 1. Identification
+
+Confidence: high.
+
+- Magic: ASCII `SPEEDY-SYSTEM` + 0x00 (14 bytes) at offset 0 (SpeedySystemParser.ts:31, 38-45).
+- The same detector also accepts Speedy A1 System (.sas) by heuristic: bytes 0-2 = 0, byte 3 in 1..31, bytes 14-15 = 02 00 (SpeedySystemParser.ts:47-56). Speedy A1 has its own parser (SpeedyA1SystemParser.ts) and replayer (players/speedya1system); it is a different layout and is not described here.
+
+## 2. File layout
+
+Confidence: high (ss_internal.h:4-9).
+
+| Offset | Size | Field |
+|---|---|---|
+| 0x00 | 14 | `SPEEDY-SYSTEM\0` |
+| 0x0E | var | name string |
+| next | 3 | 24-bit size |
+| next | 1 | speed byte (ticks per row = speed + 1) |
+| base | 4 | marker long `$00001190`; parser finds it by scanning even offsets from 0x12 (SpeedySystemParser.ts:72-75) |
+| base + 0x000 | 4 x 0x400 | pattern pointer tables: 4 voices x 256 positions, one long each, offsets relative to base |
+| base + 0x1000 | 50 x 4 | sample pointers (point 7 bytes before the sample data) |
+| next | 50 x 4 | sample lengths |
+| anywhere | var | packed patterns |
+
+## 3. Song structure
+
+Confidence: high.
+
+- Up to 256 positions. Position p plays, per voice v, the pattern at base + long[base + v*0x400 + p*4].
+- One stored pattern = 16 rows of one voice. Patterns are shared by pointer.
+- Song end: cell first byte 0xFF on voice 0 restarts the song; other voices skip it (ss_internal.h SsCellKind).
+- DEViLBOX grid: one display pattern per position, stops at the first position where voice 0 holds an end cell (SpeedySystemParser.ts:85-104).
+
+## 4. Pattern / cell encoding
+
+Confidence: high.
+
+Packed pattern: 16 three-byte cells with two run codes (ss_internal.h:8-9, SpeedySystemEncoder.ts:4-5): `0x90 n` = n end cells (FF FF FF); `0x92 n` = n empty cells (00 00 00); any other triple is literal.
+
+| Byte | Note cell (first 0x10-0x4F) | Effect cell (first 0x50-0x8F) |
+|---|---|---|
+| first | high nibble octave (1-4), low nibble note | effect |
+| second | attack delay (high nibble), release delay (low nibble); 0xFF = no sound | amount high byte |
+| third | sample number; 0x31-0xB0 = delays set, voice stays stopped | amount low byte |
+
+Effects: 0x50 period += amount each tick (pitch down), 0x51 period -= amount (pitch up) (speedysystem.c:21-22). Delay nibbles index a table of ticks (ss_cell_delays). Period = note-nibble table entry shifted by octave (ss_note_period).
+
+## 5. Instruments / samples
+
+Confidence: partial.
+
+Up to 50 raw samples, pointer + length tables at base+0x1000. A sample with a repeat part gets the repeat written after DMA start; otherwise the voice plays 8 bytes of silence at the end (speedysystem.c:6-7, 24-25). No other instrument parameters; the volume envelope comes from the cell delays.
+
+Envelope (speedysystem.c:8-10): volume rises in steps of 8 to 64, one step every attack+1 ticks; holds for the release delay; falls in steps of 8 to 0, which stops the voice. Release delay 0 holds full volume for good.
+
+## 6. Playback timing
+
+Confidence: high.
+
+- One tick per 50 Hz CIA interrupt: SS_TICK_LENGTH 14187 / SS_TIMEBASE_HZ 709379 (speedysystem.h:22-25).
+- Row = speed + 1 ticks. Cells are read on the first tick of a row; slide and envelope run every tick.
+- One subsong (speedysystem_nuade.c).
+
+## 7. Unknowns
+
+- Effects 0x52-0x8F: replayer kinds them as Effect but the source read names only 0x50/0x51; their meaning is unknown.
+- Delay nibble to tick table values: not read.
+- Note cells whose third byte reads past the replayer tables (SsStart_Unmodelled): not modelled by the port.
+- Exact name-string termination (length of the field before the 24-bit size): unknown; the parser avoids it by scanning for the marker.
+
+## Conflicts
+
+- Note nibble range: replayer accepts 1..13 (ss_internal.h SsCellKind comment); DEViLBOX encoder decodes only 1..12 as notes (SpeedySystemEncoder.ts:20-22). A nibble-13 note reads as a raw triple in the grid.
+- Stale header: SpeedySystemParser.ts:18-20 says playback is always UADE and the parser is a metadata stub; a nuade replayer exists (speedysystem_nuade.c) and the parser builds an editable grid.
+- Registry speedySystem routes .ss only, but the shared detector also claims .sas files, which have their own parser.

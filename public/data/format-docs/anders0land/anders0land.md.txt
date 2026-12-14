@@ -1,0 +1,54 @@
+# Anders 0land (.hot, hot.*)
+Status: derived from source, not an original document.
+Sources read: src/lib/import/formatRegistryData.ts:1528-1538; src/lib/import/formats/Anders0landParser.ts:1-60, 89-100, 159-283 (comments); third-party/nuade/players/andersoland/andersoland.c:1-111, 135-200, 245-275, 316-343, 370-480, 584-700 (comments; C translation of the Wanted Team eagleplayer); third-party/nuade/include/nuade/players/andersoland.h:21-24. Parser cites third-party/uade-3.05/amigasrc/players/wanted_team/Anders0land/SRC_Anders0land/Anders 0land_v1.asm (not read). docs/formats/Anders0land.md exists (not cross-checked; older note).
+Confidence: high for chunk layout, event grammar and timing; partial for the two skipped header tables and the volume fade.
+
+## 1. Identification
+- Extension `.hot` or prefix `hot.` (formatRegistryData.ts:1533-1534).
+- Eagleplayer Check2 (Anders0landParser.ts:6-30; andersoland.c:135-137): three chunks in order with tags `mpl`, `mdt`, `msm` at bytes 0-2 of each chunk, u32 chunk size at chunk+4 (size counts the 8-byte header). The first two sizes must be even; the sum must not exceed the file size. Minimum 24 bytes.
+
+## 2. File layout (big-endian)
+| Part | Content | Source |
+|---|---|---|
+| `mpl` chunk | the composer's 68k player; not used | andersoland.c:4 |
+| `mdt` chunk data (after 8-byte header) | table of 13 u16 signed offsets, relative to mdt data start: track lists, loop points, subsong parameters, (skipped), (skipped), patterns, instruments, envelopes, effects, sample starts, sample lengths, loop starts, loop lengths | andersoland.c:166-176, 254-269 |
+| `msm` chunk data | sample data; sample offsets are relative to it | andersoland.c:251; Anders0landParser.ts:245-246 |
+
+Tables inside mdt:
+- Track lists: 4 x u32 offset (relative to the track list table) per voice (andersoland.c:697).
+- Loop points: 4 bytes per subsong, one per voice: track list position to loop to (andersoland.c:335-341).
+- Subsong parameters: 4 bytes per subsong: byte 0 enabled voices bitmask, byte 1 not read, byte 2 DMA voices bitmask, byte 3 speed (ticks per step) (andersoland.c:104-110, 336-338). Subsong count = (params - loopPoints)/4, minimum 1 (andersoland.c:271-274).
+- Patterns: u32 offset per pattern, relative to the pattern table (andersoland.c:376-377).
+- Instruments: 8 bytes: envelope[2], sample[2], vibrato delay (0xFF none), vibrato rate s8, vibrato period, byte 7 unused (andersoland.c:85-92, 316-322). Table runs to the envelope table (andersoland.c:721).
+- Envelopes: 4 bytes: level (0xFF keep), step, count, next entry (andersoland.c:95-101).
+- Effects: u16 words, indexed by effect number x2 (andersoland.c:409).
+- Sample starts u32 / lengths u16 words; loop starts u32 / loop lengths u16 (andersoland.c:185-199). Sample count = (sampleLengths - sampleStarts)/4 (andersoland.c:718). Attack index uses byte-doubled sample number (wraps from 64; andersoland.c:185-186).
+- Header tables 4 and 5: skipped by the replayer, purpose unknown.
+
+## 3. Song structure
+Track list bytes per voice (andersoland.c:29-32, 380-404):
+- `0xFF` loop to the subsong loop point; `0xFE` voice stops.
+- `0x80 | t` sets transpose t, the pattern number follows.
+- Else pattern number.
+
+## 4. Pattern encoding (andersoland.c:34-45, 421-480)
+- `0xFF` pattern end.
+- Flags byte: bits 0-4 duration (steps), bit 7 instrument byte follows, bit 6 effect byte follows, bit 5 alternate (second envelope and sample of the instrument).
+- Second byte (instrument or effect number, low 7 bits): bit 7 = no note byte follows.
+- Without bits 6/7: alternate flag means no note.
+- Note byte: bits 0-6 note, bit 7 legato (no sample restart). Period = table[note + transpose].
+- Effect word (andersoland.c:47-52, 406-418): bit 14 fade out; bit 13 set speed = low byte; else pitch slide for the next note, amount = word & 0x0FFF, bit 12 set = period up.
+
+## 5. Instruments and samples
+Each instrument has two envelope/sample pairs, chosen by the alternate flag. A sample plays its attack part first, then its loop part (written on the second tick of a step; andersoland.c:8-12, 514-515). Samples may start past the file (zeros; andersoland.c:209-210).
+
+## 6. Playback timing
+- Tick = 14187 / 709379 s = 50 Hz CIA default (andersoland.h:21-24).
+- Step = `speed` ticks. Voices 0-1 read events on tick 1 of a step, voices 2-3 on tick 2 (andersoland.c:8-9, 60-61).
+- Period table k_periods (72 entries): 3424 at index 0, 856 at index 24 = C-1, 428 at 36; entries 69-71 are code words, not periods (andersoland.c:66-77).
+- Fade: volume 64 and up decreases by ticks since fade start, 0x40 ticks (andersoland.c:54, 601-602).
+
+## 7. Unknowns
+- mdt header tables 4 and 5, subsong parameter byte 1, instrument byte 7: not read by the replayer.
+- Track list lengths and number of patterns are not stored; they follow from terminators.
+- docs/formats/Anders0land.md not compared.

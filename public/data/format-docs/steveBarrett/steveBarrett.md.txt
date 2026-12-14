@@ -1,0 +1,88 @@
+# Steve Barrett (sb.*)
+
+Status: derived from source, not an original document.
+Sources read: src/lib/import/formatRegistryData.ts:1448; src/lib/import/formats/SteveBarrettParser.ts:1-75; third-party/nuade/players/stevebarrett/sbr_internal.h:1-40, 100-110; sbr_module.c:1-45, 300-396, 398-433, 548-560, 607-690 (comments); stevebarrett.c:1-30, 160-200 (comments); third-party/nuade/include/nuade/players/stevebarrett.h:26-27.
+Confidence: high for the event byte grammar, list grammar and build model; partial for wave/envelope record fields (sizes known, field meanings not read); only 6 builds are playable.
+
+## 1. Identification
+
+Confidence: high (SteveBarrettParser.ts:42-66, from `Steve Barrett_v2.asm` Check2).
+
+- Four `bra.w` (`$6000`) at offsets 0, 4, 8, 12, each displacement non-zero, positive and even.
+- The last bra's target (offset 12 + 4 + displacement) holds `move.l #$00DFF0A8` = `2A 7C 00 DF F0 A8`.
+- Playback then also requires a known build: driver code hash matches one of 6 entries in sbr_module.c s_builds (Advanced Ski Simulator, Artificial Dreams, Dragonscape, Kelly X, Chronicles of Omega, Street Fighter), plus a proof walk over every song (sbr_module.c:436-460, 689-690).
+
+## 2. File layout
+
+Confidence: high for order, per-build for offsets.
+
+The module is a 68k program (sbr_internal.h:9-11): four bra.w entries (init, song select, tick, stop), the game title, the driver code, its variables and tables, then a chain of IFF 8SVX files (the samples). Driver register a4 = module - 6 (SBR_A4_BIAS); every song address in the tables is a 16-bit offset from a4.
+
+Table offsets come from the build record, not from the file (example Advanced Ski Simulator, sbr_module.c:24-40):
+
+| Field | Offset | Notes |
+|---|---|---|
+| code | 0x70-0x8fc | hashed |
+| entries | 0x7a, 0x70, 0xc8, 0x67a | |
+| period table | 0x8fe | |
+| voice records | 0x99a | 0x80 bytes, field $f of voice v at $f+v |
+| chord table | 0xa2b | extended builds |
+| instruments | 0xabe | 6 bytes each |
+| wave table | 0xb12 | 8 bytes per record |
+| envelope table | 0xb82 | 8 bytes per record |
+| max_song | 5 | |
+
+## 3. Song structure
+
+Confidence: high.
+
+- Song table: four signed words per song, offsets from a4, one list per voice (parser header).
+- List bytes (sbr_module.c:548-549): `< $80` pattern number; `$80-$FE` transposition (transpose = byte + $40, parser header); `$FF` restart list. List position is a byte and wraps at 256.
+- Pattern table: one word per pattern, offset from a4.
+- Song loop style per build (`loop_style`, e.g. SbrLoop_EveryVoice).
+
+## 4. Pattern event encoding
+
+Confidence: high (sbr_module.c:300-396).
+
+An event is read as optional prefixes, each at most once, in this order, then the note byte:
+
+| Byte range | Meaning |
+|---|---|
+| $F0-$FD | tempo = low nibble (row step = tempo + 1 ticks) |
+| $E0-$EF | wave = (low nibble) * 8 (wave record offset) |
+| $C0-$DF | envelope = (b & $1F) * 8 (envelope record offset) |
+| $80-$BF | duration = b & $3F (note lasts duration + 1 row steps) |
+| $7A pp | vibrato delay, one parameter |
+| $7D pp / $7C pp | chord for this note / chord held for next notes (extended builds) |
+| $7B/$7E/$7F pp | slides and glides (extended builds), not modelled by the port |
+| other ($00-$79) | note number (period table index) |
+| $FF | end of pattern (also valid right after a wave or envelope prefix) |
+| $FE | stop the song |
+
+## 5. Instruments / samples
+
+Confidence: partial.
+
+- Samples: the chain of 8SVX FORMs after the driver; instrument record (6 bytes) = BODY length in words, offset, form offset (sbr_module.c:424-426). Init clears the first word of every sample and file header; a sample without loop repeats that silent word (sbr_module.c:661-662).
+- Builds with `reads_vhdr` set the wave record's loop from VHDR oneShotHiSamples / repeatHiSamples.
+- Wave record 8 bytes, envelope record 8 bytes; envelope bytes 6-7 hold chord/bend data the port partly rejects (sbr_module.c:454). Field-level layout: not read.
+
+## 6. Playback timing
+
+Confidence: high.
+
+- Tick = 14187 / 709379 s (50 Hz CIA), or 7093 (100 Hz) when the FORM chain plus 4 bytes is $F3A4 long (sbr_module.c:430-431).
+- One tick plays voices from last to first, then writes Paula registers (stevebarrett.c header).
+- All voices advance on the same row step (tempo + 1 ticks).
+
+## 7. Unknowns
+
+- Wave and envelope record fields (8 bytes each): unknown here.
+- Slide/glide commands $7B/$7E/$7F: semantics unknown (not modelled).
+- Modules from other games (other driver builds): rejected; layout may differ.
+- Title scan rules (sbr_module.c:607-610) only constrain validity; title string format not documented beyond that.
+
+## Conflicts
+
+- None found between parser and replayer; the parser header mirrors the replayer grammar. The transpose formula (byte + $40) comes only from the parser header; not cross-checked in stevebarrett.c.

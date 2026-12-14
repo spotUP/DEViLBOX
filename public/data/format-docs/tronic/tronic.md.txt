@@ -1,0 +1,94 @@
+# Tronic (.trc, .dp, .tro, .tronic, .tron)
+
+Status: derived from source, not an original document.
+Sources read: src/lib/import/formats/TronicParser.ts:1-80; src/engine/uade/encoders/TronicEncoder.ts:17-32; third-party/nuade/players/tronic/tronic_internal.h:1-120; third-party/nuade/players/tronic/tronic_module.c:9-227; third-party/nuade/players/tronic/tronic.c:240-300, 374-407; third-party/nuade/players/tronic/tronic_check.c:1-140 (comments); third-party/nuade/include/nuade/players/tronic.h:20-46
+Confidence: high for layout and cells, partial for instrument synthesis. The parser is a port of tronic_module_parse and names it as its source.
+
+## 1. Identification
+Confidence: high.
+
+No magic. `tronic_module_parse` (tronic_module.c:143-160), mirrored by the parser (TronicParser.ts:51-80):
+- 16 <= size <= 0x10000;
+- header: for each of 4 voices a restart word and a length word; length 2..0x7FFF and even, restart even and < length, sequence inside the file (:73-88);
+- a wave-table block with even size;
+- an instrument-table block, even size >= 4, whose first two words are 0x0058 and 0x00B0 (:89-110);
+- the instrument records, waveform index and waveform blocks inside the file;
+- a long pattern-byte count, with the patterns inside the file, then 8 sample-table longs (:126-141).
+Then the open-time check (tronic_check.c) proves that notes, instrument numbers and list positions stay in modelled memory, and refuses pitch slides 3 and 4 (tronic.c:261).
+
+## 2. File layout
+Confidence: high.
+
+| Item | Size | Source |
+|---|---|---|
+| Header: 4 x (u16 restart, u16 length) | 16 | tronic_module.c:73-88 |
+| 4 sequences, `length` bytes each: (pattern byte, transpose byte) per step | sum of lengths | :73-88, :167-171 |
+| Wave tables: u16 size + data; 16-byte tables, read to the first 0x80 | block | :89-95; internal.h TRONIC_WAVE_TABLE_BYTES, TRONIC_WAVE_TABLE_RESTART |
+| Instrument table: u16 size + words = record offsets (0x58, 0xB0, ...); count = size / 2 | block | :96-110, :190-195 |
+| Instrument records: last table offset + 0x58 bytes | 0x58 each | parser :75-76; module.c:16 |
+| Waveform index block, waveform block | blocks | parser header :15-16 |
+| u32 pattern byte count, then patterns of 16 rows x 4 bytes (64) | 4 + n | :126-138 |
+| Sample table: 8 longs | 32 | :139-140; internal.h TRONIC_SAMPLE_COUNT |
+| Samples | rest | :140 |
+
+## 3. Song structure
+Confidence: high.
+
+Each voice has its own sequence of (pattern, transpose) steps. Pattern address = patterns + pattern byte x 64 (:167-171). At the end of its sequence a voice goes to its restart offset. Voices are independent, so the DEViLBOX grid makes one pattern per distinct combined song step and edits a shared stored pattern at every step that plays it (TronicParser.ts:19-22). One song per file.
+
+## 4. Pattern and command encoding
+Confidence: high for the cell, partial for effects.
+
+Cell = 4 bytes: note (period-table index), instrument (1-based, 0 = none), effect, effect argument (tronic_module.c:172-178; TronicEncoder.ts:17-32).
+
+Period table: 86 entries, index 1..72 chromatic from 6848 down to 120, then 113 repeated (tronic_module.c:19-25). Index 49 (428) is C-2 in the grid (TronicParser.ts:37-38). The step transpose is added at play time and shows as `playTranspose`, not in the cell.
+
+Effects (tronic_internal.h TronicEffect; tronic.c:262-285):
+
+| No. | Name | Action |
+|---|---|---|
+| 0 | None | - |
+| 1 | Speed | song speed = arg |
+| 2 | Nothing | - |
+| 3 | Slide up | not modelled; the check refuses the song |
+| 4 | Slide down | not modelled; refused |
+| 5 | Slide to note | (handler at tronic.c:270) |
+| 6 | Voice volume | voice max volume = arg |
+| 7 | Master volume | song max volume = arg |
+| 8 | Wave table | after a note: high byte of instrument offset 2 x n - 2 above arg; without a note the default table (internal.h comment) |
+
+## 5. Instruments and samples
+Confidence: partial.
+
+Record of 0x58 bytes (tronic_module.c:183-196; internal.h TronicInstrumentField):
+
+| Off | Field |
+|---|---|
+| 0x00 | u16 length in words |
+| 0x02 | u16 loop offset |
+| 0x04 | u16 loop length in words |
+| 0x06 | volume envelope: 5 stages x (step, target, hold) |
+| 0x15 | vibrato: stages x (step, ticks per direction, hold) |
+| 0x24 | u16 detune |
+| 0x26 | bit 7: sample instrument (else waveform synth) |
+| 0x27 | parameter byte |
+| 0x28 | waveform list: waveform numbers, 0xFF + position to continue at |
+
+Volume out = min(envelope level >> 2 & 0x3F, voice max, song max) (tronic.c:240-249). Full volume 0x3F.
+
+## 6. Playback timing
+Confidence: high.
+
+50 Hz CIA tick, 14187 CIA clocks (tronic.h:20-23). Default speed 5 (internal.h); the counter reloads from speed and the player reports speed + 1 ticks per row (tronic.c:393, :407). 16 rows per pattern.
+
+## 7. Unknowns
+Confidence: partial.
+
+- Pitch slides 3 and 4 are not modelled; songs that use them are refused by nuade.
+- Exact sample-table semantics (8 longs: lengths or offsets) were not read.
+- The waveform index and waveform block formats were not read here.
+
+## Conflicts
+
+- Parser header says "Playback stays on UADE" (TronicParser.ts:9-10, :22) while it cites the nuade parser for layout. Comment only; which engine plays is set in the registry (not checked here).
+- No layout conflict found between TronicParser.ts and tronic_module.c.

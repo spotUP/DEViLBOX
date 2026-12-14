@@ -8,6 +8,8 @@ export interface FormatDocEntry {
   file: string;
   source: 'hdf' | 'web' | 'derived';
   language: 'en' | 'de';
+  /** Derived doc with only partial confidence; the help UI shows a label. */
+  partial?: boolean;
 }
 
 /** CP437 (DOS) bytes 0x80-0xFF; TextDecoder has no CP437. */

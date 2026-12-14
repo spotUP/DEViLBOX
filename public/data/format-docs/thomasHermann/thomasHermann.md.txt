@@ -1,0 +1,83 @@
+# Thomas Hermann (thm.*, .thm; samples in smp.*)
+
+Status: derived from source, not an original document.
+Sources read: src/lib/import/formatRegistryData.ts:1326-1332; src/types/formatEngine.ts:187; src/lib/import/formats/ThomasHermannParser.ts:1-50, 93-106, 145-172, 193-250; src/engine/uade/encoders/ThomasHermannEncoder.ts:1-48; third-party/nuade/players/thomashermann/thm_internal.h:1-87, thm_module.c:1-200, 355-371, thomashermann.c:1-30.
+Confidence: high for layout, rows and instrument record (nuade replayer port, parser comment from the eagleplayer's Check2 agree); partial for note-to-period rules (thm_note_build not read in full).
+
+## 1. Identification
+
+Confidence: high.
+
+- Module prefix `thm.`, separate sample file prefix `smp.` (thm_module.c:28-29). Registry extension `thm` (formatEngine.ts:187).
+- Check2 (ThomasHermannParser.ts:9-22; thm_module.c:32, 87): size > 0x1AC0; base = long at 0x2E, non-zero, bit 31 clear, even; the first 8 longs minus base must equal 64, 1088, 2112, 3136, 4160, 4416, 4672, 4928 (0x40 + 0x400*v pattern tables, 0x1040 + 0x100*v transposition lists).
+
+## 2. File layout
+
+Confidence: high. Big-endian. Pointers are absolute addresses; subtract the base at 0x2E (thm_module.c:5-13, 65-75, 105-106).
+
+| Offset | Size | Field |
+|---|---|---|
+| 0x00 | 8 x 4 | pointers: 4 pattern tables, 4 transposition lists |
+| 0x20 | 1 | loop position (position after the last one) |
+| 0x21 | 1 | last position |
+| 0x22 | 1 | start position |
+| 0x23 | 1 | instrument count (1..31) |
+| 0x24 | 4 | pointer to the instrument pointer table (0x1440) |
+| 0x28 | 1 | unused |
+| 0x29 | 1 | last row of a pattern (rows = value + 1) |
+| 0x2A | 2 | timer value of the sequencer interrupt |
+| 0x2C | 1 | ticks per row minus one |
+| 0x2D | 1 | unknown |
+| 0x2E | 4 | assembly base address |
+| 0x32 | 4 | per voice: non-zero = voice never starts notes |
+| 0x36 | 10 | unknown |
+| 0x40 | 4 x 0x400 | pattern pointer tables: per voice 256 longs, one pattern per position |
+| 0x1040 | 4 x 0x100 | transposition lists: per voice 256 signed bytes |
+| 0x1440 | 32 x 4 | instrument pointers (must point at 0x14C0 + n*0x30, thm_module.c:355) |
+| 0x14C0 | 32 x 0x30 | instrument records (record 0 = empty) |
+| after | var | patterns |
+
+## 3. Song structure
+
+Confidence: high.
+
+- 4 voices, up to 256 positions. Per voice and position: a pattern pointer and a signed transposition (thm_module.c:163-191).
+- Subsongs: the replayer has built-in subsong tables keyed by module size: 0x2E10 bytes = 5 subsongs, 0x2780 = 3 subsongs (thm_module.c:44-62). Any other module has one subsong from the header; its start position becomes 0xFF unless the header byte is negative (thm_module.c:136-142).
+- Transposition adds to the note index (high nibble) and carries into the octave class (low nibble); commands are not transposed (thm_module.c:193-200).
+- DEViLBOX grid: positions 0..byte 0x21, rows byte 0x29 + 1, 3-byte cells per voice (ThomasHermannParser.ts:193-220).
+
+## 4. Pattern encoding
+
+Confidence: high (thm_internal.h:16-24; thm_module.c:184-185).
+
+Row = 3 bytes: note, instrument, flags.
+
+- note < 0xC0: (note index << 4) | octave class; index 0..11 over the period table 0x1AC, 0x194, 0x17C, 0x168, 0x154, 0x140, 0x12E, 0x11E, 0x10E, 0xFE, 0xF0, 0xE2 (thm_module.c:49-50).
+- 0xCF retrigger (instrument again at its own period); 0xDF release; 0xEF stop; 0xFF nothing.
+- flags bit 0 = slide; bit 1 = no_stop (the voice is not stopped for the new note). Other bits: unknown.
+- Encoder (ThomasHermannEncoder.ts:3-8): octave classes 0xF, 0, 1, 2, 3 map to grid ranks 0..4; "table order only, the octave is not measured against Paula output".
+
+## 5. Instruments and samples
+
+Confidence: high for fields, partial for envelope details.
+
+Record, 0x30 bytes (thm_internal.h:38-50, thm_module.c:147-160): +0 word length (bytes); +2 volume; +3 type (1 selects the first set of note-to-period rules); +8 word loop offset; +0x0A word loop bytes; +0x0C word base period; +0x23 loop flags (0 = play the block twice and stop, bit 7 = run the envelope, other = loop at constant volume); +0x24..0x27 envelope steps (ticks of attack and three segments); +0x28..0x2A envelope levels; +0x2D slide speed. Other bytes unknown (the parser reads a 22-byte name at the record's +0x0E, ThomasHermannParser.ts:159).
+
+Samples live in the separate `smp.` file, back to back in instrument order; each sample's length is the long at record - 2 (the record's length word plus the 2 bytes before it) (thm_module.c:14-15, 366-371). A sample that holds the next octave's data after its own is played from the second part at twice the length (thm_module.c:214-215).
+
+## 6. Playback timing
+
+Confidence: high.
+
+- Sequencer interrupt at the module timer value (0x2A; values under 1000 = faster than 700 Hz not modelled, thm_module.c:42). The tick before a row reads the row ahead and stops voices with a new note; the row's tick runs the commands (thomashermann.c:4-6).
+- Envelope timer: CIA timer B, latch 0x6B37 + 1 (byte-swapped 14187), about 25.8 Hz; slides every run, envelope step every 4th run (thomashermann.c:7-8, 23-27).
+
+## 7. Unknowns
+
+- Header bytes 0x2D, 0x36-0x3F; flag bits 2-7; instrument record bytes 0x04-0x07, 0x0E-0x22 (name per the parser), 0x2B-0x2C, 0x2E-0x2F.
+- Full note-to-period rules for type 1 versus other types (thm_note_build not read).
+
+## Conflicts
+
+- Samples: the replayer loads PCM from the separate `smp.` file (thm_module.c:14-15, 29). ThomasHermannParser.ts:160-172 takes PCM from the module itself, after the descriptor table at 5358 (= 0x14C0 + 0x30 - 2, so its descriptor i is instrument i+1, length long agrees). In the module those bytes are patterns, not samples, so the parser's sampler instruments are not the real samples.
+- ThomasHermannParser.ts:26 says "UADE handles actual audio playback. This parser extracts metadata only"; a nuade replayer exists and the parser builds an editable grid (stale header).

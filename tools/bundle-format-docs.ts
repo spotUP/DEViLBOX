@@ -45,6 +45,11 @@ function toText(file: string, bytes: Uint8Array): string {
   return t;
 }
 
+// Owner decision 2026-12-14: these "high for X; partial for Y" derived docs ship flagged partial.
+const PARTIAL_OK = new Set(
+  'actionamics anders0land chuckBiscuits forgottenWorlds glueMon mmdc paulRobotham paulShields paulSummers piyoPiyo robHubbardST soundMaster specialFX speedySystem steveBarrett sunTronic tfmx7v thomasHermann tme tronic'.split(' '),
+);
+
 function main(): void {
   const rows = parseInventory();
   if (existsSync(RAW)) for (const r of rows) {
@@ -90,14 +95,16 @@ function main(): void {
     }
   }
 
-  // Derived docs (our own reading of the code): only those that state plain "Confidence: high." ship; never over an existing set.
+  // Derived docs (our own reading of the code): plain "Confidence: high." ships as is, PARTIAL_OK ids ship flagged partial; never over an existing set.
   const derivedDir = join(DOCS, 'derived');
   for (const id of existsSync(derivedDir) ? readdirSync(derivedDir).sort() : []) {
     const p = join(derivedDir, id, `${id}.md`);
     if (id.startsWith('batch-') || !existsSync(p) || index[id]) continue;
     const text = readFileSync(p, 'utf8');
-    if (!/^Confidence:\s*high\./m.test(text.split('\n').slice(0, 30).join('\n'))) continue;
-    emit(id, `${id}.md`, text, { title: `Format notes (derived from the player code): ${id}`, source: 'derived', language: 'en' });
+    const plainHigh = /^Confidence:\s*high\./m.test(text.split('\n').slice(0, 30).join('\n'));
+    const partial = PARTIAL_OK.has(id);
+    if (!plainHigh && !partial) continue;
+    emit(id, `${id}.md`, text, { title: `Format notes (derived from the player code): ${id}`, source: 'derived', language: 'en', ...(partial ? { partial: true } : {}) });
   }
 
   const sorted = Object.fromEntries(Object.entries(index).sort(([a], [b]) => a.localeCompare(b)));

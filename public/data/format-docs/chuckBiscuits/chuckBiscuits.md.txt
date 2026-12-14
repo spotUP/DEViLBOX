@@ -1,0 +1,47 @@
+# Chuck Biscuits / Black Artist (.cba)
+Status: derived from source, not an original document.
+Sources read: src/lib/import/formatRegistryData.ts:603-613; src/lib/import/formats/ChuckBiscuitsParser.ts:1-47 (layout comment, citing OpenMPT soundlib/Load_cba.cpp), 100-125 (detection), 133-201 (effect mapping), 285-300 (read order), 377-426 (sample decode). No nuade replayer; playback fallback is libopenmpt. Load_cba.cpp itself was not read (not in repo per this check).
+Confidence: high for the header, cell and sample layout (the parser is a port of OpenMPT's loader); partial for platform and effect semantics.
+
+## 1. Identification
+- Extension `.cba` (formatRegistryData.ts:609); detectFn `isChuckBiscuitsFormat`; libopenmpt fallback; registry says UADE cannot play it.
+- Magic `43 42 41 F9` ("CBA" + 0xF9) at 0; byte 36 = 0x1A; channels 1-32; speed > 0; tempo >= 32; file at least 332 + numSamples*48 + messageLength bytes (ChuckBiscuitsParser.ts:100-119).
+- Platform: sources disagree. Registry description says Atari ST; parser comment says Amiga tracker, used only for the Expoze musicdisk by Heretics (ChuckBiscuitsParser.ts:4-5).
+
+## 2. File layout (little-endian; ChuckBiscuitsParser.ts:7-41, 293-299)
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | magic |
+| 4 | 32 | title |
+| 36 | 1 | 0x1A |
+| 37 | 2 | message length |
+| 39 | 1 | channels (1-32) |
+| 40 | 1 | last pattern index |
+| 41 | 1 | order count |
+| 42 | 1 | sample count |
+| 43 | 1 | initial speed |
+| 44 | 1 | initial tempo (BPM) |
+| 45 | 32 | pan per channel (0 left, 128 centre, 255 right) |
+| 77 | 255 | orders (0xFF end, 0xFE loop marker) |
+Header 332 bytes. Then sample headers (48 bytes each), patterns, sample data, song message. The layout comment lists the message twice (after headers and after samples); the parser's read-order note (lines 293-299) follows OpenMPT: message last.
+
+## 3. Song structure
+- Order list of up to 255 pattern numbers; 0xFF ends, 0xFE marks a loop (exact loop semantics: unknown).
+- Patterns 0..lastPattern, each 64 rows.
+
+## 4. Pattern encoding (ChuckBiscuitsParser.ts:30-37, 133-201)
+5 bytes per cell, row-major over channels: instrument, note, volume, command, parameter.
+- Instrument 1-based, 0 = none.
+- Note 0 = none, 255 = cut, 1-96 = pitch 12 + note (OpenMPT note numbering).
+- Volume 0 = none, 1-65 = volume 0-64.
+- Command 0 none; 1-0x0E = MOD effect (command - 1); 0x0F funky sync (dummy); 0x10-0x1E = MOD Exy with x = command - 0x10, y = param & 0x0F; 0x1F set speed; 0x20 set tempo.
+
+## 5. Instruments and samples
+- 48-byte header: name[32], flags u8 (0x08 = loop), volume u8, sample rate u16, length u32, loop start u32, loop end u32 (ChuckBiscuitsParser.ts:23-26, 426).
+- Data: 8-bit signed delta PCM, accumulated per byte (ChuckBiscuitsParser.ts:377-400).
+
+## 6. Playback timing
+- Speed (ticks per row) and tempo (BPM) from the header; set-speed and set-tempo commands change them. Tick rate follows the MOD/BPM convention as libopenmpt plays it; no original replayer in repo.
+
+## 7. Unknowns
+- Original platform and replayer; order 0xFE loop semantics; volume range of the sample header field; effect 0x0F behaviour.

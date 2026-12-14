@@ -1,0 +1,66 @@
+# Paul Summers (.snk, prefix snk.)
+
+Status: derived from source, not an original document.
+Sources read: src/lib/import/formatRegistryData.ts:1459, src/lib/import/formats/PaulSummersParser.ts (whole, 60 lines), third-party/nuade/players/paulsummers/paulsummers.c (1-60, 107-240, 239-305, 360-475, 552-575), ps_module.c (1-26, 147-160, 191-260), ps_internal.h (10-50), docs/formats/PaulSummers.md (not cross-read in detail).
+Confidence: high for the command stream and song table (nuade replayer read directly); partial for the slide period math and the code locators.
+
+## 1. Identification
+
+- Registry key `paulSummers`, extension `.snk`, prefix `snk.`, both (formatRegistryData.ts:1459).
+- The file is the game's own sound-engine code + data image. Check2 recognises the start-up code: a `lea d16(pc),a0` that addresses the image from byte 0, or the first lea after an interrupt prologue `move #$2700,sr ... rte`, or a lea followed by four `move.b #$88,d16(a0)` (ps_module.c:19-26, 82-130). Images of 0xBB8 bytes or less are refused.
+- InitPlayer scans the code from 0x28A for the song table, the period table and the subsong count (ps_module.c:2-3, 191-234).
+- Images above 0x36B0 bytes with word 0xF87F at 0x360C get a word patch (ps_module.c:13-15, 258).
+
+## 2. File layout
+
+| Field | Layout | Source |
+|-------|--------|--------|
+| Song table | 20-byte entries; entry n = subsong n, entry 0 a dummy. Subsong number masked with 0xF (max 15). | ps_internal.h:12-14 |
+| Entry +0..15 | four u32 voice stream offsets (0x1EF8 = no voice, PS_VOICE_NONE) | ps_module.c:17, 160 |
+| Entry +16 | u8 tempo, u8 tempo_init, u16 timer (CIA ticks, 0 = keep previous / default) | ps_module.c:147-157 |
+| Subsong count | `(next table start - song table) / 20 - 1`, else from a `mulu.w #imm` factor | ps_module.c:214-222 |
+| Range table | u16 count, then count x 14-byte ranges | ps_internal.h:29-37 |
+
+Range (14 bytes): s32 sample offset (from the range), u16 length words, u16 base, u16 low, u16 high. A note picks the range whose low..high holds it; the period index is note - base (paulsummers.c:153-170).
+
+## 3. Song structure
+
+No patterns. Each voice runs one byte stream with call/return (stack of 128 bytes per voice) and nestable 16-bit loops. The song ends when all four voices have read End (paulsummers.c:7-8, 92-105).
+
+## 4. Stream encoding (paulsummers.c:37-52, 239-305)
+
+- Byte < 0x80: note, then a length byte (high byte from a preceding LengthHigh command).
+- Byte >= 0x80: command, low nibble selects:
+
+| Nibble | Command | Args |
+|--------|---------|------|
+| 0 | Rest: DMA off | length byte |
+| 1 | Jump: 32-bit offset from the operand's own address | 4 |
+| 2 | Call: same, return address pushed | 4 |
+| 3 | Return | - |
+| 4 | Loop start: u16 count | 2 |
+| 5 | Loop end: count down, back while not 0 | - |
+| 6 | Instrument: 32-bit offset to a range table | 4 |
+| 7 | Length high byte for the next length | 1 |
+| 8 | Slide set: step, delay (skipped if a slide already runs) | 2 |
+| 9 | Slide steps: semitone steps; divisor = 0x40 / steps | 1 |
+| 10-13 | Unused: the 68000 loops forever; nuade marks a fault | - |
+| 14 | Volume (& 0x7F) | 1 |
+| 15 | End: voice finished | - |
+
+Slide script (paulsummers.c:360-378): after the slide set, bytes 0xF8 (new step, delay) and 0xF7 (length high) continue the slide; any other byte ends it. Each slide tick waits the delay, then writes the slid period.
+
+## 5. Instruments / samples
+
+Instruments are the range tables. DEViLBOX numbers all ranges of all tables a song selects in a row (dry-run collection, paulsummers.c:127-151, 476-550); the grid instrument numbers index these (PaulSummersParser.ts:24-27). Every note writes a one-word silent repeat after DMA start, except voice 3 when a stack-pointer byte quirk sets the skip bit (paulsummers.c:29-34, 116-125).
+
+## 6. Playback timing
+
+- CIA timer per song; default 14187 = 50 Hz (paulsummers.c:24).
+- Tempo gate (paulsummers.c:462-474): tempo 0 runs every tick; a negative tempo skips one tick in `-tempo + 1`. Subsongs with a positive tempo below 0x80 are refused (ps_module.c:235-241).
+- DEViLBOX grid: one row per 50 Hz tick of subsong 1, speed 1, BPM 125; streams kept byte-exact as carrier blocks; note edits rewrite the note byte in place; audio stays on UADE (PaulSummersParser.ts:1-7, 33-50).
+
+## 7. Unknowns and conflicts
+
+- The parser grids only subsong 1 at a fixed 50 Hz; songs with their own timer play at another rate in UADE, so grid time can differ from audio time (UNVERIFIED).
+- Slide period formula (paulsummers.c:331-357) not traced byte by byte.

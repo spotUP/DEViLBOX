@@ -51,7 +51,7 @@ export const FormatDocsHelp: React.FC = () => {
                   className={`w-full text-left whitespace-normal px-2 py-1.5 border-b border-dark-border hover:bg-dark-bgHover ${d.file === file ? 'bg-dark-bgActive text-text-primary' : 'text-text-secondary'}`}
                 >
                   <span className="block text-[10px] font-mono break-words">{d.title}</span>
-                  <span className="block text-[9px] font-mono text-text-muted">{LANGUAGE_NAME[d.language]} / {d.source === 'hdf' ? 'Amiga disk' : d.source === 'derived' ? 'derived from player code' : 'web'}</span>
+                  <span className="block text-[9px] font-mono text-text-muted">{LANGUAGE_NAME[d.language]} / {d.source === 'hdf' ? 'Amiga disk' : d.source === 'derived' ? (d.partial ? 'Partial: derived from player code; some parts unconfirmed' : 'derived from player code') : 'web'}</span>
                 </button>
               </li>
             ))}

@@ -1,0 +1,74 @@
+# The Musical Enlightenment (tme.*, .tme)
+
+Status: derived from source, not an original document.
+Sources read: src/lib/import/formatRegistryData.ts:1080-1092; src/lib/import/formats/TMEParser.ts:1-70, 134-175, 234; src/engine/uade/encoders/TMEEncoder.ts:1-23; third-party/nuade/players/musicalenlightenment/musicalenlightenment.c:1-400 (ranges), 555-600; third-party/nuade/include/nuade/players/musicalenlightenment.h:19-30; third-party/uade-3.05/amigasrc/players/wanted_team/TME/src/TME_v3.s:168-185, 515-536.
+Confidence: high for layout, steps and command lists (nuade port of the Wanted Team eagleplayer); partial for instrument record bytes the replayer does not read.
+
+## 1. Identification
+
+Confidence: high (musicalenlightenment.c:201-238; TMEParser.ts:8-16).
+
+- Name: prefix `tme.` or extension `.tme` (formatRegistryData.ts:1087-1088). Author N.J. Luuring jr, 1989-90 (TMEParser.ts:4).
+- Size >= 0x1B58 (7000); byte 0 = 0; long at 0 (file size) non-zero and not above the real size.
+- Then one of: longs at 0x3C and 0x40 both 0x0000050F; or 0x1284 = 0x00040B11, 0x1188 = 0x181E2329, 0x128C = 0x2F363C41; or the sections add up exactly to the header file size.
+
+## 2. File layout
+
+Confidence: high (musicalenlightenment.c:4-7, 21-38).
+
+| Offset | Size | Field |
+|---|---|---|
+| 0x0000 | 4 | file size |
+| 0x0004 | 16 x 4 | song entries: start position, end position, speed, voice enable mask (bits 0-3) |
+| 0x0044 | 32 x 0x80 | instrument records |
+| 0x1044 | 64 x 9 | arpeggio records |
+| 0x1284 | 16 x 0x80 | LFO waves |
+| 0x1A84 | 2 | position count |
+| 0x1A86 | 2 | step count |
+| 0x1A88 | 0x22 | unknown |
+| 0x1AAA | positions x 12 | position list: per voice [track, instrument transpose, note transpose] |
+| after | steps x 6 | steps; a track = 32 steps |
+| after | var | 256 command lists, 4 bytes per command, a list ends after a command whose first byte is 0 |
+| after | var | 8-bit samples of instruments with a sample, back to back |
+
+## 3. Song structure
+
+Confidence: high.
+
+- Songs: entries read until one with start = end = 0; start < end <= position count (musicalenlightenment.c:183-198). The eagleplayer counts entries with a non-zero first word, max 16 (TME_v3.s:523-534).
+- Position = 4 tracks of 32 rows. Note transpose adds to the note, instrument transpose to the instrument (mod 32), unless the step flags say absolute (TMEParser.ts:160-162).
+- DEViLBOX grid: one pattern per position over all positions, 32 rows, typed notes; transposes in `playTranspose` / `playInstrumentTranspose` (TMEParser.ts:150-175).
+
+## 4. Step encoding
+
+Confidence: high (musicalenlightenment.c:66-90, 131-135; TMEEncoder.ts:4-9, 17).
+
+Step = 6 bytes [note, instrument, list, volume (signed), flags, param].
+
+- Note: bit 7 = tie (no retrigger); low 7 bits: 0x7E release, 0x7F stop, else period index + 1 (1 = 0x358 = grid C-1). Period table: 36 entries 0x358..0x071.
+- Instrument 0 keeps the voice's instrument; else instrument - 1 (+ transpose unless absolute).
+- Flags: 0x01 arpeggio, 0x02 slide (param signed), 0x04 absolute note, 0x08 absolute instrument, 0x10 portamento (next row holds the target note and is not played; param + 1 ticks), 0x20 arpeggio once, 0x40 arpeggio restart.
+- Arpeggio record 9 bytes at 0x1044 + param*9; header low nibble = speed (ticks per step = speed + 1).
+- Command list command (4 bytes): high nibble of byte 0 = op, low nibble = LFO wave, byte 1 = target, word = ramp/delay. Ops: 0 end, 1 pitch depth, 2 pitch rate, 3 volume depth, 4 volume rate, 5/6 third LFO (not run), 7 delay, 8 jump; > 8 unmodelled.
+
+## 5. Instruments and samples
+
+Confidence: partial (musicalenlightenment.c:139-163).
+
+Record, 0x80 bytes: +4 long sample size (bytes); +0x0A word length (words); +0x0C long loop start (words); +0x12 word loop length; +0x18 name (NUL-terminated, up to 32 bytes; non-zero first byte = has a sample); +0x38 volume (signed); +0x3A..0x3C envelope times (attack, decay, hold); +0x3D..0x3F envelope levels; +0x40 the instrument's own command list. Other bytes unknown.
+
+## 6. Playback timing
+
+Confidence: high.
+
+- Tick = TME_TICK_LENGTH 14187 at the CIA clock 709379 Hz (50 Hz). Rows every song speed + 1 ticks (musicalenlightenment.c:566-590). Per tick: command lists, then synth (envelope, arpeggio, portamento, slide, LFOs), then Paula writes.
+
+## 7. Unknowns
+
+- Header 0x1A88-0x1AA9; instrument record bytes not listed above; meaning of the third LFO (ops 5/6, read and ignored).
+
+## Conflicts
+
+- Subsong count: TMEParser.ts:134-137 uses buf[5] + 1 (end position of song 0 plus one), citing InitPlayer. The eagleplayer's InitPlayer counts song entries with a non-zero first word (TME_v3.s:523-534); TME_v3.s:174 `move.b 5(A0),D3` reads a note-info struct, not the header. The replayer agrees with the eagleplayer. Effect: wrong subsong count in the song name (TMEParser.ts:234) only.
+- Header comment TMEParser.ts:23 says "Actual audio playback is delegated to UADE"; a nuade replayer exists (UADE is the fallback).
+- Grid shows every position; song start/end ranges and per-song speed are not used by the grid.
