@@ -138,6 +138,7 @@ export class ProTrekkrEngine extends WASMChannelOutputsEngine {
     const answered = this.beginModuleLoad();
     this.workletNode.port.postMessage({ type: 'loadModule', moduleData: buffer });
     await answered;
+    this.sendMuteMask();
   }
 
   play(): void {
@@ -159,6 +160,22 @@ export class ProTrekkrEngine extends WASMChannelOutputsEngine {
   }
   private sendMuteMask(): void {
     this.workletNode?.port.postMessage({ type: 'setMuteMask', mutedVoices: ~this._muteMask & 0xffff });
+    // The 303 units' grid channels (protrekkr303Projection) mute the unit itself.
+    this._303Channels.forEach((ch, unit) => {
+      this.workletNode?.port.postMessage({ type: 'set303Mute', unit, on: ch !== null && !((this._muteMask >>> ch) & 1) });
+    });
+  }
+
+  private _303Channels: (number | null)[] = [null, null];
+  /** The grid channel of each 303 unit (null: not shown). */
+  set303Channels(channels: (number | null)[]): void {
+    this._303Channels = channels;
+    this.sendMuteMask();
+  }
+
+  /** Live edit: one 303 step (ptk_303_set_step). */
+  set303Step(unit: number, pattern: number, step: number, tone: number, flags: number): void {
+    this.workletNode?.port.postMessage({ type: 'set303Step', unit, pattern, step, tone, flags });
   }
 
   /** Hand the worklet the song's bytes for its keyboard copy of the module. */

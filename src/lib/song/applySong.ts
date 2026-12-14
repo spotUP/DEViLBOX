@@ -249,6 +249,8 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
   else await releaseGTUltraEngine(song);
   // Klystrack: the tracker store mirrors klysNative, so Grid, Piano Roll and Matrix show the real song.
   if (song.engine.klysNative) (await import('@/engine/klystrack/klysTrackerProjection')).installKlysTrackerProjection();
+  // ProTrekkr: the 303 units' steps show as grid channels after the song's tracks.
+  if (useFormatStore.getState().protrekkrFileData) (await import('@/engine/protrekkr/protrekkr303Projection')).installPtk303Projection();
 
   const transport = useTransportStore.getState();
   transport.setBPM(song.bpm);

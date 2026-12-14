@@ -10,6 +10,8 @@ import { useHistoryStore } from '@/stores/useHistoryStore';
 
 export async function applyProTrekkrLiveEdits(song: TrackerSong, edits: readonly LiveCellEdit[]): Promise<void> {
   if (!song.protrekkrFileData) return;
+  // Cells past the song's tracks are the 303 units' steps (protrekkr303Projection).
+  edits = await (await import('./protrekkr303Projection')).applyPtk303GridEdits(edits);
   const { ProTrekkrEngine } = await import('./ProTrekkrEngine');
   if (!ProTrekkrEngine.hasInstance()) return;
   const { openProTrekkrSong } = await import('./protrekkrGridWasm');
