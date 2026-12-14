@@ -33,6 +33,7 @@ class CheeseCutterProcessor extends AudioWorkletProcessor {
           this.module = await factory({ wasmBinary: msg.wasmBinary });
 
           this._init = this.module.cwrap('cc_init', null, ['number', 'number']);
+          this._setSidModel = this.module.cwrap('cc_set_sid_model', null, ['number']);
           this._load = this.module.cwrap('cc_load', 'number', ['number', 'number']);
           this._setMultiplier = this.module.cwrap('cc_set_multiplier', null, ['number']);
           this._playInit = this.module.cwrap('cc_play_init', null, ['number']);
@@ -100,6 +101,12 @@ class CheeseCutterProcessor extends AudioWorkletProcessor {
       case 'writeByte': {
         if (!this.ready) break;
         this._writeByte(msg.addr, msg.value);
+        break;
+      }
+
+      case 'setSidModel': {
+        if (!this.ready) break;
+        this._setSidModel(msg.model);
         break;
       }
 

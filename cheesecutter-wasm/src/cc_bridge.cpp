@@ -51,6 +51,12 @@ void cc_init(int rate, int sid_model) {
     frame_counter = 0;
 }
 
+/* --- Switch the reSID chip model live (0 = 6581, 1 = 8580); RAM and playback untouched --- */
+extern "C" EMSCRIPTEN_KEEPALIVE
+void cc_set_sid_model(int sid_model) {
+    if (sid) sid->set_chip_model(sid_model == 1 ? MOS8580 : MOS6581);
+}
+
 /* --- Load 64KB memory image --- */
 extern "C" EMSCRIPTEN_KEEPALIVE
 int cc_load(const uint8_t* data, int len) {

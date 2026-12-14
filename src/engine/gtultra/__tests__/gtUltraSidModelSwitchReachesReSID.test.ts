@@ -43,4 +43,11 @@ describe('GT Ultra SID chip model switch', () => {
     expect(sidModelIndexFor('auto', 0)).toBe(0);
     expect(sidModelIndexFor(undefined, 1)).toBe(1);
   });
+
+  it('a clock change keeps the model and a model change keeps the clock (one sid_init state)', () => {
+    const src = readFileSync(resolve(root, 'gtultra-wasm/src/GTUltraBridge.cpp'), 'utf8');
+    const body = (fn: string) => src.slice(src.indexOf(`void ${fn}(`), src.indexOf('}', src.indexOf(`void ${fn}(`)));
+    expect(body('gt_set_sid_model')).toMatch(/sid_init\(gt_sample_rate, gt_sid_model, gt_sid_ntsc,/);
+    expect(body('gt_set_clock')).toMatch(/sid_init\(gt_sample_rate, gt_sid_model, gt_sid_ntsc,/);
+  });
 });

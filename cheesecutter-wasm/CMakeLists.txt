@@ -38,7 +38,7 @@ set_target_properties(CheeseCutter PROPERTIES
 target_link_options(CheeseCutter PRIVATE
     "-sMODULARIZE=1" "-sINCOMING_MODULE_JS_API=[wasmBinary,wasmMemory,ENVIRONMENT,arguments,canvas,dynamicLibraries,elementPointerLock,instantiateWasm,locateFile,monitorRunDependencies,noExitRuntime,noInitialRun,onAbort,onExit,onRuntimeInitialized,postRun,preInit,preRun,print,printErr,setStatus,statusMessage,stderr,stdin,stdout,thisProgram,wasm,websocket]"
     "-sEXPORT_NAME=createCheeseCutter"
-    "-sEXPORTED_FUNCTIONS=['_cc_init','_cc_load','_cc_set_multiplier','_cc_play_init','_cc_render','_cc_get_sid_regs','_cc_shutdown','_malloc','_free']"
+    "-sEXPORTED_FUNCTIONS=['_cc_init','_cc_set_sid_model','_cc_load','_cc_set_multiplier','_cc_play_init','_cc_render','_cc_get_sid_regs','_cc_shutdown','_malloc','_free']"
     "-sEXPORTED_RUNTIME_METHODS=['cwrap','getValue','setValue','HEAPF32','HEAPU8']"
     "-sALLOW_MEMORY_GROWTH=0"
     "-sINITIAL_MEMORY=4194304"

@@ -468,6 +468,7 @@ export class SF2Engine {
   private captureRAFId = 0;
   private positionPollId = 0;
   private capturing = false;
+  private unsubscribeSidModel: (() => void) | null = null;
 
   constructor(sidData: Uint8Array) {
     this.sidEngine = createC64SIDEngine(sidData);
@@ -490,7 +491,14 @@ export class SF2Engine {
 
   /** Initialize the underlying SID engine */
   async init(audioContext: AudioContext, destination?: AudioNode): Promise<void> {
+    // The SF2 toolbar model is what SID Settings 'auto' plays (dynamic import: the store imports this file).
+    const { useSF2Store } = await import('@stores/useSF2Store');
+    this.sidEngine.setAutoChipModel(useSF2Store.getState().sidModel);
     await this.sidEngine.init(audioContext, destination);
+    this.unsubscribeSidModel?.();
+    this.unsubscribeSidModel = useSF2Store.subscribe((state, prev) => {
+      if (state.sidModel !== prev.sidModel) this.sidEngine.setAutoChipModel(state.sidModel);
+    });
     this.initialized = true;
 
     // Verify websid memory access
@@ -953,6 +961,8 @@ export class SF2Engine {
 
   /** Dispose and cleanup */
   dispose(): void {
+    this.unsubscribeSidModel?.();
+    this.unsubscribeSidModel = null;
     this.stopCapture();
     this.flightRecorder.clear();
     this.sidEngine.dispose();

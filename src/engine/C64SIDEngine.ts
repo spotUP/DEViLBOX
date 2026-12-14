@@ -53,6 +53,8 @@ export class C64SIDEngine {
   private metadata: C64SIDMetadata | null = null;
   private header: SIDHeaderInfo | null = null;
   private unsubscribeChipModel: (() => void) | null = null;
+  /** The model 'auto' plays when an editor (SF2 toolbar) owns it instead of the header. */
+  private autoChipModel: '6581' | '8580' | null = null;
   private sidData: Uint8Array;
   private gainNode: GainNode | null = null;
   private masterVolume = 1.0; // 0-1 linear
@@ -161,7 +163,7 @@ export class C64SIDEngine {
     // are the engine's at its construction: a change reaches the tune from its next play.
     const settings = useSettingsStore.getState();
     const chipSetting = settings.sidChipModel ?? 'auto';
-    const chipModel = sidPlaybackModel(this.header, chipSetting);
+    const chipModel = sidPlaybackModel(this.autoModelInfo(), chipSetting);
     const clockSetting = settings.sidClockSpeed ?? 'auto';
     const forceClock = clockSetting === 'auto' ? undefined : clockSetting;
 
@@ -213,8 +215,19 @@ export class C64SIDEngine {
     // A change in SID Settings reaches the playing engine.
     this.unsubscribeChipModel?.();
     this.unsubscribeChipModel = useSettingsStore.subscribe((state, prev) => {
-      if (state.sidChipModel !== prev.sidChipModel) this.engine?.setChipModel(sidPlaybackModel(this.header, state.sidChipModel));
+      if (state.sidChipModel !== prev.sidChipModel) this.engine?.setChipModel(sidPlaybackModel(this.autoModelInfo(), state.sidChipModel));
     });
+  }
+
+  /** What SID Settings 'auto' plays: the editor's model when one is set, else the header's. */
+  private autoModelInfo(): Pick<SIDHeaderInfo, 'chipModel'> | null {
+    return this.autoChipModel ? { chipModel: this.autoChipModel } : this.header;
+  }
+
+  /** An editor's own model choice (SF2 toolbar) for 'auto'; a forced SID Settings model still wins. */
+  setAutoChipModel(model: '6581' | '8580'): void {
+    this.autoChipModel = model;
+    this.engine?.setChipModel(sidPlaybackModel(this.autoModelInfo(), useSettingsStore.getState().sidChipModel ?? 'auto'));
   }
 
   /**

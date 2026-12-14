@@ -56,6 +56,9 @@ unsigned hardsid = 0;
 unsigned catweasel = 0;
 unsigned usbsid = 0;
 unsigned interpolate = 1;
+/* Last model / clock given to sid_init, so a clock change keeps the model and vice versa. */
+static int gt_sid_model = 0;
+static int gt_sid_ntsc = 0;
 unsigned hardsidbufinteractive = 0;
 unsigned hardsidbufplayback = 0;
 unsigned monomode = 0;
@@ -394,6 +397,8 @@ void gt_init(int sampleRate, int model) {
     }
 
     /* Initialize reSID */
+    gt_sid_model = model;
+    gt_sid_ntsc = 0;
     sid_init(sampleRate, model, 0, interpolate, 0, 0);
 
     /* Initialize song data */
@@ -981,13 +986,16 @@ void gt_clear_instrument(int inst_idx) {
 EMSCRIPTEN_KEEPALIVE
 void gt_set_sid_model(int chip, int model) {
     (void)chip;
-    /* Reinit reSID with new model */
-    sid_init(gt_sample_rate, model, 0, interpolate, 0, 0);
+    /* Reinit reSID with new model; keep the clock */
+    gt_sid_model = model;
+    sid_init(gt_sample_rate, gt_sid_model, gt_sid_ntsc, interpolate, 0, 0);
 }
 
 EMSCRIPTEN_KEEPALIVE
 void gt_set_clock(int ntsc) {
-    sid_init(gt_sample_rate, 0, ntsc, interpolate, 0, 0);
+    /* Reinit reSID with new clock; keep the model */
+    gt_sid_ntsc = ntsc;
+    sid_init(gt_sample_rate, gt_sid_model, gt_sid_ntsc, interpolate, 0, 0);
 }
 
 EMSCRIPTEN_KEEPALIVE

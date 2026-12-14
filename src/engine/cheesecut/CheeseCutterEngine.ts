@@ -9,6 +9,14 @@
 
 import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { preprocessEmscriptenJS } from '../mame/mame-wasm-loader';
+import { useSettingsStore } from '@/stores/useSettingsStore';
+import { useCheeseCutterStore } from '@/stores/useCheeseCutterStore';
+import { sidModelIndexFor } from '@/lib/sid/SIDHeaderParser';
+
+/** The reSID model CheeseCutter plays: the SID Settings forced model, else the one the .ct file stores. */
+export function ccSidModel(): 0 | 1 {
+  return sidModelIndexFor(useSettingsStore.getState().sidChipModel, useCheeseCutterStore.getState().sidModel === 1 ? 1 : 0);
+}
 
 let modulePromise: Promise<{ wasmBinary: ArrayBuffer; jsCode: string }> | null = null;
 const workletLoaded = new WeakSet<AudioContext>();
@@ -23,6 +31,7 @@ export class CheeseCutterEngine {
   private _ready = false;
   private _playing = false;
   private _muteMask = 0;
+  private _unsubSidModel: (() => void) | null = null;
   private readyResolve: (() => void) | null = null;
   private readyPromise: Promise<void>;
   private _sidRegsCallback: ((regs: Uint8Array) => void) | null = null;
@@ -41,6 +50,16 @@ export class CheeseCutterEngine {
 
   private constructor() {
     this.readyPromise = new Promise(resolve => { this.readyResolve = resolve; });
+    // A SID Settings change, or a new song's stored model, reaches the playing engine.
+    const push = () => this.setSidModel(ccSidModel());
+    const unsubSettings = useSettingsStore.subscribe((s, p) => { if (s.sidChipModel !== p.sidChipModel) push(); });
+    const unsubSong = useCheeseCutterStore.subscribe((s, p) => { if (s.sidModel !== p.sidModel) push(); });
+    this._unsubSidModel = () => { unsubSettings(); unsubSong(); };
+  }
+
+  /** 0 = 6581, 1 = 8580; switched live in reSID. */
+  setSidModel(model: 0 | 1): void {
+    if (this.workletNode && this._ready) this.workletNode.port.postMessage({ type: 'setSidModel', model });
   }
 
   get output(): GainNode | null { return this.outputNode; }
@@ -87,7 +106,7 @@ export class CheeseCutterEngine {
 
     const wasmCopy = wasmBinary.slice(0);
     this.workletNode.port.postMessage(
-      { type: 'init', wasmBinary: wasmCopy, jsCode, sampleRate: audioCtx.sampleRate, sidModel: 0 },
+      { type: 'init', wasmBinary: wasmCopy, jsCode, sampleRate: audioCtx.sampleRate, sidModel: ccSidModel() },
       [wasmCopy],
     );
   }
@@ -97,6 +116,7 @@ export class CheeseCutterEngine {
       case 'ready':
         this._ready = true;
         if (this._muteMask) this.workletNode?.port.postMessage({ type: 'setMuteMask', mask: this._muteMask });
+        this.setSidModel(ccSidModel()); // a change during WASM load
         this.readyResolve?.();
         break;
       case 'error':
@@ -199,6 +219,8 @@ export class CheeseCutterEngine {
   }
 
   dispose(): void {
+    this._unsubSidModel?.();
+    this._unsubSidModel = null;
     this.stop();
     if (this.workletNode) {
       this.workletNode.disconnect();
