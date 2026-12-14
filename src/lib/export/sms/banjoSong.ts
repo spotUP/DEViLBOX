@@ -160,7 +160,7 @@ export interface ArpKeyState { keyOn: boolean; arp: boolean }
 /** One channel pattern as Banjo commands (json2sms pattern loop, SN76489 channel). */
 export function convertPattern(
   cellAt: (r: number) => { note: number; octave: number; instrument: number; volume: number; effects: { type: number; value: number }[] } | undefined,
-  rows: number, sub: number, tb1: number, nIns: number, transpose: number, lossy: Lossy, noise?: NoiseState, oneSpeed = false,
+  rows: number, sub: number, nIns: number, transpose: number, lossy: Lossy, noise?: NoiseState, oneSpeed = false,
   ka: ArpKeyState = { keyOn: false, arp: false },
 ): number[] {
   const out: number[] = [];
@@ -198,9 +198,9 @@ export function convertPattern(
       else if (t === 0x0d) push(ORDER_NEXT);
       // Furnace: in a one-speed song 09 and 0F both set the only speed; Banjo alternates speed 1 and 2, so both get it.
       // shortcut: grooves are not followed (09 then selects a groove in Furnace); upgrade when an SN7 song uses them.
-      else if (t === 0x09 || (t === 0x0f && oneSpeed)) { if (v) { push(SET_SPEED_1, v * tb1); if (oneSpeed) push(SET_SPEED_2, v * tb1); } }
-      else if (t === 0x0f) { if (v) push(SET_SPEED_2, v * tb1); }
-      else if (t === 0xed) push(NOTE_DELAY, v * tb1);
+      else if (t === 0x09 || (t === 0x0f && oneSpeed)) { if (v) { push(SET_SPEED_1, v); if (oneSpeed) push(SET_SPEED_2, v); } }
+      else if (t === 0x0f) { if (v) push(SET_SPEED_2, v); }
+      else if (t === 0xed) push(NOTE_DELAY, v);
       else if (!HANDLED_EFFECTS.has(t)) lossy.add(`effect ${t.toString(16).toUpperCase().padStart(2, '0')}xx (not in Banjo)`);
     }
     if (cell && cell.volume !== -1 && cell.volume !== curVol) { push(VOLUME_CHANGE | Math.min(15, cell.volume)); curVol = cell.volume; }
@@ -236,7 +236,7 @@ export function furnaceToBanjo(m: FurnaceModule, subsong: number, layout: BanjoL
   }
   const lossy = new Lossy();
   const s = m.subsongs[subsong];
-  const tb1 = (s.timeBase ?? 0) + 1;
+  // No timeBase here: the parser already multiplied the speeds (fur.cpp) and Furnace .fur playback does not scale 09/0F/ED by it.
   if (s.speedPattern && s.speedPattern.length > 2) lossy.add(`speed pattern of ${s.speedPattern.length} steps (first two kept)`);
   const speed1 = s.speedPattern?.length ? s.speedPattern[0] : s.speed1;
   const speed2 = s.speedPattern?.length ? (s.speedPattern[1] ?? s.speedPattern[0]) : s.speed2;
@@ -291,7 +291,7 @@ export function furnaceToBanjo(m: FurnaceModule, subsong: number, layout: BanjoL
       const startMode = noise.mode;
       const key = `${ch}_${pat}_${ka.keyOn ? 1 : 0}${ka.arp ? 1 : 0}` + (ch === 3 ? `_${startMode}` : '');
       orderKeys[ch][o] = key;
-      const b = convertPattern((r) => cellAt(ch, pat, r), s.patLen, ch, tb1, instruments.length, ch < 3 ? transpose : 0, lossy, ch === 3 ? noise : undefined, s.speedPattern?.length === 1, ka);
+      const b = convertPattern((r) => cellAt(ch, pat, r), s.patLen, ch, instruments.length, ch < 3 ? transpose : 0, lossy, ch === 3 ? noise : undefined, s.speedPattern?.length === 1, ka);
       if (patAddr.has(key)) continue;
       patAddr.set(key, at);
       patBlobs.push(b);
@@ -302,9 +302,9 @@ export function furnaceToBanjo(m: FurnaceModule, subsong: number, layout: BanjoL
   const w16 = (v: number) => [v & 0xff, (v >> 8) & 0xff];
   const header = [
     MAGIC, 1, CHANNELS, FLAGS_LOOP, 0, 0, BANJO_HAS_SN, 0xff, 0xff,
-    tb1, speed1 * tb1, speed2 * tb1, s.patLen, ordersLen,
+    1, speed1, speed2, s.patLen, ordersLen, // time_base 1: json2sms writes time_base + 1 with speeds already folded; the driver never reads it
     ...w16(instrumentData), ...w16(orderPtrs),
-    speed1 * tb1, s.patLen, 0, 0xff, 0, 0xff,
+    speed1, s.patLen, 0, 0xff, 0, 0xff,
     ...w16(layout.banjo_init_sn), ...w16(layout.banjo_update_channels_sn), ...w16(muteTable),
     ...w16(layout.banjo_mute_all_sn), ...w16(layout.banjo_song_stop),
   ];

@@ -9,7 +9,7 @@ type Cell = NonNullable<ReturnType<Parameters<typeof convertPattern>[0]>>;
 const empty: Cell = { note: 0, octave: 0, instrument: -1, volume: -1, effects: [] };
 const run = (cells: Cell[]) => {
   const lossy = new Lossy();
-  return { bytes: convertPattern((r) => cells[r], cells.length, 0, 1, 0, 0, lossy), lossy: lossy.list() };
+  return { bytes: convertPattern((r) => cells[r], cells.length, 0, 0, 0, lossy), lossy: lossy.list() };
 };
 const find = (hay: number[], needle: number[]) => hay.findIndex((_, i) => needle.every((b, j) => hay[i + j] === b));
 
@@ -30,7 +30,7 @@ describe('Banjo export: Furnace E1xy / E2xy shorthand slides', () => {
 describe('Banjo export: Furnace 0F speed', () => {
   const SET_SPEED_1 = 0x1a, SET_SPEED_2 = 0x1b;
   const speed = (oneSpeed: boolean) =>
-    convertPattern((r) => [{ ...empty, effects: [{ type: 0x0f, value: 3 }] }][r], 1, 0, 1, 0, 0, new Lossy(), undefined, oneSpeed);
+    convertPattern((r) => [{ ...empty, effects: [{ type: 0x0f, value: 3 }] }][r], 1, 0, 0, 0, new Lossy(), undefined, oneSpeed);
   it('0F in a one-speed song sets both alternating driver speeds, as Furnace sets its only speed', () => {
     const b = speed(true);
     expect(find(b, [SET_SPEED_1, 3])).toBeGreaterThanOrEqual(0);

@@ -34,12 +34,12 @@ async function exportWith(song: string, ch: number, rows: FurnacePatternCell[], 
 
 describe('00 arp cleared by a note after a note off (keyOffAffectsArp)', () => {
   it('Banjo (SN76489) turns the arp off on that note', () => {
-    const run = (cells: FurnacePatternCell[]) => convertPattern((r) => cells[r], cells.length, 0, 1, 0, 0, new Lossy());
+    const run = (cells: FurnacePatternCell[]) => convertPattern((r) => cells[r], cells.length, 0, 0, 0, new Lossy());
     expect(run(rowsOf(cell(180), []))).toEqual(run(rowsOf(cell(180), OFF)));
     // Carried across patterns: a later pattern's first note after a note off clears the arp the previous pattern set.
     const ka = { keyOn: false, arp: false };
-    convertPattern((r) => [cell(72, ARP), cell(180)][r], 2, 0, 1, 0, 0, new Lossy(), undefined, false, ka);
-    const next = (fx: Fx) => convertPattern((r) => [cell(74, fx)][r], 1, 0, 1, 0, 0, new Lossy(), undefined, false, { ...ka });
+    convertPattern((r) => [cell(72, ARP), cell(180)][r], 2, 0, 0, 0, new Lossy(), undefined, false, ka);
+    const next = (fx: Fx) => convertPattern((r) => [cell(74, fx)][r], 1, 0, 0, 0, new Lossy(), undefined, false, { ...ka });
     expect(next([])).toEqual(next(OFF));
   });
 
