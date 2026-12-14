@@ -1,9 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-vi.mock('@/engine/ToneEngine', () => {
-  const engine = new Proxy({}, { get: () => () => Promise.resolve() });
-  return { getToneEngine: () => engine };
-});
+vi.mock('@engine/ToneEngine', () => import('@/test/mocks/silentToneEngine'));
 import { useGTUltraStore, type GTInstrumentView } from '@/stores/useGTUltraStore';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { createSid303, findFreeSid303Slot, getSid303, DEFAULT_SID303 } from '../sid303';
@@ -52,6 +49,12 @@ describe('SID 303 Create picks free slots', () => {
     expect(JSON.parse(snapshot()).inst).toEqual(JSON.parse(before).inst);
     for (let i = 5; i <= 8; i++) expect(s.instrumentData[i].filterPtr).toBeGreaterThan(8); // after the song's own rows
     expect(made!.speedPtr).toBe(2); // speed row 1 belongs to the song
+  });
+
+  it('counts GoatTracker blank instruments (first wave 0x09, gate timer 2) as free', () => {
+    const s = useGTUltraStore.getState();
+    useGTUltraStore.setState({ instrumentData: s.instrumentData.map((x, i) => i > 4 ? { ...x, firstwave: 0x09, gatetimer: 2 } : x) });
+    expect(findFreeSid303Slot()).toBe(5);
   });
 
   it('skips a slot a pattern plays even when its instrument data is empty', () => {

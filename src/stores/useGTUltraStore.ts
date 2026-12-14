@@ -585,7 +585,8 @@ export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
 /** No envelope, waveform, table pointer or real name (GoatTracker's "Instrument N" placeholder counts as none). */
 export function isGTInstrumentEmpty(inst: GTInstrumentView): boolean {
   const hasEnvelope = inst.ad !== 0 || inst.sr !== 0;
-  const hasWave = inst.firstwave !== 0 || inst.wavePtr !== 0;
+  // GoatTracker clears an instrument to first wave 0x09 (gate + test bit, ginstr.c), so 0x09 is blank too.
+  const hasWave = (inst.firstwave !== 0 && inst.firstwave !== 0x09) || inst.wavePtr !== 0;
   const hasTables = inst.pulsePtr !== 0 || inst.filterPtr !== 0 || inst.speedPtr !== 0;
   const hasName = !!inst.name && inst.name.trim() !== '' && !inst.name.startsWith('Instrument ');
   return !hasEnvelope && !hasWave && !hasTables && !hasName;
