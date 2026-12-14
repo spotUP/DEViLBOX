@@ -24,4 +24,16 @@ describe('bevel looks: boxes and dense rows', () => {
     expect(header).toContain('rounded border border-dark-border');
     expect(header).not.toMatch(/border: `/);
   });
+
+  it('turns off the inline soft shadows and sheens of the master effects in every format look', () => {
+    expect(css).toMatch(/\[data-format-treatments\] \{\s*--ft-soft-shadow: none;\s*--ft-soft-image: none;/);
+    for (const file of ['src/components/effects/MasterEffectsModal.tsx', 'src/components/effects/editors/index.tsx', 'src/components/effects/EffectParameterEditor.tsx', 'src/components/instruments/shared/SectionHeader.tsx']) {
+      const source = read(file);
+      // Every shadow or gradient literal sits inside a soft token (ENCLOSURE_SHADOW array entries are checked below)
+      for (const line of source.split('\n').filter((l) => /['`](inset )?-?\d+p?x? -?\d+px|gradient\(/.test(l) && !/^\s*'[^']*',$/.test(l))) {
+        expect(line, file).toMatch(/var\(--ft-soft-(shadow|image)/);
+      }
+    }
+    expect(read('src/components/effects/editors/index.tsx')).toMatch(/ENCLOSURE_SHADOW = `var\(--ft-soft-shadow, /);
+  });
 });

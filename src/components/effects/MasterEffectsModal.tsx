@@ -509,11 +509,12 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
     opacity: isDragging ? 0.5 : effect.enabled ? 1 : 0.55,
     background: enc.bg,
     border: isSelected ? `2px solid ${enc.accent}` : `2px solid ${enc.border}`,
+    // Format looks drop the soft shadows (--ft-soft-shadow, treatment-tokens.css)
     boxShadow: isDragging
-      ? `0 8px 24px rgba(0,0,0,0.5), 0 0 0 2px ${enc.accent}`
+      ? `var(--ft-soft-shadow, 0 8px 24px rgba(0,0,0,0.5), 0 0 0 2px ${enc.accent})`
       : isSelected
-        ? `0 4px 12px rgba(0,0,0,0.4), 0 0 12px color-mix(in srgb, ${enc.accent} 13%, transparent)`
-        : '0 2px 6px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.04)',
+        ? `var(--ft-soft-shadow, 0 4px 12px rgba(0,0,0,0.4), 0 0 12px color-mix(in srgb, ${enc.accent} 13%, transparent))`
+        : 'var(--ft-soft-shadow, 0 2px 6px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.04))',
   };
 
   return (
@@ -551,8 +552,8 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
             borderRadius: '50%',
             backgroundColor: effect.enabled ? 'var(--color-success)' : `${enc.bg}`,
             boxShadow: effect.enabled
-              ? '0 0 4px 1px color-mix(in srgb, var(--color-success) 50%, transparent)'
-              : 'inset 0 1px 2px rgba(0,0,0,0.5)',
+              ? 'var(--ft-soft-shadow, 0 0 4px 1px color-mix(in srgb, var(--color-success) 50%, transparent))'
+              : 'var(--ft-soft-shadow, inset 0 1px 2px rgba(0,0,0,0.5))',
             transition: 'all 0.3s ease',
             flexShrink: 0,
           }}

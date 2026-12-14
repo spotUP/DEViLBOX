@@ -99,6 +99,15 @@
   --ft-control-shadow: inset 0 0 2px color-mix(in srgb, currentColor 50%, transparent), 0 0 2px color-mix(in srgb, currentColor 50%, transparent);
 }
 
+/* Modern soft chrome a component draws inline (drop shadows, glows, sheen gradients): every format
+   look turns it off (owner 2026-12-14: "the master fx page has shadows etc in the retro themes it
+   should not"). Inline consumers write var(--ft-soft-shadow, <modern value>), so with no look the
+   fallback is the modern value. */
+[data-format-treatments] {
+  --ft-soft-shadow: none;
+  --ft-soft-image: none;
+}
+
 /* Sunken value fields and inputs. */
 [data-format-treatments~="insetInput"] {
   --ft-input-border: var(--color-border) var(--color-border-light) var(--color-border-light) var(--color-border);

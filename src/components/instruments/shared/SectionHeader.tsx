@@ -24,7 +24,7 @@ export function SectionHeader({ color: colorProp, tone, title, size = 'sm' }: Se
       <div className="flex items-center gap-2.5 mb-4">
         <div
           className="w-1.5 h-5 rounded-full"
-          style={{ backgroundColor: color, boxShadow: `0 0 8px color-mix(in srgb, ${color} 38%, transparent)` }}
+          style={{ backgroundColor: color, boxShadow: `var(--ft-soft-shadow, 0 0 8px color-mix(in srgb, ${color} 38%, transparent))` }}
         />
         <h3 className="text-xs font-black text-text-primary uppercase tracking-[0.15em]">{title}</h3>
       </div>

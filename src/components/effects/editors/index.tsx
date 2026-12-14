@@ -263,13 +263,14 @@ export const EFFECT_ENCLOSURE = {
   border: 'var(--ft-panel-border, var(--color-border))',
 } as const;
 
-/** 3D pedal enclosure shadows */
-const ENCLOSURE_SHADOW = [
+/** 3D pedal enclosure shadows; format looks drop them (--ft-soft-shadow, treatment-tokens.css) */
+// eslint-disable-next-line react-refresh/only-export-components
+export const ENCLOSURE_SHADOW = `var(--ft-soft-shadow, ${[
   '0 6px 16px rgba(0,0,0,0.5)',
   '0 2px 4px rgba(0,0,0,0.7)',
   'inset 0 1px 0 rgba(255,255,255,0.06)',
   'inset 0 -1px 0 rgba(0,0,0,0.4)',
-].join(', ');
+].join(', ')})`;
 
 /** Resolves and renders the correct sub-editor for the given effect type */
 const EffectEditorDispatch: React.FC<VisualEffectEditorProps & { effectType: string }> = ({
@@ -453,7 +454,7 @@ export const VisualEffectEditorWrapper: React.FC<VisualEffectEditorWrapperProps>
       <div
         className="px-5 py-4 flex items-center justify-between"
         style={{
-          background: `linear-gradient(180deg, rgba(255,255,255,0.03) 0%, transparent 100%)`,
+          background: 'var(--ft-soft-image, linear-gradient(180deg, rgba(255,255,255,0.03) 0%, transparent 100%))',
           borderBottom: `1px solid ${enc.border}`,
         }}
       >
@@ -461,9 +462,9 @@ export const VisualEffectEditorWrapper: React.FC<VisualEffectEditorWrapperProps>
           <div
             className="p-2 rounded-lg"
             style={{
-              background: `linear-gradient(135deg, color-mix(in srgb, ${enc.accent} 25%, transparent), color-mix(in srgb, ${enc.accent} 13%, transparent))`,
+              background: `var(--ft-soft-image, linear-gradient(135deg, color-mix(in srgb, ${enc.accent} 25%, transparent), color-mix(in srgb, ${enc.accent} 13%, transparent)))`,
               border: `1px solid color-mix(in srgb, ${enc.accent} 19%, transparent)`,
-              boxShadow: `0 0 12px color-mix(in srgb, ${enc.accent} 8%, transparent)`,
+              boxShadow: `var(--ft-soft-shadow, 0 0 12px color-mix(in srgb, ${enc.accent} 8%, transparent))`,
             }}
           >
             {icon}
@@ -481,8 +482,8 @@ export const VisualEffectEditorWrapper: React.FC<VisualEffectEditorWrapperProps>
                   borderRadius: '50%',
                   backgroundColor: effect.enabled ? 'var(--color-success)' : 'var(--color-bg-tertiary)',
                   boxShadow: effect.enabled
-                    ? '0 0 4px 1px color-mix(in srgb, var(--color-success) 50%, transparent)'
-                    : 'inset 0 1px 2px rgba(0,0,0,0.5)',
+                    ? 'var(--ft-soft-shadow, 0 0 4px 1px color-mix(in srgb, var(--color-success) 50%, transparent))'
+                    : 'var(--ft-soft-shadow, inset 0 1px 2px rgba(0,0,0,0.5))',
                   transition: 'all 0.3s ease',
                 }}
               />

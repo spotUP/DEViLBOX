@@ -11,7 +11,7 @@ import React, { useMemo } from 'react';
 import type { EffectConfig } from '../../types/instrument';
 import { X, Volume2, AlertTriangle } from 'lucide-react';
 import { NeuralParameterMapper } from '@engine/effects/NeuralParameterMapper';
-import { VisualEffectEditorWrapper, getVisualEffectEditor } from './VisualEffectEditors';
+import { VisualEffectEditorWrapper, getVisualEffectEditor, ENCLOSURE_SHADOW } from './VisualEffectEditors';
 import { Knob } from '@components/controls/Knob';
 import { useEffectAnalyser } from '@hooks/useEffectAnalyser';
 import { EffectOscilloscope } from './EffectVisualizer';
@@ -120,14 +120,6 @@ interface NeuralEffectEditorProps {
 import { SectionHeader } from '@components/instruments/shared';
 import { Button } from '../ui/Button';
 
-/** Neural pedal enclosure shadow */
-const NEURAL_SHADOW = [
-  '0 6px 16px rgba(0,0,0,0.5)',
-  '0 2px 4px rgba(0,0,0,0.7)',
-  'inset 0 1px 0 rgba(255,255,255,0.06)',
-  'inset 0 -1px 0 rgba(0,0,0,0.4)',
-].join(', ');
-
 const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
   effect,
   parameters,
@@ -153,14 +145,14 @@ const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
       style={{
         background: 'var(--ft-panel-bg, var(--color-bg-secondary))',
         border: '2px solid var(--ft-panel-border, var(--color-border))',
-        boxShadow: NEURAL_SHADOW,
+        boxShadow: ENCLOSURE_SHADOW,
       }}
     >
       {/* Pedal Header — glass-like with LED */}
       <div
         className="px-5 py-4 flex items-center justify-between"
         style={{
-          background: 'linear-gradient(180deg, rgba(255,255,255,0.03) 0%, transparent 100%)',
+          background: 'var(--ft-soft-image, linear-gradient(180deg, rgba(255,255,255,0.03) 0%, transparent 100%))',
           borderBottom: '1px solid var(--ft-panel-border, var(--color-border))',
         }}
       >
@@ -170,7 +162,7 @@ const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
             style={{
               background: 'color-mix(in srgb, var(--color-accent-secondary) 25%, transparent)',
               border: '1px solid color-mix(in srgb, var(--color-accent-secondary) 20%, transparent)',
-              boxShadow: '0 0 12px color-mix(in srgb, var(--color-accent-secondary) 10%, transparent)',
+              boxShadow: 'var(--ft-soft-shadow, 0 0 12px color-mix(in srgb, var(--color-accent-secondary) 10%, transparent))',
             }}
           >
             <Volume2 size={18} className="text-text-primary" />
@@ -186,8 +178,8 @@ const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
                   borderRadius: '50%',
                   backgroundColor: effect.enabled ? 'var(--color-accent-secondary)' : 'var(--color-bg-tertiary)',
                   boxShadow: effect.enabled
-                    ? '0 0 4px 1px color-mix(in srgb, var(--color-accent-secondary) 50%, transparent)'
-                    : 'inset 0 1px 2px rgba(0,0,0,0.5)',
+                    ? 'var(--ft-soft-shadow, 0 0 4px 1px color-mix(in srgb, var(--color-accent-secondary) 50%, transparent))'
+                    : 'var(--ft-soft-shadow, inset 0 1px 2px rgba(0,0,0,0.5))',
                   transition: 'all 0.3s ease',
                 }}
               />
