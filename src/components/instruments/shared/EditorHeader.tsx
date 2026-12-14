@@ -275,7 +275,8 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
                     .sort((a, b) => a.name.localeCompare(b.name))
                     .map((synth) => ({
                       value: synth.type,
-                      label: synth.name,
+                      // The current type is shown under the instrument's variant name (AHX, Audio Sculpture).
+                      label: synth.type === instrument.synthType ? synthInfo.name : synth.name,
                       disabled: !synthLock.isAllowed(synth.type),
                     })),
                 }))}

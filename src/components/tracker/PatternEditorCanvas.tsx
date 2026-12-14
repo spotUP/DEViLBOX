@@ -3531,7 +3531,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
               <div className="flex h-[20px] border-t border-dark-border">
                 <div className="flex-shrink-0 border-r border-dark-border" style={{ width: lnwPx }} />
                 <div className="overflow-hidden flex-1">
-                  <div className="flex" style={{ width: totalChannelsWidth - lnwPx, marginLeft: centerPadding }}>
+                  {/* h-full: the labels are absolute, so without it this row collapses to 0 px and hides them */}
+                  <div className="flex h-full" style={{ width: totalChannelsWidth - lnwPx, marginLeft: centerPadding }}>
                     {formatChannels.map((ch, chIdx) => {
                       if (channelWidths[chIdx] <= 0) return null; // hidden (FormatChannel.hidden)
                       const chCols = ch.columns ?? formatColumns;

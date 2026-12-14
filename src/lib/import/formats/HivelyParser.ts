@@ -666,6 +666,7 @@ export function convertHivelyToTrackerSong(mod: HivelyModule, fileName: string):
     volume: -6,
     pan: 0,
     hively: {
+      format: mod.format,
       volume: ins.volume,
       waveLength: ins.waveLength,
       filterLowerLimit: ins.filterLowerLimit,

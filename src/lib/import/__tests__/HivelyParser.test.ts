@@ -14,6 +14,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { parseHivelyBinary, parseHivelyFile } from '../formats/HivelyParser';
+import { getInstrumentSynthInfo } from '@constants/synthCategories';
 import { analyzeFormat, formatReportToString } from './formatAnalysis';
 
 const REF = resolve(import.meta.dirname, '../../../../public/data/songs');
@@ -91,6 +92,12 @@ describe('parseHivelyFile — amanda.ahx', () => {
     const song = parseHivelyFile(loadBuf(AHX1), 'amanda.ahx');
     const report = analyzeFormat(song, 'amanda.ahx');
     expect(report.hasNativePlaybackData).toBe(true);
+  });
+  it('names its instruments AHX, an HVL song HivelyTracker', () => {
+    const ahx = parseHivelyFile(loadBuf(AHX1), 'amanda.ahx').instruments[0];
+    const hvl = parseHivelyFile(loadBuf(HVL1), 'waiting for a message.hvl').instruments[0];
+    expect(getInstrumentSynthInfo(ahx).name).toBe('AHX');
+    expect(getInstrumentSynthInfo(hvl).name).toBe('HivelyTracker');
   });
 });
 

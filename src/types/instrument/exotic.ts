@@ -38,6 +38,8 @@ export interface HivelyPerfEntryConfig {
 }
 
 export interface HivelyConfig {
+  /** File format the instrument came from: AHX instruments are named AHX, HVL ones HivelyTracker. */
+  format?: 'AHX' | 'HVL';
   volume: number;              // 0-64
   waveLength: number;          // 0-5 (maps to 4,8,16,32,64,128 samples)
   filterLowerLimit: number;    // 0-127

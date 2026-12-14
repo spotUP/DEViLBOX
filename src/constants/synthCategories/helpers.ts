@@ -39,11 +39,19 @@ const AUDIO_SCULPTURE_INFO: Pick<SynthInfo, 'name' | 'shortName' | 'description'
   bestFor: ['Amiga', 'AM synthesis', 'Audio Sculpture'],
 };
 
-/** The synth info an instrument is shown with: its synthType's, or its variant's (Audio Sculpture on the StarTrekker AM engine). */
-export function getInstrumentSynthInfo(instrument: Pick<InstrumentConfig, 'synthType' | 'startrekkerAM'>): SynthInfo {
+/** An AHX instrument: the HivelyTracker engine and editor, under the AHX name. */
+const AHX_INFO: Pick<SynthInfo, 'name' | 'shortName' | 'description'> = {
+  name: 'AHX',
+  shortName: 'AHX',
+  description: 'Amiga AHX chip synth with 4 waveforms, filter sweeps, and performance lists',
+};
+
+/** The synth info an instrument is shown with: its synthType's, or its variant's (Audio Sculpture on the StarTrekker AM engine, AHX on the HivelyTracker engine). */
+export function getInstrumentSynthInfo(instrument: Pick<InstrumentConfig, 'synthType' | 'startrekkerAM' | 'hively'>): SynthInfo {
   const info = getSynthInfo(instrument.synthType);
-  return instrument.synthType === 'StartrekkerAMSynth' && instrument.startrekkerAM?.variant === 'audioSculpture'
-    ? { ...info, ...AUDIO_SCULPTURE_INFO } : info;
+  if (instrument.synthType === 'StartrekkerAMSynth' && instrument.startrekkerAM?.variant === 'audioSculpture') return { ...info, ...AUDIO_SCULPTURE_INFO };
+  if (instrument.synthType === 'HivelySynth' && instrument.hively?.format === 'AHX') return { ...info, ...AHX_INFO };
+  return info;
 }
 
 /**
