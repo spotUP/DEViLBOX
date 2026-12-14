@@ -40,8 +40,9 @@ function writeRows(kind: SidTableKind, rows: Array<[row: number, l: number, r: n
   updateTableData(TABLE_INDEX[kind], left, right);
 }
 
-export function createGoatTrackerAdapter(): SidDesignerAdapter {
-  const cur = () => useGTUltraStore.getState().currentInstrument;
+/** `slot` pins the adapter to one instrument (SID 303 installs four); default follows the selected one. */
+export function createGoatTrackerAdapter(slot?: number): SidDesignerAdapter {
+  const cur = () => slot ?? useGTUltraStore.getState().currentInstrument;
   const setPtr = (kind: SidTableKind, ptr: number) => {
     useGTUltraStore.getState().engine?.setInstrumentTablePtr(cur(), TABLE_INDEX[kind], ptr);
     patchInstrument(cur(), { [PTR_FIELD[kind]]: ptr });

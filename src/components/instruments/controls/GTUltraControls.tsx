@@ -15,6 +15,7 @@ import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
 import { EnvelopeVisualization, SectionLabel, NumBox } from '@components/instruments/shared';
 import { useGTUltraStore } from '@stores/useGTUltraStore';
 import { GTSoundDesigner } from '@/components/gtultra/GTSoundDesigner';
+import { Sid303Panel } from '@/components/gtultra/Sid303Panel';
 import { GTUltraTableStudioModal } from '@/components/gtultra/GTUltraTableStudioModal';
 import { Button } from '@components/ui/Button';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
@@ -27,7 +28,7 @@ interface GTUltraControlsProps {
   onChange: (updates: Partial<GTUltraConfig>) => void;
 }
 
-type GTTab = 'designer' | 'tables' | 'monitor';
+type GTTab = 'designer' | 'sid303' | 'tables' | 'monitor';
 
 // ── Constants ──
 
@@ -97,6 +98,7 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
   onChange,
 }) => {
   const [activeTab, setActiveTab] = useState<GTTab>('designer');
+  const sid303Slot = useGTUltraStore((s) => s.currentInstrument);
   const [showEffectRef, setShowEffectRef] = useState(false);
   const [showTableRef, setShowTableRef] = useState(false);
   const [studioTable, setStudioTable] = useState<typeof TABLE_DEFS[number]['key'] | null>(null);
@@ -487,7 +489,7 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
   return (
     <div className="flex flex-col h-full">
       <div className="flex border-b" style={{ borderColor: dimColor }}>
-        {([['designer', 'Instrument'], ['tables', 'Tables'], ['monitor', 'SID Monitor']] as const).map(([id, label]) => (
+        {([['designer', 'Instrument'], ['sid303', 'SID 303'], ['tables', 'Tables'], ['monitor', 'SID Monitor']] as const).map(([id, label]) => (
           <Button variant="default" size="sm" role="tab" aria-selected={activeTab === id} key={id} onClick={() => setActiveTab(id)}
             className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors border-b-2 ${activeTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}>
             {label}
@@ -495,6 +497,7 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
         ))}
       </div>
       {activeTab === 'designer' && <GTSoundDesigner bytesPanel={renderInstrumentTab()} />}
+      {activeTab === 'sid303' && <Sid303Panel key={sid303Slot} slot={sid303Slot} />}
       {activeTab === 'tables' && renderTablesTab()}
       {activeTab === 'monitor' && renderMonitorTab()}
     </div>
