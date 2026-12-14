@@ -1,5 +1,4 @@
 import { useGTUltraStore } from '../../stores/useGTUltraStore';
-import type { GTUltraConfig } from '../../types/instrument/exotic';
 import type { DevilboxSynth } from '../../types/synth';
 import * as Tone from 'tone';
 
@@ -29,6 +28,12 @@ function toGTNote(note: string | number): number {
 
 const MAX_CHANNELS_1SID = 3;
 
+/** `byte` with the nibble at `shift` (4 = high, 0 = low) set from a 0-1 value; the other nibble kept. */
+export function withNibble(byte: number, shift: 0 | 4, value: number): number {
+  const n = Math.max(0, Math.min(15, Math.round(value * 15)));
+  return (byte & (0x0F << (4 - shift))) | (n << shift);
+}
+
 /**
  * Thin proxy to the shared GTUltraEngine WASM instance.
  *
@@ -54,14 +59,6 @@ export class GTUltraSynth implements DevilboxSynth {
 
   setInstrumentIndex(idx: number): void {
     this._instrumentIndex = Math.max(1, Math.min(idx, 63));
-  }
-
-  /** Push instrument parameters to the WASM engine. */
-  setInstrument(config: GTUltraConfig): void {
-    const engine = useGTUltraStore.getState().engine;
-    // No engine yet: bring-up pushes every GT Ultra instrument from the store
-    if (!engine) { void startGTUltraEngine(); return; }
-    engine.pushInstrument(this._instrumentIndex, config);
   }
 
   triggerAttack(note: string | number, time?: number, velocity?: number): void {
@@ -99,30 +96,29 @@ export class GTUltraSynth implements DevilboxSynth {
     if (!engine) return;
     const i = this._instrumentIndex;
     switch (param) {
-      // ADSR: automation sends full combined byte (0-1 → 0-255)
-      case 'attack': {
-        // Attack is high nibble of AD byte; preserve decay (low nibble)
-        const ad = Math.round(value * 15) << 4; // sets attack, clears decay
-        engine.setInstrumentAD(i, ad);
-        break;
-      }
-      case 'decay': {
-        // Decay is low nibble — set it standalone (attack cleared)
-        engine.setInstrumentAD(i, Math.round(value * 15));
-        break;
-      }
-      case 'sustain': {
-        const sr = Math.round(value * 15) << 4;
-        engine.setInstrumentSR(i, sr);
-        break;
-      }
-      case 'release': {
-        engine.setInstrumentSR(i, Math.round(value * 15));
-        break;
-      }
+      // Each ADSR param is one nibble of the AD/SR byte; the other nibble keeps the engine's value.
+      case 'attack': this._setNibble('ad', 4, value); break;
+      case 'decay': this._setNibble('ad', 0, value); break;
+      case 'sustain': this._setNibble('sr', 4, value); break;
+      case 'release': this._setNibble('sr', 0, value); break;
       case 'firstwave': engine.setInstrumentFirstwave(i, Math.round(value * 255)); break;
       case 'vibdelay': engine.setInstrumentVibdelay(i, Math.round(value * 255)); break;
       case 'gatetimer': engine.setInstrumentGatetimer(i, Math.round(value * 255)); break;
+    }
+  }
+
+  /** Write one ADSR nibble to the engine and its read-back mirror (useGTUltraStore.instrumentData), keeping the other nibble. */
+  private _setNibble(key: 'ad' | 'sr', shift: 0 | 4, value: number): void {
+    const { engine, instrumentData } = useGTUltraStore.getState();
+    const view = instrumentData[this._instrumentIndex];
+    if (!engine) return;
+    const byte = withNibble(view?.[key] ?? 0, shift, value);
+    if (key === 'ad') engine.setInstrumentAD(this._instrumentIndex, byte);
+    else engine.setInstrumentSR(this._instrumentIndex, byte);
+    if (view) {
+      const data = [...instrumentData];
+      data[this._instrumentIndex] = { ...view, [key]: byte };
+      useGTUltraStore.setState({ instrumentData: data });
     }
   }
 

@@ -39,13 +39,14 @@ import {
   DEFAULT_REBIRTH909,
   DEFAULT_BUZZMACHINE,
 } from '@typedefs/instrument';
-import type { SynthType } from '@typedefs/instrument';
+import type { SynthType, GTUltraConfig } from '@typedefs/instrument';
 import type { FurnaceModuleSample, Pattern } from '@/types/tracker';
 import { furnaceVoicePcm } from '@engine/furnace-dispatch/userSampleWav';
 import { furnaceSliceMemoryRefusal } from './instrument/furnaceSliceMemory';
 
 import { getDefaultFurnaceConfig } from '@engine/factories/furnaceDefaultConfig';
 import { getToneEngine } from '@engine/ToneEngine';
+import { pushGTUltraInstrument } from './useGTUltraStore';
 import { getDevilboxAudioContext } from '@utils/audio-context';
 import { touchesToneVoice } from '@engine/tone/toneSynthKnobs';
 import { dx7SysexFromBase64 } from '@engine/dx7/dx7sysex';
@@ -481,6 +482,12 @@ const WASM_FORMAT_CONFIG_KEYS = new Set([
   'sonicArranger', 'hippelCoso', 'hippelSt', 'robHubbard', 'davidWhittaker', 'octamed', 'sidmon1', 'futurePlayer', 'steveTurner',
 ]);
 
+/** A GT Ultra instrument added to the list goes into the shared SID engine once, here (GTUltraSynth never pushes). */
+function pushNewGTUltraInstrument(inst: InstrumentConfig | undefined): void {
+  if (inst?.synthType !== 'GTUltraSynth' || !inst.gtUltra || inst.id < 1 || inst.id > 63) return;
+  pushGTUltraInstrument(inst.id, inst.gtUltra, inst.gtUltra);
+}
+
 export const useInstrumentStore = create<InstrumentStore>()(
   immer((set, get) => {
     // Batched set for continuous controls — audio engine updates happen
@@ -716,6 +723,16 @@ export const useInstrumentStore = create<InstrumentStore>()(
         ? classifySampleEdit(currentInstrument?.sample, get().instruments.find((inst) => inst.id === id)?.sample)
         : { loop: false, data: false };
       const editedInstrument = get().instruments.find((inst) => inst.id === id);
+      // GT Ultra: the shared SID engine holds the instrument and GTUltraSynth is a stateless proxy, so an edit
+      // goes to the engine here (changed fields only) and never rebuilds the synth: a rebuild cancels held jam
+      // notes and drops their note-off (stuck gate). InstrumentFactory no longer pushes.
+      if (editedInstrument?.synthType === 'GTUltraSynth' && editedInstrument.gtUltra) {
+        const before = synthTypeChanging || isPresetLoad ? undefined : currentInstrument?.gtUltra;
+        const after = editedInstrument.gtUltra;
+        const changed = Object.fromEntries(Object.entries(after).filter(([k, v]) => before?.[k as keyof GTUltraConfig] !== v));
+        if (editedInstrument.id >= 1 && editedInstrument.id <= 63) pushGTUltraInstrument(id, after, changed);
+        if (!synthTypeChanging && !isPresetLoad && Object.keys(updates).every((k) => k === 'gtUltra' || k === 'name')) return;
+      }
       propagateSampleEditToSong(id, editedInstrument?.sample, sampleEdit, !!editedInstrument?.uadeChipRam && editedInstrument.synthType === 'Sampler');
       // A loop-only edit reaches the keyboard voice's Players where they stand, so a held note follows
       // it; only a Player that cannot take it (a Sampler that never looped) is rebuilt below.
@@ -1374,6 +1391,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
         state.instruments.push(newInstrument);
         state.currentInstrumentId = newId;
       });
+      pushNewGTUltraInstrument(get().instruments.find((i) => i.id === newId));
 
       // Format compat warning is handled by updateInstrument (handleSaveNew calls it next)
 
@@ -1434,6 +1452,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
 
       // Eagerly create + initialize the synth so it's ready for instant playback
       const savedConfig = get().instruments.find(i => i.id === get().currentInstrumentId);
+      pushNewGTUltraInstrument(savedConfig);
       if (savedConfig) {
         import('../engine/ToneEngine').then(({ getToneEngine }) => {
           const engine = getToneEngine();

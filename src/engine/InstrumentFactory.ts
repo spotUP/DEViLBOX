@@ -676,10 +676,8 @@ export class InstrumentFactory {
       case 'GTUltraSynth': {
         // GT Ultra shares a single WASM SID engine — the synth is a thin proxy
         const gtSynth = new GTUltraSynth();
-        if (config.gtUltra) {
-          gtSynth.setInstrumentIndex(config.id);
-          gtSynth.setInstrument(config.gtUltra);
-        }
+        // No push here: the engine holds the instrument (the store pushes edits); a push per new voice wrote stale store copies over it.
+        gtSynth.setInstrumentIndex(config.id);
         instrument = gtSynth;
         break;
       }
