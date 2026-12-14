@@ -57,12 +57,24 @@ describe('ProTrekkrControls', () => {
   });
 
   it('shows values the way the original does', () => {
-    mount({ vcf_cutoff: 100, osc_1_pw: 256, env_1_osc_1_volume: 64, lfo_1_period: 32, basenote_0: 48 });
+    mount({ vcf_cutoff: 100, osc_1_pw: 256, env_1_osc_1_volume: 64, lfo_1_period: 32, basenote_0: 48, sample_type_0: 1 });
     expect(screen.getByTestId('knob Cutoff').textContent).toBe('17200 Hz');
     expect(screen.getAllByTestId('knob Pulse Phase')[0].textContent).toBe('Off');
     expect(screen.getAllByTestId('knob To Oscillator 1 Volume')[2].textContent).toBe('Off');
     expect(screen.getAllByTestId('knob Period')[0].textContent).toBe('64.0 ticks');
-    expect(screen.getByTestId('knob Split 0 Base Note').textContent).toBe('C-4');
+    expect(screen.getByTestId('knob Base Note').textContent).toBe('C-4');
+  });
+
+  it('sample page edits the picked split through sample.<field>.<split> keys', () => {
+    const onChange = mount({ sample_type_0: 1, sample_type_2: 1, 'sample.length.2': 1000, 'sample.loop_type.2': 1, 'sample.loop_end.2': 10 });
+    // Splits without a sample have no button.
+    expect(screen.queryByTitle(/^Split 1:/)).toBeNull();
+    fireEvent.click(screen.getByTitle(/^Split 2:/));
+    fireEvent.click(screen.getByTestId('knob Loop End'));
+    expect(lastParameters(onChange)['sample.loop_end.2']).toBe(1000);
+    fireEvent.click(screen.getAllByTestId('knob Finetune').at(-1)!); // the synth page has its own Finetune
+    expect(lastParameters(onChange)).toMatchObject({ 'sample.loop_end.2': 1000, 'sample.finetune.2': 127 });
+    expect(screen.getByText('Length 1000 samples')).toBeTruthy();
   });
 
   it('writes a waveform pick and the Center button', () => {

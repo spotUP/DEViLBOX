@@ -28,6 +28,7 @@ import { LFOVisualizer } from '@components/visualization';
 import { useThemeStore } from '@stores/useThemeStore';
 import { useTransportStore } from '@stores/useTransportStore';
 import type { InstrumentConfig } from '@/types';
+import { ProTrekkrSamplePage } from './ProTrekkrSamplePage';
 
 export interface ProTrekkrControlsProps {
   instrument: InstrumentConfig;
@@ -261,7 +262,6 @@ export const ProTrekkrControls: React.FC<ProTrekkrControlsProps> = ({ instrument
   }, [onChange]);
 
   const read: ReadParam = (key) => Number(params[key] ?? 0);
-  const splits = Array.from({ length: 16 }, (_, s) => s).filter((s) => params[`basenote_${s}`] !== undefined);
   const section = { read, write };
 
   const accent = useThemeStore((s) => s.getCurrentTheme().colors.accent);
@@ -378,18 +378,8 @@ export const ProTrekkrControls: React.FC<ProTrekkrControlsProps> = ({ instrument
         </div>
       </div>
 
-      {/* Sample side of the original instrument editor: Def.Vol and the per-split Base Note */}
-      <ParamSection title="Sample">
-        <SliderKnobs
-          {...section}
-          params={[
-            { key: 'sample_vol', label: 'Default Volume', max: 128, center: 64, format: (v) => `${(v / 128).toFixed(2)} dB` },
-            ...splits.map((s): SliderParam => (
-              { key: `basenote_${s}`, label: `Split ${s} Base Note`, max: 119, center: 48, format: noteName }
-            )),
-          ]}
-        />
-      </ParamSection>
+      {/* Sample side of the original instrument editor: splits, waveform, loops, tune, volume, beat sync */}
+      <ProTrekkrSamplePage slot={instrument.id - 1} read={read} write={write} noteName={noteName} />
 
       <ProTrekkrMidiPanel slot={instrument.id - 1} />
     </div>

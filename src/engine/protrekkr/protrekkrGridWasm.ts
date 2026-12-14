@@ -110,7 +110,25 @@ export async function openProTrekkrSong(bytes: Uint8Array): Promise<ProTrekkrMod
 export function readProTrekkrParams(m: ProTrekkrModule, instrument: number): Record<string, number> {
   const out: Record<string, number> = {};
   for (let id = 0, n = m._ptk_param_count(); id < n; id++) out[m.UTF8ToString(m._ptk_param_name(id))] = m._ptk_instrument_param(instrument, id);
+  // Sample page: per-split fields of the splits holding a sample, plus the per-instrument beat sync.
+  for (let s = 0; s < 16; s++) {
+    if (!out[`sample_type_${s}`]) continue;
+    for (const f of PROTREKKR_SPLIT_FIELDS) out[`sample.${f}.${s}`] = readProTrekkrField(m, `sample.${f}`, instrument * 16 + s);
+  }
+  for (const f of PROTREKKR_INSTRUMENT_SAMPLE_FIELDS) out[`sample.${f}`] = readProTrekkrField(m, `sample.${f}`, instrument);
   return out;
+}
+
+/** Per-split sample fields carried in instrument.parameters as `sample.<field>.<split>` (shim index inst*16+split). */
+export const PROTREKKR_SPLIT_FIELDS = ['loop_start', 'loop_end', 'loop_type', 'length', 'finetune', 'amplify', 'decay', 'channels'] as const;
+/** Per-instrument sample fields carried as `sample.<field>` (shim index inst). */
+export const PROTREKKR_INSTRUMENT_SAMPLE_FIELDS = ['beat_sync', 'beat_lines'] as const;
+
+/** Shim field name and index for a `sample.*` parameter key, or null when the key is not one. Mirrored in ProTrekkr.worklet.js. */
+export function protrekkrSampleKey(key: string, instrument: number): { field: string; index: number } | null {
+  const m = /^(sample\.[a-z_]+)(?:\.(\d+))?$/.exec(key);
+  if (!m) return null;
+  return { field: m[1], index: m[2] === undefined ? instrument : instrument * 16 + Number(m[2]) };
 }
 
 /** Write the given synth parameters into one instrument slot (unknown keys and non-numbers are skipped). */
@@ -118,6 +136,11 @@ export function writeProTrekkrParams(m: ProTrekkrModule, instrument: number, par
   for (let id = 0, n = m._ptk_param_count(); id < n; id++) {
     const v = params[m.UTF8ToString(m._ptk_param_name(id))];
     if (typeof v === 'number') m._ptk_set_instrument_param(instrument, id, v | 0);
+  }
+  // Sample fields go through the field table untruncated (amplify and decay are floats; read-only ones are ignored by the shim).
+  for (const [key, v] of Object.entries(params)) {
+    const k = typeof v === 'number' ? protrekkrSampleKey(key, instrument) : null;
+    if (k) writeProTrekkrField(m, k.field, k.index, v as number);
   }
 }
 

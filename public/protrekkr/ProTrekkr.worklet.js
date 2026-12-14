@@ -83,6 +83,12 @@ class ProTrekkrProcessor extends AudioWorkletProcessor {
         m._free(ptr);
         break;
       }
+      case 'set303Step':
+        if (this.open) this.module._ptk_303_set_step(data.unit, data.pattern, data.step, data.tone, data.flags >>> 0);
+        break;
+      case 'set303Mute':
+        if (this.open) this.module._ptk_303_set_mute(data.unit, data.on ? 1 : 0);
+        break;
       case 'setActive':
         // Live edit: a track on/off at one position; the shim keeps it across restart.
         if (this.open) this.module._ptk_set_active(data.position, data.track, data.on ? 1 : 0);
@@ -104,6 +110,19 @@ class ProTrekkrProcessor extends AudioWorkletProcessor {
     for (let id = 0, n = m._ptk_param_count(); id < n; id++) {
       const v = params[m.UTF8ToString(m._ptk_param_name(id))];
       if (typeof v === 'number') m._ptk_set_instrument_param(instrument, id, v | 0);
+    }
+    // Sample page keys: 'sample.<field>.<split>' (index inst*16+split) or 'sample.<field>' (index inst).
+    // Same decode as protrekkrSampleKey in src/engine/protrekkr/protrekkrGridWasm.ts.
+    if (!m._ptk_field_count) return;
+    if (!m.ptkFieldIds) {
+      m.ptkFieldIds = new Map();
+      for (let id = 0, n = m._ptk_field_count(); id < n; id++) m.ptkFieldIds.set(m.UTF8ToString(m._ptk_field_name(id)), id);
+    }
+    for (const key in params) {
+      const v = params[key];
+      const k = typeof v === 'number' ? /^(sample\.[a-z_]+)(?:\.(\d+))?$/.exec(key) : null;
+      const id = k ? m.ptkFieldIds.get(k[1]) : undefined;
+      if (id !== undefined) m._ptk_set_field(id, k[2] === undefined ? instrument : instrument * 16 + Number(k[2]), v);
     }
   }
 
