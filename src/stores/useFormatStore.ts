@@ -108,6 +108,8 @@ export interface FormatStore {
   ixsFileData: ArrayBuffer | null;
   psycleFileData: ArrayBuffer | null;
   protrekkrFileData: ArrayBuffer | null;
+  /** ProTrekkr song-field edits ('midi.program:3' -> value) over protrekkrFileData; the exporter writes them (protrekkrFieldEdits.ts). */
+  protrekkrFieldEdits: Record<string, number>;
   sc68FileData: ArrayBuffer | null;
   zxtuneFileData: ArrayBuffer | null;
   pumaTrackerFileData: ArrayBuffer | null;
@@ -736,6 +738,7 @@ export const useFormatStore = create<FormatStore>()(
     ixsFileData: null,
     psycleFileData: null,
     protrekkrFileData: null,
+    protrekkrFieldEdits: {},
     sc68FileData: null,
     zxtuneFileData: null,
     pumaTrackerFileData: null,
@@ -1525,6 +1528,7 @@ export const useFormatStore = create<FormatStore>()(
         state.ixsFileData = song.ixsFileData ?? null;
         state.psycleFileData = song.psycleFileData ?? null;
         state.protrekkrFileData = song.protrekkrFileData ?? null;
+        state.protrekkrFieldEdits = {};
         state.sc68FileData = song.sc68FileData ?? null;
         state.zxtuneFileData = song.zxtuneFileData ?? null;
         state.pumaTrackerFileData = (song as any).pumaTrackerFileData ?? null;
@@ -1901,6 +1905,7 @@ export const useFormatStore = create<FormatStore>()(
       state.ixsFileData = null;
       state.psycleFileData = null;
       state.protrekkrFileData = null;
+      state.protrekkrFieldEdits = {};
       state.sc68FileData = null;
       state.zxtuneFileData = null;
       state.pumaTrackerFileData = null;

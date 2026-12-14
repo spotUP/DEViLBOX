@@ -12,6 +12,8 @@ import type { PositionTable } from '@/types/tracker';
 import { NOTE_OFF_VALUE, noteValueToPitch } from '@/lib/tracker/noteValue';
 import { getColumnField } from '@/lib/tracker/noteColumns';
 import { openProTrekkrSong, writeProTrekkrParams, type ProTrekkrModule } from '@/engine/protrekkr/protrekkrGridWasm';
+import { applyProTrekkrFieldEdits } from '@/engine/protrekkr/protrekkrFieldEdits';
+import { useFormatStore } from '@stores/useFormatStore';
 import { PROTREKKR_PITCH_OFFSET, protrekkrNoteToCell, volumeColumn } from '@lib/import/formats/ProTrekkrParser';
 
 const CELL_BYTES = 42;
@@ -100,6 +102,8 @@ export async function buildProTrekkrFile(song: TrackerSong): Promise<Uint8Array>
     for (const inst of song.instruments) {
       if (inst.synthType === 'ProTrekkrSynth' && inst.parameters && inst.id >= 1 && inst.id <= 128) writeProTrekkrParams(m, inst.id - 1, inst.parameters);
     }
+    // Song-field edits (MIDI map, ...) are held in the format store over the loaded file.
+    applyProTrekkrFieldEdits(m, useFormatStore.getState().protrekkrFieldEdits);
     const size = m._ptk_save();
     const out = m._ptk_saved();
     return m.HEAPU8.slice(out, out + size);
