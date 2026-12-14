@@ -756,11 +756,14 @@ EMSCRIPTEN_KEEPALIVE int nw_dz_layout(const uint8_t *data, int len, int32_t *out
  * out: [0] note mask, [1] 1 = bit 6 is a rest, [2] file offset of image address 0, [3] event count, then per event:
  * tick, voice, image address, byte, 1 = high nibble is the vibrato row, the track's note offset, the Paula period the
  * byte's note plays at (track() + period_of_pitch(): note, track offset, note mask, song transpose; byte 0 and a rest
- * count as note 0, so an empty step still gives the pitch a typed note lands on), 0 when it has none.
+ * count as note 0, so an empty step still gives the pitch a typed note lands on), 0 when it has none, the index of
+ * the sound the voice holds after that tick (-1 = none). Then the sound records (see the end of nw_fg_walk).
  * Stops at the song end, at maxTicks or when out is full. Returns the longs written, -1 when the module does not load. */
 typedef struct { int32_t *out; int cap, n, events; uint32_t tick; const FgPlayer *p; } NwFgWalk;
 
-#define NW_FG_EVENT 7
+#define NW_FG_EVENT 8
+#define NW_FG_SOUNDS 64
+#define NW_FG_SETTLE 3
 
 /* fredgray.c track() and period_of_pitch(), written to Paula as write_registers() does (period << 1). */
 static int32_t nw_fg_period(const FgPlayer *p, uint8_t byte, const FgOp *op) {
@@ -788,6 +791,7 @@ static void nw_fg_note(void *ctx, uint32_t voice, uint32_t at, uint8_t byte, con
   o[4] = op->nibble ? 1 : 0;
   o[5] = (int32_t)(int16_t)op->offset;
   o[6] = nw_fg_period(w->p, byte, op);
+  o[7] = -1; /* the voice's sound, set by nw_fg_walk after the tick */
   w->n += NW_FG_EVENT;
   w->events++;
 }
@@ -803,9 +807,65 @@ EMSCRIPTEN_KEEPALIVE int nw_fg_walk(const uint8_t *data, int len, int subsong, i
     fg_destroy(p);
     return -1;
   }
+  /* The sounds the voices play: each distinct (lc offset into the working image, length) pair a voice holds after a
+   * tick, with the image bytes NW_FG_SETTLE ticks after the first tick it holds them (the noise wave is made up again every tick, so the
+   * module file does not hold its bytes). */
+  int32_t snd_at[NW_FG_SOUNDS], snd_len[NW_FG_SOUNDS], snd_tick[NW_FG_SOUNDS], snd_vol[NW_FG_SOUNDS];
+  int sounds = 0;
+  uint8_t *snd_bytes[NW_FG_SOUNDS] = {0};
+  int32_t cur[FG_VOICES];
+  for (int v = 0; v < FG_VOICES; v++) cur[v] = -1;
   for (w.tick = 0; (int)w.tick < maxTicks && w.n + NW_FG_EVENT <= cap; w.tick++) {
-    if (fg_tick(p, NULL).looped) break;
+    const int first = w.n;
+    const bool looped = fg_tick(p, NULL).looped;
+    for (int v = 0; v < FG_VOICES; v++) {
+      const int8_t *lc = p->voices[v].paula.lc;
+      const int32_t at = lc ? (int32_t)(lc - (const int8_t *)p->work.image) : -1;
+      const int32_t bytes = (int32_t)p->voices[v].paula.len_words * 2;
+      if (at < 0 || bytes <= 0 || (size_t)at + (size_t)bytes > p->work.size) { cur[v] = -1; continue; }
+      int s = 0;
+      while (s < sounds && (snd_at[s] != at || snd_len[s] != bytes)) s++;
+      if (s == sounds && sounds < NW_FG_SOUNDS) {
+        snd_bytes[s] = malloc((size_t)bytes);
+        if (!snd_bytes[s]) { cur[v] = -1; continue; }
+        memcpy(snd_bytes[s], p->work.image + at, (size_t)bytes);
+        snd_at[s] = at; snd_len[s] = bytes; snd_tick[s] = (int32_t)w.tick; snd_vol[s] = 0;
+        sounds++;
+      }
+      cur[v] = s < sounds ? s : -1;
+      /* the loudest Paula volume a voice plays the sound at (its envelope's peak): the level a key on it plays at */
+      if (cur[v] >= 0 && p->voices[v].paula.volume > snd_vol[s]) snd_vol[s] = p->voices[v].paula.volume;
+    }
+    /* A wave the player rewrites every tick (the noise wave; note starts reset its phase) is taken as it sounds
+     * NW_FG_SETTLE ticks into its first note: where UADE's Paula scan reads a sample's bytes (its loop window; eco.gray
+     * measured: the scan's bytes are noise phase 3, the third tick after the note start reset it). */
+    for (int s = 0; s < sounds; s++) {
+      if ((int32_t)w.tick == snd_tick[s] + NW_FG_SETTLE) memcpy(snd_bytes[s], p->work.image + snd_at[s], (size_t)snd_len[s]);
+    }
+    for (int i = first; i + NW_FG_EVENT <= w.n; i += NW_FG_EVENT) {
+      const int v = out[i + 1];
+      if (v >= 0 && v < FG_VOICES) out[i + 7] = cur[v];
+    }
+    if (looped) break;
   }
+  /* After the events: the sound count, then per sound: image offset, length in bytes, first tick, peak Paula volume
+   * (0..64), then the bytes
+   * packed four to a long (little-endian, as the heap reads them). A sound that does not fit is left out. */
+  int written = 0;
+  if (w.n < cap) {
+    const int count_at = w.n++;
+    for (int s = 0; s < sounds; s++) {
+      const int longs = 4 + (snd_len[s] + 3) / 4;
+      if (w.n + longs > cap) break;
+      out[w.n] = snd_at[s]; out[w.n + 1] = snd_len[s]; out[w.n + 2] = snd_tick[s]; out[w.n + 3] = snd_vol[s];
+      out[w.n + longs - 1] = 0;
+      memcpy(out + w.n + 4, snd_bytes[s], (size_t)snd_len[s]);
+      w.n += longs;
+      written++;
+    }
+    out[count_at] = written;
+  }
+  for (int s = 0; s < sounds; s++) free(snd_bytes[s]);
   out[0] = p->layout.features.note_mask;
   out[1] = p->layout.features.has_rest ? 1 : 0;
   out[2] = 0x20; /* fg_module.c FILE_CODE: the hunk data follows the hunk header and the code hunk's type and size */

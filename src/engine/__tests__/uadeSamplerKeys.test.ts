@@ -34,7 +34,7 @@ servePublicToFetch();
 
 const FORMATS: Array<{ name: string; file: string; companions?: Record<string, string>; minVoices: number; minSteady: number; minGridCover: number; nativeGrid?: boolean }> = [
   { name: 'Delitracker Custom bards tale.cus (K6)', file: 'delitracker-custom/bards tale.cus', minVoices: 1, minSteady: 1, minGridCover: 0.8 },
-  { name: 'Fred Editor (Gray) eco.gray', file: 'fred-gray/eco.gray', minVoices: 1, minSteady: 0 /* modulated synth voices */, minGridCover: 0.8 },
+  { name: 'Fred Editor (Gray) eco.gray', file: 'fred-gray/eco.gray', nativeGrid: true, minVoices: 1, minSteady: 0 /* modulated synth voices */, minGridCover: 0.8 },
   { name: 'Mark Cooksey mighty bombjack.mc', file: 'mark-cooksey/mighty bombjack.mc', minVoices: 2, minSteady: 1, minGridCover: 0.8, nativeGrid: true },
   { name: 'Rob Hubbard ST battleships.rho', file: 'rob-hubbard-st/battleships.rho', minVoices: 1, minSteady: 0 /* modulated synth voices */, minGridCover: 0.8 },
   { name: 'Jeroen Tel stormlord title.jt', file: 'jeroen-tel/stormlord title.jt', minVoices: 1, minSteady: 1, minGridCover: 0.8, nativeGrid: true },
@@ -115,8 +115,9 @@ describe.each(FORMATS)('$name: a key plays the sample the player plays', ({ file
       expect(Math.abs(1200 * Math.log2(keyPeriod / sh.period)), `${noteName} against period ${sh.period}`).toBeLessThanOrEqual(50);
       const model = paulaVoice({ ...sh, period: keyPeriod }, 4800);
       // pitch is the bytes at the period: measured on a constant-volume render, since the volume steps of an
-      // enveloped player's note (the model's trajectory) are not a periodic signal the estimator can read
-      const pitchModel = paulaVoice({ ...sh, period: keyPeriod, volumes: [] }, 4800);
+      // enveloped player's note (the model's trajectory) are not a periodic signal the estimator can read. A detuned
+      // instrument (a base period off ProTracker's, Mark Cooksey) claims the song's real period, so it is held to that.
+      const pitchModel = paulaVoice({ ...sh, period: inst.sample?.detune ? sh.period : keyPeriod, volumes: [] }, 4800);
       const key = await renderKeys(inst, [{ note: noteName, at: 0 }], 0.5);
       const keyOn = key.findIndex((v) => Math.abs(v) > 0.0005);
       const keyWin = key.subarray(Math.max(0, keyOn), Math.max(0, keyOn) + 4800);

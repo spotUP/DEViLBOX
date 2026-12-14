@@ -14,6 +14,7 @@
  * playedNote). Saving writes each edited cell's byte back in place, so an unedited save is the loaded file.
  */
 
+import { createSamplerInstrument } from './AmigaUtils';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -129,7 +130,9 @@ export async function parseFredGrayFile(buffer: ArrayBuffer, filename: string): 
     // byte and stores it back as typed; upgrade when the grid grows a lower octave.
     const shift = heard !== 0 ? heard - base : base !== 0 ? 0 : null;
     cells.set(key(pat, row, e.voice), { at: e.at, nibble: e.nibble, shift });
-    patterns[pat].channels[e.voice].rows[row].note = stored === 0 || stored === NOTE_OFF || heard === 0 ? stored : heard;
+    const cell = patterns[pat].channels[e.voice].rows[row];
+    cell.note = stored === 0 || stored === NOTE_OFF || heard === 0 ? stored : heard;
+    if (e.sound >= 0) cell.instrument = e.sound + 1;
   }
 
   // Speed commands on channel 1 (display only: playback is the replayer's own).
@@ -142,9 +145,12 @@ export async function parseFredGrayFile(buffer: ArrayBuffer, filename: string): 
 
   const baseName = filename.split('/').pop() ?? filename;
   const moduleName = baseName.replace(/^gray\./i, '').replace(/\.gray$/i, '') || baseName;
-  const instruments: InstrumentConfig[] = [{
-    id: 1, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 64, pan: 0,
-  } as InstrumentConfig];
+  // One Sampler per sound the voices play (wave table entries, the per-tick noise wave, samples), looped whole: the
+  // replayer writes one (pointer, length) pair and the DMA repeats it. A key plays at the sound's envelope peak, the
+  // loudest volume the replayer gives it (a sound never played above 0 keeps the full volume).
+  const instruments: InstrumentConfig[] = w.sounds.length > 0
+    ? w.sounds.map((snd, i) => createSamplerInstrument(i + 1, '', snd.pcm, snd.volume || 64, 8287, 0, snd.pcm.length))
+    : [{ id: 1, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 64, pan: 0 } as InstrumentConfig];
   const cellAt = (pat: number, row: number, ch: number) => cells.get(key(pat, row, ch));
   const nibbleAt = new Set([...cells.values()].filter((c) => c.nibble).map((c) => c.at));
 
