@@ -81,11 +81,10 @@ describe.each([0, 1] as const)('SID 303 in a clean song with drums (model %i)', 
   it('plays one row every 6 frames, peaks the filter one frame after note init, slides without retrigger, drums stay off the filter', async () => {
     const f = await trace(model);
     const patch = compileSid303(DEFAULT_SID303, model, 1);
-    const rises = f.flatMap((x, i) => (i > 0 && x.gate && !f[i - 1].gate ? [i] : []));
-    const first = rises[0];
-    // Note init plays first wave 09 (test bit + gate) on the row frame after a two-frame hard restart;
-    // a slide (tone portamento, no init) keeps the gate and has no rise.
-    expect(rises.filter((i) => i < first + 6 * LINE.length)).toEqual(LINE.flatMap(([, , s], r) => (s ? [] : [first + 6 * r])));
+    const first = f.findIndex((x) => x.gate);
+    // SID-NOTES-CUT-OFF: gatetimer $41 keeps the gate up across every row (LMan's $02 dropped it 2 frames
+    // before each note, ~40 ms of a 120 ms step); notes restart through the filter program instead.
+    expect(f.slice(first, first + 6 * LINE.length).every((x) => x.gate)).toBe(true);
     LINE.forEach(([, a, s], r) => {
       if (s) return;
       const on = first + 6 * r + 1; // GoatTracker starts wave and filter programs one frame after note init

@@ -14,10 +14,12 @@
  * and 08 "Acid Accent"; analysis in thoughts/shared/research/2026-12-14-sid303-lman-deep.md):
  *   - every note runs a filter envelope: fast fall to about half depth, slow fall, then the base;
  *   - an accent is a higher filter peak only, the amplitude envelope is the same;
- *   - the gate stays up (AD $00 SR $E4) until GoatTracker's hard restart two frames before the
- *     next note, and the note starts from the test bit (first wave $09);
- *   - a slide is tone portamento (command 3) on the slid-to note: GoatTracker then skips the hard
- *     restart and does not restart the filter program, like the 303.
+ *   - the gate stays up (AD $00 SR $E4) into the next note. Unlike LMan there is no hard restart
+ *     (gatetimer $41, not $02) and the first wave is the note's own wave with gate ($21 / $41), not the
+ *     test bit ($09): LMan's gate-off two frames early plus the test-bit frame left notes silent for
+ *     ~60 ms of each 120 ms step at tempo 6, so they sounded cut off;
+ *   - a slide is tone portamento (command 3) on the slid-to note: GoatTracker then does not restart
+ *     the filter program, like the 303.
  * "Held" differs from the plain instrument only when Gate Length is below full: it has no
  * gate-off row, for the note before a slide.
  */
@@ -45,7 +47,7 @@ export interface Sid303Config {
 /**
  * Defaults compile to LMan's "Acid" / "Acid Accent" instruments byte for byte ($3LMan-SID-Chip-Club-Menu.sng):
  * base cutoff register 1, resonance 15, envelope depth 25 (peak 26), accent +16 (peak 42), 6 frames
- * of decay at 50 Hz (the tail falls to the base, LMan's stops on a 20 % shelf), slide speed $02A8 (his speed row 02 is $02AA), gate up until the hard restart.
+ * of decay at 50 Hz (the tail falls to the base, LMan's stops on a 20 % shelf), slide speed $02A8 (his speed row 02 is $02AA), gate up into the next note.
  */
 export const DEFAULT_SID303: Sid303Config = {
   waveform: 'saw', cutoff: 1 / 255, resonance: 1, envMod: 50 / 255, decay: 99 / 255, accent: 32 / 255, slideTime: 49 / 255, gateLength: 1,
@@ -170,20 +172,17 @@ function filterProgram(base: number, depth: number, decayMs: number, resonance: 
 
 /** LMan's Acid and Acid Accent share one envelope, AD $00 SR $E4: instant attack, sustain 14. His accent is the filter peak only. */
 export const SID303_ADSR = { normal: { ad: 0x00, sr: 0xe4 }, accent: { ad: 0x00, sr: 0xe4 } } as const;
-/** First wave $09 (gate + test bit) on the note-init frame, as LMan's Acid: the oscillator restarts at phase 0 on every note. */
-export const SID303_FIRSTWAVE = 0x09;
-
 export function compileSid303(cfg: Sid303Config, model: SidChipModel, voiceMask = 1, fps = 50): Sid303Patch {
   void model; // the LMan law is in register units, measured on the 8580; the 6581 plays the same registers
   const square = cfg.waveform === 'square';
   const wave = square ? 0x41 : 0x21;
-  const firstwave = SID303_FIRSTWAVE;
+  const firstwave = wave; // no test bit: it silenced the note-init frame (owner: notes sound cut off)
   const base = sid303BaseRegister(cfg.cutoff);
   const decayMs = sid303DecayMs(cfg.decay);
   const normalDepth = sid303DepthRegisters(cfg.envMod);
   const normalFilter = filterProgram(base, normalDepth, decayMs, cfg.resonance, voiceMask, fps);
   const accentFilter = filterProgram(base, normalDepth, decayMs, cfg.resonance, voiceMask, fps, sid303DepthRegisters(cfg.accent));
-  // Gate Length full (LMan): no gate-off row, the hard restart ends the note. Below full: wave-table delay before a gate-off row.
+  // Gate Length full (LMan): no gate-off row, the gate stays up into the next note. Below full: wave-table delay before a gate-off row.
   const gateFrames = Math.max(1, Math.min(15, Math.round(1 + cfg.gateLength * 14)));
   // Measured by trace (sid303Lman.test.ts): a delay row of N keeps the gate open N + 2 frames.
   const hold = gateFrames > 2 ? [gateFrames - 2] : gateFrames === 2 ? [wave] : [];
@@ -292,11 +291,13 @@ export function createSid303(cfg: Sid303Config, voice = 0): { slot: number; spee
   return slot ? { slot, speedPtr: installSid303(slot, cfg, voice) } : null;
 }
 
-/** Instrument gatetimer $02, as LMan's Acid: hard restart (gate off, ADSR $0F00) two frames before the
- *  next note, so every note starts from the same envelope state. Needs tempo 3 or more. A note with
- *  tone portamento (command 3) gets no hard restart: the slide keeps the gate. */
-export const SID303_GATETIMER = 0x02;
-/** Gatetimer of 303 sets and drum kits saved before the hard restart (no gate-off, no hard restart). */
+/** Instrument gatetimer $41: no early gate-off and no hard restart ($40), row fetched one frame ahead ($01).
+ *  LMan's $02 dropped the gate two frames before every note: at tempo 6 the note was silent for 2 of 6
+ *  frames (~40 ms), so notes sounded cut off. ADSR $00/$E4 sits at sustain E, so a retrigger adds nothing
+ *  audible; the filter envelope restarts from its table on every note, and gate length < 1 drops the gate
+ *  from the wave table, so the next note still retriggers. */
+export const SID303_GATETIMER = 0x41;
+/** Gatetimer of drum kits saved before the hard restart (no gate-off, no hard restart). */
 const OLD_GATETIMER = 0x41;
 /** Drum kit gatetimer: hard restart (ADSR $0F00, gate off) two frames before every hit. Without it each hit starts
  *  from the envelope level and ADSR rate-counter phase the previous hit left, so the same drum sounds different. */
@@ -435,8 +436,8 @@ export function setSid303Knob(firstSlot: number, key: Sid303KnobKey, value: numb
 }
 
 /**
- * Bring SID 303 sets saved by an older compiler up to the current patch (gatetimer 0x40 / 0x41, first wave
- * without the test bit, pre-LMan "303 " names), from the knob values in their names. A set that still
+ * Bring SID 303 sets saved by an older compiler up to the current patch (gatetimer other than 0x41, any first wave
+ * other than the note's own wave, pre-LMan "303 " names), from the knob values in their names. A set that still
  * carries the old default knobs gets the current defaults (LMan's Acid); a tuned set keeps its knobs.
  * Also gives SID drum kit instruments saved before the hard restart (gatetimer 0x41) gatetimer 0x02.
  * Runs when a song loads. Returns the 303 first slots it reinstalled, then the kit slots it changed.

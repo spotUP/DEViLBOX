@@ -106,7 +106,7 @@ describe('SID 303 sets from older songs', () => {
     const after = useGTUltraStore.getState().instrumentData.slice(made.slot, made.slot + 4);
     for (const x of after) {
       expect(x.gatetimer).toBe(SID303_GATETIMER);
-      expect(x.firstwave).toBe(0x09);
+      expect(x.firstwave).toBe(0x21);
     }
     expect(useGTUltraStore.getState().instrumentData.slice(1, 5).map(x => x.gatetimer)).toEqual([0, 0, 0, 0]); // the song's own instruments untouched
   });
@@ -127,7 +127,7 @@ describe('SID 303 sets from older songs', () => {
     expect(kept.envMod).toBeCloseTo(OLD_DEFAULT_SID303.envMod, 2);
     for (const slot of [made.slot, tuned.slot]) {
       const x = useGTUltraStore.getState().instrumentData[slot];
-      expect([x.gatetimer, x.firstwave, x.ad, x.sr]).toEqual([SID303_GATETIMER, 0x09, 0x00, 0xe4]);
+      expect([x.gatetimer, x.firstwave, x.ad, x.sr]).toEqual([SID303_GATETIMER, 0x21, 0x00, 0xe4]);
     }
     expect(upgradeSid303Instruments()).toEqual([]);
   });

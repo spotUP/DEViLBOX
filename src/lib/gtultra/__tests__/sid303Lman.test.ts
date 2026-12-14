@@ -94,12 +94,12 @@ describe('LMan replication (8580, 50 Hz trace)', () => {
     expect(rows(normal.filter)).toEqual(['90 F1', '00 1A', '02 FA', '02 FD', '01 FC', '00 01', 'FF 00']);
     expect(rows(accent.filter)).toEqual(['90 F1', '00 2A', '02 F2', '02 FD', '01 FC', '00 01', 'FF 00']);
     for (const v of patch.voices) {
-      expect([v.ad, v.sr, v.firstwave]).toEqual([0x00, 0xe4, 0x09]);
+      expect([v.ad, v.sr, v.firstwave]).toEqual([0x00, 0xe4, 0x21]); // SID-NOTES-CUT-OFF: no test bit
       expect(v.wave.left).toEqual([0x21, 0xff]);
     }
     expect(rows(normalHeld.filter)).toEqual(rows(normal.filter));
     expect(rows(accentHeld.filter)).toEqual(rows(accent.filter));
-    expect(SID303_GATETIMER).toBe(0x02);
+    expect(SID303_GATETIMER).toBe(0x41); // SID-NOTES-CUT-OFF: no early gate-off, no hard restart (LMan: $02)
     expect(patch.pulse).toBeNull();
     expect(Math.abs(patch.slideSpeed - 0x02aa) / 0x02aa).toBeLessThan(0.01);
     expect(sid303CutoffCurve(1, 25, 119.5, 50)).toEqual([26, 20, 14, 11, 8, 4, 1]); // LMan: 26 20 14 12 10 8 6 1; our tail falls to the base in a line
@@ -107,13 +107,13 @@ describe('LMan replication (8580, 50 Hz trace)', () => {
     expect(sid303CutoffCurve(0, 128, 119.5, 50, 128)).toEqual([255, 162, 67, 50, 34, 17, 0]); // knob range: register 0 to the top
   });
 
-  it('303 trace: test-bit note start, hard restart, cutoff 42 and 26 falling per frame, saw only', async () => {
+  it('303 trace: saw + gate note start (no test bit), gate held into the next note, cutoff 42 and 26 falling per frame, saw only', async () => {
     const f = await trace();
-    const inits = f.flatMap((x, i) => (x.ctl[0] === 0x09 ? [i] : []));
-    const [acc, nor] = inits;
-    expect(nor - acc).toBe(12);
-    expect(f.slice(acc + 1, acc + 10).map((x) => x.ctl[0])).toEqual(Array(9).fill(0x21)); // saw + gate until the hard restart
-    expect(f.slice(nor - 2, nor).map((x) => x.ctl[0] & 1)).toEqual([0, 0]); // gate timer 2: gate off two frames before the next note
+    const acc = f.findIndex((x) => x.ctl[0] & 1);
+    const nor = acc + 12; // two rows at tempo 6
+    expect([f[acc].ctl[0], f[nor].ctl[0]]).toEqual([0x21, 0x21]); // note init frame plays the wave, no test-bit gap
+    // SID-NOTES-CUT-OFF: saw + gate on every frame from the first note through the second; LMan's $02 dropped it for 2 of 6.
+    expect(f.slice(acc, nor + 10).map((x) => x.ctl[0])).toEqual(Array(nor + 10 - acc).fill(0x21));
     expect([f[acc + 1].ad[0], f[acc + 1].sr[0]]).toEqual([0x00, 0xe4]);
     expect(f[acc + 1].resRoute).toBe(0xf1); // resonance 15, voice 1
     expect(f[acc + 1].mode & 0x70).toBe(0x10); // low pass

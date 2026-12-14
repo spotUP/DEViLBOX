@@ -34,8 +34,8 @@ describe('SID 303 register mapping', () => {
   });
 
   it('gate length: gated voices clear the gate bit, held voices never do', () => {
-    // note init plays test bit + gate (oscillator reset); the wave table's first row is the gated waveform
-    expect(normal.firstwave).toBe(0x09);
+    // note init plays the gated waveform at once, no test bit (it cut notes off with the hard restart)
+    expect(normal.firstwave).toBe(0x21);
     expect(normal.wave.left).toEqual([0x21, 0xff]); // full gate length: the hard restart ends the note
     const half = compileSid303({ ...cfg, gateLength: 0.5 }, 1).voices[0].wave.left;
     expect(half[0]).toBe(0x21);
@@ -57,10 +57,10 @@ describe('SID 303 register mapping', () => {
   });
 
   it('waveform switch and chip calibration', () => {
-    expect(normal.firstwave).toBe(0x09);
+    expect(normal.firstwave).toBe(0x21);
     expect(patch.pulse).toBeNull();
     const square = compileSid303({ ...cfg, waveform: 'square' }, 1);
-    expect(square.voices[0].firstwave).toBe(0x09);
+    expect(square.voices[0].firstwave).toBe(0x41);
     expect(square.voices[0].wave.left[0]).toBe(0x41);
     expect(square.pulse).not.toBeNull();
     expect(hzToCutoffRegister(1000, 0)).not.toBe(hzToCutoffRegister(1000, 1));
