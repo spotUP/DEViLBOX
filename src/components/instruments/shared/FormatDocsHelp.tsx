@@ -1,5 +1,5 @@
 /**
- * FormatDocsHelp - Help button + modal with the bundled user manuals of the loaded format.
+ * FormatDocsHelp - Help button (main tracker toolbar and instrument editor) + modal with the bundled user manuals of the loaded format.
  * Renders nothing when the format has no docs (public/data/format-docs/index.json).
  */
 import React, { useEffect, useState } from 'react';
@@ -46,8 +46,9 @@ export const FormatDocsHelp: React.FC = () => {
               <li key={d.file}>
                 <button
                   type="button"
+                  data-ft-free-height
                   onClick={() => setPicked(d.file)}
-                  className={`w-full text-left px-2 py-1.5 border-b border-dark-border hover:bg-dark-bgHover ${d.file === file ? 'bg-dark-bgActive text-text-primary' : 'text-text-secondary'}`}
+                  className={`w-full text-left whitespace-normal px-2 py-1.5 border-b border-dark-border hover:bg-dark-bgHover ${d.file === file ? 'bg-dark-bgActive text-text-primary' : 'text-text-secondary'}`}
                 >
                   <span className="block text-[10px] font-mono break-words">{d.title}</span>
                   <span className="block text-[9px] font-mono text-text-muted">{LANGUAGE_NAME[d.language]} / {d.source === 'hdf' ? 'Amiga disk' : 'web'}</span>

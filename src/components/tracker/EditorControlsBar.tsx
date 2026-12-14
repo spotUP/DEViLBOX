@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 
 import { type TrackerViewMode } from '@stores/useUIStore';
+import { FormatDocsHelp } from '@components/instruments/shared/FormatDocsHelp';
 
 export interface EditorControlsBarProps {
   viewMode: TrackerViewMode;
@@ -131,6 +132,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
         <UADESubsongSelector />
         <AVPSubsongSelector />
         <ModuleInfoButton />
+        <FormatDocsHelp />
 
         {/* Sub-mode toggle (Tracker / Grid) */}
         <CustomSelect
