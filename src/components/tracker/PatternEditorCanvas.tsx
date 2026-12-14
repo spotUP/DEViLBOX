@@ -21,7 +21,7 @@ import { resolveWasmPattern } from './wasmPatternHold';
 import { computeChannelFollowScroll, createChannelFollowGate } from '@/lib/tracker/followScroll';
 import { resolveCellColumn } from '@/lib/tracker/cellHitTest';
 import { columnChars, noteColGroupWidth } from '@/lib/tracker/caretGeometry';
-import { effectiveColumnVisibility } from '@stores/useCursorStore';
+import { effectiveColumnVisibility, channelColumns } from '@stores/useCursorStore';
 import { useEffectCellHover } from './useEffectCellHover';
 import { effectCellWidth } from '@/lib/tracker/effectNotation';
 import { resolveScrollRow, resolveFormatViewRow } from '@/lib/tracker/playbackNavigation';
@@ -1433,19 +1433,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     const cursor = cursorRef.current;
     const mobileChannelIndex = cursor.channelIndex;
     
-    const shownColumns = effectiveColumnVisibility();
-    const columnOrder: CursorPosition['columnType'][] = ([
-      'note', 'instrument', 'volume', 'effTyp', 'effParam', 'effTyp2', 'effParam2'
-    ] as const).filter((c) => (c !== 'volume' || shownColumns.volume) && ((c !== 'effTyp2' && c !== 'effParam2') || shownColumns.effect2));
-    
-    // Scan current channel for flag/prob columns
-    const firstCell = pattern.channels[mobileChannelIndex]?.rows[0];
-    if (firstCell?.flag1 !== undefined || firstCell?.flag2 !== undefined) {
-      columnOrder.push('flag1', 'flag2');
-    }
-    if (firstCell?.probability !== undefined) {
-      columnOrder.push('probability');
-    }
+    // The cursor store's drawn-column list: the swipe never lands on a column the grid hides.
+    const columnOrder = [...new Set(channelColumns(pattern, mobileChannelIndex).map((c) => c.type))];
 
     const currentIndex = columnOrder.indexOf(cursor.columnType);
     
@@ -1467,19 +1456,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     const cursor = cursorRef.current;
     const mobileChannelIndex = cursor.channelIndex;
     
-    const shownColumns = effectiveColumnVisibility();
-    const columnOrder: CursorPosition['columnType'][] = ([
-      'note', 'instrument', 'volume', 'effTyp', 'effParam', 'effTyp2', 'effParam2'
-    ] as const).filter((c) => (c !== 'volume' || shownColumns.volume) && ((c !== 'effTyp2' && c !== 'effParam2') || shownColumns.effect2));
-    
-    // Scan current channel for flag/prob columns
-    const firstCell = pattern.channels[mobileChannelIndex]?.rows[0];
-    if (firstCell?.flag1 !== undefined || firstCell?.flag2 !== undefined) {
-      columnOrder.push('flag1', 'flag2');
-    }
-    if (firstCell?.probability !== undefined) {
-      columnOrder.push('probability');
-    }
+    // The cursor store's drawn-column list: the swipe never lands on a column the grid hides.
+    const columnOrder = [...new Set(channelColumns(pattern, mobileChannelIndex).map((c) => c.type))];
 
     const currentIndex = columnOrder.indexOf(cursor.columnType);
     
@@ -1490,12 +1468,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       // Move to previous channel's last column (typically effParam2 or probability)
       const prevChannel = Math.max(0, mobileChannelIndex - 1);
       if (prevChannel !== mobileChannelIndex) {
-        const prevFirstCell = pattern.channels[prevChannel]?.rows[0];
-        let lastCol: CursorPosition['columnType'] = 'effParam2';
-        if (prevFirstCell?.probability !== undefined) lastCol = 'probability';
-        else if (prevFirstCell?.flag2 !== undefined) lastCol = 'flag2';
-        
-        moveCursorToChannelAndColumn(prevChannel, lastCol);
+        const prevColumns = channelColumns(pattern, prevChannel);
+        moveCursorToChannelAndColumn(prevChannel, prevColumns[prevColumns.length - 1]?.type ?? 'note');
       }
     }
   }, [pattern, isMobile, moveCursorToChannelAndColumn]);

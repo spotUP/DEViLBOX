@@ -230,6 +230,9 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "musicline": {
       "platform": "musicline-editor"
     },
+    "amiga_formats_catchall.prt": {
+      "platform": "pretracker"
+    },
     "graoumftracker2": {
       "platform": "graoumf-tracker"
     },
@@ -1406,6 +1409,33 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "bevelLight": "#ffffff",
         "bevelDark": "#000000",
         "text": "#000000"
+      }
+    },
+    "pretracker": {
+      "roles": {
+        "rowBg": "#000000",
+        "rowAltBg": "#000000",
+        "rowAltBg2": "#000000",
+        "cursorRowBg": "#282828",
+        "cursorRowText": "#bbbbbb",
+        "cursorBg": "#6a989c",
+        "cursorText": "#212c2d",
+        "note": "#eeeeee",
+        "instrument": "#eeeeee",
+        "volume": "#eeeeee",
+        "effect": "#eeeeee",
+        "effectParam": "#eeeeee",
+        "rowNumber": "#999999",
+        "rowNumberBeat": "#d2d2d2",
+        "separator": "#93625f",
+        "channelHeaderBg": "#93625f",
+        "channelHeaderText": "#ffffff"
+      },
+      "chrome": {
+        "panel": "#93625f",
+        "bevelLight": "#d5c9c8",
+        "bevelDark": "#483c3b",
+        "text": "#ffffff"
       }
     },
     "graoumf-tracker": {
@@ -3776,39 +3806,6 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "sidmon1"
     ]
   },
-  "pretracker": {
-    "card": {
-      "chrome": "#93625f",
-      "chromeText": "#ffffff",
-      "bg": "#000000",
-      "alt": "#000000",
-      "beat": "#000000",
-      "cur": "#282828",
-      "curText": "#bbbbbb",
-      "note": "#eeeeee",
-      "ins": "#eeeeee",
-      "vol": "#eeeeee",
-      "fx": "#eeeeee",
-      "num": "#999999",
-      "numBeat": "#d2d2d2",
-      "head": "#93625f",
-      "headText": "#ffffff"
-    },
-    "structure": {
-      "font": "topaz",
-      "bevel": [
-        "#d5c9c8",
-        "#483c3b"
-      ],
-      "btnBg": "#624847",
-      "btnBorder": "#483c3b",
-      "btnText": "#ffffff",
-      "shadow": "#483c3b"
-    },
-    "formats": [
-      "amiga_formats_catchall.prt"
-    ]
-  },
   "digital-symphony": {
     "card": {
       "chrome": "#2c2c2c",
@@ -4481,6 +4478,16 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "btnBg": "#bbbbcc",
     "btnBorder": "#000000",
     "btnText": "#000000"
+  },
+  "pretracker": {
+    "bevel": [
+      "#d5c9c8",
+      "#483c3b"
+    ],
+    "shadow": "#483c3b",
+    "btnBg": "#624847",
+    "btnBorder": "#483c3b",
+    "btnText": "#ffffff"
   },
   "graoumf-tracker": {
     "font": "atarist",

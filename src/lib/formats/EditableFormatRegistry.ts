@@ -283,10 +283,11 @@ export function songFormatId(song: Pick<TrackerSong, 'uadePatternLayout' | 'uade
  * does carry an engine field the format store receives (applyEditorMode).
  * Kept apart from songFormatId: that one drives native export dispatch.
  */
-type EngineFieldSong = { format?: string; bdFileData?: unknown; sawteethFileData?: unknown };
+type EngineFieldSong = { format?: string; bdFileData?: unknown; sawteethFileData?: unknown; preTrackerFileData?: unknown };
 const ENGINE_FIELD_FORMAT_IDS: ReadonlyArray<readonly [formatId: string, carries: (song: EngineFieldSong) => boolean]> = [
   ['benDaglish', (song) => !!song.bdFileData],
   ['sawteeth', (song) => !!song.sawteethFileData],
+  ['preTracker', (song) => !!song.preTrackerFileData],
   ['monotone', (song) => song.format === 'MON'],
   ['kdm', (song) => song.format === 'KDM'],
   ['organya', (song) => song.format === 'Organya'],

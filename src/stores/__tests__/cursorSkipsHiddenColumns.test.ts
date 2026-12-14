@@ -3,6 +3,8 @@ import { useTrackerStore } from '../useTrackerStore';
 import { useCursorStore } from '../useCursorStore';
 import { useFormatStore } from '../useFormatStore';
 import { resetStore } from './_harness';
+import { lockFormatId } from '@lib/formats/EditableFormatRegistry';
+import '@lib/formats/EditableFormatRegistry.builtins';
 
 /**
  * The caret steps through exactly the cells the grid draws: a column the format lacks
@@ -56,5 +58,18 @@ describe('cursor movement skips columns the grid does not draw', () => {
     useFormatStore.setState({ activeFormatId: 'mod' });
     useCursorStore.getState().snapCursorToShownColumn();
     expect(useCursorStore.getState().cursor.columnType).toBe('note');
+  });
+  // Owner report: the caret jumped onto undrawn columns in PreTracker and StarTrekker AM, whose
+  // songs carry only an engine field, so lockFormatId must resolve them to a format with a ui block.
+  it.each([
+    ['PreTracker', { format: 'MOD', preTrackerFileData: new ArrayBuffer(1) }, 'preTracker'],
+    ['StarTrekker AM', { format: 'MOD', startrekkerAMFileData: new ArrayBuffer(1) }, 'startrekkerAM'],
+  ] as const)('%s: the caret stops on note, instrument and one effect only', (_name, song, id) => {
+    const formatId = lockFormatId(song as Parameters<typeof lockFormatId>[0]);
+    expect(formatId).toBe(id);
+    useFormatStore.setState({ activeFormatId: formatId });
+    const steps = walkRight(12);
+    expect(steps.some((s) => s.endsWith('volume') || s.endsWith('effTyp2') || s.endsWith('effParam2'))).toBe(false);
+    expect(steps).toContain('1:note');
   });
 });

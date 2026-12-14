@@ -277,6 +277,10 @@ setFormatUi("musicLine", { family: "synth-engine", usesSamples: true, chipFamili
 setFormatUi("oktalyzer", { family: "sample-tracker", volumeColumn: false, effectColumns: 1 });
 setFormatUi("multiMediaSound", { family: "sample-tracker", volumeColumn: false, effectColumns: 1, perChannelRowNumbers: true, onOffChannelHeader: true });
 setFormatUi("musicAssembler", { family: "synth-engine", volumeColumn: false, effectColumns: 1 });
+// PreTracker cells: note, instrument, one command + parameter (PreTrackerParser 3-byte cell).
+setFormatUi("preTracker", { family: "synth-engine", volumeColumn: false, effectColumns: 1 });
+// StarTrekker AM keeps ProTracker cells: note, sample, one effect.
+setFormatUi("startrekkerAM", { family: "sample-tracker", volumeColumn: false, effectColumns: 1 });
 // Fred Editor keeps its command columns (channel effectCols); only the volume column goes.
 setFormatUi("fredEditor", { family: "synth-engine", volumeColumn: false, rowLabel: "Pos", sourcePatternLabel: { prefix: "Pattern ", digits: 3 } });
 // Sonic Arranger keeps every column (owner: volume stays); only the gutter header follows the editor.
