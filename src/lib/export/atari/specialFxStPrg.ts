@@ -12,7 +12,7 @@
  * Only builds that address their variables PC-relative (`lea d16(pc),a6`) match both patterns, and only those run at any
  * load address. Builds with absolute variable addresses (most game rips) do not match and are refused.
  */
-import { packRunnerPrg } from './sndhPrg';
+import { packRunnerPrg, type RunnerScreenMeta } from './sndhPrg';
 
 /** Played from the runner's Timer C at the VBL rate the games call the replay. */
 export const SPECIAL_FX_ST_RATE_HZ = 50;
@@ -67,7 +67,7 @@ const braW = (from: number, to: number): number[] => {
 };
 
 /** `doda` is the module; `subsong` is 0-based (the driver's Init takes it 1-based in d0). */
-export function packSpecialFxStPrg(doda: Uint8Array, subsong: number): Uint8Array {
+export function packSpecialFxStPrg(doda: Uint8Array, subsong: number, meta: RunnerScreenMeta = {}): Uint8Array {
   const at = findSpecialFxStEntries(doda);
   if (!at) {
     throw new Error('This Special FX ST build addresses its variables at fixed game addresses, so its replay cannot run at another address. Only the position-independent builds (Pushover, Wild Wheels title and jingles) export as an Atari ST program.');
@@ -80,7 +80,7 @@ export function packSpecialFxStPrg(doda: Uint8Array, subsong: number): Uint8Arra
   driver.set([...braW(0, base + at.init), ...braW(4, base + at.exit), ...braW(8, base + at.play)]);
   driver.set(doda, base);
   driver[base + enable] |= 1; // the game's "music on" (see findSpecialFxStMusicEnable); the effects group stays as the file has it
-  return packRunnerPrg(driver, SPECIAL_FX_ST_RATE_HZ, subsong + 1);
+  return packRunnerPrg(driver, SPECIAL_FX_ST_RATE_HZ, subsong + 1, { ...meta, song: subsong + 1, songs: at.songs });
 }
 
 /** The live song is a Special FX ST module (doda.* / *.doda); the pack refuses builds it cannot run. */
@@ -93,5 +93,7 @@ export async function exportSpecialFxStPrg(): Promise<{ prg: Uint8Array }> {
   const { exportSpecialFX } = await import('@/lib/export/SpecialFXExporter');
   const song = liveTrackerSong();
   const { data } = await exportSpecialFX(song);
-  return { prg: packSpecialFxStPrg(data, song.fileSubsongs?.current ?? 0) };
+  const { useProjectStore } = await import('@/stores/useProjectStore');
+  const { name, author } = useProjectStore.getState().metadata;
+  return { prg: packSpecialFxStPrg(data, song.fileSubsongs?.current ?? 0, { title: name, author: author === 'Unknown' ? '' : author }) };
 }

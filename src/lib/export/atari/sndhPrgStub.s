@@ -190,12 +190,16 @@ remove: move.w  sr,-(sp)
         rts
 
 ; One VBL of the screen (supervisor, from Supexec): time, bars, scroll.
-; shortcut: time counts 50 VBLs per second (PAL); a 60 Hz or mono ST runs it fast. Upgrade: read the sync mode.
+; shortcut: seconds count 50 (sync mode bit 1 set) or 60 VBLs, read live from $FF820A; mono (71 Hz) counts as 60 and runs fast, upgrade when a mono ST target matters.
 frame:  movem.l d0-d7/a0-a6,-(sp)
         lea     frames(pc),a0
         addq.w  #1,(a0)
-        cmp.w   #50,(a0)
-        bcs.s   .nosec
+        moveq   #50,d0
+        btst    #1,$ffff820a.w  ; sync mode: 1 = 50 Hz
+        bne.s   .pal
+        moveq   #60,d0
+.pal:   cmp.w   (a0),d0
+        bhi.s   .nosec
         clr.w   (a0)
         lea     secs(pc),a0
         addq.w  #1,(a0)
