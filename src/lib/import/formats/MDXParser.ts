@@ -163,6 +163,8 @@ interface MDXNoteEvent {
   volume: number;   // current volume 0-15
   offset: number;   // file offset of the 0x80-0xDF note byte (the byte a pitch edit rewrites); -1 = above the grid
   pos: number;      // file offset of the note byte (always, also above the grid)
+  tieCmd: number;   // index in cmds of the F7 before this note (its key-off is skipped, it ties on); -1 = none
+  ties: number[];   // ticks where merged F7-tied note bytes start (the source split, kept on re-emit)
 }
 
 interface MDXTempoEvent {
@@ -206,6 +208,12 @@ function parseChannel(buf: Uint8Array, startOffset: number, channelIdx: number):
 
   // MXDRV repeat counters, one per nesting level (F6 sets, F5 decrements, F4 leaves on the last pass).
   const loopCounters: number[] = [];
+  // F7 then a note skips that note's key-off (MDXmini do_quantize: gate = count + 2); a same-pitch note right after it
+  // is the same sustained note (MML c4&c4), so it extends the event and its F7 is no command of its own.
+  let tieCmd = -1;
+  let lastNote: MDXNoteEvent | null = null;
+  const consumed = new Set<number>();
+  const keep = (): ChannelParseResult['cmds'] => cmds.filter((_, i) => !consumed.has(i));
 
   const at = (i: number): number => (i < buf.length ? buf[i] : 0);
   const s16 = (i: number): number => { const v = (at(i) << 8) | at(i + 1); return v >= 0x8000 ? v - 0x10000 : v; };
@@ -217,13 +225,27 @@ function parseChannel(buf: Uint8Array, startOffset: number, channelIdx: number):
     if (!tickAt.has(pos)) tickAt.set(pos, tick);
     const cmd = buf[pos];
 
-    if (cmd <= 0x7F) { tick += cmd + 1; pos += 1; continue; } // rest
+    if (cmd <= 0x7F) { tick += cmd + 1; pos += 1; tieCmd = -1; continue; } // rest (its note_off clears the F7 flag)
 
     if (cmd <= 0xDF) { // note
       const dur = at(pos + 1) + 1;
       const midiNote = cmd - 0x80 + MDX_NOTE_BASE;
-      events.push({ type: 'note', tick, note: Math.min(96, midiNote), duration: dur, voice: currentVoice, volume: currentVolume,
-        offset: midiNote <= 96 ? pos : -1, pos });
+      const prev = lastNote as MDXNoteEvent | null; // cast: TS loses the loop reassignment and narrows to null
+      if (prev && channelIdx < 8 && prev.tieCmd >= 0 && prev.tick + prev.duration === tick && buf[prev.pos] === cmd) {
+        consumed.add(prev.tieCmd);
+        prev.ties.push(tick);
+        prev.duration += dur;
+        prev.offset = -1; // spans several note bytes: edits go through rebuildMDXChannels
+        prev.tieCmd = tieCmd;
+        tieCmd = -1;
+        tick += dur;
+        pos += 2;
+        continue;
+      }
+      lastNote = { type: 'note', tick, note: Math.min(96, midiNote), duration: dur, voice: currentVoice, volume: currentVolume,
+        offset: midiNote <= 96 ? pos : -1, pos, tieCmd, ties: [] };
+      events.push(lastNote);
+      tieCmd = -1;
       tick += dur;
       pos += 2;
       continue;
@@ -268,20 +290,21 @@ function parseChannel(buf: Uint8Array, startOffset: number, channelIdx: number):
       case 0xF1: { // data end: 00 = stop; otherwise a loop back to the signed offset
         const loopPos = at(pos + 1) !== 0x00 ? pos + 3 + s16(pos + 1) : -1;
         if (loopPos >= 0) loopTick = tickAt.get(loopPos) ?? tick;
-        return { events, totalTicks: tick, voiceRegisters, loopTick, cmds, endPos: pos, loopPos };
+        return { events, totalTicks: tick, voiceRegisters, loopTick, cmds: keep(), endPos: pos, loopPos };
       }
       case 0xFC: case 0xF8: case 0xF0: case 0xEF: case 0xED: case 0xE9: follower = 1; break;
-      case 0xF7: case 0xEE: case 0xE8: follower = 0; break;
+      case 0xF7: tieCmd = cmds.length; follower = 0; break;
+      case 0xEE: case 0xE8: follower = 0; break;
       case 0xF3: case 0xF2: follower = 2; break;
       case 0xEC: case 0xEB: case 0xEA: follower = at(pos + 1) === 0x80 || at(pos + 1) === 0x81 ? 1 : 5; break;
       case 0xE7: follower = at(pos + 1) === 0x00 ? 1 : 2; break;
-      default: return { events, totalTicks: tick, voiceRegisters, loopTick, cmds, endPos: -1, loopPos: -1 }; // MDXmini stops the track
+      default: return { events, totalTicks: tick, voiceRegisters, loopTick, cmds: keep(), endPos: -1, loopPos: -1 }; // MDXmini stops the track
     }
     if (cmd < 0xF4 || cmd > 0xF6) cmds.push({ tick, pos, len: 1 + follower });
     pos += 1 + follower;
   }
 
-  return { events, totalTicks: tick, voiceRegisters, loopTick, cmds, endPos: -1, loopPos: -1 };
+  return { events, totalTicks: tick, voiceRegisters, loopTick, cmds: keep(), endPos: -1, loopPos: -1 };
 }
 
 /**
@@ -362,16 +385,17 @@ function mdxTempoToBPM(tempoVal: number): number {
 
 // ── Timeline → Rows ───────────────────────────────────────────────────────────
 
-const TICKS_PER_BEAT = 48; // Standard MDX timing
-const ROWS_PER_BEAT = 4;   // 4 tracker rows per beat for reasonable resolution
-const TICKS_PER_ROW = TICKS_PER_BEAT / ROWS_PER_BEAT; // 12 ticks per row
+// Ticks per grid row: the coarsest of these that gives every note of a track its own row (a second note sharing a row
+// had no cell to edit). 12 = 4 rows per 48-tick beat at tracker speed 6; speed = ticks per row / 2 keeps the row time.
+// shortcut: notes under 2 ticks apart still share a row (first one shown); upgrade to 1 tick per row with BPM x2 if seen.
+const TICKS_PER_ROW_CHOICES = [12, 6, 4, 2];
 const MAX_PATTERN_ROWS = 64;
 const MAX_PATTERNS = 256;
 
 function eventsToPatterns(
   channelResults: ChannelParseResult[],
   numChannels: number,
-): { patterns: Pattern[]; bpm: number; noteOffsets: Map<string, number>; voiceToInst: Map<number, number>; bankToInst: Map<number, number> } {
+): { patterns: Pattern[]; bpm: number; noteOffsets: Map<string, number>; voiceToInst: Map<number, number>; bankToInst: Map<number, number>; ticksPerRow: number } {
   // `${pattern}:${row}:${channel}` -> file offset of the note byte shown in that cell (the MDX layout's cell address).
   const noteOffsets = new Map<string, number>();
   // Find first tempo event for initial BPM
@@ -385,6 +409,13 @@ function eventsToPatterns(
     }
     if (bpm !== 120) break;
   }
+
+  const noteLists = channelResults.map((c) => c.events.filter((e): e is MDXNoteEvent => e.type === 'note'));
+  const TICKS_PER_ROW = TICKS_PER_ROW_CHOICES.find((t) =>
+    noteLists.every((ns) => new Set(ns.map((n) => Math.floor(n.tick / t))).size === ns.length)) ?? 2;
+  // A note byte reached more than once (inside an F6/F5 repeat) sounds on several rows: an in-place pitch edit would
+  // change every pass, so those cells get no address and their edits re-emit the track unrolled (rebuildMDXChannels).
+  const posCount = noteLists.map((ns) => ns.reduce((m, n) => m.set(n.pos, (m.get(n.pos) ?? 0) + 1), new Map<number, number>()));
 
   // Find total ticks across all channels
   const maxTicks = Math.max(1, ...channelResults.map(c => c.totalTicks));
@@ -415,7 +446,7 @@ function eventsToPatterns(
 
     for (let chIdx = 0; chIdx < numChannels && chIdx < channelResults.length; chIdx++) {
       const chResult = channelResults[chIdx];
-      const chNotes = chResult.events.filter((e): e is MDXNoteEvent => e.type === 'note');
+      const chNotes = noteLists[chIdx];
       // Notes first, then note-offs only where a rest follows: a note-off placed first hid the next note whenever a
       // note ended on the row the next one starts on.
       for (const ev of chNotes) {
@@ -428,7 +459,7 @@ function eventsToPatterns(
         const cell = pat.channels[chIdx].rows[localRow];
         if (cell.note === 0 && ev.note > 0) {
           cell.note = ev.note;
-          if (ev.offset >= 0) noteOffsets.set(`${p}:${localRow}:${chIdx}`, ev.offset);
+          if (ev.offset >= 0 && posCount[chIdx].get(ev.pos) === 1) noteOffsets.set(`${p}:${localRow}:${chIdx}`, ev.offset);
           cell.instrument = (chIdx < 8 ? voiceToInst.get(ev.voice) : bankToInst.get(ev.voice)) ?? 1;
           // Volume: MDX 0-15 → tracker 0x10-0x50 (volume column)
           if (ev.volume < 15) {
@@ -480,7 +511,7 @@ function eventsToPatterns(
     patterns.push(emptyPattern('p0', 'Pattern 0', numChannels, 64));
   }
 
-  return { patterns, bpm, noteOffsets, voiceToInst, bankToInst };
+  return { patterns, bpm, noteOffsets, voiceToInst, bankToInst, ticksPerRow: TICKS_PER_ROW };
 }
 
 // grid note = MML note number + 4: 0x80 is o0 d+ (D#-0 = grid 4), so MML o4c lands on C-4 (typed-note rule; no tracker
@@ -599,7 +630,7 @@ export function parseMDXFile(buffer: ArrayBuffer, pdxTones?: PdxTones, pdxData?:
   const channelResults: ChannelParseResult[] = channelStarts.map((start, ch) => parseChannel(buf, start, ch));
 
   // Convert timeline events to tracker patterns
-  const { patterns, bpm, noteOffsets, voiceToInst, bankToInst } = eventsToPatterns(channelResults, numChannels);
+  const { patterns, bpm, noteOffsets, voiceToInst, bankToInst, ticksPerRow } = eventsToPatterns(channelResults, numChannels);
 
   // One instrument per voice the song selects, patch from the voice block (what MDXmini plays).
   const voiceBlock = parseVoiceBlock(buf, header.voiceDataOffset);
@@ -641,7 +672,7 @@ export function parseMDXFile(buffer: ArrayBuffer, pdxTones?: PdxTones, pdxData?:
   const loopTick = Math.max(...channelResults.map(c => c.loopTick));
   let restartPosition = 0;
   if (loopTick > 0) {
-    const loopRow = Math.floor(loopTick / TICKS_PER_ROW);
+    const loopRow = Math.floor(loopTick / ticksPerRow);
     restartPosition = Math.min(
       patterns.length - 1,
       Math.floor(loopRow / MAX_PATTERN_ROWS),
@@ -659,7 +690,7 @@ export function parseMDXFile(buffer: ArrayBuffer, pdxTones?: PdxTones, pdxData?:
     songLength: patterns.length,
     restartPosition,
     numChannels,
-    initialSpeed: 6,
+    initialSpeed: ticksPerRow / 2,
     initialBPM: bpm,
     mdxminiFileData: buffer.slice(0),
     mdxPdxData: pdxData?.slice(0),
@@ -673,6 +704,8 @@ export interface MDXRebuildResult {
   bytes: Uint8Array;
   rebuilt: number[]; // channels whose stream was re-emitted
   refused: { channel: number; reason: string }[];
+  /** Note-offs with no sounding note before them: MDX has no stand-alone key-off, so they are not written. */
+  droppedOffs: { channel: number; row: number }[];
 }
 
 const isNote = (n: number): boolean => n > 0 && n <= 96;
@@ -686,13 +719,14 @@ const isNote = (n: number): boolean => n > 0 && n <= 96;
  */
 export function rebuildMDXChannels(source: Uint8Array, target: Uint8Array, patterns: readonly Pattern[]): MDXRebuildResult {
   const header = parseHeader(source);
-  if (!header) return { bytes: target, rebuilt: [], refused: [] };
+  if (!header) return { bytes: target, rebuilt: [], refused: [], droppedOffs: [] };
   const results = header.channelStarts.map((start, ch) => parseChannel(source, start, ch));
-  const base = eventsToPatterns(results, header.numChannels).patterns;
+  const { patterns: base, ticksPerRow: TICKS_PER_ROW, noteOffsets } = eventsToPatterns(results, header.numChannels);
   const flat = (pats: readonly Pattern[], ch: number): number[] =>
     pats.flatMap((p) => (p.channels[ch]?.rows ?? []).map((r) => r.note ?? 0));
   const songTicks = Math.max(0, ...results.map((r) => r.totalTicks));
   const refused: MDXRebuildResult['refused'] = [];
+  const droppedOffs: MDXRebuildResult['droppedOffs'] = [];
   const rebuilt: number[] = [];
   let bytes = target;
   const { tableBase } = header;
@@ -702,7 +736,9 @@ export function rebuildMDXChannels(source: Uint8Array, target: Uint8Array, patte
   for (const ch of order) {
     const cur = flat(patterns, ch);
     const old = flat(base, ch);
-    const structural = cur.some((n, r) => n !== (old[r] ?? 0) && !(isNote(n) && isNote(old[r] ?? 0)));
+    // A pitch change is patched in place only where its cell has a note byte; others (repeat passes, F7-tied notes) re-emit.
+    const hasByte = (r: number): boolean => noteOffsets.has(`${Math.floor(r / MAX_PATTERN_ROWS)}:${r % MAX_PATTERN_ROWS}:${ch}`);
+    const structural = cur.some((n, r) => n !== (old[r] ?? 0) && !(isNote(n) && isNote(old[r] ?? 0) && hasByte(r)));
     if (!structural) continue;
     const res = results[ch];
     const start = header.channelStarts[ch];
@@ -712,7 +748,7 @@ export function rebuildMDXChannels(source: Uint8Array, target: Uint8Array, patte
     if (shared) { refused.push({ channel: ch, reason: 'track stream shared with another track' }); continue; }
 
     // Note list from the source, then the grid's changes.
-    type N = { start: number; end: number | null; byte: number; row: number };
+    type N = { start: number; end: number | null; byte: number; row: number; ties: number[] };
     const firstInRow = new Set<number>();
     const notes: N[] = [];
     for (const ev of res.events) {
@@ -720,7 +756,7 @@ export function rebuildMDXChannels(source: Uint8Array, target: Uint8Array, patte
       const row = Math.floor(ev.tick / TICKS_PER_ROW);
       const visible = !firstInRow.has(row);
       firstInRow.add(row);
-      const n: N = { start: ev.tick, end: ev.tick + ev.duration, byte: source[ev.pos], row };
+      const n: N = { start: ev.tick, end: ev.tick + ev.duration, byte: source[ev.pos], row, ties: ev.ties };
       if (visible && row < cur.length && cur[row] !== old[row]) {
         if (!isNote(cur[row])) continue; // deleted (or overwritten by a note-off)
         n.byte = 0x80 + Math.max(0, cur[row] - MDX_NOTE_BASE);
@@ -728,7 +764,7 @@ export function rebuildMDXChannels(source: Uint8Array, target: Uint8Array, patte
       notes.push(n);
     }
     cur.forEach((n, row) => {
-      if (isNote(n) && !isNote(old[row] ?? 0)) notes.push({ start: row * TICKS_PER_ROW, end: null, byte: 0x80 + Math.max(0, n - MDX_NOTE_BASE), row });
+      if (isNote(n) && !isNote(old[row] ?? 0)) notes.push({ start: row * TICKS_PER_ROW, end: null, byte: 0x80 + Math.max(0, n - MDX_NOTE_BASE), row, ties: [] });
     });
     notes.sort((a, b) => a.start - b.start);
     const nextGrid = (g: number[], row: number): string => { for (let r = row + 1; r < g.length; r++) if (g[r]) return `${r}:${g[r] === 97 ? 'off' : 'note'}`; return 'none'; };
@@ -738,11 +774,14 @@ export function rebuildMDXChannels(source: Uint8Array, target: Uint8Array, patte
       const nextStart = notes[i + 1]?.start ?? fallback;
       const lastInRow = notes[i + 1]?.row !== n.row;
       const touched = n.end === null || (lastInRow && nextGrid(cur, n.row) !== nextGrid(old, n.row));
-      let e = touched ? Math.min(nextStart, nextOff(n.row)) : Math.min(n.end!, nextStart);
-      // shortcut: a lengthened note stops at the next command (no F7 tie split) and at 256 ticks (one length byte).
-      const cmdTick = res.cmds.find((c) => c.tick > n.start && c.tick < e)?.tick;
-      if (touched && cmdTick !== undefined) e = cmdTick;
-      n.end = Math.max(n.start + 1, Math.min(e, n.start + 256));
+      const e = touched ? Math.min(nextStart, nextOff(n.row)) : Math.min(n.end!, nextStart);
+      n.end = Math.max(n.start + 1, e);
+    });
+    // An OFF whose previous filled cell is an OFF (or nothing) has no note to stop: it cannot be written.
+    let sounding = false;
+    cur.forEach((n, row) => {
+      if (isNote(n)) sounding = true;
+      else if (n === 97) { if (!sounding) droppedOffs.push({ channel: ch, row }); sounding = false; }
     });
 
     // Emit: commands at a tick go before a note at that tick; the loop target is a zero-length marker.
@@ -754,20 +793,33 @@ export function rebuildMDXChannels(source: Uint8Array, target: Uint8Array, patte
       const at = items.findIndex((c) => c.tick > res.loopTick || (c.tick === res.loopTick && c.pos >= res.loopPos));
       items.splice(at < 0 ? items.length : at, 0, { tick: res.loopTick, pos: res.loopPos, len: 0, loop: true });
     }
+    // A note crossing a command, the loop point or 256 ticks (one length byte) is split into pieces of the same pitch;
+    // F7 before every piece but the last skips that piece's key-off, so it sounds as one note (parseChannel merges them).
+    const cuts = items.map((c) => c.tick);
+    const pieces: { start: number; end: number; byte: number; tie: boolean }[] = [];
+    for (const n of notes) {
+      let t = n.start;
+      while (t < n.end!) {
+        const cut = Math.min(n.end!, t + 256, ...[...cuts, ...n.ties].filter((c) => c > t && c < n.end!));
+        pieces.push({ start: t, end: cut, byte: n.byte, tie: cut < n.end! });
+        t = cut;
+      }
+    }
+    const emit = (n: (typeof pieces)[number]): void => {
+      restTo(n.start);
+      if (n.tie) out.push(0xF7);
+      out.push(n.byte, n.end - n.start - 1);
+      cursor = n.end;
+    };
     let loopAt = -1;
     let ni = 0;
     for (const c of items) {
-      while (ni < notes.length && notes[ni].start < c.tick) {
-        const n = notes[ni++];
-        restTo(n.start);
-        out.push(n.byte, n.end! - n.start - 1);
-        cursor = n.end!;
-      }
+      while (ni < pieces.length && pieces[ni].start < c.tick) emit(pieces[ni++]);
       restTo(c.tick);
       if (c.loop) loopAt = out.length;
       else for (let k = 0; k < c.len; k++) out.push(source[c.pos + k]);
     }
-    for (; ni < notes.length; ni++) { const n = notes[ni]; restTo(n.start); out.push(n.byte, n.end! - n.start - 1); cursor = n.end!; }
+    for (; ni < pieces.length; ni++) emit(pieces[ni]);
     restTo(res.totalTicks);
     if (loopAt >= 0) { const off = loopAt - (out.length + 3); out.push(0xF1, (off >> 8) & 0xFF, off & 0xFF); }
     else out.push(source[res.endPos], source[res.endPos + 1], source[res.endPos + 2]);
@@ -791,5 +843,5 @@ export function rebuildMDXChannels(source: Uint8Array, target: Uint8Array, patte
     bytes = next;
     rebuilt.push(ch);
   }
-  return { bytes, rebuilt, refused };
+  return { bytes, rebuilt, refused, droppedOffs };
 }

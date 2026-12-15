@@ -135,6 +135,88 @@ describe('MDX 1943kaia.mdx', () => {
     expect(data.length).toBeGreaterThan(orig.length); // the freed time is a rest byte
   }, 60_000);
 
+  // Row 2854 follow-ups. Synthetic 9-track MDX (built as mdxVoices.test.ts does): track A is the one under test.
+  function mdx(trackA: number[]): Uint8Array {
+    const tracks = [trackA, ...Array.from({ length: 8 }, () => [0xF1, 0, 0])];
+    const voice = [1, 0x3A, 0x0F, ...Array.from({ length: 24 }, (_, i) => (i >= 4 && i < 8 ? 0x10 : 0x1F))];
+    const head = [0x54, 0x0D, 0x0A, 0x1A, 0x00];
+    const table: number[] = [];
+    const body: number[] = [];
+    let at = 20; // table is 2 + 9*2 bytes, offsets relative to the table start
+    for (const t of tracks) { table.push(at >> 8, at & 0xFF); body.push(...t); at += t.length; }
+    return new Uint8Array([...head, at >> 8, at & 0xFF, ...table, ...body, ...voice]);
+  }
+  // Track A runs from the body start (table base 5 + 20) to track B's offset (table entry 1, bytes 9-10).
+  const trackA = (bytes: Uint8Array): number[] => [...bytes.subarray(25, 5 + bytes[9] * 256 + bytes[10])];
+  async function reExport(song: Awaited<ReturnType<typeof load>>, name: string) {
+    const r = await exportNativeSong(song);
+    return { r: r!, back: await load(new Uint8Array(r!.data), name) };
+  }
+
+  it('a second note inside 12 ticks gets its own row and its pitch edit saves', async () => {
+    // Notes at ticks 0, 6, 12 (the last 12 ticks long, so its OFF is row 4): 12 ticks per row put two in row 0.
+    const src = mdx([0xFD, 1, 0x90, 5, 0x92, 5, 0x94, 11, 0x17, 0xF1, 0, 0]);
+    const song = await load(src, 'tick6.mdx');
+    expect(grid(song)[0].slice(0, 5)).toEqual([0x90 - 0x80 + 4, 0x92 - 0x80 + 4, 0x94 - 0x80 + 4, 0, 97]);
+    expect(song.initialSpeed).toBe(3); // 6 ticks per row: same row time as 12 ticks at speed 6
+    expect([...(await exportNativeSong(song))!.data]).toEqual([...src]);
+    cellAt(song, 0, 1).note += 3;
+    const want = grid(song);
+    const { r, back } = await reExport(song, 'tick6.mdx');
+    expect(r.warnings).toEqual([]);
+    expect(r.data[src.indexOf(0x92)]).toBe(0x95); // in place: the note byte has an address
+    expect(grid(back)).toEqual(want);
+  }, 60_000);
+
+  it('1943kaia keeps 12 ticks per row (speed 6)', async () => {
+    expect((await load(orig)).initialSpeed).toBe(6);
+  }, 60_000);
+
+  it('a note-off left behind by a deleted note is reported, not silently lost', async () => {
+    const song = await load(orig);
+    const g = grid(song)[0];
+    // note, OFF, note (deleted), OFF: the second OFF then has no note to stop.
+    const k = g.findIndex((n, i) => i > 8 && n > 0 && n <= 96 && g.slice(0, i).reverse().find((m) => m !== 0) === 97
+      && g.slice(i + 1).find((m) => m !== 0) === 97);
+    const off = g.findIndex((m, i) => i > k && m !== 0);
+    cellAt(song, 0, k).note = 0;
+    const want = grid(song);
+    want[0][off] = 0; // MDX has no stand-alone key-off: the export cannot hold it
+    const { r, back } = await reExport(song, '1943kaia.mdx');
+    expect(r.warnings).toEqual(['1 note-off(s) with no sounding note before them were not saved (MDX has no stand-alone key-off)']);
+    expect(grid(back)).toEqual(want);
+  }, 60_000);
+
+  it('a note longer than 256 ticks splits with F7 ties (also across a command) and reads back as one note', async () => {
+    // One 256-tick note, rest, volume at tick 384, rest to 640.
+    const src = mdx([0xFD, 1, 0x90, 0xFF, 0x7F, 0xFB, 0x08, 0x7F, 0x7F, 0xF1, 0, 0]);
+    const song = await load(src, 'long.mdx');
+    expect(grid(song)[0].slice(0, 22).filter((n) => n !== 0)).toEqual([0x90 - 0x80 + 4, 97]);
+    cellAt(song, 0, 21).note = 0;
+    cellAt(song, 0, 45).note = 97; // note now runs 540 ticks
+    const want = grid(song);
+    const { r, back } = await reExport(song, 'long.mdx');
+    expect(r.warnings).toEqual([]);
+    expect(trackA(new Uint8Array(r.data))).toEqual([0xFD, 1, 0xF7, 0x90, 0xFF, 0xF7, 0x90, 0x7F, 0xFB, 0x08, 0x90, 155, 99, 0xF1, 0, 0]);
+    expect(grid(back)).toEqual(want);
+  }, 60_000);
+
+  it('F6/F5/F4 repeats read as unrolled rows; an edit in one pass re-emits the track unrolled', async () => {
+    // F6 3: c, F4 (break on pass 3), d, F5 back. Plays c d c d c.
+    const src = mdx([0xFD, 1, 0xF6, 3, 0, 0x90, 11, 0xF4, 0, 3, 0x92, 11, 0xF5, 0xFF, 0xF6, 0xF1, 0, 0]);
+    const song = await load(src, 'repeat.mdx');
+    const c = 0x90 - 0x80 + 4, d = 0x92 - 0x80 + 4;
+    expect(grid(song)[0]).toEqual([c, d, c, d, c]); // 60 ticks = 5 rows; the song end stops the last note
+    expect([...(await exportNativeSong(song))!.data]).toEqual([...src]);
+    expect(song.uadePatternLayout!.getCellFileOffset!(0, 2, 0)).toBe(-1); // repeated byte: no single address
+    cellAt(song, 0, 2).note = c + 7;
+    const want = grid(song);
+    const { r, back } = await reExport(song, 'repeat.mdx');
+    expect(r.warnings).toEqual([]);
+    expect(trackA(new Uint8Array(r.data))).toEqual([0xFD, 1, 0x90, 11, 0x92, 11, 0x97, 11, 0x92, 11, 0x90, 11, 0xF1, 0, 0]);
+    expect(grid(back)).toEqual(want);
+  }, 60_000);
+
   // Owner 2026-12-15 "caps-lock does not add note off in mdx": the ProTracker scheme had no note-off key (CapsLock was a
   // no-op key-repeat toggle), so useNoteInput never wrote 97 in any format. Every scheme must reach the note-off write.
   it('CapsLock / ` enters note-off for an MDX song under every key scheme', () => {

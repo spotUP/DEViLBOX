@@ -558,6 +558,7 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
       const warnings = [
         ...(unsaved.length > 0 ? [`${unsaved.length} edit(s) on rows with no MDX note byte were not saved`] : []),
         ...rebuilt.refused.map((r) => `Channel ${r.channel + 1} edits not saved: ${r.reason}`),
+        ...(rebuilt.droppedOffs.length > 0 ? [`${rebuilt.droppedOffs.length} note-off(s) with no sounding note before them were not saved (MDX has no stand-alone key-off)`] : []),
       ];
       return { data: rebuilt.bytes, filename: `${baseName}.mdx`, warnings };
     } },
