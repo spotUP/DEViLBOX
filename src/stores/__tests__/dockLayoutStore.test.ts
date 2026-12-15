@@ -1,0 +1,71 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { clampFloatRect, useDockLayoutStore, validateLayouts } from '@stores/useDockLayoutStore';
+import { DOCK_PANELS, dockPanelsOfView } from '@/lib/layout/dockPanels';
+import { MAIN_VIEWS } from '@stores/uiViews';
+
+/** Plan thoughts/shared/plans/2026-12-15-panel-docking.md, phase 1. */
+describe('useDockLayoutStore', () => {
+  beforeEach(() => useDockLayoutStore.setState({ layouts: {} }));
+
+  it('an absent panel is home: the empty store is today\'s layout', () => {
+    expect(useDockLayoutStore.getState().layouts.tracker?.panels.minimap).toBeUndefined();
+  });
+
+  it('every main view has panels in the table', () => {
+    for (const view of MAIN_VIEWS) expect(dockPanelsOfView(view).length, view).toBeGreaterThan(0);
+  });
+
+  it('moves a panel to an allowed zone and back home', () => {
+    const { movePanel } = useDockLayoutStore.getState();
+    movePanel('tracker', 'minimap', { kind: 'dock', zone: 'left', index: 0 });
+    expect(useDockLayoutStore.getState().layouts.tracker?.panels.minimap).toEqual({ kind: 'dock', zone: 'left', index: 0 });
+    movePanel('tracker', 'minimap', null);
+    expect(useDockLayoutStore.getState().layouts.tracker?.panels.minimap).toBeUndefined();
+  });
+
+  it('a disallowed zone or a panel of another view falls back to home', () => {
+    const { movePanel } = useDockLayoutStore.getState();
+    movePanel('tracker', 'minimap', { kind: 'dock', zone: 'top', index: 0 });
+    movePanel('dj', 'minimap', { kind: 'dock', zone: 'left', index: 0 });
+    const { layouts } = useDockLayoutStore.getState();
+    expect(layouts.tracker?.panels.minimap).toBeUndefined();
+    expect(layouts.dj?.panels.minimap).toBeUndefined();
+  });
+
+  it('persisted unknown ids, views and zones are dropped at load', () => {
+    const out = validateLayouts({
+      tracker: { panels: { nope: { kind: 'dock', zone: 'left', index: 0 }, scopes: { kind: 'dock', zone: 'left', index: 0 }, pitch: { kind: 'dock', zone: 'right', index: 2 } }, zoneSizes: { left: 1, middle: 300 } },
+      mixer: { panels: {} },
+    });
+    expect(out.tracker?.panels).toEqual({ pitch: { kind: 'dock', zone: 'right', index: 2 } });
+    expect(Object.keys(out)).toEqual(['tracker']);
+    // clamped up to the largest minimum among panels allowed on the left
+    expect(out.tracker?.zoneSizes.left).toBeGreaterThan(1);
+    expect(out.tracker?.zoneSizes).not.toHaveProperty('middle');
+  });
+
+  it('a float rect is clamped into the viewport at load', () => {
+    const vp = { width: 800, height: 600 };
+    const out = validateLayouts({ tracker: { panels: { 'dub-deck': { kind: 'float', x: 2000, y: -50, w: 5000, h: 10, z: 3 } } } }, vp);
+    const p = out.tracker?.panels['dub-deck'];
+    expect(p).toEqual({ kind: 'float', x: 0, y: 0, w: 800, h: DOCK_PANELS['dub-deck'].minHeight, z: 3 });
+    expect(clampFloatRect('scopes', { x: 790, y: 590, w: 200, h: 100 }, vp)).toEqual({ x: 600, y: 500, w: 200, h: 100 });
+  });
+
+  it('migrates from empty storage to an empty layout', () => {
+    expect(validateLayouts(undefined)).toEqual({});
+    expect(validateLayouts(null)).toEqual({});
+    expect(validateLayouts('garbage')).toEqual({});
+  });
+
+  it('raise puts a float on top; resetView sends the whole view home', () => {
+    const s = useDockLayoutStore.getState();
+    s.movePanel('tracker', 'scopes', { kind: 'float', x: 0, y: 0, w: 300, h: 100, z: 1 });
+    s.movePanel('tracker', 'chop', { kind: 'float', x: 0, y: 0, w: 300, h: 100, z: 2 });
+    s.raise('tracker', 'scopes');
+    const panels = useDockLayoutStore.getState().layouts.tracker?.panels;
+    expect(panels?.scopes?.kind === 'float' && panels.scopes.z).toBe(3);
+    s.resetView('tracker');
+    expect(useDockLayoutStore.getState().layouts.tracker).toBeUndefined();
+  });
+});

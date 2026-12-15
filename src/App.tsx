@@ -83,6 +83,7 @@ import { DJErrorBoundary } from './components/dj/DJErrorBoundary';
 import { TourOverlay } from './components/tour/TourOverlay';
 import { useTourStore } from '@stores/useTourStore';
 import { ViewActiveContext } from '@hooks/useFrameGate';
+import { DockHost } from '@components/layout/dock/DockHost';
 import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 
 // Lazy-loaded components for better startup performance
@@ -1054,6 +1055,7 @@ function App() {
                 {jukeboxOpen && <JukeboxPanel onClose={() => setJukeboxOpen(false)} />}
                 {/* Pattern Editor */}
                 <div className="flex-1 min-h-0 min-w-0 flex flex-col">
+                  <DockHost view="tracker">
                   <TrackerView
                     onShowPatterns={() => togglePatterns()}
                     onShowExport={() => openModal('export')}
@@ -1064,6 +1066,7 @@ function App() {
                     showPatterns={showPatterns}
                     showMasterFX={modalOpen === 'masterFx'}
                   />
+                  </DockHost>
                 </div>
               </div>
             )}
@@ -1075,7 +1078,7 @@ function App() {
                     {/* Kept mounted while DJ mode plays behind another view; its
                         picture loops stop while it is off screen (useFrameGate). */}
                     <ViewActiveContext.Provider value={activeView === 'dj'}>
-                      <DJView />
+                      <DockHost view="dj"><DJView /></DockHost>
                     </ViewActiveContext.Provider>
                   </div>
                 </Suspense>
@@ -1085,7 +1088,7 @@ function App() {
             {activeView === 'vj' && (
               <DJErrorBoundary viewName="VJ">
                 <Suspense fallback={<div className="flex-1 flex items-center justify-center text-text-muted bg-black">Loading VJ...</div>}>
-                  <VJView />
+                  <DockHost view="vj"><VJView /></DockHost>
                 </Suspense>
               </DJErrorBoundary>
             )}
@@ -1093,7 +1096,7 @@ function App() {
             {activeView === 'drumpad' && (
               <DJErrorBoundary viewName="DrumPad">
                 <Suspense fallback={<div className="flex-1 flex items-center justify-center text-text-muted">Loading drum pads...</div>}>
-                  <DrumPadManager />
+                  <DockHost view="drumpad"><DrumPadManager /></DockHost>
                 </Suspense>
               </DJErrorBoundary>
             )}

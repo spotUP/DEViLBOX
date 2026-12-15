@@ -1,0 +1,123 @@
+/**
+ * Moves dockable panels between their home, a dock zone, a floating frame and a
+ * popout WITHOUT remounting them.
+ *
+ * Plan: thoughts/shared/plans/2026-12-15-panel-docking.md, section 4 "Keeping
+ * state while moving". React remounts a portal's children when the portal target
+ * changes, which would reset canvases, worker renderers and scroll positions. So
+ * each panel gets one detached `div` for the life of the view; its children
+ * always portal into that same `div`, and a move re-parents the `div`
+ * (`appendChild`) into the new slot. React never sees the target change.
+ *
+ * `DockHost` wraps one main view and renders no DOM of its own. Slots register
+ * themselves by key: `home:<id>` (where the panel is mounted in the code),
+ * `zone:<zone>` (DockZone, phase 2), `float:<id>` (FloatingPanelFrame, phase 3),
+ * `popout:<id>` (PopOutWindow, phase 4). A placement whose slot is not mounted
+ * falls back to home, so a layout can never make a panel vanish.
+ */
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import type { MainView } from '@stores/uiViews';
+import { useDockLayoutStore } from '@stores/useDockLayoutStore';
+import type { DockPanelId } from '@/lib/layout/dockPanels';
+import { DockHostContext, dockSlotKey, useDockHost, type DockHostApi } from './dockHostContext';
+
+export interface DockHostProps {
+  view: MainView;
+  children: React.ReactNode;
+}
+
+export const DockHost: React.FC<DockHostProps> = ({ view, children }) => {
+  const nodes = useRef(new Map<DockPanelId, HTMLDivElement>());
+  const slots = useRef(new Map<string, HTMLElement>());
+  const [slotsVersion, setSlotsVersion] = useState(0);
+
+  const nodeFor = useCallback((id: DockPanelId) => {
+    let node = nodes.current.get(id);
+    if (!node) {
+      node = document.createElement('div');
+      // No box of its own: the panel's root stays the flex item it is today.
+      node.className = 'contents';
+      node.dataset.dockPanel = id;
+      nodes.current.set(id, node);
+    }
+    return node;
+  }, []);
+
+  const registerSlot = useCallback((key: string, el: HTMLElement | null) => {
+    if (el) slots.current.set(key, el);
+    else slots.current.delete(key);
+    setSlotsVersion((v) => v + 1);
+  }, []);
+
+  const slotFor = useCallback((key: string) => slots.current.get(key), []);
+
+  // Memoised: the context value must stay the same object unless a slot changed, or every panel re-renders.
+  const api = useMemo<DockHostApi>(
+    () => ({ view, nodeFor, slotFor, registerSlot, slotsVersion }),
+    [view, nodeFor, slotFor, registerSlot, slotsVersion],
+  );
+
+  return <DockHostContext.Provider value={api}>{children}</DockHostContext.Provider>;
+};
+
+export interface DockSlotProps {
+  /** `zone:<zone>`, `float:<id>` or `popout:<id>`. */
+  slot: string;
+  className?: string;
+}
+
+/** An element panels can be moved into. It has no React children: the host fills it. */
+export const DockSlot: React.FC<DockSlotProps> = ({ slot, className }) => {
+  const registerSlot = useDockHost()?.registerSlot;
+  const ref = useCallback((el: HTMLDivElement | null) => registerSlot?.(slot, el), [registerSlot, slot]);
+  return <div ref={ref} className={className} data-dock-slot={slot} />;
+};
+
+/** Insert `node` into `slot` ordered by `data-dock-index` (stable for equal indexes). */
+function placeNode(node: HTMLDivElement, slot: HTMLElement, index: number): void {
+  node.dataset.dockIndex = String(index);
+  if (node.parentElement === slot) return;
+  const after = Array.from(slot.children).find(
+    (c) => c instanceof HTMLElement && c !== node && Number(c.dataset.dockIndex ?? 0) > index,
+  );
+  slot.insertBefore(node, after ?? null);
+}
+
+export interface DockedPanelProps {
+  id: DockPanelId;
+  host: DockHostApi;
+  children: React.ReactNode;
+}
+
+/** A panel inside a DockHost: an empty home marker where the code mounts it, the content in the panel's node. */
+export const DockedPanel: React.FC<DockedPanelProps> = ({ id, host, children }) => {
+  const placement = useDockLayoutStore((s) => s.layouts[host.view]?.panels[id]);
+  const homeRef = useRef<HTMLDivElement>(null);
+  const node = host.nodeFor(id);
+  const { slotFor, slotsVersion } = host;
+
+  const place = useCallback(() => {
+    const target = (placement && slotFor(dockSlotKey(id, placement))) || homeRef.current;
+    if (target) placeNode(node, target, placement?.kind === 'dock' ? placement.index : 0);
+  }, [id, node, placement, slotFor]);
+
+  // First placement happens in the home marker's ref, which React attaches before the portal's children run
+  // their layout effects: a panel that measures itself on mount is already in the document.
+  const homeRefCallback = useCallback((el: HTMLDivElement | null) => {
+    homeRef.current = el;
+    if (el) place();
+  }, [place]);
+
+  useLayoutEffect(place, [place, slotsVersion]);
+
+  // The panel unmounted (view switched, panel hidden): take its node out of whichever slot holds it.
+  useEffect(() => () => node.remove(), [node]);
+
+  return (
+    <>
+      <div ref={homeRefCallback} className="contents" data-dock-home={id} />
+      {createPortal(children, node)}
+    </>
+  );
+};

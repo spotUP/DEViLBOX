@@ -18,12 +18,20 @@
  *
  * Off a phone the component renders its children and nothing else — no
  * wrapper element — so the desktop tree is byte-for-byte the layout it was.
+ * The one exception is a panel listed in the dock table
+ * (src/lib/layout/dockPanels.ts) inside a `DockHost`: it renders through
+ * `DockedPanel`, an empty `display: contents` home marker plus a portal into
+ * the panel's persistent node, so it can move without remounting. With no
+ * placement in useDockLayoutStore it sits at home, where it always was.
  */
 import React, { useEffect, useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { useMobilePanelStore } from '@stores/useMobilePanelStore';
 import { BottomSheet } from '@components/ui/BottomSheet';
+import { DockedPanel } from '@components/layout/dock/DockHost';
+import { useDockHost } from '@components/layout/dock/dockHostContext';
+import { DOCK_PANELS, isDockPanelId } from '@/lib/layout/dockPanels';
 
 export type PhoneBehaviour = 'keep' | 'hide' | 'collapse' | 'sheet';
 
@@ -49,6 +57,7 @@ export const ResponsivePanel: React.FC<ResponsivePanelProps> = ({
   children,
 }) => {
   const { isPhone } = useResponsiveSafe();
+  const dockHost = useDockHost();
   const [expanded, setExpanded] = useState(defaultExpanded);
 
   const openPanelId = useMobilePanelStore((s) => s.openPanelId);
@@ -63,6 +72,11 @@ export const ResponsivePanel: React.FC<ResponsivePanelProps> = ({
     registerPanel({ id, title, order });
     return () => unregisterPanel(id);
   }, [isSheet, id, title, order]);
+
+  // Desktop docking: a phone ignores placements (plan section 3, "Phone").
+  if (!isPhone && dockHost && isDockPanelId(id) && DOCK_PANELS[id].view === dockHost.view) {
+    return <DockedPanel id={id} host={dockHost}>{children}</DockedPanel>;
+  }
 
   if (!isPhone || phone === 'keep') return <>{children}</>;
 
