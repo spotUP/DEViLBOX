@@ -65,7 +65,7 @@ describe('SID3 engine saved per song', () => {
     expect(e.getEngine()).toBe(0);
   });
 
-  it('a song switched to DevilSID saves engine 2, loads back as DevilSID, and sounds the same as SID3', async () => {
+  it('a song switched to DevilSID saves engine 2, loads back as DevilSID, and renders deterministically near SID3', async () => {
     const e = await engine();
     e.loadSng(song);
     e.setEngine(2);
@@ -75,12 +75,14 @@ describe('SID3 engine saved per song', () => {
     expect(e.loadSng(devilSong)).toBe(1);
     expect(e.getEngine()).toBe(2);
     expect(Buffer.from(e.saveSng()).equals(Buffer.from(devilSong))).toBe(true);
-    // Phase 0: the DevilSID core is SID3 with inert extension pages, so the rendered output matches exactly.
-    // Each engine renders in a fresh module: a reload in the same module does not restart from identical state.
+    // Phase 1 extensions (non-linear filter, drive, decimator, DC blocker) change the sound, so DevilSID no longer
+    // equals SID3 (measured 2026-12-16: -16.81 vs -16.54 dBFS); sid3host_set_extensions(0) is not exported to JS.
+    // Each render runs in a fresh module: a reload in the same module does not restart from identical state (SID3 too).
     const levelOn = async (engineId: number) => { const x = await engine(); x.loadSng(song); x.setEngine(engineId); x.play(); return x.level(100); };
     const sid3 = await levelOn(1), devil = await levelOn(2);
     expect(sid3).toBeGreaterThan(-60);
-    expect(devil).toBe(sid3);
+    expect(await levelOn(2)).toBe(devil);
+    expect(Math.abs(devil - sid3)).toBeLessThan(3);
   });
 });
 
