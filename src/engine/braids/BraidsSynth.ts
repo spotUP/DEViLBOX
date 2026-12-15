@@ -23,14 +23,29 @@ export const BraidsParam = {
   VOLUME: 8,
 } as const;
 
-/** The models in braids.h, in index order: 6 cane (enum CN_*) then 4 voile (enum VO_*) */
+/**
+ * Model index order. 0..9: braids.h (6 cane, enum CN_*, then 4 voile, enum VO_*). 10..49: upstream Braids
+ * MacroOscillator shapes in kShapes order (braids-wasm/src/braids_macro.cc). Append only: saved songs store the index.
+ */
 export const BRAIDS_MODEL_NAMES = [
   'Pluck', 'Bow', 'Reed', 'Flute', 'Bell', 'Drum',
   'Vosim', 'Vowel', 'Choir', 'Whisper',
+  'Classic Saw', 'Morph', 'Saw Square', 'Sine Triangle', 'Buzz', 'Square Sub', 'Saw Sub',
+  'Square Sync', 'Saw Sync', 'Triple Saw', 'Triple Square', 'Triple Triangle', 'Triple Sine',
+  'Triple Ring Modulation', 'Saw Swarm', 'Saw Comb', 'Toy',
+  'Digital Filter Low Pass', 'Digital Filter Peak', 'Digital Filter Band Pass', 'Digital Filter High Pass',
+  'Vowel Formant', 'Harmonics', 'FM', 'Feedback FM', 'Chaotic Feedback FM',
+  'Kick', 'Cymbal', 'Snare', 'Wavetables', 'Wave Map', 'Wave Line', 'Wave Paraphonic',
+  'Filtered Noise', 'Twin Peaks Noise', 'Clocked Noise', 'Granular Cloud', 'Particle Noise',
+  'Digital Modulation', 'Question Mark',
 ] as const;
 
+/** Models 0..5 are physical models (damping), 6..9 voices (breath), 10+ have no third parameter. */
+export const BRAIDS_NUM_CANE = 6;
+export const BRAIDS_NUM_LOOM = 10;
+
 export interface BraidsConfig {
-  model: number;    // 0..9, index into BRAIDS_MODEL_NAMES
+  model: number;    // index into BRAIDS_MODEL_NAMES
   timbre: number;   // 0..1
   color: number;    // 0..1
   damp: number;     // 0..1: damping (physical models), breath (voices)

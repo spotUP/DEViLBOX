@@ -1,13 +1,21 @@
 cmake_minimum_required(VERSION 3.13)
-project(Braids LANGUAGES C)
+project(Braids LANGUAGES C CXX)
 
 set(CMAKE_C_STANDARD 99)
+set(CMAKE_CXX_STANDARD 11)
 
 add_executable(Braids
   src/braids_synth.c
+  src/braids_macro.cc
+  upstream/braids/macro_oscillator.cc
+  upstream/braids/analog_oscillator.cc
+  upstream/braids/digital_oscillator.cc
+  upstream/braids/resources.cc
+  upstream/stmlib/utils/random.cc
 )
 
-target_include_directories(Braids PRIVATE src)
+# upstream/: Mutable Instruments Braids + stmlib (MIT, Emilie Gillet), see upstream/SOURCE.txt and upstream/LICENSE
+target_include_directories(Braids PRIVATE src upstream)
 
 # Output to public/braids/
 set(OUTPUT_DIR "${CMAKE_SOURCE_DIR}/../public/braids")

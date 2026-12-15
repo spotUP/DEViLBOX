@@ -11,8 +11,16 @@ float braids_sr = 48000.0f;
 
 #include "braids.h"
 
+/* braids_macro.cc: upstream Braids MacroOscillator shapes, models NLOOM.. */
+int bm_num_shapes(void);
+void *bm_create(void);
+void bm_destroy(void *h);
+void bm_strike(void *h);
+void bm_config(void *h, int shape, float note, float timbre, float color);
+void bm_render(void *h, float *out, int n, float sample_rate);
+
 enum {
-    BP_MODEL,      /* 0..9: pluck bow reed flute bell drum (cane), vosim vowel choir whisper (voile) */
+    BP_MODEL,      /* 0..9: pluck bow reed flute bell drum (cane), vosim vowel choir whisper (voile); 10..: upstream shapes */
     BP_TIMBRE,     /* 0..1 */
     BP_COLOR,      /* 0..1 */
     BP_DAMP,       /* 0..1: cane damping, voile breath */
@@ -23,14 +31,16 @@ enum {
     BP_VOLUME,
     BP_NUM
 };
-#define BRAIDS_NMODELS (NCANE + NVOILE)
+#define NLOOM (NCANE + NVOILE)
+#define BRAIDS_NMODELS (NLOOM + bm_num_shapes())
 #define NV CN_SLOTS
 
 enum { EV_OFF, EV_ATTACK, EV_DECAY, EV_SUSTAIN, EV_RELEASE };
 
 typedef struct {
     voice_t v;
-    int family;        /* -1 none yet, 0 cane, 1 voile */
+    void *bm;          /* upstream MacroOscillator voice */
+    int family;        /* -1 none yet, 0 cane, 1 voile, 2 upstream */
     int note, held, stage, pos;
     float level, vel;
     uint32_t age;
@@ -53,6 +63,11 @@ static void voice_config(braids_t *s, bvoice_t *b)
     int fam;
     if (m < 0) m = 0;
     if (m >= BRAIDS_NMODELS) m = BRAIDS_NMODELS - 1;
+    if (m >= NLOOM) {
+        b->family = 2;
+        bm_config(b->bm, m - NLOOM, (float)b->note, s->p[BP_TIMBRE], s->p[BP_COLOR]);
+        return;
+    }
     fam = m >= NCANE;
     if (fam != b->family) {
         if (fam) vo_init(&b->v); else cn_init(&b->v);
@@ -76,11 +91,20 @@ void *braids_create(float sample_rate)
         s->vc[i].v.rng = 0x9E3779B9u ^ (uint32_t)(i * 2654435761u) ^ 1u;
         s->vc[i].family = -1;
         s->vc[i].note = -1;
+        s->vc[i].bm = bm_create();
+        if (!s->vc[i].bm) { while (i--) bm_destroy(s->vc[i].bm); free(s); return 0; }
     }
     return s;
 }
 
-void braids_destroy(void *h) { free(h); }
+void braids_destroy(void *h)
+{
+    braids_t *s = (braids_t *)h;
+    int i;
+    if (!s) return;
+    for (i = 0; i < NV; i++) bm_destroy(s->vc[i].bm);
+    free(s);
+}
 
 void braids_note_on(void *h, int note, int velocity)
 {
@@ -98,10 +122,11 @@ void braids_note_on(void *h, int note, int velocity)
         for (i = 1; i < NV; i++)
             if (s->vc[i].age < b->age) b = &s->vc[i];
     }
+    b->note = note;
     voice_config(s, b);
     b->v.c.freq = 440.0f * exp2f((float)(note - 69) * (1.0f / 12.0f));
-    if (b->family) vo_strike(&b->v); else cn_strike(&b->v, 1);
-    b->note = note;
+    if (b->family == 2) bm_strike(b->bm);
+    else if (b->family) vo_strike(&b->v); else cn_strike(&b->v, 1);
     b->held = 1;
     b->vel = (float)velocity * (1.0f / 127.0f);
     b->stage = EV_ATTACK;
@@ -198,6 +223,18 @@ void braids_process(void *h, float *outL, float *outR, int n)
         while (done < n && b->stage != EV_OFF) {
             int m = n - done;
             float g = b->vel * s->p[BP_VOLUME];
+            if (b->family == 2 || (int)(s->p[BP_MODEL] + 0.5f) >= NLOOM) {
+                if (m > SUB) m = SUB;
+                voice_config(s, b);
+                if (b->family == 2) {
+                    bm_render(b->bm, buf, m, braids_sr);
+                    for (k = 0; k < m; k++)
+                        outL[done + k] += buf[k] * env_step(s, b) * g;
+                    done += m;
+                    continue;
+                }
+                b->pos = 0;  /* switched back to a braids.h model mid-note */
+            }
             if (b->pos == 0) {                   /* control rate: knobs into the engine, prep, chunk */
                 voice_config(s, b);
                 if (b->family) { vo_prep(&b->v); vo_chunk(&b->v); }
