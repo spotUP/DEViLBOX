@@ -20,12 +20,13 @@ export type AcidPassBand = 'low' | 'lowBand' | 'band';
 export const ACID_PASS_BANDS: readonly AcidPassBand[] = ['low', 'lowBand', 'band'];
 /** $D418 filter type bits as the GoatTracker filter table writes them (left byte $80 + bits): low $10, band $20. */
 export const ACID_PASS_BAND_BITS: Record<AcidPassBand, number> = { low: 0x10, lowBand: 0x30, band: 0x20 };
-export type AcidEnvelope = 'fall' | 'rise' | 'riseFall';
-export const ACID_ENVELOPES: readonly AcidEnvelope[] = ['fall', 'rise', 'riseFall'];
+export type AcidEnvelope = 'fall' | 'rise' | 'riseFall' | 'wah';
+export const ACID_ENVELOPES: readonly AcidEnvelope[] = ['fall', 'rise', 'riseFall', 'wah'];
 
 export interface AcidConfig {
   passBand: AcidPassBand;
-  /** fall = the 303 envelope. rise = the cutoff climbs to the peak and stays (scream). riseFall = climbs, then the 303 fall. */
+  /** fall = the 303 envelope. rise = the cutoff climbs to the peak and stays (scream). riseFall = climbs, then the 303 fall.
+   *  wah = the cutoff swings base .. peak .. base in a loop for as long as the note sounds; Rise is the time of one half swing. */
   envelope: AcidEnvelope;
   /** Rise time 0..1, 20 ms .. 2 s (the Decay knob law). */
   rise: number;
@@ -111,9 +112,15 @@ export function applyAcid(patch: Sid303Patch, cfg: Sid303Config, acid: AcidConfi
     const fall = filterProgramValues(rows);
     const peak = fall[0], base = fall[fall.length - 1];
     const rising = acid.envelope !== 'fall' && (accent || !acid.accentOnly) && peak > base;
+    const peakRes = Math.min(15, res + (accent ? boost : 0));
+    if (rising && acid.envelope === 'wah') {
+      // One resonance for the whole loop keeps it a single segment, so the jump to the first row restarts the swing.
+      const half = Math.max(1, Math.round((riseMs * fps) / 1000));
+      const swing = [base, ...ramp(base, peak, half), ...ramp(peak, base, half).slice(0, -1)];
+      return { ...acidFilterRows(swing, ACID_PASS_BAND_BITS[acid.passBand], peakRes, peakRes, voiceMask), loop: true };
+    }
     const rise = rising ? acidRiseCurve(base, peak, riseMs, fps) : [];
     const values = !rising ? fall : acid.envelope === 'rise' ? rise : [...rise, ...fall.slice(1)];
-    const peakRes = Math.min(15, res + (accent ? boost : 0));
     return acidFilterRows(values, ACID_PASS_BAND_BITS[acid.passBand], peakRes, Math.min(peakRes, tail + (accent ? boost : 0)), voiceMask);
   };
   // Wave table: left $10..$DF is a waveform row; keep its gate bit, switch sawtooth and pulse on together.
@@ -124,14 +131,14 @@ export function applyAcid(patch: Sid303Patch, cfg: Sid303Config, acid: AcidConfi
 }
 
 const hex2 = (v: number) => Math.round(clamp01(v) * 255).toString(16).toUpperCase().padStart(2, '0');
-/** Acid mode as the name of the fourth instrument: "303S rrppttaaXY" (four knobs, X = pass band + 3 * envelope, Y = sawPulse + 2 * accentOnly). */
+/** Acid mode as the name of the fourth instrument: "303S rrppttaaXY" (four knobs, X = pass band + 3 * envelope as one hex digit, Y = sawPulse + 2 * accentOnly). */
 export const acidName = (a: AcidConfig) =>
-  `303S ${ACID_KNOB_KEYS.map(k => hex2(a[k])).join('')}${ACID_PASS_BANDS.indexOf(a.passBand) + 3 * ACID_ENVELOPES.indexOf(a.envelope)}${(a.sawPulse ? 1 : 0) + (a.accentOnly ? 2 : 0)}`;
+  `303S ${ACID_KNOB_KEYS.map(k => hex2(a[k])).join('')}${(ACID_PASS_BANDS.indexOf(a.passBand) + 3 * ACID_ENVELOPES.indexOf(a.envelope)).toString(16).toUpperCase()}${(a.sawPulse ? 1 : 0) + (a.accentOnly ? 2 : 0)}`;
 export function parseAcidName(name: string | undefined): AcidConfig | undefined {
-  const m = /^303S ([0-9A-F]{8})([0-8])([0-3])$/.exec(name ?? '');
+  const m = /^303S ([0-9A-F]{8})([0-9AB])([0-3])$/.exec(name ?? '');
   if (!m) return undefined;
   const [rise, pulseWidth, tailResonance, accentResonance] = m[1].match(/../g)!.map(h => parseInt(h, 16) / 255);
-  const x = Number(m[2]), y = Number(m[3]);
+  const x = parseInt(m[2], 16), y = Number(m[3]);
   return { rise, pulseWidth, tailResonance, accentResonance, passBand: ACID_PASS_BANDS[x % 3], envelope: ACID_ENVELOPES[Math.floor(x / 3)], sawPulse: (y & 1) === 1, accentOnly: (y & 2) === 2 };
 }
 
@@ -153,6 +160,8 @@ export const ACID_MODES: readonly AcidMode[] = [
   mode('Sound', 'Hard Acid', { waveform: 'square', cutoff: reg(10), resonance: 1, envMod: 0.4, decay: 0.2, accent: 0.4, gateLength: 0.6 }, { passBand: 'lowBand', pulseWidth: 0.2, accentResonance: 0.3 }),
   mode('Sound', 'Industrial Acid', { waveform: 'saw', cutoff: reg(24), resonance: 1, envMod: 0.5, decay: 0.3, accent: 0.5 }, { passBand: 'band', sawPulse: true, pulseWidth: 0.45 }),
   mode('Sound', 'Experimental SID Acid', { waveform: 'square', cutoff: reg(8), resonance: 1, envMod: 0.6, decay: 0.6, accent: 0.4 }, { passBand: 'band', pulseWidth: 0.05, envelope: 'riseFall', rise: 0.5, tailResonance: 0.25 }),
+  // Filter loop of LMan's Rivalry "Wahbass" (cutoff 4 .. 132 .. 4 in 8 frames); waveform and envelope stay the SID 303's.
+  mode('Sound', 'Wah Bass', { waveform: 'saw', cutoff: reg(4), resonance: 1, envMod: 1, decay: 0.39, accent: 0.125 }, { envelope: 'wah', rise: 0.3 }),
   mode('Squelch', 'Deep Bubbling Squelch', { waveform: 'saw', cutoff: reg(1), resonance: 1, envMod: 0.08, decay: 0.3, accent: 0.08 }, { passBand: 'lowBand', tailResonance: 0.25 }),
   mode('Squelch', 'Sharp Rubbery Squelch', { waveform: 'square', cutoff: reg(4), resonance: 1, envMod: 0.35, decay: 0.2, accent: 0.2 }, { passBand: 'lowBand', pulseWidth: 0.45 }),
   mode('Squelch', 'Nasal Squelch', { waveform: 'square', cutoff: reg(10), resonance: 1, envMod: 0.15, decay: 0.3, accent: 0.15 }, { passBand: 'band', pulseWidth: 0.2 }),

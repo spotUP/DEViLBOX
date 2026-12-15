@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { compileSid303, compileSidDrumKit, DEFAULT_SID303, SID303_GATETIMER, sid303CutoffCurve, type Sid303Rows } from '../sid303';
+import { ACID_MODES, acidName, parseAcidName } from '../sid303AcidModes';
 
 const DIR = join(__dirname, '../../../../public/gtultra');
 const SR = 48000, TICK = SR / 50;
@@ -27,7 +28,7 @@ async function trace(cells: Cells = [
   [[24, 2], null, [24, 1], null, null, null, null, null],
   [null, null, null, null, [24, 5], null, null, null],
   [null, [60, 6], null, [60, 7], null, [60, 8], null, null],
-]): Promise<Frame[]> {
+], cfg = DEFAULT_SID303): Promise<Frame[]> {
   const m = await load();
   const c = m.cwrap.bind(m);
   c('gt_init', null, ['number', 'number'])(SR, 1);
@@ -38,7 +39,7 @@ async function trace(cells: Cells = [
   const put = (t: number, r: Sid303Rows | null) => {
     if (!r) return 0;
     const start = next[t];
-    r.left.forEach((l, i) => setT(t, start - 1 + i, l, r.right[i]));
+    r.left.forEach((l, i) => setT(t, start - 1 + i, l, r.loop && i === r.left.length - 1 ? start : r.right[i]));
     next[t] += r.left.length;
     return start;
   };
@@ -52,7 +53,7 @@ async function trace(cells: Cells = [
     tp(ins, 1, put(1, pulse));
     tp(ins, 2, put(2, v.filter));
   };
-  const patch = compileSid303(DEFAULT_SID303, 1, 1);
+  const patch = compileSid303(cfg, 1, 1);
   patch.voices.forEach((v, i) => setIns(1 + i, v, patch.pulse));
   compileSidDrumKit().forEach((v, i) => setIns(5 + i, v, v.pulse));
   const pat = c('gt_get_pattern_ptr', 'number', ['number']);
@@ -131,6 +132,15 @@ describe('LMan replication (8580, 50 Hz trace)', () => {
     expect(f.slice(acc + 1, acc + 9).map((x) => x.cut)).toEqual([42, 28, 14, 11, 8, 4, 1, 1]);
     expect(f.slice(acc + 13, acc + 21).map((x) => x.cut)).toEqual([26, 20, 14, 11, 8, 4, 1, 1]);
     expect(f.slice(acc + 25, acc + 33).every((x) => x.cut === 1)).toBe(true); // command 3 row: filter program not restarted
+  }, 30000);
+
+  it('wah loop: the cutoff swings 4 .. 132 .. 4 every 8 frames while the note sounds (Rivalry Wahbass filter loop)', async () => {
+    const wah = ACID_MODES.find((m) => m.name === 'Wah Bass')!;
+    const f = await trace([[[24, 1], null, null, null, null, null, null, null]], { ...DEFAULT_SID303, ...wah.knobs, acid: wah.acid });
+    const on = f.findIndex((x) => x.ctl[0] & 1);
+    const swing = [4, 36, 68, 100, 132, 100, 68, 36];
+    expect(f.slice(on + 1, on + 25).map((x) => x.cut)).toEqual([...swing, ...swing, ...swing]);
+    expect(parseAcidName(acidName(wah.acid))?.envelope).toBe('wah'); // fourth envelope: the name digit is hexadecimal
   }, 30000);
 
   it('kick: test-bit init, noise click, triangle drop B-2 -> G-1, low pass 48 falling; hats: short unfiltered noise gates', async () => {

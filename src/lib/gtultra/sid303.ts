@@ -81,7 +81,8 @@ export function hzToCutoffRegister(hz: number, model: SidChipModel): number {
   return c[c.length - 1][0];
 }
 
-export interface Sid303Rows { left: number[]; right: number[] }
+/** `loop`: the closing $FF row jumps back to the first row of the program (the pointer is known at install time). */
+export interface Sid303Rows { left: number[]; right: number[]; loop?: boolean }
 export interface Sid303Voice { ad: number; sr: number; firstwave: number; wave: Sid303Rows; filter: Sid303Rows }
 export interface Sid303Patch {
   /** normal, accent, normal held, accent held */
@@ -431,7 +432,7 @@ export function installSid303(firstSlot: number, cfg: Sid303Config, voice = 0): 
 
 /** One GoatTracker instrument from a compiled voice (tables where free), named. */
 function writeGTVoice(slot: number, v: Sid303Voice | SidDrumVoice, pulse: Sid303Rows | null, name: string, gatetimer = SID303_GATETIMER) {
-  const program = (rows: Sid303Rows) => () => rows;
+  const program = (rows: Sid303Rows) => (ptr: number) => (rows.loop ? { left: rows.left, right: [...rows.right.slice(0, -1), ptr] } : rows);
   const a = createGoatTrackerAdapter(slot);
   a.writeInstrument({ ad: v.ad, sr: v.sr, firstwave: v.firstwave, gatetimer, vibdelay: 0 });
   a.writeProgram('wave', v.wave.left.length, program(v.wave));

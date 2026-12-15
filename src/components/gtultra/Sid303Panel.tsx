@@ -23,7 +23,7 @@ const ACID_KNOBS: Array<[AcidKnobKey, string]> = [
   ['rise', 'Rise Time'], ['pulseWidth', 'Pulse Width'], ['tailResonance', 'Tail Resonance'], ['accentResonance', 'Accent Resonance'],
 ];
 const PASS_BAND_LABELS = { low: 'Low Pass', lowBand: 'Low Pass + Band Pass', band: 'Band Pass' } as const;
-const ENVELOPE_LABELS = { fall: 'Fall', rise: 'Rise', riseFall: 'Rise Then Fall' } as const;
+const ENVELOPE_LABELS = { fall: 'Fall', rise: 'Rise', riseFall: 'Rise Then Fall', wah: 'Wah Loop' } as const;
 const ACID_MODE_OPTIONS = (['Sound', 'Squelch', 'Scream'] as const).map((group) => ({
   label: group === 'Sound' ? 'Sound Modes' : group === 'Squelch' ? 'Squelches' : 'Screams',
   options: ACID_MODES.filter((m) => m.group === group).map((m) => ({ value: m.name, label: m.name })),
