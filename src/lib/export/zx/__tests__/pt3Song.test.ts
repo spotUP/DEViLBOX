@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { furnaceToPt3, buildZxPt3Tap, nearestBake, autoEnvPeriod, autoEnvPt3 } from '../pt3Song';
+import { pt3NoteTable, ZX_PT3_CLOCK } from '../../vectrex/pt3Tables';
 import type { FurnaceModule } from '../../../import/formats/FurnaceSongParser';
 
 /** One AY song, one order, one pattern: C-4 on channel 0 with instrument 0, nothing elsewhere. */
@@ -221,6 +222,23 @@ describe('furnaceToPt3', () => {
     expect(len - loop).toBe(6); // one re-hit period: 2 rows of 3 ticks at 50 Hz
     expect(len).toBeLessThan(32 * 3);
     expect(vols.slice(loop)).toEqual([11, 7, 3, 0, 0, 0]);
+  });
+  it('plays a note past B-8 at the depacked PT3 table period plus the sample shift, not the float period (Drifting in Colour hi-hat, note 108)', () => {
+    const mod = tinyModule();
+    const rows = (mod.patterns.get('0_0_0') as unknown as { rows: { note: number }[] }).rows;
+    rows[0].note = 108;
+    const m = furnaceToPt3(mod).module;
+    const table = pt3NoteTable(m, ZX_PT3_CLOCK);
+    const want = Math.round(ZX_PT3_CLOCK / (16 * 440 * 2 ** ((108 - 57) / 12)));
+    const shifts: number[] = [];
+    for (let i = 1; i < 32; i++) {
+      const at = m[105 + 2 * i] | (m[106 + 2 * i] << 8);
+      if (!at) continue;
+      const tone = m[at + 4] | (m[at + 5] << 8);
+      if (tone) shifts.push(tone >= 0x8000 ? tone - 0x10000 : tone);
+    }
+    expect(shifts.length).toBeGreaterThan(0);
+    expect(shifts.map((s) => table[95] + s)).toContain(want);
   });
   it('rejects a non-AY chip', () => {
     const mod = tinyModule();

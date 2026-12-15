@@ -43,7 +43,12 @@ export function pt3Version(module: Uint8Array): number {
 
 /** 96 note periods Bulba's player uses for this module (header table byte 99), scaled to clock. */
 export function pt3NoteTable(module: Uint8Array, clock = ZX_PT3_CLOCK): number[] {
-  const e = NT_DATA[(module[99] & 3) * 2 + (pt3Version(module) < 4 ? 1 : 0)];
+  return pt3NoteTableFor(module[99], pt3Version(module), clock);
+}
+
+/** The same table from the header's table number and version digit (the exporter picks both before writing the module). */
+export function pt3NoteTableFor(table: number, version: number, clock = ZX_PT3_CLOCK): number[] {
+  const e = NT_DATA[(table & 3) * 2 + (version < 4 ? 1 : 0)];
   const nt: number[] = [];
   for (let o = 0; o < 8; o++) for (let i = 0; i < 12; i++) {
     const base = e.base[i] * 2;

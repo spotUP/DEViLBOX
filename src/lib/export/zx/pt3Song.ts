@@ -19,6 +19,7 @@ import { keyOffClearsArp } from '../furnaceKeyOn';
 import { tapBlock, header, codeBlocks, basicLoader } from './zxTap';
 import { FurnaceSpeeds } from '../furnaceSpeeds';
 import { AY_CLOCK_SEL, ZX_AY_CLOCK, furnaceAyClock } from '../../furnace/ayClock';
+import { pt3NoteTableFor } from '../vectrex/pt3Tables';
 
 export interface Pt3Song { module: Uint8Array; lossy: string[]; channelsWithNotes: boolean[]; frames: number }
 
@@ -76,7 +77,14 @@ export interface AutoEnv { num: number; den: number; fur: number; add: number; k
 /** PT3 envelope period for the period ay.cpp writes when the tone period is x times the note's: the floor happens in
  * Furnace units, then the clock conversion rounds to the nearest PT3 period. */
 export const autoEnvPt3 = (a: AutoEnv, x = 1): number => Math.round((autoEnvPeriod(Math.round(a.fur * x), a.num, a.den) + a.add) * a.k);
-const pt3Period = (t: Tuning, n: number, clock = ZX_CLOCK): number => t.periods[n % 12] * (clock / ZX_CLOCK) / 2 ** Math.floor(n / 12);
+/** Period the player writes for note n: Bulba's depacked table (truncating octave shifts, +-1 corrections), not periods/2^octave. */
+const noteTables = new Map<string, number[]>();
+const pt3Period = (t: Tuning, n: number, clock = ZX_CLOCK): number => {
+  const key = `${t.table}/${t.version}/${clock}`;
+  let nt = noteTables.get(key);
+  if (!nt) noteTables.set(key, (nt = pt3NoteTableFor(t.table, t.version, clock)));
+  return nt[n];
+};
 /** Hz Furnace plays for note nv (C-0 = 0, A-4 = 57), period floor of the 12-bit AY counter included. */
 const furnaceHz = (tuningHz: number, nv: number, ayClock = AY_CLOCK_SEL[0]): number => Math.max(ayClock / (16 * 4095), tuningHz * 2 ** ((nv - 57) / 12));
 /** Table, version and note offset with the smallest worst-case pitch error over the notes the song uses. The residual
