@@ -192,6 +192,8 @@ registerEditableFormat({ formatId: "zoundMonitor", label: "Zound Monitor", newSo
 registerEditableFormat({ formatId: "goattracker", label: "", newSong: { template: "templates/goattracker.sng", name: "GoatTracker Ultra" } });
 registerEditableFormat({ formatId: "furnace", label: "", newSong: { template: "templates/furnace.fur", name: "Furnace" } });
 registerEditableFormat({ formatId: "hively", label: "", newSong: { template: "templates/hively.hvl", name: "HivelyTracker" } });
+// SID Factory II's own New: the editor's default driver (config.ini Editor.Driver.Default), shipped with empty tables.
+registerEditableFormat({ formatId: "sidfactory2", label: "", newSong: { template: "templates/sidfactory2.sf2", name: "SID Factory II" } });
 
 // -- Instrument kinds each format can hold (N14). Formats not listed stay unlocked.
 // Sample-only trackers hold sampled instruments; synth trackers add their own

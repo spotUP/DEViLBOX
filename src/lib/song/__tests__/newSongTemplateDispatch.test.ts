@@ -70,17 +70,20 @@ describe('New Song templates open through the product import without UADE', () =
 
   // Owner 2026-12-15: every editable format with a create path opens a blank song from the wizard. These
   // templates are real songs with every cell cleared, written by the format's own saver (Furnace's WASM
-  // writer, exportAsHively, Klystrack's WASM serializer), with the channel count a new song of that format has.
+  // writer, exportAsHively, Klystrack's WASM serializer; SID Factory II's own default driver), with the channel count a new song of that format has.
   it.each([
     ['furnace', 'Furnace', 6],
     ['hively', 'HVL', 4],
     ['klystrack', 'KT', 4],
+    ['sidfactory2', 'SID', 3],
   ] as const)('%s: the blank opens as its own format with its channel count', async (formatId, format, channels) => {
     const template = listNewSongFormats().find((f) => f.formatId === formatId)!.template;
     const raw = readFileSync(join('public', template));
     const song = await parseModuleToSong(new File([new Uint8Array(raw)], template.split('/').pop()!));
     if (formatId === 'furnace') expect(song.furnaceNative).toBeTruthy();
     else expect(song.format).toBe(format);
+    // SID Factory II reports 'SID' like any C64 dump; its editor and exporter key on sf2StoreData.
+    if (formatId === 'sidfactory2') expect(song.sf2StoreData).toBeTruthy();
     expect(song.numChannels).toBe(channels);
     expect(song.instruments.length, `${template} has no instrument a typed note can play`).toBeGreaterThan(0);
   }, 120_000);
