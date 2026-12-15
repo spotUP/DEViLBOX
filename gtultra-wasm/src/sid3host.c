@@ -56,6 +56,13 @@ static unsigned char patchVal[PATCH_MAX];
 static int patchCount = 0;
 static unsigned char instrFlags[64]; /* bit0 accent, bit1 slide, bit7 the instrument is a 303 slot */
 
+/* Filter type the song patch sets on a voice's first filter (0x9e block); 1 (non-linear state variable) if none. */
+static int patchFiltType(int ch)
+{
+  int a = DSID_EXT_VOICE_BASE + ch * DSID_REGISTERS_PER_CHANNEL + DSID_EXT_FILT_TYPE;
+  for (int i = 0; i < patchCount; i++) if (patchAddr[i] == a && patchVal[i]) return patchVal[i];
+  return 1;
+}
 void sid3host_patch_clear(void) { patchCount = 0; memset(instrFlags, 0, sizeof(instrFlags)); }
 int sid3host_patch_set(int addr, int value)
 {
@@ -178,10 +185,10 @@ static void updateFilter(int chip)
     if (devil && ext)
     {
       /* Engine 2: the knob's drive zone first opens RES_EXT (self-oscillation), then the input drive, on the
-         non-linear filter type 1; SID3's own distortion stays off. */
+         song's filter type (type 1 unless the patch sets one); SID3's own distortion stays off. */
       int d2 = liveDrive[ch] * 2, page = DSID_EXT_VOICE_BASE + ch * DSID_REGISTERS_PER_CHANNEL;
       w(ch, SID3_REGISTER_FILT_DISTORTION, 0);
-      dsid_write(dcore, page + DSID_EXT_FILT_TYPE, routed ? 1 : 0);
+      dsid_write(dcore, page + DSID_EXT_FILT_TYPE, routed ? patchFiltType(ch) : 0);
       dsid_write(dcore, page + DSID_EXT_FILT_RES_EXT, d2 > 255 ? 255 : d2);
       dsid_write(dcore, page + DSID_EXT_FILT_DRIVE_IN, d2 > 255 ? d2 - 255 : 0);
     }

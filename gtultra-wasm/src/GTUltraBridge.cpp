@@ -630,6 +630,8 @@ EMSCRIPTEN_KEEPALIVE int gt_devilsid_patch_set(int addr, int value) { return sid
 EMSCRIPTEN_KEEPALIVE int gt_devilsid_patch_count(void) { return sid3host_patch_count(); }
 EMSCRIPTEN_KEEPALIVE void gt_devilsid_set_instr_flags(int instr, int flags) { sid3host_set_instr_flags(instr, flags); }
 EMSCRIPTEN_KEEPALIVE int gt_devilsid_get_instr_flags(int instr) { return sid3host_get_instr_flags(instr); }
+/* Engine 2 extension pages on (1, default) or off (0 = SID3-identical output): lets a test hear DevilSID as SID3. */
+EMSCRIPTEN_KEEPALIVE void gt_devilsid_set_extensions(int on) { sid3host_set_extensions(on); }
 
 /* Per-voice filtered stems for channel isolation: off until the worklet
  * isolates a voice. Voice v's stem goes to the side its chip is mixed to in

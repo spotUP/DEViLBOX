@@ -14,8 +14,14 @@ import { useGTUltraStore, type GTChipEngine } from '@stores/useGTUltraStore';
 import { notify } from '@stores/useNotificationStore';
 import {
   SID303_VOICE_PANEL_PARAMS, SID303_VOICE_PARAM_KEYS, applySid303VoicePanelChange, foldSid303PanelUpdate, getSid303VoiceKnobs,
-  getSid303VoiceSid, getSid303VoiceVoice, setSid303ChipEngine, setSid303VoiceSid, setSid303VoiceVoice, sid303ChipSet, sid303VoicePanelConfig,
+  getSid303VoiceSid, getSid303VoiceVoice, setSid303ChipEngine, setSid303FilterType, setSid303VoiceSid, setSid303VoiceVoice, sid303ChipSet, sid303VoicePanelConfig,
 } from '@/lib/gtultra/sid303KnobAdapter';
+import { DEVILSID_DEFAULT_FILTER_TYPE, type DevilsidFilterType } from '@/lib/gtultra/sid303';
+
+const FILTER_TYPE_OPTIONS = [
+  { value: '0', label: 'Standard SID3' }, { value: '1', label: 'Non-linear State Variable' },
+  { value: '2', label: 'Transistor Ladder' }, { value: '3', label: 'Diode Ladder' },
+];
 
 export const Sid303VoicePanel: React.FC = () => {
   const sidCount = useGTUltraStore((s) => s.sidCount);
@@ -30,7 +36,8 @@ export const Sid303VoicePanel: React.FC = () => {
   const voice = chipEngine !== 'sid' ? selectedVoice : 0; // SID: one filter per chip, the panel is the whole chip
   const voiceRef = useRef(voice);
   voiceRef.current = voice;
-  const config = sid303VoicePanelConfig(getSid303VoiceKnobs(sid, voice), sid303ChipSet(sid, voice));
+  const chipSet = sid303ChipSet(sid, voice);
+  const config = sid303VoicePanelConfig(getSid303VoiceKnobs(sid, voice), chipSet);
   const configRef = useRef(config);
   configRef.current = config;
   const onPanelChange = useCallback((updates: Parameters<typeof applySid303VoicePanelChange>[1]) => {
@@ -46,6 +53,10 @@ export const Sid303VoicePanel: React.FC = () => {
         <span>{chipEngine !== 'sid' && 'SID3 and DevilSID: every voice has its own filter; the knobs move the chosen voice only. '}Voice knobs: Cutoff and Resonance shift every SID 303 on this SID chip live (center = the song as written; Cutoff = up to 3 octaves each way). Resonance above 70 %: band pass squelch, above 90 %: scream (quieter), live only. Above 95 %: fake self-oscillation, a triangle on a free voice of this chip that follows the cutoff, ring-modulated grit above 97.5 %; off when the song uses all three voices of the chip (no voice is taken from the song). The other lit knobs change every SID 303 on this chip from the next note.</span>
         <CustomSelect value={chipEngine} onChange={(v) => { void setSid303ChipEngine(v as GTChipEngine).catch((e: unknown) => notify.error(`Engine switch not saved: ${e instanceof Error ? e.message : String(e)}`)); }} title="Sound chip core for this song"
           options={[{ value: 'sid', label: 'SID' }, { value: 'sid3', label: 'SID3' }, { value: 'devilsid', label: 'DevilSID' }]} />
+        {chipEngine === 'devilsid' && chipSet && (
+          <CustomSelect value={String(chipSet.filterType ?? DEVILSID_DEFAULT_FILTER_TYPE)} title="DevilSID filter of the SID 303 sets on this voice"
+            onChange={(v) => setSid303FilterType(sid, voice, Number(v) as DevilsidFilterType)} options={FILTER_TYPE_OPTIONS} />
+        )}
         {sidCount > 1 && [0, 1].map((n) => (
           <Button key={n} size="sm" variant={n === sid ? 'primary' : 'default'} onClick={() => pick(n)}>{`SID ${n + 1}`}</Button>
         ))}

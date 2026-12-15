@@ -248,9 +248,28 @@ class GTUltraProcessor extends AudioWorkletProcessor {
       }
 
       case 'setEngine': {
-        // 0 = reSID, 1 = SID3 (sid3host.c); every chip of the song switches
+        // 0 = reSID, 1 = SID3, 2 = DevilSID (sid3host.c); every chip of the song switches
         if (!this.ready || !this.module._gt_set_engine) return;
         this.module._gt_set_engine(msg.engine);
+        break;
+      }
+
+      case 'setDevilsidExtensions': {
+        // engine 2 only: 0 = extension pages off, DevilSID renders exactly as SID3
+        if (!this.ready || !this.module._gt_devilsid_set_extensions) return;
+        this.module._gt_devilsid_set_extensions(msg.on ? 1 : 0);
+        break;
+      }
+
+      case 'devilsidPatchSet': {
+        if (!this.ready || !this.module._gt_devilsid_patch_set) return;
+        this.module._gt_devilsid_patch_set(msg.addr, msg.value);
+        break;
+      }
+
+      case 'devilsidSetInstrFlags': {
+        if (!this.ready || !this.module._gt_devilsid_set_instr_flags) return;
+        this.module._gt_devilsid_set_instr_flags(msg.instr, msg.flags);
         break;
       }
 

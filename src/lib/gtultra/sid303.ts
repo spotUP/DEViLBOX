@@ -48,7 +48,14 @@ export interface Sid303Config {
   /** Accent Volume (0..1, absent or 0 = off): normal notes sustain lower by round(value * 14) SID sustain steps, accents
    *  keep sustain E. Off leaves every byte as before. See withAccentVolume. */
   accentVolume?: number;
+  /** DevilSID (engine 2) filter type, register FILT_TYPE: 0 SID3, 1 non-linear state variable, 2 transistor ladder,
+   *  3 diode ladder. Absent = DEVILSID_DEFAULT_FILTER_TYPE (owner decision O4). Other engines ignore it. */
+  filterType?: DevilsidFilterType;
 }
+
+export type DevilsidFilterType = 0 | 1 | 2 | 3;
+/** Owner decision O4 (plan 2026-12-15-devilsid.md): every SID 303 set on DevilSID plays through the diode ladder. */
+export const DEVILSID_DEFAULT_FILTER_TYPE: DevilsidFilterType = 3;
 
 /**
  * Defaults compile to LMan's "Acid" / "Acid Accent" instruments byte for byte ($3LMan-SID-Chip-Club-Menu.sng):
@@ -237,7 +244,7 @@ export function compileSid303(cfg: Sid303Config, model: SidChipModel, voiceMask 
     for (let v = 0; v < 3; v++) {
       if (!(voiceMask & (1 << v))) continue;
       const page = DSID_EXT_VOICE_BASE + v * 64;
-      writes.push([page + DSID_FILT_TYPE, 1], [page + DSID_ENV_DEPTH, sixteenths(cfg.envMod)],
+      writes.push([page + DSID_FILT_TYPE, cfg.filterType ?? DEVILSID_DEFAULT_FILTER_TYPE], [page + DSID_ENV_DEPTH, sixteenths(cfg.envMod)],
         [page + DSID_MENV_D, devilsidTimeRegister(decayMs)], [page + DSID_ACCENT_AMOUNT, sixteenths(cfg.accent)],
         [page + DSID_GLIDE_TIME, devilsidTimeRegister(2 + 160 * cfg.slideTime)]);
     }
@@ -355,7 +362,9 @@ export function sid303Names(cfg: Sid303Config, voice: number): [string, string, 
   const wv = ((cfg.original ? 8 : 0) | (cfg.waveform === 'square' ? 4 : 0) | (voice & 3)).toString(16).toUpperCase();
   // Accent Volume: one trailing hex digit (sustain steps) on name 1, left off when 0 so older names stay as they were.
   const av = accentVolumeSteps(cfg);
-  return [`303L ${k.slice(0, 4).join('')}${av ? av.toString(16).toUpperCase() : ''}`, `303M ${k.slice(4).join('')}${wv}`, cfg.devilFish ? devilFishName(cfg.devilFish) : '303L Slide', cfg.acid ? acidName(cfg.acid) : '303M Slide'];
+  // DevilSID filter type: one trailing digit on name 2, left off for the default so older names stay as they were.
+  const ft = cfg.filterType !== undefined && cfg.filterType !== DEVILSID_DEFAULT_FILTER_TYPE ? String(cfg.filterType) : '';
+  return [`303L ${k.slice(0, 4).join('')}${av ? av.toString(16).toUpperCase() : ''}`, `303M ${k.slice(4).join('')}${wv}${ft}`, cfg.devilFish ? devilFishName(cfg.devilFish) : '303L Slide', cfg.acid ? acidName(cfg.acid) : '303M Slide'];
 }
 
 /** Knobs of a pre-LMan set in the LMan law: same base cutoff and decay time, default envelope and accent depths. */
@@ -375,7 +384,7 @@ function fromLegacyKnobs(old: Sid303Config, model: SidChipModel): Sid303Config {
 export function getSid303(firstSlot: number): { cfg: Sid303Config; voice: number; legacy: boolean } | undefined {
   const { instrumentData: data, sidModel } = useGTUltraStore.getState();
   const a = /^303(L?) ([0-9A-F]{8})([1-9A-E]?)$/.exec(data[firstSlot]?.name ?? '');
-  const b = /^303([AM]) ([0-9A-F]{6})([0-9A-F])$/.exec(data[firstSlot + 1]?.name ?? '');
+  const b = /^303([AM]) ([0-9A-F]{6})([0-9A-F])([0-2]?)$/.exec(data[firstSlot + 1]?.name ?? '');
   const legacy = a?.[1] === '' && b?.[1] === 'A';
   if (!a || !b || (!legacy && !(a[1] === 'L' && b[1] === 'M'))) return undefined;
   const bytes = (a[2] + b[2]).match(/../g)!.map(h => parseInt(h, 16) / 255);
@@ -385,6 +394,7 @@ export function getSid303(firstSlot: number): { cfg: Sid303Config; voice: number
   cfg.waveform = wv & 4 ? 'square' : 'saw';
   if (wv & 8) cfg.original = true;
   if (a[3]) cfg.accentVolume = parseInt(a[3], 16) / 14;
+  if (b[4]) cfg.filterType = Number(b[4]) as DevilsidFilterType;
   return { cfg: legacy ? fromLegacyKnobs(cfg, sidModel as SidChipModel) : cfg, voice: Math.min(2, wv & 3), legacy };
 }
 
@@ -481,8 +491,8 @@ export const SID_DRUM_GATETIMER = 0x02;
 export function installSid303(firstSlot: number, cfg: Sid303Config, voice = 0): number {
   const voiceMask = 1 << voice;
   const names = sid303Names(cfg, voice);
-  const model = useGTUltraStore.getState().sidModel as SidChipModel;
-  const patch = compileSid303(cfg, model, voiceMask);
+  const { sidModel, chipEngine, engine } = useGTUltraStore.getState();
+  const patch = compileSid303(cfg, sidModel as SidChipModel, voiceMask, 50, chipEngine === 'devilsid' ? 2 : 0);
   let speedPtr = useGTUltraStore.getState().instrumentData[firstSlot]?.speedPtr ?? 0;
   const before = getSid303(firstSlot) ? useGTUltraStore.getState().instrumentData[firstSlot + 1] : undefined;
   const accentPtr = before?.filterPtr ?? 0, accentWavePtr = before?.wavePtr ?? 0;
@@ -506,6 +516,12 @@ export function installSid303(firstSlot: number, cfg: Sid303Config, voice = 0): 
   const accent = useGTUltraStore.getState().instrumentData[firstSlot + 1];
   const movedTo = accent?.filterPtr ?? 0;
   if (accentPtr && movedTo && movedTo !== accentPtr) remapAccentCommands(accentPtr, movedTo);
+  // DevilSID: the voice-page writes go into the song patch (saved in .sng block 0x9e), the slot flags mark the 303 notes.
+  // shortcut: leaving DevilSID clears the slot flags but keeps the voice-page writes; the chip ignores them on other engines.
+  if (engine) {
+    for (const [addr, value] of patch.devil?.writes ?? []) engine.devilsidPatchSet(addr, value);
+    for (let i = 0; i < 4; i++) engine.devilsidSetInstrFlags(firstSlot + i, patch.devil?.flags[i] ?? 0);
+  }
   if (accentVolumeSteps(cfg) && accent?.wavePtr) {
     createGoatTrackerAdapter(firstSlot + 1).writeTableByte('wave', 'right', accent.wavePtr - 1, movedTo); // the FA row
     if (accentWavePtr && accent.wavePtr !== accentWavePtr) remapAccentCommands(accentWavePtr, accent.wavePtr, SID303_ACCENT_VOLUME_COMMAND);

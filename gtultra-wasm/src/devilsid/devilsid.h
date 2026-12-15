@@ -204,6 +204,7 @@ typedef struct
     uint8_t type, drive_in, res_ext;
     float g, k, drive_gain; //type 1: prewarped cutoff, damping (negative = self-oscillation), input drive
     float ic1, ic2; //type 1 integrator states
+    float lad[4]; //types 2, 3: ladder stage integrator states (g and k above are the ladder's prewarped cutoff and feedback)
     float cut_oct; //303 modulation in octaves on top of the cutoff register; 0 = SID3 cutoff
 } dsid_filter;
 
@@ -342,6 +343,7 @@ void dsid_clock(DSID* dsid);
 void dsid_set_is_muted(DSID* dsid, uint8_t ch, bool mute);
 void dsid_set_clock_rate(DSID* dsid, uint32_t clock);
 void dsid_free(DSID* dsid);
+void dsid_filter_run(dsid_filter* f, float Vi); //filter types 1-3 (type 0, the SID3 filter, runs inline); one step at clock / 2
 
 #ifdef __cplusplus
 };

@@ -22,4 +22,7 @@ cat "$out/devilsid_phase1_test.txt"
 cc -O2 -I"$src" "$here/devilsid_phase2_test.c" "$out/devilsid.o" -o "$out/devilsid_phase2_test"
 nice -n 19 "$out/devilsid_phase2_test" > "$out/devilsid_phase2_test.txt" || { cat "$out/devilsid_phase2_test.txt"; exit 1; }
 cat "$out/devilsid_phase2_test.txt"
+cc -O2 -I"$fur" -I"$src" "$here/devilsid_phase3_test.c" "$out/sid3.o" "$out/devilsid.o" -lm -o "$out/devilsid_phase3_test"
+nice -n 19 "$out/devilsid_phase3_test" > "$out/devilsid_phase3_test.txt" || { cat "$out/devilsid_phase3_test.txt"; exit 1; }
+cat "$out/devilsid_phase3_test.txt"
 nice -n 19 "$out/devilsid_bench" | tee "$out/devilsid_bench.txt"

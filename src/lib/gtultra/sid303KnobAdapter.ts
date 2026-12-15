@@ -21,7 +21,7 @@
  */
 import { DEFAULT_TB303, type TB303Config } from '@typedefs/instrument';
 import { useGTUltraStore, type GTChipEngine } from '@/stores/useGTUltraStore';
-import { getSid303, installSid303, setSid303Knob, sid303SetsOnChip, type Sid303Config } from './sid303';
+import { getSid303, installSid303, setSid303Knob, sid303SetsOnChip, type DevilsidFilterType, type Sid303Config } from './sid303';
 import { DEFAULT_DEVILFISH, type DevilFishConfig } from './sid303DevilFish';
 import { DEFAULT_ACID, type AcidConfig, type AcidPassBand } from './sid303AcidModes';
 
@@ -148,7 +148,10 @@ export function setSid303VoiceKnob(sid: number, key: Sid303VoiceKnob, value: num
  */
 export async function setSid303ChipEngine(chip: GTChipEngine): Promise<void> {
   const store = useGTUltraStore.getState();
+  const recompile = (store.chipEngine === 'devilsid') !== (chip === 'devilsid');
   store.setChipEngine(chip);
+  // DevilSID compiles a set differently (flat filter program + voice-page writes): rebuild every set across that boundary
+  if (recompile) for (let slot = 1; slot + 3 <= 63; slot++) { const set = getSid303(slot); if (set) installSid303(slot, set.cfg, set.voice); }
   for (let sid = 0; sid < 4; sid++) {
     if (chip !== 'sid') { for (let v = 0; v < 3; v++) setSid303VoiceKnob(sid, 'cutoff', knobs[sid * 3 + v].cutoff, v); continue; }
     // SID has one filter per chip: the voice the panel shows becomes the chip's knobs
@@ -251,6 +254,14 @@ export function foldSid303PanelUpdate(shown: TB303Config, updates: Partial<TB303
  * are written to every SID 303 set on the chip (setSid303Knob for the 303 knobs, installSid303 for waveform,
  * Devil Fish and Acid fields, created from their defaults on first touch, as Sid303Panel does).
  */
+/** DevilSID Filter Type of every SID 303 set the panel's chip and voice play; saved in the set's names and in block 0x9e. */
+export function setSid303FilterType(sid: number, voice: number, filterType: DevilsidFilterType): void {
+  for (const slot of panelSets(sid, voice)) {
+    const known = getSid303(slot);
+    if (known) installSid303(slot, { ...known.cfg, filterType }, known.voice);
+  }
+}
+
 export function applySid303VoicePanelChange(sid: number, updates: Partial<TB303Config>, voice = 0): void {
   const f = updates.filter;
   const k = getSid303VoiceKnobs(sid, voice);

@@ -2505,6 +2505,10 @@ int32_t dsid_adsr_output(DSID* dsid, dsid_channel_adsr* adsr, int32_t input)
 }
 
 #define DSID_SVF_K_MIN (-0.05f)
+//diode ladder (normalised: dy1 = u - 2y1 + y2, dy2 = y1 - 2y2 + y3, dy3 = y2 - 2y3 + y4, dy4 = y3 - y4) loop phase
+//reaches -180 deg at sqrt(10/7) x the stage cutoff, where |y4/u| = 49/901, so it oscillates from feedback 901/49
+#define DSID_DIODE_R 1.1952286f
+#define DSID_DIODE_KCRIT 18.387755f
 
 void dsid_set_filter_settings(DSID* dsid, dsid_filter* filt)
 {
@@ -2531,6 +2535,16 @@ void dsid_set_filter_settings(DSID* dsid, dsid_filter* filt)
     //RES_EXT continues past SID3's Q 4.7 (damping 1/Q) to slightly negative damping: the loop saturator holds the whistle
     float t = (float)filt->res_ext / 255.0f;
     filt->k = filt->_1024_div_Q * (1.0f - t) + DSID_SVF_K_MIN * t;
+    if(filt->type >= 2)
+    {
+        //ladders: the loop oscillates at r x the stage cutoff when the feedback reaches kcrit, so the stage cutoff is
+        //prewarped to cutoff / r and self-oscillation lands on the cutoff. Resonance 0..64 (the 8580 range the host
+        //writes, nibble 15 = 64) gives 0..0.9 kcrit; RES_EXT continues to 1.1 kcrit, where the loop saturator holds the tone.
+        float r = filt->type == 2 ? 1.0f : DSID_DIODE_R, kc = filt->type == 2 ? 4.0f : DSID_DIODE_KCRIT;
+        filt->g = (float)(tan(pi * fc / fs) / r);
+        float kr = 0.9f * kc * (filt->resonance >= 64 ? 1.0f : (float)filt->resonance / 64.0f);
+        filt->k = kr * (1.0f - t) + 1.1f * kc * t;
+    }
     filt->drive_gain = 1.0f + (float)filt->drive_in / 32.0f;
 }
 
@@ -2558,6 +2572,42 @@ static void dsid_svf1(dsid_filter* f, float Vi)
     f->Vhp = hp; f->Vbp = bp; f->Vlp = lp;
 }
 
+//types 2 (transistor ladder, four one-pole stages) and 3 (diode ladder, the stages load each other): trapezoidal
+//integrators solved without the one-sample delay (Thomas solve of the tridiagonal stage matrix), feedback from stage 4
+//through one saturator, so the loop is bounded at any drive. Type 2 taps 24 dB (LP bit), 12 dB (BP) or 18 dB (HP);
+//type 3 is low pass only. Output gain 1 + k/2 gives back part of the bass the feedback takes.
+static void dsid_ladder(dsid_filter* f, float Vi)
+{
+    const float L = 39767.0f, g = f->g;
+    const int diode = f->type == 3;
+    if(f->drive_in) Vi = L * dsid_sat(Vi * f->drive_gain / L);
+    float c[4], a[4], b[4]; //Thomas: modified upper diagonal, solution for the states alone, solution per unit input
+    float m = diode ? 1.0f + 2.0f * g : 1.0f + g;
+    float up = diode ? -g : 0.0f;
+    c[0] = up / m; a[0] = f->lad[0] / m; b[0] = g / m;
+    for(int i = 1; i < 4; i++)
+    {
+        float d = (diode ? (i < 3 ? 1.0f + 2.0f * g : 1.0f + g) : 1.0f + g) + g * c[i - 1];
+        c[i] = i < 3 ? up / d : 0.0f;
+        a[i] = (f->lad[i] + g * a[i - 1]) / d;
+        b[i] = g * b[i - 1] / d;
+    }
+    for(int i = 2; i >= 0; i--) { a[i] -= c[i] * a[i + 1]; b[i] -= c[i] * b[i + 1]; }
+    float u = (Vi - f->k * a[3]) / (1.0f + f->k * b[3]);
+    u = L * dsid_sat(u / L);
+    float y[4];
+    for(int i = 0; i < 4; i++) { y[i] = a[i] + u * b[i]; f->lad[i] = 2.0f * y[i] - f->lad[i]; }
+    int m3 = f->mode & DSID_FILTER_MODES_MASK;
+    float tap = diode || (m3 & DSID_FILTER_LP) ? y[3] : (m3 & DSID_FILTER_BP) ? y[1] : y[2];
+    f->Vlp = tap * (1.0f + 0.5f * f->k); f->Vbp = f->Vhp = 0.0f;
+}
+
+void dsid_filter_run(dsid_filter* f, float Vi)
+{
+    if(f->type >= 2) dsid_ladder(f, Vi);
+    else dsid_svf1(f, Vi);
+}
+
 //extension page -> filter fields of one voice (0..6, 6 = wave channel); EXT_MASTER 0 keeps every field 0
 static void dsid_apply_ext_filters(DSID* dsid, int voice)
 {
@@ -2567,8 +2617,8 @@ static void dsid_apply_ext_filters(DSID* dsid, int voice)
 
     for(int i = 0; i < DSID_NUM_FILTERS; i++)
     {
-        uint8_t type = on && page[DSID_EXT_FILT_TYPE + i] == 1 ? 1 : 0; //types 2, 3 (ladders) not built yet: SID3 filter
-        if(type != filt[i].type) { filt[i].ic1 = filt[i].ic2 = 0; }
+        uint8_t type = on && page[DSID_EXT_FILT_TYPE + i] <= 3 ? page[DSID_EXT_FILT_TYPE + i] : 0; //unknown type: SID3 filter
+        if(type != filt[i].type) { filt[i].ic1 = filt[i].ic2 = 0; memset(filt[i].lad, 0, sizeof(filt[i].lad)); }
         filt[i].type = type;
         filt[i].drive_in = on ? page[DSID_EXT_FILT_DRIVE_IN + i] : 0;
         filt[i].res_ext = on ? page[DSID_EXT_FILT_RES_EXT + i] : 0;
@@ -2909,7 +2959,7 @@ int32_t dsid_process_filters_block(dsid_channel* ch)
         {
             float Vi = ch->filt.filt[i].input;
 
-            if(ch->filt.filt[i].type) dsid_svf1(&ch->filt.filt[i], Vi);
+            if(ch->filt.filt[i].type) dsid_filter_run(&ch->filt.filt[i], Vi);
             else
             {
             float dVbp = (ch->filt.filt[i].w0_ceil_1 * ch->filt.filt[i].Vhp);
@@ -2921,7 +2971,8 @@ int32_t dsid_process_filters_block(dsid_channel* ch)
 
             float Vo;
 
-            switch(ch->filt.filt[i].mode & DSID_FILTER_MODES_MASK)
+            if(ch->filt.filt[i].type >= 2) Vo = (ch->filt.filt[i].mode & DSID_FILTER_MODES_MASK) ? ch->filt.filt[i].Vlp : 0; //ladder: one tap
+            else switch(ch->filt.filt[i].mode & DSID_FILTER_MODES_MASK)
             {
                 case 0x0:
                 default:
@@ -3025,7 +3076,7 @@ int32_t dsid_process_wave_channel_filters_block(dsid_wavetable_chan* ch)
         {
             float Vi = ch->filt.filt[i].input;
 
-            if(ch->filt.filt[i].type) dsid_svf1(&ch->filt.filt[i], Vi);
+            if(ch->filt.filt[i].type) dsid_filter_run(&ch->filt.filt[i], Vi);
             else
             {
             float dVbp = (ch->filt.filt[i].w0_ceil_1 * ch->filt.filt[i].Vhp);
@@ -3037,7 +3088,8 @@ int32_t dsid_process_wave_channel_filters_block(dsid_wavetable_chan* ch)
 
             float Vo;
 
-            switch(ch->filt.filt[i].mode & DSID_FILTER_MODES_MASK)
+            if(ch->filt.filt[i].type >= 2) Vo = (ch->filt.filt[i].mode & DSID_FILTER_MODES_MASK) ? ch->filt.filt[i].Vlp : 0; //ladder: one tap
+            else switch(ch->filt.filt[i].mode & DSID_FILTER_MODES_MASK)
             {
                 case 0x0:
                 default:

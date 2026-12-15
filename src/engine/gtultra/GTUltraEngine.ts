@@ -356,9 +356,24 @@ export class GTUltraEngine {
     this.post({ type: 'setSidModel', model });
   }
 
-  /** Sound chip core for the whole song: 0 = SID (reSID), 1 = SID3 (gt_set_engine). */
+  /** Sound chip core for the whole song: 0 = SID (reSID), 1 = SID3, 2 = DevilSID (gt_set_engine). */
   setEngine(engine: 0 | 1 | 2): void {
     this.post({ type: 'setEngine', engine });
+  }
+
+  /** DevilSID extension pages on/off; off makes engine 2 render exactly as SID3 (gt_devilsid_set_extensions). */
+  setDevilsidExtensions(on: boolean): void {
+    this.post({ type: 'setDevilsidExtensions', on });
+  }
+
+  /** DevilSID song patch: one extension-register write, saved in .sng block 0x9e (gt_devilsid_patch_set). */
+  devilsidPatchSet(addr: number, value: number): void {
+    this.post({ type: 'devilsidPatchSet', addr, value });
+  }
+
+  /** DevilSID note flags of one instrument (bit 7 303 slot, bit 0 accent, bit 1 slide; gt_devilsid_set_instr_flags). */
+  devilsidSetInstrFlags(instr: number, flags: number): void {
+    this.post({ type: 'devilsidSetInstrFlags', instr, flags });
   }
 
   setSidCount(count: number): void {
