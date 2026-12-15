@@ -32,6 +32,8 @@ const OUT = arg('--out');
 const DUMP = arg('--dump')?.split('-').map(Number);
 const BAD = args.includes('--bad'); // print every pitch-bad frame as ch:frame:cents
 const SONGS = path.join(ROOT, 'public/data/songs/furnace', DIR);
+// Owner decision 2026-12-15: songs over one 16 KB bank stay refused; the check passes when the refusal message appears.
+const EXPECTED_REFUSAL: Record<string, RegExp> = { 'ay8910/Second_Addition': /The PT3 module is \d+ bytes; one 16 KB bank holds \d+/ };
 
 type Regs = number[]; // 14 AY registers
 interface ChState { hz: number | null; vol: number; envHz: number | null; shape: number | null; noise: number | null }
@@ -175,10 +177,11 @@ for (const name of names) {
     const pitchOk = pitch.every((d, i) => !song.channelsWithNotes[i] || (d.pitchBad <= PITCH_FAIL_SHARE * d.both && (d.envBad ?? 0) <= PITCH_FAIL_SHARE * Math.max(1, d.envBoth ?? 0)));
     v = { inputHash, pass: got.length >= FRAMES && song.channelsWithNotes.every((n, i) => !n || sounding[i] > 0) && pitchOk, frames: got.length, sounding, hasNotes: song.channelsWithNotes, pitch, lag, lossy: song.lossy, tapBytes: tap.length };
   } catch (e) {
-    v = { inputHash, pass: false, frames: 0, sounding: [], hasNotes: [], error: e instanceof Error ? e.message : String(e) };
+    const error = e instanceof Error ? e.message : String(e);
+    v = { inputHash, pass: EXPECTED_REFUSAL[key(name)]?.test(error) ?? false, frames: 0, sounding: [], hasNotes: [], error };
   } finally { rmSync(dir, { recursive: true, force: true }); }
   results[key(name)] = v;
   writeFileSync(RESULTS, `${JSON.stringify(results, null, 1)}\n`);
   v.pitch?.forEach((d, i) => console.log(`  ch${i} both=${d.both} pitchBad=${d.pitchBad} volBad=${d.volBad} onlyRef=${d.onlyRef} onlyGot=${d.onlyGot} env=${d.envBad ?? 0}/${d.envBoth ?? 0} noiseBad=${d.noiseBad ?? 0} ${d.first ?? ''} ${d.envFirst ?? ''}`));
-  console.log(`${v.pass ? '[OK]' : '[FAIL]'} ${name} frames=${v.frames} sound=${v.sounding.join('/')} notes=${v.hasNotes.map((n) => (n ? 1 : 0)).join('')} lag=${v.lag ?? '-'} lossy=${v.lossy?.length ?? '-'}${v.error ? ` error=${v.error}` : ''}`);
+  console.log(`${v.pass ? '[OK]' : '[FAIL]'} ${name} frames=${v.frames} sound=${v.sounding.join('/')} notes=${v.hasNotes.map((n) => (n ? 1 : 0)).join('')} lag=${v.lag ?? '-'} lossy=${v.lossy?.length ?? '-'}${v.error ? ` error=${v.error}` : ''}${EXPECTED_REFUSAL[key(name)] ? ` (expected refusal${v.error ? '' : ' MISSING'})` : ''}`);
 }
