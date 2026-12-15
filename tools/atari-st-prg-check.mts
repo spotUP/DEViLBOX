@@ -31,6 +31,7 @@ import { packQuartetPrg, quartetPrgRefusal } from '../src/lib/export/atari/quart
 import { quartetStReplay } from '../src/lib/export/atari/quartetStReplay';
 import { findQuartetSamples } from '../src/lib/import/formats/QuartetParser';
 import { loadWebBundle } from '../src/test/wasm/webBundle';
+import { dominantPeriods, tonePeriods } from './atariToneSampling';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const args = process.argv.slice(2);
@@ -47,6 +48,9 @@ const SKIP_VBLS = SFX ? 25 : 300;
 const ST_CLOCK = 8021247; // Hatari ST CPU clock (PAL frame 160256 cycles = 50.05 Hz); the 1/50 s grid drifts against Timer C with anything else
 const PLAY_AT = 254 + 8; // runner length + SNDH play entry
 const CHANGES = 24;
+// Fine reads per sample, 25 us apart: each sample is the period a channel held most in its interval (see dominantPeriods).
+// The reads must be finer than the fastest tone writes (modmate/sitkoyin: one every 190 us).
+const subFor = (hz: number): number => Math.max(1, Math.round(1e6 / hz / 25));
 
 interface Verdict { pass: boolean; na?: boolean; inputHash: string; rateHz: number; measuredHz: number; writes: number; toneValues: number; volValues: number; lateWrites: number; ref: string; note?: string }
 interface Psgplay {
@@ -56,10 +60,10 @@ interface Psgplay {
 }
 const psg = await loadWebBundle<Psgplay>(path.join(ROOT, 'public/psgplay/Psgplay.js'), path.join(ROOT, 'public/psgplay/Psgplay.wasm'), 'createPsgplay');
 
-/** Per channel, the tone periods in the order they change (zeros and repeats dropped). */
+/** Per channel, the tone periods (rows from tonePeriods) in the order they change (zeros and repeats dropped). */
 const changeLists = (snaps: number[][]): number[][] => [0, 1, 2].map((c) => {
   const out: number[] = [];
-  for (const r of snaps) { const p = r[c * 2] | ((r[c * 2 + 1] & 15) << 8); if (p && p !== out[out.length - 1]) out.push(p); }
+  for (const r of snaps) { const p = r[c]; if (p && p !== out[out.length - 1]) out.push(p); }
   return out.slice(0, CHANGES + 4);
 });
 
@@ -71,9 +75,10 @@ function psgplayLists(sndh: Uint8Array, track: number, frames: number, hz: numbe
   m._free(p);
   if (ok !== 1) return [[], [], []];
   const snaps: number[][] = [];
-  for (let f = 0; f < frames && m._psgplay_wasm_step_frame(hz) === 1; f++) { const r = m._psgplay_wasm_get_regs(); snaps.push([...psg.heap().slice(r, r + 16)]); }
+  const sub = subFor(hz);
+  for (let f = 0; f < frames * sub && m._psgplay_wasm_step_frame(hz * sub) === 1; f++) { const r = m._psgplay_wasm_get_regs(); snaps.push(tonePeriods(psg.heap().subarray(r, r + 16))); }
   m._psgplay_wasm_free();
-  return changeLists(snaps);
+  return changeLists(dominantPeriods(snaps, sub));
 }
 
 /** Share of a's first CHANGES entries equal to b's at the best shift (-3..3), or null when a is too short to judge. */
@@ -128,15 +133,24 @@ function check(prg: Uint8Array, rateHz: number, reference: (frames: number, hz: 
     // two emulators start at different times, so the grid is tried at 20 phases 1 ms apart (the best one is kept).
     // Both sides sample at twice the play rate: at 1/50 s a 54 or 59 Hz song (gwem/warpintr, yqn/ohbbaby) loses
     // values held for one play call, which shifts the rest of the psgplay list.
+    // A grid sample is the period each channel held most in its interval (subFor fine reads), on both sides: an instant
+    // read aliases a timer arpeggio faster than the grid (modmate/sitkoyin) differently on each emulator.
     const sampleHz = 2 * (rateHz || 50), gridMs = 1000 / sampleHz;
+    const sub = subFor(sampleHz), fineN = new Array(20).fill(0), pend: number[][][] = Array.from({ length: 20 }, () => []);
     const regs = new Array(16).fill(0), snaps: number[][] = [], grids: number[][][] = Array.from({ length: 20 }, () => []);
     const tone = new Set<number>(), vol = new Set<number>();
     let prevAt = -1, n = 0, late = 0, gridAt = -1;
     for (const w of writes) {
-      if (w.t > startVbl && prevAt >= 0 && w.at - prevAt > ST_CLOCK / 1000) snaps.push([...regs]);
+      if (w.t > startVbl && prevAt >= 0 && w.at - prevAt > ST_CLOCK / 1000) snaps.push(tonePeriods(regs));
       if (w.t > startVbl) {
         if (gridAt < 0) gridAt = w.at;
-        grids.forEach((g, k) => { while (w.at >= gridAt + (g.length * gridMs + k) * (ST_CLOCK / 1000)) g.push([...regs]); });
+        const tp = tonePeriods(regs);
+        grids.forEach((g, k) => {
+          while (w.at >= gridAt + ((fineN[k] * gridMs) / sub + k) * (ST_CLOCK / 1000)) {
+            fineN[k]++; pend[k].push(tp);
+            if (pend[k].length === sub) { g.push(...dominantPeriods(pend[k], sub)); pend[k] = []; }
+          }
+        });
       }
       prevAt = w.at;
       regs[w.reg & 15] = w.val;
