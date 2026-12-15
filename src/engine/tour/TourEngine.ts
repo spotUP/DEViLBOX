@@ -12,6 +12,7 @@ import { useSpeechActivityStore } from '@/stores/useSpeechActivityStore';
 import { useUIStore } from '@/stores/useUIStore';
 import { suppressFormatChecks, restoreFormatChecks } from '@/lib/formatCompatibility';
 import { TOUR_SCRIPT, type TourStep } from './tourScript';
+import { SPOKEN_FORMS, applySpokenForms } from './spokenForms';
 
 // Import the DECtalk worker-based synthesizer directly
 // (we don't create a full DECtalkSynth instrument — just use the worker)
@@ -50,36 +51,14 @@ function synthesizeWav(text: string, voice: number, rate: number): Promise<Uint8
  * Words not in the map pass through to DECtalk's default text-to-speech.
  */
 const PHONEME_MAP: Record<string, string> = {
-  // App / project names
-  'DEViLBOX':     'devil box',
-  'devilbox':     'devil box',
-  'Modland':      'modd land',
-  'HVSC':         'H V S C',
-  'modland':      'modd land',
-  // Synth names
-  'TB-303':       'T B three oh three',
-  'TB303':        'T B three oh three',
-  'TR-808':       'T R eight oh eight',
-  'TR808':        'T R eight oh eight',
-  'TR-909':       'T R nine oh nine',
-  'TR909':        'T R nine oh nine',
-  'DX7':          'D X seven',
-  'DECtalk':      'deck talk',
+  ...SPOKEN_FORMS,
+  // DECtalk-only respellings
   'Amsynth':      'am synth',
   'DuoSynth':     'doo oh synth',
-  // Tech terms
   'WebAssembly':  'web assembly',
   'WASM':         'wasm',
-  'NKS2':         'N K S two',
-  'NKS':          'N K S',
   'MIDI':         'middy',
   'SID':          'sid',
-  'BPM':          'B P M',
-  'VJ':           'V J',
-  'FX':           'effects',
-  'EQ':           'E Q',
-  'DJ':           'D J',
-  'CC':           'C C',
   'Amiga':        'ah mee gah',
   'Commodore':    'comma door',
   // Common mispronunciations
@@ -95,17 +74,14 @@ const PHONEME_MAP: Record<string, string> = {
 };
 
 function phonemize(text: string): string {
-  let result = text;
-  for (const [word, replacement] of Object.entries(PHONEME_MAP)) {
-    // Word-boundary-aware replacement (case-sensitive for acronyms)
-    result = result.replace(new RegExp(`\\b${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g'), replacement);
-  }
-  return result;
+  return applySpokenForms(text, PHONEME_MAP);
 }
 
 interface PreRenderedStep {
   step: TourStep;
   buffer: AudioBuffer | null;  // null if render failed
+  /** Kokoro clip: played without the reverb/echo that suits the DECtalk robot voice */
+  dry: boolean;
   duration: number;            // seconds
 }
 
@@ -113,10 +89,26 @@ const DEFAULT_VOICE = 0;   // Paul
 const DEFAULT_RATE = 220;  // wpm — snappy narration pace
 const DEFAULT_POST_DELAY = 1000;
 
+/** Build-time Kokoro clips (tools/render-tour-narration.ts); a step uses its clip only while the text still matches. */
+const NARRATION_DIR = '/tour/narration/';
+type NarrationManifest = Record<string, { file: string; text: string }>;
+
+async function loadNarrationManifest(): Promise<NarrationManifest> {
+  try {
+    const res = await fetch(`${NARRATION_DIR}manifest.json`);
+    if (!res.ok) return {};
+    return ((await res.json()) as { steps?: NarrationManifest }).steps ?? {};
+  } catch {
+    return {};
+  }
+}
+
 class TourEngine {
   private preRendered: PreRenderedStep[] = [];
   private sourceNode: AudioBufferSourceNode | null = null;
   private gainNode: GainNode | null = null;
+  /** Gate in front of the reverb/echo sends: open for DECtalk steps, closed for Kokoro clips */
+  private fxGateNode: GainNode | null = null;
   private convolverNode: ConvolverNode | null = null;
   private delayNode: DelayNode | null = null;
   private feedbackNode: GainNode | null = null;
@@ -166,6 +158,8 @@ class TourEngine {
 
     // Build FX chain: gainNode → [dry → dest] + [reverbSend → convolver → dest] + [delaySend → delay → feedback loop → dest]
     this.gainNode.connect(toneDestInput);
+    this.fxGateNode = audioContext.createGain();
+    this.gainNode.connect(this.fxGateNode);
 
     // Convolution reverb (algorithmic impulse)
     try {
@@ -173,7 +167,7 @@ class TourEngine {
       this.convolverNode.buffer = this.createReverbImpulse(audioContext, 2.2, 3.0);
       this.reverbSendNode = audioContext.createGain();
       this.reverbSendNode.gain.value = 0.25; // wet amount
-      this.gainNode.connect(this.reverbSendNode);
+      this.fxGateNode.connect(this.reverbSendNode);
       this.reverbSendNode.connect(this.convolverNode);
       this.convolverNode.connect(toneDestInput);
     } catch (err) {
@@ -189,7 +183,7 @@ class TourEngine {
       this.delaySendNode = audioContext.createGain();
       this.delaySendNode.gain.value = 0.2; // echo send level
       // Chain: gain → delaySend → delay → feedback → delay (loop) + delay → dest
-      this.gainNode.connect(this.delaySendNode);
+      this.fxGateNode.connect(this.delaySendNode);
       this.delaySendNode.connect(this.delayNode);
       this.delayNode.connect(this.feedbackNode);
       this.feedbackNode.connect(this.delayNode); // feedback loop
@@ -198,6 +192,7 @@ class TourEngine {
       console.warn('[Tour] Delay setup failed:', err);
     }
 
+    const manifest = await loadNarrationManifest();
     this.preRendered = [];
     for (let i = 0; i < TOUR_SCRIPT.length; i++) {
       if (this.aborted) return;
@@ -206,17 +201,29 @@ class TourEngine {
 
       try {
         if (step.narration.trim().length === 0) {
-          this.preRendered.push({ step, buffer: null, duration: 0 });
+          this.preRendered.push({ step, buffer: null, duration: 0, dry: false });
           continue;
+        }
+        const clip = step.narrator === 'dectalk' ? undefined : manifest[step.id];
+        if (clip && clip.text === step.narration) {
+          try {
+            const res = await fetch(NARRATION_DIR + clip.file);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const buffer = await audioContext.decodeAudioData(await res.arrayBuffer());
+            this.preRendered.push({ step, buffer, duration: buffer.duration, dry: true });
+            continue;
+          } catch (err) {
+            console.warn(`[Tour] Kokoro clip for "${step.id}" unusable, falling back to DECtalk:`, err);
+          }
         }
         const voice = step.voice ?? DEFAULT_VOICE;
         const rate = step.rate ?? DEFAULT_RATE;
         const wavData = await synthesizeWav(step.narration, voice, rate);
         const buffer = await audioContext.decodeAudioData(wavData.buffer.slice(0) as ArrayBuffer);
-        this.preRendered.push({ step, buffer, duration: buffer.duration });
+        this.preRendered.push({ step, buffer, duration: buffer.duration, dry: false });
       } catch (err) {
         console.warn(`[Tour] Failed to render step "${step.id}":`, err);
-        this.preRendered.push({ step, buffer: null, duration: 0 });
+        this.preRendered.push({ step, buffer: null, duration: 0, dry: false });
       }
     }
 
@@ -252,9 +259,10 @@ class TourEngine {
     }
 
     // Cleanup FX nodes
-    for (const node of [this.convolverNode, this.reverbSendNode, this.delaySendNode, this.delayNode, this.feedbackNode]) {
+    for (const node of [this.fxGateNode, this.convolverNode, this.reverbSendNode, this.delaySendNode, this.delayNode, this.feedbackNode]) {
       if (node) { try { node.disconnect(); } catch { /* */ } }
     }
+    this.fxGateNode = null;
     this.convolverNode = null;
     this.reverbSendNode = null;
     this.delaySendNode = null;
@@ -364,7 +372,7 @@ class TourEngine {
   private async playAllSteps(): Promise<void> {
     for (let i = 0; i < this.preRendered.length; i++) {
       if (this.aborted) return;
-      const { step, buffer } = this.preRendered[i];
+      const { step, buffer, dry } = this.preRendered[i];
       const store = useTourStore.getState();
 
       // Update store (including spotlight selector)
@@ -399,7 +407,7 @@ class TourEngine {
       store.setSpeaking(true);
       if (buffer && this.gainNode) {
         this.duckMusic();
-        await this.playBuffer(buffer);
+        await this.playBuffer(buffer, dry);
         this.unduckMusic();
       }
       store.setSpeaking(false);
@@ -422,7 +430,7 @@ class TourEngine {
     }
   }
 
-  private playBuffer(buffer: AudioBuffer): Promise<void> {
+  private playBuffer(buffer: AudioBuffer, dry: boolean): Promise<void> {
     return new Promise<void>((resolve) => {
       if (!this.gainNode || this.aborted) {
         resolve();
@@ -432,6 +440,7 @@ class TourEngine {
       const audioContext = getDevilboxAudioContext();
       const source = audioContext.createBufferSource();
       source.buffer = buffer;
+      this.fxGateNode?.gain.setValueAtTime(dry ? 0 : 1, audioContext.currentTime);
       source.connect(this.gainNode);
       source.onended = () => {
         if (this.sourceNode === source) {

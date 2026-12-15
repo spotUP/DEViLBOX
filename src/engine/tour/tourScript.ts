@@ -16,9 +16,11 @@ export interface TourStep {
   action?: () => Promise<void> | void;
   /** Extra ms to wait after speech finishes (default 1000) */
   postDelay?: number;
-  /** DECtalk voice override (default 0 = Paul) */
+  /** Who speaks this step: a pre-rendered Kokoro clip (default) or live DECtalk */
+  narrator?: 'kokoro' | 'dectalk';
+  /** DECtalk voice override (default 0 = Paul); DECtalk steps only */
   voice?: number;
-  /** DECtalk rate override (default 220) */
+  /** DECtalk rate override (default 220); DECtalk steps only */
   rate?: number;
   /** CSS selector to spotlight/highlight during this step (null = no spotlight) */
   spotlight?: string;
@@ -1315,12 +1317,14 @@ export const TOUR_SCRIPT: TourStep[] = [
   // ── Act 6: Speech Synths (the meta moment) ──────────────────────────────
   {
     id: 'speech-meta',
+    narrator: 'dectalk',
     narration: 'By the way, this voice? DECtalk. Running as WebAssembly. The same voice Stephen Hawking used.',
     showHead: true,
     postDelay: 800,
   },
   {
     id: 'speech-betty',
+    narrator: 'dectalk',
     narration: 'And this is Betty.',
     voice: 1,
     showHead: true,
@@ -1328,6 +1332,7 @@ export const TOUR_SCRIPT: TourStep[] = [
   },
   {
     id: 'speech-harry',
+    narrator: 'dectalk',
     narration: 'And Harry.',
     voice: 2,
     showHead: true,
@@ -1335,6 +1340,7 @@ export const TOUR_SCRIPT: TourStep[] = [
   },
   {
     id: 'speech-paul-back',
+    narrator: 'dectalk',
     narration: 'We also have SAM from the Commodore 64, Pink Trombone, and vintage arcade speech chips.',
     voice: 0,
     showHead: true,

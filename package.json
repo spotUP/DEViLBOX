@@ -183,6 +183,7 @@
     "gh-pages": "^6.3.0",
     "globals": "^16.5.0",
     "happy-dom": "^20.6.1",
+    "kokoro-js": "^1.2.1",
     "node-web-audio-api": "^2.2.0",
     "postcss": "^8.5.6",
     "puppeteer": "^24.39.0",
