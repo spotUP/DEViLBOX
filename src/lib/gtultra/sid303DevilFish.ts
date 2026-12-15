@@ -8,8 +8,8 @@
  *   - Accent Sweep with Fast / Normal / Slow speed: the accent's cutoff RISES for 1 / 3 / 8 frames to a higher
  *     peak before it decays (the plain 303 accent starts at its peak);
  *   - Soft Attack: SID attack nibble on the normal instruments, accents keep attack 0;
- *   - Filter Modulation: the cutoff register alternates +depth / -depth every player frame. That is REGISTER RATE
- *     (25 Hz at 50 frames a second), not the Devil Fish's audio-rate filter FM: GoatTracker writes $D416 once a frame.
+ *   - Filter Modulation: a cutoff raise of `depth` at the note start that fades over FM_FRAMES frames. Not the Devil
+ *     Fish's audio-rate filter FM: GoatTracker writes $D416 once a frame, and alternating it chops the note at 25 Hz.
  * Not done, because the chip or the player cannot (measurements in sid303DevilFish.test.ts and
  * thoughts/shared/research/2026-12-14-sid303-devilfish-results.md): overdrive into the filter, filter tracking,
  * muffler, accent sweep that builds up over consecutive accents.
@@ -39,7 +39,7 @@ export const DEVILFISH_SWEEP_MS: Record<DevilFishSweepSpeed, number> = { fast: 2
 export const devilFishAttackNibble = (softAttack: number) => Math.round(Math.max(0, Math.min(1, softAttack)) * 9);
 /** Filter Modulation depth in cutoff registers each side of the envelope. */
 export const devilFishFmRegisters = (filterFm: number) => Math.round(Math.max(0, Math.min(1, filterFm)) * 32);
-/** Frames the modulation runs from the note start (each modulated frame costs one filter table row). */
+/** Frames the modulation raise takes to fade out from the note start. */
 const FM_FRAMES = 30;
 
 const clampReg = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
@@ -51,11 +51,16 @@ export function devilFishAccentCurve(decayCurve: number[], start: number, sweep:
   return [...Array.from({ length: frames }, (_, f) => clampReg(start + (sweep * f) / frames)), ...decayCurve];
 }
 
-/** Register-rate filter modulation: +depth / -depth on alternate frames for the first FM_FRAMES frames, then the plain curve. */
+/**
+ * Register-rate stand-in for the Devil Fish filter FM: the cutoff is raised by `depth` at the note start and the
+ * raise fades out linearly over FM_FRAMES frames, on top of the plain curve. No per-frame alternation: GoatTracker
+ * writes $D416 once a frame, so any +/- swing is a 25 Hz square on the cutoff; at full resonance it chopped the
+ * note (the -depth frames clamped a dark cutoff to 0, every other frame).
+ */
 export function devilFishModulate(curve: number[], depth: number): number[] {
   if (depth <= 0) return curve;
   const rest = curve[curve.length - 1];
-  const out = Array.from({ length: Math.max(curve.length, FM_FRAMES) }, (_, f) => clampReg((curve[f] ?? rest) + (f >= FM_FRAMES ? 0 : f % 2 ? -depth : depth)));
+  const out = Array.from({ length: Math.max(curve.length, FM_FRAMES) }, (_, f) => clampReg((curve[f] ?? rest) + Math.max(0, depth * (1 - f / FM_FRAMES))));
   out.push(rest); // the program ends on the unmodulated resting cutoff
   return out;
 }

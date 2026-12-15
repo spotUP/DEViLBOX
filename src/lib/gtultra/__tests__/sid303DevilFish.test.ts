@@ -115,7 +115,7 @@ describe('SID 303 Devil Fish (GoatTracker + reSID 8580 measurements)', () => {
     report.push(`accent decay 75 %: accent at base after ${framesToBase(long)} frames, normal note after ${framesToBase(normal)} frames`);
   }, 60000);
 
-  it('soft attack slows the normal note, not the accent; filter modulation alternates the cutoff register every frame', async () => {
+  it('soft attack slows the normal note, not the accent; filter modulation raises the cutoff and fades without chopping the note', async () => {
     const soft = compileSid303(df({ softAttack: 1 }), 1).voices;
     const n = await play(soft, 1), a = await play(soft, 2), hard = await play(compileSid303(DEFAULT_SID303, 1).voices, 1);
     const early = (f: Array<{ rms: number }>) => Math.hypot(...f.slice(0, 3).map(x => x.rms));
@@ -124,8 +124,13 @@ describe('SID 303 Devil Fish (GoatTracker + reSID 8580 measurements)', () => {
     expect(db(early(a), early(hard))).toBeGreaterThan(-1); // accent filter differs a little, the attack does not
     const fm = await play(compileSid303(df({ filterFm: 0.5 }), 1).voices, 1);
     const steps = fm.slice(0, 12).map((x, i) => x.cut - hard[i].cut);
-    report.push(`filter modulation 50 %: cutoff offset per frame ${steps.join(' ')} (25 Hz square at 50 frames a second)`);
-    expect(steps.slice(6)).toEqual([16, -1, 16, -1, 16, -1]); // base 1: -16 clamps at register 0
+    report.push(`filter modulation 50 %: cutoff offset per frame ${steps.join(' ')}`);
+    // Owner: "microstutters" in the Filter Modulation section. A +/- per-frame swing is a 25 Hz square on the
+    // cutoff, and -depth clamped a dark cutoff to 0 every other frame. The raise must never go below the plain
+    // curve and the offset may change by at most 1 register a frame after the note start.
+    expect(steps[0]).toBe(16);
+    expect(steps.every(x => x >= 0)).toBe(true);
+    expect(steps.slice(6).every((x, i) => Math.abs(x - steps[5 + i]) <= 1)).toBe(true);
     expect(fm[40].cut).toBe(1); // back on the resting cutoff when the modulation ends
   }, 60000);
 

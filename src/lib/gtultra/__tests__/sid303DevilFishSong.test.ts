@@ -9,21 +9,22 @@ import { DEVILFISH_PRESETS, type DevilFishConfig } from '../sid303DevilFish';
 import { buildDemoSong, SONG_DIR, tracePositions, type DemoSection } from './sid303DemoSongBuilder';
 
 const SONG = join(SONG_DIR, 'sid303-devilfish.sng');
-// "Devil Fish Classic" knobs: high resonance, enough accent that the accent programs are clearly heard.
-const BASE: Sid303Config = { ...DEFAULT_SID303, ...DEVILFISH_PRESETS[0].knobs };
+// Devil Fish Classic resonance, but a brighter cutoff, more envelope and strong accent: on Classic's dark knobs
+// (cutoff 8/255, accent 0.3) the accent decay and sweeps barely open the filter and cannot be heard.
+const BASE: Sid303Config = { ...DEFAULT_SID303, ...DEVILFISH_PRESETS[0].knobs, cutoff: 40 / 255, envMod: 0.5, accent: 0.85 };
 // Every feature off: the accent decays like a normal note, no sweep, no soft attack, no filter modulation.
 const OFF: DevilFishConfig = { accentDecay: BASE.decay, accentSweep: 0, sweepSpeed: 'normal', softAttack: 0, filterFm: 0 };
 const df = (name: string, d: Partial<DevilFishConfig>): DemoSection => ({ name, cfg: { ...BASE, devilFish: { ...OFF, ...d } } });
 const DEVILFISH_SECTIONS: DemoSection[] = [
   { name: 'Plain 303', cfg: BASE },
   df('Accent Decay (long)', { accentDecay: 0.8 }),
-  df('Accent Sweep fast', { accentSweep: 0.6, sweepSpeed: 'fast' }),
-  df('Accent Sweep normal', { accentSweep: 0.6, sweepSpeed: 'normal' }),
-  df('Accent Sweep slow', { accentSweep: 0.6, sweepSpeed: 'slow' }),
+  df('Accent Sweep fast', { accentSweep: 1, sweepSpeed: 'fast' }),
+  df('Accent Sweep normal', { accentSweep: 1, sweepSpeed: 'normal' }),
+  df('Accent Sweep slow', { accentSweep: 1, sweepSpeed: 'slow' }),
   df('Soft Attack', { softAttack: 0.6 }),
   df('Filter Modulation', { filterFm: 0.6 }),
   df('All combined', { accentDecay: 0.8, accentSweep: 0.5, sweepSpeed: 'slow', softAttack: 0.35, filterFm: 0.4 }),
-  // The sections above share Devil Fish Classic's dark knobs. Last: the Josh Wink "Higher State of Consciousness"
+  // The sections above share BASE. Last: the Josh Wink "Higher State of Consciousness"
   // scream (replaces the Screaming Devil Fish preset, which the filter table has no room for next to it): cutoff and envelope wide open, full resonance and accent, long slow
   // accent sweep, so the filter rings at the top of its range on every accent.
   { name: 'Higher State of Consciousness', cfg: { ...DEFAULT_SID303, cutoff: 0.55, resonance: 1, envMod: 0.85, decay: 0.6, accent: 1,
@@ -55,12 +56,17 @@ describe('SID 303 Devil Fish demo song', () => {
     expect(existsSync(SONG)).toBe(true);
     expect(Buffer.from(readFileSync(SONG)).equals(Buffer.from(bytes))).toBe(true);
     const t = tracePositions(m, c, DEVILFISH_SECTIONS.length * 2);
-    t.forEach((x, pos) => { expect([pos, x.gate303 > 0, x.gateDrum > 0]).toEqual([pos, true, true]); });
+    t.forEach((x, pos) => { expect([pos, x.gate303 > 0, x.gateDrum > 0, x.gateHat > 0]).toEqual([pos, true, true, true]);
+      // Owner: "drums sound cut off". A hat on the kick's channel hard-restarted it after one row (6 frames).
+      expect(x.drumRun, `pos ${pos} kick gate frames`).toBeGreaterThan(6); });
     const sec = (s: number) => t[s * 2]; // first position of a section: the line on A, same notes in every section
     const same = (a: number[], b: number[]) => a.length === b.length && a.every((v, i) => v === b[i]);
     for (const s of [1, 2, 3, 4, 6, 7]) expect([s, same(sec(s).cutoffs, sec(0).cutoffs)]).toEqual([s, false]);
     expect([...sec(5).ad303].some(ad => ad >> 4 > 0)).toBe(true);
     expect([...sec(0).ad303].every(ad => ad >> 4 === 0)).toBe(true);
-    expect(Math.max(...sec(8).cutoffs)).toBeGreaterThan(Math.max(...sec(0).cutoffs) * 2);
+    expect(Math.max(...sec(8).cutoffs)).toBeGreaterThan(Math.max(...sec(0).cutoffs));
+    // Owner: "microstutters" at positions 12-13. Filter Modulation only raises the cutoff over the plain 303: it used to
+    // drop to register 0 every other frame (a 25 Hz chop at full resonance).
+    expect(sec(6).cutoffs.every((v, i) => v >= sec(0).cutoffs[i])).toBe(true);
   }, 60000);
 });

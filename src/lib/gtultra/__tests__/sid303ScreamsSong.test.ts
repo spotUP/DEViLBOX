@@ -39,7 +39,8 @@ describe('SID 303 screams demo song', () => {
     expect(Buffer.from(readFileSync(SONG)).equals(Buffer.from(bytes))).toBe(true);
     const t = tracePositions(m, c, SCREAM_SECTIONS.length * 2);
     t.forEach((x, pos) => {
-      expect([pos, x.gate303 > 0, x.gateDrum > 0]).toEqual([pos, true, true]);
+      expect([pos, x.gate303 > 0, x.gateDrum > 0, x.gateHat > 0]).toEqual([pos, true, true, true]);
+      expect(x.drumRun, `pos ${pos} kick gate frames`).toBeGreaterThan(6); // a hat on the kick's channel cut it after one row
       const acid = SCREAM_SECTIONS[pos >> 1].cfg.acid;
       expect([pos, [...x.filterType]]).toEqual([pos, [acid ? ACID_PASS_BAND_BITS[acid.passBand] : 0x10]]);
     });

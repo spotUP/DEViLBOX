@@ -26,9 +26,12 @@ const LINE: Step[] = [...HALF, [C3, 0, 0], [A3, 1, 0], ...HALF, [E3, 0, 0], [G3,
 export const LINES: Step[][] = [LINE, LINE.map(([n, a, s]) => [n - 4, a, s])];
 export const ROWS = LINE.length;
 
-// Kit voices used (compileSidDrumKit indices): kick, hat, hat tick, hat soft, clap. One voice: kick on 1 and 3, clap on 2 and 4.
+// Kit voices used (compileSidDrumKit indices): kick, hat, hat tick, hat soft, clap. Kick on 1 and 3, clap on 2 and 4 on
+// channel 2; the hats on channel 3. On one channel every hat hard-restarted the kick and clap after one row (owner: "drums
+// sound cut off").
 const KIT_USED = [0, 1, 2, 3, 6];
-const drum = (r: number) => (r % 8 === 0 ? 0 : r % 8 === 4 ? 4 : r % 4 === 2 ? 1 : r === ROWS - 1 ? 3 : r % 2 ? 2 : -1);
+const drum = (r: number) => (r % 8 === 0 ? 0 : r % 8 === 4 ? 4 : -1);
+const hat = (r: number) => (r % 4 === 2 ? 1 : r === ROWS - 1 ? 3 : r % 2 ? 2 : -1);
 
 export interface DemoSection { name: string; cfg: Sid303Config }
 
@@ -74,12 +77,13 @@ export async function buildDemoSong(title: string, sections: DemoSection[]): Pro
   const cell = c('gt_set_pattern_cell', null, ['number', 'number', 'number', 'number', 'number', 'number']);
   const len = c('gt_set_pattern_length', null, ['number', 'number']);
   const order = c('gt_insert_order', null, ['number', 'number', 'number', 'number']);
-  // Patterns 0-5 stay empty (sid303AcidSong.test.ts). 6 = drums, 7 = silent channel 3, 8+ = 303 lines.
+  // Patterns 0-5 stay empty (sid303AcidSong.test.ts). 6 = kick and clap, 7 = hats, 8+ = 303 lines.
   len(6, ROWS); len(7, ROWS);
   for (let r = 0; r < ROWS; r++) {
     const d = drum(r);
     cell(6, r, d >= 0 ? 0x60 + 36 : 0xbd, d >= 0 ? kit[d] : 0, 0, 0);
-    cell(7, r, 0xbd, 0, 0, 0);
+    const h = hat(r);
+    cell(7, r, h >= 0 ? 0x60 + 36 : 0xbd, h >= 0 ? kit[h] : 0, 0, 0);
   }
   cell(6, ROWS, 0xff, 0, 0, 0); cell(7, ROWS, 0xff, 0, 0, 0);
   let pos = 0;
@@ -111,7 +115,8 @@ export async function buildDemoSong(title: string, sections: DemoSection[]): Pro
   return { m, c, bytes: m.HEAPU8.slice(out, out + n) };
 }
 
-export interface PosTrace { gate303: number; gateDrum: number; cutoffs: number[]; filterType: Set<number>; ad303: Set<number> }
+/** drumRun: longest run of gated frames on the kick/clap voice; gateHat: gated frames on the hat voice. */
+export interface PosTrace { gate303: number; gateDrum: number; drumRun: number; gateHat: number; cutoffs: number[]; filterType: Set<number>; ad303: Set<number> }
 /** Plays the built song from position 0 and records per song position what the 303 voice and the filter did. */
 export function tracePositions(m: M, c: M['cwrap'], positions: number): PosTrace[] {
   const regs = c('gt_get_sid_registers', 'number', ['number']);
@@ -120,12 +125,14 @@ export function tracePositions(m: M, c: M['cwrap'], positions: number): PosTrace
   c('gt_play', null, ['number', 'number', 'number'])(0, 0, 0);
   const out: PosTrace[] = [];
   for (let p = 0; p < positions; p++) {
-    const t: PosTrace = { gate303: 0, gateDrum: 0, cutoffs: [], filterType: new Set(), ad303: new Set() };
+    let run = 0;
+    const t: PosTrace = { gate303: 0, gateDrum: 0, drumRun: 0, gateHat: 0, cutoffs: [], filterType: new Set(), ad303: new Set() };
     for (let f = 0; f < ROWS * TEMPO; f++) {
       render(L, R, FRAME);
       const h = m.HEAPU8, rp = regs(0);
       if (f < 2 * TEMPO) continue; // the first rows can still carry the position before
-      t.gate303 += h[rp + 4] & 1; t.gateDrum += h[rp + 11] & 1;
+      t.gate303 += h[rp + 4] & 1; t.gateDrum += h[rp + 11] & 1; t.gateHat += h[rp + 18] & 1;
+      run = h[rp + 11] & 1 ? run + 1 : 0; t.drumRun = Math.max(t.drumRun, run);
       t.cutoffs.push(h[rp + 0x16]); t.filterType.add(h[rp + 0x18] & 0x70); t.ad303.add(h[rp + 5]);
     }
     out.push(t);
