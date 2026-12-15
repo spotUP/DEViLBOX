@@ -1037,20 +1037,37 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
       const c0 = Math.round(pt3Period(tune, Math.max(0, Math.min(95, st.porta.n + held)), clock) - pt3Period(tune, Math.max(0, Math.min(95, st.n + held)), clock) + (tune.version >= 6 ? st.porta.cur : 0));
       st.porta = null;
       if (c0 !== 0) {
-        const run = (d: number, s: number): number[] => {
-          const out: number[] = []; let off = c0, cnt = d;
+        const run = (o0: number, d: number, s: number): number[] => {
+          const out: number[] = []; let off = o0, cnt = d;
           for (let f = 0; f <= n; f++) { out.push(off); if (off !== 0 && --cnt === 0) { cnt = d; off += s; if (Math.sign(off) !== Math.sign(c0)) off = 0; } }
           return out;
         };
-        let top = { bad: Infinity, err: Infinity, d: 1, s: 1 };
-        for (let d = 1; d <= n; d++) for (let a = 1; a <= 255; a++) {
-          const o = run(d, -Math.sign(c0) * a);
-          const nb = want.filter((w, f) => Math.abs(1200 * Math.log2(Math.max(1, b0 + o[f]) / Math.max(1, b0 + w))) > GLISS_REUSE_CENTS).length;
-          const err = want.reduce((acc, w, f) => acc + (o[f] - w) ** 2, 0);
-          if (nb < top.bad || (nb === top.bad && err < top.err)) top = { bad: nb, err, d, s: -Math.sign(c0) * a };
+        const search = (o0: number): { bad: number; err: number; d: number; s: number; c: number } => {
+          let top = { bad: Infinity, err: Infinity, d: 1, s: 1, c: o0 - c0 };
+          for (let d = 1; d <= n; d++) for (let a = 1; a <= 255; a++) {
+            const o = run(o0, d, -Math.sign(c0) * a);
+            const nb = want.filter((w, f) => Math.abs(1200 * Math.log2(Math.max(1, b0 + o[f]) / Math.max(1, b0 + w))) > GLISS_REUSE_CENTS).length;
+            const err = want.reduce((acc, w, f) => acc + (o[f] - w) ** 2, 0);
+            if (nb < top.bad || (nb === top.bad && err < top.err)) top = { ...top, bad: nb, err, d, s: -Math.sign(c0) * a };
+          }
+          return top;
+        };
+        let top = search(c0);
+        // Furnace's 03 moves on tick 0, C_PORTM outputs PrNote + PrSlide first: a glissando on the previous row with
+        // delay = its frame count steps CrTnSl once after its last frame (CH_NOAC), and SETPORT (version 6+) starts
+        // from that (remark_music rows 207, 238: frame 0 was a whole step late).
+        if (prev && tune.version >= 6 && !st.gl && !st.pt && !prev.e.ops.includes(0x01) && !prev.e.ops.includes(0x02)) {
+          const k0 = Math.round(want[0]);
+          for (let o0 = k0 - 3; o0 <= k0 + 3; o0++) {
+            if (o0 === c0 || Math.sign(o0) !== Math.sign(c0) || Math.abs(o0 - c0) > 32767) continue;
+            const t = search(o0);
+            if (t.bad < top.bad || (t.bad === top.bad && top.c !== 0 && t.err < top.err)) top = t;
+          }
+          if (top.c !== 0) prev.e.ops.push(0x01), prev.e.args.unshift(prev.delay, top.c & 0xff, (top.c >> 8) & 0xff);
         }
+        const o0 = c0 + top.c;
         // Frame n is the next row's frame 0: carry the portamento state past this row.
-        st.pt = { off: c0, d: top.d, s: top.s, cnt: top.d };
+        st.pt = { off: o0, d: top.d, s: top.s, cnt: top.d };
         for (let f = 0; f < n && st.pt; f++) if (--st.pt.cnt === 0) {
           st.pt.cnt = st.pt.d; st.pt.off += st.pt.s;
           if (Math.sign(st.pt.off) !== Math.sign(c0)) st.pt = null;
@@ -1058,6 +1075,8 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
         st.cur = 0; st.gl = '';
         return { op: 0x02, args: [top.d, 0, 0, Math.abs(top.s), 0] };
       }
+      // The note byte zeroes CrTnSl before this row's commands: no pre-carry reaches a glissando here.
+      prev = undefined;
     }
     const worstCents = (d: number, s: number): number => Math.max(...want.map((w, f) => Math.abs(1200 * Math.log2(Math.max(1, b0 + s * Math.floor(f / d)) / Math.max(1, b0 + w)))));
     // Keep the running command when it still fits: one fewer 4-byte command per row (the module has one 16 KB bank).
@@ -1350,7 +1369,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
           if (st.vol <= 0 || st.vol >= VOL_TOP) { st.vol = Math.max(0, Math.min(VOL_TOP, st.vol)); st.volSpeed = 0; }
         }
         const sst = chan[ch], pos0 = sst.pos, env0: number | null = envPt3;
-        const gl = slideOn(ch) ? glissando(chan[ch], spd, delay, (carry >> ch) & 1 && prevRow && note === 0xd0 ? { e: prevRow.e[ch], delay: prevRow.delay } : undefined) : null;
+        const gl = slideOn(ch) ? glissando(chan[ch], spd, delay, (carry >> ch) & 1 && prevRow && (note === 0xd0 || chan[ch].porta) ? { e: prevRow.e[ch], delay: prevRow.delay } : undefined) : null;
         // ay.cpp writes the auto-envelope period on every tick the tone period changes: a slide moves the envelope too.
         // shortcut: PT3 gets the slid period once per row (row end) and retriggers R13; exact only with a player change.
         if (sst.pos !== pos0 && !envSet && !envLive && sst.envOut && sst.ins >= 0 && autoRatio(sst, instrument(sst.ins).macros).every((x) => x > 0)) {
