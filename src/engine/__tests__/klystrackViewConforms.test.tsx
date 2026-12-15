@@ -83,6 +83,8 @@ describe('the klystrack view', () => {
       // currentTime is the worklet's rendered time: engine level reports are held against the context clock.
       audioContext: { sampleRate: 48000, get currentTime() { return (globalThis as { currentTime?: number }).currentTime ?? 0; } },
       output: { connect: connectedToSpeakers, context: { destination: {} } },
+      // Object.create skips field initialisers; the steps are set below as the tracker projection does.
+      _steps: [0],
       _positions: new PositionCallbacks(), _songEndCallbacks: new Set(), _songDataCallbacks: new Set(),
       ready: async () => {},
     });
@@ -133,6 +135,7 @@ describe('the klystrack view', () => {
     const status = (w.proc as unknown as { wasm: { _malloc(n: number): number; _klys_get_track_status(p: number, n: number): number; _klys_get_song_position(): number; HEAPU8: Uint8Array } }).wasm;
     const statusPtr = status._malloc(6 * 32);
     const steps = klysSequenceSteps(native);
+    (engine as unknown as KlysEngine).setSequenceSteps(steps); // klysTrackerProjection's job in the app
     const out = stereoOutputs(1);
     const matrixRows: number[] = [];
     let checkedCells = 0;
@@ -141,9 +144,11 @@ describe('the klystrack view', () => {
       w.proc.process([], out);
       act(() => flush());
       const songRow = status._klys_get_song_position();
-      if (useTrackerStore.getState().currentPositionIndex !== songRow) continue; // the next report has not arrived yet
+      // Tracker position = sequence step, transport row = song row inside it (5588cc26d2).
+      const songStep = klysStepIndexAt(steps, songRow);
+      if (useTrackerStore.getState().currentPositionIndex !== songStep || useTransportStore.getState().currentRow !== songRow - steps[songStep]) continue; // the next report has not arrived yet
       matrixRows.push(captured.matrix!.currentRow!);
-      expect(captured.matrix!.currentRow, `song row ${songRow}: the matrix highlights its step`).toBe(klysStepIndexAt(steps, songRow));
+      expect(captured.matrix!.currentRow, `song row ${songRow}: the matrix highlights its step`).toBe(songStep);
       const grid = captured.grid[captured.grid.length - 1];
       const n = status._klys_get_track_status(statusPtr, 32);
       const b = status.HEAPU8.subarray(statusPtr, statusPtr + n * 6);

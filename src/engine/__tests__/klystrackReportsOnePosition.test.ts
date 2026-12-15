@@ -55,6 +55,8 @@ describe('klystrack position reporting', () => {
     const engine = Object.create(KlysEngine.prototype) as Record<string, unknown>;
     Object.assign(engine, {
       audioContext: context, output: { context, gain, connect() {}, disconnect() {} },
+      // Object.create skips field initialisers: the sequence steps the tracker projection sets (setSequenceSteps).
+      _steps: [0, 64, 128, 192],
       _positions: new PositionCallbacks(), _positionCallbacks: new Set(), _songEndCallbacks: new Set(), _songDataCallbacks: new Set(),
       ready: async () => {}, loadSong: async () => ({}), play() {}, stop() {}, pause() {}, setLooping() {},
     });
@@ -75,7 +77,9 @@ describe('klystrack position reporting', () => {
     await new Promise((r) => requestAnimationFrame(() => r(null)));
 
     const pos = useWasmPositionStore.getState();
-    expect({ active: pos.active, row: pos.row, songPos: pos.songPos }).toEqual({ active: true, row: 22, songPos: 150 });
+    // The worklet reports the absolute song row (150); since 5588cc26d2 the engine reports the house shape as
+    // sequence step + row inside it: song row 150 is step 2 (starts at 128), row 22.
+    expect({ active: pos.active, row: pos.row, songPos: pos.songPos }).toEqual({ active: true, row: 22, songPos: 2 });
     expect(routing.engineSubscriptionCount(), 'one position subscription on the engine').toBe(1);
     routing.stopNativeEngines(song, new Set(), null);
   });
