@@ -43,6 +43,7 @@ import { MobilePatternInput } from './mobile/MobilePatternInput';
 import { MobileTransportBar } from './mobile/MobileTransportBar';
 import { useMobileTrackerInput } from './mobile/useMobileTrackerInput';
 import { ResponsivePanel } from '@components/layout/responsive/ResponsivePanel';
+import { DockZone } from '@components/layout/dock/DockZone';
 import { MobilePanelBar } from '@components/layout/responsive/MobilePanelBar';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { useMIDIFeedback } from '@hooks/useMIDIFeedback';
@@ -518,8 +519,13 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
       </ResponsivePanel>
       )}
 
+      {/* Dock frame: the four dock zones (plan 2026-12-15-panel-docking) around the main content row.
+          Empty zones render nothing, so the default layout is the row alone. */}
+      <div className="flex-1 min-h-0 min-w-0 flex flex-col" data-dock-frame="tracker">
+      <DockZone zone="top" />
       {/* Main Content Area with Pattern Editor and Instrument Panel - Flexbox Layout */}
       <div className="flex-1 min-h-0 min-w-0 relative z-10 flex overflow-hidden">
+        <DockZone zone="left" />
 
         {/* Pattern Order Sidebar - Renoise-style (tracker view only, hidden in fullscreen) */}
         {!editorFullscreen && viewMode === 'tracker' && (
@@ -532,7 +538,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
         {/* Size container: the dub deck caps its height at a share of THIS
             column (cqh), not of the viewport. A viewport cap let the deck grow
             past the column on short windows, where overflow-hidden clipped it. */}
-        <div className="relative flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden [container-type:size]" data-tracker-editor="true">
+        <div className="relative flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden [container-type:size]" data-tracker-editor="true" data-dock-center="true">
           <SongLoadPanel />
           {viewMode === 'tracker' ? (
             (() => {
@@ -755,6 +761,9 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
             </div>
           </HorizontalReveal>
         )}
+        <DockZone zone="right" />
+      </div>
+      <DockZone zone="bottom" />
       </div>
 
       {/* Phone: the piano / hex pad. Three states — full, compact, hidden —

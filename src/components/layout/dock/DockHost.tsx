@@ -17,10 +17,16 @@
  */
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { DndContext, KeyboardSensor, MeasuringStrategy, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import type { MainView } from '@stores/uiViews';
 import { useDockLayoutStore } from '@stores/useDockLayoutStore';
 import type { DockPanelId } from '@/lib/layout/dockPanels';
 import { DockHostContext, dockSlotKey, useDockHost, type DockHostApi } from './dockHostContext';
+import { applyDockDrop, dockCollision, dockKeyboardCoordinates } from './dockDrag';
+import { HomeDropTarget, PanelHeader } from './PanelHeader';
+
+// Drop targets mount when a drag starts, so measure droppables continuously while dragging.
+const DOCK_MEASURING = { droppable: { strategy: MeasuringStrategy.Always } };
 
 export interface DockHostProps {
   view: MainView;
@@ -58,7 +64,20 @@ export const DockHost: React.FC<DockHostProps> = ({ view, children }) => {
     [view, nodeFor, slotFor, registerSlot, slotsVersion],
   );
 
-  return <DockHostContext.Provider value={api}>{children}</DockHostContext.Provider>;
+  // 4 px before a pointer drag starts, so a click on the grip stays a click.
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: dockKeyboardCoordinates }),
+  );
+  const onDragEnd = useCallback((e: DragEndEvent) => applyDockDrop(view, e), [view]);
+
+  return (
+    <DockHostContext.Provider value={api}>
+      <DndContext sensors={sensors} collisionDetection={dockCollision} measuring={DOCK_MEASURING} onDragEnd={onDragEnd}>
+        {children}
+      </DndContext>
+    </DockHostContext.Provider>
+  );
 };
 
 export interface DockSlotProps {
@@ -114,10 +133,15 @@ export const DockedPanel: React.FC<DockedPanelProps> = ({ id, host, children }) 
   // The panel unmounted (view switched, panel hidden): take its node out of whichever slot holds it.
   useEffect(() => () => node.remove(), [node]);
 
+  const moved = placement !== undefined;
+  const goHome = useCallback(() => useDockLayoutStore.getState().movePanel(host.view, id, null), [host.view, id]);
+
   return (
     <>
       <div ref={homeRefCallback} className="contents" data-dock-home={id} />
-      {createPortal(children, node)}
+      <HomeDropTarget id={id} moved={moved} />
+      {/* Header first, children second: the children keep their position, so switching header kind never remounts them. */}
+      {createPortal(<><PanelHeader id={id} moved={moved} onHome={goHome} />{children}</>, node)}
     </>
   );
 };
