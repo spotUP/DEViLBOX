@@ -949,16 +949,19 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   // shortcut: stays set until that channel's next envelope set (ay.cpp: until its vibrato or ratio ends); a slide under
   // 8 (a step on some ticks only) counts as none.
   let envLive: (typeof chan)[number] | null = null;
-  const autoOf = (st: (typeof chan)[number], macros: FurnaceMacro[], arpOff = 0): AutoEnv | undefined => {
+  // pos: a slide position (toPos units) the tone plays at instead of the note.
+  const autoOf = (st: (typeof chan)[number], macros: FurnaceMacro[], arpOff = 0, pos?: number): AutoEnv | undefined => {
     const [num, den] = autoRatio(st, macros);
     if (num <= 0 || den <= 0) return undefined;
     const live = st.vib.depth > 0 && st.vib.rate > 0;
     // The Furnace tone period: from the note, or past the PT3 note range from the shifted edge period.
-    const fur = st.shift === 0 ? srcClock / (16 * furnaceHz(tuneHz, st.n + arpOff + tune.noteOffset, srcClock))
+    const note = st.shift === 0 ? srcClock / (16 * furnaceHz(tuneHz, st.n + arpOff + tune.noteOffset, srcClock))
       : ((pt3Period(tune, Math.max(0, Math.min(95, st.n + arpOff)), clock) + st.shift) * srcClock) / clock;
+    // A slide scales the tone period by the slid position over the note's; the ornament offset stays on top.
+    const fur = pos === undefined ? note : (note * posHz(toPos(st.n + tune.noteOffset))) / posHz(pos);
     return { num, den, fur: Math.max(0, Math.min(4095, Math.round(fur))), add: live ? Math.trunc(envSlide / 8) : 0, k: clock / srcClock };
   };
-  const envBytes = (st: (typeof chan)[number], macros: FurnaceMacro[], onNote = true, arpOff = 0): number[] => {
+  const envBytes = (st: (typeof chan)[number], macros: FurnaceMacro[], onNote = true, arpOff = 0, pos?: number): number[] => {
     const shapeM = onNote ? firstVal(macros, MACRO_ENV_SHAPE) : null;
     if (shapeM !== null) envShape = shapeM & 15;
     const [num, den] = autoRatio(st, macros);
@@ -966,7 +969,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     let period: number;
     if (envLive === st) envLive = null;
     if (num > 0 && den > 0) {
-      period = envPt3 = autoEnvPt3(autoOf(st, macros, arpOff)!);
+      period = envPt3 = autoEnvPt3(autoOf(st, macros, arpOff, pos)!);
       if (st.vib.depth > 0 && st.vib.rate > 0) envLive = st;
       envAutoRow = rowIdx;
       // ay.cpp keeps the last num/den a macro wrote in the channel state: a later note without the macros plays it.
@@ -1331,7 +1334,14 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
           st.vol += st.volSpeed;
           if (st.vol <= 0 || st.vol >= VOL_TOP) { st.vol = Math.max(0, Math.min(VOL_TOP, st.vol)); st.volSpeed = 0; }
         }
+        const sst = chan[ch], pos0 = sst.pos, env0: number | null = envPt3;
         const gl = slideOn(ch) ? glissando(chan[ch], spd, delay, (carry >> ch) & 1 && prevRow && note === 0xd0 ? { e: prevRow.e[ch], delay: prevRow.delay } : undefined) : null;
+        // ay.cpp writes the auto-envelope period on every tick the tone period changes: a slide moves the envelope too.
+        // shortcut: PT3 gets the slid period once per row (row end) and retriggers R13; exact only with a player change.
+        if (sst.pos !== pos0 && !envSet && !envLive && sst.envOut && sst.ins >= 0 && autoRatio(sst, instrument(sst.ins).macros).every((x) => x > 0)) {
+          const ob = ornaments[sst.outOrn], eb = envBytes(sst, instrument(sst.ins).macros, false, (ob[2 + ob[0]] << 24) >> 24, sst.pos);
+          if (eb[0] - 0x10 <= 14 && envPt3 !== env0) { ops.push(0xb1 + eb[0] - 0x10, eb[1], eb[2]); envSet = true; } else envPt3 = env0;
+        }
         if (gl) { ops.push(gl.op); args.push(...gl.args); }
         // SETENV stops the PT3 slide (CurEDel = 0) where Furnace's keeps running: restart it after every envelope set.
         // shortcut: PT3 adds the first step after the frame's register write, one frame after ay.cpp; exact only with a player change.
