@@ -104,7 +104,7 @@ registerEditableFormat({ formatId: "inStereo2", label: "InStereo! 2", newSong: {
 registerEditableFormat({ formatId: "it", label: "IT", patternCodec: { kind: "variable" } });
 registerEditableFormat({ formatId: "jamCracker", label: "JamCracker Pro", patternCodec: { kind: "fixed" }, newSong: { template: "templates/jamcracker.jam" } });
 registerEditableFormat({ formatId: "karlMorton", label: "", patternCodec: { kind: "variable" } });
-registerEditableFormat({ formatId: "klystrack", label: "Klystrack", patternCodec: { kind: "fixed" } });
+registerEditableFormat({ formatId: "klystrack", label: "Klystrack", newSong: { template: "templates/klystrack.kt" }, patternCodec: { kind: "fixed" } });
 registerEditableFormat({ formatId: "kris", label: "KRIS / ChipTracker", newSong: { template: "templates/kris.kris" }, patternCodec: { kind: "fixed" }, exporter: { module: "KRISExporter", fn: "exportKRIS", ext: "kris", byLayout: true } });
 registerEditableFormat({ formatId: "markII", label: "Mark II", patternCodec: { kind: "variable" }, exporter: { module: "MarkIIExporter", fn: "exportMarkII", byLayout: true } });
 registerEditableFormat({ formatId: "mdl", label: "", patternCodec: { kind: "variable" }, exporter: { module: "MDLExporter", fn: "exportMDL", byLayout: true } });
@@ -190,6 +190,8 @@ registerEditableFormat({ formatId: "xmf", label: "XMF", newSong: { template: "te
 registerEditableFormat({ formatId: "zoundMonitor", label: "Zound Monitor", newSong: { template: "templates/zoundMonitor.sng" }, patternCodec: { kind: "fixed" }, exporter: { module: "ZoundMonitorExporter", fn: "exportZoundMonitor", byLayout: true } });
 // Editor-owned formats (no pattern codec here): the wizard opens their template, which loads into the format's own editor.
 registerEditableFormat({ formatId: "goattracker", label: "", newSong: { template: "templates/goattracker.sng", name: "GoatTracker Ultra" } });
+registerEditableFormat({ formatId: "furnace", label: "", newSong: { template: "templates/furnace.fur", name: "Furnace" } });
+registerEditableFormat({ formatId: "hively", label: "", newSong: { template: "templates/hively.hvl", name: "HivelyTracker" } });
 
 // -- Instrument kinds each format can hold (N14). Formats not listed stay unlocked.
 // Sample-only trackers hold sampled instruments; synth trackers add their own
