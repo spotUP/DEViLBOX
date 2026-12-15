@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { clampFloatRect, snapFloatRect, useDockLayoutStore, validateLayouts } from '@stores/useDockLayoutStore';
+import {
+  clampFloatRect, isPanelPoppedOut, setPanelPoppedOut, settlePopouts, snapFloatRect, useDockLayoutStore, validateLayouts,
+} from '@stores/useDockLayoutStore';
 import { DOCK_PANELS, dockPanelsOfView } from '@/lib/layout/dockPanels';
 import { MAIN_VIEWS } from '@stores/uiViews';
 import { useUIStore } from '@stores/useUIStore';
@@ -181,5 +183,45 @@ describe('hidden panels, reset and layout presets', () => {
     useUIStore.setState({ layoutPresets: [withoutDock, null, null, null] });
     useUIStore.getState().loadLayoutPreset(0);
     expect(useDockLayoutStore.getState().layouts.tracker).toBeUndefined();
+  });
+
+  // Phase 6: the seven useUIStore *PoppedOut flags are now dock popout placements.
+  it('pop out remembers where the panel was; closing the popup puts it back there', () => {
+    const float = { kind: 'float', x: 10, y: 20, w: 300, h: 200, z: 1 } as const;
+    useDockLayoutStore.getState().movePanel('tracker', 'dub-deck', float);
+    setPanelPoppedOut('dub-deck', true, { w: 640.4, h: 480.6 });
+    expect(useDockLayoutStore.getState().layouts.tracker?.panels['dub-deck']).toEqual({ kind: 'popout', w: 640, h: 481, from: float });
+    expect(isPanelPoppedOut('dub-deck')).toBe(true);
+    setPanelPoppedOut('dub-deck', false);
+    expect(useDockLayoutStore.getState().layouts.tracker?.panels['dub-deck']).toEqual(float);
+  });
+
+  it('a popout-only window (ex flag) pops out and closes back to home', () => {
+    setPanelPoppedOut('vj-output', true, { w: 1280, h: 720 });
+    expect(isPanelPoppedOut('vj-output')).toBe(true);
+    expect(useDockLayoutStore.getState().layouts.vj?.panels['vj-output']).toEqual({ kind: 'popout', w: 1280, h: 720 });
+    setPanelPoppedOut('vj-output', false);
+    expect(isPanelPoppedOut('vj-output')).toBe(false);
+    expect(useDockLayoutStore.getState().layouts.vj?.panels['vj-output']).toBeUndefined();
+  });
+
+  it('validation keeps a valid popout origin and drops a nested popout origin', () => {
+    const from = { kind: 'dock', zone: 'right', index: 0 } as const;
+    const out = validateLayouts({ tracker: { panels: {
+      minimap: { kind: 'popout', w: 600, h: 400, from },
+      'dub-deck': { kind: 'popout', w: 600, h: 400, from: { kind: 'popout', w: 1, h: 1 } },
+    } } });
+    expect(out.tracker?.panels.minimap).toEqual({ kind: 'popout', w: 600, h: 400, from });
+    expect(out.tracker?.panels['dub-deck']).toEqual({ kind: 'popout', w: 600, h: 400 });
+  });
+
+  it('on reload a popout settles to its origin (a browser blocks reopening the window without a click)', () => {
+    const from = { kind: 'dock', zone: 'right', index: 0 } as const;
+    const out = settlePopouts({ tracker: { panels: {
+      minimap: { kind: 'popout', w: 600, h: 400, from },
+      'instrument-editor': { kind: 'popout', w: 1000, h: 800 },
+    }, zoneSizes: {}, stackSizes: {}, hidden: {} } });
+    expect(out.tracker?.panels.minimap).toEqual(from);
+    expect(out.tracker?.panels['instrument-editor']).toBeUndefined();
   });
 });

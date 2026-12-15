@@ -8,6 +8,7 @@ import React, { useState, useRef, useEffect, useCallback, useMemo, memo } from '
 import { namesContainArt } from '@/lib/instruments/asciiArtNames';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useUIStore } from '@stores/useUIStore';
+import { isPanelPoppedOut, setPanelPoppedOut } from '@stores/useDockLayoutStore';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import { useIsCoarsePointer } from '@hooks/useBreakpoint';
 import { useShallow } from 'zustand/react/shallow';
@@ -150,10 +151,8 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
     updateInstrument: state.updateInstrument,
   })));
 
-  const { useHexNumbers, setInstrumentEditorPoppedOut, instrumentEditorPoppedOut, activeSystemPreset, showNewInstrumentBrowser, setShowNewInstrumentBrowser } = useUIStore(useShallow(s => ({
+  const { useHexNumbers, activeSystemPreset, showNewInstrumentBrowser, setShowNewInstrumentBrowser } = useUIStore(useShallow(s => ({
     useHexNumbers: s.useHexNumbers,
-    setInstrumentEditorPoppedOut: s.setInstrumentEditorPoppedOut,
-    instrumentEditorPoppedOut: s.instrumentEditorPoppedOut,
     activeSystemPreset: s.activeSystemPreset,
     showNewInstrumentBrowser: s.showNewInstrumentBrowser,
     setShowNewInstrumentBrowser: s.setShowNewInstrumentBrowser,
@@ -497,10 +496,10 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
   const handlePopOut = (e: React.MouseEvent, id: number) => {
     e.stopPropagation();
     setCurrentInstrument(id);
-    if (instrumentEditorPoppedOut) {
+    if (isPanelPoppedOut('instrument-editor')) {
       focusPopout('DEViLBOX — Instrument Editor');
     } else {
-      setInstrumentEditorPoppedOut(true);
+      setPanelPoppedOut('instrument-editor', true, { w: 1000, h: 800 });
     }
   };
 

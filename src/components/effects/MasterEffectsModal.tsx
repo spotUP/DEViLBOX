@@ -12,7 +12,7 @@ import { ModalHeader } from '@components/ui/ModalHeader';
 import { EffectRegistry } from '@engine/registry/EffectRegistry';
 import React, { useState, useCallback, useMemo, useEffect, useRef, useLayoutEffect } from 'react';
 import { X, Settings, Volume2, ChevronDown, Save, Sliders, Cpu, Globe, AlertTriangle, ExternalLink } from 'lucide-react';
-import { useUIStore } from '@stores/useUIStore';
+import { isPanelPoppedOut, setPanelPoppedOut } from '@stores/useDockLayoutStore';
 import { focusPopout } from '@components/ui/PopOutWindow';
 import {
   DndContext,
@@ -294,12 +294,11 @@ export const MasterEffectsModal: React.FC<MasterEffectsModalProps> = ({ isOpen, 
           {/* Pop Out Button */}
           {isMaster && <Button variant="default" size="sm"
             onClick={() => {
-              const already = useUIStore.getState().masterEffectsPoppedOut;
-              if (already) {
+              if (isPanelPoppedOut('master-effects')) {
                 focusPopout('DEViLBOX — Master Effects');
               } else {
                 onClose();
-                useUIStore.getState().setMasterEffectsPoppedOut(true);
+                setPanelPoppedOut('master-effects', true, { w: 1000, h: 800 });
               }
             }}
             className="p-2 rounded-lg hover:bg-dark-bgHover transition-colors text-text-muted hover:text-accent-highlight"

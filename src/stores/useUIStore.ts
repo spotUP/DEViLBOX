@@ -201,15 +201,6 @@ interface UIStore {
   viewExposeActive: boolean;
   viewExposeSelectedIdx: number;
 
-  // Pop-out window state
-  instrumentEditorPoppedOut: boolean;
-  hardwareUiPoppedOut: boolean;
-  masterEffectsPoppedOut: boolean;
-  instrumentEffectsPoppedOut: boolean;
-  oscilloscopePoppedOut: boolean;
-  vjPoppedOut: boolean;
-  patternEditorPoppedOut: boolean;
-
   // Transient UI state (not persisted)
   statusMessage: string;
   prevStatusMessage: string;
@@ -303,15 +294,6 @@ interface UIStore {
   toggleViewExpose: () => void;
   setViewExposeActive: (active: boolean) => void;
   setViewExposeSelectedIdx: (idx: number) => void;
-
-  // Pop-out window actions
-  setInstrumentEditorPoppedOut: (v: boolean) => void;
-  setHardwareUiPoppedOut: (v: boolean) => void;
-  setMasterEffectsPoppedOut: (v: boolean) => void;
-  setInstrumentEffectsPoppedOut: (v: boolean) => void;
-  setOscilloscopePoppedOut: (v: boolean) => void;
-  setVJPoppedOut: (v: boolean) => void;
-  setPatternEditorPoppedOut: (v: boolean) => void;
 
   // Module import actions
   setPendingCompanionFiles: (files: File[]) => void;
@@ -431,15 +413,6 @@ export const useUIStore = create<UIStore>()(
       // View Exposé
       viewExposeActive: false,
       viewExposeSelectedIdx: 0,
-
-      // Pop-out window state
-      instrumentEditorPoppedOut: false,
-      hardwareUiPoppedOut: false,
-      masterEffectsPoppedOut: false,
-      instrumentEffectsPoppedOut: false,
-      oscilloscopePoppedOut: false,
-      vjPoppedOut: false,
-      patternEditorPoppedOut: false,
 
       // Transient state
       statusMessage: 'All Right',
@@ -865,43 +838,6 @@ export const useUIStore = create<UIStore>()(
 
       setViewExposeSelectedIdx: (idx) =>
         set((state) => { state.viewExposeSelectedIdx = idx; }),
-
-      // Pop-out window actions
-      setInstrumentEditorPoppedOut: (v) =>
-        set((state) => {
-          state.instrumentEditorPoppedOut = v;
-        }),
-
-      setHardwareUiPoppedOut: (v: boolean) =>
-        set((state) => {
-          state.hardwareUiPoppedOut = v;
-        }),
-
-      setMasterEffectsPoppedOut: (v) =>
-        set((state) => {
-          state.masterEffectsPoppedOut = v;
-        }),
-
-      setInstrumentEffectsPoppedOut: (v) =>
-        set((state) => {
-          state.instrumentEffectsPoppedOut = v;
-        }),
-
-      setOscilloscopePoppedOut: (v) =>
-        set((state) => {
-          state.oscilloscopePoppedOut = v;
-        }),
-
-      setVJPoppedOut: (v) =>
-        set((state) => {
-          state.vjPoppedOut = v;
-        }),
-
-      setPatternEditorPoppedOut: (v) =>
-        set((state) => {
-          state.patternEditorPoppedOut = v;
-        }),
-
       // Module import actions
       setPendingCompanionFiles: (files) =>
         set((state) => {

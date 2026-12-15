@@ -56,6 +56,15 @@ export const DOCK_PANELS = {
   'maxtrax-controls': { view: 'tracker', title: 'MaxTrax Controls', zones: SIDE, minWidth: SIDE_PANEL_MIN_WIDTH.maxTraxControls, minHeight: MIN_H },
   'gt-daw-bottom': { view: 'tracker', title: 'DAW Panel', zones: STRIP, minWidth: MIN_W, minHeight: DAW_BOTTOM_PANEL_MIN_HEIGHT },
   'gt-studio-table': { view: 'tracker', title: 'Studio Table', zones: STRIP, minWidth: MIN_W, minHeight: GT_STUDIO_TABLE_MIN_HEIGHT },
+  // Popout-only windows (were the useUIStore *PoppedOut flags): never docked or floated, only popped out
+  // through setPanelPoppedOut. App.tsx renders the app-wide ones whatever view is showing.
+  'instrument-editor': { view: 'tracker', title: 'Instrument Editor', zones: NONE, minWidth: MIN_W, minHeight: MIN_H },
+  'hardware-ui': { view: 'tracker', title: 'Hardware UI', zones: NONE, minWidth: MIN_W, minHeight: MIN_H },
+  'master-effects': { view: 'tracker', title: 'Master Effects', zones: NONE, minWidth: MIN_W, minHeight: MIN_H },
+  'instrument-effects': { view: 'tracker', title: 'Instrument Effects', zones: NONE, minWidth: MIN_W, minHeight: MIN_H },
+  visualizer: { view: 'tracker', title: 'Visualizer', zones: NONE, minWidth: MIN_W, minHeight: MIN_H },
+  'pattern-editor': { view: 'tracker', title: 'Pattern Editor', zones: NONE, minWidth: MIN_W, minHeight: MIN_H },
+  'vj-output': { view: 'vj', title: 'VJ', zones: NONE, minWidth: MIN_W, minHeight: MIN_H },
   // DJ view (DJView.tsx: waveform row :590, crate overlay :556, Auto DJ popover :543)
   'dj-waveforms': { view: 'dj', title: 'Waveforms', zones: STRIP, minWidth: 240, minHeight: MIN_H },
   'dj-crate': { view: 'dj', title: 'Crate', zones: ['bottom'], minWidth: 240, minHeight: 120 },

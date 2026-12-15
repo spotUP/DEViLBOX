@@ -22,6 +22,7 @@ import { InstrumentList } from './InstrumentList';
 import * as LucideIcons from 'lucide-react';
 import { X, Check, Search, Settings, Sparkles, Music2, Save, Keyboard, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, ExternalLink, Plus } from 'lucide-react';
 import { useUIStore } from '@stores/useUIStore';
+import { isPanelPoppedOut, setPanelPoppedOut } from '@stores/useDockLayoutStore';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { focusPopout } from '@components/ui/PopOutWindow';
@@ -209,22 +210,21 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
 
   // Handle pop-out: if hardware UI → pop out just the HW canvas, otherwise full editor
   const handlePopOut = () => {
-    const ui = useUIStore.getState();
     const inst = isCreating ? tempInstrument : currentInstrument;
     const isHW = inst && hasHardwareUI(inst.synthType);
 
     if (isHW) {
       // Pop out just the hardware UI (compact canvas window)
-      if (ui.hardwareUiPoppedOut) {
+      if (isPanelPoppedOut('hardware-ui')) {
         focusPopout('DEViLBOX — Hardware UI');
         onClose();
         return;
       }
       onClose();
-      ui.setHardwareUiPoppedOut(true);
+      setPanelPoppedOut('hardware-ui', true, { w: 900, h: 750 });
     } else {
       // Pop out full instrument editor
-      if (ui.instrumentEditorPoppedOut) {
+      if (isPanelPoppedOut('instrument-editor')) {
         focusPopout('DEViLBOX — Instrument Editor');
         onClose();
         return;
@@ -233,7 +233,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
       setIsCreating(false);
       setTempInstrument(null);
       onClose();
-      ui.setInstrumentEditorPoppedOut(true);
+      setPanelPoppedOut('instrument-editor', true, { w: 1000, h: 800 });
     }
   };
 

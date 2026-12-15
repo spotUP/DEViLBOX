@@ -20,15 +20,12 @@ import { createPortal } from 'react-dom';
 import { DndContext, KeyboardSensor, MeasuringStrategy, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import type { MainView } from '@stores/uiViews';
 import { FloatLayer } from './FloatLayer';
-import { useDockLayoutStore, type PanelPlacement } from '@stores/useDockLayoutStore';
+import { setPanelPoppedOut, useDockLayoutStore } from '@stores/useDockLayoutStore';
 import { DOCK_PANELS, type DockPanelId } from '@/lib/layout/dockPanels';
 import { PopOutWindow } from '@components/ui/PopOutWindow';
 import { DockHostContext, dockSlotKey, useDockHost, type DockHostApi } from './dockHostContext';
 import { applyDockDrop, dockCollision, dockKeyboardCoordinates } from './dockDrag';
 import { HomeDropTarget, PanelHeader } from './PanelHeader';
-
-/** Where a panel was before it was popped out, so closing the popup restores it. Session only. */
-const beforePopout = new Map<string, PanelPlacement>();
 
 // Drop targets mount when a drag starts, so measure droppables continuously while dragging.
 const DOCK_MEASURING = { droppable: { strategy: MeasuringStrategy.Always } };
@@ -121,20 +118,25 @@ export interface DockedPanelProps {
   host: DockHostApi;
   /** Shows a Close button while the panel is away from home; the panel's own close handler. */
   onClose?: () => void;
+  /**
+   * A `DockSlot` key that is the panel's home instead of the place the code mounts it (a popover or modal
+   * body). Lets the panel mount once outside that container, so moving it in and out never remounts it.
+   */
+  homeSlot?: string;
   children: React.ReactNode;
 }
 
 /** A panel inside a DockHost: an empty home marker where the code mounts it, the content in the panel's node. */
-export const DockedPanel: React.FC<DockedPanelProps> = ({ id, host, onClose, children }) => {
+export const DockedPanel: React.FC<DockedPanelProps> = ({ id, host, onClose, homeSlot, children }) => {
   const placement = useDockLayoutStore((s) => s.layouts[host.view]?.panels[id]);
   const homeRef = useRef<HTMLDivElement>(null);
   const node = host.nodeFor(id);
   const { slotFor, slotsVersion } = host;
 
   const place = useCallback(() => {
-    const target = (placement && slotFor(dockSlotKey(id, placement))) || homeRef.current;
+    const target = (placement && slotFor(dockSlotKey(id, placement))) || (homeSlot && slotFor(homeSlot)) || homeRef.current;
     if (target) placeNode(node, target, placement?.kind === 'dock' ? placement.index : 0);
-  }, [id, node, placement, slotFor]);
+  }, [id, node, placement, slotFor, homeSlot]);
 
   // First placement happens in the home marker's ref, which React attaches before the portal's children run
   // their layout effects: a panel that measures itself on mount is already in the document.
@@ -152,19 +154,12 @@ export const DockedPanel: React.FC<DockedPanelProps> = ({ id, host, onClose, chi
   const goHome = useCallback(() => useDockLayoutStore.getState().movePanel(host.view, id, null), [host.view, id]);
   const hide = useCallback(() => useDockLayoutStore.getState().setPanelHidden(host.view, id, true), [host.view, id]);
 
-  // Pop out remembers where the panel was; closing the popup puts it back (home when that is gone).
+  // Pop out remembers where the panel was (placement.from); closing the popup puts it back (home when that is gone).
   const popOut = useCallback(() => {
-    const store = useDockLayoutStore.getState();
-    const cur = store.layouts[host.view]?.panels[id];
-    if (cur && cur.kind !== 'popout') beforePopout.set(`${host.view}:${id}`, cur);
     const r = Array.from(node.children).map((k) => k.getBoundingClientRect())[0];
-    store.movePanel(host.view, id, { kind: 'popout', w: Math.round(r?.width || 640), h: Math.round(r?.height || 480) });
-  }, [host.view, id, node]);
-  const popBack = useCallback(() => {
-    const key = `${host.view}:${id}`;
-    useDockLayoutStore.getState().movePanel(host.view, id, beforePopout.get(key) ?? null);
-    beforePopout.delete(key);
-  }, [host.view, id]);
+    setPanelPoppedOut(id, true, { w: r?.width || 640, h: r?.height || 480 });
+  }, [id, node]);
+  const popBack = useCallback(() => setPanelPoppedOut(id, false), [id]);
 
   return (
     <>

@@ -9,6 +9,7 @@ import { AppLayout } from '@components/layout/AppLayout';
 import { TrackerView } from '@components/tracker/TrackerView';
 import { StatusBar } from '@components/layout/StatusBar';
 import { useAudioStore, useTrackerStore, useUIStore } from './stores';
+import { setPanelPoppedOut, usePanelPoppedOut } from '@stores/useDockLayoutStore';
 import { useMIDIStore } from './stores/useMIDIStore';
 // Side effect: a persisted Auto FX switch re-arms its song watcher at boot.
 import './stores/useAutoFxStore';
@@ -213,14 +214,14 @@ function App() {
   const {
     showSamplePackModal, setShowSamplePackModal, applyAutoCompact,
     activeView, toggleActiveView,
-    instrumentEditorPoppedOut, setInstrumentEditorPoppedOut,
-    hardwareUiPoppedOut, setHardwareUiPoppedOut,
-    masterEffectsPoppedOut, setMasterEffectsPoppedOut,
-    instrumentEffectsPoppedOut, setInstrumentEffectsPoppedOut,
-    oscilloscopePoppedOut, setOscilloscopePoppedOut,
-    vjPoppedOut, setVJPoppedOut,
     showFileBrowser, setShowFileBrowser,
   } = useUIStore();
+  const instrumentEditorPoppedOut = usePanelPoppedOut('instrument-editor');
+  const hardwareUiPoppedOut = usePanelPoppedOut('hardware-ui');
+  const masterEffectsPoppedOut = usePanelPoppedOut('master-effects');
+  const instrumentEffectsPoppedOut = usePanelPoppedOut('instrument-effects');
+  const oscilloscopePoppedOut = usePanelPoppedOut('visualizer');
+  const vjPoppedOut = usePanelPoppedOut('vj-output');
   const [initError, setInitError] = useState<string | null>(null);
   /**
    * The jukebox: a corpus sweep with one-keystroke fault reporting.
@@ -1222,7 +1223,7 @@ function App() {
         <Suspense fallback={null}>
           <PopOutWindow
             isOpen={true}
-            onClose={() => setInstrumentEditorPoppedOut(false)}
+            onClose={() => setPanelPoppedOut('instrument-editor', false)}
             title="DEViLBOX — Instrument Editor"
             width={1000}
             height={800}
@@ -1237,7 +1238,7 @@ function App() {
         <Suspense fallback={null}>
           <PopOutWindow
             isOpen={true}
-            onClose={() => setHardwareUiPoppedOut(false)}
+            onClose={() => setPanelPoppedOut('hardware-ui', false)}
             title="DEViLBOX — Hardware UI"
             width={900}
             height={750}
@@ -1252,12 +1253,12 @@ function App() {
         <Suspense fallback={null}>
           <PopOutWindow
             isOpen={true}
-            onClose={() => setMasterEffectsPoppedOut(false)}
+            onClose={() => setPanelPoppedOut('master-effects', false)}
             title="DEViLBOX — Master Effects"
             width={1000}
             height={800}
           >
-            <MasterEffectsModal isOpen={true} onClose={() => setMasterEffectsPoppedOut(false)} />
+            <MasterEffectsModal isOpen={true} onClose={() => setPanelPoppedOut('master-effects', false)} />
           </PopOutWindow>
         </Suspense>
       )}
@@ -1267,12 +1268,12 @@ function App() {
         <Suspense fallback={null}>
           <PopOutWindow
             isOpen={true}
-            onClose={() => setInstrumentEffectsPoppedOut(false)}
+            onClose={() => setPanelPoppedOut('instrument-effects', false)}
             title="DEViLBOX — Instrument Effects"
             width={1000}
             height={800}
           >
-            <InstrumentEffectsModal isOpen={true} onClose={() => setInstrumentEffectsPoppedOut(false)} />
+            <InstrumentEffectsModal isOpen={true} onClose={() => setPanelPoppedOut('instrument-effects', false)} />
           </PopOutWindow>
         </Suspense>
       )}
@@ -1282,7 +1283,7 @@ function App() {
         <Suspense fallback={null}>
           <PopOutWindow
             isOpen={true}
-            onClose={() => setOscilloscopePoppedOut(false)}
+            onClose={() => setPanelPoppedOut('visualizer', false)}
             title="DEViLBOX — Visualizer"
             width={800}
             height={500}
@@ -1297,7 +1298,7 @@ function App() {
         <Suspense fallback={null}>
           <PopOutWindow
             isOpen={true}
-            onClose={() => setVJPoppedOut(false)}
+            onClose={() => setPanelPoppedOut('vj-output', false)}
             title="DEViLBOX — VJ"
             width={1280}
             height={720}

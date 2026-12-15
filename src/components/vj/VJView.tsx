@@ -4,7 +4,7 @@
  * Renders audio-reactive Milkdrop presets in a fullscreen WebGL canvas.
  * Works as:
  *   1. Inline app view (activeView === 'vj')
- *   2. PopOutWindow for second-screen VJ output (vjPoppedOut === true)
+ *   2. PopOutWindow for second-screen VJ output (dock panel 'vj-output' popped out)
  *
  * The butterchurn canvas is self-contained — its own WebGL context, separate
  * from every other GL surface in the app.
@@ -24,6 +24,7 @@ import { getDJEngine } from '@engine/dj/DJEngine';
 import * as DJActions from '@engine/dj/DJActions';
 import { ExternalLink, SkipForward, Shuffle, Pause, Play, List, Maximize, Minimize, Music, Zap } from 'lucide-react';
 import { useUIStore } from '@stores/useUIStore';
+import { isPanelPoppedOut, setPanelPoppedOut } from '@stores/useDockLayoutStore';
 import { VIEW_OPTIONS, switchView } from '@/constants/viewOptions';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { useDJStore } from '@stores/useDJStore';
@@ -808,17 +809,16 @@ export const VJView: React.FC<VJViewProps> = ({ isPopout = false }) => {
   }, []); // containerRef is stable; useDJStore is read imperatively
 
   const handlePopOut = useCallback(() => {
-    const s = useUIStore.getState();
-    if (s.vjPoppedOut) {
+    if (isPanelPoppedOut('vj-output')) {
       focusPopout('DEViLBOX — VJ');
     } else {
       // Exit fullscreen first — browsers block window.open() in fullscreen mode
       if (document.fullscreenElement) {
         document.exitFullscreen().then(() => {
-          useUIStore.getState().setVJPoppedOut(true);
+          setPanelPoppedOut('vj-output', true, { w: 1280, h: 720 });
         });
       } else {
-        s.setVJPoppedOut(true);
+        setPanelPoppedOut('vj-output', true, { w: 1280, h: 720 });
       }
     }
   }, []);

@@ -6,6 +6,7 @@
  */
 
 import { usePanelMoved } from '@stores/useDockLayoutStore';
+import { DockSlot } from '@components/layout/dock/DockHost';
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as Tone from 'tone';
 import { useDJStore } from '@/stores/useDJStore';
@@ -119,7 +120,7 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
   const autoDjMoved = usePanelMoved('dj', 'dj-auto-dj');
   const closeAutoDj = () => { setShowAutoDJ(false); setShowCrate(false); };
   const autoDjPanel = (
-    <ResponsivePanel id="dj-auto-dj" title="Auto DJ" phone="keep" onClose={closeAutoDj}>
+    <ResponsivePanel id="dj-auto-dj" title="Auto DJ" phone="keep" onClose={closeAutoDj} homeSlot="home:dj-auto-dj">
       <DJAutoDJPanel onClose={closeAutoDj} />
     </ResponsivePanel>
   );
@@ -561,14 +562,15 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
           </>
         </div>
         <AnchoredPopover
-          open={showAutoDJ}
+          open={showAutoDJ && !autoDjMoved}
           onClose={() => { setShowAutoDJ(false); setShowCrate(false); }}
           anchorRef={autoDJBtnRef}
           className="w-80"
         >
-          {!autoDjMoved && autoDjPanel}
+          {/* The panel mounts once below and is placed into this slot, so moving it never remounts it. */}
+          <DockSlot slot="home:dj-auto-dj" />
         </AnchoredPopover>
-        {showAutoDJ && autoDjMoved && autoDjPanel}
+        {showAutoDJ && autoDjPanel}
       </div>
 
       {/* ================================================================== */}

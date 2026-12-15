@@ -25,10 +25,15 @@ export type { DockPanelId, DockZone } from '@/lib/layout/dockPanels';
 
 export interface FloatRect { x: number; y: number; w: number; h: number }
 
-export type PanelPlacement =
+/** A placement inside the main window. */
+export type InPagePlacement =
   | { kind: 'dock'; zone: DockZone; index: number }
-  | ({ kind: 'float'; z: number } & FloatRect)
-  | { kind: 'popout'; w: number; h: number };
+  | ({ kind: 'float'; z: number } & FloatRect);
+
+/** `from` = where the panel was before it popped out; closing the popup (or a reload) puts it back there. */
+export type PanelPlacement =
+  | InPagePlacement
+  | { kind: 'popout'; w: number; h: number; from?: InPagePlacement };
 
 export interface ViewLayout {
   panels: Partial<Record<DockPanelId, PanelPlacement>>;
@@ -155,7 +160,11 @@ export function validatePlacement(view: MainView, id: string, p: unknown, vp?: V
   }
   if (o.kind === 'popout') {
     if (!finite(o.w) || !finite(o.h)) return null;
-    return { kind: 'popout', w: Math.max(DOCK_PANELS[id].minWidth, Math.round(o.w)), h: Math.max(DOCK_PANELS[id].minHeight, Math.round(o.h)) };
+    const from = o.from === undefined ? null : validatePlacement(view, id, o.from, vp);
+    return {
+      kind: 'popout', w: Math.max(DOCK_PANELS[id].minWidth, Math.round(o.w)), h: Math.max(DOCK_PANELS[id].minHeight, Math.round(o.h)),
+      ...(from && from.kind !== 'popout' ? { from } : {}),
+    };
   }
   return null;
 }
@@ -196,6 +205,22 @@ export function validateLayouts(raw: unknown, vp?: Viewport): Partial<Record<Mai
   return out;
 }
 
+/**
+ * A popup window cannot reopen without a user click (the browser blocks `window.open` at load), so on load a
+ * popped-out panel goes back to where it was before it popped out (home when it was home).
+ */
+export function settlePopouts(layouts: Partial<Record<MainView, ViewLayout>>): Partial<Record<MainView, ViewLayout>> {
+  for (const layout of Object.values(layouts)) {
+    if (!layout) continue;
+    for (const [id, p] of Object.entries(layout.panels)) {
+      if (p?.kind !== 'popout' || !isDockPanelId(id)) continue;
+      if (p.from) layout.panels[id] = p.from;
+      else delete layout.panels[id];
+    }
+  }
+  return layouts;
+}
+
 function emptyLayout(): ViewLayout {
   return { panels: {}, zoneSizes: {}, stackSizes: {}, hidden: {} };
 }
@@ -203,6 +228,31 @@ function emptyLayout(): ViewLayout {
 /** True while the panel is away from home (docked elsewhere, floating or popped out). */
 export function usePanelMoved(view: MainView, id: DockPanelId): boolean {
   return useDockLayoutStore((s) => s.layouts[view]?.panels[id] !== undefined);
+}
+
+/** True while the panel sits in its own browser window. */
+export function usePanelPoppedOut(id: DockPanelId): boolean {
+  return useDockLayoutStore((s) => s.layouts[DOCK_PANELS[id].view]?.panels[id]?.kind === 'popout');
+}
+
+export function isPanelPoppedOut(id: DockPanelId): boolean {
+  return useDockLayoutStore.getState().layouts[DOCK_PANELS[id].view]?.panels[id]?.kind === 'popout';
+}
+
+/**
+ * Pop a panel out into its own browser window, or close that window and put the panel back where it was.
+ * The one popout path: dock panel headers and the popout-only panels (instrument editor, master effects, ...).
+ */
+export function setPanelPoppedOut(id: DockPanelId, on: boolean, size: { w: number; h: number } = { w: 640, h: 480 }): void {
+  const view = DOCK_PANELS[id].view;
+  const store = useDockLayoutStore.getState();
+  const cur = store.layouts[view]?.panels[id];
+  if (on) {
+    if (cur?.kind === 'popout') return;
+    store.movePanel(view, id, { kind: 'popout', w: Math.round(size.w), h: Math.round(size.h), ...(cur ? { from: cur } : {}) });
+  } else if (cur?.kind === 'popout') {
+    store.movePanel(view, id, cur.from ?? null);
+  }
 }
 
 /** True while the user has hidden the panel. */
@@ -281,11 +331,11 @@ export const useDockLayoutStore = create<DockLayoutState>()(
     {
       name: 'devilbox-dock-layout',
       version: 1,
-      // v1 is the first shape; a breaking change to PanelPlacement bumps the version and adds a step here.
+      // v1 is the first shape (popout `from` is optional, so v1 data still validates); a breaking change to PanelPlacement bumps the version and adds a step here.
       migrate: (persisted) => (persisted ?? {}) as Record<string, unknown>,
       merge: (persisted, current) => ({
         ...current,
-        layouts: validateLayouts((persisted as Record<string, unknown> | undefined)?.layouts),
+        layouts: settlePopouts(validateLayouts((persisted as Record<string, unknown> | undefined)?.layouts)),
       }),
       partialize: (state) => ({ layouts: state.layouts }),
     },

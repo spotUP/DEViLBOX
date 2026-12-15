@@ -44,7 +44,8 @@ import { MobileTransportBar } from './mobile/MobileTransportBar';
 import { useMobileTrackerInput } from './mobile/useMobileTrackerInput';
 import { ResponsivePanel } from '@components/layout/responsive/ResponsivePanel';
 import { DockZone } from '@components/layout/dock/DockZone';
-import { useDockLayoutStore } from '@stores/useDockLayoutStore';
+import { setPanelPoppedOut, useDockLayoutStore, usePanelMoved, usePanelPoppedOut } from '@stores/useDockLayoutStore';
+import { DockSlot } from '@components/layout/dock/DockHost';
 import { MobilePanelBar } from '@components/layout/responsive/MobilePanelBar';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { useMIDIFeedback } from '@hooks/useMIDIFeedback';
@@ -196,8 +197,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
   const setPendingSunVoxFile = useUIStore((state) => state.setPendingSunVoxFile);
   const dialogOpen = useUIStore((state) => state.dialogOpen);
   const closeDialogCommand = useUIStore((state) => state.closeDialogCommand);
-  const patternEditorPoppedOut = useUIStore((state) => state.patternEditorPoppedOut);
-  const setPatternEditorPoppedOut = useUIStore((state) => state.setPatternEditorPoppedOut);
+  const patternEditorPoppedOut = usePanelPoppedOut('pattern-editor');
   const editorFullscreen = useUIStore((state) => state.editorFullscreen);
   const toggleEditorFullscreen = useUIStore((state) => state.toggleEditorFullscreen);
 
@@ -275,8 +275,8 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
 
   // Close pattern editor pop-out when editor mode changes
   useEffect(() => {
-    setPatternEditorPoppedOut(false);
-  }, [editorMode, setPatternEditorPoppedOut]);
+    setPanelPoppedOut('pattern-editor', false);
+  }, [editorMode]);
 
   // Instrument panel state (shared with GL via store)
   const showInstrumentPanel = useUIStore((s) => s.showInstrumentPanel);
@@ -286,6 +286,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
   const setShowInstrumentPanel = useUIStore((s) => s.setShowInstrumentPanel);
   const [showCleanup, setShowCleanup] = useState(false);
   const [showAutomation, setShowAutomation] = useState(false);
+  const automationMoved = usePanelMoved('tracker', 'automation-editor');
 
   // Merge keyboard-triggered dialog commands into local dialog state
   useEffect(() => {
@@ -586,7 +587,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
                   <>
                     <PopOutWindow
                       isOpen={true}
-                      onClose={() => setPatternEditorPoppedOut(false)}
+                      onClose={() => setPanelPoppedOut('pattern-editor', false)}
                       title={`DEViLBOX — ${formatLabel || editorMode} Editor`}
                       width={1100}
                       height={700}
@@ -598,7 +599,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
                           <div className="flex-1" />
                           <Button variant="default" size="sm"
                             className="flex items-center gap-1 px-2 py-0.5 text-xs bg-dark-bg hover:bg-dark-bgTertiary text-text-muted hover:text-text-primary rounded border border-dark-border transition-colors"
-                            onClick={() => setPatternEditorPoppedOut(false)}
+                            onClick={() => setPanelPoppedOut('pattern-editor', false)}
                             title="Restore to main window"
                           >
                             <Undo2 size={12} />
@@ -618,7 +619,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
                         <p className="text-sm text-ft2-textDim">{formatLabel} Editor — Popped Out</p>
                         <Button variant="default" size="sm"
                           className="mt-2 px-3 py-1 text-xs bg-dark-bgSecondary hover:bg-dark-bgTertiary text-text-primary rounded border border-dark-border transition-colors"
-                          onClick={() => setPatternEditorPoppedOut(false)}
+                          onClick={() => setPanelPoppedOut('pattern-editor', false)}
                         >
                           Restore
                         </Button>
@@ -644,7 +645,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
                       {!editorFullscreen && (
                         <Button variant="default" size="sm"
                           className="p-1 rounded bg-dark-bg/80 hover:bg-dark-bgTertiary text-text-muted hover:text-accent-primary border border-dark-border/50 transition-colors"
-                          onClick={() => setPatternEditorPoppedOut(true)}
+                          onClick={() => setPanelPoppedOut('pattern-editor', true, { w: 1200, h: 800 })}
                           title="Pop out editor to separate window"
                         >
                           <ExternalLink size={14} />
@@ -876,8 +877,16 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
           onClose={() => setShowRandomize(false)}
         />
       )}
+      {/* Mounts once here; at home DockedPanel places it into the modal's slot, so moving it never remounts it. */}
+      {showAutomation && (
+        <ResponsivePanel id="automation-editor" title="Automation Editor" phone="keep" homeSlot="home:automation-editor" onClose={() => setShowAutomation(false)}>
+          <div className="flex-1 min-h-0 h-full overflow-y-auto scrollbar-modern">
+            <AutomationPanel />
+          </div>
+        </ResponsivePanel>
+      )}
       <Modal
-        isOpen={showAutomation}
+        isOpen={showAutomation && !automationMoved}
         onClose={() => setShowAutomation(false)}
         closeOnEnter={false}
         closeOnBackdropClick={false}
@@ -889,10 +898,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
               icon={<Activity size={20} className="text-accent-primary" />}
               onClose={() => setShowAutomation(false)}
             />
-            {/* Content */}
-            <div className="flex-1 overflow-y-auto scrollbar-modern">
-              <AutomationPanel />
-            </div>
+            <DockSlot slot="home:automation-editor" className="flex-1 min-h-0 flex flex-col" />
             {/* Footer — Cancel / OK */}
             <div className="flex items-center justify-end gap-2 px-6 py-3 border-t border-dark-border bg-dark-bgSecondary">
               <Button variant="default" size="sm"
