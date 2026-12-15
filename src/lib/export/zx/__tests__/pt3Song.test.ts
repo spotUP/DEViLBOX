@@ -122,6 +122,30 @@ describe('furnaceToPt3', () => {
     expect(song({ type: 0x01, value: 0 })[0]).toBe('1,246,255');
     expect(song({ type: 0x02, value: 0x10 })[0]).toBe('1,248,255');
   });
+  it('lands a slide that ends inside a row on its target period, which the next row\'s stop holds (Drifting in Colour ch2 E1)', () => {
+    // The glissando steps summed over all rows (the pre-carry on the note row included) must reach the target period:
+    // E1 47 at speed 8 ends on row 2, where a free least-squares fit overshot 16 period units; E1 41 at speed 3 ends on
+    // row 1 itself, where the pre-carry search's free fit overshot 6.
+    const landed = (speed: number, value: number): number => {
+      const mod = tinyModule();
+      const rows = (mod.patterns.get('0_0_0') as unknown as { rows: { note: number; effects: { type: number; value: number }[] }[] }).rows;
+      rows[0].note = 36;
+      rows[1].effects = [{ type: 0xe1, value }];
+      Object.assign(mod.subsongs[0], { speed1: speed, speed2: speed });
+      const m = furnaceToPt3(mod).module;
+      const word = (o: number): number => m[o] | (m[o + 1] << 8);
+      const i16 = (o: number): number => (word(o) << 16) >> 16;
+      const a = word(word(103)), s = m.slice(a, a + 64);
+      const note = s.findIndex((b, i) => b === 0x68 && s[i - 1] === 0x01); // PT3 note 24 after the glissando flag
+      expect(note).toBeGreaterThan(0);
+      let sum = i16(a + note + 2); // pre-carry: delay = the note row's frames, one step after its last frame
+      s.forEach((b, i) => { if (b === 0x01 && s[i + 1] === 0xd0 && s[i + 2]) sum += i16(a + i + 3) * Math.floor(speed / s[i + 2]); });
+      const target = ZX_PT3_CLOCK / (16 * 440 * 2 ** ((36 + (value & 15) - 57) / 12));
+      return Math.abs(pt3NoteTable(m, ZX_PT3_CLOCK)[24] + i16(word(105 + 2) + 4) + sum - target);
+    };
+    expect(landed(8, 0x47)).toBeLessThan(1);
+    expect(landed(3, 0x41)).toBeLessThan(1);
+  });
   it('models non-linear slides at the song AY clock (clockSel 4 = Vectrex 1.5 MHz), not at the 1.79 MHz default', () => {
     // Vectrex_Torture ch1: Furnace slides the period register, so at 1.5 MHz the slide is 1.19x faster in pitch.
     const song = (clockSel: number | null, slide: boolean): FurnaceModule => {

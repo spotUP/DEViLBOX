@@ -1086,7 +1086,11 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
         for (let d = 1; d <= n; d++) {
           let num = 0, den = 0;
           want.forEach((w, f) => { const q = Math.floor(f / d); num += q * (w - c); den += q * q; });
-          for (const s of den ? new Set([clamp(Math.floor(num / den)), clamp(Math.ceil(num / den))]) : [0]) {
+          // Same end rule as fit(): a slide ending in this row holds c + s * floor(n / d) after it.
+          const qn = Math.floor(n / d);
+          if (ends && qn === 0) continue;
+          const ss = ends ? [clamp(Math.round((want[n] - c) / qn))] : den ? new Set([clamp(Math.floor(num / den)), clamp(Math.ceil(num / den))]) : [0];
+          for (const s of ss) {
             const nb = bad(clamp(c), d, s);
             const err = want.reduce((a, w, f) => a + (c + s * Math.floor(f / d) - w) ** 2, 0);
             if (nb < top.bad || (nb === top.bad && top.c !== 0 && err < top.err)) top = { bad: nb, err, d, s, c: clamp(c) };
