@@ -117,6 +117,8 @@ function layersOf(s: CardStructure): FormatThemeLayers {
     treatments.push('bevel');
     cssVars['--ft-bevel-light'] = bevel[0];
     cssVars['--ft-bevel-dark'] = bevel[1];
+    // A flat bevel is the panel's own colour: a painted knob rimmed in it vanishes into the panel, so its rim takes the text ink.
+    if (bevel[0].toLowerCase() === bevel[1].toLowerCase()) cssVars['--ft-knob-rim'] = 'var(--color-text)';
   }
   if (s.bevelTopRight) treatments.push('bevelTopRight');
   if (s.flat) treatments.push('flat');

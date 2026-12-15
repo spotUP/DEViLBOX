@@ -262,6 +262,18 @@ describe('card looks', () => {
     expect(p('digitrakker').layers?.cssVars?.['--ft-bevel-light']).toBe('#557dbe');
   });
 
+  it('rims the painted knob in the text ink when the bevel is flat, so it does not vanish into the panel', () => {
+    // GoatTracker 2: panel and both bevel inks are #adadad (owner GTU-THEME-KNOBS-BROKEN, 2026-12-15).
+    expect(formatThemeRegistry.platforms['goattracker-2'].layers?.cssVars?.['--ft-knob-rim']).toBe('var(--color-text)');
+    for (const [slug, t] of Object.entries(formatThemeRegistry.platforms)) {
+      const v = t.layers?.cssVars ?? {};
+      if (!t.layers?.treatments?.includes('bevel')) continue;
+      const flat = v['--ft-bevel-light']?.toLowerCase() === v['--ft-bevel-dark']?.toLowerCase();
+      expect(v['--ft-knob-rim'], slug).toBe(flat ? 'var(--color-text)' : undefined);
+    }
+    expect(readFileSync('src/styles/card-look.css', 'utf8')).toMatch(/background: var\(--ft-knob-rim, var\(--ft-bevel-light/);
+  });
+
   it('names the fixed hardware palette of a card and the list colour of a device card', () => {
     expect(formatThemeRegistry.platforms['vic-20'].layers?.treatments).toContain('strict');
     for (const [slug, side] of [['game-boy', '#8bac0f'], ['game-boy-color', '#22252d']] as const) {

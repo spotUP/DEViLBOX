@@ -375,11 +375,11 @@
   mask-position: 0 calc(var(--knob-frame, 0) * var(--knob-px, 2px) * -15);
 }
 [data-format-treatments~="bevel"] .knob-pixel > i:nth-child(1) {
-  background: var(--ft-bevel-light, var(--color-border-light));
+  background: var(--ft-knob-rim, var(--ft-bevel-light, var(--color-border-light)));
   mask-image: var(--knob-strip-l);
 }
 [data-format-treatments~="bevel"] .knob-pixel > i:nth-child(2) {
-  background: var(--ft-bevel-dark, var(--color-border));
+  background: var(--ft-knob-rim, var(--ft-bevel-dark, var(--color-border)));
   mask-image: var(--knob-strip-d);
 }
 [data-format-treatments~="bevel"] .knob-pixel > i:nth-child(3) {
