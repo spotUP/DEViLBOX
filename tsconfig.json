@@ -1,5 +1,24 @@
 {
   "files": [],
+  "compilerOptions": {
+    // Path aliases live here so plain `npx tsx tools/*.ts` resolves them; tsconfig.app.json extends this.
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"],
+      "@components/*": ["./src/components/*"],
+      "@hooks/*": ["./src/hooks/*"],
+      "@stores": ["./src/stores/index.ts"],
+      "@stores/*": ["./src/stores/*"],
+      "@engine/*": ["./src/engine/*"],
+      "@typedefs": ["./src/types/index.ts"],
+      "@typedefs/*": ["./src/types/*"],
+      "@utils/*": ["./src/utils/*"],
+      "@constants/*": ["./src/constants/*"],
+      "@lib/*": ["./src/lib/*"],
+      "@generated/*": ["./src/generated/*"],
+      "@contexts/*": ["./src/contexts/*"]
+    }
+  },
   "references": [
     { "path": "./tsconfig.app.json" },
     { "path": "./tsconfig.node.json" }

@@ -1,4 +1,5 @@
 {
+  "extends": "./tsconfig.json",
   "compilerOptions": {
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
     "target": "ES2022",
@@ -18,23 +19,7 @@
     "noUnusedParameters": true,
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true,
-    "noUncheckedSideEffectImports": true,
-    "baseUrl": ".",
-    "paths": {
-      "@/*": ["./src/*"],
-      "@components/*": ["./src/components/*"],
-      "@hooks/*": ["./src/hooks/*"],
-      "@stores": ["./src/stores/index.ts"],
-      "@stores/*": ["./src/stores/*"],
-      "@engine/*": ["./src/engine/*"],
-      "@typedefs": ["./src/types/index.ts"],
-      "@typedefs/*": ["./src/types/*"],
-      "@utils/*": ["./src/utils/*"],
-      "@constants/*": ["./src/constants/*"],
-      "@lib/*": ["./src/lib/*"],
-      "@generated/*": ["./src/generated/*"],
-      "@contexts/*": ["./src/contexts/*"]
-    }
+    "noUncheckedSideEffectImports": true
   },
   "include": ["src"]
 }
