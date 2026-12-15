@@ -1284,7 +1284,10 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
           }
           const isNote = note >= 0x50 && note < 0xc0;
           if (isNote) st.r6 = noiseFrom(ch, ticksAt - spd);
-          if (isNote) { st.vib = { ...st.vib, start: 0, phase: 0, skew: 0 }; st.vpos = 0; st.noteTick = ticksAt - spd; st.noteFrame = frames - delay; }
+          // Furnace resets vibratoPos only on a real note on (playback.cpp doNote): a 03 note or a release retrigger
+          // restarts the PT3 sample but keeps the vibrato running from its row-start position.
+          const keepVib = tail !== null || (nv >= 0 && nv < 253 && prevPos >= 0 && cell.effects.some((e) => e.type === 0x03 && e.value > 0));
+          if (isNote) { if (!keepVib) st.vpos = 0; st.vib = { ...st.vib, start: 0, phase: st.vpos, skew: 0 }; st.noteTick = ticksAt - spd; st.noteFrame = frames - delay; }
           else if (vibChanged && st.on) {
             // The old sample plays on from position p at note frame F: the new one bakes the change from tick S at frame p.
             const old = samples[st.outSample - 1], F = frames - delay - st.noteFrame;

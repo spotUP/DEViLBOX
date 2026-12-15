@@ -443,6 +443,22 @@ describe('furnaceToPt3', () => {
     expect(new Set(tones).size).toBeGreaterThan(2);
   });
 
+  it('keeps the vibrato position on a 03 note, resets it on a plain note (playback.cpp doNote)', () => {
+    // remark_music ch1 f1428: 03 after a 04 84 note; the PT3 note byte restarts the sample, Furnace's vibrato runs on.
+    const firstTone = (porta: boolean): number => {
+      const mod = tinyModule();
+      const rows = (mod.patterns.get('0_0_0') as unknown as { rows: { note: number; effects: { type: number; value: number }[] }[] }).rows;
+      rows[0].effects = [{ type: 0x04, value: 0x88 }];
+      rows[1].note = 50;
+      if (porta) rows[1].effects = [{ type: 0x03, value: 0x10 }];
+      const m = furnaceToPt3(mod).module, ptr = m[105 + 4] | (m[106 + 4] << 8);
+      return (m[ptr + 2 + 2] | (m[ptr + 2 + 3] << 8)) << 16 >> 16;
+    };
+    // Row 1 starts at position 0 (plain: pitch up, tone < 0) or 6 ticks * rate 8 = 48 (03: 56 on its first tick, tone > 0).
+    expect(firstTone(false)).toBeLessThan(0);
+    expect(firstTone(true)).toBeGreaterThan(0);
+  });
+
   it('sums an 00 arp effect with the instrument arp macro, as ay.cpp calcArp does', () => {
     // AY-3-8910_Jam ins 3: arp macro falls one semitone per tick; 00 on the row adds on top, never replaces it.
     const mod = Object.assign(tinyModule(), { instruments: [{ macros: [
