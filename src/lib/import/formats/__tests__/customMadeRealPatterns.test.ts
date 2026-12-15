@@ -6,6 +6,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseCustomMadeFile } from '../CustomMadeParser';
+import { RK_FX } from '../commandStreamEffectGlyphs';
 
 const FILE = join(__dirname, '../../../../../public/data/songs/custommade/cm.viking_child');
 
@@ -21,7 +22,8 @@ describe('CustomMade cm.viking_child: grid = decoded track bytes', () => {
     expect([...bytes.subarray(0x1d79, 0x1d85)]).toEqual([0x80, 0x00, 0x82, 0x05, 0x15, 0x02, 0x1c, 0x04, 0x1c, 0x02, 0x1d, 0x02]);
     const v0 = [[0, 0x15, 0x1d7d], [2, 0x1c, 0x1d7f], [6, 0x1c, 0x1d81], [8, 0x1d, 0x1d83]];
     for (const [row, byte, off] of v0) {
-      expect(cell(row, 0)).toMatchObject({ note: byte + 1, instrument: 0x05 + 1 });
+      // Instrument only where it changes: $82 05 once, on the first note.
+      expect(cell(row, 0)).toMatchObject({ note: byte + 1, instrument: row === 0 ? 0x05 + 1 : 0 });
       expect(layout.getCellFileOffset!(Math.floor(row / 64), row % 64, 0)).toBe(off);
     }
     // Rows inside a held step stay empty (duration byte 04 at $1D80 covers rows 2..5).
@@ -37,5 +39,15 @@ describe('CustomMade cm.viking_child: grid = decoded track bytes', () => {
     expect(cell(0, 2).note).toBe(bytes[0x1eca] + 1);
     expect(cell(32, 2).note).toBe(bytes[0x1ece] + 1);
     expect(cell(64, 2).note).toBe(bytes[0x1ed0] + 1);
+
+    // Step commands as effects: voice 0 `80 00` -> arpeggio 00; voice 2 `80 0B 82 06 84 01 15 20 80 0A 11 20`.
+    expect([...bytes.subarray(0x1ec4, 0x1ece)]).toEqual([0x80, 0x0b, 0x82, 0x06, 0x84, 0x01, 0x15, 0x20, 0x80, 0x0a]);
+    expect(cell(0, 0)).toMatchObject({ effTyp: RK_FX.arpeggio, eff: 0x00 });
+    expect(cell(0, 2)).toMatchObject({ effTyp: RK_FX.arpeggio, eff: 0x0b, effTyp2: RK_FX.adsrSpeed, eff2: 0x01, instrument: 0x06 + 1 });
+    expect(cell(32, 2)).toMatchObject({ effTyp: RK_FX.arpeggio, eff: 0x0a, effTyp2: 0, instrument: 0 });
+    // Editing an argument writes its byte; an empty instrument cell writes nothing.
+    const fx = layout.effectPatches!(0, 0, 2, { ...cell(0, 2), eff: 0x0c, eff2: 0x02 });
+    expect(fx.patches).toEqual([[0x1ec5, 0x0c], [0x1ec9, 0x02], [0x1eca, bytes[0x1eca]]]);
+    expect(layout.effectPatches!(0, 2, 0, cell(2, 0)).patches).toEqual([[0x1d7f, 0x1c]]);
   });
 });

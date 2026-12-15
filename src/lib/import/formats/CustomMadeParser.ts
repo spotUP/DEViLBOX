@@ -39,6 +39,8 @@ import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { createSamplerInstrument } from './AmigaUtils';
+import { RK_FX } from './commandStreamEffectGlyphs';
+import { addCellEffect, effectEditPatches } from './cellEffectSlots';
 import type { TrackerCell } from '@/types';
 
 // ── Constants ───────────────────────────────────────────────────────────────
@@ -306,6 +308,13 @@ export async function parseCustomMadeFile(
   const numPatterns = Math.ceil(totalRows / 64);
   const emptyCell = () => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
   const eventAt = (pattern: number, row: number, channel: number) => grid?.channels[channel]?.events.get(pattern * 64 + row);
+  // Typed note byte (docs/FORMAT_TYPED_NOTE_GRID.md); instrument only where it changes; the step's $80/$84 commands and a $81
+  // portamento speed as effects (Ron Klaren ids: same player family, same command bytes).
+  const cellOf = (ev: CustomMadeEvent): TrackerCell => {
+    const cell: TrackerCell = { ...emptyCell(), note: ev.byte + CM_NOTE_BASE, instrument: ev.newInstrument ? ev.instrument : 0 };
+    for (const f of ev.fx) addCellEffect(cell, f.typ, f.val);
+    return cell;
+  };
 
   const patterns = Array.from({ length: numPatterns }, (_, p) => ({
     id: `pattern-${p}`,
@@ -323,8 +332,7 @@ export async function parseCustomMadeFile(
       color: null,
       rows: Array.from({ length: 64 }, (_, r) => {
         const ev = eventAt(p, r, ch);
-        // Typed note byte (docs/FORMAT_TYPED_NOTE_GRID.md); a $81 portamento keeps its speed byte as tone portamento.
-        return ev ? { ...emptyCell(), note: ev.byte + CM_NOTE_BASE, instrument: ev.instrument, ...(ev.porta !== undefined ? { effTyp: 3, eff: ev.porta } : {}) } : emptyCell();
+        return ev ? cellOf(ev) : emptyCell();
       }),
     })),
     importMetadata: {
@@ -374,14 +382,17 @@ export async function parseCustomMadeFile(
       encodeOverStored: true,
       encodeCell: (_cell: TrackerCell, stored?: Uint8Array) => stored ?? new Uint8Array(1),
       insertNote: (bytes: Uint8Array, pattern: number, row: number, channel: number, cell: TrackerCell) => insertCustomMadeNote(bytes, channel, pattern * 64 + row, cell.note),
-      // shortcut: only the note is written back; the instrument comes from $82 commands shared by many notes and needs a command editor.
+      // shortcut: note and command argument bytes are written back; the instrument comes from $82 commands shared by many notes and needs a command editor (an empty instrument cell writes nothing).
       effectPatches: (pattern: number, row: number, channel: number, cell: TrackerCell) => {
         const ev = eventAt(pattern, row, channel);
-        if (!grid || !(cell.note > 0)) return { patches: [], noteUnchanged: true };
-        if (!ev) return { patches: [], noteUnchanged: false }; // a row inside a held note: layoutPatch hands it to insertNote
+        // A changed argument of an existing $80/$84/$81 command writes its byte; adding or removing a command is refused (stream length).
+        const fx = ev ? effectEditPatches(cell, cellOf(ev), ev.fx) : null;
+        const patches = fx && !fx.refusal ? fx.patches : [];
+        if (!grid || !(cell.note > 0)) return { patches, noteUnchanged: true };
+        if (!ev) return { patches, noteUnchanged: false }; // a row inside a held note: layoutPatch hands it to insertNote
         const value = cell.note - CM_NOTE_BASE;
-        if (value < 0 || value > 0x7F) return { patches: [], noteUnchanged: true };
-        return { patches: [[ev.noteOffset, value]], noteUnchanged: true };
+        if (value < 0 || value > 0x7F) return { patches, noteUnchanged: true };
+        return { patches: [...patches, [ev.noteOffset, value]], noteUnchanged: true };
       },
     } as UADEPatternLayout,
   };
@@ -393,7 +404,14 @@ export async function parseCustomMadeFile(
 const CM_NOTE_BASE = 1;
 const CM_TRANSPOSE_ZERO = 0x18;
 
-interface CustomMadeEvent { noteOffset: number; byte: number; porta?: number; transpose: number; instrument: number; durOffset: number; trackStart: number }
+interface CustomMadeEvent {
+  noteOffset: number; byte: number; transpose: number; instrument: number;
+  /** The instrument differs from the voice's previous note (the grid shows it only then). */
+  newInstrument: boolean;
+  /** Step commands in stream order: $80 arpeggio table, $84 envelope speed, $81 portamento speed; `at` = the argument byte. */
+  fx: Array<{ typ: number; at: number; val: number }>;
+  durOffset: number; trackStart: number;
+}
 export interface CustomMadeGrid {
   channels: Array<{ rows: number; events: Map<number, CustomMadeEvent> }>;
   bpm: number;
@@ -463,6 +481,13 @@ export function decodeCustomMadeGrid(buf: Uint8Array): CustomMadeGrid | null {
     if (list < 0 || list + 12 > len) return { rows: 0, events };
     let entry = list;
     let instrument = 0;
+    let lastInstrument = -1;
+    let fx: CustomMadeEvent['fx'] = [];
+    const add = (row: number, ev: Omit<CustomMadeEvent, 'newInstrument' | 'fx' | 'transpose' | 'instrument' | 'trackStart'>, transpose: number, trackStart: number) => {
+      events.set(row, { ...ev, transpose, instrument, trackStart, newInstrument: instrument !== lastInstrument, fx });
+      lastInstrument = instrument;
+      fx = [];
+    };
     // One pass over the voice list: each entry's track played (repeat) times, up to the -1 loop marker or a song-end command.
     walk: while (entry + 12 <= len && u32BE(buf, entry) !== 0xFFFFFFFF) {
       const track = fileOff(u32BE(buf, entry));
@@ -477,21 +502,22 @@ export function decodeCustomMadeGrid(buf: Uint8Array): CustomMadeGrid | null {
         for (let guard = 0; guard < 0x10000; guard++) {
           if (tick / 4 >= MAX_GRID_ROWS || p + 1 >= len) break walk;
           let b = buf[p];
-          if (b === 0x80) { p += 2; b = buf[p]; }
+          if (b === 0x80) { fx.push({ typ: RK_FX.arpeggio, at: p + 1, val: buf[p + 1] }); p += 2; b = buf[p]; }
           if (b === 0x81) {
-            events.set(tick / 4, { noteOffset: p + 1, byte: buf[p + 1], porta: buf[p + 2], transpose, instrument, durOffset: p + 3, trackStart: track });
+            fx.push({ typ: 3, at: p + 2, val: buf[p + 2] }); // portamento speed as tone portamento
+            add(tick / 4, { noteOffset: p + 1, byte: buf[p + 1], durOffset: p + 3 }, transpose, track);
             tick += ((buf[p + 3] * 4 - 1) & 0xFF) + 1;
             p += 4;
             continue;
           }
           if (b === 0x82) { instrument = buf[p + 1] + 1; p += 2; b = buf[p]; }
           if (b === 0x83) break walk;
-          if (b === 0x84) { p += 2; b = buf[p]; }
+          if (b === 0x84) { fx.push({ typ: RK_FX.adsrSpeed, at: p + 1, val: buf[p + 1] }); p += 2; b = buf[p]; }
           if (b === 0x85) break walk;
           if (b & 0x80) break; // track end
           const dur = buf[p + 1];
           if (dur !== 0) {
-            events.set(tick / 4, { noteOffset: p, byte: b, transpose, instrument, durOffset: p + 1, trackStart: track });
+            add(tick / 4, { noteOffset: p, byte: b, durOffset: p + 1 }, transpose, track);
             tick += ((dur * 4 - 1) & 0xFF) + 1;
           }
           p += 2;
