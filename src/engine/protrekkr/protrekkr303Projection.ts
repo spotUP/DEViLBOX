@@ -19,6 +19,7 @@ import { td3StepToTrackerCell, trackerCellToTD3Step } from '@/midi/sysex/TD3Patt
 import { useFormatStore } from '@stores/useFormatStore';
 import { openProTrekkrSong, readProTrekkrField, type ProTrekkrModule } from './protrekkrGridWasm';
 import { setProTrekkrField } from './protrekkrFieldEdits';
+import { PTK303_LANE_COMMANDS, ptk303CommandUnit } from '@/lib/import/formats/protrekkr303EffectGlyphs';
 
 const FLAG_SLIDE = 1, FLAG_ACCENT = 2, FLAG_UP = 4, FLAG_DOWN = 8, FLAG_NOTE = 16;
 export const PTK303_UNIT_NAMES = ['303 Unit 1', '303 Unit 2'] as const;
@@ -83,16 +84,18 @@ const isNoteOff = (c: TrackerCell): boolean =>
  * (first time the pattern plays). shortcut: Chan_Active_State is not consulted; a switched-off track still fires.
  */
 export function simulatePtk303(patterns: readonly Pattern[], order: readonly number[], tracks: number,
-  file: Ptk303File): { steps: Map<number, (Ptk303Step | null)[][]>; used: boolean[] } {
+  file: Ptk303File): { steps: Map<number, (Ptk303Step | null)[][]>; home: Map<number, number[][]>; used: boolean[] } {
   const eng = [0, 1].map(() => ({ pattern: 255, line: 0, mult: 0, noteOff: false, track: 255 }));
   const scale = [...file.scale];
   const steps = new Map<number, (Ptk303Step | null)[][]>();
+  const home = new Map<number, number[][]>();
   const used = [false, false];
   for (const p of order) {
     const pat = patterns[p];
     if (!pat) continue;
     const first = !steps.has(p);
     const rows: (Ptk303Step | null)[][] = [[], []];
+    const homes: number[][] = [[], []];
     for (let r = 0; r < pat.length; r++) {
       const fired = [false, false];
       for (let ct = 0; ct < tracks; ct++) {
@@ -113,15 +116,80 @@ export function simulatePtk303(patterns: readonly Pattern[], order: readonly num
       for (let u = 0; u < 2; u++) {
         const e = eng[u];
         rows[u][r] = null;
+        homes[u][r] = e.track === 255 ? -1 : e.track;
         if (e.pattern === 255 || ++e.mult < scale[u]) continue;
         e.mult = 0;
         if (!e.noteOff) rows[u][r] = { unit: u, pattern: e.pattern, step: e.line };
         if (++e.line >= (file.length[u * 32 + e.pattern] || 16)) e.line = 0;
       }
     }
-    if (first) steps.set(p, rows);
+    if (first) { steps.set(p, rows); home.set(p, homes); }
   }
-  return { steps, used };
+  return { steps, home, used };
+}
+
+type Slot = { track: number; slot: number };
+const TYP = ['effTyp', 'effTyp2', 'effTyp3', 'effTyp4'] as const;
+const VAL = ['eff', 'eff2', 'eff3', 'eff4'] as const;
+/** What a 303 channel cell shows of its unit's commands. */
+export type Ptk303FxCell = Pick<TrackerCell, 'effTyp' | 'eff' | 'effTyp2' | 'eff2' | 'effTyp3' | 'eff3' | 'effTyp4' | 'eff4'
+  | 'cutoff' | 'resonance' | 'envMod'>;
+
+/**
+ * The commands of unit u on one row, from every track (the track cells are the only stored copy). A command type
+ * found twice shows once, with the value the replayer ends on (last track, last slot). shortcut: more than four
+ * distinct commands of one unit on a row show only the first four.
+ */
+export function mirrorPtk303Effects(row: readonly (TrackerCell | undefined)[], u: number):
+  { cell: Ptk303FxCell; sources: Map<number, Slot> } {
+  const sources = new Map<number, Slot>();
+  const value = new Map<number, number>();
+  row.forEach((c, track) => c && effects(c).forEach(([t, v], slot) => {
+    if (ptk303CommandUnit(t) !== u) return;
+    sources.set(t, { track, slot }); value.set(t, v);
+  }));
+  const cell: Ptk303FxCell = { effTyp: 0, eff: 0, effTyp2: 0, eff2: 0, effTyp3: 0, eff3: 0, effTyp4: 0, eff4: 0 };
+  [...value].slice(0, 4).forEach(([t, v], k) => { cell[TYP[k]] = t; cell[VAL[k]] = v; });
+  for (const [lane, t] of PTK303_LANE_COMMANDS) if (value.has(t + u)) cell[lane] = value.get(t + u);
+  return { cell, sources };
+}
+
+/**
+ * An edit of the 303 commands on a 303 channel row, as track cell writes. A changed or removed command edits the
+ * track slot it came from; a new one goes into the first free effect slot of the unit's home track (the track that
+ * last fired it). A free slot is type 0 and value 0, within the track's effect columns; no column is ever added.
+ */
+export function ptk303EffectWrites(row: readonly TrackerCell[], effectCols: readonly number[], u: number, home: number,
+  before: Ptk303FxCell, after: Ptk303FxCell): { writes: { track: number; cell: TrackerCell }[] } | { error: string } {
+  const target = new Map<number, number>();
+  for (let k = 0; k < 4; k++) {
+    const t = after[TYP[k]] ?? 0;
+    if (t === 0) continue;
+    if (ptk303CommandUnit(t) !== u) return { error: `A 303 channel only takes unit ${u + 1} 303 commands (${(0x31 + u).toString(16).toUpperCase()}-${(0x41 + u).toString(16).toUpperCase()}, every second number).` };
+    target.set(t, after[VAL[k]] ?? 0);
+  }
+  for (const [lane, t] of PTK303_LANE_COMMANDS) {
+    if (after[lane] === before[lane]) continue;
+    const v = after[lane];
+    if (v === undefined || v === null) target.delete(t + u); else target.set(t + u, v & 255);
+  }
+  const { sources } = mirrorPtk303Effects(row, u);
+  const cells = row.map((c) => ({ ...c }));
+  const changed = new Set<number>();
+  const put = ({ track, slot }: Slot, t: number, v: number) => {
+    const c = cells[track]; c[TYP[slot]] = t; c[VAL[slot]] = v; changed.add(track);
+  };
+  for (const [t, at] of sources) if (!target.has(t)) put(at, 0, 0);
+  for (const [t, v] of target) {
+    const at = sources.get(t);
+    if (at) { if ((effects(cells[at.track])[at.slot][1]) !== v) put(at, t, v); continue; }
+    if (home < 0) return { error: `303 unit ${u + 1} has not fired yet on this row: type its command in a track.` };
+    const fx = effects(cells[home]);
+    const free = fx.findIndex(([ft, fv], slot) => slot < effectCols[home] && ft === 0 && fv === 0);
+    if (free < 0) return { error: `Track ${home + 1} has no free effect column on this row.` };
+    put({ track: home, slot: free }, t, v);
+  }
+  return { writes: [...changed].map((track) => ({ track, cell: cells[track] })) };
 }
 
 const fileCache = new WeakMap<ArrayBuffer, Promise<Ptk303File>>();
@@ -139,7 +207,8 @@ function stepValue(file: Ptk303File, s: Ptk303Step): { tone: number; flags: numb
 }
 
 /** Carrier per virtual channel: channel index -> per pattern, per row, the step (or null: not editable). */
-let carrier: { tracks: number; units: number[]; steps: Map<number, (Ptk303Step | null)[][]> } | null = null;
+let carrier: { tracks: number; units: number[]; steps: Map<number, (Ptk303Step | null)[][]>;
+  home: Map<number, number[][]>; cols: number[] } | null = null;
 let lastKey = '';
 
 /**
@@ -180,27 +249,35 @@ async function project(): Promise<void> {
     length: loaded.length.map((v, i) => edits[`303.length:${i}`] ?? v) };
   const { useTrackerStore } = await import('@/stores/useTrackerStore');
   const ts = useTrackerStore.getState();
-  const tracks = (await openProTrekkrSong(new Uint8Array(fileData)))._ptk_tracks();
+  const m = await openProTrekkrSong(new Uint8Array(fileData));
+  const tracks = m._ptk_tracks();
+  const cols = Array.from({ length: tracks }, (_, t) => Math.max(1, m._ptk_effect_columns(t)));
   const real = ts.patterns.map((p) => ({ ...p, channels: p.channels.slice(0, tracks) }));
-  const { steps, used } = simulatePtk303(real, ts.patternOrder, tracks, file);
+  const { steps, home, used } = simulatePtk303(real, ts.patternOrder, tracks, file);
   const units = [0, 1].filter((u) => used[u]);
-  carrier = { tracks, units, steps };
+  carrier = { tracks, units, steps, home, cols };
   const slots = await ensurePtk303Slots(units);
   const patterns = ts.patterns.map((p, pi) => {
     const rows = steps.get(pi);
     const virtual = units.map((u, k): ChannelData => {
       const prev = p.channels[tracks + k];
+      let shown = 0;
+      const rowCells = Array.from({ length: p.length }, (_, r): TrackerCell => {
+        const fx = mirrorPtk303Effects(real[pi].channels.map((c) => c.rows[r]), u).cell;
+        shown = Math.max(shown, TYP.filter((t) => fx[t]).length);
+        const s = rows?.[u][r];
+        const base: TrackerCell = { note: 0, instrument: 0, volume: 0, ...fx, effTyp: fx.effTyp, eff: fx.eff, effTyp2: fx.effTyp2, eff2: fx.eff2 };
+        if (!s) return base;
+        const v = stepValue(file, s);
+        const cell = { ...base, ...ptk303StepToCell(v.tone, v.flags) };
+        return cell.note > 0 && cell.note !== NOTE_OFF_VALUE ? { ...cell, instrument: slots[u] } : cell;
+      });
       return {
         id: `ptk303-${u}`, name: PTK303_UNIT_NAMES[u], muted: prev?.muted ?? false, solo: prev?.solo ?? false,
         collapsed: false, volume: 100, pan: 0, instrumentId: slots[u], color: null,
-        rows: Array.from({ length: p.length }, (_, r): TrackerCell => {
-          const s = rows?.[u][r];
-          const base: TrackerCell = { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
-          if (!s) return base;
-          const v = stepValue(file, s);
-          const cell = { ...base, ...ptk303StepToCell(v.tone, v.flags) };
-          return cell.note > 0 && cell.note !== NOTE_OFF_VALUE ? { ...cell, instrument: slots[u] } : cell;
-        }),
+        rows: rowCells,
+        // One free effect column past the commands shown, so a new one can be typed; ProTrekkr numbers in hex.
+        channelMeta: { importedFromMOD: false, noteCols: 1, effectCols: Math.min(4, shown + 1), effectNotation: 'furnace' },
       };
     });
     return { ...p, channels: [...real[pi].channels, ...virtual] };
@@ -227,12 +304,33 @@ export async function applyPtk303GridEdits<E extends { pattern: number; row: num
   const file = await ptk303File(fileData);
   const rest: E[] = [];
   let refused = false;
+  let fxError = '';
+  const { useTrackerStore } = await import('@/stores/useTrackerStore');
   for (const e of edits) {
     const k = e.channel - carrier.tracks;
     if (k < 0) { rest.push(e); continue; }
     const u = carrier.units[k];
-    const s = u === undefined ? null : carrier.steps.get(e.pattern)?.[u][e.row];
-    if (!s) { refused = true; continue; }
+    if (u === undefined) continue;
+    // The unit's commands: written into the track cells, on any row.
+    const pat = useTrackerStore.getState().patterns[e.pattern];
+    const trackRow = pat ? pat.channels.slice(0, carrier.tracks).map((c) => c.rows[e.row]) : [];
+    const before = mirrorPtk303Effects(trackRow, u).cell;
+    const fxKeys = [...TYP, ...VAL, ...PTK303_LANE_COMMANDS.map(([lane]) => lane)] as const;
+    if (pat && fxKeys.some((key) => (e.cell[key] ?? 0) !== (before[key] ?? 0))) {
+      const res = ptk303EffectWrites(trackRow, carrier.cols, u, carrier.home.get(e.pattern)?.[u][e.row] ?? -1, before, e.cell);
+      if ('error' in res) fxError = res.error;
+      else if (res.writes.length) {
+        useTrackerStore.setState((st) => {
+          for (const w of res.writes) st.patterns[e.pattern].channels[w.track].rows[e.row] = w.cell;
+        });
+        for (const w of res.writes) rest.push({ ...e, channel: w.track, cell: w.cell });
+      }
+    }
+    const s = carrier.steps.get(e.pattern)?.[u][e.row];
+    if (!s) {
+      if (e.cell.note || e.cell.flag1 || e.cell.flag2) refused = true;
+      continue;
+    }
     const cur = stepValue(file, s);
     const next = cellToPtk303Step(e.cell, cur.tone, cur.flags);
     setProTrekkrField('303.tone', fieldIndex(s), next.tone);
@@ -241,9 +339,9 @@ export async function applyPtk303GridEdits<E extends { pattern: number; row: num
       if (ProTrekkrEngine.hasInstance()) ProTrekkrEngine.getInstance().set303Step(s.unit, s.pattern, s.step, next.tone, next.flags);
     });
   }
-  if (refused) {
+  if (refused || fxError) {
     void import('@/stores/useNotificationStore').then(({ notify }) =>
-      notify.warning('This row has no 303 step: a unit plays one step every scale rows, from the row that fires it.'));
+      notify.warning(fxError || 'This row has no 303 step: a unit plays one step every scale rows, from the row that fires it.'));
     lastKey = '';
     void project();
   }

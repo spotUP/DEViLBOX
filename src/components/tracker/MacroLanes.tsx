@@ -6,6 +6,9 @@
 import React, { useMemo, useCallback, useRef, useState } from 'react';
 import { useTrackerStore, useEditorStore } from '@stores';
 import type { Pattern, TrackerCell } from '@typedefs';
+import { PTK303_LANE_COMMANDS } from '@/lib/import/formats/protrekkr303EffectGlyphs';
+
+const PTK303_LANES = PTK303_LANE_COMMANDS.map(([lane]) => lane);
 
 interface MacroLanesProps {
   pattern: Pattern;
@@ -80,6 +83,8 @@ export const MacroLanes: React.FC<MacroLanesProps> = React.memo(({
     return active;
   }, [columnVisibility]);
 
+  const hasPtk303 = pattern.channels.some((c) => c.id.startsWith('ptk303-'));
+
   const handlePointerMove = useCallback((e: React.PointerEvent | React.MouseEvent) => {
     if (!isDrawing || !activeLaneRef.current) return;
 
@@ -145,7 +150,7 @@ export const MacroLanes: React.FC<MacroLanesProps> = React.memo(({
     };
   }, [isDrawing, endDrawing]);
 
-  if (parameters.length === 0) return null;
+  if (parameters.length === 0 && !hasPtk303) return null;
 
   return (
     <div
@@ -163,17 +168,19 @@ export const MacroLanes: React.FC<MacroLanesProps> = React.memo(({
       {pattern.channels.map((channel, channelIndex) => {
         if (channelIndex >= channelCount) return null;
         if (channel.collapsed) return null;
+        // A ProTrekkr song with 303 channels: their cutoff / resonance / env mod lanes only (track commands 33-38).
+        const lanes = hasPtk303 ? (channel.id.startsWith('ptk303-') ? PTK303_LANES : []) : parameters;
 
         const colX = channelOffsets[channelIndex];
         const channelWidth = channelWidths[channelIndex];
         if (channelWidth <= 0) return null; // hidden channel
 
-        return parameters.map((param) => {
+        return lanes.map((param) => {
           const { linePath, points } = generateMacroPaths(channel.rows, param, rowHeight);
           const color = getParameterColor(param);
           
-          const paramIndex = parameters.indexOf(param);
-          const laneLeft = colX + channelWidth - (parameters.length - paramIndex) * (LANE_WIDTH + 2) - 4;
+          const paramIndex = lanes.indexOf(param);
+          const laneLeft = colX + channelWidth - (lanes.length - paramIndex) * (LANE_WIDTH + 2) - 4;
 
           return (
             <div

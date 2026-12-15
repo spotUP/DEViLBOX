@@ -196,6 +196,29 @@ Formats: musicAssembler.
 - effTyp 253 (0xFD), grid Kxx: keep envelope. Parameter: parameter meaning not documented.
 - effTyp 254 (0xFE), grid Txx: transpose. Parameter: parameter meaning not documented.
 
+### ProTrekkr 303 units (track commands; the 303 channels show and edit them)
+
+Formats: protrekkr.
+
+- effTyp 49 (0x31), grid 31xx: 303 unit 1 fire pattern. Parameter: 00 = the selected 303 pattern, A1-A8 / B1-B8 / C1-C8 / D1-D8 = bank and pattern; the firing track becomes the unit's home track.
+- effTyp 50 (0x32), grid 32xx: 303 unit 2 fire pattern. Parameter: 00 = the selected 303 pattern, A1-A8 / B1-B8 / C1-C8 / D1-D8 = bank and pattern; the firing track becomes the unit's home track.
+- effTyp 51 (0x33), grid 33xx: 303 unit 1 cutoff. Parameter: cutoff = value / 2.
+- effTyp 52 (0x34), grid 34xx: 303 unit 2 cutoff. Parameter: cutoff = value / 2.
+- effTyp 53 (0x35), grid 35xx: 303 unit 1 resonance. Parameter: resonance = value / 2.
+- effTyp 54 (0x36), grid 36xx: 303 unit 2 resonance. Parameter: resonance = value / 2.
+- effTyp 55 (0x37), grid 37xx: 303 unit 1 env mod. Parameter: env mod = value / 2.
+- effTyp 56 (0x38), grid 38xx: 303 unit 2 env mod. Parameter: env mod = value / 2.
+- effTyp 57 (0x39), grid 39xx: 303 unit 1 decay. Parameter: decay = value / 2.
+- effTyp 58 (0x3A), grid 3Axx: 303 unit 2 decay. Parameter: decay = value / 2.
+- effTyp 59 (0x3B), grid 3Bxx: 303 unit 1 accent. Parameter: accent = value / 2.
+- effTyp 60 (0x3C), grid 3Cxx: 303 unit 2 accent. Parameter: accent = value / 2.
+- effTyp 61 (0x3D), grid 3Dxx: 303 unit 1 tune. Parameter: tune = value / 2.
+- effTyp 62 (0x3E), grid 3Exx: 303 unit 2 tune. Parameter: tune = value / 2.
+- effTyp 63 (0x3F), grid 3Fxx: 303 unit 1 scale. Parameter: rows per 303 step, 1-16.
+- effTyp 64 (0x40), grid 40xx: 303 unit 2 scale. Parameter: rows per 303 step, 1-16.
+- effTyp 65 (0x41), grid 41xx: 303 unit 1 volume. Parameter: volume = value / 255 (ramped).
+- effTyp 66 (0x42), grid 42xx: 303 unit 2 volume. Parameter: volume = value / 255 (ramped).
+
 ### Rob Hubbard
 
 Formats: robHubbard.

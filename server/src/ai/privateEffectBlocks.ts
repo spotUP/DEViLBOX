@@ -14,6 +14,7 @@ import * as fred from '../../../src/lib/import/formats/fredEffectGlyphs';
 import * as jo from '../../../src/lib/import/formats/jesperOlsenEffectGlyphs';
 import * as jx from '../../../src/lib/import/formats/jxsEffectGlyphs';
 import * as ma from '../../../src/lib/import/formats/maEffectGlyphs';
+import * as ptk303 from '../../../src/lib/import/formats/protrekkr303EffectGlyphs';
 import * as rh from '../../../src/lib/import/formats/robHubbardEffectGlyphs';
 import * as snx from '../../../src/lib/import/formats/sonixEffectGlyphs';
 import * as sf from '../../../src/lib/import/formats/soundFactoryEffectGlyphs';
@@ -52,6 +53,7 @@ export const PRIVATE_EFFECT_BLOCKS: readonly EffectBlock[] = [
   { formats: ['jesperOlsen'], title: 'Jesper Olsen', rows: rowsFromFx(jo.JO_FX, jo.JO_EFFECT_GLYPH) },
   { formats: ['jxs'], title: 'JayTrax (effTyp 330 is listed twice by the table: tempo and slot reset; treat it as ambiguous)', rows: jxRows() },
   { formats: ['musicAssembler'], title: 'Music Assembler', rows: rowsFromNames(ma.MA_EFFECT_NAMES, ma.MA_FX_BASE, ma.MA_EFFECT_GLYPH) },
+  { formats: ['protrekkr'], title: 'ProTrekkr 303 units (track commands; the 303 channels show and edit them)', rows: rowsFromNames(ptk303.PTK303_EFFECT_NAMES, ptk303.PTK303_FX_BASE, ptk303.PTK303_EFFECT_GLYPH, ptk303.ptk303EffectMeaning) },
   { formats: ['robHubbard'], title: 'Rob Hubbard', rows: rowsFromNames(rh.RH_EFFECT_NAMES, rh.RH_FX_BASE, rh.RH_EFFECT_GLYPH) },
   { formats: ['SonixMusicDriverParser'], title: 'Sonix Music Driver', rows: rowsFromFx(snx.SNX_FX, snx.SNX_EFFECT_GLYPH) },
   { formats: ['soundFactory'], title: 'Sound Factory', rows: rowsFromNames(sf.SF_EFFECT_NAMES, sf.SF_FX_BASE, sf.SF_EFFECT_GLYPH) },
