@@ -110,6 +110,11 @@ export class Voices8Engine extends WASMChannelOutputsEngine {
     this.workletNode?.port.postMessage({ type: 'poke', offset, bytes: bytes.slice() });
   }
 
+  /** Live instrument edit (engineModuleSwap): the edited song replaces the playing one's bytes; position plays on (voices8_set_song). */
+  swapModule(buffer: ArrayBuffer): void {
+    this.workletNode?.port.postMessage({ type: 'swapModule', moduleData: buffer });
+  }
+
   play(): void {
     this.workletNode?.port.postMessage({ type: 'play' });
     this.afterPlay();

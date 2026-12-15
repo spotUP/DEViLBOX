@@ -51,6 +51,21 @@ class Voices8Processor extends AudioWorkletProcessor {
         if (this.open) this.applyPoke(data.offset, bytes);
         break;
       }
+      case 'swapModule': {
+        // Instrument edit while playing: the edited song (it carries the grid's pokes too) replaces the
+        // playing one's bytes; position and sounding voices play on (voices8_set_song).
+        if (!this.module) break;
+        this.songBytes = new Uint8Array(data.moduleData);
+        this.pokes = [];
+        if (!this.open) { this.openSong(); break; }
+        const m = this.module;
+        const ptr = m._malloc(this.songBytes.length);
+        m.HEAPU8.set(this.songBytes, ptr);
+        const ok = m._voices8_set_song(ptr, this.songBytes.length);
+        m._free(ptr);
+        if (!ok) this.port.postMessage({ type: 'error', message: 'voices8_set_song refused the edited song' });
+        break;
+      }
       case 'play': this.playing = true; this.lastPos = -1; if (this.ended) this.openSong(); break;
       case 'stop':
         this.playing = false;

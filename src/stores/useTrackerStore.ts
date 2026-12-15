@@ -211,6 +211,24 @@ export function debouncedWasmEngineReexport(instrumentEdit = false): void {
             console.warn('[TrackerStore] Sonix live swap failed:', err);
           }
         })();
+      } else if (song.voices8FileData) {
+        // 8 Voices: grid edits are poked live (voices8ModuleEdits); a sample/name edit reaches the playing song through
+        // the engine-swap route: the exported song (Voices8Exporter) replaces its bytes (Voices8Engine.swapModule).
+        if (!instrumentEdited || !useTransportStore.getState().isPlaying) return;
+        void (async () => {
+          try {
+            const [{ WASM_ENGINES }, { applyEditedModuleToEngine }, { useInstrumentStore }] = await Promise.all([
+              import('@/engine/replayer/wasmEngineRegistry'),
+              import('@/engine/replayer/engineModuleSwap'),
+              import('./useInstrumentStore'),
+            ]);
+            const desc = WASM_ENGINES.find((d) => d.key === 'Voices8Replayer');
+            if (!desc) return;
+            await applyEditedModuleToEngine({ ...song, instruments: useInstrumentStore.getState().instruments }, desc);
+          } catch (err) {
+            console.warn('[TrackerStore] 8 Voices live swap failed:', err);
+          }
+        })();
       } else if (sourceFormat === 'Cinter4') {
         void (async () => {
           try {

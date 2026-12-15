@@ -95,11 +95,13 @@ struct Player {
   int8_t out[4][TICK_SAMPLES];
   int8_t vout[CHANNELS][TICK_SAMPLES];   // each voice's share of its pair (sample - 0x40); a pair's two shares sum to out[p]
   bool looped = false;
+  Voice pre[CHANNELS];     // the voices as this tick's mix started: a song swap re-mixes the tick from them
 
   void init() {
     // $0332: d0 = 0x38c000 / period (divu.w, quotient word), * 4.
     for (int i = 0; i < 36; i++) stepTable[i] = (int32_t)(((uint32_t)0x38c000 / PERIODS[i]) & 0xFFFF) * 4;
     for (auto& x : v) x = Voice();
+    for (auto& x : pre) x = Voice();
     // $191a..$1950: song mode, position 0, $18ac, row -1, pointer -0x20, speed from header, counter 0.
     position = 0;
     setPattern();
@@ -194,6 +196,10 @@ struct Player {
 
   void frame() {
     tick();
+    memcpy(pre, v, sizeof v);
+    mix();
+  }
+  void mix() {
     for (int p = 0; p < 4; p++) mixPair(v[p * 2], v[p * 2 + 1], out[p], vout[p * 2], vout[p * 2 + 1]);
   }
 };
@@ -268,6 +274,36 @@ EMSCRIPTEN_KEEPALIVE void voices8_poke(int offset, const uint8_t* src, int len) 
   const size_t at = (size_t)(offset - PAT_AT);
   if (at + (size_t)len > g_play->s.pat.size()) return;
   memcpy(&g_play->s.pat[at], src, (size_t)len);
+}
+
+// An instrument edit heard live: the edited song file replaces the playing song's bytes (samples,
+// names, patterns) while position, row, speed and the voices play on. A sounding segment is moved
+// to its slot's new address at the same offset, cut to the slot's new length.
+static void remapSegment(Segment& g, const Song& from, const Song& to) {
+  if (!g.ptr) return;
+  for (int k = 0; k < SLOTS; k++) {
+    const int32_t off = g.ptr - from.sampleStart[k];
+    if (off < -16 || off >= from.sampleLen[k] + 16) continue;   // guard bytes belong to the slot too
+    const int32_t n = to.sampleLen[k];
+    if (off < 0 || off >= n) { g = Segment(); return; }
+    g.ptr = to.sampleStart[k] + off;
+    if (g.len > n - off) g.len = n - off;   // forward: bytes left in the slot
+    if (g.len < -(off + 1)) g.len = -(off + 1);   // reverse: bytes back to the slot start
+    return;
+  }
+  g = Segment();
+}
+EMSCRIPTEN_KEEPALIVE int voices8_set_song(const uint8_t* data, int size) {
+  if (!g_play) return 0;
+  Song next;
+  if (!load(data, size, next) || next.pat.size() < g_play->s.pat.size()) return 0;
+  for (Voice* set : { g_play->v, g_play->pre })
+    for (int c = 0; c < CHANNELS; c++) { remapSegment(set[c].cur, g_play->s, next); remapSegment(set[c].queued, g_play->s, next); }
+  g_play->s = std::move(next);
+  // The current tick was mixed from the old bytes and is still being sent: mix it again from the
+  // voices as it started, so the samples left in this tick are the new song's too.
+  if (g_made < TICK_SAMPLES) { memcpy(g_play->v, g_play->pre, sizeof g_play->v); g_play->mix(); }
+  return 1;
 }
 
 // ---- grid (editor build) ---------------------------------------------------------------
