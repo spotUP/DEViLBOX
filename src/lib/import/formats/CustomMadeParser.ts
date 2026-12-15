@@ -389,11 +389,13 @@ export async function parseCustomMadeFile(
         const fx = ev ? effectEditPatches(cell, cellOf(ev), ev.fx) : null;
         const ins = ev ? customMadeInstrumentPatch(cell, cellOf(ev), ev.instAt) : null;
         const patches = [...(fx && !fx.refusal ? fx.patches : []), ...(ins && !ins.refusal ? ins.patches : [])];
-        if (!grid || !(cell.note > 0)) return { patches, noteUnchanged: true };
-        if (!ev) return { patches, noteUnchanged: false }; // a row inside a held note: layoutPatch hands it to insertNote
+        // The first refusal reason goes back with the patches; the store shows it and keeps the old cell.
+        const refusal = fx?.refusal ?? ins?.refusal ?? null;
+        if (!grid || !(cell.note > 0)) return { patches, noteUnchanged: true, refusal };
+        if (!ev) return { patches, noteUnchanged: false, refusal }; // a row inside a held note: layoutPatch hands it to insertNote
         const value = cell.note - CM_NOTE_BASE;
-        if (value < 0 || value > 0x7F) return { patches, noteUnchanged: true };
-        return { patches: [...patches, [ev.noteOffset, value]], noteUnchanged: true };
+        if (value < 0 || value > 0x7F) return { patches, noteUnchanged: true, refusal };
+        return { patches: [...patches, [ev.noteOffset, value]], noteUnchanged: true, refusal };
       },
     } as UADEPatternLayout,
   };

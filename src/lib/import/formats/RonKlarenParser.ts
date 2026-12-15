@@ -996,9 +996,9 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
       if (transpose !== 0 && at >= 0 && cell.note !== was.note) {
         const idx = ronKlarenNoteIndex(cell.note);
         patches.push([at, idx < 0 ? 0 : Math.max(0, Math.min(RK_PERIODS.length - 1, idx - transpose))]);
-        return { patches, noteUnchanged: true };
+        return { patches, noteUnchanged: true, refusal: fx.refusal };
       }
-      return { patches, noteUnchanged: cell.note === was.note };
+      return { patches, noteUnchanged: cell.note === was.note, refusal: fx.refusal };
     },
     sourcePosition: (pattern, row, channel) => positionMap[pattern]?.[channel]?.[row] ?? -1,
     getCellFileOffset: (pattern: number, row: number, channel: number): number => {

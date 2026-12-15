@@ -5,9 +5,12 @@
  */
 import type { TrackerSong } from '../TrackerReplayer';
 import { UADEEngine } from './UADEEngine';
+import { notify } from '@/stores/useNotificationStore';
 import { writeEditedModuleLive, type LiveModuleResult } from './liveModuleWrite';
 
 let chain: Promise<unknown> = Promise.resolve();
+// The previous export's refusals: a refusal still standing at the next edit is not shown again.
+let lastRefusals = new Set<string>();
 
 export function applyEditedModuleToChipRam(song: TrackerSong): Promise<LiveModuleResult | null> {
   const run = async (): Promise<LiveModuleResult | null> => {
@@ -15,6 +18,10 @@ export function applyEditedModuleToChipRam(song: TrackerSong): Promise<LiveModul
     const { exportNativeSong } = await import('@/lib/export/nativeExportRouter');
     const out = await exportNativeSong(null, {});
     let edited: Uint8Array | null = out?.data ?? null;
+    // Edits the exporter could not write (Riff Raff, Howie Davies, Sound Programming Language, Beathoven: no byte, stream length) tell the owner once.
+    const refusals = new Set((out?.warnings ?? []).filter((w) => /not written/.test(w)));
+    for (const w of refusals) if (!lastRefusals.has(w)) notify.warning(w);
+    lastRefusals = refusals;
     // No exporter for this format: a variable-length layout still places each edited block in the loaded module (G6).
     if (!edited && song.uadeVariableLayout && song.uadeEditableFileData) {
       const { patchModuleByVariableLayout } = await import('@/lib/export/layoutPatch');

@@ -295,6 +295,19 @@ function cosoRefusesNote(cellUpdate: Partial<TrackerCell>): boolean {
 }
 
 /**
+ * A byte-exact grid (CustomMade, Ron Klaren: the layout's effectPatches) can only change bytes the stream already holds.
+ * The reason an edit has no byte to write (it would change the stream length), or null when it can be written.
+ */
+export function layoutEditRefusal(pattern: number, channel: number, row: number, cell: TrackerCell): string | null {
+  return useFormatStore.getState().uadePatternLayout?.effectPatches?.(pattern, row, channel, cell).refusal ?? null;
+}
+
+/** The toast for a refused byte-exact edit, in a sentence. */
+function refusalNotice(reason: string, count = 1): string {
+  return `${reason[0].toUpperCase()}${reason.slice(1)}: ${count === 1 ? 'the edit was' : `${count} edits were`} not written.`;
+}
+
+/**
  * A paste or transpose may land a note of one voice kind (say an FM voice) on a
  * channel of another (an ADPCM channel). After the operation's write, put back
  * every cell that now holds such a note and tell the user once, however many
@@ -312,6 +325,9 @@ function refuseUnstorableCells(patternIndex: number, before: Pattern): void {
   const limited: Array<{ ch: number; row: number; fix: Partial<Record<LimitedCellField, number>> }> = [];
   let limitRefusedCount = 0;
   let limitReason: string | null = null;
+  // Byte-exact grids: a cell whose edit has no byte to write goes back whole (layoutEditRefusal).
+  const streamRefused: Array<{ ch: number; row: number }> = [];
+  let streamReason: string | null = null;
   after.channels.forEach((channel, ch) => {
     channel.rows.forEach((cell, row) => {
       const old = before.channels[ch]?.rows[row];
@@ -331,9 +347,11 @@ function refuseUnstorableCells(patternIndex: number, before: Pattern): void {
       for (const f of Object.keys(changed) as LimitedCellField[]) if (lim.patch[f] !== undefined && lim.patch[f] !== cell[f]) fix[f] = lim.patch[f];
       if (Object.keys(fix).length) limited.push({ ch, row, fix });
       if (lim.refused.length) { limitRefusedCount++; limitReason ??= lim.reason; }
+      const streamRefusal = layoutEditRefusal(patternIndex, ch, row, cell);
+      if (streamRefusal) { streamRefused.push({ ch, row }); streamReason ??= streamRefusal; }
     });
   });
-  if (!refused.length && !limited.length) return;
+  if (!refused.length && !limited.length && !streamRefused.length) return;
   useTrackerStore.setState((state) => {
     for (const { ch, row } of refused) {
       const old = before.channels[ch].rows[row];
@@ -342,7 +360,9 @@ function refuseUnstorableCells(patternIndex: number, before: Pattern): void {
       cell.instrument = old.instrument;
     }
     for (const { ch, row, fix } of limited) Object.assign(state.patterns[patternIndex].channels[ch].rows[row], fix);
+    for (const { ch, row } of streamRefused) state.patterns[patternIndex].channels[ch].rows[row] = { ...before.channels[ch].rows[row] };
   });
+  if (streamReason) notify.warning(refusalNotice(streamReason, streamRefused.length));
   if (refused.length) notify.warning(`${firstError} ${refused.length} note${refused.length === 1 ? ' was' : 's were'} not written.`);
   if (limitReason) notify.warning(`${limitReason}. ${limitRefusedCount} cell${limitRefusedCount === 1 ? ' was' : 's were'} not fully written.`);
 }
@@ -952,6 +972,9 @@ export const useTrackerStore = create<TrackerStore>()(
       if (lim.refused.length && !Object.keys(cellUpdate).length) return;
       const kindError = noteVoiceKindError(channelIndex, cellUpdate, get().patterns[patternIndex]?.channels[channelIndex]?.rows[rowIndex]);
       if (kindError) { notify.warning(kindError); return; }
+      const oldCell = get().patterns[patternIndex]?.channels[channelIndex]?.rows[rowIndex];
+      const streamRefusal = oldCell ? layoutEditRefusal(patternIndex, channelIndex, rowIndex, { ...oldCell, ...cellUpdate }) : null;
+      if (streamRefusal) { notify.warning(refusalNotice(streamRefusal)); return; }
       const beforePattern = get().patterns[patternIndex];
       set((state) => {
         setCellInPattern(state.patterns[patternIndex], channelIndex, rowIndex, cellUpdate);

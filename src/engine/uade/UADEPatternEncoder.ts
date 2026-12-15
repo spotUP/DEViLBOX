@@ -143,7 +143,8 @@ export interface UADEPatternLayout {
    */
   /** A note on a row the layout has no byte for, put in by growing the module: the new module bytes, or null when the row takes no note. */
   insertNote?: (bytes: Uint8Array, pattern: number, row: number, channel: number, cell: TrackerCell) => Uint8Array | null;
-  effectPatches?: (pattern: number, row: number, channel: number, cell: TrackerCell) => { patches: Array<[number, number]>; noteUnchanged: boolean };
+  /** `refusal`: why part of the edit has no byte to write (it would change the stream length); the store shows it and keeps the old cell. */
+  effectPatches?: (pattern: number, row: number, channel: number, cell: TrackerCell) => { patches: Array<[number, number]>; noteUnchanged: boolean; refusal?: string | null };
   writeCell?: (pattern: number, row: number, channel: number, cell: TrackerCell) => Array<{ offset: number; bytes: Uint8Array }>;
   /**
    * A cell no stored row covers (a command-stream or timed-row format: the cell lies inside a row that lasts
