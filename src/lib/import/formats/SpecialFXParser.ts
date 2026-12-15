@@ -254,12 +254,25 @@ function analyseSpecialFXST(b: Uint8Array): SpecialFXModule | null {
     const w = rd16(b, o);
     if (w === OP_MOVEQ_D7_2 || w === OP_MOVEQ_D7_3) voices = (w & 0xff) + 1;
   }
-  // cmp.w #n,d0 / bcc.w just before the lea. Robocop 2 has subq.w #1,d0 / bmi.w there (no upper bound): its
-  // subsong count is unknown, so only subsong 1 is walked (shortcut: later subsongs' blocks stay unedited bytes).
+  // cmp.w #n,d0 / bcc.w just before the lea. Robocop 2 has subq.w #1,d0 / bmi.w there (no upper bound).
   const cmp = rd16(b, asl - 12);
   const bounded = (cmp === OP_CMP_W_IMM_D0 || cmp === OP_CMP_W_IMM_D0_SHORT) && rd16(b, asl - 8) === OP_BCC_W;
-  const subsongs = bounded ? rd16(b, asl - 10) : rd16(b, asl - 8) === OP_BMI_W ? 1 : 0;
-  if (voices === 0 || subsongs === 0 || songs < 0 || patterns < 0 || songs >= b.length || patterns >= b.length) return null;
+  const bound = bounded ? rd16(b, asl - 10) : rd16(b, asl - 8) === OP_BMI_W ? 0x100 : 0;
+  if (voices === 0 || bound === 0 || songs < 0 || patterns < 0 || songs >= b.length || patterns >= b.length) return null;
+  // The bound is the driver's, not the rip's: elf.doda allows 7 but its song table holds one entry before the pattern
+  // table, so subsongs 2..7 would read pattern offsets as track lists. The table ends at the pattern table or at the
+  // first track list an entry points to, whichever comes first; a 3-voice entry reads 6 of its 8 bytes
+  // (pushover prize.doda: pattern table 6 bytes after the song table).
+  let end = patterns > songs ? patterns : b.length;
+  let subsongs = 0;
+  for (; subsongs < bound && songs + 8 * subsongs + 2 * voices <= end; subsongs++) {
+    for (let v = 0; v < voices; v++) {
+      const w = songs + 8 * subsongs + 2 * v;
+      const off = rd16s(b, w);
+      if (off !== 0 && w + off > songs) end = Math.min(end, w + off);
+    }
+  }
+  if (subsongs === 0) return null;
   return { base: 0, songs, patterns, voices, subsongs, patternsStartRelative: false, patternsPlayRelative: false, trackPatternByte: false, st: true };
 }
 
@@ -277,19 +290,14 @@ function patternStart(b: Uint8Array, m: SpecialFXModule, n: number, relative: bo
 
 // ── Stream tokens (byte-exact carriers) ────────────────────────────────────
 
-/**
- * Token lengths of a track list from `start` to its $80 (ST: or its $81 jump), or null when it leaves the file or an
- * ST jump goes forward (bytes the block would not hold).
- */
-function trackTokens(b: Uint8Array, start: number, st: boolean): number[] | null {
+/** Token lengths of an Amiga track list from `start` to its $80, or null when it leaves the file. */
+function trackTokens(b: Uint8Array, start: number): number[] | null {
   const lens: number[] = [];
   for (let p = start; p < b.length;) {
     const c = b[p];
-    // WT Special FX ST v3 track read: $FF <b> selects an extra table.
-    const len = c === 0x82 || c === 0x83 || (st && (c === 0x81 || c === 0xff)) ? 2 : 1;
+    const len = c === 0x82 || c === 0x83 ? 2 : 1;
     lens.push(len);
     p += len;
-    if (st && c === 0x81) return p <= b.length && rd8(b, p - 1) >= 0x80 ? lens : null;
     if (c === 0x80) return p <= b.length ? lens : null;
   }
   return null;
@@ -360,8 +368,9 @@ interface SfxNote { tick: number; offset: number; byte: number; transpose: numbe
 function walkVoice(
   b: Uint8Array, m: SpecialFXModule, start: number,
   onPattern: (start: number, fixed: boolean) => void,
+  onTrackToken: (offset: number, len: number) => void,
 ): { notes: SfxNote[]; end: number } {
-  if (m.st) return walkVoiceST(b, m, start, onPattern);
+  if (m.st) return walkVoiceST(b, m, start, onPattern, onTrackToken);
   const notes: SfxNote[] = [];
   let tp = start;
   let trackLoop = -1;
@@ -424,10 +433,15 @@ function walkVoice(
   return { notes, end: tick };
 }
 
-/** walkVoice for the ST build's command bytes (analyseSpecialFXST); a pass ends at voice off or the first loop. */
+/**
+ * walkVoice for the ST build's command bytes (analyseSpecialFXST); a pass ends at voice off or the first loop. Every
+ * track-list token the pass reads goes to `onTrackToken`: an ST track list need not end in $80 or $81 (head over heels
+ * sound tracks are one pattern number whose pattern ends in voice off) and voices may jump into each other's lists.
+ */
 function walkVoiceST(
   b: Uint8Array, m: SpecialFXModule, start: number,
   onPattern: (start: number, fixed: boolean) => void,
+  onTrackToken: (offset: number, len: number) => void,
 ): { notes: SfxNote[]; end: number } {
   const notes: SfxNote[] = [];
   let tp = start;
@@ -445,6 +459,8 @@ function walkVoiceST(
   const trackRead = (atStart: boolean): boolean => {
     for (let guard = 0; guard < 4096 && tp < b.length; guard++) {
       const c = b[tp++];
+      // $84-$FF take no operand (elf.doda play 0x91a: subq chain, bne back to the read).
+      onTrackToken(tp - 1, c === 0x81 || c === 0x82 || c === 0x83 ? 2 : 1);
       if (c < 0x80) { begin(c); return true; }
       if (c === 0x80) return false;
       if (c === 0x81) {
@@ -496,42 +512,51 @@ export function parseSpecialFXFile(buffer: ArrayBuffer, filename: string): Track
   const moduleName = songNameFromFilename(filename);
 
   const m = analyseSpecialFX(buf);
-  // Blocks: every track list of every subsong, and every pattern a pass reaches (with its entry fixed-length state).
-  const blocks = new Map<number, number[]>();
+  // Blocks: every track list of every subsong, and every pattern a pass reaches (with its entry fixed-length state),
+  // gathered as tokens (file offset -> length). Streams may share bytes (striker ingame.jd: pattern 148307 is the tail
+  // of 148301; newzealandstory.doda voices jump into each other's track lists) as long as every shared byte is the same
+  // token; runs of adjacent tokens become one block. A byte read as two different tokens would encode twice: no layout.
+  const tokens = new Map<number, number>();
   let ok = m !== null;
   const display: SfxNote[][] = [];
   let endTick = 0;
   if (m) {
     for (let s = 0; s < m.subsongs && ok; s++) {
+      const sub = new Map<number, number>();
+      let subOk = true;
+      const add = (o: number, n: number) => {
+        const had = sub.get(o) ?? tokens.get(o);
+        if (o < 0 || o + n > buf.length || (had !== undefined && had !== n)) subOk = false;
+        else sub.set(o, n);
+      };
+      const addStream = (o: number, lens: number[] | null) => {
+        if (!lens || o < 0) { subOk = false; return; }
+        for (const n of lens) { add(o, n); o += n; }
+      };
       for (let v = 0; v < Math.min(m.voices, NUM_CHANNELS); v++) {
         const t = trackStart(buf, m, s, v);
         if (t < 0) { if (s === 0) display.push([]); continue; }
-        if (!blocks.has(t)) {
-          const lens = trackTokens(buf, t, m.st);
-          if (lens) blocks.set(t, lens); else ok = false;
-        }
+        // ST track lists are the tokens the pass reads (walkVoiceST); Amiga ones run to their $80.
+        if (!m.st) addStream(t, trackTokens(buf, t));
         const { notes, end } = walkVoice(buf, m, t, (p, fixed) => {
-          if (blocks.has(p)) return;
-          const lens = (m.st ? patternTokensST : patternTokens)(buf, p, fixed);
-          if (lens) blocks.set(p, lens); else ok = false;
-        });
+          if (sub.has(p) || tokens.has(p)) return;
+          addStream(p, p < 0 ? null : (m.st ? patternTokensST : patternTokens)(buf, p, fixed));
+        }, add);
         if (s === 0) { display.push(notes); endTick = Math.max(endTick, end); }
       }
+      // A later subsong that reads outside the file or past the pattern table (addamsfamily.doda subsongs 2+ name
+      // patterns 44+ of a 35-entry table; hook.doda) does not play in this rip: its bytes stay unedited.
+      if (subOk) for (const [o, n] of sub) tokens.set(o, n);
+      else if (s === 0) ok = false;
     }
   }
   const sizeOf = (lens: number[]) => lens.reduce((a, n) => a + n, 0);
-  // Blocks must not overlap: two streams sharing bytes would encode them twice. A stream that enters another one on a
-  // token boundary and ends at the same $80 (striker ingame.jd: pattern 148307 is the tail of 148301) is that block's
-  // tail and rides in it.
   const sorted: [number, number[]][] = [];
-  for (const blk of ok ? [...blocks.entries()].sort((a, b) => a[0] - b[0]) : []) {
-    const prev = sorted[sorted.length - 1];
-    const prevEnd = prev ? prev[0] + sizeOf(prev[1]) : -1;
-    if (blk[0] < 0) { ok = false; break; } // a pointer before the file start: the walk read it wrong
-    if (blk[0] >= prevEnd) { sorted.push(blk); continue; }
-    let at = prev[0];
-    for (const n of prev[1]) { if (at >= blk[0]) break; at += n; }
-    if (at !== blk[0] || blk[0] + sizeOf(blk[1]) !== prevEnd) { ok = false; break; }
+  let prevEnd = -1;
+  for (const [o, n] of ok ? [...tokens].sort((a, c) => a[0] - c[0]) : []) {
+    if (o < prevEnd) { ok = false; break; }
+    if (o === prevEnd) sorted[sorted.length - 1][1].push(n); else sorted.push([o, [n]]);
+    prevEnd = o + n;
   }
   if (!ok) sorted.length = 0;
 

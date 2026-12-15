@@ -14,7 +14,7 @@ import { setGridBaseline, baselineOf } from '@/lib/song/gridBaseline';
 const diffAt = (a: Uint8Array, b: Uint8Array) => a.reduce<number[]>((l, v, k) => (v !== b[k] ? [...l, k] : l), []);
 
 // The Atari ST rips carry the same driver under a .doda suffix (census row special-fx-st/- unknown/batmanthemovie.doda).
-describe.each(['wildwheels_ingame.jd', '- unknown/batmanthemovie.doda', '- unknown/battlecommand.doda', 'Keith Tinman/pushover menu.doda', 'Jonathan Dunn/voyager.doda', '- unknown/robocop2 river.doda', '- unknown/terminator2.doda'])('Special FX grid and export: %s', (PATH) => {
+describe.each(['wildwheels_ingame.jd', '- unknown/batmanthemovie.doda', '- unknown/battlecommand.doda', 'Keith Tinman/pushover menu.doda', 'Jonathan Dunn/voyager.doda', '- unknown/robocop2 river.doda', '- unknown/terminator2.doda', '- unknown/elf.doda', '- unknown/headoverheels.doda', 'Jonathan Dunn/newzealandstory.doda', 'Matthew Cannon/navyseals.doda'])('Special FX grid and export: %s', (PATH) => {
 const NAME = PATH.split('/').pop()!;
 const raw = readFileSync(`public/data/songs/special-fx-st/${PATH}`);
 const bytes = new Uint8Array(raw);
@@ -25,6 +25,8 @@ const load = () => parseSpecialFXFile(raw.buffer.slice(raw.byteOffset, raw.byteO
     expect(m).not.toBeNull();
     expect(m!.voices).toBeGreaterThanOrEqual(3);
     expect(m!.subsongs).toBeGreaterThan(0);
+    // Robocop 2's driver has no upper bound (bmi); the song table holds two entries before the pattern table.
+    if (NAME === 'robocop2 river.doda') expect(m!.subsongs).toBe(2);
   });
 
   it('every track list and pattern encodes back to its file bytes and ends on its end command', () => {
@@ -36,10 +38,9 @@ const load = () => parseSpecialFXFile(raw.buffer.slice(raw.byteOffset, raw.byteO
       const addr = layout.filePatternAddrs[i];
       const size = layout.filePatternSizes[i];
       expect(Array.from(encodeRobHubbardPattern(rows))).toEqual(Array.from(bytes.subarray(addr, addr + size)));
-      // Amiga: $80. ST: $80 voice off, $82 pattern end, or a $81 <s8> backward jump (a loop).
-      const end = bytes[addr + size - 1];
-      if (!st) expect(end).toBe(0x80);
-      else expect(end === 0x80 || end === 0x82 || (bytes[addr + size - 2] === 0x81 && end >= 0x80)).toBe(true);
+      // Amiga: $80. ST blocks are runs of the bytes the driver reads, so a block may end on any token: head over heels
+      // track lists are one pattern number with no terminator, and newzealandstory voices jump into each other's lists.
+      if (!st) expect(bytes[addr + size - 1]).toBe(0x80);
     });
   });
 
