@@ -14,6 +14,7 @@ import {
 
 export const Sid303VoicePanel: React.FC = () => {
   const sidCount = useGTUltraStore((s) => s.sidCount);
+  const resets = useGTUltraStore((s) => s.sid303VoiceResets);
   const [sid, setSid] = useState(() => Math.min(getSid303VoiceSid(), sidCount - 1));
   const sidRef = useRef(sid);
   sidRef.current = sid;
@@ -30,8 +31,8 @@ export const Sid303VoicePanel: React.FC = () => {
           <Button key={n} size="sm" variant={n === sid ? 'primary' : 'default'} onClick={() => pick(n)}>{`SID ${n + 1}`}</Button>
         ))}
       </div>
-      {/* key remounts the live-subscribed knobs per chip */}
-      <JC303StyledKnobPanel key={sid} config={sid303VoicePanelConfig(getSid303VoiceKnobs(sid))} onChange={onPanelChange}
+      {/* key remounts the live-subscribed knobs per chip and after a song load re-centers them */}
+      <JC303StyledKnobPanel key={`${sid}-${resets}`} config={sid303VoicePanelConfig(getSid303VoiceKnobs(sid))} onChange={onPanelChange}
         enabledParams={SID303_VOICE_PANEL_PARAMS} paramKeys={SID303_VOICE_PARAM_KEYS} />
     </div>
   );

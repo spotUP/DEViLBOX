@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { useGTUltraStore } from '@/stores/useGTUltraStore';
 import {
-  applySid303VoicePanelChange, getSid303VoiceKnobs, sid303VoiceKnobValue, sid303VoiceOffset, sid303VoicePanelConfig,
+  applySid303VoicePanelChange, getSid303VoiceKnobs, resetSid303VoiceKnobs, sid303VoiceKnobValue, sid303VoiceOffset, sid303VoicePanelConfig,
 } from '../sid303KnobAdapter';
 
 describe('SID 303 voice knobs on the DB303 panel', () => {
@@ -29,6 +29,17 @@ describe('SID 303 voice knobs on the DB303 panel', () => {
     useGTUltraStore.setState({ recordMode: false });
     applySid303VoicePanelChange(1, { filter: { ...sid303VoicePanelConfig(getSid303VoiceKnobs(1)).filter, resonance: 1 } });
     expect(setLiveFilterOffset).toHaveBeenLastCalledWith(1, 128, 15, false);
+    useGTUltraStore.setState({ engine: null });
+  });
+
+  it('puts the knobs back to center on song load and bumps the panel remount counter', () => {
+    useGTUltraStore.setState({ engine: { setLiveFilterOffset: vi.fn() } as never, recordMode: false, playing: false });
+    applySid303VoicePanelChange(0, { filter: { ...sid303VoicePanelConfig(getSid303VoiceKnobs(0)).filter, cutoff: 0.9, resonance: 0.1 } });
+    const before = useGTUltraStore.getState().sid303VoiceResets;
+    resetSid303VoiceKnobs();
+    expect(getSid303VoiceKnobs(0)).toEqual({ cutoff: 0.5, resonance: 0.5 });
+    expect(getSid303VoiceKnobs(1)).toEqual({ cutoff: 0.5, resonance: 0.5 });
+    expect(useGTUltraStore.getState().sid303VoiceResets).toBe(before + 1);
     useGTUltraStore.setState({ engine: null });
   });
 });

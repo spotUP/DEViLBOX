@@ -17,6 +17,7 @@ import { useProjectStore } from '@/stores/useProjectStore';
 import { GTUltraEngine } from './GTUltraEngine';
 import { mirrorGTInstrument } from '@/lib/gtultra/gtDesignerAdapter';
 import { upgradeSid303Instruments } from '@/lib/gtultra/sid303';
+import { resetSid303VoiceKnobs } from '@/lib/gtultra/sid303KnobAdapter';
 import { getGTUltraASIDBridge } from './GTUltraASIDBridge';
 import { getSIDHardwareManager } from '@/lib/sid/SIDHardwareManager';
 import { setFormatPlaybackRow } from '@engine/FormatPlaybackState';
@@ -164,6 +165,7 @@ async function setup(): Promise<GTUltraEngine | null> {
       const newSidCount = (channelCount && channelCount > 3) ? 2 : 1;
       console.log(`[GTUltra] onSongLoaded: channelCount=${channelCount} → sidCount=${newSidCount}`);
       store.setSidCount(newSidCount as 1 | 2);
+      resetSid303VoiceKnobs();
       chipTagPending = true;
       store.refreshSongInfo();
       store.refreshAllOrders();

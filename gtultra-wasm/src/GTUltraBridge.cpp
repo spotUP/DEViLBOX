@@ -378,10 +378,13 @@ extern "C" {
  * of the exporter), so a song without one plays at 1x PAL with the default
  * hard restart - never at what the previous song left behind. multiplier 0
  * is GoatTracker's own value for 25 Hz, so it is not a missing value. */
+static void resetLiveFilterOffsets(void);
 static void gt_default_song_settings(void) {
     editorInfo.multiplier = 1;
     editorInfo.ntsc = 0;
     editorInfo.adparam = 0;
+    /* SID 303 voice knobs belong to the session's song: a new song / load / init starts at center */
+    resetLiveFilterOffsets();
 }
 
 EMSCRIPTEN_KEEPALIVE
@@ -1147,29 +1150,52 @@ int gt_live_filter(int firstInstr, int cutoffDelta, int resonance, int record) {
 
 /* SID 303 voice knobs: a persistent offset over the song's own filter on one
  * SID chip (gplay.c adds it at the $D416/$D417 write), so every SID 303 set
- * playing there keeps its baked sweep and shifts with the knob. cutoffOffset
- * is added to the cutoff register (-255..255), resonanceOffset to the
- * resonance nibble (-15..15). With record set and the song playing, the heard
- * value is written to the filtered channel's current row as command C / B
- * (same rules as gt_live_filter). Returns the recorded pattern, or -1. */
+ * playing there keeps its baked sweep and shifts with the knob. cutoffKnob is
+ * the knob as a cutoff register offset (-255..255), resonanceKnob as a
+ * resonance nibble offset (-15..15); center = 0 = the song as written.
+ * Record (song playing): a turn that lands in a row goes into the song, not
+ * into the offset. The knob's change moves the song's own filter value (like
+ * gt_live_filter), that value is written to the filtered channel's current
+ * row as command C / B, and the recorded change is kept as a shift so the
+ * applied offset (knob - shift) does not move. The row then plays back
+ * exactly as heard while recording, never offset twice, and the knob stays
+ * continuous. A turn no row can take (note row, other command) stays a live
+ * offset. Returns the recorded pattern, or -1. */
+static int gtKnobCut[4], gtKnobRes[4], gtShiftCut[4], gtShiftRes[4];
+
+static void resetLiveFilterOffsets(void) {
+    memset(gtKnobCut, 0, sizeof gtKnobCut); memset(gtKnobRes, 0, sizeof gtKnobRes);
+    memset(gtShiftCut, 0, sizeof gtShiftCut); memset(gtShiftRes, 0, sizeof gtShiftRes);
+    memset(gtLiveCutoffOffset, 0, sizeof gtLiveCutoffOffset);
+    memset(gtLiveResonanceOffset, 0, sizeof gtLiveResonanceOffset);
+}
+
 EMSCRIPTEN_KEEPALIVE
-int gt_set_live_filter_offset(int sid, int cutoffOffset, int resonanceOffset, int record) {
+int gt_set_live_filter_offset(int sid, int cutoffKnob, int resonanceKnob, int record) {
     if (sid < 0 || sid > 3) return -1;
-    int cutChanged = cutoffOffset != gtLiveCutoffOffset[sid];
-    gtLiveCutoffOffset[sid] = cutoffOffset;
-    gtLiveResonanceOffset[sid] = resonanceOffset;
-    if (!record) return -1;
-    FILTERINFO *f = &gtObject.filterInfo[sid];
-    int cut = f->filtercutoff + cutoffOffset;
-    int res = (f->filterctrl >> 4) + resonanceOffset;
-    cut = cut < 0 ? 0 : cut > 255 ? 255 : cut;
-    res = res < 0 ? 0 : res > 15 ? 15 : res;
+    int cutDelta = cutoffKnob - gtKnobCut[sid];
+    int resDelta = resonanceKnob - gtKnobRes[sid];
+    gtKnobCut[sid] = cutoffKnob;
+    gtKnobRes[sid] = resonanceKnob;
     int recordedPattern = -1;
-    for (int c = sid * 3; c < sid * 3 + 3 && c < MAX_PLAY_CH; c++) {
-        int p = cutChanged ? recordFilterCommand(c, CMD_SETFILTERCUTOFF, cut)
-                           : recordFilterCommand(c, CMD_SETFILTERCTRL, (res << 4) | (f->filterctrl & 0x0f));
-        if (p >= 0) recordedPattern = p;
+    if (record && gtObject.songinit == PLAY_PLAYING && (cutDelta || resDelta)) {
+        FILTERINFO *f = &gtObject.filterInfo[sid];
+        int cut = f->filtercutoff + cutDelta;
+        int res = (f->filterctrl >> 4) + resDelta;
+        unsigned char newCut = (unsigned char)(cut < 0 ? 0 : cut > 255 ? 255 : cut);
+        unsigned char newCtrl = (unsigned char)(((res < 0 ? 0 : res > 15 ? 15 : res) << 4) | (f->filterctrl & 0x0f));
+        for (int c = sid * 3; c < sid * 3 + 3 && c < MAX_PLAY_CH; c++) {
+            int p = cutDelta ? recordFilterCommand(c, CMD_SETFILTERCUTOFF, newCut)
+                             : recordFilterCommand(c, CMD_SETFILTERCTRL, newCtrl);
+            if (p >= 0) recordedPattern = p;
+        }
+        if (recordedPattern >= 0) {
+            if (cutDelta) { f->filtercutoff = newCut; gtShiftCut[sid] += cutDelta; }
+            else { f->filterctrl = newCtrl; gtShiftRes[sid] += resDelta; }
+        }
     }
+    gtLiveCutoffOffset[sid] = gtKnobCut[sid] - gtShiftCut[sid];
+    gtLiveResonanceOffset[sid] = gtKnobRes[sid] - gtShiftRes[sid];
     return recordedPattern;
 }
 

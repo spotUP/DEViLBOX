@@ -39,10 +39,17 @@ export const getSid303VoiceKnobs = (sid: number): Sid303VoiceKnobs => knobs[sid]
 export const getSid303VoiceSid = (): number => selectedSid;
 export const setSid303VoiceSid = (sid: number): void => { selectedSid = sid; };
 
+/** A song load puts the knobs back to center; the engine resets its offsets in the same load (gt_load_sng). */
+export function resetSid303VoiceKnobs(): void {
+  for (const k of knobs) Object.assign(k, CENTER);
+  useGTUltraStore.setState((s) => ({ sid303VoiceResets: s.sid303VoiceResets + 1 }));
+}
+
 /**
  * Turn one voice knob on SID chip `sid`. The one write path for the panel and MIDI (`sid303.voiceCutoff` /
- * `sid303.voiceResonance` through parameterRouter). In record mode while playing, the heard value is also
- * written into the pattern as GoatTracker command C / B.
+ * `sid303.voiceResonance` through parameterRouter). In record mode while playing, the turn is written into the
+ * pattern as GoatTracker command C / B instead of the offset (gt_set_live_filter_offset keeps the recorded shift),
+ * so recorded rows play back as heard.
  */
 export function setSid303VoiceKnob(sid: number, key: Sid303VoiceKnob, value: number): void {
   const k = knobs[sid];

@@ -96,6 +96,8 @@ export interface GTUltraState {
 
   // Song info
   songName: string;
+  /** Bumped when a song load puts the SID 303 voice knobs back to center (sid303KnobAdapter), so the panel remounts */
+  sid303VoiceResets: number;
   songAuthor: string;
   tempo: number;
 
@@ -268,6 +270,7 @@ export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
 
   // Song info
   songName: '',
+  sid303VoiceResets: 0,
   songAuthor: '',
   tempo: 6,
 
