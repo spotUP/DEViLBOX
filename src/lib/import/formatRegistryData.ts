@@ -1196,10 +1196,10 @@ export const FORMAT_REGISTRY: FormatDefinition[] = [
   {
     key: 'specialFX',
     label: 'Special FX',
-    description: 'Special FX / SpecialFX_ST (doda.* prefix / .jd extension)',
+    description: 'Special FX / SpecialFX_ST (doda.* / jd.* prefix, .doda / .jd extension)',
     family: 'amiga-native',
     matchMode: 'both',
-    extRegex: /\.jd$/i,
+    extRegex: /\.(doda|jd)$/i,
     prefixes: ['doda.', 'jd.'],
     prefKey: 'specialFX',
     nativeParser: { module: '@lib/import/formats/SpecialFXParser', parseFn: 'parseSpecialFXFile', detectFn: 'isSpecialFXFormat' },

@@ -11,13 +11,15 @@ import { exportNativeSong } from '@/lib/export/nativeExportRouter';
 import { encodeRobHubbardPattern } from '@/engine/uade/encoders/RobHubbardEncoder';
 import { setGridBaseline, baselineOf } from '@/lib/song/gridBaseline';
 
-const NAME = 'wildwheels_ingame.jd';
-const raw = readFileSync(`public/data/songs/special-fx-st/${NAME}`);
-const bytes = new Uint8Array(raw);
-const load = () => parseSpecialFXFile(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer, NAME);
 const diffAt = (a: Uint8Array, b: Uint8Array) => a.reduce<number[]>((l, v, k) => (v !== b[k] ? [...l, k] : l), []);
 
-describe('Special FX grid and export', () => {
+// The Atari ST rips carry the same driver under a .doda suffix (census row special-fx-st/- unknown/batmanthemovie.doda).
+describe.each(['wildwheels_ingame.jd', '- unknown/batmanthemovie.doda'])('Special FX grid and export: %s', (PATH) => {
+const NAME = PATH.split('/').pop()!;
+const raw = readFileSync(`public/data/songs/special-fx-st/${PATH}`);
+const bytes = new Uint8Array(raw);
+const load = () => parseSpecialFXFile(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer, NAME);
+
   it('recognises the driver tables', () => {
     const m = analyseSpecialFX(bytes);
     expect(m).not.toBeNull();
@@ -25,15 +27,19 @@ describe('Special FX grid and export', () => {
     expect(m!.subsongs).toBeGreaterThan(0);
   });
 
-  it('every track list and pattern encodes back to its file bytes and ends on $80', () => {
+  it('every track list and pattern encodes back to its file bytes and ends on its end command', () => {
     const layout = load().uadeVariableLayout!;
+    const st = analyseSpecialFX(bytes)!.st;
     expect(layout.formatId).toBe('specialFX');
     expect(layout.numFilePatterns).toBeGreaterThan(0);
     layout.blockRows!.forEach((rows, i) => {
       const addr = layout.filePatternAddrs[i];
       const size = layout.filePatternSizes[i];
       expect(Array.from(encodeRobHubbardPattern(rows))).toEqual(Array.from(bytes.subarray(addr, addr + size)));
-      expect(bytes[addr + size - 1]).toBe(0x80);
+      // Amiga: $80. ST: $80 voice off, $82 pattern end, or a $81 <s8> backward jump (a loop).
+      const end = bytes[addr + size - 1];
+      if (!st) expect(end).toBe(0x80);
+      else expect(end === 0x80 || end === 0x82 || (bytes[addr + size - 2] === 0x81 && end >= 0x80)).toBe(true);
     });
   });
 

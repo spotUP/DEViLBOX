@@ -97,6 +97,9 @@ const OP_SUBQ_B1_D0 = 0x5300;
 const OP_MOVE_B_A2_POST_D0 = 0x101a;
 const OP_BNE_B = 0x6600;
 const OP_BCS_B = 0x6500;
+const OP_BCC_W = 0x6400;
+const OP_LEA_PC_A0 = 0x41fa;
+const OP_LEA_PC_A2 = 0x45fa;
 const OP_CMP_W_IMM_D0 = 0x0c40;
 const OP_CMP_W_IMM_D0_SHORT = 0xb07c;
 const OP_MOVEQ_D7_2 = 0x7e02;
@@ -138,6 +141,8 @@ export interface SpecialFXModule {
   patternsStartRelative: boolean;
   patternsPlayRelative: boolean;
   trackPatternByte: boolean;
+  /** Atari ST build: its own track and pattern command bytes (see analyseSpecialFXST). */
+  st: boolean;
 }
 
 export function analyseSpecialFX(b: Uint8Array): SpecialFXModule | null {
@@ -157,7 +162,7 @@ export function analyseSpecialFX(b: Uint8Array): SpecialFXModule | null {
     scan = codeStart + 2;
   }
   const lea = findWord(b, scan, b.length, OP_LEA_A5);
-  if (lea < 0) return null;
+  if (lea < 0) return twoGroups ? analyseSpecialFXST(b) : null;
   const hit = findWord(b, lea + 6, b.length, marker & 0xffff);
   if (hit < 0) return null;
   const base = (rd32(b, lea + 2) - hit) >>> 0;
@@ -196,7 +201,42 @@ export function analyseSpecialFX(b: Uint8Array): SpecialFXModule | null {
     patternsStartRelative: indexedAddaFollows(b, patternLea + 6, OP_ADDA_W_INDEX_A2),
     patternsPlayRelative: playLea >= 0 && indexedAddaFollows(b, playLea + 6, OP_ADDA_W_INDEX_A3),
     trackPatternByte,
+    st: false,
   };
+}
+
+/**
+ * Atari ST build of the driver (.doda rips): same BRA table, song and pattern formats, but every
+ * table is reached PC-relative (lea d16(pc)) instead of through an absolute A5 link base, and the
+ * subsong bound uses bcc.w. Pattern offsets are entry-relative in both init and play.
+ *
+ * The command bytes differ (batmanthemovie.doda init 0x274, play 0x6a4, dispatch 0x8a2 / jump table 0x9b4):
+ * track list: pattern numbers < $80, $80 voice off, $81 <s8> jump from the offset byte (the track loop), $82 <b>
+ * repeats, $83 <b> transpose, $84-$FF skipped. Pattern: notes < $80 then a wait byte unless fixed length is on;
+ * $80 voice off, $81 <s8> jump (pattern loop), $82 pattern end (next track entry), $86/$87 and $90-$97 rest (wait
+ * byte), $88 <b> fixed length on, $89 off, $8A <b><b>, $8C <b>, $8D <b><b><b> digi sample then a wait byte; the rest
+ * take no operand. A wait of 0 plays 256 ticks (subq.b / bne).
+ */
+function analyseSpecialFXST(b: Uint8Array): SpecialFXModule | null {
+  const init = braTarget(b, 4);
+  const asl = findWord(b, init, init + 0x100, OP_ASL_W3_D0);
+  if (asl < 4 || rd16(b, asl - 4) !== OP_LEA_PC_A0) return null;
+  const songs = asl - 2 + rd16s(b, asl - 2);
+  const patternLea = findWord(b, asl, asl + 0x100, OP_LEA_PC_A2);
+  if (patternLea < 0) return null;
+  const patterns = patternLea + 2 + rd16s(b, patternLea + 2);
+  let voices = 0;
+  for (let o = asl; o < asl + 0x40 && voices === 0; o += 2) {
+    const w = rd16(b, o);
+    if (w === OP_MOVEQ_D7_2 || w === OP_MOVEQ_D7_3) voices = (w & 0xff) + 1;
+  }
+  let subsongs = 0;
+  for (let o = init; o < init + 0x40 && subsongs === 0; o += 2) {
+    const op = rd16(b, o);
+    if ((op === OP_CMP_W_IMM_D0 || op === OP_CMP_W_IMM_D0_SHORT) && rd16(b, o + 4) === OP_BCC_W) subsongs = rd16(b, o + 2);
+  }
+  if (voices === 0 || subsongs === 0 || songs < 0 || patterns < 0 || songs >= b.length || patterns >= b.length) return null;
+  return { base: 0, songs, patterns, voices, subsongs, patternsStartRelative: false, patternsPlayRelative: false, trackPatternByte: false, st: true };
 }
 
 /** File offset of the voice's track list in subsong `index` (0-based), or -1 when the voice is unused. */
@@ -213,15 +253,40 @@ function patternStart(b: Uint8Array, m: SpecialFXModule, n: number, relative: bo
 
 // ── Stream tokens (byte-exact carriers) ────────────────────────────────────
 
-/** Token lengths of a track list from `start` to its $80, or null when it leaves the file. */
-function trackTokens(b: Uint8Array, start: number): number[] | null {
+/**
+ * Token lengths of a track list from `start` to its $80 (ST: or its $81 jump), or null when it leaves the file or an
+ * ST jump goes forward (bytes the block would not hold).
+ */
+function trackTokens(b: Uint8Array, start: number, st: boolean): number[] | null {
   const lens: number[] = [];
   for (let p = start; p < b.length;) {
     const c = b[p];
-    const len = c === 0x82 || c === 0x83 ? 2 : 1;
+    const len = c === 0x82 || c === 0x83 || (st && c === 0x81) ? 2 : 1;
     lens.push(len);
     p += len;
+    if (st && c === 0x81) return p <= b.length && rd8(b, p - 1) >= 0x80 ? lens : null;
     if (c === 0x80) return p <= b.length ? lens : null;
+  }
+  return null;
+}
+
+/** Token lengths of an ST pattern to its $80, $81 jump (backward only) or $82; `fixed` as in patternTokens. */
+function patternTokensST(b: Uint8Array, start: number, fixed: boolean): number[] | null {
+  const lens: number[] = [];
+  for (let p = start; p < b.length;) {
+    const c = b[p];
+    const wait = fixed ? 0 : 1;
+    let len = 1;
+    if (c < 0x80 || c === 0x86 || c === 0x87 || (c >= 0x90 && c <= 0x97)) len = 1 + wait;
+    else if (c === 0x81 || c === 0x8c) len = 2;
+    else if (c === 0x88) { len = 2; fixed = true; } else if (c === 0x89) fixed = false;
+    else if (c === 0x8a) len = 3;
+    else if (c === 0x8d) len = 4 + wait;
+    lens.push(len);
+    p += len;
+    if (p > b.length) return null;
+    if (c === 0x81) return rd8(b, p - 1) >= 0x80 ? lens : null;
+    if (c === 0x80 || c === 0x82) return lens;
   }
   return null;
 }
@@ -271,6 +336,7 @@ function walkVoice(
   b: Uint8Array, m: SpecialFXModule, start: number,
   onPattern: (start: number, fixed: boolean) => void,
 ): { notes: SfxNote[]; end: number } {
+  if (m.st) return walkVoiceST(b, m, start, onPattern);
   const notes: SfxNote[] = [];
   let tp = start;
   let trackLoop = -1;
@@ -333,6 +399,62 @@ function walkVoice(
   return { notes, end: tick };
 }
 
+/** walkVoice for the ST build's command bytes (analyseSpecialFXST); a pass ends at voice off or the first loop. */
+function walkVoiceST(
+  b: Uint8Array, m: SpecialFXModule, start: number,
+  onPattern: (start: number, fixed: boolean) => void,
+): { notes: SfxNote[]; end: number } {
+  const notes: SfxNote[] = [];
+  let tp = start;
+  let transpose = 0;
+  let repeats = 1;
+  let fixed = false;
+  let fixedLen = 0;
+  let number = 0;
+  let pp = -1;
+  const begin = (n: number) => {
+    number = n;
+    pp = patternStart(b, m, n, false);
+    onPattern(pp, fixed);
+  };
+  const trackRead = (atStart: boolean): boolean => {
+    for (let guard = 0; guard < 4096 && tp < b.length; guard++) {
+      const c = b[tp++];
+      if (c < 0x80) { begin(c); return true; }
+      if (c === 0x80) return false;
+      if (c === 0x81) {
+        const to = tp + ((rd8(b, tp) << 24) >> 24);
+        if (!atStart && to <= tp) return false; // the track loops: one pass ends here
+        tp = to;
+      } else if (c === 0x82) repeats = rd8(b, tp++);
+      else if (c === 0x83) transpose = (rd8(b, tp++) << 24) >> 24;
+    }
+    return false;
+  };
+  if (!trackRead(true)) return { notes, end: 0 };
+  let tick = 0;
+  for (let guard = 0; guard < 1 << 20 && pp >= 0 && pp < b.length && tick < MAX_TICKS; guard++) {
+    const c = b[pp++];
+    const rest = c === 0x86 || c === 0x87 || (c >= 0x90 && c <= 0x97);
+    if (c < 0x80 || rest || c === 0x8d) {
+      if (c < 0x80) notes.push({ tick, offset: pp - 1, byte: c, transpose, instrument: 0 });
+      if (c === 0x8d) pp += 3;
+      tick += (fixed ? fixedLen : rd8(b, pp++)) || 256;
+    } else if (c === 0x80 || c === 0x81) break; // voice off, or a pattern loop that plays forever
+    else if (c === 0x82) {
+      if (--repeats !== 0) begin(number);
+      else {
+        repeats = 1;
+        transpose = 0;
+        if (!trackRead(false)) break;
+      }
+    } else if (c === 0x88) { fixed = true; fixedLen = rd8(b, pp++); } else if (c === 0x89) fixed = false;
+    else if (c === 0x8a) pp += 2;
+    else if (c === 0x8c) pp += 1;
+  }
+  return { notes, end: tick };
+}
+
 const gcd = (a: number, c: number): number => (c === 0 ? a : gcd(c, a % c));
 
 /**
@@ -360,12 +482,12 @@ export function parseSpecialFXFile(buffer: ArrayBuffer, filename: string): Track
         const t = trackStart(buf, m, s, v);
         if (t < 0) { if (s === 0) display.push([]); continue; }
         if (!blocks.has(t)) {
-          const lens = trackTokens(buf, t);
+          const lens = trackTokens(buf, t, m.st);
           if (lens) blocks.set(t, lens); else ok = false;
         }
         const { notes, end } = walkVoice(buf, m, t, (p, fixed) => {
           if (blocks.has(p)) return;
-          const lens = patternTokens(buf, p, fixed);
+          const lens = (m.st ? patternTokensST : patternTokens)(buf, p, fixed);
           if (lens) blocks.set(p, lens); else ok = false;
         });
         if (s === 0) { display.push(notes); endTick = Math.max(endTick, end); }
