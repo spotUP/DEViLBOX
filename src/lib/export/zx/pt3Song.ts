@@ -51,7 +51,8 @@ const VOL_TOP = (15 << 8) | 0xff;
 type VolSlide = number[];
 /** Furnace 0Axy speed per tick (playback.cpp): y slides down, else x up; 0A00 stops. */
 const volSlideSpeed = (v: number): number => (v <= 0 ? 0 : (v & 15) ? -(v & 15) * 64 : (v >> 4) * 64);
-const FRAME_HZ = 50;
+/** Player calls per second; furnaceToPt3 sets it for one conversion (ZX 60 Hz songs: 60, see playerHzFor). */
+let FRAME_HZ = 50;
 /** A running glissando is kept for the next row while its worst frame stays this close (the checker allows 35). */
 const GLISS_REUSE_CENTS = 30;
 const ZX_CLOCK = ZX_AY_CLOCK;
@@ -444,8 +445,18 @@ function ornamentBytes(mac: FurnaceMacro, lossy: Lossy, tickHz: number): { bytes
   return { bytes: [loop, idx.length, ...idx.map((t) => Math.max(-96, Math.min(96, steps[t])) & 0xff)], fixed: base };
 }
 
-/** clock: the AY clock the module will play at (ZX 1773400; Vectrex 1500000 with the retuned tables of pt3Tables.ts). */
-export function furnaceToPt3(m: FurnaceModule, subsong = 0, title = '', author = '', clock = ZX_CLOCK): Pt3Song {
+/** Player rate for the ZX tape: 60 for songs whose base tick rate is 60 Hz (the player runs 6 ticks per 5 interrupts), else 50. */
+export const playerHzFor = (m: FurnaceModule, subsong = 0): number => (Math.abs((m.subsongs[subsong]?.hz ?? 50) - 60) < 0.5 ? 60 : 50);
+
+/** clock: the AY clock the module will play at (ZX 1773400; Vectrex 1500000 with the retuned tables of pt3Tables.ts).
+ *  playerHz: player calls per second (50, or 60 for the ZX player's 60 Hz mode); frames in the result count player calls. */
+export function furnaceToPt3(m: FurnaceModule, subsong = 0, title = '', author = '', clock = ZX_CLOCK, playerHz = 50): Pt3Song {
+  const prev = FRAME_HZ;
+  FRAME_HZ = playerHz;
+  try { return furnaceToPt3At(m, subsong, title, author, clock); } finally { FRAME_HZ = prev; }
+}
+
+function furnaceToPt3At(m: FurnaceModule, subsong: number, title: string, author: string, clock: number): Pt3Song {
   // Glissando commands break the row skip runs, so a song near the cap can only fit with slides dropped on some channels.
   // Bent samples (pitch macro, vibrato) go first, those saving the fewest out-of-tune frames first, then slides: a lost bend is one note, a lost slide a channel.
   const masks = [7, 3, 5, 6, 1, 2, 4, 0];
@@ -1475,12 +1486,16 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   return { song: { module: mod, lossy: lossy.list(), channelsWithNotes, frames }, samples: samples.length, orns: ornaments.length, tailUses, bentFrames, slideBad };
 }
 
-export interface Pt3Player { bytes: Uint8Array; loadAddress: number; entry: number; dataAddress: number; bankOffset: number }
+export interface Pt3Player { bytes: Uint8Array; loadAddress: number; entry: number; dataAddress: number; bankOffset: number; rateOffset?: number }
 
 /** BASIC loader, player code block at 32768, the module in bank 0 at 49152 (CLEAR 32767; LOAD ""CODE; OUT 32765; RANDOMIZE USR). */
-export function buildZxPt3Tap(module: Uint8Array, player: Pt3Player, title = 'devilbox'): Uint8Array {
+export function buildZxPt3Tap(module: Uint8Array, player: Pt3Player, title = 'devilbox', playerHz = 50): Uint8Array {
   const code = Uint8Array.from(player.bytes);
   code[player.bankOffset] = 0x10;
+  if (playerHz !== 50) {
+    if (playerHz !== 60 || player.rateOffset === undefined) throw new Error(`The ZX PT3 player has no ${playerHz} Hz mode.`);
+    code[player.rateOffset] = 1;
+  }
   const name = title.replace(/[^\x20-\x7E]/g, '?').slice(0, 10);
   const loader = basicLoader([0], player, [...PT3_CREDIT, ...(title ? [title.slice(0, 32)] : [])]);
   const parts = [

@@ -5,7 +5,7 @@
  * tone table, samples, ornaments and effects.
  */
 import { isPt3 } from '@/engine/pt3/pt3EditWasm';
-import { buildZxPt3Tap, furnaceToPt3, type Pt3Player } from './pt3Song';
+import { buildZxPt3Tap, furnaceToPt3, playerHzFor, type Pt3Player } from './pt3Song';
 
 /** The player loads the module into one 16 KB bank at 49152. */
 const BANK_BYTES = 0x4000;
@@ -16,14 +16,14 @@ export function zxPt3TapAvailable(zxtuneFileData: ArrayBuffer | null | undefined
 }
 
 /** Tape from a PT3 module; refuses what the single-chip player cannot play. */
-export function packPt3Tap(module: Uint8Array, player: Pt3Player, title: string): Uint8Array {
+export function packPt3Tap(module: Uint8Array, player: Pt3Player, title: string, playerHz = 50): Uint8Array {
   if (!isPt3(module)) throw new Error('Not a ProTracker 3 module.');
   // Vortex TurboSound: two modules for two AY chips, with a "02TS" footer; the player drives one chip.
   if (String.fromCharCode(...module.subarray(module.length - 4)) === '02TS') {
     throw new Error('TurboSound (two AY chips) PT3 songs need a TurboSound player; the ZX Spectrum 128 tape plays one AY.');
   }
   if (module.length > BANK_BYTES) throw new Error(`The PT3 module is ${module.length} bytes; one 16 KB bank holds ${BANK_BYTES}.`);
-  return buildZxPt3Tap(module, player, title);
+  return buildZxPt3Tap(module, player, title, playerHz);
 }
 
 export async function fetchPt3Player(): Promise<Pt3Player> {
@@ -52,7 +52,8 @@ export async function exportZxFurnaceAyTap(title: string, author = ''): Promise<
   const { exportFurnaceAyScrambleFile } = await import('../moduleExportService');
   const { parseFurnaceSong } = await import('@lib/import/formats/FurnaceSongParser');
   const fur = exportFurnaceAyScrambleFile('zx128');
-  const song = furnaceToPt3(await parseFurnaceSong(fur.bytes.slice().buffer), 0, title, author);
-  const tap = packPt3Tap(song.module, await fetchPt3Player(), title);
+  const m = await parseFurnaceSong(fur.bytes.slice().buffer), hz = playerHzFor(m);
+  const song = furnaceToPt3(m, 0, title, author, undefined, hz);
+  const tap = packPt3Tap(song.module, await fetchPt3Player(), title, hz);
   return { tap, moduleBytes: song.module.length, frames: song.frames, warnings: [...fur.warnings, ...song.lossy] };
 }

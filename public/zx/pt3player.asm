@@ -26,10 +26,59 @@ BOOT	LD SP,0x7F00
 MAINLP	EI
 	HALT
 	DI
-	CALL START+5
+; RATE 0: one PLAY per 50 Hz interrupt. RATE 1 (60 Hz songs, buildZxPt3Tap): 6 PLAYs per 5 interrupts, each a busy wait
+; after the interrupt so the ticks sit near their 60 Hz times (16.67 ms apart): offsets 0+12, 12, 10, 6.7, 3.3 ms over the
+; 5-frame cycle (ideal 0+16.7, 13.3, 10, 6.7, 3.3; the second tick of the double frame comes ~7 ms early so both PLAYs and
+; SCRFRAME fit before the next interrupt: at 11 ms, AyMate lost one interrupt in 250 double frames). Jitter at most ~7.5 ms,
+; tick order and count exact.
+	LD A,(RATE)
+	OR A
+	JR Z,TICK1
+	LD HL,PHASE
+	LD A,(HL)
+	INC A
+	CP 5
+	JR C,PH1
+	XOR A
+PH1	LD (HL),A
+	ADD A,A
+	LD E,A
+	LD D,0
+	LD HL,WAITS
+	ADD HL,DE
+	LD C,(HL)
+	INC HL
+	LD B,(HL)
+	LD A,B
+	OR C
+	JR Z,PH0
+	CALL WAIT
+	JR TICK1
+PH0	CALL PLAYT
+	LD BC,1100		; 8 ms of 26 T loops; PLAY's own time makes it ~9 ms after the first tick
+	CALL WAIT
+TICK1	CALL PLAYT
 	PUSH AF			; keep PLAY's exit flags across the screen code
 	CALL SCRFRAME
 	POP AF
+	JR MAINLP
+; PLAY once, then count the tick (TICKN: the headless checker snapshots the AY on each write; flags kept).
+PLAYT	CALL START+5
+	PUSH AF
+	LD HL,TICKN
+	INC (HL)
+	POP AF
+	RET
+; 26 T per loop at 3.5469 MHz (code in uncontended bank 2); BC > 0.
+WAIT	DEC BC
+	LD A,B
+	OR C
+	JR NZ,WAIT
+	RET
+WAITS	DW 0,1637,1364,909,455	; T/26 for 0, 12, 10, 6.67, 3.33 ms after the interrupt
+RATE	DB 0
+PHASE	DB 4
+TICKN	DB 0
 	ENDIF
 TonA	EQU 0
 TonB	EQU 2
@@ -43,9 +92,6 @@ Env	EQU 11
 EnvTp	EQU 13
 
 ;Entry and other points
-	IFNDEF AYFILE
-	JR MAINLP
-	ENDIF
 BANK	DB 16
 ;START initialize playing of module at MDLADDR
 ;START+3 initialization with module address in HL

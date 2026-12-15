@@ -17,7 +17,8 @@ for line in open(sys.argv[1]):
 load = 0x8000
 json.dump({'loadAddress': load, 'entry': load, 'size': os.path.getsize(sys.argv[2]), 'bankOffset': sym['BANK'] - load,
            'dataAddress': 0xC000, 'bankSize': 16384, 'usableBanks': [0, 1, 3, 4, 6, 7], 'setupAddress': sym['START'] + 10,
-           'vars': sym['VARS'], 'varsEnd': sym['VARSEND']}, open(sys.argv[3], 'w'), indent=1)
+           'vars': sym['VARS'], 'varsEnd': sym['VARSEND'],
+           'rateOffset': sym['RATE'] - load, 'tickAddress': sym['TICKN']}, open(sys.argv[3], 'w'), indent=1)
 PY
 # AY-file variant (no boot, no screen, module at 0x9000) for pt3-wasm's PT3 -> .ay wrapper that aylet plays.
 sjasmplus --nologo --msg=err -DAYFILE --raw="$W/a.bin" --sym="$W/a.sym" pt3player.asm

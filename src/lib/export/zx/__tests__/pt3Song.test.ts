@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { parseFurnaceSong } from '../../../import/formats/FurnaceSongParser';
-import { furnaceToPt3, buildZxPt3Tap, nearestBake, autoEnvPeriod, autoEnvPt3 } from '../pt3Song';
+import { furnaceToPt3, buildZxPt3Tap, nearestBake, autoEnvPeriod, autoEnvPt3, playerHzFor } from '../pt3Song';
 import { pt3NoteTable, ZX_PT3_CLOCK } from '../../vectrex/pt3Tables';
 import type { FurnaceModule } from '../../../import/formats/FurnaceSongParser';
 
@@ -290,6 +290,26 @@ describe('furnaceToPt3', () => {
     const mod = tinyModule();
     (mod as unknown as { systems: number[] }).systems = [0x05];
     expect(() => furnaceToPt3(mod)).toThrow(/not an AY/);
+  });
+  it('runs the player at 60 Hz for 60 Hz songs: tick-exact arp steps and the RATE byte set in the tap (Flat Wave Society)', () => {
+    const mod = tinyModule();
+    (mod.subsongs[0] as { hz: number }).hz = 60;
+    (mod.patterns.get('0_0_0') as unknown as { rows: { effects: unknown[] }[] }).rows[0].effects = [{ type: 0xe0, value: 2 }, { type: 0x00, value: 0x37 }];
+    expect(playerHzFor(mod)).toBe(60);
+    expect(playerHzFor(tinyModule())).toBe(50);
+    const steps = Buffer.from([0, 6, 0, 0, 3, 3, 7, 7]);
+    // At 60 player calls a second each Furnace tick is one PT3 frame, so the ornament holds each step 2 ticks as written.
+    expect(Buffer.from(furnaceToPt3(mod, 0, '', '', undefined, 60).module).includes(steps)).toBe(true);
+    // The 50 Hz player has to resample the 60 Hz ticks, which is what put arp and drum steps a frame off.
+    expect(Buffer.from(furnaceToPt3(mod).module).includes(steps)).toBe(false);
+    const player = { bytes: new Uint8Array(64).fill(0xaa), loadAddress: 32768, entry: 32768, dataAddress: 49152, bankOffset: 22, rateOffset: 40 };
+    const module = furnaceToPt3(mod, 0, '', '', undefined, 60).module;
+    const t50 = buildZxPt3Tap(module, player, 'tiny'), t60 = buildZxPt3Tap(module, player, 'tiny', 60);
+    const diff = [...t60.keys()].filter((i) => t60[i] !== t50[i]);
+    expect(diff.length).toBe(2); // the RATE byte and its block checksum
+    expect(t50[diff[0]]).toBe(0xaa);
+    expect(t60[diff[0]]).toBe(1);
+    expect(() => buildZxPt3Tap(module, { ...player, rateOffset: undefined }, 'tiny', 60)).toThrow();
   });
   it('builds a tap with the BANK byte set', () => {
     const player = { bytes: new Uint8Array(64), loadAddress: 32768, entry: 32768, dataAddress: 49152, bankOffset: 22 };

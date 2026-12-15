@@ -1,8 +1,8 @@
 {
  "loadAddress": 32768,
  "entry": 32768,
- "size": 5007,
- "bankOffset": 32,
+ "size": 5082,
+ "bankOffset": 107,
  "dataAddress": 49152,
  "bankSize": 16384,
  "usableBanks": [
@@ -13,7 +13,9 @@
   6,
   7
  ],
- "setupAddress": 32811,
- "vars": 37234,
- "varsEnd": 37775
+ "setupAddress": 32886,
+ "vars": 37309,
+ "varsEnd": 37850,
+ "rateOffset": 104,
+ "tickAddress": 32874
 }
