@@ -1,0 +1,39 @@
+/**
+ * exportedEditRefusal.ts - per-cell refusal for the formats whose grid edits are only checked by their exporter
+ * (Riff Raff, Howie Davies, Sound Programming Language, Beathoven). The exporter's own apply function is run on the
+ * grid as it would be after the edit; a "not written" warning for that cell is the refusal. No second copy of the
+ * encoding rules lives here.
+ */
+import type { Pattern } from '@/types';
+import { applyRiffRaffGridEdits } from './riffRaffEdits';
+import { applyHowieDaviesGridEdits } from './howieDaviesEdits';
+import { applySplGridEdits } from './soundProgrammingLanguageEdits';
+import { applyBeathovenGridEdits } from './beathovenEdits';
+
+type Apply = (original: Uint8Array, patterns: readonly Pattern[]) => { warnings: string[] };
+
+const APPLY: Record<string, Apply> = {
+  riffRaff: applyRiffRaffGridEdits,
+  howieDavies: applyHowieDaviesGridEdits,
+  soundProgrammingLanguage: applySplGridEdits,
+  beathoven: applyBeathovenGridEdits,
+};
+
+// One export per grid state: a bulk edit checks every changed cell against the same patterns array.
+let cache: { patterns: readonly Pattern[]; original: ArrayBuffer; warnings: string[] } | null = null;
+
+/** Why the edit of this cell in `patterns` is not written by the format's exporter, or null (also for other formats). */
+export function exportedEditRefusal(
+  formatId: string | undefined, original: ArrayBuffer | null, patterns: readonly Pattern[],
+  pattern: number, channel: number, row: number,
+): string | null {
+  const apply = formatId ? APPLY[formatId] : undefined;
+  if (!apply || !original) return null;
+  if (cache?.patterns !== patterns || cache.original !== original) cache = { patterns, original, warnings: apply(new Uint8Array(original), patterns).warnings };
+  // Every one of these exporters names a cell as `voice N, pattern P, row R:` (their `where`).
+  const tag = ` voice ${channel + 1}, pattern ${pattern}, row ${row}: `;
+  const hit = cache.warnings.find((w) => w.includes(tag) && /not written\.?$/.test(w));
+  if (!hit) return null;
+  // The reason alone: the store's notice adds "the edit was not written".
+  return hit.slice(hit.indexOf(tag) + tag.length).replace(/;\s*(?:the|this|that|it)\b[^;]*not written\.?$/, '');
+}

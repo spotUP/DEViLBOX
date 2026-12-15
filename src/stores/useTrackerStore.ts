@@ -48,6 +48,7 @@ import { sharedCellEdits } from '@/lib/song/sharedCellEdits';
 import { isCoSo } from '@/engine/hippel/rebuildHippelModule';
 import { moduleHeldIn } from '@/engine/formatFileDataFields';
 import { cosoIndexForXM } from '@lib/import/formats/HippelCoSoParser';
+import { exportedEditRefusal } from '@lib/import/formats/exportedEditRefusal';
 import { useHistoryStore, type HistoryAction, type PatternChange, type InstrumentChange } from './useHistoryStore';
 // Late-bound access to the sibling stores that used to form an import cycle
 // with this file. storeAccess is a leaf — it imports nothing — so the three
@@ -295,11 +296,22 @@ function cosoRefusesNote(cellUpdate: Partial<TrackerCell>): boolean {
 }
 
 /**
- * A byte-exact grid (CustomMade, Ron Klaren: the layout's effectPatches) can only change bytes the stream already holds.
+ * A byte-exact grid (CustomMade, Ron Klaren: the layout's effectPatches; Riff Raff, Howie Davies, SPL, Beathoven: their exporter) can only change bytes the stream already holds.
  * The reason an edit has no byte to write (it would change the stream length), or null when it can be written.
  */
 export function layoutEditRefusal(pattern: number, channel: number, row: number, cell: TrackerCell): string | null {
-  return useFormatStore.getState().uadePatternLayout?.effectPatches?.(pattern, row, channel, cell).refusal ?? null;
+  const fmt = useFormatStore.getState();
+  const byLayout = fmt.uadePatternLayout?.effectPatches?.(pattern, row, channel, cell).refusal;
+  if (byLayout) return byLayout;
+  // Riff Raff, Howie Davies, Sound Programming Language, Beathoven: their exporter decides, on the grid as it would be after the edit.
+  const patterns = useTrackerStore.getState().patterns;
+  const stored = patterns[pattern]?.channels[channel]?.rows[row];
+  const after = !stored || stored === cell ? patterns : patterns.map((p, pi) => pi !== pattern ? p : {
+    ...p, channels: p.channels.map((ch, ci) => ci !== channel ? ch : { ...ch, rows: ch.rows.map((c, ri) => ri === row ? cell : c) }),
+  });
+  // The module the exporter reads (nativeExportRouter): uadeEditableFileData, or the nuade / EaglePlayer copy of it.
+  const original = moduleHeldIn(fmt, 'uadeEditableFileData') ?? fmt.nuadeFileData ?? fmt.eaglePlayerFileData;
+  return exportedEditRefusal(fmt.uadeVariableLayout?.formatId, original, after, pattern, channel, row);
 }
 
 /** The toast for a refused byte-exact edit, in a sentence. */
