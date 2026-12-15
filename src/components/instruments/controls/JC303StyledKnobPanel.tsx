@@ -647,7 +647,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
                 {/* Compact toggles/selects */}
                 <div className="flex flex-col gap-1.5 flex-shrink-0">
                   <label className="flex items-center gap-1 cursor-pointer">
-                    <Toggle disabled={off()} label="Accent Sweep" value={config.devilFish?.accentSweepEnabled ?? true} onChange={(v) => updateDevilFish('accentSweepEnabled', v)} size="sm" hideLabel />
+                    <Toggle disabled={off('accentSweepEnabled')} label="Accent Sweep" value={config.devilFish?.accentSweepEnabled ?? true} onChange={(v) => updateDevilFish('accentSweepEnabled', v)} size="sm" hideLabel />
                     <span className="text-[8px] text-accent-error/80 font-bold">Acc Sweep</span>
                   </label>
                   <label className="flex items-center gap-1 cursor-pointer">
@@ -662,7 +662,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
                 <div className="flex flex-col gap-1.5 flex-shrink-0">
                   <div className="flex items-center gap-1">
                     <span className="text-[8px] text-accent-error/60 font-bold w-10">Speed</span>
-                    <CustomSelect disabled={off()} value={config.devilFish?.sweepSpeed ?? 'normal'} onChange={(v) => updateDevilFish('sweepSpeed', v)} className="bg-[#111] text-[9px] text-accent-error border border-accent-error/20 rounded px-1 py-0.5 outline-none" options={[{ value: 'fast', label: 'Fast' }, { value: 'normal', label: 'Normal' }, { value: 'slow', label: 'Slow' }]} />
+                    <CustomSelect disabled={off('sweepSpeed')} value={config.devilFish?.sweepSpeed ?? 'normal'} onChange={(v) => updateDevilFish('sweepSpeed', v)} className="bg-[#111] text-[9px] text-accent-error border border-accent-error/20 rounded px-1 py-0.5 outline-none" options={[{ value: 'fast', label: 'Fast' }, { value: 'normal', label: 'Normal' }, { value: 'slow', label: 'Slow' }]} />
                   </div>
                   <div className="flex items-center gap-1">
                     <span className="text-[8px] text-accent-error/60 font-bold w-10">Muffler</span>

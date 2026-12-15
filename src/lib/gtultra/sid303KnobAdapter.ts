@@ -6,19 +6,33 @@
  * Knob 0.5 = the song as written. Cutoff is an octave shift (-3..+3 octaves, sent as centi-octaves) remapped in C
  * through reSID's own cutoff curve, with a ~314 Hz floor below center so the bottom stays audible. Resonance:
  * 0..0.5 lowers the nibble by 15..0, 0.5..0.7 raises it by 0..15, 0.7..0.9 = nibble 15 + low pass and band pass
- * ("squelch", level kept), 0.9..1 = nibble 15 + band pass only ("scream", quieter); the filter mode is live only. Every other DB303 control renders disabled: those values are baked into each
- * set's tables and are edited per set in Sid303Panel.
+ * ("squelch", level kept), 0.9..1 = nibble 15 + band pass only ("scream", quieter); the filter mode is live only.
+ * The per-set controls (SID303_SET_PANEL_PARAMS: Env Mod, Decay, Accent, Waveform, Pulse Width, Filter FM, Slide,
+ * Soft Attack, Normal Decay, Accent Decay, LP/BP, Accent Sweep + speed) show the first SID 303 set on the chip and
+ * write every set on it (sid303SetsOnChip), heard from the next note. Controls with no SID equivalent stay disabled.
  */
 import { DEFAULT_TB303, type TB303Config } from '@typedefs/instrument';
 import { useGTUltraStore } from '@/stores/useGTUltraStore';
+import { getSid303, installSid303, setSid303Knob, sid303SetsOnChip, type Sid303Config } from './sid303';
+import { DEFAULT_DEVILFISH, type DevilFishConfig } from './sid303DevilFish';
+import { DEFAULT_ACID, type AcidConfig, type AcidPassBand } from './sid303AcidModes';
 
 export type Sid303VoiceKnob = 'cutoff' | 'resonance';
 export interface Sid303VoiceKnobs { cutoff: number; resonance: number }
 
-/** Panel controls the voice offset drives; everything else renders disabled. */
-export const SID303_VOICE_PANEL_PARAMS: ReadonlySet<string> = new Set<Sid303VoiceKnob>(['cutoff', 'resonance']);
-/** Router keys, so MIDI CC on these knobs reaches the voice offset, not a TB303 instrument. */
-export const SID303_VOICE_PARAM_KEYS: Readonly<Record<Sid303VoiceKnob, string>> = { cutoff: 'sid303.voiceCutoff', resonance: 'sid303.voiceResonance' };
+/** Panel controls baked into each SID 303 set on the chip (written to every set, heard from the next note). */
+export const SID303_SET_PANEL_PARAMS = ['envMod', 'decay', 'accent', 'waveform', 'pulseWidth', 'filterFmDepth', 'slideTime',
+  'softAttack', 'normalDecay', 'accentDecay', 'lpBpMix', 'accentSweepEnabled', 'sweepSpeed'] as const;
+/** Panel controls the voice drives (live offset + per set); everything else renders disabled. */
+export const SID303_VOICE_PANEL_PARAMS: ReadonlySet<string> = new Set<string>(['cutoff', 'resonance', ...SID303_SET_PANEL_PARAMS]);
+/**
+ * Router keys, so MIDI CC on these knobs reaches the SID 303, not a TB303 instrument. The per-set knobs reuse the
+ * existing `sid303.<key>` routes (they write the current instrument's set); the rest have no route and no MIDI.
+ */
+export const SID303_VOICE_PARAM_KEYS: Readonly<Record<string, string>> = {
+  cutoff: 'sid303.voiceCutoff', resonance: 'sid303.voiceResonance',
+  envMod: 'sid303.envMod', decay: 'sid303.decay', normalDecay: 'sid303.decay', accent: 'sid303.accent', slideTime: 'sid303.slideTime',
+};
 
 const CENTER: Sid303VoiceKnobs = { cutoff: 0.5, resonance: 0.5 };
 /** Cutoff knob span in centi-octaves each side of center (3 octaves). */
@@ -74,16 +88,81 @@ export function setSid303VoiceKnob(sid: number, key: Sid303VoiceKnob, value: num
   engine?.setLiveFilterOffset(sid, sid303VoiceOffset('cutoff', k.cutoff), sid303VoiceOffset('resonance', k.resonance), recordMode && playing);
 }
 
-/** The DB303 panel config for one chip's voice knobs: DB303 defaults with Cutoff / Resonance set. */
-export function sid303VoicePanelConfig(k: Sid303VoiceKnobs): TB303Config {
-  return { ...DEFAULT_TB303, filter: { ...DEFAULT_TB303.filter, cutoff: k.cutoff, resonance: k.resonance } };
+const PASS_BAND_MIX: Record<AcidPassBand, number> = { low: 0, lowBand: 0.5, band: 1 };
+const passBandOf = (mix: number): AcidPassBand => (mix < 1 / 3 ? 'low' : mix < 2 / 3 ? 'lowBand' : 'band');
+
+/**
+ * The DB303 panel config for one chip: Cutoff / Resonance from the voice knobs, the per-set controls from `set`
+ * (the first SID 303 set on the chip; DB303 defaults when there is none). Acid pulse width 1 = 50 % duty = panel 0.
+ */
+export function sid303VoicePanelConfig(k: Sid303VoiceKnobs, set?: Sid303Config): TB303Config {
+  const base = { ...DEFAULT_TB303, filter: { ...DEFAULT_TB303.filter, cutoff: k.cutoff, resonance: k.resonance } };
+  if (!set) return base;
+  const df = set.devilFish ?? DEFAULT_DEVILFISH, acid = set.acid ?? DEFAULT_ACID;
+  return {
+    ...base,
+    oscillator: { ...base.oscillator, waveformBlend: set.waveform === 'square' ? 1 : 0, pulseWidth: 1 - acid.pulseWidth },
+    filterEnvelope: { ...base.filterEnvelope, envMod: set.envMod, decay: set.decay },
+    accent: { ...base.accent, amount: set.accent },
+    slide: { ...base.slide, time: set.slideTime },
+    devilFish: {
+      ...DEFAULT_TB303.devilFish, normalDecay: set.decay, accentDecay: df.accentDecay, softAttack: df.softAttack, filterFmDepth: df.filterFm,
+      lpBpMix: PASS_BAND_MIX[acid.passBand], accentSweepEnabled: df.accentSweep > 0, sweepSpeed: df.sweepSpeed,
+    } as TB303Config['devilFish'],
+  };
 }
 
-/** Apply a DB303 panel change: only Cutoff / Resonance move the voice; other fields are disabled on the panel. */
+/** The first SID 303 set on chip `sid` (the one the panel shows), or undefined. */
+export function sid303ChipSet(sid: number): Sid303Config | undefined {
+  const first = sid303SetsOnChip(sid)[0];
+  return first ? getSid303(first)?.cfg : undefined;
+}
+
+type SetEdit = { knob: Parameters<typeof setSid303Knob>[1]; value: number } | { patch: (cfg: Sid303Config) => Sid303Config };
+
+/** Per-set edits in a panel update: only fields that differ from the set the panel shows. */
+function setEdits(cur: TB303Config, u: Partial<TB303Config>): SetEdit[] {
+  const out: SetEdit[] = [];
+  const changed = <T,>(next: T | undefined, now: T | undefined): next is T => next !== undefined && next !== now;
+  const fish = (c: Partial<DevilFishConfig>) => out.push({ patch: (cfg) => ({ ...cfg, devilFish: { ...(cfg.devilFish ?? DEFAULT_DEVILFISH), ...c } }) });
+  const acid = (c: Partial<AcidConfig>) => out.push({ patch: (cfg) => ({ ...cfg, acid: { ...(cfg.acid ?? DEFAULT_ACID), ...c } }) });
+  const fe = u.filterEnvelope, df = u.devilFish, curDf = cur.devilFish;
+  if (changed(fe?.envMod, cur.filterEnvelope.envMod)) out.push({ knob: 'envMod', value: fe.envMod });
+  // Decay sends filterEnvelope.decay and devilFish.normalDecay together; Normal Decay is the same knob on a 303.
+  const decay = changed(fe?.decay, cur.filterEnvelope.decay) ? fe.decay : changed(df?.normalDecay, curDf?.normalDecay) ? df.normalDecay : undefined;
+  if (decay !== undefined) out.push({ knob: 'decay', value: decay });
+  if (changed(u.accent?.amount, cur.accent.amount)) out.push({ knob: 'accent', value: u.accent.amount });
+  if (changed(u.slide?.time, cur.slide?.time)) out.push({ knob: 'slideTime', value: u.slide.time });
+  const blend = u.oscillator?.waveformBlend;
+  if (changed(blend, cur.oscillator.waveformBlend)) out.push({ patch: (cfg) => ({ ...cfg, waveform: blend < 0.5 ? 'saw' : 'square' }) });
+  if (changed(u.oscillator?.pulseWidth, cur.oscillator.pulseWidth)) acid({ pulseWidth: 1 - u.oscillator.pulseWidth });
+  if (changed(df?.lpBpMix, curDf?.lpBpMix)) acid({ passBand: passBandOf(df.lpBpMix) });
+  if (changed(df?.filterFmDepth, curDf?.filterFmDepth)) fish({ filterFm: df.filterFmDepth });
+  if (changed(df?.softAttack, curDf?.softAttack)) fish({ softAttack: df.softAttack });
+  if (changed(df?.accentDecay, curDf?.accentDecay)) fish({ accentDecay: df.accentDecay });
+  if (changed(df?.accentSweepEnabled, curDf?.accentSweepEnabled)) fish({ accentSweep: df.accentSweepEnabled ? DEFAULT_DEVILFISH.accentSweep : 0 });
+  if (changed(df?.sweepSpeed, curDf?.sweepSpeed)) fish({ sweepSpeed: df.sweepSpeed });
+  return out;
+}
+
+/**
+ * Apply a DB303 panel change on chip `sid`: Cutoff / Resonance move the live voice offset; the per-set controls
+ * are written to every SID 303 set on the chip (setSid303Knob for the 303 knobs, installSid303 for waveform,
+ * Devil Fish and Acid fields, created from their defaults on first touch, as Sid303Panel does).
+ */
 export function applySid303VoicePanelChange(sid: number, updates: Partial<TB303Config>): void {
   const f = updates.filter;
-  if (!f) return;
   const k = getSid303VoiceKnobs(sid);
-  if (f.cutoff !== undefined && f.cutoff !== k.cutoff) setSid303VoiceKnob(sid, 'cutoff', f.cutoff);
-  if (f.resonance !== undefined && f.resonance !== k.resonance) setSid303VoiceKnob(sid, 'resonance', f.resonance);
+  if (f?.cutoff !== undefined && f.cutoff !== k.cutoff) setSid303VoiceKnob(sid, 'cutoff', f.cutoff);
+  if (f?.resonance !== undefined && f.resonance !== k.resonance) setSid303VoiceKnob(sid, 'resonance', f.resonance);
+  const sets = sid303SetsOnChip(sid);
+  if (!sets.length) return;
+  const edits = setEdits(sid303VoicePanelConfig(k, getSid303(sets[0])?.cfg), updates);
+  for (const slot of sets) {
+    for (const e of edits) {
+      if ('knob' in e) { setSid303Knob(slot, e.knob, e.value); continue; }
+      const known = getSid303(slot);
+      if (known) installSid303(slot, e.patch(known.cfg), known.voice);
+    }
+  }
 }

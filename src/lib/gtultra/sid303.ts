@@ -265,10 +265,10 @@ export function songHasSid303(): boolean {
   return false;
 }
 
-/** Instruments and speed-table rows that pattern cells play (commands 1-4 take a speed-table pointer). */
-function patternRefs(): { instruments: Set<number>; speedRows: Set<number> } {
+/** Instruments and speed-table rows that pattern cells play (commands 1-4 take a speed-table pointer); all patterns by default. */
+function patternRefs(patterns: Iterable<{ length: number; data: Uint8Array }> = useGTUltraStore.getState().patternData.values()): { instruments: Set<number>; speedRows: Set<number> } {
   const instruments = new Set<number>(), speedRows = new Set<number>();
-  for (const { length, data } of useGTUltraStore.getState().patternData.values()) {
+  for (const { length, data } of patterns) {
     for (let r = 0; r < length && r * 4 + 3 < data.length; r++) {
       instruments.add(data[r * 4 + 1]);
       const cmd = data[r * 4 + 2];
@@ -276,6 +276,24 @@ function patternRefs(): { instruments: Set<number>; speedRows: Set<number> } {
     }
   }
   return { instruments, speedRows };
+}
+
+/**
+ * First slots of the SID 303 sets that SID chip `sid` plays: sets with an instrument in a pattern its order lists
+ * (channels sid*3..sid*3+2) reach. With one SID chip every set in the song belongs to it, played or not.
+ */
+export function sid303SetsOnChip(sid: number): number[] {
+  const { orderData, patternData, sidCount } = useGTUltraStore.getState();
+  const sets: number[] = [];
+  for (let s = 1; s + 3 <= 63; s++) if (getSid303(s)) sets.push(s);
+  if (sidCount <= 1) return sets;
+  const patterns = new Set<number>();
+  for (let ch = sid * 3; ch < sid * 3 + 3; ch++) {
+    const o = orderData[ch];
+    for (let i = 0; o && i < o.length && o[i] !== 0xff; i++) if (o[i] < 0xd0) patterns.add(o[i]); // 0xd0.. = repeat / transpose
+  }
+  const played = patternRefs([...patterns].flatMap((p) => patternData.get(p) ?? [])).instruments;
+  return sets.filter((s) => [0, 1, 2, 3].some((n) => played.has(s + n)));
 }
 
 /** First slot of `count` consecutive empty, unplayed GoatTracker instruments (1..63), or 0 when the song has no such run. */
