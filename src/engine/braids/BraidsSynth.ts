@@ -1,0 +1,215 @@
+/**
+ * BraidsSynth.ts - Braids macro-oscillator (WASM) for DEViLBOX
+ *
+ * DSP: braids-wasm/src/braids.h, LOOM-8's MIT port of Mutable Instruments Braids' physical models (cane) and
+ * voices (voile), wrapped in braids-wasm/src/braids_synth.c (5 voices, amp envelope, volume).
+ * Worklet: public/braids/Braids.worklet.js. Integration pattern: MdaDX10Synth.
+ */
+
+import type { DevilboxSynth } from '@/types/synth';
+import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
+
+/** Parameter indices, matching BP_* in braids_synth.c */
+export const BraidsParam = {
+  MODEL: 0,
+  TIMBRE: 1,
+  COLOR: 2,
+  DAMP: 3,
+  ATTACK: 4,
+  DECAY: 5,
+  SUSTAIN: 6,
+  RELEASE: 7,
+  VOLUME: 8,
+} as const;
+
+/** The models in braids.h, in index order: 6 cane (enum CN_*) then 4 voile (enum VO_*) */
+export const BRAIDS_MODEL_NAMES = [
+  'Pluck', 'Bow', 'Reed', 'Flute', 'Bell', 'Drum',
+  'Vosim', 'Vowel', 'Choir', 'Whisper',
+] as const;
+
+export interface BraidsConfig {
+  model: number;    // 0..9, index into BRAIDS_MODEL_NAMES
+  timbre: number;   // 0..1
+  color: number;    // 0..1
+  damp: number;     // 0..1: damping (physical models), breath (voices)
+  attack: number;   // 0..1
+  decay: number;    // 0..1
+  sustain: number;  // 0..1
+  release: number;  // 0..1
+  volume: number;   // 0..1
+}
+
+export const DEFAULT_BRAIDS: BraidsConfig = {
+  model: 0,
+  timbre: 0.5,
+  color: 0.5,
+  damp: 0.5,
+  attack: 0,
+  decay: 0.5,
+  sustain: 1,
+  release: 0.3,
+  volume: 0.8,
+};
+
+/** Index order = BraidsParam */
+const CONFIG_KEYS: (keyof BraidsConfig)[] = [
+  'model', 'timbre', 'color', 'damp', 'attack', 'decay', 'sustain', 'release', 'volume',
+];
+
+const toMidi = (frequency: number | string): number =>
+  typeof frequency === 'string' ? noteToMidi(frequency) : Math.round(12 * Math.log2(frequency / 440) + 69);
+
+export class BraidsSynth implements DevilboxSynth {
+  readonly name = 'BraidsSynth';
+  readonly output: GainNode;
+
+  private _worklet: AudioWorkletNode | null = null;
+  private config: BraidsConfig;
+  private isInitialized = false;
+  private pendingNotes: Array<{ note: number; velocity: number }> = [];
+
+  private static isWorkletLoaded = false;
+  private static workletLoadPromise: Promise<void> | null = null;
+
+  private _initPromise: Promise<void>;
+
+  constructor(config: Partial<BraidsConfig> = {}) {
+    this.output = getDevilboxAudioContext().createGain();
+    this.config = { ...DEFAULT_BRAIDS, ...config };
+    this._initPromise = this.initialize();
+  }
+
+  public async ensureInitialized(): Promise<void> {
+    return this._initPromise;
+  }
+
+  private async initialize(): Promise<void> {
+    try {
+      const rawContext = getDevilboxAudioContext();
+      const baseUrl = import.meta.env.BASE_URL || '/';
+
+      if (!BraidsSynth.isWorkletLoaded) {
+        if (!BraidsSynth.workletLoadPromise) {
+          BraidsSynth.workletLoadPromise = rawContext.audioWorklet.addModule(`${baseUrl}braids/Braids.worklet.js`);
+        }
+        await BraidsSynth.workletLoadPromise;
+        BraidsSynth.isWorkletLoaded = true;
+      }
+
+      const [wasmResponse, jsResponse] = await Promise.all([
+        fetch(`${baseUrl}braids/Braids.wasm`),
+        fetch(`${baseUrl}braids/Braids.js`),
+      ]);
+      if (!wasmResponse.ok) throw new Error(`Failed to load Braids.wasm: ${wasmResponse.status}`);
+      if (!jsResponse.ok) throw new Error(`Failed to load Braids.js: ${jsResponse.status}`);
+
+      const [wasmBinary, jsCodeRaw] = await Promise.all([wasmResponse.arrayBuffer(), jsResponse.text()]);
+
+      const urlPolyfill = 'if(typeof URL==="undefined"){globalThis.URL=class{constructor(p,b){this.href=(b||"")+p;this.pathname=p;}};}\n';
+      const jsCode = urlPolyfill + jsCodeRaw
+        .replace(/import\.meta\.url/g, `"${baseUrl}braids/"`)
+        .replace(/export\s+default\s+\w+;?\s*$/, '')
+        .replace(/if\s*\(ENVIRONMENT_IS_NODE\)\s*\{[^}]*await\s+import\([^)]*\)[^}]*\}/g, '')
+        .replace(/(wasmMemory\s*=\s*wasmExports\[['"][\w]+['"]\])/, '$1;Module["wasmMemory"]=wasmMemory')
+        .replace(/new\s+URL\(([^,]+),\s*([^)]+)\)\.href/g, '($2 + $1)');
+
+      this._worklet = new AudioWorkletNode(rawContext, 'braids-processor', {
+        outputChannelCount: [2],
+        numberOfOutputs: 1,
+      });
+
+      this._worklet.port.onmessage = (event) => {
+        if (event.data.type === 'ready') {
+          this.isInitialized = true;
+          this.sendAllParams();
+          for (const { note, velocity } of this.pendingNotes) {
+            this._worklet!.port.postMessage({ type: 'noteOn', note, velocity });
+          }
+          this.pendingNotes = [];
+        } else if (event.data.type === 'error') {
+          console.error('Braids error:', event.data.error ?? event.data.message);
+        }
+      };
+
+      this._worklet.port.postMessage({ type: 'init', wasmBinary, jsCode, sampleRate: rawContext.sampleRate });
+      this._worklet.connect(this.output);
+
+      try {
+        connectKeepalive(this._worklet, rawContext);
+      } catch { /* keepalive failed */ }
+    } catch (error) {
+      console.error('Failed to initialize BraidsSynth:', error);
+      throw error;
+    }
+  }
+
+  private sendAllParams(): void {
+    CONFIG_KEYS.forEach((key, index) => {
+      this._worklet?.port.postMessage({ type: 'setParam', index, value: this.config[key] });
+    });
+  }
+
+  applyConfig(config: Partial<BraidsConfig>): void {
+    for (let i = 0; i < CONFIG_KEYS.length; i++) {
+      const key = CONFIG_KEYS[i];
+      const value = config[key];
+      if (value === undefined || value === this.config[key]) continue;
+      this.config[key] = value;
+      if (this._worklet && this.isInitialized) {
+        this._worklet.port.postMessage({ type: 'setParam', index: i, value });
+      }
+    }
+  }
+
+  // `time` (AudioContext seconds) travels with the note: the worklet holds a note sent ahead until its frame
+  triggerAttack(frequency: number | string, time?: number, velocity?: number): this {
+    const note = toMidi(frequency);
+    const vel = Math.round((velocity ?? 0.8) * 127);
+    if (!this.isInitialized || !this._worklet) {
+      this.pendingNotes.push({ note, velocity: vel });
+      return this;
+    }
+    this._worklet.port.postMessage({ type: 'noteOn', note, velocity: vel, time });
+    return this;
+  }
+
+  triggerRelease(frequency?: number | string, time?: number): this {
+    if (!this._worklet || !this.isInitialized) {
+      // Drop pending notes so a noteOff before init leaves no stuck note
+      if (frequency !== undefined) {
+        const note = toMidi(frequency);
+        this.pendingNotes = this.pendingNotes.filter(p => p.note !== note);
+      } else {
+        this.pendingNotes = [];
+      }
+      return this;
+    }
+    if (frequency !== undefined) {
+      this._worklet.port.postMessage({ type: 'noteOff', note: toMidi(frequency), time });
+    } else {
+      this._worklet.port.postMessage({ type: 'allNotesOff', time });
+    }
+    return this;
+  }
+
+  set(param: string, value: number): void {
+    if (CONFIG_KEYS.includes(param as keyof BraidsConfig)) {
+      this.applyConfig({ [param]: value } as Partial<BraidsConfig>);
+    }
+  }
+
+  get(param: string): number | undefined {
+    return (this.config as unknown as Record<string, number | undefined>)[param];
+  }
+
+  dispose(): void {
+    if (this._worklet) {
+      this._worklet.port.postMessage({ type: 'dispose' });
+      this._worklet.disconnect();
+      this._worklet = null;
+    }
+    this.isInitialized = false;
+  }
+}
