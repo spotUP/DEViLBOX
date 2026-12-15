@@ -14,7 +14,7 @@ import { setGridBaseline, baselineOf } from '@/lib/song/gridBaseline';
 const diffAt = (a: Uint8Array, b: Uint8Array) => a.reduce<number[]>((l, v, k) => (v !== b[k] ? [...l, k] : l), []);
 
 // The Atari ST rips carry the same driver under a .doda suffix (census row special-fx-st/- unknown/batmanthemovie.doda).
-describe.each(['wildwheels_ingame.jd', '- unknown/batmanthemovie.doda'])('Special FX grid and export: %s', (PATH) => {
+describe.each(['wildwheels_ingame.jd', '- unknown/batmanthemovie.doda', '- unknown/battlecommand.doda', 'Keith Tinman/pushover menu.doda', 'Jonathan Dunn/voyager.doda', '- unknown/robocop2 river.doda', '- unknown/terminator2.doda'])('Special FX grid and export: %s', (PATH) => {
 const NAME = PATH.split('/').pop()!;
 const raw = readFileSync(`public/data/songs/special-fx-st/${PATH}`);
 const bytes = new Uint8Array(raw);

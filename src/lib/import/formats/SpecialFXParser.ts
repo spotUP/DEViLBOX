@@ -50,6 +50,28 @@ function u16BE(buf: Uint8Array, off: number): number {
 
 export function isSpecialFXFormat(buffer: ArrayBuffer | Uint8Array): boolean {
   const buf = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+  return hasBraTable(buf) || isSpecialFXSTData(buf);
+}
+
+/**
+ * Atari ST rips without the BRA table (header 0, $0101 or zero padding before it): Wanted Team "Special FX ST" v3
+ * DTP_Check2. Size > 2300; first long 0, first word or long $101, or BRA; the three YM voice structures ($00090800,
+ * $01120900, $02240A00, 74 bytes apart, twice) start within the first 140 bytes; the note table ($0EF80E10) follows.
+ */
+function isSpecialFXSTData(b: Uint8Array): boolean {
+  if (b.length <= 2300) return false;
+  const l0 = rd32(b, 0);
+  if (l0 !== 0 && u16BE(b, 0) !== 0x101 && l0 !== 0x101 && u16BE(b, 0) !== 0x6000) return false;
+  const ys = [0x00090800, 0x01120900, 0x02240a00];
+  for (let o = 0; o < 140; o += 2) {
+    if (!ys.every((v, k) => rd32(b, o + 74 * k) === v && rd32(b, o + 74 * (k + 3)) === v)) continue;
+    for (let n = 2000; n < b.length - 4; n += 2) if (rd32(b, n) === 0x0ef80e10) return true;
+    return false;
+  }
+  return false;
+}
+
+function hasBraTable(buf: Uint8Array): boolean {
   if (buf.length < MIN_FILE_SIZE) return false;
 
   // First BRA opcode
@@ -98,6 +120,7 @@ const OP_MOVE_B_A2_POST_D0 = 0x101a;
 const OP_BNE_B = 0x6600;
 const OP_BCS_B = 0x6500;
 const OP_BCC_W = 0x6400;
+const OP_BMI_W = 0x6b00;
 const OP_LEA_PC_A0 = 0x41fa;
 const OP_LEA_PC_A2 = 0x45fa;
 const OP_CMP_W_IMM_D0 = 0x0c40;
@@ -146,7 +169,7 @@ export interface SpecialFXModule {
 }
 
 export function analyseSpecialFX(b: Uint8Array): SpecialFXModule | null {
-  if (!isSpecialFXFormat(b)) return null;
+  if (!hasBraTable(b)) return isSpecialFXSTData(b) ? analyseSpecialFXST(b) : null;
   const twoGroups = rd16(b, 16) === OP_BRA_W;
   let marker = 0x5f0166;
   let codeStart: number;
@@ -218,9 +241,10 @@ export function analyseSpecialFX(b: Uint8Array): SpecialFXModule | null {
  * take no operand. A wait of 0 plays 256 ticks (subq.b / bne).
  */
 function analyseSpecialFXST(b: Uint8Array): SpecialFXModule | null {
-  const init = braTarget(b, 4);
-  const asl = findWord(b, init, init + 0x100, OP_ASL_W3_D0);
-  if (asl < 4 || rd16(b, asl - 4) !== OP_LEA_PC_A0) return null;
+  // The song index (asl.w #3,d0 after lea songs(pc),a0) is found by scanning from the file start, as Wanted Team's
+  // InitPlayer does: the rips put 0 to 6 BRAs (or none) before the code, so no BRA slot names init reliably.
+  const asl = findWord(b, 0, b.length, OP_ASL_W3_D0);
+  if (asl < 12 || rd16(b, asl - 4) !== OP_LEA_PC_A0) return null;
   const songs = asl - 2 + rd16s(b, asl - 2);
   const patternLea = findWord(b, asl, asl + 0x100, OP_LEA_PC_A2);
   if (patternLea < 0) return null;
@@ -230,11 +254,11 @@ function analyseSpecialFXST(b: Uint8Array): SpecialFXModule | null {
     const w = rd16(b, o);
     if (w === OP_MOVEQ_D7_2 || w === OP_MOVEQ_D7_3) voices = (w & 0xff) + 1;
   }
-  let subsongs = 0;
-  for (let o = init; o < init + 0x40 && subsongs === 0; o += 2) {
-    const op = rd16(b, o);
-    if ((op === OP_CMP_W_IMM_D0 || op === OP_CMP_W_IMM_D0_SHORT) && rd16(b, o + 4) === OP_BCC_W) subsongs = rd16(b, o + 2);
-  }
+  // cmp.w #n,d0 / bcc.w just before the lea. Robocop 2 has subq.w #1,d0 / bmi.w there (no upper bound): its
+  // subsong count is unknown, so only subsong 1 is walked (shortcut: later subsongs' blocks stay unedited bytes).
+  const cmp = rd16(b, asl - 12);
+  const bounded = (cmp === OP_CMP_W_IMM_D0 || cmp === OP_CMP_W_IMM_D0_SHORT) && rd16(b, asl - 8) === OP_BCC_W;
+  const subsongs = bounded ? rd16(b, asl - 10) : rd16(b, asl - 8) === OP_BMI_W ? 1 : 0;
   if (voices === 0 || subsongs === 0 || songs < 0 || patterns < 0 || songs >= b.length || patterns >= b.length) return null;
   return { base: 0, songs, patterns, voices, subsongs, patternsStartRelative: false, patternsPlayRelative: false, trackPatternByte: false, st: true };
 }
@@ -261,7 +285,8 @@ function trackTokens(b: Uint8Array, start: number, st: boolean): number[] | null
   const lens: number[] = [];
   for (let p = start; p < b.length;) {
     const c = b[p];
-    const len = c === 0x82 || c === 0x83 || (st && c === 0x81) ? 2 : 1;
+    // WT Special FX ST v3 track read: $FF <b> selects an extra table.
+    const len = c === 0x82 || c === 0x83 || (st && (c === 0x81 || c === 0xff)) ? 2 : 1;
     lens.push(len);
     p += len;
     if (st && c === 0x81) return p <= b.length && rd8(b, p - 1) >= 0x80 ? lens : null;
@@ -502,6 +527,7 @@ export function parseSpecialFXFile(buffer: ArrayBuffer, filename: string): Track
   for (const blk of ok ? [...blocks.entries()].sort((a, b) => a[0] - b[0]) : []) {
     const prev = sorted[sorted.length - 1];
     const prevEnd = prev ? prev[0] + sizeOf(prev[1]) : -1;
+    if (blk[0] < 0) { ok = false; break; } // a pointer before the file start: the walk read it wrong
     if (blk[0] >= prevEnd) { sorted.push(blk); continue; }
     let at = prev[0];
     for (const n of prev[1]) { if (at >= blk[0]) break; at += n; }
