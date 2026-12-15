@@ -438,7 +438,7 @@ export function furnaceToPt3(m: FurnaceModule, subsong = 0, title = '', author =
   const masks = [7, 3, 5, 6, 1, 2, 4, 0];
   let last: unknown;
   let near = 0; // the NEAR_LADDER step fit builds with
-  let carry = true; // slide pre-carry on (see glissando); its commands cost bytes, so a song near 16 KB may build better without
+  let carry = 7; // channels with slide pre-carry on (see glissando); its commands cost bytes, so a song near 16 KB may build better without some
   // Each build with the same build at another noiseCap, for withNoise.
   const again = new Map<Pt3Song, { built: Built; refit: (noiseCap: number) => Built | null }>();
   const remember = (built: Built, refit: (noiseCap: number) => Built | null): Built => { again.set(built.song, { built, refit }); return built; };
@@ -515,14 +515,19 @@ export function furnaceToPt3(m: FurnaceModule, subsong = 0, title = '', author =
     }
     return null;
   };
-  // The pre-carry commands cost bytes: a song at the 16 KB cap keeps it only if no slide, bend or tail is lost for it.
-  const a = search();
-  if (a && a.mask === 7 && lostNotes(a.song) === 0) return a.song;
-  carry = false;
-  const b = search();
-  const rank = (r: { song: Pt3Song; mask: number }): number[] => [masks.indexOf(r.mask), dropped(r.song), lostNotes(r.song)];
-  if (a && (!b || rank(a).every((x, k) => x <= rank(b)[k]))) return a.song;
-  if (b) return b.song;
+  // The pre-carry commands cost bytes: a song at the 16 KB cap may fit better with it on some channels only. Every carry
+  // mask is tried and the best kept: slides first, then bends, then slide frames out of tune (heard), then cut tails (a
+  // release a little shorter, Drifting in Colour: carry on ch2 only keeps its E1 in tune and drops fewer bends).
+  const rank = (r: { song: Pt3Song; mask: number }): number[] => [masks.indexOf(r.mask), dropped(r.song), again.get(r.song)!.built.slideBad, lostNotes(r.song)];
+  const better = (x: number[], y: number[]): boolean => { const k = x.findIndex((v, i) => v !== y[i]); return k >= 0 && x[k] < y[k]; };
+  let top: { song: Pt3Song; mask: number } | null = null;
+  for (const c of [7, 0, 1, 2, 4, 6, 5, 3]) {
+    carry = c;
+    const t = search();
+    if (t && (!top || better(rank(t), rank(top)))) top = t;
+    if (c === 7 && t && t.mask === 7 && lostNotes(t.song) === 0) break;
+  }
+  if (top) return top.song;
   throw last;
 }
 
@@ -533,13 +538,15 @@ const NOISE_LOSS = 'noise period on some notes';
 interface Room { samples: number; orns: number; keys?: Set<string> }
 /** tailUses: notes released into each tail sample (by sample bytes), cut or not. */
 /** bentFrames: out-of-tune frames each bent sample (pitch macro, vibrato or E5; by sample bytes) saves, kept or not. */
-interface Built { song: Pt3Song; samples: number; orns: number; tailUses: Map<string, number>; bentFrames: Map<string, number> }
+/** slideBad: slide frames played over GLISS_REUSE_CENTS off the Furnace pitch. */
+interface Built { song: Pt3Song; samples: number; orns: number; tailUses: Map<string, number>; bentFrames: Map<string, number>; slideBad: number }
 
 /** One channel row before packing: inline ops, the note byte (0xd0 = none), then the special command arguments. */
 type Pt3Row = { ops: number[]; note: number; args: number[] };
 
-function buildPt3(m: FurnaceModule, subsong: number, title: string, author: string, slideMask: number, clock: number, room: Room = { samples: 0, orns: 0 }, bentKeep = new Set<string>(), noiseCap = MAX_SAMPLES, near = 0, carry = true): Built {
+function buildPt3(m: FurnaceModule, subsong: number, title: string, author: string, slideMask: number, clock: number, room: Room = { samples: 0, orns: 0 }, bentKeep = new Set<string>(), noiseCap = MAX_SAMPLES, near = 0, carry = 7): Built {
   const lossy = new Lossy();
+  let slideBad = 0;
   const s = m.subsongs[subsong];
   if (!s) throw new Error(`subsong ${subsong} missing`);
   if (m.systems[0] !== AY8910 && m.systems[0] !== AY8930) throw new Error(`first chip is system ${m.systems[0]}, not an AY`);
@@ -1101,6 +1108,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     }
     const { d, s, c } = best;
     if (c !== 0 && prev) { prev.e.ops.push(0x01); prev.e.args.unshift(prev.delay, c & 0xff, (c >> 8) & 0xff); st.cur += c; }
+    slideBad += badOf(want.slice(0, n), b0, c, d, s);
     st.cur += s * Math.floor(n / d);
     st.gl = `${d},${s}`; st.glPhase = n % d === 0;
     st.lastGl = { w: want.slice(0, n), b0, c, d, s, n, end: frames };
@@ -1302,7 +1310,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
           st.vol += st.volSpeed;
           if (st.vol <= 0 || st.vol >= VOL_TOP) { st.vol = Math.max(0, Math.min(VOL_TOP, st.vol)); st.volSpeed = 0; }
         }
-        const gl = slideOn(ch) ? glissando(chan[ch], spd, delay, carry && prevRow && note === 0xd0 ? { e: prevRow.e[ch], delay: prevRow.delay } : undefined) : null;
+        const gl = slideOn(ch) ? glissando(chan[ch], spd, delay, (carry >> ch) & 1 && prevRow && note === 0xd0 ? { e: prevRow.e[ch], delay: prevRow.delay } : undefined) : null;
         if (gl) { ops.push(gl.op); args.push(...gl.args); }
         // SETENV stops the PT3 slide (CurEDel = 0) where Furnace's keeps running: restart it after every envelope set.
         // shortcut: PT3 adds the first step after the frame's register write, one frame after ay.cpp; exact only with a player change.
@@ -1374,7 +1382,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   mod.set(body, patTab + patList.length * 6);
   if (mod.length > MODULE_CAP) throw new Error(`The PT3 module is ${mod.length} bytes; one 16 KB bank holds ${MODULE_CAP}. Shorten the song.`);
   if (!channelsWithNotes.some(Boolean)) lossy.add('no notes in the first three channels');
-  return { song: { module: mod, lossy: lossy.list(), channelsWithNotes, frames }, samples: samples.length, orns: ornaments.length, tailUses, bentFrames };
+  return { song: { module: mod, lossy: lossy.list(), channelsWithNotes, frames }, samples: samples.length, orns: ornaments.length, tailUses, bentFrames, slideBad };
 }
 
 export interface Pt3Player { bytes: Uint8Array; loadAddress: number; entry: number; dataAddress: number; bankOffset: number }

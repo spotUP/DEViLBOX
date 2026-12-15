@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { parseFurnaceSong } from '../../../import/formats/FurnaceSongParser';
 import { furnaceToPt3, buildZxPt3Tap, nearestBake, autoEnvPeriod, autoEnvPt3 } from '../pt3Song';
 import { pt3NoteTable, ZX_PT3_CLOCK } from '../../vectrex/pt3Tables';
 import type { FurnaceModule } from '../../../import/formats/FurnaceSongParser';
@@ -146,6 +148,15 @@ describe('furnaceToPt3', () => {
     expect(landed(8, 0x47)).toBeLessThan(1);
     expect(landed(3, 0x41)).toBeLessThan(1);
   });
+  it('keeps the slide pre-carry on the channels where it pays at the 16 KB cap (Drifting in Colour: ch2 only)', async () => {
+    // All-on carry cut 94 more tails, all-off dropped 79 bends and played the ch2 E1 at row 2 late (-61 cents): the
+    // per-channel carry mask keeps ch2's pre-carry and drops fewer bends than either.
+    const fur = readFileSync('public/data/songs/furnace/ay8910/Drifting in Colour.fur');
+    const song = furnaceToPt3(await parseFurnaceSong(fur.buffer.slice(fur.byteOffset, fur.byteOffset + fur.length)));
+    const dropped = song.lossy.filter((l) => /^(pitch macro on some notes|vibrato or E5 pitch on some notes \(dropped)/.test(l)).reduce((n, l) => n + Number(l.slice(l.lastIndexOf(':') + 1)), 0);
+    expect(song.module.length).toBeLessThanOrEqual(16384);
+    expect(dropped).toBeLessThan(79);
+  }, 120000);
   it('models non-linear slides at the song AY clock (clockSel 4 = Vectrex 1.5 MHz), not at the 1.79 MHz default', () => {
     // Vectrex_Torture ch1: Furnace slides the period register, so at 1.5 MHz the slide is 1.19x faster in pitch.
     const song = (clockSel: number | null, slide: boolean): FurnaceModule => {
