@@ -256,7 +256,7 @@ static void gtSelfOscFrame(GTOBJECT *gt)
 		{
 			CHN *c = &gt->chn[i * 3 + v];
 			if (v303 < 0 && (gt->filterInfo[i].filterctrl & (1 << v)) && c->instr) v303 = v;
-			else if (freeV < 0 && !c->instr && !c->mute) freeV = v;
+			else if (freeV < 0 && !c->played && !c->mute) freeV = v; /* not instr: song start sets instr = 1 on every channel */
 		}
 		if (v303 < 0 || freeV < 0) continue;
 		/* cutoff register -> Hz: reSID's own curve, same interpolation as buildCutoffCurve (GTUltraBridge.cpp) */
@@ -329,6 +329,7 @@ void playroutine(GTOBJECT *gt)
 		{
 
 			cptr->instr = 0;
+			cptr->played = 0;
 			cptr->nextPatternTriggered = 0;
 			cptr->releaseTime = 0;
 			cptr->requestKeyOff = 0xff;
@@ -579,6 +580,7 @@ void playroutine(GTOBJECT *gt)
 			// New note init
 			if (cptr->newnote)
 			{
+				cptr->played = 1;
 				cptr->note = cptr->newnote - FIRSTNOTE;
 				cptr->command = 0;
 				cptr->vibdelay = iptr->vibdelay;

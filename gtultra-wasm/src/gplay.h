@@ -74,6 +74,9 @@ typedef struct
 
   // Key released before its jam note keyed: release on the frame after the key-on
   unsigned char releasePending;
+
+  // A note started on this channel since song start (gtSelfOscFrame takes only voices the song has not played)
+  unsigned char played;
 } CHN;
 
 

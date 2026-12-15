@@ -283,6 +283,29 @@ describe('SID 303 fake self-oscillation', () => {
     expect(r[11] & 0x10).toBe(0);
   });
 
+  it('song playback: a channel the song never plays is free (song start sets instr 1 on every channel), all three used = off', async () => {
+    const song = readFileSync(join(__dirname, '../../../../public/data/songs/goat-tracker-ultra/test/sid303-acid-test.sng'));
+    const run = async (emptyCh3: boolean) => {
+      const m = await load();
+      const c = m.cwrap.bind(m);
+      c('gt_init', null, ['number', 'number'])(SR, 1);
+      const p = m._malloc(song.length); m.HEAPU8.set(song, p);
+      expect(c('gt_load_sng', 'number', ['number', 'number'])(p, song.length)).toBe(1);
+      // channel 3 (hats, pattern 9) -> rests only: voice 3 of the chip stays unplayed
+      if (emptyCh3) for (let r = 0; r < 32; r++) c('gt_set_pattern_cell', null, ['number', 'number', 'number', 'number', 'number', 'number'])(9, r, 0xbd, 0, 0, 0);
+      c('gt_play', null, ['number', 'number', 'number'])(0, 0, 0);
+      c('gt_set_live_self_osc', null, ['number', 'number', 'number'])(0, 6, 0x10);
+      const L = m._malloc(TICK * 4), R = m._malloc(TICK * 4), regs = c('gt_get_sid_registers', 'number', ['number']);
+      for (let i = 0; i < 20; i++) c('gt_render_audio', null, ['number', 'number', 'number'])(L, R, TICK);
+      const r = m.HEAPU8.subarray(regs(0), regs(0) + 0x19);
+      return { wave: r[18] & 0xf0, sr: r[20], route: r[0x17] & 4 };
+    };
+    expect(await run(true)).toEqual({ wave: 0x10, sr: 0x60, route: 4 }); // triangle, sustain 6, through the filter
+    const full = await run(false); // the acid test song plays all three voices: no voice is taken
+    expect(full.route).toBe(0);
+    expect(full.sr).not.toBe(0x60);
+  });
+
   it('audio: the self-oscillation pitch is the cutoff and moves with the Cutoff knob (303 voice silent)', async () => {
     const e = await engine();
     const setT = e.c('gt_set_table_entry', null, ['number', 'number', 'number', 'number']);
