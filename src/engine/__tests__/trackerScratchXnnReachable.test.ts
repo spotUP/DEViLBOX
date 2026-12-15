@@ -24,7 +24,7 @@ vi.mock('tone', async (importOriginal) => {
   };
 });
 vi.mock('@engine/StereoSeparationNode', () => ({
-  StereoSeparationNode: class { inputTone = { connect() {} }; outputTone = { connect() {}, disconnect() {} }; dispose() {} },
+  StereoSeparationNode: class { inputTone = { connect() {} }; outputTone = { connect() {}, disconnect() {} }; setSeparation() {} dispose() {} },
 }));
 vi.mock('@engine/ToneEngine', () => ({
   getToneEngine: () => new Proxy({ masterInput: { connect() {} } } as Record<string, unknown>, {

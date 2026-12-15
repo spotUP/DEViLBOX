@@ -31,7 +31,7 @@ vi.mock('@utils/ios-audio-unlock', () => ({ unlockIOSAudio: async () => {} }));
 vi.mock('@/engine/TrackerScratchController', () => ({ getTrackerScratchController: () => ({ initScratchBuffer: async () => {} }) }));
 
 vi.mock('@engine/StereoSeparationNode', () => ({
-  StereoSeparationNode: class { inputTone = { connect() {} }; outputTone = { connect() {}, disconnect() {} }; dispose() {} },
+  StereoSeparationNode: class { inputTone = { connect() {} }; outputTone = { connect() {}, disconnect() {} }; setSeparation() {} dispose() {} },
 }));
 
 vi.mock('@engine/ToneEngine', () => ({
