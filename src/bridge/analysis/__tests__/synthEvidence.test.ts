@@ -421,3 +421,10 @@ describe('instruments with no parameter block at all', () => {
     expect(extractSynthTimbre({ id: 1, name: 'x', synthType: 'FCSynth' } as unknown as InstrumentConfig)).toBeNull();
   });
 });
+
+describe('ProTrekkr 303 units', () => {
+  it('classifies a 303 unit slot as bass, like a TB303', () => {
+    const inst = { id: 9, name: '303 Unit 1', synthType: 'ProTrekkrSynth', metadata: { protrekkr303Unit: 0 } } as unknown as InstrumentConfig;
+    expect(classifyInstrument(inst).role).toBe('bass');
+  });
+});

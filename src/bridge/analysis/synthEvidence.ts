@@ -461,7 +461,8 @@ const ACID_BASS_SYNTHS: ReadonlySet<string> = new Set(['TB303', 'Buzz3o3', 'Buzz
 export function classifyByNativeSynth(inst: InstrumentConfig): {
   role: ChannelRole; subrole?: ChannelSubrole; confidence: number;
 } | null {
-  if (ACID_BASS_SYNTHS.has(inst.synthType)) return { role: 'bass', subrole: 'synth', confidence: 0.75 };
+  // A ProTrekkr song's built-in 303 unit slot is a TB-303 too, under the ProTrekkrSynth engine.
+  if (ACID_BASS_SYNTHS.has(inst.synthType) || inst.metadata?.protrekkr303Unit !== undefined) return { role: 'bass', subrole: 'synth', confidence: 0.75 };
   if (inst.synthType === 'ChipSynth') {
     // The NES channel model: the noise channel is the drum kit, the triangle
     // carries the bass line by convention, the pulses say nothing on their own.
