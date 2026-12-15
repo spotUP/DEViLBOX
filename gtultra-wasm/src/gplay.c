@@ -442,8 +442,11 @@ void playroutine(GTOBJECT *gt)
 			if (!gt->noSIDWrites)
 			{
 				gt->sidreg[i][0x15] = 0x00;
-				gt->sidreg[i][0x16] = gt->filterInfo[i].filtercutoff;
-				gt->sidreg[i][0x17] = gt->filterInfo[i].filterctrl;
+				/* SID 303 voice knobs: a live offset over whatever the song's filter programs play (gt_set_live_filter_offset) */
+				int cut = gt->filterInfo[i].filtercutoff + gtLiveCutoffOffset[i];
+				int res = (gt->filterInfo[i].filterctrl >> 4) + gtLiveResonanceOffset[i];
+				gt->sidreg[i][0x16] = (unsigned char)(cut < 0 ? 0 : cut > 255 ? 255 : cut);
+				gt->sidreg[i][0x17] = (unsigned char)(((res < 0 ? 0 : res > 15 ? 15 : res) << 4) | (gt->filterInfo[i].filterctrl & 0x0f));
 				gt->sidreg[i][0x18] = gt->filterInfo[i].filtertype | gt->masterfader;
 			}
 		}
@@ -1675,8 +1678,13 @@ int getFilterType(GTOBJECT *gt, int ch)
 
 
 
+/* SID 303 voice knobs, per SID chip; 0 = the song's own filter */
+int gtLiveCutoffOffset[4];
+int gtLiveResonanceOffset[4];
+
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+
 // Sounding row / order entry of channel 0, for the editor playhead
 EMSCRIPTEN_KEEPALIVE int gt_get_play_row(void) { return gtObject.chn[0].playrow; }
 EMSCRIPTEN_KEEPALIVE int gt_get_play_pos(void) { return gtObject.chn[0].playsongptr; }

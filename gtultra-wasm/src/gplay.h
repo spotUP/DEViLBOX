@@ -87,6 +87,10 @@ typedef struct
 	unsigned char filterptr;	// = 0;
 }FILTERINFO;
 
+/* SID 303 voice knobs: per-SID live offsets added at the filter register write (gplay.c) */
+extern int gtLiveCutoffOffset[4];
+extern int gtLiveResonanceOffset[4];
+
 typedef struct 
 {
 	char *sidreg[4];

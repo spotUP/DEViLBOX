@@ -1100,6 +1100,28 @@ void gt_jam_note_off(int channel) {
  * are skipped: the note's own filter program resets cutoff/ctrl on its first
  * frame, so a command there would be dead.
  * Returns the recorded pattern number, or -1 when nothing was written. */
+/* Write a filter command (C cutoff / B control) into channel c's current
+ * pattern row while the song plays. Skips channels not routed through the
+ * filter, note rows (the note's filter program resets on its first frame),
+ * rows holding another command, and B00 (it would stop the filter program).
+ * Returns the pattern written, or -1. */
+static int recordFilterCommand(int c, int cmd, int data) {
+    CHN *cptr = &gtObject.chn[c];
+    if (gtObject.songinit != PLAY_PLAYING || cptr->lastpattptr == 0x7fffffff) return -1;
+    if (!(gtObject.filterInfo[c / 3].filterctrl & (1 << (c % 3)))) return -1;
+    int pat = cptr->lastpattnum;
+    int row = cptr->lastpattptr / 4;
+    if (pat < 0 || pat >= MAX_PATT || row < 0 || row >= MAX_PATTROWS) return -1;
+    unsigned char *cell = &pattern[pat][row * 4];
+    if (cell[0] >= FIRSTNOTE && cell[0] <= LASTNOTE) return -1;
+    if (cmd == CMD_SETFILTERCTRL && data == 0) return -1;
+    if (cell[2] != 0 && cell[2] != cmd) return -1;
+    undoAreaSetCheckForChange(UNDO_AREA_PATTERN, pat, 1);
+    cell[2] = (unsigned char)cmd;
+    cell[3] = (unsigned char)data;
+    return pat;
+}
+
 EMSCRIPTEN_KEEPALIVE
 int gt_live_filter(int firstInstr, int cutoffDelta, int resonance, int record) {
     int recordedPattern = -1;
@@ -1116,22 +1138,37 @@ int gt_live_filter(int firstInstr, int cutoffDelta, int resonance, int record) {
             if (resonance >= 0)
                 f->filterctrl = (unsigned char)(((resonance & 15) << 4) | (f->filterctrl & 0x0f));
         }
-        if (!record || gtObject.songinit != PLAY_PLAYING || cptr->lastpattptr == 0x7fffffff) continue;
-        /* Only the voice routed through the filter: an idle channel still carrying the instrument number is not it */
-        if (!(f->filterctrl & (1 << (c % 3)))) continue;
-        int pat = cptr->lastpattnum;
-        int row = cptr->lastpattptr / 4;
-        if (pat < 0 || pat >= MAX_PATT || row < 0 || row >= MAX_PATTROWS) continue;
-        unsigned char *cell = &pattern[pat][row * 4];
-        if (cell[0] >= FIRSTNOTE && cell[0] <= LASTNOTE) continue;
-        int cmd = resonance >= 0 ? CMD_SETFILTERCTRL : CMD_SETFILTERCUTOFF;
-        int data = resonance >= 0 ? f->filterctrl : f->filtercutoff;
-        if (cmd == CMD_SETFILTERCTRL && data == 0) continue; /* B00 would stop the filter program */
-        if (cell[2] != 0 && cell[2] != cmd) continue;
-        undoAreaSetCheckForChange(UNDO_AREA_PATTERN, pat, 1);
-        cell[2] = (unsigned char)cmd;
-        cell[3] = (unsigned char)data;
-        recordedPattern = pat;
+        if (!record) continue;
+        if (resonance >= 0) { int p = recordFilterCommand(c, CMD_SETFILTERCTRL, f->filterctrl); if (p >= 0) recordedPattern = p; }
+        else { int p = recordFilterCommand(c, CMD_SETFILTERCUTOFF, f->filtercutoff); if (p >= 0) recordedPattern = p; }
+    }
+    return recordedPattern;
+}
+
+/* SID 303 voice knobs: a persistent offset over the song's own filter on one
+ * SID chip (gplay.c adds it at the $D416/$D417 write), so every SID 303 set
+ * playing there keeps its baked sweep and shifts with the knob. cutoffOffset
+ * is added to the cutoff register (-255..255), resonanceOffset to the
+ * resonance nibble (-15..15). With record set and the song playing, the heard
+ * value is written to the filtered channel's current row as command C / B
+ * (same rules as gt_live_filter). Returns the recorded pattern, or -1. */
+EMSCRIPTEN_KEEPALIVE
+int gt_set_live_filter_offset(int sid, int cutoffOffset, int resonanceOffset, int record) {
+    if (sid < 0 || sid > 3) return -1;
+    int cutChanged = cutoffOffset != gtLiveCutoffOffset[sid];
+    gtLiveCutoffOffset[sid] = cutoffOffset;
+    gtLiveResonanceOffset[sid] = resonanceOffset;
+    if (!record) return -1;
+    FILTERINFO *f = &gtObject.filterInfo[sid];
+    int cut = f->filtercutoff + cutoffOffset;
+    int res = (f->filterctrl >> 4) + resonanceOffset;
+    cut = cut < 0 ? 0 : cut > 255 ? 255 : cut;
+    res = res < 0 ? 0 : res > 15 ? 15 : res;
+    int recordedPattern = -1;
+    for (int c = sid * 3; c < sid * 3 + 3 && c < MAX_PLAY_CH; c++) {
+        int p = cutChanged ? recordFilterCommand(c, CMD_SETFILTERCUTOFF, cut)
+                           : recordFilterCommand(c, CMD_SETFILTERCTRL, (res << 4) | (f->filterctrl & 0x0f));
+        if (p >= 0) recordedPattern = p;
     }
     return recordedPattern;
 }

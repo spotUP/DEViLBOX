@@ -353,6 +353,14 @@ class GTUltraProcessor extends AudioWorkletProcessor {
         break;
       }
 
+      case 'liveFilterOffset': {
+        // SID 303 voice knobs: persistent offset over one SID chip's filter, optionally record B/C
+        if (!this.ready || !this.module._gt_set_live_filter_offset) return;
+        const pat = this.module._gt_set_live_filter_offset(msg.sid, msg.cutoffOffset, msg.resonanceOffset, msg.record ? 1 : 0);
+        if (pat >= 0) this.handleMessage({ type: 'getPatternData', pattern: pat });
+        break;
+      }
+
       case 'setPatternCell': {
         if (!this.ready) return;
         // Read existing cell values, then overwrite the target column

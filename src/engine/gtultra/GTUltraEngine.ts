@@ -304,6 +304,16 @@ export class GTUltraEngine {
     this.post({ type: 'liveFilter', firstInstr, cutoffDelta, resonance, record });
   }
 
+  /**
+   * SID 303 voice knobs (gt_set_live_filter_offset): a persistent offset over the song's own filter on one SID
+   * chip, so every SID 303 set playing there keeps its baked sweep and shifts with the knob. cutoffOffset is
+   * added to the cutoff register (-255..255), resonanceOffset to the resonance nibble (-15..15). With record,
+   * the heard value is also written as command C / B into the current row; the pattern comes back as patternData.
+   */
+  setLiveFilterOffset(sid: number, cutoffOffset: number, resonanceOffset: number, record: boolean): void {
+    this.post({ type: 'liveFilterOffset', sid, cutoffOffset, resonanceOffset, record });
+  }
+
   /** Drop jam notes already sent ahead that have not keyed yet. */
   cancelJamNotes(): void {
     this.post({ type: 'cancelNotes' });

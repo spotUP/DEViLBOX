@@ -16,6 +16,7 @@ import { EnvelopeVisualization, SectionLabel, NumBox } from '@components/instrum
 import { useGTUltraStore } from '@stores/useGTUltraStore';
 import { GTSoundDesigner } from '@/components/gtultra/GTSoundDesigner';
 import { Sid303Panel } from '@/components/gtultra/Sid303Panel';
+import { Sid303VoicePanel } from '@/components/gtultra/Sid303VoicePanel';
 import { GTUltraTableStudioModal } from '@/components/gtultra/GTUltraTableStudioModal';
 import { Button } from '@components/ui/Button';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
@@ -497,7 +498,7 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
         ))}
       </div>
       {activeTab === 'designer' && <GTSoundDesigner bytesPanel={renderInstrumentTab()} />}
-      {activeTab === 'sid303' && <Sid303Panel key={sid303Slot} slot={sid303Slot} />}
+      {activeTab === 'sid303' && <><Sid303VoicePanel /><Sid303Panel key={sid303Slot} slot={sid303Slot} /></>}
       {activeTab === 'tables' && renderTablesTab()}
       {activeTab === 'monitor' && renderMonitorTab()}
     </div>
