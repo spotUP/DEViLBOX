@@ -22,7 +22,7 @@
  *           flute  FLUT: a flute (STK's, as Braids'), a bore and a jet line and the jet's cubic; timbre the
  *                  breath's noise (high: clean), color how hard it is blown; damp darkens the bore
  *           bell   BELL: eleven partials of a bell (Braids' table), struck; timbre how long it rings (at the
- *                  top it drones), color detunes the partials apart; damp shortens the upper ones
+ *                  top it drones), color detunes the odd partials up (0..2 semitones); damp shortens the upper ones
  *           drum   DRUM: six partials of a drum head and filtered noise on two of them; timbre the decay,
  *                  color from tone to rattle; damp shortens the upper partials
  *   voile   vosim  VOSM: two formants (sines reset each period, under a bell-shaped window); timbre and color
@@ -39,6 +39,9 @@
  *   - the bell tuned as a church bell is (2026-10-19): Braids' hum sat at -10 semitones and its prime 1.4 flat, which
  *     against the in-tune octave (+12) read as out of tune; now the hum -12, the prime on the note, the minor third
  *     +3 (Braids'), the fifth +7 (Braids' +9.2), the octave and the upper partials as Braids has them
+ *   - bell color (2026-12-15): Braids moves the even partials down and the odd ones up by color x 2 semitones, so at
+ *     mid color the prime pair sat at -1 and +1 semitone and nothing at the note (A4: 208/466/416/234 Hz); now
+ *     only the odd partials go up, the hum, the strong prime, third and octave stay where the tuning above puts them
  *   - one note a voice: Braids' three overlapping plucked strings are LOOM-8's voices; the waveguides keep one
  *     model's lines in one of CN_SLOTS slots (int16, CN_LEN a slot: RAM, beside synth_t; synth.c gives a slot
  *     to a cane note and keeps cane to CN_SLOTS voices). Below the lines' reach (bow under ~37 Hz, flute under
@@ -76,11 +79,12 @@ static cn_slot_t cn_mem[CN_SLOTS] __attribute__((section(".pool")));   /* the po
 #endif
 
 /* the bell's and the drum's partials: offsets (1/128 semitone), strike amplitudes, decays per 1/4000 s
- * (Braids' render block), long and short (timbre between) */
-static const int16_t BELL_P[11] = {-1536, -1535, 0, 1, 385, 896, 1536, 2233, 2434, 2934, 3110};   /* (tuned: below) */
-static const int16_t BELL_A[11] = {8192, 5488, 8192, 14745, 21872, 13680, 11960, 10895, 10895, 6144, 10895};
-static const uint16_t BELL_DL[11] = {65533, 65533, 65533, 65532, 65531, 65531, 65530, 65529, 65527, 65523, 65519};
-static const uint16_t BELL_DS[11] = {65308, 65283, 65186, 65123, 64839, 64889, 64632, 64409, 64038, 63302, 62575};
+ * (Braids' render block), long and short (timbre between). The prime pair's entries 2 and 3 are swapped from
+ * Braids' order (same set) so the strong prime is even and stays on the note when color moves the odd ones up */
+static const int16_t BELL_P[11] = {-1536, -1535, 1, 0, 385, 896, 1536, 2233, 2434, 2934, 3110};   /* (tuned: below) */
+static const int16_t BELL_A[11] = {8192, 5488, 14745, 8192, 21872, 13680, 11960, 10895, 10895, 6144, 10895};
+static const uint16_t BELL_DL[11] = {65533, 65533, 65532, 65533, 65531, 65531, 65530, 65529, 65527, 65523, 65519};
+static const uint16_t BELL_DS[11] = {65308, 65283, 65123, 65186, 64839, 64889, 64632, 64409, 64038, 63302, 62575};
 static const int16_t DRUM_P[6] = {0, 0, 1041, 1747, 1846, 3072};
 static const int16_t DRUM_A[6] = {16986, 2654, 3981, 5308, 3981, 2985};
 static const uint16_t DRUM_DL[6] = {65533, 65531, 65531, 65531, 65531, 65516};
@@ -274,8 +278,8 @@ static void cn_prep(voice_t *v)
         pt[PT_K + 3] = dp;
         for (i = 0; i < np; i++) {
             float off = (float)(bell ? BELL_P[i] : DRUM_P[i]), w, dl, ds, d, rate;
-            if (bell)
-                off += (float)((i & 1) ? ((int)(co * 32767.0f) >> 7) : -((int)(co * 32767.0f) >> 7));
+            if (bell && (i & 1))                 /* color: the odd partials up only, the even ones keep the tuning */
+                off += (float)((int)(co * 32767.0f) >> 7);
             w = f * fm_exp2f(off * (1.0f / 1536.0f)) * INV_SR;
             if (w < 0.45f) {
                 pt[PT_C + i] = fm_cosf(FM_TWO_PI * w);

@@ -8,7 +8,8 @@
  * within 1 % of 440 Hz and no more than 30 dB under the strongest peak of the whole spectrum. Autocorrelation is
  * not used: Bell (inharmonic partials) and Choir (sub-octave) fool it. Unpitched models print [INFO] only.
  * Buzz (model 14) is measured with color 0: its color detunes the second oscillator.
- * Level: peak and RMS (dBFS) over the first 0.40 s after note on, printed for volumeNormalization. */
+ * Level: peak and RMS (dBFS) over the first 0.40 s after note on, printed for volumeNormalization and the
+ * MODEL_TRIM_DB table; then each model's worst peak over timbre x color in {0, 0.5, 1} at 48 kHz ([CLIP] above 0 dBFS). */
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -41,7 +42,7 @@ static void fft(double *re, double *im, int n)
 
 struct result { float f, rel_db, peak_db, rms_db; };
 
-static result measure(int model, float sr, float color)
+static result measure(int model, float sr, float color, float timbre = 0.5f)
 {
     static float x[N + 48000], l[128], r[128];
     static double re[N], im[N], mag[N / 2];
@@ -52,6 +53,7 @@ static result measure(int model, float sr, float color)
     braids_set_param(h, BP_MODEL, (float)model);
     braids_set_param(h, BP_SUSTAIN, 1.0f);
     braids_set_param(h, BP_COLOR, color);
+    braids_set_param(h, BP_TIMBRE, timbre);
     braids_set_param(h, BP_DAMP, 0.3f);
     braids_note_on(h, 69, 100);
     while (got < total) {
@@ -82,11 +84,10 @@ static result measure(int model, float sr, float color)
 }
 
 /* not gated: drum, whisper, kick, cymbal, snare, the noise family, question mark (no pitch);
- * Bell (4: inharmonic, no partial at the note; upstream STRUCK_BELL has none either);
  * Digital Filter High Pass (30: the filter takes the fundamental out by design) */
 static int unpitched(int m)
 {
-    static const int u[] = {4, 5, 9, 30, 36, 37, 38, 43, 44, 45, 46, 47, 49};
+    static const int u[] = {5, 9, 30, 36, 37, 38, 43, 44, 45, 46, 47, 49};
     for (unsigned i = 0; i < sizeof(u) / sizeof(u[0]); i++) if (u[i] == m) return 1;
     return 0;
 }
@@ -105,5 +106,12 @@ int main(void)
                    gate ? (ok ? "[OK]  " : "[FAIL]") : "[INFO]", SR[s], m, q.f, q.rel_db, q.peak_db, q.rms_db);
             if (gate && !ok) fail = 1;
         }
+    for (int m = 0; m < braids_get_num_models(); m++) {
+        float worst = -200.0f;
+        for (int t = 0; t < 3; t++)
+            for (int c = 0; c < 3; c++)
+                worst = fmaxf(worst, measure(m, 48000.0f, c * 0.5f, t * 0.5f).peak_db);
+        printf("%s model %2d worst peak %6.1f dBFS\n", worst > 0.0f ? "[CLIP]" : "[PEAK]", m, worst);
+    }
     return fail;
 }

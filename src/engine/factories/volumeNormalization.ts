@@ -30,7 +30,7 @@ export const VOLUME_NORMALIZATION_OFFSETS: Record<string, number> = {
   // These offsets are GUESSES. Only Dexed reliably inits in test environment.
   'MdaEPiano': 6,        // Initial estimate — Rhodes is naturally quiet
   'MdaJX10': 4,          // Initial estimate
-  'Braids': -4,         // Measured 2026-12-15 (braids_host_test.cc, A4, velocity 100, volume 0.8): median peak -5.7 dBFS over 50 models
+  'Braids': -4,         // Measured 2026-12-15 (braids_host_test.cc, A4, velocity 100, volume 0.8) after the per-model trim in braids_synth.c: median peak -5.2, median RMS -12.6 dBFS over 50 models
   'MdaDX10': 4,          // Initial estimate
   'RaffoSynth': 4,       // Minimoog clone
   'CalfMono': 4,         // Calf Monosynth — initial estimate

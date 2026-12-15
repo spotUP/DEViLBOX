@@ -54,15 +54,35 @@ typedef struct {
 
 static const float DEFAULTS[BP_NUM] = {0.0f, 0.5f, 0.5f, 0.5f, 0.0f, 0.5f, 1.0f, 0.3f, 0.8f};
 
+/* Per-model output trim (dB), measured by test/braids_host_test.cc at A4, timbre/color 0.5: brings each model's
+ * RMS over the first 0.4 s to within 2.5 dB of the median (-12.6 dBFS) without its peak above -1 dBFS (so
+ * percussive models with a high crest factor, pluck, bell, drum, kick, snare, swarm, particle, stay quieter in
+ * RMS). A boost never takes the model's worst peak over timbre x color {0, 0.5, 1} above 0 dBFS (the test's
+ * [PEAK] lines): reed, bell, filtered noise, particle noise and question mark stay under the median for that.
+ * One entry per model index, append with the model list. */
+static const float MODEL_TRIM_DB[] = {
+    -5, 0, 8.5f, 0, 0, 1.5f, 0, 0, 0, 0,                                 /* 0..9 LOOM */
+    0, -4.5f, 0, 0, -3, -6, 0, -0.5f, 0, -0.5f, -5.5f, -1, -3, 5.5f, 3,  /* 10..24 */
+    -1, 0, 0, 0, 0, 0, 7, 3, -3, -3, -2.5f, 11.5f, 5.5f, 3, -1,          /* 25..39 */
+    -1.5f, 0, 5.5f, 4, 0, -1, 3.5f, 8, -3, 4,                          /* 40..49 */
+};
+#define NTRIM ((int)(sizeof(MODEL_TRIM_DB) / sizeof(MODEL_TRIM_DB[0])))
+
+static int model_index(const braids_t *s)
+{
+    int m = (int)(s->p[BP_MODEL] + 0.5f);
+    return m < 0 ? 0 : m >= BRAIDS_NMODELS ? BRAIDS_NMODELS - 1 : m;
+}
+
+static float model_trim(int m) { return m < NTRIM ? exp2f(MODEL_TRIM_DB[m] * (1.0f / 6.0206f)) : 1.0f; }
+
 /* knob 0..1 to seconds, 1 ms .. 8 s, exponential */
 static float knob_sec(float k) { return 0.001f * exp2f(k * 13.0f); }
 
 static void voice_config(braids_t *s, bvoice_t *b)
 {
-    int m = (int)(s->p[BP_MODEL] + 0.5f);
+    int m = model_index(s);
     int fam;
-    if (m < 0) m = 0;
-    if (m >= BRAIDS_NMODELS) m = BRAIDS_NMODELS - 1;
     if (m >= NLOOM) {
         b->family = 2;
         bm_config(b->bm, m - NLOOM, (float)b->note, s->p[BP_TIMBRE], s->p[BP_COLOR]);
@@ -222,8 +242,9 @@ void braids_process(void *h, float *outL, float *outR, int n)
         if (b->stage == EV_OFF) continue;
         while (done < n && b->stage != EV_OFF) {
             int m = n - done;
-            float g = b->vel * s->p[BP_VOLUME];
-            if (b->family == 2 || (int)(s->p[BP_MODEL] + 0.5f) >= NLOOM) {
+            int mi = model_index(s);
+            float g = b->vel * s->p[BP_VOLUME] * model_trim(mi);
+            if (b->family == 2 || mi >= NLOOM) {
                 if (m > SUB) m = SUB;
                 voice_config(s, b);
                 if (b->family == 2) {
