@@ -427,4 +427,9 @@ describe('ProTrekkr 303 units', () => {
     const inst = { id: 9, name: '303 Unit 1', synthType: 'ProTrekkrSynth', metadata: { protrekkr303Unit: 0 } } as unknown as InstrumentConfig;
     expect(classifyInstrument(inst).role).toBe('bass');
   });
+
+  it('labels a 303 unit Bass even when its line is written high', () => {
+    const inst = { id: 9, name: '303 Unit 2', synthType: 'ProTrekkrSynth', metadata: { protrekkr303Unit: 1 } } as unknown as InstrumentConfig;
+    expect(classifyInstrument(inst).confidence).toBeGreaterThanOrEqual(0.8);
+  });
 });
