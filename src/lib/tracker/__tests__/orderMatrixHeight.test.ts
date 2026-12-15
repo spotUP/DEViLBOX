@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   clampDawBottomPanelHeight, clampDubDeckUserHeight, clampOrderMatrixHeight, DUB_DECK_MIN_HEIGHT,
   GT_STUDIO_TABLE_MIN_HEIGHT, GT_STUDIO_TABLE_DEFAULT_SHARE, gtStudioTableRenderHeight, DAW_BOTTOM_PANEL_DEFAULT_HEIGHT, DAW_BOTTOM_PANEL_MIN_HEIGHT,
-  ORDER_MATRIX_DEFAULT_HEIGHT, ORDER_MATRIX_MIN_HEIGHT, PATTERN_EDITOR_MIN_HEIGHT, resizeStartHeight,
+  ORDER_MATRIX_DEFAULT_HEIGHT, ORDER_MATRIX_MIN_HEIGHT, clampSidePanelWidth, clampSidePanelWidths, EDITOR_MIN_WIDTH, SIDE_PANEL_MIN_WIDTH, PATTERN_EDITOR_MIN_HEIGHT, resizeStartHeight,
 } from '../orderMatrixHeight';
 import { useUIStore } from '@stores/useUIStore';
 
@@ -103,5 +103,18 @@ describe('Dub Deck dragged height', () => {
     expect(opts.merge!({ dubDeckUserHeight: 'x' }, useUIStore.getState()).dubDeckUserHeight).toBeNull();
     setDubDeckUserHeight(null);
     expect(useUIStore.getState().dubDeckUserHeight).toBeNull();
+  });
+});
+
+describe('side panel widths', () => {
+  it('clamps to the panel minimum and leaves the editor its width', () => {
+    expect(clampSidePanelWidth('sf2OrderMatrix', 10)).toBe(SIDE_PANEL_MIN_WIDTH.sf2OrderMatrix);
+    expect(clampSidePanelWidth('instrumentList', 900, 1000)).toBe(1000 - EDITOR_MIN_WIDTH);
+    expect(clampSidePanelWidth('maxTraxControls', 300.4, 1000)).toBe(300);
+  });
+
+  it('drops unknown ids and bad values from persisted widths', () => {
+    expect(clampSidePanelWidths({ instrumentList: 20, bogus: 300, sf2OrderMatrix: 'x' })).toEqual({ instrumentList: SIDE_PANEL_MIN_WIDTH.instrumentList });
+    expect(clampSidePanelWidths(null)).toEqual({});
   });
 });

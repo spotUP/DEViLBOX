@@ -70,6 +70,40 @@ function clampPanelHeight(height: unknown, def: number, min: number, columnHeigh
 }
 
 /**
+ * Side panels dragged by their inner edge (VerticalResizeHandle axis="x"). Only dragged widths are stored
+ * (useUIStore.sidePanelWidths); an absent id means the panel's own default width. Value = minimum width.
+ */
+export const SIDE_PANEL_MIN_WIDTH = {
+  /** Tracker instrument list (right); undragged it follows its content. */
+  instrumentList: 160,
+  /** SID Factory II order lists beside the pattern grid (left); default 280. */
+  sf2OrderMatrix: 120,
+  /** MaxTrax controls (right); default 224. */
+  maxTraxControls: 160,
+} as const;
+export type SidePanelId = keyof typeof SIDE_PANEL_MIN_WIDTH;
+export type SidePanelWidths = Partial<Record<SidePanelId, number>>;
+/** Width the editor sharing the row with a side panel always keeps. */
+export const EDITOR_MIN_WIDTH = 240;
+const SIDE_PANEL_MAX_WIDTH = 1600;
+
+/** Clamp a dragged side-panel width; `rowWidth` (the row it shares with the editor) lets the editor keep EDITOR_MIN_WIDTH. */
+export function clampSidePanelWidth(id: SidePanelId, width: number, rowWidth?: number): number {
+  const max = rowWidth !== undefined && rowWidth > 0 ? Math.min(SIDE_PANEL_MAX_WIDTH, rowWidth - EDITOR_MIN_WIDTH) : SIDE_PANEL_MAX_WIDTH;
+  return Math.round(Math.max(SIDE_PANEL_MIN_WIDTH[id], Math.min(width, max)));
+}
+
+/** Validate persisted side-panel widths: unknown ids and non-finite values are dropped. */
+export function clampSidePanelWidths(widths: unknown): SidePanelWidths {
+  const out: SidePanelWidths = {};
+  if (typeof widths !== 'object' || widths === null) return out;
+  for (const [id, w] of Object.entries(widths)) {
+    if (id in SIDE_PANEL_MIN_WIDTH && typeof w === 'number' && Number.isFinite(w)) out[id as SidePanelId] = clampSidePanelWidth(id as SidePanelId, w);
+  }
+  return out;
+}
+
+/**
  * Height a drag or arrow-key step starts from: the panel's rendered height, which a short column may hold
  * below the stored one; the stored height only when the panel is not measurable (0 / not laid out).
  */
