@@ -406,13 +406,13 @@ export async function parseSIDFactory2File(
       ? instrumentDescriptions[i]
       : '';
 
-    // Extract raw instrument bytes from C64 memory
+    // Extract raw instrument bytes from C64 memory. Every SF2 driver stores the
+    // instrument table column-major: byte b of instrument i sits at address + b*rows + i.
     let rawBytes = new Uint8Array(0);
     if (instrTable) {
-      const addr = instrTable.address + i * instrTable.columnCount;
       rawBytes = new Uint8Array(instrTable.columnCount);
       for (let b = 0; b < instrTable.columnCount; b++) {
-        rawBytes[b] = mem[addr + b];
+        rawBytes[b] = mem[instrTable.address + b * instrTable.rowCount + i];
       }
     }
 
@@ -617,21 +617,9 @@ export async function parseSIDFactory2File(
   }
 
   // Build instrument data from driver tables
-  const instrTableDef = tableDefs.find(t => t.type === 0x80);
-  const sf2Instruments: { rawBytes: Uint8Array; name: string }[] = [];
-  if (instrTableDef) {
-    for (let i = 0; i < instrTableDef.rowCount && i < 64; i++) {
-      const addr = instrTableDef.address + i * instrTableDef.columnCount;
-      const rawBytes = new Uint8Array(instrTableDef.columnCount);
-      for (let b = 0; b < instrTableDef.columnCount; b++) {
-        rawBytes[b] = mem[addr + b];
-      }
-      sf2Instruments.push({
-        rawBytes,
-        name: i < instrumentDescriptions.length ? instrumentDescriptions[i] : '',
-      });
-    }
-  }
+  const sf2Instruments: { rawBytes: Uint8Array; name: string }[] = instrTable
+    ? instruments.map(inst => ({ rawBytes: new Uint8Array(inst.sf2!.rawBytes), name: inst.sf2!.name }))
+    : [];
 
   // Tag all patterns with sourceFormat so usePatternPlayback routes to C64SID engine
   const meta = {

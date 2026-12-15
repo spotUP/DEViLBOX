@@ -308,14 +308,14 @@ export function writeSF2File(opts: SF2ExportOptions): { data: Uint8Array; skippe
     mem.set(packed, olAddr);
   }
 
-  // Instrument rows, laid out as the parser read them; only bytes that differ from the loaded file.
+  // Instrument rows (table is column-major, as writeInstrumentByte addresses it); only bytes that differ from the loaded file.
   const instrTable = tableDefs.find(t => t.type === 0x80);
   if (instrTable) {
     for (let i = 0; i < instruments.length && i < instrTable.rowCount; i++) {
-      const addr = instrTable.address + i * instrTable.columnCount;
       const raw = instruments[i].rawBytes;
       for (let b = 0; b < Math.min(raw.length, instrTable.columnCount); b++) {
-        if (raw[b] !== orig[addr + b]) mem[addr + b] = raw[b];
+        const addr = instrTable.address + b * instrTable.rowCount + i;
+        if (raw[b] !== orig[addr]) mem[addr] = raw[b];
       }
     }
   }
