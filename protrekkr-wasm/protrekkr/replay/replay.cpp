@@ -3390,6 +3390,14 @@ void Sp_Player(void)
 
         grown = FALSE;
         gotsome = FALSE;
+#if defined(PTK_303)
+        /* DEViLBOX: a 303 unit plays inside its home track but has its own grid channel and mute
+           (ptk_303_muted); a muted home track then silences only its own voices, not the unit. */
+        int keep303 = Chan_Mute_State[c] && Chan_Active_State[Song_Position][c] &&
+                      ((track3031 == c && !(ptk_303_muted & 1)) || (track3032 == c && !(ptk_303_muted & 2)));
+#else
+        int keep303 = FALSE;
+#endif
 
         All_Signal_L = 0;
         All_Signal_R = 0;
@@ -3742,6 +3750,7 @@ ByPass_Wav:
         }
 
 #if defined(PTK_303)
+        if(keep303) { All_Signal_L = 0; All_Signal_R = 0; } /* DEViLBOX: drop the muted track's voices, keep the 303 */
         if(track3031 == c && Chan_Active_State[Song_Position][c])
         {
             Signal_303 = tb303engine[0].tbGetSample(&tb303[0]); if(ptk_303_muted & 1) Signal_303 = 0; /* DEViLBOX */
@@ -4027,7 +4036,7 @@ ByPass_Wav:
 #endif // PTK_TRACKFILTERS
 
 #if !defined(__STAND_ALONE__) || defined(__WINAMP__)
-            if(Chan_Mute_State[c])
+            if(Chan_Mute_State[c] && !keep303)
             {
                 All_Signal_L = 0;
             }
@@ -4051,7 +4060,7 @@ ByPass_Wav:
 #endif
 
 #if !defined(__STAND_ALONE__) || defined(__WINAMP__)
-            if(Chan_Mute_State[c])
+            if(Chan_Mute_State[c] && !keep303)
             {
                 All_Signal_L = 0;
                 All_Signal_R = 0;
@@ -4122,7 +4131,7 @@ ByPass_Wav:
 #endif
 
 #if !defined(__STAND_ALONE__) || defined(__WINAMP__)
-        if(Chan_Mute_State[c])
+        if(Chan_Mute_State[c] && !keep303)
         {
             All_Signal_L = 0;
             All_Signal_R = 0;
