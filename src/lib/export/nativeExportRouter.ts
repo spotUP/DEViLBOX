@@ -550,9 +550,16 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
       const source = s.mdxminiFileData ?? (await import('@stores/useFormatStore')).useFormatStore.getState().mdxminiFileData;
       if (!source) return null;
       const { patchModuleByLayout } = await import('./layoutPatch');
+      const { rebuildMDXChannels } = await import('@lib/import/formats/MDXParser');
       const patched = patchModuleByLayout(source, s.uadePatternLayout!, s.patterns);
-      const warnings = patched.unplaced.length > 0 ? [`${patched.unplaced.length} edit(s) on rows with no MDX note byte (new notes, note-offs) were not saved`] : [];
-      return { data: patched.bytes, filename: `${baseName}.mdx`, warnings };
+      // Structural edits (new notes, deletes, note-offs) re-emit their track's stream; in-place pitch edits are already in.
+      const rebuilt = rebuildMDXChannels(new Uint8Array(source), patched.bytes, s.patterns);
+      const unsaved = patched.unplaced.filter((u) => !rebuilt.rebuilt.includes(u.channel));
+      const warnings = [
+        ...(unsaved.length > 0 ? [`${unsaved.length} edit(s) on rows with no MDX note byte were not saved`] : []),
+        ...rebuilt.refused.map((r) => `Channel ${r.channel + 1} edits not saved: ${r.reason}`),
+      ];
+      return { data: rebuilt.bytes, filename: `${baseName}.mdx`, warnings };
     } },
   // Chip dumps (register streams, driver images) stay read-only: owner 2026-12-12, their edits go out as a .fur for the
   // same chip, when the loaded grid sits on one chip the module writer holds (composedFurnaceChip). Others fall through.

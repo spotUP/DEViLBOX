@@ -159,6 +159,7 @@ interface MDXNoteEvent {
   voice: number;    // current voice/tone number
   volume: number;   // current volume 0-15
   offset: number;   // file offset of the 0x80-0xDF note byte (the byte a pitch edit rewrites); -1 = above the grid
+  pos: number;      // file offset of the note byte (always, also above the grid)
 }
 
 interface MDXTempoEvent {
@@ -176,6 +177,10 @@ interface ChannelParseResult {
   totalTicks: number;
   voiceRegisters: Map<number, OPMVoice>; // voice number → extracted OPM voice
   loopTick: number; // tick where loop-back occurs (-1 if none)
+  /** Non-note commands in execution order (repeats F6/F5/F4 and the F1 end left out): what a re-emit keeps at its tick. */
+  cmds: { tick: number; pos: number; len: number }[];
+  endPos: number;  // file offset of the F1 data-end command; -1 when the track stops on an unknown command
+  loopPos: number; // F1 loop target file offset; -1 = no loop
 }
 
 // Command layout per MDXmini mdxmml_ym2151.c (vendored, wasm/chip-players/mdxmini-wasm/src): 0x00-0x7F rest (n+1
@@ -188,6 +193,7 @@ function parseChannel(buf: Uint8Array, startOffset: number, channelIdx: number):
   let currentVoice = 0;
   let currentVolume = 8;
   let loopTick = -1;
+  const cmds: ChannelParseResult['cmds'] = [];
   // Tick each command offset was first reached at, so the F1 loop target maps to a tick.
   const tickAt = new Map<number, number>();
 
@@ -214,7 +220,7 @@ function parseChannel(buf: Uint8Array, startOffset: number, channelIdx: number):
       const dur = at(pos + 1) + 1;
       const midiNote = cmd - 0x80 + MDX_NOTE_BASE;
       events.push({ type: 'note', tick, note: Math.min(96, midiNote), duration: dur, voice: currentVoice, volume: currentVolume,
-        offset: midiNote <= 96 ? pos : -1 });
+        offset: midiNote <= 96 ? pos : -1, pos });
       tick += dur;
       pos += 2;
       continue;
@@ -256,20 +262,23 @@ function parseChannel(buf: Uint8Array, startOffset: number, channelIdx: number):
         follower = 2;
         break;
       }
-      case 0xF1: // data end: 00 = stop; otherwise a loop back to the signed offset
-        if (at(pos + 1) !== 0x00) loopTick = tickAt.get(pos + 3 + s16(pos + 1)) ?? tick;
-        return { events, totalTicks: tick, voiceRegisters, loopTick };
+      case 0xF1: { // data end: 00 = stop; otherwise a loop back to the signed offset
+        const loopPos = at(pos + 1) !== 0x00 ? pos + 3 + s16(pos + 1) : -1;
+        if (loopPos >= 0) loopTick = tickAt.get(loopPos) ?? tick;
+        return { events, totalTicks: tick, voiceRegisters, loopTick, cmds, endPos: pos, loopPos };
+      }
       case 0xFC: case 0xF8: case 0xF0: case 0xEF: case 0xED: case 0xE9: follower = 1; break;
       case 0xF7: case 0xEE: case 0xE8: follower = 0; break;
       case 0xF3: case 0xF2: follower = 2; break;
       case 0xEC: case 0xEB: case 0xEA: follower = at(pos + 1) === 0x80 || at(pos + 1) === 0x81 ? 1 : 5; break;
       case 0xE7: follower = at(pos + 1) === 0x00 ? 1 : 2; break;
-      default: return { events, totalTicks: tick, voiceRegisters, loopTick }; // MDXmini stops the track
+      default: return { events, totalTicks: tick, voiceRegisters, loopTick, cmds, endPos: -1, loopPos: -1 }; // MDXmini stops the track
     }
+    if (cmd < 0xF4 || cmd > 0xF6) cmds.push({ tick, pos, len: 1 + follower });
     pos += 1 + follower;
   }
 
-  return { events, totalTicks: tick, voiceRegisters, loopTick };
+  return { events, totalTicks: tick, voiceRegisters, loopTick, cmds, endPos: -1, loopPos: -1 };
 }
 
 // ── Voice → Instrument Conversion ─────────────────────────────────────────────
@@ -375,8 +384,10 @@ function eventsToPatterns(
 
     for (let chIdx = 0; chIdx < numChannels && chIdx < channelResults.length; chIdx++) {
       const chResult = channelResults[chIdx];
-      for (const ev of chResult.events) {
-        if (ev.type !== 'note') continue;
+      const chNotes = chResult.events.filter((e): e is MDXNoteEvent => e.type === 'note');
+      // Notes first, then note-offs only where a rest follows: a note-off placed first hid the next note whenever a
+      // note ended on the row the next one starts on.
+      for (const ev of chNotes) {
         const row = Math.floor(ev.tick / TICKS_PER_ROW);
         const patIdx = Math.floor(row / MAX_PATTERN_ROWS);
         if (patIdx !== p) continue;
@@ -393,8 +404,11 @@ function eventsToPatterns(
             cell.volume = 0x10 + Math.round(ev.volume * (0x40 / 15));
           }
         }
-
-        // Place note-off if duration is shorter than gap to next row
+      }
+      chNotes.forEach((ev, i) => {
+        if (ev.tick + ev.duration >= (chNotes[i + 1]?.tick ?? Infinity)) return;
+        const localRow = Math.floor(ev.tick / TICKS_PER_ROW) - p * MAX_PATTERN_ROWS;
+        // A rest follows: note-off on the row the note stops (also across a pattern boundary).
         const offRow = Math.floor((ev.tick + ev.duration) / TICKS_PER_ROW);
         const offPatIdx = Math.floor(offRow / MAX_PATTERN_ROWS);
         if (offPatIdx === p) {
@@ -406,7 +420,7 @@ function eventsToPatterns(
             }
           }
         }
-      }
+      });
 
       // Place tempo changes as Fxx effects
       for (const ev of chResult.events) {
@@ -445,8 +459,8 @@ const MDX_NOTE_BASE = 4;
 /**
  * MDX cell address: one byte, the 0x80-0xDF note command that sounded on the row. A pitch edit rewrites that byte in
  * place (duration and every other byte kept), so unedited export is the source file and an edit is byte-exact elsewhere.
- * shortcut: rows without a note byte (new note on an empty row, delete, duration) have no place yet; they need the
- * per-channel blockRows carrier encoder (thoughts/shared/plans/2026-12-15-mdx-command-stream-grid.md stage 2).
+ * Rows without a note byte (new note on an empty row, delete, note-off/duration) go through rebuildMDXChannels, which
+ * re-emits that track's stream (the 'mdx' export route runs it after the in-place pass).
  */
 function mdxLayout(noteOffsets: Map<string, number>, numChannels: number, numPatterns: number, moduleSize: number): UADEPatternLayout {
   return {
@@ -475,6 +489,7 @@ interface MDXHeader {
   voiceDataOffset: number; // absolute file offset of the voice block
   channelStarts: number[]; // absolute file offset of each track's command stream
   numChannels: number;
+  tableBase: number; // file offset of the offset table (the voice offset, then one per track), all relative to it
 }
 
 /**
@@ -505,7 +520,7 @@ function parseHeader(buf: Uint8Array): MDXHeader | null {
     if (off > buf.length) return null;
     channelStarts.push(off);
   }
-  return { title: readShiftJISString(buf.subarray(0, titleEnd), 0).text, pdxFilename: pdxFilename.trim(), voiceDataOffset, channelStarts, numChannels };
+  return { title: readShiftJISString(buf.subarray(0, titleEnd), 0).text, pdxFilename: pdxFilename.trim(), voiceDataOffset, channelStarts, numChannels, tableBase: base };
 }
 
 // ── Public API ────────────────────────────────────────────────────────────────
@@ -599,4 +614,131 @@ export function parseMDXFile(buffer: ArrayBuffer): TrackerSong {
     mdxminiFileData: buffer.slice(0),
     uadePatternLayout: mdxLayout(noteOffsets, numChannels, patterns.length, buf.length),
   };
+}
+
+// ── Structural edits: re-emit an edited track's command stream ────────────────
+
+export interface MDXRebuildResult {
+  bytes: Uint8Array;
+  rebuilt: number[]; // channels whose stream was re-emitted
+  refused: { channel: number; reason: string }[];
+}
+
+const isNote = (n: number): boolean => n > 0 && n <= 96;
+
+/**
+ * Re-emit each track whose grid has a structural edit (a note on a row with no note byte, a deleted note, a moved or
+ * added note-off) from the source parse plus the grid: non-note commands stay at their ticks, untouched notes keep
+ * their bytes and step length, rests are regenerated, the F1 loop offset and the header offset table are recomputed.
+ * Repeats (F6/F5/F4) in a rebuilt track are unrolled (same playback, longer stream). Tracks with only pitch edits on
+ * note bytes are left alone: patchModuleByLayout writes those in place. `target` is the in-place-patched module.
+ */
+export function rebuildMDXChannels(source: Uint8Array, target: Uint8Array, patterns: readonly Pattern[]): MDXRebuildResult {
+  const header = parseHeader(source);
+  if (!header) return { bytes: target, rebuilt: [], refused: [] };
+  const results = header.channelStarts.map((start, ch) => parseChannel(source, start, ch));
+  const base = eventsToPatterns(results, header.numChannels).patterns;
+  const flat = (pats: readonly Pattern[], ch: number): number[] =>
+    pats.flatMap((p) => (p.channels[ch]?.rows ?? []).map((r) => r.note ?? 0));
+  const songTicks = Math.max(0, ...results.map((r) => r.totalTicks));
+  const refused: MDXRebuildResult['refused'] = [];
+  const rebuilt: number[] = [];
+  let bytes = target;
+  const { tableBase } = header;
+
+  // Highest stream first, so a splice never moves a range still to be rebuilt.
+  const order = header.channelStarts.map((s, ch) => ({ s, ch })).sort((a, b) => b.s - a.s).map((o) => o.ch);
+  for (const ch of order) {
+    const cur = flat(patterns, ch);
+    const old = flat(base, ch);
+    const structural = cur.some((n, r) => n !== (old[r] ?? 0) && !(isNote(n) && isNote(old[r] ?? 0)));
+    if (!structural) continue;
+    const res = results[ch];
+    const start = header.channelStarts[ch];
+    if (res.endPos < 0) { refused.push({ channel: ch, reason: 'track ends without an F1 data-end command' }); continue; }
+    const end = res.endPos + 3;
+    const shared = header.channelStarts.some((s, o) => o !== ch && s >= start && s < end) || (header.voiceDataOffset >= start && header.voiceDataOffset < end);
+    if (shared) { refused.push({ channel: ch, reason: 'track stream shared with another track' }); continue; }
+
+    // Note list from the source, then the grid's changes.
+    type N = { start: number; end: number | null; byte: number; row: number };
+    const firstInRow = new Set<number>();
+    const notes: N[] = [];
+    for (const ev of res.events) {
+      if (ev.type !== 'note') continue;
+      const row = Math.floor(ev.tick / TICKS_PER_ROW);
+      const visible = !firstInRow.has(row);
+      firstInRow.add(row);
+      const n: N = { start: ev.tick, end: ev.tick + ev.duration, byte: source[ev.pos], row };
+      if (visible && row < cur.length && cur[row] !== old[row]) {
+        if (!isNote(cur[row])) continue; // deleted (or overwritten by a note-off)
+        n.byte = 0x80 + Math.max(0, cur[row] - MDX_NOTE_BASE);
+      }
+      notes.push(n);
+    }
+    cur.forEach((n, row) => {
+      if (isNote(n) && !isNote(old[row] ?? 0)) notes.push({ start: row * TICKS_PER_ROW, end: null, byte: 0x80 + Math.max(0, n - MDX_NOTE_BASE), row });
+    });
+    notes.sort((a, b) => a.start - b.start);
+    const nextGrid = (g: number[], row: number): string => { for (let r = row + 1; r < g.length; r++) if (g[r]) return `${r}:${g[r] === 97 ? 'off' : 'note'}`; return 'none'; };
+    const nextOff = (row: number): number => { for (let r = row + 1; r < cur.length; r++) { if (cur[r] === 97) return r * TICKS_PER_ROW; if (cur[r]) return Infinity; } return Infinity; };
+    const fallback = Math.max(res.totalTicks, songTicks);
+    notes.forEach((n, i) => {
+      const nextStart = notes[i + 1]?.start ?? fallback;
+      const lastInRow = notes[i + 1]?.row !== n.row;
+      const touched = n.end === null || (lastInRow && nextGrid(cur, n.row) !== nextGrid(old, n.row));
+      let e = touched ? Math.min(nextStart, nextOff(n.row)) : Math.min(n.end!, nextStart);
+      // shortcut: a lengthened note stops at the next command (no F7 tie split) and at 256 ticks (one length byte).
+      const cmdTick = res.cmds.find((c) => c.tick > n.start && c.tick < e)?.tick;
+      if (touched && cmdTick !== undefined) e = cmdTick;
+      n.end = Math.max(n.start + 1, Math.min(e, n.start + 256));
+    });
+
+    // Emit: commands at a tick go before a note at that tick; the loop target is a zero-length marker.
+    const out: number[] = [];
+    let cursor = 0;
+    const restTo = (t: number): void => { while (cursor < t) { const step = Math.min(128, t - cursor); out.push(step - 1); cursor += step; } };
+    const items = res.cmds.map((c) => ({ ...c, loop: false }));
+    if (res.loopPos >= 0) {
+      const at = items.findIndex((c) => c.tick > res.loopTick || (c.tick === res.loopTick && c.pos >= res.loopPos));
+      items.splice(at < 0 ? items.length : at, 0, { tick: res.loopTick, pos: res.loopPos, len: 0, loop: true });
+    }
+    let loopAt = -1;
+    let ni = 0;
+    for (const c of items) {
+      while (ni < notes.length && notes[ni].start < c.tick) {
+        const n = notes[ni++];
+        restTo(n.start);
+        out.push(n.byte, n.end! - n.start - 1);
+        cursor = n.end!;
+      }
+      restTo(c.tick);
+      if (c.loop) loopAt = out.length;
+      else for (let k = 0; k < c.len; k++) out.push(source[c.pos + k]);
+    }
+    for (; ni < notes.length; ni++) { const n = notes[ni]; restTo(n.start); out.push(n.byte, n.end! - n.start - 1); cursor = n.end!; }
+    restTo(res.totalTicks);
+    if (loopAt >= 0) { const off = loopAt - (out.length + 3); out.push(0xF1, (off >> 8) & 0xFF, off & 0xFF); }
+    else out.push(source[res.endPos], source[res.endPos + 1], source[res.endPos + 2]);
+
+    // Splice and move every header offset that points past this stream's start.
+    const delta = out.length - (end - start);
+    const next = new Uint8Array(bytes.length + delta);
+    next.set(bytes.subarray(0, start));
+    next.set(out, start);
+    next.set(bytes.subarray(end), start + out.length);
+    let overflow = false;
+    for (let i = 0; i <= header.numChannels; i++) {
+      const at = tableBase + i * 2;
+      const abs = tableBase + ((next[at] << 8) | next[at + 1]);
+      if (abs <= start) continue;
+      const rel = abs + delta - tableBase;
+      if (rel > 0xFFFF) { overflow = true; break; }
+      next[at] = rel >> 8; next[at + 1] = rel & 0xFF;
+    }
+    if (overflow) { refused.push({ channel: ch, reason: 'module grows past the 64 KiB offset range' }); continue; }
+    bytes = next;
+    rebuilt.push(ch);
+  }
+  return { bytes, rebuilt, refused };
 }

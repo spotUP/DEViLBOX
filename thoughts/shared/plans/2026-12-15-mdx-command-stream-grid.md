@@ -36,7 +36,7 @@ docs/FORMAT_COMMAND_STREAM_GRID.md. Test file: public/data/songs/mdx/1943kaia.md
 1. [done] Note-byte layout: parser records each placed note's file offset; `mdx` route patches the
    note byte in place. Unedited export = source bytes; a pitch edit keeps duration and every other
    byte. Census row fur-roundtrip -> byte-exact. Test: `src/lib/export/__tests__/mdxNoteEdit.test.ts`.
-2. [open] Structural edits (a note on an empty row, deleting a note, duration change): need the
+2. [done 2026-12-15, see note below] Structural edits (a note on an empty row, deleting a note, duration change): need the
    recipe proper, per-channel `blockRows` carriers (one TrackerCell per MML command, cutoff=len,
    period=b0, pan=b1, extra bytes for 3+ byte commands 0xF3/0xF5/0xEC..0xEA) and a carrier encoder
    that re-emits the stream with fixed-up repeat/loop offsets. Edited cells with no note byte today
@@ -45,6 +45,13 @@ docs/FORMAT_COMMAND_STREAM_GRID.md. Test file: public/data/songs/mdx/1943kaia.md
    command table). Next: per channel, keep the command list from parseChannel (offset, length, tick) and re-emit the
    stream: non-note commands verbatim, note/rest runs regenerated from the grid between them, F5/F4/F1 offsets
    recomputed from the new positions. Unedited channels copied byte-for-byte so 1943kaia.mdx stays byte-exact.
+   Done: `rebuildMDXChannels` (MDXParser.ts) re-emits only tracks with a structural edit, after the in-place pass:
+   commands kept at their ticks, untouched notes keep byte + step, rests regenerated, F1 loop + header offset table
+   recomputed; repeats in an edited track are unrolled. Grid fix found on the way: note-offs were placed before the
+   next note and hid every note starting on the row the previous one ended; notes now go first, note-offs only where
+   a rest follows. Tests: mdxNoteEdit.test.ts new note / delete / note-off each export and re-import to the same grid.
+   Limits (shortcuts in code): a lengthened note stops at the next command and at 256 ticks (no F7 tie split);
+   repeat unroll and an F1 target inside a repeat body are not exercised by a real file; shared track streams refused.
 3. [open] Move the decoder to C++/wasm (memory rule "Importers are C++ in wasm"): command-length
    table + carrier decode in the MDXmini wasm module, TS only calls it.
 4. [done 2026-12-15] Parser correctness. Root cause was wider than the three bugs: MDXParser.ts used a made-up

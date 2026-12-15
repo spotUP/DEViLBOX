@@ -81,4 +81,54 @@ describe('MDX 1943kaia.mdx', () => {
     expect(L.encodeCell!({ ...L.decodeCell!(new Uint8Array([0x80])), note: 96 }, new Uint8Array([0xB4]))[0]).toBe(0xDC);
     expect(L.decodeCell!(new Uint8Array([0xDC])).note).toBe(96);
   }, 60_000);
+
+  // Stage 2: structural edits re-emit the edited track (rebuildMDXChannels); re-import must read back the edited grid.
+  const grid = (song: Awaited<ReturnType<typeof load>>): number[][] =>
+    Array.from({ length: song.numChannels }, (_, ch) => song.patterns.flatMap((p) => p.channels[ch].rows.map((r) => r.note)));
+  const cellAt = (song: Awaited<ReturnType<typeof load>>, ch: number, row: number) => song.patterns[Math.floor(row / 64)].channels[ch].rows[row % 64];
+  async function roundTrip(song: Awaited<ReturnType<typeof load>>) {
+    const want = grid(song);
+    const r = await exportNativeSong(song);
+    expect(r?.warnings).toEqual([]);
+    const back = await load(new Uint8Array(r!.data));
+    expect(grid(back)).toEqual(want);
+    expect(back.restartPosition).toBe(song.restartPosition);
+    return r!.data;
+  }
+  // Rows of channel 1 with a note whose next non-empty row is a note at least `gap` rows on.
+  function notesWithGap(song: Awaited<ReturnType<typeof load>>, gap: number): number[] {
+    const g = grid(song)[0];
+    const out: number[] = [];
+    g.forEach((n, r) => {
+      if (n < 1 || n > 96) return;
+      const next = g.findIndex((m, k) => k > r && m !== 0);
+      if (next > r + gap && g[next] <= 96) out.push(r);
+    });
+    return out;
+  }
+
+  it('a new note on an empty row saves and reads back', async () => {
+    const song = await load(orig);
+    const r = notesWithGap(song, 2)[0];
+    cellAt(song, 0, r + 1).note = cellAt(song, 0, r).note + 2;
+    const data = await roundTrip(song);
+    expect(data.length).toBeGreaterThan(orig.length);
+  }, 60_000);
+
+  it('a deleted note saves and reads back (the note before sustains through it)', async () => {
+    const song = await load(orig);
+    const g = grid(song)[0];
+    // A note directly preceded by a note (no note-off between), so the earlier note sustains over the deleted one.
+    const r = g.findIndex((n, k) => k > 8 && n > 0 && n <= 96 && g.slice(0, k).reverse().find((m) => m !== 0)! <= 96);
+    cellAt(song, 0, r).note = 0;
+    await roundTrip(song);
+  }, 60_000);
+
+  it('a note-off added after a note shortens it, saves and reads back', async () => {
+    const song = await load(orig);
+    const r = notesWithGap(song, 2)[1];
+    cellAt(song, 0, r + 1).note = 97;
+    const data = await roundTrip(song);
+    expect(data.length).toBeGreaterThan(orig.length); // the freed time is a rest byte
+  }, 60_000);
 });
