@@ -311,6 +311,8 @@ const ProTrekkrSynthControls: React.FC<ProTrekkrControlsProps> = ({ instrument, 
     />
   );
   const filterShape = FILTER_SHAPE[read('vcf_type')];
+  // Synthprg 0: the replayer never runs the synth for this slot (Sp_Player plays the samples), so its controls are hidden.
+  const synthOn = read('synthprg') !== 0;
 
   return (
     <div className="flex flex-col gap-2 p-2 bg-dark-bg text-text-primary">
@@ -326,7 +328,7 @@ const ProTrekkrSynthControls: React.FC<ProTrekkrControlsProps> = ({ instrument, 
             className="bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs"
           />
         </label>
-        <label className="flex items-center gap-2">
+        {synthOn && <label className="flex items-center gap-2">
           <span className={LABEL}>Filter Type</span>
           <CustomSelect
             value={String(read('vcf_type'))}
@@ -334,11 +336,12 @@ const ProTrekkrSynthControls: React.FC<ProTrekkrControlsProps> = ({ instrument, 
             options={FILTER_TYPES}
             className="bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs"
           />
-        </label>
-        <Choice label="Combine" options={COMBINE} value={read('osc_combine')} onPick={(v) => write({ osc_combine: v })} />
+        </label>}
+        {synthOn && <Choice label="Combine" options={COMBINE} value={read('osc_combine')} onPick={(v) => write({ osc_combine: v })} />}
+        {!synthOn && <span className={LABEL}>Synth off: this instrument plays its samples only.</span>}
       </ParamSection>
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-2 items-start">
+      {synthOn && <div className="grid grid-cols-1 xl:grid-cols-3 gap-2 items-start">
         <div className="flex flex-col gap-2">
           <Section title="Oscillator 1" params={OSCILLATOR_1} {...section}
             randomExtra={() => ({ osc_1_waveform: Math.floor(Math.random() * 7) })}>
@@ -384,7 +387,7 @@ const ProTrekkrSynthControls: React.FC<ProTrekkrControlsProps> = ({ instrument, 
           <Section title="Envelope 2" params={modulationTargets('env_2', true)} {...section} />
           <Section title="Miscellaneous" params={MISCELLANEOUS} {...section} />
         </div>
-      </div>
+      </div>}
 
       {/* Sample side of the original instrument editor: splits, waveform, loops, tune, volume, beat sync */}
       <ProTrekkrSamplePage slot={instrument.id - 1} read={read} write={write} noteName={noteName} />

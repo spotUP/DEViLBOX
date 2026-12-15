@@ -27,7 +27,8 @@ afterEach(cleanup);
 
 const mount = (parameters: Record<string, number>) => {
   const onChange = vi.fn();
-  const instrument = { id: 3, name: 'Pad', synthType: 'ProTrekkrSynth', parameters } as unknown as InstrumentConfig;
+  // Synth source on unless the test sets it (synth source Off hides the synth sections).
+  const instrument = { id: 3, name: 'Pad', synthType: 'ProTrekkrSynth', parameters: { synthprg: 1, ...parameters } } as unknown as InstrumentConfig;
   render(<ProTrekkrControls instrument={instrument} onChange={onChange} />);
   return onChange;
 };
@@ -42,10 +43,17 @@ describe('ProTrekkrControls', () => {
     }
   });
 
+  it('hides the synth sections of a sample-only slot (synth source Off) and keeps the sample page', () => {
+    mount({ synthprg: 0, sample_type_0: 1 });
+    for (const title of ['Oscillator 1', 'Filter', 'LFO 1', 'Envelope 1', 'Miscellaneous']) expect(screen.queryByText(title)).toBeNull();
+    expect(screen.getByText('Sample')).toBeTruthy();
+    expect(screen.queryByTestId('knob Cutoff')).toBeNull();
+  });
+
   it('writes a knob change into instrument.parameters and keeps the other parameters', () => {
     const onChange = mount({ vcf_cutoff: 10, disto: 64 });
     fireEvent.click(screen.getByTestId('knob Cutoff'));
-    expect(lastParameters(onChange)).toEqual({ vcf_cutoff: 127, disto: 64 });
+    expect(lastParameters(onChange)).toEqual({ synthprg: 1, vcf_cutoff: 127, disto: 64 });
   });
 
   it('stores envelope times in the original units (slider step = 512) and pulse phase in steps of 4', () => {

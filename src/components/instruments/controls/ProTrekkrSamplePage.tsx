@@ -174,7 +174,7 @@ export const ProTrekkrSamplePage: React.FC<ProTrekkrSamplePageProps> = ({ slot, 
 
         <div className="flex flex-wrap items-end gap-x-1 gap-y-2">
           <Cell label="Default Volume" value={read('sample_vol')} min={0} max={128} center={64}
-            format={(v) => `${(round(v) / 128).toFixed(2)} dB`} onChange={(v) => write({ sample_vol: round(v) })} />
+            format={(v) => `${Math.round((round(v) / 128) * 100)}%`} onChange={(v) => write({ sample_vol: round(v) })} />
           <Cell label="Beat Lines" value={read('sample.beat_lines')} min={1} max={128} center={16}
             format={(v) => String(round(v))} onChange={(v) => write({ 'sample.beat_lines': round(v) })} />
           <Toggle label="Beat Sync" value={read('sample.beat_sync') !== 0} tone="primary" size="sm"
