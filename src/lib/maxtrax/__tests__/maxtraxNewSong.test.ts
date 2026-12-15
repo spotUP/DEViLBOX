@@ -71,4 +71,24 @@ describe('MaxTrax New Song and native export', () => {
     expect(third.patterns[0].channels).toHaveLength(4);
     expect(third.patterns[0].channels[3].rows[2].note).toBe(40);
   });
+
+  it('a note typed in voice 2 stays in voice 2 through export, reopen and a second edit', async () => {
+    const song = await open('templates/maxtrax.mxtx');
+    song.patterns[0].channels[2].rows[4].note = 37;
+    const out = await exportNativeSong(song);
+    const reopened = await parseModuleToSong(new File([new Uint8Array(out!.data)], out!.filename));
+    const at = (s: typeof song) => s.patterns[0].channels.map((c) => c.rows.flatMap((r, i) => (r.note > 0 && r.note < 97 ? [`${i}:${r.note}`] : [])));
+    expect(at(reopened)).toEqual([[], [], ['4:37'], []]);
+    reopened.patterns[0].channels[0].rows[1].note = 40;
+    const again = await exportNativeSong(reopened);
+    const third = await parseModuleToSong(new File([new Uint8Array(again!.data)], again!.filename));
+    expect(at(third)).toEqual([['1:40'], [], ['4:37'], []]);
+  });
+
+  it('a note shows the patch of its channel: channel n starts on patch n (max.asm InitMusic)', async () => {
+    // contraptionzack-march has no program change; its notes sit on MIDI channels 6 and 11, the bank's samples 6 and 11.
+    const song = await open('data/songs/maxtrax/contraptionzack-march.mxtx');
+    const ids = new Set(noteCells(song).map((r) => r.instrument));
+    expect([...ids].sort((a, b) => a - b)).toEqual([7, 12]);
+  });
 });

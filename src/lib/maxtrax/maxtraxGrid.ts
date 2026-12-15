@@ -185,9 +185,9 @@ export function typeNoteAt(score: MaxTraxScore, grid: MaxTraxGrid, columnIndex: 
 const CMD_PROGRAM = 0xc0;
 
 /** The patch each event's channel has when the event plays: a program change (0xC0, patch in stopTime's low byte,
- * max.asm:1476-1487) sets it for its channel from that event on; every channel starts on patch 0. */
+ * max.asm:1476-1487) sets it for its channel from that event on; channel n starts on patch n (InitMusic, max.asm:461-465). */
 export function patchAtEvents(score: MaxTraxScore): number[] {
-  const channelPatch = new Array<number>(16).fill(0);
+  const channelPatch = Array.from({ length: 16 }, (_, ch) => ch);
   return score.events.map((ev) => {
     const ch = ev.data & 0x0f;
     if (ev.command === CMD_PROGRAM) channelPatch[ch] = ev.stopTime & 0xff;
