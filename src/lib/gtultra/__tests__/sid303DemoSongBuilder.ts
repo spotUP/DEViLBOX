@@ -139,3 +139,31 @@ export function tracePositions(m: M, c: M['cwrap'], positions: number): PosTrace
   }
   return out;
 }
+
+// Kick (row 8) and clap (row 12) of position 0 against the 303 on the post-filter stems: RMS over 6 frames (120 ms)
+// from the drum onset, drum / 303, and how many frames the drum stays above a quarter of its peak.
+export interface DrumLevel { ratio: number; frames: number }
+export function measureDrums(m: M, c: M['cwrap']): { kick: DrumLevel; clap: DrumLevel } {
+  c('gt_enable_stems', null, ['number'])(1);
+  const stem = c('gt_get_stem', 'number', ['number', 'number']);
+  const render = c('gt_render_audio', null, ['number', 'number', 'number']);
+  const L = m._malloc(FRAME * 4), R = m._malloc(FRAME * 4);
+  c('gt_play', null, ['number', 'number', 'number'])(0, 0, 0);
+  const pk: number[][] = [], ss: number[][] = [];
+  for (let f = 0; f < ROWS * TEMPO; f++) {
+    render(L, R, FRAME);
+    const F = new Float32Array(m.HEAPU8.buffer);
+    const at = [0, 1].map(v => stem(v, 0) >> 2);
+    pk.push(at.map(o => { let x = 0; for (let i = 0; i < FRAME; i++) x = Math.max(x, Math.abs(F[o + i])); return x; }));
+    ss.push(at.map(o => { let x = 0; for (let i = 0; i < FRAME; i++) x += F[o + i] ** 2; return x; }));
+  }
+  c('gt_enable_stems', null, ['number'])(0);
+  const level = (row: number): DrumLevel => {
+    const on = pk.findIndex((x, f) => f >= row * TEMPO && x[1] > 0.05);
+    const rms = (v: number) => Math.sqrt(ss.slice(on, on + 6).reduce((s, x) => s + x[v], 0));
+    const peak = Math.max(...pk.slice(on, on + 6).map(x => x[1]));
+    const frames = pk.slice(on).findIndex(x => x[1] < peak / 4);
+    return { ratio: rms(1) / rms(0), frames };
+  };
+  return { kick: level(8), clap: level(12) };
+}

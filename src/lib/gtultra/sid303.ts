@@ -364,10 +364,11 @@ export function compileSidDrumKit(): SidDrumVoice[] {
   const KEEP = 0x80; // wave-table note byte: no pitch change
   return [
     // Kick: noise click, then a triangle drop B-2, G-2, D-2 to G-1 (his digi kicks: about 125 -> 50 Hz in 4-5 frames),
-    // one decay from the hit (sustain 0, decay 7, release 7 so the gate-off does not cut it). Low pass, resonance 2,
+    // one decay from the hit (sustain 0, decay 9, release 9 so the gate-off does not cut it; decay 7 fell to
+    // 36% in 50 ms and the kick sounded half as loud as the 303 over 120 ms, measured on the stems). Low pass, resonance 2,
     // voices 1+2, cutoff 48 falling 8 per frame to 8 (only when the song keeps the kit's filter rows).
     {
-      name: 'SID Kick', ad: 0x07, sr: 0x07, firstwave: 0x08,
+      name: 'SID Kick', ad: 0x09, sr: 0x09, firstwave: 0x08,
       wave: rows([[0x81, absNote('G7')], [0x11, absNote('B2')], [0x11, absNote('G2')], [0x11, absNote('D2')], [0x11, absNote('G1')], [0x05, KEEP], [0x10, KEEP], [0xff, 0x00]]),
       filter: rows([[0x90, 0x23], [0x00, 48], [0x05, 0xf8], [0xff, 0x00]]), pulse: null,
     },
@@ -380,9 +381,9 @@ export function compileSidDrumKit(): SidDrumVoice[] {
     { name: 'SID Snare Tone', ad: 0x26, sr: 0x01, firstwave: 0x08, wave: rows([[0x11, absNote('G5')], [0x11, absNote('C5')], [0x11, absNote('C5')], [0x10, KEEP], [0xff, 0x00]]), filter: null, pulse: null },
     { name: 'SID Snare Noise', ad: 0x05, sr: 0x05, firstwave: 0x08, wave: rows([[0x81, absNote('D7')], [0x81, absNote('A6')], [0x80, KEEP], [0xff, 0x00]]), filter: null, pulse: null },
     // Clap: noise burst, test-bit gap, burst, then the release tail through a resonant high pass on voice 1 (put it on
-    // channel 1). After the tail the program takes voice 1 out of the filter so a later dry drum on channel 1 stays dry.
+    // channel 1). Decay 9, release 9: decay 3 / release 5 left a 2-frame click. After the tail the program takes voice 1 out of the filter so a later dry drum on channel 1 stays dry.
     {
-      name: 'SID Clap', ad: 0x03, sr: 0x05, firstwave: 0x08,
+      name: 'SID Clap', ad: 0x09, sr: 0x09, firstwave: 0x08,
       wave: rows([[0x81, absNote('A6')], [0x89, absNote('A6')], [0x81, absNote('F6')], [0x80, KEEP], [0xff, 0x00]]),
       filter: rows([[0xc0, 0xd1], [0x00, 20], [0x02, 0xfe], [0x0a, 0x00], [0xc0, 0x00], [0xff, 0x00]]), pulse: null,
     },

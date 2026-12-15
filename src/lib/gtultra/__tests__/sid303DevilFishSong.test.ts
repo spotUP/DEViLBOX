@@ -6,7 +6,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { compileSid303, DEFAULT_SID303, type Sid303Config } from '../sid303';
 import { DEVILFISH_PRESETS, type DevilFishConfig } from '../sid303DevilFish';
-import { buildDemoSong, SONG_DIR, tracePositions, type DemoSection } from './sid303DemoSongBuilder';
+import { buildDemoSong, measureDrums, SONG_DIR, tracePositions, type DemoSection } from './sid303DemoSongBuilder';
 
 const SONG = join(SONG_DIR, 'sid303-devilfish.sng');
 // Devil Fish Classic knobs (cutoff 8/255 = 368 Hz on the 8580, envelope 0.3, accent 0.3, decay 0.35): the accent
@@ -58,6 +58,9 @@ describe('SID 303 Devil Fish demo song', () => {
     expect(existsSync(SONG)).toBe(true);
     expect(Buffer.from(readFileSync(SONG)).equals(Buffer.from(bytes))).toBe(true);
     const t = tracePositions(m, c, DEVILFISH_SECTIONS.length * 2);
+    // Owner: "drums extremely weak and cut off". Before: kick 0.50 of the 303 over 120 ms, 4 frames; clap 0.40, 2 frames.
+    const d = measureDrums(m, c);
+    expect([d.kick.ratio >= 0.7, d.clap.ratio >= 0.7, d.kick.frames >= 8, d.clap.frames >= 8], JSON.stringify(d)).toEqual([true, true, true, true]);
     t.forEach((x, pos) => { expect([pos, x.gate303 > 0, x.gateDrum > 0, x.gateHat > 0]).toEqual([pos, true, true, true]);
       // Owner: "drums sound cut off". A hat on the kick's channel hard-restarted it after one row (6 frames).
       expect(x.drumRun, `pos ${pos} kick gate frames`).toBeGreaterThan(6); });

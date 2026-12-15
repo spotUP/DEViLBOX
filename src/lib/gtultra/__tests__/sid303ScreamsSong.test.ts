@@ -6,7 +6,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { compileSid303, DEFAULT_SID303, type Sid303Config } from '../sid303';
 import { ACID_MODES, ACID_PASS_BAND_BITS, type AcidConfig } from '../sid303AcidModes';
-import { buildDemoSong, SONG_DIR, tracePositions, type DemoSection } from './sid303DemoSongBuilder';
+import { buildDemoSong, measureDrums, SONG_DIR, tracePositions, type DemoSection } from './sid303DemoSongBuilder';
 
 const SONG = join(SONG_DIR, 'sid303-screams.sng');
 // 'Sound' presets are the general acid palette; this song is the squelch and scream modes. 13 sections x 4 instruments + 5 kit voices fit in 63.
@@ -38,6 +38,9 @@ describe('SID 303 screams demo song', () => {
     expect(existsSync(SONG)).toBe(true);
     expect(Buffer.from(readFileSync(SONG)).equals(Buffer.from(bytes))).toBe(true);
     const t = tracePositions(m, c, SCREAM_SECTIONS.length * 2);
+    // Owner: "drums extremely weak and cut off". Before: kick 0.50 of the 303 over 120 ms, 4 frames; clap 0.40, 2 frames.
+    const d = measureDrums(m, c);
+    expect([d.kick.ratio >= 0.7, d.clap.ratio >= 0.7, d.kick.frames >= 8, d.clap.frames >= 8], JSON.stringify(d)).toEqual([true, true, true, true]);
     t.forEach((x, pos) => {
       expect([pos, x.gate303 > 0, x.gateDrum > 0, x.gateHat > 0]).toEqual([pos, true, true, true]);
       expect(x.drumRun, `pos ${pos} kick gate frames`).toBeGreaterThan(6); // a hat on the kick's channel cut it after one row
