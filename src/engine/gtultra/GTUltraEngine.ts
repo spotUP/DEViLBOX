@@ -314,6 +314,11 @@ export class GTUltraEngine {
     this.post({ type: 'liveFilterOffset', sid, cutoffOffset, resonanceOffset, record });
   }
 
+  /** SID 303 Tone knob (gt_set_live_tune): offset every voice on SID chip `sid` by `cents` at the frequency register. */
+  setLiveTune(sid: number, cents: number): void {
+    this.post({ type: 'liveTune', sid, cents });
+  }
+
   /** Drop jam notes already sent ahead that have not keyed yet. */
   cancelJamNotes(): void {
     this.post({ type: 'cancelNotes' });

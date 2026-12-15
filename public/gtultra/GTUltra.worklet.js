@@ -361,6 +361,13 @@ class GTUltraProcessor extends AudioWorkletProcessor {
         break;
       }
 
+      case 'liveTune': {
+        // SID 303 Tone knob: whole-chip pitch offset in cents
+        if (!this.ready || !this.module._gt_set_live_tune) return;
+        this.module._gt_set_live_tune(msg.sid, msg.cents);
+        break;
+      }
+
       case 'setPatternCell': {
         if (!this.ready) return;
         // Read existing cell values, then overwrite the target column

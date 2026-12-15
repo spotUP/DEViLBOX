@@ -93,6 +93,8 @@ typedef struct
 extern unsigned char gtLiveCutoffMap[4][256];
 extern int gtLiveResonanceOffset[4];
 extern unsigned char gtLiveFilterType[4];
+/* SID 303 Tone knob, per SID chip: frequency register multiplier, 16.16 (65536 = the song's pitch). */
+extern int gtLiveTuneMul[4];
 
 typedef struct 
 {

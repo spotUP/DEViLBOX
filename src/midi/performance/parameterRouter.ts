@@ -323,8 +323,9 @@ const MASTER_SEND_PARAM = 'dub.masterSend';
  */
 function routeSid303Parameter(key: string, value: number): void {
   void Promise.all([import('@/lib/gtultra/sid303'), import('@/stores/useGTUltraStore')]).then(([sid303, { useGTUltraStore }]) => {
-    if (key === 'voiceCutoff' || key === 'voiceResonance') {
-      void import('@/lib/gtultra/sid303KnobAdapter').then((v) => v.setSid303VoiceKnob(v.getSid303VoiceSid(), key === 'voiceCutoff' ? 'cutoff' : 'resonance', value));
+    if (key === 'voiceCutoff' || key === 'voiceResonance' || key === 'voiceTone') {
+      const voiceKey = key === 'voiceCutoff' ? 'cutoff' : key === 'voiceTone' ? 'tuning' : 'resonance';
+      void import('@/lib/gtultra/sid303KnobAdapter').then((v) => v.setSid303VoiceKnob(v.getSid303VoiceSid(), voiceKey, value));
       return;
     }
     const knob = sid303.SID303_KNOB_KEYS.find((k) => k === key);

@@ -448,6 +448,8 @@ void playroutine(GTOBJECT *gt)
 				gt->sidreg[i][0x16] = gtLiveCutoffMap[i][gt->filterInfo[i].filtercutoff];
 				gt->sidreg[i][0x17] = (unsigned char)(((res < 0 ? 0 : res > 15 ? 15 : res) << 4) | (gt->filterInfo[i].filterctrl & 0x0f));
 				if (gtLiveFilterType[i]) type = (unsigned char)((type & ~0x70) | gtLiveFilterType[i]);
+				/* lift past nibble 15 (set already at full resonance): the extra knob travel is the squelch, not dead */
+				else if (res > 15 && gtLiveResonanceOffset[i] > 0 && (type & 0x70) == 0x10) type = (unsigned char)(type | 0x20);
 				gt->sidreg[i][0x18] = type | gt->masterfader;
 			}
 		}
@@ -1262,8 +1264,11 @@ void playroutine(GTOBJECT *gt)
 			{
 				if (!gt->noSIDWrites)
 				{
-					gt->sidreg[sidIndex][0x0 + 7 * (c % 3)] = cptr->freq & 0xff;
-					gt->sidreg[sidIndex][0x1 + 7 * (c % 3)] = cptr->freq >> 8;
+					/* SID 303 Tone knob: whole-chip pitch offset, 16.16 multiplier (gt_set_live_tune) */
+					unsigned long long tuned = ((unsigned long long)cptr->freq * (unsigned int)gtLiveTuneMul[sidIndex] + 0x8000u) >> 16;
+					if (tuned > 0xffff) tuned = 0xffff;
+					gt->sidreg[sidIndex][0x0 + 7 * (c % 3)] = tuned & 0xff;
+					gt->sidreg[sidIndex][0x1 + 7 * (c % 3)] = tuned >> 8;
 					gt->sidreg[sidIndex][0x2 + 7 * (c % 3)] = cptr->pulse & 0xfe;
 					gt->sidreg[sidIndex][0x3 + 7 * (c % 3)] = (cptr->pulse >> 8) | (cptr->pan << 4);
 
@@ -1690,6 +1695,7 @@ unsigned char gtLiveCutoffMap[4][256] = {
 };
 int gtLiveResonanceOffset[4];
 unsigned char gtLiveFilterType[4];
+int gtLiveTuneMul[4] = {65536, 65536, 65536, 65536};
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>

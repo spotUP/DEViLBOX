@@ -1234,6 +1234,7 @@ static void resetLiveFilterOffsets(void) {
     memset(gtShiftCut, 0, sizeof gtShiftCut); memset(gtShiftRes, 0, sizeof gtShiftRes);
     memset(gtLiveResonanceOffset, 0, sizeof gtLiveResonanceOffset);
     memset(gtLiveFilterType, 0, sizeof gtLiveFilterType);
+    for (int i = 0; i < 4; i++) gtLiveTuneMul[i] = 65536;
     rebuildCutoffMaps();
 }
 
@@ -1266,6 +1267,14 @@ int gt_set_live_filter_offset(int sid, int cutoffKnob, int resonanceKnob, int re
     buildCutoffMap(sid);   /* after the mode: scream squeezes the cutoff range */
     gtLiveResonanceOffset[sid] = gtKnobRes[sid] - gtShiftRes[sid];
     return recordedPattern;
+}
+
+/* SID 303 Tone knob: offset every voice on SID chip `sid` by `cents` (-100..100) at the frequency register write. */
+EMSCRIPTEN_KEEPALIVE
+void gt_set_live_tune(int sid, int cents) {
+    if (sid < 0 || sid > 3) return;
+    if (cents < -100) cents = -100; else if (cents > 100) cents = 100;
+    gtLiveTuneMul[sid] = (int)(65536.0 * pow(2.0, cents / 1200.0) + 0.5);
 }
 
 EMSCRIPTEN_KEEPALIVE

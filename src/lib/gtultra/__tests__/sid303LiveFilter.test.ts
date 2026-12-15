@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { sid303VoiceOffset } from '../sid303KnobAdapter';
 
 const DIR = join(__dirname, '../../../../public/gtultra');
 const SR = 48000, TICK = SR / 50;
@@ -43,11 +44,21 @@ async function engine() {
     for (let i = 0; i < n; i++) { render(L, R, TICK); for (const v of new Float32Array(m.HEAPU8.buffer, L, TICK)) sum += v * v; }
     return 10 * Math.log10(sum / (n * TICK) + 1e-18);
   };
+  const freq = () => { const p = regs(0); return m.HEAPU8[p] | (m.HEAPU8[p + 1] << 8); };
+  /** Hz of the left output over `n` frames, from rising zero crossings (DC removed) */
+  const pitch = (n: number) => {
+    const buf: number[] = [];
+    for (let i = 0; i < n; i++) { render(L, R, TICK); buf.push(...new Float32Array(m.HEAPU8.buffer, L, TICK)); }
+    const mean = buf.reduce((a, v) => a + v, 0) / buf.length;
+    const ups: number[] = [];
+    for (let i = 1; i < buf.length; i++) if (buf[i - 1] - mean < 0 && buf[i] - mean >= 0) ups.push(i);
+    return ((ups.length - 1) * SR) / (ups[ups.length - 1] - ups[0]);
+  };
   const frame = () => { render(L, R, TICK); const p = regs(0); return { cut: m.HEAPU8[p + 0x16], ctrl: m.HEAPU8[p + 0x17], type: m.HEAPU8[p + 0x18] & 0x70 }; };
   const patPtr = c('gt_get_pattern_ptr', 'number', ['number']);
   const cell = (pat: number, row: number) => Array.from(m.HEAPU8.subarray(patPtr(pat) + row * 4, patPtr(pat) + row * 4 + 4));
   return {
-    c, frame, cell, level, live: c('gt_live_filter', 'number', ['number', 'number', 'number', 'number']),
+    c, frame, freq, pitch, cell, level, live: c('gt_live_filter', 'number', ['number', 'number', 'number', 'number']),
     offset: c('gt_set_live_filter_offset', 'number', ['number', 'number', 'number', 'number']),
   };
 }
@@ -197,5 +208,38 @@ describe('SID 303 live filter knobs', () => {
       }
       expect(lv[1], `cutoff knob ${cutKnob}: squelch ${lv[0].toFixed(1)} dB, scream ${lv[1].toFixed(1)} dB`).toBeGreaterThan(lv[0] - 9);
     }
+  });
+
+  it('Tone moves the whole voice by the knob cents: frequency register and audio pitch at +50 and -50', async () => {
+    const freqAt = async (cents: number) => {
+      const e = await engine();
+      e.c('gt_set_live_tune', null, ['number', 'number'])(0, cents);
+      e.c('gt_play_test_note', null, ['number', 'number', 'number'])(0, NOTE, 1);
+      e.level(10);
+      return { reg: e.freq(), hz: e.pitch(50) };
+    };
+    const center = await freqAt(0);
+    for (const knob of [1, 0]) {
+      const cents = sid303VoiceOffset('tuning', knob);
+      const t = await freqAt(cents);
+      expect(1200 * Math.log2(t.reg / center.reg)).toBeCloseTo(cents, 0);
+      // audio: rising zero crossings over 1 s of saw, within 3 cents
+      expect(Math.abs(1200 * Math.log2(t.hz / center.hz) - cents)).toBeLessThan(3);
+    }
+  });
+
+  it('Resonance 0.5..0.7 is not dead on a set already at nibble 15: the lift past 15 adds band pass (squelch)', async () => {
+    const e = await engine();
+    e.c('gt_play_test_note', null, ['number', 'number', 'number'])(0, NOTE, 1);
+    e.level(5); // the note must be sounding before gt_live_filter finds its channel
+    e.live(1, 0, 15, 0); // the song's filter at full resonance
+    const at = (knob: number) => { e.offset(0, 0, sid303VoiceOffset('resonance', knob), 0); return e.frame(); };
+    expect(at(0.5)).toMatchObject({ type: 0x10, ctrl: 0xf1 });
+    for (const knob of [0.55, 0.6, 0.69]) expect(at(knob), `knob ${knob}`).toMatchObject({ type: 0x30, ctrl: 0xf1 });
+    expect(at(0.8).type).toBe(0x30);
+    expect(at(0.95).type).toBe(0x20);
+    // a set below 15 still lifts the nibble first
+    e.live(1, 0, 8, 0);
+    expect(at(0.55)).toMatchObject({ type: 0x10, ctrl: 0xc1 });
   });
 });
