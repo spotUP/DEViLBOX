@@ -29,6 +29,7 @@ function syncFurnaceCell(ch: number, pat: number, row: number, cell: Partial<imp
 }
 import { sendCellEditsToEngine, changedCells, type LiveCellEdit } from '@engine/replayer/liveCellEdits';
 import { useTransportStore } from './useTransportStore';
+import { gtUltraOwnsTransport, gtUltraSeek } from '@engine/gtultra/gtUltraTransport';
 import { idGenerator } from '../utils/idGenerator';
 import { DEFAULT_PATTERN_LENGTH, DEFAULT_NUM_CHANNELS, MAX_PATTERN_LENGTH, MAX_CHANNELS, MIN_CHANNELS, MIN_PATTERN_LENGTH } from '../constants/trackerConstants';
 import { channelCountIsFixed, checkFormatViolation, getActiveFormatLimits, isViolationConfirmed } from '@/lib/formatCompatibility';
@@ -2745,6 +2746,9 @@ export const useTrackerStore = create<TrackerStore>()(
           // resetting the scheduler timeline while the replayer's 100ms lookahead
           // has already scheduled ahead.
           if (fromReplayer) return;
+
+          // GoatTracker plays in its own engine, not TrackerReplayer
+          if (gtUltraOwnsTransport(useFormatStore.getState().editorMode) && gtUltraSeek(positionIndex)) return;
 
           // If playing, tell the replayer to seek to this position
           const replayer = peekTrackerReplayer(); // nothing can be playing without one

@@ -551,7 +551,14 @@ void gt_play(int songNum, int fromPos, int fromRow) {
     gt_playroutine_accumulator = 0;
     gtObject.psnum = songNum;
     gtObject.startpattpos = fromPos;
-    gtObject.songinit = 1;
+    /* Play from an order position: GoatTracker's own PLAY_POS starts every channel at its espos
+     * (gplay.c). PLAY_BEGINNING ignores the position, so a seek always restarted the song. */
+    if (fromPos > 0) {
+        for (int c = 0; c < MAX_PLAY_CH; c++) gtObject.editorUndoInfo.editorInfo[c].espos = fromPos;
+        gtObject.songinit = PLAY_POS;
+    } else {
+        gtObject.songinit = PLAY_BEGINNING;
+    }
 }
 
 /* --- Per-channel mute mask (bit c = channel c muted, c = chip*3 + voice) ---

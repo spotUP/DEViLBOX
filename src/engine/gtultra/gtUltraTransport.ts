@@ -46,3 +46,15 @@ export async function gtUltraTogglePlay(): Promise<boolean> {
   if (!gtStore.engine) return false;
   return gtStore.playing ? gtUltraStop() : gtUltraPlay();
 }
+
+/**
+ * A user position change (order list, position counter, seek_to) while GoatTracker plays: restart
+ * the song at that order position, as GoatTracker's own play-from-position does. The tracker store's
+ * setCurrentPosition seeks TrackerReplayer, which never plays a GT song, so the jump was lost.
+ */
+export function gtUltraSeek(position: number): boolean {
+  const gt = useGTUltraStore.getState();
+  if (!gt.engine || !gt.playing) return false;
+  gt.engine.play(gt.currentSong, position, 0);
+  return true;
+}
