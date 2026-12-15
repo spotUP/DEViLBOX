@@ -53,6 +53,9 @@ jobs:
       - name: Type check
         run: npm run type-check
 
+      - name: Tour narration clips match the tour script
+        run: npx tsx tools/render-tour-narration.ts --check
+
       # Two workers on the 4-core runner, as the local gate runs two on eight:
       # an offline audio render holds the worker, its render thread and its
       # worklet thread, so four workers oversubscribed the four cores and the

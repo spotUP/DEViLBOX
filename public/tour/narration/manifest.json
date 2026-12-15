@@ -1,0 +1,293 @@
+{
+  "model": "onnx-community/Kokoro-82M-v1.0-ONNX/onnx/model.onnx",
+  "dtype": "fp32",
+  "voice": "af_heart",
+  "speed": 1,
+  "steps": {
+    "welcome": {
+      "file": "814b9ab6cd544c76.webm",
+      "text": "Welcome to DEViLBOX. Let me show you what it can do.",
+      "durationSec": 3.8
+    },
+    "tracker-load": {
+      "file": "0efcbf203bd8897a.webm",
+      "text": "This is the tracker. A pattern editor for making music. Let me load an AHX chiptune.",
+      "durationSec": 6.3
+    },
+    "tracker-play": {
+      "file": "aa040195a8ec0916.webm",
+      "text": "Here we go.",
+      "durationSec": 1.525
+    },
+    "tracker-explain": {
+      "file": "0c07167edcdac2e1.webm",
+      "text": "Each column is a channel. Notes, instruments, and effects scroll as the song plays. Over 120 synth engines and 188 import formats.",
+      "durationSec": 10.7
+    },
+    "masterfx-intro": {
+      "file": "a7502a14790820c5.webm",
+      "text": "While it plays, let me throw on some master effects. Tape echo.",
+      "durationSec": 4.225
+    },
+    "masterfx-dreamy": {
+      "file": "7b6d926d2c47483e.webm",
+      "text": "Dreamy haze.",
+      "durationSec": 1.625
+    },
+    "masterfx-psychedelic": {
+      "file": "2aa824b50e278b88.webm",
+      "text": "Psychedelic.",
+      "durationSec": 1.55
+    },
+    "masterfx-chainsaw": {
+      "file": "f3de6d4183d20321.webm",
+      "text": "And the Swedish Chainsaw. H M 2 death metal tone.",
+      "durationSec": 3.95
+    },
+    "masterfx-clear": {
+      "file": "8c2dcb2a9579b739.webm",
+      "text": "Back to clean. Over 60 mastering presets. Echo, distortion, reverb, vinyl, lo-fi, dub, stereo widening.",
+      "durationSec": 8.575
+    },
+    "synth-intro": {
+      "file": "be12d90a67504e8e.webm",
+      "text": "Let me show you the synth engines. Over 120 to choose from.",
+      "durationSec": 4.575
+    },
+    "synth-open-editor": {
+      "file": "d30d9ce2ce163d5e.webm",
+      "text": "Here is the instrument editor. Full parameter control.",
+      "durationSec": 3.675
+    },
+    "synth-close-switch": {
+      "file": "76696328d41461c2.webm",
+      "text": "Let me switch to a different synth. How about a TB-303 acid bass line.",
+      "durationSec": 5.425
+    },
+    "acid-setup": {
+      "file": "80c23c07b865a6e5.webm",
+      "text": "Loading a 303 acid demo with TR-909 drums. The sound that started a revolution.",
+      "durationSec": 7.625
+    },
+    "acid-play": {
+      "file": "8b83b65b693af6b5.webm",
+      "text": "Four on the floor kick, hi-hats, and the 303. Let it rip.",
+      "durationSec": 4.65
+    },
+    "acid-editor-open": {
+      "file": "374df1fbfa02f04e.webm",
+      "text": "Now watch what happens when I start turning the knobs.",
+      "durationSec": 3.475
+    },
+    "acid-tweak-intro": {
+      "file": "9b6be43872f58d5c.webm",
+      "text": "Cutoff. Resonance. Envelope mod. This is what makes the 303 scream.",
+      "durationSec": 5.825
+    },
+    "acid-stop": {
+      "file": "d4bd350b1f156ffc.webm",
+      "text": "That is the sound of acid house. Born in Chicago, 1987.",
+      "durationSec": 5.175
+    },
+    "sample-load": {
+      "file": "a486100b91ca9b38.webm",
+      "text": "Now the sample editor. Let me load Break the Box — a classic ProTracker module with big samples.",
+      "durationSec": 6.75
+    },
+    "sample-open": {
+      "file": "1fc4789468636da8.webm",
+      "text": "Opening sample six — a 303 acid line with a nice waveform.",
+      "durationSec": 5.35
+    },
+    "sample-play-original": {
+      "file": "a492db49bb019db3.webm",
+      "text": "Here is the original sample at its native pitch.",
+      "durationSec": 3.45
+    },
+    "sample-reverse": {
+      "file": "c8dfcada299da865.webm",
+      "text": "Reverse. Flips the waveform backwards. Watch.",
+      "durationSec": 3.575
+    },
+    "sample-normalize": {
+      "file": "3df0df59d3250770.webm",
+      "text": "Normalize. Maximizes the volume to zero dB. See the waveform grow.",
+      "durationSec": 5.65
+    },
+    "sample-fadein": {
+      "file": "936652ae240f6631.webm",
+      "text": "Fade in. Smoothly ramps the attack from silence.",
+      "durationSec": 3.55
+    },
+    "sample-fadeout": {
+      "file": "da12d09be50d2b58.webm",
+      "text": "Fade out. Tapers the tail to nothing.",
+      "durationSec": 2.9
+    },
+    "sample-exciter": {
+      "file": "ff3314031902c87a.webm",
+      "text": "Spectral exciter. Adds harmonic overtones for brightness and presence. Listen.",
+      "durationSec": 5.65
+    },
+    "sample-transient": {
+      "file": "a7c6429c7a256bd6.webm",
+      "text": "Transient sharpening. Punches up the attack for more snap and bite.",
+      "durationSec": 4.5
+    },
+    "sample-amiga": {
+      "file": "69e9b5d9385eedaf.webm",
+      "text": "Amiga PAL 8-bit resampling. The authentic aliasing and crunch of the original hardware.",
+      "durationSec": 6.925
+    },
+    "sample-restore": {
+      "file": "d72172c4be7cf1ae.webm",
+      "text": "Full undo. Back to the original in one click.",
+      "durationSec": 3.4
+    },
+    "sample-features-summary": {
+      "file": "f1293359018d3b73.webm",
+      "text": "Also available: cut, copy, paste. Loop point detection. Beat slicing. DC offset removal. MPC resampling. Granular synthesis. And a waveform drawing studio for chip music.",
+      "durationSec": 13.875
+    },
+    "drumpad-switch": {
+      "file": "ece9edeb5b602362.webm",
+      "text": "The drum pads. MPC-style, 16 pads, velocity sensitive. Let me play a beat.",
+      "durationSec": 6.3
+    },
+    "drumpad-808-explain": {
+      "file": "dab3a9d5fb7cef6a.webm",
+      "text": "Circuit-modeled 808 and 909 drum synthesis. Every parameter, just like the real hardware.",
+      "durationSec": 7.75
+    },
+    "drumpad-djfx-switch": {
+      "file": "a3f1ead0293d1ce9.webm",
+      "text": "The pads also work as DJ effects triggers. Hold a pad to engage.",
+      "durationSec": 5.125
+    },
+    "drumpad-banks": {
+      "file": "498290734168b72b.webm",
+      "text": "Four banks of sixteen pads. 128 total slots per program. Drag and drop any sample or synth.",
+      "durationSec": 7.75
+    },
+    "dj-switch": {
+      "file": "c77df2664d78b881.webm",
+      "text": "Now let us DJ. Switching to the dual deck mixer.",
+      "durationSec": 3.8
+    },
+    "dj-load-a": {
+      "file": "013c13da9b6ab1a4.webm",
+      "text": "Searching Modland for a classic ProTracker module. Loading into deck A.",
+      "durationSec": 5.325
+    },
+    "dj-play-a": {
+      "file": "99ce1fa38815efef.webm",
+      "text": "Play.",
+      "durationSec": 1.3
+    },
+    "dj-load-b": {
+      "file": "e9a1e28aecf42e84.webm",
+      "text": "Searching for another module. Loading deck B.",
+      "durationSec": 3.4
+    },
+    "dj-play-b": {
+      "file": "14e7016d848aec7e.webm",
+      "text": "Starting deck B and crossfading.",
+      "durationSec": 2.45
+    },
+    "dj-fx-filter": {
+      "file": "ff4f11553f6f7c8b.webm",
+      "text": "Watch the filter sweep.",
+      "durationSec": 1.95
+    },
+    "dj-fx-kill": {
+      "file": "f81b08afff42ba59.webm",
+      "text": "EQ kills. Drop the bass.",
+      "durationSec": 2.55
+    },
+    "dj-crossfade": {
+      "file": "df9b950a1b22cce8.webm",
+      "text": "Full crossfade to deck B.",
+      "durationSec": 2.175
+    },
+    "dj-archives-intro": {
+      "file": "0264bfee2dde3dee.webm",
+      "text": "Let me search the Modland archive. 190,000 tracker modules online.",
+      "durationSec": 5.75
+    },
+    "dj-archives-modland": {
+      "file": "a88cee924a3b0153.webm",
+      "text": "Searching for Lizardking. Loading into deck A.",
+      "durationSec": 3.275
+    },
+    "dj-archives-play-mod": {
+      "file": "25d6ac4f3c2b5838.webm",
+      "text": "Straight from Modland.",
+      "durationSec": 1.975
+    },
+    "dj-archives-hvsc": {
+      "file": "77542027d076f925.webm",
+      "text": "Now another classic. Searching Karsten Obarski on Modland.",
+      "durationSec": 4.5
+    },
+    "dj-archives-play-sid": {
+      "file": "239aabf6def1aeda.webm",
+      "text": "Two classic modules. Crossfading between them.",
+      "durationSec": 3.4
+    },
+    "vj-switch": {
+      "file": "9b942e836bbb5c90.webm",
+      "text": "The VJ view. Real-time Milkdrop visualizations, and the Kraftwerk 3D head. Watch it sync to my voice.",
+      "durationSec": 8.025
+    },
+    "vj-head-demo": {
+      "file": "440cf9786a40aa30.webm",
+      "text": "Hello. I am DEViLBOX. I can see you. Can you see me?",
+      "durationSec": 4.025
+    },
+    "automation-intro": {
+      "file": "aa729fe7413b074d.webm",
+      "text": "Automation. Draw curves to control any parameter over time.",
+      "durationSec": 4.6
+    },
+    "automation-volume": {
+      "file": "c994aa4e268ba2d3.webm",
+      "text": "A sine wave on the 303 cutoff. Watch the lane appear.",
+      "durationSec": 4.525
+    },
+    "automation-filter": {
+      "file": "05eeaec49094f27c.webm",
+      "text": "Sawtooth on the resonance.",
+      "durationSec": 2.05
+    },
+    "automation-play": {
+      "file": "864e801d29e5d900.webm",
+      "text": "Hear it in action.",
+      "durationSec": 1.7
+    },
+    "automation-shapes": {
+      "file": "56b9fa816f50b81a.webm",
+      "text": "Sine, triangle, sawtooth, staircase, random. 12 preset shapes. Or draw freehand with the pencil tool.",
+      "durationSec": 7.625
+    },
+    "midi-intro": {
+      "file": "3f50f78841c6ec22.webm",
+      "text": "MIDI. Plug in any controller. Native Web MIDI, zero drivers.",
+      "durationSec": 4.65
+    },
+    "midi-features": {
+      "file": "118360c8e0348cf8.webm",
+      "text": "NKS2 deep integration. Auto-mapped knobs for every synth. Light guide shows playable keys. CC learn for any parameter. Drum pads. DJ mode routing.",
+      "durationSec": 12.225
+    },
+    "midi-knobbar": {
+      "file": "f3b492e7ffe6c936.webm",
+      "text": "The knob bar adapts to whatever synth is loaded. Page through parameter banks.",
+      "durationSec": 5.175
+    },
+    "closing": {
+      "file": "0e4b621c55e6199e.webm",
+      "text": "DEViLBOX. 120 synth engines. 188 formats. Two massive music archives. Automation. MIDI. All in your browser. Thanks for watching.",
+      "durationSec": 11.85
+    }
+  }
+}
