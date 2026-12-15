@@ -582,6 +582,8 @@ export interface TrackerSong {
   themeKey?: string;
   /** Raw MDX binary for mdxmini WASM playback (Sharp X68000 YM2151) */
   mdxminiFileData?: ArrayBuffer;
+  /** The PDX sample bank the MDX header names (companion file), loaded into mdxmini after the MDX so ADPCM tracks sound. */
+  mdxPdxData?: ArrayBuffer;
   /** Raw V2M binary for V2MEngine WASM playback (Farbrausch V2 Synthesizer Music) */
   v2mFileData?: ArrayBuffer;
   /** The TD-3 .seq file the song was loaded from (native export writes the TD-3 format) */

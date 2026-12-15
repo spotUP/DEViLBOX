@@ -122,7 +122,7 @@ export async function tryChipDumpParse(
     const pdx = pdxName ? [...(companionFiles ?? [])].find(([key]) => key.toLowerCase().split('/').pop() === pdxName)?.[1] : undefined;
     if (!pdx) return parseMDXFile(buffer);
     const { decodePdxTones } = await import('@lib/import/formats/MDXPdxWasm');
-    return parseMDXFile(buffer, await decodePdxTones(new Uint8Array(pdx)));
+    return parseMDXFile(buffer, await decodePdxTones(new Uint8Array(pdx)), pdx);
   }
 
   // ── ANSI music — BASIC PLAY strings in .ANS art files (PC speaker) ───────

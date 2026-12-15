@@ -16,6 +16,7 @@ import type { Pattern, TrackerCell, ChannelData } from '@/types';
 import type { InstrumentConfig, FurnaceConfig } from '@/types/instrument';
 import { DEFAULT_FURNACE, DEFAULT_DRUMKIT } from '@/types/instrument';
 import { encodeWav } from '@lib/import/WavEncoder';
+import { mdxPdxNameFromHead } from './MDXPdxName';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -584,11 +585,11 @@ function pdxBankDrumKit(tones: PdxTones, bank: number): InstrumentConfig['drumKi
 
 /** The PDX file the MDX header names ('' when the song uses none), '.pdx' added when the name has no extension. */
 export function mdxPdxFilename(buffer: ArrayBuffer): string {
-  const name = parseHeader(new Uint8Array(buffer))?.pdxFilename ?? '';
-  return name && !/\.[^./\\]+$/.test(name) ? `${name}.pdx` : name;
+  return mdxPdxNameFromHead(new Uint8Array(buffer));
 }
 
-export function parseMDXFile(buffer: ArrayBuffer, pdxTones?: PdxTones): TrackerSong {
+/** `pdxData`: the PDX file's bytes, kept with the song so mdxmini plays the ADPCM tracks (and save/reload keeps them). */
+export function parseMDXFile(buffer: ArrayBuffer, pdxTones?: PdxTones, pdxData?: ArrayBuffer): TrackerSong {
   const buf = new Uint8Array(buffer);
   const header = parseHeader(buf);
   if (!header) throw new Error('Not an MDX file (no 0D 0A 1A title end or bad track offsets)');
@@ -661,6 +662,7 @@ export function parseMDXFile(buffer: ArrayBuffer, pdxTones?: PdxTones): TrackerS
     initialSpeed: 6,
     initialBPM: bpm,
     mdxminiFileData: buffer.slice(0),
+    mdxPdxData: pdxData?.slice(0),
     uadePatternLayout: mdxLayout(noteOffsets, numChannels, patterns.length, buf.length),
   };
 }

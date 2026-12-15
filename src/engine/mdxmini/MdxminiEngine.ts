@@ -87,12 +87,14 @@ export class MdxminiEngine extends WASMSingletonBase {
     this.workletNode.connect(this.output);
   }
 
-  async loadTune(buffer: ArrayBuffer): Promise<void> {
+  /** `pdx`: the PDX bank the MDX header names; mdxmini_wasm_load_pdx needs the MDX loaded first. */
+  async loadTune(buffer: ArrayBuffer, pdx?: ArrayBuffer): Promise<void> {
     await this._initPromise;
     if (!this.workletNode) throw new Error('MdxminiEngine not initialized');
     const answered = this.beginModuleLoad();
     this.workletNode.port.postMessage({ type: 'loadModule', moduleData: buffer });
     await answered;
+    if (pdx) await this.loadPdx(pdx);
   }
 
   async loadPdx(buffer: ArrayBuffer): Promise<void> {

@@ -786,6 +786,8 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
     suppressNotes: true,
     fileDataKey: 'mdxminiFileData',
     loadMethod: 'loadTune',
+    // The PDX bank the MDX header names rides as a load arg (ADPCM tracks are silent without it).
+    getLoadArgs: (song: TrackerSong) => [song.mdxPdxData],
     supportsPause: false,
     supportsResume: false,
     needsDirectRouting: true,

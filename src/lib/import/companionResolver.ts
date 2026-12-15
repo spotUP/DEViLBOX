@@ -38,6 +38,7 @@
  */
 import { isRichardJosephSong } from './formats/RichardJosephDetect';
 import { isIffSmusHeader } from './formats/IffSmusDetect';
+import { mdxPdxNameFromHead } from './formats/MDXPdxName';
 
 /**
  * Words that mark one half of a multi-file format rather than the tune.
@@ -459,6 +460,16 @@ export function resolveCompanions(moduleName: string, listing: CompanionListing,
       if (/\.(fmb|pmb)$/i.test(n) && !companions.includes(n)) companions.push(n);
     }
   }
+  // MDX (X68000): the header names the PDX sample bank mdxmini loads for the ADPCM tracks. With the header in
+  // hand only that one goes along; without it (a drop hands no bytes) every .pdx does and the importer picks by
+  // the header, like the Euphony banks above.
+  if (/\.mdx$/i.test(moduleName)) {
+    const want = head ? mdxPdxNameFromHead(head).toLowerCase() : '';
+    for (const n of listing.siblings) {
+      const pick = want ? n.toLowerCase() === want : /\.pdx$/i.test(n);
+      if (pick && !companions.includes(n)) companions.push(n);
+    }
+  }
   const kept = new Set(companions);
   for (const key of Object.keys(sources)) if (!kept.has(key)) delete sources[key];
   return { companions, sources, usedSharedBank: bank !== null };
@@ -532,6 +543,11 @@ export async function modlandListing(
 export function expectedCompanionNames(moduleName: string, head?: Uint8Array): string[] {
   if (lower(moduleName).endsWith('.kdm')) return ['waves.kwv'];
   if (lower(moduleName).endsWith('.dtl')) return ['db.lib'];
+  if (lower(moduleName).endsWith('.mdx')) {
+    // shortcut: only a header whose name ends inside `head` (128 bytes from companionFetch) is seen; longer titles fetch nothing.
+    const pdx = head ? mdxPdxNameFromHead(head) : '';
+    return pdx ? [pdx] : [];
+  }
   const { role } = splitName(moduleName);
   if (role === null) return [];
   // U4.5: a name alone never classifies a .sng. Only Richard Joseph's takes a

@@ -91,6 +91,7 @@ export const FILE_DATA_FIELDS = [
   'musicMakerFileData',       // MusicMaker V8 song + instruments (FORM/MMV8)
   'asapFileData',
   'mdxminiFileData',
+  'mdxPdxData',               // companion PDX sample bank for mdxmini
   'pmdFileData',
   'fredReplayerFileData',
   'oktalyzerFileData',
