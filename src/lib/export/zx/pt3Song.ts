@@ -1247,7 +1247,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
             const p = !old ? F : F < old[1] ? F : old[0] + ((F - old[1]) % (old[1] - old[0]));
             st.vib = { ...st.vib, start: ticksAt - spd - st.noteTick, phase: st.vpos, skew: F - p };
             if (cell.instrument < 0) {
-              const sample = old && !st.envOut && st.ins >= 0 ? sampleFor(instrument(st.ins), st.shift, st.env22, st.n, st.baked, true, false, st.vib, st.r6, undefined, row.hz) : 0;
+              const sample = old && st.ins >= 0 ? sampleFor(instrument(st.ins), st.shift, st.env22, st.n, st.baked, true, false, st.vib, st.r6, st.envOut ? autoOf(st, instrument(st.ins).macros) : undefined, row.hz) : 0;
               if (sample > 0) bentPlay(ch, frames - delay, lastBent, p);
               if (sample > 0 && p < samples[sample - 1][1]) { if (sample !== st.outSample) { ops.push(0xd0 + sample); st.outSample = sample; } }
               else lossy.add('vibrato or E5 change without a note (held until the next note)');
