@@ -18,6 +18,9 @@ vi.mock('../../factories/EffectFactory', () => ({
   })),
 }));
 vi.mock('../connectAudio', () => ({ connectAudio: vi.fn() }));
+vi.mock('../masterFxGraph', () => ({
+  assembleMasterFxGraph: vi.fn(() => ({ input: {}, output: {}, chain: [], bassLocked: [], owned: [] })),
+}));
 
 import { ChannelRoutedEffectsManager } from '../ChannelRoutedEffects';
 

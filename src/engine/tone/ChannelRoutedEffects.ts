@@ -30,6 +30,7 @@ import { getMixerStoreRefOrNull, getTrackerStoreRef, registerRebuildDubConnectio
 import { useDubStore } from '@stores/useDubStore';
 import { effectiveDubSend } from '@/lib/dub/sendAudibility';
 import { connectAudio } from './connectAudio';
+import { assembleMasterFxGraph } from './masterFxGraph';
 import { DUB_OUTPUT_BASE, registerDubOutputBase, dubOutputBaseOf } from './dubOutputBase';
 // Type-only: erased at build time, so it adds no edge to the module graph.
 import type { MixerChannelState } from '@stores/useMixerStore';
@@ -191,6 +192,8 @@ interface IsolationSlot {
   stripJunction: GainNode | null;
   /** How many of effectConfigs are master effects aimed at channels (after the inserts). */
   routedCount: number;
+  /** Nodes the master FX graph made around the routed effects (calibration gains, bass-lock split); disposed with the slot. */
+  graphNodes: Tone.ToneAudioNode[];
 }
 
 /** Sends a channel strip into a node, or back to the master input with null (ToneEngine.setChannelStripDestination). */
@@ -1035,13 +1038,14 @@ export class ChannelRoutedEffectsManager {
     // until their slot was wired, and the old slots were already torn down:
     // every Auto FX toggle cut channels out and back in (crackles,
     // AUTO-FX-TOGGLE-CRACKLE 2026-12-10). The swap below is synchronous.
-    const built: Array<{ planned: (typeof plan)[number]; effectNodes: IsolationSlot['effectNodes']; insertNodeCount: number; enabledEffects: EffectConfig[] }> = [];
+    const built: Array<{ planned: (typeof plan)[number]; effectNodes: IsolationSlot['effectNodes']; nodeConfigs: EffectConfig[]; insertNodeCount: number; enabledEffects: EffectConfig[] }> = [];
     for (const planned of plan.slice(0, Math.max(capacity, 0))) {
       const enabledInserts = planned.inserts;
       const enabledEffects = [...planned.inserts, ...planned.routed];
 
       // Create effect nodes (may be Tone.js or native DevilboxSynth like BuzzmachineSynth)
       const effectNodes: IsolationSlot['effectNodes'] = [];
+      const nodeConfigs: EffectConfig[] = [];
       let insertNodeCount = 0;
       for (const [i, config] of enabledEffects.entries()) {
         try {
@@ -1050,6 +1054,7 @@ export class ChannelRoutedEffectsManager {
             if (i < enabledInserts.length) insertNodeCount++;
             setEffectWet(node, config.wet / 100);
             effectNodes.push(node);
+            nodeConfigs.push(config);
             const source = config.sidechainSource ?? Number(config.parameters?.sidechainSource);
             if ('getSidechainInput' in node && Number.isFinite(source)) {
               sidechainWiring.push({ node: node as Tone.ToneAudioNode, source });
@@ -1059,14 +1064,14 @@ export class ChannelRoutedEffectsManager {
           console.warn(`[ChannelRoutedEffects] Failed to create ${config.type}:`, e);
         }
       }
-      if (effectNodes.length > 0) built.push({ planned, effectNodes, insertNodeCount, enabledEffects });
+      if (effectNodes.length > 0) built.push({ planned, effectNodes, nodeConfigs, insertNodeCount, enabledEffects });
     }
 
     // From here to the end of the loop nothing awaits: old slots out, new in.
     this.teardown(engine);
     this.slotsWorklet = workletNode;
 
-    for (const { planned, effectNodes, insertNodeCount, enabledEffects } of built) {
+    for (const { planned, effectNodes, nodeConfigs, insertNodeCount, enabledEffects } of built) {
       const { channelMask } = planned;
       const channelIndex = planned.channels[0];
 
@@ -1100,27 +1105,38 @@ export class ChannelRoutedEffectsManager {
       // connectAudio bridges Tone.js ↔ native DevilboxSynth (Buzzmachine) nodes
       // addIsolation already took these channels out of the main mix: a chain
       // that fails to wire must hand them back, or they go silent.
+      // The routed master effects are wired by the master chain's own graph, so
+      // an effect aimed at a channel gets the level calibration and bass lock it
+      // gets on the whole mix. Wired by hand they had neither: a SpringReverb at
+      // 100 % wet sent the channel's bass into the springs and lost its +4.5 dB
+      // ("the channel goes very quiet", MASTER-FX-CHANNEL-TARGET-QUIET).
+      const routedNodes = effectNodes.slice(insertNodeCount);
+      const graph = routedNodes.length > 0
+        ? assembleMasterFxGraph(routedNodes.map((node, i) => ({ node: node as Tone.ToneAudioNode, config: nodeConfigs[insertNodeCount + i] })), 0)
+        : null;
+      const chain: IsolationSlot['effectNodes'] = [...effectNodes.slice(0, insertNodeCount), ...(graph ? [graph.input] : [])];
+      const chainOut = graph ? graph.output : chain[chain.length - 1];
       try {
-        connectAudio(outputGain, effectNodes[0]);
-        for (let i = 0; i < effectNodes.length - 1; i++) {
-          connectAudio(effectNodes[i], effectNodes[i + 1]);
+        connectAudio(outputGain, chain[0]);
+        for (let i = 0; i < chain.length - 1; i++) {
+          connectAudio(chain[i], chain[i + 1]);
         }
-        connectAudio(effectNodes[effectNodes.length - 1], this.masterEffectsInput);
+        connectAudio(chainOut, this.masterEffectsInput);
       } catch (e) {
         console.warn(`[ChannelRoutedEffects] Failed to wire the effects of ch${planned.channels.map(c => c + 1).join('+')}, channels back in the main mix:`, e);
         try { workletNode.disconnect(outputGain, outputIndex); } catch { /* */ }
         engine.removeIsolation(slotIdx);
-        for (const n of effectNodes) { try { n.dispose(); } catch { /* */ } }
+        for (const n of [...effectNodes, ...(graph?.owned ?? [])]) { try { n.dispose(); } catch { /* */ } }
         continue;
       }
 
       // The strip (synths on this channel, inserts applied) joins at the first
       // routed effect. Inserts alone need no junction: the strip has them.
       let stripJunction: GainNode | null = null;
-      if (insertNodeCount < effectNodes.length && this.stripRouter) {
+      if (graph && this.stripRouter) {
         stripJunction = audioContext.createGain();
         stripJunction.gain.value = 1;
-        connectAudio(stripJunction, effectNodes[insertNodeCount]);
+        connectAudio(stripJunction, graph.input);
         for (const ch of planned.channels) this.stripRouter(ch, stripJunction);
       }
 
@@ -1134,6 +1150,7 @@ export class ChannelRoutedEffectsManager {
         worklet: workletNode,
         stripJunction,
         routedCount: planned.routed.length,
+        graphNodes: graph?.owned ?? [],
       };
 
       console.log(`[ChannelRoutedEffects] Slot ${slotIdx}: ch${planned.channels.map(c => c + 1).join('+')} → ${enabledEffects.map(e => e.type).join(' → ')} (mask=0x${channelMask.toString(16)}) via worklet output[${outputIndex}]`);
@@ -1277,6 +1294,10 @@ export class ChannelRoutedEffectsManager {
       for (const node of slot.effectNodes) {
         disposedNodes.push(node);
         try { (node as any).disconnect?.(); } catch { /* */ }
+        try { node.dispose(); } catch { /* */ }
+      }
+      for (const node of slot.graphNodes ?? []) {
+        try { node.disconnect(); } catch { /* */ }
         try { node.dispose(); } catch { /* */ }
       }
       try { slot.outputGain.disconnect(); } catch { /* */ }

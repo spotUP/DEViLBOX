@@ -21,6 +21,9 @@ vi.mock('../MasterEffectsChain', () => ({
 const scNode = { getSidechainInput: () => ({}), input: {}, output: {}, connect: vi.fn(), disconnect: vi.fn(), dispose: vi.fn() };
 vi.mock('../../factories/EffectFactory', () => ({ createEffect: vi.fn(async () => scNode) }));
 vi.mock('../connectAudio', () => ({ connectAudio: vi.fn() }));
+vi.mock('../masterFxGraph', () => ({
+  assembleMasterFxGraph: vi.fn(() => ({ input: {}, output: {}, chain: [], bassLocked: [], owned: [] })),
+}));
 
 describe('routed sidechain key tap', () => {
   it('takes one isolation slot for the key channel per rebuild, never a leaked second', async () => {

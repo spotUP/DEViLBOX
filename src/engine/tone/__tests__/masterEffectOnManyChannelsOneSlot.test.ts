@@ -14,6 +14,9 @@ vi.mock('../../factories/EffectFactory', () => ({
   createEffect: vi.fn(async () => ({ input: {}, output: {}, connect: vi.fn(), disconnect: vi.fn(), dispose: vi.fn() })),
 }));
 vi.mock('../connectAudio', () => ({ connectAudio: vi.fn() }));
+vi.mock('../masterFxGraph', () => ({
+  assembleMasterFxGraph: vi.fn(() => ({ input: {}, output: {}, chain: [], bassLocked: [], owned: [] })),
+}));
 
 import { ChannelRoutedEffectsManager, planIsolationSlots } from '../ChannelRoutedEffects';
 import { LibopenmptEngine } from '../../libopenmpt/LibopenmptEngine';
