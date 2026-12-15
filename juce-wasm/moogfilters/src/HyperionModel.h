@@ -59,8 +59,8 @@ public:
 
             // feedback subtraction and input saturation with ADAA
             double inputScaled = samples[s] * (1.0 + K);
-            double u_raw = (inputScaled - K * sigma) * alpha0;
-            double u_drive = u_raw * drive;
+            // drive scales the input only; inside the loop it would multiply loop gain to K*drive (self-oscillation from K > 4/drive)
+            double u_drive = (inputScaled * drive - K * sigma) * alpha0;
 
             // apply ADAA to input saturation
             double Fu_out;

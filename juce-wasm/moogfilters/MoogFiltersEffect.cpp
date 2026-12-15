@@ -101,8 +101,8 @@ public:
         std::memcpy(procBufL_, inputL, numSamples * sizeof(float));
         std::memcpy(procBufR_, inputR, numSamples * sizeof(float));
 
-        // Apply input drive
-        if (drive_ > 1.001f) {
+        // Apply input drive (Hyperion applies its own drive internally; doing both would square it)
+        if (drive_ > 1.001f && currentModel_ != MODEL_HYPERION) {
             for (int i = 0; i < numSamples; ++i) {
                 procBufL_[i] *= drive_;
                 procBufR_[i] *= drive_;
