@@ -15,7 +15,7 @@
 // Pass = (a) the runner calls play at the tagged rate (+-10%), (b) the driver writes changing tone periods or volumes,
 // (c) YM writes still happen in the last 2 seconds and Hatari logged no CPU halt, (d) when psgplay (the in-app SNDH
 // engine) gives a tone-period change list, at least one channel's Hatari change list matches its first 24 entries
-// (>= 90%), Hatari sampled per play-call burst or on psgplay's 1/50 s grid, whichever matches better. Not every channel: timer effects (SID, sync-buzzer) rewrite tone registers between play calls, and the
+// (>= 90%), Hatari sampled per play-call burst or on psgplay's sampling grid (twice the play rate), whichever matches better. Not every channel: timer effects (SID, sync-buzzer) rewrite tone registers between play calls, and the
 // two emulators' timers interleave those writes differently.
 // [N/A DMA-only]: an STE (FLAG e) song that plays at its rate but leaves the YM static (DMA sound only); not a fail.
 import { spawnSync } from 'node:child_process';
@@ -52,7 +52,7 @@ interface Verdict { pass: boolean; na?: boolean; inputHash: string; rateHz: numb
 interface Psgplay {
   _malloc(n: number): number; _free(p: number): void;
   _psgplay_wasm_load(p: number, n: number, track: number, sampleRate: number): number;
-  _psgplay_wasm_step_frame(): number; _psgplay_wasm_get_regs(): number; _psgplay_wasm_free(): void;
+  _psgplay_wasm_step_frame(hz: number): number; _psgplay_wasm_get_regs(): number; _psgplay_wasm_free(): void;
 }
 const psg = await loadWebBundle<Psgplay>(path.join(ROOT, 'public/psgplay/Psgplay.js'), path.join(ROOT, 'public/psgplay/Psgplay.wasm'), 'createPsgplay');
 
@@ -63,7 +63,7 @@ const changeLists = (snaps: number[][]): number[][] => [0, 1, 2].map((c) => {
   return out.slice(0, CHANGES + 4);
 });
 
-function psgplayLists(sndh: Uint8Array, track: number, frames: number): number[][] {
+function psgplayLists(sndh: Uint8Array, track: number, frames: number, hz: number): number[][] {
   const m = psg.module;
   const p = m._malloc(sndh.length);
   psg.heap().set(sndh, p);
@@ -71,7 +71,7 @@ function psgplayLists(sndh: Uint8Array, track: number, frames: number): number[]
   m._free(p);
   if (ok !== 1) return [[], [], []];
   const snaps: number[][] = [];
-  for (let f = 0; f < frames && m._psgplay_wasm_step_frame() === 1; f++) { const r = m._psgplay_wasm_get_regs(); snaps.push([...psg.heap().slice(r, r + 16)]); }
+  for (let f = 0; f < frames && m._psgplay_wasm_step_frame(hz) === 1; f++) { const r = m._psgplay_wasm_get_regs(); snaps.push([...psg.heap().slice(r, r + 16)]); }
   m._psgplay_wasm_free();
   return changeLists(snaps);
 }
@@ -99,7 +99,7 @@ function hatari(prgPath: string, dir: string, machine: string[]): { out: string;
 
 /** `reference`: psgplay's tone change lists for the same song, or null when no reference engine plays the format. */
 /** `dma`: the song asks for an STE (SNDH FLAG e, DMA sound). */
-function check(prg: Uint8Array, rateHz: number, reference: (frames: number) => number[][] | null, machine: string[] = [], dma = false): Verdict {
+function check(prg: Uint8Array, rateHz: number, reference: (frames: number, hz: number) => number[][] | null, machine: string[] = [], dma = false): Verdict {
   const inputHash = createHash('sha1').update(prg).digest('hex').slice(0, 12);
   const dir = mkdtempSync(path.join(tmpdir(), 'stprg-'));
   try {
@@ -123,9 +123,12 @@ function check(prg: Uint8Array, rateHz: number, reference: (frames: number) => n
     const from = startVbl + SKIP_VBLS;
     const measuredHz = hits / ((RUN_VBLS - from) / fps);
     // Register snapshots per burst: a write more than 1 ms after the previous one starts a new burst (one play call).
-    // Also snapshots on psgplay's 1/50 s grid: fast tone effects (vibrato, arpeggio, timer effects) give the burst
+    // Also snapshots on psgplay's sampling grid: fast tone effects (vibrato, arpeggio, timer effects) give the burst
     // snapshots several values per psgplay frame, so each channel is scored on the better of the two time bases. The
     // two emulators start at different times, so the grid is tried at 20 phases 1 ms apart (the best one is kept).
+    // Both sides sample at twice the play rate: at 1/50 s a 54 or 59 Hz song (gwem/warpintr, yqn/ohbbaby) loses
+    // values held for one play call, which shifts the rest of the psgplay list.
+    const sampleHz = 2 * (rateHz || 50), gridMs = 1000 / sampleHz;
     const regs = new Array(16).fill(0), snaps: number[][] = [], grids: number[][][] = Array.from({ length: 20 }, () => []);
     const tone = new Set<number>(), vol = new Set<number>();
     let prevAt = -1, n = 0, late = 0, gridAt = -1;
@@ -133,7 +136,7 @@ function check(prg: Uint8Array, rateHz: number, reference: (frames: number) => n
       if (w.t > startVbl && prevAt >= 0 && w.at - prevAt > ST_CLOCK / 1000) snaps.push([...regs]);
       if (w.t > startVbl) {
         if (gridAt < 0) gridAt = w.at;
-        grids.forEach((g, k) => { while (w.at >= gridAt + (g.length * 20 + k) * (ST_CLOCK / 1000)) g.push([...regs]); });
+        grids.forEach((g, k) => { while (w.at >= gridAt + (g.length * gridMs + k) * (ST_CLOCK / 1000)) g.push([...regs]); });
       }
       prevAt = w.at;
       regs[w.reg & 15] = w.val;
@@ -144,9 +147,9 @@ function check(prg: Uint8Array, rateHz: number, reference: (frames: number) => n
       if (w.reg >= 8 && w.reg <= 10) vol.add(w.val & 31);
     }
     const hl = changeLists(snaps.filter((_, i) => i > 0)), hgs = grids.map((g) => changeLists(g.filter((_, i) => i > 0)));
-    // psgplay plays exactly the span the Hatari run captured (1/50 s frames): a slow song (loteksty/zatacka, one note
+    // psgplay plays exactly the span the Hatari run captured (1/sampleHz frames): a slow song (loteksty/zatacka, one note
     // per 2.7 s) changes 8 times in Hatari's ~23 s, and a longer psgplay list scored that as 8 of 24.
-    const pl = reference(Math.round(((RUN_VBLS - startVbl) / fps) * 50)) ?? [[], [], []];
+    const pl = reference(Math.round(((RUN_VBLS - startVbl) / fps) * sampleHz), sampleHz) ?? [[], [], []];
     if (args.includes('--verbose')) for (let c = 0; c < 3; c++) console.log(`ch${c} psgplay ${pl[c].slice(0, 12).join(',')}\nch${c} hatari  ${hl[c].slice(0, 12).join(',')}`);
     const shares = pl.map((a, c) => { const b = matchShare(a, hl[c]); return b === null ? b : Math.max(b, ...hgs.map((hg) => matchShare(a, hg[c]) ?? 0)); })
       .filter((s): s is number => s !== null);
@@ -256,7 +259,7 @@ for (const file of files(SONGS).sort()) {
   // The machine the song asks for: SNDH FLAG "e" = STE (DMA sound; on a plain ST its $FF89xx writes bus-error), and
   // 4 MB RAM because some rips use fixed buffers above 1 MB (napo/AF_Demo: $239E74).
   const flag = /FLAG([^\0]*)\0/.exec(new TextDecoder('latin1').decode(sndh.subarray(0, 2048)))?.[1] ?? '';
-  const v = check(packSndhPrg(sndh).prg, readSndhInfo(sndh).rateHz, (frames) => psgplayLists(sndh, readSndhInfo(sndh).defaultSubtune, frames),
+  const v = check(packSndhPrg(sndh).prg, readSndhInfo(sndh).rateHz, (frames, hz) => psgplayLists(sndh, readSndhInfo(sndh).defaultSubtune, frames, hz),
     ['--memsize', '4', ...(flag.includes('e') ? ['--machine', 'ste'] : [])], flag.includes('e'));
   results[rel] = v;
   writeFileSync(RESULTS, JSON.stringify(results, null, 2) + '\n');

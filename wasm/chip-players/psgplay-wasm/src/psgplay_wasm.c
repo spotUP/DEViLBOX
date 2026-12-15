@@ -288,12 +288,14 @@ void psgplay_wasm_free(void)
 	release();
 }
 
-/* Digital mode: run 1/50 s of the tune. 1 = ran, 0 = stopped or failed. */
+/* Digital mode: run 1/hz s of the tune (hz <= 0: 1/50 s). 1 = ran, 0 = stopped or failed.
+ * A caller reading the registers between steps samples at hz, so hz must be at least twice the play rate or a value
+ * held for one play can fall between two samples (gwem/warpintr at 54 Hz, yqn/ohbbaby at 59 Hz). */
 EMSCRIPTEN_KEEPALIVE
-int psgplay_wasm_step_frame(void)
+int psgplay_wasm_step_frame(double hz)
 {
 	if (!pp || stereo_frequency) return 0;
-	frame_carry += DIGITAL_FREQUENCY / 50.0;
+	frame_carry += DIGITAL_FREQUENCY / (hz > 0 ? hz : 50.0);
 	const size_t n = (size_t)frame_carry;
 	frame_carry -= n;
 	return psgplay_read_digital(pp, NULL, n) > 0;
