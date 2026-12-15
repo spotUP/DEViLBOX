@@ -69,6 +69,9 @@ remove: move.w  sr,-(sp)
         rts
 
 ; Timer C: run the TOS handler first (it ends the interrupt), then play when due.
+; A play that falls due while the last one still runs (a heavy digi driver can make play longer than
+; one frame) is kept owed and starts on the first tick after, never dropped: a dropped play leaves the
+; driver's digi pointer running a whole extra frame past its buffer (grandad2 address error).
 tc:     pea     after(pc)
         move.w  sr,-(sp)
         move.l  oldtc(pc),-(sp)
@@ -79,20 +82,21 @@ after:  movem.l d0-a6,-(sp)
         add.w   rate(pc),d0
         cmp.w   #200,d0
         bcs.s   keep
+        lea     busy(pc),a1
+        tas     (a1)
+        bne.s   late
         sub.w   #200,d0
         move.w  d0,(a0)
-        lea     busy(pc),a0
-        tas     (a0)
-        bne.s   out
         move.w  #$2500,sr       ; let the driver's own MFP timers in while it plays
         bsr.w   sndh+8          ; SNDH play
         lea     busy(pc),a0
         clr.b   (a0)
         bra.s   out
+late:   move.w  #200,d0         ; owe one play at most: an overloaded driver slows, never runs away
 keep:   move.w  d0,(a0)
 out:    movem.l (sp)+,d0-a6
         rte
 
-msg:    dc.b    27,"E","DEViLBOX ST",13,10,0 ; short: the runner stays 254 bytes
+msg:    dc.b    27,"E","DEViLBOX",0 ; short: the runner stays 254 bytes
         even
 sndh:
