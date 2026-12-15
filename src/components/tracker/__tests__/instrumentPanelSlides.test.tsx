@@ -18,7 +18,8 @@ afterEach(cleanup);
 describe('instrument panel slides open and closed', () => {
   it('the tracker view drives the panel through HorizontalReveal instead of unmounting it', () => {
     expect(SRC).toMatch(/<HorizontalReveal open=\{showInstrumentPanel\}/);
-    expect(SRC).not.toMatch(/isWide && showInstrumentPanel &&/);
+    // The panel must not mount on the flag; the resize handle beside it may (it has nothing to slide).
+    expect(SRC).not.toMatch(/showInstrumentPanel &&[^\n]*?(\(\s*)?<(ResponsivePanel id="instrument-list"|InstrumentList|div ref=\{instrumentListPanelRef\})/);
   });
 
   it('keeps the panel mounted while closed, collapsed to a 0fr track and out of reach', () => {
