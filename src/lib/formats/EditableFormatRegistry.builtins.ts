@@ -140,7 +140,10 @@ registerEditableFormat({ formatId: "ptm", label: "PolyTracker", patternCodec: { 
 registerEditableFormat({ formatId: "pumaTracker", label: "Puma Tracker", patternCodec: { kind: "variable" }, newSong: { template: "templates/pumatracker.puma" }, exporter: { module: "PumaTrackerExporter", fn: "exportPumaTrackerFile" } });
 registerEditableFormat({ formatId: "quadraComposer", label: "Quadra Composer", newSong: { template: "templates/quadraComposer.emod" }, patternCodec: { kind: "fixed" }, exporter: { module: "QuadraComposerExporter", fn: "exportQuadraComposer", byLayout: true } });
 registerEditableFormat({ formatId: "robHubbard", label: "Rob Hubbard", newSong: { template: "templates/robHubbard.rh" }, patternCodec: { kind: "fixed" }, exporter: { module: "RobHubbardExporter", fn: "exportRobHubbard", byLayout: true } });
-registerEditableFormat({ formatId: "ronKlaren", label: "Ron Klaren", patternCodec: { kind: "fixed" }, exporter: { module: "RonKlarenExporter", fn: "exportRonKlaren", ext: "rk", byLayout: true } });
+// Blank: ronklaren.rk (kept as the keyboard-voice module) with one 48-row track per channel, every row instrument 0 (ADSR all 0, the
+// replayer's rest) plus a note; channel 0 first names the highest instrument on a wait-0 note so every instrument stays loaded.
+// A typed note writes the row's note byte and its own SetInstrument argument.
+registerEditableFormat({ formatId: "ronKlaren", label: "Ron Klaren", newSong: { template: "templates/ronklaren-blank.rk", name: "Ron Klaren" }, patternCodec: { kind: "fixed" }, exporter: { module: "RonKlarenExporter", fn: "exportRonKlaren", ext: "rk", byLayout: true } });
 registerEditableFormat({ formatId: "rtm", label: "", patternCodec: { kind: "variable" } });
 registerEditableFormat({ formatId: "s3m", label: "S3M", patternCodec: { kind: "variable" } });
 registerEditableFormat({ formatId: "sawteeth", label: "Sawteeth", newSong: { template: "templates/sawteeth.st", name: "Sawteeth" }, patternCodec: { kind: "variable" }, exporter: { module: "SawteethExporter", fn: "exportSawteeth", byLayout: true } });

@@ -793,8 +793,9 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
         const transposedNote = Math.min(noteIdx + transpose, RK_PERIODS.length - 1);
         const clampedNote = Math.max(0, transposedNote);
 
-        // Wait 0: the replayer sets the period and reads on in the same tick (no row time of its own).
-        emitRow(clampedNote, currentInstr, cmdPos, waitCount);
+        // Wait 0: the replayer sets the period and reads on in the same tick, without playing the note, so it takes no row.
+        // (The New Song blank uses one to name its highest instrument, which keeps every instrument loaded.)
+        if (waitCount > 0) emitRow(clampedNote, currentInstr, cmdPos, waitCount);
         continue;
       }
     }
@@ -832,7 +833,9 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
     for (const { entry, position, decoded } of decodedLists[ch]) {
       const trackStart = trackFileStarts[entry.trackNumber];
       for (let rep = Math.max(1, entry.repeatTimes); rep > 0; rep--) decoded.rows.forEach((row, ri) => {
-        const cell: TrackerCell = { note: row.hasNote ? rkNoteToXM(row.noteIdx) : 0, instrument: row.instrNum, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
+        // A note on an instrument whose ADSR points are all 0 (instrument 0 in every module) is a rest: it shows empty.
+        const silent = instruments[row.instrNum]?.adsr.every((a) => a.point === 0) ?? false;
+        const cell: TrackerCell = { note: row.hasNote && !silent ? rkNoteToXM(row.noteIdx) : 0, instrument: row.instrNum, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
         const src: Array<{ typ: number; at: number }> = [];
         for (const arg of decoded.args[ri]) {
           if (trackStart >= 0 && addCellEffect(cell, arg.typ, arg.val)) src.push({ typ: arg.typ, at: trackStart + arg.at });
@@ -843,8 +846,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
           at: relPos >= 0 && trackStart >= 0 ? trackStart + relPos : -1,
           instrAt: row.hasNote && row.instrAt >= 0 && trackStart >= 0 ? trackStart + row.instrAt : -1,
         });
-        // Hold rows fill the note's ticks; they have no file position. shortcut: a wait-0 note keeps one row of its own
-        // although it takes no time; no song in public/data/songs uses one.
+        // Hold rows fill the note's ticks; they have no file position.
         for (let t = rowTicks; t < row.ticks; t += rowTicks) {
           line.push({ cell: { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 }, src: [], transpose: entry.transpose, position, at: -1, instrAt: -1 });
         }
