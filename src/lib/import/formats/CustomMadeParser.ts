@@ -382,12 +382,13 @@ export async function parseCustomMadeFile(
       encodeOverStored: true,
       encodeCell: (_cell: TrackerCell, stored?: Uint8Array) => stored ?? new Uint8Array(1),
       insertNote: (bytes: Uint8Array, pattern: number, row: number, channel: number, cell: TrackerCell) => insertCustomMadeNote(bytes, channel, pattern * 64 + row, cell.note),
-      // shortcut: note and command argument bytes are written back; the instrument comes from $82 commands shared by many notes and needs a command editor (an empty instrument cell writes nothing).
+      // Note, command argument and $82 instrument bytes are written back; a byte the step does not hold is refused (stream length).
       effectPatches: (pattern: number, row: number, channel: number, cell: TrackerCell) => {
         const ev = eventAt(pattern, row, channel);
         // A changed argument of an existing $80/$84/$81 command writes its byte; adding or removing a command is refused (stream length).
         const fx = ev ? effectEditPatches(cell, cellOf(ev), ev.fx) : null;
-        const patches = fx && !fx.refusal ? fx.patches : [];
+        const ins = ev ? customMadeInstrumentPatch(cell, cellOf(ev), ev.instAt) : null;
+        const patches = [...(fx && !fx.refusal ? fx.patches : []), ...(ins && !ins.refusal ? ins.patches : [])];
         if (!grid || !(cell.note > 0)) return { patches, noteUnchanged: true };
         if (!ev) return { patches, noteUnchanged: false }; // a row inside a held note: layoutPatch hands it to insertNote
         const value = cell.note - CM_NOTE_BASE;
@@ -406,6 +407,8 @@ const CM_TRANSPOSE_ZERO = 0x18;
 
 interface CustomMadeEvent {
   noteOffset: number; byte: number; transpose: number; instrument: number;
+  /** File offset of the argument of this step's own `82 xx` (instrument - 1), or -1 when the step carries none. */
+  instAt: number;
   /** The instrument differs from the voice's previous note (the grid shows it only then). */
   newInstrument: boolean;
   /** Step commands in stream order: $80 arpeggio table, $84 envelope speed, $81 portamento speed; `at` = the argument byte. */
@@ -483,10 +486,12 @@ export function decodeCustomMadeGrid(buf: Uint8Array): CustomMadeGrid | null {
     let instrument = 0;
     let lastInstrument = -1;
     let fx: CustomMadeEvent['fx'] = [];
-    const add = (row: number, ev: Omit<CustomMadeEvent, 'newInstrument' | 'fx' | 'transpose' | 'instrument' | 'trackStart'>, transpose: number, trackStart: number) => {
-      events.set(row, { ...ev, transpose, instrument, trackStart, newInstrument: instrument !== lastInstrument, fx });
+    let instAt = -1;
+    const add = (row: number, ev: Omit<CustomMadeEvent, 'newInstrument' | 'fx' | 'transpose' | 'instrument' | 'trackStart' | 'instAt'>, transpose: number, trackStart: number) => {
+      events.set(row, { ...ev, transpose, instrument, trackStart, newInstrument: instrument !== lastInstrument, fx, instAt });
       lastInstrument = instrument;
       fx = [];
+      instAt = -1;
     };
     // One pass over the voice list: each entry's track played (repeat) times, up to the -1 loop marker or a song-end command.
     walk: while (entry + 12 <= len && u32BE(buf, entry) !== 0xFFFFFFFF) {
@@ -510,7 +515,7 @@ export function decodeCustomMadeGrid(buf: Uint8Array): CustomMadeGrid | null {
             p += 4;
             continue;
           }
-          if (b === 0x82) { instrument = buf[p + 1] + 1; p += 2; b = buf[p]; }
+          if (b === 0x82) { instrument = buf[p + 1] + 1; instAt = p + 1; p += 2; b = buf[p]; }
           if (b === 0x83) break walk;
           if (b === 0x84) { fx.push({ typ: RK_FX.adsrSpeed, at: p + 1, val: buf[p + 1] }); p += 2; b = buf[p]; }
           if (b === 0x85) break walk;
@@ -534,6 +539,17 @@ export function decodeCustomMadeGrid(buf: Uint8Array): CustomMadeGrid | null {
     base,
     entries,
   };
+}
+
+/**
+ * The byte patch for an instrument cell edit: the step's own `82 xx` argument takes instrument - 1. A step without one
+ * (the instrument is carried over from an earlier step) cannot gain the command without changing the stream length.
+ */
+function customMadeInstrumentPatch(cell: TrackerCell, was: TrackerCell, instAt: number): { patches: Array<[number, number]>; refusal: string | null } {
+  if (cell.instrument === was.instrument) return { patches: [], refusal: null };
+  if (instAt < 0) return { patches: [], refusal: 'an instrument command cannot be added without changing the stream length' };
+  if (!(cell.instrument >= 1 && cell.instrument <= 0x80)) return { patches: [], refusal: 'an instrument command cannot be removed without changing the stream length' };
+  return { patches: [[instAt, cell.instrument - 1]], refusal: null };
 }
 
 /** File offset just past a track's terminator (the same walk as decodeCustomMadeGrid). */

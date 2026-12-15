@@ -49,5 +49,16 @@ describe('CustomMade cm.viking_child: grid = decoded track bytes', () => {
     const fx = layout.effectPatches!(0, 0, 2, { ...cell(0, 2), eff: 0x0c, eff2: 0x02 });
     expect(fx.patches).toEqual([[0x1ec5, 0x0c], [0x1ec9, 0x02], [0x1eca, bytes[0x1eca]]]);
     expect(layout.effectPatches!(0, 2, 0, cell(2, 0)).patches).toEqual([[0x1d7f, 0x1c]]);
+
+    // Instrument edit: voice 0 row 0's own `82 05` argument at $1D7C takes instrument - 1; the decode then shows it.
+    const ins = layout.effectPatches!(0, 0, 0, { ...cell(0, 0), instrument: 0x09 + 1 });
+    expect(ins.patches).toContainEqual([0x1d7c, 0x09]);
+    const edited = bytes.slice();
+    for (const [at, v] of ins.patches) edited[at] = v;
+    const song2 = await parseCustomMadeFile(edited.buffer as ArrayBuffer, 'cm.viking_child');
+    expect(song2.patterns[0].channels[0].rows[0]).toMatchObject({ instrument: 0x09 + 1 });
+    expect(song2.patterns[0].channels[0].rows[2].instrument).toBe(0);
+    // Row 2 carries no `82`: an instrument there would need an inserted command, so it is refused (only the note byte is written).
+    expect(layout.effectPatches!(0, 2, 0, { ...cell(2, 0), instrument: 0x09 + 1 }).patches).toEqual([[0x1d7f, 0x1c]]);
   });
 });
