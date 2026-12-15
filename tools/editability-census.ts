@@ -2,7 +2,8 @@
 // DOM-bound rows (it/s3m/xm/psm, soundMon/hippelCoSo via Tone): `CENSUS_ONLY=it,s3m nice -n 19 npx vitest run src/lib/export/__tests__/editabilityCensusRows.test.ts --maxWorkers=2` (same env as the exporter tests).
 // Usage: nice -n 19 npx tsx --tsconfig tsconfig.app.json tools/editability-census.ts [--only <substr>] [--all] [--failed] (relaunches itself in that vitest wrapper)
 // Default = first indexed song per format directory (--all = every indexed song; companions never). Results: test-data/editability-census.json (resumable; recorded rows skipped).
-// Row: formatId (songFormatId) | registered (EditableFormatRegistry) | exporter route | nonEmpty cells | roundtrip (byte-exact / differs / fur-roundtrip / fur-differs / no-exporter / export-error / parse-error).
+// Row: formatId (songFormatId) | registered (EditableFormatRegistry) | exporter route | nonEmpty cells | roundtrip (byte-exact / differs / fur-roundtrip / fur-differs / no-exporter / export-error / refused / parse-error).
+// refused = the loader refuses the file on purpose (FormatRefusedError: no player for it); every other load failure stays parse-error.
 // Reuses parseAs + exporters from the exporter round-trip harness. LIMIT: roundtrip is the unedited export; an edit-reaches-export check stays in the per-format *Editable tests.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -46,11 +47,14 @@ export async function measure(rel: string): Promise<Row> {
   try {
     raw = readFixture(rel);
     try {
-      const file = new File([raw.slice()], path.basename(rel));
       // Partners beside the song (SMPL.<tune>, *.ip.l ...) read the way the app's bundled-song open reads them.
-      const { acquireNeighbourCompanions } = await import('../src/lib/song/acquireSource');
+      const { acquire, acquireNeighbourCompanions } = await import('../src/lib/song/acquireSource');
       const { directoryOfFile } = await import('../src/lib/import/companionFetch');
-      const companions = await acquireNeighbourCompanions(file.name, directoryOfFile(rel.replace(/^public\//, '')), raw.slice().buffer);
+      const near = await acquireNeighbourCompanions(path.basename(rel), directoryOfFile(rel.replace(/^public\//, '')), raw.slice().buffer);
+      // The app's acquire: a song zip (SOAMC Sonix rips) opens as the module it holds, with its partners from the zip.
+      const { file, companions } = await acquire({ kind: 'file', file: new File([raw.slice()], path.basename(rel)), companions: near }, false);
+      // Export compares against the module the song was parsed from, not the zip around it.
+      if (file.name !== path.basename(rel)) raw = new Uint8Array(await file.arrayBuffer());
       // Song kinds the app opens outside parseModuleToSong (sunvox, v2m, td-3, GoatTracker, project, header rips):
       // open them as the app does (openSong), then read the song back from the stores the export reads.
       const { classifySong, openSong } = await import('../src/lib/song/openSong');
@@ -65,7 +69,9 @@ export async function measure(rel: string): Promise<Row> {
         song = await parseModuleToSong(file, undefined, undefined, undefined, companions);
       }
     } catch (e) {
-      try { song = await parseAs(rel, raw); } catch { return { ...base, error: `product: ${String((e as Error).message).slice(0, 110)}` }; }
+      try { song = await parseAs(rel, raw); } catch {
+        return { ...base, ...((e as Error).name === 'FormatRefusedError' && { roundtrip: 'refused' }), error: `product: ${String((e as Error).message).slice(0, 110)}` };
+      }
     }
   } catch (e) { return { ...base, error: String((e as Error).message).slice(0, 120) }; }
   // The edit baseline the app's load sets (applySong); without it a layout patch diffs against the previous row's grid.
@@ -123,7 +129,7 @@ export async function main() {
   }
   const v = Object.values(rows);
   const c = (k: string) => v.filter((r) => r.roundtrip === k).length;
-  console.log(`rows ${v.length}: byte-exact ${c('byte-exact')}, fur-roundtrip ${c('fur-roundtrip')}, fur-differs ${c('fur-differs')}, differs ${c('differs')}, no-exporter ${c('no-exporter')}, export-error ${c('export-error')}, parse-error ${c('parse-error')}`);
+  console.log(`rows ${v.length}: byte-exact ${c('byte-exact')}, fur-roundtrip ${c('fur-roundtrip')}, fur-differs ${c('fur-differs')}, differs ${c('differs')}, no-exporter ${c('no-exporter')}, export-error ${c('export-error')}, refused ${c('refused')}, parse-error ${c('parse-error')}`);
 }
 // Rows run only inside the vitest wrapper (happy-dom, Web Audio, Vite's import.meta.env). Bare tsx has no import.meta.env,
 // so the product load path (companionFetch -> serverFS -> apiBase) threw on import and 21 rows were recorded as parse-error.

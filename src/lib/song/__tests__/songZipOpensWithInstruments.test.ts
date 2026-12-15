@@ -27,4 +27,16 @@ describe('song zip', () => {
     expect(companions?.get('instruments/AThorns.ss')?.byteLength).toBe(39602);
     expect(await classifySong(new File([bytes], 'smus.be.zip'))).not.toBeNull();
   });
+
+  // The editability census opened the zip itself and recorded A-10 Tank Killer as parse-error (UADE got the zip);
+  // a file source with neighbour companions must still open as the snx module with the zip's instruments.
+  it('a file source with neighbour companions opens the snx module inside, zip partners winning', async () => {
+    const zip = resolve(__dirname, '../../../../public/data/songs/sonix-music-driver/Alan_McKean_&_Mark_Riley/A-10_Tank_Killer/snx.A-10_Tank_Killer_Losing.zip');
+    const file = new File([readFileSync(zip)], 'snx.A-10_Tank_Killer_Losing.zip');
+    const got = await acquire({ kind: 'file', file, companions: new Map([['other', new ArrayBuffer(1)]]) }, false);
+    expect(got.file.name).toBe('snx.A-10_Tank_Killer_Losing');
+    expect(got.file.size).toBe(5158);
+    expect(got.companions?.has('other')).toBe(false);
+    expect(got.companions?.get('instruments/SlapBass.ss')?.byteLength).toBe(15422);
+  });
 });

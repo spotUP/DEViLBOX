@@ -8,10 +8,12 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { parseModuleToSong } from '../parseModuleToSong';
 import { ACE_TRACKER_NOT_PLAYABLE } from '../FormatRegistry';
+import { FormatRefusedError } from '../FormatRefusedError';
 
 describe('parseModuleToSong on an Ace Tracker module', () => {
   it('refuses tiny.am (AM01) instead of routing it to Sonix TINY', async () => {
     const bytes = readFileSync(join(process.cwd(), 'public/data/songs/ace-tracker/tiny.am'));
     await expect(parseModuleToSong(new File([bytes], 'tiny.am'))).rejects.toThrow(ACE_TRACKER_NOT_PLAYABLE);
+    await expect(parseModuleToSong(new File([bytes], 'tiny.am'))).rejects.toBeInstanceOf(FormatRefusedError);
   });
 });

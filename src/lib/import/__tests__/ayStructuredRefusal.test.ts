@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ayContainerType, isAYFormat, isAYStructuredFormat, parseAYStructuredFile } from '../formats/AYParser';
 import { FORMAT_REGISTRY } from '../FormatRegistry';
+import { FormatRefusedError } from '../FormatRefusedError';
 
 const SONGS = resolve(__dirname, '../../../../public/data/songs');
 const read = (rel: string): ArrayBuffer => {
@@ -35,6 +36,9 @@ describe('ZXAY STRC', () => {
   it('the parser names the payload and the missing replayer', async () => {
     await expect(parseAYStructuredFile(read('ay-strc/mega mix 1.strc'), 'mega mix 1.strc'))
       .rejects.toThrow(/STRC/);
+    // An intended refusal, not a broken load (editability census records it as refused).
+    await expect(parseAYStructuredFile(read('ay-strc/mega mix 1.strc'), 'mega mix 1.strc'))
+      .rejects.toBeInstanceOf(FormatRefusedError);
   });
 
   it('the registry routes .strc to that parser and .amad to the AY parser', () => {

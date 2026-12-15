@@ -30,6 +30,7 @@ import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, ChannelData, InstrumentConfig } from '@/types';
 import { extractAYRegisterFrames } from './AyletWasmExtractor';
 import type { CreatePt3Edit } from '@/engine/pt3/pt3EditWasm';
+import { FormatRefusedError } from '../FormatRefusedError';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -203,7 +204,7 @@ export function isAYStructuredFormat(buffer: ArrayBuffer): boolean {
 export async function parseAYStructuredFile(buffer: ArrayBuffer, filename: string): Promise<TrackerSong> {
   const type = ayContainerType(buffer);
   const kind = type === 'STRC' ? 'STRC (structure)' : type ?? 'unknown';
-  throw new Error(
+  throw new FormatRefusedError(
     `${filename}: ZXAY ${kind} payload. The song is data for a replayer that lived in DeliAY / AY_Emul, ` +
     `not Z80 code, and no available player implements it; only ZXAY EMUL and AMAD files play (via aylet).`,
   );
