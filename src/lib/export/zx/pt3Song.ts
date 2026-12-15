@@ -886,6 +886,8 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     porta: null as { n: number; cur: number } | null, pt: null as { off: number; d: number; s: number; cnt: number } | null,
     // Furnace volume (<< 8) and 0Axy speed per tick; baked: the slide in the playing sample; outVol: PT3 channel volume.
     vol: VOL_TOP, volSpeed: 0, baked: undefined as VolSlide | undefined, bakeO: -1, bakeEnd: -1, outVol: 15,
+    // ptN: PT3's Note register (the last note byte played; a release keeps it), where C_PORTM starts (PrNote).
+    ptN: 0,
     // Furnace outVol (ay.cpp): fOut once no vol macro runs; vmIns/vmTick: the note whose vol macro runs; stale: the
     // register plays fOut instead of the cell volume (brokenOutVol, see settleOutVol).
     fOut: 15, vmIns: -1, vmTick: 0, stale: false,
@@ -1210,7 +1212,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
       for (let ch = 0; ch < CHANNELS; ch++) {
         const cell = cellAt(ch, o, r);
         const ops: number[] = [], args: number[] = [];
-        let note = 0xd0, slideCmd = false, envSet = false;
+        let note = 0xd0, slideCmd = false, envSet = false, vol0 = false;
         const st = chan[ch];
         // Each pattern sets its channel volume, sample and ornament afresh: identical Furnace patterns then pack to the same PT3 bytes (shared),
         // and the song loop jumps in from the end, where the volume is whatever the last rows left.
@@ -1246,7 +1248,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
           if (cell.volume >= 0) st.vol = Math.min(15, cell.volume) << 8;
           for (const e of cell.effects) if (e.type === 0x0a) st.volSpeed = volSlideSpeed(e.value);
           let nv = convertFurnaceNoteValue(cell);
-          const prevPos = st.fnv >= 0 ? st.pos : -1, prevN = st.n, prevCur = st.cur, prevPt = st.pt;
+          const prevPos = st.fnv >= 0 ? st.pos : -1, prevCur = st.cur, prevPt = st.pt;
           st.porta = null;
           // Release (254/255) runs the macros past their release point (ay.cpp std.release(); the note keeps sounding).
           // PT3 has no release: the note is retriggered with a sample of the macro tails. Note off (253) cuts.
@@ -1296,7 +1298,10 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
             st.bakeO = o; st.bakeEnd = f.end;
           } else if (st.baked && (o !== st.bakeO || r > st.bakeEnd) && (cell.volume >= 0 || cell.effects.some((e) => e.type === 0x0a))) lossy.add('volume or 0A change after the pattern end of a fading note (held)');
           const wantVol = st.baked ? 15 : st.stale ? st.fOut : st.vol >> 8;
-          if (wantVol !== st.outVol && (isNote || (cell.volume >= 0 && !st.baked))) { ops.push(0xc0 | wantVol); st.outVol = wantVol; }
+          // PT3 has no volume 0: 0xC0 is the release byte, which ends the row's decode (a byte after it was read as the next
+          // row: remark_music f1428 played one row late). Volume 0 releases in the note's place; PT3's Volume stays.
+          // shortcut: a later volume rise without a note stays silent (Furnace plays it); add a silent sample if a song needs it.
+          if (wantVol !== st.outVol && (isNote || (cell.volume >= 0 && !st.baked))) { if (wantVol === 0) vol0 = true; else { ops.push(0xc0 | wantVol); st.outVol = wantVol; } }
           if (note === 0xc0) bentPlay(ch, frames - delay);
           if (note === 0xc0) st.pt = null;
           if (note === 0xc0) st.slSpeed = 0; // shortcut: note off ends the slide (Furnace only with noteOffResetsSlides)
@@ -1322,7 +1327,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
                   let n0 = 0;
                   for (let k = 1; k < 96; k++) if (Math.abs(Math.log(pt3Period(tune, k, clock) / want)) < Math.abs(Math.log(pt3Period(tune, n0, clock) / want))) n0 = k;
                   st.pos = prevPos; st.n = n0; st.shift = 0; note = 0x50 + n0;
-                } else if (nv >= 0 && prevPos >= 0) { st.pos = prevPos; st.porta = { n: prevN, cur: prevCur }; }
+                } else if (nv >= 0 && prevPos >= 0) { st.pos = prevPos; st.porta = { n: st.ptN, cur: prevCur }; }
                 st.slSpeed = e.value * slideMul; st.slTargetNote = st.fnv; st.slTarget = toPos(st.fnv); st.slNote = true;
               }
             }
@@ -1382,6 +1387,9 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
         if (!envLive && (slideCmd || (envSet && envSlide !== 0))) { ops.push(0x08); args.unshift(...englsArgs(row.hz)); }
         // The player runs the special commands last-pushed first, so the last op's arguments come first.
         if (ch === 0 && delay !== curDelay) { curDelay = delay; ops.push(0x09); args.unshift(delay); }
+        if (vol0 && note !== 0xd0 && note !== 0xc0) lossy.add('note at volume 0 (released; a following 03 starts from the note before)');
+        if (vol0) note = 0xc0;
+        else if (note >= 0x50 && note < 0xb0) chan[ch].ptN = note - 0x50;
         rows[ch].push({ ops, note, args });
       }
       prevRow = { e: rows.map((c) => c[c.length - 1]), delay };
