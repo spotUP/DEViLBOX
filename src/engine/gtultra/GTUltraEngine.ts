@@ -311,9 +311,10 @@ export class GTUltraEngine {
    * chip, so every SID 303 set playing there keeps its baked sweep and shifts with the knob. cutoffOffset is
    * added to the cutoff register (-255..255), resonanceOffset to the resonance nibble (-15..15). With record,
    * the heard value is also written as command C / B into the current row; the pattern comes back as patternData.
+   * voice (SID3 only): 0..2 moves that voice's own filter; -1 (and always under SID) moves the whole chip.
    */
-  setLiveFilterOffset(sid: number, cutoffOffset: number, resonanceOffset: number, record: boolean): void {
-    this.post({ type: 'liveFilterOffset', sid, cutoffOffset, resonanceOffset, record });
+  setLiveFilterOffset(sid: number, cutoffOffset: number, resonanceOffset: number, record: boolean, voice = -1): void {
+    this.post({ type: 'liveFilterOffset', sid, cutoffOffset, resonanceOffset, record, voice });
   }
 
   /** SID 303 Tone knob (gt_set_live_tune): offset every voice on SID chip `sid` by `cents` at the frequency register. */

@@ -14,6 +14,10 @@
  * The per-set controls (SID303_SET_PANEL_PARAMS: Env Mod, Decay, Accent, Waveform, Pulse Width, Filter FM, Slide,
  * Soft Attack, Normal Decay, Accent Decay, LP/BP, Accent Sweep + speed) show the first SID 303 set on the chip and
  * write every set on it (sid303SetsOnChip), heard from the next note. Controls with no SID equivalent stay disabled.
+ * Under SID3 every voice has its own filter (plan Phase 4, owner D3): the panel addresses one voice of the chip, its
+ * Cutoff / Resonance move only that voice's filter and the per-set controls write the sets routed to that voice.
+ * Tone stays per chip. Knob state is kept per voice (channel sid*3+voice); under SID the three voices of a chip
+ * always hold the same values.
  */
 import { DEFAULT_TB303, type TB303Config } from '@typedefs/instrument';
 import { useGTUltraStore, type GTChipEngine } from '@/stores/useGTUltraStore';
@@ -94,35 +98,45 @@ export function sid303VoiceKnobValue(key: Sid303VoiceKnob, offset: number): numb
   return offset <= 0 ? 0.5 + offset / 30 : Math.min(0.5 + (offset / 15) * (RES_LIFT_TOP - 0.5), RES_LIFT_TOP - 0.005);
 }
 
-// Knob positions per SID chip for the session; the engine holds the offsets themselves.
-const knobs: Sid303VoiceKnobs[] = [0, 1, 2, 3].map(() => ({ ...CENTER }));
-let selectedSid = 0;
+// Knob positions per voice (channel sid*3+voice) for the session; the engine holds the offsets themselves.
+const knobs: Sid303VoiceKnobs[] = Array.from({ length: 12 }, () => ({ ...CENTER }));
+let selectedSid = 0, selectedVoice = 0;
 
-export const getSid303VoiceKnobs = (sid: number): Sid303VoiceKnobs => knobs[sid] ?? CENTER;
+export const getSid303VoiceKnobs = (sid: number, voice = 0): Sid303VoiceKnobs => knobs[sid * 3 + voice] ?? CENTER;
 export const getSid303VoiceSid = (): number => selectedSid;
 export const setSid303VoiceSid = (sid: number): void => { selectedSid = sid; };
+/** The voice of the chip the panel addresses (SID3 only; under SID the panel is the whole chip). */
+export const getSid303VoiceVoice = (): number => selectedVoice;
+export const setSid303VoiceVoice = (voice: number): void => { selectedVoice = voice; };
+/** The sets the panel's per-set controls address: under SID3 the sets routed to `voice`, under SID every set on the chip. */
+const panelSets = (sid: number, voice: number): number[] =>
+  sid303SetsOnChip(sid, useGTUltraStore.getState().chipEngine === 'sid3' ? voice : undefined);
 
 /** A song load puts the knobs back to center; the engine resets its offsets in the same load (gt_load_sng). */
 export function resetSid303VoiceKnobs(): void {
   for (const k of knobs) Object.assign(k, CENTER);
   const { engine } = useGTUltraStore.getState();
-  for (let sid = 0; sid < knobs.length; sid++) engine?.setLiveSelfOsc(sid, 0, 0x10);
+  for (let sid = 0; sid < 4; sid++) engine?.setLiveSelfOsc(sid, 0, 0x10);
   useGTUltraStore.setState((s) => ({ sid303VoiceResets: s.sid303VoiceResets + 1 }));
 }
 
 /**
- * Turn one voice knob on SID chip `sid`. The one write path for the panel and MIDI (`sid303.voiceCutoff` /
- * `sid303.voiceResonance` through parameterRouter). In record mode while playing, the turn is written into the
- * pattern as GoatTracker command C / B instead of the offset (gt_set_live_filter_offset keeps the recorded shift),
- * so recorded rows play back as heard.
+ * Turn one voice knob on SID chip `sid` (under SID3 Cutoff / Resonance on voice `voice` only). The one write path
+ * for the panel and MIDI (`sid303.voiceCutoff` / `sid303.voiceResonance` through parameterRouter). In record mode
+ * while playing, the turn is written into the pattern as GoatTracker command C / B instead of the offset
+ * (gt_set_live_filter_offset keeps the recorded shift), so recorded rows play back as heard.
  */
-export function setSid303VoiceKnob(sid: number, key: Sid303VoiceKnob, value: number): void {
-  const k = knobs[sid];
-  if (!k) return;
-  k[key] = Math.max(0, Math.min(1, value));
+export function setSid303VoiceKnob(sid: number, key: Sid303VoiceKnob, value: number, voice = 0): void {
+  if (voice < 0 || voice > 2) return;
   const { engine, recordMode, playing, chipEngine } = useGTUltraStore.getState();
+  const perVoice = chipEngine === 'sid3' && key !== 'tuning';
+  const targets = perVoice ? knobs.slice(sid * 3 + voice, sid * 3 + voice + 1) : knobs.slice(sid * 3, sid * 3 + 3);
+  const k = targets[0];
+  if (!k) return;
+  for (const t of targets) t[key] = Math.max(0, Math.min(1, value));
   if (key === 'tuning') { engine?.setLiveTune(sid, sid303VoiceOffset('tuning', k.tuning)); return; }
-  engine?.setLiveFilterOffset(sid, sid303VoiceOffset('cutoff', k.cutoff), sid303VoiceOffset('resonance', k.resonance, chipEngine), recordMode && playing);
+  engine?.setLiveFilterOffset(sid, sid303VoiceOffset('cutoff', k.cutoff), sid303VoiceOffset('resonance', k.resonance, chipEngine),
+    recordMode && playing, perVoice ? voice : -1);
   const osc = sid303SelfOsc(k.resonance);
   engine?.setLiveSelfOsc(sid, osc.level, osc.wave);
 }
@@ -135,7 +149,13 @@ export function setSid303VoiceKnob(sid: number, key: Sid303VoiceKnob, value: num
 export async function setSid303ChipEngine(chip: GTChipEngine): Promise<void> {
   const store = useGTUltraStore.getState();
   store.setChipEngine(chip);
-  for (let sid = 0; sid < knobs.length; sid++) setSid303VoiceKnob(sid, 'cutoff', knobs[sid].cutoff);
+  for (let sid = 0; sid < 4; sid++) {
+    if (chip === 'sid3') { for (let v = 0; v < 3; v++) setSid303VoiceKnob(sid, 'cutoff', knobs[sid * 3 + v].cutoff, v); continue; }
+    // SID has one filter per chip: the voice the panel shows becomes the chip's knobs
+    const pick = { ...getSid303VoiceKnobs(sid, sid === selectedSid ? selectedVoice : 0) };
+    for (let v = 0; v < 3; v++) Object.assign(knobs[sid * 3 + v], pick);
+    setSid303VoiceKnob(sid, 'cutoff', pick.cutoff);
+  }
   const { engine } = store;
   if (!engine) return;
   const [{ engineSng }, { useFormatStore }, { useProjectStore }] = await Promise.all([
@@ -170,9 +190,9 @@ export function sid303VoicePanelConfig(k: Sid303VoiceKnobs, set?: Sid303Config):
   };
 }
 
-/** The first SID 303 set on chip `sid` (the one the panel shows), or undefined. */
-export function sid303ChipSet(sid: number): Sid303Config | undefined {
-  const first = sid303SetsOnChip(sid)[0];
+/** The first SID 303 set the panel addresses on chip `sid` (under SID3 on voice `voice`), or undefined. */
+export function sid303ChipSet(sid: number, voice = 0): Sid303Config | undefined {
+  const first = panelSets(sid, voice)[0];
   return first ? getSid303(first)?.cfg : undefined;
 }
 
@@ -231,13 +251,13 @@ export function foldSid303PanelUpdate(shown: TB303Config, updates: Partial<TB303
  * are written to every SID 303 set on the chip (setSid303Knob for the 303 knobs, installSid303 for waveform,
  * Devil Fish and Acid fields, created from their defaults on first touch, as Sid303Panel does).
  */
-export function applySid303VoicePanelChange(sid: number, updates: Partial<TB303Config>): void {
+export function applySid303VoicePanelChange(sid: number, updates: Partial<TB303Config>, voice = 0): void {
   const f = updates.filter;
-  const k = getSid303VoiceKnobs(sid);
-  if (f?.cutoff !== undefined && f.cutoff !== k.cutoff) setSid303VoiceKnob(sid, 'cutoff', f.cutoff);
-  if (f?.resonance !== undefined && f.resonance !== k.resonance) setSid303VoiceKnob(sid, 'resonance', f.resonance);
-  if (updates.tuning !== undefined && updates.tuning !== k.tuning) setSid303VoiceKnob(sid, 'tuning', updates.tuning);
-  const sets = sid303SetsOnChip(sid);
+  const k = getSid303VoiceKnobs(sid, voice);
+  if (f?.cutoff !== undefined && f.cutoff !== k.cutoff) setSid303VoiceKnob(sid, 'cutoff', f.cutoff, voice);
+  if (f?.resonance !== undefined && f.resonance !== k.resonance) setSid303VoiceKnob(sid, 'resonance', f.resonance, voice);
+  if (updates.tuning !== undefined && updates.tuning !== k.tuning) setSid303VoiceKnob(sid, 'tuning', updates.tuning, voice);
+  const sets = panelSets(sid, voice);
   if (!sets.length) return;
   const edits = setEdits(sid303VoicePanelConfig(k, getSid303(sets[0])?.cfg), updates);
   for (const slot of sets) {

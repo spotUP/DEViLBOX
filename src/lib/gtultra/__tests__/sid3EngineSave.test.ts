@@ -32,7 +32,9 @@ async function engine() {
   return {
     c, loadSng, saveSng, level,
     getEngine: c('gt_get_engine', 'number', []), setEngine: c('gt_set_engine', null, ['number']),
-    offset: c('gt_set_live_filter_offset', 'number', ['number', 'number', 'number', 'number']),
+    // voice -1 = the whole chip (always under SID); 0..2 = that voice's own filter (SID3)
+    offset: (sid: number, cut: number, res: number, rec: number, voice = -1) =>
+      c('gt_set_live_filter_offset', 'number', ['number', 'number', 'number', 'number', 'number'])(sid, cut, res, rec, voice),
     play: () => c('gt_play', null, ['number', 'number', 'number'])(0, 0, 0),
   };
 }

@@ -28,12 +28,28 @@ describe('SID 303 voice knobs on the DB303 panel', () => {
     const setLiveFilterOffset = vi.fn();
     useGTUltraStore.setState({ engine: { setLiveFilterOffset, setLiveSelfOsc: vi.fn() } as never, recordMode: true, playing: true });
     applySid303VoicePanelChange(1, { filter: { ...sid303VoicePanelConfig(getSid303VoiceKnobs(1)).filter, cutoff: 0.75 } });
-    expect(setLiveFilterOffset).toHaveBeenCalledWith(1, 150, 0, true);
+    expect(setLiveFilterOffset).toHaveBeenCalledWith(1, 150, 0, true, -1);
     expect(getSid303VoiceKnobs(1).cutoff).toBe(0.75);
     expect(sid303VoicePanelConfig(getSid303VoiceKnobs(1)).filter.cutoff).toBe(0.75);
     useGTUltraStore.setState({ recordMode: false });
     applySid303VoicePanelChange(1, { filter: { ...sid303VoicePanelConfig(getSid303VoiceKnobs(1)).filter, resonance: 1 } });
-    expect(setLiveFilterOffset).toHaveBeenLastCalledWith(1, 150, 17, false);
+    expect(setLiveFilterOffset).toHaveBeenLastCalledWith(1, 150, 17, false, -1);
+    useGTUltraStore.setState({ engine: null });
+  });
+
+  it('under SID3 a panel cutoff move drives the chosen voice only; under SID it drives the chip', () => {
+    const setLiveFilterOffset = vi.fn();
+    resetSid303VoiceKnobs();
+    useGTUltraStore.setState({ engine: { setLiveFilterOffset, setLiveSelfOsc: vi.fn() } as never, recordMode: false, playing: false, chipEngine: 'sid3' });
+    applySid303VoicePanelChange(0, { filter: { ...sid303VoicePanelConfig(getSid303VoiceKnobs(0, 2)).filter, cutoff: 0.75 } }, 2);
+    expect(setLiveFilterOffset).toHaveBeenLastCalledWith(0, 150, 0, false, 2);
+    expect(getSid303VoiceKnobs(0, 2).cutoff).toBe(0.75);
+    expect(getSid303VoiceKnobs(0, 0).cutoff).toBe(0.5);
+    useGTUltraStore.setState({ chipEngine: 'sid' });
+    applySid303VoicePanelChange(0, { filter: { ...sid303VoicePanelConfig(getSid303VoiceKnobs(0, 1)).filter, cutoff: 0.25 } }, 1);
+    expect(setLiveFilterOffset).toHaveBeenLastCalledWith(0, -150, 0, false, -1);
+    for (const v of [0, 1, 2]) expect(getSid303VoiceKnobs(0, v).cutoff).toBe(0.25);
+    resetSid303VoiceKnobs();
     useGTUltraStore.setState({ engine: null });
   });
 

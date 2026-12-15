@@ -1189,10 +1189,14 @@ int gt_live_filter(int firstInstr, int cutoffDelta, int resonance, int record) {
  * C / B, and the recorded change is kept as a shift so the applied shift
  * (knob - shift) does not move. The row then plays back exactly as heard
  * while recording, never shifted twice. A turn no row can take stays live.
+ * Under SID3 every voice has its own filter (sid3host), so voice 0..2 addresses one voice of the chip; the
+ * song's filter table stays per chip, so a recorded turn lands there and is heard on every routed voice
+ * (plan D3). Under SID, or voice -1, the call sets all three voices of the chip.
  * Returns the recorded pattern, or -1. */
-static int gtKnobCut[4], gtKnobRes[4], gtShiftCut[4], gtShiftRes[4];
+/* Knob state per channel (sid*3+voice). Under SID the three voices of a chip always hold the same values. */
+static int gtKnobCut[12], gtKnobRes[12], gtShiftCut[12], gtShiftRes[12];
 /* Resonance knob as sent: SID 16 = squelch, 17 = scream; SID3 16 + 0..510 = resonance 64..255, then drive. */
-static int gtKnobZone[4];
+static int gtKnobZone[12];
 static float gtCutHz[256];       /* register (FC hi byte) -> Hz for the active model */
 static int gtCutFloor;           /* lowest register at or above the 303 floor */
 #define SID303_FLOOR_HZ 314.0f
@@ -1232,7 +1236,7 @@ static int shiftCutoffRegister(int r, int centiOct) {
 }
 
 static void buildCutoffMap(int sid) {
-    int oct = gtKnobCut[sid] - gtShiftCut[sid];
+    int oct = gtKnobCut[sid * 3] - gtShiftCut[sid * 3];
     for (int r = 0; r < 256; r++) {
         if (sid_engine) { gtLiveCutoffMap[sid][r] = (unsigned char)r; continue; }   /* SID3 shifts in Hz (sid3host) */
         int m = shiftCutoffRegister(r, oct);
@@ -1261,36 +1265,44 @@ static void resetLiveFilterOffsets(void) {
     memset(gtKnobZone, 0, sizeof gtKnobZone);
     for (int i = 0; i < 4; i++) gtLiveTuneMul[i] = 65536;
     rebuildCutoffMaps();
-    for (int i = 0; i < 2; i++) sid3host_set_live_filter(i, 0, -1, 0);
+    for (int i = 0; i < 6; i++) sid3host_set_live_filter(i, 0, 0, -1, 0);
 }
 
 /* Push the knob state to the active engine. SID: cutoff through the register map, the top of the resonance
  * knob switches the filter type (squelch LP+BP, scream BP). SID3: continuous Hz shift, resonance 0..255 and
  * drive go to the SID3 filter; the register map stays identity and the song's filter type is kept. */
 static void applyLiveFilter(int sid) {
-    int zone = gtKnobZone[sid] > 15 ? gtKnobZone[sid] - 16 : -1;
+    int c = sid * 3;
     if (sid_engine) {
         gtLiveFilterType[sid] = 0;
-        if (sid < 2) {
+        gtLiveResonanceOffset[sid] = 0;   /* resonance offset is per voice in sid3host */
+        for (int ch = c; ch < c + 3 && sid < 2; ch++) {
+            int zone = gtKnobZone[ch] > 15 ? gtKnobZone[ch] - 16 : -1;
             int res = zone < 0 ? -1 : zone >= 255 ? 255 : 64 + zone * 191 / 255;
-            sid3host_set_live_filter(sid, gtKnobCut[sid] - gtShiftCut[sid], res, zone > 255 ? zone - 255 : 0);
+            sid3host_set_live_filter(ch, gtKnobCut[ch] - gtShiftCut[ch], gtKnobRes[ch] - gtShiftRes[ch], res, zone > 255 ? zone - 255 : 0);
         }
     } else {
+        int zone = gtKnobZone[c] > 15 ? gtKnobZone[c] - 16 : -1;
         gtLiveFilterType[sid] = zone == 0 ? 0x30 : zone == 1 ? 0x20 : 0;
+        gtLiveResonanceOffset[sid] = gtKnobRes[c] - gtShiftRes[c];
     }
     buildCutoffMap(sid);   /* after the mode: scream squeezes the cutoff range */
-    gtLiveResonanceOffset[sid] = gtKnobRes[sid] - gtShiftRes[sid];
 }
 
 EMSCRIPTEN_KEEPALIVE
-int gt_set_live_filter_offset(int sid, int cutoffKnob, int resonanceKnob, int record) {
+int gt_set_live_filter_offset(int sid, int cutoffKnob, int resonanceKnob, int record, int voice) {
     if (sid < 0 || sid > 3) return -1;
-    gtKnobZone[sid] = resonanceKnob;
+    if (!sid_engine || voice < 0 || voice > 2) voice = -1;   /* SID: one filter per chip */
+    int ch0 = sid * 3 + (voice < 0 ? 0 : voice), ch1 = voice < 0 ? sid * 3 + 2 : ch0;
+    int zone = resonanceKnob;
     if (resonanceKnob > 15) resonanceKnob = 15;
-    int cutDelta = cutoffKnob - gtKnobCut[sid];
-    int resDelta = resonanceKnob - gtKnobRes[sid];
-    gtKnobCut[sid] = cutoffKnob;
-    gtKnobRes[sid] = resonanceKnob;
+    int cutDelta = cutoffKnob - gtKnobCut[ch0];
+    int resDelta = resonanceKnob - gtKnobRes[ch0];
+    int oldCut[3], oldRes[3];
+    for (int ch = ch0; ch <= ch1; ch++) {
+        oldCut[ch - ch0] = gtKnobCut[ch]; oldRes[ch - ch0] = gtKnobRes[ch];
+        gtKnobZone[ch] = zone; gtKnobCut[ch] = cutoffKnob; gtKnobRes[ch] = resonanceKnob;
+    }
     int recordedPattern = -1;
     if (record && gtObject.songinit == PLAY_PLAYING && (cutDelta || resDelta)) {
         FILTERINFO *f = &gtObject.filterInfo[sid];
@@ -1303,8 +1315,12 @@ int gt_set_live_filter_offset(int sid, int cutoffKnob, int resonanceKnob, int re
             if (p >= 0) recordedPattern = p;
         }
         if (recordedPattern >= 0) {
-            if (cutDelta) { f->filtercutoff = newCut; gtShiftCut[sid] += cutDelta; }
-            else { f->filterctrl = newCtrl; gtShiftRes[sid] += resDelta; }
+            if (cutDelta) f->filtercutoff = newCut; else f->filterctrl = newCtrl;
+            /* keep knob - shift where it was for the turned voices, so the recorded row plays back as heard */
+            for (int ch = ch0; ch <= ch1; ch++) {
+                if (cutDelta) gtShiftCut[ch] += cutoffKnob - oldCut[ch - ch0];
+                else gtShiftRes[ch] += resonanceKnob - oldRes[ch - ch0];
+            }
         }
     }
     applyLiveFilter(sid);

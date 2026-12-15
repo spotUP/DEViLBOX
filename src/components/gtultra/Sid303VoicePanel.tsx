@@ -3,6 +3,8 @@
  * live shift over every SID 303 set playing on that chip, so the song's baked sweeps keep playing and shift
  * together. The per-set controls (Env Mod, Decay, Accent, Waveform, Pulse Width, Filter FM, Slide, Soft Attack,
  * Accent Decay, LP/BP, Accent Sweep) show the chip's first SID 303 set and write every set on the chip.
+ * Under SID3 every voice has its own filter: the panel picks one voice of the chip, and Cutoff, Resonance and the
+ * per-set controls address that voice only.
  */
 import React, { useCallback, useRef, useState } from 'react';
 import { JC303StyledKnobPanel } from '@components/instruments/controls/JC303StyledKnobPanel';
@@ -12,7 +14,7 @@ import { useGTUltraStore, type GTChipEngine } from '@stores/useGTUltraStore';
 import { notify } from '@stores/useNotificationStore';
 import {
   SID303_VOICE_PANEL_PARAMS, SID303_VOICE_PARAM_KEYS, applySid303VoicePanelChange, foldSid303PanelUpdate, getSid303VoiceKnobs,
-  getSid303VoiceSid, setSid303ChipEngine, setSid303VoiceSid, sid303ChipSet, sid303VoicePanelConfig,
+  getSid303VoiceSid, getSid303VoiceVoice, setSid303ChipEngine, setSid303VoiceSid, setSid303VoiceVoice, sid303ChipSet, sid303VoicePanelConfig,
 } from '@/lib/gtultra/sid303KnobAdapter';
 
 export const Sid303VoicePanel: React.FC = () => {
@@ -24,27 +26,35 @@ export const Sid303VoicePanel: React.FC = () => {
   const [sid, setSid] = useState(() => Math.min(getSid303VoiceSid(), sidCount - 1));
   const sidRef = useRef(sid);
   sidRef.current = sid;
-  const config = sid303VoicePanelConfig(getSid303VoiceKnobs(sid), sid303ChipSet(sid));
+  const [selectedVoice, setVoice] = useState(getSid303VoiceVoice);
+  const voice = chipEngine === 'sid3' ? selectedVoice : 0; // SID: one filter per chip, the panel is the whole chip
+  const voiceRef = useRef(voice);
+  voiceRef.current = voice;
+  const config = sid303VoicePanelConfig(getSid303VoiceKnobs(sid, voice), sid303ChipSet(sid, voice));
   const configRef = useRef(config);
   configRef.current = config;
   const onPanelChange = useCallback((updates: Parameters<typeof applySid303VoicePanelChange>[1]) => {
-    applySid303VoicePanelChange(sidRef.current, updates);
+    applySid303VoicePanelChange(sidRef.current, updates, voiceRef.current);
     foldSid303PanelUpdate(configRef.current, updates); // the panel's next update spreads current values, not mount values
   }, []);
   const pick = (n: number) => { setSid303VoiceSid(n); setSid(n); };
+  const pickVoice = (n: number) => { setSid303VoiceVoice(n); setVoice(n); };
 
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-2 text-[10px] font-mono text-text-muted">
-        <span>Voice knobs: Cutoff and Resonance shift every SID 303 on this SID chip live (center = the song as written; Cutoff = up to 3 octaves each way). Resonance above 70 %: band pass squelch, above 90 %: scream (quieter), live only. Above 95 %: fake self-oscillation, a triangle on a free voice of this chip that follows the cutoff, ring-modulated grit above 97.5 %; off when the song uses all three voices of the chip (no voice is taken from the song). The other lit knobs change every SID 303 on this chip from the next note.</span>
+        <span>{chipEngine === 'sid3' && 'SID3: every voice has its own filter; the knobs move the chosen voice only. '}Voice knobs: Cutoff and Resonance shift every SID 303 on this SID chip live (center = the song as written; Cutoff = up to 3 octaves each way). Resonance above 70 %: band pass squelch, above 90 %: scream (quieter), live only. Above 95 %: fake self-oscillation, a triangle on a free voice of this chip that follows the cutoff, ring-modulated grit above 97.5 %; off when the song uses all three voices of the chip (no voice is taken from the song). The other lit knobs change every SID 303 on this chip from the next note.</span>
         <CustomSelect value={chipEngine} onChange={(v) => { void setSid303ChipEngine(v as GTChipEngine).catch((e: unknown) => notify.error(`Engine switch not saved: ${e instanceof Error ? e.message : String(e)}`)); }} title="Sound chip core for this song"
           options={[{ value: 'sid', label: 'SID' }, { value: 'sid3', label: 'SID3' }]} />
         {sidCount > 1 && [0, 1].map((n) => (
           <Button key={n} size="sm" variant={n === sid ? 'primary' : 'default'} onClick={() => pick(n)}>{`SID ${n + 1}`}</Button>
         ))}
+        {chipEngine === 'sid3' && [0, 1, 2].map((n) => (
+          <Button key={`v${n}`} size="sm" variant={n === voice ? 'primary' : 'default'} onClick={() => pickVoice(n)}>{`Voice ${n + 1}`}</Button>
+        ))}
       </div>
       {/* key remounts the live-subscribed knobs per chip and after a song load re-centers them */}
-      <JC303StyledKnobPanel key={`${sid}-${resets}`} config={config} onChange={onPanelChange}
+      <JC303StyledKnobPanel key={`${sid}-${voice}-${resets}`} config={config} onChange={onPanelChange}
         enabledParams={SID303_VOICE_PANEL_PARAMS} paramKeys={SID303_VOICE_PARAM_KEYS} waveformSwitch resonanceDefault={0.5} />
     </div>
   );

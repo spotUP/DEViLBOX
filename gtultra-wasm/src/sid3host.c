@@ -34,8 +34,9 @@ static int shadowValid[NCHIPS];
 static double freqScale = 1.0; /* SID freq -> SID3 24-bit freq */
 static float cutHz[256];
 static int cutCurveSet = 0;
-/* SID 303 knobs under SID3 (sid3host_set_live_filter): continuous cutoff shift, resonance and drive. */
-static int liveCentiOct[NCHIPS], liveRes[NCHIPS] = { -1, -1 }, liveDrive[NCHIPS];
+/* SID 303 knobs under SID3 (sid3host_set_live_filter), per SID3 channel: continuous cutoff shift, resonance
+ * nibble offset, resonance override and drive. Each voice has its own SID3 filter, so each voice its own knobs. */
+static int liveCentiOct[NCHIPS * 3], liveResOff[NCHIPS * 3], liveRes[NCHIPS * 3] = { -1, -1, -1, -1, -1, -1 }, liveDrive[NCHIPS * 3];
 #define LIVE_FLOOR_HZ 314.0
 static short *tapBuf = 0, *stemBuf = 0;
 static int tapCap = 0, stemCap = 0, tapPos = 0, stemPos = 0;
@@ -104,27 +105,29 @@ static void updateFilter(int chip)
 {
   const unsigned char *s = shadow[chip];
   int fc = (s[0x15] & 7) | (s[0x16] << 3);
-  double hz = fcToHz(fc);
-  if (liveCentiOct[chip])
-  {
-    double shifted = hz * pow(2.0, liveCentiOct[chip] / 100.0);
-    /* same floor rule as the SID map: turning down never goes below ~314 Hz (or the song's own value if lower) */
-    double floorHz = hz < LIVE_FLOOR_HZ ? hz : LIVE_FLOOR_HZ;
-    hz = (liveCentiOct[chip] < 0 && shifted < floorHz) ? floorHz : shifted;
-  }
-  double units = hz * cutoffUnitsPerHz;
-  unsigned cut = units < 0 ? 0 : units > 65535 ? 65535 : (unsigned)units;
-  int res = liveRes[chip] >= 0 ? liveRes[chip] : (s[0x17] >> 4) * 64 / 15;
+  double songHz = fcToHz(fc);
   int modes = ((s[0x18] & 0x10) ? SID3_FILTER_LP : 0) | ((s[0x18] & 0x20) ? SID3_FILTER_BP : 0) |
               ((s[0x18] & 0x40) ? SID3_FILTER_HP : 0);
   for (int v = 0; v < 3; v++)
   {
     int ch = chip * 3 + v, routed = s[0x17] & (1 << v);
+    double hz = songHz;
+    if (liveCentiOct[ch])
+    {
+      double shifted = hz * pow(2.0, liveCentiOct[ch] / 100.0);
+      /* same floor rule as the SID map: turning down never goes below ~314 Hz (or the song's own value if lower) */
+      double floorHz = hz < LIVE_FLOOR_HZ ? hz : LIVE_FLOOR_HZ;
+      hz = (liveCentiOct[ch] < 0 && shifted < floorHz) ? floorHz : shifted;
+    }
+    double units = hz * cutoffUnitsPerHz;
+    unsigned cut = units < 0 ? 0 : units > 65535 ? 65535 : (unsigned)units;
+    int nib = (s[0x17] >> 4) + liveResOff[ch];
+    int res = liveRes[ch] >= 0 ? liveRes[ch] : (nib < 0 ? 0 : nib > 15 ? 15 : nib) * 64 / 15;
     w(ch, SID3_REGISTER_FILT_MODE, routed ? (SID3_FILTER_ENABLE | SID3_FILTER_CHANNEL_INPUT | SID3_FILTER_OUTPUT | modes) : 0);
     w(ch, SID3_REGISTER_FILT_CUTOFF_HIGH, cut >> 8);
     w(ch, SID3_REGISTER_FILT_CUTOFF_LOW, cut);
     w(ch, SID3_REGISTER_FILT_RESONANCE, res);
-    w(ch, SID3_REGISTER_FILT_DISTORTION, liveDrive[chip]);
+    w(ch, SID3_REGISTER_FILT_DISTORTION, liveDrive[ch]);
     w(ch, SID3_REGISTER_FILT_CONNECTION, 0);
     w(ch, SID3_REGISTER_FILT_OUTPUT_VOLUME, 0xff);
     w(ch, SID3_REGISTER_ADSR_VOL, (s[0x18] & 15) * 17);
@@ -165,13 +168,14 @@ void sid3host_set_cutoff_curve(const float *hz256)
   memset(shadowValid, 0, sizeof(shadowValid));
 }
 
-void sid3host_set_live_filter(int chip, int centiOct, int res, int drive)
+void sid3host_set_live_filter(int ch, int centiOct, int resOffset, int res, int drive)
 {
-  if (chip < 0 || chip >= NCHIPS) return;
-  liveCentiOct[chip] = centiOct;
-  liveRes[chip] = res < 0 ? -1 : res > 255 ? 255 : res;
-  liveDrive[chip] = drive < 0 ? 0 : drive > 255 ? 255 : drive;
-  shadowValid[chip] = 0; /* the next register write resends the filter */
+  if (ch < 0 || ch >= NCHIPS * 3) return;
+  liveCentiOct[ch] = centiOct;
+  liveResOff[ch] = resOffset;
+  liveRes[ch] = res < 0 ? -1 : res > 255 ? 255 : res;
+  liveDrive[ch] = drive < 0 ? 0 : drive > 255 ? 255 : drive;
+  shadowValid[ch / 3] = 0; /* the next register write resends the filter */
 }
 
 void sid3host_set_taps(short *tap, int cap) { tapBuf = tap; tapCap = tap ? cap : 0; tapPos = 0; }

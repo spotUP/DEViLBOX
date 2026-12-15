@@ -26,9 +26,10 @@ void sid3host_free(void);
 void sid3host_set_clock(int sampleRate, int c64Clock);
 /* FC high byte -> Hz, 256 entries (the active chip model's curve). */
 void sid3host_set_cutoff_curve(const float *hz256);
-/* SID 303 knobs under SID3: cutoff shift in centi-octaves over the song's cutoff (314 Hz floor when lowering),
- * resonance 0..255 replacing the song's nibble (-1 = the song's), filter drive 0..255. */
-void sid3host_set_live_filter(int chip, int centiOct, int res, int drive);
+/* SID 303 knobs under SID3, per SID3 channel ch = chip*3+voice (each voice has its own filter): cutoff shift
+ * in centi-octaves over the song's cutoff (314 Hz floor when lowering), resonance nibble offset over the song's
+ * nibble, resonance 0..255 replacing both (-1 = nibble + offset), filter drive 0..255. */
+void sid3host_set_live_filter(int ch, int centiOct, int resOffset, int res, int drive);
 /* Same layout as sid_set_voice_taps / sid_set_voice_stems:
  * buffer + (chip*3+voice)*cap. NULL turns them off. Restarts the position. */
 void sid3host_set_taps(short *tap, int cap);

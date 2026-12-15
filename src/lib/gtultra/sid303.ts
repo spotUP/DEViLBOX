@@ -379,11 +379,12 @@ function patternRefs(patterns: Iterable<{ length: number; data: Uint8Array }> = 
 /**
  * First slots of the SID 303 sets that SID chip `sid` plays: sets with an instrument in a pattern its order lists
  * (channels sid*3..sid*3+2) reach. With one SID chip every set in the song belongs to it, played or not.
+ * With `voice` (SID3 per-voice filters) only the sets whose filter program routes that voice (getSid303().voice).
  */
-export function sid303SetsOnChip(sid: number): number[] {
+export function sid303SetsOnChip(sid: number, voice?: number): number[] {
   const { orderData, patternData, sidCount } = useGTUltraStore.getState();
   const sets: number[] = [];
-  for (let s = 1; s + 3 <= 63; s++) if (getSid303(s)) sets.push(s);
+  for (let s = 1; s + 3 <= 63; s++) { const set = getSid303(s); if (set && (voice === undefined || set.voice === voice)) sets.push(s); }
   if (sidCount <= 1) return sets;
   const patterns = new Set<number>();
   for (let ch = sid * 3; ch < sid * 3 + 3; ch++) {

@@ -59,7 +59,9 @@ async function engine() {
   const cell = (pat: number, row: number) => Array.from(m.HEAPU8.subarray(patPtr(pat) + row * 4, patPtr(pat) + row * 4 + 4));
   return {
     c, frame, freq, pitch, cell, level, mem: () => m.HEAPU8, live: c('gt_live_filter', 'number', ['number', 'number', 'number', 'number']),
-    offset: c('gt_set_live_filter_offset', 'number', ['number', 'number', 'number', 'number']),
+    // voice -1 = the whole chip (always under SID); 0..2 = that voice's own filter (SID3)
+    offset: (sid: number, cut: number, res: number, rec: number, voice = -1) =>
+      c('gt_set_live_filter_offset', 'number', ['number', 'number', 'number', 'number', 'number'])(sid, cut, res, rec, voice),
   };
 }
 

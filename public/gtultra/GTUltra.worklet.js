@@ -363,9 +363,9 @@ class GTUltraProcessor extends AudioWorkletProcessor {
       }
 
       case 'liveFilterOffset': {
-        // SID 303 voice knobs: persistent offset over one SID chip's filter, optionally record B/C
+        // SID 303 voice knobs: persistent offset over one SID chip's filter (SID3: one voice's filter, voice 0..2), optionally record B/C
         if (!this.ready || !this.module._gt_set_live_filter_offset) return;
-        const pat = this.module._gt_set_live_filter_offset(msg.sid, msg.cutoffOffset, msg.resonanceOffset, msg.record ? 1 : 0);
+        const pat = this.module._gt_set_live_filter_offset(msg.sid, msg.cutoffOffset, msg.resonanceOffset, msg.record ? 1 : 0, msg.voice ?? -1);
         if (pat >= 0) this.handleMessage({ type: 'getPatternData', pattern: pat });
         break;
       }
