@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { RUNNER_LENGTH } from '../sndhPrg';
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join } from 'path';
 import { packQuartetPsgPrg, QUARTET_PSG_RATE_HZ } from '../quartetPsgPrg';
@@ -7,7 +8,7 @@ import { quartetSongBases } from '@/lib/import/formats/quartetPsgGrid';
 const CORPUS = join(__dirname, '../../../../../public/data/songs/quartet-psg');
 const files = (dir: string): string[] =>
   readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? files(join(dir, n)) : [join(dir, n)]));
-const RUNNER = 254; // sndhPrgStub.s
+const RUNNER = RUNNER_LENGTH; // sndhPrgStub.s
 const ADAPTER = 12;
 /** Target of the bra.w at `at` in the TEXT segment. */
 const bra = (dv: DataView, at: number): number => {

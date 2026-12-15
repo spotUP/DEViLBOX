@@ -23,7 +23,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { packSndhPrg, readSndhInfo } from '../src/lib/export/atari/sndhPrg';
+import { packSndhPrg, readSndhInfo, RUNNER_LENGTH, RUNNER_FIRST_LONG } from '../src/lib/export/atari/sndhPrg';
 import { packQuartetPsgPrg, QUARTET_PSG_RATE_HZ } from '../src/lib/export/atari/quartetPsgPrg';
 import { findSpecialFxStEntries, packSpecialFxStPrg, SPECIAL_FX_ST_RATE_HZ } from '../src/lib/export/atari/specialFxStPrg';
 import { quartetSongBases } from '../src/lib/import/formats/quartetPsgGrid';
@@ -46,7 +46,7 @@ const RUN_VBLS = 1500;
 // jingles are one-shot and end before 6 s (with 300 their check saw 0 tone / 0 volume values; with 1, 40-105 tone values).
 const SKIP_VBLS = SFX ? 25 : 300;
 const ST_CLOCK = 8021247; // Hatari ST CPU clock (PAL frame 160256 cycles = 50.05 Hz); the 1/50 s grid drifts against Timer C with anything else
-const PLAY_AT = 254 + 8; // runner length + SNDH play entry
+const PLAY_AT = RUNNER_LENGTH + 8; // runner length + SNDH play entry
 const CHANGES = 24;
 // Fine reads per sample, 25 us apart: each sample is the period a channel held most in its interval (see dominantPeriods).
 // The reads must be finer than the fastest tone writes (modmate/sitkoyin: one every 190 us).
@@ -83,8 +83,8 @@ function psgplayLists(sndh: Uint8Array, track: number, frames: number, hz: numbe
 
 function hatari(prgPath: string, dir: string, machine: string[]): { out: string; trace: string } {
   const start = path.join(dir, 'start.ini'), play = path.join(dir, 'play.ini'), trace = path.join(dir, 'ym.log');
-  // The runner's first long is "bra.w main" ($6000000e): TEXT of our program, not the desktop's.
-  writeFileSync(start, `b pc = TEXT && (pc).l = $6000000e :trace :once :quiet :file ${play}\n`);
+  // The runner's first long is its "bra.w main": TEXT of our program, not the desktop's.
+  writeFileSync(start, `b pc = TEXT && (pc).l = $${RUNNER_FIRST_LONG.toString(16)} :trace :once :quiet :file ${play}\n`);
   writeFileSync(play, `e VBL\nb pc = "TEXT+${PLAY_AT}" && VBL > "VBL+${SKIP_VBLS}" :trace\n`);
   const r = spawnSync('perl', ['-e', 'alarm 120; exec @ARGV', 'nice', '-n', '19', 'hatari', '--confirm-quit', 'off', '--fast-forward', 'on', '--sound', 'off',
     '--trace', 'psg_write,video_vbl', '--trace-file', trace, '--run-vbls', String(RUN_VBLS), ...machine, '--parse', start, prgPath],

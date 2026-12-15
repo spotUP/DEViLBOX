@@ -4,6 +4,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DESIGN_FONT_HEX, glyph5 } from '../../src/lib/export/playerScreenFont';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const font = JSON.parse(readFileSync(join(here, 'font8x8.json'), 'utf8')) as { glyphs: number[][]; logo: number[][] };
@@ -12,17 +13,6 @@ const plane = (rows: number[]) => { out.push(...rows, ...new Array(8).fill(0)); 
 if (font.glyphs.length !== 64 || font.logo.length !== 8) throw new Error('font8x8.json: expected 64 glyphs and 8 logo tiles');
 // NES glyphs come from the design's shared 5x7 font (thoughts/shared/design/player-ui/player-screens.html FONT_HEX, ASCII $20-$5F):
 // 5 column bytes per glyph, bit 0 = top, drawn at x offset 1 so the NES screen matches the design pixel for pixel.
-const DESIGN_FONT_HEX = [
-  '0000000000','00005F0000','0007000700','147F147F14','242A7F2A12','2313086462','3649552250','0005030000',
-  '001C224100','0041221C00','14083E0814','08083E0808','0050300000','0808080808','0060600000','2010080402',
-  '3E5149453E','00427F4000','4261514946','2141454B31','1814127F10','2745454539','3C4A494930','0171090503',
-  '3649494936','064949291E','0036360000','0056360000','0814224100','1414141414','0041221408','0201510906',
-  '324979413E','7E1111117E','7F49494936','3E41414122','7F4141221C','7F49494941','7F09090901','3E4149497A',
-  '7F0808087F','00417F4100','2040413F01','7F08142241','7F40404040','7F020C027F','7F0408107F','3E4141413E',
-  '7F09090906','3E4151215E','7F09192946','4649494931','01017F0101','3F4040403F','1F2040201F','3F4038403F',
-  '6314081463','0708700807','6151494543','007F414100','0204081020','0041417F00','0402010204','4040404040',
-];
-const glyph5 = (cols: number[]) => Array.from({ length: 8 }, (_, y) => cols.reduce((m, c, x) => m | (((c >> y) & 1) << (6 - x)), 0));
 const nesGlyphs = DESIGN_FONT_HEX.map((h) => glyph5(Array.from({ length: 5 }, (_, i) => parseInt(h.slice(2 * i, 2 * i + 2), 16))));
 for (const g of nesGlyphs) plane(g);
 for (const t of font.logo) plane(t);

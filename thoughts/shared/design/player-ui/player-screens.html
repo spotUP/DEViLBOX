@@ -147,6 +147,8 @@ const PLATFORMS = [
   { id: 'gba', name: 'GBA', w: 240, h: 160, m: 0, mx: 0, chip: 'DMG + DIRECT SOUND', plat: 'GBA', n: 6, pal: qpal(5) },
   { id: 'ds', name: 'Nintendo DS (top screen)', w: 256, h: 192, m: 1, mx: 1, chip: '16 CH PCM', plat: 'NINTENDO DS', n: 16, pal: qpal(5) },
   { id: 'neogeo', name: 'Neo Geo', w: 320, h: 224, m: 1, mx: 1, chip: 'YM2610', plat: 'NEO GEO', n: 14, coarse: true, pal: qpal(5) },
+  // Atari ST notes (shipped runner, sndhPrgStub.s): 9-bit palette (3 bits a channel), 4 bitplanes, no tiles; the scroller moves 1 pixel a VBL.
+  { id: 'st', name: 'Atari ST (low res)', w: 320, h: 200, m: 0, mx: 1, chip: 'YM2149', plat: 'ATARI ST', n: 3, pal: qpal(3) },
   // Amiga notes (shipped player): the subsong title wipe shows no old title (design drops that part); the platform slot prints the format name, not 'AMIGA' (approved 98443cf7de).
   { id: 'amiga', name: 'Amiga (PAL)', w: 320, h: 256, m: 1, mx: 1, chip: 'PAULA', plat: 'AMIGA', n: 4, pal: qpal(4) }
 ];
