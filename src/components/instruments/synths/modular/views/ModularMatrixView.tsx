@@ -11,6 +11,8 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { VerticalResizeHandle } from '@components/ui/VerticalResizeHandle';
+import { useSidePanelResize } from '@hooks/useSidePanelResize';
 import type { ModularPatchConfig, ModularConnection } from '../../../../../types/modular';
 import { ModuleRegistry } from '../../../../../engine/modular/ModuleRegistry';
 import { getSunVoxControlMeta } from '../../../../../engine/sunvox-modular/graphToConfig';
@@ -32,6 +34,7 @@ interface PortInfo {
 }
 
 export const ModularMatrixView: React.FC<ModularMatrixViewProps> = ({ config, onChange }) => {
+  const { width: sideWidth, panelRef: sidePanelRef, handleProps: sideHandleProps } = useSidePanelResize('modularMatrixModule', 'Resize the module parameters', 'right');
   const [selectedModuleId, setSelectedModuleId] = useState<string | null>(null);
   const configRef = useRef(config);
   useEffect(() => { configRef.current = config; }, [config]);
@@ -221,7 +224,9 @@ export const ModularMatrixView: React.FC<ModularMatrixViewProps> = ({ config, on
       </div>
 
       {/* Sidebar - Module parameters */}
-      <div className="w-64 border-l border-dark-border bg-dark-bgSecondary overflow-y-auto scrollbar-modern">
+      <VerticalResizeHandle {...sideHandleProps} />
+      <div ref={sidePanelRef} style={{ width: sideWidth }}
+        className={`${sideWidth === undefined ? 'w-64 ' : ''}flex-shrink-0 bg-dark-bgSecondary overflow-y-auto scrollbar-modern`}>
         <div className="p-4">
           <h3 className="text-sm font-medium text-text-primary mb-4">Module Parameters</h3>
 

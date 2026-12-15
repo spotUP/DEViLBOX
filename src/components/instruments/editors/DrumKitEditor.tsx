@@ -12,6 +12,8 @@
 
 import { Toggle } from '@components/controls/Toggle';
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
+import { VerticalResizeHandle } from '@components/ui/VerticalResizeHandle';
+import { useSidePanelResize } from '@hooks/useSidePanelResize';
 import type { InstrumentConfig, DrumKitConfig, DrumKitKeyMapping } from '@typedefs/instrument';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -60,6 +62,7 @@ function getMappingColor(sampleId: string): string {
 }
 
 export const DrumKitEditor: React.FC<DrumKitEditorProps> = ({ instrument, onUpdate }) => {
+  const { width: paramWidth, panelRef: paramPanelRef, handleProps: paramHandleProps } = useSidePanelResize('drumKitParams', 'Resize the drum kit parameters', 'right');
   const { instruments } = useInstrumentStore(useShallow(s => ({ instruments: s.instruments })));
   
   const drumKit = instrument.drumKit || { keymap: [], polyphony: 'poly', maxVoices: 8, noteCut: false };
@@ -304,7 +307,9 @@ export const DrumKitEditor: React.FC<DrumKitEditorProps> = ({ instrument, onUpda
         </div>
 
         {/* Parameter Panel */}
-        <div className="flex-shrink-0 w-80 bg-dark-bgTertiary border-l border-dark-border overflow-y-auto">
+        <VerticalResizeHandle {...paramHandleProps} />
+        <div ref={paramPanelRef} style={{ width: paramWidth }}
+          className={`flex-shrink-0 ${paramWidth === undefined ? 'w-80 ' : ''}bg-dark-bgTertiary overflow-y-auto`}>
           {editingMapping ? (
             <div className="p-4 space-y-4">
               <div className="flex items-center justify-between mb-4">

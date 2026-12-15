@@ -12,6 +12,8 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Search, Star, X, ChevronRight } from 'lucide-react';
+import { VerticalResizeHandle } from '@components/ui/VerticalResizeHandle';
+import { useSidePanelResize } from '@hooks/useSidePanelResize';
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -154,6 +156,7 @@ export const VJPresetBrowser: React.FC<VJPresetBrowserProps> = ({
   currentPresetName,
   mode = 'butterchurn',
 }) => {
+  const { width: catWidth, panelRef: catPanelRef, handleProps: catHandleProps } = useSidePanelResize('vjPresetCategories', 'Resize the preset categories', 'left');
   const [entries, setEntries] = useState<PresetEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -256,7 +259,8 @@ export const VJPresetBrowser: React.FC<VJPresetBrowserProps> = ({
   return (
     <div className="absolute inset-0 z-20 flex bg-dark-bg/80 backdrop-blur-sm">
       {/* Sidebar: Categories */}
-      <div className="w-48 flex-shrink-0 bg-dark-bg border-r border-dark-border flex flex-col overflow-hidden">
+      <div ref={catPanelRef} style={{ width: catWidth }}
+        className={`${catWidth === undefined ? 'w-48 ' : ''}flex-shrink-0 bg-dark-bg flex flex-col overflow-hidden`}>
         <div className="p-3 border-b border-dark-border">
           <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider">Categories</h3>
         </div>
@@ -277,6 +281,7 @@ export const VJPresetBrowser: React.FC<VJPresetBrowserProps> = ({
           ))}
         </div>
       </div>
+      <VerticalResizeHandle {...catHandleProps} />
 
       {/* Main panel */}
       <div className="flex-1 flex flex-col overflow-hidden">

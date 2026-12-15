@@ -80,6 +80,14 @@ export const SIDE_PANEL_MIN_WIDTH = {
   sf2OrderMatrix: 120,
   /** MaxTrax controls (right); default 224. */
   maxTraxControls: 160,
+  /** SuperCollider editor parameter panel (right); default 208. */
+  superColliderParams: 140,
+  /** Drum kit editor parameter panel (right); default 320. */
+  drumKitParams: 200,
+  /** Modular matrix module parameter sidebar (right); default 256. */
+  modularMatrixModule: 160,
+  /** VJ preset browser category list (left); default 192. */
+  vjPresetCategories: 120,
 } as const;
 export type SidePanelId = keyof typeof SIDE_PANEL_MIN_WIDTH;
 export type SidePanelWidths = Partial<Record<SidePanelId, number>>;

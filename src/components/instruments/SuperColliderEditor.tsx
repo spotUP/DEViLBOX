@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useCallback, useMemo, useState } from 'react';
+import { VerticalResizeHandle } from '@components/ui/VerticalResizeHandle';
+import { useSidePanelResize } from '@hooks/useSidePanelResize';
 import { EditorView, keymap } from '@codemirror/view';
 import { EditorState, StateEffect, StateField } from '@codemirror/state';
 import { Decoration, type DecorationSet } from '@codemirror/view';
@@ -133,6 +135,7 @@ const editorTheme = EditorView.theme({
 // ---------------------------------------------------------------------------
 
 export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
+  const { width: paramWidth, panelRef: paramPanelRef, handleProps: paramHandleProps } = useSidePanelResize('superColliderParams', 'Resize the SuperCollider parameters', 'right');
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const configRef = useRef(config);
@@ -898,7 +901,9 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
             </div>
 
             {/* Param panel */}
-            <div className="w-52 shrink-0 border-l border-dark-border bg-dark-bgSecondary overflow-y-auto flex flex-col">
+            <VerticalResizeHandle {...paramHandleProps} />
+            <div ref={paramPanelRef} style={{ width: paramWidth }}
+              className={`${paramWidth === undefined ? 'w-52 ' : ''}shrink-0 bg-dark-bgSecondary overflow-y-auto flex flex-col`}>
               <div className="px-3 py-2 border-b border-dark-border shrink-0 flex items-center justify-between">
                 <span className="text-xs font-semibold text-text-muted uppercase tracking-wider">
                   Parameters
