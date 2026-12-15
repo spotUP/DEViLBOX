@@ -20,11 +20,15 @@ import { createPortal } from 'react-dom';
 import { DndContext, KeyboardSensor, MeasuringStrategy, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import type { MainView } from '@stores/uiViews';
 import { FloatLayer } from './FloatLayer';
-import { useDockLayoutStore } from '@stores/useDockLayoutStore';
-import type { DockPanelId } from '@/lib/layout/dockPanels';
+import { useDockLayoutStore, type PanelPlacement } from '@stores/useDockLayoutStore';
+import { DOCK_PANELS, type DockPanelId } from '@/lib/layout/dockPanels';
+import { PopOutWindow } from '@components/ui/PopOutWindow';
 import { DockHostContext, dockSlotKey, useDockHost, type DockHostApi } from './dockHostContext';
 import { applyDockDrop, dockCollision, dockKeyboardCoordinates } from './dockDrag';
 import { HomeDropTarget, PanelHeader } from './PanelHeader';
+
+/** Where a panel was before it was popped out, so closing the popup restores it. Session only. */
+const beforePopout = new Map<string, PanelPlacement>();
 
 // Drop targets mount when a drag starts, so measure droppables continuously while dragging.
 const DOCK_MEASURING = { droppable: { strategy: MeasuringStrategy.Always } };
@@ -115,11 +119,13 @@ function placeNode(node: HTMLDivElement, slot: HTMLElement, index: number): void
 export interface DockedPanelProps {
   id: DockPanelId;
   host: DockHostApi;
+  /** Shows a Close button while the panel is away from home; the panel's own close handler. */
+  onClose?: () => void;
   children: React.ReactNode;
 }
 
 /** A panel inside a DockHost: an empty home marker where the code mounts it, the content in the panel's node. */
-export const DockedPanel: React.FC<DockedPanelProps> = ({ id, host, children }) => {
+export const DockedPanel: React.FC<DockedPanelProps> = ({ id, host, onClose, children }) => {
   const placement = useDockLayoutStore((s) => s.layouts[host.view]?.panels[id]);
   const homeRef = useRef<HTMLDivElement>(null);
   const node = host.nodeFor(id);
@@ -145,12 +151,31 @@ export const DockedPanel: React.FC<DockedPanelProps> = ({ id, host, children }) 
   const moved = placement !== undefined;
   const goHome = useCallback(() => useDockLayoutStore.getState().movePanel(host.view, id, null), [host.view, id]);
 
+  // Pop out remembers where the panel was; closing the popup puts it back (home when that is gone).
+  const popOut = useCallback(() => {
+    const store = useDockLayoutStore.getState();
+    const cur = store.layouts[host.view]?.panels[id];
+    if (cur && cur.kind !== 'popout') beforePopout.set(`${host.view}:${id}`, cur);
+    const r = Array.from(node.children).map((k) => k.getBoundingClientRect())[0];
+    store.movePanel(host.view, id, { kind: 'popout', w: Math.round(r?.width || 640), h: Math.round(r?.height || 480) });
+  }, [host.view, id, node]);
+  const popBack = useCallback(() => {
+    const key = `${host.view}:${id}`;
+    useDockLayoutStore.getState().movePanel(host.view, id, beforePopout.get(key) ?? null);
+    beforePopout.delete(key);
+  }, [host.view, id]);
+
   return (
     <>
+      {placement?.kind === 'popout' && (
+        <PopOutWindow isOpen onClose={popBack} title={DOCK_PANELS[id].title} width={placement.w} height={placement.h}>
+          <DockSlot slot={`popout:${id}`} className="flex flex-col h-full min-h-0 bg-dark-bg" />
+        </PopOutWindow>
+      )}
       <div ref={homeRefCallback} className="contents" data-dock-home={id} />
       <HomeDropTarget id={id} moved={moved} />
       {/* Header first, children second: the children keep their position, so switching header kind never remounts them. */}
-      {createPortal(<><PanelHeader id={id} moved={moved} onHome={goHome} />{children}</>, node)}
+      {createPortal(<><PanelHeader id={id} moved={moved} onHome={goHome} onPopOut={moved && placement.kind !== 'popout' ? popOut : undefined} onClose={moved ? onClose : undefined} />{children}</>, node)}
     </>
   );
 };

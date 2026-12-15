@@ -13,6 +13,7 @@
  * Zustand store state is shared across windows (same JS context).
  */
 
+import { ResponsivePanel } from '@components/layout/responsive/ResponsivePanel';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { canvasPixelRatio } from '@/lib/canvasPixelRatio';
 import { useCanvasPixelRatio } from '@hooks/useCanvasPixelRatio';
@@ -918,14 +919,18 @@ export const VJView: React.FC<VJViewProps> = ({ isPopout = false }) => {
         isFullscreen={isFullscreen}
         browserOpen={browserOpen}
       />
-      <VJPresetBrowser
-        isOpen={browserOpen}
-        onClose={() => setBrowserOpen(false)}
-        onSelectPreset={activeLayer === 'projectm' ? handlePMBrowserSelect : handleBrowserSelect}
-        currentPresetIdx={activeLayer === 'projectm' ? pmPresetIdx : presetIdx}
-        currentPresetName={activeLayer === 'projectm' ? pmPresetName : undefined}
-        mode={activeLayer === 'projectm' ? 'projectm' : 'butterchurn'}
-      />
+      {browserOpen && (
+        <ResponsivePanel id="vj-preset-browser" title="Preset Browser" phone="keep" onClose={() => setBrowserOpen(false)}>
+          <VJPresetBrowser
+            isOpen
+            onClose={() => setBrowserOpen(false)}
+            onSelectPreset={activeLayer === 'projectm' ? handlePMBrowserSelect : handleBrowserSelect}
+            currentPresetIdx={activeLayer === 'projectm' ? pmPresetIdx : presetIdx}
+            currentPresetName={activeLayer === 'projectm' ? pmPresetName : undefined}
+            mode={activeLayer === 'projectm' ? 'projectm' : 'butterchurn'}
+          />
+        </ResponsivePanel>
+      )}
     </div>
   );
 };

@@ -5,6 +5,7 @@
  */
 
 import React, { useRef, useEffect, useState, useCallback } from 'react';
+import { FloatingFrame } from '@components/layout/dock/FloatingFrame';
 import { useCollaborationStore } from '@stores/useCollaborationStore';
 import { Video, VideoOff, Mic, MicOff, Minimize2, Maximize2, X, UserRound } from 'lucide-react';
 
@@ -30,7 +31,6 @@ export const PeerVideoWindow: React.FC = () => {
   const [pos, setPos] = useState({ x: window.innerWidth - DEFAULT_WIDTH - 16, y: 48 });
   const [size] = useState({ w: DEFAULT_WIDTH, h: DEFAULT_HEIGHT });
 
-  const containerRef = useRef<HTMLDivElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const dragRef = useRef<{ startX: number; startY: number; startPosX: number; startPosY: number } | null>(null);
@@ -103,20 +103,12 @@ export const PeerVideoWindow: React.FC = () => {
   const hasLocalVideo = !!localVideoStream;
 
   return (
-    <div
-      ref={containerRef}
-      style={{
-        position: 'fixed',
-        left: pos.x,
-        top: pos.y,
-        width: minimized ? MIN_SIZE : size.w,
-        zIndex: 50000,
-        borderRadius: 8,
-        overflow: 'hidden',
-        boxShadow: '0 4px 24px rgba(0,0,0,0.6), 0 0 0 1px rgba(168,85,247,0.3)',
-        background: 'var(--color-bg)',
-        userSelect: 'none',
-      }}
+    <FloatingFrame
+      rect={{ x: pos.x, y: pos.y, w: minimized ? MIN_SIZE : size.w }}
+      zIndex={50000}
+      label="Video chat"
+      className="!border-0 select-none"
+      style={{ borderRadius: 8, boxShadow: '0 4px 24px rgba(0,0,0,0.6), 0 0 0 1px rgba(168,85,247,0.3)' }}
     >
       {/* Title bar — draggable */}
       <div
@@ -222,7 +214,7 @@ export const PeerVideoWindow: React.FC = () => {
           )}
         </div>
       )}
-    </div>
+    </FloatingFrame>
   );
 };
 

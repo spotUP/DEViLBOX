@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { clampFloatRect, useDockLayoutStore, validateLayouts } from '@stores/useDockLayoutStore';
+import { clampFloatRect, snapFloatRect, useDockLayoutStore, validateLayouts } from '@stores/useDockLayoutStore';
 import { DOCK_PANELS, dockPanelsOfView } from '@/lib/layout/dockPanels';
 import { MAIN_VIEWS } from '@stores/uiViews';
 
@@ -105,5 +105,24 @@ describe('useDockLayoutStore', () => {
     expect(layouts.tracker).toBeUndefined();
     expect(layouts.dj?.panels['dj-waveforms']).toEqual({ kind: 'dock', zone: 'bottom', index: 0 });
     expect(layouts.dj?.zoneSizes.bottom).toBe(300);
+  });
+});
+
+describe('snapFloatRect', () => {
+  const vp = { width: 1000, height: 800 };
+  it('snaps a moved float to the viewport edges within the threshold', () => {
+    expect(snapFloatRect({ x: 7, y: 5, w: 200, h: 100 }, [], 'move', vp)).toEqual({ x: 0, y: 0, w: 200, h: 100 });
+    expect(snapFloatRect({ x: 795, y: 697, w: 200, h: 100 }, [], 'move', vp)).toEqual({ x: 800, y: 700, w: 200, h: 100 });
+  });
+  it('snaps to a neighbouring float edge', () => {
+    const other = { x: 100, y: 100, w: 200, h: 100 };
+    expect(snapFloatRect({ x: 305, y: 400, w: 50, h: 50 }, [other], 'move', vp)).toEqual({ x: 300, y: 400, w: 50, h: 50 });
+  });
+  it('leaves a float alone outside the threshold', () => {
+    const r = { x: 100, y: 100, w: 200, h: 100 };
+    expect(snapFloatRect(r, [], 'move', vp)).toEqual(r);
+  });
+  it('size mode moves only the right and bottom edges', () => {
+    expect(snapFloatRect({ x: 5, y: 5, w: 990, h: 790 }, [], 'size', vp)).toEqual({ x: 5, y: 5, w: 995, h: 795 });
   });
 });

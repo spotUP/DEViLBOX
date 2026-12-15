@@ -8,13 +8,14 @@
  * resizes from its bottom-right corner (pointer capture, the PeerVideoWindow drag pattern), comes to the front on
  * click, and is fitted into the window again when the browser window gets smaller.
  */
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useDndMonitor } from '@dnd-kit/core';
-import { useDockLayoutStore, clampFloatRect, type FloatRect } from '@stores/useDockLayoutStore';
+import { useDockLayoutStore, clampFloatRect, floatRectsExcept, snapFloatRect, type FloatRect } from '@stores/useDockLayoutStore';
 import { DOCK_PANELS, isDockPanelId, type DockPanelId } from '@/lib/layout/dockPanels';
 import type { MainView } from '@stores/uiViews';
 import { DockSlot } from './DockHost';
 import { draggedPanel } from './dockDrag';
+import { FloatingFrame } from './FloatingFrame';
 
 export const FloatLayer: React.FC<{ view: MainView }> = ({ view }) => {
   // "id:z" pairs as one string: a stable primitive for the selector, re-rendering only when the set or order changes.
@@ -57,56 +58,31 @@ export const FloatLayer: React.FC<{ view: MainView }> = ({ view }) => {
 const FloatingPanelFrame: React.FC<{ view: MainView; id: DockPanelId; offset: { x: number; y: number } | null }> = ({ view, id, offset }) => {
   const placement = useDockLayoutStore((s) => s.layouts[view]?.panels[id]);
   const [live, setLive] = useState<FloatRect | null>(null);
-  const resizeRef = useRef<{ x: number; y: number; start: FloatRect } | null>(null);
 
   const raise = useCallback(() => useDockLayoutStore.getState().raise(view, id), [view, id]);
 
   if (placement?.kind !== 'float') return null;
   const r = live ?? placement;
 
-  const onResizeDown = (e: React.PointerEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    resizeRef.current = { x: e.clientX, y: e.clientY, start: { x: placement.x, y: placement.y, w: placement.w, h: placement.h } };
-    e.currentTarget.setPointerCapture(e.pointerId);
-  };
-  const onResizeMove = (e: React.PointerEvent) => {
-    const d = resizeRef.current;
-    if (!d) return;
-    setLive(clampFloatRect(id, { ...d.start, w: d.start.w + e.clientX - d.x, h: d.start.h + e.clientY - d.y }));
-  };
-  const onResizeUp = () => {
-    resizeRef.current = null;
-    if (live) useDockLayoutStore.getState().movePanel(view, id, { kind: 'float', ...live, z: placement.z });
+  const onResize = (size: { w: number; h: number }, done: boolean) => {
+    const next = clampFloatRect(id, { x: placement.x, y: placement.y, w: size.w, h: size.h });
+    if (!done) { setLive(next); return; }
+    const others = floatRectsExcept(view, id);
+    useDockLayoutStore.getState().movePanel(view, id, { kind: 'float', ...snapFloatRect(next, others, 'size'), z: placement.z });
     setLive(null);
   };
 
   return (
-    <div
-      role="dialog"
-      aria-label={DOCK_PANELS[id].title}
-      data-dock-float={id}
+    <FloatingFrame
+      rect={r}
+      zIndex={40}
+      label={DOCK_PANELS[id].title}
+      offset={offset}
+      onResize={onResize}
       onPointerDownCapture={raise}
-      className="fixed z-40 flex flex-col overflow-hidden bg-dark-bg border border-dark-border rounded shadow-lg"
-      style={{
-        left: r.x,
-        top: r.y,
-        width: r.w,
-        height: r.h,
-        transform: offset ? `translate(${offset.x}px, ${offset.y}px)` : undefined,
-      }}
+      dataAttrs={{ 'data-dock-float': id }}
     >
       <DockSlot slot={`float:${id}`} className="flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden" />
-      <div
-        role="separator"
-        aria-label={`Resize ${DOCK_PANELS[id].title}`}
-        title={`Resize ${DOCK_PANELS[id].title}`}
-        onPointerDown={onResizeDown}
-        onPointerMove={onResizeMove}
-        onPointerUp={onResizeUp}
-        onPointerCancel={onResizeUp}
-        className="absolute right-0 bottom-0 w-3 h-3 cursor-nwse-resize touch-none border-r-2 border-b-2 border-dark-borderLight hover:border-accent-primary"
-      />
-    </div>
+    </FloatingFrame>
   );
 };

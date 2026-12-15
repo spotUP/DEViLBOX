@@ -10,6 +10,7 @@
  *   - Instant preview on click (loads preset with blend)
  */
 
+import { usePanelMoved } from '@stores/useDockLayoutStore';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Search, Star, X, ChevronRight } from 'lucide-react';
 import { VerticalResizeHandle } from '@components/ui/VerticalResizeHandle';
@@ -254,10 +255,11 @@ export const VJPresetBrowser: React.FC<VJPresetBrowserProps> = ({
     return () => window.removeEventListener('keydown', handler);
   }, [isOpen, onClose]);
 
+  const moved = usePanelMoved('vj', 'vj-preset-browser');
   if (!isOpen) return null;
 
   return (
-    <div className="absolute inset-0 z-20 flex bg-dark-bg/80 backdrop-blur-sm">
+    <div className={moved ? 'flex flex-1 min-h-0 w-full h-full bg-dark-bg' : 'absolute inset-0 z-20 flex bg-dark-bg/80 backdrop-blur-sm'}>
       {/* Sidebar: Categories */}
       <div ref={catPanelRef} style={{ width: catWidth }}
         className={`${catWidth === undefined ? 'w-48 ' : ''}flex-shrink-0 bg-dark-bg flex flex-col overflow-hidden`}>

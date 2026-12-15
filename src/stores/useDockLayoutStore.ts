@@ -72,6 +72,50 @@ export function clampFloatRect(id: DockPanelId, r: FloatRect, vp: Viewport = cur
   return { x, y, w, h };
 }
 
+/** Distance (px) within which a floating window's edge snaps to the viewport edge or a neighbour's edge. */
+export const FLOAT_SNAP_PX = 12;
+
+/**
+ * Snap a float rect's edges to the viewport and to other floats. `move` shifts the rect (left/right/top/bottom
+ * edges all candidates); `size` only moves the right and bottom edge (a resize keeps x, y).
+ */
+export function snapFloatRect(
+  r: FloatRect,
+  others: readonly FloatRect[],
+  mode: 'move' | 'size',
+  vp: Viewport = currentViewport(),
+  px: number = FLOAT_SNAP_PX,
+): FloatRect {
+  const xs = [0, vp.width, ...others.flatMap((o) => [o.x, o.x + o.w])];
+  const ys = [0, vp.height, ...others.flatMap((o) => [o.y, o.y + o.h])];
+  const near = (edge: number, targets: number[]) => {
+    let best: number | null = null;
+    for (const t of targets) if (Math.abs(t - edge) <= px && (best === null || Math.abs(t - edge) < Math.abs(best - edge))) best = t;
+    return best;
+  };
+  let { x, y, w, h } = r;
+  const right = near(x + w, xs);
+  const bottom = near(y + h, ys);
+  if (mode === 'size') {
+    if (right !== null) w = right - x;
+    if (bottom !== null) h = bottom - y;
+    return { x, y, w, h };
+  }
+  const left = near(x, xs);
+  if (left !== null) x = left;
+  else if (right !== null) x = right - w;
+  const top = near(y, ys);
+  if (top !== null) y = top;
+  else if (bottom !== null) y = bottom - h;
+  return { x, y, w, h };
+}
+
+/** Rects of the view's floating panels other than `id` (snap targets). */
+export function floatRectsExcept(view: MainView, id: DockPanelId): FloatRect[] {
+  const panels = useDockLayoutStore.getState().layouts[view]?.panels ?? {};
+  return Object.entries(panels).flatMap(([k, p]) => (k !== id && p?.kind === 'float' ? [{ x: p.x, y: p.y, w: p.w, h: p.h }] : []));
+}
+
 /** Largest minimum (width for side zones, height for strips) among a view's panels allowed in the zone. */
 function zoneMinSize(view: MainView, zone: DockZone): number {
   const side = zone === 'left' || zone === 'right';
@@ -138,6 +182,11 @@ export function validateLayouts(raw: unknown, vp?: Viewport): Partial<Record<Mai
     out[view] = layout;
   }
   return out;
+}
+
+/** True while the panel is away from home (docked elsewhere, floating or popped out). */
+export function usePanelMoved(view: MainView, id: DockPanelId): boolean {
+  return useDockLayoutStore((s) => s.layouts[view]?.panels[id] !== undefined);
 }
 
 function ensureLayout(layouts: Partial<Record<MainView, ViewLayout>>, view: MainView): ViewLayout {

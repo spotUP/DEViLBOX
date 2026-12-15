@@ -2,6 +2,8 @@
  * DrumPadManager - Main drum pad interface container
  */
 
+import { usePanelMoved } from '@stores/useDockLayoutStore';
+import { ResponsivePanel } from '@components/layout/responsive/ResponsivePanel';
 import React, { useState, useCallback, useEffect } from 'react';
 import { useDrumPadKeyboard } from '@/hooks/drumpad/useDrumPadKeyboard';
 import { PadGrid } from './PadGrid';
@@ -54,6 +56,7 @@ export const DrumPadManager: React.FC<DrumPadManagerProps> = ({ onClose }) => {
   const [selectedPadId, setSelectedPadId] = useState<number | null>(null);
   const [showSampleBrowser, setShowSampleBrowser] = useState(false);
   const [showPadEditor, setShowPadEditor] = useState(false);
+  const padEditorMoved = usePanelMoved('drumpad', 'drumpad-pad-editor');
   const [padEditorShowSamples, setPadEditorShowSamples] = useState(false);
 
   // Performance mode: fullscreen pads with minimal UI
@@ -360,26 +363,30 @@ export const DrumPadManager: React.FC<DrumPadManagerProps> = ({ onClose }) => {
         {/* Sample Browser Modal */}
         {showSampleBrowser && (
           <div className="animate-in fade-in-0 duration-200">
-            <SamplePackBrowser
-              mode="drumpad"
-              onSelectSample={handleLoadSample}
-              onClose={() => setShowSampleBrowser(false)}
-            />
+            <ResponsivePanel id="drumpad-sample-browser" title="Sample Browser" phone="keep" onClose={() => setShowSampleBrowser(false)}>
+              <SamplePackBrowser
+                mode="drumpad"
+                onSelectSample={handleLoadSample}
+                onClose={() => setShowSampleBrowser(false)}
+              />
+            </ResponsivePanel>
           </div>
         )}
 
         {/* Pad Editor Modal */}
         {showPadEditor && selectedPadId !== null && (
           <div
-            className="fixed inset-0 z-[99990] bg-dark-bg/95 backdrop-blur-sm flex items-center justify-center animate-in fade-in-0 duration-200"
-            onPointerDown={(e) => { if (e.target === e.currentTarget) setShowPadEditor(false); }}
+            className={padEditorMoved ? 'contents' : 'fixed inset-0 z-[99990] bg-dark-bg/95 backdrop-blur-sm flex items-center justify-center animate-in fade-in-0 duration-200'}
+            onPointerDown={(e) => { if (!padEditorMoved && e.target === e.currentTarget) setShowPadEditor(false); }}
           >
-            <div className="max-w-6xl w-full mx-4 max-h-[95vh]">
+            <div className={padEditorMoved ? 'contents' : 'max-w-6xl w-full mx-4 max-h-[95vh]'}>
+              <ResponsivePanel id="drumpad-pad-editor" title="Pad Editor" phone="keep" onClose={() => setShowPadEditor(false)}>
               <PadEditor
                 padId={selectedPadId}
                 onClose={() => setShowPadEditor(false)}
                 initialShowSampleBrowser={padEditorShowSamples}
               />
+              </ResponsivePanel>
             </div>
           </div>
         )}

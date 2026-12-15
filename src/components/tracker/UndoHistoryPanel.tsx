@@ -11,6 +11,7 @@ import {
 } from '@stores/useHistoryStore';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { Button } from '../ui/Button';
+import { usePanelMoved } from '@stores/useDockLayoutStore';
 
 interface UndoHistoryPanelProps {
   isOpen: boolean;
@@ -21,6 +22,8 @@ export const UndoHistoryPanel: React.FC<UndoHistoryPanelProps> = ({ isOpen, onCl
   const { undoStack, redoStack } = useHistoryStore();
   const { undoEdit, redoEdit } = useTrackerStore();
 
+  const moved = usePanelMoved('tracker', 'undo-history');
+
   if (!isOpen) return null;
 
   const formatTime = (timestamp: number) => {
@@ -29,7 +32,7 @@ export const UndoHistoryPanel: React.FC<UndoHistoryPanelProps> = ({ isOpen, onCl
   };
 
   return (
-    <div className="absolute right-0 top-0 w-64 h-full bg-dark-bg border-l border-dark-border flex flex-col z-30 shadow-xl">
+    <div className={moved ? 'w-full h-full bg-dark-bg flex flex-col' : 'absolute right-0 top-0 w-64 h-full bg-dark-bg border-l border-dark-border flex flex-col z-30 shadow-xl'}>
       {/* Header */}
       <div className="flex items-center justify-between px-3 py-2 border-b border-dark-border">
         <div className="flex items-center gap-2">

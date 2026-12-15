@@ -5,6 +5,7 @@
  * Inspired by Pioneer DJM-900 hardware mixer aesthetic.
  */
 
+import { usePanelMoved } from '@stores/useDockLayoutStore';
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as Tone from 'tone';
 import { useDJStore } from '@/stores/useDJStore';
@@ -111,6 +112,14 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
   const [showCrate, setShowCrate] = useState(false);
   const [showPlaylistModal, setShowPlaylistModal] = useState(false);
   const [showAutoDJ, setShowAutoDJ] = useState(false);
+  const crateMoved = usePanelMoved('dj', 'dj-crate');
+  const autoDjMoved = usePanelMoved('dj', 'dj-auto-dj');
+  const closeAutoDj = () => { setShowAutoDJ(false); setShowCrate(false); };
+  const autoDjPanel = (
+    <ResponsivePanel id="dj-auto-dj" title="Auto DJ" phone="keep" onClose={closeAutoDj}>
+      <DJAutoDJPanel onClose={closeAutoDj} />
+    </ResponsivePanel>
+  );
   const autoDJBtnRef = useRef<HTMLButtonElement>(null);
   const dubBusEnabledDJ = useDrumPadStore((s) => s.dubBus.enabled);
   const activePlaylistName = useDJPlaylistStore((s) => {
@@ -549,24 +558,28 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
           anchorRef={autoDJBtnRef}
           className="w-80"
         >
-          <DJAutoDJPanel onClose={() => { setShowAutoDJ(false); setShowCrate(false); }} />
+          {!autoDjMoved && autoDjPanel}
         </AnchoredPopover>
+        {showAutoDJ && autoDjMoved && autoDjPanel}
       </div>
 
       {/* ================================================================== */}
       {/* CRATE PANEL (tabbed: Browser / Playlists / Online / Serato)      */}
       {/* ================================================================== */}
       {showCrate && (
+        // Moved away from home the overlay wrappers turn into `contents`, so the tree (and the panel's state) stays.
         <div
-          className="absolute inset-x-0 bottom-0 z-[99990] px-2 pt-2"
-          style={{ top: topBarRef.current?.offsetHeight ?? 48 }}
-          onClick={(e) => { if (e.target === e.currentTarget) setShowCrate(false); }}
+          className={crateMoved ? 'contents' : 'absolute inset-x-0 bottom-0 z-[99990] px-2 pt-2'}
+          style={crateMoved ? undefined : { top: topBarRef.current?.offsetHeight ?? 48 }}
+          onClick={(e) => { if (!crateMoved && e.target === e.currentTarget) setShowCrate(false); }}
         >
-          <div className="max-h-[50vh]">
-            <DJCratePanel
-              onClose={() => setShowCrate(false)}
-              onLoadSeratoTrack={handleSeratoTrackLoad}
-            />
+          <div className={crateMoved ? 'contents' : 'max-h-[50vh]'}>
+            <ResponsivePanel id="dj-crate" title="Crate" phone="keep" onClose={() => setShowCrate(false)}>
+              <DJCratePanel
+                onClose={() => setShowCrate(false)}
+                onLoadSeratoTrack={handleSeratoTrackLoad}
+              />
+            </ResponsivePanel>
           </div>
         </div>
       )}

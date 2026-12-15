@@ -45,6 +45,8 @@ export interface ResponsivePanelProps {
   defaultExpanded?: boolean;
   /** `sheet` only: position in the panel bar. */
   order?: number;
+  /** Docked panels: close handler for the Close button shown while the panel is away from home. */
+  onClose?: () => void;
   children: React.ReactNode;
 }
 
@@ -54,6 +56,7 @@ export const ResponsivePanel: React.FC<ResponsivePanelProps> = ({
   phone,
   defaultExpanded = false,
   order = 0,
+  onClose,
   children,
 }) => {
   const { isPhone } = useResponsiveSafe();
@@ -75,7 +78,7 @@ export const ResponsivePanel: React.FC<ResponsivePanelProps> = ({
 
   // Desktop docking: a phone ignores placements (plan section 3, "Phone").
   if (!isPhone && dockHost && isDockPanelId(id) && DOCK_PANELS[id].view === dockHost.view) {
-    return <DockedPanel id={id} host={dockHost}>{children}</DockedPanel>;
+    return <DockedPanel id={id} host={dockHost} onClose={onClose}>{children}</DockedPanel>;
   }
 
   if (!isPhone || phone === 'keep') return <>{children}</>;

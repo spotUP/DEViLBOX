@@ -10,7 +10,7 @@
  */
 import React from 'react';
 import { useDndContext, useDraggable, useDroppable } from '@dnd-kit/core';
-import { GripVertical, House } from 'lucide-react';
+import { ExternalLink, GripVertical, House, X } from 'lucide-react';
 import { Button } from '@components/ui/Button';
 import type { DockPanelId } from '@/lib/layout/dockPanels';
 import { DOCK_PANELS } from '@/lib/layout/dockPanels';
@@ -39,9 +39,13 @@ export interface PanelHeaderProps {
   /** The panel has a placement (it is not home). */
   moved: boolean;
   onHome: () => void;
+  /** Opens the panel in its own browser window. */
+  onPopOut?: () => void;
+  /** Closes the panel (a panel that is only open on demand: crate, preset browser). */
+  onClose?: () => void;
 }
 
-export const PanelHeader: React.FC<PanelHeaderProps> = ({ id, moved, onHome }) => {
+export const PanelHeader: React.FC<PanelHeaderProps> = ({ id, moved, onHome, onPopOut, onClose }) => {
   if (!moved) {
     // Zero-size flex item; the grip hangs over the next sibling (the panel root) and shows while that is hovered.
     return (
@@ -58,6 +62,18 @@ export const PanelHeader: React.FC<PanelHeaderProps> = ({ id, moved, onHome }) =
         aria-label={`Return ${DOCK_PANELS[id].title} to its home place`} className="!p-0 w-4 h-4 flex items-center justify-center">
         <House size={11} />
       </Button>
+      {onPopOut && (
+        <Button variant="ghost" size="sm" onClick={onPopOut} title="Pop out into its own window"
+          aria-label={`Pop ${DOCK_PANELS[id].title} out into its own window`} className="!p-0 w-4 h-4 flex items-center justify-center">
+          <ExternalLink size={11} />
+        </Button>
+      )}
+      {onClose && (
+        <Button variant="ghost" size="sm" onClick={onClose} title="Close"
+          aria-label={`Close ${DOCK_PANELS[id].title}`} className="!p-0 w-4 h-4 flex items-center justify-center">
+          <X size={11} />
+        </Button>
+      )}
     </div>
   );
 };

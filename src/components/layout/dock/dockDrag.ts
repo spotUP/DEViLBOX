@@ -13,7 +13,7 @@ import {
   type KeyboardCoordinateGetter,
 } from '@dnd-kit/core';
 import type { MainView } from '@stores/uiViews';
-import { useDockLayoutStore } from '@stores/useDockLayoutStore';
+import { useDockLayoutStore, floatRectsExcept, snapFloatRect } from '@stores/useDockLayoutStore';
 import { DOCK_PANELS, DOCK_ZONES, isDockPanelId, isZoneAllowed, type DockPanelId, type DockZone } from '@/lib/layout/dockPanels';
 import type { FloatRect, PanelPlacement } from '@stores/useDockLayoutStore';
 
@@ -84,7 +84,7 @@ export function applyDockDrop(view: MainView, e: DragEndEvent, measure?: (id: Do
   if (!over) {
     // A click-sized wiggle on a panel at home is not a request to float it.
     if (!current && Math.hypot(e.delta.x, e.delta.y) < 8) return;
-    const rect = floatRectForDrop(current, e, measure?.(id) ?? defaultFloatSize(id));
+    const rect = snapFloatRect(floatRectForDrop(current, e, measure?.(id) ?? defaultFloatSize(id)), floatRectsExcept(view, id), 'move');
     let z = 0;
     for (const p of Object.values(panels)) if (p?.kind === 'float') z = Math.max(z, p.z);
     store.movePanel(view, id, { kind: 'float', ...rect, z: current?.kind === 'float' ? current.z : z + 1 });

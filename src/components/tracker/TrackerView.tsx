@@ -821,7 +821,9 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
         allowedEffects={neoGeoChannelEffects(useFormatStore.getState().furnaceNative?.chipIds, useCursorStore.getState().cursor.channelIndex)}
         effectFits={caps.effectFits}
       />
-      <UndoHistoryPanel isOpen={showUndoHistory} onClose={() => setShowUndoHistory(false)} />
+      <ResponsivePanel id="undo-history" title="Undo History" phone="keep" onClose={() => setShowUndoHistory(false)}>
+        <UndoHistoryPanel isOpen={showUndoHistory} onClose={() => setShowUndoHistory(false)} />
+      </ResponsivePanel>
       <ImportDialogHost open={showImportModule} onClose={() => setShowImportModule(false)} />
 
       {/* SunVox patch/song import dialog */}
