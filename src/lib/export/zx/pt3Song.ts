@@ -735,21 +735,21 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     return samples.length;
   };
 
-  // Effect 0xy (arpeggio, sticky until 000): steps 0,x,y of arpLen ticks each, resampled to 50 Hz frames.
-  const arpLen = Math.max(1, s.arpLen || 1);
+  // Effect 0xy (arpeggio, sticky until 000): steps 0,x,y of arpLen ticks each, resampled to 50 Hz frames. arpLen is the
+  // channel's arp speed: subsong arpLen at start, E0xx from its row on (playback.cpp 1379; all channels with arpSpeedGlobal).
   const arpOrn = new Map<number, number>();
-  const arpOrnament = (v: number): number => {
-    const hit = arpOrn.get(v);
+  const arpOrnament = (v: number, arpLen: number): number => {
+    const hit = arpOrn.get(v * 256 + arpLen);
     if (hit !== undefined) return hit;
     const steps = [0, v >> 4, v & 15];
     const { idx, loop } = frameTicks(3 * arpLen, 0, tickHz, lossy, 'effect 00 arpeggio');
     const o = addOrnament([loop, idx.length, ...idx.map((t) => steps[Math.floor(t / arpLen)])]);
-    arpOrn.set(v, o);
+    arpOrn.set(v * 256 + arpLen, o);
     return o;
   };
   // Effect 00 over an arp macro (ay.cpp: the macro step is added to the note the effect sets): both sum per tick. The
   // sum repeats from the macro loop (or its last step) every lcm(macro cycle, 3 * arpLen) ticks.
-  const arpWithMacro = (ins: Ins, v: number, plain: number): number => {
+  const arpWithMacro = (ins: Ins, v: number, plain: number, arpLen: number): number => {
     const mac = ins.macros.find((x) => x.code === MACRO_ARP && x.length > 0);
     if (!mac || ins.fixed !== null) return ins.fixed !== null ? ins.orn : plain;
     const span = macroSpan(mac), ml = macroLoop(mac);
@@ -863,7 +863,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   const chan = [0, 1, 2].map(() => ({ ins: -1, arp: -1, shift: 0, outSample: -1, outOrn: -1, n: 0, env22: false, autoNum: 0, autoDen: 0, envOut: false,
     // Furnace slide: note (nv), pitch in 1/128 note, target, speed per tick (0 = none), E1/E2 (target becomes the note).
     // engine.cpp reset: vibratoFine 4 with non-linear pitch (linearPitch 0), else 15.
-    vib: { depth: 0, rate: 0, fine: Number(m.compatFlags?.linearPitch ?? 2) === 0 ? 4 : 15, pitch: 0 } as Vib, arpV: 0,
+    vib: { depth: 0, rate: 0, fine: Number(m.compatFlags?.linearPitch ?? 2) === 0 ? 4 : 15, pitch: 0 } as Vib, arpV: 0, arpLen: Math.max(1, s.arpLen || 1),
     fnv: -1, pos: 0, slTarget: 0, slSpeed: 0, slNote: false, slTargetNote: 0,
     // PT3 glissando: CrTnSl the player holds, last emitted "d,s" ('' = stopped), counter back at d on the next row start.
     cur: 0, gl: '', glPhase: false,
@@ -1188,8 +1188,11 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
           if (cell.instrument >= 0) st.ins = cell.instrument;
           // AY keyOffAffectsArp: a note while key is off clears the 00 arp before this row's effects (playback.cpp 887-896).
           if (keyOffClearsArp(st, cell)) { st.arp = -1; st.arpV = 0; }
+          for (const e of cell.effects) if (e.type === 0xe0 && e.value > 0) {
+            for (const c of flags.arpSpeedGlobal ? chan : [st]) { c.arpLen = e.value; if (c.arpV > 0) c.arp = arpOrnament(c.arpV, c.arpLen); }
+          }
           for (const e of cell.effects) {
-            if (e.type === 0x00) { st.arp = e.value > 0 ? arpOrnament(e.value) : -1; st.arpV = e.value; }
+            if (e.type === 0x00) { st.arp = e.value > 0 ? arpOrnament(e.value, st.arpLen) : -1; st.arpV = e.value; }
             if (e.type === 0x22) { envShape = e.value >> 4; st.env22 = (e.value & 15) !== 0; }
             if (e.type === 0x25 || e.type === 0x26) { envSlide = e.type === 0x25 ? -e.value : e.value; slideCmd = true; }
             if (e.type === 0x29) { st.autoNum = e.value >> 4; st.autoDen = e.value & 15; }
@@ -1297,7 +1300,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
             const ins = tail ?? instrument(st.ins);
             const sample = sampleFor(ins, st.shift, st.env22, st.n, st.baked, true, tail !== null, st.vib, st.r6, isNote ? autoOf(st, ins.macros) : undefined, row.hz);
             bentPlay(ch, frames - delay, lastBent, isNote ? 0 : frames - delay - st.noteFrame);
-            const orn = st.arp >= 0 ? arpWithMacro(ins, st.arpV, st.arp) : ins.orn;
+            const orn = st.arp >= 0 ? arpWithMacro(ins, st.arpV, st.arp, st.arpLen) : ins.orn;
             if (sample === 0) { lossy.add('macro release tail (no free PT3 sample; note cut)'); note = 0xc0; }
             // ay.cpp writes the auto-envelope period (and an ex2 shape) to the chip from any channel, also one that does not
             // play the envelope: another channel's envelope follows this tone. Env_En stays masked by the sample's steps.

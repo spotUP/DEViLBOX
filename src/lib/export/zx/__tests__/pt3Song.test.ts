@@ -17,6 +17,17 @@ function tinyModule(): FurnaceModule {
 }
 
 describe('furnaceToPt3', () => {
+  it('holds each 00 arpeggio step for the E0 arp speed in ticks, set on the same row (vibe_zone ch0: E0 02 00 37)', () => {
+    const ornWith = (effects: { type: number; value: number }[]): boolean => {
+      const mod = tinyModule();
+      (mod.patterns.get('0_0_0') as unknown as { rows: { effects: unknown[] }[] }).rows[0].effects = effects;
+      const m = furnaceToPt3(mod).module;
+      return Buffer.from(m).includes(Buffer.from([0, 6, 0, 0, 3, 3, 7, 7]));
+    };
+    expect(ornWith([{ type: 0x00, value: 0x37 }])).toBe(false);
+    expect(ornWith([{ type: 0xe0, value: 2 }, { type: 0x00, value: 0x37 }])).toBe(true);
+    expect(ornWith([{ type: 0x00, value: 0x37 }, { type: 0xe0, value: 2 }])).toBe(true);
+  });
   it('writes a PT3 header, a position list and a note on channel A only', () => {
     const r = furnaceToPt3(tinyModule(), 0, 'Tiny', 'Test');
     const m = r.module;
