@@ -134,7 +134,8 @@ export function sid303CutoffCurve(base: number, depth: number, decayMs: number, 
   const kneeValue = base + Math.round(depth * 0.52);
   const out: number[] = [];
   for (let f = 0; f <= frames; f++) {
-    const v = f <= knee
+    // The last frame is always the base: a 1-frame decay (knob 0) has no tail and stopped on the knee, filter left open.
+    const v = f === frames ? base : f <= knee
       ? base + depth + ((kneeValue - base - depth) * f + (accentDepth ?? 0) * (knee - f)) / knee
       : kneeValue + ((base - kneeValue) * (f - knee)) / (frames - knee);
     out.push(Math.max(0, Math.min(255, Math.round(v))));

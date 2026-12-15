@@ -105,6 +105,9 @@ describe('LMan replication (8580, 50 Hz trace)', () => {
     expect(sid303CutoffCurve(1, 25, 119.5, 50)).toEqual([26, 20, 14, 11, 8, 4, 1]); // LMan: 26 20 14 12 10 8 6 1; our tail falls to the base in a line
     expect(sid303CutoffCurve(1, 25, 119.5, 50, 16)).toEqual([42, 28, 14, 11, 8, 4, 1]);
     expect(sid303CutoffCurve(0, 128, 119.5, 50, 128)).toEqual([255, 162, 67, 50, 34, 17, 0]); // knob range: register 0 to the top
+    // Decay knob 0 (20 ms = 1 frame) falls to the base too; it rested on the knee (68) and held the filter open.
+    expect(sid303CutoffCurve(1, 128, 20, 50)).toEqual([129, 1]);
+    expect(sid303CutoffCurve(1, 128, 20, 50, 128)).toEqual([255, 1]);
   });
 
   it('303 trace: saw + gate note start (no test bit), gate held into the next note, cutoff 42 and 26 falling per frame, saw only', async () => {
