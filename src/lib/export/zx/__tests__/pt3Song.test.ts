@@ -318,6 +318,15 @@ describe('furnaceToPt3', () => {
       .map((p) => Array.from({ length: m[p + 1] }, (_, f) => m[p + 2 + 4 * f + 1] & 15).join(','));
     expect(samples).toContain('15,8,4');
   });
+  it('keeps the tone on in the release tail of a wave macro without a release point (release 255)', () => {
+    // Flat Wave Society ins 0: wave [1] with release 255 read as data[255] (undefined) masked the tone: every release went silent.
+    const mod = Object.assign(tinyModule(), { instruments: [{ macros: [{ code: 0, length: 4, loop: -1, release: 1, delay: 0, speed: 1, data: [15, 15, 8, 4] }, { code: 3, length: 1, loop: 255, release: 255, delay: 0, speed: 1, data: [1] }] }] });
+    (mod.patterns.get('0_0_0') as unknown as { rows: { note: number }[] }).rows[2].note = 101;
+    const m = furnaceToPt3(mod).module;
+    const toneOff = Array.from({ length: 32 }, (_, i) => m[105 + 2 * i] | (m[106 + 2 * i] << 8)).filter((p) => p > 0)
+      .flatMap((p) => Array.from({ length: m[p + 1] }, (_, f) => m[p + 2 + 4 * f + 1])).filter((b) => (b & 15) > 0 && (b & 0x10) !== 0);
+    expect(toneOff).toEqual([]);
+  });
   it('falls back to the unbent sample once bent notes fill the 31 PT3 samples', () => {
     const mod = Object.assign(tinyModule(), { instruments: [{ macros: [{ code: 0, length: 1, loop: -1, delay: 0, speed: 1, data: [15] }, { code: 4, length: 3, loop: -1, delay: 0, speed: 1, data: [0, 400, 800] }] }] }); // bends too far apart to share a near slot
     const rows = Array.from({ length: 64 }, (_, r) => ({ note: 24 + r, instrument: 0, volume: -1, effects: [] }));

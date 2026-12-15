@@ -140,7 +140,7 @@ function releaseTail(macros: FurnaceMacro[]): FurnaceMacro[] | null {
     // shortcut: loop == rel (back to the held step) plays the tail once and holds its end.
     // The first released tick replays the held step (macroInt.cpp: val=val[pos++] re-reads rel before moving on).
     if (rel >= 0 && rel < x.length - 1) return { ...x, data: x.data.slice(rel, x.length), length: x.length - rel, loop: loop > rel ? loop - rel : -1, delay: 0, release: -1 };
-    if (rel >= 0) return { ...x, data: [x.data[rel]], length: 1, loop: -1, delay: 0, release: -1 };
+    if (rel >= 0 && rel < x.length) return { ...x, data: [x.data[rel]], length: 1, loop: -1, delay: 0, release: -1 };
     return loop >= 0 ? x : { ...x, data: [x.data[x.length - 1]], length: 1, delay: 0, release: -1 };
   });
 }
