@@ -957,11 +957,11 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     const last = st.lastGl; st.lastGl = null;
     if (st.fnv < 0 || (st.slSpeed <= 0 && !st.gl && !st.pt)) return null;
     const posAt: number[] = [];
-    let p = st.pos;
+    let p = st.pos, ends = false;
     for (let k = 0; k < spd; k++) {
       if (st.slSpeed > 0) {
         p = p < st.slTarget ? Math.min(st.slTarget, p + st.slSpeed) : Math.max(st.slTarget, p - st.slSpeed);
-        if (p === st.slTarget) { st.slSpeed = 0; if (st.slNote) st.fnv = st.slTargetNote; }
+        if (p === st.slTarget) { st.slSpeed = 0; ends = true; if (st.slNote) st.fnv = st.slTargetNote; }
       }
       posAt.push(p);
     }
@@ -1031,14 +1031,20 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
       ws.filter((w, f) => Math.abs(1200 * Math.log2(Math.max(1, b + c + s * Math.floor(f / d)) / Math.max(1, b + w))) > GLISS_REUSE_CENTS).length;
     const bad = (c: number, d: number, s: number): number => badOf(want, b0, c, d, s);
     /** Least-squares (d, s) for frame wants ws (offset 0 at frame 0). */
-    const fit = (ws: number[]): { err: number; d: number; s: number; c: number } => {
-      let top = { err: Infinity, d: 1, s: 0, c: 0 };
+    // A slide that reaches its target in this row stops there, and the next row's stop command holds whatever offset the
+    // glissando reached: that offset plays until the next note, so it must land on the target (s * floor(n / d) = end),
+    // fewest frames of this row out of tune first (Drifting in Colour ch2 E1: the free fit overshot 31 cents for 14 frames).
+    const fit = (ws: number[], b = b0): { err: number; d: number; s: number; c: number } => {
+      let top = { err: Infinity, d: 1, s: 0, c: 0 }, topBad = Infinity;
       for (let d = 1; d < ws.length; d++) {
         let num = 0, den = 0;
         ws.forEach((w, f) => { const q = Math.floor(f / d); num += q * w; den += q * q; });
-        const s = den ? clamp(Math.round(num / den)) : 0;
+        const qn = Math.floor(n / d);
+        if (ends && qn === 0) continue;
+        const s = ends ? clamp(Math.round(ws[n] / qn)) : den ? clamp(Math.round(num / den)) : 0;
         const err = ws.reduce((a, w, f) => a + (s * Math.floor(f / d) - w) ** 2, 0);
-        if (err < top.err - 1e-9) top = { err, d, s, c: 0 };
+        const nb = ends ? badOf(ws, b, 0, d, s) : 0;
+        if (nb < topBad || (nb === topBad && err < top.err - 1e-9)) { top = { err, d, s, c: 0 }; topBad = nb; }
       }
       return top;
     };
@@ -1050,7 +1056,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
       if (a[i] === last.d && a[i + 1] === (last.s & 0xff) && a[i + 2] === ((last.s >> 8) & 0xff)) {
         const endOld = last.s * Math.floor(last.n / last.d);
         const score = (d: number, s: number): { bad: number; err: number; delta: number } => {
-          const delta = s * Math.floor(last.n / d) - endOld, w1 = want.map((w) => w - delta), f1 = fit(w1);
+          const delta = s * Math.floor(last.n / d) - endOld, w1 = want.map((w) => w - delta), f1 = fit(w1, b0 + delta);
           const rowK = last.w.reduce((acc, w, f) => acc + (last.c + s * Math.floor(f / d) - w) ** 2, 0);
           return { bad: badOf(last.w, last.b0, last.c, d, s) + badOf(w1, b0 + delta, 0, f1.d, f1.s), err: rowK + f1.err, delta };
         };
