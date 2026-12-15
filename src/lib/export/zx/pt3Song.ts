@@ -27,6 +27,7 @@ class Lossy {
   private counts = new Map<string, number>();
   add(item: string, n = 1): void { this.counts.set(item, (this.counts.get(item) ?? 0) + n); }
   list(): string[] { return [...this.counts].map(([k, n]) => `${k}: ${n}`); }
+  entries(): [string, number][] { return [...this.counts]; }
 }
 
 const AY8910 = 0x80, AY8930 = 0x9a; // Furnace file system ids (FurnaceSongParser.ts)
@@ -438,6 +439,7 @@ export function furnaceToPt3(m: FurnaceModule, subsong = 0, title = '', author =
   const masks = [7, 3, 5, 6, 1, 2, 4, 0];
   let last: unknown;
   let near = 0; // the NEAR_LADDER step fit builds with
+  const sampleMemo: SampleMemo = new Map();
   let carry = 7; // channels with slide pre-carry on (see glissando); its commands cost bytes, so a song near 16 KB may build better without some
   // Each build with the same build at another noiseCap, for withNoise.
   const again = new Map<Pt3Song, { built: Built; refit: (noiseCap: number) => Built | null }>();
@@ -454,7 +456,7 @@ export function furnaceToPt3(m: FurnaceModule, subsong = 0, title = '', author =
     return song;
   };
   const fit = (mask: number, room?: Room, bentKeep = new Set<string>(), noiseCap = 0): Built | null => {
-    try { return remember(buildPt3(m, subsong, title, author, mask, clock, room, bentKeep, noiseCap, near, carry), (cap) => fit(mask, room, bentKeep, cap)); } catch (e) {
+    try { return remember(buildPt3(m, subsong, title, author, mask, clock, room, bentKeep, noiseCap, near, carry, sampleMemo), (cap) => fit(mask, room, bentKeep, cap)); } catch (e) {
       if (!(e instanceof Error) || !e.message.startsWith('The PT3 module is')) throw e;
       last = e;
       return null;
@@ -541,12 +543,31 @@ interface Room { samples: number; orns: number; keys?: Set<string> }
 /** slideBad: slide frames played over GLISS_REUSE_CENTS off the Furnace pitch. */
 interface Built { song: Pt3Song; samples: number; orns: number; tailUses: Map<string, number>; bentFrames: Map<string, number>; slideBad: number }
 
+/** sampleBytes results shared by the builds of one furnaceToPt3 call (see bytesOf in buildPt3). */
+type SampleMemo = Map<string, { bytes: number[]; adds: [string, number][]; exact: number[] }>;
+
 /** One channel row before packing: inline ops, the note byte (0xd0 = none), then the special command arguments. */
 type Pt3Row = { ops: number[]; note: number; args: number[] };
 
-function buildPt3(m: FurnaceModule, subsong: number, title: string, author: string, slideMask: number, clock: number, room: Room = { samples: 0, orns: 0 }, bentKeep = new Set<string>(), noiseCap = MAX_SAMPLES, near = 0, carry = 7): Built {
+function buildPt3(m: FurnaceModule, subsong: number, title: string, author: string, slideMask: number, clock: number, room: Room = { samples: 0, orns: 0 }, bentKeep = new Set<string>(), noiseCap = MAX_SAMPLES, near = 0, carry = 7, sampleMemo: SampleMemo = new Map()): Built {
   const lossy = new Lossy();
   let slideBad = 0;
+  // sampleBytes by its arguments (macros by content: each build makes its own sustained copies), with the lossy items it adds.
+  const macroKeys = new WeakMap<FurnaceMacro[], string>();
+  const bytesOf = (macros: FurnaceMacro[], to: Lossy, hz: number, shift: number, forceEnv: boolean, base: number | undefined, linear: boolean, slide: VolSlide | undefined, vib: Vib | undefined, vibLinear: boolean, exact?: number[], auto?: AutoEnv): number[] => {
+    let mk = macroKeys.get(macros);
+    if (mk === undefined) { mk = JSON.stringify(macros); macroKeys.set(macros, mk); }
+    const key = JSON.stringify([mk, hz, shift, forceEnv, base, linear, slide, vib, vibLinear, !!exact, auto]);
+    let hit = sampleMemo.get(key);
+    if (!hit) {
+      const l = new Lossy(), ex: number[] = [];
+      hit = { bytes: sampleBytes(macros, l, hz, shift, forceEnv, base, linear, slide, vib, vibLinear, exact ? ex : undefined, auto), adds: l.entries(), exact: ex };
+      sampleMemo.set(key, hit);
+    }
+    for (const [k, n] of hit.adds) to.add(k, n);
+    exact?.push(...hit.exact);
+    return [...hit.bytes];
+  };
   const s = m.subsongs[subsong];
   if (!s) throw new Error(`subsong ${subsong} missing`);
   if (m.systems[0] !== AY8910 && m.systems[0] !== AY8930) throw new Error(`first chip is system ${m.systems[0]}, not an AY`);
@@ -657,7 +678,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     const bends = bend && (vibOn || pm);
     const base = bends ? pt3Period(tune, Math.max(0, Math.min(95, n)), clock) + shift : undefined;
     const exact: number[] = [];
-    const plain = sampleBytes(ins.macros, lossy, hz, shift, forceEnv && !ins.macros.some((x) => x.code === MACRO_WAVE && x.length > 0), base, macroLinear, slide, bends && vibOn ? vib : undefined, vibLinear, exact, bends && vibOn ? auto : undefined);
+    const plain = bytesOf(ins.macros, lossy, hz, shift, forceEnv && !ins.macros.some((x) => x.code === MACRO_WAVE && x.length > 0), base, macroLinear, slide, bends && vibOn ? vib : undefined, vibLinear, exact, bends && vibOn ? auto : undefined);
     // The noise period is chip state (see noiseTimeline): the same sample may need another period on another note. Its
     // first variant takes the slot of the plain sample; the next ones are extra, up to noiseCap.
     const pk = plain.join(','), variants = noiseVariants.get(pk) ?? [];
@@ -678,7 +699,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     if (bends) {
       lastBent = k;
       if (!bentBad.has(k)) {
-        const flat = sampleBytes(ins.macros, new Lossy(), hz, shift, forceEnv && !ins.macros.some((x) => x.code === MACRO_WAVE && x.length > 0), undefined, macroLinear, slide, undefined, vibLinear);
+        const flat = bytesOf(ins.macros, new Lossy(), hz, shift, forceEnv && !ins.macros.some((x) => x.code === MACRO_WAVE && x.length > 0), undefined, macroLinear, slide, undefined, vibLinear);
         const tone = (x: number[], i: number): number => (((x[4 + 4 * i] | (x[5 + 4 * i] << 8)) << 16) >> 16) + base! - shift;
         bentBad.set(k, [b[0], ...Array.from({ length: b[1] }, (_, i) => Number(Math.abs(1200 * Math.log2(Math.max(1, tone(flat, wrap(flat[0], flat[1], i))) / Math.max(1, tone(b, i)))) > BENT_CENTS))]);
         bentCanon.set(k, nearBake(b, base! - shift, (i) => shift + exact[wrap(plain[0], plain[1], i)], vibOn && auto ? autoEnvPt3(auto) : 0));
