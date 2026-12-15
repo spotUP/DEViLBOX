@@ -15,6 +15,7 @@
  * useSF2FormatData, same approach as JamCrackerView / GTUltraView.
  */
 
+import { ResponsivePanel } from '@components/layout/responsive/ResponsivePanel';
 import React, { useCallback, useEffect, useState } from 'react';
 import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
 import { SF2_COLUMNS } from './sf2Adapter';
@@ -182,12 +183,14 @@ export const SF2View: React.FC = () => {
       <div className="flex flex-1 min-h-0 overflow-hidden">
         {/* Order Matrix (left panel) */}
         {loaded && orderLists.length > 0 && (
+          <ResponsivePanel id="sf2-order-matrix" title="Order Lists" phone="keep">
           <SF2OrderMatrix
             orderLists={orderLists}
             currentPosition={currentOrderPos}
             isPlaying={isPlaying}
             onPositionClick={handlePosClick}
           />
+          </ResponsivePanel>
         )}
 
         {/* Pattern Editor */}

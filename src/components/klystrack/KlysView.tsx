@@ -12,6 +12,7 @@
  * pattern (klysToFormatChannels), so the play row is the same row on every channel.
  */
 
+import { ResponsivePanel } from '@components/layout/responsive/ResponsivePanel';
 import React, { useCallback, useEffect, useMemo } from 'react';
 import { useTrackerStore, useFormatStore, useUIStore } from '@stores';
 import { useTransportStore } from '@stores/useTransportStore';
@@ -92,6 +93,7 @@ export const KlysView: React.FC = () => {
       )}
 
       {!editorFullscreen && (
+        <ResponsivePanel id="order-matrix" title="Order Matrix" phone="keep">
         <div className="flex-shrink-0 border-b border-dark-border">
           <KlysPositionEditor
             nativeData={nativeData}
@@ -100,6 +102,7 @@ export const KlysView: React.FC = () => {
             onPositionClick={handlePositionClick}
           />
         </div>
+        </ResponsivePanel>
       )}
 
       <div className="flex-1 min-h-0 overflow-hidden">

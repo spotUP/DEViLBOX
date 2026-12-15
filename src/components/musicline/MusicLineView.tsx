@@ -8,6 +8,7 @@
  * every format (2026-09-28: ~40 commits/s, dialogs and menus included).
  */
 
+import { ResponsivePanel } from '@components/layout/responsive/ResponsivePanel';
 import React, { useCallback, useMemo } from 'react';
 import { useTrackerStore, useUIStore, useFormatStore } from '@stores';
 import { getTrackerReplayer } from '@engine/TrackerReplayer';
@@ -73,6 +74,7 @@ export const MusicLineView: React.FC = () => {
         <MusicLineChannelStatus />
       </div>
       {/* Per-channel track table matrix: height dragged from its bottom edge (useUIStore.orderMatrixHeight) */}
+      <ResponsivePanel id="order-matrix" title="Order Matrix" phone="keep">
       <div
         data-testid="musicline-track-table"
         className={`px-3 border-b border-dark-border overflow-hidden flex-shrink-0`}
@@ -85,6 +87,7 @@ export const MusicLineView: React.FC = () => {
           }}
         />
       </div>
+      </ResponsivePanel>
       {/* Per-channel PatternEditorCanvas — each channel scrolls independently */}
       <div data-testid="musicline-patterns" className="flex-1 min-h-[140px] overflow-hidden flex flex-row">
         {mlFormatData.channels.map((ch, chIdx) => (

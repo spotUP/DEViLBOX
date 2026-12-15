@@ -16,6 +16,7 @@
  * └──────────────────────────────────────────────────┘
  */
 
+import { ResponsivePanel } from '@components/layout/responsive/ResponsivePanel';
 import React, { useCallback, useRef, useEffect, useState } from 'react';
 import { resolveColor } from '@components/ui/controlColor';
 import { useHiDpiCanvas, prepareHiDpiCanvas } from '@/hooks/useHiDpiCanvas';
@@ -96,6 +97,7 @@ export const GTDAWView: React.FC = () => {
           </div>
 
           {/* Bottom panel: its top edge drags; the piano roll keeps its minimum while the arrangement can shrink to its own. */}
+          <ResponsivePanel id="gt-daw-bottom" title="DAW Panel" phone="keep">
           <VerticalResizeHandle
             height={bottomH}
             panelRef={bottomRef}
@@ -114,6 +116,7 @@ export const GTDAWView: React.FC = () => {
           <div ref={bottomRef} style={{ height: bottomH, flexShrink: 0, borderTop: `1px solid ${DAW_CSS.panelBorder}` }}>
             <DAWBottomPanel />
           </div>
+          </ResponsivePanel>
         </>
       )}
     </div>

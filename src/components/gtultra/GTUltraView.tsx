@@ -13,6 +13,7 @@
  * special channels on the right side of the pattern editor.
  */
 
+import { ResponsivePanel } from '@components/layout/responsive/ResponsivePanel';
 import React, { useEffect, useRef, useState, lazy, Suspense } from 'react';
 import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
 import { GTU_COLUMNS } from './gtuAdapter';
@@ -96,6 +97,7 @@ export const GTUltraView: React.FC<{ width?: number; height?: number }> = () => 
           <GTSoundDesigner />
         </div>
         {/* Table editor below the designer: its top edge drags; until dragged it takes the default share. */}
+        <ResponsivePanel id="gt-studio-table" title="Studio Table" phone="keep">
         <VerticalResizeHandle
           height={studioTableH}
           panelRef={studioTableRef}
@@ -107,6 +109,7 @@ export const GTUltraView: React.FC<{ width?: number; height?: number }> = () => 
         <div ref={studioTableRef} className="flex-shrink-0">
           <GTTableEditor width={containerWidth} height={studioTableH} />
         </div>
+        </ResponsivePanel>
       </div>
     );
   }
@@ -126,6 +129,7 @@ export const GTUltraView: React.FC<{ width?: number; height?: number }> = () => 
 
           {/* Height dragged from the matrix's bottom edge (useUIStore.orderMatrixHeight),
               clipped so the matrix never draws over the scopes strip below it. */}
+          <ResponsivePanel id="order-matrix" title="Order Matrix" phone="keep">
           <div style={ordersCollapsed
             ? { height: GT_ORDER_MATRIX_COLLAPSED_HEIGHT, flexShrink: 0, overflow: 'hidden' }
             : { height: orderMatrixHeight, flexShrink: 0, overflow: 'hidden' }}>
@@ -136,6 +140,7 @@ export const GTUltraView: React.FC<{ width?: number; height?: number }> = () => 
               onToggleCollapse={toggleOrderMatrixCollapsed}
             />
           </div>
+          </ResponsivePanel>
         </>
       )}
 

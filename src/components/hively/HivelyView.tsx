@@ -11,6 +11,7 @@
  * └──────────────────────────────────────────────────┘
  */
 
+import { ResponsivePanel } from '@components/layout/responsive/ResponsivePanel';
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { useTrackerStore, useFormatStore, useUIStore } from '@stores';
 import { useTransportStore } from '@stores/useTransportStore';
@@ -108,6 +109,7 @@ export const HivelyView: React.FC<{ width?: number; height?: number }> = () => {
 
       {/* Position editor */}
       {!editorFullscreen && (
+      <ResponsivePanel id="order-matrix" title="Order Matrix" phone="keep">
       <div style={{
         height: `${positionH}px`,
         borderBottom: '1px solid var(--color-border)',
@@ -124,6 +126,7 @@ export const HivelyView: React.FC<{ width?: number; height?: number }> = () => {
           onToggleCollapse={toggleOrderMatrixCollapsed}
         />
       </div>
+      </ResponsivePanel>
       )}
 
       {/* Pattern Editor */}

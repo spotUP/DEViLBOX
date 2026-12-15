@@ -11,6 +11,7 @@
  * Right panel reserved for MaxTraxControls (Task 10).
  */
 
+import { ResponsivePanel } from '@components/layout/responsive/ResponsivePanel';
 import React, { useMemo, useState } from 'react';
 import { VerticalResizeHandle } from '@components/ui/VerticalResizeHandle';
 import { useSidePanelResize } from '@hooks/useSidePanelResize';
@@ -118,11 +119,13 @@ export const MaxTraxView: React.FC = () => {
         </div>
 
         {/* Right panel — MaxTraxControls */}
+        <ResponsivePanel id="maxtrax-controls" title="MaxTrax Controls" phone="keep">
         <VerticalResizeHandle {...controlsHandleProps} />
         <div ref={controlsPanelRef} style={{ width: controlsWidth }}
           className={`${controlsWidth === undefined ? 'w-56 ' : ''}flex-shrink-0 bg-dark-bgSecondary flex flex-col min-h-0 overflow-hidden`}>
           <MaxTraxControls sampleIndex={selectedSampleIndex} />
         </div>
+        </ResponsivePanel>
       </div>
     </div>
   );

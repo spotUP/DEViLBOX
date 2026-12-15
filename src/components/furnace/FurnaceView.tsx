@@ -11,6 +11,7 @@
  * └──────────────────────────────────────────────────┘
  */
 
+import { ResponsivePanel } from '@components/layout/responsive/ResponsivePanel';
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { useTrackerStore, useFormatStore, useUIStore } from '@stores';
 import { useTransportStore } from '@stores/useTransportStore';
@@ -118,6 +119,7 @@ export const FurnaceView: React.FC<{ width?: number; height?: number }> = () => 
 
       {/* Order Editor */}
       {!editorFullscreen && (
+      <ResponsivePanel id="order-matrix" title="Order Matrix" phone="keep">
       <div style={{
         height: `${orderH}px`,
         borderBottom: '1px solid var(--color-border)',
@@ -135,6 +137,7 @@ export const FurnaceView: React.FC<{ width?: number; height?: number }> = () => 
           onOrderChange={handleOrderChange}
         />
       </div>
+      </ResponsivePanel>
       )}
 
       {/* Pattern Editor */}
