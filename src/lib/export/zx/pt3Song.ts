@@ -237,6 +237,18 @@ function sampleBytes(macros: FurnaceMacro[], lossy: Lossy, tickHz: number, toneS
       // The vibrato phase must also match at the loop start: from frame loop on, every P frames repeat.
       if (loop + P > MAX_TICKS) lossy.add(`vibrato cycle does not fit ${MAX_TICKS} frames at ${tickHz} Hz (phase drifts)`);
       idx = Array.from({ length: Math.min(MAX_TICKS, loop + P) }, (_, f) => wrap(f));
+      if (loop + P > MAX_TICKS) {
+        // The cycle does not fit: loop back to the frame whose vibrato the frames past the end follow most closely
+        // (least pitch error, frames nearest the end weighted most since short notes end there), keeping the macro loop whole.
+        let best = loop, bestErr = Infinity;
+        for (let ls = loop; ls < MAX_TICKS; ls++) {
+          if ((MAX_TICKS - ls) % cyc) continue;
+          let err = 0;
+          for (let f = MAX_TICKS; f < 4 * MAX_TICKS; f++) err += MAX_TICKS / (f - MAX_TICKS + 16) * Math.abs(vp(f) - vp(ls + ((f - MAX_TICKS) % (MAX_TICKS - ls))));
+          if (err < bestErr) { bestErr = err; best = ls; }
+        }
+        loop = best;
+      }
       loop = Math.min(loop, idx.length - 1);
     }
   }
