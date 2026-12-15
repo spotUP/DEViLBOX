@@ -359,7 +359,7 @@ const absNote = (name: string) => {
  * is identical, and every delay and gate-off row keeps the pitch ($80; a $00 note byte jumps back to the played note). Pitch and decay targets come from the per-frame
  * measurement of his digi drums; the digis themselves cannot play here (GoatTracker writes the SID once per frame).
  */
-export function compileSidDrumKit(): SidDrumVoice[] {
+function authoredSidDrumKit(): SidDrumVoice[] {
   const rows = (pairs: Array<[number, number]>): Sid303Rows => ({ left: pairs.map(p => p[0]), right: pairs.map(p => p[1]) });
   const KEEP = 0x80; // wave-table note byte: no pitch change
   return [
@@ -397,6 +397,33 @@ export function compileSidDrumKit(): SidDrumVoice[] {
       filter: null, pulse: rows([[0x84, 0x00], [0xff, 0x00]]),
     })),
   ];
+}
+
+/**
+ * A kit voice as played: release nibble 0 in the instrument, the release back in the wave table before the gate-off.
+ * The instrument SR is written on the note-init frame, while the gate is off, so its release rate runs for that frame;
+ * when the first wave row then opens the gate, the ADSR rate counter is past the attack-0 period and wraps (32768
+ * cycles), and the hit sounded 0.7 to 1.7 frames late, a different amount per drum and per hit. Release 0 has the
+ * attack-0 period, so the gate-on attacks at once: every drum sounds one frame after the note, on the 303's first
+ * filter frame. The release comes back without changing the gate length where the kit allows it:
+ * sustain 0 with decay = release keeps the gate on (the decay ends the drum the same way), a delay row gives up one
+ * frame to the $F6 command, a repeated wave row becomes the $F6 command. Otherwise $F6 adds one gate frame (closed hat).
+ */
+function releaseInTable(v: SidDrumVoice): SidDrumVoice {
+  const release = v.sr & 0x0f;
+  if (!release) return v;
+  const left = [...v.wave.left], right = [...v.wave.right];
+  const off = left.findIndex(l => l >= 0x10 && l < 0xe0 && !(l & 1)); // first gate-off row
+  const prev = off - 1;
+  if ((v.sr & 0xf0) === 0 && (v.ad & 0x0f) === release) left[off] |= 1;
+  else if (left[prev] >= 0x01 && left[prev] <= 0x0f) { left[prev]--; left.splice(off, 0, 0xf6); right.splice(off, 0, v.sr); }
+  else if (prev > 0 && left[prev] === left[prev - 1] && right[prev] === right[prev - 1]) { left[prev] = 0xf6; right[prev] = v.sr; }
+  else { left.splice(off, 0, 0xf6); right.splice(off, 0, v.sr); }
+  return { ...v, sr: v.sr & 0xf0, wave: { left, right } };
+}
+
+export function compileSidDrumKit(): SidDrumVoice[] {
+  return authoredSidDrumKit().map(releaseInTable);
 }
 
 /** Instruments in the SID drum kit. */
@@ -461,7 +488,8 @@ export function upgradeSid303Instruments(): number[] {
   // Kit instruments saved before 62cdace857 carry gatetimer 0x41 (no hard restart), so their noise drums ring.
   // Only an exact kit instrument (name, envelope, first wave, every table row) gets the hard restart; a user
   // instrument that merely looks like one is left alone.
-  const kit = new Map(compileSidDrumKit().map(v => [v.name.slice(0, 15), v])); // names are stored clipped to 15 characters
+  // Kits of that age carry the authored rows; the compiled rows are matched too. Names are stored clipped to 15 characters.
+  const kits = [authoredSidDrumKit(), compileSidDrumKit()].map(k => new Map(k.map(v => [v.name.slice(0, 15), v])));
   const tables = useGTUltraStore.getState().tableData;
   const rowsAt = (kind: 'wave' | 'pulse' | 'filter', ptr: number, want: Sid303Rows | null) => {
     if (!want) return ptr === 0;
@@ -470,9 +498,10 @@ export function upgradeSid303Instruments(): number[] {
   };
   for (let s = 1; s <= 63; s++) {
     const x = data[s];
-    const v = x && kit.get(x.name);
-    if (!v || x.gatetimer !== OLD_GATETIMER || x.vibdelay !== 0 || x.ad !== v.ad || x.sr !== v.sr || x.firstwave !== v.firstwave) continue;
-    if (!rowsAt('wave', x.wavePtr, v.wave) || !rowsAt('pulse', x.pulsePtr, v.pulse) || !rowsAt('filter', x.filterPtr, v.filter)) continue;
+    if (!x || x.gatetimer !== OLD_GATETIMER || x.vibdelay !== 0) continue;
+    const same = (v: SidDrumVoice | undefined) => !!v && x.ad === v.ad && x.sr === v.sr && x.firstwave === v.firstwave
+      && rowsAt('wave', x.wavePtr, v.wave) && rowsAt('pulse', x.pulsePtr, v.pulse) && rowsAt('filter', x.filterPtr, v.filter);
+    if (!kits.some(kit => same(kit.get(x.name)))) continue;
     createGoatTrackerAdapter(s).writeInstrument({ gatetimer: SID_DRUM_GATETIMER });
     done.push(s);
   }

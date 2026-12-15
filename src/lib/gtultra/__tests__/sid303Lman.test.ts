@@ -78,7 +78,7 @@ async function trace(cells: Cells = [
 
 const onsets = (f: Frame[], voice: number) => f.flatMap((x, i) => (i > 0 && (x.ctl[voice] & 1) && !(f[i - 1].ctl[voice] & 1) ? [i] : []));
 const gateRun = (f: Frame[], voice: number, from: number) => { let n = 0; while (f[from + n] && f[from + n].ctl[voice] & 1) n++; return n; };
-const GATES = [1, 1, 3]; // Hat, Tick, Soft gate frames
+const GATES = [2, 1, 3]; // Hat, Tick, Soft gate frames (Hat holds its gate one table row: its release now comes from the wave table)
 const hex = (n: number) => n.toString(16).toUpperCase().padStart(2, '0');
 
 describe('LMan replication (8580, 50 Hz trace)', () => {
@@ -134,7 +134,9 @@ describe('LMan replication (8580, 50 Hz trace)', () => {
     // (a $00 note byte on the delay row did that), and the envelope is one decay (sustain 0) that the gate-off keeps.
     for (let i = k + 1; i < Math.min(k + 20, f.length - 1); i++) expect(f[i + 1].freq[1]).toBeLessThanOrEqual(f[i].freq[1]);
     // Decay/release 9 (was 7: 36% after 50 ms, the kick half as loud as the 303 over 120 ms).
-    expect([f[k].ad[1], f[k].sr[1]]).toEqual([0x09, 0x09]);
+    // Release 9 runs from the wave table (gate held, decay 9 = the same curve), so the note-init frame writes SR $00:
+    // a release period on that frame wrapped the attack counter and made the hit 1.7 frames late against the 303.
+    expect([f[k].ad[1], f[k].sr[1]]).toEqual([0x09, 0x00]);
     const hats = onsets(f, 2);
     console.log('hats', hats.map((h) => f.slice(h - 1, h + 5).map((x) => `${hex(x.ctl[2])}/${hex(x.ad[2])}${hex(x.sr[2])}`).join(' ')).join(' | '));
     expect(hats.map((h) => f[h - 1].ctl[2])).toEqual([0x08, 0x08, 0x08]); // every hat starts from the test bit
@@ -171,9 +173,9 @@ describe('808_Love drum techniques, our values (8580, 50 Hz trace)', () => {
     expect(f[t - 1].ctl[0]).toBe(0x08);
     expect(f.slice(t, t + 4).map((x) => x.ctl[0])).toEqual([0x11, 0x11, 0x11, 0x10]);
     expect([near(f[t].freq[0], pal('G5')), near(f[t + 1].freq[0], pal('C5'))]).toEqual([true, true]);
-    expect(f.slice(n, n + 3).map((x) => x.ctl[1])).toEqual([0x81, 0x81, 0x80]);
+    expect(f.slice(n, n + 3).map((x) => x.ctl[1])).toEqual([0x81, 0x81, 0x81]); // release from the table: gate held, decay = release
     expect([near(f[n].freq[1], pal('D7')), near(f[n + 1].freq[1], pal('A6'))]).toEqual([true, true]);
-    expect([f[t].ad[0], f[t].sr[0], f[n].ad[1], f[n].sr[1]]).toEqual([0x26, 0x01, 0x05, 0x05]);
+    expect([f[t].ad[0], f[t].sr[0], f[n].ad[1], f[n].sr[1]]).toEqual([0x26, 0x00, 0x05, 0x00]); // release nibbles move to the wave table (SR $00 on the note-init frame)
     expect(f.slice(t, t + 4).every((x) => (x.resRoute & 3) === 0)).toBe(true);
   }, 30000);
 
@@ -181,7 +183,7 @@ describe('808_Love drum techniques, our values (8580, 50 Hz trace)', () => {
     const f = await trace(KIT808);
     const c = onsets(f, 0)[1];
     console.log('clap', show(f, 0, c, 5));
-    expect(f.slice(c - 1, c + 4).map((x) => x.ctl[0])).toEqual([0x08, 0x81, 0x89, 0x81, 0x80]);
+    expect(f.slice(c - 1, c + 4).map((x) => x.ctl[0])).toEqual([0x08, 0x81, 0x89, 0x81, 0x81]);
     expect([near(f[c].freq[0], pal('A6')), near(f[c + 2].freq[0], pal('F6'))]).toEqual([true, true]);
     expect(f[c].resRoute).toBe(0xd1);
     expect(f[c].mode & 0xf0).toBe(0x40);

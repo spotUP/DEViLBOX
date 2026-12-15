@@ -167,3 +167,29 @@ export function measureDrums(m: M, c: M['cwrap']): { kick: DrumLevel; clap: Drum
   };
   return { kick: level(8), clap: level(12) };
 }
+
+/** Per drum and hat hit of the first two positions: frames from the note-init frame (the frame the 303 note starts,
+ *  where the kit writes its test-bit first wave $08) to the first stem sample above 0.05. */
+export function measureDrumOnsets(m: M, c: M['cwrap']): number[] {
+  c('gt_enable_stems', null, ['number'])(1);
+  const stem = c('gt_get_stem', 'number', ['number', 'number']);
+  const regs = c('gt_get_sid_registers', 'number', ['number']);
+  const render = c('gt_render_audio', null, ['number', 'number', 'number']);
+  const L = m._malloc(FRAME * 4), R = m._malloc(FRAME * 4);
+  c('gt_play', null, ['number', 'number', 'number'])(0, 0, 0);
+  const ctrl: number[][] = [], first: number[][] = [];
+  for (let f = 0; f < ROWS * TEMPO * 2; f++) {
+    render(L, R, FRAME);
+    const F = new Float32Array(m.HEAPU8.buffer), rp = regs(0);
+    ctrl.push([1, 2].map(v => m.HEAPU8[rp + 7 * v + 4]));
+    first.push([1, 2].map(v => { const o = stem(v, 0) >> 2; const i = F.subarray(o, o + FRAME).findIndex(x => Math.abs(x) > 0.05); return i < 0 ? Infinity : i / FRAME; }));
+  }
+  c('gt_enable_stems', null, ['number'])(0);
+  const out: number[] = [];
+  [0, 1].forEach(v => ctrl.forEach((x, f) => {
+    if (!f || f > ctrl.length - TEMPO || x[v] !== 0x08 || ctrl[f - 1][v] === 0x08) return; // the first frame carries the last run's registers
+    const j = first.slice(f).findIndex(y => y[v] < Infinity);
+    out.push(j < 0 ? Infinity : Math.round((j + first[f + j][v]) * 100) / 100);
+  }));
+  return out;
+}
