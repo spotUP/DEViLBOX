@@ -1075,7 +1075,7 @@
     "rowBg": "#000000",
     "rowAltBg": "#0d0d0d",
     "rowAltBg2": null,
-    "cursorRowBg": "#6c6c6c",
+    "cursorRowBg": "#444444",
     "cursorRowText": "#ffffff",
     "cursorBg": "#a1ffa1",
     "cursorText": "#000000",
@@ -1085,7 +1085,7 @@
     "effect": "#cacaca",
     "effectParam": "#cacaca",
     "rowNumber": "#959595",
-    "rowNumberBeat": "#ff6d6d",
+    "rowNumberBeat": "#ffffff",
     "separator": null,
     "channelHeaderBg": "#000000",
     "channelHeaderText": "#ffffff"
@@ -1093,11 +1093,12 @@
    "shot": "shots/goattracker-2.jpg",
    "shotSource": "https://commons.wikimedia.org/wiki/File:GoatTracker_shot.png",
    "chrome": {
-    "panel": "#adadad",
-    "bevelLight": "#adadad",
-    "bevelDark": "#adadad",
+    "panel": "#000000",
+    "text": "#ffffff",
+    "bevelLight": "#959595",
+    "bevelDark": "#444444",
     "font": "vga",
-    "source": "Measured 2026-12-09 by PIL on shots/goattracker-2.jpg, colours quantised to 3 bits per channel, reported value = most common exact colour in the bin. Panel = largest non-black chrome colour; edges = 1px runs of >=6 same-colour pixels adjacent to panel pixels, direction by top-left vs bottom-right share. flat: no consistent light/dark edge direction around the panel (light and dark edge pixels split ~50/50 between top-left and bottom-right sides, or one edge colour absent), bevels set equal to panel. Coordinates (first pixel found): panel #adadad@(34,50); font vga."
+    "source": "Owner 2026-12-16 (THEME-GTULTRA-FIX): the original black GT2 screen, panel #000000 with white text (CTITLE), raised edges in its own greys (#959595 CNORMAL light, #444444 C64 dark grey dark). Cursor row softened #6c6c6c -> #444444 and beat row numbers #ff6d6d -> #ffffff (owner: green or white, not red). The earlier PIL panel #adadad was a text colour: the method skipped black panels. Earlier: Measured 2026-12-09 by PIL on shots/goattracker-2.jpg, colours quantised to 3 bits per channel, reported value = most common exact colour in the bin. Panel = largest non-black chrome colour; edges = 1px runs of >=6 same-colour pixels adjacent to panel pixels, direction by top-left vs bottom-right share. flat: no consistent light/dark edge direction around the panel (light and dark edge pixels split ~50/50 between top-left and bottom-right sides, or one edge colour absent), bevels set equal to panel. Coordinates (first pixel found): panel #adadad@(34,50); font vga."
    }
   },
   {
@@ -1137,11 +1138,12 @@
    "shotSource": "https://github.com/Chordian/sidfactory2/blob/master/screenshot.png",
    "shotNote": "no screenshot obtained",
    "chrome": {
-    "panel": "#404040",
+    "panel": "#202020",
+    "text": "#888888",
     "bevelLight": "#404040",
-    "bevelDark": "#404040",
+    "bevelDark": "#000000",
     "font": "vga",
-    "source": "Measured 2026-12-09 by PIL on shots/sid-factory-ii.jpg, colours quantised to 3 bits per channel, reported value = most common exact colour in the bin. Panel = largest non-black chrome colour; edges = 1px runs of >=6 same-colour pixels adjacent to panel pixels, direction by top-left vs bottom-right share. flat: no consistent light/dark edge direction around the panel (light and dark edge pixels split ~50/50 between top-left and bottom-right sides, or one edge colour absent), bevels set equal to panel. Coordinates (first pixel found): panel #404040@(8,20); font vga."
+    "source": "Owner 2026-12-16: panel and text are the card chrome (ScreenEdit.InfoRect DarkerGrey with LightGrey text, default.ini); bevels are DarkGrey and Black from the same scheme. The PIL panel #404040 was the side-list background. Measured 2026-12-09 by PIL on shots/sid-factory-ii.jpg, colours quantised to 3 bits per channel, reported value = most common exact colour in the bin. Panel = largest non-black chrome colour; edges = 1px runs of >=6 same-colour pixels adjacent to panel pixels, direction by top-left vs bottom-right share. flat: no consistent light/dark edge direction around the panel (light and dark edge pixels split ~50/50 between top-left and bottom-right sides, or one edge colour absent), bevels set equal to panel. Coordinates (first pixel found): panel #404040@(8,20); font vga."
    }
   },
   {
@@ -1878,8 +1880,11 @@
    "shotSource": "https://www.youtube.com/watch?v=gjlIN6ehqqI (frame at 40% of the video)",
    "chrome": {
     "panel": "#000000",
+    "text": "#ffffff",
+    "bevelLight": "#6c6c6c",
+    "bevelDark": "#444444",
     "font": "vga",
-    "source": "Measured 2026-12-09 by PIL on shots/cheesecutter.jpg, colours quantised to 3 bits per channel, reported value = most common exact colour in the bin. Panel = largest non-black chrome colour; edges = 1px runs of >=6 same-colour pixels adjacent to panel pixels, direction by top-left vs bottom-right share. flat: no consistent light/dark edge direction around the panel (light and dark edge pixels split ~50/50 between top-left and bottom-right sides, or one edge colour absent), bevels set equal to panel. Coordinates (first pixel found): panel #696969@(68,0); font vga. 2026-12-13: panel set to #000000 (the original screen body is black; #696969 is only the title strip, and green labels were unreadable on it)."
+    "source": "Owner 2026-12-16: bevels are Pepto grey and dark grey (GoatTracker family look, visible bevels on black chrome). Measured 2026-12-09 by PIL on shots/cheesecutter.jpg, colours quantised to 3 bits per channel, reported value = most common exact colour in the bin. Panel = largest non-black chrome colour; edges = 1px runs of >=6 same-colour pixels adjacent to panel pixels, direction by top-left vs bottom-right share. flat: no consistent light/dark edge direction around the panel (light and dark edge pixels split ~50/50 between top-left and bottom-right sides, or one edge colour absent), bevels set equal to panel. Coordinates (first pixel found): panel #696969@(68,0); font vga. 2026-12-13: panel set to #000000 (the original screen body is black; #696969 is only the title strip, and green labels were unreadable on it)."
    }
   },
   {
@@ -1914,6 +1919,14 @@
     "separator": null,
     "channelHeaderBg": "#000000",
     "channelHeaderText": "#70a4b2"
+   },
+   "chrome": {
+    "panel": "#000000",
+    "text": "#70a4b2",
+    "bevelLight": "#6c6c6c",
+    "bevelDark": "#444444",
+    "font": "vga",
+    "source": "Owner 2026-12-16: panel and text are the card chrome (Pepto black and cyan); bevels are Pepto grey and dark grey for the GoatTracker family look, not measured."
    },
    "shot": "shots/sid-wizard.png",
    "shotSource": "https://a.fsdn.com/con/app/proj/sid-wizard/screenshots/SW-1.7-screenshot.png"
@@ -6331,17 +6344,22 @@
    "font": "pet",
    "chrome": "#000000",
    "chromeText": "#ffffff",
+   "btnBg": "#000000",
+   "btnBorder": "#959595",
+   "labelText": "#a1ffa1",
+   "sideBg": "#0d0d0d",
+   "scope": "#a1ffa1",
    "bg": "#000000",
    "alt": "#060606",
    "beat": "#0d0d0d",
-   "cur": "#6c6c6c",
+   "cur": "#444444",
    "curText": "#ffffff",
    "note": "#959595",
    "ins": "#959595",
    "vol": "#cacaca",
    "fx": "#cacaca",
    "num": "#959595",
-   "numBeat": "#ff6d6d",
+   "numBeat": "#ffffff",
    "head": "#000000",
    "headText": "#ffffff"
   },
@@ -6352,6 +6370,7 @@
    "font": "pet",
    "chrome": "#202020",
    "chromeText": "#888888",
+   "labelText": "#888888",
    "sideBg": "#404040",
    "btnBg": "#000000",
    "btnBorder": "#404040",
@@ -7241,6 +7260,8 @@
    "font": "pet",
    "chrome": "#000000",
    "chromeText": "#ffffff",
+   "btnBg": "#000000",
+   "btnBorder": "#6c6c6c",
    "bg": "#000000",
    "alt": "#000000",
    "beat": "#000000",
@@ -7266,6 +7287,8 @@
    "font": "pet",
    "chrome": "#000000",
    "chromeText": "#70a4b2",
+   "btnBg": "#000000",
+   "btnBorder": "#6c6c6c",
    "bg": "#000000",
    "alt": "#000000",
    "beat": "#000000",

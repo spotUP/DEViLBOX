@@ -17,7 +17,8 @@
 import type { ThemeSnapshot } from '@engine/renderer/worker-types';
 import type { Theme, ThemeColors } from './useThemeStore';
 import { FORMAT_THEME_PALETTES } from '@generated/formatThemePalettes';
-import { readableColors } from './themeContrast';
+import { readableColors, TEXT_CONTRAST } from './themeContrast';
+import { contrastRatio } from '@/components/ui/controlColor';
 import { DEVICE_LOOKS } from './deviceLooks';
 import { withCardLooks } from './cardLooks';
 import { pt23LookFormats, withPt23Layout } from './pt23Look';
@@ -185,7 +186,9 @@ function chromeColors(d: FormatThemeDescriptor): Partial<ThemeColors> {
     out.text = text;
     out.textSecondary = text;
     const [p, t] = [rgb(panel), rgb(text)];
-    out.textMuted = snap(`#${t.map((c, i) => Math.round((c * 2 + p[i]) / 3).toString(16).padStart(2, '0')).join('')}`);
+    // Muted text: two thirds text, one third panel, stepped toward the text until it reads at 4.5:1 on the panel (disabled labels stay legible).
+    const mix = (w: number) => snap(`#${t.map((c, i) => Math.round(c * w + p[i] * (1 - w)).toString(16).padStart(2, '0')).join('')}`);
+    out.textMuted = [8, 9, 10, 11, 12].map((n) => mix(n / 12)).find((c) => contrastRatio(c, panel) >= TEXT_CONTRAST) ?? text;
   }
   const caret = hex(d.roles?.cursorBg);
   if (caret) {

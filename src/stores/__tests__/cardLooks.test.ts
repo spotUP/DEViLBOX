@@ -263,8 +263,8 @@ describe('card looks', () => {
   });
 
   it('rims the painted knob in the text ink when the bevel is flat, so it does not vanish into the panel', () => {
-    // GoatTracker 2: panel and both bevel inks are #adadad (owner GTU-THEME-KNOBS-BROKEN, 2026-12-15).
-    expect(formatThemeRegistry.platforms['goattracker-2'].layers?.cssVars?.['--ft-knob-rim']).toBe('var(--color-text)');
+    // GoatTracker 2 had panel and both bevel inks #adadad (GTU-THEME-KNOBS-BROKEN); since THEME-PALETTE-ALL its bevels differ, so no rim.
+    expect(formatThemeRegistry.platforms['goattracker-2'].layers?.cssVars?.['--ft-knob-rim']).toBeUndefined();
     for (const [slug, t] of Object.entries(formatThemeRegistry.platforms)) {
       const v = t.layers?.cssVars ?? {};
       if (!t.layers?.treatments?.includes('bevel')) continue;

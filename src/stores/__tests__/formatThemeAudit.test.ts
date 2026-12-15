@@ -1,0 +1,50 @@
+/**
+ * Audit of every registered format look (THEME-PALETTE-ALL, owner 2026-12-16): flat bevels, unset card keys,
+ * and text / scope contrast, read from the resolved theme the app shows.
+ * AUDIT_OUT=<file> writes the per-look table (markdown) for
+ * thoughts/shared/design/editor-palettes/format-theme-audit-2026-12-16.md; a rerun shows what remains.
+ */
+import { writeFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { contrastRatio } from '@components/ui/controlColor';
+import { formatThemeRegistry, resolveTheme } from '../formatTheme';
+import { modernTheme } from '../useThemeStore';
+
+const CARD_KEYS = { btnBg: '--ft-btn-bg', btnBorder: '--ft-btn-border', scope: '--ft-scope-trace', sideBg: '--ft-side-bg', labelText: '--ft-label-text' } as const;
+const HEX = /^#[0-9a-f]{6}$/i;
+
+function flagsOf(slug: string): string[] {
+  const key = Object.entries(formatThemeRegistry.formats).find(([, f]) => f.platform === slug)?.[0];
+  if (!key) return ['(no format key)'];
+  const t = resolveTheme(modernTheme, modernTheme, { formatThemesEnabled: true, activeFormatKeys: [key] }, formatThemeRegistry);
+  const v = t.layers?.cssVars ?? {}, c = t.colors, panel = c.bgSecondary.toLowerCase();
+  const flags: string[] = [];
+  const light = (v['--ft-bevel-light'] ?? c.borderLight).toLowerCase(), dark = (v['--ft-bevel-dark'] ?? c.border).toLowerCase();
+  if (light === dark && dark === panel) flags.push('flat bevel');
+  else if (light === panel || dark === panel) flags.push('half bevel');
+  for (const [name, cssVar] of Object.entries(CARD_KEYS)) if (!v[cssVar]) flags.push(`no ${name}`);
+  const label = v['--ft-label-text'] ?? c.text;
+  if (HEX.test(label) && contrastRatio(label, panel) < 4.5) flags.push(`label ${contrastRatio(label, panel).toFixed(1)}`);
+  if (contrastRatio(c.textMuted, panel) < 4.5) flags.push(`muted ${contrastRatio(c.textMuted, panel).toFixed(1)}`);
+  // TrackScopesStrip: a trace without a panel frame draws on the pattern's row colour, a framed one on the panel.
+  const trace = v['--ft-scope-trace'];
+  const scopeBg = t.layers?.treatments?.includes('panelFrame') ? panel : c.trackerRowEven;
+  if (trace && HEX.test(trace) && HEX.test(scopeBg) && contrastRatio(trace, scopeBg) < 3) flags.push(`scope ${contrastRatio(trace, scopeBg).toFixed(1)}`);
+  return flags;
+}
+
+const GT_FAMILY = ['goattracker-2', 'sid-factory-ii', 'cheesecutter', 'sid-wizard'];
+
+describe('format theme audit', () => {
+  const rows = Object.keys(formatThemeRegistry.platforms).sort().map((slug) => [slug, flagsOf(slug)] as const);
+
+  it('writes the table when AUDIT_OUT is set', () => {
+    if (!process.env.AUDIT_OUT) return;
+    const table = ['| theme | flags | fixed |', '|---|---|---|', ...rows.map(([s, f]) => `| ${s} | ${f.join(', ') || '-'} | ${f.length ? 'no' : 'yes'} |`)];
+    writeFileSync(process.env.AUDIT_OUT, `${table.join('\n')}\n`);
+  });
+
+  it.each(GT_FAMILY)('%s has real bevels, every card key and readable text and scope', (slug) => {
+    expect(rows.find(([s]) => s === slug)?.[1]).toEqual([]);
+  });
+});

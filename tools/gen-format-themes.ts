@@ -118,7 +118,9 @@ for (const raw of cards) {
     // ProTracker 2.3 has its own frame, bars and shadow (pt23Look.ts); a frame pair here would raise its sunken pattern.
     const keys = { ...(raw.grid ? { grid: raw.grid } : {}), ...(raw.grad ? { grad: raw.grad } : {}), ...(slug === 'protracker-2-3' ? {} : { ...(ch.font ? { font: chromeFont(ch.font) } : {}), ...(raw.bevel ? { bevel: raw.bevel } : ch.bevelLight && ch.bevelDark ? { bevel: [ch.bevelLight, ch.bevelDark] } : {}), ...frameKeys(ch), ...(raw.shadow ?? ch.textShadow ? { shadow: raw.shadow ?? ch.textShadow } : {}),
       // Card-only keys (buttons, labels, side panel, scope); grid, grad, font and bevel come from above (the card's own bevel wins over its chrome pair, as the mock draws it).
-      ...Object.fromEntries(Object.entries(STRUCTURE).flatMap(([from, to]) => (!['grid', 'grad', 'font', 'bevel'].includes(from) && raw[from] !== undefined ? [[to, raw[from]]] : []))) }) };
+      ...Object.fromEntries(Object.entries(STRUCTURE).flatMap(([from, to]) => (!['grid', 'grad', 'font', 'bevel'].includes(from) && raw[from] !== undefined ? [[to, raw[from]]] : []))),
+      // Scope trace: the card's own, else the editor's note colour, the same default fallback and device cards get (cardLooks.ts platform()).
+      ...(raw.scope === undefined && platforms[slug].roles.note ? { scope: platforms[slug].roles.note } : {}) }) };
     if (Object.keys(keys).length) cardStructures[slug] = keys;
     continue;
   }
