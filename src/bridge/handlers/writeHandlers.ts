@@ -3324,7 +3324,8 @@ export async function exportNative(_params: Record<string, unknown>): Promise<Re
 
     return {
       ok: true,
-      format: trackerState.patterns[0]?.importMetadata?.sourceFormat ?? fmt.editorMode,
+      // The written file's own type (MaxTrax keeps sourceFormat 'MOD' for note math but writes MXTX bytes).
+      format: result.filename.split('.').pop()?.toUpperCase() ?? fmt.editorMode,
       filename: result.filename,
       sizeBytes: result.data.byteLength,
       warnings: result.warnings,

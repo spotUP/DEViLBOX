@@ -15,7 +15,7 @@
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig } from '@/types';
 import { parseMaxTrax, isMaxTraxFormat, decodeMaxTraxSamples, type MaxTraxData } from './maxtrax/maxtraxFormat';
-import { deriveGrid, typeNoteAt } from '@/lib/maxtrax/maxtraxGrid';
+import { deriveGrid, typeNoteAt, patchAtEvents, setNotePatch } from '@/lib/maxtrax/maxtraxGrid';
 import type { MaxTraxGrid, GridNoteCell } from '@/lib/maxtrax/maxtraxGrid.types';
 import { createSamplerInstrument } from './AmigaUtils';
 import { songNameFromFilename } from '../songNameFromFilename';
@@ -29,6 +29,21 @@ const MAXTRAX_TICKS_PER_ROW = 24;
 /** The score the grid shows: the first one with real note events. */
 function maxTraxDisplayScoreIndex(data: MaxTraxData): number {
   return Math.max(0, data.scores.findIndex((s) => s.events.some((e) => e.command >= 1 && e.command < 0x80)));
+}
+
+/**
+ * Instrument ids of the bank: a patch is instrument patch + 1; a patch outside the bank shows the first instrument.
+ * `toPatch` is the inverse for a bank instrument, null for anything else (the engine instrument, 0).
+ */
+function maxTraxPatchIds(data: MaxTraxData) {
+  const sampleIds = decodeMaxTraxSamples(data).map((s) => s.number + 1);
+  const firstId = sampleIds[0] ?? 1;
+  const ids = new Set(sampleIds);
+  return {
+    sampleIds,
+    toId: (patch: number) => (ids.has(patch + 1) ? patch + 1 : firstId),
+    toPatch: (id: number) => (ids.has(id) ? id - 1 : null),
+  };
 }
 
 /**
@@ -53,17 +68,30 @@ function maxTraxDisplayCells(grid: MaxTraxGrid): { column: number; row: number; 
  */
 export function applyMaxTraxGridEdits(data: MaxTraxData, original: MaxTraxData, patterns: TrackerSong['patterns']): { data: MaxTraxData; warnings: string[] } {
   const scoreIndex = maxTraxDisplayScoreIndex(original);
-  const was = new Map(maxTraxDisplayCells(deriveGrid(original.scores[scoreIndex] ?? { events: [] }, MAXTRAX_TICKS_PER_ROW)).map((c) => [`${c.column}:${c.row}`, c.note]));
+  const originalScore = original.scores[scoreIndex] ?? { events: [] };
+  const originalPatches = patchAtEvents(originalScore);
+  const { toId, toPatch } = maxTraxPatchIds(original);
+  const was = new Map(maxTraxDisplayCells(deriveGrid(originalScore, MAXTRAX_TICKS_PER_ROW)).map((c) =>
+    [`${c.column}:${c.row}`, { note: c.note, instrument: c.on ? toId(originalPatches[c.on.eventIndex]) : 0 }]));
   const warnings: string[] = [];
   let score = data.scores[scoreIndex];
   if (!score) return { data, warnings };
   patterns.forEach((pat, p) => pat.channels.forEach((chn, column) => chn.rows.forEach((cell, r) => {
     const row = p * ROWS_PER_PATTERN + r;
     const note = cell?.note ?? 0;
-    if (note === (was.get(`${column}:${row}`) ?? 0)) return;
-    const next = note >= 1 && note <= 96 ? typeNoteAt(score!, deriveGrid(score!, MAXTRAX_TICKS_PER_ROW), column, row, note) : null;
-    if (next) score = next;
-    else warnings.push(`MaxTrax: the edit at pattern ${p}, voice ${column + 1}, row ${r} has no score event to become and was not exported`);
+    const instrument = cell?.instrument ?? 0;
+    const prev = was.get(`${column}:${row}`);
+    const noteEdited = note !== (prev?.note ?? 0);
+    if (!noteEdited && (instrument === 0 || instrument === (prev?.instrument ?? 0))) return;
+    if (noteEdited) {
+      const next = note >= 1 && note <= 96 ? typeNoteAt(score!, deriveGrid(score!, MAXTRAX_TICKS_PER_ROW), column, row, note) : null;
+      if (!next) { warnings.push(`MaxTrax: the edit at pattern ${p}, voice ${column + 1}, row ${r} has no score event to become and was not exported`); return; }
+      score = next;
+    }
+    // The cell's instrument is the patch its note plays: a bank instrument becomes a program change (patch = id - 1).
+    const patch = toPatch(instrument);
+    const on = patch === null ? undefined : deriveGrid(score!, MAXTRAX_TICKS_PER_ROW).noteCells.find((c) => c.kind === 'noteOn' && c.column === column && c.row === row);
+    if (on) score = setNotePatch(score!, on.eventIndex, patch!);
   })));
   if (score === data.scores[scoreIndex]) return { data, warnings };
   return { data: { ...data, scores: data.scores.map((s, i) => (i === scoreIndex ? score! : s)) }, warnings };
@@ -132,22 +160,14 @@ export function parseMaxTraxFile(buffer: ArrayBuffer, filename: string): Tracker
     instruments.push({ id: 1, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0 } as InstrumentConfig);
   }
 
-  // MaxTraxSynth control instrument — gives NativeEngineRouting a handle to wire
-  // the WASM engine. High ID (255) avoids collision with sample IDs (which start at 1).
-  instruments.push({ id: 255, name: 'MaxTrax Engine', type: 'synth' as const, synthType: 'MaxTraxSynth' as const, effects: [], volume: 0, pan: 0 } as InstrumentConfig);
-  const validIds = new Set(instruments.map((i) => i.id));
-  const firstId = instruments[0].id;
-  const patchToId = (patch: number): number => (validIds.has(patch + 1) ? patch + 1 : firstId);
-
-  // Pre-compute the active patch (program) for each event index via a single linear pass.
-  // Program change (0xC0) sets the patch for its channel; all later notes on that channel
-  // see the new patch. The returned array is indexed by event index.
-  const channelPatch = new Array(16).fill(0);
-  const patchAtEvent: number[] = score.events.map((ev) => {
-    const ch = ev.data & 0x0f;
-    if (ev.command === 0xc0) channelPatch[ch] = ev.stopTime & 0xff;
-    return channelPatch[ch];
-  });
+  // MaxTraxSynth control instrument — gives NativeEngineRouting a handle to wire the WASM engine. It takes the highest
+  // free id in the store's 1-128 range: the store renumbers anything above 128 to the lowest free id, which is patch
+  // 0's id (1), so a note typed with it came back as another instrument.
+  let engineId = 128;
+  while (instruments.some((i) => i.id === engineId)) engineId--;
+  instruments.push({ id: engineId, name: 'MaxTrax Engine', type: 'synth' as const, synthType: 'MaxTraxSynth' as const, effects: [], volume: 0, pan: 0 } as InstrumentConfig);
+  const patchToId = maxTraxPatchIds(data).toId;
+  const patchAtEvent = patchAtEvents(score);
 
   for (const c of maxTraxDisplayCells(grid)) {
     const cell = patterns[Math.floor(c.row / ROWS_PER_PATTERN)]?.channels[c.column]?.rows[c.row % ROWS_PER_PATTERN];

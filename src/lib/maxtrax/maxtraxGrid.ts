@@ -181,3 +181,37 @@ export function typeNoteAt(score: MaxTraxScore, grid: MaxTraxGrid, columnIndex: 
   if (cells.length > 0) return null;
   return insertNote(score, { absTick: row * grid.ticksPerRow, pitch, velocity: TYPED_NOTE_VELOCITY, channel: column.channel, duration: grid.ticksPerRow });
 }
+
+const CMD_PROGRAM = 0xc0;
+
+/** The patch each event's channel has when the event plays: a program change (0xC0, patch in stopTime's low byte,
+ * max.asm:1476-1487) sets it for its channel from that event on; every channel starts on patch 0. */
+export function patchAtEvents(score: MaxTraxScore): number[] {
+  const channelPatch = new Array<number>(16).fill(0);
+  return score.events.map((ev) => {
+    const ch = ev.data & 0x0f;
+    if (ev.command === CMD_PROGRAM) channelPatch[ch] = ev.stopTime & 0xff;
+    return channelPatch[ch];
+  });
+}
+
+/**
+ * Make the note at eventIndex play `patch`: a program change goes in front of it at the same tick, and when a later
+ * note on that channel played the old patch, a program change back to it goes in front of that note, so no other
+ * note changes sound.
+ */
+export function setNotePatch(score: MaxTraxScore, eventIndex: number, patch: number): MaxTraxScore {
+  const before = patchAtEvents(score);
+  const old = before[eventIndex];
+  if (old === patch) return score;
+  const ch = score.events[eventIndex].data & 0x0f;
+  const nextNote = score.events.findIndex((e, i) => i > eventIndex && e.command <= NOTE_MAX && (e.data & 0x0f) === ch);
+  const progAt = (events: MaxTraxEvent[], at: number, p: number) => {
+    events.splice(at, 0, { command: CMD_PROGRAM, data: ch, startTime: events[at].startTime, stopTime: p & 0xff });
+    events[at + 1].startTime = 0;
+  };
+  const events = cloneEvents(score);
+  if (nextNote >= 0 && before[nextNote] === old) progAt(events, nextNote, old);
+  progAt(events, eventIndex, patch);
+  return { events };
+}
