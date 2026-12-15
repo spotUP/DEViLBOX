@@ -9,9 +9,11 @@ import { DEVILFISH_PRESETS, type DevilFishConfig } from '../sid303DevilFish';
 import { buildDemoSong, SONG_DIR, tracePositions, type DemoSection } from './sid303DemoSongBuilder';
 
 const SONG = join(SONG_DIR, 'sid303-devilfish.sng');
-// Devil Fish Classic resonance, but a brighter cutoff, more envelope and strong accent: on Classic's dark knobs
-// (cutoff 8/255, accent 0.3) the accent decay and sweeps barely open the filter and cannot be heard.
-const BASE: Sid303Config = { ...DEFAULT_SID303, ...DEVILFISH_PRESETS[0].knobs, cutoff: 40 / 255, envMod: 0.5, accent: 0.85 };
+// Devil Fish Classic knobs (cutoff 8/255 = 368 Hz on the 8580, envelope 0.3, accent 0.3, decay 0.35): the accent
+// peaks at register 84 (about 3.7 kHz), so a full accent sweep (+128) still rises 1.4 octaves to 212 (9.5 kHz).
+// Owner: "no sweeps, every pattern sounds the same" with cutoff 40/255, envelope 0.5, accent 0.85: the accent
+// already peaked at 213 and every sweep clipped at 255 after 42 registers (9.5 to 11 kHz).
+const BASE: Sid303Config = { ...DEFAULT_SID303, ...DEVILFISH_PRESETS[0].knobs };
 // Every feature off: the accent decays like a normal note, no sweep, no soft attack, no filter modulation.
 const OFF: DevilFishConfig = { accentDecay: BASE.decay, accentSweep: 0, sweepSpeed: 'normal', softAttack: 0, filterFm: 0 };
 const df = (name: string, d: Partial<DevilFishConfig>): DemoSection => ({ name, cfg: { ...BASE, devilFish: { ...OFF, ...d } } });
@@ -65,6 +67,11 @@ describe('SID 303 Devil Fish demo song', () => {
     expect([...sec(5).ad303].some(ad => ad >> 4 > 0)).toBe(true);
     expect([...sec(0).ad303].every(ad => ad >> 4 === 0)).toBe(true);
     expect(Math.max(...sec(8).cutoffs)).toBeGreaterThan(Math.max(...sec(0).cutoffs));
+    // Owner: "no sweeps". The sweep sections' accents must rise well past the plain accent peak, not clip at the top.
+    const peak = (s: number) => Math.max(...sec(s).cutoffs);
+    for (const s of [2, 3, 4]) expect([s, peak(s) - peak(0) >= 96]).toEqual([s, true]);
+    // The three speeds give three different trajectories (fast reaches the top first).
+    expect(new Set([2, 3, 4].map(s => sec(s).cutoffs.join())).size).toBe(3);
     // Owner: "microstutters" at positions 12-13. Filter Modulation only raises the cutoff over the plain 303: it used to
     // drop to register 0 every other frame (a 25 Hz chop at full resonance).
     expect(sec(6).cutoffs.every((v, i) => v >= sec(0).cutoffs[i])).toBe(true);
