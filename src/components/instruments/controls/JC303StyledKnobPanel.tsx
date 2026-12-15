@@ -25,6 +25,8 @@ interface JC303StyledKnobPanelProps {
   enabledParams?: ReadonlySet<string>;
   /** Renames control paramKeys (MIDI routing + live knob updates) for hosts that route elsewhere, e.g. cutoff -> sid303.cutoff. */
   paramKeys?: Readonly<Record<string, string>>;
+  /** Render Waveform as a Saw/Pulse switch instead of the blend knob, for hosts with only two waveforms (the SID 303). */
+  waveformSwitch?: boolean;
 }
 
 // Calibration constants from db303 source truth
@@ -270,6 +272,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
   headerActions,
   enabledParams,
   paramKeys,
+  waveformSwitch,
 }) => {
   const off = (key?: string) => !!enabledParams && (!key || !enabledParams.has(key));
   const pk = (key: string) => paramKeys?.[key] ?? key;
@@ -473,7 +476,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
 
         {/* --- ROW 1: CLASSIC Controls (Always Visible) --- */}
         <div style={style(40, 145, 65, 80)}><Knob disabled={off('tuning')} paramKey={pk('tuning')} value={config.tuning ?? 0.5} min={0} max={1} defaultValue={0.5} bipolar onChange={updateTuning} label="Tone" size="md" color="#ffcc00" formatValue={v => (v - 0.5 > 0 ? '+' : '') + Math.round((v - 0.5) * 100) + 'c'} /></div>
-        <div style={style(145, 140, 65, 100)}>
+        <div style={style(145, 145, 65, 100)}>
           <Knob disabled={off('cutoff')} paramKey={pk('cutoff')} value={config.filter.cutoff} min={0} max={1} defaultValue={0.5} onChange={(v) => updateFilter('cutoff', v)} label="Cutoff" size="md" color="#ffcc00" formatValue={v => Math.round(CUTOFF_MIN * Math.pow(CUTOFF_MAX / CUTOFF_MIN, v)) + ' Hz'} />
           <label className="flex items-center gap-1 justify-center mt-1 cursor-pointer">
             <Toggle disabled={off()} label="Wide Cutoff" value={config.devilFish?.extendedCutoff || false} onChange={(v) => updateDevilFish('extendedCutoff', v)} size="sm" hideLabel />
@@ -481,7 +484,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
           </label>
         </div>
         <div style={style(250, 145, 65, 80)}><Knob disabled={off('resonance')} paramKey={pk('resonance')} value={config.filter.resonance} min={0} max={1} defaultValue={0} onChange={(v) => updateFilter('resonance', v)} label="Reso" size="md" color="#ffcc00" formatValue={v => Math.round(v * 100) + '%'} /></div>
-        <div style={style(355, 140, 65, 100)}>
+        <div style={style(355, 145, 65, 100)}>
           <Knob disabled={off('envMod')} paramKey={pk('envMod')} value={config.filterEnvelope.envMod} min={0} max={1} defaultValue={0.5} onChange={(v) => updateFilterEnvelope('envMod', v)} label="EnvMod" size="md" color="#ffcc00" formatValue={v => Math.round(v * 100) + '%'} />
           <label className="flex items-center gap-1 justify-center mt-1 cursor-pointer">
             <Toggle disabled={off()} label="Wide Envelope Modulation" value={config.devilFish?.extendedEnvMod || false} onChange={(v) => updateDevilFish('extendedEnvMod', v)} size="sm" hideLabel />
@@ -529,7 +532,11 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
           {/* OSC Tab — Oscillator controls */}
           {effectiveTab === 'osc' && (
             <div className="flex items-center gap-3 h-full px-6">
-              <div style={{ width: '65px' }}><Knob disabled={off('waveform')} paramKey={pk('waveform')} value={config.oscillator.waveformBlend ?? (config.oscillator.type === 'square' ? 1 : 0)} min={0} max={1} defaultValue={0} onChange={(v) => updateOscillatorParam('waveformBlend', v)} label="Waveform" size="md" color="#06b6d4" formatValue={v => v < 0.05 ? 'SAW' : v > 0.95 ? 'SQR' : Math.round(v * 100) + '%'} /></div>
+              {waveformSwitch ? (
+                <div style={{ width: '65px' }} className="flex justify-center"><Toggle disabled={off('waveform')} value={(config.oscillator.waveformBlend ?? 0) >= 0.5} onChange={(on) => updateOscillatorParam('waveformBlend', on ? 1 : 0)} label={(config.oscillator.waveformBlend ?? 0) >= 0.5 ? 'Pulse' : 'Saw'} title="Waveform: off = Saw, on = Pulse" /></div>
+              ) : (
+                <div style={{ width: '65px' }}><Knob disabled={off('waveform')} paramKey={pk('waveform')} value={config.oscillator.waveformBlend ?? (config.oscillator.type === 'square' ? 1 : 0)} min={0} max={1} defaultValue={0} onChange={(v) => updateOscillatorParam('waveformBlend', v)} label="Waveform" size="md" color="#06b6d4" formatValue={v => v < 0.05 ? 'SAW' : v > 0.95 ? 'SQR' : Math.round(v * 100) + '%'} /></div>
+              )}
               <div style={{ width: '65px' }}><Knob disabled={off('pulseWidth')} paramKey={pk('pulseWidth')} value={config.oscillator.pulseWidth ?? 0} min={0} max={1} defaultValue={0} onChange={(v) => updateOscillatorParam('pulseWidth', v)} label="Pulse W" size="md" color="#06b6d4" formatValue={v => Math.round(50 + v * 49) + '%'} /></div>
               <div style={{ width: '65px' }}><Knob disabled={off('pitchToPw')} paramKey={pk('pitchToPw')} value={config.oscillator.pitchToPw ?? 0} min={0} max={1} defaultValue={0} onChange={(v) => updateOscillatorParam('pitchToPw', v)} label="P→PW" size="md" color="#06b6d4" formatValue={v => Math.round(v * 100) + '%'} /></div>
               <div style={{ width: '65px' }}><Knob disabled={off('subOscGain')} paramKey={pk('subOscGain')} value={config.oscillator.subOscGain ?? 0} min={0} max={1} defaultValue={0} onChange={(v) => updateOscillatorParam('subOscGain', v)} label="Sub Osc" size="md" color="#06b6d4" formatValue={v => Math.round(v * 100) + '%'} /></div>

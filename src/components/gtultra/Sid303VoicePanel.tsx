@@ -36,7 +36,7 @@ export const Sid303VoicePanel: React.FC = () => {
       </div>
       {/* key remounts the live-subscribed knobs per chip and after a song load re-centers them */}
       <JC303StyledKnobPanel key={`${sid}-${resets}`} config={sid303VoicePanelConfig(getSid303VoiceKnobs(sid), sid303ChipSet(sid))} onChange={onPanelChange}
-        enabledParams={SID303_VOICE_PANEL_PARAMS} paramKeys={SID303_VOICE_PARAM_KEYS} />
+        enabledParams={SID303_VOICE_PANEL_PARAMS} paramKeys={SID303_VOICE_PARAM_KEYS} waveformSwitch />
     </div>
   );
 };
