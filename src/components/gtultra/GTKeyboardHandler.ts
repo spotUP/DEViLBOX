@@ -18,6 +18,22 @@ import { notify } from '../../stores/useNotificationStore';
 import { gtCopy, gtPaste, gtDelete, gtTranspose, gtInsertRow, gtDeleteRow, gtInterpolate } from './GTBlockOperations';
 import { handleOriginalFormatKey } from '../tracker/originalFormatKeys';
 import { registerOriginalKeyOwner } from '@/lib/tracker/formatModeKeyOwnership';
+import { sid303LegatoCommand } from '@/lib/gtultra/sid303';
+
+/**
+ * SID 303 original mode: after an edit that may leave a note with no instrument, write the slide command on that row.
+ * `edits` are the [column, value] writes just sent: the store copy of the pattern refreshes asynchronously.
+ */
+function writeSid303Legato(engine: { setPatternCell(p: number, r: number, c: number, v: number): void } | null | undefined, patIdx: number, row: number, edits: Array<[number, number]>): void {
+  const stored = useGTUltraStore.getState().patternData.get(patIdx);
+  if (!stored || row * 4 + 3 >= stored.data.length) return;
+  const data = stored.data.slice();
+  for (const [col, v] of edits) data[row * 4 + col] = v;
+  const legato = sid303LegatoCommand({ length: stored.length, data }, row);
+  if (!legato) return;
+  engine?.setPatternCell(patIdx, row, 2, legato.command);
+  engine?.setPatternCell(patIdx, row, 3, legato.data);
+}
 
 // QWERTY → note offset (C-based, relative to current octave)
 const PIANO_MAP: Record<string, number> = {
@@ -158,6 +174,7 @@ export function useGTKeyboardHandler(active: boolean) {
             const patIdx = orderData ? orderData[state.playbackPos.position] : 0;
             engine?.setPatternCell(patIdx, cursor.row, 0, noteVal);
             engine?.setPatternCell(patIdx, cursor.row, 1, currentInstrument);
+            writeSid303Legato(engine, patIdx, cursor.row, [[0, noteVal], [1, currentInstrument]]);
             engine?.checkpointUndo(); // Finalize undo step
             // Refresh pattern data after edit
             state.refreshPatternData(patIdx);
@@ -391,6 +408,7 @@ export function useGTKeyboardHandler(active: boolean) {
         const orderData = state.orderData[cursor.channel];
         const patIdx = orderData ? orderData[state.playbackPos.position] : 0;
         engine?.setPatternCell(patIdx, cursor.row, cursor.column, 0);
+        writeSid303Legato(engine, patIdx, cursor.row, [[cursor.column, 0]]);
         engine?.checkpointUndo();
         state.refreshPatternData(patIdx);
         state.setCursor({ row: Math.min(cursor.row + editStep, state.patternLength) });

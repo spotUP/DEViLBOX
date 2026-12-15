@@ -42,6 +42,9 @@ export interface Sid303Config {
   devilFish?: DevilFishConfig;
   /** Acid mode: squelch and scream shaping (sid303AcidModes.ts). Absent = the plain 303. */
   acid?: AcidConfig;
+  /** Original 303 gate and slide (Zabutom): gate drops half a step before each new note, stays up into a slid note,
+   *  and a note entered with no instrument slides. Absent = the LMan gate (Gate Length knob). See SID303_ORIGINAL_GATETIMER. */
+  original?: boolean;
 }
 
 /**
@@ -188,7 +191,8 @@ export function compileSid303(cfg: Sid303Config, model: SidChipModel, voiceMask 
   // Measured by trace (sid303Lman.test.ts): a delay row of N keeps the gate open N + 2 frames.
   const hold = gateFrames > 2 ? [gateFrames - 2] : gateFrames === 2 ? [wave] : [];
   const heldRows: Sid303Rows = { left: [wave, 0xff], right: [0x80, 0x00] };
-  const gated: Sid303Rows = cfg.gateLength >= 1 ? heldRows : { left: [wave, ...hold, wave & 0xfe, 0xff], right: [0x80, ...hold.map(() => 0x80), 0x80, 0x00] };
+  // Original mode: the gatetimer drops the gate before each note (and skips that for a slid note), so the wave table only holds it.
+  const gated: Sid303Rows = cfg.gateLength >= 1 || cfg.original ? heldRows : { left: [wave, ...hold, wave & 0xfe, 0xff], right: [0x80, ...hold.map(() => 0x80), 0x80, 0x00] };
   const voice = (accent: boolean, held: boolean): Sid303Voice => ({
     ...(accent ? SID303_ADSR.accent : SID303_ADSR.normal), firstwave,
     wave: held ? heldRows : gated,
@@ -217,6 +221,25 @@ export function sid303Step(firstSlot: number, speedPtr: number, step: { accent?:
   };
 }
 
+/**
+ * Original mode: a note entered with an empty instrument column slides from the note before it (Zabutom).
+ * Returns the command 3 to write on that row when the last instrument above it in the pattern is a SID 303 set in
+ * original mode and the row's command is empty; undefined otherwise. Stock pattern data, so stock GoatTracker plays it.
+ * shortcut: looks only inside the pattern, so a first-row note does not slide from the previous pattern.
+ */
+export function sid303LegatoCommand(pattern: { length: number; data: Uint8Array }, row: number): { command: number; data: number } | undefined {
+  const d = pattern.data, at = row * 4;
+  if (d[at] < 0x60 || d[at] > 0xbc || d[at + 1] !== 0 || d[at + 2] !== 0) return undefined;
+  let inst = 0;
+  for (let r = row - 1; r >= 0 && !inst; r--) inst = d[r * 4 + 1];
+  for (let s = Math.max(1, inst - 3); inst && s <= inst; s++) {
+    if (!getSid303(s)?.cfg.original) continue;
+    const speedPtr = useGTUltraStore.getState().instrumentData[s]?.speedPtr ?? 0;
+    return speedPtr ? { command: 3, data: speedPtr } : undefined;
+  }
+  return undefined;
+}
+
 const KNOB_KEYS = ['cutoff', 'resonance', 'envMod', 'decay', 'accent', 'slideTime', 'gateLength'] as const;
 const hex2 = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).toUpperCase().padStart(2, '0');
 /**
@@ -228,7 +251,8 @@ const hex2 = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 255).toStri
  */
 export function sid303Names(cfg: Sid303Config, voice: number): [string, string, string, string] {
   const k = KNOB_KEYS.map(key => hex2(cfg[key]));
-  const wv = ((cfg.waveform === 'square' ? 4 : 0) | (voice & 3)).toString(16).toUpperCase();
+  // bit 3: original gate and slide; off leaves the names as they were before the toggle existed
+  const wv = ((cfg.original ? 8 : 0) | (cfg.waveform === 'square' ? 4 : 0) | (voice & 3)).toString(16).toUpperCase();
   return [`303L ${k.slice(0, 4).join('')}`, `303M ${k.slice(4).join('')}${wv}`, cfg.devilFish ? devilFishName(cfg.devilFish) : '303L Slide', cfg.acid ? acidName(cfg.acid) : '303M Slide'];
 }
 
@@ -249,7 +273,7 @@ function fromLegacyKnobs(old: Sid303Config, model: SidChipModel): Sid303Config {
 export function getSid303(firstSlot: number): { cfg: Sid303Config; voice: number; legacy: boolean } | undefined {
   const { instrumentData: data, sidModel } = useGTUltraStore.getState();
   const a = /^303(L?) ([0-9A-F]{8})$/.exec(data[firstSlot]?.name ?? '');
-  const b = /^303([AM]) ([0-9A-F]{6})([0-7])$/.exec(data[firstSlot + 1]?.name ?? '');
+  const b = /^303([AM]) ([0-9A-F]{6})([0-9A-F])$/.exec(data[firstSlot + 1]?.name ?? '');
   const legacy = a?.[1] === '' && b?.[1] === 'A';
   if (!a || !b || (!legacy && !(a[1] === 'L' && b[1] === 'M'))) return undefined;
   const bytes = (a[2] + b[2]).match(/../g)!.map(h => parseInt(h, 16) / 255);
@@ -257,6 +281,7 @@ export function getSid303(firstSlot: number): { cfg: Sid303Config; voice: number
   KNOB_KEYS.forEach((key, i) => { cfg[key] = bytes[i]; });
   const wv = parseInt(b[3], 16);
   cfg.waveform = wv & 4 ? 'square' : 'saw';
+  if (wv & 8) cfg.original = true;
   return { cfg: legacy ? fromLegacyKnobs(cfg, sidModel as SidChipModel) : cfg, voice: Math.min(2, wv & 3), legacy };
 }
 
@@ -322,6 +347,11 @@ export function createSid303(cfg: Sid303Config, voice = 0): { slot: number; spee
  *  audible; the filter envelope restarts from its table on every note, and gate length < 1 drops the gate
  *  from the wave table, so the next note still retriggers. */
 export const SID303_GATETIMER = 0x41;
+/** Original 303 gate: $80 = no hard restart; $40 clear = gate off 3 frames before the next note, half a step at
+ *  tempo 6, like the 303's half-step gate. The player skips that gate-off when the next note has command 3, so a slid
+ *  note is legato (gate held, no retrigger). Stock GoatTracker plays it the same. Tempo below 3 stops the song. */
+export const SID303_ORIGINAL_GATETIMER = 0x83;
+const sid303Gatetimer = (cfg: Sid303Config) => (cfg.original ? SID303_ORIGINAL_GATETIMER : SID303_GATETIMER);
 /** Gatetimer of drum kits saved before the hard restart (no gate-off, no hard restart). */
 const OLD_GATETIMER = 0x41;
 /** Drum kit gatetimer: hard restart (ADSR $0F00, gate off) two frames before every hit. Without it each hit starts
@@ -340,7 +370,7 @@ export function installSid303(firstSlot: number, cfg: Sid303Config, voice = 0): 
   const patch = compileSid303(cfg, model, voiceMask);
   let speedPtr = useGTUltraStore.getState().instrumentData[firstSlot]?.speedPtr ?? 0;
   patch.voices.forEach((v, i) => {
-    const a = writeGTVoice(firstSlot + i, v, patch.pulse, names[i]);
+    const a = writeGTVoice(firstSlot + i, v, patch.pulse, names[i], sid303Gatetimer(cfg));
     if (i === 0) {
       if (!speedPtr) {
         const t = a.readTable('speed');
@@ -502,7 +532,7 @@ export function upgradeSid303Instruments(): number[] {
     const known = getSid303(s);
     if (!known) continue;
     const want = compileSid303(known.cfg, useGTUltraStore.getState().sidModel as SidChipModel).voices;
-    if (known.legacy || want.some((v, i) => data[s + i]?.gatetimer !== SID303_GATETIMER || data[s + i]?.firstwave !== v.firstwave)) {
+    if (known.legacy || want.some((v, i) => data[s + i]?.gatetimer !== sid303Gatetimer(known.cfg) || data[s + i]?.firstwave !== v.firstwave)) {
       const old = sid303Names({ ...OLD_DEFAULT_SID303, waveform: known.cfg.waveform }, known.voice);
       const untouched = data[s].name === old[0] && data[s + 1].name === old[1];
       installSid303(s, untouched ? { ...DEFAULT_SID303, waveform: known.cfg.waveform } : known.cfg, known.voice);
