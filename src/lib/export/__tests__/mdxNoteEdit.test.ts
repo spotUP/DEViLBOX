@@ -4,6 +4,9 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseModuleToSong } from '@/lib/import/parseModuleToSong';
 import { exportNativeSong } from '@/lib/export/nativeExportRouter';
+import { songCapabilities } from '@/lib/formats/songCapabilities';
+import { FORMAT_LIMITS } from '@lib/formatCompatibility';
+import { getBehaviorForScheme } from '@/engine/keyboard/EditorBehavior';
 import { baselineOf, extraBaselineOf, setGridBaseline } from '@/lib/song/gridBaseline';
 
 const FILE = path.resolve(__dirname, '../../../../public/data/songs/mdx/1943kaia.mdx');
@@ -131,4 +134,18 @@ describe('MDX 1943kaia.mdx', () => {
     const data = await roundTrip(song);
     expect(data.length).toBeGreaterThan(orig.length); // the freed time is a rest byte
   }, 60_000);
+
+  // Owner 2026-12-15 "caps-lock does not add note off in mdx": the ProTracker scheme had no note-off key (CapsLock was a
+  // no-op key-repeat toggle), so useNoteInput never wrote 97 in any format. Every scheme must reach the note-off write.
+  it('CapsLock / ` enters note-off for an MDX song under every key scheme', () => {
+    expect(songCapabilities({ activeFormatId: 'mdx', songFormat: 'MDX', editorMode: 'classic' }, FORMAT_LIMITS).has('note-off')).toBe(true);
+    for (const scheme of ['fasttracker2', 'protracker', 'impulse-tracker', 'renoise', 'openmpt', 'octamed']) {
+      expect([scheme, getBehaviorForScheme(scheme).noteOff.noteOffKey]).not.toEqual([scheme, null]);
+      const bound = JSON.parse(readFileSync(path.resolve(__dirname, `../../../../public/keyboard-schemes/${scheme}.json`), 'utf8'));
+      const pc = bound.platform?.pc ?? {};
+      const key = getBehaviorForScheme(scheme).noteOff.noteOffKey!;
+      // A global command bound to the note-off key would consume it (markKeyHandled) before useNoteInput sees it.
+      if (pc[key] !== undefined) expect([scheme, pc[key]]).toEqual([scheme, 'insert_note_off']);
+    }
+  });
 });

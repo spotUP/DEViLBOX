@@ -181,11 +181,13 @@ const protrackerBehavior: EditorBehavior = {
   octaveSelectMode: 'fkeys-lohi',
   editStepRange: [0, 9],
   editStepCycleKey: null,
+  // PT's own CapsLock (key repeat) is an OS setting here; CapsLock enters note-off in formats that store one (XM, MDX, ...)
+  // and refuseNoteOff warns in MOD, so the scheme does not silently drop note-off for every other format.
   noteOff: {
-    noteOffKey: null,
+    noteOffKey: 'CapsLock',
     noteCutKey: null,
     noteFadeKey: null,
-    noteOffDisplay: '',
+    noteOffDisplay: '===',
     noteCutDisplay: '',
     noteFadeDisplay: '',
   },

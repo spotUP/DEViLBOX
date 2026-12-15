@@ -5,7 +5,6 @@
   "platform": {
     "pc": {
       "Escape": "show_main_screen",
-      "CapsLock": "toggle_key_repeat",
       "F1": "select_octave_low",
       "F2": "select_octave_high",
       "F3": "cut_channel",
@@ -174,7 +173,6 @@
       "Backspace": "backspace_field",
       "Cmd+Z": "undo",
       "Cmd+Shift+Z": "redo",
-      "CapsLock": "toggle_key_repeat",
       "Shift+F3": "cut_channel",
       "Shift+F4": "copy_channel",
       "Shift+F5": "paste_channel",
