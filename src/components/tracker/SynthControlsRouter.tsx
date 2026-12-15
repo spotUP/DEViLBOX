@@ -24,6 +24,7 @@ import {
 import { DEFAULT_MDA_EPIANO } from '@engine/mda-epiano/MdaEPianoSynth';
 import { DEFAULT_MDA_JX10 } from '@engine/mda-jx10/MdaJX10Synth';
 import { DEFAULT_MDA_DX10 } from '@engine/mda-dx10/MdaDX10Synth';
+import { DEFAULT_BRAIDS } from '@engine/braids/BraidsSynth';
 import { DEFAULT_AMSYNTH } from '@engine/amsynth/AMSynthSynth';
 import { DEFAULT_RAFFO } from '@engine/raffo/RaffoSynth';
 import { DEFAULT_CALF_MONO } from '@engine/calf-mono/CalfMonoSynth';
@@ -94,6 +95,9 @@ const MdaJX10Controls = lazy(() =>
 );
 const MdaDX10Controls = lazy(() =>
   import('@components/instruments/controls/MdaDX10Controls').then(m => ({ default: m.MdaDX10Controls }))
+);
+const BraidsControls = lazy(() =>
+  import('@components/instruments/controls/BraidsControls').then(m => ({ default: m.BraidsControls }))
 );
 const AMSynthControls = lazy(() =>
   import('@components/instruments/controls/AMSynthControls').then(m => ({ default: m.AMSynthControls }))
@@ -387,6 +391,12 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
     if (synthType === 'MdaDX10') {
       const cfg = { ...DEFAULT_MDA_DX10, ...(instrument.mdaDX10 || {}) };
       return <MdaDX10Controls config={cfg} onChange={(u) => onUpdate({ mdaDX10: { ...cfg, ...u } })} />;
+    }
+
+    // ── Braids (macro oscillator) ───────────────────────────
+    if (synthType === 'Braids') {
+      const cfg = { ...DEFAULT_BRAIDS, ...(instrument.braids || {}) };
+      return <BraidsControls config={cfg} onChange={(u) => onUpdate({ braids: { ...cfg, ...u } })} />;
     }
 
     // ── ToneAM (Tone.js AM Synth) — uses generic controls ──

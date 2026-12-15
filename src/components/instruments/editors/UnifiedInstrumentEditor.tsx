@@ -196,6 +196,7 @@ export function getEditorMode(
   // MdaEPiano/JX10/DX10 — fall through to 'layout' mode (knobs via DOMSynthPanel)
   if (synthType === 'DX7') return 'dexed';
   if (synthType === 'Sfizz') return 'sfizz';
+  if (synthType === 'Braids') return 'braids';
   // Zynthian synths with dedicated editors — must be above SYNTH_REGISTRY catch-all
   if (synthType === 'Monique') return 'moniqueSynth';
   if (synthType === 'VL1') return 'vl1Synth';
