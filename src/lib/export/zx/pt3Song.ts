@@ -683,6 +683,14 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
   // Baked vibrato samples per instrument and per vibrato setting: [PT3 note, sample index].
   const vibNear = new Map<Ins, Map<string, [number, number][]>>();
   // cut (a release tail): 0 when the tail has no free sample slot.
+  /** One silent frame (envelope, tone and noise masked, volume 0), looping; 0 when no sample slot is free. */
+  const silentSample = (): number => {
+    const b = [0, 1, 0x01, 0x90, 0, 0], k = b.join(','), hit = sampleKey.get(k);
+    if (hit !== undefined) return hit;
+    if (samples.length >= MAX_SAMPLES) return 0;
+    samples.push(b); sampleKey.set(k, samples.length);
+    return samples.length;
+  };
   const sampleFor = (ins: Ins, shift: number, forceEnv: boolean, n: number, slide?: VolSlide, bend = true, cut = false, vib?: Vib, r6?: number[], auto?: AutoEnv, hz = tickHz): number => {
     if (bend) lastBent = '';
     const vibOn = vib !== undefined && (vib.pitch !== 0 || (vib.depth > 0 && vib.rate > 0));
@@ -1387,7 +1395,13 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
         if (!envLive && (slideCmd || (envSet && envSlide !== 0))) { ops.push(0x08); args.unshift(...englsArgs(row.hz)); }
         // The player runs the special commands last-pushed first, so the last op's arguments come first.
         if (ch === 0 && delay !== curDelay) { curDelay = delay; ops.push(0x09); args.unshift(delay); }
-        if (vol0 && note !== 0xd0 && note !== 0xc0) lossy.add('note at volume 0 (released; a following 03 starts from the note before)');
+        // A note at volume 0 still sets the pitch a following 03 slides from (remark_music row 46): play it on a silent
+        // sample, so PT3's Note moves while the channel stays quiet; the next sounding note re-sends its own sample.
+        if (vol0 && note >= 0x50 && note < 0xb0) {
+          const quiet = silentSample();
+          if (quiet) { ops.push(0xd0 + quiet); chan[ch].outSample = quiet; vol0 = false; }
+          else lossy.add('note at volume 0 (released; a following 03 starts from the note before)');
+        }
         if (vol0) note = 0xc0;
         else if (note >= 0x50 && note < 0xb0) chan[ch].ptN = note - 0x50;
         rows[ch].push({ ops, note, args });
