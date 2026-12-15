@@ -30,6 +30,8 @@ interface AudioStore {
 
   // Master Effects Chain
   masterEffects: EffectConfig[];
+  /** Quick switch: build the master chain empty, without touching each effect's `enabled`. */
+  masterEffectsBypassed: boolean;
   presetGainCompensationDb: number;
 
   // Actions
@@ -41,6 +43,7 @@ interface AudioStore {
   setSampleBusGain: (db: number) => void;
   setSynthBusGain: (db: number) => void;
   setAutoGain: (enabled: boolean) => void;
+  setMasterEffectsBypassed: (bypassed: boolean) => void;
   setMasterLimiterEnabled: (enabled: boolean) => void;
   setMasterLimiterThreshold: (db: number) => void;
   setAnalyserNode: (node: Tone.Analyser | null) => void;
@@ -99,6 +102,7 @@ export const useAudioStore = create<AudioStore>()(
     fftNode: null,
     toneEngineInstance: null,
     masterEffects: [],
+    masterEffectsBypassed: false,
     presetGainCompensationDb: 0,
 
     // Actions
@@ -187,6 +191,9 @@ export const useAudioStore = create<AudioStore>()(
         const engine = get().toneEngineInstance;
         if (engine) engine.setAutoGain(enabled);
       }),
+
+    // Engine rebuild handled by the views' useEffect on their master chain key.
+    setMasterEffectsBypassed: (bypassed) => set((state) => { state.masterEffectsBypassed = bypassed; }),
 
     setMasterLimiterEnabled: (enabled) => {
       const engine = get().toneEngineInstance;

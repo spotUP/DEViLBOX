@@ -22,6 +22,7 @@ import { SubsongSelector } from './SubsongSelector';
 import { Button } from '@components/ui/Button';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Fader } from '@components/controls/Fader';
+import { Toggle } from '@components/controls/Toggle';
 import { UADESubsongSelector } from './UADESubsongSelector';
 import { AVPSubsongSelector } from './AVPSubsongSelector';
 import { ModuleInfoButton } from './ModuleInfoButton';
@@ -76,7 +77,9 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
 
   // DOM-only: UI store for view-mode switching and groove dialog command
   const modalOpen = useUIStore(s => s.modalOpen);
-  const masterFx = masterFxButtonState(useAudioStore(s => s.masterEffects), modalOpen === 'masterFx');
+  const masterFxBypassed = useAudioStore(s => s.masterEffectsBypassed);
+  const setMasterFxBypassed = useAudioStore(s => s.setMasterEffectsBypassed);
+  const masterFx = masterFxButtonState(useAudioStore(s => s.masterEffects), modalOpen === 'masterFx', masterFxBypassed);
   const dialogOpen = useUIStore(s => s.dialogOpen);
   const closeDialogCommand = useUIStore(s => s.closeDialogCommand);
 
@@ -158,6 +161,14 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
         >
           {masterFx.label}
         </Button>
+        <Toggle
+          label="Master effects"
+          hideLabel
+          size="sm"
+          value={!masterFxBypassed}
+          onChange={(on) => setMasterFxBypassed(!on)}
+          title={masterFxBypassed ? 'Master effects bypassed, click to turn them back on' : 'Master effects on, click to bypass'}
+        />
 
         {/* Channel Selector (grid and piano roll views) */}
         {(viewMode === 'grid' || viewMode === 'pianoroll') && (

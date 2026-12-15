@@ -449,8 +449,10 @@ export class DJMixerEngine {
     const oldChainGain = this.chainGain;
     const oldNodes = [...this.masterEffectsNodes];
 
-    // Filter to enabled effects only
-    const enabled = effects.filter((fx) => fx.enabled);
+    // Filter to enabled effects only; the Master FX quick switch builds it empty
+    // without touching the effects' `enabled` flags.
+    const { useAudioStore: audioStore } = await import('@/stores/useAudioStore');
+    const enabled = audioStore.getState().masterEffectsBypassed ? [] : effects.filter((fx) => fx.enabled);
 
     // Ensure AudioContext is running
     if (Tone.getContext().state === 'suspended') {

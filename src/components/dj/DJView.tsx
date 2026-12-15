@@ -294,9 +294,10 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
   // useAudioStore.masterEffects updates. We watch that and rebuild the DJ mixer's
   // FX chain (inserted between masterGain and limiter).
   const masterEffects = useAudioStore((s) => s.masterEffects);
+  const masterEffectsBypassed = useAudioStore((s) => s.masterEffectsBypassed);
   const masterEffectsKey = useMemo(
-    () => masterEffects.map(e => `${e.id}:${e.enabled}:${e.type}:${(e.selectedChannels ?? []).join(',')}`).join('|'),
-    [masterEffects]
+    () => `${masterEffectsBypassed ? 'bypassed' : 'on'}#` + masterEffects.map(e => `${e.id}:${e.enabled}:${e.type}:${(e.selectedChannels ?? []).join(',')}`).join('|'),
+    [masterEffects, masterEffectsBypassed]
   );
   useEffect(() => {
     const engine = engineRef.current;

@@ -2170,6 +2170,9 @@ export function testTone(params: Record<string, unknown>): Record<string, unknow
 /** Replace all master effects at once (for preset auditing) */
 export function setMasterEffects(params: Record<string, unknown>): Record<string, unknown> {
   const effects = params.effects as Array<Record<string, unknown>> | undefined;
+  // The Master FX quick switch: bypass the whole chain, effects untouched.
+  if (typeof params.bypassed === 'boolean') useAudioStore.getState().setMasterEffectsBypassed(params.bypassed);
+  if (effects === undefined && typeof params.bypassed === 'boolean') return { ok: true, bypassed: params.bypassed };
   if (!Array.isArray(effects)) return { error: 'effects must be an array' };
 
   // Every field of the config passes through - the neural model, channel

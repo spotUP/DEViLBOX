@@ -16,13 +16,18 @@ export interface MasterFxButtonState {
 export function masterFxButtonState(
   effects: readonly { enabled?: boolean; type?: string }[],
   panelOpen: boolean,
+  /** The quick switch: the chain is bypassed, the effects keep their own on/off. */
+  bypassed = false,
 ): MasterFxButtonState {
-  const active = effects.filter((e) => e.enabled !== false);
+  const enabled = effects.filter((e) => e.enabled !== false);
+  const active = bypassed ? [] : enabled;
   const activeCount = active.length;
-  const label = activeCount > 0 ? `Master FX (${activeCount})` : 'Master FX';
-  const title = activeCount > 0
-    ? `Master effects chain: ${active.map((e) => e.type ?? 'effect').join(', ')}`
-    : 'Master effects chain (no effects active)';
+  const label = enabled.length > 0 ? `Master FX (${enabled.length})` : 'Master FX';
+  const title = bypassed
+    ? 'Master effects chain bypassed'
+    : activeCount > 0
+      ? `Master effects chain: ${active.map((e) => e.type ?? 'effect').join(', ')}`
+      : 'Master effects chain (no effects active)';
   // Active keeps the idle button's background and changes only the text to
   // the accent colour (owner's call); an open panel adds a ring on top, so
   // open and active are both visible at once.

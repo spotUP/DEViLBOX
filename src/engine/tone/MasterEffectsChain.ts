@@ -225,6 +225,11 @@ export async function rebuildMasterEffects(ctx: MasterEffectsContext, effects: E
   // the store (and the user's saved chain) never holds it.
   lastEightBit = isEightBitSongLoaded();
   effects = withAmigaHead(effects, lastEightBit);
+  // Master FX quick switch: the built chain is empty, the store's effects (and
+  // their `enabled` flags) stay as they are, so switching back restores them.
+  const { useAudioStore: audioStore } = await import('../../stores/useAudioStore');
+  const bypassed = audioStore.getState().masterEffectsBypassed === true;
+  if (bypassed) effects = [];
   watchSongForAutoRouting();
   // Ask first: the fast path below compares against where each effect lives,
   // which depends on whether channels can be isolated right now.
@@ -404,7 +409,7 @@ export async function rebuildMasterEffects(ctx: MasterEffectsContext, effects: E
   // The chain itself - level calibrations, preset make-up, bass lock - is the
   // one every view builds (masterFxGraph.ts):
   //   masterEffectsInput → graph.input → [fx → comp?]… → [presetComp?] → graph.output → blepInput
-  const presetCompDb = getAudioStore.getState().presetGainCompensationDb;
+  const presetCompDb = bypassed ? 0 : getAudioStore.getState().presetGainCompensationDb;
   try {
     const graph = assembleMasterFxGraph(
       successNodes.map((node, i) => ({ node, config: successConfigs[i] })),

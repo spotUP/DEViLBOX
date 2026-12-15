@@ -989,8 +989,8 @@ export function createMcpServer({ callBrowser = relayCallBrowser }: { callBrowse
 
   server.tool(
     'set_master_effects',
-    'Replace the master effect chain with the given configs. gainCompensationDb is a preset\'s make-up gain (fxPresets gainCompensationDb); without it the chain plays with none.',
-    { effects: z.array(z.record(z.string(), z.unknown())), gainCompensationDb: z.number().optional() },
+    'Replace the master effect chain with the given configs. gainCompensationDb is a preset\'s make-up gain (fxPresets gainCompensationDb); without it the chain plays with none. bypassed is the Master FX quick switch: true builds the chain empty, false restores it; each effect keeps its own enabled flag. Pass bypassed alone to flip the switch without replacing the chain.',
+    { effects: z.array(z.record(z.string(), z.unknown())).optional(), gainCompensationDb: z.number().optional(), bypassed: z.boolean().optional() },
     (p) => call('set_master_effects', p),
   );
 

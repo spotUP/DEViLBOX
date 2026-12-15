@@ -54,7 +54,7 @@ export const usePatternPlayback = () => {
     setCurrentRowThrottled: s.setCurrentRowThrottled,
   })));
   const { instruments, instrumentLoadVersion } = useInstrumentStore(useShallow((s) => ({ instruments: s.instruments, instrumentLoadVersion: s.instrumentLoadVersion })));
-  const { masterEffects, presetGainCompensationDb } = useAudioStore(useShallow((s) => ({ masterEffects: s.masterEffects, presetGainCompensationDb: s.presetGainCompensationDb })));
+  const { masterEffects, presetGainCompensationDb, masterEffectsBypassed } = useAudioStore(useShallow((s) => ({ masterEffects: s.masterEffects, presetGainCompensationDb: s.presetGainCompensationDb, masterEffectsBypassed: s.masterEffectsBypassed })));
   // Pattern depends on currentPatternIndex and currentPositionIndex.
   // We use refs for these to prevent the main playback loop from restarting 
   // every time the UI position updates.
@@ -147,8 +147,8 @@ export const usePatternPlayback = () => {
   // The preset make-up gain is built into the chain (MasterEffectsChain), so a
   // change of it alone, with the same effects, must rebuild too.
   const masterEffectsKey = useMemo(
-    () => masterChainKey(masterEffects, presetGainCompensationDb),
-    [masterEffects, presetGainCompensationDb]
+    () => `${masterEffectsBypassed ? 'bypassed' : 'on'}#${masterChainKey(masterEffects, presetGainCompensationDb)}`,
+    [masterEffects, presetGainCompensationDb, masterEffectsBypassed]
   );
   useEffect(() => {
     engineRef.current.rebuildMasterEffects(masterEffects);
