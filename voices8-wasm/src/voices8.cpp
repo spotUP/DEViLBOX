@@ -261,6 +261,14 @@ EMSCRIPTEN_KEEPALIVE int voices8_render(float* out, int frames) { return render_
 // Stereo mix into out plus each channel's share into voices (see render_core); for isolation slots.
 EMSCRIPTEN_KEEPALIVE int voices8_render_voices(float* out, float* voices, int frames) { return render_core(out, voices, frames); }
 EMSCRIPTEN_KEEPALIVE void voices8_close(void) { delete g_play; g_play = nullptr; }
+// A grid edit heard live: `len` bytes at file offset `offset` (inside the pattern block) are
+// written into the playing song's pattern bytes; the row reads them when it next plays.
+EMSCRIPTEN_KEEPALIVE void voices8_poke(int offset, const uint8_t* src, int len) {
+  if (!g_play || !src || len <= 0 || offset < PAT_AT) return;
+  const size_t at = (size_t)(offset - PAT_AT);
+  if (at + (size_t)len > g_play->s.pat.size()) return;
+  memcpy(&g_play->s.pat[at], src, (size_t)len);
+}
 
 // ---- grid (editor build) ---------------------------------------------------------------
 // Cell ints: note, instrument, volume, effTyp, eff, effTyp2, eff2. Note 1 (period 856, C-1)
@@ -295,5 +303,21 @@ EMSCRIPTEN_KEEPALIVE const int32_t* voices8_grid_pattern(int p) {
   return g_gridOut;
 }
 EMSCRIPTEN_KEEPALIVE void voices8_grid_close(void) { g_grid = Song(); }
+// File offset of the 4-byte cell (pattern p, row r, channel c); -1 out of range.
+EMSCRIPTEN_KEEPALIVE int voices8_cell_offset(int p, int r, int c) {
+  if (p < 0 || p > 255 || r < 0 || r >= ROWS || c < 0 || c >= CHANNELS) return -1;
+  return PAT_AT + p * PAT_SIZE + r * 0x20 + c * 4;
+}
+// The inverse of voices8_grid_pattern: a grid cell to its 4 stored bytes [note, sample, effect,
+// param]. Notes outside the editor's 36 (tracker 13..48) and note-off store no note; the sample
+// byte is only kept with a note; effects other than D F R S U store none.
+EMSCRIPTEN_KEEPALIVE void voices8_encode_cell(int note, int instrument, int effTyp, int eff, uint8_t* out) {
+  const bool hasNote = note >= 13 && note <= 48;
+  out[0] = hasNote ? (uint8_t)(note - 12) : 0;
+  out[1] = hasNote && instrument >= 1 && instrument <= SLOTS ? (uint8_t)(instrument - 1) : 0;
+  const bool fx = effTyp == 0x0D || effTyp == 0x0F || effTyp == 0x1B || effTyp == 0x1C || effTyp == 0x1E;
+  out[2] = fx ? (uint8_t)effTyp : 0;
+  out[3] = fx ? (uint8_t)(eff & 0xFF) : 0;
+}
 
 }  // extern "C"

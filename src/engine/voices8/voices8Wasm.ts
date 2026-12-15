@@ -19,6 +19,8 @@ export interface Voices8EditModule {
   _voices8_grid_sample_name(i: number): number;
   _voices8_grid_pattern(p: number): number;
   _voices8_grid_close(): void;
+  _voices8_cell_offset(p: number, r: number, c: number): number;
+  _voices8_encode_cell(note: number, instrument: number, effTyp: number, eff: number, out: number): void;
   _voices8_open(ptr: number, size: number, rate: number): number;
   _voices8_error(): number;
   _voices8_duration_ms(): number;
@@ -75,4 +77,18 @@ export async function voices8Grid(bytes: Uint8Array, create?: CreateVoices8Edit)
   const grid = { speed: m._voices8_grid_speed(), order, patterns, samples };
   m._voices8_grid_close();
   return grid;
+}
+
+/** File offset of the 4-byte cell (C++ voices8_cell_offset); -1 out of range. */
+export function voices8CellOffset(m: Voices8EditModule, pattern: number, row: number, channel: number): number {
+  return m._voices8_cell_offset(pattern, row, channel);
+}
+
+/** A grid cell encoded to its 4 stored bytes by C++ (voices8_encode_cell). */
+export function voices8EncodeCell(m: Voices8EditModule, cell: TrackerCell): Uint8Array {
+  const ptr = m._malloc(4);
+  m._voices8_encode_cell(cell.note, cell.instrument, cell.effTyp, cell.eff, ptr);
+  const out = m.HEAPU8.slice(ptr, ptr + 4);
+  m._free(ptr);
+  return out;
 }

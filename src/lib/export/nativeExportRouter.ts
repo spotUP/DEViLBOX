@@ -400,6 +400,9 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
   // P/ECE music driver: its song file (edits written in as made) is the export.
   { id: 'piece', matches: (s) => songIds(s).format === 'PIECE' && !!s.pieceFileData,
     run: async (s) => { const { exportPiece } = await import('./PieceExporter'); return exportPiece(s); } },
+  // 8 Voices: its song file (edits written in as made) is the export.
+  { id: 'voices8', matches: (s) => songIds(s).format === '8 Voices' && !!s.voices8FileData,
+    run: async (s) => { const { exportVoices8 } = await import('./Voices8Exporter'); return exportVoices8(s); } },
   // Art of Noise: its module (with the grid's edits) is the export.
   { id: 'artOfNoise', matches: (s) => songIds(s).format === 'AON' && !!s.artOfNoiseFileData,
     run: async (s) => { const { exportArtOfNoise } = await import('./ArtOfNoiseExporter'); return exportArtOfNoise(s); } },

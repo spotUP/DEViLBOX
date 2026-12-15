@@ -53,7 +53,7 @@ export function playingDescriptor(song: TrackerSong): NativeEngineDescriptor | n
 
 /** Where a grid edit of a song goes (one per branch of sendCellEditsToEngine). */
 export type LiveEditRoute =
-  | 'sidwizard-module' | 'fred-module' | 'actionamics-module' | 'monotone-module' | 'kdm-module' | 'piece-module' | 'buz-module' | 't0ast-module' | 'berotracker-module' | 'organya-module' | 'pxtone-module' | 'aon-module' | 'piyopiyo-module' | 'pt3-module' | 'jxs-module' | 'activisionPro-module' | 'protrekkr-module' | 'jamcracker-module'
+  | 'sidwizard-module' | 'fred-module' | 'actionamics-module' | 'monotone-module' | 'kdm-module' | 'piece-module' | 'buz-module' | 't0ast-module' | 'voices8-module' | 'berotracker-module' | 'organya-module' | 'pxtone-module' | 'aon-module' | 'piyopiyo-module' | 'pt3-module' | 'jxs-module' | 'activisionPro-module' | 'protrekkr-module' | 'jamcracker-module'
   | 'track-index' | 'grid-cell' | 'engine-swap' | 'eagleplayer-module' | 'hippelst-module' | 'med-module' | 'chip-ram' | 'uade-module' | 'none';
 
 /**
@@ -73,6 +73,7 @@ export function liveEditRoute(song: TrackerSong): { route: LiveEditRoute; engine
   if (desc?.key === 'PieceReplayer') return at('piece-module');
   if (desc?.key === 'BuzReplayer') return at('buz-module');
   if (desc?.key === 'T0astReplayer') return at('t0ast-module');
+  if (desc?.key === 'Voices8Replayer') return at('voices8-module');
   if (desc?.key === 'BeRoTrackerReplayer') return at('berotracker-module');
   if (desc?.key === 'Organya') return at('organya-module');
   if (desc?.key === 'Pxtone') return at('pxtone-module');
@@ -143,6 +144,11 @@ export async function sendCellEditsToEngine(
     case 'piece-module': {
       const { applyPieceModuleEdits } = await import('../piece/pieceModuleEdits');
       await applyPieceModuleEdits(song, edits);
+      break;
+    }
+    case 'voices8-module': {
+      const { applyVoices8ModuleEdits } = await import('../voices8/voices8ModuleEdits');
+      await applyVoices8ModuleEdits(song, edits);
       break;
     }
     case 't0ast-module': {

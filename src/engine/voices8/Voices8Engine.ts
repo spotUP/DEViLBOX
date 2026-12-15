@@ -105,6 +105,11 @@ export class Voices8Engine extends WASMChannelOutputsEngine {
   }
 
 
+  /** Live edit: write bytes at a file offset inside the pattern block (voices8_cell_offset); heard when that row next plays. */
+  poke(offset: number, bytes: Uint8Array): void {
+    this.workletNode?.port.postMessage({ type: 'poke', offset, bytes: bytes.slice() });
+  }
+
   play(): void {
     this.workletNode?.port.postMessage({ type: 'play' });
     this.afterPlay();

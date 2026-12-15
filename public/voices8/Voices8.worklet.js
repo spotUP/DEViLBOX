@@ -44,7 +44,7 @@ class Voices8Processor extends AudioWorkletProcessor {
         if (this.openSong()) this.port.postMessage({ type: 'moduleLoaded', channels: this.module._voices8_channels(), durationMs: this.module._voices8_duration_ms() });
         break;
       case 'poke': {
-        // Live edit: offset into the decoded cells (6 bytes a cell). Kept for a reopen (the file is packed).
+        // Live edit: file offset of a 4-byte pattern cell (voices8_cell_offset). Kept for a reopen.
         if (!this.module || !this.songBytes) break;
         const bytes = new Uint8Array(data.bytes);
         this.pokes.push({ offset: data.offset, bytes });
