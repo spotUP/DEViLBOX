@@ -34,6 +34,19 @@ const LOOP_TYPES = [
   { value: '2', label: 'Ping-Pong' },
 ];
 const LOOP_VIEW = ['off', 'forward', 'pingpong'] as const;
+// Pack scheme (SMP_PACK_*, replay.h; 2 TrueSpeech is unused) and the bitrate tables of replay.cpp:
+// stored in the .ptk per instrument, applied when ProTrekkr packs the song for a .ptp.
+const PACK_SCHEMES = [
+  { value: '0', label: 'GSM' },
+  { value: '1', label: 'MP3' },
+  { value: '3', label: 'None' },
+  { value: '4', label: 'ATRAC3' },
+  { value: '5', label: 'ADPCM' },
+  { value: '6', label: '8 Bit' },
+  { value: '7', label: 'WavPack' },
+];
+const MP3_BITRATES = [64, 88, 96, 128, 160, 192].map((k, i) => ({ value: String(i), label: `${k} kbps` }));
+const AT3_BITRATES = [66, 105, 132].map((k, i) => ({ value: String(i), label: `${k} kbps` }));
 
 /** Left (or mono) channel of one split as an AudioBuffer for drawSampleWaveform; null without a song file or sample. */
 function useSplitBuffer(slot: number, split: number): AudioBuffer | null {
@@ -108,6 +121,9 @@ export const ProTrekkrSamplePage: React.FC<ProTrekkrSamplePageProps> = ({ slot, 
   const key = (f: string) => `sample.${f}.${split}`;
   const length = read(key('length'));
   const loopType = read(key('loop_type'));
+  const pack = read('sample.pack');
+  const bitrateKey = pack === 1 ? 'sample.mp3_bitrate' : 'sample.at3_bitrate';
+  const bitrates = pack === 1 ? MP3_BITRATES : pack === 4 ? AT3_BITRATES : null;
   const buffer = useSplitBuffer(slot, split);
   const round = (v: number) => Math.round(v);
 
@@ -163,6 +179,16 @@ export const ProTrekkrSamplePage: React.FC<ProTrekkrSamplePageProps> = ({ slot, 
             format={(v) => String(round(v))} onChange={(v) => write({ 'sample.beat_lines': round(v) })} />
           <Toggle label="Beat Sync" value={read('sample.beat_sync') !== 0} tone="primary" size="sm"
             onChange={(on) => write({ 'sample.beat_sync': on ? 1 : 0 })} />
+          <span className="flex items-center gap-1">
+            <span className={LABEL}>Pack Scheme</span>
+            <CustomSelect value={String(pack)} onChange={(v) => write({ 'sample.pack': Number(v) })} options={PACK_SCHEMES}
+              title="Sample codec ProTrekkr uses when it packs the song" className="bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs" />
+          </span>
+          {bitrates && <span className="flex items-center gap-1">
+            <span className={LABEL}>Bitrate</span>
+            <CustomSelect value={String(read(bitrateKey))} onChange={(v) => write({ [bitrateKey]: Number(v) })} options={bitrates}
+              title="Bitrate of the pack codec" className="bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs" />
+          </span>}
         </div>
       </div>
     </ParamSection>

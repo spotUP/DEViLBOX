@@ -137,7 +137,7 @@ class ProTrekkrProcessor extends AudioWorkletProcessor {
     }
     for (const key in params) {
       const v = params[key];
-      const k = typeof v === 'number' ? /^(sample\.[a-z_]+)(?:\.(\d+))?$/.exec(key) : null;
+      const k = typeof v === 'number' ? /^(sample\.[a-z][a-z0-9_]*)(?:\.(\d+))?$/.exec(key) : null;
       const id = k ? m.ptkFieldIds.get(k[1]) : undefined;
       if (id !== undefined) m._ptk_set_field(id, k[2] === undefined ? instrument : instrument * 16 + Number(k[2]), v);
     }

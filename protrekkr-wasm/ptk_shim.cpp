@@ -221,6 +221,13 @@ EMSCRIPTEN_KEEPALIVE const char* ptk_instrument_name(int i) {
   std::memcpy(name, nameins[i], sizeof(nameins[0]));
   return name;
 }
+// The name Save_Ptk writes for slot i: up to 20 bytes, zero padded; unchanged: no write.
+EMSCRIPTEN_KEEPALIVE void ptk_set_instrument_name(int i, const char* s) {
+  if (i < 0 || i >= 128) return;
+  char name[sizeof(nameins[0])] = {0};
+  std::strncpy(name, s, sizeof name);
+  if (std::memcmp(name, nameins[i], sizeof name)) std::memcpy(nameins[i], name, sizeof name);
+}
 // bit 0: the instrument has samples, bit 1: it has a synthesizer
 EMSCRIPTEN_KEEPALIVE int ptk_instrument_kind(int i) {
   int kind = Synthprg[i] ? 2 : 0;
@@ -544,6 +551,14 @@ static const PtkField g_fields[] = {
   PTK_SAMPLE("channels", Sample_Channels, PTK_F_READ_ONLY, 0, 0),
   PTK_F("sample.beat_sync", 128, Beat_Sync[i], 0, 0, 1),
   PTK_F("sample.beat_lines", 128, Beat_Lines[i], 0, 0, 0),
+  // pack scheme (SMP_PACK_*) and its bitrate index: stored per instrument, used when packing a .ptp
+  PTK_F("sample.pack", MAX_INSTRS, SampleCompression[i], 0, 0, SMP_PACK_WAVPACK),
+#if defined(PTK_MP3)
+  PTK_F("sample.mp3_bitrate", MAX_INSTRS, Mp3_BitRate[i], 0, 0, 5),
+#endif
+#if defined(PTK_AT3)
+  PTK_F("sample.at3_bitrate", MAX_INSTRS, At3_BitRate[i], 0, 0, 2),
+#endif
   PTK_F("midi.program", MAX_INSTRS, Midiprg[i], 0, 0, 0),
   PTK_F("midi.track_program", MAX_TRACKS, Chan_Midi_Prg[i], 0, 0, 0),
 #if defined(PTK_303)

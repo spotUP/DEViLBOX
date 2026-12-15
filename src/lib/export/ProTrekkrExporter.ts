@@ -100,7 +100,17 @@ export async function buildProTrekkrFile(song: TrackerSong): Promise<Uint8Array>
     for (const [pos, t, on] of protrekkrTrackStateEdits(m, song.positionTable)) m._ptk_set_active(pos, t, on ? 1 : 0);
     // Instrument id N is slot N-1; Save_Ptk writes the synth parameters from these slots.
     for (const inst of song.instruments) {
-      if (inst.synthType === 'ProTrekkrSynth' && inst.parameters && inst.id >= 1 && inst.id <= 128) writeProTrekkrParams(m, inst.id - 1, inst.parameters);
+      if (inst.synthType !== 'ProTrekkrSynth' || inst.id < 1 || inst.id > 128) continue;
+      if (inst.parameters) writeProTrekkrParams(m, inst.id - 1, inst.parameters);
+      // Renamed slot: the name as 20 bytes. The importer trims and shows an empty name as `Instrument N`,
+      // so an unedited name stays as the file holds it.
+      const held = m.UTF8ToString(m._ptk_instrument_name(inst.id - 1)).trim();
+      if (inst.name !== (held || `Instrument ${inst.id}`)) {
+        const name = new TextEncoder().encode(inst.name).slice(0, 20);
+        m.HEAPU8.fill(0, buf, buf + CELL_BYTES);
+        m.HEAPU8.set(name, buf);
+        m._ptk_set_instrument_name(inst.id - 1, buf);
+      }
     }
     // Song-field edits (MIDI map, ...) are held in the format store over the loaded file.
     applyProTrekkrFieldEdits(m, useFormatStore.getState().protrekkrFieldEdits);

@@ -43,6 +43,8 @@ export interface ProTrekkrModule {
   /** Switch a track on (1) or off (0) at one position; kept across restart and in the next save. */
   _ptk_set_active(position: number, track: number, on: number): void;
   _ptk_instrument_name(instrument: number): number;
+  /** Set the name Save_Ptk writes for a slot (C string pointer, up to 20 bytes). */
+  _ptk_set_instrument_name(instrument: number, name: number): void;
   /** Bit 0: has samples, bit 1: has a synthesizer. */
   _ptk_instrument_kind(instrument: number): number;
   /** Synth parameters: count, field name, read and write one PARASynth field of an instrument. */
@@ -122,11 +124,11 @@ export function readProTrekkrParams(m: ProTrekkrModule, instrument: number): Rec
 /** Per-split sample fields carried in instrument.parameters as `sample.<field>.<split>` (shim index inst*16+split). */
 export const PROTREKKR_SPLIT_FIELDS = ['loop_start', 'loop_end', 'loop_type', 'length', 'finetune', 'amplify', 'decay', 'channels'] as const;
 /** Per-instrument sample fields carried as `sample.<field>` (shim index inst). */
-export const PROTREKKR_INSTRUMENT_SAMPLE_FIELDS = ['beat_sync', 'beat_lines'] as const;
+export const PROTREKKR_INSTRUMENT_SAMPLE_FIELDS = ['beat_sync', 'beat_lines', 'pack', 'mp3_bitrate', 'at3_bitrate'] as const;
 
 /** Shim field name and index for a `sample.*` parameter key, or null when the key is not one. Mirrored in ProTrekkr.worklet.js. */
 export function protrekkrSampleKey(key: string, instrument: number): { field: string; index: number } | null {
-  const m = /^(sample\.[a-z_]+)(?:\.(\d+))?$/.exec(key);
+  const m = /^(sample\.[a-z][a-z0-9_]*)(?:\.(\d+))?$/.exec(key);
   if (!m) return null;
   return { field: m[1], index: m[2] === undefined ? instrument : instrument * 16 + Number(m[2]) };
 }
