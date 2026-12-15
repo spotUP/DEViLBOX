@@ -83,7 +83,7 @@ import type {
 import TrackerWorkerFactory from '@/workers/tracker-render.worker.ts?worker';
 import type { ColumnDef, FormatChannel, OnCellChange } from '@/components/shared/format-editor-types';
 import { attachFormatKeyboard, formatKeyOwnedBy, POSITION_MATRIX_ATTR, type FormatKeyHost, type FormatCursor } from './formatKeyboard';
-import { formatChannelLayout, formatColumnLefts, formatGutterWidth, FORMAT_CHAR_WIDTH, FORMAT_GUTTER_WIDTH, FORMAT_COLUMN_GAP, FORMAT_CHANNEL_PAD } from './formatChannelLayout';
+import { formatChannelLayout, formatColumnLefts, formatMeterCenter, formatColumnLabelsRepeatHeader, formatGutterWidth, FORMAT_CHAR_WIDTH, FORMAT_GUTTER_WIDTH, FORMAT_COLUMN_GAP, FORMAT_CHANNEL_PAD } from './formatChannelLayout';
 import { toColumnSpec, formatPatternSnapshots, pasteFormatRows, type FormatGhostChannels } from '@/components/shared/format-editor-types';
 import { transposeFormatNote } from './formatTranspose';
 import { TrackerCanvas2DRenderer } from '@engine/renderer/TrackerCanvas2DRenderer';
@@ -679,6 +679,14 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const channelOffsets = useMemo(
     () => (centerPadding === 0 ? rawChannelOffsets : rawChannelOffsets.map(x => x + centerPadding)),
     [rawChannelOffsets, centerPadding],
+  );
+
+  // Format meters sit in a glyph-free span of each channel so they never cover cell text.
+  const meterCenters = useMemo(
+    () => (isFormatMode && formatColumns && formatChannels
+      ? formatChannels.map((ch, i) => formatMeterCenter(ch.columns ?? formatColumns, channelWidths[i] / fitScale, CHAR_WIDTH) * fitScale)
+      : undefined),
+    [isFormatMode, formatColumns, formatChannels, channelWidths, fitScale],
   );
 
   // Keep channelOffsetsRef/channelWidthsRef in sync for the RAF loop (selection math)
@@ -3391,7 +3399,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                       // Stack box-shadows: left stripe (existing) + bottom border when active
                       const shadowParts: string[] = [];
                       if (channel?.color) shadowParts.push(`inset 2px 0 0 ${channel.color}`);
-                      if (isActive) shadowParts.push(`inset 0 -3px 0 ${accentColor}`);
+                      if (isActive && channel) shadowParts.push(`inset 0 -3px 0 ${accentColor}`);
 
                       return (
                         <div
@@ -3531,7 +3539,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                   </div>
                 </div>
               </div>
-              {/* Row 2: column labels (20px) */}
+              {/* Row 2: column labels (20px); left out where it would only repeat row 1 (order lists) */}
+              {!formatColumnLabelsRepeatHeader(formatChannels, formatColumns) && (
               <div className="flex h-[20px] border-t border-dark-border">
                 <div className="flex-shrink-0 border-r border-dark-border" style={{ width: lnwPx }} />
                 <div className="overflow-hidden flex-1">
@@ -3571,6 +3580,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                   </div>
                 </div>
               </div>
+              )}
             </div>
           ) : (
             <div className="flex-shrink-0 bg-dark-bgTertiary border-dark-border z-20 relative h-[28px]">
@@ -3785,6 +3795,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           <ChannelVUMeters
             channelOffsets={channelOffsets}
             channelWidths={channelWidths}
+            meterCenters={meterCenters}
             scrollLeft={scrollLeft}
             editRowBand={editRowBand(dimensions.height, rowHeight, referenceHeight, fitScale)}
             channelCount={isFormatMode ? numChannels : undefined}

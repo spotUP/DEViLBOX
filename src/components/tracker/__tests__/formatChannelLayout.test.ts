@@ -4,7 +4,8 @@
  * column. Content never shrinks below its columns.
  */
 import { describe, it, expect } from 'vitest';
-import { formatChannelLayout } from '../formatChannelLayout';
+import { formatChannelLayout, formatMeterCenter, formatColumnLabelsRepeatHeader, formatColumnLefts } from '../formatChannelLayout';
+import { GTU_COLUMNS } from '@/components/gtultra/gtuAdapter';
 import { columnChars, headerChars } from '@/lib/tracker/caretGeometry';
 import type { ColumnDef, FormatChannel } from '@/components/shared/format-editor-types';
 
@@ -42,5 +43,25 @@ describe('formatChannelLayout', () => {
     const l = formatChannelLayout({ ...base, gutter: 40, formatChannels: [ch()], availableWidth: 660 });
     expect(l.totalChannelsWidth).toBe(620);
     expect(40 + l.totalChannelsWidth).toBeLessThanOrEqual(660);
+  });
+});
+
+describe('format VU meter and header rows (owner, 2026-12-16, GoatTracker Ultra)', () => {
+  it('the meter sits in free space, never over a column glyph', () => {
+    for (const width of [300, 537, 900]) {
+      const centre = formatMeterCenter(GTU_COLUMNS, width);
+      const half = 14;
+      const lefts = formatColumnLefts(GTU_COLUMNS, width);
+      GTU_COLUMNS.forEach((c, i) => {
+        const glyphEnd = lefts[i] + c.charWidth * 10;
+        expect(centre + half <= lefts[i] || centre - half >= glyphEnd).toBe(true);
+      });
+    }
+  });
+
+  it('an order list whose column is labelled as its channel shows one header row', () => {
+    const order = (n: number): FormatChannel => ({ label: `Channel ${n}`, patternLength: 0, rows: [], columns: [{ key: 'order', label: `Channel ${n}`, charWidth: 9 } as ColumnDef] } as FormatChannel);
+    expect(formatColumnLabelsRepeatHeader([order(1), order(2)], [])).toBe(true);
+    expect(formatColumnLabelsRepeatHeader([ch()], GTU_COLUMNS)).toBe(false);
   });
 });

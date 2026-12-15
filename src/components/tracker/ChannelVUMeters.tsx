@@ -63,6 +63,8 @@ export type ChannelMeterFeed = () => { playing: boolean; waveforms: ArrayLike<nu
 interface ChannelVUMetersProps {
   channelOffsets?: number[];
   channelWidths?: number[];
+  /** Meter centre per channel in px from the channel's left edge (format editors: a glyph-free span); default the channel's middle. */
+  meterCenters?: number[];
   scrollLeft?: number;
   /** Edit bar edges in CSS px of this overlay (editRowBand): meters rise from `top`, the mirror falls from `bottom`. */
   editRowBand?: { top: number; bottom: number };
@@ -89,7 +91,7 @@ interface ChannelVUMetersProps {
   gutter?: number;
 }
 
-export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOffsets = [], channelWidths = [], scrollLeft: scrollLeftProp = 0, editRowBand: editRowBandProp, channelCount, feed, scale: scaleProp = 1, gutter: gutterProp, channelIndexOffset = 0 }) => {
+export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOffsets = [], channelWidths = [], meterCenters, scrollLeft: scrollLeftProp = 0, editRowBand: editRowBandProp, channelCount, feed, scale: scaleProp = 1, gutter: gutterProp, channelIndexOffset = 0 }) => {
   const { patterns, currentPatternIndex } = useTrackerStore(useShallow(s => ({
     patterns: s.patterns,
     currentPatternIndex: s.currentPatternIndex
@@ -109,6 +111,7 @@ export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOf
   const scrollLeftRef = useRef(scrollLeftProp);
   const channelOffsetsRef = useRef(channelOffsets);
   const channelWidthsRef = useRef(channelWidths);
+  const meterCentersRef = useRef(meterCenters);
   const editRowBandRef = useRef(editRowBandProp ?? { top: 0, bottom: 0 });
   const scaleRef = useRef(scaleProp);
   useEffect(() => { scaleRef.current = scaleProp; }, [scaleProp]);
@@ -122,6 +125,7 @@ export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOf
   useEffect(() => { scrollLeftRef.current = scrollLeftProp; }, [scrollLeftProp]);
   useEffect(() => { channelOffsetsRef.current = channelOffsets; }, [channelOffsets]);
   useEffect(() => { channelWidthsRef.current = channelWidths; }, [channelWidths]);
+  useEffect(() => { meterCentersRef.current = meterCenters; }, [meterCenters]);
   useEffect(() => { editRowBandRef.current = editRowBandProp ?? { top: 0, bottom: 0 }; }, [editRowBandProp]);
 
   // Initialize meter states
@@ -292,7 +296,7 @@ export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOf
         let centerX: number;
         if (offsets[i] !== undefined && widths[i]) {
           const offset = offsets[i] - gutter;
-          centerX = offset + widths[i] / 2;
+          centerX = offset + (meterCentersRef.current?.[i] ?? widths[i] / 2);
         } else {
           centerX = (i * 260 + 130) * sc;
         }

@@ -49,6 +49,33 @@ export function formatColumnLefts(columns: readonly ColumnDef[], channelWidth: n
   return columns.map(col => { const left = x; x += columnChars(col) * charWidth + columnGap; return left; });
 }
 
+/**
+ * Where a channel's VU meter is centred, from the channel's left edge: the middle of the widest span with no glyphs
+ * (channel edges, column gaps, and the part of a column slot a long header label widens past its glyphs, which are
+ * drawn from the slot's left). Centred on the channel instead, the meter covered the GoatTracker instrument numbers.
+ */
+export function formatMeterCenter(columns: readonly ColumnDef[], channelWidth: number, charWidth = FORMAT_CHAR_WIDTH, columnGap = FORMAT_COLUMN_GAP): number {
+  const lefts = formatColumnLefts(columns, channelWidth, charWidth, columnGap);
+  let start = 0;
+  let best = { from: 0, to: channelWidth };
+  let bestWidth = -1;
+  const consider = (from: number, to: number) => { if (to - from > bestWidth) { bestWidth = to - from; best = { from, to }; } };
+  columns.forEach((col, i) => {
+    consider(start, lefts[i]);
+    start = lefts[i] + col.charWidth * charWidth;
+  });
+  consider(start, channelWidth);
+  return (best.from + best.to) / 2;
+}
+
+/** The column-label row only repeats the channel header when every channel is one column labelled as the channel (order lists). */
+export function formatColumnLabelsRepeatHeader(channels: readonly FormatChannel[], columns: readonly ColumnDef[]): boolean {
+  return channels.every(ch => {
+    const cols = ch.columns ?? columns;
+    return cols.length === 1 && !!ch.label && cols[0].label.toLowerCase() === ch.label.toLowerCase();
+  });
+}
+
 export interface FormatChannelLayout {
   numChannels: number;
   channelOffsets: number[];
