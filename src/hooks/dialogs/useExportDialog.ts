@@ -25,7 +25,7 @@ import { atariStPrgAvailable } from '@lib/export/atari/sndhPrg';
 import { quartetPrgAvailable, quartetPsgPrgAvailable } from '@lib/export/atari/quartetPrg';
 import { specialFxStPrgAvailable } from '@lib/export/atari/specialFxStPrg';
 import { FURNACE_SNES_CHIP_ID } from '@/lib/export/tad/tadSongWriter';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { lowOctaveExportRefusal } from '@/lib/tracker/noteValue';
 import {
   useTrackerStore,
@@ -222,6 +222,8 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
   }, []);
 
   const [nativeAvailable, setNativeAvailable] = useState(false);
+  const nativeDefaultPicked = useRef(false);
+  useEffect(() => { if (!isOpen) nativeDefaultPicked.current = false; }, [isOpen]);
   useEffect(() => {
     if (!isOpen) return;
     let current = true;
@@ -230,9 +232,18 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     import('@lib/export/moduleExportService')
       .then((m) => m.nativeExportAvailableForLiveSong())
       .catch(() => false)
-      .then((available) => { if (current) setNativeAvailable(available); });
+      .then((available) => {
+        if (!current) return;
+        setNativeAvailable(available);
+        // Native is the default when the song has one (owner 2026-12-15); picked once per open, so a later
+        // probe (song edited under the open dialog) never overrides the user's own choice.
+        if (available && !nativeDefaultPicked.current && !modalData?.audioScope) {
+          nativeDefaultPicked.current = true;
+          setExportMode((m) => (m === 'song' ? 'native' : m));
+        }
+      });
     return () => { current = false; };
-  }, [isOpen, patterns, editorMode, uadeEditableFileData]);
+  }, [isOpen, patterns, editorMode, uadeEditableFileData, modalData]);
 
   const [nativeLabel, setNativeLabel] = useState<string | null>(null);
   useEffect(() => {

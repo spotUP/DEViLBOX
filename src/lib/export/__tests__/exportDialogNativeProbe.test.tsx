@@ -20,4 +20,10 @@ describe('Export dialog Native probe', { timeout: 120_000 }, () => {
     expect(nativeExportAvailableForLiveSong).toHaveBeenCalled();
     expect(exportNativeFile, 'opening must not serialize the song').not.toHaveBeenCalled();
   });
+
+  it('selects Native as the default export when the song has a native exporter', async () => {
+    const { useExportDialog } = await import('@/hooks/dialogs/useExportDialog');
+    const { result } = renderHook(() => useExportDialog({ isOpen: true }));
+    await waitFor(() => expect(result.current.exportMode).toBe('native'));
+  });
 });
