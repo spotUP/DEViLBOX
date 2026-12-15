@@ -321,7 +321,7 @@ function sampleBytes(macros: FurnaceMacro[], lossy: Lossy, tickHz: number, toneS
     const vt = slide ? Math.floor(((volAt(at(f)) >> 8) * Math.max(0, Math.min(15, v[t]))) / 15) : v[t];
     // A silent frame masks its noise: the player lets every noise-enabled channel write the one noise register.
     const noiseOn = (w[t] & 2) !== 0 && (vt > 0 || envOn);
-    // A vibrato moves the auto-envelope period on every tick (ay.cpp writes it whenever the frequency changes): with the
+    // A vibrato or pitch macro moves the auto-envelope period on every tick (ay.cpp writes it whenever the frequency changes): with the
     // noise masked, bits 1-5 of the step are the player's signed envelope period offset (pt3player.asm CH_ENV).
     // shortcut: a step with noise on keeps the note's period (the bits hold the noise there), exact only with a player change.
     let eo = 0;
@@ -690,7 +690,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
     const bends = bend && (vibOn || pm);
     const base = bends ? pt3Period(tune, Math.max(0, Math.min(95, n)), clock) + shift : undefined;
     const exact: number[] = [];
-    const plain = bytesOf(ins.macros, lossy, hz, shift, forceEnv && !ins.macros.some((x) => x.code === MACRO_WAVE && x.length > 0), base, macroLinear, slide, bends && vibOn ? vib : undefined, vibLinear, exact, bends && vibOn ? auto : undefined);
+    const plain = bytesOf(ins.macros, lossy, hz, shift, forceEnv && !ins.macros.some((x) => x.code === MACRO_WAVE && x.length > 0), base, macroLinear, slide, bends && vibOn ? vib : undefined, vibLinear, exact, bends ? auto : undefined);
     // The noise period is chip state (see noiseTimeline): the same sample may need another period on another note. Its
     // first variant takes the slot of the plain sample; the next ones are extra, up to noiseCap.
     const pk = plain.join(','), variants = noiseVariants.get(pk) ?? [];
@@ -714,7 +714,7 @@ function buildPt3(m: FurnaceModule, subsong: number, title: string, author: stri
         const flat = bytesOf(ins.macros, new Lossy(), hz, shift, forceEnv && !ins.macros.some((x) => x.code === MACRO_WAVE && x.length > 0), undefined, macroLinear, slide, undefined, vibLinear);
         const tone = (x: number[], i: number): number => (((x[4 + 4 * i] | (x[5 + 4 * i] << 8)) << 16) >> 16) + base! - shift;
         bentBad.set(k, [b[0], ...Array.from({ length: b[1] }, (_, i) => Number(Math.abs(1200 * Math.log2(Math.max(1, tone(flat, wrap(flat[0], flat[1], i))) / Math.max(1, tone(b, i)))) > BENT_CENTS))]);
-        bentCanon.set(k, nearBake(b, base! - shift, (i) => shift + exact[wrap(plain[0], plain[1], i)], vibOn && auto ? autoEnvPt3(auto) : 0));
+        bentCanon.set(k, nearBake(b, base! - shift, (i) => shift + exact[wrap(plain[0], plain[1], i)], auto ? autoEnvPt3(auto) : 0));
       }
       b = bentCanon.get(k)!; k = b.join(',');
     }
