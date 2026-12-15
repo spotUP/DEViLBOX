@@ -138,6 +138,16 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
     icon: 'Zap',
     color: 'text-yellow-400',
   },
+  Braids: {
+    type: 'Braids',
+    categories: ['juce-synths'],
+    name: 'Braids (Macro Oscillator)',
+    shortName: 'Braids',
+    description: 'Braids macro-oscillator port — 10 physical-model and formant models (Pluck to Whisper), 5 voices',
+    bestFor: ['Plucks', 'Bells', 'Drums', 'Vocals', 'Pads'],
+    icon: 'Waves',
+    color: 'text-accent-highlight',
+  },
   ToneAM: {
     type: 'ToneAM',
     categories: ['lead', 'juce-synths'],

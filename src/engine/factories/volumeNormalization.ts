@@ -30,6 +30,7 @@ export const VOLUME_NORMALIZATION_OFFSETS: Record<string, number> = {
   // These offsets are GUESSES. Only Dexed reliably inits in test environment.
   'MdaEPiano': 6,        // Initial estimate — Rhodes is naturally quiet
   'MdaJX10': 4,          // Initial estimate
+  'Braids': 0,          // Initial estimate, unmeasured
   'MdaDX10': 4,          // Initial estimate
   'RaffoSynth': 4,       // Minimoog clone
   'CalfMono': 4,         // Calf Monosynth — initial estimate

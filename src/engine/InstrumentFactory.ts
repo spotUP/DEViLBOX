@@ -97,6 +97,7 @@ import {
   createMdaEPiano,
   createMdaJX10,
   createMdaDX10,
+  createBraids,
   createAmsynth,
   createRaffoSynth,
   createCalfMono,
@@ -425,6 +426,9 @@ export class InstrumentFactory {
         break;
       case 'MdaDX10':
         instrument = createMdaDX10(config);
+        break;
+      case 'Braids':
+        instrument = createBraids(config);
         break;
       case 'Amsynth':
         instrument = createAmsynth(config);

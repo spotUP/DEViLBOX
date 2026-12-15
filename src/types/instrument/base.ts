@@ -203,6 +203,7 @@ export type SynthType =
   | 'MdaEPiano'        // MDA ePiano - Fender Rhodes electric piano (sample-based, 32-voice)
   | 'MdaJX10'          // MDA JX-10 - Roland-inspired 8-voice polyphonic subtractive
   | 'MdaDX10'          // MDA DX10 - 2-operator FM synthesizer
+  | 'Braids'           // Braids macro-oscillator - physical models and voices (LOOM-8 port, WASM)
   // Ported Zynthian Synths
   | 'ToneAM'          // Tone.js AM Synth - Dual-oscillator amplitude modulation
   | 'RaffoSynth'       // Raffo - Minimoog clone (4-osc mono, 32 params)

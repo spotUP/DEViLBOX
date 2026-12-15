@@ -40,6 +40,7 @@ import { BuzzmachineType } from '../buzzmachines/BuzzmachineEngine';
 import { MdaEPianoSynth } from '../mda-epiano/MdaEPianoSynth';
 import { MdaJX10Synth } from '../mda-jx10/MdaJX10Synth';
 import { MdaDX10Synth } from '../mda-dx10/MdaDX10Synth';
+import { BraidsSynth } from '../braids/BraidsSynth';
 import { AMSynthSynth } from '../amsynth/AMSynthSynth';
 import { RaffoSynthEngine } from '../raffo/RaffoSynth';
 import { CalfMonoSynthImpl } from '../calf-mono/CalfMonoSynth';
@@ -904,6 +905,17 @@ export function createMdaDX10(config: InstrumentConfig): Tone.ToneAudioNode {
   const synth = new MdaDX10Synth(dx10Config);
 
   synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('MdaDX10', config.volume));
+
+  return synth as unknown as Tone.ToneAudioNode;
+}
+
+/**
+ * Create Braids macro-oscillator (physical models + voices, 5-voice WASM)
+ */
+export function createBraids(config: InstrumentConfig): Tone.ToneAudioNode {
+  const synth = new BraidsSynth(config.braids || {});
+
+  synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('Braids', config.volume));
 
   return synth as unknown as Tone.ToneAudioNode;
 }
