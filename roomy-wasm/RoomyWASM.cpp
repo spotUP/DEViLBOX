@@ -41,19 +41,31 @@ struct RoomyInstance {
     void cleanup() {
         for (int c = 0; c < NUM_LINES; c++) { delete[] fdnBuf[c]; fdnBuf[c] = nullptr; }
     }
+    // Per-line loop gain for a -60 dB decay in `time` seconds, and the wet
+    // make-up that keeps the tail's energy near the input's at any time.
+    float fdnGain[NUM_LINES] = {};
+    float wetNorm = 1.0f;
+
     void updateCoeffs() { updateDelays(); }
     void updateDelays() {
-        // Scale delay lengths by time parameter
+        // Fixed room size; `time` is the RT60, not a delay-length scale (scaling
+        // the lines with a fixed 0.5 feedback gave a 0.35 s tail at "2 s" and up
+        // to 250 ms of silent predelay at "6 s").
         static const int baseLens[NUM_LINES] = {1553, 1907, 2311, 2713};
-        float scale = std::clamp(time, 0.1f, 10.0f);
+        float rt60 = std::clamp(time, 0.1f, 10.0f);
+        float g2 = 0.0f;
         for (int c = 0; c < NUM_LINES; c++) {
-            fdnLen[c] = std::clamp((int)(baseLens[c] * scale * sampleRate / 48000.0f), 1, MAX_FDN_DELAY - 1);
+            fdnLen[c] = std::clamp((int)(baseLens[c] * sampleRate / 48000.0f), 1, MAX_FDN_DELAY - 1);
+            if (fdnPos[c] >= fdnLen[c]) fdnPos[c] = 0;
+            fdnGain[c] = std::pow(10.0f, -3.0f * fdnLen[c] / (rt60 * sampleRate));
+            g2 += fdnGain[c] * fdnGain[c];
         }
+        g2 /= NUM_LINES;
+        wetNorm = std::sqrt(1.0f - g2);
     }
     void process(const float* inL, const float* inR, float* outL, float* outR, int n) {
         if (!fdnBuf[0]) { std::memcpy(outL, inL, n*sizeof(float)); std::memcpy(outR, inR, n*sizeof(float)); return; }
         float dampCoeff = damping * 0.7f;
-        float fbk = 0.5f; // Hadamard-normalized feedback
         for (int i = 0; i < n; i++) {
             float inMono = (inL[i] + inR[i]) * 0.5f;
             float lineOut[NUM_LINES];
@@ -63,18 +75,18 @@ struct RoomyInstance {
                 fdnLP[c] = lineOut[c] * (1.0f - dampCoeff) + fdnLP[c] * dampCoeff;
                 lineOut[c] = fdnLP[c];
             }
-            // Hadamard matrix mixing (4x4, normalized by 0.5)
+            // Hadamard matrix mixing (4x4, orthonormal with the 0.5)
             float mixed[NUM_LINES];
             mixed[0] = (lineOut[0]+lineOut[1]+lineOut[2]+lineOut[3]) * 0.5f;
             mixed[1] = (lineOut[0]-lineOut[1]+lineOut[2]-lineOut[3]) * 0.5f;
             mixed[2] = (lineOut[0]+lineOut[1]-lineOut[2]-lineOut[3]) * 0.5f;
             mixed[3] = (lineOut[0]-lineOut[1]-lineOut[2]+lineOut[3]) * 0.5f;
             for (int c = 0; c < NUM_LINES; c++) {
-                fdnBuf[c][fdnPos[c]] = inMono * 0.25f + mixed[c] * fbk;
+                fdnBuf[c][fdnPos[c]] = inMono + mixed[c] * fdnGain[c];
                 fdnPos[c] = (fdnPos[c] + 1) % fdnLen[c];
             }
-            float wetL = (lineOut[0] + lineOut[2]) * 0.5f;
-            float wetR = (lineOut[1] + lineOut[3]) * 0.5f;
+            float wetL = (lineOut[0] + lineOut[2]) * wetNorm;
+            float wetR = (lineOut[1] + lineOut[3]) * wetNorm;
             outL[i] = inL[i] * (1.0f - mix) + wetL * mix;
             outR[i] = inR[i] * (1.0f - mix) + wetR * mix;
         }

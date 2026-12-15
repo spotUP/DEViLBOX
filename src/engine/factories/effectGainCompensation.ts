@@ -124,7 +124,7 @@ const WET_PATH_GAIN_DB: Record<string, number> = {
   ZamDelay: +2.4, TapeDelay: -1.6, WAMPingPongDelay: -1.8, WAMFaustDelay: -5.4,
   // Reverbs
   MVerb: +1.2, MadProfessorPlate: +2.6, DattorroPlate: -1.2, SpringReverb: +4.5, Aelapse: +1.9,
-  DragonflyHall: -2.7, DragonflyPlate: -3.3, DragonflyRoom: -4.9, EarlyReflections: +2.6, Roomy: +3.1,
+  DragonflyHall: -2.7, DragonflyPlate: -3.3, DragonflyRoom: -4.9, EarlyReflections: +2.6, Roomy: +2.1,
   // Modulation
   BiPhase: -5.3, Leslie: +7.1, CalfPhaser: -1.3, Flanger: +2.3, JunoChorus: +3.1, MultiChorus: +4.5,
   RingMod: +4.3,
