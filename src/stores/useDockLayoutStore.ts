@@ -36,6 +36,8 @@ export interface ViewLayout {
   zoneSizes: Partial<Record<DockZone, number>>;
   /** A panel's share inside a multi-panel zone, px. */
   stackSizes: Partial<Record<DockPanelId, number>>;
+  /** Panels the user hid. Independent of `panels`: showing one again puts it back where it was. */
+  hidden: Partial<Record<DockPanelId, true>>;
 }
 
 export interface Viewport { width: number; height: number }
@@ -46,7 +48,12 @@ interface DockLayoutState {
   movePanel: (view: MainView, id: DockPanelId, to: PanelPlacement | null) => void;
   /** `null` = the zone's default size. */
   setZoneSize: (view: MainView, zone: DockZone, px: number | null) => void;
+  /** Everything home and shown again (Reset Layout). */
   resetView: (view: MainView) => void;
+  /** Hide or show a panel of the view. */
+  setPanelHidden: (view: MainView, id: DockPanelId, hidden: boolean) => void;
+  /** Replace the view's whole layout (layout presets). Validated like persisted data; `null` = reset. */
+  setViewLayout: (view: MainView, layout: ViewLayout | null) => void;
   /** Bring a floating panel to the front. */
   raise: (view: MainView, id: DockPanelId) => void;
   /** Height of a panel stacked in a zone with others, px. `null` = share the zone evenly. */
@@ -161,7 +168,7 @@ export function validateLayouts(raw: unknown, vp?: Viewport): Partial<Record<Mai
     const src = (raw as Record<string, unknown>)[view];
     if (typeof src !== 'object' || src === null) continue;
     const s = src as Record<string, unknown>;
-    const layout: ViewLayout = { panels: {}, zoneSizes: {}, stackSizes: {} };
+    const layout: ViewLayout = emptyLayout();
     if (typeof s.panels === 'object' && s.panels !== null) {
       for (const [id, p] of Object.entries(s.panels)) {
         const v = validatePlacement(view, id, p, vp);
@@ -179,9 +186,18 @@ export function validateLayouts(raw: unknown, vp?: Viewport): Partial<Record<Mai
         if (isDockPanelId(id) && DOCK_PANELS[id].view === view && finite(px) && px > 0) layout.stackSizes[id] = Math.round(px);
       }
     }
+    if (typeof s.hidden === 'object' && s.hidden !== null) {
+      for (const [id, v] of Object.entries(s.hidden)) {
+        if (v === true && isDockPanelId(id) && DOCK_PANELS[id].view === view) layout.hidden[id] = true;
+      }
+    }
     out[view] = layout;
   }
   return out;
+}
+
+function emptyLayout(): ViewLayout {
+  return { panels: {}, zoneSizes: {}, stackSizes: {}, hidden: {} };
 }
 
 /** True while the panel is away from home (docked elsewhere, floating or popped out). */
@@ -189,8 +205,13 @@ export function usePanelMoved(view: MainView, id: DockPanelId): boolean {
   return useDockLayoutStore((s) => s.layouts[view]?.panels[id] !== undefined);
 }
 
+/** True while the user has hidden the panel. */
+export function usePanelHidden(view: MainView, id: DockPanelId): boolean {
+  return useDockLayoutStore((s) => s.layouts[view]?.hidden[id] === true);
+}
+
 function ensureLayout(layouts: Partial<Record<MainView, ViewLayout>>, view: MainView): ViewLayout {
-  return (layouts[view] ??= { panels: {}, zoneSizes: {}, stackSizes: {} });
+  return (layouts[view] ??= emptyLayout());
 }
 
 export const useDockLayoutStore = create<DockLayoutState>()(
@@ -215,6 +236,21 @@ export const useDockLayoutStore = create<DockLayoutState>()(
 
       resetView: (view) =>
         set((state) => { delete state.layouts[view]; }),
+
+      setPanelHidden: (view, id, hidden) =>
+        set((state) => {
+          if (DOCK_PANELS[id].view !== view) return;
+          const layout = ensureLayout(state.layouts, view);
+          if (hidden) layout.hidden[id] = true;
+          else delete layout.hidden[id];
+        }),
+
+      setViewLayout: (view, layout) =>
+        set((state) => {
+          const v = layout ? validateLayouts({ [view]: layout })[view] : undefined;
+          if (v) state.layouts[view] = v;
+          else delete state.layouts[view];
+        }),
 
       raise: (view, id) =>
         set((state) => {

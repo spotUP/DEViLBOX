@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { clampFloatRect, snapFloatRect, useDockLayoutStore, validateLayouts } from '@stores/useDockLayoutStore';
 import { DOCK_PANELS, dockPanelsOfView } from '@/lib/layout/dockPanels';
 import { MAIN_VIEWS } from '@stores/uiViews';
+import { useUIStore } from '@stores/useUIStore';
 
 /** Plan thoughts/shared/plans/2026-12-15-panel-docking.md, phase 1. */
 describe('useDockLayoutStore', () => {
@@ -124,5 +125,61 @@ describe('snapFloatRect', () => {
   });
   it('size mode moves only the right and bottom edges', () => {
     expect(snapFloatRect({ x: 5, y: 5, w: 990, h: 790 }, [], 'size', vp)).toEqual({ x: 5, y: 5, w: 995, h: 795 });
+  });
+});
+
+/** Plan phase 5 (presets + reset) and owner request DOCK-HIDE-PANELS. */
+describe('hidden panels, reset and layout presets', () => {
+  beforeEach(() => {
+    useDockLayoutStore.setState({ layouts: {} });
+    useUIStore.setState({ activeView: 'tracker', layoutPresets: [null, null, null, null], activeLayoutPreset: null });
+  });
+
+  it('hides and shows a panel without losing its placement', () => {
+    const s = useDockLayoutStore.getState();
+    s.movePanel('tracker', 'minimap', { kind: 'dock', zone: 'left', index: 0 });
+    s.setPanelHidden('tracker', 'minimap', true);
+    s.setPanelHidden('tracker', 'scopes', true);
+    expect(useDockLayoutStore.getState().layouts.tracker?.hidden).toEqual({ minimap: true, scopes: true });
+    s.setPanelHidden('tracker', 'minimap', false);
+    const t = useDockLayoutStore.getState().layouts.tracker;
+    expect(t?.hidden).toEqual({ scopes: true });
+    expect(t?.panels.minimap).toEqual({ kind: 'dock', zone: 'left', index: 0 });
+  });
+
+  it('a panel of another view cannot be hidden; reset shows every panel again', () => {
+    const s = useDockLayoutStore.getState();
+    s.setPanelHidden('dj', 'minimap', true);
+    expect(useDockLayoutStore.getState().layouts.dj?.hidden.minimap).toBeUndefined();
+    s.setPanelHidden('tracker', 'scopes', true);
+    s.resetView('tracker');
+    expect(useDockLayoutStore.getState().layouts.tracker).toBeUndefined();
+  });
+
+  it('persisted hidden entries are validated; old layouts without hidden load with none', () => {
+    const out = validateLayouts({ tracker: { panels: {}, hidden: { scopes: true, bogus: true, 'dj-crate': true, pitch: 'yes' } }, dj: { panels: {} } });
+    expect(out.tracker?.hidden).toEqual({ scopes: true });
+    expect(out.dj?.hidden).toEqual({});
+  });
+
+  it('a preset restores placements and hidden panels; an old preset without dock resets the view', () => {
+    const d = useDockLayoutStore.getState();
+    const ui = useUIStore.getState();
+    d.movePanel('tracker', 'minimap', { kind: 'dock', zone: 'left', index: 0 });
+    d.setPanelHidden('tracker', 'scopes', true);
+    ui.saveLayoutPreset(0);
+    d.resetView('tracker');
+    d.movePanel('tracker', 'pitch', { kind: 'dock', zone: 'right', index: 0 });
+    useUIStore.getState().loadLayoutPreset(0);
+    const t = useDockLayoutStore.getState().layouts.tracker;
+    expect(t?.panels).toEqual({ minimap: { kind: 'dock', zone: 'left', index: 0 } });
+    expect(t?.hidden).toEqual({ scopes: true });
+
+    const old = useUIStore.getState().layoutPresets[0];
+    if (!old) throw new Error('preset missing');
+    const { dock: _dock, ...withoutDock } = old;
+    useUIStore.setState({ layoutPresets: [withoutDock, null, null, null] });
+    useUIStore.getState().loadLayoutPreset(0);
+    expect(useDockLayoutStore.getState().layouts.tracker).toBeUndefined();
   });
 });

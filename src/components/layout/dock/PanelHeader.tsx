@@ -10,7 +10,7 @@
  */
 import React from 'react';
 import { useDndContext, useDraggable, useDroppable } from '@dnd-kit/core';
-import { ExternalLink, GripVertical, House, X } from 'lucide-react';
+import { EyeOff, ExternalLink, GripVertical, House, X } from 'lucide-react';
 import { Button } from '@components/ui/Button';
 import type { DockPanelId } from '@/lib/layout/dockPanels';
 import { DOCK_PANELS } from '@/lib/layout/dockPanels';
@@ -43,14 +43,24 @@ export interface PanelHeaderProps {
   onPopOut?: () => void;
   /** Closes the panel (a panel that is only open on demand: crate, preset browser). */
   onClose?: () => void;
+  /** Hides the panel (shown again from the Panels menu). Panels with `onClose` close instead. */
+  onHide?: () => void;
 }
 
-export const PanelHeader: React.FC<PanelHeaderProps> = ({ id, moved, onHome, onPopOut, onClose }) => {
+const HideButton: React.FC<{ id: DockPanelId; onHide: () => void; className: string }> = ({ id, onHide, className }) => (
+  <Button variant="ghost" size="sm" onClick={onHide} title="Hide (show it again from the Panels menu)"
+    aria-label={`Hide ${DOCK_PANELS[id].title}`} className={`!p-0 w-4 h-4 flex items-center justify-center ${className}`}>
+    <EyeOff size={11} />
+  </Button>
+);
+
+export const PanelHeader: React.FC<PanelHeaderProps> = ({ id, moved, onHome, onPopOut, onClose, onHide }) => {
   if (!moved) {
     // Zero-size flex item; the grip hangs over the next sibling (the panel root) and shows while that is hovered.
     return (
       <div className="relative w-0 h-0 shrink-0 self-start z-30 [&:has(+*:hover)>button]:opacity-100" data-dock-grip-anchor={id}>
         <Grip id={id} className="absolute left-0 top-0 w-4 h-4 rounded-sm bg-dark-bgSecondary border border-dark-border opacity-0 hover:opacity-100 focus-visible:opacity-100" />
+        {onHide && <HideButton id={id} onHide={onHide} className="!absolute left-4 top-0 rounded-sm !bg-dark-bgSecondary border border-dark-border opacity-0 hover:opacity-100 focus-visible:opacity-100" />}
       </div>
     );
   }
@@ -68,6 +78,7 @@ export const PanelHeader: React.FC<PanelHeaderProps> = ({ id, moved, onHome, onP
           <ExternalLink size={11} />
         </Button>
       )}
+      {onHide && <HideButton id={id} onHide={onHide} className="" />}
       {onClose && (
         <Button variant="ghost" size="sm" onClick={onClose} title="Close"
           aria-label={`Close ${DOCK_PANELS[id].title}`} className="!p-0 w-4 h-4 flex items-center justify-center">

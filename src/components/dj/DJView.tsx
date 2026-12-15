@@ -30,7 +30,9 @@ import { useDJLayout } from '@/hooks/dj/useDJLayout';
 import { SettingsModal } from '@components/dialogs/SettingsModal';
 import { Button } from '@components/ui/Button';
 import { VIEW_OPTIONS, switchView } from '@/constants/viewOptions';
-import { Settings } from 'lucide-react';
+import { PanelsTopLeft, Settings } from 'lucide-react';
+import { DropdownButton } from '@components/common/ContextMenu';
+import { usePanelsMenuItems } from '@components/layout/dock/usePanelsMenuItems';
 import { DJMixer } from './DJMixer';
 import { DJCratePanel } from './DJCratePanel';
 import { DJPlaylistModal } from './DJPlaylistModal';
@@ -113,6 +115,7 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
   const [showPlaylistModal, setShowPlaylistModal] = useState(false);
   const [showAutoDJ, setShowAutoDJ] = useState(false);
   const crateMoved = usePanelMoved('dj', 'dj-crate');
+  const djPanelsMenuItems = usePanelsMenuItems('dj');
   const autoDjMoved = usePanelMoved('dj', 'dj-auto-dj');
   const closeAutoDj = () => { setShowAutoDJ(false); setShowCrate(false); };
   const autoDjPanel = (
@@ -549,6 +552,11 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
             >
               Settings
             </Button>
+            <DropdownButton items={djPanelsMenuItems} zIndex={200}
+              className="inline-flex items-center justify-center gap-2 font-medium transition-colors focus:outline-none btn-ghost btn-sm px-2 text-xs font-mono">
+              <PanelsTopLeft size={14} />
+              Panels
+            </DropdownButton>
             <DJSetBrowser />
           </>
         </div>

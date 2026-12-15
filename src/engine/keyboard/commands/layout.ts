@@ -5,6 +5,7 @@
 import { useUIStore } from '@stores/useUIStore';
 import { activeSongCapabilities } from '@hooks/useSongCapabilities';
 import { notify } from '@stores/useNotificationStore';
+import { useDockLayoutStore } from '@stores/useDockLayoutStore';
 import type { PanelType } from '@typedefs/project';
 
 interface LayoutPreset {
@@ -185,5 +186,13 @@ export function cycleGlobalView(): boolean {
   useUIStore.getState().toggleActiveView();
   const view = useUIStore.getState().activeView;
   useUIStore.getState().setStatusMessage(`View: ${view}`, false, 1000);
+  return true;
+}
+
+/** Every dockable panel of the active view back home and shown again (plan 2026-12-15-panel-docking phase 5). */
+export function resetLayout(): boolean {
+  const { activeView, setStatusMessage } = useUIStore.getState();
+  useDockLayoutStore.getState().resetView(activeView);
+  setStatusMessage('Layout reset', false, 1000);
   return true;
 }

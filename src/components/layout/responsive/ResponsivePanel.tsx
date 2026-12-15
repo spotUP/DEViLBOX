@@ -32,6 +32,7 @@ import { BottomSheet } from '@components/ui/BottomSheet';
 import { DockedPanel } from '@components/layout/dock/DockHost';
 import { useDockHost } from '@components/layout/dock/dockHostContext';
 import { DOCK_PANELS, isDockPanelId } from '@/lib/layout/dockPanels';
+import { useDockLayoutStore } from '@stores/useDockLayoutStore';
 
 export type PhoneBehaviour = 'keep' | 'hide' | 'collapse' | 'sheet';
 
@@ -61,6 +62,7 @@ export const ResponsivePanel: React.FC<ResponsivePanelProps> = ({
 }) => {
   const { isPhone } = useResponsiveSafe();
   const dockHost = useDockHost();
+  const dockHidden = useDockLayoutStore((s) => (dockHost && isDockPanelId(id) ? s.layouts[dockHost.view]?.hidden[id] === true : false));
   const [expanded, setExpanded] = useState(defaultExpanded);
 
   const openPanelId = useMobilePanelStore((s) => s.openPanelId);
@@ -78,6 +80,7 @@ export const ResponsivePanel: React.FC<ResponsivePanelProps> = ({
 
   // Desktop docking: a phone ignores placements (plan section 3, "Phone").
   if (!isPhone && dockHost && isDockPanelId(id) && DOCK_PANELS[id].view === dockHost.view) {
+    if (dockHidden) return null;
     return <DockedPanel id={id} host={dockHost} onClose={onClose}>{children}</DockedPanel>;
   }
 

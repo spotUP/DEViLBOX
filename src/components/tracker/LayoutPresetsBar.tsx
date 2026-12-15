@@ -7,6 +7,7 @@
 import React, { useCallback, useRef } from 'react';
 import { useUIStore } from '@stores';
 import { Button } from '../ui/Button';
+import { resetLayout } from '@engine/keyboard/commands/layout';
 
 export const LayoutPresetsBar: React.FC = () => {
   const layoutPresets = useUIStore(s => s.layoutPresets);
@@ -56,7 +57,7 @@ export const LayoutPresetsBar: React.FC = () => {
             onPointerDown={() => handlePointerDown(slot)}
             onPointerUp={handlePointerUp}
             onPointerLeave={handlePointerUp}
-            className={`w-5 h-5 text-[10px] font-mono font-bold rounded transition-colors ${
+            className={`w-5 h-5 text-[10px] font-mono rounded transition-colors ${
               isActive
                 ? 'bg-accent-primary/30 text-accent-primary border border-accent-primary/50'
                 : isEmpty
@@ -69,6 +70,10 @@ export const LayoutPresetsBar: React.FC = () => {
           </Button>
         );
       })}
+      <Button variant="ghost" size="sm" onClick={() => { resetLayout(); }}
+        className="h-5 px-1 text-[10px] font-mono" title="Reset Layout: every panel back home and shown">
+        Reset
+      </Button>
     </div>
   );
 };

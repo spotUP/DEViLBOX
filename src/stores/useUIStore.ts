@@ -8,6 +8,7 @@ import { persist } from 'zustand/middleware';
 import type { PanelType } from '@typedefs/project';
 import type { MainView } from './uiViews';
 import { useSettingsStore } from './useSettingsStore';
+import { useDockLayoutStore, type ViewLayout } from './useDockLayoutStore';
 import { clampZoomPercent, ZOOM_DEFAULT_PERCENT } from '@/lib/tracker/patternZoom';
 import { markInstrumentEditorOpenStart } from '@/lib/perf/instrumentEditorOpenMarks';
 import {
@@ -104,6 +105,8 @@ export interface LayoutPreset {
   oscilloscopeVisible: boolean;
   editorFullscreen: boolean;
   trackerViewMode: TrackerViewMode;
+  /** Dock layout of the view the preset was saved in. Absent (older presets) = every panel home and shown. */
+  dock?: ViewLayout;
 }
 
 interface UIStore {
@@ -943,13 +946,17 @@ export const useUIStore = create<UIStore>()(
             oscilloscopeVisible: state.oscilloscopeVisible,
             editorFullscreen: state.editorFullscreen,
             trackerViewMode: state.trackerViewMode,
+            dock: useDockLayoutStore.getState().layouts[state.activeView],
           };
           state.activeLayoutPreset = slot;
         }),
 
       loadLayoutPreset: (slot) => {
         const loaded = get().layoutPresets[slot];
-        if (loaded) onEditorFullscreenChange(loaded.editorFullscreen);
+        if (loaded) {
+          onEditorFullscreenChange(loaded.editorFullscreen);
+          useDockLayoutStore.getState().setViewLayout(get().activeView, loaded.dock ?? null);
+        }
         set((state) => {
           const preset = state.layoutPresets[slot];
           if (!preset) return;

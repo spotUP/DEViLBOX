@@ -42,6 +42,7 @@ import { LogoAnimation } from '@components/visualization/LogoAnimation';
 import { SineScroller } from '@components/visualization/SineScroller';
 import { NibblesGame } from '@components/visualization/NibblesGame';
 import { DropdownButton, type MenuItemType } from '@components/common/ContextMenu';
+import { usePanelsMenuItems } from '@components/layout/dock/usePanelsMenuItems';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
 
 
@@ -573,6 +574,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
   const hasUpRoughSong = useTrackerStore((s) => s.upRoughMeta !== null);
   const upRoughReason = hasUpRoughSong ? undefined : 'No Up Rough song is loaded: import one first';
   const noGridReason = caps.reason('pattern-grid') ?? undefined;
+  const panelsMenuItems = usePanelsMenuItems('tracker');
   const hamburgerMenuItems: MenuItemType[] = [
     { id: 'export', label: 'Export', icon: <FileUp size={14} />, shortcut: '⌘⇧E', onClick: () => onShowExport?.() },
     { id: 'generate-uprough-song', label: 'Generate Up Rough Song...', icon: <Wand2 size={14} />, onClick: () => setShowUpRoughGenerate(true) },
@@ -584,6 +586,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
     // Hidden, not disabled: a song format without dispatch chips never has registers to show.
     ...(caps.has('chip-registers') ? [{ id: 'register-view', label: 'Register View', onClick: () => useUIStore.getState().openModal('register-view') }] : []),
     { id: 'log-viewer', label: 'Log Viewer', onClick: () => useUIStore.getState().openModal('log-viewer') },
+    { id: 'panels', label: 'Panels', submenu: panelsMenuItems },
     { id: 'song-cleanup', label: 'Song Cleanup...', disabled: noGridReason !== undefined, title: noGridReason, onClick: () => useUIStore.getState().openDialogCommand('song-cleanup') },
     { id: 'clear', label: 'Clear All Patterns', icon: <ClearIcon size={14} />, danger: true, disabled: noGridReason !== undefined, title: noGridReason, onClick: () => setShowClearModal(true) },
     { type: 'divider' as const },

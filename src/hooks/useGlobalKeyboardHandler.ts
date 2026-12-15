@@ -109,7 +109,7 @@ import {
   saveLayout1, saveLayout2, saveLayout3, saveLayout4, saveLayout5, saveLayout6, saveLayout7, saveLayout8,
   toggleDiskBrowser, toggleInstrumentPanel, toggleSamplePanel, toggleMixerPanel, toggleAutomationPanel, toggleRegisterView, toggleLogViewer,
   toggleTrackScopes, toggleMasterSpectrum, maximizePanel, restorePanelSizes, focusNextPanel, focusPrevPanel,
-  toggleBottomFrame, toggleUpperFrame, cycleGlobalView
+  toggleBottomFrame, toggleUpperFrame, cycleGlobalView, resetLayout
 } from '@engine/keyboard/commands/layout';
 import {
   showAbout, showKeyboardHelp, openManual, panic, centerCursor,
@@ -628,6 +628,7 @@ function initializeRegistry() {
     { name: 'toggle_master_spectrum', contexts: ['global'], handler: toggleMasterSpectrum, description: 'Toggle master spectrum' },
     { name: 'maximize_panel', contexts: ['global'], handler: maximizePanel, description: 'Maximize panel' },
     { name: 'restore_panel_sizes', contexts: ['global'], handler: restorePanelSizes, description: 'Restore panel sizes' },
+    { name: 'reset_layout', contexts: ['global'], handler: resetLayout, description: 'Reset layout (panels home and shown)' },
     { name: 'focus_next_panel', contexts: ['global'], handler: focusNextPanel, description: 'Focus next panel' },
     { name: 'focus_prev_panel', contexts: ['global'], handler: focusPrevPanel, description: 'Focus prev panel' },
     { name: 'toggle_bottom_frame', contexts: ['global'], handler: toggleBottomFrame, description: 'Toggle bottom frame' },

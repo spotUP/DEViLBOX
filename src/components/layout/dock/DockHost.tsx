@@ -150,6 +150,7 @@ export const DockedPanel: React.FC<DockedPanelProps> = ({ id, host, onClose, chi
 
   const moved = placement !== undefined;
   const goHome = useCallback(() => useDockLayoutStore.getState().movePanel(host.view, id, null), [host.view, id]);
+  const hide = useCallback(() => useDockLayoutStore.getState().setPanelHidden(host.view, id, true), [host.view, id]);
 
   // Pop out remembers where the panel was; closing the popup puts it back (home when that is gone).
   const popOut = useCallback(() => {
@@ -175,7 +176,7 @@ export const DockedPanel: React.FC<DockedPanelProps> = ({ id, host, onClose, chi
       <div ref={homeRefCallback} className="contents" data-dock-home={id} />
       <HomeDropTarget id={id} moved={moved} />
       {/* Header first, children second: the children keep their position, so switching header kind never remounts them. */}
-      {createPortal(<><PanelHeader id={id} moved={moved} onHome={goHome} onPopOut={moved && placement.kind !== 'popout' ? popOut : undefined} onClose={moved ? onClose : undefined} />{children}</>, node)}
+      {createPortal(<><PanelHeader id={id} moved={moved} onHome={goHome} onPopOut={moved && placement.kind !== 'popout' ? popOut : undefined} onClose={moved ? onClose : undefined} onHide={onClose ? undefined : hide} />{children}</>, node)}
     </>
   );
 };
