@@ -75,19 +75,22 @@ describe('SID 303 knobs under SID3', () => {
     expect(sid303VoiceOffset('resonance', 1, 'sid3')).toBe(16 + 510);
   });
 
-  it('the resonance top zone moves the SID3 output level of the acid song', async () => {
+  it('the SID 303 cutoff knob moves the filtered voice under SID3; the resonance top zone moves the level', async () => {
     const e = await engine();
-    e.loadSng(new Uint8Array(readFileSync(SONG)));
-    e.setEngine(1);
-    const at = (cut: number, res: number): number => { e.loadSng(new Uint8Array(readFileSync(SONG))); e.setEngine(1); e.offset(0, cut, res, 0); e.play(); return e.level(150, slope); };
-    let slope = true;
-    const bright = at(0, 0), darkBright = at(-300, 0), upBright = at(300, 0);
-    slope = false;
-    const center = at(0, 0), dark = at(-300, 0), drive = at(0, 16 + 510), up = at(300, 0);
-    console.log(`SID3 acid level dBFS: center ${center.toFixed(2)}, cutoff -3 oct ${dark.toFixed(2)}, +3 oct ${up.toFixed(2)}, resonance+drive top ${drive.toFixed(2)}; slope center ${bright.toFixed(2)}, -3 oct ${darkBright.toFixed(2)}, +3 oct ${upBright.toFixed(2)}`);
-    expect(Number.isFinite(center)).toBe(true);
+    const mute = e.c('gt_set_mute_mask', null, ['number']);
+    // The acid song routes only voice 1 through the filter ($D417 = f1); voice 3 (unfiltered) dominates the mix's
+    // highs, so the cutoff is measured on voice 1 alone (voices 2 and 3 muted).
+    const at = (cut: number, res: number, slope: boolean, mask = 0b110): number => {
+      e.loadSng(new Uint8Array(readFileSync(SONG))); e.setEngine(1); mute(mask); e.offset(0, cut, res, 0); e.play();
+      return e.level(150, slope);
+    };
+    const bright = at(0, 0, true), darkBright = at(-300, 0, true), upBright = at(300, 0, true);
+    const center = at(0, 0, false, 0), drive = at(0, 16 + 510, false, 0);
+    console.log(`SID3 acid voice 1 slope dBFS: center ${bright.toFixed(2)}, -3 oct ${darkBright.toFixed(2)}, +3 oct ${upBright.toFixed(2)}; mix level center ${center.toFixed(2)}, resonance+drive top ${drive.toFixed(2)}`);
     expect(center).toBeGreaterThan(-60);
-    // open: the cutoff shift barely moves the SID3 output (2026-12-15: slope -26.88 center, -27.01 at -3 oct, -26.53 at +3 oct); see ledger
+    // measured 2026-12-15: slope -43.78 center, -48.14 at -3 oct (314 Hz floor), -35.09 at +3 oct (SID engine: -47.40 / -50.64 / -39.15)
+    expect(upBright - bright).toBeGreaterThan(6);
+    expect(bright - darkBright).toBeGreaterThan(2);
     expect(Math.abs(center - drive)).toBeGreaterThan(0.5);
   });
 });
