@@ -6,7 +6,7 @@
  * Knob 0.5 = the song as written. Cutoff is an octave shift (-3..+3 octaves, sent as centi-octaves) remapped in C
  * through reSID's own cutoff curve, with a ~314 Hz floor below center so the bottom stays audible. Resonance:
  * 0..0.5 lowers the nibble by 15..0, 0.5..0.7 raises it by 0..15, 0.7..0.9 = nibble 15 + low pass and band pass
- * ("squelch", level kept), 0.9..1 = nibble 15 + band pass only ("scream", quieter); the filter mode is live only.
+ * ("squelch", level kept), 0.9..1 = nibble 15 + band pass only ("scream"; C squeezes the cutoff into 314..800 Hz so the bass stays audible); the filter mode is live only.
  * The per-set controls (SID303_SET_PANEL_PARAMS: Env Mod, Decay, Accent, Waveform, Pulse Width, Filter FM, Slide,
  * Soft Attack, Normal Decay, Accent Decay, LP/BP, Accent Sweep + speed) show the first SID 303 set on the chip and
  * write every set on it (sid303SetsOnChip), heard from the next note. Controls with no SID equivalent stay disabled.

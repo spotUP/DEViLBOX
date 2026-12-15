@@ -1174,6 +1174,9 @@ static int gtKnobCut[4], gtKnobRes[4], gtShiftCut[4], gtShiftRes[4];
 static float gtCutHz[256];       /* register (FC hi byte) -> Hz for the active model */
 static int gtCutFloor;           /* lowest register at or above the 303 floor */
 #define SID303_FLOOR_HZ 314.0f
+/* Scream (band pass only) top: a band pass far above a bass note passes almost nothing of it (-15 dB at 3 kHz
+ * for C-2), so in scream mode the cutoff range above the floor is squeezed into floor..this, octave for octave. */
+#define SID303_SCREAM_CEIL_HZ 800.0f
 
 static void buildCutoffCurve(void) {
     const int (*pts)[2] = 0;
@@ -1210,6 +1213,13 @@ static void buildCutoffMap(int sid) {
     for (int r = 0; r < 256; r++) {
         int m = shiftCutoffRegister(r, oct);
         if (oct < 0) { int fl = r < gtCutFloor ? r : gtCutFloor; if (m < fl) m = fl; }
+        if (gtLiveFilterType[sid] == 0x20 && gtCutHz[m] > SID303_FLOOR_HZ) {
+            float span = logf(gtCutHz[255] / SID303_FLOOR_HZ), t = logf(gtCutHz[m] / SID303_FLOOR_HZ) / (span > 0 ? span : 1);
+            float target = SID303_FLOOR_HZ * powf(SID303_SCREAM_CEIL_HZ / SID303_FLOOR_HZ, t);
+            int c = m;
+            for (int k = 0; k <= m; k++) if (gtCutHz[k] >= target) { c = k; break; }
+            m = c;
+        }
         gtLiveCutoffMap[sid][r] = (unsigned char)m;
     }
 }
@@ -1252,9 +1262,9 @@ int gt_set_live_filter_offset(int sid, int cutoffKnob, int resonanceKnob, int re
             else { f->filterctrl = newCtrl; gtShiftRes[sid] += resDelta; }
         }
     }
-    buildCutoffMap(sid);
-    gtLiveResonanceOffset[sid] = gtKnobRes[sid] - gtShiftRes[sid];
     gtLiveFilterType[sid] = mode == 1 ? 0x30 : mode == 2 ? 0x20 : 0;
+    buildCutoffMap(sid);   /* after the mode: scream squeezes the cutoff range */
+    gtLiveResonanceOffset[sid] = gtKnobRes[sid] - gtShiftRes[sid];
     return recordedPattern;
 }
 

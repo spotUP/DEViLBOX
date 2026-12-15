@@ -37,11 +37,17 @@ async function engine() {
   const regs = c('gt_get_sid_registers', 'number', ['number']);
   const render = c('gt_render_audio', null, ['number', 'number', 'number']);
   const L = m._malloc(TICK * 4), R = m._malloc(TICK * 4);
+  /** rms dBFS of the left output over `n` frames */
+  const level = (n: number) => {
+    let sum = 0;
+    for (let i = 0; i < n; i++) { render(L, R, TICK); for (const v of new Float32Array(m.HEAPU8.buffer, L, TICK)) sum += v * v; }
+    return 10 * Math.log10(sum / (n * TICK) + 1e-18);
+  };
   const frame = () => { render(L, R, TICK); const p = regs(0); return { cut: m.HEAPU8[p + 0x16], ctrl: m.HEAPU8[p + 0x17], type: m.HEAPU8[p + 0x18] & 0x70 }; };
   const patPtr = c('gt_get_pattern_ptr', 'number', ['number']);
   const cell = (pat: number, row: number) => Array.from(m.HEAPU8.subarray(patPtr(pat) + row * 4, patPtr(pat) + row * 4 + 4));
   return {
-    c, frame, cell, live: c('gt_live_filter', 'number', ['number', 'number', 'number', 'number']),
+    c, frame, cell, level, live: c('gt_live_filter', 'number', ['number', 'number', 'number', 'number']),
     offset: c('gt_set_live_filter_offset', 'number', ['number', 'number', 'number', 'number']),
   };
 }
@@ -174,5 +180,22 @@ describe('SID 303 live filter knobs', () => {
     const fresh = cuts.slice(cuts.findIndex((c) => c !== heard));
     expect(Math.max(...fresh)).toBeLessThan(heard);
     expect(Math.abs(Math.max(...fresh) - CUTOFF)).toBeLessThanOrEqual(2);
+  });
+
+  it('the scream zone stays audible at every cutoff knob position: within 9 dB of the squelch zone, band pass peak kept', async () => {
+    // Owner report: resonance above 90 % cut the audio. Band pass far above a bass note passes almost none of it.
+    for (const cutKnob of [-300, 0, 300]) {
+      const lv: number[] = [];
+      for (const res of [16, 17]) {
+        const e = await engine();
+        e.c('gt_play_test_note', null, ['number', 'number', 'number'])(0, 0x60 + 24, 1); // C-2, a 303 bass note
+        e.offset(0, cutKnob, res, 0);
+        e.level(10);
+        const f = e.frame();
+        if (res === 17) expect(f.type).toBe(0x20);
+        lv.push(e.level(30));
+      }
+      expect(lv[1], `cutoff knob ${cutKnob}: squelch ${lv[0].toFixed(1)} dB, scream ${lv[1].toFixed(1)} dB`).toBeGreaterThan(lv[0] - 9);
+    }
   });
 });
