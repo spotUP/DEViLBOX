@@ -2602,6 +2602,14 @@ export async function tryRouteFormat(
       },
       'SoundProgrammingLanguageParser', { injectUADE: true });
   }
+  if (matchesExt(filename, ['p40a'])) {
+    // The Player 4.0A: grid decoded by the C++ codec (thePlayer40Codec.ts); UADE keeps playing the module
+    const wtCtx = { ...ctx, originalFileName: toUADEPrefixName(originalFileName, ['p40a']) };
+    const { parseThePlayer40File } = await import('@lib/import/formats/ThePlayer40Parser');
+    return withNativeThenUADE('thePlayer40', wtCtx,
+      (buf: Uint8Array | ArrayBuffer, name: string) => parseThePlayer40File(buf instanceof Uint8Array ? buf.buffer as ArrayBuffer : buf as ArrayBuffer, name),
+      'ThePlayer40Parser', { injectUADE: true });
+  }
   if (matchesExt(filename, ['riff'])) {
     // Riff Raff: read-only time-aligned grid (riffRaffGrid.ts); UADE keeps playing the module
     const wtCtx = { ...ctx, originalFileName: toUADEPrefixName(originalFileName, ['riff']) };

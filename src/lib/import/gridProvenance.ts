@@ -722,6 +722,8 @@ export const DIRECT_GRIDS: readonly string[] = [
   'buz',
   // Riff Raff: the pattern and track list streams decode to a read-only tick grid (riffRaffGrid.ts), no oracle yet.
   'riffRaff',
+  // The Player 4.0A: the C++ codec (p40a_wasm.cpp) expands the track entries (back references, repeats) into the grid; edited tracks are appended to the file end (thePlayer40Editable.test.ts).
+  'thePlayer40',
   // MCMD: the fixed 4-voice two-byte cell pool is the grid, read and written in place (MCMDParser.ts getCellFileOffset).
   'mcmd',
   // Wally Beben: the phrase note bytes are the grid, read and written in place (WallyBebenParser.ts getCellFileOffset).

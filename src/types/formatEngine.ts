@@ -195,6 +195,7 @@ export interface FormatEnginePreferences {
   scumm?: FormatEngineChoice;            // .scumm/scumm.* → SCUMMParser vs UADE
   // Wanted Team Dave Lowe-derived formats
   soprol: FormatEngineChoice;           // .spl/spl.* → WantedTeamDaveLoweParser vs UADE
+  thePlayer40?: FormatEngineChoice;      // .p40a/p40a.* -> ThePlayer40Parser (C++ grid) vs UADE
   riffRaff?: FormatEngineChoice;         // .riff/riff.* → WantedTeamDaveLoweParser vs UADE
   howieDavies?: FormatEngineChoice;      // .hd/hd.* → WantedTeamDaveLoweParser vs UADE
   beathovenSynthesizer?: FormatEngineChoice; // .bss/bss.* → WantedTeamDaveLoweParser vs UADE

@@ -184,6 +184,7 @@ registerEditableFormat({ formatId: "beathoven", label: "Beathoven Synthesizer", 
 registerEditableFormat({ formatId: "midiLoriciel", label: "MIDI Loriciel", patternCodec: { kind: "variable" }, exporter: { module: "MIDILoricielExporter", fn: "exportMIDILoriciel" } });
 registerEditableFormat({ formatId: "musicMaker", label: "Music Maker", patternCodec: { kind: "variable" }, exporter: { module: "MusicMakerExporter", fn: "exportMusicMaker" } });
 registerEditableFormat({ formatId: "howieDavies", label: "Howie Davies", patternCodec: { kind: "variable" }, exporter: { module: "HowieDaviesExporter", fn: "exportHowieDavies", byLayout: true } });
+registerEditableFormat({ formatId: "thePlayer40", label: "The Player 4.0A", patternCodec: { kind: "variable" }, exporter: { module: "ThePlayer40Exporter", fn: "exportThePlayer40", byLayout: true } });
 registerEditableFormat({ formatId: "riffRaff", label: "Riff Raff", patternCodec: { kind: "variable" }, exporter: { module: "RiffRaffExporter", fn: "exportRiffRaff", byLayout: true } });
 registerEditableFormat({ formatId: "dynamicSynthesizer", label: "Dynamic Synthesizer", patternCodec: { kind: "variable" }, exporter: { module: "DynamicSynthesizerExporter", fn: "exportDynamicSynthesizer", byLayout: true } });
 registerEditableFormat({ formatId: "synthesis", label: "Synthesis", newSong: { template: "templates/synthesis.syn" }, patternCodec: { kind: "fixed" }, exporter: { module: "SynthesisExporter", fn: "exportSynthesis", byLayout: true } });

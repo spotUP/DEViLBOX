@@ -2538,6 +2538,20 @@ export const FORMAT_REGISTRY: FormatDefinition[] = [
     uadeFallback: true,
   },
 
+  // ── The Player 4.0A (.p40a) ─────────────────────────────────────────────
+  {
+    key: 'thePlayer40',
+    label: 'The Player 4.0A',
+    description: 'The Player 4.0A (.p40a) - grid decoded by the C++ codec, note/instrument/effect edits saved (changed tracks appended); UADE plays the module',
+    family: 'amiga-native',
+    matchMode: 'both',
+    extRegex: /\.p40a$/i,
+    prefixes: ['p40a.'],
+    prefKey: 'thePlayer40',
+    nativeParser: { module: '@lib/import/formats/ThePlayer40Parser', parseFn: 'parseThePlayer40File', detectFn: 'isThePlayer40Format' },
+    uadeFallback: true,
+  },
+
   // ── Riff Raff (.riff) ────────────────────────────────────────────────────
   {
     key: 'riffRaff',

@@ -9,6 +9,7 @@ import { applyRiffRaffGridEdits } from './riffRaffEdits';
 import { applyHowieDaviesGridEdits } from './howieDaviesEdits';
 import { applySplGridEdits } from './soundProgrammingLanguageEdits';
 import { applyBeathovenGridEdits } from './beathovenEdits';
+import { applyThePlayer40GridEdits } from './thePlayer40Codec';
 
 type Apply = (original: Uint8Array, patterns: readonly Pattern[]) => { warnings: string[] };
 
@@ -17,6 +18,7 @@ const APPLY: Record<string, Apply> = {
   howieDavies: applyHowieDaviesGridEdits,
   soundProgrammingLanguage: applySplGridEdits,
   beathoven: applyBeathovenGridEdits,
+  thePlayer40: applyThePlayer40GridEdits,
 };
 
 // One export per grid state: a bulk edit checks every changed cell against the same patterns array.
