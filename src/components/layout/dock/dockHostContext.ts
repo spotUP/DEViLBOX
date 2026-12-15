@@ -20,8 +20,8 @@ export function useDockHost(): DockHostApi | null {
   return useContext(DockHostContext);
 }
 
-/** The slot a placement renders into. */
+/** The slot a placement renders into. A zone gives each of its panels a cell, so stacked panels resize apart. */
 export function dockSlotKey(id: DockPanelId, p: PanelPlacement): string {
-  return p.kind === 'dock' ? `zone:${p.zone}` : `${p.kind}:${id}`;
+  return p.kind === 'dock' ? `zone:${p.zone}:${id}` : `${p.kind}:${id}`;
 }
 

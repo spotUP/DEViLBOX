@@ -21,6 +21,7 @@ import { Knob } from '@components/controls/Knob';
 import { getDrumPadEngine, getNoteRepeatEngine } from '@/hooks/drumpad/useMIDIPadRouting';
 import { useAudioStore } from '@/stores/useAudioStore';
 import { getToneEngine } from '@/engine/ToneEngine';
+import { DockZone } from '@components/layout/dock/DockZone';
 
 
 /** Mini performance status: BPM + active deck letters */
@@ -327,9 +328,12 @@ export const DrumPadManager: React.FC<DrumPadManagerProps> = ({ onClose }) => {
               </div>
             </div>
           ) : (
-          <div className="flex-1 overflow-hidden min-h-0 flex flex-col">
+          <div className="flex-1 overflow-hidden min-h-0 flex flex-col" data-dock-frame="drumpad">
+            <DockZone zone="top" />
+            <div className="flex-1 min-h-0 flex flex-row">
+            <DockZone zone="left" />
             {/* Pad grid — fills remaining height */}
-            <div className="flex-1 min-h-0 px-4 pb-3">
+            <div className="flex-1 min-h-0 min-w-0 px-4 pb-3" data-dock-center>
               <div className="bg-dark-bg border border-dark-border rounded-lg h-full">
                 <PadGrid
                   onPadSelect={(id) => {
@@ -346,6 +350,9 @@ export const DrumPadManager: React.FC<DrumPadManagerProps> = ({ onClose }) => {
                 />
               </div>
             </div>
+            <DockZone zone="right" />
+            </div>
+            <DockZone zone="bottom" />
           </div>
           )}
         </ErrorBoundary>

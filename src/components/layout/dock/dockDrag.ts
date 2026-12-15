@@ -14,7 +14,8 @@ import {
 } from '@dnd-kit/core';
 import type { MainView } from '@stores/uiViews';
 import { useDockLayoutStore } from '@stores/useDockLayoutStore';
-import { DOCK_ZONES, isDockPanelId, isZoneAllowed, type DockPanelId, type DockZone } from '@/lib/layout/dockPanels';
+import { DOCK_PANELS, DOCK_ZONES, isDockPanelId, isZoneAllowed, type DockPanelId, type DockZone } from '@/lib/layout/dockPanels';
+import type { FloatRect, PanelPlacement } from '@stores/useDockLayoutStore';
 
 export interface DockDragData { panelId: DockPanelId }
 
@@ -50,20 +51,51 @@ export const dockKeyboardCoordinates: KeyboardCoordinateGetter = (event, { conte
   return { x: r.left + r.width / 2 - collisionRect.width / 2, y: r.top + r.height / 2 - collisionRect.height / 2 };
 };
 
-/** Apply a finished drag to the view's layout. Drops outside any target change nothing (floating is phase 3). */
-export function applyDockDrop(view: MainView, e: DragEndEvent): void {
+/** Size a panel gets when it first floats and its box could not be measured. */
+export function defaultFloatSize(id: DockPanelId): { w: number; h: number } {
+  return { w: Math.max(DOCK_PANELS[id].minWidth, 320), h: Math.max(DOCK_PANELS[id].minHeight, 200) };
+}
+
+/**
+ * Where a panel dropped over open space floats. A floating panel moves by the drag distance and keeps its size;
+ * any other panel opens at the drop point (the grip's final top-left) with its measured size.
+ */
+export function floatRectForDrop(
+  current: PanelPlacement | undefined,
+  e: Pick<DragEndEvent, 'delta' | 'active'>,
+  size: { w: number; h: number },
+): FloatRect {
+  if (current?.kind === 'float') return { x: current.x + e.delta.x, y: current.y + e.delta.y, w: current.w, h: current.h };
+  const r = e.active.rect.current.translated ?? e.active.rect.current.initial;
+  return { x: r?.left ?? 0, y: r?.top ?? 0, w: size.w, h: size.h };
+}
+
+/**
+ * Apply a finished drag to the view's layout: a drop target docks or sends home, open space floats the panel.
+ * `measure` gives the panel's current box (px) for its first float size; null falls back to defaultFloatSize.
+ */
+export function applyDockDrop(view: MainView, e: DragEndEvent, measure?: (id: DockPanelId) => { w: number; h: number } | null): void {
   const id = draggedPanel(e.active.data.current);
-  const over = e.over ? String(e.over.id) : null;
-  if (!id || !over) return;
+  if (!id) return;
   const store = useDockLayoutStore.getState();
+  const panels = store.layouts[view]?.panels ?? {};
+  const current = panels[id];
+  const over = e.over ? String(e.over.id) : null;
+  if (!over) {
+    // A click-sized wiggle on a panel at home is not a request to float it.
+    if (!current && Math.hypot(e.delta.x, e.delta.y) < 8) return;
+    const rect = floatRectForDrop(current, e, measure?.(id) ?? defaultFloatSize(id));
+    let z = 0;
+    for (const p of Object.values(panels)) if (p?.kind === 'float') z = Math.max(z, p.z);
+    store.movePanel(view, id, { kind: 'float', ...rect, z: current?.kind === 'float' ? current.z : z + 1 });
+    return;
+  }
   if (over === homeTargetId(id)) {
     store.movePanel(view, id, null);
     return;
   }
   const zone = over.startsWith('zone:') ? over.slice(5) as DockZone : null;
   if (!zone || !(DOCK_ZONES as readonly string[]).includes(zone) || !isZoneAllowed(id, zone)) return;
-  const panels = store.layouts[view]?.panels ?? {};
-  const current = panels[id];
   if (current?.kind === 'dock' && current.zone === zone) return;
   // Append: after every panel already in the zone.
   let index = 0;

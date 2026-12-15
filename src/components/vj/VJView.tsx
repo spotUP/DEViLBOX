@@ -32,6 +32,7 @@ import { focusPopout } from '@components/ui/PopOutWindow';
 import { VJPresetBrowser } from './VJPresetBrowser';
 import { VJPatternOverlay } from './VJPatternOverlay';
 import { registerCaptureCanvas } from '@/engine/dj/streaming/DJVideoCapture';
+import { DockZone } from '@components/layout/dock/DockZone';
 
 // Lazy-load ProjectMCanvas (heavy WASM dependency)
 const ProjectMCanvas = React.lazy(() => import('./ProjectMCanvas').then(m => ({ default: m.ProjectMCanvas })));
@@ -861,6 +862,16 @@ export const VJView: React.FC<VJViewProps> = ({ isPopout = false }) => {
 
   return (
     <div ref={containerRef} className="relative w-full h-full bg-dark-bg overflow-hidden">
+      {/* Dock zones over the visuals; only docked panels take pointer input, the open centre passes it through. */}
+      <div data-dock-frame="vj" className="absolute inset-0 z-30 flex flex-col pointer-events-none [&_[data-dock-zone]]:pointer-events-auto">
+        <DockZone zone="top" />
+        <div className="flex-1 min-h-0 flex flex-row">
+          <DockZone zone="left" />
+          <div className="flex-1 min-w-0" data-dock-center />
+          <DockZone zone="right" />
+        </div>
+        <DockZone zone="bottom" />
+      </div>
       {/* Milkdrop layer — crossfade via CSS opacity, render loop paused when fully hidden */}
       <div
         className="absolute inset-0 transition-opacity duration-700 ease-in-out"

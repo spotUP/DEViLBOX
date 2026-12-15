@@ -19,6 +19,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { createPortal } from 'react-dom';
 import { DndContext, KeyboardSensor, MeasuringStrategy, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import type { MainView } from '@stores/uiViews';
+import { FloatLayer } from './FloatLayer';
 import { useDockLayoutStore } from '@stores/useDockLayoutStore';
 import type { DockPanelId } from '@/lib/layout/dockPanels';
 import { DockHostContext, dockSlotKey, useDockHost, type DockHostApi } from './dockHostContext';
@@ -69,12 +70,20 @@ export const DockHost: React.FC<DockHostProps> = ({ view, children }) => {
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: dockKeyboardCoordinates }),
   );
-  const onDragEnd = useCallback((e: DragEndEvent) => applyDockDrop(view, e), [view]);
+  // A float opens at the size the panel has now (its node is `contents`, so measure the children's box).
+  const onDragEnd = useCallback((e: DragEndEvent) => applyDockDrop(view, e, (id) => {
+    const kids = Array.from(nodes.current.get(id)?.children ?? []).map((k) => k.getBoundingClientRect());
+    if (!kids.length) return null;
+    const w = Math.max(...kids.map((r) => r.right)) - Math.min(...kids.map((r) => r.left));
+    const h = Math.max(...kids.map((r) => r.bottom)) - Math.min(...kids.map((r) => r.top));
+    return w > 0 && h > 0 ? { w, h } : null;
+  }), [view]);
 
   return (
     <DockHostContext.Provider value={api}>
       <DndContext sensors={sensors} collisionDetection={dockCollision} measuring={DOCK_MEASURING} onDragEnd={onDragEnd}>
         {children}
+        <FloatLayer view={view} />
       </DndContext>
     </DockHostContext.Provider>
   );

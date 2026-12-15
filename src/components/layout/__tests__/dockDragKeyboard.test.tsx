@@ -78,7 +78,7 @@ describe('dock drag with the keyboard', () => {
 
     await keyboardMove('zone:left');
     expect(useDockLayoutStore.getState().layouts.tracker?.panels.minimap).toEqual({ kind: 'dock', zone: 'left', index: 0 });
-    expect(counter().closest('[data-dock-slot="zone:left"]')).not.toBeNull();
+    expect(counter().closest('[data-dock-slot="zone:left:minimap"]')).not.toBeNull();
     expect(counter().textContent).toBe('1');
     // Moved: the header row with the title is always shown.
     expect(screen.getByRole('button', { name: 'Return Minimap to its home place' })).toBeTruthy();

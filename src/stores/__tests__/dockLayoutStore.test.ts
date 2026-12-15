@@ -68,4 +68,42 @@ describe('useDockLayoutStore', () => {
     s.resetView('tracker');
     expect(useDockLayoutStore.getState().layouts.tracker).toBeUndefined();
   });
+
+  it('stack sizes are clamped to the panel minimum and cleared by null', () => {
+    const s = useDockLayoutStore.getState();
+    s.setStackSize('tracker', 'minimap', 1);
+    expect(useDockLayoutStore.getState().layouts.tracker?.stackSizes.minimap).toBe(DOCK_PANELS.minimap.minHeight);
+    s.setStackSize('tracker', 'minimap', 240.4);
+    expect(useDockLayoutStore.getState().layouts.tracker?.stackSizes.minimap).toBe(240);
+    s.setStackSize('tracker', 'minimap', null);
+    expect(useDockLayoutStore.getState().layouts.tracker?.stackSizes.minimap).toBeUndefined();
+  });
+
+  it('reclampFloats pulls a float back inside a smaller window and leaves docked panels alone', () => {
+    const s = useDockLayoutStore.getState();
+    s.movePanel('tracker', 'scopes', { kind: 'float', x: 900, y: 700, w: 300, h: 100, z: 1 });
+    s.movePanel('tracker', 'minimap', { kind: 'dock', zone: 'left', index: 0 });
+    s.reclampFloats('tracker', { width: 800, height: 600 });
+    const panels = useDockLayoutStore.getState().layouts.tracker?.panels;
+    const f = panels?.scopes;
+    expect(f?.kind).toBe('float');
+    if (f?.kind === 'float') {
+      expect(f.x + f.w).toBeLessThanOrEqual(800);
+      expect(f.y + f.h).toBeLessThanOrEqual(600);
+      expect(f.w).toBe(300);
+    }
+    expect(panels?.minimap).toEqual({ kind: 'dock', zone: 'left', index: 0 });
+  });
+
+  it('each main view keeps its own layout', () => {
+    const s = useDockLayoutStore.getState();
+    s.movePanel('tracker', 'minimap', { kind: 'dock', zone: 'left', index: 0 });
+    s.movePanel('dj', 'dj-waveforms', { kind: 'dock', zone: 'bottom', index: 0 });
+    s.setZoneSize('dj', 'bottom', 300);
+    s.resetView('tracker');
+    const { layouts } = useDockLayoutStore.getState();
+    expect(layouts.tracker).toBeUndefined();
+    expect(layouts.dj?.panels['dj-waveforms']).toEqual({ kind: 'dock', zone: 'bottom', index: 0 });
+    expect(layouts.dj?.zoneSizes.bottom).toBe(300);
+  });
 });

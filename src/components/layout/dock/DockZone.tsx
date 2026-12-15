@@ -1,19 +1,21 @@
 /**
  * One dock zone around a view's centre (plan thoughts/shared/plans/2026-12-15-panel-docking.md, section 3, phase 2).
  *
- * Holds the `zone:<zone>` DockSlot the panels docked here are re-parented into (stacked in a column, top to
- * bottom), plus one VerticalResizeHandle on the edge facing the centre that sizes `zoneSizes[zone]`. An empty
+ * Holds one `zone:<zone>:<id>` DockSlot cell per panel docked here (stacked in a column by index, top to bottom;
+ * a VerticalResizeHandle between two cells sizes `stackSizes[id]` of the upper one, the last cell takes the rest),
+ * plus one VerticalResizeHandle on the edge facing the centre that sizes `zoneSizes[zone]`. An empty
  * zone renders nothing, except a drop target while a panel allowed here is dragged.
  *
  * The view marks its frame with `data-dock-frame` and its centre with `data-dock-center`; the resize clamp keeps
  * the centre at EDITOR_MIN_WIDTH (240 px) in both directions, as the side-panel resize does.
  */
 import React, { useRef } from 'react';
+import type { MainView } from '@stores/uiViews';
 import { useDndContext, useDroppable } from '@dnd-kit/core';
 import { useDockLayoutStore } from '@stores/useDockLayoutStore';
 import { VerticalResizeHandle } from '@components/ui/VerticalResizeHandle';
 import { EDITOR_MIN_WIDTH } from '@/lib/tracker/orderMatrixHeight';
-import { isZoneAllowed, type DockZone as DockZoneName } from '@/lib/layout/dockPanels';
+import { isDockPanelId, isZoneAllowed, type DockPanelId, type DockZone as DockZoneName } from '@/lib/layout/dockPanels';
 import { DockSlot } from './DockHost';
 import { useDockHost } from './dockHostContext';
 import { draggedPanel, zoneTargetId } from './dockDrag';
@@ -22,10 +24,16 @@ const ZONE_LABEL: Record<DockZoneName, string> = { left: 'Dock left', right: 'Do
 
 export const DockZone: React.FC<{ zone: DockZoneName }> = ({ zone }) => {
   const view = useDockHost()?.view;
-  const hasPanels = useDockLayoutStore((s) => {
-    const panels = view ? s.layouts[view]?.panels : undefined;
-    return !!panels && Object.values(panels).some((p) => p?.kind === 'dock' && p.zone === zone);
+  // The zone's panel ids by stack index, as one string: a stable primitive for the selector.
+  const ids = useDockLayoutStore((s) => {
+    const panels = view ? s.layouts[view]?.panels ?? {} : {};
+    return Object.entries(panels)
+      .flatMap(([id, p]) => (p?.kind === 'dock' && p.zone === zone ? [[id, p.index] as const] : []))
+      .sort((a, b) => a[1] - b[1])
+      .map(([id]) => id)
+      .join(',');
   });
+  const hasPanels = ids !== '';
   const size = useDockLayoutStore((s) => (view ? s.layouts[view]?.zoneSizes[zone] : undefined));
   const { active } = useDndContext();
   const dragged = draggedPanel(active?.data.current);
@@ -64,11 +72,36 @@ export const DockZone: React.FC<{ zone: DockZoneName }> = ({ zone }) => {
       {before && handle}
       <div ref={boxRef} style={side ? { width: size } : { height: size }}
         className={`flex flex-col overflow-hidden bg-dark-bg ${side ? 'min-h-0' : 'min-w-0'}`}>
-        <DockSlot slot={`zone:${zone}`} className="flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden" />
+        {ids.split(',').filter(isDockPanelId).map((id, i, all) => (
+          <StackCell key={id} view={view} zone={zone} id={id} last={i === all.length - 1} />
+        ))}
       </div>
       {!before && handle}
       {showTarget && target}
     </div>
+  );
+};
+
+const StackCell: React.FC<{ view: MainView; zone: DockZoneName; id: DockPanelId; last: boolean }> = ({ view, zone, id, last }) => {
+  const size = useDockLayoutStore((s) => s.layouts[view]?.stackSizes[id]);
+  const cellRef = useRef<HTMLDivElement>(null);
+  const slot = <DockSlot slot={`zone:${zone}:${id}`} className="flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden" />;
+  if (last) return <div className="flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden">{slot}</div>;
+  return (
+    <>
+      <div ref={cellRef} style={size !== undefined ? { height: size } : undefined}
+        className={`${size !== undefined ? 'shrink-0' : 'flex-1'} min-h-0 min-w-0 flex flex-col overflow-hidden`}>
+        {slot}
+      </div>
+      <VerticalResizeHandle
+        axis="y"
+        height={size ?? 0}
+        panelRef={cellRef}
+        label="Resize the stacked panels"
+        onResize={(px) => useDockLayoutStore.getState().setStackSize(view, id, px)}
+        onReset={() => useDockLayoutStore.getState().setStackSize(view, id, null)}
+      />
+    </>
   );
 };
 

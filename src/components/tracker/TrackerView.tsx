@@ -44,6 +44,7 @@ import { MobileTransportBar } from './mobile/MobileTransportBar';
 import { useMobileTrackerInput } from './mobile/useMobileTrackerInput';
 import { ResponsivePanel } from '@components/layout/responsive/ResponsivePanel';
 import { DockZone } from '@components/layout/dock/DockZone';
+import { useDockLayoutStore } from '@stores/useDockLayoutStore';
 import { MobilePanelBar } from '@components/layout/responsive/MobilePanelBar';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { useMIDIFeedback } from '@hooks/useMIDIFeedback';
@@ -279,6 +280,8 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
 
   // Instrument panel state (shared with GL via store)
   const showInstrumentPanel = useUIStore((s) => s.showInstrumentPanel);
+  // Docked or floating elsewhere: its home resize handle has nothing to size.
+  const instrumentListMoved = useDockLayoutStore((s) => !!s.layouts.tracker?.panels['instrument-list']);
   const { width: instrumentListWidth, panelRef: instrumentListPanelRef, handleProps: instrumentListHandleProps } = useSidePanelResize('instrumentList', 'Resize the instrument list', 'right');
   const setShowInstrumentPanel = useUIStore((s) => s.setShowInstrumentPanel);
   const [showCleanup, setShowCleanup] = useState(false);
@@ -738,8 +741,9 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
         )}
 
         {/* Instrument List Panel - Flex item 3 - Collapsed in fullscreen */}
-        {isWide && showInstrumentPanel && <VerticalResizeHandle {...instrumentListHandleProps} />}
+        {isWide && showInstrumentPanel && !instrumentListMoved && <VerticalResizeHandle {...instrumentListHandleProps} />}
         {isWide && (
+          <ResponsivePanel id="instrument-list" title="Instruments" phone="hide">
           <HorizontalReveal open={showInstrumentPanel} className="flex-shrink-0">
             <div ref={instrumentListPanelRef} style={{ width: instrumentListWidth }}
               className={`flex-shrink-0 flex flex-col overflow-hidden ${
@@ -760,6 +764,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
               />
             </div>
           </HorizontalReveal>
+          </ResponsivePanel>
         )}
         <DockZone zone="right" />
       </div>

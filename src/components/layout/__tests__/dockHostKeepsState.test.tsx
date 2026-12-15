@@ -25,8 +25,7 @@ describe('DockHost keeps panel state while moving', () => {
         <div data-testid="home-parent">
           <ResponsivePanel id="minimap" title="Minimap" phone="hide"><Counter /></ResponsivePanel>
         </div>
-        <DockSlot slot="zone:left" className="zone-left" />
-        <DockSlot slot="float:minimap" className="float-minimap" />
+        <DockSlot slot="zone:left:minimap" className="zone-left" />
       </DockHost>,
     );
     const counter = () => screen.getByTestId('counter');
@@ -43,7 +42,8 @@ describe('DockHost keeps panel state while moving', () => {
     fireEvent.click(counter());
 
     act(() => useDockLayoutStore.getState().movePanel('tracker', 'minimap', { kind: 'float', x: 10, y: 10, w: 200, h: 200, z: 1 }));
-    expect(inside('.float-minimap')).toBe(true);
+    // The view's FloatLayer (inside DockHost) holds the float window and its slot.
+    expect(inside('[data-dock-float="minimap"]')).toBe(true);
     expect(counter().textContent).toBe('3');
 
     act(() => useDockLayoutStore.getState().movePanel('tracker', 'minimap', null));

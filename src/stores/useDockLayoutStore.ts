@@ -49,6 +49,10 @@ interface DockLayoutState {
   resetView: (view: MainView) => void;
   /** Bring a floating panel to the front. */
   raise: (view: MainView, id: DockPanelId) => void;
+  /** Height of a panel stacked in a zone with others, px. `null` = share the zone evenly. */
+  setStackSize: (view: MainView, id: DockPanelId, px: number | null) => void;
+  /** Fit every floating panel of the view into the viewport again (the window got smaller). */
+  reclampFloats: (view: MainView, vp?: Viewport) => void;
 }
 
 const ZONE_MAX_SIZE = 4000;
@@ -171,6 +175,22 @@ export const useDockLayoutStore = create<DockLayoutState>()(
           let top = 0;
           for (const q of Object.values(layout.panels)) if (q?.kind === 'float') top = Math.max(top, q.z);
           if (p.z < top || top === 0) p.z = top + 1;
+        }),
+
+      setStackSize: (view, id, px) =>
+        set((state) => {
+          const layout = ensureLayout(state.layouts, view);
+          if (px === null || !finite(px)) delete layout.stackSizes[id];
+          else layout.stackSizes[id] = Math.round(Math.max(DOCK_PANELS[id].minHeight, Math.min(px, ZONE_MAX_SIZE)));
+        }),
+
+      reclampFloats: (view, vp) =>
+        set((state) => {
+          const panels = state.layouts[view]?.panels ?? {};
+          for (const [id, p] of Object.entries(panels)) {
+            if (p?.kind !== 'float' || !isDockPanelId(id)) continue;
+            Object.assign(p, clampFloatRect(id, p, vp));
+          }
         }),
     })),
     {
