@@ -12,6 +12,8 @@ class GTUltraProcessor extends AudioWorkletProcessor {
     this.ready = false;
     this.playing = false;
     this.jamActive = false; // True when jam notes need audio processing
+    // Jam channels keyed and not yet released: the release tail counts down only once this is empty
+    this.jamHeld = new Set();
     // Jam notes scheduled ahead wait here until their frame (public/shared/timedEventQueue.js)
     this.noteEvents = new TimedEventQueue();
     this.posCounter = 0;
@@ -233,6 +235,8 @@ class GTUltraProcessor extends AudioWorkletProcessor {
 
       case 'cancelNotes':
         this.noteEvents.cancelFrom(-Infinity);
+        // Panic: the release that follows ends the tail even if a key-up went missing
+        this.jamHeld.clear();
         break;
 
       case 'setSidModel': {
@@ -568,17 +572,19 @@ class GTUltraProcessor extends AudioWorkletProcessor {
 
   applyNoteEvent(ev) {
     if (!this.ready) return;
-    if (ev.type === 'jamNoteOn') {
-      this._jamNoteOn(ev.channel, ev.note, ev.instrument);
+    if (ev.type === 'jamNoteOn' || ev.type === 'playTestNote') {
+      if (ev.type === 'jamNoteOn') this._jamNoteOn(ev.channel, ev.note, ev.instrument);
+      else this._playTestNote(ev.channel, ev.note, ev.instrument);
+      this.jamHeld.add(ev.channel);
       this.jamActive = true;
-    } else if (ev.type === 'playTestNote') {
-      this._playTestNote(ev.channel, ev.note, ev.instrument);
-      this.jamActive = true;
+      // A key pressed inside an earlier key's release tail must not stop rendering when that tail runs out
+      this.jamReleaseCountdown = 0;
     } else {
       if (ev.type === 'releaseNote') this._releaseNote(ev.channel);
       else this._jamNoteOff(ev.channel);
-      // Keep jamActive for ~500ms so the release envelope plays out (44100 * 0.5 / 128 ≈ 172 blocks)
-      this.jamReleaseCountdown = 172;
+      this.jamHeld.delete(ev.channel);
+      // Once no key is held, keep jamActive for ~500ms so the release envelope plays out (44100 * 0.5 / 128 ≈ 172 blocks)
+      if (this.jamHeld.size === 0) this.jamReleaseCountdown = 172;
     }
   }
 

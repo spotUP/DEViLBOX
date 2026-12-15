@@ -195,3 +195,43 @@ describe('SID dub one-shot releases at attack plus duration on the audio clock',
     expect(keyed.map((k) => k.ev)).toEqual(['test-on', 'test-off']);
   });
 });
+
+/**
+ * Keyboard jam was hit and miss: a release started a 500 ms "let the envelope ring" countdown and a key pressed
+ * inside it did not clear it, so the worklet stopped rendering mid-note (a key pressed just before the countdown ran
+ * out sounded for a few ms or not at all). A release while another key is held did the same. The worklet keeps
+ * rendering while any jam channel is keyed and counts the release tail only after the last key is up.
+ */
+describe('a held jam key keeps sounding', () => {
+  it('a key pressed shortly after an earlier key was released renders for as long as it is held', () => {
+    const { proc, synth, blockFrames } = wired();
+    proc.jamActive = false;
+    synth.triggerAttack(60, undefined, 0.8);
+    renderBlocks(proc, 0.1);
+    synth.triggerRelease(60);
+    renderBlocks(proc, 0.4);
+    synth.triggerAttack(62, undefined, 0.8);
+    blockFrames.length = 0;
+    renderBlocks(proc, 1);
+    expect(blockFrames.every((n) => n === BLOCK)).toBe(true);
+  });
+
+  it('releasing one of two held keys keeps the other one rendering', () => {
+    const { proc, synth, blockFrames } = wired();
+    const other = new GTUltraSynth();
+    proc.jamActive = false;
+    synth.triggerAttack(60, undefined, 0.8);
+    other.triggerAttack(64, undefined, 0.8);
+    renderBlocks(proc, 0.05);
+    synth.triggerRelease(60);
+    blockFrames.length = 0;
+    renderBlocks(proc, 1);
+    expect(blockFrames.every((n) => n === BLOCK)).toBe(true);
+    other.triggerRelease(64);
+    renderBlocks(proc, 0.6);
+    blockFrames.length = 0;
+    renderBlocks(proc, 0.05);
+    // The release tail ends once no key is held
+    expect(blockFrames.every((n) => n === 0)).toBe(true);
+  });
+});
