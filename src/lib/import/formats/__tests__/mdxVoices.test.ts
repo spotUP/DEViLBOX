@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
-import { parseMDXFile } from '../MDXParser';
+import { parseMDXFile, rebuildMDXChannels } from '../MDXParser';
 
 const file = readFileSync(resolve(__dirname, '../../../../../public/data/songs/mdx/1943kaia.mdx'));
 const song = parseMDXFile(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
@@ -22,5 +22,27 @@ describe('MDX voices -> instruments', () => {
     for (const p of song.patterns) for (const c of p.channels) for (const r of c.rows) {
       if (r.note > 0 && r.note < 97) expect(ids.has(r.instrument)).toBe(true);
     }
+  });
+
+  it('ADPCM track @n is a PDX bank: its cells point at an ADPCM instrument, not the FM voice with that number', () => {
+    // Minimal 9-track MDX: track A @1 o?c, ADPCM @1 one note, voice block holds voice 1. 1943kaia has no ADPCM notes.
+    const tracks = [[0xFD, 1, 0x90, 0x0F, 0xF1, 0, 0], ...Array.from({ length: 7 }, () => [0xF1, 0, 0]), [0xFD, 1, 0x80, 0x0F, 0xF1, 0, 0]];
+    const voice = [1, 0x3A, 0x0F, ...Array.from({ length: 24 }, (_, i) => (i >= 4 && i < 8 ? 0x10 : 0x1F))];
+    const head = [0x54, 0x0D, 0x0A, 0x1A, 0x00];
+    const base = head.length;
+    const table: number[] = [];
+    let at = 20; // table is 2 + 9*2 bytes, relative to base
+    const body: number[] = [];
+    for (const t of tracks) { table.push(at >> 8, at & 0xFF); body.push(...t); at += t.length; }
+    const src = new Uint8Array([...head, at >> 8, at & 0xFF, ...table, ...body, ...voice]);
+    expect(base + 20).toBe(head.length + 2 + table.length);
+    const s = parseMDXFile(src.buffer);
+    const byId = new Map(s.instruments.map((i) => [i.id, i.name]));
+    const named = (ch: number) => byId.get(s.patterns[0].channels[ch].rows[0].instrument);
+    expect(named(0)).toBe('Voice 1');
+    expect(named(8)).toBe('ADPCM');
+    expect(new Set(s.instruments.map((i) => i.id)).size).toBe(s.instruments.length);
+    // Instrument numbers are display only: unedited rebuild stays the source bytes.
+    expect([...rebuildMDXChannels(src, src, s.patterns).bytes]).toEqual([...src]);
   });
 });

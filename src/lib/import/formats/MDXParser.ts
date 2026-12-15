@@ -369,7 +369,7 @@ const MAX_PATTERNS = 256;
 function eventsToPatterns(
   channelResults: ChannelParseResult[],
   numChannels: number,
-): { patterns: Pattern[]; bpm: number; noteOffsets: Map<string, number>; voiceToInst: Map<number, number> } {
+): { patterns: Pattern[]; bpm: number; noteOffsets: Map<string, number>; voiceToInst: Map<number, number>; bankToInst: Map<number, number> } {
   // `${pattern}:${row}:${channel}` -> file offset of the note byte shown in that cell (the MDX layout's cell address).
   const noteOffsets = new Map<string, number>();
   // Find first tempo event for initial BPM
@@ -391,10 +391,17 @@ function eventsToPatterns(
     Math.ceil(maxTicks / TICKS_PER_ROW),
   );
 
-  // Build instrument assignment: each unique voice number maps to an instrument index
+  // Build instrument assignment: each FM voice @n maps to an instrument index. On tracks past 8 (ADPCM / PCM8) @n is
+  // a PDX bank, not a voice (MDXmini set_voice; the note picks the tone in that bank), so banks get their own
+  // instruments, numbered after the FM ones (the default 'OPM FM' instrument takes id 1 when no voice is used).
   const usedVoices = new Set<number>();
-  for (const ch of channelResults) for (const ev of ch.events) if (ev.type === 'note') usedVoices.add(ev.voice);
+  const usedBanks = new Set<number>();
+  channelResults.forEach((ch, chIdx) => {
+    for (const ev of ch.events) if (ev.type === 'note') (chIdx < 8 ? usedVoices : usedBanks).add(ev.voice);
+  });
   const voiceToInst = new Map([...usedVoices].sort((a, b) => a - b).map((v, i) => [v, i + 1]));
+  const firstBankInst = Math.max(1, voiceToInst.size) + 1;
+  const bankToInst = new Map([...usedBanks].sort((a, b) => a - b).map((v, i) => [v, firstBankInst + i]));
 
   // Split into 64-row patterns
   const numPatterns = Math.max(1, Math.ceil(totalRows / MAX_PATTERN_ROWS));
@@ -420,7 +427,7 @@ function eventsToPatterns(
         if (cell.note === 0 && ev.note > 0) {
           cell.note = ev.note;
           if (ev.offset >= 0) noteOffsets.set(`${p}:${localRow}:${chIdx}`, ev.offset);
-          cell.instrument = voiceToInst.get(ev.voice) ?? 1;
+          cell.instrument = (chIdx < 8 ? voiceToInst.get(ev.voice) : bankToInst.get(ev.voice)) ?? 1;
           // Volume: MDX 0-15 → tracker 0x10-0x50 (volume column)
           if (ev.volume < 15) {
             cell.volume = 0x10 + Math.round(ev.volume * (0x40 / 15));
@@ -471,7 +478,7 @@ function eventsToPatterns(
     patterns.push(emptyPattern('p0', 'Pattern 0', numChannels, 64));
   }
 
-  return { patterns, bpm, noteOffsets, voiceToInst };
+  return { patterns, bpm, noteOffsets, voiceToInst, bankToInst };
 }
 
 // grid note = MML note number + 4: 0x80 is o0 d+ (D#-0 = grid 4), so MML o4c lands on C-4 (typed-note rule; no tracker
@@ -563,7 +570,7 @@ export function parseMDXFile(buffer: ArrayBuffer): TrackerSong {
   const channelResults: ChannelParseResult[] = channelStarts.map((start, ch) => parseChannel(buf, start, ch));
 
   // Convert timeline events to tracker patterns
-  const { patterns, bpm, noteOffsets, voiceToInst } = eventsToPatterns(channelResults, numChannels);
+  const { patterns, bpm, noteOffsets, voiceToInst, bankToInst } = eventsToPatterns(channelResults, numChannels);
 
   // One instrument per voice the song selects, patch from the voice block (what MDXmini plays).
   const voiceBlock = parseVoiceBlock(buf, header.voiceDataOffset);
@@ -579,16 +586,19 @@ export function parseMDXFile(buffer: ArrayBuffer): TrackerSong {
     });
   }
 
-  // ADPCM channel instrument (if present)
+  // ADPCM instruments, one per PDX bank the PCM tracks select (ids from bankToInst, so cells and list agree).
   if (numChannels > 8) {
-    instruments.push({
-      id: instruments.length + 1,
-      name: 'ADPCM',
-      type: 'synth',
-      synthType: 'FurnaceOPM', // closest available
-      furnace: { ...DEFAULT_FURNACE, chipType: 33, ops: 4 } as FurnaceConfig,
-      effects: [], volume: 0, pan: 0,
-    });
+    const banks = bankToInst.size > 0 ? [...bankToInst] : [[0, instruments.length + 1]];
+    for (const [bank, id] of banks) {
+      instruments.push({
+        id,
+        name: bankToInst.size > 1 ? `ADPCM Bank ${bank}` : 'ADPCM',
+        type: 'synth',
+        synthType: 'FurnaceOPM', // closest available
+        furnace: { ...DEFAULT_FURNACE, chipType: 33, ops: 4 } as FurnaceConfig,
+        effects: [], volume: 0, pan: 0,
+      });
+    }
   }
 
   // Detect loop point
