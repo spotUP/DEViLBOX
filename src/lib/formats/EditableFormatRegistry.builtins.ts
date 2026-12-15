@@ -196,6 +196,8 @@ registerEditableFormat({ formatId: "hively", label: "", newSong: { template: "te
 registerEditableFormat({ formatId: "sidfactory2", label: "", newSong: { template: "templates/sidfactory2.sf2", name: "SID Factory II" } });
 // CheeseCutter's own New: player_v4.acme assembled with ACME into an empty song (tools/build-cheesecutter-blank.ts).
 registerEditableFormat({ formatId: "cheesecutter", label: "", newSong: { template: "templates/cheesecutter.ct", name: "CheeseCutter" } });
+// MaxTrax: contraptionzack-march.mxtx with its note events removed, samples kept (tools/build-maxtrax-blank.ts).
+registerEditableFormat({ formatId: "maxTrax", label: "", newSong: { template: "templates/maxtrax.mxtx", name: "MaxTrax" } });
 
 // -- Instrument kinds each format can hold (N14). Formats not listed stay unlocked.
 // Sample-only trackers hold sampled instruments; synth trackers add their own

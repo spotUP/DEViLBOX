@@ -64,6 +64,9 @@ export function deriveGrid(score: MaxTraxScore, ticksPerRow: number): MaxTraxGri
     }
   }
 
+  // A score without notes (the New Song blank) shows Paula's 4 voices, on MIDI channels 0-3, to type into.
+  if (columns.length === 0) for (let ch = 0; ch < 4; ch++) columns.push({ channel: ch, voice: 0 });
+
   // Sort columns for stable display: by channel, then voice.
   const order = columns.map((_, i) => i).sort((a, b) => columns[a].channel - columns[b].channel || columns[a].voice - columns[b].voice);
   const remap = new Map(order.map((oldIdx, newIdx) => [oldIdx, newIdx]));
@@ -164,10 +167,12 @@ export const TYPED_NOTE_VELOCITY = 0x0f;
 /**
  * Type a note at a grid cell: on an existing note-on the pitch changes (the same setNoteField the field editor
  * uses), on an empty cell a note of one row length is inserted in that column's channel. Returns the new score, or
- * null when the cell is not a place a note can go (past the last column, or inside a note-off marker).
+ * null when the cell is not a place a note can go (inside a note-off marker, or no MIDI channel left).
  */
 export function typeNoteAt(score: MaxTraxScore, grid: MaxTraxGrid, columnIndex: number, row: number, pitch: number): MaxTraxScore | null {
-  const column = grid.columns[columnIndex];
+  // A column past the derived ones (a blank score has none) takes the next unused MIDI channel, so typing can start a voice.
+  const nextChannel = Math.max(-1, ...grid.columns.map((c) => c.channel)) + 1 + (columnIndex - grid.columns.length);
+  const column = grid.columns[columnIndex] ?? (columnIndex >= 0 && nextChannel <= 0x0f ? { channel: nextChannel, voice: 0 } : null);
   if (!column) return null;
   const cells = grid.noteCells.filter((c) => c.column === columnIndex && c.row === row);
   const on = cells.find((c) => c.kind === 'noteOn');
