@@ -257,10 +257,11 @@ for (const file of files(SONGS).sort()) {
   const hash = createHash('sha1').update(packSndhPrg(sndh).prg).digest('hex').slice(0, 12);
   if (args.includes('--failed') ? !prev || prev.pass || prev.na : (prev?.pass || prev?.na) && prev.inputHash === hash && !arg('--only')) continue;
   // The machine the song asks for: SNDH FLAG "e" = STE (DMA sound; on a plain ST its $FF89xx writes bus-error), and
+  // Always STE: psgplay's cookie jar reports _MCH STE for every song, so Hatari must see the same machine.
   // 4 MB RAM because some rips use fixed buffers above 1 MB (napo/AF_Demo: $239E74).
   const flag = /FLAG([^\0]*)\0/.exec(new TextDecoder('latin1').decode(sndh.subarray(0, 2048)))?.[1] ?? '';
   const v = check(packSndhPrg(sndh).prg, readSndhInfo(sndh).rateHz, (frames, hz) => psgplayLists(sndh, readSndhInfo(sndh).defaultSubtune, frames, hz),
-    ['--memsize', '4', ...(flag.includes('e') ? ['--machine', 'ste'] : [])], flag.includes('e'));
+    ['--memsize', '4', '--machine', 'ste'], flag.includes('e'));
   results[rel] = v;
   writeFileSync(RESULTS, JSON.stringify(results, null, 2) + '\n');
   if (!v.pass && !v.na) failed++;
