@@ -34,7 +34,11 @@ export function closeFile(): boolean {
   return true;
 }
 export function saveFile(): boolean { return doSave(); }
-export function saveAs(): boolean { return doSave(); }
+// Save As offers every format the song can be written as (.dbx, native, ROM, audio): that list lives in the Export dialog.
+export function saveAs(): boolean {
+  useUIStore.getState().openModal('export');
+  return true;
+}
 export function newProject(): boolean { return doNew(); }
 export function openProject(): boolean { return openFileBrowser(); }
 export function saveProject(): boolean { return doSave(); }
