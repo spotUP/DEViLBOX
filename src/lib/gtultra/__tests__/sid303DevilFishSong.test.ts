@@ -14,7 +14,6 @@ const BASE: Sid303Config = { ...DEFAULT_SID303, ...DEVILFISH_PRESETS[0].knobs };
 // Every feature off: the accent decays like a normal note, no sweep, no soft attack, no filter modulation.
 const OFF: DevilFishConfig = { accentDecay: BASE.decay, accentSweep: 0, sweepSpeed: 'normal', softAttack: 0, filterFm: 0 };
 const df = (name: string, d: Partial<DevilFishConfig>): DemoSection => ({ name, cfg: { ...BASE, devilFish: { ...OFF, ...d } } });
-const SCREAMING = DEVILFISH_PRESETS.find(p => p.name === 'Screaming Devil Fish')!;
 const DEVILFISH_SECTIONS: DemoSection[] = [
   { name: 'Plain 303', cfg: BASE },
   df('Accent Decay (long)', { accentDecay: 0.8 }),
@@ -24,8 +23,11 @@ const DEVILFISH_SECTIONS: DemoSection[] = [
   df('Soft Attack', { softAttack: 0.6 }),
   df('Filter Modulation', { filterFm: 0.6 }),
   df('All combined', { accentDecay: 0.8, accentSweep: 0.5, sweepSpeed: 'slow', softAttack: 0.35, filterFm: 0.4 }),
-  // The sections above share Devil Fish Classic's dark knobs; this one is the bright, high resonant scream.
-  { name: SCREAMING.name, cfg: { ...DEFAULT_SID303, ...SCREAMING.knobs, devilFish: SCREAMING.devilFish } },
+  // The sections above share Devil Fish Classic's dark knobs. Last: the Josh Wink "Higher State of Consciousness"
+  // scream (replaces the Screaming Devil Fish preset, which the filter table has no room for next to it): cutoff and envelope wide open, full resonance and accent, long slow
+  // accent sweep, so the filter rings at the top of its range on every accent.
+  { name: 'Higher State of Consciousness', cfg: { ...DEFAULT_SID303, cutoff: 0.55, resonance: 1, envMod: 0.85, decay: 0.6, accent: 1,
+    devilFish: { accentDecay: 0.8, accentSweep: 1, sweepSpeed: 'slow', softAttack: 0, filterFm: 0 } } },
 ];
 
 describe('SID 303 Devil Fish demo song', () => {
