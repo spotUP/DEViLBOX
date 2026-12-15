@@ -28,7 +28,7 @@ interface PsgplayModule {
   _psgplay_wasm_render_channels(out: number, ch: number, frames: number, stride: number): number;
   _psgplay_wasm_set_mute_mask(mask: number): void;
   _psgplay_wasm_free(): void;
-  _psgplay_wasm_step_frame(): number;
+  _psgplay_wasm_step_frame(hz?: number): number;
   _psgplay_wasm_get_regs(): number;
   _psgplay_wasm_subtune_count(): number;
 }
@@ -138,5 +138,23 @@ describe('the psgplay wasm plays SNDH', () => {
     }
     m._psgplay_wasm_free();
     expect(periods.size).toBeGreaterThan(5);
+  }, 60_000);
+  it('fine grid steps read the registers of the step, not of the run front ~10 ms ahead', () => {
+    // ordinate/virtuali.snd slides channel C down 4 per 184 Hz play call (602, 598, 594...). Read at 368 Hz the
+    // run-front registers jumped 8 every ~3.7 steps (602, 598, 590, 582...): the Atari ST checker failed it.
+    expect(load('ordinate/virtuali.snd', 0)).toBe(1);
+    const m = b.module;
+    const seen: number[] = [];
+    for (let f = 0; f < 368 * 10; f++) {
+      m._psgplay_wasm_step_frame(368);
+      const r = m._psgplay_wasm_get_regs();
+      const h = b.heap();
+      const v = h[r + 4] | ((h[r + 5] & 15) << 8);
+      if (v !== seen[seen.length - 1]) seen.push(v);
+    }
+    m._psgplay_wasm_free();
+    const at = seen.indexOf(602);
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(seen.slice(at, at + 12)).toEqual([602, 598, 594, 590, 586, 582, 578, 574, 570, 566, 562, 558]);
   }, 60_000);
 });

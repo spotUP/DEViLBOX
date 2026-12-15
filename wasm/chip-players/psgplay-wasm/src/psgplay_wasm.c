@@ -80,6 +80,24 @@ static float hp_coef, hp_x[2], hp_y[2];
 static double frame_carry;
 static uint8_t regs_out[16];
 
+/* Digital mode: psgplay_read_digital runs the machine ahead of the samples it returns (until every device has
+ * emitted, ~10 ms at a time), so the live registers are the run front's, not the returned sample's. The PSG emits
+ * its samples up to each register write before applying it, so each emit is logged with the PSG sample count it
+ * reaches and the registers those samples were made with; get_regs picks the entry of the last sample read. */
+#define REG_LOG_SIZE 4096 /* emits per PSG event or write; the run front leads by far fewer */
+static struct { uint64_t end; uint8_t regs[16]; } reg_log[REG_LOG_SIZE];
+static size_t reg_log_n;
+static uint64_t psg_emitted;
+static psg_sample_f psg_out;
+
+static void logged_psg(const struct cf2149_ac *sample, size_t count, void *arg)
+{
+	psg_out(sample, count, arg);
+	psg_emitted += count;
+	reg_log[reg_log_n % REG_LOG_SIZE].end = psg_emitted;
+	memcpy(reg_log[reg_log_n++ % REG_LOG_SIZE].regs, pp->machine.psg.cf2149.state.regs.u8, 16);
+}
+
 #define DAC_S16_BITS(S) ((S) * 0xffff - 0x8000) /* as psgplay.c psg_dac */
 static const int16_t ym_dac[32] = CF2149_DAC_5_BIT_LEVEL(DAC_S16_BITS);
 
@@ -219,6 +237,12 @@ int psgplay_wasm_load(const uint8_t *data, int len, int track, int sample_rate)
 	hp_coef = sample_rate ? 1.0f - 6.2831853f * 5.0f / sample_rate : 0.0f;
 	fifo_wr = fifo_rd = 0;
 	frame_carry = 0;
+	reg_log_n = 0;
+	psg_emitted = 0;
+	if (!sample_rate) {
+		psg_out = pp->machine.psg.output.sample;
+		pp->machine.psg.output.sample = logged_psg;
+	}
 	if (sample_rate) {
 		psgplay_digital_to_stereo_callback(pp, to_stereo, NULL);
 		psgplay_stereo_downsample_callback(pp, downsample, NULL);
@@ -305,7 +329,13 @@ int psgplay_wasm_step_frame(double hz)
 EMSCRIPTEN_KEEPALIVE
 const uint8_t *psgplay_wasm_get_regs(void)
 {
-	if (pp) memcpy(regs_out, pp->machine.psg.cf2149.state.regs.u8, 16);
+	if (pp && !stereo_frequency && reg_log_n) {
+		/* The entry whose samples include the last one read (index total - 1). */
+		const uint64_t last = pp->digital_buffer.total ? pp->digital_buffer.total - 1 : 0;
+		size_t i = reg_log_n, first = reg_log_n > REG_LOG_SIZE ? reg_log_n - REG_LOG_SIZE : 0;
+		while (i > first + 1 && reg_log[(i - 2) % REG_LOG_SIZE].end > last) i--;
+		memcpy(regs_out, reg_log[(i - 1) % REG_LOG_SIZE].regs, 16);
+	} else if (pp) memcpy(regs_out, pp->machine.psg.cf2149.state.regs.u8, 16);
 	else memset(regs_out, 0, 16);
 	return regs_out;
 }
