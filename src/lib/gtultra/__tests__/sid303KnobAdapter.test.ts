@@ -26,7 +26,7 @@ describe('SID 303 voice knobs on the DB303 panel', () => {
 
   it('sends a panel cutoff move to the chip as a live offset, recording only in record mode while playing', () => {
     const setLiveFilterOffset = vi.fn();
-    useGTUltraStore.setState({ engine: { setLiveFilterOffset } as never, recordMode: true, playing: true });
+    useGTUltraStore.setState({ engine: { setLiveFilterOffset, setLiveSelfOsc: vi.fn() } as never, recordMode: true, playing: true });
     applySid303VoicePanelChange(1, { filter: { ...sid303VoicePanelConfig(getSid303VoiceKnobs(1)).filter, cutoff: 0.75 } });
     expect(setLiveFilterOffset).toHaveBeenCalledWith(1, 150, 0, true);
     expect(getSid303VoiceKnobs(1).cutoff).toBe(0.75);
@@ -38,7 +38,7 @@ describe('SID 303 voice knobs on the DB303 panel', () => {
   });
 
   it('Cutoff and Resonance do not reset each other when the panel does not re-render between turns', () => {
-    useGTUltraStore.setState({ engine: { setLiveFilterOffset: vi.fn() } as never, recordMode: false, playing: false });
+    useGTUltraStore.setState({ engine: { setLiveFilterOffset: vi.fn(), setLiveSelfOsc: vi.fn() } as never, recordMode: false, playing: false });
     resetSid303VoiceKnobs();
     // The DB303 panel spreads the config it was given (JC303StyledKnobPanel.updateFilter) and is not re-rendered.
     const shown = sid303VoicePanelConfig(getSid303VoiceKnobs(0));
@@ -56,7 +56,7 @@ describe('SID 303 voice knobs on the DB303 panel', () => {
   });
 
   it('puts the knobs back to center on song load and bumps the panel remount counter', () => {
-    useGTUltraStore.setState({ engine: { setLiveFilterOffset: vi.fn() } as never, recordMode: false, playing: false });
+    useGTUltraStore.setState({ engine: { setLiveFilterOffset: vi.fn(), setLiveSelfOsc: vi.fn() } as never, recordMode: false, playing: false });
     applySid303VoicePanelChange(0, { filter: { ...sid303VoicePanelConfig(getSid303VoiceKnobs(0)).filter, cutoff: 0.9, resonance: 0.1 } });
     const before = useGTUltraStore.getState().sid303VoiceResets;
     resetSid303VoiceKnobs();
@@ -68,7 +68,7 @@ describe('SID 303 voice knobs on the DB303 panel', () => {
 
   it('Tone sends +-50 cents to the chip as a whole-voice offset', () => {
     const setLiveTune = vi.fn();
-    useGTUltraStore.setState({ engine: { setLiveTune, setLiveFilterOffset: vi.fn() } as never, recordMode: false, playing: false });
+    useGTUltraStore.setState({ engine: { setLiveTune, setLiveFilterOffset: vi.fn(), setLiveSelfOsc: vi.fn() } as never, recordMode: false, playing: false });
     resetSid303VoiceKnobs();
     applySid303VoicePanelChange(0, { tuning: 1 });
     expect(setLiveTune).toHaveBeenLastCalledWith(0, 50);

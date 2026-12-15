@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { sid303VoiceOffset } from '../sid303KnobAdapter';
+import { sid303SelfOsc, sid303VoiceOffset } from '../sid303KnobAdapter';
 
 const DIR = join(__dirname, '../../../../public/gtultra');
 const SR = 48000, TICK = SR / 50;
@@ -58,7 +58,7 @@ async function engine() {
   const patPtr = c('gt_get_pattern_ptr', 'number', ['number']);
   const cell = (pat: number, row: number) => Array.from(m.HEAPU8.subarray(patPtr(pat) + row * 4, patPtr(pat) + row * 4 + 4));
   return {
-    c, frame, freq, pitch, cell, level, live: c('gt_live_filter', 'number', ['number', 'number', 'number', 'number']),
+    c, frame, freq, pitch, cell, level, mem: () => m.HEAPU8, live: c('gt_live_filter', 'number', ['number', 'number', 'number', 'number']),
     offset: c('gt_set_live_filter_offset', 'number', ['number', 'number', 'number', 'number']),
   };
 }
@@ -241,5 +241,67 @@ describe('SID 303 live filter knobs', () => {
     // a set below 15 still lifts the nibble first
     e.live(1, 0, 8, 0);
     expect(at(0.55)).toMatchObject({ type: 0x10, ctrl: 0xc1 });
+  });
+});
+
+describe('SID 303 fake self-oscillation', () => {
+  it('is off below 95 % resonance, triangle from there, ring grit from 97.5 %', () => {
+    expect(sid303SelfOsc(0.94).level).toBe(0);
+    expect(sid303SelfOsc(0.96).wave).toBe(0x10);
+    expect(sid303SelfOsc(0.96).level).toBeGreaterThan(0);
+    expect(sid303SelfOsc(1)).toEqual({ level: 15, wave: 0x14 });
+  });
+
+  it('the free voice tracks the cutoff register frame by frame (sweep), gated with the 303 voice; level 0 leaves it silent', async () => {
+    const e = await engine();
+    const regs = e.c('gt_get_sid_registers', 'number', ['number']);
+    const set = e.c('gt_set_live_self_osc', null, ['number', 'number', 'number']);
+    const setT = e.c('gt_set_table_entry', null, ['number', 'number', 'number', 'number']);
+    // filter program: low pass res 8 voice 1, cutoff 0x08, then +1 per frame (stays below the 3848 Hz oscillator ceiling)
+    setT(2, 1, 0x00, 0x08); setT(2, 2, 0x20, 0x01); setT(2, 3, 0xff, 0x00);
+    const snap = () => { e.frame(); return Array.from(e.mem().subarray(regs(0), regs(0) + 0x19)); };
+    e.c('gt_play_test_note', null, ['number', 'number', 'number'])(0, NOTE, 1);
+    let r = snap();
+    expect(r[11] & 0xf0).toBe(0); // level 0: the free voice keeps its own (silent) state
+    set(0, 8, 0x10);
+    const seen: Array<[number, number]> = [];
+    for (let i = 0; i < 30; i++) { r = snap(); seen.push([r[0x16], r[7] | (r[8] << 8)]); }
+    expect(r[11]).toBe(0x11); // triangle + gate
+    expect(r[13]).toBe(0x80); // sustain 8
+    expect(r[0x17] & 2).toBe(2); // routed through the filter
+    const moving = seen.filter((_, i) => i > 0 && seen[i - 1][0] !== seen[i][0]);
+    expect(moving.length).toBeGreaterThan(10);
+    for (let i = 1; i < seen.length; i++) {
+      if (seen[i][0] > seen[i - 1][0]) expect(seen[i][1]).toBeGreaterThan(seen[i - 1][1]);
+      if (seen[i][0] === seen[i - 1][0]) expect(seen[i][1]).toBe(seen[i - 1][1]);
+    }
+    set(0, 8, 0x14); // Scream Grit: voice 2 is ring-modulated by voice 1 (the 303 voice)
+    r = snap();
+    expect(r[11]).toBe(0x15);
+    set(0, 0, 0x10);
+    r = snap();
+    expect(r[11] & 0x10).toBe(0);
+  });
+
+  it('audio: the self-oscillation pitch is the cutoff and moves with the Cutoff knob (303 voice silent)', async () => {
+    const e = await engine();
+    const setT = e.c('gt_set_table_entry', null, ['number', 'number', 'number', 'number']);
+    const regs = e.c('gt_get_sid_registers', 'number', ['number']);
+    setT(0, 0, 0x01, 0x00); // 303 voice: gate only, no waveform, so the output is the free voice alone
+    e.c('gt_set_instrument_firstwave', null, ['number', 'number'])(1, 0x01);
+    e.c('gt_set_live_self_osc', null, ['number', 'number', 'number'])(0, 15, 0x10);
+    e.c('gt_play_test_note', null, ['number', 'number', 'number'])(0, NOTE, 1);
+    const hzAt = (knob: number) => {
+      e.offset(0, knob, 0, 0);
+      for (let i = 0; i < 5; i++) e.frame();
+      const p = regs(0);
+      const want = ((e.mem()[p + 7] | (e.mem()[p + 8] << 8)) * 985248) / 16777216;
+      return { want, got: e.pitch(40) };
+    };
+    // knob -300 / -200: cutoff ~850 / ~1650 Hz, below the oscillator ceiling (freq register 0xffff = 3848 Hz PAL)
+    const lo = hzAt(-300), hi = hzAt(-200);
+    expect(Math.abs(lo.got / lo.want - 1)).toBeLessThan(0.02);
+    expect(Math.abs(hi.got / hi.want - 1)).toBeLessThan(0.02);
+    expect(hi.got / lo.got).toBeGreaterThan(1.5); // +1 octave on the cutoff knob
   });
 });

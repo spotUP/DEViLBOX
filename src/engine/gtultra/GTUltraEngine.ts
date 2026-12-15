@@ -319,6 +319,11 @@ export class GTUltraEngine {
     this.post({ type: 'liveTune', sid, cents });
   }
 
+  /** SID 303 fake self-oscillation (gt_set_live_self_osc): a free voice on chip `sid` plays `wave` at the cutoff, sustain `level` 0..15. */
+  setLiveSelfOsc(sid: number, level: number, wave: number): void {
+    this.post({ type: 'liveSelfOsc', sid, level, wave });
+  }
+
   /** Drop jam notes already sent ahead that have not keyed yet. */
   cancelJamNotes(): void {
     this.post({ type: 'cancelNotes' });
@@ -346,6 +351,11 @@ export class GTUltraEngine {
 
   setSidModel(model: number): void {
     this.post({ type: 'setSidModel', model });
+  }
+
+  /** Sound chip core for the whole song: 0 = SID (reSID), 1 = SID3 (gt_set_engine). */
+  setEngine(engine: 0 | 1): void {
+    this.post({ type: 'setEngine', engine });
   }
 
   setSidCount(count: number): void {

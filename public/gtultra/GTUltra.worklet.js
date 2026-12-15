@@ -245,6 +245,13 @@ class GTUltraProcessor extends AudioWorkletProcessor {
         break;
       }
 
+      case 'setEngine': {
+        // 0 = reSID, 1 = SID3 (sid3host.c); every chip of the song switches
+        if (!this.ready || !this.module._gt_set_engine) return;
+        this.module._gt_set_engine(msg.engine);
+        break;
+      }
+
       case 'setSidCount': {
         if (!this.ready) return;
         this._setSidCount(msg.count);
@@ -365,6 +372,13 @@ class GTUltraProcessor extends AudioWorkletProcessor {
         // SID 303 Tone knob: whole-chip pitch offset in cents
         if (!this.ready || !this.module._gt_set_live_tune) return;
         this.module._gt_set_live_tune(msg.sid, msg.cents);
+        break;
+      }
+
+      case 'liveSelfOsc': {
+        // SID 303 fake self-oscillation: free voice at the cutoff
+        if (!this.ready || !this.module._gt_set_live_self_osc) return;
+        this.module._gt_set_live_self_osc(msg.sid, msg.level, msg.wave);
         break;
       }
 

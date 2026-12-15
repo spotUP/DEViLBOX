@@ -237,6 +237,53 @@ int isplaying(GTOBJECT *gt)
 	return (gt->songinit != PLAY_STOPPED);
 }
 
+/*
+ * SID 303 fake self-oscillation (gt_set_live_self_osc): a real 303 at top resonance rings a near-sine at the
+ * cutoff. A free voice of the same chip (a channel the song has not played since song start) plays a triangle at
+ * the frequency the filter cutoff register sits at this frame, gated with the 303 voice, sustain = level, routed
+ * through the filter so the resonant peak rounds it toward a sine. No free voice: off (no voice is stolen).
+ */
+int gtLiveSelfOsc[4];            /* 0 = off, 1..15 = sustain level */
+unsigned char gtLiveSelfOscWave[4] = {0x10, 0x10, 0x10, 0x10}; /* waveform bits; ring (0x04) only when the 303 voice is the ring source */
+
+static void gtSelfOscFrame(GTOBJECT *gt)
+{
+	for (int i = 0; i < 4 && i * 3 < MAX_PLAY_CH; i++)
+	{
+		if (!gtLiveSelfOsc[i]) continue;
+		int v303 = -1, freeV = -1;
+		for (int v = 0; v < 3; v++)
+		{
+			CHN *c = &gt->chn[i * 3 + v];
+			if (v303 < 0 && (gt->filterInfo[i].filterctrl & (1 << v)) && c->instr) v303 = v;
+			else if (freeV < 0 && !c->instr && !c->mute) freeV = v;
+		}
+		if (v303 < 0 || freeV < 0) continue;
+		/* cutoff register -> Hz: reSID's own curve, same interpolation as buildCutoffCurve (GTUltraBridge.cpp) */
+		const int (*pts)[2] = 0;
+		int n = sid_fc_points(&pts), fc = (unsigned char)gt->sidreg[i][0x16] << 3;
+		double hz = n ? pts[n - 1][1] : fc * 6.1;
+		for (int k = 1; k < n; k++)
+			if (fc <= pts[k][0])
+			{
+				int x0 = pts[k - 1][0], x1 = pts[k][0];
+				hz = x1 > x0 ? pts[k - 1][1] + (double)(pts[k][1] - pts[k - 1][1]) * (fc - x0) / (x1 - x0) : pts[k][1];
+				break;
+			}
+		double f = hz * 16777216.0 / (editorInfo.ntsc ? 1022727.0 : 985248.0);
+		unsigned int freg = f > 65535.0 ? 65535u : (unsigned int)(f + 0.5);
+		unsigned char wave = gtLiveSelfOscWave[i];
+		if ((wave & 0x04) && (freeV + 2) % 3 != v303) wave = 0x30; /* ring source is not the 303: triangle+saw grit */
+		int r = 7 * freeV;
+		gt->sidreg[i][r + 0] = freg & 0xff;
+		gt->sidreg[i][r + 1] = freg >> 8;
+		gt->sidreg[i][r + 4] = (unsigned char)(wave | (gt->sidreg[i][0x4 + 7 * v303] & 1));
+		gt->sidreg[i][r + 5] = 0x00;
+		gt->sidreg[i][r + 6] = (unsigned char)(gtLiveSelfOsc[i] << 4);
+		gt->sidreg[i][0x17] |= (unsigned char)(1 << freeV);
+	}
+}
+
 void playroutine(GTOBJECT *gt)
 {
 	INSTR *iptr;
@@ -1281,6 +1328,7 @@ void playroutine(GTOBJECT *gt)
 			}
 			cptr++;
 		}
+		if (!gt->noSIDWrites) gtSelfOscFrame(gt);
 	}
 
 	if (gt->songinit != PLAY_STOPPED)
@@ -1703,4 +1751,11 @@ int gtLiveTuneMul[4] = {65536, 65536, 65536, 65536};
 // Sounding row / order entry of channel 0, for the editor playhead
 EMSCRIPTEN_KEEPALIVE int gt_get_play_row(void) { return gtObject.chn[0].playrow; }
 EMSCRIPTEN_KEEPALIVE int gt_get_play_pos(void) { return gtObject.chn[0].playsongptr; }
+// SID 303 fake self-oscillation level 0..15 and waveform bits on SID chip `sid` (gtSelfOscFrame)
+EMSCRIPTEN_KEEPALIVE void gt_set_live_self_osc(int sid, int level, int wave)
+{
+	if (sid < 0 || sid > 3) return;
+	gtLiveSelfOsc[sid] = level < 0 ? 0 : level > 15 ? 15 : level;
+	gtLiveSelfOscWave[sid] = (unsigned char)(wave & 0xf4);
+}
 #endif

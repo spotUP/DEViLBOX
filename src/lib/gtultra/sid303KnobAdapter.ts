@@ -9,6 +9,8 @@
  * 0..0.5 lowers the nibble by 15..0, 0.5..0.7 raises it by 0..15 (once it passes 15, C adds band pass to the song's
  * low pass, so a set already at nibble 15 squelches from just above center instead of dead travel), 0.7..0.9 = nibble 15 + low pass and band pass
  * ("squelch", level kept), 0.9..1 = nibble 15 + band pass only ("scream"; C squeezes the cutoff into 314..800 Hz so the bass stays audible); the filter mode is live only.
+ * Above 0.95 a free voice of the chip fakes the 303 self-oscillation: a triangle at the cutoff (gt_set_live_self_osc),
+ * louder up to 0.975, ring-modulated grit above (see sid303SelfOsc). No free voice in the song: no self-oscillation.
  * The per-set controls (SID303_SET_PANEL_PARAMS: Env Mod, Decay, Accent, Waveform, Pulse Width, Filter FM, Slide,
  * Soft Attack, Normal Decay, Accent Decay, LP/BP, Accent Sweep + speed) show the first SID 303 set on the chip and
  * write every set on it (sid303SetsOnChip), heard from the next note. Controls with no SID equivalent stay disabled.
@@ -45,6 +47,19 @@ const CUTOFF_CENTI_OCT = 300;
 export const SID303_RESONANCE_SQUELCH = 16;
 export const SID303_RESONANCE_SCREAM = 17;
 const RES_LIFT_TOP = 0.7, RES_SCREAM_FROM = 0.9;
+/** Self-oscillation: off below 0.95, sustain 1..15 over 0.95..0.975, ring-modulated grit from 0.975 up. */
+export const SID303_SELF_OSC_FROM = 0.95, SID303_SELF_OSC_GRIT_FROM = 0.975;
+
+/**
+ * Resonance knob -> fake self-oscillation of the chip: sustain level 0..15 of the cutoff-tracking voice and its
+ * SID waveform bits (0x10 triangle; 0x14 triangle + ring by the 303 voice, C falls back to triangle + saw 0x30
+ * when the free voice's ring source is not the 303 voice).
+ */
+export function sid303SelfOsc(resonance: number): { level: number; wave: number } {
+  if (resonance < SID303_SELF_OSC_FROM) return { level: 0, wave: 0x10 };
+  const t = (resonance - SID303_SELF_OSC_FROM) / (SID303_SELF_OSC_GRIT_FROM - SID303_SELF_OSC_FROM);
+  return { level: Math.max(1, Math.min(15, Math.round(t * 15))), wave: resonance >= SID303_SELF_OSC_GRIT_FROM ? 0x14 : 0x10 };
+}
 
 /** Knob 0..1 -> engine value: cutoff in centi-octaves (-300..300), resonance nibble offset -15..15 or 16 / 17 (mode). */
 export function sid303VoiceOffset(key: Sid303VoiceKnob, value: number): number {
@@ -77,6 +92,8 @@ export const setSid303VoiceSid = (sid: number): void => { selectedSid = sid; };
 /** A song load puts the knobs back to center; the engine resets its offsets in the same load (gt_load_sng). */
 export function resetSid303VoiceKnobs(): void {
   for (const k of knobs) Object.assign(k, CENTER);
+  const { engine } = useGTUltraStore.getState();
+  for (let sid = 0; sid < knobs.length; sid++) engine?.setLiveSelfOsc(sid, 0, 0x10);
   useGTUltraStore.setState((s) => ({ sid303VoiceResets: s.sid303VoiceResets + 1 }));
 }
 
@@ -93,6 +110,8 @@ export function setSid303VoiceKnob(sid: number, key: Sid303VoiceKnob, value: num
   const { engine, recordMode, playing } = useGTUltraStore.getState();
   if (key === 'tuning') { engine?.setLiveTune(sid, sid303VoiceOffset('tuning', k.tuning)); return; }
   engine?.setLiveFilterOffset(sid, sid303VoiceOffset('cutoff', k.cutoff), sid303VoiceOffset('resonance', k.resonance), recordMode && playing);
+  const osc = sid303SelfOsc(k.resonance);
+  engine?.setLiveSelfOsc(sid, osc.level, osc.wave);
 }
 
 const PASS_BAND_MIX: Record<AcidPassBand, number> = { low: 0, lowBand: 0.5, band: 1 };
