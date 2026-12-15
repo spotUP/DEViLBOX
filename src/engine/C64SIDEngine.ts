@@ -13,13 +13,14 @@ import { deepSIDManager, type SIDEngineType } from './deepsid/DeepSIDEngineManag
 import { JSSIDEngine } from './deepsid/engines/JSSIDEngine';
 import { ScriptNodePlayerEngine } from './deepsid/engines/ScriptNodePlayerEngine';
 import { JSIDPlay2Engine } from './deepsid/engines/JSIDPlay2Engine';
+import { USPlayerEngine } from './deepsid/engines/USPlayerEngine';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
 import { ChannelMeterFeed } from './tone/channelMeterFeed';
 import { outputLatencySec } from './audioLatency';
 import { parseSIDHeader, sidPlaybackModel, sidPlaybackClock, sidBufferFrames, type SIDHeaderInfo } from '@/lib/sid/SIDHeaderParser';
 
-type EngineInstance = JSSIDEngine | ScriptNodePlayerEngine | JSIDPlay2Engine;
+type EngineInstance = JSSIDEngine | ScriptNodePlayerEngine | JSIDPlay2Engine | USPlayerEngine;
 
 export interface C64SIDMetadata {
   title: string;
@@ -42,6 +43,7 @@ const ENGINE_GAIN: Record<SIDEngineType, number> = {
   tinyrsid: 0.65,
   websidplay: 0.8,
   jsidplay2: 0.75,
+  usplayer: 1.0, // plays outside gainNode (own AudioContext), see USPlayerEngine
 };
 
 type HardwareChangeCallback = (enabled: boolean) => void;
@@ -198,6 +200,13 @@ export class C64SIDEngine {
           forceClock,
           bufferSize: sidBufferFrames(settings.sidBufferSize, 4096),
           sampleRate: audioContext.sampleRate,
+        });
+        break;
+      case 'usplayer':
+        this.engine = new USPlayerEngine(this.sidData, {
+          mode: settings.sidHardwareMode,
+          chipModel,
+          clockSpeed: sidPlaybackClock(this.header, clockSetting) === 'NTSC' ? 1022727 : 985248,
         });
         break;
     }

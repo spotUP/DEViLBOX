@@ -52,7 +52,7 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchEntry[] = [
   { id: 'sid-playback', tab: 'sid', section: 'SID Playback', keywords: ['Chip Model Override', 'MOS 6581', 'MOS 8580', 'Clock Speed Override', 'PAL', 'NTSC', 'Audio Buffer Size', 'latency'] },
   { id: 'sid-filter', tab: 'sid', section: 'SID Filter', keywords: ['filter curve', 'SID Revision', '6581 filter', 'WebSID', 'cutoff'] },
   { id: 'sid-stereo', tab: 'sid', section: 'SID Stereo', keywords: ['Stereo Enhance', 'Headphones', 'voice pan', 'Reverb', 'panning'] },
-  { id: 'sid-hardware', tab: 'sid', section: 'SID Hardware Output', keywords: ['Route to real MOS 6581/8580 chips via USB-SID-Pico', 'Transport', 'ASID', 'USB'] },
+  { id: 'sid-hardware', tab: 'sid', section: 'SID Hardware Output', keywords: ['Route to real MOS 6581/8580 chips via USB-SID-Pico', 'Transport', 'ASID', 'USB', 'WebUSB', 'USBSID', 'USBSID-Pico', 'USBSID-Player', 'usPlayer'] },
   { id: 'about', tab: 'about', section: 'About', keywords: ['DEViLBOX', 'TB-303 Acid Tracker', 'Settings are saved automatically', 'version'] },
   { id: 'modland', tab: 'about', section: 'Modland Integration', keywords: ['Contribution modal for unknown modules', 'Clear dismissed files'] },
   { id: 'workbench', tab: 'about', section: 'Workbench', keywords: ['Tab', 'hold for Expose (fit all windows)'] },

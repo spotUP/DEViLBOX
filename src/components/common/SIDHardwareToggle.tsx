@@ -61,7 +61,7 @@ export const SIDHardwareToggle: React.FC<Props> = ({
     ? (bridgeEnabled
         ? `${modeLabel} active: ${deviceName ?? 'device'} — softsynth muted`
         : `Click to route to ${deviceName ?? (modeLabel || 'hardware')}`)
-    : 'No SID hardware — connect via Settings → SID Hardware';
+    : 'No SID hardware — Settings, SID tab, Set Up USBSID-Pico';
 
   return (
     <button

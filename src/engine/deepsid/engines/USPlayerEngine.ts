@@ -1,0 +1,141 @@
+/**
+ * USPlayerEngine - USBSID-Player (LouD, GPL-2.0-or-later) as a SID playback engine.
+ *
+ * Wraps the vendored web build in public/usbsid-player/ (release v1.5.0, see
+ * public/usbsid-player/README.md). Playback runs entirely in their WASM player;
+ * this class only maps the C64SIDEngine engine interface onto USPlayerAdapter.
+ *
+ * The SID Hardware Output transport picks where the player writes:
+ *   webusb    -> USBSID-Pico over WebUSB (their driver, falls back to WebSerial)
+ *   asid      -> ASID over Web MIDI
+ *   off       -> software reSIDfp in an AudioWorklet
+ */
+
+import { getSIDHardwareManager } from '@/lib/sid/SIDHardwareManager';
+import type { C64SIDMetadata } from '../../C64SIDEngine';
+
+export type USPlayerEmulator = 'usplayer' | 'usplayer-serial' | 'usplayer-asid' | 'usplayer-audio';
+export type SIDHardwareTransport = 'off' | 'asid' | 'webusb';
+
+const ADAPTER_URL = '/usbsid-player/usplayer-adapter.js';
+
+/** Map the SID Hardware Output transport onto a USPlayerAdapter emulator id. */
+export function usPlayerEmulatorFor(mode: SIDHardwareTransport): USPlayerEmulator {
+  switch (mode) {
+    case 'webusb': return 'usplayer';
+    case 'asid': return 'usplayer-asid';
+    default: return 'usplayer-audio';
+  }
+}
+
+interface USPlayerSongInfo {
+  maxSubsong?: number;
+  songName?: string;
+  songAuthor?: string;
+  songReleased?: string;
+  numSids?: number;
+}
+
+/** The subset of the vendored USPlayerAdapter API this engine calls. */
+interface USPlayerAdapterInstance {
+  setHost(host: { log?: (line: string) => void; status?: (line: string) => void }): void;
+  load(subtune: number, timeout: number, url: string, callback?: () => void, song?: number): Promise<void>;
+  play(): void;
+  pause(): void;
+  stop(): void;
+  disconnect(): Promise<void>;
+  getSongInfo(): USPlayerSongInfo | null;
+  playtimeMs(): number;
+  setVoiceMute(chip: number, voice: number, muted: boolean): void;
+  readonly lastError: string | null;
+}
+
+type USPlayerAdapterCtor = new (emulator: USPlayerEmulator, device?: unknown) => USPlayerAdapterInstance;
+
+export interface USPlayerEngineConfig {
+  mode: SIDHardwareTransport;
+  chipModel: '6581' | '8580';
+  clockSpeed: number;
+}
+
+export class USPlayerEngine {
+  private adapter: USPlayerAdapterInstance | null = null;
+  private url: string | null = null;
+  private subsong = 0;
+  private playing = false;
+
+  private readonly sidData: Uint8Array;
+  private readonly config: USPlayerEngineConfig;
+
+  constructor(sidData: Uint8Array, config: USPlayerEngineConfig) {
+    this.sidData = sidData;
+    this.config = config;
+  }
+
+  async init(_module: unknown): Promise<void> {
+    const mod = (await import(/* @vite-ignore */ ADAPTER_URL)) as { USPlayerAdapter: USPlayerAdapterCtor };
+    // Our WebUSB bridge and their driver cannot both claim the board's interface.
+    if (this.config.mode === 'webusb') getSIDHardwareManager().deactivate();
+    this.adapter = new mod.USPlayerAdapter(usPlayerEmulatorFor(this.config.mode));
+    this.adapter.setHost({
+      log: (line) => console.log('[USBSID-Player]', line),
+      status: (line) => console.log('[USBSID-Player] status:', line),
+    });
+    this.url = URL.createObjectURL(new Blob([this.sidData.slice().buffer], { type: 'application/octet-stream' }));
+  }
+
+  // shortcut: their player opens its own AudioContext and plays to its destination, so the
+  // DEViLBOX master chain (gain, stereo, effects, recorder) is bypassed; upgrade by patching
+  // the vendored UsPlayerAudio to accept a context and output node.
+  async play(_audioContext?: AudioContext, _outputNode?: AudioNode): Promise<void> {
+    if (!this.adapter || !this.url) throw new Error('USBSID-Player not initialised');
+    await this.adapter.load(0, 0, this.url, undefined, this.subsong + 1);
+    const err = this.adapter.lastError;
+    if (err) throw new Error(`USBSID-Player: ${err}`);
+    this.playing = true;
+  }
+
+  pause(): void { this.adapter?.pause(); this.playing = false; }
+  resume(): void { this.adapter?.play(); this.playing = true; }
+  stop(): void { this.adapter?.stop(); this.playing = false; }
+
+  setSubsong(n: number): void {
+    this.subsong = n;
+    if (this.playing) void this.play();
+  }
+  getSubsong(): number { return this.subsong; }
+
+  getCurrentTime(): number { return (this.adapter?.playtimeMs() ?? 0) / 1000; }
+
+  /** voice 0..8 across up to three chips; their API counts chips 1-4 and voices 1-3. */
+  setVoiceMask(voice: number, muted: boolean): void {
+    this.adapter?.setVoiceMute(Math.floor(voice / 3) + 1, (voice % 3) + 1, muted);
+  }
+
+  /** USBSID-Player picks the model from the tune header; the chip on the board decides on hardware. */
+  setChipModel(_model: '6581' | '8580'): void {}
+
+  getMetadata(): C64SIDMetadata | null {
+    const info = this.adapter?.getSongInfo();
+    if (!info) return null;
+    return {
+      title: info.songName ?? '',
+      author: info.songAuthor ?? '',
+      copyright: info.songReleased ?? '',
+      subsongs: (info.maxSubsong ?? 0) + 1, // maxSubsong is the last 0-based index
+      defaultSubsong: 0,
+      chipModel: this.config.chipModel,
+      clockSpeed: this.config.clockSpeed,
+    };
+  }
+
+  isActive(): boolean { return this.playing; }
+
+  dispose(): void {
+    this.stop();
+    void this.adapter?.disconnect();
+    this.adapter = null;
+    if (this.url) URL.revokeObjectURL(this.url);
+    this.url = null;
+  }
+}

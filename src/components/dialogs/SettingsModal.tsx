@@ -895,7 +895,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                   <Usb size={14} className="text-ft2-highlight" />
                   SID HARDWARE OUTPUT
                 </h3>
-                <p className="text-ft2-textDim text-[9px] font-mono mb-2">Route to real MOS 6581/8580 chips via USB-SID-Pico.</p>
+                <p className="text-ft2-textDim text-[9px] font-mono mb-2">Route to real MOS 6581/8580 chips via USBSID-Pico (WebUSB) or ASID (MIDI). To play .sid files on the board, pick jsSID or USBSID-Player as the SID Player Engine.</p>
+                {!s.webusbConnected && (
+                  <Button variant="default" size="sm" className="mb-2 text-[10px] font-mono"
+                    onClick={() => { onClose(); useUIStore.getState().openModal('usb-sid-wizard'); }}>
+                    Set Up USBSID-Pico
+                  </Button>
+                )}
+                {!s.webusbSupported && (
+                  <p className="text-accent-warning text-[9px] font-mono mb-2">This browser has no WebUSB. Use Chrome or Edge for USBSID-Pico, or ASID over MIDI.</p>
+                )}
                 <div className="flex flex-col gap-1 mb-2">
                   <label className="text-ft2-text text-[9px] font-mono">Transport:</label>
                   <CustomSelect value={s.sidHardwareMode}
@@ -908,21 +917,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                     className="bg-ft2-bg border border-ft2-border text-ft2-text text-[10px] font-mono px-2 py-1" />
                 </div>
 
-                {s.sidHardwareMode === 'webusb' && s.webusbSupported && (
+                {s.sidHardwareMode === 'webusb' && s.webusbConnected && (
                   <div className="pl-2 space-y-2 border-l border-ft2-border ml-1">
                     <Button variant="ghost" size="sm"
                       onClick={async () => {
                         const { getSIDHardwareManager } = await import('@lib/sid/SIDHardwareManager');
-                        const mgr = getSIDHardwareManager();
-                        if (s.webusbConnected) {
-                          await mgr.deactivate(); s.setSidHardwareMode('off'); s.setWebusbConnected(false); s.setWebusbDeviceName(null);
-                        } else {
-                          const ok = await mgr.connectWebUSB(); s.setWebusbConnected(ok);
-                          if (ok) { const st = mgr.getStatus(); s.setWebusbDeviceName(st.deviceName); s.setWebusbFirmware(st.firmwareVersion ?? null); s.setWebusbChips(st.detectedChips ?? null); }
-                        }
+                        await getSIDHardwareManager().deactivate(); s.setSidHardwareMode('off'); s.setWebusbConnected(false); s.setWebusbDeviceName(null);
                       }}
-                      className={`px-3 py-1 text-[10px] font-mono border ${s.webusbConnected ? 'border-accent-error text-accent-error' : 'border-ft2-highlight text-ft2-highlight'}`}>
-                      {s.webusbConnected ? 'Disconnect' : 'Connect USB-SID-Pico'}
+                      className="px-3 py-1 text-[10px] font-mono border border-accent-error text-accent-error">
+                      Disconnect
                     </Button>
                     {s.webusbConnected && s.webusbDeviceName && <span className="text-ft2-highlight text-[9px] font-mono">Connected: {s.webusbDeviceName}</span>}
                   </div>

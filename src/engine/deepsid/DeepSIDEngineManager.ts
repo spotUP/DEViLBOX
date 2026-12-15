@@ -11,7 +11,7 @@
  * Handles lazy loading, WASM fallback, and IndexedDB caching.
  */
 
-export type SIDEngineType = 'jssid' | 'websid' | 'tinyrsid' | 'websidplay' | 'jsidplay2';
+export type SIDEngineType = 'jssid' | 'websid' | 'tinyrsid' | 'websidplay' | 'jsidplay2' | 'usplayer';
 
 export interface SIDEngineInfo {
   id: SIDEngineType;
@@ -132,6 +132,26 @@ export const SID_ENGINES: Record<SIDEngineType, SIDEngineInfo> = {
       forceSIDModel: true,
       ciaTimerRead: true,
       asidHardware: false,
+      oplSupport: false,
+    },
+  },
+  usplayer: {
+    id: 'usplayer',
+    name: 'USBSID-Player',
+    description: 'LouD\'s USBSID-Player (reSIDfp). Plays to a USBSID-Pico over WebUSB, to ASID over MIDI, or in software, per SID Hardware Output.',
+    size: '700KB',
+    sizeBytes: 700 * 1024,
+    accuracy: 'Excellent',
+    speed: 'Fast',
+    requiresWASM: true,
+    features: {
+      fastForward: false,
+      encoding: false,
+      seeking: false,
+      loopDetection: false,
+      forceSIDModel: false,
+      ciaTimerRead: true,
+      asidHardware: true,
       oplSupport: false,
     },
   },
@@ -273,6 +293,9 @@ export class DeepSIDEngineManager {
         return this.loadWebSIDPlay();
       case 'jsidplay2':
         return this.loadJSIDPlay2();
+      case 'usplayer':
+        // The vendored adapter is imported by USPlayerEngine.init(); nothing to preload.
+        return { type: 'usplayer' };
       default:
         throw new Error(`Unknown SID engine type: ${type}`);
     }

@@ -16,7 +16,7 @@ export type { FormatEngineChoice, UADEImportMode, FormatEnginePreferences };
 /**
  * C64 SID player engine selection (5 engines available from DeepSID).
  */
-export type SIDEngineType = 'jssid' | 'websid' | 'tinyrsid' | 'websidplay' | 'jsidplay2';
+export type SIDEngineType = 'jssid' | 'websid' | 'tinyrsid' | 'websidplay' | 'jsidplay2' | 'usplayer';
 
 
 interface SettingsStore {
