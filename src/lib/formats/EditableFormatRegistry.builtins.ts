@@ -172,7 +172,10 @@ registerEditableFormat({ formatId: "sunTronic", label: "SunTronic", newSong: { t
 registerEditableFormat({ formatId: "symphoniePro", label: "Symphonie Pro", patternCodec: { kind: "fixed" } });
 registerEditableFormat({ formatId: "synthDream", label: "SynthDream", patternCodec: { kind: "variable" }, exporter: { module: "SynthDreamExporter", fn: "exportSynthDream", byLayout: true } });
 registerEditableFormat({ formatId: "soundProgrammingLanguage", label: "Sound Programming Language", patternCodec: { kind: "variable" }, exporter: { module: "SoundProgrammingLanguageExporter", fn: "exportSoundProgrammingLanguage", byLayout: true } });
-registerEditableFormat({ formatId: "uade_vss", label: "Voodoo Supreme", patternCodec: { kind: "variable" }, exporter: { module: "VoodooSupremeExporter", fn: "exportVoodooSupreme", byLayout: true } });
+// Blank: voodoo.vss (kept as the keyboard-voice module) with every note a note cut (0xFF + its wait) and the one
+// portamento a cut behind a repeat of the reset flags in force (same 4 bytes). A cut is the replayer's only rest: a note
+// on the zero period is not silent, the instruments' period tables add to it. exportVoodooSupreme writes a typed note over a cut.
+registerEditableFormat({ formatId: "uade_vss", label: "Voodoo Supreme", newSong: { template: "templates/voodoo-blank.vss", name: "Voodoo Supreme" }, patternCodec: { kind: "variable" }, exporter: { module: "VoodooSupremeExporter", fn: "exportVoodooSupreme", byLayout: true } });
 registerEditableFormat({ formatId: "timFollin", label: "Tim Follin", patternCodec: { kind: "variable" }, exporter: { module: "TimFollinExporter", fn: "exportTimFollin", byLayout: true } });
 registerEditableFormat({ formatId: "beathoven", label: "Beathoven Synthesizer", patternCodec: { kind: "variable" }, exporter: { module: "BeathovenExporter", fn: "exportBeathoven", byLayout: true } });
 registerEditableFormat({ formatId: "midiLoriciel", label: "MIDI Loriciel", patternCodec: { kind: "variable" }, exporter: { module: "MIDILoricielExporter", fn: "exportMIDILoriciel" } });

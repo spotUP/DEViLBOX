@@ -96,6 +96,25 @@ describe('New Song templates open through the product import without UADE', () =
     expect(song.instruments.length, `${template} has no instrument a typed note can play`).toBeGreaterThan(0);
   }, 120_000);
 
+  // The Voodoo Supreme blank keeps every command as a note cut (0xFF, the replayer's rest), so a note typed on it saves and reopens.
+  it('uade_vss: a note typed on the blank saves and reopens', async () => {
+    const { exportVoodooSupreme } = await import('@lib/export/VoodooSupremeExporter');
+    const { setGridBaseline, baselineOf } = await import('@lib/song/gridBaseline');
+    const { voodooNoteForIndex } = await import('@lib/import/formats/voodooSupremeGrid');
+    const template = listNewSongFormats().find((f) => f.formatId === 'uade_vss')!.template;
+    const raw = readFileSync(join('public', template));
+    const song = await parseModuleToSong(new File([new Uint8Array(raw)], template.split('/').pop()!));
+    setGridBaseline(baselineOf(song.patterns));
+    const at = song.uadeVariableLayout!.noteBytes!.find((n) => (n.col ?? 0) === 0)!;
+    const note = Array.from({ length: 0x80 }, (_, b) => voodooNoteForIndex(b + (at.base ?? 0))).find((n) => n >= 37 && n < 97) ?? 0;
+    expect(note).toBeGreaterThan(0);
+    song.patterns[at.pattern].channels[at.channel].rows[at.row].note = note;
+    const out = await exportVoodooSupreme(song);
+    expect(out.warnings).toEqual([]);
+    const again = await parseModuleToSong(new File([new Uint8Array(out.data)], 'voodoo-blank.vss'));
+    expect(again.patterns[at.pattern].channels[at.channel].rows[at.row].note).toBe(note);
+  }, 120_000);
+
   // Live: an IMS New Song exported as Untitled.mod (the .ims extension went
   // to OpenMPT, which labels the song MOD). DigiBooster Pro and Digital
   // Symphony opened as a classic XM with no native exporter, and the KRIS
