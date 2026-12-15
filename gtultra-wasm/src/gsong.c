@@ -342,7 +342,7 @@ int savesong(void)
 		}
 		fwrite8(handle, 0x9b);	// PAN ID
 		fwrite8(handle, SIDTracker64ForIPadIsAmazing);
-		/* Sound engine block, only for SID3 so SID songs stay byte-identical. 0x9d, not 0x9c:
+		/* Sound engine block (1 SID3, 2 DevilSID), only for those so SID songs stay byte-identical. 0x9d, not 0x9c:
 		 * 0x9c already means "hard restart frames" in the GoatTracker 1 option block below. */
 		if (sid_engine) { fwrite8(handle, 0x9d); fwrite8(handle, sid_engine); }
 
@@ -590,7 +590,7 @@ int loadsong(GTOBJECT *gt, int gt2relocMode)
 				if (ID == 0x9d)
 				{
 					int engine = fread8(handle);
-					if (gt2relocMode == 0) sid_engine = engine == 1 ? 1 : 0;
+					if (gt2relocMode == 0) sid_engine = (engine == 1 || engine == 2) ? engine : 0;
 					getNext++;
 				}
 			} while (getNext != 0);

@@ -610,10 +610,10 @@ int gt_get_voice_tap_count(int voice) {
     return sid_voice_tap_count(voice / 3);
 }
 
-/* Sound engine for the song's chips: 0 = reSID, 1 = SID3 core. */
+/* Sound engine for the song's chips: 0 = reSID, 1 = SID3 core, 2 = DevilSID core. */
 EMSCRIPTEN_KEEPALIVE
 void gt_set_engine(int engine) {
-    sid_engine = engine == 1 ? 1 : 0;
+    sid_engine = (engine == 1 || engine == 2) ? engine : 0;
     for (int s = 0; s < 4; s++) applyLiveFilter(s);   /* the knobs mean different things per engine */
 }
 

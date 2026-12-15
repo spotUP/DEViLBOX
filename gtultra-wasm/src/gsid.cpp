@@ -316,7 +316,7 @@ void sid_set_voice_stems(short *stem, int cap)
 // Samples the chip's tap received since sid_set_voice_taps.
 int sid_voice_tap_count(int chip)
 {
-	if (sid_engine == 1) return sid3host_tap_count(chip);
+	if (sid_engine) return sid3host_tap_count(chip);
 	SID *chips[4] = { sid, sid2, sid3, sid4 };
 	SID *c = (chip >= 0 && chip < 4) ? chips[chip] : 0;
 	return c ? c->voice_tap_count() : 0;
@@ -340,9 +340,10 @@ int sid_fillbuffer(short *lptr, short *rptr, short *lptr2, short *rptr2, int sam
 	int total = 0;
 	int c;
 
-	if (sid_engine == 1)
+	if (sid_engine)
 	{
 		static int lastRate = 0, lastClock = 0;
+		sid3host_set_core(sid_engine == 2);
 		if (!sid3host_init()) return 0;
 		if (samplerate != lastRate || clockrate != lastClock)
 		{

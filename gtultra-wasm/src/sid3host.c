@@ -7,6 +7,7 @@
 #include <string.h>
 #include <math.h>
 #include "sid3.h"
+#include "devilsid/devilsid.h"
 #include "sid3host.h"
 
 #define NCHIPS 2
@@ -28,7 +29,12 @@ static const unsigned char decayRate[16] = {
 static const double cutoffUnitsPerHz = 5.0; /* measured: 0.2 Hz per unit at -3 dB */
 #define OUT_SHIFT 2
 
+/* Engine 1 runs Furnace's SID3 core, engine 2 the DevilSID fork (sid3host_set_core). Same register layout, so one
+ * translation feeds either; each core is created on first use. */
 static SID3 *core = 0;
+static DSID *dcore = 0;
+static int devil = 0;
+static uint32_t coreClock = 0;
 static unsigned char shadow[NCHIPS][NSIDREGS];
 static int shadowValid[NCHIPS];
 static double freqScale = 1.0; /* SID freq -> SID3 24-bit freq */
@@ -41,7 +47,11 @@ static int liveCentiOct[NCHIPS * 3], liveResOff[NCHIPS * 3], liveRes[NCHIPS * 3]
 static short *tapBuf = 0, *stemBuf = 0;
 static int tapCap = 0, stemCap = 0, tapPos = 0, stemPos = 0;
 
-static void w(int ch, int reg, int v) { sid3_write(core, (uint16_t)(ch * SID3_REGISTERS_PER_CHANNEL + reg), (uint8_t)v); }
+static void w(int ch, int reg, int v)
+{
+  if (devil) dsid_write(dcore, (uint16_t)(ch * DSID_REGISTERS_PER_CHANNEL + reg), (uint8_t)v);
+  else sid3_write(core, (uint16_t)(ch * SID3_REGISTERS_PER_CHANNEL + reg), (uint8_t)v);
+}
 
 static int fcToHz(int fc11)
 {
@@ -96,7 +106,7 @@ static void updateAdsr(int chip, int v)
   w(ch, SID3_REGISTER_ADSR_A, attackRate[ad >> 4]);
   w(ch, SID3_REGISTER_ADSR_D, decayRate[ad & 15]);
   /* SID sustain is a linear level; SID3 compares it in its exponential counter domain. */
-  w(ch, SID3_REGISTER_ADSR_S, core->exponential_output_to_envelope_counter[(sr >> 4) * 17 * 256] >> 16);
+  w(ch, SID3_REGISTER_ADSR_S, (devil ? dcore->exponential_output_to_envelope_counter : core->exponential_output_to_envelope_counter)[(sr >> 4) * 17 * 256] >> 16);
   w(ch, SID3_REGISTER_ADSR_SR, 0);
   w(ch, SID3_REGISTER_ADSR_R, decayRate[sr & 15]);
 }
@@ -137,25 +147,46 @@ static void updateFilter(int chip)
 
 int sid3host_init(void)
 {
-  if (core) return 1;
-  core = sid3_create();
-  if (!core) return 0;
-  sid3_reset(core);
+  if (devil ? dcore != 0 : core != 0) return 1;
+  if (devil)
+  {
+    if (!(dcore = dsid_create())) return 0;
+    dsid_reset(dcore);
+    if (coreClock) dsid_set_clock_rate(dcore, coreClock);
+  }
+  else
+  {
+    if (!(core = sid3_create())) return 0;
+    sid3_reset(core);
+    if (coreClock) sid3_set_clock_rate(core, coreClock);
+  }
   memset(shadowValid, 0, sizeof(shadowValid));
   return 1;
+}
+
+void sid3host_set_core(int devilsid)
+{
+  devilsid = devilsid ? 1 : 0;
+  if (devilsid == devil) return;
+  devil = devilsid;
+  memset(shadowValid, 0, sizeof(shadowValid)); /* the other core has its own registers: resend everything */
 }
 
 void sid3host_free(void)
 {
   if (core) sid3_free(core);
+  if (dcore) dsid_free(dcore);
   core = 0;
+  dcore = 0;
 }
 
 void sid3host_set_clock(int sampleRate, int c64Clock)
 {
-  if (!core || sampleRate <= 0) return;
+  if (sampleRate <= 0) return;
   double clock3 = (double)sampleRate * SID3HOST_OVERSAMPLE;
-  sid3_set_clock_rate(core, (uint32_t)clock3);
+  coreClock = (uint32_t)clock3;
+  if (core) sid3_set_clock_rate(core, coreClock);
+  if (dcore) dsid_set_clock_rate(dcore, coreClock);
   /* Hz = F*c64/2^24 and F3 = Hz*2^30/clock3. */
   freqScale = (double)c64Clock * 64.0 / clock3;
   memset(shadowValid, 0, sizeof(shadowValid)); /* rates depend on the clock: resend everything */
@@ -184,7 +215,7 @@ int sid3host_tap_count(int chip) { return (chip >= 0 && chip < NCHIPS) ? tapPos 
 
 void sid3host_write_chip(int chip, int reg, unsigned char value)
 {
-  if (!core || chip < 0 || chip >= NCHIPS || reg < 0 || reg >= NSIDREGS) return;
+  if (!(devil ? (void *)dcore : (void *)core) || chip < 0 || chip >= NCHIPS || reg < 0 || reg >= NSIDREGS) return;
   if (!shadowValid[chip])
   {
     /* First write after (re)start: send the whole chip state once. */
@@ -213,15 +244,16 @@ static short clip(int x) { return (short)(x > 32767 ? 32767 : x < -32768 ? -3276
 
 int sid3host_render(short *l, short *r, int samples)
 {
-  if (!core) return 0;
+  if (!(devil ? (void *)dcore : (void *)core)) return 0;
   short *out[NCHIPS] = { l, r };
   for (int n = 0; n < samples; n++)
   {
     long acc[NCHIPS * 3] = { 0 };
     for (int t = 0; t < SID3HOST_OVERSAMPLE; t++)
     {
-      sid3_clock(core);
-      for (int ch = 0; ch < NCHIPS * 3; ch++) acc[ch] += core->channel_output[ch];
+      if (devil) dsid_clock(dcore); else sid3_clock(core);
+      const int32_t *o = devil ? dcore->channel_output : core->channel_output;
+      for (int ch = 0; ch < NCHIPS * 3; ch++) acc[ch] += o[ch];
     }
     for (int c = 0; c < NCHIPS; c++)
     {
