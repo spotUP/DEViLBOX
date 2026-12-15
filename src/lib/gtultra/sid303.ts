@@ -259,10 +259,10 @@ export function getSid303(firstSlot: number): { cfg: Sid303Config; voice: number
   return { cfg: legacy ? fromLegacyKnobs(cfg, sidModel as SidChipModel) : cfg, voice: Math.min(2, wv & 3), legacy };
 }
 
-/** First slot of the SID 303 set (4 instruments) that `slot` belongs to, or undefined when it is in none. */
-export function sid303SetStart(slot: number): number | undefined {
-  for (let k = 0; k < 4; k++) if (slot - k >= 1 && getSid303(slot - k)) return slot - k;
-  return undefined;
+/** True when the loaded song holds at least one SID 303 set (the voice panel is per SID chip, not per instrument). */
+export function songHasSid303(): boolean {
+  for (let s = 1; s + 3 <= 63; s++) if (getSid303(s)) return true;
+  return false;
 }
 
 /** Instruments and speed-table rows that pattern cells play (commands 1-4 take a speed-table pointer). */

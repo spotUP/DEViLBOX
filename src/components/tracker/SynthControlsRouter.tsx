@@ -38,7 +38,7 @@ import { DEFAULT_SFIZZ } from '@engine/sfizz/SfizzSynth';
 import { DEFAULT_ZYNADDSUBFX } from '@engine/zynaddsubfx/ZynAddSubFXSynth';
 import { deepMerge } from '@lib/migration';
 import { pushGTUltraInstrument } from '@stores/useGTUltraStore';
-import { sid303SetStart } from '@/lib/gtultra/sid303';
+import { songHasSid303 } from '@/lib/gtultra/sid303';
 import { Sid303VoicePanel } from '@/components/gtultra/Sid303VoicePanel';
 import { WASM_FORMAT_DESCRIPTORS } from '@components/instruments/controls/WasmParamEditor';
 import { isMAMEChipType } from '@constants/chipParameters';
@@ -557,8 +557,8 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
         onUpdate({ gtUltra: next });
         pushGTUltraInstrument(instrument.id, next, u);
       }} />;
-      // A SID 303 set member also gets the voice-wide DB303 panel (same one as the instrument editor's SID 303 tab).
-      return sid303SetStart(instrument.id) === undefined ? controls : <><Sid303VoicePanel />{controls}</>;
+      // The DB303 voice panel works per SID chip, so it shows for every instrument of a song that has a SID 303 set.
+      return songHasSid303() ? <><Sid303VoicePanel />{controls}</> : controls;
     }
     if (synthType === 'RobHubbardSynth') {
       const cfg = deepMerge(DEFAULT_ROB_HUBBARD, instrument.robHubbard || {});
