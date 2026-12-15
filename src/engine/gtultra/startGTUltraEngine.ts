@@ -167,6 +167,8 @@ async function setup(): Promise<GTUltraEngine | null> {
       store.setSidCount(newSidCount as 1 | 2);
       resetSid303VoiceKnobs();
       chipTagPending = true;
+      // shortcut: the engine is not saved in the .sng yet (plan block 0x9c, needs gsong.c + a WASM rebuild), so every loaded song starts on SID (D1)
+      store.setChipEngine('sid');
       store.refreshSongInfo();
       store.refreshAllOrders();
       store.refreshAllInstruments();

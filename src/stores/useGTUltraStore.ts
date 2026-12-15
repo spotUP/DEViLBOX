@@ -77,6 +77,8 @@ export interface GTTableData {
 
 export type GTEditMode = 'pattern' | 'instrument' | 'table' | 'order' | 'songname';
 export type GTSidModel = 0 | 1; // 0=6581, 1=8580
+/** Sound chip core of the song: 'sid' = reSID, 'sid3' = Furnace SID3. Per song, new songs start on 'sid'. */
+export type GTChipEngine = 'sid' | 'sid3';
 export type GTViewMode = 'pro' | 'studio' | 'daw'; // Pro = hex editor, Studio = visual, DAW = modern DAW UI
 
 export interface GTUltraState {
@@ -116,6 +118,7 @@ export interface GTUltraState {
   // SID configuration
   sidModel: GTSidModel;
   sidCount: 1 | 2;
+  chipEngine: GTChipEngine;
 
   // Edit settings
   editStep: number;    // rows to advance after note entry
@@ -177,6 +180,7 @@ export interface GTUltraState {
   setEditStep: (step: number) => void;
   setPatternLength: (len: number) => void;
   setSidModel: (model: GTSidModel) => void;
+  setChipEngine: (chipEngine: GTChipEngine) => void;
   setSidCount: (count: 1 | 2) => void;
   setPlaying: (playing: boolean) => void;
   setFollowPlay: (follow: boolean) => void;
@@ -289,6 +293,7 @@ export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
   // SID config
   sidModel: 0,
   sidCount: 1,
+  chipEngine: 'sid',
 
   // Edit settings
   editStep: 1,
@@ -406,6 +411,11 @@ export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
     const { engine } = get();
     engine?.setSidModel(sidModel);
     set({ sidModel });
+  },
+
+  setChipEngine: (chipEngine) => {
+    get().engine?.setEngine(chipEngine === 'sid3' ? 1 : 0);
+    set({ chipEngine });
   },
 
   setSidCount: (sidCount) => {
