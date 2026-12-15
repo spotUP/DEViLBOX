@@ -143,6 +143,13 @@ describe('LMan replication (8580, 50 Hz trace)', () => {
     expect(parseAcidName(acidName(wah.acid))?.envelope).toBe('wah'); // fourth envelope: the name digit is hexadecimal
   }, 30000);
 
+  // Measured 2026-12-15: Gate Length 0.5 = 8 hold frames + the note start frame; the note start has no test bit (no $09).
+  it('gate length below 1: the gate is on for 9 frames at Gate Length 0.5, then the sawtooth runs on with the gate off', async () => {
+    const f = await trace([[[24, 1], null, null, null, null, null, null, null]], { ...DEFAULT_SID303, gateLength: 0.5 });
+    const on = f.findIndex((x) => x.ctl[0] & 1);
+    expect(f.slice(on, on + 12).map((x) => x.ctl[0])).toEqual([...Array(9).fill(0x21), 0x20, 0x20, 0x20]);
+  }, 30000);
+
   it('kick: test-bit init, noise click, triangle drop B-2 -> G-1, low pass 48 falling; hats: short unfiltered noise gates', async () => {
     const f = await trace();
     const [k] = onsets(f, 1);
