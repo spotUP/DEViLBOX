@@ -5,6 +5,7 @@
 #define GPLAY_C
 
 #include "goattrk2.h"
+#include "sid3host.h"
 
 //#define JP_NEW_FEATURES
 
@@ -591,6 +592,7 @@ void playroutine(GTOBJECT *gt)
 				cptr->cmddata = iptr->ptr[STBL];
 				if (cptr->newcommand != CMD_TONEPORTA)
 				{
+					if (sid_engine == 2) sid3host_note(sidIndex, c - sidIndex * 3, cptr->instr);	/* DevilSID 303 note strobe */
 					if (iptr->firstwave)
 					{
 						if (iptr->firstwave >= 0xfe)

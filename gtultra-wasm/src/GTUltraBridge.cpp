@@ -387,7 +387,8 @@ static void gt_default_song_settings(void) {
     editorInfo.multiplier = 1;
     editorInfo.ntsc = 0;
     editorInfo.adparam = 0;
-    sid_engine = 0;   /* a song without the 0x9d engine block is a SID song */
+    sid_engine = 0;
+    sid3host_patch_clear();   /* a song without the 0x9d engine block is a SID song */
     /* SID 303 voice knobs belong to the session's song: a new song / load / init starts at center */
     resetLiveFilterOffsets();
 }
@@ -621,6 +622,14 @@ EMSCRIPTEN_KEEPALIVE
 int gt_get_engine(void) {
     return sid_engine;
 }
+
+/* DevilSID 303 hardware (engine 2): song patch of extension writes and per-instrument note flags, saved in .sng
+ * block 0x9e. */
+EMSCRIPTEN_KEEPALIVE void gt_devilsid_patch_clear(void) { sid3host_patch_clear(); }
+EMSCRIPTEN_KEEPALIVE int gt_devilsid_patch_set(int addr, int value) { return sid3host_patch_set(addr, value); }
+EMSCRIPTEN_KEEPALIVE int gt_devilsid_patch_count(void) { return sid3host_patch_count(); }
+EMSCRIPTEN_KEEPALIVE void gt_devilsid_set_instr_flags(int instr, int flags) { sid3host_set_instr_flags(instr, flags); }
+EMSCRIPTEN_KEEPALIVE int gt_devilsid_get_instr_flags(int instr) { return sid3host_get_instr_flags(instr); }
 
 /* Per-voice filtered stems for channel isolation: off until the worklet
  * isolates a voice. Voice v's stem goes to the side its chip is mixed to in

@@ -45,6 +45,15 @@ int sid3host_tap_count(int chip);
 void sid3host_write_chip(int chip, int reg, unsigned char value);
 /* Renders chip 0 into l and chip 1 into r. Returns samples written. */
 int sid3host_render(short *l, short *r, int samples);
+/* Phase 2: song patch of DevilSID extension writes (.sng block 0x9e) and per-instrument note flags. */
+void sid3host_patch_clear(void);
+int sid3host_patch_set(int addr, int value);
+int sid3host_patch_count(void);
+int sid3host_patch_addr(int i);
+int sid3host_patch_value(int i);
+void sid3host_set_instr_flags(int instr, int flags);
+int sid3host_get_instr_flags(int instr);
+void sid3host_note(int chip, int v, int instr);
 
 #ifdef __cplusplus
 }

@@ -6,6 +6,7 @@
 
 #include "goattrk2.h"
 #include "gsong.h"
+#include "sid3host.h"
 
 SNG_INFO songInfo[MAX_SONG_FILES + 1];
 
@@ -345,6 +346,23 @@ int savesong(void)
 		/* Sound engine block (1 SID3, 2 DevilSID), only for those so SID songs stay byte-identical. 0x9d, not 0x9c:
 		 * 0x9c already means "hard restart frames" in the GoatTracker 1 option block below. */
 		if (sid_engine) { fwrite8(handle, 0x9d); fwrite8(handle, sid_engine); }
+		/* DevilSID 303 block: version, 16-bit count of (16-bit address, value) extension writes, 64 instrument note
+		 * flags. Only when something is set, so songs without it stay byte-identical. */
+		{
+			int n = sid3host_patch_count(), anyFlag = 0;
+			for (c = 0; c < 64; c++) anyFlag |= sid3host_get_instr_flags(c);
+			if (n || anyFlag)
+			{
+				fwrite8(handle, 0x9e); fwrite8(handle, 1);
+				fwrite8(handle, n & 0xff); fwrite8(handle, n >> 8);
+				for (c = 0; c < n; c++)
+				{
+					int a = sid3host_patch_addr(c);
+					fwrite8(handle, a & 0xff); fwrite8(handle, a >> 8); fwrite8(handle, sid3host_patch_value(c));
+				}
+				for (c = 0; c < 64; c++) fwrite8(handle, sid3host_get_instr_flags(c));
+			}
+		}
 
 
 		fclose(handle);
@@ -551,7 +569,7 @@ int loadsong(GTOBJECT *gt, int gt2relocMode)
 			}
 
 			SIDTracker64ForIPadIsAmazing = 0;
-			if (gt2relocMode == 0) sid_engine = 0;	/* no 0x9d block = SID */
+			if (gt2relocMode == 0) { sid_engine = 0; sid3host_patch_clear(); }	/* no 0x9d / 0x9e block = SID */
 
 			int getNext = 0;
 			do
@@ -591,6 +609,26 @@ int loadsong(GTOBJECT *gt, int gt2relocMode)
 				{
 					int engine = fread8(handle);
 					if (gt2relocMode == 0) sid_engine = (engine == 1 || engine == 2) ? engine : 0;
+					getNext++;
+				}
+
+				if (ID == 0x9e)	/* DevilSID 303 block, see the writer */
+				{
+					fread8(handle);	/* version 1 */
+					int n = fread8(handle);
+					n |= fread8(handle) << 8;
+					for (c = 0; c < n; c++)
+					{
+						int a = fread8(handle);
+						a |= fread8(handle) << 8;
+						int v = fread8(handle);
+						if (gt2relocMode == 0) sid3host_patch_set(a, v);
+					}
+					for (c = 0; c < 64; c++)
+					{
+						int f = fread8(handle);
+						if (gt2relocMode == 0) sid3host_set_instr_flags(c, f);
+					}
 					getNext++;
 				}
 			} while (getNext != 0);

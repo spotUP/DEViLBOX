@@ -2366,6 +2366,8 @@ void dsid_reset(DSID* dsid)
     SAFETY_HEADER
 
     memset(dsid->ext_regs, 0, sizeof(dsid->ext_regs));
+    memset(dsid->p303, 0, sizeof(dsid->p303));
+    dsid->p303_div = dsid->p303_lut_clock = 0;
 
     for(int32_t i = 0; i < DSID_NUM_CHANNELS - 1; i++)
     {
@@ -2510,7 +2512,8 @@ void dsid_set_filter_settings(DSID* dsid, dsid_filter* filt)
 
     // Multiply with 1.048576 to facilitate division by 1 000 000 by right-
     // shifting 20 times (2 ^ 20 = 1048576).
-    filt->w0 = (2.0*pi*(float)filt->cutoff) / ((double)dsid->clock_rate / 2.0) / 5.0; // "/ 5.0" bc we have 16 bit cutoff instead of 12-bit
+    float cut = filt->cut_oct != 0.0f ? (float)filt->cutoff * exp2f(filt->cut_oct) : (float)filt->cutoff; //303 modulation
+    filt->w0 = (2.0*pi*cut) / ((double)dsid->clock_rate / 2.0) / 5.0; // "/ 5.0" bc we have 16 bit cutoff instead of 12-bit
 
     // Limit f0 to 16kHz to keep 1 cycle filter stable.
     const float w0_max_1 = (2.0*pi*20000.0) / ((double)dsid->clock_rate / 2.0);
@@ -2522,7 +2525,7 @@ void dsid_set_filter_settings(DSID* dsid, dsid_filter* filt)
     filt->tanh_distortion_multiplier = tanh(filt->distortion_multiplier);
 
     //type 1: the filter runs every second clock, so its rate is clock/2; cutoff is 5 units per Hz as in SID3
-    double fs = (double)dsid->clock_rate / 2.0, fc = (double)filt->cutoff / 5.0;
+    double fs = (double)dsid->clock_rate / 2.0, fc = (double)cut / 5.0;
     if(fc > fs * 0.45) fc = fs * 0.45;
     filt->g = (float)tan(pi * fc / fs);
     //RES_EXT continues past SID3's Q 4.7 (damping 1/Q) to slightly negative damping: the loop saturator holds the whistle
@@ -3092,11 +3095,124 @@ int32_t dsid_process_wave_channel_filters_block(dsid_wavetable_chan* ch)
     return output;
 }
 
+float dsid_p303_time(uint8_t v)
+{
+    return 0.001f * powf(4000.0f, (float)v / 255.0f);
+}
+
+//303 hardware: mod envelope, accent, glide and key tracking drive the cutoff of a voice's filters in octaves
+static void dsid_p303_tick(DSID* dsid)
+{
+    if(dsid->p303_lut_clock != dsid->clock_rate)
+    {
+        double dt = (double)DSID_P303_DIV / (double)dsid->clock_rate;
+        for(int v = 0; v < 256; v++) dsid->p303_k[v] = (float)(1.0 - exp(-dt / dsid_p303_time(v)));
+        dsid->p303_k15 = (float)(1.0 - exp(-dt / 0.015)); //ACCENT_SMOOTH 0 = 15 ms
+        dsid->p303_lut_clock = dsid->clock_rate;
+    }
+    const float* k = dsid->p303_k;
+
+    for(int v = 0; v < DSID_NUM_CHANNELS - 1; v++)
+    {
+        dsid_channel* ch = &dsid->chan[v];
+        dsid_p303* p = &dsid->p303[v];
+        uint8_t* r = &dsid->ext_regs[DSID_EXT_VOICE_BASE + v * DSID_REGISTERS_PER_CHANNEL - DSID_EXT_BASE];
+
+        uint8_t any = 0;
+        for(int o = DSID_EXT_KEY_TRACK; o <= DSID_EXT_GLIDE_TIME; o++) any |= r[o];
+        if(!any)
+        {
+            if(p->active) //voice left 303 mode: back to the plain cutoff registers
+            {
+                for(int j = 0; j < DSID_NUM_FILTERS; j++) { ch->filt.filt[j].cut_oct = 0.0f; dsid_set_filter_settings(dsid, &ch->filt.filt[j]); }
+                if(p->out == ch->frequency) ch->frequency = p->target;
+                memset(p, 0, sizeof(*p));
+            }
+            continue;
+        }
+        p->active = 1;
+
+        //trigger: gate rising edge or the host's note strobe
+        uint8_t gate = (ch->flags & DSID_CHAN_ENABLE_GATE) != 0;
+        uint8_t trig = (gate && !p->prev_gate) || (r[DSID_EXT_NOTE_FLAGS] & DSID_NOTE_TRIGGER);
+        uint8_t gate_off = !gate && p->prev_gate; //release on the falling edge only: a strobed note runs with the gate low
+        p->prev_gate = gate;
+        r[DSID_EXT_NOTE_FLAGS] &= ~DSID_NOTE_TRIGGER;
+
+        //glide in the log-frequency domain; a register write shows up as a frequency the chip did not set
+        if(ch->frequency != p->out)
+        {
+            p->target = ch->frequency;
+            if(p->target && (trig || !(r[DSID_EXT_NOTE_FLAGS] & DSID_NOTE_SLIDE) || !r[DSID_EXT_GLIDE_TIME] || p->glide_log == 0.0))
+                p->glide_log = log2((double)p->target);
+            p->out = ch->frequency;
+        }
+        if(p->target && (r[DSID_EXT_NOTE_FLAGS] & DSID_NOTE_SLIDE) && r[DSID_EXT_GLIDE_TIME])
+        {
+            double goal = log2((double)p->target);
+            if(p->glide_log != goal)
+            {
+                p->glide_log += (goal - p->glide_log) * k[r[DSID_EXT_GLIDE_TIME]];
+                if(fabs(goal - p->glide_log) < 1e-6) p->glide_log = goal;
+                ch->frequency = p->out = (uint32_t)(exp2(p->glide_log) + 0.5);
+            }
+        }
+
+        if(trig)
+        {
+            p->stage = 1;
+            if(r[DSID_EXT_NOTE_FLAGS] & DSID_NOTE_ACCENT) p->acc_pulse = 1.0f;
+        }
+        else if(gate_off && p->stage) p->stage = 3;
+
+        //mod envelope: linear attack, exponential decay toward sustain, exponential release
+        float sus = (float)r[DSID_EXT_MENV_S] / 255.0f;
+        if(p->stage == 1)
+        {
+            p->env += r[DSID_EXT_MENV_A] ? (float)DSID_P303_DIV / ((float)dsid->clock_rate * dsid_p303_time(r[DSID_EXT_MENV_A])) : 1.0f;
+            if(p->env >= 1.0f) { p->env = 1.0f; p->stage = 2; }
+        }
+        else if(p->stage == 2) p->env += (sus - p->env) * k[r[DSID_EXT_MENV_D]];
+        else if(p->stage == 3) p->env -= p->env * k[r[DSID_EXT_MENV_R]];
+
+        //accent: a pulse charges a capacitor (ACCENT_SMOOTH, 0 = 15 ms) that drains slower than the pulse, so
+        //accents in a row stack up and a pause lets it empty
+        uint8_t ad = r[DSID_EXT_ACCENT_DECAY] ? r[DSID_EXT_ACCENT_DECAY] : r[DSID_EXT_MENV_D];
+        p->acc_pulse -= p->acc_pulse * k[ad];
+        float ks = r[DSID_EXT_ACCENT_SMOOTH] ? k[r[DSID_EXT_ACCENT_SMOOTH]] : dsid->p303_k15;
+        //shortcut: drain time constant is twice the pulse decay, a fixed ratio; give it its own register if owners ask
+        p->acc += (p->acc_pulse - p->acc) * (p->acc_pulse > p->acc ? ks : k[ad] * 0.5f);
+        p->gain_add_q = r[DSID_EXT_ACCENT_LEVEL] ? (int32_t)(p->acc * (float)r[DSID_EXT_ACCENT_LEVEL] * 2.0f) : 0;
+
+        float kt = 0.0f;
+        if(p->out) kt = (float)log2((double)p->out * (double)dsid->clock_rate / (double)(1UL << DSID_ACC_BITS) / 261.63);
+        float acc_oct = (float)r[DSID_EXT_ACCENT_AMOUNT] / 16.0f * p->acc;
+        for(int j = 0; j < DSID_NUM_FILTERS; j++)
+        {
+            dsid_filter* f = &ch->filt.filt[j];
+            float oct = (float)(int8_t)r[DSID_EXT_ENV_DEPTH + j] / 16.0f * p->env + acc_oct
+                + (float)(int8_t)r[DSID_EXT_KEY_TRACK + j] / 64.0f * kt;
+            if(oct > 8.0f) oct = 8.0f; else if(oct < -12.0f) oct = -12.0f;
+            if(fabsf(oct - f->cut_oct) > 0.0005f || (oct == 0.0f && f->cut_oct != 0.0f))
+            {
+                f->cut_oct = oct;
+                dsid_set_filter_settings(dsid, f);
+            }
+        }
+    }
+}
+
 void dsid_clock(DSID* dsid)
 {
     //SAFETY_HEADER
 
     dsid->output_l = dsid->output_r = 0;
+
+    if(dsid->ext_regs[DSID_EXT_MASTER - DSID_EXT_BASE] && ++dsid->p303_div >= DSID_P303_DIV)
+    {
+        dsid->p303_div = 0;
+        dsid_p303_tick(dsid);
+    }
 
     for(int32_t i = 0; i < DSID_NUM_CHANNELS - 1; i++)
     {
@@ -3207,6 +3323,7 @@ void dsid_clock(DSID* dsid)
                 ch->prev_output = output + 0xffff;
             }
 
+            if(dsid->p303[i].gain_add_q) output += (int32_t)((int64_t)output * dsid->p303[i].gain_add_q / 256); //accent level
             if(!dsid->muted[i])
             {
                 dsid->output_l += output * ch->panning_left / 0x8f0 * ((ch->phase_inv & DSID_INV_SIGNAL_LEFT) ? -1 : 1);

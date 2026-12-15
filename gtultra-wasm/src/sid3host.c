@@ -48,6 +48,43 @@ static int liveCentiOct[NCHIPS * 3], liveResOff[NCHIPS * 3], liveRes[NCHIPS * 3]
 static short *tapBuf = 0, *stemBuf = 0;
 static int tapCap = 0, stemCap = 0, tapPos = 0, stemPos = 0;
 
+/* Phase 2 303 hardware: a song-level patch of DevilSID extension writes (.sng block 0x9e) sent on every full resend,
+ * and a per-instrument note flag table the player hook turns into NOTE_FLAGS writes. */
+#define PATCH_MAX 1024
+static unsigned short patchAddr[PATCH_MAX];
+static unsigned char patchVal[PATCH_MAX];
+static int patchCount = 0;
+static unsigned char instrFlags[64]; /* bit0 accent, bit1 slide, bit7 the instrument is a 303 slot */
+
+void sid3host_patch_clear(void) { patchCount = 0; memset(instrFlags, 0, sizeof(instrFlags)); }
+int sid3host_patch_set(int addr, int value)
+{
+  if (addr < DSID_EXT_BASE || addr >= DSID_EXT_END) return 0;
+  for (int i = 0; i < patchCount; i++)
+    if (patchAddr[i] == addr) { patchVal[i] = (unsigned char)value; goto sent; }
+  if (patchCount >= PATCH_MAX) return 0;
+  patchAddr[patchCount] = (unsigned short)addr; patchVal[patchCount++] = (unsigned char)value;
+sent:
+  if (devil && ext && dcore) dsid_write(dcore, (uint16_t)addr, (uint8_t)value);
+  return 1;
+}
+int sid3host_patch_count(void) { return patchCount; }
+int sid3host_patch_addr(int i) { return i >= 0 && i < patchCount ? patchAddr[i] : 0; }
+int sid3host_patch_value(int i) { return i >= 0 && i < patchCount ? patchVal[i] : 0; }
+void sid3host_set_instr_flags(int instr, int flags) { if (instr >= 0 && instr < 64) instrFlags[instr] = (unsigned char)flags; }
+int sid3host_get_instr_flags(int instr) { return instr >= 0 && instr < 64 ? instrFlags[instr] : 0; }
+
+/* Player hook: a new (not tone-portamento) note starts on SID voice v of chip. 303 slots strobe the chip trigger
+ * with their accent / slide bits; the LMan gate stays up between notes, so this is the only note edge the chip sees. */
+void sid3host_note(int chip, int v, int instr)
+{
+  if (!devil || !ext || !dcore || chip < 0 || chip >= NCHIPS || v < 0 || v > 2) return;
+  int f = sid3host_get_instr_flags(instr);
+  if (!(f & 0x80)) return;
+  dsid_write(dcore, (uint16_t)(DSID_EXT_VOICE_BASE + (chip * 3 + v) * DSID_REGISTERS_PER_CHANNEL + DSID_EXT_NOTE_FLAGS),
+             (uint8_t)((f & (DSID_NOTE_ACCENT | DSID_NOTE_SLIDE)) | DSID_NOTE_TRIGGER));
+}
+
 static void w(int ch, int reg, int v)
 {
   if (devil) dsid_write(dcore, (uint16_t)(ch * DSID_REGISTERS_PER_CHANNEL + reg), (uint8_t)v);
@@ -246,6 +283,7 @@ void sid3host_write_chip(int chip, int reg, unsigned char value)
     {
       dsid_write(dcore, DSID_EXT_MASTER, 1);
       dsid_write(dcore, DSID_EXT_DECIMATOR, 1);
+      for (int i = 0; i < patchCount; i++) dsid_write(dcore, patchAddr[i], patchVal[i]);
     }
     updateFilter(chip);
     return;

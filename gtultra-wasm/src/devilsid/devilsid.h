@@ -46,6 +46,25 @@ extern "C" {
 #define DSID_EXT_FILT_TYPE 0x01 /* 01-04 FILT1..4_TYPE, 05-08 DRIVE_IN, 09-0C RES_EXT */
 #define DSID_EXT_FILT_DRIVE_IN 0x05
 #define DSID_EXT_FILT_RES_EXT 0x09
+/* phase 2, 303 hardware (voice page): signed key track 0x40 = 100%, signed env depth in sixteenths of an octave,
+   mod envelope times 1 ms..4 s, accent amount (sixteenths of an octave) / decay / smooth (0 = 15 ms) / level */
+#define DSID_EXT_KEY_TRACK 0x0D /* 0D-10 FILT1..4 */
+#define DSID_EXT_ENV_DEPTH 0x11 /* 11-14 FILT1..4 */
+#define DSID_EXT_MENV_A 0x15
+#define DSID_EXT_MENV_D 0x16
+#define DSID_EXT_MENV_S 0x17
+#define DSID_EXT_MENV_R 0x18
+#define DSID_EXT_MENV_CURVE 0x19 /* reserved: the envelope is exponential */
+#define DSID_EXT_ACCENT_AMOUNT 0x1A
+#define DSID_EXT_ACCENT_DECAY 0x1B /* 0 = MENV_D */
+#define DSID_EXT_ACCENT_SMOOTH 0x1C
+#define DSID_EXT_ACCENT_LEVEL 0x1D
+#define DSID_EXT_NOTE_FLAGS 0x1E /* bit0 accent, bit1 slide, bit7 trigger strobe (cleared by the chip) */
+#define DSID_EXT_GLIDE_TIME 0x1F
+#define DSID_NOTE_ACCENT 0x01
+#define DSID_NOTE_SLIDE 0x02
+#define DSID_NOTE_TRIGGER 0x80
+#define DSID_P303_DIV 32 /* control rate: every 32 clocks */
 
 enum DsidFlags
 {
@@ -185,7 +204,19 @@ typedef struct
     uint8_t type, drive_in, res_ext;
     float g, k, drive_gain; //type 1: prewarped cutoff, damping (negative = self-oscillation), input drive
     float ic1, ic2; //type 1 integrator states
+    float cut_oct; //303 modulation in octaves on top of the cutoff register; 0 = SID3 cutoff
 } dsid_filter;
+
+typedef struct
+{
+    float env; //mod envelope 0..1
+    uint8_t stage; //0 idle, 1 attack, 2 decay/sustain, 3 release
+    uint8_t prev_gate, active;
+    float acc_pulse, acc; //accent pulse and its smoothed (capacitor) value
+    double glide_log; //log2 of the gliding frequency
+    uint32_t target, out; //frequency the registers asked for, frequency the chip last set
+    int32_t gain_add_q; //accent level: output += output * gain_add_q / 256
+} dsid_p303;
 
 typedef struct
 {
@@ -295,7 +326,14 @@ typedef struct
     //DevilSID global page (0x1C0) and extension pages (0x200-0x7FF); reset 0 = exactly SID3. Phase 1 gives meaning to
     //EXT_MASTER, OUT_DRIVE and DECIMATOR (read by the host) and the filter type / DRIVE_IN / RES_EXT registers
     uint8_t ext_regs[DSID_EXT_END - DSID_EXT_BASE];
+
+    //phase 2 303 hardware per voice (wave channel excluded), ticked every DSID_P303_DIV clocks while EXT_MASTER is on
+    dsid_p303 p303[DSID_NUM_CHANNELS - 1];
+    uint32_t p303_div, p303_lut_clock;
+    float p303_k[256], p303_k15; //1 - exp(-dt / time(v)), time(v) = 1 ms * 4000^(v/255)
 } DSID;
+
+float dsid_p303_time(uint8_t v); //seconds
 
 DSID* dsid_create();
 void dsid_reset(DSID* dsid);

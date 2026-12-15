@@ -70,3 +70,25 @@ describe('SID 303 register mapping', () => {
     }
   });
 });
+
+describe('SID 303 on DevilSID (engine 2)', () => {
+  const cfg = { ...DEFAULT_SID303, cutoff: 0.2, resonance: 0.6, envMod: 0.6, decay: 0.6, accent: 0.8 };
+
+  it('engine 0 output is unchanged by the engine argument', () => {
+    expect(compileSid303(cfg, 1, 0b010, undefined, 0)).toEqual(compileSid303(cfg, 1, 0b010));
+    expect(compileSid303(cfg, 1, 0b010).devil).toBeUndefined();
+  });
+
+  it('engine 2 emits the voice-page patch and the four slot flags; the chip does the envelope', () => {
+    const p = compileSid303(cfg, 1, 0b010, undefined, 2);
+    expect(p.devil?.flags).toEqual([0x80, 0x81, 0x82, 0x83]);
+    const pages = new Set(p.devil?.writes.map(([a]) => a & ~63));
+    expect([...pages]).toEqual([0x240]);
+    const reg = (off: number) => p.devil?.writes.find(([a]) => a === 0x240 + off)?.[1];
+    expect(reg(0x11)).toBeGreaterThan(0); // ENV_DEPTH
+    expect(reg(0x16)).toBeGreaterThan(0); // MENV_D
+    expect(reg(0x1a)).toBeGreaterThan(0); // ACCENT_AMOUNT
+    expect(reg(0x1f)).toBeGreaterThan(0); // GLIDE_TIME
+    expect(p.voices[0].filter.left).toEqual(p.voices[1].filter.left);
+  });
+});

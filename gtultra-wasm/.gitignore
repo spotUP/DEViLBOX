@@ -1,1 +1,8 @@
 build/
+test/*.o
+test/devilsid_bench
+test/devilsid_identity_test
+test/devilsid_identity_test.txt
+test/devilsid_phase1_test
+test/devilsid_phase2_test
+test/devilsid_phase*_test.txt

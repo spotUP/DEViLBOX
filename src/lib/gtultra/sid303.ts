@@ -93,6 +93,9 @@ export interface Sid303Patch {
   pulse: Sid303Rows | null;
   /** 16-bit speed table value for tone portamento (frequency register units per frame) */
   slideSpeed: number;
+  /** Engine 2 (DevilSID) only: extension-register writes (address, value) for the song patch, .sng block 0x9e, and
+   *  the note flags of the four slots. */
+  devil?: { writes: Array<[number, number]>; flags: number[] };
 }
 
 const PAL_CLOCK = 985248;
@@ -180,16 +183,32 @@ function filterProgram(base: number, depth: number, decayMs: number, resonance: 
 
 /** LMan's Acid and Acid Accent share one envelope, AD $00 SR $E4: instant attack, sustain 14. His accent is the filter peak only. */
 export const SID303_ADSR = { normal: { ad: 0x00, sr: 0xe4 }, accent: { ad: 0x00, sr: 0xe4 } } as const;
-export function compileSid303(cfg: Sid303Config, model: SidChipModel, voiceMask = 1, fps = 50): Sid303Patch {
+/** DevilSID (engine 2) voice-page offsets, gtultra-wasm/src/devilsid/devilsid.h. */
+const DSID_EXT_VOICE_BASE = 0x200, DSID_FILT_TYPE = 0x01, DSID_ENV_DEPTH = 0x11, DSID_MENV_D = 0x16, DSID_ACCENT_AMOUNT = 0x1a, DSID_GLIDE_TIME = 0x1f;
+/** DevilSID time register for a time in ms: time(v) = 1 ms * 4000^(v/255). */
+export const devilsidTimeRegister = (ms: number) => Math.round(Math.max(0, Math.min(255, (255 * Math.log(Math.max(1, ms))) / Math.log(4000))));
+/** Note flags per slot (+0 normal, +1 accent, +2 normal held, +3 accent held): bit 7 marks a 303 slot, bit 0 accent, bit 1
+ *  slide (a held note glides into the tone-portamento note after it). */
+export const DEVILSID_SLOT_FLAGS = [0x80, 0x81, 0x82, 0x83] as const;
+/** Octaves of cutoff sweep at full Env Mod / Accent on the DevilSID envelope. */
+const DEVILSID_MAX_OCTAVES = 6;
+
+/**
+ * One compiler for every engine. Engines 0 (reSID) and 1 (SID3) get the GT filter-program envelope. Engine 2 (DevilSID)
+ * gets a flat filter program at the base cutoff plus `devil`: the voice-page writes that let the chip's own mod
+ * envelope, accent and glide do the work, and the note flags for the four slots.
+ */
+export function compileSid303(cfg: Sid303Config, model: SidChipModel, voiceMask = 1, fps = 50, engine = 0): Sid303Patch {
   void model; // the LMan law is in register units, measured on the 8580; the 6581 plays the same registers
   const square = cfg.waveform === 'square';
   const wave = square ? 0x41 : 0x21;
   const firstwave = wave; // no test bit: it silenced the note-init frame (owner: notes sound cut off)
   const base = sid303BaseRegister(cfg.cutoff);
   const decayMs = sid303DecayMs(cfg.decay);
-  const normalDepth = sid303DepthRegisters(cfg.envMod);
+  const hw = engine === 2;
+  const normalDepth = hw ? 0 : sid303DepthRegisters(cfg.envMod);
   const normalFilter = filterProgram(base, normalDepth, decayMs, cfg.resonance, voiceMask, fps);
-  const accentFilter = filterProgram(base, normalDepth, decayMs, cfg.resonance, voiceMask, fps, sid303DepthRegisters(cfg.accent));
+  const accentFilter = hw ? normalFilter : filterProgram(base, normalDepth, decayMs, cfg.resonance, voiceMask, fps, sid303DepthRegisters(cfg.accent));
   // Gate Length full (LMan): no gate-off row, the gate stays up into the next note. Below full: wave-table delay before a gate-off row.
   const gateFrames = Math.max(1, Math.min(15, Math.round(1 + cfg.gateLength * 14)));
   // Measured by trace (sid303Lman.test.ts): a delay row of N keeps the gate open N + 2 frames.
@@ -212,6 +231,18 @@ export function compileSid303(cfg: Sid303Config, model: SidChipModel, voiceMask 
     pulse: square ? { left: [0x88, 0xff], right: [0x00, 0x00] } : null,
     slideSpeed: Math.min(0x7fff, Math.round(octave / slideFrames)),
   };
+  if (hw) {
+    const sixteenths = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * DEVILSID_MAX_OCTAVES * 16);
+    const writes: Array<[number, number]> = [];
+    for (let v = 0; v < 3; v++) {
+      if (!(voiceMask & (1 << v))) continue;
+      const page = DSID_EXT_VOICE_BASE + v * 64;
+      writes.push([page + DSID_FILT_TYPE, 1], [page + DSID_ENV_DEPTH, sixteenths(cfg.envMod)],
+        [page + DSID_MENV_D, devilsidTimeRegister(decayMs)], [page + DSID_ACCENT_AMOUNT, sixteenths(cfg.accent)],
+        [page + DSID_GLIDE_TIME, devilsidTimeRegister(2 + 160 * cfg.slideTime)]);
+    }
+    patch.devil = { writes, flags: [...DEVILSID_SLOT_FLAGS] };
+  }
   const shaped = cfg.devilFish ? applyDevilFish(patch, cfg, cfg.devilFish, fps) : patch;
   return withAccentVolume(cfg.acid ? applyAcid(shaped, cfg, cfg.acid, fps) : shaped, accentVolumeSteps(cfg));
 }
