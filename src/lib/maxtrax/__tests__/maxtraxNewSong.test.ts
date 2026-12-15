@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { parseModuleToSong } from '@lib/import/parseModuleToSong';
 import { exportNativeSong } from '@/lib/export/nativeExportRouter';
 import { parseMaxTrax } from '@/lib/import/formats/maxtrax/maxtraxFormat';
+import { patchAtEvents } from '@/lib/maxtrax/maxtraxGrid';
 import { useFormatStore } from '@/stores/useFormatStore';
 
 const open = (path: string) => {
@@ -83,6 +84,20 @@ describe('MaxTrax New Song and native export', () => {
     const again = await exportNativeSong(reopened);
     const third = await parseModuleToSong(new File([new Uint8Array(again!.data)], again!.filename));
     expect(at(third)).toEqual([['1:40'], [], ['4:37'], []]);
+  });
+
+  it('a note typed on the blank in voice 1 with no instrument plays patch 6, not an empty patch', async () => {
+    // The bank holds samples 6 and 11 only; the blank's tick-0 program changes put voices 1-4 on patch 6.
+    const song = await open('templates/maxtrax.mxtx');
+    expect(noteCells(song)).toHaveLength(0);
+    song.patterns[0].channels[0].rows[4].note = 37;
+    const out = await exportNativeSong(song);
+    expect(out!.warnings).toEqual([]);
+    const score = parseMaxTrax(out!.data).scores[0];
+    const at = score.events.findIndex((e) => e.command === 37);
+    expect(patchAtEvents(score)[at]).toBe(6);
+    const reopened = await parseModuleToSong(new File([new Uint8Array(out!.data)], out!.filename));
+    expect(noteCells(reopened).map((r) => r.instrument)).toEqual([7]);
   });
 
   it('a note shows the patch of its channel: channel n starts on patch n (max.asm InitMusic)', async () => {
