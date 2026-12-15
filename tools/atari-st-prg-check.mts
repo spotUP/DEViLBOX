@@ -15,7 +15,7 @@
 // Pass = (a) the runner calls play at the tagged rate (+-10%), (b) the driver writes changing tone periods or volumes,
 // (c) YM writes still happen in the last 2 seconds and Hatari logged no CPU halt, (d) when psgplay (the in-app SNDH
 // engine) gives a tone-period change list, at least one channel's Hatari change list matches its first 24 entries
-// (>= 90%). Not every channel: timer effects (SID, sync-buzzer) rewrite tone registers between play calls, and the
+// (>= 90%), Hatari sampled per play-call burst or on psgplay's 1/50 s grid, whichever matches better. Not every channel: timer effects (SID, sync-buzzer) rewrite tone registers between play calls, and the
 // two emulators' timers interleave those writes differently.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -121,11 +121,18 @@ function check(prg: Uint8Array, rateHz: number, reference: () => number[][] | nu
     const from = startVbl + SKIP_VBLS;
     const measuredHz = hits / ((RUN_VBLS - from) / fps);
     // Register snapshots per burst: a write more than 1 ms after the previous one starts a new burst (one play call).
-    const regs = new Array(16).fill(0), snaps: number[][] = [];
+    // Also snapshots on psgplay's 1/50 s grid: fast tone effects (vibrato, arpeggio, timer effects) give the burst
+    // snapshots several values per psgplay frame, so each channel is scored on the better of the two time bases. The
+    // two emulators start at different times, so the grid is tried at 20 phases 1 ms apart (the best one is kept).
+    const regs = new Array(16).fill(0), snaps: number[][] = [], grids: number[][][] = Array.from({ length: 20 }, () => []);
     const tone = new Set<number>(), vol = new Set<number>();
-    let prevAt = -1, n = 0, late = 0;
+    let prevAt = -1, n = 0, late = 0, gridAt = -1;
     for (const w of writes) {
       if (w.t > startVbl && prevAt >= 0 && w.at - prevAt > ST_CLOCK / 1000) snaps.push([...regs]);
+      if (w.t > startVbl) {
+        if (gridAt < 0) gridAt = w.at;
+        grids.forEach((g, k) => { while (w.at >= gridAt + (g.length * 20 + k) * (ST_CLOCK / 1000)) g.push([...regs]); });
+      }
       prevAt = w.at;
       regs[w.reg & 15] = w.val;
       if (w.t < from) continue;
@@ -134,10 +141,11 @@ function check(prg: Uint8Array, rateHz: number, reference: () => number[][] | nu
       if (w.reg < 6) tone.add(((regs[(w.reg & ~1) + 1] & 15) << 8) | regs[w.reg & ~1]);
       if (w.reg >= 8 && w.reg <= 10) vol.add(w.val & 31);
     }
-    const hl = changeLists(snaps.filter((_, i) => i > 0));
+    const hl = changeLists(snaps.filter((_, i) => i > 0)), hgs = grids.map((g) => changeLists(g.filter((_, i) => i > 0)));
     const pl = reference() ?? [[], [], []];
     if (args.includes('--verbose')) for (let c = 0; c < 3; c++) console.log(`ch${c} psgplay ${pl[c].slice(0, 12).join(',')}\nch${c} hatari  ${hl[c].slice(0, 12).join(',')}`);
-    const shares = pl.map((a, c) => matchShare(a, hl[c])).filter((s): s is number => s !== null);
+    const shares = pl.map((a, c) => { const b = matchShare(a, hl[c]); return b === null ? b : Math.max(b, ...hgs.map((hg) => matchShare(a, hg[c]) ?? 0)); })
+      .filter((s): s is number => s !== null);
     const ref = shares.length ? shares.map((s) => s.toFixed(2)).join('/') : 'n/a';
     const halted = /halt|double bus/i.test(out);
     const pass = Number.isFinite(startVbl) && Math.abs(measuredHz - rateHz) <= rateHz * 0.1 && (tone.size >= 2 || vol.size >= 3)
