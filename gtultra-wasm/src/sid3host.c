@@ -34,6 +34,7 @@ static const double cutoffUnitsPerHz = 5.0; /* measured: 0.2 Hz per unit at -3 d
 static SID3 *core = 0;
 static DSID *dcore = 0;
 static int devil = 0;
+static int ext = 1; /* engine 2 extensions (sid3host_set_extensions); off = SID3-identical output */
 static uint32_t coreClock = 0;
 static unsigned char shadow[NCHIPS][NSIDREGS];
 static int shadowValid[NCHIPS];
@@ -137,7 +138,18 @@ static void updateFilter(int chip)
     w(ch, SID3_REGISTER_FILT_CUTOFF_HIGH, cut >> 8);
     w(ch, SID3_REGISTER_FILT_CUTOFF_LOW, cut);
     w(ch, SID3_REGISTER_FILT_RESONANCE, res);
-    w(ch, SID3_REGISTER_FILT_DISTORTION, liveDrive[ch]);
+    if (devil && ext)
+    {
+      /* Engine 2: the knob's drive zone first opens RES_EXT (self-oscillation), then the input drive, on the
+         non-linear filter type 1; SID3's own distortion stays off. */
+      int d2 = liveDrive[ch] * 2, page = DSID_EXT_VOICE_BASE + ch * DSID_REGISTERS_PER_CHANNEL;
+      w(ch, SID3_REGISTER_FILT_DISTORTION, 0);
+      dsid_write(dcore, page + DSID_EXT_FILT_TYPE, routed ? 1 : 0);
+      dsid_write(dcore, page + DSID_EXT_FILT_RES_EXT, d2 > 255 ? 255 : d2);
+      dsid_write(dcore, page + DSID_EXT_FILT_DRIVE_IN, d2 > 255 ? d2 - 255 : 0);
+    }
+    else
+      w(ch, SID3_REGISTER_FILT_DISTORTION, liveDrive[ch]);
     w(ch, SID3_REGISTER_FILT_CONNECTION, 0);
     w(ch, SID3_REGISTER_FILT_OUTPUT_VOLUME, 0xff);
     w(ch, SID3_REGISTER_ADSR_VOL, (s[0x18] & 15) * 17);
@@ -170,6 +182,13 @@ void sid3host_set_core(int devilsid)
   if (devilsid == devil) return;
   devil = devilsid;
   memset(shadowValid, 0, sizeof(shadowValid)); /* the other core has its own registers: resend everything */
+}
+
+void sid3host_set_extensions(int on)
+{
+  ext = on ? 1 : 0;
+  if (dcore && !ext) dsid_write(dcore, DSID_EXT_MASTER, 0);
+  memset(shadowValid, 0, sizeof(shadowValid));
 }
 
 void sid3host_free(void)
@@ -223,6 +242,11 @@ void sid3host_write_chip(int chip, int reg, unsigned char value)
     shadow[chip][reg] = value;
     shadowValid[chip] = 1;
     for (int v = 0; v < 3; v++) { updateFreq(chip, v); updatePw(chip, v); updateCtrl(chip, v, 0); updateAdsr(chip, v); }
+    if (devil && ext)
+    {
+      dsid_write(dcore, DSID_EXT_MASTER, 1);
+      dsid_write(dcore, DSID_EXT_DECIMATOR, 1);
+    }
     updateFilter(chip);
     return;
   }
@@ -240,35 +264,103 @@ void sid3host_write_chip(int chip, int reg, unsigned char value)
   }
 }
 
+/* Engine 2 decimator, 960 kHz to 48 kHz in two windowed-sinc stages. It replaces the box average, whose first
+ * null sits at 48 kHz and lets 25..40 kHz fold back almost unattenuated. Stage 1 divides by 4 with a short FIR
+ * (only 0..30 kHz must survive; everything folding into it lies above 210 kHz). Stage 2 divides by 5 with an
+ * 81-tap Hamming low-pass at 24 kHz (passes 19 kHz, about -50 dB from 29 kHz). Each stage computes only the
+ * samples it keeps. */
+#define DEC1 4
+#define DEC1_TAPS 19
+#define DEC2_TAPS 81
+#define DEC_RING 128 /* power of two above DEC2_TAPS */
+static float dec1[DEC1_TAPS], dec2[DEC2_TAPS];
+static float ring1[NCHIPS * 3][DEC_RING], ring2[NCHIPS * 3][DEC_RING];
+static unsigned pos1, pos2;
+static int decReady = 0;
+static float dcX[NCHIPS], dcY[NCHIPS];
+
+static void designLowpass(float *h, int n, double fc)
+{
+  double sum = 0;
+  for (int k = 0; k < n; k++)
+  {
+    double m = k - (n - 1) / 2.0, x = 2 * fc * (m == 0 ? 1 : sin(2 * M_PI * fc * m) / (2 * M_PI * fc * m));
+    h[k] = (float)(x * (0.54 - 0.46 * cos(2 * M_PI * k / (n - 1))));
+    sum += h[k];
+  }
+  for (int k = 0; k < n; k++) h[k] = (float)(h[k] / sum);
+}
+
+static float fir(const float *ring, unsigned end, const float *h, int n)
+{
+  float y = 0;
+  for (int k = 0; k < n; k++) y += h[k] * ring[(end - k) & (DEC_RING - 1)];
+  return y;
+}
+
 static short clip(int x) { return (short)(x > 32767 ? 32767 : x < -32768 ? -32768 : x); }
+
+/* OUT_DRIVE: gain 1 + d/32 into the same rational soft clip as the filter drive, scaled to full scale. */
+static short outStage(float x, int drive)
+{
+  if (!drive) return clip((int)lrintf(x));
+  float t = x * (1.0f + drive / 32.0f) / 32768.0f;
+  t = t > 3 ? 3 : t < -3 ? -3 : t;
+  return clip((int)lrintf(32767.0f * t * (27 + t * t) / (27 + 9 * t * t)));
+}
 
 int sid3host_render(short *l, short *r, int samples)
 {
   if (!(devil ? (void *)dcore : (void *)core)) return 0;
   short *out[NCHIPS] = { l, r };
+  const uint8_t *xr = devil ? dcore->ext_regs : 0;
+  int decim = devil && ext && xr[DSID_EXT_MASTER - DSID_EXT_BASE] && xr[DSID_EXT_DECIMATOR - DSID_EXT_BASE];
+  if (decim && !decReady)
+  {
+    designLowpass(dec1, DEC1_TAPS, 0.125 /* 120 kHz at 960 kHz */);
+    designLowpass(dec2, DEC2_TAPS, 0.1);
+    memset(ring1, 0, sizeof(ring1)); memset(ring2, 0, sizeof(ring2));
+    memset(dcX, 0, sizeof(dcX)); memset(dcY, 0, sizeof(dcY));
+    decReady = 1;
+  }
+  if (!decim) decReady = 0;
   for (int n = 0; n < samples; n++)
   {
     long acc[NCHIPS * 3] = { 0 };
+    float y[NCHIPS * 3];
     for (int t = 0; t < SID3HOST_OVERSAMPLE; t++)
     {
       if (devil) dsid_clock(dcore); else sid3_clock(core);
       const int32_t *o = devil ? dcore->channel_output : core->channel_output;
-      for (int ch = 0; ch < NCHIPS * 3; ch++) acc[ch] += o[ch];
+      if (!decim) { for (int ch = 0; ch < NCHIPS * 3; ch++) acc[ch] += o[ch]; continue; }
+      pos1++;
+      for (int ch = 0; ch < NCHIPS * 3; ch++) ring1[ch][pos1 & (DEC_RING - 1)] = (float)o[ch];
+      if (pos1 % DEC1) continue;
+      pos2++;
+      for (int ch = 0; ch < NCHIPS * 3; ch++) ring2[ch][pos2 & (DEC_RING - 1)] = fir(ring1[ch], pos1, dec1, DEC1_TAPS);
     }
+    for (int ch = 0; ch < NCHIPS * 3; ch++)
+      y[ch] = decim ? fir(ring2[ch], pos2, dec2, DEC2_TAPS) / (1 << OUT_SHIFT)
+                    : (float)((int)(acc[ch] / SID3HOST_OVERSAMPLE) >> OUT_SHIFT);
     for (int c = 0; c < NCHIPS; c++)
     {
       const unsigned char *s = shadow[c];
-      int sum = 0;
+      float sum = 0;
       for (int v = 0; v < 3; v++)
       {
-        int x = (int)(acc[c * 3 + v] / SID3HOST_OVERSAMPLE) >> OUT_SHIFT;
-        if (tapBuf && tapPos < tapCap) tapBuf[(c * 3 + v) * tapCap + tapPos] = clip(x);
-        if (stemBuf && stemPos < stemCap) stemBuf[(c * 3 + v) * stemCap + stemPos] = clip(x);
+        float x = y[c * 3 + v];
+        if (tapBuf && tapPos < tapCap) tapBuf[(c * 3 + v) * tapCap + tapPos] = clip((int)lrintf(x));
+        if (stemBuf && stemPos < stemCap) stemBuf[(c * 3 + v) * stemCap + stemPos] = clip((int)lrintf(x));
         /* 3OFF mutes voice 3 unless it goes through the filter. */
         if (v == 2 && (s[0x18] & 0x80) && !(s[0x17] & 4)) continue;
         sum += x;
       }
-      if (out[c]) out[c][n] = clip(sum);
+      if (!out[c]) continue;
+      if (!decim) { out[c][n] = clip((int)sum); continue; }
+      /* DC blocker, pole 0.9995 (about 4 Hz at 48 kHz): drive and asymmetric resonance leave an offset. */
+      dcY[c] = sum - dcX[c] + 0.9995f * dcY[c];
+      dcX[c] = sum;
+      out[c][n] = outStage(dcY[c], xr[DSID_EXT_OUT_DRIVE - DSID_EXT_BASE]);
     }
     if (tapBuf && tapPos < tapCap) tapPos++;
     if (stemBuf && stemPos < stemCap) stemPos++;

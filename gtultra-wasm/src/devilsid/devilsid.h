@@ -39,6 +39,13 @@ extern "C" {
 
 #define DSID_EXT_BASE 0x1C0 /* first address past the 7 SID3 channels */
 #define DSID_EXT_END 0x800
+#define DSID_EXT_MASTER 0x1C1 /* 0 = behave as SID3 whatever the extension pages hold */
+#define DSID_EXT_OUT_DRIVE 0x1C3 /* host output stage */
+#define DSID_EXT_DECIMATOR 0x1C4 /* host: 0 = box average */
+#define DSID_EXT_VOICE_BASE 0x200 /* 64 registers per voice */
+#define DSID_EXT_FILT_TYPE 0x01 /* 01-04 FILT1..4_TYPE, 05-08 DRIVE_IN, 09-0C RES_EXT */
+#define DSID_EXT_FILT_DRIVE_IN 0x05
+#define DSID_EXT_FILT_RES_EXT 0x09
 
 enum DsidFlags
 {
@@ -173,6 +180,11 @@ typedef struct
     uint8_t mode;
 
     uint8_t output_volume;
+
+    //DevilSID extension page (filter type, DRIVE_IN, RES_EXT); all 0 = the SID3 filter above
+    uint8_t type, drive_in, res_ext;
+    float g, k, drive_gain; //type 1: prewarped cutoff, damping (negative = self-oscillation), input drive
+    float ic1, ic2; //type 1 integrator states
 } dsid_filter;
 
 typedef struct
@@ -280,7 +292,8 @@ typedef struct
     bool muted[DSID_NUM_CHANNELS];
     uint32_t clock_rate; //in Hz. 1 MHz default
 
-    //DevilSID global page (0x1C0) and extension pages (0x200-0x7FF): stored, no effect yet; reset 0 = exactly SID3
+    //DevilSID global page (0x1C0) and extension pages (0x200-0x7FF); reset 0 = exactly SID3. Phase 1 gives meaning to
+    //EXT_MASTER, OUT_DRIVE and DECIMATOR (read by the host) and the filter type / DRIVE_IN / RES_EXT registers
     uint8_t ext_regs[DSID_EXT_END - DSID_EXT_BASE];
 } DSID;
 

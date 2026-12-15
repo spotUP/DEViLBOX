@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds and runs the DevilSID identity harness and the SID3 / DevilSID CPU bench with the host compiler.
+# Builds and runs the DevilSID identity harness, the Phase 1 checks (devilsid_phase1_test.c) and the SID3 / DevilSID CPU bench with the host compiler.
 # Usage: gtultra-wasm/test/run_devilsid_test.sh <output dir> [register log]
 # The log comes from capture_reglog.ts; default: the SID 303 acid test song's log next to this script.
 set -e
@@ -16,4 +16,7 @@ cc -O2 -I"$fur" -I"$src" "$here/devilsid_identity_test.c" "$out/sid3.o" "$out/de
 cc -O2 -I"$fur" -I"$src" "$here/devilsid_bench.c" "$out/sid3.o" "$out/devilsid.o" -o "$out/devilsid_bench"
 nice -n 19 "$out/devilsid_identity_test" "$log" > "$out/devilsid_identity_test.txt" || { cat "$out/devilsid_identity_test.txt"; exit 1; }
 cat "$out/devilsid_identity_test.txt"
+cc -O2 -I"$fur" -I"$src" "$here/devilsid_phase1_test.c" "$out/sid3.o" "$out/devilsid.o" -o "$out/devilsid_phase1_test"
+nice -n 19 "$out/devilsid_phase1_test" > "$out/devilsid_phase1_test.txt" || { cat "$out/devilsid_phase1_test.txt"; exit 1; }
+cat "$out/devilsid_phase1_test.txt"
 nice -n 19 "$out/devilsid_bench" | tee "$out/devilsid_bench.txt"

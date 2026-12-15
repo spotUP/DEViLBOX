@@ -11,9 +11,9 @@ const SONG = join(__dirname, '../../../../public/data/songs/goat-tracker-ultra/t
 const SR = 48000, TICK = SR / 50;
 interface M { cwrap: (n: string, r: string | null, a: string[]) => (...a: number[]) => number; _malloc: (n: number) => number; HEAPU8: Uint8Array }
 
-/** first-difference rms dBFS of the voices left unmuted (`mask` mutes), after the knobs `turns` = [voice, centi-octaves].
+/** first-difference rms dBFS of the voices left unmuted (`mask` mutes), after the knobs `turns` = [voice, centi-octaves, resonance knob].
  *  A fresh module per measurement: a song reload keeps chip state, so back-to-back runs differ by ~0.2 dB. */
-async function level(engineId: number, mask: number, turns: [number, number][]): Promise<number> {
+async function level(engineId: number, mask: number, turns: [number, number, number?][]): Promise<number> {
   const js = readFileSync(join(DIR, 'GTUltra.js'), 'utf8');
   const f = new Function('require', '__dirname', '__filename', `${js}\nreturn createGTUltra;`)(createRequire(import.meta.url), DIR, join(DIR, 'GTUltra.js')) as (o: object) => Promise<M>;
   const m = await f({ wasmBinary: readFileSync(join(DIR, 'GTUltra.wasm')), locateFile: () => '/x', print: () => {}, printErr: () => {} });
@@ -27,7 +27,7 @@ async function level(engineId: number, mask: number, turns: [number, number][]):
   const song = new Uint8Array(readFileSync(SONG));
   m.HEAPU8.set(song, buf); c('gt_load_sng', 'number', ['number', 'number'])(buf, song.length);
   c('gt_set_engine', null, ['number'])(engineId); mute(mask);
-  for (const [voice, cut] of turns) offset(0, cut, 0, 0, voice);
+  for (const [voice, cut, res = 0] of turns) offset(0, cut, res, 0, voice);
   c('gt_play', null, ['number', 'number', 'number'])(0, 0, 0);
   let sum = 0, prev = 0;
   for (let i = 0; i < 150; i++) { render(L, R, TICK); for (const v of new Float32Array(m.HEAPU8.buffer, L, TICK)) { sum += (v - prev) ** 2; prev = v; } }
@@ -48,5 +48,17 @@ describe('SID3 per-voice filter', () => {
     expect(other).toBeCloseTo(center, 6); // another voice's knob leaves voice 1 bit-identical
     expect(both).toBeCloseTo(own, 6);
     expect(sidOther - sid).toBeGreaterThan(6); // SID has one filter per chip: the voice argument is ignored
+  });
+
+  it('DevilSID (engine 2) maps the resonance knob top zone to extended resonance, then input drive', { timeout: 30000 }, async () => {
+    // Knob 16 + 255 = full SID3 resonance; the zone above it drives the type 1 filter (RES_EXT, then DRIVE_IN).
+    const V1 = 0b110;
+    const top = await level(2, V1, [[0, 0, 16 + 255]]);
+    const resExt = await level(2, V1, [[0, 0, 16 + 383]]);
+    const drive = await level(2, V1, [[0, 0, 16 + 510]]);
+    console.log(`DevilSID voice 1 slope dBFS: res 255 ${top.toFixed(2)}, RES_EXT zone ${resExt.toFixed(2)}, DRIVE_IN zone ${drive.toFixed(2)}`);
+    for (const v of [top, resExt, drive]) { expect(Number.isFinite(v)).toBe(true); expect(v).toBeGreaterThan(-90); }
+    expect(Math.abs(resExt - top)).toBeGreaterThan(0.1);
+    expect(Math.abs(drive - resExt)).toBeGreaterThan(0.1);
   });
 });

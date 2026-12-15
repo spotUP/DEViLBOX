@@ -2502,6 +2502,8 @@ int32_t dsid_adsr_output(DSID* dsid, dsid_channel_adsr* adsr, int32_t input)
     }
 }
 
+#define DSID_SVF_K_MIN (-0.05f)
+
 void dsid_set_filter_settings(DSID* dsid, dsid_filter* filt)
 {
     const double pi = 3.1415926535897932385;
@@ -2518,6 +2520,57 @@ void dsid_set_filter_settings(DSID* dsid, dsid_filter* filt)
 
     filt->distortion_multiplier = (double)filt->distortion_level / 16.0;
     filt->tanh_distortion_multiplier = tanh(filt->distortion_multiplier);
+
+    //type 1: the filter runs every second clock, so its rate is clock/2; cutoff is 5 units per Hz as in SID3
+    double fs = (double)dsid->clock_rate / 2.0, fc = (double)filt->cutoff / 5.0;
+    if(fc > fs * 0.45) fc = fs * 0.45;
+    filt->g = (float)tan(pi * fc / fs);
+    //RES_EXT continues past SID3's Q 4.7 (damping 1/Q) to slightly negative damping: the loop saturator holds the whistle
+    float t = (float)filt->res_ext / 255.0f;
+    filt->k = filt->_1024_div_Q * (1.0f - t) + DSID_SVF_K_MIN * t;
+    filt->drive_gain = 1.0f + (float)filt->drive_in / 32.0f;
+}
+
+//rational tanh approximation, exact +-1 at +-3 (no libm in the audio path)
+static inline float dsid_sat(float x)
+{
+    if(x > 3.0f) return 1.0f;
+    if(x < -3.0f) return -1.0f;
+    return x * (27.0f + x * x) / (27.0f + 9.0f * x * x);
+}
+
+//type 1: state variable filter solved without the one-sample delay (trapezoidal integrators), with a saturating
+//damping term on the band-pass state so the resonance can pass zero damping and settle into a steady tone
+static void dsid_svf1(dsid_filter* f, float Vi)
+{
+    const float L = 39767.0f;
+    if(f->drive_in) Vi = L * dsid_sat(Vi * f->drive_gain / L);
+    float u = f->ic1 * f->drive_gain / L;
+    float nl = L * (u - dsid_sat(u)) / f->drive_gain; //0 for small signals, grows past the saturator knee
+    float hp = (Vi - nl - (f->k + f->g) * f->ic1 - f->ic2) / (1.0f + f->g * (f->k + f->g));
+    float v1 = f->g * hp, bp = v1 + f->ic1;
+    f->ic1 = bp + v1;
+    float v2 = f->g * bp, lp = v2 + f->ic2;
+    f->ic2 = lp + v2;
+    f->Vhp = hp; f->Vbp = bp; f->Vlp = lp;
+}
+
+//extension page -> filter fields of one voice (0..6, 6 = wave channel); EXT_MASTER 0 keeps every field 0
+static void dsid_apply_ext_filters(DSID* dsid, int voice)
+{
+    dsid_filter* filt = voice == DSID_NUM_CHANNELS - 1 ? dsid->wave_chan.filt.filt : dsid->chan[voice].filt.filt;
+    const uint8_t* page = &dsid->ext_regs[DSID_EXT_VOICE_BASE + voice * DSID_REGISTERS_PER_CHANNEL - DSID_EXT_BASE];
+    uint8_t on = dsid->ext_regs[DSID_EXT_MASTER - DSID_EXT_BASE] != 0;
+
+    for(int i = 0; i < DSID_NUM_FILTERS; i++)
+    {
+        uint8_t type = on && page[DSID_EXT_FILT_TYPE + i] == 1 ? 1 : 0; //types 2, 3 (ladders) not built yet: SID3 filter
+        if(type != filt[i].type) { filt[i].ic1 = filt[i].ic2 = 0; }
+        filt[i].type = type;
+        filt[i].drive_in = on ? page[DSID_EXT_FILT_DRIVE_IN + i] : 0;
+        filt[i].res_ext = on ? page[DSID_EXT_FILT_RES_EXT + i] : 0;
+        dsid_set_filter_settings(dsid, &filt[i]);
+    }
 }
 
 int32_t dsid_get_waveform(DSID* dsid, dsid_channel* ch)
@@ -2853,11 +2906,15 @@ int32_t dsid_process_filters_block(dsid_channel* ch)
         {
             float Vi = ch->filt.filt[i].input;
 
+            if(ch->filt.filt[i].type) dsid_svf1(&ch->filt.filt[i], Vi);
+            else
+            {
             float dVbp = (ch->filt.filt[i].w0_ceil_1 * ch->filt.filt[i].Vhp);
             float dVlp = (ch->filt.filt[i].w0_ceil_1 * ch->filt.filt[i].Vbp);
             ch->filt.filt[i].Vbp += dVbp;
             ch->filt.filt[i].Vlp += dVlp;
             ch->filt.filt[i].Vhp = Vi - ch->filt.filt[i].Vlp - (ch->filt.filt[i].Vbp * ch->filt.filt[i]._1024_div_Q);
+            }
 
             float Vo;
 
@@ -2965,11 +3022,15 @@ int32_t dsid_process_wave_channel_filters_block(dsid_wavetable_chan* ch)
         {
             float Vi = ch->filt.filt[i].input;
 
+            if(ch->filt.filt[i].type) dsid_svf1(&ch->filt.filt[i], Vi);
+            else
+            {
             float dVbp = (ch->filt.filt[i].w0_ceil_1 * ch->filt.filt[i].Vhp);
             float dVlp = (ch->filt.filt[i].w0_ceil_1 * ch->filt.filt[i].Vbp);
             ch->filt.filt[i].Vbp += dVbp;
             ch->filt.filt[i].Vlp += dVlp;
             ch->filt.filt[i].Vhp = Vi - ch->filt.filt[i].Vlp - (ch->filt.filt[i].Vbp * ch->filt.filt[i]._1024_div_Q);
+            }
 
             float Vo;
 
@@ -3299,7 +3360,18 @@ void dsid_write(DSID* dsid, uint16_t address, uint8_t data)
 
     if(address >= DSID_EXT_BASE)
     {
-        if(address < DSID_EXT_END) dsid->ext_regs[address - DSID_EXT_BASE] = data; //unknown addresses are ignored
+        if(address >= DSID_EXT_END) return; //unknown addresses are ignored
+        dsid->ext_regs[address - DSID_EXT_BASE] = data;
+        if(address == DSID_EXT_MASTER)
+        {
+            for(int v = 0; v < DSID_NUM_CHANNELS; v++) dsid_apply_ext_filters(dsid, v);
+        }
+        else if(address >= DSID_EXT_VOICE_BASE && address < DSID_EXT_VOICE_BASE + DSID_NUM_CHANNELS * DSID_REGISTERS_PER_CHANNEL)
+        {
+            uint16_t off = (address - DSID_EXT_VOICE_BASE) % DSID_REGISTERS_PER_CHANNEL;
+            if(off >= DSID_EXT_FILT_TYPE && off < DSID_EXT_FILT_RES_EXT + DSID_NUM_FILTERS)
+                dsid_apply_ext_filters(dsid, (address - DSID_EXT_VOICE_BASE) / DSID_REGISTERS_PER_CHANNEL);
+        }
         return;
     }
 
@@ -3561,6 +3633,7 @@ void dsid_write(DSID* dsid, uint16_t address, uint8_t data)
         }
         case DSID_REGISTER_RING_MOD_SRC:
         {
+            if(data > DSID_NUM_CHANNELS) data = DSID_NUM_CHANNELS; //SID3 indexes past chan[] above 7; 7 = self-mod
             if(channel != DSID_NUM_CHANNELS - 1)
             {
                 dsid->chan[channel].ring_mod_src = data;
@@ -3573,6 +3646,7 @@ void dsid_write(DSID* dsid, uint16_t address, uint8_t data)
         }
         case DSID_REGISTER_SYNC_SRC:
         {
+            if(data > DSID_NUM_CHANNELS - 1) data = DSID_NUM_CHANNELS - 1; //SID3 indexes past chan[] above 6
             if(channel != DSID_NUM_CHANNELS - 1)
             {
                 dsid->chan[channel].hard_sync_src = data;
@@ -3716,6 +3790,7 @@ void dsid_write(DSID* dsid, uint16_t address, uint8_t data)
         }
         case DSID_REGISTER_PHASE_MOD_SRC:
         {
+            if(data > DSID_NUM_CHANNELS - 1) data = DSID_NUM_CHANNELS - 1; //SID3 indexes past chan[] above 6
             if(channel != DSID_NUM_CHANNELS - 1)
             {
                 dsid->chan[channel].phase_mod_source = data;

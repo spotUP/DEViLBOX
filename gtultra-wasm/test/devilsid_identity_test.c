@@ -32,6 +32,7 @@ static short *renderSong(int devil)
   unsigned char regs[2][NREGS] = { { 0 } };
   sid3host_free();
   sid3host_set_core(devil);
+  sid3host_set_extensions(0); /* identity: extensions off */
   sid3host_init();
   sid3host_set_clock(SR, PAL);
   int i = 0;
@@ -80,11 +81,13 @@ int main(int argc, char **argv)
   {
     uint16_t addr = (uint16_t)(rnd() % 0x800);
     uint8_t val = (uint8_t)rnd();
-    /* Source-select registers index channel arrays unchecked in the upstream core (0..7 valid, 7 = self);
+    /* Source-select registers index channel arrays unchecked in the upstream core (ring 0..7 with 7 = self; sync and phase 0..6);
        an out-of-range value reads past the arrays, i.e. undefined behaviour, not a DevilSID difference. */
     int r = addr % SID3_REGISTERS_PER_CHANNEL;
     if (addr < DSID_EXT_BASE && (r == SID3_REGISTER_RING_MOD_SRC || r == SID3_REGISTER_SYNC_SRC || r == SID3_REGISTER_PHASE_MOD_SRC))
-      val %= SID3_NUM_CHANNELS + 1;
+      val %= (r == SID3_REGISTER_RING_MOD_SRC) ? SID3_NUM_CHANNELS + 1 : SID3_NUM_CHANNELS;
+    /* EXT_MASTER gates every DevilSID extension; held at 0 the other page bytes must stay inert. */
+    if (addr == DSID_EXT_MASTER) val = 0;
     if (addr >= DSID_EXT_BASE) ext++;
     sid3_write(s, addr, val); dsid_write(d, addr, val);
     int steps = (int)(rnd() % 400);

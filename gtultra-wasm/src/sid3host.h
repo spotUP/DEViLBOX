@@ -25,6 +25,9 @@ void sid3host_free(void);
 /* 0 = Furnace SID3 core (engine 1), 1 = DevilSID core (engine 2). Switching resends the chip state to the
  * selected core on the next register write. */
 void sid3host_set_core(int devilsid);
+/* Engine 2 only: 1 (default) turns on the DevilSID extensions (filter type 1 under the knob's drive zone,
+ * decimator, DC blocker, OUT_DRIVE); 0 keeps engine 2 bit-identical to engine 1. */
+void sid3host_set_extensions(int on);
 /* Output rate and the C64 clock that SID frequency registers count in. */
 void sid3host_set_clock(int sampleRate, int c64Clock);
 /* FC high byte -> Hz, 256 entries (the active chip model's curve). */
