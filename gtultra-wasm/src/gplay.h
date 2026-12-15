@@ -87,9 +87,12 @@ typedef struct
 	unsigned char filterptr;	// = 0;
 }FILTERINFO;
 
-/* SID 303 voice knobs: per-SID live offsets added at the filter register write (gplay.c) */
-extern int gtLiveCutoffOffset[4];
+/* SID 303 voice knobs, per SID chip, applied at the filter register write (gplay.c):
+ * cutoff = song register remapped through an octave-shift table, resonance = nibble
+ * offset, filter type = mode bits forced in $D418 (0 = the song's own type). */
+extern unsigned char gtLiveCutoffMap[4][256];
 extern int gtLiveResonanceOffset[4];
+extern unsigned char gtLiveFilterType[4];
 
 typedef struct 
 {

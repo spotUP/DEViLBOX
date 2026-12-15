@@ -442,12 +442,13 @@ void playroutine(GTOBJECT *gt)
 			if (!gt->noSIDWrites)
 			{
 				gt->sidreg[i][0x15] = 0x00;
-				/* SID 303 voice knobs: a live offset over whatever the song's filter programs play (gt_set_live_filter_offset) */
-				int cut = gt->filterInfo[i].filtercutoff + gtLiveCutoffOffset[i];
+				/* SID 303 voice knobs: live shift over whatever the song's filter programs play (gt_set_live_filter_offset) */
 				int res = (gt->filterInfo[i].filterctrl >> 4) + gtLiveResonanceOffset[i];
-				gt->sidreg[i][0x16] = (unsigned char)(cut < 0 ? 0 : cut > 255 ? 255 : cut);
+				unsigned char type = gt->filterInfo[i].filtertype;
+				gt->sidreg[i][0x16] = gtLiveCutoffMap[i][gt->filterInfo[i].filtercutoff];
 				gt->sidreg[i][0x17] = (unsigned char)(((res < 0 ? 0 : res > 15 ? 15 : res) << 4) | (gt->filterInfo[i].filterctrl & 0x0f));
-				gt->sidreg[i][0x18] = gt->filterInfo[i].filtertype | gt->masterfader;
+				if (gtLiveFilterType[i]) type = (unsigned char)((type & ~0x70) | gtLiveFilterType[i]);
+				gt->sidreg[i][0x18] = type | gt->masterfader;
 			}
 		}
 
@@ -1678,9 +1679,17 @@ int getFilterType(GTOBJECT *gt, int ch)
 
 
 
-/* SID 303 voice knobs, per SID chip; 0 = the song's own filter */
-int gtLiveCutoffOffset[4];
+/* SID 303 voice knobs, per SID chip; identity map / 0 = the song's own filter */
+unsigned char gtLiveCutoffMap[4][256] = {
+#define GT_ID16(b) b,b+1,b+2,b+3,b+4,b+5,b+6,b+7,b+8,b+9,b+10,b+11,b+12,b+13,b+14,b+15
+#define GT_ID256 GT_ID16(0),GT_ID16(16),GT_ID16(32),GT_ID16(48),GT_ID16(64),GT_ID16(80),GT_ID16(96),GT_ID16(112),\
+  GT_ID16(128),GT_ID16(144),GT_ID16(160),GT_ID16(176),GT_ID16(192),GT_ID16(208),GT_ID16(224),GT_ID16(240)
+  {GT_ID256},{GT_ID256},{GT_ID256},{GT_ID256}
+#undef GT_ID256
+#undef GT_ID16
+};
 int gtLiveResonanceOffset[4];
+unsigned char gtLiveFilterType[4];
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>

@@ -316,6 +316,16 @@ int sid_voice_tap_count(int chip)
 	return c ? c->voice_tap_count() : 0;
 }
 
+// reSID's own FC -> Hz curve for the active chip model (SID 303 voice cutoff remap).
+int sid_fc_points(const int (**points)[2])
+{
+	const fc_point *p = 0;
+	int n = 0;
+	if (sid) sid->fc_default(p, n);
+	*points = (const int (*)[2])p;
+	return p ? n : 0;
+}
+
 int sid_fillbuffer(short *lptr, short *rptr, short *lptr2, short *rptr2, int samples, int bufferHalfSize,unsigned int adparam)
 {
 	int tdelta;

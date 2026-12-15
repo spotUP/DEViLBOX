@@ -1,6 +1,6 @@
 /**
  * DB303 panel over the SID 303 voice: one panel per SID chip (one filter per chip). Cutoff and Resonance are a
- * live offset over every SID 303 set playing on that chip, so the song's baked sweeps keep playing and shift
+ * live shift over every SID 303 set playing on that chip, so the song's baked sweeps keep playing and shift
  * together. The other DB303 controls render disabled; they are baked per set and edited in Sid303Panel below.
  */
 import React, { useCallback, useRef, useState } from 'react';
@@ -26,7 +26,7 @@ export const Sid303VoicePanel: React.FC = () => {
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-2 text-[10px] font-mono text-text-muted">
-        <span>Voice knobs: Cutoff and Resonance shift every SID 303 on this SID chip live (center = the song as written). Other knobs are set per instrument below.</span>
+        <span>Voice knobs: Cutoff and Resonance shift every SID 303 on this SID chip live (center = the song as written; Cutoff = up to 3 octaves each way). Resonance above 70 %: band pass squelch, above 90 %: scream (quieter), live only. Other knobs are set per instrument below.</span>
         {sidCount > 1 && [0, 1].map((n) => (
           <Button key={n} size="sm" variant={n === sid ? 'primary' : 'default'} onClick={() => pick(n)}>{`SID ${n + 1}`}</Button>
         ))}

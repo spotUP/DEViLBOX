@@ -37,7 +37,7 @@ async function engine() {
   const regs = c('gt_get_sid_registers', 'number', ['number']);
   const render = c('gt_render_audio', null, ['number', 'number', 'number']);
   const L = m._malloc(TICK * 4), R = m._malloc(TICK * 4);
-  const frame = () => { render(L, R, TICK); const p = regs(0); return { cut: m.HEAPU8[p + 0x16], ctrl: m.HEAPU8[p + 0x17] }; };
+  const frame = () => { render(L, R, TICK); const p = regs(0); return { cut: m.HEAPU8[p + 0x16], ctrl: m.HEAPU8[p + 0x17], type: m.HEAPU8[p + 0x18] & 0x70 }; };
   const patPtr = c('gt_get_pattern_ptr', 'number', ['number']);
   const cell = (pat: number, row: number) => Array.from(m.HEAPU8.subarray(patPtr(pat) + row * 4, patPtr(pat) + row * 4 + 4));
   return {
@@ -91,44 +91,88 @@ describe('SID 303 live filter knobs', () => {
     expect(e.cell(0, 0)).toEqual([NOTE, 1, 0, 0]);
   });
 
+  it('the voice cutoff is an octave shift with a floor, and the knob bottom never silences the chip (8580)', async () => {
+    const e = await engine();
+    e.c('gt_play_test_note', null, ['number', 'number', 'number'])(0, NOTE, 1);
+    for (let i = 0; i < 10; i++) e.frame();
+    e.live(1, 0x10 - CUTOFF, -1, 0); // song cutoff 0x10 (~800 Hz on the 8580)
+    expect(e.frame().cut).toBe(0x10);
+    e.offset(0, -300, 0, 0); // knob 0: -3 octaves would be ~100 Hz, the floor (~314 Hz) holds it
+    const floor = e.frame().cut;
+    expect(floor).toBeGreaterThanOrEqual(5);
+    expect(floor).toBeLessThanOrEqual(8);
+    e.live(1, 2 - 0x10, -1, 0); // the song itself writes below the floor: kept as written
+    expect(e.frame().cut).toBe(2);
+    e.live(1, 0x10 - 2, -1, 0);
+    e.offset(0, 150, 0, 0);
+    const half = e.frame().cut;
+    e.offset(0, 300, 0, 0);
+    const full = e.frame().cut;
+    expect(half).toBeGreaterThan(0x10 * 2); // +1.5 octaves
+    expect(full).toBeGreaterThanOrEqual(half * 1.8); // the top half keeps brightening: another 1.5 octaves
+    e.offset(0, 0, 0, 0);
+    expect(e.frame().cut).toBe(0x10); // center = the song as written
+  });
+
+  it('resonance above the nibble range forces nibble 15 plus band pass (squelch) or band pass only (scream), live only', async () => {
+    const e = await engine();
+    e.c('gt_play_test_note', null, ['number', 'number', 'number'])(0, NOTE, 1);
+    for (let i = 0; i < 10; i++) e.frame();
+    expect(e.frame().type).toBe(0x10);
+    e.offset(0, 0, 16, 0);
+    let f = e.frame();
+    expect(f.type).toBe(0x30);
+    expect(f.ctrl >> 4).toBe(15);
+    e.offset(0, 0, 17, 0);
+    f = e.frame();
+    expect(f.type).toBe(0x20);
+    expect(f.ctrl >> 4).toBe(15);
+    e.offset(0, 0, 0, 0);
+    f = e.frame();
+    expect(f.type).toBe(0x10);
+    expect(f.ctrl >> 4).toBe(RES);
+  });
+
   it('the voice offset goes back to none when a new song starts', async () => {
     const e = await engine();
     const base = e.frame().cut;
-    e.offset(0, 0x20, 0, 0);
-    expect(e.frame().cut).toBe(base + 0x20);
+    e.offset(0, 100, 17, 0);
+    expect(e.frame().cut).toBeGreaterThan(base);
     e.c('gt_new_song', null, [])();
-    expect(e.frame().cut).toBe(base);
+    const f = e.frame();
+    expect(f.cut).toBe(base);
+    expect(f.type).not.toBe(0x20);
   });
 
-  it('a voice knob turn recorded while off-center plays back as heard, not offset twice', async () => {
+  it('a voice knob turn recorded while off-center plays back as heard, not shifted twice', async () => {
     const e = await engine();
     e.c('gt_set_pattern_cell', null, ['number', 'number', 'number', 'number', 'number', 'number'])(0, 0, NOTE, 1, 0, 0);
     const play = () => e.c('gt_play', null, ['number', 'number', 'number'])(0, 0, 0);
     play();
     for (let i = 0; i < 11; i++) e.frame(); // row 1 fetched
-    e.offset(0, 0x20, 0, 0); // knob off-center, not recorded
-    expect(e.frame().cut).toBe(CUTOFF + 0x20);
-    expect(e.offset(0, 0x30, 0, 1)).toBe(0); // recorded turn
+    e.offset(0, 50, 0, 0); // knob off-center (+half an octave), not recorded
+    const standing = e.frame().cut;
+    expect(standing).toBeGreaterThan(CUTOFF);
+    expect(e.offset(0, 100, 0, 1)).toBe(0); // recorded turn: another half octave
     const heard = e.frame().cut;
-    expect(heard).toBe(CUTOFF + 0x30);
-    // The row holds the song's value without the standing offset; the standing offset is unchanged
-    expect([1, 2, 3].map((r) => e.cell(0, r)).filter((x) => x[2] === 12).map((x) => x[3])).toEqual([CUTOFF + 0x10]);
+    expect(heard).toBeGreaterThan(standing);
+    // The row holds the song's value moved by the turn's half octave through the same curve, without the standing shift
+    expect([1, 2, 3].map((r) => e.cell(0, r)).filter((x) => x[2] === 12).map((x) => x[3])).toEqual([standing]);
     // Play it again with the knob where it was left: the recorded row sounds as heard
-    // (the first frames still hold the cutoff left from before; the note's filter program then sets the song value)
     play();
     let cuts: number[] = [];
     for (let i = 0; i < 22; i++) cuts.push(e.frame().cut);
-    const noteRow = cuts.indexOf(CUTOFF + 0x20); // note row: song filter + standing offset, as before the turn
+    const noteRow = cuts.indexOf(standing); // note row: song filter + standing shift, as before the turn
     expect(noteRow).toBeGreaterThanOrEqual(0);
     expect(cuts.lastIndexOf(heard)).toBeGreaterThan(noteRow);
     expect(Math.max(...cuts)).toBe(heard);
-    // The knob stays continuous: turning it down by 0x30 from where it was left lowers everything by 0x30
+    // The knob stays continuous: back to center lowers everything by the standing half octave
     e.offset(0, 0, 0, 0);
     play();
     cuts = [];
     for (let i = 0; i < 22; i++) cuts.push(e.frame().cut);
-    // Skip the leading frames that still hold the cutoff left from the previous run
     const fresh = cuts.slice(cuts.findIndex((c) => c !== heard));
-    expect(Math.max(...fresh)).toBe(heard - 0x30);
+    expect(Math.max(...fresh)).toBeLessThan(heard);
+    expect(Math.abs(Math.max(...fresh) - CUTOFF)).toBeLessThanOrEqual(2);
   });
 });
