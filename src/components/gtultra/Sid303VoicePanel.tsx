@@ -27,7 +27,7 @@ export const Sid303VoicePanel: React.FC = () => {
   const sidRef = useRef(sid);
   sidRef.current = sid;
   const [selectedVoice, setVoice] = useState(getSid303VoiceVoice);
-  const voice = chipEngine === 'sid3' ? selectedVoice : 0; // SID: one filter per chip, the panel is the whole chip
+  const voice = chipEngine !== 'sid' ? selectedVoice : 0; // SID: one filter per chip, the panel is the whole chip
   const voiceRef = useRef(voice);
   voiceRef.current = voice;
   const config = sid303VoicePanelConfig(getSid303VoiceKnobs(sid, voice), sid303ChipSet(sid, voice));
@@ -43,13 +43,13 @@ export const Sid303VoicePanel: React.FC = () => {
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-2 text-[10px] font-mono text-text-muted">
-        <span>{chipEngine === 'sid3' && 'SID3: every voice has its own filter; the knobs move the chosen voice only. '}Voice knobs: Cutoff and Resonance shift every SID 303 on this SID chip live (center = the song as written; Cutoff = up to 3 octaves each way). Resonance above 70 %: band pass squelch, above 90 %: scream (quieter), live only. Above 95 %: fake self-oscillation, a triangle on a free voice of this chip that follows the cutoff, ring-modulated grit above 97.5 %; off when the song uses all three voices of the chip (no voice is taken from the song). The other lit knobs change every SID 303 on this chip from the next note.</span>
+        <span>{chipEngine !== 'sid' && 'SID3 and DevilSID: every voice has its own filter; the knobs move the chosen voice only. '}Voice knobs: Cutoff and Resonance shift every SID 303 on this SID chip live (center = the song as written; Cutoff = up to 3 octaves each way). Resonance above 70 %: band pass squelch, above 90 %: scream (quieter), live only. Above 95 %: fake self-oscillation, a triangle on a free voice of this chip that follows the cutoff, ring-modulated grit above 97.5 %; off when the song uses all three voices of the chip (no voice is taken from the song). The other lit knobs change every SID 303 on this chip from the next note.</span>
         <CustomSelect value={chipEngine} onChange={(v) => { void setSid303ChipEngine(v as GTChipEngine).catch((e: unknown) => notify.error(`Engine switch not saved: ${e instanceof Error ? e.message : String(e)}`)); }} title="Sound chip core for this song"
-          options={[{ value: 'sid', label: 'SID' }, { value: 'sid3', label: 'SID3' }]} />
+          options={[{ value: 'sid', label: 'SID' }, { value: 'sid3', label: 'SID3' }, { value: 'devilsid', label: 'DevilSID' }]} />
         {sidCount > 1 && [0, 1].map((n) => (
           <Button key={n} size="sm" variant={n === sid ? 'primary' : 'default'} onClick={() => pick(n)}>{`SID ${n + 1}`}</Button>
         ))}
-        {chipEngine === 'sid3' && [0, 1, 2].map((n) => (
+        {chipEngine !== 'sid' && [0, 1, 2].map((n) => (
           <Button key={`v${n}`} size="sm" variant={n === voice ? 'primary' : 'default'} onClick={() => pickVoice(n)}>{`Voice ${n + 1}`}</Button>
         ))}
       </div>

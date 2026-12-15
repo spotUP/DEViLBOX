@@ -77,8 +77,12 @@ export interface GTTableData {
 
 export type GTEditMode = 'pattern' | 'instrument' | 'table' | 'order' | 'songname';
 export type GTSidModel = 0 | 1; // 0=6581, 1=8580
-/** Sound chip core of the song: 'sid' = reSID, 'sid3' = Furnace SID3. Per song, new songs start on 'sid'. */
-export type GTChipEngine = 'sid' | 'sid3';
+/** Sound chip core of the song: 'sid' = reSID, 'sid3' = Furnace SID3, 'devilsid' = DevilSID. Per song, new songs start on 'sid'. */
+export type GTChipEngine = 'sid' | 'sid3' | 'devilsid';
+/** WASM engine numbers (gt_set_engine, .sng block 0x9d). */
+const CHIP_ENGINE_IDS: readonly GTChipEngine[] = ['sid', 'sid3', 'devilsid'];
+export const chipEngineId = (chip: GTChipEngine): 0 | 1 | 2 => CHIP_ENGINE_IDS.indexOf(chip) as 0 | 1 | 2;
+export const chipEngineFromId = (id: number): GTChipEngine => CHIP_ENGINE_IDS[id] ?? 'sid';
 export type GTViewMode = 'pro' | 'studio' | 'daw'; // Pro = hex editor, Studio = visual, DAW = modern DAW UI
 
 export interface GTUltraState {
@@ -414,7 +418,7 @@ export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
   },
 
   setChipEngine: (chipEngine) => {
-    get().engine?.setEngine(chipEngine === 'sid3' ? 1 : 0);
+    get().engine?.setEngine(chipEngineId(chipEngine));
     set({ chipEngine });
   },
 

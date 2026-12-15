@@ -357,7 +357,7 @@ export class GTUltraEngine {
   }
 
   /** Sound chip core for the whole song: 0 = SID (reSID), 1 = SID3 (gt_set_engine). */
-  setEngine(engine: 0 | 1): void {
+  setEngine(engine: 0 | 1 | 2): void {
     this.post({ type: 'setEngine', engine });
   }
 

@@ -55,8 +55,8 @@ export async function exportC64Prg(): Promise<{ prg: Uint8Array; warnings: strin
 
 /** Export warning while the song plays on the SID3 core: real hardware and the C64 player only have the SID. */
 export function sid3ExportWarnings(): string[] {
-  return useGTUltraStore.getState().chipEngine === 'sid3'
-    ? ['This song plays on the SID3 core here. The exported player runs on a real SID, so filter, resonance and drive sound different.']
+  return useGTUltraStore.getState().chipEngine !== 'sid'
+    ? ['This song plays on the SID3 or DevilSID core here. The exported player runs on a real SID, so filter, resonance and drive sound different.']
     : [];
 }
 

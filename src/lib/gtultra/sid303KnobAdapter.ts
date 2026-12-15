@@ -77,7 +77,7 @@ export function sid303VoiceOffset(key: Sid303VoiceKnob, value: number, chip: GTC
   const k = Math.max(0, Math.min(1, value));
   if (key === 'cutoff') return Math.round((k - 0.5) * 2 * CUTOFF_CENTI_OCT);
   if (key === 'tuning') return Math.round((k - 0.5) * 2 * TONE_CENTS);
-  if (chip === 'sid3' && k >= RES_LIFT_TOP) {
+  if (chip !== 'sid' && k >= RES_LIFT_TOP) {
     const half = SID303_SID3_ZONE_SPAN / 2;
     const amount = k < RES_SCREAM_FROM ? ((k - RES_LIFT_TOP) / (RES_SCREAM_FROM - RES_LIFT_TOP)) * half
       : half + ((k - RES_SCREAM_FROM) / (1 - RES_SCREAM_FROM)) * half;
@@ -110,7 +110,7 @@ export const getSid303VoiceVoice = (): number => selectedVoice;
 export const setSid303VoiceVoice = (voice: number): void => { selectedVoice = voice; };
 /** The sets the panel's per-set controls address: under SID3 the sets routed to `voice`, under SID every set on the chip. */
 const panelSets = (sid: number, voice: number): number[] =>
-  sid303SetsOnChip(sid, useGTUltraStore.getState().chipEngine === 'sid3' ? voice : undefined);
+  sid303SetsOnChip(sid, useGTUltraStore.getState().chipEngine !== 'sid' ? voice : undefined);
 
 /** A song load puts the knobs back to center; the engine resets its offsets in the same load (gt_load_sng). */
 export function resetSid303VoiceKnobs(): void {
@@ -129,7 +129,7 @@ export function resetSid303VoiceKnobs(): void {
 export function setSid303VoiceKnob(sid: number, key: Sid303VoiceKnob, value: number, voice = 0): void {
   if (voice < 0 || voice > 2) return;
   const { engine, recordMode, playing, chipEngine } = useGTUltraStore.getState();
-  const perVoice = chipEngine === 'sid3' && key !== 'tuning';
+  const perVoice = chipEngine !== 'sid' && key !== 'tuning';
   const targets = perVoice ? knobs.slice(sid * 3 + voice, sid * 3 + voice + 1) : knobs.slice(sid * 3, sid * 3 + 3);
   const k = targets[0];
   if (!k) return;
@@ -150,7 +150,7 @@ export async function setSid303ChipEngine(chip: GTChipEngine): Promise<void> {
   const store = useGTUltraStore.getState();
   store.setChipEngine(chip);
   for (let sid = 0; sid < 4; sid++) {
-    if (chip === 'sid3') { for (let v = 0; v < 3; v++) setSid303VoiceKnob(sid, 'cutoff', knobs[sid * 3 + v].cutoff, v); continue; }
+    if (chip !== 'sid') { for (let v = 0; v < 3; v++) setSid303VoiceKnob(sid, 'cutoff', knobs[sid * 3 + v].cutoff, v); continue; }
     // SID has one filter per chip: the voice the panel shows becomes the chip's knobs
     const pick = { ...getSid303VoiceKnobs(sid, sid === selectedSid ? selectedVoice : 0) };
     for (let v = 0; v < 3; v++) Object.assign(knobs[sid * 3 + v], pick);

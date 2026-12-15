@@ -11,7 +11,7 @@
  */
 
 import * as Tone from 'tone';
-import { useGTUltraStore } from '@/stores/useGTUltraStore';
+import { useGTUltraStore, chipEngineFromId } from '@/stores/useGTUltraStore';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { GTUltraEngine } from './GTUltraEngine';
@@ -168,7 +168,7 @@ async function setup(): Promise<GTUltraEngine | null> {
       resetSid303VoiceKnobs();
       chipTagPending = true;
       // gt_load_sng already set the engine from the song (gsong.c block 0x9d); only mirror it, no round trip
-      useGTUltraStore.setState({ chipEngine: chipEngine === 1 ? 'sid3' : 'sid' });
+      useGTUltraStore.setState({ chipEngine: chipEngineFromId(chipEngine ?? 0) });
       store.refreshSongInfo();
       store.refreshAllOrders();
       store.refreshAllInstruments();
