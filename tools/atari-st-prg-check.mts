@@ -84,26 +84,26 @@ function matchShare(a: number[], b: number[]): number | null {
   return best;
 }
 
-function hatari(prgPath: string, dir: string): { out: string; trace: string } {
+function hatari(prgPath: string, dir: string, machine: string[]): { out: string; trace: string } {
   const start = path.join(dir, 'start.ini'), play = path.join(dir, 'play.ini'), trace = path.join(dir, 'ym.log');
   // The runner's first long is "bra.w main" ($6000000e): TEXT of our program, not the desktop's.
   writeFileSync(start, `b pc = TEXT && (pc).l = $6000000e :trace :once :quiet :file ${play}\n`);
   writeFileSync(play, `e VBL\nb pc = "TEXT+${PLAY_AT}" && VBL > "VBL+${SKIP_VBLS}" :trace\n`);
   const r = spawnSync('perl', ['-e', 'alarm 120; exec @ARGV', 'nice', '-n', '19', 'hatari', '--confirm-quit', 'off', '--fast-forward', 'on', '--sound', 'off',
-    '--trace', 'psg_write,video_vbl', '--trace-file', trace, '--run-vbls', String(RUN_VBLS), '--parse', start, prgPath],
+    '--trace', 'psg_write,video_vbl', '--trace-file', trace, '--run-vbls', String(RUN_VBLS), ...machine, '--parse', start, prgPath],
   { cwd: dir, env: { ...process.env, SDL_VIDEODRIVER: 'dummy', SDL_AUDIODRIVER: 'dummy' }, stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28 });
   const out = `${r.stdout}${r.stderr}`;
   return { out, trace: existsSync(trace) ? readFileSync(trace, 'utf8') : '' };
 }
 
 /** `reference`: psgplay's tone change lists for the same song, or null when no reference engine plays the format. */
-function check(prg: Uint8Array, rateHz: number, reference: () => number[][] | null): Verdict {
+function check(prg: Uint8Array, rateHz: number, reference: () => number[][] | null, machine: string[] = []): Verdict {
   const inputHash = createHash('sha1').update(prg).digest('hex').slice(0, 12);
   const dir = mkdtempSync(path.join(tmpdir(), 'stprg-'));
   try {
     const prgPath = path.join(dir, 'SONG.PRG');
     writeFileSync(prgPath, prg);
-    const { out, trace } = hatari(prgPath, dir);
+    const { out, trace } = hatari(prgPath, dir, machine);
     const startVbl = Number(/#(\d+) \(dec\)/.exec(out)?.[1] ?? NaN);
     const hits = Math.max(0, ...[...out.matchAll(/matched (\d+) times/g)].map((m) => Number(m[1])));
     // YM writes stamped with the VBL number from the trace's own VBL lines.
@@ -246,7 +246,11 @@ for (const file of files(SONGS).sort()) {
   const sndh = new Uint8Array(readFileSync(file));
   const hash = createHash('sha1').update(packSndhPrg(sndh).prg).digest('hex').slice(0, 12);
   if (args.includes('--failed') ? !prev || prev.pass : prev?.pass && prev.inputHash === hash && !arg('--only')) continue;
-  const v = check(packSndhPrg(sndh).prg, readSndhInfo(sndh).rateHz, () => psgplayLists(sndh, readSndhInfo(sndh).defaultSubtune));
+  // The machine the song asks for: SNDH FLAG "e" = STE (DMA sound; on a plain ST its $FF89xx writes bus-error), and
+  // 4 MB RAM because some rips use fixed buffers above 1 MB (napo/AF_Demo: $239E74).
+  const flag = /FLAG([^\0]*)\0/.exec(new TextDecoder('latin1').decode(sndh.subarray(0, 2048)))?.[1] ?? '';
+  const v = check(packSndhPrg(sndh).prg, readSndhInfo(sndh).rateHz, () => psgplayLists(sndh, readSndhInfo(sndh).defaultSubtune),
+    ['--memsize', '4', ...(flag.includes('e') ? ['--machine', 'ste'] : [])]);
   results[rel] = v;
   writeFileSync(RESULTS, JSON.stringify(results, null, 2) + '\n');
   if (!v.pass) failed++;
