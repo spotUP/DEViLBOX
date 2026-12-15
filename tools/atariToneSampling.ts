@@ -21,3 +21,21 @@ export function dominantPeriods(fine: number[][], sub: number): number[][] {
   }
   return out;
 }
+
+/**
+ * Share of a's first `changes` entries that b plays in the same order, or null when a is too short to judge.
+ * Edit-distance alignment: one entry inserted or missing on either side (a single vibrato value) costs one entry, not
+ * the rest of the list as a shift-only match did (cabbage/bull 0.46). Up to 3 leading and any trailing entries of b are
+ * free (the two emulators start at different points).
+ */
+export function matchShare(a: number[], b: number[], changes: number): number | null {
+  if (a.length < 4) return null;
+  const n = Math.min(changes, a.length), m = b.length;
+  let prev = Array.from({ length: m + 1 }, (_, j) => Math.max(0, j - 3));
+  for (let i = 1; i <= n; i++) {
+    const row = [i];
+    for (let j = 1; j <= m; j++) row.push(Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)));
+    prev = row;
+  }
+  return Math.max(0, 1 - Math.min(...prev) / n);
+}

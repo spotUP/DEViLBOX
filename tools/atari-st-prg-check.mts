@@ -31,7 +31,7 @@ import { packQuartetPrg, quartetPrgRefusal } from '../src/lib/export/atari/quart
 import { quartetStReplay } from '../src/lib/export/atari/quartetStReplay';
 import { findQuartetSamples } from '../src/lib/import/formats/QuartetParser';
 import { loadWebBundle } from '../src/test/wasm/webBundle';
-import { dominantPeriods, tonePeriods } from './atariToneSampling';
+import { dominantPeriods, matchShare, tonePeriods } from './atariToneSampling';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const args = process.argv.slice(2);
@@ -79,15 +79,6 @@ function psgplayLists(sndh: Uint8Array, track: number, frames: number, hz: numbe
   for (let f = 0; f < frames * sub && m._psgplay_wasm_step_frame(hz * sub) === 1; f++) { const r = m._psgplay_wasm_get_regs(); snaps.push(tonePeriods(psg.heap().subarray(r, r + 16))); }
   m._psgplay_wasm_free();
   return changeLists(dominantPeriods(snaps, sub));
-}
-
-/** Share of a's first CHANGES entries equal to b's at the best shift (-3..3), or null when a is too short to judge. */
-function matchShare(a: number[], b: number[]): number | null {
-  if (a.length < 4) return null;
-  const n = Math.min(CHANGES, a.length);
-  let best = 0;
-  for (let s = -3; s <= 3; s++) { let hit = 0; for (let i = 0; i < n; i++) if (a[i] === b[i + s]) hit++; best = Math.max(best, hit / n); }
-  return best;
 }
 
 function hatari(prgPath: string, dir: string, machine: string[]): { out: string; trace: string } {
@@ -165,7 +156,7 @@ function check(prg: Uint8Array, rateHz: number, reference: (frames: number, hz: 
     // per 2.7 s) changes 8 times in Hatari's ~23 s, and a longer psgplay list scored that as 8 of 24.
     const pl = reference(Math.round(((RUN_VBLS - startVbl) / fps) * sampleHz), sampleHz) ?? [[], [], []];
     if (args.includes('--verbose')) for (let c = 0; c < 3; c++) console.log(`ch${c} psgplay ${pl[c].slice(0, 12).join(',')}\nch${c} hatari  ${hl[c].slice(0, 12).join(',')}`);
-    const shares = pl.map((a, c) => { const b = matchShare(a, hl[c]); return b === null ? b : Math.max(b, ...hgs.map((hg) => matchShare(a, hg[c]) ?? 0)); })
+    const shares = pl.map((a, c) => { const b = matchShare(a, hl[c], CHANGES); return b === null ? b : Math.max(b, ...hgs.map((hg) => matchShare(a, hg[c], CHANGES) ?? 0)); })
       .filter((s): s is number => s !== null);
     const ref = shares.length ? shares.map((s) => s.toFixed(2)).join('/') : 'n/a';
     const halted = /halt|double bus/i.test(out);
