@@ -147,6 +147,7 @@ export const LAYOUT_FIXTURES: Record<string, string> = {
   specialFX: 'public/data/songs/special-fx-st/wildwheels_ingame.jd',
   steveBarrett: 'public/data/songs/steve-barrett/street_fighter.sb',
   steveTurner: 'public/data/songs/steve-turner/offroad.jpo',
+  thePlayer40: 'public/data/songs/packed-etc/gift of gods.p40a',
   markII: 'public/data/songs/mark-ii/astarrsonix.mk2',
   sonicArrangerSas: 'public/data/songs/speedy-a1-system/digital voyage.sas',
   robHubbardST: 'public/data/songs/rob-hubbard-st/battleships.rho',

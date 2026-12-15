@@ -1176,6 +1176,14 @@
       "cells": 45394,
       "bytes": 45394
     },
+    "thePlayer40": {
+      "exporter": "ThePlayer40Exporter.exportThePlayer40",
+      "tier": "byte-exact",
+      "status": "byte-exact",
+      "matchPct": 1,
+      "cells": 22764,
+      "bytes": 22764
+    },
     "thomasHermann": {
       "exporter": "ThomasHermannExporter.exportThomasHermann",
       "tier": "byte-exact",

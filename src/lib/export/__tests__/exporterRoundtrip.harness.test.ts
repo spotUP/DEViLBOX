@@ -41,9 +41,13 @@ import { LAYOUT_EXPORTERS } from '../nativeExportRouter';
 import { readFixture, parseAs, invokeLayoutExport, invokeNamedExport } from './exporterHarness.shared';
 import { LAYOUT_FIXTURES, NAMED_EXPORTERS, type NamedExporterTarget } from './exporterFixtures.map';
 import { installWasmNodeFetches } from '@lib/import/__tests__/helpers/dwNodeFetch';
+import { loadP40aCodec, type CreateP40aEdit } from '@lib/import/formats/thePlayer40Codec';
 
 // Quartet decodes its PSG instruments in WASM at import; the faked worker scope that needs also makes the DW, Ben Daglish and Digital Mugician bundles fetch their .wasm, so each one is served here.
-installWasmNodeFetches([['quartet', 'Quartet'], ['bd', 'Bd'], ['davidwhittaker', 'DavidWhittaker'], ['digmug', 'DigMugEdit'], ['dtl', 'Dtl']]);
+installWasmNodeFetches([['quartet', 'Quartet'], ['bd', 'Bd'], ['davidwhittaker', 'DavidWhittaker'], ['digmug', 'DigMugEdit'], ['dtl', 'Dtl'], ['p40a', 'P40aEdit']]);
+// The Player 4.0A imports its codec from the served URL; load it once from public/ so the parser finds it cached.
+const p40a = (await import(join(process.cwd(), 'public/p40a/P40aEdit.js'))) as { default: CreateP40aEdit };
+await loadP40aCodec((opts) => p40a.default({ ...opts, locateFile: (f: string) => join(process.cwd(), 'public/p40a', f) }));
 
 const ROOT = process.cwd();
 const RATCHET_PATH = join(ROOT, 'src/lib/export/__tests__/exporterRoundtrip.ratchet.json');
