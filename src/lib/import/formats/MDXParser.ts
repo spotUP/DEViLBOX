@@ -74,6 +74,7 @@ interface OPMVoice {
   feedback: number;   // FL 0-7
   pms: number;        // PMS 0-7
   ams: number;        // AMS 0-3
+  slotMask?: number;  // key-on mask, bits M1 C1 M2 C2 (written as 0x08 bits 3-6)
   operators: Array<{
     dt1: number;   // DT1 0-7
     mul: number;   // MUL 0-15
@@ -281,12 +282,39 @@ function parseChannel(buf: Uint8Array, startOffset: number, channelIdx: number):
   return { events, totalTicks: tick, voiceRegisters, loopTick, cmds, endPos: -1, loopPos: -1 };
 }
 
+/**
+ * Voice block at voiceDataOffset, as MDXmini mdx_get_voice_parameter (mdxfile.c) reads it: 27 bytes per voice:
+ * number, FL/CON, slot mask, then 4 bytes each of DT1/MUL, TL, KS/AR, AME/D1R, DT2/D2R, D1L/RR in register slot
+ * order (slot i at 0x40 + ch + i*8). Voice numbers are what @n (0xFD) selects.
+ */
+function parseVoiceBlock(buf: Uint8Array, offset: number): Map<number, OPMVoice> {
+  const voices = new Map<number, OPMVoice>();
+  for (let p = offset; buf.length - p >= 27; p += 27) {
+    const v = emptyOPMVoice();
+    v.feedback = (buf[p + 1] >> 3) & 7;
+    v.algorithm = buf[p + 1] & 7;
+    v.slotMask = buf[p + 2];
+    v.operators.forEach((op, i) => {
+      const b = (k: number): number => buf[p + 3 + k * 4 + i];
+      op.dt1 = (b(0) >> 4) & 7; op.mul = b(0) & 0x0F;
+      op.tl = b(1) & 0x7F;
+      op.ks = (b(2) >> 6) & 3; op.ar = b(2) & 0x1F;
+      op.amsEn = (b(3) >> 7) & 1; op.d1r = b(3) & 0x1F;
+      op.dt2 = (b(4) >> 6) & 3; op.d2r = b(4) & 0x1F;
+      op.d1l = (b(5) >> 4) & 0x0F; op.rr = b(5) & 0x0F;
+    });
+    voices.set(buf[p], v);
+  }
+  return voices;
+}
+
 // ── Voice → Instrument Conversion ─────────────────────────────────────────────
 
 function opmVoiceToInstrument(voice: OPMVoice, id: number, name: string): InstrumentConfig {
   const ops = voice.operators.map((op, i) => ({
     ...DEFAULT_FURNACE.operators[i],
-    enabled: true,
+    // operators[i] is register slot i (M1 M2 C1 C2); the key-on mask orders them M1 C1 M2 C2.
+    enabled: ((voice.slotMask ?? 0x0F) >> [0, 2, 1, 3][i] & 1) === 1,
     mult: op.mul,
     tl: op.tl,
     ar: op.ar,
@@ -341,7 +369,7 @@ const MAX_PATTERNS = 256;
 function eventsToPatterns(
   channelResults: ChannelParseResult[],
   numChannels: number,
-): { patterns: Pattern[]; bpm: number; noteOffsets: Map<string, number> } {
+): { patterns: Pattern[]; bpm: number; noteOffsets: Map<string, number>; voiceToInst: Map<number, number> } {
   // `${pattern}:${row}:${channel}` -> file offset of the note byte shown in that cell (the MDX layout's cell address).
   const noteOffsets = new Map<string, number>();
   // Find first tempo event for initial BPM
@@ -364,15 +392,9 @@ function eventsToPatterns(
   );
 
   // Build instrument assignment: each unique voice number maps to an instrument index
-  const voiceToInst = new Map<number, number>();
-  let nextInst = 1;
-  for (const ch of channelResults) {
-    for (const ev of ch.events) {
-      if (ev.type === 'note' && !voiceToInst.has(ev.voice)) {
-        voiceToInst.set(ev.voice, nextInst++);
-      }
-    }
-  }
+  const usedVoices = new Set<number>();
+  for (const ch of channelResults) for (const ev of ch.events) if (ev.type === 'note') usedVoices.add(ev.voice);
+  const voiceToInst = new Map([...usedVoices].sort((a, b) => a - b).map((v, i) => [v, i + 1]));
 
   // Split into 64-row patterns
   const numPatterns = Math.max(1, Math.ceil(totalRows / MAX_PATTERN_ROWS));
@@ -449,7 +471,7 @@ function eventsToPatterns(
     patterns.push(emptyPattern('p0', 'Pattern 0', numChannels, 64));
   }
 
-  return { patterns, bpm, noteOffsets };
+  return { patterns, bpm, noteOffsets, voiceToInst };
 }
 
 // grid note = MML note number + 4: 0x80 is o0 d+ (D#-0 = grid 4), so MML o4c lands on C-4 (typed-note rule; no tracker
@@ -540,31 +562,13 @@ export function parseMDXFile(buffer: ArrayBuffer): TrackerSong {
   // Parse each channel's command stream
   const channelResults: ChannelParseResult[] = channelStarts.map((start, ch) => parseChannel(buf, start, ch));
 
-  // Collect all unique voices across channels
-  const allVoices = new Map<number, OPMVoice>();
-  for (const ch of channelResults) {
-    for (const [voiceNum, voice] of ch.voiceRegisters) {
-      if (!allVoices.has(voiceNum)) {
-        allVoices.set(voiceNum, voice);
-      }
-    }
-  }
-
   // Convert timeline events to tracker patterns
-  const { patterns, bpm, noteOffsets } = eventsToPatterns(channelResults, numChannels);
+  const { patterns, bpm, noteOffsets, voiceToInst } = eventsToPatterns(channelResults, numChannels);
 
-  // Build instruments from extracted voices
-  const instruments: InstrumentConfig[] = [];
-  const voiceNums = [...allVoices.keys()].sort((a, b) => a - b);
-  const voiceToInstId = new Map<number, number>();
-
-  for (let i = 0; i < voiceNums.length; i++) {
-    const voiceNum = voiceNums[i];
-    const voice = allVoices.get(voiceNum)!;
-    const instId = i + 1;
-    voiceToInstId.set(voiceNum, instId);
-    instruments.push(opmVoiceToInstrument(voice, instId, ''));
-  }
+  // One instrument per voice the song selects, patch from the voice block (what MDXmini plays).
+  const voiceBlock = parseVoiceBlock(buf, header.voiceDataOffset);
+  const instruments: InstrumentConfig[] = [...voiceToInst].map(([voiceNum, instId]) =>
+    opmVoiceToInstrument(voiceBlock.get(voiceNum) ?? emptyOPMVoice(), instId, `Voice ${voiceNum}`));
 
   // If no voices were extracted, create a default OPM instrument
   if (instruments.length === 0) {
