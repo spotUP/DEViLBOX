@@ -21,6 +21,10 @@ export interface Voices8EditModule {
   _voices8_grid_close(): void;
   _voices8_cell_offset(p: number, r: number, c: number): number;
   _voices8_encode_cell(note: number, instrument: number, effTyp: number, eff: number, out: number): void;
+  _voices8_grid_sample_pcm(i: number, out: number): void;
+  _voices8_grid_set_sample(i: number, name: number, pcm: number, len: number): number;
+  _voices8_grid_save(): number;
+  _voices8_grid_saved(): number;
   _voices8_open(ptr: number, size: number, rate: number): number;
   _voices8_error(): number;
   _voices8_duration_ms(): number;
@@ -50,17 +54,22 @@ export interface Voices8Grid {
   speed: number;
   order: number[];
   patterns: TrackerCell[][][];
-  samples: { name: string; length: number }[];
+  /** Every slot: stored name, length and the sample as 8-bit signed PCM (C++ voices8_grid_sample_pcm). */
+  samples: { name: string; length: number; pcm: Int8Array }[];
 }
 
-/** Speed, order list, every pattern (0..highest in the 128-entry order table) and sample names. */
-export async function voices8Grid(bytes: Uint8Array, create?: CreateVoices8Edit): Promise<Voices8Grid> {
-  const m = await voices8EditModule(create);
+function openGrid(m: Voices8EditModule, bytes: Uint8Array): void {
   const ptr = m._malloc(bytes.length);
   m.HEAPU8.set(bytes, ptr);
   const ok = m._voices8_grid_open(ptr, bytes.length);
   m._free(ptr);
   if (!ok) throw new Error('8 Voices song does not open');
+}
+
+/** Speed, order list, every pattern (0..highest in the 128-entry order table) and sample names. */
+export async function voices8Grid(bytes: Uint8Array, create?: CreateVoices8Edit): Promise<Voices8Grid> {
+  const m = await voices8EditModule(create);
+  openGrid(m, bytes);
   const order = Array.from({ length: m._voices8_grid_order_length() }, (_, k) => m._voices8_grid_order(k));
   const patterns = Array.from({ length: m._voices8_grid_patterns() }, (_, p) => {
     const base = m._voices8_grid_pattern(p) >> 2;
@@ -70,10 +79,14 @@ export async function voices8Grid(bytes: Uint8Array, create?: CreateVoices8Edit)
       return { note: h[o], instrument: h[o + 1], volume: h[o + 2], effTyp: h[o + 3], eff: h[o + 4], effTyp2: h[o + 5], eff2: h[o + 6] };
     }));
   });
-  const samples = Array.from({ length: VOICES8_SLOTS }, (_, i) => ({
-    name: m.UTF8ToString(m._voices8_grid_sample_name(i)).trim(),
-    length: m._voices8_grid_sample_length(i),
-  }));
+  const samples = Array.from({ length: VOICES8_SLOTS }, (_, i) => {
+    const length = m._voices8_grid_sample_length(i);
+    const out = m._malloc(Math.max(1, length));
+    m._voices8_grid_sample_pcm(i, out);
+    const pcm = new Int8Array(m.HEAPU8.slice(out, out + length).buffer);
+    m._free(out);
+    return { name: m.UTF8ToString(m._voices8_grid_sample_name(i)).trim(), length, pcm };
+  });
   const grid = { speed: m._voices8_grid_speed(), order, patterns, samples };
   m._voices8_grid_close();
   return grid;
@@ -90,5 +103,35 @@ export function voices8EncodeCell(m: Voices8EditModule, cell: TrackerCell): Uint
   m._voices8_encode_cell(cell.note, cell.instrument, cell.effTyp, cell.eff, ptr);
   const out = m.HEAPU8.slice(ptr, ptr + 4);
   m._free(ptr);
+  return out;
+}
+
+/**
+ * The song file with each slot's name and sample written in by C++ (voices8_grid_set_sample,
+ * voices8_grid_save). `bytes` itself when no slot differs, so an unedited song stays byte-exact.
+ */
+export function voices8WithSamples(
+  m: Voices8EditModule, bytes: Uint8Array, slots: readonly { slot: number; name: string; pcm: Int8Array }[],
+): Uint8Array {
+  openGrid(m, bytes);
+  let changed = 0;
+  for (const s of slots) {
+    const name = new TextEncoder().encode(s.name.slice(0, 20));
+    const np = m._malloc(name.length + 1);
+    m.HEAPU8.set(name, np);
+    m.HEAPU8[np + name.length] = 0;
+    const pp = m._malloc(Math.max(1, s.pcm.length));
+    m.HEAPU8.set(new Uint8Array(s.pcm.buffer, s.pcm.byteOffset, s.pcm.length), pp);
+    changed += m._voices8_grid_set_sample(s.slot, np, pp, s.pcm.length);
+    m._free(np);
+    m._free(pp);
+  }
+  let out = bytes;
+  if (changed > 0) {
+    const size = m._voices8_grid_save();
+    const at = m._voices8_grid_saved();
+    out = m.HEAPU8.slice(at, at + size);
+  }
+  m._voices8_grid_close();
   return out;
 }

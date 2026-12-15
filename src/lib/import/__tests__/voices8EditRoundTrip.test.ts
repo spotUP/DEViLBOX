@@ -13,6 +13,8 @@ import { exportNativeSong, selectNativeExporter } from '@/lib/export/nativeExpor
 import { liveEditRoute, sendCellEditsToEngine } from '@/engine/replayer/liveCellEdits';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { Voices8EditModule } from '@/engine/voices8/voices8Wasm';
+import { createSamplerInstrument } from '@lib/import/formats/AmigaUtils';
+import { samplePcm8 } from '@/lib/export/chipRamSamplePatch';
 
 const ROOT = process.cwd();
 const EDIT_JS = pathToFileURL(join(ROOT, 'public/voices8/Voices8Edit.js')).href;
@@ -72,5 +74,24 @@ describe('8 Voices edit round trip', () => {
     got[p][e.ch][e.r] = before[p][e.ch][e.r];
     got[p][f.ch][f.r] = before[p][f.ch][f.r];
     expect(got).toEqual(before);
+  });
+
+  it('lists the file\'s sample slots and reloads an edited name and sample', async () => {
+    const song = await load(raw);
+    expect(song.instruments.map((i) => i.name).slice(0, 3)).toEqual(['guitarlow', 'ddbassdrum', 'Snare']);
+    expect(song.instruments[0].id).toBe(1);
+    const before = samplePcm8(song.instruments[1].sample)!;
+    expect(before.length).toBe(0x0d76);
+    // A shorter, louder-at-start ddbassdrum renamed: the slot's length moves the later slots' bytes.
+    const pcm = before.slice(0, 1000);
+    pcm[0] = 100; pcm[1] = -100;
+    song.instruments[1] = createSamplerInstrument(2, 'kick edit', new Uint8Array(pcm.buffer), 64, 8287, 0, 0);
+    const back = await load(await save(song));
+    expect(back.instruments[1].name).toBe('kick edit');
+    expect(Array.from(samplePcm8(back.instruments[1].sample)!)).toEqual(Array.from(pcm));
+    // Every other slot and the grid read back unchanged.
+    const other = (s: TrackerSong) => s.instruments.filter((i) => i.id !== 2).map((i) => [i.name, Array.from(samplePcm8(i.sample)!)]);
+    expect(other(back)).toEqual(other(await load(raw)));
+    expect(rows(back)).toEqual(rows(song));
   });
 });

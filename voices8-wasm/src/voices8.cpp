@@ -303,6 +303,56 @@ EMSCRIPTEN_KEEPALIVE const int32_t* voices8_grid_pattern(int p) {
   return g_gridOut;
 }
 EMSCRIPTEN_KEEPALIVE void voices8_grid_close(void) { g_grid = Song(); }
+// Sample i as 8-bit signed PCM for the instrument list: the editor's 7-bit unsigned byte u
+// (centre 0x40) is (u - 0x40) * 2, so the inverse below gives the stored bytes back exactly.
+static std::vector<uint8_t> g_saved;
+EMSCRIPTEN_KEEPALIVE void voices8_grid_sample_pcm(int i, int8_t* out) {
+  if (i < 0 || i >= SLOTS || !out) return;
+  for (int k = 0; k < g_grid.sampleLen[i]; k++) out[k] = (int8_t)((g_grid.mem[g_grid.sampleStart[i] + k] - 0x40) * 2);
+}
+// An instrument edit: name (NUL-ended, 20 bytes stored) and 8-bit signed PCM written into slot i.
+// Returns 1 when the slot changed, 0 when name and bytes equal what the song holds (an unedited
+// song is then exported as loaded, byte for byte).
+EMSCRIPTEN_KEEPALIVE int voices8_grid_set_sample(int i, const char* name, const int8_t* pcm, int len) {
+  if (i < 0 || i >= SLOTS || g_grid.head.empty() || len < 0 || len > 0x100000) return 0;
+  uint8_t nm[20] = {};
+  if (name) for (int k = 0; k < 20 && name[k]; k++) nm[k] = (uint8_t)name[k];
+  std::vector<uint8_t> data((size_t)len);
+  for (int k = 0; k < len; k++) { int u = (pcm[k] >> 1) + 0x40; data[k] = (uint8_t)(u < 0 ? 0 : u > 0x7F ? 0x7F : u); }
+  uint8_t* h = &g_grid.head[i * 32];
+  // The list shows names trimmed: trailing spaces/NULs in the file are the same name.
+  int a = 20, b = 20;
+  while (a > 0 && (h[a - 1] == 0 || h[a - 1] == ' ')) a--;
+  while (b > 0 && nm[b - 1] == 0) b--;
+  const bool sameName = a == b && memcmp(h, nm, a) == 0;
+  const bool sameData = len == g_grid.sampleLen[i] && (len == 0 || memcmp(&g_grid.mem[g_grid.sampleStart[i]], data.data(), len) == 0);
+  if (sameName && sameData) return 0;
+  if (!sameName) memcpy(h, nm, 20);
+  if (sameData) return 1;
+  h[0x14] = (uint8_t)(len >> 24); h[0x15] = (uint8_t)(len >> 16); h[0x16] = (uint8_t)(len >> 8); h[0x17] = (uint8_t)len;
+  // Rebuild the sample memory with slot i replaced (same guards as load).
+  std::vector<uint8_t> mem(16, 0x40);
+  int32_t start[SLOTS];
+  for (int k = 0; k < SLOTS; k++) {
+    start[k] = (int32_t)mem.size();
+    if (k == i) mem.insert(mem.end(), data.begin(), data.end());
+    else mem.insert(mem.end(), g_grid.mem.begin() + g_grid.sampleStart[k], g_grid.mem.begin() + g_grid.sampleStart[k] + g_grid.sampleLen[k]);
+    mem.insert(mem.end(), 16, 0x40);
+  }
+  g_grid.mem.swap(mem);
+  memcpy(g_grid.sampleStart, start, sizeof start);
+  g_grid.sampleLen[i] = len;
+  return 1;
+}
+// The song file written from the grid copy: header, every pattern, then each slot's bytes in order.
+EMSCRIPTEN_KEEPALIVE int voices8_grid_save(void) {
+  g_saved.assign(g_grid.head.begin(), g_grid.head.end());
+  g_saved.insert(g_saved.end(), g_grid.pat.begin(), g_grid.pat.end());
+  for (int k = 0; k < SLOTS; k++)
+    g_saved.insert(g_saved.end(), g_grid.mem.begin() + g_grid.sampleStart[k], g_grid.mem.begin() + g_grid.sampleStart[k] + g_grid.sampleLen[k]);
+  return (int)g_saved.size();
+}
+EMSCRIPTEN_KEEPALIVE const uint8_t* voices8_grid_saved(void) { return g_saved.data(); }
 // File offset of the 4-byte cell (pattern p, row r, channel c); -1 out of range.
 EMSCRIPTEN_KEEPALIVE int voices8_cell_offset(int p, int r, int c) {
   if (p < 0 || p > 255 || r < 0 || r >= ROWS || c < 0 || c >= CHANNELS) return -1;

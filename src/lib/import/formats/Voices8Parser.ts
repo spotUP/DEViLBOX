@@ -10,6 +10,7 @@
 import { songNameFromFilename } from '../songNameFromFilename';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { Pattern } from '@/types';
+import { createSamplerInstrument } from './AmigaUtils';
 import { voices8Grid, VOICES8_CHANNELS, VOICES8_ROWS, type CreateVoices8Edit } from '@/engine/voices8/voices8Wasm';
 
 export { isVoices8Format } from './Voices8Detect';
@@ -38,7 +39,11 @@ export async function parseVoices8File(buffer: ArrayBuffer | Uint8Array, filenam
     name: songNameFromFilename(filename),
     format: '8 Voices',
     patterns,
-    instruments: [],
+    // The file's own slots (name, length, sample): id = slot + 1, as the cells' instrument numbers.
+    // No loop or volume: the format stores none (one-shot samples, played at full level).
+    instruments: grid.samples.flatMap((s, i) => (s.length > 0 || s.name
+      ? [createSamplerInstrument(i + 1, s.name, new Uint8Array(s.pcm.buffer, s.pcm.byteOffset, s.pcm.length), 64, 8287, 0, 0)]
+      : [])),
     songPositions: order,
     songLength: order.length,
     restartPosition: 0,
