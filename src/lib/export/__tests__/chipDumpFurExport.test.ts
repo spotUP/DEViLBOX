@@ -12,7 +12,8 @@ describe.each([
   // VGM left out: under node, parseModuleToSong loads it on GmeSynth (no Furnace chip), so no .fur route.
 ])('%s exports its edits as .fur', (rel, chipName) => {
   it('an edited cell is in the reloaded .fur', async () => {
-    const song = await parseModuleToSong(new File([readFileSync(path.join(SONGS, rel))], path.basename(rel)));
+    // MDX has its own byte-exact route (mdxNoteEdit.test.ts); without its layout it is any chip dump, which this route covers.
+    const song = { ...await parseModuleToSong(new File([readFileSync(path.join(SONGS, rel))], path.basename(rel))), uadePatternLayout: undefined };
     const pi = song.songPositions[0];
     const cell = song.patterns[pi].channels[0].rows[3];
     const edited = cell.note === 49 ? 50 : 49; // a note the cell does not hold yet

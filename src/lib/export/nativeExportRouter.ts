@@ -220,6 +220,7 @@ export async function nativeExportAvailable(song: TrackerSong | null): Promise<b
 /** Exporters whose output is not an Amiga module: the dialog names them instead of the Amiga text. */
 const NATIVE_FORMAT_LABELS: Record<string, string> = {
   chipDumpFur: 'Furnace module (.fur), same chip',
+  mdx: 'MDX (.mdx), X68000',
   pxtone: 'PxTone (.ptcop)',
   organya: 'Organya (.org)',
   piyoPiyo: 'PiyoPiyo (.pmd)',
@@ -541,6 +542,17 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
       const modSong = expandNeoGeoDrumKits({ ...s, extendedFm, ...furnaceSettingsForExport(useProjectStore.getState().metadata) });
       const r = exportFurnaceModule(modSong);
       return { data: r.bytes, filename: `${(s.name || 'untitled').replace(/[^a-zA-Z0-9_-]/g, '_')}.fur`, warnings: [...r.warnings, ...neoGeoExportLint(modSong)] };
+    } },
+  // MDX (owner 2026-12-15, so before chipDumpFur): the loaded .mdx with each edited note byte rewritten in place; unedited = source bytes.
+  { id: 'mdx', matches: (s) => songIds(s).format === 'MDX' && s.uadePatternLayout?.formatId === 'mdx',
+    run: async (s, baseName) => {
+      // The stores' song can drop the engine file data; the format store keeps the loaded bytes (as the dtm route).
+      const source = s.mdxminiFileData ?? (await import('@stores/useFormatStore')).useFormatStore.getState().mdxminiFileData;
+      if (!source) return null;
+      const { patchModuleByLayout } = await import('./layoutPatch');
+      const patched = patchModuleByLayout(source, s.uadePatternLayout!, s.patterns);
+      const warnings = patched.unplaced.length > 0 ? [`${patched.unplaced.length} edit(s) on rows with no MDX note byte (new notes, note-offs) were not saved`] : [];
+      return { data: patched.bytes, filename: `${baseName}.mdx`, warnings };
     } },
   // Chip dumps (register streams, driver images) stay read-only: owner 2026-12-12, their edits go out as a .fur for the
   // same chip, when the loaded grid sits on one chip the module writer holds (composedFurnaceChip). Others fall through.

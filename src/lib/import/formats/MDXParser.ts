@@ -15,6 +15,7 @@ import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, ChannelData } from '@/types';
 import type { InstrumentConfig, FurnaceConfig } from '@/types/instrument';
 import { DEFAULT_FURNACE } from '@/types/instrument';
+import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -157,6 +158,7 @@ interface MDXNoteEvent {
   duration: number; // in ticks
   voice: number;    // current voice/tone number
   volume: number;   // current volume 0-15
+  offset: number;   // file offset of the 0x81-0xDF note byte (the byte a pitch edit rewrites)
 }
 
 interface MDXTempoEvent {
@@ -234,6 +236,7 @@ function parseChannel(
       } else {
         // Note on: cmd 0x81-0xDF
         const noteVal = cmd - 0x80;
+        const offset = pos - 1;
         const dur = safeRead();
         // Map MDX note value to MIDI: octave = floor(noteVal/12), semi = noteVal%12
         // MDX note 1 = O0 C#, note 12 = O1 C, etc.
@@ -246,6 +249,7 @@ function parseChannel(
           duration: dur + 1,
           voice: currentVoice,
           volume: currentVolume,
+          offset,
         });
         tick += dur + 1;
       }
@@ -466,7 +470,9 @@ const MAX_PATTERNS = 256;
 function eventsToPatterns(
   channelResults: ChannelParseResult[],
   numChannels: number,
-): { patterns: Pattern[]; bpm: number } {
+): { patterns: Pattern[]; bpm: number; noteOffsets: Map<string, number> } {
+  // `${pattern}:${row}:${channel}` -> file offset of the note byte shown in that cell (the MDX layout's cell address).
+  const noteOffsets = new Map<string, number>();
   // Find first tempo event for initial BPM
   let bpm = 120;
   for (const ch of channelResults) {
@@ -518,6 +524,7 @@ function eventsToPatterns(
         const cell = pat.channels[chIdx].rows[localRow];
         if (cell.note === 0 && ev.note > 0) {
           cell.note = ev.note;
+          noteOffsets.set(`${p}:${localRow}:${chIdx}`, ev.offset);
           cell.instrument = voiceToInst.get(ev.voice) ?? 1;
           // Volume: MDX 0-15 → tracker 0x10-0x50 (volume column)
           if (ev.volume < 15) {
@@ -566,7 +573,34 @@ function eventsToPatterns(
     patterns.push(emptyPattern('p0', 'Pattern 0', numChannels, 64));
   }
 
-  return { patterns, bpm };
+  return { patterns, bpm, noteOffsets };
+}
+
+const MDX_NOTE_BASE = 36; // grid note = MML note number + 36 (constant base, no transpose: no tracker editor)
+
+/**
+ * MDX cell address: one byte, the 0x81-0xDF note command that sounded on the row. A pitch edit rewrites that byte in
+ * place (duration and every other byte kept), so unedited export is the source file and an edit is byte-exact elsewhere.
+ * shortcut: rows without a note byte (new note on an empty row, delete, duration) have no place yet; they need the
+ * per-channel blockRows carrier encoder (thoughts/shared/plans/2026-12-15-mdx-command-stream-grid.md stage 2).
+ */
+function mdxLayout(noteOffsets: Map<string, number>, numChannels: number, numPatterns: number, moduleSize: number): UADEPatternLayout {
+  return {
+    formatId: 'mdx',
+    patternDataFileOffset: 0,
+    bytesPerCell: 1,
+    rowsPerPattern: MAX_PATTERN_ROWS,
+    numChannels,
+    numPatterns,
+    moduleSize,
+    encodeOverStored: true,
+    encodeCell: (cell, stored) => {
+      const v = (cell.note ?? 0) - MDX_NOTE_BASE;
+      return v >= 1 && v <= 0x5F ? new Uint8Array([0x80 + v]) : (stored ?? new Uint8Array(1));
+    },
+    decodeCell: (bytes) => ({ ...emptyCell(), note: bytes[0] > 0x80 && bytes[0] <= 0xDF ? Math.min(96, bytes[0] - 0x80 + MDX_NOTE_BASE) : 0 }),
+    getCellFileOffset: (pattern, row, channel) => noteOffsets.get(`${pattern}:${row}:${channel}`) ?? -1,
+  };
 }
 
 // ── Header Parsing ────────────────────────────────────────────────────────────
@@ -699,7 +733,7 @@ export function parseMDXFile(buffer: ArrayBuffer): TrackerSong {
   }
 
   // Convert timeline events to tracker patterns
-  const { patterns, bpm } = eventsToPatterns(channelResults, numChannels);
+  const { patterns, bpm, noteOffsets } = eventsToPatterns(channelResults, numChannels);
 
   // Build instruments from extracted voices
   const instruments: InstrumentConfig[] = [];
@@ -760,5 +794,6 @@ export function parseMDXFile(buffer: ArrayBuffer): TrackerSong {
     initialSpeed: 6,
     initialBPM: bpm,
     mdxminiFileData: buffer.slice(0),
+    uadePatternLayout: mdxLayout(noteOffsets, numChannels, patterns.length, buf.length),
   };
 }
