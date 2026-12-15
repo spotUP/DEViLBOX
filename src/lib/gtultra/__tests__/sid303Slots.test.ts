@@ -97,6 +97,17 @@ describe('SID 303 Create picks free slots', () => {
 describe('SID 303 sets from older songs', () => {
   beforeEach(loadSong);
 
+  it('filter owner rule: with a SID 303 in the song the kit has no filter program, in either create order', () => {
+    const kitFilters = () => useGTUltraStore.getState().instrumentData.filter(x => x.name.startsWith('SID ') && x.filterPtr).map(x => x.name);
+    const alone = createSidDrumKit()!;
+    expect(kitFilters()).toEqual(['SID Kick', 'SID Clap']); // no 303: the kit keeps its own filter programs
+    createSid303(DEFAULT_SID303, 0);
+    expect(kitFilters()).toEqual([]);
+    expect(useGTUltraStore.getState().instrumentData[alone.slot].wavePtr).toBeGreaterThan(0);
+    createSidDrumKit();
+    expect(kitFilters()).toEqual([]);
+  });
+
   it('accent command A follows the accent filter program when a reinstall moves it; other A commands stay', () => {
     const made = createSid303(DEFAULT_SID303, 0)!;
     const accent = sid303AccentCommand(made.slot)!;

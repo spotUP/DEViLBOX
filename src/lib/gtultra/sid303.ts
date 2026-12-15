@@ -368,7 +368,14 @@ export function findFreeSid303Slot(count = 4): number {
 /** Create a SID 303 in the first free run of four instruments; never overwrites. Null when there is no free run. */
 export function createSid303(cfg: Sid303Config, voice = 0): { slot: number; speedPtr: number } | null {
   const slot = findFreeSid303Slot();
-  return slot ? { slot, speedPtr: installSid303(slot, cfg, voice) } : null;
+  if (!slot) return null;
+  const speedPtr = installSid303(slot, cfg, voice);
+  // Filter owner rule, kit made first: its filtered drums let go of the filter (rows stay in the table, unused).
+  const filtered = new Set(compileSidDrumKit().filter(v => v.filter).map(v => v.name.slice(0, 15)));
+  useGTUltraStore.getState().instrumentData.forEach((x, i) => {
+    if (x.filterPtr && x.gatetimer === SID_DRUM_GATETIMER && filtered.has(x.name)) createGoatTrackerAdapter(i).setTablePointer('filter', 0);
+  });
+  return { slot, speedPtr };
 }
 
 /** Instrument gatetimer $41: no early gate-off and no hard restart ($40), row fetched one frame ahead ($01).
@@ -523,7 +530,12 @@ export const SID_DRUM_KIT_SIZE = compileSidDrumKit().length;
 export function createSidDrumKit(): { slot: number } | null {
   const slot = findFreeSid303Slot(SID_DRUM_KIT_SIZE);
   if (!slot) return null;
-  compileSidDrumKit().forEach((v, i) => writeGTVoice(slot + i, v, v.pulse, v.name, SID_DRUM_GATETIMER));
+  // Filter owner rule: the SID has one filter per chip and the SID 303 sweeps it on every note. A kit drum with its
+  // own filter program (kick, clap) would take cutoff, resonance and routing away mid-sweep, so in a song with a
+  // SID 303 the kit plays unfiltered (createSid303 does the same for a kit made first).
+  // shortcut: one rule per song, also for a kit on another SID chip; scope by chip (sid303SetsOnChip) if a multi-SID song wants a filtered kick.
+  const owned = songHasSid303();
+  compileSidDrumKit().forEach((v, i) => writeGTVoice(slot + i, owned ? { ...v, filter: null } : v, v.pulse, v.name, SID_DRUM_GATETIMER));
   return { slot };
 }
 
