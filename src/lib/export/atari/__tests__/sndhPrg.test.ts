@@ -36,7 +36,7 @@ describe('SNDH -> Atari ST .prg', () => {
     expect(all.length).toBe(222);
     expect(refused).toEqual([]);
     expect(packed).toBe(222);
-  });
+  }, 180_000); // packs 222 SNDH files; 30 s default runs out under load
 
   it('refuses rates the 200 Hz runner cannot reach and non-SNDH data', () => {
     expect(sndhPrgRefusal({ timer: 'TA', rateHz: 400, subtunes: 1, defaultSubtune: 1 })).toMatch(/200 Hz/);
