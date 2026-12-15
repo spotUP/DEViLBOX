@@ -76,6 +76,7 @@ describe('New Song templates open through the product import without UADE', () =
     ['hively', 'HVL', 4],
     ['klystrack', 'KT', 4],
     ['sidfactory2', 'SID', 3],
+    ['cheesecutter', 'SID', 3],
   ] as const)('%s: the blank opens as its own format with its channel count', async (formatId, format, channels) => {
     const template = listNewSongFormats().find((f) => f.formatId === formatId)!.template;
     const raw = readFileSync(join('public', template));
@@ -84,6 +85,13 @@ describe('New Song templates open through the product import without UADE', () =
     else expect(song.format).toBe(format);
     // SID Factory II reports 'SID' like any C64 dump; its editor and exporter key on sf2StoreData.
     if (formatId === 'sidfactory2') expect(song.sf2StoreData).toBeTruthy();
+    // CheeseCutter likewise: its own parser keeps the C64 image its engine plays (cheeseCutterFileData).
+    if (formatId === 'cheesecutter') {
+      expect(song.cheeseCutterFileData).toBeTruthy();
+      expect(song.cheeseCutterStoreData).toBeTruthy();
+      const notes = song.patterns.flatMap((p) => p.channels.flatMap((c) => c.rows)).filter((r) => r.note > 0 && r.note < 97);
+      expect(notes.length).toBe(0);
+    }
     expect(song.numChannels).toBe(channels);
     expect(song.instruments.length, `${template} has no instrument a typed note can play`).toBeGreaterThan(0);
   }, 120_000);
