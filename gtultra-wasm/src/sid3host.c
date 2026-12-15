@@ -1,0 +1,221 @@
+/*
+ * sid3host - SID register shadow -> Furnace SID3 core. See sid3host.h.
+ * The mapping follows thoughts/shared/plans/2026-12-15-sid3-engine-for-sid303.md
+ * section 2. Constants marked "measured" come from gtultra-wasm/test/sid3host_test.cpp.
+ */
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include "sid3.h"
+#include "sid3host.h"
+
+#define NCHIPS 2
+#define NSIDREGS 0x19
+
+/* SID ADSR nibble -> SID3 rate (measured: same attack time to peak and same
+ * decay/release time to -20 dB as reSID's envelope at the PAL clock). */
+static const unsigned char attackRate[16] = {
+  5, 9, 13, 16, 20, 24, 26, 28, 32, 50, 71, 89, 101, 166, 197, 255
+};
+static const unsigned char decayRate[16] = {
+  5, 10, 14, 17, 21, 26, 28, 31, 34, 53, 75, 94, 104, 168, 195, 207
+};
+/* shortcut: SID3's envelope speed is an integer, so nibbles 13-15 land on
+ * coarse steps (decay 13 and 14 both ~5.1 s, attack 15 is 9.5 s for 8 s);
+ * upgrade only if a song needs exact long envelopes. */
+/* SID3 cutoff register units per Hz (measured), and output scale so one
+ * full-volume voice lands near reSID's one-voice level (measured). */
+static const double cutoffUnitsPerHz = 5.0; /* measured: 0.2 Hz per unit at -3 dB */
+#define OUT_SHIFT 2
+
+static SID3 *core = 0;
+static unsigned char shadow[NCHIPS][NSIDREGS];
+static int shadowValid[NCHIPS];
+static double freqScale = 1.0; /* SID freq -> SID3 24-bit freq */
+static float cutHz[256];
+static int cutCurveSet = 0;
+static short *tapBuf = 0, *stemBuf = 0;
+static int tapCap = 0, stemCap = 0, tapPos = 0, stemPos = 0;
+
+static void w(int ch, int reg, int v) { sid3_write(core, (uint16_t)(ch * SID3_REGISTERS_PER_CHANNEL + reg), (uint8_t)v); }
+
+static int fcToHz(int fc11)
+{
+  int hi = fc11 >> 3, lo = fc11 & 7;
+  if (!cutCurveSet) return (int)(30.0 + fc11 * 5.8); /* 8580-like straight line */
+  float a = cutHz[hi], b = cutHz[hi < 255 ? hi + 1 : 255];
+  return (int)(a + (b - a) * lo / 8.0f);
+}
+
+static void updateFreq(int chip, int v)
+{
+  const unsigned char *s = shadow[chip];
+  int ch = chip * 3 + v;
+  unsigned f = (unsigned)(s[v * 7] | (s[v * 7 + 1] << 8));
+  unsigned f3 = (s[v * 7 + 4] & 0x08) ? 0 : (unsigned)(f * freqScale + 0.5);
+  if (f3 > 0xffffff) f3 = 0xffffff;
+  unsigned nf = f3 >> 2;
+  w(ch, SID3_REGISTER_FREQ_HIGH, f3 >> 16); w(ch, SID3_REGISTER_FREQ_MID, f3 >> 8); w(ch, SID3_REGISTER_FREQ_LOW, f3);
+  w(ch, SID3_REGISTER_NOISE_FREQ_HIGH, nf >> 16); w(ch, SID3_REGISTER_NOISE_FREQ_HIGH + 1, nf >> 8); w(ch, SID3_REGISTER_NOISE_FREQ_HIGH + 2, nf);
+}
+
+static void updatePw(int chip, int v)
+{
+  const unsigned char *s = shadow[chip];
+  unsigned pw = ((s[v * 7 + 2] | ((s[v * 7 + 3] & 0x0f) << 8)) << 4) & 0xffff;
+  w(chip * 3 + v, SID3_REGISTER_PW_HIGH, pw >> 8); w(chip * 3 + v, SID3_REGISTER_PW_LOW, pw);
+}
+
+static int flagsOf(unsigned char ctrl)
+{
+  return ((ctrl & 0x01) ? SID3_CHAN_ENABLE_GATE : 0) | ((ctrl & 0x02) ? SID3_CHAN_ENABLE_HARD_SYNC : 0) |
+         ((ctrl & 0x04) ? SID3_CHAN_ENABLE_RING_MOD : 0);
+}
+
+static void updateCtrl(int chip, int v, unsigned char prev)
+{
+  unsigned char c = shadow[chip][v * 7 + 4];
+  int ch = chip * 3 + v, src = chip * 3 + (v + 2) % 3;
+  w(ch, SID3_REGISTER_WAVEFORM, (c >> 4) & 0x0f);
+  w(ch, SID3_REGISTER_RING_MOD_SRC, src);
+  w(ch, SID3_REGISTER_SYNC_SRC, src);
+  /* Test bit: oscillator held at zero (frequency 0) and reset on the rising edge. */
+  w(ch, SID3_REGISTER_FLAGS, flagsOf(c) | (((c & 0x08) && !(prev & 0x08)) ? SID3_CHAN_PHASE_RESET : 0));
+  if ((c ^ prev) & 0x08) updateFreq(chip, v);
+}
+
+static void updateAdsr(int chip, int v)
+{
+  const unsigned char *s = shadow[chip];
+  int ch = chip * 3 + v;
+  unsigned char ad = s[v * 7 + 5], sr = s[v * 7 + 6];
+  w(ch, SID3_REGISTER_ADSR_A, attackRate[ad >> 4]);
+  w(ch, SID3_REGISTER_ADSR_D, decayRate[ad & 15]);
+  /* SID sustain is a linear level; SID3 compares it in its exponential counter domain. */
+  w(ch, SID3_REGISTER_ADSR_S, core->exponential_output_to_envelope_counter[(sr >> 4) * 17 * 256] >> 16);
+  w(ch, SID3_REGISTER_ADSR_SR, 0);
+  w(ch, SID3_REGISTER_ADSR_R, decayRate[sr & 15]);
+}
+
+static void updateFilter(int chip)
+{
+  const unsigned char *s = shadow[chip];
+  int fc = (s[0x15] & 7) | (s[0x16] << 3);
+  double units = fcToHz(fc) * cutoffUnitsPerHz;
+  unsigned cut = units < 0 ? 0 : units > 65535 ? 65535 : (unsigned)units;
+  int res = (s[0x17] >> 4) * 64 / 15;
+  int modes = ((s[0x18] & 0x10) ? SID3_FILTER_LP : 0) | ((s[0x18] & 0x20) ? SID3_FILTER_BP : 0) |
+              ((s[0x18] & 0x40) ? SID3_FILTER_HP : 0);
+  for (int v = 0; v < 3; v++)
+  {
+    int ch = chip * 3 + v, routed = s[0x17] & (1 << v);
+    w(ch, SID3_REGISTER_FILT_MODE, routed ? (SID3_FILTER_ENABLE | SID3_FILTER_CHANNEL_INPUT | SID3_FILTER_OUTPUT | modes) : 0);
+    w(ch, SID3_REGISTER_FILT_CUTOFF_HIGH, cut >> 8);
+    w(ch, SID3_REGISTER_FILT_CUTOFF_LOW, cut);
+    w(ch, SID3_REGISTER_FILT_RESONANCE, res);
+    w(ch, SID3_REGISTER_FILT_DISTORTION, 0);
+    w(ch, SID3_REGISTER_FILT_CONNECTION, 0);
+    w(ch, SID3_REGISTER_FILT_OUTPUT_VOLUME, 0xff);
+    w(ch, SID3_REGISTER_ADSR_VOL, (s[0x18] & 15) * 17);
+    w(ch, SID3_REGISTER_MIXMODE, 0);
+  }
+}
+
+int sid3host_init(void)
+{
+  if (core) return 1;
+  core = sid3_create();
+  if (!core) return 0;
+  sid3_reset(core);
+  memset(shadowValid, 0, sizeof(shadowValid));
+  return 1;
+}
+
+void sid3host_free(void)
+{
+  if (core) sid3_free(core);
+  core = 0;
+}
+
+void sid3host_set_clock(int sampleRate, int c64Clock)
+{
+  if (!core || sampleRate <= 0) return;
+  double clock3 = (double)sampleRate * SID3HOST_OVERSAMPLE;
+  sid3_set_clock_rate(core, (uint32_t)clock3);
+  /* Hz = F*c64/2^24 and F3 = Hz*2^30/clock3. */
+  freqScale = (double)c64Clock * 64.0 / clock3;
+  memset(shadowValid, 0, sizeof(shadowValid)); /* rates depend on the clock: resend everything */
+}
+
+void sid3host_set_cutoff_curve(const float *hz256)
+{
+  memcpy(cutHz, hz256, sizeof(cutHz));
+  cutCurveSet = 1;
+  memset(shadowValid, 0, sizeof(shadowValid));
+}
+
+void sid3host_set_taps(short *tap, int cap) { tapBuf = tap; tapCap = tap ? cap : 0; tapPos = 0; }
+void sid3host_set_stems(short *stem, int cap) { stemBuf = stem; stemCap = stem ? cap : 0; stemPos = 0; }
+int sid3host_tap_count(int chip) { return (chip >= 0 && chip < NCHIPS) ? tapPos : 0; }
+
+void sid3host_write_chip(int chip, int reg, unsigned char value)
+{
+  if (!core || chip < 0 || chip >= NCHIPS || reg < 0 || reg >= NSIDREGS) return;
+  if (!shadowValid[chip])
+  {
+    /* First write after (re)start: send the whole chip state once. */
+    memset(shadow[chip], 0, NSIDREGS);
+    shadow[chip][reg] = value;
+    shadowValid[chip] = 1;
+    for (int v = 0; v < 3; v++) { updateFreq(chip, v); updatePw(chip, v); updateCtrl(chip, v, 0); updateAdsr(chip, v); }
+    updateFilter(chip);
+    return;
+  }
+  unsigned char prev = shadow[chip][reg];
+  if (prev == value) return;
+  shadow[chip][reg] = value;
+  if (reg >= 0x15) { updateFilter(chip); return; }
+  int v = reg / 7;
+  switch (reg % 7)
+  {
+    case 0: case 1: updateFreq(chip, v); break;
+    case 2: case 3: updatePw(chip, v); break;
+    case 4: updateCtrl(chip, v, prev); break;
+    default: updateAdsr(chip, v); break;
+  }
+}
+
+static short clip(int x) { return (short)(x > 32767 ? 32767 : x < -32768 ? -32768 : x); }
+
+int sid3host_render(short *l, short *r, int samples)
+{
+  if (!core) return 0;
+  short *out[NCHIPS] = { l, r };
+  for (int n = 0; n < samples; n++)
+  {
+    long acc[NCHIPS * 3] = { 0 };
+    for (int t = 0; t < SID3HOST_OVERSAMPLE; t++)
+    {
+      sid3_clock(core);
+      for (int ch = 0; ch < NCHIPS * 3; ch++) acc[ch] += core->channel_output[ch];
+    }
+    for (int c = 0; c < NCHIPS; c++)
+    {
+      const unsigned char *s = shadow[c];
+      int sum = 0;
+      for (int v = 0; v < 3; v++)
+      {
+        int x = (int)(acc[c * 3 + v] / SID3HOST_OVERSAMPLE) >> OUT_SHIFT;
+        if (tapBuf && tapPos < tapCap) tapBuf[(c * 3 + v) * tapCap + tapPos] = clip(x);
+        if (stemBuf && stemPos < stemCap) stemBuf[(c * 3 + v) * stemCap + stemPos] = clip(x);
+        /* 3OFF mutes voice 3 unless it goes through the filter. */
+        if (v == 2 && (s[0x18] & 0x80) && !(s[0x17] & 4)) continue;
+        sum += x;
+      }
+      if (out[c]) out[c][n] = clip(sum);
+    }
+    if (tapBuf && tapPos < tapCap) tapPos++;
+    if (stemBuf && stemPos < stemCap) stemPos++;
+  }
+  return samples;
+}

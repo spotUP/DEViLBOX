@@ -11,9 +11,12 @@
 //#include "goattrk2.h"
 #include "gsid.h"
 #include "gsound.h"
+#include "sid3host.h"
 
 int clockrate;
 int samplerate;
+// 0 = reSID, 1 = SID3 core (sid3host). Chips 0 and 1 only.
+int sid_engine = 0;
 unsigned char sidreg[NUMSIDREGS];
 unsigned char sidreg2[NUMSIDREGS];
 unsigned char sidreg3[NUMSIDREGS];
@@ -293,6 +296,7 @@ void sid_set_voice_taps(short *tap, int cap)
 		if (tap) chips[c]->set_voice_tap(tap + (c*3+0)*cap, tap + (c*3+1)*cap, tap + (c*3+2)*cap, cap);
 		else chips[c]->set_voice_tap(0, 0, 0, 0);
 	}
+	sid3host_set_taps(tap, cap);
 }
 
 // Point every existing chip's filtered voice stems at stem[chip*3+voice]
@@ -306,11 +310,13 @@ void sid_set_voice_stems(short *stem, int cap)
 		if (stem) chips[c]->set_voice_stems(stem + (c*3+0)*cap, stem + (c*3+1)*cap, stem + (c*3+2)*cap, cap);
 		else chips[c]->set_voice_stems(0, 0, 0, 0);
 	}
+	sid3host_set_stems(stem, cap);
 }
 
 // Samples the chip's tap received since sid_set_voice_taps.
 int sid_voice_tap_count(int chip)
 {
+	if (sid_engine == 1) return sid3host_tap_count(chip);
 	SID *chips[4] = { sid, sid2, sid3, sid4 };
 	SID *c = (chip >= 0 && chip < 4) ? chips[chip] : 0;
 	return c ? c->voice_tap_count() : 0;
@@ -333,6 +339,25 @@ int sid_fillbuffer(short *lptr, short *rptr, short *lptr2, short *rptr2, int sam
 	int result = 0;
 	int total = 0;
 	int c;
+
+	if (sid_engine == 1)
+	{
+		static int lastRate = 0, lastClock = 0;
+		if (!sid3host_init()) return 0;
+		if (samplerate != lastRate || clockrate != lastClock)
+		{
+			sid3host_set_clock(samplerate, clockrate);
+			lastRate = samplerate;
+			lastClock = clockrate;
+		}
+		for (c = 0; c < NUMSIDREGS; c++)
+		{
+			unsigned char o = sid_getorder(c, adparam);
+			sid3host_write_chip(0, o, sidreg[o]);
+			sid3host_write_chip(1, o, sidreg2[o]);
+		}
+		return sid3host_render(lptr, rptr, samples);
+	}
 
 	int badline = rand() % NUMSIDREGS;
 

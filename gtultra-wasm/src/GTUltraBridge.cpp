@@ -21,6 +21,7 @@ extern "C" {
 extern unsigned framerate;  /* defined in gsound.c, no header declaration */
 }
 #include "gsid.h"
+#include "sid3host.h"
 
 /* ========================================================================
  * Global variable definitions (normally in goattrk2.c which is the main app)
@@ -603,6 +604,17 @@ EMSCRIPTEN_KEEPALIVE
 int gt_get_voice_tap_count(int voice) {
     if (voice < 0 || voice >= 12) return 0;
     return sid_voice_tap_count(voice / 3);
+}
+
+/* Sound engine for the song's chips: 0 = reSID, 1 = SID3 core. */
+EMSCRIPTEN_KEEPALIVE
+void gt_set_engine(int engine) {
+    sid_engine = engine == 1 ? 1 : 0;
+}
+
+EMSCRIPTEN_KEEPALIVE
+int gt_get_engine(void) {
+    return sid_engine;
 }
 
 /* Per-voice filtered stems for channel isolation: off until the worklet
@@ -1197,6 +1209,7 @@ static void buildCutoffCurve(void) {
     if (gtCutHz[0] <= 0) gtCutHz[0] = gtCutHz[1] > 0 ? gtCutHz[1] * 0.5f : 1.0f; /* 8580 reg 0 = 0 Hz */
     gtCutFloor = 255;
     for (int r = 0; r < 256; r++) if (gtCutHz[r] >= SID303_FLOOR_HZ) { gtCutFloor = r; break; }
+    sid3host_set_cutoff_curve(gtCutHz); /* SID3 cutoff follows the same chip-model curve */
 }
 
 /* Register for song register r shifted by centiOct: smallest register at or

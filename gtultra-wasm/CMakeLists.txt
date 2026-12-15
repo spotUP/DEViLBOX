@@ -48,6 +48,14 @@ set(ENGINE_SOURCES
     src/gfkeys.c
 )
 
+# SID3 core (Furnace, vendored as-is) + its host. sid3.h only reaches these two
+# files: gsid.cpp has its own `sid3` (third reSID chip) and Furnace's sound dir
+# carries other headers that must not shadow GT's.
+set(SID3_DIR ${CMAKE_SOURCE_DIR}/../third-party/furnace-master/src/engine/platform/sound)
+set(SID3_SOURCES ${SID3_DIR}/sid3.c src/sid3host.c)
+set_source_files_properties(${SID3_SOURCES} PROPERTIES COMPILE_FLAGS "-I${SID3_DIR}")
+list(APPEND ENGINE_SOURCES ${SID3_SOURCES})
+
 # reSID (standard)
 file(GLOB RESID_SOURCES src/resid/*.cpp)
 
