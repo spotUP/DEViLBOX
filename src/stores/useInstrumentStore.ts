@@ -1458,7 +1458,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
           const engine = getToneEngine();
           if (reusedSlot) engine.invalidateInstrument(savedConfig.id);
           engine.ensureInstrumentReady(savedConfig);
-        });
+        }).catch(() => { /* audio context unavailable (SSR / happy-dom) — safe to skip */ });
       }
       triggerWasmReexport();
       return get().currentInstrumentId ?? undefined;
