@@ -680,9 +680,12 @@ void gt_render_audio(float* outL, float* outR, int frames) {
      * mixed: SID0 (+SID2) left, SID1 (+SID3) right. A one-chip song is mono
      * on both sides - mixing the idle second chip put the music on the left
      * only and the idle chip's DC offset on the right. */
+    /* The SID 303 self-oscillation tone on a chip outside the song (gtSelfOscFrame) goes to both sides. */
+    Sint16 *bufs[4] = {sid0buf, sid1buf, sid2buf, sid3buf};
+    const Sint16 *spare = gtSelfOscSpareChip >= gt_sid_count && gtSelfOscSpareChip < 4 ? bufs[gtSelfOscSpareChip] : 0;
     for (int i = 0; i < samplesToRender; i++) {
-        int l = sid0buf[i] + (gt_sid_count >= 3 ? sid2buf[i] : 0);
-        int r = (gt_sid_count >= 2 ? sid1buf[i] : sid0buf[i]) + (gt_sid_count >= 4 ? sid3buf[i] : 0);
+        int l = sid0buf[i] + (gt_sid_count >= 3 ? sid2buf[i] : 0) + (spare ? spare[i] : 0);
+        int r = (gt_sid_count >= 2 ? sid1buf[i] : sid0buf[i]) + (gt_sid_count >= 4 ? sid3buf[i] : 0) + (spare ? spare[i] : 0);
         outL[i] = l / 32768.0f;
         outR[i] = r / 32768.0f;
     }

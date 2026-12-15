@@ -239,26 +239,33 @@ int isplaying(GTOBJECT *gt)
 
 /*
  * SID 303 fake self-oscillation (gt_set_live_self_osc): a real 303 at top resonance rings a near-sine at the
- * cutoff. A free voice of the same chip (a channel the song has not played since song start) plays a triangle at
- * the frequency the filter cutoff register sits at this frame, gated with the 303 voice, sustain = level, routed
- * through the filter so the resonant peak rounds it toward a sine. No free voice: off (no voice is stolen).
+ * cutoff. Voice 1 of the first SID chip the song does not use (gtSelfOscSpareChip) plays a triangle at the
+ * frequency the 303 chip's filter cutoff register sits at this frame, gated with the 303 voice, sustain = level,
+ * through a filter mirrored from the 303's chip so the resonant peak rounds it toward a sine. No song register is
+ * touched; GTUltraBridge mixes that chip into both sides only while it is in use. A song using all four chips: off.
  */
 int gtLiveSelfOsc[4];            /* 0 = off, 1..15 = sustain level */
-unsigned char gtLiveSelfOscWave[4] = {0x10, 0x10, 0x10, 0x10}; /* waveform bits; ring (0x04) only when the 303 voice is the ring source */
+unsigned char gtLiveSelfOscWave[4] = {0x10, 0x10, 0x10, 0x10}; /* waveform bits; 0x04 = ring-modulated by the 303's pitch */
+int gtSelfOscSpareChip = -1;     /* chip carrying the tone this frame, -1 = none */
 
 static void gtSelfOscFrame(GTOBJECT *gt)
 {
-	for (int i = 0; i < 4 && i * 3 < MAX_PLAY_CH; i++)
+	/* 0 = not yet set (a new song before its first play): one chip, as gt_play defaults it */
+	int songChips = editorInfo.maxSIDChannels ? (editorInfo.maxSIDChannels + 2) / 3 : 1, spare = -1;
+	for (int i = 0; i < songChips && i < 4; i++)
 	{
-		if (!gtLiveSelfOsc[i]) continue;
-		int v303 = -1, freeV = -1;
-		for (int v = 0; v < 3; v++)
-		{
-			CHN *c = &gt->chn[i * 3 + v];
-			if (v303 < 0 && (gt->filterInfo[i].filterctrl & (1 << v)) && c->instr) v303 = v;
-			else if (freeV < 0 && !c->played && !c->mute) freeV = v; /* not instr: song start sets instr = 1 on every channel */
-		}
-		if (v303 < 0 || freeV < 0) continue;
+		if (!gtLiveSelfOsc[i] || songChips >= 4) continue;
+		int v303 = -1;
+		for (int v = 0; v < 3 && v303 < 0; v++)
+			if ((gt->filterInfo[i].filterctrl & (1 << v)) && gt->chn[i * 3 + v].instr) v303 = v;
+		if (v303 < 0) continue;
+		int t = spare = songChips; /* one spare chip: a second 303 chip in the same frame takes it over */
+		for (int r = 0x15; r <= 0x18; r++) gt->sidreg[t][r] = gt->sidreg[i][r];
+		gt->sidreg[t][0x17] = (unsigned char)((gt->sidreg[i][0x17] & 0xf0) | 1);
+		/* voice 3 runs silent at the 303's pitch: the ring source for voice 1 */
+		gt->sidreg[t][14] = gt->sidreg[i][7 * v303];
+		gt->sidreg[t][15] = gt->sidreg[i][7 * v303 + 1];
+		gt->sidreg[t][18] = 0x00;
 		/* cutoff register -> Hz: reSID's own curve, same interpolation as buildCutoffCurve (GTUltraBridge.cpp) */
 		const int (*pts)[2] = 0;
 		int n = sid_fc_points(&pts), fc = (unsigned char)gt->sidreg[i][0x16] << 3;
@@ -272,16 +279,15 @@ static void gtSelfOscFrame(GTOBJECT *gt)
 			}
 		double f = hz * 16777216.0 / (editorInfo.ntsc ? 1022727.0 : 985248.0);
 		unsigned int freg = f > 65535.0 ? 65535u : (unsigned int)(f + 0.5);
-		unsigned char wave = gtLiveSelfOscWave[i];
-		if ((wave & 0x04) && (freeV + 2) % 3 != v303) wave = 0x30; /* ring source is not the 303: triangle+saw grit */
-		int r = 7 * freeV;
-		gt->sidreg[i][r + 0] = freg & 0xff;
-		gt->sidreg[i][r + 1] = freg >> 8;
-		gt->sidreg[i][r + 4] = (unsigned char)(wave | (gt->sidreg[i][0x4 + 7 * v303] & 1));
-		gt->sidreg[i][r + 5] = 0x00;
-		gt->sidreg[i][r + 6] = (unsigned char)(gtLiveSelfOsc[i] << 4);
-		gt->sidreg[i][0x17] |= (unsigned char)(1 << freeV);
+		gt->sidreg[t][0] = freg & 0xff;
+		gt->sidreg[t][1] = freg >> 8;
+		gt->sidreg[t][4] = (unsigned char)(gtLiveSelfOscWave[i] | (gt->sidreg[i][0x4 + 7 * v303] & 1));
+		gt->sidreg[t][5] = 0x00;
+		gt->sidreg[t][6] = (unsigned char)(gtLiveSelfOsc[i] << 4);
 	}
+	if (gtSelfOscSpareChip >= songChips && gtSelfOscSpareChip != spare)
+		for (int r = 0; r < 0x19; r++) gt->sidreg[gtSelfOscSpareChip][r] = 0; /* released: the chip goes quiet for the next song */
+	gtSelfOscSpareChip = spare;
 }
 
 void playroutine(GTOBJECT *gt)
@@ -329,7 +335,6 @@ void playroutine(GTOBJECT *gt)
 		{
 
 			cptr->instr = 0;
-			cptr->played = 0;
 			cptr->nextPatternTriggered = 0;
 			cptr->releaseTime = 0;
 			cptr->requestKeyOff = 0xff;
@@ -580,7 +585,6 @@ void playroutine(GTOBJECT *gt)
 			// New note init
 			if (cptr->newnote)
 			{
-				cptr->played = 1;
 				cptr->note = cptr->newnote - FIRSTNOTE;
 				cptr->command = 0;
 				cptr->vibdelay = iptr->vibdelay;

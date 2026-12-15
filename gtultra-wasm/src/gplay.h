@@ -75,8 +75,6 @@ typedef struct
   // Key released before its jam note keyed: release on the frame after the key-on
   unsigned char releasePending;
 
-  // A note started on this channel since song start (gtSelfOscFrame takes only voices the song has not played)
-  unsigned char played;
 } CHN;
 
 
@@ -98,6 +96,7 @@ extern int gtLiveResonanceOffset[4];
 extern unsigned char gtLiveFilterType[4];
 /* SID 303 Tone knob, per SID chip: frequency register multiplier, 16.16 (65536 = the song's pitch). */
 extern int gtLiveTuneMul[4];
+extern int gtSelfOscSpareChip; // chip carrying the SID 303 self-oscillation tone outside the song's chips, -1 = none
 
 typedef struct 
 {

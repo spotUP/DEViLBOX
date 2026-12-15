@@ -252,58 +252,71 @@ describe('SID 303 fake self-oscillation', () => {
     expect(sid303SelfOsc(1)).toEqual({ level: 15, wave: 0x14 });
   });
 
-  it('the free voice tracks the cutoff register frame by frame (sweep), gated with the 303 voice; level 0 leaves it silent', async () => {
+  it('voice 1 of the second SID chip tracks the cutoff register frame by frame (sweep), gated with the 303 voice; level 0 leaves the chip silent', async () => {
     const e = await engine();
     const regs = e.c('gt_get_sid_registers', 'number', ['number']);
     const set = e.c('gt_set_live_self_osc', null, ['number', 'number', 'number']);
     const setT = e.c('gt_set_table_entry', null, ['number', 'number', 'number', 'number']);
     // filter program: low pass res 8 voice 1, cutoff 0x08, then +1 per frame (stays below the 3848 Hz oscillator ceiling)
     setT(2, 1, 0x00, 0x08); setT(2, 2, 0x20, 0x01); setT(2, 3, 0xff, 0x00);
-    const snap = () => { e.frame(); return Array.from(e.mem().subarray(regs(0), regs(0) + 0x19)); };
+    const snap = () => { e.frame(); return Array.from(e.mem().subarray(regs(1), regs(1) + 0x19)); };
     e.c('gt_play_test_note', null, ['number', 'number', 'number'])(0, NOTE, 1);
     let r = snap();
-    expect(r[11] & 0xf0).toBe(0); // level 0: the free voice keeps its own (silent) state
+    expect(r.slice(0, 0x18).every((v) => v === 0)).toBe(true); // level 0: the second chip is untouched (0x18: the playroutine writes the volume to every chip)
     set(0, 8, 0x10);
     const seen: Array<[number, number]> = [];
-    for (let i = 0; i < 30; i++) { r = snap(); seen.push([r[0x16], r[7] | (r[8] << 8)]); }
-    expect(r[11]).toBe(0x11); // triangle + gate
-    expect(r[13]).toBe(0x80); // sustain 8
-    expect(r[0x17] & 2).toBe(2); // routed through the filter
+    for (let i = 0; i < 30; i++) { r = snap(); seen.push([r[0x16], r[0] | (r[1] << 8)]); }
+    expect(r[4]).toBe(0x11); // triangle + gate
+    expect(r[6]).toBe(0x80); // sustain 8
+    expect(r[0x17] & 0x0f).toBe(1); // voice 1 through the mirrored filter
     const moving = seen.filter((_, i) => i > 0 && seen[i - 1][0] !== seen[i][0]);
     expect(moving.length).toBeGreaterThan(10);
     for (let i = 1; i < seen.length; i++) {
       if (seen[i][0] > seen[i - 1][0]) expect(seen[i][1]).toBeGreaterThan(seen[i - 1][1]);
       if (seen[i][0] === seen[i - 1][0]) expect(seen[i][1]).toBe(seen[i - 1][1]);
     }
-    set(0, 8, 0x14); // Scream Grit: voice 2 is ring-modulated by voice 1 (the 303 voice)
+    set(0, 8, 0x14); // Scream Grit: voice 1 is ring-modulated by voice 3, which runs silent at the 303's pitch
     r = snap();
-    expect(r[11]).toBe(0x15);
+    expect(r[4]).toBe(0x15);
+    const p0 = regs(0);
+    expect([r[14], r[15], r[18]]).toEqual([e.mem()[p0], e.mem()[p0 + 1], 0]);
     set(0, 0, 0x10);
     r = snap();
-    expect(r[11] & 0x10).toBe(0);
+    expect(r.slice(0, 0x18).every((v) => v === 0)).toBe(true); // released
   });
 
-  it('song playback: a channel the song never plays is free (song start sets instr 1 on every channel), all three used = off', async () => {
+  it('song playback: the acid test song plays all three voices of its one SID; the tone goes to the second chip, every song register as without it', async () => {
     const song = readFileSync(join(__dirname, '../../../../public/data/songs/goat-tracker-ultra/test/sid303-acid-test.sng'));
-    const run = async (emptyCh3: boolean) => {
+    const run = async (level: number, offAt = Infinity) => {
       const m = await load();
       const c = m.cwrap.bind(m);
       c('gt_init', null, ['number', 'number'])(SR, 1);
       const p = m._malloc(song.length); m.HEAPU8.set(song, p);
       expect(c('gt_load_sng', 'number', ['number', 'number'])(p, song.length)).toBe(1);
-      // channel 3 (hats, pattern 9) -> rests only: voice 3 of the chip stays unplayed
-      if (emptyCh3) for (let r = 0; r < 32; r++) c('gt_set_pattern_cell', null, ['number', 'number', 'number', 'number', 'number', 'number'])(9, r, 0xbd, 0, 0, 0);
       c('gt_play', null, ['number', 'number', 'number'])(0, 0, 0);
-      c('gt_set_live_self_osc', null, ['number', 'number', 'number'])(0, 6, 0x10);
+      const selfOsc = c('gt_set_live_self_osc', null, ['number', 'number', 'number']);
+      selfOsc(0, level, 0x10);
       const L = m._malloc(TICK * 4), R = m._malloc(TICK * 4), regs = c('gt_get_sid_registers', 'number', ['number']);
-      for (let i = 0; i < 20; i++) c('gt_render_audio', null, ['number', 'number', 'number'])(L, R, TICK);
-      const r = m.HEAPU8.subarray(regs(0), regs(0) + 0x19);
-      return { wave: r[18] & 0xf0, sr: r[20], route: r[0x17] & 4 };
+      const chip0: number[][] = [];
+      let energy = 0;
+      for (let i = 0; i < 20; i++) {
+        if (i === offAt) selfOsc(0, 0, 0x10);
+        c('gt_render_audio', null, ['number', 'number', 'number'])(L, R, TICK);
+        chip0.push(Array.from(m.HEAPU8.subarray(regs(0), regs(0) + 0x19)));
+        for (const v of new Float32Array(m.HEAPU8.buffer, R, TICK)) energy += v * v;
+      }
+      return { chip0, energy, chip1: Array.from(m.HEAPU8.subarray(regs(1), regs(1) + 0x19)) };
     };
-    expect(await run(true)).toEqual({ wave: 0x10, sr: 0x60, route: 4 }); // triangle, sustain 6, through the filter
-    const full = await run(false); // the acid test song plays all three voices: no voice is taken
-    expect(full.route).toBe(0);
-    expect(full.sr).not.toBe(0x60);
+    const on = await run(6), off = await run(0);
+    expect(on.chip0).toEqual(off.chip0); // every song register, every frame, as without the effect
+    expect(on.chip1[4]).toBe(0x10 | (on.chip0[19][4 + 7 * 0] & 1)); // triangle, gated with the 303 voice (voice 1)
+    expect(on.chip1[6]).toBe(0x60); // sustain 6
+    expect(on.chip1[0] | (on.chip1[1] << 8)).toBeGreaterThan(0); // pitched at the cutoff
+    expect(on.chip1[0x17] & 0x0f).toBe(1); // voice 1 through the filter
+    expect([on.chip1[0x15], on.chip1[0x16], on.chip1[0x17] & 0xf0, on.chip1[0x18]]).toEqual([on.chip0[19][0x15], on.chip0[19][0x16], on.chip0[19][0x17] & 0xf0, on.chip0[19][0x18]]); // filter mirrored
+    expect(on.energy).not.toBe(off.energy); // the second chip is mixed into the output
+    expect(off.chip1.slice(0, 0x18).every((v) => v === 0)).toBe(true); // effect off: second chip untouched
+    expect((await run(6, 10)).chip1.slice(0, 0x18).every((v) => v === 0)).toBe(true); // turned off: second chip released
   });
 
   it('audio: the self-oscillation pitch is the cutoff and moves with the Cutoff knob (303 voice silent)', async () => {
@@ -317,8 +330,8 @@ describe('SID 303 fake self-oscillation', () => {
     const hzAt = (knob: number) => {
       e.offset(0, knob, 0, 0);
       for (let i = 0; i < 5; i++) e.frame();
-      const p = regs(0);
-      const want = ((e.mem()[p + 7] | (e.mem()[p + 8] << 8)) * 985248) / 16777216;
+      const p = regs(1);
+      const want = ((e.mem()[p] | (e.mem()[p + 1] << 8)) * 985248) / 16777216;
       return { want, got: e.pitch(40) };
     };
     // knob -300 / -200: cutoff ~850 / ~1650 Hz, below the oscillator ceiling (freq register 0xffff = 3848 Hz PAL)
