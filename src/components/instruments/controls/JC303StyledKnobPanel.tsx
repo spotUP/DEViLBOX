@@ -27,6 +27,8 @@ interface JC303StyledKnobPanelProps {
   paramKeys?: Readonly<Record<string, string>>;
   /** Render Waveform as a Saw/Pulse switch instead of the blend knob, for hosts with only two waveforms (the SID 303). */
   waveformSwitch?: boolean;
+  /** Resonance double-click value; DB303 0. Hosts whose resonance knob is centered (SID 303 voice: 0.5 = the song as written) pass 0.5. */
+  resonanceDefault?: number;
 }
 
 // Calibration constants from db303 source truth
@@ -272,6 +274,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
   headerActions,
   enabledParams,
   paramKeys,
+  resonanceDefault = 0,
   waveformSwitch,
 }) => {
   const off = (key?: string) => !!enabledParams && (!key || !enabledParams.has(key));
@@ -483,7 +486,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
             <span className="text-[8px] text-text-secondary uppercase">Wide</span>
           </label>
         </div>
-        <div style={style(250, 145, 65, 80)}><Knob disabled={off('resonance')} paramKey={pk('resonance')} value={config.filter.resonance} min={0} max={1} defaultValue={0} onChange={(v) => updateFilter('resonance', v)} label="Reso" size="md" color="#ffcc00" formatValue={v => Math.round(v * 100) + '%'} /></div>
+        <div style={style(250, 145, 65, 80)}><Knob disabled={off('resonance')} paramKey={pk('resonance')} value={config.filter.resonance} min={0} max={1} defaultValue={resonanceDefault} onChange={(v) => updateFilter('resonance', v)} label="Reso" size="md" color="#ffcc00" formatValue={v => Math.round(v * 100) + '%'} /></div>
         <div style={style(355, 145, 65, 100)}>
           <Knob disabled={off('envMod')} paramKey={pk('envMod')} value={config.filterEnvelope.envMod} min={0} max={1} defaultValue={0.5} onChange={(v) => updateFilterEnvelope('envMod', v)} label="EnvMod" size="md" color="#ffcc00" formatValue={v => Math.round(v * 100) + '%'} />
           <label className="flex items-center gap-1 justify-center mt-1 cursor-pointer">

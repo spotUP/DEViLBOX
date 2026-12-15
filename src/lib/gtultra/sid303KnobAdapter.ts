@@ -146,6 +146,18 @@ function setEdits(cur: TB303Config, u: Partial<TB303Config>): SetEdit[] {
 }
 
 /**
+ * Fold a forwarded panel update into the config object the panel was given. The DB303 panel builds every update
+ * by spreading that object (it does not re-render on a voice knob turn), so without this the next knob turn sends
+ * the previous knob's old value back and Cutoff / Resonance reset each other.
+ */
+export function foldSid303PanelUpdate(shown: TB303Config, updates: Partial<TB303Config>): void {
+  const s = shown as unknown as Record<string, unknown>;
+  for (const [k, v] of Object.entries(updates)) {
+    s[k] = v && typeof v === 'object' && !Array.isArray(v) ? { ...(s[k] as object | undefined), ...v } : v;
+  }
+}
+
+/**
  * Apply a DB303 panel change on chip `sid`: Cutoff / Resonance move the live voice offset; the per-set controls
  * are written to every SID 303 set on the chip (setSid303Knob for the 303 knobs, installSid303 for waveform,
  * Devil Fish and Acid fields, created from their defaults on first touch, as Sid303Panel does).

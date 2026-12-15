@@ -9,7 +9,7 @@ import { JC303StyledKnobPanel } from '@components/instruments/controls/JC303Styl
 import { Button } from '@components/ui/Button';
 import { useGTUltraStore } from '@stores/useGTUltraStore';
 import {
-  SID303_VOICE_PANEL_PARAMS, SID303_VOICE_PARAM_KEYS, applySid303VoicePanelChange, getSid303VoiceKnobs,
+  SID303_VOICE_PANEL_PARAMS, SID303_VOICE_PARAM_KEYS, applySid303VoicePanelChange, foldSid303PanelUpdate, getSid303VoiceKnobs,
   getSid303VoiceSid, setSid303VoiceSid, sid303ChipSet, sid303VoicePanelConfig,
 } from '@/lib/gtultra/sid303KnobAdapter';
 
@@ -21,8 +21,12 @@ export const Sid303VoicePanel: React.FC = () => {
   const [sid, setSid] = useState(() => Math.min(getSid303VoiceSid(), sidCount - 1));
   const sidRef = useRef(sid);
   sidRef.current = sid;
+  const config = sid303VoicePanelConfig(getSid303VoiceKnobs(sid), sid303ChipSet(sid));
+  const configRef = useRef(config);
+  configRef.current = config;
   const onPanelChange = useCallback((updates: Parameters<typeof applySid303VoicePanelChange>[1]) => {
     applySid303VoicePanelChange(sidRef.current, updates);
+    foldSid303PanelUpdate(configRef.current, updates); // the panel's next update spreads current values, not mount values
   }, []);
   const pick = (n: number) => { setSid303VoiceSid(n); setSid(n); };
 
@@ -35,8 +39,8 @@ export const Sid303VoicePanel: React.FC = () => {
         ))}
       </div>
       {/* key remounts the live-subscribed knobs per chip and after a song load re-centers them */}
-      <JC303StyledKnobPanel key={`${sid}-${resets}`} config={sid303VoicePanelConfig(getSid303VoiceKnobs(sid), sid303ChipSet(sid))} onChange={onPanelChange}
-        enabledParams={SID303_VOICE_PANEL_PARAMS} paramKeys={SID303_VOICE_PARAM_KEYS} waveformSwitch />
+      <JC303StyledKnobPanel key={`${sid}-${resets}`} config={config} onChange={onPanelChange}
+        enabledParams={SID303_VOICE_PANEL_PARAMS} paramKeys={SID303_VOICE_PARAM_KEYS} waveformSwitch resonanceDefault={0.5} />
     </div>
   );
 };

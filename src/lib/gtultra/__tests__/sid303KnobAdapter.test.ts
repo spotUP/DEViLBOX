@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { useGTUltraStore } from '@/stores/useGTUltraStore';
 import {
-  applySid303VoicePanelChange, getSid303VoiceKnobs, resetSid303VoiceKnobs, sid303VoiceKnobValue, sid303VoiceOffset, sid303VoicePanelConfig,
+  applySid303VoicePanelChange, foldSid303PanelUpdate, getSid303VoiceKnobs, resetSid303VoiceKnobs, sid303VoiceKnobValue, sid303VoiceOffset, sid303VoicePanelConfig,
 } from '../sid303KnobAdapter';
 
 describe('SID 303 voice knobs on the DB303 panel', () => {
@@ -33,6 +33,24 @@ describe('SID 303 voice knobs on the DB303 panel', () => {
     useGTUltraStore.setState({ recordMode: false });
     applySid303VoicePanelChange(1, { filter: { ...sid303VoicePanelConfig(getSid303VoiceKnobs(1)).filter, resonance: 1 } });
     expect(setLiveFilterOffset).toHaveBeenLastCalledWith(1, 150, 17, false);
+    useGTUltraStore.setState({ engine: null });
+  });
+
+  it('Cutoff and Resonance do not reset each other when the panel does not re-render between turns', () => {
+    useGTUltraStore.setState({ engine: { setLiveFilterOffset: vi.fn() } as never, recordMode: false, playing: false });
+    resetSid303VoiceKnobs();
+    // The DB303 panel spreads the config it was given (JC303StyledKnobPanel.updateFilter) and is not re-rendered.
+    const shown = sid303VoicePanelConfig(getSid303VoiceKnobs(0));
+    const turn = (key: 'cutoff' | 'resonance', value: number) => {
+      const updates = { filter: { ...shown.filter, [key]: value } };
+      applySid303VoicePanelChange(0, updates);
+      foldSid303PanelUpdate(shown, updates);
+    };
+    turn('resonance', 0.95);
+    turn('cutoff', 0.8);
+    expect(getSid303VoiceKnobs(0)).toEqual({ cutoff: 0.8, resonance: 0.95 });
+    turn('resonance', 0.6);
+    expect(getSid303VoiceKnobs(0)).toEqual({ cutoff: 0.8, resonance: 0.6 });
     useGTUltraStore.setState({ engine: null });
   });
 
