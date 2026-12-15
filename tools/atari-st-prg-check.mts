@@ -44,7 +44,7 @@ const RUN_VBLS = 1500;
 // Init time after the runner starts, before play calls are counted. Special FX ST: 25 (0.5 s), because the Wild Wheels
 // jingles are one-shot and end before 6 s (with 300 their check saw 0 tone / 0 volume values; with 1, 40-105 tone values).
 const SKIP_VBLS = SFX ? 25 : 300;
-const ST_CLOCK = 8010000;
+const ST_CLOCK = 8021247; // Hatari ST CPU clock (PAL frame 160256 cycles = 50.05 Hz); the 1/50 s grid drifts against Timer C with anything else
 const PLAY_AT = 254 + 8; // runner length + SNDH play entry
 const CHANGES = 24;
 
@@ -63,7 +63,7 @@ const changeLists = (snaps: number[][]): number[][] => [0, 1, 2].map((c) => {
   return out.slice(0, CHANGES + 4);
 });
 
-function psgplayLists(sndh: Uint8Array, track: number): number[][] {
+function psgplayLists(sndh: Uint8Array, track: number, frames: number): number[][] {
   const m = psg.module;
   const p = m._malloc(sndh.length);
   psg.heap().set(sndh, p);
@@ -71,7 +71,7 @@ function psgplayLists(sndh: Uint8Array, track: number): number[][] {
   m._free(p);
   if (ok !== 1) return [[], [], []];
   const snaps: number[][] = [];
-  for (let f = 0; f < 3000 && m._psgplay_wasm_step_frame() === 1; f++) { const r = m._psgplay_wasm_get_regs(); snaps.push([...psg.heap().slice(r, r + 16)]); }
+  for (let f = 0; f < frames && m._psgplay_wasm_step_frame() === 1; f++) { const r = m._psgplay_wasm_get_regs(); snaps.push([...psg.heap().slice(r, r + 16)]); }
   m._psgplay_wasm_free();
   return changeLists(snaps);
 }
@@ -99,7 +99,7 @@ function hatari(prgPath: string, dir: string, machine: string[]): { out: string;
 
 /** `reference`: psgplay's tone change lists for the same song, or null when no reference engine plays the format. */
 /** `dma`: the song asks for an STE (SNDH FLAG e, DMA sound). */
-function check(prg: Uint8Array, rateHz: number, reference: () => number[][] | null, machine: string[] = [], dma = false): Verdict {
+function check(prg: Uint8Array, rateHz: number, reference: (frames: number) => number[][] | null, machine: string[] = [], dma = false): Verdict {
   const inputHash = createHash('sha1').update(prg).digest('hex').slice(0, 12);
   const dir = mkdtempSync(path.join(tmpdir(), 'stprg-'));
   try {
@@ -144,7 +144,9 @@ function check(prg: Uint8Array, rateHz: number, reference: () => number[][] | nu
       if (w.reg >= 8 && w.reg <= 10) vol.add(w.val & 31);
     }
     const hl = changeLists(snaps.filter((_, i) => i > 0)), hgs = grids.map((g) => changeLists(g.filter((_, i) => i > 0)));
-    const pl = reference() ?? [[], [], []];
+    // psgplay plays exactly the span the Hatari run captured (1/50 s frames): a slow song (loteksty/zatacka, one note
+    // per 2.7 s) changes 8 times in Hatari's ~23 s, and a longer psgplay list scored that as 8 of 24.
+    const pl = reference(Math.round(((RUN_VBLS - startVbl) / fps) * 50)) ?? [[], [], []];
     if (args.includes('--verbose')) for (let c = 0; c < 3; c++) console.log(`ch${c} psgplay ${pl[c].slice(0, 12).join(',')}\nch${c} hatari  ${hl[c].slice(0, 12).join(',')}`);
     const shares = pl.map((a, c) => { const b = matchShare(a, hl[c]); return b === null ? b : Math.max(b, ...hgs.map((hg) => matchShare(a, hg[c]) ?? 0)); })
       .filter((s): s is number => s !== null);
@@ -254,7 +256,7 @@ for (const file of files(SONGS).sort()) {
   // The machine the song asks for: SNDH FLAG "e" = STE (DMA sound; on a plain ST its $FF89xx writes bus-error), and
   // 4 MB RAM because some rips use fixed buffers above 1 MB (napo/AF_Demo: $239E74).
   const flag = /FLAG([^\0]*)\0/.exec(new TextDecoder('latin1').decode(sndh.subarray(0, 2048)))?.[1] ?? '';
-  const v = check(packSndhPrg(sndh).prg, readSndhInfo(sndh).rateHz, () => psgplayLists(sndh, readSndhInfo(sndh).defaultSubtune),
+  const v = check(packSndhPrg(sndh).prg, readSndhInfo(sndh).rateHz, (frames) => psgplayLists(sndh, readSndhInfo(sndh).defaultSubtune, frames),
     ['--memsize', '4', ...(flag.includes('e') ? ['--machine', 'ste'] : [])], flag.includes('e'));
   results[rel] = v;
   writeFileSync(RESULTS, JSON.stringify(results, null, 2) + '\n');
