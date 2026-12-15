@@ -20,7 +20,7 @@ async function load(): Promise<M> {
 
 export interface Frame { ctl: number[]; freq: number[]; ad: number[]; sr: number[]; cut: number; resRoute: number; mode: number }
 
-type Cells = Array<Array<[number, number] | null>>;
+type Cells = Array<Array<[note: number, instrument: number, command?: number, data?: number] | null>>;
 /** Default: 8-row song at tempo 6: ch1 303 accent row 0, normal row 2; ch2 kick row 4; ch3 Hat row 1, Tick row 3, Soft row 5.
  *  Instruments 1-4 are the SID 303, 5.. the drum kit in compileSidDrumKit order. */
 async function trace(cells: Cells = [
@@ -59,7 +59,7 @@ async function trace(cells: Cells = [
   cells.forEach((rows, ch) => {
     c('gt_set_pattern_length', null, ['number', 'number'])(ch, rows.length);
     const p = pat(ch);
-    rows.forEach((cell, r) => m.HEAPU8.set(cell ? [0x60 + cell[0], cell[1], 0, 0] : [0xbd, 0, 0, 0], p + r * 4));
+    rows.forEach((cell, r) => m.HEAPU8.set(cell ? [0x60 + cell[0], cell[1], cell[2] ?? 0, cell[3] ?? 0] : [0xbd, 0, 0, 0], p + r * 4));
     m.HEAPU8[p + rows.length * 4] = 0xff;
   });
   const regs = c('gt_get_sid_registers', 'number', ['number']);
@@ -122,6 +122,15 @@ describe('LMan replication (8580, 50 Hz trace)', () => {
     expect(f[acc + 1].mode & 0x70).toBe(0x10); // low pass
     expect(f.slice(acc + 1, acc + 9).map((x) => x.cut)).toEqual([42, 28, 14, 11, 8, 4, 1, 1]);
     expect(f.slice(nor + 1, nor + 9).map((x) => x.cut)).toEqual([26, 20, 14, 11, 8, 4, 1, 1]);
+  }, 30000);
+
+  it('accent as an effect: normal instrument + command A to the accent filter program plays the accent cutoff curve; a slide row does not restart the filter', async () => {
+    const accentPtr = 1 + compileSid303(DEFAULT_SID303, 1, 1).voices[0].filter!.left.length; // trace() puts the programs back to back
+    const f = await trace([[[24, 1, 0x0a, accentPtr], null, [24, 1], null, [36, 1, 3, 0], null]]);
+    const acc = f.findIndex((x) => x.ctl[0] & 1);
+    expect(f.slice(acc + 1, acc + 9).map((x) => x.cut)).toEqual([42, 28, 14, 11, 8, 4, 1, 1]);
+    expect(f.slice(acc + 13, acc + 21).map((x) => x.cut)).toEqual([26, 20, 14, 11, 8, 4, 1, 1]);
+    expect(f.slice(acc + 25, acc + 33).every((x) => x.cut === 1)).toBe(true); // command 3 row: filter program not restarted
   }, 30000);
 
   it('kick: test-bit init, noise click, triangle drop B-2 -> G-1, low pass 48 falling; hats: short unfiltered noise gates', async () => {

@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 vi.mock('@engine/ToneEngine', () => import('@/test/mocks/silentToneEngine'));
 import { useGTUltraStore, type GTInstrumentView } from '@/stores/useGTUltraStore';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
-import { createSid303, createSidDrumKit, findFreeSid303Slot, getSid303, upgradeSid303Instruments, DEFAULT_SID303, OLD_DEFAULT_SID303, SID303_GATETIMER, SID_DRUM_GATETIMER, SID_DRUM_KIT_SIZE } from '../sid303';
+import { createSid303, createSidDrumKit, installSid303, sid303AccentCommand, findFreeSid303Slot, getSid303, upgradeSid303Instruments, DEFAULT_SID303, OLD_DEFAULT_SID303, SID303_GATETIMER, SID_DRUM_GATETIMER, SID_DRUM_KIT_SIZE } from '../sid303';
 
 const empty = (): GTInstrumentView => ({ ad: 0, sr: 0, vibdelay: 0, gatetimer: 0, firstwave: 0, name: '', wavePtr: 0, pulsePtr: 0, filterPtr: 0, speedPtr: 0 });
 const table = () => ({ left: new Uint8Array(255), right: new Uint8Array(255) });
@@ -96,6 +96,20 @@ describe('SID 303 Create picks free slots', () => {
 
 describe('SID 303 sets from older songs', () => {
   beforeEach(loadSong);
+
+  it('accent command A follows the accent filter program when a reinstall moves it; other A commands stay', () => {
+    const made = createSid303(DEFAULT_SID303, 0)!;
+    const accent = sid303AccentCommand(made.slot)!;
+    expect(accent).toEqual({ command: 0x0a, data: useGTUltraStore.getState().instrumentData[made.slot + 1].filterPtr });
+    expect(sid303AccentCommand(made.slot, true)).toBeUndefined(); // slide wins
+    expect(sid303AccentCommand(1)).toBeUndefined(); // not a SID 303 set
+    const data = new Uint8Array([0x78, made.slot, accent.command, accent.data, 0x78, 1, 0x0a, 1, 0x78, made.slot, 3, made.speedPtr]);
+    useGTUltraStore.setState({ patternData: new Map([[0, { length: 3, data }]]) });
+    installSid303(made.slot, { ...DEFAULT_SID303, decay: 1 }, 0);
+    const moved = useGTUltraStore.getState().instrumentData[made.slot + 1].filterPtr;
+    expect(moved).not.toBe(accent.data);
+    expect(Array.from(useGTUltraStore.getState().patternData.get(0)!.data)).toEqual([0x78, made.slot, 0x0a, moved, 0x78, 1, 0x0a, 1, 0x78, made.slot, 3, made.speedPtr]);
+  });
 
   it('a set saved with gatetimer 0x40 and gate-on first wave is reinstalled on load, a current set is left alone', () => {
     const made = createSid303(DEFAULT_SID303, 0)!;

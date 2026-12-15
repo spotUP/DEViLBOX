@@ -35,6 +35,7 @@ export const Sid303Panel: React.FC<{ slot: number }> = ({ slot }) => {
   const known = getSid303(slot);
   const cfg = known?.cfg ?? DEFAULT_SID303, voice = known?.voice ?? 0;
   const speedPtr = known ? instrumentData[slot]?.speedPtr ?? 0 : -1;
+  const accentPtr = known ? instrumentData[slot + 1]?.filterPtr ?? 0 : 0;
   const write = (next: { cfg: Sid303Config; voice: number }) => { installSid303(slot, next.cfg, next.voice); };
   // Reads the set fresh from the store on every change: a knob drag must not write back a stale copy of the other knobs.
   const setDevilFish = (change: Partial<DevilFishConfig> | null) => {
@@ -183,6 +184,7 @@ export const Sid303Panel: React.FC<{ slot: number }> = ({ slot }) => {
         <div>{speedPtr > 0
           ? `Slide: put command 3${hex(speedPtr)} on the note the slide lands on.`
           : 'Slide is off: the speed table is full.'}</div>
+        {accentPtr > 0 && <div>Accent as an effect: put command A{hex(accentPtr)} on a note of instrument {hex(slot)}. A row holds one command: on a slide row the 3 command stays, and the accent is not heard there.</div>}
         <div>The SID has one filter per chip: play the SID 303 on channel {voice + 1} only.</div>
       </div>
     </div>

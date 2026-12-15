@@ -221,6 +221,36 @@ export function sid303Step(firstSlot: number, speedPtr: number, step: { accent?:
   };
 }
 
+/** GoatTracker command A: set filter pointer. */
+export const SID303_ACCENT_COMMAND = 0x0a;
+
+/**
+ * Accent as a pattern effect: command A pointing at the accent instrument's filter program, on a note that plays the
+ * set's normal instrument (firstSlot, or firstSlot + 2 when held). The player sets the instrument's filter pointer at
+ * note start and runs the row command after it, so the accent program replaces the normal one. Stock pattern data.
+ * A row holds one command, and the slide wins: on a command 3 row GoatTracker does not restart the filter program,
+ * so an accent on a slid-to note is silent with either carrier (command or accent instrument). Returns undefined
+ * for a slide step or when the set has no accent filter program.
+ */
+export function sid303AccentCommand(firstSlot: number, slide = false): { command: number; data: number } | undefined {
+  const data = useGTUltraStore.getState().instrumentData[firstSlot + 1]?.filterPtr ?? 0;
+  return !slide && getSid303(firstSlot) && data ? { command: SID303_ACCENT_COMMAND, data } : undefined;
+}
+
+/** Point every pattern accent command (A + old accent filter pointer) at the program's new place. */
+function remapAccentCommands(from: number, to: number): void {
+  const s = useGTUltraStore.getState();
+  for (const [p, { length, data }] of s.patternData) {
+    let moved: Uint8Array | undefined;
+    for (let r = 0; r < length && r * 4 + 3 < data.length; r++) {
+      if (data[r * 4 + 2] !== SID303_ACCENT_COMMAND || data[r * 4 + 3] !== from) continue;
+      (moved ??= data.slice())[r * 4 + 3] = to;
+      s.engine?.setPatternCell(p, r, 3, to);
+    }
+    if (moved) s.updatePatternData(p, length, moved);
+  }
+}
+
 /**
  * Original mode: a note entered with an empty instrument column slides from the note before it (Zabutom).
  * Returns the command 3 to write on that row when the last instrument above it in the pattern is a SID 303 set in
@@ -369,6 +399,7 @@ export function installSid303(firstSlot: number, cfg: Sid303Config, voice = 0): 
   const model = useGTUltraStore.getState().sidModel as SidChipModel;
   const patch = compileSid303(cfg, model, voiceMask);
   let speedPtr = useGTUltraStore.getState().instrumentData[firstSlot]?.speedPtr ?? 0;
+  const accentPtr = getSid303(firstSlot) ? useGTUltraStore.getState().instrumentData[firstSlot + 1].filterPtr : 0;
   patch.voices.forEach((v, i) => {
     const a = writeGTVoice(firstSlot + i, v, patch.pulse, names[i], sid303Gatetimer(cfg));
     if (i === 0) {
@@ -385,6 +416,9 @@ export function installSid303(firstSlot: number, cfg: Sid303Config, voice = 0): 
     }
     a.setTablePointer('speed', speedPtr);
   });
+  // A longer or shorter program (Decay knob) can move in the filter table: pattern accent commands follow it.
+  const movedTo = useGTUltraStore.getState().instrumentData[firstSlot + 1]?.filterPtr ?? 0;
+  if (accentPtr && movedTo && movedTo !== accentPtr) remapAccentCommands(accentPtr, movedTo);
   return speedPtr;
 }
 
