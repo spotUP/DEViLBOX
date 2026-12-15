@@ -64,8 +64,9 @@ export function deriveGrid(score: MaxTraxScore, ticksPerRow: number): MaxTraxGri
     }
   }
 
-  // A score without notes (the New Song blank) shows Paula's 4 voices, on MIDI channels 0-3, to type into.
-  if (columns.length === 0) for (let ch = 0; ch < 4; ch++) columns.push({ channel: ch, voice: 0 });
+  // Paula has 4 voices: a score with fewer columns (the New Song blank, before and after typing) is padded with
+  // the lowest unused MIDI channels, so the empty voices stay put whatever has been typed.
+  for (let ch = 0; columns.length < 4 && ch <= 0x0f; ch++) if (!colByChannel.has(ch)) columns.push({ channel: ch, voice: 0 });
 
   // Sort columns for stable display: by channel, then voice.
   const order = columns.map((_, i) => i).sort((a, b) => columns[a].channel - columns[b].channel || columns[a].voice - columns[b].voice);

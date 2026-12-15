@@ -16,8 +16,9 @@ describe('deriveGrid', () => {
   const g = deriveGrid(score, 24);
 
   it('allocates one voice column per channel plus extra for overlap', () => {
-    // ch1 needs 2 voices (overlap), ch2 needs 1 -> 3 columns total.
-    expect(g.columns.length).toBe(3);
+    // ch1 needs 2 voices (overlap), ch2 needs 1; Paula's 4th voice pads with the lowest unused channel (0).
+    expect(g.columns.length).toBe(4);
+    expect(g.columns[0]).toEqual({ channel: 0, voice: 0 });
     expect(g.columns.filter(c => c.channel === 1).length).toBe(2);
     expect(g.columns.filter(c => c.channel === 2).length).toBe(1);
   });

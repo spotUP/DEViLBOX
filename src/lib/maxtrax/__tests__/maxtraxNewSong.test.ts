@@ -54,4 +54,21 @@ describe('MaxTrax New Song and native export', () => {
     const reopened = await parseModuleToSong(new File([new Uint8Array(out!.data)], out!.filename));
     expect(noteCells(reopened).map((r) => r.note)).toEqual([37]);
   });
+
+  it('the empty voices stay after a note is typed in voice 0, through export and reopen', async () => {
+    const song = await open('templates/maxtrax.mxtx');
+    song.patterns[0].channels[0].rows[0].note = 37;
+    const out = await exportNativeSong(song);
+    expect(out!.warnings).toEqual([]);
+    const reopened = await parseModuleToSong(new File([new Uint8Array(out!.data)], out!.filename));
+    expect(reopened.numChannels).toBe(4);
+    expect(reopened.patterns[0].channels).toHaveLength(4);
+    expect(reopened.patterns[0].channels[0].rows[0].note).toBe(37);
+    // typing into another voice of the reopened song lands in that voice, not a new one
+    reopened.patterns[0].channels[3].rows[2].note = 40;
+    const again = await exportNativeSong(reopened);
+    const third = await parseModuleToSong(new File([new Uint8Array(again!.data)], again!.filename));
+    expect(third.patterns[0].channels).toHaveLength(4);
+    expect(third.patterns[0].channels[3].rows[2].note).toBe(40);
+  });
 });
