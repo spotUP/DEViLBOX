@@ -7,6 +7,8 @@
  */
 
 import React, { useCallback, useMemo } from 'react';
+import { VerticalResizeHandle } from '@components/ui/VerticalResizeHandle';
+import { useSidePanelResize } from '@hooks/useSidePanelResize';
 import { SongOrderMatrix } from '@/components/shared/SongOrderMatrix';
 import type { ColumnDef, FormatChannel, OnCellChange } from '@/components/shared/format-editor-types';
 import { useSF2Store, type SF2OrderList } from '@/stores/useSF2Store';
@@ -88,8 +90,10 @@ interface Props {
 export const SF2OrderMatrix: React.FC<Props> = React.memo(({ orderLists, currentPosition, isPlaying, onPositionClick }) => {
   const formatChannels = useMemo(() => sf2OrderListsToFormatChannels(orderLists), [orderLists]);
   const handleCellChange = useCallback<OnCellChange>(applySF2OrderEdit, []);
+  const { width, panelRef, handleProps } = useSidePanelResize('sf2OrderMatrix', 'Resize the order lists', 'left');
   return (
-    <div className="flex-shrink-0 border-r border-dark-border" style={{ width: SF2_ORDER_MATRIX_W }}>
+    <>
+    <div ref={panelRef} className="flex-shrink-0" style={{ width: width ?? SF2_ORDER_MATRIX_W }}>
       <SongOrderMatrix
         label="ORDER LISTS"
         formatColumns={SF2_ORDER_COLUMNS}
@@ -100,5 +104,7 @@ export const SF2OrderMatrix: React.FC<Props> = React.memo(({ orderLists, current
         onPositionClick={onPositionClick}
       />
     </div>
+    <VerticalResizeHandle {...handleProps} />
+    </>
   );
 });

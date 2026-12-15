@@ -12,6 +12,8 @@
  */
 
 import React, { useMemo, useState } from 'react';
+import { VerticalResizeHandle } from '@components/ui/VerticalResizeHandle';
+import { useSidePanelResize } from '@hooks/useSidePanelResize';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { useMaxTraxGrid } from '@/hooks/useMaxTraxGrid';
 import { useFormatStore } from '@stores';
@@ -33,6 +35,7 @@ export const MaxTraxView: React.FC = () => {
   const [scoreIndex, setScoreIndex] = useState(0);
   const [tpr, setTpr] = useState(24);
   const [selectedSampleIndex, setSelectedSampleIndex] = useState(0);
+  const { width: controlsWidth, panelRef: controlsPanelRef, handleProps: controlsHandleProps } = useSidePanelResize('maxTraxControls', 'Resize the MaxTrax controls', 'right');
 
   // Subscribe to maxTraxRev so the sample list re-decodes after a sample-field edit.
   const maxTraxRev = useFormatStore(s => s.maxTraxRev);
@@ -115,7 +118,9 @@ export const MaxTraxView: React.FC = () => {
         </div>
 
         {/* Right panel — MaxTraxControls */}
-        <div className="w-56 flex-shrink-0 border-l border-dark-border bg-dark-bgSecondary flex flex-col min-h-0 overflow-hidden">
+        <VerticalResizeHandle {...controlsHandleProps} />
+        <div ref={controlsPanelRef} style={{ width: controlsWidth }}
+          className={`${controlsWidth === undefined ? 'w-56 ' : ''}flex-shrink-0 bg-dark-bgSecondary flex flex-col min-h-0 overflow-hidden`}>
           <MaxTraxControls sampleIndex={selectedSampleIndex} />
         </div>
       </div>
