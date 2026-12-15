@@ -158,7 +158,9 @@ class GTUltraProcessor extends AudioWorkletProcessor {
         this.module._free(ptr);
         // Include channel count so the UI can set sidCount immediately
         const channelCount = this._getChannelCount();
-        this.port.postMessage({ type: 'songLoaded', ok: ok !== 0, channelCount });
+        // The song's sound engine (gsong.c block 0x9d) so the UI shows what the song plays on
+        const engine = this.module._gt_get_engine ? this.module._gt_get_engine() : 0;
+        this.port.postMessage({ type: 'songLoaded', ok: ok !== 0, channelCount, engine });
         break;
       }
 

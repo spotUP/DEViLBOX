@@ -7,6 +7,7 @@
 
 import { preprocessEmscriptenJS } from '../mame/mame-wasm-loader';
 import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
+import { useGTUltraStore } from '@stores/useGTUltraStore';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { outputLatencyFrames } from '../audioLatency';
 import type { GTUltraConfig } from '@/types/instrument/exotic';
@@ -34,7 +35,7 @@ export interface GTUltraSongInfo {
 export interface GTUltraCallbacks {
   onReady?: () => void;
   onError?: (error: string) => void;
-  onSongLoaded?: (ok: boolean, channelCount?: number) => void;
+  onSongLoaded?: (ok: boolean, channelCount?: number, chipEngine?: number) => void;
   onPosition?: (pos: GTUltraPosition) => void;
   onAsidWrite?: (chip: number, reg: number, value: number, tick: number, tableType?: 'wave' | 'pulse' | 'filter', tableIndex?: number) => void;
   onPatternData?: (pattern: number, length: number, data: Uint8Array) => void;
@@ -158,7 +159,7 @@ export class GTUltraEngine {
       case 'songLoaded': {
         const n = msg.channelCount as number | undefined;
         if (msg.ok && n) useOscilloscopeStore.getState().setChipInfo(n, 0, Array.from({ length: n }, (_, i) => `CH${i + 1}`));
-        this.callbacks.onSongLoaded?.(msg.ok as boolean, msg.channelCount as number | undefined);
+        this.callbacks.onSongLoaded?.(msg.ok as boolean, msg.channelCount as number | undefined, msg.engine as number | undefined);
         break;
       }
       case 'position':
@@ -175,6 +176,7 @@ export class GTUltraEngine {
         );
         break;
       case 'songCleared':
+        useGTUltraStore.setState({ chipEngine: 'sid' });   // gt_new_song starts on SID (D1)
         break;
       case 'patternData':
         this.callbacks.onPatternData?.(

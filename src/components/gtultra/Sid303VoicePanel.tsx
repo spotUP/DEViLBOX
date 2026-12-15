@@ -9,15 +9,15 @@ import { JC303StyledKnobPanel } from '@components/instruments/controls/JC303Styl
 import { Button } from '@components/ui/Button';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { useGTUltraStore, type GTChipEngine } from '@stores/useGTUltraStore';
+import { notify } from '@stores/useNotificationStore';
 import {
   SID303_VOICE_PANEL_PARAMS, SID303_VOICE_PARAM_KEYS, applySid303VoicePanelChange, foldSid303PanelUpdate, getSid303VoiceKnobs,
-  getSid303VoiceSid, setSid303VoiceSid, sid303ChipSet, sid303VoicePanelConfig,
+  getSid303VoiceSid, setSid303ChipEngine, setSid303VoiceSid, sid303ChipSet, sid303VoicePanelConfig,
 } from '@/lib/gtultra/sid303KnobAdapter';
 
 export const Sid303VoicePanel: React.FC = () => {
   const sidCount = useGTUltraStore((s) => s.sidCount);
   const chipEngine = useGTUltraStore((s) => s.chipEngine);
-  const setChipEngine = useGTUltraStore((s) => s.setChipEngine);
   const resets = useGTUltraStore((s) => s.sid303VoiceResets);
   // re-render when a set is reinstalled, so the per-set knobs show the set's stored values
   useGTUltraStore((s) => s.instrumentData);
@@ -37,7 +37,7 @@ export const Sid303VoicePanel: React.FC = () => {
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-2 text-[10px] font-mono text-text-muted">
         <span>Voice knobs: Cutoff and Resonance shift every SID 303 on this SID chip live (center = the song as written; Cutoff = up to 3 octaves each way). Resonance above 70 %: band pass squelch, above 90 %: scream (quieter), live only. Above 95 %: fake self-oscillation, a triangle on a free voice of this chip that follows the cutoff, ring-modulated grit above 97.5 %; off when the song uses all three voices of the chip (no voice is taken from the song). The other lit knobs change every SID 303 on this chip from the next note.</span>
-        <CustomSelect value={chipEngine} onChange={(v) => setChipEngine(v as GTChipEngine)} title="Sound chip core for this song"
+        <CustomSelect value={chipEngine} onChange={(v) => { void setSid303ChipEngine(v as GTChipEngine).catch((e: unknown) => notify.error(`Engine switch not saved: ${e instanceof Error ? e.message : String(e)}`)); }} title="Sound chip core for this song"
           options={[{ value: 'sid', label: 'SID' }, { value: 'sid3', label: 'SID3' }]} />
         {sidCount > 1 && [0, 1].map((n) => (
           <Button key={n} size="sm" variant={n === sid ? 'primary' : 'default'} onClick={() => pick(n)}>{`SID ${n + 1}`}</Button>

@@ -381,10 +381,13 @@ extern "C" {
  * is GoatTracker's own value for 25 Hz, so it is not a missing value. */
 static void resetLiveFilterOffsets(void);
 static void rebuildCutoffMaps(void);
+static void applyLiveFilter(int sid);
+void gt_set_engine(int engine);
 static void gt_default_song_settings(void) {
     editorInfo.multiplier = 1;
     editorInfo.ntsc = 0;
     editorInfo.adparam = 0;
+    sid_engine = 0;   /* a song without the 0x9d engine block is a SID song */
     /* SID 303 voice knobs belong to the session's song: a new song / load / init starts at center */
     resetLiveFilterOffsets();
 }
@@ -432,6 +435,7 @@ int gt_load_sng(const unsigned char* data, int len) {
     strcpy(songfilename, "/tmp/temp.sng");
     gt_default_song_settings();
     int ok = loadsong(&gtObject, 0);
+    gt_set_engine(sid_engine);   /* loadsong read the song's engine: bring the live filter state in line */
     gt_apply_mute_mask();
 
     /* Sync gt_sid_count from loaded song metadata so gt_get_channel_count()
@@ -610,6 +614,7 @@ int gt_get_voice_tap_count(int voice) {
 EMSCRIPTEN_KEEPALIVE
 void gt_set_engine(int engine) {
     sid_engine = engine == 1 ? 1 : 0;
+    for (int s = 0; s < 4; s++) applyLiveFilter(s);   /* the knobs mean different things per engine */
 }
 
 EMSCRIPTEN_KEEPALIVE
@@ -1186,6 +1191,8 @@ int gt_live_filter(int firstInstr, int cutoffDelta, int resonance, int record) {
  * while recording, never shifted twice. A turn no row can take stays live.
  * Returns the recorded pattern, or -1. */
 static int gtKnobCut[4], gtKnobRes[4], gtShiftCut[4], gtShiftRes[4];
+/* Resonance knob as sent: SID 16 = squelch, 17 = scream; SID3 16 + 0..510 = resonance 64..255, then drive. */
+static int gtKnobZone[4];
 static float gtCutHz[256];       /* register (FC hi byte) -> Hz for the active model */
 static int gtCutFloor;           /* lowest register at or above the 303 floor */
 #define SID303_FLOOR_HZ 314.0f
@@ -1227,6 +1234,7 @@ static int shiftCutoffRegister(int r, int centiOct) {
 static void buildCutoffMap(int sid) {
     int oct = gtKnobCut[sid] - gtShiftCut[sid];
     for (int r = 0; r < 256; r++) {
+        if (sid_engine) { gtLiveCutoffMap[sid][r] = (unsigned char)r; continue; }   /* SID3 shifts in Hz (sid3host) */
         int m = shiftCutoffRegister(r, oct);
         if (oct < 0) { int fl = r < gtCutFloor ? r : gtCutFloor; if (m < fl) m = fl; }
         if (gtLiveFilterType[sid] == 0x20 && gtCutHz[m] > SID303_FLOOR_HZ) {
@@ -1250,15 +1258,35 @@ static void resetLiveFilterOffsets(void) {
     memset(gtShiftCut, 0, sizeof gtShiftCut); memset(gtShiftRes, 0, sizeof gtShiftRes);
     memset(gtLiveResonanceOffset, 0, sizeof gtLiveResonanceOffset);
     memset(gtLiveFilterType, 0, sizeof gtLiveFilterType);
+    memset(gtKnobZone, 0, sizeof gtKnobZone);
     for (int i = 0; i < 4; i++) gtLiveTuneMul[i] = 65536;
     rebuildCutoffMaps();
+    for (int i = 0; i < 2; i++) sid3host_set_live_filter(i, 0, -1, 0);
+}
+
+/* Push the knob state to the active engine. SID: cutoff through the register map, the top of the resonance
+ * knob switches the filter type (squelch LP+BP, scream BP). SID3: continuous Hz shift, resonance 0..255 and
+ * drive go to the SID3 filter; the register map stays identity and the song's filter type is kept. */
+static void applyLiveFilter(int sid) {
+    int zone = gtKnobZone[sid] > 15 ? gtKnobZone[sid] - 16 : -1;
+    if (sid_engine) {
+        gtLiveFilterType[sid] = 0;
+        if (sid < 2) {
+            int res = zone < 0 ? -1 : zone >= 255 ? 255 : 64 + zone * 191 / 255;
+            sid3host_set_live_filter(sid, gtKnobCut[sid] - gtShiftCut[sid], res, zone > 255 ? zone - 255 : 0);
+        }
+    } else {
+        gtLiveFilterType[sid] = zone == 0 ? 0x30 : zone == 1 ? 0x20 : 0;
+    }
+    buildCutoffMap(sid);   /* after the mode: scream squeezes the cutoff range */
+    gtLiveResonanceOffset[sid] = gtKnobRes[sid] - gtShiftRes[sid];
 }
 
 EMSCRIPTEN_KEEPALIVE
 int gt_set_live_filter_offset(int sid, int cutoffKnob, int resonanceKnob, int record) {
     if (sid < 0 || sid > 3) return -1;
-    int mode = resonanceKnob > 15 ? resonanceKnob - 15 : 0;   /* 1 = LP+BP, 2 = BP */
-    if (mode) resonanceKnob = 15;
+    gtKnobZone[sid] = resonanceKnob;
+    if (resonanceKnob > 15) resonanceKnob = 15;
     int cutDelta = cutoffKnob - gtKnobCut[sid];
     int resDelta = resonanceKnob - gtKnobRes[sid];
     gtKnobCut[sid] = cutoffKnob;
@@ -1279,9 +1307,7 @@ int gt_set_live_filter_offset(int sid, int cutoffKnob, int resonanceKnob, int re
             else { f->filterctrl = newCtrl; gtShiftRes[sid] += resDelta; }
         }
     }
-    gtLiveFilterType[sid] = mode == 1 ? 0x30 : mode == 2 ? 0x20 : 0;
-    buildCutoffMap(sid);   /* after the mode: scream squeezes the cutoff range */
-    gtLiveResonanceOffset[sid] = gtKnobRes[sid] - gtShiftRes[sid];
+    applyLiveFilter(sid);
     return recordedPattern;
 }
 

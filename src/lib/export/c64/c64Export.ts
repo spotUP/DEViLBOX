@@ -53,6 +53,13 @@ export async function exportC64Prg(): Promise<{ prg: Uint8Array; warnings: strin
   return { prg, warnings: [...live.warnings, ...g.lossy.map((l) => `Not carried to GoatTracker: ${l}`)] };
 }
 
+/** Export warning while the song plays on the SID3 core: real hardware and the C64 player only have the SID. */
+export function sid3ExportWarnings(): string[] {
+  return useGTUltraStore.getState().chipEngine === 'sid3'
+    ? ['This song plays on the SID3 core here. The exported player runs on a real SID, so filter, resonance and drive sound different.']
+    : [];
+}
+
 /** The song the GoatTracker Ultra engine holds, saved by the worklet (gsong.c savesong). */
 export function engineSng(engine: GTUltraEngine): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
@@ -97,7 +104,7 @@ export async function exportC64PrgFromGoatTracker(): Promise<{ prg: Uint8Array; 
   // gsong.c: multiplier 0 is the half-rate (25/30 Hz) setting.
   const hz = (t.ntsc ? 60 : 50) * (t.multiplier || 0.5);
   const prg = buildC64Prg(await packGoatTrackerSng(sng), song.name, song.author, c64Message(song.name, song.author, romScrollText('')), { hz, ntsc: t.ntsc });
-  return { prg, warnings: [] };
+  return { prg, warnings: sid3ExportWarnings() };
 }
 
 /** A PSID/RSID file is loaded (the original file, or the PSID a SID-Wizard grid edit rewrote). */

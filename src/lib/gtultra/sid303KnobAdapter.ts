@@ -16,7 +16,7 @@
  * write every set on it (sid303SetsOnChip), heard from the next note. Controls with no SID equivalent stay disabled.
  */
 import { DEFAULT_TB303, type TB303Config } from '@typedefs/instrument';
-import { useGTUltraStore } from '@/stores/useGTUltraStore';
+import { useGTUltraStore, type GTChipEngine } from '@/stores/useGTUltraStore';
 import { getSid303, installSid303, setSid303Knob, sid303SetsOnChip, type Sid303Config } from './sid303';
 import { DEFAULT_DEVILFISH, type DevilFishConfig } from './sid303DevilFish';
 import { DEFAULT_ACID, type AcidConfig, type AcidPassBand } from './sid303AcidModes';
@@ -61,11 +61,24 @@ export function sid303SelfOsc(resonance: number): { level: number; wave: number 
   return { level: Math.max(1, Math.min(15, Math.round(t * 15))), wave: resonance >= SID303_SELF_OSC_GRIT_FROM ? 0x14 : 0x10 };
 }
 
-/** Knob 0..1 -> engine value: cutoff in centi-octaves (-300..300), resonance nibble offset -15..15 or 16 / 17 (mode). */
-export function sid303VoiceOffset(key: Sid303VoiceKnob, value: number): number {
+/** SID3 resonance zone above the nibble offsets: 16 + 0..255 = resonance 64..255, 16 + 256..510 = full resonance + drive. */
+export const SID303_SID3_ZONE_BASE = 16, SID303_SID3_ZONE_SPAN = 510;
+
+/**
+ * Knob 0..1 -> engine value: cutoff in centi-octaves (-300..300), resonance nibble offset -15..15 below the top
+ * 30%. The top 30% differs per engine: SID 16 / 17 (squelch / scream filter type), SID3 16 + 0..510 (resonance up
+ * to the SID3 peak over 0.7..0.9, then drive over 0.9..1).
+ */
+export function sid303VoiceOffset(key: Sid303VoiceKnob, value: number, chip: GTChipEngine = 'sid'): number {
   const k = Math.max(0, Math.min(1, value));
   if (key === 'cutoff') return Math.round((k - 0.5) * 2 * CUTOFF_CENTI_OCT);
   if (key === 'tuning') return Math.round((k - 0.5) * 2 * TONE_CENTS);
+  if (chip === 'sid3' && k >= RES_LIFT_TOP) {
+    const half = SID303_SID3_ZONE_SPAN / 2;
+    const amount = k < RES_SCREAM_FROM ? ((k - RES_LIFT_TOP) / (RES_SCREAM_FROM - RES_LIFT_TOP)) * half
+      : half + ((k - RES_SCREAM_FROM) / (1 - RES_SCREAM_FROM)) * half;
+    return SID303_SID3_ZONE_BASE + Math.round(amount);
+  }
   if (k >= RES_SCREAM_FROM) return SID303_RESONANCE_SCREAM;
   if (k >= RES_LIFT_TOP) return SID303_RESONANCE_SQUELCH;
   return k <= 0.5 ? Math.round((k - 0.5) * 30) : Math.round(((k - 0.5) / (RES_LIFT_TOP - 0.5)) * 15);
@@ -107,11 +120,30 @@ export function setSid303VoiceKnob(sid: number, key: Sid303VoiceKnob, value: num
   const k = knobs[sid];
   if (!k) return;
   k[key] = Math.max(0, Math.min(1, value));
-  const { engine, recordMode, playing } = useGTUltraStore.getState();
+  const { engine, recordMode, playing, chipEngine } = useGTUltraStore.getState();
   if (key === 'tuning') { engine?.setLiveTune(sid, sid303VoiceOffset('tuning', k.tuning)); return; }
-  engine?.setLiveFilterOffset(sid, sid303VoiceOffset('cutoff', k.cutoff), sid303VoiceOffset('resonance', k.resonance), recordMode && playing);
+  engine?.setLiveFilterOffset(sid, sid303VoiceOffset('cutoff', k.cutoff), sid303VoiceOffset('resonance', k.resonance, chipEngine), recordMode && playing);
   const osc = sid303SelfOsc(k.resonance);
   engine?.setLiveSelfOsc(sid, osc.level, osc.wave);
+}
+
+/**
+ * Switch the song's sound chip core. The resonance knob's top zone means different things per engine, so every
+ * chip's knobs are sent again. The engine flag lives in the .sng (gsong.c block 0x9d); the project keeps the song
+ * as .sng bytes taken at load, so they are refreshed here or a project save / autosave would drop the switch.
+ */
+export async function setSid303ChipEngine(chip: GTChipEngine): Promise<void> {
+  const store = useGTUltraStore.getState();
+  store.setChipEngine(chip);
+  for (let sid = 0; sid < knobs.length; sid++) setSid303VoiceKnob(sid, 'cutoff', knobs[sid].cutoff);
+  const { engine } = store;
+  if (!engine) return;
+  const [{ engineSng }, { useFormatStore }, { useProjectStore }] = await Promise.all([
+    import('@/lib/export/c64/c64Export'), import('@/stores/useFormatStore'), import('@/stores/useProjectStore'),
+  ]);
+  const sng = await engineSng(engine);
+  useFormatStore.setState({ goatTrackerData: sng });
+  useProjectStore.getState().markAsModified();
 }
 
 const PASS_BAND_MIX: Record<AcidPassBand, number> = { low: 0, lowBand: 0.5, band: 1 };

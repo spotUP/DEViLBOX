@@ -417,8 +417,8 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
       const { useGTUltraStore } = await import('@/stores/useGTUltraStore');
       const engine = useGTUltraStore.getState().engine;
       if (engine) {
-        const { engineSng } = await import('./c64/c64Export');
-        return { data: await engineSng(engine), filename: `${baseName}.sng`, warnings: [] };
+        const { engineSng, sid3ExportWarnings } = await import('./c64/c64Export');
+        return { data: await engineSng(engine), filename: `${baseName}.sng`, warnings: sid3ExportWarnings() };
       }
       return { data: new Uint8Array(s.goatTrackerData!.slice(0)), filename: `${baseName}.sng`, warnings: [] };
     } },

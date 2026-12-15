@@ -502,7 +502,7 @@ void playroutine(GTOBJECT *gt)
 				gt->sidreg[i][0x17] = (unsigned char)(((res < 0 ? 0 : res > 15 ? 15 : res) << 4) | (gt->filterInfo[i].filterctrl & 0x0f));
 				if (gtLiveFilterType[i]) type = (unsigned char)((type & ~0x70) | gtLiveFilterType[i]);
 				/* lift past nibble 15 (set already at full resonance): the extra knob travel is the squelch, not dead */
-				else if (res > 15 && gtLiveResonanceOffset[i] > 0 && (type & 0x70) == 0x10) type = (unsigned char)(type | 0x20);
+				else if (!sid_engine && res > 15 && gtLiveResonanceOffset[i] > 0 && (type & 0x70) == 0x10) type = (unsigned char)(type | 0x20);
 				gt->sidreg[i][0x18] = type | gt->masterfader;
 			}
 		}
