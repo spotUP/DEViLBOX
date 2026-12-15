@@ -41,11 +41,21 @@ docs/FORMAT_COMMAND_STREAM_GRID.md. Test file: public/data/songs/mdx/1943kaia.md
    period=b0, pan=b1, extra bytes for 3+ byte commands 0xF3/0xF5/0xEC..0xEA) and a carrier encoder
    that re-emits the stream with fixed-up repeat/loop offsets. Edited cells with no note byte today
    are reported as "not saved" warnings.
+   Status 2026-12-15: not started (budget went to stage 4, which had to come first: the encoder needs the correct
+   command table). Next: per channel, keep the command list from parseChannel (offset, length, tick) and re-emit the
+   stream: non-note commands verbatim, note/rest runs regenerated from the grid between them, F5/F4/F1 offsets
+   recomputed from the new positions. Unedited channels copied byte-for-byte so 1943kaia.mdx stays byte-exact.
 3. [open] Move the decoder to C++/wasm (memory rule "Importers are C++ in wasm"): command-length
    table + carrier decode in the MDXmini wasm module, TS only calls it.
-4. [open] Parser correctness seen while reading (not touched, would move playback/grid): repeat
-   offsets read little-endian (MDX is big-endian), 0x80 treated as rest (it is note o0d+, rests are
-   0x00-0x7F), notes above grid note 96 clamped (top MDX octave not editable).
+4. [done 2026-12-15] Parser correctness. Root cause was wider than the three bugs: MDXParser.ts used a made-up
+   command table and a little-endian header, so stage 1 cell addresses pointed into the offset table, not at notes
+   (the stage-1 test passed only because parser and patcher agreed with each other). Now per MDXmini mdxfile.c +
+   mdxmml_ym2151.c: header title to 0D 0A 1A, PDX name to 00, big-endian voice/track offsets, 9 tracks or 16 with E8;
+   command operand lengths from the MDXmini table; F5/F4/F1 big-endian signed jumps (F5/F1 target = after+off,
+   F4 = after+off+2); 0x80 is note o0 d+; grid base +4 (o4c = C-4), only o8 c..d (0xDD-0xDF) above the grid and
+   left without a cell address. Tests in mdxNoteEdit.test.ts (first note 0xB4 at 0x68; every address is a note byte;
+   0x80 decode / 96 encode). Not exercised by a real file: repeats (1943kaia.mdx has no F6/F5, the only MDX on disk).
+   Instruments still come from FE register writes, not the voice block at voiceDataOffset (open).
 
 Typed-note rule (docs/FORMAT_TYPED_NOTE_GRID.md): MDX has no tracker editor (MML compiled by MXDRV
 tools); notes are the MML note numbers with a constant +36 base, no transpose is folded into cells.

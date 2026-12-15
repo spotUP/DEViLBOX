@@ -158,7 +158,7 @@ interface MDXNoteEvent {
   duration: number; // in ticks
   voice: number;    // current voice/tone number
   volume: number;   // current volume 0-15
-  offset: number;   // file offset of the 0x81-0xDF note byte (the byte a pitch edit rewrites)
+  offset: number;   // file offset of the 0x80-0xDF note byte (the byte a pitch edit rewrites); -1 = above the grid
 }
 
 interface MDXTempoEvent {
@@ -171,12 +171,6 @@ type MDXEvent = MDXNoteEvent | MDXTempoEvent;
 
 // ── Channel Command Parser ────────────────────────────────────────────────────
 
-interface RepeatEntry {
-  startPos: number;   // byte offset of loop start
-  count: number;      // remaining iterations
-  escapeOffset: number; // offset for escape command
-}
-
 interface ChannelParseResult {
   events: MDXEvent[];
   totalTicks: number;
@@ -184,10 +178,9 @@ interface ChannelParseResult {
   loopTick: number; // tick where loop-back occurs (-1 if none)
 }
 
-function parseChannel(
-  buf: Uint8Array, startOffset: number, endOffset: number,
-  _dataBaseOffset: number, channelIdx: number,
-): ChannelParseResult {
+// Command layout per MDXmini mdxmml_ym2151.c (vendored, wasm/chip-players/mdxmini-wasm/src): 0x00-0x7F rest (n+1
+// ticks), 0x80-0xDF note (0x80 = o0 d+) + 1 duration byte, 0xE7-0xFF control commands with big-endian 16-bit operands.
+function parseChannel(buf: Uint8Array, startOffset: number, channelIdx: number): ChannelParseResult {
   const events: MDXEvent[] = [];
   const voiceRegisters = new Map<number, OPMVoice>();
   let pos = startOffset;
@@ -195,216 +188,85 @@ function parseChannel(
   let currentVoice = 0;
   let currentVolume = 8;
   let loopTick = -1;
+  // Tick each command offset was first reached at, so the F1 loop target maps to a tick.
+  const tickAt = new Map<number, number>();
 
   // For OPM register write tracking
   let currentRegVoice = emptyOPMVoice();
   let lastVoiceFromRegs = -1; // track when register writes define a voice
 
-  const repeatStack: RepeatEntry[] = [];
+  // MXDRV repeat counters, one per nesting level (F6 sets, F5 decrements, F4 leaves on the last pass).
+  const loopCounters: number[] = [];
 
-  const safeRead = (): number => {
-    if (pos >= endOffset || pos >= buf.length) return 0xF1; // return benign nop-like
-    return buf[pos++];
-  };
-
-  const safeReadSigned16LE = (): number => {
-    if (pos + 1 >= buf.length) { pos += 2; return 0; }
-    const lo = buf[pos++];
-    const hi = buf[pos++];
-    const val = lo | (hi << 8);
-    return val >= 0x8000 ? val - 0x10000 : val;
-  };
+  const at = (i: number): number => (i < buf.length ? buf[i] : 0);
+  const s16 = (i: number): number => { const v = (at(i) << 8) | at(i + 1); return v >= 0x8000 ? v - 0x10000 : v; };
 
   let safety = 0;
   const MAX_COMMANDS = 500000;
 
-  while (pos < endOffset && pos < buf.length && safety++ < MAX_COMMANDS) {
-    const cmd = safeRead();
+  while (pos < buf.length && safety++ < MAX_COMMANDS) {
+    if (!tickAt.has(pos)) tickAt.set(pos, tick);
+    const cmd = buf[pos];
 
-    // Duration value (0x00-0x7F): extend previous note/rest
-    if (cmd <= 0x7F) {
-      tick += cmd + 1;
+    if (cmd <= 0x7F) { tick += cmd + 1; pos += 1; continue; } // rest
+
+    if (cmd <= 0xDF) { // note
+      const dur = at(pos + 1) + 1;
+      const midiNote = cmd - 0x80 + MDX_NOTE_BASE;
+      events.push({ type: 'note', tick, note: Math.min(96, midiNote), duration: dur, voice: currentVoice, volume: currentVolume,
+        offset: midiNote <= 96 ? pos : -1 });
+      tick += dur;
+      pos += 2;
       continue;
     }
 
-    // Note/rest commands (0x80-0xDF)
-    if (cmd >= 0x80 && cmd <= 0xDF) {
-      if (cmd === 0x80) {
-        // Rest
-        const dur = safeRead();
-        tick += dur + 1;
-      } else {
-        // Note on: cmd 0x81-0xDF
-        const noteVal = cmd - 0x80;
-        const offset = pos - 1;
-        const dur = safeRead();
-        // Map MDX note value to MIDI: octave = floor(noteVal/12), semi = noteVal%12
-        // MDX note 1 = O0 C#, note 12 = O1 C, etc.
-        // MIDI note: noteVal + 36 gives roughly the right range (O3 = middle)
-        const midiNote = Math.max(1, Math.min(96, noteVal + 36));
-        events.push({
-          type: 'note',
-          tick,
-          note: midiNote,
-          duration: dur + 1,
-          voice: currentVoice,
-          volume: currentVolume,
-          offset,
-        });
-        tick += dur + 1;
-      }
-      continue;
-    }
-
-    // Control commands (0xE0-0xFF)
+    let follower: number;
     switch (cmd) {
-      case 0xFF: { // Set tempo
-        const tempoVal = safeRead();
-        events.push({ type: 'tempo', tick, tempo: tempoVal });
-        break;
-      }
-      case 0xFE: { // Set OPM register
-        const reg = safeRead();
-        const data = safeRead();
-        // Track register writes for voice extraction
-        applyRegisterWrite(currentRegVoice, reg, data, channelIdx & 0x07);
-        // If this looks like the last register in a voice definition (0xE0+ range),
-        // save the voice
+      case 0xFF: events.push({ type: 'tempo', tick, tempo: at(pos + 1) }); follower = 1; break;
+      case 0xFE: { // OPM register write
+        const reg = at(pos + 1);
+        applyRegisterWrite(currentRegVoice, reg, at(pos + 2), channelIdx & 0x07);
         if (reg >= 0xE0) {
-          const voiceClone: OPMVoice = {
-            algorithm: currentRegVoice.algorithm,
-            feedback: currentRegVoice.feedback,
-            pms: currentRegVoice.pms,
-            ams: currentRegVoice.ams,
-            operators: currentRegVoice.operators.map(op => ({ ...op })),
-          };
           lastVoiceFromRegs++;
-          voiceRegisters.set(lastVoiceFromRegs, voiceClone);
+          voiceRegisters.set(lastVoiceFromRegs, { ...currentRegVoice, operators: currentRegVoice.operators.map(op => ({ ...op })) });
         }
+        follower = 2;
         break;
       }
-      case 0xFD: { // Set voice/tone number
-        currentVoice = safeRead();
-        if (!voiceRegisters.has(currentVoice)) {
-          voiceRegisters.set(currentVoice, emptyOPMVoice());
-        }
-        currentRegVoice = emptyOPMVoice(); // reset for next register group
+      case 0xFD:
+        currentVoice = at(pos + 1);
+        if (!voiceRegisters.has(currentVoice)) voiceRegisters.set(currentVoice, emptyOPMVoice());
+        currentRegVoice = emptyOPMVoice();
+        follower = 1;
+        break;
+      case 0xFB: { const v = at(pos + 1); if (v < 0x80) currentVolume = v & 0x0F; follower = 1; break; }
+      case 0xFA: if (currentVolume > 0) currentVolume--; follower = 0; break;
+      case 0xF9: if (currentVolume < 15) currentVolume++; follower = 0; break;
+      case 0xF6: loopCounters.push(at(pos + 1)); follower = 2; break;
+      case 0xF5: { // repeat end: jump back by the signed offset until the counter runs out
+        const top = loopCounters.length - 1;
+        if (top >= 0 && --loopCounters[top] > 0) { pos = pos + 3 + s16(pos + 1); continue; }
+        loopCounters.pop();
+        follower = 2;
         break;
       }
-      case 0xFC: { // Set pan
-        safeRead(); // pan value (ignored for pattern data)
+      case 0xF4: { // repeat break: leave on the last pass, past the matching F5
+        const top = loopCounters.length - 1;
+        if (top >= 0 && loopCounters[top] === 1) { loopCounters.pop(); pos = pos + 5 + s16(pos + 1); continue; }
+        follower = 2;
         break;
       }
-      case 0xFB: { // Set volume
-        currentVolume = safeRead() & 0x0F;
-        break;
-      }
-      case 0xFA: { // Decrease volume
-        if (currentVolume > 0) currentVolume--;
-        break;
-      }
-      case 0xF9: { // Increase volume
-        if (currentVolume < 15) currentVolume++;
-        break;
-      }
-      case 0xF8: { // Staccato gate time
-        safeRead();
-        break;
-      }
-      case 0xF7: { // Portamento
-        safeRead(); // duration
-        safeReadSigned16LE(); // target offset (signed 16-bit)
-        break;
-      }
-      case 0xF6: { // Repeat start
-        const count = safeRead();
-        const escOff = safeReadSigned16LE();
-        repeatStack.push({
-          startPos: pos,
-          count: count - 1,
-          escapeOffset: pos - 2 + escOff, // relative to current position
-        });
-        break;
-      }
-      case 0xF5: { // Repeat end
-        if (repeatStack.length > 0) {
-          const top = repeatStack[repeatStack.length - 1];
-          if (top.count > 0) {
-            top.count--;
-            pos = top.startPos;
-          } else {
-            repeatStack.pop();
-          }
-        }
-        break;
-      }
-      case 0xF4: { // Repeat escape
-        if (repeatStack.length > 0) {
-          const top = repeatStack[repeatStack.length - 1];
-          if (top.count === 0) {
-            pos = top.escapeOffset;
-            repeatStack.pop();
-          }
-        }
-        break;
-      }
-      case 0xF3: { // Detune
-        safeReadSigned16LE();
-        break;
-      }
-      case 0xF2: { // Key-on delay
-        safeRead();
-        break;
-      }
-      case 0xF1: { // LFO
-        safeRead(); // delay
-        safeRead(); // speed
-        safeRead(); // type
-        safeRead(); // depth (2 bytes? spec varies — use 1 byte here)
-        safeRead(); // extra byte
-        break;
-      }
-      case 0xF0: { // Disable LFO
-        break;
-      }
-      case 0xEF: { // LFO (key-on synchronized)
-        safeRead(); safeRead(); safeRead(); safeRead(); safeRead();
-        break;
-      }
-      case 0xEE: { // Extended detune
-        safeRead();
-        break;
-      }
-      case 0xED: { // Sync wait
-        safeRead();
-        break;
-      }
-      case 0xEC: { // Sync send
-        safeRead();
-        break;
-      }
-      case 0xEB: { // OPM noise frequency
-        safeRead();
-        break;
-      }
-      case 0xEA: { // PCM8 mode (ADPCM)
-        break;
-      }
-      case 0xE9: { // Loop back to start
-        loopTick = tick;
-        // Stop parsing to avoid infinite loop
-        pos = endOffset;
-        break;
-      }
-      default: {
-        // 0xE0-0xE8: extended commands — most take 0-2 bytes
-        // Consume conservatively: skip up to 2 bytes for unknown extended commands
-        if (cmd >= 0xE0 && cmd <= 0xE8) {
-          safeRead();
-        }
-        break;
-      }
+      case 0xF1: // data end: 00 = stop; otherwise a loop back to the signed offset
+        if (at(pos + 1) !== 0x00) loopTick = tickAt.get(pos + 3 + s16(pos + 1)) ?? tick;
+        return { events, totalTicks: tick, voiceRegisters, loopTick };
+      case 0xFC: case 0xF8: case 0xF0: case 0xEF: case 0xED: case 0xE9: follower = 1; break;
+      case 0xF7: case 0xEE: case 0xE8: follower = 0; break;
+      case 0xF3: case 0xF2: follower = 2; break;
+      case 0xEC: case 0xEB: case 0xEA: follower = at(pos + 1) === 0x80 || at(pos + 1) === 0x81 ? 1 : 5; break;
+      case 0xE7: follower = at(pos + 1) === 0x00 ? 1 : 2; break;
+      default: return { events, totalTicks: tick, voiceRegisters, loopTick }; // MDXmini stops the track
     }
+    pos += 1 + follower;
   }
 
   return { events, totalTicks: tick, voiceRegisters, loopTick };
@@ -524,7 +386,7 @@ function eventsToPatterns(
         const cell = pat.channels[chIdx].rows[localRow];
         if (cell.note === 0 && ev.note > 0) {
           cell.note = ev.note;
-          noteOffsets.set(`${p}:${localRow}:${chIdx}`, ev.offset);
+          if (ev.offset >= 0) noteOffsets.set(`${p}:${localRow}:${chIdx}`, ev.offset);
           cell.instrument = voiceToInst.get(ev.voice) ?? 1;
           // Volume: MDX 0-15 → tracker 0x10-0x50 (volume column)
           if (ev.volume < 15) {
@@ -576,10 +438,12 @@ function eventsToPatterns(
   return { patterns, bpm, noteOffsets };
 }
 
-const MDX_NOTE_BASE = 36; // grid note = MML note number + 36 (constant base, no transpose: no tracker editor)
+// grid note = MML note number + 4: 0x80 is o0 d+ (D#-0 = grid 4), so MML o4c lands on C-4 (typed-note rule; no tracker
+// editor, so no transpose is folded in). o8 c..d (0xDD-0xDF) sit above grid B-7 and get no cell address.
+const MDX_NOTE_BASE = 4;
 
 /**
- * MDX cell address: one byte, the 0x81-0xDF note command that sounded on the row. A pitch edit rewrites that byte in
+ * MDX cell address: one byte, the 0x80-0xDF note command that sounded on the row. A pitch edit rewrites that byte in
  * place (duration and every other byte kept), so unedited export is the source file and an edit is byte-exact elsewhere.
  * shortcut: rows without a note byte (new note on an empty row, delete, duration) have no place yet; they need the
  * per-channel blockRows carrier encoder (thoughts/shared/plans/2026-12-15-mdx-command-stream-grid.md stage 2).
@@ -596,9 +460,9 @@ function mdxLayout(noteOffsets: Map<string, number>, numChannels: number, numPat
     encodeOverStored: true,
     encodeCell: (cell, stored) => {
       const v = (cell.note ?? 0) - MDX_NOTE_BASE;
-      return v >= 1 && v <= 0x5F ? new Uint8Array([0x80 + v]) : (stored ?? new Uint8Array(1));
+      return v >= 0 && v <= 0x5F ? new Uint8Array([0x80 + v]) : (stored ?? new Uint8Array(1));
     },
-    decodeCell: (bytes) => ({ ...emptyCell(), note: bytes[0] > 0x80 && bytes[0] <= 0xDF ? Math.min(96, bytes[0] - 0x80 + MDX_NOTE_BASE) : 0 }),
+    decodeCell: (bytes) => ({ ...emptyCell(), note: bytes[0] >= 0x80 && bytes[0] <= 0xDF ? Math.min(96, bytes[0] - 0x80 + MDX_NOTE_BASE) : 0 }),
     getCellFileOffset: (pattern, row, channel) => noteOffsets.get(`${pattern}:${row}:${channel}`) ?? -1,
   };
 }
@@ -608,119 +472,58 @@ function mdxLayout(noteOffsets: Map<string, number>, numChannels: number, numPat
 interface MDXHeader {
   title: string;
   pdxFilename: string;
-  toneDataOffset: number; // byte offset where tone/channel data begins
-  channelOffsets: number[]; // per-channel data offsets relative to toneDataOffset
+  voiceDataOffset: number; // absolute file offset of the voice block
+  channelStarts: number[]; // absolute file offset of each track's command stream
   numChannels: number;
 }
 
-function parseHeader(buf: Uint8Array): MDXHeader {
-  // Read title (null-terminated Shift-JIS)
-  const { text: title, nextOff: afterTitle } = readShiftJISString(buf, 0);
-
-  // Read PDX filename (null-terminated, followed by 0x0D 0x0A)
+/**
+ * Header as MDXmini mdxfile.c reads it: title up to 0D 0A 1A, PDX name up to 00, then (base = next byte) a big-endian
+ * voice-block offset and one big-endian offset per track, all relative to base. 9 tracks (8 FM + ADPCM), or 16 when
+ * track A starts with E8 (PCM8 mode). Returns null when the file does not have that shape.
+ */
+function parseHeader(buf: Uint8Array): MDXHeader | null {
+  let titleEnd = -1;
+  for (let i = 0; i + 2 < buf.length; i++) {
+    if (buf[i] === 0x0D && buf[i + 1] === 0x0A && buf[i + 2] === 0x1A) { titleEnd = i; break; }
+  }
+  if (titleEnd < 0) return null;
+  let pos = titleEnd + 3;
   let pdxFilename = '';
-  let pos = afterTitle;
-  while (pos < buf.length && buf[pos] !== 0x00) {
-    if (buf[pos] >= 0x20 && buf[pos] <= 0x7E) {
-      pdxFilename += String.fromCharCode(buf[pos]);
-    }
-    pos++;
+  while (pos < buf.length && buf[pos] !== 0x00) pdxFilename += String.fromCharCode(buf[pos++]);
+  const base = pos + 1;
+  const be16 = (i: number): number => (buf[i] << 8) | buf[i + 1];
+  if (base + 4 > buf.length) return null;
+  const voiceDataOffset = base + be16(base);
+  const first = base + be16(base + 2);
+  if (voiceDataOffset > buf.length || first >= buf.length) return null;
+  const numChannels = buf[first] === 0xE8 ? 16 : 9;
+  if (base + 2 + numChannels * 2 > buf.length) return null;
+  const channelStarts: number[] = [];
+  for (let i = 0; i < numChannels; i++) {
+    const off = base + be16(base + 2 + i * 2);
+    if (off > buf.length) return null;
+    channelStarts.push(off);
   }
-  if (pos < buf.length && buf[pos] === 0x00) pos++;
-  // Skip optional 0x0D 0x0A
-  if (pos < buf.length && buf[pos] === 0x0D) pos++;
-  if (pos < buf.length && buf[pos] === 0x0A) pos++;
-
-  const toneDataOffset = pos;
-
-  // Read channel offset table: uint16 LE offsets
-  // Detect number of channels: read offsets until we find one that points
-  // to or before current reading position (indicating data start, not an offset)
-  const offsets: number[] = [];
-  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
-
-  // Maximum possible channels: 9 (8 FM + 1 ADPCM), minimum: 1
-  // Read up to 9 offsets, then validate
-  const maxChannels = Math.min(9, Math.floor((buf.length - pos) / 2));
-  for (let i = 0; i < maxChannels; i++) {
-    if (pos + 1 >= buf.length) break;
-    const off = dv.getUint16(pos, true);
-    offsets.push(off);
-    pos += 2;
-  }
-
-  // Determine actual channel count: valid offsets should all be >= (numChannels * 2)
-  // because they're relative to toneDataOffset and must point past the offset table itself
-  let numChannels = offsets.length;
-  for (let n = offsets.length; n >= 1; n--) {
-    const minValidOffset = n * 2;
-    const allValid = offsets.slice(0, n).every(o => o >= minValidOffset);
-    if (allValid) { numChannels = n; break; }
-  }
-
-  return {
-    title,
-    pdxFilename: pdxFilename.trim(),
-    toneDataOffset,
-    channelOffsets: offsets.slice(0, numChannels),
-    numChannels,
-  };
+  return { title: readShiftJISString(buf.subarray(0, titleEnd), 0).text, pdxFilename: pdxFilename.trim(), voiceDataOffset, channelStarts, numChannels };
 }
 
 // ── Public API ────────────────────────────────────────────────────────────────
 
-/** Check if a buffer looks like an MDX file. */
+/** Check if a buffer looks like an MDX file (no magic number: the header shape MDXmini accepts). */
 export function isMDXFormat(buffer: ArrayBuffer): boolean {
-  const buf = new Uint8Array(buffer);
-  if (buf.length < 16) return false;
-
-  // MDX has no magic number. Heuristic: find a null byte (end of title) in
-  // the first 256 bytes, then look for plausible channel offsets after the header.
-  let titleEnd = -1;
-  for (let i = 0; i < Math.min(256, buf.length); i++) {
-    if (buf[i] === 0x00) { titleEnd = i; break; }
-  }
-  if (titleEnd < 0) return false;
-
-  // After title null, find PDX name terminator
-  let pdxEnd = -1;
-  for (let i = titleEnd + 1; i < Math.min(titleEnd + 128, buf.length); i++) {
-    if (buf[i] === 0x00) { pdxEnd = i; break; }
-  }
-  if (pdxEnd < 0) return false;
-
-  // After PDX null (and optional 0x0D 0x0A), we should see channel offsets
-  let pos = pdxEnd + 1;
-  if (pos < buf.length && buf[pos] === 0x0D) pos++;
-  if (pos < buf.length && buf[pos] === 0x0A) pos++;
-
-  // Need at least 16 bytes for 8 channel offsets
-  if (pos + 16 > buf.length) return false;
-
-  // Read first offset — should be a reasonable value (>= 16, pointing past offset table)
-  const dv = new DataView(buffer, pos);
-  const firstOff = dv.getUint16(0, true);
-  return firstOff >= 16 && firstOff < buf.length;
+  return parseHeader(new Uint8Array(buffer)) !== null;
 }
 
 /** Parse an MDX file into a TrackerSong with native note data. */
 export function parseMDXFile(buffer: ArrayBuffer): TrackerSong {
   const buf = new Uint8Array(buffer);
-  if (buf.length < 16) throw new Error('Buffer too small for MDX format');
-
   const header = parseHeader(buf);
-  const { title, toneDataOffset, channelOffsets, numChannels } = header;
+  if (!header) throw new Error('Not an MDX file (no 0D 0A 1A title end or bad track offsets)');
+  const { title, channelStarts, numChannels } = header;
 
   // Parse each channel's command stream
-  const channelResults: ChannelParseResult[] = [];
-  for (let ch = 0; ch < numChannels; ch++) {
-    const startOff = toneDataOffset + channelOffsets[ch];
-    // End offset: next channel's start, or end of file
-    const endOff = ch + 1 < numChannels
-      ? toneDataOffset + channelOffsets[ch + 1]
-      : buf.length;
-    channelResults.push(parseChannel(buf, startOff, endOff, toneDataOffset, ch));
-  }
+  const channelResults: ChannelParseResult[] = channelStarts.map((start, ch) => parseChannel(buf, start, ch));
 
   // Collect all unique voices across channels
   const allVoices = new Map<number, OPMVoice>();
