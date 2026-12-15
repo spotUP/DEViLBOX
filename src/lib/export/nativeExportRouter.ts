@@ -553,11 +553,12 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
       const r = exportFurnaceModule({ ...s, instruments: [...withFurnaceDefaults(s.instruments)], chip, ...furnaceSettingsForExport(useProjectStore.getState().metadata) });
       return { data: r.bytes, filename: `${baseName}.fur`, warnings: [`${s.format} files stay read-only: your edits are saved as a Furnace module for the ${chip.name}.`, ...r.warnings] };
     } },
-  // Every song the Furnace loader opened (.fur, DefleMask .dmf, FamiTracker .ftm .0cc .dnm) goes out as a real .fur from
-  // Furnace's own writer with the grid, order and instrument edits; nothing writes .dmf or FamiTracker modules back.
+  // Every song the Furnace loader opened (.fur, DefleMask .dmf, FamiTracker .ftm .0cc .dnm) goes out through Furnace's own
+  // writer with the grid, order and instrument edits: .fur as .fur, .dmf as .dmf (saveDMF), FamiTracker as .fur (Furnace
+  // has no FamiTracker writer).
   { id: 'furnaceFile', matches: (s) => !!s.furnaceNative && !!s.furnaceFileData,
     run: async (s, baseName) => {
-      const { saveEditedFurFileWasm, saveFurFileWasm, loadFurFileWasm } = await import('@lib/import/wasm/FurnaceFileOps');
+      const { saveEditedFurFileWasm, saveFurFileWasm, loadFurFileWasm, saveDmfFileWasm } = await import('@lib/import/wasm/FurnaceFileOps');
       const source = s.furnaceFileData!;
       const { instrumentsFromLoaded, isDMFFile } = await import('@lib/import/parsers/FurnaceToSong');
       const { furnaceIns2 } = await import('./furnaceInstrumentFiles');
@@ -575,14 +576,21 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
       const fur = new Uint8Array(await saveEditedFurFileWasm(source.slice(0), s.furnaceNative!, instruments));
       const famiTracker = isFamiTrackerModule(source);
       const dmf = isDMFFile(source);
-      const isFur = !famiTracker && !dmf;
-      // No edit changed what Furnace writes: an unedited .fur is the file it came from (another Furnace version's writer
-      // or compression level would differ byte-wise from this one's).
-      if (isFur && fur.length === unedited.length && fur.every((b, k) => b === unedited[k])) {
-        return { data: new Uint8Array(source.slice(0)), filename: `${baseName}.fur`, warnings: [] };
+      // No edit changed what Furnace writes: an unedited .fur/.dmf is the file it came from (another Furnace version's
+      // writer, compression level or DefleMask file version would differ byte-wise from this one's).
+      if (!famiTracker && fur.length === unedited.length && fur.every((b, k) => b === unedited[k])) {
+        return { data: new Uint8Array(source.slice(0)), filename: `${baseName}.${dmf ? 'dmf' : 'fur'}`, warnings: [] };
       }
-      const from = famiTracker ? 'FamiTracker modules' : dmf ? 'DefleMask modules' : '';
-      return { data: fur, filename: `${baseName}.fur`, warnings: from ? [`${from} have no writer yet: your song is saved as a Furnace module (.fur), which Furnace and DEViLBOX open.`] : [] };
+      // The edited song is still loaded in the engine: DefleMask's own format when saveDMF can hold it, else the .fur.
+      if (dmf) {
+        try {
+          const { bytes, warnings } = await saveDmfFileWasm();
+          return { data: new Uint8Array(bytes), filename: `${baseName}.dmf`, warnings };
+        } catch (e) {
+          return { data: fur, filename: `${baseName}.fur`, warnings: [`${(e as Error).message}: your song is saved as a Furnace module (.fur), which Furnace and DEViLBOX open.`] };
+        }
+      }
+      return { data: fur, filename: `${baseName}.fur`, warnings: famiTracker ? ['FamiTracker modules have no writer yet: your song is saved as a Furnace module (.fur), which Furnace and DEViLBOX open.'] : [] };
     } },
   // A Furnace song without Neo Geo voices has no module writer: say so rather than hand back the unedited original.
   { id: 'furNoWriter', matches: (s) => !!s.furnaceNative,
