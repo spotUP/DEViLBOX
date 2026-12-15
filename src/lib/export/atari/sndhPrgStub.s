@@ -16,7 +16,17 @@ oldtc:  dc.l    0
 busy:   dc.b    0
         even
 
-main:   pea     msg(pc)
+main:   move.l  4(sp),a0        ; basepage
+        movea.l 24(a0),a1       ; p_bbase
+        adda.l  28(a0),a1       ; + p_blen: end of the program
+        lea     $1000(a1),sp    ; own 4 KB stack past BSS (the TOS stack sits at the TPA top)
+        move.l  sp,d0
+        sub.l   a0,d0
+        move.l  d0,-(sp)
+        move.l  a0,-(sp)
+        move.l  #$4a0000,-(sp)  ; Mshrink: give the rest of the TPA back so the driver's Malloc works
+        trap    #1              ; no pop: sp is fresh and Pterm0 ends the program
+        pea     msg(pc)
         move.w  #9,-(sp)        ; Cconws
         trap    #1
         addq.l  #6,sp
@@ -83,6 +93,6 @@ keep:   move.w  d0,(a0)
 out:    movem.l (sp)+,d0-a6
         rte
 
-msg:    dc.b    27,"E","DEViLBOX SNDH player",13,10,"Press a key to stop.",13,10,0
+msg:    dc.b    27,"E","DEViLBOX ST",13,10,0 ; short: the runner stays 254 bytes
         even
 sndh:

@@ -21,8 +21,11 @@ describe('SNDH -> Atari ST .prg', () => {
       expect(dv.getUint16(0)).toBe(0x601a);
       const textLen = dv.getUint32(2);
       expect(textLen % 2).toBe(0);
-      expect(dv.getUint32(14)).toBe(SNDH_WORK_BSS); // driver work memory past the file
+      expect(dv.getUint32(10)).toBe(SNDH_WORK_BSS); // ph_blen: driver work memory past the file, cleared by TOS
+      expect(dv.getUint32(14)).toBe(0); // ph_slen: no symbol table, so the relocation long follows TEXT
       expect(prg.length).toBe(28 + textLen + 4);
+      // Runner gives the TPA back (Mshrink, $4A) before SNDH init, or a driver's GEMDOS Malloc returns 0 and it writes to $0.
+      expect(Buffer.from(prg.subarray(28, 28 + 254)).includes(Buffer.from([0x2f, 0x3c, 0x00, 0x4a, 0x00, 0x00, 0x4e, 0x41]))).toBe(true);
       expect(dv.getUint32(28 + textLen)).toBe(0); // no relocation
       expect(dv.getUint16(28 + 4)).toBe(info.rateHz);
       expect(dv.getUint16(28 + 6)).toBe(info.defaultSubtune);
