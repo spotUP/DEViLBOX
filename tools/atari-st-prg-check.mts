@@ -17,6 +17,7 @@
 // engine) gives a tone-period change list, at least one channel's Hatari change list matches its first 24 entries
 // (>= 90%), Hatari sampled per play-call burst or on psgplay's 1/50 s grid, whichever matches better. Not every channel: timer effects (SID, sync-buzzer) rewrite tone registers between play calls, and the
 // two emulators' timers interleave those writes differently.
+// [N/A DMA-only]: an STE (FLAG e) song that plays at its rate but leaves the YM static (DMA sound only); not a fail.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -47,7 +48,7 @@ const ST_CLOCK = 8010000;
 const PLAY_AT = 254 + 8; // runner length + SNDH play entry
 const CHANGES = 24;
 
-interface Verdict { pass: boolean; inputHash: string; rateHz: number; measuredHz: number; writes: number; toneValues: number; volValues: number; lateWrites: number; ref: string; note?: string }
+interface Verdict { pass: boolean; na?: boolean; inputHash: string; rateHz: number; measuredHz: number; writes: number; toneValues: number; volValues: number; lateWrites: number; ref: string; note?: string }
 interface Psgplay {
   _malloc(n: number): number; _free(p: number): void;
   _psgplay_wasm_load(p: number, n: number, track: number, sampleRate: number): number;
@@ -97,7 +98,8 @@ function hatari(prgPath: string, dir: string, machine: string[]): { out: string;
 }
 
 /** `reference`: psgplay's tone change lists for the same song, or null when no reference engine plays the format. */
-function check(prg: Uint8Array, rateHz: number, reference: () => number[][] | null, machine: string[] = []): Verdict {
+/** `dma`: the song asks for an STE (SNDH FLAG e, DMA sound). */
+function check(prg: Uint8Array, rateHz: number, reference: () => number[][] | null, machine: string[] = [], dma = false): Verdict {
   const inputHash = createHash('sha1').update(prg).digest('hex').slice(0, 12);
   const dir = mkdtempSync(path.join(tmpdir(), 'stprg-'));
   try {
@@ -150,7 +152,10 @@ function check(prg: Uint8Array, rateHz: number, reference: () => number[][] | nu
     const halted = /halt|double bus/i.test(out);
     const pass = Number.isFinite(startVbl) && Math.abs(measuredHz - rateHz) <= rateHz * 0.1 && (tone.size >= 2 || vol.size >= 3)
       && late > 0 && !halted && (!shares.length || Math.max(...shares) >= 0.9);
-    return { pass, inputHash, rateHz, measuredHz: Number(measuredHz.toFixed(1)), writes: n, toneValues: tone.size, volValues: vol.size, lateWrites: late, ref, ...(halted ? { note: 'CPU halted' } : {}) };
+    // Not applicable (owner 2026-12-15): an STE song played at its rate whose YM stays static plays through DMA sound
+    // only, which the YM trace cannot judge (crazy_q/dma/knobhead).
+    const na = !pass && dma && Number.isFinite(startVbl) && Math.abs(measuredHz - rateHz) <= rateHz * 0.1 && !halted && tone.size < 2 && vol.size < 3;
+    return { pass, ...(na ? { na } : {}), inputHash, rateHz, measuredHz: Number(measuredHz.toFixed(1)), writes: n, toneValues: tone.size, volValues: vol.size, lateWrites: late, ref, ...(halted ? { note: 'CPU halted' } : {}) };
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
@@ -245,15 +250,15 @@ for (const file of files(SONGS).sort()) {
   const prev = results[rel];
   const sndh = new Uint8Array(readFileSync(file));
   const hash = createHash('sha1').update(packSndhPrg(sndh).prg).digest('hex').slice(0, 12);
-  if (args.includes('--failed') ? !prev || prev.pass : prev?.pass && prev.inputHash === hash && !arg('--only')) continue;
+  if (args.includes('--failed') ? !prev || prev.pass || prev.na : (prev?.pass || prev?.na) && prev.inputHash === hash && !arg('--only')) continue;
   // The machine the song asks for: SNDH FLAG "e" = STE (DMA sound; on a plain ST its $FF89xx writes bus-error), and
   // 4 MB RAM because some rips use fixed buffers above 1 MB (napo/AF_Demo: $239E74).
   const flag = /FLAG([^\0]*)\0/.exec(new TextDecoder('latin1').decode(sndh.subarray(0, 2048)))?.[1] ?? '';
   const v = check(packSndhPrg(sndh).prg, readSndhInfo(sndh).rateHz, () => psgplayLists(sndh, readSndhInfo(sndh).defaultSubtune),
-    ['--memsize', '4', ...(flag.includes('e') ? ['--machine', 'ste'] : [])]);
+    ['--memsize', '4', ...(flag.includes('e') ? ['--machine', 'ste'] : [])], flag.includes('e'));
   results[rel] = v;
   writeFileSync(RESULTS, JSON.stringify(results, null, 2) + '\n');
-  if (!v.pass) failed++;
-  console.log(`${v.pass ? '[OK]' : '[FAIL]'} ${rel} rate=${v.rateHz} measured=${v.measuredHz} writes=${v.writes} tone=${v.toneValues} vol=${v.volValues} late=${v.lateWrites} ref=${v.ref}${v.note ? ' ' + v.note : ''}`);
+  if (!v.pass && !v.na) failed++;
+  console.log(`${v.pass ? '[OK]' : v.na ? '[N/A DMA-only]' : '[FAIL]'} ${rel} rate=${v.rateHz} measured=${v.measuredHz} writes=${v.writes} tone=${v.toneValues} vol=${v.volValues} late=${v.lateWrites} ref=${v.ref}${v.note ? ' ' + v.note : ''}`);
 }
 process.exit(failed ? 1 : 0);
