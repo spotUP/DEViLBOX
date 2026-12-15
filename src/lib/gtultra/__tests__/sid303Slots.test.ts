@@ -122,6 +122,31 @@ describe('SID 303 sets from older songs', () => {
     expect(Array.from(useGTUltraStore.getState().patternData.get(0)!.data)).toEqual([0x78, made.slot, 0x0a, moved, 0x78, 1, 0x0a, 1, 0x78, made.slot, 3, made.speedPtr]);
   });
 
+  it('Accent Volume: off keeps the old names; on adds one digit, switches the accent effect to command 8 and follows the accent wave program', () => {
+    const off = createSid303(DEFAULT_SID303, 0)!;
+    const offName = useGTUltraStore.getState().instrumentData[off.slot].name;
+    installSid303(off.slot, { ...DEFAULT_SID303, accentVolume: 0 }, 0);
+    expect(useGTUltraStore.getState().instrumentData[off.slot].name).toBe(offName);
+    expect(getSid303(off.slot)!.cfg.accentVolume).toBeUndefined();
+    const on = createSid303({ ...DEFAULT_SID303, accentVolume: 4 / 14 }, 0)!;
+    const names = useGTUltraStore.getState().instrumentData.slice(on.slot, on.slot + 4).map(i => i.name);
+    for (const n of names) expect(n.length).toBeLessThanOrEqual(15);
+    expect(getSid303(on.slot)!.cfg.accentVolume).toBeCloseTo(4 / 14, 5);
+    expect(upgradeSid303Instruments()).toEqual([]);
+    const ins = () => useGTUltraStore.getState().instrumentData;
+    expect(ins().slice(on.slot, on.slot + 4).map(x => x.gatetimer)).toEqual([1, 1, 1, 1]);
+    const accent = sid303AccentCommand(on.slot)!;
+    expect(accent).toEqual({ command: 0x08, data: ins()[on.slot + 1].wavePtr });
+    const faRow = () => { const w = useGTUltraStore.getState().tableData.wave; const r = ins()[on.slot + 1].wavePtr - 1; return [w.left[r], w.right[r]]; };
+    expect(faRow()).toEqual([0xfa, ins()[on.slot + 1].filterPtr]);
+    const data = new Uint8Array([0x78, on.slot, accent.command, accent.data, 0x78, 1, 0x08, 1]);
+    useGTUltraStore.setState({ patternData: new Map([[0, { length: 2, data }]]) });
+    installSid303(on.slot, { ...DEFAULT_SID303, accentVolume: 4 / 14, decay: 1, gateLength: 0.5 }, 0);
+    expect(ins()[on.slot + 1].wavePtr).not.toBe(accent.data);
+    expect(faRow()).toEqual([0xfa, ins()[on.slot + 1].filterPtr]);
+    expect(Array.from(useGTUltraStore.getState().patternData.get(0)!.data)).toEqual([0x78, on.slot, 0x08, ins()[on.slot + 1].wavePtr, 0x78, 1, 0x08, 1]);
+  });
+
   it('a set saved with gatetimer 0x40 and gate-on first wave is reinstalled on load, a current set is left alone', () => {
     const made = createSid303(DEFAULT_SID303, 0)!;
     expect(upgradeSid303Instruments()).toEqual([]); // current patch: nothing to do

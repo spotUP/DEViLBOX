@@ -45,6 +45,9 @@ export interface Sid303Config {
   /** Original 303 gate and slide (Zabutom): gate drops half a step before each new note, stays up into a slid note,
    *  and a note entered with no instrument slides. Absent = the LMan gate (Gate Length knob). See SID303_ORIGINAL_GATETIMER. */
   original?: boolean;
+  /** Accent Volume (0..1, absent or 0 = off): normal notes sustain lower by round(value * 14) SID sustain steps, accents
+   *  keep sustain E. Off leaves every byte as before. See withAccentVolume. */
+  accentVolume?: number;
 }
 
 /**
@@ -210,7 +213,36 @@ export function compileSid303(cfg: Sid303Config, model: SidChipModel, voiceMask 
     slideSpeed: Math.min(0x7fff, Math.round(octave / slideFrames)),
   };
   const shaped = cfg.devilFish ? applyDevilFish(patch, cfg, cfg.devilFish, fps) : patch;
-  return cfg.acid ? applyAcid(shaped, cfg, cfg.acid, fps) : shaped;
+  return withAccentVolume(cfg.acid ? applyAcid(shaped, cfg, cfg.acid, fps) : shaped, accentVolumeSteps(cfg));
+}
+
+/** Accent Volume knob in SID sustain steps (0 = off, 14 = normal notes sustain at 0). */
+export const accentVolumeSteps = (cfg: Sid303Config) => Math.round(Math.max(0, Math.min(1, cfg.accentVolume ?? 0)) * 14);
+/** Minimum decay rate with Accent Volume on: AD $xB falls one envelope step per 3906 cycles, so 40 ms after the attack
+ *  the counter still sits above sustain E (0xEE) and the accent's F6 row (frame 2) can raise the sustain without
+ *  the SID decaying the note to zero (a sustain raised above the counter is never climbed back to). */
+const ACCENT_VOLUME_DECAY = 0x0b;
+/** Wave rows that carry the accent from pattern command 8: FA sets the accent filter program (its row is patched to
+ *  the accent filter pointer at install, unknown before), F6 raises the sustain. Command A only moves the filter
+ *  pointer and a row holds one command, so command A cannot carry the volume. */
+export const ACCENT_VOLUME_PREFIX = 2;
+/**
+ * Accent Volume: the amplitude accent. Normal voices sustain `steps` lower; accents keep their SR. Every voice decays
+ * at rate B or slower to that level. The accent instrument's wave program starts with FA <accent filter> / F6 <accent SR>, so
+ * pattern command 8 pointing at it turns a normal note into the accent (filter and volume), and the accent instrument plays the same rows.
+ * The gatetimer goes to $01 (hard restart, sid303Gatetimer) so every unslid note re-attacks: a higher sustain needs a gate edge.
+ * shortcut: the two prefix rows move a Gate Length < 1 gate-off two frames later on the accent instrument; and command 8 on a held
+ * (slot + 2) note plays the unheld accent rows. Upgrade to a held accent target when the 8 carrier is used on slide-out notes.
+ */
+function withAccentVolume(patch: Sid303Patch, steps: number): Sid303Patch {
+  if (!steps) return patch;
+  const voices = patch.voices.map((v, i) => {
+    const ad = (v.ad & 0xf0) | Math.max(v.ad & 0x0f, ACCENT_VOLUME_DECAY);
+    if (i % 2 === 0) return { ...v, ad, sr: (Math.max(0, (v.sr >> 4) - steps) << 4) | (v.sr & 0x0f) };
+    if (i === 3) return { ...v, ad };
+    return { ...v, ad, wave: { ...v.wave, left: [0xfa, 0xf6, ...v.wave.left], right: [0x00, v.sr, ...v.wave.right] } };
+  }) as Sid303Patch['voices'];
+  return { ...patch, voices };
 }
 
 /** Pattern cell for one 303 step: which of the four instruments, and the slide command. */
@@ -224,6 +256,8 @@ export function sid303Step(firstSlot: number, speedPtr: number, step: { accent?:
 
 /** GoatTracker command A: set filter pointer. */
 export const SID303_ACCENT_COMMAND = 0x0a;
+/** GoatTracker command 8: set wave pointer. The accent carrier with Accent Volume on (withAccentVolume). */
+export const SID303_ACCENT_VOLUME_COMMAND = 0x08;
 
 /**
  * Accent as a pattern effect: command A pointing at the accent instrument's filter program, on a note that plays the
@@ -234,17 +268,21 @@ export const SID303_ACCENT_COMMAND = 0x0a;
  * for a slide step or when the set has no accent filter program.
  */
 export function sid303AccentCommand(firstSlot: number, slide = false): { command: number; data: number } | undefined {
-  const data = useGTUltraStore.getState().instrumentData[firstSlot + 1]?.filterPtr ?? 0;
-  return !slide && getSid303(firstSlot) && data ? { command: SID303_ACCENT_COMMAND, data } : undefined;
+  const known = getSid303(firstSlot);
+  const accent = useGTUltraStore.getState().instrumentData[firstSlot + 1];
+  // Accent Volume on: command 8 to the accent wave program, which sets the accent filter and sustain (withAccentVolume).
+  const volume = !!known && accentVolumeSteps(known.cfg) > 0;
+  const data = (volume ? accent?.wavePtr : accent?.filterPtr) ?? 0;
+  return !slide && known && data ? { command: volume ? SID303_ACCENT_VOLUME_COMMAND : SID303_ACCENT_COMMAND, data } : undefined;
 }
 
-/** Point every pattern accent command (A + old accent filter pointer) at the program's new place. */
-function remapAccentCommands(from: number, to: number): void {
+/** Point every pattern accent command (`command` + old pointer) at the program's new place. */
+function remapAccentCommands(from: number, to: number, command = SID303_ACCENT_COMMAND): void {
   const s = useGTUltraStore.getState();
   for (const [p, { length, data }] of s.patternData) {
     let moved: Uint8Array | undefined;
     for (let r = 0; r < length && r * 4 + 3 < data.length; r++) {
-      if (data[r * 4 + 2] !== SID303_ACCENT_COMMAND || data[r * 4 + 3] !== from) continue;
+      if (data[r * 4 + 2] !== command || data[r * 4 + 3] !== from) continue;
       (moved ??= data.slice())[r * 4 + 3] = to;
       s.engine?.setPatternCell(p, r, 3, to);
     }
@@ -284,7 +322,9 @@ export function sid303Names(cfg: Sid303Config, voice: number): [string, string, 
   const k = KNOB_KEYS.map(key => hex2(cfg[key]));
   // bit 3: original gate and slide; off leaves the names as they were before the toggle existed
   const wv = ((cfg.original ? 8 : 0) | (cfg.waveform === 'square' ? 4 : 0) | (voice & 3)).toString(16).toUpperCase();
-  return [`303L ${k.slice(0, 4).join('')}`, `303M ${k.slice(4).join('')}${wv}`, cfg.devilFish ? devilFishName(cfg.devilFish) : '303L Slide', cfg.acid ? acidName(cfg.acid) : '303M Slide'];
+  // Accent Volume: one trailing hex digit (sustain steps) on name 1, left off when 0 so older names stay as they were.
+  const av = accentVolumeSteps(cfg);
+  return [`303L ${k.slice(0, 4).join('')}${av ? av.toString(16).toUpperCase() : ''}`, `303M ${k.slice(4).join('')}${wv}`, cfg.devilFish ? devilFishName(cfg.devilFish) : '303L Slide', cfg.acid ? acidName(cfg.acid) : '303M Slide'];
 }
 
 /** Knobs of a pre-LMan set in the LMan law: same base cutoff and decay time, default envelope and accent depths. */
@@ -303,7 +343,7 @@ function fromLegacyKnobs(old: Sid303Config, model: SidChipModel): Sid303Config {
 /** Knob values of the SID 303 whose first instrument is `firstSlot`, read back from the instrument names; undefined if it is not one. */
 export function getSid303(firstSlot: number): { cfg: Sid303Config; voice: number; legacy: boolean } | undefined {
   const { instrumentData: data, sidModel } = useGTUltraStore.getState();
-  const a = /^303(L?) ([0-9A-F]{8})$/.exec(data[firstSlot]?.name ?? '');
+  const a = /^303(L?) ([0-9A-F]{8})([1-9A-E]?)$/.exec(data[firstSlot]?.name ?? '');
   const b = /^303([AM]) ([0-9A-F]{6})([0-9A-F])$/.exec(data[firstSlot + 1]?.name ?? '');
   const legacy = a?.[1] === '' && b?.[1] === 'A';
   if (!a || !b || (!legacy && !(a[1] === 'L' && b[1] === 'M'))) return undefined;
@@ -313,6 +353,7 @@ export function getSid303(firstSlot: number): { cfg: Sid303Config; voice: number
   const wv = parseInt(b[3], 16);
   cfg.waveform = wv & 4 ? 'square' : 'saw';
   if (wv & 8) cfg.original = true;
+  if (a[3]) cfg.accentVolume = parseInt(a[3], 16) / 14;
   return { cfg: legacy ? fromLegacyKnobs(cfg, sidModel as SidChipModel) : cfg, voice: Math.min(2, wv & 3), legacy };
 }
 
@@ -389,7 +430,11 @@ export const SID303_GATETIMER = 0x41;
  *  tempo 6, like the 303's half-step gate. The player skips that gate-off when the next note has command 3, so a slid
  *  note is legato (gate held, no retrigger). Stock GoatTracker plays it the same. Tempo below 3 stops the song. */
 export const SID303_ORIGINAL_GATETIMER = 0x83;
-const sid303Gatetimer = (cfg: Sid303Config) => (cfg.original ? SID303_ORIGINAL_GATETIMER : SID303_GATETIMER);
+/** Accent Volume gatetimer: $01 = hard restart (ADSR $0F00, gate off) one frame before every unslid note, so each note
+ *  re-attacks and an accent's higher sustain is reached (a sustain raised during a held gate decays the note to zero).
+ *  Release rate 0 then attack 0 also avoids the SID ADSR delay bug. Command 3 rows skip it: slides stay legato. */
+export const SID303_ACCENT_VOLUME_GATETIMER = 0x01;
+export const sid303Gatetimer = (cfg: Sid303Config) => (cfg.original ? SID303_ORIGINAL_GATETIMER : accentVolumeSteps(cfg) ? SID303_ACCENT_VOLUME_GATETIMER : SID303_GATETIMER);
 /** Gatetimer of drum kits saved before the hard restart (no gate-off, no hard restart). */
 const OLD_GATETIMER = 0x41;
 /** Drum kit gatetimer: hard restart (ADSR $0F00, gate off) two frames before every hit. Without it each hit starts
@@ -407,7 +452,8 @@ export function installSid303(firstSlot: number, cfg: Sid303Config, voice = 0): 
   const model = useGTUltraStore.getState().sidModel as SidChipModel;
   const patch = compileSid303(cfg, model, voiceMask);
   let speedPtr = useGTUltraStore.getState().instrumentData[firstSlot]?.speedPtr ?? 0;
-  const accentPtr = getSid303(firstSlot) ? useGTUltraStore.getState().instrumentData[firstSlot + 1].filterPtr : 0;
+  const before = getSid303(firstSlot) ? useGTUltraStore.getState().instrumentData[firstSlot + 1] : undefined;
+  const accentPtr = before?.filterPtr ?? 0, accentWavePtr = before?.wavePtr ?? 0;
   patch.voices.forEach((v, i) => {
     const a = writeGTVoice(firstSlot + i, v, patch.pulse, names[i], sid303Gatetimer(cfg));
     if (i === 0) {
@@ -425,8 +471,13 @@ export function installSid303(firstSlot: number, cfg: Sid303Config, voice = 0): 
     a.setTablePointer('speed', speedPtr);
   });
   // A longer or shorter program (Decay knob) can move in the filter table: pattern accent commands follow it.
-  const movedTo = useGTUltraStore.getState().instrumentData[firstSlot + 1]?.filterPtr ?? 0;
+  const accent = useGTUltraStore.getState().instrumentData[firstSlot + 1];
+  const movedTo = accent?.filterPtr ?? 0;
   if (accentPtr && movedTo && movedTo !== accentPtr) remapAccentCommands(accentPtr, movedTo);
+  if (accentVolumeSteps(cfg) && accent?.wavePtr) {
+    createGoatTrackerAdapter(firstSlot + 1).writeTableByte('wave', 'right', accent.wavePtr - 1, movedTo); // the FA row
+    if (accentWavePtr && accent.wavePtr !== accentWavePtr) remapAccentCommands(accentWavePtr, accent.wavePtr, SID303_ACCENT_VOLUME_COMMAND);
+  }
   return speedPtr;
 }
 
@@ -540,8 +591,8 @@ export function createSidDrumKit(): { slot: number } | null {
   return { slot };
 }
 
-export type Sid303KnobKey = typeof KNOB_KEYS[number];
-export const SID303_KNOB_KEYS: readonly Sid303KnobKey[] = KNOB_KEYS;
+export type Sid303KnobKey = typeof KNOB_KEYS[number] | 'accentVolume';
+export const SID303_KNOB_KEYS: readonly Sid303KnobKey[] = [...KNOB_KEYS, 'accentVolume'];
 
 /**
  * Set one SID 303 knob (0..1). The one write path for the panel knobs and MIDI (`sid303.<key>`

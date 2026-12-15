@@ -14,7 +14,7 @@ import { DEFAULT_DEVILFISH, DEVILFISH_PRESETS, DEVILFISH_SWEEP_SPEEDS, type Devi
 
 const KNOBS: Array<[Sid303KnobKey, string]> = [
   ['cutoff', 'Cutoff'], ['resonance', 'Resonance'], ['envMod', 'Envelope Modulation'], ['decay', 'Decay'],
-  ['accent', 'Accent'], ['slideTime', 'Slide Time'], ['gateLength', 'Gate Length'],
+  ['accent', 'Accent'], ['slideTime', 'Slide Time'], ['gateLength', 'Gate Length'], ['accentVolume', 'Accent Volume'],
 ];
 const DEVILFISH_KNOBS: Array<[DevilFishKnobKey, string]> = [
   ['accentDecay', 'Accent Decay'], ['accentSweep', 'Accent Sweep'], ['softAttack', 'Soft Attack'], ['filterFm', 'Filter Modulation'],
@@ -36,6 +36,7 @@ export const Sid303Panel: React.FC<{ slot: number }> = ({ slot }) => {
   const cfg = known?.cfg ?? DEFAULT_SID303, voice = known?.voice ?? 0;
   const speedPtr = known ? instrumentData[slot]?.speedPtr ?? 0 : -1;
   const accentPtr = known ? instrumentData[slot + 1]?.filterPtr ?? 0 : 0;
+  const accentWavePtr = known ? instrumentData[slot + 1]?.wavePtr ?? 0 : 0;
   const write = (next: { cfg: Sid303Config; voice: number }) => { installSid303(slot, next.cfg, next.voice); };
   // Reads the set fresh from the store on every change: a knob drag must not write back a stale copy of the other knobs.
   const setDevilFish = (change: Partial<DevilFishConfig> | null) => {
@@ -88,7 +89,7 @@ export const Sid303Panel: React.FC<{ slot: number }> = ({ slot }) => {
     <div className="p-4 flex flex-col gap-4">
       <div className="flex flex-wrap items-end gap-4">
         {KNOBS.map(([key, label]) => (
-          <Knob key={key} label={fish && key === 'decay' ? 'Normal Decay' : label} size="md" min={0} max={1} value={cfg[key]}
+          <Knob key={key} label={fish && key === 'decay' ? 'Normal Decay' : label} size="md" min={0} max={1} value={cfg[key] ?? 0}
             paramKey={`sid303.${key}`} onChange={(v) => setSid303Knob(slot, key, v)} />
         ))}
       </div>
@@ -184,7 +185,9 @@ export const Sid303Panel: React.FC<{ slot: number }> = ({ slot }) => {
         <div>{speedPtr > 0
           ? `Slide: put command 3${hex(speedPtr)} on the note the slide lands on.`
           : 'Slide is off: the speed table is full.'}</div>
-        {accentPtr > 0 && <div>Accent as an effect: put command A{hex(accentPtr)} on a note of instrument {hex(slot)}. A row holds one command: on a slide row the 3 command stays, and the accent is not heard there.</div>}
+        {(cfg.accentVolume ?? 0) > 0
+          ? accentWavePtr > 0 && <div>Accent as an effect: put command 8{hex(accentWavePtr)} on a note of instrument {hex(slot)}. Accent Volume needs command 8, not A: command A only moves the filter, and a row holds one command. Command 8 runs the accent wave program, which sets the accent filter and the full sustain. Normal notes sustain lower by the knob amount. On a slide row the 3 command stays, and the accent is not heard there.</div>
+          : accentPtr > 0 && <div>Accent as an effect: put command A{hex(accentPtr)} on a note of instrument {hex(slot)}. A row holds one command: on a slide row the 3 command stays, and the accent is not heard there.</div>}
         <div>The SID has one filter per chip: play the SID 303 on channel {voice + 1} only.</div>
       </div>
     </div>

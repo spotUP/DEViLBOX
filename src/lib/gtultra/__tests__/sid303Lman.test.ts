@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { compileSid303, compileSidDrumKit, DEFAULT_SID303, SID303_GATETIMER, sid303CutoffCurve, type Sid303Rows } from '../sid303';
+import { compileSid303, compileSidDrumKit, DEFAULT_SID303, SID303_GATETIMER, sid303CutoffCurve, sid303Gatetimer, type Sid303Config, type Sid303Rows } from '../sid303';
 import { ACID_MODES, acidName, parseAcidName } from '../sid303AcidModes';
 
 const DIR = join(__dirname, '../../../../public/gtultra');
@@ -19,7 +19,7 @@ async function load(): Promise<M> {
   return f({ wasmBinary: readFileSync(join(DIR, 'GTUltra.wasm')), locateFile: () => '/x', print: () => {}, printErr: () => {} });
 }
 
-export interface Frame { ctl: number[]; freq: number[]; ad: number[]; sr: number[]; cut: number; resRoute: number; mode: number }
+export interface Frame { ctl: number[]; freq: number[]; ad: number[]; sr: number[]; cut: number; resRoute: number; mode: number; rms: number }
 
 type Cells = Array<Array<[note: number, instrument: number, command?: number, data?: number] | null>>;
 /** Default: 8-row song at tempo 6: ch1 303 accent row 0, normal row 2; ch2 kick row 4; ch3 Hat row 1, Tick row 3, Soft row 5.
@@ -28,7 +28,7 @@ async function trace(cells: Cells = [
   [[24, 2], null, [24, 1], null, null, null, null, null],
   [null, null, null, null, [24, 5], null, null, null],
   [null, [60, 6], null, [60, 7], null, [60, 8], null, null],
-], cfg = DEFAULT_SID303): Promise<Frame[]> {
+], cfg = DEFAULT_SID303, gatetimer = cfg.accentVolume ? sid303Gatetimer(cfg) : SID303_GATETIMER): Promise<Frame[]> {
   const m = await load();
   const c = m.cwrap.bind(m);
   c('gt_init', null, ['number', 'number'])(SR, 1);
@@ -44,17 +44,21 @@ async function trace(cells: Cells = [
     return start;
   };
   const tp = c('gt_set_instrument_table_ptr', null, ['number', 'number', 'number']);
-  const setIns = (ins: number, v: { ad: number; sr: number; firstwave: number; wave: Sid303Rows; filter: Sid303Rows | null }, pulse: Sid303Rows | null) => {
+  const setIns = (ins: number, v: { ad: number; sr: number; firstwave: number; wave: Sid303Rows; filter: Sid303Rows | null }, pulse: Sid303Rows | null, gt = SID303_GATETIMER) => {
     c('gt_set_instrument_ad', null, ['number', 'number', 'number'])(ins, v.ad >> 4, v.ad & 15);
     c('gt_set_instrument_sr', null, ['number', 'number', 'number'])(ins, v.sr >> 4, v.sr & 15);
     c('gt_set_instrument_firstwave', null, ['number', 'number'])(ins, v.firstwave);
-    c('gt_set_instrument_gatetimer', null, ['number', 'number'])(ins, SID303_GATETIMER);
-    tp(ins, 0, put(0, v.wave));
+    c('gt_set_instrument_gatetimer', null, ['number', 'number'])(ins, gt);
+    const w = put(0, v.wave);
+    tp(ins, 0, w);
     tp(ins, 1, put(1, pulse));
-    tp(ins, 2, put(2, v.filter));
+    const f = put(2, v.filter);
+    tp(ins, 2, f);
+    // Accent Volume: the accent wave program's FA row points at the accent filter program (installSid303 does the same).
+    if (v.wave.left[0] === 0xfa) setT(0, w - 1, 0xfa, f);
   };
   const patch = compileSid303(cfg, 1, 1);
-  patch.voices.forEach((v, i) => setIns(1 + i, v, patch.pulse));
+  patch.voices.forEach((v, i) => setIns(1 + i, v, patch.pulse, gatetimer));
   compileSidDrumKit().forEach((v, i) => setIns(5 + i, v, v.pulse));
   const pat = c('gt_get_pattern_ptr', 'number', ['number']);
   cells.forEach((rows, ch) => {
@@ -72,7 +76,10 @@ async function trace(cells: Cells = [
     render(L, R, TICK);
     const rp = regs(0), h = m.HEAPU8;
     const v = (k: number) => [0, 7, 14].map((o) => h[rp + o + k]);
-    frames.push({ ctl: v(4), freq: [0, 7, 14].map((o) => h[rp + o] | (h[rp + o + 1] << 8)), ad: v(5), sr: v(6), cut: h[rp + 0x16], resRoute: h[rp + 0x17], mode: h[rp + 0x18] });
+    const out = new Float32Array(m.HEAPU8.buffer, L, TICK);
+    const mean = out.reduce((a, x) => a + x, 0) / TICK;
+    const rms = Math.sqrt(out.reduce((a, x) => a + (x - mean) ** 2, 0) / TICK);
+    frames.push({ ctl: v(4), freq: [0, 7, 14].map((o) => h[rp + o] | (h[rp + o + 1] << 8)), ad: v(5), sr: v(6), cut: h[rp + 0x16], resRoute: h[rp + 0x17], mode: h[rp + 0x18], rms });
   }
   return frames;
 }
@@ -242,5 +249,45 @@ describe('808_Love drum techniques, our values (8580, 50 Hz trace)', () => {
       expect(near(f[t + 2].freq[v], pal(ends[i]))).toBe(true);
       expect((f[t].resRoute >> v) & 1).toBe(0);
     });
+  }, 30000);
+});
+
+describe('Accent Volume (8580, 50 Hz trace)', () => {
+  const AV = { ...DEFAULT_SID303, accentVolume: 4 / 14 };
+  const db = (a: number, b: number) => 20 * Math.log10(a / b);
+  const tail = (f: Frame[], on: number) => f.slice(on + 12, on + 44).reduce((a, x) => a + x.rms, 0) / 32; // cutoff settled, many saw periods
+
+  it('off leaves the patch bytes alone; on lowers normal sustain by the knob and keeps accents at E', () => {
+    expect(compileSid303({ ...DEFAULT_SID303, accentVolume: 0 }, 1, 1)).toEqual(compileSid303(DEFAULT_SID303, 1, 1));
+    const [normal, accent, normalHeld, accentHeld] = compileSid303(AV, 1, 1).voices;
+    expect([normal.ad, normal.sr, normalHeld.sr, accent.sr, accentHeld.sr]).toEqual([0x0b, 0xa4, 0xa4, 0xe4, 0xe4]);
+    expect(accent.wave.left.slice(0, 3)).toEqual([0xfa, 0xf6, 0x21]);
+    expect(accent.wave.right[1]).toBe(0xe4);
+    expect(sid303Gatetimer(AV)).toBe(0x01);
+  });
+
+  it('both carriers: accent instrument and command 8 play the accent cutoff and full sustain', async () => {
+    const accentWave = (cfg: Sid303Config) => 1 + compileSid303(cfg, 1, 1).voices[0].wave.left.length; // trace() puts the programs back to back
+    const song = (cfg: Sid303Config): Cells[number] => ([[24, 1], [24, 2], [24, 1, 0x08, accentWave(cfg)], [24, 1]] as Cells[number]).flatMap((n) => [n, ...Array(7).fill(null)]);
+    const f = await trace([song(AV)], AV);
+    const on = onsets(f, 0);
+    expect(on.length).toBe(4);
+    // Instrument: accent curve from the note start (its own FA row restarts it one frame on). Command 8: accent curve one frame late.
+    expect(on.map((o) => f.slice(o + 1, o + 7).map((x) => x.cut))).toEqual([[26, 20, 14, 11, 8, 4], [42, 42, 28, 14, 11, 8], [26, 42, 28, 14, 11, 8], [26, 20, 14, 11, 8, 4]]);
+    expect(on.map((o) => f[o + 3].sr[0])).toEqual([0xa4, 0xe4, 0xe4, 0xa4]);
+    // Level with the filter open and no resonance: at the default resonance the tail is filter ringing, not the voice.
+    const open = { ...AV, cutoff: 1, envMod: 0, resonance: 0 };
+    const g = await trace([song(open)], open);
+    const [nor, inst, cmd] = onsets(g, 0).map((o) => tail(g, o));
+    console.log('Accent Volume 4/14 (A vs E sustain): instrument', db(inst, nor).toFixed(2), 'dB, command 8', db(cmd, nor).toFixed(2), 'dB');
+    expect(db(inst, nor)).toBeGreaterThan(2.4);
+    expect(Math.abs(db(cmd, inst))).toBeLessThan(0.1);
+  }, 30000);
+
+  it('why the hard restart: with the gate held ($41) a raised sustain decays the accent to silence', async () => {
+    const f = await trace([[[24, 1], null, null, null, null, null, null, null, [24, 2], null, null, null, null, null, null, null]], AV, SID303_GATETIMER);
+    const acc = 48 + f.findIndex((x) => x.ctl[0] & 1);
+    console.log('held gate: normal tail', tail(f, acc - 12).toExponential(2), 'accent tail', tail(f, acc).toExponential(2));
+    expect(tail(f, acc)).toBeLessThan(tail(f, acc - 48));
   }, 30000);
 });
