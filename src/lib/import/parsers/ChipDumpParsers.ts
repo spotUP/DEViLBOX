@@ -21,6 +21,7 @@ export async function tryChipDumpParse(
   filename: string,
   originalFileName: string,
   subsong = 0,
+  companionFiles?: Map<string, ArrayBuffer>,
 ): Promise<TrackerSong | null> {
 
   // ── VGM/VGZ — Video Game Music register logs ─────────────────────────────
@@ -115,8 +116,13 @@ export async function tryChipDumpParse(
 
   // ── MDX — Sharp X68000 (YM2151 + ADPCM) ─────────────────────────────────
   if (/\.mdx$/.test(filename)) {
-    const { parseMDXFile } = await import('@lib/import/formats/MDXParser');
-    return parseMDXFile(buffer);
+    const { parseMDXFile, mdxPdxFilename } = await import('@lib/import/formats/MDXParser');
+    // The PDX the header names, when it came along (case-insensitive: X68000 names are upper case, disks vary).
+    const pdxName = mdxPdxFilename(buffer).toLowerCase();
+    const pdx = pdxName ? [...(companionFiles ?? [])].find(([key]) => key.toLowerCase().split('/').pop() === pdxName)?.[1] : undefined;
+    if (!pdx) return parseMDXFile(buffer);
+    const { decodePdxTones } = await import('@lib/import/formats/MDXPdxWasm');
+    return parseMDXFile(buffer, await decodePdxTones(new Uint8Array(pdx)));
   }
 
   // ── ANSI music — BASIC PLAY strings in .ANS art files (PC speaker) ───────

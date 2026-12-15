@@ -14,7 +14,8 @@
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell, ChannelData } from '@/types';
 import type { InstrumentConfig, FurnaceConfig } from '@/types/instrument';
-import { DEFAULT_FURNACE } from '@/types/instrument';
+import { DEFAULT_FURNACE, DEFAULT_DRUMKIT } from '@/types/instrument';
+import { encodeWav } from '@lib/import/WavEncoder';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -560,7 +561,34 @@ export function isMDXFormat(buffer: ArrayBuffer): boolean {
 }
 
 /** Parse an MDX file into a TrackerSong with native note data. */
-export function parseMDXFile(buffer: ArrayBuffer): TrackerSong {
+/** PDX tone index (bank * 96 + note, as MDXmini note_on) -> 16-bit PCM, from decodePdxTones (MDXPdxWasm.ts). */
+export type PdxTones = ReadonlyMap<number, Int16Array>;
+
+const PDX_TONES_PER_BANK = 96;
+// shortcut: PCM8's default ADPCM rate (frequency 4); a track that changes rate with 0xED plays its tones at that rate instead.
+const PDX_SAMPLE_RATE = 15625;
+
+/** The bank's PDX tones as a drum kit: tone t sits on the grid note MDXmini plays it for (t + MDX_NOTE_BASE). */
+function pdxBankDrumKit(tones: PdxTones, bank: number): InstrumentConfig['drumKit'] | null {
+  const keymap: NonNullable<InstrumentConfig['drumKit']>['keymap'] = [];
+  for (let t = 0; t < PDX_TONES_PER_BANK; t++) {
+    const pcm = tones.get(bank * PDX_TONES_PER_BANK + t);
+    if (!pcm || pcm.length === 0) continue;
+    const midi = t + MDX_NOTE_BASE + 11; // DrumKitSynth: grid note n plays MIDI n + 11
+    const sampleUrl = encodeWav({ name: '', sampleRate: PDX_SAMPLE_RATE, channels: 1, bitDepth: 16, pcmData: Float32Array.from(pcm, (v) => v / 32768) });
+    keymap.push({ id: `pdx-${bank}-${t}`, noteStart: midi, noteEnd: midi, sampleId: `pdx-${bank}-${t}`, sampleUrl,
+      pitchOffset: 0, fineTune: 0, volumeOffset: 0, panOffset: 0 });
+  }
+  return keymap.length > 0 ? { ...DEFAULT_DRUMKIT, keymap } : null;
+}
+
+/** The PDX file the MDX header names ('' when the song uses none), '.pdx' added when the name has no extension. */
+export function mdxPdxFilename(buffer: ArrayBuffer): string {
+  const name = parseHeader(new Uint8Array(buffer))?.pdxFilename ?? '';
+  return name && !/\.[^./\\]+$/.test(name) ? `${name}.pdx` : name;
+}
+
+export function parseMDXFile(buffer: ArrayBuffer, pdxTones?: PdxTones): TrackerSong {
   const buf = new Uint8Array(buffer);
   const header = parseHeader(buf);
   if (!header) throw new Error('Not an MDX file (no 0D 0A 1A title end or bad track offsets)');
@@ -590,9 +618,16 @@ export function parseMDXFile(buffer: ArrayBuffer): TrackerSong {
   if (numChannels > 8) {
     const banks = bankToInst.size > 0 ? [...bankToInst] : [[0, instruments.length + 1]];
     for (const [bank, id] of banks) {
+      const name = bankToInst.size > 1 ? `ADPCM Bank ${bank}` : 'ADPCM';
+      // With the PDX the bank's tones play from the keyboard; without it the FM placeholder stays.
+      const drumKit = pdxTones ? pdxBankDrumKit(pdxTones, bank) : null;
+      if (drumKit) {
+        instruments.push({ id, name, type: 'sample', synthType: 'DrumKit', drumKit, effects: [], volume: 0, pan: 0 });
+        continue;
+      }
       instruments.push({
         id,
-        name: bankToInst.size > 1 ? `ADPCM Bank ${bank}` : 'ADPCM',
+        name,
         type: 'synth',
         synthType: 'FurnaceOPM', // closest available
         furnace: { ...DEFAULT_FURNACE, chipType: 33, ops: 4 } as FurnaceConfig,

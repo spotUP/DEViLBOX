@@ -237,3 +237,33 @@ void mdxmini_wasm_set_max_loop(int loops) {
         mdx_set_max_loop(&g_mdx, loops);
     }
 }
+
+/* PDX tones for the importer (instrument preview): decoded by MDXmini's own pdxfile.c, separate from the
+   player's PDX so a decode never touches playback. Tone n = bank*96 + note, as note_on in mdxmml_ym2151.c. */
+static PDX_DATA *g_pdx_view = NULL;
+
+EMSCRIPTEN_KEEPALIVE
+void mdxmini_wasm_pdx_close(void) {
+    if (g_pdx_view) { mdx_close_pdx(g_pdx_view); g_pdx_view = NULL; }
+}
+
+EMSCRIPTEN_KEEPALIVE
+int mdxmini_wasm_pdx_open(unsigned char *data, int len) {
+    mdxmini_wasm_pdx_close();
+    g_pdx_view = mdx_open_pdx(data, (long)len);
+    return g_pdx_view ? 0 : -1;
+}
+
+/* Copies tone n as 16-bit PCM into out (at most max samples); returns the tone's sample count, 0 if empty. */
+EMSCRIPTEN_KEEPALIVE
+int mdxmini_wasm_pdx_tone(int n, short *out, int max) {
+    if (!g_pdx_view || n < 0 || n >= MDX_MAX_PDX_TONE_NUMBER * MDX_MAX_PDX_BANK_NUMBER) return 0;
+    PDX_TONE *t = &g_pdx_view->tone[n];
+    if (!t->data || t->size <= 0) return 0;
+    int count = (int)t->size;
+    for (int i = 0; out && i < count && i < max; i++) {
+        int v = t->data[i];
+        out[i] = (short)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
+    }
+    return count;
+}

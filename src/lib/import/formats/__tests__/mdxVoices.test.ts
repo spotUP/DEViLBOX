@@ -37,6 +37,17 @@ describe('MDX voices -> instruments', () => {
     const src = new Uint8Array([...head, at >> 8, at & 0xFF, ...table, ...body, ...voice]);
     expect(base + 20).toBe(head.length + 2 + table.length);
     const s = parseMDXFile(src.buffer);
+    const adpcm = s.instruments.find((i) => i.name === 'ADPCM');
+    expect(adpcm?.synthType).toBe('FurnaceOPM'); // no PDX: placeholder stays
+    // With the PDX, bank 1 (@1) tone 5 (PDX slot 96 + 5) plays from grid note 5 + 4 = MIDI 20 as a sample.
+    const withPdx = parseMDXFile(src.buffer, new Map([[96 + 5, new Int16Array([0, 16384, -16384, 0])]]));
+    const kit = withPdx.instruments.find((i) => i.name === 'ADPCM');
+    expect(kit?.id).toBe(adpcm?.id);
+    expect(kit?.synthType).toBe('DrumKit');
+    expect(kit?.drumKit?.keymap).toHaveLength(1);
+    expect(kit?.drumKit?.keymap[0]).toMatchObject({ noteStart: 20, noteEnd: 20 });
+    expect(kit?.drumKit?.keymap[0].sampleUrl).toMatch(/^data:audio\/wav/);
+    expect([...rebuildMDXChannels(src, src, withPdx.patterns).bytes]).toEqual([...src]);
     const byId = new Map(s.instruments.map((i) => [i.id, i.name]));
     const named = (ch: number) => byId.get(s.patterns[0].channels[ch].rows[0].instrument);
     expect(named(0)).toBe('Voice 1');
