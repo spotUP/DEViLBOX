@@ -38,6 +38,8 @@ import { DEFAULT_SFIZZ } from '@engine/sfizz/SfizzSynth';
 import { DEFAULT_ZYNADDSUBFX } from '@engine/zynaddsubfx/ZynAddSubFXSynth';
 import { deepMerge } from '@lib/migration';
 import { pushGTUltraInstrument } from '@stores/useGTUltraStore';
+import { sid303SetStart } from '@/lib/gtultra/sid303';
+import { Sid303VoicePanel } from '@/components/gtultra/Sid303VoicePanel';
 import { WASM_FORMAT_DESCRIPTORS } from '@components/instruments/controls/WasmParamEditor';
 import { isMAMEChipType } from '@constants/chipParameters';
 import { SYNTH_REGISTRY } from '@engine/vstbridge/synth-registry';
@@ -550,11 +552,13 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
     }
     if (synthType === 'GTUltraSynth') {
       const cfg = deepMerge(DEFAULT_GTULTRA, instrument.gtUltra || {});
-      return <GTUltraUnifiedControls config={cfg} onChange={(u) => {
+      const controls = <GTUltraUnifiedControls config={cfg} onChange={(u) => {
         const next = { ...cfg, ...u };
         onUpdate({ gtUltra: next });
         pushGTUltraInstrument(instrument.id, next, u);
       }} />;
+      // A SID 303 set member also gets the voice-wide DB303 panel (same one as the instrument editor's SID 303 tab).
+      return sid303SetStart(instrument.id) === undefined ? controls : <><Sid303VoicePanel />{controls}</>;
     }
     if (synthType === 'RobHubbardSynth') {
       const cfg = deepMerge(DEFAULT_ROB_HUBBARD, instrument.robHubbard || {});

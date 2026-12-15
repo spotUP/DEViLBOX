@@ -259,6 +259,12 @@ export function getSid303(firstSlot: number): { cfg: Sid303Config; voice: number
   return { cfg: legacy ? fromLegacyKnobs(cfg, sidModel as SidChipModel) : cfg, voice: Math.min(2, wv & 3), legacy };
 }
 
+/** First slot of the SID 303 set (4 instruments) that `slot` belongs to, or undefined when it is in none. */
+export function sid303SetStart(slot: number): number | undefined {
+  for (let k = 0; k < 4; k++) if (slot - k >= 1 && getSid303(slot - k)) return slot - k;
+  return undefined;
+}
+
 /** Instruments and speed-table rows that pattern cells play (commands 1-4 take a speed-table pointer). */
 function patternRefs(): { instruments: Set<number>; speedRows: Set<number> } {
   const instruments = new Set<number>(), speedRows = new Set<number>();
