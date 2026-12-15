@@ -14,15 +14,18 @@ const BASE: Sid303Config = { ...DEFAULT_SID303, ...DEVILFISH_PRESETS[0].knobs };
 // Every feature off: the accent decays like a normal note, no sweep, no soft attack, no filter modulation.
 const OFF: DevilFishConfig = { accentDecay: BASE.decay, accentSweep: 0, sweepSpeed: 'normal', softAttack: 0, filterFm: 0 };
 const df = (name: string, d: Partial<DevilFishConfig>): DemoSection => ({ name, cfg: { ...BASE, devilFish: { ...OFF, ...d } } });
+const SCREAMING = DEVILFISH_PRESETS.find(p => p.name === 'Screaming Devil Fish')!;
 const DEVILFISH_SECTIONS: DemoSection[] = [
   { name: 'Plain 303', cfg: BASE },
-  df('Accent Decay (long)', { accentDecay: 0.9 }),
+  df('Accent Decay (long)', { accentDecay: 0.8 }),
   df('Accent Sweep fast', { accentSweep: 0.6, sweepSpeed: 'fast' }),
   df('Accent Sweep normal', { accentSweep: 0.6, sweepSpeed: 'normal' }),
   df('Accent Sweep slow', { accentSweep: 0.6, sweepSpeed: 'slow' }),
   df('Soft Attack', { softAttack: 0.6 }),
   df('Filter Modulation', { filterFm: 0.6 }),
   df('All combined', { accentDecay: 0.8, accentSweep: 0.5, sweepSpeed: 'slow', softAttack: 0.35, filterFm: 0.4 }),
+  // The sections above share Devil Fish Classic's dark knobs; this one is the bright, high resonant scream.
+  { name: SCREAMING.name, cfg: { ...DEFAULT_SID303, ...SCREAMING.knobs, devilFish: SCREAMING.devilFish } },
 ];
 
 describe('SID 303 Devil Fish demo song', () => {
@@ -56,5 +59,6 @@ describe('SID 303 Devil Fish demo song', () => {
     for (const s of [1, 2, 3, 4, 6, 7]) expect([s, same(sec(s).cutoffs, sec(0).cutoffs)]).toEqual([s, false]);
     expect([...sec(5).ad303].some(ad => ad >> 4 > 0)).toBe(true);
     expect([...sec(0).ad303].every(ad => ad >> 4 === 0)).toBe(true);
+    expect(Math.max(...sec(8).cutoffs)).toBeGreaterThan(Math.max(...sec(0).cutoffs) * 2);
   }, 60000);
 });
