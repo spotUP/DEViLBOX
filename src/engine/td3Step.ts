@@ -25,6 +25,8 @@ export const TD3_FLAG_ACCENT = 1;
 export const TD3_FLAG_SLIDE = 2;
 export const TD3_FLAG_MUTE = 3;
 export const TD3_FLAG_HAMMER = 4;
+/** Tie: this step's note keeps sounding through the next step (no retrigger, no release, same pitch). */
+export const TD3_FLAG_TIE = 5;
 
 /** The tracker cell keys of the flag columns, in screen order. */
 export const TD3_FLAG_KEYS = ['flag1', 'flag2', 'flag3', 'flag4'] as const;
