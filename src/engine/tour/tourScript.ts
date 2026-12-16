@@ -32,7 +32,20 @@ function switchView(view: 'tracker' | 'dj' | 'drumpad' | 'vj'): void {
   useUIStore.getState().setActiveView(view);
 }
 
-async function loadTrackerSong(path: string): Promise<void> {
+/** Every song the tour opens. A missing file silently leaves the previous song loaded (tourScript.test.ts guards). */
+export const TOUR_SONGS = {
+  ahx: '/data/songs/ahx/aces_high.ahx',
+  acid303: '/data/songs/devilbox/303-Demo.dbx',
+  sampleMod: '/data/songs/mod/break the box.mod',
+} as const;
+
+/**
+ * Open a song through the one open path WITHOUT starting it: the tour's steps
+ * own the transport (a step that needs music calls trackerPlay, one that must
+ * be silent never starts it), so a load never leaves music running behind
+ * e.g. the sample editor.
+ */
+export async function loadTrackerSong(path: string): Promise<void> {
   try {
     const resp = await fetch(path);
     if (!resp.ok) throw new Error(`HTTP ${resp.status} for ${path}`);
@@ -40,9 +53,8 @@ async function loadTrackerSong(path: string): Promise<void> {
     const filename = path.split('/').pop() || 'song';
     const file = new File([buf], filename, { type: 'application/octet-stream' });
 
-    // The one open path; the tour's origin starts playback itself (D2).
     const { openSong } = await import('@/lib/song/openSong');
-    const result = await openSong({ kind: 'file', file }, { origin: 'tour' });
+    const result = await openSong({ kind: 'file', file }, { origin: 'tour', start: false });
     if (!result.ok) console.warn('[Tour] openSong failed:', result.error);
 
 
@@ -550,7 +562,7 @@ export const TOUR_SCRIPT: TourStep[] = [
     narration: 'This is the tracker. A pattern editor for making music. Let me load an AHX chiptune.',
     action: async () => {
       switchView('tracker');
-      await loadTrackerSong('/data/songs/ahx/aces_high.ahx');
+      await loadTrackerSong(TOUR_SONGS.ahx);
     },
     postDelay: 800,
   },
@@ -716,7 +728,7 @@ export const TOUR_SCRIPT: TourStep[] = [
       // Stopping the AHX, clearing its native data and the old instruments is
       // the load's own job now (applySong).
       // Load the pre-made 303 demo song
-      await loadTrackerSong('/data/songs/303-Demo.dbx');
+      await loadTrackerSong(TOUR_SONGS.acid303);
 
       // Show accent/slide columns
       const { useEditorStore } = await import('@/stores/useEditorStore');
@@ -895,7 +907,7 @@ export const TOUR_SCRIPT: TourStep[] = [
     narration: 'Now the sample editor. Let me load Break the Box — a classic ProTracker module with big samples.',
     action: async () => {
       await closeModals();
-      await loadTrackerSong('/data/songs/mod/break the box.mod');
+      await loadTrackerSong(TOUR_SONGS.sampleMod);
     },
     postDelay: 2000,
   },
@@ -1380,7 +1392,9 @@ export const TOUR_SCRIPT: TourStep[] = [
     narration: 'Automation. Draw curves to control any parameter over time.',
     action: async () => {
       switchView('tracker');
-      await loadTrackerSong('/data/songs/303-Demo.dbx');
+      await loadTrackerSong(TOUR_SONGS.acid303);
+      // Music runs while the lanes are drawn, not only from 'automation-play' on.
+      await trackerPlay();
     },
     spotlight: '[data-tracker-editor]',
     postDelay: 500,
@@ -1406,7 +1420,6 @@ export const TOUR_SCRIPT: TourStep[] = [
   {
     id: 'automation-play',
     narration: 'Hear it in action.',
-    action: trackerPlay,
     postDelay: 5000,
   },
   {
