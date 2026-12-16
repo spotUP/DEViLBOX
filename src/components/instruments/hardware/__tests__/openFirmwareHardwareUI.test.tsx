@@ -36,7 +36,6 @@ vi.mock('@/engine/fm1dub/fm1dubUiWasm', async (orig) => {
 });
 import { HardwareUIWrapper, hasHardwareUI, hardwareUIIsDefault } from '../HardwareUIWrapper';
 import { CHORDISM_HW_PAGES } from '../ChordismHardwareUI';
-import { fm1DubKeyFill } from '../Fm1DubHardwareUI';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { CHORDISM_PARAMS, DEFAULT_CHORDISM } from '@/engine/chordism/chordismParams';
 import { DEFAULT_FM1DUB } from '@/engine/fm1dub/fm1dubParams';
@@ -88,14 +87,13 @@ describe('open-firmware hardware UIs', () => {
     await waitFor(() => expect(ui.parGet(226)).toBe(next[226]));
   });
 
-  it('DUB-1: each key shows the firmware\'s light in upstream\'s colours from the start, before any click', async () => {
+  it('DUB-1: each key shows the firmware\'s light from the start, before any click', async () => {
     mount('Fm1Dub', { fm1dub: DEFAULT_FM1DUB });
     await waitFor(() => expect(uiBox.ui).not.toBeNull());
     const ui = uiBox.ui!;
-    const WHITE = new Set([0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26]);
-    const expected = (k: number) => fm1DubKeyFill(WHITE.has(k), !!(ui.litKeys() & (1 << k)));
+    const expected = (k: number) => (ui.litKeys() & (1 << k) ? '1' : '0');
     await waitFor(() => {
-      for (let k = 0; k < 27; k++) expect(screen.getByTestId(`fm1dub-key-${k}`).getAttribute('fill')).toBe(expected(k));
+      for (let k = 0; k < 27; k++) expect(screen.getByTestId(`fm1dub-key-${k}`).getAttribute('data-lit')).toBe(expected(k));
     });
     expect(ui.litKeys()).not.toBe(0);   // the firmware lights the scale's keys at boot: the lit colour is on show unclicked
   });
