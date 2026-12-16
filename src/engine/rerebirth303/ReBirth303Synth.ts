@@ -201,16 +201,22 @@ export class ReBirth303Synth implements DevilboxSynth {
 
   /**
    * Start a note. `slide` glides from the held (or just-released) previous note
-   * without retriggering the envelope; `accent` adds the accent sweep and VCA boost.
+   * without retriggering the envelope; `hammer` (TT-303) is the same legato with no glide;
+   * `accent` adds the accent sweep and VCA boost.
    */
-  triggerAttack(note: string | number, time?: number, _velocity?: number, accent = false, slide = false): void {
+  triggerAttack(note: string | number, time?: number, _velocity?: number, accent = false, slide = false, hammer = false): void {
     if (this.disposed) return;
     const t = time ?? this.ctx.currentTime;
     const midi = typeof note === 'number' ? note : noteToMidi(note);
     const cents = (midi - BASE_MIDI) * 100;
-    const slides = slide && (this.gateOpen || this.lastReleaseAt >= t - 0.002);
+    const slides = (slide || hammer) && (this.gateOpen || this.lastReleaseAt >= t - 0.002);
     if (slides) {
-      this.pitch.offset.setTargetAtTime(cents, t, GLIDE);
+      if (hammer) {
+        this.pitch.offset.cancelScheduledValues(t);
+        this.pitch.offset.setValueAtTime(cents, t);
+      } else {
+        this.pitch.offset.setTargetAtTime(cents, t, GLIDE);
+      }
       // Undo a release the tracker scheduled at this step boundary: the gate stays open.
       // bass-voice.js:190 - a slid note has no accent of its own (no new sweep, no VCA boost); the
       // VCA only settles to unity, which drops the previous accented note's boost at the step edge.

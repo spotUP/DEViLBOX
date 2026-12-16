@@ -23,7 +23,7 @@ const rebirth303Desc: SynthDescriptor = {
   create: (config) => new ReBirth303Synth(config.rebirth303 || { ...DEFAULT_REBIRTH303 }),
 
   onTriggerAttack: (synth, note, time, velocity, opts) => {
-    (synth as ReBirth303Synth).triggerAttack(note, time, velocity, opts.accent, opts.slide);
+    (synth as ReBirth303Synth).triggerAttack(note, time, velocity, opts.accent, opts.slide, opts.hammer);
     return true;
   },
 
