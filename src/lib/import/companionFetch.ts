@@ -127,6 +127,20 @@ function songIndexListings(): Promise<SongIndexListings | null> {
   return songIndex;
 }
 
+/**
+ * The bundled song directory (relative to public/data, e.g. `songs/behringer-td-3/`)
+ * whose song index listing holds `filename`, matched case-insensitively; null when none does.
+ * For a file dropped from disk: the browser knows its name, never its folder.
+ */
+export async function bundledSongDir(filename: string): Promise<string | null> {
+  const index = await songIndexListings();
+  const want = filename.toLowerCase();
+  for (const [dir, listing] of Object.entries(index?.dirs ?? {})) {
+    if (listing.siblings.some((n) => n.toLowerCase() === want)) return `${dir.replace(/^\/data\//, '')}/`;
+  }
+  return null;
+}
+
 /** Test seam: forget the cached index. */
 export function resetCompanionIndexCache(): void {
   songIndex = null;
