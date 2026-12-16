@@ -420,9 +420,11 @@ static uint16_t sc_period(const ScModule* m, uint16_t note) {
 static void calculate_period_table(ScModule* m) {
     m->periods = (uint16_t*)calloc(8 * 16, sizeof(uint16_t));
 
+    // 3.x indexes octave<<4|semitone (16 wide); 4.0/5.0 index semitone + octave*12 (12 wide), as upstream.
+    const int width = (m->module_type == SC_TYPE_3X) ? 16 : 12;
     int index = 0;
     for (int i = 2; i < 10; i++) {
-        for (int j = 0; j < 16; j++)
+        for (int j = 0; j < width; j++)
             m->periods[index++] = (uint16_t)(sc_base_period[j] >> i);
     }
 }
