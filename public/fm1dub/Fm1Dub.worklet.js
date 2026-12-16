@@ -70,6 +70,7 @@ class Fm1DubProcessor extends AudioWorkletProcessor {
         if (this.initialized) this.module._fm1dub_set_pool(data.pool);
         break;
       case 'dispose':
+        this.disposed = true;
         this.cleanup();
         break;
     }
@@ -123,6 +124,8 @@ class Fm1DubProcessor extends AudioWorkletProcessor {
       this.outputPtrL = this.module._malloc(this.bufferSize * 4);
       this.outputPtrR = this.module._malloc(this.bufferSize * 4);
       this.updateBufferViews();
+      // A dispose that arrived while the module compiled must win, or the engine renders forever unheard
+      if (this.disposed) { this.cleanup(); return; }
       this.initialized = true;
       engines.add(this);
       this.port.postMessage({ type: 'ready' });
@@ -173,6 +176,8 @@ class Fm1DubProcessor extends AudioWorkletProcessor {
   }
 
   process(inputs, outputs) {
+    // false lets the browser drop the node; a disposed engine must stop costing audio-thread time
+    if (this.disposed) return false;
     if (!this.initialized) return true;
     const output = outputs[0];
     if (!output || output.length === 0) return true;
