@@ -8,6 +8,7 @@ import { Knob } from '@components/controls/Knob';
 import { getToneEngine } from '@engine/ToneEngine';
 import { WAMEffectNode } from '@engine/wam/WAMEffectNode';
 import { SectionHeader, type VisualEffectEditorProps } from './shared';
+import { createWamGuiFitState, wamFitNeeded, wamNoScaleHeight } from './wamGuiFit';
 import { useEffectAnalyser } from '@hooks/useEffectAnalyser';
 import { EffectOscilloscope } from '../EffectVisualizer';
 
@@ -235,6 +236,7 @@ export const WAMEffectEditor: React.FC<VisualEffectEditorProps> = ({
         let naturalW = 0;
         let naturalH = 0;
         let isCanvasPlugin = false;
+        const fit = createWamGuiFitState();
 
         const scaleToFit = () => {
           const container = guiContainerRef.current;
@@ -247,8 +249,8 @@ export const WAMEffectEditor: React.FC<VisualEffectEditorProps> = ({
             gui.style.position = 'relative';
             gui.style.margin = '0 auto';
             gui.style.display = 'block';
-            const h = gui.offsetHeight || gui.scrollHeight || gui.clientHeight;
-            if (h) container.style.height = `${h + 8}px`;
+            const h = wamNoScaleHeight(fit, () => gui.offsetHeight || gui.scrollHeight || gui.clientHeight);
+            if (h) container.style.height = `${h}px`;
             return;
           }
 
@@ -284,7 +286,11 @@ export const WAMEffectEditor: React.FC<VisualEffectEditorProps> = ({
           (gui.style as any).zoom = `${scale}`;
         };
 
-        resizeObserver = new ResizeObserver(scaleToFit);
+        // Width changes only: the fit writes the container height itself.
+        resizeObserver = new ResizeObserver(() => {
+          const container = guiContainerRef.current;
+          if (container && wamFitNeeded(fit, container.clientWidth)) scaleToFit();
+        });
         resizeObserver.observe(guiContainerRef.current);
         requestAnimationFrame(scaleToFit);
         setTimeout(scaleToFit, 300);
