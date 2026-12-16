@@ -130,6 +130,8 @@ export const WAMEffectEditor: React.FC<VisualEffectEditorProps> = ({
     const mountGui = async () => {
       if (!guiContainerRef.current) return;
       guiContainerRef.current.innerHTML = '';
+      // Drop the previous fit's height: a GUI that fills its container would measure it as natural and grow each remount.
+      guiContainerRef.current.style.height = '';
       setHasGui(false);
       setIsLoading(true);
 
