@@ -1,0 +1,95 @@
+# Sound Programming Language / SOPROL (.spl, spl.*) in DEViLBOX
+
+Sound Programming Language (Holger Gehrmann, 1987-88) is an AmigaDOS executable used in early Amiga games: the player code and the song data sit in one code hunk. There is no original manual here; this document is derived from the DEViLBOX decoder and the nuade replayer (src/lib/import/formats/soundProgrammingLanguageGrid.ts, third-party/nuade/players/spl/spl.c) and keeps the format facts. Features of any original editor are not described by these sources and are not available in DEViLBOX.
+
+## Working with Sound Programming Language in DEViLBOX
+
+- Load a file named `spl.<tune>` or `<tune>.spl` like any other song (drop it on the app or use the file dialog). Detection is by file name only; the real check happens when the grid is built (section 1).
+- Playback runs on the nuade / UADE engine.
+- The grid shows the four command streams as a note grid, one row per stream step, one channel per Paula voice. Only one build (the Boulder Dash build) is decoded; a module from any other build, or any file that fails the checks in section 1, opens without grid data (the reason is kept as `gridUnmatchedReason`) and still plays, but there is nothing to edit.
+- For a decoded build, note edits are saved in place: the exporter patches the grid's note edits into the stream bytes they came from, same length, byte-exact where nothing was edited. Export needs the module the song was loaded from. An edit the module cannot hold in place comes back as a warning instead of being written. The source also marks the grid as read-only ("Phase A") in one comment while the registry and exporter support note edits; the in-place note edit path is unverified by me in the running app.
+- Not available in DEViLBOX: editing instrument records, call/return/jump structure, lengths or timing; adding streams; the original editor.
+
+Status of the facts below: Stream grammar and the Full record are high confidence (replayer and grid agree); only the Boulder Dash build is decoded by the grid; the other 8 builds are known only by family and divider type.
+
+## 1. Identification
+
+Confidence: high.
+
+- Detector is filename-only (SoundProgrammingLanguageParser.ts:15-21): base name starts with `spl.` or ends with `.spl`. No byte check.
+- The grid builder then validates the file (soundProgrammingLanguageGrid.ts readSplHunk):
+  - AmigaDOS hunk header longs `$000003F3, 0, 1, 0, 0`.
+  - Code hunk id `$000003E9` at 0x18, size words matching the table at 0x1C.
+  - Code starts at file offset 0x20 with `$70FF4E75` (`moveq #-1,d0 / rts`).
+  - ASCII `!SOPROL!` at code+4.
+  - One RELOC32 block.
+- Build identity: FNV-1a 64-bit hash over hunk size, code up to the build's `prefix_end`, relocation count and relocations (grid.ts:7, spl_module.c). Unknown hash: grid gives `gridUnmatchedReason`, no pattern data.
+
+## 2. File layout
+
+Confidence: high for Boulder Dash, unknown for other builds.
+
+The module is an executable: player code plus song data in one code hunk. Offsets are per build, hard-coded in BUILDS (grid.ts:59) and spl_builds.c.
+
+| Field (Boulder Dash build) | Value | Source |
+|---|---|---|
+| prefixEnd (hashed code length) | 0x13a2 | grid.ts:61 |
+| divider type / reload | Swing / 7 | spl_builds.c:60-62 |
+| sample_base | 0x1372 | spl_builds.c:62 |
+| period table | code+0x2f6 | grid.ts BUILDS |
+| global transpose | 9 | grid.ts BUILDS |
+| 4 stream start offsets | 0xa26, 0xabe, 0xbbe, 0xc96 | grid.ts BUILDS |
+| data range lo/hi | 0x316 .. 0xf30 | grid.ts BUILDS |
+
+Replayer build table has 9 builds: families Full (3), Table (2), Lite (3), Tiny (1); dividers Every, Bits, Tempo, Phased, Swing (spl_builds.c:56-230).
+
+## 3. Song structure
+
+Confidence: high.
+
+- Four independent byte streams, one per Paula channel. No order list, no patterns.
+- `F1` call / `F2` return give subroutines; `F3` jump gives loops.
+- A backward `F3` jump is the song loop. The eagleplayer reports song end when all four channels have jumped back (spl.c header).
+- DEViLBOX grid: one row per stream step per channel (grid.ts:300-333); call, return and jump bytes are walked, not shown as editable commands.
+
+## 4. Stream byte encoding
+
+Confidence: high (spl.c:8-41 and grid.ts header agree).
+
+| Byte | Meaning |
+|---|---|
+| 0xC0-0xEF | Set length (class nibble 0xC/0xD/0xE, `CMD_LENGTH_LAST` 0xE0, mask 0xF0); grid reads length as byte-0xC0 steps |
+| 0xF0 | Copy an instrument record inline (0x22 bytes for the Full family) |
+| 0xF1 | Call: 32-bit operand; return resumes after the operand |
+| 0xF2 | Return |
+| 0xF3 | Jump: 32-bit operand |
+| 0xF4 | No-op |
+| other | Note: high nibble octave, low nibble semitone. Holds max(length,1) steps |
+
+## 5. Instruments (records)
+
+Confidence: high for Full offsets listed; partial for the other families.
+
+Full record (0x22 bytes): +0 u32 sample (offset from build `sample_base`), +4 u16 length (words), +0x0C u16 octave, +0x0E u16 flags, +0x10 period_speed, +0x12 decay_speed, +0x14 release_speed, +0x16 release_step, +0x1E volume, +0x20 transpose. Tiny: octave u8 at +8. Table: octave at +4, flags at +6.
+
+Flags (spl.c): 0x01 PERIOD (arpeggio swap of last periods; also EXTRA_NOTES for Table/Full), 0x02 ROTATE (rotate 4-entry period history; not Lite), 0x04 DECAY (volume -8 every decay_speed ticks), 0x08 RELEASE (release volume -= release_step every release_speed ticks, sample restarts at new volume), 0x20 MORE_NOTES (3 extra notes instead of 1; Lite 1, Tiny 0).
+
+Pitch: note transposed by global + record transpose (Tiny: global only), semitone wrap at 0x0C into next octave; period = periodTable[(note + octave<<4) & 0x0F] >> (shifted >> 4). Note start order: LEN/PER=1, DMA off, PER, LC, LEN, VOL, DMA on. Constants HOLD_PERIOD 0x1AC, FULL_VOLUME 0x40.
+
+## 6. Playback timing
+
+Confidence: partial.
+
+- Tick = VBlank-type interrupt; TIMEBASE 709379 (PAL Paula clock / 5) in grid.ts.
+- Stream step fires through `divider_fires` (spl.c:448-482). Swing: step every (reload+1)/2 ticks on average, alternating around SWING_HALF 3. Phased reloads to 7 after phase wrap. Every/Bits/Tempo: per-build, not decoded here.
+
+## 7. Unknowns
+
+- Full record bytes 0x06-0x0B and 0x18-0x1D: unknown.
+- Stream offsets, period table and transpose for the 8 builds other than Boulder Dash: present in spl_builds.c but not in the grid BUILDS; not checked.
+- Exact Bits/Tempo/Every divider semantics: unknown (not read).
+
+## Conflicts
+
+- The parser comment says the grid is read-only ("Phase A"); the registry description says note edits are saved in place, and soundProgrammingLanguageEdits.ts plus SoundProgrammingLanguageExporter.ts exist. Edit support in the running app: unverified.
+- Detector accepts any `spl.*`/`*.spl` name; real validation only happens in the grid builder, so a non-SOPROL file is "detected" and then opens without a grid.

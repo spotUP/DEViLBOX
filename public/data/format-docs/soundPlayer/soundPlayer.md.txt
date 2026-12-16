@@ -1,7 +1,17 @@
-# Sound Player (sjs.* song + smp.* samples)
-Status: derived from source, not an original document.
-Sources read: src/lib/import/formatRegistryData.ts:1404-1415; src/lib/import/formats/SoundPlayerParser.ts:1-60; src/lib/import/formats/soundPlayerCodec.ts:1-140; thoughts/shared/research/2026-10-06_soundplayer-format.md:15-125 (traced from third-party/uade-3.05/amigasrc/players/wanted_team/SoundPlayer/src/SoundPlayer_v1.asm, "SoundPlayer V4.05", Scott Johnston).
-Confidence: high. Header, row encoding, command table and walk are traced from the eagleplayer asm with line labels; the research note reports note-on timing measured against UADE Paula logs on 5 songs (within one player tick) and an all-256 command round-trip test.
+# Sound Player (sjs.* song + smp.* samples) in DEViLBOX
+
+Sound Player (Scott Johnston, "SoundPlayer V4.05") is an Amiga game-music format: a song file `sjs.<tune>` plus a companion sample file `smp.<tune>`. There is no original manual here; this document is derived from the player code and from the DEViLBOX decoder (src/lib/import/formats/soundPlayerCodec.ts, thoughts/shared/research/2026-10-06_soundplayer-format.md) and keeps the format facts. Features of any original editor are not described by these sources and are not available in DEViLBOX.
+
+## Working with Sound Player in DEViLBOX
+
+- Load the `sjs.<tune>` file like any other song (drop it on the app or use the file dialog). Keep the matching `smp.<tune>` file next to it; the samples come from that file. The format is detected by the `sjs.` file name prefix and the byte check in section 1.
+- The song opens in the tracker grid as a row-tick timeline: one grid row is one row tick, one channel per Amiga voice (3 or 4, from the voice mask). Playback runs on the UADE engine.
+- Sound Player is registered as an editable format. Edits to grid cells (note, instrument, command) are written back when you export: the exporter patches the module the song was loaded from, same length, byte-exact where nothing was edited. Export needs the original module, so a song that was not loaded from an `sjs.` file cannot be exported as one.
+- A note typed on a row the module has no place for (for example a row a voice only waits through) cannot be saved; the exporter reports the count as a warning.
+- Row commands that map to a tracker effect use the usual letters (volume, volume slide, filter, note cut, song end). The rest use private effect ids 0x63..0x69 with their own glyphs (soundPlayerEffectGlyphs.ts): wait (W), loop start and end (L), hold (H) and the others listed in section 4.
+- Not available in DEViLBOX: subsongs (the format has none), editing of the sample file contents, and any song-structure editing beyond the cells (there is no order list or pattern list to edit). Whether a changed command byte keeps the walk valid is not checked by DEViLBOX; unverified.
+
+Status of the facts below: high confidence (traced from the eagleplayer asm; note-on timing measured against UADE Paula logs on 5 songs, within one player tick).
 
 ## 1. Identification
 - Prefix `sjs.` (formatRegistryData.ts:1409). Samples in a companion `SMP.<tune>` file (DTP_ExtLoad rewrites `SJS` in the name to `SMP`; research note :18).
@@ -20,7 +30,7 @@ Confidence: high. Header, row encoding, command table and walk are traced from t
 - No order list, no patterns. One shared row array; each voice has its own pointer into it (starting one row before row 0) and walks it independently: waits, loops, park and song end move only that voice's pointer (soundPlayerCodec.ts:15-23; research :37-48).
 - A row tick comes every 6 player ticks (counter reload 5, lbC063D18).
 - Song end: every voice ends with $DE; in all 31 corpus songs all played voices reach it on the same row tick (305..1025 row ticks). Voices restart at row 0; loop state survives. No subsongs (research :92-96).
-- DEViLBOX grid: a row-tick timeline, one grid row = one row tick; rows a voice spends waiting have no bytes behind them (cell offset -1).
+- DEViLBOX grid: a row-tick timeline, one grid row = one row tick; rows a voice spends waiting have no bytes behind them (cell offset -1), which is why notes typed there cannot be saved.
 
 ## 4. Cell encoding: [note, instrument, command]
 - Note: 0 = no note; 1..39 = period SP_PERIODS[note-1] ($434, $3F8, $3C0, then $358 = 856 ... $71 = 113). Notes 1-3 = G#0/A-0/A#0, 4..39 = C-1..B-3 (no B-0). Bytes > 39 would read past the table (none in corpus) (soundPlayerCodec.ts SP_PERIODS; research :56-60).

@@ -203,8 +203,8 @@ Tick each doc with its commit hash.
 - [x] soundFactory/snr.doc.txt (soundFactory) rewritten 109 -> 570 bytes (batch 27); original-only utility
 - [x] soundMaster/soundMaster.md.txt (soundMaster) rewritten 8015 -> 8161 bytes (batch 28); unverified: export needs original module (from exporter source), no UI control names claimed
 - [x] soundMon/BPSoundMon.doc.txt (soundMon) rewritten 13550 -> 7627 bytes (batch 28); unverified: SoundMon FX (Averaging etc.) not found as named controls, Morph Rate mapping
-- [ ] soundPlayer/soundPlayer.md.txt (soundPlayer)
-- [ ] soundProgrammingLanguage/soundProgrammingLanguage.md.txt (soundProgrammingLanguage)
+- [x] soundPlayer/soundPlayer.md.txt (soundPlayer) rewritten 5472 -> 7086 bytes (batch 29); unverified: effect of invalid command edits
+- [x] soundProgrammingLanguage/soundProgrammingLanguage.md.txt (soundProgrammingLanguage) rewritten 5286 -> 6814 bytes (batch 29); unverified: in-app note edit save
 - [ ] soundfx/SoundFX v1.3 (.sfx).txt (soundfx)
 - [ ] specialFX/specialFX.md.txt (specialFX)
 - [ ] speedySystem/speedySystem.md.txt (speedySystem)
