@@ -779,6 +779,18 @@ export class TrackerReplayer {
     useTransportStore.getState().setBPM(bpm);
   }
 
+  /** A BPM typed while libopenmpt owns the clock. The TS scheduler (which reads the store BPM every tick) is
+   *  skipped then, so the typed tempo only arrived at the next Play. The module started at song.initialBPM;
+   *  libopenmpt's tempo factor scales it to the typed BPM live. A fresh module on Play starts at factor 1. */
+  applyLiveTransportBPM(bpm: number): void {
+    if (!this.playing || !this.useLibopenmptPlayback || !this.song || this.isDJDeck) return;
+    if (bpm === this._transportBpmSeen) return; // the replayer's own write, not the user's
+    const startBpm = this.song.initialBPM;
+    if (!(startBpm > 0) || !(bpm > 0)) return;
+    const Mpt = getLibopenmptSync();
+    if (Mpt?.hasInstance()) Mpt.getInstance().setTempoFactor(bpm / startBpm);
+  }
+
   // FT2 XM period mode: true = linear periods, false = amiga periods
   // Set from song.linearPeriods when loading. MOD always uses amiga.
   private linearPeriods = false;

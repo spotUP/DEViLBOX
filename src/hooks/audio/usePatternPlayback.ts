@@ -137,6 +137,7 @@ export const usePatternPlayback = () => {
   // Sync BPM changes to engine (for visualization, metronome, etc.)
   useEffect(() => {
     engineRef.current.setBPM(bpm);
+    replayerRef.current.applyLiveTransportBPM(bpm);
   }, [bpm]);
 
   // Sync master effects — only rebuild when the list structure changes
