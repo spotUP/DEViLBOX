@@ -1,3 +1,32 @@
+=============================================================================
+ProTracker 3.6 (IFF FORM/MODL, any extension) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: ProTracker 3.6 wraps a normal 4-channel ProTracker module in an
+  IFF container ("FORM" at byte 0, "MODL" at byte 8). It has no extension
+  of its own; DEViLBOX finds it by those bytes. DEViLBOX's own ProTracker
+  3.6 parser is used only when the format preference is set to native;
+  the default preference is UADE. Plain .mod files (the module format
+  this document describes) go through the normal MOD path instead.
+- Play: with the native parser, which engine plays the song is unverified.
+  With the default preference, the UADE route is unverified.
+- Grid: four channels, 64 rows per pattern, cells with note, instrument and
+  one ProTracker effect (the module inside the container).
+- Edit: cells can be edited in the grid; the native parser gives the song a
+  ProTracker cell layout at the module's place in the file. Whether edits
+  are heard live is unverified.
+- Save: no ProTracker 3.6 writer exists. Whether "Native Format (with
+  edits)" returns the IFF file with the edits is unverified.
+- Limits: only the module inside the container is shown; the other IFF
+  chunks (song info, comment) cannot be edited (unverified whether they
+  are read).
+
+The text below is the original ProTracker 2.3A format information, kept as
+it was written; it describes the MOD layout inside the container, not
+DEViLBOX.
+
 From: Lars Hamre <larsha@lise.unit.no>
 To: guido@cwi.nl
 Date: Tue, 23 Mar 1993 19:38:04 +0100

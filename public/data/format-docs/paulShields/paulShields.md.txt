@@ -1,3 +1,30 @@
+=============================================================================
+Paul Shields (ps.* prefix, .ps) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: open a file named ps.<name> or <name>.ps. DEViLBOX's own Paul
+  Shields parser checks the header and knows all three layouts (new, old
+  and very old). If the parser fails, UADE plays the file.
+- Play: the nuade replayer is the default engine; UADE can be chosen in the
+  format preferences.
+- Grid: four channels, one per Amiga voice, one row per 50 Hz tick, in
+  64-row patterns. Notes are shown as tracker notes converted from the
+  stored pitch value. The order-list detune (PitchOffset) is not shown.
+  All pattern bytes are carried byte-exact.
+- Edit: a note can be changed to another note; the stored note byte is
+  replaced in place. Whether the edit is heard while the song plays is
+  unverified.
+- Save: the Export dialog's "Native Format (with edits)" writes the module
+  it was loaded from with the edited note bytes, under its original file
+  name. An unedited export is byte-identical.
+- Limits: edits the streams have no place for come back as warnings and are
+  not saved. Samples, envelopes and order lists cannot be edited.
+
+The text below is a format description derived from the replayer source,
+kept as it was written; it describes the file layout, not DEViLBOX.
+
 # Paul Shields (.ps, prefix ps.)
 
 Status: derived from source, not an original document.

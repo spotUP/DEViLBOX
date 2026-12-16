@@ -1,3 +1,30 @@
+=============================================================================
+Disorder Tracker 2 (.plm) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: open a file ending in .plm with the normal file load. DEViLBOX's
+  own Disorder Tracker 2 parser reads it when the file starts with
+  "PLM" 0x1A. If that parser fails, libopenmpt reads the file instead.
+- Play: libopenmpt plays the module.
+- Grid: one column per channel (1 to 32). Disorder Tracker 2 places
+  patterns on a 2D canvas; DEViLBOX cuts the canvas into 64-row patterns in
+  order. Cells hold note, instrument, volume and one effect, shown with
+  their FastTracker-style meanings.
+- Edit: cells can be edited in the grid. A cell that several canvas
+  placements share changes in every place. Whether edits are heard live
+  while the song plays is unverified.
+- Save: the Export dialog's "Native Format (with edits)" writes the module
+  it was loaded from with each edited cell written back in place. The file
+  keeps its length and is byte-exact where nothing was edited. Notes typed
+  on rows the module has no place for are reported and not saved.
+- Limits: a song that did not come from a PLM file cannot be saved as PLM.
+  The Disorder Tracker 2 editor itself is not part of DEViLBOX.
+
+The text below is the original Disorder Tracker 2 format description, kept
+as it was written; it describes the file layout, not DEViLBOX.
+
 ;----------------------------------------------------------------------------
 ; DisorderTracker2 file  FORMAT STARTS HERE
 ;----------------------------------------------------------------------------

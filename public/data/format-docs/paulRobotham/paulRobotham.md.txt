@@ -1,3 +1,35 @@
+=============================================================================
+Paul Robotham (dat.* prefix, .ssd sample bank) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: open a file named dat.<name> or <name>.dat. DEViLBOX's own Paul
+  Robotham parser checks the header. The player also needs the sample bank
+  <name>.ssd; when the folder holds no per-song bank but exactly one .ssd
+  file, that one is used (one shared bank per game). If the parser fails,
+  UADE plays the file.
+- Play: UADE is the default engine. The nuade replayer for this format
+  exists but is held back (a test song was too quiet against UADE); the
+  engine can be switched in the format preferences.
+- Grid: one channel per voice. Each voice is one long command
+  stream; the grid shows it as one row per frame, with each note on the
+  frame it starts, in 64-row patterns. Command bytes (tempo, instrument,
+  vibrato, envelopes, loops) are carried byte-exact but not shown as
+  editable effects.
+- Edit: a note can be changed to another note; the note byte is replaced in
+  place, so the stream keeps its length. Whether the edit is heard while
+  the song plays is unverified.
+- Save: the Export dialog's "Native Format (with edits)" writes the module
+  it was loaded from with the edited note bytes, under its original file
+  name. An unedited export is byte-identical. The .ssd bank is not changed.
+- Limits: a note on an empty frame, a removed note and instrument changes
+  have no place in the stream; the exporter reports them as warnings and
+  does not save them. Samples cannot be edited.
+
+The text below is a format description derived from the replayer source,
+kept as it was written; it describes the file layout, not DEViLBOX.
+
 # Paul Robotham (prefix dat., sample file .ssd)
 
 Status: derived from source, not an original document.
