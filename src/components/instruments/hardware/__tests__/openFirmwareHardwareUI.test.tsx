@@ -46,6 +46,8 @@ import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { CHORDISM_PARAMS, DEFAULT_CHORDISM } from '@/engine/chordism/chordismParams';
 import { DEFAULT_FM1DUB } from '@/engine/fm1dub/fm1dubParams';
 import { DEFAULT_MONK } from '@/engine/monk/monkParams';
+import { getToneEngine } from '@engine/ToneEngine';
+import { noteToMidi } from '@/utils/audio-context';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 
 afterEach(() => { cleanup(); setVibeView('editor'); });
@@ -219,5 +221,28 @@ describe('open-firmware hardware UIs', () => {
       expect(860 * s).toBeLessThanOrEqual(h + 1e-9);
       expect(Math.max(1600 * s / w, 860 * s / h)).toBeCloseTo(1);   // one side touches: as big as fits
     }
+  });
+
+  // OPENFW-PIANO-ROLL-OCTAVE: the synths read a numeric triggerAttack argument as Hz (Tone convention), so a key
+  // sent as a MIDI number played 53 Hz for F3 (21 semitones low). Decode what reaches the synth as the synth does.
+  it('every FM-1 panel key reaches the synth at the pitch the tracker sends for the same note', async () => {
+    const cases: [SynthType, Partial<InstrumentConfig>][] = [
+      ['Chordism', { chordism: DEFAULT_CHORDISM }], ['Braids', { braids: DEFAULT_BRAIDS }], ['Lace', { lace: DEFAULT_LACE }],
+      ['Monk', { monk: DEFAULT_MONK }],   // AMB-1 shares this FM1Panel key path; its panel waits on WASM data the test has not
+    ];
+    const got: Array<{ on: boolean; f: number | string }> = [];
+    const synth = { triggerAttack: (f: number | string) => got.push({ on: true, f }), triggerRelease: (f: number | string) => got.push({ on: false, f }) };
+    (getToneEngine().instruments as Map<number, unknown>).set((1 << 16) | 0xFFFF, synth);
+    for (const [type, extra] of cases) {
+      mount(type, extra);
+      for (const [k, name] of [[0, 'F3'], [7, 'C4'], [19, 'C5'], [26, 'G5']] as const) {
+        got.length = 0;
+        const key = await screen.findByTestId(`vibe-key-${k}`);
+        fireEvent.pointerDown(key); fireEvent.pointerUp(key);
+        expect(got.map(g => [g.on, noteToMidi(g.f)]), `${type} key ${k}`).toEqual([[true, noteToMidi(name)], [false, noteToMidi(name)]]);
+      }
+      cleanup();
+    }
+    (getToneEngine().instruments as Map<number, unknown>).clear();
   });
 });

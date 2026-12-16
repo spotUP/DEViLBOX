@@ -6,6 +6,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { getToneEngine } from '../../../engine/ToneEngine';
+import { noteToFrequency } from '@/utils/audio-context';
 import { VibePanel, VIBE_BUTTON_NAME, VIBE_K_ROW, VIBE_KNOB, type VibeButton, type VibeFm1Button } from './VibePanel';
 
 export type FM1Button = 'FX' | 'SEL' | 'ENV' | 'LFO' | 'EDIT' | 'GLO' | 'HOME' | 'SAVE' | 'ARP' | 'SEQ';
@@ -57,7 +58,8 @@ const KNOB_LABELS = [
   { label: 'PRESETS', name: 'Presets' }, { label: 'SELECT', name: 'Select' }, { label: 'ALGO', name: 'Algorithm' },
 ];
 
-/** Same route as the other hardware panels' keyboards: the live synth of this instrument */
+/** Same route as the other hardware panels' keyboards: the live synth of this instrument.
+ *  `note` is MIDI; the synths' triggerAttack takes a number as Hz (Tone convention), so it goes over as Hz. */
 function playNote(instrumentId: number | undefined, note: number, on: boolean): void {
   if (instrumentId === undefined) return;
   try {
@@ -65,8 +67,9 @@ function playNote(instrumentId: number | undefined, note: number, on: boolean): 
       triggerAttack?: (note: number, time?: number, velocity?: number) => void;
       triggerRelease?: (note: number) => void;
     } | undefined;
-    if (on) synth?.triggerAttack?.(note, undefined, 100 / 127);
-    else synth?.triggerRelease?.(note);
+    const hz = noteToFrequency(note);
+    if (on) synth?.triggerAttack?.(hz, undefined, 100 / 127);
+    else synth?.triggerRelease?.(hz);
   } catch { /* engine not ready */ }
 }
 
