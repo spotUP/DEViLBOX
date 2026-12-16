@@ -487,21 +487,10 @@ class DB303Processor extends AudioWorkletProcessor {
               }
             }
             
-            // Debug waveform specifically
-            if (data.paramId === 'waveform') {
-              console.log('[DB303] Setting waveform via', setterName, '=', numericValue);
-              // ALSO try setParameter fallback since setWaveform may not work
-              if (typeof this.synth.setParameter === 'function') {
-                this.synth.setParameter(0, numericValue);
-                console.log('[DB303] Also calling setParameter(0, ' + numericValue + ') for waveform');
-              }
-              // Try getting waveform back to verify
-              if (typeof this.synth.getParameter === 'function') {
-                const readBack = this.synth.getParameter(0);
-                console.log('[DB303] Waveform readback:', readBack);
-              }
+            if (data.paramId === 'waveform' && typeof this.synth.setParameter === 'function') {
+              this.synth.setParameter(0, numericValue);
             }
-            
+
             // Track value in shadow state for diagnostics
             if (data.paramId in this.paramState) {
               this.paramState[data.paramId] = numericValue;

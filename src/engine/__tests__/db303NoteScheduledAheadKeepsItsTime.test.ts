@@ -64,7 +64,7 @@ function wired() {
   proc.process = (i, o) => { rendered = 0; return origProcess(i, o); };
   const onmessage = (m: object) => (proc.port.onmessage as (e: unknown) => unknown)({ data: m });
   const synth = Object.create(DB303Synth.prototype);
-  Object.assign(synth, { workletNode: { port: { postMessage: onmessage } }, _disposed: false, _releaseTimeout: null });
+  Object.assign(synth, { workletNode: { port: { postMessage: onmessage } }, _disposed: false, _releaseTimeout: null, _sentParams: new Map() });
   return { proc, keyed, synth: synth as DB303Synth };
 }
 

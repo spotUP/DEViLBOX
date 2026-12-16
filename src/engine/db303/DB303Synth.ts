@@ -92,6 +92,13 @@ function db303TraceEnabled(): boolean {
   return typeof window !== 'undefined' && !!(window as unknown as Record<string, boolean>).DB303_TRACE;
 }
 
+/** paramId -> paramIds whose WASM state it overwrites, so their cached value must be re-sent. */
+const DB303_CLOBBERS: Readonly<Record<string, readonly string[]>> = {
+  cutoff: ['cutoffHz'], cutoffHz: ['cutoff'],
+  envMod: ['envModPercent'], envModPercent: ['envMod'],
+  resonance: ['accentSoftAttack'],
+};
+
 export class DB303Synth implements DevilboxSynth {
   readonly name = 'DB303Synth';
   readonly output: GainNode;
@@ -118,9 +125,9 @@ export class DB303Synth implements DevilboxSynth {
   private _configNormalDecay: number | undefined;
   // Track pending release timeout so slides can cancel it
   private _releaseTimeout: ReturnType<typeof setTimeout> | null = null;
-  // Cache last-sent values for DSP-reinitializing parameters to avoid redundant sends
-  private _lastOversamplingOrder: number | undefined = undefined;
-  private _lastFilterSelect: number | undefined = undefined;
+  // Last value sent to the worklet per param. applyConfig re-sends the whole
+  // config on every knob frame (~52 messages); only changed values go out.
+  private _sentParams = new Map<string, number>();
 
   constructor() {
     this.audioContext = getDevilboxAudioContext();
@@ -402,6 +409,10 @@ export class DB303Synth implements DevilboxSynth {
       // console.log(`[DB303] setParameter QUEUED (workletNode null): paramName=${paramName}, value=${value}, queue=${this._pendingParams.length}`);
       return;
     }
+    if (this._sentParams.get(paramName) === value) return;
+    this._sentParams.set(paramName, value);
+    // Setters that overwrite another one's WASM state (measured pairwise on DB303.wasm)
+    for (const other of DB303_CLOBBERS[paramName] ?? []) this._sentParams.delete(other);
     if (db303TraceEnabled()) console.log(`[DB303:WASM] ${paramName} = ${value}`);
     this.workletNode.port.postMessage({
       type: 'setParameter',
@@ -670,9 +681,6 @@ export class DB303Synth implements DevilboxSynth {
 
   setFilterSelect(mode: number): void {
     // 0-255 (filter mode/topology selection)
-    // Guard: skip redundant sends — changing filter select may reinitialize DSP state
-    if (mode === this._lastFilterSelect) return;
-    this._lastFilterSelect = mode;
     this.setParameterByName(DB303Param.FILTER_SELECT, mode);
   }
 
@@ -791,9 +799,6 @@ export class DB303Synth implements DevilboxSynth {
 
   setOversamplingOrder(order: number): void {
     // 0-4 oversampling
-    // Guard: skip redundant sends — changing oversampling order reinitializes DSP state
-    if (order === this._lastOversamplingOrder) return;
-    this._lastOversamplingOrder = order;
     this.setParameterByName(DB303Param.OVERSAMPLING_ORDER, order);
   }
 
