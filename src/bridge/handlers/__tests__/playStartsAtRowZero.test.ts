@@ -24,6 +24,7 @@ vi.mock('@/engine/ToneEngine', () => ({ getToneEngine: () => ({}) }));
 
 import { play } from '../writeHandlers';
 import { useTrackerStore } from '../../../stores/useTrackerStore';
+import { useCursorStore } from '../../../stores/useCursorStore';
 
 describe('play tool', () => {
   it.each(['song', 'pattern'])('%s mode after a stop starts at row 0, before the transport plays', async (mode) => {
@@ -38,5 +39,20 @@ describe('play tool', () => {
     useTrackerStore.setState({ currentPositionIndex: 2 });
     await play({ mode });
     expect(useTrackerStore.getState().currentPositionIndex).toBe(2);
+  });
+
+  it('song mode after a stop starts at the cursor row of the current order position; pattern mode at row 0', async () => {
+    const cursor = useCursorStore.getState().cursor;
+    useCursorStore.setState({ cursor: { ...cursor, rowIndex: 12 } });
+    try {
+      transport.currentRow = 40;
+      await play({ mode: 'song' });
+      expect(transport.currentRow).toBe(12);
+      transport.currentRow = 40;
+      await play({ mode: 'pattern' });
+      expect(transport.currentRow).toBe(0);
+    } finally {
+      useCursorStore.setState({ cursor });
+    }
   });
 });

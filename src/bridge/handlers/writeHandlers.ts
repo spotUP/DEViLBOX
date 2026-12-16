@@ -7,7 +7,7 @@
 import { useTrackerStore } from '../../stores/useTrackerStore';
 import { clearConsoleEntries } from '../consoleCapture';
 import { useTransportStore } from '../../stores/useTransportStore';
-import { useCursorStore } from '../../stores/useCursorStore';
+import { useCursorStore, songStartRow } from '../../stores/useCursorStore';
 import { useEditorStore } from '../../stores/useEditorStore';
 import { useUIStore } from '../../stores/useUIStore';
 import { resolveViewTarget, VIEW_TARGETS } from '../../stores/uiViews';
@@ -380,10 +380,10 @@ export async function play(params: Record<string, unknown> = {}): Promise<Record
     // Pattern mode: enable looping to repeat current pattern
     store.setIsLooping(true);
   }
-  // Start at row 0, as the product's Play Song / Play Pattern do (keyboard/commands/transport.ts):
-  // stop keeps currentRow at the stop row, and song-mode start seeks to it.
+  // Start where the product's Play Song / Play Pattern do (keyboard/commands/transport.ts): song mode at the cursor
+  // row, pattern mode at row 0. Stop keeps currentRow at the stop row, and song-mode start seeks to it.
   // Both modes keep the current order position, as Play Song does.
-  if (!store.isPlaying) store.setCurrentRow(0);
+  if (!store.isPlaying) store.setCurrentRow(mode === 'song' ? songStartRow() : 0);
 
   await store.play();
   return { ok: true, mode };

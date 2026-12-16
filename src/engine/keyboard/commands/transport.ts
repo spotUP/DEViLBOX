@@ -5,6 +5,7 @@
 import * as Tone from 'tone';
 import { useTransportStore } from '@stores/useTransportStore';
 import { useTrackerStore } from '@stores/useTrackerStore';
+import { songStartRow } from '@stores/useCursorStore';
 import { getToneEngine } from '@engine/ToneEngine';
 import { getTrackerReplayer } from '@engine/TrackerReplayer';
 import { getTrackerScratchController } from '@engine/TrackerScratchController';
@@ -80,7 +81,7 @@ export function playPattern(): boolean {
 }
 
 /**
- * Play song from position 0, row 0.
+ * Play song from the current order position, at the cursor row.
  * If already playing, instantly restarts from the beginning.
  */
 export function playSong(): boolean {
@@ -102,8 +103,8 @@ export function playSong(): boolean {
   unlockIOSAudio();
   Tone.start();
   store.setIsLooping(false);
-  // Start at row 0 of the current order position, not the song start.
-  store.setCurrentRow(0);
+  // Start at the cursor row of the current order position, not the song start.
+  store.setCurrentRow(songStartRow());
   // Fast path: if AudioContext is already running, skip async init
   const ctx = Tone.getContext().rawContext as AudioContext;
   if (ctx.state === 'running') {

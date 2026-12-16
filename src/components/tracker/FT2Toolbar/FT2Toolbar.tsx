@@ -35,7 +35,7 @@ import { useGTUltraStore, gtDisplayRow } from '@stores/useGTUltraStore';
 import { setFormatPlaybackPlaying, resetFormatPlaybackState } from '@engine/FormatPlaybackState';
 import { gtUltraTogglePlay } from '@engine/gtultra/gtUltraTransport';
 import { useWasmPositionStore } from '@stores/useWasmPositionStore';
-import { useCursorStore } from '@stores/useCursorStore';
+import { useCursorStore, songStartRow } from '@stores/useCursorStore';
 import { Menu, FileUp, FileDown, FilePlus, Trash2 as ClearIcon, Wand2, HelpCircle, Info as InfoIcon, History as HistoryIcon, Gamepad2, Headphones, Tags, ChevronDown } from 'lucide-react';
 import { UpRoughGenerateDialog } from '@components/dialogs/UpRoughGenerateDialog';
 import { Fm1DubGenerateDialog } from '@components/dialogs/Fm1DubGenerateDialog';
@@ -386,8 +386,8 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
     }
 
     setIsLooping(false);
-    // Play Song starts at row 0 of the current order position, not the song start.
-    setCurrentRow(0);
+    // Play Song starts at the cursor row of the current order position, not the song start.
+    setCurrentRow(songStartRow());
     await engine.init();
 
     // WASM singleton engines (MusicLine, JamCracker): skip engine.stop()+delay.
