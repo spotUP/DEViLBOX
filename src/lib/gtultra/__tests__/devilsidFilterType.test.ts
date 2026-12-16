@@ -37,6 +37,22 @@ describe('DevilSID Filter Type', () => {
     expect(namesRoundTrip(DEFAULT_SID303)?.filterType).toBeUndefined();
   });
 
+  it('Filter Tracking and Filter Drive compile to KEY_TRACK / DRIVE_IN and ride in the names beside Accent Volume and type', () => {
+    const cfg: Sid303Config = { ...DEFAULT_SID303, filterTracking: 1, filterInputDrive: 0.5 };
+    const w = compileSid303(cfg, 1, 1, 50, 2).devil!.writes;
+    expect(w.find(([a]) => a === 0x20d)?.[1]).toBe(64);
+    expect(w.find(([a]) => a === 0x205)?.[1]).toBe(128);
+    expect(sid303Names(DEFAULT_SID303, 0)).toEqual(sid303Names({ ...DEFAULT_SID303, filterTracking: 0, filterInputDrive: 0 }, 0));
+    for (const extra of [{}, { accentVolume: 0.5 }, { filterType: 1 as const }, { accentVolume: 1, filterType: 0 as const }]) {
+      const back = namesRoundTrip({ ...cfg, ...extra })!;
+      for (const n of sid303Names({ ...cfg, ...extra }, 0)) expect(n.length).toBeLessThanOrEqual(15);
+      expect([back.filterTracking, back.filterInputDrive, back.filterType, back.accentVolume])
+        .toEqual([1, 128 / 255, extra.filterType, extra.accentVolume === undefined ? undefined : Math.round(extra.accentVolume * 14) / 14]);
+    }
+    const only = namesRoundTrip({ ...DEFAULT_SID303, accentVolume: 0.5 })!;
+    expect([only.accentVolume, only.filterTracking]).toEqual([0.5, undefined]);
+  });
+
   it('round-trips through .sng block 0x9e', async () => {
     const js = readFileSync(join(DIR, 'GTUltra.js'), 'utf8');
     const f = new Function('require', '__dirname', '__filename', `${js}\nreturn createGTUltra;`)(createRequire(import.meta.url), DIR, join(DIR, 'GTUltra.js')) as (o: object) => Promise<M>;

@@ -31,10 +31,13 @@ export interface Sid303VoiceKnobs { cutoff: number; resonance: number; tuning: n
 /** Panel controls baked into each SID 303 set on the chip (written to every set, heard from the next note). */
 export const SID303_SET_PANEL_PARAMS = ['envMod', 'decay', 'accent', 'waveform', 'pulseWidth', 'filterFmDepth', 'slideTime',
   'softAttack', 'normalDecay', 'accentDecay', 'lpBpMix', 'accentSweepEnabled', 'sweepSpeed'] as const;
+/** Per-set controls only DevilSID has a register for: Filter Tracking (KEY_TRACK), Saturation (DRIVE_IN). */
+const DEVILSID_PARAMS = ['filterTracking', 'filterInputDrive'] as const;
 /** Panel controls the voice drives (live offset + per set); everything else renders disabled. */
 export const SID303_VOICE_PANEL_PARAMS: ReadonlySet<string> = new Set<string>(['cutoff', 'resonance', 'tuning', ...SID303_SET_PANEL_PARAMS]);
 const VOICE_ONLY_PARAMS: ReadonlySet<string> = new Set(['cutoff', 'resonance', 'tuning']);
-const DIODE_LADDER_PARAMS: ReadonlySet<string> = new Set([...SID303_VOICE_PANEL_PARAMS].filter((k) => k !== 'lpBpMix'));
+const DEVILSID_PANEL_PARAMS: ReadonlySet<string> = new Set([...SID303_VOICE_PANEL_PARAMS, ...DEVILSID_PARAMS]);
+const DIODE_LADDER_PARAMS: ReadonlySet<string> = new Set([...DEVILSID_PANEL_PARAMS].filter((k) => k !== 'lpBpMix'));
 /**
  * The panel controls that change the sound on chip engine `chip` for the set the panel shows (sid303ChipSet); the
  * panel disables the rest. No set on the voice: only the live voice knobs. DevilSID diode ladder (filter type 3)
@@ -42,7 +45,8 @@ const DIODE_LADDER_PARAMS: ReadonlySet<string> = new Set([...SID303_VOICE_PANEL_
  */
 export function sid303EnabledParams(chip: GTChipEngine, set: Sid303Config | undefined): ReadonlySet<string> {
   if (!set) return VOICE_ONLY_PARAMS;
-  return chip === 'devilsid' && (set.filterType ?? DEVILSID_DEFAULT_FILTER_TYPE) === 3 ? DIODE_LADDER_PARAMS : SID303_VOICE_PANEL_PARAMS;
+  if (chip !== 'devilsid') return SID303_VOICE_PANEL_PARAMS;
+  return (set.filterType ?? DEVILSID_DEFAULT_FILTER_TYPE) === 3 ? DIODE_LADDER_PARAMS : DEVILSID_PANEL_PARAMS;
 }
 /**
  * Router keys, so MIDI CC on these knobs reaches the SID 303, not a TB303 instrument. The per-set knobs reuse the
@@ -200,6 +204,7 @@ export function sid303VoicePanelConfig(k: Sid303VoiceKnobs, set?: Sid303Config):
     devilFish: {
       ...DEFAULT_TB303.devilFish, normalDecay: set.decay, accentDecay: df.accentDecay, softAttack: df.softAttack, filterFmDepth: df.filterFm,
       lpBpMix: PASS_BAND_MIX[acid.passBand], accentSweepEnabled: df.accentSweep > 0, sweepSpeed: df.sweepSpeed,
+      filterTracking: set.filterTracking ?? 0, filterInputDrive: set.filterInputDrive ?? 0,
     } as TB303Config['devilFish'],
   };
 }
@@ -245,6 +250,8 @@ function setEdits(cur: TB303Config, u: Partial<TB303Config>): SetEdit[] {
     out.push({ patch: (cfg, slot) => { const d = cfg.devilFish ?? DEFAULT_DEVILFISH; return { ...cfg, devilFish: { ...d, ...toggleAccentSweep(d, slot, on) } }; } });
   }
   if (changed(df?.sweepSpeed, curDf?.sweepSpeed)) fish({ sweepSpeed: df.sweepSpeed });
+  if (changed(df?.filterTracking, curDf?.filterTracking)) { const v = df.filterTracking; out.push({ patch: (cfg) => ({ ...cfg, filterTracking: v }) }); }
+  if (changed(df?.filterInputDrive, curDf?.filterInputDrive)) { const v = df.filterInputDrive; out.push({ patch: (cfg) => ({ ...cfg, filterInputDrive: v }) }); }
   return out;
 }
 

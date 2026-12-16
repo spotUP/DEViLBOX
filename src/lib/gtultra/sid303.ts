@@ -51,6 +51,12 @@ export interface Sid303Config {
   /** DevilSID (engine 2) filter type, register FILT_TYPE: 0 SID3, 1 non-linear state variable, 2 transistor ladder,
    *  3 diode ladder. Absent = DEVILSID_DEFAULT_FILTER_TYPE (owner decision O4). Other engines ignore it. */
   filterType?: DevilsidFilterType;
+  /** DevilSID (engine 2) Filter Tracking (0..1 in 15 steps, absent = 0): register KEY_TRACK, cutoff follows the note
+   *  by up to one octave per octave. Other engines ignore it. */
+  filterTracking?: number;
+  /** DevilSID (engine 2) Filter Drive (0..1, absent = 0): register DRIVE_IN, the floor the Resonance drive zone climbs
+   *  from (sid3host.c updateFilter). Other engines ignore it. */
+  filterInputDrive?: number;
 }
 
 export type DevilsidFilterType = 0 | 1 | 2 | 3;
@@ -191,7 +197,7 @@ function filterProgram(base: number, depth: number, decayMs: number, resonance: 
 /** LMan's Acid and Acid Accent share one envelope, AD $00 SR $E4: instant attack, sustain 14. His accent is the filter peak only. */
 export const SID303_ADSR = { normal: { ad: 0x00, sr: 0xe4 }, accent: { ad: 0x00, sr: 0xe4 } } as const;
 /** DevilSID (engine 2) voice-page offsets, gtultra-wasm/src/devilsid/devilsid.h. */
-const DSID_EXT_VOICE_BASE = 0x200, DSID_FILT_TYPE = 0x01, DSID_ENV_DEPTH = 0x11, DSID_MENV_D = 0x16, DSID_ACCENT_AMOUNT = 0x1a, DSID_ACCENT_DECAY = 0x1b, DSID_GLIDE_TIME = 0x1f;
+const DSID_EXT_VOICE_BASE = 0x200, DSID_FILT_TYPE = 0x01, DSID_DRIVE_IN = 0x05, DSID_KEY_TRACK = 0x0d, DSID_ENV_DEPTH = 0x11, DSID_MENV_D = 0x16, DSID_ACCENT_AMOUNT = 0x1a, DSID_ACCENT_DECAY = 0x1b, DSID_GLIDE_TIME = 0x1f;
 /** DevilSID time register for a time in ms: time(v) = 1 ms * 4000^(v/255). */
 export const devilsidTimeRegister = (ms: number) => Math.round(Math.max(0, Math.min(255, (255 * Math.log(Math.max(1, ms))) / Math.log(4000))));
 /** Note flags per slot (+0 normal, +1 accent, +2 normal held, +3 accent held): bit 7 marks a 303 slot, bit 0 accent, bit 1
@@ -252,7 +258,8 @@ export function compileSid303(cfg: Sid303Config, model: SidChipModel, voiceMask 
         [page + DSID_MENV_D, devilsidTimeRegister(decayMs)], [page + DSID_ACCENT_AMOUNT, accentAmount],
         [page + DSID_GLIDE_TIME, devilsidTimeRegister(2 + 160 * cfg.slideTime)],
         // Devil Fish Accent Decay; 0 = the chip uses MENV_D
-        [page + DSID_ACCENT_DECAY, cfg.devilFish ? devilsidTimeRegister(sid303DecayMs(cfg.devilFish.accentDecay)) : 0]);
+        [page + DSID_ACCENT_DECAY, cfg.devilFish ? devilsidTimeRegister(sid303DecayMs(cfg.devilFish.accentDecay)) : 0],
+        [page + DSID_KEY_TRACK, trackingSteps(cfg) * 64 / 15 | 0], [page + DSID_DRIVE_IN, Math.round((cfg.filterInputDrive ?? 0) * 255)]);
     }
     patch.devil = { writes, flags: [...DEVILSID_SLOT_FLAGS] };
   }
@@ -353,6 +360,9 @@ export function sid303LegatoCommand(pattern: { length: number; data: Uint8Array 
   return undefined;
 }
 
+/** Filter Tracking in the one hex digit the 303L name has room for (0..15). */
+const trackingSteps = (cfg: Sid303Config) => Math.round(Math.max(0, Math.min(1, cfg.filterTracking ?? 0)) * 15);
+
 const KNOB_KEYS = ['cutoff', 'resonance', 'envMod', 'decay', 'accent', 'slideTime', 'gateLength'] as const;
 const hex2 = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).toUpperCase().padStart(2, '0');
 /**
@@ -370,7 +380,11 @@ export function sid303Names(cfg: Sid303Config, voice: number): [string, string, 
   const av = accentVolumeSteps(cfg);
   // DevilSID filter type: one trailing digit on name 2, left off for the default so older names stay as they were.
   const ft = cfg.filterType !== undefined && cfg.filterType !== DEVILSID_DEFAULT_FILTER_TYPE ? String(cfg.filterType) : '';
-  return [`303L ${k.slice(0, 4).join('')}${av ? av.toString(16).toUpperCase() : ''}`, `303M ${k.slice(4).join('')}${wv}${ft}`, cfg.devilFish ? devilFishName(cfg.devilFish) : '303L Slide', cfg.acid ? acidName(cfg.acid) : '303M Slide'];
+  // DevilSID Filter Tracking: a second trailing digit on name 1 (Accent Volume written as 0 then); Filter Drive: two
+  // trailing hex digits on name 2. Both left off at 0. Names hold at most 15 characters (writeGTInstrumentName).
+  const kt = trackingSteps(cfg), drive = cfg.filterInputDrive ? hex2(cfg.filterInputDrive) : '';
+  const tail1 = kt ? av.toString(16).toUpperCase() + kt.toString(16).toUpperCase() : av ? av.toString(16).toUpperCase() : '';
+  return [`303L ${k.slice(0, 4).join('')}${tail1}`, `303M ${k.slice(4).join('')}${wv}${ft}${drive}`, cfg.devilFish ? devilFishName(cfg.devilFish) : '303L Slide', cfg.acid ? acidName(cfg.acid) : '303M Slide'];
 }
 
 /** Knobs of a pre-LMan set in the LMan law: same base cutoff and decay time, default envelope and accent depths. */
@@ -389,8 +403,8 @@ function fromLegacyKnobs(old: Sid303Config, model: SidChipModel): Sid303Config {
 /** Knob values of the SID 303 whose first instrument is `firstSlot`, read back from the instrument names; undefined if it is not one. */
 export function getSid303(firstSlot: number): { cfg: Sid303Config; voice: number; legacy: boolean } | undefined {
   const { instrumentData: data, sidModel } = useGTUltraStore.getState();
-  const a = /^303(L?) ([0-9A-F]{8})([1-9A-E]?)$/.exec(data[firstSlot]?.name ?? '');
-  const b = /^303([AM]) ([0-9A-F]{6})([0-9A-F])([0-2]?)$/.exec(data[firstSlot + 1]?.name ?? '');
+  const a = /^303(L?) ([0-9A-F]{8})([0-9A-E]?)([0-9A-F]?)$/.exec(data[firstSlot]?.name ?? '');
+  const b = /^303([AM]) ([0-9A-F]{6})([0-9A-F])([0-2]?)([0-9A-F]{2})?$/.exec(data[firstSlot + 1]?.name ?? '');
   const legacy = a?.[1] === '' && b?.[1] === 'A';
   if (!a || !b || (!legacy && !(a[1] === 'L' && b[1] === 'M'))) return undefined;
   const bytes = (a[2] + b[2]).match(/../g)!.map(h => parseInt(h, 16) / 255);
@@ -399,7 +413,9 @@ export function getSid303(firstSlot: number): { cfg: Sid303Config; voice: number
   const wv = parseInt(b[3], 16);
   cfg.waveform = wv & 4 ? 'square' : 'saw';
   if (wv & 8) cfg.original = true;
-  if (a[3]) cfg.accentVolume = parseInt(a[3], 16) / 14;
+  if (a[3] && a[3] !== '0') cfg.accentVolume = parseInt(a[3], 16) / 14;
+  if (a[4]) cfg.filterTracking = parseInt(a[4], 16) / 15;
+  if (b[5]) cfg.filterInputDrive = parseInt(b[5], 16) / 255;
   if (b[4]) cfg.filterType = Number(b[4]) as DevilsidFilterType;
   return { cfg: legacy ? fromLegacyKnobs(cfg, sidModel as SidChipModel) : cfg, voice: Math.min(2, wv & 3), legacy };
 }

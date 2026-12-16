@@ -42,6 +42,8 @@ const KNOBS: Record<string, { change: Change; prep?: Change }> = {
   lpBpMix: { change: (c) => fish({ lpBpMix: (c.devilFish!.lpBpMix ?? 0) < 0.5 ? 1 : 0 })(c) },
   accentSweepEnabled: { change: (c) => fish({ accentSweepEnabled: !c.devilFish!.accentSweepEnabled })(c) },
   sweepSpeed: { prep: fish({ accentSweepEnabled: true }), change: (c) => fish({ sweepSpeed: c.devilFish!.sweepSpeed === 'fast' ? 'slow' : 'fast' })(c) },
+  filterTracking: { change: (c) => fish({ filterTracking: far(c.devilFish!.filterTracking) })(c) },
+  filterInputDrive: { change: (c) => fish({ filterInputDrive: far(c.devilFish!.filterInputDrive ?? 0) })(c) },
 };
 
 const js = readFileSync(join(DIR, 'GTUltra.js'), 'utf8');
