@@ -288,6 +288,9 @@ export class SynthEffectProcessor {
       if (columnVolume !== null) {
         state.baseVolume = columnVolume;
         state.currentVolume = columnVolume;
+        // FT2: a volume column with no note sets the sounding note's level at tick 0, as Cxx does
+        // (a note sets its own in startNoteVolume)
+        if (!hasNote) this.sendVolume(ch, state, columnVolume, time);
       }
 
       // Parse primary effect column

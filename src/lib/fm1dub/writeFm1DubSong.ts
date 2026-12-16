@@ -8,9 +8,12 @@
  * nearest row. The song is long enough to hold its last event (the outro's tail included).
  *
  * Song faders: the generator taps the engine's six part faders (intro/main/outro builds and fades). Each lane's
- * volume column carries its part's fader: note volumes are velocity x fader, and a fader move on a row without a
- * note writes the lane's last velocity x the new fader there. The tracker plays the voices outside Song mode, so
- * the engine applies no fader of its own.
+ * volume column carries its part's fader: note volumes are velocity x fader, and a fader move during a note's life
+ * (up to the channel's next note or OFF) writes the note's velocity x the new fader on that row, which the engine
+ * applies to the held note. The tracker plays the voices outside Song mode, so the engine applies no fader of its
+ * own. A DUB-1 note carries its volume as velocity and later cells scale it (gain = cell / note volume), so a note
+ * struck at fader 0 that the fader raises later is written at volume 01 (a note at 00 could never be raised); a
+ * note silent for its whole life is not written. No note cell has volume 00.
  *
  * The sidechain duck: each instrument runs its own engine (one per channel, for the channel strips), and the
  * worklet forwards every kick to the other DUB-1 engines, so the chord, pings and bass duck as in one engine.
@@ -19,7 +22,10 @@
  * the later note goes to an extra channel of that lane ("Chord 2"), made only when a row needs it, with its own
  * EDx delay. Both notes start at their own tick and the earlier one keeps ringing, as in the machine, where each
  * voice rings on in the engine; an EDx-delayed copy on the next free row would move the note in time, and keeping
- * one cell would drop a note. Note-offs go to every channel of the lane that has a note sounding.
+ * one cell would drop a note.
+ *
+ * Note-offs: only the bass gate writes OFFs. The generator's chord OFFs (Song mode's stab ends) are not written:
+ * a DUB-1 stab rings out on the device, and a tracker OFF cuts it. An OFF typed by hand still cuts.
  *
  * The Song-mode filter sweep: the chord filter's Song-mode terms (the arc, 1.6 x arcm, and the intro's opening,
  * song_co) are tapped as an offset in steps of the Chord Cutoff knob (P_CCUT, 0.055 octave a step, the piece's
@@ -138,9 +144,6 @@ export function fm1DubSongToTracker(data: Fm1DubWasmData, piece: number, song: F
       case FM1DUB_EV.chord:
         putNote(LANE.chord, e.time, e.note, INST.chord, e.vel);
         break;
-      case FM1DUB_EV.chordOff:
-        for (const c of laneChans(LANE.chord)) putOff(c, row);
-        break;
       case FM1DUB_EV.ping: {
         const loop = Math.max(0, Math.min(3, e.arg));
         putNote(LANE.ping1 + loop, e.time, e.note, INST.ping1 + loop, e.vel);
@@ -167,14 +170,28 @@ export function fm1DubSongToTracker(data: Fm1DubWasmData, piece: number, song: F
     }
   }
 
-  // A fader move between notes: the channel's last velocity at the new fader level, on the row it moves
+  // Each note's life (to the channel's next note or OFF): silent throughout -> not written; else struck at volume
+  // 01 or more, and every fader move inside the life is the note's velocity x the new fader on that row
   for (const c of chans) {
     const part = LANE_PART[c.lane]!;
     if (part < 0) continue;
-    let vel = -1;
     for (let r = 0; r < totalRows; r++) {
-      if (c.noteVel[r]! >= 0) { vel = c.noteVel[r]!; continue; }
-      if (vel >= 0 && r > 0 && fader[part]![r] !== fader[part]![r - 1]) c.cells[r] = { ...c.cells[r]!, volume: laneVol(c.lane, r, vel) };
+      const vel = c.noteVel[r]!;
+      if (vel < 0) continue;
+      let end = r + 1;
+      while (end < totalRows && c.noteVel[end]! < 0 && c.cells[end]!.note !== NOTE_OFF) end++;
+      let audible = false;
+      for (let k = r; k < end && !audible; k++) audible = laneVol(c.lane, k, vel) > VOLUME_BASE;
+      if (!audible) {
+        c.cells[r] = emptyCell();
+        c.noteVel[r] = -1;
+        if (end < totalRows && c.cells[end]!.note === NOTE_OFF) c.cells[end] = emptyCell(); // its OFF ends nothing now
+        continue;
+      }
+      c.cells[r]!.volume = Math.max(VOLUME_BASE + 1, c.cells[r]!.volume);
+      for (let k = r + 1; k < end; k++) {
+        if (fader[part]![k] !== fader[part]![k - 1]) c.cells[k] = { ...c.cells[k]!, volume: laneVol(c.lane, k, vel) };
+      }
     }
   }
 
@@ -234,11 +251,11 @@ export function fm1DubSongToTracker(data: Fm1DubWasmData, piece: number, song: F
  * Generate a piece and open it through the one open path: the outgoing song is saved as a revision before it is
  * replaced (withSongLoad), the same as a file open or an Up Rough generate.
  */
-export async function generateFm1DubSong(piece: number, seed: number, bars: number): Promise<void> {
+export async function generateFm1DubSong(piece: number, seed: number, bars: number, intro?: number): Promise<void> {
   const data = await loadFm1DubWasmData();
   const p = data.pieces[piece];
   if (!p) throw new Error(`DUB-1 has no piece ${piece}`);
-  const song = await data.generate(piece, seed, bars);
+  const song = await data.generate(piece, seed, bars, intro);
   const name = `DUB-1 ${p.name} ${seed}`;
   await openSavedSong({ name, source: 'import', song: () => fm1DubSongToTracker(data, piece, song, name) });
 }

@@ -326,10 +326,11 @@ void fm1dub_process(float *outL, float *outR, int n)
 
 /* ---------------------------------------------------------------- the song generator --- */
 /* a piece in Song mode (intro, main, outro), seeded, MIDI out on: fm1dub_gen_step renders it in pieces (the host
- * yields between them) and returns 1 once the song has ended or max_bars have passed */
+ * yields between them) and returns 1 once the song has ended or max_bars have passed. intro: the Intro knob (P_SINTRO,
+ * 8 bars a step; 0 = no intro, every fader up from the downbeat), or -1 for the piece's own */
 static uint32_t gen_end;
 static int gen_filt_last;
-int fm1dub_gen_start(int piece, int seed, int max_bars)
+int fm1dub_gen_start(int piece, int seed, int max_bars, int intro)
 {
     int p;
     if (!created) fm1dub_create(44100.0f);
@@ -337,6 +338,7 @@ int fm1dub_gen_start(int piece, int seed, int max_bars)
     drain_now();
     en_piece(piece, piece_par, &piece_pool);
     for (p = 0; p < P_NPARAMS; p++) fm1dub_set_param(p, piece_par[p]);
+    if (intro >= 0) fm1dub_set_param(P_SINTRO, intro);
     fm1dub_set_param(P_SMODE, 1);
     fm1dub_set_param(P_MIDI, 1);
     en_pool(piece_pool);
@@ -430,7 +432,7 @@ int main(void)
     fm1dub_duck(1.0f);
     printf(", ducked by another instance's kick %.5f\n", rms(2400));
     fm1dub_destroy();
-    fm1dub_gen_start(0, 1234, 48);
+    fm1dub_gen_start(0, 1234, 48, -1);
     while (!fm1dub_gen_step(44100)) {}
     for (i = 0; i < gen_n; i++) c[gen_kind[i]]++;
     printf("gen %d events, %.1f s; chord %d ping %d bass %d/%d drum %d fader %d\n", gen_n, gen_t / 44100.0, c[0], c[1],

@@ -50,8 +50,9 @@ export interface Fm1DubWasmData {
     chordCutoff: number;
   };
   paramText(i: number, v: number): string;
-  /** Runs one piece in song mode; yields to the caller every chunk so a UI thread stays responsive */
-  generate(piece: number, seed: number, maxBars: number): Promise<Fm1DubSong>;
+  /** Runs one piece in song mode; yields to the caller every chunk so a UI thread stays responsive. `intro` is the
+   * Intro knob (P_SINTRO, 8 bars a step, 0 = no intro); omitted, the piece's own */
+  generate(piece: number, seed: number, maxBars: number, intro?: number): Promise<Fm1DubSong>;
 }
 
 interface Fm1DubModule {
@@ -67,7 +68,7 @@ interface Fm1DubModule {
   _fm1dub_piece_name(i: number): number;
   _fm1dub_piece_param(i: number, p: number): number;
   _fm1dub_piece_pool(i: number): number;
-  _fm1dub_gen_start(piece: number, seed: number, maxBars: number): number;
+  _fm1dub_gen_start(piece: number, seed: number, maxBars: number, intro: number): number;
   _fm1dub_gen_step(frames: number): number;
   _fm1dub_gen_count(): number;
   _fm1dub_gen_time(i: number): number;
@@ -113,7 +114,7 @@ export async function readFm1DubWasmData(jsCode: string, wasmBinary: ArrayBuffer
   const index = { tempo: ix(0), root: ix(1), mode: ix(2), songMode: ix(3), intro: ix(4), main: ix(5), outro: ix(6), chordCutoff: ix(7) };
 
   let busy = false;
-  const generate = async (piece: number, seed: number, maxBars: number): Promise<Fm1DubSong> => {
+  const generate = async (piece: number, seed: number, maxBars: number, intro = -1): Promise<Fm1DubSong> => {
     if (busy) throw new Error('DUB-1 generator already running');
     busy = true;
     try {
@@ -121,7 +122,7 @@ export async function readFm1DubWasmData(jsCode: string, wasmBinary: ArrayBuffer
       // not reset, so a reused instance gives a different song for the same piece, seed and bars.
       const g = await factory({ wasmBinary });
       if (g._fm1dub_create(44100) !== 0) throw new Error('fm1dub_create failed');
-      g._fm1dub_gen_start(piece, seed, maxBars);
+      g._fm1dub_gen_start(piece, seed, maxBars, intro);
       while (!g._fm1dub_gen_step(GEN_CHUNK)) await new Promise<void>((r) => setTimeout(r, 0));
       const events: Fm1DubEvent[] = [];
       for (let i = 0; i < g._fm1dub_gen_count(); i++) {

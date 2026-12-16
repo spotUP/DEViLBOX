@@ -16,7 +16,7 @@ function cell(volume: number, effTyp = 0, eff = 0, note = 0): EffectPatternCell 
 }
 
 /** Run rows through the processor and return every channel gain it emits, in order. */
-function gains(rows: EffectPatternCell[], editorMode: string | null): number[] {
+function gains(rows: EffectPatternCell[], editorMode: string | null, velocity = false): number[] {
   const sent: number[] = [];
   const deps: SynthEffectDeps = {
     getReplacedInstruments: () => new Set([INST]),
@@ -24,7 +24,7 @@ function gains(rows: EffectPatternCell[], editorMode: string | null): number[] {
     getChannelCount: () => 1,
     getEditorMode: () => editorMode,
     getInstrumentDefaultVolume: () => 64,
-    noteVolumeIsVelocity: () => false,
+    noteVolumeIsVelocity: () => velocity,
     applySynthFrequency: () => {},
     setChannelGain: (_ch, gain) => { sent.push(gain); },
     setChannelPan: () => {},
@@ -94,5 +94,14 @@ describe('SynthEffectProcessor volume column', () => {
     const fx = new SynthEffectProcessor(deps);
     for (let tick = 0; tick < 6; tick++) fx.process(tick * TICK + TICK / 2, 0, 0, 6, 125);
     expect(delayed).toEqual([32]);
+  });
+
+  it('sets a held note\'s level from a volume column on a row without a note', () => {
+    expect(gains([cell(0x50, 0, 0, 49), cell(0x30)], 'classic')).toEqual([1, 0.5]);
+  });
+
+  it('scales a held note relative to the level its velocity carries (DUB-1 song faders)', () => {
+    // the note carries 32 in its velocity (lane neutral); a column of 64 on a later row doubles it, 0 silences it
+    expect(gains([cell(0x30, 0, 0, 49), cell(0x50), cell(0x10)], 'classic', true)).toEqual([1, 2, 0]);
   });
 });

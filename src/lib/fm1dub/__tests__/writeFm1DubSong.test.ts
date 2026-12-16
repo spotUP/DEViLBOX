@@ -31,7 +31,8 @@ describe('fm1DubSongToTracker', () => {
         ev(ROW * 4, FM1DUB_EV.fader, 0, 64), // the chord part halves at row 4, between notes
       ],
     }, 't');
-    expect(cell(song, 6, 0).volume).toBe(0x10);
+    // the row-0 kick is silent its whole life (fader 0 until the next kick): not written
+    expect(cell(song, 6, 0).note).toBe(0);
     expect(cell(song, 6, 8).volume).toBe(0x50);
     expect(cell(song, 0, 1).volume).toBe(0x50);
     expect(cell(song, 0, 4)).toMatchObject({ note: 0, volume: 0x10 + 32 });
@@ -46,7 +47,8 @@ describe('fm1DubSongToTracker', () => {
     const noise = song.patterns[0]!.channels.findIndex((c) => c.name === 'Noise');
     expect(noise).toBe(11);
     expect(song.instruments.find((i) => i.id === cell(song, noise, 0).instrument)?.fm1dub?.voice).toBe(12);
-    expect(cell(song, noise, 0)).toMatchObject({ volume: 0x10 });
+    // struck at fader 0 and raised later: volume 01, so the later cells can raise it (gain = cell / note volume)
+    expect(cell(song, noise, 0)).toMatchObject({ volume: 0x11 });
     expect(cell(song, noise, 0).note).toBeGreaterThan(0);
     expect(cell(song, noise, 8)).toMatchObject({ note: 0, volume: 0x50 });
     expect(cell(song, noise, 16)).toMatchObject({ note: 0, volume: 0x10 + 32 });
@@ -68,8 +70,9 @@ describe('fm1DubSongToTracker', () => {
     expect(cell(song, 0, 1).note).toBeGreaterThan(0);
     expect(cell(song, extra, 1)).toMatchObject({ effTyp: 0xe, eff: 0xd3 });
     expect(cell(song, extra, 1).note).toBe(cell(song, 0, 1).note + 3);
-    expect(cell(song, 0, 4).note).toBe(97);
-    expect(cell(song, extra, 4).note).toBe(97);
+    // the generator's chord OFF is not written: the stabs ring out as on the device
+    expect(cell(song, 0, 4).note).toBe(0);
+    expect(cell(song, extra, 4).note).toBe(0);
   });
 
   it('writes the Song-mode filter sweep as a Chord Cutoff lane on the chord channels', () => {
@@ -83,5 +86,35 @@ describe('fm1DubSongToTracker', () => {
     // the piece's own +10, -18 then +5 steps, on the -50..+50 knob
     expect(curves[0]!.points).toEqual([{ row: 0, value: 0.42 }, { row: 8, value: 0.65 }]);
     expect(song.patterns[0]!.channels[0]!.instrumentId).toBe(1);
+  });
+
+  it('writes a fader move during a held note as a volume cell, and none past the note\'s OFF', () => {
+    const song = fm1DubSongToTracker(data, 0, {
+      frames: 64 * ROW,
+      events: [
+        ev(ROW, FM1DUB_EV.bassOn, 36, 127), ev(ROW * 4, FM1DUB_EV.fader, 2, 64), ev(ROW * 6, FM1DUB_EV.bassOff, 36, 0),
+        ev(ROW * 8, FM1DUB_EV.fader, 2, 127),
+      ],
+    }, 't');
+    expect(cell(song, 5, 1).volume).toBe(0x50);
+    expect(cell(song, 5, 4)).toMatchObject({ note: 0, volume: 0x10 + 32 });
+    expect(cell(song, 5, 6).note).toBe(97);
+    expect(cell(song, 5, 8).volume).toBe(0);
+  });
+
+  it('writes no note cell at volume 00 and parts audible from row 0 with no intro', () => {
+    const song = fm1DubSongToTracker(data, 0, {
+      frames: 64 * ROW,
+      events: [ev(0, FM1DUB_EV.chord, 60, 127), ev(0, FM1DUB_EV.drum, 36, 127, 0), ev(ROW * 2, FM1DUB_EV.fader, 3, 0),
+        ev(ROW * 4, FM1DUB_EV.drum, 36, 127, 0), ev(ROW * 4, FM1DUB_EV.chordOff, 0, 0)],
+    }, 't');
+    expect(cell(song, 0, 0).volume).toBe(0x50);
+    expect(cell(song, 6, 0).volume).toBe(0x50);
+    expect(cell(song, 11, 0).volume).toBe(0x50);
+    expect(cell(song, 6, 4).note).toBe(0); // the kick at fader 0 for its whole life
+    for (const pat of song.patterns) for (const ch of pat.channels) for (const c of ch.rows) {
+      if (c.note > 0 && c.note < 97) expect(c.volume).toBeGreaterThan(0x10);
+      expect(c.note).not.toBe(97);
+    }
   });
 });
