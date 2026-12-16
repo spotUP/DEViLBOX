@@ -519,7 +519,7 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
       {/* Expand button, collapsed only. Expanded, the collapse button sits in the Master FX header
           so it never draws over the panel content (owner 2026-12-13). */}
       {knobPanelCollapsed && (
-        <div className="absolute top-1 right-1 z-[99990] flex items-center gap-1">
+        <div className="absolute top-1 right-1 z-20 flex items-center gap-1">
           <Button variant="default" size="sm"
             className="p-2 text-text-secondary hover:text-text-primary bg-dark-bg/50 hover:bg-dark-bg/80 rounded-bl-lg"
             onClick={toggleKnobPanelCollapsed}

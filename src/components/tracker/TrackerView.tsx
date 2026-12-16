@@ -635,7 +635,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
                 return (
                   <div className="relative flex-1 min-h-0 flex flex-col">
                     {editorContent}
-                    <div className="absolute bottom-1 right-1 z-[99990] flex gap-1">
+                    <div className="absolute bottom-1 right-1 z-20 flex gap-1">
                       <Button variant="default" size="sm"
                         className="p-1 rounded bg-dark-bg/80 hover:bg-dark-bgTertiary text-text-muted hover:text-accent-primary border border-dark-border/50 transition-colors"
                         onClick={toggleEditorFullscreen}
@@ -661,7 +661,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
               return (
                 <div className="relative flex-1 min-h-0 flex flex-col">
                   {editorContent}
-                  <div className="absolute bottom-1 right-1 z-[99990]">
+                  <div className="absolute bottom-1 right-1 z-20">
                     <Button variant="default" size="sm"
                       className="p-1 rounded bg-dark-bg/80 hover:bg-dark-bgTertiary text-text-muted hover:text-accent-primary border border-dark-border/50 transition-colors"
                       onClick={toggleEditorFullscreen}
