@@ -337,7 +337,7 @@ export const PatternOrderSidebar: React.FC = () => {
       </div>
 
       {/* Scrollable position list */}
-      <div ref={listRef} className="flex-1 overflow-y-auto scrollbar-hidden">
+      <div ref={listRef} data-order-rows className="flex-1 overflow-y-auto scrollbar-hidden">
         {patternOrder.map((patIdx, posIdx) => {
           const isCurrent = posIdx === currentPositionIndex;
           const isSelected = selection.has(posIdx);

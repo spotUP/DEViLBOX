@@ -270,7 +270,7 @@
   border-color: var(--ft-control-border-active);
   box-shadow: var(--ft-input-shadow);
 }
-[data-format-treatments~="bevel"] [data-order-list] > :has(> [draggable]) {
+[data-format-treatments~="bevel"] [data-order-list] > [data-order-rows] {
   border: var(--ft-border) solid;
   border-color: var(--ft-input-border);
   box-shadow: var(--ft-input-shadow);
@@ -320,7 +320,7 @@
 }
 
 /* Gap colour between the framed panels: the editor row (lists + pattern) and the scopes sit 4px apart on it. */
-[data-format-treatments~="panelGap"] :has(> [data-order-list]) {
+[data-format-treatments~="panelGap"] [data-order-host] {
   gap: 4px;
   padding: 4px;
   background: var(--ft-panel-gap);

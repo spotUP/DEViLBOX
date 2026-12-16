@@ -532,7 +532,9 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
       <div className="flex-1 min-h-0 min-w-0 flex flex-col" data-dock-frame="tracker">
       <DockZone zone="top" />
       {/* Main Content Area with Pattern Editor and Instrument Panel - Flexbox Layout */}
-      <div className="flex-1 min-h-0 min-w-0 relative z-10 flex overflow-hidden">
+      {/* data-order-host: the retro looks frame this row. A :has(> [data-order-list]) selector here
+          cost a 70 ms style recalc of the whole view on every DOM mutation (scroll stutter). */}
+      <div className="flex-1 min-h-0 min-w-0 relative z-10 flex overflow-hidden" data-order-host={!editorFullscreen && viewMode === 'tracker' ? '' : undefined}>
         <DockZone zone="left" />
 
         {/* Pattern Order Sidebar - Renoise-style (tracker view only, hidden in fullscreen) */}

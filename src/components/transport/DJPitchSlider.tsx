@@ -197,6 +197,7 @@ export const DJPitchSlider: React.FC<DJPitchSliderProps> = ({
 
         {/* ── Fader handle (SL-1200 style) ─────────────────────────── */}
         <div
+          data-ui="pitch-handle-box"
           className="absolute inset-x-1 pointer-events-none"
           style={{ height: HANDLE_H, top: handleTop }}
         >
