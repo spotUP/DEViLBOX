@@ -591,7 +591,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                       onClick={() => coarsePointer ? handleLoadPreset(preset) : handleFactoryPresetClick(preset)}
                       onDoubleClick={() => handleLoadPreset(preset)}
                       className={`
-                        p-3 rounded border-2 text-left transition-all group
+                        p-3 rounded border-2 text-left whitespace-normal transition-all group
                         ${isSelected
                           ? 'bg-ft2-cursor text-ft2-bg border-ft2-cursor shadow-[0_0_20px_rgba(255,255,255,0.1)]'
                           : 'bg-ft2-header border-ft2-border hover:border-ft2-highlight hover:bg-ft2-bg'
@@ -600,7 +600,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                     >
                       <div className="flex items-center gap-2 mb-1">
                         <IconComponent size={14} className={isSelected ? 'text-ft2-bg' : synthInfo.color} />
-                        <span className={`font-bold text-sm truncate ${isSelected ? 'text-ft2-bg' : 'text-ft2-text'}`}>
+                        <span title={preset.name} className={`font-bold text-sm min-w-0 break-words line-clamp-2 ${isSelected ? 'text-ft2-bg' : 'text-ft2-text'}`}>
                           {preset.name}
                         </span>
                       </div>
@@ -666,7 +666,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
 
                       <div className="flex items-center gap-2 mb-1">
                         <IconComponent size={14} className={isSelected ? 'text-text-inverse' : synthInfo.color} />
-                        <span className={`font-bold text-sm truncate ${isSelected ? 'text-text-inverse' : 'text-ft2-text'}`}>
+                        <span title={preset.name} className={`font-bold text-sm min-w-0 break-words line-clamp-2 ${isSelected ? 'text-text-inverse' : 'text-ft2-text'}`}>
                           {preset.name}
                         </span>
                       </div>
