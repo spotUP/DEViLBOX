@@ -16,6 +16,7 @@ interface KlysWasm {
   _klys_save_song(p: number, len: number): number;
   _klys_get_pattern_data(pat: number, out: number, max: number): number;
   _klys_set_pattern_step(pat: number, step: number, note: number, inst: number, ctrl: number, vol: number, lo: number, hi: number): void;
+  _klys_decode(l: number, r: number, n: number): number;
 }
 
 export interface KlysNodeHost {
@@ -24,6 +25,8 @@ export interface KlysNodeHost {
   /** One step as the engine holds it: note, instrument, ctrl, volume, command. */
   getStep(pat: number, step: number): { note: number; instrument: number; ctrl: number; volume: number; command: number };
   serialize(): Uint8Array;
+  /** Render `frames` samples of the loaded song from where it stands; returns the peak of both sides. */
+  renderPeak(frames: number): number;
 }
 
 export async function loadKlysNodeHost(): Promise<KlysNodeHost> {
@@ -53,6 +56,15 @@ export async function loadKlysNodeHost(): Promise<KlysNodeHost> {
       const r = w.HEAPU8.slice(p + step * 6, p + step * 6 + 6);
       w._free(p);
       return { note: r[0], instrument: r[1], ctrl: r[2], volume: r[3], command: r[4] | (r[5] << 8) };
+    },
+    renderPeak(frames) {
+      const l = w._malloc(frames * 4), r = w._malloc(frames * 4);
+      w._klys_decode(l, r, frames);
+      const f = new Float32Array(w.HEAPU8.buffer);
+      let peak = 0;
+      for (let i = 0; i < frames; i++) peak = Math.max(peak, Math.abs(f[(l >> 2) + i]), Math.abs(f[(r >> 2) + i]));
+      w._free(l); w._free(r);
+      return peak;
     },
     serialize() {
       const need = w._klys_save_song(0, 0);
