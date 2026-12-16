@@ -27,17 +27,21 @@
  * Note-offs: only the bass gate writes OFFs. The generator's chord OFFs (Song mode's stab ends) are not written:
  * a DUB-1 stab rings out on the device, and a tracker OFF cuts it. An OFF typed by hand still cuts.
  *
- * The Song-mode filter sweep: the chord filter's Song-mode terms (the arc, 1.6 x arcm, and the intro's opening,
- * song_co) are tapped as an offset in steps of the Chord Cutoff knob (P_CCUT, 0.055 octave a step, the piece's
- * own value + the offset) and written as a step automation lane `fm1dub.<P_CCUT index>` on each chord channel.
+ * The song state: what Song mode moves besides notes and faders is tapped as parameter moves and written as step
+ * automation lanes `fm1dub.<index>`, which the channel's instrument (every channel names its own) applies to its
+ * engine before the row's notes. The Song params (index.songFirst on) are the engine's song terms as knobs:
+ * - Song Cutoff (song_co, the intro's filter opening) and Song Throw (a stab thrown into the echo, per stab: the
+ *   machine's own throws and the outro's) on the chord channels.
+ * - Song Noise Echo (song_nthr, the outro's noise into the echo) on the Noise channel.
+ * - Song Echo Send (song_wet), Song Arc and Song Arc Depth (arc and its depth sl_ds: the chord filter, reverb send,
+ *   cloud density, echo colour, wow) on every channel.
+ * The 1.6.0 glides are written as lanes on the knob each glide moves (the piece's own value + the glide), on every
+ * channel. A lane holds its value until the next point; before the first move it is the knob's own value.
  *
  * The noise part: one held note on the Noise lane from row 0 plays the engine's noise voice (the shim runs the
  * sequencer's sixteenth clock and gate for it, as PLAY does); its fader rides on the lane's volume column like the
  * other parts'.
- *
- * Not written:
- * - The arc's other targets (reverb send, cloud density, wind): no instrument knob is the arc's own term there.
- */
+ * */
 
 import type { InstrumentConfig } from '@typedefs/instrument';
 import type { ChannelData, Pattern, TrackerCell } from '@typedefs/tracker';
@@ -64,6 +68,14 @@ const LANE = { chord: 0, ping1: 1, bass: 5, drum0: 6, noise: 11 } as const;
 /** The engine's fader parts (chord, pings, bass, kick, hats+rim+clap, noise) -> their lanes */
 const PART_LANES: readonly (readonly number[])[] = [[0], [1, 2, 3, 4], [5], [6], [7, 8, 9, 10], [11]];
 const LANE_PART = LANES.map((_, l) => PART_LANES.findIndex((lanes) => lanes.includes(l)));
+/** Each lane's instrument */
+const LANE_INST = LANES.map((_, l) => l === LANE.chord ? INST.chord : l < LANE.bass ? INST.ping1 + l - LANE.ping1 :
+  l === LANE.bass ? INST.bass : l === LANE.noise ? INST.noise : INST.kit);
+const ALL_LANES = LANES.map((_, l) => l);
+/** The lanes a parameter move reaches, by its offset from the first Song param (cutoff, echo send, noise echo, arc,
+ * arc depth, throw; below 0 a glide's knob) */
+const paramLanes = (song: number): readonly number[] =>
+  song === 0 || song === 5 ? [LANE.chord] : song === 2 ? [LANE.noise] : ALL_LANES;
 const EFFECT_E = 0xe;
 const NOTE_DELAY = 0xd0;
 
@@ -136,13 +148,21 @@ export function fm1DubSongToTracker(data: Fm1DubWasmData, piece: number, song: F
   let bassNote = -1;
   let bassOn: { c: Chan; row: number } | undefined;
   putNote(LANE.noise, 0, 60, INST.noise, 127); // the noise holds for the whole song (the voice ignores the pitch)
-  /** The Song-mode chord filter offset in Chord Cutoff steps per row (-Infinity until the first tap) */
-  const filter = new Array<number>(totalRows).fill(-Infinity);
+  /** Parameter moves: per parameter, its value per row (NaN where the row has no move; the last move of a row wins) */
+  const moves = new Map<number, number[]>();
+  const move = (param: number, row: number, value: number) => {
+    if (row < 0 || row >= totalRows) return;
+    let m = moves.get(param);
+    if (!m) moves.set(param, m = new Array<number>(totalRows).fill(NaN));
+    m[row] = value;
+  };
+  const throwParam = data.index.songFirst + 5;
   for (const e of events) {
     const row = nearest(e.time);
     switch (e.kind) {
       case FM1DUB_EV.chord:
         putNote(LANE.chord, e.time, e.note, INST.chord, e.vel);
+        move(throwParam, place(e.time).row, e.arg ? 1 : 0);
         break;
       case FM1DUB_EV.ping: {
         const loop = Math.max(0, Math.min(3, e.arg));
@@ -164,8 +184,8 @@ export function fm1DubSongToTracker(data: Fm1DubWasmData, piece: number, song: F
         putNote(LANE.drum0 + d, e.time, FM1DUB_KIT_NOTES[d]!, INST.kit, e.vel);
         break;
       }
-      case FM1DUB_EV.filter:
-        if (row < totalRows) filter[row] = e.vel - 64;
+      case FM1DUB_EV.param:
+        move(e.note, row, e.arg);
         break;
     }
   }
@@ -202,32 +222,36 @@ export function fm1DubSongToTracker(data: Fm1DubWasmData, piece: number, song: F
       return {
         id: `fm1dub-${i}`, name: extra ? `${LANES[c.lane]} ${extra + 1}` : LANES[c.lane]!, rows: c.cells.slice(start, start + ROWS),
         muted: false, solo: false, collapsed: false, volume: 100, pan: 0,
-        // the chord channels name their instrument: the filter lane reaches the synth through the channel's instrument
-        instrumentId: c.lane === LANE.chord ? INST.chord : null, color: null,
+        // every channel names its instrument: a lane reaches the synth through the channel's instrument
+        instrumentId: LANE_INST[c.lane]!, color: null,
         channelMeta: { importedFromMOD: false, alwaysShow: true },
       };
     });
     patterns.push({ id: `fm1dub-${n}`, name: `${name} ${String(n).padStart(2, '0')}`, length: ROWS, channels });
   }
 
-  // The filter sweep: the piece's Chord Cutoff + the Song-mode offset, normalized to the knob's range, per pattern
+  // The song state lanes: per parameter the value per row (the knob's own until the first move), per pattern a
+  // point at row 0 and at every change, on the channels the parameter reaches
   const automation: AutomationCurve[] = [];
-  const cut = data.index.chordCutoff;
-  const def = data.params[cut];
-  if (def && def.max > def.min && filter.some((f) => f > -Infinity)) {
-    const own = data.pieces[piece]!.params[cut] ?? def.def;
-    const norm = (q: number) => (Math.max(def.min, Math.min(def.max, own + q)) - def.min) / (def.max - def.min);
-    for (let r = 0, q = 0; r < totalRows; r++) filter[r] = q = filter[r]! > -Infinity ? filter[r]! : q;
+  const own = data.pieces[piece]!.params;
+  for (const [param, m] of moves) {
+    const def = data.params[param];
+    if (!def || def.max <= def.min) continue;
+    const base = own[param] ?? def.def;
+    for (let r = 0, v = base; r < totalRows; r++) m[r] = v = Number.isNaN(m[r]!) ? v : m[r]!;
+    if (m.every((v) => v === base)) continue;
+    const norm = (v: number) => (Math.max(def.min, Math.min(def.max, v)) - def.min) / (def.max - def.min);
+    const lanes = paramLanes(param - data.index.songFirst);
     patterns.forEach((pat, n) => {
       const points: AutomationCurve['points'] = [];
       for (let r = 0; r < ROWS; r++) {
         const at = n * ROWS + r;
-        if (r === 0 || filter[at] !== filter[at - 1]) points.push({ row: r, value: norm(filter[at]!) });
+        if (r === 0 || m[at] !== m[at - 1]) points.push({ row: r, value: norm(m[at]!) });
       }
       chans.forEach((c, i) => {
-        if (c.lane !== LANE.chord) return;
-        automation.push({ id: `fm1dub-filter-${n}-${i}`, patternId: pat.id, channelIndex: i, parameter: `fm1dub.${cut}`,
-          mode: 'steps', interpolation: 'linear', points, enabled: true });
+        if (!lanes.includes(c.lane)) return;
+        automation.push({ id: `fm1dub-param-${param}-${n}-${i}`, patternId: pat.id, channelIndex: i,
+          parameter: `fm1dub.${param}`, mode: 'steps', interpolation: 'linear', points, enabled: true });
       });
     });
   }

@@ -5,10 +5,13 @@ import { FM1DUB_EV, type Fm1DubEvent, type Fm1DubWasmData } from '@/engine/fm1du
 // 120 BPM: one 16th-note row is 5512.5 frames, one tick (speed 6) 918.75
 const ROW = 5512.5;
 const data = {
-  params: [{ name: 'Tempo', min: 40, max: 200, def: 120 }, { name: 'Chord Cutoff', min: -50, max: 50, def: 0 }],
+  params: [{ name: 'Tempo', min: 40, max: 200, def: 120 }, { name: 'Chord Cutoff', min: -50, max: 50, def: 0 },
+    { name: 'Song Cutoff', min: -100, max: 100, def: 0 }, { name: 'Song Echo Send', min: 0, max: 200, def: 100 },
+    { name: 'Song Noise Echo', min: 0, max: 100, def: 0 }, { name: 'Song Arc', min: -100, max: 100, def: 0 },
+    { name: 'Song Arc Depth', min: -1, max: 200, def: -1 }, { name: 'Song Throw', min: 0, max: 1, def: 0 }],
   paramText: () => '', generate: async () => ({ events: [], frames: 0 }),
-  pieces: [{ name: 'Test', params: [120, 10], pool: 0 }],
-  index: { tempo: 0, root: 0, mode: 0, songMode: 0, intro: 0, main: 0, outro: 0, chordCutoff: 1 },
+  pieces: [{ name: 'Test', params: [120, 10, 0, 100, 0, 0, -1, 0], pool: 0 }],
+  index: { tempo: 0, root: 0, mode: 0, songMode: 0, intro: 0, main: 0, outro: 0, chordCutoff: 1, songFirst: 2 },
 } as unknown as Fm1DubWasmData;
 const ev = (time: number, kind: number, note: number, vel: number, arg = 0): Fm1DubEvent => ({ time, kind, note, vel, arg });
 const cell = (song: ReturnType<typeof fm1DubSongToTracker>, lane: number, row: number) =>
@@ -75,17 +78,34 @@ describe('fm1DubSongToTracker', () => {
     expect(cell(song, extra, 4).note).toBe(0);
   });
 
-  it('writes the Song-mode filter sweep as a Chord Cutoff lane on the chord channels', () => {
+  it('writes a glide as a step lane on its knob on every channel, from the piece\'s own value', () => {
     const song = fm1DubSongToTracker(data, 0, {
       frames: 64 * ROW,
-      events: [ev(32, FM1DUB_EV.filter, 0, 64 - 18), ev(ROW * 8, FM1DUB_EV.filter, 0, 64 + 5), ev(ROW, FM1DUB_EV.chord, 60, 127)],
+      events: [ev(32, FM1DUB_EV.param, 1, 0, -8), ev(ROW * 8, FM1DUB_EV.param, 1, 0, 15), ev(ROW, FM1DUB_EV.chord, 60, 127)],
     }, 't');
     const curves = song.extras?.automation ?? [];
-    expect(curves).toHaveLength(1);
+    expect(curves).toHaveLength(song.patterns[0]!.channels.length);
     expect(curves[0]).toMatchObject({ channelIndex: 0, parameter: 'fm1dub.1', mode: 'steps', patternId: 'fm1dub-0' });
-    // the piece's own +10, -18 then +5 steps, on the -50..+50 knob
+    // -8 then 15 on the -50..+50 knob
     expect(curves[0]!.points).toEqual([{ row: 0, value: 0.42 }, { row: 8, value: 0.65 }]);
-    expect(song.patterns[0]!.channels[0]!.instrumentId).toBe(1);
+    expect(song.patterns[0]!.channels.map((c) => c.instrumentId)).toEqual([1, 2, 3, 4, 5, 6, 7, 7, 7, 7, 7, 8]);
+  });
+
+  it('writes Song Cutoff and each stab\'s throw on the chord channel, Noise Echo on the noise channel', () => {
+    const song = fm1DubSongToTracker(data, 0, {
+      frames: 64 * ROW,
+      events: [ev(32, FM1DUB_EV.param, 2, 0, -100), ev(ROW * 4, FM1DUB_EV.param, 2, 0, 0),
+        ev(ROW * 2, FM1DUB_EV.chord, 60, 127, 1), ev(ROW * 6, FM1DUB_EV.chord, 62, 127, 0),
+        ev(ROW * 40, FM1DUB_EV.param, 4, 0, 50)],
+    }, 't');
+    const curves = song.extras?.automation ?? [];
+    const of = (p: number) => curves.filter((c) => c.parameter === `fm1dub.${p}`);
+    expect(of(2).map((c) => c.channelIndex)).toEqual([0]);
+    expect(of(2)[0]!.points).toEqual([{ row: 0, value: 0 }, { row: 4, value: 0.5 }]);
+    expect(of(7).map((c) => c.channelIndex)).toEqual([0]);
+    expect(of(7)[0]!.points).toEqual([{ row: 0, value: 0 }, { row: 2, value: 1 }, { row: 6, value: 0 }]);
+    expect(of(4).map((c) => c.channelIndex)).toEqual([11]);
+    expect(of(4)[0]!.points).toEqual([{ row: 0, value: 0 }, { row: 40, value: 0.5 }]);
   });
 
   it('writes a fader move during a held note as a volume cell, and none past the note\'s OFF', () => {

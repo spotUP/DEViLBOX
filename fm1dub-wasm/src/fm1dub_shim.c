@@ -14,6 +14,7 @@
  * interpolation (as chordism_shim.c). */
 #include <stddef.h>
 #include <string.h>
+#include <stdio.h>
 #include <math.h>
 #include "amb.c"
 
@@ -32,15 +33,19 @@ static int sets_since_drain;
 /* ---------------------------------------------------------------- the event tap (generator) --- */
 /* EV_FADER: a song fader move (note = part 0..5: chord, pings, bass, kick, hats+rim+clap, noise; vel = its gain
  * 0..127), sampled every 32 frames and pushed when the 7-bit level changes */
-/* EV_FILTER: the Song-mode chord filter offset moved (vel = 64 + its offset in P_CCUT steps of 0.055 octave: the
- * arc's 1.6 * arcm plus the intro's song_co, the two terms of the chord's fc that only Song mode moves) */
-enum { EV_CHORD, EV_PING, EV_BASS_ON, EV_BASS_OFF, EV_DRUM, EV_CHORD_OFF, EV_FADER, EV_FILTER };
+/* EV_CHORD's arg: 1 when the stab was thrown into the echo (stab_fire's throw_it: the random throw, a performance or
+ * FX throw, the outro's song_thr), set after the render since stab_fire sends its MIDI before it decides */
+/* EV_PARAM: a parameter the song moved (note = its index in fm1dub_param_*, arg = its new value, signed): the Song
+ * state below (SP_*) and the glides' knobs (the piece's own value + the glide's offset, in the knob's steps).
+ * (Kind 7, the old chord filter offset, is retired: its terms are the SP_CO, SP_ARC and SP_DEPTH params now.) */
+enum { EV_CHORD, EV_PING, EV_BASS_ON, EV_BASS_OFF, EV_DRUM, EV_CHORD_OFF, EV_FADER, EV_UNUSED7, EV_PARAM };
 #define GEN_MAX 32768
 static int gen_on;
 static uint32_t gen_t;                           /* engine samples rendered since the song started */
 static int gen_n;
 static uint32_t gen_time[GEN_MAX];
-static uint8_t gen_kind[GEN_MAX], gen_note[GEN_MAX], gen_vel[GEN_MAX], gen_arg[GEN_MAX];
+static uint8_t gen_kind[GEN_MAX], gen_note[GEN_MAX], gen_vel[GEN_MAX];
+static int16_t gen_arg[GEN_MAX];
 static uint32_t gen_last_chord = 0xFFFFFFFFu;
 static int gen_fd_last[EN_NPART];
 
@@ -51,7 +56,7 @@ static void gen_push(int kind, int note, int vel, int arg)
     gen_kind[gen_n] = (uint8_t)kind;
     gen_note[gen_n] = (uint8_t)note;
     gen_vel[gen_n] = (uint8_t)(vel < 0 ? 0 : vel > 127 ? 127 : vel);
-    gen_arg[gen_n] = (uint8_t)arg;
+    gen_arg[gen_n] = (int16_t)arg;
     gen_n++;
 }
 
@@ -89,17 +94,58 @@ static void post_set(int p, int v)
     en_set(p, v);
 }
 
+/* ---------------------------------------------------------------- the Song state --- */
+/* What Song mode moves that no knob holds: amb.c's song_tick statics (the intro's darker chord filter, song_co; the
+ * echo send's scale, song_wet; the noise into the echo, song_nthr), the arc (arc, the sweep, and sl_ds, its depth:
+ * arcm = arc x sl_ds, the chord's cutoff, the echo's colour, the reverb send, the cloud's density, the noise's colour)
+ * and the stab's throw (stab_fire's throw_it). They are params after the engine's own (index P_NPARAMS + SP_*, in
+ * hundredths), so a song's automation lane sets them on an instrument the way it sets a knob. The tracker plays the
+ * voices outside Song mode, where song_tick and the arc never run: refill puts the values back before each render.
+ * Depth -1 (the default) leaves sl_ds to the engine (the Motion knob's depth). */
+enum { SP_CO, SP_WET, SP_NTHR, SP_ARC, SP_DEPTH, SP_THROW, SP_N };
+static const struct { const char *name; int lo, hi, def; } SP[SP_N] = {
+    {"Song Cutoff", -100, 100, 0}, {"Song Echo Send", 0, 200, 100}, {"Song Noise Echo", 0, 100, 0},
+    {"Song Arc", -100, 100, 0}, {"Song Arc Depth", -1, 200, -1}, {"Song Throw", 0, 1, 0}};
+static int sp_val[SP_N] = {0, 100, 0, 0, -1, 0};
+static int sp_set;                               /* a Song param was set: refill applies them (a generator never) */
+static void sp_apply(void)
+{
+    song_co = (float)sp_val[SP_CO] * 0.01f;
+    song_wet = (float)sp_val[SP_WET] * 0.01f;
+    song_nthr = (float)sp_val[SP_NTHR] * 0.01f;
+    arc = (float)sp_val[SP_ARC] * 0.01f;
+    /* shortcut: control() eases sl_ds toward its own goal inside the render, by n / (32 step_len) of the way (under
+     * 0.2% a block); set again every block, it stays within that of the song's. Exact if amb.c ever reads it back */
+    if (sp_val[SP_DEPTH] >= 0) sl_ds = (float)sp_val[SP_DEPTH] * 0.01f;
+}
+
 /* ---------------------------------------------------------------- parameters and pieces --- */
-int fm1dub_num_params(void) { return P_NPARAMS; }
-const char *fm1dub_param_name(int i) { return (unsigned)i < P_NPARAMS ? en_param_info(i)->name : ""; }
-int fm1dub_param_min(int i) { return (unsigned)i < P_NPARAMS ? en_param_info(i)->lo : 0; }
-int fm1dub_param_max(int i) { return (unsigned)i < P_NPARAMS ? en_param_info(i)->hi : 0; }
-int fm1dub_param_default(int i) { return (unsigned)i < P_NPARAMS ? en_param_info(i)->def : 0; }
+#define NPARAMS_ALL (P_NPARAMS + SP_N)
+int fm1dub_num_params(void) { return NPARAMS_ALL; }
+const char *fm1dub_param_name(int i)
+{
+    return (unsigned)i < P_NPARAMS ? en_param_info(i)->name : (unsigned)i < NPARAMS_ALL ? SP[i - P_NPARAMS].name : "";
+}
+int fm1dub_param_min(int i)
+{
+    return (unsigned)i < P_NPARAMS ? en_param_info(i)->lo : (unsigned)i < NPARAMS_ALL ? SP[i - P_NPARAMS].lo : 0;
+}
+int fm1dub_param_max(int i)
+{
+    return (unsigned)i < P_NPARAMS ? en_param_info(i)->hi : (unsigned)i < NPARAMS_ALL ? SP[i - P_NPARAMS].hi : 0;
+}
+int fm1dub_param_default(int i)
+{
+    return (unsigned)i < P_NPARAMS ? en_param_info(i)->def : (unsigned)i < NPARAMS_ALL ? SP[i - P_NPARAMS].def : 0;
+}
 static char text_buf[16];
 const char *fm1dub_param_text(int i, int v)
 {
     memset(text_buf, 0, sizeof(text_buf));
     if ((unsigned)i < P_NPARAMS) en_param_text(i, v, text_buf);
+    else if (i == P_NPARAMS + SP_THROW) strcpy(text_buf, v ? "On" : "Off");
+    else if (i == P_NPARAMS + SP_DEPTH && v < 0) strcpy(text_buf, "Own");
+    else if ((unsigned)i < NPARAMS_ALL) snprintf(text_buf, sizeof(text_buf), "%d", v);
     return text_buf;
 }
 int fm1dub_num_pieces(void) { return EN_NPIECES; }
@@ -109,25 +155,36 @@ static uint16_t piece_pool;
 int fm1dub_piece_param(int i, int p)
 {
     en_piece(i, piece_par, &piece_pool);
-    return (unsigned)p < P_NPARAMS ? piece_par[p] : 0;
+    return (unsigned)p < P_NPARAMS ? piece_par[p] : (unsigned)p < NPARAMS_ALL ? SP[p - P_NPARAMS].def : 0;
 }
 int fm1dub_piece_pool(int i) { en_piece(i, piece_par, &piece_pool); return piece_pool; }
 int fm1dub_param_index(int which)                /* the params the host needs by meaning: 0 tempo, 1 root, 2 mode, 3 song
-                                                  * mode, 4 intro, 5 main, 6 outro, 7 chord cutoff knob */
+                                                  * mode, 4 intro, 5 main, 6 outro, 7 chord cutoff knob, 8 the
+                                                  * first Song param (SP_CO; the rest follow in SP_* order) */
 {
-    static const int IDX[] = {P_TEMPO, P_ROOT, P_MODE, P_SMODE, P_SMODE + 1, P_SMODE + 2, P_SMODE + 3, P_CCUT};
-    return (unsigned)which < 8u ? IDX[which] : -1;
+    static const int IDX[] = {P_TEMPO, P_ROOT, P_MODE, P_SMODE, P_SMODE + 1, P_SMODE + 2, P_SMODE + 3, P_CCUT,
+                              P_NPARAMS};
+    return (unsigned)which < 9u ? IDX[which] : -1;
 }
 
 void fm1dub_set_param(int index, int value)
 {
-    if ((unsigned)index >= P_NPARAMS) return;
+    if ((unsigned)index >= NPARAMS_ALL) return;
+    if (index >= P_NPARAMS) {
+        const int k = index - P_NPARAMS;
+        sp_val[k] = value < SP[k].lo ? SP[k].lo : value > SP[k].hi ? SP[k].hi : value;
+        sp_set = 1;
+        return;
+    }
     if (value < en_param_info(index)->lo) value = en_param_info(index)->lo;
     if (value > en_param_info(index)->hi) value = en_param_info(index)->hi;
     shadow[index] = (int16_t)value;
     post_set(index, value);
 }
-int fm1dub_get_param(int index) { return (unsigned)index < P_NPARAMS ? shadow[index] : 0; }
+int fm1dub_get_param(int index)
+{
+    return (unsigned)index < P_NPARAMS ? shadow[index] : (unsigned)index < NPARAMS_ALL ? sp_val[index - P_NPARAMS] : 0;
+}
 void fm1dub_set_pool(int p) { en_pool((uint32_t)p); drain_now(); }
 
 /* ---------------------------------------------------------------- the instrument --- */
@@ -210,7 +267,7 @@ void fm1dub_note_on(int voice, int note, int velocity)
             int n = stab[i].note + shift;
             stab[i].note = (uint8_t)(n < 0 ? 0 : n > 127 ? 127 : n);
         }
-        stab_fire(vel, 0);
+        stab_fire(vel, sp_val[SP_THROW]);   /* (the song's throw: Song Throw on) */
         break;
     }
     case VO_PING1: case VO_PING2: case VO_PING3: case VO_PING4:
@@ -286,6 +343,7 @@ static void refill(void)
         st_amp *= k;                             /* (the smoothed level too: a Pad's slow swell would hold it up) */
         if (st_env < 1e-5f && st_amp < 1e-5f) { st_env = st_amp = 0.0f; chord_rel = 0; }
     }
+    if (sp_set) sp_apply();
     en_render(ibuf, n, 4096);
     for (i = 0; i < n; i++) {
         bl[i] = (float)ibuf[2 * i] * (1.0f / FULL_SCALE);
@@ -329,7 +387,12 @@ void fm1dub_process(float *outL, float *outR, int n)
  * yields between them) and returns 1 once the song has ended or max_bars have passed. intro: the Intro knob (P_SINTRO,
  * 8 bars a step; 0 = no intro, every fader up from the downbeat), or -1 for the piece's own */
 static uint32_t gen_end;
-static int gen_filt_last;
+static int gen_par_last[NPARAMS_ALL];
+static void gen_param(int p, int v)
+{
+    if (v != gen_par_last[p]) { gen_push(EV_PARAM, p, 0, v); gen_par_last[p] = v; }
+}
+static int hundredths(float x) { return (int)(x < 0.0f ? x * 100.0f - 0.5f : x * 100.0f + 0.5f); }
 int fm1dub_gen_start(int piece, int seed, int max_bars, int intro)
 {
     int p;
@@ -350,7 +413,8 @@ int fm1dub_gen_start(int piece, int seed, int max_bars, int intro)
     gen_t = 0;
     gen_last_chord = 0xFFFFFFFFu;
     for (p = 0; p < EN_NPART; p++) gen_fd_last[p] = -1;
-    gen_filt_last = -1;
+    sp_set = 0;                                  /* (Song mode runs its own: no Song params forced) */
+    for (p = 0; p < NPARAMS_ALL; p++) gen_par_last[p] = p < P_NPARAMS ? piece_par[p] : SP[p - P_NPARAMS].def;
     gen_end = (uint32_t)((float)max_bars * 4.0f * 60.0f / (float)(piece_par[P_TEMPO] > 0 ? piece_par[P_TEMPO] : 120)
                          * EN_SR);
     gen_on = 1;
@@ -364,16 +428,24 @@ int fm1dub_gen_step(int frames)
     int i;
     while (frames > 0 && gen_on) {
         en_render(ibuf, 32, 4096);
+        if (gen_last_chord == gen_t)             /* a stab this block: thrown or not (stab_fire decides after its MIDI) */
+            for (i = gen_n - 1; i >= 0 && gen_time[i] == gen_t; i--)
+                if (gen_kind[i] == EV_CHORD) gen_arg[i] = (int16_t)en_stab_thrown;
         gen_t += 32;
         frames -= 32;
         for (i = 0; i < EN_NPART; i++) {
             const int q = (int)(fd_g[i] * 127.0f + 0.5f);
             if (q != gen_fd_last[i]) { gen_push(EV_FADER, i, q, 0); gen_fd_last[i] = q; }
         }
-        {
-            const float o = (1.6f * arcm + song_co) / 0.055f;
-            const int q = 64 + (int)(o < 0.0f ? o - 0.5f : o + 0.5f);
-            if (q != gen_filt_last) { gen_push(EV_FILTER, 0, q, 0); gen_filt_last = q; }
+        gen_param(P_NPARAMS + SP_CO, hundredths(song_co));
+        gen_param(P_NPARAMS + SP_WET, hundredths(song_wet));
+        gen_param(P_NPARAMS + SP_NTHR, hundredths(song_nthr));
+        gen_param(P_NPARAMS + SP_ARC, hundredths(arc));
+        gen_param(P_NPARAMS + SP_DEPTH, hundredths(sl_ds));
+        for (i = 0; i < 2; i++) {                /* the glides: the knob each is on, the piece's own + its offset */
+            const int p = GL_PAR[i][gl_t[i]], lo = en_param_info(p)->lo, hi = en_param_info(p)->hi;
+            int v = par[p] + (int)(gl_o[i] < 0.0f ? gl_o[i] - 0.5f : gl_o[i] + 0.5f);
+            gen_param(p, v < lo ? lo : v > hi ? hi : v);
         }
         if (gen_t > 4410u && (!en_playing || song_ph == EN_SG_END || gen_t >= gen_end)) gen_on = 0;
     }
@@ -414,7 +486,7 @@ static double rms(int frames)
 }
 int main(void)
 {
-    int v, c[7] = {0}, i;
+    int v, c[9] = {0}, i;
     fm1dub_create(48000.0f);
     printf("params %d pieces %d p0 %s tempo idx %d\n", fm1dub_num_params(), fm1dub_num_pieces(), fm1dub_param_name(0),
            P_TEMPO);

@@ -11,9 +11,9 @@ const load = () => (cached ??= readFm1DubWasmData(
 ));
 
 describe('DUB-1 wasm parameter table', () => {
-  it('reads 235 named parameters with defaults inside their ranges', async () => {
+  it('reads 241 named parameters with defaults inside their ranges', async () => {
     const d = await load();
-    expect(d.params).toHaveLength(235);
+    expect(d.params).toHaveLength(241);
     for (const p of d.params) {
       expect(p.name.length).toBeGreaterThan(0);
       expect(p.min).toBeLessThanOrEqual(p.def);
@@ -27,7 +27,7 @@ describe('DUB-1 wasm parameter table', () => {
     const d = await load();
     expect(d.pieces).toHaveLength(8);
     for (const piece of d.pieces) {
-      expect(piece.params).toHaveLength(235);
+      expect(piece.params).toHaveLength(241);
       piece.params.forEach((v, i) => {
         expect(v).toBeGreaterThanOrEqual(d.params[i].min);
         expect(v).toBeLessThanOrEqual(d.params[i].max);
@@ -40,9 +40,9 @@ describe('DUB-1 wasm parameter table', () => {
     const song = await d.generate(0, 1, 16);
     expect(song.frames).toBeGreaterThan(0);
     const kinds = new Set(song.events.map(e => e.kind));
-    for (const k of [FM1DUB_EV.chord, FM1DUB_EV.ping, FM1DUB_EV.bassOn, FM1DUB_EV.drum, FM1DUB_EV.filter]) expect(kinds.has(k)).toBe(true);
+    for (const k of [FM1DUB_EV.chord, FM1DUB_EV.ping, FM1DUB_EV.bassOn, FM1DUB_EV.drum, FM1DUB_EV.param]) expect(kinds.has(k)).toBe(true);
     // the Song-mode chord filter moves (the intro opens it from an octave under)
-    expect(new Set(song.events.filter(e => e.kind === FM1DUB_EV.filter).map(e => e.vel)).size).toBeGreaterThan(1);
+    expect(new Set(song.events.filter(e => e.kind === FM1DUB_EV.param).map(e => e.note)).size).toBeGreaterThan(1);
     for (let i = 1; i < song.events.length; i++) expect(song.events[i].time).toBeGreaterThanOrEqual(song.events[i - 1].time);
   });
 
