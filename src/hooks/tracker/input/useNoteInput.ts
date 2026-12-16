@@ -73,13 +73,9 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
   const moveCursorToRow = useCursorStore((state) => state.moveCursorToRow);
   const moveCursorToChannel = useCursorStore((state) => state.moveCursorToChannel);
 
-  const {
-    isPlaying,
-    currentRow: playbackRow,
-  } = useTransportStore(useShallow((state) => ({
-    isPlaying: state.isPlaying,
-    currentRow: state.currentRow,
-  })));
+  // The play row is read at key time (useTransportStore.getState()), never
+  // subscribed: a row subscription re-rendered the tracker view every row.
+  const isPlaying = useTransportStore((state) => state.isPlaying);
 
   const instruments = useInstrumentStore((s) => s.instruments);
   const currentInstrumentId = useInstrumentStore((s) => s.currentInstrumentId);
@@ -171,12 +167,12 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
       setKeyOff(heldNote.channelIndex);
 
       if (recReleaseEnabled && recordMode && isPlaying) {
-        setCell(heldNote.channelIndex, playbackRow, { note: 97 });
+        setCell(heldNote.channelIndex, useTransportStore.getState().currentRow, { note: 97 });
       }
 
       heldNotesRef.current.delete(key);
     },
-    [instruments, setKeyOff, recReleaseEnabled, recordMode, isPlaying, setCell, playbackRow]
+    [instruments, setKeyOff, recReleaseEnabled, recordMode, isPlaying, setCell]
   );
 
   // Enter note into cell (respects noteColumnIndex for chord columns)
@@ -200,7 +196,7 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
         recordMode: true, // enterNote is only called in edit/record mode
         isPlaying,
         cursorRow: cursorRef.current.rowIndex,
-        playbackRow,
+        playbackRow: useTransportStore.getState().currentRow,
         editStep,
         numRows: pattern?.length ?? 0,
         recQuantEnabled: editor.recQuantEnabled,
@@ -272,7 +268,7 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
 
       if (plan.nextCursorRow !== null) moveCursorToRow(plan.nextCursorRow);
     },
-    [setCell, recordMode, editStep, pattern, moveCursorToRow, moveCursorToChannel, isPlaying, playbackRow, insertMode, insertRow, getTargetChannel, currentInstrumentId, instruments, setColumnVisibility, cursorRef]
+    [setCell, recordMode, editStep, pattern, moveCursorToRow, moveCursorToChannel, isPlaying, insertMode, insertRow, getTargetChannel, currentInstrumentId, instruments, setColumnVisibility, cursorRef]
   );
 
   // Handle note-related keydown events. Returns true if handled.
@@ -292,7 +288,7 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
           (behavior.noteOff.noteOffKey === '`' && key === '`' && !e.shiftKey)
         ) {
           e.preventDefault();
-          const targetRow = (recordMode && isPlaying) ? playbackRow : cursorRef.current.rowIndex;
+          const targetRow = (recordMode && isPlaying) ? useTransportStore.getState().currentRow : cursorRef.current.rowIndex;
           const nci = cursorRef.current.noteColumnIndex ?? 0;
           // Refuse before the writer check: a canvas-owned view (Hively/AHX) swallowed the key here with no write and no reason.
           if (recordMode && !refuseNoteOff() && windowMayWrite()) {
@@ -307,7 +303,7 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
         // Note Cut (^^^ — IT/OpenMPT)
         if (behavior.noteOff.noteCutKey === '1' && key === '1' && !e.ctrlKey && !e.altKey && !e.metaKey) {
           e.preventDefault();
-          const targetRow = (recordMode && isPlaying) ? playbackRow : cursorRef.current.rowIndex;
+          const targetRow = (recordMode && isPlaying) ? useTransportStore.getState().currentRow : cursorRef.current.rowIndex;
           const nci = cursorRef.current.noteColumnIndex ?? 0;
           // Refuse before the writer check: a canvas-owned view (Hively/AHX) swallowed the key here with no write and no reason.
           if (recordMode && !refuseNoteOff() && windowMayWrite()) {
@@ -322,7 +318,7 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
         // Note Fade (~~~ — IT)
         if (behavior.noteOff.noteFadeKey === 'Shift+`' && key === '~' && e.shiftKey) {
           e.preventDefault();
-          const targetRow = (recordMode && isPlaying) ? playbackRow : cursorRef.current.rowIndex;
+          const targetRow = (recordMode && isPlaying) ? useTransportStore.getState().currentRow : cursorRef.current.rowIndex;
           const nci = cursorRef.current.noteColumnIndex ?? 0;
           // Refuse before the writer check: a canvas-owned view (Hively/AHX) swallowed the key here with no write and no reason.
           if (recordMode && !refuseNoteOff() && windowMayWrite()) {
@@ -479,7 +475,7 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
 
       return false;
     },
-    [pattern, currentOctave, recordMode, editStep, isPlaying, playbackRow, setCell, moveCursorToRow, setCurrentOctave, setEditStep, previewNote, enterNote, cursorRef]
+    [pattern, currentOctave, recordMode, editStep, isPlaying, setCell, moveCursorToRow, setCurrentOctave, setEditStep, previewNote, enterNote, cursorRef]
   );
 
   // Handle note-related keyup events. Returns true if handled.

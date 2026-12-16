@@ -118,6 +118,9 @@ const MinimapWrapper: React.FC = () => {
   );
 };
 
+/** Stable no-op: an inline arrow broke PatternEditorCanvas's React.memo on every TrackerView render. */
+const noAcidGenerator = (_channelIndex: number): void => {};
+
 /** Wrapper: renders PatternEditorCanvas (visual background now lives inside the grid) */
 const TrackerEditorWithBg: React.FC<{
   trackerVisualBg: boolean;
@@ -569,7 +572,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
                   <SongPositionTable />
                   <TrackerEditorWithBg
                     trackerVisualBg={trackerVisualBg}
-                    onAcidGenerator={() => {}}
+                    onAcidGenerator={noAcidGenerator}
                     onRandomize={handleRandomize}
                     onSwipeLeft={handleSwipeLeft}
                     onSwipeRight={handleSwipeRight}

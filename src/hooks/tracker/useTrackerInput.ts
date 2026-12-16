@@ -118,15 +118,15 @@ export const useTrackerInput = () => {
   const doubleBlock = useTrackerStore((state) => state.doubleBlock);
   const halveBlock = useTrackerStore((state) => state.halveBlock);
 
+  // No currentRow here: a row subscription re-rendered the whole tracker view
+  // (and its pattern editor) on every played row.
   const {
     isPlaying,
-    currentRow: playbackRow,
     stop,
     play,
     setIsLooping,
   } = useTransportStore(useShallow((state) => ({
     isPlaying: state.isPlaying,
-    currentRow: state.currentRow,
     stop: state.stop,
     play: state.play,
     setIsLooping: state.setIsLooping,
@@ -1580,7 +1580,6 @@ export const useTrackerInput = () => {
       patterns,
       currentPatternIndex,
       isPlaying,
-      playbackRow,
       recordMode,
       toggleRecordMode,
       editStep,
