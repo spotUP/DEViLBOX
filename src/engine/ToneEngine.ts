@@ -4389,11 +4389,9 @@ export class ToneEngine {
 
     try {
       // Fallback for non-channel triggers (like pre-listening)
-      if (instrument instanceof JC303Synth) {
-        (instrument as any).triggerAttackRelease(note, duration, safeTime, velocity, accent, slide);
-      } else if (instrument instanceof DB303Synth) {
-        // DB303Synth supports hammer for legato without pitch glide (TT-303 extension)
-        (instrument as any).triggerAttackRelease(note, duration, safeTime, velocity, accent, slide, hammer);
+      if (instrument instanceof DB303Synth) {
+        // JC303Synth is DB303Synth: one branch, so hammer (TT-303 legato without glide) reaches both
+        instrument.triggerAttackRelease(note, duration, safeTime, velocity, accent, slide, hammer);
       } else if (config.synthType === 'NoiseSynth') {
         // NoiseSynth doesn't take note parameter: triggerAttackRelease(duration, time, velocity)
         (instrument as Tone.NoiseSynth).triggerAttackRelease(duration, safeTime, velocity);
