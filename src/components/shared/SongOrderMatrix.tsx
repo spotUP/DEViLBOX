@@ -61,6 +61,8 @@ interface SongOrderMatrixProps {
   height?: number;
   /** Hide the automation lanes under the matrix (GoatTracker) */
   hideAutomationLanes?: boolean;
+  /** Extra controls at the right of the collapse bar (shown only with onToggleCollapse) */
+  headerActions?: React.ReactNode;
   /** Column definitions for the matrix grid */
   formatColumns: ColumnDef[];
   /** Channel data: one FormatChannel per voice/channel */
@@ -102,6 +104,7 @@ export const SongOrderMatrix: React.FC<SongOrderMatrixProps> = ({
   width,
   height,
   hideAutomationLanes = false,
+  headerActions,
   formatColumns,
   formatChannels,
   currentRow,
@@ -197,6 +200,7 @@ export const SongOrderMatrix: React.FC<SongOrderMatrixProps> = ({
       >
         {collapsed ? label : 'Collapse'}
       </Button>
+      {headerActions && <div className="ml-auto">{headerActions}</div>}
     </div>
   ) : null;
 

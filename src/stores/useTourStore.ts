@@ -6,8 +6,22 @@
  */
 
 import { create } from 'zustand';
+import type { TutorialText } from '@/engine/tour/tutorial';
 
-export interface TourState {
+/** Side-panel tutorial state. Separate from the spoken tour: `isActive` stays false. */
+export interface TutorialState {
+  /** Text of the loaded tutorial, null until one was opened. */
+  tutorial: TutorialText | null;
+  tutorialOpen: boolean;
+  /** Flat step index. Kept on close, so the tutorial resumes. */
+  tutorialStep: number;
+  /** Gate of the current step: null = no gate. */
+  tutorialDone: boolean | null;
+  /** Opened from a panel "?" button: nothing blocks, nothing advances by itself. */
+  tutorialContext: boolean;
+}
+
+export interface TourState extends TutorialState {
   isActive: boolean;
   isPaused: boolean;
   currentStep: number;
@@ -32,6 +46,7 @@ export interface TourState {
   setStep: (step: number, stepId: string, subtitle: string, spotlight?: string | null) => void;
   setSpeaking: (speaking: boolean) => void;
   setPreRendering: (rendering: boolean, progress?: number) => void;
+  setTutorial: (patch: Partial<TutorialState>) => void;
 }
 
 export const useTourStore = create<TourState>((set) => ({
@@ -46,6 +61,11 @@ export const useTourStore = create<TourState>((set) => ({
   isPreRendering: false,
   preRenderProgress: 0,
   spotlightSelector: null,
+  tutorial: null,
+  tutorialOpen: false,
+  tutorialStep: 0,
+  tutorialDone: null,
+  tutorialContext: false,
 
   startTour: (totalSteps) =>
     set({
@@ -95,4 +115,6 @@ export const useTourStore = create<TourState>((set) => ({
       isPreRendering: rendering,
       ...(progress !== undefined ? { preRenderProgress: progress } : {}),
     }),
+
+  setTutorial: (patch) => set(patch),
 }));

@@ -4,7 +4,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { BUILD_HASH, BUILD_DATE, BUILD_NUMBER } from '@constants/version';
-import { Plus, X, Download, LogOut, User, Users, Settings, Lightbulb, Play, Fingerprint } from 'lucide-react';
+import { Plus, X, Download, LogOut, User, Users, Settings, Lightbulb, Play, Fingerprint, GraduationCap } from 'lucide-react';
 import { DJSetBrowser } from '@components/dj/DJSetBrowser';
 import { DownloadModal } from '@components/dialogs/DownloadModal';
 import { SettingsModal } from '@components/dialogs/SettingsModal';
@@ -14,6 +14,7 @@ import { passkeySupported } from '@lib/auth/passkey';
 import { closeStartDialog } from '@lib/startup/startupSequence';
 import { CollaborationModal } from '@components/collaboration/CollaborationModal';
 import { Button } from '@components/ui/Button';
+import { openTutorial } from '@/engine/tour/tutorials';
 import { isElectron } from '@utils/electron';
 import { useNavBar } from '@hooks/views/useNavBar';
 import { VIEW_OPTIONS, switchView } from '@/constants/viewOptions';
@@ -187,6 +188,17 @@ const NavBarComponent: React.FC = () => {
               <Play size={14} />
               <span className="text-xs font-bold uppercase tracking-tight">Tour</span>
             </button>
+          )}
+          {!tourActive && (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<GraduationCap size={14} />}
+              onClick={() => openTutorial('gt-ultra')}
+              title="Tutorial: write a SID song in GT Ultra, step by step"
+            >
+              Tutorial
+            </Button>
           )}
         </div>
 

@@ -1,7 +1,10 @@
 /** GTKeyHelp: shortcut sheet generated from gtKeyTable (opened with "?" or the Keys button). */
+import { openTutorial } from '@/engine/tour/tutorials';
 import React from 'react';
 import { Modal } from '@components/ui/Modal';
 import { ModalHeader } from '@components/ui/ModalHeader';
+import { ModalFooter } from '@components/ui/ModalFooter';
+import { Button } from '@components/ui/Button';
 import { useGTUltraStore } from '../../stores/useGTUltraStore';
 import { GT_KEY_GROUPS } from './gtKeyTable';
 
@@ -25,6 +28,9 @@ export const GTKeyHelp: React.FC = () => {
           </section>
         ))}
       </div>
+      <ModalFooter>
+        <Button size="sm" onClick={() => { close(); openTutorial('gt-ultra', 'pattern'); }}>Open Tutorial for the Pattern Editor</Button>
+      </ModalFooter>
     </Modal>
   );
 };

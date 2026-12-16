@@ -82,6 +82,7 @@ import { GlobalConfirmDialog } from '@components/common/GlobalConfirmDialog';
 import { reportLoadFailure } from '@/lib/song/reportLoadFailure';
 import { DJErrorBoundary } from './components/dj/DJErrorBoundary';
 import { TourOverlay } from './components/tour/TourOverlay';
+import { TutorialPanel } from './components/tour/TutorialPanel';
 import { useTourStore } from '@stores/useTourStore';
 import { ViewActiveContext } from '@hooks/useFrameGate';
 import { DockHost } from '@components/layout/dock/DockHost';
@@ -1381,6 +1382,7 @@ function App() {
 
       {/* Guided Tour overlay — subtitles + controls */}
       <TourOverlay />
+      <TutorialPanel />
     </AppLayout>
     </GlobalDragDropHandler>
   );

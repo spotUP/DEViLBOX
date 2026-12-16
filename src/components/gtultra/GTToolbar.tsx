@@ -3,6 +3,7 @@
  * Uses FT2 theme classes for visual consistency with the rest of DEViLBOX.
  */
 
+import { TutorialHelpButton } from '@components/tour/TutorialHelpButton';
 import { Toggle } from '@components/controls/Toggle';
 import React, { useCallback, useState, useEffect } from 'react';
 import { CustomSelect } from '@components/common/CustomSelect';
@@ -184,6 +185,7 @@ export const GTToolbar: React.FC<{ width?: number; height?: number }> = () => {
       </button>
 
       <ASIDToggle />
+      <TutorialHelpButton tutorialId="gt-ultra" panel="song" label="song settings" />
       </div>
 
       <div className="w-px h-5 bg-ft2-border mx-0.5 flex-shrink-0" />

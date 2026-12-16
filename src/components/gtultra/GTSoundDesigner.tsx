@@ -6,6 +6,7 @@
  * Raw bytes stay hidden unless "Show bytes" is on.
  */
 
+import { TutorialHelpButton } from '@components/tour/TutorialHelpButton';
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { resolveColor } from '@components/ui/controlColor';
 import { useHiDpiCanvas, prepareHiDpiCanvas } from '@/hooks/useHiDpiCanvas';
@@ -480,8 +481,9 @@ export const GTSoundDesigner: React.FC<GTSoundDesignerProps> = ({ bytesPanel }) 
       <div className="flex items-center gap-2">
         <span className="text-text-secondary">Instrument {currentInstrument}{inst.name ? `: ${inst.name}` : ''}</span>
         <Button size="sm" variant={playing ? 'primary' : 'default'} onClick={togglePlay}>{playing ? 'Stop' : 'Play'}</Button>
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-2">
           <InlineToggle label="Show bytes" value={showBytes} onChange={setShowBytes} />
+          <TutorialHelpButton tutorialId="gt-ultra" panel="instrument" label="instrument editor" />
         </div>
       </div>
 

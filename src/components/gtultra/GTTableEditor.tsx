@@ -11,6 +11,7 @@
  *   Tab — cycle table tabs
  */
 
+import { TutorialHelpButton } from '@components/tour/TutorialHelpButton';
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { resolveColor } from '@components/ui/controlColor';
 import { useHiDpiCanvas, prepareHiDpiCanvas } from '@/hooks/useHiDpiCanvas';
@@ -329,6 +330,7 @@ export const GTTableEditor: React.FC<{ width: number; height: number }> = ({ wid
         >
           Studio
         </button>
+        <TutorialHelpButton tutorialId="gt-ultra" panel="tables" label="tables" />
       </div>
 
       {/* Table content */}

@@ -13,6 +13,8 @@ import { useUIStore } from '@/stores/useUIStore';
 import { suppressFormatChecks, restoreFormatChecks } from '@/lib/formatCompatibility';
 import { TOUR_SCRIPT, type TourStep } from './tourScript';
 import { SPOKEN_FORMS, applySpokenForms } from './spokenForms';
+import { gateState, type TutorialRuntime } from './tutorial';
+import { loadTutorial, type TutorialId } from './tutorials';
 
 // Import the DECtalk worker-based synthesizer directly
 // (we don't create a full DECtalkSynth instrument — just use the worker)
@@ -122,6 +124,8 @@ class TourEngine {
   private headActive = false;
   private savedDJVolume: number | null = null;
   private savedTrackerVolume: number | null = null;
+  private tutorialRuntime: TutorialRuntime | null = null;
+  private tutorialUnsubscribe: (() => void) | null = null;
 
   // ── Public API ──────────────────────────────────────────────────────────
 
@@ -541,6 +545,59 @@ class TourEngine {
       if (input) return input;
     } catch { /* Tone not initialized yet */ }
     return fallback.destination;
+  }
+
+  // ── Tutorials (side panel, action gated; no audio, no view changes) ─────
+
+  /**
+   * Open a tutorial. With `panel` it is context help: the step for what that panel
+   * shows now, nothing blocks. Without, the full tutorial resumes where it was closed.
+   */
+  async startTutorial(id: TutorialId, panel?: string): Promise<void> {
+    if (useTourStore.getState().isActive) return;
+    const runtime = await loadTutorial(id);
+    const store = useTourStore.getState();
+    const resume = store.tutorial?.id === runtime.text.id ? store.tutorialStep : 0;
+    const index = panel === undefined ? resume : runtime.helpStep(panel);
+    if (index < 0) return;
+    this.tutorialUnsubscribe?.();
+    this.tutorialRuntime = runtime;
+    this.tutorialUnsubscribe = runtime.subscribe(() => this.tutorialCheck());
+    store.setTutorial({ tutorial: runtime.text, tutorialOpen: true, tutorialContext: panel !== undefined });
+    this.tutorialGoTo(index);
+  }
+
+  tutorialGoTo(index: number): void {
+    const runtime = this.tutorialRuntime;
+    if (!runtime || index < 0 || index >= runtime.text.steps.length) return;
+    // tutorialDone true on entry = "already done": Next is enabled, no auto-advance.
+    useTourStore.getState().setTutorial({ tutorialStep: index, tutorialDone: runtime.isDone(index) });
+  }
+
+  tutorialNext(): void { this.tutorialGoTo(useTourStore.getState().tutorialStep + 1); }
+  tutorialBack(): void { this.tutorialGoTo(useTourStore.getState().tutorialStep - 1); }
+
+  async tutorialShowMe(): Promise<void> {
+    await this.tutorialRuntime?.showMe(useTourStore.getState().tutorialStep);
+  }
+
+  /** Hide the panel. The step is kept, so the tutorial resumes there. */
+  closeTutorial(): void {
+    this.tutorialUnsubscribe?.();
+    this.tutorialUnsubscribe = null;
+    useTourStore.getState().setTutorial({ tutorialOpen: false });
+  }
+
+  /** Runs on every store change a gate may read: write only when the gate changed. */
+  private tutorialCheck(): void {
+    const runtime = this.tutorialRuntime;
+    const store = useTourStore.getState();
+    if (!runtime || !store.tutorialOpen) return;
+    const done = runtime.isDone(store.tutorialStep);
+    if (done === store.tutorialDone) return;
+    const last = store.tutorialStep >= runtime.text.steps.length - 1;
+    if (gateState(done, store.tutorialDone, store.tutorialContext).advance && !last) this.tutorialNext();
+    else store.setTutorial({ tutorialDone: done });
   }
 }
 

@@ -3,6 +3,7 @@
  * GoatTracker data adapter over the shared SongOrderMatrix.
  */
 
+import { TutorialHelpButton } from '@components/tour/TutorialHelpButton';
 import React, { useMemo, useCallback } from 'react';
 import { useGTUltraStore } from '../../stores/useGTUltraStore';
 import { SongOrderMatrix } from '@/components/shared/SongOrderMatrix';
@@ -145,6 +146,7 @@ export const GTOrderMatrix: React.FC<GTOrderMatrixProps> = React.memo(({ width, 
       collapsed={collapsed}
       onToggleCollapse={onToggleCollapse}
       hideAutomationLanes
+      headerActions={<TutorialHelpButton tutorialId="gt-ultra" panel="orders" label="order list" />}
     />
   );
 });
