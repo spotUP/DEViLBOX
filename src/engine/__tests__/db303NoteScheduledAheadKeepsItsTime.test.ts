@@ -57,6 +57,7 @@ function wired() {
     noteOn: (note: number, vel: number) => keyed.push({ ev: 'on', note, vel, at: at() }),
     noteOff: (note: number) => keyed.push({ ev: 'off', note, at: at() }),
     allNotesOff: () => {},
+    setCutoff: (v: number) => keyed.push({ ev: 'cutoff', note: -1, vel: v, at: at() }),
     process: (n: number) => { rendered += n; },
     getOutputBufferPtr: () => 0,
   };
@@ -105,5 +106,24 @@ describe('note scheduled ahead keeps its time on DB303', () => {
     const offs = keyed.filter((k) => k.ev === 'off' && k.note === 60);
     expect(offs.length).toBeGreaterThan(0);
     expect(offs[0].at).toBeCloseTo(frame(0.15), 6);
+  });
+
+  it('a cutoff sweep posted between scheduled notes neither moves nor drops them', () => {
+    const { proc, keyed, synth } = wired();
+    synth.triggerAttack('C4', 0.1, 1, false, false);
+    synth.triggerRelease(0.15);
+    synth.triggerAttack('D4', 0.2, 1, false, false);
+    // Knob drag: a cutoff message lands before every block, as the main thread posts them mid-playback.
+    const blocks = Math.ceil((0.4 * RATE) / BLOCK);
+    for (let b = 0; b < blocks; b++) {
+      synth.setCutoff(b / blocks);
+      renderBlocks(proc, BLOCK / RATE);
+    }
+    const ons = keyed.filter((k) => k.ev === 'on');
+    expect(ons.map((k) => k.note)).toEqual([60, 62]);
+    expect(ons[0].at).toBeCloseTo(frame(0.1), 6);
+    expect(ons[1].at).toBeCloseTo(frame(0.2), 6);
+    expect(keyed.find((k) => k.ev === 'off' && k.note === 60)?.at).toBeCloseTo(frame(0.15), 6);
+    expect(keyed.filter((k) => k.ev === 'cutoff').length).toBeGreaterThan(100);
   });
 });
