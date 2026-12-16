@@ -590,7 +590,7 @@ export function createSid303(cfg: Sid303Config, voice = 0): { slot: number; spee
   // Filter owner rule, kit made first: its filtered drums let go of the filter (rows stay in the table, unused).
   const filtered = new Set(compileSidDrumKit().filter(v => v.filter).map(v => v.name.slice(0, 15)));
   useGTUltraStore.getState().instrumentData.forEach((x, i) => {
-    if (x.filterPtr && x.gatetimer === SID_DRUM_GATETIMER && filtered.has(x.name)) createGoatTrackerAdapter(i).setTablePointer('filter', 0);
+    if (x.filterPtr && x.gatetimer === sidDrumGatetimer() && filtered.has(x.name)) createGoatTrackerAdapter(i).setTablePointer('filter', 0);
   });
   return { slot, speedPtr };
 }
@@ -622,10 +622,9 @@ export const SID303_ORIGINAL_GATETIMER = 0x83;
  *  Release rate 0 then attack 0 also avoids the SID ADSR delay bug. Command 3 rows skip it: slides stay legato. */
 export const SID303_ACCENT_VOLUME_GATETIMER = 0x01;
 /** The gatetimer's frame count (low 6 bits) scales with the speed multiplier, so the gate-off / hard restart keeps its time. */
-export const sid303Gatetimer = (cfg: Sid303Config, multiplier = 1) => {
-  const g = cfg.original ? SID303_ORIGINAL_GATETIMER : accentVolumeSteps(cfg) ? SID303_ACCENT_VOLUME_GATETIMER : SID303_GATETIMER;
-  return (g & 0xc0) | Math.min(0x3f, (g & 0x3f) * Math.max(1, multiplier));
-};
+const scaleGatetimer = (g: number, multiplier: number) => (g & 0xc0) | Math.min(0x3f, (g & 0x3f) * Math.max(1, multiplier));
+export const sid303Gatetimer = (cfg: Sid303Config, multiplier = 1) =>
+  scaleGatetimer(cfg.original ? SID303_ORIGINAL_GATETIMER : accentVolumeSteps(cfg) ? SID303_ACCENT_VOLUME_GATETIMER : SID303_GATETIMER, multiplier);
 /** Player calls per second of the song: 50 Hz PAL frame x speed multiplier (0 = 25 Hz). SID 303 programs step at this rate. */
 export const sid303Fps = (multiplier = useGTUltraStore.getState().multiplier) => (multiplier ? 50 * multiplier : 25);
 /** Gatetimer of drum kits saved before the hard restart (no gate-off, no hard restart). */
@@ -633,6 +632,8 @@ const OLD_GATETIMER = 0x41;
 /** Drum kit gatetimer: hard restart (ADSR $0F00, gate off) two frames before every hit. Without it each hit starts
  *  from the envelope level and ADSR rate-counter phase the previous hit left, so the same drum sounds different. */
 export const SID_DRUM_GATETIMER = 0x02;
+/** The kit's hard restart at a speed multiplier: the same 40 ms before every hit. */
+export const sidDrumGatetimer = (multiplier = useGTUltraStore.getState().multiplier) => scaleGatetimer(SID_DRUM_GATETIMER, multiplier);
 
 /**
  * Write the patch into GoatTracker instrument slots firstSlot..firstSlot+3, which must be empty
@@ -770,6 +771,38 @@ export function setGTSpeedMultiplier(multiplier: number): void {
   for (let s = 1; s + 3 <= 63; s++) {
     const set = getSid303(s);
     if (set) { installSid303(s, set.cfg, set.voice); s += 3; }
+  }
+  retimeSidDrumKit(from, multiplier);
+}
+
+/** True when the song's `kind` table holds exactly `want` from `ptr` (null: no program, ptr 0). */
+function tableRowsAt() {
+  const tables = useGTUltraStore.getState().tableData;
+  return (kind: 'wave' | 'pulse' | 'filter', ptr: number, want: Sid303Rows | null) => {
+    if (!want) return ptr === 0;
+    const t = tables[kind];
+    return ptr > 0 && !!t && want.left.every((l, i) => t.left[ptr - 1 + i] === l && t.right[ptr - 1 + i] === want.right[i]);
+  };
+}
+
+/**
+ * Rewrite every SID drum kit instrument compiled at speed `from` for speed `to`: the kit's table steps and hard
+ * restart are 50 Hz frames, so at 4x they must span 4 player calls each or the kick's pitch drop is over in 20 ms.
+ * A kit instrument the user changed (any row, envelope or gatetimer) is left alone.
+ */
+function retimeSidDrumKit(from: number, to: number): void {
+  const kit = new Map(compileSidDrumKit(from).map(v => [v.name.slice(0, 15), v]));
+  const next = new Map(compileSidDrumKit(to).map(v => [v.name.slice(0, 15), v]));
+  const data = useGTUltraStore.getState().instrumentData;
+  const rowsAt = tableRowsAt();
+  for (let s = 1; s <= 63; s++) {
+    const x = data[s];
+    const v = x && kit.get(x.name);
+    if (!x || !v || x.gatetimer !== sidDrumGatetimer(from) || x.ad !== v.ad || x.sr !== v.sr || x.firstwave !== v.firstwave
+      || !rowsAt('wave', x.wavePtr, v.wave) || !rowsAt('pulse', x.pulsePtr, v.pulse)
+      || !(x.filterPtr === 0 || rowsAt('filter', x.filterPtr, v.filter))) continue;
+    const w = next.get(x.name)!;
+    writeGTVoice(s, x.filterPtr ? w : { ...w, filter: null }, w.pulse, w.name, sidDrumGatetimer(to));
   }
 }
 
@@ -934,8 +967,62 @@ function releaseInTable(v: SidDrumVoice): SidDrumVoice {
   return { ...v, sr: v.sr & 0xf0, wave: { left, right } };
 }
 
-export function compileSidDrumKit(): SidDrumVoice[] {
-  return authoredSidDrumKit().map(releaseInTable);
+/** Table rows of at most `max` frames each covering `frames` frames; only the last row carries `right`. */
+function frameRows(frames: number, max: number, left: (n: number) => number, right: number, keep: number): Array<[number, number]> {
+  const out: Array<[number, number]> = [];
+  while (frames > 0) { const n = Math.min(max, frames); frames -= n; out.push([left(n), frames ? keep : right]); }
+  return out;
+}
+
+/**
+ * A wave program at `k` player calls per 50 Hz frame, with the same timing: every row (one frame each, a delay row
+ * $0N holds N frames and applies its note on the next) now spans k calls. Delay rows hold the pitch ($80 note).
+ */
+export function scaleSidWaveRows(rows: Sid303Rows, k: number): Sid303Rows {
+  if (k <= 1) return rows;
+  const out: Array<[number, number]> = [];
+  rows.left.forEach((l, i) => {
+    const r = rows.right[i];
+    if (l === 0xff) { out.push([l, r]); return; } // jump / end
+    // A delay row applies its note on its last frame: hold l*k calls first, then the note row.
+    if (l <= 0x0f) out.push(...frameRows(l * k + 1, 16, n => n - 1, r, 0x80));
+    else out.push([l, r]);
+    out.push(...frameRows(k - 1, 16, n => n - 1, 0x80, 0x80));
+  });
+  return { ...rows, left: out.map(p => p[0]), right: out.map(p => p[1]) };
+}
+
+/**
+ * A pulse or filter program at `k` calls per frame: set rows stay, modulation rows ($01-$7F frames, signed speed)
+ * run k times as many calls with the same change per 50 Hz frame.
+ */
+export function scaleSidModRows(rows: Sid303Rows, k: number): Sid303Rows {
+  if (k <= 1) return rows;
+  const out: Array<[number, number]> = [];
+  rows.left.forEach((l, i) => {
+    const r = rows.right[i];
+    if (l === 0xff) { out.push([l, r]); return; }
+    if (l < 0x01 || l > 0x7f) {
+      out.push([l, r]);
+      // A set row (with the cutoff row it absorbs) takes one frame: hold k-1 calls with a speed-0 step.
+      if (!(l >= 0x80 && rows.left[i + 1] === 0x00)) out.push(...frameRows(k - 1, 0x7f, n => n, 0, 0));
+      return;
+    }
+    // Each frame's step s becomes k calls summing to s, so the value at every 50 Hz frame edge is unchanged.
+    const step = r < 0x80 ? r : r - 0x100, q = Math.trunc(step / k), extra = Math.abs(step - q * k);
+    if (!extra) { out.push(...frameRows(l * k, 0x7f, n => n, q & 0xff, q & 0xff)); return; }
+    for (let f = 0; f < l; f++) out.push([extra, (q + Math.sign(step)) & 0xff], [k - extra, q & 0xff]);
+  });
+  return { ...rows, left: out.map(p => p[0]), right: out.map(p => p[1]) };
+}
+
+/** The kit as played at a speed multiplier (0 = 25 Hz plays it as 1x): table steps keep their 50 Hz time. */
+export function compileSidDrumKit(multiplier = 1): SidDrumVoice[] {
+  const k = Math.max(1, multiplier);
+  return authoredSidDrumKit().map(releaseInTable).map(v => ({
+    ...v, wave: scaleSidWaveRows(v.wave, k),
+    filter: v.filter && scaleSidModRows(v.filter, k), pulse: v.pulse && scaleSidModRows(v.pulse, k),
+  }));
 }
 
 /** Instruments in the SID drum kit. */
@@ -951,7 +1038,8 @@ export function createSidDrumKit(): { slot: number } | null {
   // SID 303 the kit plays unfiltered (createSid303 does the same for a kit made first).
   // shortcut: one rule per song, also for a kit on another SID chip; scope by chip (sid303SetsOnChip) if a multi-SID song wants a filtered kick.
   const owned = songHasSid303();
-  compileSidDrumKit().forEach((v, i) => writeGTVoice(slot + i, owned ? { ...v, filter: null } : v, v.pulse, v.name, SID_DRUM_GATETIMER));
+  const { multiplier } = useGTUltraStore.getState();
+  compileSidDrumKit(multiplier).forEach((v, i) => writeGTVoice(slot + i, owned ? { ...v, filter: null } : v, v.pulse, v.name, sidDrumGatetimer(multiplier)));
   return { slot };
 }
 
@@ -1008,12 +1096,7 @@ export function upgradeSid303Instruments(): number[] {
   // instrument that merely looks like one is left alone.
   // Kits of that age carry the authored rows; the compiled rows are matched too. Names are stored clipped to 15 characters.
   const kits = [authoredSidDrumKit(), compileSidDrumKit()].map(k => new Map(k.map(v => [v.name.slice(0, 15), v])));
-  const tables = useGTUltraStore.getState().tableData;
-  const rowsAt = (kind: 'wave' | 'pulse' | 'filter', ptr: number, want: Sid303Rows | null) => {
-    if (!want) return ptr === 0;
-    const t = tables[kind];
-    return ptr > 0 && !!t && want.left.every((l, i) => t.left[ptr - 1 + i] === l && t.right[ptr - 1 + i] === want.right[i]);
-  };
+  const rowsAt = tableRowsAt();
   for (let s = 1; s <= 63; s++) {
     const x = data[s];
     if (!x || x.gatetimer !== OLD_GATETIMER || x.vibdelay !== 0) continue;
