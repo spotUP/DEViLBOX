@@ -1,0 +1,8 @@
+DFD ACID ENGINE (vibe build) by drophlex
+https://github.com/drophlex/DFD-ACID-ENGINE-VIBE
+Commit 8166d479d62b3f44fe3729b0c77e64c883f0a81f, file engine/dfd_acid.h, vendored verbatim.
+Licence: GPL-3.0 (LICENSE in this directory).
+
+DEViLBOX uses the voice and the FX chain only. The step sequencer and the pattern
+generator stay unused: the tracker is the sequencer. Notes go in through the
+engine's own live-key path (Engine::liveNote / liveOff, legato = slide).
