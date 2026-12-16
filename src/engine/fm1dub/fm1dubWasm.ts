@@ -111,14 +111,18 @@ export async function readFm1DubWasmData(jsCode: string, wasmBinary: ArrayBuffer
     if (busy) throw new Error('DUB-1 generator already running');
     busy = true;
     try {
-      m._fm1dub_gen_start(piece, seed, maxBars);
-      while (!m._fm1dub_gen_step(GEN_CHUNK)) await new Promise<void>((r) => setTimeout(r, 0));
+      // A fresh instance per song: the engine keeps delay lines, clocks and song state across runs that en_init does
+      // not reset, so a reused instance gives a different song for the same piece, seed and bars.
+      const g = await factory({ wasmBinary });
+      if (g._fm1dub_create(44100) !== 0) throw new Error('fm1dub_create failed');
+      g._fm1dub_gen_start(piece, seed, maxBars);
+      while (!g._fm1dub_gen_step(GEN_CHUNK)) await new Promise<void>((r) => setTimeout(r, 0));
       const events: Fm1DubEvent[] = [];
-      for (let i = 0; i < m._fm1dub_gen_count(); i++) {
-        events.push({ time: m._fm1dub_gen_time(i), kind: m._fm1dub_gen_kind(i), note: m._fm1dub_gen_note(i),
-          vel: m._fm1dub_gen_vel(i), arg: m._fm1dub_gen_arg(i) });
+      for (let i = 0; i < g._fm1dub_gen_count(); i++) {
+        events.push({ time: g._fm1dub_gen_time(i), kind: g._fm1dub_gen_kind(i), note: g._fm1dub_gen_note(i),
+          vel: g._fm1dub_gen_vel(i), arg: g._fm1dub_gen_arg(i) });
       }
-      return { events, frames: m._fm1dub_gen_samples() };
+      return { events, frames: g._fm1dub_gen_samples() };
     } finally {
       busy = false;
     }
