@@ -1767,15 +1767,14 @@ export class TrackerReplayer {
     const prob = row.probability;
     const probabilitySkip = prob !== undefined && prob > 0 && prob < 100 && Math.random() * 100 >= prob;
 
-    // A tied row holds the previous note: no note-off, no new note, no pitch change.
-    // The held note's own slide stays armed until the hold ends, so it glides into the next real note.
-    if (tiedFromPrevious && (noteValue === 97 || isPitchedNote(noteValue))) {
-      if (slide || hammer) ch.previousSlideFlag = true;
-      return;
-    }
+    // A tied row holds the previous note: no note-off, no new note, no pitch change. Its effects
+    // (Cxx, volume column) still run. The held note's own slide stays armed until the hold ends,
+    // so it glides into the next real note.
+    const held = tiedFromPrevious && (noteValue === 97 || isPitchedNote(noteValue));
+    if (held && (slide || hammer)) ch.previousSlideFlag = true;
 
     // Note-off
-    if (noteValue === 97) {
+    if (noteValue === 97 && !held) {
       ch.previousSlideFlag = false;
       this.releaseMacros(ch);
       this.stopChannel(ch, chIndex, time);
@@ -1784,7 +1783,7 @@ export class TrackerReplayer {
 
     // FT2: when instrument+note both present, reset channel volume to instrument's default.
     // This matches FT2 behavior: instrument switch resets volume unless Cxx overrides it.
-    const hasNote = isPitchedNote(noteValue);
+    const hasNote = isPitchedNote(noteValue) && !held;
     if (hasNote && instNum > 0 && ch.instrument) {
       const defaultVol = ch.instrument.metadata?.modPlayback?.defaultVolume ?? 64;
       ch.volume = defaultVol;

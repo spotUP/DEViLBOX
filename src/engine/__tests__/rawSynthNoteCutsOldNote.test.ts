@@ -96,9 +96,9 @@ describe('a 303 tie', () => {
     replayer.song = {};
     replayer.triggerNote = vi.fn();
     replayer.stopChannel = vi.fn();
-    const ch = { instrument: { id: 1, synthType: 'TB303' }, lastPlayedNoteName: null, previousSlideFlag: false, volume: 64, gainNode: { gain: { setValueAtTime() {} } } };
+    const ch = { instrument: { id: 1, synthType: 'TB303' }, lastPlayedNoteName: null, previousSlideFlag: false, volume: 64, gainNode: { gain: { setValueAtTime: vi.fn() } } };
     rows.forEach((row, i) => replayer.processHybridRow(0, ch, { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, ...row } as TrackerCell, i));
-    return { trigger: replayer.triggerNote as ReturnType<typeof vi.fn>, stop: replayer.stopChannel as ReturnType<typeof vi.fn> };
+    return { trigger: replayer.triggerNote as ReturnType<typeof vi.fn>, stop: replayer.stopChannel as ReturnType<typeof vi.fn>, ch };
   }
 
   it.each([['flag1', 'flag1'], ['flag4', 'flag2']])('in %s holds the note through a noted row (column %s)', (tieCol, slideCol) => {
@@ -127,6 +127,15 @@ describe('a 303 tie', () => {
     expect(engine.triggerNoteCut).not.toHaveBeenCalled();
     expect(engine.triggerNoteRelease).not.toHaveBeenCalled();
   });
+
+  it.each([[{ note: 56, effTyp: 0xC, eff: 0x20 }], [{ note: 97, effTyp: 0xC, eff: 0x20 }], [{ note: 56, effTyp2: 0xC, eff2: 0x20 }]])(
+    'still runs the volume command on a held row (%o)', (heldRow) => {
+      const { trigger, stop, ch } = playRows([{ note: 49, flag1: 5 }, heldRow]);
+      expect(trigger, 'the held row did not retrigger').toHaveBeenCalledTimes(1);
+      expect(stop).not.toHaveBeenCalled();
+      expect(ch.volume, 'C20 set the channel volume').toBe(0x20);
+      expect(ch.gainNode.gain.setValueAtTime).toHaveBeenLastCalledWith(0x20 / 64, 1);
+    });
 
   it('lasts one row: the row after the held row triggers again', () => {
     const { trigger } = playRows([{ note: 49, flag1: 5 }, { note: 49 }, { note: 51 }]);
