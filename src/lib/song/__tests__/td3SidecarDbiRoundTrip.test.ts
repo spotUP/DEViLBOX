@@ -4,7 +4,7 @@
  * that instrument, cells naming it; a lone .seq still gets the default DB-303.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -26,6 +26,8 @@ import { exportNativeSong } from '@/lib/export/nativeExportRouter';
 import { useTrackerStore } from '@/stores/useTrackerStore';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { createDefaultTB303Instrument } from '@/lib/instrumentFactory';
+import type { EffectConfig } from '@/types/instrument/effects';
+import { gatherCompanions, resetCompanionIndexCache } from '@/lib/import/companionFetch';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const raw = new Uint8Array(readFileSync(resolve(root, 'public/data/songs/behringer-td-3/Acid Pattern 8.seq')));
@@ -43,7 +45,11 @@ describe('TD-3 .dbi sidecar', () => {
     await loadSongFile(seq(), { replacePatterns: true });
     await tick();
     const tb = useInstrumentStore.getState().instruments[0];
-    const tweaked = { ...tb, name: 'Squelch', tb303: { ...tb.tb303!, tuning: 432, filter: { ...tb.tb303!.filter, cutoff: 1234, resonance: 87 }, oscillator: { ...tb.tb303!.oscillator, type: 'square' as const } } };
+    const tweaked = { ...tb, name: 'Squelch', tb303: { ...tb.tb303!, tuning: 432, filter: { ...tb.tb303!.filter, cutoff: 1234, resonance: 87 }, oscillator: { ...tb.tb303!.oscillator, type: 'square' as const } },
+      effects: [
+        { id: 'fx-dist', category: 'tonejs', type: 'Distortion', enabled: true, wet: 63, parameters: { drive: 71, oversample: '4x' } },
+        { id: 'fx-delay', category: 'tonejs', type: 'FeedbackDelay', enabled: false, wet: 27, parameters: { time: 37, feedback: 58 } },
+      ] as EffectConfig[] };
     useInstrumentStore.setState({ instruments: [tweaked] });
 
     const out = await exportNativeSong(null);
@@ -61,6 +67,7 @@ describe('TD-3 .dbi sidecar', () => {
     expect(back.map((i) => i.id)).toEqual([1]);
     expect(back[0].name).toBe('Squelch');
     expect(back[0].tb303).toEqual(tweaked.tb303);
+    expect(back[0].effects).toEqual(tweaked.effects);
     expect(cellInstruments()).toEqual([1]);
 
     // Append: the sidecar instrument takes a free slot and the appended cells name it.
@@ -69,6 +76,7 @@ describe('TD-3 .dbi sidecar', () => {
     const added = useInstrumentStore.getState().instruments.find((i) => i.name === 'Squelch');
     expect(added?.id).toBe(2);
     expect(added?.tb303).toEqual(tweaked.tb303);
+    expect(added?.effects).toEqual(tweaked.effects);
     expect(cellInstruments()).toEqual([2]);
   }, 30000);
 
@@ -79,5 +87,34 @@ describe('TD-3 .dbi sidecar', () => {
     const [inst] = useInstrumentStore.getState().instruments;
     expect(inst.tb303).toEqual(createDefaultTB303Instrument().tb303);
     expect(cellInstruments()).toEqual([1]);
+  });
+  it('the file browser path brings the bundled X.dbi along with X.seq (Turkish Bazar)', async () => {
+    const pub = resolve(root, 'public');
+    // Serve public/ from disk at its web path; the server API is down.
+    vi.stubGlobal('fetch', async (input: string | URL) => {
+      const url = decodeURIComponent(String(input));
+      const local = resolve(pub, url.replace(/^\/+/, ''));
+      return url.startsWith('/data/') && existsSync(local) ? new Response(readFileSync(local)) : new Response('not found', { status: 404 });
+    });
+    resetCompanionIndexCache();
+    try {
+      const name = 'Emmanuel Top - Turkish Bazar.seq';
+      const bytes = readFileSync(resolve(pub, 'data/songs/behringer-td-3', name));
+      const companionFiles = await gatherCompanions(name, 'songs/behringer-td-3/', bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
+      expect([...companionFiles.keys()]).toEqual(['Emmanuel Top - Turkish Bazar.dbi']);
+      expect((await gatherCompanions('Acid Pattern 8.seq', 'songs/behringer-td-3/', raw.slice().buffer as ArrayBuffer)).size).toBe(0);
+
+      useInstrumentStore.setState({ instruments: [] });
+      expect((await loadSongFile(new File([bytes], name), { replacePatterns: true, companionFiles })).success).toBe(true);
+      await tick();
+      const want = JSON.parse(readFileSync(resolve(pub, 'data/songs/behringer-td-3/Emmanuel Top - Turkish Bazar.dbi'), 'utf8')).instrument;
+      const [inst] = useInstrumentStore.getState().instruments;
+      expect(inst.tb303).toEqual(want.tb303);
+      expect(inst.effects).toEqual(want.effects);
+      expect(cellInstruments()).toEqual([1]);
+    } finally {
+      vi.unstubAllGlobals();
+      resetCompanionIndexCache();
+    }
   });
 });

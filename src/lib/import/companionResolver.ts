@@ -470,6 +470,14 @@ export function resolveCompanions(moduleName: string, listing: CompanionListing,
       if (pick && !companions.includes(n)) companions.push(n);
     }
   }
+  // Behringer TD-3: X.seq / X.sqs holds only steps; its 303 sound (knobs + effects) rides in X.dbi beside it.
+  // Optional: a lone .seq opens with the default DB-303, so expectedCompanionNames does not ask for it.
+  const td3 = /^(.*)\.(seq|sqs)$/i.exec(moduleName.split('/').pop() ?? moduleName);
+  if (td3) {
+    const want = `${td3[1]}.dbi`.toLowerCase();
+    const dbi = listing.siblings.find((n) => n.toLowerCase() === want);
+    if (dbi && !companions.includes(dbi)) companions.push(dbi);
+  }
   const kept = new Set(companions);
   for (const key of Object.keys(sources)) if (!kept.has(key)) delete sources[key];
   return { companions, sources, usedSharedBank: bank !== null };
