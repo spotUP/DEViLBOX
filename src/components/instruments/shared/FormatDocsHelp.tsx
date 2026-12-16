@@ -52,8 +52,8 @@ export const FormatDocsHelp: React.FC = () => {
 
   return (
     <>
-      <Button variant="ghost" size="sm" onClick={() => setOpen(true)} title="Help" aria-label="Help"
-        className="h-6 px-2 py-0 flex items-center gap-1 text-[10px] font-mono text-text-secondary hover:text-text-primary">
+      <Button variant="compact" onClick={() => setOpen(true)} title="Help" aria-label="Help"
+        className="shrink-0 h-6 px-2 flex items-center gap-1 text-[10px] text-text-secondary hover:text-text-primary">
         <BookOpen size={14} />
         Help
       </Button>

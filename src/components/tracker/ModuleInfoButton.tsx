@@ -20,9 +20,9 @@ export const ModuleInfoButton: React.FC = React.memo(() => {
 
   return (
     <>
-      <Button variant="ghost" size="sm"
+      <Button variant="compact"
         onClick={() => setShowInfo(true)}
-        className="text-text-secondary hover:text-accent-primary transition-colors p-0.5"
+        className="shrink-0 h-6 px-1.5 text-text-secondary hover:text-accent-primary"
         title="Module Info"
       >
         <Info size={14} />
