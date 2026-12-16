@@ -5,8 +5,9 @@ import {
   compileSid303, sid303Names, sid303LegatoCommand, DEFAULT_SID303, SID303_ORIGINAL_GATETIMER, type Sid303Config,
 } from '../sid303';
 
-/** Hash of compileSid303 + sid303Names over a config matrix, taken from the compiler before the original toggle existed (81c3d13246). */
-const BEFORE_TOGGLE = '7bcea964ca4bd2e0399462c49a33cd30a1c1678b073703d94475e98eb57e4809';
+/** Hash of compileSid303 + sid303Names over a config matrix, taken from the compiler before the original toggle existed (81c3d13246),
+ *  re-taken when the 8580 (model 1) envelope became the exponential 303 decay (sid303EnvOffset8580); the toggle-off output is unchanged. */
+const BEFORE_TOGGLE = '0678879a4e9e2925e06ba7412c80bc08678cce4e385c2b6c45d25c9dc4cd453a';
 const outputHash = (extra: Partial<Sid303Config>) => {
   const cfgs = [DEFAULT_SID303, { ...DEFAULT_SID303, waveform: 'square' as const, gateLength: 0.4, cutoff: 0.3 }, { ...DEFAULT_SID303, gateLength: 0, slideTime: 1, accent: 1 }]
     .map((c) => ({ ...c, ...extra }));

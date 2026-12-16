@@ -58,7 +58,7 @@ async function trace(cells: Cells = [
     // Accent Volume: the accent wave program's FA row points at the accent filter program (installSid303 does the same).
     if (v.wave.left[0] === 0xfa) setT(0, w - 1, 0xfa, f);
   };
-  const patch = compileSid303(cfg, 1, 1);
+  const patch = compileSid303(cfg, 0, 1);
   patch.voices.forEach((v, i) => setIns(1 + i, v, patch.pulse, gatetimer));
   compileSidDrumKit().forEach((v, i) => setIns(5 + i, v, v.pulse));
   speed.forEach(([l, r], i) => setT(3, i, l, r));
@@ -91,6 +91,7 @@ const gateRun = (f: Frame[], voice: number, from: number) => { let n = 0; while 
 const GATES = [2, 1, 3]; // Hat, Tick, Soft gate frames (Hat holds its gate one table row: its release now comes from the wave table)
 const hex = (n: number) => n.toString(16).toUpperCase().padStart(2, '0');
 
+// The LMan law is the 6581 (model 0) compile since the 8580 got the exponential 303 decay (sid303EnvOffset8580).
 describe('LMan replication (8580, 50 Hz trace)', () => {
   // TB-303 glide: constant time. Each slide gets its own speed row (sid303Slides.ts); a whole step and an octave
   // reach their note in the same number of frames.
@@ -120,7 +121,7 @@ describe('LMan replication (8580, 50 Hz trace)', () => {
   // Instrument 08 "Acid Accent": same envelope and wave, filter rows 0C-10 `90 F1 / 00 2A / 02 F2 / 04 FE / FF 00`.
   // Slide: pattern 05 `F-3 08 000 | G-2 02 302`, speed table row 02 = `02 AA`.
   it('303 default compiles to the bytes of LMan\'s "Acid" and "Acid Accent" instruments', () => {
-    const patch = compileSid303(DEFAULT_SID303, 1, 1);
+    const patch = compileSid303(DEFAULT_SID303, 0, 1);
     const rows = (p: Sid303Rows) => p.left.map((l, i) => `${hex(l)} ${hex(p.right[i])}`);
     const [normal, accent, normalHeld, accentHeld] = patch.voices;
     expect(rows(normal.filter)).toEqual(['90 F1', '00 1A', '02 FA', '02 FD', '01 FC', '00 01', 'FF 00']);
@@ -134,12 +135,12 @@ describe('LMan replication (8580, 50 Hz trace)', () => {
     expect(SID303_GATETIMER).toBe(0x41); // SID-NOTES-CUT-OFF: no early gate-off, no hard restart (LMan: $02)
     expect(patch.pulse).toBeNull();
     expect(Math.abs(patch.slideSpeed - 0x02aa) / 0x02aa).toBeLessThan(0.01);
-    expect(sid303CutoffCurve(1, 25, 119.5, 50)).toEqual([26, 20, 14, 11, 8, 4, 1]); // LMan: 26 20 14 12 10 8 6 1; our tail falls to the base in a line
-    expect(sid303CutoffCurve(1, 25, 119.5, 50, 16)).toEqual([42, 28, 14, 11, 8, 4, 1]);
-    expect(sid303CutoffCurve(0, 128, 119.5, 50, 128)).toEqual([255, 162, 67, 50, 34, 17, 0]); // knob range: register 0 to the top
+    expect(sid303CutoffCurve(1, 25, 119.5, 50, 0, 0)).toEqual([26, 20, 14, 11, 8, 4, 1]); // LMan: 26 20 14 12 10 8 6 1; our tail falls to the base in a line
+    expect(sid303CutoffCurve(1, 25, 119.5, 50, 16, 0)).toEqual([42, 28, 14, 11, 8, 4, 1]);
+    expect(sid303CutoffCurve(0, 128, 119.5, 50, 128, 0)).toEqual([255, 162, 67, 50, 34, 17, 0]); // knob range: register 0 to the top
     // Decay knob 0 (20 ms = 1 frame) falls to the base too; it rested on the knee (68) and held the filter open.
-    expect(sid303CutoffCurve(1, 128, 20, 50)).toEqual([129, 1]);
-    expect(sid303CutoffCurve(1, 128, 20, 50, 128)).toEqual([255, 1]);
+    expect(sid303CutoffCurve(1, 128, 20, 50, 0, 0)).toEqual([129, 1]);
+    expect(sid303CutoffCurve(1, 128, 20, 50, 128, 0)).toEqual([255, 1]);
   });
 
   it('303 trace: saw + gate note start (no test bit), gate held into the next note, cutoff 42 and 26 falling per frame, saw only', async () => {
@@ -157,7 +158,7 @@ describe('LMan replication (8580, 50 Hz trace)', () => {
   }, 30000);
 
   it('accent as an effect: normal instrument + command A to the accent filter program plays the accent cutoff curve; a slide row does not restart the filter', async () => {
-    const accentPtr = 1 + compileSid303(DEFAULT_SID303, 1, 1).voices[0].filter!.left.length; // trace() puts the programs back to back
+    const accentPtr = 1 + compileSid303(DEFAULT_SID303, 0, 1).voices[0].filter!.left.length; // trace() puts the programs back to back
     const f = await trace([[[24, 1, 0x0a, accentPtr], null, [24, 1], null, [36, 1, 3, 0], null]]);
     const acc = f.findIndex((x) => x.ctl[0] & 1);
     expect(f.slice(acc + 1, acc + 9).map((x) => x.cut)).toEqual([42, 28, 14, 11, 8, 4, 1, 1]);
@@ -282,8 +283,8 @@ describe('Accent Volume (8580, 50 Hz trace)', () => {
   const tail = (f: Frame[], on: number) => f.slice(on + 12, on + 44).reduce((a, x) => a + x.rms, 0) / 32; // cutoff settled, many saw periods
 
   it('off leaves the patch bytes alone; on lowers normal sustain by the knob and keeps accents at E', () => {
-    expect(compileSid303({ ...DEFAULT_SID303, accentVolume: 0 }, 1, 1)).toEqual(compileSid303(DEFAULT_SID303, 1, 1));
-    const [normal, accent, normalHeld, accentHeld] = compileSid303(AV, 1, 1).voices;
+    expect(compileSid303({ ...DEFAULT_SID303, accentVolume: 0 }, 0, 1)).toEqual(compileSid303(DEFAULT_SID303, 0, 1));
+    const [normal, accent, normalHeld, accentHeld] = compileSid303(AV, 0, 1).voices;
     expect([normal.ad, normal.sr, normalHeld.sr, accent.sr, accentHeld.sr]).toEqual([0x0b, 0xa4, 0xa4, 0xe4, 0xe4]);
     expect(accent.wave.left.slice(0, 3)).toEqual([0xfa, 0xf6, 0x21]);
     expect(accent.wave.right[1]).toBe(0xe4);
@@ -291,7 +292,7 @@ describe('Accent Volume (8580, 50 Hz trace)', () => {
   });
 
   it('both carriers: accent instrument and command 8 play the accent cutoff and full sustain', async () => {
-    const accentWave = (cfg: Sid303Config) => 1 + compileSid303(cfg, 1, 1).voices[0].wave.left.length; // trace() puts the programs back to back
+    const accentWave = (cfg: Sid303Config) => 1 + compileSid303(cfg, 0, 1).voices[0].wave.left.length; // trace() puts the programs back to back
     const song = (cfg: Sid303Config): Cells[number] => ([[24, 1], [24, 2], [24, 1, 0x08, accentWave(cfg)], [24, 1]] as Cells[number]).flatMap((n) => [n, ...Array(7).fill(null)]);
     const f = await trace([song(AV)], AV);
     const on = onsets(f, 0);

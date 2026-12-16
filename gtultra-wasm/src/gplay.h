@@ -99,6 +99,10 @@ extern GtLiveEnv gtLiveEnv[];
 extern int gtEnvInstr[4];
 extern int gtEnvFrame[4];
 extern int gtEnvAccent[4];
+extern int gtEnvChain[4];
+extern int gtEnvChainPrev[4];
+extern int gtEnvSidModel; /* 0 = 6581, 1 = 8580: the live envelope shape */
+void gtEnvChainStep(int sid);
 int gtLiveEnvelopeOffset(int sid);
 int gtEnvAccentFlag(int sid, int data);
 /* Flat SID 303 knob commands (command B on a flat set, see gtKnobCommand in gplay.c): per SID chip, -1 = the set's own value */

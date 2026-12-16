@@ -93,7 +93,8 @@ export type DevilsidFilterType = 0 | 1 | 2 | 3;
 export const DEVILSID_DEFAULT_FILTER_TYPE: DevilsidFilterType = 3;
 
 /**
- * Defaults compile to LMan's "Acid" / "Acid Accent" instruments byte for byte ($3LMan-SID-Chip-Club-Menu.sng):
+ * Defaults compile on the 6581 (model 0) to LMan's "Acid" / "Acid Accent" instruments byte for byte ($3LMan-SID-Chip-Club-Menu.sng;
+ * the 8580 keeps the peaks and falls on the steeper sid303EnvOffset8580):
  * base cutoff register 1, resonance 15, envelope depth 25 (peak 26), accent +16 (peak 42), 6 frames
  * of decay at 50 Hz (the tail falls to the base, LMan's stops on a 20 % shelf), slide speed $02A8 (his speed row 02 is $02AA), gate up into the next note.
  */
@@ -172,22 +173,43 @@ export const sid303DepthRegisters = (v: number) => Math.round(Math.max(0, Math.m
 export const sid303DecayMs = (decay: number) => 20 * Math.pow(100, decay);
 
 /**
- * Cutoff register per player frame, frame 0 = onset. The shape is LMan's Acid filter program
+ * 8580 envelope: 303-like decay, exponential in pitch. The 8580 cutoff register is close to linear in Hz, so an
+ * exponential fall in pitch is an exponential fall of the register offset: 12 % of the peak at one third of the decay
+ * (LMan's shape, kept for the 6581, is at 52 % there). Q8 table of 0.12^(3x/64), x = 0..64, linear between entries.
+ * Integer math only, so gplay.c gtEnvCurve (the live envelope) plays the same offsets: keep the table and law identical there.
+ */
+const ENV_8580_Q8 = [256, 232, 210, 190, 172, 156, 141, 128, 116, 105, 95, 86, 78, 70, 64, 58, 52, 47, 43, 39, 35, 32, 29, 26, 24, 21, 19, 17, 16, 14, 13, 12, 11, 10, 9, 8, 7, 6, 6, 5, 5, 4, 4, 4, 3, 3, 3, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0];
+/** Offset over the base at frame `f` of a `frames` decay on the 8580: (depth + accent) on the exponential, 0 from the last frame. */
+export function sid303EnvOffset8580(depth: number, frames: number, accentDepth: number, f: number): number {
+  if (frames < 1) frames = 1;
+  if (f >= frames) return 0;
+  const pos = f * 64, i = Math.trunc(pos / frames), r = pos % frames;
+  const e = ENV_8580_Q8[i] + Math.trunc(((ENV_8580_Q8[i + 1] - ENV_8580_Q8[i]) * r) / frames);
+  return ((depth + accentDepth) * e + 128) >> 8;
+}
+
+/** Accents in a row that build up (the 303's accent capacitor): the 2nd and 3rd consecutive accent peak higher, then it holds. */
+export const SID303_ACCENT_CHAIN = 3;
+/** Accent depth of the `level`-th accent in a row (0 = first): +50 % per level. gplay.c gtAccentBuildUp is the same law. */
+export const sid303AccentBuildUp = (accentDepth: number, level: number) => accentDepth + ((accentDepth * Math.max(0, Math.min(SID303_ACCENT_CHAIN - 1, level))) >> 1);
+
+/**
+ * Cutoff register per player frame, frame 0 = onset. On the 6581 the shape is LMan's Acid filter program
  * (26, 20, 14, 12, 10, 8, 6, then the base 1): a fast fall to 52 % of the depth over the first third
  * of the decay, then a slow fall. His tail stops at 20 % of the depth; ours falls all the way to the
  * base, because at wide depths that shelf keeps the filter open (owner: "make the filters go lower").
  * An accent (accentDepth given) adds its depth to the peak; the boost is gone at the knee
- * (his Acid Accent: 42, 28, 14, ...).
+ * (his Acid Accent: 42, 28, 14, ...). On the 8580 (model 1) the fall is the steeper sid303EnvOffset8580.
  * shortcut: the 52 % knee comes from one patch; re-measure if another LMan patch differs.
  */
-export function sid303CutoffCurve(base: number, depth: number, decayMs: number, fps: number, accentDepth?: number): number[] {
+export function sid303CutoffCurve(base: number, depth: number, decayMs: number, fps: number, accentDepth?: number, model: SidChipModel = 1): number[] {
   const frames = Math.max(1, Math.round((decayMs * fps) / 1000));
   const knee = Math.max(1, Math.round(frames / 3));
   const kneeValue = base + Math.round(depth * 0.52);
   const out: number[] = [];
   for (let f = 0; f <= frames; f++) {
     // The last frame is always the base: a 1-frame decay (knob 0) has no tail and stopped on the knee, filter left open.
-    const v = f === frames ? base : f <= knee
+    const v = model === 1 ? base + sid303EnvOffset8580(depth, frames, accentDepth ?? 0, f) : f === frames ? base : f <= knee
       ? base + depth + ((kneeValue - base - depth) * f + (accentDepth ?? 0) * (knee - f)) / knee
       : kneeValue + ((base - kneeValue) * (f - knee)) / (frames - knee);
     out.push(Math.max(0, Math.min(255, Math.round(v))));
@@ -217,9 +239,9 @@ export function cutoffRows(values: number[], left: number[], right: number[]): v
 }
 
 /** 303 filter envelope as a GoatTracker filter program: low pass + resonance/routing, then the cutoff curve. */
-function filterProgram(base: number, depth: number, decayMs: number, resonance: number, voiceMask: number, fps: number, accentDepth?: number): Sid303Rows {
+function filterProgram(base: number, depth: number, decayMs: number, resonance: number, voiceMask: number, fps: number, model: SidChipModel, accentDepth?: number): Sid303Rows {
   const left = [0x90], right = [(resonanceRegister(resonance) << 4) | (voiceMask & 7)];
-  cutoffRows(sid303CutoffCurve(base, depth, decayMs, fps, accentDepth), left, right);
+  cutoffRows(sid303CutoffCurve(base, depth, decayMs, fps, accentDepth, model), left, right);
   return { left, right };
 }
 
@@ -243,7 +265,7 @@ const devilsidSweep = (from: number, to: number) => Math.min(127, Math.round(Mat
  * envelope, accent and glide do the work, and the note flags for the four slots.
  */
 export function compileSid303(cfg: Sid303Config, model: SidChipModel, voiceMask = 1, fps = 50, engine = 0): Sid303Patch {
-  void model; // the LMan law is in register units, measured on the 8580; the 6581 plays the same registers
+  // The law is in register units; the model picks the envelope shape (LMan on the 6581, exponential on the 8580)
   const square = cfg.waveform === 'square';
   const wave = square ? 0x41 : 0x21;
   const firstwave = wave; // no test bit: it silenced the note-init frame (owner: notes sound cut off)
@@ -253,8 +275,8 @@ export function compileSid303(cfg: Sid303Config, model: SidChipModel, voiceMask 
   // Flat set: one row each (the player runs the envelope); the accent slot keeps its own row so command A has a pointer to name
   const live = sid303LiveEnvelope(cfg, fps, engine);
   const normalDepth = hw || live ? 0 : sid303DepthRegisters(cfg.envMod);
-  const normalFilter = filterProgram(base, normalDepth, decayMs, cfg.resonance, voiceMask, fps);
-  const accentFilter = hw ? normalFilter : filterProgram(base, normalDepth, decayMs, cfg.resonance, voiceMask, fps, live ? 0 : sid303DepthRegisters(cfg.accent));
+  const normalFilter = filterProgram(base, normalDepth, decayMs, cfg.resonance, voiceMask, fps, model);
+  const accentFilter = hw ? normalFilter : filterProgram(base, normalDepth, decayMs, cfg.resonance, voiceMask, fps, model, live ? 0 : sid303DepthRegisters(cfg.accent));
   // Gate Length full (LMan): no gate-off row, the gate stays up into the next note. Below full: wave-table delay before a gate-off row.
   const gateFrames = Math.max(1, Math.min(15, Math.round(1 + cfg.gateLength * 14)));
   // Measured by trace (sid303Lman.test.ts): a delay row of N keeps the gate open N + 2 frames.
@@ -296,7 +318,7 @@ export function compileSid303(cfg: Sid303Config, model: SidChipModel, voiceMask 
     patch.devil = { writes, flags: [...DEVILSID_SLOT_FLAGS] };
   }
   // Flat Devil Fish: the filter knobs live in the player envelope; only Soft Attack stays in the instrument
-  const shaped = !cfg.devilFish ? patch : live ? withDevilFishAttack(patch, cfg.devilFish) : applyDevilFish(patch, cfg, cfg.devilFish, fps);
+  const shaped = !cfg.devilFish ? patch : live ? withDevilFishAttack(patch, cfg.devilFish) : applyDevilFish(patch, cfg, cfg.devilFish, fps, model);
   return withAccentVolume(cfg.acid ? applyAcid(shaped, cfg, cfg.acid, fps) : shaped, accentVolumeSteps(cfg));
 }
 
@@ -724,7 +746,7 @@ export async function withSid303Baked<T>(build: () => Promise<T>): Promise<T> {
   const st = useGTUltraStore.getState();
   const plan = flat.length ? planKnobBake({
     orders: st.orderData, patterns: st.patternData, filterLeft: st.tableData.filter.left, filterRight: st.tableData.filter.right,
-    filterPtrs: st.instrumentData.map((i) => i?.filterPtr ?? 0), flatSets: flat,
+    filterPtrs: st.instrumentData.map((i) => i?.filterPtr ?? 0), flatSets: flat, model: st.sidModel,
   }) : null;
   for (const f of flat) installSid303(f.slot, { ...f.cfg, flat: false }, f.voice);
   let undo: (() => void) | undefined;

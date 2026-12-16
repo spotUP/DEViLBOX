@@ -175,7 +175,9 @@ describe('SID 303 knob performance', () => {
     expect(delay).toBeDefined();
     expect(frames.every(f => (f.mode & 0x60) === 0)).toBe(true); // low pass throughout: no kit program ran
     expect(new Set(notes.map(n => n.cell.peak)).size).toBeGreaterThan(8); // the cutoff knob travels
-    expect(notes.every(n => n.cell.ctrl === 0xf1)).toBe(true); // resonance stays at the top through the sweeps
+    // Resonance stays at the top through the sweeps. The 8580's exponential shapes take more table rows, so the sweep
+    // compiles at a coarser knob quantise and the top can land one step down (0xe1).
+    expect(notes.every(n => (n.cell.ctrl ?? 0) >= 0xe1 && ((n.cell.ctrl ?? 0) & 0x0f) === 1)).toBe(true);
     const cuts = frames.slice(delay!).map(f => f.cut);
     expect(Math.min(...cuts)).toBeLessThanOrEqual(2); // the sweeps use the whole $D416 range (5..82 before the law was widened)
     expect(Math.max(...cuts)).toBeGreaterThanOrEqual(250);

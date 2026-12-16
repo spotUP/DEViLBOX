@@ -645,6 +645,8 @@ void playroutine(GTOBJECT *gt)
 						gtEnvInstr[sidIndex] = (envInstr > 0 && envInstr < MAX_INSTR && gtLiveEnv[envInstr].on) ? envInstr : -1;
 						gtEnvFrame[sidIndex] = 0;
 						gtEnvAccent[sidIndex] = gtEnvInstr[sidIndex] >= 0 ? gtLiveEnv[envInstr].accent : 0;
+						gtEnvChainPrev[sidIndex] = gtEnvInstr[sidIndex] >= 0 ? gtEnvChain[sidIndex] : 0;
+						gtEnvChainStep(sidIndex);
 						//	int i = c / 3;	// 0-3	// JP - Removed and replaced with sidIndex 22Aug2022
 						gt->filterInfo[sidIndex].filterptr = iptr->ptr[FTBL];
 						gt->filterInfo[sidIndex].filtertime = 0;
@@ -753,7 +755,7 @@ void playroutine(GTOBJECT *gt)
 
 			case CMD_SETFILTERPTR:
 				/* flat SID 303 set: command A is the accent flag of the live envelope, not a filter program pointer */
-				if (gtEnvInstr[sidIndex] >= 0) { gtEnvAccent[sidIndex] = gtEnvAccentFlag(sidIndex, cptr->newcmddata); gtEnvFrame[sidIndex] = 0; break; }
+				if (gtEnvInstr[sidIndex] >= 0) { gtEnvAccent[sidIndex] = gtEnvAccentFlag(sidIndex, cptr->newcmddata); gtEnvChainStep(sidIndex); gtEnvFrame[sidIndex] = 0; break; }
 				gt->filterInfo[sidIndex].filterptr = cptr->newcmddata;
 				gt->filterInfo[sidIndex].filtertime = 0;
 				if (gt->filterInfo[sidIndex].filterptr)
@@ -1020,7 +1022,7 @@ void playroutine(GTOBJECT *gt)
 							break;
 
 						case CMD_SETFILTERPTR:
-							if (gtEnvInstr[sidIndex] >= 0) { gtEnvAccent[sidIndex] = gtEnvAccentFlag(sidIndex, param); gtEnvFrame[sidIndex] = 0; break; }
+							if (gtEnvInstr[sidIndex] >= 0) { gtEnvAccent[sidIndex] = gtEnvAccentFlag(sidIndex, param); gtEnvChainStep(sidIndex); gtEnvFrame[sidIndex] = 0; break; }
 							gt->filterInfo[sidIndex].filterptr = param;
 							gt->filterInfo[sidIndex].filtertime = 0;
 							if (gt->filterInfo[sidIndex].filterptr)
@@ -1795,12 +1797,46 @@ GtLiveEnv gtLiveEnv[MAX_INSTR];
 int gtEnvInstr[4] = {-1, -1, -1, -1};
 int gtEnvFrame[4];
 int gtEnvAccent[4];
+/* Accent build-up (as on a 303): accents in a row on the chip, 1..GT_ACCENT_CHAIN; a normal note resets it.
+ * gtEnvChainPrev is the count before this note, so command A on the note's row can redo the step. */
+int gtEnvChain[4];
+int gtEnvChainPrev[4];
+int gtEnvSidModel = 1;
 #define GT_ENV_FM_FRAMES 30
+#define GT_ACCENT_CHAIN 3
 
-/* Same law as sid303CutoffCurve (src/lib/gtultra/sid303.ts) as an offset over the base: peak, knee at a third at 52 %, linear to 0 */
+void gtEnvChainStep(int sid)
+{
+	int n = gtEnvChainPrev[sid] + 1;
+	gtEnvChain[sid] = gtEnvInstr[sid] >= 0 && gtEnvAccent[sid] ? (n > GT_ACCENT_CHAIN ? GT_ACCENT_CHAIN : n) : 0;
+}
+
+/* sid303AccentBuildUp (sid303.ts): +50 % accent depth per accent in a row, the 3rd accent at twice the depth */
+static int gtAccentBuildUp(int accentDepth, int level)
+{
+	if (level < 0) level = 0;
+	if (level > GT_ACCENT_CHAIN - 1) level = GT_ACCENT_CHAIN - 1;
+	return accentDepth + ((accentDepth * level) >> 1);
+}
+
+/* sid303EnvOffset8580 (sid303.ts): 0.12^(3x/64) in Q8, the 303 decay (exponential in pitch, ~12 % at a third) */
+static const unsigned char gtEnv8580Q8[65] = {
+	0, 232, 210, 190, 172, 156, 141, 128, 116, 105, 95, 86, 78, 70, 64, 58, 52, 47, 43, 39, 35, 32, 29, 26, 24, 21, 19, 17,
+	16, 14, 13, 12, 11, 10, 9, 8, 7, 6, 6, 5, 5, 4, 4, 4, 3, 3, 3, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0};
+
+/* Same law as sid303CutoffCurve (src/lib/gtultra/sid303.ts) as an offset over the base. 8580: the exponential table;
+ * 6581: peak, knee at a third at 52 %, linear to 0 (LMan) */
 static int gtEnvCurve(int depth, int frames, int accentDepth, int f)
 {
 	if (frames < 1) frames = 1;
+	if (gtEnvSidModel == 1)
+	{
+		if (f >= frames) return 0;
+		int pos = f * 64, i = pos / frames, r = pos % frames;
+		int e0 = i ? gtEnv8580Q8[i] : 256;
+		int e = e0 + (gtEnv8580Q8[i + 1] - e0) * r / frames;
+		return ((depth + accentDepth) * e + 128) >> 8;
+	}
 	int knee = (frames + 1) / 3; if (knee < 1) knee = 1;
 	int kneeValue = (depth * 52 + 50) / 100;
 	if (f >= frames) return 0;
@@ -1828,7 +1864,7 @@ int gtLiveEnvelopeOffset(int sid)
 	int decay = kc[4] >= 0 ? kc[4] : e->decayFrames, accentDecay = kc[5] >= 0 ? kc[5] : e->accentDecayFrames, fm = kc[6] >= 0 ? kc[6] : e->fm;
 	int f = gtEnvFrame[sid];
 	int acc = gtEnvAccent[sid];
-	int off = gtEnvCurve(depth, acc && accentDecay > 0 ? accentDecay : decay, acc ? accentDepth : 0, f);
+	int off = gtEnvCurve(depth, acc && accentDecay > 0 ? accentDecay : decay, acc ? gtAccentBuildUp(accentDepth, gtEnvChain[sid] - 1) : 0, f);
 	if (fm > 0 && f < GT_ENV_FM_FRAMES) off += fm * (GT_ENV_FM_FRAMES - f) / GT_ENV_FM_FRAMES;
 	if (f < 0x7fff) gtEnvFrame[sid] = f + 1;
 	return off;

@@ -12,7 +12,7 @@
  * resonance of a note already sounding); slide rows (command 3) and rows holding another command keep the set's own
  * program; a pattern row that needs different knobs on different plays keeps the first. Upgrade when a song needs it.
  */
-import { cutoffRows, sid303KnobRows, sid303LiveEnvelope, SID303_ACCENT_COMMAND, SID303_KNOB_COMMAND, type Sid303Config, type Sid303Rows } from './sid303';
+import { cutoffRows, sid303AccentBuildUp, sid303EnvOffset8580, sid303KnobRows, sid303LiveEnvelope, SID303_ACCENT_CHAIN, SID303_ACCENT_COMMAND, SID303_KNOB_COMMAND, type Sid303Config, type Sid303Rows, type SidChipModel } from './sid303';
 import { findFreeRun, sequenceRows, usedRowMask } from './gtTableMemory';
 
 export interface KnobBakeSet { slot: number; cfg: Sid303Config; voice: number }
@@ -26,6 +26,8 @@ export interface KnobBakeSong {
   /** Filter program pointer per instrument slot in the flat state (index = slot). */
   filterPtrs: number[];
   flatSets: KnobBakeSet[];
+  /** Chip model the song plays on (envelope shape). Absent = 8580. */
+  model?: SidChipModel;
 }
 export interface KnobBakeCell { pattern: number; row: number; command: number; data: number }
 export interface KnobBakePlan {
@@ -41,10 +43,11 @@ export interface KnobBakePlan {
 
 const KNOBS = 9;
 const ENV_FM_FRAMES = 30; // gplay.c GT_ENV_FM_FRAMES
-const FIRST_NOTE = 0x60, LAST_NOTE = 0xbc, ORDER_REPEAT = 0xd0, ORDER_TRANSPOSE = 0xe0, ORDER_END = 0xff;
+const TONE_PORTAMENTO = 0x03, FIRST_NOTE = 0x60, LAST_NOTE = 0xbc, ORDER_REPEAT = 0xd0, ORDER_TRANSPOSE = 0xe0, ORDER_END = 0xff;
 
-/** gplay.c gtEnvCurve, C integer division (truncation toward zero) included. */
-function envCurve(depth: number, frames: number, accentDepth: number, f: number): number {
+/** gplay.c gtEnvCurve, C integer division (truncation toward zero) included. 8580: the exponential law; 6581: LMan's knee. */
+function envCurve(depth: number, frames: number, accentDepth: number, f: number, model: SidChipModel): number {
+  if (model === 1) return sid303EnvOffset8580(depth, frames, accentDepth, f);
   if (frames < 1) frames = 1;
   const knee = Math.max(1, Math.trunc((frames + 1) / 3));
   const kneeValue = Math.trunc((depth * 52 + 50) / 100);
@@ -54,12 +57,12 @@ function envCurve(depth: number, frames: number, accentDepth: number, f: number)
 }
 
 /** The filter program the live player plays for knob values `k` (codes $01..$09 at 0..8): gplay.c playroutine + gtLiveEnvelopeOffset. */
-export function knobProgram(k: number[], accent: boolean): Sid303Rows {
+export function knobProgram(k: number[], accent: boolean, model: SidChipModel = 1): Sid303Rows {
   const [cut, res, depth, accentDepth, decay, accentDecay, fm, type, mask] = k;
   const frames = accent && accentDecay > 0 ? accentDecay : decay;
   const values: number[] = [];
   for (let f = 0; f <= Math.max(frames, fm > 0 ? ENV_FM_FRAMES : 0); f++) {
-    let off = envCurve(depth, frames, accent ? accentDepth : 0, f);
+    let off = envCurve(depth, frames, accent ? accentDepth : 0, f, model);
     if (fm > 0 && f < ENV_FM_FRAMES) off += Math.trunc((fm * (ENV_FM_FRAMES - f)) / ENV_FM_FRAMES);
     values.push(Math.max(0, Math.min(255, cut + off)));
   }
@@ -89,6 +92,7 @@ function channelRows(order: Uint8Array, patterns: KnobBakeSong['patterns']): Arr
  * shortcut: channels of a chip advance one row per step in lock-step (same tempo, no pattern break / jump commands).
  */
 export function planKnobBake(song: KnobBakeSong): KnobBakePlan {
+  const model = song.model ?? 1;
   const setOf = new Map<number, KnobBakeSet>();
   for (const s of song.flatSets) for (let n = 0; n < 4; n++) setOf.set(s.slot + n, s);
   const defaults = new Map<KnobBakeSet, number[]>();
@@ -123,6 +127,7 @@ export function planKnobBake(song: KnobBakeSong): KnobBakePlan {
     const inst = chans.map(() => 0);
     const knobs = new Array<number>(KNOBS).fill(-1);
     let flatOnChip = false; // gplay.c gtEnvInstr[sid] >= 0
+    let chain = 0; // gplay.c gtEnvChain[sid]: accents in a row on this chip
     const steps = Math.max(0, ...streams.map((s) => s.length));
     for (let t = 0; t < steps; t++) {
       const rows = streams.map((s) => s[t]);
@@ -150,22 +155,28 @@ export function planKnobBake(song: KnobBakeSong): KnobBakePlan {
         const key = `${at[0]}:${at[1]}`;
         if (!cells.has(key)) cells.set(key, { pattern: at[0], row: at[1], command: 0, data: 0 }); // pass 2 may put a command A here
       });
-      // Pass 2: notes. A note under a knob override gets command A to the baked program of the knobs in force.
+      // Pass 2: notes. A note under a knob override, or an accent that builds up (2nd/3rd in a row), gets command A to the
+      // baked program of the knobs in force. The accent chain follows gplay.c gtEnvChain: every note that starts the envelope counts.
       rows.forEach((at, i) => {
         if (!at) return;
         const d = song.patterns.get(at[0])!.data, o = at[1] * 4;
         const note = d[o];
-        if (note < FIRST_NOTE || note > LAST_NOTE) return;
+        const cmd = d[o + 2], data = d[o + 3];
+        // A slid note (tone portamento) does not restart the envelope; an instrument without a filter program leaves it alone.
+        if (note < FIRST_NOTE || note > LAST_NOTE || cmd === TONE_PORTAMENTO || !(song.filterPtrs[inst[i]] > 0)) return;
         const set = setOf.get(inst[i]);
         const own = set && defaults.get(set);
-        if (!set || !own || knobs.every((v) => v < 0)) return;
-        const cmd = d[o + 2], data = d[o + 3];
-        if (cmd !== 0 && cmd !== SID303_ACCENT_COMMAND && cmd !== SID303_KNOB_COMMAND) return;
+        if (!set || !own) { chain = 0; return; }
         const normalPtrs = [song.filterPtrs[set.slot], song.filterPtrs[set.slot + 2]];
         const accent = cmd === SID303_ACCENT_COMMAND ? data !== 0 && !normalPtrs.includes(data) : ((inst[i] - set.slot) & 1) === 1;
+        chain = accent ? Math.min(chain + 1, SID303_ACCENT_CHAIN) : 0;
+        // shortcut: a row holding another command keeps the set's own program (no build-up there either)
+        if (cmd !== 0 && cmd !== SID303_ACCENT_COMMAND && cmd !== SID303_KNOB_COMMAND) return;
+        if (knobs.every((v) => v < 0) && chain < 2) return;
         const k = own.map((v, n) => (knobs[n] < 0 || (n === 7 && knobs[n] === 0) ? v : knobs[n]));
+        if (accent) k[3] = sid303AccentBuildUp(k[3], chain - 1);
         // Keyed by the program bytes: knob sets that play the same filter curve share one program.
-        const program = knobProgram(k, accent);
+        const program = knobProgram(k, accent, model);
         const key = `${program.left.join(',')}|${program.right.join(',')}`;
         let index = programIndex.get(key);
         if (index === undefined) { index = programs.push(program) - 1; programIndex.set(key, index); }

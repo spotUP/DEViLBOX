@@ -406,7 +406,7 @@ void gt_init(int sampleRate, int model) {
     }
 
     /* Initialize reSID */
-    gt_sid_model = model;
+    gt_sid_model = model; gtEnvSidModel = model ? 1 : 0;
     gt_sid_ntsc = 0;
     sid_init(sampleRate, model, 0, interpolate, 0, 0);
     rebuildCutoffMaps();   /* the cutoff curve needs the chip model, built after sid_init */
@@ -1078,7 +1078,7 @@ EMSCRIPTEN_KEEPALIVE
 void gt_set_sid_model(int chip, int model) {
     (void)chip;
     /* Reinit reSID with new model; keep the clock */
-    gt_sid_model = model;
+    gt_sid_model = model; gtEnvSidModel = model ? 1 : 0;
     sid_init(gt_sample_rate, gt_sid_model, gt_sid_ntsc, interpolate, 0, 0);
     rebuildCutoffMaps();
 }
@@ -1297,7 +1297,7 @@ static void resetLiveFilterOffsets(void) {
     memset(gtLiveResonanceOffset, 0, sizeof gtLiveResonanceOffset);
     memset(gtLiveFilterType, 0, sizeof gtLiveFilterType);
     memset(gtKnobZone, 0, sizeof gtKnobZone);
-    for (int i = 0; i < 4; i++) { gtLiveTuneMul[i] = 65536; gtEnvInstr[i] = -1; gtEnvFrame[i] = 0; }
+    for (int i = 0; i < 4; i++) { gtLiveTuneMul[i] = 65536; gtEnvInstr[i] = -1; gtEnvFrame[i] = 0; gtEnvChain[i] = gtEnvChainPrev[i] = 0; }
     rebuildCutoffMaps();
     for (int i = 0; i < 6; i++) sid3host_set_live_filter(i, 0, 0, -1, 0);
 }

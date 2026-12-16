@@ -14,7 +14,7 @@
  * thoughts/shared/research/2026-12-14-sid303-devilfish-results.md): overdrive into the filter, filter tracking,
  * muffler, accent sweep that builds up over consecutive accents.
  */
-import { cutoffRows, sid303BaseRegister, sid303CutoffCurve, sid303DecayMs, sid303DepthRegisters, type Sid303Config, type Sid303Patch, type Sid303Rows } from './sid303';
+import { cutoffRows, sid303BaseRegister, sid303CutoffCurve, sid303DecayMs, sid303DepthRegisters, type Sid303Config, type Sid303Patch, type Sid303Rows, type SidChipModel } from './sid303';
 
 export type DevilFishSweepSpeed = 'fast' | 'normal' | 'slow';
 export const DEVILFISH_SWEEP_SPEEDS: readonly DevilFishSweepSpeed[] = ['fast', 'normal', 'slow'];
@@ -73,7 +73,7 @@ export function devilFishModulate(curve: number[], depth: number): number[] {
 }
 
 /** The compiled patch with the Devil Fish filter programs and attack. `patch` is what compileSid303 built for `cfg`. */
-export function applyDevilFish(patch: Sid303Patch, cfg: Sid303Config, df: DevilFishConfig, fps: number): Sid303Patch {
+export function applyDevilFish(patch: Sid303Patch, cfg: Sid303Config, df: DevilFishConfig, fps: number, model: SidChipModel = 1): Sid303Patch {
   // DevilSID (patch.devil): the chip's own envelope does Env Mod, Accent and Accent Decay; adding them here doubled the sweep.
   const hw = !!patch.devil;
   const base = sid303BaseRegister(cfg.cutoff), depth = hw ? 0 : sid303DepthRegisters(cfg.envMod), accentDepth = hw ? 0 : sid303DepthRegisters(cfg.accent);
@@ -84,9 +84,9 @@ export function applyDevilFish(patch: Sid303Patch, cfg: Sid303Config, df: DevilF
     cutoffRows(devilFishModulate(values, fm), left, right);
     return { left, right };
   };
-  const normal = program(sid303CutoffCurve(base, depth, sid303DecayMs(cfg.decay), fps));
+  const normal = program(sid303CutoffCurve(base, depth, sid303DecayMs(cfg.decay), fps, undefined, model));
   const accent = program(devilFishAccentCurve(
-    sid303CutoffCurve(base, depth, sid303DecayMs(df.accentDecay), fps, accentDepth + sweep),
+    sid303CutoffCurve(base, depth, sid303DecayMs(df.accentDecay), fps, accentDepth + sweep, model),
     base + depth + accentDepth, sweep, df.sweepSpeed, fps,
   ));
   const attack = devilFishAttackNibble(df.softAttack) << 4;
