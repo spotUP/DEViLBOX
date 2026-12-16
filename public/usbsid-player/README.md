@@ -1,8 +1,10 @@
 # USBSID-Player web build (vendored)
 
 Source: https://github.com/LouDnl/USBSID-Player
-Release: v1.5.0, usbsid-web.tar.gz (https://github.com/LouDnl/USBSID-Player/releases/download/v1.5.0/usbsid-web.tar.gz)
-Source commit checked: 71f08198ce08cfb42d113698a5fc77c4b15c0f0c
+Release: d202612091 (pre-release snapshot, 2026-12-09), usbsid-web.tar.gz (https://github.com/LouDnl/USBSID-Player/releases/download/d202612091/usbsid-web.tar.gz)
+Source commit of that tag: d0463443894358feb613a0133fe348fb8ba15f2b
+Previous: v1.5.0 (3bc03d23488d4adff76b5f8793aa75513da421d5). From v1.5.0 to this snapshot only usbsid.wasm changed;
+every JS file and API_WEB.md is byte-identical, wasm imports/exports unchanged.
 License: GPL-2.0-or-later (LICENSE in this folder). reSIDfp: licenses/reSIDfp-COPYING.
 DEViLBOX is GPL-3.0-or-later, which this license allows.
 

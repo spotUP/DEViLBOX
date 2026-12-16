@@ -1,7 +1,7 @@
 /**
  * USPlayerEngine - USBSID-Player (LouD, GPL-2.0-or-later) as a SID playback engine.
  *
- * Wraps the vendored web build in public/usbsid-player/ (release v1.5.0, see
+ * Wraps the vendored web build in public/usbsid-player/ (snapshot d202612091, see
  * public/usbsid-player/README.md). Playback runs entirely in their WASM player;
  * this class only maps the C64SIDEngine engine interface onto USPlayerAdapter.
  *
