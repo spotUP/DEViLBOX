@@ -48,6 +48,7 @@ vi.mock('@components/common/CustomSelect', () => ({
 
 import { render, fireEvent, cleanup } from '@testing-library/react';
 import { C64SIDEngine } from '../../C64SIDEngine';
+import { playbackSidEngine } from '../DeepSIDEngineManager';
 import { ScriptNodePlayerEngine } from '../engines/ScriptNodePlayerEngine';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useMixerStore } from '@/stores/useMixerStore';
@@ -253,17 +254,18 @@ describe('SID Settings controls move the output', () => {
     j.engine.dispose();
   }, 300_000);
 
-  it('ASID: jsSID sends the tune\'s register writes to the MIDI port as ASID SysEx when on, none when off', async () => {
+  it('ASID: jsSID plays in software only (no SysEx); with ASID on, .sid playback resolves to USBSID-Player', async () => {
     const port = { name: 'USB-SID-Pico', sent: [] as Uint8Array[], send(d: Uint8Array) { this.sent.push(d); } };
     holder.port = port;
-    await jssid('Commando.sid', 44100);
+    const off = await jssid('Commando.sid', 44100);
+    expect(off.engine.isASIDActive()).toBe(false);
     expect(port.sent.length).toBe(0);
+    off.engine.dispose();
 
     useSettingsStore.getState().setAsidEnabled(true);
-    const on = await jssid('Commando.sid', 44100);
-    expect(on.engine.isASIDActive()).toBe(true);
-    expect(port.sent.length).toBeGreaterThan(10);
-    expect(Array.from(port.sent[port.sent.length - 1].slice(0, 3))).toEqual([0xF0, 0x2D, 0x4E]);
+    const { sidEngine, sidHardwareMode } = useSettingsStore.getState();
+    expect(playbackSidEngine(sidEngine, sidHardwareMode)).toBe('usplayer');
+    useSettingsStore.getState().setAsidEnabled(false);
   });
 
   it('voice mask: a mixer mute of a 2SID\'s second-chip voice reaches the playing tune (the mixer passed the first chip\'s 3 only)', async () => {

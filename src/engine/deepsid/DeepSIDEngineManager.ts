@@ -38,7 +38,7 @@ export const SID_ENGINES: Record<SIDEngineType, SIDEngineInfo> = {
   jssid: {
     id: 'jssid',
     name: 'jsSID',
-    description: 'Pure JavaScript SID emulator by Hermit. No WASM required. Supports ASID hardware and OPL/FM chips.',
+    description: 'Pure JavaScript SID emulator by Hermit. No WASM required. Supports OPL/FM chips. Software only: hardware output plays through USBSID-Player.',
     size: '92KB',
     sizeBytes: 92 * 1024,
     accuracy: 'Good',
@@ -51,7 +51,7 @@ export const SID_ENGINES: Record<SIDEngineType, SIDEngineInfo> = {
       loopDetection: true,
       forceSIDModel: false,
       ciaTimerRead: true,
-      asidHardware: true,
+      asidHardware: false,
       oplSupport: true,
     },
   },
@@ -137,7 +137,7 @@ export const SID_ENGINES: Record<SIDEngineType, SIDEngineInfo> = {
   },
   usplayer: {
     id: 'usplayer',
-    name: 'USBSID-Player',
+    name: 'USBSID-Player (usPlayer)',
     description: 'LouD\'s USBSID-Player (reSIDfp). Plays to a USBSID-Pico over WebUSB, to ASID over MIDI, or in software, per SID Hardware Output.',
     size: '700KB',
     sizeBytes: 700 * 1024,
@@ -158,6 +158,19 @@ export const SID_ENGINES: Record<SIDEngineType, SIDEngineInfo> = {
 };
 
 export const DEFAULT_ENGINE: SIDEngineType = 'websid';
+
+/**
+ * The engine a .sid plays on. With SID Hardware Output on, USBSID-Player writes the registers
+ * (the USBSID-Pico author's player; jsSID's hardware bridge is deprecated for USBSID). An editor
+ * host (SID Factory II) keeps its engine: it needs RAM writes and runs its own register bridge.
+ */
+export function playbackSidEngine(
+  engine: SIDEngineType,
+  hardwareMode: 'off' | 'asid' | 'webusb',
+  editorHost = false,
+): SIDEngineType {
+  return hardwareMode !== 'off' && !editorHost ? 'usplayer' : engine;
+}
 
 interface LoadedEngine {
   type: SIDEngineType;

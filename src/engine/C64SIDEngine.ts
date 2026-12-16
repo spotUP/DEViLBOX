@@ -9,7 +9,7 @@
  * - C64SIDEngine: Real SID chip emulation for audio playback
  */
 
-import { deepSIDManager, type SIDEngineType } from './deepsid/DeepSIDEngineManager';
+import { deepSIDManager, playbackSidEngine, type SIDEngineType } from './deepsid/DeepSIDEngineManager';
 import { JSSIDEngine } from './deepsid/engines/JSSIDEngine';
 import { ScriptNodePlayerEngine } from './deepsid/engines/ScriptNodePlayerEngine';
 import { JSIDPlay2Engine } from './deepsid/engines/JSIDPlay2Engine';
@@ -145,8 +145,10 @@ export class C64SIDEngine {
     this._stereoMerger.connect(this._stereoOut);
     this._stereoOut.connect(dest);
 
-    // Get user's preferred engine from settings
-    const engineType = useSettingsStore.getState().sidEngine || 'websid';
+    // The user's engine; with SID Hardware Output on, USBSID-Player. An editor host (SF2 sets
+    // its own chip model before init) keeps the RAM-writable engine and its register bridge.
+    const { sidEngine, sidHardwareMode } = useSettingsStore.getState();
+    const engineType = playbackSidEngine(sidEngine || 'websid', sidHardwareMode ?? 'off', this.autoChipModel !== null);
     
     console.log('[C64SIDEngine] Loading engine:', engineType);
     

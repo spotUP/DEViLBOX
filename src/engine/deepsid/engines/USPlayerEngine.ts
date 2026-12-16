@@ -12,6 +12,7 @@
  */
 
 import { getSIDHardwareManager } from '@/lib/sid/SIDHardwareManager';
+import { getASIDDeviceManager } from '@lib/sid/ASIDDeviceManager';
 import type { C64SIDMetadata } from '../../C64SIDEngine';
 
 export type USPlayerEmulator = 'usplayer' | 'usplayer-serial' | 'usplayer-asid' | 'usplayer-audio';
@@ -43,7 +44,9 @@ interface USPlayerAdapterInstance {
   play(): void;
   pause(): void;
   stop(): void;
+  connect(): Promise<boolean>;
   disconnect(): Promise<void>;
+  selectMidiOutput(name: string): boolean;
   getSongInfo(): USPlayerSongInfo | null;
   playtimeMs(): number;
   setVoiceMute(chip: number, voice: number, muted: boolean): void;
@@ -56,6 +59,16 @@ export interface USPlayerEngineConfig {
   mode: SIDHardwareTransport;
   chipModel: '6581' | '8580';
   clockSpeed: number;
+}
+
+/** Point the adapter's ASID transport at the MIDI output selected in SID Hardware Output. */
+export async function selectAsidOutput(adapter: Pick<USPlayerAdapterInstance, 'connect' | 'selectMidiOutput'>): Promise<boolean> {
+  const mgr = getASIDDeviceManager();
+  await mgr.init();
+  const name = mgr.getSelectedPort()?.name;
+  if (!name) return false;
+  await adapter.connect(); // opens Web MIDI; no picker in ASID mode
+  return adapter.selectMidiOutput(name);
 }
 
 export class USPlayerEngine {
@@ -75,12 +88,15 @@ export class USPlayerEngine {
   async init(_module: unknown): Promise<void> {
     const mod = (await import(/* @vite-ignore */ ADAPTER_URL)) as { USPlayerAdapter: USPlayerAdapterCtor };
     // Our WebUSB bridge and their driver cannot both claim the board's interface.
-    if (this.config.mode === 'webusb') getSIDHardwareManager().deactivate();
+    // Awaited: close() must release the interface before their driver claims it.
+    if (this.config.mode === 'webusb') await getSIDHardwareManager().deactivate();
     this.adapter = new mod.USPlayerAdapter(usPlayerEmulatorFor(this.config.mode));
     this.adapter.setHost({
       log: (line) => console.log('[USBSID-Player]', line),
       status: (line) => console.log('[USBSID-Player] status:', line),
     });
+    // Their ASID transport picks the first output named USBSID; play to the one chosen in Settings.
+    if (this.config.mode === 'asid') await selectAsidOutput(this.adapter);
     this.url = URL.createObjectURL(new Blob([this.sidData.slice().buffer], { type: 'application/octet-stream' }));
   }
 

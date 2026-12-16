@@ -895,7 +895,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                   <Usb size={14} className="text-ft2-highlight" />
                   SID HARDWARE OUTPUT
                 </h3>
-                <p className="text-ft2-textDim text-[9px] font-mono mb-2">Route to real MOS 6581/8580 chips via USBSID-Pico (WebUSB) or ASID (MIDI). To play .sid files on the board, pick jsSID or USBSID-Player as the SID Player Engine.</p>
+                <p className="text-ft2-textDim text-[9px] font-mono mb-2">Route to real MOS 6581/8580 chips via USBSID-Pico (WebUSB) or ASID (MIDI). With an output on, .sid files play through USBSID-Player (usPlayer); the engine picked above plays in software only.</p>
                 {!s.webusbConnected && (
                   <Button variant="default" size="sm" className="mb-2 text-[10px] font-mono"
                     onClick={() => { onClose(); useUIStore.getState().openModal('usb-sid-wizard'); }}>

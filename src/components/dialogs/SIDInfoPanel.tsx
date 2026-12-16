@@ -105,14 +105,9 @@ export const SIDInfoPanel: React.FC<SIDInfoPanelProps> = ({
               className="flex-1 text-xs bg-dark-bgSecondary border border-accent-primary/40 rounded px-2 py-1 text-text-primary"
             />
           </div>
-          {sidHwMode !== 'off' && !SID_ENGINES[sidEngine].features.asidHardware && (
-            <p className="text-[10px] text-accent-warning leading-tight">
-              ⚠ Hardware SID output requires jsSID engine. Select jsSID ★ HW above.
-            </p>
-          )}
-          {sidHwMode !== 'off' && SID_ENGINES[sidEngine].features.asidHardware && (
+          {sidHwMode !== 'off' && (
             <p className="text-[10px] text-accent-success leading-tight">
-              ✓ Hardware SID output active via {sidHwMode === 'webusb' ? 'USB-SID-Pico' : 'ASID'}
+              Hardware SID output plays through {SID_ENGINES.usplayer.name} via {sidHwMode === 'webusb' ? 'USBSID-Pico' : 'ASID'}
             </p>
           )}
         </div>
