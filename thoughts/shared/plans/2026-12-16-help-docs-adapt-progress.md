@@ -116,18 +116,18 @@ Tick each doc with its commit hash.
 - [x] kris/Formats.guide.txt (kris) no change: pure file spec / reverse-engineering notes, grep for menu/click/press/install found no program instructions
 - [x] markII/MarkII_help.txt (markII) no change: pure file spec / reverse-engineering notes, grep for menu/click/press/install found no program instructions
 - [x] mdl/Digitrakker v1.1 (.mdl).txt (mdl) no change: pure file spec / reverse-engineering notes, grep for menu/click/press/install found no program instructions
-- [ ] med_mmd0/History.txt (med_mmd0)
-- [ ] med_mmd0/MED.doc.txt (med_mmd0)
-- [ ] med_mmd0/MEDPlayer.doc.txt (med_mmd0)
-- [ ] med_mmd0/MEDPlayerLib.DOC.txt (med_mmd0)
-- [ ] med_mmd0/MODPlayer.DOC.txt (med_mmd0)
-- [ ] med_mmd0/ReadMe.txt (med_mmd0)
-- [ ] med_mmd1/History.txt (med_mmd1)
-- [ ] med_mmd1/MED.doc.txt (med_mmd1)
-- [ ] med_mmd1/MEDPlayer.doc.txt (med_mmd1)
-- [ ] med_mmd1/MEDPlayerLib.DOC.txt (med_mmd1)
-- [ ] med_mmd1/MODPlayer.DOC.txt (med_mmd1)
-- [ ] med_mmd1/ReadMe.txt (med_mmd1)
+- [x] med_mmd0/History.txt (med_mmd0) no change: version history only
+- [x] med_mmd0/MED.doc.txt (med_mmd0) rewritten for DEViLBOX (batch 15); unverified: MED play transpose/expand/shrink in DEViLBOX, MMD0 export round-trip of MIDI instruments, F-commands FF1-FF3/FFA/FFB in replayer
+- [x] med_mmd0/MEDPlayer.doc.txt (med_mmd0) rewritten for DEViLBOX (batch 15), standalone player marked not available
+- [x] med_mmd0/MEDPlayerLib.DOC.txt (med_mmd0) no change: Amiga programmer API reference for medplayer.library, no DEViLBOX UI
+- [x] med_mmd0/MODPlayer.DOC.txt (med_mmd0) no change: Amiga programmer API reference for modplayer, no DEViLBOX UI
+- [x] med_mmd0/ReadMe.txt (med_mmd0) rewritten for DEViLBOX (batch 15), licence and credits kept
+- [x] med_mmd1/History.txt (med_mmd1) no change: version history only
+- [x] med_mmd1/MED.doc.txt (med_mmd1) rewritten for DEViLBOX (batch 15); unverified: MED play transpose/expand/shrink in DEViLBOX, MMD0 export round-trip of MIDI instruments, F-commands FF1-FF3/FFA/FFB in replayer
+- [x] med_mmd1/MEDPlayer.doc.txt (med_mmd1) rewritten for DEViLBOX (batch 15), standalone player marked not available
+- [x] med_mmd1/MEDPlayerLib.DOC.txt (med_mmd1) no change: Amiga programmer API reference for medplayer.library, no DEViLBOX UI
+- [x] med_mmd1/MODPlayer.DOC.txt (med_mmd1) no change: Amiga programmer API reference for modplayer, no DEViLBOX UI
+- [x] med_mmd1/ReadMe.txt (med_mmd1) rewritten for DEViLBOX (batch 15), licence and credits kept
 - [ ] medley/MedleySoundEditor.doc.txt (medley)
 - [ ] medley/atmos.readme.txt (medley)
 - [ ] medley/birdfx.readme.txt (medley)
