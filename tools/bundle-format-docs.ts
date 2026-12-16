@@ -12,7 +12,7 @@
  */
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
-import { addEntry, decodeDoc, htmlTitle, htmlToText, stripAmigaGuide, type FormatDocEntry } from '../src/lib/formatDocs/convert';
+import { addEntry, decodeDoc, htmlTitle, htmlToText, isAmigaGuide, stripAmigaGuide, type FormatDocEntry } from '../src/lib/formatDocs/convert';
 
 const ROOT = join(import.meta.dirname, '..');
 const DOCS = join(ROOT, 'thoughts/shared/design/format-docs');
@@ -41,7 +41,7 @@ function cleanName(rel: string): string {
 function toText(file: string, bytes: Uint8Array): string {
   let t = decodeDoc(bytes);
   if (/\.html?$/i.test(file)) t = htmlToText(t);
-  else if (/\.guide$/i.test(file) || t.startsWith('@database')) t = stripAmigaGuide(t);
+  else if (isAmigaGuide(file, t)) t = stripAmigaGuide(t);
   return t;
 }
 

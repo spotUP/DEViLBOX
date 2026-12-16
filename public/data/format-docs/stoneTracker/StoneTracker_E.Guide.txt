@@ -33,10 +33,6 @@ editor. What DEViLBOX does with the format:
   original editor's sample sampler, MIDI, and the other items described
   below from the Amiga program.
 
-
-@(c) "Copyright © 1995 E.MARTY & M.LAVAIRE"
-@$VER: StoneTracker.Guide 39.8 (18 dec 95)
-
 			StoneTracker V1.26
 
 			  Copyright © 1995

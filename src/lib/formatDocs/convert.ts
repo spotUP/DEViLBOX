@@ -49,11 +49,19 @@ export function decodeDoc(bytes: Uint8Array): string {
   return text.replace(/^﻿/, '').replace(/\r\n?/g, '\n');
 }
 
-/** AmigaGuide to plain text: drop @-command lines, keep the label of @{"label" ...} links. */
+/**
+ * AmigaGuide by name (".guide", any case, also "X.Guide.txt") or content: an "@database" line anywhere,
+ * since adapted docs put a plain-text section before it. Not "@node": texinfo uses that too.
+ */
+export function isAmigaGuide(name: string, text: string): boolean {
+  return /\.guide(\.txt)?$/i.test(name) || /^@database\b/im.test(text);
+}
+
+/** AmigaGuide to plain text: drop @-command lines (@node, @(c), @$VER, ...), keep the label of @{"label" ...} links. */
 export function stripAmigaGuide(text: string): string {
   return text
     .split('\n')
-    .filter((l) => !/^@[A-Za-z]+/.test(l))
+    .filter((l) => !/^@[^{\s]/.test(l))
     .map((l) => l.replace(/@\{"([^"]*)"[^}]*\}/g, '$1').replace(/@\{[^}]*\}/g, ''))
     .join('\n')
     .replace(/\n{3,}/g, '\n\n');
