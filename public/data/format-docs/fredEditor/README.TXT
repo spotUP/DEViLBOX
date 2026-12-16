@@ -1,55 +1,18 @@
-FrEd v0.90
+# Fred Editor in DEViLBOX
 
-HOW TO USE THE MUSIC MODULE:
-----------------------------
+FrEd (Fred Editor) v0.90 was an Amiga music editor that saved songs as relocatable music modules containing both the play routine and the song data. DEViLBOX loads these modules into its Fred Editor tracker view and plays them. You do not need to call the module's routines yourself.
 
+## The module's jump table (format knowledge)
 
-   - Load the relocatible music-module anywhere into CHIP memory.
-     This module contains the playroutine and the datas.
+A Fred Editor music module starts with a jump table of four entries, each a 4 byte JMP instruction:
 
-   - At the very begining of this module, there is a 'jump table'.
+- Offset 0: Init. Start a tune. Put the tune number in register D0 and call it once.
+- Offset 4: Play. Call it every vertical blank (50 times per second).
+- Offset 8: Stop. Stops the tune. The play routine can still be called afterwards; it is then on standby until Init is called again.
+- Offset 12: FadeOut. Starts fading out the tune.
 
-      1) $00000000: JMP  Init
-      2) $00000004: JMP  Play
-      3) $00000008: JMP  Stop
-      4) $0000000C: JMP  FadeOut
+The play routine does not save registers, so a program calling it should save and restore the registers it uses. The module must be loaded into chip memory at any address (it is relocatable).
 
-   - First, you have to execute the play routine (2nd JMP)
-     every vertical blanking (50 times per seconds).
+## What this means in DEViLBOX
 
-               Ex:  START-IRQ
-               .....
-               lea   ModuleAdr,a0
-               jsr   4(a0)
-               .....
-               END-IRQ
-
-     Note: You may save the registers before executing the play
-      routine, and restore them after it. (They are NOT saved
-      in my routine).
-
-   - To play a tune, move the tune number into the D0 register, and
-     execute the init routine (1st JMP) once.
-
-               Ex:   move.l   #0,d0
-               lea   ModuleAdr,a0
-               jsr   0(a0)
-               rts
-
-   - To stop a tune, simply execute the stop routine (3rd JMP).
-
-               Ex:   lea   ModuleAdr,a0
-               jsr   8(a0)
-               rts
-
-     Note: you can still execute the play routine after having stopped
-           a tune. The play routine is on STANDBY mode. Just execute
-      the init procedure to replay a tune.
-
-   - To start fading-out a tune, execute the FadeOut routine (4th JMP).
-
-               Ex:   lea   ModuleAdr,a0
-               jsr   12(a0)
-               rts
-
-
+DEViLBOX does this work for you. Opening a module starts the replayer, the transport controls start and stop the tune, and the song is shown in the pattern grid. Calling the jump table from your own assembler code (the original instructions for programmers who wanted to use a module in a demo or game) is not part of DEViLBOX.
