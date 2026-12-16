@@ -167,6 +167,9 @@ export const PLAYABLE_FORMATS: Record<string, string> = {
 
   // MusicMaker
   'MusicMaker V8': 'mm8',
+  // MusicMaker V8 Old: <tune>.sdata + <tune>.ip (.ip.n, .ip.l). Without the folder here only the
+  // .sdata was indexed, so the online load had no instruments (moveback, 2026-12-16).
+  'MusicMaker V8 Old': 'sdata',
 
   // Game-specific / studio formats
   'Art And Magic': 'aam',
