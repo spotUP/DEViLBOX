@@ -228,6 +228,7 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
   },
   {
     key: 'JamCracker',
+    ...GRID_FRAME_SEEK,
     synthType: 'JamCrackerSynth',
     suppressNotes: true,
     fileDataKey: 'jamCrackerFileData',
@@ -676,6 +677,7 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
   },
   {
     key: 'ProTracker4',
+    ...GRID_FRAME_SEEK,
     liveSwap: true,
     synthType: 'ProTracker4Synth',
     suppressNotes: true,
@@ -701,6 +703,7 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
   },
   {
     key: 'SidMon1Replayer',
+    ...GRID_FRAME_SEEK,
     synthType: 'SidMon1Synth',
     suppressNotes: true,
     fileDataKey: 'sidmon1WasmFileData',
@@ -771,6 +774,7 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
   },
   {
     key: 'SidMon2',
+    ...GRID_FRAME_SEEK,
     liveSwap: true,
     synthType: 'SidMon2Synth',
     suppressNotes: true,

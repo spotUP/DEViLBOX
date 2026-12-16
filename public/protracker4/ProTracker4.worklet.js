@@ -21,10 +21,12 @@ class ProTracker4Processor extends AudioWorkletProcessor {
     this.channels = 0;
     this.quanta = 0;
     this.scopePtr = 0;
+    this._outs = globalThis.DevilboxChannelOutputs ? new globalThis.DevilboxChannelOutputs() : null;
     this.port.onmessage = (event) => { this.handleMessage(event.data); };
   }
 
   async handleMessage(data) {
+    if (this._outs && this._outs.handleMessage(data)) return;
     if (data.type !== 'init' && !this.module && this.initializing) return;
     switch (data.type) {
       case 'init':
@@ -44,6 +46,16 @@ class ProTracker4Processor extends AudioWorkletProcessor {
         break;
       case 'play':
         this.playing = true;
+        // Start-at-position: the song began at load, so discard only the frames still short of the seek target.
+        if (this._outs && this.loaded && this._outs.seekFrames > 0) {
+          this.updateBufferViews();
+          this._outs.seekFrames = Math.max(0, this._outs.seekFrames - this.framesPlayed);
+          this._outs.discardSeek((n) => {
+            const got = this.module._player_render(this.interleavedPtr, n);
+            if (got > 0) this.framesPlayed += got;
+            return got;
+          }, this.bufferSize);
+        }
         break;
       case 'pause':
         this.playing = false;

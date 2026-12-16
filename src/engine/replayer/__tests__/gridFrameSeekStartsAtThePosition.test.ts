@@ -29,6 +29,8 @@ const engine = vi.hoisted(() => {
     get: (t, p) => (p in t ? t[p as string] : (p === 'then' ? undefined : () => undefined)),
   });
 });
+// Linked into NativeEngineRouting (STATIC_ENGINES), so the descriptor's dynamicResolver swap below never reaches it.
+vi.mock('@/engine/jamcracker/JamCrackerEngine', () => ({ JamCrackerEngine: { hasInstance: () => true, getInstance: () => engine } }));
 vi.mock('@/engine/ToneEngine', () => {
   const t = { releaseAll: vi.fn(), getInstrument: vi.fn(), setBPM: vi.fn() };
   return { getToneEngine: () => t };
@@ -52,7 +54,7 @@ describe('grid frame seek at the transport start', () => {
     const { gridStartFrame } = await import('@/engine/replayer/gridStartFrame');
     const { startNativeEngines, clearRunningEngineKeys } = await import('@/engine/replayer/NativeEngineRouting');
     const opted = WASM_ENGINES.filter((d) => d.startFrames === 'grid' && d.startAt);
-    expect(opted.length).toBe(26);
+    expect(opted.length).toBe(30);
     for (const desc of opted) {
       const song = makeSong(desc.fileDataKey as string);
       const expected = gridStartFrame(song, 2, 8, SAMPLE_RATE);

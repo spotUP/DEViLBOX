@@ -39,11 +39,14 @@ class JamCrackerProcessor extends AudioWorkletProcessor {
     this.levelsPtr = 0;
     this.levelsCounter = 0;
     this.muteMask = 0xFFFFFFFF;
+    this._outs = globalThis.DevilboxChannelOutputs ? new globalThis.DevilboxChannelOutputs() : null;
+    this._seeking = false;
 
     this.port.onmessage = (event) => this.handleMessage(event.data);
   }
 
   async handleMessage(data) {
+    if (this._outs && this._outs.handleMessage(data)) return;
     switch (data.type) {
       case 'init':
         await this.initWasm(data.wasmBinary, data.jsCode);
@@ -53,6 +56,14 @@ class JamCrackerProcessor extends AudioWorkletProcessor {
         break;
       case 'play':
         this.playing = true;
+        // Start-at-position: replay ahead silently through process(), so the ring and resampler phase are exactly
+        // where playing from the top leaves them; reports are held back while seeking.
+        if (this._outs && this.tuneLoaded && this._outs.seekFrames > 0) {
+          const L = new Float32Array(128), R = new Float32Array(128);
+          this._seeking = true;
+          this._outs.discardSeek((n) => (this.process([], [[L.subarray(0, n), R.subarray(0, n)]]), n), 128);
+          this._seeking = false;
+        }
         break;
       case 'stop':
         this.playing = false;
@@ -334,7 +345,7 @@ class JamCrackerProcessor extends AudioWorkletProcessor {
     this.resamplePos -= consumed;
 
     // Position reporting
-    if (++this.reportCounter >= this.reportInterval) {
+    if (!this._seeking && ++this.reportCounter >= this.reportInterval) {
       this.reportCounter = 0;
       if (this.wasm && this.tuneLoaded) {
         this.port.postMessage({
@@ -348,7 +359,7 @@ class JamCrackerProcessor extends AudioWorkletProcessor {
     }
 
     // Post per-channel levels every 8 process() calls
-    if (++this.levelsCounter >= 8 && this.levelsPtr && typeof this.wasm._jc_get_channel_levels === 'function') {
+    if (!this._seeking && ++this.levelsCounter >= 8 && this.levelsPtr && typeof this.wasm._jc_get_channel_levels === 'function') {
       this.levelsCounter = 0;
       this.wasm._jc_get_channel_levels(this.levelsPtr);
       const off = this.levelsPtr >> 2;

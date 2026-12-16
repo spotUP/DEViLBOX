@@ -17,6 +17,8 @@ class SidMon1ReplayerProcessor extends AudioWorkletProcessor {
     this.processCount = 0;
     this.muteMask = 0xFFFFFFFF;
     this.lastPosition = -1;
+    this.framesPlayed = 0;      // frames rendered since load: the start-at-position seek subtracts them
+    this._outs = globalThis.DevilboxChannelOutputs ? new globalThis.DevilboxChannelOutputs() : null;
 
     this.port.onmessage = (event) => {
       this.handleMessage(event.data);
@@ -24,6 +26,7 @@ class SidMon1ReplayerProcessor extends AudioWorkletProcessor {
   }
 
   async handleMessage(data) {
+    if (this._outs && this._outs.handleMessage(data)) return;
     if (data.type !== 'init' && !this.module && this.initializing) return;
 
     switch (data.type) {
@@ -65,6 +68,7 @@ class SidMon1ReplayerProcessor extends AudioWorkletProcessor {
             }
             this.applyMuteMask();
             this.lastPosition = -1;
+            this.framesPlayed = 0;
             this.port.postMessage({ type: 'moduleLoaded' });
           } catch (error) {
             this.port.postMessage({ type: 'error', message: error.message });
@@ -103,6 +107,16 @@ class SidMon1ReplayerProcessor extends AudioWorkletProcessor {
       case 'resume':
         if (this.module && typeof this.module._player_resume === 'function') {
           this.module._player_resume();
+        }
+        // Start-at-position: the song began at load, so discard only the frames still short of the seek target.
+        if (this._outs && this.module && this._outs.seekFrames > 0) {
+          this.updateBufferViews();
+          this._outs.seekFrames = Math.max(0, this._outs.seekFrames - this.framesPlayed);
+          this._outs.discardSeek((n) => {
+            const got = this.module._player_render(this.interleavedPtr, n);
+            if (got > 0) this.framesPlayed += got;
+            return got;
+          }, this.bufferSize);
         }
         break;
 
@@ -310,6 +324,7 @@ class SidMon1ReplayerProcessor extends AudioWorkletProcessor {
       if (this.interleavedBuf) {
         const rendered = this.module._player_render(this.interleavedPtr, numSamples);
         if (rendered > 0) {
+          this.framesPlayed += rendered;
           for (let i = 0; i < rendered; i++) {
             outputL[i] = this.interleavedBuf[i * 2];
             outputR[i] = this.interleavedBuf[i * 2 + 1];
