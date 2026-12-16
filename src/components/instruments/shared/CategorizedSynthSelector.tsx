@@ -306,7 +306,7 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
         title={synthLock.disabledReason(synth.type) || undefined}
         aria-disabled={!synthLock.isAllowed(synth.type)}
         className={`
-          relative p-4 rounded-lg border cursor-pointer transition-all
+          relative min-w-0 p-4 rounded-lg border cursor-pointer transition-all
           ${synthLock.isAllowed(synth.type) ? '' : 'opacity-40 cursor-not-allowed'}
           ${isSelected
             ? 'bg-accent-primary/15 border-accent-primary'
@@ -326,16 +326,16 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
           <div className={`p-2 rounded-md bg-dark-bgTertiary ${synth.color}`}>
             <IconComponent size={18} />
           </div>
-          <div>
-            <h4 className="font-medium text-text-primary">{synth.name}</h4>
-            <p className="text-xs text-text-muted">{synth.shortName}</p>
+          <div className="min-w-0">
+            <h4 className="font-medium text-text-primary break-words">{synth.name}</h4>
+            <p className="text-xs text-text-muted break-words">{synth.shortName}</p>
           </div>
         </div>
 
         {/* Description */}
         {!compact && (
           <>
-            <p className="text-sm text-text-secondary mb-2">{synth.description}</p>
+            <p className="text-sm text-text-secondary mb-2 break-words">{synth.description}</p>
 
             {/* Best for tags */}
             <div className="flex flex-wrap gap-1">
@@ -427,7 +427,7 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
     <div
       ref={scrollContainerRef}
       onScroll={handleScroll}
-      className="space-y-4 max-h-full overflow-y-auto"
+      className="space-y-4 max-h-full overflow-y-auto overflow-x-hidden"
     >
       {/* Search and Filter Header */}
       <div className="space-y-3 sticky top-0 bg-dark-bg pb-3 z-10">
