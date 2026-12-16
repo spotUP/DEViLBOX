@@ -270,6 +270,10 @@ export class WAMEffectNode extends Tone.ToneAudioNode {
     this.dryGain.gain.value = this._loadFailed ? 1 : 1 - w;
   }
 
+  /** Number wet, the contract setEffectWet uses for every effect node (mix knob, slot rebuild). */
+  get wet(): number { return this._wet; }
+  set wet(value: number) { this.setWet(value); }
+
   /** Level calibration of the wet signal, set by the effect factory (WET_PATH_GAIN_DB in effectGainCompensation.ts). */
   setWetPathGain(gain: number): void {
     this._wetPathGain = gain;

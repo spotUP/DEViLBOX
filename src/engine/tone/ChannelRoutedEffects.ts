@@ -1207,6 +1207,20 @@ export class ChannelRoutedEffectsManager {
     return found;
   }
 
+  /**
+   * The live node of a master effect aimed at channels, from the first slot
+   * that runs it. Editors that drive the node itself (WAM native GUI, meters)
+   * look here when the master chain does not hold the effect.
+   */
+  getRoutedMasterEffectNode(effectId: string): Tone.ToneAudioNode | null {
+    for (const slot of this.slots) {
+      if (!slot) continue;
+      const i = slot.effectConfigs.findIndex((c) => c.id === effectId);
+      if (i >= 0 && i < slot.effectNodes.length) return slot.effectNodes[i] as Tone.ToneAudioNode;
+    }
+    return null;
+  }
+
   private applyEffectUpdate(slot: IsolationSlot, effectIndex: number, config: EffectConfig): void {
     const node = slot.effectNodes[effectIndex];
     if (config.wet !== slot.effectConfigs[effectIndex].wet) setEffectWet(node, config.wet / 100);

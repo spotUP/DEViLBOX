@@ -561,7 +561,10 @@ export function updateEffectParameters(ctx: MasterEffectsContext, newEffects: Ef
  * Get the audio node for a master effect by ID (used by WAM GUI rendering)
  */
 export function getMasterEffectNode(ctx: MasterEffectsContext, effectId: string): Tone.ToneAudioNode | null {
-  return ctx.masterEffectConfigs.get(effectId)?.node ?? null;
+  // A master effect aimed at channels lives in an isolation slot, not in the chain.
+  return ctx.masterEffectConfigs.get(effectId)?.node
+    ?? getChannelRoutedEffectsManager()?.getRoutedMasterEffectNode(effectId)
+    ?? null;
 }
 
 /**
