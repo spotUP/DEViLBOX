@@ -162,7 +162,10 @@ function layersOf(s: CardStructure): FormatThemeLayers {
 
 /** A platform card: the device card colours without a case, plus the card's own structure. */
 function platform(c: DeviceCard, s: CardStructure): FormatThemeDescriptor {
-  const base = look('dmg', c); // the device is dropped below: only roles, chrome and colours are reused
+  // The device is dropped below: only roles, chrome and colours are reused. The case-print accents are dropped too
+  // (THEME-TOKEN-MAP): with no case, the accent and the selected-row text come from the card's cursor (chromeColors).
+  const { accent: _a, accentSecondary: _s, accentHighlight: _h, textInverse: _i, ...deviceColors } = look('dmg', c).colors ?? {};
+  const base = { ...look('dmg', c), colors: deviceColors };
   const layers = layersOf(s);
   // `strict` (fixed hardware palette): the colours come from look(); the treatment names it for the CSS.
   if (c.strict) layers.treatments = ['strict', ...(layers.treatments ?? [])];

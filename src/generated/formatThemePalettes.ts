@@ -3983,20 +3983,21 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "bg": "#0055aa",
       "alt": "#0055aa",
       "beat": "#0055aa",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
+      "cur": "#ff8800",
+      "curText": "#000022",
+      "note": "#ffffff",
+      "ins": "#ffffff",
+      "vol": "#ffffff",
+      "fx": "#ffffff",
+      "num": "#ffffff",
+      "numBeat": "#ffffff",
       "head": "#0055aa",
-      "headText": "#000022"
+      "headText": "#ffffff"
     },
     "structure": {
       "font": "topaz",
-      "flat": true
+      "flat": true,
+      "scope": "#ff8800"
     },
     "formats": [
       "aprosys"

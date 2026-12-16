@@ -17,7 +17,7 @@
 import type { ThemeSnapshot } from '@engine/renderer/worker-types';
 import type { Theme, ThemeColors } from './useThemeStore';
 import { FORMAT_THEME_PALETTES } from '@generated/formatThemePalettes';
-import { BORDER_CONTRAST, fit, readableColors, TEXT_CONTRAST } from './themeContrast';
+import { BORDER_CONTRAST, fit, MUTED_CONTRAST, readableColors, TEXT_CONTRAST } from './themeContrast';
 import { contrastRatio } from '@/components/ui/controlColor';
 import { DEVICE_LOOKS } from './deviceLooks';
 import { withCardLooks } from './cardLooks';
@@ -293,6 +293,10 @@ export function tonalBevel(surface: string): { light: string; dark: string } {
 export const PANEL_FLOOR = 0x3a;
 export const CHROME_FLOOR = 0x2a;
 export const SURFACE_STEP = 12;
+/** Owner 2026-12-16 (GTU-CONTROL-LIFT): on dark chrome a 12 step does not read; controls on a panel below DARK_CHROME step DARK_SURFACE_STEP. */
+export const DARK_CHROME = 0x60;
+export const DARK_SURFACE_STEP = 20;
+export const surfaceStep = (panel: string) => (brightest(panel) < DARK_CHROME ? DARK_SURFACE_STEP : SURFACE_STEP);
 export const brightest = (hex: string) => Math.max(...rgb(hex));
 export function floorSurface(hex: string, floor: number = PANEL_FLOOR): string {
   const m = brightest(hex);
@@ -301,15 +305,17 @@ export function floorSurface(hex: string, floor: number = PANEL_FLOOR): string {
 export function stepAbove(face: string, panel: string): string {
   const f = floorSurface(face);
   const d = brightest(f) - brightest(panel);
-  return Math.abs(d) < SURFACE_STEP ? lightenHex(f, SURFACE_STEP - d) : f;
+  const step = surfaceStep(panel);
+  return Math.abs(d) < step ? lightenHex(f, step - d) : f;
 }
 
 /** Fields (bgTertiary) a visible step off the panel, on the side where the text still reads. */
 function keepFieldStep<T extends Pick<ThemeColors, 'bgSecondary' | 'bgTertiary' | 'text'>>(c: T): T {
   const d = brightest(c.bgTertiary) - brightest(c.bgSecondary);
-  if (Math.abs(d) >= SURFACE_STEP) return c;
-  const up = lightenHex(c.bgTertiary, SURFACE_STEP - d);
-  const down = lightenHex(c.bgTertiary, -SURFACE_STEP - d);
+  const step = surfaceStep(c.bgSecondary);
+  if (Math.abs(d) >= step) return c;
+  const up = lightenHex(c.bgTertiary, step - d);
+  const down = lightenHex(c.bgTertiary, -step - d);
   const reads = (s: string) => contrastRatio(c.text, s) >= TEXT_CONTRAST;
   return { ...c, bgTertiary: reads(up) || !reads(down) ? up : down };
 }
@@ -350,6 +356,10 @@ function tonalLayers(layers: FormatThemeLayers, colors: Partial<ThemeColors>): F
   // The panel may have been lifted under the label colour the look chose: keep the label readable on it.
   const label = v['--ft-label-text'];
   if (label && HEX_COLOR.test(label)) out['--ft-label-text'] = fit(label, [panel], TEXT_CONTRAST, undefined, colors.text ?? label);
+  // THEME-GRID-CONTRAST: the scope trace reads at 3:1 on what it is drawn over (the framed panel, else the pattern rows).
+  const scope = v['--ft-scope-trace'];
+  const scopeBg = layers.treatments?.includes('panelFrame') ? panel : colors.trackerRowEven;
+  if (scope && HEX_COLOR.test(scope) && scopeBg && HEX_COLOR.test(scopeBg)) out['--ft-scope-trace'] = fit(scope, [scopeBg], MUTED_CONTRAST, layers.palette);
   const surfaces = { bevel: btnBg ?? panel, panel, bar: panel };
   for (const [name, surface] of Object.entries(surfaces)) {
     const light = v[`--ft-${name}-light`], dark = v[`--ft-${name}-dark`];

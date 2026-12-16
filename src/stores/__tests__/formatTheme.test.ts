@@ -7,7 +7,7 @@ import {
 } from '../formatTheme';
 import { modernTheme, themes, hardcoreThemes, type Theme, type ThemeColors } from '../useThemeStore';
 
-// Test colours only: not palette data.
+// Test colours only: not palette data. Note colours read at 3:1 on the rows (THEME-GRID-CONTRAST), so the format note survives the contrast pass.
 const filled = (fill: string): ThemeColors => ({
   ...modernTheme.colors,
   bg: fill, cellNote: fill, cellVolume: fill, trackerRowEven: fill, trackerRowOdd: fill, accent: fill,
@@ -18,11 +18,11 @@ const on = (keys: string[]) => ({ formatThemesEnabled: true, activeFormatKeys: k
 
 const registry: FormatThemeRegistry = {
   platforms: {
-    handheld: { roles: { rowBg: '#aaaaaa', note: '#bbbbbb' }, layers: { device: 'dmg', palette: ['#000000', '#ffffff'] } },
+    handheld: { roles: { rowBg: '#aaaaaa', rowAltBg: '#aaaaaa', note: '#bbbbbb' }, layers: { device: 'dmg', palette: ['#000000', '#ffffff'] } },
   },
   formats: {
-    full: { platform: 'handheld', roles: { note: '#cccccc', volume: null }, layers: { treatments: ['strict'] } },
-    plain: { fallback: 'user', platform: 'handheld', roles: { note: '#cccccc' } },
+    full: { platform: 'handheld', roles: { note: '#3c3c3c', volume: null }, layers: { treatments: ['strict'] } },
+    plain: { fallback: 'user', platform: 'handheld', roles: { note: '#3c3c3c' } },
     reset: { fallback: 'modern', roles: { note: '#cccccc' } },
     caret: { roles: { cursorBg: '#dd0044', cursorText: '#010101', cursorRowText: '#020202', effectParam: '#3344ff' } },
   },
@@ -43,8 +43,8 @@ describe('resolveTheme', () => {
   it('layers format over platform over user theme', () => {
     const t = resolveTheme(user, modern, on(['nope', 'FULL']), registry);
     expect(t.id).toBe('user');
-    expect(t.colors.cellNote).toBe('#cccccc');        // format
-    expect(t.colors.trackerNote).toBe('#cccccc');
+    expect(t.colors.cellNote).toBe('#3c3c3c');        // format
+    expect(t.colors.trackerNote).toBe('#3c3c3c');
     expect(t.colors.trackerRowEven).toBe('#aaaaaa');  // platform
     expect(t.colors.trackerRowOdd).toBe('#aaaaaa');
     expect(t.colors.cellVolume).toBe('#111111');      // null role falls back to the user theme
@@ -53,7 +53,7 @@ describe('resolveTheme', () => {
   });
 
   it('applies the format theme by default and returns the user theme itself when the switch turns format themes off', () => {
-    expect(resolveTheme(user, modern, on(['nope', 'FULL']), registry).colors.cellNote).toBe('#cccccc');
+    expect(resolveTheme(user, modern, on(['nope', 'FULL']), registry).colors.cellNote).toBe('#3c3c3c');
     expect(resolveTheme(user, modern, { ...on(['nope', 'FULL']), formatThemesEnabled: false }, registry)).toBe(user);
     expect(activeFormatThemeKey(['nope', 'FULL'], registry)).toBe('full');
     expect(activeFormatThemeKey(['nope'], registry)).toBeUndefined();
@@ -85,9 +85,9 @@ describe('themeSnapshot', () => {
 
   it('uses format roles and snaps derived shades to a strict palette', () => {
     const s = themeSnapshot(resolveTheme(user, modern, on(['full']), registry));
-    expect(s.textNote).toBe('#cccccc');
+    expect(s.textNote).toBe('#3c3c3c');
     expect(s.bg).toBe('#aaaaaa');
-    expect(s.rowSecondaryHighlight).toBe('#000000');
+    expect(s.rowSecondaryHighlight).toBe('#ffffff'); // the light alt row's derived shade, snapped
     expect(snapToPalette('#f0f0f0', ['#000000', '#ffffff'])).toBe('#ffffff');
     expect(snapToPalette('#f0f0f0', undefined)).toBe('#f0f0f0');
   });

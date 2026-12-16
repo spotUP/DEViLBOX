@@ -15,9 +15,15 @@ export const MUTED_CONTRAST = 3;
 export const BORDER_CONTRAST = 1.5;
 
 export type ContrastToken = 'bg' | 'bgSecondary' | 'bgTertiary' | 'bgHover' | 'bgActive' | 'border' | 'borderLight'
-  | 'accent' | 'accentSecondary' | 'accentHighlight' | 'text' | 'textSecondary' | 'textMuted' | 'textInverse' | 'error' | 'success' | 'warning';
-const PANELS: ContrastToken[] = ['bg', 'bgSecondary', 'bgTertiary'];
-const SURFACES: ContrastToken[] = [...PANELS, 'bgHover', 'bgActive'];
+  | 'accent' | 'accentSecondary' | 'accentHighlight' | 'text' | 'textSecondary' | 'textMuted' | 'textInverse' | 'error' | 'success' | 'warning'
+  | 'trackerRowEven' | 'trackerRowOdd' | GridToken;
+/** Pattern-grid text (THEME-GRID-CONTRAST). The optional format roles fall back to required tokens when unset, and are skipped then. */
+type GridToken = 'cellNote' | 'cellInstrument' | 'cellVolume' | 'cellEffect'
+  | 'trackerNote' | 'trackerEffectParam' | 'trackerLineNumber' | 'trackerLineNumberBeat';
+export const GRID_TEXT: readonly GridToken[] = ['cellNote', 'cellInstrument', 'cellVolume', 'cellEffect', 'trackerNote', 'trackerEffectParam', 'trackerLineNumber', 'trackerLineNumberBeat'];
+export const GRID_ROWS: readonly ContrastToken[] = ['trackerRowEven', 'trackerRowOdd'];
+const PANELS = ['bg', 'bgSecondary', 'bgTertiary'] as const;
+const SURFACES = [...PANELS, 'bgHover', 'bgActive'] as const;
 const ACCENTS: ContrastToken[] = ['accent', 'accentSecondary', 'accentHighlight', 'error', 'success', 'warning'];
 
 /**
@@ -32,6 +38,7 @@ export const CONTRAST_RULES: readonly (readonly [readonly ContrastToken[], reado
   [ACCENTS, PANELS, TEXT_CONTRAST],
   [['textInverse'], ACCENTS, TEXT_CONTRAST],
   [['border', 'borderLight'], PANELS, BORDER_CONTRAST],
+  [GRID_TEXT, GRID_ROWS, MUTED_CONTRAST],
 ];
 
 const WHITE = '#ffffff';
@@ -75,15 +82,18 @@ export function fit(fg: string, bgs: readonly string[], min: number, palette?: r
  * hardware colours a palette-limited look may use, tried first.
  */
 export function readableColors<T extends Pick<ThemeColors, ContrastToken>>(colors: T, palette?: readonly string[]): T {
-  const out: Pick<ThemeColors, ContrastToken> & T = { ...colors };
+  const out: T = { ...colors };
+  const o = out as Partial<Record<ContrastToken, string>>;
   // Text keeps its side of the panel unless the other side reads clearly better there.
   const [own, other] = lightness(out.text) >= lightness(out.bgSecondary) ? [WHITE, BLACK] : [BLACK, WHITE];
   const textPole = contrastRatio(own, out.bgSecondary) >= 0.9 * contrastRatio(other, out.bgSecondary) ? own : other;
-  for (const key of SURFACES) out[key] = fit(out[key], [textPole], TEXT_CONTRAST, palette);
+  for (const key of SURFACES) o[key] = fit(out[key], [textPole], TEXT_CONTRAST, palette);
   for (const [fgs, bgs, min] of CONTRAST_RULES) {
     for (const fg of fgs) {
+      const value = o[fg];
+      if (value === undefined) continue;
       const like = fg === 'textSecondary' || fg === 'textMuted' ? out.text : undefined;
-      out[fg] = fit(out[fg], bgs.map((bg) => out[bg]), min, palette, like, fg === 'border');
+      o[fg] = fit(value, bgs.flatMap((bg) => o[bg] ?? []), min, palette, like, fg === 'border');
     }
   }
   return out;

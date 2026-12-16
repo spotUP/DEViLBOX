@@ -7,7 +7,8 @@
 import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { contrastRatio } from '@components/ui/controlColor';
-import { BEVEL_MIN_EDGE, brightest, CHROME_FLOOR, formatThemeRegistry, PANEL_FLOOR, resolveTheme, SURFACE_STEP, tonalBevel } from '../formatTheme';
+import { BEVEL_MIN_EDGE, brightest, CHROME_FLOOR, formatThemeRegistry, PANEL_FLOOR, resolveTheme, surfaceStep, tonalBevel } from '../formatTheme';
+import { GRID_ROWS, GRID_TEXT, MUTED_CONTRAST } from '../themeContrast';
 import { modernTheme } from '../useThemeStore';
 
 const CARD_KEYS = { btnBg: '--ft-btn-bg', btnBorder: '--ft-btn-border', scope: '--ft-scope-trace', sideBg: '--ft-side-bg', labelText: '--ft-label-text' } as const;
@@ -38,7 +39,7 @@ function flagsOf(slug: string): string[] {
   if (brightest(c.bg) < CHROME_FLOOR) flags.push(`bg ${c.bg} under floor`);
   if (brightest(panel) < PANEL_FLOOR) flags.push(`panel ${panel} under floor`);
   if (HEX.test(v['--ft-side-bg'] ?? '') && brightest(v['--ft-side-bg']) < PANEL_FLOOR) flags.push('side list under floor');
-  const step = (face: string) => Math.abs(brightest(face) - brightest(panel)) >= SURFACE_STEP || brightest(face) === 255;
+  const step = (face: string) => Math.abs(brightest(face) - brightest(panel)) >= surfaceStep(panel) || brightest(face) === 255;
   if (!step(c.bgTertiary)) flags.push('field on panel');
   if (btnBg && HEX.test(btnBg) && !step(btnBg)) flags.push('button on panel');
   if (brightest(c.border) >= brightest(panel)) flags.push('border edge not dark');
@@ -49,7 +50,13 @@ function flagsOf(slug: string): string[] {
   // TrackScopesStrip: a trace without a panel frame draws on the pattern's row colour, a framed one on the panel.
   const trace = v['--ft-scope-trace'];
   const scopeBg = t.layers?.treatments?.includes('panelFrame') ? panel : c.trackerRowEven;
-  if (trace && HEX.test(trace) && HEX.test(scopeBg) && contrastRatio(trace, scopeBg) < 3) flags.push(`scope ${contrastRatio(trace, scopeBg).toFixed(1)}`);
+  if (trace && HEX.test(trace) && HEX.test(scopeBg) && contrastRatio(trace, scopeBg) < MUTED_CONTRAST) flags.push(`scope ${contrastRatio(trace, scopeBg).toFixed(1)}`);
+  // THEME-GRID-CONTRAST: pattern cells and row numbers read at 3:1 on both row colours.
+  const colors = c as unknown as Record<string, string | undefined>;
+  for (const fg of GRID_TEXT) for (const bg of GRID_ROWS) {
+    const [f, b] = [colors[fg], colors[bg]];
+    if (f && b && HEX.test(f) && HEX.test(b) && contrastRatio(f, b) < MUTED_CONTRAST) flags.push(`${fg} ${contrastRatio(f, b).toFixed(1)}`);
+  }
   return flags;
 }
 
@@ -71,6 +78,11 @@ describe('format theme audit', () => {
   it('every look keeps chrome above the floor, buttons a step off the panel and two visible bevel tones', () => {
     const floor = /under floor|on panel|edge faint|edge not dark/;
     expect(rows.filter(([, f]) => f.some((x) => floor.test(x)))).toEqual([]);
+  });
+
+  it('every look has a scope trace and pattern cells that read on the rows', () => {
+    const grid = new RegExp(`^(scope|${GRID_TEXT.join('|')}) `);
+    expect(rows.filter(([, f]) => f.some((x) => grid.test(x)))).toEqual([]);
   });
 
   it.each(GT_FAMILY)('%s has real bevels, every card key and readable text and scope', (slug) => {

@@ -25,7 +25,10 @@ const themes = [
 
 function failuresOf(colors: ThemeColors): string[] {
   return TOKEN_PAIRS.flatMap(([fg, bg, min]) => {
-    const ratio = contrastRatio(colors[fg], colors[bg]);
+    // Optional pattern-grid roles (trackerNote, trackerLineNumber, ...) are unset in user themes.
+    const [f, b] = [colors[fg], colors[bg]];
+    if (f === undefined || b === undefined) return [];
+    const ratio = contrastRatio(f, b);
     return ratio < min ? [`${fg} ${colors[fg]} on ${bg} ${colors[bg]}: ${ratio.toFixed(2)} < ${min}`] : [];
   });
 }
