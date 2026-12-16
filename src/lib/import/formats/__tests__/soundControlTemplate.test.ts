@@ -23,4 +23,14 @@ describe('Sound Control template', () => {
     expect(song).not.toBeNull();
     expect(song!.instruments.length).toBeGreaterThan(0);
   });
+
+  it('a note typed on one channel lands on that channel only (SOUNDCONTROL-ONE-CHANNEL)', () => {
+    const song = parseSoundControlFile(bytes, 'soundControl.sc')!;
+    const grown = song.uadePatternLayout!.growCell!(bytes, 0, 2, 1, { ...song.patterns[0].channels[1].rows[2], note: 37, instrument: 1 });
+    if (typeof grown === 'string') throw new Error(grown);
+    const after = parseSoundControlFile(grown, 'soundControl.sc')!;
+    expect(after.numChannels).toBe(6);
+    expect(after.patterns[0].channels.map((c) => c.rows[2].note)).toEqual([0, 37, 0, 0, 0, 0]);
+    expect(after.patterns.map((p) => p.length)).toEqual(song.patterns.map((p) => p.length));
+  });
 });
