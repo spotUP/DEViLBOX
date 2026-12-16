@@ -1,0 +1,155 @@
+/**
+ * MonkSynth.ts - Monk Vocal Synth (WASM) for DEViLBOX: a mono FOF formant singer
+ *
+ * DSP: monk-wasm (MonkSynth by Jonathan Taylor, JonET/monksynth, MIT), wrapped by monk-wasm/src/monk_shim.c.
+ * The engine runs at the context sample rate: no resampler.
+ * Worklet: public/monk/Monk.worklet.js. Integration pattern: BraidsSynth.
+ */
+
+import type { DevilboxSynth } from '@/types/synth';
+import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
+import { MONK_PARAMS, DEFAULT_MONK, clampMonkParam, type MonkConfig } from './monkParams';
+
+const toMidi = (frequency: number | string): number =>
+  typeof frequency === 'string' ? noteToMidi(frequency) : Math.round(12 * Math.log2(frequency / 440) + 69);
+
+/** Full vector, defaults filling any index an older save lacks */
+const normalizeParams = (params: readonly number[] | undefined): number[] =>
+  MONK_PARAMS.map((d, i) => (params && Number.isFinite(params[i]) ? clampMonkParam(i, params[i]) : d.def));
+
+export class MonkSynth implements DevilboxSynth {
+  readonly name = 'MonkSynth';
+  readonly output: GainNode;
+
+  private _worklet: AudioWorkletNode | null = null;
+  private params: number[];
+  private isInitialized = false;
+  private pendingNotes: Array<{ note: number; velocity: number }> = [];
+
+  private static isWorkletLoaded = false;
+  private static workletLoadPromise: Promise<void> | null = null;
+
+  private _initPromise: Promise<void>;
+
+  constructor(config: Partial<MonkConfig> = {}) {
+    this.output = getDevilboxAudioContext().createGain();
+    this.params = normalizeParams(config.params ?? DEFAULT_MONK.params);
+    this._initPromise = this.initialize();
+  }
+
+  public async ensureInitialized(): Promise<void> {
+    return this._initPromise;
+  }
+
+  private async initialize(): Promise<void> {
+    const rawContext = getDevilboxAudioContext();
+    const baseUrl = import.meta.env.BASE_URL || '/';
+
+    if (!MonkSynth.isWorkletLoaded) {
+      if (!MonkSynth.workletLoadPromise) {
+        MonkSynth.workletLoadPromise = rawContext.audioWorklet.addModule(`${baseUrl}monk/Monk.worklet.js`);
+      }
+      await MonkSynth.workletLoadPromise;
+      MonkSynth.isWorkletLoaded = true;
+    }
+
+    const [wasmResponse, jsResponse] = await Promise.all([
+      fetch(`${baseUrl}monk/Monk.wasm`),
+      fetch(`${baseUrl}monk/Monk.js`),
+    ]);
+    if (!wasmResponse.ok) throw new Error(`Failed to load Monk.wasm: ${wasmResponse.status}`);
+    if (!jsResponse.ok) throw new Error(`Failed to load Monk.js: ${jsResponse.status}`);
+    const [wasmBinary, jsCodeRaw] = await Promise.all([wasmResponse.arrayBuffer(), jsResponse.text()]);
+
+    // The worklet scope has no URL; Emscripten only needs it to exist
+    const urlPolyfill = 'if(typeof URL==="undefined"){globalThis.URL=class{constructor(p,b){this.href=(b||"")+p;this.pathname=p;}};}\n';
+    const jsCode = urlPolyfill + jsCodeRaw;
+
+    this._worklet = new AudioWorkletNode(rawContext, 'monk-processor', {
+      outputChannelCount: [2],
+      numberOfOutputs: 1,
+    });
+
+    this._worklet.port.onmessage = (event) => {
+      if (event.data.type === 'ready') {
+        this.isInitialized = true;
+        this._worklet?.port.postMessage({ type: 'setParams', values: this.params });
+        for (const { note, velocity } of this.pendingNotes) {
+          this._worklet?.port.postMessage({ type: 'noteOn', note, velocity });
+        }
+        this.pendingNotes = [];
+      } else if (event.data.type === 'error') {
+        console.error('Monk error:', event.data.message);
+      }
+    };
+
+    this._worklet.port.postMessage({ type: 'init', wasmBinary, jsCode, sampleRate: rawContext.sampleRate });
+    this._worklet.connect(this.output);
+
+    try {
+      connectKeepalive(this._worklet, rawContext);
+    } catch { /* keepalive failed */ }
+  }
+
+  applyConfig(config: Partial<MonkConfig>): void {
+    if (!config.params) return;
+    const next = normalizeParams(config.params);
+    for (let i = 0; i < next.length; i++) {
+      if (next[i] === this.params[i]) continue;
+      this.params[i] = next[i];
+      if (this._worklet && this.isInitialized) {
+        this._worklet.port.postMessage({ type: 'setParam', index: i, value: next[i] });
+      }
+    }
+  }
+
+  // `time` (AudioContext seconds) travels with the note: the worklet holds a note sent ahead until its frame
+  triggerAttack(frequency: number | string, time?: number, velocity?: number): this {
+    const note = toMidi(frequency);
+    const vel = Math.round((velocity ?? 0.8) * 127);
+    if (!this.isInitialized || !this._worklet) {
+      this.pendingNotes.push({ note, velocity: vel });
+      return this;
+    }
+    this._worklet.port.postMessage({ type: 'noteOn', note, velocity: vel, time });
+    return this;
+  }
+
+  triggerRelease(frequency?: number | string, time?: number): this {
+    if (!this._worklet || !this.isInitialized) {
+      // Drop pending notes so a noteOff before init leaves no stuck note
+      this.pendingNotes = frequency === undefined ? [] : this.pendingNotes.filter(p => p.note !== toMidi(frequency));
+      return this;
+    }
+    if (frequency !== undefined) {
+      this._worklet.port.postMessage({ type: 'noteOff', note: toMidi(frequency), time });
+    } else {
+      this._worklet.port.postMessage({ type: 'allNotesOff', time });
+    }
+    return this;
+  }
+
+  /** `param` is a table key (e.g. 'vowel'), value in engine integers */
+  set(param: string, value: number): void {
+    const index = MONK_PARAMS.findIndex(d => d.key === param);
+    if (index < 0) return;
+    const next = [...this.params];
+    next[index] = value;
+    this.applyConfig({ params: next });
+  }
+
+  get(param: string): number | undefined {
+    const index = MONK_PARAMS.findIndex(d => d.key === param);
+    return index < 0 ? undefined : this.params[index];
+  }
+
+  dispose(): void {
+    if (this._worklet) {
+      this._worklet.port.postMessage({ type: 'dispose' });
+      this._worklet.disconnect();
+      this._worklet = null;
+    }
+    this.isInitialized = false;
+  }
+}

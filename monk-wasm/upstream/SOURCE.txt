@@ -1,0 +1,4 @@
+Upstream: https://github.com/JonET/monksynth (MIT, Jonathan Taylor; see LICENSE)
+Commit:   114fab1b66df22ad95faadb2abd7477a43d5754b
+Files (verbatim, unmodified): dsp/delay.c dsp/delay.h dsp/synth.c dsp/synth.h dsp/synth_internal.h dsp/voice.c dsp/voice.h
+The 12 singer presets in src/engine/monk/monkPresets.ts are data from charlesvestal/monksynth-ios (MIT).
