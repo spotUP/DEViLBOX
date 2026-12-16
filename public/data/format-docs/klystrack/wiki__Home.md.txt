@@ -1,7 +1,7 @@
-# klystrack wiki #
+klystrack documentation (adapted for DEViLBOX)
 
-**News:** This wiki is also available [in Japanese](https://docs.google.com/document/d/1y0dDI5iH2W_Ru31JvXMQRu2gkF4UBFuPZYpgDwNlk90/edit), translated by [maak](https://soundcloud.com/maakmusic). Thanks a lot!
+These pages are the klystrack wiki, adapted for DEViLBOX users. DEViLBOX opens klystrack songs (.kt) and instruments (.ki) with the normal file load, shows the song in the pattern grid, and plays it with its klystrack engine. Parts of the original wiki that describe the original program (downloads, screens, its own menus, key maps) are marked as not available or unverified; the format, command and effect facts are kept.
 
-Welcome to the klystrack wiki, the basic documentation to all things klystrack. If you are not into reading manuals, just take a look at the [Tutorials](Tutorials) and just start making tunes. This wiki is quite out of date and there are quite a few new features not mentioned in the wiki so reading a tutorial might give more insight into things.
+The pages: Features, Introduction to Trackers, Pattern Editor, Sequence Editor, Instrument Editor, Commands, Effects, Clipboard, Keyboard Shortcuts, Module Import, FAQ and Tutorials.
 
-If something doesn't work and you can't find an answer here, just ask about it. 
+The original wiki notes that it is out of date and that newer klystrack features are not mentioned in it, so the tutorials listed on the Tutorials page give more insight.

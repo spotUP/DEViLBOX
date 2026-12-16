@@ -1,26 +1,23 @@
-**Note:** It is strongly suggested that the import feature is used only as a basis for a conversion, manual work will be needed in most cases.
+Module import (adapted for DEViLBOX)
 
-# Protracker #
+The original klystrack had its own File > Import for other module formats. DEViLBOX has no klystrack-specific import: load ProTracker, FastTracker II, AHX or other files with the normal file load, and DEViLBOX opens them with its own importer for that format. The notes below describe what the original klystrack conversion did and are kept as facts about converting to klystrack instruments; whether DEViLBOX converts those formats into klystrack songs is unverified.
 
-4-32 channel modules are supported. It is assumed a file with no signature bytes (M.K. etc.) are original The Ultimate Soundtracker modules, which may not be the case.
+Note: an import is best used only as a basis for a conversion; manual work is needed in most cases.
 
-Some effects are converted but because Protracker works on sample periods and not notes when e.g. pitch bending, the actual speeds will be off.
+ProTracker
+4-32 channel modules were supported. A file with no signature bytes (M.K. etc.) was assumed to be an original The Ultimate Soundtracker module, which may not be the case. Some effects are converted, but because ProTracker works on sample periods and not notes when pitch bending, the actual speeds will be off.
 
-# FastTracker II #
+FastTracker II
+Song data is loaded, but multisample instruments only load the first sample.
 
-Song data is loaded, however multisample instruments only load the first sample.
-
-# AHX #
-
-klystrack attempts to load AHX modules as perfectly as the differences between AHX and klystrack permit. Here are some things that can't be converted perfectly:
-
-  * AHX envelopes are not ADSR like in klystrack, additionally the envelope timing is not perfect
-  * AHX noise is a looping sample, in klystrack the noise is generated and does not loop
-  * klystrack PWM is oscillator-based while in AHX it works between upper and lower limits
+AHX
+klystrack attempted to load AHX modules as well as the differences between AHX and klystrack permit. Things that cannot be converted perfectly:
+  * AHX envelopes are not ADSR like in klystrack, and the envelope timing is not perfect
+  * AHX noise is a looping sample; in klystrack the noise is generated and does not loop
+  * klystrack PWM is oscillator-based, while in AHX it works between upper and lower limits
   * There is no automatic filter modulation in klystrack
-  * The same precautions apply to portamento etc. as in Protracker
-  * In AHX the pattern commands override the instrument commands while in klystrack it is the other way around (e.g. if an instrument sets the cutoff with a command, a pattern command will might not change the cutoff at all). If the filter commands look like they do not do anything, check the instrument program and remove the filter commands there.
+  * The same precautions apply to portamento etc. as in ProTracker
+  * In AHX the pattern commands override the instrument commands, while in klystrack it is the other way around (if an instrument sets the cutoff with a command, a pattern command might not change the cutoff at all). If the filter commands look like they do nothing, check the instrument program and remove the filter commands there.
 
-# Organya #
-
+Organya (Cave Story)
 Simple note data import without samples.

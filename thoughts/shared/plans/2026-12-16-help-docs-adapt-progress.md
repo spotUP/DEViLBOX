@@ -104,18 +104,18 @@ Tick each doc with its commit hash.
 - [x] klystrack/wiki__Commands.md.txt (klystrack) rewritten for DEViLBOX (batch 13)
 - [x] klystrack/wiki__Effects.md.txt (klystrack) rewritten for DEViLBOX (batch 13)
 - [x] klystrack/wiki__FAQ.md.txt (klystrack) rewritten for DEViLBOX (batch 13)
-- [ ] klystrack/wiki__Features.md.txt (klystrack)
-- [ ] klystrack/wiki__Home.md.txt (klystrack)
-- [ ] klystrack/wiki__InstrumentEditor.md.txt (klystrack)
-- [ ] klystrack/wiki__IntroductionToTrackers.md.txt (klystrack)
-- [ ] klystrack/wiki__KeyboardShortcuts.md.txt (klystrack)
-- [ ] klystrack/wiki__ModuleImport.md.txt (klystrack)
-- [ ] klystrack/wiki__PatternEditor.md.txt (klystrack)
-- [ ] klystrack/wiki__SequenceEditor.md.txt (klystrack)
-- [ ] klystrack/wiki__Tutorials.md.txt (klystrack)
-- [ ] kris/Formats.guide.txt (kris)
-- [ ] markII/MarkII_help.txt (markII)
-- [ ] mdl/Digitrakker v1.1 (.mdl).txt (mdl)
+- [x] klystrack/wiki__Features.md.txt (klystrack) rewritten for DEViLBOX (batch 14)
+- [x] klystrack/wiki__Home.md.txt (klystrack) rewritten for DEViLBOX (batch 14)
+- [x] klystrack/wiki__InstrumentEditor.md.txt (klystrack) rewritten for DEViLBOX (batch 14)
+- [x] klystrack/wiki__IntroductionToTrackers.md.txt (klystrack) no change: general tracker concepts and format glossary, no program UI instructions
+- [x] klystrack/wiki__KeyboardShortcuts.md.txt (klystrack) rewritten for DEViLBOX (batch 14); only keys found in originalFormatKeys.ts listed, the rest unverified
+- [x] klystrack/wiki__ModuleImport.md.txt (klystrack) rewritten for DEViLBOX (batch 14)
+- [x] klystrack/wiki__PatternEditor.md.txt (klystrack) rewritten for DEViLBOX (batch 14); clone/unused/interpolate/expand keys, compact mode unverified
+- [x] klystrack/wiki__SequenceEditor.md.txt (klystrack) rewritten for DEViLBOX (batch 14); position editor entry modes unverified
+- [x] klystrack/wiki__Tutorials.md.txt (klystrack) rewritten for DEViLBOX (batch 14)
+- [x] kris/Formats.guide.txt (kris) no change: pure file spec / reverse-engineering notes, grep for menu/click/press/install found no program instructions
+- [x] markII/MarkII_help.txt (markII) no change: pure file spec / reverse-engineering notes, grep for menu/click/press/install found no program instructions
+- [x] mdl/Digitrakker v1.1 (.mdl).txt (mdl) no change: pure file spec / reverse-engineering notes, grep for menu/click/press/install found no program instructions
 - [ ] med_mmd0/History.txt (med_mmd0)
 - [ ] med_mmd0/MED.doc.txt (med_mmd0)
 - [ ] med_mmd0/MEDPlayer.doc.txt (med_mmd0)
