@@ -68,6 +68,10 @@ const ICON = {
 };
 const Icon: React.FC<{ children: React.ReactNode }> = ({ children }) => <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">{children}</svg>;
 
+/** the device's scale in a box: as large as fits width and height; a box of no height (unsized host) goes by width */
+export const fm1dubPanelScale = (width: number, height: number): number =>
+  Math.max(0, height > 0 ? Math.min(width / 1600, height / 860) : width / 1600);
+
 const bit = (b: Fm1DubButton) => 1 << FM1DUB_BUTTONS.indexOf(b);
 const led = (color: string, level: number) => ({ '--led': color, '--lvl': level }) as React.CSSProperties;
 
@@ -107,7 +111,7 @@ export const Fm1DubHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrume
   const uiRef = useRef<Fm1DubUi | null>(null);
   const heldRef = useRef(0);
   const latchedRef = useRef(0);
-  const plateRef = useRef<HTMLDivElement>(null);
+  const fitRef = useRef<HTMLDivElement>(null);
   const [shift, setShift] = useState(false);   // SHIFT armed: the next button press latches
   const keysRef = useRef(0);
   const [lit, setLit] = useState({ buttons: 0, keys: 0 });
@@ -167,11 +171,11 @@ export const Fm1DubHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrume
     return () => { alive = false; cancelAnimationFrame(raf); uiRef.current = null; };
   }, [pushStore, writeStore]);
 
-  // the 1600 x 860 device, scaled to the width it gets
+  // the 1600 x 860 device, scaled to fill the box it gets (keeps its aspect)
   useEffect(() => {
-    const el = plateRef.current;
+    const el = fitRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => el.style.setProperty('--s', String(el.clientWidth / 1600)));
+    const ro = new ResizeObserver(() => el.style.setProperty('--s', String(fm1dubPanelScale(el.clientWidth, el.clientHeight))));
     ro.observe(el);
     return () => ro.disconnect();
   }, [error]);
@@ -231,9 +235,10 @@ export const Fm1DubHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrume
   if (error) return <div className="p-4 text-[10px] font-mono text-accent-error">DUB-1 screen did not start: {error}</div>;
 
   return (
-    <div className="flex flex-wrap gap-4 p-3 bg-dark-bg text-text-primary">
-      <div className="flex flex-col gap-2 flex-1 min-w-[520px] max-w-[1200px]">
-        <div ref={plateRef} className="fm1dub-vibe">
+    <div className="flex gap-4 p-3 w-full h-full min-h-0 bg-dark-bg text-text-primary">
+      <div className="flex flex-col gap-2 flex-1 min-w-0 min-h-0">
+        <div ref={fitRef} data-testid="fm1dub-fit" className="flex-1 min-h-0 min-w-0 overflow-hidden">
+        <div className="fm1dub-vibe">
           <div className="device">
             <div className="plate" />
             <div className="parts">
@@ -261,7 +266,7 @@ export const Fm1DubHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrume
                 ? <div key={k.label} className="print name left" style={{ left: k.x + 58, top: k.y - 8 }}>{k.label}</div>
                 : <div key={k.label} className={`print ${k.jog ? '' : 'name'}`} style={{ left: k.x, top: k.jog ? 210 : 168 }}>{k.label}</div>))}
 
-              <div className="wordmark" style={{ left: 534, top: 196 }}>VIBE <b>FM</b> <span>Mk1</span><i>MAKE FIRMWARE NOT WAR</i></div>
+              <div className="wordmark" style={{ left: 534, top: 196 }}>DUB-<b>1</b><i>Dub Techno Machine</i></div>
               {F_ROW.map((f, i) => {
                 const box = { left: KEY_X(i), top: 300, width: 84, height: 44 };
                 const lab = <span className="lab">{f.label}</span>;
@@ -305,6 +310,7 @@ export const Fm1DubHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrume
             </div>
           </div>
         </div>
+        </div>
         <div className="flex items-center gap-3 text-[10px] font-mono text-text-secondary">
           <span>DUB-1 uses {cpu}% of this computer&apos;s time</span>
           <Button variant={resetArmed ? 'danger' : 'ghost'} onClick={factoryReset}>
@@ -313,7 +319,7 @@ export const Fm1DubHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrume
         </div>
       </div>
 
-      <div className="flex flex-col gap-3 max-w-md text-[10px] font-mono">
+      <div className="flex flex-col gap-3 w-80 shrink-0 min-h-0 text-[10px] font-mono">
         <section aria-label="Hear a set" className="flex flex-col gap-2 p-3 rounded bg-dark-bgSecondary border border-dark-border">
           <h3 className="text-text-primary">Hear a Set</h3>
           <span className="text-text-secondary">The set: {chosen ? chosen.name : 'none chosen'}</span>
@@ -336,7 +342,7 @@ export const Fm1DubHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrume
           <Button variant="primary" disabled={!chosen} onClick={loadSet}>Load into the Pieces</Button>
         </section>
 
-        <section aria-label="How to play it" className="flex flex-col gap-1 p-3 rounded bg-dark-bgSecondary border border-dark-border max-h-[480px] overflow-y-auto">
+        <section aria-label="How to play it" className="flex flex-col gap-1 p-3 rounded bg-dark-bgSecondary border border-dark-border flex-1 min-h-0 overflow-y-auto">
           {FM1DUB_HELP.map((h, i) => h.kind === 'heading'
             ? <h4 key={i} className="mt-2 text-text-primary">{h.text}</h4>
             : h.kind === 'term'

@@ -2990,7 +2990,8 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             </Button>
           }
         />
-        <div className="synth-editor-content overflow-y-auto">
+        {/* the hardware panel takes the whole area: no two-column flow, which would give it half the width */}
+        <div className={`synth-editor-content overflow-y-auto${uiMode === 'hardware' ? ' synth-editor-content--no-columns' : ''}`}>
           <Suspense fallback={<LoadingControls />}>
             {uiMode === 'hardware' ? (
               <HardwareUIWrapper
@@ -3045,7 +3046,8 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             </Button>
           }
         />
-        <div className="synth-editor-content overflow-y-auto">
+        {/* the hardware panel takes the whole area: no two-column flow, which would give it half the width */}
+        <div className={`synth-editor-content overflow-y-auto${uiMode === 'hardware' ? ' synth-editor-content--no-columns' : ''}`}>
           <Suspense fallback={<LoadingControls />}>
             {uiMode === 'hardware' ? (
               <HardwareUIWrapper

@@ -36,6 +36,7 @@ vi.mock('@/engine/fm1dub/fm1dubUiWasm', async (orig) => {
 });
 import { HardwareUIWrapper, hasHardwareUI, hardwareUIIsDefault } from '../HardwareUIWrapper';
 import { CHORDISM_HW_PAGES } from '../ChordismHardwareUI';
+import { fm1dubPanelScale } from '../Fm1DubHardwareUI';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { CHORDISM_PARAMS, DEFAULT_CHORDISM } from '@/engine/chordism/chordismParams';
 import { DEFAULT_FM1DUB } from '@/engine/fm1dub/fm1dubParams';
@@ -96,5 +97,24 @@ describe('open-firmware hardware UIs', () => {
       for (let k = 0; k < 27; k++) expect(screen.getByTestId(`fm1dub-key-${k}`).getAttribute('data-lit')).toBe(expected(k));
     });
     expect(ui.litKeys()).not.toBe(0);   // the firmware lights the scale's keys at boot: the lit colour is on show unclicked
+  });
+  it('DUB-1: the panel carries the DUB-1 name, not the player\'s wordmark', async () => {
+    const { container } = mount('Fm1Dub', { fm1dub: DEFAULT_FM1DUB });
+    await waitFor(() => expect(uiBox.ui).not.toBeNull());
+    const mark = container.querySelector('.wordmark')!.textContent;
+    expect(mark).toBe('DUB-1Dub Techno Machine');
+    expect(container.textContent).not.toMatch(/VIBE|FIRMWARE NOT WAR/);
+  });
+
+  it('DUB-1: the 1600 x 860 panel fills its box by the tighter side and never overflows', () => {
+    expect(fm1dubPanelScale(3200, 2000)).toBe(2);           // width-bound
+    expect(fm1dubPanelScale(3200, 860)).toBe(1);            // height-bound
+    expect(fm1dubPanelScale(800, 0)).toBe(0.5);             // no height (unsized host): by width
+    for (const [w, h] of [[1234, 567], [987, 1500], [1600, 860]]) {
+      const s = fm1dubPanelScale(w, h);
+      expect(1600 * s).toBeLessThanOrEqual(w + 1e-9);
+      expect(860 * s).toBeLessThanOrEqual(h + 1e-9);
+      expect(Math.max(1600 * s / w, 860 * s / h)).toBeCloseTo(1);   // one side touches: as big as fits
+    }
   });
 });
