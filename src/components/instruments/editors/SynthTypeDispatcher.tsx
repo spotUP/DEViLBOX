@@ -180,6 +180,7 @@ import { CZ101PatchBrowser } from '../controls/CZ101PatchBrowser';
 import { FurnaceLoadInstrumentButton } from '../controls/FurnaceLoadInstrumentButton';
 import { FurnaceSaveInstrumentButtons } from '../controls/FurnaceSaveInstrumentButtons';
 import { Button } from '../../ui/Button';
+import { VibeViewSelect, useVibeView } from '../hardware/vibeView';
 const KlysControls = lazy(() => import('../controls/KlysControls').then(m => ({ default: m.KlysControls })));
 const SonixControls = lazy(() => import('../controls/SonixControls').then(m => ({ default: m.SonixControls })));
 const GTUltraControls = lazy(() => import('../controls/GTUltraControls').then(m => ({ default: m.GTUltraControls })));
@@ -271,6 +272,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   isBaked, isBaking, handleBake, handleBakePro, handleUnbake,
 }) => {
   const [sidViewMode, setSidViewMode] = useState<'original' | 'unified'>('original');
+  const vibeView = useVibeView();
 
   // Shared header props for branded header components
   const headerProps: SynthHeaderProps = {
@@ -2968,23 +2970,10 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     );
   }
 
-  // The open-firmware synths (DUB-1, Chordism, Braids, AMB-1) and Monk open on their knob panel; this header button swaps in the hardware UI
-  const hardwareToggle = (
-    <Button
-      variant="default"
-      size="sm"
-      data-ui="button"
-      aria-pressed={uiMode === 'hardware'}
-      className={`flex items-center gap-1 px-2 py-1 rounded text-xs uppercase transition-colors ${
-        uiMode === 'hardware' ? 'bg-accent-primary text-text-inverse' : 'bg-dark-bgHover text-text-secondary hover:bg-dark-bgHover'
-      }`}
-      onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
-      title={uiMode === 'hardware' ? 'Switch to Simple Controls' : 'Switch to Hardware UI'}
-    >
-      {uiMode === 'hardware' ? <Cpu size={14} /> : <Monitor size={14} />}
-      <span className="hidden sm:inline">{uiMode === 'hardware' ? 'Hardware UI' : 'Simple UI'}</span>
-    </Button>
-  );
+  // The open-firmware synths (DUB-1, Chordism, Braids, AMB-1) and Monk have the VIBE FM player's views: Editor is their
+  // knob panel, Full / Rack / Display draw the hardware panel. One View select for all of them (vibeView.tsx).
+  const hardwareToggle = <VibeViewSelect />;
+  const vibeHardware = vibeView !== 'editor';
 
   // ============================================================================
   // DUB-1 (dub techno machine)
@@ -3005,9 +2994,9 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           isBaking={isBaking}
           customHeaderControls={hardwareToggle}
         />
-        <div className={`synth-editor-content overflow-y-auto${uiMode === 'hardware' ? ' synth-editor-content--no-columns' : ''}`}>
+        <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
           <Suspense fallback={<LoadingControls />}>
-            {uiMode === 'hardware' ? (
+            {vibeHardware ? (
               <HardwareUIWrapper
                 synthType={instrument.synthType}
                 parameters={(instrument.parameters || {}) as Record<string, number>}
@@ -3044,9 +3033,9 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           customHeaderControls={hardwareToggle}
         />
         {/* the hardware panel takes the whole area: no two-column flow, which would give it half the width */}
-        <div className={`synth-editor-content overflow-y-auto${uiMode === 'hardware' ? ' synth-editor-content--no-columns' : ''}`}>
+        <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
           <Suspense fallback={<LoadingControls />}>
-            {uiMode === 'hardware' ? (
+            {vibeHardware ? (
               <HardwareUIWrapper
                 synthType={instrument.synthType}
                 parameters={(instrument.parameters || {}) as Record<string, number>}
@@ -3085,9 +3074,9 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           customHeaderControls={hardwareToggle}
         />
         {/* the hardware panel takes the whole area: no two-column flow, which would give it half the width */}
-        <div className={`synth-editor-content overflow-y-auto${uiMode === 'hardware' ? ' synth-editor-content--no-columns' : ''}`}>
+        <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
           <Suspense fallback={<LoadingControls />}>
-            {uiMode === 'hardware' ? (
+            {vibeHardware ? (
               <HardwareUIWrapper
                 synthType={instrument.synthType}
                 parameters={(instrument.parameters || {}) as Record<string, number>}
@@ -3125,9 +3114,9 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           isBaking={isBaking}
           customHeaderControls={hardwareToggle}
         />
-        <div className={`synth-editor-content overflow-y-auto${uiMode === 'hardware' ? ' synth-editor-content--no-columns' : ''}`}>
+        <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
           <Suspense fallback={<LoadingControls />}>
-            {uiMode === 'hardware' ? (
+            {vibeHardware ? (
               <HardwareUIWrapper
                 synthType={instrument.synthType}
                 parameters={(instrument.parameters || {}) as Record<string, number>}
@@ -3162,9 +3151,9 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           isBaking={isBaking}
           customHeaderControls={hardwareToggle}
         />
-        <div className={`synth-editor-content overflow-y-auto${uiMode === 'hardware' ? ' synth-editor-content--no-columns' : ''}`}>
+        <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
           <Suspense fallback={<LoadingControls />}>
-            {uiMode === 'hardware' ? (
+            {vibeHardware ? (
               <HardwareUIWrapper
                 synthType={instrument.synthType}
                 parameters={(instrument.parameters || {}) as Record<string, number>}

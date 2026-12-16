@@ -1,10 +1,12 @@
 /**
  * VibePanel.tsx - the device panel shared by the open-firmware synths (DUB-1, Chordism, Braids): the VIBE FM Mk1 web
  * player's FM-1 view (js/panel.js, Apache-2.0, see VibePanel.css), a 1600 x 860 device, 4 px a millimetre, scaled to
- * fill the box it gets. Drawing only: each synth passes its screen, its name and what its knobs, buttons and keys do.
+ * fill the box it gets, in the player's Full, Rack or Display view (vibeView.tsx; the Editor view is the synth's knob
+ * panel, so here it draws as Full). Drawing only: each synth passes its screen, its name and what its knobs, buttons and keys do.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { subscribeToParamLiveValue } from '@/midi/performance/parameterRouter';
+import { useVibeView, setVibeView, lastVibeBaseView } from './vibeView';
 import './VibePanel.css';
 
 /** the FM-1's buttons as the panel prints them */
@@ -71,6 +73,23 @@ const KNOB_AT: Array<{ x: number; y: number; r: number; jog?: boolean }> = [
   { x: 338, y: 490, r: 34 },
 ];
 const KEY_X = (i: number) => 534 + i * 108;
+/** where a view puts the parts that move: device size, well, VOLUME centre, RETURN/HOME/SHIFT [x, y, pitch], F and K rows, PLAY field, transport */
+interface VibeLayout {
+  w: number; h: number; well: number[]; vol: number[]; round: number[];
+  f: (i: number) => number[]; k: (i: number) => number[]; play: number[]; tr: (i: number) => number[];
+}
+const FULL: VibeLayout = {
+  w: 1600, h: 860, well: [131, 36, 362, 362], vol: [64, 96], round: [40, 175, 78],
+  f: i => [KEY_X(i), 300, 84, 44], k: i => [KEY_X(i), 354, 84, 44], play: [40, 420, 426, 380], tr: i => [TRANSPORT_X(i), 628],
+};
+// the player's box view of an FM-1 firmware: panel.js BOX and layFm1 (1600 x 620, BOX_H)
+const RACK: VibeLayout = {
+  w: 1600, h: 620, well: [150, 36, 548, 548], vol: [86, 96], round: [61, 166, 66],
+  f: i => [849 + i * 122.2, 216, 100, 44], k: i => [849 + i * 122.2, 270, 100, 44], play: [849, 334, 711, 194], tr: i => [1158 + i * 80, 396],
+};
+const RACK_KNOB_XY = [...[0, 1, 2, 3].map(i => [889 + i * 140, 96]), [1510, 112], [929, 440], [1059, 440]];
+// the Display view: the screen alone, the F keys' captions under it (panel.js showBig)
+const DISPLAY: VibeLayout = { ...FULL, w: 362, h: 402, well: [0, 0, 362, 362] };
 const K_DIM = 0.22;   // an unlit coloured key still shows its colour
 const TRANSPORT_X = (i: number) => 53 + i * 82;
 // the FM-1 keybed: key i is pitch class (5+i)%12; 16 white keys, the 11 black ones between them, as piano keys
@@ -101,8 +120,8 @@ const Icon: React.FC<{ children: React.ReactNode }> = ({ children }) => <svg vie
 
 /** the device's scale in a box: as large as fits width and height; a box of no height (unsized host) goes by width */
 // eslint-disable-next-line react-refresh/only-export-components
-export const vibePanelScale = (width: number, height: number): number =>
-  Math.max(0, height > 0 ? Math.min(width / 1600, height / 860) : width / 1600);
+export const vibePanelScale = (width: number, height: number, deviceW = 1600, deviceH = 860): number =>
+  Math.max(0, height > 0 ? Math.min(width / deviceW, height / deviceH) : width / deviceW);
 
 /** a relative encoder: drag, wheel or arrows turn it by detents */
 const Encoder: React.FC<{ at: typeof KNOB_AT[number]; name: string; angle: number; paramKey?: string; onTurn: (n: number) => void }> = ({ at, name, angle, paramKey, onTurn }) => {
@@ -146,14 +165,25 @@ export const VibePanel: React.FC<VibePanelProps> = ({ wordmark, screen, knobs, o
   const fitRef = useRef<HTMLDivElement>(null);
   const [angles, setAngles] = useState<number[]>(() => KNOB_AT.map(() => 0));
   const [heldKeys, setHeldKeys] = useState(0);
+  const view = useVibeView();
+  const rack = view === 'rack', display = view === 'display';
+  const L = display ? DISPLAY : rack ? RACK : FULL;
+  const knobAt = rack ? KNOB_AT.map((k, i) => ({ ...k, x: RACK_KNOB_XY[i][0], y: RACK_KNOB_XY[i][1] })) : KNOB_AT;
 
   useEffect(() => {
     const el = fitRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => el.style.setProperty('--s', String(vibePanelScale(el.clientWidth, el.clientHeight))));
+    const ro = new ResizeObserver(() => el.style.setProperty('--s', String(vibePanelScale(el.clientWidth, el.clientHeight, L.w, L.h))));
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [L.w, L.h]);
+
+  useEffect(() => {
+    if (!display) return undefined;
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setVibeView(lastVibeBaseView()); };
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, [display]);
 
   const turn = (i: number, n: number) => {
     if (!n) return;
@@ -183,55 +213,71 @@ export const VibePanel: React.FC<VibePanelProps> = ({ wordmark, screen, knobs, o
   };
   const lab = (b: VibeButton) => <span className="lab">{b.label}</span>;
 
+  const at = (b: number[]): React.CSSProperties => ({ left: b[0], top: b[1], width: b[2], height: b[3] });
+  const leaveDisplay = () => setVibeView(lastVibeBaseView());
+
   return (
     <div ref={fitRef} data-testid="vibe-fit" className="flex-1 min-h-0 min-w-0 overflow-hidden">
-      <div className="vibe-panel">
-        <div className="device">
-          <div className="plate" />
+      <div className="vibe-panel" style={{ '--w': L.w, '--h': L.h } as React.CSSProperties}>
+        <div
+          className={`device${rack ? ' boxview' : ''}${display ? ' dispview' : ''}`} data-view={display ? 'display' : rack ? 'rack' : 'full'}
+          title={display ? 'Click or press Escape to leave the Display view' : undefined} onClick={display ? leaveDisplay : undefined}
+        >
+          {!display && <div className="plate" />}
+          {/* the well stays the first part in every view: the screen is never remounted */}
           <div className="parts">
-            <div className="well" style={{ left: 131, top: 36, width: 362, height: 362 }}>
+            <div className="well" style={at(L.well)}>
               {screen}
               <div className="glass" />
             </div>
-
-            <div className="knobwrap ringed" aria-hidden="true" style={{ left: 29, top: 61, width: 70, height: 70, cursor: 'default', '--a': '27deg', '--e': '162deg' } as React.CSSProperties}>
-              <div className="kring" /><div className="knob"><div className="cap" /></div>
-            </div>
-            <div className="print small" style={{ left: 64, top: 138 }}>VOLUME</div>
-            <button type="button" className="btn round" style={{ left: 40, top: 175, width: 50, height: 50 }} aria-label="Return (not used)" disabled><Icon>{ICON.return}</Icon></button>
-            {button(home, 'btn round', { left: 40, top: 253, width: 50, height: 50 }, <Icon>{ICON.home}</Icon>)}
-            {button(shift, 'btn round small', { left: 40, top: 331, width: 50, height: 50 }, 'SHIFT')}
-
-            {KNOB_AT.map((at, i) => <Encoder key={i} at={at} name={knobs[i].name} paramKey={knobs[i].paramKey} angle={angles[i]} onTurn={n => turn(i, n)} />)}
-            {KNOB_AT.map((at, i) => (at.y > 400
-              ? <div key={i} className="print name left" style={{ left: at.x + 58, top: at.y - 8 }}>{knobs[i].label}</div>
-              : <div key={i} className={`print ${at.jog ? '' : 'name'}`} style={{ left: at.x, top: at.jog ? 210 : 168 }}>{knobs[i].label}</div>))}
-
-            <div className="wordmark" style={{ left: 534, top: 196 }}>{wordmark[0]}<b>{wordmark[1]}</b><i>{wordmark[2]}</i></div>
-            {fRow.map((b, i) => button(b, 'btn', { left: KEY_X(i), top: 300, width: 84, height: 44 }, lab(b)))}
-            {kRow.map((b, i) => button({ dim: K_DIM, ...b }, 'btn', { left: KEY_X(i), top: 354, width: 84, height: 44 }, lab(b)))}
-
-            {Array.from({ length: 16 }, (_, i) => (
-              <div key={i} className="pad" aria-hidden="true" style={{ left: 1200 + (i % 4) * 92, top: 40 + Math.floor(i / 4) * 92, width: 82, height: 82 }}>
-                <span className="pn">{i + 1}</span>
+            {display && (
+              <div className="biglabels" style={{ left: 0, top: 374, width: L.w }}>
+                {fRow.map((b, i) => <span key={i}><b>F{i + 1}</b>{b.label || '–'}</span>)}
               </div>
-            ))}
+            )}
+            {!display && <>
+              <div className="knobwrap ringed" aria-hidden="true" style={{ left: L.vol[0] - 35, top: L.vol[1] - 35, width: 70, height: 70, cursor: 'default', '--a': '27deg', '--e': '162deg' } as React.CSSProperties}>
+                <div className="kring" /><div className="knob"><div className="cap" /></div>
+              </div>
+              <div className="print small" style={{ left: L.vol[0], top: L.vol[1] + (rack ? 38 : 42) }}>VOLUME</div>
+              <button type="button" className="btn round" style={at([L.round[0], L.round[1], 50, 50])} aria-label="Return (not used)" disabled><Icon>{ICON.return}</Icon></button>
+              {button(home, 'btn round', at([L.round[0], L.round[1] + L.round[2], 50, 50]), <Icon>{ICON.home}</Icon>)}
+              {button(shift, 'btn round small', at([L.round[0], L.round[1] + 2 * L.round[2], 50, 50]), 'SHIFT')}
 
-            <div className="playpanel" style={{ left: 40, top: 420, width: 426, height: 380 }}><span>PLAY</span></div>
-            {TRANSPORT.map(({ icon, cls }, i) => button(transport[i], cls, { left: TRANSPORT_X(i), top: 628, width: 72, height: 72 }, <Icon>{icon}</Icon>))}
-            <div className="print small left" style={{ left: 40, top: 812 }}>ENCODER A/B · TRANSPORT</div>
+              {knobAt.map((k, i) => <Encoder key={i} at={k} name={knobs[i].name} paramKey={knobs[i].paramKey} angle={angles[i]} onTurn={n => turn(i, n)} />)}
+              {knobAt.map((k, i) => (i > VIBE_KNOB.jog
+                ? <div key={i} className="print name left" style={rack ? { left: k.x + 56, top: k.y - 46 } : { left: k.x + 58, top: k.y - 8 }}>{knobs[i].label}</div>
+                : <div key={i} className={`print ${k.jog ? '' : 'name'}`} style={{ left: k.x, top: rack ? (k.jog ? 196 : 152) : k.jog ? 210 : 168 }}>{knobs[i].label}</div>))}
 
-            <div className="keybed" style={{ left: 490, top: 430, width: 1070, height: 430 }} />
-            <div role="group" aria-label="Keys" style={{ inset: 0 }}>
-              {KEYS.map(({ k, white, box }) => (
-                <div
-                  key={k} role="button" aria-label={`Key ${k + 1}`} aria-pressed={!!(litKeys & (1 << k))}
-                  data-testid={`vibe-key-${k}`} data-lit={litKeys & (1 << k) ? '1' : '0'}
-                  className={`key ${white ? 'white' : 'black'}${heldKeys & (1 << k) ? ' down' : ''}`} style={{ position: 'absolute', ...box }}
-                  onPointerDown={() => key(k, true)} onPointerUp={() => key(k, false)} onPointerLeave={() => key(k, false)}
-                />
+              {/* the player hides the wordmark of an FM-1 firmware in the Rack view (panel.js layFm1) */}
+              {!rack && <div className="wordmark" style={{ left: 534, top: 196 }}>{wordmark[0]}<b>{wordmark[1]}</b><i>{wordmark[2]}</i></div>}
+              {fRow.map((b, i) => button(b, 'btn', at(L.f(i)), lab(b)))}
+              {kRow.map((b, i) => button({ dim: K_DIM, ...b }, 'btn', at(L.k(i)), lab(b)))}
+
+              {!rack && Array.from({ length: 16 }, (_, i) => (
+                <div key={i} className="pad" aria-hidden="true" style={{ left: 1200 + (i % 4) * 92, top: 40 + Math.floor(i / 4) * 92, width: 82, height: 82 }}>
+                  <span className="pn">{i + 1}</span>
+                </div>
               ))}
-            </div>
+
+              <div className="playpanel" style={at(L.play)}><span>PLAY</span></div>
+              {/* the Rack view has no keys, so no octave keys either (vibe.css .device.boxview .btn.oct) */}
+              {TRANSPORT.map(({ icon, cls }, i) => (rack && i < 2 ? null : button(transport[i], cls, at([...L.tr(i), 72, 72]), <Icon>{icon}</Icon>)))}
+              {!rack && <>
+                <div className="print small left" style={{ left: 40, top: 812 }}>ENCODER A/B · TRANSPORT</div>
+                <div className="keybed" style={{ left: 490, top: 430, width: 1070, height: 430 }} />
+                <div role="group" aria-label="Keys" style={{ inset: 0 }}>
+                  {KEYS.map(({ k, white, box }) => (
+                    <div
+                      key={k} role="button" aria-label={`Key ${k + 1}`} aria-pressed={!!(litKeys & (1 << k))}
+                      data-testid={`vibe-key-${k}`} data-lit={litKeys & (1 << k) ? '1' : '0'}
+                      className={`key ${white ? 'white' : 'black'}${heldKeys & (1 << k) ? ' down' : ''}`} style={{ position: 'absolute', ...box }}
+                      onPointerDown={() => key(k, true)} onPointerUp={() => key(k, false)} onPointerLeave={() => key(k, false)}
+                    />
+                  ))}
+                </div>
+              </>}
+            </>}
           </div>
         </div>
       </div>

@@ -3,16 +3,16 @@
  * its FM-1 view (play.thefirmwarehub.com, the player that runs the converted FM-1 firmwares). Rules adapted from that
  * player's css/vibe.css and the layout numbers of its js/panel.js: Apache License 2.0, (c) 2026 Sven Trogus (zvenson).
  * Changes: scoped under .vibe-panel, 27 FM-1 keys in place of 25, firmware key lights shown on the piano keys, no
- * phone or box views, the player's wordmark replaced by the synth's name.
+ * phone view, the player's wordmark replaced by the synth's name.
  * Its fonts (Archivo, JetBrains Mono: SIL OFL 1.1) are named but not shipped here; Archivo falls back to Helvetica.
  */
 .vibe-panel {
   --accent: #FF6A1A; --fg: #E9E7E2;
   --sans: 'Archivo', 'Helvetica Neue', Arial, sans-serif; --mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
-  position: relative; margin: 0 auto; width: calc(1600px * var(--s, 1)); height: calc(860px * var(--s, 1));
+  position: relative; margin: 0 auto; width: calc(var(--w, 1600) * 1px * var(--s, 1)); height: calc(var(--h, 860) * 1px * var(--s, 1));
 }
 .vibe-panel .device {
-  position: absolute; left: 0; top: 0; width: 1600px; height: 860px; transform-origin: 0 0; transform: scale(var(--s, 1));
+  position: absolute; left: 0; top: 0; width: calc(var(--w, 1600) * 1px); height: calc(var(--h, 860) * 1px); transform-origin: 0 0; transform: scale(var(--s, 1));
   border-radius: 30px; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none;
   background: linear-gradient(180deg, #2a2c31 0%, #1b1d21 100%);
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.07), inset 0 -3px 0 rgba(0, 0, 0, 0.4);
@@ -111,3 +111,13 @@
 
 /* the play panel is drawn after encoders A/B in the markup: keep the encoders and their captions above it */
 .vibe-panel .knobwrap, .vibe-panel .print { z-index: 1; }
+
+/* the Rack view (the player's box view, .device.boxview.fm1keys): the 354 px screen 534 px wide in a 548 px well */
+.vibe-panel .device.boxview .screen { left: 7px; top: 7px; transform-origin: 0 0; transform: scale(calc(534 / 354)); image-rendering: pixelated; }
+.vibe-panel .device.boxview .btn .lab { font-size: 12px; }
+/* the Display view (the player's .bigdisp and .biglabels): the screen alone on black, a click leaves it */
+.vibe-panel .device.dispview { background: #050607; border-radius: 6px; box-shadow: none; cursor: zoom-out; }
+.vibe-panel .device.dispview .well { border-radius: 6px; box-shadow: none; }
+.vibe-panel .device.dispview .screen { left: 0; top: 0; transform-origin: 0 0; transform: scale(calc(362 / 354)); image-rendering: pixelated; }
+.vibe-panel .biglabels { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; font: 10px var(--mono); color: #8A93A6; }
+.vibe-panel .biglabels b { color: #E6EAF2; margin-right: 4px; }

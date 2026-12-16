@@ -1,6 +1,6 @@
 /** OPENFW-HW-UI: Chordism and DUB-1 are in the hardware UI registry and their FM-1 panels render and edit the instrument. */
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { render, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { render, cleanup, fireEvent, screen, waitFor, act } from '@testing-library/react';
 import fs from 'fs';
 import path from 'path';
 
@@ -37,6 +37,7 @@ vi.mock('@/engine/fm1dub/fm1dubUiWasm', async (orig) => {
 import { HardwareUIWrapper, hasHardwareUI, hardwareUIIsDefault } from '../HardwareUIWrapper';
 import { CHORDISM_HW_PAGES } from '../ChordismHardwareUI';
 import { vibePanelScale } from '../VibePanel';
+import { VIBE_VIEWS, VibeViewSelect, getVibeView, setVibeView } from '../vibeView';
 import { fireParamLiveSubscribers } from '@/midi/performance/parameterRouter';
 import { DEFAULT_BRAIDS } from '@/engine/braids/BraidsSynth';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
@@ -45,7 +46,7 @@ import { DEFAULT_FM1DUB } from '@/engine/fm1dub/fm1dubParams';
 import { DEFAULT_MONK } from '@/engine/monk/monkParams';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); setVibeView('editor'); });
 
 const mount = (synthType: SynthType, extra: Partial<InstrumentConfig>) => {
   useInstrumentStore.setState({ instruments: [{ id: 1, name: 'Test', synthType, ...extra } as InstrumentConfig] });
@@ -132,6 +133,56 @@ describe('open-firmware hardware UIs', () => {
       expect(container.querySelectorAll('[data-testid^="vibe-key-"]').length, type).toBe(27);
       cleanup();
     }
+  });
+
+  it('every open-firmware synth draws the Full, Rack and Display views, and the Editor view leaves the panel as Full', async () => {
+    const cases: [SynthType, Partial<InstrumentConfig>][] = [
+      ['Fm1Dub', { fm1dub: DEFAULT_FM1DUB }], ['Chordism', { chordism: DEFAULT_CHORDISM }],
+      ['Braids', { braids: DEFAULT_BRAIDS }], ['Monk', { monk: DEFAULT_MONK }],
+    ];
+    for (const [type, extra] of cases) {
+      const { container } = mount(type, extra);
+      const device = () => container.querySelector('.vibe-panel .device')!;
+      const keys = () => container.querySelectorAll('[data-testid^="vibe-key-"]').length;
+      await waitFor(() => expect(device(), type).not.toBeNull());
+      const well = container.querySelector('.well');
+      for (const view of ['editor', 'full'] as const) {
+        act(() => setVibeView(view));
+        expect(device().getAttribute('data-view'), `${type} ${view}`).toBe('full');
+        expect(keys(), `${type} ${view}`).toBe(27);
+        expect(container.querySelector('.wordmark'), `${type} ${view}`).not.toBeNull();
+      }
+      act(() => setVibeView('rack'));   // the player's box view: 1600 x 620, no keybed, no pads, no wordmark, knobs kept
+      expect(device().getAttribute('data-view'), type).toBe('rack');
+      expect(device().classList.contains('boxview'), type).toBe(true);
+      expect(container.querySelector<HTMLElement>('.vibe-panel')!.style.getPropertyValue('--h'), type).toBe('620');
+      expect(keys(), type).toBe(0);
+      expect(container.querySelector('.wordmark'), type).toBeNull();
+      expect(screen.getAllByRole('slider').length, type).toBeGreaterThanOrEqual(7);
+      act(() => setVibeView('display'));   // the screen alone with the F keys' captions; a click goes back to Rack
+      expect(device().getAttribute('data-view'), type).toBe('display');
+      expect(container.querySelectorAll('.biglabels span').length, type).toBe(6);
+      expect(screen.queryAllByRole('slider').length, type).toBe(0);
+      expect(container.querySelector('.well'), `${type}: the screen is not remounted`).toBe(well);
+      fireEvent.click(device());
+      expect(device().getAttribute('data-view'), type).toBe('rack');
+      act(() => setVibeView('display'));
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(getVibeView(), type).toBe('rack');
+      cleanup();
+    }
+  });
+
+  it('the View select offers Editor, Full, Rack, Display and switches through all four; Display is not stored', () => {
+    expect(VIBE_VIEWS.map(v => v.label)).toEqual(['Editor', 'Full', 'Rack', 'Display']);
+    render(<VibeViewSelect />);
+    const select = () => document.querySelector('select, [role="combobox"], button')!;
+    for (const { value } of VIBE_VIEWS) {
+      act(() => setVibeView(value));
+      expect(getVibeView()).toBe(value);
+      expect(select().textContent ?? '', value).toContain(VIBE_VIEWS.find(v => v.value === value)!.label);
+    }
+    expect(localStorage.getItem('devilbox.vibe.view')).toBe('rack');   // Display lies over the last stored view
   });
 
   it('Braids: a panel knob writes instrument.braids, and the ALGO keys step the model', () => {
