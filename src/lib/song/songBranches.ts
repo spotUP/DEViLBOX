@@ -1133,6 +1133,23 @@ export async function loadAdPlugFile(file: File, companionFiles?: Map<string, Ar
       console.warn('[AdPlug] WASM extraction failed, falling back to streaming:', err);
     }
 
+    // The WASM extractor returns null for a song with no notes (a New Song
+    // template), which would open it in the read-only streaming player with
+    // no instruments. Formats the TS parser reads (RAD, HSC, DRO, IMF, CMF)
+    // open editable through it instead, as parseModuleToSong already does.
+    if (detectFormatFromContent(file.name, new Uint8Array(arrayBuffer))?.nativeParser?.parseFn === 'parseAdPlugFile') {
+      try {
+        const { parseAdPlugFile } = await import('@/lib/import/formats/AdPlugParser');
+        const song = parseAdPlugFile(arrayBuffer, file.name);
+        if (song) {
+          await applyAdPlugSong(song, file.name);
+          return { success: true, message: `Imported editable: ${song.name}` };
+        }
+      } catch (err) {
+        console.warn('[AdPlug] TS parse failed, falling back to streaming:', err);
+      }
+    }
+
     // Extraction failed or format not supported — fall back to streaming player.
     // Streaming audio is opaque (read-only patterns, if any).
     const { getAdPlugPlayer } = await import('@/lib/import/AdPlugPlayer');
