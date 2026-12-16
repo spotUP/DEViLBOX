@@ -8,6 +8,7 @@ import { Toggle } from '@components/controls/Toggle';
 import React, { useCallback, useState, useEffect } from 'react';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { useGTUltraStore, type GTSidModel, type GTViewMode } from '../../stores/useGTUltraStore';
+import { useUIStore } from '../../stores/useUIStore';
 import { getGTUltraASIDBridge } from '../../engine/gtultra/GTUltraASIDBridge';
 import { SIDHardwareToggle } from '../common/SIDHardwareToggle';
 import { withKey } from './gtKeyTable';
@@ -77,7 +78,10 @@ export const GTToolbar: React.FC<{ width?: number; height?: number }> = () => {
 
   const autoAdvanceMode = useGTUltraStore((s) => s.autoAdvanceMode);
   const cycleAutoAdvanceMode = useGTUltraStore((s) => s.cycleAutoAdvanceMode);
-
+  const viewMode = useGTUltraStore((s) => s.viewMode);
+  const editorFullscreen = useUIStore((s) => s.editorFullscreen);
+  // TrackerView drops the FT2 panel in DAW mode and in editor fullscreen; there this toolbar is the only Position/Speed readout.
+  const ft2PanelShown = viewMode !== 'daw' && !editorFullscreen;
 
   return (
     <div className={`flex items-center gap-1.5 px-2 bg-ft2-header border-b border-ft2-border font-mono text-xs min-h-9 py-1 ${recordMode ? 'ring-1 ring-inset ring-accent-error/60' : ''}`}>
@@ -112,10 +116,10 @@ export const GTToolbar: React.FC<{ width?: number; height?: number }> = () => {
 
       <div className="w-px h-5 bg-ft2-border mx-0.5" />
 
-      {/* Position */}
-      <span className="text-ft2-textDim">
-        Pos:<span className="text-ft2-text">{playbackPos.position.toString(16).toUpperCase().padStart(2, '0')}</span>
-        {' '}Row:<span className="text-ft2-text">{playbackPos.row.toString(16).toUpperCase().padStart(2, '0')}</span>
+      {/* Position (the FT2 panel's Position follows the playing order position) and row */}
+      <span className="text-ft2-textDim" data-testid="gt-play-pos">
+        {!ft2PanelShown && <>Pos:<span className="text-ft2-text">{playbackPos.position.toString(16).toUpperCase().padStart(2, '0')}</span>{' '}</>}
+        Row:<span className="text-ft2-text">{playbackPos.row.toString(16).toUpperCase().padStart(2, '0')}</span>
       </span>
 
       {/* Song info */}
@@ -167,8 +171,8 @@ export const GTToolbar: React.FC<{ width?: number; height?: number }> = () => {
         Follow
       </label>
 
-      {/* Tempo */}
-      <span className="text-ft2-textDim">Tempo:<span className="text-ft2-text">{tempo}</span></span>
+      {/* Tempo: the FT2 panel's Speed shows it when that panel is up */}
+      {!ft2PanelShown && <span className="text-ft2-textDim" data-testid="gt-tempo">Tempo:<span className="text-ft2-text">{tempo}</span></span>}
 
       {/* SID config */}
       <span data-tutorial-target="gt-sid-model">
