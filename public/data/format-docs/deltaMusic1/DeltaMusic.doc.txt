@@ -1,63 +1,29 @@
-**********************************************************************
-*****                    D E L T A  -  M U S I C                 *****
-*****                    ~~~~~~~~~~~~~~~~~~~~~~~                 *****
-*****  Coded by :        Bent Nielsen (SHOGUN)                   *****
-*****                    Kyradservej 19B                         *****
-*****                    8700 Horsens                            *****
-*****                    Denmark                                 *****
-*****              tlf.  75-601-868                              *****
-*****                                                            *****
-**********************************************************************
-*****  I coded this editor for about one year ago, and the only  *****
-*****  reason why I'm releasing it, is because I think Future    *****
-*****  composer is a little lame. Future Composer can make quite *****
-*****  cool sounds, but you can't draw waveforms in it, and      *****
-*****  that's the power of Delta Music. Delta Music can play     *****
-*****  both samples and synthetic sounds.                        *****
-*****  The demo tunes on this disk is composed by me, but I'm    *****
-*****  NOT a musician, so they are not very good .....           *****
-*****  The Delta Music editor is a little hard to use, but that  *****
-*****  is because I only made it for personal use, and it was    *****
-*****  not meant to be released ......                           *****
-*****  If you are interested in making a better version of       *****
-*****  Delta Music, then please feel free to contact me, and I   *****
-*****  will send you the editor source code ......               *****
-**********************************************************************
+# Delta Music 1 in DEViLBOX
 
+Delta Music 1 was written by Bent Nielsen (SHOGUN) for the Amiga. It plays both samples and synthetic sounds drawn as waveforms. DEViLBOX loads Delta Music 1 modules, plays them, shows them in the normal tracker pattern grid and can export them back to the original format.
 
-TRACK EDITOR:
-~~~~~~~~~~~~~
+## Working in DEViLBOX
+
+Load a module through the hamburger menu or by dropping the file on the page. Notes, instruments and effects are edited in the pattern grid, and the selected instrument is edited in the instrument editor, which has these tabs: Envelope, Modulation, Arpeggio, Table (synthetic sounds only) and Sample (read-only waveform preview of the raw sample data, shown only for sample instruments). Export is in the hamburger menu export dialog, which writes the song back as a native Delta Music 1 file with the edits applied.
+
+The original program's own screens (track editor, block editor, sound editor, waveform drawing, disk loading, sound list, function keys, Amiga key combinations, the RERUN reset advice) are not part of DEViLBOX. There is no SOUND-LIST text file and no separate "load a sound" screen. Whether single instruments can be saved or loaded on their own is not confirmed.
+
+## Song structure
+
+Four channels. Each channel has its own track list; every track entry is two bytes:
+
    First byte  = block number
    Second byte = transpose byte
 
-   Block number:   This byte holds the block you want to play.
+   Block number:   The block to play.
 
-   Transpose byte: This byte holds the numbers of notes you want
-                   to add or sub all block notes with.
+   Transpose byte: The number of notes to add to or subtract from all notes in the block. To add one note the byte is $01, to subtract one note it is $FF.
 
-                   Example: To add 1 note to the block, then trans-
-                            pose byte = $01
-                            Or to sub 1 note from the block, then
-                            transpose byte = $FF
+   The end of a track is marked by $FF in both the block and transpose byte. The next two bytes hold the line to restart from. Never restart from the line that holds the $FFFF itself, the player would loop on that entry forever.
 
-   You have to tell the player when it have reach the end of the
-   track. That you do, by writing $FF in both the block and trans-
-   pose byte. The next two bytes holds the line you want it to
-   restart form.
+A block is 16 rows of 4 bytes per channel. DEViLBOX shows the block rows in the pattern grid.
 
-   WARNING:        Do NOT jump to the line which holds the $FFFF.
-                   The computer will repeat itself forever. The
-                   only way to stop it, is by reseting your
-                   computer and load the file "RERUN".
-
-   Editorkeys:     Cursor-keys to move around.
-                   Right Amiga-key to sub 32 lines.
-                   Right alt-key to add 32 lines.
-                   esc-key to edit a block.
-
-
-BLOCK EDITOR:
-~~~~~~~~~~~~~
+## Block data
 
    Block data:     C-5 00 00 00
                    |   |  |  |
@@ -66,19 +32,12 @@ BLOCK EDITOR:
                    |  Instrument #
                   Note
 
+   Note:           The note to play.
+   Instrument #:   The instrument that plays the note.
+   Effect number:  The special effect to perform (see the list below).
+   Effect data:    The byte of information for the effect.
 
-   Note:           This is the note you wishes to play.
-
-   Instrument #:   This is the instrument you wish to play the
-                   note with.
-
-   Effect number:  This number is a special effect you want to
-                   perform. (see the effect list!).
-
-   Effect data:    This byte holds the information for the effect.
-
-
-   Here is a effect list:
+   Effect list (format):
 
                    $00 = normal play (no effect)
                    $01 = set new playspeed
@@ -112,140 +71,40 @@ BLOCK EDITOR:
                    $1D = set new release step
                    $1E = set new release delay
 
-   Editorkeys:     Cursor-keys to move around.
-                   Right Amiga-key for fast left step.
-                   Right alt-key for fast right step.
-                   esc-key to exit.
-                   F1 = Octave 1 and 2.
-                   F2 = Octave 3 and 4.
-                   F3 = Octave 5 and 6.
-                   Keyboard to enter notes.
 
+In the pattern grid only some of these are shown as standard tracker effects: set speed (Fxx), slide up (1xx), slide down (2xx), portamento (3xx) and set volume (Cxx, limited to 64). The other effects have no grid equivalent; the parser shows them as empty effect cells, and a grid edit that has no Delta Music 1 equivalent is skipped on export (limit of the exporter).
 
-SOUND EDITOR:
-~~~~~~~~~~~~~
-   
-   If soundname = "-" then the sound will NOT be loaded !!!!
+## Instruments (sound parameters)
 
+DEViLBOX holds up to 20 instruments. The original sound editor parameters are:
 
    Vibrator wait      = how long to hold the tune before vibrating.
    Vibrator step      = how big steps each time.
    Vibrator length    = how many steps it may take.
    Volume             = actual volume after attack and decay.
    Attack step        = slide up to max. volume (step).
-   Attack delay       = delay for attack step.   
-   Decay step         = from max. volume, slide down to actual volume
+   Attack delay       = delay for attack step.
+   Decay step         = from max. volume, slide down to actual volume.
    Decay delay        = delay for decay step.
    Sustain            = how long to hold the actual volume.
    Release step       = slide volume down to zero (step).
    Release delay      = delay for release step.
-   Bendrate           = add or sub form note frequency.
-   Portamento         = slide betwin notes. (PS. ARPEGGIO = OFF).
-   Arpeggio           = 8 transpose byte which will be add/sub
-                        to the note. (PS. YOU CAN'T USE IT IF
-                        PORTAMENTO IS IN).
+   Bendrate           = add or subtract from the note frequency.
+   Portamento         = slide between notes. (Arpeggio is off while portamento is on.)
+   Arpeggio           = 8 transpose bytes added to or subtracted from the note. (Not usable if portamento is on.)
 
+In the DEViLBOX instrument editor these appear as knobs: Volume; Volume Envelope (attack, decay, release with Step and Delay, and Sustain length); Vibrato (Wait, Step, Depth); Pitch Bend (Rate); Portamento (Speed); Arpeggio Table (8 steps); and for synthetic sounds the Sound Table (48-byte sequence) with Synth Table Delay.
 
-EDIT GENERATOR (EDIT G):
-~~~~~~~~~~~~~~~~~~~~~~~~
+## Sound table (synthetic sounds)
 
-   Set speed     : The first byte in your phase list is usual
-                   the speed byte, but you can change the speed
-                   anywere in your list. To set the speed, just
-                   add $80 to the speed you want.
+The first byte of the phase list is usually the speed byte, but speed can be changed anywhere in the list by adding $80 to the wanted speed (speed 6 is written $86; usable values $80 to $FE). A value $00 to $0F selects the waveform number to play. $FF ends the list, and the following byte is the byte number to repeat from (counted from $00). Do not repeat from the byte that holds the $FF.
 
-                   Example: If speed = 6 the write $86.
+Samples can be up to 10000 bytes. A sample that should loop was prepared in the original workflow as an IFF file.
 
-                   You can use the values from $80 - $FE, and
-                   $80 = fast.
+## Sound design tip from the original manual
 
-   Change waveform:
-                   Use a value from $00 - $0F. This byte holds the
-                   waveform number you want to play.
+To make a sound in the style of C64 sounds, start with one waveform, copy it to another waveform, make a tiny change, copy that again, and continue until you have 8 to 16 different waveforms. Then switch between these waveforms in the sound table. Whether DEViLBOX offers a waveform drawing view for Delta Music 1 instruments is not confirmed; the Delta Music 2 editor does have one (see Delta Music 2).
 
-   Repeat        : When you reach the end of your list, you have
-                   to tell the player to repeat. This you do by
-                   writing $FF, and the following byte holds the
-                   bytenumber to repeat from (starting from $00).
+## Original author's note
 
-   WARNING       : Do NOT repeat from the byte which holds the $FF
-                   The computer will repeat itself forever. The
-                   only way to stop it, is by reseting your
-                   computer, and load the file "RERUN".
-
-
-DRAW A WAVEFORM:
-~~~~~~~~~~~~~~~~
-                   You draw your waveform by using the mouse,
-                   and you choose which waveform by clicking
-                   at the phase number.
-
-
-LOAD A SOUND:
-~~~~~~~~~~~~~
-
-                   Below the directory, there is a sound-list.
-                   Choose the instrument a click on LOAD.
-
-                   To change this list read SOUND-LIST EDITOR.
-
-   Samples:        You can load samples up to 10000 byte.
-                   If you want to loop a sample, then use Audio Master 2,
-		   and save it as an IFF file.
-
-
-SAVE A SOUND:
-~~~~~~~~~~~~~
-
-                   To save a sound, just click on SAVE SOUND.
-    
-                   PS. remember to insert the new name in
-                       the SOUND-LIST.
-
-		   To change the SOUND-LIST read SOUND-LIST.
-
-
-SOUND-LIST:
-~~~~~~~~~~~
-    
-		   To edit in this list, just use a text editor or the
-	           the CLI command ED, and load the file "SOUND-LIST".
-	           You may use max. 18 letters per. each line, and
-		   remember to write to diskname too.
-
-		   Example:    ST-01:COOL BASS
-		               ST-03:DRUM 2
-			       ST-02:STRING 2
-
-
-FUNCTIONS KEYS:
-~~~~~~~~~~~~~~~
-
-   F1  = Use octave 1 & 2
-   F2  = Use octave 3 & 4
-   F3  = Use octave 5 & 6
-   F4  = Copy block to buffer
-   F5  = Copy buffer to block
-   F6  = Copy waveform to buffer
-   F7  = Copy buffer to waveform
-   F8  = Fast play
-   F9  = Stop
-   F10 = Play
-
-
-A LITTLE HELP:
-~~~~~~~~~~~~~~
-
-   To make a cool sound (like C64 sounds). First draw a starting
-   waveform. Then copy it to another waveform. Then you make a tiny 
-   little changes in it. Copy it to another waveform, and that you
-   do until you 8-16 different waveforms.
-   Then you just have to change between these waveforms in the generator.
-
-
-ADDITIONAL NOTES:
-~~~~~~~~~~~~~~~~~
-
-   IF THE PROGRAM BY ANY CHANCE GETS STUCKED, THEN TRY PRESSING THE
-   LEFT AMIGA KEY + B, AT THE SAME TIME !!!!!
-
+Bent Nielsen wrote the editor for his own use, released it because he found Future Composer a little lame (it cannot draw waveforms), and offered the editor source code to anyone who wanted to make a better version.

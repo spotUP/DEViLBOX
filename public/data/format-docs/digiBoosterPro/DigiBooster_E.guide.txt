@@ -1,0 +1,305 @@
+# DigiBooster Pro in DEViLBOX
+
+DigiBooster Pro (version 2.19, 1998) was an Amiga tracker by APC&TCP, Andreas Magerl. Its native module format is DBM (DBM0). DEViLBOX loads .dbm files (and dbm.name files), plays them and shows them in the normal tracker pattern grid. The song can be exported back to a native DBM file from the hamburger menu export dialog.
+
+## Working in DEViLBOX
+
+Load a module through the hamburger menu or by dropping the file on the page. Notes, instruments and effects are edited in the pattern grid. Instruments and samples are edited in the standard instrument and sample editors; DigiBooster Pro is a sample-only format in DEViLBOX (no synthesis). Loop mode forward or ping-pong from the instrument flags is read on import.
+
+The original program (requirements, AHI audio modes, sound-card advice, registration, copy protection, benchmarks, MP3 sample import, TB-303 emulator, HD rendering, the sampler, DeliTracker and EaglePlayer support) is not part of DEViLBOX and is not described here. The volume and panning envelope hunks (VENV, PENV) are not shown in the pattern grid; whether DEViLBOX plays or edits the envelopes is not confirmed. The DSP echo effects (V, W, X, Y, Z) have no tracker-grid equivalent and are kept as raw DBM commands so the cell survives export.
+
+## Effects
+
+The pattern grid shows these DBM effects as the standard tracker effects: arpeggio, portamento up and down, tone portamento, vibrato, tone portamento with volume slide, vibrato with volume slide, tremolo, panning, sample offset, volume slide, position jump, set volume, pattern break, extended (E) commands, speed and tempo, global volume (G), global volume slide (H), key off (K), set envelope position (L) and panning slide (P). The Oxx, Sxx and other commands of the original list that the importer does not map are shown as empty cells; this list was checked against the importer's effect table, not against playback of each effect.
+
+Two effect commands per line are possible in the format, for example sample offset 9xx together with vibrato 4xx.
+
+Original effect list ((*) = if the parameter is zero, the last nonzero parameter is used):
+
+      Digi Booster has almost fifty effects. All Pro Tracker effects are
+      supported (without EFx).
+
+      (*) = If the command parameter is zero, the last nonzero parameter will
+      be used.
+
+      0xx     Arpeggio
+      1xx (*) Portamento up
+      1Fx (*) Fine Portamento up
+      2xx (*) Portamento down
+      2Fx (*) Fine Portamento down
+      3xx (*) Glissando
+      4xx (*) Vibrato
+      5xx (*) Tone portamento+Volume slide
+      5xF (*) Tone portamento+Fine Volume slide up
+      5Fx (*) Tone portamento+Fine Volume slide down
+      6xx (*) Vibrato+Volume slide
+      6xF (*) Vibrato+Fine Volume slide up
+      6Fx (*) Vibrato+Fine Volume slide down
+      8xx     Set panning
+      9xx (*) Sample offset
+      Axx (*) Volume slide
+      AxF (*) Fine volume slide up
+      AFx (*) Fine volume slide down
+      Bxx     Position jump
+      Cxx     Set volume
+      Dxx     Pattern break
+
+      E00     Low pass filter on
+      E01     Low pass filter off
+      E1x     Fine portamento up
+      E2x     Fine portamento down
+      E3x     Play from backward
+      E40     Turn off sound in channel
+      E5x     Turn on/off channel
+      E6x     Set loop begin/loop
+      E7x     Set offset
+      E8x     Set panning
+      E9x     Retrig note
+      EAx     Fine volume slide up
+      EBx     Fine volume slide down
+      ECx     Note cut
+      EDx     Note delay
+      EEx     Pattern delay
+
+      Fxx     Set tempo/BPM
+      Gxx     Set global volume
+      Hxx (*) Global volume slide
+      K00     Key off
+      Lxx     Set envelope position
+      Oxx (*) Sample offset slide
+      Pxx (*) Panning slide
+      Sxx     Set Real BPM
+
+      The commands listed below are DSP echo commands of the original program
+      (they needed the echo option of the AHI audio driver):
+
+      V00     Turn DSP echo on in channel
+      V01     Turn DSP echo off in channel
+      V10     Turn DSP echo on in all channels
+      V11     Turn DSP echo off in all channels
+              Default is: echo turned off in all channels.
+
+      Wxx     Echo delay. It is a value between 00 and ff, and defines
+              time of delay. 01 means that sound will be delayed
+              2 ms (0.02) of second.
+              Default is: W40 - 128 miliseconds ; 0.128 sec.
+
+      Xxx     Echo Feedback. It is a value between 00 and ff, and defines
+              how much of the delayed signal should be feed back to the delay
+              stage. Setting this to 0 gives a delay effect, otherwise echo.
+
+## Exporting to MOD or XM (original program)
+
+DigiBooster Pro could also save MOD and XM. The limits it listed are kept here for reference:
+
+	- MOD - old Pro Tracker and Fast Tracker 1.x (pc) module format
+
+	- XM - very popular Fast Tracker 2.x (pc) format
+
+We  advice to save modules in DBM because it's a very flexible and most
+expanded  music  format.   It is supported by all most known players on
+Amiga platform.
+
+When  you  intend  to  export  mods  in  MOD  or  XM  format  there are
+restrictions you must obey.
+
+        MOD format has following limitations:
+
+        - max 32 channels
+        - max 31 samples
+        - max sample length is 128K
+        - max number of patterns is 100
+        - pattern length is 64 positions
+        - only one command per line
+        - no envelopes
+        - no DSP effects
+        - three octaves
+        - no 16 bit samples
+        - only one song
+        - and more...
+
+        XM format has following limitations:
+  
+        - max number of channels is 32
+        - max number of song positions is 256
+        - there's only two commands per line  and one of them is volume
+          command only
+        - you can't save DSP echo parameters
+        - XM doesn't support following commands:
+          Oxx (slide sample offset), Sxx (set real BPM), Vxx (activate
+          echo on channel), and Wxx, Yxx, Zxx which are DSP echo params
+        - only one song
+        - envelopes consist only 12 points and there is 1 sustain point
+
+DEViLBOX exports DigiBooster Pro modules as DBM through its native export; whether the export dialog offers MOD or XM export for them is not confirmed.
+
+## Instrument and sample model
+
+Instrument and sample are separate: several instruments can use the same sample with different finetune, volume, loop and envelopes. The editor of the original program allowed up to 256 samples, 1024 patterns and 1024 positions, up to 128 channels and 7 octaves; the file format allows up to 65535 samples, patterns and positions.
+
+## Envelopes (format description)
+
+
+An  instrument's  volume  or  panning  may  be defined by it's envelope
+curve.   An envelope curve consists of envelope points (in Digi Booster
+max.   number  of points is 32, max.  number of sustain points is 2 and
+max.  number of loops is 1).
+
+Each  envelope  point  has  two informations.  The vertical position of
+point  corresponds  to volume value (the range is:  0-64) - (in panning
+envelope  window  corresponds  to  paning  value  ; range -127 to 128).
+Horizontal position corresponds to a time (The range is:  0-350 ticks ;
+0-6 seconds).
+
+One  pixel  in  the envelope window corresponds to one player-tick.  If
+the BPM is 125, you'll consume 50 pixel/second.  The window's "size" is
+about 6 seconds.
+
+If  the  instrument  has a sustain point, the envelope will stop at the
+that point until a key-off note has been played.  If instrument has two
+sustain  points  the envelope will stop two times (it means you have to
+play  a  key-off  note two times).  Envelope loop works in the same way
+(to turn off loop you have to play a key off note).
+
+The  volume envelope window is the same like panning envelope, only one
+difference is a special new parameter in panning envelope window.  It's
+a  GENERAL  PAN.   This  parameter sets the general position in channel
+(-127 far left and 128 far right).
+
+Example:
+If  you  have a panning envelope which starts at down of the window and
+ends  at  far  up  the sound will slide from left to right.  Horizontal
+position of first point is 0 (BTW horizontal pos of 1st point is always
+0).   The  time  of  slide  from left to right is defined by horizontal
+positon of second point.
+
+
+## DBM file format (by Tomasz Piasta)
+
+DBM is Iff like format.  It means that module consists of hunks.  Each hunk
+has a 4 bytes identification and after that hunk length (LWORD - 4bytes).
+
+If  the  module  doesn't  consist  of  any  hunk, for example VENV - volume
+envelope  hunk  that  will  mean  this  module  doesn't use volume envelope
+effect.
+
+These hunks DBM module should always consits of: NAME, INFO, SONG, INST, PATT,
+SMPL
+
+----------------------------------------------------------------------------
+ Offset  Length
+----------------------------------------------------------------------------
+   0       4      |   ID "DBM0" - module identification
+   4       2      |   tracker version:
+                  |   eg. $0200 - version 2.00
+   6       2      |   reserved
+----------------------------------------------------------------------------
+   8       4      |   ID "NAME" - module name hunk identification
+  +4       4      |   hunk length
+  +8      44      |   mod name
+----------------------------------------------------------------------------
+  ???      4      |   ID "INFO" 
+  +4       4      |   hunk length
+  +8       2      |   number of instruments in module
+ +10       2      |   number of samples in module
+ +12       2      |   number of songs in module
+ +14       2      |   number of patterns in module
+ +16       2      |   number of channels
+----------------------------------------------------------------------------
+  ???      4      |   ID "SONG" - songs hunk identification
+  +4       4      |   hunk length
+ +12      44      |   song name 
+ +56       2      |   number of orders for this song
+ +58      ???     |   order list (words) NOTE: Each order list can use
+                  |                            the same numbers of patterns.
+----------------------------------------------------------------------------
+  ???      4      |   ID "INST" - instruments hunk identification
+  +4       4      |   hunk length
+  +8      30      |   instrument name
+ +38       2      |   sample number used in this instrument
+ +40       2      |   instrument volume
+ +42       4      |   instrument finetune (stored in HZ)
+ +46       4      |   instrument repeat start
+ +50       4      |   instrument repeat length
+ +54       2      |   general panning (0-256)
+ +56       2      |   flags:
+                  |                        bit 0 set - forward loop uesd
+                  |                        bit 1 set - ping pong loop uesd
+----------------------------------------------------------------------------
+  ???      4      |   ID "PATT" - patterns hunk identification
+  +4       4      |   hunk length
+  +8       2      |   number of positions (rows) in pattern
+ +10       4      |   size of packed data
+ +14      ???     |   packed pattern data
+----------------------------------------------------------------------------
+  ???      4      |   ID "SMPL" - samples hunk identification
+  +4       4      |   hunk length
+  +8       4      |   flags:
+                  |                        bit 0 set - 8 bit sample
+                  |                        bit 1 set - 16 bit sample
+                  |                        bit 2 set - 32 bit sample
+ +12       4      |   sample length
+ +16      ???     |   sample data (unsigned)
+----------------------------------------------------------------------------
+  ???      4      |   ID "VENV" - volume envelopes hunk identification
+  +4       4      |   hunk length
+  +8       2      |   how many volume envelope tables does this hunk contain
+ +10       2      |   to which instrument this volume envelope data belongs
+ +12     134      |   volume envelope data
+----------------------------------------------------------------------------
+
+                        --------------------------
+                        Volume Envelope structure:
+                        --------------------------
+
+Each volume envelope table takes 134 bytes.
+Max. number of points is 32.
+Max. number of sustain points is 2.
+Max. number of loops is 1.
+
+------------------------------------------------------------
+ Offset  Length
+------------------------------------------------------------
+ +0        1      |   type   bit 0: envelope on/off
+                  |          bit 1: 1st sustain on/off
+                  |          bit 2: envelope loop on/off
+                  |          bit 3: 2nd sustain on/off
+ +1        1      |   number of envelope points
+ +2        1      |   1st sustain point
+ +3        1      |   loop start point
+ +4        1      |   loop end point
+ +5        1      |   2nd sustain point
+ +6        1      |   reserved
+------------------------------------------------------------
+ +8        2      |   1st point time (in vblanks) 
++10        2      |   1st point volume (range: 0-64) 
++12        2      |   2nd point time (in vblanks) 
++14        2      |   2nd point volume (range: 0-64)
++16        2      |   ...
+------------------------------------------------------------
+
+                          ----------------------
+                          Packed pattern format:
+                          ----------------------
+
+If the byte is zero it means that you must skip to next position (row).
+
+If the byte is nonzero bits are interpreted as follows:
+
+    bit 0 set: Note follows (byte)
+    bit 1 set: Instrument number follows (byte)
+    bit 2 set: 1st effect type follows (byte)
+    bit 3 set: 1st effect parameter follows (byte)
+    bit 4 set: 1st effect type follows (byte)
+    bit 5 set: 1st effect parameter follows (byte)
+
+    Next byte is a channel number to which this data belongs.
+
+Example:
+
+    00 - skip to next pattern position
+    00 - skip to next pattern position
+    03 - byte is nonzero; the bit 0 and 1 is set; take note and instrument
+    24 - channel number to which following data belongs
+    81 - note (hex: $51 - this is a 5th octave and 1st note)
+    04 - instrument number

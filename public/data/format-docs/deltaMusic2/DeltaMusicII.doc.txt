@@ -1,75 +1,20 @@
-*****************************************************************
-***                                                           ***
-***                      DELTA MUSIC V2.2                     ***
-***                      ~~~~~~~~~~~~~~~~                     ***
-***                                                           ***
-***    Coding, GFX and ideas by :                             ***
-***                                                           ***
-***                          Bent "SHOGUN" Nielsen            ***
-***                          Kyradservej 19 B                 ***
-***                          8700 Horsens                     ***
-***                          Denmark                          ***
-***                     TLF. +45 75-601-868                   ***
-***                                                           ***
-*****************************************************************
-***  You will soon find out, that I'm better coder, then      ***
-***  a writer. But I hope you can understand just some of the ***
-***  boring stuff I'm writing in this DOC. If not, just call  ***
-***  or write to me !!!                                       ***
-***  If you're interested in improving this DOC, then please  ***
-***  contact me. You will of course get your credits for it ! ***
-*****************************************************************
+# Delta Music 2 in DEViLBOX
 
+Delta Music 2 (version 2.2 of the original program) was written by Bent "SHOGUN" Nielsen for the Amiga. DEViLBOX loads Delta Music 2 modules (.dm2), plays them, shows them in the normal tracker pattern grid and can export them back to the original format.
 
+## Working in DEViLBOX
 
-*  512KB GFX bug removed.
-*  Fastdir bug removed.
-*  Clear song, when loading a new one.
-*  More space for samples.
-*  BEGIN option in trackeditor, you can now start SONGPLAY in the 
-   middle of a song.
-*  Track position counter.
-*  PAL short help.  (THIS WAS MY IDEA, NOT GIZWIZ OF KEFRENS !!!)
-*  NTSC short help  (screen number 6).
+Load a module through the hamburger menu or by dropping the file on the page. Notes, instruments and effects are edited in the pattern grid. The selected instrument is edited in the instrument editor with these tabs: Envelope, Modulation, Table (synthetic sounds only) and Waveform (synthetic sounds with waveform data; the oscillator waveform can be drawn with click and drag). Export is in the hamburger menu export dialog and writes a native Delta Music 2 file with the edits applied.
 
+The original program's screens and keys (function keys, number-key screens, disk menu with FROM/TO/MODE loading, BEGIN counter, the NTSC and PAL help screens, DEL and HELP keys in the track editor) are not part of DEViLBOX. Whether the DEViLBOX export embeds the replayer as the original "final song" did is not confirmed.
 
+Use instrument $00 as a safe silent sound; the original manual notes that otherwise a small noise beep can be heard on replay.
 
-INSTRUCTIONS !!!!!!!!
-~~~~~~~~~~~~~~~~~~~~~
+## Song structure
 
-IMPORTENT NOTE:
-~~~~~~~~~~~~~~~
+Four channels with a track list per channel. The first byte of a track entry is the block number and the second byte is the transpose byte (the number of notes to add to or subtract from all notes in the block). The format allows up to 128 instruments and 8 samples of up to 64KB each. The original editor started with all C64 waveforms except sine as source waveforms for new instruments.
 
-   YOU HAVE TO USE INSTRUMENT $00 AS A SAFE ZERO SOUND, OTHERWISE
-   YOU WILL GET A LITTLE NOISE BEEP WHEN YOU REPLAY IT !!!
-
-
-
-Functions-keys:
-
-    F1  =  Octave 1 & 2
-    F2  =  Octave 3 & 4
-    F3  =  Octave 5 & 6
-    F4  =  Stop keyboard-play
-    F5  =  Start keyboard-play
-    F6  =  Decrease arpeggio number (useful for keyboard-play)
-    F7  =  Increase arpeggio number
-    F8  =  Fast songplay
-    F9  =  stop songplay
-    F10 =  start songplay
-
-Numbers keyboard:
-
-    1   =  Block and arpeggio editor
-    2   =  Track editor
-    3   =  Disk menu
-    4   =  Waveform editor
-    5   =  Sound editor
-    6   =  NTSC short help screen
-
-
-BLOCK EDITOR:
-~~~~~~~~~~~~~
+## Block data
 
     Block data :       C-5 00 00 00
                        |   |  |  |
@@ -77,18 +22,6 @@ BLOCK EDITOR:
                        |   | Effect number
                        |  Instrument number
                       Note  "---" = no note
-
-
-    Note :             This is the note you wishes to play.
-
-    Instrument # :     This is the instrument you wish to play the
-                       note with.
-
-    Effect number :    This number is a special effect you want to
-                       perform. (see the effect list !!!).
-
-    Effect data :      This byte holds the information for the effect.
-
 
 Effect list:
 
@@ -102,9 +35,9 @@ Effect list:
                        $07 = max. song volume (cool for volume fading)
                        $08 = channel arpeggio (for chords and fx)
 
+In the pattern grid these show as: speed (Fxx), bend up (1xx), bend down (2xx), portamento (3xx), channel volume (volume column), song volume (global volume) and arpeggio (the first two offsets of the table). The filter effect has no grid equivalent. A grid effect with no Delta Music 2 equivalent is skipped on export.
 
-ARPEGGIO EDITOR:
-~~~~~~~~~~~~~~~~
+## Arpeggio table
 
 What is arpeggio ???  Arpeggio is a table to play chords and complex
 sound FX with.
@@ -131,16 +64,9 @@ When you are finished, your list should look like this :
 
 00 03 07 0c 80
 
+## Instrument parameters
 
-SOUND EDITOR:
-~~~~~~~~~~~~~
-
-    Delta Music can handle up to 128 instruments. It's hard to
-    describe how it works, but you are a smart guy, so you figure it
-    out yourself.
-
-
-VOLUME:
+Volume:
 
     The volume table is build on  RATE, LEVEL, SUSTAIN.
 
@@ -151,7 +77,7 @@ VOLUME:
     Sustain :    how long to hold this volume, before next step.
 
 
-VIBRATOR:
+Vibrator:
 
     The vibrator table is build on  STEP, LENGTH, SUSTAIN.
 
@@ -162,23 +88,23 @@ VIBRATOR:
     Sustain :    how long to wait, before next step.
 
 
-BENDRATE:
+Bendrate:
 
     Increase or Decrease speed from note frequency.
 
 
-WAVEFORM LENGTH:
+Waveform length:
 
     This is the length of the waveforms/samples you're using.
 
 
-REPEAT AND REPEAT LENGTH:
+Repeat and repeat length:
 
     To loop a sample, use these. They work the same way as
     Soundtracker.
 
 
-WAVEFORM TABLE:
+Waveform table:
 
     This table is a list of different waveforms, which you want to
     change between, for this sound.
@@ -194,86 +120,18 @@ WAVEFORM TABLE:
     lowing byte is the loop position. (the byte number to loop to)
 
  
-MODE:
+Mode:
 
     There are two sound modes : sample and synthetic sound, and you
     choose between these by clicking on the mode icon.
-   
 
-WAVEFORM EDITOR:
-~~~~~~~~~~~~~~~~
+In DEViLBOX the volume table (5 entries: Speed, Level, Sustain) and the vibrato table (5 entries: Speed, Delay, Sustain) are on the Envelope and Modulation tabs together with Pitch Bend, and the 48-byte wavetable sequence is on the Table tab.
 
-    MIX RANGE :  mix buffer with chosen waveform.
+## Original program: waveform editor and loading
 
-    The rest speaks for itself, so you don't need instructions
-    for it.
+The original waveform editor had a MIX RANGE function that mixes a buffer with the chosen waveform. Loading in the original used FROM/TO/MODE fields (song; synthetic sound to instrument $00-$7F; sample to instrument and sample number $00-$07), and a final song could not be loaded back.
 
-
-TRACK EDITOR:
-~~~~~~~~~~~~~
-
-     The first byte in the track is the block number, and the second
-     byte is the tranpose byte.
-
-     Block number    :  This is just the block you wish to play.
-
-     Transpose byte  :  This byte holds the number of notes to sub or
-                        add to all notes in the block.
-
-
-BEGIN (BEG.):
-      
-     When you are composing a long tune, then you don't want to hear
-     the song from the begining. This you can avoid by setting the
-     BEG. to the position you want to start from.
-
- 
-SPECIAL KEYFUNCTIONS FOR TRACK-EDITOR:
-
-     RIGHT AMIGA KEY FOR FAST DEC. STEP.
-     RIGHT ALT KEY FOR FAST INC. STEP.
-     USE DEL KEY TO CUT IN TRACK.
-     USE HELP KEY TO INSERT IN TRACK.
-
-
-LOAD A FILE:
-~~~~~~~~~~~~
-
-    Here is a list of loading modes. You can't load a final song !!!!
-
-
-    Load a song            :   FROM = not used
-                               TO   = not used
-                               MODE = song
-
-    Load a synthetic sound :   FROM = instrument number ($00-$7F)
-                               TO   = not used
-                               MODE = sound
-
-    Load a sample          :   FROM = instrument number ($00-$7F)
-                               TO   = sample number ($00-$07)
-                               MODE = sound
-
- 
-SAMPLES:
-~~~~~~~~
-
-    With Delta Music you can play samples up to 64KB (65536 bytes).
-    You can have up to 8 different samples ......
-
-    Read also about SOUND EDITOR .....
-
-
-C64 SOUNDS:
-~~~~~~~~~~~
-
-    All C64 waveforms, except sinus waveforms, are presented in the
-    editor when you load it, so it should not be to hard to create
-    new instruments ....
-
-
-REPLAYER, FINAL SONG & SOUND FX:
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+## Original program: replayer, final song and sound effects
 
     When you're finished with your music piece, and you want to use
     it in your latest demo, then save it as FINAL SONG.
