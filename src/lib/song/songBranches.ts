@@ -575,9 +575,23 @@ export async function loadSongFile(file: File, options: FileLoadOptions, preRead
       return { success: false, error: 'No patterns found in TD-3 file' };
     }
 
+    // X.dbi given together with X.seq (a multi-file drop) is the pattern's 303 sound. The browser cannot read
+    // neighbour files on disk: only files the person handed over together count.
+    const sidecarName = file.name.replace(/\.(sqs|seq)$/i, '.dbi').toLowerCase();
+    const sidecarBuf = [...(options.companionFiles ?? [])].find(([name]) => (name.split('/').pop() ?? '').toLowerCase() === sidecarName)?.[1];
+    const { importInstrument } = await import('@/lib/export/exporters');
+    const sidecar = sidecarBuf ? (await importInstrument(new File([sidecarBuf], sidecarName)))?.instrument : undefined;
+
     // Find or create TB-303 instrument
     let tb303Instrument: InstrumentConfig;
-    if (options.preserveInstruments) {
+    if (sidecar && replaceSong) {
+      tb303Instrument = { ...sidecar, id: 1 };
+    } else if (sidecar) {
+      // id 0 asks addInstrument for a free slot (the id saved in the .dbi would replace the instrument there).
+      const id = addInstrument({ ...sidecar, id: 0 });
+      if (id === undefined) return { success: false, error: `No free instrument slot for ${sidecar.name}` };
+      tb303Instrument = { ...sidecar, id };
+    } else if (options.preserveInstruments) {
       const existing = useInstrumentStore.getState().instruments.find(i => i.synthType === 'TB303');
       if (existing) {
         tb303Instrument = existing;

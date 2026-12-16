@@ -61,7 +61,8 @@ function isSupportedFile(filename: string): boolean {
  */
 async function pickMainFile(files: File[]): Promise<File | undefined> {
   // An .sfz drop carries its .wav samples, which are supported files too: the .sfz is the main file
-  const byName = files.find((f) => /\.sfz$/i.test(f.name)) ?? files.find((f) => isSupportedFile(f.name) && !isCompanionOnly(f.name));
+  // A TD-3 .seq/.sqs drop carries its .dbi sidecar: the pattern is the main file, never the instrument
+  const byName = files.find((f) => /\.sfz$/i.test(f.name)) ?? files.find((f) => /\.(seq|sqs)$/i.test(f.name)) ?? files.find((f) => isSupportedFile(f.name) && !isCompanionOnly(f.name));
   if (byName) return byName;
   for (const f of files) {
     if (isCompanionOnly(f.name)) continue;

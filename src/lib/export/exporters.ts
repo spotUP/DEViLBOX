@@ -406,6 +406,12 @@ export function exportSFX(
   saveAs(blob, filename);
 }
 
+/** The .dbi file text for one instrument: the one writer every .dbi (instrument export, TD-3 sidecar) uses. */
+export function instrumentToDbiJson(instrument: InstrumentConfig, prettify = false): string {
+  const instrumentData: InstrumentExport = { format: 'devilbox-instrument', version: APP_VERSION, instrument };
+  return prettify ? JSON.stringify(instrumentData, null, 2) : JSON.stringify(instrumentData);
+}
+
 /**
  * Export single instrument for sharing
  */
@@ -413,17 +419,7 @@ export function exportInstrument(
   instrument: InstrumentConfig,
   options: ExportOptions = {}
 ): void {
-  const instrumentData: InstrumentExport = {
-    format: 'devilbox-instrument',
-    version: APP_VERSION,
-    instrument,
-  };
-
-  const json = options.prettify
-    ? JSON.stringify(instrumentData, null, 2)
-    : JSON.stringify(instrumentData);
-
-  const blob = new Blob([json], { type: 'application/json' });
+  const blob = new Blob([instrumentToDbiJson(instrument, options.prettify)], { type: 'application/json' });
   const filename = `${sanitizeFilename(instrument.name)}.dbi`;
 
   saveAs(blob, filename);

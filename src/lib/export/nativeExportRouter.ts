@@ -434,8 +434,11 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
   // in its source slot (the loader's base octave 2). shortcut: TS writer, the WASM-importer rule gap is in the ledger.
   { id: 'td3', matches: (s) => !!s.td3FileData,
     run: async (s, baseName) => {
-      if (!gridIsEdited(s.patterns)) return { data: new Uint8Array(s.td3FileData!.slice(0)), filename: `${baseName}.seq`, warnings: [] };
-      const { exportTD3PatternToSeq } = await import('./TD3PatternExporter');
+      const { exportTD3PatternToSeq, td3SidecarDbi } = await import('./TD3PatternExporter');
+      // X.dbi beside X.seq carries the 303 sound; the .seq bytes stay what the hardware reads.
+      const dbi = td3SidecarDbi(s.patterns.flatMap((p) => p.channels[0]?.rows ?? []), s.instruments, baseName);
+      const companions = dbi ? [dbi] : undefined;
+      if (!gridIsEdited(s.patterns)) return { data: new Uint8Array(s.td3FileData!.slice(0)), filename: `${baseName}.seq`, warnings: [], companions };
       const { trackerPatternToTD3Steps } = await import('@/midi/sysex/TD3PatternTranslator');
       // Each pattern goes back into the source slot it was read from (Pattern.td3Slot); the import skips empty
       // slots, so the source bytes of every slot no pattern claims are kept. Patterns without a source slot
@@ -476,7 +479,7 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
       if (srcCount > 0) data.set(src.subarray(0, 32 + srcCount * 114), 0);
       else data.set(files[0].subarray(0, 32), 0);
       files.forEach((f, i) => data.set(f.subarray(32, 146), 32 + slots[i] * 114));
-      return { data, filename: `${baseName}.seq`, warnings };
+      return { data, filename: `${baseName}.seq`, warnings, companions };
     } },
   // MIDI: an unedited song is its source bytes; an edited grid goes through the MIDI writer.
   { id: 'midi', matches: (s) => !!s.midiFileData,

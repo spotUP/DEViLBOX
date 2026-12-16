@@ -4,6 +4,8 @@
  */
 
 import type { TD3PatternData } from '@/midi/types';
+import type { InstrumentConfig } from '@typedefs/instrument';
+import { instrumentToDbiJson } from './exporters';
 
 /**
  * Encode 16 bits into 4 nibbled bytes (Behringer format)
@@ -139,4 +141,13 @@ function writeRecord(buffer: Uint8Array, data: TD3PatternData, keepUnused: boole
   buffer.set(encodeNibbledBits(restBits), dataOffset + 106);
   
   return buffer;
+}
+/**
+ * The X.dbi sidecar written next to X.seq/X.sqs: the instrument the pattern's notes play, with every 303 knob,
+ * waveform and Devil Fish setting (a .seq holds only steps). Null when no cell names an instrument the song has.
+ */
+export function td3SidecarDbi(rows: ReadonlyArray<{ instrument?: number }>, instruments: readonly InstrumentConfig[], baseName: string): { name: string; data: Uint8Array } | null {
+  const id = rows.find((r) => (r.instrument ?? 0) > 0)?.instrument;
+  const inst = instruments.find((i) => i.id === id);
+  return inst ? { name: `${baseName}.dbi`, data: new TextEncoder().encode(instrumentToDbiJson(inst)) } : null;
 }

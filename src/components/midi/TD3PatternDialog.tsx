@@ -24,7 +24,7 @@ import { parseTD3File } from '../../lib/import/TD3PatternLoader';
 import type { TD3PatternData, MIDIMessage } from '../../midi/types';
 import type { TrackerCell } from '@typedefs/tracker';
 import * as FileSaver from 'file-saver';
-import { exportTD3PatternToSeq } from '../../lib/export/TD3PatternExporter';
+import { exportTD3PatternToSeq, td3SidecarDbi } from '../../lib/export/TD3PatternExporter';
 import { Button } from '../ui/Button';
 
 interface TD3PatternDialogProps {
@@ -201,7 +201,10 @@ export const TD3PatternDialog: React.FC<TD3PatternDialogProps> = ({ isOpen, onCl
     try {
       const bytes = exportTD3PatternToSeq(patternData);
       const blob = new Blob([bytes.buffer as ArrayBuffer], { type: 'application/octet-stream' });
-      FileSaver.saveAs(blob, `td3-pattern-${formatPatternLocation(selectedGroup, selectedPattern).replace(' ', '')}.seq`);
+      const baseName = `td3-pattern-${formatPatternLocation(selectedGroup, selectedPattern).replace(' ', '')}`;
+      FileSaver.saveAs(blob, `${baseName}.seq`);
+      const dbi = td3SidecarDbi(cells, useInstrumentStore.getState().instruments, baseName);
+      if (dbi) FileSaver.saveAs(new Blob([dbi.data.buffer as ArrayBuffer], { type: 'application/json' }), dbi.name);
       
       setSendResult({
         success: true,

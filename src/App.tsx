@@ -1209,11 +1209,17 @@ function App() {
         {/* TD-3 pattern import dialog (replace/append choice) */}
         <ImportTD3Dialog
           isOpen={!!pendingTD3File}
-          onClose={() => useUIStore.getState().setPendingTD3File(null)}
+          onClose={() => { useUIStore.getState().setPendingTD3File(null); useUIStore.getState().setPendingCompanionFiles([]); }}
           initialFile={pendingTD3File}
           onImport={async (file, replacePatterns) => {
             useUIStore.getState().setPendingTD3File(null);
-            const result = await loadFile(file, { replacePatterns });
+            // Files dropped with the .seq (its .dbi sidecar) wait in the store while the dialog asks.
+            const dropped = useUIStore.getState().pendingCompanionFiles;
+            useUIStore.getState().setPendingCompanionFiles([]);
+            const companionFiles = dropped.length > 0
+              ? new Map(await Promise.all(dropped.map(async (cf) => [companionRelativeName(file, cf), await cf.arrayBuffer()] as const)))
+              : undefined;
+            const result = await loadFile(file, { replacePatterns, companionFiles });
             if (result.success === true) notify.success(result.message);
             else if (result.success === false) reportLoadFailure(result.error || 'Could not load file');
           }}
