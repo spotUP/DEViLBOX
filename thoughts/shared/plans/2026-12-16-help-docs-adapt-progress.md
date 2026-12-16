@@ -168,19 +168,19 @@ Tick each doc with its commit hash.
 - [x] organya/help.utf8.txt (organya) rewritten in English for DEViLBOX (batch 20), same text as help.txt
 - [x] paulRobotham/paulRobotham.md.txt (paulRobotham) no change: derived from DEViLBOX source
 - [x] paulShields/paulShields.md.txt (paulShields) no change: derived from DEViLBOX source
-- [ ] paulSummers/paulSummers.md.txt (paulSummers)
-- [ ] piyoPiyo/piyoPiyo.md.txt (piyoPiyo)
-- [ ] plm/Disorder Tracker 2 (.plm).txt (plm)
-- [ ] preTracker/PreTracker Help.txt (preTracker)
-- [ ] psm/Protracker Studio 16 (.ps16).txt (psm)
-- [ ] psm/Protracker Studio Module (.psm).txt (psm)
-- [ ] psm/psm-format.txt (psm)
-- [ ] pt36/Protracker 2.3A & miscellaneous info (.mod).txt (pt36)
-- [ ] pt41/PT41_FORMAT.md.txt (pt41)
-- [ ] ptm/Polytracker v2.03 (.ptm).txt (ptm)
-- [ ] pumaTracker/PumaTracker.doc.txt (pumaTracker)
-- [ ] quadraComposer/QuadraComposer.txt (quadraComposer)
-- [ ] quartet/Quartet ST.txt (quartet)
+- [x] paulSummers/paulSummers.md.txt (paulSummers) no change: derived from DEViLBOX source
+- [x] piyoPiyo/piyoPiyo.md.txt (piyoPiyo) no change: derived from DEViLBOX source
+- [x] plm/Disorder Tracker 2 (.plm).txt (plm) no change: pure file spec
+- [x] preTracker/PreTracker Help.txt (preTracker) rewritten for DEViLBOX (batch 21): Windows install, EXE export, keyboard shortcuts marked reference only; Clone Wave/Allow 9xx controls unverified
+- [x] psm/Protracker Studio 16 (.ps16).txt (psm) no change: pure file spec
+- [x] psm/Protracker Studio Module (.psm).txt (psm) no change: pure file spec
+- [x] psm/psm-format.txt (psm) no change: pure file spec
+- [x] pt36/Protracker 2.3A & miscellaneous info (.mod).txt (pt36) no change: format notes, no program instructions
+- [x] pt41/PT41_FORMAT.md.txt (pt41) no change: format and playback semantics derived from PT 4.1 source
+- [x] ptm/Polytracker v2.03 (.ptm).txt (ptm) no change: pure file spec
+- [x] pumaTracker/PumaTracker.doc.txt (pumaTracker) rewritten for DEViLBOX (batch 21): Atari editor marked not available, instrument sequences and effects kept; order-list offsets unverified
+- [x] quadraComposer/QuadraComposer.txt (quadraComposer) no change: format notes
+- [x] quartet/Quartet ST.txt (quartet) no change: format notes
 - [ ] richardJoseph/Richard Joseph Player (.sng, .ins).txt (richardJoseph)
 - [ ] robHubbardST/robHubbardST.md.txt (robHubbardST)
 - [ ] rtm/Real Tracker v1.12 (.rtm).txt (rtm)
