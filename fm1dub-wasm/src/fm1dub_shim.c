@@ -101,12 +101,14 @@ static void post_set(int p, int v)
  * and the stab's throw (stab_fire's throw_it). They are params after the engine's own (index P_NPARAMS + SP_*, in
  * hundredths), so a song's automation lane sets them on an instrument the way it sets a knob. The tracker plays the
  * voices outside Song mode, where song_tick and the arc never run: refill puts the values back before each render.
- * Depth -1 (the default) leaves sl_ds to the engine (the Motion knob's depth). */
-enum { SP_CO, SP_WET, SP_NTHR, SP_ARC, SP_DEPTH, SP_THROW, SP_N };
+ * Depth -1 (the default) leaves sl_ds to the engine (the Motion knob's depth). Song Throw Level (ours, not amb.c's)
+ * scales a throw's st_throw (its echo send, feedback and second head): 100, the default, is the firmware's throw. */
+enum { SP_CO, SP_WET, SP_NTHR, SP_ARC, SP_DEPTH, SP_THROW, SP_TLEVEL, SP_N };
 static const struct { const char *name; int lo, hi, def; } SP[SP_N] = {
     {"Song Cutoff", -100, 100, 0}, {"Song Echo Send", 0, 200, 100}, {"Song Noise Echo", 0, 100, 0},
-    {"Song Arc", -100, 100, 0}, {"Song Arc Depth", -1, 200, -1}, {"Song Throw", 0, 1, 0}};
-static int sp_val[SP_N] = {0, 100, 0, 0, -1, 0};
+    {"Song Arc", -100, 100, 0}, {"Song Arc Depth", -1, 200, -1}, {"Song Throw", 0, 1, 0},
+    {"Song Throw Level", 0, 100, 100}};
+static int sp_val[SP_N] = {0, 100, 0, 0, -1, 0, 100};
 static int sp_set;                               /* a Song param was set: refill applies them (a generator never) */
 static void sp_apply(void)
 {
@@ -268,6 +270,7 @@ void fm1dub_note_on(int voice, int note, int velocity)
             stab[i].note = (uint8_t)(n < 0 ? 0 : n > 127 ? 127 : n);
         }
         stab_fire(vel, sp_val[SP_THROW]);   /* (the song's throw: Song Throw on) */
+        if (sp_val[SP_THROW] && st_throw == 1.0f) st_throw = (float)sp_val[SP_TLEVEL] * 0.01f;
         break;
     }
     case VO_PING1: case VO_PING2: case VO_PING3: case VO_PING4:

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fm1DubSongToTracker } from '../writeFm1DubSong';
+import { fm1DubSongToTracker, FM1DUB_THROW_LEVEL } from '../writeFm1DubSong';
 import { FM1DUB_EV, type Fm1DubEvent, type Fm1DubWasmData } from '@/engine/fm1dub/fm1dubWasm';
 
 // 120 BPM: one 16th-note row is 5512.5 frames, one tick (speed 6) 918.75
@@ -8,9 +8,10 @@ const data = {
   params: [{ name: 'Tempo', min: 40, max: 200, def: 120 }, { name: 'Chord Cutoff', min: -50, max: 50, def: 0 },
     { name: 'Song Cutoff', min: -100, max: 100, def: 0 }, { name: 'Song Echo Send', min: 0, max: 200, def: 100 },
     { name: 'Song Noise Echo', min: 0, max: 100, def: 0 }, { name: 'Song Arc', min: -100, max: 100, def: 0 },
-    { name: 'Song Arc Depth', min: -1, max: 200, def: -1 }, { name: 'Song Throw', min: 0, max: 1, def: 0 }],
+    { name: 'Song Arc Depth', min: -1, max: 200, def: -1 }, { name: 'Song Throw', min: 0, max: 1, def: 0 },
+    { name: 'Song Throw Level', min: 0, max: 100, def: 100 }],
   paramText: () => '', generate: async () => ({ events: [], frames: 0 }),
-  pieces: [{ name: 'Test', params: [120, 10, 0, 100, 0, 0, -1, 0], pool: 0 }],
+  pieces: [{ name: 'Test', params: [120, 10, 0, 100, 0, 0, -1, 0, 100], pool: 0 }],
   index: { tempo: 0, root: 0, mode: 0, songMode: 0, intro: 0, main: 0, outro: 0, chordCutoff: 1, songFirst: 2 },
 } as unknown as Fm1DubWasmData;
 const ev = (time: number, kind: number, note: number, vel: number, arg = 0): Fm1DubEvent => ({ time, kind, note, vel, arg });
@@ -83,7 +84,7 @@ describe('fm1DubSongToTracker', () => {
       frames: 64 * ROW,
       events: [ev(32, FM1DUB_EV.param, 1, 0, -8), ev(ROW * 8, FM1DUB_EV.param, 1, 0, 15), ev(ROW, FM1DUB_EV.chord, 60, 127)],
     }, 't');
-    const curves = song.extras?.automation ?? [];
+    const curves = (song.extras?.automation ?? []).filter((c) => c.parameter === 'fm1dub.1');
     expect(curves).toHaveLength(song.patterns[0]!.channels.length);
     expect(curves[0]).toMatchObject({ channelIndex: 0, parameter: 'fm1dub.1', mode: 'steps', patternId: 'fm1dub-0' });
     // -8 then 15 on the -50..+50 knob
@@ -106,6 +107,11 @@ describe('fm1DubSongToTracker', () => {
     expect(of(7)[0]!.points).toEqual([{ row: 0, value: 0 }, { row: 2, value: 1 }, { row: 6, value: 0 }]);
     expect(of(4).map((c) => c.channelIndex)).toEqual([11]);
     expect(of(4)[0]!.points).toEqual([{ row: 0, value: 0 }, { row: 40, value: 0.5 }]);
+    // the tamed throw: Song Throw Level at FM1DUB_THROW_LEVEL (under the firmware's 100) on the chord channel only
+    expect(FM1DUB_THROW_LEVEL).toBeGreaterThan(0);
+    expect(FM1DUB_THROW_LEVEL).toBeLessThan(100);
+    expect(of(8).map((c) => c.channelIndex)).toEqual([0]);
+    expect(of(8)[0]!.points).toEqual([{ row: 0, value: FM1DUB_THROW_LEVEL / 100 }]);
   });
 
   it('writes a fader move during a held note as a volume cell, and none past the note\'s OFF', () => {

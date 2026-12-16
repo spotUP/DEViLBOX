@@ -31,7 +31,8 @@
  * automation lanes `fm1dub.<index>`, which the channel's instrument (every channel names its own) applies to its
  * engine before the row's notes. The Song params (index.songFirst on) are the engine's song terms as knobs:
  * - Song Cutoff (song_co, the intro's filter opening) and Song Throw (a stab thrown into the echo, per stab: the
- *   machine's own throws and the outro's) on the chord channels.
+ *   machine's own throws and the outro's) and Song Throw Level (ours: the throw's echo scaled, written at
+ *   FM1DUB_THROW_LEVEL so a throw lands ~6 dB over an unthrown stab, not the firmware's 9-13) on the chord channels.
  * - Song Noise Echo (song_nthr, the outro's noise into the echo) on the Noise channel.
  * - Song Echo Send (song_wet), Song Arc and Song Arc Depth (arc and its depth sl_ds: the chord filter, reverb send,
  *   cloud density, echo colour, wow) on every channel.
@@ -75,7 +76,9 @@ const ALL_LANES = LANES.map((_, l) => l);
 /** The lanes a parameter move reaches, by its offset from the first Song param (cutoff, echo send, noise echo, arc,
  * arc depth, throw; below 0 a glide's knob) */
 const paramLanes = (song: number): readonly number[] =>
-  song === 0 || song === 5 ? [LANE.chord] : song === 2 ? [LANE.noise] : ALL_LANES;
+  song === 0 || song === 5 || song === 6 ? [LANE.chord] : song === 2 ? [LANE.noise] : ALL_LANES;
+/** The generator's Song Throw Level (hundredths of the firmware's throw; 100 = the firmware) */
+export const FM1DUB_THROW_LEVEL = 40;
 const EFFECT_E = 0xe;
 const NOTE_DELAY = 0xd0;
 
@@ -157,6 +160,9 @@ export function fm1DubSongToTracker(data: Fm1DubWasmData, piece: number, song: F
     m[row] = value;
   };
   const throwParam = data.index.songFirst + 5;
+  // Song Throw Level (songFirst + 6, ours): the firmware's throw peaks 9-13 dB over an unthrown stab; 40 puts it ~6 dB
+  // over (offline, piece 1 seed 11, chord voice, 16-row peak). One lane point, editable like the Throw lane.
+  move(data.index.songFirst + 6, 0, FM1DUB_THROW_LEVEL);
   for (const e of events) {
     const row = nearest(e.time);
     switch (e.kind) {
