@@ -53,6 +53,7 @@ import { openUserSong } from '@/lib/song/openUserSong';
 import { useSongLoadStore } from '@/stores/useSongLoadStore';
 import { clearSavedProject } from '@hooks/useProjectPersistence';
 import { saveSong } from '@lib/export/songSave';
+import { saveAs } from '@engine/keyboard/commands/file';
 import { useHistoryStore } from '@stores/useHistoryStore';
 import { exportCurrentPatternToDb303 } from '@lib/import/Db303PatternConverter';
 import { useAIStore } from '@stores/useAIStore';
@@ -528,6 +529,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
   const noGridReason = caps.reason('pattern-grid') ?? undefined;
   const panelsMenuItems = usePanelsMenuItems('tracker');
   const hamburgerMenuItems: MenuItemType[] = [
+    { id: 'save-as', label: 'Save As...', icon: <FileUp size={14} />, shortcut: '⌘⇧S', onClick: () => { saveAs(); } },
     { id: 'export', label: 'Export', icon: <FileUp size={14} />, shortcut: '⌘⇧E', onClick: () => onShowExport?.() },
     { id: 'generate-uprough-song', label: 'Generate Up Rough Song...', icon: <Wand2 size={14} />, onClick: () => setShowUpRoughGenerate(true) },
     { id: 'generate-dub-techno-song', label: 'Generate Dub Techno Song...', icon: <Wand2 size={14} />, onClick: () => setShowFm1DubGenerate(true) },

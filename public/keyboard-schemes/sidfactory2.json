@@ -21,6 +21,7 @@
       "Shift+F9": "toggle_region",
       "Ctrl+P": "toggle_follow_play",
       "Ctrl+S": "save_song",
+      "Ctrl+Shift+S": "save_as",
       "Ctrl+Z": "undo",
       "Ctrl+X": "redo",
       "Ctrl+Y": "redo",

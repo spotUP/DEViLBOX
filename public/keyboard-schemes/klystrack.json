@@ -16,6 +16,7 @@
       "Delete": "delete_step",
       "1": "note_release",
       "Ctrl+S": "save_song",
+      "Ctrl+Shift+S": "save_as",
       "Ctrl+Z": "undo",
       "Ctrl+Y": "redo",
       "Ctrl+C": "copy",
