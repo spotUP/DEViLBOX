@@ -106,6 +106,7 @@ import {
   createMonk,
   createFm1Dub,
   createDubplate,
+  createLoafBreaker,
   createFm1Amb,
   createAmsynth,
   createRaffoSynth,
@@ -448,6 +449,9 @@ export class InstrumentFactory {
         break;
       case 'Dubplate':
         instrument = createDubplate(config);
+        break;
+      case 'LoafBreaker':
+        instrument = createLoafBreaker(config);
         break;
       case 'Fm1Amb':
         instrument = createFm1Amb(config);

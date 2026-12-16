@@ -49,6 +49,7 @@ import { ChordismSynth } from '../chordism/ChordismSynth';
 import { MonkSynth } from '../monk/MonkSynth';
 import { Fm1DubSynth } from '../fm1dub/Fm1DubSynth';
 import { DubplateSynth } from '../dubplate/DubplateSynth';
+import { LoafBreakerSynth } from '../loafbreaker/LoafBreakerSynth';
 import { Fm1AmbSynth } from '../fm1amb/Fm1AmbSynth';
 import { AMSynthSynth } from '../amsynth/AMSynthSynth';
 import { RaffoSynthEngine } from '../raffo/RaffoSynth';
@@ -990,6 +991,13 @@ export function createFm1Dub(config: InstrumentConfig): Tone.ToneAudioNode {
 export function createDubplate(config: InstrumentConfig): Tone.ToneAudioNode {
   const synth = new DubplateSynth(config.dubplate || {});
   synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('Dubplate', config.volume));
+  return synth as unknown as Tone.ToneAudioNode;
+}
+
+/** Create a LOAF BREAKER break chopper (FLEXOR-R/loaf-breaker engine in WASM; its echo and reverb are its own) */
+export function createLoafBreaker(config: InstrumentConfig): Tone.ToneAudioNode {
+  const synth = new LoafBreakerSynth(config.loafbreaker || {});
+  synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('LoafBreaker', config.volume));
   return synth as unknown as Tone.ToneAudioNode;
 }
 

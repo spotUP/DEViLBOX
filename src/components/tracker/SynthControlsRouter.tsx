@@ -33,6 +33,7 @@ import { DEFAULT_CHORDISM } from '@engine/chordism/chordismParams';
 import { DEFAULT_MONK } from '@engine/monk/monkParams';
 import { DEFAULT_FM1DUB } from '@engine/fm1dub/fm1dubParams';
 import { DEFAULT_DUBPLATE } from '@engine/dubplate/dubplateParams';
+import { DEFAULT_LOAFBREAKER } from '@engine/loafbreaker/loafbreakerParams';
 import { DEFAULT_FM1AMB } from '@engine/fm1amb/fm1ambParams';
 import { DEFAULT_AMSYNTH } from '@engine/amsynth/AMSynthSynth';
 import { DEFAULT_RAFFO } from '@engine/raffo/RaffoSynth';
@@ -125,6 +126,9 @@ const Fm1DubControls = lazy(() =>
 );
 const DubplateControls = lazy(() =>
   import('@components/instruments/controls/DubplateControls').then(m => ({ default: m.DubplateControls }))
+);
+const LoafBreakerControls = lazy(() =>
+  import('@components/instruments/controls/LoafBreakerControls').then(m => ({ default: m.LoafBreakerControls }))
 );
 const Fm1AmbControls = lazy(() =>
   import('@components/instruments/controls/Fm1AmbControls').then(m => ({ default: m.Fm1AmbControls }))
@@ -441,6 +445,10 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
     if (synthType === 'Dubplate') {
       const cfg = { ...DEFAULT_DUBPLATE, ...(instrument.dubplate || {}) };
       return <DubplateControls config={cfg} onChange={(u) => onUpdate({ dubplate: { ...cfg, ...u } })} />;
+    }
+    if (synthType === 'LoafBreaker') {
+      const cfg = { ...DEFAULT_LOAFBREAKER, ...(instrument.loafbreaker || {}) };
+      return <LoafBreakerControls config={cfg} onChange={(u) => onUpdate({ loafbreaker: { ...cfg, ...u } })} />;
     }
     if (synthType === 'Monk') {
       const cfg = { ...DEFAULT_MONK, ...(instrument.monk || {}) };

@@ -65,6 +65,7 @@ import { DEFAULT_CHORDISM, type ChordismConfig } from '@engine/chordism/chordism
 import { DEFAULT_MONK, type MonkConfig } from '@engine/monk/monkParams';
 import { DEFAULT_FM1DUB, type Fm1DubConfig } from '@engine/fm1dub/fm1dubParams';
 import { DEFAULT_DUBPLATE, type DubplateConfig } from '@engine/dubplate/dubplateParams';
+import { DEFAULT_LOAFBREAKER, type LoafBreakerConfig } from '@engine/loafbreaker/loafbreakerParams';
 import { DEFAULT_FM1AMB, type Fm1AmbConfig } from '@engine/fm1amb/fm1ambParams';
 import { DEFAULT_AMSYNTH, type AMSynthConfig } from '@engine/amsynth/AMSynthSynth';
 import { DEFAULT_RAFFO, type RaffoSynthConfig } from '@engine/raffo/RaffoSynth';
@@ -148,6 +149,7 @@ const DfdAcidControls = lazy(() => import('../controls/DfdAcidControls').then(m 
 const Fm1AmbControls = lazy(() => import('../controls/Fm1AmbControls').then(m => ({ default: m.Fm1AmbControls })));
 const Fm1DubControls = lazy(() => import('../controls/Fm1DubControls').then(m => ({ default: m.Fm1DubControls })));
 const DubplateControls = lazy(() => import('../controls/DubplateControls').then(m => ({ default: m.DubplateControls })));
+const LoafBreakerControls = lazy(() => import('../controls/LoafBreakerControls').then(m => ({ default: m.LoafBreakerControls })));
 const ChordismControls = lazy(() => import('../controls/ChordismControls').then(m => ({ default: m.ChordismControls })));
 const MonkControls = lazy(() => import('../controls/MonkControls').then(m => ({ default: m.MonkControls })));
 const AMSynthControls = lazy(() => import('../controls/AMSynthControls').then(m => ({ default: m.AMSynthControls })));
@@ -255,7 +257,7 @@ const WavetableListEditor = lazy(() => import('./WavetableEditor').then(m => ({ 
 
 
 // Types
-export type EditorMode = 'generic' | 'layout' | 'tb303' | 'furnace' | 'buzzmachine' | 'sample' | 'dubsiren' | 'spacelaser' | 'granular' | 'v2' | 'sam' | 'narrator' | 'pinktrombone' | 'dectalk' | 'synare' | 'rebirth303' | 'rebirth808' | 'rebirth909' | 'geonkick' | 'mame' | 'mamechip' | 'dexed' | 'obxd' | 'mdaEPiano' | 'mdaJX10' | 'mdaDX10' | 'braids' | 'lace' | 'tulle' | 'bass303' | 'dfdAcid' | 'chordism' | 'monk' | 'fm1dub' | 'dubplate' | 'fm1amb' | 'toneAM' | 'raffo' | 'calfMono' | 'setbfree' | 'synthv1' | 'moniqueSynth' | 'vl1Synth' | 'talNoizeMaker' | 'aeolus' | 'fluidsynth' | 'sfizz' | 'zynaddsubfx' | 'wam' | 'tonewheelOrgan' | 'melodica' | 'vital' | 'odin2' | 'surge' | 'vstbridge' | 'harmonicsynth' | 'uproughsoftsynth' | 'modular' | 'sunvox-modular' | 'hively' | 'gtultra' | 'jamcracker' | 'sidfactory2' | 'soundmon' | 'medley' | 'sidmon' | 'digmug' | 'fc' | 'deltamusic1' | 'deltamusic2' | 'fred' | 'tfmx' | 'octamed' | 'sidmon1' | 'hippelcoso' | 'hippelst' | 'robhubbard' | 'steveturner' | 'davidwhittaker' | 'sonic-arranger' | 'jxs' | 'instereo2' | 'musicline' | 'supercollider' | 'wobblebass' | 'startrekker-am' | 'futureplayer' | 'symphonie' | 'xrns-synth' | 'sunvox-synth' | 'opl3' | 'ronklaren' | 'cheesecutter' | 'pretracker' | 'sawteeth' | 'fmplayer' | 'eupmini' | 'cinter4' | 'klystrack' | 'sonix' | 'wasm-param' | 'wasm-info';
+export type EditorMode = 'generic' | 'layout' | 'tb303' | 'furnace' | 'buzzmachine' | 'sample' | 'dubsiren' | 'spacelaser' | 'granular' | 'v2' | 'sam' | 'narrator' | 'pinktrombone' | 'dectalk' | 'synare' | 'rebirth303' | 'rebirth808' | 'rebirth909' | 'geonkick' | 'mame' | 'mamechip' | 'dexed' | 'obxd' | 'mdaEPiano' | 'mdaJX10' | 'mdaDX10' | 'braids' | 'lace' | 'tulle' | 'bass303' | 'dfdAcid' | 'chordism' | 'monk' | 'fm1dub' | 'dubplate' | 'loafbreaker' | 'fm1amb' | 'toneAM' | 'raffo' | 'calfMono' | 'setbfree' | 'synthv1' | 'moniqueSynth' | 'vl1Synth' | 'talNoizeMaker' | 'aeolus' | 'fluidsynth' | 'sfizz' | 'zynaddsubfx' | 'wam' | 'tonewheelOrgan' | 'melodica' | 'vital' | 'odin2' | 'surge' | 'vstbridge' | 'harmonicsynth' | 'uproughsoftsynth' | 'modular' | 'sunvox-modular' | 'hively' | 'gtultra' | 'jamcracker' | 'sidfactory2' | 'soundmon' | 'medley' | 'sidmon' | 'digmug' | 'fc' | 'deltamusic1' | 'deltamusic2' | 'fred' | 'tfmx' | 'octamed' | 'sidmon1' | 'hippelcoso' | 'hippelst' | 'robhubbard' | 'steveturner' | 'davidwhittaker' | 'sonic-arranger' | 'jxs' | 'instereo2' | 'musicline' | 'supercollider' | 'wobblebass' | 'startrekker-am' | 'futureplayer' | 'symphonie' | 'xrns-synth' | 'sunvox-synth' | 'opl3' | 'ronklaren' | 'cheesecutter' | 'pretracker' | 'sawteeth' | 'fmplayer' | 'eupmini' | 'cinter4' | 'klystrack' | 'sonix' | 'wasm-param' | 'wasm-info';
 
 export interface SynthTypeDispatcherProps {
   editorMode: EditorMode;
@@ -711,6 +713,10 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   const handleDubplateChange = useCallback((updates: Partial<DubplateConfig>) => {
     handleChange({ dubplate: { ...DEFAULT_DUBPLATE, ...instrument.dubplate, ...updates } });
   }, [instrument.dubplate, handleChange]);
+
+  const handleLoafBreakerChange = useCallback((updates: Partial<LoafBreakerConfig>) => {
+    handleChange({ loafbreaker: { ...DEFAULT_LOAFBREAKER, ...instrument.loafbreaker, ...updates } });
+  }, [instrument.loafbreaker, handleChange]);
   const handleFm1AmbChange = useCallback((updates: Partial<Fm1AmbConfig>) => {
     handleChange({ fm1amb: { ...DEFAULT_FM1AMB, ...instrument.fm1amb, ...updates } });
   }, [instrument.fm1amb, handleChange]);
@@ -3106,6 +3112,33 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             <DubplateControls
               config={{ ...DEFAULT_DUBPLATE, ...(instrument.dubplate || {}) }}
               onChange={handleDubplateChange}
+            />
+          </Suspense>
+        </div>
+      </div>
+    );
+  }
+
+  if (editorMode === 'loafbreaker') {
+    return (
+      <div className="synth-editor-container bg-dark-bg">
+        <EditorHeader
+          instrument={instrument}
+          onChange={handleChange}
+          vizMode={vizMode}
+          onVizModeChange={setVizMode}
+          showHelpButton={false}
+          onBake={handleBake}
+          onBakePro={handleBakePro}
+          onUnbake={handleUnbake}
+          isBaked={isBaked}
+          isBaking={isBaking}
+        />
+        <div className="synth-editor-content overflow-y-auto">
+          <Suspense fallback={<LoadingControls />}>
+            <LoafBreakerControls
+              config={{ ...DEFAULT_LOAFBREAKER, ...(instrument.loafbreaker || {}) }}
+              onChange={handleLoafBreakerChange}
             />
           </Suspense>
         </div>

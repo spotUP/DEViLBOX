@@ -2139,7 +2139,7 @@ export class ToneEngine {
       'HivelySynth', 'KlysSynth', 'MAMEVASynth', 'UADESynth', 'UADEEditableSynth',
       'WaveSabreSynth', 'OidosSynth', 'TunefishSynth', 'SunVoxModular',
       // Zynthian WASM synths — shared instances
-      'MdaEPiano', 'MdaJX10', 'MdaDX10', 'Braids', 'Lace', 'Tulle', 'Bass303', 'DfdAcid', 'Chordism', 'Monk', 'Fm1Amb', 'Fm1Dub', 'Dubplate', 'Amsynth', 'RaffoSynth', 'CalfMono',
+      'MdaEPiano', 'MdaJX10', 'MdaDX10', 'Braids', 'Lace', 'Tulle', 'Bass303', 'DfdAcid', 'Chordism', 'Monk', 'Fm1Amb', 'Fm1Dub', 'Dubplate', 'LoafBreaker', 'Amsynth', 'RaffoSynth', 'CalfMono',
       'SetBfree', 'SynthV1', 'TalNoizeMaker', 'Aeolus', 'FluidSynth', 'Sfizz',
       'ZynAddSubFX', 'Monique', 'VL1',
       'DX7', 'OPL3', 'OpenWurli', 'ReRebirth303', 'ReRebirth808', 'ReRebirth909',
@@ -2812,6 +2812,7 @@ export class ToneEngine {
       case 'Fm1Amb':
       case 'Fm1Dub':
       case 'Dubplate':
+      case 'LoafBreaker':
       case 'Amsynth':
       case 'RaffoSynth':
       case 'CalfMono':
@@ -3795,7 +3796,7 @@ export class ToneEngine {
     'SuperSaw', 'PolySynth', 'Organ', 'ChipSynth', 'PWMSynth',
     'StringMachine', 'FormantSynth', 'Wavetable', 'WobbleBass',
     // Zynthian WASM synths (polyphony handled internally by WASM)
-    'MdaEPiano', 'MdaJX10', 'MdaDX10', 'Braids', 'Lace', 'Tulle', 'Bass303', 'DfdAcid', 'Chordism', 'Monk', 'Fm1Amb', 'Fm1Dub', 'Dubplate', 'ToneAM',
+    'MdaEPiano', 'MdaJX10', 'MdaDX10', 'Braids', 'Lace', 'Tulle', 'Bass303', 'DfdAcid', 'Chordism', 'Monk', 'Fm1Amb', 'Fm1Dub', 'Dubplate', 'LoafBreaker', 'ToneAM',
     'Amsynth', 'RaffoSynth', 'CalfMono', 'SetBfree', 'SynthV1',
     'TalNoizeMaker', 'Aeolus', 'FluidSynth', 'Sfizz',
     'ZynAddSubFX', 'Monique', 'VL1',

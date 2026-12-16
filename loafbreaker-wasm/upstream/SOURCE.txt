@@ -1,0 +1,27 @@
+LOAF BREAKER break engine, vendored unchanged.
+
+Repository: https://github.com/FLEXOR-R/loaf-breaker (branch loaf; MPL-2.0, by FLEXOR-R; see LICENSE)
+Commit: bba94f732870cb8ef33da2303076347fcf82d57e
+Files: app/dsp/adpcm.c/.h, brk.c/.h, brk_bank.h, brk_fx.c/.h, brk_math.c/.h, brk_synth.c/.h -> dsp/
+       tools/prep_breaks.py -> tools/ (made ../data/bank.bin)
+
+Lineage: LOAF BREAKER is based on CHOPPAH by profikid (https://github.com/profikid/fm1-break-choppah).
+
+DEViLBOX's wrapper is ../src/loafbreaker_shim.c: it calls the engine as the firmware's app.c does (brk_sends,
+brk_render, brk_fx_process); the upstream files are not edited. The kick, drums and overlays (kick.c, perc.c,
+ovl.c) are not vendored: the break instrument does not use them.
+
+Breaks (../data/bank.bin, ../data/breaks.txt): only royalty-free loops are shipped. Made with
+  python3 -I tools/prep_breaks.py --list data/breaks.txt --break-slices 16 --transients --pcm16 --rate 44100 \
+      --capacity 4000000 --max-len 400000 -o data/bank.bin
+from upstream breaks/cw/cw_amen10_135.wav, breaks/huge/cw_amen_updown.wav, breaks/cw/cw_amen19_172.wav and
+breaks/cw/cw_amen14_175.wav (2 bars each, 16 slices on an even grid, -12 LUFS, 44.1 kHz 16-bit PCM).
+
+Their licence, upstream breaks/huge/info.txt verbatim:
+  40 "amen" drumloops / wav, 16 bit, 44100, mono/stereo / Produced by Dmitriy "Cyberworm" Vasilyev /
+  All offered samples royalty free. / http://www.rhythm-lab.com
+and upstream breaks/README.md: cw/ and huge/ are Amen loops by Dmitriy "Cyberworm" Vasilyev (rhythm-lab.com),
+offered royalty free.
+
+Not shipped (owner decision 2026-12-16, royalty free only): FOCUZ 175 and the rest of breaks/flexor/ (not royalty
+free), and breaks/classics/ (commercial recordings).

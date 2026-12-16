@@ -218,6 +218,16 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
     icon: 'Music',
     color: 'text-accent-highlight',
   },
+  LoafBreaker: {
+    type: 'LoafBreaker',
+    categories: ['open-firmware'],
+    name: 'LOAF BREAKER',
+    shortName: 'LOAF BREAKER',
+    description: 'Break chopper: royalty-free Amen loops played, sliced and rolled from the keys, with reverse, freeze, half speed, vinyl break, gate, filter and dub pads; one preset per break',
+    bestFor: ['Breakbeats', 'Jungle', 'Drum and Bass', 'Drums'],
+    icon: 'Music',
+    color: 'text-accent-highlight',
+  },
   Chordism: {
     type: 'Chordism',
     categories: ['open-firmware'],

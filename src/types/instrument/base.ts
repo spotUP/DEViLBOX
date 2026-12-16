@@ -210,6 +210,7 @@ export type SynthType =
   | 'DfdAcid'          // DFD Acid Engine by drophlex: 303-style voice + effects, WASM
   | 'Fm1Amb'           // AMB-1 Ambient Machine - generative ambient pieces, a note starts one in its key (fm1-amb port, WASM)
   | 'Fm1Dub'           // DUB-1 Dub Techno Machine - chord stab, pings, bass, drum kit (fm1-dub port, WASM)
+  | 'LoafBreaker'      // LOAF BREAKER break chopper - Amen loops, slices, rolls and pads (FLEXOR-R/loaf-breaker port, WASM)
   | 'Dubplate'         // DUBPLATE dub techno engine - pad, bass, acid, pluck, arp, drum kit (KyleWerle/DUBPLATE port, WASM)
   | 'Chordism'         // Chordism chord synth - four-voice chords, scales, arpeggiator (fm1-chordism port, WASM)
   | 'Monk'             // Monk Vocal Synth - FOF formant singer (MonkSynth by Jonathan Taylor, MIT, WASM)

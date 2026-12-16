@@ -1,0 +1,4 @@
+*=  cw/cw_amen10_135.wav                        135     2     2   AMEN10 135
+*=  huge/cw_amen_updown.wav                     165     2     2   UPDOWN 165
+*=  cw/cw_amen19_172.wav                        172     2     4   AMEN19 172
+*=  cw/cw_amen14_175.wav                        175     2     2   AMEN14 175
