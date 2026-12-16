@@ -1,11 +1,5 @@
-MultiMedia Sound V1.18
-----------------------
-Originally called "SoundFX" from LINEL, but last version was
-released as "MultiMedia Sound".
+MultiMedia Sound V1.18 (adapted for DEViLBOX)
 
-Big thanks to Christian Haller for sending me the program.
+A tracker originally called "SoundFX" from LINEL; the last version was released as "MultiMedia Sound". Thanks to Christian Haller for sending the program (am-fm / DEViANCE).
 
-am-fm / DEViANCE
-
-P.S: You can load SFX & Soundtracker modules using the "Grab song"
-option.
+DEViLBOX loads MultiMedia Sound modules by the extension .mms or .sfx20, or the prefix mms. or sfx20., with a native parser (UADE as fallback). The original program is not available, including its "Grab song" option that imported SFX and Soundtracker modules; in DEViLBOX load those files directly as their own formats.

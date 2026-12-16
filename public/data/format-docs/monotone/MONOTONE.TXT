@@ -1,0 +1,37 @@
+MONOTONE (adapted for DEViLBOX)
+By Trixter / Hornet. A tracker for extremely simple sound devices on the PC.
+
+DEViLBOX loads .mon files with a native MONOTONE parser and its own WASM player. The original DOS program (screens, key sets, MTCONFIG, Adlib/Tandy/PC speaker output devices) is not available; only the song model and effects below apply. Note that .mon is shared with Maniacs of Noise modules; DEViLBOX tells them apart by header.
+
+SONG MODEL
+A song is patterns of rows and tracks (columns), strung together by an order list. All numbers are hexadecimal. Tracks are limited (the original alpha was 4 tracks; the format allows up to 12). A song holds at most 255 patterns and about 32K note cells in total. There are no instruments and no volume control: a note is only a pitch.
+
+NOTES
+Equal temperament with middle A at 440 Hz. Range A0 through C9, about one octave more than a piano. Notes display as "C-4", sharps as "C#4"; flats are not shown. An OFF mark stops the previous note.
+
+EFFECTS (Version 1 file format; one effect per note, hexadecimal)
+0xy  Arpeggio. Switches every tick between the note, note+x semitones and note+y semitones. 047 on C gives C-E-G (major); 037 gives C-D#-G (minor; the original text misprints the last note as E).
+1xx  Portamento up. Slides frequency up by xx Hz per tick. A special effect rather than a musical glide.
+2xx  Portamento down. Slides frequency down by xx Hz per tick.
+3xx  Portamento to note. With a note in the note column, slides up or down by xx Hz per tick until that note is reached; the note is not retriggered. If the note or xx is empty, the previous values are reused ("D-4 305", then "--- 300" to continue).
+4xy  Vibrato. x is speed, y is depth. 3 and 3 is the calibrated pleasant setting. One depth step is about 14 cents, so depth 7 is about plus or minus one whole note. Vibrato goes up and down in logarithmic semitones, not linear frequency. Empty (0) speed or depth reuses the previous value ("--- 433", then "--- 400").
+Bxx  Pattern jump. Jumps to order xx.
+Dxx  Row jump. Jumps to row xx in the next pattern. Bxx and Dxx on the same row (on different tracks) jump to that exact order and row after the row finishes: B0B plus D20 jumps to row 32 of order 11.
+Fxx  Set speed. Sets xx ticks per row; may be placed on any note of any row to change speed during playback.
+Effect parameters are limited to 3 bits (0-7) per x/y nibble or 6 bits (0-63) per whole value in Version 1.
+
+DESIGN NOTES
+- Tracking is done against a "virtual" device: song data is processed into virtual channels, then mapped to each hardware. Songs sound as similar as possible across devices.
+- Differences from Amiga trackers: full A0-C9 range, exact equal temperament (no period tables), logarithmic vibrato.
+- PC speaker output is a single-voice "dominant channel" arpeggiator: each active track gets a turn per tick, so a note only sounds if speed is at least the number of tracks with notes. Short, staccato notes are heard best; add vibrato to sustained ones. The original Adlib default instrument imitates a PC speaker and is only clean up to about 3 kHz (7 octaves).
+- Tandy/PCjr, Game Blaster and Bank Street (AY-3-8913) output were never implemented in the original program.
+- Planned but unreleased in the original: more than 4 tracks, volume and ADSR envelopes, 16 effects, noise. None of these exist in the Version 1 format.
+
+SAMPLE SONGS
+yesso.mon was the first song written in MONOTONE by someone other than the author; rickroll.mon was tracked by virt in about 30 minutes.
+
+NOT AVAILABLE IN DEVILBOX
+The DOS tracker's screens, key bindings (see KEYLIST.TXT), MTCONFIG, block mark/swap/paste commands, status screen, player piano, contact and mailing list, and the development history are omitted. Use the DEViLBOX pattern editor instead.
+
+DECIMAL TO HEXADECIMAL
+0-9 are the same; 10=A, 11=B, 12=C, 13=D, 14=E, 15=F, 16=10, 32=20, 255=FF.

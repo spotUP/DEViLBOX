@@ -135,16 +135,16 @@ Tick each doc with its commit hash.
 - [x] medley/imploder4.readme.txt (medley) rewritten for DEViLBOX (batch 16)
 - [x] medley/msplay.readme.txt (medley) rewritten for DEViLBOX (batch 16)
 - [x] medley/xplay.readme.txt (medley) rewritten for DEViLBOX (batch 16)
-- [ ] mfp/mfp-format.txt (mfp)
-- [ ] mmdc/mmdc.md.txt (mmdc)
-- [ ] mod/Protracker (.mod).txt (mod)
-- [ ] mod/Protracker effects (MODFIL12.TXT) (.mod).txt (mod)
-- [ ] monotone/KEYLIST.TXT (monotone)
-- [ ] monotone/MONOTONE.TXT (monotone)
-- [ ] monotone/README.md.txt (monotone)
-- [ ] mt2/MadTracker v2.0 (.mt2).txt (mt2)
-- [ ] mtm/MultiTracker (.mtm).txt (mtm)
-- [ ] multiMediaSound/mms.doc.txt (multiMediaSound)
+- [x] mfp/mfp-format.txt (mfp) no change: pure file spec, no program instructions
+- [x] mmdc/mmdc.md.txt (mmdc) no change: derived from DEViLBOX source
+- [x] mod/Protracker (.mod).txt (mod) no change: pure file spec
+- [x] mod/Protracker effects (MODFIL12.TXT) (.mod).txt (mod) no change: effect and loader reference, only source-code comments mention tools
+- [x] monotone/KEYLIST.TXT (monotone) rewritten: DOS key list marked not available
+- [x] monotone/MONOTONE.TXT (monotone) rewritten: song model, notes and effects kept; DOS tracker, devices, history cut
+- [x] monotone/README.md.txt (monotone) rewritten, short DEViLBOX intro
+- [x] mt2/MadTracker v2.0 (.mt2).txt (mt2) no change: pure file spec
+- [x] mtm/MultiTracker (.mtm).txt (mtm) no change: pure file spec
+- [x] multiMediaSound/mms.doc.txt (multiMediaSound) rewritten: Grab song option marked not available, loader extensions stated
 - [ ] musicLine/MlineEng.guide.txt (musicLine)
 - [ ] musicMaker/MusicMakerV8.doc.txt (musicMaker)
 - [ ] nru/Formats.guide.txt (nru)

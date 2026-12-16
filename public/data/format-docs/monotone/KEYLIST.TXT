@@ -1,0 +1,5 @@
+MONOTONE key list (adapted for DEViLBOX)
+
+The original MONOTONE DOS tracker had its own keyboard layout (F1-F4 screens, Ctrl+L load, Ctrl+S save, P/Ctrl+P play, Alt+1..Alt+= channel toggles, Alt+M mark, Alt+S swap track, Alt+P paste track, Alt+Ctrl+P paste pattern, Alt+Ctrl+= and Alt+Ctrl+- transpose track, O for note off, Ctrl+E erase track, Ctrl+Enter erase value). These keys are not available in DEViLBOX, which uses its own pattern editor shortcuts. The key set was also reconfigurable in the original with MTCONFIG, so even in that program the list was only a default.
+
+What carries over as concepts: note off ("OFF" mark), erase note, insert and delete row, per-channel solo/mute, transpose of a whole track, copy/swap of a track or pattern. Use the equivalent DEViLBOX editor functions.
