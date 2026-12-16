@@ -60,25 +60,27 @@ export const FormatDocsHelp: React.FC = () => {
       <Modal isOpen={open} onClose={() => setOpen(false)} size="2xl" className="flex flex-col max-h-[85vh]">
         <ModalHeader title={`${formatName ?? (nativeFormatId ? formatDisplayName(nativeFormatId) : formatId)} manual`} icon={<BookOpen size={16} />} onClose={() => setOpen(false)} />
         <div className="flex flex-1 min-h-0 bg-dark-bg">
-          <ul className="w-56 flex-shrink-0 overflow-y-auto border-r border-dark-border bg-dark-bgSecondary" data-testid="format-docs-list">
+          <ul className="w-56 flex-shrink-0 overflow-y-auto border-r border-dark-border bg-dark-bg p-1 space-y-1" data-testid="format-docs-list">
             {docs.map((d) => (
               <li key={d.file}>
                 <button
                   type="button"
+                  data-ui="button"
                   data-ft-free-height
+                  aria-pressed={d.file === file}
                   onClick={() => setPicked(d.file)}
-                  className={`w-full text-left whitespace-normal px-2 py-1.5 border-b border-dark-border hover:bg-dark-bgHover ${d.file === file ? 'bg-dark-bgActive text-text-primary' : 'text-text-secondary'}`}
+                  className={`w-full text-left whitespace-normal px-2 py-1.5 border border-t-dark-borderLight border-l-dark-borderLight border-b-dark-border border-r-dark-border rounded-sm hover:bg-dark-bgHover ${d.file === file ? 'bg-dark-bgActive text-text-primary' : 'bg-dark-bgTertiary text-text-secondary'}`}
                 >
                   <span className="block text-[10px] font-mono break-words">{d.title}</span>
                   <span className="block text-[9px] font-mono text-text-muted">{LANGUAGE_NAME[d.language]} / {d.source === 'hdf' ? 'Amiga disk' : d.source === 'derived' ? (d.partial ? 'Partial: derived from player code; some parts unconfirmed' : 'derived from player code') : 'web'}</span>
                 </button>
                 {d.file === file && sections.length > 0 && (
-                  <ul data-testid="format-docs-sections" className="bg-dark-bg">
+                  <ul data-testid="format-docs-sections" className="mt-1 space-y-px">
                     {sections.map((sec, i) => (
                       <li key={i}>
-                        <button type="button" data-ft-free-height
+                        <button type="button" data-ui="button" data-ft-free-height
                           onClick={() => textRef.current?.querySelector(`[data-section="${i}"]`)?.scrollIntoView({ block: 'start' })}
-                          className={`w-full text-left whitespace-normal py-1 pr-2 text-[10px] font-mono break-words text-text-secondary hover:bg-dark-bgHover hover:text-text-primary ${sec.level === 1 ? 'pl-4' : 'pl-7'}`}>
+                          className={`w-full text-left whitespace-normal py-1 pr-2 text-[10px] font-mono break-words bg-dark-bgSecondary border border-t-dark-borderLight border-l-dark-borderLight border-b-dark-border border-r-dark-border rounded-sm text-text-secondary hover:bg-dark-bgHover hover:text-text-primary ${sec.level === 1 ? 'pl-4' : 'pl-7'}`}>
                           {sec.title}
                         </button>
                       </li>
