@@ -4,7 +4,7 @@ import { CARD_FALLBACKS, CARD_LOGOS, CARD_STRUCTURES, FORMAT_THEME_PALETTES } fr
 import { FurnaceDispatchPlatform } from '@/engine/furnace-dispatch/platforms';
 import { FORMAT_REGISTRY } from '@/lib/import/formatRegistryData';
 import { detectFormat } from '@/lib/import/formatFilenameMatcher';
-import { activeFormatThemeKey, formatThemeRegistry, furChipThemeKeys, headerThemeKeys, pt23LookRegistry, resolveTheme, themeSnapshot } from '../formatTheme';
+import { activeFormatThemeKey, floorChrome, formatThemeRegistry, furChipThemeKeys, headerThemeKeys, pt23LookRegistry, resolveTheme, themeSnapshot } from '../formatTheme';
 import { themes } from '../useThemeStore';
 import { FORMAT_CHAR_WIDTH, FORMAT_GUTTER_WIDTH, formatGutterWidth } from '@/components/tracker/formatChannelLayout';
 
@@ -37,7 +37,7 @@ describe('card looks', () => {
 
   // Owner 2026-12-07: Neo Geo and Atari 2600 songs arrive as .fur / .vgm, so the sound chip keys the look.
   it('keys the Neo Geo and Atari 2600 cards from the sound chip, ahead of the file key', () => {
-    const cardBg = (slug: string) => formatThemeRegistry.platforms[slug].colors?.bg;
+    const cardBg = (slug: string) => floorChrome(formatThemeRegistry.platforms[slug].colors ?? {}).bg; // chrome gets the floor
     for (const key of ['fur.chip15', 'fur.chip16', 'fur.chip57', 'fur.chip58', 'fur.chip90', 'vgm.FurnaceOPNB']) {
       expect(resolve([key, key.slice(0, 3)]).colors.bg, key).toBe(cardBg('neo-geo'));
     }
@@ -56,7 +56,7 @@ describe('card looks', () => {
   it('lays the editor structure over the generated palette', () => {
     const theme = resolve(['xm']);
     expect(theme.layers?.treatments).toEqual(['pixelFont', 'pixelGrid', 'buttonFace', 'bevel', 'labelText']); // pixelFont: the chrome font (vga) of palettes.json
-    expect(theme.layers?.cssVars).toMatchObject({ '--ft-btn-bg': '#828286', '--ft-bevel-light': '#919195', '--ft-scope-trace': '#7d92aa' }); // bevel: the button face tone (THEME-BEVEL-TONE)
+    expect(theme.layers?.cssVars).toMatchObject({ '--ft-btn-bg': '#828286', '--ft-bevel-light': '#b2b2b6', '--ft-scope-trace': '#7d92aa' }); // bevel: the button face tone (THEME-BEVEL-TONE)
     expect(formatThemeRegistry.platforms['fasttracker-2'].roles).toEqual(FORMAT_THEME_PALETTES.platforms['fasttracker-2'].roles);
   });
 
@@ -118,7 +118,7 @@ describe('card looks', () => {
       for (const key of f.formats) expect(chips.has(key) || registry.has(key.split('.')[0]), `${slug}: ${key}`).toBe(true);
     }
     // The chip key goes before the plain Furnace key, so a Virtual Boy song gets the Virtual Boy card.
-    const cardBg = (slug: string) => formatThemeRegistry.platforms[slug].colors?.bg;
+    const cardBg = (slug: string) => floorChrome(formatThemeRegistry.platforms[slug].colors ?? {}).bg; // chrome gets the floor
     expect(cardBg('virtual-boy')).not.toBe(resolve(['fur']).colors.bg);
     expect(resolve([`fur.chip${FurnaceDispatchPlatform.VBOY}`, 'fur']).colors.bg).toBe(cardBg('virtual-boy'));
     expect(resolve(['eupmini']).colors.bg).toBe(cardBg('fm-towns'));

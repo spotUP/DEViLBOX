@@ -17,7 +17,7 @@
 import type { ThemeSnapshot } from '@engine/renderer/worker-types';
 import type { Theme, ThemeColors } from './useThemeStore';
 import { FORMAT_THEME_PALETTES } from '@generated/formatThemePalettes';
-import { readableColors, TEXT_CONTRAST } from './themeContrast';
+import { BORDER_CONTRAST, fit, readableColors, TEXT_CONTRAST } from './themeContrast';
 import { contrastRatio } from '@/components/ui/controlColor';
 import { DEVICE_LOOKS } from './deviceLooks';
 import { withCardLooks } from './cardLooks';
@@ -172,7 +172,8 @@ function chromeColors(d: FormatThemeDescriptor): Partial<ThemeColors> {
   const out: Partial<ThemeColors> = {};
   const hex = (v: string | null | undefined) => (v && /^#[0-9a-f]{6}$/i.test(v) ? v : undefined);
   const snap = (v: string) => snapToPalette(v, d.layers?.palette);
-  const panel = hex(d.chrome?.panel) ?? hex(d.roles?.channelHeaderBg);
+  const rawPanel = hex(d.chrome?.panel) ?? hex(d.roles?.channelHeaderBg);
+  const panel = rawPanel && floorSurface(rawPanel, PANEL_FLOOR);
   const text = hex(d.chrome?.text) ?? hex(d.roles?.channelHeaderText);
   if (panel && text && panel.toLowerCase() !== text.toLowerCase()) {
     out.bg = snap(lightenHex(panel, -16));
@@ -239,10 +240,14 @@ export function resolveTheme(
     return memo.result;
   }
   const base = fallback === 'modern' ? modern : user;
-  const formatColors = { ...(platform ? descriptorColors(platform) : {}), ...descriptorColors(descriptor) };
+  const formatColors = floorChrome({ ...(platform ? descriptorColors(platform) : {}), ...descriptorColors(descriptor) });
   const layers = { ...platform?.layers, ...descriptor.layers };
   // A format palette lands on tokens Modern chose for its own panels (status colours, hover shades): fit them to these panels.
-  const colors = readableColors({ ...modern.colors, ...base.colors, ...formatColors }, layers.palette);
+  const merged = { ...modern.colors, ...base.colors, ...formatColors };
+  // Only a look with its own chrome gets the floor; a plain user theme stays as the user set it.
+  const colors = formatColors.bgSecondary
+    ? readableColors(keepFieldStep(readableColors(floorChrome(merged), layers.palette)), layers.palette)
+    : readableColors(merged, layers.palette);
   const result: Theme = {
     ...base,
     id: user.id,
@@ -268,11 +273,62 @@ export function lightenHex(hex: string, add: number): string {
 /**
  * Owner 2026-12-16 (THEME-BEVEL-TONE): a bevel is the tone of the surface it sits on, highlight 12% toward white,
  * shadow 30% toward black, in every look. Fixed greys on a darker panel read as foreign.
+ * THEME-PANEL-FLOOR: each edge sits at least BEVEL_MIN_EDGE per channel from the surface, so both tones show on a dark panel.
  */
+export const BEVEL_MIN_EDGE = 0x30;
 export function tonalBevel(surface: string): { light: string; dark: string } {
   const toHex = (v: number[]) => `#${v.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`;
   const c = rgb(surface);
-  return { light: toHex(c.map((x) => x + (255 - x) * 0.12)), dark: toHex(c.map((x) => x * 0.7)) };
+  return {
+    light: toHex(c.map((x) => Math.min(255, Math.max(x + (255 - x) * 0.12, x + BEVEL_MIN_EDGE)))),
+    dark: toHex(c.map((x) => Math.max(0, Math.min(x * 0.7, x - BEVEL_MIN_EDGE)))),
+  };
+}
+
+/**
+ * Owner 2026-12-16 (THEME-PANEL-FLOOR): chrome (bars, toolbars, side panels, buttons) never sits below a floor, measured on
+ * the brightest channel so a tinted panel keeps its tint. The pattern grid draws from the tracker row tokens and keeps the
+ * look's own black. Buttons and fields sit SURFACE_STEP above their panel unless the look sets them clearly apart.
+ */
+export const PANEL_FLOOR = 0x3a;
+export const CHROME_FLOOR = 0x2a;
+export const SURFACE_STEP = 12;
+export const brightest = (hex: string) => Math.max(...rgb(hex));
+export function floorSurface(hex: string, floor: number = PANEL_FLOOR): string {
+  const m = brightest(hex);
+  return m < floor ? lightenHex(hex, floor - m) : hex;
+}
+export function stepAbove(face: string, panel: string): string {
+  const f = floorSurface(face);
+  const d = brightest(f) - brightest(panel);
+  return Math.abs(d) < SURFACE_STEP ? lightenHex(f, SURFACE_STEP - d) : f;
+}
+
+/** Fields (bgTertiary) a visible step off the panel, on the side where the text still reads. */
+function keepFieldStep<T extends Pick<ThemeColors, 'bgSecondary' | 'bgTertiary' | 'text'>>(c: T): T {
+  const d = brightest(c.bgTertiary) - brightest(c.bgSecondary);
+  if (Math.abs(d) >= SURFACE_STEP) return c;
+  const up = lightenHex(c.bgTertiary, SURFACE_STEP - d);
+  const down = lightenHex(c.bgTertiary, -SURFACE_STEP - d);
+  const reads = (s: string) => contrastRatio(c.text, s) >= TEXT_CONTRAST;
+  return { ...c, bgTertiary: reads(up) || !reads(down) ? up : down };
+}
+
+/** The floor on the merged chrome tokens: a look's own colour overrides land here too. */
+export function floorChrome<T extends Partial<ThemeColors>>(c: T): T {
+  const out = { ...c };
+  const hex = (v: string | undefined): v is string => !!v && /^#[0-9a-f]{6}$/i.test(v);
+  // A tinted surface can pass the channel floor and still be too dark for the black bevel edge to show on it.
+  const edgeReads = (v: string) => {
+    while (contrastRatio('#000000', v) < BORDER_CONTRAST && brightest(v) < 255) v = lightenHex(v, 1);
+    return v;
+  };
+  if (hex(out.bg)) out.bg = edgeReads(floorSurface(out.bg, CHROME_FLOOR));
+  if (hex(out.bgSecondary)) {
+    out.bgSecondary = edgeReads(floorSurface(out.bgSecondary, PANEL_FLOOR));
+    if (hex(out.bgTertiary)) out.bgTertiary = edgeReads(stepAbove(out.bgTertiary, out.bgSecondary));
+  }
+  return out;
 }
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
@@ -287,8 +343,14 @@ function tonalLayers(layers: FormatThemeLayers, colors: Partial<ThemeColors>): F
   const panel = colors.bgSecondary;
   if (!v || !panel || !HEX_COLOR.test(panel)) return layers;
   const out: Record<`--ft-${string}`, string> = { ...v };
-  const btnBg = v['--ft-btn-bg'];
-  const surfaces = { bevel: btnBg && HEX_COLOR.test(btnBg) ? btnBg : panel, panel, bar: panel };
+  const side = v['--ft-side-bg'];
+  if (side && HEX_COLOR.test(side)) out['--ft-side-bg'] = floorSurface(side);
+  const btnBg = v['--ft-btn-bg'] && HEX_COLOR.test(v['--ft-btn-bg']) ? stepAbove(v['--ft-btn-bg'], panel) : undefined;
+  if (btnBg) out['--ft-btn-bg'] = btnBg;
+  // The panel may have been lifted under the label colour the look chose: keep the label readable on it.
+  const label = v['--ft-label-text'];
+  if (label && HEX_COLOR.test(label)) out['--ft-label-text'] = fit(label, [panel], TEXT_CONTRAST, undefined, colors.text ?? label);
+  const surfaces = { bevel: btnBg ?? panel, panel, bar: panel };
   for (const [name, surface] of Object.entries(surfaces)) {
     const light = v[`--ft-${name}-light`], dark = v[`--ft-${name}-dark`];
     if (!light || !dark || !HEX_COLOR.test(light) || !HEX_COLOR.test(dark) || light.toLowerCase() === dark.toLowerCase()) continue;

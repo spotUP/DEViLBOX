@@ -11,7 +11,7 @@ describe('device looks', () => {
     const gbs = on(['gbs']);
     expect(gbs.layers?.device).toBe('dmg');
     expect(gbs.colors.bg).toBe('#c4c4bc');
-    expect(gbs.colors.bgTertiary).toBe('#c4c4bc'); // strict: no derived shades
+    expect(gbs.colors.bgTertiary).toBe('#d0d0c8'); // the case colour, fields one step off it (THEME-PANEL-FLOOR)
     expect(gbs.colors.trackerRowEven).toBe('#9bbc0f');
     expect(gbs.layers?.font?.url).toBe('/fonts/unscii-8.ttf');
   });

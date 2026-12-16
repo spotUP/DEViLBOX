@@ -51,15 +51,16 @@ const distance = (a: string, b: string) => channels(a).reduce((sum, v, i) => sum
 /**
  * `fg` if it already reads on every `bgs`; else the nearest palette colour that does; else `fg` lightened or darkened until it does.
  * `like`: a colour whose side of the surfaces `fg` moves to (lesser text follows the primary text, so labels on a mid-tone panel never turn near-white beside dark text).
+ * `keepSide`: never cross to the other pole (a bevel edge that flips side turns the bevel inside out; THEME-PANEL-FLOOR).
  */
-function fit(fg: string, bgs: readonly string[], min: number, palette?: readonly string[], like = fg): string {
+export function fit(fg: string, bgs: readonly string[], min: number, palette?: readonly string[], like = fg, keepSide = false): string {
   if (!HEX.test(fg) || worst(fg, bgs) >= min) return fg;
   const inPalette = palette?.filter((p) => HEX.test(p) && worst(p, bgs) >= min).sort((a, b) => distance(a, fg) - distance(b, fg))[0];
   if (inPalette) return inPalette;
   // Stay on the colour's own side of the surfaces when that side can reach the ratio.
   const mean = bgs.reduce((sum, bg) => sum + lightness(bg), 0) / bgs.length;
   const [own, other] = lightness(like) >= mean ? [WHITE, BLACK] : [BLACK, WHITE];
-  const pole = worst(own, bgs) >= min || worst(own, bgs) >= worst(other, bgs) ? own : other;
+  const pole = keepSide || worst(own, bgs) >= min || worst(own, bgs) >= worst(other, bgs) ? own : other;
   for (let t = 0.04; t < 1; t += 0.04) {
     const candidate = mix(fg, pole, t);
     if (worst(candidate, bgs) >= min) return candidate;
@@ -80,7 +81,10 @@ export function readableColors<T extends Pick<ThemeColors, ContrastToken>>(color
   const textPole = contrastRatio(own, out.bgSecondary) >= 0.9 * contrastRatio(other, out.bgSecondary) ? own : other;
   for (const key of SURFACES) out[key] = fit(out[key], [textPole], TEXT_CONTRAST, palette);
   for (const [fgs, bgs, min] of CONTRAST_RULES) {
-    for (const fg of fgs) out[fg] = fit(out[fg], bgs.map((bg) => out[bg]), min, palette, fg === 'textSecondary' || fg === 'textMuted' ? out.text : undefined);
+    for (const fg of fgs) {
+      const like = fg === 'textSecondary' || fg === 'textMuted' ? out.text : undefined;
+      out[fg] = fit(out[fg], bgs.map((bg) => out[bg]), min, palette, like, fg === 'border');
+    }
   }
   return out;
 }

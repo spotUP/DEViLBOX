@@ -7,7 +7,7 @@
 import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { contrastRatio } from '@components/ui/controlColor';
-import { formatThemeRegistry, resolveTheme, tonalBevel } from '../formatTheme';
+import { BEVEL_MIN_EDGE, brightest, CHROME_FLOOR, formatThemeRegistry, PANEL_FLOOR, resolveTheme, SURFACE_STEP, tonalBevel } from '../formatTheme';
 import { modernTheme } from '../useThemeStore';
 
 const CARD_KEYS = { btnBg: '--ft-btn-bg', btnBorder: '--ft-btn-border', scope: '--ft-scope-trace', sideBg: '--ft-side-bg', labelText: '--ft-label-text' } as const;
@@ -29,7 +29,19 @@ function flagsOf(slug: string): string[] {
     if (!l || !d || l === d) continue;
     const edge = tonalBevel(surface);
     if (![`${edge.light}|${edge.dark}`, `${edge.dark}|${edge.light}`].includes(`${l}|${d}`)) flags.push(`${name} bevel not tonal`);
+    // THEME-PANEL-FLOOR: both edges show, unless the surface is already at white / black.
+    const [hi, lo] = [l, d].sort((a, b) => brightest(b) - brightest(a));
+    if (brightest(hi) - brightest(surface) < BEVEL_MIN_EDGE && brightest(hi) < 255) flags.push(`${name} light edge faint`);
+    if (brightest(surface) - brightest(lo) < BEVEL_MIN_EDGE && brightest(lo) > 0) flags.push(`${name} dark edge faint`);
   }
+  // THEME-PANEL-FLOOR: chrome above the floor (the pattern grid keeps its own black), buttons and fields a step off the panel.
+  if (brightest(c.bg) < CHROME_FLOOR) flags.push(`bg ${c.bg} under floor`);
+  if (brightest(panel) < PANEL_FLOOR) flags.push(`panel ${panel} under floor`);
+  if (HEX.test(v['--ft-side-bg'] ?? '') && brightest(v['--ft-side-bg']) < PANEL_FLOOR) flags.push('side list under floor');
+  const step = (face: string) => Math.abs(brightest(face) - brightest(panel)) >= SURFACE_STEP || brightest(face) === 255;
+  if (!step(c.bgTertiary)) flags.push('field on panel');
+  if (btnBg && HEX.test(btnBg) && !step(btnBg)) flags.push('button on panel');
+  if (brightest(c.border) >= brightest(panel)) flags.push('border edge not dark');
   for (const [name, cssVar] of Object.entries(CARD_KEYS)) if (!v[cssVar]) flags.push(`no ${name}`);
   const label = v['--ft-label-text'] ?? c.text;
   if (HEX.test(label) && contrastRatio(label, panel) < 4.5) flags.push(`label ${contrastRatio(label, panel).toFixed(1)}`);
@@ -54,6 +66,11 @@ describe('format theme audit', () => {
 
   it('every look draws its bevels in its own surface tone', () => {
     expect(rows.filter(([, f]) => f.some((x) => x.endsWith('bevel not tonal')))).toEqual([]);
+  });
+
+  it('every look keeps chrome above the floor, buttons a step off the panel and two visible bevel tones', () => {
+    const floor = /under floor|on panel|edge faint|edge not dark/;
+    expect(rows.filter(([, f]) => f.some((x) => floor.test(x)))).toEqual([]);
   });
 
   it.each(GT_FAMILY)('%s has real bevels, every card key and readable text and scope', (slug) => {
