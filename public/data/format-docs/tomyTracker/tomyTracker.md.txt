@@ -1,3 +1,28 @@
+=============================================================================
+Tomy Tracker (sg.*) in DEViLBOX
+=============================================================================
+
+The notes below were derived from the player source, not an original manual.
+How DEViLBOX handles the format:
+
+- Load: files named sg.* are detected by TomyTrackerParser (prefix only, no
+  extension match). The 1 KB patterns (64 rows x 4 voices x 4-byte cells) are
+  read through the order list. If the native parser rejects a file, UADE is
+  used.
+- Play: audio is played by UADE (TomyTrackerParser says playback is delegated
+  to UADE). The nuade port cited below is the reference; whether a nuade
+  engine choice is offered is unverified.
+- Edit: the grid shows the 64-row, 4-channel patterns. Each cell is one
+  4-byte cell of the module.
+- Save: Export (TomyTrackerExporter, file extension sg) writes the module it
+  was loaded from with each edited cell written back in place. Same length;
+  unedited is byte-exact. Notes typed on rows the module has no place for are
+  not saved and are reported as a warning. A song made from scratch cannot be
+  exported (the original module bytes are required).
+- Not in DEViLBOX: the instrument table (31 x 14 bytes), restart entry and
+  order-list editing are unverified.
+
+
 # Tomy Tracker (SG.*)
 
 Status: derived from source, not an original document.

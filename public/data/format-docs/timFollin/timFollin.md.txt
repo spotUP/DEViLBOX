@@ -1,3 +1,31 @@
+=============================================================================
+Tim Follin / Follin Player II (tf.*, .tf) in DEViLBOX
+=============================================================================
+
+The notes below were derived from the player source, not an original manual.
+How DEViLBOX handles the format:
+
+- Load: files named tf.* or *.tf are detected by TimFollinParser. Subsongs
+  are tunes of the same module. If the native parser rejects a file, the UADE
+  fallback plays it.
+- Play: the nuade / UADE replayer plays the module (the registry says "nuade /
+  UADE plays the module"). Which engine is the default per file is unverified.
+- Edit: the grid is a tick grid decoded from the command streams (one row =
+  one 50 Hz tick, 64-row display patterns, a note on its start tick). It is
+  the module's own stream, not a pattern list: a stream shared by several
+  voices or loops shows the same edit in every place that plays it.
+- Save: Export writes the module it was loaded from with note edits patched
+  into the voice streams. Unedited: byte-exact. A note added inside a held
+  note grows the module by 2 bytes (stream addresses are moved). Edits the
+  stream cannot hold (note off, volume and effect columns, most removals) come
+  back as warnings and are not written. Instrument edits only to an
+  instrument the song already plays. A song with no notes has no grid to write
+  back; a song made from scratch cannot be exported (the original module bytes
+  are required).
+- Not in DEViLBOX: editing of envelope, vibrato, pitch modulation and the
+  Call/Loop/Jump commands in the streams is unverified (no editor found).
+
+
 # Tim Follin / Follin Player II (tf.*, .tf)
 
 Status: derived from source, not an original document.

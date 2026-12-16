@@ -1,3 +1,28 @@
+=============================================================================
+The Musical Enlightenment (tme.*, .tme) in DEViLBOX
+=============================================================================
+
+The notes below were derived from the player source, not an original manual.
+How DEViLBOX handles the format:
+
+- Load: files named tme.* or *.tme are detected by TMEParser. The header
+  gives the subsong count (up to 16). The 32 instrument names are read from
+  the instrument records. If the native parser rejects a file, UADE is used.
+- Play: audio is played by UADE (TMEParser says playback is delegated to
+  UADE; the nuade port is cited below). Whether a nuade engine choice is
+  offered is unverified.
+- Edit: grid cells hold the typed note and instrument. The position-list
+  transposes are play-time values kept apart from the cells (playTranspose,
+  playInstrumentTranspose), so they are not baked into notes.
+- Save: Export (TMEExporter) writes the module it was loaded from, with each
+  edited cell's step bytes written where the parser's layout puts it. Same
+  length; unedited is byte-exact. Notes typed on rows the module has no place
+  for are not saved and are reported as a warning. A song made from scratch
+  cannot be exported (the original module bytes are required).
+- Not in DEViLBOX: editing of instrument records, arpeggio records and LFO
+  waves as parameters is unverified (the parser reads instrument names only).
+
+
 # The Musical Enlightenment (tme.*, .tme)
 
 Status: derived from source, not an original document.
