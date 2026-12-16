@@ -1,19 +1,16 @@
-# Is klystrack an AHX clone/replacement? #
+klystrack FAQ (adapted for DEViLBOX)
 
-No. Nor it is possible to import or export AHX modules perfectly since the two programs are very different even if they look similar. The only thing 100 % compatible between the two is the spirit.
+Is klystrack an AHX clone or replacement?
+No. AHX modules cannot be imported or exported perfectly, because the two programs are very different even if they look similar.
 
-# Is klystrack a Protracker clone/replacement? #
+Is klystrack a ProTracker clone or replacement?
+No.
 
-No. See above.
+Why are patterns so short?
+In the original program, Alt-Insert and Alt-Delete changed the pattern length. In DEViLBOX, resize the pattern with the pattern length control; whether klystrack patterns resize individually is unverified.
 
-# Why are patterns so short? #
+Why aren't all patterns visible in the pattern editor?
+The original pattern editor showed only patterns that start at the same sequence position. Using patterns of equal length avoids the problem. DEViLBOX shows the sequence step with every channel at its own offset into its pattern, so the play row is the same row on every channel.
 
-Use `Alt-Insert` and `Alt-Delete` to change pattern length.
-
-# Why aren't all patterns visible in pattern editor? #
-
-This is because it only shows patterns that start at the same position in the sequence. You can use equal length patterns to avoid this problem. Or, you can simply use the pattern editor as a single pattern editor like in Buzz (which it actually copies).
-
-# I use an AZERTY keyboard, what now? #
-
-Use the keymap for AZERTY keyboards. It swaps the keys so it works similarly to a QWERTY keyboard when entering notes.
+I use an AZERTY keyboard, what now?
+The original program had an AZERTY keymap. DEViLBOX has no klystrack-specific keymap; whether it has an AZERTY note-key mapping is unverified.

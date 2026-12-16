@@ -1,3 +1,7 @@
+# Effects (adapted for DEViLBOX) #
+
+klystrack songs store their effect channels (reverb, crush, stereo chorus) and the global channel multiplexing. The klystrack engine in DEViLBOX plays what the song contains. Whether DEViLBOX has its own editor window for the reverb taps, the room wizard and the crush and chorus knobs is unverified; the facts below describe what each effect does.
+
 # A general note on effects #
 
 As can be expected, the klystrack effects are mostly for slightly complimenting the chiptune sound. Thus, the sound quality might not be very good for foreground sounds and are best used minimally and only when necessary.

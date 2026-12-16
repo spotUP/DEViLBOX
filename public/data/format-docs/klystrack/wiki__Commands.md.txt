@@ -1,3 +1,7 @@
+# Commands (adapted for DEViLBOX) #
+
+In DEViLBOX these commands are the klystrack pattern commands and the instrument program commands. The pattern grid shows them in the effect columns, and the instrument panel has a program section for the program steps. The list below describes the format and is unchanged from the klystrack wiki.
+
 # Commands #
 
 When a note is playing, an instrument program or the track data can modify various parameters by using commands.

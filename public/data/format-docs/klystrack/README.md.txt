@@ -1,15 +1,12 @@
-# klystrack
+klystrack (adapted for DEViLBOX)
 
-Klystrack is a chiptune tracker for making chiptune-like music on a modern computer.
+klystrack is a chiptune tracker by kometbomb. DEViLBOX does not contain the klystrack program. It has its own klystrack view (info bar, sequence matrix, pattern grid) and instrument panel, and a native klystrack playback engine that loads klystrack songs (.kt) and instruments (.ki).
 
-1. Download the latest [release](https://github.com/kometbomb/klystrack/releases) or: 
-    - [Build your own](https://github.com/kometbomb/klystrack/wiki/HowToCompile).
-    - [Get a prebuilt](https://repology.org/metapackage/klystrack/versions).
-    - [klystrack for OSX](https://plugins.ro/klystrack/) (thanks, TBD!)
-    - [Install on Linux using the snap](https://snapcraft.io/klystrack) ([repo](https://github.com/kometbomb/klystrack-snap)) [![klystrack](https://snapcraft.io/klystrack/badge.svg)](https://snapcraft.io/klystrack)
-    - [Run on Linux using the AppImage](http://sid.ethz.ch/appimage/Klystrack-x86_64.AppImage)
-2. Google for a klystrack tutorial or start exploring, it's mostly just like any tracker.
+These pages come from the klystrack wiki. Parts that describe the original program (downloading, building, windows, keys) are marked "not available in DEViLBOX". The command, effect and format facts still apply.
 
-## Discord
+* Load a .kt or .ki file through the normal file load. Playback uses the main transport.
+* Edit patterns in the pattern grid and the sequence in the sequence matrix.
+* Edit instruments in the instrument panel, which has the klystrack sections (pitch, oscillator, wavetable, volume, buzz, sync and ring, filter, effects, vibrato, pulse width, program, frequency modulation).
+* Export: the Export dialog offers a klystrack export for this format.
 
-Join the [klystrack Discord](https://discord.gg/udba7HG) for help, listen to tunes or just to hang out.
+Not available in DEViLBOX: downloads and packages for the original program, building it from source, the klystrack Discord and the original program's own windows and keymaps.

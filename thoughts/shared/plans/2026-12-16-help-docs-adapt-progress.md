@@ -92,18 +92,18 @@ Tick each doc with its commit hash.
 - [x] hivelyHVL/introduction.html.txt (hivelyHVL) rewritten for DEViLBOX (batch 12)
 - [x] hivelyHVL/keyref.html.txt (hivelyHVL) rewritten for DEViLBOX (batch 12)
 - [x] hivelyHVL/mixingnotes.html.txt (hivelyHVL) rewritten for DEViLBOX (batch 12)
-- [ ] ice/Soundtracker v2.6 & IceTracker (.st26).txt (ice)
-- [ ] iffSmus/SMUS_IFF_Simple_Musical_Score.html.txt (iffSmus)
-- [ ] imf/Imago Orpheus Music Editor v1.0 (.imf).txt (imf)
-- [ ] it/Impulse Tracker (.it).txt (it)
-- [ ] jamCracker/JamCrackerPro.doc.txt (jamCracker)
-- [ ] jasonPage/Jason Page (jpn., smp.).txt (jasonPage)
-- [ ] jochenHippelST/a003_hippel.txt (jochenHippelST)
-- [ ] klystrack/README.md.txt (klystrack)
-- [ ] klystrack/wiki__Clipboard.md.txt (klystrack)
-- [ ] klystrack/wiki__Commands.md.txt (klystrack)
-- [ ] klystrack/wiki__Effects.md.txt (klystrack)
-- [ ] klystrack/wiki__FAQ.md.txt (klystrack)
+- [x] ice/Soundtracker v2.6 & IceTracker (.st26).txt (ice) no change: pure file spec, grep for menu/click/press/install found no program instructions
+- [x] iffSmus/SMUS_IFF_Simple_Musical_Score.html.txt (iffSmus) no change: pure file spec, grep for menu/click/press/install found no program instructions
+- [x] imf/Imago Orpheus Music Editor v1.0 (.imf).txt (imf) no change: pure file spec, grep for menu/click/press/install found no program instructions
+- [x] it/Impulse Tracker (.it).txt (it) no change: pure file spec, grep for menu/click/press/install found no program instructions
+- [x] jamCracker/JamCrackerPro.doc.txt (jamCracker) rewritten for DEViLBOX (batch 13)
+- [x] jasonPage/Jason Page (jpn., smp.).txt (jasonPage) no change: pure file spec, grep for menu/click/press/install found no program instructions
+- [x] jochenHippelST/a003_hippel.txt (jochenHippelST) no change: pure file spec, grep for menu/click/press/install found no program instructions
+- [x] klystrack/README.md.txt (klystrack) rewritten for DEViLBOX (batch 13)
+- [x] klystrack/wiki__Clipboard.md.txt (klystrack) rewritten for DEViLBOX (batch 13)
+- [x] klystrack/wiki__Commands.md.txt (klystrack) rewritten for DEViLBOX (batch 13)
+- [x] klystrack/wiki__Effects.md.txt (klystrack) rewritten for DEViLBOX (batch 13)
+- [x] klystrack/wiki__FAQ.md.txt (klystrack) rewritten for DEViLBOX (batch 13)
 - [ ] klystrack/wiki__Features.md.txt (klystrack)
 - [ ] klystrack/wiki__Home.md.txt (klystrack)
 - [ ] klystrack/wiki__InstrumentEditor.md.txt (klystrack)
