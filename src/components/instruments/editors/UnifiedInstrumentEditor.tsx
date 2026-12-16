@@ -205,6 +205,7 @@ export function getEditorMode(
   if (synthType === 'Monk') return 'monk';
   if (synthType === 'Fm1Dub') return 'fm1dub';
   if (synthType === 'Dubplate') return 'dubplate';
+  if (synthType === 'KWasub') return 'kwasub';
   if (synthType === 'LoafBreaker') return 'loafbreaker';
   if (synthType === 'Fm1Amb') return 'fm1amb';
   // Zynthian synths with dedicated editors — must be above SYNTH_REGISTRY catch-all

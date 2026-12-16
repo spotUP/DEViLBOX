@@ -208,6 +208,16 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
     icon: 'Music',
     color: 'text-accent-highlight',
   },
+  KWasub: {
+    type: 'KWasub',
+    categories: ['open-firmware'],
+    name: 'K-WASUB Bass',
+    shortName: 'K-WASUB',
+    description: 'Modern bass synth: wobble, reese, 808 and drone basses from two multi-engine oscillators, filter, mod matrix and its own effects; 121 factory presets',
+    bestFor: ['Dubstep', 'Drum and Bass', 'Bass', '808'],
+    icon: 'Music',
+    color: 'text-accent-highlight',
+  },
   Dubplate: {
     type: 'Dubplate',
     categories: ['open-firmware'],

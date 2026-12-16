@@ -1,0 +1,13 @@
+K-WASUB firmware, vendored unchanged.
+
+Repository: https://github.com/guizmoh/k-wasub_firmware_for_fm1 (GPL-3.0-only, by guizmoh; see LICENSE, LICENSING.md)
+Commit: ebcd6d16794a1f5f94812f7ca98dc7d0c0925b6e (version 1.2.20b)
+Files: source/firmware/src/*, source/firmware/gen/*, source/firmware/hal/* (as firmware/), source/web/wasm_host.c (as web/)
+
+Lineage: K-WASUB is after KAWA by Omnipotard; the platform is by Leo Kuroshita / Hugelton Instruments (Felucca), with
+SLOOP (isod89) changes; platform.c wiring by zvenson (Dinghy); the CS engine after twochannels CS-1. The screen fonts
+are SIL OFL 1.1 (see LICENSING.md). The hardware the firmware was written for and its maker's names are trademarks of
+their owners; DEViLBOX names the instrument "K-WASUB Bass".
+
+DEViLBOX's wrapper is ../src/kwasub_shim.c: it includes firmware/src/ksub.c as one translation unit under KAWA_WASM
+(upstream's own browser build); no upstream file is edited.

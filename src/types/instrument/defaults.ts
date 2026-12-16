@@ -326,6 +326,7 @@ export interface InstrumentConfig {
   dfdAcid?: import('../../engine/dfd-acid/dfdAcidParams').DfdAcidConfig;
   fm1dub?: import('../../engine/fm1dub/fm1dubParams').Fm1DubConfig;
   dubplate?: import('../../engine/dubplate/dubplateParams').DubplateConfig;
+  kwasub?: import('../../engine/kwasub/kwasubParams').KWasubConfig;
   loafbreaker?: import('../../engine/loafbreaker/loafbreakerParams').LoafBreakerConfig;
   fm1amb?: import('../../engine/fm1amb/fm1ambParams').Fm1AmbConfig;
   chordism?: import('../../engine/chordism/chordismParams').ChordismConfig;

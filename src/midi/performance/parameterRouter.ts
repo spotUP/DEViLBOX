@@ -360,12 +360,14 @@ function routeDfdAcidKnob(field: string, normalized: number, instrumentId?: numb
 
 function routeParamTableKnob(param: string, normalized: number, instrumentId?: number): void {
   const dot = param.indexOf('.');
-  const configKey = param.slice(0, dot) as 'fm1dub' | 'dubplate' | 'loafbreaker' | 'fm1amb' | 'chordism' | 'monk';
+  const configKey = param.slice(0, dot) as 'fm1dub' | 'dubplate' | 'kwasub' | 'loafbreaker' | 'fm1amb' | 'chordism' | 'monk';
   const field = param.slice(dot + 1);
   const ranges = configKey === 'fm1dub'
     ? import('@/engine/fm1dub/fm1dubWasm').then(m => m.loadFm1DubWasmData()).then(d => ({ index: Number(field), defs: d.params }))
     : configKey === 'dubplate'
     ? import('@/engine/dubplate/dubplateWasm').then(m => m.loadDubplateWasmData()).then(d => ({ index: Number(field), defs: d.params }))
+    : configKey === 'kwasub'
+    ? import('@/engine/kwasub/kwasubWasm').then(m => m.loadKWasubWasmData()).then(d => ({ index: Number(field), defs: d.params }))
     : configKey === 'loafbreaker'
     ? import('@/engine/loafbreaker/loafbreakerWasm').then(m => m.loadLoafBreakerWasmData()).then(d => ({ index: Number(field), defs: d.params }))
     : configKey === 'fm1amb'
@@ -1100,7 +1102,7 @@ export function routeParameterToEngine(
   }
 
   // DUB-1, Chordism and Monk knobs: `fm1dub.<index>` / `chordism.<key>` / `monk.<key>` into the engine's integer param table.
-  if (param.startsWith('fm1dub.') || param.startsWith('dubplate.') || param.startsWith('loafbreaker.') || param.startsWith('fm1amb.') || param.startsWith('chordism.') || param.startsWith('monk.')) {
+  if (param.startsWith('fm1dub.') || param.startsWith('dubplate.') || param.startsWith('kwasub.') || param.startsWith('loafbreaker.') || param.startsWith('fm1amb.') || param.startsWith('chordism.') || param.startsWith('monk.')) {
     routeParamTableKnob(param, normalizedValue, instrumentId);
     return;
   }

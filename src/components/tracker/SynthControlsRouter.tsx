@@ -33,6 +33,7 @@ import { DEFAULT_CHORDISM } from '@engine/chordism/chordismParams';
 import { DEFAULT_MONK } from '@engine/monk/monkParams';
 import { DEFAULT_FM1DUB } from '@engine/fm1dub/fm1dubParams';
 import { DEFAULT_DUBPLATE } from '@engine/dubplate/dubplateParams';
+import { DEFAULT_KWASUB } from '@engine/kwasub/kwasubParams';
 import { DEFAULT_LOAFBREAKER } from '@engine/loafbreaker/loafbreakerParams';
 import { DEFAULT_FM1AMB } from '@engine/fm1amb/fm1ambParams';
 import { DEFAULT_AMSYNTH } from '@engine/amsynth/AMSynthSynth';
@@ -126,6 +127,9 @@ const Fm1DubControls = lazy(() =>
 );
 const DubplateControls = lazy(() =>
   import('@components/instruments/controls/DubplateControls').then(m => ({ default: m.DubplateControls }))
+);
+const KWasubControls = lazy(() =>
+  import('@components/instruments/controls/KWasubControls').then(m => ({ default: m.KWasubControls }))
 );
 const LoafBreakerControls = lazy(() =>
   import('@components/instruments/controls/LoafBreakerControls').then(m => ({ default: m.LoafBreakerControls }))
@@ -441,6 +445,10 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
     if (synthType === 'Fm1Dub') {
       const cfg = { ...DEFAULT_FM1DUB, ...(instrument.fm1dub || {}) };
       return <Fm1DubControls config={cfg} onChange={(u) => onUpdate({ fm1dub: { ...cfg, ...u } })} />;
+    }
+    if (synthType === 'KWasub') {
+      const cfg = { ...DEFAULT_KWASUB, ...(instrument.kwasub || {}) };
+      return <KWasubControls config={cfg} onChange={(u) => onUpdate({ kwasub: { ...cfg, ...u } })} />;
     }
     if (synthType === 'Dubplate') {
       const cfg = { ...DEFAULT_DUBPLATE, ...(instrument.dubplate || {}) };

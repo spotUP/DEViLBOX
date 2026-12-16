@@ -106,6 +106,7 @@ import {
   createMonk,
   createFm1Dub,
   createDubplate,
+  createKWasub,
   createLoafBreaker,
   createFm1Amb,
   createAmsynth,
@@ -449,6 +450,9 @@ export class InstrumentFactory {
         break;
       case 'Dubplate':
         instrument = createDubplate(config);
+        break;
+      case 'KWasub':
+        instrument = createKWasub(config);
         break;
       case 'LoafBreaker':
         instrument = createLoafBreaker(config);

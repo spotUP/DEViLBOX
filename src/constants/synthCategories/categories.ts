@@ -28,7 +28,7 @@ const CATEGORY_META: Omit<SynthCategory, 'synths'>[] = [
   { id: 'mame-synths', name: 'MAME Hardware Synths', description: 'Hardware-accurate synth and keyboard chip emulations' },
   { id: 'mame-arcade', name: 'MAME Arcade & Retro', description: 'Arcade game and retro computer sound chips (MAME-emulated)' },
   { id: 'juce-synths', name: '🎛️ JUCE Synths', description: 'Professional quality WASM-based synth emulations' },
-  { id: 'open-firmware', name: 'Open Firmware', description: 'Open-firmware synths on the shared VIBE panel: DUB-1, AMB-1, Chordism, Braids, Monk, Lace, Tulle, Bass303. New open-firmware ports are listed here.' },
+  { id: 'open-firmware', name: 'Open Firmware', description: 'Open-firmware synths on the shared VIBE panel: DUB-1, AMB-1, Chordism, Braids, Monk, Lace, Tulle, Bass303, K-WASUB Bass. New open-firmware ports are listed here.' },
   { id: 'scripted', name: '📝 Scripted', description: 'Live-coded and algorithmically scripted synthesis' },
   { id: 'vstbridge', name: '🔌 VST Bridge', description: 'Open-source synths ported via the generic VSTBridge framework' },
   { id: 'demoscene', name: '🎮 Demoscene', description: '4k/64k intro synths - WaveSabre, Oidos, Tunefish, V2' },

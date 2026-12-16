@@ -53,6 +53,9 @@ export const VOLUME_NORMALIZATION_OFFSETS: Record<string, number> = {
   // Measured 2026-12-16 (dubplate-wasm shim built natively, 48 kHz, piece HEAVY / H01, one held note): RMS pad -15.0 dBFS,
   // bass -5.8, acid -6.0, arp -19.2, kick -17.3. -8 brings the bass and acid lines near Tulle's -16.5 RMS.
   'Dubplate': -8,
+  // Measured 2026-12-16 (KWasub.wasm in node, 48 kHz, unity master, all 121 factory presets, one held C-2 for 1 s):
+  // RMS median -10.9 dBFS, peaks up to -2.1 dBFS. -6 brings the median near Tulle's -16.5 RMS.
+  'KWasub': -6,
   // Measured 2026-12-16 (loafbreaker-wasm shim built natively, 44.1 kHz, default Volume 80, loop held 2 s): RMS -14.2 to
   // -16.3 dBFS over the four breaks; -1 brings them near Tulle's -16.5 RMS.
   'LoafBreaker': -1,

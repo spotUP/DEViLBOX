@@ -49,6 +49,7 @@ import { ChordismSynth } from '../chordism/ChordismSynth';
 import { MonkSynth } from '../monk/MonkSynth';
 import { Fm1DubSynth } from '../fm1dub/Fm1DubSynth';
 import { DubplateSynth } from '../dubplate/DubplateSynth';
+import { KWasubSynth } from '../kwasub/KWasubSynth';
 import { LoafBreakerSynth } from '../loafbreaker/LoafBreakerSynth';
 import { Fm1AmbSynth } from '../fm1amb/Fm1AmbSynth';
 import { AMSynthSynth } from '../amsynth/AMSynthSynth';
@@ -984,6 +985,13 @@ export function createMonk(config: InstrumentConfig): Tone.ToneAudioNode {
 export function createFm1Dub(config: InstrumentConfig): Tone.ToneAudioNode {
   const synth = new Fm1DubSynth(config.fm1dub || {});
   synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('Fm1Dub', config.volume));
+  return synth as unknown as Tone.ToneAudioNode;
+}
+
+/** Create a K-WASUB Bass (guizmoh/k-wasub_firmware_for_fm1 engine in WASM; its effects are its own) */
+export function createKWasub(config: InstrumentConfig): Tone.ToneAudioNode {
+  const synth = new KWasubSynth(config.kwasub || {});
+  synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('KWasub', config.volume));
   return synth as unknown as Tone.ToneAudioNode;
 }
 
