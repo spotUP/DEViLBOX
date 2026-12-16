@@ -101,6 +101,11 @@ extern int gtEnvFrame[4];
 extern int gtEnvAccent[4];
 int gtLiveEnvelopeOffset(int sid);
 int gtEnvAccentFlag(int sid, int data);
+/* Flat SID 303 knob commands (command B on a flat set, see gtKnobCommand in gplay.c): per SID chip, -1 = the set's own value */
+#define GT_KNOB_COUNT 9
+extern int gtKnobCmd[4][GT_KNOB_COUNT];
+void gtKnobCommand(int sid, int ptr);
+void gtKnobCommandsReset(void);
 extern int gtLiveResonanceOffset[4];
 extern unsigned char gtLiveFilterType[4];
 /* SID 303 Tone knob, per SID chip: frequency register multiplier, 16.16 (65536 = the song's pitch). */

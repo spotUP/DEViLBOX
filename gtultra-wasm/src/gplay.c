@@ -100,6 +100,7 @@ void initchannels(GTOBJECT *gt)
 void initsong(int num, int mode, GTOBJECT *gt)
 {
 	int loopChannel = 0;
+	gtKnobCommandsReset(); /* knob commands are song state: every start plays the set's own knobs until the first B */
 	if (editorInfo.editmode == EDIT_PATTERN)
 		loopChannel = editorInfo.epchn;
 	else if (editorInfo.editmode == EDIT_ORDERLIST)
@@ -201,11 +202,11 @@ void playtestnote(int note, int ins, int chnnum, GTOBJECT *gt)
 
 	gt->chn[c2].requestKeyOff = 0xff;
 	gt->chn[c2].releasePending = 0;
-	gt->chn[c2].instr = ins;
 	/* the held jam key owns the channel until key-up; the song's instrument comes back at its next row after that */
 	if (!gt->chn[c2].jamHeld && gt->songinit != PLAY_STOPPED)
 		gt->chn[c2].jamRestoreInstr = gt->chn[c2].instr + 1;
 	gt->chn[c2].jamHeld = 1;
+	gt->chn[c2].instr = ins;
 	gt->chn[c2].newnote = note;
 	gt->chn[c2].pan = 0x7;
 
@@ -220,8 +221,8 @@ void playtestnote(int note, int ins, int chnnum, GTOBJECT *gt)
 void releasenote(int chnnum, GTOBJECT *gt)
 {
 	int c2 = getActualChannel(editorInfo.esnum, chnnum);	// 0-12
-	// A tap shorter than the hard restart would mask the coming key-on (gate & requestKeyOff): every tap must sound
 	gt->chn[c2].jamHeld = 0;
+	// A tap shorter than the hard restart would mask the coming key-on (gate & requestKeyOff): every tap must sound
 	if (gt->chn[c2].newnote)
 	{
 		gt->chn[c2].releasePending = 1;
@@ -341,9 +342,9 @@ void playroutine(GTOBJECT *gt)
 		{
 
 			cptr->instr = 0;
-			cptr->nextPatternTriggered = 0;
 			cptr->jamHeld = 0;
 			cptr->jamRestoreInstr = 0;
+			cptr->nextPatternTriggered = 0;
 			cptr->releaseTime = 0;
 			cptr->requestKeyOff = 0xff;
 			cptr->portCounter = 0;
@@ -504,11 +505,15 @@ void playroutine(GTOBJECT *gt)
 			{
 				gt->sidreg[i][0x15] = 0x00;
 				/* SID 303 voice knobs: live shift over whatever the song's filter programs play (gt_set_live_filter_offset) */
-				int res = (gt->filterInfo[i].filterctrl >> 4) + gtLiveResonanceOffset[i];
+				/* flat SID 303 knob commands (gtKnobCommand) replace the set's flat row values while a flat set plays on the chip */
+				const int *kc = gtKnobCmd[i]; int knobs = gtEnvInstr[i] >= 0;
+				int res = (knobs && kc[1] >= 0 ? kc[1] : gt->filterInfo[i].filterctrl >> 4) + gtLiveResonanceOffset[i];
+				int mask = knobs && kc[8] >= 0 ? kc[8] & 0x0f : gt->filterInfo[i].filterctrl & 0x0f;
 				unsigned char type = gt->filterInfo[i].filtertype;
-				int cut = gt->filterInfo[i].filtercutoff + gtLiveEnvelopeOffset(i);
+				if (knobs && kc[7] > 0) type = (unsigned char)((type & ~0x70) | (kc[7] & 0x70));
+				int cut = (knobs && kc[0] >= 0 ? kc[0] : gt->filterInfo[i].filtercutoff) + gtLiveEnvelopeOffset(i);
 				gt->sidreg[i][0x16] = gtLiveCutoffMap[i][cut < 0 ? 0 : cut > 255 ? 255 : cut];
-				gt->sidreg[i][0x17] = (unsigned char)(((res < 0 ? 0 : res > 15 ? 15 : res) << 4) | (gt->filterInfo[i].filterctrl & 0x0f));
+				gt->sidreg[i][0x17] = (unsigned char)(((res < 0 ? 0 : res > 15 ? 15 : res) << 4) | mask);
 				if (gtLiveFilterType[i]) type = (unsigned char)((type & ~0x70) | gtLiveFilterType[i]);
 				/* lift past nibble 15 (set already at full resonance): the extra knob travel is the squelch, not dead */
 				else if (!sid_engine && res > 15 && gtLiveResonanceOffset[i] > 0 && (type & 0x70) == 0x10) type = (unsigned char)(type | 0x20);
@@ -761,6 +766,8 @@ void playroutine(GTOBJECT *gt)
 				break;
 
 			case CMD_SETFILTERCTRL:
+				/* flat SID 303 set: command B points at a knob snapshot in the filter table (gtKnobCommand), not filter control */
+				if (gtEnvInstr[sidIndex] >= 0) { gtKnobCommand(sidIndex, cptr->newcmddata); break; }
 				gt->filterInfo[sidIndex].filterctrl = cptr->newcmddata;
 				if (!gt->filterInfo[sidIndex].filterctrl)
 					gt->filterInfo[sidIndex].filterptr = 0;
@@ -1025,6 +1032,7 @@ void playroutine(GTOBJECT *gt)
 							break;
 
 						case CMD_SETFILTERCTRL:
+							if (gtEnvInstr[sidIndex] >= 0) { gtKnobCommand(sidIndex, param); break; }
 							gt->filterInfo[sidIndex].filterctrl = param;
 							if (!gt->filterInfo[sidIndex].filterctrl)
 								gt->filterInfo[sidIndex].filterptr = 0;
@@ -1274,14 +1282,6 @@ void playroutine(GTOBJECT *gt)
 				cptr->lastpattnum = cptr->pattnum;
 
 				newnote = pattern[cptr->pattnum][cptr->pattptr];
-				if (pattern[cptr->pattnum][cptr->pattptr + 1])
-					cptr->instr = pattern[cptr->pattnum][cptr->pattptr + 1];
-				cptr->newcommand = pattern[cptr->pattnum][cptr->pattptr + 2];
-				cptr->newcmddata = pattern[cptr->pattnum][cptr->pattptr + 3];
-
-				cptr->pattptr += 4;
-
-				if (pattern[cptr->pattnum][cptr->pattptr] == ENDPATT)
 				/* a held jam key owns the channel: the row passes (song timing kept) but does not touch the jam note.
 				   Upstream lets the next row cut the jam and the key-up then gates off the song's note. */
 				if (cptr->jamHeld)
@@ -1298,6 +1298,14 @@ void playroutine(GTOBJECT *gt)
 					cptr->instr = cptr->jamRestoreInstr - 1;
 					cptr->jamRestoreInstr = 0;
 				}
+				if (pattern[cptr->pattnum][cptr->pattptr + 1])
+					cptr->instr = pattern[cptr->pattnum][cptr->pattptr + 1];
+				cptr->newcommand = pattern[cptr->pattnum][cptr->pattptr + 2];
+				cptr->newcmddata = pattern[cptr->pattnum][cptr->pattptr + 3];
+
+				cptr->pattptr += 4;
+
+				if (pattern[cptr->pattnum][cptr->pattptr] == ENDPATT)
 					cptr->pattptr = 0x7fffffff;
 
 				if (SIDTracker64ForIPadIsAmazing == 0)
@@ -1815,12 +1823,42 @@ int gtLiveEnvelopeOffset(int sid)
 	int ins = gtEnvInstr[sid];
 	if (ins < 0 || sid_engine == 2 || !gtLiveEnv[ins].on) return 0;
 	const GtLiveEnv *e = &gtLiveEnv[ins];
+	const int *kc = gtKnobCmd[sid];
+	int depth = kc[2] >= 0 ? kc[2] : e->depth, accentDepth = kc[3] >= 0 ? kc[3] : e->accentDepth;
+	int decay = kc[4] >= 0 ? kc[4] : e->decayFrames, accentDecay = kc[5] >= 0 ? kc[5] : e->accentDecayFrames, fm = kc[6] >= 0 ? kc[6] : e->fm;
 	int f = gtEnvFrame[sid];
 	int acc = gtEnvAccent[sid];
-	int off = gtEnvCurve(e->depth, acc && e->accentDecayFrames > 0 ? e->accentDecayFrames : e->decayFrames, acc ? e->accentDepth : 0, f);
-	if (e->fm > 0 && f < GT_ENV_FM_FRAMES) off += e->fm * (GT_ENV_FM_FRAMES - f) / GT_ENV_FM_FRAMES;
+	int off = gtEnvCurve(depth, acc && accentDecay > 0 ? accentDecay : decay, acc ? accentDepth : 0, f);
+	if (fm > 0 && f < GT_ENV_FM_FRAMES) off += fm * (GT_ENV_FM_FRAMES - f) / GT_ENV_FM_FRAMES;
 	if (f < 0x7fff) gtEnvFrame[sid] = f + 1;
 	return off;
+}
+/*
+ * Flat SID 303 knob commands. On a channel whose SID chip plays a flat set (gtEnvInstr >= 0), command B xx is not
+ * "set filter control": xx points at a knob snapshot in the filter table, one knob per row, left = knob code, right =
+ * value, ended by a row whose left byte is $00 or $FF (at most 16 rows). B 00 drops every knob command, back to the
+ * set's own knobs. The values hold on that chip across notes until the next B or the song restarts. Codes, in the
+ * units of sid303LiveEnvelope / compileSid303 (src/lib/gtultra/sid303.ts, sid303KnobRows):
+ *   $01 cutoff register   $02 resonance nibble        $03 env mod depth     $04 accent depth   $05 decay frames
+ *   $06 accent decay frames (0 = decay)   $07 filter FM   $08 filter type bits ($10 low, $20 band, $30 low+band)
+ *   $09 filtered voices (filter control low nibble)
+ * A panel knob turn (gt_set_live_envelope) drops them too: the hand on the knob wins until the next B.
+ */
+int gtKnobCmd[4][GT_KNOB_COUNT] = {{-1,-1,-1,-1,-1,-1,-1,-1,-1},{-1,-1,-1,-1,-1,-1,-1,-1,-1},{-1,-1,-1,-1,-1,-1,-1,-1,-1},{-1,-1,-1,-1,-1,-1,-1,-1,-1}};
+void gtKnobCommandsReset(void)
+{
+	for (int s = 0; s < 4; s++) for (int k = 0; k < GT_KNOB_COUNT; k++) gtKnobCmd[s][k] = -1;
+}
+void gtKnobCommand(int sid, int ptr)
+{
+	if (sid < 0 || sid > 3) return;
+	if (!ptr) { for (int k = 0; k < GT_KNOB_COUNT; k++) gtKnobCmd[sid][k] = -1; return; }
+	for (int n = 0; n < 16 && ptr - 1 + n < MAX_TABLELEN; n++)
+	{
+		int code = ltable[FTBL][ptr - 1 + n];
+		if (code == 0x00 || code == 0xff) break;
+		if (code <= GT_KNOB_COUNT) gtKnobCmd[sid][code - 1] = rtable[FTBL][ptr - 1 + n];
+	}
 }
 unsigned char gtLiveFilterType[4];
 int gtLiveTuneMul[4] = {65536, 65536, 65536, 65536};
@@ -1840,6 +1878,7 @@ EMSCRIPTEN_KEEPALIVE void gt_set_live_envelope(int instr, int on, int accent, in
 	e->on = on ? 1 : 0; e->accent = accent ? 1 : 0;
 	e->depth = depth; e->accentDepth = accentDepth; e->decayFrames = decayFrames; e->accentDecayFrames = accentDecayFrames; e->fm = fm;
 	if (!on) for (int s = 0; s < 4; s++) if (gtEnvInstr[s] == instr) gtEnvInstr[s] = -1;
+	gtKnobCommandsReset();
 }
 EMSCRIPTEN_KEEPALIVE void gt_set_live_self_osc(int sid, int level, int wave)
 {

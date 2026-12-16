@@ -86,16 +86,16 @@ describe('SID 303 Devil Fish demo song', () => {
     expect(sec(6).cutoffs.every((v, i) => v >= sec(0).cutoffs[i])).toBe(true);
   }, 60000);
 
-  // Owner: "Add flat copies" (knobs act live while the demo plays); same notes, every section flat (303F).
-  it('flat copy: committed file is the generated song, every set is 303F and the player runs the envelope live', async () => {
+  // Owner: "Add flat copies" (knobs act live while the demo plays); one flat set (303F), command B sets each section's knobs.
+  it('flat copy: committed file is the generated song, one 303F set and the player runs the envelope live', async () => {
     const FLAT = flatSongPath(SONG);
     const flat = flatSections(DEVILFISH_SECTIONS);
     expect(flat.every(s => s.cfg.flat)).toBe(true);
-    const { m, c, bytes } = await buildDemoSong('SID 303 Devil Fish flat', flat);
+    const { m, c, bytes } = await buildDemoSong('SID 303 Devil Fish flat', flat, true);
     if (process.env.SID303_SONG_WRITE === '1') writeFileSync(FLAT, bytes);
     expect(Buffer.from(readFileSync(FLAT)).equals(Buffer.from(bytes))).toBe(true);
     const names = sid303SetNames(m, c);
-    expect([names.length, names.filter(n => n.startsWith('303F ')).length]).toEqual([flat.length, flat.length]);
+    expect(names.map(n => n.slice(0, 4))).toEqual(['303F']);
     const t = tracePositions(m, c, flat.length * 2);
     t.forEach((x, pos) => expect([pos, x.gate303 > 0, new Set(x.cutoffs).size > 4]).toEqual([pos, true, true]));
   }, 60000);

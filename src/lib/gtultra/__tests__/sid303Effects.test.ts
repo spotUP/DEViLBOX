@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { compileSid303, DEFAULT_SID303, SID303_GATETIMER, sid303Names, sid303Step, type Sid303Config, type Sid303Rows } from '../sid303';
+import { compileSid303, DEFAULT_SID303, SID303_GATETIMER, sid303KnobRows, sid303Names, sid303Step, SID303_KNOB_COMMAND, type Sid303Config, type Sid303Rows } from '../sid303';
 import { flatCfg, flatSongPath, sid303SetNames } from './sid303DemoSongBuilder';
 import { scheduleSid303Fx, sid303Echo, sid303Reverb, SID303_FX_PRESETS, SID303_MAX_TAPS, type Sid303FxPreset, type Sid303FxStep } from '../sid303Effects';
 
@@ -23,7 +23,9 @@ async function load(): Promise<M> {
 type Line = Array<Sid303FxStep | null>;
 interface Section { preset: Sid303FxPreset; line: Line }
 
-/** One song: per section a 303 set (its knobs, its filter routing) on channel 1 and the scheduled taps on channels 2 and 3. */
+/** One song: per section a 303 set (its knobs, its filter routing) on channel 1 and the scheduled taps on channels 2 and 3.
+ *  `flat`: one flat set (section 0's knobs) for the whole song; command B on row 0 of each section sets that section's
+ *  knobs and filter routing (sid303KnobRows). */
 async function build(sections: Section[], fx = true, repeat = 1, flat = false): Promise<{ m: M; c: M['cwrap']; sets: Map<number, Sid303Config> }> {
   const m = await load();
   const c = m.cwrap.bind(m);
@@ -60,11 +62,14 @@ async function build(sections: Section[], fx = true, repeat = 1, flat = false): 
   let pos = 0;
   const sets = new Map<number, Sid303Config>(); // first slot -> knobs
   sections.forEach((s, b) => {
-    const cfg = flat ? flatCfg({ ...DEFAULT_SID303, ...s.preset.cfg }) : { ...DEFAULT_SID303, ...s.preset.cfg };
-    const patch = compileSid303(cfg, 1, s.preset.filtered ? 7 : 1);
+    const own = { ...DEFAULT_SID303, ...s.preset.cfg };
+    const setSection = flat ? sections[0] : s;
+    const cfg = flat ? flatCfg({ ...DEFAULT_SID303, ...setSection.preset.cfg }) : own;
+    const patch = compileSid303(cfg, 1, setSection.preset.filtered ? 7 : 1);
+    const knobs = flat ? put(2, sid303KnobRows(own, s.preset.filtered ? 7 : 1)) : 0;
     const speed = (scale: number) => once(`speed ${Math.round(patch.slideSpeed * scale)}`, () => { const v = Math.min(0x7fff, Math.round(patch.slideSpeed * scale)); return put(3, { left: [v >> 8], right: [v & 0xff] }); });
     const speedPtr = speed(1);
-    const first = once(JSON.stringify([cfg, s.preset.filtered]), () => {
+    const first = once(JSON.stringify([cfg, setSection.preset.filtered]), () => {
       const names = sid303Names(cfg, 0);
       const slots = patch.voices.map((v, i) => addIns(v, patch.pulse, names[i]));
       slots.forEach(i => tp(i, 3, speedPtr));
@@ -80,9 +85,12 @@ async function build(sections: Section[], fx = true, repeat = 1, flat = false): 
       for (let r = 0; r < rows; r++) cell(pat, r, 0xbd, 0, 0, 0);
       if (ch === 0) {
         s.line.forEach((st, r) => {
+          if (knobs && r === 0) expect(st).not.toBeNull();
           if (!st) return;
           const k = sid303Step(first, speedPtr, { accent: st.accent, slide: st.slide, nextSlides: !!s.line[r + 1]?.slide });
-          cell(pat, r, 0x60 + st.note, k.instrument, k.command, k.data);
+          // row 0 never slides, so its command column is free for the knob command
+          if (knobs && r === 0) expect(k.command).toBe(0);
+          cell(pat, r, 0x60 + st.note, k.instrument, knobs && r === 0 ? SID303_KNOB_COMMAND : k.command, knobs && r === 0 ? knobs : k.data);
         });
       } else {
         // A same-frame layer holds its gate until the next note on its channel. A section that leaves row 0 of an
@@ -232,16 +240,18 @@ describe('SID 303 SID effects demo song', () => {
     }
   }, 60000);
 
-  // Owner: "Add flat copies": the same sections on flat sets (303F), so Env Mod, Decay and Accent act while it plays.
-  it('flat copy: committed file is the generated song, every set flat where the player can run the envelope', async () => {
+  // Owner: "Add flat copies": one flat set (303F), command B sets each section's knobs, so Env Mod, Decay and Accent act
+  // while it plays. Sections with no live envelope law (acid rise / riseFall / wah) are left out.
+  it('flat copy: committed file is the generated song, one 303F set, knob commands switch the sections', async () => {
     const FLAT = flatSongPath(SONG);
-    const { m, c, sets } = await build(DEMO, true, 2, true);
+    const live = DEMO.filter(s => sid303KnobRows({ ...DEFAULT_SID303, ...s.preset.cfg }) !== null);
+    const { m, c, sets } = await build(live, true, 2, true);
     c('gt_play', null, ['number', 'number', 'number'])(0, 0, 0); // fills the unset editor settings that the save writes
     const out = m._malloc(65536);
     const bytes = m.HEAPU8.slice(out, out + c('gt_save_sng', 'number', ['number', 'number'])(out, 65536));
     if (process.env.SID303_SONG_WRITE === '1') writeFileSync(FLAT, bytes);
     expect(Buffer.from(readFileSync(FLAT)).equals(Buffer.from(bytes))).toBe(true);
-    expect(sid303SetNames(m, c).map(n => n.slice(0, 4))).toEqual([...sets.values()].map(cfg => (cfg.flat ? '303F' : '303L')));
-    expect([...sets.values()].some(cfg => cfg.flat)).toBe(true);
+    expect(sid303SetNames(m, c).map(n => n.slice(0, 4))).toEqual(['303F']);
+    expect([sets.size, live.length > 1]).toEqual([1, true]);
   }, 60000);
 });

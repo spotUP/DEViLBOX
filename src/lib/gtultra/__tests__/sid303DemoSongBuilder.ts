@@ -5,7 +5,7 @@ import { expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { compileSid303, compileSidDrumKit, SID303_GATETIMER, SID_DRUM_GATETIMER, sid303LiveEnvelope, sid303Names, sid303Step, type Sid303Config, type Sid303Rows } from '../sid303';
+import { compileSid303, compileSidDrumKit, SID303_GATETIMER, SID_DRUM_GATETIMER, sid303KnobRows, sid303LiveEnvelope, sid303Names, sid303Step, SID303_KNOB_COMMAND, type Sid303Config, type Sid303Rows } from '../sid303';
 
 const DIR = join(__dirname, '../../../../public/gtultra');
 export const SONG_DIR = join(__dirname, '../../../../public/data/songs/goat-tracker-ultra/test');
@@ -35,10 +35,21 @@ const hat = (r: number) => (r % 4 === 2 ? 1 : r === ROWS - 1 ? 3 : r % 2 ? 2 : -
 
 export interface DemoSection { name: string; cfg: Sid303Config }
 
-/** Flat copy of a demo (knobs act live while it plays): flat where the player runs the envelope, baked (303L) where
- *  sid303LiveEnvelope has no law for the config (acid rise / riseFall / wah). */
+/** Flat set where the player runs the envelope, baked (303L) where sid303LiveEnvelope has no law for the config. */
 export const flatCfg = (cfg: Sid303Config): Sid303Config => ({ ...cfg, flat: sid303LiveEnvelope({ ...cfg, flat: true }) !== null });
-export const flatSections = (sections: DemoSection[]): DemoSection[] => sections.map(s => ({ ...s, cfg: flatCfg(s.cfg) }));
+/** Flat copy of a demo (owner 2026-12-16: one SID 303 set, section changes by knob commands): the sections the knob
+ *  commands can voice. Dropped: no live law (acid rise / riseFall / wah), or the same knob snapshot as an earlier
+ *  section (the difference is in a non-live feature: Soft Attack, Sweep Speed, saw/pulse, tail or accent resonance). */
+export function flatSections(sections: DemoSection[]): DemoSection[] {
+  const seen = new Set<string>();
+  return sections.filter(s => {
+    const rows = sid303KnobRows(s.cfg);
+    const key = JSON.stringify(rows);
+    if (!rows || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).map(s => ({ ...s, cfg: flatCfg(s.cfg) }));
+}
 export const flatSongPath = (path: string) => path.replace(/\.sng$/, ' flat.sng');
 
 /** What the app does on song load for a flat set (syncSid303LiveEnvelopes): hand the player the knob envelope of its 4 slots. */
@@ -56,8 +67,9 @@ export function sid303SetNames(m: M, c: M['cwrap']): string[] {
     .filter(n => /^303[LF] [0-9A-F]{8}/.test(n)); // first slot of a set only; slot 3 may be "303L Slide"
 }
 
-/** Builds the song in a fresh engine; positions 2 * s and 2 * s + 1 are section s. */
-export async function buildDemoSong(title: string, sections: DemoSection[]): Promise<{ m: M; c: M['cwrap']; bytes: Uint8Array }> {
+/** Builds the song in a fresh engine; positions 2 * s and 2 * s + 1 are section s. `oneSet`: one flat set (section 0's
+ *  knobs) for the whole song, and command B on row 0 of each section sets that section's knobs (sid303KnobRows). */
+export async function buildDemoSong(title: string, sections: DemoSection[], oneSet = false): Promise<{ m: M; c: M['cwrap']; bytes: Uint8Array }> {
   const m = await load();
   const c = m.cwrap.bind(m);
   c('gt_init', null, ['number', 'number'])(SR, 1);
@@ -109,19 +121,27 @@ export async function buildDemoSong(title: string, sections: DemoSection[]): Pro
   cell(6, ROWS, 0xff, 0, 0, 0); cell(7, ROWS, 0xff, 0, 0, 0);
   let pos = 0;
   const sets: Array<[number, Sid303Config]> = [];
-  sections.forEach((s, b) => {
-    const patch = compileSid303(s.cfg, 1, 1); // 8580, filter on voice 1
+  const addSet = (cfg: Sid303Config) => {
+    const patch = compileSid303(cfg, 1, 1); // 8580, filter on voice 1
     const speedPtr = put(3, { left: [patch.slideSpeed >> 8], right: [patch.slideSpeed & 0xff] });
-    const names = sid303Names(s.cfg, 0);
+    const names = sid303Names(cfg, 0);
     const slots = patch.voices.map((v, i) => addIns(v, patch.pulse, names[i], SID303_GATETIMER));
     slots.forEach(i => tp(i, 3, speedPtr));
-    sets.push([slots[0], s.cfg]);
+    sets.push([slots[0], cfg]);
+    return { first: slots[0], speedPtr };
+  };
+  const shared = oneSet ? addSet(sections[0].cfg) : undefined;
+  sections.forEach((s, b) => {
+    const { first, speedPtr } = shared ?? addSet(s.cfg);
+    const knobs = oneSet ? put(2, sid303KnobRows(s.cfg)) : 0;
     LINES.forEach((line, l) => {
       const pat = 8 + b * 2 + l;
       len(pat, ROWS);
       line.forEach(([note, accent, slide], r) => {
-        const k = sid303Step(slots[0], speedPtr, { accent: !!accent, slide: !!slide, nextSlides: !!line[r + 1]?.[2] });
-        cell(pat, r, 0x60 + note, k.instrument, k.command, k.data);
+        const k = sid303Step(first, speedPtr, { accent: !!accent, slide: !!slide, nextSlides: !!line[r + 1]?.[2] });
+        // row 0 of a section never slides, so its command column is free for the knob command
+        const knob = knobs && l === 0 && r === 0;
+        cell(pat, r, 0x60 + note, k.instrument, knob ? SID303_KNOB_COMMAND : k.command, knob ? knobs : k.data);
       });
       cell(pat, ROWS, 0xff, 0, 0, 0);
       [pat, 6, 7].forEach((p, ch) => order(0, ch, pos, p));

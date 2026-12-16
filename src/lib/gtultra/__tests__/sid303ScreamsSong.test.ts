@@ -49,15 +49,16 @@ describe('SID 303 screams demo song', () => {
     });
   }, 60000);
 
-  // Owner: "Add flat copies". Modes whose envelope is rise / riseFall / wah have no live law and stay baked (303L).
-  it('flat copy: committed file is the generated song, flat where the player can run the envelope', async () => {
+  // Owner: "Add flat copies": one flat set, command B sets each section's knobs. Modes whose envelope is rise /
+  // riseFall / wah have no live law and are left out (flatSections).
+  it('flat copy: committed file is the generated song, one 303F set, knob commands switch the sections', async () => {
     const FLAT = flatSongPath(SONG);
     const flat = flatSections(SCREAM_SECTIONS);
-    const { m, c, bytes } = await buildDemoSong('SID 303 Screams flat', flat);
+    const { m, c, bytes } = await buildDemoSong('SID 303 Screams flat', flat, true);
     if (process.env.SID303_SONG_WRITE === '1') writeFileSync(FLAT, bytes);
     expect(Buffer.from(readFileSync(FLAT)).equals(Buffer.from(bytes))).toBe(true);
-    expect(flat.filter(s => s.cfg.flat).length).toBeGreaterThan(1);
-    expect(sid303SetNames(m, c).map(n => n.slice(0, 4))).toEqual(flat.map(s => (s.cfg.flat ? '303F' : '303L')));
+    expect(flat.length).toBeGreaterThan(1);
+    expect(sid303SetNames(m, c).map(n => n.slice(0, 4))).toEqual(['303F']);
     const t = tracePositions(m, c, flat.length * 2);
     t.forEach((x, pos) => {
       const acid = flat[pos >> 1].cfg.acid;

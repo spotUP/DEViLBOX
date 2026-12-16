@@ -335,6 +335,29 @@ export function sid303Step(firstSlot: number, speedPtr: number, step: { accent?:
   };
 }
 
+/** GoatTracker command B on a flat set: point at a knob snapshot (sid303KnobRows) in the filter table. */
+export const SID303_KNOB_COMMAND = 0x0b;
+
+/**
+ * Knob snapshot of `cfg` for command B on a flat set (gtultra-wasm/src/gplay.c gtKnobCommand): filter table rows,
+ * left = knob code, right = value, ended by $FF. Codes $01 cutoff, $02 resonance, $03 env mod depth, $04 accent depth,
+ * $05 decay frames, $06 accent decay frames, $07 filter FM, $08 filter type bits, $09 filtered voices; values in the
+ * units the flat set itself plays (its flat filter row and sid303LiveEnvelope). Null when the player has no live law
+ * for `cfg` (acid rise / riseFall / wah). Not live, so not in the snapshot: Soft Attack, Sweep Speed, saw/pulse, tail
+ * and accent resonance.
+ */
+export function sid303KnobRows(cfg: Sid303Config, voiceMask = 1, fps = 50): Sid303Rows | null {
+  const flat = { ...cfg, flat: true };
+  const live = sid303LiveEnvelope(flat, fps);
+  if (!live) return null;
+  const f = compileSid303(flat, 1, voiceMask, fps).voices[0].filter;
+  if (!f) return null;
+  const at = f.left.indexOf(0x00, 1); // the flat row: routing / type / resonance, then the base cutoff
+  const byte = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+  const values = [at > 0 ? f.right[at] : sid303BaseRegister(cfg.cutoff), f.right[0] >> 4, live.depth, live.accentDepth, live.decayFrames, live.accentDecayFrames, live.fm, f.left[0] & 0x70, f.right[0] & 0x0f].map(byte);
+  return { left: [...values.map((_, i) => i + 1), 0xff], right: [...values, 0] };
+}
+
 /** GoatTracker command A: set filter pointer. */
 export const SID303_ACCENT_COMMAND = 0x0a;
 /** GoatTracker command 8: set wave pointer. The accent carrier with Accent Volume on (withAccentVolume). */
