@@ -2581,6 +2581,13 @@ export const useTrackerStore = create<TrackerStore>()(
         // begins at row 0 rather than the previous song's leftover row.
         useTransportStore.getState().setCurrentRow(0);
         useMixerStore.getState().resetMuteState(Math.max(...patterns.map((p) => p.channels.length)));
+        // A song that carries TD-3 step commands shows the four flag columns:
+        // the cursor only steps into visible columns, so hidden flags are unreachable.
+        const hasFlags = patterns.some((p) => p.channels.some((c) => c.rows.some((r) => r.flag1 || r.flag2 || r.flag3 || r.flag4)));
+        const vis = useEditorStore.getState().columnVisibility;
+        if (hasFlags && !(vis.flag1 && vis.flag2 && vis.flag3 && vis.flag4)) {
+          useEditorStore.getState().setColumnVisibility({ flag1: true, flag2: true, flag3: true, flag4: true });
+        }
         // Auto-name channels after the import chain settles. Fires on
         // every loadPatterns call but is safely idempotent — the helper
         // skips names that are neither placeholders nor role words, so user renames and
