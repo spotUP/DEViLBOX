@@ -1,4 +1,4 @@
-import { isTextEntryTarget } from '@/lib/keyboard/isTextEntryTarget';
+import { controlOwnsKey, isTextEntryTarget } from '@/lib/keyboard/isTextEntryTarget';
 /**
  * KeyboardRouter - Centralized keyboard event routing by active view.
  *
@@ -38,6 +38,7 @@ const state: RouterState = {
  * Check if event target is an input field where we shouldn't intercept keys.
  */
 function isInputElement(e: KeyboardEvent): boolean {
+  if (controlOwnsKey(e)) return true;
   if (!isTextEntryTarget(e.target)) return false;
   // Escape still closes things from a field, and Tab still moves focus out
   // (except in CodeMirror, which keeps Tab for indenting).

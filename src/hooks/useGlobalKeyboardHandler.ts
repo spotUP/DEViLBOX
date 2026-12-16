@@ -1,4 +1,4 @@
-import { isTextEntryTarget } from '@/lib/keyboard/isTextEntryTarget';
+import { controlOwnsKey, isTextEntryTarget } from '@/lib/keyboard/isTextEntryTarget';
 /**
  * useGlobalKeyboardHandler - Handles global keyboard shortcuts using configurable schemes
  * 
@@ -1919,7 +1919,7 @@ export function useGlobalKeyboardHandler(options: UseGlobalKeyboardHandlerOption
       // CodeMirror 6 uses a root div (.cm-editor) with tabindex but the contenteditable
       // is on the inner .cm-content child — so isContentEditable alone misses the case
       // where e.target is the root div itself (e.g. after Tab-key focus).
-      if (isTextEntryTarget(e.target)) {
+      if (isTextEntryTarget(e.target) || controlOwnsKey(e)) {
         return;
       }
 

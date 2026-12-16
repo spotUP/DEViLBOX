@@ -1,4 +1,4 @@
-import { isTextEntryTarget } from '@/lib/keyboard/isTextEntryTarget';
+import { controlOwnsKey, isTextEntryTarget } from '@/lib/keyboard/isTextEntryTarget';
 /**
  * useTrackerInput - FastTracker II Keyboard Input System
  * Composition hook that combines navigation, note input, and effect input sub-hooks.
@@ -174,7 +174,7 @@ export const useTrackerInput = () => {
       if (!formatKeyOwnedBy(null, false)) return;
 
       // Ignore if typing in input field or operating a dropdown
-      if (isTextEntryTarget(e.target)) {
+      if (isTextEntryTarget(e.target) || controlOwnsKey(e)) {
         return;
       }
 

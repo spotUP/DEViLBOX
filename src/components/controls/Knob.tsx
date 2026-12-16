@@ -11,6 +11,7 @@ import { haptics } from '@/utils/haptics';
 import { subscribeToParamLiveValue } from '@/midi/performance/parameterRouter';
 import { wakeMaster } from '@engine/audio/masterIdle';
 import { knobKeyStep, roundKnobKeyValue } from './knobKeyStep';
+import { CONTROL_KEYS_ATTR } from '@/lib/keyboard/isTextEntryTarget';
 
 interface KnobProps {
   // Core (both versions)
@@ -516,6 +517,11 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
 
   // Handle keyboard navigation for accessibility
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
+    // From where the knob is DRAWN, not the `value` prop: a fast-path knob's memo
+    // skips the re-render each press causes, so the prop stays stale and every
+    // press after the first landed on the same value.
+    const norm = shownNormRef.current;
+    const value = logarithmicRef.current ? linearToLog(norm, min, max) : min + norm * (max - min);
     let newValue = value;
     const stepSize = knobKeyStep(min, max, step);
     const largeStep = stepSize * 10;
@@ -555,7 +561,7 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
     newValue = roundKnobKeyValue(newValue, min, max, step);
 
     setValue(newValue);
-  }, [value, min, max, step, setValue]);
+  }, [min, max, step, setValue]);
 
   // Cleanup any pending RAF and timers on unmount
   useEffect(() => {
@@ -673,6 +679,7 @@ export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
         onDoubleClick={handleDoubleClick}
         onContextMenu={handleContextMenu}
         onKeyDown={handleKeyDown}
+        {...{ [CONTROL_KEYS_ATTR]: '' }}
         role="slider"
         aria-label={`${label || 'Knob'}${unit ? ` (${unit})` : ''}`}
         aria-valuemin={min}

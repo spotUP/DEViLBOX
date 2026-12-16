@@ -15,7 +15,7 @@ import { useEditorStore } from '@stores/useEditorStore';
 import { useUIStore } from '@stores/useUIStore';
 import { useCursorStore } from '@stores/useCursorStore';
 import { useFormatStore } from '@stores/useFormatStore';
-import { isTextEntryTarget } from '@/lib/keyboard/isTextEntryTarget';
+import { controlOwnsKey, isTextEntryTarget } from '@/lib/keyboard/isTextEntryTarget';
 import { dialogOwnsKeyboard } from '@components/ui/useRegisterOpenModal';
 import { isKeyHandled } from '@/lib/tracker/keyHandledSentinel';
 import { stepRow, jumpRow, startHeldRepeat } from '@/lib/tracker/cursorNavigation';
@@ -389,7 +389,7 @@ export function handleFormatKey(e: KeyboardEvent, host: FormatKeyHost): void {
 /** Keys the format keyboard must leave alone: typing, an open dialog, or a key the global handler already took. */
 export function formatKeyIsForUs(e: KeyboardEvent): boolean {
   if (isKeyHandled(e)) return false;
-  if (isTextEntryTarget(e.target)) return false;
+  if (isTextEntryTarget(e.target) || controlOwnsKey(e)) return false;
   if (dialogOwnsKeyboard()) return false;
   return true;
 }

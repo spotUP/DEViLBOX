@@ -28,3 +28,22 @@ export function isTextEntryTarget(target: EventTarget | null): boolean {
   if (el.isContentEditable) return true;
   return !!el.closest('.cm-editor, [data-captures-typing]');
 }
+
+/**
+ * Marks a focused control (Knob) that steps its own value with the arrow,
+ * Page and Home/End keys. The window capture-phase handlers (tracker
+ * navigation, global commands, the keyboard router) run before React's
+ * `onKeyDown`, so without this check a clicked knob never saw an arrow.
+ */
+export const CONTROL_KEYS_ATTR = 'data-captures-control-keys';
+
+const CONTROL_KEYS = new Set([
+  'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End',
+]);
+
+/** Whether a plain or Shift-held stepping key belongs to the focused control it targets. */
+export function controlOwnsKey(e: KeyboardEvent): boolean {
+  if (!CONTROL_KEYS.has(e.key) || e.ctrlKey || e.metaKey || e.altKey) return false;
+  const target = e.target as Element | null;
+  return !!target && typeof target.closest === 'function' && !!target.closest(`[${CONTROL_KEYS_ATTR}]`);
+}
