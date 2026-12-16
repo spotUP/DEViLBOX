@@ -1,3 +1,36 @@
+=============================================================================
+Anders 0land (.hot, hot.*) in DEViLBOX
+=============================================================================
+
+The notes below were derived from the player source, not an original manual.
+How DEViLBOX handles the format:
+
+- Load: files with the extension .hot or the prefix hot. are read by
+  Anders0landParser, which checks the mpl / mdt / msm chunk chain. If the
+  parser rejects a file, UADE plays it.
+- Play: nuade plays the module by default (owner decision 2026-10-14); UADE
+  and the native route are the other choices in the engine picker. An edit
+  is heard on the next play: the edited module is swapped into nuade.
+- Grid: 4 voices. The first subsong is walked the way the replayer does:
+  per voice its track list, each pattern's events with their durations,
+  under the transpose the track list set last. One grid row is one sequencer
+  step. A pattern that the track list plays several times is one stored
+  pattern: an edit carries to every copy, each under its own transpose. The
+  transpose is play-time and is not in the cell. Grids for other subsongs
+  are unverified.
+- Save: Export writes the module it was loaded from with each edited cell
+  patched in place; byte-exact when nothing was edited. A note typed inside
+  a held event splits that event: the pattern grows by 2 bytes and its grown
+  copy moves to the end of the mdt chunk, so every track list entry that
+  plays the pattern plays the note. A note with no place (no event under it,
+  not in the period table under that transpose, or a pattern past the
+  replayer's one-byte position) is not saved and comes back as a warning.
+  A song made from scratch cannot be exported (the loaded module is needed).
+- Limits: editing of instruments, envelopes and samples in DEViLBOX is
+  unverified (no editor found).
+
+
+
 # Anders 0land (.hot, hot.*)
 Status: derived from source, not an original document.
 Sources read: src/lib/import/formatRegistryData.ts:1528-1538; src/lib/import/formats/Anders0landParser.ts:1-60, 89-100, 159-283 (comments); third-party/nuade/players/andersoland/andersoland.c:1-111, 135-200, 245-275, 316-343, 370-480, 584-700 (comments; C translation of the Wanted Team eagleplayer); third-party/nuade/include/nuade/players/andersoland.h:21-24. Parser cites third-party/uade-3.05/amigasrc/players/wanted_team/Anders0land/SRC_Anders0land/Anders 0land_v1.asm (not read). docs/formats/Anders0land.md exists (not cross-checked; older note).

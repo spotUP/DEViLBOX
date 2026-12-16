@@ -1,3 +1,32 @@
+=============================================================================
+ANSI Music (.ans) in DEViLBOX
+=============================================================================
+
+This file is one of the original ANSI music documents (music strings, music
+codes and sound codes). How DEViLBOX handles the format:
+
+- Load: files with the extension .ans. The parser scans the ANSI art for
+  music blocks (ESC [ M ... ended by SO) and reads their BASIC PLAY strings.
+  Each music block is one subsong.
+  Blocks that hold a ';' are SMILE sound effects and give no subsong.
+- Play: one channel, played by the Furnace PC Speaker instrument.
+- Grid: one row is the shortest note length the block uses. Speed and BPM
+  come from the tempo (T); a T change inside a block becomes an Fxx effect.
+  Articulation (MN, ML, MS) becomes a note-off at the end of the gate,
+  rounded to a row. The MB / MF (background / foreground) codes are read and
+  ignored. How the sound codes (the frequency/duration syntax) are handled
+  is unverified.
+- Edit: notes and note-offs on channel 1.
+- Save: Export writes a new .ans file holding one ANSI music block built from
+  channel 1 of the song order. Notes on other channels are not written and
+  come back as warnings. A note length is written as legato parts (ML), and
+  tempo changes become T. Notes O0 C to O6 B can be written; a note outside
+  that range fails the export. The original ANSI art and the other blocks of
+  the loaded file are not written back (unverified beyond the exporter's own
+  description).
+
+
+
 
 ANSI music puts music and sounds into ANSI files.  This tutorial explains music strings, music codes, and sound codes
 (the original manual was ANSIPLAY.DOC).

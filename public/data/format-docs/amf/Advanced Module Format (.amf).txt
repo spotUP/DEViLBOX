@@ -1,3 +1,32 @@
+=============================================================================
+Advanced Module Format, DSMI AMF and ASYLUM (.amf) in DEViLBOX
+=============================================================================
+
+The original DSMI document follows this section. How DEViLBOX handles the
+format:
+
+- Load: files with the extension .amf. AMFParser tells the two variants
+  apart by content: ASYLUM ("ASYLUM Music Format V1.0", Crusader games) and
+  DSMI ("AMF" or "DMF" plus a version byte). libopenmpt also reads the file
+  at import when it can.
+- Play: libopenmpt plays the module. An edit is heard on the next play: the
+  song plays from the re-written module (measured 2026-11-25). Which engine
+  plays the ASYLUM variant is unverified.
+- Grid: DSMI files show the stored tracks laid out as patterns, with the
+  file's channel count. ASYLUM files show 8 channels of 64-row patterns
+  (a MOD-like layout). Cells hold note, instrument, volume and effect.
+- Edit: notes, instruments and effects; a note typed on an empty row is
+  kept.
+- Save: a DSMI AMF song is written by the C++ AMF writer. Unedited, the file
+  comes back byte-identical; an edited channel becomes a new track (equal
+  tracks are shared). Export, reload and play gives the same sound (round
+  trip held by a test). An export route for the ASYLUM and DMF variants was
+  not found: their export is unverified.
+- Limits: the samples and instrument settings are copied, not rebuilt;
+  editing them in DEViLBOX and saving the change is unverified.
+
+
+
 DSMI's Advanced Module Format description
 =========================================
 by Miodrag Vallat <miodrag@mikmod.darkorb.net>

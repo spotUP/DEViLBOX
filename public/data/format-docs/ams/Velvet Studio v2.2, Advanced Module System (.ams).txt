@@ -1,3 +1,33 @@
+=============================================================================
+Velvet Studio / Extreme's Tracker (.ams, ams.*) in DEViLBOX
+=============================================================================
+
+The original Velvet Studio 2.2 format description follows this section. How
+DEViLBOX handles the format:
+
+- Load: files with the extension .ams or the prefix ams. are read by
+  AMSParser. Both variants open: Extreme's Tracker 1.x ("Extreme") and
+  Velvet Studio 2.x ("AMShdr"). Packed samples are unpacked at load.
+  libopenmpt also reads the file at import when it can.
+- Play: the default engine is DEViLBOX's own route ("native"); UADE is
+  listed as the fallback. An edit is heard on the next play (measured
+  2026-11-25); the song then plays in libopenmpt from the re-written module.
+- Grid: the stored patterns, with the file's channel count and each
+  pattern's own row count. Cells hold note, instrument, volume and effect.
+- Edit: notes, instruments and effects; a note typed on an empty row is
+  kept.
+- Save: a Velvet Studio 2.x song is saved by re-packing its patterns and
+  order list. A pattern equal to the loaded one is copied byte for byte, and
+  in an edited pattern only the changed rows are re-encoded. The song name,
+  instruments, samples and description are copied from the loaded module.
+  A value AMS cannot hold is dropped and reported as a warning. An Extreme's
+  Tracker 1.x song is returned as loaded, with a warning: its edits are not
+  saved.
+- Limits: song name, instrument and sample edits are not written to the
+  .ams file.
+
+
+
                 ─────  Velvet Studio. AMS Format v2.2 ──────
                            Advanced Module System
 
