@@ -1182,6 +1182,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           <RonKlarenControls
             config={ronKlarenConfig}
             onChange={handleRonKlarenChange}
+            instrumentIndex={Math.max(0, instrument.id - 1)}
           />
         </Suspense>
       </div>

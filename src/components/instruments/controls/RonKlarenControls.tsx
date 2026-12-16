@@ -12,28 +12,27 @@
  */
 
 import { Toggle } from '@components/controls/Toggle';
-import React, { useRef, useEffect, useCallback, useState } from 'react';
+import React, { useRef, useEffect, useCallback } from 'react';
 import type { RonKlarenConfig } from '@/types/instrument/exotic';
 import { Knob } from '@components/controls/Knob';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import { SectionLabel, WaveformLineCanvas } from '@components/instruments/shared';
 import { RonKlarenEngine } from '@/engine/ronklaren/RonKlarenEngine';
 
-import { Button } from '../../ui/Button';
 interface RonKlarenControlsProps {
   config: RonKlarenConfig;
   onChange: (updates: Partial<RonKlarenConfig>) => void;
+  /** The module instrument the edits go to (0-based, the SetInstrument byte). */
+  instrumentIndex: number;
 }
-
-type RKTab = 'main' | 'adsr' | 'waveform';
 
 const ADSR_LABELS = ['Attack', 'Decay', 'Sustain', 'Release'];
 
 export const RonKlarenControls: React.FC<RonKlarenControlsProps> = ({
   config,
   onChange,
+  instrumentIndex,
 }) => {
-  const [activeTab, setActiveTab] = useState<RKTab>('main');
 
   const configRef = useRef(config);
   useEffect(() => { configRef.current = config; }, [config]);
@@ -45,12 +44,12 @@ export const RonKlarenControls: React.FC<RonKlarenControlsProps> = ({
 
     // Push numeric values to the running WASM engine
     if (typeof value === 'number' && RonKlarenEngine.hasInstance()) {
-      RonKlarenEngine.getInstance().setInstrumentParam(0, key, value);
+      RonKlarenEngine.getInstance().setInstrumentParam(instrumentIndex, key, value);
     }
     if (typeof value === 'boolean' && RonKlarenEngine.hasInstance()) {
-      RonKlarenEngine.getInstance().setInstrumentParam(0, key, value ? 1 : 0);
+      RonKlarenEngine.getInstance().setInstrumentParam(instrumentIndex, key, value ? 1 : 0);
     }
-  }, [onChange]);
+  }, [onChange, instrumentIndex]);
 
   const updateAdsrEntry = useCallback((index: number, field: 'point' | 'increment', value: number) => {
     const newAdsr = configRef.current.adsr.map((e, i) =>
@@ -61,13 +60,13 @@ export const RonKlarenControls: React.FC<RonKlarenControlsProps> = ({
     // Push to WASM: C params are "adsrPoint0"-"adsrPoint3" / "adsrIncrement0"-"adsrIncrement3"
     if (RonKlarenEngine.hasInstance()) {
       const paramName = field === 'point' ? `adsrPoint${index}` : `adsrIncrement${index}`;
-      RonKlarenEngine.getInstance().setInstrumentParam(0, paramName, value);
+      RonKlarenEngine.getInstance().setInstrumentParam(instrumentIndex, paramName, value);
     }
-  }, [onChange]);
+  }, [onChange, instrumentIndex]);
 
   // -- MAIN TAB ---
   const renderMain = () => (
-    <div className="flex flex-col gap-3 p-3 overflow-y-auto" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
+    <div className="flex flex-col gap-3 p-3 flex-1 min-w-[280px]">
       <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
         <SectionLabel color={accent} label="Oscillator / Phase" />
         <div className="flex flex-wrap gap-4">
@@ -117,7 +116,7 @@ export const RonKlarenControls: React.FC<RonKlarenControlsProps> = ({
 
   // -- ADSR TAB ---
   const renderAdsr = () => (
-    <div className="flex flex-col gap-3 p-3 overflow-y-auto" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
+    <div className="flex flex-col gap-3 p-3 flex-1 min-w-[280px]">
       <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
         <SectionLabel color={accent} label="4-Point Envelope" />
         <div className="grid grid-cols-4 gap-4">
@@ -145,7 +144,7 @@ export const RonKlarenControls: React.FC<RonKlarenControlsProps> = ({
   const waveData = config.waveformData;
 
   const renderWaveform = () => (
-    <div className="flex flex-col gap-3 p-3 overflow-y-auto" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
+    <div className="flex flex-col gap-3 p-3 flex-1 min-w-[280px]">
       <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
         <SectionLabel color={accent} label="Waveform Data (read-only)" />
         <WaveformLineCanvas data={waveData ?? []} width={480} height={96} color={accent} maxSamples={waveData?.length ?? 480} />
@@ -158,26 +157,11 @@ export const RonKlarenControls: React.FC<RonKlarenControlsProps> = ({
     </div>
   );
 
-  const TABS: { id: RKTab; label: string }[] = [
-    { id: 'main',     label: 'Oscillator' },
-    { id: 'adsr',     label: 'Envelope' },
-    { id: 'waveform', label: 'Waveform' },
-  ];
-
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex items-center border-b" style={{ borderColor: dim }}>
-        {TABS.map(({ id, label }) => (
-          <Button variant="default" size="sm" role="tab" aria-selected={activeTab === id} key={id}
-            onClick={() => setActiveTab(id)}
-            className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors border-b-2 ${activeTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}>
-            {label}
-          </Button>
-        ))}
-      </div>
-      {activeTab === 'main'     && renderMain()}
-      {activeTab === 'adsr'     && renderAdsr()}
-      {activeTab === 'waveform' && renderWaveform()}
+    <div className="flex flex-wrap items-start overflow-y-auto" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
+      {renderMain()}
+      {renderAdsr()}
+      {renderWaveform()}
     </div>
   );
 };
