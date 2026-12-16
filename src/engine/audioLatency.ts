@@ -128,14 +128,40 @@ export function slewPosition(shown: SlewedPosition | undefined, targetSec: numbe
   return { posSec: runOn + gap * (1 - Math.exp(-dtMs / SLEW_TAU_MS)), atMs: frameMs };
 }
 
+/** Farthest the smoothed display time may run ahead of currentTime: one late audio callback burst (1024 frames at 48 kHz). */
+const DISPLAY_MAX_LEAD_SEC = 0.03;
+interface DisplayClock { anchorCtx: number; anchorMs: number; lastCtx: number; last: number }
+const displayClocks = new WeakMap<object, DisplayClock>();
+
 /**
- * The time to read a DisplayStateRing (TrackerReplayer.getStateAtTime) at now: the context's currentTime. Every
- * ring writer stamps the HEARD time (render time + output latency, the clock ChannelMeterFeed note times use), so
- * the latency is already in the stamp. Subtracting it again on read drew the grid one output latency behind the
- * sound (measure_av_sync: -28 ms on every format).
+ * The time to read a DisplayStateRing (TrackerReplayer.getStateAtTime) at now: the context's currentTime, made
+ * continuous. Every ring writer stamps the HEARD time (render time + output latency, the clock ChannelMeterFeed
+ * note times use), so the latency is already in the stamp. Subtracting it again on read drew the grid one output
+ * latency behind the sound (measure_av_sync: -28 ms on every format).
+ *
+ * currentTime moves in render quanta (128 frames, 2.67 ms at 48 kHz), so read raw on an 8.3 ms frame it stepped
+ * 5.3 / 8.0 / 10.7 ms and the smooth scroll ran +/-45 % uneven. Instead the time runs on performance.now() at rate
+ * 1 from an anchor, kept inside [currentTime, currentTime + DISPLAY_MAX_LEAD_SEC]: the floor re-anchors whenever
+ * the audio clock is ahead (it rides the upper edge of currentTime, so there is no drift behind the audio), the
+ * ceiling re-anchors when audio stalls or runs slow. Monotonic per context; a currentTime that goes back resets.
  */
-export function displayRingTime(ctx: { currentTime: number }): number {
-  return Math.max(0, ctx.currentTime);
+export function displayRingTime(ctx: { currentTime: number }, nowMs: number = performance.now()): number {
+  const ct = Math.max(0, ctx.currentTime);
+  let c = displayClocks.get(ctx);
+  if (!c || ct < c.lastCtx) {
+    c = { anchorCtx: ct, anchorMs: nowMs, lastCtx: ct, last: ct };
+    displayClocks.set(ctx, c);
+    return ct;
+  }
+  c.lastCtx = ct;
+  let t = c.anchorCtx + (nowMs - c.anchorMs) / 1000;
+  if (t < ct || t > ct + DISPLAY_MAX_LEAD_SEC) {
+    t = Math.min(Math.max(t, ct), ct + DISPLAY_MAX_LEAD_SEC);
+    c.anchorCtx = t;
+    c.anchorMs = nowMs;
+  }
+  c.last = Math.max(c.last, t);
+  return c.last;
 }
 
 /** Longest output latency a heard-signal delay covers, seconds. */
