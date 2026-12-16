@@ -196,7 +196,7 @@ Tick each doc with its commit hash.
 - [x] sidfactory2/SIDFactoryII-user-manual.txt (sidfactory2) rewritten for DEViLBOX (batch 23); unverified: exporter writes only .sf2, no table editor windows
 - [x] sidmon1/a002_sidmon1.txt (sidmon1) no change: pure file spec / ripping notes (same directory as sidMon1 on case-insensitive disks)
 - [x] sonicArranger/ReadMe.txt (sonicArranger) no change: copyright notice and author ID list only
-- [ ] sonicArranger/SonicArrangerEng.doc.txt (sonicArranger)
+- [x] sonicArranger/SonicArrangerEng.doc.txt (sonicArranger) rewritten 78781 -> 17851 bytes
 - [ ] sonicArranger/SonicArrangerGer.doc.txt (sonicArranger)
 - [ ] sonixMusicDriver/Sonix.doc.txt (sonixMusicDriver)
 - [ ] soundFactory/Kurzinfo.doc.txt (soundFactory)
