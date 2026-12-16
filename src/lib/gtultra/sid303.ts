@@ -26,6 +26,9 @@
 import { createGoatTrackerAdapter, writeGTInstrumentName } from './gtDesignerAdapter';
 import { planKnobBake, placeKnobPrograms, type KnobBakeCell, type KnobBakePlan } from './sid303KnobExport';
 import { useGTUltraStore, isGTInstrumentEmpty } from '@/stores/useGTUltraStore';
+import { useSettingsStore } from '@/stores/useSettingsStore';
+import { sidModelIndexFor } from '@/lib/sid/SIDHeaderParser';
+import { planSid303Slides, sid303SlideFrames } from './sid303Slides';
 import { applyDevilFish, withDevilFishAttack, devilFishFmRegisters, devilFishAccentSmoothMs, devilFishName, parseDevilFishName, type DevilFishConfig } from './sid303DevilFish';
 import { acidName, applyAcid, parseAcidName, type AcidConfig } from './sid303AcidModes';
 
@@ -264,10 +267,9 @@ export function compileSid303(cfg: Sid303Config, model: SidChipModel, voiceMask 
     wave: held ? heldRows : gated,
     filter: accent ? accentFilter : normalFilter,
   });
-  // shortcut: one constant-rate speed, sized so an octave from C-2 takes the slide time (LMan does
-  // the same: speed $02AA for every interval); the 303 is constant-time. Upgrade to one speed entry
-  // per interval if slides sound uneven.
-  const slideFrames = Math.max(1, ((2 + 160 * cfg.slideTime) / 1000) * fps);
+  // The set's own speed: an octave from C-2 in the slide time (LMan: $02AA for every interval). Pattern slides
+  // get one speed row per interval (retimeSid303Slides), so every slide takes the slide time like the 303.
+  const slideFrames = sid303SlideFrames(cfg.slideTime, fps);
   const octave = (noteHz(36) - noteHz(24)) * 16777216 / PAL_CLOCK;
   const patch: Sid303Patch = {
     voices: [voice(false, false), voice(true, false), voice(false, true), voice(true, true)],
@@ -561,6 +563,7 @@ export function findFreeSid303Slot(count = 4): number {
 export function createSid303(cfg: Sid303Config, voice = 0): { slot: number; speedPtr: number } | null {
   const slot = findFreeSid303Slot();
   if (!slot) return null;
+  if (!songHasSid303()) startOn8580();
   const speedPtr = installSid303(slot, cfg, voice);
   // Filter owner rule, kit made first: its filtered drums let go of the filter (rows stay in the table, unused).
   const filtered = new Set(compileSidDrumKit().filter(v => v.filter).map(v => v.name.slice(0, 15)));
@@ -568,6 +571,18 @@ export function createSid303(cfg: Sid303Config, voice = 0): { slot: number; spee
     if (x.filterPtr && x.gatetimer === SID_DRUM_GATETIMER && filtered.has(x.name)) createGoatTrackerAdapter(i).setTablePointer('filter', 0);
   });
   return { slot, speedPtr };
+}
+
+/** The song's first SID 303 starts it on the 8580 (unless SID Settings force a chip), tagged "8580" in the
+ *  copyright string so a saved .sng reloads on it (sngChipTag). Songs that already hold a SID 303 keep their chip. */
+function startOn8580(): void {
+  const st = useGTUltraStore.getState();
+  const model = sidModelIndexFor(useSettingsStore.getState().sidChipModel, 1);
+  if (model !== st.sidModel) st.setSidModel(model);
+  if (model !== 1 || /\b8580\b/.test(`${st.songAuthor} ${st.songCopyright}`)) return;
+  const copyright = (st.songCopyright ? `${st.songCopyright.slice(0, 27)} 8580` : '8580');
+  st.engine?.setCopyright(copyright);
+  st.setSongCopyright(copyright);
 }
 
 /** Instrument gatetimer $41: no early gate-off and no hard restart ($40), row fetched one frame ahead ($01).
@@ -635,6 +650,7 @@ export function installSid303(firstSlot: number, cfg: Sid303Config, voice = 0): 
     createGoatTrackerAdapter(firstSlot + 1).writeTableByte('wave', 'right', accent.wavePtr - 1, movedTo); // the FA row
     if (accentWavePtr && accent.wavePtr !== accentWavePtr) remapAccentCommands(accentWavePtr, accent.wavePtr, SID303_ACCENT_VOLUME_COMMAND);
   }
+  retimeSid303Slides();
   return speedPtr;
 }
 
@@ -656,6 +672,27 @@ export function syncSid303LiveEnvelopes(): void {
     const set = getSid303(s);
     if (set) { pushSid303LiveEnvelope(s, set.cfg); s += 3; }
   }
+  retimeSid303Slides();
+}
+
+/** Give every SID 303 slide (command 3) a speed row for its interval, so all slides take the set's slide time
+ *  (sid303Slides.ts). Runs after a song load, a knob change and before export; songs without slides stay as they are. */
+export function retimeSid303Slides(): void {
+  const st = useGTUltraStore.getState();
+  const slideFrames = new Map<number, number>();
+  for (let s = 1; s + 3 <= 63; s++) {
+    const set = getSid303(s);
+    if (!set) continue;
+    for (let n = 0; n < 4; n++) slideFrames.set(s + n, sid303SlideFrames(set.cfg.slideTime, 50));
+    s += 3;
+  }
+  if (!slideFrames.size) return;
+  const plan = planSid303Slides({
+    orders: st.orderData, patterns: st.patternData, speedLeft: st.tableData.speed.left, speedRight: st.tableData.speed.right,
+    speedPtrs: st.instrumentData.map((i) => i?.speedPtr ?? 0), slideFrames,
+  });
+  if (plan.rows.length) writeTableRows(3, plan.rows);
+  if (plan.cells.length) writePatternCells(plan.cells);
 }
 
 /**
@@ -694,31 +731,40 @@ function applyKnobBake(plan: KnobBakePlan): () => void {
   }
   const placed = placeKnobPrograms(plan, left, right, keepPtrs);
   if (!placed) throw new Error(`The SID 303 knob commands (command B) need ${plan.programs.length} filter programs and the filter table has no room for them in the export. Use fewer different knob settings or free filter table rows, then export again.`);
-  const writeTable = (rows: Array<[number, number, number]>) => {
-    const l = useGTUltraStore.getState().tableData.filter.left.slice(), r = useGTUltraStore.getState().tableData.filter.right.slice();
-    for (const [row, a, b] of rows) { l[row] = a; r[row] = b; s.engine?.setTableEntry(2, 0, row, a); s.engine?.setTableEntry(2, 1, row, b); }
-    s.updateTableData(2, l, r);
-  };
-  const writeCells = (cells: KnobBakeCell[]) => {
-    const st = useGTUltraStore.getState();
-    const byPattern = new Map<number, KnobBakeCell[]>();
-    for (const c of cells) byPattern.set(c.pattern, [...(byPattern.get(c.pattern) ?? []), c]);
-    for (const [p, list] of byPattern) {
-      const pat = st.patternData.get(p);
-      if (!pat) continue;
-      const data = pat.data.slice();
-      for (const c of list) {
-        data[c.row * 4 + 2] = c.command; data[c.row * 4 + 3] = c.data;
-        st.engine?.setPatternCell(p, c.row, 2, c.command); st.engine?.setPatternCell(p, c.row, 3, c.data);
-      }
-      st.updatePatternData(p, pat.length, data);
-    }
-  };
+  const writeTable = (rows: Array<[number, number, number]>) => writeTableRows(2, rows);
+  const writeCells = writePatternCells;
   const before = placed.cells.map((c) => { const d = s.patternData.get(c.pattern)!.data; return { ...c, command: d[c.row * 4 + 2], data: d[c.row * 4 + 3] }; });
   const tableBefore = placed.rows.map(([row]) => [row, left[row], right[row]] as [number, number, number]);
   writeTable(placed.rows);
   writeCells(placed.cells);
   return () => { writeCells(before); writeTable(tableBefore); };
+}
+
+const TABLE_KEYS = ['wave', 'pulse', 'filter', 'speed'] as const;
+
+/** Write table `table` rows [row, left, right] (0-based) to the engine and the store. */
+function writeTableRows(table: 0 | 1 | 2 | 3, rows: Array<[number, number, number]>): void {
+  const s = useGTUltraStore.getState();
+  const l = s.tableData[TABLE_KEYS[table]].left.slice(), r = s.tableData[TABLE_KEYS[table]].right.slice();
+  for (const [row, a, b] of rows) { l[row] = a; r[row] = b; s.engine?.setTableEntry(table, 0, row, a); s.engine?.setTableEntry(table, 1, row, b); }
+  s.updateTableData(table, l, r);
+}
+
+/** Write command + data of pattern cells to the engine and the store. */
+function writePatternCells(cells: KnobBakeCell[]): void {
+  const st = useGTUltraStore.getState();
+  const byPattern = new Map<number, KnobBakeCell[]>();
+  for (const c of cells) byPattern.set(c.pattern, [...(byPattern.get(c.pattern) ?? []), c]);
+  for (const [p, list] of byPattern) {
+    const pat = st.patternData.get(p);
+    if (!pat) continue;
+    const data = pat.data.slice();
+    for (const c of list) {
+      data[c.row * 4 + 2] = c.command; data[c.row * 4 + 3] = c.data;
+      st.engine?.setPatternCell(p, c.row, 2, c.command); st.engine?.setPatternCell(p, c.row, 3, c.data);
+    }
+    st.updatePatternData(p, pat.length, data);
+  }
 }
 
 /** One GoatTracker instrument from a compiled voice (tables where free), named. */

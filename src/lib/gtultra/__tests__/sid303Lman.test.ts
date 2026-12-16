@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { compileSid303, compileSidDrumKit, DEFAULT_SID303, SID303_GATETIMER, sid303CutoffCurve, sid303Gatetimer, type Sid303Config, type Sid303Rows } from '../sid303';
 import { ACID_MODES, acidName, parseAcidName } from '../sid303AcidModes';
+import { sid303SlideFrames, sid303SlideSpeed } from '../sid303Slides';
 
 const DIR = join(__dirname, '../../../../public/gtultra');
 const SR = 48000, TICK = SR / 50;
@@ -28,7 +29,7 @@ async function trace(cells: Cells = [
   [[24, 2], null, [24, 1], null, null, null, null, null],
   [null, null, null, null, [24, 5], null, null, null],
   [null, [60, 6], null, [60, 7], null, [60, 8], null, null],
-], cfg = DEFAULT_SID303, gatetimer = cfg.accentVolume ? sid303Gatetimer(cfg) : SID303_GATETIMER): Promise<Frame[]> {
+], cfg = DEFAULT_SID303, gatetimer = cfg.accentVolume ? sid303Gatetimer(cfg) : SID303_GATETIMER, speed: Array<[number, number]> = []): Promise<Frame[]> {
   const m = await load();
   const c = m.cwrap.bind(m);
   c('gt_init', null, ['number', 'number'])(SR, 1);
@@ -60,6 +61,7 @@ async function trace(cells: Cells = [
   const patch = compileSid303(cfg, 1, 1);
   patch.voices.forEach((v, i) => setIns(1 + i, v, patch.pulse, gatetimer));
   compileSidDrumKit().forEach((v, i) => setIns(5 + i, v, v.pulse));
+  speed.forEach(([l, r], i) => setT(3, i, l, r));
   const pat = c('gt_get_pattern_ptr', 'number', ['number']);
   cells.forEach((rows, ch) => {
     c('gt_set_pattern_length', null, ['number', 'number'])(ch, rows.length);
@@ -90,6 +92,28 @@ const GATES = [2, 1, 3]; // Hat, Tick, Soft gate frames (Hat holds its gate one 
 const hex = (n: number) => n.toString(16).toUpperCase().padStart(2, '0');
 
 describe('LMan replication (8580, 50 Hz trace)', () => {
+  // TB-303 glide: constant time. Each slide gets its own speed row (sid303Slides.ts); a whole step and an octave
+  // reach their note in the same number of frames.
+  it('slides over a whole step and over an octave take the same time', async () => {
+    const frames = sid303SlideFrames(DEFAULT_SID303.slideTime, 50);
+    const slide = async (to: number) => {
+      const s = sid303SlideSpeed(24, to, frames);
+      const empty = Array<null>(12).fill(null);
+      const f = await trace([[[24, 1], null, null, null, [to, 1, 3, 1], ...empty.slice(5)], empty, empty], DEFAULT_SID303, undefined, [[s >> 8, s & 0xff]]);
+      // Frames from the first moved frame to the first frame on the target (the player starts the slide late in the row).
+      const target = f[f.length - 1].freq[0], from = f[24].freq[0];
+      let start = 24;
+      while (f[start].freq[0] === from) start++;
+      let n = 1;
+      while (f[start + n - 1].freq[0] !== target) n++;
+      return n;
+    };
+    const step = await slide(26), octave = await slide(36);
+    expect(step).toBeGreaterThan(0);
+    expect(Math.abs(step - octave)).toBeLessThanOrEqual(1);
+    expect(octave).toBeLessThanOrEqual(Math.ceil(frames));
+  });
+
   // Source: public/data/songs/goat-tracker-ultra/LMan/$3LMan-SID-Chip-Club-Menu.sng (50 Hz, tempo 6).
   // Instrument 02 "Acid": AD 00, SR E4, first wave 09, gate timer 02, wave rows 09-0A `21 00 / FF 00`,
   // filter rows 06-0B `90 F1 / 00 1A / 02 FA / 04 FE / 00 01 / FF 00`.

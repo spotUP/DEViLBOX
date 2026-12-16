@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { load, pushLiveEnvelope, ROWS, SONG_DIR, tracePositions, type M } from './sid303DemoSongBuilder';
-import { getSid303, SID303_KNOB_COMMAND, withSid303Baked } from '../sid303';
+import { getSid303, retimeSid303Slides, SID303_KNOB_COMMAND, withSid303Baked } from '../sid303';
 import { planKnobBake, type KnobBakeSet, type KnobBakeSong } from '../sid303KnobExport';
 import { useGTUltraStore } from '@/stores/useGTUltraStore';
 import { sequenceRows } from '../gtTableMemory';
@@ -84,6 +84,7 @@ describe('SID 303 knob commands in a .sid export', () => {
 
     // The export path (withSid303Baked) on the store; a second engine with no live envelope (a stock player) plays what it hands over.
     songToStore(live.m, live.c, song);
+    retimeSid303Slides(); // as a song load does (syncSid303LiveEnvelopes)
     const before = structuredClone({ t: useGTUltraStore.getState().tableData, p: [...useGTUltraStore.getState().patternData], i: useGTUltraStore.getState().instrumentData });
     const out = await loadSong(file);
     let rowsInExport = 0;

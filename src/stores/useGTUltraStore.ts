@@ -106,6 +106,8 @@ export interface GTUltraState {
   /** Bumped when a song load puts the SID 303 voice knobs back to center (sid303KnobAdapter), so the panel remounts */
   sid303VoiceResets: number;
   songAuthor: string;
+  /** Copyright info string; holds the "8580" chip tag (sngChipTag). */
+  songCopyright: string;
 
   // Song state
   currentPattern: number; // per-channel patterns are in orderlist
@@ -211,6 +213,7 @@ export interface GTUltraState {
   setDawClipboard: (data: GTUltraState['dawClipboard']) => void;
   setSongName: (name: string) => void;
   setSongAuthor: (author: string) => void;
+  setSongCopyright: (copyright: string) => void;
 
   // Data update actions (from WASM)
   updatePatternData: (pattern: number, length: number, data: Uint8Array) => void;
@@ -285,6 +288,7 @@ export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
   songName: '',
   sid303VoiceResets: 0,
   songAuthor: '',
+  songCopyright: '',
 
   // Song state
   currentPattern: 0,
@@ -489,6 +493,7 @@ export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
 
   setSongName: (songName) => set({ songName }),
   setSongAuthor: (songAuthor) => set({ songAuthor }),
+  setSongCopyright: (songCopyright) => set({ songCopyright }),
 
   // --- Data update actions (from WASM) ---
 

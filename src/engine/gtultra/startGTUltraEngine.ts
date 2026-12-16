@@ -141,6 +141,7 @@ async function setup(): Promise<GTUltraEngine | null> {
       const store = useGTUltraStore.getState();
       store.setSongName(info.name);
       store.setSongAuthor(info.author);
+      store.setSongCopyright(info.copyright);
       if (chipTagPending) {
         chipTagPending = false;
         const tag = sngChipTag(info);

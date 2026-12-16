@@ -119,7 +119,8 @@ describe('SID 303 sets from older songs', () => {
     installSid303(made.slot, { ...DEFAULT_SID303, decay: 1 }, 0);
     const moved = useGTUltraStore.getState().instrumentData[made.slot + 1].filterPtr;
     expect(moved).not.toBe(accent.data);
-    expect(Array.from(useGTUltraStore.getState().patternData.get(0)!.data)).toEqual([0x78, made.slot, 0x0a, moved, 0x78, 1, 0x0a, 1, 0x78, made.slot, 3, made.speedPtr]);
+    // The slide keeps command 3; its speed row is the per-interval one retimeSid303Slides gives it.
+    expect(Array.from(useGTUltraStore.getState().patternData.get(0)!.data).slice(0, 11)).toEqual([0x78, made.slot, 0x0a, moved, 0x78, 1, 0x0a, 1, 0x78, made.slot, 3]);
   });
 
   it('Accent Volume: off keeps the old names; on adds one digit, switches the accent effect to command 8 and follows the accent wave program', () => {

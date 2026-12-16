@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { DEFAULT_SID303, sid303BaseRegister, sid303DepthRegisters } from '../sid303';
+import { createSid303, DEFAULT_SID303, sid303BaseRegister, sid303DepthRegisters } from '../sid303';
+import { useGTUltraStore } from '@/stores/useGTUltraStore';
 
 const DIR = join(__dirname, '../../../../public/gtultra');
 const SONG = join(__dirname, '../../../../public/data/songs/goat-tracker-ultra/test/sid303-acid-test.sng');
@@ -78,5 +79,15 @@ describe('SID 303 on the 6581 and the 8580', () => {
     const got = [await flags(1), await flags(0)];
     console.log('SID303-CHIP export flags 8580/6581', got.map((v) => v.toString(16)).join(' '));
     expect(got).toEqual([0x20, 0x10]);
+  });
+
+  it('a new SID 303 starts its song on the 8580, tagged for reload; a song that has one keeps its chip', () => {
+    useGTUltraStore.setState({ sidModel: 0, songAuthor: '', songCopyright: '', engine: null });
+    expect(createSid303({ ...DEFAULT_SID303, flat: true }, 0)).not.toBeNull();
+    expect(useGTUltraStore.getState().sidModel).toBe(1);
+    expect(useGTUltraStore.getState().songCopyright).toBe('8580');
+    useGTUltraStore.getState().setSidModel(0); // the owner's pick on a song that holds a SID 303
+    expect(createSid303({ ...DEFAULT_SID303, flat: true }, 0)).not.toBeNull();
+    expect(useGTUltraStore.getState().sidModel).toBe(0);
   });
 });

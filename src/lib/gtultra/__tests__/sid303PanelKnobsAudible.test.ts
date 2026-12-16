@@ -78,6 +78,11 @@ async function render(id: number, knob?: string): Promise<Float32Array> {
       const l = m.HEAPU8[n('gt_get_ltable_ptr', 1)(t) + row], r = m.HEAPU8[n('gt_get_rtable_ptr', 1)(t) + row];
       setTable(t, row, side === 0 ? v : l, side === 0 ? r : v);
     },
+    setPatternCell: (pat: number, row: number, col: number, v: number) => {
+      const cell = bytes(n('gt_get_pattern_ptr', 1)(pat) + row * 4, 4);
+      cell[col] = v;
+      n('gt_set_pattern_cell', 6)(pat, row, cell[0], cell[1], cell[2], cell[3]);
+    },
     liveFilter: (first: number, cut: number, res: number, rec: boolean) => n('gt_live_filter', 4)(first, cut, res, rec ? 1 : 0),
     setLiveFilterOffset: (sid: number, cut: number, res: number, rec: boolean, voice = -1) => n('gt_set_live_filter_offset', 5)(sid, cut, res, rec ? 1 : 0, voice),
     setLiveTune: n('gt_set_live_tune', 2), setLiveSelfOsc: n('gt_set_live_self_osc', 3),
