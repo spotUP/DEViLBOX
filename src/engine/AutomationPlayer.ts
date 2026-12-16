@@ -479,7 +479,8 @@ export class AutomationPlayer {
     this.currentPattern.channels.forEach((channel, channelIndex) => {
       if (intRow < 0 || intRow >= channel.rows.length) return;
       const cell = channel.rows[intRow];
-      const instrumentId = cell.instrument !== null ? cell.instrument : channel.instrumentId;
+      // an empty cell carries instrument 0: its lanes go to the channel's own instrument, not to none
+      const instrumentId = cell.instrument || (channel.instrumentId ?? cell.instrument);
 
       if (instrumentId === null) return;
 
