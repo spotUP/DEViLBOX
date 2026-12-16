@@ -1,262 +1,93 @@
-[32m
-INFO - INFO - INFO - INFO - INFO - INFO - INFO - INFO - INFO - INFO - INFO
-
-[33m
-                               Face The Music V1.1
-
-[32m
-INFO - INFO - INFO - INFO - INFO - INFO - INFO - INFO - INFO - INFO - INFO
-[31m
-
-
-Es haben sich noch folgende Änderungen ergeben, die nicht mehr im
-rechtzeitig im Handbuch berücksichtigt werden konnten:
-
-
-
-1. Neue Features der Version 1.10 gegenüber der Version 1.00:
-
-- 99% Bugfrei (aber: "...there is always one more bug!").
-
-- Größeres Effekt-Editor-Fenster.
-
-- Verbesserter Filerequester. Das DEVICE-Gadget zeigt nun alle
-  vorhandenen physikalischen und logischen Laufwerke/Volumes an.
-
-- Bei Tastatureingaben verschwindet der störende Mauszeiger.
-
-- Der Arbeitsbildschirm paßt sich Workbench-Overscan und -Interlace
-  automatisch an.
-
-- Verbesserte externe Abspielroutine PlayFTM (siehe unten).
-
-- Enthält vier tolle Songs von André Eickler:
-
-   "Innocence"
-   "Song Without Name"
-   "Turning Point"
-   "Looking At You"
-
-  Danke André!
-
-
-
-
-2. Die Abspielroutine (Verzeichnis "FTM-Player")
-
-Im Gegensatz zum Handbuch-Abschnitt 9.2 wurde der Abspielroutine doch
-noch ein Icon spendiert. Sie können Module nämlich auch abspielen, indem
-Sie ein Modul anklicken und dann mit gedrückter Shift-Taste PlayFTM
-"doppelklicken". Übrigens können Sie den Aufruf von Songs über Workbench
-am Modul "Trainings-Song" ausprobieren (doppelklicken, Sie wissen
-schon...). Von Workbench aus aufgerufene Songs lassen sich nur mit dem
-Schließgadget beenden, während das bei Aufruf von CLI ja eingestellt
-werden kann (hier voreingestellt ist Abbruch mit irgendeiner Taste).
-
-Im File "Demo.asm" wird die Einbindung der Abspielroutine in Assembler
-gezeigt. Wie bei Assemblerprogrammierung üblich, wurde hier auf Icons
-für die Workbench verzichtet. An "Demo.asm" (Quelltext) und "Demo" (aus-
-führbares Programm) können Sie also nur über CLI gelangen!
-
-"Demo.asm" ist auch das Beispiel für die Einbindung von "PlayFTM" in C:
-Gehen Sie in den Assembler-Modus (z.B. #asm bei Aztec C) und übernehmen
-Sie die entsprechenden Programmteile.
-
-"Demo.AmigaBASIC" und "DEMO.GFA" zeigen die Einbindung in die ent-
-sprechenden BASIC-Dialekte. Diese Programme können nicht direkt durch
-Anklicken gestartet werden, es sei denn Sie stellen die Pfade Ihres
-AmigaBASIC- oder GFA-Interpreters über "Info" von der Workbench aus ein.
-Sonst sollten Sie zuerst den Interpreter laden und dann das Programm.
-
-
-
-Es sind noch drei zusätzliche Unterroutinen bei PlayFTM integriert worden:
-
-"WaitSongOver" (Offset 44) (Keine Parameter)
-
-Wartet schlicht und einfach, bis der Song zuende ist oder bis eines der
-Ereignisse eingetreten ist, die bei "StartPlay" in D3 angegeben waren.
-"WaitSongOver" wartet betriebsystemkonform, d.h. der Task liegt während
-der Wartezeit "auf Eis", verbraucht also keine Rechenzeit, die andere Tasks
-brauchen könnten.
-
-Beispielaufruf:
-
-WaitSongOver   EQU   44
-   ...
-   JSR   WaitSongOver(A5)  ;Warten bis Song zuende
-   ...
-
-"AskSongOver" (Offset 48) (Hinterher D0=0 oder <>0)
-
-Bei "WaitSongOver" kann Ihr Task außer warten nichts anderes mehr machen.
-Die Routine "AskSongOver" fragt nur einfach ab, ob inzwischen der Song
-zuende ist oder ob der Anwender ein Abbruchereignis gemäß dem BreakFlag,
-das er bei "StartPlay" in D3 übergeben hat, eingetreten ist. Die Routine
-kehrt sofort zurück mit dem Ergebnis in D0: Wenn der Song zuende ist/ab-
-gebrochen wurde ist das Ergebnis TRUE (also D0<>0), ansonsten FALSE
-(D0=0). "AskSongOver" können Sie z.B. in einer Schleife aufrufen, in der
-Sie noch etwas anderes machen lassen, während im Hintergrund der Song
-läuft.
-
-Auf jeden Fall müssen Sie wissen, daß allein das Abbruchereignis (z.B.
-Druck auf eine Maustaste) den Song noch nicht stoppt! Dafür müssen Sie
-selbst sorgen, z.B. indem Sie "StopPlay" aufrufen.
-
-Beispielaufruf:
-
-AskSongOver equ   48
-
-Schleife:
-   ...         ;Hier macht Ihr Programm was es will
-   JSR   AskSongOver(A5)   ;Aber auch gelegentlich mal prüfen, ob der
-   TST.L d0    ;Song zuende ist/Abbruch gewünscht ist!
-   BEQ   Schleife ;Kein Songende in Sicht -> Weitermachen!
-   ...         ;Jetzt könnten Sie z.B. StopPlay aufrufen
-
-"CallStack" (Offset 52)
-
-Diese Routine ist eigentlich nur für AmigaBASIC- und evtl. C-Programmierer
-gedacht. Bei diesen Sprachen geschieht die Parameterübergabe nicht über
-Register, sondern über den Stack. Das Hauptprogramm muß dann nach
-folgendem Schema aufrufen, um die Parameter korrekt zu übergeben:
-
-CallStack(RoutinenOffset,Ergebnis,ParameterD0,ParameterD1,...,ParameterD7)
-
-Dies ist wieder nur ein Schema, die exakte Syntax entnehmen Sie bitte
-den Beispielprogrammen. Alle Variablen müssen 32-Bit-Integerzahlen sein:
-
-RoutinenOffset: Der Offset der eigentlich gewünschten Routine
-Ergebnis: In dieser Variable landet das Ergebnis.
-ParameterD0: Eingabeparameter, den die gewünschte Routine in D0 erwartet.
-ParameterD1: Eingabeparameter, den die gewünschte Routine in D1 erwartet.
-...
-ParameterD7: Eingabeparameter, den die gewünschte Routine in D7 erwartet.
-
-Ein gutes Beispiel für die Anwendung der "CallStack"-Funktion ist das
-AmigaBASIC-Beispielprogramm im Verzeichnis "FTM-Player".
-
-
-
-3. Die mitgelieferten Samples
-
-Die auf den Disketten befindlichen Samples sind alle im IFF-Format, Sie
-können sie also mit entsprechenden Programmen leicht nach eigenen
-Wünschen umgestalten.
-
-Natürlich ist die Auswahl der mitgelieferten Samples subjektiv: Je nach
-Musikgeschmack werden Sie sie mehr oder weniger gut gebrauchen können.
-Es gibt sehr viel mehr FTM-Samples, von denen wir natürlich nur einen
-Ausschnitt auf diesen zwei Disketten haben unterbringen können. Weitere
-Sample-Disketten werden bei entsprechender Nachfrage bei MAXON
-erscheinen. Für weitere Samples sei die Anschaffung eines Soundsamplers
-mit Software empfohlen, oder schauen Sie sich mal im PD-Bereich nach
-Musik/Sample-Disketten um!
-
-
-
-4. Spezialeffekte
-
-Zunächst zwei Änderungen im Handbuch:
-
-Auf Seite 63 im 2. Abschnitt muß es heißen "...können Sie diese mit dem
-Joystickknopf jederzeit abbrechen". Das war technisch nicht anders möglich.
-
-Der letzte Satz des Kapitels 8.4.3.2 geht natürlich noch weiter:
-
-"...Wenn Sie wissen, wieviele Ticks zwischen zwei Zeilen vergehen
-(z.B. 6 bei 16 Zeilen pro Takt), können Sie ganze Rhythmen in der Effekt-
-Sprache komponieren, die dann synchron zum Rest des Songs laufen. Diese
-Synchronität wird dadurch erreicht, daß Sie zwischen den Instrumenten-
-Anschlägen genau so viele Ticks warten, wie zwischen zwei Zeilen vergeht.
-Wenn der Rhythmus im Effekt aber um einen oder zwei Ticks versetzt ge-
-spielt wird, erzielt man einen "Groove", der bis jetzt eigentlich nur
-menschlichen Schlagzeugern vorbehalten war. Je nachdem ob man das
-Schlagzeug gegenüber dem Rest des Songs ein wenig nach vorne oder hinten
-verschiebt, entsteht ein schleppender oder treibender Effekt. Wenn das
-Schlageug gegenüber dem Rest des Songs unregelmäßig verschoben wird (also
-gewissermaßen 'schlecht' gespielt wird) ist das Schlagzeug ganz
-'vermenschlicht'."
-
-Nun zu den Demo-Effekten:
-
-Das Verzeichnis "FTM-Effects" beinhaltet einige Demo-Effekte, die Sie
-in FTM einladen können und direkt beim Klimpern mit einem Sample (das
-Sie natürlich auch erst laden müssen) ausprobieren können. Sehen Sie sich
-die Effekte genau an und versuchen Sie, sie zu verstehen. Manche Effekte
-sind mit einfachen (abklingenden) sog. One-Shot-Samples sinnvoll, andere
-funktionieren nur mit Endlos-Samples. Probieren Sie aus, wie sich die
-der Effekt auf verschiedene Samples auswirkt!
-
-Effekte, die nur innerhalb eines Songs sinnvoll sind, werden in den
-Demo-Songs im Verzeichnis "FTM-Songs" vorgeführt:
-
-"Phasing-Demo" zeigt den Phasing-Effekt, den man durch den SEL-Befehl
-"DETUNE = " bewirken kann: Auf zwei benachbarten Kanälen wird das gleiche
-gespielt, einer wird jedoch geringfüg höher abgespielt als der andere,
-wodurch das Phasing entsteht.
-
-"Rhythmus-Demo" zeigt, wie man mit der SEL-Sprache sogar einen kompletten
-Rhythmus programmieren kann: Der Effekt EF01 erzeugt Bass- und Snaredrum,
-der Effekt F2 spielt ständig einen HiHat-Beat. Alle vier Takte wird ein
-Fill-In erzeugt (ein Trommelwirbel, der den stampfenden Dauerrhythmus
-gelegentlich auflockern soll). Auch dieses Fill-In ist vollständig im
-Effekt definiert. Da Sie in der Soundeffekt-Programmiersprache volle
-Kontrolle über alle Sound-Parameter haben, können Sie so komplexe
-Rhythmen programmieren, die über die Notenschreibweise im Song-Editor
-gar nicht realisierbar wären. FTM verwandelt den Amiga hier also in einen
-voll programmierbaren Drumcomputer. Und da wir in der Soundeffekt-Pro-
-grammiersprache ja nicht nur volle Kontrolle darüber haben, WAS und WIE,
-sondern auch WANN etwas gespielt werden soll, ist es kein Problem, den
-so programmierten Rhythmen einen sogenannten "Groove" zu verleihen: Ein
-guter Schlagzeuger verstärkt die Wirkung seines Rhythmus dadurch, daß
-er nicht (wie ein Drum-Computer) punktgenau auf den Schlag des Metronoms,
-sondern leicht zeitversetzt nach vorne oder hinten spielt. Der Rhytmus
-kann auf diese Weise schleppend oder vorwärtstreibend wirken. Bei der
-FTM-SEL-Sprache können Sie das realisieren, indem Sie z.B. vor Beginn
-des Rhythmus' einen Tick warten lassen. Der Rhythmus wird dann leicht
-zeitversetzt zum Rest des Songs gespielt.
-
-"Triolen-Demo" zeigt die Programmierung von Triolen, etwas, was bisher
-auch noch auf kaum einem Amiga-Musikprogramm realisiert werden konnte.
-Der HiHat-Track wird durch den Effekt erzeugt, in dem der HiHat in der
-entsprechenden Geschwindigkeit angeschlagen wird. Das ist möglich, da
-Sie in der Soundeffektsprache ja nicht an das grobe Zeilenraster des
-Songs gebunden sind. Zwischen jedem HiHat-Schlag wird acht Ticks
-gewartet, so daß sich genau 12 Schläge auf einen Takt verteilen: Das
-Triolen-Feeling entsteht.
-
-Natürlich können Sie nicht nur Rhytmen, sondern auch alle möglichen anderen
-Patterns nach diesem Schema programmieren, z.B. eine sich mehr oder weniger
-wiederholende Basslinie, ein oft verwendetes Riff usw. Mit den
-"ON Ereignis GOTO ..."-Befehlen von SEL können Sie den laufenden Effekt
-sogar von außen Steuern, indem Sie z.B. programmieren, daß jedesmal, wenn
-im Song eine neue Note im Track kommt, ein Fill-In erzeugt wird. Hier sind
-- wie bei jeder Programmiersprache - Ihrer Phantasie keine Grenzen gesetzt!
-
-
-
-5. Ein Aufruf
-
-Hier nun ein Aufruf an alle Musik/Effekte-Programmierer: Wenn Sie
-besonders gelungene Soundeffekte erstellt haben (und natürlich
-entsprechende Songs), dann sammeln Sie diese und schicken Sie sie uns!
-Ihre Werke können dann in die KICK-PD-Serie aufgenommen werden. Helfen
-Sie mit, eine umfangreiche FTM-Musikbibliothek zu erstellen, die allen
-Anwendern zugute kommt!
-
-BEACHTEN SIE DIE RECHTLICHEN HINWEISE IN ABSCHNITT 9.4 DES HANDBUCHS!
-DIE ABSPIELROUTINE DARF NUR ZU NICHTKOMMERZIELLEN ZWECKEN KOPIERT WERDEN!
-FÜR DIE KOMMERZIELLE NUTZUNG IST EINE LIZENZ VON MAXON COMPUTER NÖTIG!
-
-Schicken Sie Ihre Songs/Effekte/Lob/Kritik/Fragen an:
-
-         MAXON Computer GmbH
-         FTM-Support
-         Industriestr. 26
-         W-6236 Eschborn
-
-Wir warten gespannt auf Ihre Post und wünschen Ihnen bis dahin viel Spaß
-mit FACE THE MUSIC!
-
-
+FACE THE MUSIC (.ftm) IN DEVILBOX
+=================================
+
+Face The Music (F.T.M.) was an Amiga music program published by MAXON
+Computer GmbH in 1991. This document is rewritten from the release notes of
+version 1.10 (file NEUHEITEN). It keeps what the notes teach about the format
+and drops what only applied to the original program: the file requester, the
+Workbench screen, the PlayFTM player and its assembler/BASIC interface, the
+sample disks and the mailing address.
+
+
+WHAT DEVILBOX DOES WITH A .ftm FILE
+-----------------------------------
+
+- Load: a .ftm module with embedded samples (header magic "FTMN") is read by
+  the Face The Music parser (FaceTheMusicParser.ts) and shown in the tracker
+  pattern grid with 8 channels. Playback uses the Face The Music WASM synth
+  (FaceTheMusicWasmSynth). Its parameter panel is titled "Face The Music".
+  The format engine choice (Face The Music parser versus UADE) is a setting
+  per format.
+- New song: the format has a template (templates/faceTheMusic.ftm), so you can
+  start an empty Face The Music song.
+- Save: the Native export writes the song back as .ftm. A song that was loaded
+  from a .ftm exports as its own bytes with the edited channel streams spliced
+  in. A song with no .ftm file behind it is written from scratch by
+  FaceTheMusicExporter.ts.
+- Not available: the original program itself (screens, menus, file requester,
+  its song editor and its sound effect editor), the stand-alone PlayFTM player
+  and its callable routines (StartPlay, StopPlay, WaitSongOver, AskSongOver,
+  CallStack), and the sample disks that came with the product.
+
+
+SOUND EFFECTS AND THE SEL LANGUAGE (format knowledge)
+-----------------------------------------------------
+
+Besides notes, a Face The Music module can carry small programs written in the
+sound effect language SEL. The original manual (section 8.4.3.2) and these
+notes describe what they were used for:
+
+- An effect is not tied to the song's row grid. It can wait an exact number of
+  ticks between two notes, so it can play patterns the row grid cannot
+  express.
+- Rhythm: wait as many ticks between instrument hits as pass between two rows
+  (6 ticks at 16 rows per measure) and the rhythm stays in step with the song.
+- Groove: start the rhythm one or two ticks early or late and it feels pushing
+  or dragging. Shifting it irregularly gives a human-drummer feel.
+- Triplets: wait 8 ticks between hi-hat hits and 12 hits fit exactly into one
+  measure.
+- Phasing: play the same part on two neighbouring channels and set the SEL
+  command "DETUNE =" so one channel sounds slightly higher than the other.
+- "ON event GOTO ..." lets a running effect react to the song, for example
+  starting a drum fill whenever a new note arrives in the track.
+- The original demo songs used these: Phasing-Demo, Rhythmus-Demo (effect
+  EF01 for bass and snare, effect F2 for a constant hi-hat, a fill every four
+  bars) and Triolen-Demo.
+
+In DEViLBOX: the module header has a count of effects (0 to 64), an effect
+table of 4 bytes per effect and the effect scripts. The Face The Music parser
+skips the effect table and the scripts when loading. This means:
+
+- The grid shows the song notes only. The SEL programs are not decoded, not
+  shown and not editable.
+- A drum rhythm that a song produced through an effect will not appear as
+  notes in the grid. Whether the WASM synth still plays such effects is
+  unconfirmed.
+- A from-scratch export writes zero effects (numEffects = 0).
+- Whether a loaded song's effect scripts survive the Native export (the export
+  splices into the file's own bytes) is unconfirmed.
+
+
+THE VERSION 1.10 CHANGES (history only)
+---------------------------------------
+
+Version 1.10 over 1.00 gave a larger effect editor window, a better file
+requester, hidden mouse pointer while typing, automatic fit to Workbench
+overscan and interlace, an improved PlayFTM player and four example songs by
+Andre Eickler: "Innocence", "Song Without Name", "Turning Point" and "Looking
+At You". None of these program changes apply to DEViLBOX. Whether the four
+songs are in the DEViLBOX song library is unconfirmed.
+
+
+FORMAT FACTS USEFUL WHEN EDITING IN DEVILBOX
+--------------------------------------------
+
+- 8 channels, up to 63 samples, up to 64 effects.
+- Samples are IFF 8SVX data embedded in the module, with loop start and loop
+  length stored in words. The original disks shipped samples as IFF files.
+- Tempo is stored as 1777517.482 / BPM. Ticks per row and rows per measure
+  are stored in the header.
+- Channel data is a compressed event stream per channel; the exporter
+  re-encodes the grid into it.
+- For the file layout see src/lib/import/formats/FaceTheMusicParser.ts and
+  src/lib/export/FaceTheMusicExporter.ts.

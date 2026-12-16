@@ -1,172 +1,98 @@
-                    Unofficial Doc file for FredEd V0.9
+FRED EDITOR (FrEd) IN DEVILBOX
+==============================
 
-        This textfile is made by Stein Erik Giske & Jogeir Liljedahl. 
-
----------------------------------------------------------------------------
-
-The main Screen:
-----------------
-Key commands: 	F1-F9 selects song number from 0 to 10
-		Escape toggles between Trck Ed. and Patt. Ed
-		Fastkeys are: 	RightAmiga+ J in track ed for Jump
-				-----"----- S -----"--------- STOP
-
-Instruments can be selected by pressing the instrument number with your
-mouse. Actual Instrument will show in the little box below the instrument
-listing.
-
-Editing a pattern:
-Octaves 1-5 press the F-keys from 1 to 5!
-Space will stop a sound.
-
-First you have to choose which pattern to edit. That will be done in
-TrackEd under Patt, write the number of the pattern to be edited and press
-escape. You are now in the Patt. Ed., editing the selected pattern. Edit
-mus be on to edit anything, the selected instrument will be played unless.
-Now the pattern edit pull down menu can be used. The pattern will not
-scroll while playing, but you can do that youself by using the directional
-keys. (Up, down) Do not hold it down too long, coz it will make a sort of
-endless keyrepeat (and then...arghh..etc.). 
-
-How to use the effects in the pattern editor. Portamento can be set by
-pressing the rightAmiga+B, but first you have to do a couple of things: Set
-the start note ¹ then set the destination note ² on the decided position.
-This will be the note to bend to and how fast to bend to, depending on the
-lenght between the start note and the end note!
-Then go up again to the startnote and press RightAmiga+B ³
-
-		    	pos note ins effect
-			000 ---  000 ------------etc.
-		¹	001 c-3  003 ------------etc.
-			002 ---  000 ------------etc.
-		²	003 f-3  003 ------------etc.
-			004 ---  000 ------------etc.
+This document was originally the unofficial doc file for FredEd v0.9, written
+by Stein Erik Giske and Jogeir Liljedahl. It is rewritten for DEViLBOX: the
+format knowledge stays, the instructions for the original Amiga program do not.
+For the module's jump table see README.TXT in this folder.
 
 
-			000 ---  000 ------------etc.
-		³	001 c-3  003 portamento--etc.
-			002 ---  000 ------------etc.
-			003 f-3  003 ------------etc.
-			004 ---  000 ------------etc.
+WHAT DEVILBOX DOES WITH A FRED EDITOR SONG
+------------------------------------------
+
+- Load: a .fred module (or a file with the "fred." prefix) is read by the Fred
+  Editor parser. The song plays through the Fred replayer WASM engine and is
+  shown in the pattern grid, with one column group per channel.
+- New song: a template exists (templates/fredEditor.fred).
+- Save: the Native export writes the song as a Fred module. The module that
+  the song plays is decoded, edited cells are written into the matching
+  pattern lines, and the module is encoded again, byte-exact where nothing was
+  edited. The replay code, track lists, instruments and samples are carried
+  over unchanged.
+- Not available: the original program's main screen with its F1 to F9 song
+  selection, the separate Trck Ed. and Patt. Ed. screens, the pull-down menus,
+  the right-Amiga hotkeys, loading of "freded waveforms" and IFF samples
+  through a file requester, and the packer and replay source files
+  (PackerAsmone.s, Replaytester3.s, replayex.s). Whether a song can be
+  started on a different sub-song from the DEViLBOX song controls is
+  unconfirmed.
 
 
-There is a command that can be edited by pressing the backspace '<--' key.
-That is PSE (Pause) it will make a instrument that loops without an end to
-stop looping. e.g.
+PATTERN COMMANDS (format knowledge, as shown in DEViLBOX)
+---------------------------------------------------------
 
-			000 ---  000 ------------etc.
-			001 c-4  005 ------------etc.
-			002 ---  000 ------------etc.
-              Backspace 003 PSE  000 ------------etc.
-			004 ---  000 ------------etc.
+The original editor listed a pattern as: position, note, instrument, effect.
+In DEViLBOX the Fred commands are mapped as follows (Fred Editor keeps its
+command columns, and the volume column is hidden for this format):
+
+- Portamento (command $81). The original method: put the start note, put the
+  destination note some lines later, go back to the start note and press
+  right-Amiga + B. The glide length depends on the distance between the two
+  notes. In the grid this appears as three effect tokens:
+  P (glide over this many lines), T (target note) and R (lines to wait before
+  the glide starts, 0 when absent). You can type these values into the
+  effect column directly. A one-key shortcut that fills them in is
+  unconfirmed.
+- Tempo (command $82): shown as the standard speed command (Fxx).
+- Instrument change (command $83): the instrument column.
+- Pause (command $84, PSE, entered with the Backspace key in the original):
+  ends an instrument that loops without end. It is shown as a note-off.
+- A note byte outside the normal note range is kept as it is and shown as N
+  with its value, so that the song is not changed on export.
+- End of pattern (right-Amiga + E in the original): patterns are stored
+  with a fixed length in the grid.
+
+Original editing notes that still describe the file: the octave range is 1 to
+5; the pattern does not scroll while playing in the original editor.
 
 
-To indicate that you will set an END of a pattern, press RightAmiga + E.
+INSTRUMENTS (parameters in the Fred instrument panel)
+-----------------------------------------------------
 
-Now to the pulldown menues:
+The instrument panel has four tabs: Envelope, PWM, Arpeggio and Vibrato.
 
-Editor
-      \
-       Patterns     This is the main screen!
-       Instruments  Enters the instrument edit screen!
+Envelope tab (original names in brackets):
+- Atk Vol and Atk Spd: attack value and speed (Av)
+- Dec Vol and Dec Spd: decay value and speed (Dv)
+- Sus Time: sustain time
+- Init Vol: start volume of the envelope
+- Rel Vol and Rel Spd: release value and speed (Rv)
+- Relative: relative tuning, 256 to 4096
 
-Instrument Editor:
+PWM tab (the synthetic "Puls" waveform):
+- Pulse Width Range, Low and High: the original "L Pos H". How far the pulse
+  width moves. If both are equal the sound does not twist, which gives a
+  straight lead.
+- PWM Modulation: Speed (how fast the width moves), Delay (delay before it
+  starts), Rate + and Rate - (the original "Rate - +").
 
-Now you can load instrument (Which is a previously saved freded waveform)
-or load sampled sound (which is an IFF sampled sound)
-into selected instrument number, choosed from the main screens instrument
-number window.
+Arpeggio tab: Active Steps (0 to 16, the arpeggio count) and Speed in ticks,
+and a table of 16 semitone offsets. The original could record the table by
+playing notes (press the first note twice). Whether DEViLBOX has a note
+recording button for the table is unconfirmed; the table values can be edited
+directly.
 
-After you have loaded it, you must tell the prog. what it is from the
-pulldown menu to the right side of it. In this case: Sampled sound.
+Vibrato tab: Delay, Speed and Depth.
 
-Then the screen will be filled with parameters.
+Original-editor settings not found as separate controls in DEViLBOX, so
+unconfirmed there: the "Shoot" mode (loop, or 000 to 127 twist steps), the
+"Synchro" on/off switch (restart the twisting at each key strike), and the
+"Samples/cycle" length. The original suggestion for the length of the
+synthetic waveform was 16 for a high pitch (accompaniment), 32 for a middle
+pitch (lead) and 64 for a low pitch (bass). The instrument data itself does
+store the waveform length in bytes.
 
-There is:
-
-Volume (Volume of the sample)
-Av which stands for Attack Value
-Dv which stands for Delay Value
-Rv which stands for Release Value
-
-Then you have the normal ASDR
-
-Attack Sustain Delay Release
-
-The others are selfexplanatory.
-
-To make a synthetic-waveform:
-
-Choose which instrument from the instrument number listing, then enter the
-instrument editor.
-
-Now choose Puls waveform.
-
-Then some new Parameters appear:
-
-Rate - +
---------
-Sort of volume. Don't really know!
-
-L Pos H
--------
-
-Lo and Hi position. How much the instrument should twist. If these are set
-equal you can make a non-twisted instrument, like a straight lead!
-
-Speed
------
-
-How fast the twisting should be.
-
-Shoot
------
-With shoot mode loop this can not be changed, the twist will just loop.
-
-With shoot mode 000-127 you can select how much it should twist e.g.
-075=twist 75 datas and the stop at 75. 000 no twisting, start at twist 000
-and hold it there.
-
-Synchro
--------
-On Off
-
-Whether the twisting should restart at every new keystrike or continue
-looping or whatever.
-
-Delay
------
-Delay the twisting.
-
-Samples/cycle
--------------
-lenght of waveform 16, 32, 64 bytes?
-
-                suggestions
-               ///
-16=high pitch (Acc)
-32=mid pitch (lead)
-64=lo pitch (bass)
-
-To make an arpeggio, you can either edit them one by one, or edit them with
-notes. But first you have to select the arpeggio count, and numbers of arps
-will be hi-lited. Now if you press the Record Values gadget, you can play
-the arpeggio onto the list. But press the first note twice. e.g. C-E-G-B-,
-you will have to press C-C-E-G-B.
-
-Sources to use:
-
-Pack the file with PackerAsmone.s
-
-Then use Replaytester3.s 3.1.s or replayex.s
-
-About the replay routine.
-
-It will be automatically packed in the tune and saved as another filename when
-packing it with the packerasmone.s source
-
-The mod. file should be played as showed in the replayex.s or replaytester3.s,
-3.1.s
-
-Look in the packerasmone.s file for info about fading, nexttune etc.!
-
+Sampled instruments: the original loaded an IFF sample into an instrument
+slot and then told the program it was a "Sampled sound". Samples inside a
+loaded Fred module are carried through the load, edit and export path
+unchanged.

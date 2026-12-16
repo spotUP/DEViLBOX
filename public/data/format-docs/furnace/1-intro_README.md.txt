@@ -1,37 +1,33 @@
-# introduction
+# Furnace in DEViLBOX
 
-Furnace is a tool which allows you to create music using sound chips ("chiptune"), most from the 8/16-bit era.
+Furnace is a tracker for sound chips ("chiptune"), most from the 8-bit and 16-bit era: NES, SNES, Genesis, ES5506, VIC-20, arcade chips and many more. Its sound comes from emulation cores of the real chips.
 
-it has a large selection of features and sound chips. from the NES, SNES and Genesis to ES5506, VIC-20 or even Arcade, Furnace has most likely covered your target with many presets to choose from.
+DEViLBOX does not contain the Furnace program. It hosts Furnace's sound engine, compiled to WASM (the FurnaceDispatchWrapper in furnace-wasm), and gives it DEViLBOX's own tracker views. This page, and the other pages in this folder, are the original Furnace manual. Where the manual describes Furnace's own windows, read the notes below first.
 
-every chip is emulated using many emulation cores, therefore the sound that Furnace produces is authentic to that of real hardware.
+## What is in DEViLBOX
 
-## quick start
+- Load: .fur (Furnace) and .dmf (DefleMask; X-Tracker DMF files are told apart by their magic bytes) open in the Furnace view. Furnace's multiple subsongs are handled by a special loading path.
+- New song: a Furnace template exists (templates/furnace.fur).
+- Save: the Export dialog offers "Export Furnace Module" (.fur) and "Export Furnace Text". Which chips and settings survive the export for every song is unconfirmed.
+- The Furnace view has a toolbar showing subsong name, speed, Hz, pattern length, position and channel count, an order matrix (Orders), and the pattern grid. The toolbar has the buttons "Insert Order" and "Delete Order". On SNES songs there is also "Memory Composition".
+- Instruments use DEViLBOX's Furnace instrument editor (algorithm, feedback, sensitivities, envelope and so on), a wavetable editor and a Furnace sample editor.
 
-if you just want to jump right in and get going, we recommended you go through the [quick start guide](quickstart.md) first. it should get you familiar enough with the program to comprehend the rest of the documentation.
+## What is not available
 
-## hexadecimal
+Furnace's own windowing system, menu bar, song info, speed and subsong windows, effect list window and keyboard map are not part of DEViLBOX. Where those manual pages are kept in this folder, they are marked as to how much of them DEViLBOX exposes. Whether a given Furnace window has an equivalent in DEViLBOX is stated only where it was checked in the code; everything else is unconfirmed.
 
-Furnace uses hexadecimal (abbreviated as "hex") numbers frequently. see [this guide](hex.md) for a crash course.
+Links in the original manual to pages that are not in this folder (hex.md, troubleshooting.md, the 9-guides section) lead nowhere in DEViLBOX.
 
-## interface
+## Reading order
 
-Furnace uses a music tracker interface. it can be thought of as a spreadsheet for notes.
-for an introduction to a tracker interface, see [tracker concepts and terms](concepts.md) before using Furnace.
-there's also a [glossary of common terms](glossary.md).
+1. Concepts and terms (1-intro_concepts), then the glossary (1-intro_glossary).
+2. The quick start guide (1-intro_quickstart): its steps assume Furnace's own program; each step is annotated for DEViLBOX.
+3. The frequently asked questions (1-intro_faq).
 
-Furnace uses a flexible windowing system which you may move around and organize. see [2-interface](../2-interface/README.md) and [3-pattern](../3-pattern/README.md) for more information.
+## Hexadecimal
 
-once familiar with the tracker, look to [9-guides](../9-guides/README.md) for useful techniques.
+Furnace shows many values in hexadecimal. The Furnace view shows position as two hex digits, for example Pos: 0A/10.
 
-## tutorial?
+## Original video tutorials
 
-- the [quick start guide](quickstart.md).
-- [How to Learn Chiptune Trackers](https://www.youtube.com/watch?v=Q37XuOLz0jw): video tutorial created by Button Masher. covers the basic mechanics of chiptune tracking using Furnace for demonstration.
-- [Furnace Tutorials](https://youtube.com/playlist?list=PLCELB6AsTZUnwv0PC5AAGHjvg47F44YQ1): video tutorials created by Spinning Square Waves. be noted that these may not apply to the current version.
-
-## for more information
-
-see the [frequently asked questions](faq.md).
-
-if something seems to be going wrong and nothing else in the manual helps, see the [troubleshooting](troubleshooting.md) page.
+Two video tutorials made with Furnace itself exist ("How to Learn Chiptune Trackers" by Button Masher, and the "Furnace Tutorials" playlist by Spinning Square Waves). They show the Furnace program, not DEViLBOX, and may not match the current version.

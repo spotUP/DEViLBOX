@@ -1,22 +1,24 @@
 # concepts and terms
 
-- a **song** (also called **module**) is a file for a tracker that contains at least one **subsong**.
-- each Furnace song involves at least one **chip**, an emulation of a specific audio processor.
+These terms are the same in DEViLBOX's Furnace view. Differences in how DEViLBOX shows them are marked.
+
+- a **song** (also called **module**) is a file for a tracker that contains at least one **subsong**. In DEViLBOX the toolbar of the Furnace view shows the active subsong.
+- each Furnace song involves at least one **chip**, an emulation of a specific audio processor. The chips vary per song; DEViLBOX derives the chip families from the loaded song.
 
 ## tracking
 
-the **[pattern view](../3-pattern/README.md)** is similar to spreadsheet that displays the following:
+the **pattern view** is similar to a spreadsheet that displays the following:
 - each labeled column represents a **channel** of sound provided by the chips in use.
 - each **note** starts a sound playing. within a channel, only one note can play at a time.
-- each note is assigned an **[instrument](../4-instrument/README.md)** which describes what it will sound like.
+- each note is assigned an **instrument** which describes what it will sound like.
 - an **effect** is a command that changes some aspect of playback. it can alter note pitch, volume, timing, and more.
 - an instrument **macro** is an automated sequence of effects that applies to every note of that instrument.
 - during playback, the **playhead** moves down, scrolling through the pattern view, triggering the notes that it encounters.
 
 ## structure
 
-the **order list** is a smaller spreadsheet showing the overall song structure.
-- a song is made up of a list of orders.
+the **order list** is a smaller spreadsheet showing the overall song structure. In DEViLBOX it is the order matrix at the top of the Furnace view (panel title "Order Matrix", label "ORDERS"). You can collapse it.
+- a song is made up of a list of orders (at most 256 per subsong in DEViLBOX's Insert Order button).
 - an **order** is a set of numbered patterns used for each channel.
 - each channel has its own unique list of patterns.
 - each **pattern** contains note and effect data for that channel only.
@@ -28,12 +30,12 @@ the **order list** is a smaller spreadsheet showing the overall song structure.
 ## time
 
 - a **tick** is the smallest measure of time to which all note, effect, and macro times are quantized.
-- during playback, each **row** lasts a number of ticks determined by the song's **speed** value(s).
+- during playback, each **row** lasts a number of ticks determined by the song's **speed** value(s). The toolbar shows them as "Spd: speed1/speed2" together with the tick rate "Hz".
 
 ## sound
 
 sound chips have different capabilities. even within the same chip, each channel may have its own ways of making sound.
 - some channels use one or more waveform **generators** (sine, square, noise...) to build up a sound.
   - of special note are **FM (frequency modulation)** channels, which use a number of generators called **operators** that can interact to make very complex sounds.
-- some channels use **[samples](../6-sample/README.md)** which are (usually) recordings of sounds, often with defined loop points to allow a note to sustain.
-- some channels use **[wavetables](../5-wave/README.md)**, which are very short samples of fixed length that automatically loop.
+- some channels use **samples** which are (usually) recordings of sounds, often with defined loop points to allow a note to sustain. DEViLBOX has a Furnace sample editor for them.
+- some channels use **wavetables**, which are very short samples of fixed length that automatically loop. DEViLBOX has a wavetable editor.
