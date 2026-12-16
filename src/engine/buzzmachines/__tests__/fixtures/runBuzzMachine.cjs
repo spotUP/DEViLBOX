@@ -49,6 +49,27 @@ ready(() => {
     console.log(JSON.stringify({ type, msgs: posted.map((m) => m.type + (m.error ? ':' + m.error : '')), outRms: Math.sqrt(sum / count), peak, clippedFraction: clipped / count, finite, f0: bestLag ? 48000 / bestLag : 0 }));
     process.exit(0);
   }
+  if (mode === 'legato') {
+    // A3, then A4 with the gate still up (no noteOff), as `hammer`, `slide` or a plain retrigger (argv[5]).
+    // `bright`: first-difference RMS over RMS - high while a re-attacked filter envelope is open.
+    // Pitch and level over the first ~10 ms of the second note, level just before it.
+    const how = process.argv[5];
+    const block = () => { p.process([[]], out, {}); return Float32Array.from(out[0][0]); };
+    const run = (n) => { const r = new Float32Array(n * 128); for (let i = 0; i < n; i++) r.set(block(), i * 128); return r; };
+    const rms = (a) => Math.sqrt(a.reduce((s, v) => s + v * v, 0) / a.length);
+    const f0 = (seg) => {
+      let bestLag = 0, best = -Infinity;
+      for (let lag = 40; lag <= 200; lag++) { let c = 0; for (let i = 0; i + lag < seg.length; i++) c += seg[i] * seg[i + lag]; if (c > best) { best = c; bestLag = lag; } }
+      return 48000 / bestLag;
+    };
+    p.port.onmessage({ data: { type: 'noteOn', velocity: 100, frequency: 220 } });
+    run(30);
+    const before = rms(run(3));
+    p.port.onmessage({ data: { type: 'noteOn', velocity: 100, frequency: 440, slide: how === 'slide', hammer: how === 'hammer' } });
+    const head = run(4);
+    console.log(JSON.stringify({ type, msgs: posted.map((m) => m.type), before, head: rms(head), bright: rms(head.subarray(1).map((v, i) => v - head[i])) / rms(head), hz: f0(head) }));
+    process.exit(0);
+  }
   if (mode === 'pink') {
     // Level: centre pink noise high-passed at 20 Hz, -18 dBFS RMS, 4 s; the
     // gain over the second half, overall and at 63 Hz (two band-pass

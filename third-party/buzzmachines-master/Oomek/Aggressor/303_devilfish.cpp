@@ -721,6 +721,9 @@ void mi::Tick()
 
 	slidestateold = slidestate;
 	slidestate = (tval.slide == SWITCH_ON);
+	// DEViLBOX: tval.slide 2 = TT-303 hammer: legato (no envelope restart) with the pitch snapped,
+	// not glided. The slide path below never glides faster than 10 ms (slideTime 0).
+	const bool hammer = (tval.slide == 2);
 
 	if ((tval.note != NOTE_NO ) && (tval.note != NOTE_OFF))
 	{
@@ -728,7 +731,11 @@ void mi::Tick()
 		{
 			newnote = (float)(((tval.note>>4)*12+(tval.note&0x0f)-1)*100.0) + tunelv;
 
-			if (slidestateold == true)
+			if (hammer)
+			{
+				slidenote = newnote - oldnote;   // DEViLBOX: hammer, jump at the next pitch step (32 samples)
+			}
+			else if (slidestateold == true)
 			{
 				// DEVIL FISH: Use configurable slide time
 				float slideRate = slideTimeSamples / PITCHRESOLUTION;

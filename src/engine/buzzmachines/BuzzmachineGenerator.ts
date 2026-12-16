@@ -244,7 +244,8 @@ export class BuzzmachineGenerator implements DevilboxSynth {
     time?: number,
     velocity: number = 1,
     accent?: boolean,
-    slide?: boolean
+    slide?: boolean,
+    hammer?: boolean
   ): void {
     const freq = noteToFrequency(note);
 
@@ -256,7 +257,7 @@ export class BuzzmachineGenerator implements DevilboxSynth {
     if (!this.useWasmEngine || !this.workletNode) {
       // Still loading: play it when ready. Failed: the error was reported at init.
       if (this.initInProgress) {
-        this.pendingNoteMessages.push({ type: 'noteOn', frequency: freq, velocity: Math.round(velocity * 127), time, accent, slide });
+        this.pendingNoteMessages.push({ type: 'noteOn', frequency: freq, velocity: Math.round(velocity * 127), time, accent, slide, hammer });
       }
       return;
     }
@@ -269,6 +270,7 @@ export class BuzzmachineGenerator implements DevilboxSynth {
       time,
       accent,
       slide,
+      hammer,
     });
   }
 

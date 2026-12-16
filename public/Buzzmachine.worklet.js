@@ -113,6 +113,7 @@ class BuzzmachineProcessor extends AudioWorkletProcessor {
     this.triggerVelocity = 127;
     this.triggerAccent = false;
     this.triggerSlide = false;
+    this.triggerHammer = false;
     this.noteFrequency = 440;
     this.isNoteOn = false;
 
@@ -264,7 +265,7 @@ class BuzzmachineProcessor extends AudioWorkletProcessor {
   }
 
   handleMessage(event) {
-    const { type, wasmBinary, jsCode, machineType, paramIndex, paramValue, frequency, velocity, accent, slide, paramLayout } = event.data;
+    const { type, wasmBinary, jsCode, machineType, paramIndex, paramValue, frequency, velocity, accent, slide, hammer, paramLayout } = event.data;
 
     switch (type) {
       case 'ping':
@@ -299,6 +300,7 @@ class BuzzmachineProcessor extends AudioWorkletProcessor {
           this.triggerVelocity = velocity || 127;
           this.triggerAccent = accent || false;
           this.triggerSlide = slide || false;
+          this.triggerHammer = hammer || false;
           this.noteFrequency = frequency || 440;
           this.isNoteOn = true;
           
@@ -634,7 +636,13 @@ class BuzzmachineProcessor extends AudioWorkletProcessor {
         // If slide=true, we should NOT retrigger envelopes - just glide pitch
         const slideActive = this.triggerSlide && this.aggressorPreviousNote !== null && this.aggressorGateHigh;
 
-        if (slideActive) {
+        // TT-303 hammer: legato without glide, tval.slide 2 (DEViLBOX edit in 303_devilfish.cpp).
+        // Only while a note sounds; otherwise it is a plain retrigger.
+        const hammerActive = this.triggerHammer && this.aggressorPreviousNote !== null && this.aggressorGateHigh;
+
+        if (hammerActive) {
+          this.writeByte(trackValsPtr + 1, 2);  // slide = HAMMER
+        } else if (slideActive) {
           // Slide mode: Set slide flag ON, don't reset envelope state
           // Aggressor will glide from previous note to new note without retriggering
           this.writeByte(trackValsPtr + 1, 1);  // slide = ON

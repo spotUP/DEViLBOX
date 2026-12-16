@@ -44,6 +44,7 @@ COMMON_FLAGS=(
     -s MODULARIZE=1                       # ES6 module
     -s EXPORT_ES6=1                       # ES6 export
     -s EXPORTED_RUNTIME_METHODS='["cwrap","ccall","setValue","getValue","HEAPF32","HEAP8"]'
+    -s INCOMING_MODULE_JS_API='["wasmBinary","instantiateWasm","locateFile","onRuntimeInitialized","print","printErr","onAbort","preRun","postRun"]'  # Emscripten 7 ignores Module.wasmBinary otherwise (the worklet passes the binary)
     -fno-rtti                             # Disable RTTI (CMICallbacks has no typeinfo)
     -fno-exceptions                       # Disable exceptions (not used)
     -I "$BUZZ_BASE/common"                # MachineInterface.h
@@ -60,7 +61,7 @@ COMMON_FLAGS=(
 # 5. Build Arguru Distortion (simplest machine - pure DSP)
 echo ""
 echo "Building Arguru Distortion..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -s EXPORT_NAME="ArguruDistortion" \
     -s EXPORTED_FUNCTIONS='["_buzz_get_info","_buzz_create_machine","_buzz_delete_machine","_buzz_init","_buzz_tick","_buzz_work","_buzz_stop","_buzz_set_parameter","_buzz_get_global_vals","_buzz_set_num_tracks","_buzz_get_track_vals","_buzz_set_sample_rate","_buzz_set_bpm","_malloc","_free"]' \
@@ -78,7 +79,7 @@ fi
 # 6. Build Elak SVF (State Variable Filter)
 echo ""
 echo "Building Elak SVF..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -s EXPORT_NAME="ElakSVF" \
     -s EXPORTED_FUNCTIONS='["_buzz_get_info","_buzz_create_machine","_buzz_delete_machine","_buzz_init","_buzz_tick","_buzz_work","_buzz_stop","_buzz_set_parameter","_buzz_get_global_vals","_buzz_set_num_tracks","_buzz_get_track_vals","_buzz_set_sample_rate","_buzz_set_bpm","_malloc","_free"]' \
@@ -95,7 +96,7 @@ fi
 # 7. Build Jeskola Freeverb (Industry-standard reverb) - requires MDK
 echo ""
 echo "Building Jeskola Freeverb (with MDK)..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -I "$BUZZ_BASE/common/mdk" -DUSE_MDK \
     -s EXPORT_NAME="JeskolaFreeverb" \
@@ -118,7 +119,7 @@ fi
 # 8. Build Jeskola Delay (Simple delay)
 echo ""
 echo "Building Jeskola Delay..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -s EXPORT_NAME="JeskolaDelay" \
     -s EXPORTED_FUNCTIONS='["_buzz_get_info","_buzz_create_machine","_buzz_delete_machine","_buzz_init","_buzz_tick","_buzz_work","_buzz_stop","_buzz_set_parameter","_buzz_get_global_vals","_buzz_set_num_tracks","_buzz_get_track_vals","_buzz_set_sample_rate","_buzz_set_bpm","_malloc","_free"]' \
@@ -135,7 +136,7 @@ fi
 # 9. Build Bigyo FrequencyShifter (Hilbert transform freq shifter) - requires MDK
 echo ""
 echo "Building Bigyo FrequencyShifter (with MDK)..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -I "$BUZZ_BASE/common/mdk" -DUSE_MDK \
     -s EXPORT_NAME="BigyoFrequencyShifter" \
@@ -155,7 +156,7 @@ fi
 # 10. Build FSM Chorus (Chorus effect)
 echo ""
 echo "Building FSM Chorus..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -s EXPORT_NAME="FSMChorus" \
     -s EXPORTED_FUNCTIONS='["_buzz_get_info","_buzz_create_machine","_buzz_delete_machine","_buzz_init","_buzz_tick","_buzz_work","_buzz_stop","_buzz_set_parameter","_buzz_get_global_vals","_buzz_set_num_tracks","_buzz_get_track_vals","_buzz_set_sample_rate","_buzz_set_bpm","_malloc","_free"]' \
@@ -172,7 +173,7 @@ fi
 # 11. Build Geonik Compressor
 echo ""
 echo "Building Geonik Compressor..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -I "$BUZZ_BASE/Geonik/DspClasses" \
     -s EXPORT_NAME="GeonikCompressor" \
@@ -190,7 +191,7 @@ fi
 # 12. Build Geonik Overdrive
 echo ""
 echo "Building Geonik Overdrive..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -I "$BUZZ_BASE/Geonik/DspClasses" \
     -s EXPORT_NAME="GeonikOverdrive" \
@@ -208,7 +209,7 @@ fi
 # 13. Build Jeskola Distortion
 echo ""
 echo "Building Jeskola Distortion..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -s EXPORT_NAME="JeskolaDistortion" \
     -s EXPORTED_FUNCTIONS='["_buzz_get_info","_buzz_create_machine","_buzz_delete_machine","_buzz_init","_buzz_tick","_buzz_work","_buzz_stop","_buzz_set_parameter","_buzz_get_global_vals","_buzz_set_num_tracks","_buzz_get_track_vals","_buzz_set_sample_rate","_buzz_set_bpm","_malloc","_free"]' \
@@ -225,7 +226,7 @@ fi
 # 14. Build Jeskola CrossDelay
 echo ""
 echo "Building Jeskola CrossDelay..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -s EXPORT_NAME="JeskolaCrossDelay" \
     -s EXPORTED_FUNCTIONS='["_buzz_get_info","_buzz_create_machine","_buzz_delete_machine","_buzz_init","_buzz_tick","_buzz_work","_buzz_stop","_buzz_set_parameter","_buzz_get_global_vals","_buzz_set_num_tracks","_buzz_get_track_vals","_buzz_set_sample_rate","_buzz_set_bpm","_malloc","_free"]' \
@@ -242,7 +243,7 @@ fi
 # 15. Build FSM Philta (Filter)
 echo ""
 echo "Building FSM Philta..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -I "$BUZZ_BASE/FSM/dspchips" \
     -s EXPORT_NAME="FSMPhilta" \
@@ -261,7 +262,7 @@ fi
 # 16. Build Elak Dist2
 echo ""
 echo "Building Elak Dist2..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -s EXPORT_NAME="ElakDist2" \
     -s EXPORTED_FUNCTIONS='["_buzz_get_info","_buzz_create_machine","_buzz_delete_machine","_buzz_init","_buzz_tick","_buzz_work","_buzz_stop","_buzz_set_parameter","_buzz_get_global_vals","_buzz_set_num_tracks","_buzz_get_track_vals","_buzz_set_sample_rate","_buzz_set_bpm","_malloc","_free"]' \
@@ -286,7 +287,7 @@ echo "Skipping Arguru Reverb (uses Psycle API)..."
 # 19. Build CyanPhase Notch (requires MDK)
 echo ""
 echo "Building CyanPhase Notch (with MDK)..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -I "$BUZZ_BASE/common/mdk" -DUSE_MDK \
     -s EXPORT_NAME="CyanPhaseNotch" \
@@ -306,7 +307,7 @@ fi
 # 20. Build DedaCode StereoGain (requires MDK)
 echo ""
 echo "Building DedaCode StereoGain (with MDK)..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -I "$BUZZ_BASE/common/mdk" -DUSE_MDK \
     -s EXPORT_NAME="DedaCodeStereoGain" \
@@ -326,7 +327,7 @@ fi
 # 21. Build Graue SoftSat (requires MDK)
 echo ""
 echo "Building Graue SoftSat (with MDK)..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -I "$BUZZ_BASE/common/mdk" -DUSE_MDK \
     -s EXPORT_NAME="GraueSoftSat" \
@@ -350,7 +351,7 @@ echo "Skipping Ld Gate (uses AudioBus API)..."
 # 23. Build Ld SoftLimiter (requires MDK)
 echo ""
 echo "Building Ld SoftLimiter (with MDK)..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -I "$BUZZ_BASE/common/mdk" -DUSE_MDK \
     -s EXPORT_NAME="LdSLimit" \
@@ -370,7 +371,7 @@ fi
 # 24. Build Oomek Exciter (requires MDK)
 echo ""
 echo "Building Oomek Exciter (with MDK)..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -I "$BUZZ_BASE/common/mdk" -DUSE_MDK \
     -s EXPORT_NAME="OomekExciter" \
@@ -390,7 +391,7 @@ fi
 # 25. Build Oomek Masterizer (requires MDK)
 echo ""
 echo "Building Oomek Masterizer (with MDK)..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -I "$BUZZ_BASE/common/mdk" -DUSE_MDK \
     -s EXPORT_NAME="OomekMasterizer" \
@@ -410,7 +411,7 @@ fi
 # 26. Build WhiteNoise StereoDist (requires MDK)
 echo ""
 echo "Building WhiteNoise StereoDist (with MDK)..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -I "$BUZZ_BASE/common/mdk" -DUSE_MDK \
     -s EXPORT_NAME="WhiteNoiseStereoDist" \
@@ -430,7 +431,7 @@ fi
 # 27. Build WhiteNoise WhiteChorus (requires MDK)
 echo ""
 echo "Building WhiteNoise WhiteChorus (with MDK)..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -I "$BUZZ_BASE/common/mdk" -DUSE_MDK \
     -s EXPORT_NAME="WhiteNoiseWhiteChorus" \
@@ -450,7 +451,7 @@ fi
 # 28. Build Q Zfilter
 echo ""
 echo "Building Q Zfilter..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -s EXPORT_NAME="QZfilter" \
     -s EXPORTED_FUNCTIONS='["_buzz_get_info","_buzz_create_machine","_buzz_delete_machine","_buzz_init","_buzz_tick","_buzz_work","_buzz_stop","_buzz_set_parameter","_buzz_get_global_vals","_buzz_set_num_tracks","_buzz_get_track_vals","_buzz_set_sample_rate","_buzz_set_bpm","_malloc","_free"]' \
@@ -467,7 +468,7 @@ fi
 # 29. Build FSM Chorus2 (requires MDK)
 echo ""
 echo "Building FSM Chorus2 (with MDK)..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -I "$BUZZ_BASE/common/mdk" -DUSE_MDK \
     -I "$BUZZ_BASE/FSM/dspchips" \
@@ -488,7 +489,7 @@ fi
 # 30. Build FSM PanzerDelay (requires MDK)
 echo ""
 echo "Building FSM PanzerDelay (with MDK)..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -I "$BUZZ_BASE/common/mdk" -DUSE_MDK \
     -I "$BUZZ_BASE/FSM/dspchips" \
@@ -517,7 +518,7 @@ echo "Skipping Jeskola Mul (uses AudioBus API)..."
 # 32. Build CyanPhase DTMF (Tone generator, needs dsplib)
 echo ""
 echo "Building CyanPhase DTMF..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -s EXPORT_NAME="CyanPhaseDTMF" \
     -s EXPORTED_FUNCTIONS='["_buzz_get_info","_buzz_create_machine","_buzz_delete_machine","_buzz_init","_buzz_tick","_buzz_work","_buzz_stop","_buzz_set_parameter","_buzz_get_global_vals","_buzz_set_num_tracks","_buzz_get_track_vals","_buzz_set_sample_rate","_buzz_set_bpm","_malloc","_free"]' \
@@ -535,7 +536,7 @@ fi
 # 33. Build Elenzil FrequencyBomb
 echo ""
 echo "Building Elenzil FrequencyBomb..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -s EXPORT_NAME="ElenzilFrequencyBomb" \
     -s EXPORTED_FUNCTIONS='["_buzz_get_info","_buzz_create_machine","_buzz_delete_machine","_buzz_init","_buzz_tick","_buzz_work","_buzz_stop","_buzz_set_parameter","_buzz_get_global_vals","_buzz_set_num_tracks","_buzz_get_track_vals","_buzz_set_sample_rate","_buzz_set_bpm","_malloc","_free"]' \
@@ -552,7 +553,7 @@ fi
 # 34. Build FSM Kick (Drum synth)
 echo ""
 echo "Building FSM Kick..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -I "$BUZZ_BASE/FSM/dspchips" \
     -s EXPORT_NAME="FSMKick" \
@@ -570,7 +571,7 @@ fi
 # 35. Build FSM KickXP (Enhanced drum synth)
 echo ""
 echo "Building FSM KickXP..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -I "$BUZZ_BASE/FSM/dspchips" \
     -s EXPORT_NAME="FSMKickXP" \
@@ -588,7 +589,7 @@ fi
 # 36. Build Jeskola Noise (needs dsplib)
 echo ""
 echo "Building Jeskola Noise..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -s EXPORT_NAME="JeskolaNoise" \
     -s EXPORTED_FUNCTIONS='["_buzz_get_info","_buzz_create_machine","_buzz_delete_machine","_buzz_init","_buzz_tick","_buzz_work","_buzz_stop","_buzz_set_parameter","_buzz_get_global_vals","_buzz_set_num_tracks","_buzz_get_track_vals","_buzz_set_sample_rate","_buzz_set_bpm","_malloc","_free"]' \
@@ -606,7 +607,7 @@ fi
 # 37. Build Jeskola Trilok (Drum machine)
 echo ""
 echo "Building Jeskola Trilok..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -s EXPORT_NAME="JeskolaTrilok" \
     -s EXPORTED_FUNCTIONS='["_buzz_get_info","_buzz_create_machine","_buzz_delete_machine","_buzz_init","_buzz_tick","_buzz_work","_buzz_stop","_buzz_set_parameter","_buzz_get_global_vals","_buzz_set_num_tracks","_buzz_get_track_vals","_buzz_set_sample_rate","_buzz_set_bpm","_malloc","_free"]' \
@@ -623,7 +624,7 @@ fi
 # 38. Build MadBrain 4FM2F (FM synth)
 echo ""
 echo "Building MadBrain 4FM2F..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -s EXPORT_NAME="MadBrain4FM2F" \
     -s EXPORTED_FUNCTIONS='["_buzz_get_info","_buzz_create_machine","_buzz_delete_machine","_buzz_init","_buzz_tick","_buzz_work","_buzz_stop","_buzz_set_parameter","_buzz_get_global_vals","_buzz_set_num_tracks","_buzz_get_track_vals","_buzz_set_sample_rate","_buzz_set_bpm","_malloc","_free"]' \
@@ -640,7 +641,7 @@ fi
 # 39. Build MadBrain Dynamite6 (Synth)
 echo ""
 echo "Building MadBrain Dynamite6..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -s EXPORT_NAME="MadBrainDynamite6" \
     -s EXPORTED_FUNCTIONS='["_buzz_get_info","_buzz_create_machine","_buzz_delete_machine","_buzz_init","_buzz_tick","_buzz_work","_buzz_stop","_buzz_set_parameter","_buzz_get_global_vals","_buzz_set_num_tracks","_buzz_get_track_vals","_buzz_set_sample_rate","_buzz_set_bpm","_malloc","_free"]' \
@@ -657,7 +658,7 @@ fi
 # 40. Build Makk M3 (Synth, needs dsplib)
 echo ""
 echo "Building Makk M3..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -s EXPORT_NAME="MakkM3" \
     -s EXPORTED_FUNCTIONS='["_buzz_get_info","_buzz_create_machine","_buzz_delete_machine","_buzz_init","_buzz_tick","_buzz_work","_buzz_stop","_buzz_set_parameter","_buzz_get_global_vals","_buzz_set_num_tracks","_buzz_get_track_vals","_buzz_set_sample_rate","_buzz_set_bpm","_malloc","_free"]' \
@@ -675,7 +676,7 @@ fi
 # 41. Build Makk M4 (Synth, needs dsplib)
 echo ""
 echo "Building Makk M4..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -s EXPORT_NAME="MakkM4" \
     -s EXPORTED_FUNCTIONS='["_buzz_get_info","_buzz_create_machine","_buzz_delete_machine","_buzz_init","_buzz_tick","_buzz_work","_buzz_stop","_buzz_set_parameter","_buzz_get_global_vals","_buzz_set_num_tracks","_buzz_get_track_vals","_buzz_set_sample_rate","_buzz_set_bpm","_malloc","_free"]' \
@@ -694,7 +695,7 @@ fi
 # 42. Build Oomek Aggressor (303-style synth, requires MDK)
 echo ""
 echo "Building Oomek Aggressor (with MDK)..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -I "$BUZZ_BASE/common/mdk" -DUSE_MDK \
     -s EXPORT_NAME="OomekAggressor" \
@@ -714,7 +715,7 @@ fi
 # 43. Build Oomek Aggressor Devil Fish (303-style synth with Devil Fish mods, requires MDK)
 echo ""
 echo "Building Oomek Aggressor Devil Fish (with MDK)..."
-emcc \
+em++ \
     "${COMMON_FLAGS[@]}" \
     -I "$BUZZ_BASE/common/mdk" -DUSE_MDK \
     -s EXPORT_NAME="OomekAggressorDF" \

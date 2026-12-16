@@ -89,8 +89,7 @@ SynthRegistry.register({
     return synth;
   },
   onTriggerAttack: (synth, note, time, velocity, opts) => {
-    (synth as unknown as { triggerAttack: (note: string, time: number, velocity: number, accent?: boolean, slide?: boolean) => void })
-      .triggerAttack(note, time, velocity, opts.accent, opts.slide);
+    (synth as BuzzmachineGenerator).triggerAttack(note, time, velocity, opts.accent, opts.slide, opts.hammer);
     return true;
   },
   onTriggerRelease: (synth, _note, time) => {
@@ -127,8 +126,7 @@ SynthRegistry.register({
     return synth;
   },
   onTriggerAttack: (synth, note, time, velocity, opts) => {
-    (synth as unknown as { triggerAttack: (note: string, time: number, velocity: number, accent?: boolean, slide?: boolean) => void })
-      .triggerAttack(note, time, velocity, opts.accent, opts.slide);
+    (synth as BuzzmachineGenerator).triggerAttack(note, time, velocity, opts.accent, opts.slide, opts.hammer);
     return true;
   },
   onTriggerRelease: (synth, _note, time) => {
