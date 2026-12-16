@@ -54,13 +54,21 @@ const HideButton: React.FC<{ id: DockPanelId; onHide: () => void; className: str
   </Button>
 );
 
+const PopOutButton: React.FC<{ id: DockPanelId; onPopOut: () => void; className: string }> = ({ id, onPopOut, className }) => (
+  <Button variant="ghost" size="sm" onClick={onPopOut} title="Pop out into its own window"
+    aria-label={`Pop ${DOCK_PANELS[id].title} out into its own window`} className={`!p-0 w-4 h-4 flex items-center justify-center ${className}`}>
+    <ExternalLink size={11} />
+  </Button>
+);
+
 export const PanelHeader: React.FC<PanelHeaderProps> = ({ id, moved, onHome, onPopOut, onClose, onHide }) => {
   if (!moved) {
     // Zero-size flex item; the grip hangs over the next sibling (the panel root) and shows while that is hovered.
     return (
       <div className="relative w-0 h-0 shrink-0 self-start z-30 [&:has(+*:hover)>button]:opacity-100" data-dock-grip-anchor={id}>
         <Grip id={id} className="absolute left-0 top-0 w-4 h-4 rounded-sm bg-dark-bgSecondary border border-dark-border opacity-0 hover:opacity-100 focus-visible:opacity-100" />
-        {onHide && <HideButton id={id} onHide={onHide} className="!absolute left-4 top-0 rounded-sm !bg-dark-bgSecondary border border-dark-border opacity-0 hover:opacity-100 focus-visible:opacity-100" />}
+        {onPopOut && <PopOutButton id={id} onPopOut={onPopOut} className="!absolute left-4 top-0 rounded-sm !bg-dark-bgSecondary border border-dark-border opacity-0 hover:opacity-100 focus-visible:opacity-100" />}
+        {onHide && <HideButton id={id} onHide={onHide} className={`!absolute ${onPopOut ? 'left-8' : 'left-4'} top-0 rounded-sm !bg-dark-bgSecondary border border-dark-border opacity-0 hover:opacity-100 focus-visible:opacity-100`} />}
       </div>
     );
   }
@@ -72,12 +80,7 @@ export const PanelHeader: React.FC<PanelHeaderProps> = ({ id, moved, onHome, onP
         aria-label={`Return ${DOCK_PANELS[id].title} to its home place`} className="!p-0 w-4 h-4 flex items-center justify-center">
         <House size={11} />
       </Button>
-      {onPopOut && (
-        <Button variant="ghost" size="sm" onClick={onPopOut} title="Pop out into its own window"
-          aria-label={`Pop ${DOCK_PANELS[id].title} out into its own window`} className="!p-0 w-4 h-4 flex items-center justify-center">
-          <ExternalLink size={11} />
-        </Button>
-      )}
+      {onPopOut && <PopOutButton id={id} onPopOut={onPopOut} className="" />}
       {onHide && <HideButton id={id} onHide={onHide} className="" />}
       {onClose && (
         <Button variant="ghost" size="sm" onClick={onClose} title="Close"

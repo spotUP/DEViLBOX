@@ -156,8 +156,11 @@ export const DockedPanel: React.FC<DockedPanelProps> = ({ id, host, onClose, hom
 
   // Pop out remembers where the panel was (placement.from); closing the popup puts it back (home when that is gone).
   const popOut = useCallback(() => {
-    const r = Array.from(node.children).map((k) => k.getBoundingClientRect())[0];
-    setPanelPoppedOut(id, true, { w: r?.width || 640, h: r?.height || 480 });
+    // Largest child: at home the first child is the zero-size grip anchor, not the panel.
+    const rects = Array.from(node.children).map((k) => k.getBoundingClientRect());
+    const w = Math.max(0, ...rects.map((r) => r.width));
+    const h = Math.max(0, ...rects.map((r) => r.height));
+    setPanelPoppedOut(id, true, { w: w || 640, h: h || 480 });
   }, [id, node]);
   const popBack = useCallback(() => setPanelPoppedOut(id, false), [id]);
 
@@ -171,7 +174,7 @@ export const DockedPanel: React.FC<DockedPanelProps> = ({ id, host, onClose, hom
       <div ref={homeRefCallback} className="contents" data-dock-home={id} />
       <HomeDropTarget id={id} moved={moved} />
       {/* Header first, children second: the children keep their position, so switching header kind never remounts them. */}
-      {createPortal(<><PanelHeader id={id} moved={moved} onHome={goHome} onPopOut={moved && placement.kind !== 'popout' ? popOut : undefined} onClose={moved ? onClose : undefined} onHide={onClose ? undefined : hide} />{children}</>, node)}
+      {createPortal(<><PanelHeader id={id} moved={moved} onHome={goHome} onPopOut={placement?.kind !== 'popout' ? popOut : undefined} onClose={moved ? onClose : undefined} onHide={onClose ? undefined : hide} />{children}</>, node)}
     </>
   );
 };
