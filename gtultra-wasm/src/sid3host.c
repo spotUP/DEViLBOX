@@ -269,7 +269,8 @@ void sid3host_set_live_filter(int ch, int centiOct, int resOffset, int res, int 
   liveResOff[ch] = resOffset;
   liveRes[ch] = res < 0 ? -1 : res > 255 ? 255 : res;
   liveDrive[ch] = drive < 0 ? 0 : drive > 255 ? 255 : drive;
-  shadowValid[ch / 3] = 0; /* the next register write resends the filter */
+  /* Resend only the filter: invalidating the shadow resyncs the whole chip and retriggers every gate. */
+  if (shadowValid[ch / 3] && (devil ? (void *)dcore : (void *)core)) updateFilter(ch / 3);
 }
 
 void sid3host_set_taps(short *tap, int cap) { tapBuf = tap; tapCap = tap ? cap : 0; tapPos = 0; }
