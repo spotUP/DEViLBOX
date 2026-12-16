@@ -1,7 +1,13 @@
-USAGE:
-        SNR     (um Seriennummer zu lesen)
-        SNR xxx (um Seriennummer zu schreiben 0-65535)
+SNR (SOUNDFACTORY-Hilfsprogramm) in DEViLBOX
+============================================
 
+SNR ist ein kleines Amiga-CLI-Programm der Original-SOUNDFACTORY. Es liest
+oder schreibt die Seriennummer der Programmdiskette:
 
+        SNR             liest die Seriennummer
+        SNR xxx         schreibt die Seriennummer (Wert 0-65535)
 
-
+Nur im Originalprogramm: SNR hat in DEViLBOX keine Entsprechung. Es gibt
+weder Seriennummer noch Kopierschutz; Sound-Factory-Songs (.psf) werden
+einfach geladen. Fuer das Bearbeiten der Instrumente siehe die Kurzinfo
+(Kurzinfo.doc.txt).

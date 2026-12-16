@@ -199,8 +199,8 @@ Tick each doc with its commit hash.
 - [x] sonicArranger/SonicArrangerEng.doc.txt (sonicArranger) rewritten 78781 -> 17851 bytes
 - [x] sonicArranger/SonicArrangerGer.doc.txt (sonicArranger) rewritten 92692 -> 22417 bytes
 - [x] sonixMusicDriver/Sonix.doc.txt (sonixMusicDriver) rewritten 8215 -> 5589 bytes (batch 26); unverified: editor control labels, export menu
-- [ ] soundFactory/Kurzinfo.doc.txt (soundFactory)
-- [ ] soundFactory/snr.doc.txt (soundFactory)
+- [x] soundFactory/Kurzinfo.doc.txt (soundFactory) rewritten 2381 -> 3058 bytes (batch 27); unverified: PROFITEAM version == .psf "Sound Factory Pro", editor labels only checked in source
+- [x] soundFactory/snr.doc.txt (soundFactory) rewritten 109 -> 570 bytes (batch 27); original-only utility
 - [ ] soundMaster/soundMaster.md.txt (soundMaster)
 - [ ] soundMon/BPSoundMon.doc.txt (soundMon)
 - [ ] soundPlayer/soundPlayer.md.txt (soundPlayer)

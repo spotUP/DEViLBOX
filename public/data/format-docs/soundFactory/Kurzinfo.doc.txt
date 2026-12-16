@@ -1,52 +1,69 @@
-                SOUNDFACTORY-Kurzinfo
-                =====================
+                SOUNDFACTORY in DEViLBOX
+                ========================
 
+Dies ist eine Neufassung der Kurzinfo zu SOUNDFACTORY (PROFITEAM-
+Software, Amiga) fuer DEViLBOX-Nutzer. Sie behaelt die Fakten zum
+Format und zu den Instrumenten und streicht Preise, Bezugsadresse
+und Werbetext. Was nur das Originalprogramm kann, ist mit
+"nur im Originaleditor" markiert.
 
-SOUNDFACTORY ist ein sehr leistungsfähiges Musikprogramm
-zur Erstellung, Konvertierung und Einbindung von Musikstücken
-und -effekten in eigene Programme. Zu den herausragenden
-Leistungsmerkmalen gehört die Tatsache, daß SOUNDFACTORY
-eine eigene, sehr einfach zu erlernende, Musikprogrammier-
-sprache darstellt. Die zur Verfügung gestellte Benutzerober-
-fläche gestattet komfortables und bequemes Arbeiten mit dem
-Programm. Musikstücke können aber nicht nur mit einem
-beliebigen Texteditor erstellt, sondern auch direkt durch
-Spielen auf der Tastatur oder einem angeschlossenen MIDI-
-Keyboard aufgenommen werden.
-SOUNDFACTORY arbeitet nicht nur mit digitalisierten Ins-
-trumenten, es können auch synthetisierte Klänge erzeugt und
-verwendet werden. Solche Instrumente bestehen aus einer
-beliebigen Grundschwingungsform und einer Anzahl von
-möglichen Effekten dazu. Der große Vorteil ist der geringe
-Speicherplatzbedarf gegenüber digitalisierten Klängen; mit
-SOUNDFACTORY lassen sich ansprechende Musikstücke schreiben,
-die mit der Abspielroutine zusammen weniger als 10 KByte
-Speicher belegen.
-Erstellte Musikstücke können sehr einfach in eigene Programme
-eingebaut werden, wobei die folgenden Programmiersprachen
-bereits direkt durch mitgelieferte Demo-Programme unterstützt
-werden: Amiga-BASIC, GFA-BASIC, Aztec-C 3.4a oder höher,
-Benchmark Modula 2, DevPac 2.0-Assembler und K-Seka-Assembler.
-Eine Einbindung in andere Programmiersprachen dürfte anhand
-der Beispiele kaum ein Problem darstellen.
-Alle SOUNDFACTORY-Programme und Programmteile sind in 100%
-Maschinensprache geschrieben und garantieren somit eine
-optimale Zeitausnutzung. Das Multitasking bleibt voll er-
-halten!
-Desweiteren wird die Kopplung von mehreren Rechnern unter-
-stützt, damit stellen 8 oder mehrstimmige Musikstücke kein
-Problem dar.
-Das Programm kostet inklusive 64-seitiger deutscher Anleitung
-und über 130 Instrumenten auf 2 Disketten im Pappschuber
-129 DM und ist bei folgender Adresse ab sofort erhältlich:
+Was SOUNDFACTORY ist
 
-PROFITEAM-Software
-T. Kolbe
-Wildermannstr. 62
-4350 Recklinghausen
-02361 / 652229
+- Ein Amiga-Musikprogramm zum Erstellen von Musikstuecken und
+  -effekten und zum Einbinden in eigene Programme.
+- Das Programm ist zugleich eine eigene, einfach zu lernende
+  Musikprogrammiersprache. Nur im Originaleditor: Stuecke als Text
+  mit einem beliebigen Texteditor schreiben, sie direkt auf der
+  Tastatur oder einem MIDI-Keyboard einspielen, die mitgelieferten
+  Demo-Programme (Amiga-BASIC, GFA-BASIC, Aztec-C, Modula 2,
+  DevPac, K-Seka) und die Kopplung mehrerer Rechner fuer 8 oder
+  mehr Stimmen.
+- Instrumente sind entweder digitalisiert (Samples) oder
+  synthetisiert. Ein synthetisiertes Instrument besteht aus einer
+  frei waehlbaren Grundschwingungsform plus einer Anzahl Effekte.
+  Das braucht viel weniger Speicher als Samples: Stuecke mit
+  Abspielroutine unter 10 KByte sind moeglich. Die mitgelieferte
+  Instrumentensammlung umfasste ueber 130 Instrumente.
 
-Für die Leute, die sich das Programm erst einmal ansehen
-möchten, gibt es bei der gleichen Adresse eine DEMO-Version
-des Programms, die inklusive Porto und Verpackung 10 DM
-(Schein im Briefumschlag) kostet.
+Laden in DEViLBOX
+
+- Dateiendung .psf (oder Praefix psf.). DEViLBOX erkennt das Format
+  automatisch und spielt es mit dem eigenen Sound-Factory-Replayer
+  ("Sound Factory 2 Replayer"); die Noten erscheinen im
+  Pattern-Raster, ein Raster-Schritt entspricht einem Song-Schritt.
+  Unter den Format-Engine-Einstellungen (Eintrag soundFactory) kann
+  stattdessen UADE gewaehlt werden.
+- Datei wie jeden Song laden: auf die App ziehen oder den
+  Datei-Dialog benutzen. Es ist kein Instrumentenordner noetig;
+  die Instrumente stehen in der Datei.
+- Nur im Originaleditor: Speichern, Konvertieren und Einbinden in
+  eigene Programme. Einen Sound-Factory-Exporter hat DEViLBOX nach
+  dieser Doku nicht; pruefe das Export-Menue des geladenen Songs.
+
+Synthesizer-Instrumente bearbeiten
+
+Der Instrumenteneditor eines Sound-Factory-Instruments zeigt
+Regler in Gruppen. Jede Gruppe gehoert zu einem Effekt-Schalter
+des Instruments (Bits: One Shot, Vibrato, Arpeggio, Phasing,
+Portamento, Release, Tremolo, Filter):
+
+- Release: Attack, Decay, Sustain, Release
+- Arpeggio: Speed
+- Vibrato: Delay, Speed, Step, Range
+- Tremolo: Speed, Step, Percent
+- Portamento: Speed, Step
+- Filter: Speed, Frequency, End
+- Phasing: Speed, Step, Start, End
+- Loop, Loop Start, Loop End fuer die Schleife der Grundwelle
+
+Dazu liefert DEViLBOX 15 Sound-Factory-Presets (Bass, Lead, Pad,
+Drum, FX, Arpeggio). Die Original-Instrumentendisketten sind nicht
+enthalten.
+
+Nicht verifiziert
+
+- Ob die hier beschriebene PROFITEAM-Version mit dem in DEViLBOX
+  als "Sound Factory Pro" (.psf) erkannten Format identisch ist,
+  steht in der Kurzinfo nicht; der Zusammenhang ist angenommen.
+- Wortlaut der Regler im laufenden Editor wurde nur im Quelltext
+  (SoundFactoryControls.tsx) geprueft, nicht in der Oberflaeche.
