@@ -4609,11 +4609,21 @@ export class TrackerReplayer {
 
       // Forward seek to libopenmpt worklet
       if (this.useLibopenmptPlayback) {
-        import('@engine/libopenmpt/LibopenmptEngine').then(({ LibopenmptEngine }) => {
-          if (LibopenmptEngine.hasInstance()) {
-            LibopenmptEngine.getInstance().seekTo(this.songPos, this.pattPos);
-          }
-        }).catch(() => {});
+        // Seek in the same call, and tell the UI the new position now: a held Position arrow steps from
+        // what the store shows, so a late (async) seek or a silent one stalls or loses steps.
+        const songPos = this.songPos, pattPos = this.pattPos;
+        const Mpt = getLibopenmptSync();
+        if (Mpt) {
+          if (Mpt.hasInstance()) Mpt.getInstance().seekTo(songPos, pattPos);
+        } else {
+          import('@engine/libopenmpt/LibopenmptEngine').then(({ LibopenmptEngine }) => {
+            if (LibopenmptEngine.hasInstance()) LibopenmptEngine.getInstance().seekTo(songPos, pattPos);
+          }).catch(() => {});
+        }
+        // Old in-flight row states would flick the display back to the previous position.
+        this.clearStateQueue();
+        cancelPendingRowUpdate();
+        this.onRowChange?.(pattPos, this.song.songPositions[songPos] ?? 0, songPos);
         return;
       }
 
