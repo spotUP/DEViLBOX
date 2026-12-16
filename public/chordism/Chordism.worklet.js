@@ -52,7 +52,7 @@ class ChordismProcessor extends AudioWorkletProcessor {
         }
         break;
       case 'pressure':
-        if (this.initialized) this.module._chordism_pressure(data.value);
+        if (this.initialized) this.module._chordism_pressure(data.note, data.value);
         break;
       case 'dispose':
         this.cleanup();

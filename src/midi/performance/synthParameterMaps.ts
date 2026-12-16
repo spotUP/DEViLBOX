@@ -1117,6 +1117,50 @@ export const LACE_NKS_PARAMETERS: NKSParameter[] = [
 ];
 
 // ============================================================================
+// MONK (formant singer; ids match the router's `monk.<key>`, normalized onto the MONK_PARAMS integer range)
+// ============================================================================
+export const MONK_NKS_PARAMETERS: NKSParameter[] = [
+  { id: 'monk.vowel', name: 'Vowel', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 0, index: 0, isAutomatable: true },
+  { id: 'monk.head_size', name: 'Head Size', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 0, index: 1, isAutomatable: true },
+  { id: 'monk.breath', name: 'Breath', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 0, index: 2, isAutomatable: true },
+  { id: 'monk.glide', name: 'Glide', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 0, index: 3, isAutomatable: true },
+  { id: 'monk.vibrato', name: 'Vibrato', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 0, index: 4, ccNumber: 1, isAutomatable: true },
+  { id: 'monk.vibrato_rate', name: 'Vibrato Rate', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 0, index: 5, isAutomatable: true },
+  { id: 'monk.level', name: 'Level', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 1, page: 0, index: 6, ccNumber: 7, isAutomatable: true },
+  { id: 'monk.pitch_bend', name: 'Pitch Bend', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 0, index: 7, isAutomatable: true },
+  { id: 'monk.attack', name: 'Attack', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 1, index: 0, ccNumber: 73, isAutomatable: true },
+  { id: 'monk.decay', name: 'Decay', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 1, index: 1, isAutomatable: true },
+  { id: 'monk.sustain', name: 'Sustain', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 1, page: 1, index: 2, isAutomatable: true },
+  { id: 'monk.release', name: 'Release', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 1, index: 3, ccNumber: 72, isAutomatable: true },
+  { id: 'monk.unison_detune', name: 'Unison Detune', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 1, index: 4, isAutomatable: true },
+  { id: 'monk.voice_spread', name: 'Voice Spread', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 1, index: 5, isAutomatable: true },
+  { id: 'monk.delay_mix', name: 'Delay Mix', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.8, page: 1, index: 6, ccNumber: 12, isAutomatable: true },
+  { id: 'monk.delay_rate', name: 'Delay Rate', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 1, index: 7, isAutomatable: true },
+];
+
+// ============================================================================
+// CHORDISM (chord synth; ids match the router's `chordism.<key>`, normalized onto the CHORDISM_PARAMS integer range)
+// ============================================================================
+export const CHORDISM_NKS_PARAMETERS: NKSParameter[] = [
+  { id: 'chordism.chord_spread', name: 'Spread', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 0, index: 0, isAutomatable: true },
+  { id: 'chordism.chord_rotation', name: 'Rotation', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 0, index: 1, isAutomatable: true },
+  { id: 'chordism.detune', name: 'Detune', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 0, index: 2, isAutomatable: true },
+  { id: 'chordism.width', name: 'Width', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 1, page: 0, index: 3, isAutomatable: true },
+  { id: 'chordism.morph_index', name: 'Morph', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 0, index: 4, isAutomatable: true },
+  { id: 'chordism.morph_intensity', name: 'Morph Intensity', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 0, index: 5, isAutomatable: true },
+  { id: 'chordism.vib_depth', name: 'Vibrato Depth', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 0, index: 6, ccNumber: 1, isAutomatable: true },
+  { id: 'chordism.vib_speed', name: 'Vibrato Speed', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 0, index: 7, isAutomatable: true },
+  { id: 'chordism.filter_cutoff', name: 'Cutoff', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 1, page: 1, index: 0, ccNumber: 74, isAutomatable: true },
+  { id: 'chordism.filter_resonance', name: 'Resonance', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 1, index: 1, ccNumber: 71, isAutomatable: true },
+  { id: 'chordism.drive', name: 'Drive', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 1, index: 2, isAutomatable: true },
+  { id: 'chordism.filter_env_depth', name: 'Filter Envelope Depth', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 1, index: 3, isAutomatable: true },
+  { id: 'chordism.reverb_mix', name: 'Reverb Mix', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 1, index: 4, ccNumber: 91, isAutomatable: true },
+  { id: 'chordism.reverb_decay', name: 'Reverb Decay', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 1, index: 5, isAutomatable: true },
+  { id: 'chordism.delay_mix', name: 'Delay Mix', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 1, index: 6, isAutomatable: true },
+  { id: 'chordism.grind', name: 'Grind', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 1, index: 7, isAutomatable: true },
+];
+
+// ============================================================================
 // BASS303 (acid voice; ids match Bass303Controls paramKey)
 // ============================================================================
 export const BASS303_NKS_PARAMETERS: NKSParameter[] = [
@@ -1752,6 +1796,8 @@ export const SYNTH_PARAMETER_MAPS: Partial<Record<SynthType, NKSParameter[]>> = 
   'MdaDX10': MDADX10_NKS_PARAMETERS,
   'Braids': BRAIDS_NKS_PARAMETERS,
   'Lace': LACE_NKS_PARAMETERS,
+  'Monk': MONK_NKS_PARAMETERS,
+  'Chordism': CHORDISM_NKS_PARAMETERS,
   'Tulle': TULLE_NKS_PARAMETERS,
   'Bass303': BASS303_NKS_PARAMETERS,
   'MdaEPiano': MDAEPIANO_NKS_PARAMETERS,

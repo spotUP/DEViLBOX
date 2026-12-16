@@ -129,6 +129,14 @@ export class ChordismSynth implements DevilboxSynth {
     return this;
   }
 
+  /** Polyphonic pressure (aftertouch) 0..127 for a sounding note; dropped before init (nothing sounds yet) */
+  pressure(frequency: number | string, value: number): this {
+    if (this._worklet && this.isInitialized) {
+      this._worklet.port.postMessage({ type: 'pressure', note: toMidi(frequency), value: Math.max(0, Math.min(127, Math.round(value))) });
+    }
+    return this;
+  }
+
   /** `param` is a table key (e.g. 'filter_cutoff'), value in engine integers */
   set(param: string, value: number): void {
     const index = CHORDISM_PARAMS.findIndex(d => d.key === param);

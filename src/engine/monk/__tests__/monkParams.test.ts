@@ -3,6 +3,8 @@ import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { MONK_PARAMS, DEFAULT_MONK } from '../monkParams';
 import { MONK_PRESETS } from '../monkPresets';
+import { MONK_NKS_PARAMETERS, CHORDISM_NKS_PARAMETERS } from '@/midi/performance/synthParameterMaps';
+import { CHORDISM_PARAMS } from '../../chordism/chordismParams';
 
 const dir = resolve(__dirname, '../../../../public/monk');
 
@@ -35,15 +37,18 @@ describe('Monk parameter table and singer presets', () => {
     expect(m._monk_get_param(0)).toBe(0);
   });
 
-  it('has the twelve singers, all in range, and Jerry sings at a sane level', async () => {
+  it('has the twelve singers plus six upstream factory presets, all in range, and Jerry sings at a sane level', async () => {
     expect(MONK_PRESETS.map(p => p.name)).toEqual(
-      ['Jerry', 'Guppo', 'Philip', 'Suze', 'Gerald', 'Bess', 'EeOo', 'Snider', 'Fipsy', 'Peppo', 'Marley', 'Razor']);
+      ['Jerry', 'Guppo', 'Philip', 'Suze', 'Gerald', 'Bess', 'EeOo', 'Snider', 'Fipsy', 'Peppo', 'Marley', 'Razor',
+       'Dorje', 'Jamyang', 'Monastary', 'Ngawang', 'Rabten', 'Tinley']);
     for (const preset of MONK_PRESETS) {
       preset.values.forEach((v, i) => {
         expect(v, `${preset.name} ${MONK_PARAMS[i].key}`).toBeGreaterThanOrEqual(MONK_PARAMS[i].min);
         expect(v, `${preset.name} ${MONK_PARAMS[i].key}`).toBeLessThanOrEqual(MONK_PARAMS[i].max);
       });
     }
+    // Monastary: PortTime 0.4, Head Size 0, unison 0.2648 -> 3 voices
+    expect(MONK_PRESETS[14].values[10]).toBe(3);
     expect(MONK_PRESETS[2].values[10]).toBe(9); // Philip: 0.9 -> 9 unison voices
 
     const m = await loadMonk();
@@ -61,5 +66,12 @@ describe('Monk parameter table and singer presets', () => {
     const rmsDb = 10 * Math.log10(sum / count);
     expect(rmsDb).toBeGreaterThan(-40); // host test measured about -20 dBFS
     expect(peak).toBeLessThan(1);
+  });
+});
+
+describe('NKS maps name real engine params', () => {
+  it('every monk.<key> and chordism.<key> id resolves in its param table', () => {
+    for (const n of MONK_NKS_PARAMETERS) expect(MONK_PARAMS.some(d => `monk.${d.key}` === n.id), n.id).toBe(true);
+    for (const n of CHORDISM_NKS_PARAMETERS) expect(CHORDISM_PARAMS.some(d => `chordism.${d.key}` === n.id), n.id).toBe(true);
   });
 });
