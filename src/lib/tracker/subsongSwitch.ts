@@ -11,7 +11,8 @@ import { useFormatStore, type FormatStore } from '@stores/useFormatStore';
 import { notify } from '@stores/useNotificationStore';
 import { rewindPlayhead } from '@/lib/tracker/playhead';
 
-export type SubsongSource = 'furnace' | 'uade' | 'sid' | 'activisionPro' | 'native' | 'file' | 'order' | 'goattracker';
+export type SubsongSource = 'furnace' | 'uade' | 'sid' | 'activisionPro' | 'native' | 'file' | 'order' | 'goattracker'
+  | 'cheesecutter' | 'sf2' | 'tfmx' | 'maxtrax';
 
 export interface SubsongStatus {
   source: SubsongSource;
@@ -22,7 +23,16 @@ export interface SubsongStatus {
 
 type SubsongFields = Pick<FormatStore,
   'furnaceSubsongs' | 'furnaceActiveSubsong' | 'uadeEditableSubsongs' | 'uadeEditableCurrentSubsong'
-  | 'sidMetadata' | 'activisionProSubsongCount' | 'activisionProCurrentSubsong' | 'nativeSubsongs' | 'fileSubsongs'> & Partial<Pick<FormatStore, 'orderSubsongs' | 'goatTrackerSubsongs'>>;
+  | 'sidMetadata' | 'activisionProSubsongCount' | 'activisionProCurrentSubsong' | 'nativeSubsongs' | 'fileSubsongs'> & Partial<Pick<FormatStore, 'orderSubsongs' | 'goatTrackerSubsongs' | 'sf2Subsongs' | 'tfmxNative' | 'maxTraxData' | 'maxTraxScore'>>;
+
+/** TFMX song slots that hold a song (start <= end, start inside the trackstep table), in slot order. */
+export function tfmxValidSubsongs(native: NonNullable<FormatStore['tfmxNative']>): number[] {
+  const valid: number[] = [];
+  for (let i = 0; i < 32; i++) {
+    if (native.songStarts[i] <= native.songEnds[i] && native.songStarts[i] < 0x4000) valid.push(i);
+  }
+  return valid;
+}
 
 /** The subsongs of the song loaded, from whichever format holds them; null when it has none. */
 export function subsongStatus(f: SubsongFields): SubsongStatus | null {
@@ -31,6 +41,10 @@ export function subsongStatus(f: SubsongFields): SubsongStatus | null {
   }
   if (f.uadeEditableSubsongs && f.uadeEditableSubsongs.count > 0) {
     return { source: 'uade', count: f.uadeEditableSubsongs.count, current: f.uadeEditableCurrentSubsong };
+  }
+  // CheeseCutter fills sidMetadata too, but its subtunes play through CheeseCutterEngine, not the C64 SID engine.
+  if (f.sidMetadata?.format === 'CheeseCutter' && f.sidMetadata.subsongs > 1) {
+    return { source: 'cheesecutter', count: f.sidMetadata.subsongs, current: f.sidMetadata.currentSubsong };
   }
   if (f.sidMetadata && f.sidMetadata.subsongs > 0) {
     return { source: 'sid', count: f.sidMetadata.subsongs, current: f.sidMetadata.currentSubsong };
@@ -43,6 +57,16 @@ export function subsongStatus(f: SubsongFields): SubsongStatus | null {
   }
   if (f.nativeSubsongs) {
     return { source: 'native', count: f.nativeSubsongs.count, current: f.nativeSubsongs.current };
+  }
+  if (f.sf2Subsongs && f.sf2Subsongs.count > 1) {
+    return { source: 'sf2', count: f.sf2Subsongs.count, current: f.sf2Subsongs.current };
+  }
+  if (f.tfmxNative) {
+    const valid = tfmxValidSubsongs(f.tfmxNative);
+    if (valid.length > 1) return { source: 'tfmx', count: valid.length, current: Math.max(0, valid.indexOf(f.tfmxNative.activeSubsong)) };
+  }
+  if (f.maxTraxData && f.maxTraxData.scores.length > 1) {
+    return { source: 'maxtrax', count: f.maxTraxData.scores.length, current: f.maxTraxScore ?? 0 };
   }
   if (f.goatTrackerSubsongs && f.goatTrackerSubsongs.count > 1) {
     return { source: 'goattracker', count: f.goatTrackerSubsongs.count, current: f.goatTrackerSubsongs.current };
@@ -204,6 +228,51 @@ export async function switchSubsong(index: number): Promise<void> {
       gt.updatePlaybackPos({ position: 0, row: 0 });
       gt.refreshAllOrders();
       if (wasPlaying) await transport.play();
+      return;
+    }
+    case 'cheesecutter': {
+      // The engine plays the subtune the CheeseCutter store holds (NativeEngineRouting); a live switch restarts there.
+      const [{ useCheeseCutterStore }, { useTransportStore }] = await Promise.all([
+        import('@stores/useCheeseCutterStore'), import('@stores/useTransportStore'),
+      ]);
+      const transport = useTransportStore.getState();
+      const wasPlaying = transport.isPlaying;
+      if (wasPlaying) transport.stop();
+      useCheeseCutterStore.getState().setCurrentSubtune(index);
+      fmt.setSidMetadata({ ...fmt.sidMetadata!, currentSubsong: index });
+      if (wasPlaying) await transport.play();
+      return;
+    }
+    case 'sf2': {
+      // SID Factory II song N: its order lists become the edited ones (same as the original's song key);
+      // useFormatStore mirrors the SF2 store's song into sf2Subsongs.
+      const { useSF2Store } = await import('@stores/useSF2Store');
+      useSF2Store.getState().selectSong(index);
+      return;
+    }
+    case 'tfmx': {
+      // Re-parse the file at the song slot: the grid and the trackstep matrix show that song.
+      const slot = tfmxValidSubsongs(fmt.tfmxNative!)[index];
+      const fileData = fmt.uadeEditableFileData;
+      const fileName = fmt.uadeEditableFileName;
+      if (slot === undefined || !fileData || !fileName) return;
+      const [{ parseTFMXFile }, { useTrackerStore }] = await Promise.all([
+        import('@lib/import/formats/TFMXParser'), import('@stores/useTrackerStore'),
+      ]);
+      const song = parseTFMXFile(fileData, fileName, slot);
+      if (song.tfmxNative) {
+        fmt.setTFMXNative(song.tfmxNative);
+        fmt.setTFMXSelectedPattern(0);
+      }
+      const tracker = useTrackerStore.getState();
+      tracker.loadPatterns(song.patterns);
+      tracker.setPatternOrder(song.songPositions);
+      tracker.setCurrentPosition(0, true);
+      return;
+    }
+    case 'maxtrax': {
+      // The score the MaxTrax view shows and edits.
+      useFormatStore.setState({ maxTraxScore: index });
       return;
     }
     case 'native': {

@@ -3,7 +3,7 @@
  *
  * Two-pane layout:
  * ┌──────────────────────────────────────────────────┐
- * │ Toolbar (song name, subsong, tempo, export, info)│
+ * │ Toolbar (song name, tempo, info; subsong = FT2) │
  * ├──────────────────────────────────────────────────┤
  * │ Trackstep Matrix (~200px, collapsible)           │
  * ├──────────────────────────────────────────────────┤
@@ -16,7 +16,6 @@
 
 import { ResponsivePanel } from '@components/layout/responsive/ResponsivePanel';
 import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
-import { CustomSelect } from '@components/common/CustomSelect';
 import { useFormatStore, useUIStore } from '@stores';
 import { useTrackerStore } from '@stores';
 import { useTransportStore } from '@stores/useTransportStore';
@@ -107,43 +106,12 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
   // Pattern cell editing is handled by the standard PatternEditorCanvas
   // via useTrackerStore's setCell, which patches tfmxFileData directly.
 
-  // Subsong switching — re-parse the file with a different subsong index
-  const handleSubsongChange = useCallback(async (newSubsong: number) => {
-    const fileData = useFormatStore.getState().uadeEditableFileData;
-    const fileName = useFormatStore.getState().uadeEditableFileName;
-    if (!fileData || !fileName) return;
-
-    const { parseTFMXFile } = await import('@lib/import/formats/TFMXParser');
-    const song = parseTFMXFile(fileData, fileName, newSubsong);
-
-    // Update native data in store (keeps the same editor mode)
-    if (song.tfmxNative) {
-      useFormatStore.getState().setTFMXNative(song.tfmxNative);
-      useFormatStore.getState().setTFMXSelectedPattern(0);
-    }
-
-    // Update tracker store with new patterns
-    const trackerStore = useTrackerStore.getState();
-    trackerStore.loadPatterns(song.patterns);
-    trackerStore.setPatternOrder(song.songPositions);
-    trackerStore.setCurrentPosition(0, true);
-  }, []);
-
-
   if (!native) {
     return (
       <div className="flex flex-col flex-1 min-h-0 bg-dark-bg text-ft2-text font-mono items-center justify-center">
         <span className="text-ft2-textDim">No TFMX module loaded</span>
       </div>
     );
-  }
-
-  // Count valid subsongs (start <= end)
-  const validSubsongs: number[] = [];
-  for (let i = 0; i < 32; i++) {
-    if (native.songStarts[i] <= native.songEnds[i] && native.songStarts[i] < 0x4000) {
-      validSubsongs.push(i);
-    }
   }
 
   const toolbarInfo = [
@@ -178,16 +146,6 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
         <span style={{ fontWeight: 'bold', color: 'var(--color-accent-highlight)', fontSize: '12px' }}>TFMX</span>
         <span style={{ color: 'var(--color-text-muted)' }}>|</span>
         <span style={{ fontWeight: 'bold', color: 'var(--color-text)', fontSize: '11px' }}>{native.songName}</span>
-        {validSubsongs.length > 1 && (
-          <>
-            <span style={{ color: 'var(--color-text-muted)' }}>|</span>
-            <CustomSelect
-              value={String(native.activeSubsong)}
-              onChange={(v) => handleSubsongChange(Number(v))}
-              options={validSubsongs.map(i => ({ value: String(i), label: `Song ${i}` }))}
-            />
-          </>
-        )}
         <span style={{ color: 'var(--color-text-muted)' }}>|</span>
         <span style={{ fontSize: '11px', color: 'var(--color-text-muted)', flex: 1 }}>{toolbarInfo}</span>
       </div>

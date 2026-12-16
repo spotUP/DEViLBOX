@@ -40,9 +40,7 @@ export const SF2View: React.FC = () => {
   }, []);
   const descriptor = useSF2Store((s) => s.descriptor);
   const songName = useSF2Store((s) => s.songName);
-  const trackCount = useSF2Store((s) => s.trackCount);
   const orderLists = useSF2Store((s) => s.orderLists);
-  const orderCursor = useSF2Store((s) => s.orderCursor);
   const loaded = useSF2Store((s) => s.loaded);
   const sequences = useSF2Store((s) => s.sequences);
   const playMarkers = useSF2Store((s) => s.playMarkers);
@@ -50,9 +48,6 @@ export const SF2View: React.FC = () => {
   const sidModel = useSF2Store((s) => s.sidModel);
   const sidRegion = useSF2Store((s) => s.sidRegion);
   const notationMode = useSF2Store((s) => s.notationMode);
-  const songCount = useSF2Store((s) => s.songCount);
-  const currentSong = useSF2Store((s) => s.currentSong);
-  const songNames = useSF2Store((s) => s.songNames);
 
   useSF2KeyboardHandler(loaded);
   // The key listener moves the store cursor; the canvas shows it.
@@ -84,16 +79,7 @@ export const SF2View: React.FC = () => {
   const handleHwEnable = useCallback(() => { c64?.enableHardwareOutput(); }, [c64]);
   const handleHwDisable = useCallback(() => { c64?.disableHardwareOutput(); }, [c64]);
 
-  const maxOlLen = Math.max(1, ...orderLists.map(ol => ol.entries.length));
   const seqCount = sequences.size;
-
-  const handlePrevPos = useCallback(() => {
-    useSF2Store.getState().setOrderCursor(Math.max(0, orderCursor - 1));
-  }, [orderCursor]);
-
-  const handleNextPos = useCallback(() => {
-    useSF2Store.getState().setOrderCursor(Math.min(maxOlLen - 1, orderCursor + 1));
-  }, [orderCursor, maxOlLen]);
 
   const handlePosClick = useCallback((pos: number) => {
     useSF2Store.getState().setOrderCursor(pos);
@@ -115,23 +101,11 @@ export const SF2View: React.FC = () => {
         <span className="text-dark-border">│</span>
         <span className="text-text-secondary text-[11px] truncate flex-1">{songName || 'Untitled'}</span>
         <span className="text-dark-border">│</span>
-        <span className="text-text-muted text-[10px]">{trackCount}ch</span>
         <span className="text-text-muted text-[10px]">{seqCount} seq</span>
         <span className="text-dark-border">│</span>
         <span className="text-text-muted text-[10px]">{sidModel}</span>
         <span className="text-text-muted text-[10px]">{sidRegion}</span>
         <span className="text-text-muted text-[10px]">{notationMode === 'sharp' ? '♯' : '♭'}</span>
-        {songCount > 1 && (
-          <>
-            <span className="text-dark-border">│</span>
-            <span className="text-accent-primary text-[10px] font-bold">
-              Song {currentSong + 1}/{songCount}
-            </span>
-            <span className="text-text-muted text-[10px] truncate max-w-[80px]">
-              {songNames[currentSong] || ''}
-            </span>
-          </>
-        )}
         <SIDHardwareToggle
           bridgeEnabled={hwBridgeEnabled}
           onEnable={handleHwEnable}
@@ -159,24 +133,6 @@ export const SF2View: React.FC = () => {
             </span>
           ))}
         </div>
-        <span className="text-dark-border">│</span>
-        <button data-ui="button"
-          className="px-2 py-0.5 text-[10px] bg-dark-bgSecondary hover:bg-dark-bgTertiary text-text-secondary rounded border border-dark-border disabled:opacity-30"
-          onClick={handlePrevPos}
-          disabled={orderCursor <= 0}
-        >
-          Prev
-        </button>
-        <span className="text-accent-primary font-bold text-[11px] min-w-[50px] text-center">
-          {orderCursor + 1}/{maxOlLen}
-        </span>
-        <button data-ui="button"
-          className="px-2 py-0.5 text-[10px] bg-dark-bgSecondary hover:bg-dark-bgTertiary text-text-secondary rounded border border-dark-border disabled:opacity-30"
-          onClick={handleNextPos}
-          disabled={orderCursor >= maxOlLen - 1}
-        >
-          Next
-        </button>
       </div>
 
       {/* Main content: Order Matrix + Pattern Editor */}

@@ -197,6 +197,10 @@ export interface FormatStore {
   orderSubsongs: { starts: number[]; current: number } | null;
   /** GoatTracker subtunes in use (GTUltraEngine usedSongs) and the one shown, played and edited (GTUltraEngine.song); null below two. */
   goatTrackerSubsongs: { count: number; current: number } | null;
+  /** SID Factory II songs (useSF2Store songCount / currentSong, mirrored here for the shared subsong control); null below two. */
+  sf2Subsongs: { count: number; current: number } | null;
+  /** The MaxTrax score shown and edited (0-based); the shared subsong control switches it. */
+  maxTraxScore: number;
   /** S98 register log for S98Engine (ymfm) */
   s98FileData: ArrayBuffer | null;
   stoneTrackerFileData: ArrayBuffer | null;
@@ -790,6 +794,8 @@ export const useFormatStore = create<FormatStore>()(
     fileSubsongs: null,
     orderSubsongs: null,
     goatTrackerSubsongs: null,
+    sf2Subsongs: null,
+    maxTraxScore: 0,
     s98FileData: null,
     stoneTrackerFileData: null,
     musicMakerFileData: null,
@@ -891,7 +897,7 @@ export const useFormatStore = create<FormatStore>()(
     klysInstrumentRedoStack: [],
 
     setEditorMode: (mode) => set((state) => { state.editorMode = mode; }),
-    setMaxTraxData: (data) => set((state) => { state.maxTraxData = data; state.maxTraxRev = 0; }),
+    setMaxTraxData: (data) => set((state) => { state.maxTraxData = data; state.maxTraxRev = 0; state.maxTraxScore = 0; }),
     mutateMaxTraxScore: (scoreIndex, fn) => set((state) => {
       const d = state.maxTraxData;
       if (!d || !d.scores[scoreIndex]) return;
@@ -1647,6 +1653,7 @@ export const useFormatStore = create<FormatStore>()(
         state.nativeSamplePlayback = (song as any).nativeSamplePlayback ?? false;
         state.maxTraxData = (song as any).maxTraxData ?? null;
         if ((song as any).maxTraxData) state.maxTraxRev = 0;
+        state.maxTraxScore = 0;
         state.adplugFileData = (song as any).adplugFileData ?? null;
         state.adplugFileName = (song as any).adplugFileName ?? null;
         state.asapFilename = (song as any).asapFilename ?? null;
@@ -1722,6 +1729,7 @@ export const useFormatStore = create<FormatStore>()(
       // Populate SF2 store when SF2 format is detected
       if (song.sf2StoreData) {
         useSF2Store.getState().loadSF2Data(song.sf2StoreData);
+        set({ sf2Subsongs: sf2SubsongsOf(useSF2Store.getState()) });
         // Grid / Piano Roll / Matrix show and edit the SF2 sequences
         void import('@/engine/sf2/sf2TrackerProjection').then((m) => m.installSF2TrackerProjection());
       }
@@ -1960,6 +1968,8 @@ export const useFormatStore = create<FormatStore>()(
       state.fileSubsongs = null;
       state.orderSubsongs = null;
       state.goatTrackerSubsongs = null;
+      state.sf2Subsongs = null;
+      state.maxTraxScore = 0;
       state.s98FileData = null;
       state.stoneTrackerFileData = null;
       state.musicMakerFileData = null;
@@ -2084,4 +2094,16 @@ useFormatStore.subscribe((s) => {
   // A file format with no editor of its own shows the user's theme, not the ProTracker look (editorlessSongLook.test.ts).
   const engineKey = themeKeyOf.keys.length ? null : s.songFormat;
   useThemeStore.getState().setActiveFormat([s.sourceThemeKey, ...orderThemeKeys(chipKeys.filter((k): k is string => !!k), headerKeys, themeKeyOf.keys), s.activeFormatId, engineKey].filter((k): k is string => !!k));
+});
+
+/** SID Factory II song list as the shared subsong control reads it: null below two songs. */
+function sf2SubsongsOf(s: { songCount: number; currentSong: number }): { count: number; current: number } | null {
+  return s.songCount > 1 ? { count: s.songCount, current: s.currentSong } : null;
+}
+
+// Mirror the SF2 song list into the format store, so the FT2 subsong box (subsongSwitch.ts) follows song switches made anywhere.
+useSF2Store.subscribe((s, prev) => {
+  if (s.songCount === prev.songCount && s.currentSong === prev.currentSong) return;
+  if (!useFormatStore.getState().sf2Subsongs && s.songCount <= 1) return;
+  useFormatStore.setState({ sf2Subsongs: sf2SubsongsOf(s) });
 });

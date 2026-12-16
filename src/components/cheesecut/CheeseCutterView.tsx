@@ -49,10 +49,7 @@ export const CheeseCutterView: React.FC = () => {
   const title = useCheeseCutterStore((s) => s.title);
   const sidModel = useCheeseCutterStore((s) => s.sidModel);
   const clock = useCheeseCutterStore((s) => s.clock);
-  const subtuneCount = useCheeseCutterStore((s) => s.subtuneCount);
-  const currentSubtune = useCheeseCutterStore((s) => s.currentSubtune);
   const trackLists = useCheeseCutterStore((s) => s.trackLists);
-  const orderCursor = useCheeseCutterStore((s) => s.orderCursor);
   const seqView = useCheeseCutterStore((s) => s.seqView);
   const setSeqView = useCheeseCutterStore((s) => s.setSeqView);
 
@@ -62,15 +59,6 @@ export const CheeseCutterView: React.FC = () => {
   useCheeseCutterLiveSync();
 
 
-  const maxOlLen = Math.max(1, ...trackLists.map(tl => tl.length));
-
-  const handlePrevPos = useCallback(() => {
-    useCheeseCutterStore.getState().setOrderCursor(Math.max(0, orderCursor - 1));
-  }, [orderCursor]);
-
-  const handleNextPos = useCallback(() => {
-    useCheeseCutterStore.getState().setOrderCursor(Math.min(maxOlLen - 1, orderCursor + 1));
-  }, [orderCursor, maxOlLen]);
 
   const handlePosClick = useCallback((pos: number) => {
     useCheeseCutterStore.getState().setOrderCursor(pos);
@@ -91,32 +79,8 @@ export const CheeseCutterView: React.FC = () => {
         <span className="text-dark-border">|</span>
         <span className="text-text-secondary text-[11px] truncate flex-1">{title || 'Untitled'}</span>
         <span className="text-dark-border">|</span>
-        <span className="text-text-muted text-[10px]">3ch</span>
         <span className="text-text-muted text-[10px]">{sidModelStr}</span>
         <span className="text-text-muted text-[10px]">{clockStr}</span>
-        {subtuneCount > 1 && (
-          <>
-            <span className="text-dark-border">|</span>
-            <span className="text-accent-primary text-[10px] font-bold">
-              Subtune {currentSubtune + 1}/{subtuneCount}
-            </span>
-          </>
-        )}
-        <Button variant="default" size="sm"
-          onClick={handlePrevPos}
-          disabled={orderCursor <= 0}
-        >
-          Prev
-        </Button>
-        <span className="text-accent-primary font-bold text-[11px] min-w-[50px] text-center">
-          {orderCursor + 1}/{maxOlLen}
-        </span>
-        <Button variant="default" size="sm"
-          onClick={handleNextPos}
-          disabled={orderCursor >= maxOlLen - 1}
-        >
-          Next
-        </Button>
       </div>
 
       {/* Main content: sequencer left, instrument + tables right (ui.d zone1 / zone2) */}

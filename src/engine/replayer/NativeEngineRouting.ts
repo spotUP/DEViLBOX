@@ -1092,7 +1092,7 @@ export async function startNativeEngines(
         const mem = new Uint8Array(image);
         for (const w of offset.beforeInit) mem[w.addr] = w.value;
       }
-      await cc.loadAndPlay(image, 0, mult);
+      await cc.loadAndPlay(image, ccState.currentSubtune, mult);
       if (offset && offset.afterInit.length) {
         cc.writeBytes(offset.afterInit.map((w) => w.addr), offset.afterInit.map((w) => w.value));
       }

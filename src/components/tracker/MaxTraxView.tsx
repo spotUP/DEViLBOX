@@ -33,7 +33,8 @@ export const MaxTraxView: React.FC = () => {
   const maxTraxData = useFormatStore(s => s.maxTraxData);
   const maxTraxFileName = useFormatStore(s => s.maxTraxFileName);
 
-  const [scoreIndex, setScoreIndex] = useState(0);
+  // The score is the song's subsong: the FT2 subsong box switches it (subsongSwitch.ts 'maxtrax').
+  const scoreIndex = useFormatStore(s => s.maxTraxScore);
   const [tpr, setTpr] = useState(24);
   const [selectedSampleIndex, setSelectedSampleIndex] = useState(0);
   const { width: controlsWidth, panelRef: controlsPanelRef, handleProps: controlsHandleProps } = useSidePanelResize('maxTraxControls', 'Resize the MaxTrax controls', 'right');
@@ -50,11 +51,6 @@ export const MaxTraxView: React.FC = () => {
 
   const { grid, edit } = useMaxTraxGrid(scoreIndex, tpr);
 
-  const scoreCount = maxTraxData?.scores.length ?? 0;
-
-  const scoreOptions = scoreCount > 0
-    ? Array.from({ length: scoreCount }, (_, i) => ({ value: String(i), label: `Score ${i + 1}` }))
-    : [{ value: '0', label: 'Score 1' }];
 
   return (
     <div className="flex flex-col flex-1 min-h-0 bg-dark-bg">
@@ -66,16 +62,6 @@ export const MaxTraxView: React.FC = () => {
             {maxTraxFileName}
           </span>
         )}
-
-        <div className="flex items-center gap-1">
-          <span className="text-[10px] font-mono text-text-muted">Score</span>
-          <CustomSelect
-            value={String(scoreIndex)}
-            onChange={v => setScoreIndex(Number(v))}
-            options={scoreOptions}
-            placeholder="Score"
-          />
-        </div>
 
         <div className="flex items-center gap-1">
           <span className="text-[10px] font-mono text-text-muted">Zoom</span>

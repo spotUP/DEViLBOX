@@ -38,6 +38,7 @@ import { useWasmPositionStore } from '@stores/useWasmPositionStore';
 import { useCursorStore } from '@stores/useCursorStore';
 import { Menu, FileUp, FileDown, FilePlus, Trash2 as ClearIcon, Wand2, HelpCircle, Info as InfoIcon, History as HistoryIcon, Gamepad2, Headphones, Tags, ChevronDown } from 'lucide-react';
 import { UpRoughGenerateDialog } from '@components/dialogs/UpRoughGenerateDialog';
+import { Fm1DubGenerateDialog } from '@components/dialogs/Fm1DubGenerateDialog';
 import { LogoAnimation } from '@components/visualization/LogoAnimation';
 import { SineScroller } from '@components/visualization/SineScroller';
 import { NibblesGame } from '@components/visualization/NibblesGame';
@@ -63,6 +64,7 @@ import { TapTempoButton } from '@components/ui/TapTempoButton';
 import { openUpRoughSong } from '@/lib/uprough/openUpRoughSong';
 import { Modal } from '@components/ui/Modal';
 import { ModalHeader } from '@components/ui/ModalHeader';
+import { setFormatOrderCursor, useFormatOrderCursor } from '@/lib/tracker/formatOrderPosition';
 
 
 interface FT2ToolbarProps {
@@ -190,6 +192,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
   const [showFileBrowser, setShowFileBrowser] = useState(false);
   const [showClearModal, setShowClearModal] = useState(false);
   const [showUpRoughGenerate, setShowUpRoughGenerate] = useState(false);
+  const [showFm1DubGenerate, setShowFm1DubGenerate] = useState(false);
   const aiOpen = useAIStore((s) => s.isOpen);
   const toggleAI = useAIStore((s) => s.toggle);
 
@@ -296,6 +299,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
   }
 
   const handlePositionChange = (newPos: number) => {
+    setFormatOrderCursor(editorMode, newPos);
     setCurrentPosition(newPos);
   };
 
@@ -502,7 +506,9 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
   // WASM engines (MusicLine etc.) report position to wasmPositionStore, not trackerStore
   const wasmSongPos = useWasmPositionStore(s => s.songPos);
   const wasmActive = useWasmPositionStore(s => s.active);
-  const displayPositionIndex = (isPlaying && wasmActive) ? Math.min(wasmSongPos, patternOrder.length - 1) : currentPositionIndex;
+  const formatOrderCursor = useFormatOrderCursor(editorMode);
+  const displayPositionIndex = (isPlaying && wasmActive) ? Math.min(wasmSongPos, patternOrder.length - 1)
+    : (!isPlaying && formatOrderCursor !== null) ? formatOrderCursor : currentPositionIndex;
 
   // Channel count: the store's own add / remove actions, so format limits and the cursor clamp apply.
   const channelCount = pattern?.channels.length ?? 0;
@@ -584,6 +590,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
   const hamburgerMenuItems: MenuItemType[] = [
     { id: 'export', label: 'Export', icon: <FileUp size={14} />, shortcut: '⌘⇧E', onClick: () => onShowExport?.() },
     { id: 'generate-uprough-song', label: 'Generate Up Rough Song...', icon: <Wand2 size={14} />, onClick: () => setShowUpRoughGenerate(true) },
+    { id: 'generate-dub-techno-song', label: 'Generate Dub Techno Song...', icon: <Wand2 size={14} />, onClick: () => setShowFm1DubGenerate(true) },
     { id: 'import-uprough-song', label: 'Import Up Rough Song...', icon: <FileDown size={14} />, onClick: handleImportUpRoughSong },
     { id: 'export-uprough-song', label: 'Export Up Rough Song...', icon: <FileUp size={14} />, disabled: !hasUpRoughSong, title: upRoughReason, onClick: handleExportUpRoughSong },
     { id: 'preview-uprough-song', label: 'Preview Up Rough Song', icon: <Headphones size={14} />, disabled: !hasUpRoughSong, title: upRoughReason, onClick: handlePreviewUpRoughSong },
@@ -796,6 +803,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
       }} />
 
       <UpRoughGenerateDialog isOpen={showUpRoughGenerate} onClose={() => setShowUpRoughGenerate(false)} />
+      <Fm1DubGenerateDialog isOpen={showFm1DubGenerate} onClose={() => setShowFm1DubGenerate(false)} />
 
       {/* Clear Modal */}
       <Modal
