@@ -1433,8 +1433,13 @@ export class ToneEngine {
     for (const config of deduped) {
       // Create the instrument if it doesn't exist yet (per channel for the
       // per-channel native types, see preloadInstruments)
-      for (const channel of this.instanceChannels(config, usage)) {
-        const instrument = this.getInstrument(config.id, config, channel);
+      // Called without usage, a per-channel synth already built per channel (preload) is ready as it is: a
+      // shared instance here is a second engine nobody plays (8 idle DUB-1 engines per generated song)
+      const built = !usage && isPerChannelNativeSynthType(config.synthType) ? this.instancesOf(config.id) : [];
+      const instances = built.length > 0
+        ? built
+        : this.instanceChannels(config, usage).map((channel) => this.getInstrument(config.id, config, channel));
+      for (const instrument of instances) {
         if ((instrument as any)?.ensureInitialized) {
           promises.push((instrument as any).ensureInitialized());
         }

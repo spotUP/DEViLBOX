@@ -713,6 +713,7 @@ import { PlaybackCoordinator, type DisplayState } from './PlaybackCoordinator';
 import { cellPeriod, songUsesAmigaPeriods } from '@/lib/amiga/periodNotes';
 import { isTrackerScratchCommand } from './dj/DJScratchEngine';
 import { heldModuleBytes } from './formatFileDataFields';
+import { instrumentChannelUsage } from '@/lib/song/instrumentChannelUsage';
 
 export class TrackerReplayer {
   // Song data
@@ -2816,7 +2817,8 @@ export class TrackerReplayer {
 
     // Ensure WASM synths (Open303, etc.) are initialized before starting playback.
     const engine = getToneEngine();
-    await engine.ensureWASMSynthsReady(this.song.instruments);
+    // With the song's channel usage: a per-channel synth's instances are the preloaded per-channel ones
+    await engine.ensureWASMSynthsReady(this.song.instruments, instrumentChannelUsage(this.song.patterns));
     _playLog('ensureWASMSynthsReady');
     if (gen !== this._playGeneration) return;
 
