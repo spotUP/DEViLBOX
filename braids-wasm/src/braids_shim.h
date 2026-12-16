@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-/* The definitions braids.h expects from LOOM-8's synth.c / synth.h, cut to what the two engines read.
+/* The definitions braids.h and lace.h expect from LOOM-8's synth.c / synth.h, cut to what the two engines read.
  * fm_* map to libm (LOOM-8's own fastmath.h is GPL-3.0-only and is not used). SY_SR is a runtime global so the
  * engines run at the AudioContext's rate; braids.h only reads it at runtime. */
 #ifndef BRAIDS_SHIM_H
@@ -34,6 +34,9 @@ static inline float fm_clampf(float x, float lo, float hi) { return x < lo ? lo 
 #define fm_floorf floorf
 #define fm_fabsf fabsf
 #define fm_sqrtf sqrtf
+#define fm_expf expf
+static inline float fm_sin_turns(float x) { return sinf(FM_TWO_PI * x); }   /* sin of x turns */
+static inline float fm_rsqrtf(float x) { return 1.0f / sqrtf(x); }
 
 static inline uint32_t xs(uint32_t *r)
 {
@@ -67,6 +70,9 @@ typedef struct {
     cfg_t c;
     uint32_t rng;
     uint8_t tws;                       /* cane line slot, 0..CN_SLOTS-1 */
+    float vel;                         /* 0..1 (lace: the mallet's length) */
+    struct { uint8_t stage; float level; } amp;   /* lace sets stage ENV_OFF once every mode has rung out */
 } voice_t;
+#define ENV_OFF 0
 
 #endif

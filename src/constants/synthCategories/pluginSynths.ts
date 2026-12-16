@@ -148,6 +148,16 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
     icon: 'Waves',
     color: 'text-accent-highlight',
   },
+  Lace: {
+    type: 'Lace',
+    categories: ['juce-synths'],
+    name: 'Lace (Modal Resonator)',
+    shortName: 'Lace',
+    description: 'Modal resonator port - 12 tuned modes, 9 materials (Bar to Singing Bowl), mallet, noise or bow exciter, 5 voices',
+    bestFor: ['Bells', 'Mallets', 'Plucks', 'Bowed', 'Metallic'],
+    icon: 'Bell',
+    color: 'text-accent-highlight',
+  },
   Fm1Amb: {
     type: 'Fm1Amb',
     categories: ['juce-synths'],

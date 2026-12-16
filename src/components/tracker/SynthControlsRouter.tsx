@@ -25,6 +25,7 @@ import { DEFAULT_MDA_EPIANO } from '@engine/mda-epiano/MdaEPianoSynth';
 import { DEFAULT_MDA_JX10 } from '@engine/mda-jx10/MdaJX10Synth';
 import { DEFAULT_MDA_DX10 } from '@engine/mda-dx10/MdaDX10Synth';
 import { DEFAULT_BRAIDS } from '@engine/braids/BraidsSynth';
+import { DEFAULT_LACE } from '@engine/lace/LaceSynth';
 import { DEFAULT_CHORDISM } from '@engine/chordism/chordismParams';
 import { DEFAULT_MONK } from '@engine/monk/monkParams';
 import { DEFAULT_FM1DUB } from '@engine/fm1dub/fm1dubParams';
@@ -102,6 +103,9 @@ const MdaDX10Controls = lazy(() =>
 );
 const BraidsControls = lazy(() =>
   import('@components/instruments/controls/BraidsControls').then(m => ({ default: m.BraidsControls }))
+);
+const LaceControls = lazy(() =>
+  import('@components/instruments/controls/LaceControls').then(m => ({ default: m.LaceControls }))
 );
 const Fm1DubControls = lazy(() =>
   import('@components/instruments/controls/Fm1DubControls').then(m => ({ default: m.Fm1DubControls }))
@@ -430,6 +434,12 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
     if (synthType === 'Braids') {
       const cfg = { ...DEFAULT_BRAIDS, ...(instrument.braids || {}) };
       return <BraidsControls config={cfg} onChange={(u) => onUpdate({ braids: { ...cfg, ...u } })} />;
+    }
+
+    // ── Lace (modal resonator) ───────────────────────────
+    if (synthType === 'Lace') {
+      const cfg = { ...DEFAULT_LACE, ...(instrument.lace || {}) };
+      return <LaceControls config={cfg} onChange={(u) => onUpdate({ lace: { ...cfg, ...u } })} />;
     }
 
     // ── ToneAM (Tone.js AM Synth) — uses generic controls ──

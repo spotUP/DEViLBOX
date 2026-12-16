@@ -1,0 +1,3 @@
+fm1-loom 800b5ee74c3968894e3df3b4bc2963e11156fbf5 (github.com/charlesvestal/fm1-loom, MPL-2.0, Copyright (c) 2026 Charles Vestal)
+lace.h: app/dsp/synth.c lines 1767-2017 (EG_LACE, the modal resonator) verbatim, plus its defines from app/dsp/synth.h
+presets: lace.py (src/engine/lace/lacePresets.ts)

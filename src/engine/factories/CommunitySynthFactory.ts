@@ -41,6 +41,7 @@ import { MdaEPianoSynth } from '../mda-epiano/MdaEPianoSynth';
 import { MdaJX10Synth } from '../mda-jx10/MdaJX10Synth';
 import { MdaDX10Synth } from '../mda-dx10/MdaDX10Synth';
 import { BraidsSynth } from '../braids/BraidsSynth';
+import { LaceSynth } from '../lace/LaceSynth';
 import { ChordismSynth } from '../chordism/ChordismSynth';
 import { MonkSynth } from '../monk/MonkSynth';
 import { Fm1DubSynth } from '../fm1dub/Fm1DubSynth';
@@ -921,6 +922,15 @@ export function createBraids(config: InstrumentConfig): Tone.ToneAudioNode {
 
   synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('Braids', config.volume));
 
+  return synth as unknown as Tone.ToneAudioNode;
+}
+
+/**
+ * Create Lace modal resonator (12-mode bank, 5-voice WASM)
+ */
+export function createLace(config: InstrumentConfig): Tone.ToneAudioNode {
+  const synth = new LaceSynth(config.lace || {});
+  synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('Lace', config.volume));
   return synth as unknown as Tone.ToneAudioNode;
 }
 

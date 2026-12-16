@@ -197,6 +197,7 @@ export function getEditorMode(
   if (synthType === 'DX7') return 'dexed';
   if (synthType === 'Sfizz') return 'sfizz';
   if (synthType === 'Braids') return 'braids';
+  if (synthType === 'Lace') return 'lace';
   if (synthType === 'Chordism') return 'chordism';
   if (synthType === 'Monk') return 'monk';
   if (synthType === 'Fm1Dub') return 'fm1dub';

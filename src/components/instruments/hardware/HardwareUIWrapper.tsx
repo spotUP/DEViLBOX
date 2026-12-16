@@ -43,6 +43,7 @@ import { Fm1AmbHardwareUI } from './Fm1AmbHardwareUI';
 import { MonkHardwareUI } from './MonkHardwareUI';
 import { Fm1DubHardwareUI } from './Fm1DubHardwareUI';
 import { BraidsHardwareUI } from './BraidsHardwareUI';
+import { LaceHardwareUI } from './LaceHardwareUI';
 
 // WaveSabre variant router — picks Falcon vs Slaughter based on instrument config
 const WaveSabreHardwareRouter: React.FC<HWComponentProps> = ({ parameters, onParamChange }) => {
@@ -111,6 +112,7 @@ const DEDICATED_UI_MAP: Partial<Record<SynthType, React.ComponentType<HWComponen
 
   // Open-firmware M-VAVE FM-1 synths: the VIBE FM Mk1 player panel (VibePanel: screen, knobs, keys, keybed)
   Braids: BraidsHardwareUI as unknown as React.ComponentType<HWComponentProps>,
+  Lace: LaceHardwareUI as unknown as React.ComponentType<HWComponentProps>,
   Chordism: ChordismHardwareUI as unknown as React.ComponentType<HWComponentProps>,
   Fm1Dub: Fm1DubHardwareUI as unknown as React.ComponentType<HWComponentProps>,
   Fm1Amb: Fm1AmbHardwareUI as unknown as React.ComponentType<HWComponentProps>,
@@ -201,11 +203,11 @@ const SYNTHS_WITH_BUILTIN_INPUT = new Set<string>([
 
 /**
  * True when the editor opens on the hardware UI. The FM-1 panels show a part of the parameters (pages of four
- * knobs), so Chordism, DUB-1, Braids, AMB-1 and Monk open on their full knob panel and offer the hardware UI as the alternative.
+ * knobs), so Chordism, DUB-1, Braids, Lace, AMB-1 and Monk open on their full knob panel and offer the hardware UI as the alternative.
  */
 // eslint-disable-next-line react-refresh/only-export-components
 export function hardwareUIIsDefault(synthType: SynthType): boolean {
-  return hasHardwareUI(synthType) && synthType !== 'Chordism' && synthType !== 'Fm1Dub' && synthType !== 'Braids'
+  return hasHardwareUI(synthType) && synthType !== 'Chordism' && synthType !== 'Fm1Dub' && synthType !== 'Braids' && synthType !== 'Lace'
     && synthType !== 'Fm1Amb' && synthType !== 'Monk';
 }
 

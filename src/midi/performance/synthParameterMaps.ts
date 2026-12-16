@@ -1099,6 +1099,20 @@ export const ZYNADDSUBFX_NKS_PARAMETERS: NKSParameter[] = [
 ];
 
 // ============================================================================
+// LACE (modal resonator; ids match LaceControls paramKey)
+// ============================================================================
+export const LACE_NKS_PARAMETERS: NKSParameter[] = [
+  { id: 'lace.bright', name: 'Brightness', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.504, page: 0, index: 0, ccNumber: 74, isAutomatable: true },
+  { id: 'lace.damp', name: 'Damping', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.394, page: 0, index: 1, ccNumber: 71, isAutomatable: true },
+  { id: 'lace.position', name: 'Position', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.236, page: 0, index: 2, isAutomatable: true },
+  { id: 'lace.hardness', name: 'Hardness', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.63, page: 0, index: 3, isAutomatable: true },
+  { id: 'lace.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.866, page: 0, index: 4, isAutomatable: true },
+  { id: 'lace.attack', name: 'Attack', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 0, index: 5, ccNumber: 73, isAutomatable: true },
+  { id: 'lace.decay', name: 'Decay', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.504, page: 0, index: 6, isAutomatable: true },
+  { id: 'lace.release', name: 'Release', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.709, page: 0, index: 7, ccNumber: 72, isAutomatable: true },
+];
+
+// ============================================================================
 // BRAIDS (macro oscillator; ids match BraidsControls paramKey)
 // ============================================================================
 export const BRAIDS_NKS_PARAMETERS: NKSParameter[] = [
@@ -1692,6 +1706,7 @@ export const SYNTH_PARAMETER_MAPS: Partial<Record<SynthType, NKSParameter[]>> = 
   // MDA Instrument Plugins
   'MdaDX10': MDADX10_NKS_PARAMETERS,
   'Braids': BRAIDS_NKS_PARAMETERS,
+  'Lace': LACE_NKS_PARAMETERS,
   'MdaEPiano': MDAEPIANO_NKS_PARAMETERS,
   'MdaJX10': MDAJX10_NKS_PARAMETERS,
 
