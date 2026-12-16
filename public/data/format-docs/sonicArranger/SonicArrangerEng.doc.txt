@@ -49,7 +49,7 @@ Arpeggio
 An arpeggio plays three notes in quick succession on one voice to imitate a chord. It makes the timbre bubble, so use it with care. There are two ways to specify one:
 
 - Direct, with effect 0: the pattern note is the lowest note; effect value 1 and value 2 are the distances in semitones of the other two notes. D-2 with effect 037 plays D, F (plus 3), A (plus 7). With both values 00 no arpeggio plays.
-- Table, with the arpeggio column: the number in the arpeggio column selects one of the instrument's arpeggio tables. The original editor allows up to four arpeggio tables per instrument selected by number 0 to 3; DEViLBOX shows three tables per instrument (Arp 1 to Arp 3) in the instrument editor. 
+- Table, with the arpeggio column: the number in the arpeggio column selects one of the instrument's arpeggio tables. Each instrument has three arpeggio tables (the module stores three 16-byte tables per instrument); DEViLBOX shows them as Arp 1 to Arp 3 in the instrument editor. The selector field holds 0 to 3; how each value maps onto the three tables is not yet verified. 
 
 An arpeggio table has up to 14 values plus two header values. The first header value (Length, shown as Len) is how many values play once from the start. The second (Repeat, shown as Rep) is how many values then repeat forever. Each value is a semitone offset from the note. Example: the original table row 03 03 00 03 05 ... with Length 2 and Repeat 3 steps through the first two values once, then loops the next three. Both header values range 0 to 14 in DEViLBOX.
 
