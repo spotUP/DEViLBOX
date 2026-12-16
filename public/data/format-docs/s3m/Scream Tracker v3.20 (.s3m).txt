@@ -1,3 +1,27 @@
+=============================================================================
+Scream Tracker 3 (.s3m) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: open a .s3m file. The OpenMPT importer (OpenMPT soundlib in WASM)
+  reads it first; DEViLBOX's own S3M parser is only the fallback when that
+  fails.
+- Play: libopenmpt plays the song.
+- Grid: up to 32 channels, 64 rows per pattern, with the volume column and
+  the S3M effect letters.
+- Edit: notes, instruments, volumes and effects can be changed in the grid.
+  Edits go into the loaded OpenMPT module and are heard on the next
+  playback update (short delay, then the module reloads).
+- Save/Export: the Export dialog's native export writes a .s3m through the
+  OpenMPT writer, with the edits included. Whether an unedited export is
+  byte-identical to the loaded file is unverified.
+- Limits: AdLib (OPL) instruments in S3M files: how they load, play and
+  save is unverified.
+
+The text below is the original Scream Tracker 3 documentation, kept as it
+was written; it describes the tracker and its files, not DEViLBOX.
+
 Extension:	.S3M
 Version:	3.20
 Created by:	Future Crew

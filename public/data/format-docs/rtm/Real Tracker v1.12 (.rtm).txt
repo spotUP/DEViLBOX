@@ -1,3 +1,27 @@
+=============================================================================
+Real Tracker 2 (.rtm) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: open a .rtm file. DEViLBOX's own RTM parser checks the "RTMM"
+  header and reads the song, patterns and instruments. If that parser
+  fails, the file goes to the OpenMPT importer instead.
+- Play: libopenmpt plays the original file bytes.
+- Grid: 1 to 32 channels, as stored in the song header. Each pattern keeps
+  its own row count. The two effect columns of an RTM cell are shown as
+  XM-style effects (RTM effects are XM-compatible).
+- Edit: notes, instruments and effects can be changed in the grid. Whether
+  edits are heard live while the song plays is unverified.
+- Save/Export: the Export dialog's native export writes a .rtm through
+  DEViLBOX's RTM writer: edited cells are re-encoded into their pattern,
+  every unchanged row keeps its original bytes, and an unedited song comes
+  back byte-identical.
+- Limits: instrument and sample edits written back to the .rtm: unverified.
+
+The text below is the original RTM format specification, kept as it was
+written; it describes the file, not DEViLBOX.
+
 ------------------------------------------------------------------------------
 		Specification of the RTM Format version 1.12
 			    by Arnaud Hasenfratz

@@ -1,3 +1,32 @@
+=============================================================================
+SidMon 1 (.sid1, .smn, .sid, sid1.* prefix) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: open a .sid1 or .smn file, a sid1.* file, or a .sid file. DEViLBOX's
+  SidMon 1 parser looks for the " SID-MON BY R.v.VLIET  (c) 1988 " mark. A
+  .sid or .sid1 file without that mark is opened as a Commodore 64 SID
+  tune instead. SidMon 1.0 (BugMon) editor saves are recognised under any
+  name. With the SidMon 1 engine setting on "UADE", the parser is skipped.
+- Play: DEViLBOX's SidMon 1 WASM replayer plays the module.
+- Grid: four voices. Each voice walks its own track list, and one module
+  row can last several grid rows; a grid cell inside such a long row has
+  no row of its own.
+- Edit: notes, instruments and effects can be changed in the grid, and live
+  edits reach the replayer. A note on a cell inside a long row splits that
+  row in the module. Instrument envelope, arpeggio, phase speed, finetune
+  and pitch fall can be edited.
+- Save/Export: the Export dialog's native export writes the module as
+  loaded with the edits written in. An unedited export is byte-identical
+  to the loaded file. A new SidMon 1 song starts from a built-in
+  template (where the menu entry sits: unverified).
+- Limits: waveform edits are not exported (the export warns). The original
+  SidMon editor and its playroutine export are not part of DEViLBOX.
+
+The text below is the original text on SidMon / SidMon 1, kept as it was
+written; it describes the Amiga program and its files, not DEViLBOX.
+
                  
                                   .                                   .
       .                                               .                 
