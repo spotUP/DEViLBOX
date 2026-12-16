@@ -873,6 +873,8 @@ export const createEmptyPattern = (length: number = DEFAULT_PATTERN_LENGTH, numC
     pan: 0,
     instrumentId: null,
     color: null,
+    // Native songs store two effect slots per cell; imports get their count from applySong.
+    channelMeta: { importedFromMOD: false, effectCols: 2 },
   })),
 });
 
@@ -922,7 +924,7 @@ function resetChannelMismatchWarnings() {
  * A fresh, empty channel as `addChannel` creates it. Shared by the user-facing
  * `addChannel` and by `addOverlayChannels`, so both produce the same shape.
  */
-function makeEmptyChannel(index: number, patternLength: number, color: string): ChannelData {
+function makeEmptyChannel(index: number, patternLength: number, color: string, effectCols: number): ChannelData {
   return {
     id: idGenerator.generate('channel'),
     name: `Channel ${index + 1}`,
@@ -935,9 +937,12 @@ function makeEmptyChannel(index: number, patternLength: number, color: string): 
     instrumentId: null,
     color,
     // Shown at once although empty: the pattern views hide unused imported channels (visibleChannels.ts).
-    channelMeta: { importedFromMOD: false, addedAfterImport: true },
+    channelMeta: { importedFromMOD: false, addedAfterImport: true, effectCols },
   };
 }
+
+/** A new channel takes the effect column count of the channel before it (2 = native default). */
+const neighbourEffectCols = (pattern: Pattern): number => pattern.channels.at(-1)?.channelMeta?.effectCols ?? 2;
 
 export const useTrackerStore = create<TrackerStore>()(
   immer((set, get) => ({
@@ -2130,7 +2135,7 @@ export const useTrackerStore = create<TrackerStore>()(
 
         state.patterns.forEach((pattern) => {
           if (pattern.channels.length < maxChannels) {
-            pattern.channels.push(makeEmptyChannel(pattern.channels.length, pattern.length, randomColor));
+            pattern.channels.push(makeEmptyChannel(pattern.channels.length, pattern.length, randomColor, neighbourEffectCols(pattern)));
           }
         });
         // Add status message
@@ -2149,7 +2154,7 @@ export const useTrackerStore = create<TrackerStore>()(
         state.patterns.forEach((pattern) => {
           while (pattern.channels.length < target) {
             const color = availableColors[pattern.channels.length % availableColors.length]!;
-            pattern.channels.push(makeEmptyChannel(pattern.channels.length, pattern.length, color));
+            pattern.channels.push(makeEmptyChannel(pattern.channels.length, pattern.length, color, neighbourEffectCols(pattern)));
           }
         });
       });

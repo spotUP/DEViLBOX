@@ -90,14 +90,14 @@ describe('useCursorStore — moveCursorByField (Option+Left/Right)', () => {
     return `${c.channelIndex}:${c.columnType}:${c.digitIndex}`;
   };
 
-  // The default channel has no effectCols meta, so the grid draws one effect slot (formatEffectColumns).
-  it('right steps note, instrument, volume, the drawn effect slot, then the next channel', () => {
+  // A new song's channel has effectCols 2 (createEmptyPattern), so the grid draws both effect slots.
+  it('right steps note, instrument, volume, both drawn effect slots, then the next channel', () => {
     const seen: string[] = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6; i++) {
       useCursorStore.getState().moveCursorByField('right');
       seen.push(at());
     }
-    expect(seen).toEqual(['0:instrument:0', '0:volume:0', '0:effTyp:0', '1:note:0', '1:instrument:0']);
+    expect(seen).toEqual(['0:instrument:0', '0:volume:0', '0:effTyp:0', '0:effTyp2:0', '1:note:0', '1:instrument:0']);
   });
 
   it('left from an effect param digit goes to its effect type', () => {
