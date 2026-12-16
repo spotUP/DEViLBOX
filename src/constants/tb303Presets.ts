@@ -193,6 +193,32 @@ export const TB303_PRESETS: InstrumentPreset['config'][] = [
     volume: -3,                   // Drive + stage NL run hotter than the clean presets
     pan: 0,
   },
+  {
+    // Owner's knob settings matched by ear to Josh Wink, Higher State of Consciousness (1995).
+    type: 'synth' as const,
+    name: '303 Higher State',
+    synthType: 'TB303',
+    tb303: {
+      volume: 1.0,
+      oscillator: { type: 'sawtooth' },
+      filter: { cutoff: 0.68, resonance: 0.85 },       // Open cutoff, high reso: bright squelch
+      filterEnvelope: { envMod: 0.37, decay: 0.74 },   // Low env mod + long decay = rubbery, sustained sweep
+      accent: { amount: 0.9 },
+      slide: { time: 0.12, mode: 'exponential' },
+      devilFish: {
+        ...DF_DEFAULTS,
+        normalDecay: 0.74,        // Match filterEnvelope.decay
+        softAttack: 0.05,
+        filterInputDrive: 0.45,
+        diodeCharacter: 1,
+        stageNLAmount: 0.35,
+        duffingAmount: 0.15,
+      },
+    },
+    effects: [],
+    volume: -6,
+    pan: 0,
+  },
 
   // === DEVIL FISH MOD PRESETS ===
   {
