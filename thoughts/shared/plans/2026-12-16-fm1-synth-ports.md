@@ -265,3 +265,16 @@ base are not instruments.
   Alternative: note-playable engines first, amb later.
 - D5 Credit and naming. Recommended: UI names "DUB-1 Dub Techno Machine" and "AMB-1 Ambient Machine", an about
   line crediting the authors and firmware page, no M-VAVE or FM-1 branding in labels.
+
+## 6. Owner answers (2026-12-16)
+
+- D1: ship under GPL v3 (recommended route).
+- D2: "we dont need to start with this generator we can start with one synth of fx". The DUB-1 generator is not
+  phase 1. The owner then picked fm1-chordism (chord synth) as the first port.
+- D3: not asked; the recommended default stands (`P_TEMPO` follows BPM; `en_clock` only if drift is heard).
+- D4: AMB-1, then LOOM-8 + Chordism, then Monk (recommended order).
+- D5: UI names "DUB-1 Dub Techno Machine" / "AMB-1 Ambient Machine", author credit, no M-VAVE or FM-1 branding.
+
+Revised phase 1: fm1-chordism as a note-playable synth on the shared FM-1 note shim from phase 3 (voice
+allocation, 44.1 kHz resample, `plat_*` stubs), with braids-wasm as the template. The DUB-1 generator and AMB-1
+move after it; the order in D4 then applies.
