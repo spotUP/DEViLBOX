@@ -37,6 +37,7 @@ vi.mock('@/engine/fm1dub/fm1dubUiWasm', async (orig) => {
 import { HardwareUIWrapper, hasHardwareUI, hardwareUIIsDefault } from '../HardwareUIWrapper';
 import { CHORDISM_HW_PAGES } from '../ChordismHardwareUI';
 import { vibePanelScale } from '../VibePanel';
+import { fireParamLiveSubscribers } from '@/midi/performance/parameterRouter';
 import { DEFAULT_BRAIDS } from '@/engine/braids/BraidsSynth';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { CHORDISM_PARAMS, DEFAULT_CHORDISM } from '@/engine/chordism/chordismParams';
@@ -70,6 +71,16 @@ describe('open-firmware hardware UIs', () => {
     expect(screen.getByTestId('fm1-screen').textContent).toContain('Plate Reverb');
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Effects' }));
     expect(screen.getByTestId('fm1-screen').textContent).toContain('Shimmer');
+  });
+
+  it('Chordism: KNOB 1-4 carry the page parameters\' MIDI keys, and a routed CC turns the knob', () => {
+    mount('Chordism', { chordism: DEFAULT_CHORDISM });
+    const keyOf = (n: number) => screen.getByRole('slider', { name: `Knob ${n}` }).getAttribute('data-param-key');
+    expect([1, 2, 3, 4].map(keyOf)).toEqual(CHORDISM_HW_PAGES[0][2].map(k => `chordism.${k}`));
+    fireParamLiveSubscribers('chordism.chord_type', 1);
+    expect(screen.getByRole('slider', { name: 'Knob 1' }).style.getPropertyValue('--a')).toBe('135deg');
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Effects' }));
+    expect(keyOf(1)).toBe('chordism.reverb_mix');
   });
 
   it('DUB-1: a firmware knob writes the store, and a store change reaches the firmware', async () => {

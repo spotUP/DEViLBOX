@@ -25,30 +25,37 @@ interface CurveCanvasProps {
   get: (key: string) => number;
   /** The edited instrument (for markers that follow one engine voice). */
   instrumentId?: number;
+  /** Take the height of the box it is placed in (a flex column) instead of curve.height */
+  fill?: boolean;
 }
 
-export const CurveCanvas: React.FC<CurveCanvasProps> = ({ curve, series, accent, readout, get, instrumentId }) => {
+export const CurveCanvas: React.FC<CurveCanvasProps> = ({ curve, series, accent, readout, get, instrumentId, fill }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
   const markerRef = useRef<number | null>(null);
   const getRef = useRef(get);
   getRef.current = get;
   const [width, setWidth] = useState(0);
-  const height = curve.height ?? 72;
+  const [boxHeight, setBoxHeight] = useState(0);
+  const height = fill ? boxHeight : curve.height ?? 72;
 
   useEffect(() => {
-    const host = hostRef.current;
+    const host = fill ? boxRef.current : hostRef.current;
     if (!host) return undefined;
-    const observer = new ResizeObserver((entries) => setWidth(Math.floor(entries[0].contentRect.width)));
+    const observer = new ResizeObserver((entries) => {
+      setWidth(Math.floor(entries[0].contentRect.width));
+      setBoxHeight(Math.floor(entries[0].contentRect.height));
+    });
     observer.observe(host);
     return () => observer.disconnect();
-  }, []);
+  }, [fill]);
 
   const draw = useRef<() => void>(() => {});
   draw.current = () => {
     const cvs = canvasRef.current;
     const ctx = cvs?.getContext('2d');
-    if (!cvs || !ctx || width <= 0) return;
+    if (!cvs || !ctx || width <= 0 || height <= 0) return;
     const dpr = window.devicePixelRatio || 1;
     cvs.width = width * dpr;
     cvs.height = height * dpr;
@@ -105,9 +112,15 @@ export const CurveCanvas: React.FC<CurveCanvasProps> = ({ curve, series, accent,
   }, [curve.marker, instrumentId]);
 
   return (
-    <div ref={hostRef} className="w-full">
+    <div ref={hostRef} className={fill ? 'w-full h-full min-h-0 flex flex-col' : 'w-full'}>
       <div className="text-[8px] text-text-muted uppercase tracking-wider mb-1">{curve.label}</div>
-      <canvas ref={canvasRef} style={{ width: '100%', height }} className="block rounded" />
+      {fill ? (
+        <div ref={boxRef} className="flex-1 min-h-0">
+          <canvas ref={canvasRef} style={{ width: '100%', height }} className="block rounded" />
+        </div>
+      ) : (
+        <canvas ref={canvasRef} style={{ width: '100%', height }} className="block rounded" />
+      )}
     </div>
   );
 };

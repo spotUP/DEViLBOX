@@ -79,7 +79,7 @@ export const ChordismHardwareUI: React.FC<{ instrumentId?: number }> = ({ instru
     const def = CHORDISM_PARAMS[index];
     const value = valueAt(index);
     return {
-      label: def.label, value, min: def.min, max: def.max,
+      label: def.label, value, min: def.min, max: def.max, paramKey: `chordism.${def.key}`,
       text: def.choices?.[value] ?? (def.max === 10000 ? `${Math.round(value / 100)}%` : String(value)),
       onChange: v => setParam(index, v),
     };
@@ -96,7 +96,7 @@ export const ChordismHardwareUI: React.FC<{ instrumentId?: number }> = ({ instru
       button, name, knobs: keys.map(knob),
       screen: plot && (
         <CurveCanvas curve={plot.curve} series={plot.series} readout={plot.readout}
-          accent={plot.series[0]?.color ?? ''} get={noMarkerValue} />
+          accent={plot.series[0]?.color ?? ''} get={noMarkerValue} fill />
       ),
     };
   });

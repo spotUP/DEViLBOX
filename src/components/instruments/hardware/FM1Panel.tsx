@@ -19,6 +19,8 @@ export interface FM1Knob {
   step?: number;
   /** The value as the screen shows it */
   text: string;
+  /** parameterRouter key of the parameter (MIDI CC turns the knob) */
+  paramKey?: string;
   onChange: (value: number) => void;
 }
 
@@ -131,7 +133,7 @@ export const FM1Panel: React.FC<FM1PanelProps> = ({ wordmark, patchName, pages, 
                 <span className="truncate">{page.name}</span>
                 <span style={{ color: LCD.muted }}>{pagesOfButton.indexOf(page) + 1}/{pagesOfButton.length}</span>
               </div>
-              <div className="flex-1 min-h-0 overflow-hidden">{page.screen}</div>
+              <div className="flex-1 min-h-0 overflow-hidden flex flex-col">{page.screen}</div>
               <div className="grid grid-cols-2 gap-1">
                 {[0, 1, 2, 3].map(i => {
                   const knob = page.knobs[i];
@@ -146,7 +148,7 @@ export const FM1Panel: React.FC<FM1PanelProps> = ({ wordmark, patchName, pages, 
             </div>
           </div>
         )}
-        knobs={KNOB_LABELS} onTurn={onTurn}
+        knobs={KNOB_LABELS.map((k, i) => ({ ...k, paramKey: knobs[i]?.paramKey }))} onTurn={onTurn}
         home={pageButton('HOME')}
         shift={{ name: 'Shift (not used)' }}
         fRow={[

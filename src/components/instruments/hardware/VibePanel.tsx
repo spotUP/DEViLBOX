@@ -4,6 +4,7 @@
  * fill the box it gets. Drawing only: each synth passes its screen, its name and what its knobs, buttons and keys do.
  */
 import React, { useEffect, useRef, useState } from 'react';
+import { subscribeToParamLiveValue } from '@/midi/performance/parameterRouter';
 import './VibePanel.css';
 
 /** the FM-1's buttons as the panel prints them */
@@ -48,8 +49,9 @@ export interface VibePanelProps {
   wordmark: [string, string, string];
   /** fills the 354 x 354 screen; give it className "screen" */
   screen: React.ReactNode;
-  /** KNOB 1..4, the jog, encoder A, encoder B (VIBE_KNOB): printed label and aria name */
-  knobs: Array<{ label: string; name: string }>;
+  /** KNOB 1..4, the jog, encoder A, encoder B (VIBE_KNOB): printed label, aria name, and the parameterRouter key of
+   *  the parameter it edits now (a MIDI CC on that key turns the knob, docs/CONTROL_PATTERNS.md fast path) */
+  knobs: Array<{ label: string; name: string; paramKey?: string }>;
   onTurn: (knob: number, detents: number) => void;
   home: VibeButton;
   shift: VibeButton;
@@ -103,7 +105,14 @@ export const vibePanelScale = (width: number, height: number): number =>
   Math.max(0, height > 0 ? Math.min(width / 1600, height / 860) : width / 1600);
 
 /** a relative encoder: drag, wheel or arrows turn it by detents */
-const Encoder: React.FC<{ at: typeof KNOB_AT[number]; name: string; angle: number; onTurn: (n: number) => void }> = ({ at, name, angle, onTurn }) => {
+const Encoder: React.FC<{ at: typeof KNOB_AT[number]; name: string; angle: number; paramKey?: string; onTurn: (n: number) => void }> = ({ at, name, angle, paramKey, onTurn }) => {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  // MIDI CC on the knob's parameter: point the cap at the value straight in the DOM, no React render.
+  // shortcut: the next drag goes on from the dragged angle, not the MIDI one; fine for an endless encoder.
+  useEffect(() => {
+    if (!paramKey) return undefined;
+    return subscribeToParamLiveValue(paramKey, v => wrapRef.current?.style.setProperty('--a', `${v * 270 - 135}deg`));
+  }, [paramKey]);
   const onPointerDown = (e: React.PointerEvent) => {
     e.preventDefault();
     let last = e.clientY;
@@ -118,7 +127,7 @@ const Encoder: React.FC<{ at: typeof KNOB_AT[number]; name: string; angle: numbe
   const pad = at.jog ? 0 : 6;
   return (
     <div
-      role="slider" aria-label={name} tabIndex={0} className={`knobwrap${at.jog ? ' jogwrap' : ''}`}
+      ref={wrapRef} role="slider" aria-label={name} data-param-key={paramKey} tabIndex={0} className={`knobwrap${at.jog ? ' jogwrap' : ''}`}
       style={{ left: at.x - at.r - pad, top: at.y - at.r - pad, width: 2 * (at.r + pad), height: 2 * (at.r + pad), '--a': `${angle - 135}deg` } as React.CSSProperties}
       onPointerDown={onPointerDown}
       onWheel={(e) => { if (Math.abs(e.deltaY) >= 50) onTurn(-Math.sign(e.deltaY)); }}
@@ -193,7 +202,7 @@ export const VibePanel: React.FC<VibePanelProps> = ({ wordmark, screen, knobs, o
             {button(home, 'btn round', { left: 40, top: 253, width: 50, height: 50 }, <Icon>{ICON.home}</Icon>)}
             {button(shift, 'btn round small', { left: 40, top: 331, width: 50, height: 50 }, 'SHIFT')}
 
-            {KNOB_AT.map((at, i) => <Encoder key={i} at={at} name={knobs[i].name} angle={angles[i]} onTurn={n => turn(i, n)} />)}
+            {KNOB_AT.map((at, i) => <Encoder key={i} at={at} name={knobs[i].name} paramKey={knobs[i].paramKey} angle={angles[i]} onTurn={n => turn(i, n)} />)}
             {KNOB_AT.map((at, i) => (at.y > 400
               ? <div key={i} className="print name left" style={{ left: at.x + 58, top: at.y - 8 }}>{knobs[i].label}</div>
               : <div key={i} className={`print ${at.jog ? '' : 'name'}`} style={{ left: at.x, top: at.jog ? 210 : 168 }}>{knobs[i].label}</div>))}
