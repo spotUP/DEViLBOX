@@ -63,12 +63,12 @@ Tick each doc with its commit hash.
 - [x] furnace/4-instrument_README.md.txt (furnace) rewritten for DEViLBOX (batch 9)
 - [x] furnace/5-wave_README.md.txt (furnace) rewritten for DEViLBOX (batch 9)
 - [x] furnace/6-sample_README.md.txt (furnace) rewritten for DEViLBOX (batch 9)
-- [ ] futureComposer/FutureComposer.doc.txt (futureComposer)
-- [ ] futureComposer/FutureComposer1.2-Superserions.txt (futureComposer)
-- [ ] gameMusicCreator/Formats.guide.txt (gameMusicCreator)
-- [ ] gdm/General Digital Music (.gdm).txt (gdm)
-- [ ] glueMon/glueMon.md.txt (glueMon)
-- [ ] gmc/Formats.guide.txt (gmc)
+- [x] futureComposer/FutureComposer.doc.txt (futureComposer) rewritten for DEViLBOX (batch 10)
+- [x] futureComposer/FutureComposer1.2-Superserions.txt (futureComposer) rewritten for DEViLBOX, V1.2 differences only (batch 10)
+- [x] gameMusicCreator/Formats.guide.txt (gameMusicCreator) no change: pure file spec, grep for menu/click/press/install found no program instructions
+- [x] gdm/General Digital Music (.gdm).txt (gdm) no change: pure file spec, grep for menu/click/press/install found no program instructions
+- [x] glueMon/glueMon.md.txt (glueMon) no change: derived from DEViLBOX source
+- [x] gmc/Formats.guide.txt (gmc) no change: pure file spec, grep for menu/click/press/install found no program instructions
 - [ ] graoumfTracker2_gt2/Graoumf Tracker (.gt2, .gtk).txt (graoumfTracker2_gt2)
 - [ ] graoumfTracker2_gt2/graoumf-effects.txt (graoumfTracker2_gt2)
 - [ ] graoumfTracker2_gt2/graoumf.txt (graoumfTracker2_gt2)
