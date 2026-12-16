@@ -79,10 +79,9 @@ export const ChordismHardwareUI: React.FC<{ instrumentId?: number }> = ({ instru
     const def = CHORDISM_PARAMS[index];
     const value = valueAt(index);
     return {
-      label: def.label, value, min: def.min, max: def.max, defaultValue: def.def,
+      label: def.label, value, min: def.min, max: def.max,
       text: def.choices?.[value] ?? (def.max === 10000 ? `${Math.round(value / 100)}%` : String(value)),
       onChange: v => setParam(index, v),
-      paramKey: `chordism.${def.key}`,
     };
   };
 
@@ -111,10 +110,11 @@ export const ChordismHardwareUI: React.FC<{ instrumentId?: number }> = ({ instru
 
   return (
     <FM1Panel
-      model="CHORDISM"
+      wordmark={['CHORD', 'ISM', 'Chord Synth']}
       patchName={presets[preset]?.name ?? 'Edited'}
       pages={pages}
-      left={[knob('volume'), 'pages', presetKnob, knob('chord_type')]}
+      presets={presetKnob}
+      algorithm={knob('chord_type')}
       instrumentId={instrumentId}
     />
   );

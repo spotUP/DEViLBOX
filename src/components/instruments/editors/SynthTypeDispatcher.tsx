@@ -2956,6 +2956,24 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     );
   }
 
+  // The open-firmware synths (DUB-1, Chordism, Braids) open on their knob panel; this header button swaps in the hardware UI
+  const hardwareToggle = (
+    <Button
+      variant="default"
+      size="sm"
+      data-ui="button"
+      aria-pressed={uiMode === 'hardware'}
+      className={`flex items-center gap-1 px-2 py-1 rounded text-xs uppercase transition-colors ${
+        uiMode === 'hardware' ? 'bg-accent-primary text-text-inverse' : 'bg-dark-bgHover text-text-secondary hover:bg-dark-bgHover'
+      }`}
+      onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
+      title={uiMode === 'hardware' ? 'Switch to Simple Controls' : 'Switch to Hardware UI'}
+    >
+      {uiMode === 'hardware' ? <Cpu size={14} /> : <Monitor size={14} />}
+      <span className="hidden sm:inline">{uiMode === 'hardware' ? 'Hardware UI' : 'Simple UI'}</span>
+    </Button>
+  );
+
   // ============================================================================
   // DUB-1 (dub techno machine)
   // ============================================================================
@@ -2973,22 +2991,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onUnbake={handleUnbake}
           isBaked={isBaked}
           isBaking={isBaking}
-          customHeaderControls={
-            <Button
-              variant="default"
-              size="sm"
-              data-ui="button"
-              aria-pressed={uiMode === 'hardware'}
-              className={`flex items-center gap-1 px-2 py-1 rounded text-xs uppercase transition-colors ${
-                uiMode === 'hardware' ? 'bg-accent-primary text-text-inverse' : 'bg-dark-bgHover text-text-secondary hover:bg-dark-bgHover'
-              }`}
-              onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
-              title={uiMode === 'hardware' ? 'Switch to Simple Controls' : 'Switch to Hardware UI'}
-            >
-              {uiMode === 'hardware' ? <Cpu size={14} /> : <Monitor size={14} />}
-              <span className="hidden sm:inline">{uiMode === 'hardware' ? 'Hardware UI' : 'Simple UI'}</span>
-            </Button>
-          }
+          customHeaderControls={hardwareToggle}
         />
         {/* the hardware panel takes the whole area: no two-column flow, which would give it half the width */}
         <div className={`synth-editor-content overflow-y-auto${uiMode === 'hardware' ? ' synth-editor-content--no-columns' : ''}`}>
@@ -3029,22 +3032,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onUnbake={handleUnbake}
           isBaked={isBaked}
           isBaking={isBaking}
-          customHeaderControls={
-            <Button
-              variant="default"
-              size="sm"
-              data-ui="button"
-              aria-pressed={uiMode === 'hardware'}
-              className={`flex items-center gap-1 px-2 py-1 rounded text-xs uppercase transition-colors ${
-                uiMode === 'hardware' ? 'bg-accent-primary text-text-inverse' : 'bg-dark-bgHover text-text-secondary hover:bg-dark-bgHover'
-              }`}
-              onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
-              title={uiMode === 'hardware' ? 'Switch to Simple Controls' : 'Switch to Hardware UI'}
-            >
-              {uiMode === 'hardware' ? <Cpu size={14} /> : <Monitor size={14} />}
-              <span className="hidden sm:inline">{uiMode === 'hardware' ? 'Hardware UI' : 'Simple UI'}</span>
-            </Button>
-          }
+          customHeaderControls={hardwareToggle}
         />
         {/* the hardware panel takes the whole area: no two-column flow, which would give it half the width */}
         <div className={`synth-editor-content overflow-y-auto${uiMode === 'hardware' ? ' synth-editor-content--no-columns' : ''}`}>
@@ -3085,13 +3073,23 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onUnbake={handleUnbake}
           isBaked={isBaked}
           isBaking={isBaking}
+          customHeaderControls={hardwareToggle}
         />
-        <div className="synth-editor-content overflow-y-auto">
+        <div className={`synth-editor-content overflow-y-auto${uiMode === 'hardware' ? ' synth-editor-content--no-columns' : ''}`}>
           <Suspense fallback={<LoadingControls />}>
-            <BraidsControls
-              config={{ ...DEFAULT_BRAIDS, ...(instrument.braids || {}) }}
-              onChange={handleBraidsChange}
-            />
+            {uiMode === 'hardware' ? (
+              <HardwareUIWrapper
+                synthType={instrument.synthType}
+                parameters={(instrument.parameters || {}) as Record<string, number>}
+                onParamChange={() => undefined}
+                instrumentId={instrument.id}
+              />
+            ) : (
+              <BraidsControls
+                config={{ ...DEFAULT_BRAIDS, ...(instrument.braids || {}) }}
+                onChange={handleBraidsChange}
+              />
+            )}
           </Suspense>
         </div>
       </div>

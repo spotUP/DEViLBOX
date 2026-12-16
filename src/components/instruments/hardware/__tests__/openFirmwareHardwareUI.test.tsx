@@ -36,7 +36,8 @@ vi.mock('@/engine/fm1dub/fm1dubUiWasm', async (orig) => {
 });
 import { HardwareUIWrapper, hasHardwareUI, hardwareUIIsDefault } from '../HardwareUIWrapper';
 import { CHORDISM_HW_PAGES } from '../ChordismHardwareUI';
-import { fm1dubPanelScale } from '../Fm1DubHardwareUI';
+import { vibePanelScale } from '../VibePanel';
+import { DEFAULT_BRAIDS } from '@/engine/braids/BraidsSynth';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { CHORDISM_PARAMS, DEFAULT_CHORDISM } from '@/engine/chordism/chordismParams';
 import { DEFAULT_FM1DUB } from '@/engine/fm1dub/fm1dubParams';
@@ -50,8 +51,8 @@ const mount = (synthType: SynthType, extra: Partial<InstrumentConfig>) => {
 };
 
 describe('open-firmware hardware UIs', () => {
-  it('registers both synths as hardware UI alternatives, knob panel first', () => {
-    for (const type of ['Chordism', 'Fm1Dub'] as const) {
+  it('registers the open-firmware synths as hardware UI alternatives, knob panel first', () => {
+    for (const type of ['Chordism', 'Fm1Dub', 'Braids'] as const) {
       expect(hasHardwareUI(type)).toBe(true);
       expect(hardwareUIIsDefault(type)).toBe(false);
     }
@@ -65,9 +66,9 @@ describe('open-firmware hardware UIs', () => {
     }
     mount('Chordism', { chordism: DEFAULT_CHORDISM });
     expect(screen.getByTestId('fm1-screen').textContent).toContain('Chord');
-    fireEvent.click(screen.getByRole('button', { name: 'FX' }));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Effects' }));
     expect(screen.getByTestId('fm1-screen').textContent).toContain('Plate Reverb');
-    fireEvent.click(screen.getByRole('button', { name: 'FX' }));
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Effects' }));
     expect(screen.getByTestId('fm1-screen').textContent).toContain('Shimmer');
   });
 
@@ -94,7 +95,7 @@ describe('open-firmware hardware UIs', () => {
     const ui = uiBox.ui!;
     const expected = (k: number) => (ui.litKeys() & (1 << k) ? '1' : '0');
     await waitFor(() => {
-      for (let k = 0; k < 27; k++) expect(screen.getByTestId(`fm1dub-key-${k}`).getAttribute('data-lit')).toBe(expected(k));
+      for (let k = 0; k < 27; k++) expect(screen.getByTestId(`vibe-key-${k}`).getAttribute('data-lit')).toBe(expected(k));
     });
     expect(ui.litKeys()).not.toBe(0);   // the firmware lights the scale's keys at boot: the lit colour is on show unclicked
   });
@@ -106,12 +107,37 @@ describe('open-firmware hardware UIs', () => {
     expect(container.textContent).not.toMatch(/VIBE|FIRMWARE NOT WAR/);
   });
 
+  it('every open-firmware synth draws the shared panel under its own name', async () => {
+    const cases: [SynthType, Partial<InstrumentConfig>, string][] = [
+      ['Fm1Dub', { fm1dub: DEFAULT_FM1DUB }, 'DUB-1Dub Techno Machine'],
+      ['Chordism', { chordism: DEFAULT_CHORDISM }, 'CHORDISMChord Synth'],
+      ['Braids', { braids: DEFAULT_BRAIDS }, 'BRAIDSMacro Oscillator'],
+    ];
+    for (const [type, extra, mark] of cases) {
+      const { container } = mount(type, extra);
+      await waitFor(() => expect(container.querySelector('.vibe-panel .wordmark')?.textContent, type).toBe(mark));
+      expect(container.querySelectorAll('[data-testid^="vibe-key-"]').length, type).toBe(27);
+      cleanup();
+    }
+  });
+
+  it('Braids: a panel knob writes instrument.braids, and the ALGO keys step the model', () => {
+    mount('Braids', { braids: DEFAULT_BRAIDS });
+    const braids = () => useInstrumentStore.getState().instruments[0].braids!;
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Knob 2' }), { key: 'ArrowUp' });
+    expect(braids().timbre).toBeCloseTo(DEFAULT_BRAIDS.timbre + 0.01);
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Algorithm Up' }));
+    expect(braids().model).toBe(DEFAULT_BRAIDS.model + 1);
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Envelope' }));
+    expect(screen.getByTestId('fm1-screen').textContent).toContain('Attack');
+  });
+
   it('DUB-1: the 1600 x 860 panel fills its box by the tighter side and never overflows', () => {
-    expect(fm1dubPanelScale(3200, 2000)).toBe(2);           // width-bound
-    expect(fm1dubPanelScale(3200, 860)).toBe(1);            // height-bound
-    expect(fm1dubPanelScale(800, 0)).toBe(0.5);             // no height (unsized host): by width
+    expect(vibePanelScale(3200, 2000)).toBe(2);           // width-bound
+    expect(vibePanelScale(3200, 860)).toBe(1);            // height-bound
+    expect(vibePanelScale(800, 0)).toBe(0.5);             // no height (unsized host): by width
     for (const [w, h] of [[1234, 567], [987, 1500], [1600, 860]]) {
-      const s = fm1dubPanelScale(w, h);
+      const s = vibePanelScale(w, h);
       expect(1600 * s).toBeLessThanOrEqual(w + 1e-9);
       expect(860 * s).toBeLessThanOrEqual(h + 1e-9);
       expect(Math.max(1600 * s / w, 860 * s / h)).toBeCloseTo(1);   // one side touches: as big as fits
