@@ -3,7 +3,6 @@
  */
 
 import { useUIStore } from '@stores/useUIStore';
-import { saveProjectToStorage } from '@hooks/useProjectPersistence';
 
 function openFileBrowser(): boolean {
   useUIStore.getState().setShowFileBrowser(true);
@@ -11,9 +10,7 @@ function openFileBrowser(): boolean {
 }
 
 function doSave(): boolean {
-  void saveProjectToStorage({ explicit: true }).then(ok => {
-    useUIStore.getState().setStatusMessage(ok ? 'Project saved' : 'Save failed', false, 1500);
-  });
+  void import('@lib/export/songSave').then((m) => m.saveSong());
   return true;
 }
 
@@ -34,9 +31,9 @@ export function closeFile(): boolean {
   return true;
 }
 export function saveFile(): boolean { return doSave(); }
-// Save As offers every format the song can be written as (.dbx, native, ROM, audio): that list lives in the Export dialog.
+// Save As offers every format the song can be written as: the Export dialog, opened on .dbx; Save then repeats the pick.
 export function saveAs(): boolean {
-  useUIStore.getState().openModal('export');
+  useUIStore.getState().openModal('export', { saveAs: true });
   return true;
 }
 export function newProject(): boolean { return doNew(); }

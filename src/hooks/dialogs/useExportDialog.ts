@@ -237,7 +237,7 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
         setNativeAvailable(available);
         // Native is the default when the song has one (owner 2026-12-15); picked once per open, so a later
         // probe (song edited under the open dialog) never overrides the user's own choice.
-        if (available && !nativeDefaultPicked.current && !modalData?.audioScope) {
+        if (available && !nativeDefaultPicked.current && !modalData?.audioScope && !modalData?.saveAs) {
           nativeDefaultPicked.current = true;
           setExportMode((m) => (m === 'song' ? 'native' : m));
         }

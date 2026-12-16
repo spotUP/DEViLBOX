@@ -26,4 +26,15 @@ describe('Export dialog Native probe', { timeout: 120_000 }, () => {
     const { result } = renderHook(() => useExportDialog({ isOpen: true }));
     await waitFor(() => expect(result.current.exportMode).toBe('native'));
   });
+
+  it('keeps .dbx as the default when opened as Save As', async () => {
+    const { useUIStore } = await import('@stores/useUIStore');
+    useUIStore.getState().openModal('export', { saveAs: true });
+    nativeExportAvailableForLiveSong.mockClear();
+    const { useExportDialog } = await import('@/hooks/dialogs/useExportDialog');
+    const { result } = renderHook(() => useExportDialog({ isOpen: true }));
+    await waitFor(() => expect(nativeExportAvailableForLiveSong).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(result.current.exportMode).toBe('song');
+  });
 });

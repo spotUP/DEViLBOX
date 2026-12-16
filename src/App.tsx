@@ -25,6 +25,7 @@ import { useMIDIActions } from './hooks/useMIDIActions';
 import { useMIDIPadRouting } from './hooks/drumpad/useMIDIPadRouting';
 import { useXTouchFeedback } from './hooks/useXTouchFeedback';
 import { useProjectPersistence } from './hooks/useProjectPersistence';
+import { saveSong } from '@lib/export/songSave';
 import { useGlobalKeyboardHandler } from './hooks/useGlobalKeyboardHandler';
 import { initKeyboardRouter, destroyKeyboardRouter } from './engine/keyboard/KeyboardRouter';
 import { useCloudSync } from './hooks/useCloudSync';
@@ -419,7 +420,7 @@ function App() {
     applyAutoCompact();
   }, [applyAutoCompact]);
 
-  const { save: saveProject } = useProjectPersistence();
+  useProjectPersistence();
 
   // Initialize KeyboardRouter once at app startup
   useEffect(() => {
@@ -557,7 +558,7 @@ function App() {
       // Ctrl+S: Save
       if ((e.ctrlKey || e.metaKey) && e.key === 's') {
         e.preventDefault();
-        saveProject();
+        void saveSong();
         return;
       }
 
@@ -698,7 +699,7 @@ function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleUndo, handleRedo, saveProject, toggleActiveView]);
+  }, [handleUndo, handleRedo, toggleActiveView]);
 
   const handleUpdateEffectParameter = (key: string, value: number | string) => {
     if (!editingEffect) return;

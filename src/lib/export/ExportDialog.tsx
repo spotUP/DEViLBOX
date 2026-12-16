@@ -20,6 +20,8 @@ import type { GtExportFormat } from '@lib/export/c64/gtExportOptions';
 import { NES_REGION_LABELS, type NesRegionChoice } from './nes/nesExport';
 import { AY_SCRAMBLE_TARGETS, type AyScrambleTarget } from './FurnaceExporter';
 import { setRomScrollText } from './romScrollText';
+import { SAVE_AS_REPEATABLE_MODES } from './songSave';
+import { setSaveAsFormat } from '@lib/persistence/explicitSave';
 
 /** Native ROM / disk targets whose player screen has a scroller. */
 const SCROLLER_MODES = new Set(['nesRom', 'gbRom', 'smsRom', 'ggRom', 'vectrexCart', 'c64Prg', 'adf']);
@@ -59,8 +61,12 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
 
   if (!isOpen) return null;
 
+  const isSaveAs = !!useUIStore.getState().modalData?.saveAs;
+
   const handleExport = async () => {
     setRomScrollText(SCROLLER_MODES.has(ex.exportMode) ? scrollText : '');
+    // Save As: later Saves repeat this format.
+    if (isSaveAs && SAVE_AS_REPEATABLE_MODES.has(ex.exportMode)) setSaveAsFormat(ex.exportMode);
     try {
       switch (ex.exportMode) {
         case 'song':
@@ -181,7 +187,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
         {/* Header */}
         <div className="bg-dark-bgTertiary border-b border-dark-border px-5 py-4 flex items-center justify-between">
           <h2 className="font-mono text-lg font-bold text-text-primary">
-            Export / Import
+            {isSaveAs ? 'Save As' : 'Export / Import'}
           </h2>
           <button
             onClick={onClose}

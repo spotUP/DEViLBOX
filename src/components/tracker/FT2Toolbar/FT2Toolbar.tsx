@@ -48,11 +48,11 @@ import { useSongCapabilities } from '@hooks/useSongCapabilities';
 
 
 import { FileBrowser } from '@components/dialogs/FileBrowser';
-import { exportSong } from '@lib/export/exporters';
-import { hasAnyConfirmedFormatViolation, channelCountIsFixed } from '@/lib/formatCompatibility';
+import { channelCountIsFixed } from '@/lib/formatCompatibility';
 import { openUserSong } from '@/lib/song/openUserSong';
 import { useSongLoadStore } from '@/stores/useSongLoadStore';
-import { clearSavedProject, saveProjectToStorage } from '@hooks/useProjectPersistence';
+import { clearSavedProject } from '@hooks/useProjectPersistence';
+import { saveSong } from '@lib/export/songSave';
 import { useHistoryStore } from '@stores/useHistoryStore';
 import { exportCurrentPatternToDb303 } from '@lib/import/Db303PatternConverter';
 import { useAIStore } from '@stores/useAIStore';
@@ -221,70 +221,8 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
     };
   }, [showFxPresetsMenu]);
 
-  const handleSave = async () => {
-    try {
-      // Save to browser storage
-      const saved = await saveProjectToStorage({ explicit: true });
-
-      // Format-aware download: if a ProTracker MOD is loaded and the user hasn't
-      // broken MOD compatibility, write the native .mod (Cinter or plain) instead
-      // of a .dbx. Other formats / broken compat fall through to the .dbx export.
-      // EVERY piece of song state this handler writes out is read live, for the
-      // same reason the transport and undo handlers are: Save runs from the
-      // NavBar while this toolbar is unmounted, and anything captured from its
-      // last render would write the song as it was when the toolbar went away.
-      // Partial liveness is the worst outcome — it saves a mix of current and
-      // stale, which no reload can detect.
-      const { patterns } = useTrackerStore.getState();
-      const { instruments } = useInstrumentStore.getState();
-      const { metadata } = useProjectStore.getState();
-      const srcFmt = patterns[0]?.importMetadata?.sourceFormat as string | undefined;
-      const isCinterSong = instruments.some(
-        (i) => (i.parameters as Record<string, unknown> | undefined)?.cinter === 1,
-      );
-      const maxCh = Math.max(...patterns.map(p => p.channels.length));
-      // .mod stores 8-bit PCM, so enhanced (16-bit) samples would be cut back; those songs save as .dbx.
-      const { holdsEnhancedSample } = await import('@lib/audio/enhanceAllSamples');
-      const enhancedCount = instruments.filter(holdsEnhancedSample).length;
-      if (srcFmt === 'MOD' && !isCinterSong && enhancedCount > 0) {
-        notify.info(`Saved as .dbx: ${enhancedCount} enhanced sample${enhancedCount === 1 ? '' : 's'} hold 16-bit audio that .mod would cut to 8-bit`, 6000);
-      } else if ((srcFmt === 'MOD' || isCinterSong) && !hasAnyConfirmedFormatViolation() && maxCh <= 4 && instruments.length <= 31) {
-        try {
-          const { downloadBytes } = await import('@lib/export/Cinter4ModSave');
-          if (isCinterSong) {
-            // Save = a re-loadable working file: full MOD with the Cinter voices
-            // RENDERED (not stripped), so it re-imports as audible, editable
-            // instruments. The tiny crunched .cinter4 is an Export, not a Save.
-            // Routed through the shared native-export router (cinterMode:'save').
-            const { exportNativeFile } = await import('@lib/export/moduleExportService');
-            const res = await exportNativeFile({ cinterMode: 'save' });
-            if (res) downloadBytes(res.data, res.filename);
-          } else {
-            const { exportModuleFile } = await import('@lib/export/moduleExportService');
-            const res = await exportModuleFile({
-              format: 'mod', moduleName: metadata.name || 'song', channelLimit: 4,
-            });
-            downloadBytes(new Uint8Array(await res.data.arrayBuffer()),
-              `${(metadata.name || 'song').replace(/[^a-zA-Z0-9._-]/g, '_')}.mod`);
-            res.warnings.forEach((w) => notify.warning(w));
-          }
-          notify.success(saved ? `Saved & exported ${isCinterSong ? 'Cinter ' : ''}.mod!` : `Exported .mod!`, 2000);
-          return;
-        } catch (e) {
-          console.warn('[Save] native .mod export failed, falling back to .dbx:', e);
-          notify.warning(`.mod not written (${e instanceof Error ? e.message : String(e)}); saving as .dbx`);
-        }
-      }
-
-      // Also download as .dbx file
-      exportSong({ prettify: true });
-
-      notify.success(saved ? 'Saved & downloaded!' : 'Downloaded!', 2000);
-    } catch (error) {
-      console.error('Failed to save:', error);
-      notify.error('Failed to save');
-    }
-  };
+  // Save reads the live stores itself (it also runs from the NavBar while this toolbar is unmounted).
+  const handleSave = () => saveSong();
 
   const pattern = patterns[currentPatternIndex];
   const patternLength = pattern?.length || 64;
@@ -661,7 +599,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
         title={isPlayingPattern ? 'Click: Restart pattern · Shift+click: Power off' : 'Play Pattern'}
         className="min-w-[88px]">Play Pattern</Button>
       <Button variant="ghost" size="sm" onClick={() => setShowFileBrowser(true)} disabled={isLoading} loading={isLoading}>Load</Button>
-      <Button variant="ghost" size="sm" onClick={handleSave} title="Save to browser & download .dbx (Ctrl+S)">Save</Button>
+      <Button variant="ghost" size="sm" onClick={handleSave} title="Save to browser & download in the song's own format, or .dbx (Ctrl+S)">Save</Button>
       <DropdownButton
         items={() => [
           { id: 'share', label: 'Share', title: 'Copy a link that opens this song', onClick: () => void shareCurrentSong() },

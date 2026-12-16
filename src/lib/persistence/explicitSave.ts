@@ -19,6 +19,8 @@
  */
 
 let explicitlySaved = false;
+/** The format the user picked in Save As for the current song (an Export dialog mode); null = Save picks it. */
+let saveAsFormat: string | null = null;
 
 /** Mark the current project as explicitly saved by the user. */
 export function markExplicitlySaved(): void { explicitlySaved = true; }
@@ -27,10 +29,16 @@ export function markExplicitlySaved(): void { explicitlySaved = true; }
  * Clear the flag. Called when loading external songs / files, so auto-save
  * never overwrites the user's saved project with a song loaded for playback.
  */
-export function clearExplicitlySaved(): void { explicitlySaved = false; }
+export function clearExplicitlySaved(): void { explicitlySaved = false; saveAsFormat = null; }
 
 /** Set the flag from a computed decision (e.g. postLoadFlags). */
 export function setExplicitlySaved(saved: boolean): void { explicitlySaved = saved; }
 
 /** Whether the current project has been explicitly saved at least once. */
 export function isExplicitlySaved(): boolean { return explicitlySaved; }
+
+/** Remember the Save As pick so later Saves write the same format; cleared with the flag on song load. */
+export function setSaveAsFormat(format: string | null): void { saveAsFormat = format; }
+
+/** The Save As pick for the current song, or null when Save chooses (native when it can, else .dbx). */
+export function getSaveAsFormat(): string | null { return saveAsFormat; }
