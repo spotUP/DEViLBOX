@@ -1,55 +1,19 @@
-# interface
+# Interface (adapted for DEViLBOX)
 
-the Furnace user interface is where the job gets done.
+The original Furnace manual describes the interface of the Furnace program: a docking workspace of windows (orders, pattern view, instrument editor and so on) with a menu bar. DEViLBOX does not copy that workspace. It plays and edits Furnace songs (.fur) inside its own tracker, using the DEViLBOX toolbar, pattern grid and instrument panels. The Furnace view (src/components/furnace/FurnaceView.tsx) adds a toolbar line (Subsong, Spd, Hz, Len, Pos, CH) and an "Order Matrix" panel.
 
-the default layout of Furnace is depicted below.
+## Pages in this section
 
-![interface](interface1.png)
+- UI components: not available as described (Furnace dock windows and color pickers); see that page for what carries over.
+- Keyboard shortcuts: Furnace shortcuts are not all available; see that page.
+- Menu bar: not available; DEViLBOX has its own toolbar and menus.
+- Orders: available as the Order Matrix.
+- Play/edit controls: partly available in the DEViLBOX toolbar.
+- Song information: partly available (Module Info dialog).
+- Subsongs: available as a Subsong drop-down.
+- Speed: values shown in the Furnace toolbar line.
+- Effect list window: not available.
 
-## general info
+## Windows listed in the original index that DEViLBOX does not have
 
-- [UI components](components.md): read first!
-- [global keyboard shortcuts](keyboard.md)
-- [menu bar](menu-bar.md)
-
-## primary windows
-
-- [orders](order-list.md)
-- [play/edit controls](play-edit-controls.md)
-- [instrument/wavetable/sample list](asset-list.md)
-- [song information](song-info.md)
-- [subsongs](subsongs.md)
-- [speed](speed.md)
-- [pattern view](../3-pattern/README.md)
-- [effect list window](effect-list-window.md)
-- [instrument editor](../4-instrument/README.md)
-- [wavetable editor](../5-wave/README.md)
-- [sample editor](../6-sample/README.md)
-
-## advanced topics
-
-- [song comments](../8-advanced/comments.md)
-- [channels](../8-advanced/channels.md)
-- [chip manager](../8-advanced/chip-manager.md)
-- [pattern manager](../8-advanced/pat-manager.md)
-- [mixer](../8-advanced/mixer.md)
-- [compatibility flags](../8-advanced/compat-flags.md)
-- [oscilloscope](../8-advanced/osc.md)
-- [oscilloscope (per channel)](../8-advanced/chanosc.md)
-- [oscilloscope (X-Y)](../8-advanced/xyosc.md)
-- [tuner](../8-advanced/tuner.md)
-- [spectrum](../8-advanced/spectrum.md)
-- [clock](../8-advanced/clock.md)
-- [grooves](../8-advanced/grooves.md)
-- [log viewer](../8-advanced/log-viewer.md)
-- [register view](../8-advanced/regview.md)
-- [statistics](../8-advanced/stats.md)
-- [memory composition](../8-advanced/memory-composition.md)
-
-## other topics
-
-- [piano/input pad](../8-advanced/piano.md)
-- [reference music player](../8-advanced/refPlayer.md)
-- [multi-ins setup](../8-advanced/multi-ins.md)
-- [backup management](backup.md)
-- [settings](settings.md)
+The original index also links to instrument/wavetable/sample list, song comments, channels, chip manager, pattern manager, mixer, compatibility flags, oscilloscopes, tuner, spectrum, clock, grooves, log viewer, register view, statistics, piano/input pad, reference music player, multi-ins setup, backup management and settings. These are Furnace windows. They were not confirmed in DEViLBOX under the same names, so treat them as not available unless a DEViLBOX page says otherwise. The one exception found in code is "Memory Composition", shown as a button for SNES songs in the Furnace view.
