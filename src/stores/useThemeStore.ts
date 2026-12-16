@@ -446,7 +446,11 @@ const applyTheme = (userTheme: Theme, selection: ThemeSelection = useThemeStore.
   const defaultSans = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif";
   const defaultMono = "'JetBrains Mono', 'SF Mono', 'Fira Code', 'Consolas', monospace";
   root.style.setProperty('--theme-font-sans', colors.fontFamily || defaultSans);
-  root.style.setProperty('--theme-font-mono', layers?.font?.family || colors.monoFontFamily || defaultMono);
+  const codeFont = layers?.font?.family || colors.monoFontFamily || defaultMono;
+  root.style.setProperty('--theme-font-code', codeFont);
+  // Modern (no format look on top) draws font-mono chrome labels in its proportional face; every other look keeps mono.
+  const proportionalLabels = theme === userTheme && userTheme.id === modernTheme.id;
+  root.style.setProperty('--theme-font-mono', proportionalLabels ? (colors.fontFamily || defaultSans) : codeFont);
   root.style.setProperty('--theme-font-size', colors.fontSize || '12px');
 
   // Theme-specific control styles
