@@ -198,7 +198,7 @@ Tick each doc with its commit hash.
 - [x] sonicArranger/ReadMe.txt (sonicArranger) no change: copyright notice and author ID list only
 - [x] sonicArranger/SonicArrangerEng.doc.txt (sonicArranger) rewritten 78781 -> 17851 bytes
 - [x] sonicArranger/SonicArrangerGer.doc.txt (sonicArranger) rewritten 92692 -> 22417 bytes
-- [ ] sonixMusicDriver/Sonix.doc.txt (sonixMusicDriver)
+- [x] sonixMusicDriver/Sonix.doc.txt (sonixMusicDriver) rewritten 8215 -> 5589 bytes (batch 26); unverified: editor control labels, export menu
 - [ ] soundFactory/Kurzinfo.doc.txt (soundFactory)
 - [ ] soundFactory/snr.doc.txt (soundFactory)
 - [ ] soundMaster/soundMaster.md.txt (soundMaster)
