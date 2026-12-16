@@ -95,7 +95,7 @@ function extractIO808Params(config: InstrumentConfig): Partial<IO808Params> {
  */
 export function createIO808Instrument(config: InstrumentConfig): Tone.ToneAudioNode {
   const audioCtx = Tone.getContext().rawContext as AudioContext;
-  const volumeDb = getNormalizedVolume('DrumMachine', config.volume);
+  const volumeDb = getNormalizedVolume('TR808', config.volume);
 
   // Tone.Gain as bridge — its .input IS a native GainNode that IO808 can connect to
   const bridgeGain = new Tone.Gain(1);

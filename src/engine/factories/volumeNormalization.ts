@@ -26,6 +26,11 @@ export const VOLUME_NORMALIZATION_OFFSETS: Record<string, number> = {
   'ChipSynth': 4,        // Measured: -8.9dB → target -10dB
   'Organ': 3,            // Measured: -10.3dB → on target
   'DrumMachine': 18,     // Measured 2026-02-05: peak -18.4dB at offset 10 → need +8dB delta
+  // TR909/TR808 synth the real circuits at full scale, unlike the Tone.js DrumMachine above (they once
+  // borrowed its +18, which put a 909 kick at +19 dBFS). Measured 2026-12-16, kick at velocity 1, volume 0 dB:
+  // TR909 peak +0.6 dBFS, TR808 peak -2.9 dBFS; offsets land both near DrumMachine's -10.4 dBFS at the default -12.
+  'TR909': 1,
+  'TR808': 4,
   // MAME/WASM synths - CAUTION: test runner can't measure these (WASM doesn't init in test)
   // These offsets are GUESSES. Only Dexed reliably inits in test environment.
   'MdaEPiano': 6,        // Initial estimate — Rhodes is naturally quiet

@@ -83,7 +83,7 @@ function extractTR909Params(config: InstrumentConfig): Partial<TR909Params> {
  */
 export function createTR909Instrument(config: InstrumentConfig): Tone.ToneAudioNode {
   const audioCtx = Tone.getContext().rawContext as AudioContext;
-  const volumeDb = getNormalizedVolume('DrumMachine', config.volume);
+  const volumeDb = getNormalizedVolume('TR909', config.volume);
 
   // Tone.Gain as bridge — its .input IS a native GainNode that TR909 can connect to
   const bridgeGain = new Tone.Gain(1);
