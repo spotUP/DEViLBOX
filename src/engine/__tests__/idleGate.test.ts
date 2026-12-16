@@ -9,7 +9,8 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-type Proc = { port: { onmessage: ((e: { data: unknown }) => void) | null }; process(i: Float32Array[][], o: Float32Array[][]): boolean; dsp: number; tail: number };
+type Listener = (e: { data: unknown }) => void;
+type Proc = { port: { onmessage: Listener | null; send(data: unknown): void }; process(i: Float32Array[][], o: Float32Array[][]): boolean; dsp: number; tail: number };
 const registered = new Map<string, new () => Proc>();
 const posted: unknown[] = [];
 
@@ -20,7 +21,13 @@ beforeAll(() => {
   new Function(readFileSync(resolve(__dirname, '../../../public/worklets/idle-gate.js'), 'utf8'))();
   // An echo-like effect: copies input to output, plus a decaying tail.
   class Echo {
-    port = { onmessage: null as ((e: { data: unknown }) => void) | null };
+    // A MessagePort delivers a message to onmessage and to every listener.
+    port = {
+      onmessage: null as Listener | null,
+      listeners: [] as Listener[],
+      addEventListener(_: 'message', l: Listener) { this.listeners.push(l); },
+      send(data: unknown) { this.onmessage?.({ data }); this.listeners.forEach((l) => l({ data })); },
+    };
     dsp = 0; tail = 0;
     constructor() { this.port.onmessage = () => { this.tail = 0.5; }; }
     process(i: Float32Array[][], o: Float32Array[][]) {
@@ -74,6 +81,20 @@ describe('the effect idle gate', () => {
     const self = p as unknown as { tail: number };
     for (let q = 0; q < 1000; q++) { self.tail = 1; run(p, 1); }
     expect(p.dsp).toBe(1000);
+  });
+
+  it('stops a disposed processor for good, gated or not (leaked EQ8 bands, 2026-12-16)', () => {
+    for (const name of ['re201-processor', 'tfmx-processor']) {
+      const p = new (registered.get(name)!)();
+      expect(p.process([[new Float32Array(128)]], [[new Float32Array(128)]]), name).toBe(true);
+      p.port.send({ type: 'param' });
+      expect(p.process([[new Float32Array(128)]], [[new Float32Array(128)]]), name).toBe(true);
+      const dsp = p.dsp;
+      p.port.send({ type: 'dispose' });
+      // Repeated rebuilds: each disposed node must stop, or they pile up on the audio thread.
+      for (let q = 0; q < 10; q++) expect(p.process([[new Float32Array(128).fill(0.3)]], [[new Float32Array(128)]]), name).toBe(false);
+      expect(p.dsp, name).toBe(dsp);
+    }
   });
 
   it('leaves processors outside the list alone', () => {

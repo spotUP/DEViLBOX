@@ -49,11 +49,38 @@ if (!globalThis.__dbxIdleGate) {
     for (const port of outputs) for (const ch of port) ch.fill(0);
   };
 
-  const originalRegister = globalThis.registerProcessor;
-  globalThis.registerProcessor = function (name, cls) {
-    if (!GATED.has(name) || typeof cls?.prototype?.process !== 'function') {
-      return originalRegister.call(this, name, cls);
+  /**
+   * Every processor stops for good once its node is disposed. Most processors
+   * free their WASM on { type: 'dispose' } but keep returning true from
+   * process(), and the browser calls a processor that returns true every
+   * quantum for as long as it lives, connected or not: each master-chain
+   * rebuild left its old EQ8 bands running (14 -> 50 eq8-processor instances
+   * after six effect toggles, measured 2026-12-16). Returning false lets the
+   * browser drop the node once nothing references it.
+   */
+  const stopOnDispose = (cls) => {
+    const process = cls.prototype.process;
+    class Disposable extends cls {
+      constructor(...args) {
+        super(...args);
+        this.port.addEventListener('message', (e) => {
+          const d = e.data;
+          if (d && (d.type === 'dispose' || d.cmd === 'dispose')) this.__disposed = true;
+        });
+      }
     }
+    Disposable.prototype.process = function (inputs, outputs, parameters) {
+      if (this.__disposed) return false;
+      return process.call(this, inputs, outputs, parameters);
+    };
+    return Disposable;
+  };
+
+  const originalRegister = globalThis.registerProcessor;
+  globalThis.registerProcessor = function (name, rawCls) {
+    if (typeof rawCls?.prototype?.process !== 'function') return originalRegister.call(this, name, rawCls);
+    const cls = stopOnDispose(rawCls);
+    if (!GATED.has(name)) return originalRegister.call(this, name, cls);
     const process = cls.prototype.process;
     class Gated extends cls {
       constructor(...args) {
