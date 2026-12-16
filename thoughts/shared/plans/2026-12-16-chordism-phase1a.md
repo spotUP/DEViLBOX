@@ -231,3 +231,21 @@ Read names from the engine at runtime; nothing copied into TypeScript.
    the GPL-v3 combined build; recorded in `upstream/README.md`.
 5. The upstream render guard (`guard_fade`, CPU overload tail fade) is compiled out under PLAT_HOST; a heavy preset
    at 16 voices could overrun a worklet quantum on slow machines. Measure in 1b.
+
+## Phase 1b
+
+Standalone note-playable Chordism instrument, not tied to any format.
+
+- Worklet `public/chordism/Chordism.worklet.js` (Braids pattern, frame-timed note queue). One module instance per node; the shim engine is static, so no handle.
+- `src/engine/chordism/`: `chordismParams.ts` (131 param defs, groups, upstream choice labels, voice masks), `chordismPresets.ts` (reads the 57 factory presets from a main-thread wasm instance), `ChordismSynth.ts`.
+- Editor `src/components/instruments/controls/ChordismControls.tsx`: preset dropdown, grouped Knob/Toggle/CustomSelect, credit to Charles Vestal (fm1-chordism, MPL-2.0). No hardware branding.
+- Registered at every Braids point (SynthType, defaults, plugin list, store, ToneEngine, factories, editor routers).
+- No shim change, so no recompile.
+
+Open items:
+- Volume offset `Chordism: 4` in volumeNormalization.ts is an estimate and has not been measured.
+- chd_midi / CC / MIDI clock are not exported from the shim, so there is no MIDI clock sync for the arpeggiator.
+- The vitest file passes (param table vs WASM, 57 presets). It caught two table errors: chord_spread default 5000, arp_hold is On/Off.
+- The browser MCP check was not done (tool budget).
+- No NKS parameter map.
+- The labels Morph LFO and Pan Morph LFO for the lm/pm LFOs are inferred from the param names.

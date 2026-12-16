@@ -148,6 +148,16 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
     icon: 'Waves',
     color: 'text-accent-highlight',
   },
+  Chordism: {
+    type: 'Chordism',
+    categories: ['juce-synths'],
+    name: 'Chordism (Chord Synth)',
+    shortName: 'Chordism',
+    description: 'Chord synth: one key plays a four-voice chord, scales, morph, filter, delay, reverb, arpeggiator, 57 factory presets',
+    bestFor: ['Chords', 'Pads', 'Arpeggios', 'Stabs'],
+    icon: 'Music',
+    color: 'text-accent-highlight',
+  },
   ToneAM: {
     type: 'ToneAM',
     categories: ['lead', 'juce-synths'],

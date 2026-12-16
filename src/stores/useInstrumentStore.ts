@@ -653,6 +653,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
         updates.mdaJX10 ||
         updates.mdaDX10 ||
         updates.braids ||
+        updates.chordism ||
         updates.amsynth ||
         updates.raffo ||
         updates.calfMono ||
@@ -961,7 +962,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
 
             // Zynthian WASM synths — all use DevilboxSynth.applyConfig() pattern
             const zynthianConfigMap: Record<string, string> = {
-              MdaEPiano: 'mdaEPiano', MdaJX10: 'mdaJX10', MdaDX10: 'mdaDX10', Braids: 'braids',
+              MdaEPiano: 'mdaEPiano', MdaJX10: 'mdaJX10', MdaDX10: 'mdaDX10', Braids: 'braids', Chordism: 'chordism',
               Amsynth: 'amsynth', RaffoSynth: 'raffo', CalfMono: 'calfMono',
               SetBfree: 'setbfree', SynthV1: 'synthv1', Monique: 'monique', VL1: 'vl1',
               TalNoizeMaker: 'talNoizeMaker', Aeolus: 'aeolus', FluidSynth: 'fluidsynth',
@@ -1106,7 +1107,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
         // full WASM rebuild. Only invalidate when synthType actually changes or preset loads.
         const updatedInst = get().instruments.find((inst) => inst.id === id);
         const applyConfigSynthTypes = [
-          'MdaEPiano', 'MdaJX10', 'MdaDX10', 'Braids', 'Amsynth', 'RaffoSynth', 'CalfMono',
+          'MdaEPiano', 'MdaJX10', 'MdaDX10', 'Braids', 'Chordism', 'Amsynth', 'RaffoSynth', 'CalfMono',
           'SetBfree', 'SynthV1', 'Monique', 'VL1', 'TalNoizeMaker', 'Aeolus',
           'FluidSynth', 'Sfizz',
           'TunefishSynth', 'OidosSynth', 'WaveSabreSynth', 'OpenWurli', 'ReRebirth303', 'ReRebirth808', 'ReRebirth909', 'OPL3', 'DX7',
@@ -1298,7 +1299,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
         // Zynthian synths
         else {
           const zynthianConfigMap: Record<string, string> = {
-            MdaEPiano: 'mdaEPiano', MdaJX10: 'mdaJX10', MdaDX10: 'mdaDX10', Braids: 'braids',
+            MdaEPiano: 'mdaEPiano', MdaJX10: 'mdaJX10', MdaDX10: 'mdaDX10', Braids: 'braids', Chordism: 'chordism',
             Amsynth: 'amsynth', RaffoSynth: 'raffo', CalfMono: 'calfMono',
             SetBfree: 'setbfree', SynthV1: 'synthv1', Monique: 'monique', VL1: 'vl1',
             TalNoizeMaker: 'talNoizeMaker', Aeolus: 'aeolus', FluidSynth: 'fluidsynth',

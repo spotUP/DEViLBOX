@@ -25,6 +25,7 @@ import { DEFAULT_MDA_EPIANO } from '@engine/mda-epiano/MdaEPianoSynth';
 import { DEFAULT_MDA_JX10 } from '@engine/mda-jx10/MdaJX10Synth';
 import { DEFAULT_MDA_DX10 } from '@engine/mda-dx10/MdaDX10Synth';
 import { DEFAULT_BRAIDS } from '@engine/braids/BraidsSynth';
+import { DEFAULT_CHORDISM } from '@engine/chordism/chordismParams';
 import { DEFAULT_AMSYNTH } from '@engine/amsynth/AMSynthSynth';
 import { DEFAULT_RAFFO } from '@engine/raffo/RaffoSynth';
 import { DEFAULT_CALF_MONO } from '@engine/calf-mono/CalfMonoSynth';
@@ -98,6 +99,9 @@ const MdaDX10Controls = lazy(() =>
 );
 const BraidsControls = lazy(() =>
   import('@components/instruments/controls/BraidsControls').then(m => ({ default: m.BraidsControls }))
+);
+const ChordismControls = lazy(() =>
+  import('@components/instruments/controls/ChordismControls').then(m => ({ default: m.ChordismControls }))
 );
 const AMSynthControls = lazy(() =>
   import('@components/instruments/controls/AMSynthControls').then(m => ({ default: m.AMSynthControls }))
@@ -393,6 +397,10 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
       return <MdaDX10Controls config={cfg} onChange={(u) => onUpdate({ mdaDX10: { ...cfg, ...u } })} />;
     }
 
+    if (synthType === 'Chordism') {
+      const cfg = { ...DEFAULT_CHORDISM, ...(instrument.chordism || {}) };
+      return <ChordismControls config={cfg} onChange={(u) => onUpdate({ chordism: { ...cfg, ...u } })} />;
+    }
     // ── Braids (macro oscillator) ───────────────────────────
     if (synthType === 'Braids') {
       const cfg = { ...DEFAULT_BRAIDS, ...(instrument.braids || {}) };

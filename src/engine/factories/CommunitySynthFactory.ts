@@ -41,6 +41,7 @@ import { MdaEPianoSynth } from '../mda-epiano/MdaEPianoSynth';
 import { MdaJX10Synth } from '../mda-jx10/MdaJX10Synth';
 import { MdaDX10Synth } from '../mda-dx10/MdaDX10Synth';
 import { BraidsSynth } from '../braids/BraidsSynth';
+import { ChordismSynth } from '../chordism/ChordismSynth';
 import { AMSynthSynth } from '../amsynth/AMSynthSynth';
 import { RaffoSynthEngine } from '../raffo/RaffoSynth';
 import { CalfMonoSynthImpl } from '../calf-mono/CalfMonoSynth';
@@ -917,6 +918,15 @@ export function createBraids(config: InstrumentConfig): Tone.ToneAudioNode {
 
   synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('Braids', config.volume));
 
+  return synth as unknown as Tone.ToneAudioNode;
+}
+
+/**
+ * Create Chordism chord synth (four-voice chords, WASM; one module per instrument)
+ */
+export function createChordism(config: InstrumentConfig): Tone.ToneAudioNode {
+  const synth = new ChordismSynth(config.chordism || {});
+  synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('Chordism', config.volume));
   return synth as unknown as Tone.ToneAudioNode;
 }
 
