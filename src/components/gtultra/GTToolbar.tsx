@@ -54,7 +54,6 @@ const ViewModeSwitch: React.FC = () => {
 };
 
 export const GTToolbar: React.FC<{ width?: number; height?: number }> = () => {
-  const songName = useGTUltraStore((s) => s.songName);
   const songAuthor = useGTUltraStore((s) => s.songAuthor);
   const sidCount = useGTUltraStore((s) => s.sidCount);
   const sidModel = useGTUltraStore((s) => s.sidModel);
@@ -97,16 +96,15 @@ export const GTToolbar: React.FC<{ width?: number; height?: number }> = () => {
 
       <div className="w-px h-5 bg-ft2-border mx-0.5" />
 
-      {/* Position (the FT2 panel's Position follows the playing order position) and row */}
-      <span className="text-ft2-textDim" data-testid="gt-play-pos">
-        {!ft2PanelShown && <>Pos:<span className="text-ft2-text">{playbackPos.position.toString(16).toUpperCase().padStart(2, '0')}</span>{' '}</>}
-        Row:<span className="text-ft2-text">{playbackPos.row.toString(16).toUpperCase().padStart(2, '0')}</span>
-      </span>
+      {/* Position and row: the FT2 panel shows both (Position, Row input); this readout is only for where TrackerView leaves it out. */}
+      {!ft2PanelShown && (
+        <span className="text-ft2-textDim" data-testid="gt-play-pos">
+          Pos:<span className="text-ft2-text">{playbackPos.position.toString(16).toUpperCase().padStart(2, '0')}</span>{' '}
+          Row:<span className="text-ft2-text">{playbackPos.row.toString(16).toUpperCase().padStart(2, '0')}</span>
+        </span>
+      )}
 
-      {/* Song info */}
-      <span className="text-ft2-highlight font-bold max-w-[160px] truncate" title={songName}>
-        {songName || 'Untitled'}
-      </span>
+      {/* Song name lives in the project tab; only the author stays here. */}
       {songAuthor && <span className="text-ft2-textDim">by {songAuthor}</span>}
 
       <div className="flex-1" />

@@ -7,8 +7,9 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import { GTToolbar } from '../GTToolbar';
-import { useGTUltraStore } from '@/stores/useGTUltraStore';
+import { useGTUltraStore, gtDisplayRow } from '@/stores/useGTUltraStore';
 import { useUIStore } from '@/stores/useUIStore';
+
 
 describe('GT Ultra toolbar beside the FT2 panel', () => {
   afterEach(() => {
@@ -17,17 +18,18 @@ describe('GT Ultra toolbar beside the FT2 panel', () => {
     useGTUltraStore.setState({ viewMode: 'pro' });
   });
 
-  it('Pro mode: no Pos (the FT2 panel shows Position); Row stays', () => {
-    useGTUltraStore.setState({ viewMode: 'pro' });
-    render(<GTToolbar />);
-    expect(screen.getByTestId('gt-play-pos').textContent).not.toContain('Pos:');
-    expect(screen.getByTestId('gt-play-pos').textContent).toContain('Row:');
+  it('Pro mode: no Pos/Row readout (the FT2 panel has Position and a Row input) and no song name (the tab shows it)', () => {
+    useGTUltraStore.setState({ viewMode: 'pro', songName: 'Commando' });
+    const { container } = render(<GTToolbar />);
+    expect(screen.queryByTestId('gt-play-pos')).toBeNull();
+    expect(container.textContent).not.toMatch(/Commando|Untitled/);
   });
 
   it('DAW mode has no FT2 panel: Pos shows', () => {
     useGTUltraStore.setState({ viewMode: 'daw' });
     render(<GTToolbar />);
     expect(screen.getByTestId('gt-play-pos').textContent).toContain('Pos:');
+    expect(screen.getByTestId('gt-play-pos').textContent).toContain('Row:');
   });
 
   it('editor fullscreen hides the FT2 panel: Pos shows', () => {
@@ -86,5 +88,13 @@ describe('GT pattern length follows the loaded song', () => {
     gt().updatePlaybackPos({ position: 0 });
     gt().setCursor({ channel: 1 });
     expect(gt().patternLength).toBe(63);
+  });
+});
+
+describe('FT2 panel Row input reads the GT row', () => {
+  it('shows the cursor row when stopped and the playing row during playback', () => {
+    const cursor = { channel: 0, row: 7, column: 0, digit: 0 };
+    expect(gtDisplayRow({ playing: false, playbackPos: { row: 3, position: 0, songPos: 0 }, cursor })).toBe(7);
+    expect(gtDisplayRow({ playing: true, playbackPos: { row: 3, position: 0, songPos: 0 }, cursor })).toBe(3);
   });
 });

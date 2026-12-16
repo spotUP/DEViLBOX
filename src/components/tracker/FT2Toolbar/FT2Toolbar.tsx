@@ -31,7 +31,7 @@ import { getTrackerReplayer } from '@engine/TrackerReplayer';
 import { getTrackerScratchController } from '@engine/TrackerScratchController';
 import { computePlayButtonAction } from '@/lib/tracker/playbackButtonAction';
 import { useFormatStore } from '@stores/useFormatStore';
-import { useGTUltraStore } from '@stores/useGTUltraStore';
+import { useGTUltraStore, gtDisplayRow } from '@stores/useGTUltraStore';
 import { setFormatPlaybackPlaying, resetFormatPlaybackState } from '@engine/FormatPlaybackState';
 import { gtUltraTogglePlay } from '@engine/gtultra/gtUltraTransport';
 import { useWasmPositionStore } from '@stores/useWasmPositionStore';
@@ -173,6 +173,8 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
   const editorMode = useFormatStore((s) => s.editorMode);
   const gtPlaying = useGTUltraStore((s) => s.playing);
   const gtOrderData = useGTUltraStore((s) => s.orderData);
+  const gtRow = useGTUltraStore(gtDisplayRow);
+  const gtLastRowIndex = useGTUltraStore((s) => s.patternLength);
   // An editor with its own transport (GoatTracker Ultra) plays from its own store.
   const ownTransport = editorOfMode(editorMode)?.transport === 'own';
 
@@ -751,6 +753,11 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
                     ]}
                   />
                 </div>
+                {ownTransport && (
+                  <div className="ft2-section ft2-col-3">
+                    <FT2NumericInput label="Row" value={gtRow} onChange={(row) => useGTUltraStore.getState().setCursor({ row })} min={0} max={gtLastRowIndex} />
+                  </div>
+                )}
                 <div className="ft2-section ft2-col-4">
                   <FT2NumericInput label="Edit Step" value={editStep} onChange={setEditStep} min={0} max={16} />
                 </div>

@@ -271,6 +271,11 @@ export function gtLastRow(s: Pick<GTUltraState, 'orderData' | 'patternData' | 'c
   return len ? len - 1 : s.patternLength;
 }
 
+/** Row the GT editor shows: the playing row during playback, else the cursor row. */
+export function gtDisplayRow(s: Pick<GTUltraState, 'playing' | 'playbackPos' | 'cursor'>): number {
+  return s.playing ? s.playbackPos.row : s.cursor.row;
+}
+
 /** Patterns requested after an edit (refreshPatternData), not by a song load (refreshAllPatterns). */
 const editedPatterns = new Set<number>();
 /** True once for the engine echo of an edited pattern. */
