@@ -1,0 +1,13 @@
+Mini-Tone open firmware, TB303 engine
+https://github.com/eldontyrellcorp/Mini-Tone
+Commit 6803c6c29e3402fcc0c4af7c2050df987d9b66b5, vendored verbatim:
+  eng_tb303.c  Copyright (C) 2026 Stephane Schmitz, GPL-3.0-only
+  dsp.c        Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hugelton Instruments, GPL-3.0-only
+Licence: GPL-3.0 (LICENSE in this directory).
+
+DEViLBOX uses the voice only. The firmware's sequencer, patterns and effect sends stay
+unused: the tracker is the sequencer. The shim (src/minitone303_shim.c) supplies the
+types of core.h the engine reads, builds the tables of tools/gen_tables.py at the
+AudioContext rate (the firmware builds them for 44100 Hz), and plays the voice the way
+the firmware's voice.c does: ADSR at the control rate (32 samples), accent at velocity
+above 110, legato notes glide (~45 ms, or GLIDE) with no new envelope.
