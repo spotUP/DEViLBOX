@@ -191,14 +191,16 @@ function filterProgram(base: number, depth: number, decayMs: number, resonance: 
 /** LMan's Acid and Acid Accent share one envelope, AD $00 SR $E4: instant attack, sustain 14. His accent is the filter peak only. */
 export const SID303_ADSR = { normal: { ad: 0x00, sr: 0xe4 }, accent: { ad: 0x00, sr: 0xe4 } } as const;
 /** DevilSID (engine 2) voice-page offsets, gtultra-wasm/src/devilsid/devilsid.h. */
-const DSID_EXT_VOICE_BASE = 0x200, DSID_FILT_TYPE = 0x01, DSID_ENV_DEPTH = 0x11, DSID_MENV_D = 0x16, DSID_ACCENT_AMOUNT = 0x1a, DSID_GLIDE_TIME = 0x1f;
+const DSID_EXT_VOICE_BASE = 0x200, DSID_FILT_TYPE = 0x01, DSID_ENV_DEPTH = 0x11, DSID_MENV_D = 0x16, DSID_ACCENT_AMOUNT = 0x1a, DSID_ACCENT_DECAY = 0x1b, DSID_GLIDE_TIME = 0x1f;
 /** DevilSID time register for a time in ms: time(v) = 1 ms * 4000^(v/255). */
 export const devilsidTimeRegister = (ms: number) => Math.round(Math.max(0, Math.min(255, (255 * Math.log(Math.max(1, ms))) / Math.log(4000))));
 /** Note flags per slot (+0 normal, +1 accent, +2 normal held, +3 accent held): bit 7 marks a 303 slot, bit 0 accent, bit 1
  *  slide (a held note glides into the tone-portamento note after it). */
 export const DEVILSID_SLOT_FLAGS = [0x80, 0x81, 0x82, 0x83] as const;
-/** Octaves of cutoff sweep at full Env Mod / Accent on the DevilSID envelope. */
-const DEVILSID_MAX_OCTAVES = 6;
+/** Cutoff register to Hz as the DevilSID host plays it: sid3host.c fcToHz straight line (fc11 = reg << 3, no curve set). */
+const devilsidCutoffHz = (reg: number) => 30 + Math.max(0, Math.min(255, reg)) * 8 * 5.8;
+/** Sweep from register `from` to `to` in the chip's ENV_DEPTH / ACCENT_AMOUNT units (sixteenths of an octave). */
+const devilsidSweep = (from: number, to: number) => Math.min(127, Math.round(Math.log2(devilsidCutoffHz(to) / devilsidCutoffHz(from)) * 16));
 
 /**
  * One compiler for every engine. Engines 0 (reSID) and 1 (SID3) get the GT filter-program envelope. Engine 2 (DevilSID)
@@ -239,14 +241,18 @@ export function compileSid303(cfg: Sid303Config, model: SidChipModel, voiceMask 
     slideSpeed: Math.min(0x7fff, Math.round(octave / slideFrames)),
   };
   if (hw) {
-    const sixteenths = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * DEVILSID_MAX_OCTAVES * 16);
+    // Same sweep as the SID engines' filter program: peak base + env depth, accent adds its depth on top of that peak.
+    const peak = base + sid303DepthRegisters(cfg.envMod);
+    const envDepth = devilsidSweep(base, peak), accentAmount = devilsidSweep(peak, peak + sid303DepthRegisters(cfg.accent));
     const writes: Array<[number, number]> = [];
     for (let v = 0; v < 3; v++) {
       if (!(voiceMask & (1 << v))) continue;
       const page = DSID_EXT_VOICE_BASE + v * 64;
-      writes.push([page + DSID_FILT_TYPE, cfg.filterType ?? DEVILSID_DEFAULT_FILTER_TYPE], [page + DSID_ENV_DEPTH, sixteenths(cfg.envMod)],
-        [page + DSID_MENV_D, devilsidTimeRegister(decayMs)], [page + DSID_ACCENT_AMOUNT, sixteenths(cfg.accent)],
-        [page + DSID_GLIDE_TIME, devilsidTimeRegister(2 + 160 * cfg.slideTime)]);
+      writes.push([page + DSID_FILT_TYPE, cfg.filterType ?? DEVILSID_DEFAULT_FILTER_TYPE], [page + DSID_ENV_DEPTH, envDepth],
+        [page + DSID_MENV_D, devilsidTimeRegister(decayMs)], [page + DSID_ACCENT_AMOUNT, accentAmount],
+        [page + DSID_GLIDE_TIME, devilsidTimeRegister(2 + 160 * cfg.slideTime)],
+        // Devil Fish Accent Decay; 0 = the chip uses MENV_D
+        [page + DSID_ACCENT_DECAY, cfg.devilFish ? devilsidTimeRegister(sid303DecayMs(cfg.devilFish.accentDecay)) : 0]);
     }
     patch.devil = { writes, flags: [...DEVILSID_SLOT_FLAGS] };
   }

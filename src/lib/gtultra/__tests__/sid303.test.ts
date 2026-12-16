@@ -91,4 +91,11 @@ describe('SID 303 on DevilSID (engine 2)', () => {
     expect(reg(0x1f)).toBeGreaterThan(0); // GLIDE_TIME
     expect(p.voices[0].filter.left).toEqual(p.voices[1].filter.left);
   });
+
+  it('engine 2 sweeps the same octaves as the SID engines (default patch: base 1, peak 26, accent peak 42)', () => {
+    const reg = (off: number) => compileSid303(DEFAULT_SID303, 1, 1, 50, 2).devil?.writes.find(([a]) => a === 0x200 + off)?.[1];
+    const hz = (r: number) => 30 + r * 8 * 5.8; // sid3host.c fcToHz
+    expect(reg(0x11)).toBe(Math.round(Math.log2(hz(26) / hz(1)) * 16)); // ENV_DEPTH, 4 octaves
+    expect(reg(0x1a)).toBe(Math.round(Math.log2(hz(42) / hz(26)) * 16)); // ACCENT_AMOUNT on top of the peak
+  });
 });
