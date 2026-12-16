@@ -9,7 +9,7 @@ import { useState, useCallback, useMemo } from 'react';
 import { useTrackerStore } from '../stores/useTrackerStore';
 import type { TrackerCell } from '@typedefs/tracker';
 import { xmNoteToString, stringNoteToXM } from '@/lib/xmConversions';
-import { cellHasTd3Flag, td3FlagToggle } from '@engine/td3Step';
+import { cellHasTd3Flag, td3FlagToggle, TD3_FLAG_KEYS, TD3_FLAG_TIE, type Td3FlagKey } from '@engine/td3Step';
 
 // Note names for the grid (one octave)
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
@@ -19,7 +19,7 @@ export interface GridStep {
   octaveShift: number;       // -1, 0, or 1 (relative to base octave like db303)
   accent: boolean;           // Louder note, filter opens more
   slide: boolean;            // Glide pitch from previous note (no envelope retrigger)
-  tie: boolean;              // Note sustains from previous step
+  tie: boolean;              // Note sustains from previous step (previous row carries TD-3 command 5; this row's own note is not played)
   mute: boolean;             // TT-303: Silent step (data preserved)
   hammer: boolean;           // TT-303: Legato without pitch glide
   velocity: number;          // 0-127 (MIDI velocity)
@@ -114,24 +114,12 @@ export function trackerCellsToGrid(cells: TrackerCell[], baseOctave: number, max
 
     const parsed = parseTrackerNote(cell.note, baseOctave);
 
-    // Tie detection: check if current note is the same as the previous note
-    // A tie means the note sustains from the previous step without retriggering
-    let isTie = false;
-    if (i > 0 && parsed && cells[i - 1]) {
-      const prevParsed = parseTrackerNote(cells[i - 1].note, baseOctave);
-      if (prevParsed &&
-          prevParsed.noteIndex === parsed.noteIndex &&
-          prevParsed.octaveShift === parsed.octaveShift) {
-        isTie = true;
-      }
-    }
-
     steps.push({
       noteIndex: parsed?.noteIndex ?? null,
       octaveShift: parsed?.octaveShift ?? 0,
       accent: cellHasTd3Flag(cell, 1),
       slide: cellHasTd3Flag(cell, 2),
-      tie: isTie,
+      tie: i > 0 && cellHasTd3Flag(cells[i - 1], TD3_FLAG_TIE),
       mute: cellHasTd3Flag(cell, 3),    // TT-303 mute flag
       hammer: cellHasTd3Flag(cell, 4),  // TT-303 hammer flag
       velocity: cell.volume ?? 100, // Convert volume (0-64) to velocity (0-127) - or use as-is if already MIDI velocity
@@ -159,7 +147,7 @@ export function gridToTrackerCells(pattern: GridPattern, instrumentId: number = 
     let note = gridStepToTrackerNote(step, pattern.baseOctave);
     
     // DB303 behavior: REST after a gated note releases immediately
-    if (!hasNote && lastGatedStepIndex >= 0) {
+    if (!hasNote && !step.tie && lastGatedStepIndex >= 0) {
       note = 97; // Note-off
     }
     
@@ -172,11 +160,16 @@ export function gridToTrackerCells(pattern: GridPattern, instrumentId: number = 
     const volumeValue = hasNote ? Math.round((step.velocity / 127) * 64) : 0;
     const volume = hasNote ? 0x10 + volumeValue : 0;
 
-    // Encode flags 1=accent, 2=slide, 3=mute, 4=hammer, one column each (flag1..flag4)
-    const flag1 = step.accent ? 1 : undefined;
-    const flag2 = step.slide ? 2 : undefined;
-    const flag3 = step.mute ? 3 : undefined;
-    const flag4 = step.hammer ? 4 : undefined;
+    // Each command in its own column (accent flag1, slide flag2, mute flag3, hammer flag4), tie
+    // (5) in the first free one. A row holds 5 when the NEXT step is tied (TD3PatternLoader convention).
+    const flags: Partial<Record<Td3FlagKey, number>> = {};
+    const commands = [step.accent && 1, step.slide && 2, step.mute && 3, step.hammer && 4, pattern.steps[index + 1]?.tie && TD3_FLAG_TIE];
+    commands.forEach((c, i) => {
+      if (!c) return;
+      const key = TD3_FLAG_KEYS[i] !== undefined && flags[TD3_FLAG_KEYS[i]] === undefined ? TD3_FLAG_KEYS[i] : TD3_FLAG_KEYS.find((k) => flags[k] === undefined);
+      if (key) flags[key] = c;
+    });
+    const { flag1, flag2, flag3, flag4 } = flags;
 
     return {
       note,
