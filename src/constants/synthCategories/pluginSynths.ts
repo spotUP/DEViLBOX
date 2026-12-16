@@ -178,6 +178,16 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
     icon: 'Zap',
     color: 'text-accent-highlight',
   },
+  DfdAcid: {
+    type: 'DfdAcid',
+    categories: ['open-firmware'],
+    name: 'DFD Acid Engine',
+    shortName: 'DFD Acid',
+    description: 'DFD ACID ENGINE by drophlex: a 303-style voice with three characters (Acid, Dirty, Fidget), overdrive, filth folder, growl formants and its own effects rack',
+    bestFor: ['Acid lines', 'Dirty bass', 'Rave stabs'],
+    icon: 'Zap',
+    color: 'text-accent-highlight',
+  },
   Fm1Amb: {
     type: 'Fm1Amb',
     categories: ['open-firmware'],

@@ -101,6 +101,7 @@ import {
   createLace,
   createTulle,
   createBass303,
+  createDfdAcid,
   createChordism,
   createMonk,
   createFm1Dub,
@@ -462,6 +463,9 @@ export class InstrumentFactory {
         break;
       case 'Bass303':
         instrument = createBass303(config);
+        break;
+      case 'DfdAcid':
+        instrument = createDfdAcid(config);
         break;
       case 'Amsynth':
         instrument = createAmsynth(config);

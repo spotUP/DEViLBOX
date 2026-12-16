@@ -44,6 +44,7 @@ import { BraidsSynth } from '../braids/BraidsSynth';
 import { LaceSynth } from '../lace/LaceSynth';
 import { TulleSynth } from '../tulle/TulleSynth';
 import { Bass303Synth } from '../bass303/Bass303Synth';
+import { DfdAcidSynth } from '../dfd-acid/DfdAcidSynth';
 import { ChordismSynth } from '../chordism/ChordismSynth';
 import { MonkSynth } from '../monk/MonkSynth';
 import { Fm1DubSynth } from '../fm1dub/Fm1DubSynth';
@@ -952,6 +953,11 @@ export function createTulle(config: InstrumentConfig): Tone.ToneAudioNode {
 export function createBass303(config: InstrumentConfig): Tone.ToneAudioNode {
   const synth = new Bass303Synth(config.bass303 || {});
   synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('Bass303', config.volume));
+  return synth as unknown as Tone.ToneAudioNode;
+}
+export function createDfdAcid(config: InstrumentConfig): Tone.ToneAudioNode {
+  const synth = new DfdAcidSynth(config.dfdAcid || {});
+  synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('DfdAcid', config.volume));
   return synth as unknown as Tone.ToneAudioNode;
 }
 

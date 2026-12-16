@@ -655,7 +655,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
         updates.braids ||
         updates.lace ||
         updates.tulle ||
-        updates.bass303 ||
+        updates.bass303 || updates.dfdAcid ||
         updates.chordism ||
         updates.monk ||
         updates.fm1dub ||
@@ -969,7 +969,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
 
             // Zynthian WASM synths — all use DevilboxSynth.applyConfig() pattern
             const zynthianConfigMap: Record<string, string> = {
-              MdaEPiano: 'mdaEPiano', MdaJX10: 'mdaJX10', MdaDX10: 'mdaDX10', Braids: 'braids', Lace: 'lace', Tulle: 'tulle', Bass303: 'bass303', Chordism: 'chordism', Monk: 'monk', Fm1Amb: 'fm1amb', Fm1Dub: 'fm1dub', Dubplate: 'dubplate',
+              MdaEPiano: 'mdaEPiano', MdaJX10: 'mdaJX10', MdaDX10: 'mdaDX10', Braids: 'braids', Lace: 'lace', Tulle: 'tulle', Bass303: 'bass303', DfdAcid: 'dfdAcid', Chordism: 'chordism', Monk: 'monk', Fm1Amb: 'fm1amb', Fm1Dub: 'fm1dub', Dubplate: 'dubplate',
               Amsynth: 'amsynth', RaffoSynth: 'raffo', CalfMono: 'calfMono',
               SetBfree: 'setbfree', SynthV1: 'synthv1', Monique: 'monique', VL1: 'vl1',
               TalNoizeMaker: 'talNoizeMaker', Aeolus: 'aeolus', FluidSynth: 'fluidsynth',
@@ -1306,7 +1306,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
         // Zynthian synths
         else {
           const zynthianConfigMap: Record<string, string> = {
-            MdaEPiano: 'mdaEPiano', MdaJX10: 'mdaJX10', MdaDX10: 'mdaDX10', Braids: 'braids', Lace: 'lace', Tulle: 'tulle', Bass303: 'bass303', Chordism: 'chordism', Monk: 'monk', Fm1Amb: 'fm1amb', Fm1Dub: 'fm1dub', Dubplate: 'dubplate',
+            MdaEPiano: 'mdaEPiano', MdaJX10: 'mdaJX10', MdaDX10: 'mdaDX10', Braids: 'braids', Lace: 'lace', Tulle: 'tulle', Bass303: 'bass303', DfdAcid: 'dfdAcid', Chordism: 'chordism', Monk: 'monk', Fm1Amb: 'fm1amb', Fm1Dub: 'fm1dub', Dubplate: 'dubplate',
             Amsynth: 'amsynth', RaffoSynth: 'raffo', CalfMono: 'calfMono',
             SetBfree: 'setbfree', SynthV1: 'synthv1', Monique: 'monique', VL1: 'vl1',
             TalNoizeMaker: 'talNoizeMaker', Aeolus: 'aeolus', FluidSynth: 'fluidsynth',

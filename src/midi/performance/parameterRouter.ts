@@ -339,6 +339,25 @@ function routeSid303Parameter(key: string, value: number): void {
  * The value goes through the store only; the store's fm1dub/chordism/monk update path applies it to the engine, so the synth never sees a
  * normalized 0..1 in its integer set().
  */
+/**
+ * A DFD Acid Engine knob (`dfdAcid.<id>`): the config holds natural units (DFD_ACID_PARAMS lo..hi), so the
+ * normalized value is scaled here and written through the store only, like routeParamTableKnob.
+ */
+function routeDfdAcidKnob(field: string, normalized: number, instrumentId?: number): void {
+  void import('@/engine/dfd-acid/dfdAcidParams').then(({ dfdAcidParam }) => {
+    const def = dfdAcidParam(field);
+    if (!def) return;
+    const store = useInstrumentStore.getState();
+    const id = instrumentId ?? store.currentInstrumentId;
+    const instrument = store.instruments.find(i => i.id === id);
+    if (!instrument || id === null || id === undefined) return;
+    const pending = _pendingConfigUpdates.get(id)?.dfdAcid as Record<string, number> | undefined;
+    const n = Math.min(1, Math.max(0, normalized));
+    const raw = def.lo + n * (def.hi - def.lo);
+    scheduleConfigUpdate(id, { dfdAcid: { ...instrument.dfdAcid, ...pending, [field]: def.steps ? Math.round(raw) : raw } });
+  });
+}
+
 function routeParamTableKnob(param: string, normalized: number, instrumentId?: number): void {
   const dot = param.indexOf('.');
   const configKey = param.slice(0, dot) as 'fm1dub' | 'dubplate' | 'fm1amb' | 'chordism' | 'monk';
@@ -1070,6 +1089,11 @@ export function routeParameterToEngine(
   // setter the panel calls, on the GT instrument the panel shows.
   if (param.startsWith('sid303.')) {
     routeSid303Parameter(param.slice(7), normalizedValue);
+    return;
+  }
+
+  if (param.startsWith('dfdAcid.')) {
+    routeDfdAcidKnob(param.slice(8), normalizedValue, instrumentId);
     return;
   }
 
