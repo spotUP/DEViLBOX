@@ -1,3 +1,31 @@
+=============================================================================
+AM-Composer 1.2 (.amc, prefix amc.) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: open an .amc file (or an amc. prefixed file). DEViLBOX's own
+  AM-Composer parser reads the four note streams and the effect streams;
+  if it fails, the file goes to UADE instead.
+- Play: the nuade AM-Composer player (a C translation of the Wanted Team
+  eagleplayer) plays the original file bytes by default; UADE can be picked
+  instead.
+- Grid: 4 channels, one row per step, 64 rows per pattern (the last
+  pattern is shorter when the step count is not a multiple of 64). Notes
+  and the first effect column come from the streams.
+- Edit: notes, instruments and effects can be changed in the grid. Whether
+  edits are heard live while the song plays: unverified.
+- Save/Export: the native export writes an .amc through DEViLBOX's
+  AM-Composer exporter: the note and effect streams are rebuilt from the
+  grid, cells that still match their loaded entry keep their bytes, and
+  offsets behind a stream that changed length are moved. An unedited song
+  saves byte-exact. Samples are passed through.
+- Limits: sample and instrument edits are not written (samples are passed
+  through). No new-song template.
+
+The text below is a format description derived from source code; it
+describes the file, not the DEViLBOX user interface.
+
 # AM-Composer 1.2 (.amc, amc.*)
 Status: derived from source, not an original document.
 Sources read: src/lib/import/formatRegistryData.ts:2691-2700; src/lib/import/formats/AmComposerParser.ts:1-120; third-party/nuade/players/amcomposer/amcomposer.c:1-50, 106-175, 252-337, 355-405 (C translation of the Wanted Team eagleplayer). No docs/formats text exists for this format.

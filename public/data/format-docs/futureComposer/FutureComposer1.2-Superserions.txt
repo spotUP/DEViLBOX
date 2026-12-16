@@ -1,3 +1,25 @@
+=============================================================================
+Future Composer (.fc, .fc13, .fc14, .smod and others) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: open an .fc, .fc2, .fc3, .fc4, .fc13, .fc14, .sfc or .smod file (or
+  an fc./fc13./fc14./smod. prefixed file). DEViLBOX's own Future Composer
+  parser reads it; if it fails, the file goes to UADE instead.
+- Play: DEViLBOX's own Future Composer engine plays it by default; the
+  nuade Future Composer player can be picked instead.
+- Grid: 4 channels; patterns are edited in the tracker grid. A new-song
+  template exists.
+- Edit: notes in the grid, and the volume and frequency sequences in the
+  Future Composer instrument editor. Whether edits are heard live:
+  unverified.
+- Save/Export: for a loaded module the native export writes an .fc: the
+  original bytes with grid edits and edited volume/frequency sequences
+  written in, byte-exact when unedited.
+- Limits: the V1.2 program itself is not available; see the V1.4 file in
+  this folder for the full adapted text.
+
 Future Composer 1.2 (adapted for DEViLBOX)
 ==========================================
 

@@ -1,3 +1,31 @@
+=============================================================================
+Actionamics Sound Tool (.ast, .act, prefixes ast. and act.) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: open an .ast/.act file (or an ast./act. prefixed file). DEViLBOX's
+  own Actionamics parser decodes the module; if it fails, the file goes to
+  UADE instead.
+- Play: by default the Actionamics WASM replayer (a C port of the
+  NostalgicPlayer Actionamics player) plays the module. The nuade player is
+  a second engine for this format and can be picked instead.
+- Grid: 4 channels. The grid follows the first song of the module; each
+  pattern is one song position with that position's row count.
+- Edit: notes, instruments and effects can be changed in the grid; each
+  edit is written into the module as it is made. Whether edits are heard
+  live while the song plays: unverified. A new-song template exists
+  (templates/actionamics.ast).
+- Save/Export: the Export dialog's native export writes an .ast through
+  DEViLBOX's Actionamics exporter: edited cells go into the track the voice
+  reads, every other section is carried as it is, so an unedited song comes
+  back byte-identical.
+- Limits: songs after the first one in a module: unverified. Instrument and
+  sample edits written back to the file: unverified.
+
+The text below is a format description derived from source code; it
+describes the file, not the DEViLBOX user interface.
+
 # Actionamics Sound Tool (.act, .ast)
 Status: derived from source, not an original document.
 Sources read: src/lib/import/formatRegistryData.ts:715-724; src/lib/import/formats/ActionamicsModule.ts:1-230 (decoder, layout comment); src/lib/import/formats/ActionamicsParser.ts:1-60; src/lib/import/formats/actionamicsEffectGlyphs.ts:1-42; actionamics-wasm/src/actionamics.c:16-70, 548-596, 680-700, 800-840, 885-900, 1233-1400, 1436-1442, 1530-1532 (C port of NostalgicPlayer ActionamicsWorker.cs, per ActionamicsParser.ts:11-12).

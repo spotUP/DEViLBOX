@@ -1,3 +1,28 @@
+=============================================================================
+GlueMon (prefixes glue. and gm.) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: open a glue. or gm. prefixed file. DEViLBOX's own GlueMon parser
+  reads the song; if it fails, the file goes to UADE instead.
+- Play: UADE plays the original file bytes by default. The nuade GlueMon
+  player can be picked instead; it is not the default because its output
+  did not match UADE closely enough on one test song (gnu-song.glue).
+- Grid: 4 channels. The row count per pattern is read from the file
+  header.
+- Edit: notes and instruments can be changed in the grid. Whether edits are
+  heard live while the song plays: unverified.
+- Save/Export: the native export writes a glue. file through DEViLBOX's
+  GlueMon exporter: each edited cell is written in place, the file keeps
+  its length, and an unedited song comes back byte-exact. Notes typed on
+  rows the module has no place for come back as warnings.
+- Limits: no new-song template. Instrument and sample edits written back to
+  the file: unverified.
+
+The text below is a format description derived from source code; it
+describes the file, not the DEViLBOX user interface.
+
 # GlueMon (glue.*, gm.*)
 Status: derived from source, not an original document.
 Sources read: src/lib/import/formatRegistryData.ts:2665-2673 (registry key is lowercase `gluemon`, the batch id is `glueMon`); src/lib/import/formats/GlueMonParser.ts:1-60, 65-130, 244-261 (grep); third-party/nuade/players/gluemon/gm_internal.h:1-68, gm_module.c:1-166 (grep + 96-166), gluemon.c:1-60, 119-194 (comments); third-party/nuade/include/nuade/players/gluemon.h:20-28.

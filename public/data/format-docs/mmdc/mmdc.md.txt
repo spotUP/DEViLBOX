@@ -1,3 +1,28 @@
+=============================================================================
+MMDC / MED Packer (prefix mmdc., .mmdc) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: open an mmdc. prefixed or .mmdc file. DEViLBOX's MMDC parser
+  unpacks the run-length packed blocks to a plain OctaMED MMD0 image and
+  lets the MED parser decode the cells, so the grid shows the real notes.
+  If it fails, the file goes to UADE instead.
+- Play: the nuade MMDC player plays the original packed file by default;
+  UADE can be picked instead.
+- Grid: the channels and block lengths of the unpacked MMD0 song.
+- Edit: notes, instruments and effects can be changed in the grid. Whether
+  edits are heard live while the song plays: unverified.
+- Save/Export: the native export writes an .mmdc: the edited cells go into
+  the unpacked MMD0 image and the blocks are packed again (MED exporter,
+  MMDC path). An edited song still plays on nuade (covered by a test run on
+  a real song).
+- Limits: no new-song template. Instrument and sample edits written back to
+  the file: unverified.
+
+The text below is a format description derived from source code; it
+describes the file, not the DEViLBOX user interface.
+
 # MMDC / MED Packer (mmdc.* prefix, .mmdc)
 Status: derived from source, not an original document.
 Sources read: src/lib/import/formatRegistryData.ts:1044-1055 (registry), src/lib/import/formats/MMDCParser.ts:1-100 (detector, import), src/lib/import/formats/mmdcCodec.ts:1-205 (block codec, index), third-party/nuade/players/mmdc/mmdc_module.c:1-232 (loader), third-party/nuade/players/mmdc/mmdc.c:1-620 (replayer, translated from the UADE eagleplayer MMDC), third-party/nuade/include/nuade/players/mmdc.h:24,68-84 (constants, effect enum), docs/formats/MMDC.md (older sibling note). Original asm exists but was not read: third-party/uade-3.05/amigasrc/players/wanted_team/MMDC/src/MMDC_v3.asm.

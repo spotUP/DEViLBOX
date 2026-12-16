@@ -1,3 +1,22 @@
+=============================================================================
+HivelyTracker (.hvl, .ahx) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: open an .hvl or .ahx file. DEViLBOX's own Hively parser reads it,
+  including the stored stereo mode and mix gain; if it fails, the file goes
+  to UADE instead.
+- Play: DEViLBOX's Hively engine plays the song with DEViLBOX's own mixer.
+- Grid: the song's channels in DEViLBOX's Hively view.
+- Edit: tracks, positions and instruments in the Hively view.
+- Save/Export: the native export writes an .hvl or .ahx back; the stored
+  mix gain is written back from the loaded song (default 76 percent gain
+  for a new song).
+- Limits: the original HivelyTracker Mix Gain / Autogain / Stereo
+  Separation preferences are not DEViLBOX settings. Whether playback
+  applies the stored mix gain: unverified.
+
 Mixing Notes (adapted for DEViLBOX)
 
 Sections 1 to 3 are general digital audio background. Mix Gain, Autogain and the Stereo Separation preference described in sections 4 and 5 are settings of the original HivelyTracker. The HVL file stores a default stereo separation and a mix gain value; DEViLBOX replays the song with its own mixer. Unconfirmed: whether DEViLBOX applies the stored mix gain or offers an Autogain function.

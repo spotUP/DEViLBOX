@@ -1,3 +1,28 @@
+=============================================================================
+PiyoPiyo (.pmd) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: open a .pmd file. DEViLBOX's own PiyoPiyo parser checks the "PMD"
+  header and draws the grid.
+- Play: the PiyoPiyo engine (an audio worklet port of piyopiyo-rs) plays
+  the file.
+- Grid: 4 tracks, 64 rows per pattern. A step can hold a chord, so each
+  track gets one grid lane per key of its widest chord; the channel count
+  depends on the song. The song's repeat point sets the restart position.
+- Edit: notes can be changed in the grid; edits are written back into the
+  carried file. Whether edits are heard live while the song plays:
+  unverified.
+- Save/Export: the native export writes a .pmd through DEViLBOX's PiyoPiyo
+  exporter: every cell that differs from the loaded event is written in,
+  every other byte is carried, so an unedited song exports byte-identical.
+- Limits: no new-song template. Instrument (waveform and envelope) edits
+  written back: unverified.
+
+The text below is a format description derived from source code; it
+describes the file, not the DEViLBOX user interface.
+
 # PiyoPiyo (.pmd)
 
 Status: derived from source, not an original document.

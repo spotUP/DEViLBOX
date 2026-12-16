@@ -1,3 +1,20 @@
+=============================================================================
+klystrack (.kt, .ki) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: open a .kt song or .ki instrument with the normal file load;
+  DEViLBOX's klystrack parser reads it.
+- Play: DEViLBOX's klystrack WASM engine plays the song.
+- Grid: the song's channels in the pattern grid.
+- Edit: patterns, sequence and instruments. A new-song template exists.
+- Save/Export: the native export writes a .kt through the klystrack engine's
+  own save routine, edits included (it falls back to the original file
+  data if the engine is not running).
+- Limits: the original program's windows, menus and import menu are not
+  available.
+
 Tutorials (adapted for DEViLBOX)
 
 n00bstar has written tutorials for the original klystrack that explain how to create nice instruments, how that relates to music theory, mixing and basic chiptune concepts. They are on n00bstar's blog (search for "klystrack tutorials"). A Japanese translation by Takashi Kawano also exists.

@@ -1,3 +1,20 @@
+=============================================================================
+klystrack (.kt, .ki) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: open a .kt song or .ki instrument with the normal file load;
+  DEViLBOX's klystrack parser reads it.
+- Play: DEViLBOX's klystrack WASM engine plays the song.
+- Grid: the song's channels in the pattern grid.
+- Edit: patterns, sequence and instruments. A new-song template exists.
+- Save/Export: the native export writes a .kt through the klystrack engine's
+  own save routine, edits included (it falls back to the original file
+  data if the engine is not running).
+- Limits: the original program's windows, menus and import menu are not
+  available.
+
 Module import (adapted for DEViLBOX)
 
 The original klystrack had its own File > Import for other module formats. DEViLBOX has no klystrack-specific import: load ProTracker, FastTracker II, AHX or other files with the normal file load, and DEViLBOX opens them with its own importer for that format. The notes below describe what the original klystrack conversion did and are kept as facts about converting to klystrack instruments; whether DEViLBOX converts those formats into klystrack songs is unverified.

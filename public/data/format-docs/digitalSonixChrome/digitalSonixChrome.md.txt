@@ -1,3 +1,28 @@
+=============================================================================
+Digital Sonix & Chrome (prefix dsc., .dsc) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: open a dsc. prefixed file. DEViLBOX's own Digital Sonix & Chrome
+  parser reads the song; if it fails, the file goes to UADE instead.
+- Play: the nuade Digital Sonix & Chrome player plays the original file
+  bytes by default; UADE can be picked instead.
+- Grid: 4 channels. Songs with more than one tune list their subsongs; a
+  subsong is switched live while the song is open.
+- Edit: notes and instruments can be changed in the grid. Whether edits are
+  heard live while the song plays: unverified. A new-song template exists
+  (templates/digitalSonixChrome.dsc).
+- Save/Export: the native export writes a .dsc through DEViLBOX's Digital
+  Sonix & Chrome exporter: only cells whose track byte changed are written,
+  every unedited byte stays as it was. A block shown by two patterns keeps
+  an edit made in either.
+- Limits: instrument and sample edits written back to the file:
+  unverified.
+
+The text below is a format description derived from source code; it
+describes the file, not the DEViLBOX user interface.
+
 # Digital Sonix & Chrome (dsc.*)
 
 Status: derived from source, not an original document.

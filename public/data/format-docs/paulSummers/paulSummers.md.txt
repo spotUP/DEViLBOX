@@ -1,3 +1,28 @@
+=============================================================================
+Paul Summers (.snk, prefix snk.) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: open an .snk or snk. prefixed file. DEViLBOX's own Paul Summers
+  parser reads subsong 1; if it fails, the file goes to UADE instead.
+- Play: the nuade Paul Summers player plays the original file bytes by
+  default; UADE can be picked instead.
+- Grid: 4 channels, one row per 50 Hz tick, 64 rows per pattern. The note
+  streams ride along as carrier data, so a note edit moves one stored byte.
+- Edit: notes can be changed in the grid. Whether edits are heard live
+  while the song plays: unverified.
+- Save/Export: the native export writes the module back through DEViLBOX's
+  Paul Summers exporter: note edits go into the stored note bytes of the
+  pattern streams, and an unedited song comes back byte-identical. Edits a
+  stream has no place for come back as warnings.
+- Limits: only subsong 1 is shown in the grid; other subsongs: unverified.
+  No new-song template. Instrument and effect edits written back:
+  unverified.
+
+The text below is a format description derived from source code; it
+describes the file, not the DEViLBOX user interface.
+
 # Paul Summers (.snk, prefix snk.)
 
 Status: derived from source, not an original document.

@@ -1,3 +1,23 @@
+=============================================================================
+Medley Sound (.mso, .ml, prefix mso.) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: open an .mso (or .ml) file. DEViLBOX's own Medley parser checks
+  the "MSOB" header (an .ml file that is a MusicLine song opens as MusicLine
+  instead); if it fails, the file goes to UADE.
+- Play: the nuade Medley player plays the original file bytes by default;
+  UADE can be picked instead. Subsongs are listed and switched live.
+- Grid: 4 channels, 64 rows per pattern.
+- Edit: notes in the grid; a key plays the instrument on the Medley player
+  itself. Whether edits are heard live: unverified.
+- Save/Export: the native export writes the module back through DEViLBOX's
+  Medley exporter: note edits go into the track streams, an unedited song
+  comes back byte-identical. Edits a stream has no place for come back as
+  warnings.
+- Limits: the Medley Sound Editor and msplay programs are not available.
+
 Medley Sound Editor (MSEd) (adapted for DEViLBOX)
 Original release note by Paul van der Valk, 7 March 1998.
 
