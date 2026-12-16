@@ -500,8 +500,9 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
       )}
 
       {/* Track Scopes Strip — per-channel mini oscilloscopes (hidden in fullscreen).
-          Decoration on a phone, and it costs a render loop per channel. */}
-      {!editorFullscreen && viewMode === 'tracker' && (
+          Decoration on a phone, and it costs a render loop per channel.
+          GT Ultra Studio hides it: the sound designer and table editor need the room. */}
+      {!editorFullscreen && viewMode === 'tracker' && !(editorMode === 'goattracker' && gtViewMode === 'studio') && (
         <ResponsivePanel id="scopes" title="Scopes" phone="hide">
           <TrackScopesStrip />
         </ResponsivePanel>
