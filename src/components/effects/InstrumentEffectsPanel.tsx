@@ -66,14 +66,15 @@ export const InstrumentEffectsPanel = forwardRef<InstrumentEffectsPanelHandle, I
     removeEffect(instrumentId, effectId);
   }, [instrumentId, removeEffect]);
 
-  const handleUpdateParameter = useCallback((effectId: string, key: string, value: number | string) => {
-    const effect = effectsRef.current.find(fx => fx.id === effectId);
-    if (effect) {
-      updateEffect(instrumentId, effectId, {
-        parameters: { ...effect.parameters, [key]: value },
-      });
-    }
+  // Send only the changed keys: the store merges them over its own state, so a
+  // stale copy here cannot overwrite keys another call set in the same frame.
+  const handleUpdateParameters = useCallback((effectId: string, params: Record<string, number | string>) => {
+    updateEffect(instrumentId, effectId, { parameters: params });
   }, [instrumentId, updateEffect]);
+
+  const handleUpdateParameter = useCallback((effectId: string, key: string, value: number | string) => {
+    handleUpdateParameters(effectId, { [key]: value });
+  }, [handleUpdateParameters]);
 
   const handleUpdateWet = useCallback((effectId: string, wet: number) => {
     updateEffect(instrumentId, effectId, { wet });
@@ -156,6 +157,7 @@ export const InstrumentEffectsPanel = forwardRef<InstrumentEffectsPanelHandle, I
                   <VisualEffectEditorWrapper
                     effect={effect}
                     onUpdateParameter={(key, value) => handleUpdateParameter(effect.id, key, value)}
+                    onUpdateParameters={(params) => handleUpdateParameters(effect.id, params)}
                     onUpdateWet={(wet) => handleUpdateWet(effect.id, wet)}
                   />
                 </div>

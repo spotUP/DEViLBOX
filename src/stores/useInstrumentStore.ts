@@ -494,6 +494,10 @@ export const useInstrumentStore = create<InstrumentStore>()(
     // immediately; only the Zustand/Immer state write is deferred so 54+
     // subscribers don't re-render on every knob frame.
     const batch = createBatchedSet<InstrumentStore>(set as any);
+    // Effect updates queued for the next batched write, accumulated per effect:
+    // the batch keeps only the last mutation per key, so several writes in one
+    // frame (a preset applying every key) must merge here or all but one are lost.
+    const pendingEffectUpdates = new Map<string, Partial<EffectConfig>>();
 
     return {
     // Initial state - Start empty, user creates instruments as needed
@@ -1965,8 +1969,19 @@ export const useInstrumentStore = create<InstrumentStore>()(
       const effect = instrument?.effects.find((eff) => eff.id === effectId);
       if (!effect) return;
 
+      // Merge with updates queued this frame; parameters merge per key
+      const batchKey = `instfx-${instrumentId}-${effectId}`;
+      const prev = pendingEffectUpdates.get(batchKey);
+      const queued: Partial<EffectConfig> = { ...prev, ...updates };
+      if (prev?.parameters || updates.parameters) {
+        queued.parameters = { ...prev?.parameters, ...updates.parameters };
+      }
+      pendingEffectUpdates.set(batchKey, queued);
+      const withParams = (eff: EffectConfig): Partial<EffectConfig> =>
+        queued.parameters ? { ...queued, parameters: { ...eff.parameters, ...queued.parameters } } : queued;
+
       // Compute merged effect for engine call
-      const mergedEffect = applyEffectUpdates({ ...effect }, updates);
+      const mergedEffect = applyEffectUpdates({ ...effect }, withParams(effect));
 
       // Immediate engine update (outside Immer)
       try {
@@ -1980,12 +1995,13 @@ export const useInstrumentStore = create<InstrumentStore>()(
       }
 
       // Batched store write
-      batch(`instfx-${instrumentId}-${effectId}`, (state) => {
+      batch(batchKey, (state) => {
+        pendingEffectUpdates.delete(batchKey);
         const inst = state.instruments.find((i) => i.id === instrumentId);
         if (inst) {
           const idx = inst.effects.findIndex((eff) => eff.id === effectId);
           if (idx !== -1) {
-            inst.effects[idx] = applyEffectUpdates(inst.effects[idx], updates);
+            inst.effects[idx] = applyEffectUpdates(inst.effects[idx], withParams(inst.effects[idx]));
           }
         }
       });
