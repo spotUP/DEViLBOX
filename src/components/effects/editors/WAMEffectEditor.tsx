@@ -149,6 +149,16 @@ export const WAMEffectEditor: React.FC<VisualEffectEditorProps> = ({
           if (!isMounted) return;
         }
 
+        // Watch from here, not only after a successful mount: a node replaced while the GUI
+        // is created (or one that appears after the poll gave up, e.g. effect toggled on later)
+        // would otherwise leave "no native GUI" on screen for good.
+        // shortcut: polls node identity; swap for an engine rebuild event if one is added.
+        const boundNode = node;
+        nodeWatch = setInterval(() => {
+          const live = getToneEngine().getMasterEffectNode(effect.id);
+          if (live instanceof WAMEffectNode && live !== boundNode) setNodeGeneration(g => g + 1);
+        }, 500);
+
         if (!node || !(node instanceof WAMEffectNode)) {
           if (isMounted) setIsLoading(false);
           return;
@@ -180,13 +190,6 @@ export const WAMEffectEditor: React.FC<VisualEffectEditorProps> = ({
           pending[id] = value;
           if (!flushFrame) flushFrame = requestAnimationFrame(flush);
         });
-        // shortcut: polls node identity; swap for an engine rebuild event if one is added.
-        const boundNode = node;
-        nodeWatch = setInterval(() => {
-          const live = getToneEngine().getMasterEffectNode(effect.id);
-          if (live && live !== boundNode && live instanceof WAMEffectNode) setNodeGeneration(g => g + 1);
-        }, 500);
-
         // WAM plugins bundle their own SortableJS which tries to clone() the
         // custom element on drag. The clone triggers the element's constructor
         // which crashes without an initialized plugin. Patch cloneNode to

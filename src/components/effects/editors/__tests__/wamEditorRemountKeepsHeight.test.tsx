@@ -13,7 +13,10 @@ import { render, cleanup, act } from '@testing-library/react';
 vi.mock('@engine/wam/WAMEffectNode', () => {
   class WAMEffectNode {
     async ensureInitialized(): Promise<void> {}
-    async createGui(): Promise<HTMLElement> {
+    // A node the engine already replaced (disposed plugin) gives no GUI.
+    noGui = false;
+    async createGui(): Promise<HTMLElement | null> {
+      if (this.noGui) return null;
       const gui = document.createElement('div');
       gui.className = 'fake-wam-gui';
       // Fills its container (height 100%), 400 px wide.
@@ -70,5 +73,42 @@ describe('WAM editor when the engine replaces the node (effect toggled off and o
       expect(container.querySelectorAll('.fake-wam-gui').length).toBe(1);
       expect(guiContainer().style.height).toBe(firstHeight);
     }
+  });
+
+  // Owner, 2026-12-16, after the height fix: "plugin did not provide a native ui". A mount that
+  // ended without a GUI (node replaced mid-mount, or no node yet) never watched for the live node.
+  it('mounts the GUI when the node it first got gave none and the engine then replaces it', async () => {
+    vi.useFakeTimers();
+    const stale = new FakeNode() as { noGui: boolean };
+    stale.noGui = true;
+    liveNode = stale;
+    const effect = { id: 'fx2', type: 'WAMVoxAmp', parameters: {}, wet: 100 } as unknown as VisualEffectEditorProps['effect'];
+    const { container, queryByText } = render(
+      <WAMEffectEditor effect={effect} onUpdateParameter={() => {}} onUpdateWet={() => {}} />,
+    );
+    await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+    expect(queryByText('Plugin did not provide a native GUI.')).not.toBeNull();
+
+    liveNode = new FakeNode();
+    await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(container.querySelectorAll('.fake-wam-gui').length).toBe(1);
+    expect(queryByText('Plugin did not provide a native GUI.')).toBeNull();
+  });
+
+  it('mounts the GUI when the node appears after the editor gave up waiting', async () => {
+    vi.useFakeTimers();
+    liveNode = null;
+    const effect = { id: 'fx3', type: 'WAMVoxAmp', parameters: {}, wet: 100 } as unknown as VisualEffectEditorProps['effect'];
+    const { container } = render(
+      <WAMEffectEditor effect={effect} onUpdateParameter={() => {}} onUpdateWet={() => {}} />,
+    );
+    await act(async () => { await vi.advanceTimersByTimeAsync(6000); });
+    expect(container.querySelector('.fake-wam-gui')).toBeNull();
+
+    liveNode = new FakeNode();
+    await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(container.querySelectorAll('.fake-wam-gui').length).toBe(1);
   });
 });
