@@ -21,6 +21,9 @@ import { Knob } from '@/components/controls/Knob';
 import { routeParameterToEngine } from '@/midi/performance/parameterRouter';
 import { ChevronDown, ChevronUp, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
+import { trackerViewFits } from '@lib/formats/songCapabilities';
+import { useFormatStore } from '@stores/useFormatStore';
+import { useGTUltraStore } from '@stores/useGTUltraStore';
 
 interface StatusBarProps {}
 
@@ -133,6 +136,18 @@ const TrackerStatusContent: React.FC = () => {
     useShallow((s) => ({ isPlaying: s.isPlaying, currentRow: s.currentRow }))
   );
 
+  // Same render rules as TrackerView: where its pattern footer (Octave) and editor header (REC) show,
+  // this line leaves those two out so each readout appears once.
+  const activeView = useUIStore((s) => s.activeView);
+  const editorFullscreen = useUIStore((s) => s.editorFullscreen);
+  const storedViewMode = useUIStore((s) => s.trackerViewMode);
+  const caps = useSongCapabilities();
+  const editorMode = useFormatStore((s) => s.editorMode);
+  const gtViewMode = useGTUltraStore((s) => s.viewMode);
+  const gtDaw = editorMode === 'goattracker' && gtViewMode === 'daw';
+  const panelsShown = activeView === 'tracker' && !editorFullscreen && !gtDaw;
+  const footerShown = panelsShown && (trackerViewFits(caps, storedViewMode) ? storedViewMode : 'tracker') === 'tracker';
+
   const displayRow = isPlaying ? currentRow : cursor.rowIndex;
   const rowDisplay = `${String(displayRow).padStart(2, '0')}/${String(patternLength - 1).padStart(2, '0')}`;
   const channelDisplay = `Ch ${cursor.channelIndex + 1}`;
@@ -146,18 +161,22 @@ const TrackerStatusContent: React.FC = () => {
       <span className="text-text-primary tabular-nums min-w-[3.5ch]">{channelDisplay}</span>
       <div className="w-px h-3 bg-border opacity-50" />
       <span className="text-text-primary min-w-[6ch]">{cursor.columnType}</span>
+      {!footerShown && <>
       <div className="w-px h-3 bg-border opacity-50" />
       <span className="text-text-primary">
         Oct <span className="text-accent-primary font-semibold tabular-nums">{currentOctave}</span>
       </span>
+      </>}
       <div className="w-px h-3 bg-border opacity-50" />
       <span className="text-text-primary min-w-[7ch]" title={insertMode ? 'Insert mode: new data shifts rows down' : 'Overwrite mode: new data replaces existing'}>
         Mode: <span className={insertMode ? 'text-accent-warning' : 'text-accent-primary'}>{insertMode ? 'INS' : 'OVR'}</span>
       </span>
+      {!panelsShown && <>
       <div className="w-px h-3 bg-border opacity-50" />
-      <span className={`px-2 py-0.5 rounded min-w-[4ch] text-center ${recordMode ? 'bg-accent-error/20 text-accent-error' : 'text-text-primary'}`}>
+      <span data-testid="status-rec" className={`px-2 py-0.5 rounded min-w-[4ch] text-center ${recordMode ? 'bg-accent-error/20 text-accent-error' : 'text-text-primary'}`}>
         {recordMode ? 'REC' : 'EDIT'}
       </span>
+      </>}
     </div>
   );
 };

@@ -74,11 +74,8 @@ export const SunTronicView: React.FC = () => {
     );
   }
 
-  const toolbarInfo = [
-    `Blocks: ${nativeData.blocks.length}`,
-    `Pos: ${nativeData.positions.length}`,
-    `${activePosition.toString().padStart(3, '0')}/${nativeData.positions.length.toString().padStart(3, '0')}`,
-  ].join('  |  ');
+  // Position and song length live in the FT2 panel, shown whenever this toolbar is.
+  const toolbarInfo = `Blocks: ${nativeData.blocks.length}`;
 
   return (
     <div

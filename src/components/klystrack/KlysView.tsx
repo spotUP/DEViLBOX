@@ -79,14 +79,13 @@ export const KlysView: React.FC = () => {
   return (
     <div className="flex flex-col w-full h-full min-h-0 bg-dark-bg text-text-secondary font-mono text-xs" data-klys-view="">
       {!editorFullscreen && (
+        // Channels, Position (sequence step) and song length live in the FT2 panel, shown whenever this bar is.
         <FormatInfoBar
           format="Klystrack"
           items={[
             { label: 'Speed', value: `${nativeData.songSpeed}/${nativeData.songSpeed2}` },
             { label: 'Tick Rate', value: `${nativeData.songRate} Hz` },
             { label: 'Patterns', value: nativeData.patterns.length },
-            { label: 'Channels', value: nativeData.channels },
-            { label: 'Position', value: `${position} / ${steps.length}` },
             { label: 'Song Row', value: `${start + currentRow} / ${nativeData.songLength}` },
           ]}
         />

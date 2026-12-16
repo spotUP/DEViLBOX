@@ -68,13 +68,10 @@ export const HivelyView: React.FC<{ width?: number; height?: number }> = () => {
   }
 
   const formatLabel = nativeData.channels <= 4 ? 'AHX' : 'HVL';
+  // Tempo (= Speed), position, song length and channels live in the FT2 panel, shown whenever this toolbar is.
   const toolbarInfo = [
-    `Tempo: ${nativeData.tempo}`,
     `Speed: ${nativeData.speedMultiplier}x`,
     `Tracks: ${nativeData.tracks.length}`,
-    `Pos: ${nativeData.positions.length}`,
-    `CH: ${nativeData.channels}`,
-    `${activePosition.toString().padStart(3, '0')}/${nativeData.positions.length.toString().padStart(3, '0')}`,
   ].join('  |  ');
 
   const channels = hivelyToFormatChannels(nativeData, activePosition);

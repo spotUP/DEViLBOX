@@ -13,6 +13,7 @@
 
 import React, { useCallback } from 'react';
 import { useTransportStore } from '@stores/useTransportStore';
+import { useUIStore } from '@stores/useUIStore';
 import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
 import { JAMCRACKER_COLUMNS } from './jamcrackerAdapter';
 import { JamCrackerEngine, JC_NOTE_FIELD } from '@engine/jamcracker/JamCrackerEngine';
@@ -22,6 +23,8 @@ const TOOLBAR_H = 36;
 
 export const JamCrackerView: React.FC = () => {
   const speed = useTransportStore(s => s.speed);
+  // TrackerView drops the FT2 panel in editor fullscreen; only there does this toolbar repeat its Speed and Position.
+  const ft2PanelShown = !useUIStore(s => s.editorFullscreen);
   const {
     songInfo, channels, activePos,
     currentRow, isPlaying, patIdx, numRows, refreshPatternData,
@@ -36,10 +39,10 @@ export const JamCrackerView: React.FC = () => {
   }, [patIdx, refreshPatternData]);
 
   const toolbarInfo = [
-    `Speed: ${speed ?? 6}`,
+    ft2PanelShown ? '' : `Speed: ${speed ?? 6}`,
     `Patterns: ${songInfo?.numPats ?? '?'}`,
     `Instruments: ${songInfo?.numInst ?? '?'}`,
-    `Pos: ${activePos}/${songInfo?.songLen ?? '?'}`,
+    ft2PanelShown ? '' : `Pos: ${activePos}/${songInfo?.songLen ?? '?'}`,
     patIdx >= 0 ? `Pat: ${patIdx}` : '',
     numRows > 0 ? `Rows: ${numRows}` : '',
   ].filter(Boolean).join('  |  ');

@@ -77,13 +77,10 @@ export const FurnaceView: React.FC<{ width?: number; height?: number }> = () => 
   }
 
   const sub = nativeData.subsongs[nativeData.activeSubsong];
+  // Subsong, pattern length, position and channels live in the FT2 panel, shown whenever this toolbar is.
   const toolbarInfo = [
-    `Subsong: ${sub?.name || '0'}`,
     `Spd: ${sub?.speed1}/${sub?.speed2}`,
     `Hz: ${sub?.hz?.toFixed(1)}`,
-    `Len: ${sub?.patLen}`,
-    `Pos: ${activePosition.toString(16).toUpperCase().padStart(2, '0')}/${(sub?.ordersLen ?? 0).toString(16).toUpperCase().padStart(2, '0')}`,
-    `CH: ${sub?.channels.length ?? 0}`,
   ].join('  |  ');
 
   return (
