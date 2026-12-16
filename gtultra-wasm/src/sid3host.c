@@ -56,13 +56,15 @@ static unsigned char patchVal[PATCH_MAX];
 static int patchCount = 0;
 static unsigned char instrFlags[64]; /* bit0 accent, bit1 slide, bit7 the instrument is a 303 slot */
 
-/* Filter type the song patch sets on a voice's first filter (0x9e block); 1 (non-linear state variable) if none. */
-static int patchFiltType(int ch)
+/* Filter type the song patch sets on a voice's first filter (0x9e block); 1 (non-linear state variable) if none.
+ * 0 is a real type (standard SID3 filter), so a patched 0 is returned as 0, not taken as "none". */
+static int patchExt(int ch, int off, int none)
 {
-  int a = DSID_EXT_VOICE_BASE + ch * DSID_REGISTERS_PER_CHANNEL + DSID_EXT_FILT_TYPE;
-  for (int i = 0; i < patchCount; i++) if (patchAddr[i] == a && patchVal[i]) return patchVal[i];
-  return 1;
+  int a = DSID_EXT_VOICE_BASE + ch * DSID_REGISTERS_PER_CHANNEL + off;
+  for (int i = 0; i < patchCount; i++) if (patchAddr[i] == a) return patchVal[i];
+  return none;
 }
+static int patchFiltType(int ch) { return patchExt(ch, DSID_EXT_FILT_TYPE, 1); }
 void sid3host_patch_clear(void) { patchCount = 0; memset(instrFlags, 0, sizeof(instrFlags)); }
 int sid3host_patch_set(int addr, int value)
 {
@@ -190,7 +192,9 @@ static void updateFilter(int chip)
       w(ch, SID3_REGISTER_FILT_DISTORTION, 0);
       dsid_write(dcore, page + DSID_EXT_FILT_TYPE, routed ? patchFiltType(ch) : 0);
       dsid_write(dcore, page + DSID_EXT_FILT_RES_EXT, d2 > 255 ? 255 : d2);
-      dsid_write(dcore, page + DSID_EXT_FILT_DRIVE_IN, d2 > 255 ? d2 - 255 : 0);
+      /* the set's own input drive (SID 303 panel Filter Drive, patch) is the floor the live drive zone climbs from */
+      int din = d2 > 255 ? d2 - 255 : 0, pdin = patchExt(ch, DSID_EXT_FILT_DRIVE_IN, 0);
+      dsid_write(dcore, page + DSID_EXT_FILT_DRIVE_IN, din > pdin ? din : pdin);
     }
     else
       w(ch, SID3_REGISTER_FILT_DISTORTION, liveDrive[ch]);
