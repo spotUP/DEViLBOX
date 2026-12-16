@@ -2,7 +2,7 @@
  * FormatDocsHelp - Help button (main tracker toolbar and instrument editor) + modal with the bundled user manuals of the loaded format.
  * Renders nothing when the format has no docs (public/data/format-docs/index.json).
  */
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen } from 'lucide-react';
 import { Button } from '@components/ui/Button';
 import { Modal } from '@components/ui/Modal';
@@ -10,6 +10,7 @@ import { ModalHeader } from '@components/ui/ModalHeader';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import { useFormatDocsStore, formatDocsOf } from '@stores/useFormatDocsStore';
 import { formatDisplayName } from '@/lib/formats/EditableFormatRegistry';
+import { docSections } from '@/lib/formatDocs/convert';
 
 const LANGUAGE_NAME = { en: 'English', de: 'German' } as const;
 
@@ -28,6 +29,24 @@ export const FormatDocsHelp: React.FC = () => {
   useEffect(() => {
     if (open && file) void useFormatDocsStore.getState().loadText(file);
   }, [open, file]);
+
+  const text = file ? texts[file] : undefined;
+  const sections = useMemo(() => (text ? docSections(text) : []), [text]);
+  const textRef = useRef<HTMLPreElement>(null);
+  // Heading lines get their own span so the sidebar can scroll to them; everything else stays one text run.
+  const body = useMemo(() => {
+    if (!text || sections.length === 0) return text;
+    const lines = text.split('\n');
+    const nodes: React.ReactNode[] = [];
+    let from = 0;
+    sections.forEach((sec, i) => {
+      nodes.push(lines.slice(from, sec.line).join('\n') + (sec.line > from ? '\n' : ''));
+      nodes.push(<span key={i} data-section={i} className="font-bold text-accent-primary">{lines[sec.line]}{'\n'}</span>);
+      from = sec.line + 1;
+    });
+    nodes.push(lines.slice(from).join('\n'));
+    return nodes;
+  }, [text, sections]);
 
   if (!docs || docs.length === 0) return null;
 
@@ -53,11 +72,24 @@ export const FormatDocsHelp: React.FC = () => {
                   <span className="block text-[10px] font-mono break-words">{d.title}</span>
                   <span className="block text-[9px] font-mono text-text-muted">{LANGUAGE_NAME[d.language]} / {d.source === 'hdf' ? 'Amiga disk' : d.source === 'derived' ? (d.partial ? 'Partial: derived from player code; some parts unconfirmed' : 'derived from player code') : 'web'}</span>
                 </button>
+                {d.file === file && sections.length > 0 && (
+                  <ul data-testid="format-docs-sections" className="bg-dark-bg">
+                    {sections.map((sec, i) => (
+                      <li key={i}>
+                        <button type="button" data-ft-free-height
+                          onClick={() => textRef.current?.querySelector(`[data-section="${i}"]`)?.scrollIntoView({ block: 'start' })}
+                          className={`w-full text-left whitespace-normal py-1 pr-2 text-[10px] font-mono break-words text-text-secondary hover:bg-dark-bgHover hover:text-text-primary ${sec.level === 1 ? 'pl-4' : 'pl-7'}`}>
+                          {sec.title}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </li>
             ))}
           </ul>
-          <pre data-testid="format-docs-text" className="flex-1 min-w-0 overflow-auto p-3 text-[10px] font-mono text-text-primary whitespace-pre-wrap">
-            {file ? texts[file] ?? 'Loading...' : ''}
+          <pre ref={textRef} data-testid="format-docs-text" className="flex-1 min-w-0 overflow-auto p-3 text-[10px] font-mono text-text-primary whitespace-pre-wrap">
+            {file ? body ?? 'Loading...' : ''}
           </pre>
         </div>
       </Modal>

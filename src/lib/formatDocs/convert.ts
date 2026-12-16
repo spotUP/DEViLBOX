@@ -94,3 +94,36 @@ export function addEntry(index: Record<string, FormatDocEntry[]>, id: string, e:
   const list = (index[id] ??= []);
   if (!list.some((x) => x.file === e.file)) list.push(e);
 }
+
+export interface DocSection {
+  title: string;
+  /** Index of the heading line in `text.split('\n')`. */
+  line: number;
+  /** 1 for top-level (markdown `#`, `=` underline), 2 for the rest. */
+  level: 1 | 2;
+}
+
+/**
+ * Sidebar sections of a plain-text doc: markdown `#` headings and underlined headings
+ * (a short line after a blank line, followed by a line of `-` or `=` about as long).
+ * Docs without two or more headings return [] (too thin to section).
+ */
+export function docSections(text: string): DocSection[] {
+  const lines = text.split('\n');
+  const out: DocSection[] = [];
+  let fence = false;
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (/^\s*(```|~~~)/.test(l)) { fence = !fence; continue; }
+    if (fence) continue;
+    const md = /^(#{1,3})\s+(\S.*?)\s*#*$/.exec(l);
+    if (md) { out.push({ title: md[2], line: i, level: md[1].length === 1 ? 1 : 2 }); continue; }
+    const title = l.trim();
+    const under = lines[i + 1]?.trim() ?? '';
+    if (title.length < 3 || title.length > 80 || /^[-=~*_#\s]+$/.test(title) || /^\d+[-=]/.test(title)) continue;
+    if (i > 0 && lines[i - 1].trim() !== '' ) continue;
+    if (!/^(-{3,}|={3,})$/.test(under) || under.length < title.length - 2 || under.length > title.length + 4) continue;
+    out.push({ title, line: i, level: under[0] === '=' ? 1 : 2 });
+  }
+  return out.length >= 2 ? out : [];
+}
