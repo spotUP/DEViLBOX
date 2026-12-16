@@ -556,3 +556,19 @@ export const TB303_PRESETS: InstrumentPreset['config'][] = [
     pan: 0,
   },
 ];
+
+/** True when every value `preset` sets is also in `config` (numbers to 1e-3, the knob resolution). */
+function holds(config: unknown, preset: unknown): boolean {
+  if (typeof preset === 'number') return typeof config === 'number' && Math.abs(config - preset) < 1e-3;
+  if (preset && typeof preset === 'object' && !Array.isArray(preset)) {
+    if (!config || typeof config !== 'object') return false;
+    const c = config as Record<string, unknown>;
+    return Object.entries(preset).every(([k, v]) => holds(c[k], v));
+  }
+  return config === preset;
+}
+
+/** Name of the first TB303 preset whose settings the 303 config `config` holds, or undefined when none does. */
+export function matchTB303Preset(config: unknown): string | undefined {
+  return TB303_PRESETS.find((p) => p.tb303 && holds(config, p.tb303))?.name;
+}
