@@ -18,6 +18,10 @@
  * held the main thread ~60-80 ms inside createNewModule, so the first notes of
  * the first play stuttered on every synth (2026-10-23). One throw-away build
  * at open pays that cost here.
+ *
+ * A song with module data parsed it once per channel for the scopes on the
+ * first play (~39 ms each, 1.3 s for 28 channels); the worklet now builds
+ * those while stopped, one per render quantum, from the prebuild posted here.
  */
 
 /** The song fields that decide how it plays (applySong's SongEngineData). */
@@ -54,8 +58,11 @@ export async function warmLibopenmptPlayback(song: LibopenmptRoutingFields): Pro
       import('@engine/replayer/SynthEffectProcessor'),
     ]);
     await Promise.all([osl.preloadSoundlib(), LibopenmptEngine.getInstance().ready()]);
-    // A song with module data plays that module; only the empty-XM path builds one.
-    if (!song.libopenmptFileData) await bridge.warmModuleBuild();
+    // A song with module data plays that module: its per-channel scope modules
+    // build now, in the background while stopped, not on the first Play.
+    // Only the empty-XM path builds a module.
+    if (song.libopenmptFileData) await LibopenmptEngine.getInstance().prebuildScopes(song.libopenmptFileData);
+    else await bridge.warmModuleBuild();
   } catch (err) {
     // play() still does the same work itself, so a failed warm-up only costs time.
     console.warn('[warmLibopenmptPlayback] warm-up failed:', err);

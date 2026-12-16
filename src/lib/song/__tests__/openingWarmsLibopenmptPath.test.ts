@@ -14,7 +14,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const warm = vi.hoisted(() => ({ soundlib: 0, engineReady: 0, effectChunk: 0, created: 0, destroyed: 0 }));
+const warm = vi.hoisted(() => ({ soundlib: 0, engineReady: 0, effectChunk: 0, created: 0, destroyed: 0, prebuilt: 0 }));
 
 vi.mock('@/engine/ToneEngine', () => {
   const engine = {
@@ -52,7 +52,7 @@ vi.mock('@lib/import/wasm/OpenMPTSoundlib', () => {
   };
 });
 vi.mock('@engine/libopenmpt/LibopenmptEngine', () => ({
-  LibopenmptEngine: { getInstance: () => ({ ready: async () => { warm.engineReady++; } }) },
+  LibopenmptEngine: { getInstance: () => ({ ready: async () => { warm.engineReady++; }, prebuildScopes: async () => { warm.prebuilt++; } }) },
 }));
 vi.mock('@engine/replayer/SynthEffectProcessor', () => {
   warm.effectChunk++;
@@ -78,7 +78,7 @@ const song = (engine: SongToApply['engine']): SongToApply => ({
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
 describe('opening a song warms the libopenmpt playback path', () => {
-  beforeEach(() => { warm.soundlib = 0; warm.engineReady = 0; warm.created = 0; warm.destroyed = 0; bridge.reset(); });
+  beforeEach(() => { warm.soundlib = 0; warm.engineReady = 0; warm.created = 0; warm.destroyed = 0; warm.prebuilt = 0; bridge.reset(); });
 
   it('an instrument-level song (.dbx, empty-XM path) warms soundlib and engine at open; a Hively song does not', async () => {
     await applySong(song({}), 'import');
@@ -107,6 +107,8 @@ describe('opening a song warms the libopenmpt playback path', () => {
     await applySong(song({ hivelyFileData: new ArrayBuffer(4) }), 'import');
     await settle(); await settle();
     expect(warm.created).toBe(0);
+    // The module-data song's scopes build at open, not on its first Play.
+    expect(warm.prebuilt).toBe(1);
   });
 
   it('the warm-up leaves a module the bridge already holds alone', async () => {

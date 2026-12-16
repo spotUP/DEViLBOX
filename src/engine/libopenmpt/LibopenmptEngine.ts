@@ -353,6 +353,17 @@ export class LibopenmptEngine {
     return this._durationSeconds;
   }
 
+  /**
+   * At song open: the worklet builds the per-channel scope modules while
+   * stopped, one module parse per render quantum, so the first Play does not
+   * parse them. Skipped while playing: a scope parse is a ~40 ms render stall.
+   */
+  async prebuildScopes(data: ArrayBuffer): Promise<void> {
+    await this.ready();
+    if (!this._available || this._playing) return;
+    this.workletNode?.port.postMessage({ cmd: 'prebuildOsc', val: data });
+  }
+
   /** Load a module file (raw binary) into the worklet. */
   async loadTune(data: ArrayBuffer): Promise<void> {
     this._noteStarts = [];

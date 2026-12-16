@@ -161,6 +161,18 @@ function oscVoiceGain_(modulePtr, channels) {
 const MAX_OSC_CHANNELS = 32
 const OSC_MEMORY_BUDGET = 96 * 1024 * 1024
 
+/** How many channels get a scope instance: bounded by MAX_OSC_CHANNELS and the module copies' memory. */
+function oscCount_(size, channels) {
+	return Math.min(channels, MAX_OSC_CHANNELS, Math.max(1, Math.floor(OSC_MEMORY_BUDGET / Math.max(1, size))))
+}
+
+function sameBytes_(x, y) {
+	const a = new Uint8Array(x), b = new Uint8Array(y)
+	if (a.length !== b.length) return false
+	for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
+	return true
+}
+
 class MPT extends AudioWorkletProcessor {
 	constructor(options) {
 		super()
@@ -213,7 +225,13 @@ class MPT extends AudioWorkletProcessor {
 		// sane, so the answer is in here, and there was no way to ask. One
 		// integer per render, read back via 'diagState'.
 		this._renderCount = (this._renderCount || 0) + 1
-		if (!this.modulePtr) { this._silentReason = 'no-module'; return true }
+		if (!this.modulePtr) {
+			this._silentReason = 'no-module'
+			// Stopped, so nothing of this engine is audible: the one place a
+			// scope parse (~39 ms, ~15 quanta for a 28-channel XM) may run.
+			this.buildParkedOscStep_()
+			return true
+		}
 		if (!this.leftPtr || !this.rightPtr) { this._silentReason = 'no-buffers'; return true }
 		if (this.paused) { this._silentReason = 'paused'; this.applyLead_(outputList); return true }
 
@@ -479,7 +497,10 @@ class MPT extends AudioWorkletProcessor {
 					// renders to catch up. Built on an 'enableOsc' 150 ms into
 					// the play, the parse blocked the audio thread over the
 					// first notes of every Play (2026-10-23).
-					this.createOscModule_()
+					// The scopes were built in the background after the song
+					// opened ('prebuildOsc'); never parse them here, where they
+					// held the first Play of every song ~1.25 s (28-channel XM).
+					this.createOscModule_(false)
 				}
 				this.port.postMessage({ cmd: 'playReady' })
 				break
@@ -668,6 +689,12 @@ class MPT extends AudioWorkletProcessor {
 						hasExtPtr: !!s.extPtr,
 					} : null)
 				})
+				break
+			case 'prebuildOsc':
+				// The engine opened a song: build its scope instances one per
+				// render quantum while stopped (buildParkedOscStep_), so the
+				// first Play takes them ready instead of parsing them.
+				this.queueOscBuild_(v)
 				break
 			case 'enableOsc':
 				// The scopes of the module now loaded are already built (the
@@ -1393,29 +1420,34 @@ class MPT extends AudioWorkletProcessor {
 	 * of module copies. Channels past the bound send an empty waveform (no
 	 * data) instead of a bleeding one.
 	 */
-	createOscModule_() {
+	createOscModule_(sync = true) {
 		this.destroyOscModule_()
 		if (!this.moduleBuffer || !this.channels || this.channels === 0) return
 		if (!libopenmpt._openmpt_module_ext_create_from_memory) return
 		if (!libopenmpt.wasmTable || !libopenmpt.stackSave) return
 
-		const size = this.moduleBuffer.byteLength
-		const count = Math.min(this.channels, MAX_OSC_CHANNELS, Math.max(1, Math.floor(OSC_MEMORY_BUDGET / Math.max(1, size))))
-		let modules = this.unparkOscModules_()
+		const count = oscCount_(this.moduleBuffer.byteLength, this.channels)
+		const parked = this.unparkOscModules_()
+		const modules = parked ? parked.modules : []
+		let done = parked ? parked.done : false
 
-		if (!modules) {
-			modules = []
-			for (let ch = 0; ch < count; ch++) {
-				const inst = this.createOscInstance_(ch)
-				if (!inst) { // partial set is useless for the channels that failed, keep what exists
-					break
-				}
+		if (!sync) {
+			// Play path: take what the background build has made, build nothing.
+			// The rest is built after the next stop; those channels show no data.
+			if (!parked) this.queueOscBuild_(this.moduleBuffer)
+			else if (modules.length === 0) { this.oscParked = parked; return }
+		} else {
+			while (!done && modules.length < count) {
+				const inst = this.createOscInstance_(modules.length)
+				if (!inst) break // partial set is useless for the channels that failed, keep what exists
 				modules.push(inst)
 			}
+			done = true
 		}
 		if (modules.length === 0) return
 
 		this.oscModules = modules
+		this.oscDone = done || modules.length >= count
 		this.oscGain = oscVoiceGain_(this.modulePtr, this.channels)
 		this.oscEnabled = true
 		this.oscLastSendTime = 0
@@ -1428,8 +1460,8 @@ class MPT extends AudioWorkletProcessor {
 	}
 
 	/** One oscilloscope instance playing only channel `ch` (all others muted before its first tick). */
-	createOscInstance_(ch) {
-		const byteArray = new Int8Array(this.moduleBuffer)
+	createOscInstance_(ch, buffer = this.moduleBuffer, channels = this.channels) {
+		const byteArray = new Int8Array(buffer)
 		const ptrToFile = libopenmpt._malloc(byteArray.byteLength)
 		libopenmpt.HEAPU8.set(byteArray, ptrToFile)
 		const extPtr = libopenmpt._openmpt_module_ext_create_from_memory(
@@ -1460,7 +1492,7 @@ class MPT extends AudioWorkletProcessor {
 
 		// Solo before anything renders. The mute lives in the channel settings,
 		// so it survives seeks and song loops; it is never changed afterwards.
-		const nc = this.channels
+		const nc = channels || libopenmpt._openmpt_module_get_num_channels(modulePtr)
 		for (let i = 0; i < nc; i++) {
 			libopenmpt.wasmTable.get(muteFunc)(extPtr, i, i === ch ? 0 : 1)
 		}
@@ -1513,20 +1545,42 @@ class MPT extends AudioWorkletProcessor {
 	parkOscModules_() {
 		if (this.oscModules && this.moduleBuffer) {
 			this.destroyParkedOsc_()
-			this.oscParked = { buffer: this.moduleBuffer, channels: this.channels, modules: this.oscModules }
+			this.oscParked = { buffer: this.moduleBuffer, channels: this.channels, modules: this.oscModules, done: !!this.oscDone }
 			this.oscModules = null
 		}
 		this.destroyOscModule_()
 	}
 
-	/** The parked scope set when the loaded module has the same bytes, rewound to the start; else null. */
+	/** Start a background scope build for these bytes unless the parked set already is theirs. */
+	queueOscBuild_(buffer) {
+		if (!buffer || !libopenmpt._openmpt_module_ext_create_from_memory) return
+		const parked = this.oscParked
+		if (parked && sameBytes_(parked.buffer, buffer)) return
+		this.destroyParkedOsc_()
+		this.oscParked = { buffer: buffer.slice(0), channels: 0, modules: [], done: false }
+	}
+
+	/**
+	 * One scope instance of the parked set per call: one module parse, called
+	 * from process() only while no module renders. A Play arriving mid-build
+	 * runs between two calls and takes the instances made so far.
+	 */
+	buildParkedOscStep_() {
+		const parked = this.oscParked
+		if (!parked || parked.done || !libopenmpt.wasmTable || !libopenmpt.stackSave) return
+		const inst = this.createOscInstance_(parked.modules.length, parked.buffer, parked.channels)
+		if (!inst) { parked.done = true; return }
+		if (!parked.channels) parked.channels = libopenmpt._openmpt_module_get_num_channels(inst.modulePtr)
+		parked.modules.push(inst)
+		if (parked.modules.length >= oscCount_(parked.buffer.byteLength, parked.channels)) parked.done = true
+	}
+
+	/** The parked scope set (complete or not) when the loaded module has the same bytes, rewound to the start; else null. */
 	unparkOscModules_() {
 		const parked = this.oscParked
 		this.oscParked = null
 		if (!parked) return null
-		const a = new Uint8Array(parked.buffer), b = new Uint8Array(this.moduleBuffer)
-		let same = parked.channels === this.channels && a.length === b.length
-		for (let i = 0; same && i < a.length; i++) same = a[i] === b[i]
+		const same = (parked.channels === this.channels || parked.channels === 0) && sameBytes_(parked.buffer, this.moduleBuffer)
 		if (!same) {
 			this.oscParked = parked
 			this.destroyParkedOsc_()
@@ -1540,7 +1594,8 @@ class MPT extends AudioWorkletProcessor {
 			libopenmpt._openmpt_module_set_position_order_row(m.modulePtr, 0, 0)
 			this.syncToMain_(m.modulePtr, m.leftPtr, m.rightPtr)
 		}
-		return parked.modules
+		parked.channels = this.channels
+		return parked
 	}
 
 	destroyParkedOsc_() {
