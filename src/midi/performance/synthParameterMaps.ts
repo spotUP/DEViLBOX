@@ -1113,6 +1113,28 @@ export const LACE_NKS_PARAMETERS: NKSParameter[] = [
 ];
 
 // ============================================================================
+// BASS303 (acid voice; ids match Bass303Controls paramKey)
+// ============================================================================
+export const BASS303_NKS_PARAMETERS: NKSParameter[] = [
+  { id: 'bass303.cutoff', name: 'Cutoff', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.433, page: 0, index: 0, ccNumber: 74, isAutomatable: true },
+  { id: 'bass303.resonance', name: 'Resonance', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.756, page: 0, index: 1, ccNumber: 71, isAutomatable: true },
+  { id: 'bass303.envMod', name: 'Envelope Modulation', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.551, page: 0, index: 2, isAutomatable: true },
+  { id: 'bass303.decay', name: 'Decay', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.394, page: 0, index: 3, ccNumber: 73, isAutomatable: true },
+  { id: 'bass303.accent', name: 'Accent', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.63, page: 0, index: 4, isAutomatable: true },
+  { id: 'bass303.slide', name: 'Slide Time', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.165, page: 0, index: 5, isAutomatable: true },
+  { id: 'bass303.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.929, page: 0, index: 6, isAutomatable: true },
+  { id: 'bass303.drive', name: 'Drive', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.236, page: 0, index: 7, ccNumber: 72, isAutomatable: true },
+  { id: 'bass303.wave', name: 'Wave', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 1, index: 0, isAutomatable: true },
+  { id: 'bass303.tune', name: 'Tune', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.504, page: 1, index: 1, isAutomatable: true },
+  { id: 'bass303.driveType', name: 'Drive Type', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 1, index: 2, isAutomatable: true },
+  { id: 'bass303.accentDecay', name: 'Accent Decay', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.055, page: 1, index: 3, isAutomatable: true },
+  { id: 'bass303.softAttack', name: 'Soft Attack', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.252, page: 1, index: 4, isAutomatable: true },
+  { id: 'bass303.ampDecay', name: 'Amp Decay', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.402, page: 1, index: 5, isAutomatable: true },
+  { id: 'bass303.lowCut', name: 'Low Cut', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.677, page: 1, index: 6, isAutomatable: true },
+  { id: 'bass303.shaper', name: 'Square Shaper', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.213, page: 1, index: 7, isAutomatable: true },
+];
+
+// ============================================================================
 // TULLE (grain synth; ids match TulleControls paramKey)
 // ============================================================================
 export const TULLE_NKS_PARAMETERS: NKSParameter[] = [
@@ -1727,6 +1749,7 @@ export const SYNTH_PARAMETER_MAPS: Partial<Record<SynthType, NKSParameter[]>> = 
   'Braids': BRAIDS_NKS_PARAMETERS,
   'Lace': LACE_NKS_PARAMETERS,
   'Tulle': TULLE_NKS_PARAMETERS,
+  'Bass303': BASS303_NKS_PARAMETERS,
   'MdaEPiano': MDAEPIANO_NKS_PARAMETERS,
   'MdaJX10': MDAJX10_NKS_PARAMETERS,
 

@@ -168,6 +168,16 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
     icon: 'Sparkles',
     color: 'text-accent-highlight',
   },
+  Bass303: {
+    type: 'Bass303',
+    categories: ['open-firmware'],
+    name: 'Bass303 (Acid Voice)',
+    shortName: 'Bass303',
+    description: 'TB-303 acid voice port (Open303 model from the LOOM-8 firmware) - diode ladder filter, accent and slide, Soft and RAT drive, square shaper, 8 presets',
+    bestFor: ['Acid', 'Bass', 'Leads', 'Squelch'],
+    icon: 'Zap',
+    color: 'text-accent-highlight',
+  },
   Fm1Amb: {
     type: 'Fm1Amb',
     categories: ['open-firmware'],

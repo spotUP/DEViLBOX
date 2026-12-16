@@ -322,6 +322,7 @@ export interface InstrumentConfig {
   braids?: import('../../engine/braids/BraidsSynth').BraidsConfig;
   lace?: import('../../engine/lace/LaceSynth').LaceConfig;
   tulle?: import('../../engine/tulle/TulleSynth').TulleConfig;
+  bass303?: import('../../engine/bass303/Bass303Synth').Bass303Config;
   fm1dub?: import('../../engine/fm1dub/fm1dubParams').Fm1DubConfig;
   dubplate?: import('../../engine/dubplate/dubplateParams').DubplateConfig;
   fm1amb?: import('../../engine/fm1amb/fm1ambParams').Fm1AmbConfig;

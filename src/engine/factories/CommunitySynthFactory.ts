@@ -43,6 +43,7 @@ import { MdaDX10Synth } from '../mda-dx10/MdaDX10Synth';
 import { BraidsSynth } from '../braids/BraidsSynth';
 import { LaceSynth } from '../lace/LaceSynth';
 import { TulleSynth } from '../tulle/TulleSynth';
+import { Bass303Synth } from '../bass303/Bass303Synth';
 import { ChordismSynth } from '../chordism/ChordismSynth';
 import { MonkSynth } from '../monk/MonkSynth';
 import { Fm1DubSynth } from '../fm1dub/Fm1DubSynth';
@@ -942,6 +943,15 @@ export function createLace(config: InstrumentConfig): Tone.ToneAudioNode {
 export function createTulle(config: InstrumentConfig): Tone.ToneAudioNode {
   const synth = new TulleSynth(config.tulle || {});
   synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('Tulle', config.volume));
+  return synth as unknown as Tone.ToneAudioNode;
+}
+
+/**
+ * Create Bass303 acid voice (Open303 TB-303 model, mono WASM)
+ */
+export function createBass303(config: InstrumentConfig): Tone.ToneAudioNode {
+  const synth = new Bass303Synth(config.bass303 || {});
+  synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('Bass303', config.volume));
   return synth as unknown as Tone.ToneAudioNode;
 }
 

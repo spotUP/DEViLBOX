@@ -41,6 +41,9 @@ export const VOLUME_NORMALIZATION_OFFSETS: Record<string, number> = {
   // their filter and sends): median RMS -14.4 dBFS (range -20.1 to -7.4), peaks -4.4 to +7.5 (Vinyl Dust crackle).
   // -2 puts the median on Braids' -12.6 - 4 = -16.6.
   'Tulle': -2,
+  // Measured 2026-12-16 (Bass303.wasm in node, 48 kHz, a 16-step A2 line at 125 BPM, 60 % gate, accent every 4th step, the 8
+  // upstream presets): median RMS -14.5 dBFS (range -16.3 to -13.4), peaks -6.4 to +1.6. -2 matches Tulle (-16.5).
+  'Bass303': -2,
   // Measured 2026-12-16 (fm1dub-wasm/test/fm1dub_host_test.c, 48 kHz, velocity 100, first 0.4 s): chord stab peak -11.3 / RMS -29.9 dBFS,
   // bass -16.5 / -19.6, kick and drum kit -9.5 / -20.4. +8 puts the loudest peak at -1.5 dBFS; Braids' RMS target (-16.6) would clip the kick.
   'Fm1Dub': 8,
