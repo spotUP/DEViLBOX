@@ -3206,16 +3206,24 @@ export class ToneEngine {
       }
     }
 
-    // Update last note tracking for this channel
-    if (channelIndex !== undefined && instrumentId !== undefined) {
-      this.channelLastNote.set(channelIndex, {
-        frequency: targetFreq,
-        time: time,
-        instrumentId: instrumentId
-      });
-    }
+    this.recordChannelNote(targetFreq, time, channelIndex, instrumentId);
 
     return finalVelocity;
+  }
+
+  /**
+   * Record the note a channel last played. SynthEffectProcessor reads it as the base
+   * frequency for per-tick pitch effects (0xx, 1xx, 2xx, 3xx, 4xx); a channel note that
+   * skips this leaves the base at 0 and every pitch effect on that channel does nothing.
+   */
+  private recordChannelNote(
+    frequency: number,
+    time: number,
+    channelIndex?: number,
+    instrumentId?: number
+  ): void {
+    if (channelIndex === undefined || instrumentId === undefined) return;
+    this.channelLastNote.set(channelIndex, { frequency, time, instrumentId });
   }
 
   /**
@@ -3361,7 +3369,10 @@ export class ToneEngine {
         const handled = registryDesc.onTriggerAttack(instrument, note, safeTime, velocity, {
           accent, slide, hammer, period, channelIndex, config,
         });
-        if (handled) return;
+        if (handled) {
+          this.recordChannelNote(cachedFrequency(note), safeTime, channelIndex, instrumentId);
+          return;
+        }
       }
 
       // Handle TB-303 with JC303 or DB303 engine (both support accent/slide)
@@ -3377,6 +3388,7 @@ export class ToneEngine {
           );
         }
         // DB303Synth supports hammer for legato without pitch glide (TT-303 extension)
+        this.recordChannelNote(cachedFrequency(note), safeTime, channelIndex, instrumentId);
         instrument.triggerAttack(note, safeTime, velocity, accent, slide, hammer);
       } else if (config.synthType === 'NoiseSynth') {
         // NoiseSynth.triggerAttack(time, velocity) - no note
@@ -3577,6 +3589,7 @@ export class ToneEngine {
           instrument.setSongChannel(channelIndex ?? LIVE_VOICE_BASE_CHANNEL, config.furnace);
         }
         if (isTd3Voice(instrument)) {
+          this.recordChannelNote(cachedFrequency(note), safeTime, channelIndex, instrumentId);
           instrument.triggerAttack(note, safeTime, velocity, accent, slide, hammer);
           return;
         }
@@ -4335,8 +4348,10 @@ export class ToneEngine {
             (voiceNode as any).triggerAttack(safeTime, finalVelocity);
           } else if (voiceNode instanceof DB303Synth) {
             // DB303 / JC303 WASM engine (JC303Synth is DB303Synth): TD-3 accent, slide and hammer
+            this.recordChannelNote(cachedFrequency(note), safeTime, channelIndex, instrumentId);
             voiceNode.triggerAttack(note, safeTime, velocity, accent, slide, hammer);
           } else if (isTd3Voice(voiceNode)) {
+            this.recordChannelNote(cachedFrequency(note), safeTime, channelIndex, instrumentId);
             voiceNode.triggerAttack(note, safeTime, velocity, accent, slide, hammer);
           } else {
             // Standard synths - apply slide/accent for 303-style effects
