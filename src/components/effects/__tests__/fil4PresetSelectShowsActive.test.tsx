@@ -49,12 +49,18 @@ describe('Fil4EqPanel preset select', () => {
     const effect = fakeEffect();
     const { Fil4EqPanel } = await import('../Fil4EqPanel');
     render(React.createElement(Fil4EqPanel, { effect: effect as unknown as import('@/engine/effects/Fil4EqEffect').Fil4EqEffect }));
-    expect(screen.getByText(/Select genre curve/)).toBeTruthy();
-    fireEvent.click(screen.getByText(/Select genre curve/));
+    expect(screen.getByText(/Select preset/)).toBeTruthy();
+    fireEvent.click(screen.getByText(/Select preset/));
     fireEvent.click(screen.getByText('Reggae'));
     expect(effect.params.ls.enabled).toBe(true);
     expect(screen.getByText(/Reggae ▾/)).toBeTruthy();
     fireEvent.click(screen.getByText('Flat'));
-    expect(screen.getByText(/Select genre curve/)).toBeTruthy();
+    expect(screen.getByText(/Select preset/)).toBeTruthy();
+    // The shared EQ preset bank (same curves as the other master EQ cards).
+    fireEvent.click(screen.getByText(/Select preset/));
+    fireEvent.click(screen.getByText('Telephone'));
+    expect(effect.params.hp).toMatchObject({ enabled: true, freq: 300 });
+    expect(effect.params.ls.gain).toBe(-24);
+    expect(screen.getByText(/Telephone ▾/)).toBeTruthy();
   });
 });

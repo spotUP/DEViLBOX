@@ -494,11 +494,9 @@ const tonejs: EffectDescriptor[] = [
     },
     getDefaultParameters: () => ({ low: 0, mid: 0, high: 0, lowFrequency: 250, highFrequency: 3500 }),
     presets: [
-      { name: 'Bass Boost', params: { low: 6, mid: 0, high: 0, lowFrequency: 250, highFrequency: 3500 } },
       { name: 'Treble Boost', params: { low: 0, mid: 0, high: 6, lowFrequency: 250, highFrequency: 3500 } },
       { name: 'V-Shape', params: { low: 5, mid: -3, high: 5, lowFrequency: 250, highFrequency: 3500 } },
       { name: 'Vocal Presence', params: { low: -2, mid: 4, high: 1, lowFrequency: 300, highFrequency: 4000 } },
-      { name: 'Flat', params: { low: 0, mid: 0, high: 0, lowFrequency: 250, highFrequency: 3500 } },
       // ── Reggae / Dub hygiene (research doc 2026-04-20_dub-sound-coloring.md §2) ──
       // Classic per-source EQ starting points for live dub mixing. Apply on
       // a channel insert before routing to the dub bus send.

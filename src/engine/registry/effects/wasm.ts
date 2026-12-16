@@ -587,7 +587,6 @@ const wasmEffects: EffectDescriptor[] = [
     presets: [
       { name: 'Smiley', params: { b1Gain: 4, b2Gain: -2, b3Gain: -2, b4Gain: 4 } },
       { name: 'Vocal Presence', params: { b2Freq: 800, b2Gain: 3, b3Freq: 3000, b3Gain: 4, b3Q: 1.2 } },
-      { name: 'Bass Boost', params: { b1Freq: 80, b1Gain: 6, b1Q: 0.5, b2Gain: 2 } },
     ],
   },
   {
@@ -1232,9 +1231,7 @@ const wasmEffects: EffectDescriptor[] = [
       mix: 1,
     }),
     presets: [
-      { name: 'Flat', params: {} },
       { name: 'V-Shape', params: { lowShelfGain: 5, peak2Gain: -2, peak3Gain: -2, highShelfGain: 4 } },
-      { name: 'Presence', params: { peak3Freq: 4000, peak3Gain: 4, peak4Freq: 10000, peak4Gain: 3 } },
     ],
   },
   {
@@ -1259,7 +1256,6 @@ const wasmEffects: EffectDescriptor[] = [
       return params;
     },
     presets: [
-      { name: 'Flat', params: {} },
       { name: 'V-Shape', params: { gain_0: 5, gain_1: 3, gain_5: -2, gain_6: -2, gain_10: 3, gain_11: 5 } },
       { name: 'Warm', params: { gain_0: 3, gain_1: 2, gain_2: 1, gain_10: -1, gain_11: -2 } },
     ],
@@ -1285,7 +1281,6 @@ const wasmEffects: EffectDescriptor[] = [
       return params;
     },
     presets: [
-      { name: 'Flat', params: {} },
       { name: 'Smiley', params: { band_0: 6, band_1: 5, band_2: 4, band_3: 3, band_14: -3, band_15: -4, band_16: -3, band_28: 3, band_29: 4, band_30: 5 } },
       { name: 'Mid Cut', params: { band_12: -4, band_13: -5, band_14: -6, band_15: -5, band_16: -4 } },
     ],
@@ -1870,8 +1865,6 @@ const wasmEffects: EffectDescriptor[] = [
     },
     getDefaultParameters: () => ({ low: 0, lowMid: 0, highMid: 0, high: 0, gain: 0, mix: 1 }),
     presets: [
-      { name: 'Bass Boost', params: { low: 6, lowMid: 2 } },
-      { name: 'Mid Scoop', params: { lowMid: -4, highMid: -4, low: 2, high: 2 } },
       { name: 'Bright', params: { highMid: 3, high: 5 } },
     ],
   },

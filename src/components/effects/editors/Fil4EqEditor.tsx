@@ -1,7 +1,7 @@
 /**
  * Fil4EqEditor — visual effect editor for Fil4EQ master FX slot.
- * Delegates entirely to Fil4EqPanel, which owns the frequency curve
- * and band controls. The live Fil4EqEffect node is retrieved directly
+ * Live spectrum (shared EffectSpectrum, like the other EQ cards) above
+ * Fil4EqPanel, which owns the presets, frequency curve and band controls. The live Fil4EqEffect node is retrieved directly
  * via ToneEngine so all param writes bypass the generic store path.
  */
 
@@ -10,33 +10,25 @@ import type { VisualEffectEditorProps } from './shared';
 import { Fil4EqPanel } from '../Fil4EqPanel';
 import { Fil4EqEffect } from '@engine/effects/Fil4EqEffect';
 import { getToneEngine } from '@engine/ToneEngine';
+import { useEffectAnalyser } from '@hooks/useEffectAnalyser';
+import { EffectSpectrum } from '../EffectVisualizer';
 
 export const Fil4EqEditor: React.FC<VisualEffectEditorProps> = ({ effect }) => {
   const [node, setNode] = useState<Fil4EqEffect | null>(null);
 
-  // The ToneEngine may not have the node at mount time (it's created during
-  // the master FX chain rebuild which happens asynchronously). Poll for it
-  // once on mount — and whenever effect.id changes — so the panel appears as
-  // soon as the node is ready.
+  const { pre, post } = useEffectAnalyser(effect.id, 'fft');
+
+  // The node is created during the asynchronous master FX chain rebuild, and a
+  // rebuild can replace it. Keep resolving while mounted: a 1 s cap left the card
+  // on "Initialising EQ" for good when a chain of WASM EQs took longer to build
+  // (owner test 2026-12-16). setNode with the same node does not re-render.
   useEffect(() => {
-    const tryResolve = () => {
+    const resolve = () => {
       const n = getToneEngine().getMasterEffectNode(effect.id);
-      if (n instanceof Fil4EqEffect) {
-        setNode(n);
-        return true;
-      }
-      return false;
+      if (n instanceof Fil4EqEffect) setNode(n);
     };
-
-    if (tryResolve()) return;
-
-    // Node not ready yet — retry for up to ~1 second (chain rebuild is fast)
-    let attempts = 0;
-    const interval = setInterval(() => {
-      attempts++;
-      if (tryResolve() || attempts >= 20) clearInterval(interval);
-    }, 50);
-
+    resolve();
+    const interval = setInterval(resolve, 250);
     return () => clearInterval(interval);
   }, [effect.id]);
 
@@ -48,5 +40,10 @@ export const Fil4EqEditor: React.FC<VisualEffectEditorProps> = ({ effect }) => {
     );
   }
 
-  return <Fil4EqPanel effect={node} />;
+  return (
+    <div className="space-y-2">
+      <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" height={60} />
+      <Fil4EqPanel effect={node} />
+    </div>
+  );
 };

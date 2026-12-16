@@ -12,6 +12,7 @@ import { useDrumPadStore } from '@/stores/useDrumPadStore';
 import { computeGenreBaseline } from '@engine/dub/AutoEQ';
 import { useTrackerAnalysisStore } from '@/stores/useTrackerAnalysisStore';
 import { CustomSelect } from '@components/common/CustomSelect';
+import { EQ_PRESETS, eqPresetFil4, eqPresetOfFil4 } from '@/constants/eqPresets';
 import { autoEqStatus as computeAutoEqStatus } from '@/lib/dub/autoEqStatus';
 import { GENRE_PRESET_NAMES, GENRE_PRESET_ENERGY, GENRE_PRESET_DANCEABILITY, genreOfParams } from '@/lib/dub/genrePresetMatch';
 
@@ -227,6 +228,18 @@ export const Fil4EqPanel: React.FC<Props> = ({ effect }) => {
 
   const applyGenrePreset = useCallback((genre: string) => {
     if (genre === '') return;
+    // Shared EQ presets (the bank every master EQ card uses) carry an 'eq:' prefix.
+    if (genre.startsWith('eq:')) {
+      const p = eqPresetFil4(genre.slice(3));
+      if (!p) return;
+      effect.setHP(p.hp.enabled, p.hp.freq, p.hp.q);
+      effect.setLP(p.lp.enabled, p.lp.freq, p.lp.q);
+      effect.setLowShelf(p.ls.enabled, p.ls.freq, p.ls.gain, p.ls.q);
+      effect.setHighShelf(p.hs.enabled, p.hs.freq, p.hs.gain, p.hs.q);
+      p.p.forEach((b, i) => effect.setBand(i as 0|1|2|3, b.enabled, b.freq, b.bw, b.gain));
+      effect.setMasterGain(p.masterGain);
+      return;
+    }
     const curve = computeGenreBaseline(genre, GENRE_PRESET_ENERGY, GENRE_PRESET_DANCEABILITY);
     effect.setHP(curve.hp.enabled, curve.hp.freq, curve.hp.q);
     effect.setLowShelf(curve.ls.enabled, curve.ls.freq, curve.ls.gain ?? 0, curve.ls.q ?? 0.8);
@@ -238,7 +251,11 @@ export const Fil4EqPanel: React.FC<Props> = ({ effect }) => {
   }, [effect]);
 
   /** The genre curve the bands sit on right now, or '' (see genrePresetMatch.ts). */
-  const activeGenre = useMemo(() => genreOfParams(effect.getParams()) ?? '', [effect, state]);
+  const activeGenre = useMemo(() => {
+    const params = effect.getParams();
+    const eq = eqPresetOfFil4(params);
+    return eq ? `eq:${eq}` : genreOfParams(params) ?? '';
+  }, [effect, state]);
 
   const resetFlat = useCallback(() => {
     effect.setHP(false, 25, 0.7);
@@ -262,10 +279,13 @@ export const Fil4EqPanel: React.FC<Props> = ({ effect }) => {
         <CustomSelect
           value={activeGenre}
           onChange={applyGenrePreset}
-          options={GENRE_PRESET_NAMES.map(g => ({ value: g, label: g }))}
-          placeholder="Select genre curve…"
+          options={[
+            ...EQ_PRESETS.filter(p => p.id !== 'flat').map(p => ({ value: `eq:${p.id}`, label: p.label })),
+            ...GENRE_PRESET_NAMES.map(g => ({ value: g, label: g })),
+          ]}
+          placeholder="Select preset…"
           className="text-[10px] font-mono"
-          title="Apply a genre EQ curve; the active one is shown while the bands still match it"
+          title="Apply an EQ preset or genre curve; the active one is shown while the bands still match it"
         />
         <Button variant="default" size="sm"
           type="button"

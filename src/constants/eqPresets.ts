@@ -5,6 +5,8 @@
  * keyframe payload shape for master FX automation (bands[]).
  */
 
+import type { Fil4Params } from '@/engine/effects/Fil4EqEffect';
+
 export type EqFilterShape = 'lowShelf' | 'highShelf' | 'bell';
 export interface EqCurveFilter { shape: EqFilterShape; freq: number; gain: number; q?: number }
 export interface EqPreset {
@@ -41,17 +43,19 @@ const amiga = (id: string, label: string, curve: number[]): EqPreset => ({ id, l
 
 export const EQ_PRESETS: EqPreset[] = [
   { id: 'flat', label: 'Flat', filters: [] },
-  { id: 'bass-boost', label: 'Bass Boost', filters: [{ shape: 'lowShelf', freq: 120, gain: 6 }] },
-  { id: 'sub-boost', label: 'Sub Boost', filters: [{ shape: 'lowShelf', freq: 60, gain: 8 }, { shape: 'bell', freq: 45, gain: 2, q: 1 }] },
-  { id: 'warmth', label: 'Warmth', filters: [{ shape: 'lowShelf', freq: 200, gain: 3 }, { shape: 'highShelf', freq: 8000, gain: -2 }] },
-  { id: 'presence', label: 'Presence', filters: [{ shape: 'bell', freq: 3500, gain: 4, q: 1 }] },
-  { id: 'air', label: 'Air', filters: [{ shape: 'highShelf', freq: 10000, gain: 5 }] },
-  { id: 'low-cut', label: 'Low Cut', hp: 80, filters: [{ shape: 'lowShelf', freq: 80, gain: -12 }] },
+  // Shelf and bell gains of 6-9 dB: smaller moves were inaudible on a full mix (owner test 2026-12-16).
+  { id: 'bass-boost', label: 'Bass Boost', filters: [{ shape: 'lowShelf', freq: 150, gain: 8 }] },
+  { id: 'sub-boost', label: 'Sub Boost', filters: [{ shape: 'lowShelf', freq: 90, gain: 9 }, { shape: 'bell', freq: 45, gain: 3, q: 1 }] },
+  { id: 'warmth', label: 'Warmth', filters: [{ shape: 'lowShelf', freq: 200, gain: 7 }, { shape: 'highShelf', freq: 8000, gain: -4 }] },
+  { id: 'presence', label: 'Presence', filters: [{ shape: 'bell', freq: 3000, gain: 6, q: 0.8 }] },
+  { id: 'air', label: 'Air', filters: [{ shape: 'highShelf', freq: 8000, gain: 8 }] },
+  { id: 'low-cut', label: 'Low Cut', hp: 100, filters: [{ shape: 'lowShelf', freq: 100, gain: -18 }] },
+  // A real 300-3400 Hz telephone band: both sides down 24 dB, a mid bump for the honk.
   { id: 'telephone', label: 'Telephone', hp: 300, lp: 3400,
-    filters: [{ shape: 'lowShelf', freq: 300, gain: -18 }, { shape: 'highShelf', freq: 3400, gain: -18 }, { shape: 'bell', freq: 1000, gain: 3, q: 1 }] },
-  { id: 'smile', label: 'Smile', filters: [{ shape: 'lowShelf', freq: 100, gain: 5 }, { shape: 'highShelf', freq: 8000, gain: 5 }, { shape: 'bell', freq: 800, gain: -2, q: 0.5 }] },
-  { id: 'mid-scoop', label: 'Mid Scoop', filters: [{ shape: 'bell', freq: 800, gain: -6, q: 0.7 }] },
-  { id: 'loudness', label: 'Loudness', filters: [{ shape: 'lowShelf', freq: 80, gain: 6 }, { shape: 'highShelf', freq: 10000, gain: 4 }] },
+    filters: [{ shape: 'lowShelf', freq: 300, gain: -24 }, { shape: 'highShelf', freq: 3400, gain: -24 }, { shape: 'bell', freq: 1200, gain: 4, q: 0.7 }] },
+  { id: 'smile', label: 'Smile', filters: [{ shape: 'lowShelf', freq: 100, gain: 7 }, { shape: 'highShelf', freq: 8000, gain: 7 }, { shape: 'bell', freq: 800, gain: -3, q: 0.5 }] },
+  { id: 'mid-scoop', label: 'Mid Scoop', filters: [{ shape: 'bell', freq: 800, gain: -9, q: 0.7 }] },
+  { id: 'loudness', label: 'Loudness', filters: [{ shape: 'lowShelf', freq: 120, gain: 8 }, { shape: 'highShelf', freq: 10000, gain: 6 }] },
   // Natural repair: a little 63-100 Hz body, 2-3 kHz edge and the top softened.
   amiga('amiga-restoration', 'Amiga Restoration', [-6, -5, -3, -1, 1, 2, 2, 2, 1, 0, -1, -1, -1, 0, 0, 0, 0, 0, 0, 0, -1, -1, -1, 0, 0, -1, -2, -2, -2, -3, -4]),
   // Thin MOD basslines: +5 dB at 80-100 Hz, low mids pulled so the boost stays tight.
@@ -104,18 +108,18 @@ const gains = (prefix: string, freqs: number[], min: number, max: number): BandS
 
 const EQ12_FREQS = [30, 80, 160, 400, 800, 1500, 3000, 5000, 8000, 12000, 14000, 18000];
 
-/** Band layout per effect type. DynamicEQ is left out: it is a single dynamic band, not a curve. */
+/** Band layout per effect type. Shelf-type bands sample the shelf plateau (80 Hz / 12 kHz), not the corner. DynamicEQ is left out: it is a single dynamic band, not a curve. */
 export const EQ_PRESET_LAYOUTS: Record<string, BandSlot[]> = {
   GEQ31: gains('band_', GEQ31_FREQS, -12, 12),
   EQ12Band: gains('gain_', EQ12_FREQS, -36, 36),
   Kuiza: [
-    { param: 'low', min: -18, max: 18, at: 120 }, { param: 'lowMid', min: -18, max: 18, at: 800 },
-    { param: 'highMid', min: -18, max: 18, at: 3000 }, { param: 'high', min: -18, max: 18, at: 10000 },
+    { param: 'low', min: -18, max: 18, at: 80 }, { param: 'lowMid', min: -18, max: 18, at: 800 },
+    { param: 'highMid', min: -18, max: 18, at: 3000 }, { param: 'high', min: -18, max: 18, at: 12000 },
   ],
   ZamEQ2: [
-    { param: 'lowGain', min: -18, max: 18, at: 120 }, { param: 'highGain', min: -18, max: 18, at: 8000 },
+    { param: 'lowGain', min: -18, max: 18, at: 80 }, { param: 'highGain', min: -18, max: 18, at: 12000 },
   ],
-  ParametricEQ: [100, 500, 2000, 8000].flatMap((f, i): BandSlot[] => [
+  ParametricEQ: [60, 500, 2000, 8000].flatMap((f, i): BandSlot[] => [
     { param: `b${i + 1}Freq`, min: 20, max: 20000, fixed: () => f },
     { param: `b${i + 1}Gain`, min: -18, max: 18, at: f },
     { param: `b${i + 1}Q`, min: 0.1, max: 10, fixed: () => 0.7 },
@@ -128,7 +132,7 @@ export const EQ_PRESET_LAYOUTS: Record<string, BandSlot[]> = {
     ...[250, 1000, 3500, 8000].map((f, i): BandSlot => ({ param: `peak${i + 1}Gain`, min: -36, max: 36, at: f })),
   ],
   EQ3: [
-    { param: 'low', min: -20, max: 20, at: 100 }, { param: 'mid', min: -20, max: 20, at: 1000 },
+    { param: 'low', min: -20, max: 20, at: 80 }, { param: 'mid', min: -20, max: 20, at: 1000 },
     { param: 'high', min: -20, max: 20, at: 8000 },
   ],
 };
@@ -150,4 +154,49 @@ export function eqPresetBands(effectType: string, presetId: string): EqBandValue
 
 export function eqPresetRange(effectType: string, param: string): { min: number; max: number } | undefined {
   return EQ_PRESET_LAYOUTS[effectType]?.find((s) => s.param === param);
+}
+
+/**
+ * A preset as Fil4EQ parameters (Fil4EQ is driven by its own setters, not by a band list).
+ * Shelf/bell presets map one to one (bells go to the four peaking bands in order);
+ * a third-octave curve is sampled at shelves 60 Hz / 16 kHz and peaks 250, 1000, 3000, 6000 Hz.
+ */
+export function eqPresetFil4(presetId: string): Fil4Params | undefined {
+  const preset = EQ_PRESETS.find((p) => p.id === presetId);
+  if (!preset) return undefined;
+  const r = (v: number) => Math.round(v * 10) / 10;
+  const shelf = (freq: number, gain: number) => ({ enabled: gain !== 0, freq, gain: r(gain), q: 0.7 });
+  const peak = (freq: number, gain: number, bw = 1.5) => ({ enabled: gain !== 0, freq, bw, gain: r(gain) });
+  const params: Fil4Params = {
+    hp: { enabled: preset.hp !== undefined, freq: preset.hp ?? 20, q: 0.7 },
+    lp: { enabled: preset.lp !== undefined, freq: preset.lp ?? 20000, q: 0.7 },
+    ls: shelf(80, 0),
+    hs: shelf(8000, 0),
+    p: [200, 500, 2000, 8000].map((f) => peak(f, 0, 1.0)),
+    masterGain: 1,
+  };
+  if (preset.curve) {
+    params.ls = shelf(80, eqPresetGainAt(preset, 60));
+    params.hs = shelf(12000, eqPresetGainAt(preset, 16000));
+    params.p = [250, 1000, 3000, 6000].map((f) => peak(f, eqPresetGainAt(preset, f)));
+    return params;
+  }
+  let band = 0;
+  for (const f of preset.filters) {
+    if (f.shape === 'lowShelf') params.ls = shelf(f.freq, f.gain);
+    else if (f.shape === 'highShelf') params.hs = shelf(f.freq, f.gain);
+    else if (band < 4) params.p[band++] = peak(f.freq, f.gain, r(1.4427 / (f.q ?? 1)));
+  }
+  return params;
+}
+
+/** The EQ_PRESETS id whose Fil4EQ parameters equal these, or undefined. */
+export function eqPresetOfFil4(params: Fil4Params): string | undefined {
+  const same = (a: object, b: object) =>
+    Object.entries(a).every(([k, v]) => (b as Record<string, unknown>)[k] === v);
+  return EQ_PRESETS.find((p) => {
+    const q = eqPresetFil4(p.id);
+    return !!q && same(q.hp, params.hp) && same(q.lp, params.lp) && same(q.ls, params.ls) && same(q.hs, params.hs)
+      && q.p.every((b, i) => !!params.p[i] && same(b, params.p[i])) && q.masterGain === params.masterGain;
+  })?.id;
 }

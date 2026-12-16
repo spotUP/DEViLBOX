@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { FX_PRESETS } from '../fxPresets';
-import { EQ_PRESETS, EQ_PRESET_LAYOUTS, eqPresetBands, eqPresetRange } from '../eqPresets';
+import { EQ_PRESETS, EQ_PRESET_LAYOUTS, eqPresetBands, eqPresetRange, eqPresetGainAt, eqPresetFil4, eqPresetOfFil4 } from '../eqPresets';
 
 /** Used only as the 8-bit head in front of club presets (withAmigaHead), not offered as its own preset. */
 const HEAD_ONLY = 'amiga-sub-air';
@@ -55,5 +55,57 @@ describe('EQ presets', () => {
       p.curve!.forEach((db, i) => expect(fx!.effects[0].parameters[`band_${i}`], `${p.label} band ${i}`).toBe(db));
       expect(fx!.gainCompensationDb, p.label).toBeLessThanOrEqual(-Math.max(...p.curve!) + 1);
     }
+  });
+});
+
+/** Owner test 2026-12-16: Bass Boost, Sub Boost, Telephone etc. moved too little to hear. */
+describe('EQ presets are clearly audible', () => {
+  const preset = (id: string) => EQ_PRESETS.find((p) => p.id === id)!;
+  const lowBand: Record<string, string> = {
+    GEQ31: 'band_5', EQ12Band: 'gain_1', Kuiza: 'low', ZamEQ2: 'lowGain', ParametricEQ: 'b1Gain', EQ8Band: 'lowShelfGain', EQ3: 'low',
+  };
+  for (const id of ['bass-boost', 'sub-boost', 'loudness']) {
+    for (const [type, param] of Object.entries(lowBand)) {
+      it(`${id} lifts the low band of ${type} by at least 6 dB`, () => {
+        expect(eqPresetBands(type, id).find((b) => b.param === param)!.value).toBeGreaterThanOrEqual(6);
+      });
+    }
+  }
+  it('every non-flat shelf/bell preset moves some frequency by at least 6 dB', () => {
+    const freqs = [40, 60, 100, 250, 800, 1000, 3000, 8000, 12000, 16000];
+    for (const p of EQ_PRESETS.filter((q) => !q.curve && q.id !== 'flat')) {
+      expect(Math.max(...freqs.map((f) => Math.abs(eqPresetGainAt(p, f)))), p.label).toBeGreaterThanOrEqual(6);
+    }
+  });
+  it('Telephone is a 300-3400 Hz band: ends down at least 18 dB, 1 kHz not cut', () => {
+    const t = preset('telephone');
+    expect(eqPresetGainAt(t, 100)).toBeLessThanOrEqual(-18);
+    expect(eqPresetGainAt(t, 10000)).toBeLessThanOrEqual(-18);
+    expect(eqPresetGainAt(t, 1000)).toBeGreaterThanOrEqual(0);
+    expect(eqPresetBands('GEQ31', 'telephone').find((b) => b.param === 'band_27')!.value).toBe(-12);
+  });
+});
+
+describe('EQ presets on Fil4EQ (Parametric EQ card)', () => {
+  it('maps shelves, bells and filters one to one', () => {
+    const t = eqPresetFil4('telephone')!;
+    expect(t.hp).toEqual({ enabled: true, freq: 300, q: 0.7 });
+    expect(t.lp).toEqual({ enabled: true, freq: 3400, q: 0.7 });
+    expect(t.ls).toMatchObject({ enabled: true, freq: 300, gain: -24 });
+    expect(t.hs).toMatchObject({ enabled: true, freq: 3400, gain: -24 });
+    expect(t.p[0]).toMatchObject({ enabled: true, freq: 1200, gain: 4 });
+    expect(t.p.slice(1).every((b) => !b.enabled)).toBe(true);
+    expect(eqPresetFil4('bass-boost')!.ls).toMatchObject({ enabled: true, freq: 150, gain: 8 });
+  });
+  it('samples a third-octave curve onto shelves and peaks', () => {
+    const a = eqPresetFil4('amiga-bass-boost')!;
+    expect(a.hp.freq).toBe(30);
+    expect(a.ls.gain).toBeGreaterThan(3);
+  });
+  it('reads the active preset back from the parameters', () => {
+    for (const p of EQ_PRESETS) expect(eqPresetOfFil4(eqPresetFil4(p.id)!), p.id).toBe(p.id);
+    const moved = eqPresetFil4('presence')!;
+    moved.p[0].gain = 2;
+    expect(eqPresetOfFil4(moved)).toBeUndefined();
   });
 });
