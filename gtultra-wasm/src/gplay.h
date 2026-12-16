@@ -74,6 +74,8 @@ typedef struct
 
   // Key released before its jam note keyed: release on the frame after the key-on
   unsigned char releasePending;
+  unsigned char jamHeld;        /* a jam key holds this channel: the song's rows advance but do not play on it */
+  unsigned char jamRestoreInstr; /* song instrument + 1 to put back at the first row after the jam key-up, 0 = none */
 
 } CHN;
 

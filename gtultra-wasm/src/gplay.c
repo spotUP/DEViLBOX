@@ -202,6 +202,10 @@ void playtestnote(int note, int ins, int chnnum, GTOBJECT *gt)
 	gt->chn[c2].requestKeyOff = 0xff;
 	gt->chn[c2].releasePending = 0;
 	gt->chn[c2].instr = ins;
+	/* the held jam key owns the channel until key-up; the song's instrument comes back at its next row after that */
+	if (!gt->chn[c2].jamHeld && gt->songinit != PLAY_STOPPED)
+		gt->chn[c2].jamRestoreInstr = gt->chn[c2].instr + 1;
+	gt->chn[c2].jamHeld = 1;
 	gt->chn[c2].newnote = note;
 	gt->chn[c2].pan = 0x7;
 
@@ -217,6 +221,7 @@ void releasenote(int chnnum, GTOBJECT *gt)
 {
 	int c2 = getActualChannel(editorInfo.esnum, chnnum);	// 0-12
 	// A tap shorter than the hard restart would mask the coming key-on (gate & requestKeyOff): every tap must sound
+	gt->chn[c2].jamHeld = 0;
 	if (gt->chn[c2].newnote)
 	{
 		gt->chn[c2].releasePending = 1;
@@ -337,6 +342,8 @@ void playroutine(GTOBJECT *gt)
 
 			cptr->instr = 0;
 			cptr->nextPatternTriggered = 0;
+			cptr->jamHeld = 0;
+			cptr->jamRestoreInstr = 0;
 			cptr->releaseTime = 0;
 			cptr->requestKeyOff = 0xff;
 			cptr->portCounter = 0;
@@ -1275,6 +1282,22 @@ void playroutine(GTOBJECT *gt)
 				cptr->pattptr += 4;
 
 				if (pattern[cptr->pattnum][cptr->pattptr] == ENDPATT)
+				/* a held jam key owns the channel: the row passes (song timing kept) but does not touch the jam note.
+				   Upstream lets the next row cut the jam and the key-up then gates off the song's note. */
+				if (cptr->jamHeld)
+				{
+					unsigned char rowInstr = pattern[cptr->pattnum][cptr->pattptr + 1];
+					if (rowInstr && cptr->jamRestoreInstr) cptr->jamRestoreInstr = rowInstr + 1;
+					cptr->pattptr += 4;
+					if (pattern[cptr->pattnum][cptr->pattptr] == ENDPATT)
+						cptr->pattptr = 0x7fffffff;
+					goto NEXTCHN;
+				}
+				if (cptr->jamRestoreInstr)
+				{
+					cptr->instr = cptr->jamRestoreInstr - 1;
+					cptr->jamRestoreInstr = 0;
+				}
 					cptr->pattptr = 0x7fffffff;
 
 				if (SIDTracker64ForIPadIsAmazing == 0)
