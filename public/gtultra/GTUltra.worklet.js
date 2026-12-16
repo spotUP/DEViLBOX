@@ -112,6 +112,7 @@ class GTUltraProcessor extends AudioWorkletProcessor {
           this._deleteTableRow = this.module.cwrap('gt_delete_table_row', null, ['number', 'number']);
           this._expandPattern = this.module.cwrap('gt_expand_pattern', null, ['number']);
           this._shrinkPattern = this.module.cwrap('gt_shrink_pattern', null, ['number']);
+          this._setPatternLength = this.module.cwrap('gt_set_pattern_length', null, ['number', 'number']);
           this._copyInstrument = this.module.cwrap('gt_copy_instrument', null, ['number', 'number']);
           this._swapInstruments = this.module.cwrap('gt_swap_instruments', null, ['number', 'number']);
           this._clearInstrument = this.module.cwrap('gt_clear_instrument', null, ['number']);
@@ -490,6 +491,12 @@ class GTUltraProcessor extends AudioWorkletProcessor {
       case 'deleteTableRow': {
         if (!this.ready) return;
         this._deleteTableRow(msg.tableType, msg.pos);
+        break;
+      }
+
+      case 'setPatternLength': {
+        if (!this.ready) return;
+        this._setPatternLength(msg.pat, msg.len);
         break;
       }
 

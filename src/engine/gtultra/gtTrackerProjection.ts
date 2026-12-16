@@ -105,6 +105,16 @@ export function sendGTGridEdit(pos: number, channel: number, row: number, update
   if (writes.length) gt.refreshPatternData(writes[0].pattern);
 }
 
+/** FT2 Length on a GT song: every channel's GT pattern at order position `pos` gets `rows` rows in WASM, so the song (and its export) changes, then re-reads them. */
+export function setGTPositionLength(pos: number, rows: number): void {
+  const gt = useGTUltraStore.getState();
+  if (!gt.engine) return;
+  const pats = new Set(gt.orderData.slice(0, gt.sidCount * 3).map((o) => resolveOrderPattern(o, pos)));
+  for (const p of pats) gt.engine.setPatternLength(p, rows);
+  gt.engine.checkpointUndo();
+  for (const p of pats) gt.refreshPatternData(p);
+}
+
 /** Put a format projection (one tracker pattern per order position) into the tracker store. Shared by the GT, SF2 and CheeseCutter projections. */
 export async function setProjectedPatterns(patterns: Pattern[]): Promise<void> {
   const { useTrackerStore } = await import('@/stores/useTrackerStore');

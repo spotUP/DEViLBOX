@@ -477,6 +477,11 @@ export class GTUltraEngine {
     this.post({ type: 'shrinkPattern', pat });
   }
 
+  /** Set a pattern's row count (WASM clamps to 1..MAX_PATTROWS and records undo). */
+  setPatternLength(pat: number, rows: number): void {
+    this.post({ type: 'setPatternLength', pat, len: rows });
+  }
+
   copyInstrument(src: number, dst: number): void {
     this.post({ type: 'copyInstrument', src, dst });
   }

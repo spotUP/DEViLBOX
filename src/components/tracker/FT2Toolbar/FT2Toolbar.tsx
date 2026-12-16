@@ -515,7 +515,13 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
   };
 
   const handleLengthChange = (newLength: number) => {
-    if (newLength >= 1 && newLength <= 256) resizePattern(currentPatternIndex, newLength);
+    if (newLength < 1 || newLength > 256) return;
+    // GoatTracker: resize the GT patterns in WASM; the projection redraws the grid from them
+    if (editorMode === 'goattracker') {
+      void import('@/engine/gtultra/gtTrackerProjection').then((m) => m.setGTPositionLength(currentPatternIndex, newLength));
+      return;
+    }
+    resizePattern(currentPatternIndex, newLength);
   };
 
   const handleImportUpRoughSong = () => {

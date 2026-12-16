@@ -12,6 +12,7 @@
 
 import { create } from 'zustand';
 import type { GTUltraEngine } from '../engine/gtultra/GTUltraEngine';
+import { resolveOrderPattern } from '../components/gtultra/gtuAdapter';
 import type { InstrumentConfig } from '../types/instrument/defaults';
 import type { GTUltraConfig } from '../types/instrument/exotic';
 
@@ -105,7 +106,6 @@ export interface GTUltraState {
   /** Bumped when a song load puts the SID 303 voice knobs back to center (sid303KnobAdapter), so the panel remounts */
   sid303VoiceResets: number;
   songAuthor: string;
-  tempo: number;
 
   // Song state
   currentSong: number;    // 0-31 (multi-song)
@@ -128,7 +128,6 @@ export interface GTUltraState {
   editStep: number;    // rows to advance after note entry
   recordMode: boolean;
   keyHelpOpen: boolean;
-  jamMode: boolean;
   clipboardInstrument: number; // for instrument copy/paste
   mutedChannels: Set<number>;  // muted channel indices
   orderClipboard: Uint8Array | null; // for order list track copy/paste
@@ -192,7 +191,6 @@ export interface GTUltraState {
   setRecordMode: (record: boolean) => void;
   setKeyHelpOpen: (open: boolean) => void;
   setDesignerShowBytes: (show: boolean) => void;
-  setJamMode: (jam: boolean) => void;
   setClipboardInstrument: (inst: number) => void;
   toggleChannelMute: (ch: number) => void;
   /** Replace the muted set from a mask (bit c = channel c muted) and hand it to the engine. */
@@ -216,7 +214,6 @@ export interface GTUltraState {
   setDawClipboard: (data: GTUltraState['dawClipboard']) => void;
   setSongName: (name: string) => void;
   setSongAuthor: (author: string) => void;
-  setTempo: (tempo: number) => void;
 
   // Data update actions (from WASM)
   updatePatternData: (pattern: number, length: number, data: Uint8Array) => void;
@@ -262,6 +259,16 @@ const emptyTable = (): GTTableData => ({
   right: new Uint8Array(255),
 });
 
+/**
+ * Last row index of the GT pattern the cursor channel plays at the current order position.
+ * patternLength mirrors it, so the cursor wrap and block operations follow the song's real pattern
+ * length (a loaded 32-row pattern wraps at row 31, not the 0x3F default).
+ */
+export function gtLastRow(s: Pick<GTUltraState, 'orderData' | 'patternData' | 'cursor' | 'playbackPos' | 'patternLength'>): number {
+  const len = s.patternData.get(resolveOrderPattern(s.orderData[s.cursor.channel], s.playbackPos.position))?.length;
+  return len ? len - 1 : s.patternLength;
+}
+
 export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
   // Engine
   engine: null,
@@ -280,7 +287,6 @@ export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
   songName: '',
   sid303VoiceResets: 0,
   songAuthor: '',
-  tempo: 6,
 
   // Song state
   currentSong: 0,
@@ -303,7 +309,6 @@ export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
   editStep: 1,
   recordMode: false,
   keyHelpOpen: false,
-  jamMode: false,
   clipboardInstrument: 0,
   mutedChannels: new Set<number>(),
   orderClipboard: null,
@@ -356,7 +361,8 @@ export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
   })),
 
   moveCursor: (dir) => set((s) => {
-    const { cursor, patternLength, sidCount } = s;
+    const { cursor, sidCount } = s;
+    const patternLength = gtLastRow(s);
     const maxCh = sidCount * 3;
     const c = { ...cursor };
 
@@ -442,7 +448,6 @@ export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
   setRecordMode: (recordMode) => set({ recordMode }),
   setKeyHelpOpen: (keyHelpOpen) => set({ keyHelpOpen }),
   setDesignerShowBytes: (designerShowBytes) => set({ designerShowBytes }),
-  setJamMode: (jamMode) => set({ jamMode }),
   setClipboardInstrument: (clipboardInstrument) => set({ clipboardInstrument }),
   toggleChannelMute: (ch) => {
     const mutedChannels = new Set(get().mutedChannels);
@@ -488,20 +493,19 @@ export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
 
   setSongName: (songName) => set({ songName }),
   setSongAuthor: (songAuthor) => set({ songAuthor }),
-  setTempo: (tempo) => set({ tempo }),
 
   // --- Data update actions (from WASM) ---
 
   updatePatternData: (pattern, length, data) => set((s) => {
     const next = new Map(s.patternData);
     next.set(pattern, { length, data });
-    return { patternData: next };
+    return { patternData: next, patternLength: gtLastRow({ ...s, patternData: next }) };
   }),
 
   updateOrderData: (channel, data) => set((s) => {
     const next = [...s.orderData];
     next[channel] = data;
-    return { orderData: next };
+    return { orderData: next, patternLength: gtLastRow({ ...s, orderData: next }) };
   }),
 
   updateInstrumentData: (instrument, rawData) => set((s) => {

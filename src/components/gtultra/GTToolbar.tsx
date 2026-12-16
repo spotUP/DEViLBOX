@@ -58,7 +58,6 @@ export const GTToolbar: React.FC<{ width?: number; height?: number }> = () => {
   const songAuthor = useGTUltraStore((s) => s.songAuthor);
   const sidCount = useGTUltraStore((s) => s.sidCount);
   const sidModel = useGTUltraStore((s) => s.sidModel);
-  const tempo = useGTUltraStore((s) => s.tempo);
   const playbackPos = useGTUltraStore((s) => s.playbackPos);
   const followPlay = useGTUltraStore((s) => s.followPlay);
   const setSidCount = useGTUltraStore((s) => s.setSidCount);
@@ -70,11 +69,8 @@ export const GTToolbar: React.FC<{ width?: number; height?: number }> = () => {
   const setEditStep = useGTUltraStore((s) => s.setEditStep);
   const recordMode = useGTUltraStore((s) => s.recordMode);
   const setRecordMode = useGTUltraStore((s) => s.setRecordMode);
-  const jamMode = useGTUltraStore((s) => s.jamMode);
-  const setJamMode = useGTUltraStore((s) => s.setJamMode);
   const currentSong = useGTUltraStore((s) => s.currentSong);
   const setCurrentSong = useGTUltraStore((s) => s.setCurrentSong);
-  const patternLength = useGTUltraStore((s) => s.patternLength);
 
   const autoAdvanceMode = useGTUltraStore((s) => s.autoAdvanceMode);
   const cycleAutoAdvanceMode = useGTUltraStore((s) => s.cycleAutoAdvanceMode);
@@ -95,15 +91,6 @@ export const GTToolbar: React.FC<{ width?: number; height?: number }> = () => {
         title={withKey('Record mode: typed notes and digits edit the pattern', 'Escape')}
       >
         Record
-      </button>
-
-      {/* Jam */}
-      <button
-        onClick={() => setJamMode(!jamMode)}
-        className={`${BTN} ${jamMode ? 'bg-accent-warning/30 text-accent-warning border-accent-warning/50' : BTN_DEFAULT}`}
-        title="Jam mode: play notes on the keyboard without editing the pattern"
-      >
-        Jam
       </button>
 
       <button
@@ -160,9 +147,6 @@ export const GTToolbar: React.FC<{ width?: number; height?: number }> = () => {
         <button onClick={cycleAutoAdvanceMode} className={BTN_DEFAULT}>{autoAdvanceMode === 'note' ? 'Note' : autoAdvanceMode === 'all' ? 'All' : 'Off'}</button>
       </label>
 
-      {/* Pattern length */}
-      <span className="text-ft2-textDim" title="Pattern length in rows (Shift+O shrinks, Shift+P expands)">Length:{patternLength}</span>
-
       <div className="w-px h-5 bg-ft2-border mx-0.5" />
 
       {/* Follow */}
@@ -171,8 +155,6 @@ export const GTToolbar: React.FC<{ width?: number; height?: number }> = () => {
         Follow
       </label>
 
-      {/* Tempo: the FT2 panel's Speed shows it when that panel is up */}
-      {!ft2PanelShown && <span className="text-ft2-textDim" data-testid="gt-tempo">Tempo:<span className="text-ft2-text">{tempo}</span></span>}
 
       {/* SID config */}
       <span data-tutorial-target="gt-sid-model">
