@@ -1,8 +1,17 @@
-# Special FX / JD (.jd, jd.*, doda.*)
+# Special FX / JD (.jd, jd.*, doda.*) in DEViLBOX
 
-Status: derived from source, not an original document.
-Sources read: src/lib/import/formatRegistryData.ts:1197; src/lib/import/formats/SpecialFXParser.ts:1-210 (detector, analyseSpecialFX); third-party/nuade/players/specialfx/specialfx.c:1-140, 448-535, 555-640, 788-800, 835-1045; third-party/nuade/include/nuade/players/specialfx.h:22-23.
-Confidence: high for stream grammar, commands and instrument record (replayer read in full for those paths); partial for table location (code-scan heuristics per build); low for envelope and pitch-sequence table byte formats (not read).
+Special FX (also called "JD") is an Amiga game-music format: a relocatable 68000 program holding the sound driver, the song data and 8SVX samples; the Atari ST variant (Special FX ST) uses `.doda` / `doda.*`. There is no original manual here. This document is derived from the replayer code and the DEViLBOX decoder (src/lib/import/formats/SpecialFXParser.ts, third-party/nuade/players/specialfx/specialfx.c) and keeps the format facts. The features of any original editor are not described by these sources and are not available in DEViLBOX.
+
+## Working with Special FX in DEViLBOX
+
+- Load a `.jd` / `.doda` file (or one named `jd.*` / `doda.*`) with the file dialog or by dropping it on the app. Detection is by the byte check in section 1, so the name only routes the file.
+- The song opens in the tracker view as a tick grid of subsong 1: one row per greatest common divisor of the event lengths, one channel per voice (3 or 4). Playback uses the nuade engine port of the original driver (UADE is the alternative; the engine choice is per format in the settings).
+- Special FX is a registered editable format. You can edit the notes in the grid; the exporter (hamburger menu, export dialog) writes back the module the song was loaded from, same length, byte-exact where nothing was edited. Export needs the original module. Warnings are reported, and nothing is written, for: a note where no event plays, a removed note, a note whose byte would leave 0..$7F, and two different edits of a pattern byte that is played several times.
+- Only notes are editable. Commands, instruments, envelopes, pitch sequences, track lists and the pattern table are carried as byte blocks and cannot be restructured in the grid.
+- For a loaded `.doda` (Special FX ST) the export dialog also offers an Atari ST program that runs the original 68000 replay with your edited notes. Builds that use fixed game addresses are refused at export.
+- Not available in DEViLBOX: editing of the envelope and pitch-sequence tables, creating a new Special FX song, and switching subsongs in the grid (the grid shows subsong 1; subsong handling at import is unverified here).
+
+Status of the facts below: derived from source, not an original document. Confidence: high for stream grammar, commands and instrument record (replayer read in full for those paths); partial for table location (code-scan heuristics per build); low for envelope and pitch-sequence table byte formats (not read).
 
 ## 1. Identification
 

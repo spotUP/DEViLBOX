@@ -1,25 +1,36 @@
-xmp/doc/format/sfx_format
-analysed by Claudio Matsuoka <claudio@helllabs.org>
-Mon Feb 22 09:29:58 EST 1999
+SoundFX (.sfx) in DEViLBOX
+=========================
 
-Format: SFX
-Version 1.3
-Author: C. Haller and A. Weber
-Origin: SoundFX (Amiga)
+SoundFX (Linel Software, 1988; authors C. Haller and A. Weber) is a 4-channel
+Amiga tracker format with a ProTracker-like pattern layout and a small effect
+set. This text keeps the format description by Claudio Matsuoka (xmp, 1999,
+reverse-engineered and later checked with several game modules) and adapts
+the practical parts to DEViLBOX. The original SoundFX editor is not
+reproduced; its screens and keys do not exist in DEViLBOX.
 
+Working with SoundFX in DEViLBOX
+--------------------------------
+- Open a .sfx, .sfx2 or .sfx13 file (or a file named sfx.* / sfx2.*) with
+  the file dialog or by dropping it on the app. v1 ("SONG" at offset 60) and
+  v2 ("SO31" at offset 124, 32 sample slots) are both read.
+- The song opens in the tracker view: 4 channels, 64 rows per pattern, the
+  order list from the file, sample slots as instruments.
+- Cells are edited like any other tracker cell: note, instrument, effect
+  and parameter. The file has no volume column. Effects are entered as the
+  numbers 1..9 listed below.
+- SoundFX is a registered editable format: save and export go through the
+  hamburger menu (export dialog). The exporter writes the v1 layout (16
+  sample slots), so a v2 song saved from DEViLBOX comes out as v1 data;
+  check the sample count before relying on it.
+- A new-song template for the format exists in the registry; whether it is
+  offered in the New Song menu for your build is unverified.
+- Playback uses the SoundFX replayer (WASM) by default; UADE is the
+  fallback. The choice is per format in the settings (format engine).
+- Not available in DEViLBOX: the original editor's sample editor, disk
+  handling and key commands.
 
-As far as I can tell this is a pretty simple format and despite its name
-it has very limited effects. This format description was reverse-engineered
-from "FasterThanLight.sfx" and "PSA.sfx" found in the Delitracker mods disk
-and later tested with "FutureWars.sfx" and "Twinworld.sfx". Byte order is
-big-endian.
-
-Update: effects description added based on the replayer code sent by BuZz
-(Sound Abspiel Routine zu Sound FX (C) 1988 LINEL Switzerland)
-
-Here is the format description in "Asle" style:
-
-
+Format description (original, big-endian)
+-----------------------------------------
 Offset    Size (bytes)   Comment
 ------    ------------   -------
    0	       60	 Sample size table, 4 bytes per sample
@@ -77,5 +88,12 @@ Effects:
   6xx	Set volume (like Protracker Cyy where yy = 64 - xx)
   7xx	Set step up
   8xx	Set step down
+  9xx	Auto slide (known from the FlodJS replayer, not in the 1988 notes above)
+
+DEViLBOX's cell codec (soundfxCellCodec.ts) reads 5 as volume up and 6 as
+volume down by the parameter, and 9 as auto slide. Where this differs from
+the wording above for effect 6, the codec follows the FlodJS replayer; the
+audible difference was not measured here (unverified).
+Special note words in the pattern data: -2 = volume off, -4 = pattern break.
 
 The default delay value is 14565 (approx. 122 BPM in Protracker).
