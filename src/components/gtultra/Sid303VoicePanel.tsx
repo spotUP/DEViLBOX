@@ -13,7 +13,7 @@ import { CustomSelect } from '@components/common/CustomSelect';
 import { useGTUltraStore, type GTChipEngine } from '@stores/useGTUltraStore';
 import { notify } from '@stores/useNotificationStore';
 import {
-  SID303_VOICE_PANEL_PARAMS, SID303_VOICE_PARAM_KEYS, applySid303VoicePanelChange, foldSid303PanelUpdate, getSid303VoiceKnobs,
+  SID303_VOICE_PARAM_KEYS, sid303EnabledParams, applySid303VoicePanelChange, foldSid303PanelUpdate, getSid303VoiceKnobs,
   getSid303VoiceSid, getSid303VoiceVoice, setSid303ChipEngine, setSid303FilterType, setSid303VoiceSid, setSid303VoiceVoice, sid303ChipSet, sid303VoicePanelConfig,
 } from '@/lib/gtultra/sid303KnobAdapter';
 import { DEVILSID_DEFAULT_FILTER_TYPE, type DevilsidFilterType } from '@/lib/gtultra/sid303';
@@ -35,7 +35,9 @@ export const Sid303VoicePanel: React.FC = () => {
   const sidRef = useRef(sid);
   sidRef.current = sid;
   const [selectedVoice, setVoice] = useState(getSid303VoiceVoice);
-  const voice = chipEngine !== 'sid' ? selectedVoice : 0; // SID: one filter per chip, the panel is the whole chip
+  // A voice with no SID 303 set has nothing for the per-set knobs to write: show the first voice that has one.
+  const hasSet = (v: number) => !!sid303ChipSet(sid, v);
+  const voice = chipEngine === 'sid' ? 0 : hasSet(selectedVoice) ? selectedVoice : [0, 1, 2].find(hasSet) ?? selectedVoice; // SID: one filter per chip
   const voiceRef = useRef(voice);
   voiceRef.current = voice;
   const chipSet = sid303ChipSet(sid, voice);
@@ -63,12 +65,12 @@ export const Sid303VoicePanel: React.FC = () => {
           <Button key={n} size="sm" variant={n === sid ? 'primary' : 'default'} onClick={() => pick(n)}>{`SID ${n + 1}`}</Button>
         ))}
         {chipEngine !== 'sid' && [0, 1, 2].map((n) => (
-          <Button key={`v${n}`} size="sm" variant={n === voice ? 'primary' : 'default'} onClick={() => pickVoice(n)}>{`Voice ${n + 1}`}</Button>
+          <Button key={`v${n}`} size="sm" variant={n === voice ? 'primary' : 'default'} disabled={!hasSet(n)} title={hasSet(n) ? undefined : 'No SID 303 on this voice'} onClick={() => pickVoice(n)}>{`Voice ${n + 1}`}</Button>
         ))}
       </div>
       {/* key remounts the live-subscribed knobs per chip and after a song load re-centers them */}
       <JC303StyledKnobPanel key={`${sid}-${voice}-${resets}`} config={config} onChange={onPanelChange}
-        enabledParams={SID303_VOICE_PANEL_PARAMS} paramKeys={SID303_VOICE_PARAM_KEYS} waveformSwitch resonanceDefault={0.5}
+        enabledParams={sid303EnabledParams(chipEngine, chipSet)} paramKeys={SID303_VOICE_PARAM_KEYS} waveformSwitch resonanceDefault={0.5}
         title={`SID 303 (${CHIP_ENGINE_OPTIONS.find((o) => o.value === chipEngine)?.label ?? chipEngine})`} />
     </div>
   );

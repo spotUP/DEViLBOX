@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { compileSid303, DEFAULT_SID303, SID303_GATETIMER, sid303DepthRegisters, sid303Names, type Sid303Config, type Sid303Voice } from '../sid303';
+import { filterProgramValues } from '../sid303AcidModes';
+import { compileSid303, DEFAULT_SID303, SID303_GATETIMER, sid303BaseRegister, sid303DepthRegisters, sid303Names, type Sid303Config, type Sid303Voice } from '../sid303';
 import { DEFAULT_DEVILFISH, DEVILFISH_PRESETS, devilFishName, parseDevilFishName, type DevilFishConfig } from '../sid303DevilFish';
 
 const DIR = join(__dirname, '../../../../public/gtultra');
@@ -152,4 +153,15 @@ describe('SID 303 Devil Fish (GoatTracker + reSID 8580 measurements)', () => {
     expect(wrap[4].cut).toBeLessThan(0x20);
     console.log(report.join('\n'));
   }, 60000);
+});
+
+describe('Devil Fish on DevilSID (engine 2)', () => {
+  it('leaves Env Mod and Accent to the chip envelope: the filter program holds the base cutoff', () => {
+    const cfg = { ...DEFAULT_SID303, envMod: 0.8, accent: 0.8, devilFish: { ...DEFAULT_DEVILFISH, accentSweep: 0, filterFm: 0, accentDecay: 0.5 } };
+    const patch = compileSid303(cfg, 1, 1, 50, 2);
+    const base = sid303BaseRegister(cfg.cutoff);
+    for (const v of patch.voices) expect(filterProgramValues(v.filter).every((x) => x === base)).toBe(true);
+    // Accent Decay goes to the chip register ACCENT_DECAY (voice page 0x200 + 0x1b)
+    expect(patch.devil?.writes.find(([a]) => a === 0x21b)?.[1]).toBeGreaterThan(0);
+  });
 });

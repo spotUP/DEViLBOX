@@ -21,7 +21,7 @@
  */
 import { DEFAULT_TB303, type TB303Config } from '@typedefs/instrument';
 import { useGTUltraStore, type GTChipEngine } from '@/stores/useGTUltraStore';
-import { getSid303, installSid303, setSid303Knob, sid303SetsOnChip, type DevilsidFilterType, type Sid303Config } from './sid303';
+import { DEVILSID_DEFAULT_FILTER_TYPE, getSid303, installSid303, setSid303Knob, sid303SetsOnChip, type DevilsidFilterType, type Sid303Config } from './sid303';
 import { DEFAULT_DEVILFISH, type DevilFishConfig } from './sid303DevilFish';
 import { DEFAULT_ACID, type AcidConfig, type AcidPassBand } from './sid303AcidModes';
 
@@ -33,6 +33,17 @@ export const SID303_SET_PANEL_PARAMS = ['envMod', 'decay', 'accent', 'waveform',
   'softAttack', 'normalDecay', 'accentDecay', 'lpBpMix', 'accentSweepEnabled', 'sweepSpeed'] as const;
 /** Panel controls the voice drives (live offset + per set); everything else renders disabled. */
 export const SID303_VOICE_PANEL_PARAMS: ReadonlySet<string> = new Set<string>(['cutoff', 'resonance', 'tuning', ...SID303_SET_PANEL_PARAMS]);
+const VOICE_ONLY_PARAMS: ReadonlySet<string> = new Set(['cutoff', 'resonance', 'tuning']);
+const DIODE_LADDER_PARAMS: ReadonlySet<string> = new Set([...SID303_VOICE_PANEL_PARAMS].filter((k) => k !== 'lpBpMix'));
+/**
+ * The panel controls that change the sound on chip engine `chip` for the set the panel shows (sid303ChipSet); the
+ * panel disables the rest. No set on the voice: only the live voice knobs. DevilSID diode ladder (filter type 3)
+ * is low pass only, so Low Pass / Band Pass has nothing to switch there.
+ */
+export function sid303EnabledParams(chip: GTChipEngine, set: Sid303Config | undefined): ReadonlySet<string> {
+  if (!set) return VOICE_ONLY_PARAMS;
+  return chip === 'devilsid' && (set.filterType ?? DEVILSID_DEFAULT_FILTER_TYPE) === 3 ? DIODE_LADDER_PARAMS : SID303_VOICE_PANEL_PARAMS;
+}
 /**
  * Router keys, so MIDI CC on these knobs reaches the SID 303, not a TB303 instrument. The per-set knobs reuse the
  * existing `sid303.<key>` routes (they write the current instrument's set); the rest have no route and no MIDI.

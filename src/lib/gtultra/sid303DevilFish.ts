@@ -67,7 +67,9 @@ export function devilFishModulate(curve: number[], depth: number): number[] {
 
 /** The compiled patch with the Devil Fish filter programs and attack. `patch` is what compileSid303 built for `cfg`. */
 export function applyDevilFish(patch: Sid303Patch, cfg: Sid303Config, df: DevilFishConfig, fps: number): Sid303Patch {
-  const base = sid303BaseRegister(cfg.cutoff), depth = sid303DepthRegisters(cfg.envMod), accentDepth = sid303DepthRegisters(cfg.accent);
+  // DevilSID (patch.devil): the chip's own envelope does Env Mod, Accent and Accent Decay; adding them here doubled the sweep.
+  const hw = !!patch.devil;
+  const base = sid303BaseRegister(cfg.cutoff), depth = hw ? 0 : sid303DepthRegisters(cfg.envMod), accentDepth = hw ? 0 : sid303DepthRegisters(cfg.accent);
   const sweep = sid303DepthRegisters(df.accentSweep), fm = devilFishFmRegisters(df.filterFm);
   const head = patch.voices[0].filter; // row 0: low pass + resonance and routing
   const program = (values: number[]): Sid303Rows => {
