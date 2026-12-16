@@ -145,9 +145,9 @@ Tick each doc with its commit hash.
 - [x] mt2/MadTracker v2.0 (.mt2).txt (mt2) no change: pure file spec
 - [x] mtm/MultiTracker (.mtm).txt (mtm) no change: pure file spec
 - [x] multiMediaSound/mms.doc.txt (multiMediaSound) rewritten: Grab song option marked not available, loader extensions stated
-- [ ] musicLine/MlineEng.guide.txt (musicLine)
-- [ ] musicMaker/MusicMakerV8.doc.txt (musicMaker)
-- [ ] nru/Formats.guide.txt (nru)
+- [x] musicLine/MlineEng.guide.txt (musicLine) rewritten for DEViLBOX (batch 18): screens, menus, keys, registration, history cut; song model, step/part formats, instrument parameters and effects, part effect commands kept
+- [x] musicMaker/MusicMakerV8.doc.txt (musicMaker) rewritten for DEViLBOX (batch 18): editor, libraries, utilities marked not available; song facts kept
+- [x] nru/Formats.guide.txt (nru) no change: MOD packer format descriptions, no program instructions (grep for menu/click/press/install/gadget found none)
 - [ ] octamed_mmd0/MMD_FileFormat (.med).txt (octamed_mmd0)
 - [ ] octamed_mmd0/MMD_FileFormat_rev4 (.med).txt (octamed_mmd0)
 - [ ] octamed_mmd0/MMD_FileFormat_rev6 (.med).txt (octamed_mmd0)
