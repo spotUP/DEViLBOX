@@ -219,6 +219,15 @@ export abstract class WASMSingletonBase {
     });
   }
 
+  /**
+   * Start-at-position: the next play() renders and discards `frame` output frames inside the worklet (channel-outputs.js
+   * discardSeek), then plays on from there. Only worklets that call discardSeek on play honour it. On the base, not
+   * WASMChannelOutputsEngine: single-output engines (MusicLine, MusicMaker) use the same helper for the seek.
+   */
+  seekFrames(frame: number): void {
+    this.workletNode?.port.postMessage({ type: 'seekFrames', frame });
+  }
+
   /** Called by the subclass constructor after super() completes. */
   protected async initialize(cache: WASMAssetsCache): Promise<void> {
     try {
@@ -355,14 +364,6 @@ export abstract class WASMChannelOutputsEngine extends WASMSingletonBase {
   protected markNodeReady(): void {
     this._nodeReady = true;
     if (this.supportsStereoSeparation()) this.setStereoSeparation(100);
-  }
-
-  /**
-   * Start-at-position: the next play() renders and discards `frame` output frames inside the worklet (channel-outputs.js
-   * discardSeek), then plays on from there. Only worklets that call discardSeek on play honour it.
-   */
-  seekFrames(frame: number): void {
-    this.workletNode?.port.postMessage({ type: 'seekFrames', frame });
   }
 
   /** Called by a subclass that replaces its node: the new one is not ready until it reports. */
