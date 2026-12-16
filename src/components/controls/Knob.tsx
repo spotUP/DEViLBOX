@@ -3,7 +3,7 @@
  * Supports automation, bipolar mode, logarithmic scaling, touch input, and more
  */
 
-import React, { useRef, useCallback, useEffect, useState, useId } from 'react';
+import React, { useRef, useCallback, useEffect, useLayoutEffect, useState, useId } from 'react';
 import { PIXEL_KNOB_SIZE, installPixelKnobStrips, pixelKnobFrame } from './pixelKnobFrames';
 import { resolveControlTone, type ControlTone } from '@components/ui/controlColor';
 import { createPortal } from 'react-dom';
@@ -70,6 +70,24 @@ const logToLinear = (value: number, min: number, max: number): number => {
   const maxLog = Math.log(max);
   return (Math.log(value) - minLog) / (maxLog - minLog);
 };
+
+/** Normalized 0-1 position of a knob's props: the same law the render draws. */
+const propsNorm = (p: Pick<KnobProps, 'value' | 'displayValue' | 'min' | 'max' | 'logarithmic'>): number => {
+  const v = p.displayValue ?? (p.value == null || isNaN(p.value) ? p.min : p.value);
+  const c = Math.max(p.min, Math.min(p.max, v));
+  return p.logarithmic ? logToLinear(c, p.min, p.max) : (c - p.min) / (p.max - p.min);
+};
+
+/** Fast-path knobs, per paramKey / imperativeSubscribe: the position last drawn, the last
+ *  `value` prop seen, and keys whose new prop must be drawn. The memo skips a `value` prop
+ *  unless it changed AND differs from what is drawn, so a value set elsewhere (preset, undo,
+ *  song load) still moves the knob, while a resting value under a live move does not.
+ *  shortcut: two mounted knobs on one key share these entries; key them per instance if that case appears. */
+const fastPathShown = new Map<unknown, number>();
+const fastPathLastValue = new Map<unknown, number>();
+const fastPathNews = new Set<unknown>();
+/** Half a byte step: a store that quantizes the live value (SID 303 names hold bytes) is not news. */
+const SHOWN_EPSILON = 0.003;
 
 // PERFORMANCE: Memoize Knob to prevent re-renders (30+ instances on TB-303 panel)
 export const Knob: React.FC<KnobProps> = React.memo(({
@@ -177,10 +195,18 @@ export const Knob: React.FC<KnobProps> = React.memo(({
   // cannot pull it back from a live value a move is holding.
   const renderedNormRef = useRef<number | null>(null);
   const renderNorm = getDisplayNormalized();
+  const fastKey = paramKey ?? imperativeSubscribe;
   if (renderNorm !== renderedNormRef.current) {
     renderedNormRef.current = renderNorm;
     shownNormRef.current = renderNorm;
+    if (fastKey != null) fastPathShown.set(fastKey, renderNorm);
   }
+  // A value set elsewhere can equal the last rendered one (the same preset after a drag): React
+  // sees nothing to write, so the imperative writer draws it.
+  const valueNews = fastKey != null && fastPathNews.delete(fastKey);
+  useLayoutEffect(() => {
+    if (valueNews) updateDomRef.current?.(renderNorm, displayValue ?? value);
+  });
 
   // Calculate rotation angle (-135 to +135 degrees) - uses display value for visual
   // Guard against NaN to prevent SVG rendering errors
@@ -550,6 +576,7 @@ export const Knob: React.FC<KnobProps> = React.memo(({
     const update = (norm01: number, value?: number) => {
       const safe = Math.max(0, Math.min(1, isNaN(norm01) ? 0 : norm01));
       shownNormRef.current = safe;
+      if (fastKey != null) fastPathShown.set(fastKey, safe);
       const lo = minRef.current;
       const hi = maxRef.current;
       const v = value ?? (logarithmicRef.current ? linearToLog(safe, lo, hi) : lo + safe * (hi - lo));
@@ -592,7 +619,8 @@ export const Knob: React.FC<KnobProps> = React.memo(({
       subscribe = (cb) => subscribeToParamLiveValue(key, cb);
     }
     if (!subscribe) return;
-    return subscribe(update);
+    const off = subscribe(update);
+    return () => { off(); fastPathShown.delete(fastKey); fastPathLastValue.delete(fastKey); fastPathNews.delete(fastKey); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [imperativeSubscribe, paramKey, radius, center, bipolar]);
 
@@ -862,10 +890,18 @@ export const Knob: React.FC<KnobProps> = React.memo(({
 }, (prevProps, nextProps) => {
   // Custom comparison for optimal memoization
   // onChange/onChangeRef handled via ref — no need to compare
-  // When imperativeSubscribe OR paramKey is active, ignore `value` changes —
-  // the DOM is updated via ref on each CC, React re-render would duplicate.
-  const fastPath = nextProps.imperativeSubscribe != null || nextProps.paramKey != null;
-  const valueStable = fastPath ? true : prevProps.value === nextProps.value;
+  // When imperativeSubscribe OR paramKey is active, ignore a `value` the knob already
+  // shows — the DOM is updated via ref on each CC, React re-render would duplicate.
+  // A value set elsewhere (preset, undo) differs from what is shown and renders.
+  const fastKey = nextProps.paramKey ?? nextProps.imperativeSubscribe;
+  let valueStable = prevProps.value === nextProps.value;
+  if (fastKey != null) {
+    const last = fastPathLastValue.has(fastKey) ? fastPathLastValue.get(fastKey) : prevProps.value;
+    fastPathLastValue.set(fastKey, nextProps.value);
+    valueStable = nextProps.value === last
+      || Math.abs(propsNorm(nextProps) - (fastPathShown.get(fastKey) ?? propsNorm(prevProps))) < SHOWN_EPSILON;
+    if (!valueStable) fastPathNews.add(fastKey);
+  }
   return (
     valueStable &&
     prevProps.displayValue === nextProps.displayValue &&
