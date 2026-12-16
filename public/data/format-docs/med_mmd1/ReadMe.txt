@@ -1,3 +1,34 @@
+=============================================================================
+MED / OctaMED (.med, .mmd0, .mmd1, .mmd2, .mmd3) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: open the module with the normal file load. Files ending in .med,
+  .mmd0 to .mmd3, Amiga prefix names (med.name, mmd0.name ...) and any file
+  starting with the MMD0 to MMD3 magic are read by DEViLBOX's own MED
+  parser. MMD0 songs are tagged med_mmd0, MMD1 and later med_mmd1.
+- Play: UADE's OctaMED player plays MMD0, MMD1 and MMD2 songs of up to 4
+  channels. MMD3 songs and songs with more than 4 channels are played by
+  libopenmpt, so every track gets its own channel, scope and meter.
+  OctaMED synth instruments become OctaMEDSynth instruments.
+- Grid: one column per track with note, instrument and one command column
+  (command and data byte). There is no separate volume column.
+- Edit: cells can be edited in the grid. On songs that libopenmpt plays the
+  grid is still editable and saved, but edits are not heard live (libopenmpt
+  has no live cell write).
+- Save: the Export dialog's "Native Format (with edits)" writes the module
+  it was loaded from with each edited cell written in place, so an unedited
+  song saves unchanged. The file gets the .mmd0 extension even when it holds
+  an MMD1 or later module. A song that did not come from a MED file is
+  written as a new 4-channel MMD0.
+- Limits: the original MED program (its panels, requesters, keyboard
+  shortcuts, player libraries) is not part of DEViLBOX. Editing OctaMED
+  synth instrument waveforms and programs is unverified.
+
+The text below is from the original MED distribution, kept as it was
+written; it describes the Amiga program, not DEViLBOX.
+
 MED V2.13 - Read Me (adapted for DEViLBOX)
 MED - music editor V2.13, (C) 1989, 1990 Teijo Kinnunen, released 24.9.1990.
 

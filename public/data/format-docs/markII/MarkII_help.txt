@@ -1,3 +1,35 @@
+=============================================================================
+Mark II Sound System (mk2.*, mkii.*, .mk2, .mkii) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: open the module with the normal file load. Both name forms work:
+  the Amiga prefix form (mk2.name, mkii.name) and the suffix form
+  (name.mk2, name.mkii). DEViLBOX's own Mark II parser reads the song.
+- Play: the module is a 68k program (replay code plus song data). The song
+  is played by the nuade port of the Mark II replayer, with UADE as the
+  route behind it; the edited module bytes are what gets played.
+- Grid: four voices. The grid is a step reading of the song: one pattern
+  per row of the song's row table and one grid row per sequence step. Each
+  step shows its note (with the row's transpose applied) and its sample
+  number. A slide, hold or tied step shows no note.
+- Edit: notes and instrument (sample) numbers can be edited in the grid. A
+  sequence that several song rows play is one set of bytes, so an edit to
+  it shows in every row that plays it. Volume and parameter bytes of a step
+  are not written back.
+- Save: the Export dialog's "Native Format (with edits)" writes the module
+  it was loaded from with each edited note and sample byte written in place.
+  Same length, byte-exact where nothing was edited.
+- Limits: a removed note, a note outside the player's period table or
+  above $7F, the hold note $32 of the versions that have it, an instrument
+  past the sample byte, and two different edits of one shared byte are not
+  written; the export lists them as warnings. Only the player versions the
+  parser recognises can be saved. Editing sample data or the row table
+  itself is unverified.
+
+The text below is the original Mark II help text, kept as it was written.
+
 
 
   The Mark I/II Systems

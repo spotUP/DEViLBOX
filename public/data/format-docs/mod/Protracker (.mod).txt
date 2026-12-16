@@ -1,3 +1,32 @@
+=============================================================================
+ProTracker MOD (.mod, .m15) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: open a file ending in .mod or .m15 with the normal file load.
+  DEViLBOX's own MOD parser reads it, keeping what a plain conversion
+  loses: sample slots, finetune, default volume and each cell's period. If
+  that parser fails, the OpenMPT soundlib reads the file instead; a file
+  with no valid MOD signature goes to UADE. A MOD that uses ProTracker 4.1
+  additions is read by the ProTracker 4 parser instead.
+- Play: libopenmpt plays the song; the file's bytes go to it together with
+  the parsed song. A ProTracker 4.1 module is played by libpt4.
+- Grid: one column per channel with one note column and one effect column
+  (effects 0 to F as listed below). There is no volume column.
+- Edit: cells can be edited in the grid. Instruments are sample
+  instruments.
+- Save: the Export dialog has "MOD Module (.mod)", which writes a ProTracker
+  MOD of the current song. "Native Format (with edits)" writes the same MOD
+  writer's output; synth instruments are rendered to samples. A song that
+  was not loaded from a ProTracker module gets a warning that it was
+  converted.
+- Limits: the export keeps to what MOD can hold. The original ProTracker
+  program (its screens, keys, disk menu) is not part of DEViLBOX; see the
+  texts below only for what commands and settings mean.
+
+The text below is the original format description, kept as it was written.
+
              ┌─────  Amiga Protracker Module Format  ─────┐
              └────────────────────────────────────────────┘
 

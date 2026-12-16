@@ -1,3 +1,33 @@
+=============================================================================
+Digitrakker (.mdl) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: open a file ending in .mdl with the normal file load. DEViLBOX's
+  own MDL parser reads the info, pattern, track, instrument, envelope and
+  sample chunks. If that parser fails, the OpenMPT soundlib reads the file
+  instead.
+- Play: libopenmpt plays the song. The file's bytes go to it together with
+  the parsed song, so playback follows Digitrakker rules as libopenmpt
+  implements them.
+- Grid: one column per channel that the info block enables (up to 32).
+  Cells hold note, instrument, volume and two effect columns; MDL effects
+  are shown as their nearest tracker effect.
+- Edit: notes, instruments, volumes and effects can be edited in the grid.
+  Song name, speed and tempo are written back on save.
+- Save: the Export dialog's "Native Format (with edits)" writes a .mdl file.
+  An unchanged pattern column keeps its original track; a changed column is
+  written as a new track at the end of the track pool. All other chunks
+  (message, instruments, envelopes, samples) are copied byte for byte.
+- Limits: instrument and sample edits are not written to the .mdl file;
+  the export reports them as warnings. A cell value MDL cannot hold is
+  dropped and reported. Whether live edits are heard during playback is
+  unverified.
+
+The text below is the Digitrakker format description, kept as it was
+written.
+
 Extension:	.MDL
 Version:	1.1
 Created by:	n-Factor
