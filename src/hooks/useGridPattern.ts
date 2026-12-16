@@ -8,7 +8,7 @@
 import { useState, useCallback, useMemo } from 'react';
 import { useTrackerStore } from '../stores/useTrackerStore';
 import type { TrackerCell } from '@typedefs/tracker';
-import { xmNoteToString, stringNoteToXM } from '@/lib/xmConversions';
+import { keyNoteValue, noteValueToPitch } from '@/lib/tracker/noteValue';
 import { cellHasTd3Flag, td3FlagToggle, TD3_FLAG_KEYS, TD3_FLAG_TIE, type Td3FlagKey } from '@engine/td3Step';
 
 // Note names for the grid (one octave)
@@ -51,19 +51,11 @@ function parseTrackerNote(xmNote: number, baseOctave: number): { noteIndex: numb
     return null;
   }
 
-  // Convert XM note to string for parsing
-  const noteStr = xmNoteToString(xmNote);
-
-  // Parse note like "C-4", "F#3", "D#5"
-  const match = noteStr.match(/^([A-G])(#?)(-?\d)$/);
-  if (!match) return null;
-
-  const [, noteLetter, sharp, octaveStr] = match;
-  const octave = parseInt(octaveStr, 10);
-  const noteName = noteLetter + (sharp || '');
-
-  const noteIndex = NOTE_NAMES.indexOf(noteName as typeof NOTE_NAMES[number]);
-  if (noteIndex === -1) return null;
+  // From the stored value, never a note-name string: "C-3" has a dash that reads as a minus sign.
+  const p = noteValueToPitch(xmNote);
+  if (p === null) return null;
+  const noteIndex = (((p - 1) % 12) + 12) % 12;
+  const octave = Math.floor((p - 1) / 12);
 
   const octaveShift = octave - baseOctave;
 
@@ -84,18 +76,7 @@ function gridStepToTrackerNote(step: GridStep, baseOctave: number): number {
     return 0; // Empty cell
   }
 
-  const noteName = NOTE_NAMES[step.noteIndex];
-  const octave = baseOctave + step.octaveShift;
-
-  // Format with separator for natural notes, then convert to XM
-  let noteStr: string;
-  if (noteName.includes('#')) {
-    noteStr = `${noteName}${octave}`;
-  } else {
-    noteStr = `${noteName}-${octave}`;
-  }
-
-  return stringNoteToXM(noteStr);
+  return keyNoteValue(NOTE_NAMES[step.noteIndex], baseOctave + step.octaveShift);
 }
 
 /**

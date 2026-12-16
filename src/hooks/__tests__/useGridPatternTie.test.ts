@@ -8,8 +8,7 @@ const cell = (note: number, ...flags: number[]): TrackerCell => ({
   note, instrument: note && note !== 97 ? 1 : 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0,
   flag1: flags[0], flag2: flags[1], flag3: flags[2], flag4: flags[3],
 });
-// Pitch is compared as present/absent: the grid's read and write disagree by an octave (separate bug).
-const decode = (c: TrackerCell) => ({ note: c.note > 0 && c.note !== 97 ? 'note' : c.note, ...td3StepFlags(c.flag1, c.flag2, c.flag3, c.flag4) });
+const decode = (c: TrackerCell) => ({ note: c.note, ...td3StepFlags(c.flag1, c.flag2, c.flag3, c.flag4) });
 
 describe('useGridPattern TD-3 tie (command 5)', () => {
   // C-3 accent held for three rows (5 on the head and first sustained row, nothing on the last),
@@ -34,7 +33,16 @@ describe('useGridPattern TD-3 tie (command 5)', () => {
     steps[1].tie = true; steps[2].tie = true;
     const out = gridToTrackerCells({ ...rest, steps });
     expect(out.map((c) => [decode(c).note, td3StepFlags(c.flag1, c.flag2, c.flag3, c.flag4).tie])).toEqual([
-      ['note', true], [0, true], [0, false], [97, false],
+      [C3, true], [0, true], [0, false], [97, false],
     ]);
+  });
+});
+
+describe('useGridPattern pitch', () => {
+  it('keeps exact pitch through grid read and write, below, at and above the base octave', () => {
+    const notes = ['B-2', 'C-3', 'F#3', 'B-3', 'C-4', 'A#4'].map(stringNoteToXM);
+    const grid = trackerCellsToGrid(notes.map((n) => cell(n)), 3, notes.length);
+    expect(grid.steps.map((s) => [s.noteIndex, s.octaveShift])).toEqual([[11, -1], [0, 0], [6, 0], [11, 0], [0, 1], [10, 1]]);
+    expect(gridToTrackerCells(grid).map((c) => c.note)).toEqual(notes);
   });
 });
