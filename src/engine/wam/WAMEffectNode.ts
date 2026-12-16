@@ -36,8 +36,12 @@ interface WAMParameterInfo {
 
 /** WAM audio node with parameter control */
 interface WAMAudioNode extends AudioNode {
-  setParameterValues?: (values: Record<string, { value: number }>) => Promise<void>;
+  setParameterValues?: (values: Record<string, { value: number; normalized?: boolean }>) => Promise<void>;
+  /** Faust WAMs: what their webaudio-knob GUI calls on every knob move */
+  setParamValue?: (id: string, value: number) => unknown;
 }
+
+export type WAMParamListener = (id: string, value: number) => void;
 
 export interface WAMEffectNodeOptions {
   moduleUrl: string;
@@ -68,6 +72,9 @@ export class WAMEffectNode extends Tone.ToneAudioNode {
   private _audioContext: AudioContext;
   private _initPromise: Promise<void>;
   private _isInitialized = false;
+  private _paramListeners = new Set<WAMParamListener>();
+  /** The plugin's own setParameterValues, so our writes do not echo back to listeners */
+  private _setParamsDirect: WAMAudioNode['setParameterValues'];
 
   constructor(options: WAMEffectNodeOptions) {
     super();
@@ -168,6 +175,7 @@ export class WAMEffectNode extends Tone.ToneAudioNode {
 
       // Put plugins with their own enable/bypass state into the enabled state (dry gain 0)
       engageWamPluginStatus(this._wamNode);
+      this._reportGuiParamWrites(this._wamNode);
 
       // 5. Connect wet path: input → WAM → wetGain → output
       // Use getNativeAudioNode() to bridge Tone.js/SAC nodes to native WAM AudioNode
@@ -252,8 +260,8 @@ export class WAMEffectNode extends Tone.ToneAudioNode {
   async setParameter(id: string, value: number): Promise<void> {
     if (!this._wamInstance || !this._wamNode) return;
     try {
-      if (this._wamNode.setParameterValues) {
-        await this._wamNode.setParameterValues({ [id]: { value } });
+      if (this._setParamsDirect) {
+        await this._setParamsDirect({ [id]: { value } });
       }
     } catch {
       // Silently ignore parameter set failures
@@ -287,7 +295,39 @@ export class WAMEffectNode extends Tone.ToneAudioNode {
     return this._wamInstance?.descriptor || null;
   }
 
+  /**
+   * Listen to parameter writes made by the plugin's own GUI (real values, keyed
+   * by WAM param id). The editor persists them, so a chain rebuild that
+   * recreates this node reapplies them. Returns an unsubscribe function.
+   */
+  onGuiParamChange(listener: WAMParamListener): () => void {
+    this._paramListeners.add(listener);
+    return () => { this._paramListeners.delete(listener); };
+  }
+
+  private _reportGuiParamWrites(node: WAMAudioNode): void {
+    const emit = (id: string, value: number) => {
+      for (const l of this._paramListeners) l(id, value);
+    };
+    const setValues = node.setParameterValues?.bind(node);
+    this._setParamsDirect = setValues;
+    if (setValues) {
+      node.setParameterValues = (values) => {
+        for (const [id, p] of Object.entries(values)) if (!p.normalized) emit(id, p.value);
+        return setValues(values);
+      };
+    }
+    const setOne = node.setParamValue?.bind(node);
+    if (setOne) {
+      node.setParamValue = (id, value) => {
+        emit(id, value);
+        return setOne(id, value);
+      };
+    }
+  }
+
   dispose(): this {
+    this._paramListeners.clear();
     try {
       if (this._wamNode) {
         this._wamNode.disconnect();

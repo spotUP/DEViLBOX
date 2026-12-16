@@ -106,16 +106,26 @@ export const GenericEffectEditor: React.FC<VisualEffectEditorProps> = ({
 
 export const WAMEffectEditor: React.FC<VisualEffectEditorProps> = ({
   effect,
+  onUpdateParameter,
+  onUpdateParameters,
   onUpdateWet,
 }) => {
   const guiContainerRef = useRef<HTMLDivElement>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [hasGui, setHasGui] = useState(false);
+  // Bumped when the engine replaces this effect's node (any chain rebuild), so the GUI rebinds.
+  const [nodeGeneration, setNodeGeneration] = useState(0);
+  const updateRef = useRef({ onUpdateParameter, onUpdateParameters });
+  updateRef.current = { onUpdateParameter, onUpdateParameters };
 
   useEffect(() => {
     let isMounted = true;
     let currentGui: HTMLElement | null = null;
     let resizeObserver: ResizeObserver | null = null;
+    let stopParamReport: (() => void) | null = null;
+    let nodeWatch: ReturnType<typeof setInterval> | null = null;
+    let flushFrame = 0;
+    const pending: Record<string, number> = {};
 
     const mountGui = async () => {
       if (!guiContainerRef.current) return;
@@ -154,6 +164,26 @@ export const WAMEffectEditor: React.FC<VisualEffectEditorProps> = ({
         currentGui = gui;
         setHasGui(true);
         guiContainerRef.current.appendChild(gui);
+
+        // GUI knob moves go to the store (rAF-batched) so a rebuilt node gets them back.
+        const flush = () => {
+          flushFrame = 0;
+          const params = { ...pending };
+          for (const k of Object.keys(pending)) delete pending[k];
+          const { onUpdateParameter: one, onUpdateParameters: many } = updateRef.current;
+          if (many) many(params);
+          else for (const [k, v] of Object.entries(params)) one(k, v);
+        };
+        stopParamReport = node.onGuiParamChange((id, value) => {
+          pending[id] = value;
+          if (!flushFrame) flushFrame = requestAnimationFrame(flush);
+        });
+        // shortcut: polls node identity; swap for an engine rebuild event if one is added.
+        const boundNode = node;
+        nodeWatch = setInterval(() => {
+          const live = getToneEngine().getMasterEffectNode(effect.id);
+          if (live && live !== boundNode && live instanceof WAMEffectNode) setNodeGeneration(g => g + 1);
+        }, 500);
 
         // WAM plugins bundle their own SortableJS which tries to clone() the
         // custom element on drag. The clone triggers the element's constructor
@@ -307,12 +337,15 @@ export const WAMEffectEditor: React.FC<VisualEffectEditorProps> = ({
 
     return () => {
       isMounted = false;
+      stopParamReport?.();
+      if (nodeWatch) clearInterval(nodeWatch);
+      if (flushFrame) cancelAnimationFrame(flushFrame);
       resizeObserver?.disconnect();
       if (currentGui?.parentElement) {
         currentGui.parentElement.removeChild(currentGui);
       }
     };
-  }, [effect.id]);
+  }, [effect.id, nodeGeneration]);
 
   return (
     <div className="space-y-4">
