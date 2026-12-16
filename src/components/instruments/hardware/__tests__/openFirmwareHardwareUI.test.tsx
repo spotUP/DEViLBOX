@@ -22,13 +22,23 @@ vi.mock('@/engine/fm1dub/fm1dubWasm', async (orig) => {
       fs.readFileSync(path.join(dir, 'Fm1Dub.js'), 'utf8'), fs.readFileSync(path.join(dir, 'Fm1Dub.wasm')))),
   };
 });
+// The DUB-1 screen module, from disk; the test keeps the instance to read the firmware's values.
+const uiBox: { ui: import('@/engine/fm1dub/fm1dubUiWasm').Fm1DubUi | null } = { ui: null };
+vi.mock('@/engine/fm1dub/fm1dubUiWasm', async (orig) => {
+  const m = await orig<typeof import('@/engine/fm1dub/fm1dubUiWasm')>();
+  const dir = path.resolve(__dirname, '../../../../../public/fm1dub-ui');
+  return {
+    ...m,
+    loadFm1DubUi: async () => (uiBox.ui = await m.createFm1DubUi(
+      fs.readFileSync(path.join(dir, 'Fm1DubUI.js'), 'utf8'), fs.readFileSync(path.join(dir, 'Fm1DubUI.wasm')))),
+    loadFm1DubReadySets: async () => JSON.parse(fs.readFileSync(path.join(dir, 'sets/sets.json'), 'utf8')),
+  };
+});
 import { HardwareUIWrapper, hasHardwareUI, hardwareUIIsDefault } from '../HardwareUIWrapper';
 import { CHORDISM_HW_PAGES } from '../ChordismHardwareUI';
-import { FM1DUB_HW_PAGES } from '../Fm1DubHardwareUI';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { CHORDISM_PARAMS, DEFAULT_CHORDISM } from '@/engine/chordism/chordismParams';
 import { DEFAULT_FM1DUB } from '@/engine/fm1dub/fm1dubParams';
-import { loadFm1DubWasmData } from '@/engine/fm1dub/fm1dubWasm';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 
 afterEach(cleanup);
@@ -60,19 +70,20 @@ describe('open-firmware hardware UIs', () => {
     expect(screen.getByTestId('fm1-screen').textContent).toContain('Shimmer');
   });
 
-  it('DUB-1: page indexes name the engine parameters upstream puts on those knobs', async () => {
-    const data = await loadFm1DubWasmData();
-    for (const [, name, knobs] of FM1DUB_HW_PAGES) {
-      for (const index of knobs) if (index !== null) expect(data.params[index], `${name}: ${index}`).toBeDefined();
-    }
-    const named = (page: string) => FM1DUB_HW_PAGES.find(p => p[1] === page)![2].map(i => (i === null ? null : data.params[i].name));
-    expect(named('Dub')).toEqual(['Echo', 'Echo time', 'Feedback', 'Reverb']);
-    expect(named('Kick')).toEqual(['Kick tune', 'Kick len', 'Punch', 'Rumble']);
-    expect(named('Layers')).toEqual(['Chord', 'Pings', 'Bass', 'Drums']);
-    expect(data.params[226].name).toBe('DJ filter');
-
+  it('DUB-1: a firmware knob writes the store, and a store change reaches the firmware', async () => {
     mount('Fm1Dub', { fm1dub: DEFAULT_FM1DUB });
-    fireEvent.click(screen.getByRole('button', { name: 'FX' }));
-    await waitFor(() => expect(screen.getByTestId('fm1-screen').textContent).toContain('Echo time'));
+    await waitFor(() => expect(uiBox.ui).not.toBeNull());
+    const ui = uiBox.ui!;
+    const params = () => useInstrumentStore.getState().instruments[0].fm1dub!.params;
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Knob 1' }), { key: 'ArrowUp' });
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Knob 1' }), { key: 'ArrowUp' });
+    await waitFor(() => expect(params().some(v => v !== undefined)).toBe(true));
+    const k = params().findIndex(v => v !== undefined);
+    expect(params()[k]).toBe(ui.parGet(k));
+
+    const next = [...params()];
+    next[226] = ui.parGet(226) + 3;   // DJ filter, as the knob panel or MIDI would write it
+    useInstrumentStore.getState().updateInstrument(1, { fm1dub: { ...DEFAULT_FM1DUB, params: next } });
+    await waitFor(() => expect(ui.parGet(226)).toBe(next[226]));
   });
 });
