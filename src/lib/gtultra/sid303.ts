@@ -24,6 +24,7 @@
  * gate-off row, for the note before a slide.
  */
 import { createGoatTrackerAdapter, writeGTInstrumentName } from './gtDesignerAdapter';
+import { planKnobBake, placeKnobPrograms, type KnobBakeCell, type KnobBakePlan } from './sid303KnobExport';
 import { useGTUltraStore, isGTInstrumentEmpty } from '@/stores/useGTUltraStore';
 import { applyDevilFish, withDevilFishAttack, devilFishFmRegisters, devilFishAccentSmoothMs, devilFishName, parseDevilFishName, type DevilFishConfig } from './sid303DevilFish';
 import { acidName, applyAcid, parseAcidName, type AcidConfig } from './sid303AcidModes';
@@ -638,8 +639,55 @@ export async function withSid303Baked<T>(build: () => Promise<T>): Promise<T> {
     if (set.cfg.flat) flat.push({ slot: s, cfg: set.cfg, voice: set.voice });
     s += 3;
   }
+  // Knob commands (B on a flat set) become command A to baked programs: a stock player reads B as filter control.
+  const st = useGTUltraStore.getState();
+  const plan = flat.length ? planKnobBake({
+    orders: st.orderData, patterns: st.patternData, filterLeft: st.tableData.filter.left, filterRight: st.tableData.filter.right,
+    filterPtrs: st.instrumentData.map((i) => i?.filterPtr ?? 0), flatSets: flat,
+  }) : null;
   for (const f of flat) installSid303(f.slot, { ...f.cfg, flat: false }, f.voice);
-  try { return await build(); } finally { for (const f of flat) installSid303(f.slot, f.cfg, f.voice); }
+  let undo: (() => void) | undefined;
+  try { undo = plan?.cells.length ? applyKnobBake(plan) : undefined; return await build(); } finally { undo?.(); for (const f of flat) installSid303(f.slot, f.cfg, f.voice); }
+}
+
+/** Write the knob bake (planKnobBake) into the song; returns the undo. Throws when the filter table has no room. */
+function applyKnobBake(plan: KnobBakePlan): () => void {
+  const s = useGTUltraStore.getState();
+  const { left, right } = s.tableData.filter;
+  // Pointers that stay: instrument filter programs and the A/B data of every pattern row the plan does not rewrite.
+  const rewritten = new Set(plan.cells.map((c) => `${c.pattern}:${c.row}`));
+  const keepPtrs = s.instrumentData.map((i) => i?.filterPtr ?? 0);
+  for (const [p, { length, data }] of s.patternData) for (let r = 0; r < length; r++) {
+    const cmd = data[r * 4 + 2];
+    if ((cmd === SID303_ACCENT_COMMAND || cmd === SID303_KNOB_COMMAND) && !rewritten.has(`${p}:${r}`)) keepPtrs.push(data[r * 4 + 3]);
+  }
+  const placed = placeKnobPrograms(plan, left, right, keepPtrs);
+  if (!placed) throw new Error(`The SID 303 knob commands (command B) need ${plan.programs.length} filter programs and the filter table has no room for them in the export. Use fewer different knob settings or free filter table rows, then export again.`);
+  const writeTable = (rows: Array<[number, number, number]>) => {
+    const l = useGTUltraStore.getState().tableData.filter.left.slice(), r = useGTUltraStore.getState().tableData.filter.right.slice();
+    for (const [row, a, b] of rows) { l[row] = a; r[row] = b; s.engine?.setTableEntry(2, 0, row, a); s.engine?.setTableEntry(2, 1, row, b); }
+    s.updateTableData(2, l, r);
+  };
+  const writeCells = (cells: KnobBakeCell[]) => {
+    const st = useGTUltraStore.getState();
+    const byPattern = new Map<number, KnobBakeCell[]>();
+    for (const c of cells) byPattern.set(c.pattern, [...(byPattern.get(c.pattern) ?? []), c]);
+    for (const [p, list] of byPattern) {
+      const pat = st.patternData.get(p);
+      if (!pat) continue;
+      const data = pat.data.slice();
+      for (const c of list) {
+        data[c.row * 4 + 2] = c.command; data[c.row * 4 + 3] = c.data;
+        st.engine?.setPatternCell(p, c.row, 2, c.command); st.engine?.setPatternCell(p, c.row, 3, c.data);
+      }
+      st.updatePatternData(p, pat.length, data);
+    }
+  };
+  const before = placed.cells.map((c) => { const d = s.patternData.get(c.pattern)!.data; return { ...c, command: d[c.row * 4 + 2], data: d[c.row * 4 + 3] }; });
+  const tableBefore = placed.rows.map(([row]) => [row, left[row], right[row]] as [number, number, number]);
+  writeTable(placed.rows);
+  writeCells(placed.cells);
+  return () => { writeCells(before); writeTable(tableBefore); };
 }
 
 /** One GoatTracker instrument from a compiled voice (tables where free), named. */

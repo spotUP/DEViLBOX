@@ -12,7 +12,7 @@ export const SONG_DIR = join(__dirname, '../../../../public/data/songs/goat-trac
 export const TEMPO = 6, SR = 48000, FRAME = SR / 50;
 export interface M { cwrap: (n: string, r: string | null, a: string[]) => (...a: unknown[]) => number; _malloc: (n: number) => number; HEAPU8: Uint8Array }
 
-async function load(): Promise<M> {
+export async function load(): Promise<M> {
   const js = readFileSync(join(DIR, 'GTUltra.js'), 'utf8');
   const f = new Function('require', '__dirname', '__filename', `${js}\nreturn createGTUltra;`)(createRequire(import.meta.url), DIR, join(DIR, 'GTUltra.js')) as (o: object) => Promise<M>;
   return f({ wasmBinary: readFileSync(join(DIR, 'GTUltra.wasm')), locateFile: () => '/x', print: () => {}, printErr: () => {} });
