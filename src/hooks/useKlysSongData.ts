@@ -7,12 +7,12 @@
  * (startNativeEngines), like every other format (the view used to connect the engine straight to the speakers,
  * bypassing the master chain and doubling the routed signal while playing).
  *
- * A song already loaded for this file data, or one playing, is not loaded again (remounting the view mid-song
- * would restart the engine).
+ * A song already loaded for this file data, or one the Klystrack engine is playing, is not loaded again
+ * (remounting the view mid-song would restart the engine). Another format playing is no reason to skip: the
+ * engine then kept the previous song, edits went into it and Play serialised it (KLYS-NEWSONG-SILENT-PATTERN).
  */
 import { useEffect } from 'react';
 import { useFormatStore } from '@stores/useFormatStore';
-import { useTransportStore } from '@stores/useTransportStore';
 
 const loadedFor = new WeakSet<ArrayBuffer>();
 
@@ -21,9 +21,11 @@ const loadedFor = new WeakSet<ArrayBuffer>();
  * (klysTrackerProjection), so Grid, Piano Roll and Matrix get the real song without KlysView mounting.
  */
 export async function loadKlysSongData(file: ArrayBuffer): Promise<void> {
-  if (loadedFor.has(file) || useTransportStore.getState().isPlaying) return;
+  if (loadedFor.has(file)) return;
   loadedFor.add(file); // claimed before the awaits: the view and the song apply may both ask
   try {
+    const { runningEngineInstance } = await import('@/engine/replayer/NativeEngineRouting');
+    if (await runningEngineInstance('Klystrack')) { loadedFor.delete(file); return; }
     const { KlysEngine } = await import('@/engine/klystrack/KlysEngine');
     const engine = KlysEngine.getInstance();
     await engine.ready();

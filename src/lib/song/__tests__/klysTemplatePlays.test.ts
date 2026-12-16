@@ -22,6 +22,16 @@ describe('New Song templates', () => {
     }
   });
 
+  it('Klystrack: every channel has its own pattern at row 0, so a note typed on any channel has a step (KLYS-NEWSONG-SILENT-PATTERN)', async () => {
+    const host = await loadKlysNodeHost();
+    host.load(new Uint8Array(readFileSync('public/templates/klystrack.kt')));
+    const first = Array.from({ length: host.numChannels() }, (_, ch) => host.sequence(ch)[0]);
+    expect(first.every((e) => e?.position === 0)).toBe(true);
+    expect(new Set(first.map((e) => e.pattern)).size).toBe(first.length); // a step typed on one channel is no other's
+    host.setStep(first[3].pattern, 0, 48, 0, 0, 0xff, 0);
+    expect(host.renderPeak(44100)).toBeGreaterThan(0.01);
+  });
+
   it('HivelyTracker: no borrowed song or author names', () => {
     expect(text('public/templates/hively.hvl')).not.toMatch(/varthall|up rough|Waiting for a message|22\.10\.12/i);
   });

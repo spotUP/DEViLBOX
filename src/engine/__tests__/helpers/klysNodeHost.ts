@@ -17,6 +17,8 @@ interface KlysWasm {
   _klys_get_pattern_data(pat: number, out: number, max: number): number;
   _klys_set_pattern_step(pat: number, step: number, note: number, inst: number, ctrl: number, vol: number, lo: number, hi: number): void;
   _klys_decode(l: number, r: number, n: number): number;
+  _klys_get_num_channels(): number;
+  _klys_get_sequence_data(chan: number, out: number, max: number): number;
 }
 
 export interface KlysNodeHost {
@@ -25,6 +27,9 @@ export interface KlysNodeHost {
   /** One step as the engine holds it: note, instrument, ctrl, volume, command. */
   getStep(pat: number, step: number): { note: number; instrument: number; ctrl: number; volume: number; command: number };
   serialize(): Uint8Array;
+  /** Channel `ch`'s sequence as the engine holds it (klys_get_sequence_data). */
+  sequence(ch: number): { position: number; pattern: number; noteOffset: number }[];
+  numChannels(): number;
   /** Render `frames` samples of the loaded song from where it stands; returns the peak of both sides. */
   renderPeak(frames: number): number;
 }
@@ -66,6 +71,16 @@ export async function loadKlysNodeHost(): Promise<KlysNodeHost> {
       w._free(l); w._free(r);
       return peak;
     },
+    sequence(ch) {
+      const p = w._malloc(256 * 5);
+      const n = w._klys_get_sequence_data(ch, p, 256);
+      const b = w.HEAPU8.slice(p, p + n * 5);
+      w._free(p);
+      return Array.from({ length: n }, (_, i) => ({
+        position: b[i * 5] | (b[i * 5 + 1] << 8), pattern: b[i * 5 + 2] | (b[i * 5 + 3] << 8), noteOffset: (b[i * 5 + 4] << 24) >> 24,
+      }));
+    },
+    numChannels() { return w._klys_get_num_channels(); },
     serialize() {
       const need = w._klys_save_song(0, 0);
       const p = w._malloc(need);
