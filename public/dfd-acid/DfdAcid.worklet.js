@@ -45,6 +45,10 @@ class DfdAcidProcessor extends AudioWorkletProcessor {
           this.module._dfd_acid_set_param(this.engine, data.index, data.value);
         }
         break;
+      case 'setPitch':
+        // Tracker pitch effects: oscillator rate times data.mul, no retrigger
+        if (this.engine && this.module._dfd_acid_set_pitch) this.module._dfd_acid_set_pitch(this.engine, data.mul);
+        break;
       case 'allNotesOff':
         // Cancels the notes scheduled at or after it: on Stop the replayer has already sent the coming rows
         if (this.engine) {

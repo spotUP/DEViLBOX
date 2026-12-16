@@ -116,6 +116,7 @@ describe('TD-3 voice synths get per-tick pitch effects', () => {
   it.each([
     ['MiniTone303', async () => (await import('../minitone303/MiniTone303Synth')).MiniTone303Synth.prototype],
     ['Bass303', async () => (await import('../bass303/Bass303Synth')).Bass303Synth.prototype],
+    ['DfdAcid', async () => (await import('../dfd-acid/DfdAcidSynth')).DfdAcidSynth.prototype],
   ])('%s: 2xx posts a falling setPitch ratio to the worklet, no new note', async (_name, proto) => {
     const muls: number[] = [];
     const types: string[] = [];

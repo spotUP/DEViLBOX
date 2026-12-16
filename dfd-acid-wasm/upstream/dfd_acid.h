@@ -161,6 +161,7 @@ struct Engine {
   float frm[2][2] = {{0, 0}, {0, 0}}, vowelNow = 0.3f, fk1 = 0.05f, fk2 = 0.1f; static constexpr int WMAX = 2048; float wbuf[WMAX] = {}; int wW = 0; float wHp = 0;
   float stk[7] = {0.f, 0.13f, 0.29f, 0.41f, 0.57f, 0.71f, 0.87f}; float pEnv = 0;
   float phase = 0, subPhase = 0, freq = 110, freqTarget = 110, logF = 0, logT = 0;
+  float bend = 1;   // DEViLBOX: tracker 0xy/1xx/2xx/3xx/4xy pitch multiplier (dfd_acid_set_pitch), 1 = as the note
   float meg = 0, vca = 0, vcaTarget = 0, accCap = 0, accNow = 0, velNow = 1;
   bool gateOn = false; double gateOff = -1; int noteNow = -1, hwNote = -1;
   float ampDecay = 1;
@@ -298,7 +299,7 @@ struct Engine {
     const float gl = params[P_GLIDE]; logF += (logT - logF) * (1.f - expf_(-1.f / (gl * sro * 0.35f + 1.f)));
     // pitch drop: each new note starts up to two octaves high and falls (the fidget / electro "zap")
     pEnv *= expf_(-1.f / (params[P_PDEC] * sro));
-    freq = exp2f_(logF + params[P_PDROP] * pEnv * (1.f / 12.f));
+    freq = exp2f_(logF + params[P_PDROP] * pEnv * (1.f / 12.f)) * bend;   // DEViLBOX: * bend
     const float dt = clampf(freq / sro, 0.f, 0.45f);
     phase += dt; if (phase >= 1) phase -= 1;
     subPhase += dt * 0.5f; if (subPhase >= 1) subPhase -= 1;

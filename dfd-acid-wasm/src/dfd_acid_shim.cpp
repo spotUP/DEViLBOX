@@ -39,6 +39,8 @@ void dfd_acid_process(Engine* e, float* l, float* r, int n) {
 void dfd_acid_note_on(Engine* e, int note, int vel, int hammer) { if (e) e->liveNote(note, vel, hammer != 0); }
 void dfd_acid_note_off(Engine* e, int note) { if (e) e->liveOff(note); }
 void dfd_acid_all_notes_off(Engine* e) { if (e) e->releaseAll(); }
+// Tracker pitch effects: the oscillator at `mul` times the note's rate (glide kept), until set back to 1. No retrigger.
+void dfd_acid_set_pitch(Engine* e, float mul) { if (e && mul > 0.f) e->bend = mul; }
 
 void dfd_acid_set_param(Engine* e, int id, float v) {
   if (!e || id == dfd::P_AUDIO) return;   // the audio switch stays on: muting is the mixer's job

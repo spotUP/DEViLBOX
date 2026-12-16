@@ -23,6 +23,7 @@ set(EXPORTED_FUNCTIONS
   "_dfd_acid_note_off"
   "_dfd_acid_all_notes_off"
   "_dfd_acid_set_param"
+  "_dfd_acid_set_pitch"
   "_dfd_acid_get_param"
   "_dfd_acid_get_num_params"
   "_dfd_acid_get_active_voices"

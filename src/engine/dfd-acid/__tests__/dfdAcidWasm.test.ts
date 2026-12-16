@@ -14,6 +14,7 @@ interface DfdAcidModule {
   _dfd_acid_get_param(h: number, i: number): number;
   _dfd_acid_get_num_params(): number;
   _dfd_acid_get_active_voices(h: number): number;
+  _dfd_acid_set_pitch(h: number, mul: number): void;
   _malloc(n: number): number;
   HEAPF32: Float32Array;
 }
@@ -94,6 +95,21 @@ describe('DFD Acid WASM', () => {
       const f = pitchHz(render(m, h, l, r, 32));
       expect(Math.abs(1200 * Math.log2(f / hz)), `note ${note} measured ${f.toFixed(1)} Hz`).toBeLessThan(10);
     }
+  });
+
+  it('set_pitch bends the sounding note without a new note (tracker 1xx/2xx/3xx/4xy)', async () => {
+    const m = await load();
+    const h = m._dfd_acid_create(SR);
+    const l = m._malloc(512), r = m._malloc(512);
+    for (const id of ['dly_on', 'comp_on', 'sub']) m._dfd_acid_set_param(h, dfdAcidParamIndex(id), 0);
+    m._dfd_acid_set_param(h, dfdAcidParamIndex('cutoff'), 3000);
+    m._dfd_acid_note_on(h, 57, 100);
+    render(m, h, l, r, 20);
+    m._dfd_acid_set_pitch(h, 2);
+    render(m, h, l, r, 10);
+    expect(m._dfd_acid_get_active_voices(h)).toBe(1);
+    const f = pitchHz(render(m, h, l, r, 32));
+    expect(Math.abs(1200 * Math.log2(f / 440)), `bent measured ${f.toFixed(1)} Hz`).toBeLessThan(10);
   });
 
   it('a legato key slides instead of retriggering and lands on the new key', async () => {
