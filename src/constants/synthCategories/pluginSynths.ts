@@ -198,6 +198,16 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
     icon: 'Zap',
     color: 'text-accent-highlight',
   },
+  Atek303: {
+    type: 'Atek303',
+    categories: ['open-firmware'],
+    name: 'ATEK303 Acid Voice',
+    shortName: 'ATEK303',
+    description: 'Acid voice by Javier (Animatek) from the fm1-dock open firmware: 14 oscillators into an Open303-derived filter with accent, slide and drift, then drive, modulation, delay and reverb',
+    bestFor: ['Acid lines', 'Squelchy bass', 'Dub acid'],
+    icon: 'Zap',
+    color: 'text-accent-highlight',
+  },
   Fm1Amb: {
     type: 'Fm1Amb',
     categories: ['open-firmware'],

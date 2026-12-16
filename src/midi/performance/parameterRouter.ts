@@ -377,6 +377,22 @@ function routeMiniTone303Knob(field: string, normalized: number, instrumentId?: 
   });
 }
 
+/** An ATEK303 knob (`atek303.<id>`): raw units of ATEK303_PARAMS lo..hi, same path as routeMiniTone303Knob. */
+function routeAtek303Knob(field: string, normalized: number, instrumentId?: number): void {
+  void import('@/engine/atek303/atek303Params').then(({ atek303Param }) => {
+    const def = atek303Param(field);
+    if (!def) return;
+    const store = useInstrumentStore.getState();
+    const id = instrumentId ?? store.currentInstrumentId;
+    const instrument = store.instruments.find(i => i.id === id);
+    if (!instrument || id === null || id === undefined) return;
+    const pending = _pendingConfigUpdates.get(id)?.atek303 as Record<string, number> | undefined;
+    const n = Math.min(1, Math.max(0, normalized));
+    const raw = def.lo + n * (def.hi - def.lo);
+    scheduleConfigUpdate(id, { atek303: { ...instrument.atek303, ...pending, [field]: def.steps ? Math.round(raw) : raw } });
+  });
+}
+
 function routeParamTableKnob(param: string, normalized: number, instrumentId?: number): void {
   const dot = param.indexOf('.');
   const configKey = param.slice(0, dot) as 'fm1dub' | 'dubplate' | 'kwasub' | 'loafbreaker' | 'fm1amb' | 'chordism' | 'monk';
@@ -1117,6 +1133,11 @@ export function routeParameterToEngine(
 
   if (param.startsWith('dfdAcid.')) {
     routeDfdAcidKnob(param.slice(8), normalizedValue, instrumentId);
+    return;
+  }
+
+  if (param.startsWith('atek303.')) {
+    routeAtek303Knob(param.slice(8), normalizedValue, instrumentId);
     return;
   }
 

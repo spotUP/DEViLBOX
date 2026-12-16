@@ -325,6 +325,7 @@ export interface InstrumentConfig {
   bass303?: import('../../engine/bass303/Bass303Synth').Bass303Config;
   dfdAcid?: import('../../engine/dfd-acid/dfdAcidParams').DfdAcidConfig;
   miniTone303?: import('../../engine/minitone303/miniTone303Params').MiniTone303Config;
+  atek303?: import('../../engine/atek303/atek303Params').Atek303Config;
   fm1dub?: import('../../engine/fm1dub/fm1dubParams').Fm1DubConfig;
   dubplate?: import('../../engine/dubplate/dubplateParams').DubplateConfig;
   kwasub?: import('../../engine/kwasub/kwasubParams').KWasubConfig;

@@ -50,6 +50,9 @@ export const VOLUME_NORMALIZATION_OFFSETS: Record<string, number> = {
   // Measured 2026-12-16: MiniTone303.wasm in node at 48 kHz, A2 held at velocity 100, first 0.25 s: the 8 presets
   // median -14.9 dBFS RMS (range -33.1 Dub Stab to -9.8 Zappy), default sound -14.8. -1.5 lands on DfdAcid (-16.2).
   'MiniTone303': -1.5,
+  // Measured 2026-12-16: Atek303.wasm (voice + fx chain) in node at 48 kHz, A2 held at velocity 100, first 0.25 s: the 8
+  // presets median -17.1 dBFS RMS (range -20.4 Acid Classic / Dub Acid to -12.0 Hyper Acid), default -16.5. +0.9 lands on DfdAcid (-16.2).
+  'Atek303': 0.9,
   // Measured 2026-12-16 (fm1dub-wasm/test/fm1dub_host_test.c, 48 kHz, velocity 100, first 0.4 s): chord stab peak -11.3 / RMS -29.9 dBFS,
   // bass -16.5 / -19.6, kick and drum kit -9.5 / -20.4. +8 puts the loudest peak at -1.5 dBFS; Braids' RMS target (-16.6) would clip the kick.
   'Fm1Dub': 8,

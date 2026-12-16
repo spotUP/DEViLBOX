@@ -37,7 +37,7 @@ import { LIVE_VOICE_BASE_CHANNEL } from './furnace-dispatch/chipChannel';
 export const PER_CHANNEL_NATIVE_SYNTH_TYPES: ReadonlySet<SynthType> = new Set<SynthType>([
   'TB303', 'Buzz3o3', 'V2', 'V2Speech', 'Sam', 'Narrator', 'DECtalk', 'PinkTrombone', 'DubSiren',
   'SpaceLaser', 'Synare', 'TR808', 'TR909', 'WaveSabreSynth', 'OidosSynth',
-  'TunefishSynth', 'MdaEPiano', 'MdaJX10', 'MdaDX10', 'Braids', 'Lace', 'Tulle', 'Bass303', 'DfdAcid', 'MiniTone303', 'Chordism', 'Monk', 'Fm1Amb', 'Fm1Dub', 'Dubplate', 'KWasub', 'LoafBreaker', 'Amsynth', 'RaffoSynth', 'CalfMono',
+  'TunefishSynth', 'MdaEPiano', 'MdaJX10', 'MdaDX10', 'Braids', 'Lace', 'Tulle', 'Bass303', 'DfdAcid', 'MiniTone303', 'Atek303', 'Chordism', 'Monk', 'Fm1Amb', 'Fm1Dub', 'Dubplate', 'KWasub', 'LoafBreaker', 'Amsynth', 'RaffoSynth', 'CalfMono',
   'SetBfree', 'SynthV1', 'TalNoizeMaker', 'Aeolus', 'FluidSynth', 'Sfizz', 'ZynAddSubFX',
   'Monique', 'VL1', 'DX7', 'OpenWurli', 'ReRebirth303', 'ReRebirth808', 'ReRebirth909', 'WobbleBass', 'UpRoughSoftsynth',
 ]);

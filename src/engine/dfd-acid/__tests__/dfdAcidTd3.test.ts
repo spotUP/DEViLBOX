@@ -25,7 +25,7 @@ describe('DFD Acid TD-3 step commands', () => {
   });
 
   it('every 303 synth type slides on overlapping keys', () => {
-    for (const t of ['TB303', 'Buzz3o3', 'Buzz3o3DF', 'ReRebirth303', 'Bass303', 'DfdAcid', 'MiniTone303']) expect(isTd3LegatoSynth(t)).toBe(true);
+    for (const t of ['TB303', 'Buzz3o3', 'Buzz3o3DF', 'ReRebirth303', 'Bass303', 'DfdAcid', 'MiniTone303', 'Atek303']) expect(isTd3LegatoSynth(t)).toBe(true);
     expect(isTd3LegatoSynth('MonoSynth')).toBe(false);
   });
 });

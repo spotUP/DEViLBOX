@@ -103,6 +103,7 @@ import {
   createBass303,
   createDfdAcid,
   createMiniTone303,
+  createAtek303,
   createChordism,
   createMonk,
   createFm1Dub,
@@ -478,6 +479,9 @@ export class InstrumentFactory {
         break;
       case 'MiniTone303':
         instrument = createMiniTone303(config);
+        break;
+      case 'Atek303':
+        instrument = createAtek303(config);
         break;
       case 'Amsynth':
         instrument = createAmsynth(config);

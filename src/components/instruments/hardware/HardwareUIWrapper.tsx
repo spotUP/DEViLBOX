@@ -49,6 +49,7 @@ import { TulleHardwareUI } from './TulleHardwareUI';
 import { Bass303HardwareUI } from './Bass303HardwareUI';
 import { DfdAcidHardwareUI } from './DfdAcidHardwareUI';
 import { MiniTone303HardwareUI } from './MiniTone303HardwareUI';
+import { Atek303HardwareUI } from './Atek303HardwareUI';
 
 // WaveSabre variant router — picks Falcon vs Slaughter based on instrument config
 const WaveSabreHardwareRouter: React.FC<HWComponentProps> = ({ parameters, onParamChange }) => {
@@ -122,6 +123,7 @@ const DEDICATED_UI_MAP: Partial<Record<SynthType, React.ComponentType<HWComponen
   Bass303: Bass303HardwareUI as unknown as React.ComponentType<HWComponentProps>,
   DfdAcid: DfdAcidHardwareUI as unknown as React.ComponentType<HWComponentProps>,
   MiniTone303: MiniTone303HardwareUI as unknown as React.ComponentType<HWComponentProps>,
+  Atek303: Atek303HardwareUI as unknown as React.ComponentType<HWComponentProps>,
   Chordism: ChordismHardwareUI as unknown as React.ComponentType<HWComponentProps>,
   Fm1Dub: Fm1DubHardwareUI as unknown as React.ComponentType<HWComponentProps>,
   Fm1Amb: Fm1AmbHardwareUI as unknown as React.ComponentType<HWComponentProps>,

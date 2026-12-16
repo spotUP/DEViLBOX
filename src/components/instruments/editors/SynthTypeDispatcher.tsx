@@ -62,6 +62,7 @@ import { DEFAULT_TULLE, type TulleConfig } from '@engine/tulle/TulleSynth';
 import { DEFAULT_BASS303, type Bass303Config } from '@engine/bass303/Bass303Synth';
 import { DEFAULT_DFD_ACID, type DfdAcidConfig } from '@/engine/dfd-acid/dfdAcidParams';
 import { DEFAULT_MINITONE303, type MiniTone303Config } from '@/engine/minitone303/miniTone303Params';
+import { DEFAULT_ATEK303, type Atek303Config } from '@/engine/atek303/atek303Params';
 import { DEFAULT_CHORDISM, type ChordismConfig } from '@engine/chordism/chordismParams';
 import { DEFAULT_MONK, type MonkConfig } from '@engine/monk/monkParams';
 import { DEFAULT_FM1DUB, type Fm1DubConfig } from '@engine/fm1dub/fm1dubParams';
@@ -148,6 +149,7 @@ const LaceControls = lazy(() => import('../controls/LaceControls').then(m => ({ 
 const TulleControls = lazy(() => import('../controls/TulleControls').then(m => ({ default: m.TulleControls })));
 const Bass303Controls = lazy(() => import('../controls/Bass303Controls').then(m => ({ default: m.Bass303Controls })));
 const DfdAcidControls = lazy(() => import('../controls/DfdAcidControls').then(m => ({ default: m.DfdAcidControls })));
+const Atek303Controls = lazy(() => import('../controls/Atek303Controls').then(m => ({ default: m.Atek303Controls })));
 const MiniTone303Controls = lazy(() => import('../controls/MiniTone303Controls').then(m => ({ default: m.MiniTone303Controls })));
 const Fm1AmbControls = lazy(() => import('../controls/Fm1AmbControls').then(m => ({ default: m.Fm1AmbControls })));
 const Fm1DubControls = lazy(() => import('../controls/Fm1DubControls').then(m => ({ default: m.Fm1DubControls })));
@@ -262,7 +264,7 @@ const WavetableListEditor = lazy(() => import('./WavetableEditor').then(m => ({ 
 
 
 // Types
-export type EditorMode = 'generic' | 'layout' | 'tb303' | 'furnace' | 'buzzmachine' | 'sample' | 'dubsiren' | 'spacelaser' | 'granular' | 'v2' | 'sam' | 'narrator' | 'pinktrombone' | 'dectalk' | 'synare' | 'rebirth303' | 'rebirth808' | 'rebirth909' | 'geonkick' | 'mame' | 'mamechip' | 'dexed' | 'obxd' | 'mdaEPiano' | 'mdaJX10' | 'mdaDX10' | 'braids' | 'lace' | 'tulle' | 'bass303' | 'dfdAcid' | 'miniTone303' | 'chordism' | 'monk' | 'fm1dub' | 'dubplate' | 'kwasub' | 'loafbreaker' | 'fm1amb' | 'toneAM' | 'raffo' | 'calfMono' | 'setbfree' | 'synthv1' | 'moniqueSynth' | 'vl1Synth' | 'talNoizeMaker' | 'aeolus' | 'fluidsynth' | 'sfizz' | 'zynaddsubfx' | 'wam' | 'tonewheelOrgan' | 'melodica' | 'vital' | 'odin2' | 'surge' | 'vstbridge' | 'harmonicsynth' | 'uproughsoftsynth' | 'modular' | 'sunvox-modular' | 'hively' | 'gtultra' | 'jamcracker' | 'sidfactory2' | 'soundmon' | 'medley' | 'sidmon' | 'digmug' | 'fc' | 'deltamusic1' | 'deltamusic2' | 'fred' | 'tfmx' | 'octamed' | 'sidmon1' | 'hippelcoso' | 'hippelst' | 'robhubbard' | 'steveturner' | 'davidwhittaker' | 'sonic-arranger' | 'jxs' | 'instereo2' | 'musicline' | 'supercollider' | 'wobblebass' | 'startrekker-am' | 'futureplayer' | 'symphonie' | 'xrns-synth' | 'sunvox-synth' | 'opl3' | 'ronklaren' | 'cheesecutter' | 'pretracker' | 'sawteeth' | 'fmplayer' | 'eupmini' | 'cinter4' | 'klystrack' | 'sonix' | 'wasm-param' | 'wasm-info';
+export type EditorMode = 'generic' | 'layout' | 'tb303' | 'furnace' | 'buzzmachine' | 'sample' | 'dubsiren' | 'spacelaser' | 'granular' | 'v2' | 'sam' | 'narrator' | 'pinktrombone' | 'dectalk' | 'synare' | 'rebirth303' | 'rebirth808' | 'rebirth909' | 'geonkick' | 'mame' | 'mamechip' | 'dexed' | 'obxd' | 'mdaEPiano' | 'mdaJX10' | 'mdaDX10' | 'braids' | 'lace' | 'tulle' | 'bass303' | 'dfdAcid' | 'miniTone303' | 'atek303' | 'chordism' | 'monk' | 'fm1dub' | 'dubplate' | 'kwasub' | 'loafbreaker' | 'fm1amb' | 'toneAM' | 'raffo' | 'calfMono' | 'setbfree' | 'synthv1' | 'moniqueSynth' | 'vl1Synth' | 'talNoizeMaker' | 'aeolus' | 'fluidsynth' | 'sfizz' | 'zynaddsubfx' | 'wam' | 'tonewheelOrgan' | 'melodica' | 'vital' | 'odin2' | 'surge' | 'vstbridge' | 'harmonicsynth' | 'uproughsoftsynth' | 'modular' | 'sunvox-modular' | 'hively' | 'gtultra' | 'jamcracker' | 'sidfactory2' | 'soundmon' | 'medley' | 'sidmon' | 'digmug' | 'fc' | 'deltamusic1' | 'deltamusic2' | 'fred' | 'tfmx' | 'octamed' | 'sidmon1' | 'hippelcoso' | 'hippelst' | 'robhubbard' | 'steveturner' | 'davidwhittaker' | 'sonic-arranger' | 'jxs' | 'instereo2' | 'musicline' | 'supercollider' | 'wobblebass' | 'startrekker-am' | 'futureplayer' | 'symphonie' | 'xrns-synth' | 'sunvox-synth' | 'opl3' | 'ronklaren' | 'cheesecutter' | 'pretracker' | 'sawteeth' | 'fmplayer' | 'eupmini' | 'cinter4' | 'klystrack' | 'sonix' | 'wasm-param' | 'wasm-info';
 
 export interface SynthTypeDispatcherProps {
   editorMode: EditorMode;
@@ -709,6 +711,9 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   const handleDfdAcidChange = useCallback((updates: DfdAcidConfig) => {
     handleChange({ dfdAcid: { ...DEFAULT_DFD_ACID, ...instrument.dfdAcid, ...updates } });
   }, [instrument.dfdAcid, handleChange]);
+  const handleAtek303Change = useCallback((updates: Atek303Config) => {
+    handleChange({ atek303: { ...DEFAULT_ATEK303, ...instrument.atek303, ...updates } });
+  }, [instrument.atek303, handleChange]);
   const handleMiniTone303Change = useCallback((updates: MiniTone303Config) => {
     handleChange({ miniTone303: { ...DEFAULT_MINITONE303, ...instrument.miniTone303, ...updates } });
   }, [instrument.miniTone303, handleChange]);
@@ -3388,6 +3393,36 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
               <DfdAcidControls
                 config={{ ...DEFAULT_DFD_ACID, ...(instrument.dfdAcid || {}) }}
                 onChange={handleDfdAcidChange}
+              />
+            </OpenFirmwareView>
+          </Suspense>
+        </div>
+      </div>
+    );
+  }
+
+  if (editorMode === 'atek303') {
+    return (
+      <div className="synth-editor-container bg-dark-bg">
+        <EditorHeader
+          instrument={instrument}
+          onChange={handleChange}
+          vizMode={vizMode}
+          onVizModeChange={setVizMode}
+          showHelpButton={false}
+          onBake={handleBake}
+          onBakePro={handleBakePro}
+          onUnbake={handleUnbake}
+          isBaked={isBaked}
+          isBaking={isBaking}
+          customHeaderControls={hardwareToggle}
+        />
+        <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
+          <Suspense fallback={<LoadingControls />}>
+            <OpenFirmwareView instrument={instrument}>
+              <Atek303Controls
+                config={{ ...DEFAULT_ATEK303, ...(instrument.atek303 || {}) }}
+                onChange={handleAtek303Change}
               />
             </OpenFirmwareView>
           </Suspense>

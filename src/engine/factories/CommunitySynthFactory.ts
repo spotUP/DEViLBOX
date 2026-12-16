@@ -46,6 +46,7 @@ import { TulleSynth } from '../tulle/TulleSynth';
 import { Bass303Synth } from '../bass303/Bass303Synth';
 import { DfdAcidSynth } from '../dfd-acid/DfdAcidSynth';
 import { MiniTone303Synth } from '../minitone303/MiniTone303Synth';
+import { Atek303Synth } from '../atek303/Atek303Synth';
 import { ChordismSynth } from '../chordism/ChordismSynth';
 import { MonkSynth } from '../monk/MonkSynth';
 import { Fm1DubSynth } from '../fm1dub/Fm1DubSynth';
@@ -966,6 +967,11 @@ export function createDfdAcid(config: InstrumentConfig): Tone.ToneAudioNode {
 export function createMiniTone303(config: InstrumentConfig): Tone.ToneAudioNode {
   const synth = new MiniTone303Synth(config.miniTone303 || {});
   synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('MiniTone303', config.volume));
+  return synth as unknown as Tone.ToneAudioNode;
+}
+export function createAtek303(config: InstrumentConfig): Tone.ToneAudioNode {
+  const synth = new Atek303Synth(config.atek303 || {});
+  synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('Atek303', config.volume));
   return synth as unknown as Tone.ToneAudioNode;
 }
 
