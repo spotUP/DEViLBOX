@@ -16,6 +16,15 @@ import { notify } from '@stores/useNotificationStore';
 import { useModalClose } from '@hooks/useDialogKeyboard';
 
 import { Button } from '../ui/Button';
+import { getUSBTransportKind, isUSBTransportSupported, type USBTransportKind } from '@lib/sid/USBSIDPico';
+
+type WizardTransport = USBTransportKind | 'asid';
+
+const TRANSPORT_CHOICES: { id: WizardTransport; label: string; hint: string }[] = [
+  { id: 'webusb', label: 'WebUSB', hint: 'Chromium browsers' },
+  { id: 'webserial', label: 'Web Serial', hint: 'Chromium, Firefox 151 and later' },
+  { id: 'asid', label: 'ASID over MIDI', hint: 'Board in ASID mode, any Web MIDI browser' },
+];
 type WizardStep = 'detect' | 'connect' | 'engine' | 'done';
 
 export const USBSIDWizard: React.FC = () => {
@@ -72,6 +81,7 @@ export const USBSIDWizard: React.FC = () => {
   // Try to auto-connect to already-paired device (no browser picker needed)
   const [needsPairing, setNeedsPairing] = useState(false);
   const [checkingPaired, setCheckingPaired] = useState(false);
+  const [transport, setTransport] = useState<WizardTransport>(() => getUSBTransportKind());
 
   const tryAutoConnect = useCallback(async () => {
     setCheckingPaired(true);
@@ -113,10 +123,10 @@ export const USBSIDWizard: React.FC = () => {
     try {
       const { getSIDHardwareManager } = await import('@lib/sid/SIDHardwareManager');
       const mgr = getSIDHardwareManager();
-      const ok = await mgr.connectWebUSB();
+      const ok = transport === 'asid' ? await mgr.setMode('asid') : await mgr.connectWebUSB(transport);
       if (ok) {
         setConnected(true);
-        setSidHardwareMode('webusb');
+        setSidHardwareMode(transport === 'asid' ? 'asid' : 'webusb');
         const st = mgr.getStatus();
         setDeviceName(st.deviceName);
         setFirmware(st.firmwareVersion ?? null);
@@ -130,7 +140,7 @@ export const USBSIDWizard: React.FC = () => {
     } finally {
       setConnecting(false);
     }
-  }, [setSidHardwareMode]);
+  }, [setSidHardwareMode, transport]);
 
   const handleSetEngine = useCallback(() => {
     if (sidEngine !== 'jssid') {
@@ -272,6 +282,30 @@ export const USBSIDWizard: React.FC = () => {
                   </p>
                 </div>
               </div>
+
+              {!connected && !checkingPaired && (
+                <div className="space-y-1">
+                  <p className="text-[10px] font-mono text-text-muted">Connection type</p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {TRANSPORT_CHOICES.map((c) => {
+                      const supported = c.id === 'asid'
+                        ? typeof navigator !== 'undefined' && 'requestMIDIAccess' in navigator
+                        : isUSBTransportSupported(c.id);
+                      return (
+                        <Button key={c.id} size="sm" disabled={!supported || connecting}
+                          variant={transport === c.id ? 'primary' : 'default'}
+                          onClick={() => setTransport(c.id)}
+                          title={supported ? c.hint : `${c.label} is not available in this browser`}>
+                          {c.label}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-[9px] font-mono text-text-muted">
+                    {TRANSPORT_CHOICES.find((c) => c.id === transport)?.hint}
+                  </p>
+                </div>
+              )}
 
               {/* Explain the browser dialog before they see it */}
               {needsPairing && !connected && !connecting && (

@@ -43,7 +43,9 @@ export const SIDHardwareToggle: React.FC<Props> = ({
   }, []);
 
   const connected = hwStatus.connected;
-  const modeLabel = hwStatus.mode === 'webusb' ? 'USB' : hwStatus.mode === 'asid' ? 'ASID' : '';
+  const modeLabel = hwStatus.transport === 'webusb' ? 'WebUSB'
+    : hwStatus.transport === 'webserial' ? 'Web Serial'
+    : hwStatus.transport === 'asid' ? 'ASID' : '';
   const deviceName = hwStatus.deviceName;
 
   const toggle = useCallback(() => {

@@ -96,3 +96,42 @@ interface USBControlTransferParameters {
 interface Navigator {
   readonly usb: USB;
 }
+
+/** Minimal Web Serial declarations for the USBSID-Pico Web Serial backend */
+interface SerialPortInfo {
+  usbVendorId?: number;
+  usbProductId?: number;
+}
+
+interface SerialOptions {
+  baudRate: number;
+  bufferSize?: number;
+}
+
+interface SerialOutputSignals {
+  dataTerminalReady?: boolean;
+  requestToSend?: boolean;
+  break?: boolean;
+}
+
+interface SerialPort extends EventTarget {
+  readonly readable: ReadableStream<Uint8Array> | null;
+  readonly writable: WritableStream<Uint8Array> | null;
+  open(options: SerialOptions): Promise<void>;
+  close(): Promise<void>;
+  setSignals?(signals: SerialOutputSignals): Promise<void>;
+  getInfo(): SerialPortInfo;
+}
+
+interface SerialPortRequestOptions {
+  filters?: SerialPortInfo[];
+}
+
+interface Serial extends EventTarget {
+  requestPort(options?: SerialPortRequestOptions): Promise<SerialPort>;
+  getPorts(): Promise<SerialPort[]>;
+}
+
+interface Navigator {
+  readonly serial: Serial;
+}

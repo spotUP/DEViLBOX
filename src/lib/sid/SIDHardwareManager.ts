@@ -1,21 +1,26 @@
 /**
  * SIDHardwareManager.ts
  *
- * Unified manager for SID hardware output — abstracts over two transports:
- *   1. ASID over Web MIDI (existing, simple register writes)
- *   2. WebUSB direct connection (new, cycle-exact writes + device commands)
+ * Unified manager for SID hardware output — abstracts over the transports:
+ *   1. ASID over Web MIDI (ASIDMidiTransport: start + per-frame register snapshots)
+ *   2. USBSID-Pico over WebUSB or Web Serial (USBSIDPico facade, cycled writes)
+ * Mode 'webusb' means "USB board"; the USB transport (WebUSB or Web Serial) is a
+ * separate choice persisted by USBSIDPico (getUSBTransportKind).
  *
  * SID engines call this manager instead of ASID/WebUSB directly.
  * The manager routes writes to whichever transport is active.
  */
 
 import { getASIDDeviceManager, isASIDSupported } from './ASIDDeviceManager';
-import { sendASIDRegisterWrite, resetASIDSID, ASID } from './ASIDProtocol';
+import { ASIDMidiTransport } from './ASIDMidiTransport';
 import {
   getUSBSIDPico,
   USBSIDPicoDevice,
   ClockRate,
+  getUSBTransportKind,
+  isUSBTransportSupported,
   type ClockRateValue,
+  type USBTransportKind,
 } from './USBSIDPico';
 
 export type SIDHardwareMode = 'off' | 'asid' | 'webusb';
@@ -25,8 +30,12 @@ export interface SIDHardwareStatus {
   connected: boolean;
   deviceName: string | null;
   writeCount: number;
+  /** Active or chosen transport: 'webusb' | 'webserial' for the USB board, 'asid', or null when off */
+  transport: USBTransportKind | 'asid' | null;
   /** Whether WebUSB is supported by the browser */
   webusbSupported: boolean;
+  /** Whether Web Serial is supported by the browser */
+  webserialSupported: boolean;
   /** Whether Web MIDI (ASID) is supported by the browser */
   asidSupported: boolean;
   /** Firmware version string (WebUSB only) */
@@ -50,6 +59,8 @@ class SIDHardwareManager {
   private _firmwareVersion: string | null = null;
   private _detectedChips: Array<{ slot: number; detected: boolean; type?: string }> | null = null;
   private flushScheduled = false;
+  private asid = new ASIDMidiTransport();
+  private asidPort: MIDIOutput | null = null;
 
   get mode(): SIDHardwareMode { return this._mode; }
   get writeCount(): number { return this._writeCount; }
@@ -88,7 +99,7 @@ class SIDHardwareManager {
       this.unsubUSBState = pico.onStateChange(() => this.notifyListeners());
       // Try reconnect to previously paired device
       const ok = await pico.reconnect();
-      if (ok) await this.queryDeviceInfo();
+      if (ok) void this.queryDeviceInfo();
       this.notifyListeners();
       return ok;
     }
@@ -96,6 +107,7 @@ class SIDHardwareManager {
     if (mode === 'asid') {
       const mgr = getASIDDeviceManager();
       const ok = await mgr.init();
+      if (ok) this.asidOutput();
       this.notifyListeners();
       return ok;
     }
@@ -103,16 +115,18 @@ class SIDHardwareManager {
     return false;
   }
 
-  /** Show WebUSB device picker and connect */
-  async connectWebUSB(): Promise<boolean> {
+  /** Show the WebUSB or Web Serial picker and connect (needs a user gesture) */
+  async connectWebUSB(kind: USBTransportKind = getUSBTransportKind()): Promise<boolean> {
     const pico = getUSBSIDPico();
+    if (this._mode === 'asid') await this.deactivate();
     if (!this.unsubUSBState) {
       this.unsubUSBState = pico.onStateChange(() => this.notifyListeners());
     }
-    const ok = await pico.init();
+    const ok = await pico.init(kind);
     if (ok) {
       this._mode = 'webusb';
-      await this.queryDeviceInfo();
+      this.lastRegisters.clear();
+      void this.queryDeviceInfo();
     }
     this.notifyListeners();
     return ok;
@@ -129,11 +143,9 @@ class SIDHardwareManager {
       }
     }
     if (this._mode === 'asid') {
-      // Silence via ASID
-      const port = getASIDDeviceManager().getSelectedPort();
-      if (port) {
-        sendASIDRegisterWrite(port, ASID.DEVICE_ADDRESS.USBSID_PICO, 0x18, 0);
-      }
+      // Leaving ASID mode silences the receiver
+      this.asid.close();
+      this.asidPort = null;
     }
 
     this._mode = 'off';
@@ -166,17 +178,23 @@ class SIDHardwareManager {
         this.scheduleFlush();
       }
     } else if (this._mode === 'asid') {
-      const port = getASIDDeviceManager().getSelectedPort();
-      if (port) {
-        sendASIDRegisterWrite(
-          port,
-          ASID.DEVICE_ADDRESS.USBSID_PICO,
-          globalReg,
-          value
-        );
+      if (this.asidOutput()) {
+        this.asid.writeCycled(globalReg, value);
         this._writeCount++;
+        this.scheduleFlush();
       }
     }
+  }
+
+  /** ASID transport bound to the selected MIDI output; null when none is selected */
+  private asidOutput(): ASIDMidiTransport | null {
+    const port = getASIDDeviceManager().getSelectedPort();
+    if (!port) return null;
+    if (port !== this.asidPort || !this.asid.isOpen) {
+      this.asid.open(port);
+      this.asidPort = port;
+    }
+    return this.asid;
   }
 
   /**
@@ -211,16 +229,15 @@ class SIDHardwareManager {
     for (let i = 0; i < 25 && i < registers.length; i++) {
       this.writeRegister(chip, i, registers[i]);
     }
-    // Flush WebUSB buffer after frame
-    if (this._mode === 'webusb') {
-      getUSBSIDPico().flush();
-    }
+    this.flush();
   }
 
-  /** Flush any buffered writes (WebUSB only) */
+  /** Frame boundary: push buffered writes (USB packet or ASID snapshot) */
   flush(): void {
     if (this._mode === 'webusb') {
       getUSBSIDPico().flush();
+    } else if (this._mode === 'asid' && this.asid.isOpen) {
+      this.asid.flush();
     }
   }
 
@@ -240,9 +257,7 @@ class SIDHardwareManager {
     this.flushScheduled = true;
     setTimeout(() => {
       this.flushScheduled = false;
-      if (this._mode === 'webusb') {
-        getUSBSIDPico().flush();
-      }
+      this.flush();
     }, 0);
   }
 
@@ -278,10 +293,7 @@ class SIDHardwareManager {
     if (this._mode === 'webusb') {
       await getUSBSIDPico().resetSID();
     } else if (this._mode === 'asid') {
-      const port = getASIDDeviceManager().getSelectedPort();
-      if (port) {
-        await resetASIDSID(port, ASID.DEVICE_ADDRESS.USBSID_PICO, -1);
-      }
+      this.asid.resetSID();
     }
   }
 
@@ -307,15 +319,25 @@ class SIDHardwareManager {
 
   // ─── Device Info ──────────────────────────────────────────
 
-  /** Query firmware version and SID chip info from connected WebUSB device */
+  /**
+   * Read the socket config from the board (bounded wait; a silent board must not
+   * block connect). Firmware version is not queried: the old version read had no
+   * timeout and hung the connect flow.
+   */
   async queryDeviceInfo(): Promise<void> {
     if (this._mode !== 'webusb') return;
     const pico = getUSBSIDPico();
     if (!pico.isConnected) return;
 
     try {
-      this._firmwareVersion = await pico.getFirmwareVersion();
-      this._detectedChips = await pico.detectSIDChips();
+      const cfg = await pico.readBoardConfig();
+      if (!cfg) return;
+      const total = cfg.sidsSocketOne + cfg.sidsSocketTwo;
+      this._detectedChips = Array.from({ length: total }, (_, slot) => ({
+        slot,
+        detected: true,
+        type: slot < cfg.sidsSocketOne ? 'Socket 1' : 'Socket 2',
+      }));
       this.notifyListeners();
     } catch (err) {
       console.warn('[SIDHardwareManager] Device info query failed:', err);
@@ -329,13 +351,16 @@ class SIDHardwareManager {
 
   getStatus(): SIDHardwareStatus {
     let deviceName: string | null = null;
+    let transport: SIDHardwareStatus['transport'] = null;
 
     if (this._mode === 'webusb') {
-      const info = getUSBSIDPico().deviceInfo;
-      deviceName = info?.productName ?? null;
+      const pico = getUSBSIDPico();
+      deviceName = pico.deviceInfo?.productName ?? null;
+      transport = pico.transportKind ?? getUSBTransportKind();
     } else if (this._mode === 'asid') {
       const dev = getASIDDeviceManager().getSelectedDevice();
       deviceName = dev?.name ?? null;
+      transport = 'asid';
     }
 
     return {
@@ -343,7 +368,9 @@ class SIDHardwareManager {
       connected: this.isActive,
       deviceName,
       writeCount: this._writeCount,
-      webusbSupported: USBSIDPicoDevice.isSupported(),
+      transport,
+      webusbSupported: isUSBTransportSupported('webusb'),
+      webserialSupported: isUSBTransportSupported('webserial'),
       asidSupported: isASIDSupported(),
       firmwareVersion: this._firmwareVersion,
       detectedChips: this._detectedChips,
@@ -381,7 +408,7 @@ export async function initSIDHardwareFromSettings(): Promise<void> {
     const { useSettingsStore } = await import('@stores/useSettingsStore');
     const mode = useSettingsStore.getState().sidHardwareMode;
     if (mode === 'webusb' && USBSIDPicoDevice.isSupported()) {
-      console.log('[SIDHardware] Auto-reconnecting WebUSB from saved settings...');
+      console.log(`[SIDHardware] Auto-reconnecting USB board (${getUSBTransportKind()}) from saved settings...`);
       const mgr = getSIDHardwareManager();
       const ok = await mgr.setMode('webusb');
       console.log(`[SIDHardware] Auto-reconnect ${ok ? 'succeeded' : 'failed (no paired device)'}`);
