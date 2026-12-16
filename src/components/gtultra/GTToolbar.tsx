@@ -63,14 +63,8 @@ export const GTToolbar: React.FC<{ width?: number; height?: number }> = () => {
   const setSidCount = useGTUltraStore((s) => s.setSidCount);
   const setSidModel = useGTUltraStore((s) => s.setSidModel);
   const setFollowPlay = useGTUltraStore((s) => s.setFollowPlay);
-  const currentOctave = useGTUltraStore((s) => s.currentOctave);
-  const setCurrentOctave = useGTUltraStore((s) => s.setCurrentOctave);
-  const editStep = useGTUltraStore((s) => s.editStep);
-  const setEditStep = useGTUltraStore((s) => s.setEditStep);
   const recordMode = useGTUltraStore((s) => s.recordMode);
   const setRecordMode = useGTUltraStore((s) => s.setRecordMode);
-  const currentSong = useGTUltraStore((s) => s.currentSong);
-  const setCurrentSong = useGTUltraStore((s) => s.setCurrentSong);
 
   const autoAdvanceMode = useGTUltraStore((s) => s.autoAdvanceMode);
   const cycleAutoAdvanceMode = useGTUltraStore((s) => s.cycleAutoAdvanceMode);
@@ -116,30 +110,6 @@ export const GTToolbar: React.FC<{ width?: number; height?: number }> = () => {
       {songAuthor && <span className="text-ft2-textDim">by {songAuthor}</span>}
 
       <div className="flex-1" />
-
-      {/* Song selector */}
-      <label className="flex items-center gap-1 text-ft2-textDim" title="Song/subtune (0-31)">
-        Subtune:
-        <CustomSelect value={String(currentSong)} onChange={(v) => setCurrentSong(Number(v))} className={SEL}
-          options={Array.from({ length: 32 }, (_, i) => ({ value: String(i), label: String(i) }))}
-        />
-      </label>
-
-      {/* Octave */}
-      <label className="flex items-center gap-1 text-ft2-textDim" title="Octave (F9 lower, F10 higher)">
-        Octave:
-        <CustomSelect value={String(currentOctave)} onChange={(v) => setCurrentOctave(Number(v))} className={SEL}
-          options={Array.from({ length: 8 }, (_, i) => ({ value: String(i), label: String(i) }))}
-        />
-      </label>
-
-      {/* Edit step */}
-      <label className="flex items-center gap-1 text-ft2-textDim" title="Edit step: rows the cursor advances after entering a note (F5-F8 set 0, 1, 2, 4)">
-        Edit Step:
-        <CustomSelect value={String(editStep)} onChange={(v) => setEditStep(Number(v))} className={SEL}
-          options={Array.from({ length: 17 }, (_, i) => ({ value: String(i), label: String(i) }))}
-        />
-      </label>
 
       {/* After entry */}
       <label className="flex items-center gap-1 text-ft2-textDim" title={withKey(`After entry: ${AUTO_ADVANCE_LABEL[autoAdvanceMode]}`, 'Shift+Z')}>

@@ -13,6 +13,7 @@
 
 import { useEffect, useCallback } from 'react';
 import { useGTUltraStore } from '../../stores/useGTUltraStore';
+import { useEditorStore } from '../../stores/useEditorStore';
 import { useTrackerStore } from '../../stores/useTrackerStore';
 import { notify } from '../../stores/useNotificationStore';
 import { gtCopy, gtPaste, gtDelete, gtTranspose, gtInsertRow, gtDeleteRow, gtInterpolate } from './GTBlockOperations';
@@ -100,7 +101,10 @@ export function useGTKeyboardHandler(active: boolean) {
     if (handleOriginalFormatKey(e, null, true)) return;
 
     const state = useGTUltraStore.getState();
-    const { cursor, editStep, currentOctave, currentInstrument, recordMode, engine } = state;
+    const { cursor, currentInstrument, recordMode, engine } = state;
+    // Octave and edit step are the shared editor settings the FT2 panel and the footer show.
+    const ed = useEditorStore.getState();
+    const { editStep, currentOctave } = ed;
 
     // --- Transport ---
     if (e.key === ' ') {
@@ -124,13 +128,13 @@ export function useGTKeyboardHandler(active: boolean) {
     // F1 = play from start, F2 = play from cursor, F3 = stop
     if (e.key === 'F1') {
       e.preventDefault();
-      engine?.play(state.currentSong, 0, 0);
+      engine?.play(engine.song, 0, 0);
       state.setPlaying(true);
       return;
     }
     if (e.key === 'F2') {
       e.preventDefault();
-      engine?.play(state.currentSong, state.playbackPos.position, cursor.row);
+      engine?.play(engine.song, state.playbackPos.position, cursor.row);
       state.setPlaying(true);
       return;
     }
@@ -144,12 +148,12 @@ export function useGTKeyboardHandler(active: boolean) {
     // Octave up/down: F9/F10
     if (e.key === 'F9') {
       e.preventDefault();
-      state.setCurrentOctave(Math.max(0, currentOctave - 1));
+      ed.setCurrentOctave(currentOctave - 1);
       return;
     }
     if (e.key === 'F10') {
       e.preventDefault();
-      state.setCurrentOctave(Math.min(7, currentOctave + 1));
+      ed.setCurrentOctave(currentOctave + 1);
       return;
     }
 
@@ -436,10 +440,10 @@ export function useGTKeyboardHandler(active: boolean) {
     }
 
     // F5-F8: set edit step (0, 1, 2, 4)
-    if (e.key === 'F5') { e.preventDefault(); state.setEditStep(0); return; }
-    if (e.key === 'F6') { e.preventDefault(); state.setEditStep(1); return; }
-    if (e.key === 'F7') { e.preventDefault(); state.setEditStep(2); return; }
-    if (e.key === 'F8') { e.preventDefault(); state.setEditStep(4); return; }
+    if (e.key === 'F5') { e.preventDefault(); ed.setEditStep(0); return; }
+    if (e.key === 'F6') { e.preventDefault(); ed.setEditStep(1); return; }
+    if (e.key === 'F7') { e.preventDefault(); ed.setEditStep(2); return; }
+    if (e.key === 'F8') { e.preventDefault(); ed.setEditStep(4); return; }
 
     // Shift+Z: cycle auto-advance mode (note → all → off)
     if (e.shiftKey && e.key === 'Z') {

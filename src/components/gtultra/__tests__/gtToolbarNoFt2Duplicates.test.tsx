@@ -46,6 +46,15 @@ describe('GT Ultra toolbar beside the FT2 panel', () => {
       unmount();
     }
   });
+
+  it('no Subtune, Octave or Edit Step: the FT2 panel, status bar and subsong control own them', () => {
+    for (const viewMode of ['pro', 'studio', 'daw'] as const) {
+      useGTUltraStore.setState({ viewMode });
+      const { container, unmount } = render(<GTToolbar />);
+      expect(container.textContent).not.toMatch(/Subtune|Octave|Edit Step/);
+      unmount();
+    }
+  });
 });
 
 describe('GT pattern length follows the loaded song', () => {
@@ -58,5 +67,24 @@ describe('GT pattern length follows the loaded song', () => {
     expect(useGTUltraStore.getState().patternLength).toBe(31);
     useGTUltraStore.getState().moveCursor('up');
     expect(useGTUltraStore.getState().cursor.row).toBe(31);
+  });
+
+  it('the last row follows the cursor channel and the play position', () => {
+    const gt = () => useGTUltraStore.getState();
+    const order0 = new Uint8Array(256); order0[0] = 5; order0[1] = 6; order0[2] = 0xFF;
+    const order1 = new Uint8Array(256); order1[0] = 7; order1[1] = 0xFF;
+    gt().setCursor({ channel: 0, row: 0 });
+    gt().updatePlaybackPos({ position: 0, row: 0 });
+    gt().updateOrderData(0, order0);
+    gt().updateOrderData(1, order1);
+    gt().updatePatternData(5, 32, new Uint8Array(32 * 4));
+    gt().updatePatternData(6, 16, new Uint8Array(16 * 4));
+    gt().updatePatternData(7, 64, new Uint8Array(64 * 4));
+    expect(gt().patternLength).toBe(31);
+    gt().updatePlaybackPos({ position: 1 });
+    expect(gt().patternLength).toBe(15);
+    gt().updatePlaybackPos({ position: 0 });
+    gt().setCursor({ channel: 1 });
+    expect(gt().patternLength).toBe(63);
   });
 });

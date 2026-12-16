@@ -1,7 +1,7 @@
 /**
  * One subsong switch for every song that has subsongs: Furnace modules, UADE
  * editable formats, C64 SID, ActivisionPro and the whole-song engines
- * (game-music-emu, ASAP, PSG play) and the command-stream formats (David Whittaker, ...:
+ * (game-music-emu, ASAP, PSG play), GoatTracker songs * (game-music-emu, ASAP, PSG play) and the command-stream formats (David Whittaker, ...:
  * lib/import/fileSubsongs, a switch reopens the file at the tune). The FT2 toolbar's previous / next
  * buttons, the format selectors and the scope view's control all switch
  * through `switchSubsong`, so a subsong change does the same thing wherever
@@ -11,7 +11,7 @@ import { useFormatStore, type FormatStore } from '@stores/useFormatStore';
 import { notify } from '@stores/useNotificationStore';
 import { rewindPlayhead } from '@/lib/tracker/playhead';
 
-export type SubsongSource = 'furnace' | 'uade' | 'sid' | 'activisionPro' | 'native' | 'file' | 'order';
+export type SubsongSource = 'furnace' | 'uade' | 'sid' | 'activisionPro' | 'native' | 'file' | 'order' | 'goattracker';
 
 export interface SubsongStatus {
   source: SubsongSource;
@@ -22,7 +22,7 @@ export interface SubsongStatus {
 
 type SubsongFields = Pick<FormatStore,
   'furnaceSubsongs' | 'furnaceActiveSubsong' | 'uadeEditableSubsongs' | 'uadeEditableCurrentSubsong'
-  | 'sidMetadata' | 'activisionProSubsongCount' | 'activisionProCurrentSubsong' | 'nativeSubsongs' | 'fileSubsongs'> & Partial<Pick<FormatStore, 'orderSubsongs'>>;
+  | 'sidMetadata' | 'activisionProSubsongCount' | 'activisionProCurrentSubsong' | 'nativeSubsongs' | 'fileSubsongs'> & Partial<Pick<FormatStore, 'orderSubsongs' | 'goatTrackerSubsongs'>>;
 
 /** The subsongs of the song loaded, from whichever format holds them; null when it has none. */
 export function subsongStatus(f: SubsongFields): SubsongStatus | null {
@@ -43,6 +43,9 @@ export function subsongStatus(f: SubsongFields): SubsongStatus | null {
   }
   if (f.nativeSubsongs) {
     return { source: 'native', count: f.nativeSubsongs.count, current: f.nativeSubsongs.current };
+  }
+  if (f.goatTrackerSubsongs && f.goatTrackerSubsongs.count > 1) {
+    return { source: 'goattracker', count: f.goatTrackerSubsongs.count, current: f.goatTrackerSubsongs.current };
   }
   if (f.orderSubsongs && f.orderSubsongs.starts.length > 1) {
     return { source: 'order', count: f.orderSubsongs.starts.length, current: f.orderSubsongs.current };
@@ -181,6 +184,25 @@ export async function switchSubsong(index: number): Promise<void> {
       if (wasPlaying) transport.stop();
       useFormatStore.setState({ orderSubsongs: { ...subs, current: index } });
       rewindPlayhead(subs.starts[index]);
+      if (wasPlaying) await transport.play();
+      return;
+    }
+    case 'goattracker': {
+      // GoatTracker song N: the engine plays, reads and writes orders of the song it holds, so the order
+      // view and the play both follow it. Live, from the top of the new song.
+      const subs = fmt.goatTrackerSubsongs!;
+      const [{ useGTUltraStore }, { useTransportStore }] = await Promise.all([
+        import('@stores/useGTUltraStore'), import('@stores/useTransportStore'),
+      ]);
+      const gt = useGTUltraStore.getState();
+      if (!gt.engine) return;
+      const transport = useTransportStore.getState();
+      const wasPlaying = transport.isPlaying;
+      if (wasPlaying) transport.stop();
+      gt.engine.song = index;
+      useFormatStore.setState({ goatTrackerSubsongs: { ...subs, current: index } });
+      gt.updatePlaybackPos({ position: 0, row: 0 });
+      gt.refreshAllOrders();
       if (wasPlaying) await transport.play();
       return;
     }

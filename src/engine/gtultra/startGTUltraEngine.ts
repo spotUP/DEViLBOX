@@ -14,6 +14,7 @@ import * as Tone from 'tone';
 import { useGTUltraStore, chipEngineFromId } from '@/stores/useGTUltraStore';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { useProjectStore } from '@/stores/useProjectStore';
+import { useFormatStore } from '@/stores/useFormatStore';
 import { GTUltraEngine } from './GTUltraEngine';
 import { mirrorGTInstrument } from '@/lib/gtultra/gtDesignerAdapter';
 import { syncSid303LiveEnvelopes, upgradeSid303Instruments } from '@/lib/gtultra/sid303';
@@ -150,6 +151,9 @@ async function setup(): Promise<GTUltraEngine | null> {
       if (info.channelCount > 3) store.setSidCount(2);
       else store.setSidCount(1);
       if (info.numPatterns > 0) store.refreshAllPatterns(info.numPatterns);
+      // Subtunes go to the shared subsong control (FT2 toolbar, subsongSwitch); the engine keeps the one shown.
+      if (gtEngine && gtEngine.song >= info.usedSongs) gtEngine.song = 0;
+      useFormatStore.setState({ goatTrackerSubsongs: info.usedSongs > 1 ? { count: info.usedSongs, current: gtEngine?.song ?? 0 } : null });
       // Refresh orders AFTER sidCount is set so all channels are fetched
       store.refreshAllOrders();
       // Update project metadata so the project tab shows the song name

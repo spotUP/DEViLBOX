@@ -136,7 +136,7 @@ export const GTOrderList: React.FC<{
     // Jump playback to this position
     if (engine) {
       const store = useGTUltraStore.getState();
-      engine.play(store.currentSong, orderCursor, 0);
+      engine.play(engine.song, orderCursor, 0);
       store.setPlaying(true);
     }
   }, [engine, orderCursor]);

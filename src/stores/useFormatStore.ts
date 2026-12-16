@@ -195,6 +195,8 @@ export interface FormatStore {
   fileSubsongs: { count: number; current: number; fileName: string; engineFirst?: number } | null;
   /** Subsongs of an order-list song (MOD / XM / S3M / IT): the start position of each (lib/tracker/orderWalk orderSubsongStarts), set by applySong; null for one. */
   orderSubsongs: { starts: number[]; current: number } | null;
+  /** GoatTracker subtunes in use (GTUltraEngine usedSongs) and the one shown, played and edited (GTUltraEngine.song); null below two. */
+  goatTrackerSubsongs: { count: number; current: number } | null;
   /** S98 register log for S98Engine (ymfm) */
   s98FileData: ArrayBuffer | null;
   stoneTrackerFileData: ArrayBuffer | null;
@@ -787,6 +789,7 @@ export const useFormatStore = create<FormatStore>()(
     nativeSubsongs: null,
     fileSubsongs: null,
     orderSubsongs: null,
+    goatTrackerSubsongs: null,
     s98FileData: null,
     stoneTrackerFileData: null,
     musicMakerFileData: null,
@@ -1956,6 +1959,7 @@ export const useFormatStore = create<FormatStore>()(
       state.nativeSubsongs = null;
       state.fileSubsongs = null;
       state.orderSubsongs = null;
+      state.goatTrackerSubsongs = null;
       state.s98FileData = null;
       state.stoneTrackerFileData = null;
       state.musicMakerFileData = null;

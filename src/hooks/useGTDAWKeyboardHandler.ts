@@ -18,6 +18,8 @@
 
 import { useEffect, useCallback } from 'react';
 import { useGTUltraStore } from '@/stores/useGTUltraStore';
+import { useEditorStore } from '@/stores/useEditorStore';
+import { GT_FIRSTNOTE, GT_LASTNOTE } from '@/components/gtultra/gtuAdapter';
 import { registerOriginalKeyOwner } from '@/lib/tracker/formatModeKeyOwnership';
 
 // Letter note → semitone within octave (1-based, C=1 .. B=12)
@@ -58,7 +60,6 @@ export function useGTDAWKeyboardHandler(active: boolean): void {
     const {
       engine,
       cursor,
-      currentOctave,
       currentInstrument,
       dawSelectedPattern,
       dawSelectedChannel,
@@ -66,6 +67,9 @@ export function useGTDAWKeyboardHandler(active: boolean): void {
       dawZoomY,
       dawGridSnap,
     } = state;
+    // The shared editor octave (FT2 panel, footer).
+    const ed = useEditorStore.getState();
+    const { currentOctave } = ed;
 
     const key = e.key;
     const lower = key.toLowerCase();
@@ -217,12 +221,12 @@ export function useGTDAWKeyboardHandler(active: boolean): void {
     // --- Octave down/up ---
     if (lower === 'z' && !e.shiftKey) {
       e.preventDefault();
-      state.setCurrentOctave(Math.max(0, currentOctave - 1));
+      ed.setCurrentOctave(currentOctave - 1);
       return;
     }
     if (lower === 'x' && !e.shiftKey) {
       e.preventDefault();
-      state.setCurrentOctave(Math.min(7, currentOctave + 1));
+      ed.setCurrentOctave(currentOctave + 1);
       return;
     }
 
@@ -287,7 +291,9 @@ export function useGTDAWKeyboardHandler(active: boolean): void {
       e.preventDefault();
       // OS key repeat: a held key places and previews its note once.
       if (e.repeat) return;
-      const noteValue = currentOctave * 12 + noteInOctave;
+      // GT note bytes start at GT_FIRSTNOTE (C-0); a note outside the GT range is not placed.
+      const noteValue = GT_FIRSTNOTE + currentOctave * 12 + noteInOctave;
+      if (noteValue < GT_FIRSTNOTE || noteValue > GT_LASTNOTE) return;
 
       // Place note in pattern
       engine?.setPatternCell(dawSelectedPattern, cursor.row, 0, noteValue);

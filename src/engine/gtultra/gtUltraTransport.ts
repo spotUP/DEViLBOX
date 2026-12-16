@@ -26,7 +26,7 @@ export async function gtUltraPlay(fromPos = 0): Promise<boolean> {
   // The engine isolates voices (master effects aimed at channels); lazy import keeps the store graph acyclic
   const { registerLoadedSongEngine } = await import('@engine/replayer/NativeEngineRouting');
   registerLoadedSongEngine(gtEngine);
-  gtEngine.play(gtStore.currentSong, fromPos, 0);
+  gtEngine.play(gtEngine.song, fromPos, 0);
   gtStore.setPlaying(true);
   setFormatPlaybackPlaying(true);
   return true;
@@ -56,6 +56,6 @@ export async function gtUltraTogglePlay(): Promise<boolean> {
 export function gtUltraSeek(position: number): boolean {
   const gt = useGTUltraStore.getState();
   if (!gt.engine || !gt.playing) return false;
-  gt.engine.play(gt.currentSong, position, 0);
+  gt.engine.play(gt.engine.song, position, 0);
   return true;
 }

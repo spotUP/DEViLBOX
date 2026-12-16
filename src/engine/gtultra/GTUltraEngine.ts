@@ -29,6 +29,8 @@ export interface GTUltraSongInfo {
   numPatterns: number;
   numInstruments: number;
   numSongs: number;
+  /** Songs (subtunes) in use, by GoatTracker's own rule (gsong.c savesong): the last song whose first three order lists hold anything. */
+  usedSongs: number;
   channelCount: number;
 }
 
@@ -67,6 +69,8 @@ export class GTUltraEngine {
   private readyResolve: (() => void) | null = null;
   private readyPromise: Promise<void>;
   private disposed = false;
+  /** The GoatTracker song (subtune) shown, played and edited: play, order reads and order writes use it (switchSubsong sets it). */
+  song = 0;
 
   constructor(context: AudioContext, callbacks: GTUltraCallbacks = {}) {
     this.context = context;
@@ -264,16 +268,18 @@ export class GTUltraEngine {
   // --- Song I/O ---
 
   loadSong(data: ArrayBuffer): void {
+    this.song = 0;
     this.post({ type: 'loadSng', data });
   }
 
   newSong(): void {
+    this.song = 0;
     this.post({ type: 'newSong' });
   }
 
   // --- Playback ---
 
-  play(songNum = 0, fromPos = 0, fromRow = 0): void {
+  play(songNum = this.song, fromPos = 0, fromRow = 0): void {
     this.post({ type: 'play', songNum, fromPos, fromRow, latencyFrames: outputLatencyFrames(this.context) });
   }
 
@@ -404,7 +410,7 @@ export class GTUltraEngine {
     this.post({ type: 'getPatternData', pattern });
   }
 
-  requestOrderData(channel: number, song = 0): void {
+  requestOrderData(channel: number, song = this.song): void {
     this.post({ type: 'getOrderData', channel, song });
   }
 
@@ -431,7 +437,7 @@ export class GTUltraEngine {
   }
 
   setOrderEntry(channel: number, position: number, value: number): void {
-    this.post({ type: 'setOrderEntry', channel, position, value });
+    this.post({ type: 'setOrderEntry', song: this.song, channel, position, value });
   }
 
   setTableEntry(tableType: number, side: number, index: number, value: number): void {

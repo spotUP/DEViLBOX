@@ -60,7 +60,7 @@ function insertOrders(channel: number, position: number, values: number[]): void
   const gt = useGTUltraStore.getState();
   if (!gt.engine) return;
   // Insert back to front so the values end up in the given order.
-  for (let k = values.length - 1; k >= 0; k--) gt.engine.insertOrder(gt.currentSong, channel, position, values[k]);
+  for (let k = values.length - 1; k >= 0; k--) gt.engine.insertOrder(gt.engine.song, channel, position, values[k]);
   gt.engine.checkpointUndo();
   gt.refreshAllOrders();
 }

@@ -369,6 +369,7 @@ class GTUltraProcessor extends AudioWorkletProcessor {
           numPatterns: this._getNumPatterns(),
           numInstruments: this._getNumInstruments(),
           numSongs: this._getNumSongs(),
+          usedSongs: this._usedSongs(),
           channelCount: this._getChannelCount(),
         });
         break;
@@ -632,6 +633,15 @@ class GTUltraProcessor extends AudioWorkletProcessor {
       default:
         break;
     }
+  }
+
+  /** Songs in use, as GoatTracker counts them when saving (gsong.c savesong): the last song whose
+   *  channels 0-2 all have a non-empty order list (songlen), at least 1. */
+  _usedSongs() {
+    for (let s = this._getNumSongs() - 1; s > 0; s--) {
+      if (this._getOrderLength(s, 0) && this._getOrderLength(s, 1) && this._getOrderLength(s, 2)) return s + 1;
+    }
+    return 1;
   }
 
   applyNoteEvent(ev) {

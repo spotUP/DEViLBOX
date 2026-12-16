@@ -10,6 +10,7 @@ import { renderHook, cleanup } from '@testing-library/react';
 import { useGTKeyboardHandler } from '../GTKeyboardHandler';
 import { useGTDAWKeyboardHandler } from '@/hooks/useGTDAWKeyboardHandler';
 import { useGTUltraStore } from '@/stores/useGTUltraStore';
+import { useEditorStore } from '@/stores/useEditorStore';
 import { originalKeyOwnerClaims } from '@/lib/tracker/formatModeKeyOwnership';
 
 const calls: string[] = [];
@@ -88,9 +89,10 @@ describe('GoatTracker DAW view keyboard jam', () => {
     calls.length = 0;
     useGTUltraStore.setState({
       engine: { ...engine, setPatternCell: () => {} } as unknown as ReturnType<typeof useGTUltraStore.getState>['engine'],
-      currentInstrument: 1, currentOctave: 4, dawSelectedPattern: 0, dawSelectedChannel: 2,
+      currentInstrument: 1, dawSelectedPattern: 0, dawSelectedChannel: 2,
       refreshPatternData: () => {},
     });
+    useEditorStore.getState().setCurrentOctave(4);
     renderHook(() => useGTDAWKeyboardHandler(true));
   });
   afterEach(cleanup);

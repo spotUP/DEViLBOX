@@ -32,8 +32,8 @@ describe('GoatTracker original keys', () => {
     vi.clearAllMocks();
     scheme.id = 'goattracker';
     useGTUltraStore.setState({
-      engine: { play: gt.play, stop: gt.stop, setMuteMask: gt.setMuteMask } as unknown as GTState['engine'],
-      currentSong: 0, recordMode: false, mutedChannels: new Set<number>(), playing: false, followPlay: false,
+      engine: { song: 0, play: gt.play, stop: gt.stop, setMuteMask: gt.setMuteMask } as unknown as GTState['engine'],
+      recordMode: false, mutedChannels: new Set<number>(), playing: false, followPlay: false,
       playbackPos: { ...useGTUltraStore.getState().playbackPos, position: 4 },
       cursor: { ...useGTUltraStore.getState().cursor, channel: 1 },
     });
@@ -41,7 +41,7 @@ describe('GoatTracker original keys', () => {
 
   it('F1 plays from the song start, F2 from the pattern start; Shift/Ctrl turns follow on', async () => {
     // Playing at position 4 of subsong 2: F1 restarts that subsong at order position 0, row 0
-    useGTUltraStore.setState({ playing: true, currentSong: 2 });
+    useGTUltraStore.setState({ playing: true, engine: { ...useGTUltraStore.getState().engine, song: 2 } as GTState['engine'] });
     expect(handleOriginalFormatKey(key('F1'), null)).toBe(true);
     await vi.waitFor(() => expect(gt.play).toHaveBeenLastCalledWith(2, 0, 0));
     // Through the shared start path (gtUltraPlay), as the toolbar Play: engine registered, context resumed

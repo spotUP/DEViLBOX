@@ -108,11 +108,9 @@ export interface GTUltraState {
   songAuthor: string;
 
   // Song state
-  currentSong: number;    // 0-31 (multi-song)
   currentPattern: number; // per-channel patterns are in orderlist
   patternLength: number;  // rows per pattern (default 0x3F = 63)
   currentInstrument: number; // 1-63
-  currentOctave: number;  // 0-7
 
   // Playback
   playing: boolean;
@@ -125,7 +123,6 @@ export interface GTUltraState {
   chipEngine: GTChipEngine;
 
   // Edit settings
-  editStep: number;    // rows to advance after note entry
   recordMode: boolean;
   keyHelpOpen: boolean;
   clipboardInstrument: number; // for instrument copy/paste
@@ -179,8 +176,6 @@ export interface GTUltraState {
   setSelection: (sel: Partial<GTSelection>) => void;
   clearSelection: () => void;
   setCurrentInstrument: (num: number) => void;
-  setCurrentOctave: (oct: number) => void;
-  setEditStep: (step: number) => void;
   setPatternLength: (len: number) => void;
   setSidModel: (model: GTSidModel) => void;
   setChipEngine: (chipEngine: GTChipEngine) => void;
@@ -199,7 +194,6 @@ export interface GTUltraState {
   soloChannel: (ch: number) => void;
   setOrderClipboard: (data: Uint8Array | null) => void;
   cycleAutoAdvanceMode: () => void;
-  setCurrentSong: (song: number) => void;
   setOrderCursor: (idx: number) => void;
   setOrderChannelCol: (col: number) => void;
   setTableCursor: (idx: number) => void;
@@ -289,11 +283,9 @@ export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
   songAuthor: '',
 
   // Song state
-  currentSong: 0,
   currentPattern: 0,
   patternLength: 0x3F,
   currentInstrument: 1,
-  currentOctave: 3,
 
   // Playback
   playing: false,
@@ -306,7 +298,6 @@ export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
   chipEngine: 'sid',
 
   // Edit settings
-  editStep: 1,
   recordMode: false,
   keyHelpOpen: false,
   clipboardInstrument: 0,
@@ -356,9 +347,11 @@ export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
   setViewMode: (viewMode) => set({ viewMode }),
   setActiveTable: (activeTable) => set({ activeTable }),
 
-  setCursor: (patch) => set((s) => ({
-    cursor: { ...s.cursor, ...patch }
-  })),
+  // Cursor channel and play position pick the pattern, so both refresh patternLength (gtLastRow).
+  setCursor: (patch) => set((s) => {
+    const cursor = { ...s.cursor, ...patch };
+    return { cursor, patternLength: gtLastRow({ ...s, cursor }) };
+  }),
 
   moveCursor: (dir) => set((s) => {
     const { cursor, sidCount } = s;
@@ -401,7 +394,7 @@ export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
       }
     }
 
-    return { cursor: c };
+    return { cursor: c, patternLength: gtLastRow({ ...s, cursor: c }) };
   }),
 
   setSelection: (sel) => set((s) => ({
@@ -413,8 +406,6 @@ export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
   }),
 
   setCurrentInstrument: (currentInstrument) => set({ currentInstrument: Math.max(1, Math.min(63, currentInstrument)) }),
-  setCurrentOctave: (currentOctave) => set({ currentOctave: Math.max(0, Math.min(7, currentOctave)) }),
-  setEditStep: (editStep) => set({ editStep: Math.max(0, Math.min(16, editStep)) }),
   setPatternLength: (patternLength) => set({ patternLength: Math.max(1, Math.min(MAX_PATTERN_ROWS - 1, patternLength)) }),
 
   setSidModel: (sidModel) => {
@@ -436,15 +427,16 @@ export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
 
   setPlaying: (playing) => set({ playing }),
   setFollowPlay: (followPlay) => set({ followPlay }),
-  updatePlaybackPos: (pos) => set((s) => ({
-    playbackPos: {
+  updatePlaybackPos: (pos) => set((s) => {
+    const playbackPos = {
       ...s.playbackPos,
       ...pos,
       // Keep position and songPos in sync
       position: pos.position ?? pos.songPos ?? s.playbackPos.position,
       songPos: pos.songPos ?? pos.position ?? s.playbackPos.songPos,
-    },
-  })),
+    };
+    return { playbackPos, patternLength: gtLastRow({ ...s, playbackPos }) };
+  }),
   setRecordMode: (recordMode) => set({ recordMode }),
   setKeyHelpOpen: (keyHelpOpen) => set({ keyHelpOpen }),
   setDesignerShowBytes: (designerShowBytes) => set({ designerShowBytes }),
@@ -476,7 +468,6 @@ export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
     const idx = modes.indexOf(s.autoAdvanceMode);
     return { autoAdvanceMode: modes[(idx + 1) % 3] };
   }),
-  setCurrentSong: (currentSong) => set({ currentSong: Math.max(0, Math.min(31, currentSong)) }),
   setOrderCursor: (orderCursor) => set({ orderCursor }),
   setOrderChannelCol: (orderChannelCol: number) => set({ orderChannelCol }),
   setTableCursor: (tableCursor) => set({ tableCursor }),
