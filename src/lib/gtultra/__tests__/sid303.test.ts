@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { compileSid303, sid303Step, hzToCutoffRegister, resonanceRegister, DEFAULT_SID303, type Sid303Rows } from '../sid303';
+import { compileSid303, sid303Step, hzToCutoffRegister, resonanceRegister, sid303CutoffCurve, sid303DecayMs, sid303BaseRegister, sid303DepthRegisters, DEFAULT_SID303, type Sid303Rows } from '../sid303';
 
 /** Frames the filter program spends sweeping (sum of the modulation row times). */
 const sweepFrames = (p: Sid303Rows) => p.left.reduce((n, l) => n + (l >= 0x01 && l <= 0x7f ? l : 0), 0);
@@ -97,5 +97,24 @@ describe('SID 303 on DevilSID (engine 2)', () => {
     const hz = (r: number) => 30 + r * 8 * 5.8; // sid3host.c fcToHz
     expect(reg(0x11)).toBe(Math.round(Math.log2(hz(26) / hz(1)) * 16)); // ENV_DEPTH, 4 octaves
     expect(reg(0x1a)).toBe(Math.round(Math.log2(hz(42) / hz(26)) * 16)); // ACCENT_AMOUNT on top of the peak
+  });
+
+  it('engine 2 decays as fast as the SID3 8580 envelope (chip MENV_D is a time constant, not the decay length)', () => {
+    // Owner: "the devilsid has lost a lot of 303 character compared to sid3". MENV_D = full decay length left the
+    // chip envelope at 37 % of its octaves when the SID3 curve was back at the base.
+    const hz = (r: number) => 30 + r * 8 * 5.8; // sid3host.c fcToHz
+    for (const decay of [0.2, 99 / 255, 0.7]) {
+      const cfg = { ...DEFAULT_SID303, decay };
+      const reg = (off: number) => compileSid303(cfg, 1, 1, 50, 2).devil?.writes.find(([a]) => a === 0x200 + off)?.[1] ?? 0;
+      const tau = 0.001 * Math.pow(4000, reg(0x16) / 255); // devilsid.c dsid_p303_time
+      const peakOct = reg(0x11) / 16, base = sid303BaseRegister(cfg.cutoff);
+      const sid = sid303CutoffCurve(base, sid303DepthRegisters(cfg.envMod), sid303DecayMs(decay), 50, 0, 1);
+      let err = 0;
+      for (let f = 0; f < sid.length * 2; f++) {
+        const sidOct = Math.log2(hz(sid[Math.min(f, sid.length - 1)]) / hz(base));
+        err += (peakOct * Math.exp(-f / 50 / tau) - sidOct) ** 2;
+      }
+      expect(Math.sqrt(err / (sid.length * 2))).toBeLessThan(0.35); // octaves; MENV_D = decay length gave 1.0+
+    }
   });
 });
