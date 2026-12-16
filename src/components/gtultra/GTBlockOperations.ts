@@ -62,7 +62,7 @@ function refreshPatterns(channels: number[], startCh: number): void {
     const patNum = getPatternForChannel(startCh + i);
     if (!seen.has(patNum)) {
       seen.add(patNum);
-      engine.requestPatternData(patNum);
+      useGTUltraStore.getState().refreshPatternData(patNum);
     }
   }
 }
@@ -178,7 +178,7 @@ export function gtInsertRow(): void {
   // Clear the inserted row
   writeCell(patNum, cursor.row, emptyCell());
 
-  engine.requestPatternData(patNum);
+  state.refreshPatternData(patNum);
 }
 
 /**
@@ -200,7 +200,7 @@ export function gtDeleteRow(): void {
   // Clear the last row
   writeCell(patNum, patternLength, emptyCell());
 
-  engine.requestPatternData(patNum);
+  state.refreshPatternData(patNum);
 }
 
 /**

@@ -35,7 +35,7 @@ describe('SID 303 constant-time slides', () => {
     ]);
     expect(plan.cells).toEqual([{ pattern: 0, row: 1, command: 3, data: 2 }, { pattern: 0, row: 2, command: 3, data: 3 }]);
     apply(s, plan);
-    expect(planSid303Slides(s)).toEqual({ rows: [], cells: [] }); // a second retime writes nothing
+    expect(planSid303Slides(s)).toMatchObject({ rows: [], cells: [] }); // a second retime writes nothing
   });
 
   it('a wider interval gets a faster speed in proportion to its frequency distance', () => {
@@ -48,7 +48,7 @@ describe('SID 303 constant-time slides', () => {
     s.slideFrames = new Map([1, 2, 3, 4].map((i) => [i, 10]));
     const plan = planSid303Slides(s);
     apply(s, plan);
-    expect(planSid303Slides(s)).toEqual({ rows: [], cells: [] });
+    expect(planSid303Slides(s)).toMatchObject({ rows: [], cells: [] });
     expect([s.speedLeft[1] << 8 | s.speedRight[1], s.speedLeft[2] << 8 | s.speedRight[2]]).toEqual([sid303SlideSpeed(24, 26, 10), sid303SlideSpeed(26, 36, 10)]);
   });
 });

@@ -224,6 +224,7 @@ export interface GTUltraState {
   setSid303KnobCommands: (data: Int32Array | null) => void;
 
   // Request data refresh from WASM engine
+  /** Request pattern `pattern` after an edit; its echo is marked as an edit (takePatternEdit). */
   refreshPatternData: (pattern: number) => void;
   refreshAllPatterns: (numPatterns: number) => void;
   refreshAllOrders: () => void;
@@ -269,6 +270,11 @@ export function gtLastRow(s: Pick<GTUltraState, 'orderData' | 'patternData' | 'c
   const len = s.patternData.get(resolveOrderPattern(s.orderData[s.cursor.channel], s.playbackPos.position))?.length;
   return len ? len - 1 : s.patternLength;
 }
+
+/** Patterns requested after an edit (refreshPatternData), not by a song load (refreshAllPatterns). */
+const editedPatterns = new Set<number>();
+/** True once for the engine echo of an edited pattern. */
+export const takePatternEdit = (pattern: number): boolean => editedPatterns.delete(pattern);
 
 export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
   // Engine
@@ -553,7 +559,10 @@ export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
   // --- Request data refresh from WASM engine ---
 
   refreshPatternData: (pattern) => {
-    get().engine?.requestPatternData(pattern);
+    const engine = get().engine;
+    if (!engine) return;
+    editedPatterns.add(pattern);
+    engine.requestPatternData(pattern);
   },
 
   refreshAllPatterns: (numPatterns) => {

@@ -25,7 +25,7 @@
  */
 import { createGoatTrackerAdapter, writeGTInstrumentName } from './gtDesignerAdapter';
 import { planKnobBake, placeKnobPrograms, type KnobBakeCell, type KnobBakePlan } from './sid303KnobExport';
-import { useGTUltraStore, isGTInstrumentEmpty } from '@/stores/useGTUltraStore';
+import { useGTUltraStore, isGTInstrumentEmpty, takePatternEdit } from '@/stores/useGTUltraStore';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { sidModelIndexFor } from '@/lib/sid/SIDHeaderParser';
 import { planSid303Slides, sid303SlideFrames } from './sid303Slides';
@@ -672,8 +672,19 @@ export function syncSid303LiveEnvelopes(): void {
     const set = getSid303(s);
     if (set) { pushSid303LiveEnvelope(s, set.cfg); s += 3; }
   }
+  slideRows.clear(); // a loaded song: the retime takes over the rows its slide cells point at
   retimeSid303Slides();
 }
+
+/** Engine echo of pattern data. An edited pattern (store refreshPatternData: keyboard, block ops, MCP) retimes the
+ *  SID 303 slides at once, so a typed slide takes the Slide Time; a song load's echoes (refreshAllPatterns) do not. */
+export function receiveGTPatternData(pattern: number, length: number, data: Uint8Array): void {
+  useGTUltraStore.getState().updatePatternData(pattern, length, data);
+  if (takePatternEdit(pattern)) retimeSid303Slides();
+}
+
+/** 1-based speed rows the slide retime gave to slide cells; an edited-away cell's row is freed through this. */
+const slideRows = new Set<number>();
 
 /** Give every SID 303 slide (command 3) a speed row for its interval, so all slides take the set's slide time
  *  (sid303Slides.ts). Runs after a song load, a knob change and before export; songs without slides stay as they are. */
@@ -689,8 +700,10 @@ export function retimeSid303Slides(): void {
   if (!slideFrames.size) return;
   const plan = planSid303Slides({
     orders: st.orderData, patterns: st.patternData, speedLeft: st.tableData.speed.left, speedRight: st.tableData.speed.right,
-    speedPtrs: st.instrumentData.map((i) => i?.speedPtr ?? 0), slideFrames,
+    speedPtrs: st.instrumentData.map((i) => i?.speedPtr ?? 0), slideFrames, owned: slideRows,
   });
+  slideRows.clear();
+  for (const row of plan.owned) slideRows.add(row);
   if (plan.rows.length) writeTableRows(3, plan.rows);
   if (plan.cells.length) writePatternCells(plan.cells);
 }

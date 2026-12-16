@@ -29,12 +29,16 @@ export interface SlideSong {
   speedPtrs: number[];
   /** Slide frames of every SID 303 instrument; other instruments keep their slides. */
   slideFrames: Map<number, number>;
+  /** 1-based speed rows an earlier plan gave to slide cells (SlidePlan.owned): freed when no cell points there any more. */
+  owned?: Iterable<number>;
 }
 
 export interface SlidePlan {
   /** Speed-table writes, 0-based row. */
   rows: Array<[row: number, left: number, right: number]>;
   cells: KnobBakeCell[];
+  /** 1-based speed rows the slide cells use after this plan; pass back as SlideSong.owned on the next plan. */
+  owned: number[];
 }
 
 /**
@@ -75,7 +79,10 @@ export function planSid303Slides(song: SlideSong): SlidePlan {
     const cmd = data[r * 4 + 2], d = data[r * 4 + 3];
     if (cmd >= 1 && cmd <= 4 && d && !want.has(`${p}:${r}`)) kept.add(d);
   }
-  const held = new Set([...want.values()].map((w) => w.data).filter((d) => !kept.has(d)));
+  // An edit that retypes or clears a slide cell leaves its old row pointed at by nothing: owned rows come back here.
+  const held = new Set([...want.values()].map((w) => w.data));
+  for (const d of song.owned ?? []) held.add(d);
+  for (const d of held) if (!d || kept.has(d)) held.delete(d);
   const value = (row: number) => (song.speedLeft[row] << 8) | song.speedRight[row];
   const pool: number[] = []; // 1-based rows free to (re)use
   for (let row = 1; row <= song.speedLeft.length; row++) if (!kept.has(row) && (held.has(row) || value(row - 1) === 0)) pool.push(row);
@@ -87,6 +94,7 @@ export function planSid303Slides(song: SlideSong): SlidePlan {
   const free = pool.filter((r) => !used.has(r));
   const rows: SlidePlan['rows'] = [];
   const cells: KnobBakeCell[] = [];
+  const owned = new Set<number>();
   for (const w of want.values()) {
     let row = rowOf.get(w.speed);
     if (!row && free.length) {
@@ -97,8 +105,10 @@ export function planSid303Slides(song: SlideSong): SlidePlan {
     }
     if (!row && held.has(w.data)) used.add(w.data); // table full: the cell keeps its row
     if (row && row !== w.data) cells.push({ pattern: w.pattern, row: w.row, command: PORTAMENTO, data: row });
+    if (row) owned.add(row);
+    else if (held.has(w.data)) owned.add(w.data);
   }
   // Recycled rows no cell uses any more go back to free (0/0).
   for (const row of held) if (!used.has(row) && value(row - 1)) rows.push([row - 1, 0, 0]);
-  return { rows, cells };
+  return { rows, cells, owned: [...owned] };
 }

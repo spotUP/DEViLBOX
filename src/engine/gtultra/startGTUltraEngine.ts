@@ -17,7 +17,7 @@ import { useProjectStore } from '@/stores/useProjectStore';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { GTUltraEngine } from './GTUltraEngine';
 import { mirrorGTInstrument } from '@/lib/gtultra/gtDesignerAdapter';
-import { syncSid303LiveEnvelopes, upgradeSid303Instruments } from '@/lib/gtultra/sid303';
+import { receiveGTPatternData, syncSid303LiveEnvelopes, upgradeSid303Instruments } from '@/lib/gtultra/sid303';
 import { resetSid303VoiceKnobs } from '@/lib/gtultra/sid303KnobAdapter';
 import { getGTUltraASIDBridge } from './GTUltraASIDBridge';
 import { followSIDHardware } from '@/lib/sid/followSIDHardware';
@@ -128,7 +128,7 @@ async function setup(): Promise<GTUltraEngine | null> {
       getGTUltraASIDBridge().writeRegister(chip, reg, value);
       getGTUltraASIDBridge().captureRegisterWrite(chip, reg, value, tick, tableType, tableIndex);
     },
-    onPatternData: (pattern, length, data) => useGTUltraStore.getState().updatePatternData(pattern, length, data),
+    onPatternData: receiveGTPatternData,
     onOrderData: (channel, data) => useGTUltraStore.getState().updateOrderData(channel, data),
     onInstrumentData: (instrument, data) => {
       useGTUltraStore.getState().updateInstrumentData(instrument, data);
