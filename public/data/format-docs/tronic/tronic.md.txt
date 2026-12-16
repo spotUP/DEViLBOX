@@ -1,3 +1,32 @@
+=============================================================================
+Tronic (.trc, .dp, .tro, .tronic) in DEViLBOX
+=============================================================================
+
+The notes below were derived from the player source, not an original manual.
+How DEViLBOX handles the format:
+
+- Load: files with the extension .trc, .dp, .tro or .tronic (prefixes trc.
+  and tro.) go to the UADE loader, which builds the grid with TronicParser.
+  There is no content magic, so detection is by name only.
+- Play: the module is played by UADE (the parser header says playback stays
+  on UADE). Whether nuade is offered as an alternative engine is unverified
+  (an engine preference called "tronic" exists, TronicParser vs UADE).
+- Edit: the grid shows four voices of 16-row patterns, one pattern per
+  distinct combined song step (pattern + transpose of the four voices). A
+  stored pattern shared by several steps changes at every step that plays it.
+  The step transpose is play-time and is not in the cell. Cells hold note,
+  instrument, effect and effect parameter.
+- Save: Export writes the module it was loaded from with each edited 4-byte
+  cell patched in place. Same length; byte-exact when nothing was edited. A
+  note typed on a row the module has no place for is dropped with a warning.
+  A song made from scratch cannot be exported (the loaded module is needed).
+- Limits: the nuade check refuses songs that use pitch slides 3 and 4.
+  Editing of the instrument records (envelope, vibrato, waveform lists),
+  waveforms and samples in DEViLBOX is unverified (no editor found).
+
+
+
+
 # Tronic (.trc, .dp, .tro, .tronic, .tron)
 
 Status: derived from source, not an original document.

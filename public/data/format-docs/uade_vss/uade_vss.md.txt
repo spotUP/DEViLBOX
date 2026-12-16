@@ -1,0 +1,90 @@
+=============================================================================
+Voodoo Supreme Synthesizer (vss.*, *.vss) in DEViLBOX
+=============================================================================
+
+The notes below were derived from the player source, not an original manual.
+How DEViLBOX handles the format:
+
+- Load: files named vss.* or *.vss are read by VoodooSupremeSynthesizerParser
+  (detection by name only). If the native parser fails, UADE loads the file.
+- Play: UADE keeps playing the module (AmigaFormatParsers comment). The
+  default engine choice (a "voodoo" engine preference exists) is unverified.
+- Grid: the four voice command streams are decoded to a time-aligned tick
+  grid for the first subsong only. One row is the greatest common divisor of
+  all note waits. The grid is a reading of the player, not a pattern list,
+  and it does not show portamento slides, period-table octave commands,
+  envelopes, waveform tables or later subsongs. It was measured against
+  UADE's Paula period log (voodooGridMatchesPaula test).
+- Edit: note cells can be changed. A voice stream shared by several places
+  (a track played several times) shows the edit in each place.
+- Save: Export writes the module it was loaded from, each edited note
+  written in place into the command byte that played it. Same length;
+  byte-exact when nothing was edited. A removed note or note-off becomes the
+  note cut command 0xFF; removing a portamento, deleting a cut, a note on a
+  row no command played, a note the period table has no byte for, and two
+  edits of one shared byte come back as warnings and are not written. A new
+  song starts from the blank template templates/voodoo-blank.vss.
+- Instruments: DEViLBOX creates placeholder instruments (at least 4) for the
+  waveforms. Editing waveforms, envelopes and tables is unverified (no
+  editor found).
+
+
+
+
+# Voodoo Supreme Synthesizer (vss.*, *.vss)
+
+Status: derived from source, not an original document.
+Sources read: src/lib/import/formats/VoodooSupremeSynthesizerParser.ts:1-80; src/lib/import/formats/voodooSupremeGrid.ts:1-30 (header comment); third-party/nuade/players/voodoo/voodoo.c:1-30, 222-330 (comments), 543-766 (load_subsong, load_module), section comments to 1800.
+Confidence: partial. Loader and track model read; command byte values and synthesis details not read line by line.
+
+## 1. Identification
+Confidence: high.
+- DEViLBOX parser detects by filename only: prefix `vss.` or suffix `.vss` (VoodooSupremeSynthesizerParser.ts ~21-27).
+- Replayer check (vs_check_module in voodoo.c): a `VSS0` mark in the last 64 bytes of the file. The mark position is the footer offset.
+
+## 2. File layout
+Confidence: partial.
+
+| Offset | Size | Meaning |
+|--------|------|---------|
+| footer (`VSS0`) | 4 | mark |
+| footer+4 | 4 BE | subsong count (1..255) |
+| footer+8 | 4 BE x count | subsong start, relative to footer (voodoo.c:733-744) |
+| subsong start | 4 BE x n | offset table: signed 32-bit offsets relative to subsong start; table ends at the lowest non-negative offset it names |
+| table[0..3] | | the four voice track streams |
+| table[4..] | | tracks (also found through gosub), volume envelopes, period tables, waveform tables (fixed 28 bytes), waveforms (32 bytes), samples (length word at offset-2, data at offset) |
+
+Entry type is discovered by usage, not stored: load_all_offsets types each entry from the commands that reference it (voodoo.c:224-330, 550-716).
+
+## 3. Song structure
+Confidence: high.
+- Several subsongs, each with its own offset table and four voice tracks. No pattern or order list: each voice runs one command stream with gosub/return, loop start/loop, and goto.
+- Waveforms of all subsongs are numbered by file offset, so one number means the same sound in every subsong (build_all_samples, voodoo.c:768-828).
+- DEViLBOX grid shows the first subsong only (voodooSupremeGrid.ts header).
+
+## 4. Pattern / command encoding
+Confidence: partial (byte values of commands not read).
+- Track byte < 0x80: note, followed by a wait byte in ticks. Wait 0 means 256 ticks.
+- 0x80 and up: command: gosub, return, start loop, loop, set sample, envelope, period table, waveform, portamento, transpose, goto, reset flags, waveform mask. Commands that only change state take no time.
+- 0xFF: note cut, followed by a wait.
+- Track commands interpreter: voodoo.c:1323-1598. A track of only jumps and calls is cut off after a fixed command count (voodoo.c:1542).
+
+## 5. Instruments and samples
+Confidence: partial.
+- Synthesis-based: 32-byte single-cycle waveforms, waveform tables (28 bytes) driving waveform generators (voodoo.c:1075-1322), volume envelopes, period tables. Samples exist too (length-prefixed); a sample is scanned through in windows of a waveform (voodoo.c:1794).
+- DEViLBOX makes VoodooWasmSynth placeholder instruments (at least 4); the replayer edit API treats waveforms as instruments (voodoo.c:1782).
+
+## 6. Playback timing
+Confidence: high.
+- 50 Hz tick. Each voice has a tick counter starting at 1, decremented per tick; at 0 the voice reads commands until a note, portamento or note cut loads the next wait.
+- Grid: row = greatest common divisor of all note waits; grid ends at the first tick where every voice has executed a goto or ended.
+- Paula pan: channels 0 and 3 left, 1 and 2 right (voodoo.c:1629).
+
+## 7. Unknowns
+Confidence: low.
+- Exact command byte values and parameter counts (not read).
+- Waveform generator modes and synthesis flags (voodoo.c:63-76, 1075-1322 not read).
+- Grid does not show portamento slides, period-table octave commands, envelopes, waveform tables, or subsongs after the first.
+
+## Conflicts
+- None found between parser and replayer in what was read. The grid builder names voodoo.c as decoder truth. Note write-back patches the command byte in place (noteBytes, VoodooSupremeExporter); the encoder itself cannot encode (canEncode false). Not checked: that exporter writes stay inside the note range < 0x80.

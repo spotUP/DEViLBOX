@@ -1,3 +1,35 @@
+=============================================================================
+Ultra Tracker (.ult) in DEViLBOX
+=============================================================================
+
+The text below is the original file format document (English) by FreeJack
+and MAS. How DEViLBOX handles the format:
+
+- Load: files with the extension .ult whose header starts with
+  "MAS_UTrack_V00" are read by ULTParser (versions 1.0 to 1.6, file version
+  byte '1' to '4'). If the native parser rejects a file, libopenmpt loads it.
+- Play: the module is played through libopenmpt (the song keeps the original
+  file for it). Up to 32 channels.
+- Edit: the grid shows the patterns (64 rows) with note, instrument
+  and two effect columns (ULT has no volume column). The two ULT effects per cell are
+  mapped to XM-style effects; the mapping is many-to-one (for example, the
+  ULT sample offset parameter is multiplied by 4 and panning is scaled to
+  0-255), so a few different ULT effects can look alike in the grid.
+- Save: Export re-packs the song as a .ult in the module's own version.
+  Written from the song: song name, sample names, volume, rate, loops and
+  PCM, the order list, channel panning (v3 and up) and the patterns with
+  run-length rows. Taken from the loaded module: song message, sample file
+  names, finetune and the order list tail. Tremolo and pan position need
+  version 4, arpeggio and key-off need version 3. Things ULT cannot hold
+  (the volume column, notes out of range, effects of a newer version) are
+  dropped or rounded and listed as warnings. A song nothing was edited in
+  comes back as the loaded module; unchanged rows keep their original bytes.
+- Not checked: how 16-bit sample edits and the bidirectional loop flag come
+  back on export (unverified).
+
+
+
+
                     ULTRA TRACKER File Format
                   by FreeJack of The Elven Nation
    (some additional infos on the new format (V1.4/5/6) by MAS -> * marked)
