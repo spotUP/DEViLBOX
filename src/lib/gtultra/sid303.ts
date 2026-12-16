@@ -25,7 +25,7 @@
  */
 import { createGoatTrackerAdapter, writeGTInstrumentName } from './gtDesignerAdapter';
 import { useGTUltraStore, isGTInstrumentEmpty } from '@/stores/useGTUltraStore';
-import { applyDevilFish, devilFishName, parseDevilFishName, type DevilFishConfig } from './sid303DevilFish';
+import { applyDevilFish, devilFishAccentSmoothMs, devilFishName, parseDevilFishName, type DevilFishConfig } from './sid303DevilFish';
 import { acidName, applyAcid, parseAcidName, type AcidConfig } from './sid303AcidModes';
 
 /** All values 0..1, same normalisation as the DB303 knobs. */
@@ -197,7 +197,7 @@ function filterProgram(base: number, depth: number, decayMs: number, resonance: 
 /** LMan's Acid and Acid Accent share one envelope, AD $00 SR $E4: instant attack, sustain 14. His accent is the filter peak only. */
 export const SID303_ADSR = { normal: { ad: 0x00, sr: 0xe4 }, accent: { ad: 0x00, sr: 0xe4 } } as const;
 /** DevilSID (engine 2) voice-page offsets, gtultra-wasm/src/devilsid/devilsid.h. */
-const DSID_EXT_VOICE_BASE = 0x200, DSID_FILT_TYPE = 0x01, DSID_DRIVE_IN = 0x05, DSID_KEY_TRACK = 0x0d, DSID_ENV_DEPTH = 0x11, DSID_MENV_D = 0x16, DSID_ACCENT_AMOUNT = 0x1a, DSID_ACCENT_DECAY = 0x1b, DSID_GLIDE_TIME = 0x1f;
+const DSID_EXT_VOICE_BASE = 0x200, DSID_FILT_TYPE = 0x01, DSID_DRIVE_IN = 0x05, DSID_KEY_TRACK = 0x0d, DSID_ENV_DEPTH = 0x11, DSID_MENV_D = 0x16, DSID_ACCENT_AMOUNT = 0x1a, DSID_ACCENT_DECAY = 0x1b, DSID_ACCENT_SMOOTH = 0x1c, DSID_GLIDE_TIME = 0x1f;
 /** DevilSID time register for a time in ms: time(v) = 1 ms * 4000^(v/255). */
 export const devilsidTimeRegister = (ms: number) => Math.round(Math.max(0, Math.min(255, (255 * Math.log(Math.max(1, ms))) / Math.log(4000))));
 /** Note flags per slot (+0 normal, +1 accent, +2 normal held, +3 accent held): bit 7 marks a 303 slot, bit 0 accent, bit 1
@@ -259,6 +259,8 @@ export function compileSid303(cfg: Sid303Config, model: SidChipModel, voiceMask 
         [page + DSID_GLIDE_TIME, devilsidTimeRegister(2 + 160 * cfg.slideTime)],
         // Devil Fish Accent Decay; 0 = the chip uses MENV_D
         [page + DSID_ACCENT_DECAY, cfg.devilFish ? devilsidTimeRegister(sid303DecayMs(cfg.devilFish.accentDecay)) : 0],
+        // Devil Fish Accent Soft Attack; 0 = the chip default 15 ms
+        [page + DSID_ACCENT_SMOOTH, cfg.devilFish?.accentSoftAttack === undefined ? 0 : Math.max(1, devilsidTimeRegister(devilFishAccentSmoothMs(cfg.devilFish.accentSoftAttack)))],
         [page + DSID_KEY_TRACK, trackingSteps(cfg) * 64 / 15 | 0], [page + DSID_DRIVE_IN, Math.round((cfg.filterInputDrive ?? 0) * 255)]);
     }
     patch.devil = { writes, flags: [...DEVILSID_SLOT_FLAGS] };

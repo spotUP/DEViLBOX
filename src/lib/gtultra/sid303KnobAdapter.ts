@@ -31,8 +31,9 @@ export interface Sid303VoiceKnobs { cutoff: number; resonance: number; tuning: n
 /** Panel controls baked into each SID 303 set on the chip (written to every set, heard from the next note). */
 export const SID303_SET_PANEL_PARAMS = ['envMod', 'decay', 'accent', 'waveform', 'pulseWidth', 'filterFmDepth', 'slideTime',
   'softAttack', 'normalDecay', 'accentDecay', 'lpBpMix', 'accentSweepEnabled', 'sweepSpeed'] as const;
-/** Per-set controls only DevilSID has a register for: Filter Tracking (KEY_TRACK), Saturation (DRIVE_IN). */
-const DEVILSID_PARAMS = ['filterTracking', 'filterInputDrive'] as const;
+/** Per-set controls only DevilSID has a register for: Filter Tracking (KEY_TRACK), Saturation (DRIVE_IN), Accent Soft
+ *  Attack (ACCENT_SMOOTH; moving it switches Devil Fish mode on for the set). */
+const DEVILSID_PARAMS = ['filterTracking', 'filterInputDrive', 'accentSoftAttack'] as const;
 /** Panel controls the voice drives (live offset + per set); everything else renders disabled. */
 export const SID303_VOICE_PANEL_PARAMS: ReadonlySet<string> = new Set<string>(['cutoff', 'resonance', 'tuning', ...SID303_SET_PANEL_PARAMS]);
 const VOICE_ONLY_PARAMS: ReadonlySet<string> = new Set(['cutoff', 'resonance', 'tuning']);
@@ -205,6 +206,7 @@ export function sid303VoicePanelConfig(k: Sid303VoiceKnobs, set?: Sid303Config):
       ...DEFAULT_TB303.devilFish, normalDecay: set.decay, accentDecay: df.accentDecay, softAttack: df.softAttack, filterFmDepth: df.filterFm,
       lpBpMix: PASS_BAND_MIX[acid.passBand], accentSweepEnabled: df.accentSweep > 0, sweepSpeed: df.sweepSpeed,
       filterTracking: set.filterTracking ?? 0, filterInputDrive: set.filterInputDrive ?? 0,
+      enabled: !!set.devilFish, accentSoftAttack: df.accentSoftAttack ?? 0.5,
     } as TB303Config['devilFish'],
   };
 }
@@ -245,6 +247,7 @@ function setEdits(cur: TB303Config, u: Partial<TB303Config>): SetEdit[] {
   if (changed(df?.filterFmDepth, curDf?.filterFmDepth)) fish({ filterFm: df.filterFmDepth });
   if (changed(df?.softAttack, curDf?.softAttack)) fish({ softAttack: df.softAttack });
   if (changed(df?.accentDecay, curDf?.accentDecay)) fish({ accentDecay: df.accentDecay });
+  if (changed(df?.accentSoftAttack, curDf?.accentSoftAttack)) fish({ accentSoftAttack: df.accentSoftAttack });
   if (changed(df?.accentSweepEnabled, curDf?.accentSweepEnabled)) {
     const on = df.accentSweepEnabled;
     out.push({ patch: (cfg, slot) => { const d = cfg.devilFish ?? DEFAULT_DEVILFISH; return { ...cfg, devilFish: { ...d, ...toggleAccentSweep(d, slot, on) } }; } });

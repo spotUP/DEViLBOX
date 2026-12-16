@@ -44,6 +44,8 @@ const KNOBS: Record<string, { change: Change; prep?: Change }> = {
   sweepSpeed: { prep: fish({ accentSweepEnabled: true }), change: (c) => fish({ sweepSpeed: c.devilFish!.sweepSpeed === 'fast' ? 'slow' : 'fast' })(c) },
   filterTracking: { change: (c) => fish({ filterTracking: far(c.devilFish!.filterTracking) })(c) },
   filterInputDrive: { change: (c) => fish({ filterInputDrive: far(c.devilFish!.filterInputDrive ?? 0) })(c) },
+  // Min against max with Devil Fish on in both renders, so only the accent rise time differs
+  accentSoftAttack: { prep: fish({ accentSoftAttack: 0 }), change: fish({ accentSoftAttack: 1 }) },
 };
 
 const js = readFileSync(join(DIR, 'GTUltra.js'), 'utf8');

@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { compileSid303, getSid303, sid303Names, DEFAULT_SID303, type Sid303Config } from '../sid303';
+import { compileSid303, devilsidTimeRegister, getSid303, sid303Names, DEFAULT_SID303, type Sid303Config } from '../sid303';
+import { DEFAULT_DEVILFISH, devilFishName, parseDevilFishName } from '../sid303DevilFish';
 import { useGTUltraStore } from '@/stores/useGTUltraStore';
 
 const DIR = join(__dirname, '../../../../public/gtultra');
@@ -51,6 +52,18 @@ describe('DevilSID Filter Type', () => {
     }
     const only = namesRoundTrip({ ...DEFAULT_SID303, accentVolume: 0.5 })!;
     expect([only.accentVolume, only.filterTracking]).toEqual([0.5, undefined]);
+  });
+
+  it('Accent Soft Attack compiles to ACCENT_SMOOTH, rides as a trailing digit on the 303D name, and is left off when absent', () => {
+    const fish = { ...DEFAULT_DEVILFISH, accentSoftAttack: 1 };
+    const smooth = (cfg: Sid303Config) => compileSid303(cfg, 1, 1, 50, 2).devil!.writes.find(([a]) => a === 0x21c)?.[1];
+    expect(smooth({ ...DEFAULT_SID303, devilFish: fish })).toBe(devilsidTimeRegister(150));
+    expect(smooth({ ...DEFAULT_SID303, devilFish: { ...fish, accentSoftAttack: 0 } })).toBe(devilsidTimeRegister(1.5));
+    expect(smooth({ ...DEFAULT_SID303, devilFish: DEFAULT_DEVILFISH })).toBe(0);
+    expect(devilFishName(fish)).toHaveLength(15);
+    expect(parseDevilFishName(devilFishName(fish))?.accentSoftAttack).toBe(1);
+    expect(parseDevilFishName(devilFishName(DEFAULT_DEVILFISH))?.accentSoftAttack).toBeUndefined();
+    expect(namesRoundTrip({ ...DEFAULT_SID303, devilFish: { ...fish, accentSoftAttack: 0.4 } })?.devilFish?.accentSoftAttack).toBe(6 / 15);
   });
 
   it('round-trips through .sng block 0x9e', async () => {

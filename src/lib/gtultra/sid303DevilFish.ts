@@ -26,6 +26,9 @@ export interface DevilFishConfig {
   sweepSpeed: DevilFishSweepSpeed;
   softAttack: number;
   filterFm: number;
+  /** DevilSID (engine 2) Accent Soft Attack 0..1 in 15 steps, absent = the chip default (15 ms): register ACCENT_SMOOTH, the
+   *  rise time of the accent capacitor, 1.5 ms .. 150 ms (devilFishAccentSmoothMs). Other engines ignore it. */
+  accentSoftAttack?: number;
 }
 export type DevilFishKnobKey = 'accentDecay' | 'accentSweep' | 'softAttack' | 'filterFm';
 export const DEVILFISH_KNOB_KEYS: readonly DevilFishKnobKey[] = ['accentDecay', 'accentSweep', 'softAttack', 'filterFm'];
@@ -37,6 +40,10 @@ export const DEFAULT_DEVILFISH: DevilFishConfig = { accentDecay: 0.5, accentSwee
 export const DEVILFISH_SWEEP_MS: Record<DevilFishSweepSpeed, number> = { fast: 20, normal: 60, slow: 160 };
 /** Soft Attack 0..1 to the SID attack nibble 0..9 (2 ms .. 250 ms). Above 9 the note is over before the attack ends at tempo 6. */
 export const devilFishAttackNibble = (softAttack: number) => Math.round(Math.max(0, Math.min(1, softAttack)) * 9);
+/** Accent Soft Attack in the one hex digit the 303D name has room for (0..15). */
+export const devilFishAccentSoftSteps = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 15);
+/** Accent Soft Attack 0..1 to ms, 1.5 ms * 100^v: the knob centre is the chip's own default of 15 ms. */
+export const devilFishAccentSmoothMs = (v: number) => 1.5 * Math.pow(100, Math.max(0, Math.min(1, v)));
 /** Filter Modulation depth in cutoff registers each side of the envelope. */
 export const devilFishFmRegisters = (filterFm: number) => Math.round(Math.max(0, Math.min(1, filterFm)) * 32);
 /** Frames the modulation raise takes to fade out from the note start. */
@@ -89,12 +96,15 @@ export function applyDevilFish(patch: Sid303Patch, cfg: Sid303Config, df: DevilF
 
 const hex2 = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).toUpperCase().padStart(2, '0');
 /** Devil Fish knobs as the name of the third instrument: "303D aassttffv" (accent decay, sweep, soft attack, filter modulation, speed). */
-export const devilFishName = (df: DevilFishConfig) => `303D ${DEVILFISH_KNOB_KEYS.map(k => hex2(df[k])).join('')}${DEVILFISH_SWEEP_SPEEDS.indexOf(df.sweepSpeed)}`;
+// Accent Soft Attack: one trailing hex digit, left off when absent, so older names read back unchanged (15 characters at most).
+export const devilFishName = (df: DevilFishConfig) => `303D ${DEVILFISH_KNOB_KEYS.map(k => hex2(df[k])).join('')}${DEVILFISH_SWEEP_SPEEDS.indexOf(df.sweepSpeed)}${df.accentSoftAttack === undefined ? '' : devilFishAccentSoftSteps(df.accentSoftAttack).toString(16).toUpperCase()}`;
 export function parseDevilFishName(name: string | undefined): DevilFishConfig | undefined {
-  const m = /^303D ([0-9A-F]{8})([0-2])$/.exec(name ?? '');
+  const m = /^303D ([0-9A-F]{8})([0-2])([0-9A-F]?)$/.exec(name ?? '');
   if (!m) return undefined;
   const [accentDecay, accentSweep, softAttack, filterFm] = m[1].match(/../g)!.map(h => parseInt(h, 16) / 255);
-  return { accentDecay, accentSweep, softAttack, filterFm, sweepSpeed: DEVILFISH_SWEEP_SPEEDS[Number(m[2])] };
+  const df: DevilFishConfig = { accentDecay, accentSweep, softAttack, filterFm, sweepSpeed: DEVILFISH_SWEEP_SPEEDS[Number(m[2])] };
+  if (m[3]) df.accentSoftAttack = parseInt(m[3], 16) / 15;
+  return df;
 }
 
 /** Starting points, tuned by register trace and level, not against Devil Fish hardware. */
