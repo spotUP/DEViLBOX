@@ -14,6 +14,7 @@ import { midiToTrackerNote } from '../midi/types';
 import { deriveLiveNoteFlags } from '../midi/liveNoteFlags';
 import { controllerOwnsNote } from '../midi/controllerNoteOwnership';
 import { getToneEngine } from '../engine/ToneEngine';
+import { applyPitchWheel, pitchBend14ToUnit } from '../engine/pitchWheel';
 import { useInstrumentStore } from './useInstrumentStore';
 import { useSettingsStore } from './useSettingsStore';
 import { useTrackerStore } from './useTrackerStore';
@@ -168,6 +169,28 @@ const updateBankParameter = (param: MappableParameter, value: number) => {
   useMIDIStore.getState().setKnobValue(param, normalized);
 };
 
+
+/** The instrument MIDI notes play (and the wheel bends): modal preview, else selected, else the first. */
+function getMidiTargetInstrument() {
+  const instrumentStore = useInstrumentStore.getState();
+  const currentId = instrumentStore.currentInstrumentId;
+  return instrumentStore.previewInstrument
+    || instrumentStore.instruments.find(i => i.id === currentId)
+    || instrumentStore.instruments[0];
+}
+
+/**
+ * Tracker context pitch wheel (signed 14-bit): bend the MIDI target instrument's
+ * live synths when they have pitchBend(), else drive the knob bank's joystick X.
+ */
+export function routeTrackerPitchWheel(pitchBend: number): void {
+  const target = getMidiTargetInstrument();
+  if (target && applyPitchWheel(getToneEngine().instancesOf(target.id), pitchBend14ToUnit(pitchBend))) return;
+  const joyMap = JOYSTICK_MAP[useMIDIStore.getState().knobBank];
+  if (joyMap?.x) {
+    updateBankParameter(joyMap.x.param, Math.round(((pitchBend + 8192) / 16383) * 127));
+  }
+}
 
 // Grid MIDI mapping helpers
 function getGridMappingKey(channel: number, controller: number): string {
@@ -479,11 +502,7 @@ export const useMIDIStore = create<MIDIStore>()(
                 // Get the instrument to play - use previewInstrument if set (for modal previews),
                 // otherwise use the currently selected instrument (same as keyboard)
                 const instrumentStore = useInstrumentStore.getState();
-                const currentId = instrumentStore.currentInstrumentId;
-                const selectedInstrument = instrumentStore.instruments.find(i => i.id === currentId);
-                const targetInstrument = instrumentStore.previewInstrument ||
-                                         selectedInstrument ||
-                                         instrumentStore.instruments[0]; // Fall back to first instrument
+                const targetInstrument = getMidiTargetInstrument();
 
 
                 if (targetInstrument) {
@@ -600,12 +619,7 @@ export const useMIDIStore = create<MIDIStore>()(
                   activeMidiNotes.delete(message.note);
 
                   // Get the instrument for release
-                  const instrumentStore = useInstrumentStore.getState();
-                  const currentId = instrumentStore.currentInstrumentId;
-                  const selectedInstrument = instrumentStore.instruments.find(i => i.id === currentId);
-                  const targetInstrument = instrumentStore.previewInstrument ||
-                                           selectedInstrument ||
-                                           instrumentStore.instruments[0];
+                  const targetInstrument = getMidiTargetInstrument();
 
                   if (targetInstrument) {
                     const engine = getToneEngine();
@@ -640,12 +654,7 @@ export const useMIDIStore = create<MIDIStore>()(
                   routeDJParameter('dj.crossfader', normalizedPB);
                   return;
                 }
-                // Tracker context: joystick mapping
-                const joyMap = JOYSTICK_MAP[store.knobBank];
-                if (joyMap?.x) {
-                  const midiValue = Math.round(normalizedPB * 127);
-                  updateBankParameter(joyMap.x.param, midiValue);
-                }
+                routeTrackerPitchWheel(message.pitchBend);
                 return;
               }
 
