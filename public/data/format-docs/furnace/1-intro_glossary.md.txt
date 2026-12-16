@@ -1,3 +1,31 @@
+=============================================================================
+Furnace (.fur, also DefleMask .dmf) in DEViLBOX
+=============================================================================
+
+This page is part of the original Furnace manual. DEViLBOX does not contain
+the Furnace program, so windows and menus named below may not exist here.
+Start with 1-intro_README in this folder for what DEViLBOX offers.
+
+- Load: .fur and DefleMask .dmf files open in the Furnace view. Furnace's
+  own sound engine, compiled to WASM, reads them. FamiTracker files
+  (.ftm, .0cc, .dnm) also open through the same Furnace loader.
+- Play: the Furnace engine (chip emulation cores) plays the song.
+- Grid: the Furnace view shows the order matrix and the pattern grid, one
+  channel per chip channel, with a toolbar for speed, Hz, pattern length,
+  position and channel count.
+- Edit: pattern cells, the order list (Insert Order, Delete Order) and
+  instruments can be edited. Whether every edit is heard at once while the
+  song plays is unverified.
+- Save/Export: Export writes the song back through Furnace's own writer
+  with grid, order and instrument edits: a .fur as .fur, a .dmf as .dmf,
+  a FamiTracker file as .fur. An unedited file comes back as it was.
+- Limits: Furnace's own window system, menu bar, song info window and
+  settings are not in DEViLBOX. Which Furnace settings survive export for
+  every chip is unverified.
+
+The original manual page follows.
+
+
 # glossary of common terms
 
 **2-op**, **3-op**, **4-op**...: the number of FM operators used to generate a sound. more operators allow for more complex sounds.

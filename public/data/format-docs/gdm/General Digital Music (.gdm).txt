@@ -1,3 +1,32 @@
+=============================================================================
+General DigiMusic (.gdm) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: name the file with the extension .gdm. DEViLBOX's own GDM parser
+  reads it (magic "GDM" and "GMFS", format version 1.0). If that parser
+  fails, libopenmpt reads the file instead.
+- Play: libopenmpt plays the module.
+- Grid: one channel per used entry in the pan map (up to 32 channels).
+  Cells hold note, instrument, volume and two effects, using the effect
+  set 2GDM normalised them to. The song is tagged with the format it was
+  converted from (for example MOD or S3M), which sets how effects are
+  shown.
+- Edit: cells can be edited in the grid; GDM patterns are packed, so an
+  edited cell is encoded back into its pattern. Instruments are samples.
+  Whether every edit is heard at once while the song plays is unverified.
+- Save/Export: Export writes a .gdm file. The pattern re-encoding runs in
+  C++ (WASM). An unedited song comes back byte-identical; every unchanged
+  row and event keeps its original bytes.
+- Limits: notes or effects with no GDM encoding are not saved, cells on
+  rows past 64 are not saved, and order list changes are not saved (the
+  original order list is kept). Each case gives a warning. Whether
+  instrument or sample edits are written is unverified.
+
+The original GDM file format specification follows, unchanged.
+
+
 GDM (General Digital Music) version 1.0
 File Format Specification - Revision 2
 ---------------------------------------------------------------------------
