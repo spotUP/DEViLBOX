@@ -3,6 +3,7 @@
  * Manages Tone.js lifecycle, instruments, master effects, and audio context
  */
 
+import { isTd3Voice } from './td3Step';
 import { applyMainOutputDevice } from './audio/mainOutputDevice';
 import { AnalyserHolds } from '@/lib/audio/analyserHolds';
 import { WholeSongKeyboardSynth, hasWholeSongKeyboard } from './wholeSongKeyboard/WholeSongKeyboardSynth';
@@ -3584,6 +3585,10 @@ export class ToneEngine {
         if (instrument instanceof FurnaceDispatchSynth) {
           instrument.setSongChannel(channelIndex ?? LIVE_VOICE_BASE_CHANNEL, config.furnace);
         }
+        if (isTd3Voice(instrument)) {
+          instrument.triggerAttack(note, safeTime, velocity, accent, slide, hammer);
+          return;
+        }
         // Standard synths - apply slide/accent for 303-style effects
         const targetFreq = cachedFrequency(note);
         const finalVelocity = this.applySlideAndAccent(
@@ -4343,6 +4348,8 @@ export class ToneEngine {
           } else if (voiceNode instanceof DB303Synth) {
             // DB303 WASM engine (now supports accent/slide)
             voiceNode.triggerAttack(note, safeTime, velocity, accent, slide);
+          } else if (isTd3Voice(voiceNode)) {
+            voiceNode.triggerAttack(note, safeTime, velocity, accent, slide, hammer);
           } else {
             // Standard synths - apply slide/accent for 303-style effects
             const targetFreq = cachedFrequency(note);

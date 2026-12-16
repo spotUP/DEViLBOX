@@ -1,3 +1,4 @@
+import { td3Velocity } from '../td3Step';
 import type { DevilboxSynth } from '@/types/synth';
 import type { TB303Config } from '@typedefs/instrument';
 import { getDevilboxAudioContext, noteToMidi, noteToFrequency, audioNow, timeToSeconds } from '@/utils/audio-context';
@@ -271,9 +272,7 @@ export class DB303Synth implements DevilboxSynth {
     this._currentMidiNote = midiNote;
 
     // Map accent flag to velocity (DB303 uses high velocity for accent)
-    let finalVelocity = Math.floor(velocity * 127);
-    if (accent && finalVelocity < 100) finalVelocity = 127;
-    if (!accent && finalVelocity >= 100) finalVelocity = 99;
+    const finalVelocity = td3Velocity(velocity, accent, 100);
 
     // DEBUG LOGGING for worklet message
     if (typeof window !== 'undefined' && (window as unknown as { TB303_DEBUG_ENABLED?: boolean }).TB303_DEBUG_ENABLED) {

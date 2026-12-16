@@ -225,7 +225,7 @@ class Bass303Processor extends AudioWorkletProcessor {
 
   applyNoteEvent(ev) {
     switch (ev.type) {
-      case 'noteOn': this.module._bass303_synth_note_on(this.engine, ev.note, ev.velocity); break;
+      case 'noteOn': this.module._bass303_synth_note_on(this.engine, ev.note, ev.velocity, ev.mode | 0); break;
       case 'noteOff': this.module._bass303_synth_note_off(this.engine, ev.note); break;
       case 'allNotesOff': this.module._bass303_synth_all_notes_off(this.engine); break;
     }

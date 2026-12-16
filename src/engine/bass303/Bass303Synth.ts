@@ -10,6 +10,7 @@
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
+import { td3Articulation, td3Velocity } from '@engine/td3Step';
 
 export const BASS303_WAVE_NAMES = ['Saw', 'Square'] as const;
 export const BASS303_DRIVE_TYPE_NAMES = ['Off', 'Soft', 'RAT'] as const;
@@ -57,7 +58,9 @@ export class Bass303Synth implements DevilboxSynth {
   private _worklet: AudioWorkletNode | null = null;
   private config: Bass303Config;
   private isInitialized = false;
-  private pendingNotes: Array<{ note: number; velocity: number }> = [];
+  /** Takes TD-3 accent/slide/hammer on its attack (td3Step.ts isTd3Voice) */
+  readonly td3StepCommands = true as const;
+  private pendingNotes: Array<{ note: number; velocity: number; mode: number }> = [];
 
   private static isWorkletLoaded = false;
   private static workletLoadPromise: Promise<void> | null = null;
@@ -113,8 +116,8 @@ export class Bass303Synth implements DevilboxSynth {
         if (event.data.type === 'ready') {
           this.isInitialized = true;
           this.sendAllParams();
-          for (const { note, velocity } of this.pendingNotes) {
-            this._worklet!.port.postMessage({ type: 'noteOn', note, velocity });
+          for (const { note, velocity, mode } of this.pendingNotes) {
+            this._worklet!.port.postMessage({ type: 'noteOn', note, velocity, mode });
           }
           this.pendingNotes = [];
         } else if (event.data.type === 'error') {
@@ -153,14 +156,17 @@ export class Bass303Synth implements DevilboxSynth {
   }
 
   // `time` (AudioContext seconds) travels with the note: the worklet holds a note sent ahead until its frame
-  triggerAttack(frequency: number | string, time?: number, velocity?: number): this {
+  // TD-3 step commands as DB303 maps them (td3Step.ts): accent sets the velocity across the engine's accent
+  // threshold (ACID_ACCENT 112), slide = legato with glide, hammer = legato without glide, else a retrigger.
+  triggerAttack(frequency: number | string, time?: number, velocity?: number, accent = false, slide = false, hammer = false): this {
     const note = toMidi(frequency);
-    const vel = Math.round((velocity ?? 0.8) * 127);
+    const vel = td3Velocity(velocity ?? 0.8, accent, 112);
+    const mode = td3Articulation(slide, hammer);
     if (!this.isInitialized || !this._worklet) {
-      this.pendingNotes.push({ note, velocity: vel });
+      this.pendingNotes.push({ note, velocity: vel, mode });
       return this;
     }
-    this._worklet.port.postMessage({ type: 'noteOn', note, velocity: vel, time });
+    this._worklet.port.postMessage({ type: 'noteOn', note, velocity: vel, mode, time });
     return this;
   }
 

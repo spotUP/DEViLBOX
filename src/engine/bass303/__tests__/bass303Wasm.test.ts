@@ -3,11 +3,16 @@ import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { DEFAULT_BASS303, BASS303_CONFIG_KEYS } from '../Bass303Synth';
 import { BASS303_PRESETS, bass303FromUpstream } from '../bass303Presets';
+import {
+  Td3Articulation, td3Articulation, td3StepFlags, td3Velocity, TD3_FLAG_ACCENT, TD3_FLAG_HAMMER, TD3_FLAG_MUTE, TD3_FLAG_SLIDE,
+} from '../../td3Step';
 
 interface Bass303Module {
   _bass303_create(sr: number): number;
   _bass303_synth_process(h: number, l: number, r: number, n: number): void;
-  _bass303_synth_note_on(h: number, note: number, vel: number): void;
+  _bass303_synth_note_on(h: number, note: number, vel: number, mode: number): void;
+  _bass303_synth_get_retrigger_count(h: number): number;
+  _bass303_synth_get_gate(h: number): number;
   _bass303_synth_note_off(h: number, note: number): void;
   _bass303_synth_set_param(h: number, i: number, v: number): void;
   _bass303_synth_get_param(h: number, i: number): number;
@@ -66,7 +71,7 @@ describe('Bass303 WASM', () => {
     const h = m._bass303_create(SR);
     const l = m._malloc(512), r = m._malloc(512);
     expect(rms(render(m, h, l, r, 8))).toBe(0);
-    m._bass303_synth_note_on(h, 45, 100);
+    m._bass303_synth_note_on(h, 45, 100, 0);
     expect(m._bass303_synth_get_active_voices(h)).toBe(1);
     const dB = 20 * Math.log10(rms(render(m, h, l, r, 94))); // first 0.25 s
     expect(dB).toBeGreaterThan(-30);
@@ -83,26 +88,78 @@ describe('Bass303 WASM', () => {
     for (const [note, hz] of [[69, 440], [57, 220]] as const) {
       const h = m._bass303_create(SR);
       m._bass303_synth_set_param(h, BASS303_CONFIG_KEYS.indexOf('ampDecay'), 1); // hold the note
-      m._bass303_synth_note_on(h, note, 100);
+      m._bass303_synth_note_on(h, note, 100, 0);
       render(m, h, l, r, 20);
       const f = pitchHz(render(m, h, l, r, 32));
       expect(Math.abs(1200 * Math.log2(f / hz)), `note ${note} measured ${f.toFixed(1)} Hz`).toBeLessThan(10);
     }
   });
 
-  it('a legato key slides instead of retriggering, and the pitch lands on the new key', async () => {
+  it('a slide note glides without retriggering, and a stale release of the old note changes nothing', async () => {
     const m = await load();
     const h = m._bass303_create(SR);
     const l = m._malloc(512), r = m._malloc(512);
     m._bass303_synth_set_param(h, BASS303_CONFIG_KEYS.indexOf('ampDecay'), 1);
-    m._bass303_synth_note_on(h, 57, 100);
+    m._bass303_synth_note_on(h, 57, 100, Td3Articulation.Retrigger);
     render(m, h, l, r, 40);
-    m._bass303_synth_note_on(h, 69, 100);
+    m._bass303_synth_note_on(h, 69, 100, Td3Articulation.Slide);
+    expect(m._bass303_synth_get_retrigger_count(h)).toBe(1);
     render(m, h, l, r, 60);
-    const f = pitchHz(render(m, h, l, r, 32));
-    expect(Math.abs(1200 * Math.log2(f / 440))).toBeLessThan(10);
-    m._bass303_synth_note_off(h, 69); // back to the held key
+    expect(Math.abs(1200 * Math.log2(pitchHz(render(m, h, l, r, 32)) / 440))).toBeLessThan(10);
+    m._bass303_synth_note_off(h, 57); // the note slid away from: no slide back, gate stays up
+    expect(m._bass303_synth_get_gate(h)).toBe(1);
     render(m, h, l, r, 60);
-    expect(Math.abs(1200 * Math.log2(pitchHz(render(m, h, l, r, 32)) / 220))).toBeLessThan(10);
+    expect(Math.abs(1200 * Math.log2(pitchHz(render(m, h, l, r, 32)) / 440))).toBeLessThan(10);
+  });
+
+  // Owner report 2026-12-16: a loaded TD-3 pattern never retriggered once a slide row had played (the wrapper's
+  // held-key stack kept the slid-from note, so every later note was legato) and the accent flag was ignored.
+  it('replays a TD-3 step sequence: normal, accent, slide, hammer, mute, rest, normal', async () => {
+    const m = await load();
+    const h = m._bass303_create(SR);
+    const l = m._malloc(512), r = m._malloc(512);
+    // [midi note or 'rest', flag1, flag2]: rest = a note-off row (97), which the replayer turns into a release
+    const steps: Array<[number | 'rest', number, number]> = [
+      [45, 0, 0],                               // normal: retrigger
+      [45, TD3_FLAG_ACCENT, TD3_FLAG_SLIDE],     // accent, and slides into the next row
+      [52, 0, 0],                               // slid into: legato
+      [57, TD3_FLAG_HAMMER, 0],                 // hammer: legato, no glide
+      [50, TD3_FLAG_MUTE, 0],                   // mute: the replayer silences the channel, no attack
+      ['rest', 0, 0],                           // rest: gate down
+      [45, 0, 0],                               // normal after the rest: retrigger
+    ];
+    const retrigs: number[] = [], gates: number[] = [], pitches: number[] = [];
+    let sounding = -1, previousSlide = false;
+    for (const [note, f1, f2] of steps) {
+      const flags = td3StepFlags(f1, f2);
+      // As TrackerReplayer.processHybridRow: mute returns before the attack; a non-slide row releases the old note
+      if (note === 'rest') {
+        if (sounding >= 0) m._bass303_synth_note_off(h, sounding);
+        sounding = -1; previousSlide = false;
+      } else if (!flags.mute) {
+        const slideActive = previousSlide && !flags.hammer;
+        if (!slideActive && sounding >= 0) m._bass303_synth_note_off(h, sounding);
+        m._bass303_synth_note_on(h, note, td3Velocity(1, flags.accent, 112), td3Articulation(slideActive, flags.hammer));
+        sounding = note;
+        previousSlide = flags.slide || flags.hammer;
+      }
+      retrigs.push(m._bass303_synth_get_retrigger_count(h));
+      gates.push(m._bass303_synth_get_gate(h));
+      pitches.push(pitchHz(render(m, h, l, r, 24)));
+    }
+    // A retrigger restarts the envelopes on every non-slide, non-hammer note: rows 0, 1 and 6
+    expect(retrigs).toEqual([1, 2, 2, 2, 2, 2, 3]);
+    expect(gates).toEqual([1, 1, 1, 1, 1, 0, 1]);
+    // Hammer lands on its pitch at once (no glide): 57 = 220 Hz within the first 64 ms
+    expect(Math.abs(1200 * Math.log2(pitches[3] / 220))).toBeLessThan(25);
+  });
+
+  it('maps the TD-3 accent flag across the engine accent threshold, as DB303 does', () => {
+    expect(td3Velocity(1, false, 112)).toBe(111);
+    expect(td3Velocity(1, true, 112)).toBe(127);
+    expect(td3Velocity(0.5, true, 112)).toBe(127);
+    expect(td3Velocity(0.5, false, 112)).toBe(63);
+    expect(td3Velocity(1, false, 100)).toBe(99);
+    expect(td3StepFlags(4, 2)).toEqual({ accent: false, slide: true, mute: false, hammer: true });
   });
 });

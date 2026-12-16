@@ -1,8 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* DEViLBOX wrapper around bass303.c (LOOM-8's acid engine by Charles Vestal: X0X's C port of Robin Schmidt's Open303,
  * GPL-3.0-only). One monophonic 303 voice at the AudioContext's rate, voiced as LOOM-8's acid_run (app/dsp/synth.c):
- * velocity >= ACID_ACCENT (112) is an accent, a note played while another key is held slides to it (legato), and
- * letting go of the sounding key while others are held slides back to the last one still down (last-note priority).
+ * velocity >= ACID_ACCENT (112) is an accent; retrigger, slide or hammer comes from the caller's TD-3 step mode.
  * Parameters are 0..1 floats in BASS303_* order, scaled to each pot's 0..bass303_max(i). The engine renders mono;
  * the wrapper copies it to both channels. Always oversampled (bass303_set_lite 0): a browser has the headroom. */
 #include <stdlib.h>
@@ -13,12 +12,11 @@ float bass303_sr = 48000.0f;
 
 #define ACID_ACCENT 112   /* synth.h: velocity from which a note is accented */
 #define ACID_VOL 118      /* synth.h: the engine's VOLUME pot, set once at init */
-#define MAX_HELD 16
 
 typedef struct {
     bass303_t b;
     float p[BASS303_NPARAMS];
-    int held[MAX_HELD], nheld, sounding;
+    int sounding, retrigs;
     float tmp[BASS303_MAX_BLOCK];
 } acid_t;
 
@@ -52,39 +50,38 @@ void *bass303_create(float sample_rate)
 
 void bass303_destroy(void *h) { free(h); }
 
-static void play(acid_t *s, int note, int accent, int slide)
-{
-    if (slide && !s->b.idle) s->b.gate = 1;   /* as acid_run: a slide after the last key let go is still a slide */
-    bass303_note_on(&s->b, note, accent, slide);
-    s->sounding = note;
-}
-
-void bass303_synth_note_on(void *h, int note, int velocity)
+/* TD-3 step commands as DB303 maps them (src/engine/td3Step.ts, Td3Articulation): mode 0 retriggers the envelopes,
+ * 1 slides (legato with glide), 2 hammers (legato, pitch jumps). The caller says which; the wrapper keeps no
+ * held-key stack, because the tracker sends no release on a slide row and a stack goes stale (every later note
+ * slid). Keyboard legato comes from ToneEngine's slide flag, as for DB303. */
+void bass303_synth_note_on(void *h, int note, int velocity, int mode)
 {
     acid_t *s = (acid_t *)h;
     if (velocity <= 0) return;
-    int legato = s->nheld > 0;
-    for (int i = 0; i < s->nheld; i++)   /* a retriggered key moves to the top of the stack */
-        if (s->held[i] == note) { memmove(&s->held[i], &s->held[i + 1], (size_t)(s->nheld - i - 1) * sizeof(int)); s->nheld--; break; }
-    if (s->nheld == MAX_HELD) { memmove(&s->held[0], &s->held[1], (MAX_HELD - 1) * sizeof(int)); s->nheld--; }
-    s->held[s->nheld++] = note;
-    play(s, note, velocity >= ACID_ACCENT, legato);
+    int legato = mode != 0 && !s->b.idle;
+    if (legato) s->b.gate = 1;   /* as acid_run: a slide after the gate dropped at the same instant is still a slide */
+    else s->retrigs++;
+    bass303_note_on(&s->b, note, velocity >= ACID_ACCENT, legato);
+    if (mode == 2) s->b.slew_y = s->b.osc_freq;   /* hammer: pitch lands at once (pitchSlewLimiter.setState) */
+    s->sounding = note;
 }
 
+/* Releases the gate only for the sounding note: a stale release of a note slid away from changes nothing. */
 void bass303_synth_note_off(void *h, int note)
 {
     acid_t *s = (acid_t *)h;
-    for (int i = 0; i < s->nheld; i++)
-        if (s->held[i] == note) { memmove(&s->held[i], &s->held[i + 1], (size_t)(s->nheld - i - 1) * sizeof(int)); s->nheld--; break; }
     if (note != s->sounding) return;
-    if (s->nheld > 0) play(s, s->held[s->nheld - 1], 0, 1);
-    else { bass303_note_off(&s->b); s->sounding = -1; }
+    bass303_note_off(&s->b);
+    s->sounding = -1;
 }
+
+/* Probes for the TD-3 regression test: envelope retriggers so far, and the gate. */
+int bass303_synth_get_retrigger_count(void *h) { return ((acid_t *)h)->retrigs; }
+int bass303_synth_get_gate(void *h) { return ((acid_t *)h)->b.gate; }
 
 void bass303_synth_all_notes_off(void *h)
 {
     acid_t *s = (acid_t *)h;
-    s->nheld = 0;
     s->sounding = -1;
     bass303_all_off(&s->b);
 }

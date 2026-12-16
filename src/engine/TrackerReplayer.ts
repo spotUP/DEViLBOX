@@ -13,6 +13,7 @@
  * Format-specific behavior is handled by effect handlers.
  */
 
+import { td3StepFlags } from './td3Step';
 import { DavidWhittakerEngine } from './davidwhittaker/DavidWhittakerEngine';
 import { breakRow, flowRules, type FlowRules } from '@/lib/tracker/flowRules';
 import { songStateAtMs } from '@/lib/tracker/timeToPosition';
@@ -1687,10 +1688,7 @@ export class TrackerReplayer {
     if (!this.song) return;
 
     // TB-303 flag columns: 0=none, 1=accent, 2=slide, 3=mute, 4=hammer
-    const accent = (row.flag1 === 1 || row.flag2 === 1);
-    const slide = (row.flag1 === 2 || row.flag2 === 2);
-    const mute = (row.flag1 === 3 || row.flag2 === 3);
-    const hammer = (row.flag1 === 4 || row.flag2 === 4);
+    const { accent, slide, mute, hammer } = td3StepFlags(row.flag1, row.flag2);
 
     // Mute: silence this channel (TT-303 extension)
     if (mute) {

@@ -28,6 +28,8 @@ set(EXPORTED_FUNCTIONS
   "_bass303_synth_get_param"
   "_bass303_synth_get_num_params"
   "_bass303_synth_get_active_voices"
+  "_bass303_synth_get_retrigger_count"
+  "_bass303_synth_get_gate"
   "_malloc"
   "_free"
 )

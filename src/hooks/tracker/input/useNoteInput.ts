@@ -4,6 +4,7 @@
  * octave selection, and edit step cycling — all behavior-aware per scheme.
  */
 
+import { isTd3LegatoSynth } from '@engine/td3Step';
 import { columnPatchAt } from '@/lib/tracker/columnPatchAt';
 import { useCallback, useMemo, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
@@ -118,9 +119,7 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
 
       // TB-303 LEGATO DETECTION
       const hasHeldNotes = heldNotesRef.current.size > 0;
-      const is303Synth = instrument.synthType === 'TB303' ||
-                         instrument.synthType === 'Buzz3o3';
-      const slideActive = hasHeldNotes && is303Synth;
+      const slideActive = hasHeldNotes && isTd3LegatoSynth(instrument.synthType);
       const accent = shiftKey;
 
       const targetChannel = getTargetChannel();
