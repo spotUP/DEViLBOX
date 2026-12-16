@@ -197,6 +197,7 @@ import { FurnaceLoadInstrumentButton } from '../controls/FurnaceLoadInstrumentBu
 import { FurnaceSaveInstrumentButtons } from '../controls/FurnaceSaveInstrumentButtons';
 import { Button } from '../../ui/Button';
 import { VibeViewSelect, useVibeView } from '../hardware/vibeView';
+import { OpenFirmwareView } from '../hardware/OpenFirmwareView';
 const KlysControls = lazy(() => import('../controls/KlysControls').then(m => ({ default: m.KlysControls })));
 const SonixControls = lazy(() => import('../controls/SonixControls').then(m => ({ default: m.SonixControls })));
 const GTUltraControls = lazy(() => import('../controls/GTUltraControls').then(m => ({ default: m.GTUltraControls })));
@@ -3045,20 +3046,13 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         />
         <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
           <Suspense fallback={<LoadingControls />}>
-            {vibeHardware ? (
-              <HardwareUIWrapper
-                synthType={instrument.synthType}
-                parameters={(instrument.parameters || {}) as Record<string, number>}
-                onParamChange={() => undefined}
-                instrumentId={instrument.id}
-              />
-            ) : (
+            <OpenFirmwareView instrument={instrument}>
               <Fm1AmbControls
                 config={{ ...DEFAULT_FM1AMB, ...(instrument.fm1amb || {}) }}
                 instrumentId={instrument.id}
                 onChange={handleFm1AmbChange}
               />
-            )}
+            </OpenFirmwareView>
           </Suspense>
         </div>
       </div>
@@ -3084,19 +3078,12 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         {/* the hardware panel takes the whole area: no two-column flow, which would give it half the width */}
         <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
           <Suspense fallback={<LoadingControls />}>
-            {vibeHardware ? (
-              <HardwareUIWrapper
-                synthType={instrument.synthType}
-                parameters={(instrument.parameters || {}) as Record<string, number>}
-                onParamChange={() => undefined}
-                instrumentId={instrument.id}
-              />
-            ) : (
+            <OpenFirmwareView instrument={instrument}>
               <Fm1DubControls
                 config={{ ...DEFAULT_FM1DUB, ...(instrument.fm1dub || {}) }}
                 onChange={handleFm1DubChange}
               />
-            )}
+            </OpenFirmwareView>
           </Suspense>
         </div>
       </div>
@@ -3206,19 +3193,12 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         {/* the hardware panel takes the whole area: no two-column flow, which would give it half the width */}
         <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
           <Suspense fallback={<LoadingControls />}>
-            {vibeHardware ? (
-              <HardwareUIWrapper
-                synthType={instrument.synthType}
-                parameters={(instrument.parameters || {}) as Record<string, number>}
-                onParamChange={() => undefined}
-                instrumentId={instrument.id}
-              />
-            ) : (
+            <OpenFirmwareView instrument={instrument}>
               <ChordismControls
                 config={{ ...DEFAULT_CHORDISM, ...(instrument.chordism || {}) }}
                 onChange={handleChordismChange}
               />
-            )}
+            </OpenFirmwareView>
           </Suspense>
         </div>
       </div>
@@ -3246,16 +3226,9 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         />
         <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
           <Suspense fallback={<LoadingControls />}>
-            {vibeHardware ? (
-              <HardwareUIWrapper
-                synthType={instrument.synthType}
-                parameters={(instrument.parameters || {}) as Record<string, number>}
-                onParamChange={() => undefined}
-                instrumentId={instrument.id}
-              />
-            ) : (
+            <OpenFirmwareView instrument={instrument}>
               <MonkControls config={{ ...DEFAULT_MONK, ...(instrument.monk || {}) }} onChange={handleMonkChange} />
-            )}
+            </OpenFirmwareView>
           </Suspense>
         </div>
       </div>
@@ -3283,19 +3256,12 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         />
         <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
           <Suspense fallback={<LoadingControls />}>
-            {vibeHardware ? (
-              <HardwareUIWrapper
-                synthType={instrument.synthType}
-                parameters={(instrument.parameters || {}) as Record<string, number>}
-                onParamChange={() => undefined}
-                instrumentId={instrument.id}
-              />
-            ) : (
+            <OpenFirmwareView instrument={instrument}>
               <BraidsControls
                 config={{ ...DEFAULT_BRAIDS, ...(instrument.braids || {}) }}
                 onChange={handleBraidsChange}
               />
-            )}
+            </OpenFirmwareView>
           </Suspense>
         </div>
       </div>
@@ -3323,19 +3289,12 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         />
         <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
           <Suspense fallback={<LoadingControls />}>
-            {vibeHardware ? (
-              <HardwareUIWrapper
-                synthType={instrument.synthType}
-                parameters={(instrument.parameters || {}) as Record<string, number>}
-                onParamChange={() => undefined}
-                instrumentId={instrument.id}
-              />
-            ) : (
+            <OpenFirmwareView instrument={instrument}>
               <LaceControls
                 config={{ ...DEFAULT_LACE, ...(instrument.lace || {}) }}
                 onChange={handleLaceChange}
               />
-            )}
+            </OpenFirmwareView>
           </Suspense>
         </div>
       </div>
@@ -3363,19 +3322,12 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         />
         <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
           <Suspense fallback={<LoadingControls />}>
-            {vibeHardware ? (
-              <HardwareUIWrapper
-                synthType={instrument.synthType}
-                parameters={(instrument.parameters || {}) as Record<string, number>}
-                onParamChange={() => undefined}
-                instrumentId={instrument.id}
-              />
-            ) : (
+            <OpenFirmwareView instrument={instrument}>
               <TulleControls
                 config={{ ...DEFAULT_TULLE, ...(instrument.tulle || {}) }}
                 onChange={handleTulleChange}
               />
-            )}
+            </OpenFirmwareView>
           </Suspense>
         </div>
       </div>
@@ -3403,19 +3355,12 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         />
         <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
           <Suspense fallback={<LoadingControls />}>
-            {vibeHardware ? (
-              <HardwareUIWrapper
-                synthType={instrument.synthType}
-                parameters={(instrument.parameters || {}) as Record<string, number>}
-                onParamChange={() => undefined}
-                instrumentId={instrument.id}
-              />
-            ) : (
+            <OpenFirmwareView instrument={instrument}>
               <Bass303Controls
                 config={{ ...DEFAULT_BASS303, ...(instrument.bass303 || {}) }}
                 onChange={handleBass303Change}
               />
-            )}
+            </OpenFirmwareView>
           </Suspense>
         </div>
       </div>
@@ -3439,19 +3384,12 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         />
         <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
           <Suspense fallback={<LoadingControls />}>
-            {vibeHardware ? (
-              <HardwareUIWrapper
-                synthType={instrument.synthType}
-                parameters={(instrument.parameters || {}) as Record<string, number>}
-                onParamChange={() => undefined}
-                instrumentId={instrument.id}
-              />
-            ) : (
+            <OpenFirmwareView instrument={instrument}>
               <DfdAcidControls
                 config={{ ...DEFAULT_DFD_ACID, ...(instrument.dfdAcid || {}) }}
                 onChange={handleDfdAcidChange}
               />
-            )}
+            </OpenFirmwareView>
           </Suspense>
         </div>
       </div>
@@ -3476,19 +3414,12 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         />
         <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
           <Suspense fallback={<LoadingControls />}>
-            {vibeHardware ? (
-              <HardwareUIWrapper
-                synthType={instrument.synthType}
-                parameters={(instrument.parameters || {}) as Record<string, number>}
-                onParamChange={() => undefined}
-                instrumentId={instrument.id}
-              />
-            ) : (
+            <OpenFirmwareView instrument={instrument}>
               <MiniTone303Controls
                 config={{ ...DEFAULT_MINITONE303, ...(instrument.miniTone303 || {}) }}
                 onChange={handleMiniTone303Change}
               />
-            )}
+            </OpenFirmwareView>
           </Suspense>
         </div>
       </div>

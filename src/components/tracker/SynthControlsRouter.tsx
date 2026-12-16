@@ -57,6 +57,8 @@ import { WASM_FORMAT_DESCRIPTORS } from '@components/instruments/controls/WasmPa
 import { isMAMEChipType } from '@constants/chipParameters';
 import { SYNTH_REGISTRY } from '@engine/vstbridge/synth-registry';
 import { getInstrumentLayout } from '@/constants/synthLayouts';
+import { hasVibeView } from '@components/instruments/hardware/vibeView';
+import { OpenFirmwareView } from '@components/instruments/hardware/OpenFirmwareView';
 
 // ─── Lazy imports ────────────────────────────────────────────────────────────
 
@@ -827,9 +829,14 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
 
   if (!content && !soundFactory) return fallback ? <>{fallback}</> : null;
 
+  // the open-firmware synths: the same View select (Editor / Full / Rack / Display) as their instrument editor
+  const synthControls = content && hasVibeView(instrument.synthType)
+    ? <OpenFirmwareView instrument={instrument} compact>{content}</OpenFirmwareView>
+    : content ?? fallback;
+
   return (
     <Suspense fallback={<LoadingFallback />}>
-      {content ?? fallback}
+      {synthControls}
       {soundFactory}
     </Suspense>
   );

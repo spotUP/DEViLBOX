@@ -42,6 +42,7 @@ import { ChordismHardwareUI } from './ChordismHardwareUI';
 import { Fm1AmbHardwareUI } from './Fm1AmbHardwareUI';
 import { MonkHardwareUI } from './MonkHardwareUI';
 import { Fm1DubHardwareUI } from './Fm1DubHardwareUI';
+import { hasVibeView } from './vibeView';
 import { BraidsHardwareUI } from './BraidsHardwareUI';
 import { LaceHardwareUI } from './LaceHardwareUI';
 import { TulleHardwareUI } from './TulleHardwareUI';
@@ -215,8 +216,7 @@ const SYNTHS_WITH_BUILTIN_INPUT = new Set<string>([
  */
 // eslint-disable-next-line react-refresh/only-export-components
 export function hardwareUIIsDefault(synthType: SynthType): boolean {
-  return hasHardwareUI(synthType) && synthType !== 'Chordism' && synthType !== 'Fm1Dub' && synthType !== 'Braids' && synthType !== 'Lace' && synthType !== 'Tulle'
-    && synthType !== 'Bass303' && synthType !== 'DfdAcid' && synthType !== 'MiniTone303' && synthType !== 'Fm1Amb' && synthType !== 'Monk';
+  return hasHardwareUI(synthType) && !hasVibeView(synthType);
 }
 
 /** Check if a synth type has any hardware UI (dedicated or generic) */
