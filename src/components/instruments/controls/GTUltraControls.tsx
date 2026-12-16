@@ -33,7 +33,7 @@ type GTTab = 'designer' | 'sid303' | 'tables' | 'monitor';
 
 // ── Constants ──
 
-import { ATTACK_MS, DECAY_MS } from '@/lib/gtultra/GTVisualMapping';
+import { ATTACK_MS, DECAY_MS, GT_GATETIMER_NO_GATEOFF, GT_GATETIMER_NO_HARDRESTART } from '@/lib/gtultra/GTVisualMapping';
 import { Knob } from '@components/controls/Knob';
 const RELEASE_MS = DECAY_MS;
 
@@ -142,10 +142,10 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
   const release = config.sr & 0xF;
   const gate = !!(config.firstwave & 0x01);
 
-  // Hard-restart from gatetimer bits 6-7
+  // Gatetimer bits 6-7 disable behaviour (gplay.c): $40 skips the gate off, $80 skips the hard restart
   const gateTimerValue = config.gatetimer & 0x3F;
-  const hardRestartEnabled = !(config.gatetimer & 0x40);
-  const hardRestartImmediate = !!(config.gatetimer & 0x80);
+  const hardRestartEnabled = !(config.gatetimer & GT_GATETIMER_NO_HARDRESTART);
+  const gateOffEnabled = !(config.gatetimer & GT_GATETIMER_NO_GATEOFF);
 
   // Panning (upper nibble = min, lower = max)
   const panVal = (config as unknown as Record<string, number>).pan ?? 0x88;
@@ -263,12 +263,12 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
               onValueChange={(v) => onChange({ gatetimer: (configRef.current.gatetimer & 0xC0) | (v & 0x3F) })} />
             <div className="flex gap-4 ml-[84px]">
               <label className="flex items-center gap-1 cursor-pointer">
-                <Toggle label="Hard Restart" value={hardRestartEnabled} onChange={() => onChange({ gatetimer: configRef.current.gatetimer ^ 0x40 })} size="sm" hideLabel />
+                <Toggle label="Hard Restart" value={hardRestartEnabled} onChange={() => onChange({ gatetimer: configRef.current.gatetimer ^ GT_GATETIMER_NO_HARDRESTART })} size="sm" hideLabel />
                 <span className="text-[9px] text-text-secondary">Hard Restart</span>
               </label>
               <label className="flex items-center gap-1 cursor-pointer">
-                <Toggle label="Immediate" value={hardRestartImmediate} onChange={() => onChange({ gatetimer: configRef.current.gatetimer ^ 0x80 })} size="sm" hideLabel />
-                <span className="text-[9px] text-text-secondary">Immediate</span>
+                <Toggle label="Gate Off Before Note" value={gateOffEnabled} onChange={() => onChange({ gatetimer: configRef.current.gatetimer ^ GT_GATETIMER_NO_GATEOFF })} size="sm" hideLabel />
+                <span className="text-[9px] text-text-secondary">Gate Off Before Note</span>
               </label>
             </div>
             <NumBox label="Vibrato Delay" value={config.vibdelay} min={0} max={255} hex
