@@ -321,7 +321,9 @@ export interface InstrumentConfig {
   mdaDX10?: import('../../engine/mda-dx10/MdaDX10Synth').MdaDX10Config;
   braids?: import('../../engine/braids/BraidsSynth').BraidsConfig;
   fm1dub?: import('../../engine/fm1dub/fm1dubParams').Fm1DubConfig;
+  fm1amb?: import('../../engine/fm1amb/fm1ambParams').Fm1AmbConfig;
   chordism?: import('../../engine/chordism/chordismParams').ChordismConfig;
+  monk?: import('../../engine/monk/monkParams').MonkConfig;
   amsynth?: import('../../engine/amsynth/AMSynthSynth').AMSynthConfig;
   raffo?: import('../../engine/raffo/RaffoSynth').RaffoSynthConfig;
   calfMono?: import('../../engine/calf-mono/CalfMonoSynth').CalfMonoConfig;

@@ -26,7 +26,9 @@ import { DEFAULT_MDA_JX10 } from '@engine/mda-jx10/MdaJX10Synth';
 import { DEFAULT_MDA_DX10 } from '@engine/mda-dx10/MdaDX10Synth';
 import { DEFAULT_BRAIDS } from '@engine/braids/BraidsSynth';
 import { DEFAULT_CHORDISM } from '@engine/chordism/chordismParams';
+import { DEFAULT_MONK } from '@engine/monk/monkParams';
 import { DEFAULT_FM1DUB } from '@engine/fm1dub/fm1dubParams';
+import { DEFAULT_FM1AMB } from '@engine/fm1amb/fm1ambParams';
 import { DEFAULT_AMSYNTH } from '@engine/amsynth/AMSynthSynth';
 import { DEFAULT_RAFFO } from '@engine/raffo/RaffoSynth';
 import { DEFAULT_CALF_MONO } from '@engine/calf-mono/CalfMonoSynth';
@@ -103,6 +105,12 @@ const BraidsControls = lazy(() =>
 );
 const Fm1DubControls = lazy(() =>
   import('@components/instruments/controls/Fm1DubControls').then(m => ({ default: m.Fm1DubControls }))
+);
+const Fm1AmbControls = lazy(() =>
+  import('@components/instruments/controls/Fm1AmbControls').then(m => ({ default: m.Fm1AmbControls }))
+);
+const MonkControls = lazy(() =>
+  import('@components/instruments/controls/MonkControls').then(m => ({ default: m.MonkControls }))
 );
 const ChordismControls = lazy(() =>
   import('@components/instruments/controls/ChordismControls').then(m => ({ default: m.ChordismControls }))
@@ -401,9 +409,18 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
       return <MdaDX10Controls config={cfg} onChange={(u) => onUpdate({ mdaDX10: { ...cfg, ...u } })} />;
     }
 
+    if (synthType === 'Fm1Amb') {
+      const cfg = { ...DEFAULT_FM1AMB, ...(instrument.fm1amb || {}) };
+      return <Fm1AmbControls config={cfg} instrumentId={instrument.id} onChange={(u) => onUpdate({ fm1amb: { ...cfg, ...u } })} />;
+    }
+
     if (synthType === 'Fm1Dub') {
       const cfg = { ...DEFAULT_FM1DUB, ...(instrument.fm1dub || {}) };
       return <Fm1DubControls config={cfg} onChange={(u) => onUpdate({ fm1dub: { ...cfg, ...u } })} />;
+    }
+    if (synthType === 'Monk') {
+      const cfg = { ...DEFAULT_MONK, ...(instrument.monk || {}) };
+      return <MonkControls config={cfg} onChange={(u) => onUpdate({ monk: { ...cfg, ...u } })} />;
     }
     if (synthType === 'Chordism') {
       const cfg = { ...DEFAULT_CHORDISM, ...(instrument.chordism || {}) };

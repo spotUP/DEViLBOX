@@ -198,7 +198,9 @@ export function getEditorMode(
   if (synthType === 'Sfizz') return 'sfizz';
   if (synthType === 'Braids') return 'braids';
   if (synthType === 'Chordism') return 'chordism';
+  if (synthType === 'Monk') return 'monk';
   if (synthType === 'Fm1Dub') return 'fm1dub';
+  if (synthType === 'Fm1Amb') return 'fm1amb';
   // Zynthian synths with dedicated editors — must be above SYNTH_REGISTRY catch-all
   if (synthType === 'Monique') return 'moniqueSynth';
   if (synthType === 'VL1') return 'vl1Synth';

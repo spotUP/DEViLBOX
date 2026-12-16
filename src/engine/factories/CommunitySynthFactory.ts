@@ -42,7 +42,9 @@ import { MdaJX10Synth } from '../mda-jx10/MdaJX10Synth';
 import { MdaDX10Synth } from '../mda-dx10/MdaDX10Synth';
 import { BraidsSynth } from '../braids/BraidsSynth';
 import { ChordismSynth } from '../chordism/ChordismSynth';
+import { MonkSynth } from '../monk/MonkSynth';
 import { Fm1DubSynth } from '../fm1dub/Fm1DubSynth';
+import { Fm1AmbSynth } from '../fm1amb/Fm1AmbSynth';
 import { AMSynthSynth } from '../amsynth/AMSynthSynth';
 import { RaffoSynthEngine } from '../raffo/RaffoSynth';
 import { CalfMonoSynthImpl } from '../calf-mono/CalfMonoSynth';
@@ -931,10 +933,26 @@ export function createChordism(config: InstrumentConfig): Tone.ToneAudioNode {
   return synth as unknown as Tone.ToneAudioNode;
 }
 
+/**
+ * Create the Monk Vocal Synth (FOF formant singer, WASM; one module per instrument)
+ */
+export function createMonk(config: InstrumentConfig): Tone.ToneAudioNode {
+  const synth = new MonkSynth(config.monk || {});
+  synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('Monk', config.volume));
+  return synth as unknown as Tone.ToneAudioNode;
+}
+
 /** Create a DUB-1 Dub Techno Machine voice (fm1-dub engine in WASM; its echo, plate and cloud are its own) */
 export function createFm1Dub(config: InstrumentConfig): Tone.ToneAudioNode {
   const synth = new Fm1DubSynth(config.fm1dub || {});
   synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('Fm1Dub', config.volume));
+  return synth as unknown as Tone.ToneAudioNode;
+}
+
+/** Create an AMB-1 Ambient Machine (fm1-amb engine in WASM; a note starts its piece in the note's key) */
+export function createFm1Amb(config: InstrumentConfig): Tone.ToneAudioNode {
+  const synth = new Fm1AmbSynth(config.fm1amb || {});
+  synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('Fm1Amb', config.volume));
   return synth as unknown as Tone.ToneAudioNode;
 }
 

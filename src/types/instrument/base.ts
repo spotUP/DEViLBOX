@@ -204,8 +204,10 @@ export type SynthType =
   | 'MdaJX10'          // MDA JX-10 - Roland-inspired 8-voice polyphonic subtractive
   | 'MdaDX10'          // MDA DX10 - 2-operator FM synthesizer
   | 'Braids'           // Braids macro-oscillator - physical models and voices (LOOM-8 port, WASM)
+  | 'Fm1Amb'           // AMB-1 Ambient Machine - generative ambient pieces, a note starts one in its key (fm1-amb port, WASM)
   | 'Fm1Dub'           // DUB-1 Dub Techno Machine - chord stab, pings, bass, drum kit (fm1-dub port, WASM)
   | 'Chordism'         // Chordism chord synth - four-voice chords, scales, arpeggiator (fm1-chordism port, WASM)
+  | 'Monk'             // Monk Vocal Synth - FOF formant singer (MonkSynth by Jonathan Taylor, MIT, WASM)
   // Ported Zynthian Synths
   | 'ToneAM'          // Tone.js AM Synth - Dual-oscillator amplitude modulation
   | 'RaffoSynth'       // Raffo - Minimoog clone (4-osc mono, 32 params)

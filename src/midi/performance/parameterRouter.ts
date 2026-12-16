@@ -335,16 +335,20 @@ function routeSid303Parameter(key: string, value: number): void {
 
 /**
  * A knob of a synth whose config is one integer table (`params[]`): DUB-1 (`fm1dub.<index>`, ranges from
- * the shipped wasm's own table) and Chordism (`chordism.<key>`, CHORDISM_PARAMS). The value goes through the
- * store only; the store's fm1dub/chordism update path applies it to the engine, so the synth never sees a
+ * the shipped wasm's own table), AMB-1 (`fm1amb.<index>`, likewise), Chordism (`chordism.<key>`, CHORDISM_PARAMS) and Monk (`monk.<key>`, MONK_PARAMS).
+ * The value goes through the store only; the store's fm1dub/chordism/monk update path applies it to the engine, so the synth never sees a
  * normalized 0..1 in its integer set().
  */
 function routeParamTableKnob(param: string, normalized: number, instrumentId?: number): void {
   const dot = param.indexOf('.');
-  const configKey = param.slice(0, dot) as 'fm1dub' | 'chordism';
+  const configKey = param.slice(0, dot) as 'fm1dub' | 'fm1amb' | 'chordism' | 'monk';
   const field = param.slice(dot + 1);
   const ranges = configKey === 'fm1dub'
     ? import('@/engine/fm1dub/fm1dubWasm').then(m => m.loadFm1DubWasmData()).then(d => ({ index: Number(field), defs: d.params }))
+    : configKey === 'fm1amb'
+    ? import('@/engine/fm1amb/fm1ambWasm').then(m => m.loadFm1AmbWasmData()).then(d => ({ index: Number(field), defs: d.params }))
+    : configKey === 'monk'
+    ? import('@/engine/monk/monkParams').then(m => ({ index: m.monkParamIndex(field), defs: m.MONK_PARAMS }))
     : import('@/engine/chordism/chordismParams').then(m => ({ index: m.CHORDISM_PARAMS.findIndex(d => d.key === field), defs: m.CHORDISM_PARAMS }));
   void ranges.then(({ index, defs }) => {
     const def = defs[index];
@@ -1067,8 +1071,8 @@ export function routeParameterToEngine(
     return;
   }
 
-  // DUB-1 and Chordism knobs: `fm1dub.<index>` / `chordism.<key>` into the engine's integer param table.
-  if (param.startsWith('fm1dub.') || param.startsWith('chordism.')) {
+  // DUB-1, Chordism and Monk knobs: `fm1dub.<index>` / `chordism.<key>` / `monk.<key>` into the engine's integer param table.
+  if (param.startsWith('fm1dub.') || param.startsWith('fm1amb.') || param.startsWith('chordism.') || param.startsWith('monk.')) {
     routeParamTableKnob(param, normalizedValue, instrumentId);
     return;
   }

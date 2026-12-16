@@ -99,7 +99,9 @@ import {
   createMdaDX10,
   createBraids,
   createChordism,
+  createMonk,
   createFm1Dub,
+  createFm1Amb,
   createAmsynth,
   createRaffoSynth,
   createCalfMono,
@@ -432,8 +434,15 @@ export class InstrumentFactory {
       case 'Chordism':
         instrument = createChordism(config);
         break;
+
+      case 'Monk':
+        instrument = createMonk(config);
+        break;
       case 'Fm1Dub':
         instrument = createFm1Dub(config);
+        break;
+      case 'Fm1Amb':
+        instrument = createFm1Amb(config);
         break;
       case 'Braids':
         instrument = createBraids(config);

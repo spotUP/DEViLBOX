@@ -58,7 +58,9 @@ import { DEFAULT_MDA_JX10, type MdaJX10Config } from '@engine/mda-jx10/MdaJX10Sy
 import { DEFAULT_MDA_DX10, type MdaDX10Config } from '@engine/mda-dx10/MdaDX10Synth';
 import { DEFAULT_BRAIDS, type BraidsConfig } from '@engine/braids/BraidsSynth';
 import { DEFAULT_CHORDISM, type ChordismConfig } from '@engine/chordism/chordismParams';
+import { DEFAULT_MONK, type MonkConfig } from '@engine/monk/monkParams';
 import { DEFAULT_FM1DUB, type Fm1DubConfig } from '@engine/fm1dub/fm1dubParams';
+import { DEFAULT_FM1AMB, type Fm1AmbConfig } from '@engine/fm1amb/fm1ambParams';
 import { DEFAULT_AMSYNTH, type AMSynthConfig } from '@engine/amsynth/AMSynthSynth';
 import { DEFAULT_RAFFO, type RaffoSynthConfig } from '@engine/raffo/RaffoSynth';
 import { DEFAULT_CALF_MONO, type CalfMonoConfig } from '@engine/calf-mono/CalfMonoSynth';
@@ -134,8 +136,10 @@ const MdaEPianoControls = lazy(() => import('../controls/MdaEPianoControls').the
 const MdaJX10Controls = lazy(() => import('../controls/MdaJX10Controls').then(m => ({ default: m.MdaJX10Controls })));
 const MdaDX10Controls = lazy(() => import('../controls/MdaDX10Controls').then(m => ({ default: m.MdaDX10Controls })));
 const BraidsControls = lazy(() => import('../controls/BraidsControls').then(m => ({ default: m.BraidsControls })));
+const Fm1AmbControls = lazy(() => import('../controls/Fm1AmbControls').then(m => ({ default: m.Fm1AmbControls })));
 const Fm1DubControls = lazy(() => import('../controls/Fm1DubControls').then(m => ({ default: m.Fm1DubControls })));
 const ChordismControls = lazy(() => import('../controls/ChordismControls').then(m => ({ default: m.ChordismControls })));
+const MonkControls = lazy(() => import('../controls/MonkControls').then(m => ({ default: m.MonkControls })));
 const AMSynthControls = lazy(() => import('../controls/AMSynthControls').then(m => ({ default: m.AMSynthControls })));
 const RaffoSynthControls = lazy(() => import('../controls/RaffoSynthControls').then(m => ({ default: m.RaffoSynthControls })));
 const CalfMonoControls = lazy(() => import('../controls/CalfMonoControls').then(m => ({ default: m.CalfMonoControls })));
@@ -240,7 +244,7 @@ const WavetableListEditor = lazy(() => import('./WavetableEditor').then(m => ({ 
 
 
 // Types
-export type EditorMode = 'generic' | 'layout' | 'tb303' | 'furnace' | 'buzzmachine' | 'sample' | 'dubsiren' | 'spacelaser' | 'granular' | 'v2' | 'sam' | 'narrator' | 'pinktrombone' | 'dectalk' | 'synare' | 'rebirth303' | 'rebirth808' | 'rebirth909' | 'geonkick' | 'mame' | 'mamechip' | 'dexed' | 'obxd' | 'mdaEPiano' | 'mdaJX10' | 'mdaDX10' | 'braids' | 'chordism' | 'fm1dub' | 'toneAM' | 'raffo' | 'calfMono' | 'setbfree' | 'synthv1' | 'moniqueSynth' | 'vl1Synth' | 'talNoizeMaker' | 'aeolus' | 'fluidsynth' | 'sfizz' | 'zynaddsubfx' | 'wam' | 'tonewheelOrgan' | 'melodica' | 'vital' | 'odin2' | 'surge' | 'vstbridge' | 'harmonicsynth' | 'uproughsoftsynth' | 'modular' | 'sunvox-modular' | 'hively' | 'gtultra' | 'jamcracker' | 'sidfactory2' | 'soundmon' | 'medley' | 'sidmon' | 'digmug' | 'fc' | 'deltamusic1' | 'deltamusic2' | 'fred' | 'tfmx' | 'octamed' | 'sidmon1' | 'hippelcoso' | 'hippelst' | 'robhubbard' | 'steveturner' | 'davidwhittaker' | 'sonic-arranger' | 'jxs' | 'instereo2' | 'musicline' | 'supercollider' | 'wobblebass' | 'startrekker-am' | 'futureplayer' | 'symphonie' | 'xrns-synth' | 'sunvox-synth' | 'opl3' | 'ronklaren' | 'cheesecutter' | 'pretracker' | 'sawteeth' | 'fmplayer' | 'eupmini' | 'cinter4' | 'klystrack' | 'sonix' | 'wasm-param' | 'wasm-info';
+export type EditorMode = 'generic' | 'layout' | 'tb303' | 'furnace' | 'buzzmachine' | 'sample' | 'dubsiren' | 'spacelaser' | 'granular' | 'v2' | 'sam' | 'narrator' | 'pinktrombone' | 'dectalk' | 'synare' | 'rebirth303' | 'rebirth808' | 'rebirth909' | 'geonkick' | 'mame' | 'mamechip' | 'dexed' | 'obxd' | 'mdaEPiano' | 'mdaJX10' | 'mdaDX10' | 'braids' | 'chordism' | 'monk' | 'fm1dub' | 'fm1amb' | 'toneAM' | 'raffo' | 'calfMono' | 'setbfree' | 'synthv1' | 'moniqueSynth' | 'vl1Synth' | 'talNoizeMaker' | 'aeolus' | 'fluidsynth' | 'sfizz' | 'zynaddsubfx' | 'wam' | 'tonewheelOrgan' | 'melodica' | 'vital' | 'odin2' | 'surge' | 'vstbridge' | 'harmonicsynth' | 'uproughsoftsynth' | 'modular' | 'sunvox-modular' | 'hively' | 'gtultra' | 'jamcracker' | 'sidfactory2' | 'soundmon' | 'medley' | 'sidmon' | 'digmug' | 'fc' | 'deltamusic1' | 'deltamusic2' | 'fred' | 'tfmx' | 'octamed' | 'sidmon1' | 'hippelcoso' | 'hippelst' | 'robhubbard' | 'steveturner' | 'davidwhittaker' | 'sonic-arranger' | 'jxs' | 'instereo2' | 'musicline' | 'supercollider' | 'wobblebass' | 'startrekker-am' | 'futureplayer' | 'symphonie' | 'xrns-synth' | 'sunvox-synth' | 'opl3' | 'ronklaren' | 'cheesecutter' | 'pretracker' | 'sawteeth' | 'fmplayer' | 'eupmini' | 'cinter4' | 'klystrack' | 'sonix' | 'wasm-param' | 'wasm-info';
 
 export interface SynthTypeDispatcherProps {
   editorMode: EditorMode;
@@ -673,11 +677,19 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   const handleFm1DubChange = useCallback((updates: Partial<Fm1DubConfig>) => {
     handleChange({ fm1dub: { ...DEFAULT_FM1DUB, ...instrument.fm1dub, ...updates } });
   }, [instrument.fm1dub, handleChange]);
+  const handleFm1AmbChange = useCallback((updates: Partial<Fm1AmbConfig>) => {
+    handleChange({ fm1amb: { ...DEFAULT_FM1AMB, ...instrument.fm1amb, ...updates } });
+  }, [instrument.fm1amb, handleChange]);
 
   // Handle Chordism config updates
   const handleChordismChange = useCallback((updates: Partial<ChordismConfig>) => {
     handleChange({ chordism: { ...DEFAULT_CHORDISM, ...instrument.chordism, ...updates } });
   }, [instrument.chordism, handleChange]);
+
+  // Handle Monk config updates
+  const handleMonkChange = useCallback((updates: Partial<MonkConfig>) => {
+    handleChange({ monk: { ...DEFAULT_MONK, ...instrument.monk, ...updates } });
+  }, [instrument.monk, handleChange]);
 
   // Handle ToneAM config updates
   const handleAMSynthChange = useCallback((updates: Partial<AMSynthConfig>) => {
@@ -2977,6 +2989,34 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   // ============================================================================
   // DUB-1 (dub techno machine)
   // ============================================================================
+  if (editorMode === 'fm1amb') {
+    return (
+      <div className="synth-editor-container bg-dark-bg">
+        <EditorHeader
+          instrument={instrument}
+          onChange={handleChange}
+          vizMode={vizMode}
+          onVizModeChange={setVizMode}
+          showHelpButton={false}
+          onBake={handleBake}
+          onBakePro={handleBakePro}
+          onUnbake={handleUnbake}
+          isBaked={isBaked}
+          isBaking={isBaking}
+        />
+        <div className="synth-editor-content overflow-y-auto">
+          <Suspense fallback={<LoadingControls />}>
+            <Fm1AmbControls
+              config={{ ...DEFAULT_FM1AMB, ...(instrument.fm1amb || {}) }}
+              instrumentId={instrument.id}
+              onChange={handleFm1AmbChange}
+            />
+          </Suspense>
+        </div>
+      </div>
+    );
+  }
+
   if (editorMode === 'fm1dub') {
     return (
       <div className="synth-editor-container bg-dark-bg">
@@ -3050,6 +3090,33 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                 onChange={handleChordismChange}
               />
             )}
+          </Suspense>
+        </div>
+      </div>
+    );
+  }
+
+  // ============================================================================
+  // MONK (vocal synth)
+  // ============================================================================
+  if (editorMode === 'monk') {
+    return (
+      <div className="synth-editor-container bg-dark-bg">
+        <EditorHeader
+          instrument={instrument}
+          onChange={handleChange}
+          vizMode={vizMode}
+          onVizModeChange={setVizMode}
+          showHelpButton={false}
+          onBake={handleBake}
+          onBakePro={handleBakePro}
+          onUnbake={handleUnbake}
+          isBaked={isBaked}
+          isBaking={isBaking}
+        />
+        <div className="synth-editor-content overflow-y-auto">
+          <Suspense fallback={<LoadingControls />}>
+            <MonkControls config={{ ...DEFAULT_MONK, ...(instrument.monk || {}) }} onChange={handleMonkChange} />
           </Suspense>
         </div>
       </div>

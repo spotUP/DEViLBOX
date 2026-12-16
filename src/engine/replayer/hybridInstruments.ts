@@ -60,9 +60,10 @@ export function isReplacedInstrument(inst: InstrumentConfig, furnaceSequencer: b
  * skip all three (every General MIDI chord then played at full velocity).
  * DUB-1 (Fm1Dub): each instrument is a whole engine whose echo, plate and cloud ring on past the
  * note; a lane gain stepped at each note-on jumps that tail and clicks. The velocity scales only
- * the new voice, as in the machine.
+ * the new voice, as in the machine. AMB-1 (Fm1Amb) likewise: its echo and reverb ring past the note,
+ * and the velocity sets the engine's output gain.
  */
-export const NOTE_VELOCITY_VOLUME_SYNTH_TYPES: ReadonlySet<string> = new Set(['FluidSynth', 'Sfizz', 'Fm1Dub']);
+export const NOTE_VELOCITY_VOLUME_SYNTH_TYPES: ReadonlySet<string> = new Set(['FluidSynth', 'Sfizz', 'Fm1Dub', 'Fm1Amb']);
 
 export function noteVolumeIsVelocity(synthType: string | undefined): boolean {
   return synthType !== undefined && NOTE_VELOCITY_VOLUME_SYNTH_TYPES.has(synthType);
