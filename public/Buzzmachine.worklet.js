@@ -7,6 +7,8 @@
  * Each machine type (Arguru Distortion, Elak SVF, etc.) loads its own WASM module.
  */
 
+import { TimedEventQueue } from './shared/timedEventQueue.js';
+
 console.log('[BuzzmachineWorklet] Loading worklet module...');
 
 // Polyfill URL for AudioWorklet scope (Emscripten needs it)
@@ -116,6 +118,10 @@ class BuzzmachineProcessor extends AudioWorkletProcessor {
     this.triggerHammer = false;
     this.noteFrequency = 440;
     this.isNoteOn = false;
+    // Notes sent ahead with a `time` wait here for their frame (see shared/timedEventQueue.js).
+    // Applying them on arrival made every note start/stop up to the scheduler lookahead early,
+    // by an amount that followed main-thread load: a knob drag made notes stutter and stretch.
+    this.noteEvents = new TimedEventQueue();
 
     console.log('[BuzzmachineWorklet] Processor created, sampleRate:', sampleRate);
 
@@ -265,7 +271,7 @@ class BuzzmachineProcessor extends AudioWorkletProcessor {
   }
 
   handleMessage(event) {
-    const { type, wasmBinary, jsCode, machineType, paramIndex, paramValue, frequency, velocity, accent, slide, hammer, paramLayout } = event.data;
+    const { type, wasmBinary, jsCode, machineType, paramIndex, paramValue, paramLayout } = event.data;
 
     switch (type) {
       case 'ping':
@@ -295,34 +301,15 @@ class BuzzmachineProcessor extends AudioWorkletProcessor {
         break;
 
       case 'noteOn':
-        if (this.isInitialized && this.isGenerator) {
-          this.triggerPending = true;
-          this.triggerVelocity = velocity || 127;
-          this.triggerAccent = accent || false;
-          this.triggerSlide = slide || false;
-          this.triggerHammer = hammer || false;
-          this.noteFrequency = frequency || 440;
-          this.isNoteOn = true;
-          
-          if (this.triggerAccent || this.triggerSlide) {
-            console.log('[BuzzmachineWorklet] noteOn with extras:', { accent: this.triggerAccent, slide: this.triggerSlide });
-          }
-          
-          // Trigger the generator immediately
-          this.triggerGenerator();
-        }
-        break;
-
       case 'noteOff':
-        if (this.isInitialized && this.isGenerator) {
-          this.isNoteOn = false;
-          // Some generators need explicit release
-          this.releaseGenerator();
+        if (this.isInitialized && this.isGenerator && this.noteEvents.push(event.data, currentTime)) {
+          this.applyNoteEvent(event.data);
         }
         break;
 
       case 'stop':
         if (this.isInitialized && this.machinePtr) {
+          this.noteEvents.cancelFrom(currentTime);
           this.buzzModule._buzz_stop(this.machinePtr);
         }
         break;
@@ -1071,6 +1058,23 @@ class BuzzmachineProcessor extends AudioWorkletProcessor {
     }
   }
 
+  applyNoteEvent(ev) {
+    if (ev.type === 'noteOn') {
+      this.triggerPending = true;
+      this.triggerVelocity = ev.velocity || 127;
+      this.triggerAccent = ev.accent || false;
+      this.triggerSlide = ev.slide || false;
+      this.triggerHammer = ev.hammer || false;
+      this.noteFrequency = ev.frequency || 440;
+      this.isNoteOn = true;
+      this.triggerGenerator();
+    } else {
+      this.isNoteOn = false;
+      // Some generators need explicit release
+      this.releaseGenerator();
+    }
+  }
+
   setParameter(paramIndex, value) {
     if (!this.buzzModule || !this.machinePtr) return;
 
@@ -1161,12 +1165,19 @@ class BuzzmachineProcessor extends AudioWorkletProcessor {
       }
 
       // Process audio
-      const isActive = this.buzzModule._buzz_work(
-        this.machinePtr,
-        this.audioBufferPtr,
-        numSamples,
-        workMode
-      );
+      // Generators render in segments so a queued note keys the machine at its own frame
+      let isActive = false;
+      let done = 0;
+      while (done < numSamples) {
+        const now = currentTime + done / sampleRate;
+        if (this.isGenerator) this.noteEvents.drain(now, (ev) => this.applyNoteEvent(ev));
+        const off = this.isGenerator ? this.noteEvents.nextOffset(now, numSamples - done, sampleRate) : -1;
+        const len = off > 0 ? off : numSamples - done;
+        const active = this.buzzModule._buzz_work(this.machinePtr, this.audioBufferPtr + done * 8, len, workMode);
+        if (active) isActive = true;
+        else this.wasmAudioView.fill(0, done * 2, (done + len) * 2);
+        done += len;
+      }
 
       // Reset error count on successful processing
       this.errorCount = 0;
