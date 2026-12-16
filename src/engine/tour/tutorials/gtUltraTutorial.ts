@@ -186,7 +186,7 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
           id: 'gt-1-play',
           title: 'Play the pattern',
           narration:
-            'Press Space to play. F1 plays from the start of the song and F2 from the cursor.',
+            'Press F1 to play from the start of the song, or F2 from the current order position. Space switches Record on and off, as in GoatTracker 2.',
           tips: [
             'Follow in the toolbar makes the view scroll with playback.',
           ],
@@ -198,7 +198,7 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
           id: 'gt-1-stop',
           title: 'Stop',
           narration:
-            'Press Space again, or F3, to stop. A playing song keeps the SID engine busy, so stop it when you edit sounds.',
+            'Press F4 to stop. A playing song keeps the SID engine busy, so stop it when you edit sounds.',
           goal: 'Playback is stopped.',
           done: (s) => !s.playing,
           showMe: 'stop',
