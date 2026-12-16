@@ -43,6 +43,8 @@ export interface FM1PanelProps {
   presets: FM1Knob | null;
   /** The ALGO encoder and its two F-row keys */
   algorithm: FM1Knob | null;
+  /** Record, Stop and Play keys of the transport row; left out = drawn, not used */
+  transport?: [VibeButton, VibeButton, VibeButton];
   instrumentId?: number;
 }
 
@@ -68,7 +70,7 @@ function playNote(instrumentId: number | undefined, note: number, on: boolean): 
   } catch { /* engine not ready */ }
 }
 
-export const FM1Panel: React.FC<FM1PanelProps> = ({ wordmark, patchName, pages, presets, algorithm, instrumentId }) => {
+export const FM1Panel: React.FC<FM1PanelProps> = ({ wordmark, patchName, pages, presets, algorithm, transport, instrumentId }) => {
   const [pageIndex, setPageIndex] = useState(0);
   const [octave, setOctave] = useState(0);
 
@@ -159,7 +161,7 @@ export const FM1Panel: React.FC<FM1PanelProps> = ({ wordmark, patchName, pages, 
         kRow={VIBE_K_ROW.map(({ b, led }) => pageButton(b as FM1Button, led))}
         transport={[
           octaveButton('OCT-', -1), octaveButton('OCT+', 1),
-          { name: 'Record (not used)' }, { name: 'Stop (not used)' }, { name: 'Play (not used)' },
+          ...(transport ?? [{ name: 'Record (not used)' }, { name: 'Stop (not used)' }, { name: 'Play (not used)' }]),
         ]}
         litKeys={0}
         onKey={(k, on) => playNote(instrumentId, FIRST_KEY_NOTE + k + 12 * octave, on)}

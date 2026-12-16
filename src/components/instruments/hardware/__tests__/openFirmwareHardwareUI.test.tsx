@@ -42,6 +42,7 @@ import { DEFAULT_BRAIDS } from '@/engine/braids/BraidsSynth';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { CHORDISM_PARAMS, DEFAULT_CHORDISM } from '@/engine/chordism/chordismParams';
 import { DEFAULT_FM1DUB } from '@/engine/fm1dub/fm1dubParams';
+import { DEFAULT_MONK } from '@/engine/monk/monkParams';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 
 afterEach(cleanup);
@@ -53,7 +54,7 @@ const mount = (synthType: SynthType, extra: Partial<InstrumentConfig>) => {
 
 describe('open-firmware hardware UIs', () => {
   it('registers the open-firmware synths as hardware UI alternatives, knob panel first', () => {
-    for (const type of ['Chordism', 'Fm1Dub', 'Braids'] as const) {
+    for (const type of ['Chordism', 'Fm1Dub', 'Braids', 'Fm1Amb', 'Monk'] as const) {
       expect(hasHardwareUI(type)).toBe(true);
       expect(hardwareUIIsDefault(type)).toBe(false);
     }
@@ -123,6 +124,7 @@ describe('open-firmware hardware UIs', () => {
       ['Fm1Dub', { fm1dub: DEFAULT_FM1DUB }, 'DUB-1Dub Techno Machine'],
       ['Chordism', { chordism: DEFAULT_CHORDISM }, 'CHORDISMChord Synth'],
       ['Braids', { braids: DEFAULT_BRAIDS }, 'BRAIDSMacro Oscillator'],
+      ['Monk', { monk: DEFAULT_MONK }, 'MONKVocal Synth'],
     ];
     for (const [type, extra, mark] of cases) {
       const { container } = mount(type, extra);

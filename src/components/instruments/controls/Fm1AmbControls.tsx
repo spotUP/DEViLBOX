@@ -6,10 +6,8 @@
  */
 
 import React, { useRef, useEffect, useCallback, useState } from 'react';
-import { DEFAULT_FM1AMB, FM1AMB_SECTIONS, type Fm1AmbConfig, type Fm1AmbTransport } from '@/engine/fm1amb/fm1ambParams';
+import { DEFAULT_FM1AMB, FM1AMB_SECTIONS, type Fm1AmbConfig } from '@/engine/fm1amb/fm1ambParams';
 import { loadFm1AmbWasmData, type Fm1AmbWasmData } from '@/engine/fm1amb/fm1ambWasm';
-import { Fm1AmbSynth } from '@/engine/fm1amb/Fm1AmbSynth';
-import { getToneEngine } from '@engine/ToneEngine';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
@@ -17,6 +15,7 @@ import { Button } from '@components/ui/Button';
 import { resolveColor } from '@components/ui/controlColor';
 import { CurveCanvas } from '../curves/CurveCanvas';
 import { fm1ambPlots } from '../curves/fm1ambCurves';
+import { useFm1AmbTransport } from './useFm1AmbTransport';
 
 export interface Fm1AmbControlsProps {
   config: Partial<Fm1AmbConfig>;
@@ -45,13 +44,7 @@ export const Fm1AmbControls: React.FC<Fm1AmbControlsProps> = ({ config, onChange
   const dataRef = useRef(data);
   useEffect(() => { dataRef.current = data; }, [data]);
 
-  const [playing, setPlaying] = useState(false);
-  const [frozen, setFrozen] = useState(false);
-
-  const transport = useCallback((action: Fm1AmbTransport, on = true) => {
-    if (instrumentId === undefined) return;
-    for (const s of getToneEngine().instancesOf(instrumentId)) if (s instanceof Fm1AmbSynth) s.transport(action, on);
-  }, [instrumentId]);
+  const { playing, frozen, send: transport } = useFm1AmbTransport(instrumentId);
 
   const updateParam = useCallback((index: number, value: number) => {
     const d = dataRef.current;
@@ -119,16 +112,16 @@ export const Fm1AmbControls: React.FC<Fm1AmbControlsProps> = ({ config, onChange
       <div className="flex flex-wrap items-end gap-4">
         {instrumentId !== undefined && (
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant={playing ? 'primary' : 'default'} size="sm" onClick={() => { transport('play', !playing); setPlaying(!playing); }}>
+            <Button variant={playing ? 'primary' : 'default'} size="sm" onClick={() => { transport('play', !playing); }}>
               {playing ? 'Stop' : 'Play'}
             </Button>
             <Button variant="default" size="sm" onClick={() => transport('next')}>Next</Button>
-            <Button variant={frozen ? 'primary' : 'default'} size="sm" onClick={() => { transport('freeze', !frozen); setFrozen(!frozen); }}>
+            <Button variant={frozen ? 'primary' : 'default'} size="sm" onClick={() => { transport('freeze', !frozen); }}>
               {frozen ? 'Unfreeze' : 'Freeze'}
             </Button>
             <Button variant="default" size="sm" onClick={() => transport('seed')}>Seed</Button>
             <Button variant="default" size="sm" onClick={() => transport('regrow')}>Regrow</Button>
-            <Button variant="danger" size="sm" onClick={() => { transport('panic'); setPlaying(false); }}>Panic</Button>
+            <Button variant="danger" size="sm" onClick={() => { transport('panic'); }}>Panic</Button>
           </div>
         )}
         <Toggle label="Follow Song Tempo" value={config.followBpm ?? DEFAULT_FM1AMB.followBpm} onChange={setFollowBpm} size="sm" />

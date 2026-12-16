@@ -2968,7 +2968,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     );
   }
 
-  // The open-firmware synths (DUB-1, Chordism, Braids) open on their knob panel; this header button swaps in the hardware UI
+  // The open-firmware synths (DUB-1, Chordism, Braids, AMB-1) and Monk open on their knob panel; this header button swaps in the hardware UI
   const hardwareToggle = (
     <Button
       variant="default"
@@ -3003,14 +3003,24 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onUnbake={handleUnbake}
           isBaked={isBaked}
           isBaking={isBaking}
+          customHeaderControls={hardwareToggle}
         />
-        <div className="synth-editor-content overflow-y-auto">
+        <div className={`synth-editor-content overflow-y-auto${uiMode === 'hardware' ? ' synth-editor-content--no-columns' : ''}`}>
           <Suspense fallback={<LoadingControls />}>
-            <Fm1AmbControls
-              config={{ ...DEFAULT_FM1AMB, ...(instrument.fm1amb || {}) }}
-              instrumentId={instrument.id}
-              onChange={handleFm1AmbChange}
-            />
+            {uiMode === 'hardware' ? (
+              <HardwareUIWrapper
+                synthType={instrument.synthType}
+                parameters={(instrument.parameters || {}) as Record<string, number>}
+                onParamChange={() => undefined}
+                instrumentId={instrument.id}
+              />
+            ) : (
+              <Fm1AmbControls
+                config={{ ...DEFAULT_FM1AMB, ...(instrument.fm1amb || {}) }}
+                instrumentId={instrument.id}
+                onChange={handleFm1AmbChange}
+              />
+            )}
           </Suspense>
         </div>
       </div>
@@ -3113,10 +3123,20 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onUnbake={handleUnbake}
           isBaked={isBaked}
           isBaking={isBaking}
+          customHeaderControls={hardwareToggle}
         />
-        <div className="synth-editor-content overflow-y-auto">
+        <div className={`synth-editor-content overflow-y-auto${uiMode === 'hardware' ? ' synth-editor-content--no-columns' : ''}`}>
           <Suspense fallback={<LoadingControls />}>
-            <MonkControls config={{ ...DEFAULT_MONK, ...(instrument.monk || {}) }} onChange={handleMonkChange} />
+            {uiMode === 'hardware' ? (
+              <HardwareUIWrapper
+                synthType={instrument.synthType}
+                parameters={(instrument.parameters || {}) as Record<string, number>}
+                onParamChange={() => undefined}
+                instrumentId={instrument.id}
+              />
+            ) : (
+              <MonkControls config={{ ...DEFAULT_MONK, ...(instrument.monk || {}) }} onChange={handleMonkChange} />
+            )}
           </Suspense>
         </div>
       </div>
