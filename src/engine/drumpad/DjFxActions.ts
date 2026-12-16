@@ -478,7 +478,7 @@ function createPingPong(): DjFxAction {
 
 function createFilterSweep(type: 'highpass' | 'lowpass' | 'bandpass'): DjFxAction {
   const label = type === 'highpass' ? 'HP' : type === 'lowpass' ? 'LP' : 'BP';
-  const id = `fx_filter_${type.slice(0, 2)}_sweep` as DjFxActionId;
+  const id = `fx_filter_${label.toLowerCase()}_sweep` as DjFxActionId;
   return {
     id,
     name: `${label} Sweep`,
@@ -2104,6 +2104,11 @@ export const DJ_FX_ACTIONS: DjFxAction[] = [
 export const DJ_FX_ACTION_MAP: Record<DjFxActionId, DjFxAction> = Object.fromEntries(
   DJ_FX_ACTIONS.map(a => [a.id, a])
 ) as Record<DjFxActionId, DjFxAction>;
+
+// Pads saved before the filter-sweep ids matched DjFxActionId stored these spellings.
+for (const [legacy, id] of [['fx_filter_hi_sweep', 'fx_filter_hp_sweep'], ['fx_filter_lo_sweep', 'fx_filter_lp_sweep'], ['fx_filter_ba_sweep', 'fx_filter_bp_sweep']] as const) {
+  (DJ_FX_ACTION_MAP as Record<string, DjFxAction>)[legacy] = DJ_FX_ACTION_MAP[id];
+}
 
 /** Get grouped actions for UI */
 export function getDjFxByCategory(): Record<string, DjFxAction[]> {
