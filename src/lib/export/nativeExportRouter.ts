@@ -431,7 +431,7 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
       return { data, filename: `${baseName}.v2m`, warnings: [] };
     } },
   // TD-3 .seq: an unedited song is its source bytes; an edited grid is written as one .seq record per pattern
-  // in its source slot (the loader's base octave 2). shortcut: TS writer, the WASM-importer rule gap is in the ledger.
+  // in its source slot (the loader's TD3_FILE_BASE_OCTAVE). shortcut: TS writer, the WASM-importer rule gap is in the ledger.
   { id: 'td3', matches: (s) => !!s.td3FileData,
     run: async (s, baseName) => {
       const { exportTD3PatternToSeq, td3SidecarDbi } = await import('./TD3PatternExporter');
@@ -455,20 +455,13 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
       let next = srcCount;
       const slots = claimed.map((k) => { if (k >= 0) return k; while (used.has(next)) next++; used.add(next); return next; });
       const warnings: string[] = [];
-      const { parseTD3File } = await import('@/lib/import/TD3PatternLoader');
+      const { parseTD3File, TD3_FILE_BASE_OCTAVE } = await import('@/lib/import/TD3PatternLoader');
       const srcPatterns = srcCount > 0 ? (await parseTD3File(src.slice().buffer)).patterns : [];
       const files = s.patterns.map((p, i) => {
         const rows = p.channels[0]?.rows ?? [];
-        const { steps, warnings: w } = trackerPatternToTD3Steps(rows, 2);
-        warnings.push(...w.map((m) => `Pattern ${i + 1}: ${m}`));
-        // The grid holds a tie as the previous step's note repeated, so a same-pitch retrigger reads as a tie.
-        // Where the step is the source step unchanged, the source record says which it was.
         const from = claimed[i] >= 0 ? srcPatterns.find((sp) => sp.index === claimed[i]) : undefined;
-        if (from) steps.forEach((st, k) => {
-          const o = from.steps[k];
-          if (k > 0 && o && st.note && o.note && st.note.value === o.note.value && st.note.octave === o.note.octave
-            && st.note.upperC === o.note.upperC && st.accent === o.accent && st.slide === o.slide) st.tie = o.tie;
-        });
+        const { steps, warnings: w } = trackerPatternToTD3Steps(rows, TD3_FILE_BASE_OCTAVE);
+        warnings.push(...w.map((m) => `Pattern ${i + 1}: ${m}`));
         const base = from ? new Uint8Array([...src.subarray(0, 32), ...src.subarray(32 + claimed[i] * 114, 32 + (claimed[i] + 1) * 114)]) : undefined;
         return exportTD3PatternToSeq({ group: 0, pattern: slots[i], steps, triplet: from?.triplet ?? false, activeSteps: Math.min(16, p.length) }, base);
       });

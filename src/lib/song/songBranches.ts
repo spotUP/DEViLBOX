@@ -304,6 +304,7 @@ async function checkModlandFileWithPatternHash(file: File, patternHash: string |
 /** TD-3 file to tracker patterns: one per non-empty record, each tagged with its source slot (td3Slot). */
 export async function td3FileToPatterns(td3File: TD3File, instrumentId: number): Promise<Pattern[]> {
   const { td3StepsToTrackerCells } = await import('@/midi/sysex/TD3PatternTranslator');
+  const { TD3_FILE_BASE_OCTAVE } = await import('@lib/import/TD3PatternLoader');
   // Filter out empty TD3 patterns (all rests / no notes) — the TD-3 often
   // stores unused initialization patterns at the start of the file.
   const nonEmptyTD3Patterns = td3File.patterns.filter(
@@ -311,7 +312,7 @@ export async function td3FileToPatterns(td3File: TD3File, instrumentId: number):
   );
 
   return nonEmptyTD3Patterns.map((td3Pattern, idx) => {
-    const cells = td3StepsToTrackerCells(td3Pattern.steps, 2);
+    const cells = td3StepsToTrackerCells(td3Pattern.steps, TD3_FILE_BASE_OCTAVE);
     const patternLength = td3Pattern.length || 16;
     return {
       id: `td3-${Date.now()}-${idx}`,

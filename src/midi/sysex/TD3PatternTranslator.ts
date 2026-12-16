@@ -156,12 +156,19 @@ export function td3StepToTrackerCell(step: TD3Step, baseOctave: number = TD3_BAS
   return cell;
 }
 
+// Row command 5 = tie (TD3_FLAG_TIE in @engine/td3Step): this row's note keeps sounding through the next row.
+// shortcut: literal until that constant is committed, then import it.
+const TIE = 5;
+
 /**
- * Convert an array of TrackerCells to TD3Steps (max 16 steps)
+ * Convert an array of TrackerCells to TD3Steps (max 16 steps).
+ *
+ * A sustained step (TD-3 tie) is an empty row after a row that carries the tie command; the note, accent and
+ * slide of the held note sit on its first row.
  */
 export function trackerPatternToTD3Steps(
   cells: TrackerCell[],
-  baseOctave: number = TD3_BASE_OCTAVE
+  baseOctave: number = TD3_BASE_OCTAVE,
 ): { steps: TD3Step[]; warnings: string[] } {
   const warnings: string[] = [];
   const steps: TD3Step[] = [];
@@ -179,22 +186,14 @@ export function trackerPatternToTD3Steps(
     // Check if note was out of range (skip empty = 0, note off = 97)
     if (cell.note && cell.note !== 0 && cell.note !== 97 && !step.note) {
       const noteStr = xmNoteToString(cell.note);
-      warnings.push(`Row ${i + 1}: Note ${noteStr} is out of TD-3 range (C2-C5)`);
+      warnings.push(`Row ${i + 1}: Note ${noteStr} is out of TD-3 range`);
     }
 
-    // Tie detection: check if current note is the same as the previous note
-    // A tie means the note sustains from the previous step without retriggering
-    if (i > 0 && step.note && cells[i - 1]) {
-      const prevCell = cells[i - 1];
-      if (prevCell.note && prevCell.note !== 0 && prevCell.note !== 97) {
-        // Compare XM note values directly - same note means tie
-        if (prevCell.note === cell.note) {
-          step.tie = true;
-        }
-      }
+    if (i > 0 && !cell.note && steps[i - 1].note && cellHasTd3Flag(cells[i - 1], TIE)) {
+      steps.push({ ...steps[i - 1], tie: true });
+    } else {
+      steps.push(step);
     }
-
-    steps.push(step);
   }
 
   // Pad to 16 steps if needed
@@ -211,13 +210,18 @@ export function trackerPatternToTD3Steps(
 }
 
 /**
- * Convert TD3Steps to TrackerCells
+ * Convert TD3Steps to TrackerCells. A sustained step becomes an empty row, and the row before it gets the tie
+ * command in the third flag column (see trackerPatternToTD3Steps).
  */
 export function td3StepsToTrackerCells(
   steps: TD3Step[],
   baseOctave: number = TD3_BASE_OCTAVE
 ): TrackerCell[] {
-  return steps.map((step) => td3StepToTrackerCell(step, baseOctave));
+  return steps.map((step, i) => {
+    const cell = td3StepToTrackerCell(step.tie ? { note: null, accent: false, slide: false, tie: false } : step, baseOctave);
+    if (step.note && steps[i + 1]?.tie) cell.flag3 = TIE;
+    return cell;
+  });
 }
 
 /**

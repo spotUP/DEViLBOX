@@ -1,11 +1,35 @@
 /**
- * TD-3 Pattern Loader (.sqs and .seq formats)
- * Parses Behringer Synthtribe pattern files for the TD-3 (303 clone)
- * .sqs = Single pattern export (Legacy format)
- * .seq = Sequence export (Modern Synthtribe format)
+ * Behringer TD-3 pattern codec: the SynthTribe .seq file and the pattern SysEx share one 110-byte record.
+ *
+ * Sources, cited per field below:
+ *  [303p]   https://303patterns.com/td3-midi.html (SysEx 0x78 payload, byte by byte)
+ *  [s2m]    synthtribe2midi docs/TD3_SEQ_FORMAT.md (.seq header and record)
+ *  [AI]     Acid-Injector script.js (how the TD-3 sequencer walks the pitch list)
+ *  [sheet]  the published step sheet of "Armando - Downfall" against public/data/songs/behringer-td-3/Armando - Downfall.seq
+ *  [corpus] all 50 .seq files in public/data/songs/behringer-td-3 (TD3PatternLoader.test.ts locks each claim)
+ *
+ * .seq file [s2m][corpus]: 32-byte header (magic 23 98 54 76, then "TD-3" and "1.3.7" as length-prefixed
+ * UTF-16BE; identical in all 50 files), then per pattern a 4-byte word 00 70 00 00 and the record.
+ * SysEx [303p]: F0 00 20 32 00 01 0A 78, group, pattern, 00 00, the record, F7.
+ *
+ * Record (every value is one byte split into two nibble bytes, high nibble first) [303p]:
+ *   +0   16 pitches     +32  16 accents (00/01)     +64  16 slides (00/01)
+ *   +96  triplet (00/01)     +98  step count 1-16     +100 reserved, always 00 00
+ *   +102 tie mask     +106 rest mask
+ * Masks [303p]: four nibble bytes holding steps 8-5, 4-1, 16-13, 12-9; bit set in the rest mask = rest; the tie
+ * mask is inverted, bit set = the step starts a note, clear = it sustains the note before it. Mask bits past the
+ * step count are clear [corpus].
+ * Pitch, accent and slide are lists per played note, not per step: "the sequencer ... looks for the next note
+ * every time there's a non-rest step (and stops looking for notes if there's a tie)" [AI]. A rest and a sustain
+ * take no slot [sheet: the rest on step 10, then D# from slot 10][corpus: 12 files only fit this reading].
+ * Unused slots hold pitch 0x18 with no accent or slide [303p][corpus].
+ * Pitch [303p]: semitones, 12-23 = transposed down, 24-35 = normal, 36-47 = transposed up, 48 = C hi; the C hi
+ * key also sets bit 7 (0xB0), which the sequencer masks off [303p][sheet: steps 2 and 6].
+ * Slide on a note glides into the next note [sheet]. The .sqs format has no published layout and no sample
+ * file here, so it is refused instead of guessed.
  */
 
-import type { TD3Step } from '@/midi/types';
+import type { TD3Note, TD3PatternData, TD3Step } from '@/midi/types';
 
 export interface TD3Pattern {
   index: number;
@@ -22,9 +46,6 @@ export interface TD3File {
   patterns: TD3Pattern[];
 }
 
-// Note names for display
-const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-
 /**
  * Check if a file is a TD-3 .sqs or .seq pattern file
  */
@@ -34,368 +55,92 @@ export function isTD3File(filename: string): boolean {
 }
 
 /**
- * Decode 16 bits from 4 nibbled bytes (Behringer format)
- * Structure: [HighNibble0-7, LowNibble0-7, HighNibble8-15, LowNibble8-15]
+ * Tracker octave of the TD-3 DOWN octave (TD3Note.octave 0): down C = C-1, normal C = C-2, up C = C-3, up C hi = C-4.
+ * "Pitch is one octave lower than MIDI standard" [303p]: the sounding MIDI note is the pitch value + 12, so normal
+ * C (24) is MIDI 36 = 65.4 Hz. DB303 plays a tracker note at noteToMidi(note) = (octave + 1) * 12 + semitone, so
+ * tracker C-2 is MIDI 36 (TD3PatternLoader.test.ts asserts grid MIDI = pitch + 12 for every note of the corpus).
  */
-function decodeNibbledBits(bytes: Uint8Array, offset: number): boolean[] {
-  const bits: boolean[] = [];
-  
-  // First 8 bits: byte0=high nibble, byte1=low nibble
-  const byte0 = bytes[offset];
-  const byte1 = bytes[offset + 1];
-  const word0 = (byte0 << 4) | (byte1 & 0x0F);
-  
-  // Next 8 bits: byte2=high nibble, byte3=low nibble
-  const byte2 = bytes[offset + 2];
-  const byte3 = bytes[offset + 3];
-  const word1 = (byte2 << 4) | (byte3 & 0x0F);
-  
-  const fullWord = (word1 << 8) | word0;
-  
-  for (let i = 0; i < 16; i++) {
-    bits.push(((fullWord >> i) & 1) !== 0);
-  }
-  
-  return bits;
+export const TD3_FILE_BASE_OCTAVE = 1;
+
+/** Pitch byte: bits 0-6 = semitones above C0 (12 = down C .. 48 = up C hi), bit 7 = entered with the C hi key. */
+export function decodeTD3Pitch(byte: number): TD3Note {
+  const pitch = byte & 0x7F;
+  const upperC = (byte & 0x80) !== 0 && pitch % 12 === 0;
+  return { value: pitch % 12, octave: Math.max(0, Math.floor(pitch / 12) - 1 - (upperC ? 1 : 0)), upperC };
 }
 
-/**
- * Parse a TD-3 .sqs or .seq pattern file
- */
+/** Inverse of decodeTD3Pitch. */
+export function encodeTD3Pitch(note: TD3Note): number {
+  return (12 + note.value + note.octave * 12 + (note.upperC ? 12 : 0)) | (note.upperC ? 0x80 : 0);
+}
+
+const REST: TD3Step = { note: null, accent: false, slide: false, tie: false };
+const byteAt = (b: Uint8Array, o: number) => ((b[o] & 0x0F) << 4) | (b[o + 1] & 0x0F);
+const maskAt = (b: Uint8Array, o: number) => byteAt(b, o) | (byteAt(b, o + 2) << 8);
+const putByte = (b: Uint8Array, o: number, v: number) => { b[o] = (v >> 4) & 0x0F; b[o + 1] = v & 0x0F; };
+
+export const TD3_RECORD_SIZE = 110;
+
+/** Read the 110-byte pattern record at `o` (layout and sources: file header). A sustained step is its note with tie set. */
+export function decodeTD3Record(b: Uint8Array, o: number): Pick<TD3PatternData, 'steps' | 'triplet' | 'activeSteps'> {
+  const count = byteAt(b, o + 98);
+  const activeSteps = count >= 1 && count <= 16 ? count : 16;
+  const starts = maskAt(b, o + 102);
+  const rests = maskAt(b, o + 106);
+  const steps: TD3Step[] = [];
+  let slot = 0;
+  let last: TD3Step = REST;
+  for (let i = 0; i < 16; i++) {
+    if (i >= activeSteps || (rests >> i) & 1) last = { ...REST };
+    else if ((starts >> i) & 1) {
+      last = { note: decodeTD3Pitch(byteAt(b, o + slot * 2)), accent: byteAt(b, o + 32 + slot * 2) !== 0, slide: byteAt(b, o + 64 + slot * 2) !== 0, tie: false };
+      slot++;
+    } else last = { ...last, tie: true };
+    steps.push(last);
+  }
+  return { steps, triplet: byteAt(b, o + 96) !== 0, activeSteps };
+}
+
+/** Write the 110-byte pattern record at `o`: the inverse of decodeTD3Record. */
+export function encodeTD3Record(data: Pick<TD3PatternData, 'steps' | 'triplet' | 'activeSteps'>, b: Uint8Array, o: number): void {
+  const activeSteps = Math.max(1, Math.min(16, data.activeSteps));
+  b.fill(0, o, o + TD3_RECORD_SIZE);
+  let slot = 0, starts = 0, rests = 0;
+  for (let i = 0; i < activeSteps; i++) {
+    const step = data.steps[i] ?? REST;
+    if (i > 0 && step.tie) continue;
+    starts |= 1 << i;
+    if (!step.note) { rests |= 1 << i; continue; }
+    putByte(b, o + slot * 2, encodeTD3Pitch(step.note));
+    putByte(b, o + 32 + slot * 2, step.accent ? 1 : 0);
+    putByte(b, o + 64 + slot * 2, step.slide ? 1 : 0);
+    slot++;
+  }
+  for (; slot < 16; slot++) putByte(b, o + slot * 2, 0x18);
+  putByte(b, o + 96, data.triplet ? 1 : 0);
+  putByte(b, o + 98, activeSteps);
+  putByte(b, o + 102, starts & 0xFF); putByte(b, o + 104, starts >> 8);
+  putByte(b, o + 106, rests & 0xFF); putByte(b, o + 108, rests >> 8);
+}
+
+/** Parse a TD-3 .seq file: the 32-byte header, then one 4-byte word + 110-byte record per pattern. */
 export async function parseTD3File(buffer: ArrayBuffer): Promise<TD3File> {
   const view = new DataView(buffer);
   const bytes = new Uint8Array(buffer);
+  const magic = buffer.byteLength >= 32 ? view.getUint32(0, false) : 0;
+  if (magic === 0x87439102) throw new Error('TD-3 .sqs files are not supported: the format has no published layout. Export the pattern from SynthTribe as .seq.');
+  if (magic !== 0x23985476) throw new Error(`Invalid TD-3 file: bad magic bytes (0x${magic.toString(16).toUpperCase()})`);
 
-  // Check magic bytes
-  const magic = view.getUint32(0, false);
-  const isSEQ = magic === 0x23985476;
-  const isSQS = magic === 0x87439102;
-  
-  if (!isSEQ && !isSQS) {
-    throw new Error(`Invalid TD-3 file: bad magic bytes (0x${magic.toString(16).toUpperCase()})`);
-  }
-
-  // Read device name (UTF-16BE for SEQ, or null-interleaved ASCII)
-  let deviceName = '';
-  for (let i = 8; i < 20; i += 2) {
-    const char = view.getUint16(i, false); // Big Endian
-    if (char === 0) break;
-    deviceName += String.fromCharCode(char);
-  }
-
-  // Read version (UTF-16BE)
-  let version = '';
-  for (let i = 20; i < 32; i += 2) {
-    const char = view.getUint16(i, false);
-    if (char === 0) break;
-    version += String.fromCharCode(char);
-  }
-
-  console.log(`[TD3Loader] Parsing ${deviceName} file, version ${version}`);
-
+  const text = (from: number, to: number) => {
+    let out = '';
+    for (let i = from; i < to; i += 2) { const c = view.getUint16(i, false); if (c === 0) break; out += String.fromCharCode(c); }
+    return out;
+  };
   const patterns: TD3Pattern[] = [];
-  
-    if (isSEQ) {
-  
-      // .seq file: Fixed structure, typically one pattern per file (146 bytes)
-  
-      let offset = 32;
-  
-      
-  
-      while (offset <= buffer.byteLength - 114) {
-  
-        const dataOffset = offset + 4;
-  
-        const steps: TD3Step[] = [];
-  
-        
-  
-        const notesBase = dataOffset;
-  
-        const accentsBase = dataOffset + 32;
-  
-        const slidesBase = dataOffset + 64;
-  
-        
-  
-        const triplet = ((bytes[dataOffset + 96] << 4) | (bytes[dataOffset + 97] & 0x0F)) !== 0;
-  
-        const length = (bytes[dataOffset + 98] << 4) | (bytes[dataOffset + 99] & 0x0F);
-  
-        
-  
-        const tieBits = decodeNibbledBits(bytes, dataOffset + 102);
-  
-        const restBits = decodeNibbledBits(bytes, dataOffset + 106);
-  
-        
-  
-        let triggerIdx = 0;
-  
-        let lastStep: TD3Step | null = null;
-  
-  
-  
-        for (let i = 0; i < 16; i++) {
-  
-          // tieBits[i] === true means Step i+1 is a new trigger (New Pitch)
-  
-          // tieBits[i] === false means Step i+1 is a sustain of the previous note
-  
-          const isTrigger = tieBits[i];
-  
-          
-  
-          if (isTrigger) {
-  
-            const nOffset = notesBase + (triggerIdx * 2);
-  
-            // Note = MSB * 16 + LSB
-  
-            const noteVal = (bytes[nOffset] << 4) | (bytes[nOffset + 1] & 0x0F);
-  
-            
-  
-            const octave = Math.floor(noteVal / 12);
-  
-            const note = noteVal % 12;
-  
-            const upperC = noteVal === 60;
-  
-            
-  
-            // restBits[i] === true means Step i+1 is a rest?
-  
-            // Based on binary analysis of valid patterns where rest is all 0, 
-  
-            // we assume 1 = Rest, 0 = Note Enabled.
-  
-            const isRest = restBits[i];
-  
-            
-  
-            const step: TD3Step = {
-  
-              note: isRest ? null : {
-  
-                value: note,
-  
-                octave: Math.max(0, Math.min(2, octave - 2)), 
-  
-                upperC
-  
-              },
-  
-              accent: bytes[accentsBase + triggerIdx * 2 + 1] !== 0,
-  
-              slide: bytes[slidesBase + triggerIdx * 2 + 1] !== 0,
-  
-              tie: false
-  
-            };
-  
-            
-  
-            steps.push(step);
-  
-            lastStep = step;
-  
-            triggerIdx++;
-  
-          } else {
-  
-            // Sustain last note
-  
-            if (lastStep && lastStep.note) {
-  
-              steps.push({
-  
-                ...lastStep,
-  
-                tie: true // Sustain flag
-  
-              });
-  
-            } else {
-  
-              // No last note? Must be a rest
-  
-              steps.push({
-  
-                note: null,
-  
-                accent: false,
-  
-                slide: false,
-  
-                tie: false
-  
-              });
-  
-            }
-  
-          }
-  
-        }
-  
-        
-  
-        patterns.push({
-  
-          index: patterns.length,
-  
-          name: `Pattern ${patterns.length + 1}`,
-  
-          steps,
-  
-          length: length || 16,
-  
-          tempo: 120,
-  
-          triplet
-  
-        });
-  
-        
-  
-        offset += 114; 
-  
-      }
-  
-    }
-  
-   else {
-    // .sqs file: Single pattern export (Legacy format)
-    // For now, keep some version of the old searching logic but corrected
-    let offset = 32;
-    while (offset < buffer.byteLength - 100) {
-      if (bytes[offset + 2] === 0x00 && bytes[offset + 3] === 0x70) {
-        // ... (Legacy SQS logic if needed)
-        offset += 126;
-      } else {
-        offset++;
-      }
-    }
+  for (let offset = 32; offset + 114 <= buffer.byteLength; offset += 114) {
+    const { steps, triplet, activeSteps } = decodeTD3Record(bytes, offset + 4);
+    // A .seq holds no tempo [s2m]; 120 is the app default.
+    patterns.push({ index: patterns.length, name: `Pattern ${patterns.length + 1}`, steps, length: activeSteps, tempo: 120, triplet });
   }
-
-  console.log(`[TD3Loader] Found ${patterns.length} patterns`);
-
-  return {
-    name: deviceName,
-    version,
-    patterns,
-  };
-}
-
-/**
- * Convert a TD3Pattern to DEViLBOX format
- */
-export function convertTD3PatternToDbox(
-  td3Pattern: TD3Pattern,
-  baseOctave: number = 2
-): {
-  rows: Array<{
-    note: string | null;
-    instrument: number;
-    volume: number | null;
-    effect: string | null;
-    accent: boolean;
-    slide: boolean;
-  }>;
-} {
-  const rows = td3Pattern.steps.map((step) => {
-    if (!step.note) {
-      return {
-        note: null,
-        instrument: 1,
-        volume: null,
-        effect: null,
-        accent: false,
-        slide: false,
-      };
-    }
-
-    const noteName = NOTE_NAMES[step.note.value];
-    const octave = baseOctave + step.note.octave + (step.note.upperC ? 1 : 0);
-    const noteStr = `${noteName}${octave}`;
-
-    return {
-      note: noteStr,
-      instrument: 1, // TB-303 instrument
-      volume: null,
-      effect: null,
-      accent: step.accent,
-      slide: step.slide,
-    };
-  });
-
-  return { rows };
-}
-
-/**
- * Convert entire TD3File to a DEViLBOX project
- */
-export function convertTD3FileToDbox(td3File: TD3File, filename: string): object {
-  const patterns = td3File.patterns.map((td3Pattern, idx) => {
-    const converted = convertTD3PatternToDbox(td3Pattern);
-
-    return {
-      id: `td3-pattern-${idx}`,
-      name: td3Pattern.name,
-      length: 16,
-      channels: [
-        {
-          id: `ch-303-${idx}`,
-          name: 'TB-303',
-          muted: false,
-          solo: false,
-          volume: 80,
-          pan: 0,
-          instrumentId: 1,
-          color: '#ec4899',
-          rows: converted.rows,
-        },
-      ],
-    };
-  });
-
-  // Create TB-303 instrument
-  const instruments = [
-    {
-      id: 1,
-      name: 'TB-303',
-      synthType: 'TB303',
-      tb303: {
-        oscillator: { type: 'sawtooth' },
-        filter: { cutoff: 800, resonance: 70 },
-        filterEnvelope: { envMod: 80, decay: 200 },
-        accent: { amount: 85 },
-        slide: { time: 50, mode: 'exponential' },
-        overdrive: { amount: 25 },
-      },
-      effects: [],
-      volume: -6,
-      pan: 0,
-    },
-  ];
-
-  return {
-    format: 'devilbox-dbox',
-    version: '1.0.0',
-    metadata: {
-      id: `td3-${Date.now()}`,
-      name: filename.replace('.sqs', '').replace('.seq', '') || 'TD-3 Patterns',
-      author: 'TD-3 Import',
-      description: `Imported from ${td3File.name} v${td3File.version}`,
-      createdAt: new Date().toISOString(),
-      modifiedAt: new Date().toISOString(),
-    },
-    bpm: 125,
-    instruments,
-    patterns,
-    sequence: patterns.map(p => p.id),
-    masterVolume: 0,
-    masterEffects: [],
-  };
+  return { name: text(8, 20), version: text(20, 32), patterns };
 }
