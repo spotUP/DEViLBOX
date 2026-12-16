@@ -100,7 +100,7 @@
         "wet": 100,
         "parameters": {
           "time": 0.23,
-          "feedback": 0.06,
+          "feedback": 0.1,
           "bpmSync": 1
         },
         "id": "effect-1797457420676-wcfgd91vh"
