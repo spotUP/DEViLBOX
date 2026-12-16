@@ -1,0 +1,8 @@
+fm1-loom 800b5ee74c3968894e3df3b4bc2963e11156fbf5 (github.com/charlesvestal/fm1-loom, Copyright (c) 2026 Charles Vestal)
+bass303.c, bass303.h: app/dsp/bass303.{c,h}, LOOM-8's acid engine (GPL-3.0-only, full text in COPYING). It is X0X's
+  TB-303 engine (charlesvestal/fm1-x0x), a C port of Open303 by Robin Schmidt (MIT), with Optimist's render passes
+  (w0ts/optimist, Henri David, GPL-3.0-only). Verbatim, one change: bass303.h's BASS303_SR is the extern bass303_sr
+  (the AudioContext rate) instead of 44100.0f.
+acid.py: tools/presets/acid.py, the factory acid presets (MPL-2.0, full text in LICENSE), ported to
+  src/engine/bass303/bass303Presets.ts.
+LICENSING.md: the upstream licence notes. DEViLBOX is GPL-3.0-or-later; the combined work is distributed under GPL-3.0.
