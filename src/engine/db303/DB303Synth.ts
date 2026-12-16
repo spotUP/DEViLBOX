@@ -99,6 +99,18 @@ const DB303_CLOBBERS: Readonly<Record<string, readonly string[]>> = {
   resonance: ['accentSoftAttack'],
 };
 
+/**
+ * Fixed gain between the engine and the instrument output (-6 dB).
+ *
+ * The engine leaves accented, resonant notes far above plain notes: with the
+ * Turkish Bazar settings a plain note peaks at 0.73 and an accented note at
+ * 2.79 (+11.7 dB), and up to 4.2 with Env Mod at maximum. That contrast is the
+ * 303 squelch. A 12:1 compressor at -3 dB used to sit here and reduced it to
+ * about 1.5 dB, so accents did not scream. A fixed gain keeps the contrast and
+ * leaves the master safety limiter to catch only the highest peaks.
+ */
+export const DB303_HEADROOM_GAIN = 0.5;
+
 export class DB303Synth implements DevilboxSynth {
   readonly name = 'DB303Synth';
   readonly output: GainNode;
@@ -107,8 +119,8 @@ export class DB303Synth implements DevilboxSynth {
   // Shared WASM asset cache (binary + JS glue, keyed per AudioContext).
   private static cache: WASMAssetsCache = createWASMAssetsCache();
 
-  // Soft limiter to prevent clipping on accents
-  private limiter: DynamicsCompressorNode | null = null;
+  // Fixed headroom for accent peaks. Never a compressor here: see DB303_HEADROOM_GAIN.
+  private headroom: GainNode | null = null;
 
   // Compatibility properties
   public config: Record<string, unknown> = {};
@@ -133,14 +145,8 @@ export class DB303Synth implements DevilboxSynth {
     this.audioContext = getDevilboxAudioContext();
     this.output = this.audioContext.createGain();
     
-    // Create soft limiter to prevent clipping on accented notes
-    // The 303's accent circuit can cause significant volume spikes
-    this.limiter = this.audioContext.createDynamicsCompressor();
-    this.limiter.threshold.value = -3;    // Start limiting at -3dB
-    this.limiter.knee.value = 6;          // Soft knee for natural compression
-    this.limiter.ratio.value = 12;        // Strong limiting ratio
-    this.limiter.attack.value = 0.001;    // Fast attack (1ms) to catch transients
-    this.limiter.release.value = 0.05;    // Fast release (50ms) to recover quickly
+    this.headroom = this.audioContext.createGain();
+    this.headroom.gain.value = DB303_HEADROOM_GAIN;
 
     // Create promise that resolves when worklet reports 'ready'
     this._initPromise = new Promise<void>((resolve) => {
@@ -241,11 +247,10 @@ export class DB303Synth implements DevilboxSynth {
       this._pendingParams = [];
     }
 
-    // Connect worklet through limiter to output to prevent accent clipping
-    // Chain: worklet → limiter → output
-    if (this.limiter) {
-      this.workletNode.connect(this.limiter);
-      this.limiter.connect(this.output);
+    // Chain: worklet → headroom → output
+    if (this.headroom) {
+      this.workletNode.connect(this.headroom);
+      this.headroom.connect(this.output);
     } else {
       this.workletNode.connect(this.output);
     }
@@ -1195,9 +1200,9 @@ export class DB303Synth implements DevilboxSynth {
       this.workletNode.disconnect();
       this.workletNode = null;
     }
-    if (this.limiter) {
-      this.limiter.disconnect();
-      this.limiter = null;
+    if (this.headroom) {
+      this.headroom.disconnect();
+      this.headroom = null;
     }
     this.output.disconnect();
   }
