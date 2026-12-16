@@ -1,3 +1,22 @@
+=============================================================================
+TFMX Professional 2.0 (.mdat, .smpl) in DEViLBOX
+=============================================================================
+
+The text below is the file format specification. DEViLBOX reads and writes
+this layout:
+
+- Load: TFMXParser reads the "TFMX-SONG " header, the text area, the 32 song
+  start/end/tempo entries and the pattern, macro and trackstep tables
+  (defaults 0x200, 0x400, 0x600 when the stored offset is 0). UADE is the
+  fallback when the native parser is not chosen.
+- Grid: one row per pattern command, channel per trackstep voice. Pattern
+  commands are encoded back by the TFMX cell encoder.
+- Export: TFMXExporter rebuilds a TFMX Professional .mdat from the song data,
+  following the layout in section "file layout" below.
+- Not covered by this document in DEViLBOX: sample (.smpl) loading details and
+  macro-script editing are unverified.
+
+
 (start)
 THE TFMX PROFESSIONAL 2.0 SONG FILE FORMAT
 ------------------------------------------

@@ -6,9 +6,12 @@ The text below describes the original Amiga program. Its screens and keys are
 not part of DEViLBOX. How DEViLBOX handles the format:
 
 - Load: open or drop a .synmod file (or one named st.* / .st). Files are
-  recognised by the "SYNTRACKER-SONG:" header. Playback uses UADE; the engine
-  choice for SynTracker is in the format engine settings. A native parser also
-  builds the editable grid.
+  recognised by the "SYNTRACKER-SONG:" header. Playback is UADE only (registry
+  entry uade_synmod; there is no native SynTracker replayer). The import path
+  for .synmod goes through the UADE loader, which calls SynTrackerParser to
+  read the song name, sample names and the pattern cells. The grid provenance
+  table still lists uade_synmod as "uade-only", so which of the two supplies
+  the visible grid is unverified.
 - Grid: 4 channels, 32 rows per pattern. SynTracker keeps a separate
   pattern list for each channel; DEViLBOX shows them zipped into one pattern
   per song position. Cells hold note, instrument and an effect letter with

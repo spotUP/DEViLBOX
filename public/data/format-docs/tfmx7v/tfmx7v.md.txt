@@ -1,3 +1,28 @@
+=============================================================================
+Jochen Hippel 7V (tfmx7v.*, hip7.*, S7G.*) in DEViLBOX
+=============================================================================
+
+The notes below were derived from the player source, not an original manual.
+How DEViLBOX handles the format:
+
+- Load: files named tfmx7v.*, tfhd7v.*, hip7.* or S7G.* (also .hip7) are read
+  by JochenHippel7VParser, which builds the song through the shared Hippel
+  TFMX builder with format id "tfmx7v". Subsongs are read as tunes; the
+  header, track entries and pattern rows follow the list below.
+- Play: the engine is the nuade Hippel 7V replayer (a port of the original
+  player). The default engine choice per file is unverified.
+- Edit: the grid shows the pattern rows; play-time transpose is kept apart from
+  the cells. Notes sit one octave low in the grid (low-octave handling in the
+  export router).
+- Save: Export writes the module it was loaded from with the grid edits written
+  in (Tfmx7vExporter, same writer as the Hippel CoSo/Hippel export). An
+  unedited song is byte-exact. Edits that have no room in the module come back
+  as warnings. A song made from scratch cannot be exported: the original
+  module bytes are required.
+- Not in DEViLBOX: editing of frequency and volume sequences as separate
+  editors is unverified.
+
+
 # Jochen Hippel 7V / TFMX-7V (tfmx7v.*, hip7.*, S7G.*)
 
 Status: derived from source, not an original document.

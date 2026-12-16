@@ -1,3 +1,25 @@
+=============================================================================
+Thomas Hermann (thm.*, .thm) in DEViLBOX
+=============================================================================
+
+The notes below were derived from the player source, not an original manual.
+How DEViLBOX handles the format:
+
+- Load: files named thm.* (or .thm / .riff, or any file passing the format
+  check) are read by ThomasHermannParser. The module has its samples in a
+  separate smp.* file: whether DEViLBOX finds and loads it is unverified.
+  UADE is the fallback; the engine choice is in the format engine settings.
+- Play: native nuade Thomas Hermann replayer or UADE. Default is unverified.
+- Edit: pattern cells (3 bytes each) appear in the grid; note-to-period rules
+  are only partly verified.
+- Save: ThomasHermannExporter writes the loaded module with each edited cell's
+  three bytes patched in place. The length is the same and an unedited song is
+  byte-exact. Notes typed on rows the module has no place for come back as
+  warnings. A song made from scratch cannot be exported.
+- Not in DEViLBOX: any instrument or sample editing beyond the grid is
+  unverified.
+
+
 # Thomas Hermann (thm.*, .thm; samples in smp.*)
 
 Status: derived from source, not an original document.
