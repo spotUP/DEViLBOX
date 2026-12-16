@@ -161,9 +161,9 @@
  * (owner 2026-12-13: "many chips/labels still dont look pixeled"): a rounded corner is drawn
  * with blended pixels. Device looks keep their radii: the case and its buttons are round plastic.
  */
-[data-format-treatments]:not([data-format-treatments~="panelBevel"], [data-format-device]) body *,
-[data-format-treatments]:not([data-format-treatments~="panelBevel"], [data-format-device]) body *::before,
-[data-format-treatments]:not([data-format-treatments~="panelBevel"], [data-format-device]) body *::after {
+[data-format-treatments]:not([data-format-treatments~="panelBevel"], [data-format-device]) body *:not(.vibe-panel *),
+[data-format-treatments]:not([data-format-treatments~="panelBevel"], [data-format-device]) body *:not(.vibe-panel *)::before,
+[data-format-treatments]:not([data-format-treatments~="panelBevel"], [data-format-device]) body *:not(.vibe-panel *)::after {
   border-radius: 0 !important;
 }
 /* <Badge>: the edge in the label's own colour, not a 40% blend of it (inline style, hence !important). */

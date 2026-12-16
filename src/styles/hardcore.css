@@ -55,9 +55,10 @@
   image-rendering: pixelated;
 }
 
-[data-theme^="hardcore-"] body *,
-[data-theme^="hardcore-"] body *::before,
-[data-theme^="hardcore-"] body *::after {
+/* .vibe-panel is a real device face (owner): it keeps its round knobs, shadows and motion under every theme */
+[data-theme^="hardcore-"] body *:not(.vibe-panel, .vibe-panel *),
+[data-theme^="hardcore-"] body *:not(.vibe-panel *)::before,
+[data-theme^="hardcore-"] body *:not(.vibe-panel *)::after {
   border-radius: 0 !important;
   box-shadow: none !important;
   transition-duration: 0s !important;

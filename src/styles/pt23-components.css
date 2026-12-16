@@ -13,9 +13,9 @@
 /* Square corners everywhere; no soft shadows or gradients. Box-shadow is cleared only on
    Tailwind shadow classes: pt23-look.css draws its arrows and channel headers with box-shadow.
    A focus ring is a box-shadow too, so focused elements are left alone. */
-[data-format-treatments~="panelBevel"] body *,
-[data-format-treatments~="panelBevel"] body *::before,
-[data-format-treatments~="panelBevel"] body *::after {
+[data-format-treatments~="panelBevel"] body *:not(.vibe-panel *),
+[data-format-treatments~="panelBevel"] body *:not(.vibe-panel *)::before,
+[data-format-treatments~="panelBevel"] body *:not(.vibe-panel *)::after {
   border-radius: 0 !important;
 }
 
