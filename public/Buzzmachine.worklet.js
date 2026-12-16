@@ -640,16 +640,16 @@ class BuzzmachineProcessor extends AudioWorkletProcessor {
         // Only while a note sounds; otherwise it is a plain retrigger.
         const hammerActive = this.triggerHammer && this.aggressorPreviousNote !== null && this.aggressorGateHigh;
 
-        if (hammerActive) {
-          this.writeByte(trackValsPtr + 1, 2);  // slide = HAMMER
-        } else if (slideActive) {
-          // Slide mode: Set slide flag ON, don't reset envelope state
-          // Aggressor will glide from previous note to new note without retriggering
+        // DEViLBOX carries slide on the gliding note (td3Step.ts); 303.cpp / 303_devilfish.cpp glide
+        // when the PREVIOUS Tick had slide on (real 303 step semantics). So a slide note first gets
+        // a note-less Tick with slide ON, then its own Tick with slide OFF: it glides, and a plain
+        // note after it retriggers.
+        if (slideActive && !hammerActive && this.buzzModule._buzz_tick) {
+          this.writeByte(trackValsPtr + 0, 0);  // note = NOTE_NO
           this.writeByte(trackValsPtr + 1, 1);  // slide = ON
-        } else {
-          // Normal note: Set slide flag OFF
-          this.writeByte(trackValsPtr + 1, 0);  // slide = OFF
+          this.buzzModule._buzz_tick(this.machinePtr);
         }
+        this.writeByte(trackValsPtr + 1, hammerActive ? 2 : 0);  // 2 = HAMMER (DEViLBOX DSP edit), else OFF
 
         // Handle Accent - set per-note accent flag
         if (this.triggerAccent) {
@@ -877,6 +877,12 @@ class BuzzmachineProcessor extends AudioWorkletProcessor {
     if (this.buzzModule._buzz_tick) {
       this.buzzModule._buzz_tick(this.machinePtr);
       console.log('[BuzzmachineWorklet] Tick() called for', machineType);
+    }
+
+    // The host never resets track values after a Tick: clear the Aggressor note so a later Tick
+    // (noteOff) does not read it again as a new note.
+    if (this.pendingSynthType === 'OomekAggressor' && this.pendingSynthNotePtr) {
+      this.writeByte(this.pendingSynthNotePtr, 0);  // note = NOTE_NO
     }
 
     // IMPORTANT: After Tick() processes the trigger, reset params to NoValue

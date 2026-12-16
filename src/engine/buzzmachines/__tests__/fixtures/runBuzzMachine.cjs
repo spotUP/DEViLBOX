@@ -70,6 +70,35 @@ ready(() => {
     console.log(JSON.stringify({ type, msgs: posted.map((m) => m.type), before, head: rms(head), bright: rms(head.subarray(1).map((v, i) => v - head[i])) / rms(head), hz: f0(head) }));
     process.exit(0);
   }
+  if (mode === 'glide') {
+    // TD-3 slide (DEViLBOX convention: the flag rides on the gliding note). A3, then A4 as a
+    // `slide` or plain `retrigger` (argv[5]); `afterslide` then plays a plain E4 after the slide.
+    // hz: pitch over the first ~10 ms of A4, hzLate ~0.27 s later; hz3/bright3 for the E4.
+    const how = process.argv[5];
+    const block = () => { p.process([[]], out, {}); return Float32Array.from(out[0][0]); };
+    const run = (n) => { const r = new Float32Array(n * 128); for (let i = 0; i < n; i++) r.set(block(), i * 128); return r; };
+    const rms = (a) => Math.sqrt(a.reduce((s, v) => s + v * v, 0) / a.length);
+    const bright = (a) => rms(a.subarray(1).map((v, i) => v - a[i])) / rms(a);
+    const f0 = (seg) => {
+      let bestLag = 0, best = -Infinity;
+      for (let lag = 40; lag <= 300; lag++) { let c = 0; for (let i = 0; i + lag < seg.length; i++) c += seg[i] * seg[i + lag]; if (c > best) { best = c; bestLag = lag; } }
+      return 48000 / bestLag;
+    };
+    p.port.onmessage({ data: { type: 'noteOn', velocity: 100, frequency: 220 } });
+    run(30);
+    p.port.onmessage({ data: { type: 'noteOn', velocity: 100, frequency: 440, slide: how !== 'retrigger' } });
+    const head = run(4);
+    run(100);
+    const late = run(4);
+    const res = { type, msgs: posted.map((m) => m.type), hz: f0(head), bright: bright(head), hzLate: f0(late) };
+    if (how === 'afterslide') {
+      p.port.onmessage({ data: { type: 'noteOn', velocity: 100, frequency: 329.63 } });
+      const h3 = run(4);
+      Object.assign(res, { hz3: f0(h3), bright3: bright(h3) });
+    }
+    console.log(JSON.stringify(res));
+    process.exit(0);
+  }
   if (mode === 'pink') {
     // Level: centre pink noise high-passed at 20 Hz, -18 dBFS RMS, 4 s; the
     // gain over the second half, overall and at 63 Hz (two band-pass
