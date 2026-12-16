@@ -153,7 +153,7 @@ self.onmessage = (e: MessageEvent<TrackerWorkerMsg>) => {
       break;
 
     case 'patterns':
-      patterns = msg.patterns;
+      if (msg.patterns) patterns = msg.patterns;
       currentPatternIndex = msg.currentPatternIndex;
       layoutHold.patterns(msg.awaitLayout, performance.now());
       dirty = true;

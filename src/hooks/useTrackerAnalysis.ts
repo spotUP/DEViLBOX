@@ -9,7 +9,7 @@
  * 5. Handles song changes (cancels pending analysis)
  */
 
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useMemo, useRef, useCallback } from 'react';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { heldModuleBytes } from '@/engine/formatFileDataFields';
@@ -93,9 +93,10 @@ export function useTrackerAnalysis(): void {
   
   // Compute hash - use file data if available, otherwise use editor mode + song title as key
   // Return null if we don't have enough info to identify the song
-  const fileHash = rawFileData 
+  // Memoised: hashing the whole module on every render cost about 10 ms per pattern change during playback.
+  const fileHash = useMemo(() => rawFileData
     ? computeContentHash(rawFileData)
-    : (songTitle && songTitle !== 'Untitled' ? `${editorMode}-${songTitle}` : null);
+    : (songTitle && songTitle !== 'Untitled' ? `${editorMode}-${songTitle}` : null), [rawFileData, songTitle, editorMode]);
   
   // Handle capture completion
   const handleCaptureComplete = useCallback(async (audio: CapturedAudio) => {

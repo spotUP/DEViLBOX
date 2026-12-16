@@ -24,6 +24,10 @@ export function feedWorkerFromTracker(
 ): boolean {
   if (s.patterns === prev.patterns && s.currentPatternIndex === prev.currentPatternIndex) return false;
   const awaitLayout = layoutInputsChanged(prev, s);
-  post({ type: 'patterns', patterns: snapshotPatterns(), currentPatternIndex: s.currentPatternIndex, awaitLayout });
+  // Only the current pattern moved (every pattern change while playing): the worker already holds these
+  // patterns. Re-posting them structured-cloned the whole song on both threads (measured 60 ms of a 132 ms
+  // main-thread task per pattern change on an 80-pattern 28-channel song, the grid frozen meanwhile).
+  if (s.patterns === prev.patterns) post({ type: 'patterns', currentPatternIndex: s.currentPatternIndex, awaitLayout });
+  else post({ type: 'patterns', patterns: snapshotPatterns(), currentPatternIndex: s.currentPatternIndex, awaitLayout });
   return awaitLayout;
 }

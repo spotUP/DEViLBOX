@@ -222,7 +222,8 @@ export type TrackerWorkerMsg =
     }
   | {
       type: 'patterns';
-      patterns: PatternSnapshot[];
+      /** Absent when only currentPatternIndex changed: the worker keeps the patterns it has. */
+      patterns?: PatternSnapshot[];
       currentPatternIndex: number;
       /** The channel layout of these patterns follows: keep the old picture until it arrives (layoutHold.ts). */
       awaitLayout?: boolean;
