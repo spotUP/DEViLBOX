@@ -20,6 +20,8 @@ export interface VoiceState {
   isFilterEnvelope: boolean;
   lastCutoff: number;
   lastResonance: number;
+  /** Per-channel chain input a per-voice clone (Sampler/Player) feeds; that chain's output is this voice's source. */
+  chainInput?: Tone.ToneAudioNode;
   nodes: {
     gain: Tone.Gain;
     filter: Tone.Filter | AudioWorkletNode;

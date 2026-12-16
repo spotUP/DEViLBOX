@@ -117,9 +117,9 @@ export function connectChainOutput(
   const instrumentId = key >>> 16;
   const channelIndex = ctx.channelFromKey(key);
   if (!isNative && isTrackerChannel(channelIndex)) {
-    const instrument = ctx.instruments.get(key);
+    const instrument = ctx.instruments.get(key) ?? cloneInputs.get(ctx.instrumentEffectChains)?.get(key)?.input;
     for (const voice of ctx.activeVoices.get(channelIndex) ?? []) {
-      if (voice.instrument === instrument) attachVoiceSource(voice, output);
+      if (voice.instrument === instrument || voice.chainInput === instrument) attachVoiceSource(voice, output);
     }
   } else {
     const dest = ctx.getInstrumentOutputDestination(instrumentId, isNative, channelIndex);
@@ -130,6 +130,46 @@ export function connectChainOutput(
 }
 
 const rebuildQueues = new WeakMap<object, Map<number, Promise<void>>>();
+
+type CloneInput = { input: Tone.Gain; owner: object };
+// Per (instrument, channel) chain inputs for per-voice clones, keyed by the stable chain map.
+const cloneInputs = new WeakMap<object, Map<number, CloneInput>>();
+
+/**
+ * Chain input for per-voice clones (Sampler/Player) of `owner` on one tracker
+ * channel. A clone is not the instrument instance, so the instance's chain
+ * never hears it; clones instead feed this Gain, which owns its own effect
+ * chain under the per-channel key. The chain output reaches the voices
+ * through connectChainOutput (matched by voice.chainInput).
+ * shortcut: voices on one channel share the chain output, so during an NNA or
+ * release overlap each voice gain also carries the other clone; a per-voice
+ * chain would fix that at the cost of one effect set per note.
+ */
+export function cloneChainInput(
+  ctx: InstrumentEffectsContext,
+  key: number,
+  owner: object,
+  effects: EffectConfig[],
+): Tone.Gain {
+  let inputs = cloneInputs.get(ctx.instrumentEffectChains);
+  if (!inputs) { inputs = new Map(); cloneInputs.set(ctx.instrumentEffectChains, inputs); }
+  const old = inputs.get(key);
+  if (old && old.owner === owner) return old.input;
+  const input = new Tone.Gain(1);
+  inputs.set(key, { input, owner });
+  // The instance was replaced: the new input takes over the key's chain, then the old one goes.
+  void buildInstrumentEffectChain(ctx, key, effects, input).finally(() => old?.input.dispose());
+  return input;
+}
+
+/** Keys of clone chain inputs built for an instrument id. */
+function cloneInputsOf(ctx: InstrumentEffectsContext, instrumentId: number): Array<[number, Tone.Gain]> {
+  const out: Array<[number, Tone.Gain]> = [];
+  for (const [key, { input }] of cloneInputs.get(ctx.instrumentEffectChains) ?? []) {
+    if ((key >> 16) === instrumentId) out.push([key, input]);
+  }
+  return out;
+}
 
 type EffectTap = { pre: AnalyserNode; post: AnalyserNode; untap: () => void };
 // Pre/post scope taps per instrument effect, keyed like instrumentEffectNodes (a stable Map, so it owns the lookup).
@@ -354,6 +394,10 @@ export async function rebuildInstrumentEffects(
 
     // Build new effect chain (await for neural effects)
     await buildInstrumentEffectChain(ctx, key, effects, instrument);
+  }
+  // Per-channel chains fed by per-voice clones (Sampler/Player on tracker channels).
+  for (const [key, input] of cloneInputsOf(ctx, instrumentId)) {
+    await buildInstrumentEffectChain(ctx, key, effects, input);
   }
   console.log('[ToneEngine] rebuildInstrumentEffects: effect chain built for', keys.length, 'instance(s)');
 }

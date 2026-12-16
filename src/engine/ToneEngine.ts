@@ -180,6 +180,7 @@ import {
   disposeInstrumentEffectChain as _disposeInstrumentEffectChain,
   clearConnectedNativeOutputs,
   attachVoiceSource,
+  cloneChainInput as _cloneChainInput,
   getInstrumentEffectAnalysers,
 } from './tone/InstrumentEffectsChain';
 import { connectAudio } from './tone/connectAudio';
@@ -209,6 +210,7 @@ interface VoiceState {
   isFilterEnvelope: boolean;
   lastCutoff: number;
   lastResonance: number;
+  chainInput?: Tone.ToneAudioNode;
   nodes: {
     gain: Tone.Gain;
     filter: Tone.Filter | AudioWorkletNode;
@@ -1991,10 +1993,26 @@ export class ToneEngine {
    * stay in the strip path); otherwise the voice node itself (per-voice
    * Player/Synth clones, shared instances, or a chain still being built).
    */
-  private voiceSource(instrumentId: number, channelIndex: number, voiceNode: Tone.ToneAudioNode): Tone.ToneAudioNode {
+  private voiceSource(
+    instrumentId: number,
+    channelIndex: number,
+    voiceNode: Tone.ToneAudioNode,
+    owner: Tone.ToneAudioNode | DevilboxSynth,
+    config: InstrumentConfig,
+    voice: VoiceState,
+  ): Tone.ToneAudioNode {
     const key = this.getInstrumentKey(instrumentId, channelIndex);
-    if (this.instruments.get(key) !== voiceNode) return voiceNode;
-    return this.instrumentEffectChains.get(key)?.output ?? voiceNode;
+    const chainOutput = this.instrumentEffectChains.get(key)?.output;
+    if (this.instruments.get(key) === voiceNode) return chainOutput ?? voiceNode;
+    // Per-voice clone of a shared instance (Sampler/Player): feed the channel's clone chain
+    // so instrument effects stay audible on tracker channels.
+    if (voiceNode !== owner && !this.instruments.has(key) && config.effects?.some((fx) => fx.enabled)) {
+      const input = _cloneChainInput(this._instrFxCtx, key, owner, config.effects);
+      voiceNode.connect(input);
+      voice.chainInput = input;
+      return chainOutput ?? input;
+    }
+    return voiceNode;
   }
 
   /**
@@ -4207,9 +4225,9 @@ export class ToneEngine {
         (voiceNode as Tone.Player).loop = playerInst.loop;
         (voiceNode as Tone.Player).loopStart = playerInst.loopStart;
         (voiceNode as Tone.Player).loopEnd = playerInst.loopEnd;
-      } else if (config.synthType === 'Synth') {
-        voiceNode = new Tone.Synth((instrument as Tone.Synth).get());
       } else {
+        // Synth included: its per-channel instance owns the channel's effect chain
+        // (a per-voice Tone.Synth clone would bypass it).
         voiceNode = instrument; // Fallback for specialized synths (mono synths like FurnaceSynth)
       }
 
@@ -4233,7 +4251,7 @@ export class ToneEngine {
         try {
           const voice = this.createVoice(channelIndex, voiceNode, note, config);
           if (!isDevilboxSynth(voiceNode)) {
-            attachVoiceSource(voice, this.voiceSource(instrumentId, channelIndex, voiceNode));
+            attachVoiceSource(voice, this.voiceSource(instrumentId, channelIndex, voiceNode, instrument, config, voice));
           }
           // DevilboxSynths: audio flows via buildInstrumentEffectChain → channel synth lane
           voices.push(voice);
