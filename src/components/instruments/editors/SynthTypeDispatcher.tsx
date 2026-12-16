@@ -59,6 +59,7 @@ import { DEFAULT_MDA_DX10, type MdaDX10Config } from '@engine/mda-dx10/MdaDX10Sy
 import { DEFAULT_BRAIDS, type BraidsConfig } from '@engine/braids/BraidsSynth';
 import { DEFAULT_LACE, type LaceConfig } from '@engine/lace/LaceSynth';
 import { DEFAULT_TULLE, type TulleConfig } from '@engine/tulle/TulleSynth';
+import { DEFAULT_BASS303, type Bass303Config } from '@engine/bass303/Bass303Synth';
 import { DEFAULT_CHORDISM, type ChordismConfig } from '@engine/chordism/chordismParams';
 import { DEFAULT_MONK, type MonkConfig } from '@engine/monk/monkParams';
 import { DEFAULT_FM1DUB, type Fm1DubConfig } from '@engine/fm1dub/fm1dubParams';
@@ -141,6 +142,7 @@ const MdaDX10Controls = lazy(() => import('../controls/MdaDX10Controls').then(m 
 const BraidsControls = lazy(() => import('../controls/BraidsControls').then(m => ({ default: m.BraidsControls })));
 const LaceControls = lazy(() => import('../controls/LaceControls').then(m => ({ default: m.LaceControls })));
 const TulleControls = lazy(() => import('../controls/TulleControls').then(m => ({ default: m.TulleControls })));
+const Bass303Controls = lazy(() => import('../controls/Bass303Controls').then(m => ({ default: m.Bass303Controls })));
 const Fm1AmbControls = lazy(() => import('../controls/Fm1AmbControls').then(m => ({ default: m.Fm1AmbControls })));
 const Fm1DubControls = lazy(() => import('../controls/Fm1DubControls').then(m => ({ default: m.Fm1DubControls })));
 const DubplateControls = lazy(() => import('../controls/DubplateControls').then(m => ({ default: m.DubplateControls })));
@@ -251,7 +253,7 @@ const WavetableListEditor = lazy(() => import('./WavetableEditor').then(m => ({ 
 
 
 // Types
-export type EditorMode = 'generic' | 'layout' | 'tb303' | 'furnace' | 'buzzmachine' | 'sample' | 'dubsiren' | 'spacelaser' | 'granular' | 'v2' | 'sam' | 'narrator' | 'pinktrombone' | 'dectalk' | 'synare' | 'rebirth303' | 'rebirth808' | 'rebirth909' | 'geonkick' | 'mame' | 'mamechip' | 'dexed' | 'obxd' | 'mdaEPiano' | 'mdaJX10' | 'mdaDX10' | 'braids' | 'lace' | 'tulle' | 'chordism' | 'monk' | 'fm1dub' | 'dubplate' | 'fm1amb' | 'toneAM' | 'raffo' | 'calfMono' | 'setbfree' | 'synthv1' | 'moniqueSynth' | 'vl1Synth' | 'talNoizeMaker' | 'aeolus' | 'fluidsynth' | 'sfizz' | 'zynaddsubfx' | 'wam' | 'tonewheelOrgan' | 'melodica' | 'vital' | 'odin2' | 'surge' | 'vstbridge' | 'harmonicsynth' | 'uproughsoftsynth' | 'modular' | 'sunvox-modular' | 'hively' | 'gtultra' | 'jamcracker' | 'sidfactory2' | 'soundmon' | 'medley' | 'sidmon' | 'digmug' | 'fc' | 'deltamusic1' | 'deltamusic2' | 'fred' | 'tfmx' | 'octamed' | 'sidmon1' | 'hippelcoso' | 'hippelst' | 'robhubbard' | 'steveturner' | 'davidwhittaker' | 'sonic-arranger' | 'jxs' | 'instereo2' | 'musicline' | 'supercollider' | 'wobblebass' | 'startrekker-am' | 'futureplayer' | 'symphonie' | 'xrns-synth' | 'sunvox-synth' | 'opl3' | 'ronklaren' | 'cheesecutter' | 'pretracker' | 'sawteeth' | 'fmplayer' | 'eupmini' | 'cinter4' | 'klystrack' | 'sonix' | 'wasm-param' | 'wasm-info';
+export type EditorMode = 'generic' | 'layout' | 'tb303' | 'furnace' | 'buzzmachine' | 'sample' | 'dubsiren' | 'spacelaser' | 'granular' | 'v2' | 'sam' | 'narrator' | 'pinktrombone' | 'dectalk' | 'synare' | 'rebirth303' | 'rebirth808' | 'rebirth909' | 'geonkick' | 'mame' | 'mamechip' | 'dexed' | 'obxd' | 'mdaEPiano' | 'mdaJX10' | 'mdaDX10' | 'braids' | 'lace' | 'tulle' | 'bass303' | 'chordism' | 'monk' | 'fm1dub' | 'dubplate' | 'fm1amb' | 'toneAM' | 'raffo' | 'calfMono' | 'setbfree' | 'synthv1' | 'moniqueSynth' | 'vl1Synth' | 'talNoizeMaker' | 'aeolus' | 'fluidsynth' | 'sfizz' | 'zynaddsubfx' | 'wam' | 'tonewheelOrgan' | 'melodica' | 'vital' | 'odin2' | 'surge' | 'vstbridge' | 'harmonicsynth' | 'uproughsoftsynth' | 'modular' | 'sunvox-modular' | 'hively' | 'gtultra' | 'jamcracker' | 'sidfactory2' | 'soundmon' | 'medley' | 'sidmon' | 'digmug' | 'fc' | 'deltamusic1' | 'deltamusic2' | 'fred' | 'tfmx' | 'octamed' | 'sidmon1' | 'hippelcoso' | 'hippelst' | 'robhubbard' | 'steveturner' | 'davidwhittaker' | 'sonic-arranger' | 'jxs' | 'instereo2' | 'musicline' | 'supercollider' | 'wobblebass' | 'startrekker-am' | 'futureplayer' | 'symphonie' | 'xrns-synth' | 'sunvox-synth' | 'opl3' | 'ronklaren' | 'cheesecutter' | 'pretracker' | 'sawteeth' | 'fmplayer' | 'eupmini' | 'cinter4' | 'klystrack' | 'sonix' | 'wasm-param' | 'wasm-info';
 
 export interface SynthTypeDispatcherProps {
   editorMode: EditorMode;
@@ -690,6 +692,11 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   const handleTulleChange = useCallback((updates: Partial<TulleConfig>) => {
     handleChange({ tulle: { ...DEFAULT_TULLE, ...instrument.tulle, ...updates } });
   }, [instrument.tulle, handleChange]);
+
+  // Handle Bass303 config updates
+  const handleBass303Change = useCallback((updates: Partial<Bass303Config>) => {
+    handleChange({ bass303: { ...DEFAULT_BASS303, ...instrument.bass303, ...updates } });
+  }, [instrument.bass303, handleChange]);
 
   // Handle DUB-1 config updates
   const handleFm1DubChange = useCallback((updates: Partial<Fm1DubConfig>) => {
@@ -3291,6 +3298,46 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
               <TulleControls
                 config={{ ...DEFAULT_TULLE, ...(instrument.tulle || {}) }}
                 onChange={handleTulleChange}
+              />
+            )}
+          </Suspense>
+        </div>
+      </div>
+    );
+  }
+
+  // ============================================================================
+  // BASS303 (acid voice)
+  // ============================================================================
+  if (editorMode === 'bass303') {
+    return (
+      <div className="synth-editor-container bg-dark-bg">
+        <EditorHeader
+          instrument={instrument}
+          onChange={handleChange}
+          vizMode={vizMode}
+          onVizModeChange={setVizMode}
+          showHelpButton={false}
+          onBake={handleBake}
+          onBakePro={handleBakePro}
+          onUnbake={handleUnbake}
+          isBaked={isBaked}
+          isBaking={isBaking}
+          customHeaderControls={hardwareToggle}
+        />
+        <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
+          <Suspense fallback={<LoadingControls />}>
+            {vibeHardware ? (
+              <HardwareUIWrapper
+                synthType={instrument.synthType}
+                parameters={(instrument.parameters || {}) as Record<string, number>}
+                onParamChange={() => undefined}
+                instrumentId={instrument.id}
+              />
+            ) : (
+              <Bass303Controls
+                config={{ ...DEFAULT_BASS303, ...(instrument.bass303 || {}) }}
+                onChange={handleBass303Change}
               />
             )}
           </Suspense>

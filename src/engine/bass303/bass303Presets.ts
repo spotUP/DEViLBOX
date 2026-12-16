@@ -40,3 +40,11 @@ export function bass303FromUpstream(p: Bass303Preset): Bass303Config {
     drive: k(p.drive[0]), driveType: p.drive[1] / 2, shaper: k(p.drive[2]),
   };
 }
+
+/** Index of the preset the config matches (every parameter but volume, which presets do not carry), or -1 when edited. */
+export function bass303PresetIndex(config: Bass303Config): number {
+  return BASS303_PRESETS.findIndex(p => {
+    const preset = bass303FromUpstream(p);
+    return (Object.keys(preset) as (keyof Bass303Config)[]).every(k => k === 'volume' || Math.abs(preset[k] - config[k]) < 1e-6);
+  });
+}

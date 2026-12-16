@@ -43,6 +43,8 @@ import { DEFAULT_BRAIDS } from '@/engine/braids/BraidsSynth';
 import { DEFAULT_LACE } from '@/engine/lace/LaceSynth';
 import { DEFAULT_TULLE, TULLE_SAMPLE_NAMES } from '@/engine/tulle/TulleSynth';
 import { TULLE_PRESETS } from '@/engine/tulle/tullePresets';
+import { DEFAULT_BASS303 } from '@/engine/bass303/Bass303Synth';
+import { BASS303_PRESETS, bass303FromUpstream } from '@/engine/bass303/bass303Presets';
 import { LACE_PRESETS } from '@/engine/lace/lacePresets';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { CHORDISM_PARAMS, DEFAULT_CHORDISM } from '@/engine/chordism/chordismParams';
@@ -61,7 +63,7 @@ const mount = (synthType: SynthType, extra: Partial<InstrumentConfig>) => {
 
 describe('open-firmware hardware UIs', () => {
   it('registers the open-firmware synths as hardware UI alternatives, knob panel first', () => {
-    for (const type of ['Chordism', 'Fm1Dub', 'Braids', 'Lace', 'Tulle', 'Fm1Amb', 'Monk'] as const) {
+    for (const type of ['Chordism', 'Fm1Dub', 'Braids', 'Lace', 'Tulle', 'Bass303', 'Fm1Amb', 'Monk'] as const) {
       expect(hasHardwareUI(type)).toBe(true);
       expect(hardwareUIIsDefault(type)).toBe(false);
     }
@@ -133,6 +135,7 @@ describe('open-firmware hardware UIs', () => {
       ['Braids', { braids: DEFAULT_BRAIDS }, 'BRAIDSMacro Oscillator'],
       ['Lace', { lace: DEFAULT_LACE }, 'LACEModal Resonator'],
       ['Tulle', { tulle: DEFAULT_TULLE }, 'TULLEGrain Synth'],
+      ['Bass303', { bass303: DEFAULT_BASS303 }, 'BASS303Acid Synth'],
       ['Monk', { monk: DEFAULT_MONK }, 'MONKVocal Synth'],
     ];
     for (const [type, extra, mark] of cases) {
@@ -146,7 +149,8 @@ describe('open-firmware hardware UIs', () => {
   it('every open-firmware synth draws the Full, Rack and Display views, and the Editor view leaves the panel as Full', async () => {
     const cases: [SynthType, Partial<InstrumentConfig>][] = [
       ['Fm1Dub', { fm1dub: DEFAULT_FM1DUB }], ['Chordism', { chordism: DEFAULT_CHORDISM }],
-      ['Braids', { braids: DEFAULT_BRAIDS }], ['Lace', { lace: DEFAULT_LACE }], ['Tulle', { tulle: DEFAULT_TULLE }], ['Monk', { monk: DEFAULT_MONK }],
+      ['Braids', { braids: DEFAULT_BRAIDS }], ['Lace', { lace: DEFAULT_LACE }], ['Tulle', { tulle: DEFAULT_TULLE }], ['Bass303', { bass303: DEFAULT_BASS303 }],
+      ['Monk', { monk: DEFAULT_MONK }],
     ];
     for (const [type, extra] of cases) {
       const { container } = mount(type, extra);
@@ -222,6 +226,17 @@ describe('open-firmware hardware UIs', () => {
     expect(tulle().position).toBeCloseTo(DEFAULT_TULLE.position + 0.01);
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Algorithm Down' }));
     expect(tulle().sample).toBe(DEFAULT_TULLE.sample - 1);
+  });
+
+  it('Bass303: a panel knob writes instrument.bass303, the panel shows the upstream preset, and the algorithm jog flips the wave', () => {
+    const preset = bass303FromUpstream(BASS303_PRESETS[0]);
+    mount('Bass303', { bass303: preset });
+    const bass = () => useInstrumentStore.getState().instruments[0].bass303!;
+    expect(screen.getByTestId('fm1-screen').textContent).toContain(BASS303_PRESETS[0].name);
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Knob 2' }), { key: 'ArrowUp' });
+    expect(bass().resonance).toBeCloseTo(preset.resonance + 0.01);
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Algorithm Up' }));
+    expect(bass().wave).toBe(1 - preset.wave);
   });
 
   it('Tulle: the sample wraps both ways, from the last row to the first and back', () => {
