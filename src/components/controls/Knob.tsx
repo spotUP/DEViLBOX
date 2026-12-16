@@ -78,20 +78,22 @@ const propsNorm = (p: Pick<KnobProps, 'value' | 'displayValue' | 'min' | 'max' |
   return p.logarithmic ? logToLinear(c, p.min, p.max) : (c - p.min) / (p.max - p.min);
 };
 
-/** Fast-path knobs, per paramKey / imperativeSubscribe: the position last drawn, the last
- *  `value` prop seen, and keys whose new prop must be drawn. The memo skips a `value` prop
+/** Fast-path knobs (paramKey / imperativeSubscribe): the position last drawn, the last
+ *  `value` prop seen, and renders whose new prop must be drawn. The memo skips a `value` prop
  *  unless it changed AND differs from what is drawn, so a value set elsewhere (preset, undo,
  *  song load) still moves the knob, while a resting value under a live move does not.
- *  shortcut: two mounted knobs on one key share these entries; key them per instance if that case appears. */
-const fastPathShown = new Map<unknown, number>();
-const fastPathLastValue = new Map<unknown, number>();
-const fastPathNews = new Set<unknown>();
+ *  Keyed per instance by its last rendered props object (the memo's `prevProps` stays that
+ *  object across skipped renders), never by paramKey: two knobs on one key (tracker knob
+ *  panel + instrument editor) must each draw a value set elsewhere. */
+const fastPathShown = new WeakMap<object, number>();
+const fastPathLastValue = new WeakMap<object, number>();
+const fastPathNews = new WeakSet<object>();
 /** Half a byte step: a store that quantizes the live value (SID 303 names hold bytes) is not news. */
 const SHOWN_EPSILON = 0.003;
 
 // PERFORMANCE: Memoize Knob to prevent re-renders (30+ instances on TB-303 panel)
-export const Knob: React.FC<KnobProps> = React.memo(({
-  value,
+export const Knob: React.FC<KnobProps> = React.memo((props: KnobProps) => {
+  const {
   min,
   max,
   label,
@@ -112,10 +114,12 @@ export const Knob: React.FC<KnobProps> = React.memo(({
   hideValue = false,
   imperativeSubscribe,
   paramKey,
-}) => {
+  } = props;
   // Guard against undefined/NaN value prop (can happen if synth params aren't loaded yet)
-  const safeValue = (value == null || isNaN(value)) ? (min ?? 0) : value;
-  value = safeValue;
+  const value = (props.value == null || isNaN(props.value)) ? (min ?? 0) : props.value;
+  // The props object the memo will compare against next: this instance's fast-path key.
+  const propsRef = useRef(props);
+  propsRef.current = props;
 
   const knobRef = useRef<HTMLDivElement>(null);
   const indicatorRef = useRef<SVGLineElement>(null);
@@ -199,11 +203,12 @@ export const Knob: React.FC<KnobProps> = React.memo(({
   if (renderNorm !== renderedNormRef.current) {
     renderedNormRef.current = renderNorm;
     shownNormRef.current = renderNorm;
-    if (fastKey != null) fastPathShown.set(fastKey, renderNorm);
   }
+  // Carried to each new props object, so a live position survives a re-render for another prop.
+  if (fastKey != null) fastPathShown.set(props, shownNormRef.current);
   // A value set elsewhere can equal the last rendered one (the same preset after a drag): React
   // sees nothing to write, so the imperative writer draws it.
-  const valueNews = fastKey != null && fastPathNews.delete(fastKey);
+  const valueNews = fastKey != null && fastPathNews.delete(props);
   useLayoutEffect(() => {
     if (valueNews) updateDomRef.current?.(renderNorm, displayValue ?? value);
   });
@@ -576,7 +581,7 @@ export const Knob: React.FC<KnobProps> = React.memo(({
     const update = (norm01: number, value?: number) => {
       const safe = Math.max(0, Math.min(1, isNaN(norm01) ? 0 : norm01));
       shownNormRef.current = safe;
-      if (fastKey != null) fastPathShown.set(fastKey, safe);
+      if (fastKey != null) fastPathShown.set(propsRef.current, safe);
       const lo = minRef.current;
       const hi = maxRef.current;
       const v = value ?? (logarithmicRef.current ? linearToLog(safe, lo, hi) : lo + safe * (hi - lo));
@@ -620,7 +625,7 @@ export const Knob: React.FC<KnobProps> = React.memo(({
     }
     if (!subscribe) return;
     const off = subscribe(update);
-    return () => { off(); fastPathShown.delete(fastKey); fastPathLastValue.delete(fastKey); fastPathNews.delete(fastKey); };
+    return off;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [imperativeSubscribe, paramKey, radius, center, bipolar]);
 
@@ -896,11 +901,11 @@ export const Knob: React.FC<KnobProps> = React.memo(({
   const fastKey = nextProps.paramKey ?? nextProps.imperativeSubscribe;
   let valueStable = prevProps.value === nextProps.value;
   if (fastKey != null) {
-    const last = fastPathLastValue.has(fastKey) ? fastPathLastValue.get(fastKey) : prevProps.value;
-    fastPathLastValue.set(fastKey, nextProps.value);
+    const last = fastPathLastValue.has(prevProps) ? fastPathLastValue.get(prevProps) : prevProps.value;
+    fastPathLastValue.set(prevProps, nextProps.value);
     valueStable = nextProps.value === last
-      || Math.abs(propsNorm(nextProps) - (fastPathShown.get(fastKey) ?? propsNorm(prevProps))) < SHOWN_EPSILON;
-    if (!valueStable) fastPathNews.add(fastKey);
+      || Math.abs(propsNorm(nextProps) - (fastPathShown.get(prevProps) ?? propsNorm(prevProps))) < SHOWN_EPSILON;
+    if (!valueStable) fastPathNews.add(nextProps);
   }
   return (
     valueStable &&

@@ -55,3 +55,33 @@ describe('fast-path knob follows a value set elsewhere', () => {
     expect(readout(container)).toBe('0.3');
   });
 });
+
+/**
+ * "the knobs are never turned during the 303 demo in the tour" (2026-12-16).
+ *
+ * The tour expands the tracker knob panel AND opens the instrument editor: two
+ * JC303 panels, so two knobs on paramKey "cutoff". The memo state was keyed by
+ * paramKey, so the first knob consumed the news and the visible one skipped it.
+ */
+let tourSweep: (v: number) => void = () => {};
+function TwoPanels() {
+  const [v, setV] = useState(0.5);
+  useEffect(() => { tourSweep = setV; }, []);
+  return (
+    <>
+      <div data-panel="tracker"><Knob label="Cutoff" value={v} min={0} max={1} onChange={setV} paramKey="test.shared" /></div>
+      <div data-panel="editor"><Knob label="Cutoff" value={v} min={0} max={1} onChange={setV} paramKey="test.shared" /></div>
+    </>
+  );
+}
+
+describe('two mounted knobs on one paramKey', () => {
+  it('a store write moves both knobs', () => {
+    const { container } = render(<TwoPanels />);
+    for (const v of [0.3, 0.7, 0.9]) {
+      act(() => tourSweep(v));
+      expect(readout(container.querySelector('[data-panel="tracker"]') as HTMLElement)).toBe(String(v));
+      expect(readout(container.querySelector('[data-panel="editor"]') as HTMLElement)).toBe(String(v));
+    }
+  });
+});

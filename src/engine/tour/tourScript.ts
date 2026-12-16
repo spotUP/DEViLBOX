@@ -8,6 +8,7 @@
 
 import { useUIStore } from '@/stores/useUIStore';
 import { useSpeechActivityStore } from '@/stores/useSpeechActivityStore';
+import type { TB303Config } from '@typedefs/instrument';
 
 export interface TourStep {
   id: string;
@@ -135,6 +136,9 @@ async function createAndSelectInstrument(
     return null;
   }
 }
+
+/** The 303 filter knobs as the song had them before the acid-tweak sweep; acid-stop restores them. */
+let acidTweakOriginal: { filter: TB303Config['filter']; filterEnvelope: TB303Config['filterEnvelope'] } | null = null;
 
 /** Open the instrument editor modal */
 async function openInstrumentEditor(instrumentId?: number): Promise<void> {
@@ -791,6 +795,7 @@ export const TOUR_SCRIPT: TourStep[] = [
       const inst = useInstrumentStore.getState().instruments.find(i => i.synthType === 'TB303');
       if (!inst) return;
       const id = inst.id;
+      if (inst.tb303) acidTweakOriginal = { filter: inst.tb303.filter, filterEnvelope: inst.tb303.filterEnvelope };
 
       // Get the live DB303Synth instance for direct parameter control
       const engine = getToneEngine();
@@ -884,19 +889,15 @@ export const TOUR_SCRIPT: TourStep[] = [
       const { useAudioStore } = await import('@/stores/useAudioStore');
       const masterFx = useAudioStore.getState().masterEffects;
       masterFx.forEach(fx => useAudioStore.getState().removeMasterEffect(fx.id));
-      // Reset 303 to defaults
+      // Put the 303 knobs back where the song had them before the sweep
       const { useInstrumentStore } = await import('@/stores/useInstrumentStore');
       const inst = useInstrumentStore.getState().instruments.find(i => i.synthType === 'TB303');
-      if (inst?.tb303) {
-        const tb = inst.tb303;
+      if (inst?.tb303 && acidTweakOriginal) {
         useInstrumentStore.getState().updateInstrument(inst.id, {
-          tb303: {
-            ...tb,
-            filter: { ...tb.filter, cutoff: 0.5, resonance: 0.5 },
-            filterEnvelope: { ...tb.filterEnvelope, envMod: 0.5, decay: 0.5 },
-          },
+          tb303: { ...inst.tb303, ...acidTweakOriginal },
         });
       }
+      acidTweakOriginal = null;
     },
     postDelay: 2000,
   },
