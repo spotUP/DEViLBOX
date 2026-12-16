@@ -33,8 +33,8 @@ Tick each doc with its commit hash.
 - [x] dss/DSS.Doc.txt (dss) rewritten (install, sampler, Hz gadget marked not available) 38b0580183
 - [x] dtm_204/digital-tracker-2.04.txt (dtm_204) no change: pure file spec, grep for menu/click/press/install found no program instructions
 - [x] dtm_pt/digital-tracker.txt (dtm_pt) no change: pure file spec, grep for menu/click/press/install found no program instructions
-- [ ] earAche/EarAche.doc.txt (earAche)
-- [ ] earAche/EarAcheTips.doc.txt (earAche)
+- [x] earAche/EarAche.doc.txt (earAche) rewritten for DEViLBOX
+- [x] earAche/EarAcheTips.doc.txt (earAche) rewritten for DEViLBOX
 - [ ] faceTheMusic/INHALT.txt (faceTheMusic)
 - [ ] faceTheMusic/NEUHEITEN.txt (faceTheMusic)
 - [x] far/Farandole Composer (.far).txt (far) no change: pure file spec, grep for menu/click/press/install/load/save found no program instructions
