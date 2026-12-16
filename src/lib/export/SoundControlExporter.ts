@@ -36,6 +36,7 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { editedCells } from '@/lib/song/gridBaseline';
 import { exportLoopPoints } from './exportLoopPoints';
+import { xmToSc40Note } from '@/engine/uade/encoders/SoundControlEncoder';
 
 // ── Binary write helpers ────────────────────────────────────────────────────
 
@@ -63,18 +64,6 @@ function writeS16BE(buf: Uint8Array, off: number, val: number): void {
 }
 
 // ── Note encoding ───────────────────────────────────────────────────────────
-
-/**
- * Reverse of sc40NoteToXm from the parser.
- * Parser: xmNote = idx + 13 (where idx is 0-based period table index)
- * SC 4.0 note byte = idx + 1 (1-based), 0 = no note.
- */
-function xmToSc40Note(xmNote: number): number {
-  if (xmNote === 0 || xmNote === 97) return 0;
-  const idx = xmNote - 13; // 0-based index
-  if (idx < 0 || idx >= 36) return 0;
-  return idx + 1; // 1-based
-}
 
 // ── Sample extraction ───────────────────────────────────────────────────────
 
@@ -160,7 +149,10 @@ export async function exportSoundControl(
         continue;
       }
       // Byte 1 is the event's duration: the grid does not show it, so an edit keeps the module's own byte.
-      out.set(layout.encodeCell(cell, out.slice(at, at + layout.bytesPerCell)), at);
+      const event = layout.encodeCell(cell, out.slice(at, at + layout.bytesPerCell));
+      // A note byte of 0 is the player's wait marker: a note the format cannot hold is reported, never written as a wait.
+      if ((cell.note ?? 0) > 0 && event[0] === 0) { warnings.push(`pattern ${pattern} voice ${channel + 1} row ${row}: note ${cell.note} is outside the format's range; not written`); continue; }
+      out.set(event, at);
     }
     // Notes on rows that are ticks of a wait (G5): each split moves what follows, so the module is parsed again after every one.
     const { parseSoundControlFile } = await import('@/lib/import/formats/SoundControlParser');
@@ -256,6 +248,7 @@ export async function exportSoundControl(
 
         // Note event: 4 bytes
         const scNote = xmToSc40Note(note);
+        if (note > 0 && note !== 97 && scNote === 0) warnings.push(`row ${row} voice ${ch + 1}: note ${note} is outside the format's range (C-0..B-4)`);
         // Instrument: XM is 1-based, SC is 0-based
         const scInstr = instr > 0 ? instr - 1 : 0;
         eventBytes.push(

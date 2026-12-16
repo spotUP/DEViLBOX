@@ -19,6 +19,7 @@
 
 import type { TrackerCell } from '@/types';
 import { registerPatternEncoder } from '../UADEPatternEncoder';
+import { periodToNote } from '@/lib/amiga/periodNotes';
 
 /**
  * Byte-exact carrier restore. SoundControlParser.decodeCell stashes the exact 4 source
@@ -46,14 +47,29 @@ function scSampleNumber(instrument: number | undefined): number {
 }
 
 /**
- * Reverse of sc40NoteToXm: XM note → SC 4.0+ period table index (1-based).
- * sc40NoteToXm does: idx + 13 → xmNote (SoundControlParser), so reverse: xmNote - 13 + 1 = xmNote - 12
+ * Sound Control 4.0/5.0 note byte <-> grid note, measured from the replayer (NostalgicPlayer
+ * SoundControl40_50Player.cs): the byte is octave<<4 | semitone, the voice plays
+ * periods[semitone + octave * 12], and periods[] is BasePeriod[0..11] >> (2..9) per octave, 96 entries
+ * (indices 96-127 are 0: silent). The grid note is periodToNote of that period (856 = C-1). Indices below 36
+ * lie under C-0 and show as C-0; their bytes ride in the byte carriers.
  */
+const SC40_BASE_PERIOD = [0xd600, 0xca00, 0xbe80, 0xb400, 0xa980, 0xa000, 0x9700, 0x8e80, 0x8680, 0x7f00, 0x7800, 0x7100];
+
+function sc40NoteToXm(noteByte: number): number {
+  if (noteByte === 0) return 0;
+  const n = (noteByte & 0x0f) + (noteByte >> 4) * 12;
+  if (n >= 96) return 0;
+  return periodToNote(SC40_BASE_PERIOD[n % 12] >> (2 + Math.floor(n / 12)));
+}
+
+/** Grid note -> SC 4.0+ note byte; 0 for a note the format cannot play (above B-4, note 60). */
 function xmToSc40Note(xmNote: number): number {
-  if (xmNote === 0) return 0;
-  const idx = xmNote - 13;
-  if (idx < 0 || idx >= 36) return 0;
-  return idx + 1; // 1-based index
+  if (xmNote <= 0) return 0;
+  for (let n = 95; n >= 0; n--) {
+    const b = ((n / 12) << 4) | (n % 12);
+    if (sc40NoteToXm(b) === xmNote) return b;
+  }
+  return 0;
 }
 
 /**
@@ -102,4 +118,4 @@ function encodeSoundControl3xCell(cell: TrackerCell, stored?: Uint8Array): Uint8
 // Register the 4.0+ encoder as default (most common)
 registerPatternEncoder('soundControl', () => encodeSoundControl40Cell);
 
-export { encodeSoundControl40Cell, encodeSoundControl3xCell, xmToSc40Note, xmToSc3xNote };
+export { encodeSoundControl40Cell, encodeSoundControl3xCell, xmToSc40Note, sc40NoteToXm, xmToSc3xNote };

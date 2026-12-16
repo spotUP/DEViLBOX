@@ -52,7 +52,7 @@
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
-import { encodeSoundControl40Cell, encodeSoundControl3xCell } from '@/engine/uade/encoders/SoundControlEncoder';
+import { encodeSoundControl40Cell, encodeSoundControl3xCell, sc40NoteToXm, xmToSc40Note } from '@/engine/uade/encoders/SoundControlEncoder';
 import type { Pattern, TrackerCell, InstrumentConfig } from '@/types';
 import { createSamplerInstrument } from './AmigaUtils';
 import { soundControlSplitWait, soundControlAppendNote } from './soundControlEdits';
@@ -89,22 +89,6 @@ function periodToFreq(period: number): number {
   return Math.round(PAL_CLOCK / (2 * period));
 }
 
-// Sound Control period table from internal structures
-// Player 3.0 has 8 octaves × 10 notes, Player 4.0/5.0 uses a standard period table.
-// BasePeriod from Tables.cs: [0xd600, 0xca00, 0xbe80, 0xb400, 0xa980, 0xa000,
-//                             0x9700, 0x8e80, 0x8680, 0x7f00, 0x7800, 0x7100,
-//                             0x6b00, 0x0000, 0x0000, 0x0000]
-// The period table is built per octave: period = basePeriod[noteInOctave] >> octave
-// Standard Amiga period table (3 octaves, 12 notes each):
-const SC_PERIOD_TABLE: number[] = [
-  // Octave 1
-  856, 808, 762, 720, 678, 640, 604, 570, 538, 508, 480, 453,
-  // Octave 2
-  428, 404, 381, 360, 339, 320, 302, 285, 269, 254, 240, 226,
-  // Octave 3
-  214, 202, 190, 180, 170, 160, 151, 143, 135, 127, 120, 113,
-];
-
 /**
  * Convert Sound Control note byte to XM note number.
  * Format 3.x: hi-nibble = octave (1-8), lo-nibble = note (0-9), 0=empty
@@ -120,16 +104,6 @@ function sc3xNoteToXm(noteByte: number): number {
   const semitone = Math.round((noteInOct / 10) * 12);
   const xmNote = (octave - 1) * 12 + semitone + 13; // +13 to start at C-1 (XM note 13)
   return Math.max(1, Math.min(96, xmNote));
-}
-
-function sc40NoteToXm(noteIndex: number): number {
-  if (noteIndex === 0) return 0;
-  const idx = noteIndex - 1;
-  if (idx < SC_PERIOD_TABLE.length) {
-    // Map period table index to XM note
-    return Math.max(1, Math.min(96, idx + 13));
-  }
-  return Math.max(1, Math.min(96, noteIndex));
 }
 
 // ── Format Identification ──────────────────────────────────────────────────
@@ -522,6 +496,11 @@ export function parseSoundControlFile(bytes: Uint8Array, filename: string): Trac
     patternDataFileOffset: tracksBase, // tracks section starts at offset 64
     bytesPerCell: 4,
     encodeOverStored: true, // byte 1 (duration) is not in the grid: edits keep the stored byte
+    // SC 4.0+ plays C-0..B-4 only (a 96-entry period table): the grid refuses a note the module cannot hold.
+    ...(is40orHigher ? {
+      storeNote: (_p: number, _r: number, _c: number, note: number) => (xmToSc40Note(note) ? { note } : null),
+      playedNote: (_p: number, _r: number, _c: number, stored: Partial<TrackerCell>) => stored.note ?? null,
+    } : {}),
     rowsPerPattern: 64, // nominal (actual varies per track)
     numChannels,
     numPatterns: trackerPatterns.length,
