@@ -489,6 +489,9 @@ EMSCRIPTEN_KEEPALIVE
 int gt_export_ex(int format, int loadAddr, int zeroPage, unsigned char* outBuf, int maxLen) {
     if (editorInfo.maxSIDChannels == 0) editorInfo.maxSIDChannels = 3;
     if (editorInfo.adparam == 0) editorInfo.adparam = 0x0f00;
+    /* The header names the chip the song plays on here: the toolbar / "8580" tag choice never reached editorInfo,
+     * so every export said 6581. */
+    editorInfo.sidmodel = gt_sid_model ? 1 : 0;
     /* Pulse and realtime optimization stay the song's own (settings block, or off): gplay.c honours the same
      * flags, so forcing them on here made the .sid hold vibrato and skip pulse on tick 0 where the editor
      * does not, and left the editor playing that way after the export. */
