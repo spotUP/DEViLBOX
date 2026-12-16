@@ -1097,17 +1097,7 @@ export async function startNativeEngines(
         cc.writeBytes(offset.afterInit.map((w) => w.addr), offset.afterInit.map((w) => w.value));
       }
 
-      // Enable ASID/WebUSB hardware output if setting is on
-      const { useSettingsStore } = await import('@stores/useSettingsStore');
-      if (useSettingsStore.getState().sidHardwareMode !== 'off') {
-        const { getSIDHardwareManager } = await import('@/lib/sid/SIDHardwareManager');
-        const mgr = getSIDHardwareManager();
-        cc.enableAsid((diffs) => {
-          for (let i = 0; i < diffs.length; i += 2) {
-            mgr.writeRegister(0, diffs[i], diffs[i + 1]);
-          }
-        });
-      }
+      // SID Hardware Output: CheeseCutterEngine follows it itself (followSIDHardware).
 
       console.log('[NativeEngineRouting] CheeseCutterEngine loaded & playing, multiplier:', mult);
     } catch (err) {

@@ -15,15 +15,14 @@
  * Mapping: thoughts/spot/cc-layout-original-2026-12-13.md
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect } from 'react';
 import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
 import { CC_COLUMNS } from './cheeseCutterAdapter';
 import { useCheeseCutterFormatData } from './useCheeseCutterFormatData';
 import { useCheeseCutterStore } from '@/stores/useCheeseCutterStore';
 import { showFormatStoreCursor } from '@/components/tracker/formatKeyboard';
 import { useCheeseCutterKeyboardHandler } from './CheeseCutterKeyboardHandler';
-import { useCheeseCutterEngine, useCheeseCutterLiveSync } from '@/hooks/useCheeseCutterEngine';
-import { SIDHardwareToggle } from '@/components/common/SIDHardwareToggle';
+import { useCheeseCutterLiveSync } from '@/hooks/useCheeseCutterEngine';
 import { CCOrderMatrix } from './CCOrderMatrix';
 import { CheeseCutterControls } from '@/components/instruments/controls/CheeseCutterControls';
 import { Button } from '@/components/ui/Button';
@@ -62,29 +61,6 @@ export const CheeseCutterView: React.FC = () => {
   useEffect(() => useCheeseCutterStore.subscribe((s, prev) => { if (s.cursor !== prev.cursor) showFormatStoreCursor(s.cursor); }), []);
   useCheeseCutterLiveSync();
 
-  // Hardware SID output bridge
-  const { engine: ccEngine } = useCheeseCutterEngine();
-  const [hwBridgeEnabled, setHwBridgeEnabled] = useState(false);
-  const [hwWriteCount, setHwWriteCount] = useState(0);
-
-  useEffect(() => {
-    if (!ccEngine) return;
-    const unsub = ccEngine.onHardwareChange(setHwBridgeEnabled);
-    setHwBridgeEnabled(ccEngine.isHardwareOutputEnabled);
-    return unsub;
-  }, [ccEngine]);
-
-  useEffect(() => {
-    if (!hwBridgeEnabled) { setHwWriteCount(0); return; }
-    const interval = setInterval(async () => {
-      const { getSIDHardwareManager } = await import('@/lib/sid/SIDHardwareManager');
-      setHwWriteCount(getSIDHardwareManager().writeCount);
-    }, 500);
-    return () => clearInterval(interval);
-  }, [hwBridgeEnabled]);
-
-  const handleHwEnable = useCallback(() => { ccEngine?.enableHardwareOutput(); }, [ccEngine]);
-  const handleHwDisable = useCallback(() => { ccEngine?.disableHardwareOutput(); }, [ccEngine]);
 
   const maxOlLen = Math.max(1, ...trackLists.map(tl => tl.length));
 
@@ -126,13 +102,6 @@ export const CheeseCutterView: React.FC = () => {
             </span>
           </>
         )}
-        <SIDHardwareToggle
-          bridgeEnabled={hwBridgeEnabled}
-          onEnable={handleHwEnable}
-          onDisable={handleHwDisable}
-          writeCount={hwWriteCount}
-        />
-        <span className="text-dark-border">|</span>
         <Button variant="default" size="sm"
           onClick={handlePrevPos}
           disabled={orderCursor <= 0}

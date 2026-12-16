@@ -83,6 +83,8 @@ export class C64SIDEngine {
   private hwListeners = new Set<HardwareChangeCallback>();
   /** The register dump the hardware bridge runs after each audio-process callback (null = bridge off). */
   private hwProcess: (() => void) | null = null;
+  /** Unsubscribes the SID Hardware Output follower set up in init. */
+  private unsubscribeHardware: (() => void) | null = null;
   private readonly meterFeed = new ChannelMeterFeed();
   /** Scope slices held until they are heard (tapVoices); cleared on stop. */
   private readonly scopeTimers = new Set<ReturnType<typeof setTimeout>>();
@@ -227,6 +229,13 @@ export class C64SIDEngine {
     this.unsubscribeChipModel?.();
     this.unsubscribeChipModel = useSettingsStore.subscribe((state, prev) => {
       if (state.sidChipModel !== prev.sidChipModel) this.engine?.setChipModel(sidPlaybackModel(this.autoModelInfo(), state.sidChipModel));
+    });
+
+    // Every C64SIDEngine (editor host .sid, SF2, SID-Wizard, preview) follows SID Hardware Output.
+    this.unsubscribeHardware?.();
+    const { followSIDHardware } = await import('@/lib/sid/followSIDHardware');
+    this.unsubscribeHardware = followSIDHardware((on) => {
+      void (on ? this.enableHardwareOutput() : this.disableHardwareOutput());
     });
   }
 
@@ -788,10 +797,8 @@ export class C64SIDEngine {
 
   async enableHardwareOutput(): Promise<void> {
     if (this.hwEnabled) return;
-    if (this.engineType === 'jssid') {
-      console.log('[C64SIDEngine HW] jsSID has its own WebUSB bridge — skipping register-dump bridge');
-      return;
-    }
+    // jsSID and USBSID-Player write the board themselves.
+    if (this.engineType === 'jssid' || this.engineType === 'usplayer') return;
     this.hwEnabled = true;
 
     const { getSIDHardwareManager } = await import('@/lib/sid/SIDHardwareManager');
@@ -852,6 +859,9 @@ export class C64SIDEngine {
     this.scopeTimers.clear();
     this.unsubscribeChipModel?.();
     this.unsubscribeChipModel = null;
+    this.unsubscribeHardware?.();
+    this.unsubscribeHardware = null;
+    void this.disableHardwareOutput();
     this.disconnectDubSend();
     if (this.engine) {
       this.engine.dispose();

@@ -12,6 +12,8 @@ import { preprocessEmscriptenJS } from '../mame/mame-wasm-loader';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useCheeseCutterStore } from '@/stores/useCheeseCutterStore';
 import { sidModelIndexFor } from '@/lib/sid/SIDHeaderParser';
+import { getSIDHardwareManager } from '@/lib/sid/SIDHardwareManager';
+import { followSIDHardware } from '@/lib/sid/followSIDHardware';
 
 /** The reSID model CheeseCutter plays: the SID Settings forced model, else the one the .ct file stores. */
 export function ccSidModel(): 0 | 1 {
@@ -36,6 +38,9 @@ export class CheeseCutterEngine {
   private readyPromise: Promise<void>;
   private _sidRegsCallback: ((regs: Uint8Array) => void) | null = null;
   private _onSidDiffs: ((diffs: Uint8Array) => void) | null = null;
+  /** SID Hardware Output live: register diffs go to the board, software output muted. */
+  private _hwOn = false;
+  private _unsubHardware: (() => void) | null = null;
 
   static getInstance(): CheeseCutterEngine {
     if (!CheeseCutterEngine._instance) {
@@ -55,6 +60,24 @@ export class CheeseCutterEngine {
     const unsubSettings = useSettingsStore.subscribe((s, p) => { if (s.sidChipModel !== p.sidChipModel) push(); });
     const unsubSong = useCheeseCutterStore.subscribe((s, p) => { if (s.sidModel !== p.sidModel) push(); });
     this._unsubSidModel = () => { unsubSettings(); unsubSong(); };
+    this._unsubHardware = followSIDHardware((on) => this.setHardwareOutput(on));
+  }
+
+  /** Follows SID Hardware Output: diffs to the board and software muted while it is on. */
+  private setHardwareOutput(on: boolean): void {
+    this._hwOn = on;
+    if (this.outputNode) this.outputNode.gain.value = on ? 0 : 1;
+    const mgr = getSIDHardwareManager();
+    if (on) {
+      mgr.clearDiffCache();
+      void mgr.applyClockFromSettings();
+      this.enableAsid((diffs) => {
+        for (let i = 0; i < diffs.length; i += 2) mgr.writeRegister(0, diffs[i], diffs[i + 1]);
+      });
+    } else {
+      this.disableAsid();
+      if (mgr.isActive) { mgr.writeRegister(0, 0x18, 0); mgr.flush(); }
+    }
   }
 
   /** 0 = 6581, 1 = 8580; switched live in reSID. */
@@ -97,6 +120,7 @@ export class CheeseCutterEngine {
     const { wasmBinary, jsCode } = await modulePromise;
 
     this.outputNode = audioCtx.createGain();
+    if (this._hwOn) this.outputNode.gain.value = 0;
     this.workletNode = new AudioWorkletNode(audioCtx, 'cheesecutter-processor', {
       outputChannelCount: [2],
       numberOfOutputs: 1,
@@ -117,6 +141,7 @@ export class CheeseCutterEngine {
         this._ready = true;
         if (this._muteMask) this.workletNode?.port.postMessage({ type: 'setMuteMask', mask: this._muteMask });
         this.setSidModel(ccSidModel()); // a change during WASM load
+        if (this._onSidDiffs) this.workletNode?.port.postMessage({ type: 'enableAsid', enabled: true });
         this.readyResolve?.();
         break;
       case 'error':
@@ -221,6 +246,8 @@ export class CheeseCutterEngine {
   dispose(): void {
     this._unsubSidModel?.();
     this._unsubSidModel = null;
+    this._unsubHardware?.();
+    this._unsubHardware = null;
     this.stop();
     if (this.workletNode) {
       this.workletNode.disconnect();

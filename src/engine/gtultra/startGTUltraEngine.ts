@@ -19,7 +19,7 @@ import { mirrorGTInstrument } from '@/lib/gtultra/gtDesignerAdapter';
 import { upgradeSid303Instruments } from '@/lib/gtultra/sid303';
 import { resetSid303VoiceKnobs } from '@/lib/gtultra/sid303KnobAdapter';
 import { getGTUltraASIDBridge } from './GTUltraASIDBridge';
-import { getSIDHardwareManager } from '@/lib/sid/SIDHardwareManager';
+import { followSIDHardware } from '@/lib/sid/followSIDHardware';
 import { setFormatPlaybackRow } from '@engine/FormatPlaybackState';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { getToneEngine } from '@engine/ToneEngine';
@@ -42,6 +42,7 @@ function populateInstrumentStore(): void {
 
 let starting: Promise<GTUltraEngine | null> | null = null;
 let bridgeUnsub: (() => void) | null = null;
+let hardwareUnsub: (() => void) | null = null;
 let chipModelUnsub: (() => void) | null = null;
 /** Bumped by stop, so a bring-up still in flight drops its engine. */
 let generation = 0;
@@ -63,6 +64,7 @@ export function startGTUltraEngine(): Promise<GTUltraEngine | null> {
 export function stopGTUltraEngine(): void {
   generation++;
   if (bridgeUnsub) { bridgeUnsub(); bridgeUnsub = null; }
+  if (hardwareUnsub) { hardwareUnsub(); hardwareUnsub = null; }
   if (chipModelUnsub) { chipModelUnsub(); chipModelUnsub = null; }
   const engine = useGTUltraStore.getState().engine;
   if (engine) {
@@ -213,12 +215,14 @@ async function setup(): Promise<GTUltraEngine | null> {
   bridgeUnsub = bridge.onChange(syncOutputGain);
   syncOutputGain(bridge.isEnabled);
 
-  // Auto-enable hardware bridge if a USB-SID-Pico / ASID device is already
-  // active (user connected it via Settings → SID Hardware wizard). Saves
-  // the user from having to click the toolbar toggle every session.
-  if (getSIDHardwareManager().isActive && !bridge.isEnabled) {
-    bridge.enable();
-    gtEngine.enableAsid(true);
-  }
+  // The bridge follows SID Hardware Output: on when a USBSID-Pico / ASID
+  // device is live (now or connected later), off when it goes away.
+  hardwareUnsub?.();
+  const engine = gtEngine;
+  hardwareUnsub = followSIDHardware((on) => {
+    if (on) bridge.enable();
+    else void bridge.disable();
+    engine.enableAsid(on);
+  });
   return gtEngine;
 }
