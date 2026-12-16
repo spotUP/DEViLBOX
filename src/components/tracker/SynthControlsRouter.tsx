@@ -29,6 +29,7 @@ import { DEFAULT_LACE } from '@engine/lace/LaceSynth';
 import { DEFAULT_TULLE } from '@engine/tulle/TulleSynth';
 import { DEFAULT_BASS303 } from '@engine/bass303/Bass303Synth';
 import { DEFAULT_DFD_ACID } from '@/engine/dfd-acid/dfdAcidParams';
+import { DEFAULT_MINITONE303 } from '@/engine/minitone303/miniTone303Params';
 import { DEFAULT_CHORDISM } from '@engine/chordism/chordismParams';
 import { DEFAULT_MONK } from '@engine/monk/monkParams';
 import { DEFAULT_FM1DUB } from '@engine/fm1dub/fm1dubParams';
@@ -121,6 +122,9 @@ const Bass303Controls = lazy(() =>
 );
 const DfdAcidControls = lazy(() =>
   import('@components/instruments/controls/DfdAcidControls').then(m => ({ default: m.DfdAcidControls }))
+);
+const MiniTone303Controls = lazy(() =>
+  import('@components/instruments/controls/MiniTone303Controls').then(m => ({ default: m.MiniTone303Controls }))
 );
 const Fm1DubControls = lazy(() =>
   import('@components/instruments/controls/Fm1DubControls').then(m => ({ default: m.Fm1DubControls }))
@@ -492,6 +496,10 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
     if (synthType === 'DfdAcid') {
       const cfg = { ...DEFAULT_DFD_ACID, ...(instrument.dfdAcid || {}) };
       return <DfdAcidControls config={cfg} onChange={(u) => onUpdate({ dfdAcid: { ...cfg, ...u } })} />;
+    }
+    if (synthType === 'MiniTone303') {
+      const cfg = { ...DEFAULT_MINITONE303, ...(instrument.miniTone303 || {}) };
+      return <MiniTone303Controls config={cfg} onChange={(u) => onUpdate({ miniTone303: { ...cfg, ...u } })} />;
     }
 
     // ── ToneAM (Tone.js AM Synth) — uses generic controls ──

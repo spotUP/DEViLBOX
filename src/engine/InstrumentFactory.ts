@@ -102,6 +102,7 @@ import {
   createTulle,
   createBass303,
   createDfdAcid,
+  createMiniTone303,
   createChordism,
   createMonk,
   createFm1Dub,
@@ -474,6 +475,9 @@ export class InstrumentFactory {
         break;
       case 'DfdAcid':
         instrument = createDfdAcid(config);
+        break;
+      case 'MiniTone303':
+        instrument = createMiniTone303(config);
         break;
       case 'Amsynth':
         instrument = createAmsynth(config);

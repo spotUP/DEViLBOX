@@ -358,6 +358,25 @@ function routeDfdAcidKnob(field: string, normalized: number, instrumentId?: numb
   });
 }
 
+/**
+ * A Mini-Tone TB-303 knob (`miniTone303.<id>`): the config holds the firmware raw units (MINITONE303_PARAMS lo..hi), so the
+ * normalized value is scaled here and written through the store only, like routeParamTableKnob.
+ */
+function routeMiniTone303Knob(field: string, normalized: number, instrumentId?: number): void {
+  void import('@/engine/minitone303/miniTone303Params').then(({ miniTone303Param }) => {
+    const def = miniTone303Param(field);
+    if (!def) return;
+    const store = useInstrumentStore.getState();
+    const id = instrumentId ?? store.currentInstrumentId;
+    const instrument = store.instruments.find(i => i.id === id);
+    if (!instrument || id === null || id === undefined) return;
+    const pending = _pendingConfigUpdates.get(id)?.miniTone303 as Record<string, number> | undefined;
+    const n = Math.min(1, Math.max(0, normalized));
+    const raw = def.lo + n * (def.hi - def.lo);
+    scheduleConfigUpdate(id, { miniTone303: { ...instrument.miniTone303, ...pending, [field]: def.steps ? Math.round(raw) : raw } });
+  });
+}
+
 function routeParamTableKnob(param: string, normalized: number, instrumentId?: number): void {
   const dot = param.indexOf('.');
   const configKey = param.slice(0, dot) as 'fm1dub' | 'dubplate' | 'kwasub' | 'loafbreaker' | 'fm1amb' | 'chordism' | 'monk';
@@ -1098,6 +1117,11 @@ export function routeParameterToEngine(
 
   if (param.startsWith('dfdAcid.')) {
     routeDfdAcidKnob(param.slice(8), normalizedValue, instrumentId);
+    return;
+  }
+
+  if (param.startsWith('miniTone303.')) {
+    routeMiniTone303Knob(param.slice(12), normalizedValue, instrumentId);
     return;
   }
 

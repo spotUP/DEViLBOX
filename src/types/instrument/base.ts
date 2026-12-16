@@ -208,6 +208,7 @@ export type SynthType =
   | 'Tulle'            // Tulle grain synth - grains of a 17-sample factory bank (LOOM-8 port, WASM)
   | 'Bass303'          // Bass303 acid voice - Open303 TB-303 model (fm1-loom port, WASM)
   | 'DfdAcid'          // DFD Acid Engine by drophlex: 303-style voice + effects, WASM
+  | 'MiniTone303'      // Mini-Tone open firmware TB-303 engine by Stephane Schmitz, WASM
   | 'Fm1Amb'           // AMB-1 Ambient Machine - generative ambient pieces, a note starts one in its key (fm1-amb port, WASM)
   | 'Fm1Dub'           // DUB-1 Dub Techno Machine - chord stab, pings, bass, drum kit (fm1-dub port, WASM)
   | 'LoafBreaker'      // LOAF BREAKER break chopper - Amen loops, slices, rolls and pads (FLEXOR-R/loaf-breaker port, WASM)

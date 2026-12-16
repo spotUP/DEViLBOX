@@ -47,6 +47,7 @@ import { LaceHardwareUI } from './LaceHardwareUI';
 import { TulleHardwareUI } from './TulleHardwareUI';
 import { Bass303HardwareUI } from './Bass303HardwareUI';
 import { DfdAcidHardwareUI } from './DfdAcidHardwareUI';
+import { MiniTone303HardwareUI } from './MiniTone303HardwareUI';
 
 // WaveSabre variant router — picks Falcon vs Slaughter based on instrument config
 const WaveSabreHardwareRouter: React.FC<HWComponentProps> = ({ parameters, onParamChange }) => {
@@ -119,6 +120,7 @@ const DEDICATED_UI_MAP: Partial<Record<SynthType, React.ComponentType<HWComponen
   Tulle: TulleHardwareUI as unknown as React.ComponentType<HWComponentProps>,
   Bass303: Bass303HardwareUI as unknown as React.ComponentType<HWComponentProps>,
   DfdAcid: DfdAcidHardwareUI as unknown as React.ComponentType<HWComponentProps>,
+  MiniTone303: MiniTone303HardwareUI as unknown as React.ComponentType<HWComponentProps>,
   Chordism: ChordismHardwareUI as unknown as React.ComponentType<HWComponentProps>,
   Fm1Dub: Fm1DubHardwareUI as unknown as React.ComponentType<HWComponentProps>,
   Fm1Amb: Fm1AmbHardwareUI as unknown as React.ComponentType<HWComponentProps>,
@@ -214,7 +216,7 @@ const SYNTHS_WITH_BUILTIN_INPUT = new Set<string>([
 // eslint-disable-next-line react-refresh/only-export-components
 export function hardwareUIIsDefault(synthType: SynthType): boolean {
   return hasHardwareUI(synthType) && synthType !== 'Chordism' && synthType !== 'Fm1Dub' && synthType !== 'Braids' && synthType !== 'Lace' && synthType !== 'Tulle'
-    && synthType !== 'Bass303' && synthType !== 'DfdAcid' && synthType !== 'Fm1Amb' && synthType !== 'Monk';
+    && synthType !== 'Bass303' && synthType !== 'DfdAcid' && synthType !== 'MiniTone303' && synthType !== 'Fm1Amb' && synthType !== 'Monk';
 }
 
 /** Check if a synth type has any hardware UI (dedicated or generic) */

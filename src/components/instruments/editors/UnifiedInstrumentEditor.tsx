@@ -201,6 +201,7 @@ export function getEditorMode(
   if (synthType === 'Tulle') return 'tulle';
   if (synthType === 'Bass303') return 'bass303';
   if (synthType === 'DfdAcid') return 'dfdAcid';
+  if (synthType === 'MiniTone303') return 'miniTone303';
   if (synthType === 'Chordism') return 'chordism';
   if (synthType === 'Monk') return 'monk';
   if (synthType === 'Fm1Dub') return 'fm1dub';

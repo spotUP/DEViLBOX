@@ -188,6 +188,16 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
     icon: 'Zap',
     color: 'text-accent-highlight',
   },
+  MiniTone303: {
+    type: 'MiniTone303',
+    categories: ['open-firmware'],
+    name: 'Mini-Tone TB-303',
+    shortName: 'Mini-Tone 303',
+    description: 'TB-303 engine by Stephane Schmitz from the Mini-Tone open firmware: saw or square into a four-pole ladder, accent, slide, drive and its own amp envelope',
+    bestFor: ['Acid lines', 'Squelchy bass', 'Rave stabs'],
+    icon: 'Zap',
+    color: 'text-accent-highlight',
+  },
   Fm1Amb: {
     type: 'Fm1Amb',
     categories: ['open-firmware'],
