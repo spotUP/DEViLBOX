@@ -56,7 +56,7 @@ describe('card looks', () => {
   it('lays the editor structure over the generated palette', () => {
     const theme = resolve(['xm']);
     expect(theme.layers?.treatments).toEqual(['pixelFont', 'pixelGrid', 'buttonFace', 'bevel', 'labelText']); // pixelFont: the chrome font (vga) of palettes.json
-    expect(theme.layers?.cssVars).toMatchObject({ '--ft-btn-bg': '#828286', '--ft-bevel-light': '#cbcbd3', '--ft-scope-trace': '#7d92aa' });
+    expect(theme.layers?.cssVars).toMatchObject({ '--ft-btn-bg': '#828286', '--ft-bevel-light': '#919195', '--ft-scope-trace': '#7d92aa' }); // bevel: the button face tone (THEME-BEVEL-TONE)
     expect(formatThemeRegistry.platforms['fasttracker-2'].roles).toEqual(FORMAT_THEME_PALETTES.platforms['fasttracker-2'].roles);
   });
 

@@ -137,8 +137,8 @@ describe('themeSnapshot edit-row bar bevel', () => {
   it('raises the bar in the ProTracker 2.3 look', () => {
     expect(bevelOf(keyOf('protracker-2-3-devilbox-layout'))).toEqual({ light: expect.any(String), dark: expect.any(String) });
   });
-  it('raises the bar in the MusicLine look with its button bevel', () => {
-    expect(bevelOf('musicline')).toEqual({ light: '#ffffff', dark: '#000000' });
+  it('raises the bar in the MusicLine look with its button bevel, in the button face tone', () => {
+    expect(bevelOf('musicline')).toEqual({ light: '#b4b4b4', dark: '#777777' });
   });
   it('lights the bar from the top right in the OctaMED look', () => {
     expect(bevelOf(keyOf('octamed'))?.topRight).toBe(true);
@@ -177,7 +177,8 @@ describe('format chrome', () => {
     const c = resolveTheme(user, modern, on(['bars']), chromeRegistry).colors;
     expect([c.bgSecondary, c.bg, c.text, c.accent, c.vuMeter, c.textInverse]).toEqual(['#113355', '#012345', '#ffffff', '#aaccee', '#aaccee', '#000000']);
     const m = resolveTheme(user, modern, on(['measured']), chromeRegistry).colors;
-    expect([m.border, m.borderLight, m.vuMeter]).toEqual(['#555555', '#bbbbbb', '#888888']);
+    // Borders start as the panel's tonal bevel (#5f5f5f / #969696), then stepped until they read on every panel.
+    expect([m.border, m.borderLight, m.vuMeter]).toEqual(['#5b5b5b', '#b8b8b8', '#888888']);
     // A caret the colour of the panel is no accent: the user accent (#111111) stays, darkened until it reads on the grey panels.
     expect(m.accent).toBe('#090909');
   });

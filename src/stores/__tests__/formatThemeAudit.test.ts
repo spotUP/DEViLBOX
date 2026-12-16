@@ -7,7 +7,7 @@
 import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { contrastRatio } from '@components/ui/controlColor';
-import { formatThemeRegistry, resolveTheme } from '../formatTheme';
+import { formatThemeRegistry, resolveTheme, tonalBevel } from '../formatTheme';
 import { modernTheme } from '../useThemeStore';
 
 const CARD_KEYS = { btnBg: '--ft-btn-bg', btnBorder: '--ft-btn-border', scope: '--ft-scope-trace', sideBg: '--ft-side-bg', labelText: '--ft-label-text' } as const;
@@ -21,7 +21,15 @@ function flagsOf(slug: string): string[] {
   const flags: string[] = [];
   const light = (v['--ft-bevel-light'] ?? c.borderLight).toLowerCase(), dark = (v['--ft-bevel-dark'] ?? c.border).toLowerCase();
   if (light === dark && dark === panel) flags.push('flat bevel');
-  else if (light === panel || dark === panel) flags.push('half bevel');
+  // THEME-BEVEL-TONE: every non-flat pair is its surface's own tone (on black the shadow edge is black, so no half-bevel flag).
+  const btnBg = v['--ft-btn-bg'];
+  const surfaces = { bevel: btnBg && HEX.test(btnBg) ? btnBg : panel, panel, bar: panel };
+  for (const [name, surface] of Object.entries(surfaces)) {
+    const l = v[`--ft-${name}-light`]?.toLowerCase(), d = v[`--ft-${name}-dark`]?.toLowerCase();
+    if (!l || !d || l === d) continue;
+    const edge = tonalBevel(surface);
+    if (![`${edge.light}|${edge.dark}`, `${edge.dark}|${edge.light}`].includes(`${l}|${d}`)) flags.push(`${name} bevel not tonal`);
+  }
   for (const [name, cssVar] of Object.entries(CARD_KEYS)) if (!v[cssVar]) flags.push(`no ${name}`);
   const label = v['--ft-label-text'] ?? c.text;
   if (HEX.test(label) && contrastRatio(label, panel) < 4.5) flags.push(`label ${contrastRatio(label, panel).toFixed(1)}`);
@@ -42,6 +50,10 @@ describe('format theme audit', () => {
     if (!process.env.AUDIT_OUT) return;
     const table = ['| theme | flags | fixed |', '|---|---|---|', ...rows.map(([s, f]) => `| ${s} | ${f.join(', ') || '-'} | ${f.length ? 'no' : 'yes'} |`)];
     writeFileSync(process.env.AUDIT_OUT, `${table.join('\n')}\n`);
+  });
+
+  it('every look draws its bevels in its own surface tone', () => {
+    expect(rows.filter(([, f]) => f.some((x) => x.endsWith('bevel not tonal')))).toEqual([]);
   });
 
   it.each(GT_FAMILY)('%s has real bevels, every card key and readable text and scope', (slug) => {

@@ -180,8 +180,9 @@ function chromeColors(d: FormatThemeDescriptor): Partial<ThemeColors> {
     out.bgTertiary = snap(lightenHex(panel, 12));
     out.bgHover = snap(lightenHex(panel, 28));
     out.bgActive = snap(lightenHex(panel, 40));
-    out.border = hex(d.chrome?.bevelDark) ?? snap(lightenHex(panel, -40));
-    out.borderLight = hex(d.chrome?.bevelLight) ?? snap(lightenHex(panel, 40));
+    const edge = tonalBevel(panel);
+    out.border = edge.dark;
+    out.borderLight = edge.light;
     out.panelShadow = out.border;
     out.text = text;
     out.textSecondary = text;
@@ -240,14 +241,15 @@ export function resolveTheme(
   const base = fallback === 'modern' ? modern : user;
   const formatColors = { ...(platform ? descriptorColors(platform) : {}), ...descriptorColors(descriptor) };
   const layers = { ...platform?.layers, ...descriptor.layers };
+  // A format palette lands on tokens Modern chose for its own panels (status colours, hover shades): fit them to these panels.
+  const colors = readableColors({ ...modern.colors, ...base.colors, ...formatColors }, layers.palette);
   const result: Theme = {
     ...base,
     id: user.id,
     name: user.name,
-    // A format palette lands on tokens Modern chose for its own panels (status colours, hover shades): fit them to these panels.
-    colors: readableColors({ ...modern.colors, ...base.colors, ...formatColors }, layers.palette),
+    colors,
     formatColors,
-    layers,
+    layers: tonalLayers(layers, colors),
   };
   memo = { user, modern, descriptor, platform, result };
   return result;
@@ -261,6 +263,41 @@ function rgb(hex: string): [number, number, number] {
 /** Add a flat amount to each RGB channel of a hex color. */
 export function lightenHex(hex: string, add: number): string {
   return `#${rgb(hex).map((c) => Math.max(0, Math.min(255, c + add)).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/**
+ * Owner 2026-12-16 (THEME-BEVEL-TONE): a bevel is the tone of the surface it sits on, highlight 12% toward white,
+ * shadow 30% toward black, in every look. Fixed greys on a darker panel read as foreign.
+ */
+export function tonalBevel(surface: string): { light: string; dark: string } {
+  const toHex = (v: number[]) => `#${v.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`;
+  const c = rgb(surface);
+  return { light: toHex(c.map((x) => x + (255 - x) * 0.12)), dark: toHex(c.map((x) => x * 0.7)) };
+}
+
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+const lum = (hex: string) => rgb(hex).reduce((a, b) => a + b, 0);
+
+/**
+ * Every bevel pair of the look (buttons and fields, panel frame, bars) re-derived from its surface by tonalBevel.
+ * A pair kept only for direction: a sunken pair (light edge darker) stays sunken, a flat pair (one colour) stays flat.
+ */
+function tonalLayers(layers: FormatThemeLayers, colors: Partial<ThemeColors>): FormatThemeLayers {
+  const v = layers.cssVars;
+  const panel = colors.bgSecondary;
+  if (!v || !panel || !HEX_COLOR.test(panel)) return layers;
+  const out: Record<`--ft-${string}`, string> = { ...v };
+  const btnBg = v['--ft-btn-bg'];
+  const surfaces = { bevel: btnBg && HEX_COLOR.test(btnBg) ? btnBg : panel, panel, bar: panel };
+  for (const [name, surface] of Object.entries(surfaces)) {
+    const light = v[`--ft-${name}-light`], dark = v[`--ft-${name}-dark`];
+    if (!light || !dark || !HEX_COLOR.test(light) || !HEX_COLOR.test(dark) || light.toLowerCase() === dark.toLowerCase()) continue;
+    const edge = tonalBevel(surface);
+    const sunken = lum(light) < lum(dark);
+    out[`--ft-${name}-light`] = sunken ? edge.dark : edge.light;
+    out[`--ft-${name}-dark`] = sunken ? edge.light : edge.dark;
+  }
+  return { ...layers, cssVars: out };
 }
 
 /** Nearest palette entry by RGB distance; `color` itself when there is no palette. */
