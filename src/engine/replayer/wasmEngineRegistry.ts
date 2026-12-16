@@ -1293,6 +1293,7 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
     needsDirectRouting: true,
     staticRef: null,
     dynamicResolver: async () => (await import('@/engine/suntronic/SunTronicSongEngine')).SunTronicSongEngine as unknown as WASMSingletonStatic,
+    ...GRID_FRAME_SEEK,
   },
   {
     // Jochen Hippel Atari ST (.hst, .sog TFMX-ST/MMME, .soc COSO-ST): the Wanted Team

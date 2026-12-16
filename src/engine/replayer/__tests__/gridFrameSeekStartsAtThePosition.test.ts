@@ -55,7 +55,7 @@ describe('grid frame seek at the transport start', () => {
     const { gridStartFrame } = await import('@/engine/replayer/gridStartFrame');
     const { startNativeEngines, clearRunningEngineKeys } = await import('@/engine/replayer/NativeEngineRouting');
     const opted = WASM_ENGINES.filter((d) => d.startFrames === 'grid' && d.startAt);
-    expect(opted.length).toBe(32);
+    expect(opted.length).toBe(33);
     for (const desc of opted) {
       const song = makeSong(desc.fileDataKey as string);
       const expected = gridStartFrame(song, 2, 8, SAMPLE_RATE);

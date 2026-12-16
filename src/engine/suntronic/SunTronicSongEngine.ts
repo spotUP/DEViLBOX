@@ -98,6 +98,10 @@ export class SunTronicSongEngine {
   private generated = 0;   // total samples rendered + queued to the worklet
   private consumed = 0;    // total samples the worklet has pulled (from feedback)
   private playing = false;
+  // Grid seek (GRID_FRAME_SEEK): samples to render silently before the next start,
+  // and where in the song the current stream began (the worklet counts from 0).
+  private pendingSeek = 0;
+  private seekBase = 0;
 
   private constructor() {
     this.audioContext = getDevilboxAudioContext();
@@ -190,6 +194,15 @@ export class SunTronicSongEngine {
       4, 0, ['SunTronic 0', 'SunTronic 1', 'SunTronic 2', 'SunTronic 3']);
     this.generated = 0;
     this.consumed = 0;
+    // Replay ahead to the seek target: render and drop, so every voice carries the
+    // state the song has there (the row listener still feeds the playhead).
+    this.seekBase = this.pendingSeek;
+    this.pendingSeek = 0;
+    const scratchL = new Float32Array(CHUNK), scratchR = new Float32Array(CHUNK);
+    for (let left = this.seekBase; left > 0; left -= CHUNK) {
+      const n = Math.min(CHUNK, left);
+      this.renderer.renderInto(scratchL.subarray(0, n), scratchR.subarray(0, n));
+    }
     // Prefill the lookahead so the ring has audio before transport starts.
     this.produceUntilLookahead();
     this.workletNode.port.postMessage({ type: 'play' });
@@ -277,7 +290,7 @@ export class SunTronicSongEngine {
   }
 
   private reportPosition(): void {
-    const at = this.playhead?.at(this.consumed);
+    const at = this.playhead?.at(this.seekBase + this.consumed);
     if (!at) return;
     const key = `${at.songPos}:${at.row}`;
     if (key === this.lastReported) return;
@@ -289,10 +302,15 @@ export class SunTronicSongEngine {
     if (this.pump) { clearInterval(this.pump); this.pump = null; }
   }
 
+  /** Start the next play() `frame` output frames into the song (shared GRID_FRAME_SEEK contract). */
+  seekFrames(frame: number): void {
+    this.pendingSeek = Math.max(0, Math.round((frame * NATIVE_SAMPLE_RATE) / this.audioContext.sampleRate));
+  }
+
   play(): void {
-    // Sequencer format: loadTune already started playback. If stopped, restart
-    // from the top (the renderer/ring were reset on stop).
-    if (this.playing) return;
+    // Sequencer format: loadTune already started playback. If stopped, or a seek
+    // is pending, restart (the renderer/ring were reset on stop).
+    if (this.playing && this.pendingSeek === 0) return;
     if (this.score) this.startFromTop();
   }
 

@@ -102,4 +102,48 @@ describe('SunTronic native engine reports the row the music is on', () => {
     expect(flats.every((f, n) => n === 0 || f === flats[n - 1] + 1)).toBe(true);
     expect(flats.filter((f) => grid[f]?.note > 0).length).toBeGreaterThan(5);
   }, 60_000);
+
+  it('analgestic2: a seek before play starts the stream and the playhead at that frame', async () => {
+    const bytes = new Uint8Array(readFileSync(join(CORPUS, 'analgestic2.src')));
+    const { SunTronicSongEngine } = await import('../SunTronicSongEngine');
+    const { SunTronicNativeRenderer } = await import('../SunTronicNativeRender');
+    const { parseSunTronicFile } = await import('@/lib/import/formats/SunTronicParser');
+    const { gridStartFrame } = await import('@/engine/replayer/gridStartFrame');
+    const song = parseSunTronicFile(bytes.slice().buffer as ArrayBuffer, 'analgestic2.src');
+    const frame = gridStartFrame(song, 3, 0, SAMPLE_RATE) ?? 0;
+    expect(frame).toBeGreaterThan(0);
+
+    const engine = SunTronicSongEngine.getInstance();
+    await engine.ready();
+    const instr = join(CORPUS, 'instr');
+    const companions = readdirSync(instr).map((n) => ({ name: n, data: new Uint8Array(readFileSync(join(instr, n))) }));
+    const reports: number[] = [];
+    engine.onPositionUpdate((u) => reports.push(u.songPos * 64 + u.row));
+    // NativeEngineRouting order: loadTune (starts at the top), startAt -> seekFrames, play.
+    await engine.loadTune(bytes, companions);
+    posted.length = 0;
+    engine.seekFrames(frame);
+    engine.play();
+    nodePort!.onmessage?.({ data: { type: 'consumed', samples: 0 } });
+    vi.advanceTimersByTime(40);
+    engine.stop();
+
+    // Straight render advanced by `frame` samples: the first chunk after the seek is that render's next chunk.
+    const score = parseSunTronicV13Score(bytes);
+    const byName = new Map(companions.map((c) => [c.name.toLowerCase(), new Int8Array(c.data.buffer)]));
+    const straight = new SunTronicNativeRenderer(score, score.instrumentNames.map((n) => byName.get((n.split('/').pop() ?? n).toLowerCase()) ?? null));
+    straight.renderInto(new Float32Array(frame), new Float32Array(frame));
+    const want = new Float32Array(2048);
+    straight.renderInto(want, new Float32Array(2048));
+    const first = posted.find((m) => m.type === 'chunk') as unknown as { left: Float32Array };
+    expect(Array.from(first.left)).toEqual(Array.from(want));
+    expect(want.some((v) => v !== 0)).toBe(true);
+
+    // The playhead reports the walk row the seek landed on, not row 0.
+    const walk = walkSunTronic(score).voices[0];
+    const startOf = walk.map((g) => Math.ceil(((g.step - 1) * 25600) / 29));
+    const k = startOf.filter((s0) => s0 <= frame).length - 1;
+    expect(reports[reports.length - 1]).toBe(k);
+    expect(k).toBeGreaterThan(0);
+  }, 60_000);
 });
