@@ -2,6 +2,8 @@
  * GT Ultra (GoatTracker, SID) tutorial: one song from an empty file to export.
  *
  * Text and pure checks only. Store access is in gtUltraTutorialRuntime.ts.
+ * Name scheme keys (play, stop, record) with `{key:command=fallback}` (tutorialKeys.ts), never as fixed key names:
+ * the user may run GT Ultra on its original GoatTracker keys or on the global scheme.
  * Facts come from public/data/format-docs/goattracker/GoatTracker-2.77-readme.txt and
  * the GT Ultra code under src/components/gtultra; do not add behaviour that is not there.
  *
@@ -159,7 +161,7 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
           title: 'Switch Record on',
           spotlight: at('gt-record'),
           narration:
-            'The note keys always play. They write into the pattern only when Record is on. Press Escape, or use the Record button in the toolbar.',
+            'The note keys always play. They write into the pattern only when Record is on. Press {key:toggle_record_mode|toggle_edit_mode=the Record button}, or use the Record button in the toolbar.',
           tips: [
             'With Record off you can try a melody on the keyboard without changing the pattern.',
           ],
@@ -192,7 +194,7 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
           title: 'Play the pattern',
           spotlight: at('gt-pattern'),
           narration:
-            'Press F1 to play from the start of the song, or F2 from the current order position. Space switches Record on and off, as in GoatTracker 2.',
+            'Press {key:play_song_start|play_song|play_stop_toggle=the Play button} to play from the start of the song, or {key:play_pattern_start|play_from_cursor|play_pattern=the Play button} from the current order position. Record switches on and off with {key:toggle_record_mode|toggle_edit_mode=the Record button}.',
           tips: [
             'Follow in the toolbar makes the view scroll with playback.',
           ],
@@ -205,7 +207,7 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
           title: 'Stop',
           spotlight: at('gt-pattern'),
           narration:
-            'Press F4 to stop. A playing song keeps the SID engine busy, so stop it when you edit sounds.',
+            'Press {key:stop|play_stop_toggle=the Stop button} to stop. A playing song keeps the SID engine busy, so stop it when you edit sounds.',
           goal: 'Playback is stopped.',
           done: (s) => !s.playing,
           showMe: 'stop',

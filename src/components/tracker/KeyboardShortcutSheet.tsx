@@ -7,10 +7,9 @@
  * instead of showing hardcoded text.
  */
 
-import { useEffectiveKeyScheme } from '@hooks/useEffectiveKeyScheme';
+import { useEffectiveSchemeBindings } from '@hooks/useEffectiveSchemeBindings';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import { normalizeUrl } from '@/utils/urlUtils';
 import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 import { Button } from '../ui/Button';
 
@@ -80,21 +79,8 @@ export const KeyboardShortcutSheet: React.FC<KeyboardShortcutSheetProps> = ({ is
   useRegisterOpenModal(isOpen);
   const overlayRef = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState('');
-  const activeScheme = useEffectiveKeyScheme();
-  const [schemeData, setSchemeData] = useState<Record<string, string> | null>(null);
-
-  // Load the active scheme's bindings
-  useEffect(() => {
-    if (!isOpen) return;
-    const isMac = navigator.platform?.includes('Mac') || navigator.userAgent?.includes('Mac');
-    fetch(normalizeUrl(`/keyboard-schemes/${activeScheme}.json`))
-      .then(r => r.json())
-      .then(data => {
-        const plat = data.platform || data;
-        setSchemeData(plat[isMac ? 'mac' : 'pc'] || plat.pc || {});
-      })
-      .catch(() => setSchemeData(null));
-  }, [isOpen, activeScheme]);
+  // The effective scheme's bindings (shared with the tutorial key names)
+  const { scheme: activeScheme, bindings: schemeData } = useEffectiveSchemeBindings(isOpen);
 
   const sections = useMemo(() => {
     if (!schemeData) return [];

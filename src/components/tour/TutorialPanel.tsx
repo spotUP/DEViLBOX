@@ -8,6 +8,8 @@ import { getTourEngine } from '@/engine/tour/TourEngine';
 import { Button } from '@components/ui/Button';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { SpotlightOverlay } from './TourOverlay';
+import { useEffectiveSchemeBindings } from '@hooks/useEffectiveSchemeBindings';
+import { resolveKeyPlaceholders } from '@/engine/tour/tutorialKeys';
 
 export const TutorialPanel: React.FC = () => {
   const tutorial = useTourStore((s) => s.tutorial);
@@ -15,6 +17,9 @@ export const TutorialPanel: React.FC = () => {
   const index = useTourStore((s) => s.tutorialStep);
   const done = useTourStore((s) => s.tutorialDone);
   const context = useTourStore((s) => s.tutorialContext);
+  // Key names in the text follow the effective key scheme (original tracker keys or the global scheme)
+  const { bindings } = useEffectiveSchemeBindings(open);
+  const keys = (text: string) => resolveKeyPlaceholders(text, bindings);
 
   const step = tutorial?.steps[index];
   if (!open || !tutorial || !step) return null;
@@ -51,10 +56,10 @@ export const TutorialPanel: React.FC = () => {
       <div className="flex-1 min-h-0 overflow-y-auto px-2 py-2 flex flex-col gap-2">
         <div className="text-text-muted">Step {index + 1} of {tutorial.steps.length}</div>
         <div className="text-xs text-accent-primary">{step.title}</div>
-        <p className="text-[11px] leading-relaxed text-text-primary">{step.narration}</p>
+        <p className="text-[11px] leading-relaxed text-text-primary">{keys(step.narration)}</p>
         {step.tips.length > 0 && (
           <ul className="flex flex-col gap-1 pl-3 list-disc text-text-secondary leading-relaxed">
-            {step.tips.map((tip) => <li key={tip}>{tip}</li>)}
+            {step.tips.map((tip) => <li key={tip}>{keys(tip)}</li>)}
           </ul>
         )}
       </div>
@@ -64,7 +69,7 @@ export const TutorialPanel: React.FC = () => {
           role="status"
           className={`px-2 py-1 border-t border-dark-border ${done ? 'text-accent-success' : 'text-accent-warning'}`}
         >
-          {done ? `Done: ${step.goal}` : `To do: ${step.goal}`}
+          {keys(done ? `Done: ${step.goal}` : `To do: ${step.goal}`)}
         </div>
       )}
 

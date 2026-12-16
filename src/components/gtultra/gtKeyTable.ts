@@ -1,15 +1,22 @@
 /**
- * The GoatTracker key map as data: feeds the "?" help sheet and tooltip text.
- * GTKeyboardHandler.ts still dispatches by if-chain; when a binding changes there, change it here too.
+ * The GT Ultra key map as data: feeds the "?" help sheet (gtKeyGroups) and tooltip text.
+ *
+ * GT_KEY_GROUPS are the keys of GTKeyboardHandler.ts (if-chain; when a binding changes there, change it here too).
+ * With the original GoatTracker keys in force (scheme 'goattracker'), originalFormatKeys.ts claims some keys first;
+ * those come from public/keyboard-schemes/goattracker.json, and handler bindings marked `original` are hidden.
+ * gtKeyTable.test.ts pins both against originalFormatKeys.ts.
  */
-export interface GTKeyBinding { keys: string; action: string }
+import goattrackerScheme from '../../../public/keyboard-schemes/goattracker.json';
+
+/** `original`: the original GoatTracker keys claim this binding, so it acts only on the global scheme. */
+export interface GTKeyBinding { keys: string; action: string; original?: true }
 export interface GTKeyGroup { title: string; bindings: GTKeyBinding[] }
 
 export const GT_KEY_GROUPS: GTKeyGroup[] = [
   { title: 'Playback', bindings: [
-    { keys: 'Space', action: 'Play or stop' },
-    { keys: 'F1', action: 'Play from the start' },
-    { keys: 'F2', action: 'Play from the cursor' },
+    { keys: 'Space', action: 'Play or stop', original: true },
+    { keys: 'F1', action: 'Play from the start', original: true },
+    { keys: 'F2', action: 'Play from the cursor', original: true },
     { keys: 'F3', action: 'Stop' },
   ] },
   { title: 'Editing mode', bindings: [
@@ -28,23 +35,38 @@ export const GT_KEY_GROUPS: GTKeyGroup[] = [
     { keys: 'Tab / Shift+Tab', action: 'Next / previous channel' },
   ] },
   { title: 'Pattern', bindings: [
-    { keys: 'Delete', action: 'Clear the cell' },
-    { keys: 'Insert / Backspace', action: 'Insert / delete a row' },
+    { keys: 'Delete', action: 'Clear the cell', original: true },
+    { keys: 'Insert', action: 'Insert a row', original: true },
+    { keys: 'Backspace', action: 'Delete a row' },
     { keys: 'Shift+Arrows', action: 'Extend the block selection' },
-    { keys: 'Ctrl+C / Ctrl+V / Ctrl+X', action: 'Copy / paste / cut the block' },
+    { keys: 'Ctrl+C / Ctrl+V / Ctrl+X', action: 'Copy / paste / cut the block', original: true },
     { keys: 'Ctrl+Z / Ctrl+Y', action: 'Undo / redo' },
     { keys: 'Ctrl+I', action: 'Interpolate the selection' },
     { keys: 'Ctrl+Shift+Up / Down', action: 'Transpose up / down' },
     { keys: 'Shift+O / Shift+P', action: 'Shrink / expand the pattern length' },
   ] },
   { title: 'Instruments and orders', bindings: [
-    { keys: 'Shift+C / Shift+V / Shift+S', action: 'Copy / paste / swap instrument' },
+    { keys: 'Shift+C / Shift+V / Shift+S', action: 'Copy / paste / swap instrument', original: true },
     { keys: 'Shift+F5 / Shift+F6', action: 'Copy / paste order list entry' },
   ] },
   { title: 'Help', bindings: [
     { keys: '?', action: 'Show this sheet' },
   ] },
 ];
+
+/** The original GoatTracker 2 keys, as the shortcut sheet lists them: "play_song_start" -> "Play song start". */
+export const GT_ORIGINAL_BINDINGS: GTKeyBinding[] = Object.entries(goattrackerScheme.platform.pc).map(([keys, cmd]) => ({
+  keys, action: cmd.charAt(0).toUpperCase() + cmd.slice(1).replace(/_/g, ' '),
+}));
+
+/** The "?" sheet for the effective key scheme (useEffectiveKeyScheme). */
+export function gtKeyGroups(scheme: string): GTKeyGroup[] {
+  if (scheme !== 'goattracker') return GT_KEY_GROUPS;
+  const rest = GT_KEY_GROUPS
+    .map((g) => ({ ...g, bindings: g.bindings.filter((b) => !b.original) }))
+    .filter((g) => g.bindings.length > 0);
+  return [{ title: 'GoatTracker 2 keys', bindings: GT_ORIGINAL_BINDINGS }, ...rest];
+}
 
 /** Tooltip text: "Label (Key)". */
 export function withKey(label: string, keys: string): string {
