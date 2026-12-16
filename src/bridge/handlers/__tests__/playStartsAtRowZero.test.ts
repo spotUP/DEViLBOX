@@ -41,13 +41,13 @@ describe('play tool', () => {
     expect(useTrackerStore.getState().currentPositionIndex).toBe(2);
   });
 
-  it('song mode after a stop starts at the cursor row of the current order position; pattern mode at row 0', async () => {
+  it('song mode after a stop starts at row 0 of the current order position, not the cursor row; pattern mode at row 0 too', async () => {
     const cursor = useCursorStore.getState().cursor;
     useCursorStore.setState({ cursor: { ...cursor, rowIndex: 12 } });
     try {
       transport.currentRow = 40;
       await play({ mode: 'song' });
-      expect(transport.currentRow).toBe(12);
+      expect(transport.currentRow).toBe(0);
       transport.currentRow = 40;
       await play({ mode: 'pattern' });
       expect(transport.currentRow).toBe(0);

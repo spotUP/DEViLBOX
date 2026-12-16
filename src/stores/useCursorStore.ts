@@ -533,9 +533,9 @@ export const useCursorStore = create<CursorStore>()((set, get) => ({
 registerCursorStore(useCursorStore);
 
 /**
- * The row Play Song starts at from stopped: the cursor row of the current order position (the playback hook seeks to
- * the transport row, so every Play Song caller sets that row from here). Play Pattern still starts at row 0.
+ * The row Play Song starts at from stopped: row 0 of the current order position, like FT2 (owner 2026-12-16; the
+ * cursor row is not the start). The playback hook seeks to the transport row, so every Play Song caller sets it here.
  */
 export function songStartRow(): number {
-  return useCursorStore.getState().cursor.rowIndex;
+  return 0;
 }
