@@ -10,6 +10,10 @@ import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { DEFAULT_DFD_ACID, DFD_ACID_LIVE_PARAMS, dfdAcidParamIndex, type DfdAcidConfig } from './dfdAcidParams';
+import { td3Articulation, Td3Articulation, td3Velocity } from '@engine/td3Step';
+
+/** Engine::liveNote accents from this MIDI velocity up (dfd_acid.h) */
+export const DFD_ACID_ACCENT_VELOCITY = 112;
 
 export { DEFAULT_DFD_ACID, type DfdAcidConfig };
 
@@ -120,13 +124,21 @@ export class DfdAcidSynth implements DevilboxSynth {
     }
   }
 
+  /** Takes TD-3 accent/slide/hammer on its attack (td3Step.ts isTd3Voice) */
+  readonly td3StepCommands = true as const;
+
   // `time` (AudioContext seconds) travels with the note: the worklet holds a note sent ahead until its frame
-  triggerAttack(frequency: number | string, time?: number, velocity?: number): this {
+  triggerAttack(frequency: number | string, time?: number, velocity?: number, accent = false, slide = false, hammer = false): this {
     const note = toMidi(frequency);
-    const vel = Math.round((velocity ?? 0.8) * 127);
+    const vel = td3Velocity(velocity ?? 0.8, accent, DFD_ACID_ACCENT_VELOCITY);
     if (!this.isInitialized || !this._worklet) {
       this.pendingNotes.push({ note, velocity: vel });
       return this;
+    }
+    // Engine::liveNote slides whenever the gate is still up, so a retrigger gates the old note off first.
+    // shortcut: hammer is legato with the engine's glide (no glide-free legato in dfd_acid.h), upgrade there.
+    if (td3Articulation(slide, hammer) === Td3Articulation.Retrigger) {
+      this._worklet.port.postMessage({ type: 'noteOff', note: -1, time });
     }
     this._worklet.port.postMessage({ type: 'noteOn', note, velocity: vel, time });
     return this;

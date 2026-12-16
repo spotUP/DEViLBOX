@@ -7,6 +7,7 @@
  * Integration pattern: DfdAcidSynth.
  */
 
+import { td3Articulation, Td3Articulation, td3Velocity } from '@engine/td3Step';
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
@@ -19,6 +20,8 @@ const INDEX: Record<string, number> = Object.fromEntries(MINITONE303_PARAMS.map(
 const toMidi = (frequency: number | string): number =>
   typeof frequency === 'string' ? noteToMidi(frequency) : Math.round(12 * Math.log2(frequency / 440) + 69);
 
+export const MINITONE303_ACCENT_VELOCITY = 111;
+
 export class MiniTone303Synth implements DevilboxSynth {
   readonly name = 'MiniTone303Synth';
   readonly output: GainNode;
@@ -26,7 +29,8 @@ export class MiniTone303Synth implements DevilboxSynth {
   private _worklet: AudioWorkletNode | null = null;
   private config: MiniTone303Config;
   private isInitialized = false;
-  private pendingNotes: Array<{ note: number; velocity: number }> = [];
+  private pendingNotes: Array<{ note: number; velocity: number; mode: Td3Articulation }> = [];
+  readonly td3StepCommands = true as const;
 
   private static isWorkletLoaded = false;
   private static workletLoadPromise: Promise<void> | null = null;
@@ -82,8 +86,8 @@ export class MiniTone303Synth implements DevilboxSynth {
         if (event.data.type === 'ready') {
           this.isInitialized = true;
           this.sendAllParams();
-          for (const { note, velocity } of this.pendingNotes) {
-            this._worklet!.port.postMessage({ type: 'noteOn', note, velocity });
+          for (const { note, velocity, mode } of this.pendingNotes) {
+            this._worklet!.port.postMessage({ type: 'noteOn', note, velocity, mode });
           }
           this.pendingNotes = [];
         } else if (event.data.type === 'error') {
@@ -121,15 +125,17 @@ export class MiniTone303Synth implements DevilboxSynth {
     }
   }
 
-  // `time` (AudioContext seconds) travels with the note: the worklet holds a note sent ahead until its frame
-  triggerAttack(frequency: number | string, time?: number, velocity?: number): this {
+  // `time` (AudioContext seconds) travels with the note: the worklet holds a note sent ahead until its frame.
+  // TD-3 step: mode 0 retrigger, 1 slide, 2 hammer (td3Step.ts); accent maps to velocity >= 111 (eng_tb303.c: > 110).
+  triggerAttack(frequency: number | string, time?: number, velocity?: number, accent = false, slide = false, hammer = false): this {
     const note = toMidi(frequency);
-    const vel = Math.round((velocity ?? 0.8) * 127);
+    const vel = td3Velocity(velocity ?? 0.8, accent, MINITONE303_ACCENT_VELOCITY);
+    const mode: Td3Articulation = td3Articulation(slide, hammer);
     if (!this.isInitialized || !this._worklet) {
-      this.pendingNotes.push({ note, velocity: vel });
+      this.pendingNotes.push({ note, velocity: vel, mode });
       return this;
     }
-    this._worklet.port.postMessage({ type: 'noteOn', note, velocity: vel, time });
+    this._worklet.port.postMessage({ type: 'noteOn', note, velocity: vel, mode, time });
     return this;
   }
 

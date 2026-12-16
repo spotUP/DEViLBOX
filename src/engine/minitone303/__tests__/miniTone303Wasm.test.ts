@@ -7,7 +7,8 @@ import { MINITONE303_PRESETS } from '../miniTone303Presets';
 interface MiniTone303Module {
   _minitone303_create(sr: number): number;
   _minitone303_process(h: number, l: number, r: number, n: number): void;
-  _minitone303_note_on(h: number, note: number, vel: number): void;
+  /** mode: -1 keyboard (Legato Slide param), 0 TD-3 retrigger, 1 slide, 2 hammer */
+  _minitone303_note_on(h: number, note: number, vel: number, mode: number): void;
   _minitone303_note_off(h: number, note: number): void;
   _minitone303_set_param(h: number, i: number, v: number): void;
   _minitone303_get_param(h: number, i: number): number;
@@ -74,7 +75,7 @@ describe('Mini-Tone 303 WASM', () => {
     const h = m._minitone303_create(SR);
     const l = m._malloc(512), r = m._malloc(512);
     expect(rms(render(m, h, l, r, 8))).toBe(0);
-    m._minitone303_note_on(h, 45, 100);
+    m._minitone303_note_on(h, 45, 100, -1);
     expect(m._minitone303_get_active_voices(h)).toBe(1);
     const dB = 20 * Math.log10(rms(render(m, h, l, r, 94)));
     console.log(`[minitone303] default sound, note 45 vel 100, first 0.25 s: ${dB.toFixed(2)} dBFS RMS`);
@@ -92,7 +93,7 @@ describe('Mini-Tone 303 WASM', () => {
     for (const [note, hz] of [[69, 440], [57, 220]] as const) {
       const h = m._minitone303_create(SR);
       bright(m, h);
-      m._minitone303_note_on(h, note, 100);
+      m._minitone303_note_on(h, note, 100, -1);
       render(m, h, l, r, 20);
       const f = pitchHz(render(m, h, l, r, 32));
       expect(Math.abs(1200 * Math.log2(f / hz)), `note ${note} measured ${f.toFixed(1)} Hz`).toBeLessThan(10);
@@ -104,12 +105,30 @@ describe('Mini-Tone 303 WASM', () => {
     const h = m._minitone303_create(SR);
     const l = m._malloc(512), r = m._malloc(512);
     bright(m, h);
-    m._minitone303_note_on(h, 57, 100);
+    m._minitone303_note_on(h, 57, 100, -1);
     render(m, h, l, r, 40);
-    m._minitone303_note_on(h, 69, 100);
+    m._minitone303_note_on(h, 69, 100, -1);
     m._minitone303_note_off(h, 57);
     render(m, h, l, r, 60);
     expect(Math.abs(1200 * Math.log2(pitchHz(render(m, h, l, r, 32)) / 440))).toBeLessThan(10);
+  });
+
+  it('TD-3 modes: hammer lands at once, slide glides, retrigger ignores stale held keys', async () => {
+    const m = await load();
+    const l = m._malloc(512), r = m._malloc(512);
+    const cents = (hz: number, ref: number) => Math.abs(1200 * Math.log2(hz / ref));
+    const after = (first: number, second: number, mode: number) => {
+      const h = m._minitone303_create(SR);
+      bright(m, h);
+      m._minitone303_note_on(h, first, 100, 0);
+      render(m, h, l, r, 40);
+      m._minitone303_note_on(h, second, 100, mode); // no note_off: a tracker slide row sends no release
+      return pitchHz(render(m, h, l, r, 4)); // first ~10 ms: the glide is still on its way
+    };
+    const hammer = cents(after(57, 69, 2), 440);
+    expect(hammer).toBeLessThan(5);
+    expect(cents(after(57, 69, 1), 440)).toBeGreaterThan(hammer + 8); // default glide is short: lands in ~10 ms
+    expect(cents(after(57, 60, 0), 261.63)).toBeLessThan(10);
   });
 
   it('every preset sounds through the engine at a sane level', async () => {
@@ -119,7 +138,7 @@ describe('Mini-Tone 303 WASM', () => {
     for (const preset of MINITONE303_PRESETS) {
       const h = m._minitone303_create(SR);
       for (const [k, v] of Object.entries(preset.config)) m._minitone303_set_param(h, miniTone303ParamIndex(k), v);
-      m._minitone303_note_on(h, 45, 100);
+      m._minitone303_note_on(h, 45, 100, -1);
       const dB = 20 * Math.log10(rms(render(m, h, l, r, 94)));
       levels.push(dB);
       expect(dB, preset.name).toBeGreaterThan(-40);

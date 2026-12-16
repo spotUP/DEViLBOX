@@ -249,7 +249,9 @@ EMSCRIPTEN_KEEPALIVE void minitone303_process(part_t *s, float *l, float *r, int
     }
 }
 
-EMSCRIPTEN_KEEPALIVE void minitone303_note_on(part_t *s, int note, int vel)
+/* mode: -1 keyboard (Legato Slide param decides), 0 TD-3 retrigger, 1 TD-3 slide, 2 TD-3 hammer.
+ * TD-3 modes ignore held[]: a tracker slide row sends no release, so held[] would turn every later note legato. */
+EMSCRIPTEN_KEEPALIVE void minitone303_note_on(part_t *s, int note, int vel, int mode)
 {
     voice_t *v;
     int i, any = 0;
@@ -264,9 +266,12 @@ EMSCRIPTEN_KEEPALIVE void minitone303_note_on(part_t *s, int note, int vel)
     for (i = 0; i < 128; i++)
         any |= s->held[i];
     s->held[note] = 1;
-    if (s->t.p[P_LEGATO] && any && v->active && v->gate) {   /* legato: new pitch, same envelope, glide */
+    if (mode >= 0 ? (mode != 0 && v->active && v->gate)
+                  : (s->t.p[P_LEGATO] && any && v->active && v->gate)) {   /* legato: new pitch, same envelope */
         v->note = (uint8_t)note;
         v->pitch16 = note * 16;
+        if (mode == 2)
+            v->pitch_cur = v->pitch16;   /* hammer: lands on pitch, no glide */
         if (vel > v->vel)
             v->vel = (uint8_t)vel;
         return;

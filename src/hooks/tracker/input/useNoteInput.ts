@@ -157,7 +157,11 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
       const instrument = instruments.find((i) => i.id === heldNote.instrumentId);
 
       const { midiPolyphonic } = useSettingsStore.getState();
-      if (midiPolyphonic && instrument) {
+      // 303 legato: the newest held key is the sounding note; releasing a key it slid from must not gate it off
+      const slidFrom = isTd3LegatoSynth(instrument?.synthType) && [...heldNotesRef.current.keys()].pop() !== key;
+      if (slidFrom) {
+        // the slid-to note keeps sounding
+      } else if (midiPolyphonic && instrument) {
         engine.triggerPolyNoteRelease(heldNote.instrumentId, heldNote.note, instrument);
       } else {
         engine.releaseNote(heldNote.instrumentId, heldNote.note);

@@ -3365,18 +3365,8 @@ export class ToneEngine {
       }
 
       // Handle TB-303 with JC303 or DB303 engine (both support accent/slide)
-      if (instrument instanceof JC303Synth) {
-        // DEBUG LOGGING for JC303 synth calls
-        if (typeof window !== 'undefined' && (window as unknown as { TB303_DEBUG_ENABLED?: boolean }).TB303_DEBUG_ENABLED) {
-          console.log(
-            `%c  └─► JC303.triggerAttack(%c"${note}", t=${safeTime.toFixed(3)}, vel=${velocity.toFixed(2)}, acc=${accent}, sld=${slide}%c)`,
-            'color: #66f',
-            'color: #aaa',
-            'color: #66f'
-          );
-        }
-        instrument.triggerAttack(note, safeTime, velocity, accent, slide);
-      } else if (instrument instanceof DB303Synth) {
+      // JC303Synth is DB303Synth (db303/index.ts): one branch, so hammer reaches both engines
+      if (instrument instanceof DB303Synth) {
         // DEBUG LOGGING for DB303 synth calls
         if (typeof window !== 'undefined' && (window as unknown as { TB303_DEBUG_ENABLED?: boolean }).TB303_DEBUG_ENABLED) {
           console.log(
@@ -4343,12 +4333,9 @@ export class ToneEngine {
           if (config.synthType === 'NoiseSynth' || config.synthType === 'MetalSynth') {
             const finalVelocity = accent ? Math.min(1, velocity * ToneEngine.ACCENT_BOOST) : velocity;
             (voiceNode as any).triggerAttack(safeTime, finalVelocity);
-          } else if (voiceNode instanceof JC303Synth) {
-            // JC303 WASM engine (now supports accent/slide)
-            voiceNode.triggerAttack(note, safeTime, velocity, accent, slide);
           } else if (voiceNode instanceof DB303Synth) {
-            // DB303 WASM engine (now supports accent/slide)
-            voiceNode.triggerAttack(note, safeTime, velocity, accent, slide);
+            // DB303 / JC303 WASM engine (JC303Synth is DB303Synth): TD-3 accent, slide and hammer
+            voiceNode.triggerAttack(note, safeTime, velocity, accent, slide, hammer);
           } else if (isTd3Voice(voiceNode)) {
             voiceNode.triggerAttack(note, safeTime, velocity, accent, slide, hammer);
           } else {

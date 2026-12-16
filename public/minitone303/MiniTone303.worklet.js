@@ -225,7 +225,7 @@ class MiniTone303Processor extends AudioWorkletProcessor {
 
   applyNoteEvent(ev) {
     switch (ev.type) {
-      case 'noteOn': this.module._minitone303_note_on(this.engine, ev.note, ev.velocity); break;
+      case 'noteOn': this.module._minitone303_note_on(this.engine, ev.note, ev.velocity, ev.mode ?? -1); break;
       case 'noteOff': this.module._minitone303_note_off(this.engine, ev.note); break;
       case 'allNotesOff': this.module._minitone303_all_notes_off(this.engine); break;
     }
