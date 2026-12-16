@@ -28,6 +28,38 @@ EMSCRIPTEN_KEEPALIVE int jxs_duration_ms(void) { return (int)g_info.duration_ms;
 EMSCRIPTEN_KEEPALIVE int jxs_bar(void) { return g_open && g ? g->gbar : 0; }
 EMSCRIPTEN_KEEPALIVE int jxs_step(void) { return g_open && g ? g->gstep : 0; }
 
+/* Play on silently, whole ticks at a time, until the replayer enters row `target` (bar * 64 + step),
+ * so the next jxs_render starts on that row's first frame. Call it right after jxs_open.
+ * Returns the frames played; it stops early (and says how far it got) when the song ends or loops. */
+EMSCRIPTEN_KEEPALIVE int jxs_seek(int target) {
+  if (!g_open || !g) return 0;
+  State& s = *g;
+  int frames = 0;
+  int last = s.gbar * 64 + s.gstep;
+  while (last < target && !s.ended && s.C > 0) {
+    // One request up to the tick edge leaves C at 0; the tick then runs here, as request() runs it
+    // when the edge falls inside a longer request.
+    for (int left = s.C; left > 0;) {
+      const int n = request(s, s.buf, std::min(left, kPlayRequest));
+      if (n <= 0) return frames;
+      frames += n;
+      left -= n;
+    }
+    s.C = s.T;
+    piece_settings(s);
+    lookahead(s);
+    s.tick_at = 0;
+    tick(s);
+    s.tick_at = -1;
+    const int now = s.gbar * 64 + s.gstep;
+    if (now < last) break;   // looped back
+    last = now;
+  }
+  s.nstrikes = s.sdone = 0;
+  s.buf_n = s.buf_pos = 0;
+  return frames;
+}
+
 /* Stereo float frames; returns how many were written, fewer than asked at the end. */
 EMSCRIPTEN_KEEPALIVE int jxs_render(float* out, int frames) {
   return g_open ? synthw_jxs_render(out, frames) : 0;

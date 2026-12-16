@@ -64,6 +64,7 @@ class JxsProcessor extends AudioWorkletProcessor {
         this.openSong(this.playing ? pos : 0);
         break;
       }
+      case 'seekToRow': this.openSong(data.tick | 0); break;
       case 'play': this.playing = true; this.lastTick = -1; if (this.ended) this.openSong(0); break;
       case 'stop':
         this.playing = false;
@@ -143,11 +144,8 @@ class JxsProcessor extends AudioWorkletProcessor {
     this.ended = false;
     this.qlen = 0; this.frac = 0; this.drained = false;
     this.lastTick = -1;
-    // Fast-forward: render and discard until the replayer is at the wanted bar and step.
-    const scratch = 4800;
-    while (skipTicks > 0 && m._jxs_bar() * 64 + m._jxs_step() < skipTicks) {
-      if (m._jxs_render(this.outPtr, scratch / 12) === 0) break;
-    }
+    // Fast-forward: the replayer plays on silently, whole ticks, up to the first frame of that bar and step.
+    if (skipTicks > 0) m._jxs_seek(skipTicks);
     return true;
   }
 

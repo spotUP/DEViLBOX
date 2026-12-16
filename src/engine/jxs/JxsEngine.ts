@@ -153,6 +153,11 @@ export class JxsEngine extends WASMChannelOutputsEngine {
     this.workletNode?.port.postMessage({ type: 'replaceModule', moduleData: buffer });
   }
 
+  /** Start at an order position and row: the replayer reopens and plays on silently to that row's first frame. */
+  seekToRow(songPos: number, row: number): void {
+    this.workletNode?.port.postMessage({ type: 'seekToRow', tick: (this._range.firstBar + songPos) * 64 + row });
+  }
+
   play(): void {
     this.workletNode?.port.postMessage({ type: 'play' });
     this.afterPlay();

@@ -617,6 +617,9 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
     dynamicResolver: async () => (await import('@/engine/eagleplayer/EaglePlayerEngine')).EaglePlayerEngine as unknown as WASMSingletonStatic,
     // The player reports its tick count; the grid it maps onto is this song's.
     onStarted: (instance, song) => (instance as unknown as import('@/engine/eagleplayer/EaglePlayerEngine').EaglePlayerEngine).setGrid(song),
+    // Start at a position: rowStartFrame (the row preview, on the player's own ticks) finds the row's first frame; the
+    // worklet's 'play' renders ahead silently to it (discardSeek).
+    startAt: (instance, frame) => (instance as unknown as { seekFrames(frame: number): void }).seekFrames(frame),
   },
   {
     // Any format nuade (emoon/nuade, native C ports of the UADE players) plays: nuade-wasm forces the player named by
@@ -968,6 +971,9 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
     needsDirectRouting: true,
     staticRef: null,
     dynamicResolver: async () => (await import('@/engine/jxs/JxsEngine')).JxsEngine as unknown as WASMSingletonStatic,
+    // Start at a position: the grid is the replayer's own bar (position) and step (row); jxs_seek plays on to it.
+    startTargetOf: (_song, songPos, row) => positionRowTarget(songPos, row),
+    startAt: seekToPositionRow,
   },
   {
     key: 'KdmReplayer',

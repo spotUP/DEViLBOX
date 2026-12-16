@@ -53,6 +53,11 @@ class EaglePlayerProcessor extends AudioWorkletProcessor {
       case 'play':
         if (this.clip) this.clip.drop();
         this.playing = this.loaded;
+        // Start at a position: render ahead silently to the row's first frame (seekFrames, rowStartFrame's search).
+        if (this.playing && this._outs) {
+          this.updateBufferViews();
+          this._outs.discardSeek((n) => this.module._ep_wasm_render_voices(this.outPtr, this.voicePtr, n, this.bufferSize), this.bufferSize);
+        }
         break;
       case 'pause':
         this.playing = false;
