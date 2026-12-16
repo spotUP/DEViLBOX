@@ -36,7 +36,9 @@ export const VOLUME_NORMALIZATION_OFFSETS: Record<string, number> = {
   'MdaEPiano': 6,        // Initial estimate — Rhodes is naturally quiet
   'MdaJX10': 4,          // Initial estimate
   'Braids': -4,         // Measured 2026-12-15 (braids_host_test.cc, A4, velocity 100, volume 0.8) after the per-model trim in braids_synth.c: median peak -5.2, median RMS -12.6 dBFS over 50 models
-  'Fm1Dub': 0,           // Estimate, not measured: engine master already at its own unity mix
+  // Measured 2026-12-16 (fm1dub-wasm/test/fm1dub_host_test.c, 48 kHz, velocity 100, first 0.4 s): chord stab peak -11.3 / RMS -29.9 dBFS,
+  // bass -16.5 / -19.6, kick and drum kit -9.5 / -20.4. +8 puts the loudest peak at -1.5 dBFS; Braids' RMS target (-16.6) would clip the kick.
+  'Fm1Dub': 8,
   'Chordism': 4,         // Estimate, not measured: phase 1a smoke run gave Init -19.4 dBFS RMS (other presets -28 to -39) against Braids' -12.6 - 4
   'MdaDX10': 4,          // Initial estimate
   'RaffoSynth': 4,       // Minimoog clone
