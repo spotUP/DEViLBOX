@@ -1173,9 +1173,13 @@ export const TOUR_SCRIPT: TourStep[] = [
   },
   {
     id: 'drumpad-djfx-switch',
-    narration: 'The pads also work as DJ effects triggers. Hold a pad to engage.',
+    narration: 'The pads also fire DJ effects. Here they are on a playing song.',
     action: async () => {
+      // The DJ FX process the master bus: without a song they have nothing to act on.
+      await loadTrackerSong(TOUR_SONGS.ahx);
+      switchView('drumpad'); // a song load switches to the tracker view
       await loadDrumProgram('C-01'); // DJ FX
+      await trackerPlay();
     },
     spotlight: '[data-pad-id]',
     postDelay: 500,
@@ -1184,14 +1188,17 @@ export const TOUR_SCRIPT: TourStep[] = [
     id: 'drumpad-djfx-demo',
     narration: '',
     action: async () => {
-      // Flash through a few FX: dub siren, then air horn, then bitcrush
-      await engageDjFx('fx_dub_siren');
-      setTimeout(() => disengageDjFx('fx_dub_siren'), 1500);
-      setTimeout(() => engageDjFx('fx_air_horn'), 2000);
-      setTimeout(() => disengageDjFx('fx_air_horn'), 3000);
+      // The tour fires the FX itself on the song: low-pass sweep, bitcrush, dub siren.
+      const hold = (ms: number) => new Promise(r => setTimeout(r, ms));
+      for (const fx of ['fx_filter_lp_sweep', 'fx_bitcrush', 'fx_dub_siren']) {
+        await engageDjFx(fx);
+        await hold(1500);
+        await disengageDjFx(fx);
+        await hold(400);
+      }
     },
     spotlight: '[data-pad-id]',
-    postDelay: 3500,
+    postDelay: 1000,
   },
   {
     id: 'drumpad-banks',
@@ -1203,7 +1210,10 @@ export const TOUR_SCRIPT: TourStep[] = [
   {
     id: 'dj-switch',
     narration: 'Now let us DJ. Switching to the dual deck mixer.',
-    action: () => switchView('dj'),
+    action: async () => {
+      await trackerStop(); // the DJ FX song must not play under the decks
+      switchView('dj');
+    },
     postDelay: 800,
   },
   {
