@@ -1,29 +1,24 @@
 import { useGTUltraStore } from '../../stores/useGTUltraStore';
 import type { DevilboxSynth } from '../../types/synth';
 import * as Tone from 'tone';
+import { noteToMidi } from '@/utils/audio-context';
 
 // startGTUltraEngine reads the instrument store: loaded on demand so this synth (reached from InstrumentFactory) stays out of the store import cycle.
 const startGTUltraEngine = () => import('./startGTUltraEngine').then((m) => m.startGTUltraEngine());
-
-const GT_NOTE_NAMES = ['C-', 'C#', 'D-', 'D#', 'E-', 'F-', 'F#', 'G-', 'G#', 'A-', 'A#', 'B-'];
 
 /** GT note base offset — playroutine subtracts this to get the actual note index */
 const FIRSTNOTE = 0x60; // 96
 
 /** Convert a note string ("C-4", "F#3") or MIDI number to GT note number.
  *  GT expects: FIRSTNOTE + octave*12 + semitone (range 0x60-0xBC) */
-function toGTNote(note: string | number): number {
+export function toGTNote(note: string | number): number {
   if (typeof note === 'number') {
     // MIDI note number — MIDI C-4 = 60, GT C-0 = FIRSTNOTE
     return Math.max(FIRSTNOTE, Math.min(note + FIRSTNOTE, 0xBC));
   }
-  // String like "C-4" or "C#4"
-  const match = note.match(/^([A-G][#-]?)(\d)$/);
-  if (!match) return FIRSTNOTE;
-  const idx = GT_NOTE_NAMES.indexOf(match[1]);
-  if (idx < 0) return FIRSTNOTE;
-  const octave = parseInt(match[2], 10);
-  return FIRSTNOTE + octave * 12 + idx;
+  // "C4" (Tone / test keyboard), "C#4", "Db4" or tracker "C-4"; GT C-0 = MIDI 12.
+  const midi = noteToMidi(note.replace(/^([A-Ga-g])-(\d)$/, '$1$2'));
+  return Math.max(FIRSTNOTE, Math.min(FIRSTNOTE + midi - 12, 0xBC));
 }
 
 const MAX_CHANNELS_1SID = 3;

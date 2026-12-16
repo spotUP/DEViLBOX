@@ -273,7 +273,7 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
   },
   GTUltraSynth: {
     type: 'GTUltraSynth',
-    categories: [],
+    categories: ['chiptune-computer'],
     name: 'GoatTracker Ultra',
     shortName: 'GTU',
     description: 'GoatTracker Ultra SID — full C64 SID tracker with wave/pulse/filter/speed tables',
