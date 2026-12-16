@@ -13,22 +13,22 @@ Tick each doc with its commit hash.
 - [x] adplug/rad.txt (adplug) no change: pure file spec, grep for menu/click/press/install found no program instructions
 - [x] amComposer/amComposer.md.txt (amComposer) no change: derived from DEViLBOX source 38b0580183
 - [x] amf/Advanced Module Format (.amf).txt (amf) no change: pure file spec, grep for menu/click/press/install found no program instructions
-- [ ] amosMusicBank/AMOS_Music_Bank_format.txt (amosMusicBank)
-- [ ] ams/Velvet Studio v2.2, Advanced Module System (.ams).txt (ams)
+- [x] amosMusicBank/AMOS_Music_Bank_format.txt (amosMusicBank) no change: pure file spec, grep for menu/click/press/install/load/save found no program instructions
+- [x] ams/Velvet Studio v2.2, Advanced Module System (.ams).txt (ams) no change: pure file spec, grep for menu/click/press/install/load/save found no program instructions
 - [x] anders0land/anders0land.md.txt (anders0land) no change: derived from DEViLBOX source 38b0580183
-- [ ] ansiMusic/music_code.txt (ansiMusic)
-- [ ] ansiMusic/tutor.txt (ansiMusic)
-- [ ] artOfNoise/Art Of Noise (.aon).txt (artOfNoise)
-- [ ] chuckBiscuits/chuckBiscuits.md.txt (chuckBiscuits)
+- [x] ansiMusic/music_code.txt (ansiMusic) no change: pure code reference; only pointers to the original manual name
+- [x] ansiMusic/tutor.txt (ansiMusic) rewritten: PLAY.EXE editor and ANSIAUTO removed, DEViLBOX load/grid/export (channel 0 as one ESC[MF string) added, sound codes marked unconfirmed
+- [x] artOfNoise/Art Of Noise (.aon).txt (artOfNoise) no change: pure file spec, grep for menu/click/press/install/load/save found no program instructions
+- [x] chuckBiscuits/chuckBiscuits.md.txt (chuckBiscuits) no change: derived from DEViLBOX source
 - [ ] deltaMusic1/DeltaMusic.doc.txt (deltaMusic1)
 - [ ] deltaMusic2/DeltaMusicII.doc.txt (deltaMusic2)
-- [ ] digiBooster/DIGI Booster v1.6 (.digi).txt (digiBooster)
-- [ ] digiBoosterPro/DigiBoosterPro.txt (digiBoosterPro)
+- [x] digiBooster/DIGI Booster v1.6 (.digi).txt (digiBooster) no change: pure file spec, grep for menu/click/press/install/load/save found no program instructions
+- [x] digiBoosterPro/DigiBoosterPro.txt (digiBoosterPro) no change: pure file spec, grep for menu/click/press/install/load/save found no program instructions
 - [ ] digiBoosterPro/DigiBooster_E.guide.txt (digiBoosterPro)
 - [ ] digitalMugician/DigitalMugician-manual-1990-OCR.txt (digitalMugician)
-- [ ] digitalSonixChrome/digitalSonixChrome.md.txt (digitalSonixChrome)
-- [ ] digitalSymphony/digital_symphony.txt (digitalSymphony)
-- [ ] dmf/X-Tracker, Delusion Digital Music Format v4 (.dmf).txt (dmf)
+- [x] digitalSonixChrome/digitalSonixChrome.md.txt (digitalSonixChrome) no change: derived from DEViLBOX source
+- [x] digitalSymphony/digital_symphony.txt (digitalSymphony) no change: pure file spec, grep for menu/click/press/install/load/save found no program instructions
+- [x] dmf/X-Tracker, Delusion Digital Music Format v4 (.dmf).txt (dmf) no change: pure file spec, grep for menu/click/press/install/load/save found no program instructions
 - [x] dsm_dyn/Digital Audio Sound Interface Kit spec (.dsm)-v0.1.txt (dsm_dyn) no change: pure file spec, no program instructions 38b0580183
 - [x] dss/DSS.Doc.txt (dss) rewritten (install, sampler, Hz gadget marked not available) 38b0580183
 - [x] dtm_204/digital-tracker-2.04.txt (dtm_204) no change: pure file spec, grep for menu/click/press/install found no program instructions
@@ -37,9 +37,9 @@ Tick each doc with its commit hash.
 - [ ] earAche/EarAcheTips.doc.txt (earAche)
 - [ ] faceTheMusic/INHALT.txt (faceTheMusic)
 - [ ] faceTheMusic/NEUHEITEN.txt (faceTheMusic)
-- [ ] far/Farandole Composer (.far).txt (far)
+- [x] far/Farandole Composer (.far).txt (far) no change: pure file spec, grep for menu/click/press/install/load/save found no program instructions
 - [x] fcBsi/FutureComposerBSI.readme.txt (fcBsi) rewritten (shell startup removed, DEViLBOX load/export) 38b0580183
-- [ ] forgottenWorlds/forgottenWorlds.md.txt (forgottenWorlds)
+- [x] forgottenWorlds/forgottenWorlds.md.txt (forgottenWorlds) no change: derived from DEViLBOX source
 - [x] format669/Composer 669 (.669).txt (format669) pure format spec kept, DEViLBOX intro added 38b0580183
 - [ ] fredEditor/FredEditor.doc.txt (fredEditor)
 - [x] fredEditor/README.TXT (fredEditor) rewritten (jump table kept, assembler usage marked not part of DEViLBOX)
