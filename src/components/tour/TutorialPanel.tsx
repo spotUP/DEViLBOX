@@ -35,7 +35,7 @@ export const TutorialPanel: React.FC = () => {
     {step.spotlight.length > 0 && done !== true && <SpotlightOverlay selector={step.spotlight} dim={false} />}
     <aside
       aria-label={tutorial.title}
-      className="fixed right-0 top-12 bottom-0 z-30 w-80 flex flex-col bg-dark-bgSecondary border-l border-dark-border text-text-primary font-mono text-[10px]"
+      className="fixed right-0 top-12 bottom-0 z-50 w-80 flex flex-col bg-dark-bgSecondary border-l border-dark-border text-text-primary font-mono text-[10px]"
       // Keep keyboard focus in the editor: the tutorial asks the user to type there.
       onMouseDown={(e) => e.preventDefault()}
     >
