@@ -7,11 +7,11 @@
 /** fm1dub_note_on voice numbers (fm1dub-wasm/src/fm1dub_shim.c) */
 export const FM1DUB_VOICES = [
   'Chord', 'Ping 1', 'Ping 2', 'Ping 3', 'Ping 4', 'Bass',
-  'Kick', 'Shaker', 'Open Hat', 'Rim', 'Clap', 'Drum Kit',
+  'Kick', 'Shaker', 'Open Hat', 'Rim', 'Clap', 'Drum Kit', 'Noise',
 ] as const;
 
 export const FM1DUB_VOICE = {
-  chord: 0, ping1: 1, bass: 5, kick: 6, shaker: 7, openHat: 8, rim: 9, clap: 10, kit: 11,
+  chord: 0, ping1: 1, bass: 5, kick: 6, shaker: 7, openHat: 8, rim: 9, clap: 10, kit: 11, noise: 12,
 } as const;
 
 /** Drum Kit voice: General MIDI keys the engine's own MIDI out uses (DRUM_GM in amb.c) */

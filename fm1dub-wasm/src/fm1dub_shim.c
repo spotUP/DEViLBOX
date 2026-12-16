@@ -148,7 +148,17 @@ int fm1dub_create(float sample_rate)
 void fm1dub_destroy(void) { if (created) { en_panic(); drain_now(); } created = 0; }
 
 enum { VO_CHORD, VO_PING1, VO_PING2, VO_PING3, VO_PING4, VO_BASS, VO_KICK, VO_SHAKER, VO_OPEN_HAT, VO_RIM, VO_CLAP,
-       VO_KIT, VO_N };
+       VO_KIT, VO_NOISE, VO_N };
+
+/* The noise part (render_crackle) sounds only while the sequencer plays: its gate, cr_gate, eases to en_playing over
+ * half a second, and its struck hits come from noise_step on each sixteenth. The tracker never starts the sequencer,
+ * so the noise voice stands in for it: while a note holds, refill eases cr_gate toward 1 at the engine's own rate
+ * and runs the sequencer's sixteenth clock (swing as noise_step reads it, a new groove each eight-bar phrase as the
+ * phrase start draws one); the note-off lets cr_gate ease back to 0 as the machine's STOP does. The level is the
+ * piece's Crackle; the song's noise fader rides on the lane's volume column. */
+static int nz_held;
+static uint32_t nz_six;                          /* sixteenths since the note-on */
+static float nz_left;                            /* samples till the next sixteenth */
 
 /* a tracker note to one voice; vel 0..127 */
 void fm1dub_note_on(int voice, int note, int velocity)
@@ -188,6 +198,13 @@ void fm1dub_note_on(int voice, int note, int velocity)
         hit(2, vel);
         break;
     }
+    case VO_NOISE:
+        nz_held = 1;
+        nz_six = 0;
+        nz_left = 0.0f;
+        nz_drawn = 0;                            /* (a new start: a new groove, as PLAY's) */
+        noise_pattern();
+        break;
     case VO_KIT:                                 /* General MIDI: 36 kick, 42 shaker, 46 open hat, 37 rim, 39 clap */
         for (i = 0; i < EN_NDRUM; i++)
             if (DRUM_GM[i] == note) { drum_fire(i, vel); break; }
@@ -201,20 +218,36 @@ void fm1dub_note_on(int voice, int note, int velocity)
 void fm1dub_note_off(int voice, int note)
 {
     if (voice == VO_BASS && bass.midi_note == note && bass.gate > 1) bass.gate = 1;
+    if (voice == VO_NOISE) nz_held = 0;
 }
 
-void fm1dub_all_notes_off(void) { en_panic(); drain_now(); }
+void fm1dub_all_notes_off(void) { nz_held = 0; en_panic(); drain_now(); }
 
 static void refill(void)
 {
-    int i;
-    en_render(ibuf, FBLK, 4096);
-    for (i = 0; i < FBLK; i++) {
+    int i, n = FBLK;
+    if (nz_held) {                               /* the noise voice: the sequencer's sixteenth clock, and its gate */
+        float k;
+        if (nz_left <= 0.0f) {
+            if (nz_six && !(nz_six & 127u)) noise_pattern();   /* (a phrase's start: bar & 7 == 0) */
+            noise_step((int)(nz_six & 31u));
+            nz_left += step_len * (1.0f + (nz_six & 1u ? -swing : swing));
+            nz_six++;
+        }
+        if ((float)n > nz_left) { n = (int)nz_left; if ((float)n < nz_left) n++; }   /* (up to the tick, rounded up) */
+        if (n < 1) n = 1;
+        nz_left -= (float)n;
+        /* render_crackle eases cr_gate toward en_playing (0) by k first: start it where that lands on the ease to 1 */
+        k = fm_minf((float)n / (0.5f * EN_SR), 1.0f);
+        if (k < 1.0f) cr_gate = (cr_gate + (1.0f - cr_gate) * k) / (1.0f - k);
+    }
+    en_render(ibuf, n, 4096);
+    for (i = 0; i < n; i++) {
         bl[i] = (float)ibuf[2 * i] * (1.0f / FULL_SCALE);
         br[i] = (float)ibuf[2 * i + 1] * (1.0f / FULL_SCALE);
     }
     bpos = 0;
-    blen = FBLK;
+    blen = n;
     sets_since_drain = 0;
 }
 

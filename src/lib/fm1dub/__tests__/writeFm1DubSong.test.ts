@@ -38,6 +38,20 @@ describe('fm1DubSongToTracker', () => {
     expect(cell(song, 0, 5).volume).toBe(0);
   });
 
+  it('holds the noise from row 0 on its own lane and writes the noise fader into its volume column', () => {
+    const song = fm1DubSongToTracker(data, 0, {
+      frames: 64 * ROW,
+      events: [ev(32, FM1DUB_EV.fader, 5, 0), ev(ROW * 8, FM1DUB_EV.fader, 5, 127), ev(ROW * 16, FM1DUB_EV.fader, 5, 64)],
+    }, 't');
+    const noise = song.patterns[0]!.channels.findIndex((c) => c.name === 'Noise');
+    expect(noise).toBe(11);
+    expect(song.instruments.find((i) => i.id === cell(song, noise, 0).instrument)?.fm1dub?.voice).toBe(12);
+    expect(cell(song, noise, 0)).toMatchObject({ volume: 0x10 });
+    expect(cell(song, noise, 0).note).toBeGreaterThan(0);
+    expect(cell(song, noise, 8)).toMatchObject({ note: 0, volume: 0x50 });
+    expect(cell(song, noise, 16)).toMatchObject({ note: 0, volume: 0x10 + 32 });
+  });
+
   it('grows the song to hold an event past its last frame', () => {
     const song = fm1DubSongToTracker(data, 0, { frames: 10 * ROW, events: [ev(70 * ROW, FM1DUB_EV.drum, 36, 100, 0)] }, 't');
     expect(song.patterns).toHaveLength(2);
@@ -50,7 +64,7 @@ describe('fm1DubSongToTracker', () => {
       events: [ev(ROW, FM1DUB_EV.chord, 60, 127), ev(ROW * 1.5, FM1DUB_EV.chord, 63, 127), ev(ROW * 4, FM1DUB_EV.chordOff, 0, 0)],
     }, 't');
     const extra = song.patterns[0]!.channels.findIndex((c) => c.name === 'Chord 2');
-    expect(extra).toBe(11);
+    expect(extra).toBe(12);
     expect(cell(song, 0, 1).note).toBeGreaterThan(0);
     expect(cell(song, extra, 1)).toMatchObject({ effTyp: 0xe, eff: 0xd3 });
     expect(cell(song, extra, 1).note).toBe(cell(song, 0, 1).note + 3);

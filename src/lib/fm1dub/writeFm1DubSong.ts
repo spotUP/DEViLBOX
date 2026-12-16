@@ -25,10 +25,12 @@
  * song_co) are tapped as an offset in steps of the Chord Cutoff knob (P_CCUT, 0.055 octave a step, the piece's
  * own value + the offset) and written as a step automation lane `fm1dub.<P_CCUT index>` on each chord channel.
  *
+ * The noise part: one held note on the Noise lane from row 0 plays the engine's noise voice (the shim runs the
+ * sequencer's sixteenth clock and gate for it, as PLAY does); its fader rides on the lane's volume column like the
+ * other parts'.
+ *
  * Not written:
  * - The arc's other targets (reverb send, cloud density, wind): no instrument knob is the arc's own term there.
- * - The noise part's fader: the crackle sounds only while the sequencer plays (cr_gate follows en_playing), so a
- *   tracker instrument has no noise voice to fade; it needs a noise voice in the engine shim.
  */
 
 import type { InstrumentConfig } from '@typedefs/instrument';
@@ -49,12 +51,12 @@ const NOTE_OFF = 97;
 const VOLUME_BASE = 0x10; // XM volume column: 0x10-0x50 = volume 0-64
 
 /** Instrument ids (1-based) */
-const INST = { chord: 1, ping1: 2, bass: 6, kit: 7 } as const;
+const INST = { chord: 1, ping1: 2, bass: 6, kit: 7, noise: 8 } as const;
 const DRUM_LANES = ['Kick', 'Shaker', 'Open Hat', 'Rim', 'Clap'] as const;
-const LANES = ['Chord', 'Ping 1', 'Ping 2', 'Ping 3', 'Ping 4', 'Bass', ...DRUM_LANES] as const;
-const LANE = { chord: 0, ping1: 1, bass: 5, drum0: 6 } as const;
+const LANES = ['Chord', 'Ping 1', 'Ping 2', 'Ping 3', 'Ping 4', 'Bass', ...DRUM_LANES, 'Noise'] as const;
+const LANE = { chord: 0, ping1: 1, bass: 5, drum0: 6, noise: 11 } as const;
 /** The engine's fader parts (chord, pings, bass, kick, hats+rim+clap, noise) -> their lanes */
-const PART_LANES: readonly (readonly number[])[] = [[0], [1, 2, 3, 4], [5], [6], [7, 8, 9, 10], []];
+const PART_LANES: readonly (readonly number[])[] = [[0], [1, 2, 3, 4], [5], [6], [7, 8, 9, 10], [11]];
 const LANE_PART = LANES.map((_, l) => PART_LANES.findIndex((lanes) => lanes.includes(l)));
 const EFFECT_E = 0xe;
 const NOTE_DELAY = 0xd0;
@@ -127,6 +129,7 @@ export function fm1DubSongToTracker(data: Fm1DubWasmData, piece: number, song: F
   // sounding; an on written later on the same row overwrites an off there, and an off on the on's own row is skipped.
   let bassNote = -1;
   let bassOn: { c: Chan; row: number } | undefined;
+  putNote(LANE.noise, 0, 60, INST.noise, 127); // the noise holds for the whole song (the voice ignores the pitch)
   /** The Song-mode chord filter offset in Chord Cutoff steps per row (-Infinity until the first tap) */
   const filter = new Array<number>(totalRows).fill(-Infinity);
   for (const e of events) {
@@ -217,6 +220,7 @@ export function fm1DubSongToTracker(data: Fm1DubWasmData, piece: number, song: F
     ...[0, 1, 2, 3].map((k) => instrument(INST.ping1 + k, FM1DUB_VOICE.ping1 + k, data, piece)),
     instrument(INST.bass, FM1DUB_VOICE.bass, data, piece),
     instrument(INST.kit, FM1DUB_VOICE.kit, data, piece),
+    instrument(INST.noise, FM1DUB_VOICE.noise, data, piece),
   ];
 
   return {

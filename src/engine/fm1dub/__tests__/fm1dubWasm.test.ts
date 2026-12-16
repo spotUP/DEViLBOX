@@ -57,6 +57,40 @@ describe('DUB-1 wasm parameter table', () => {
     }
   });
 
+  it('sounds the noise voice under tracker control: in while held, out after the note-off', async () => {
+    type M = {
+      _fm1dub_create(sr: number): number; _fm1dub_note_on(v: number, n: number, vel: number): void;
+      _fm1dub_note_off(v: number, n: number): void; _fm1dub_process(l: number, r: number, n: number): void;
+      _malloc(n: number): number; HEAPF32: Float32Array;
+    };
+    const factory = new Function(`${fs.readFileSync(path.join(dir, 'Fm1Dub.js'), 'utf8')}\nreturn createFm1Dub;`)() as
+      (o: { wasmBinary: Uint8Array }) => Promise<M>;
+    const m = await factory({ wasmBinary: fs.readFileSync(path.join(dir, 'Fm1Dub.wasm')) });
+    expect(m._fm1dub_create(44100)).toBe(0);
+    const N = 22050, l = m._malloc(N * 4), r = m._malloc(N * 4);
+    const rms = () => {
+      m._fm1dub_process(l, r, N);
+      const out = new Float32Array(m.HEAPF32.buffer, l, N);
+      return Math.sqrt(out.reduce((s, x) => s + x * x, 0) / N);
+    };
+    expect(rms()).toBe(0);
+    m._fm1dub_note_on(12, 60, 100);
+    rms(); rms(); // the gate eases in over half a second, as PLAY's
+    const held = (rms() + rms() + rms() + rms()) / 4;
+    expect(held).toBeGreaterThan(0.002);
+    m._fm1dub_note_off(12, 60);
+    rms(); rms(); rms();
+    expect(rms()).toBeLessThan(held * 0.1);
+  });
+
+  it('taps the noise part fader (part 5) in a generated song', async () => {
+    const d = await load();
+    const song = await d.generate(0, 1, 32);
+    const noise = song.events.filter(e => e.kind === FM1DUB_EV.fader && e.note === 5);
+    expect(noise.length).toBeGreaterThan(1);
+    expect(new Set(noise.map(e => e.vel)).size).toBeGreaterThan(1);
+  });
+
   it('ducks an engine under a kick another engine plays (fm1dub_duck)', async () => {
     type M = {
       _fm1dub_create(sr: number): number; _fm1dub_note_on(v: number, n: number, vel: number): void;
