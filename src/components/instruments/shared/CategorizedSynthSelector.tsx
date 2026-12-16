@@ -58,7 +58,6 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
   // Derive currentInstrument from state for proper re-renders
   const currentInstrument = instruments.find(inst => inst.id === currentInstrumentId) || null;
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
-  const [hoveredSynth, setHoveredSynth] = useState<SynthType | null>(null);
 
   // Initialize state from localStorage for persistence
   const [searchQuery, setSearchQuery] = useState(() => {
@@ -298,7 +297,6 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
   const renderSynthCard = (synth: SynthInfo | undefined, isSelected: boolean) => {
     if (!synth || !synth.icon) return null;
     const IconComponent = getIcon(synth.icon);
-    void hoveredSynth; // Used for future hover effects
 
     return (
       <div
@@ -307,8 +305,6 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
         onClick={() => handleSelectSynth(synth.type)}
         title={synthLock.disabledReason(synth.type) || undefined}
         aria-disabled={!synthLock.isAllowed(synth.type)}
-        onMouseEnter={() => setHoveredSynth(synth.type)}
-        onMouseLeave={() => setHoveredSynth(null)}
         className={`
           relative p-4 rounded-lg border cursor-pointer transition-all
           ${synthLock.isAllowed(synth.type) ? '' : 'opacity-40 cursor-not-allowed'}
@@ -546,31 +542,6 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
           >
             Clear filters
           </Button>
-        </div>
-      )}
-
-      {/* Synth Info Panel (when hovering) */}
-      {hoveredSynth && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 bg-dark-bgTertiary border border-dark-border rounded-lg p-3 shadow-xl z-[99990] max-w-sm">
-          {(() => {
-            const info = getSynthInfo(hoveredSynth);
-            if (!info || !info.icon) return null;
-            const IconComponent = getIcon(info.icon);
-            return (
-              <div className="flex gap-3">
-                <div className={`p-2 rounded-md bg-dark-bg ${info.color}`}>
-                  <IconComponent size={20} />
-                </div>
-                <div>
-                  <h4 className="font-medium text-text-primary">{info.name}</h4>
-                  <p className="text-xs text-text-secondary">{info.description}</p>
-                  <p className="text-[10px] text-text-muted mt-1">
-                    Best for: {info.bestFor.join(', ')}
-                  </p>
-                </div>
-              </div>
-            );
-          })()}
         </div>
       )}
     </div>
