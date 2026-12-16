@@ -31,6 +31,10 @@ function ccHex2(val: number): string {
   return val.toString(16).toUpperCase().padStart(2, '0');
 }
 
+function ccInstrumentHex(val: number): string {
+  return val < 0 ? '..' : val.toString(16).toUpperCase().padStart(2, '0');
+}
+
 // Column definitions: Note | Instrument | Command
 export const CC_COLUMNS: ColumnDef[] = [
   {
@@ -51,9 +55,10 @@ export const CC_COLUMNS: ColumnDef[] = [
     type: 'hex',
     color: '#60e060',
     emptyColor: 'var(--color-border-light)',
-    emptyValue: 0,
+    // -1 = no instrument on the row (CCSequenceRow); 00 is CheeseCutter's first instrument, not empty.
+    emptyValue: -1,
     hexDigits: 2,
-    formatter: ccHex2,
+    formatter: ccInstrumentHex,
   },
   {
     key: 'command',
@@ -111,7 +116,7 @@ export function cheeseCutterToFormatChannels(
           command: ev.command,
         });
       } else {
-        rows.push({ note: 0, instrument: 0, command: 0 });
+        rows.push({ note: 0, instrument: -1, command: 0 });
       }
     }
 

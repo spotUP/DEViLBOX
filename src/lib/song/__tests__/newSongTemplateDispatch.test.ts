@@ -91,6 +91,21 @@ describe('New Song templates open through the product import without UADE', () =
       expect(song.cheeseCutterStoreData).toBeTruthy();
       const notes = song.patterns.flatMap((p) => p.channels.flatMap((c) => c.rows)).filter((r) => r.note > 0 && r.note < 97);
       expect(notes.length).toBe(0);
+      // Owner 2026-12-16: the blank was CheeseCutter's own New (every voice on sequence 00, one row), so the
+      // grid was 1 row and the three channels mirrored. Each voice now has its own empty 32-row sequence.
+      const { sequences, trackLists } = song.cheeseCutterStoreData!;
+      expect(trackLists.map((tl) => tl[0].sequence)).toEqual([0, 1, 2]);
+      for (const s of [0, 1, 2]) {
+        expect(sequences[s].rows).toHaveLength(32);
+        expect(sequences[s].rows.every((r) => r.note === 0 && r.instrument === -1)).toBe(true);
+      }
+      expect(song.patterns[0].length).toBe(32);
+      const { cheeseCutterToFormatChannels, CC_COLUMNS } = await import('@/components/cheesecut/cheeseCutterAdapter');
+      const instCol = CC_COLUMNS.find((c) => c.key === 'instrument')!;
+      const row0 = cheeseCutterToFormatChannels(sequences, trackLists, 0)[0].rows[0];
+      expect(row0.instrument).toBe(instCol.emptyValue);
+      expect(instCol.formatter(-1)).toBe('..');
+      expect(instCol.formatter(0)).toBe('00');
     }
     expect(song.numChannels).toBe(channels);
     expect(song.instruments.length, `${template} has no instrument a typed note can play`).toBeGreaterThan(0);
