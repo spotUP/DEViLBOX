@@ -1,0 +1,69 @@
+=============================================================================
+DSIK Sound Module (.dsm) in DEViLBOX
+=============================================================================
+
+The reverse engineering write-up below covers the oldest DSIK variant, which
+starts with "DSM" followed by byte 0x10 (DSM v1). How DEViLBOX handles .dsm
+files:
+
+- Load: .dsm files are read by DSMParser, which knows two other variants: the
+  DSIK RIFF format ("RIFF" + "DSMF", or "DSMF" at byte 0) and Dynamic Studio
+  ("DSm" + 0x1A, version 0x20). The DSM v1 layout described below is not one
+  of them: such a file is not detected by the parser and is handed to
+  libopenmpt, whose bundled loader notes that DSM v1 is "not handled here".
+  A DSM v1 file therefore does not open (not tested with a real file,
+  unverified).
+- Play: a parsed song keeps its file bytes and plays in libopenmpt.
+- Grid: the stored patterns, 64 rows each (a pattern break followed by empty
+  rows shortens a pattern), one column per channel. Cells hold note,
+  instrument, volume and effect.
+- Edit: notes, instruments and effects. An edit is sent to libopenmpt while
+  the song plays (code path read; whether it is heard is unverified).
+- Save/Export: a Dynamic Studio song is saved by DSMDynExporter, which
+  rebuilds the whole .dsm file (header, panning, order list, track names,
+  sample headers, 64-row patterns, 8-bit sample data) from the song. A new
+  empty Dynamic Studio song can be started from its template. Export of a
+  DSIK RIFF song is unverified.
+- Limits: DSM v1 files are not supported.
+
+
+Digital Audio Sound Interface Kit file (.DSM) format specification
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Reverse engineering write-up version 0.1 (2024-10-31 🎃)
+
+A little-endian format, uses parapointers (X shl 4 for real offset) so data mostly aligns to 0x10.
+
+Values below are unsigned, numbers hexadecimal.
+
+offset	[length]<shortname>		description
+00	[4]	"DSM\x10"
+04	[20]	name, 0-padded
+25	[1]	"\x1A" (EOF)
+26	[1]ord	orderlist positions
+27	[1]irec	instrument records, always 1F, real number calculated down below
+28	[1]ptn	patterns
+30	[80]		orderlist
+B0	[irec*2]		parapointers to instruments
+B0+irec*2	[ptn*2]		parapointers to patterns
+
+Instrument records follow, each 40 long:
+	+00	[4]	"DSI\x10"
+	+04	[20]	name, 0-padded
+	+24	[2]	parapointer to sample record
+	+26	[2]	sample length
+	+28	[2]	loop start (can be zero of course)
+	+2A	[2]	loop end (can easly be zero, must mean a full sample is played no-loop)
+	+2C	[1]	flags? panning? Bit 7 analysed separately, anyway
+	+2D	[1]	= 20. panning?
+	+2E	[1]	volume within 40
+	+2F	[1]	= 0. ???
+
+Patterns follow.
+Each pattern begins with an uint16 value that denotes the length of the following chunk. Chunks are 10-aligned.
+
+Samples follow.
+The last sample's length isn't aligned to 10.
+
+
+--Kae
+Telegram @kaens

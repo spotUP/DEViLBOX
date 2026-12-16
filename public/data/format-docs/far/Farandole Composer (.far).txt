@@ -1,3 +1,30 @@
+=============================================================================
+Farandole Composer (.far) in DEViLBOX
+=============================================================================
+
+The original Farandole Composer format description follows this section.
+How DEViLBOX handles the format:
+
+- Load: .far files with the "FAR" + 0xFE magic and a valid header are read
+  by FARParser. If the parser fails, libopenmpt loads the file.
+- Play: the song keeps its file bytes and plays in libopenmpt.
+- Grid: 16 channels. Each pattern has the row count stored in the file,
+  shortened by its break row the way OpenMPT reads it. Cells hold note,
+  instrument, volume and effect, with Farandole effects converted to
+  tracker effects.
+- Edit: notes, instruments, volumes and effects. An edit is sent to
+  libopenmpt while the song plays (code path read; whether it is heard is
+  unverified).
+- Save/Export: the native export writes each edited cell's three bytes back
+  into the loaded file: same length, and byte for byte where nothing was
+  edited. Notes typed on rows the file has no place for are reported as a
+  warning, and so is a pattern used at several song positions that was
+  edited differently at two of them (the later position is saved). There is
+  no export for a song that was not loaded from a .far file.
+- Limits: instrument, sample and song message edits are not written back
+  (unverified).
+
+
      ╓─────────────────────────────────────────────────────────────╖
      ║                                          ╓          ╖
      ╟───  ╓────╖  ╖────╖  ╓────╖  ╖────╖  ╓────║  ╓────╖  ║  ╓────╖

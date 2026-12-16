@@ -1,3 +1,27 @@
+=============================================================================
+Face The Music (.ftm, ftm.*) in DEViLBOX
+=============================================================================
+
+The original German info text of Face The Music (MAXON Computer, 1991)
+follows this section, with its terminal colour codes left in place. How
+DEViLBOX handles the format:
+
+- Load: a .ftm file with the "FTMN" header is read by FaceTheMusicParser.
+  A file the parser refuses is loaded by libopenmpt instead.
+- Play: a parsed song plays in the Face The Music WASM replayer
+  (FaceTheMusicWasmSynth).
+- Grid: eight channels, one pattern per measure, with the song's rows per
+  measure. Cells hold note, instrument, volume and effect.
+- Edit: an edited cell is written into the playing replayer and heard
+  (measured by the engine's live edit test).
+- Save/Export: the native export writes .ftm. A song loaded from a .ftm
+  file is saved as its own bytes with the edited channel streams spliced
+  in; a song with no .ftm file behind it is built by FaceTheMusicExporter.
+  A new empty song can be started from the Face The Music template.
+- Limits: a song built from scratch is written with an empty sound effect
+  (SEL) table. Whether SEL programs can be edited is unverified.
+
+
 [32m
 INFO - INFO - INFO - INFO - INFO - INFO - INFO - INFO - INFO - INFO - INFO
 

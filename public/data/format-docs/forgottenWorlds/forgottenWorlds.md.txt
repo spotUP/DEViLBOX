@@ -1,3 +1,32 @@
+=============================================================================
+Forgotten Worlds (.fw, fw.*) in DEViLBOX
+=============================================================================
+
+The format description below was derived from the replayer source. How
+DEViLBOX handles the format:
+
+- Load: files with the extension .fw or the prefix fw. that start with
+  "FWMP" are read by ForgottenWorldsParser; UADE is the fallback when the
+  parser refuses a file.
+- Play: the original file plays in UADE. The playhead follows the player's
+  own ticks. Whether the nuade C replayer is used instead of UADE is
+  unverified.
+- Grid: four voices. Each voice stream is walked as the replayer plays it
+  (sub-pattern calls inlined) onto one shared tick line, one row being the
+  largest step that puts every note start on its own row, cut into 64-row
+  patterns. A note cell is the note's pitch byte, so a sub-pattern called
+  twice shows the same notes twice.
+- Edit: note pitches. An edit is copied to every place a shared sub-pattern
+  appears and written into the module in UADE's chip memory (code path read;
+  whether it is heard is unverified). Instrument, rest, length and
+  command bytes are not editable in the grid.
+- Save/Export: the native export writes each edited pitch byte back into the
+  loaded file: same length, and byte for byte where nothing was edited. Notes
+  typed on rows the stream has no note for are reported as a warning.
+- Limits: no new notes can be added where the stream has none; instrument
+  and sample editing is not available (unverified).
+
+
 # Forgotten Worlds (.fw, fw.*)
 Status: derived from source, not an original document.
 Sources read: src/lib/import/formatRegistryData.ts:916-927; src/lib/import/formats/ForgottenWorldsParser.ts:1-70; third-party/nuade/players/forgottenworlds/forgottenworlds.c:1-64, 105-330, grep 360-412; third-party/nuade/include/nuade/players/forgottenworlds.h:20-23.
