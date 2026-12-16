@@ -5,7 +5,7 @@ import { expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { compileSid303, compileSidDrumKit, SID303_GATETIMER, SID_DRUM_GATETIMER, sid303Names, sid303Step, type Sid303Config, type Sid303Rows } from '../sid303';
+import { compileSid303, compileSidDrumKit, SID303_GATETIMER, SID_DRUM_GATETIMER, sid303LiveEnvelope, sid303Names, sid303Step, type Sid303Config, type Sid303Rows } from '../sid303';
 
 const DIR = join(__dirname, '../../../../public/gtultra');
 export const SONG_DIR = join(__dirname, '../../../../public/data/songs/goat-tracker-ultra/test');
@@ -34,6 +34,27 @@ const drum = (r: number) => (r % 8 === 0 ? 0 : r % 8 === 4 ? 4 : -1);
 const hat = (r: number) => (r % 4 === 2 ? 1 : r === ROWS - 1 ? 3 : r % 2 ? 2 : -1);
 
 export interface DemoSection { name: string; cfg: Sid303Config }
+
+/** Flat copy of a demo (knobs act live while it plays): flat where the player runs the envelope, baked (303L) where
+ *  sid303LiveEnvelope has no law for the config (acid rise / riseFall / wah). */
+export const flatCfg = (cfg: Sid303Config): Sid303Config => ({ ...cfg, flat: sid303LiveEnvelope({ ...cfg, flat: true }) !== null });
+export const flatSections = (sections: DemoSection[]): DemoSection[] => sections.map(s => ({ ...s, cfg: flatCfg(s.cfg) }));
+export const flatSongPath = (path: string) => path.replace(/\.sng$/, ' flat.sng');
+
+/** What the app does on song load for a flat set (syncSid303LiveEnvelopes): hand the player the knob envelope of its 4 slots. */
+export function pushLiveEnvelope(c: M['cwrap'], firstSlot: number, cfg: Sid303Config): void {
+  const live = sid303LiveEnvelope(cfg);
+  if (!live) return;
+  const set = c('gt_set_live_envelope', null, ['number', 'number', 'number', 'number', 'number', 'number', 'number', 'number']);
+  for (let i = 0; i < 4; i++) set(firstSlot + i, 1, i & 1, live.depth, live.accentDepth, live.decayFrames, live.accentDecayFrames, live.fm);
+}
+
+/** Name 1 of every SID 303 set in the engine's song, read back from the instrument records (name at +10). */
+export function sid303SetNames(m: M, c: M['cwrap']): string[] {
+  const ip = c('gt_get_instrument_ptr', 'number', ['number']);
+  return Array.from({ length: 63 }, (_, i) => String.fromCharCode(...m.HEAPU8.subarray(ip(i + 1) + 10, ip(i + 1) + 26)).replace(/\0.*$/, ''))
+    .filter(n => /^303[LF] [0-9A-F]{8}/.test(n)); // first slot of a set only; slot 3 may be "303L Slide"
+}
 
 /** Builds the song in a fresh engine; positions 2 * s and 2 * s + 1 are section s. */
 export async function buildDemoSong(title: string, sections: DemoSection[]): Promise<{ m: M; c: M['cwrap']; bytes: Uint8Array }> {
@@ -87,12 +108,14 @@ export async function buildDemoSong(title: string, sections: DemoSection[]): Pro
   }
   cell(6, ROWS, 0xff, 0, 0, 0); cell(7, ROWS, 0xff, 0, 0, 0);
   let pos = 0;
+  const sets: Array<[number, Sid303Config]> = [];
   sections.forEach((s, b) => {
     const patch = compileSid303(s.cfg, 1, 1); // 8580, filter on voice 1
     const speedPtr = put(3, { left: [patch.slideSpeed >> 8], right: [patch.slideSpeed & 0xff] });
     const names = sid303Names(s.cfg, 0);
     const slots = patch.voices.map((v, i) => addIns(v, patch.pulse, names[i], SID303_GATETIMER));
     slots.forEach(i => tp(i, 3, speedPtr));
+    sets.push([slots[0], s.cfg]);
     LINES.forEach((line, l) => {
       const pat = 8 + b * 2 + l;
       len(pat, ROWS);
@@ -112,7 +135,9 @@ export async function buildDemoSong(title: string, sections: DemoSection[]): Pro
   const out = m._malloc(65536);
   const n = c('gt_save_sng', 'number', ['number', 'number'])(out, 65536);
   expect(n).toBeGreaterThan(100);
-  return { m, c, bytes: m.HEAPU8.slice(out, out + n) };
+  const bytes = m.HEAPU8.slice(out, out + n);
+  sets.forEach(([first, cfg]) => pushLiveEnvelope(c, first, cfg)); // after the save: the envelope is player state, not song data
+  return { m, c, bytes };
 }
 
 /** drumRun: longest run of gated frames on the kick/clap voice; gateHat: gated frames on the hat voice. */

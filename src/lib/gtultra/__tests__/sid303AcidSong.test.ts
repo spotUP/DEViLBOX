@@ -14,11 +14,11 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { compileSid303, compileSidDrumKit, DEFAULT_SID303, SID303_GATETIMER, SID_DRUM_GATETIMER, sid303Names, sid303Step, type Sid303Rows } from '../sid303';
+import { compileSid303, compileSidDrumKit, DEFAULT_SID303, SID303_GATETIMER, SID_DRUM_GATETIMER, sid303Names, sid303Step, type Sid303Config, type Sid303Rows } from '../sid303';
+import { flatCfg, flatSongPath, pushLiveEnvelope, sid303SetNames, tracePositions, type M } from './sid303DemoSongBuilder';
 
 const DIR = join(__dirname, '../../../../public/gtultra');
 const SONG = join(__dirname, '../../../../public/data/songs/goat-tracker-ultra/test/sid303-acid-test.sng');
-interface M { cwrap: (n: string, r: string | null, a: string[]) => (...a: unknown[]) => number; _malloc: (n: number) => number; HEAPU8: Uint8Array }
 
 async function load(): Promise<M> {
   const js = readFileSync(join(DIR, 'GTUltra.js'), 'utf8');
@@ -38,13 +38,13 @@ const LINES: Step[][] = [LINE, LINE.map(([n, a, s]) => [n - 4, a, s])]; // secon
 const ROWS = LINE.length;
 const drums = (ch: number, r: number) => (ch === 1 ? (r % 4 === 0 ? KICK : 0) : r % 8 === 4 ? CLAP : r % 4 === 2 ? HAT : r === ROWS - 1 ? SOFT : r % 2 ? TICK : 0);
 
-async function build(): Promise<Uint8Array> {
+async function build(cfg: Sid303Config = DEFAULT_SID303, title = 'SID 303 Acid Test'): Promise<{ m: M; c: M['cwrap']; bytes: Uint8Array }> {
   const m = await load();
   const c = m.cwrap.bind(m);
   c('gt_init', null, ['number', 'number'])(48000, 1);
   c('gt_new_song', null, [])();
   c('gt_set_sid_model', null, ['number', 'number'])(0, 1);
-  c('gt_set_song_name', null, ['string'])('SID 303 Acid Test');
+  c('gt_set_song_name', null, ['string'])(title);
   c('gt_set_author_name', null, ['string'])('DEViLBOX');
   c('gt_set_copyright', null, ['string'])('8580'); // chip tag: the loader plays this song on the 8580
   const setT = c('gt_set_table_entry', null, ['number', 'number', 'number', 'number']);
@@ -65,9 +65,9 @@ async function build(): Promise<Uint8Array> {
     tp(ins, 0, put(0, v.wave)); tp(ins, 1, put(1, pulse)); tp(ins, 2, put(2, v.filter));
     c('gt_set_instrument_name', null, ['number', 'string'])(ins, name);
   };
-  const patch = compileSid303(DEFAULT_SID303, 1, 1); // 8580, filter on voice 1
+  const patch = compileSid303(cfg, 1, 1); // 8580, filter on voice 1
   const speedPtr = put(3, { left: [patch.slideSpeed >> 8], right: [patch.slideSpeed & 0xff] });
-  const names = sid303Names(DEFAULT_SID303, 0);
+  const names = sid303Names(cfg, 0);
   patch.voices.forEach((v, i) => { setIns(FIRST_303 + i, v, patch.pulse, names[i], SID303_GATETIMER); tp(FIRST_303 + i, 3, speedPtr); });
   // The SID has one filter and GoatTracker runs one filter program: a kit voice with its own filter rows (kick,
   // clap) would take the sweep away from the 303 on every hit. The kit plays unfiltered in this song.
@@ -97,12 +97,14 @@ async function build(): Promise<Uint8Array> {
   const out = m._malloc(65536);
   const n = c('gt_save_sng', 'number', ['number', 'number'])(out, 65536);
   expect(n).toBeGreaterThan(100);
-  return m.HEAPU8.slice(out, out + n);
+  const bytes = m.HEAPU8.slice(out, out + n);
+  pushLiveEnvelope(c, FIRST_303, cfg); // after the save, as the app does on load; no-op for a baked set
+  return { m, c, bytes };
 }
 
 describe('SID 303 acid test song', () => {
   it('committed file is the generated song: LMan-style line on the default SID 303 plus the drum kit', async () => {
-    const bytes = await build();
+    const { bytes } = await build();
     if (process.env.SID303_SONG_WRITE === '1') writeFileSync(SONG, bytes);
     expect(existsSync(SONG)).toBe(true);
     expect(Buffer.from(readFileSync(SONG)).equals(Buffer.from(bytes))).toBe(true);
@@ -115,5 +117,17 @@ describe('SID 303 acid test song', () => {
       // nothing kick-like under the kick: no note below 70 Hz (A-1 55 Hz, F-1 44 Hz) and no slide on a kick row
       line.forEach(([n, , s], r) => { if (r % 4 === 0) expect([n >= A2 - 4, s]).toEqual([true, 0]); });
     }
+  }, 30000);
+
+  // Owner: "Add flat copies": the same line on a flat set (303F), so Env Mod, Decay and Accent act while it plays.
+  it('flat copy: committed file is the generated song on a flat set, and the player runs the envelope live', async () => {
+    const FLAT = flatSongPath(SONG);
+    const cfg = flatCfg(DEFAULT_SID303);
+    expect(cfg.flat).toBe(true);
+    const { m, c, bytes } = await build(cfg, 'SID 303 Acid Test flat');
+    if (process.env.SID303_SONG_WRITE === '1') writeFileSync(FLAT, bytes);
+    expect(Buffer.from(readFileSync(FLAT)).equals(Buffer.from(bytes))).toBe(true);
+    expect(sid303SetNames(m, c).map(n => n.slice(0, 5))).toEqual(['303F ']);
+    tracePositions(m, c, LINES.length).forEach((x, pos) => expect([pos, x.gate303 > 0, new Set(x.cutoffs).size > 4]).toEqual([pos, true, true]));
   }, 30000);
 });

@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { compileSid303, DEFAULT_SID303, SID303_GATETIMER, sid303Names, sid303Step, type Sid303Rows } from '../sid303';
+import { compileSid303, DEFAULT_SID303, SID303_GATETIMER, sid303Names, sid303Step, type Sid303Config, type Sid303Rows } from '../sid303';
+import { flatCfg, flatSongPath, sid303SetNames } from './sid303DemoSongBuilder';
 import { scheduleSid303Fx, sid303Echo, sid303Reverb, SID303_FX_PRESETS, SID303_MAX_TAPS, type Sid303FxPreset, type Sid303FxStep } from '../sid303Effects';
 
 const DIR = join(__dirname, '../../../../public/gtultra');
@@ -23,13 +24,13 @@ type Line = Array<Sid303FxStep | null>;
 interface Section { preset: Sid303FxPreset; line: Line }
 
 /** One song: per section a 303 set (its knobs, its filter routing) on channel 1 and the scheduled taps on channels 2 and 3. */
-async function build(sections: Section[], fx = true, repeat = 1): Promise<{ m: M; c: M['cwrap'] }> {
+async function build(sections: Section[], fx = true, repeat = 1, flat = false): Promise<{ m: M; c: M['cwrap']; sets: Map<number, Sid303Config> }> {
   const m = await load();
   const c = m.cwrap.bind(m);
   c('gt_init', null, ['number', 'number'])(SR, 1);
   c('gt_new_song', null, [])();
   c('gt_set_sid_model', null, ['number', 'number'])(0, 1);
-  c('gt_set_song_name', null, ['string'])('SID 303 SID Effects');
+  c('gt_set_song_name', null, ['string'])(flat ? 'SID 303 SID Effects flat' : 'SID 303 SID Effects');
   c('gt_set_author_name', null, ['string'])('DEViLBOX');
   c('gt_set_copyright', null, ['string'])('8580'); // chip tag: the loader plays this song on the 8580
   const setT = c('gt_set_table_entry', null, ['number', 'number', 'number', 'number']);
@@ -57,8 +58,9 @@ async function build(sections: Section[], fx = true, repeat = 1): Promise<{ m: M
   const once = (key: string, make: () => number) => cached.get(key) ?? (cached.set(key, make()), cached.get(key)!);
   const cell = c('gt_set_pattern_cell', null, ['number', 'number', 'number', 'number', 'number', 'number']);
   let pos = 0;
+  const sets = new Map<number, Sid303Config>(); // first slot -> knobs
   sections.forEach((s, b) => {
-    const cfg = { ...DEFAULT_SID303, ...s.preset.cfg };
+    const cfg = flat ? flatCfg({ ...DEFAULT_SID303, ...s.preset.cfg }) : { ...DEFAULT_SID303, ...s.preset.cfg };
     const patch = compileSid303(cfg, 1, s.preset.filtered ? 7 : 1);
     const speed = (scale: number) => once(`speed ${Math.round(patch.slideSpeed * scale)}`, () => { const v = Math.min(0x7fff, Math.round(patch.slideSpeed * scale)); return put(3, { left: [v >> 8], right: [v & 0xff] }); });
     const speedPtr = speed(1);
@@ -66,6 +68,7 @@ async function build(sections: Section[], fx = true, repeat = 1): Promise<{ m: M
       const names = sid303Names(cfg, 0);
       const slots = patch.voices.map((v, i) => addIns(v, patch.pulse, names[i]));
       slots.forEach(i => tp(i, 3, speedPtr));
+      sets.set(slots[0], cfg);
       return slots[0];
     });
     const rows = s.line.length;
@@ -95,7 +98,7 @@ async function build(sections: Section[], fx = true, repeat = 1): Promise<{ m: M
   for (let ch = 0; ch < 3; ch++) c('gt_delete_order', null, ['number', 'number', 'number'])(0, ch, pos);
   expect(nextIns).toBeLessThanOrEqual(64);
   next.forEach(n => expect(n).toBeLessThanOrEqual(256));
-  return { m, c };
+  return { m, c, sets };
 }
 
 interface Frame { ctl: number[]; freq: number[]; sr: number[]; cut: number; resRoute: number }
@@ -227,5 +230,18 @@ describe('SID 303 SID effects demo song', () => {
       expect(gated[0]).toBeGreaterThan(0);
       for (const ch of [2, 3]) if (!taps.some(t => t.channel === ch)) expect([pos, ch, gated[ch - 1]]).toEqual([pos, ch, 0]);
     }
+  }, 60000);
+
+  // Owner: "Add flat copies": the same sections on flat sets (303F), so Env Mod, Decay and Accent act while it plays.
+  it('flat copy: committed file is the generated song, every set flat where the player can run the envelope', async () => {
+    const FLAT = flatSongPath(SONG);
+    const { m, c, sets } = await build(DEMO, true, 2, true);
+    c('gt_play', null, ['number', 'number', 'number'])(0, 0, 0); // fills the unset editor settings that the save writes
+    const out = m._malloc(65536);
+    const bytes = m.HEAPU8.slice(out, out + c('gt_save_sng', 'number', ['number', 'number'])(out, 65536));
+    if (process.env.SID303_SONG_WRITE === '1') writeFileSync(FLAT, bytes);
+    expect(Buffer.from(readFileSync(FLAT)).equals(Buffer.from(bytes))).toBe(true);
+    expect(sid303SetNames(m, c).map(n => n.slice(0, 4))).toEqual([...sets.values()].map(cfg => (cfg.flat ? '303F' : '303L')));
+    expect([...sets.values()].some(cfg => cfg.flat)).toBe(true);
   }, 60000);
 });

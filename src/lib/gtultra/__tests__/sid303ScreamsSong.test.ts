@@ -6,7 +6,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { compileSid303, DEFAULT_SID303, type Sid303Config } from '../sid303';
 import { ACID_MODES, ACID_PASS_BAND_BITS, type AcidConfig } from '../sid303AcidModes';
-import { buildDemoSong, measureDrums, SONG_DIR, tracePositions, type DemoSection } from './sid303DemoSongBuilder';
+import { buildDemoSong, flatSections, flatSongPath, measureDrums, sid303SetNames, SONG_DIR, tracePositions, type DemoSection } from './sid303DemoSongBuilder';
 
 const SONG = join(SONG_DIR, 'sid303-screams.sng');
 // 'Sound' presets are the general acid palette; this song is the squelch and scream modes. 13 sections x 4 instruments + 5 kit voices fit in 63.
@@ -46,6 +46,23 @@ describe('SID 303 screams demo song', () => {
       expect(x.drumRun, `pos ${pos} kick gate frames`).toBeGreaterThan(6); // a hat on the kick's channel cut it after one row
       const acid = SCREAM_SECTIONS[pos >> 1].cfg.acid;
       expect([pos, [...x.filterType]]).toEqual([pos, [acid ? ACID_PASS_BAND_BITS[acid.passBand] : 0x10]]);
+    });
+  }, 60000);
+
+  // Owner: "Add flat copies". Modes whose envelope is rise / riseFall / wah have no live law and stay baked (303L).
+  it('flat copy: committed file is the generated song, flat where the player can run the envelope', async () => {
+    const FLAT = flatSongPath(SONG);
+    const flat = flatSections(SCREAM_SECTIONS);
+    const { m, c, bytes } = await buildDemoSong('SID 303 Screams flat', flat);
+    if (process.env.SID303_SONG_WRITE === '1') writeFileSync(FLAT, bytes);
+    expect(Buffer.from(readFileSync(FLAT)).equals(Buffer.from(bytes))).toBe(true);
+    expect(flat.filter(s => s.cfg.flat).length).toBeGreaterThan(1);
+    expect(sid303SetNames(m, c).map(n => n.slice(0, 4))).toEqual(flat.map(s => (s.cfg.flat ? '303F' : '303L')));
+    const t = tracePositions(m, c, flat.length * 2);
+    t.forEach((x, pos) => {
+      const acid = flat[pos >> 1].cfg.acid;
+      // > 2, not > 4: Short Chirp decays in a few frames, so its live sweep has 3 distinct cutoffs per position
+      expect([pos, x.gate303 > 0, new Set(x.cutoffs).size > 2, [...x.filterType]]).toEqual([pos, true, true, [acid ? ACID_PASS_BAND_BITS[acid.passBand] : 0x10]]);
     });
   }, 60000);
 });

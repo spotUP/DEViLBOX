@@ -6,7 +6,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { compileSid303, DEFAULT_SID303, type Sid303Config } from '../sid303';
 import { DEVILFISH_PRESETS, type DevilFishConfig } from '../sid303DevilFish';
-import { buildDemoSong, measureDrumOnsets, measureDrums, SONG_DIR, tracePositions, type DemoSection } from './sid303DemoSongBuilder';
+import { buildDemoSong, flatSections, flatSongPath, measureDrumOnsets, measureDrums, sid303SetNames, SONG_DIR, tracePositions, type DemoSection } from './sid303DemoSongBuilder';
 
 const SONG = join(SONG_DIR, 'sid303-devilfish.sng');
 // Devil Fish Classic knobs (cutoff 8/255 = 368 Hz on the 8580, envelope 0.3, accent 0.3, decay 0.35): the accent
@@ -84,5 +84,19 @@ describe('SID 303 Devil Fish demo song', () => {
     // Owner: "microstutters" at positions 12-13. Filter Modulation only raises the cutoff over the plain 303: it used to
     // drop to register 0 every other frame (a 25 Hz chop at full resonance).
     expect(sec(6).cutoffs.every((v, i) => v >= sec(0).cutoffs[i])).toBe(true);
+  }, 60000);
+
+  // Owner: "Add flat copies" (knobs act live while the demo plays); same notes, every section flat (303F).
+  it('flat copy: committed file is the generated song, every set is 303F and the player runs the envelope live', async () => {
+    const FLAT = flatSongPath(SONG);
+    const flat = flatSections(DEVILFISH_SECTIONS);
+    expect(flat.every(s => s.cfg.flat)).toBe(true);
+    const { m, c, bytes } = await buildDemoSong('SID 303 Devil Fish flat', flat);
+    if (process.env.SID303_SONG_WRITE === '1') writeFileSync(FLAT, bytes);
+    expect(Buffer.from(readFileSync(FLAT)).equals(Buffer.from(bytes))).toBe(true);
+    const names = sid303SetNames(m, c);
+    expect([names.length, names.filter(n => n.startsWith('303F ')).length]).toEqual([flat.length, flat.length]);
+    const t = tracePositions(m, c, flat.length * 2);
+    t.forEach((x, pos) => expect([pos, x.gate303 > 0, new Set(x.cutoffs).size > 4]).toEqual([pos, true, true]));
   }, 60000);
 });
