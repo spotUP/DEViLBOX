@@ -72,7 +72,11 @@ typedef struct {
     uint8_t tws;                       /* cane line slot, 0..CN_SLOTS-1 */
     float vel;                         /* 0..1 (lace: the mallet's length) */
     struct { uint8_t stage; float level; } amp;   /* lace sets stage ENV_OFF once every mode has rung out */
+    uint8_t vi;                        /* the voice's index in its synth's voice_t array (tulle: a grain's owner) */
+    uint8_t engine;                    /* EG_* (tulle: a grain whose voice no longer plays EG_TULLE is free) */
 } voice_t;
 #define ENV_OFF 0
+#define NVOICE CN_SLOTS                /* the voices a wrapper keeps in one voice_t array (tulle's tl_voices) */
+#define EG_TULLE 1                     /* engine ids the vendored engines compare against */
 
 #endif

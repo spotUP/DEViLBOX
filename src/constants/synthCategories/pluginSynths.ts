@@ -158,6 +158,16 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
     icon: 'Bell',
     color: 'text-accent-highlight',
   },
+  Tulle: {
+    type: 'Tulle',
+    categories: ['juce-synths'],
+    name: 'Tulle (Grain Synth)',
+    shortName: 'Tulle',
+    description: 'Granular synth port - grains of 17 factory samples (drums, instruments, breaks, singing bowl), position, spray and scan, 5 voices',
+    bestFor: ['Textures', 'Pads', 'Glitch', 'Clouds', 'Drones'],
+    icon: 'Sparkles',
+    color: 'text-accent-highlight',
+  },
   Fm1Amb: {
     type: 'Fm1Amb',
     categories: ['juce-synths'],

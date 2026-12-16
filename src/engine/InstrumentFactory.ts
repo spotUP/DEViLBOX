@@ -99,6 +99,7 @@ import {
   createMdaDX10,
   createBraids,
   createLace,
+  createTulle,
   createChordism,
   createMonk,
   createFm1Dub,
@@ -450,6 +451,9 @@ export class InstrumentFactory {
         break;
       case 'Lace':
         instrument = createLace(config);
+        break;
+      case 'Tulle':
+        instrument = createTulle(config);
         break;
       case 'Amsynth':
         instrument = createAmsynth(config);

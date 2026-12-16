@@ -2139,7 +2139,7 @@ export class ToneEngine {
       'HivelySynth', 'KlysSynth', 'MAMEVASynth', 'UADESynth', 'UADEEditableSynth',
       'WaveSabreSynth', 'OidosSynth', 'TunefishSynth', 'SunVoxModular',
       // Zynthian WASM synths — shared instances
-      'MdaEPiano', 'MdaJX10', 'MdaDX10', 'Braids', 'Lace', 'Chordism', 'Monk', 'Fm1Amb', 'Fm1Dub', 'Amsynth', 'RaffoSynth', 'CalfMono',
+      'MdaEPiano', 'MdaJX10', 'MdaDX10', 'Braids', 'Lace', 'Tulle', 'Chordism', 'Monk', 'Fm1Amb', 'Fm1Dub', 'Amsynth', 'RaffoSynth', 'CalfMono',
       'SetBfree', 'SynthV1', 'TalNoizeMaker', 'Aeolus', 'FluidSynth', 'Sfizz',
       'ZynAddSubFX', 'Monique', 'VL1',
       'DX7', 'OPL3', 'OpenWurli', 'ReRebirth303', 'ReRebirth808', 'ReRebirth909',
@@ -2804,6 +2804,7 @@ export class ToneEngine {
       case 'MdaDX10':
       case 'Braids':
       case 'Lace':
+      case 'Tulle':
       case 'Chordism':
       case 'Monk':
       case 'Fm1Amb':
@@ -3791,7 +3792,7 @@ export class ToneEngine {
     'SuperSaw', 'PolySynth', 'Organ', 'ChipSynth', 'PWMSynth',
     'StringMachine', 'FormantSynth', 'Wavetable', 'WobbleBass',
     // Zynthian WASM synths (polyphony handled internally by WASM)
-    'MdaEPiano', 'MdaJX10', 'MdaDX10', 'Braids', 'Lace', 'Chordism', 'Monk', 'Fm1Amb', 'Fm1Dub', 'ToneAM',
+    'MdaEPiano', 'MdaJX10', 'MdaDX10', 'Braids', 'Lace', 'Tulle', 'Chordism', 'Monk', 'Fm1Amb', 'Fm1Dub', 'ToneAM',
     'Amsynth', 'RaffoSynth', 'CalfMono', 'SetBfree', 'SynthV1',
     'TalNoizeMaker', 'Aeolus', 'FluidSynth', 'Sfizz',
     'ZynAddSubFX', 'Monique', 'VL1',

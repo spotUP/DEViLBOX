@@ -321,6 +321,7 @@ export interface InstrumentConfig {
   mdaDX10?: import('../../engine/mda-dx10/MdaDX10Synth').MdaDX10Config;
   braids?: import('../../engine/braids/BraidsSynth').BraidsConfig;
   lace?: import('../../engine/lace/LaceSynth').LaceConfig;
+  tulle?: import('../../engine/tulle/TulleSynth').TulleConfig;
   fm1dub?: import('../../engine/fm1dub/fm1dubParams').Fm1DubConfig;
   fm1amb?: import('../../engine/fm1amb/fm1ambParams').Fm1AmbConfig;
   chordism?: import('../../engine/chordism/chordismParams').ChordismConfig;

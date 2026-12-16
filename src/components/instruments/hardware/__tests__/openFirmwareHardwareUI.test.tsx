@@ -41,6 +41,8 @@ import { VIBE_VIEWS, VibeViewSelect, getVibeView, setVibeView } from '../vibeVie
 import { fireParamLiveSubscribers } from '@/midi/performance/parameterRouter';
 import { DEFAULT_BRAIDS } from '@/engine/braids/BraidsSynth';
 import { DEFAULT_LACE } from '@/engine/lace/LaceSynth';
+import { DEFAULT_TULLE } from '@/engine/tulle/TulleSynth';
+import { TULLE_PRESETS } from '@/engine/tulle/tullePresets';
 import { LACE_PRESETS } from '@/engine/lace/lacePresets';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { CHORDISM_PARAMS, DEFAULT_CHORDISM } from '@/engine/chordism/chordismParams';
@@ -59,7 +61,7 @@ const mount = (synthType: SynthType, extra: Partial<InstrumentConfig>) => {
 
 describe('open-firmware hardware UIs', () => {
   it('registers the open-firmware synths as hardware UI alternatives, knob panel first', () => {
-    for (const type of ['Chordism', 'Fm1Dub', 'Braids', 'Lace', 'Fm1Amb', 'Monk'] as const) {
+    for (const type of ['Chordism', 'Fm1Dub', 'Braids', 'Lace', 'Tulle', 'Fm1Amb', 'Monk'] as const) {
       expect(hasHardwareUI(type)).toBe(true);
       expect(hardwareUIIsDefault(type)).toBe(false);
     }
@@ -130,6 +132,7 @@ describe('open-firmware hardware UIs', () => {
       ['Chordism', { chordism: DEFAULT_CHORDISM }, 'CHORDISMChord Synth'],
       ['Braids', { braids: DEFAULT_BRAIDS }, 'BRAIDSMacro Oscillator'],
       ['Lace', { lace: DEFAULT_LACE }, 'LACEModal Resonator'],
+      ['Tulle', { tulle: DEFAULT_TULLE }, 'TULLEGrain Synth'],
       ['Monk', { monk: DEFAULT_MONK }, 'MONKVocal Synth'],
     ];
     for (const [type, extra, mark] of cases) {
@@ -143,7 +146,7 @@ describe('open-firmware hardware UIs', () => {
   it('every open-firmware synth draws the Full, Rack and Display views, and the Editor view leaves the panel as Full', async () => {
     const cases: [SynthType, Partial<InstrumentConfig>][] = [
       ['Fm1Dub', { fm1dub: DEFAULT_FM1DUB }], ['Chordism', { chordism: DEFAULT_CHORDISM }],
-      ['Braids', { braids: DEFAULT_BRAIDS }], ['Lace', { lace: DEFAULT_LACE }], ['Monk', { monk: DEFAULT_MONK }],
+      ['Braids', { braids: DEFAULT_BRAIDS }], ['Lace', { lace: DEFAULT_LACE }], ['Tulle', { tulle: DEFAULT_TULLE }], ['Monk', { monk: DEFAULT_MONK }],
     ];
     for (const [type, extra] of cases) {
       const { container } = mount(type, extra);
@@ -209,6 +212,16 @@ describe('open-firmware hardware UIs', () => {
     expect(lace().bright).toBeCloseTo(DEFAULT_LACE.bright + 0.01);
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Algorithm Up' }));
     expect(lace().material).toBe(DEFAULT_LACE.material + 1);
+  });
+
+  it('Tulle: a panel knob writes instrument.tulle, and the panel shows the upstream preset by name', () => {
+    mount('Tulle', { tulle: DEFAULT_TULLE });
+    const tulle = () => useInstrumentStore.getState().instruments[0].tulle!;
+    expect(screen.getByTestId('fm1-screen').textContent).toContain(TULLE_PRESETS[0].name);
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Knob 2' }), { key: 'ArrowUp' });
+    expect(tulle().position).toBeCloseTo(DEFAULT_TULLE.position + 0.01);
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Algorithm Down' }));
+    expect(tulle().sample).toBe(DEFAULT_TULLE.sample - 1);
   });
 
   it('DUB-1: the 1600 x 860 panel fills its box by the tighter side and never overflows', () => {

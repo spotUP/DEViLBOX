@@ -198,6 +198,7 @@ export function getEditorMode(
   if (synthType === 'Sfizz') return 'sfizz';
   if (synthType === 'Braids') return 'braids';
   if (synthType === 'Lace') return 'lace';
+  if (synthType === 'Tulle') return 'tulle';
   if (synthType === 'Chordism') return 'chordism';
   if (synthType === 'Monk') return 'monk';
   if (synthType === 'Fm1Dub') return 'fm1dub';

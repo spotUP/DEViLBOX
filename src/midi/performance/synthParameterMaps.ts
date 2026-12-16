@@ -1113,6 +1113,21 @@ export const LACE_NKS_PARAMETERS: NKSParameter[] = [
 ];
 
 // ============================================================================
+// TULLE (grain synth; ids match TulleControls paramKey)
+// ============================================================================
+export const TULLE_NKS_PARAMETERS: NKSParameter[] = [
+  { id: 'tulle.position', name: 'Position', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.315, page: 0, index: 0, ccNumber: 74, isAutomatable: true },
+  { id: 'tulle.spray', name: 'Spray', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.236, page: 0, index: 1, ccNumber: 71, isAutomatable: true },
+  { id: 'tulle.scan', name: 'Scan', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.094, page: 0, index: 2, isAutomatable: true },
+  { id: 'tulle.size', name: 'Size', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.63, page: 0, index: 3, isAutomatable: true },
+  { id: 'tulle.density', name: 'Density', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.551, page: 0, index: 4, isAutomatable: true },
+  { id: 'tulle.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.787, page: 0, index: 5, isAutomatable: true },
+  { id: 'tulle.attack', name: 'Attack', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.472, page: 0, index: 6, ccNumber: 73, isAutomatable: true },
+  { id: 'tulle.decay', name: 'Decay', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.709, page: 0, index: 7, isAutomatable: true },
+  { id: 'tulle.release', name: 'Release', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.709, page: 1, index: 0, ccNumber: 72, isAutomatable: true },
+];
+
+// ============================================================================
 // BRAIDS (macro oscillator; ids match BraidsControls paramKey)
 // ============================================================================
 export const BRAIDS_NKS_PARAMETERS: NKSParameter[] = [
@@ -1707,6 +1722,7 @@ export const SYNTH_PARAMETER_MAPS: Partial<Record<SynthType, NKSParameter[]>> = 
   'MdaDX10': MDADX10_NKS_PARAMETERS,
   'Braids': BRAIDS_NKS_PARAMETERS,
   'Lace': LACE_NKS_PARAMETERS,
+  'Tulle': TULLE_NKS_PARAMETERS,
   'MdaEPiano': MDAEPIANO_NKS_PARAMETERS,
   'MdaJX10': MDAJX10_NKS_PARAMETERS,
 

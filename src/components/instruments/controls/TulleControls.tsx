@@ -1,0 +1,98 @@
+/**
+ * TulleControls.tsx - Tulle grain synth (LOOM-8 port by Charles Vestal): preset and sample pickers plus one knob per parameter.
+ * Parameter order and ranges: src/engine/tulle/TulleSynth.ts.
+ */
+
+import React, { useRef, useEffect, useCallback } from 'react';
+import type { TulleConfig } from '@/engine/tulle/TulleSynth';
+import { DEFAULT_TULLE, TULLE_SAMPLE_NAMES } from '@/engine/tulle/TulleSynth';
+import { TULLE_PRESETS, tulleFromUpstream, tullePresetIndex } from '@/engine/tulle/tullePresets';
+import { Knob } from '@components/controls/Knob';
+import { CustomSelect } from '@components/common/CustomSelect';
+
+export interface TulleControlsProps {
+  config: Partial<TulleConfig>;
+  onChange: (updates: Partial<TulleConfig>) => void;
+}
+
+const PRESET_OPTIONS = [{ value: '-1', label: 'Edited' }, ...TULLE_PRESETS.map((p, i) => ({ value: String(i), label: p.name }))];
+const SAMPLE_OPTIONS = TULLE_SAMPLE_NAMES.map((n, i) => ({ value: String(i), label: n }));
+const SELECT_CLASS = 'bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs px-2 py-1';
+
+const fmtPct = (v: number) => `${Math.round(v * 100)}%`;
+
+type KnobKey = Exclude<keyof TulleConfig, 'sample'>;
+const SOURCE: { key: KnobKey; label: string }[] = [
+  { key: 'position', label: 'Position' },
+  { key: 'spray', label: 'Spray' },
+  { key: 'scan', label: 'Scan' },
+];
+const GRAINS: { key: KnobKey; label: string }[] = [
+  { key: 'size', label: 'Size' },
+  { key: 'density', label: 'Density' },
+  { key: 'pitch', label: 'Pitch Spread' },
+  { key: 'width', label: 'Width' },
+  { key: 'shape', label: 'Shape' },
+  { key: 'reverse', label: 'Reverse' },
+];
+const ENVELOPE: { key: KnobKey; label: string }[] = [
+  { key: 'attack', label: 'Attack' },
+  { key: 'decay', label: 'Decay' },
+  { key: 'sustain', label: 'Sustain' },
+  { key: 'release', label: 'Release' },
+  { key: 'volume', label: 'Volume' },
+];
+
+export const TulleControls: React.FC<TulleControlsProps> = ({ config, onChange }) => {
+  const configRef = useRef(config);
+  useEffect(() => { configRef.current = config; }, [config]);
+
+  const updateParam = useCallback((key: keyof TulleConfig, value: number) => {
+    onChange({ ...configRef.current, [key]: value });
+  }, [onChange]);
+
+  const merged = { ...DEFAULT_TULLE, ...config };
+
+  const knob = (key: KnobKey, label: string) => (
+    <Knob
+      key={key}
+      value={merged[key]}
+      min={0}
+      max={1}
+      onChange={(v) => updateParam(key, v)}
+      label={label}
+      paramKey={`tulle.${key}`}
+      formatValue={fmtPct}
+    />
+  );
+  const heading = (text: string) => (
+    <h3 className="text-[10px] font-mono text-text-muted mb-2 border-b border-dark-border pb-1">{text}</h3>
+  );
+
+  return (
+    <div className="p-4 space-y-4 text-xs">
+      <div>
+        {heading('Preset')}
+        <CustomSelect
+          value={String(tullePresetIndex(merged))}
+          onChange={(v) => { const p = TULLE_PRESETS[Number(v)]; if (p) onChange(tulleFromUpstream(p)); }}
+          options={PRESET_OPTIONS}
+          className={SELECT_CLASS}
+        />
+      </div>
+      <div>
+        {heading('Sample')}
+        <CustomSelect value={String(Math.round(merged.sample))} onChange={(v) => updateParam('sample', Number(v))} options={SAMPLE_OPTIONS} className={SELECT_CLASS} />
+        <div className="flex flex-wrap gap-3 mt-2">{SOURCE.map(({ key, label }) => knob(key, label))}</div>
+      </div>
+      <div>
+        {heading('Grains')}
+        <div className="flex flex-wrap gap-3">{GRAINS.map(({ key, label }) => knob(key, label))}</div>
+      </div>
+      <div>
+        {heading('Envelope')}
+        <div className="flex flex-wrap gap-3">{ENVELOPE.map(({ key, label }) => knob(key, label))}</div>
+      </div>
+    </div>
+  );
+};
