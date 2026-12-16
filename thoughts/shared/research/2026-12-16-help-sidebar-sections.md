@@ -2,7 +2,7 @@
 
 How it works: the Help button (FormatDocsHelp.tsx) lists every doc of a format from public/data/format-docs/index.json (236 docs, 126 format ids). Multi-file manuals (Furnace, klystrack) looked sectioned only because each file was one sidebar row; single-file manuals (GoatTracker Ultra, 2002 lines, 1 row) had no sections. Root cause shared: the viewer had no heading detection. Fix: `docSections()` in src/lib/formatDocs/convert.ts finds markdown `#` headings and underlined (`---`/`===`) headings; the active doc's sections show nested in the sidebar and scroll the text.
 
-Before: 0 of 236 docs had in-doc sections (only the file list). After: 96 of 236 have sections (>= 2 headings detected). The other 140 are left plain: no underlined/markdown headings (AmigaGuide-derived, table-of-contents with dotted leaders, ALL-CAPS or indented headings, raw format specs, or too short). Not guessed, to avoid false headings. Column = headings found.
+Before: 0 of 236 docs had in-doc sections (only the file list). After the first pass: 96 of 236 had sections (section counts in the table below are from the second pass) (>= 2 headings detected). The other 140 are left plain: no underlined/markdown headings (AmigaGuide-derived, table-of-contents with dotted leaders, ALL-CAPS or indented headings, raw format specs, or too short). Not guessed, to avoid false headings. Column = headings found.
 
 | format id | file | lines | sections |
 |---|---|---|---|
@@ -13,11 +13,11 @@ Before: 0 of 236 docs had in-doc sections (only the file list). After: 96 of 236
 | adplug | adplug/hsc.txt | 124 | 7 |
 | adplug | adplug/rad.txt | 195 | 0 |
 | amComposer | amComposer/amComposer.md.txt | 52 | 8 |
-| amf | amf/Advanced Module Format (.amf).txt | 162 | 0 |
+| amf | amf/Advanced Module Format (.amf).txt | 162 | 10 |
 | amosMusicBank | amosMusicBank/AMOS_Music_Bank_format.txt | 296 | 0 |
 | ams | ams/Velvet Studio v2.2, Advanced Module System (.ams).txt | 557 | 0 |
 | anders0land | anders0land/anders0land.md.txt | 55 | 8 |
-| ansiMusic | ansiMusic/music_code.txt | 273 | 0 |
+| ansiMusic | ansiMusic/music_code.txt | 273 | 4 |
 | ansiMusic | ansiMusic/tutor.txt | 127 | 0 |
 | aProSys | aProSys/AProSys.doc.txt | 677 | 0 |
 | aProSys | aProSys/Aprosys.readme.txt | 15 | 0 |
@@ -28,7 +28,7 @@ Before: 0 of 236 docs had in-doc sections (only the file list). After: 96 of 236
 | digiBooster | digiBooster/DIGI Booster v1.6 (.digi).txt | 111 | 0 |
 | digiBoosterPro | digiBoosterPro/DigiBoosterPro.txt | 233 | 0 |
 | digiBoosterPro | digiBoosterPro/DigiBooster_E.guide.txt | 1414 | 23 |
-| digitalMugician | digitalMugician/DigitalMugician-manual-1990-OCR.txt | 1712 | 0 |
+| digitalMugician | digitalMugician/DigitalMugician-manual-1990-OCR.txt | 1712 | 4 |
 | digitalSonixChrome | digitalSonixChrome/digitalSonixChrome.md.txt | 79 | 8 |
 | digitalSymphony | digitalSymphony/digital_symphony.txt | 335 | 7 |
 | dmf | dmf/X-Tracker, Delusion Digital Music Format v4 (.dmf).txt | 281 | 0 |
@@ -39,7 +39,7 @@ Before: 0 of 236 docs had in-doc sections (only the file list). After: 96 of 236
 | earAche | earAche/EarAche.doc.txt | 252 | 2 |
 | earAche | earAche/EarAcheTips.doc.txt | 292 | 0 |
 | faceTheMusic | faceTheMusic/INHALT.txt | 82 | 0 |
-| faceTheMusic | faceTheMusic/NEUHEITEN.txt | 263 | 0 |
+| faceTheMusic | faceTheMusic/NEUHEITEN.txt | 263 | 4 |
 | far | far/Farandole Composer (.far).txt | 464 | 0 |
 | fcBsi | fcBsi/FutureComposerBSI.readme.txt | 52 | 0 |
 | forgottenWorlds | forgottenWorlds/forgottenWorlds.md.txt | 56 | 8 |
@@ -89,18 +89,18 @@ Before: 0 of 236 docs had in-doc sections (only the file list). After: 96 of 236
 | hivelyAHX | hivelyAHX/index.html.txt | 35 | 0 |
 | hivelyAHX | hivelyAHX/introduction.html.txt | 30 | 0 |
 | hivelyAHX | hivelyAHX/keyref.html.txt | 214 | 0 |
-| hivelyAHX | hivelyAHX/mixingnotes.html.txt | 125 | 0 |
+| hivelyAHX | hivelyAHX/mixingnotes.html.txt | 125 | 3 |
 | hivelyHVL | hivelyHVL/commandref.html.txt | 127 | 0 |
 | hivelyHVL | hivelyHVL/getstarted.html.txt | 203 | 0 |
 | hivelyHVL | hivelyHVL/index.html.txt | 35 | 0 |
 | hivelyHVL | hivelyHVL/introduction.html.txt | 30 | 0 |
 | hivelyHVL | hivelyHVL/keyref.html.txt | 214 | 0 |
-| hivelyHVL | hivelyHVL/mixingnotes.html.txt | 125 | 0 |
+| hivelyHVL | hivelyHVL/mixingnotes.html.txt | 125 | 3 |
 | ice | ice/Soundtracker v2.6 & IceTracker (.st26).txt | 153 | 0 |
 | iffSmus | iffSmus/SMUS_IFF_Simple_Musical_Score.html.txt | 795 | 0 |
 | imf | imf/Imago Orpheus Music Editor v1.0 (.imf).txt | 275 | 7 |
 | it | it/Impulse Tracker (.it).txt | 900 | 0 |
-| jamCracker | jamCracker/JamCrackerPro.doc.txt | 326 | 0 |
+| jamCracker | jamCracker/JamCrackerPro.doc.txt | 326 | 9 |
 | jasonPage | jasonPage/Jason Page (jpn., smp.).txt | 2254 | 2 |
 | jochenHippelST | jochenHippelST/a003_hippel.txt | 107 | 0 |
 | klystrack | klystrack/README.md.txt | 16 | 2 |
@@ -191,15 +191,15 @@ Before: 0 of 236 docs had in-doc sections (only the file list). After: 96 of 236
 | s3m | s3m/Scream Tracker v3.20 (.s3m).txt | 404 | 0 |
 | s3m | s3m/Scream Tracker v3.20 effects (.s3m).txt | 341 | 0 |
 | sawteeth | sawteeth/ReadMe.html.txt | 251 | 0 |
-| sc68 | sc68/README.txt | 49 | 0 |
+| sc68 | sc68/README.txt | 49 | 3 |
 | sc68 | sc68/sc68-player.txt | 142 | 0 |
 | sidfactory2 | sidfactory2/SIDFactoryII-user-manual.txt | 721 | 0 |
 | sidmon1 | sidmon1/a002_sidmon1.txt | 133 | 0 |
 | sidMon1 | sidMon1/SidMon.doc.txt | 13 | 0 |
 | sidMon1 | sidMon1/Info-SIDMon.txt | 27 | 0 |
-| sidMon1 | sidMon1/SIDMonFinal.doc.txt | 301 | 0 |
+| sidMon1 | sidMon1/SIDMonFinal.doc.txt | 301 | 4 |
 | sidMon1 | sidMon1/Info-SIDMonFinal.txt | 27 | 0 |
-| sonicArranger | sonicArranger/SonicArrangerEng.doc.txt | 4827 | 0 |
+| sonicArranger | sonicArranger/SonicArrangerEng.doc.txt | 4827 | 6 |
 | sonicArranger | sonicArranger/SonicArrangerGer.doc.txt | 2420 | 0 |
 | sonicArranger | sonicArranger/ReadMe.txt | 18 | 0 |
 | sonixMusicDriver | sonixMusicDriver/Sonix.doc.txt | 193 | 11 |
@@ -218,7 +218,7 @@ Before: 0 of 236 docs had in-doc sections (only the file list). After: 96 of 236
 | stk | stk/Ultimate Soundtracker (.mod).txt | 239 | 0 |
 | stk | stk/Ultimate_Soundtracker-format.txt | 241 | 0 |
 | stm | stm/Scream Tracker v1.0 (.stm).txt | 101 | 0 |
-| stoneTracker | stoneTracker/StoneTracker_E.Guide.txt | 4496 | 0 |
+| stoneTracker | stoneTracker/StoneTracker_E.Guide.txt | 4496 | 12 |
 | stx | stx/STMIK v1.1 (.stx).txt | 81 | 0 |
 | sunTronic | sunTronic/sunTronic.md.txt | 87 | 9 |
 | symphoniePro | symphoniePro/Symphonie.guide.txt | 1801 | 18 |
@@ -226,7 +226,7 @@ Before: 0 of 236 docs had in-doc sections (only the file list). After: 96 of 236
 | synthesis | synthesis/SynthesisGer.doc.txt | 1153 | 0 |
 | synthesis | synthesis/SynthesisTips.txt | 18 | 0 |
 | synTracker | synTracker/Syntracker.doc.txt | 45 | 0 |
-| tcbTracker | tcbTracker/tcb_tracker_1.0_manual_1990.txt | 1174 | 0 |
+| tcbTracker | tcbTracker/tcb_tracker_1.0_manual_1990.txt | 1174 | 5 |
 | tfmx | tfmx/readme.txt | 20 | 0 |
 | tfmx | tfmx/The Final Musicsystem eXtended Professional v2.0 (.mdat, .smpl).txt | 434 | 10 |
 | tfmx7v | tfmx7v/tfmx7v.md.txt | 100 | 9 |
@@ -240,5 +240,16 @@ Before: 0 of 236 docs had in-doc sections (only the file list). After: 96 of 236
 | unic | unic/Formats.guide.txt | 5515 | 54 |
 | xm | xm/FT2 effects list.txt | 53 | 0 |
 | xm | xm/FastTracker 2 v2.04 (.xm).txt | 269 | 5 |
-| xm | xm/FastTracker2-2.08-manual.txt | 1041 | 0 |
+| xm | xm/FastTracker2-2.08-manual.txt | 1041 | 51 |
 | zoundMonitor | zoundMonitor/INFORMATION-FILE.txt | 65 | 0 |
+
+## Second pass: irregular styles (HELP-SECTIONS-IRREGULAR)
+
+docSections() now falls back, only when markdown/underlined detection finds fewer than 2 headings, to: dotted-leader TOC (headings are later lines repeating a TOC title), numbered headings ("3.2 Effects", "Chapter 4") alone between blank lines, ALL-CAPS lines alone between blank lines (needs 3). AmigaGuide `@node` lines do not survive in the texts (0 hits in the three guides), so no detector. Result: 109 of 236 sectioned (was 96); 127 still plain. The 96 already-sectioned docs are untouched (regular detection runs first).
+
+Still plain, and why: mixed-case headings with no rule or number (sidfactory2, synthesis, musicLine, monotone, s3m/it/ptm format specs, aProSys), effect lists where the "heading" is "NAME 00" (octamed effects), one-screen readmes under 100 lines, tab tables. A rule for these would also match table rows or sentences.
+
+Rejected after a first try (false headings): numbered steps in deltaMusic2 ("2.  Then you write..."), tab-separated command tables (hively commandref, sawteeth), two lone capitals in dmf/AHX code blocks. Fixed by: single-space separator, at most 7 words, and 3 capitals minimum.
+
+Spot check of 13 newly sectioned docs (titles read from the output, 6 in context): amf, ansiMusic/music_code, jamCracker, sidMon1/SIDMonFinal, sonicArranger Eng, tcbTracker, sc68 README, xm manual, hively mixingnotes, digitalMugician: all real headings. digitalMugician carries page-number prefixes ("7 INTRODUCTION") and only 4 of its chapters; faceTheMusic/NEUHEITEN starts at "2." (heading 1 is not blank-padded). stoneTracker: "FULLY BUGGED SOFTWARE" is a banner, not a heading (1 false of 12); the rest are command glossary entries (ACTIVATE, LOCK INTERFACE...), valid but flat.
+

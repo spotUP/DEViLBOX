@@ -103,27 +103,94 @@ export interface DocSection {
   level: 1 | 2;
 }
 
-/**
- * Sidebar sections of a plain-text doc: markdown `#` headings and underlined headings
- * (a short line after a blank line, followed by a line of `-` or `=` about as long).
- * Docs without two or more headings return [] (too thin to section).
- */
-export function docSections(text: string): DocSection[] {
-  const lines = text.split('\n');
-  const out: DocSection[] = [];
+const blank = (l: string | undefined): boolean => l === undefined || l.trim() === '';
+const norm = (t: string): string => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** Lines outside fenced code, with their index. */
+function proseLines(lines: string[]): [string, number][] {
+  const out: [string, number][] = [];
   let fence = false;
-  for (let i = 0; i < lines.length; i++) {
-    const l = lines[i];
-    if (/^\s*(```|~~~)/.test(l)) { fence = !fence; continue; }
-    if (fence) continue;
+  lines.forEach((l, i) => {
+    if (/^\s*(```|~~~)/.test(l)) { fence = !fence; return; }
+    if (!fence) out.push([l, i]);
+  });
+  return out;
+}
+
+/** Underlined and markdown headings. */
+function regularSections(lines: string[]): DocSection[] {
+  const out: DocSection[] = [];
+  for (const [l, i] of proseLines(lines)) {
     const md = /^(#{1,3})\s+(\S.*?)\s*#*$/.exec(l);
     if (md) { out.push({ title: md[2], line: i, level: md[1].length === 1 ? 1 : 2 }); continue; }
     const title = l.trim();
     const under = lines[i + 1]?.trim() ?? '';
     if (title.length < 3 || title.length > 80 || /^[-=~*_#\s]+$/.test(title) || /^\d+[-=]/.test(title)) continue;
-    if (i > 0 && lines[i - 1].trim() !== '' ) continue;
+    if (i > 0 && lines[i - 1].trim() !== '') continue;
     if (!/^(-{3,}|={3,})$/.test(under) || under.length < title.length - 2 || under.length > title.length + 4) continue;
     out.push({ title, line: i, level: under[0] === '=' ? 1 : 2 });
   }
-  return out.length >= 2 ? out : [];
+  return out;
+}
+
+/** Dotted-leader table of contents ("Title ..... 12"): headings are the later lines repeating a TOC title. */
+function tocSections(lines: string[]): DocSection[] {
+  const titles = new Map<string, string>();
+  let lastToc = -1;
+  lines.forEach((l, i) => {
+    const m = /^\s*(\S.{1,70}?)\s*(?:\.\s?){4,}\s*\d+\s*$/.exec(l);
+    if (m) { titles.set(norm(m[1]), m[1].trim()); lastToc = i; }
+  });
+  if (titles.size < 2) return [];
+  const out: DocSection[] = [];
+  const seen = new Set<string>();
+  for (const [l, i] of proseLines(lines)) {
+    if (i <= lastToc || l.length > 80) continue;
+    const key = norm(l);
+    const t = titles.get(key);
+    if (!t || seen.has(key) || !blank(lines[i - 1]) || !blank(lines[i + 1])) continue;
+    seen.add(key);
+    out.push({ title: l.trim(), line: i, level: 1 });
+  }
+  return out;
+}
+
+/** Numbered headings ("3.2 Effects", "Chapter 4") set apart by blank lines on both sides. */
+function numberedSections(lines: string[]): DocSection[] {
+  const out: DocSection[] = [];
+  for (const [l, i] of proseLines(lines)) {
+    const m = /^(?:(\d{1,2}(?:\.\d{1,2}){0,2})\.?|(?:Chapter|CHAPTER|Section|SECTION)\s+\d{1,2}[.:]?) ([A-Z][^.!?|\t]{2,58})$/.exec(l.trim());
+    if (!m || /\s{2,}|\S\s*[,;:]$/.test(l.trim()) || m[2].split(' ').length > 7) continue;
+    if (!blank(lines[i - 1]) || !blank(lines[i + 1])) continue;
+    out.push({ title: l.trim(), line: i, level: m[1] && m[1].includes('.') ? 2 : 1 });
+  }
+  return out;
+}
+
+/** ALL-CAPS lines alone between blank lines ("SEQUENCER"), two or more words or five or more letters. */
+function capsSections(lines: string[]): DocSection[] {
+  const out: DocSection[] = [];
+  for (const [l, i] of proseLines(lines)) {
+    const t = l.trim();
+    if (!/^[A-Z][A-Z0-9 &'/-]{3,48}[A-Z0-9]$/.test(t) || /\s{3,}/.test(t) || (t.match(/[A-Z]/g) ?? []).length < 5) continue;
+    if (!blank(lines[i - 1]) || !blank(lines[i + 1])) continue;
+    out.push({ title: t, line: i, level: 1 });
+  }
+  return out.length >= 3 ? out : []; // two lone capitals are too often table or code lines
+}
+
+/**
+ * Sidebar sections of a plain-text doc: markdown `#` headings and underlined headings
+ * (a short line after a blank line, followed by a line of `-` or `=` about as long).
+ * A doc without those falls back to the first irregular style that finds two or more headings:
+ * dotted-leader table of contents, numbered headings, ALL-CAPS headings (AmigaGuide `@node`
+ * lines do not survive in the converted texts). Docs without two or more headings return [].
+ */
+export function docSections(text: string): DocSection[] {
+  const lines = text.split('\n');
+  for (const detect of [regularSections, tocSections, numberedSections, capsSections]) {
+    const out = detect(lines);
+    if (out.length >= 2) return out;
+  }
+  return [];
 }
