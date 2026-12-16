@@ -1,3 +1,32 @@
+=============================================================================
+Art of Noise (.aon, .aon8, aon.*, aon4.*, aon8.*) in DEViLBOX
+=============================================================================
+
+The original Art of Noise format description follows this section. How
+DEViLBOX handles the format:
+
+- Load: files with the extension .aon or .aon8, or the prefix aon., aon4. or
+  aon8., are read by ArtOfNoiseParser. Both variants open: AON4 (4 channels)
+  and AON8 (8 channels).
+- Play: the song plays in DEViLBOX's own Art of Noise WASM engine, built from
+  the NostalgicPlayer replayer. UADE is used only when the parser refuses the
+  file. Sample and synthesis instruments both play in that engine.
+- Grid: one pattern per song position, 64 rows, 4 or 8 channels. Positions
+  that use the same stored pattern show the same cells. Cells hold note,
+  instrument and effect; the arpeggio bits and effects the grid cannot show
+  are kept in the file.
+- Edit: notes, instruments and effects. An edit is written to the stored
+  pattern, so every position that uses that pattern changes with it. An edit
+  is heard while the song plays (the engine reloads the edited module), and a
+  note typed on an empty row is kept.
+- Save/Export: Native export writes an .aon file. Only cells that differ from
+  the loaded file are rewritten and every other byte is carried, so an
+  unedited song exports byte for byte. Export and reload sound the same
+  (export round-trip test).
+- Limits: instrument, waveform and arpeggio-table edits being written back to
+  the .aon file are unverified.
+
+
 Art Of Noise 1.5 preview module structure
 -----------------------------------------
 by Laurent Clevy (lclevy@club-internet.fr)

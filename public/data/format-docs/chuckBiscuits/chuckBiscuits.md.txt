@@ -1,3 +1,29 @@
+=============================================================================
+Chuck Biscuits / Black Artist (.cba) in DEViLBOX
+=============================================================================
+
+The original format notes follow this section. How DEViLBOX handles the
+format:
+
+- Load: files with the extension .cba and the magic "CBA" followed by 0xF9
+  are read by ChuckBiscuitsParser. A ChipTracker module that is also named
+  .cba (it carries "KRIS" at offset 952) is told apart by its content and
+  opens as ChipTracker instead.
+- Play: libopenmpt plays the module. This is an Atari ST format, so UADE
+  cannot play it. When the parser refuses the file, OpenMPT's own loader
+  reads it and libopenmpt still plays it.
+- Grid: the stored patterns, 64 rows each, with the file's channel count
+  (1 to 32). Cells hold note, instrument, volume and effect.
+- Edit: notes, instruments, volumes and effects. Instruments are samples
+  only; there are no synthesis instruments in this format. Whether an edit
+  is heard on the next play or while playing is unverified.
+- Save/Export: Native export writes a .cba file rebuilt from the song
+  (header, order list, patterns, samples). Instrument names are cut to 32
+  characters. Whether export and reload sound the same is unverified (the
+  format is not in the export round-trip test).
+- Limits: the song message is not checked to survive export (unverified).
+
+
 # Chuck Biscuits / Black Artist (.cba)
 Status: derived from source, not an original document.
 Sources read: src/lib/import/formatRegistryData.ts:603-613; src/lib/import/formats/ChuckBiscuitsParser.ts:1-47 (layout comment, citing OpenMPT soundlib/Load_cba.cpp), 100-125 (detection), 133-201 (effect mapping), 285-300 (read order), 377-426 (sample decode). No nuade replayer; playback fallback is libopenmpt. Load_cba.cpp itself was not read (not in repo per this check).

@@ -1,3 +1,30 @@
+=============================================================================
+X-Tracker / Delusion Digital Music Format (.dmf) in DEViLBOX
+=============================================================================
+
+The original X-Tracker DMF format description follows this section. How
+DEViLBOX handles the format:
+
+- Load: .dmf files are told apart by content. A file that starts with
+  "DDMF" is X-Tracker; a DefleMask .dmf (zlib-packed or ".Delek") opens in
+  the Furnace engine instead. With the default engine setting an X-Tracker
+  file is read by OpenMPT's loader, and UADE is tried if that fails. With
+  the X-Tracker engine set to "native", XTrackerParser reads it (versions 1
+  to 10).
+- Play: with the default setting the song comes from OpenMPT's loader; which
+  engine then plays it is unverified. With the "native" setting the parsed
+  song plays on DEViLBOX's sample scheduler.
+- Grid: with the native parser, 64-row patterns with one channel per track
+  plus one extra global channel for tempo and speed changes. Cells hold note,
+  instrument, volume and effect (mapped to Impulse Tracker effects).
+- Edit: notes, instruments and effects. Whether an edit is heard is
+  unverified.
+- Save/Export: there is no X-Tracker DMF writer in DEViLBOX; native export
+  to .dmf is unverified.
+- Limits: compressed samples and the X-Tracker 32 sample jump table are not
+  checked here (unverified).
+
+
 ─────────────────────────────────────────────────────
 DELUSION DIGITAL MUSIC FILEFORMAT  V0.16B1 (25/12/93)
 ─────────────────────────────────────────────────────

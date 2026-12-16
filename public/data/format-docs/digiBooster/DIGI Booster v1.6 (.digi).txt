@@ -1,3 +1,27 @@
+=============================================================================
+DigiBooster 1.x (.digi, digi.*) in DEViLBOX
+=============================================================================
+
+The original DIGI Booster 1.6 format description follows this section. How
+DEViLBOX handles the format:
+
+- Load: files with the extension .digi or the prefix digi. are read by
+  DigiBoosterParser. A file that starts with "DIGI Booster module" opens as
+  DigiBooster 1.x; a file with "DBMX" or "DBM0" magic opens through the same
+  parser. Any other .digi file is read by OpenMPT's loader.
+- Play: libopenmpt plays the module (UADE gives silence for DigiBooster).
+  The engine setting can be switched to UADE by hand.
+- Grid: the stored patterns, 64 rows each, with the file's channel count.
+  Cells hold note, instrument and effect.
+- Edit: notes, instruments and effects. An edit is heard on the next play,
+  not while the song is playing. A note typed on an empty row is kept.
+- Save/Export: Native export of a DigiBooster 1.x song writes a .digi file:
+  the loaded file with the edited cells written in. Export and reload sound
+  the same (export round-trip test). A DBMX/DBM0 song is written as .dbm.
+- Limits: sample and instrument edits being written to the .digi file are
+  unverified.
+
+
 xmp/doc/format/digi_format
 analysed by Claudio Matsuoka <claudio@helllabs.org>
 Sun Feb 21 18:20:32 EST 1999
