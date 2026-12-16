@@ -14,11 +14,13 @@
  * slot from it (652dc8011e, gapless channel-targeted master effects), so main output reads 2(k + 1).
  */
 import { describe, it, expect, vi, beforeAll } from 'vitest';
+import { HYBRID_LOOKAHEAD_SEC } from '../../engine/audioLatency';
+import { PlaybackCoordinator } from '../../engine/PlaybackCoordinator';
 
 const QUANTUM = 128;
 const SAMPLE_RATE = 48000;
-const LEAD_SEC = 0.03;
-const LEAD_QUANTA = Math.ceil(LEAD_SEC * SAMPLE_RATE / QUANTUM); // 12 quanta = 32 ms
+const LEAD_SEC = HYBRID_LOOKAHEAD_SEC; // the lead TrackerReplayer gives a hybrid song
+const LEAD_QUANTA = Math.ceil(LEAD_SEC * SAMPLE_RATE / QUANTUM); // 57 quanta = 152 ms at 0.15 s
 const SLOT_OUT = 1; // isolation slot 0 renders into output 1
 
 /** Pointer per rendering instance: main module 1 and the fake isolation slot 2. */
@@ -131,4 +133,35 @@ describe('a hybrid song row is announced before its audio is heard', () => {
     }
     expect(renderQuantum(proc, LEAD_QUANTA).main).toEqual([2, 2]);
   });
+});
+
+/**
+ * The knob-drag case (thoughts/spot/303-note-timing-audit.md): main-thread work delays the pos message, so the
+ * coordinator dispatches the row up to 0.1 s after the worklet rendered it. The synth note must still land at
+ * render time + lead (in step with the delayed engine audio), and that time must still be in the future.
+ */
+describe('a hybrid synth note fired from the engine row lands at row time + lookahead', () => {
+  for (const lateSec of [0, 0.04, 0.1]) {
+    it(`dispatch ${lateSec * 1000} ms late: note at render time + ${LEAD_SEC} s, still ahead of now`, () => {
+      const { proc, posts } = playingProcessor(LEAD_SEC);
+      const lead = LEAD_QUANTA * QUANTUM / SAMPLE_RATE;
+      for (let k = 0; k < 20; k++) renderQuantum(proc, k);
+      const { time: renderTime } = renderQuantum(proc, 20);
+      const pos = posts[20];
+
+      const ctx = { currentTime: renderTime + lateSec, outputLatency: 0.02 };
+      const c = new PlaybackCoordinator();
+      c.stateRing.playing = true;
+      c.context.songPositions = [0];
+      c.context.audioContext = ctx as unknown as AudioContext;
+      const noteTimes: number[] = [];
+      c.context.fireHybridNotes = (t: number) => { noteTimes.push(t); };
+
+      c.dispatchEnginePosition(pos.row!, 0, pos.audioTime, true);
+
+      expect(noteTimes).toHaveLength(1);
+      expect(noteTimes[0] - renderTime, 'note time = render time + lead, independent of the dispatch delay').toBeCloseTo(lead, 9);
+      expect(noteTimes[0], 'the note is scheduled ahead of the context clock, not late').toBeGreaterThan(ctx.currentTime);
+    });
+  }
 });

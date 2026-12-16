@@ -17,7 +17,7 @@ import { td3StepFlags } from './td3Step';
 import { DavidWhittakerEngine } from './davidwhittaker/DavidWhittakerEngine';
 import { breakRow, flowRules, type FlowRules } from '@/lib/tracker/flowRules';
 import { songStateAtMs } from '@/lib/tracker/timeToPosition';
-import { outputLatencySec } from './audioLatency';
+import { outputLatencySec, HYBRID_LOOKAHEAD_SEC, DJ_HYBRID_LOOKAHEAD_SEC } from './audioLatency';
 import { composedNeoGeoSequencerRoute, externalClockChipRoute, deriveComposedNeoGeo, isReplacedForDerivedSong, sameDerivedSamples, chipPatterns, NEO_GEO_CHANNELS } from './replayer/composedNeoGeo';
 import { derivedCellSyncInSong, derivedPlayState, neoGeoInstrumentIds, planStructuralEdit, isStructuralNoop, type DerivedPlayState } from './replayer/composedNeoGeoLiveSync';
 import type { DerivedFurnaceNative } from '@/lib/export/deriveFurnaceNative';
@@ -3179,7 +3179,7 @@ export class TrackerReplayer {
           initialSongPos: this.songPos,
           initialPattPos: this.pattPos,
           startMuted: this._muted,
-          positionLeadSec: this._replacedInstruments.size > 0 ? LibopenmptEngine.HYBRID_POSITION_LEAD_SEC : 0,
+          positionLeadSec: this._replacedInstruments.size === 0 ? 0 : this.isDJDeck ? DJ_HYBRID_LOOKAHEAD_SEC : HYBRID_LOOKAHEAD_SEC,
           editBridge: !this.isDJDeck,
           // An order-list subsong loops to its own start at song end, inside libopenmpt.
           loopStartOrder: this.isDJDeck ? undefined
@@ -3622,6 +3622,20 @@ export class TrackerReplayer {
     // Stop all channels (release synth notes + stop sample players)
     for (let i = 0; i < this.channels.length; i++) {
       this.stopChannel(this.channels[i], i);
+    }
+
+    // Hybrid notes wait up to HYBRID_LOOKAHEAD_SEC in the synth's own queue (DB-303 worklet
+    // eventQueue). The note-off above cannot cancel a note-on queued after it, so drop the queues.
+    if (this._replacedInstruments.size > 0) {
+      const engine = getToneEngine();
+      for (const id of this._replacedInstruments) {
+        for (const inst of engine.instancesOf(id)) {
+          const releaseAll = (inst as { releaseAll?: () => void }).releaseAll;
+          if (typeof releaseAll === 'function') {
+            try { releaseAll.call(inst); } catch { /* ignored */ }
+          }
+        }
+      }
     }
 
     // Cancel any scheduled VU meter triggers (look-ahead scheduling enqueues callbacks

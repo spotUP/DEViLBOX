@@ -164,6 +164,22 @@ export function displayRingTime(ctx: { currentTime: number }, nowMs: number = pe
   return c.last;
 }
 
+/**
+ * Lookahead of a hybrid song (a WASM engine sequences it, synth instruments take some of its notes), seconds.
+ * The engine reports a row only after rendering it, so its synth notes reach the synths late by the main-thread
+ * hop plus any jitter (40-112 ms measured during a knob drag). The engine holds its output back this long and
+ * stamps each row that far ahead: synth notes, the display ring and the meters all follow that stamp, so the
+ * synths get this much lookahead and picture and sound stay together. Songs without synth notes run with 0.
+ * Must stay above the worst main-thread delay seen during a drag.
+ */
+export const HYBRID_LOOKAHEAD_SEC = 0.15;
+
+/**
+ * Hybrid lead on a DJ deck: short, because a deck's scratch, cue and nudge must answer at once. It only keeps the
+ * first synth note's attack (the main-thread hop plus voice build, 6-10 ms); knob-drag jitter is not covered.
+ */
+export const DJ_HYBRID_LOOKAHEAD_SEC = 0.03;
+
 /** Longest output latency a heard-signal delay covers, seconds. */
 export const HEARD_DELAY_MAX_SEC = 1;
 
