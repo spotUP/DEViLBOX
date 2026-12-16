@@ -3,11 +3,14 @@ project(Lace LANGUAGES C)
 
 set(CMAKE_C_STANDARD 99)
 
-add_executable(Lace src/lace_synth.c)
+set(TULLE ${CMAKE_SOURCE_DIR}/../tulle-wasm)
+add_executable(Lace src/lace_synth.c ${TULLE}/upstream/dsp/fx.c ${TULLE}/upstream/dsp/efx.c)
 
 # upstream/lace.h: LOOM-8's lace (MPL-2.0, Charles Vestal), see upstream/SOURCE.txt and upstream/LICENSE.
 # braids_shim.h: the FM-1 note shim shared with braids-wasm.
-target_include_directories(Lace PRIVATE src upstream ${CMAKE_SOURCE_DIR}/../braids-wasm/src)
+# tulle-wasm/upstream/dsp/fx.c, efx.c: LOOM-8's send effects (FX I delay, FX II lush S reverb), vendored once in
+# tulle-wasm (see tulle-wasm/upstream/SOURCE.txt); tulle-wasm/src/fastmath.h maps their fm_* to libm.
+target_include_directories(Lace PRIVATE src upstream ${CMAKE_SOURCE_DIR}/../braids-wasm/src ${TULLE}/upstream/dsp ${TULLE}/src)
 
 # Output to public/lace/
 set(OUTPUT_DIR "${CMAKE_SOURCE_DIR}/../public/lace")

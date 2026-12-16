@@ -2,7 +2,8 @@
  * LaceSynth.ts - Lace modal resonator (WASM) for DEViLBOX
  *
  * DSP: lace-wasm/upstream/lace.h, LOOM-8's modal resonator (github.com/charlesvestal/fm1-loom, MPL-2.0,
- * Copyright (c) 2026 Charles Vestal), wrapped in lace-wasm/src/lace_synth.c (5 voices, amp envelope, volume).
+ * Copyright (c) 2026 Charles Vestal), wrapped in lace-wasm/src/lace_synth.c (5 voices, amp envelope, lp24 filter,
+ * volume, delay and reverb sends).
  * Worklet: public/lace/Lace.worklet.js. Integration pattern: BraidsSynth.
  */
 
@@ -32,6 +33,10 @@ export interface LaceConfig {
   sustain: number;   // 0..1
   release: number;   // 0..1
   volume: number;    // 0..1
+  cutoff: number;    // 0..1: lp24 filter cutoff, 50 Hz..20 kHz, tracks the key
+  resonance: number; // 0..1
+  delaySend: number; // 0..1: send to the delay (upstream FX I)
+  reverbSend: number; // 0..1: send to the reverb (upstream FX II)
 }
 
 /** Upstream lace.py "lace" preset, its 0..127 values scaled to 0..1 (lace_synth.c DEFAULTS) */
@@ -49,12 +54,16 @@ export const DEFAULT_LACE: LaceConfig = {
   sustain: 1,
   release: 90 / 127,
   volume: 110 / 127,
+  cutoff: 1,
+  resonance: 0,
+  delaySend: 0,
+  reverbSend: 30 / 127,
 };
 
 /** Index order = LP_* in lace_synth.c */
 export const LACE_CONFIG_KEYS: (keyof LaceConfig)[] = [
   'material', 'bright', 'damp', 'position', 'exciter', 'stretch', 'spread', 'hardness',
-  'attack', 'decay', 'sustain', 'release', 'volume',
+  'attack', 'decay', 'sustain', 'release', 'volume', 'cutoff', 'resonance', 'delaySend', 'reverbSend',
 ];
 const CONFIG_KEYS = LACE_CONFIG_KEYS;
 

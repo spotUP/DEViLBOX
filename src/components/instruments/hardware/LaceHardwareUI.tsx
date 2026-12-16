@@ -15,6 +15,7 @@ export const LACE_HW_PAGES: [FM1Button, string, ([Key, string] | null)[]][] = [
   ['EDIT', 'Exciter', [['exciter', 'Exciter'], ['stretch', 'Stretch'], ['spread', 'Spread'], ['hardness', 'Hardness']]],
   ['ENV', 'Envelope', [['attack', 'Attack'], ['decay', 'Decay'], ['sustain', 'Sustain'], ['release', 'Release']]],
   ['GLO', 'Output', [['volume', 'Volume'], null, null, null]],
+  ['FX', 'Filter and Sends', [['cutoff', 'Cutoff'], ['resonance', 'Resonance'], ['delaySend', 'Delay Send'], ['reverbSend', 'Reverb Send']]],
 ];
 
 const NAMED: Partial<Record<Key, readonly string[]>> = { material: LACE_MATERIAL_NAMES, exciter: LACE_EXCITER_NAMES };

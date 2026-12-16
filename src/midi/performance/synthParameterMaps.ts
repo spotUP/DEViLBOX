@@ -1110,6 +1110,10 @@ export const LACE_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'lace.attack', name: 'Attack', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 0, index: 5, ccNumber: 73, isAutomatable: true },
   { id: 'lace.decay', name: 'Decay', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.504, page: 0, index: 6, isAutomatable: true },
   { id: 'lace.release', name: 'Release', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.709, page: 0, index: 7, ccNumber: 72, isAutomatable: true },
+  { id: 'lace.cutoff', name: 'Cutoff', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 1, page: 1, index: 0, isAutomatable: true },
+  { id: 'lace.resonance', name: 'Resonance', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 1, index: 1, isAutomatable: true },
+  { id: 'lace.delaySend', name: 'Delay Send', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 1, index: 2, isAutomatable: true },
+  { id: 'lace.reverbSend', name: 'Reverb Send', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.236, page: 1, index: 3, isAutomatable: true },
 ];
 
 // ============================================================================

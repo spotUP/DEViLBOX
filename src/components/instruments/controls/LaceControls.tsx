@@ -40,6 +40,14 @@ const ENVELOPE: { key: KnobKey; label: string }[] = [
   { key: 'sustain', label: 'Sustain' },
   { key: 'release', label: 'Release' },
 ];
+const FILTER: { key: KnobKey; label: string }[] = [
+  { key: 'cutoff', label: 'Cutoff' },
+  { key: 'resonance', label: 'Resonance' },
+];
+const SENDS: { key: KnobKey; label: string }[] = [
+  { key: 'delaySend', label: 'Delay Send' },
+  { key: 'reverbSend', label: 'Reverb Send' },
+];
 
 export const LaceControls: React.FC<LaceControlsProps> = ({ config, onChange }) => {
   const configRef = useRef(config);
@@ -94,6 +102,14 @@ export const LaceControls: React.FC<LaceControlsProps> = ({ config, onChange }) 
       <div>
         {heading('Envelope')}
         <div className="flex flex-wrap gap-3">{ENVELOPE.map(({ key, label }) => knob(key, label))}</div>
+      </div>
+      <div>
+        {heading('Filter')}
+        <div className="flex flex-wrap gap-3">{FILTER.map(({ key, label }) => knob(key, label))}</div>
+      </div>
+      <div>
+        {heading('Sends')}
+        <div className="flex flex-wrap gap-3">{SENDS.map(({ key, label }) => knob(key, label))}</div>
       </div>
     </div>
   );
