@@ -174,6 +174,31 @@ function getMasterOutputNode(): GainNode | null {
   }
 }
 
+/** Pads currently inserted between the master node and the speakers, newest last. */
+const masterInserts: AudioNode[] = [];
+
+/**
+ * Re-route master -> speakers through `insert` (which the caller connects onward).
+ * Only the speaker connection is cut: a bare masterNode.disconnect() would also cut
+ * the AudioDataBus analyser taps (get_audio_level, VJ visualizers). The newest insert
+ * wins, as before; the returned restore puts back the previous insert or the speakers.
+ */
+function insertOnMaster(masterNode: AudioNode, insert: AudioNode): () => void {
+  const speakers = getCtx().destination;
+  const prev = masterInserts[masterInserts.length - 1] ?? speakers;
+  try { masterNode.disconnect(prev); } catch { /* not connected */ }
+  masterNode.connect(insert);
+  masterInserts.push(insert);
+  return () => {
+    const i = masterInserts.indexOf(insert);
+    if (i < 0) return;
+    const wasNewest = i === masterInserts.length - 1;
+    masterInserts.splice(i, 1);
+    try { masterNode.disconnect(insert); } catch { /* */ }
+    if (wasNewest) masterNode.connect(masterInserts[masterInserts.length - 1] ?? speakers);
+  };
+}
+
 function getBpm(): number {
   return useTransportStore.getState().bpm || 120;
 }
@@ -324,9 +349,8 @@ function createStutter(division: SyncDivision): DjFxAction {
       const gate = ctx.createGain();
       gate.gain.value = 1;
 
-      try { masterNode.disconnect(); } catch { /* */ }
-      masterNode.connect(gate);
       gate.connect(ctx.destination);
+      const restoreMaster = insertOnMaster(masterNode, gate);
 
       // Schedule beat-aligned AudioParam automation (same approach as DJ fader LFO)
       const scheduleChops = () => {
@@ -367,12 +391,7 @@ function createStutter(division: SyncDivision): DjFxAction {
             gate.gain.cancelScheduledValues(ctx.currentTime);
             gate.gain.setValueAtTime(1, ctx.currentTime);
           } catch { /* */ }
-          try {
-            if (masterNode) {
-              masterNode.disconnect();
-              masterNode.connect(ctx.destination);
-            }
-          } catch { /* */ }
+          try { restoreMaster(); } catch { /* */ }
         },
       });
     },
@@ -474,8 +493,6 @@ function createFilterSweep(type: 'highpass' | 'lowpass' | 'bandpass'): DjFxActio
       // Get master's current destination
       const originalDestination = ctx.destination;
 
-      // Disconnect master from destination
-      try { masterNode.disconnect(); } catch { /* */ }
 
       // Create filter chain
       const filter = ctx.createBiquadFilter();
@@ -532,18 +549,15 @@ function createFilterSweep(type: 'highpass' | 'lowpass' | 'bandpass'): DjFxActio
       }, sweepDuration * 1000);
 
       // Insert filter IN the signal chain (100% wet)
-      masterNode.connect(filter);
       filter.connect(originalDestination);
+      const restoreMaster = insertOnMaster(masterNode, filter);
 
       activeFx.set(this.id, {
         nodes: [filter],
         timer: intervalId,
         cleanup: () => {
           clearInterval(intervalId);
-          try {
-            masterNode.disconnect();
-            masterNode.connect(originalDestination);
-          } catch { /* */ }
+          try { restoreMaster(); } catch { /* */ }
         },
       });
     },
@@ -746,8 +760,6 @@ function createBitcrush(): DjFxAction {
       // Get master's current destination
       const originalDestination = ctx.destination;
 
-      // Disconnect master from destination
-      try { masterNode.disconnect(); } catch { /* */ }
 
       // Bitcrush via waveshaper quantization
       const shaper = ctx.createWaveShaper();
@@ -761,16 +773,13 @@ function createBitcrush(): DjFxAction {
       shaper.curve = curve;
 
       // Insert shaper IN the signal chain (100% wet)
-      masterNode.connect(shaper);
       shaper.connect(originalDestination);
+      const restoreMaster = insertOnMaster(masterNode, shaper);
 
       activeFx.set(this.id, {
         nodes: [shaper],
         cleanup: () => {
-          try {
-            masterNode.disconnect();
-            masterNode.connect(originalDestination);
-          } catch { /* */ }
+          try { restoreMaster(); } catch { /* */ }
         },
       });
     },
@@ -793,8 +802,6 @@ function createOverdrive(): DjFxAction {
       // Get master's current destination
       const originalDestination = ctx.destination;
 
-      // Disconnect master from destination
-      try { masterNode.disconnect(); } catch { /* */ }
 
       const shaper = ctx.createWaveShaper();
       const curve = new Float32Array(256);
@@ -805,16 +812,13 @@ function createOverdrive(): DjFxAction {
       shaper.curve = curve;
 
       // Insert overdrive IN the signal chain (100% wet)
-      masterNode.connect(shaper);
       shaper.connect(originalDestination);
+      const restoreMaster = insertOnMaster(masterNode, shaper);
 
       activeFx.set(this.id, {
         nodes: [shaper],
         cleanup: () => {
-          try {
-            masterNode.disconnect();
-            masterNode.connect(originalDestination);
-          } catch { /* */ }
+          try { restoreMaster(); } catch { /* */ }
         },
       });
     },
