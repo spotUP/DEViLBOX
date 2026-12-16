@@ -18,6 +18,7 @@ interface Bass303Module {
   _bass303_synth_get_param(h: number, i: number): number;
   _bass303_synth_get_num_params(): number;
   _bass303_synth_get_active_voices(h: number): number;
+  _bass303_synth_set_pitch(h: number, mul: number): void;
   _malloc(n: number): number;
   HEAPF32: Float32Array;
 }
@@ -93,6 +94,20 @@ describe('Bass303 WASM', () => {
       const f = pitchHz(render(m, h, l, r, 32));
       expect(Math.abs(1200 * Math.log2(f / hz)), `note ${note} measured ${f.toFixed(1)} Hz`).toBeLessThan(10);
     }
+  });
+
+  it('set_pitch bends the sounding note without a retrigger (tracker 1xx/2xx/3xx/4xy)', async () => {
+    const m = await load();
+    const l = m._malloc(512), r = m._malloc(512);
+    const h = m._bass303_create(SR);
+    m._bass303_synth_set_param(h, BASS303_CONFIG_KEYS.indexOf('ampDecay'), 1);
+    m._bass303_synth_note_on(h, 57, 100, 0);
+    render(m, h, l, r, 20);
+    m._bass303_synth_set_pitch(h, 2);
+    render(m, h, l, r, 10);
+    const f = pitchHz(render(m, h, l, r, 32));
+    expect(Math.abs(1200 * Math.log2(f / 440)), `bent measured ${f.toFixed(1)} Hz`).toBeLessThan(10);
+    expect(m._bass303_synth_get_retrigger_count(h)).toBe(1);
   });
 
   it('a slide note glides without retriggering, and a stale release of the old note changes nothing', async () => {

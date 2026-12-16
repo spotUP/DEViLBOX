@@ -8,7 +8,7 @@
  */
 
 import type { DevilboxSynth } from '@/types/synth';
-import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
+import { getDevilboxAudioContext, noteToFrequency, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { td3Articulation, td3Velocity } from '@engine/td3Step';
 
@@ -58,6 +58,8 @@ export class Bass303Synth implements DevilboxSynth {
   private _worklet: AudioWorkletNode | null = null;
   private config: Bass303Config;
   private isInitialized = false;
+  /** MIDI note last triggered: setFrequency bends relative to it. */
+  private _note = 60;
   /** Takes TD-3 accent/slide/hammer on its attack (td3Step.ts isTd3Voice) */
   readonly td3StepCommands = true as const;
   private pendingNotes: Array<{ note: number; velocity: number; mode: number }> = [];
@@ -160,6 +162,7 @@ export class Bass303Synth implements DevilboxSynth {
   // threshold (ACID_ACCENT 112), slide = legato with glide, hammer = legato without glide, else a retrigger.
   triggerAttack(frequency: number | string, time?: number, velocity?: number, accent = false, slide = false, hammer = false): this {
     const note = toMidi(frequency);
+    this._note = note;
     const vel = td3Velocity(velocity ?? 0.8, accent, 112);
     const mode = td3Articulation(slide, hammer);
     if (!this.isInitialized || !this._worklet) {
@@ -168,6 +171,13 @@ export class Bass303Synth implements DevilboxSynth {
     }
     this._worklet.port.postMessage({ type: 'noteOn', note, velocity: vel, mode, time });
     return this;
+  }
+
+  /** Tracker pitch effects (0xy/1xx/2xx/3xx/4xy, SynthEffectProcessor via ToneEngine.applySynthFrequency): the oscillator
+   *  at `hz` as a multiple of the last note's pitch, no retrigger. The processor sends the note's own pitch back at a new note. */
+  setFrequency(hz: number): void {
+    if (!this._worklet || !this.isInitialized || !(hz > 0)) return;
+    this._worklet.port.postMessage({ type: 'setPitch', mul: hz / noteToFrequency(this._note) });
   }
 
   triggerRelease(frequency?: number | string, time?: number): this {

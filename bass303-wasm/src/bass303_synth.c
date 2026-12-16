@@ -100,6 +100,13 @@ float bass303_synth_get_param(void *h, int index)
     return (index >= 0 && index < BASS303_NPARAMS) ? s->p[index] : 0.0f;
 }
 
+/* Tracker pitch effects (0xy/1xx/2xx/3xx/4xy): the oscillator at `mul` times the note (upstream bass303_pitch,
+ * LOOM-8's bend multiplier), slide kept, until set back to 1. No retrigger. */
+void bass303_synth_set_pitch(void *h, float mul)
+{
+    if (mul > 0.0f) bass303_pitch(&((acid_t *)h)->b, mul);
+}
+
 int bass303_synth_get_num_params(void) { return BASS303_NPARAMS; }
 
 int bass303_synth_get_active_voices(void *h) { return ((acid_t *)h)->b.idle ? 0 : 1; }

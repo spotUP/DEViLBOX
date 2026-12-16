@@ -25,6 +25,7 @@ set(EXPORTED_FUNCTIONS
   "_bass303_synth_note_off"
   "_bass303_synth_all_notes_off"
   "_bass303_synth_set_param"
+  "_bass303_synth_set_pitch"
   "_bass303_synth_get_param"
   "_bass303_synth_get_num_params"
   "_bass303_synth_get_active_voices"
