@@ -9,7 +9,7 @@
 
 import { td3Articulation, Td3Articulation, td3Velocity } from '@engine/td3Step';
 import type { DevilboxSynth } from '@/types/synth';
-import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
+import { getDevilboxAudioContext, noteToFrequency, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { DEFAULT_MINITONE303, MINITONE303_PARAMS, miniTone303ParamIndex, type MiniTone303Config } from './miniTone303Params';
 
@@ -29,6 +29,8 @@ export class MiniTone303Synth implements DevilboxSynth {
   private _worklet: AudioWorkletNode | null = null;
   private config: MiniTone303Config;
   private isInitialized = false;
+  /** MIDI note last triggered: setFrequency bends relative to it. */
+  private _note = 60;
   private pendingNotes: Array<{ note: number; velocity: number; mode: Td3Articulation }> = [];
   readonly td3StepCommands = true as const;
 
@@ -129,6 +131,7 @@ export class MiniTone303Synth implements DevilboxSynth {
   // TD-3 step: mode 0 retrigger, 1 slide, 2 hammer (td3Step.ts); accent maps to velocity >= 111 (eng_tb303.c: > 110).
   triggerAttack(frequency: number | string, time?: number, velocity?: number, accent = false, slide = false, hammer = false): this {
     const note = toMidi(frequency);
+    this._note = note;
     const vel = td3Velocity(velocity ?? 0.8, accent, MINITONE303_ACCENT_VELOCITY);
     const mode: Td3Articulation = td3Articulation(slide, hammer);
     if (!this.isInitialized || !this._worklet) {
@@ -137,6 +140,13 @@ export class MiniTone303Synth implements DevilboxSynth {
     }
     this._worklet.port.postMessage({ type: 'noteOn', note, velocity: vel, mode, time });
     return this;
+  }
+
+  /** Tracker pitch effects (0xy/1xx/2xx/3xx/4xy, SynthEffectProcessor via ToneEngine.applySynthFrequency): the oscillator
+   *  at `hz` as a multiple of the last note's pitch, no retrigger. The processor sends the note's own pitch back at a new note. */
+  setFrequency(hz: number): void {
+    if (!this._worklet || !this.isInitialized || !(hz > 0)) return;
+    this._worklet.port.postMessage({ type: 'setPitch', mul: hz / noteToFrequency(this._note) });
   }
 
   triggerRelease(frequency?: number | string, time?: number): this {

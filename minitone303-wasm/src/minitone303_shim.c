@@ -127,6 +127,7 @@ typedef struct {
     float out[CTL];
     uint32_t pos;                /* next unread sample of out[] */
     uint8_t held[128];           /* keys down: a release slides back to none, it releases */
+    float bend;                  /* tracker pitch effects (minitone303_set_pitch): oscillator rate times this, 1 = as the note */
 } part_t;
 
 static void part_block(part_t *s)
@@ -177,6 +178,8 @@ static void part_block(part_t *s)
         if (env || m.amp0 || v->stage != 2) {
             m.pitch16 = clamp(v->pitch_cur, 0, 2047);
             m.inc = pitch_inc((uint32_t)m.pitch16);
+            if (s->bend != 1.0f)         /* DEViLBOX: tracker 0xy/1xx/2xx/3xx/4xy bend, not in the firmware */
+                m.inc = (uint32_t)fminf((float)m.inc * s->bend, 2147483647.0f);
             m.fine = 0;
             m.cutoff = 0;
             if (v->vel > 110)                  /* accent opens the filter with the env */
@@ -232,6 +235,7 @@ EMSCRIPTEN_KEEPALIVE part_t *minitone303_create(int sr)
     s->t.p[P_GLIDE] = 0;
     s->t.p[P_LEGATO] = TB_PRESETS[0].mono;
     s->pos = CTL;
+    s->bend = 1.0f;
     return s;
 }
 
@@ -299,6 +303,13 @@ EMSCRIPTEN_KEEPALIVE void minitone303_all_notes_off(part_t *s)
         s->v.gate = 0;
         s->v.stage = 3;
     }
+}
+
+/* Tracker pitch effects: the oscillator at `mul` times the note's rate (glide kept), until set back to 1. No retrigger. */
+EMSCRIPTEN_KEEPALIVE void minitone303_set_pitch(part_t *s, float mul)
+{
+    if (s && mul > 0.f)
+        s->bend = mul;
 }
 
 EMSCRIPTEN_KEEPALIVE void minitone303_set_param(part_t *s, int id, float val)

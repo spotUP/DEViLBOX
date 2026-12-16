@@ -22,6 +22,7 @@ set(EXPORTED_FUNCTIONS
   "_minitone303_note_off"
   "_minitone303_all_notes_off"
   "_minitone303_set_param"
+  "_minitone303_set_pitch"
   "_minitone303_get_param"
   "_minitone303_get_num_params"
   "_minitone303_get_active_voices"
