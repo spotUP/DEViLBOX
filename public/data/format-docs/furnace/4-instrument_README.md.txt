@@ -1,99 +1,85 @@
-# instrument editor
+# Instrument editor (adapted for DEViLBOX)
 
-the instrument editor allows you to edit instruments.
-it can be activated by double-clicking on an instrument in the instrument list.
+The original page describes the Furnace instrument editor. DEViLBOX has its own Furnace instrument editor (src/components/instruments/editors/FurnaceEditor.tsx) opened from the instrument list. The Furnace window menu path (window > assets > instrument editor) does not exist.
 
-it can also be found by going to window > assets > instrument editor in the main menu bar.
+## Main (confirmed in code)
 
-## main
+- Loading and saving: the editor has an import for .wav and .fuw waves, and Save as .fui, Save as .dmp and Save All Instruments buttons (src/components/instruments/controls/FurnaceSaveInstrumentButtons.tsx). Save All writes one zip of .fui files. A .dmp is written only for instrument types the .dmp format can hold; otherwise an error is shown.
+- Tabs: FM instruments show Operators, Macros (only if the instrument has macros the engine plays) and Chip Settings (only for chips with a DT2 parameter). Other chip types get their own panels.
+- Changing the instrument type in place with all macros kept, as in Furnace: not confirmed in DEViLBOX.
 
-![top of instrument editor](instrument-editor-top.png)
+## instrument types (concept, applies)
 
-- **Select**: displays a list of instruments in the song.
-- **Load**: open an instrument file.
-- **Save**: save current instrument to a file.
-  - right-click to see additional options, such as saving in DefleMask preset format (.dmp).
-- **Name**: changes the instrument name.
-- **Type**: changes the instrument type (usually chip-specific).
-  - if changed, all applicable settings and macros will remain unchanged.
-  - you may have to adjust them afterwards.
+Furnace has these instrument types, each tied to a chip family. Which of them DEViLBOX offers in its instrument editor is unconfirmed; the per-chip pages are not part of these docs.
 
-## instrument types
-
-the following instrument types are available:
-
-- [ADPCM-A](adpcm-a.md) - for use with ADPCM-A sample chip.
-- [ADPCM-B](adpcm-b.md) - for use with ADPCM-B sample chip.
-- [Atari Lynx](lynx.md) - for use with Atari Lynx handheld console.
-- [AY-3-8910/SSG](ay8910.md) - for use with AY-3-8910 PSG sound source and SSG portion in YM2610.
-- [AY8930](ay8930.md) - for use with Microchip AY8930 E-PSG sound source.
-- [Beeper](beeper.md) - for use with PC Speaker and ZX Spectrum Beeper (SFX-like engine).
-- [Bifurcator](bifurcator.md) - for use with Bifurcator chip.
-- [C140](c140.md) - for use with C140 sample chip.
-- [C219](c219.md) - for use with C219 sample chip.
-- [C64](c64.md) - for use with Commodore 64 SID.
-- [Dave](dave.md) - for use with Dave chip.
-- [ES5506](es5506.md) - for use with Ensoniq ES5506 sound chip.
-- [FDS](fds.md) - for use with Famicom Disk System sound source.
-- [FM (ESFM)](fm-esfm.md) - for use with ESFM.
-- [FM (OPL)](fm-opl.md) - for use with YM3526 (OPL), YM3812 (OPL2) and YMF262 (OPL3).
-- [FM (OPLL)](fm-opll.md) - for use with YM2413.
-- [FM (OPM)](fm-opm.md) - for use with YM2151.
-- [FM (OPN)](fm-opn.md) - for use with YM2612, YM2203, YM2608, YM2610 and YM2610B.
-- [FM (OPZ)](fm-opz.md) - for use with YM2414.
-- [GA20](ga20.md) - for use with GA20 sample chip.
-- [Game Boy Advance DMA](gbadma.md) - for use with Game Boy Advance in direct mode.
-- [Game Boy Advance MinMod](gbaminmod.md) - for use with Game Boy Advance with the MinMod software mixing driver.
-- [Game Boy](game-boy.md) - for use with Game Boy APU.
-- [Generic Sample](sample.md) for controlling Amiga and other sample channels/chips like YM2612's Channel 6 PCM mode, NES channel 5, Sega PCM, X1-010 and PC Engine's sample playback mode.
-- [K007232](k007232.md) - for use with K007232 sample chip.
-- [K053260](k053260.md) - for use with K053260 sample chip.
-- [klattsch](klattsch.md) - for use with klattsch speech synthesizer.
-- [Konami SCC/Bubble System WSG](scc.md) - for use with Konami SCC and Wavetable portion in Bubble System's sound hardware.
-- [MSM5232](msm5232.md) - for use with MSM5232 PSG sound source.
-- [MSM6258](msm6258.md) - for use with MSM6258 sample chip.
-- [MSM6295](msm6295.md) - for use with MSM6295 sample chip.
-- [MultiPCM/OPL4 PCM](multipcm.md) - for use with OPL4's sample part.
-- [Namco 163](n163.md) - for use with Namco 163.
-- [Namco WSG](wsg.md) - for use with Namco WSG wavetable chips, including C15 and C30.
-- [NES](nes.md) - for use with NES.
-- [PC Engine](pce.md) - for use with PC Engine's wavetable synthesizer.
-- [PET](pet.md) - for use with Commodore PET.
-- [Pokémon Mini/QuadTone](pokemini.md) - for use with these systems.
-- [POKEY](pokey.md) - for use with Atari 8-bit computers and their POKEY sound source.
-- [PowerNoise](powernoise.md) - for use with PowerNoise chip.
-- [PV-1000](pv1000.md) - for use with Casio PV-1000.
-- [QSound](qsound.md) - for use with QSound sample chip.
-- [RF5C68](rf5c68.md) - for use with RF5C68 sample chip.
-- [SAA1099](saa.md) - for use with Philips SAA1099 PSG sound source.
-- [SegaPCM](segapcm.md) - for use with SegaPCM sample chip.
-- [Seta/Allumer X1-010](x1_010.md) - for use with Wavetable portion in Seta/Allumer X1-010.
-- [SID2](sid2.md) - for use with SID2 fantasy chip.
-- [SID3](sid3.md) - for use with SID3 fantasy chip.
-- [SM8521](sm8521.md) - for use with SM8521 chip, used in Tiger Game.com.
-- [SN76489/Sega PSG](psg.md) - for use with TI SN76489 and derivatives like Sega Master System's PSG.
-- [SNES](snes.md) - for use with SNES.
-- [Sound Unit](su.md) - for use with Sound Unit chip.
-- [T6W28](t6w28.md) - for use with Toshiba T6W28 PSG sound source.
-- [TED](ted.md) - for use with Commodore Plus/4 and Commodore 16's TED chip.
-- [TIA](tia.md) - for use with Atari 2600 chip.
-- [VERA](vera.md) - for use with Commander X16 VERA.
-- [VIC](vic.md) - for use with VIC-20 sound chip.
-- [Virtual Boy](virtual-boy.md) - for use with Virtual Boy.
-- [VRC6](vrc6.md) - for use with VRC6's PSG sound source.
-- [Watara Supervision](watarasv.md) - for use with Watara Supervision.
-- [WonderSwan](wonderswan.md) - for use with WonderSwan's wavetable synthesizer.
-- [YMZ280B](ymz280b.md) - for use with YMZ280B sample chip.
+- ADPCM-A - for use with ADPCM-A sample chip.
+- ADPCM-B - for use with ADPCM-B sample chip.
+- Atari Lynx - for use with Atari Lynx handheld console.
+- AY-3-8910/SSG - for use with AY-3-8910 PSG sound source and SSG portion in YM2610.
+- AY8930 - for use with Microchip AY8930 E-PSG sound source.
+- Beeper - for use with PC Speaker and ZX Spectrum Beeper (SFX-like engine).
+- Bifurcator - for use with Bifurcator chip.
+- C140 - for use with C140 sample chip.
+- C219 - for use with C219 sample chip.
+- C64 - for use with Commodore 64 SID.
+- Dave - for use with Dave chip.
+- ES5506 - for use with Ensoniq ES5506 sound chip.
+- FDS - for use with Famicom Disk System sound source.
+- FM (ESFM) - for use with ESFM.
+- FM (OPL) - for use with YM3526 (OPL), YM3812 (OPL2) and YMF262 (OPL3).
+- FM (OPLL) - for use with YM2413.
+- FM (OPM) - for use with YM2151.
+- FM (OPN) - for use with YM2612, YM2203, YM2608, YM2610 and YM2610B.
+- FM (OPZ) - for use with YM2414.
+- GA20 - for use with GA20 sample chip.
+- Game Boy Advance DMA - for use with Game Boy Advance in direct mode.
+- Game Boy Advance MinMod - for use with Game Boy Advance with the MinMod software mixing driver.
+- Game Boy - for use with Game Boy APU.
+- Generic Sample for controlling Amiga and other sample channels/chips like YM2612's Channel 6 PCM mode, NES channel 5, Sega PCM, X1-010 and PC Engine's sample playback mode.
+- K007232 - for use with K007232 sample chip.
+- K053260 - for use with K053260 sample chip.
+- klattsch - for use with klattsch speech synthesizer.
+- Konami SCC/Bubble System WSG - for use with Konami SCC and Wavetable portion in Bubble System's sound hardware.
+- MSM5232 - for use with MSM5232 PSG sound source.
+- MSM6258 - for use with MSM6258 sample chip.
+- MSM6295 - for use with MSM6295 sample chip.
+- MultiPCM/OPL4 PCM - for use with OPL4's sample part.
+- Namco 163 - for use with Namco 163.
+- Namco WSG - for use with Namco WSG wavetable chips, including C15 and C30.
+- NES - for use with NES.
+- PC Engine - for use with PC Engine's wavetable synthesizer.
+- PET - for use with Commodore PET.
+- Pokémon Mini/QuadTone - for use with these systems.
+- POKEY - for use with Atari 8-bit computers and their POKEY sound source.
+- PowerNoise - for use with PowerNoise chip.
+- PV-1000 - for use with Casio PV-1000.
+- QSound - for use with QSound sample chip.
+- RF5C68 - for use with RF5C68 sample chip.
+- SAA1099 - for use with Philips SAA1099 PSG sound source.
+- SegaPCM - for use with SegaPCM sample chip.
+- Seta/Allumer X1-010 - for use with Wavetable portion in Seta/Allumer X1-010.
+- SID2 - for use with SID2 fantasy chip.
+- SID3 - for use with SID3 fantasy chip.
+- SM8521 - for use with SM8521 chip, used in Tiger Game.com.
+- SN76489/Sega PSG - for use with TI SN76489 and derivatives like Sega Master System's PSG.
+- SNES - for use with SNES.
+- Sound Unit - for use with Sound Unit chip.
+- T6W28 - for use with Toshiba T6W28 PSG sound source.
+- TED - for use with Commodore Plus/4 and Commodore 16's TED chip.
+- TIA - for use with Atari 2600 chip.
+- VERA - for use with Commander X16 VERA.
+- VIC - for use with VIC-20 sound chip.
+- Virtual Boy - for use with Virtual Boy.
+- VRC6 - for use with VRC6's PSG sound source.
+- Watara Supervision - for use with Watara Supervision.
+- WonderSwan - for use with WonderSwan's wavetable synthesizer.
+- YMZ280B - for use with YMZ280B sample chip.
 
 ## macros
 
 macros are incredibly versatile tools for automating instrument parameters.
 
-after creating an instrument, open the Instrument Editor and select the "Macros" tab. there may be multiple macro tabs to control individual FM operators and such.
-
-![macro view](macroview.png)
-
-the very first numeric entry sets the visible width of the bars in sequence-type macros. the scrollbar affects the view of all macros at once. there is a matching scrollbar at the bottom underneath all the macros.
+in DEViLBOX, FM instruments show a Macros tab in the Furnace instrument editor (src/components/instruments/editors/FurnaceEditor.tsx), with a Global tab and one tab per operator. The Macros tab is offered only when the instrument has macros the engine plays (unconfirmed per chip). Non-FM instruments show a macro panel. Draw values on the canvas; loop and release markers sit under each macro.
 
 each macro has the following parameters:
 - macro type (explained below)
@@ -106,60 +92,22 @@ each macro has the following parameters:
 
 there are three macro types:
 
-- ![sequence](macro-button-seq.png) **Sequence:** a sequence of numeric values.
-- ![ADSR](macro-button-ADSR.png) **ADSR:** this is an attack/decay/sustain/release envelope.
-- ![LFO](macro-button-LFO.png) **LFO:** Low Frequency Oscillator.
+-  **Sequence:** a sequence of numeric values.
+-  **ADSR:** this is an attack/decay/sustain/release envelope.
+-  **LFO:** Low Frequency Oscillator.
 
 ### sequence
 
 this is the most basic macro type. when the instrument is played, every value in the macro will be output sequentially, from left to right.
 
-![sequence macro editor](macro-seq.png)
-
-![clipped sequence macro editor](macro-seq-clip.png)
-
-![bitmask sequence macro editor](macro-seq-bitmask.png)
-
-the Length field allows you to set the number of steps in the sequence.
-
-the sequence view allows you to edit the macro.
-- press and hold the left mouse button to start drawing. release to stop drawing.
-- press and hold the right mouse button to draw a line.
-  - the start point will be set to the cursor position.
-  - move the cursor to change the end point.
-  - release to finish drawing the line.
-
-the sequence view may be adjusted using the following combinations:
-- hold Ctrl and use the scroll wheel to zoom horizontally.
-- hold Ctrl-Shift and use the scroll wheel to zoom vertically.
-- the scrollbar at the right allows you to scroll vertically (if possible).
-- you may hold Shift and use the scroll wheel to scroll vertically as well.
-
-right-click on the sequence view to open a menu:
-- **copy**: copy this macro to clipboard.
-- **paste**: pastes the macro.
-- **clear**: clears the macro.
-- **clear contents**: resets all values to 0.
-- **offset**:
-  - **X**: slides the data "horizontally" within the macro, filling the gap with zeroes. data moved past the start or end is lost.
-  - **Y**: increases or decreases all values, clipping them if they would move past the allowed range.
-- **scale**:
-  - **X**: stretches the macro.
-  - **Y**: multiplies all values by the scale factor, clipping them if they would exceed the allowed range.
-- **randomize**: replaces all values with random values between **Min** and **Max**.
+the sequence is drawn on the macro canvas (src/components/instruments/editors/MacroEditor.tsx). That editor has buttons to add or remove a step, set the loop point, set the release point, apply preset patterns and reset the macro, and (where the chip allows) Step Length and Delay fields. Furnace's right mouse line drawing, Ctrl and Shift scroll-wheel zoom, the right-click menu (copy, paste, clear, offset, scale, randomize) and the text input field with `|`, `/` and `@` symbols: not confirmed in DEViLBOX.
 
 arpeggio and pitch macros may have values above or below the visible area. indicators will be shown until they are scrolled into view.
 
 bitmask-style macros show labels for each of their bits. these are edited as toggles.
 - drawing lines is not possible in these macros.
 
-under the sequence view there is a bar that allows you to set loop and release points.
-- click to set the loop start point; the end point is the last step or release point.
-  - right-click to remove the loop point.
-- shift-click to set the release point.
-  - the macro will stop at the release point until the note is released (`===` or `REL`).
-    - if the loop point is set, and it is placed before the release point, the macro will loop until note release instead.
-  - shift-right-click to remove the release point.
+the loop point is where the macro jumps back to; the release point is where it waits until the note is released (`===` or `REL` in the pattern). if the loop point sits before the release point, the macro loops until note release instead. How these markers are set (the original used click and shift-click) differs in DEViLBOX, where there are dedicated Set loop point and Set release point buttons.
 
 arpeggio macros have an additional bar under the sequence view to set steps to "relative" or "fixed":
 - by default, step values are offsets **relative** to the note.
@@ -167,10 +115,7 @@ arpeggio macros have an additional bar under the sequence view to set steps to "
   - values are counted from `C-0`. for example, a fixed value of 48 produces a `C-4` note.
   - fixed values are especially useful for noise or percussion.
 
-the sequence can be edited in the text input field at the very bottom. the following symbols have special meanings:
-- `|`: loop point.
-- `/`: release point.
-- in arpeggio macros, `@` prefixed to a value indicates that it is a fixed value as described above.
+in the original, a text field accepts `|` for the loop point, `/` for the release point and `@` for a fixed arpeggio value. This text field is not confirmed in DEViLBOX.
 
 in bitmask-style macros, the values are added up in binary and converted to decimal.
 
@@ -180,9 +125,7 @@ the release mode parameter determines how macro release (`===` or `REL` in the p
 
 ### ADSR
 
-![ADSR macro editor](macro-ADSR.png)
-
-note: ADSR envelopes operate differently in versions 0.6.8.3 and prior.
+note: ADSR envelopes operate differently in Furnace versions 0.6.8.3 and prior. Whether DEViLBOX exposes ADSR and LFO macro types in the editor is unconfirmed.
 
 - **Bottom** and **Top** determine the macro's output range. Bottom can be larger than Top to invert the envelope. all outputs will be between these two values, inclusive.
 - the Attack, Decay, SusDecay, and Release portions of the envelope change value by the specified amount before each tick, including the first.
@@ -200,13 +143,9 @@ note: ADSR envelopes operate differently in versions 0.6.8.3 and prior.
   - **SusDecay** is how much the output moves toward Bottom while the note is held.
   - **Release** is how much the output moves toward Bottom after the note is released.
 
-![macro ADSR chart](macro-ADSRchart.png)
-
 ### LFO
 
-![LFO macro editor](macro-LFO.png)
-
-note: LFO envelopes operate differently in versions 0.6.8.3 and prior.
+note: LFO envelopes operate differently in Furnace versions 0.6.8.3 and prior.
 
 - **Bottom** and **Top** determine the macro's output range. Bottom can be larger than Top to invert the waveform. all outputs will be between these two values.
 - **Speed** determines the LFO frequency, and depends on the LFO Shape set further below.
@@ -226,23 +165,10 @@ note: LFO envelopes operate differently in versions 0.6.8.3 and prior.
   - Saw: ramps from Bottom to Top, then snaps back to Bottom and loops.
   - Square: alternates between Bottom and Top with nothing in between.
 
-
-
 ## wavetable
 
-this tab appears for PC Engine, FDS, Namco WSG, and other wavetable-based instruments.
-
-![wavetable tab](wavetable.png)
-
-when **Enable synthesizer** is off, the wavetable used for the instrument may be selected by creating a Waveform macro with a single value.
-
-to use the wavetable synthesizer, refer to [the wavetable synthesizer section](wavesynth.md).
-
+For wavetable chips (PC Engine, FDS, Namco WSG and others) the instrument uses a wave from the wavetable list; a Waveform macro with a single value selects it. The wavetable synthesizer (two waves with a speed, rate and amount) has knobs labelled WAVE 1, WAVE 2, SPEED, RATE and AMOUNT in FurnaceEditor.tsx. See the Wavetable page.
 
 ## sample
 
-this tab appears for Generic PCM DAC, Amiga and SNES.
-
-![sample tab](sample-map.png)
-
-see the [Generic Sample section](sample.md) for more information.
+For sample-based instruments (Generic PCM DAC, Amiga, SNES) the instrument maps notes to samples. DEViLBOX has a sample editor for Furnace samples (FurnaceUserSampleEditor.tsx); the Furnace note-to-sample map tab is unconfirmed. See the Sample page.

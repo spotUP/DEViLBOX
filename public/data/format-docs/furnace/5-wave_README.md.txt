@@ -1,11 +1,6 @@
-# wavetables
+# Wavetables (adapted for DEViLBOX)
 
-wavetable chips, in context of Furnace, are sound generators that operate on extremely short, looping sample streams. by extremely short, usually no more than 256 samples.
-this amount of space is nowhere near enough to store an actual sampled sound, but it allows certain amount of freedom to define a waveform shape.
-
-each chip has its own maximum size, shown in the following table. if a larger wave is defined for these chips, it will be scaled to fit within the constraints of the chips. 
-
-some of these chips force a phase reset when changing waveforms, which can cause clicking and popping sounds. this also means they don't work very well with the [wavetable synthesizer](../4-instrument/wavesynth.md). these systems are marked in the "notes" column.
+Wavetable chips, in the Furnace sense, are sound generators that play extremely short looping sample streams, usually no more than 256 samples. That is too little for a sampled sound, but enough to define a waveform shape. Each chip has its own maximum size, in the table below. A larger wave is scaled to fit. Some chips force a phase reset when the waveform changes, which can click and makes them poor choices for wavetable synthesis; the notes column marks them.
 
 system        | width | height | notes
 --------------|------:|:-------|:------
@@ -23,79 +18,21 @@ Konami SCC    |    32 | 256    |
 Seta X1-010   |   128 | 256    |
 Amiga         |  ≤256 | 256    |
 
-you may use up to 32768 wavetables in a module.
+Furnace allows up to 32768 wavetables in a module. DEViLBOX caps its wave list at 64 entries (WAVE_LIST_MAX in src/components/instruments/editors/wavetable/chipTargets.ts); how a larger imported song is handled is unconfirmed.
 
-## wavetable editor
+## Wave editing in DEViLBOX
 
-![wavetable editor](wave-editor.png)
+DEViLBOX has its own wavetable editor, not the Furnace wave window. Furnace instruments with wavetable chips get a wave list and editor (src/components/instruments/editors/FurnaceEditor.tsx, FurnaceWaveList.tsx and the folder src/components/instruments/editors/wavetable). Confirmed parts:
 
-controls across the top line:
-- waveform number: the `-` and `+` buttons step through the list.
-- open: opens a file selector to choose the file to open.
-- save: opens a file selector to choose the file to save to.
-  - right-clicking brings up a menu:
-    - **save as .dmw...**: saves the selected wavetable in DefleMask format.
-    - **save raw...**: saves the selected wavetable as raw data.
-- create sample from wavetable: copies wavetable to a new looped sample.
-- **Steps**: view waveform as discrete blocks.
-- **Lines**: view waveform as a continuous line.
-- **Width**: length of the waveform data. maximum is 256.
-- **Height**: height of the waveform. maximum is 256.
-- `<` / `>`: show/hide waveform utilities (described below).
+- Import of .wav and .fuw waves (file input in FurnaceEditor.tsx).
+- A draw canvas, a studio toolbar with Remove DC offset, Normalize, Invert, Reverse, Mirror left half to right, Quarter-wave reflect, and Rotate peak to index 0, plus A/B compare (capture, swap, clear).
+- Harmonic panel, Math panel (expressions), a preset browser, a Wave Morph panel (From, To, Steps) and a wave export panel.
+- Wave size limits per chip are in chipTargets.ts.
 
-waveform display:
-- the waveform is directly editable with the mouse.
-- hovering will display a tooltip with the waveform position and value.
+Not available or unconfirmed: the Furnace Shapes, FM (four-operator) and WaveTools tabs as described originally; save as .dmw and raw save; Create sample from wavetable; Steps and Lines display; Dec, Hex and signed text input ("MML stream"). The Furnace tools Scale X and Y, Offset X and Y, Smooth, Amplify, Half, Double and Randomize are not confirmed under those names.
 
-controls across the bottom line:
-- **Dec**: view text input as decimal.
-- **Hex**: view text input as hexadecimal.
-- `+` / `±`: toggle text input as unsigned/signed. also adjusts waveform display.
-- text input: waveform data as an editable numeric sequence. also called "MML stream".
+## Concepts from the original editor that apply
 
-## waveform utilities
-
-these provide different ways of creating or altering a waveform.
-
-### Shapes
-
-![wavetable shape tab](wave-editor-shapes.png)
-
-this creates a waveform by adding together a few predefined basic wave shapes.
-- shape: select shape from sine, triangle, saw, and square.
-- **Duty**: only affects pulse waves, determining their width.
-- **Exponent**: applies an exponent (power) to the waveform (^2, ^3 and so on).
-- **XOR Point**: determines the point where the waveform gets inverted.
-- **Amplitude/Phase**: add together up to 16 instances of the shape.
-  - **Amplitude**: height of the shape.
-  - **Phase**: position along the shape. for example, 0.250 starts the shape a quarter of the way along.
-
-### FM
-
-![wavetable FM tab](wave-editor-FM.png)
-
-this creates a waveform using frequency modulation synthesis with up to four operators.
-
-you can set carrier/modulation levels, frequency multipliers, connections between operators and FM waveforms of these operators.
-
-in the connection diagram, a checkmark indicates that the row operator is modulated by the column operator. the "Out" column indicates which operators are audible. the default diagram (as shown) sets operators 1, 2, and 3 as modulators in sequence, with operator 4 as the carrier and only output.
-
-### WaveTools
-
-![wavetable tools tab](wave-editor-tools.png)
-
-these are useful editing tools to fine-tune the waveform:
-- **Scale X**: stretches the waveform to a new length.
-- **interpolation method**: filters the waveform when stretching. choose from none, linear, cosine, and cubic interpolation.
-- **Scale Y**: resizes the waveform to a new height. it will clip at the top and bottom.
-- **Offset X**: slides the the waveform forward or back. it will wrap around.
-- **Offset Y**: slides the waveform up or down. it will clip at the top and bottom.
-- **Smooth**. averages values in the waveform.
-- **Amplify**. changes the volume of the waveform. it will clip at the top and bottom.
-- **Normalize**: stretches waveform to maximum within the wavetable height.
-- **Invert**: flips waveform vertically.
-- **Reverse**: flips waveform horizontally.
-- **Half**: halves the waveform's frequency by stretching its first half to fill the waveform length.
-- **Double**: doubles the waveform's frequency by squashing it to half length then repeating it.
-- **Convert Signed/Unsigned**. worth trying if an imported wave sounds corrupted.
-- **Randomize**: generate a completely random waveform.
+- Shapes: add up to 16 sine, triangle, saw or square components with amplitude and phase, a pulse duty, an exponent and an XOR point.
+- FM: up to four operators with levels, frequency multipliers, connections and operator waveforms.
+- Tools: scale, interpolation (none, linear, cosine, cubic), offset, smooth, amplify, normalize, invert, reverse, half, double, signed/unsigned conversion (worth trying when an imported wave sounds corrupted) and randomize.

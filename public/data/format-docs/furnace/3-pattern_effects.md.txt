@@ -142,7 +142,7 @@ in previous versions of Furnace a `9xxx` effect existed which set the sample pos
 - `F7xx`: **Restart macro.**
   - see macro table at the end of this document for possible values.
 
-additionally, [each chip has its own effects](../7-systems/README.md).
+additionally, each chip has its own effects. In DEViLBOX the effect picker (src/components/tracker/EffectPicker.tsx) lists Furnace platform effects for Furnace instruments (source: src/utils/furnaceEffectDescriptions.ts). Whether every effect in this list is implemented by the DEViLBOX playback engine is unconfirmed; check the effect picker for the effects offered.
 
 ## macro table
 
