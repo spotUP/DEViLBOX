@@ -22,6 +22,7 @@ export class Fm1DubSynth implements DevilboxSynth {
   private _worklet: AudioWorkletNode | null = null;
   private config: Fm1DubConfig;
   private isInitialized = false;
+  private disposed = false;
   private pendingNotes: Array<{ note: number; velocity: number }> = [];
 
   private static isWorkletLoaded = false;
@@ -62,6 +63,10 @@ export class Fm1DubSynth implements DevilboxSynth {
     // The worklet scope has no URL; Emscripten only needs it to exist
     const urlPolyfill = 'if(typeof URL==="undefined"){globalThis.URL=class{constructor(p,b){this.href=(b||"")+p;this.pathname=p;}};}\n';
     const jsCode = urlPolyfill + jsCodeRaw;
+
+    // Disposed while the module and the WASM loaded: an engine made now has no owner, and the keepalive
+    // would make it render forever (27 engines for 9 synths measured)
+    if (this.disposed) return;
 
     this._worklet = new AudioWorkletNode(rawContext, 'fm1dub-processor', {
       outputChannelCount: [2],
@@ -155,6 +160,7 @@ export class Fm1DubSynth implements DevilboxSynth {
   }
 
   dispose(): void {
+    this.disposed = true;
     if (this._worklet) {
       this._worklet.port.postMessage({ type: 'dispose' });
       this._worklet.disconnect();
