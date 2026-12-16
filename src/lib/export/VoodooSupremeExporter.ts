@@ -47,6 +47,8 @@ export async function exportVoodooSupreme(song: TrackerSong): Promise<VoodooSupr
     const col = n.col ?? 0;
     const note = noteOf(n.pattern, n.channel, n.row, col);
     if (note === n.note) continue;
+    // a note-off typed on a cut shown empty (the voice was already silent) is the cut it already is
+    if (n.cut && note === NOTE_OFF) continue;
     const label = where(n.pattern, n.channel, n.row, col);
     let nb: number;
     if (note < 1 || note === NOTE_OFF) {

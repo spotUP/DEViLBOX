@@ -216,19 +216,25 @@ export function buildVoodooGrid(file: Uint8Array): VoodooGrid | string {
   const place = makeOnsetPlacer(clock);
   const noteBytes: VoodooNoteByte[] = [];
   for (let v = 0; v < VOICES; v++) {
+    let sounding = false;
     for (const e of kept[v]) {
       const pl = place(v, e.tick);
       const cell = columns[v][pl.row];
+      // A cut on a voice that is already silent changes nothing you hear: it shows as an empty cell (note 0) and keeps its
+      // byte, so a note typed there is written over the 0xFF (the New Song blank is all such cuts).
+      const note = e.cut && !sounding ? 0 : e.note;
+      const offset = note === 0 ? 0 : pl.offset;
+      sounding = !e.cut;
       if (pl.col === 0) {
-        cell.note = e.note;
+        cell.note = note;
         cell.instrument = e.instrument;
-        if (e.offset !== undefined) noteBytes.push({ pattern: Math.floor(pl.row / ROWS_PER_PATTERN), channel: v, row: pl.row % ROWS_PER_PATTERN, offset: e.offset, note: e.note, base: e.base ?? 0, ...(e.porta ? { porta: true } : {}), ...(e.cut ? { cut: true } : {}) });
-        if (pl.offset > 0) { cell.effTyp = BD_FX.rowOffset; cell.eff = pl.offset; }
+        if (e.offset !== undefined) noteBytes.push({ pattern: Math.floor(pl.row / ROWS_PER_PATTERN), channel: v, row: pl.row % ROWS_PER_PATTERN, offset: e.offset, note, base: e.base ?? 0, ...(e.porta ? { porta: true } : {}), ...(e.cut ? { cut: true } : {}) });
+        if (offset > 0) { cell.effTyp = BD_FX.rowOffset; cell.eff = offset; }
       } else {
-        setNoteColumn(cell, pl.col, e.note, e.instrument, pl.offset);
-        if (e.offset !== undefined) noteBytes.push({ pattern: Math.floor(pl.row / ROWS_PER_PATTERN), channel: v, row: pl.row % ROWS_PER_PATTERN, offset: e.offset, note: e.note, base: e.base ?? 0, col: pl.col, ...(e.porta ? { porta: true } : {}), ...(e.cut ? { cut: true } : {}) });
+        setNoteColumn(cell, pl.col, note, e.instrument, offset);
+        if (e.offset !== undefined) noteBytes.push({ pattern: Math.floor(pl.row / ROWS_PER_PATTERN), channel: v, row: pl.row % ROWS_PER_PATTERN, offset: e.offset, note, base: e.base ?? 0, col: pl.col, ...(e.porta ? { porta: true } : {}), ...(e.cut ? { cut: true } : {}) });
       }
-      if (e.note !== NOTE_OFF) notesPerVoice[v]++;
+      if (!e.cut) notesPerVoice[v]++;
     }
   }
   const noteCols = Array.from({ length: VOICES }, (_, v) => place.columnsOf(v));

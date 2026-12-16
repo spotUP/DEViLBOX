@@ -66,4 +66,18 @@ describe('Voodoo Supreme key voice', () => {
     expect(releaseRms).toBeLessThan(1e-3);
     expect(editedRms).toBeLessThan(keyRms * 0.5);
   });
+
+  // New Song blank: every note is a cut, so the silent capture pass struck no note; the cut's instrument setup is the key's.
+  it('a key on the New Song blank (no notes, only cuts) sounds', async () => {
+    const m = await loadModule();
+    const data = new Uint8Array(readFileSync(resolve(ROOT, 'public/templates/voodoo-blank.vss')));
+    const dp = m._malloc(data.length);
+    m.HEAPU8.set(data, dp);
+    const h = m._vs_create(dp, data.length, 44100);
+    expect(h).not.toBe(0);
+    const buf = m._malloc(4096 * 8);
+    expect(m._vs_key(h, 0, 428)).toBe(1);
+    rms(m, h, buf, 1024);
+    expect(rms(m, h, buf, 4096)).toBeGreaterThan(0.005);
+  });
 });

@@ -90,7 +90,12 @@ describe.each(FILES)('Voodoo Supreme editable: %s', (path) => {
 
   it('a removed note becomes the note cut command with the wait kept, and reloads as a note-off', async () => {
     const song = load();
-    const pick = unique(song, (n) => (n.col ?? 0) === 0 && !n.porta && !n.cut);
+    // The note-off shows only where the cut stops a sounding voice: pick a note that follows a note (a cut on a silent voice reloads empty).
+    const nb = song.uadeVariableLayout!.noteBytes!;
+    const pick = unique(song, (n) => {
+      const i = nb.indexOf(n as (typeof nb)[number]);
+      return (n.col ?? 0) === 0 && !n.porta && !n.cut && i > 0 && nb[i - 1].channel === nb[i].channel && !nb[i - 1].cut;
+    });
     setGridBaseline(baselineOf(song.patterns));
     song.patterns[pick!.pattern].channels[pick!.channel].rows[pick!.row].note = 0;
     const r = await exportVoodooSupreme(song);
@@ -126,7 +131,7 @@ describe.each(FILES)('Voodoo Supreme editable: %s', (path) => {
 
   it('deleting an existing note cut is reported and the file stays identical', async () => {
     const song = load();
-    const pick = unique(song, (n) => !!n.cut);
+    const pick = unique(song, (n) => !!n.cut && n.note === 97);
     expect(pick).toBeDefined();
     if (!pick) return;
     setGridBaseline(baselineOf(song.patterns));

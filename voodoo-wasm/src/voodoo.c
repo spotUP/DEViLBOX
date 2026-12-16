@@ -608,10 +608,15 @@ static uint8_t* load_single_track(VsReader* reader, int track_offset, VsOffsetIn
                 break;
             }
 
+            case VS_EFFECT_NOTE_CUT:
+                // A cut ends the instrument setup like a note does: type its waveforms too, or a song with no notes
+                // yet (the New Song blank is all cuts) loads with no instruments to play.
+                if (sample_number1 != -1) { offsets[sample_number1].type = sample_mode ? VS_OFFSET_SAMPLE : VS_OFFSET_WAVEFORM; sample_number1 = -1; }
+                if (sample_number2 != -1) { offsets[sample_number2].type = sample_mode ? VS_OFFSET_SAMPLE : VS_OFFSET_WAVEFORM; sample_number2 = -1; }
+                // fall through
             case VS_EFFECT_SET_TRANSPOSE:
             case VS_EFFECT_SET_RESET_FLAGS:
-            case VS_EFFECT_SET_WAVEFORM_MASK:
-            case VS_EFFECT_NOTE_CUT: {
+            case VS_EFFECT_SET_WAVEFORM_MASK: {
                 uint8_t b = reader_read_uint8(reader);
                 if (length >= capacity) { capacity *= 2; track_data = (uint8_t*)realloc(track_data, capacity); }
                 track_data[length++] = b;
@@ -1596,9 +1601,24 @@ static void cmd_set_waveform_mask(VsVoiceInfo* v, uint8_t* track) {
     v->waveform_mask = track[v->track_position++];
 }
 
+// Keyboard setup of the voice's instrument: kind 1 at a note, kind 2 at a note cut (used only until a note strikes it).
+static void key_capture_voice(VsModule* m, const VsVoiceInfo* v, const VsMixChannel* c, uint8_t kind) {
+    int sn = v->sample1_number;
+    if (!m->key_capturing || sn < 0 || sn >= m->key_setup_count) return;
+    if (m->key_setup_valid[sn] == 1 || (kind == 2 && m->key_setup_valid[sn])) return;
+    m->key_setup[sn] = *v;
+    // A cut stopped the envelope (tick counter 0); restart it as cmd_set_volume_envelope does, or a voice whose
+    // reset flags keep the envelope across notes stays silent.
+    if (kind == 2) { m->key_setup[sn].vol_env_position = 0; m->key_setup[sn].vol_env_tick_counter = 1; }
+    m->key_setup_length[sn] = c->paula_length;
+    m->key_setup_valid[sn] = kind;
+}
+
 static VsTrackResult parse_track_command(VsModule* m, VsVoiceInfo* v, VsMixChannel* c, uint8_t* track, uint8_t cmd) {
     switch (cmd) {
         case VS_EFFECT_NOTE_CUT:
+            // A song with no notes yet (the New Song blank is all cuts) still sets up its instruments before each cut.
+            key_capture_voice(m, v, c, 2);
             cmd_note_cut(v, track);
             return VS_TRACK_EXIT;
 
@@ -1682,12 +1702,7 @@ static void parse_track_data(VsModule* m, VsVoiceInfo* v, VsMixChannel* c) {
             v->note_period = get_period(v, cmd);
             v->new_note    = true;
 
-            int sn = v->sample1_number;
-            if (m->key_capturing && sn >= 0 && sn < m->key_setup_count && !m->key_setup_valid[sn]) {
-                m->key_setup[sn] = *v;
-                m->key_setup_length[sn] = c->paula_length;
-                m->key_setup_valid[sn] = 1;
-            }
+            key_capture_voice(m, v, c, 1);
         }
 
         v->synthesis_mode &= ~VS_SYNTH_STOP_SAMPLE;
@@ -1777,7 +1792,7 @@ static void key_capture_all(VsModule* m) {
     for (int t = 0, found = 0; t < 15000 && !m->has_ended && found < n; t++) {
         play_tick(m);
         found = 0;
-        for (int i = 0; i < n; i++) found += m->key_setup_valid[i];
+        for (int i = 0; i < n; i++) found += m->key_setup_valid[i] == 1;
     }
     m->key_capturing = false;
     initialize_sound(m, m->current_subsong);

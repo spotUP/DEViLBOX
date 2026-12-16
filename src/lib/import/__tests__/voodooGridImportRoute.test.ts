@@ -42,8 +42,9 @@ describe('voodoo supreme import route', () => {
     expect([0, 1, 2, 3].map((v) => played(song, v).length)).toEqual([365, 599, 481, 562]);
     const first = song.patterns[0].channels.map((c) => c.rows.slice(0, 16).map((r) => r.note));
     expect(first[0]).toEqual([36, 36, 36, 36, 36, 36, 36, 36, 36, 36, 36, 36, 36, 36, 36, 36]);
-    expect(first[1]).toEqual([97, 39, 39, 39, 39, 39, 39, 39, 39, 39, 39, 39, 39, 39, 39, 39]);
-    expect(first[2]).toEqual([97, 0, 43, 43, 0, 43, 43, 0, 43, 43, 0, 43, 44, 0, 44, 44]);
+    // row 0 cut on voices 1 and 2: the voice has not sounded yet, so it shows empty (its 0xFF byte is kept for export)
+    expect(first[1]).toEqual([0, 39, 39, 39, 39, 39, 39, 39, 39, 39, 39, 39, 39, 39, 39, 39]);
+    expect(first[2]).toEqual([0, 0, 43, 43, 0, 43, 43, 0, 43, 43, 0, 43, 44, 0, 44, 44]);
   });
   it('silkworm.vss', async () => {
     const song = await load('public/data/songs/voodoo-supreme/silkworm.vss');
