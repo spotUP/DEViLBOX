@@ -66,6 +66,19 @@ class SonixProcessor extends AudioWorkletProcessor {
         this.swapModule(data);
         break;
 
+      case 'play':
+        // Start-at-position: the song began at load, so discard only the frames still short of the seek target.
+        if (this._outs && this.playing && this.module && this._outs.seekFrames > 0) {
+          this.updateBufferViews();
+          this._outs.seekFrames = Math.max(0, this._outs.seekFrames - this.framesPlayed);
+          this._outs.discardSeek((n) => {
+            const got = this.module._sonix_render(this.interleavedPtr, n);
+            if (got > 0) this.framesPlayed += got;
+            return got;
+          }, this.bufferSize);
+        }
+        break;
+
       case 'setSynthParams':
         this.applySynthParams(data.params);
         break;

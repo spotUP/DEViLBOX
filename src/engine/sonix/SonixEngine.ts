@@ -224,7 +224,8 @@ export class SonixEngine extends WASMChannelOutputsEngine {
   }
 
   play(): void {
-    // Playback starts automatically after loadModule
+    // Playback starts at loadModule; 'play' only runs a pending start-at-position seek (seekFrames).
+    this.workletNode?.port.postMessage({ type: 'play' });
   }
 
   stop(): void {

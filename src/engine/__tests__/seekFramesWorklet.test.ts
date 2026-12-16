@@ -11,6 +11,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { songFile } from '@/test/songPath';
+import { startWorklet, loadSharedWorkletScripts } from './workletHarness';
 
 const ROOT = resolve(__dirname, '../../..');
 const BLOCK = 128;
@@ -60,12 +61,14 @@ const equal = (a: Float32Array, b: Float32Array) => a.length === b.length && a.e
 const CASES = [
   { name: 'DeltaMusic2', dir: 'deltamusic2', file: 'DeltaMusic2', js: 'DeltaMusic2', song: 'anthrox_intro.dm2' },
   { name: 'SoundFx', dir: 'soundfx', file: 'SoundFx', js: 'SoundFx', song: 'operation_stealth.sfx' },
+  { name: 'Voices8', dir: 'voices8', file: 'Voices8', js: 'Voices8', song: 'Demo-SongI' },
+  { name: 'Monotone', dir: 'monotone', file: 'Monotone', js: 'Monotone', song: resolve(ROOT, 'src/lib/import/__tests__/fixtures/monotone/SWINGIN1.MON') },
 ];
 
 describe('seekFrames then play on a real worklet', () => {
   for (const c of CASES) {
     it(`${c.name}: the first block after the seek is the song's block at the target`, async () => {
-      const data = new Uint8Array(readFileSync(songFile(c.song)));
+      const data = new Uint8Array(readFileSync(c.song.startsWith('/') ? c.song : songFile(c.song)));
       const ref = await makeProc(c.dir, c.file, c.js, data);
       await ref.handleMessage({ type: 'play' });
       const blocks: Float32Array[] = [];
@@ -153,5 +156,38 @@ describe('TFMX module seek lands on the grid row', () => {
     const b = render(seeked, BLOCK);
     expect(equal(b, atFrame)).toBe(true);
     expect(equal(b, first!)).toBe(false);
+  }, 60000);
+});
+
+/**
+ * Sonix starts its song at loadModule (SonixEngine.play only sends 'play'), so the worklet has already rendered a few
+ * quanta by the time the start seam's seekFrames arrives. Sentinel: after 3 blocks played, seekFrames(target) + play
+ * makes the next block the song's block at the target, not 3 blocks past it.
+ */
+describe('Sonix seek counts the frames played since load', () => {
+  it('Carmen Sandiego ingame 17: the first block after the seek is the block at the target', async () => {
+    const dir = resolve(ROOT, 'public/data/songs/sonix/tiny/Where in Europe is Carmen Sandiego');
+    const ab = (p: string) => { const u = readFileSync(p); return u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength); };
+    const { readdirSync } = await import('fs');
+    loadSharedWorkletScripts();
+    const make = async () => {
+      // The shared harness hides process.versions: Sonix's Emscripten glue would otherwise take the Node path (require)
+      const { proc, send, posted } = await startWorklet('sonix', 'Sonix');
+      const sidecarFiles = readdirSync(`${dir}/Instruments`).map((f) => ({ path: `sonix/Instruments/${f}`, data: ab(`${dir}/Instruments/${f}`) }));
+      await send({ type: 'loadModule', moduleData: ab(`${dir}/tiny.ingame 17`), sidecarFiles, songPath: 'sonix/song' });
+      expect(posted.filter((m) => m.type === 'error')).toEqual([]);
+      return proc as unknown as Proc;
+    };
+    const ref = await make();
+    const blocks: Float32Array[] = [];
+    for (let i = 0; i < SCAN_BLOCKS; i++) blocks.push(block(ref));
+    const target = blocks.findIndex((b, i) => i >= 200 && b.some((v) => v !== 0) && !equal(b, blocks[0]));
+    expect(target).toBeGreaterThan(0);
+
+    const seeked = await make();
+    for (let i = 0; i < 3; i++) block(seeked);
+    await seeked.handleMessage({ type: 'seekFrames', frame: target * BLOCK });
+    await seeked.handleMessage({ type: 'play' });
+    expect(equal(block(seeked), blocks[target])).toBe(true);
   }, 60000);
 });

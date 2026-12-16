@@ -342,6 +342,8 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
     needsDirectRouting: true,
     staticRef: null,
     dynamicResolver: async () => (await import('@/engine/sonix/SonixEngine')).SonixEngine as unknown as WASMSingletonStatic,
+    // Start at a position: the worklet replays ahead silently to the grid row's frame (Sonix.worklet.js 'play').
+    ...GRID_FRAME_SEEK,
   },
   {
     key: 'MaxTrax',
@@ -945,6 +947,8 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
     needsDirectRouting: true,
     staticRef: null,
     dynamicResolver: async () => (await import('@/engine/monotone/MonotoneEngine')).MonotoneEngine as unknown as WASMSingletonStatic,
+    // Start at a position: the worklet's 'play' replays ahead silently to the grid row's frame (discardSeek).
+    ...GRID_FRAME_SEEK,
   },
   {
     key: 'JxsReplayer',
@@ -1033,6 +1037,8 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
     needsDirectRouting: true,
     staticRef: null,
     dynamicResolver: async () => (await import('@/engine/voices8/Voices8Engine')).Voices8Engine as unknown as WASMSingletonStatic,
+    // Start at a position: the worklet's 'play' replays ahead silently to the grid row's frame (discardSeek).
+    ...GRID_FRAME_SEEK,
   },
   {
     key: 'BeRoTrackerReplayer',

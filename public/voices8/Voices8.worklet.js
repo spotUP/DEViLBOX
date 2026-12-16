@@ -66,7 +66,7 @@ class Voices8Processor extends AudioWorkletProcessor {
         if (!ok) this.port.postMessage({ type: 'error', message: 'voices8_set_song refused the edited song' });
         break;
       }
-      case 'play': this.playing = true; this.lastPos = -1; if (this.ended) this.openSong(); break;
+      case 'play': this.playing = true; this.lastPos = -1; if (this.ended) this.openSong(); if (this._outs && this.open && this.module) { this.updateBufferViews(); this._outs.discardSeek((n) => this.module._voices8_render_voices(this.outPtr, this.voicesPtr, n), 128); } break;
       case 'stop':
         this.playing = false;
         this.openSong();

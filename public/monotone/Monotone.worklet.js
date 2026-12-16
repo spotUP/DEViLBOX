@@ -59,7 +59,7 @@ class MonotoneProcessor extends AudioWorkletProcessor {
         this.module._free(ptr);
         break;
       }
-      case 'play': this.playing = true; this.lastReport = -1; break;
+      case 'play': this.playing = true; this.lastReport = -1; if (this._outs && this.handle && this.module) { this.updateBufferViews(); this._outs.discardSeek((n) => this.module._mt_render_voices(this.handle, this.interleavedPtr, this.voicesPtr, n), this.bufferSize); } break;
       case 'stop':
         this.playing = false;
         if (this.handle) this.module._mt_restart(this.handle);
