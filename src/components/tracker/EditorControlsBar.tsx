@@ -1,7 +1,7 @@
 /**
  * EditorControlsBar — Compact toolbar between FT2Toolbar and the pattern editor.
  *
- * Contains: view mode selector, hardware preset, subsong selector,
+ * Contains: view mode selector, hardware preset,
  * channel selector, ghost/edit/auto toggles, REC, mute, scrolling mode,
  * groove, play time / song length, FPS, and status message.
  *
@@ -18,14 +18,10 @@ import { useEditorControls } from '@hooks/views/useEditorControls';
 import { BG_MODES, getBgModeLabel } from './TrackerVisualBackground';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import { trackerViewFits } from '@lib/formats/songCapabilities';
-import { SubsongSelector } from './SubsongSelector';
 import { Button } from '@components/ui/Button';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Fader } from '@components/controls/Fader';
 import { Toggle } from '@components/controls/Toggle';
-import { UADESubsongSelector } from './UADESubsongSelector';
-import { AVPSubsongSelector } from './AVPSubsongSelector';
-import { ModuleInfoButton } from './ModuleInfoButton';
 import { SongTimeReadout } from './FT2Toolbar/SongTimeReadout';
 import { GrooveSettingsModal } from '@components/dialogs/GrooveSettingsModal';
 import { GROOVE_TEMPLATES } from '@typedefs/audio';
@@ -130,11 +126,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
           Limiter
         </Button>
 
-        {/* Subsong Selector */}
-        <SubsongSelector />
-        <UADESubsongSelector />
-        <AVPSubsongSelector />
-        <ModuleInfoButton />
+        {/* Subsong and Song Info live in the FT2 toolbar (FT2SubsongInput, hamburger menu): one entry point each. */}
         <FormatDocsHelp />
 
         {/* Sub-mode toggle (Tracker / Grid) */}
