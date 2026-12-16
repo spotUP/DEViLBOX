@@ -1,0 +1,13 @@
+fm1-dock ATEK303 module (acid bass voice + effect chain)
+https://github.com/joakimeriksson/fm1-dock  (modules/atek303/atek303/)
+Commit 2dfebb2cb5a992bc6a8b7267071c639eac9ee64b, vendored verbatim:
+  atek_voice.c, atek_voice.h, fastmath.h, fx.c, fx.h
+    Copyright (C) 2026 Javier (Animatek), GPL-3.0-or-later (LICENSE)
+    The voice ports Open303, Copyright (C) Robin Schmidt, MIT (LICENSE-open303.txt)
+Licence: GPL-3.0-or-later.
+
+DEViLBOX uses the voice and the effect chain. The firmware's sequencer and UI stay
+unused: the tracker is the sequencer. The shim (src/atek303_shim.c) turns note on/off
+into the voice's gate/accent/slide inputs the way the FM-1 app's MIDI input does
+(accent at velocity >= 100) and runs fx_process after the voice. fx.c is built with
+FX_HOST (no RAM pool). Factory presets come from app.c FACTORY[] (same commit).
