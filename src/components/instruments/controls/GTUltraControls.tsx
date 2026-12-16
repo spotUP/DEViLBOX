@@ -35,18 +35,8 @@ type GTTab = 'designer' | 'sid303' | 'tables' | 'monitor';
 
 import { ATTACK_MS, DECAY_MS, GT_GATETIMER_NO_GATEOFF, GT_GATETIMER_NO_HARDRESTART } from '@/lib/gtultra/GTVisualMapping';
 import { Knob } from '@components/controls/Knob';
+import { SIDMonitorScroll, SIDRegisterPanel } from '@components/instruments/sid/SIDRegisterMonitor';
 const RELEASE_MS = DECAY_MS;
-
-const SID_VOICE_REGS = [
-  { offset: 0, label: 'Freq Lo' }, { offset: 1, label: 'Freq Hi' },
-  { offset: 2, label: 'PW Lo' }, { offset: 3, label: 'PW Hi' },
-  { offset: 4, label: 'Control' }, { offset: 5, label: 'AD' }, { offset: 6, label: 'SR' },
-] as const;
-
-const SID_GLOBAL_REGS = [
-  { offset: 21, label: 'FC Lo' }, { offset: 22, label: 'FC Hi' },
-  { offset: 23, label: 'Res/Filt' }, { offset: 24, label: 'Mode/Vol' },
-] as const;
 
 const WAVEFORM_BITS = [
   { bit: 4, label: 'TRI', name: 'Triangle' },
@@ -440,47 +430,13 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
   const renderMonitorTab = () => {
     const chipCount = sidCount ?? 1;
     return (
-      <div className="flex flex-col gap-3 p-3 overflow-y-auto synth-controls-flow" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
+      <SIDMonitorScroll>
         {Array.from({ length: chipCount }, (_, chipIdx) => (
-          <div key={chipIdx} className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
-            {chipCount > 1 && <SectionLabel color={accentColor} label={`SID ${chipIdx + 1}`} />}
-            <div className="font-mono text-xs" style={{ lineHeight: '1.6' }}>
-              {/* Voices + Filter side by side */}
-              <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
-                {[0, 1, 2].map((voice) => {
-                  const base = voice * 7;
-                  return (
-                    <div key={voice}>
-                      <div className="text-xs font-bold mb-1" style={{ color: accentColor, opacity: 0.6 }}>Voice {voice + 1}</div>
-                      <div className="grid gap-x-2" style={{ gridTemplateColumns: 'auto 1fr' }}>
-                        {SID_VOICE_REGS.map(({ offset, label }) => {
-                          const reg = base + offset, val = sidRegisters[chipIdx]?.[reg] ?? 0;
-                          return (<React.Fragment key={reg}>
-                            <span className="text-text-secondary text-right">{label}</span>
-                            <span style={{ color: val > 0 ? accentColor : 'var(--color-text-muted)' }}>{hex2(val)}</span>
-                          </React.Fragment>);
-                        })}
-                      </div>
-                    </div>
-                  );
-                })}
-                <div>
-                  <div className="text-xs font-bold mb-1" style={{ color: accentColor, opacity: 0.6 }}>Filter</div>
-                  <div className="grid gap-x-2" style={{ gridTemplateColumns: 'auto 1fr' }}>
-                    {SID_GLOBAL_REGS.map(({ offset, label }) => {
-                      const val = sidRegisters[chipIdx]?.[offset] ?? 0;
-                      return (<React.Fragment key={offset}>
-                        <span className="text-text-secondary text-right">{label}</span>
-                        <span style={{ color: val > 0 ? accentColor : 'var(--color-text-muted)' }}>{hex2(val)}</span>
-                      </React.Fragment>);
-                    })}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+          <SIDRegisterPanel key={chipIdx} regs={sidRegisters[chipIdx]}
+            label={chipCount > 1 ? `SID ${chipIdx + 1}` : undefined}
+            accentColor={accentColor} panelBg={panelBg} panelStyle={panelStyle} />
         ))}
-      </div>
+      </SIDMonitorScroll>
     );
   };
 

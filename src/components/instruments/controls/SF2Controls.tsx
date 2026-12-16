@@ -17,6 +17,7 @@ import { useSF2Store, type SF2TableDef } from '@/stores/useSF2Store';
 import { EnvelopeVisualization, SectionLabel } from '@components/instruments/shared';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import { ATTACK_MS, DECAY_MS, RELEASE_MS, timeLabel, hex2 } from '@/lib/sid/sidConstants';
+import { SIDMonitorScroll, SIDRegisterPanel } from '@components/instruments/sid/SIDRegisterMonitor';
 import { Knob } from '@components/controls/Knob';
 
 type SF2Tab = 'instrument' | 'tables' | 'monitor';
@@ -378,88 +379,36 @@ const SF2SIDMonitor: React.FC<{
   accentColor: string;
   panelBg: string;
   panelStyle: React.CSSProperties;
-}> = ({ regs, accentColor, panelBg, panelStyle }) => {
-  const voices = [0, 1, 2];
-
-  const SID_VOICE_REG_LABELS = [
-    { offset: 0, label: 'Freq Lo' }, { offset: 1, label: 'Freq Hi' },
-    { offset: 2, label: 'PW Lo' }, { offset: 3, label: 'PW Hi' },
-    { offset: 4, label: 'Control' }, { offset: 5, label: 'AD' }, { offset: 6, label: 'SR' },
-  ] as const;
-
-  const SID_FILTER_REG_LABELS = [
-    { offset: 21, label: 'FC Lo' }, { offset: 22, label: 'FC Hi' },
-    { offset: 23, label: 'Res/Filt' }, { offset: 24, label: 'Mode/Vol' },
-  ] as const;
-
-  return (
-    <div className="flex flex-col gap-3 p-3 overflow-y-auto synth-controls-flow"
-      style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
-        <SectionLabel color={accentColor} label="SID Registers ($D400–$D418)" />
-        <div className="font-mono text-xs" style={{ lineHeight: '1.6' }}>
-          <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(4, 1fr)' }}>
-            {voices.map((voice) => {
-              const base = voice * 7;
-              const ctrl = regs[base + 4];
-              const gate = ctrl & 1;
-              const wf = getActiveWaveforms(ctrl);
-              return (
-                <div key={voice}>
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="text-xs font-bold" style={{ color: accentColor, opacity: 0.6 }}>
-                      Voice {voice + 1}
-                    </span>
-                    <span className="text-[8px] px-1 rounded font-bold"
-                      style={{
-                        background: gate ? accentColor + '30' : 'var(--color-bg-tertiary)',
-                        color: gate ? accentColor : 'var(--color-text-muted)',
-                      }}>
-                      {gate ? 'GATE' : 'off'}
-                    </span>
-                    <span className="text-[9px] font-bold" style={{ color: accentColor }}>{wf}</span>
-                  </div>
-                  <div className="grid gap-x-2" style={{ gridTemplateColumns: 'auto 1fr' }}>
-                    {SID_VOICE_REG_LABELS.map(({ offset, label }) => {
-                      const val = regs[base + offset];
-                      return (
-                        <React.Fragment key={offset}>
-                          <span className="text-text-secondary text-right">{label}</span>
-                          <span style={{ color: val > 0 ? accentColor : 'var(--color-text-muted)' }}>{hex2(val)}</span>
-                        </React.Fragment>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-            <div>
-              <div className="text-xs font-bold mb-1" style={{ color: accentColor, opacity: 0.6 }}>
-                Filter
-              </div>
-              <div className="grid gap-x-2" style={{ gridTemplateColumns: 'auto 1fr' }}>
-                {SID_FILTER_REG_LABELS.map(({ offset, label }) => {
-                  const val = regs[offset];
-                  return (
-                    <React.Fragment key={offset}>
-                      <span className="text-text-secondary text-right">{label}</span>
-                      <span style={{ color: val > 0 ? accentColor : 'var(--color-text-muted)' }}>{hex2(val)}</span>
-                    </React.Fragment>
-                  );
-                })}
-                <span className="text-text-secondary text-right">Cutoff</span>
-                <span style={{ color: accentColor }}>
-                  {(regs[21] & 7) | (regs[22] << 3)}
-                </span>
-                <span className="text-text-secondary text-right">Res</span>
-                <span style={{ color: accentColor }}>{(regs[23] >> 4) & 0xF}</span>
-                <span className="text-text-secondary text-right">Vol</span>
-                <span style={{ color: accentColor }}>{regs[24] & 0xF}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
+}> = ({ regs, accentColor, panelBg, panelStyle }) => (
+    <SIDMonitorScroll>
+      <SIDRegisterPanel regs={regs} label="SID Registers ($D400–$D418)"
+        accentColor={accentColor} panelBg={panelBg} panelStyle={panelStyle}
+        voiceBadge={(voice) => {
+          const ctrl = regs[voice * 7 + 4];
+          const gate = ctrl & 1;
+          return (
+            <>
+              <span className="text-[8px] px-1 rounded font-bold"
+                style={{
+                  background: gate ? accentColor + '30' : 'var(--color-bg-tertiary)',
+                  color: gate ? accentColor : 'var(--color-text-secondary)',
+                }}>
+                {gate ? 'GATE' : 'off'}
+              </span>
+              <span className="text-[9px] font-bold" style={{ color: accentColor }}>{getActiveWaveforms(ctrl)}</span>
+            </>
+          );
+        }}
+        filterExtra={
+          <>
+            <span className="text-text-primary text-right">Cutoff</span>
+            <span style={{ color: accentColor }}>{(regs[21] & 7) | (regs[22] << 3)}</span>
+            <span className="text-text-primary text-right">Res</span>
+            <span style={{ color: accentColor }}>{(regs[23] >> 4) & 0xF}</span>
+            <span className="text-text-primary text-right">Vol</span>
+            <span style={{ color: accentColor }}>{regs[24] & 0xF}</span>
+          </>
+        }
+      />
+    </SIDMonitorScroll>
+);
