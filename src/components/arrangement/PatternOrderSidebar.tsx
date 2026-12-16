@@ -375,17 +375,15 @@ export const PatternOrderSidebar: React.FC = () => {
               {isSelected && !isCurrent && (
                 <div className="absolute right-0 top-0 bottom-0 w-[2px] bg-accent-primary/40" />
               )}
-              {/* Position index: only where it differs from the pattern number; a position that plays its
-                  own-numbered pattern (TFMX, the first 17 positions of med.sadman) would show the number twice */}
-              {posIdx !== patIdx && (
-                <div className={`text-[8px] leading-none ${isCurrent || isSelected ? 'text-accent-primary/60' : 'text-ft2-textDim'}`}>
+              {/* One line per position, like FT2's order list: dim position index, then the pattern it plays */}
+              <span className="flex items-baseline justify-center gap-1 leading-tight">
+                <span className={`text-[9px] ${isCurrent || isSelected ? 'text-accent-primary/60' : 'text-ft2-textDim'}`}>
                   {String(posIdx).padStart(2, '0')}
-                </div>
-              )}
-              {/* Pattern index */}
-              <div className={`text-[11px] leading-tight font-bold ${isCurrent || isSelected ? 'text-accent-primary' : ''}`}>
-                {String(patIdx).padStart(2, '0')}
-              </div>
+                </span>
+                <span className={`text-[11px] font-bold ${isCurrent || isSelected ? 'text-accent-primary' : ''}`}>
+                  {String(patIdx).padStart(2, '0')}
+                </span>
+              </span>
             </button>
           );
         })}
