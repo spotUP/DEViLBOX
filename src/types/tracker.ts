@@ -94,7 +94,7 @@ export interface TrackerCell {
   effTyp8?: EffectType;  eff8?: EffectParam;
 
   // TB-303 specific columns (flexible like effect columns)
-  // 0 = empty, 1 = accent, 2 = slide, 3 = mute, 4 = hammer (src/engine/td3Step.ts)
+  // 0 = empty, 1 = accent, 2 = slide, 3 = mute, 4 = hammer, 5 = tie (src/engine/td3Step.ts)
   flag1?: number;
   flag2?: number;
   flag3?: number;
@@ -614,7 +614,7 @@ export type ColumnVisibility = {
   volume: boolean;
   effect: boolean;
   effect2: boolean;
-  flag1: boolean;  // TD-3 command columns, each any command (accent/slide/mute/hammer)
+  flag1: boolean;  // TD-3 command columns, each any command (accent/slide/mute/hammer/tie)
   flag2: boolean;
   flag3: boolean;
   flag4: boolean;
