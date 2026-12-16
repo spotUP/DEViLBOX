@@ -1125,6 +1125,10 @@ export const TULLE_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'tulle.attack', name: 'Attack', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.472, page: 0, index: 6, ccNumber: 73, isAutomatable: true },
   { id: 'tulle.decay', name: 'Decay', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.709, page: 0, index: 7, isAutomatable: true },
   { id: 'tulle.release', name: 'Release', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.709, page: 1, index: 0, ccNumber: 72, isAutomatable: true },
+  { id: 'tulle.cutoff', name: 'Cutoff', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.866, page: 1, index: 1, isAutomatable: true },
+  { id: 'tulle.resonance', name: 'Resonance', section: NKSSection.FILTER, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 1, index: 2, isAutomatable: true },
+  { id: 'tulle.delaySend', name: 'Delay Send', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0, page: 1, index: 3, isAutomatable: true },
+  { id: 'tulle.reverbSend', name: 'Reverb Send', section: NKSSection.EFFECTS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.315, page: 1, index: 4, isAutomatable: true },
 ];
 
 // ============================================================================

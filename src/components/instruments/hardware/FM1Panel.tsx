@@ -22,6 +22,8 @@ export interface FM1Knob {
   text: string;
   /** parameterRouter key of the parameter (MIDI CC turns the knob) */
   paramKey?: string;
+  /** Turning past max comes back at min and past min at max (a list of named values, such as samples) */
+  wrap?: boolean;
   onChange: (value: number) => void;
 }
 
@@ -101,7 +103,11 @@ export const FM1Panel: React.FC<FM1PanelProps> = ({ wordmark, patchName, pages, 
     const knob = knobsRef.current[i];
     if (!knob) return;
     const step = knob.step ?? Math.max(1, Math.round((knob.max - knob.min) / 100));
-    const next = Math.max(knob.min, Math.min(knob.max, (sentRef.current.get(i) ?? knob.value) + detents * step));
+    const raw = (sentRef.current.get(i) ?? knob.value) + detents * step;
+    const span = knob.max - knob.min + step;
+    const next = knob.wrap
+      ? knob.min + (((raw - knob.min) % span) + span) % span
+      : Math.max(knob.min, Math.min(knob.max, raw));
     sentRef.current.set(i, next);
     knob.onChange(next);
   };

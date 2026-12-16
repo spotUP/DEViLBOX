@@ -3,11 +3,12 @@ project(Tulle LANGUAGES C)
 
 set(CMAKE_C_STANDARD 99)
 
-add_executable(Tulle src/tulle_synth.c upstream/sample.c)
+add_executable(Tulle src/tulle_synth.c upstream/sample.c upstream/dsp/fx.c upstream/dsp/efx.c)
 
 # upstream/tulle.h, sample.c, samples.h: LOOM-8's tulle grain engine and factory sample bank (MPL-2.0, Charles Vestal), see upstream/SOURCE.txt and upstream/LICENSE.
+# upstream/dsp/fx.c, efx.c: LOOM-8's send effects (FX I delay, FX II lush S reverb); src/fastmath.h maps their fm_* to libm.
 # braids_shim.h: the FM-1 note shim shared with braids-wasm.
-target_include_directories(Tulle PRIVATE src upstream ${CMAKE_SOURCE_DIR}/../braids-wasm/src)
+target_include_directories(Tulle PRIVATE src upstream upstream/dsp ${CMAKE_SOURCE_DIR}/../braids-wasm/src)
 
 # Output to public/tulle/
 set(OUTPUT_DIR "${CMAKE_SOURCE_DIR}/../public/tulle")

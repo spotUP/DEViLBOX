@@ -41,7 +41,7 @@ import { VIBE_VIEWS, VibeViewSelect, getVibeView, setVibeView } from '../vibeVie
 import { fireParamLiveSubscribers } from '@/midi/performance/parameterRouter';
 import { DEFAULT_BRAIDS } from '@/engine/braids/BraidsSynth';
 import { DEFAULT_LACE } from '@/engine/lace/LaceSynth';
-import { DEFAULT_TULLE } from '@/engine/tulle/TulleSynth';
+import { DEFAULT_TULLE, TULLE_SAMPLE_NAMES } from '@/engine/tulle/TulleSynth';
 import { TULLE_PRESETS } from '@/engine/tulle/tullePresets';
 import { LACE_PRESETS } from '@/engine/lace/lacePresets';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
@@ -222,6 +222,15 @@ describe('open-firmware hardware UIs', () => {
     expect(tulle().position).toBeCloseTo(DEFAULT_TULLE.position + 0.01);
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Algorithm Down' }));
     expect(tulle().sample).toBe(DEFAULT_TULLE.sample - 1);
+  });
+
+  it('Tulle: the sample wraps both ways, from the last row to the first and back', () => {
+    mount('Tulle', { tulle: { ...DEFAULT_TULLE, sample: TULLE_SAMPLE_NAMES.length - 1 } });
+    const sample = () => useInstrumentStore.getState().instruments[0].tulle!.sample;
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Algorithm Up' }));
+    expect(sample()).toBe(0);
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Algorithm Down' }));
+    expect(sample()).toBe(TULLE_SAMPLE_NAMES.length - 1);
   });
 
   it('DUB-1: the 1600 x 860 panel fills its box by the tighter side and never overflows', () => {

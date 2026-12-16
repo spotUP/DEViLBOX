@@ -33,6 +33,10 @@ export interface TulleConfig {
   sustain: number;   // 0..1
   release: number;   // 0..1
   volume: number;    // 0..1
+  cutoff: number;    // 0..1: lp24 filter cutoff, 50 Hz..20 kHz, tracks the key
+  resonance: number; // 0..1
+  delaySend: number; // 0..1: send to the delay (upstream FX I)
+  reverbSend: number; // 0..1: send to the reverb (upstream FX II)
 }
 
 /** Upstream tulle.py "tulle" preset, its 0..127 values scaled to 0..1 (tulle_synth.c DEFAULTS) */
@@ -52,12 +56,16 @@ export const DEFAULT_TULLE: TulleConfig = {
   sustain: 118 / 127,
   release: 90 / 127,
   volume: 100 / 127,
+  cutoff: 110 / 127,
+  resonance: 0,
+  delaySend: 0,
+  reverbSend: 40 / 127,
 };
 
 /** Index order = TP_* in tulle_synth.c */
 export const TULLE_CONFIG_KEYS: (keyof TulleConfig)[] = [
   'sample', 'position', 'spray', 'scan', 'size', 'density', 'pitch', 'width', 'shape', 'reverse',
-  'attack', 'decay', 'sustain', 'release', 'volume',
+  'attack', 'decay', 'sustain', 'release', 'volume', 'cutoff', 'resonance', 'delaySend', 'reverbSend',
 ];
 const CONFIG_KEYS = TULLE_CONFIG_KEYS;
 

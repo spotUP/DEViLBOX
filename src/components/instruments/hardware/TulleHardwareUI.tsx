@@ -15,6 +15,7 @@ export const TULLE_HW_PAGES: [FM1Button, string, ([Key, string] | null)[]][] = [
   ['EDIT', 'Grains', [['size', 'Size'], ['density', 'Density'], ['pitch', 'Pitch Spread'], ['width', 'Width']]],
   ['ENV', 'Envelope', [['attack', 'Attack'], ['decay', 'Decay'], ['sustain', 'Sustain'], ['release', 'Release']]],
   ['GLO', 'Output', [['shape', 'Shape'], ['reverse', 'Reverse'], ['volume', 'Volume'], null]],
+  ['FX', 'Filter and Sends', [['cutoff', 'Cutoff'], ['resonance', 'Resonance'], ['delaySend', 'Delay Send'], ['reverbSend', 'Reverb Send']]],
 ];
 
 const NAMED: Partial<Record<Key, readonly string[]>> = { sample: TULLE_SAMPLE_NAMES };
@@ -34,7 +35,7 @@ export const TulleHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrumen
     const names = NAMED[key];
     const value = config[key];
     return {
-      label, value, min: 0, max: names ? names.length - 1 : 1, step: names ? 1 : 0.01,
+      label, value, min: 0, max: names ? names.length - 1 : 1, step: names ? 1 : 0.01, wrap: !!names,
       text: names ? names[Math.round(value)] ?? String(value) : `${Math.round(value * 100)}%`,
       onChange: v => write({ ...configRef.current, [key]: names ? Math.round(v) : v }),
     };

@@ -101,4 +101,23 @@ describe('Tulle WASM', () => {
         expect(rms(d), `${TULLE_SAMPLE_NAMES[a]} vs ${TULLE_SAMPLE_NAMES[b]}`).toBeGreaterThan(1e-4);
       }
   });
+
+  // TULLE-LEVEL-WRAP-FX: the factory rows differ by up to 35 dB raw; SAMPLE_GAIN in tulle_synth.c lines them up on
+  // the bowl (row 16) at the default patch, C4 held, sends off. Same window as the native measurement (0.5..4.5 s).
+  it('every sample plays within 3 dB of the bowl at the default patch', async () => {
+    const m = await load();
+    const l = m._malloc(512), r = m._malloc(512);
+    const level = (s: number) => {
+      const h = m._tulle_create(48000);
+      m._tulle_set_param(h, 0, s);
+      m._tulle_set_param(h, TULLE_CONFIG_KEYS.indexOf('delaySend'), 0);
+      m._tulle_set_param(h, TULLE_CONFIG_KEYS.indexOf('reverbSend'), 0);
+      m._tulle_note_on(h, 60, 100);
+      render(m, h, l, r, 188);
+      return 20 * Math.log10(rms(render(m, h, l, r, 1500)));
+    };
+    const bowl = level(16);
+    for (let s = 0; s < TULLE_SAMPLE_NAMES.length; s++)
+      expect(Math.abs(level(s) - bowl), TULLE_SAMPLE_NAMES[s]).toBeLessThan(3);
+  });
 });
