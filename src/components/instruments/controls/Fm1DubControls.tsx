@@ -6,31 +6,23 @@
  */
 
 import React, { useRef, useEffect, useCallback, useState } from 'react';
-import { DEFAULT_FM1DUB, FM1DUB_VOICES, type Fm1DubConfig } from '@/engine/fm1dub/fm1dubParams';
+import { DEFAULT_FM1DUB, FM1DUB_SECTIONS, FM1DUB_VOICES, type Fm1DubConfig } from '@/engine/fm1dub/fm1dubParams';
 import { loadFm1DubWasmData, type Fm1DubWasmData } from '@/engine/fm1dub/fm1dubWasm';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
+import { resolveColor } from '@components/ui/controlColor';
+import { CurveCanvas } from '../curves/CurveCanvas';
+import { fm1dubPlots } from '../curves/fm1dubCurves';
 
 export interface Fm1DubControlsProps {
   config: Partial<Fm1DubConfig>;
   onChange: (updates: Partial<Fm1DubConfig>) => void;
 }
 
-/** [first index, end index (exclusive), title] in amb.h enum order */
-const SECTIONS: [number, number, string][] = [
-  [0, 8, 'Layers and Motion'],
-  [8, 16, 'Space, Stab Filter and Arrangement'],
-  [16, 36, 'Setup, Voices, Bass and Drums'],
-  [36, 52, 'Sound Pages'],
-  [52, 64, 'Frequency Modulation Pages'],
-  [64, 89, 'Chord Slots'],
-  [89, 106, 'Drum Patterns'],
-  [106, 133, 'Noise, Echo and Throws'],
-  [133, 158, 'Layer Vary and Channel Strips'],
-  [158, 171, 'Song Structure, Looseness and Drift'],
-  [226, 235, 'Filter and Glides'],
-];
+/** The plots' two line colours: theme hues (decorative palette, as Chordism's). */
+const PLOT_HUES = ['cyan', 'amber'] as const;
+const noMarkerValue = () => 0;
 
 const SELECT_CLASS = 'bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs px-2 py-1';
 
@@ -69,6 +61,9 @@ export const Fm1DubControls: React.FC<Fm1DubControlsProps> = ({ config, onChange
   }, [onChange]);
 
   const params = config.params ?? DEFAULT_FM1DUB.params;
+  const plots = data
+    ? fm1dubPlots((i) => params[i] ?? data.params[i]?.def ?? 0, PLOT_HUES.map((hue) => resolveColor(`var(--hue-${hue})`)))
+    : {};
 
   const control = (index: number) => {
     if (!data) return null;
@@ -137,9 +132,23 @@ export const Fm1DubControls: React.FC<Fm1DubControlsProps> = ({ config, onChange
       </div>
       {data && (
         <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))' }}>
-          {SECTIONS.map(([from, to, title]) => (
+          {FM1DUB_SECTIONS.map(([from, to, title]) => (
             <div key={title}>
               <h3 className="text-[10px] font-mono text-text-muted mb-2 border-b border-dark-border pb-1">{title}</h3>
+              {plots[title] && (
+                <div className="grid gap-2 mb-2" style={{ gridTemplateColumns: `repeat(${plots[title].length}, minmax(0, 1fr))` }}>
+                  {plots[title].map((plot) => (
+                    <CurveCanvas
+                      key={plot.curve.label}
+                      curve={plot.curve}
+                      series={plot.series}
+                      readout={plot.readout}
+                      accent={plot.series[0]?.color ?? ''}
+                      get={noMarkerValue}
+                    />
+                  ))}
+                </div>
+              )}
               <div className="flex flex-wrap items-end gap-3">
                 {Array.from({ length: Math.min(to, data.params.length) - from }, (_, k) => control(from + k))}
               </div>

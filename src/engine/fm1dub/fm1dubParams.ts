@@ -26,3 +26,18 @@ export interface Fm1DubConfig {
 }
 
 export const DEFAULT_FM1DUB: Fm1DubConfig = { voice: FM1DUB_VOICE.chord, params: [], pool: 0 };
+
+/** The DUB-1 panel's sections: [first index, end index (exclusive), title] in amb.h enum order */
+export const FM1DUB_SECTIONS: [number, number, string][] = [
+  [0, 8, 'Layers and Motion'],
+  [8, 16, 'Space, Stab Filter and Arrangement'],
+  [16, 36, 'Setup, Voices, Bass and Drums'],
+  [36, 52, 'Sound Pages'],
+  [52, 64, 'Frequency Modulation Pages'],
+  [64, 89, 'Chord Slots'],
+  [89, 106, 'Drum Patterns'],
+  [106, 133, 'Noise, Echo and Throws'],
+  [133, 158, 'Layer Vary and Channel Strips'],
+  [158, 171, 'Song Structure, Looseness and Drift'],
+  [226, 235, 'Filter and Glides'],
+];

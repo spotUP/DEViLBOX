@@ -333,6 +333,37 @@ function routeSid303Parameter(key: string, value: number): void {
   });
 }
 
+/**
+ * A knob of a synth whose config is one integer table (`params[]`): DUB-1 (`fm1dub.<index>`, ranges from
+ * the shipped wasm's own table) and Chordism (`chordism.<key>`, CHORDISM_PARAMS). The value goes through the
+ * store only; the store's fm1dub/chordism update path applies it to the engine, so the synth never sees a
+ * normalized 0..1 in its integer set().
+ */
+function routeParamTableKnob(param: string, normalized: number, instrumentId?: number): void {
+  const dot = param.indexOf('.');
+  const configKey = param.slice(0, dot) as 'fm1dub' | 'chordism';
+  const field = param.slice(dot + 1);
+  const ranges = configKey === 'fm1dub'
+    ? import('@/engine/fm1dub/fm1dubWasm').then(m => m.loadFm1DubWasmData()).then(d => ({ index: Number(field), defs: d.params }))
+    : import('@/engine/chordism/chordismParams').then(m => ({ index: m.CHORDISM_PARAMS.findIndex(d => d.key === field), defs: m.CHORDISM_PARAMS }));
+  void ranges.then(({ index, defs }) => {
+    const def = defs[index];
+    if (!def) return;
+    const store = useInstrumentStore.getState();
+    const id = instrumentId ?? store.currentInstrumentId;
+    const instrument = store.instruments.find(i => i.id === id);
+    if (!instrument || id === null || id === undefined) return;
+    // Start from a pending (not yet flushed) write, so two knobs moved inside one frame both land.
+    const pending = _pendingConfigUpdates.get(id)?.[configKey] as { params?: number[] } | undefined;
+    const current = (instrument as unknown as Record<string, { params?: number[] } | undefined>)[configKey];
+    const params = [...(pending?.params ?? current?.params ?? [])];
+    for (let i = params.length; i <= index; i++) params[i] = defs[i]?.def ?? 0;
+    const n = Math.min(1, Math.max(0, normalized));
+    params[index] = Math.round(def.min + n * (def.max - def.min));
+    scheduleConfigUpdate(id, { [configKey]: { ...current, ...pending, params } });
+  });
+}
+
 function routeTransportParameter(param: string, value: number): void {
   if (value <= 0.5) return;
 
@@ -1033,6 +1064,12 @@ export function routeParameterToEngine(
   // setter the panel calls, on the GT instrument the panel shows.
   if (param.startsWith('sid303.')) {
     routeSid303Parameter(param.slice(7), normalizedValue);
+    return;
+  }
+
+  // DUB-1 and Chordism knobs: `fm1dub.<index>` / `chordism.<key>` into the engine's integer param table.
+  if (param.startsWith('fm1dub.') || param.startsWith('chordism.')) {
+    routeParamTableKnob(param, normalizedValue, instrumentId);
     return;
   }
 
