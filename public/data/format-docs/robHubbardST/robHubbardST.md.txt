@@ -1,3 +1,33 @@
+=============================================================================
+Rob Hubbard ST (rho.* prefix) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: open a file named rho.<name>. DEViLBOX's Rob Hubbard ST parser
+  checks the three signature longs at offsets 0, 4 and 56. A file named
+  <name>.rho is only known to UADE's extension list; whether it opens on
+  the DEViLBOX parser is unverified. If the parser fails, UADE plays the
+  file.
+- Play: UADE is the default engine. The nuade replayer can be chosen in the
+  format preferences; it knows three builds only (battleships, goldrunner,
+  jupiterprobe).
+- Grid: four channels in 64-row patterns, one row per duration unit, read
+  from sub-song 0. Each block of the command stream is kept byte-exact.
+- Edit: notes can be changed in the grid; the edit moves the note byte that
+  played that note. Whether edits are heard live while the song plays is
+  unverified.
+- Save/Export: the Export dialog's "Native Format (with edits)" writes the
+  module it was loaded from, under its original name, with the edited note
+  bytes. Same length; byte-exact where nothing was edited.
+- Limits: a note where no note command plays, a removed note, a note out of
+  the byte range, or two different edits of one block played several times
+  come back as warnings and are not saved. Only sub-song 0 is shown.
+  Instruments and envelopes cannot be edited.
+
+The text below is a format description derived from the replayer source,
+kept as it was written; it describes the file layout, not DEViLBOX.
+
 # Rob Hubbard ST (rho.* prefix, .rho)
 Status: derived from source, not an original document.
 Sources read: src/lib/import/formatRegistryData.ts:1696-1705; src/lib/import/formats/RobHubbardSTParser.ts:1-231; third-party/nuade/players/robhubbardst/robhubbardst.c:1-40, 206-346, 378-470; third-party/nuade/players/robhubbardst/rhst_module.h:14-44; third-party/nuade/players/robhubbardst/rhst_module.c:1-11, 207-300, 334-355; third-party/nuade/include/nuade/players/robhubbardst.h:18-27.

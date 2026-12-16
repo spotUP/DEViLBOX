@@ -1,3 +1,34 @@
+=============================================================================
+Richard Joseph Player (.sng + .ins, rjp.* + smp.*, .rjp) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: open the song file (rjp.<name>, <name>.rjp or <name>.sng) together
+  with its sample file (smp.<name>, <name>.ins or the shared SMP.set) in
+  the same load. A .sng file is taken as Richard Joseph only when it starts
+  with "RJP" and "SMOD"; other .sng files go to GoatTracker or Zound
+  Monitor. If DEViLBOX's own parser fails, UADE plays the file.
+- Play: the nuade replayer is the default engine; UADE can be chosen in the
+  format preferences.
+- Grid: four channels, one per Amiga voice, in 64-row patterns. The voices
+  step through their lists on their own, so the grid is one shared tick
+  timeline: one grid row is one speed count. The grid shows the first
+  sub-song that has data.
+- Edit: notes can be changed in the grid; the note byte is replaced in
+  place. A note typed inside a held row, or on the first silent row after
+  a voice stops, makes the pattern stream one byte longer. Whether edits
+  are heard live while the song plays is unverified.
+- Save/Export: the Export dialog's "Native Format (with edits)" writes the
+  song file under its original name with the edits written in; the sample
+  file goes with it as it was loaded. An unedited export is byte-identical.
+- Limits: other notes that have no place in the stream come back as
+  warnings and are not saved. Samples, envelopes and the step lists cannot
+  be edited. Switching to another sub-song is unverified.
+
+The text below is the original format description by Martin Bazley, kept
+as it was written; it describes the file layout, not DEViLBOX.
+
 RICHARD JOSEPH PLAYER (RJP) FORMAT
 Decoded by Martin Bazley, 2011-2012
 This document completed 19th September 2012

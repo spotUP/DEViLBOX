@@ -1,3 +1,30 @@
+=============================================================================
+PolyTracker (.ptm) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: open a file ending in .ptm with the normal file load. DEViLBOX's
+  own PolyTracker parser reads it when the header carries "PTMF" and sane
+  counts. If that parser fails, libopenmpt reads the file instead.
+- Play: libopenmpt plays the module.
+- Grid: one column per channel (1 to 32), 64-row patterns. PolyTracker is
+  close to Scream Tracker 3, so the song is shown as an S3M-style song:
+  note, instrument, volume and one effect per cell. Speed starts at 6 and
+  BPM at 125 (the file has no fields for them).
+- Edit: cells can be edited in the grid. Whether edits are heard live while
+  the song plays is unverified.
+- Save/Export: the Export dialog's "Native Format (with edits)" writes a
+  .ptm: the original header and sample headers, the order list, every
+  pattern packed again from the grid, then the original sample data. A song
+  with no edits comes back as the module it was loaded from.
+- Limits: sample audio edits are not saved (the sample data is copied from
+  the original file). Effects PolyTracker has no command for are not
+  written. The PolyTracker program itself is not part of DEViLBOX.
+
+The text below is the original PolyTracker format description, kept as it
+was written; it describes the file layout, not DEViLBOX.
+
 PTMFORM v1.17, 26 October 1996
 
 This is a description of version 2.03 of the PTM format. Early formats are

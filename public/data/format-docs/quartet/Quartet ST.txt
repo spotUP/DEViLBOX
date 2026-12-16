@@ -1,3 +1,34 @@
+=============================================================================
+Quartet ST (.4v + .set, qts.* prefix) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: open the song file: <name>.4v or qts.<name>. Put the sample file
+  next to it in the same load: <name>.set, SMP.<name> or the shared
+  SMP.set. DEViLBOX's Quartet parser checks the Quartet ST header. The same
+  parser also reads Quartet PCM (qpa.*) and Quartet PSG (sqt.*); those are
+  other formats of the same family. The ".4q" single-file variant described
+  below is not listed in DEViLBOX's format registry (unverified whether it
+  opens).
+- Play: UADE plays Quartet ST songs.
+- Grid: four channels, read from the four voice streams; one row is
+  "speed" player interrupts. Instruments are the up to 20 samples of the
+  sample file.
+- Edit: notes can be changed in the grid; the edit rewrites the stored
+  frequency value of that note in place. Whether edits are heard live
+  while the song plays is unverified.
+- Save/Export: the Export dialog's "Native Format (with edits)" writes the
+  song file it was loaded from, under its original name, with the note
+  edits written in. An unedited export is byte-identical. The sample file
+  is not changed.
+- Limits: edits the voice streams have no place for come back as warnings
+  and are not saved. Samples and instruments cannot be edited into the
+  file.
+
+The text below is the original note on the Quartet ST format, kept as it
+was written; it describes the files, not DEViLBOX.
+
 "Quartet ST" was a commercial music program written by Kevin Cowton and Rob Povey 
 for the Atari ST that was published in 1990 by Microdeal.
 
