@@ -13,6 +13,16 @@ describe('bevel looks: boxes and dense rows', () => {
     for (const well of ['.ft2-numeric-value', '[data-order-list]', '[data-instrument-list]', 'input']) expect(rule).toContain(well);
   });
 
+  it('gives a control the pixel border lands on a side gap, so its text does not touch the border', () => {
+    const look = read('src/styles/card-look.css');
+    const start = look.indexOf('body :is(button, [role="button"], [data-ui="button"], [data-ui="select"], select):is([class~="px-0"]');
+    expect(start).toBeGreaterThan(0);
+    const rule = look.slice(start, look.indexOf('}', start));
+    for (const tight of ['[class~="px-0.5"]', '[class~="p-0"]', '[class~="border-none"]', ':has(svg)']) expect(rule).toContain(tight);
+    expect(rule).toContain('padding-left: 4px !important');
+    expect(rule).toContain('padding-right: 4px !important');
+  });
+
   it('keeps the etched groove off the rows of a dense table', () => {
     expect(css).toContain('[data-dense-rows] *');
     expect(read('src/components/musicline/MusicLineArpeggioEditor.tsx')).toContain('data-dense-rows');
