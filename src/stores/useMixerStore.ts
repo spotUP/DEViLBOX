@@ -126,8 +126,9 @@ function startWasmEffectRebuild(): Promise<void> {
         //    FX panel, or a channelRole a preset gives, resolved for this song)
         const { useAudioStore } = await import('./useAudioStore');
         const { targetsChannels, channelRoleTargets } = await import('../engine/tone/sidechainKey');
-        const masterEffects = useAudioStore.getState().masterEffects;
-        for (const fx of masterEffects) {
+        // The master FX quick switch bypasses these too, not only the global chain.
+        const { masterEffects, masterEffectsBypassed } = useAudioStore.getState();
+        for (const fx of masterEffectsBypassed ? [] : masterEffects) {
           if (fx.enabled && targetsChannels(fx)) {
             for (const ch of await channelRoleTargets(fx)) {
               const existing = routedEffects.get(ch) ?? [];
