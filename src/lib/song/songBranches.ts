@@ -513,7 +513,9 @@ export async function loadSongFile(file: File, options: FileLoadOptions, preRead
     // One parser for every saved shape, one apply (this branch restored its
     // own subset and dropped the mixer and the hybrid instruments).
     const { savedSongToApply } = await import('@/lib/song/savedSong');
-    await applySong(savedSongToApply(songData), 'project');
+    const song = savedSongToApply(songData);
+    // A .dbx file is a DEViLBOX project (no source-format instrument lock), also one saved before the flag existed.
+    await applySong({ ...song, engine: { ...song.engine, projectDocument: true } }, 'project');
 
     return {
       success: true,

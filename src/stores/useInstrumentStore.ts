@@ -56,7 +56,7 @@ import { recognizeCinter4Instruments } from '@engine/cinter4/cinter4Recognize';
 import { getFormatStoreRefOrNull, getTrackerStoreRef, registerInstrumentStore } from './storeAccess';
 import { applyWavesampleIdMap } from '@engine/musicline/wavesampleCleanup';
 import { isSynthAllowed, formatDisplayName } from '@/lib/formats/EditableFormatRegistry';
-import { resolveCapabilityFormatId, instrumentNameLimit, capInstrumentName, type SongCapabilityInput } from '@/lib/formats/songCapabilities';
+import { instrumentLockFormatId, instrumentNameLimit, capInstrumentName, type SongCapabilityInput } from '@/lib/formats/songCapabilities';
 import { notify } from './useNotificationStore';
 import { KEYLESS_REPLAYER_SYNTH_TYPES } from '@/engine/wholeSongSynths';
 import { checkFormatViolation, getActiveFormatLimits, isViolationConfirmed } from '@/lib/formatCompatibility';
@@ -155,10 +155,10 @@ function triggerWasmReexport(): void {
  */
 function loadedFormat(): SongCapabilityInput {
   const f = getFormatStoreRefOrNull()?.getState() as
-    { activeFormatId?: string | null; editorMode?: string | null; songFormat?: string | null; songSourceFormat?: string | null; c64SidFileData?: unknown } | undefined;
+    { activeFormatId?: string | null; editorMode?: string | null; songFormat?: string | null; songSourceFormat?: string | null; c64SidFileData?: unknown; projectDocument?: boolean } | undefined;
   return {
     activeFormatId: f?.activeFormatId, editorMode: f?.editorMode, songFormat: f?.songFormat, sourceFormat: f?.songSourceFormat,
-    hasRawSid: f?.c64SidFileData != null,
+    hasRawSid: f?.c64SidFileData != null, projectDocument: f?.projectDocument,
   };
 }
 
@@ -169,7 +169,7 @@ function capName(name: string): string {
 
 /** Format instrument lock (N14). Null = the synth type may be created now; else the full-English reason. */
 export function synthRefusal(synthType: SynthType): string | null {
-  const formatId = resolveCapabilityFormatId(loadedFormat());
+  const formatId = instrumentLockFormatId(loadedFormat());
   if (isSynthAllowed(formatId, synthType)) return null;
   return `${formatDisplayName(formatId as string)} cannot hold ${synthType} instruments. Only the instrument types of this format can be added.`;
 }

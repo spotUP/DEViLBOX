@@ -19,6 +19,7 @@ export function useSongCapabilities(): SongCapabilities {
     sourceFormat: s.songSourceFormat,
     hasRawSid: s.c64SidFileData !== null,
     chipIds: s.furnaceNative?.chipIds ?? null,
+    projectDocument: s.projectDocument,
   })));
   // useMemo: caps carries closures; a stable object keeps memoised consumers from re-rendering.
   return useMemo(() => songCapabilities(input, FORMAT_LIMITS), [input]);
@@ -29,7 +30,7 @@ export function activeSongCapabilities(): SongCapabilities {
   const f = useFormatStore.getState();
   return songCapabilities({
     activeFormatId: f.activeFormatId, editorMode: f.editorMode, songFormat: f.songFormat, sourceFormat: f.songSourceFormat,
-    hasRawSid: f.c64SidFileData != null, chipIds: f.furnaceNative?.chipIds,
+    hasRawSid: f.c64SidFileData != null, chipIds: f.furnaceNative?.chipIds, projectDocument: f.projectDocument,
   }, FORMAT_LIMITS);
 }
 

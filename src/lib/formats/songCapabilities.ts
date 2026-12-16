@@ -29,6 +29,8 @@ export interface SongCapabilityInput {
   sourceFormat?: string | null;
   /** Raw PSID/RSID loaded (c64SidFileData present). */
   hasRawSid?: boolean;
+  /** The song is a DEViLBOX project (.dbx): no format instrument lock. */
+  projectDocument?: boolean;
   /** furnaceNative.chipIds: derives the chip families of a format whose descriptor leaves them per song. */
   chipIds?: readonly number[] | null;
 }
@@ -90,6 +92,11 @@ export function resolveCapabilityFormatId(input: SongCapabilityInput): string | 
     ?? withUi(formatIdOfMode(input.editorMode))
     ?? withUi(input.songFormat && !native ? SONG_FORMAT_IDS[input.songFormat] : null)
     ?? (input.hasRawSid ? withUi('sid') : null);
+}
+
+/** The format whose instrument lock (N14) applies; null = none. A .dbx project keeps its source format for replay but holds any instrument. */
+export function instrumentLockFormatId(input: SongCapabilityInput): string | null {
+  return input.projectDocument ? null : resolveCapabilityFormatId(input);
 }
 
 /**
@@ -194,7 +201,7 @@ export function songCapabilities(
     formatId, formatName, family: ui?.family ?? null, ui, limits, nativeFormatId: nativeFormatId(input), nameLength: instrumentNameLimit(input),
     has,
     reason: (cap) => has(cap) ? null : `${formatName ?? 'Playback-only'} songs have no ${CAP_NAMES[cap]}`,
-    instrumentFits: (synthType) => isSynthAllowed(formatId, synthType),
+    instrumentFits: (synthType) => isSynthAllowed(instrumentLockFormatId(input), synthType),
     effectFits: (effTyp) => !ui?.effectTypes || ui.effectTypes.includes(effTyp),
     effectReason: (effTyp) => !ui?.effectTypes || ui.effectTypes.includes(effTyp) ? null
       : `${formatName} cannot store effect ${effectLetter(effTyp)}. Only effects ${ui.effectTypes.map(effectLetter).join(' ')} can be entered.`,

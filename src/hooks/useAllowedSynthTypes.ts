@@ -16,9 +16,10 @@ export interface AllowedSynthTypes {
 /** The instrument kinds the loaded format can hold (N14); pickers disable the rest. */
 export function useAllowedSynthTypes(): AllowedSynthTypes {
   const activeFormatId = useFormatStore((s) => s.activeFormatId);
+  const projectDocument = useFormatStore((s) => s.projectDocument);
   const caps = useSongCapabilities();
-  // Songs loaded without a registry lock (libopenmpt XM/IT/S3M) still get their family's set.
-  const formatId = allowedSynthTypes(activeFormatId) ? activeFormatId : caps.formatId;
+  // Songs loaded without a registry lock (libopenmpt XM/IT/S3M) still get their family's set; a .dbx project gets none.
+  const formatId = projectDocument ? null : allowedSynthTypes(activeFormatId) ? activeFormatId : caps.formatId;
   const allowed = allowedSynthTypes(formatId);
   const lockedBy = allowed && formatId ? formatDisplayName(formatId) : null;
   return {

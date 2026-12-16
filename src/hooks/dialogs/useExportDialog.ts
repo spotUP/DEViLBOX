@@ -883,7 +883,11 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
               import('@/lib/song/openSong'),
               import('@/lib/song/savedSong'),
             ]);
-            await openSavedSong({ name: data.metadata.name, source: 'project', song: () => savedSongToApply(data) });
+            // A saved song file is a DEViLBOX project: no source-format instrument lock.
+            await openSavedSong({ name: data.metadata.name, source: 'project', song: () => {
+              const song = savedSongToApply(data);
+              return { ...song, engine: { ...song.engine, projectDocument: true } };
+            } });
             notify.success(`Song "${data.metadata.name}" imported!`);
           }
           break;

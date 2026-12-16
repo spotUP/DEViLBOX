@@ -180,6 +180,8 @@ export function getNativeEngineMetaForExport(): Record<string, unknown> | null {
   // format list start from it. Without it a saved or crash-recovered MDX
   // came back voiced by Furnace synths through the TS tracker (2026-10-05).
   if (state.songFormat) result.format = state.songFormat;
+  // A .dbx project holds any instrument type (no source-format lock); autosave and reload keep that.
+  if (state.projectDocument) result.projectDocument = true;
   return Object.keys(result).length > 0 ? result : null;
 }
 
@@ -353,6 +355,8 @@ export interface ExportOptions {
  * the song by hand, one without the groove (2026-09-29 audit).
  */
 export function exportSong(options: ExportOptions = {}): void {
+  // Saved as .dbx: the song is a DEViLBOX project now, before the snapshot so the file carries it.
+  useFormatStore.getState().setProjectDocument(true);
   const { bytes, filename } = songDbxBytes(options);
   saveAs(new Blob([bytes as BlobPart], { type: 'application/octet-stream' }), filename);
 }
