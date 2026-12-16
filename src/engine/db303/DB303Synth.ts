@@ -135,8 +135,6 @@ export class DB303Synth implements DevilboxSynth {
   private _appliedDecay: number | undefined;
   private _appliedNormalDecay: number | undefined;
   private _configNormalDecay: number | undefined;
-  // Track pending release timeout so slides can cancel it
-  private _releaseTimeout: ReturnType<typeof setTimeout> | null = null;
   // Last value sent to the worklet per param. applyConfig re-sends the whole
   // config on every knob frame (~52 messages); only changed values go out.
   private _sentParams = new Map<string, number>();
@@ -270,13 +268,6 @@ export class DB303Synth implements DevilboxSynth {
   triggerAttack(note: string | number, time?: number, velocity: number = 1, accent: boolean = false, slide: boolean = false, hammer: boolean = false): void {
     if (!this.workletNode || this._disposed) return;
 
-    // Cancel any pending release from previous note — prevents gate-off
-    // from interrupting a slide that's already in progress
-    if (this._releaseTimeout !== null) {
-      clearTimeout(this._releaseTimeout);
-      this._releaseTimeout = null;
-    }
-
     const midiNote = typeof note === 'string'
       ? noteToMidi(note)
       : Math.round(12 * Math.log2(note / 440) + 69);
@@ -347,10 +338,6 @@ export class DB303Synth implements DevilboxSynth {
 
   releaseAll(): void {
     if (!this.workletNode || this._disposed) return;
-    if (this._releaseTimeout !== null) {
-      clearTimeout(this._releaseTimeout);
-      this._releaseTimeout = null;
-    }
     this.workletNode.port.postMessage({ type: 'allNotesOff' });
   }
 
@@ -374,21 +361,9 @@ export class DB303Synth implements DevilboxSynth {
     const safeTime = time ?? audioNow();
     this.triggerAttack(note, safeTime, velocity || 1, accent, slide, hammer);
 
-    const d = timeToSeconds(duration);
-
-    // Calculate precise delay relative to NOW to account for lookahead
-    const delayMs = (safeTime + d - audioNow()) * 1000;
-
-    if (this._releaseTimeout !== null) {
-      clearTimeout(this._releaseTimeout);
-    }
-
-    this._releaseTimeout = setTimeout(() => {
-      this._releaseTimeout = null;
-      if (!this._disposed) {
-        this.triggerRelease(safeTime + d);
-      }
-    }, Math.max(0, delayMs)) as unknown as ReturnType<typeof setTimeout>;
+    // Gate-off queued at its audio time now: the worklet drops it when a later noteOn
+    // (a slide) arrives before it, so no main-thread timer is needed to cancel it.
+    this.triggerRelease(safeTime + timeToSeconds(duration));
   }
 
   /**
@@ -1192,10 +1167,6 @@ export class DB303Synth implements DevilboxSynth {
 
   dispose(): void {
     this._disposed = true;
-    if (this._releaseTimeout !== null) {
-      clearTimeout(this._releaseTimeout);
-      this._releaseTimeout = null;
-    }
     if (this.workletNode) {
       this.workletNode.disconnect();
       this.workletNode = null;
