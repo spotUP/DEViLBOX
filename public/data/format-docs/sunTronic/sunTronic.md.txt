@@ -1,3 +1,31 @@
+=============================================================================
+SunTronic / TSM in DEViLBOX
+=============================================================================
+
+This text is derived from DEViLBOX's own importer code, not from an original
+document (see the note below). How DEViLBOX handles the format:
+
+- Load: open or drop a SunTronic module: the "tsm." prefix, or an extension
+  .sun, .tsm, .src or .pc. The native SunTronic reader is used; the UADE
+  Amiga player is the fallback.
+- Editor: SunTronic has its own editor mode and one canvas per channel, with
+  its own instrument type (SunTronic Synth). Notes in the grid can be edited.
+- Playback: the V1.3 hunk executables (.src, .pc) have a native engine in
+  DEViLBOX. How much of the older raw "tsm." executables plays natively, and
+  how much through UADE, is unverified.
+- Save: the SunTronic exporter writes a .src hunk executable. An unedited song
+  comes back byte-exact. After note edits, each changed score block is written
+  back at its original place; this works only while the block keeps its length.
+  An edit that would change the length is refused with an error instead of
+  writing a damaged file. A new song from scratch uses a built-in reference
+  module as skeleton: it is a valid, loadable module, but its score structure
+  is that of the reference, not new music from your grid (disclosed in the
+  exporter). Sample companion files are written where the samples can be
+  recovered.
+- Unverified: the raw "tsm." variant beyond detection, and whether every
+  instrument parameter edit reaches the exported file.
+
+
 # SunTronic / TSM, The Sun Machine (tsm.*, .sun, .tsm; V1.3 hunk exe .src, .pc)
 
 Status: derived from source, not an original document.

@@ -1,3 +1,32 @@
+=============================================================================
+Scream Tracker Music Interface Kit (.stx) in DEViLBOX
+=============================================================================
+
+The text below describes the file format. Scream Tracker's own screens and keys
+are not part of DEViLBOX. How DEViLBOX handles the format:
+
+- Load: open or drop a .stx file. The native STX reader is used; if it rejects
+  the file, the general module player (libopenmpt) is the fallback.
+- Grid: 4 channels, 64 rows per pattern, the order records as song positions.
+  Notes, instrument, a volume column (0-64) and one effect per cell are shown
+  in the XM-style grid.
+- Effects: the STM command set, as in Scream Tracker 2 (speed, position jump,
+  pattern break, volume slide, pitch slides, tone portamento, vibrato,
+  tremor, arpeggio). A parameter of 0 does nothing, because there is no
+  effect memory.
+- Instruments: samples appear as sample instruments with length, loop, volume,
+  playback rate and name; edit them in the instrument editor. The stored
+  8-bit data is read as signed bytes.
+- Save: the STX exporter re-packs the edited song into a .stx file. An
+  unedited song comes back as the loaded file. Patterns beyond the limit of 64
+  are not saved (a warning says how many). Edited speed values keep only their
+  high nibble. Cell effects STX has no command for are dropped.
+- Not in DEViLBOX: the STMIK converter tools and the Future Crew demo kit.
+- Unverified: how a song with a file layout different from STM2STX 1.0 / 1.1
+  behaves, and which effect commands are dropped on export beyond the table
+  in the exporter.
+
+
 xmp/doc/format/stx_format
 analysed by Claudio Matsuoka <claudio@helllabs.org>
 

@@ -1,3 +1,35 @@
+=============================================================================
+Symphonie Pro in DEViLBOX (Deutsch: Hinweise zu DEViLBOX)
+=============================================================================
+
+Der Text darunter ist die Original-Anleitung von Symphonie. Die Bildschirme,
+Gadgets und Tasten von Symphonie gibt es in DEViLBOX nicht. So geht DEViLBOX
+mit dem Format um:
+
+- Laden: eine .symmod-Datei oder eine Datei mit dem Praefix "symmod." oeffnen
+  oder ablegen (Erkennung: "SymM" am Dateianfang). Es wird der eigene
+  Symphonie-Reader benutzt; Rueckfall ist UADE, ausserdem ist das Format mit
+  libopenmpt abspielbar.
+- Raster: Spurzahl und Patternlaenge kommen aus der Datei (virtuelle Kanaele,
+  1 bis 256; Patternlaenge bis 1024 Zeilen). Noten, Instrument und die
+  Effekte stehen im Pattern-Raster; die Positionsliste erscheint als
+  Song-Positionen.
+- Instrumente und Samples: als Sample-Instrumente im Instrumenten-Editor.
+  Symphonies eigene Klangerzeuger (Sampled Synthesis, Sustain-Effekte) und
+  das Echo-/Stereo-Verhalten sind nur soweit enthalten, wie der Reader sie
+  einliest; wie genau sie klingen, ist ungeprueft.
+- Speichern: der Symphonie-Exporter liest die Struktur der geladenen Datei
+  neu ein und ersetzt nur den Pattern-Ereignis-Block durch die bearbeiteten
+  Zellen (RLE-gepackt); Instrumente, Samples, Sequenzen und Positionen bleiben
+  wie geladen. Eine neue Symphonie-Datei von Grund auf, und geaenderte
+  Instrumente oder Samples, werden damit nicht geschrieben (ungeprueft, ob
+  Aenderungen daran verloren gehen).
+- Nicht in DEViLBOX: Symphonie-Menues, Disk-Funktionen, Sample-Editor und
+  Live-Aufnahme von Symphonie.
+- Ungeprueft: Verhalten bei Dateien mit Version ungleich 1, der genaue
+  Umfang der unterstuetzten Effekte, Rueckfall auf UADE im Einzelfall.
+
+
 
 Willkommen zu Symphonie Jr/Pro v2.3b - Final Release Info
 
