@@ -7,6 +7,10 @@
 import type { InstrumentPreset, SynthType } from '@typedefs/instrument';
 import { BUZZMACHINE_PRESETS } from './buzzmachinePresets';
 import { BuzzmachineType } from '../engine/buzzmachines/BuzzmachineEngine';
+import { buzz3o3ParamsToTB303 } from '../engine/buzzmachines/buzz3o3Params';
+import { DEFAULT_TB303 } from '@typedefs/instrument';
+
+const AGGRESSOR_TYPES: ReadonlySet<string> = new Set([BuzzmachineType.OOMEK_AGGRESSOR, BuzzmachineType.OOMEK_AGGRESSOR_DF]);
 
 // List of Generator types to include in main presets
 const GENERATOR_TYPES = [
@@ -51,6 +55,8 @@ for (const type of GENERATOR_TYPES) {
         // Where the Buzz editors and createBuzzGenerator read them. A top-level
         // `parameters` was read by neither: loading a preset changed nothing.
         buzzmachine: { machineType: type, parameters: { ...config.parameters } },
+        // The Aggressor runs the DB-303 panel, whose knobs read tb303.
+        ...(AGGRESSOR_TYPES.has(type) ? { tb303: buzz3o3ParamsToTB303(config.parameters, DEFAULT_TB303) } : {}),
       });
     }
   }
