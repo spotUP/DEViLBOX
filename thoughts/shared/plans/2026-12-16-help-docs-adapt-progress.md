@@ -148,18 +148,18 @@ Tick each doc with its commit hash.
 - [x] musicLine/MlineEng.guide.txt (musicLine) rewritten for DEViLBOX (batch 18): screens, menus, keys, registration, history cut; song model, step/part formats, instrument parameters and effects, part effect commands kept
 - [x] musicMaker/MusicMakerV8.doc.txt (musicMaker) rewritten for DEViLBOX (batch 18): editor, libraries, utilities marked not available; song facts kept
 - [x] nru/Formats.guide.txt (nru) no change: MOD packer format descriptions, no program instructions (grep for menu/click/press/install/gadget found none)
-- [ ] octamed_mmd0/MMD_FileFormat (.med).txt (octamed_mmd0)
-- [ ] octamed_mmd0/MMD_FileFormat_rev4 (.med).txt (octamed_mmd0)
-- [ ] octamed_mmd0/MMD_FileFormat_rev6 (.med).txt (octamed_mmd0)
-- [ ] octamed_mmd0/mmd1_r1.txt (octamed_mmd0)
-- [ ] octamed_mmd0/mmd3_r6.txt (octamed_mmd0)
-- [ ] octamed_mmd0/octamed4.00-effects.txt (octamed_mmd0)
-- [ ] octamed_mmd1/MMD_FileFormat (.med).txt (octamed_mmd1)
-- [ ] octamed_mmd1/MMD_FileFormat_rev4 (.med).txt (octamed_mmd1)
-- [ ] octamed_mmd1/MMD_FileFormat_rev6 (.med).txt (octamed_mmd1)
-- [ ] octamed_mmd1/mmd1_r1.txt (octamed_mmd1)
-- [ ] octamed_mmd1/mmd3_r6.txt (octamed_mmd1)
-- [ ] octamed_mmd1/octamed4.00-effects.txt (octamed_mmd1)
+- [x] octamed_mmd0/MMD_FileFormat (.med).txt (octamed_mmd0) no change: pure file spec, grep for menu/click/press/install found no program instructions
+- [x] octamed_mmd0/MMD_FileFormat_rev4 (.med).txt (octamed_mmd0) no change: pure file spec, grep for menu/click/press/install found no program instructions
+- [x] octamed_mmd0/MMD_FileFormat_rev6 (.med).txt (octamed_mmd0) no change: pure file spec, grep for menu/click/press/install found no program instructions
+- [x] octamed_mmd0/mmd1_r1.txt (octamed_mmd0) no change: pure file spec, grep for menu/click/press/install found no program instructions
+- [x] octamed_mmd0/mmd3_r6.txt (octamed_mmd0) no change: pure file spec, grep for menu/click/press/install found no program instructions
+- [x] octamed_mmd0/octamed4.00-effects.txt (octamed_mmd0) rewritten for DEViLBOX (batch 19: header, Play Panel/Block Editor mentions marked not available, MIDI commands reference only)
+- [x] octamed_mmd1/MMD_FileFormat (.med).txt (octamed_mmd1) no change: pure file spec, grep for menu/click/press/install found no program instructions
+- [x] octamed_mmd1/MMD_FileFormat_rev4 (.med).txt (octamed_mmd1) no change: pure file spec, grep for menu/click/press/install found no program instructions
+- [x] octamed_mmd1/MMD_FileFormat_rev6 (.med).txt (octamed_mmd1) no change: pure file spec, grep for menu/click/press/install found no program instructions
+- [x] octamed_mmd1/mmd1_r1.txt (octamed_mmd1) no change: pure file spec, grep for menu/click/press/install found no program instructions
+- [x] octamed_mmd1/mmd3_r6.txt (octamed_mmd1) no change: pure file spec, grep for menu/click/press/install found no program instructions
+- [x] octamed_mmd1/octamed4.00-effects.txt (octamed_mmd1) rewritten for DEViLBOX (batch 19: header, Play Panel/Block Editor mentions marked not available, MIDI commands reference only)
 - [ ] oktalyzer/Oktalyzer (.okta).txt (oktalyzer)
 - [ ] organya/Orgena.txt (organya)
 - [ ] organya/Orgena.utf8.txt (organya)
