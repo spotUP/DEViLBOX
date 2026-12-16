@@ -83,6 +83,7 @@ class GTUltraProcessor extends AudioWorkletProcessor {
           this._getNumSongs = this.module.cwrap('gt_get_num_songs', 'number', []);
           this._getChannelCount = this.module.cwrap('gt_get_channel_count', 'number', []);
           this._getTablePositions = this.module.cwrap('gt_get_table_positions', 'number', ['number']);
+          this._getKnobCommands = this.module._gt_get_knob_commands ? this.module.cwrap('gt_get_knob_commands', 'number', []) : null;
           this._getMaxChannels = this._getChannelCount;
           // Each SID voice's own output, written by reSID beside the mix
           this._getVoiceTap = this.module.cwrap('gt_get_voice_tap', 'number', ['number']);
@@ -759,6 +760,15 @@ class GTUltraProcessor extends AudioWorkletProcessor {
         const numCh = this._getMaxChannels ? this._getMaxChannels() : 3;
         for (let ch = 0; ch < numCh; ch++) {
           tblPos.push(this._getTablePositions(ch));
+        }
+      }
+      // Flat SID 303 knob commands (command B): post only on change, for the knob panel to follow.
+      if (this._getKnobCommands) {
+        const now = new Int32Array(this.module.HEAPU32.buffer, this._getKnobCommands(), 40);
+        const last = this.lastKnobCommands;
+        if (!last || now.some((v, i) => v !== last[i])) {
+          this.lastKnobCommands = now.slice();
+          this.port.postMessage({ type: 'knobCommands', data: now.slice() });
         }
       }
       const q = this.posQueue || (this.posQueue = []);

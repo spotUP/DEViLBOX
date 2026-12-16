@@ -45,6 +45,7 @@ export interface GTUltraCallbacks {
   onInstrumentData?: (instrument: number, data: Uint8Array) => void;
   onTableData?: (tableType: number, left: Uint8Array, right: Uint8Array) => void;
   onSidRegisters?: (sidIdx: number, data: Uint8Array) => void;
+  onKnobCommands?: (data: Int32Array) => void;
   onSongInfo?: (info: GTUltraSongInfo) => void;
   onSngData?: (data: ArrayBuffer | null) => void;
   onPrgData?: (data: ArrayBuffer | null) => void;
@@ -173,6 +174,9 @@ export class GTUltraEngine {
       }
       case 'position':
         this.callbacks.onPosition?.(msg as unknown as GTUltraPosition);
+        break;
+      case 'knobCommands':
+        this.callbacks.onKnobCommands?.(msg.data as Int32Array);
         break;
       case 'asid':
         this.callbacks.onAsidWrite?.(

@@ -136,6 +136,7 @@ async function setup(): Promise<GTUltraEngine | null> {
     },
     onTableData: (tableType, left, right) => useGTUltraStore.getState().updateTableData(tableType, left, right),
     onSidRegisters: (sidIdx, data) => useGTUltraStore.getState().updateSidRegisters(sidIdx, data),
+    onKnobCommands: (data) => useGTUltraStore.getState().setSid303KnobCommands(data),
     onSongInfo: (info) => {
       const store = useGTUltraStore.getState();
       store.setSongName(info.name);

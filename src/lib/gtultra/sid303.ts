@@ -359,6 +359,37 @@ export function sid303KnobRows(cfg: Sid303Config, voiceMask = 1, fps = 50): Sid3
   return { left: [...values.map((_, i) => i + 1), 0xff], right: [...values, 0] };
 }
 
+/**
+ * The knobs `cfg` shows while command B holds knob values on its chip (gtKnobCmd, -1 = the set's own knob): the inverse
+ * of sid303KnobRows for the panel. Each knob takes the 0..1 value whose register value is nearest the command's;
+ * a knob that already plays that value keeps its own. Filter type and filtered voices are not knobs and stay.
+ */
+export function sid303KnobsFromCommands(cfg: Sid303Config, kc: ArrayLike<number>, fps = 50): Sid303Config {
+  const pick = (now: number, f: (v: number) => number, want: number) => {
+    if (want < 0 || f(now) === want) return now;
+    let best = now, d = Infinity;
+    for (let k = 0; k <= 255; k++) { const e = Math.abs(f(k / 255) - want); if (e < d) { d = e; best = k / 255; } }
+    return best;
+  };
+  const frames = (ms: number) => Math.max(1, Math.round((ms * fps) / 1000));
+  const df = cfg.devilFish;
+  const sweep = df ? sid303DepthRegisters(df.accentSweep) : 0;
+  const out: Sid303Config = {
+    ...cfg,
+    cutoff: pick(cfg.cutoff, sid303BaseRegister, kc[0]),
+    resonance: pick(cfg.resonance, resonanceRegister, kc[1]),
+    envMod: pick(cfg.envMod, sid303DepthRegisters, kc[2]),
+    accent: pick(cfg.accent, (v) => sid303DepthRegisters(v) + sweep, kc[3]),
+    decay: pick(cfg.decay, (v) => frames(sid303DecayMs(v)), kc[4]),
+  };
+  if (df) out.devilFish = {
+    ...df,
+    accentDecay: pick(df.accentDecay, (v) => frames(sid303DecayMs(v)), kc[5] > 0 ? kc[5] : -1),
+    filterFm: pick(df.filterFm, devilFishFmRegisters, kc[6]),
+  };
+  return out;
+}
+
 /** GoatTracker command A: set filter pointer. */
 export const SID303_ACCENT_COMMAND = 0x0a;
 /** GoatTracker command 8: set wave pointer. The accent carrier with Accent Volume on (withAccentVolume). */

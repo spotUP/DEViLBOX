@@ -7,7 +7,7 @@ import { Knob } from '@components/controls/Knob';
 import { tb303KnobTone } from '@components/instruments/controls/TB303ClassicKnobs';
 import { Button } from '@components/ui/Button';
 import { useGTUltraStore } from '@stores/useGTUltraStore';
-import { DEFAULT_SID303, createSid303, createSidDrumKit, findFreeSid303Slot, SID_DRUM_KIT_SIZE, getSid303, installSid303, setSid303Knob, type Sid303Config, type Sid303KnobKey } from '@/lib/gtultra/sid303';
+import { DEFAULT_SID303, createSid303, createSidDrumKit, findFreeSid303Slot, SID_DRUM_KIT_SIZE, getSid303, installSid303, setSid303Knob, sid303KnobsFromCommands, type Sid303Config, type Sid303KnobKey } from '@/lib/gtultra/sid303';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Toggle } from '@components/controls/Toggle';
 import { ACID_ENVELOPES, ACID_MODES, ACID_PASS_BANDS, DEFAULT_ACID, type AcidConfig, type AcidKnobKey } from '@/lib/gtultra/sid303AcidModes';
@@ -34,7 +34,11 @@ export const Sid303Panel: React.FC<{ slot: number }> = ({ slot }) => {
   // The knob values live in the GT instrument names (store), so MIDI writes show here too.
   const instrumentData = useGTUltraStore((s) => s.instrumentData);
   const known = getSid303(slot);
-  const cfg = known?.cfg ?? DEFAULT_SID303, voice = known?.voice ?? 0;
+  // During playback the knobs follow command B: the knob values it holds on the chip this set plays on (instruments slot..slot+3).
+  const knobCommands = useGTUltraStore((s) => s.sid303KnobCommands);
+  const chip = knobCommands ? [0, 1, 2, 3].find((c) => knobCommands[c * 10] >= slot && knobCommands[c * 10] <= slot + 3) : undefined;
+  const ownCfg = known?.cfg ?? DEFAULT_SID303, voice = known?.voice ?? 0;
+  const cfg = knobCommands && chip !== undefined ? sid303KnobsFromCommands(ownCfg, knobCommands.subarray(chip * 10 + 1, chip * 10 + 10)) : ownCfg;
   const speedPtr = known ? instrumentData[slot]?.speedPtr ?? 0 : -1;
   const accentPtr = known ? instrumentData[slot + 1]?.filterPtr ?? 0 : 0;
   const accentWavePtr = known ? instrumentData[slot + 1]?.wavePtr ?? 0 : 0;
@@ -98,11 +102,11 @@ export const Sid303Panel: React.FC<{ slot: number }> = ({ slot }) => {
         <span>Waveform</span>
         {(['saw', 'square'] as const).map((w) => (
           <Button key={w} size="sm" variant={cfg.waveform === w ? 'primary' : 'default'}
-            onClick={() => write({ cfg: { ...cfg, waveform: w }, voice })}>{w === 'saw' ? 'Sawtooth' : 'Square'}</Button>
+            onClick={() => write({ cfg: { ...ownCfg, waveform: w }, voice })}>{w === 'saw' ? 'Sawtooth' : 'Square'}</Button>
         ))}
         <span className="ml-4">Filter follows channel</span>
         {[0, 1, 2].map((v) => (
-          <Button key={v} size="sm" variant={voice === v ? 'primary' : 'default'} onClick={() => write({ cfg, voice: v })}>{v + 1}</Button>
+          <Button key={v} size="sm" variant={voice === v ? 'primary' : 'default'} onClick={() => write({ cfg: ownCfg, voice: v })}>{v + 1}</Button>
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono text-text-secondary">
@@ -135,7 +139,7 @@ export const Sid303Panel: React.FC<{ slot: number }> = ({ slot }) => {
             <span>Starting points</span>
             {DEVILFISH_PRESETS.map((preset) => (
               <Button key={preset.name} size="sm" variant="default"
-                onClick={() => write({ cfg: { ...cfg, ...preset.knobs, devilFish: preset.devilFish }, voice })}>{preset.name}</Button>
+                onClick={() => write({ cfg: { ...ownCfg, ...preset.knobs, devilFish: preset.devilFish }, voice })}>{preset.name}</Button>
             ))}
           </div>
           <div className="text-[10px] font-mono text-text-muted leading-relaxed">
@@ -149,7 +153,7 @@ export const Sid303Panel: React.FC<{ slot: number }> = ({ slot }) => {
         <CustomSelect value={acidMode} placeholder={acid ? 'Custom' : 'Off'} options={ACID_MODE_OPTIONS}
           onChange={(name) => {
             const mode = ACID_MODES.find((m) => m.name === name);
-            if (mode) write({ cfg: { ...cfg, ...mode.knobs, acid: mode.acid }, voice });
+            if (mode) write({ cfg: { ...ownCfg, ...mode.knobs, acid: mode.acid }, voice });
           }} />
         <Button size="sm" variant={acid ? 'default' : 'primary'} onClick={() => setAcid(null)}>Off</Button>
         <Button size="sm" variant={acid ? 'primary' : 'default'} onClick={() => setAcid({})}>On</Button>

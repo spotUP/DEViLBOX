@@ -147,6 +147,9 @@ export interface GTUltraState {
 
   // SID register snapshots (per SID chip)
   sidRegisters: Uint8Array[];
+  /** Flat SID 303 knob commands per SID chip during playback (gt_get_knob_commands): 4 blocks of 10, [0] = instrument
+   *  running the live envelope (-1 none), [1..9] = knob command values (-1 = the set's own knob). Null before the first poll. */
+  sid303KnobCommands: Int32Array | null;
 
   // Order list cursor
   orderCursor: number;
@@ -215,6 +218,7 @@ export interface GTUltraState {
   updateInstrumentData: (instrument: number, data: Uint8Array) => void;
   updateTableData: (tableType: number, left: Uint8Array, right: Uint8Array) => void;
   updateSidRegisters: (sidIdx: number, data: Uint8Array) => void;
+  setSid303KnobCommands: (data: Int32Array | null) => void;
 
   // Request data refresh from WASM engine
   refreshPatternData: (pattern: number) => void;
@@ -321,6 +325,7 @@ export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
   designerShowBytes: false,
   patternData: new Map(),
   sidRegisters: [new Uint8Array(25), new Uint8Array(25)],
+  sid303KnobCommands: null,
   orderCursor: 0,
   orderChannelCol: 0,
   tableCursor: 0,
@@ -538,6 +543,7 @@ export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
     next[sidIdx] = data;
     return { sidRegisters: next };
   }),
+  setSid303KnobCommands: (data) => set({ sid303KnobCommands: data }),
 
   // --- Request data refresh from WASM engine ---
 

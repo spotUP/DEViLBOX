@@ -760,6 +760,19 @@ int gt_get_filter_table_pos(int sidIndex) {
     return gtObject.filterInfo[sidIndex].filterptr;
 }
 
+/* Flat SID 303 knob commands (command B) per SID chip, for the knob panel to follow during playback:
+ * 4 blocks of 10 ints, [0] = instrument whose live envelope runs on that chip (-1 none), [1..9] = gtKnobCmd
+ * (-1 = the set's own knob). Returns a pointer to a static buffer refreshed on each call. */
+EMSCRIPTEN_KEEPALIVE
+int* gt_get_knob_commands(void) {
+    static int buf[4 * (1 + GT_KNOB_COUNT)];
+    for (int s = 0; s < 4; s++) {
+        buf[s * (1 + GT_KNOB_COUNT)] = gtEnvInstr[s];
+        for (int k = 0; k < GT_KNOB_COUNT; k++) buf[s * (1 + GT_KNOB_COUNT) + 1 + k] = gtKnobCmd[s][k];
+    }
+    return buf;
+}
+
 /* Pack all 4 table positions for the current instrument's voice into one call.
  * Returns: wave | (pulse << 8) | (filter << 16). Speed has no position. */
 EMSCRIPTEN_KEEPALIVE
