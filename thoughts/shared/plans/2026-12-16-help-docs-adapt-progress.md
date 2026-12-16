@@ -128,13 +128,13 @@ Tick each doc with its commit hash.
 - [x] med_mmd1/MEDPlayerLib.DOC.txt (med_mmd1) no change: Amiga programmer API reference for medplayer.library, no DEViLBOX UI
 - [x] med_mmd1/MODPlayer.DOC.txt (med_mmd1) no change: Amiga programmer API reference for modplayer, no DEViLBOX UI
 - [x] med_mmd1/ReadMe.txt (med_mmd1) rewritten for DEViLBOX (batch 15), licence and credits kept
-- [ ] medley/MedleySoundEditor.doc.txt (medley)
-- [ ] medley/atmos.readme.txt (medley)
-- [ ] medley/birdfx.readme.txt (medley)
-- [ ] medley/combat.readme.txt (medley)
-- [ ] medley/imploder4.readme.txt (medley)
-- [ ] medley/msplay.readme.txt (medley)
-- [ ] medley/xplay.readme.txt (medley)
+- [x] medley/MedleySoundEditor.doc.txt (medley) rewritten for DEViLBOX (batch 16)
+- [x] medley/atmos.readme.txt (medley) rewritten for DEViLBOX (batch 16)
+- [x] medley/birdfx.readme.txt (medley) rewritten for DEViLBOX (batch 16)
+- [x] medley/combat.readme.txt (medley) rewritten for DEViLBOX (batch 16)
+- [x] medley/imploder4.readme.txt (medley) rewritten for DEViLBOX (batch 16)
+- [x] medley/msplay.readme.txt (medley) rewritten for DEViLBOX (batch 16)
+- [x] medley/xplay.readme.txt (medley) rewritten for DEViLBOX (batch 16)
 - [ ] mfp/mfp-format.txt (mfp)
 - [ ] mmdc/mmdc.md.txt (mmdc)
 - [ ] mod/Protracker (.mod).txt (mod)

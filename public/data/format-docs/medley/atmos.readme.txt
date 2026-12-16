@@ -1,27 +1,10 @@
+atmos (Medley Sound module, adapted for DEViLBOX)
+By Paul van der Valk, 18 April 1998.
 
-atmos.readme
+A Medley Sound module written for a never finished game, around 1990. Its background pattern is shared with the Imploder 4 music.
 
-This is a Medley Sound module written for a never finished game.
-Estimated creation date: 1990.
+Subsongs:
+ 1. atmos1 - the main song
+ 2. atm.b  - a shortcut to the second part of the song
 
-In case you think this one sounds familiar: the background pattern is 
-taken from the imploder 4 music (or the other way round, don't remember).
-
-
-Module song contents:
-
- 1.  atmos1   - the main song
- 2.  atm.b    - a shortcut to the second part of the song
-
-
-Usage:
-
-Run "msplay atmos.mso". Then enter "s1" to start the main song.
-You may want to toggle the filter with "f".
-
-
-Enjoy!
-
-Paul van der Valk
-18-apr-1998
-
+In DEViLBOX, load atmos.mso with the normal file loader and pick subsong 1 for the main song. The original msplay commands (typing "s1" to start, "f" to toggle the filter) are not available.

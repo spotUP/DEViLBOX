@@ -1,19 +1,11 @@
+imploder4 (Medley Sound module, adapted for DEViLBOX)
+By Paul van der Valk, 30 May 1998.
 
-imploder4.readme
+The music from Imploder 4.
 
-Well, this is the imploder 4 music.
+Subsongs:
+ 8.   The main tune
+ 1.   The file requester music
+ The other subsongs (1 to 7) are sub-songs used by the main tune or for testing.
 
-
-Usage:
-
-Run "msplay imploder4.mso". 
-
-Enter "s8" to start the main tune, or "s1" for the filerequester music.
-The other songs (1..7) are sub-songs used or testing.
-
-
-Enjoy!
-
-Paul van der Valk
-30-may-1998
-
+In DEViLBOX, load imploder4.mso with the normal file loader and pick the subsong. The original msplay commands ("s8", "s1") are not available.

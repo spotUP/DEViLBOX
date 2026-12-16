@@ -1,28 +1,10 @@
+combat (Medley Sound module, adapted for DEViLBOX)
+By Paul van der Valk, 18 April 1998.
 
-combat.readme
+A Medley Sound module written for a never finished game, around 1990. Backing music for the game's combat mode: themeless, using only 3 channels so one stays free for sound effects. The author likes the sharp, impulsive part (subsong 4) at high volume.
 
-This is a Medley Sound module written for a never finished game.
-Estimated creation date: 1990.
+Subsongs:
+ 1-6. Sub parts of the main song
+ 7.   The main song
 
-This music is to backup the game combat mode. Themeless. Only 3 channels,
-leaving one free for sound effects. I still like the sharp impulsive part
-(subsong #4) on a high volume level :)
-
-
-Module song contents:
-
- 1-6  these are sub parts of the main song.
- 7    this is the main song.
-
-
-Usage:
-
-Run "msplay combat.mso". Then enter "s7" to start the main song.
-You may want to toggle the filter with "f".
-
-
-Enjoy!
-
-Paul van der Valk
-18-apr-1998
-
+In DEViLBOX, load combat.mso with the normal file loader and pick subsong 7 for the main song. The original msplay commands ("s7", "f" for the filter toggle) are not available.

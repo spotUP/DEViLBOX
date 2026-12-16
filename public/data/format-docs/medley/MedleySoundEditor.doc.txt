@@ -1,27 +1,9 @@
+Medley Sound Editor (MSEd) (adapted for DEViLBOX)
+Original release note by Paul van der Valk, 7 March 1998.
 
-* 7 mar 98
+MSEd was the Amiga editor used to create the Imploder 4 music in the Medley Sound format. It was released as an executable only, with no documentation; the author no longer had the source or a full memory of its features. The editor itself is not part of DEViLBOX, so its windows, keys and workflow are not available. Open Medley Sound modules (*.mso) with the normal file loader and play them with the normal transport.
 
-This is the executable only (no docs!) release of MSEd. This editor is
-used to create the Imploder 4 music. It probably contains a bug that
-makes it useless on A4000 (audio) hardware.
-
-This program is very old. I've forgotten half of what it does and have
-no docs myself. Even lost the source code, at least of a 'recent' version.
-
-The editor is tricky in parts, but overall quite powerful. If there's 
-enough interest I could hack up a quick doc with whatever I can remember
-from this little beast.
-
-MsEd is copyright by Paul van der Valk, but freely distributable. Intended 
-for personal use only. No re-use of this software is possible without the 
-authors permission. 
-
-Disclaimer: this program comes without warranty. I know that it will at
-least generate enforcer hits on certain situations. Use this software on
-your own risk.
-
-
-Enjoy,
-
-Paul van der Valk
-falcon@casema.net
+Facts kept from the original note:
+- The editor was described as tricky in parts but powerful.
+- The original program probably had an audio bug on A4000 hardware.
+- Medley Sound Editor is copyright Paul van der Valk, freely distributable, for personal use only. Re-use needs the author's permission. It came with no warranty.

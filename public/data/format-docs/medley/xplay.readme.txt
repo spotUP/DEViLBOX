@@ -1,23 +1,10 @@
+xplay (adapted for DEViLBOX)
+Original note by Paul van der Valk, 11 March 1998.
 
-xplay.readme
-11-mar-98
+Source code of the "future player" audio routine used by Imploder 4.0. It is a developer source release for Amiga assembly, not a user feature, and nothing in it is available in DEViLBOX.
 
-This is sourcecode of the 'future player' audio routine as used by
-Imploder 4.0. This material is copyright by Paul van der Valk. Using
-this code is not possible without my permission. Enquiries to:
-falcon@casema.net.
-
-This version compiles with GenIm2 and has the A4000 audio bug fixed.
-
-This sourcecode is older than the binary variant that appears in
-the Medley Sound Editor. It seems pretty complete though. This code
-has not been tested. Use it on your own risk anyway (my standard
-disclaimer ;)).
-
-
-
-Enjoy!
-
-Paul van der Valk
-
-(Correction: it is the sourcecode for his Medley player routine / BuZz)
+Facts kept from the original note:
+- The code is copyright Paul van der Valk; using it needs his permission.
+- This version compiles with GenIm2 and has the A4000 audio bug fixed.
+- It is older than the binary variant inside the Medley Sound Editor but looks complete. It was untested.
+- Correction by the author: it is the source of his Medley player routine, also known as BuZz.
