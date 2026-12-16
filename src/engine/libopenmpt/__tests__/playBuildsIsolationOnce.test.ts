@@ -22,6 +22,7 @@ type EngineInternals = {
   workletNode: { port: { postMessage: (m: unknown) => void } };
   handleMessage: (msg: { data: { cmd: string } }) => void;
   play: () => void;
+  seekTo: (position: number, row: number) => void;
 };
 
 const flush = async (): Promise<void> => {
@@ -45,6 +46,8 @@ describe('a play builds the channel isolation slots once', () => {
       _isolationBackstop: null,
       _playToken: 0,
       _pendingLoad: null,
+      _startOrderRow: null,
+      _orders: null,
       _playing: false,
       gainNode: null,
       workletNode: { port: { postMessage: () => undefined } },
@@ -95,5 +98,36 @@ describe('a play builds the channel isolation slots once', () => {
     vi.advanceTimersByTime(1500);
     await flush();
     expect(sent).toEqual(expect.arrayContaining(['play', 'enableOsc']));
+  });
+
+  // XM-PLAY-DELAY (owner 2026-12-16, dope.xm): the paused load parsed for ~1.3 s, the 1000 ms backstop fired,
+  // posted 'play' (module re-created at order 0, the Play Song seek gone) and the worklet parsed it all again.
+  it('a seek made while a slow load is pending survives: the backstop stays quiet once the worklet says loading', async () => {
+    const sent: Array<{ cmd: string; val?: unknown }> = [];
+    engine.workletNode.port.postMessage = (m) => { sent.push(m as { cmd: string; val?: unknown }); };
+    engine.play();
+    engine.seekTo(10, 0);
+    engine.handleMessage({ data: { cmd: 'loading' } });
+    vi.advanceTimersByTime(2000);
+    engine.handleMessage({ data: { cmd: 'playReady' } });
+    await flush();
+    const cmds = sent.map((m) => m.cmd);
+    expect(cmds, 'the module was re-created at order 0').not.toContain('play');
+    expect(cmds.filter((c) => c === 'load')).toHaveLength(1);
+    const lastSeek = sent.filter((m) => m.cmd === 'setOrderRow').pop();
+    expect(lastSeek?.val).toEqual({ o: 10, r: 0 });
+    expect(cmds.lastIndexOf('setOrderRow')).toBeLessThan(cmds.indexOf('unpause'));
+  });
+
+  it('an old worklet build that never answers: the backstop play repeats the pending seek', () => {
+    const sent: Array<{ cmd: string; val?: unknown }> = [];
+    engine.workletNode.port.postMessage = (m) => { sent.push(m as { cmd: string; val?: unknown }); };
+    engine.play();
+    engine.seekTo(10, 0);
+    vi.advanceTimersByTime(1500);
+    const cmds = sent.map((m) => m.cmd);
+    const play = cmds.indexOf('play');
+    expect(play).toBeGreaterThan(-1);
+    expect(sent.slice(play).find((m) => m.cmd === 'setOrderRow')?.val).toEqual({ o: 10, r: 0 });
   });
 });

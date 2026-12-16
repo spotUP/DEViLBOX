@@ -464,6 +464,10 @@ class MPT extends AudioWorkletProcessor {
 				// already on its channels (2026-10-22, every Play distorted for
 				// its first 1-3 rows). Slots added while paused inherit paused
 				// and start with main from the same position.
+				// 'loading' first: the main thread knows this build answers
+				// 'load' and drops its old-build backstop, which raced a long
+				// parse, re-created the module at order 0 and parsed it again.
+				this.port.postMessage({ cmd: 'loading' })
 				this.play(v, true, false)
 				if (this.modulePtr) {
 					this.channels = libopenmpt._openmpt_module_get_num_channels(this.modulePtr)
@@ -499,6 +503,7 @@ class MPT extends AudioWorkletProcessor {
 				this.teardownAllIsolation_()
 				this.teardownAllDubSlots_()
 				this.stop()
+				this.destroyParkedOsc_()
 				this.disposed = true
 				break
 			case 'meta':
@@ -887,7 +892,7 @@ class MPT extends AudioWorkletProcessor {
 		if (announce) this.port.postMessage({ cmd: 'playReady' })
 	}
 	stop() {
-		this.destroyOscModule_()
+		this.parkOscModules_()
 		if (!this.modulePtr && !this.extPtr) return
 		if (this.extPtr) {
 			libopenmpt._openmpt_module_ext_destroy(this.extPtr)
@@ -1396,14 +1401,17 @@ class MPT extends AudioWorkletProcessor {
 
 		const size = this.moduleBuffer.byteLength
 		const count = Math.min(this.channels, MAX_OSC_CHANNELS, Math.max(1, Math.floor(OSC_MEMORY_BUDGET / Math.max(1, size))))
-		const modules = []
+		let modules = this.unparkOscModules_()
 
-		for (let ch = 0; ch < count; ch++) {
-			const inst = this.createOscInstance_(ch)
-			if (!inst) { // partial set is useless for the channels that failed, keep what exists
-				break
+		if (!modules) {
+			modules = []
+			for (let ch = 0; ch < count; ch++) {
+				const inst = this.createOscInstance_(ch)
+				if (!inst) { // partial set is useless for the channels that failed, keep what exists
+					break
+				}
+				modules.push(inst)
 			}
-			modules.push(inst)
 		}
 		if (modules.length === 0) return
 
@@ -1494,6 +1502,55 @@ class MPT extends AudioWorkletProcessor {
 			if (n <= 0) break
 			frames -= n
 		}
+	}
+
+	/**
+	 * Keep the scope instances when the module stops. Each one is a full
+	 * module parse (~37 ms for a 28-channel XM, 1.24 s for the set, all on the
+	 * audio thread before the first sample): every Play Song of an unchanged
+	 * song paid that again. The next load of the same bytes takes them back.
+	 */
+	parkOscModules_() {
+		if (this.oscModules && this.moduleBuffer) {
+			this.destroyParkedOsc_()
+			this.oscParked = { buffer: this.moduleBuffer, channels: this.channels, modules: this.oscModules }
+			this.oscModules = null
+		}
+		this.destroyOscModule_()
+	}
+
+	/** The parked scope set when the loaded module has the same bytes, rewound to the start; else null. */
+	unparkOscModules_() {
+		const parked = this.oscParked
+		this.oscParked = null
+		if (!parked) return null
+		const a = new Uint8Array(parked.buffer), b = new Uint8Array(this.moduleBuffer)
+		let same = parked.channels === this.channels && a.length === b.length
+		for (let i = 0; same && i < a.length; i++) same = a[i] === b[i]
+		if (!same) {
+			this.oscParked = parked
+			this.destroyParkedOsc_()
+			return null
+		}
+		for (const m of parked.modules) {
+			libopenmpt._openmpt_module_set_repeat_count(m.modulePtr, this.config.repeatCount)
+			setLoopStart(m.modulePtr, this.config.loopStartOrder)
+			libopenmpt._openmpt_module_set_render_param(m.modulePtr, OPENMPT_MODULE_RENDER_STEREOSEPARATION_PERCENT, this.config.stereoSeparation)
+			libopenmpt._openmpt_module_set_render_param(m.modulePtr, OPENMPT_MODULE_RENDER_INTERPOLATIONFILTER_LENGTH, this.config.interpolationFilter)
+			libopenmpt._openmpt_module_set_position_order_row(m.modulePtr, 0, 0)
+			this.syncToMain_(m.modulePtr, m.leftPtr, m.rightPtr)
+		}
+		return parked.modules
+	}
+
+	destroyParkedOsc_() {
+		if (!this.oscParked) return
+		for (const m of this.oscParked.modules) {
+			if (m.extPtr) libopenmpt._openmpt_module_ext_destroy(m.extPtr)
+			if (m.leftPtr) libopenmpt._free(m.leftPtr)
+			if (m.rightPtr) libopenmpt._free(m.rightPtr)
+		}
+		this.oscParked = null
 	}
 
 	/**

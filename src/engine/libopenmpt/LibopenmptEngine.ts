@@ -265,6 +265,11 @@ export class LibopenmptEngine {
           this._playing = false;
         }
         break;
+      case 'loading':
+        // This worklet build answers 'load' with playReady, however long the parse takes: the old-build backstop
+        // must not fire, re-create the module at order 0 (dropping the start seek) and parse it a second time.
+        if (this._pendingLoad !== null) this._clearIsolationBackstop();
+        break;
       case 'playReady':
         // The worklet has finished `play()` and the module exists. Its
         // `play()` tears down every dub slot first, so this is the only
@@ -408,6 +413,7 @@ export class LibopenmptEngine {
     // at the main module's position, which has not rendered since the seek.
     const token = ++this._playToken;
     this._pendingLoad = token;
+    this._startOrderRow = null;
     this.workletNode.port.postMessage({ cmd: 'load', val: data });
     this._playing = true;
 
@@ -419,6 +425,8 @@ export class LibopenmptEngine {
       if (this._pendingLoad !== token) return;
       this._pendingLoad = null;
       this.workletNode?.port.postMessage({ cmd: 'play', val: data });
+      // 'play' re-creates the module at order 0: the start seek posted after the paused load is gone with it.
+      if (this._startOrderRow) this.workletNode?.port.postMessage({ cmd: 'setOrderRow', val: this._startOrderRow });
       // The per-channel scopes are built inside the paused 'load', before any
       // sample renders; a build without 'load' needs them asked for.
       this.workletNode?.port.postMessage({ cmd: 'enableOsc' });
@@ -435,6 +443,8 @@ export class LibopenmptEngine {
   private _playToken = 0;
   /** The play whose paused load awaits playReady. */
   private _pendingLoad: number | null = null;
+  /** A seek made while the load is pending (Play Song from a position): the backstop's 'play' must repeat it. */
+  private _startOrderRow: { o: number; r: number } | null = null;
 
   /**
    * The module exists, paused. Build the routing every effect aimed at
@@ -564,6 +574,7 @@ export class LibopenmptEngine {
   seekTo(position: number, row: number): void {
     if (!this.workletNode) return;
     const order = this._orders ? this._orders.toSlot(position) : position;
+    if (this._pendingLoad !== null) this._startOrderRow = { o: order, r: row };
     this.workletNode.port.postMessage({ cmd: 'setOrderRow', val: { o: order, r: row } });
     this._onTransportEvent?.('seek', order, row);
   }

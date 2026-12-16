@@ -90,4 +90,22 @@ describe('the first notes of a Play', () => {
     p.handleMessage_({ data: { cmd: 'enableOsc' } });
     expect(p.oscModules?.length).toBe(4);
   }, 60000);
+
+  // XM-PLAY-DELAY (owner 2026-12-16): the scope parse is one module per channel (1.24 s for a 28-channel XM),
+  // and every Play Song of the unchanged song paid it again before the first sample. A stop keeps the set for the
+  // next load of the same bytes.
+  it('a second Play of the same song reuses the scopes instead of parsing the module again', () => {
+    const p = new Ctor({}) as Proc & { createOscInstance_: (ch: number) => unknown };
+    let parses = 0;
+    const inst = p.createOscInstance_.bind(p);
+    p.createOscInstance_ = (ch) => { parses++; return inst(ch); };
+    p.handleMessage_({ data: { cmd: 'load', val: songBuffer() } });
+    expect(parses).toBe(4);
+    p.handleMessage_({ data: { cmd: 'unpause' } });
+    render(p, 60);
+    p.handleMessage_({ data: { cmd: 'stop' } });
+    p.handleMessage_({ data: { cmd: 'load', val: songBuffer() } });
+    expect(parses, 'the second load parsed the scopes again').toBe(4);
+    expect(p.oscModules?.length).toBe(4);
+  }, 60000);
 });
