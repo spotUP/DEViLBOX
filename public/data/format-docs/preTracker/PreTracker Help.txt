@@ -133,9 +133,10 @@ Loop and sample (Loop & Sample)
   each doubling lowers the pitch by one octave.
 
 The original also had Clone Wave (reuse another wave's settings except its
-chord settings) and an "Allow 9xx" switch (with it on, the instrument command
-9xx offsets the loop start of the wave). Whether DEViLBOX shows these two as
-controls is unverified.
+chord settings) and an "Allow 9xx" switch. DEViLBOX has the switch: it is the
+"9xx Offset" toggle in the wave panel (with it on, the instrument command 9xx
+offsets the loop start of the wave). Clone Wave is an original-editor feature
+and is not in DEViLBOX; there is no such control.
 
 
 Instruments

@@ -1,12 +1,5 @@
-1. Load this program.
-2. Load/make your song.
-3. ex. if song = 40 sequences, goto sequence (pattern) 39
-   - song will start on the next sequence
-4. Press QUICKLY play + stop (very fast)
-5. Insert empty disk
-6. Hold the HELP-key for ca.10 seconds
-   - two files will now be saved:
-   SMOPfilename = playroutine, -> $30000
-   SMODfilename = sound-datas, -> $40000
-7. Pack the files with TETRA, JMP $31f00
+SidMon 1 playroutine export (original procedure, not available in DEViLBOX)
 
+The original SidMon had a way to save a song together with its playroutine (hold the HELP key for about 10 seconds after a quick play and stop, which wrote the files SMOP<name> = playroutine at $30000 and SMOD<name> = sound data at $40000, then pack with TETRA and JMP $31f00). This hidden procedure is not part of DEViLBOX.
+
+In DEViLBOX, load a SidMon 1 file (.sid1) and use the normal export; the exported file is the loaded module with your edits written back.

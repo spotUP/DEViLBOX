@@ -171,7 +171,7 @@ Tick each doc with its commit hash.
 - [x] paulSummers/paulSummers.md.txt (paulSummers) no change: derived from DEViLBOX source
 - [x] piyoPiyo/piyoPiyo.md.txt (piyoPiyo) no change: derived from DEViLBOX source
 - [x] plm/Disorder Tracker 2 (.plm).txt (plm) no change: pure file spec
-- [x] preTracker/PreTracker Help.txt (preTracker) rewritten for DEViLBOX (batch 21): Windows install, EXE export, keyboard shortcuts marked reference only; Clone Wave/Allow 9xx controls unverified
+- [x] preTracker/PreTracker Help.txt (preTracker) rewritten for DEViLBOX (batch 21): Windows install, EXE export, keyboard shortcuts marked reference only; 9xx Offset toggle exists, Clone Wave not in DEViLBOX (batch 22)
 - [x] psm/Protracker Studio 16 (.ps16).txt (psm) no change: pure file spec
 - [x] psm/Protracker Studio Module (.psm).txt (psm) no change: pure file spec
 - [x] psm/psm-format.txt (psm) no change: pure file spec
@@ -181,20 +181,20 @@ Tick each doc with its commit hash.
 - [x] pumaTracker/PumaTracker.doc.txt (pumaTracker) rewritten for DEViLBOX (batch 21): Atari editor marked not available, instrument sequences and effects kept; order-list offsets unverified
 - [x] quadraComposer/QuadraComposer.txt (quadraComposer) no change: format notes
 - [x] quartet/Quartet ST.txt (quartet) no change: format notes
-- [ ] richardJoseph/Richard Joseph Player (.sng, .ins).txt (richardJoseph)
-- [ ] robHubbardST/robHubbardST.md.txt (robHubbardST)
-- [ ] rtm/Real Tracker v1.12 (.rtm).txt (rtm)
-- [ ] s3m/Scream Tracker v3.20 (.s3m).txt (s3m)
-- [ ] s3m/Scream Tracker v3.20 effects (.s3m).txt (s3m)
-- [ ] sawteeth/ReadMe.html.txt (sawteeth)
-- [ ] sc68/README.txt (sc68)
-- [ ] sc68/sc68-player.txt (sc68)
-- [ ] sidMon1/Info-SIDMon.txt (sidMon1)
-- [ ] sidMon1/Info-SIDMonFinal.txt (sidMon1)
-- [ ] sidMon1/SIDMonFinal.doc.txt (sidMon1)
-- [ ] sidMon1/SidMon.doc.txt (sidMon1)
+- [x] richardJoseph/Richard Joseph Player (.sng, .ins).txt (richardJoseph) no change: pure file spec / player reverse-engineering notes, grep found no program instructions
+- [x] robHubbardST/robHubbardST.md.txt (robHubbardST) no change: derived from DEViLBOX source
+- [x] rtm/Real Tracker v1.12 (.rtm).txt (rtm) no change: pure file spec
+- [x] s3m/Scream Tracker v3.20 (.s3m).txt (s3m) no change: pure file spec
+- [x] s3m/Scream Tracker v3.20 effects (.s3m).txt (s3m) edited (batch 22): F10 quickhelp and Adlib FM editing marked original-editor; effect list kept; FM editing in DEViLBOX unverified
+- [x] sawteeth/ReadMe.html.txt (sawteeth) rewritten for DEViLBOX (batch 22): load/export, effects, instrument tabs; filter label mapping unverified
+- [x] sc68/README.txt (sc68) rewritten for DEViLBOX (batch 22), SNDH/SC68 registry entry
+- [x] sc68/sc68-player.txt (sc68) rewritten for DEViLBOX (batch 22), CLI marked not available
+- [x] sidMon1/Info-SIDMon.txt (sidMon1) no change: ASCII banner only
+- [x] sidMon1/Info-SIDMonFinal.txt (sidMon1) no change: ASCII banner only
+- [x] sidMon1/SIDMonFinal.doc.txt (sidMon1) rewritten for DEViLBOX (batch 22); unverified: pattern S/X command letters in grid, sample/loop tools
+- [x] sidMon1/SidMon.doc.txt (sidMon1) rewritten for DEViLBOX (batch 22), hidden playroutine save marked not available
 - [ ] sidfactory2/SIDFactoryII-user-manual.txt (sidfactory2)
-- [ ] sidmon1/a002_sidmon1.txt (sidmon1)
+- [x] sidmon1/a002_sidmon1.txt (sidmon1) no change: pure file spec / ripping notes (same directory as sidMon1 on case-insensitive disks)
 - [ ] sonicArranger/ReadMe.txt (sonicArranger)
 - [ ] sonicArranger/SonicArrangerEng.doc.txt (sonicArranger)
 - [ ] sonicArranger/SonicArrangerGer.doc.txt (sonicArranger)

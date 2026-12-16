@@ -12,9 +12,7 @@
         64MANIA.S3M, it contains most of these effects. It is no masterpiece of
         melody, it is made just to acquaint a beginner with the different
         effects and how they can change the sound of a song completely.
-          Here is a list of all the effects and what they do (a shortened list
-        can be found in the ST3 internal quickhelp system by pressing F10 in
-        the pattern editor):
+          Here is a list of all the effects and what they do (the ST3 quickhelp opened with F10 is an original-editor feature, not part of DEViLBOX):
 
         Axx Set speed to xx (the default is 06)
 
@@ -327,6 +325,10 @@
 
 
     Adlib FM-songs
+
+          (The editing steps below describe the original Scream Tracker 3 editor
+        and are not DEViLBOX controls; whether DEViLBOX edits FM parameters
+        is unverified.)
 
           Scream Tracker 3 supports the FM chip on SB cards. You can use a GUS
         for normal samples and SB for the FM-sound simultaneously. You can enter
