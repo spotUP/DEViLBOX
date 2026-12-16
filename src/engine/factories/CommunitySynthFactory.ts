@@ -180,68 +180,7 @@ export function createBuzz3o3(config: InstrumentConfig): BuzzmachineGenerator {
   const synth = new BuzzmachineGenerator(BuzzmachineType.OOMEK_AGGRESSOR_DF);
 
   // Apply TB303 config if present
-  if (config.tb303) {
-    const tb = config.tb303;
-
-    // Core 303 parameters
-    synth.setCutoff(tb.filter.cutoff);
-    synth.setResonance(tb.filter.resonance);
-    synth.setEnvMod(tb.filterEnvelope.envMod);
-    synth.setDecay(tb.filterEnvelope.decay);
-    synth.setAccentAmount(tb.accent.amount);
-    synth.setWaveform(tb.oscillator.type);
-
-    if (tb.tuning !== undefined) {
-      synth.setTuning(tb.tuning);
-    }
-
-    // External effects (overdrive via effects chain)
-    if (tb.overdrive) {
-      synth.setOverdrive(tb.overdrive.amount);
-    }
-
-    // Devil Fish mods (now native in WASM for Buzz3o3)
-    if (tb.devilFish) {
-      const df = tb.devilFish;
-      if (df.enabled) {
-        synth.enableDevilFish(true, {
-          overdrive: tb.overdrive?.amount,
-          muffler: df.muffler as 'off' | 'dark' | 'mid' | 'bright',
-        });
-      }
-      if (df.muffler) {
-        synth.setMuffler(df.muffler);
-      }
-      if (df.highResonance) {
-        synth.setHighResonanceEnabled(df.highResonance);
-      }
-      if (df.filterTracking !== undefined) {
-        synth.setFilterTracking(df.filterTracking);
-      }
-      // New Devil Fish WASM parameters
-      if (df.normalDecay !== undefined) {
-        synth.setNormalDecay(df.normalDecay);
-      }
-      if (df.accentDecay !== undefined) {
-        synth.setAccentDecay(df.accentDecay);
-      }
-      if (df.vegDecay !== undefined) {
-        synth.setVegDecay(df.vegDecay);
-      }
-      if (df.vegSustain !== undefined) {
-        synth.setVegSustain(df.vegSustain);
-      }
-      if (df.softAttack !== undefined) {
-        synth.setSoftAttack(df.softAttack);
-      }
-      if (df.sweepSpeed !== undefined) {
-        synth.setSweepSpeed(df.sweepSpeed);
-      }
-      if (df.filterFmDepth !== undefined) {
-        synth.setFilterFM(df.filterFmDepth);
-      }
-    }
-  }
+  if (config.tb303) synth.applyTB303Config(config.tb303);
 
   // Apply normalized volume (always, even without tb303 config)
   const normalizedVolume = getNormalizedVolume('Buzz3o3', config.volume);
@@ -1295,37 +1234,7 @@ export function createMU2000(config: InstrumentConfig): Tone.ToneAudioNode {
 export function createBuzz3o3DF(config: InstrumentConfig): BuzzmachineGenerator {
   const synth = new BuzzmachineGenerator(BuzzmachineType.OOMEK_AGGRESSOR_DF);
 
-  if (config.tb303) {
-    const tb = config.tb303;
-    synth.setCutoff(tb.filter.cutoff);
-    synth.setResonance(tb.filter.resonance);
-    synth.setEnvMod(tb.filterEnvelope.envMod);
-    synth.setDecay(tb.filterEnvelope.decay);
-    synth.setAccentAmount(tb.accent.amount);
-    synth.setWaveform(tb.oscillator.type);
-    if (tb.tuning !== undefined) synth.setTuning(tb.tuning);
-    if (tb.overdrive) synth.setOverdrive(tb.overdrive.amount);
-
-    if (tb.devilFish) {
-      const df = tb.devilFish;
-      if (df.enabled) {
-        synth.enableDevilFish(true, {
-          overdrive: tb.overdrive?.amount,
-          muffler: df.muffler as 'off' | 'dark' | 'mid' | 'bright',
-        });
-      }
-      if (df.muffler) synth.setMuffler(df.muffler);
-      if (df.highResonance) synth.setHighResonanceEnabled(df.highResonance);
-      if (df.filterTracking !== undefined) synth.setFilterTracking(df.filterTracking);
-      if (df.normalDecay !== undefined) synth.setNormalDecay(df.normalDecay);
-      if (df.accentDecay !== undefined) synth.setAccentDecay(df.accentDecay);
-      if (df.vegDecay !== undefined) synth.setVegDecay(df.vegDecay);
-      if (df.vegSustain !== undefined) synth.setVegSustain(df.vegSustain);
-      if (df.softAttack !== undefined) synth.setSoftAttack(df.softAttack);
-      if (df.sweepSpeed !== undefined) synth.setSweepSpeed(df.sweepSpeed);
-      if (df.filterFmDepth !== undefined) synth.setFilterFM(df.filterFmDepth);
-    }
-  }
+  if (config.tb303) synth.applyTB303Config(config.tb303);
 
   // Apply normalized volume (always, even without tb303 config)
   const normalizedVolume = getNormalizedVolume('Buzz3o3DF', config.volume);

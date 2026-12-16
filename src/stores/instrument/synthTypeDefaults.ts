@@ -220,7 +220,7 @@ export function applySynthTypeDefaults(instrument: InstrumentConfig, pickedType:
   // Clean up stale sub-configs when synthType changes,
   // so persistence doesn't carry irrelevant data that could
   // confuse migration/loading logic
-  if (newType !== 'TB303' && newType !== 'Buzz3o3') {
+  if (newType !== 'TB303' && newType !== 'Buzz3o3' && newType !== 'Buzz3o3DF') {
     delete instrument.tb303;
   }
   if (newType !== 'Sampler' && newType !== 'Player') {

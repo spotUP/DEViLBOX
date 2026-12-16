@@ -659,8 +659,8 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
               <div className="flex items-center gap-3 flex-shrink-0">
                 <div style={{ width: '65px' }}><Knob disabled={off('accentSoftAttack')} paramKey={pk('accentSoftAttack')} value={config.devilFish?.accentSoftAttack ?? 0.5} min={0} max={1} defaultValue={0.5} onChange={(v) => updateDevilFish('accentSoftAttack', v)} label="Acc Soft" size="md" color="#ff3333" formatValue={v => Math.round(v * 100) + '%'} /></div>
                 <div className="w-px h-14 bg-dark-bgHover flex-shrink-0" />
-                <div style={{ width: '65px' }}><Knob disabled={off()} value={config.devilFish?.vegDecay ?? 0.5} min={0} max={1} defaultValue={0.5} onChange={(v) => updateDevilFish('vegDecay', v)} label="VEG Dec" size="md" color="#ff3333" formatValue={v => Math.round(16 + v * 2984) + ' ms'} /></div>
-                <div style={{ width: '65px' }}><Knob disabled={off()} value={config.devilFish?.vegSustain ?? 0} min={0} max={1} defaultValue={0} onChange={(v) => updateDevilFish('vegSustain', v)} label="VEG Sus" size="md" color="#ff3333" formatValue={v => Math.round(v * 100) + '%'} /></div>
+                <div style={{ width: '65px' }}><Knob disabled={off('vegDecay')} value={config.devilFish?.vegDecay ?? 0.5} min={0} max={1} defaultValue={0.5} onChange={(v) => updateDevilFish('vegDecay', v)} label="VEG Dec" size="md" color="#ff3333" formatValue={v => Math.round(16 + v * 2984) + ' ms'} /></div>
+                <div style={{ width: '65px' }}><Knob disabled={off('vegSustain')} value={config.devilFish?.vegSustain ?? 0} min={0} max={1} defaultValue={0} onChange={(v) => updateDevilFish('vegSustain', v)} label="VEG Sus" size="md" color="#ff3333" formatValue={v => Math.round(v * 100) + '%'} /></div>
                 <div style={{ width: '65px' }}><Knob disabled={off('ensembleAmount')} paramKey={pk('ensembleAmount')} value={config.devilFish?.ensembleAmount ?? 0} min={0} max={1} defaultValue={0} onChange={(v) => updateDevilFish('ensembleAmount', v)} label="Ensem" size="md" color="#ff3333" formatValue={v => Math.round(v * 100) + '%'} /></div>
                 <div className="w-px h-14 bg-dark-bgHover flex-shrink-0" />
                 {/* Compact toggles/selects */}
@@ -670,7 +670,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
                     <span className="text-[8px] text-accent-error/80 font-bold">Acc Sweep</span>
                   </label>
                   <label className="flex items-center gap-1 cursor-pointer">
-                    <Toggle disabled={off()} label="High Resonance" value={config.devilFish?.highResonance ?? false} onChange={(v) => updateDevilFish('highResonance', v)} size="sm" hideLabel />
+                    <Toggle disabled={off('highResonance')} label="High Resonance" value={config.devilFish?.highResonance ?? false} onChange={(v) => updateDevilFish('highResonance', v)} size="sm" hideLabel />
                     <span className="text-[8px] text-accent-error/80 font-bold">Hi Reso</span>
                   </label>
                   <label className="flex items-center gap-1 cursor-pointer">
@@ -685,7 +685,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
                   </div>
                   <div className="flex items-center gap-1">
                     <span className="text-[8px] text-accent-error/60 font-bold w-10">Muffler</span>
-                    <CustomSelect disabled={off()} value={config.devilFish?.muffler ?? 'off'} onChange={(v) => updateDevilFish('muffler', v)} className="bg-[#111] text-[9px] text-accent-error border border-accent-error/20 rounded px-1 py-0.5 outline-none" options={[{ value: 'off', label: 'Off' }, { value: 'soft', label: 'Soft' }, { value: 'hard', label: 'Hard' }, { value: 'dark', label: 'Dark' }, { value: 'mid', label: 'Mid' }, { value: 'bright', label: 'Bright' }]} />
+                    <CustomSelect disabled={off('muffler')} value={config.devilFish?.muffler ?? 'off'} onChange={(v) => updateDevilFish('muffler', v)} className="bg-[#111] text-[9px] text-accent-error border border-accent-error/20 rounded px-1 py-0.5 outline-none" options={[{ value: 'off', label: 'Off' }, { value: 'soft', label: 'Soft' }, { value: 'hard', label: 'Hard' }, ...(isBuzz3o3 ? [] : [{ value: 'dark', label: 'Dark' }, { value: 'mid', label: 'Mid' }, { value: 'bright', label: 'Bright' }])]} />
                   </div>
                   <div className="flex items-center gap-1">
                     <span className="text-[8px] text-accent-error/60 font-bold w-10">OS</span>

@@ -73,17 +73,7 @@ SynthRegistry.register({
   controlsComponent: 'TB303Controls',
   create: (config) => {
     const synth = new BuzzmachineGenerator(BuzzmachineType.OOMEK_AGGRESSOR_DF);
-    if (config.tb303) {
-      const tb = config.tb303;
-      synth.setCutoff(tb.filter.cutoff);
-      synth.setResonance(tb.filter.resonance);
-      synth.setEnvMod(tb.filterEnvelope.envMod);
-      synth.setDecay(tb.filterEnvelope.decay);
-      synth.setAccentAmount(tb.accent.amount);
-      synth.setWaveform(tb.oscillator.type);
-      if (tb.tuning !== undefined) synth.setTuning(tb.tuning);
-      if (tb.overdrive) synth.setOverdrive(tb.overdrive.amount);
-    }
+    if (config.tb303) synth.applyTB303Config(config.tb303);
     const normalizedVolume = getNormalizedVolume('Buzz3o3', config.volume);
     synth.output.gain.value = Tone.dbToGain(normalizedVolume);
     return synth;
@@ -110,17 +100,7 @@ SynthRegistry.register({
   controlsComponent: 'TB303Controls',
   create: (config) => {
     const synth = new BuzzmachineGenerator(BuzzmachineType.OOMEK_AGGRESSOR_DF);
-    if (config.tb303) {
-      const tb = config.tb303;
-      synth.setCutoff(tb.filter.cutoff);
-      synth.setResonance(tb.filter.resonance);
-      synth.setEnvMod(tb.filterEnvelope.envMod);
-      synth.setDecay(tb.filterEnvelope.decay);
-      synth.setAccentAmount(tb.accent.amount);
-      synth.setWaveform(tb.oscillator.type);
-      if (tb.tuning !== undefined) synth.setTuning(tb.tuning);
-      if (tb.overdrive) synth.setOverdrive(tb.overdrive.amount);
-    }
+    if (config.tb303) synth.applyTB303Config(config.tb303);
     const normalizedVolume = getNormalizedVolume('Buzz3o3DF', config.volume);
     synth.output.gain.value = Tone.dbToGain(normalizedVolume);
     return synth;

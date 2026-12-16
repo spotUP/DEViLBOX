@@ -773,7 +773,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
               if (otherKeys.length === 0) return; // Handled
             }
 
-            if ((updatedInstrument.synthType === 'TB303' || updatedInstrument.synthType === 'Buzz3o3') && updatedInstrument.tb303 && updates.tb303) {
+            if ((updatedInstrument.synthType === 'TB303' || updatedInstrument.synthType === 'Buzz3o3' || updatedInstrument.synthType === 'Buzz3o3DF') && updatedInstrument.tb303 && updates.tb303) {
               engine.updateTB303Parameters(id, updatedInstrument.tb303);
               return; // Handled
             }
@@ -1216,7 +1216,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
         }
 
         // TB303 / Buzz3o3
-        if ((mergedInst.synthType === 'TB303' || mergedInst.synthType === 'Buzz3o3') && mergedInst.tb303 && updates.tb303) {
+        if ((mergedInst.synthType === 'TB303' || mergedInst.synthType === 'Buzz3o3' || mergedInst.synthType === 'Buzz3o3DF') && mergedInst.tb303 && updates.tb303) {
           engine.updateTB303Parameters(id, mergedInst.tb303);
         }
         // DubSiren

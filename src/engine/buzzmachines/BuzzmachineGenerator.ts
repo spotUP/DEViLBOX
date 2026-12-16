@@ -8,11 +8,12 @@ import {
 } from './BuzzmachineEngine';
 import { reportSynthError } from '../../stores/useSynthErrorStore';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
+import type { TB303Config } from '@typedefs/instrument';
 
 /**
  * Muffler mode presets (Devil Fish style)
  */
-type MufflerMode = 'off' | 'dark' | 'mid' | 'bright';
+type MufflerMode = 'off' | 'soft' | 'hard' | 'dark' | 'mid' | 'bright';
 
 /**
  * BuzzmachineGenerator - DevilboxSynth wrapper for buzzmachine WASM generators
@@ -464,11 +465,12 @@ export class BuzzmachineGenerator implements DevilboxSynth {
 
   /**
    * Set volume (0-1 normalized)
-   * Maps to Aggressor's volume parameter (0x00-0xC8)
+   * Maps to Aggressor's volume parameter (0x00-0xC8). 1 = 0x64, the machine
+   * default, so the DB-303 Level default (1.0) keeps the old loudness.
    */
   public setVolume(value: number): void {
     if (!this.is303Style()) return;
-    const param = Math.round(value * 0xC8);
+    const param = Math.round(value * 0x64);
     this.setParameter(7, Math.min(0xC8, Math.max(0, param)));
   }
 
@@ -567,10 +569,12 @@ export class BuzzmachineGenerator implements DevilboxSynth {
     if (this.isDevilFishWasm()) {
       let param: number;
       switch (this.mufflerMode) {
+        case 'soft':
         case 'dark':
         case 'mid':
           param = 1; // Soft
           break;
+        case 'hard':
         case 'bright':
           param = 2; // Hard
           break;
@@ -787,6 +791,33 @@ export class BuzzmachineGenerator implements DevilboxSynth {
       }
       this.setParameter(16, param);
     }
+  }
+
+  /**
+   * Write every Aggressor 3o3 machine parameter (BUZZ3O3_PARAM_INDEX, 0-16)
+   * from a DB-303 panel config. Used at create time and on every panel edit.
+   */
+  public applyTB303Config(tb: TB303Config): void {
+    if (!this.is303Style()) return;
+    const df = tb.devilFish;
+    this.setWaveform(tb.oscillator.waveformBlend ?? tb.oscillator.type);
+    this.setCutoff(tb.filter.cutoff);
+    this.setResonance(tb.filter.resonance);
+    this.setEnvMod(tb.filterEnvelope.envMod);
+    this.setDecay(tb.filterEnvelope.decay);
+    this.setAccentAmount(tb.accent.amount);
+    this.setTuning(tb.tuning ?? 0.5);
+    this.setVolume(tb.volume ?? 1);
+    this.setAccentDecay(df?.accentDecay ?? 0.5);
+    this.setVegDecay(df?.vegDecay ?? 0.5);
+    this.setVegSustain(df?.vegSustain ?? 0);
+    this.setSoftAttack(df?.softAttack ?? 0);
+    this.setFilterTracking(df?.filterTracking ?? 0);
+    this.setHighResonanceEnabled(df?.highResonance ?? false);
+    this.setSlideTime(tb.slide?.time ?? 0.17);
+    this.setMuffler(df?.muffler ?? 'off');
+    this.setSweepSpeed(df?.sweepSpeed ?? 'normal');
+    if (tb.overdrive) this.setOverdrive(tb.overdrive.amount);
   }
 
   // ============================================

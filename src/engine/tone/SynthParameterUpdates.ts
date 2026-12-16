@@ -55,11 +55,12 @@ export function updateWAMParameters(ctx: SynthUpdateContext, instrumentId: numbe
  * Supports both JC303Synth (TB303) and BuzzmachineGenerator (Buzz3o3)
  */
 export function updateTB303Parameters(ctx: SynthUpdateContext, instrumentId: number, tb303Config: NonNullable<InstrumentConfig['tb303']>): void {
-  // Find all DB303Synth instances for this instrument
-  const synths: DB303Synth[] = [];
+  // Find all DB303Synth / Aggressor 3o3 (BuzzmachineGenerator) instances for this instrument
+  const synths: Array<{ applyConfig(c: typeof tb303Config): void } | { applyTB303Config(c: typeof tb303Config): void }> = [];
   ctx.instruments.forEach((instrument, key) => {
-    if (ctx.instrumentIdFromKey(key) === instrumentId && instrument instanceof DB303Synth) {
-      synths.push(instrument);
+    if (ctx.instrumentIdFromKey(key) !== instrumentId) return;
+    if (instrument instanceof DB303Synth || (typeof instrument === 'object' && instrument !== null && 'applyTB303Config' in instrument)) {
+      synths.push(instrument as (typeof synths)[number]);
     }
   });
 
@@ -71,7 +72,7 @@ export function updateTB303Parameters(ctx: SynthUpdateContext, instrumentId: num
 
   // Delegate directly to DB303Synth — it owns its own parameter mapping.
   // All config values are already 0-1 normalized from the UI knobs.
-  synths.forEach((synth) => synth.applyConfig(tb303Config));
+  synths.forEach((synth) => ('applyTB303Config' in synth ? synth.applyTB303Config(tb303Config) : synth.applyConfig(tb303Config)));
 }
 
 /**

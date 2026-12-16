@@ -883,7 +883,8 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
               showFilterCurve={false}
               showHeader={false}
               isJC303={true}
-              isBuzz3o3={instrument.synthType === 'Buzz3o3'}
+              isBuzz3o3={instrument.synthType === 'Buzz3o3' || instrument.synthType === 'Buzz3o3DF'}
+              title={instrument.synthType === 'Buzz3o3DF' ? 'Aggressor 3o3 DF' : instrument.synthType === 'Buzz3o3' ? 'Aggressor 3o3' : undefined}
             />
           </Suspense>
         </div>

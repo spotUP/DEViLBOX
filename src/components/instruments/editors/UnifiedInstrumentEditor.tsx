@@ -174,7 +174,7 @@ export function getEditorMode(
     const formatMode = flattenedFormatEditorMode(instrument);
     if (formatMode) return formatMode;
   }
-  if (synthType === 'TB303' || synthType === 'Buzz3o3') return 'tb303';
+  if (synthType === 'TB303' || synthType === 'Buzz3o3' || synthType === 'Buzz3o3DF') return 'tb303';
   if (isFurnaceType(synthType)) return 'furnace';
   if (isBuzzmachineType(synthType)) return 'buzzmachine';
   if (isSampleType(synthType)) return 'sample';
