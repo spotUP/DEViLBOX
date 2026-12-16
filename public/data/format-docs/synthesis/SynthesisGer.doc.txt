@@ -1,3 +1,33 @@
+=============================================================================
+Synthesis 4.x (.syn) in DEViLBOX  (Deutsch)
+=============================================================================
+
+Das Handbuch weiter unten gilt fuer das originale Amiga-Programm. Dessen
+Bildschirme, Tasten und das Disk-Menue gibt es in DEViLBOX nicht. So geht
+DEViLBOX mit dem Format um:
+
+- Laden: eine .syn-Datei (oder syn.*) oeffnen oder hineinziehen. Der native
+  Synthesis-Parser liest Synth4.0 und Synth4.2 (4.2 hat den Player vor dem
+  Song); lehnt er die Datei ab, ist UADE der Ausweichweg. Die Engine ist pro
+  Format in den Einstellungen waehlbar.
+- Raster: 4 Kanaele. Jede Zelle hat Note, Instrument und einen Effekt. Ins
+  Raster abgebildet werden Slide (als Tone Portamento), Set Speed und Set
+  Volume (0-64). Die uebrigen Effekte (z. B. Set Filter) haben im Raster kein
+  Gegenstueck.
+- Instrumente: synthetische Instrumente (Wellenform, Huellkurve, ADSR,
+  Arpeggio-Tabelle) und Sample-Instrumente werden aus dem Modul gelesen und im
+  Instrument-Editor bearbeitet.
+- Neuer Song: Es gibt eine Vorlage fuer "Synthesis".
+- Speichern: Der Synthesis-Exporter schreibt eine Synth4.0-Datei (ohne
+  vorgestellten Player), auch bei einem geladenen Synth4.2-Song. Raster-Effekte
+  ohne Synthesis-Befehl werden nicht gespeichert.
+- Nicht in DEViLBOX: Sequencer-, Filerequester- und Wave-Editor-Bildschirme wie
+  unten beschrieben.
+- Ungeprueft: ob jeder Synth4.2-Song nach dem Export als Synth4.0 gleich
+  klingt, ob alle Instrument-Aenderungen (Huellkurve, ADSR, Arpeggio) in der
+  exportierten Datei ankommen, und wie Subsongs in der Oberflaeche erscheinen.
+
+
    ___________
               \
                \

@@ -1,3 +1,29 @@
+=============================================================================
+TCB Tracker (.tcb, tcb.*) in DEViLBOX
+=============================================================================
+
+The manual below is for the original Amiga program (version 1.0, 1990). Its
+screens and keys are not part of DEViLBOX. How DEViLBOX handles the format:
+
+- Load: open or drop a .tcb file (or one named tcb.*). Files start with
+  "AN COOL!" (format 1) or "AN COOL." (format 2). The native TCB Tracker
+  parser is used; UADE is the fallback. The engine can be chosen per format.
+- Grid: 4 channels, 64 rows per pattern, patterns up to 127, order list up
+  to 127 positions. Tempo is 0-15.
+- Instruments: up to 16 sampled instruments (8-bit) with name, volume and
+  loop. TCB Tracker has no synthetic instruments, so the instrument editor
+  only accepts samples.
+- New song: a template song is available for "TCB Tracker".
+- Save: the TCB exporter writes a format 1 file. When the song is unchanged
+  in structure, edited notes are patched into the loaded file; notes typed on
+  rows the module has no place for are skipped and a warning says how many.
+  More than 127 patterns are cut with a warning. Format 2 files are written
+  back as format 1 when rebuilt from the grid (see exporter comment).
+- Not in DEViLBOX: the original screens, mouse tools and disk menu below.
+- Unverified: which TCB effect commands map to grid effects, sample
+  loop-point edits after export, and exact behaviour for format 2 files.
+
+
                                                         -Tca TRACKER-
                                                               BY
                                                    ANDERS "AN COOL" NILSSON

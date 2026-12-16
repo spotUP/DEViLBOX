@@ -1,3 +1,31 @@
+=============================================================================
+SynTracker (.synmod, st.*) in DEViLBOX
+=============================================================================
+
+The text below describes the original Amiga program. Its screens and keys are
+not part of DEViLBOX. How DEViLBOX handles the format:
+
+- Load: open or drop a .synmod file (or one named st.* / .st). Files are
+  recognised by the "SYNTRACKER-SONG:" header. Playback uses UADE; the engine
+  choice for SynTracker is in the format engine settings. A native parser also
+  builds the editable grid.
+- Grid: 4 channels, 32 rows per pattern. SynTracker keeps a separate
+  pattern list for each channel; DEViLBOX shows them zipped into one pattern
+  per song position. Cells hold note, instrument and an effect letter with
+  value (arpeggio, position jump, porta up/down, envelope, filter, glissando,
+  set volume, modulation, offset, speed, volume).
+- Instruments: instrument names are read; the synthetic waves, ADSR and
+  filter settings are not shown as editable synth parameters. Unverified.
+- Save: the exporter writes the edited cells back into a copy of the loaded
+  file (.synmod). An unedited song is byte-identical. It needs the original
+  file bytes, so a song created from scratch cannot be exported.
+- Not in DEViLBOX: the wave and ADSR editors and the per-track playlist
+  screen described below.
+- Unverified: edits to the position lists (changing which pattern a channel
+  plays) in export, sampled instruments (0x10-0x1f) editing, and the AGA fix
+  mentioned below.
+
+
 
 Syntracker v1.7 *AGA fixed*
 

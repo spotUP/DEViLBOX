@@ -1,3 +1,32 @@
+=============================================================================
+Synthesis 4.x (.syn) in DEViLBOX
+=============================================================================
+
+The manual below is for the original Amiga program. Its screens, keys and disk
+menu are not part of DEViLBOX. How DEViLBOX handles the format:
+
+- Load: open or drop a .syn file (or one named syn.*). The native Synthesis
+  parser reads Synth4.0 files and Synth4.2 files (4.2 has the player in front
+  of the song); if it rejects the file, UADE is the fallback. The engine can be
+  chosen per format in the settings.
+- Grid: 4 channels. Each cell holds note, instrument and one effect. The
+  Synthesis effects that map to the grid are Slide (as tone portamento), Set
+  Speed and Set Volume (0-64). The other effects (for example Set Filter) have
+  no grid equivalent.
+- Instruments: synthetic instruments (waveform, envelope, ADSR, arpeggio
+  table) and sampled instruments are read from the module. Edit them in the
+  instrument editor.
+- New song: a template song is available for "Synthesis".
+- Save: the Synthesis exporter writes a Synth4.0 file (no prefixed player),
+  also for a loaded Synth4.2 song. Grid effects that Synthesis has no command
+  for are not saved.
+- Not in DEViLBOX: the sequencer, filerequester and Wave Editor screens as
+  described below; the hex number system chapter is only background.
+- Unverified: whether every Synth4.2 song reloads identically after export as
+  Synth4.0, whether instrument edits (envelope, ADSR, arpeggio) all reach the
+  exported file, and how sub-songs are listed in the UI.
+
+
 A Synthetic & SampleSound GameTrack Arranger!
 Version 4.2 (Pal / NTSC)
 

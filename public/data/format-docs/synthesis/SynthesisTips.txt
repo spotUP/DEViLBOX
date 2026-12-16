@@ -1,3 +1,16 @@
+=============================================================================
+Synthesis 4.2 tips in DEViLBOX
+=============================================================================
+
+The tips below are for running the original Synthesis program (song follower,
+disk menu, WinUAE replay glitch). None of them apply inside DEViLBOX, which
+plays .syn files with its own player (native parser, UADE as fallback) and has
+its own pattern editor. See SynthesisEng.doc for how DEViLBOX loads, edits and
+exports the format (export writes Synth4.0).
+
+
+
+
 SYNTHESIS42 IMPORTANT INOFFICIAL NOTES/TIPS V1
 ==============================================
 
