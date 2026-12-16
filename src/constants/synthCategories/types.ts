@@ -26,6 +26,7 @@ export type SynthCategoryId =
   | 'mame-synths'
   | 'mame-arcade'
   | 'juce-synths'
+  | 'open-firmware'
   | 'scripted'
   | 'vstbridge'
   | 'demoscene'

@@ -140,7 +140,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   Braids: {
     type: 'Braids',
-    categories: ['juce-synths'],
+    categories: ['open-firmware'],
     name: 'Braids (Macro Oscillator)',
     shortName: 'Braids',
     description: 'Braids macro-oscillator port — 10 physical-model and formant models (Pluck to Whisper), 5 voices',
@@ -150,7 +150,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   Lace: {
     type: 'Lace',
-    categories: ['juce-synths'],
+    categories: ['open-firmware'],
     name: 'Lace (Modal Resonator)',
     shortName: 'Lace',
     description: 'Modal resonator port - 12 tuned modes, 9 materials (Bar to Singing Bowl), mallet, noise or bow exciter, 5 voices',
@@ -160,7 +160,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   Tulle: {
     type: 'Tulle',
-    categories: ['juce-synths'],
+    categories: ['open-firmware'],
     name: 'Tulle (Grain Synth)',
     shortName: 'Tulle',
     description: 'Granular synth port - grains of 17 factory samples (drums, instruments, breaks, singing bowl), position, spray and scan, 5 voices',
@@ -170,7 +170,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   Fm1Amb: {
     type: 'Fm1Amb',
-    categories: ['juce-synths'],
+    categories: ['open-firmware'],
     name: 'AMB-1 Ambient Machine',
     shortName: 'AMB-1',
     description: 'Generative ambient machine: pad, bells, bass and pulse layers with echo and reverb; a note starts the piece in its key; eight built-in pieces',
@@ -180,7 +180,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   Fm1Dub: {
     type: 'Fm1Dub',
-    categories: ['juce-synths'],
+    categories: ['open-firmware'],
     name: 'DUB-1 Dub Techno Machine',
     shortName: 'DUB-1',
     description: 'Dub techno voices: chord stab, four pings, bass and drum kit, each with its own echo, plate, cloud and duck; eight piece sounds',
@@ -190,7 +190,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   Chordism: {
     type: 'Chordism',
-    categories: ['juce-synths'],
+    categories: ['open-firmware'],
     name: 'Chordism (Chord Synth)',
     shortName: 'Chordism',
     description: 'Chord synth: one key plays a four-voice chord, scales, morph, filter, delay, reverb, arpeggiator, 57 factory presets',
@@ -200,7 +200,7 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
   },
   Monk: {
     type: 'Monk',
-    categories: ['juce-synths'],
+    categories: ['open-firmware'],
     name: 'Monk Vocal Synth',
     shortName: 'Monk',
     description: 'Formant vocal synth: a singing voice from vowel, head size, breath, vibrato, glide, unison and delay; twelve singers. MonkSynth by Jonathan Taylor (MIT)',
