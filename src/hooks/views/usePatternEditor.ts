@@ -41,6 +41,7 @@ import type { CursorPosition, BlockSelection } from '@typedefs';
 import { effectCellWidth } from '@/lib/tracker/effectNotation';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import { formatColumnVisibility } from '@lib/formats/songCapabilities';
+import { td3FlagBlockWidth } from '@engine/td3Step';
 
 // ─── Layout constants (must match PatternEditorCanvas) ───────────────────────
 const CHAR_WIDTH = 10;
@@ -196,7 +197,7 @@ export function usePatternEditor() {
     const zoomMultipliers = [0.6, 0.7, 0.85, 1.0, 1.2, 1.5, 1.8];
     const zoomFactor = zoomMultipliers[trackWidthZoom ?? 3] ?? 1.0;
     const noteWidth = Math.round((CHAR_WIDTH * 3 + 4) * zoomFactor);
-    const showAcid = columnVisibility.flag1 || columnVisibility.flag2;
+    const showAcid = columnVisibility.flag1 || columnVisibility.flag2 || columnVisibility.flag3 || columnVisibility.flag4;
     const showProb = columnVisibility.probability;
 
     const offsets: number[] = [];
@@ -223,7 +224,7 @@ export function usePatternEditor() {
         const paramWidth = Math.round((CHAR_WIDTH * 4 + 8) * zoomFactor)
           - (columnVisibility.volume ? 0 : Math.round(noteCols * (CHAR_WIDTH * 2 + 4) * zoomFactor))
           + effectWidth
-          + (showAcid ? Math.round((CHAR_WIDTH * 2 + 8) * zoomFactor) : 0)
+          + (showAcid ? Math.round(td3FlagBlockWidth(CHAR_WIDTH) * zoomFactor) : 0)
           + (showProb ? Math.round((CHAR_WIDTH * 2 + 4) * zoomFactor) : 0)
           + (channel?.rows[0]?.ornament !== undefined ? Math.round((CHAR_WIDTH + 4) * zoomFactor) : 0);
         const chWidth = noteWidth + extraNoteColWidth + paramWidth + Math.round(CHANNEL_PAD * zoomFactor) + autoLaneExtra;

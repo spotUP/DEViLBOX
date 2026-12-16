@@ -231,7 +231,7 @@ export const useEffectInput = (refs: TrackerInputRefs) => {
       }
 
       // ---------- FLAG COLUMNS: 'A' for accent, 'S' for slide, 'M' for mute, 'H' for hammer, '0'/'.' to clear ----------
-      if (cursorRef.current.columnType === 'flag1' || cursorRef.current.columnType === 'flag2') {
+      if (cursorRef.current.columnType === 'flag1' || cursorRef.current.columnType === 'flag2' || cursorRef.current.columnType === 'flag3' || cursorRef.current.columnType === 'flag4') {
         const flagField = cursorRef.current.columnType;
 
         if (keyLower === 'a') {

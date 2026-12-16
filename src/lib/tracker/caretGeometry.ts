@@ -14,6 +14,7 @@
  * In Furnace effect notation an effect cell is 4 chars (cw*4+4): a 2-digit type, a 2-digit value.
  */
 import { effectCellWidth, effectTypeDigits, type EffectNotation } from './effectNotation';
+import { td3FlagBlockWidth } from '@engine/td3Step';
 
 export interface CaretGeometryInput {
   columnType: string;
@@ -67,7 +68,7 @@ export function computeCaretRect(input: CaretGeometryInput): CaretRect {
   const effW = effectCellWidth(cw, input.effectNotation);
   const typW = effectTypeDigits(input.effectNotation) * cw;
   const acidOff = effBase + input.effectCols * effW;
-  const probOff = acidOff + (input.hasAcid ? cw * 2 + 8 : 0);
+  const probOff = acidOff + (input.hasAcid ? td3FlagBlockWidth(cw) : 0);
   const ornOff = probOff + (input.hasProb ? cw * 2 + 4 : 0);
   const d = input.digitIndex;
 
@@ -84,6 +85,8 @@ export function computeCaretRect(input: CaretGeometryInput): CaretRect {
     case 'effParam2':  return { offX: effBase + effW + typW + d * cw, width: cw };
     case 'flag1':      return { offX: acidOff, width: cw };
     case 'flag2':      return { offX: acidOff + cw + 4, width: cw };
+    case 'flag3':      return { offX: acidOff + 2 * (cw + 4), width: cw };
+    case 'flag4':      return { offX: acidOff + 3 * (cw + 4), width: cw };
     case 'probability':return { offX: probOff + d * cw, width: cw };
     case 'ornament':   return { offX: ornOff, width: cw };
     default:           return { offX: effBase, width: cw };

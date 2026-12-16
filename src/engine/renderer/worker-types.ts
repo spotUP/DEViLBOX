@@ -64,6 +64,8 @@ export interface CellSnapshot {
   extraNotes?: NoteColumnCell[];
   flag1?: number;
   flag2?: number;
+  flag3?: number;
+  flag4?: number;
   probability?: number;
   ornament?: number;
   params?: number[];
@@ -124,6 +126,8 @@ export interface ColumnVisibility {
   volume?: boolean;
   flag1: boolean;
   flag2: boolean;
+  flag3?: boolean;
+  flag4?: boolean;
   probability: boolean;
 }
 

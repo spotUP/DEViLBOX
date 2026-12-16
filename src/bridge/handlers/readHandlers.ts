@@ -216,6 +216,8 @@ export function getCell(params: Record<string, unknown>): Record<string, unknown
     ...formatCell(cell, effectNotationOf(pattern.channels[channel]?.channelMeta)),
     flag1: cell.flag1,
     flag2: cell.flag2,
+    flag3: cell.flag3,
+    flag4: cell.flag4,
     probability: cell.probability,
     period: cell.period,
   };

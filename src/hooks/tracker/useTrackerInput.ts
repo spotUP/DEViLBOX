@@ -752,7 +752,7 @@ export const useTrackerInput = () => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey) {
         const beh = useEditorStore.getState().activeBehavior;
         const isPT = beh.ptEffectMacros;
-        const ALL_COLS: Array<'note'|'instrument'|'volume'|'effTyp'|'effParam'|'effTyp2'|'effParam2'|'flag1'|'flag2'|'probability'> = ['note', 'instrument', 'volume', 'effTyp', 'effParam', 'effTyp2', 'effParam2', 'flag1', 'flag2', 'probability'];
+        const ALL_COLS: Array<'note'|'instrument'|'volume'|'effTyp'|'effParam'|'effTyp2'|'effParam2'|'flag1'|'flag2'|'flag3'|'flag4'|'probability'> = ['note', 'instrument', 'volume', 'effTyp', 'effParam', 'effTyp2', 'effParam2', 'flag1', 'flag2', 'flag3', 'flag4', 'probability'];
 
         // PT: Ctrl+B = toggle block mark (first press = start, second = end)
         if (isPT && keyLower === 'b' && !e.shiftKey && recordMode) {
@@ -849,7 +849,7 @@ export const useTrackerInput = () => {
       if (e.altKey && !e.ctrlKey && !e.metaKey) {
         const beh = useEditorStore.getState().activeBehavior;
         const isIT = beh.itMaskVariables;
-        const ALL_COLS: Array<'note'|'instrument'|'volume'|'effTyp'|'effParam'|'effTyp2'|'effParam2'|'flag1'|'flag2'|'probability'> = ['note', 'instrument', 'volume', 'effTyp', 'effParam', 'effTyp2', 'effParam2', 'flag1', 'flag2', 'probability'];
+        const ALL_COLS: Array<'note'|'instrument'|'volume'|'effTyp'|'effParam'|'effTyp2'|'effParam2'|'flag1'|'flag2'|'flag3'|'flag4'|'probability'> = ['note', 'instrument', 'volume', 'effTyp', 'effParam', 'effTyp2', 'effParam2', 'flag1', 'flag2', 'flag3', 'flag4', 'probability'];
 
         // IT/OpenMPT: Alt+0-9 = quick set edit step
         if (isIT && /^[0-9]$/.test(key) && !e.shiftKey) {

@@ -58,6 +58,8 @@ export interface EffectPatternCell {
   volume: number;
   flag1?: number;
   flag2?: number;
+  flag3?: number;
+  flag4?: number;
   effTyp2?: number;
   eff2?: number;
   effTyp3?: number;

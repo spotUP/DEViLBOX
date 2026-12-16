@@ -94,9 +94,11 @@ export interface TrackerCell {
   effTyp8?: EffectType;  eff8?: EffectParam;
 
   // TB-303 specific columns (flexible like effect columns)
-  // 0 = empty, 1 = accent, 2 = slide
+  // 0 = empty, 1 = accent, 2 = slide, 3 = mute, 4 = hammer (src/engine/td3Step.ts)
   flag1?: number;
   flag2?: number;
+  flag3?: number;
+  flag4?: number;
 
   // Automation columns (optional)
   cutoff?: number;              // 0x00-0xFF
@@ -583,7 +585,7 @@ export interface CursorPosition {
   channelIndex: number;
   rowIndex: number;
   noteColumnIndex: number; // which note column the cursor is in (0 = primary)
-  columnType: 'note' | 'instrument' | 'volume' | 'effTyp' | 'effParam' | 'effTyp2' | 'effParam2' | 'flag1' | 'flag2' | 'cutoff' | 'resonance' | 'envMod' | 'pan' | 'probability' | 'ornament' | 'automation';
+  columnType: 'note' | 'instrument' | 'volume' | 'effTyp' | 'effParam' | 'effTyp2' | 'effParam2' | 'flag1' | 'flag2' | 'flag3' | 'flag4' | 'cutoff' | 'resonance' | 'envMod' | 'pan' | 'probability' | 'ornament' | 'automation';
   digitIndex: number; // For hex input (0-2 depending on column)
   /** Format editor modes: index into the format's column list (the one cursor, P14f). Classic modes leave it unset. */
   formatColumnIndex?: number;
@@ -612,8 +614,10 @@ export type ColumnVisibility = {
   volume: boolean;
   effect: boolean;
   effect2: boolean;
-  flag1: boolean;  // Flexible column: can be accent or slide
-  flag2: boolean;  // Flexible column: can be accent or slide
+  flag1: boolean;  // TD-3 command columns, each any command (accent/slide/mute/hammer)
+  flag2: boolean;
+  flag3: boolean;
+  flag4: boolean;
   cutoff: boolean;
   resonance: boolean;
   envMod: boolean;
@@ -641,6 +645,8 @@ export const DEFAULT_COLUMN_VISIBILITY: ColumnVisibility = {
   effect2: true,
   flag1: false,
   flag2: false,
+  flag3: false,
+  flag4: false,
   cutoff: false,
   resonance: false,
   envMod: false,

@@ -47,6 +47,7 @@ import {
   MUTED_OVERLAY_ALPHA, MUTED_TEXT_ALPHA, isStripedChannel,
   PART_HOLD_TINT_ALPHA, PART_ONSET_TINT_ALPHA,
 } from './channelOverlayStyle';
+import { hasTd3FlagColumns, td3FlagBlockWidth, TD3_FLAG_KEYS } from '../td3Step';
 
 // ─── Constants matching PatternEditorCanvas ───────────────────────────────────
 const ROW_HEIGHT = 24;
@@ -514,7 +515,7 @@ export class TrackerGLRenderer {
 
     // Compute layout values
     const noteWidth = CHAR_WIDTH * 3 + 4;
-    const showAcid = ui.columnVisibility.flag1 || ui.columnVisibility.flag2;
+    const showAcid = ui.columnVisibility.flag1 || ui.columnVisibility.flag2 || !!ui.columnVisibility.flag3 || !!ui.columnVisibility.flag4;
     const showProb = ui.columnVisibility.probability;
     const showVolume = ui.columnVisibility.volume !== false;
 
@@ -706,12 +707,11 @@ export class TrackerGLRenderer {
         const cursorNoteCols = chData?.noteCols ?? 1;
         const CURSOR_NOTE_COL_GROUP_W = noteColGroupWidth(CHAR_WIDTH, showVolume);
         const cursorContentWidth = CURSOR_NOTE_COL_GROUP_W * cursorNoteCols + cursorEffectCols * effectCellWidth(CHAR_WIDTH, cursorNotation)
-          + (showAcid ? CHAR_WIDTH * 2 + 8 : 0) + (showProb ? CHAR_WIDTH * 2 + 4 : 0)
+          + (showAcid ? td3FlagBlockWidth(CHAR_WIDTH) : 0) + (showProb ? CHAR_WIDTH * 2 + 4 : 0)
           + (chData?.rows[0]?.ornament !== undefined ? CHAR_WIDTH + 4 : 0);
         cursorX = colX + Math.floor((chW - cursorContentWidth) / 2);
 
-        const hasAcidC  = chData?.rows[0]?.flag1 !== undefined
-                       || chData?.rows[0]?.flag2 !== undefined;
+        const hasAcidC  = hasTd3FlagColumns(chData?.rows[0]);
         // Per-nibble caret geometry — shared with the Canvas2D fallback.
         const caretInput = {
           columnType: cursor.columnType,
@@ -947,7 +947,7 @@ export class TrackerGLRenderer {
           const totalNoteCols = chData.noteCols ?? 1;
           const NOTE_COL_GROUP_W = noteColGroupWidth(CHAR_WIDTH, showVolume);
           const chContentWidth = NOTE_COL_GROUP_W * totalNoteCols + effectCols * effCellW
-            + (showAcid ? CHAR_WIDTH * 2 + 8 : 0) + (showProb ? CHAR_WIDTH * 2 + 4 : 0)
+            + (showAcid ? td3FlagBlockWidth(CHAR_WIDTH) : 0) + (showProb ? CHAR_WIDTH * 2 + 4 : 0)
             + (chData.rows[0]?.ornament !== undefined ? CHAR_WIDTH + 4 : 0);
           const x = colX + Math.floor((chW - chContentWidth) / 2);
 
@@ -1103,7 +1103,7 @@ export class TrackerGLRenderer {
           }
 
           // Flag columns
-          const hasFlagCols = cell.flag1 !== undefined || cell.flag2 !== undefined;
+          const hasFlagCols = hasTd3FlagColumns(cell);
           if (hasFlagCols) {
             const drawFlag = (flagVal: number | undefined, fx: number) => {
               let flagStr = '.';
@@ -1117,10 +1117,10 @@ export class TrackerGLRenderer {
                 this.addGlyphString(flagStr, fx, gy, atlas, this.tmpColor, !!flagVal && bold);
               }
             };
-            drawFlag(cell.flag1, px);
-            px += CHAR_WIDTH + 4;
-            drawFlag(cell.flag2, px);
-            px += CHAR_WIDTH + 4;
+            for (const k of TD3_FLAG_KEYS) {
+              drawFlag(cell[k], px);
+              px += CHAR_WIDTH + 4;
+            }
           }
 
           // Probability — use pre-parsed PROB_COLORS instead of parseColor() in hot loop

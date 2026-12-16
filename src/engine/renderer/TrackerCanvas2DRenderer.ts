@@ -36,6 +36,7 @@ import {
   MUTED_OVERLAY_ALPHA, MUTED_TEXT_ALPHA, isStripedChannel,
 } from './channelOverlayStyle';
 import { formatNoteText, noteValueToPitch, pitchName } from '@/lib/tracker/noteValue';
+import { hasTd3FlagColumns } from '../td3Step';
 
 const ROW_HEIGHT   = 24;
 const CHAR_WIDTH   = 10;
@@ -455,7 +456,7 @@ export class TrackerCanvas2DRenderer {
         fieldW = caretW;
       } else {
         // FIXED-COLUMN per-nibble caret from the shared geometry helper.
-        const hasAcid = chan?.rows[0]?.flag1 !== undefined || chan?.rows[0]?.flag2 !== undefined;
+        const hasAcid = hasTd3FlagColumns(chan?.rows[0]);
         const caretInput = {
           columnType: cursor.columnType,
           digitIndex: cursor.digitIndex,

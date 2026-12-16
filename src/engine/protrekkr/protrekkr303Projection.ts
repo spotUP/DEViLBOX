@@ -286,7 +286,7 @@ async function project(): Promise<void> {
   if (key === lastKey) return;
   lastKey = key;
   useTrackerStore.setState({ patterns });
-  if (units.length) void import('@stores/useEditorStore').then((m) => m.useEditorStore.getState().setColumnVisibility({ flag1: true, flag2: true }));
+  if (units.length) void import('@stores/useEditorStore').then((m) => m.useEditorStore.getState().setColumnVisibility({ flag1: true, flag2: true, flag3: true, flag4: true }));
   void import('./ProTrekkrEngine').then(({ ProTrekkrEngine }) => {
     if (ProTrekkrEngine.hasInstance()) ProTrekkrEngine.getInstance().set303Channels([0, 1].map((u) => (used[u] ? tracks + units.indexOf(u) : null)));
   });
@@ -328,7 +328,7 @@ export async function applyPtk303GridEdits<E extends { pattern: number; row: num
     }
     const s = carrier.steps.get(e.pattern)?.[u][e.row];
     if (!s) {
-      if (e.cell.note || e.cell.flag1 || e.cell.flag2) refused = true;
+      if (e.cell.note || e.cell.flag1 || e.cell.flag2 || e.cell.flag3 || e.cell.flag4) refused = true;
       continue;
     }
     const cur = stepValue(file, s);

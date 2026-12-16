@@ -183,6 +183,8 @@ export function setCell(params: Record<string, unknown>): Record<string, unknown
   if (params.eff2 !== undefined) cellUpdate.eff2 = params.eff2;
   if (params.flag1 !== undefined) cellUpdate.flag1 = params.flag1;
   if (params.flag2 !== undefined) cellUpdate.flag2 = params.flag2;
+  if (params.flag3 !== undefined) cellUpdate.flag3 = params.flag3;
+  if (params.flag4 !== undefined) cellUpdate.flag4 = params.flag4;
   if (params.probability !== undefined) cellUpdate.probability = params.probability;
 
   const report = cellLimitReport(channel, row, cellUpdate);
@@ -1620,7 +1622,7 @@ export function swapChannels(params: Record<string, unknown>): Record<string, un
 // ─── Bulk Operations ───────────────────────────────────────────────────────────
 
 /** The cell fields a write tool may carry, as `setCell` reads them. */
-const CELL_FIELDS = ['note', 'instrument', 'volume', 'effTyp', 'eff', 'effTyp2', 'eff2', 'flag1', 'flag2', 'probability'] as const;
+const CELL_FIELDS = ['note', 'instrument', 'volume', 'effTyp', 'eff', 'effTyp2', 'eff2', 'flag1', 'flag2', 'flag3', 'flag4', 'probability'] as const;
 
 /**
  * The cell a fill_range call asks for. The MCP tool schema sends the cell
@@ -1646,7 +1648,7 @@ export function fillRange(params: Record<string, unknown>): Record<string, unkno
   const step = (params.step as number) ?? 1;
   const cellData = fillRangeCell(params);
   if (Object.keys(cellData).length === 0) {
-    return { error: 'fill_range needs at least one cell field: note, instrument, volume, effTyp, eff, effTyp2, eff2, flag1, flag2 or probability. Nothing was written.' };
+    return { error: 'fill_range needs at least one cell field: note, instrument, volume, effTyp, eff, effTyp2, eff2, flag1..flag4 or probability. Nothing was written.' };
   }
 
   const patternIndex = (params.patternIndex ?? undefined) as number | undefined;

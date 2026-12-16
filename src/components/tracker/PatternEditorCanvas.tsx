@@ -91,6 +91,7 @@ import { TrackerVisualBackground } from './TrackerVisualBackground';
 import { DUB_ROLE_OPTIONS, channelRoleLabel } from '@components/dub/channelRoleLabels';
 import { useSongAutoRoles } from '@/hooks/dub/useSongAutoRoles';
 import { setChannelRole } from '@/lib/dub/channelRole';
+import { hasTd3FlagColumns, td3FlagBlockWidth, td3FlagColumnAt } from '@engine/td3Step';
 
 /** Header of a collapsed channel: number plus mute, solo and expand. One copy for the pattern and format headers. */
 /** The source pattern under the cursor in one channel, as the original editor's header words it (Sonic Arranger "CP:0042"). */
@@ -586,7 +587,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     const rowNumberRoom = perChannelRowNumbers ? 2 * (rowNumberDigits * CW + 6) : 0;
 
     // Determine extra column visibility from store settings (stable!)
-    const showAcid = columnVisibility.flag1 || columnVisibility.flag2;
+    const showAcid = columnVisibility.flag1 || columnVisibility.flag2 || columnVisibility.flag3 || columnVisibility.flag4;
     const showProb = columnVisibility.probability;
 
     // Calculate per-channel minimum widths based on effectCols
@@ -609,7 +610,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           - (columnVisibility.volume ? 0 : noteCols * (CW * 2 + 4))
           + effectWidth
           + extraNoteColWidth
-          + (showAcid ? CW * 2 + 8 : 0)
+          + (showAcid ? td3FlagBlockWidth(CW) : 0)
           + (showProb ? CW * 2 + 4 : 0)
           + (channel?.rows[0]?.ornament !== undefined ? CW + 4 : 0);
         minWidths.push(noteWidth + paramWidth + (mobileCanvas ? 96 : CHANNEL_PAD) + laneReserveWidth(showAutomationLanes, isCollapsed, laneMask[ch] === '1') + rowNumberRoom);
@@ -821,7 +822,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     // Match the GL renderer's centering: content is centered within channel width
     const cell = pattern.channels[channelIndex]?.rows[0];
     const channel = pattern.channels[channelIndex];
-    const hasAcid = cell?.flag1 !== undefined || cell?.flag2 !== undefined;
+    const hasAcid = hasTd3FlagColumns(cell);
     const hasProb = cell?.probability !== undefined;
     const hasOrn = cell?.ornament !== undefined;
     const effectCols = formatEffectColumns(channel?.channelMeta?.effectCols, activeSongCapabilities().ui);
@@ -831,7 +832,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     const NOTE_COL_GROUP_W = noteColGroupWidth(CHAR_WIDTH, hasVolume);
     const effectNotation = channel?.channelMeta?.effectNotation;
     const chContentWidth = NOTE_COL_GROUP_W * totalNoteCols + effectCols * effectCellWidth(CHAR_WIDTH, effectNotation)
-      + (hasAcid ? CHAR_WIDTH * 2 + 8 : 0) + (hasProb ? CHAR_WIDTH * 2 + 4 : 0)
+      + (hasAcid ? td3FlagBlockWidth(CHAR_WIDTH) : 0) + (hasProb ? CHAR_WIDTH * 2 + 4 : 0)
       + (hasOrn ? CHAR_WIDTH + 4 : 0);
     // The renderer draws at fitScale, so cell geometry is measured in scale-1 px.
     const chW = (channelWidths[channelIndex] ?? 0) / fitScale;
@@ -1345,10 +1346,10 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     const lnw = mobileCanvas ? M_LINE_NUMBER_WIDTH : lnwPx;
     const noteWidth = cw * 3 + 4;
     const firstCell = pattern.channels[0]?.rows[0];
-    const hasAcid = firstCell?.flag1 !== undefined || firstCell?.flag2 !== undefined;
+    const hasAcid = hasTd3FlagColumns(firstCell);
     const hasProb = firstCell?.probability !== undefined;
     const paramWidth = cw * 10 + 16
-      + (hasAcid ? cw * 2 + 8 : 0)
+      + (hasAcid ? td3FlagBlockWidth(cw) : 0)
       + (hasProb ? cw * 2 + 4 : 0)
       + cw * 2 + 4; // Automation column
     const channelWidth = noteWidth + paramWidth + 20 + 20; // +20 for automation lane visual space
@@ -1366,7 +1367,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     }
 
     // Determine column type within the channel
-    let columnType: 'note' | 'instrument' | 'volume' | 'effTyp' | 'effVal' | 'effTyp2' | 'effVal2' | 'flag1' | 'flag2' | 'probability' = 'note';
+    let columnType: 'note' | 'instrument' | 'volume' | 'effTyp' | 'effVal' | 'effTyp2' | 'effVal2' | 'flag1' | 'flag2' | 'flag3' | 'flag4' | 'probability' = 'note';
     
     // Column layout (offsets matching getParamCanvas):
     // note (noteWidth) -> 8px gap -> inst(2) -> 4gap -> vol(2) -> 4gap -> eff(1+2) -> 4gap -> eff2(1+2) -> 4gap
@@ -1392,8 +1393,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         columnType = 'effTyp2';
       }
       // acid columns (if present)
-      else if (hasAcid && xInParams < CHAR_WIDTH * 12 + 24) {
-        columnType = xInParams < CHAR_WIDTH * 11 + 20 ? 'flag1' : 'flag2';
+      else if (hasAcid && xInParams < CHAR_WIDTH * 10 + 16 + td3FlagBlockWidth(CHAR_WIDTH)) {
+        columnType = td3FlagColumnAt(xInParams - (CHAR_WIDTH * 10 + 16), CHAR_WIDTH);
       }
       // probability (if present)
       else if (hasProb) {
@@ -1583,10 +1584,10 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     if (isMobile && pattern) {
       const noteWidth = CHAR_WIDTH * 3 + 4;
       const firstCell = pattern.channels[0]?.rows[0];
-      const hasAcid = firstCell?.flag1 !== undefined || firstCell?.flag2 !== undefined;
+      const hasAcid = hasTd3FlagColumns(firstCell);
       const hasProb = firstCell?.probability !== undefined;
       const paramWidth = CHAR_WIDTH * 10 + 16
-        + (hasAcid ? CHAR_WIDTH * 2 + 8 : 0)
+        + (hasAcid ? td3FlagBlockWidth(CHAR_WIDTH) : 0)
         + (hasProb ? CHAR_WIDTH * 2 + 4 : 0)
         + CHAR_WIDTH * 2 + 4;
       const channelWidth = noteWidth + paramWidth + 20 + 20;
@@ -1714,6 +1715,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
             extraNotes: cell.extraNotes,
             flag1: cell.flag1,
             flag2: cell.flag2,
+            flag3: cell.flag3,
+            flag4: cell.flag4,
             probability: cell.probability,
             ornament: cell.ornament,
           })),
@@ -2511,7 +2514,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                   effTyp4: cell.effTyp4, eff4: cell.eff4,
                   effTyp5: cell.effTyp5, eff5: cell.eff5,
                   extraNotes: cell.extraNotes,
-                  flag1: cell.flag1, flag2: cell.flag2, probability: cell.probability, ornament: cell.ornament,
+                  flag1: cell.flag1, flag2: cell.flag2, flag3: cell.flag3, flag4: cell.flag4, probability: cell.probability, ornament: cell.ornament,
                 })),
               })),
             };

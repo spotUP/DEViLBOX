@@ -173,7 +173,7 @@ function renderFrame(): void {
       useHex: true,
       blankEmpty: false,
       showGhostPatterns: false,
-      columnVisibility: { flag1: false, flag2: false, probability: false, volume: showVolume },
+      columnVisibility: { flag1: false, flag2: false, flag3: false, flag4: false, probability: false, volume: showVolume },
       trackerVisualBg: false,
       recordMode: false,
       rowHeight: theme.font?.rowPx ?? BASE_ROW_HEIGHT,

@@ -10,6 +10,7 @@
 import type { TD3Note, TD3Step } from '../types';
 import type { TrackerCell } from '@typedefs/tracker';
 import { xmNoteToString, stringNoteToXM } from '@/lib/xmConversions';
+import { cellHasTd3Flag } from '@engine/td3Step';
 
 // TD-3 supports notes from C2 to C5 (3 octaves + upper C)
 const TD3_BASE_OCTAVE = 2;
@@ -124,8 +125,8 @@ export function trackerCellToTD3Step(cell: TrackerCell, baseOctave: number = TD3
 
   const step: TD3Step = {
     note: isRest ? null : trackerNoteToTD3(noteStr, baseOctave),
-    accent: (cell.flag1 === 1 || cell.flag2 === 1),
-    slide: (cell.flag1 === 2 || cell.flag2 === 2),
+    accent: cellHasTd3Flag(cell, 1),
+    slide: cellHasTd3Flag(cell, 2),
     tie: false, // Note: Tie detection is handled in trackerPatternToTD3Steps which has access to previous cells
   };
 

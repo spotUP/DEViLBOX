@@ -60,9 +60,11 @@ describe('computeCaretRect — per-nibble caret geometry', () => {
       .toEqual({ offX: 154, width: 10 });
     expect(computeCaretRect({ ...acid, columnType: 'flag2' }))
       .toEqual({ offX: 168, width: 10 });
-    // probOff = acidOff(154) + cw*2+8 (28) = 182
+    expect(computeCaretRect({ ...acid, columnType: 'flag4' }))
+      .toEqual({ offX: 196, width: 10 });
+    // probOff = acidOff(154) + 4 flag columns * (cw+4) (56) = 210
     expect(computeCaretRect({ ...acid, columnType: 'probability', digitIndex: 1 }))
-      .toEqual({ offX: 192, width: 10 });
+      .toEqual({ offX: 220, width: 10 });
   });
 
   it('a second note column shifts the caret by one group width', () => {

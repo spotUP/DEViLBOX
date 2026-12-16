@@ -246,8 +246,8 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
         const inst = instruments.find((i) => i.id === currentInstrumentId);
         if (inst && (inst.synthType === 'TB303' || inst.synthType === 'Buzz3o3')) {
           const vis = useEditorStore.getState().columnVisibility;
-          if (!vis.flag1 || !vis.flag2) {
-            setColumnVisibility({ flag1: true, flag2: true });
+          if (!vis.flag1 || !vis.flag2 || !vis.flag3 || !vis.flag4) {
+            setColumnVisibility({ flag1: true, flag2: true, flag3: true, flag4: true });
           }
         }
       }

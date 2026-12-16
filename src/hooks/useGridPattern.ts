@@ -9,6 +9,7 @@ import { useState, useCallback, useMemo } from 'react';
 import { useTrackerStore } from '../stores/useTrackerStore';
 import type { TrackerCell } from '@typedefs/tracker';
 import { xmNoteToString, stringNoteToXM } from '@/lib/xmConversions';
+import { cellHasTd3Flag, td3FlagToggle } from '@engine/td3Step';
 
 // Note names for the grid (one octave)
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const;
@@ -128,11 +129,11 @@ export function trackerCellsToGrid(cells: TrackerCell[], baseOctave: number, max
     steps.push({
       noteIndex: parsed?.noteIndex ?? null,
       octaveShift: parsed?.octaveShift ?? 0,
-      accent: (cell.flag1 === 1 || cell.flag2 === 1),
-      slide: (cell.flag1 === 2 || cell.flag2 === 2),
+      accent: cellHasTd3Flag(cell, 1),
+      slide: cellHasTd3Flag(cell, 2),
       tie: isTie,
-      mute: (cell.flag1 === 3 || cell.flag2 === 3),    // TT-303 mute flag
-      hammer: (cell.flag1 === 4 || cell.flag2 === 4),  // TT-303 hammer flag
+      mute: cellHasTd3Flag(cell, 3),    // TT-303 mute flag
+      hammer: cellHasTd3Flag(cell, 4),  // TT-303 hammer flag
       velocity: cell.volume ?? 100, // Convert volume (0-64) to velocity (0-127) - or use as-is if already MIDI velocity
     });
   }
@@ -171,16 +172,11 @@ export function gridToTrackerCells(pattern: GridPattern, instrumentId: number = 
     const volumeValue = hasNote ? Math.round((step.velocity / 127) * 64) : 0;
     const volume = hasNote ? 0x10 + volumeValue : 0;
 
-    // Encode flags: 1=accent, 2=slide, 3=mute, 4=hammer
-    // Use flag1 for accent/mute, flag2 for slide/hammer
-    let flag1: number | undefined = undefined;
-    let flag2: number | undefined = undefined;
-
-    if (step.accent) flag1 = 1;
-    else if (step.mute) flag1 = 3;
-
-    if (step.slide) flag2 = 2;
-    else if (step.hammer) flag2 = 4;
+    // Encode flags 1=accent, 2=slide, 3=mute, 4=hammer, one column each (flag1..flag4)
+    const flag1 = step.accent ? 1 : undefined;
+    const flag2 = step.slide ? 2 : undefined;
+    const flag3 = step.mute ? 3 : undefined;
+    const flag4 = step.hammer ? 4 : undefined;
 
     return {
       note,
@@ -192,6 +188,8 @@ export function gridToTrackerCells(pattern: GridPattern, instrumentId: number = 
       eff2: 0,
       flag1,
       flag2,
+      flag3,
+      flag4,
     };
   });
 }
@@ -256,8 +254,7 @@ export function useGridPattern(channelIndex: number) {
   const toggleAccent = useCallback(
     (stepIndex: number) => {
       if (stepIndex < 0 || stepIndex >= cells.length) return;
-      const current = (cells[stepIndex]?.flag1 === 1 || cells[stepIndex]?.flag2 === 1);
-      setCell(channelIndex, stepIndex, { flag1: current ? 0 : 1 });
+      setCell(channelIndex, stepIndex, td3FlagToggle(cells[stepIndex], 1, 'flag1'));
     },
     [channelIndex, cells, setCell]
   );
@@ -266,8 +263,7 @@ export function useGridPattern(channelIndex: number) {
   const toggleSlide = useCallback(
     (stepIndex: number) => {
       if (stepIndex < 0 || stepIndex >= cells.length) return;
-      const current = (cells[stepIndex]?.flag1 === 2 || cells[stepIndex]?.flag2 === 2);
-      setCell(channelIndex, stepIndex, { flag2: current ? 0 : 2 });
+      setCell(channelIndex, stepIndex, td3FlagToggle(cells[stepIndex], 2, 'flag2'));
     },
     [channelIndex, cells, setCell]
   );
@@ -298,7 +294,7 @@ export function useGridPattern(channelIndex: number) {
   const clearStep = useCallback(
     (stepIndex: number) => {
       if (stepIndex < 0 || stepIndex >= maxSteps) return;
-      setCell(channelIndex, stepIndex, { note: 0, flag1: 0, flag2: 0 }); // 0 = empty cell
+      setCell(channelIndex, stepIndex, { note: 0, flag1: 0, flag2: 0, flag3: 0, flag4: 0 }); // 0 = empty cell
     },
     [channelIndex, setCell, maxSteps]
   );
@@ -306,7 +302,7 @@ export function useGridPattern(channelIndex: number) {
   // Clear all steps
   const clearAll = useCallback(() => {
     for (let i = 0; i < maxSteps; i++) {
-      setCell(channelIndex, i, { note: 0, flag1: 0, flag2: 0 }); // 0 = empty cell
+      setCell(channelIndex, i, { note: 0, flag1: 0, flag2: 0, flag3: 0, flag4: 0 }); // 0 = empty cell
     }
   }, [channelIndex, setCell, maxSteps]);
 
@@ -324,9 +320,7 @@ export function useGridPattern(channelIndex: number) {
   const toggleMute = useCallback(
     (stepIndex: number) => {
       if (stepIndex < 0 || stepIndex >= cells.length) return;
-      const current = (cells[stepIndex]?.flag1 === 3 || cells[stepIndex]?.flag2 === 3);
-      // Mute uses flag1=3, clear accent if setting mute
-      setCell(channelIndex, stepIndex, { flag1: current ? 0 : 3 });
+      setCell(channelIndex, stepIndex, td3FlagToggle(cells[stepIndex], 3, 'flag3'));
     },
     [channelIndex, cells, setCell]
   );
@@ -335,9 +329,7 @@ export function useGridPattern(channelIndex: number) {
   const toggleHammer = useCallback(
     (stepIndex: number) => {
       if (stepIndex < 0 || stepIndex >= cells.length) return;
-      const current = (cells[stepIndex]?.flag1 === 4 || cells[stepIndex]?.flag2 === 4);
-      // Hammer uses flag2=4, clear slide if setting hammer
-      setCell(channelIndex, stepIndex, { flag2: current ? 0 : 4 });
+      setCell(channelIndex, stepIndex, td3FlagToggle(cells[stepIndex], 4, 'flag4'));
     },
     [channelIndex, cells, setCell]
   );

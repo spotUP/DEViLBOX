@@ -39,7 +39,7 @@ import {
 
 // Define column order for range selection
 const COLUMN_ORDER: CursorPosition['columnType'][] = [
-  'note', 'instrument', 'volume', 'effTyp', 'effTyp2', 'flag1', 'flag2', 'probability', 'ornament'
+  'note', 'instrument', 'volume', 'effTyp', 'effTyp2', 'flag1', 'flag2', 'flag3', 'flag4', 'probability', 'ornament'
 ];
 
 // Map column types to their digit count (the effect TYPE's count depends on the channel: digitCount)
@@ -55,6 +55,8 @@ const DIGIT_COUNTS: Record<string, number> = {
   probability: 2,
   flag1: 1,
   flag2: 1,
+  flag3: 1,
+  flag4: 1,
 };
 
 /** Digits of a column in a channel: the effect type has 1 (tracker glyph) or 2 (Furnace code). */
@@ -163,6 +165,8 @@ export function channelColumns(pattern: CursorPattern, channelIndex: number): Ch
   if (vis.effect2 && effectCols >= 2) { cols.push({ type: 'effTyp2', nci: 0 }); cols.push({ type: 'effParam2', nci: 0 }); }
   if (vis.flag1) cols.push({ type: 'flag1', nci: 0 });
   if (vis.flag2) cols.push({ type: 'flag2', nci: 0 });
+  if (vis.flag3) cols.push({ type: 'flag3', nci: 0 });
+  if (vis.flag4) cols.push({ type: 'flag4', nci: 0 });
   if (vis.probability) cols.push({ type: 'probability', nci: 0 });
   if (channel?.rows[0]?.ornament !== undefined) cols.push({ type: 'ornament', nci: 0 });
   return cols;
@@ -509,7 +513,7 @@ export const useCursorStore = create<CursorStore>()((set, get) => ({
         startChannel: channelIndex, endChannel: channelIndex,
         startRow: 0, endRow: pattern.length - 1,
         startColumn: 'note', endColumn: 'probability',
-        columnTypes: ['note', 'instrument', 'volume', 'effTyp', 'effParam', 'effTyp2', 'effParam2', 'flag1', 'flag2', 'probability'],
+        columnTypes: ['note', 'instrument', 'volume', 'effTyp', 'effParam', 'effTyp2', 'effParam2', 'flag1', 'flag2', 'flag3', 'flag4', 'probability'],
       },
     });
   },
@@ -522,7 +526,7 @@ export const useCursorStore = create<CursorStore>()((set, get) => ({
         startChannel: 0, endChannel: pattern.channels.length - 1,
         startRow: 0, endRow: pattern.length - 1,
         startColumn: 'note', endColumn: 'probability',
-        columnTypes: ['note', 'instrument', 'volume', 'effTyp', 'effParam', 'effTyp2', 'effParam2', 'flag1', 'flag2', 'probability'],
+        columnTypes: ['note', 'instrument', 'volume', 'effTyp', 'effParam', 'effTyp2', 'effParam2', 'flag1', 'flag2', 'flag3', 'flag4', 'probability'],
       },
     });
   },

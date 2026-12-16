@@ -1700,7 +1700,7 @@ export class TrackerReplayer {
     if (!this.song) return;
 
     // TB-303 flag columns: 0=none, 1=accent, 2=slide, 3=mute, 4=hammer
-    const { accent, slide, mute, hammer } = td3StepFlags(row.flag1, row.flag2);
+    const { accent, slide, mute, hammer } = td3StepFlags(row.flag1, row.flag2, row.flag3, row.flag4);
 
     // Mute: silence this channel (TT-303 extension)
     if (mute) {

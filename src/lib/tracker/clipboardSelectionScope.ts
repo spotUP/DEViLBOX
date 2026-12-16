@@ -17,10 +17,10 @@ type ColumnType = CursorPosition['columnType'];
 /**
  * A selection spanning MORE than this many distinct columns is treated as a
  * full-cell selection. The value is the count of individually-selectable
- * columns (note, instrument, volume, effTyp/effParam, effTyp2/effParam2, flag1,
- * flag2) — a span wider than that means the user selected the entire cell.
+ * columns (note, instrument, volume, effTyp/effParam, effTyp2/effParam2, flag1..flag4)
+ * — a span wider than that means the user selected the entire cell.
  */
-export const SPARSE_COLUMN_LIMIT = 8;
+export const SPARSE_COLUMN_LIMIT = 10;
 
 /**
  * True when the selection should copy/paste the entire cell rather than a

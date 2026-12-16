@@ -16,6 +16,7 @@ import { Users, Lock } from 'lucide-react';
 import { effectCellWidth } from '@/lib/tracker/effectNotation';
 import { useSongCapabilities } from '@/hooks/useSongCapabilities';
 import { formatColumnVisibility, formatEffectColumns } from '@/lib/formats/songCapabilities';
+import { td3FlagBlockWidth } from '@engine/td3Step';
 
 const LINE_NUMBER_WIDTH = 40;
 const CHAR_WIDTH = 10;
@@ -55,7 +56,7 @@ export const RemotePatternView: React.FC = () => {
   const { channelWidths, totalChannelsWidth } = useMemo(() => {
     if (!pattern) return { channelWidths: [] as number[], totalChannelsWidth: 0 };
     const noteWidth = CHAR_WIDTH * 3 + 4;
-    const showAcid = columnVisibility.flag1 || columnVisibility.flag2;
+    const showAcid = columnVisibility.flag1 || columnVisibility.flag2 || columnVisibility.flag3 || columnVisibility.flag4;
     const showProb = columnVisibility.probability;
     const widths: number[] = [];
     let total = 0;
@@ -69,7 +70,7 @@ export const RemotePatternView: React.FC = () => {
         const effectCols = formatEffectColumns(channel?.channelMeta?.effectCols, caps.ui);
         const effectWidth = effectCols * effectCellWidth(CHAR_WIDTH, channel?.channelMeta?.effectNotation);
         const paramWidth = (showVolume ? CHAR_WIDTH * 4 + 8 : CHAR_WIDTH * 2 + 4) + effectWidth
-          + (showAcid ? CHAR_WIDTH * 2 + 8 : 0)
+          + (showAcid ? td3FlagBlockWidth(CHAR_WIDTH) : 0)
           + (showProb ? CHAR_WIDTH * 2 + 4 : 0);
         const w = noteWidth + paramWidth + 60;
         widths.push(w);

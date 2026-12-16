@@ -4,6 +4,7 @@
  */
 
 import type { Pattern, TrackerCell } from '@typedefs/tracker';
+import { cellHasTd3Flag } from '@engine/td3Step';
 
 interface Db303Step {
   index: number;
@@ -117,8 +118,11 @@ export function parseDb303Pattern(xmlString: string, patternName: string = 'DB30
         effTyp2: 0,
         eff2: 0,
         // DB303 flags: 1=accent, 2=slide, 3=mute, 4=hammer
-        flag1: step.accent ? 1 : (step.mute ? 3 : (step.hammer ? 4 : undefined)),
-        flag2: step.slide ? 2 : (step.hammer && !step.accent && !step.mute ? 4 : undefined),
+        // One column per command, so every combination survives.
+        flag1: step.accent ? 1 : undefined,
+        flag2: step.slide ? 2 : undefined,
+        flag3: step.mute ? 3 : undefined,
+        flag4: step.hammer ? 4 : undefined,
       });
     } else {
       // Empty step
@@ -200,10 +204,10 @@ export function convertToDb303Pattern(
 
     const hasNote = cell.note > 0 && cell.note <= 96;
     const gate = hasNote;
-    const accent = (cell.flag1 === 1 || cell.flag2 === 1);
-    const slide = (cell.flag1 === 2 || cell.flag2 === 2);
-    const mute = (cell.flag1 === 3 || cell.flag2 === 3);
-    const hammer = (cell.flag1 === 4 || cell.flag2 === 4);
+    const accent = cellHasTd3Flag(cell, 1);
+    const slide = cellHasTd3Flag(cell, 2);
+    const mute = cellHasTd3Flag(cell, 3);
+    const hammer = cellHasTd3Flag(cell, 4);
 
     let key = 0;
     let octave = 0;

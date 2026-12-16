@@ -736,7 +736,7 @@ export const TOUR_SCRIPT: TourStep[] = [
 
       // Show accent/slide columns
       const { useEditorStore } = await import('@/stores/useEditorStore');
-      useEditorStore.getState().setColumnVisibility({ flag1: true, flag2: true });
+      useEditorStore.getState().setColumnVisibility({ flag1: true, flag2: true, flag3: true, flag4: true });
     },
     postDelay: 1500,
   },

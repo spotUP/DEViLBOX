@@ -31,6 +31,7 @@ import type {
 } from '../engine/renderer/worker-types';
 import { createWorkerFrameLoop } from './workerFrameLoop';
 import { loadThemeFonts, themeAtScale } from './themeFont';
+import { hasTd3FlagColumns, td3FlagBlockWidth, td3FlagColumnAt } from '@engine/td3Step';
 
 // Constants (must match PatternEditorCanvas.tsx)
 const ROW_HEIGHT   = 24;
@@ -60,7 +61,7 @@ let ui: UIStateSnapshot = {
   useHex: true,
   blankEmpty: false,
   showGhostPatterns: false,
-  columnVisibility: { flag1: false, flag2: false, probability: false },
+  columnVisibility: { flag1: false, flag2: false, flag3: false, flag4: false, probability: false },
   trackerVisualBg: false,
   recordMode: false,
   rowHeight: 24,
@@ -415,14 +416,14 @@ function hitTest(
   if (localX >= noteWidth + 4) {
     const xInParams = localX - (noteWidth + 8);
     const cell = pattern.channels[channelIndex]?.rows[0];
-    const hasAcid = cell?.flag1 !== undefined || cell?.flag2 !== undefined;
+    const hasAcid = hasTd3FlagColumns(cell);
 
     if (xInParams < CHAR_WIDTH * 2 + 4) columnType = 'instrument';
     else if (xInParams < CHAR_WIDTH * 4 + 8) columnType = 'volume';
     else if (xInParams < CHAR_WIDTH * 7 + 12) columnType = 'effTyp';
     else if (xInParams < CHAR_WIDTH * 10 + 16) columnType = 'effTyp2';
-    else if (hasAcid && xInParams < CHAR_WIDTH * 12 + 24) {
-      columnType = xInParams < CHAR_WIDTH * 11 + 20 ? 'flag1' : 'flag2';
+    else if (hasAcid && xInParams < CHAR_WIDTH * 10 + 16 + td3FlagBlockWidth(CHAR_WIDTH)) {
+      columnType = td3FlagColumnAt(xInParams - (CHAR_WIDTH * 10 + 16), CHAR_WIDTH);
     } else {
       columnType = 'probability';
     }

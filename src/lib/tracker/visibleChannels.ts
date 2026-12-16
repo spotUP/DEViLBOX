@@ -23,7 +23,7 @@ export const ALWAYS_SHOW_CHANNELS_UP_TO = 4;
 const NUMERIC_CELL_FIELDS: readonly (keyof TrackerCell)[] = [
   'note', 'instrument', 'volume', 'effTyp', 'eff', 'effTyp2', 'eff2',
   'effTyp3', 'eff3', 'effTyp4', 'eff4', 'effTyp5', 'eff5', 'effTyp6', 'eff6', 'effTyp7', 'eff7', 'effTyp8', 'eff8',
-  'flag1', 'flag2', 'cutoff', 'resonance', 'envMod', 'pan', 'probability',
+  'flag1', 'flag2', 'flag3', 'flag4', 'cutoff', 'resonance', 'envMod', 'pan', 'probability',
 ];
 
 export function cellHasData(cell: TrackerCell | undefined): boolean {

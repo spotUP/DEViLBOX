@@ -100,6 +100,8 @@ export function copySelectionHelper(
         }
         if (columnTypes.includes('flag1')) sparseCell.flag1 = sourceCell.flag1;
         if (columnTypes.includes('flag2')) sparseCell.flag2 = sourceCell.flag2;
+        if (columnTypes.includes('flag3')) sparseCell.flag3 = sourceCell.flag3;
+        if (columnTypes.includes('flag4')) sparseCell.flag4 = sourceCell.flag4;
         if (columnTypes.includes('probability')) sparseCell.probability = sourceCell.probability;
         channelData.push(sparseCell);
       }
@@ -184,6 +186,14 @@ export function cutSelectionHelper(
           sparseCell.flag2 = cell.flag2;
           cell.flag2 = undefined;
         }
+        if (columnTypes.includes('flag3')) {
+          sparseCell.flag3 = cell.flag3;
+          cell.flag3 = undefined;
+        }
+        if (columnTypes.includes('flag4')) {
+          sparseCell.flag4 = cell.flag4;
+          cell.flag4 = undefined;
+        }
         if (columnTypes.includes('probability')) {
           sparseCell.probability = cell.probability;
           cell.probability = undefined;
@@ -256,10 +266,14 @@ export function pasteHelper(
       if (isSparse) {
         if (columnTypes!.includes('flag1')) targetCell.flag1 = sourceCell.flag1;
         if (columnTypes!.includes('flag2')) targetCell.flag2 = sourceCell.flag2;
+        if (columnTypes!.includes('flag3')) targetCell.flag3 = sourceCell.flag3;
+        if (columnTypes!.includes('flag4')) targetCell.flag4 = sourceCell.flag4;
         if (columnTypes!.includes('probability')) targetCell.probability = sourceCell.probability;
       } else {
         if (sourceCell.flag1 !== undefined) targetCell.flag1 = sourceCell.flag1;
         if (sourceCell.flag2 !== undefined) targetCell.flag2 = sourceCell.flag2;
+        if (sourceCell.flag3 !== undefined) targetCell.flag3 = sourceCell.flag3;
+        if (sourceCell.flag4 !== undefined) targetCell.flag4 = sourceCell.flag4;
         if (sourceCell.probability !== undefined) targetCell.probability = sourceCell.probability;
       }
     }
@@ -454,6 +468,8 @@ export function pastePushForwardHelper(
       targetCell.eff2 = 0;
       targetCell.flag1 = 0;
       targetCell.flag2 = 0;
+      targetCell.flag3 = 0;
+      targetCell.flag4 = 0;
       targetCell.probability = 0;
 
       if (hasMaskBit(pasteMask, MASK_NOTE)) {
@@ -461,6 +477,8 @@ export function pastePushForwardHelper(
         copyExtraField(targetCell, sourceCell, 'note');
         targetCell.flag1 = sourceCell.flag1 ?? 0;
         targetCell.flag2 = sourceCell.flag2 ?? 0;
+        targetCell.flag3 = sourceCell.flag3 ?? 0;
+        targetCell.flag4 = sourceCell.flag4 ?? 0;
         targetCell.probability = sourceCell.probability ?? 0;
       }
       if (hasMaskBit(pasteMask, MASK_INSTRUMENT)) {

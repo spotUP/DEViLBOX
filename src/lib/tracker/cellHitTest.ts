@@ -20,6 +20,7 @@
  */
 import { noteColGroupWidth } from './caretGeometry';
 import { effectCellWidth, effectTypeDigits, type EffectNotation } from './effectNotation';
+import { td3FlagBlockWidth, td3FlagColumnAt } from '@engine/td3Step';
 
 export type CellColumnType =
   | 'note'
@@ -31,6 +32,8 @@ export type CellColumnType =
   | 'effParam2'
   | 'flag1'
   | 'flag2'
+  | 'flag3'
+  | 'flag4'
   | 'probability'
   | 'ornament';
 
@@ -109,11 +112,10 @@ export function resolveCellColumn(input: CellHitInput): CellHit {
       : { columnType: 'effParam2', noteColumnIndex: 0, digitIndex: paramDigit, effectColumnIndex: effCol };
   }
 
-  if (input.hasAcid && xInParams < effectsWidth + CW * 2 + 8) {
-    const onFirst = xInParams < effectsWidth + CW + 4;
-    return { columnType: onFirst ? 'flag1' : 'flag2', noteColumnIndex: 0, digitIndex: 0 };
+  if (input.hasAcid && xInParams < effectsWidth + td3FlagBlockWidth(CW)) {
+    return { columnType: td3FlagColumnAt(xInParams - effectsWidth, CW), noteColumnIndex: 0, digitIndex: 0 };
   }
-  const ornStart = effectsWidth + (input.hasAcid ? CW * 2 + 8 : 0) + (input.hasProb ? CW * 2 + 4 : 0);
+  const ornStart = effectsWidth + (input.hasAcid ? td3FlagBlockWidth(CW) : 0) + (input.hasProb ? CW * 2 + 4 : 0);
   if (input.hasOrn && xInParams >= ornStart) {
     return { columnType: 'ornament', noteColumnIndex: 0, digitIndex: 0 };
   }

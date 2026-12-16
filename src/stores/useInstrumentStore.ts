@@ -540,8 +540,8 @@ export const useInstrumentStore = create<InstrumentStore>()(
       if (inst.synthType === 'TB303' || inst.synthType === 'Buzz3o3' || inst.gtUltra?.sid303) {
         import('./useEditorStore').then(({ useEditorStore }) => {
           const vis = useEditorStore.getState().columnVisibility;
-          if (!vis.flag1 || !vis.flag2) {
-            useEditorStore.getState().setColumnVisibility({ flag1: true, flag2: true });
+          if (!vis.flag1 || !vis.flag2 || !vis.flag3 || !vis.flag4) {
+            useEditorStore.getState().setColumnVisibility({ flag1: true, flag2: true, flag3: true, flag4: true });
           }
         }).catch(() => { /* ignore if store not ready */ });
       }
