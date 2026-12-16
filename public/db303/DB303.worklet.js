@@ -268,6 +268,13 @@ class DB303Processor extends AudioWorkletProcessor {
     this.lastHeapBuffer = null;
     this.currentNote = -1; // Track currently held note for slide logic
     this.slideNotes = new Set(); // Track orphaned notes from slide sequences
+    // Tracker pitch effects: the binary has no pitch-bend export. A bend keys the nearest semitone legato with
+    // slide time 0 (instant, no envelope retrigger); the next sequencer note restores the user's slide time.
+    this.baseNote = -1;      // note the sequencer played; bends are relative to it
+    this.baseVelocity = 100;
+    this.bent = false;
+    this.userSlideTime = 0.5;
+    this.warnedMissing = new Set();
     this.pendingMessages = []; // Queue messages received before WASM init completes
     this.initializing = false;
     this.eventQueue = []; // Queue for sample-accurate events
@@ -326,6 +333,10 @@ class DB303Processor extends AudioWorkletProcessor {
     // Drive-stage params live in the worklet (not WASM) — handle them before
     // any init queueing so they are never lost while WASM loads.
     if (data.type === 'setParameter') {
+      if (data.paramId === 'slideTime') {
+        this.userSlideTime = parseFloat(data.value);
+        if (this.bent) return; // applied when the bend ends, so bends stay instant
+      }
       if (data.paramId === 'overdrive') {
         this.drive.amount = Math.max(0, Math.min(1, parseFloat(data.value) || 0));
         return;
@@ -539,19 +550,13 @@ class DB303Processor extends AudioWorkletProcessor {
         }
         break;
       case 'controlChange':
-        if (this.synth) {
-          this.synth.controlChange(data.cc, data.value);
-        }
+        this.callOptional('controlChange', data.cc, data.value);
         break;
       case 'pitchBend':
-        if (this.synth) {
-          this.synth.pitchBend(data.value);
-        }
+        if (this.synth) this.bendPitch(parseFloat(data.value));
         break;
       case 'programChange':
-        if (this.synth) {
-          this.synth.programChange(data.program);
-        }
+        this.callOptional('programChange', data.program);
         break;
       case 'getDiagnostics':
         if (this.synth) {
@@ -597,11 +602,48 @@ class DB303Processor extends AudioWorkletProcessor {
     }
   }
 
+  /** Call a WASM method the binary may not export; warn once instead of throwing. */
+  callOptional(name, ...args) {
+    if (!this.synth) return;
+    if (typeof this.synth[name] === 'function') { this.synth[name](...args); return; }
+    if (!this.warnedMissing.has(name)) {
+      this.warnedMissing.add(name);
+      console.warn('[DB303] WASM has no ' + name + '; message ignored');
+    }
+  }
+
+  /** Sound the held note `semitones` away from the sequencer's note (tracker portamento, vibrato, arpeggio). */
+  bendPitch(semitones) {
+    if (this.currentNote < 0 || this.baseNote < 0 || !Number.isFinite(semitones)) return;
+    if (!this.bent && semitones === 0 && this.currentNote === this.baseNote) return;
+    const target = this.baseNote + semitones;
+    // shortcut: whole semitones only, so vibrato shallower than half a semitone is inaudible. The binary
+    // latches setTuning only on a fresh (envelope-retriggering) note, never on a held or legato key
+    // (measured), so fractional pitch is unreachable; upgrade when a DB303 build exports a pitch-bend input.
+    const note = Math.max(0, Math.min(127, Math.round(target)));
+    if (note === this.currentNote) return; // the engine ignores a legato key of the held note
+    this.synth.setSlideTime(0);
+    this.bent = true;
+    this.synth.noteOn(note, this.baseVelocity);
+    this.synth.noteOff(this.currentNote); // legato key first, then drop the old key so the note stack holds one note
+    this.currentNote = note;
+  }
+
+  /** End a bend: the user's slide time applies again from the next keyed note. */
+  endBend() {
+    if (!this.bent) return;
+    this.synth.setSlideTime(this.userSlideTime);
+    this.bent = false;
+  }
+
   processEvent(data) {
     if (!this.synth) return;
 
     switch (data.type) {
       case 'noteOn':
+        this.endBend();
+        this.baseNote = data.note;
+        this.baseVelocity = data.velocity;
         if (!data.slide && this.currentNote >= 0) {
           if (DEBUG_NOTE_EVENTS) console.log('[DB303] TRIGGER: noteOff(' + this.currentNote + ') then noteOn(' + data.note + ') vel=' + data.velocity + ' at ' + currentTime.toFixed(3));
           // Use noteOff (NOT allNotesOff) to allow proper envelope release.
@@ -630,9 +672,11 @@ class DB303Processor extends AudioWorkletProcessor {
         this.currentNote = data.note;
         break;
       case 'noteOff':
-        if (data.note > 0 && data.note === this.currentNote) {
+        // A bent note sounds as another key than the one the sequencer releases.
+        if (data.note > 0 && this.currentNote >= 0 && (data.note === this.currentNote || data.note === this.baseNote)) {
           if (DEBUG_NOTE_EVENTS) console.log('[DB303] RELEASE: noteOff(' + data.note + ') at ' + currentTime.toFixed(3));
-          this.synth.noteOff(data.note);
+          this.synth.noteOff(this.currentNote);
+          for (const orphan of this.slideNotes) if (orphan !== this.currentNote) this.synth.noteOff(orphan);
           this.currentNote = -1;
           this.slideNotes.clear();
         }

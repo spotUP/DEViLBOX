@@ -512,8 +512,9 @@ export class DB303Synth implements DevilboxSynth {
 
   /**
    * Set oscillator frequency in Hz for tracker effect commands (portamento, vibrato, arpeggio).
-   * Converts the target frequency to a semitone offset from the current note and sends
-   * pitchBend to the WASM engine, which applies it as a frequency multiplier.
+   * Converts the target frequency to a semitone offset from the current note and posts it as
+   * pitchBend. DB303.wasm has no pitch-bend export: the worklet keys the nearest semitone legato
+   * with slide time 0 (whole-semitone steps; see bendPitch in DB303.worklet.js).
    */
   setFrequency(hz: number, _rampTime?: number): void {
     if (!this.workletNode || this._disposed || hz <= 0) return;
