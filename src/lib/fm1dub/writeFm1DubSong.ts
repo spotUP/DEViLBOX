@@ -32,7 +32,8 @@
  * engine before the row's notes. The Song params (index.songFirst on) are the engine's song terms as knobs:
  * - Song Cutoff (song_co, the intro's filter opening) and Song Throw (a stab thrown into the echo, per stab: the
  *   machine's own throws and the outro's) and Song Throw Level (ours: the throw's echo scaled, written at
- *   FM1DUB_THROW_LEVEL so a throw lands ~6 dB over an unthrown stab, not the firmware's 9-13) on the chord channels.
+ *   the piece's FM1DUB_THROW_LEVEL so a throw lands ~+2.5 dB over an unthrown stab, not the firmware's 9-13) on the
+ *   chord channels.
  * - Song Noise Echo (song_nthr, the outro's noise into the echo) on the Noise channel.
  * - Song Echo Send (song_wet), Song Arc and Song Arc Depth (arc and its depth sl_ds: the chord filter, reverb send,
  *   cloud density, echo colour, wow) on every channel.
@@ -77,8 +78,12 @@ const ALL_LANES = LANES.map((_, l) => l);
  * arc depth, throw; below 0 a glide's knob) */
 const paramLanes = (song: number): readonly number[] =>
   song === 0 || song === 5 || song === 6 ? [LANE.chord] : song === 2 ? [LANE.noise] : ALL_LANES;
-/** The generator's Song Throw Level (hundredths of the firmware's throw; 100 = the firmware) */
-export const FM1DUB_THROW_LEVEL = 40;
+/** The generator's Song Throw Level per piece (hundredths of the firmware's throw; 100 = the firmware): each puts the
+ * main section's thrown stabs a median +2.5..+2.8 dB over its unthrown ones (offline, seeds 1-3 per piece, chord voice,
+ * 16-row peak; thoughts/shared/research/2026-12-16-dub1-throw-level.md). Piece 1's throw rises much faster with level. */
+export const FM1DUB_THROW_LEVEL: readonly number[] = [55, 18, 60, 40];
+/** Level for a piece past the table (none yet: the firmware has four) */
+const THROW_LEVEL_FALLBACK = 40;
 const EFFECT_E = 0xe;
 const NOTE_DELAY = 0xd0;
 
@@ -160,9 +165,9 @@ export function fm1DubSongToTracker(data: Fm1DubWasmData, piece: number, song: F
     m[row] = value;
   };
   const throwParam = data.index.songFirst + 5;
-  // Song Throw Level (songFirst + 6, ours): the firmware's throw peaks 9-13 dB over an unthrown stab; 40 puts it ~6 dB
-  // over (offline, piece 1 seed 11, chord voice, 16-row peak). One lane point, editable like the Throw lane.
-  move(data.index.songFirst + 6, 0, FM1DUB_THROW_LEVEL);
+  // Song Throw Level (songFirst + 6, ours): the firmware's throw peaks 9-13 dB over an unthrown stab; the piece's level
+  // puts it ~+2.5 dB over. One lane point, editable like the Throw lane.
+  move(data.index.songFirst + 6, 0, FM1DUB_THROW_LEVEL[piece] ?? THROW_LEVEL_FALLBACK);
   for (const e of events) {
     const row = nearest(e.time);
     switch (e.kind) {

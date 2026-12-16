@@ -11,7 +11,7 @@ const data = {
     { name: 'Song Arc Depth', min: -1, max: 200, def: -1 }, { name: 'Song Throw', min: 0, max: 1, def: 0 },
     { name: 'Song Throw Level', min: 0, max: 100, def: 100 }],
   paramText: () => '', generate: async () => ({ events: [], frames: 0 }),
-  pieces: [{ name: 'Test', params: [120, 10, 0, 100, 0, 0, -1, 0, 100], pool: 0 }],
+  pieces: [0, 1].map(() => ({ name: 'Test', params: [120, 10, 0, 100, 0, 0, -1, 0, 100], pool: 0 })),
   index: { tempo: 0, root: 0, mode: 0, songMode: 0, intro: 0, main: 0, outro: 0, chordCutoff: 1, songFirst: 2 },
 } as unknown as Fm1DubWasmData;
 const ev = (time: number, kind: number, note: number, vel: number, arg = 0): Fm1DubEvent => ({ time, kind, note, vel, arg });
@@ -107,11 +107,20 @@ describe('fm1DubSongToTracker', () => {
     expect(of(7)[0]!.points).toEqual([{ row: 0, value: 0 }, { row: 2, value: 1 }, { row: 6, value: 0 }]);
     expect(of(4).map((c) => c.channelIndex)).toEqual([11]);
     expect(of(4)[0]!.points).toEqual([{ row: 0, value: 0 }, { row: 40, value: 0.5 }]);
-    // the tamed throw: Song Throw Level at FM1DUB_THROW_LEVEL (under the firmware's 100) on the chord channel only
-    expect(FM1DUB_THROW_LEVEL).toBeGreaterThan(0);
-    expect(FM1DUB_THROW_LEVEL).toBeLessThan(100);
+    // the tamed throw: Song Throw Level at the piece's FM1DUB_THROW_LEVEL (under the firmware's 100), chord channel only
     expect(of(8).map((c) => c.channelIndex)).toEqual([0]);
-    expect(of(8)[0]!.points).toEqual([{ row: 0, value: FM1DUB_THROW_LEVEL / 100 }]);
+    expect(of(8)[0]!.points).toEqual([{ row: 0, value: FM1DUB_THROW_LEVEL[0]! / 100 }]);
+  });
+
+  it('writes each piece its own Song Throw Level', () => {
+    expect(FM1DUB_THROW_LEVEL).toHaveLength(4);
+    for (const l of FM1DUB_THROW_LEVEL) { expect(l).toBeGreaterThan(0); expect(l).toBeLessThan(100); }
+    // piece 1 throws far louder per level step than the others, so it gets the lowest level
+    expect(FM1DUB_THROW_LEVEL[1]).toBeLessThan(Math.min(FM1DUB_THROW_LEVEL[0]!, FM1DUB_THROW_LEVEL[2]!, FM1DUB_THROW_LEVEL[3]!));
+    const song = fm1DubSongToTracker(data, 1, { frames: 64 * ROW, events: [] }, 't');
+    const lane = (song.extras?.automation ?? []).filter((c) => c.parameter === 'fm1dub.8');
+    expect(lane.map((c) => c.channelIndex)).toEqual([0]);
+    expect(lane[0]!.points).toEqual([{ row: 0, value: FM1DUB_THROW_LEVEL[1]! / 100 }]);
   });
 
   it('writes a fader move during a held note as a volume cell, and none past the note\'s OFF', () => {
