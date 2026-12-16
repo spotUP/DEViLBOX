@@ -82,7 +82,7 @@ export function playPattern(): boolean {
 
 /**
  * Play song from the current order position, at the cursor row.
- * If already playing, instantly restarts from the beginning.
+ * If already playing, instantly restarts at row 0 of the current order position.
  */
 export function playSong(): boolean {
   const replayer = getTrackerReplayer();
@@ -95,8 +95,8 @@ export function playSong(): boolean {
       store.stop();
       getToneEngine().stop();
     } else {
-      // Restart from song beginning — position 0, row 0
-      replayer.forcePosition(0, 0);
+      // Restart at row 0 of the current order position (not the cursor row, not position 0)
+      replayer.forcePosition(useTrackerStore.getState().currentPositionIndex, 0);
       return true;
     }
   }
