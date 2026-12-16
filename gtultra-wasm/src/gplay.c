@@ -200,6 +200,13 @@ void playtestnote(int note, int ins, int chnnum, GTOBJECT *gt)
 		}
 	}
 
+	/* a retrigger after a jam slide is a fresh note, not another portamento */
+	if (gt->chn[c2].jamSlide)
+	{
+		gt->chn[c2].jamSlide = 0;
+		gt->chn[c2].newcommand = 0;
+		gt->chn[c2].newcmddata = 0;
+	}
 	gt->chn[c2].requestKeyOff = 0xff;
 	gt->chn[c2].releasePending = 0;
 	/* the held jam key owns the channel until key-up; the song's instrument comes back at its next row after that */
@@ -216,6 +223,29 @@ void playtestnote(int note, int ins, int chnnum, GTOBJECT *gt)
 		gt->chn[c2].tick = (instr[ins].gatetimer & 0x3f) + 1;
 		gt->chn[c2].gatetimer = instr[ins].gatetimer & 0x3f;
 	}
+}
+
+/* TD-3 legato for the jam: a key pressed while this channel's jam key is still held glides to the new note
+   (tone portamento at the instrument's speed-table row, the SID 303 set's slide speed) with no gate-off,
+   hard restart or ADSR/filter restart. Nothing held: a normal retrigger. Song rows are untouched.
+   shortcut: constant slide speed, not the constant-time per-interval speeds sid303Slides.ts writes for patterns. */
+void playtestnoteslide(int note, int ins, int chnnum, GTOBJECT *gt)
+{
+	int c2 = chnnum;
+	if (note < FIRSTNOTE || note > LASTNOTE || !gt->chn[c2].jamHeld || gt->chn[c2].releasePending ||
+		(gt->chn[c2].newnote && !gt->chn[c2].jamSlide))	/* held note not keyed yet: nothing to glide from */
+	{
+		playtestnote(note, ins, chnnum, gt);
+		return;
+	}
+	gt->chn[c2].jamSlide = 1;
+	gt->chn[c2].newcommand = CMD_TONEPORTA;
+	gt->chn[c2].newcmddata = instr[ins].ptr[STBL];
+	gt->chn[c2].instr = ins;
+	gt->chn[c2].newnote = note;
+	gt->chn[c2].requestKeyOff = 0xff;
+	if (gt->songinit == PLAY_STOPPED)
+		gt->chn[c2].tick = 1;	/* glide from the next frame */
 }
 
 void releasenote(int chnnum, GTOBJECT *gt)

@@ -55,7 +55,7 @@ export function td3Velocity(velocity: number, accent: boolean, accentThreshold: 
 
 /**
  * Every 303-class synth type whose triggerAttack takes the slide flag. TB303 covers the DB303 and JC303 engines.
- * The SID 303s are GoatTracker instruments (GTUltraSynth): their jam has no legato yet (survey 2026-12-16).
+ * The SID 303s are GoatTracker instruments (GTUltraSynth), legato per set slot: useNoteInput isLegatoInstrument.
  */
 const TD3_LEGATO_SYNTHS: ReadonlySet<string> = new Set(['TB303', 'Buzz3o3', 'Buzz3o3DF', 'ReRebirth303', 'Bass303', 'DfdAcid', 'MiniTone303']);
 

@@ -65,6 +65,7 @@ class GTUltraProcessor extends AudioWorkletProcessor {
           this._jamNoteOn = this.module.cwrap('gt_jam_note_on', null, ['number', 'number', 'number']);
           this._jamNoteOff = this.module.cwrap('gt_jam_note_off', null, ['number']);
           this._playTestNote = this.module.cwrap('gt_play_test_note', null, ['number', 'number', 'number']);
+          this._playTestNoteSlide = this.module.cwrap('gt_play_test_note_slide', null, ['number', 'number', 'number']);
           this._releaseNote = this.module.cwrap('gt_release_note', null, ['number']);
 
           // Pattern/song data access
@@ -657,6 +658,8 @@ class GTUltraProcessor extends AudioWorkletProcessor {
     if (!this.ready) return;
     if (ev.type === 'jamNoteOn' || ev.type === 'playTestNote') {
       if (ev.type === 'jamNoteOn') this._jamNoteOn(ev.channel, ev.note, ev.instrument);
+      // slide: TD-3 legato, the channel's held jam note glides to this one
+      else if (ev.slide) this._playTestNoteSlide(ev.channel, ev.note, ev.instrument);
       else this._playTestNote(ev.channel, ev.note, ev.instrument);
       this.jamHeld.add(ev.channel);
       this.jamActive = true;

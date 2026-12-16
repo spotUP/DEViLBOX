@@ -5,6 +5,11 @@
  */
 
 import { isTd3LegatoSynth } from '@engine/td3Step';
+import { sid303FirstSlot } from '@/lib/gtultra/sid303';
+
+/** 303 legato on the keyboard: the 303-class synths, and GoatTracker instruments that are a SID 303 set slot. */
+const isLegatoInstrument = (i: { id: number; synthType?: string } | undefined): boolean =>
+  isTd3LegatoSynth(i?.synthType) || (i?.synthType === 'GTUltraSynth' && sid303FirstSlot(i.id) !== undefined);
 import { columnPatchAt } from '@/lib/tracker/columnPatchAt';
 import { useCallback, useMemo, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
@@ -119,7 +124,7 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
 
       // TB-303 LEGATO DETECTION
       const hasHeldNotes = heldNotesRef.current.size > 0;
-      const slideActive = hasHeldNotes && isTd3LegatoSynth(instrument.synthType);
+      const slideActive = hasHeldNotes && isLegatoInstrument(instrument);
       const accent = shiftKey;
 
       const targetChannel = getTargetChannel();
@@ -158,7 +163,7 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
 
       const { midiPolyphonic } = useSettingsStore.getState();
       // 303 legato: the newest held key is the sounding note; releasing a key it slid from must not gate it off
-      const slidFrom = isTd3LegatoSynth(instrument?.synthType) && [...heldNotesRef.current.keys()].pop() !== key;
+      const slidFrom = isLegatoInstrument(instrument) && [...heldNotesRef.current.keys()].pop() !== key;
       if (slidFrom) {
         // the slid-to note keeps sounding
       } else if (midiPolyphonic && instrument) {

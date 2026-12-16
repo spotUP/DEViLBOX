@@ -75,6 +75,7 @@ typedef struct
   // Key released before its jam note keyed: release on the frame after the key-on
   unsigned char releasePending;
   unsigned char jamHeld;        /* a jam key holds this channel: the song's rows advance but do not play on it */
+  unsigned char jamSlide;       /* the jam note on this channel slid in (playtestnoteslide): a plain jam note clears the portamento */
   unsigned char jamRestoreInstr; /* song instrument + 1 to put back at the first row after the jam key-up, 0 = none */
 
 } CHN;
@@ -189,6 +190,7 @@ void initsongpos(int num, int playmode, int pattpos, GTOBJECT *gt);
 void stopsong(GTOBJECT *gt);
 void rewindsong(GTOBJECT *gt);
 void playtestnote(int note, int ins, int chnnum, GTOBJECT *gt);
+void playtestnoteslide(int note, int ins, int chnnum, GTOBJECT *gt);
 void releasenote(int chnnum, GTOBJECT *gt);
 void mutechannel(int chnnum, GTOBJECT *gt);
 int isplaying(GTOBJECT *gt);

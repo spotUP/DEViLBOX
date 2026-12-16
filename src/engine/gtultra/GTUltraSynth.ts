@@ -5,6 +5,10 @@ import { noteToMidi } from '@/utils/audio-context';
 
 // startGTUltraEngine reads the instrument store: loaded on demand so this synth (reached from InstrumentFactory) stays out of the store import cycle.
 const startGTUltraEngine = () => import('./startGTUltraEngine').then((m) => m.startGTUltraEngine());
+// sid303 reaches the instrument store too (gtDesignerAdapter): loaded on demand for the same reason, cached for the
+// key path. Until it lands (first key after load) a SID 303 key plays without legato or accent slot.
+let sid303FirstSlot: ((slot: number) => number | undefined) | undefined;
+const loadSid303 = () => { if (!sid303FirstSlot) void import('@/lib/gtultra/sid303').then((m) => { sid303FirstSlot = m.sid303FirstSlot; }); };
 
 /** GT note base offset — playroutine subtracts this to get the actual note index */
 const FIRSTNOTE = 0x60; // 96
@@ -38,6 +42,8 @@ export function withNibble(byte: number, shift: 0 | 4, value: number): number {
  */
 export class GTUltraSynth implements DevilboxSynth {
   readonly name = 'GTUltraSynth';
+  /** ToneEngine hands accent and slide to triggerAttack (Td3Voice): a SID 303 set plays them as a TD-3 does. */
+  readonly td3StepCommands = true as const;
   readonly output: GainNode;
 
   private _instrumentIndex = 1;
@@ -50,17 +56,28 @@ export class GTUltraSynth implements DevilboxSynth {
     const ctx = Tone.getContext().rawContext as AudioContext;
     this.output = ctx.createGain();
     this.output.gain.value = 0;
+    loadSid303();
   }
 
   setInstrumentIndex(idx: number): void {
     this._instrumentIndex = Math.max(1, Math.min(idx, 63));
   }
 
-  triggerAttack(note: string | number, time?: number, velocity?: number): void {
+  triggerAttack(note: string | number, time?: number, velocity?: number, accent = false, slide = false): void {
     const engine = useGTUltraStore.getState().engine;
     if (!engine) {
       // Standalone (no GoatTracker view open): start the engine, then play this key
-      void startGTUltraEngine().then((e) => { if (e) this.triggerAttack(note, undefined, velocity); });
+      void startGTUltraEngine().then((e) => { if (e) this.triggerAttack(note, undefined, velocity, accent); });
+      return;
+    }
+
+    // TD-3 over MIDI on a SID 303 set: accent plays the set's accent slot (+1 of a normal slot), a key pressed while
+    // another is held glides on the held note's channel (gt_play_test_note_slide: no gate-off, no new attack).
+    const first = sid303FirstSlot?.(this._instrumentIndex);
+    const instrument = first !== undefined && accent && (this._instrumentIndex - first) % 2 === 0 ? this._instrumentIndex + 1 : this._instrumentIndex;
+    // A legato key on any GT instrument reuses the held note's channel: the caller does not release that note.
+    if (slide && this._lastChannel >= 0) {
+      engine.jamNoteOn(this._lastChannel, toGTNote(note), instrument, time, first !== undefined);
       return;
     }
 
@@ -70,7 +87,7 @@ export class GTUltraSynth implements DevilboxSynth {
     this._lastChannel = channel;
 
     // The channel is chosen here, not in the worklet, so a queued noteOff hits the channel of its noteOn
-    engine.jamNoteOn(channel, toGTNote(note), this._instrumentIndex, time);
+    engine.jamNoteOn(channel, toGTNote(note), instrument, time);
   }
 
   triggerRelease(_note?: string | number, time?: number): void {

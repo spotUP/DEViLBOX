@@ -1399,6 +1399,15 @@ void gt_play_test_note(int channel, int note, int instrNum) {
     playtestnote(note, instrNum, channel, &gtObject);
 }
 
+/* Jam key pressed while the channel's jam key is still held: slide to it (TD-3 legato); otherwise a normal test note. */
+EMSCRIPTEN_KEEPALIVE
+void gt_play_test_note_slide(int channel, int note, int instrNum) {
+    if (gtObject.songinit == PLAY_STOP) {
+        playroutine(&gtObject);
+    }
+    playtestnoteslide(note, instrNum, channel, &gtObject);
+}
+
 EMSCRIPTEN_KEEPALIVE
 void gt_release_note(int channel) {
     releasenote(channel, &gtObject);

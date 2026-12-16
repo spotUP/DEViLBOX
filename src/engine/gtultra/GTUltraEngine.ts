@@ -304,8 +304,8 @@ export class GTUltraEngine {
    * instrument asks for one, and a fixed key-on latency. gt_jam_note_on only queued the note for the free-running
    * TICK0 (0-5 frames late) with no gate-off, so the same key sounded different on every press.
    */
-  jamNoteOn(channel: number, note: number, instrument: number, time?: number): void {
-    this.playTestNote(channel, note, instrument, time);
+  jamNoteOn(channel: number, note: number, instrument: number, time?: number, slide = false): void {
+    this.playTestNote(channel, note, instrument, time, slide);
   }
 
   jamNoteOff(channel: number, time?: number): void {
@@ -365,8 +365,9 @@ export class GTUltraEngine {
    * Play a test note with proper instrument init (works even when stopped).
    * With a time, the worklet keys it at that audio-clock frame.
    */
-  playTestNote(channel: number, note: number, instrument: number, time?: number): void {
-    this.post({ type: 'playTestNote', channel, note, instrument, time });
+  playTestNote(channel: number, note: number, instrument: number, time?: number, slide = false): void {
+    // slide: glide the channel's held jam note to this one (gt_play_test_note_slide), no new attack
+    this.post({ type: 'playTestNote', channel, note, instrument, time, slide });
   }
 
   /** Release a test note, at `time` on the audio clock when given. */
