@@ -77,6 +77,9 @@ class MusicLineProcessor extends AudioWorkletProcessor {
     this._previewPtr = 0;    // preview render buffer (stereo interleaved F32)
     this._previewFrames = 0; // size of _previewPtr in frames
 
+    this._outs = globalThis.DevilboxChannelOutputs ? new globalThis.DevilboxChannelOutputs() : null;
+    this._seeking = false;
+
     this.port.onmessage = (event) => {
       this.handleMessage(event.data);
     };
@@ -87,6 +90,7 @@ class MusicLineProcessor extends AudioWorkletProcessor {
   // --------------------------------------------------------------------------
 
   async handleMessage(data) {
+    if (this._outs && this._outs.handleMessage(data)) return;
     switch (data.type) {
       case 'init':
         await this.initWasm(data.wasmBinary, data.jsCode);
@@ -104,6 +108,14 @@ class MusicLineProcessor extends AudioWorkletProcessor {
         // Reset per-channel tracking
         if (this._prevChRows) this._prevChRows.fill(-1);
         if (this._prevChPos) this._prevChPos.fill(-1);
+        // Start-at-position: replay ahead silently through process(), so the resampler phase is exactly where
+        // playing from the top leaves it; reports and the channel stream are held back while seeking.
+        if (this._outs && this.songLoaded && this._outs.seekFrames > 0) {
+          const L = new Float32Array(128), R = new Float32Array(128);
+          this._seeking = true;
+          this._outs.discardSeek((n) => (this.process([], [[L.subarray(0, n), R.subarray(0, n)]]), this.playing ? n : 0), 128);
+          this._seeking = false;
+        }
         break;
 
       case 'pause':
@@ -565,7 +577,7 @@ class MusicLineProcessor extends AudioWorkletProcessor {
         const off = this._renderPtr >> 2;
         return this.wasm.HEAPF32.subarray(off, off + Math.max(framesWritten, 0) * 2);
       });
-      if (rendered > 0) this._writeChannelStream(rendered);
+      if (rendered > 0 && !this._seeking) this._writeChannelStream(rendered);
 
       if (framesWritten === 0 || this.wasm._ml_is_finished()) {
         // Song ended — emit event, stop playing, then fall through so the
@@ -599,7 +611,7 @@ class MusicLineProcessor extends AudioWorkletProcessor {
     // Report whenever ANY channel's row or position changes. This gives
     // tick-accurate updates for smooth per-channel scrolling instead of
     // jumping N rows at fixed poll intervals.
-    if (this.songLoaded) {
+    if (this.songLoaded && !this._seeking) {
       const numCh = this.numChannels || 0;
       let changed = false;
 

@@ -125,10 +125,13 @@ class MusicMakerProcessor extends AudioWorkletProcessor {
     // Sentinels a test reads: ticks run and events applied since load.
     this.ticksPlayed = 0;
     this.eventsApplied = 0;
+    this.framesPlayed = 0;      // frames rendered since load: the start-at-position seek subtracts them
+    this._outs = globalThis.DevilboxChannelOutputs ? new globalThis.DevilboxChannelOutputs() : null;
     this.port.onmessage = (e) => { void this.handleMessage(e.data); };
   }
 
   async handleMessage(d) {
+    if (this._outs && this._outs.handleMessage(d)) return;
     switch (d && d.type) {
       case 'init':
         if (d.sampleRate) this.outRate = d.sampleRate;
@@ -143,7 +146,17 @@ class MusicMakerProcessor extends AudioWorkletProcessor {
           this.port.postMessage({ type: 'error', message: String(err && err.message ? err.message : err) });
         }
         break;
-      case 'play': if (this.mod) this.playing = true; break;
+      case 'play':
+        if (!this.mod) break;
+        this.playing = true;
+        // Start-at-position: the song began at load, so replay ahead through process() only the frames still short
+        // of the seek target.
+        if (this._outs && this._outs.seekFrames > 0) {
+          const L = new Float32Array(128), R = new Float32Array(128);
+          this._outs.seekFrames = Math.max(0, this._outs.seekFrames - this.framesPlayed);
+          this._outs.discardSeek((n) => (this.process([], [[L.subarray(0, n), R.subarray(0, n)]]), n), 128);
+        }
+        break;
       case 'stop': this.playing = false; break;
       case 'setMuteMask': this.muteMask = d.mask | 0; break;
     }
@@ -176,6 +189,7 @@ class MusicMakerProcessor extends AudioWorkletProcessor {
     this.tickFrac = 0;
     this.ticksPlayed = 0;
     this.eventsApplied = 0;
+    this.framesPlayed = 0;
     this.playing = true;
   }
 
@@ -360,6 +374,7 @@ class MusicMakerProcessor extends AudioWorkletProcessor {
     const L = out[0], R = out[1] || out[0];
     L.fill(0); if (R !== L) R.fill(0);
     if (!this.mod || !this.playing) return true;
+    this.framesPlayed += L.length;
     const ext = this.mod.ext;
     for (let i = 0; i < L.length; i++) {
       if (this.tickFrac <= 0) { this.runTick(); this.tickFrac += this.tickSamples(); }

@@ -651,6 +651,7 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
     // author's player source (MusicMaker4/8.asm) plays the song; the grid is a
     // view (MusicMakerParser). The song travels as one FORM/MMV8 IFF.
     key: 'MusicMaker',
+    ...GRID_FRAME_SEEK,
     synthType: 'MusicMakerSynth',
     suppressNotes: true,
     fileDataKey: 'musicMakerFileData',
@@ -802,6 +803,7 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
   },
   {
     key: 'MusicLine',
+    ...GRID_FRAME_SEEK,
     synthType: 'MusicLineSynth',
     suppressNotes: true,
     fileDataKey: 'musiclineFileData',

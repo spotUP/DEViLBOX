@@ -82,6 +82,7 @@ const CASES: SeekCase[] = [
   { name: 'JamCracker', dir: 'jamcracker', file: 'JamCracker', js: 'JamCracker', song: `${SONGS}/jamcracker/analogue_vibes.jam`, load: (buffer) => ({ type: 'loadTune', buffer }), noReplay: true },
   { name: 'SidMon2', dir: 'sidmon2', file: 'Sd2', js: 'Sd2', song: `${SONGS}/sidmon-2/bruno_time.sid2`, startsAtLoad: true, noReplay: true },
   { name: 'SidMon1Replayer', dir: 'sidmon1', file: 'SidMon1Replayer', js: 'SidMon1Replayer', song: `${SONGS}/sidmon-1/anarchy.sid1`, play: 'resume', startsAtLoad: true, noReplay: true },
+  { name: 'MusicLine', dir: 'musicline', file: 'MusicLine', js: 'MusicLine', song: `${SONGS}/musicline-editor/drax.ml`, load: (buffer) => ({ type: 'load', buffer }), noReplay: true },
 ];
 
 describe('seekFrames then play on a real worklet', () => {

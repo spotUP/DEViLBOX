@@ -131,6 +131,31 @@ describe('MusicMaker V8 songs play on MusicMakerEngine', () => {
     expect(periods(fresh, 2, 900, 8)).toEqual([416, 422, 414, 426, 417, 438, 417, 426]);
   }, 120_000);
 
+  it('moveback: seekFrames then play starts at the target, counting the frames played since load', async () => {
+    // The worklet plays from loadModule, so the start seam's seekFrames arrives after a few quanta.
+    (0, eval)(readFileSync(resolve(ROOT, 'public/worklets/channel-outputs.js'), 'utf8'));
+    const song = await importSong('moveback.sdata');
+    const make = async () => {
+      const { proc } = newProcessor();
+      await proc.handleMessage({ type: 'loadModule', module: musicMakerWorkletModule(song.musicMakerFileData!) });
+      return proc;
+    };
+    const block = (p: Proc) => { const l = new Float32Array(128), r = new Float32Array(128); p.process([], [[l, r]]); return Float32Array.from([...l, ...r]); };
+    const same = (a: Float32Array, b: Float32Array) => a.every((v, i) => v === b[i]);
+    const ref = await make();
+    const blocks = Array.from({ length: 800 }, () => block(ref));
+    const target = blocks.findIndex((b, i) => i >= 400 && b.some((v) => v !== 0) && !same(b, blocks[0]));
+    expect(target).toBeGreaterThan(0);
+
+    const seeked = await make();
+    for (let i = 0; i < 3; i++) block(seeked);
+    await seeked.handleMessage({ type: 'seekFrames', frame: target * 128 });
+    await seeked.handleMessage({ type: 'play' });
+    const first = block(seeked);
+    expect(same(first, blocks[target])).toBe(true);
+    expect(same(first, blocks[3])).toBe(false);
+  }, 120_000);
+
   it('names the missing instrument file instead of playing silence', async () => {
     const { parseModuleToSong } = await import('@lib/import/parseModuleToSong');
     const file = new File([new Uint8Array(readFileSync(resolve(DIR, 'moveback.sdata')))], 'moveback.sdata');
