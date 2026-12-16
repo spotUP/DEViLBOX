@@ -1,3 +1,32 @@
+==============================================================================
+Imago Orpheus (.imf) in DEViLBOX
+==============================================================================
+
+Load
+  Files ending in .imf with the tag IM10 at offset 60 are Imago Orpheus.
+  An .imf without that tag is treated as id Software IMF (AdLib, AdPlug).
+  With the default native preference the Imago Orpheus parser reads the
+  module; if it fails, or with the OpenMPT preference, libopenmpt reads it.
+
+Play
+  libopenmpt plays the module (the loaded bytes are kept for it).
+
+Grid
+  Up to 32 channels, Imago Orpheus note / instrument / volume / two effect
+  columns as the parser converts them.
+
+Edit
+  Cells edit in the normal tracker grid. Whether edits reach libopenmpt
+  playback is unverified.
+
+Save / Export
+  No Imago Orpheus writer exists. What export produces is unverified.
+
+Limits
+  - Saving back to .imf is not supported.
+
+The original format description follows, unchanged.
+
 
 		IMAGO Orpheus Module Format (IMF) Version 1.00
 

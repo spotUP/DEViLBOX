@@ -1,3 +1,38 @@
+==============================================================================
+Soundtracker 2.6 / Ice Tracker (.ice) in DEViLBOX
+==============================================================================
+
+Load
+  Files ending in .ice load. By default libopenmpt (OpenMPT soundlib) reads
+  the module. With the Ice Tracker engine preference set to UADE, UADE loads
+  it instead. The .st26 extension named in the text below is not on the
+  DEViLBOX import route; such files fall through to UADE's own extension
+  list (unverified whether they load). The "ice." prefix form is listed in
+  the format registry but the import route checks only the .ice extension
+  (unverified).
+
+Play
+  libopenmpt plays the module by default. UADE plays it when the preference
+  is UADE.
+
+Grid
+  4 channels, 64 rows per pattern, ProTracker-style note / sample / effect
+  columns as libopenmpt converts them.
+
+Edit
+  Cells edit in the normal tracker grid. Whether edits are heard live
+  through libopenmpt is unverified.
+
+Save / Export
+  No Ice Tracker writer exists. What export produces for a song loaded
+  through libopenmpt (a MOD, or the original bytes) is unverified.
+
+Limits
+  - 4 channels, 31 samples, 64-row tracks (MTN\0 / IT10 tag at 1464).
+  - Saving back to .ice / .st26 is not supported.
+
+The original format description follows, unchanged.
+
 Soundtracker 2.6 / Ice Tracker file format
 
 Soundtracker 2.6 written by MnemoTroN/Spreadpoint, 05-Nov-1990

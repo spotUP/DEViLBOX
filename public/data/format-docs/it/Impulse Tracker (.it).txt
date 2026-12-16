@@ -1,3 +1,30 @@
+==============================================================================
+Impulse Tracker (.it, .mptm) in DEViLBOX
+==============================================================================
+
+Load
+  Files ending in .it or .mptm load through the native IT parser; if it
+  fails, libopenmpt reads the module.
+
+Play
+  libopenmpt (OpenMPT soundlib) plays the module.
+
+Grid
+  One channel per active IT channel (channel pan below 128), with note /
+  instrument / volume column / effect columns.
+
+Edit
+  Cells edit in the normal tracker grid.
+
+Save / Export
+  .it through the OpenMPT export path: an unedited song saves the loaded
+  bytes, an edited song saves the soundlib module with the edits.
+
+Limits
+  - Whether edits are heard live during playback is unverified.
+
+The original format description follows, unchanged.
+
                              Impulse Header Layout
 
         0   1   2   3   4   5   6   7   8   9   A   B   C   D   E   F

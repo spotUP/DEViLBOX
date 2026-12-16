@@ -1,3 +1,38 @@
+=============================================================================
+AHX (.ahx, ahx.*) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format (AHX songs; HivelyTracker .hvl songs are
+read by the same code):
+
+- Load: name the file with the extension .ahx or .hvl. DEViLBOX's own
+  Hively parser reads it. If the engine setting for HivelyTracker is UADE,
+  UADE opens it instead. The format registry also lists the prefixes
+  ahx. and hvl.; whether a prefix-named file reaches the Hively parser is
+  unverified.
+- Play: DEViLBOX's Hively engine (the HivelyTracker replayer compiled to
+  WebAssembly) plays the song.
+- Grid: the song opens in the AHX / Hively view: four channels for AHX,
+  a position list with a track and transpose per channel, and tracks of
+  up to 64 steps. Cells hold note, instrument and the AHX command.
+- Edit: track steps and position-list entries can be edited in the Hively
+  view; each edit is written into the running tune's memory, so it is
+  heard the next time the song reaches that step, without a restart.
+  Instruments are Hively synth instruments with their own editor; whether
+  instrument edits are heard at once is unverified.
+- Save/Export: Export writes an .ahx file for an AHX song and an .hvl file
+  for a HivelyTracker song, rebuilt from the edited song data. An AHX song
+  with more than four channels is written as .hvl instead, with a warning.
+  Single instruments can be saved as .ahi.
+- New song: the HivelyTracker template starts a new song as .hvl; there is
+  no separate AHX template.
+- Limits: AHX holds four channels and one command per step (the second
+  HVL command column is not written to .ahx). Tracks longer than 64 steps
+  are cut, with a warning. Whether DEViLBOX applies the stored mix gain is
+  unverified.
+
+The original document follows, unchanged.
+
 AHX-module format (formerly THX module format).
 Format description by Stuart Caie aka Kyzer/CSG (kyzer@4u.net)
 Version : 15 march 2000
