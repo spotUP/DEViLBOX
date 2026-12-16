@@ -13,6 +13,9 @@
 import { GT_FIRSTNOTE, GT_LASTNOTE } from '@/components/gtultra/gtuAdapter';
 import type { Tutorial } from '../tutorial';
 
+/** Selectors for `data-tutorial-target` values, first on screen wins (see TutorialStep.spotlight). */
+const at = (...targets: string[]): string[] => targets.map((t) => `[data-tutorial-target="${t}"]`);
+
 export interface GTTutorialInstrument {
   ad: number;
   sr: number;
@@ -154,6 +157,7 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
         {
           id: 'gt-1-record',
           title: 'Switch Record on',
+          spotlight: at('gt-record'),
           narration:
             'The note keys always play. They write into the pattern only when Record is on. Press Escape, or use the Record button in the toolbar.',
           tips: [
@@ -168,6 +172,7 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
         {
           id: 'gt-1-notes',
           title: 'Enter a melody on channel 1',
+          spotlight: at('gt-pattern'),
           narration:
             'Click the note column of channel 1 on row 00. The keys Z to M play the lower octave and Q to P the upper one. F9 and F10 change the octave. Press F8 to set the edit step to 4, so every note lands on a beat. Enter at least four notes.',
           tips: [
@@ -185,6 +190,7 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
         {
           id: 'gt-1-play',
           title: 'Play the pattern',
+          spotlight: at('gt-pattern'),
           narration:
             'Press F1 to play from the start of the song, or F2 from the current order position. Space switches Record on and off, as in GoatTracker 2.',
           tips: [
@@ -197,6 +203,7 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
         {
           id: 'gt-1-stop',
           title: 'Stop',
+          spotlight: at('gt-pattern'),
           narration:
             'Press F4 to stop. A playing song keeps the SID engine busy, so stop it when you edit sounds.',
           goal: 'Playback is stopped.',
@@ -214,6 +221,7 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
         {
           id: 'gt-2-studio',
           title: 'Open the Studio view',
+          spotlight: at('gt-view-studio'),
           narration:
             'A SID instrument is an envelope plus pointers into four shared tables. The Studio view shows all of that as knobs and curves. Switch from PRO to Studio in the toolbar.',
           tips: [
@@ -226,6 +234,7 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
         {
           id: 'gt-2-select',
           title: 'Select instrument 2',
+          spotlight: at('gt-instrument'),
           narration:
             'Instrument 1 is the sawtooth we used for the melody. We build the bass in instrument 2. Press plus to select it.',
           tips: [
@@ -238,6 +247,7 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
         {
           id: 'gt-2-envelope',
           title: 'Shape the envelope',
+          spotlight: at('gt-section-Envelope'),
           narration:
             'The envelope has four values from 0 to 15: attack, decay, sustain, release. For attack, decay and release, 0 is the fastest and 15 the slowest. Sustain is a level: 0 is silent and 15 is the loudest. A bass needs a hard start and a body that holds. Set Attack to 2 or lower and Sustain to 8 or higher.',
           tips: [
@@ -253,6 +263,7 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
         {
           id: 'gt-2-wave',
           title: 'Give it a pulse waveform',
+          spotlight: at('gt-section-Start Waveform'),
           narration:
             'An instrument makes sound through its wave program: a list of steps in the wave table, one step per tick. Under Start Waveform switch Pulse and Gate on. Then press Add Step under Wave Program. The instrument now points at a wave table row with a gated pulse wave.',
           tips: [
@@ -273,6 +284,7 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
         {
           id: 'gt-2-pulse',
           title: 'Set the pulse width',
+          spotlight: at('gt-section-Pulse Width'),
           narration:
             'A pulse wave has a width, and the width is the tone: half is a hollow square, narrow is thin and nasal. Draw a curve in the Pulse Width box. A slow sweep keeps a long bass note alive.',
           tips: [
@@ -289,6 +301,7 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
         {
           id: 'gt-2-pulse-bytes',
           title: 'Read the pulse table',
+          spotlight: at('gt-table-pulse'),
           narration:
             'The curve you drew is stored as rows in the pulse table. Each row has a left and a right byte. Left 80 to FF sets the width: the low digit of the left byte and the right byte together are the 12 bit width. Left 01 to 7F is a sweep: the left byte is the time in ticks and the right byte is the signed speed. Left FF is a jump to the row in the right byte, and FF 00 stops.',
           tips: [
@@ -303,6 +316,7 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
         {
           id: 'gt-2-timing',
           title: 'Gate timer and hard restart',
+          spotlight: at('gt-section-Timing'),
           narration:
             'Look at the Timing box. The SID envelope has a flaw: when a new note starts while the old envelope is still running, the attack can come late or not at all. GoatTracker works around it. A few ticks before the next note it gates the voice off and resets the envelope. That is hard restart, and Gate Timer is the number of ticks. The default of 2 is right for most sounds.',
           tips: [
@@ -317,6 +331,7 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
         {
           id: 'gt-2-bassline',
           title: 'Write the bass line on channel 2',
+          spotlight: at('gt-pattern', 'gt-view-pro'),
           narration:
             'Go back to the PRO view. Press Tab to move to channel 2. Keep instrument 2 selected and lower the octave with F9. Enter at least four bass notes.',
           tips: [
@@ -364,6 +379,7 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
         {
           id: 'gt-4-wavetable',
           title: 'How a wave table row works',
+          spotlight: at('gt-table-wave'),
           narration:
             'Open the Wave tab of the table editor. A wave program runs one row per tick. The left byte is the waveform: 10 to DF sets the waveform register, 00 keeps it, 01 to 0F waits that many ticks, FF jumps to the row in the right byte. The right byte is the pitch: 00 to 5F is semitones above the pattern note, 60 to 7F is below it, 80 keeps the pitch, and 81 to DF is an absolute note that ignores the pattern note.',
           tips: [
@@ -377,6 +393,7 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
         {
           id: 'gt-4-snare',
           title: 'A snare',
+          spotlight: at('gt-section-Wave Program'),
           narration:
             'A drum is a wave program with absolute notes, so it sounds the same on every pattern note. Build it in instrument 3. This snare is from the GoatTracker manual: 81 D0, 41 AA, 41 A4, 80 D4, 80 D1, then FF 00. One tick of noise for the hit, two ticks of pulse for the body, two ticks of noise with the gate off for the tail. Give the instrument a pulse width of 800.',
           tips: [
@@ -402,6 +419,7 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
         {
           id: 'gt-5-arpeggio',
           title: 'Chords on one voice',
+          spotlight: at('gt-section-Wave Program'),
           narration:
             'An arpeggio plays the notes of a chord one after the other, fast enough to hear a chord. In GoatTracker it is a wave program. Build it in instrument 4. The chord buttons under Wave Program build one for you. By hand, a major chord is: 41 00, 00 04, 00 07, 00 0C, 00 00, then a jump back to the second row. The left byte 00 keeps the waveform, the right byte steps through the chord.',
           tips: [
@@ -417,6 +435,7 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
         {
           id: 'gt-5-vibrato',
           title: 'Vibrato from the speed table',
+          spotlight: at('gt-table-speed', 'gt-view-studio'),
           narration:
             'Open the Speed tab. For vibrato a speed table row is two bytes: left is the speed, right is the depth. A lead vibrato is 03 40. The speed pointer of the instrument holds the row number: switch Show bytes on in the sound designer to see it. Vibrato Delay in the Timing box is the number of ticks before the vibrato starts, so the note can settle first. Give instrument 1, the lead, a vibrato row and a vibrato delay.',
           tips: [
@@ -440,6 +459,7 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
         {
           id: 'gt-6-shared',
           title: 'One filter for the whole chip',
+          spotlight: at('gt-section-Filter'),
           narration:
             'The SID has one filter. Each voice is either routed through it or not, and all routed voices get the same cutoff, the same resonance and the same mode. So the filter is a song decision, not an instrument decision. Give it to one voice at a time: usually the bass, sometimes the lead. Give instrument 2, the bass, a filter program.',
           tips: [
@@ -456,6 +476,7 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
         {
           id: 'gt-6-table',
           title: 'Read the filter table',
+          spotlight: at('gt-table-filter'),
           narration:
             'Open the Filter tab. Left 80 to F0 sets the filter: the first digit is the mode, 9 for low pass, A for band pass, C for high pass, and the right byte is resonance in the first digit and the voice mask in the second. Left 00 sets the cutoff to the right byte. Left 01 to 7F sweeps the cutoff: time in ticks, then signed speed. Left FF jumps.',
           tips: [
@@ -469,6 +490,7 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
         {
           id: 'gt-6-model',
           title: '6581 or 8580',
+          spotlight: at('gt-sid-model'),
           narration:
             'The toolbar has the SID model. The 6581 is the older chip: its filter is dark and gritty and differs from one chip to the next. The 8580 is cleaner and its cutoff moves more evenly. Choose the model before you tune the filter, because a cutoff curve made for one sounds wrong on the other.',
           tips: [
@@ -486,6 +508,7 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
         {
           id: 'gt-7-orders',
           title: 'One order list per channel',
+          spotlight: at('gt-orders'),
           narration:
             'The Orders matrix above the pattern editor is the arrangement. Each channel has its own list of pattern numbers, and the channels do not have to change pattern at the same time. Write a new pattern, then put its number in the order list of the channel that plays it.',
           tips: [
@@ -501,6 +524,7 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
         {
           id: 'gt-7-reuse',
           title: 'Reuse patterns',
+          spotlight: at('gt-orders'),
           narration:
             'An order list can also hold two commands: transpose and repeat. Transpose shifts every pattern after it up or down by semitones, so one bass pattern can follow the chords of the whole song. Repeat plays the next pattern up to 16 times. Both save memory, and memory is what a C64 song is short of. Put a transpose or a repeat in an order list.',
           tips: [
@@ -521,6 +545,7 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
         {
           id: 'gt-8-tempo',
           title: 'Tempo is ticks per row',
+          spotlight: at('gt-pattern', 'gt-view-pro'),
           narration:
             'The tempo is the number of ticks one row lasts. A lower number is faster. Pattern command F sets it. Data 03 to 7F sets the tempo of all channels. Data 83 to FF sets only the current channel, to the value minus 80. The toolbar shows the tempo that is in effect. Enter F06 on row 00 of channel 1: command F, data 06.',
           tips: [
@@ -537,6 +562,7 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
         {
           id: 'gt-8-funk',
           title: 'Funk tempo',
+          spotlight: at('gt-pattern', 'gt-view-pro'),
           narration:
             'Funk tempo alternates two tempos row by row, which gives swing. Put the two tempos in a speed table row, for example 09 06, and start it with pattern command E and that row number. Command F with data 00 or 01 goes back to the funk tempo after a normal tempo.',
           tips: [

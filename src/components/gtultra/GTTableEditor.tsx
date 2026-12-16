@@ -314,6 +314,7 @@ export const GTTableEditor: React.FC<{ width: number; height: number }> = ({ wid
         {TABLE_TYPES.map((t) => (
           <button
             key={t}
+            data-tutorial-target={`gt-table-${t}`}
             title={TABLE_HELP[t]}
             onClick={() => { setActiveTable(t); setHexDigit(null); }}
             // Text follows the theme so it reads on the tab surface; the table colour is the underline only.

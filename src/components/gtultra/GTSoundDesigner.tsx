@@ -326,7 +326,7 @@ const TableBytes: React.FC<{ adapter: SidDesignerAdapter; kind: SidTableKind; pt
 // ── Section frame ───────────────────────────────────────────────────────────
 
 const Section: React.FC<{ title: string; children: React.ReactNode; actions?: React.ReactNode }> = ({ title, children, actions }) => (
-  <div className="flex flex-col gap-1 p-1 bg-dark-bgSecondary border border-dark-border rounded">
+  <div data-tutorial-target={`gt-section-${title}`} className="flex flex-col gap-1 p-1 bg-dark-bgSecondary border border-dark-border rounded">
     <div className="flex items-center justify-between gap-2">
       <span className="text-[10px] font-mono text-text-secondary uppercase">{title}</span>
       {actions && <div className="flex flex-wrap gap-1">{actions}</div>}
@@ -482,7 +482,7 @@ export const GTSoundDesigner: React.FC<GTSoundDesignerProps> = ({ bytesPanel }) 
   return (
     <div className="flex flex-col gap-1.5 p-1.5 text-[10px] font-mono text-text-primary h-full">
       <div className="flex items-center gap-2">
-        <span className="text-text-secondary">Instrument {currentInstrument}{inst.name ? `: ${inst.name}` : ''}</span>
+        <span data-tutorial-target="gt-instrument" className="text-text-secondary">Instrument {currentInstrument}{inst.name ? `: ${inst.name}` : ''}</span>
         <Button size="sm" variant={playing ? 'primary' : 'default'} onClick={togglePlay}>{playing ? 'Stop' : 'Play'}</Button>
         <div className="ml-auto flex items-center gap-2">
           <InlineToggle label="Show bytes" value={showBytes} onChange={setShowBytes} />

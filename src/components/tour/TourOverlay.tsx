@@ -17,30 +17,52 @@ interface SpotlightRect {
   height: number;
 }
 
-function getSpotlightRect(selector: string): SpotlightRect | null {
-  const el = document.querySelector(selector);
-  if (!el) return null;
-  const rect = el.getBoundingClientRect();
-  const pad = 6;
-  return {
-    top: rect.top - pad,
-    left: rect.left - pad,
-    width: rect.width + pad * 2,
-    height: rect.height + pad * 2,
-  };
+/** First selector with an element on screen wins, so a step can name a fallback target. */
+function getSpotlightRect(selectors: string | readonly string[]): SpotlightRect | null {
+  for (const selector of typeof selectors === 'string' ? [selectors] : selectors) {
+    for (const el of document.querySelectorAll(selector)) {
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) continue;
+      const pad = 6;
+      return {
+        top: rect.top - pad,
+        left: rect.left - pad,
+        width: rect.width + pad * 2,
+        height: rect.height + pad * 2,
+      };
+    }
+  }
+  return null;
 }
 
-const SpotlightOverlay: React.FC<{ selector: string }> = ({ selector }) => {
+/**
+ * Re-measured every 250 ms, so it follows a target that moves, resizes or mounts later.
+ * Never takes pointer events. `dim` darkens the rest of the app (guided tour); without it
+ * only a ring is drawn, so the app stays readable (format tutorials).
+ */
+export const SpotlightOverlay: React.FC<{ selector: string | readonly string[]; dim?: boolean }> = ({ selector, dim = true }) => {
   const [rect, setRect] = useState<SpotlightRect | null>(null);
+  // Arrays are rebuilt per render; key the effect on their content.
+  const key = typeof selector === 'string' ? selector : selector.join('\n');
 
   useEffect(() => {
-    const measure = () => setRect(getSpotlightRect(selector));
+    const measure = () => setRect(getSpotlightRect(key.split('\n')));
     measure();
-    const timer = setInterval(measure, 500);
+    const timer = setInterval(measure, 250);
     return () => clearInterval(timer);
-  }, [selector]);
+  }, [key]);
 
   if (!rect) return null;
+
+  if (!dim) {
+    return (
+      <div
+        aria-hidden
+        className="fixed pointer-events-none rounded-lg border-2 border-accent-highlight ring-4 ring-accent-highlight/30 animate-pulse"
+        style={{ top: rect.top, left: rect.left, width: rect.width, height: rect.height, zIndex: 99998 }}
+      />
+    );
+  }
 
   return (
     <div

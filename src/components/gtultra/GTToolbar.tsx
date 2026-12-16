@@ -37,6 +37,7 @@ const ViewModeSwitch: React.FC = () => {
       {modes.map(({ id, label }) => (
         <button
           key={id}
+          data-tutorial-target={`gt-view-${id}`}
           onClick={() => handleSwitch(id)}
           className={`${BTN} ${viewMode === id
             ? 'bg-accent-highlight text-text-inverse border-accent-highlight'
@@ -84,6 +85,7 @@ export const GTToolbar: React.FC<{ width?: number; height?: number }> = () => {
       <div className="flex flex-1 min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 [&>*]:flex-shrink-0">
       {/* Record */}
       <button
+        data-tutorial-target="gt-record"
         onClick={() => setRecordMode(!recordMode)}
         className={`${BTN} border-transparent font-bold ${recordMode ? 'bg-accent-error text-text-inverse' : 'bg-ft2-header text-ft2-textDim border-ft2-border'}`}
         title={withKey('Record mode: typed notes and digits edit the pattern', 'Escape')}
@@ -169,12 +171,14 @@ export const GTToolbar: React.FC<{ width?: number; height?: number }> = () => {
       <span className="text-ft2-textDim">Tempo:<span className="text-ft2-text">{tempo}</span></span>
 
       {/* SID config */}
+      <span data-tutorial-target="gt-sid-model">
       <CustomSelect value={String(sidModel)} onChange={(v) => setSidModel(Number(v) as GTSidModel)} className={SEL} title="SID chip model"
         options={[
           { value: '0', label: '6581' },
           { value: '1', label: '8580' },
         ]}
       />
+      </span>
 
       <button
         onClick={() => setSidCount(sidCount === 1 ? 2 : 1)}

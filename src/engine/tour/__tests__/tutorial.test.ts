@@ -67,6 +67,15 @@ describe('GT Ultra tutorial data', () => {
       expect(s.showMe, s.id).toBeTruthy();
     }
   });
+  it('highlights the control of every gated step', () => {
+    // The new-song step runs through the hamburger menu and a multi-screen wizard outside GT Ultra.
+    const noControl = new Set(['gt-1-new-song']);
+    for (const { step: s } of flat) {
+      if (!s.done || noControl.has(s.id)) continue;
+      expect(s.spotlight?.length ?? 0, s.id).toBeGreaterThan(0);
+      for (const sel of s.spotlight ?? []) expect(sel, s.id).toMatch(/^\[data-tutorial-target="gt-[\w -]+"\]$/);
+    }
+  });
   it('wires chapters 1 and 2 and has a step for every panel', () => {
     expect(GT_ULTRA_TUTORIAL.chapters[0].steps.every((s) => s.done)).toBe(true);
     expect(GT_ULTRA_TUTORIAL.chapters[1].steps.filter((s) => s.done).length).toBeGreaterThanOrEqual(6);

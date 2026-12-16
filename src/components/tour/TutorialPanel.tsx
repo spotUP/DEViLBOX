@@ -7,6 +7,7 @@ import { useTourStore } from '@/stores/useTourStore';
 import { getTourEngine } from '@/engine/tour/TourEngine';
 import { Button } from '@components/ui/Button';
 import { CustomSelect } from '@components/common/CustomSelect';
+import { SpotlightOverlay } from './TourOverlay';
 
 export const TutorialPanel: React.FC = () => {
   const tutorial = useTourStore((s) => s.tutorial);
@@ -24,6 +25,9 @@ export const TutorialPanel: React.FC = () => {
   const blocked = !context && done === false;
 
   return (
+    <>
+    {/* Point at the control this step needs until the step is done. */}
+    {step.spotlight.length > 0 && done !== true && <SpotlightOverlay selector={step.spotlight} dim={false} />}
     <aside
       aria-label={tutorial.title}
       className="fixed right-0 top-12 bottom-0 z-30 w-80 flex flex-col bg-dark-bgSecondary border-l border-dark-border text-text-primary font-mono text-[10px]"
@@ -73,5 +77,6 @@ export const TutorialPanel: React.FC = () => {
         <Button variant="primary" size="sm" disabled={blocked || last} onClick={() => engine.tutorialNext()}>Next</Button>
       </div>
     </aside>
+    </>
   );
 };

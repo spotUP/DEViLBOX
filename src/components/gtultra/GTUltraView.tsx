@@ -132,7 +132,7 @@ export const GTUltraView: React.FC<{ width?: number; height?: number }> = () => 
           <ResponsivePanel id="order-matrix" title="Order Matrix" phone="keep">
           <div style={ordersCollapsed
             ? { height: GT_ORDER_MATRIX_COLLAPSED_HEIGHT, flexShrink: 0, overflow: 'hidden' }
-            : { height: orderMatrixHeight, flexShrink: 0, overflow: 'hidden' }}>
+            : { height: orderMatrixHeight, flexShrink: 0, overflow: 'hidden' }} data-tutorial-target="gt-orders">
             <GTOrderMatrix
               width={containerWidth}
               height={orderMatrixHeight}
@@ -155,7 +155,7 @@ export const GTUltraView: React.FC<{ width?: number; height?: number }> = () => 
           ? 'Recording: keys write into the pattern. Esc stops recording.'
           : 'Jam only: keys Z to M play notes but do not edit. Esc starts recording.'}
       </div>
-      <div style={{ flex: '2 1 0', minHeight: 0, overflow: 'hidden' }}>
+      <div style={{ flex: '2 1 0', minHeight: 0, overflow: 'hidden' }} data-tutorial-target="gt-pattern">
         <PatternEditorCanvas
           formatColumns={GTU_COLUMNS}
           formatChannels={channels}

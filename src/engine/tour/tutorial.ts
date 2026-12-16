@@ -14,6 +14,11 @@ import type { TourStep } from './tourScript';
 
 export interface TutorialStep<S, K extends string = string> extends Pick<TourStep, 'id' | 'narration'> {
   title: string;
+  /**
+   * CSS selectors of the control the step asks the user to click or type into, in priority
+   * order: the first one on screen is highlighted. Absent = nothing to point at.
+   */
+  spotlight?: readonly string[];
   /** Production tips and format quirks, shown under the narration. Not narrated. */
   tips?: string[];
   /** One line: what the user must do for the step to count as done. */
@@ -73,6 +78,7 @@ export interface TutorialStepText {
   tips: string[];
   goal: string | null;
   hasShowMe: boolean;
+  spotlight: readonly string[];
 }
 
 /** What the store holds: text only, no functions. */
@@ -123,6 +129,7 @@ export function bindTutorial<S, K extends string>(t: Tutorial<S, K>, io: Tutoria
         tips: step.tips ?? [],
         goal: step.goal ?? null,
         hasShowMe: step.showMe !== undefined,
+        spotlight: step.spotlight ?? [],
       })),
     },
     isDone: (index) => (flat[index] ? stepDone(flat[index].step, io.snapshot()) : null),
