@@ -1,31 +1,18 @@
-# orders
+# Orders (adapted for DEViLBOX)
 
-this window displays the order list. a spreadsheet that contains the order of patterns that will play, from top to bottom.
+In Furnace the order list is a spreadsheet of pattern numbers: one row per order (played top to bottom), one column per channel, each cell naming the pattern that channel plays during that order. A pattern is one channel's data; the same pattern number may appear in many orders.
 
-![order list](order-list.png)
+DEViLBOX shows this as the "Order Matrix" panel above the pattern grid in the Furnace view (src/components/furnace/FurnaceOrderEditor.tsx). The matrix shows the pattern number in each cell as a two-digit hexadecimal value. The Furnace view toolbar shows the position as Pos: current/total in hexadecimal.
 
-along the top are the available channels. their abbreviations can be set in the [channels window](../8-advanced/channels.md). the highlighted channel follows the channel the pattern view cursor is in.
+## Available in DEViLBOX (checked in FurnaceView.tsx)
 
-along the left are the order numbers. the highlighted row follows the order the pattern view cursor is in.
+- Insert Order: inserts a copy of the selected order row below it. Disabled at 256 orders. Whether the copy shares the same pattern numbers (Furnace "Duplicate order") or clones them (Furnace "deep clone") is unconfirmed.
+- Delete Order: deletes the selected order row. Disabled when only one order is left.
 
-each cell in the table is the pattern that will play during that order. these can be changed according to the order edit mode.
-middle-clicking on a cell will set it to a new, unique empty pattern.
+## Not available or unconfirmed
 
-hovering over a pattern number will pop up a tooltip showing the name of that pattern, if it has one.
+The original Furnace order window also has these controls. They were not found in the DEViLBOX Furnace view and are treated as not available unless stated: Move order up, Move order down, Duplicate order at end of song, Order change mode (one or entire row), Order edit mode (click to change, or select and type with horizontal or vertical scrolling), middle-click to create a new unique empty pattern, pattern name tooltips, and channel abbreviations from the Channels window. How a pattern number is edited in the DEViLBOX matrix (typing, clicking) is unconfirmed.
 
-the buttons are:
-- **Add new order**: adds a new order.
-- **Remove order**: removes the currently selected order.
-- **Duplicate order**: adds a new order with patterns matching the selected one directly below it.
-  - right-click to "deep clone"; this copies all patterns involved to new ones.
-- **Move order up**: swaps the selected order with the one above it.
-- **Move order down**: swaps the selected order with the one below it.
-- **Duplicate order at end of song**: same as "Duplicate order" except the new order is added at the bottom of the list.
-- **Order change mode**: selects how much of the order will change with an edit. only applies if "Order edit mode" is set to "Click to change".
-  - **one**: only current channel's pattern will change.
-  - **entire row**: all patterns in the order will change.
-- **Order edit mode**: selects the method of changing orders.
-  - **Click to change**: a click will add one to the pattern number. a right-click will subtract one.
-  - **Select and type (don't scroll)**: select a pattern number and type.
-  - **Select and type (scroll horizontally)**: as above, but after entering two digits, the cursor moves to the next channel.
-  - **Select and type (scroll vertically)**: as above, but after entering two digits, the cursor moves to the next order.
+## Concept worth keeping
+
+Patterns exist independently of orders. The order list is a playlist of patterns that can be rearranged and reused. Changing a pattern number in an order swaps which stored pattern plays; it does not erase the old one.

@@ -45,18 +45,18 @@ Tick each doc with its commit hash.
 - [x] fredEditor/README.TXT (fredEditor) rewritten (jump table kept, assembler usage marked not part of DEViLBOX)
 - [x] furnace/1-intro_README.md.txt (furnace) rewritten for DEViLBOX (hosts Furnace engine, own windows not exposed) 7b94a8ef36
 - [x] furnace/1-intro_concepts.md.txt (furnace) rewritten for DEViLBOX (order matrix, toolbar speed and Hz) 7b94a8ef36
-- [ ] furnace/1-intro_faq.md.txt (furnace)
+- [x] furnace/1-intro_faq.md.txt (furnace) rewritten for DEViLBOX (program-only answers listed as not applicable, chip and format answers kept)
 - [x] furnace/1-intro_glossary.md.txt (furnace) no change: chip and audio terminology only, no program instructions
-- [ ] furnace/1-intro_quickstart.md.txt (furnace)
+- [x] furnace/1-intro_quickstart.md.txt (furnace) rewritten for DEViLBOX (concepts kept, Furnace UI steps marked not applicable)
 - [ ] furnace/2-interface_README.md.txt (furnace)
 - [ ] furnace/2-interface_components.md.txt (furnace)
 - [ ] furnace/2-interface_effect-list-window.md.txt (furnace)
 - [ ] furnace/2-interface_keyboard.md.txt (furnace)
 - [ ] furnace/2-interface_menu-bar.md.txt (furnace)
-- [ ] furnace/2-interface_order-list.md.txt (furnace)
+- [x] furnace/2-interface_order-list.md.txt (furnace) rewritten for DEViLBOX (Order Matrix, Insert/Delete Order)
 - [ ] furnace/2-interface_play-edit-controls.md.txt (furnace)
 - [ ] furnace/2-interface_song-info.md.txt (furnace)
-- [ ] furnace/2-interface_speed.md.txt (furnace)
+- [x] furnace/2-interface_speed.md.txt (furnace) rewritten for DEViLBOX (toolbar only displays values; editing unconfirmed)
 - [ ] furnace/2-interface_subsongs.md.txt (furnace)
 - [ ] furnace/3-pattern_README.md.txt (furnace)
 - [ ] furnace/3-pattern_effects.md.txt (furnace)
