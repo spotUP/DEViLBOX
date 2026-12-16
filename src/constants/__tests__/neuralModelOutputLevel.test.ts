@@ -16,7 +16,7 @@ import { GUITARML_MODEL_REGISTRY, NEURAL_MODEL_OUTPUT_DB, neuralModelOutputGain 
 describe('neural model output level', () => {
   it('has one correction per model, index-aligned', () => {
     expect(NEURAL_MODEL_OUTPUT_DB.length).toBe(GUITARML_MODEL_REGISTRY.length);
-    expect(20 * Math.log10(neuralModelOutputGain(36))).toBeCloseTo(3.0, 5); // Big Muff V6
+    expect(20 * Math.log10(neuralModelOutputGain(36))).toBeCloseTo(4.6, 5); // Big Muff V6, fixed capture re-based 2026-12-16
     expect(neuralModelOutputGain(999)).toBe(1);
   });
 

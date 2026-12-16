@@ -51,14 +51,35 @@ const AMP_EQ_SCHEMA: EffectParameterSchema = {
  * it gets lower volume"). The negative of each reading, applied at the
  * model's output, so each model gives its input's level at its defaults and
  * Level (75 = unity) still scales from there.
+ *
+ * 2026-12-16: the fixed-capture models (no 'Knob' in the file name) were
+ * re-based for the wider Drive span (neuralDriveWorkletGainDb): drive 50 now
+ * hits the net 12 dB softer, so each of those entries rose by the level drop
+ * that measured on pink noise at -18 dBFS through the worklet (RAT +3.8,
+ * Princeton +11.6, Big Muff V6 +1.6, ...). Conditioned models are unchanged.
  */
 export const NEURAL_MODEL_OUTPUT_DB: readonly number[] = [
-  +1.6, -0.2, -5.0, -0.9, -6.4, -2.0, +3.5, +2.9,
-  -2.2, +1.4, +13.9, -7.1, -0.5, -2.1, +3.1, -0.4,
-  +0.8, -6.3, -2.2, +10.4, -3.2, +1.6, +7.6, -2.4,
-  +3.2, -2.6, -4.8, -1.3, +12.6, +4.9, +9.8, -4.5,
-  +2.8, +2.1, +4.8, -3.8, +3.0
+  +1.6, -0.2, -5.0, +6.3, -2.6, -2.0, +10.2, +2.9,
+  -2.2, +1.4, +25.9, -6.9, -0.4, -2.1, +14.7, +0.6,
+  +0.8, -5.3, -2.2, +21.2, -3.2, +6.8, +16.3, -2.0,
+  +15.0, +7.0, -4.4, -1.2, +22.5, +16.2, +21.7, -1.8,
+  +2.8, +2.2, +4.8, -3.0, +4.6
 ];
+
+/**
+ * Drive (0..1) of a fixed-capture model (1-input LSTM, no 'Knob' in the file
+ * name) as the worklet's `gain` (dB). The worklet hits the net with
+ * 10^((gain - 12) / 20), so this spans -48..0 dB into the net, drive 0.5 at -24.
+ *
+ * Owner, 2026-12-16: "all proco rat instruments fx presets sound the same but
+ * the knobs move". The old span (-24..0 dB, drive 0.5 at -12) sat wholly in
+ * the saturated region of the high-gain captures: the RAT gave 28-40 % THD
+ * over the whole knob and its four presets came out within 1.6 dB and 80 Hz
+ * of each other. Clean captures only distort near the top of this span.
+ */
+export function neuralDriveWorkletGainDb(drive: number): number {
+  return drive * 48 - 36;
+}
 
 /** Linear output correction for a model index (1 when unknown). */
 export function neuralModelOutputGain(index: number): number {

@@ -1,6 +1,7 @@
 import * as Tone from 'tone';
 import { createDbGainFilter } from '@/engine/factories/dbGainFilter';
 import { GuitarMLEngine } from '../GuitarMLEngine';
+import { neuralDriveWorkletGainDb } from '@/constants/guitarMLRegistry';
 import { getNativeContext, getNativeAudioNode } from '@utils/audio-context';
 
 /**
@@ -134,10 +135,9 @@ export class NeuralEffectWrapper extends Tone.ToneAudioNode {
         if (isConditioned) {
           this.guitarML.setCondition(normalizedValue);
         } else {
-          // Drive 0→50→100 maps to worklet gain -12→0→+12 dB.
-          // At gain=0 the worklet applies its built-in -12 dB input correction.
-          // Turning Drive down cleans up the distortion; turning it up adds saturation.
-          this.guitarML.setGain(normalizedValue * 24 - 12);
+          // Drive sets how hard the signal hits the fixed capture (-48..0 dB);
+          // NEURAL_MODEL_OUTPUT_DB is calibrated at drive 50 of this span.
+          this.guitarML.setGain(neuralDriveWorkletGainDb(normalizedValue));
         }
         break;
       }
