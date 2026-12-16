@@ -18,6 +18,11 @@ void bm_destroy(void *h);
 void bm_strike(void *h);
 void bm_config(void *h, int shape, float note, float timbre, float color);
 void bm_render(void *h, float *out, int n, float sample_rate);
+void *bmod_create(void);
+void bmod_destroy(void *h);
+void bmod_trigger(void *h);
+int bmod_tick(void *h, int note128, const int *q, int *pitch_out);
+void bmod_output(void *h, float *buf, int n, int rate, int bits, int vca, int ad, int signature, float sample_rate);
 
 enum {
     BP_MODEL,      /* 0..9: pluck bow reed flute bell drum (cane), vosim vowel choir whisper (voile); 10..: upstream shapes */
@@ -29,6 +34,23 @@ enum {
     BP_SUSTAIN,
     BP_RELEASE,
     BP_VOLUME,
+    /* Upstream Braids settings (settings.h), each 0..1 mapped to the setting's value range by setting(). */
+    BP_BITS,       /* BITS 0..6: 2,3,4,6,8,12,16 bit */
+    BP_RATE,       /* RATE 0..6: 4K,8K,16K,24K,32K,48K,96K */
+    BP_AD_ATTACK,  /* |\AT 0..15 */
+    BP_AD_DECAY,   /* |\DE 0..15 */
+    BP_AD_FM,      /* \FM 0..15 */
+    BP_AD_TIMBRE,  /* \TIM 0..15 */
+    BP_AD_COLOR,   /* \COL 0..15 */
+    BP_AD_VCA,     /* \VCA 0..1 */
+    BP_PITCH_RANGE,/* RANG 0..3: EXT, FREE, XTND, 440 (MIDI note drives EXT, FREE and XTND alike) */
+    BP_OCTAVE,     /* OCTV 0..4: -2..+2 */
+    BP_SCALE,      /* QNTZ 0..48: off, semitones, scales */
+    BP_ROOT,       /* ROOT 0..11 */
+    BP_FLATTEN,    /* FLAT 0..1 */
+    BP_DRIFT,      /* DRFT 0..4 */
+    BP_SIGNATURE,  /* SIGN 0..4 */
+    BP_TRIG_DELAY, /* TDLY 0..6: none, 125 us .. 4 ms */
     BP_NUM
 };
 #define NLOOM (NCANE + NVOILE)
@@ -40,6 +62,11 @@ enum { EV_OFF, EV_ATTACK, EV_DECAY, EV_SUSTAIN, EV_RELEASE };
 typedef struct {
     voice_t v;
     void *bm;          /* upstream MacroOscillator voice */
+    void *mod;         /* upstream settings stage: AD envelope, quantizer, drift, output */
+    int pitch;         /* oscillator pitch, MIDI note << 7 */
+    int ad;            /* internal AD envelope value, 0..65535 */
+    int delay;         /* trigger delay samples left before the strike */
+    float tick;        /* 4 kHz control tick accumulator */
     int family;        /* -1 none yet, 0 cane, 1 voile, 2 upstream */
     int note, held, stage, pos;
     float level, vel;
@@ -52,7 +79,44 @@ typedef struct {
     uint32_t clock;
 } braids_t;
 
-static const float DEFAULTS[BP_NUM] = {0.0f, 0.5f, 0.5f, 0.5f, 0.0f, 0.5f, 1.0f, 0.3f, 0.8f};
+/* setting defaults from upstream settings.cc: 16 bit, 96K, AD decay 5, octave 0, trigger delay 125 us */
+static const float DEFAULTS[BP_NUM] = {0.0f, 0.5f, 0.5f, 0.5f, 0.0f, 0.5f, 1.0f, 0.3f, 0.8f,
+    1.0f, 1.0f, 0.0f, 5.0f / 15.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f / 6.0f};
+static const int SETTING_MAX[BP_NUM] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 6, 15, 15, 15, 15, 15, 1, 3, 4, 48, 11, 1, 4, 4, 6};
+
+/* knob 0..1 to the upstream setting value */
+static int setting(const braids_t *s, int i)
+{
+    int v = (int)(s->p[i] * (float)SETTING_MAX[i] + 0.5f);
+    return v < 0 ? 0 : v > SETTING_MAX[i] ? SETTING_MAX[i] : v;
+}
+
+static float ad_mod(const braids_t *s, const bvoice_t *b, float param, int amount)
+{
+    float v = param + (float)(b->ad * setting(s, amount)) * (1.0f / (32.0f * 32767.0f));
+    return v > 1.0f ? 1.0f : v;
+}
+
+/* one 4 kHz upstream control tick per elapsed 1/4000 s */
+static void mod_advance(braids_t *s, bvoice_t *b, int samples)
+{
+    int q[8] = {setting(s, BP_AD_ATTACK), setting(s, BP_AD_DECAY), setting(s, BP_AD_FM), setting(s, BP_SCALE),
+                setting(s, BP_ROOT), setting(s, BP_DRIFT), setting(s, BP_FLATTEN), setting(s, BP_OCTAVE)};
+    int note = setting(s, BP_PITCH_RANGE) == 3 ? 69 : b->note;
+    b->tick += (float)samples * (4000.0f / braids_sr);
+    while (b->tick >= 1.0f) {
+        b->ad = bmod_tick(b->mod, note << 7, q, &b->pitch);
+        b->tick -= 1.0f;
+    }
+}
+
+static void mod_output(braids_t *s, bvoice_t *b, float *buf, int n)
+{
+    int bits = setting(s, BP_BITS), rate = setting(s, BP_RATE), vca = setting(s, BP_AD_VCA);
+    int sig = setting(s, BP_SIGNATURE);
+    if (bits == 6 && rate == 6 && !vca && !sig) return;  /* all at upstream neutral: leave the signal alone */
+    bmod_output(b->mod, buf, n, rate, bits, vca, b->ad, sig, braids_sr);
+}
 
 /* Per-model output trim (dB), measured by test/braids_host_test.cc at A4, timbre/color 0.5: brings each model's
  * RMS over the first 0.4 s to within 2.5 dB of the median (-12.6 dBFS) without its peak above -1 dBFS (so
@@ -85,7 +149,8 @@ static void voice_config(braids_t *s, bvoice_t *b)
     int fam;
     if (m >= NLOOM) {
         b->family = 2;
-        bm_config(b->bm, m - NLOOM, (float)b->note, s->p[BP_TIMBRE], s->p[BP_COLOR]);
+        bm_config(b->bm, m - NLOOM, (float)b->pitch * (1.0f / 128.0f), ad_mod(s, b, s->p[BP_TIMBRE], BP_AD_TIMBRE),
+                  ad_mod(s, b, s->p[BP_COLOR], BP_AD_COLOR));
         return;
     }
     fam = m >= NCANE;
@@ -94,8 +159,9 @@ static void voice_config(braids_t *s, bvoice_t *b)
         b->family = fam;
     }
     b->v.c.ek[0] = (float)(fam ? m - NCANE : m);
-    b->v.c.e[1] = s->p[BP_TIMBRE];
-    b->v.c.e[2] = s->p[BP_COLOR];
+    b->v.c.freq = 440.0f * exp2f(((float)b->pitch * (1.0f / 128.0f) - 69.0f) * (1.0f / 12.0f));
+    b->v.c.e[1] = ad_mod(s, b, s->p[BP_TIMBRE], BP_AD_TIMBRE);
+    b->v.c.e[2] = ad_mod(s, b, s->p[BP_COLOR], BP_AD_COLOR);
     b->v.c.e[3] = s->p[BP_DAMP];
 }
 
@@ -112,7 +178,12 @@ void *braids_create(float sample_rate)
         s->vc[i].family = -1;
         s->vc[i].note = -1;
         s->vc[i].bm = bm_create();
-        if (!s->vc[i].bm) { while (i--) bm_destroy(s->vc[i].bm); free(s); return 0; }
+        s->vc[i].mod = bmod_create();
+        if (!s->vc[i].bm || !s->vc[i].mod) {
+            for (i++; i--;) { bm_destroy(s->vc[i].bm); bmod_destroy(s->vc[i].mod); }
+            free(s);
+            return 0;
+        }
     }
     return s;
 }
@@ -122,8 +193,19 @@ void braids_destroy(void *h)
     braids_t *s = (braids_t *)h;
     int i;
     if (!s) return;
-    for (i = 0; i < NV; i++) bm_destroy(s->vc[i].bm);
+    for (i = 0; i < NV; i++) { bm_destroy(s->vc[i].bm); bmod_destroy(s->vc[i].mod); }
     free(s);
+}
+
+/* upstream: osc.Strike() and envelope.Trigger(ENV_SEGMENT_ATTACK) once the trigger delay has run out */
+static void voice_strike(braids_t *s, bvoice_t *b)
+{
+    bmod_trigger(b->mod);
+    mod_advance(s, b, 0);
+    voice_config(s, b);
+    if (b->family == 2) bm_strike(b->bm);
+    else if (b->family) vo_strike(&b->v); else cn_strike(&b->v, 1);
+    b->pos = 0;
 }
 
 void braids_note_on(void *h, int note, int velocity)
@@ -143,10 +225,9 @@ void braids_note_on(void *h, int note, int velocity)
             if (s->vc[i].age < b->age) b = &s->vc[i];
     }
     b->note = note;
-    voice_config(s, b);
-    b->v.c.freq = 440.0f * exp2f((float)(note - 69) * (1.0f / 12.0f));
-    if (b->family == 2) bm_strike(b->bm);
-    else if (b->family) vo_strike(&b->v); else cn_strike(&b->v, 1);
+    b->tick = 1.0f;                              /* first control tick on the strike */
+    b->delay = setting(s, BP_TRIG_DELAY) ? (int)(125e-6f * (float)(1 << (setting(s, BP_TRIG_DELAY) - 1)) * braids_sr) : 0;
+    if (!b->delay) voice_strike(s, b);
     b->held = 1;
     b->vel = (float)velocity * (1.0f / 127.0f);
     b->stage = EV_ATTACK;
@@ -240,15 +321,23 @@ void braids_process(void *h, float *outL, float *outR, int n)
         bvoice_t *b = &s->vc[i];
         int done = 0;
         if (b->stage == EV_OFF) continue;
+        if (b->delay > 0) {                      /* trigger delay: silent until the strike */
+            done = b->delay < n ? b->delay : n;
+            b->delay -= done;
+            if (b->delay) continue;
+            voice_strike(s, b);
+        }
         while (done < n && b->stage != EV_OFF) {
             int m = n - done;
             int mi = model_index(s);
             float g = b->vel * s->p[BP_VOLUME] * model_trim(mi);
             if (b->family == 2 || mi >= NLOOM) {
                 if (m > SUB) m = SUB;
+                mod_advance(s, b, m);
                 voice_config(s, b);
                 if (b->family == 2) {
                     bm_render(b->bm, buf, m, braids_sr);
+                    mod_output(s, b, buf, m);
                     for (k = 0; k < m; k++)
                         outL[done + k] += buf[k] * env_step(s, b) * g;
                     done += m;
@@ -257,6 +346,7 @@ void braids_process(void *h, float *outL, float *outR, int n)
                 b->pos = 0;  /* switched back to a braids.h model mid-note */
             }
             if (b->pos == 0) {                   /* control rate: knobs into the engine, prep, chunk */
+                mod_advance(s, b, SY_CHUNK);
                 voice_config(s, b);
                 if (b->family) { vo_prep(&b->v); vo_chunk(&b->v); }
                 else { cn_prep(&b->v); cn_chunk(&b->v); }
@@ -264,6 +354,7 @@ void braids_process(void *h, float *outL, float *outR, int n)
             if (m > SUB) m = SUB;
             if (m > SY_CHUNK - b->pos) m = SY_CHUNK - b->pos;
             if (b->family) vo_run(&b->v, buf, buf, m); else cn_run(&b->v, buf, buf, m);
+            mod_output(s, b, buf, m);
             for (k = 0; k < m; k++)
                 outL[done + k] += buf[k] * env_step(s, b) * g;
             done += m;

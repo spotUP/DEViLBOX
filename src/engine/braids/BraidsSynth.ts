@@ -21,6 +21,22 @@ export const BraidsParam = {
   SUSTAIN: 6,
   RELEASE: 7,
   VOLUME: 8,
+  BITS: 9,
+  RATE: 10,
+  AD_ATTACK: 11,
+  AD_DECAY: 12,
+  AD_FM: 13,
+  AD_TIMBRE: 14,
+  AD_COLOR: 15,
+  AD_VCA: 16,
+  PITCH_RANGE: 17,
+  OCTAVE: 18,
+  SCALE: 19,
+  ROOT: 20,
+  FLATTEN: 21,
+  DRIFT: 22,
+  SIGNATURE: 23,
+  TRIG_DELAY: 24,
 } as const;
 
 /**
@@ -54,6 +70,69 @@ export interface BraidsConfig {
   sustain: number;  // 0..1
   release: number;  // 0..1
   volume: number;   // 0..1
+  // Upstream Braids settings (settings.h). Each is 0..1; the WASM rounds value * (steps - 1) to the setting value.
+  bits: number;       // BITS: 2..16 bit
+  rate: number;       // RATE: 4K..96K sample rate
+  adAttack: number;   // internal AD envelope attack
+  adDecay: number;    // internal AD envelope decay
+  adFm: number;       // AD envelope to pitch
+  adTimbre: number;   // AD envelope to timbre
+  adColor: number;    // AD envelope to color
+  adVca: number;      // AD envelope as VCA, off/on
+  pitchRange: number; // RANG: External, Free, Extended, 440 Hz
+  octave: number;     // OCTV: -2..+2
+  scale: number;      // QNTZ: quantizer scale
+  root: number;       // ROOT: quantizer root note
+  flatten: number;    // FLAT: off/on
+  drift: number;      // DRFT: oscillator drift
+  signature: number;  // SIGN: waveshaper imperfection
+  trigDelay: number;  // TDLY: trigger delay
+}
+
+type SettingKey = Exclude<keyof BraidsConfig, 'model' | 'timbre' | 'color' | 'damp' | 'attack' | 'decay' | 'sustain' | 'release' | 'volume'>;
+
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const OFF_ON = ['Off', 'On'];
+const AMOUNT_16 = Array.from({ length: 16 }, (_, i) => String(i));
+const LEVEL_5 = ['Off', '1', '2', '3', '4'];
+/** Quantizer scales in upstream quantizer_scales.h order (braids-wasm/upstream/braids). */
+const SCALE_NAMES = [
+  'Off', 'Semitones', 'Ionian', 'Dorian', 'Phrygian', 'Lydian', 'Mixolydian', 'Aeolian', 'Locrian',
+  'Blues Major', 'Blues Minor', 'Pentatonic Major', 'Pentatonic Minor', 'Folk', 'Japanese', 'Gamelan', 'Gypsy',
+  'Arabian', 'Flamenco', 'Whole Tone', 'Pythagorean', 'Quarter Tone E Flat', 'Quarter Tone E',
+  'Quarter Tone E A', 'Bhairav', 'Gunakri', 'Marwa', 'Shree', 'Purvi', 'Bilawal', 'Yaman', 'Kafi',
+  'Bhimpalasree', 'Darbari', 'Rageshree', 'Khamaj', 'Mimal', 'Parameshwari', 'Rangeshwari', 'Gangeshwari',
+  'Kameshwari', 'Pa Kafi', 'Natbhairav', 'Malkauns', 'Bairagi', 'Bhairavi Todi', 'Chandradeep',
+  'Kaushik Todi', 'Jogeshwari',
+];
+
+/**
+ * Upstream Braids settings with their value names (settings.cc). Single source for the knobs and the NKS map;
+ * a setting with n names has n steps over 0..1. META, TSRC and BRIG are hardware-only (FM CV input, gate jack,
+ * display) and are left out.
+ */
+export const BRAIDS_SETTINGS: { key: SettingKey; label: string; values: string[] }[] = [
+  { key: 'bits', label: 'Bit Depth', values: ['2 bit', '3 bit', '4 bit', '6 bit', '8 bit', '12 bit', '16 bit'] },
+  { key: 'rate', label: 'Sample Rate', values: ['4 kHz', '8 kHz', '16 kHz', '24 kHz', '32 kHz', '48 kHz', '96 kHz'] },
+  { key: 'adAttack', label: 'AD Attack', values: AMOUNT_16 },
+  { key: 'adDecay', label: 'AD Decay', values: AMOUNT_16 },
+  { key: 'adFm', label: 'AD to FM', values: AMOUNT_16 },
+  { key: 'adTimbre', label: 'AD to Timbre', values: AMOUNT_16 },
+  { key: 'adColor', label: 'AD to Color', values: AMOUNT_16 },
+  { key: 'adVca', label: 'AD to VCA', values: OFF_ON },
+  { key: 'pitchRange', label: 'Pitch Range', values: ['External', 'Free', 'Extended', '440 Hz'] },
+  { key: 'octave', label: 'Octave', values: ['-2', '-1', '0', '+1', '+2'] },
+  { key: 'scale', label: 'Scale', values: SCALE_NAMES },
+  { key: 'root', label: 'Root', values: NOTE_NAMES },
+  { key: 'flatten', label: 'Flatten', values: OFF_ON },
+  { key: 'drift', label: 'Drift', values: LEVEL_5 },
+  { key: 'signature', label: 'Signature', values: LEVEL_5 },
+  { key: 'trigDelay', label: 'Trigger Delay', values: ['None', '125 us', '250 us', '500 us', '1 ms', '2 ms', '4 ms'] },
+];
+
+/** Name of a setting's value for a 0..1 knob position. */
+export function braidsSettingLabel(values: string[], v: number): string {
+  return values[Math.max(0, Math.min(values.length - 1, Math.round(v * (values.length - 1))))];
 }
 
 export const DEFAULT_BRAIDS: BraidsConfig = {
@@ -66,11 +145,30 @@ export const DEFAULT_BRAIDS: BraidsConfig = {
   sustain: 1,
   release: 0.3,
   volume: 0.8,
+  // upstream settings.cc defaults
+  bits: 1,
+  rate: 1,
+  adAttack: 0,
+  adDecay: 5 / 15,
+  adFm: 0,
+  adTimbre: 0,
+  adColor: 0,
+  adVca: 0,
+  pitchRange: 0,
+  octave: 0.5,
+  scale: 0,
+  root: 0,
+  flatten: 0,
+  drift: 0,
+  signature: 0,
+  trigDelay: 1 / 6,
 };
 
 /** Index order = BraidsParam */
-const CONFIG_KEYS: (keyof BraidsConfig)[] = [
+export const BRAIDS_CONFIG_KEYS: (keyof BraidsConfig)[] = [
   'model', 'timbre', 'color', 'damp', 'attack', 'decay', 'sustain', 'release', 'volume',
+  'bits', 'rate', 'adAttack', 'adDecay', 'adFm', 'adTimbre', 'adColor', 'adVca',
+  'pitchRange', 'octave', 'scale', 'root', 'flatten', 'drift', 'signature', 'trigDelay',
 ];
 
 const toMidi = (frequency: number | string): number =>
@@ -161,14 +259,14 @@ export class BraidsSynth implements DevilboxSynth {
   }
 
   private sendAllParams(): void {
-    CONFIG_KEYS.forEach((key, index) => {
+    BRAIDS_CONFIG_KEYS.forEach((key, index) => {
       this._worklet?.port.postMessage({ type: 'setParam', index, value: this.config[key] });
     });
   }
 
   applyConfig(config: Partial<BraidsConfig>): void {
-    for (let i = 0; i < CONFIG_KEYS.length; i++) {
-      const key = CONFIG_KEYS[i];
+    for (let i = 0; i < BRAIDS_CONFIG_KEYS.length; i++) {
+      const key = BRAIDS_CONFIG_KEYS[i];
       const value = config[key];
       if (value === undefined || value === this.config[key]) continue;
       this.config[key] = value;
@@ -210,7 +308,7 @@ export class BraidsSynth implements DevilboxSynth {
   }
 
   set(param: string, value: number): void {
-    if (CONFIG_KEYS.includes(param as keyof BraidsConfig)) {
+    if (BRAIDS_CONFIG_KEYS.includes(param as keyof BraidsConfig)) {
       this.applyConfig({ [param]: value } as Partial<BraidsConfig>);
     }
   }

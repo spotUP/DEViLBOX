@@ -1,2 +1,4 @@
 eurorack f4cfa7697095a28d292bff758beb51deb49b5a86
 stmlib d18def816c51d1da0c108236928b2bbd25c17481
+braids/envelope.h, signature_waveshaper.h, vco_jitter_source.h, quantizer.h, quantizer.cc, quantizer_scales.h:
+  copied unmodified from the same eurorack commit (Braids settings: AD envelope, drift, signature, quantizer).

@@ -11,6 +11,7 @@ add_executable(Braids
   upstream/braids/analog_oscillator.cc
   upstream/braids/digital_oscillator.cc
   upstream/braids/resources.cc
+  upstream/braids/quantizer.cc
   upstream/stmlib/utils/random.cc
 )
 

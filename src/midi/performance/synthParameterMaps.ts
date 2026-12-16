@@ -10,6 +10,7 @@ import { NKSParameterType, NKSSection } from './types';
 import type { SynthType } from '@typedefs/instrument';
 import { UADE_PARAMETER_MAP } from './uadeParameterMaps';
 import { DUB_MOVE_TABLE } from '@/engine/dub/moveTable';
+import { BRAIDS_SETTINGS, DEFAULT_BRAIDS } from '@/engine/braids/BraidsSynth';
 import {
   TR808_NKS_PARAMETERS, TR909_NKS_PARAMETERS,
   MAMECMI_NKS_PARAMETERS, MAME_PCM_NKS_PARAMETERS,
@@ -1213,6 +1214,13 @@ export const BRAIDS_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'braids.decay', name: 'Decay', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 0, index: 5, isAutomatable: true },
   { id: 'braids.sustain', name: 'Sustain', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 1, page: 0, index: 6, isAutomatable: true },
   { id: 'braids.release', name: 'Release', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, page: 0, index: 7, ccNumber: 72, isAutomatable: true },
+  // Upstream settings, pages 1 and 2 in BRAIDS_SETTINGS order; values stay 0..1 like the config.
+  ...BRAIDS_SETTINGS.map(({ key, label, values }, i): NKSParameter => ({
+    id: `braids.${key}`, name: label,
+    section: key.startsWith('ad') ? NKSSection.ENVELOPE : NKSSection.SYNTHESIS,
+    type: NKSParameterType.SELECTOR, min: 0, max: 1, defaultValue: DEFAULT_BRAIDS[key], valueStrings: values,
+    page: 1 + Math.floor(i / 8), index: i % 8, isAutomatable: true,
+  })),
 ];
 
 // ============================================================================

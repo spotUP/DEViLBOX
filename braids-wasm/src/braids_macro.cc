@@ -97,3 +97,93 @@ void bm_render(void *h, float *out, int n, float sample_rate) {
 }
 
 }
+
+/* Upstream Braids settings (settings.h) applied around every voice, following braids.cc RenderBlock():
+ * the internal AD envelope (to FM, timbre, color, VCA), the pitch quantizer, VCO drift, the flatten
+ * curve, octave transposition, sample-rate and bit reduction, and the signature waveshaper. */
+#include "braids/envelope.h"
+#include "braids/quantizer.h"
+#include "braids/quantizer_scales.h"
+#include "braids/signature_waveshaper.h"
+#include "braids/vco_jitter_source.h"
+
+static const uint16_t kBitMask[] = {0xc000, 0xe000, 0xf000, 0xf800, 0xff00, 0xfff0, 0xffff};
+static const int kDecimation[] = {24, 12, 6, 4, 3, 2, 1};
+static const int kNumScales = (int)(sizeof(scales) / sizeof(scales[0]));
+static SignatureWaveshaper g_ws;
+static bool g_ws_ready = false;
+
+struct bmod_voice {
+  Envelope env;
+  VcoJitterSource jitter;
+  Quantizer quantizer;
+  int scale;
+  int32_t gain_lp;
+  float held, phase;
+};
+
+extern "C" {
+
+int bmod_num_scales(void) { return kNumScales; }
+
+void *bmod_create(void) {
+  void *mem = calloc(1, sizeof(bmod_voice));
+  if (!mem) return 0;
+  bmod_voice *v = new (mem) bmod_voice;
+  v->env.Init();
+  v->jitter.Init();
+  v->quantizer.Init();
+  v->quantizer.Configure(scales[0]);
+  v->gain_lp = 65535;
+  v->phase = 1.0f;
+  if (!g_ws_ready) { g_ws.Init(0x42726169u); g_ws_ready = true; }  /* upstream seeds from the chip id */
+  return v;
+}
+
+void bmod_destroy(void *h) { free(h); }
+
+void bmod_trigger(void *h) { static_cast<bmod_voice *>(h)->env.Trigger(ENV_SEGMENT_ATTACK); }
+
+/* One 4 kHz RenderBlock() control tick. q: attack, decay, fm, scale, root, drift, flatten, octave
+ * (upstream setting values). note128: MIDI note << 7. Writes the oscillator pitch, returns the AD value. */
+int bmod_tick(void *h, int note128, const int *q, int *pitch_out) {
+  bmod_voice *v = static_cast<bmod_voice *>(h);
+  v->env.Update(q[0] * 8, q[1] * 8);
+  int32_t ad = v->env.Render();
+  int scale = q[3] < 0 ? 0 : q[3] >= kNumScales ? kNumScales - 1 : q[3];
+  if (scale != v->scale) { v->scale = scale; v->quantizer.Configure(scales[scale]); }
+  int32_t pitch = v->quantizer.Process(note128, (60 + q[4]) << 7);
+  pitch += v->jitter.Render(q[5]);
+  pitch += ad * q[2] >> 7;
+  if (pitch > 16383) pitch = 16383;
+  if (pitch < 0) pitch = 0;
+  if (q[6]) pitch = Interpolate88(lut_vco_detune, pitch << 2);
+  *pitch_out = pitch + (q[7] - 2) * 12 * 128;
+  return ad;
+}
+
+/* Output stage per sample: sample and hold at 96 kHz / decimation, bit mask, AD VCA, signature mix.
+ * shortcut: VCA smoothing runs per host sample, not per 96 kHz sample (~2x slower glide at 48 kHz). */
+void bmod_output(void *h, float *buf, int n, int rate, int bits, int vca, int ad, int signature,
+                 float sample_rate) {
+  bmod_voice *v = static_cast<bmod_voice *>(h);
+  float step = kInternalRate / (float)kDecimation[rate < 0 ? 0 : rate > 6 ? 6 : rate] / sample_rate;
+  uint16_t mask = kBitMask[bits < 0 ? 0 : bits > 6 ? 6 : bits];
+  int32_t gain = vca ? ad : 65535;
+  uint16_t sig = (uint16_t)(signature * signature * 4095);
+  for (int i = 0; i < n; i++) {
+    v->phase += step;
+    if (v->phase >= 1.0f) {
+      v->phase -= (float)(int)v->phase;
+      float x = buf[i] * 32768.0f;
+      int32_t s = (int32_t)(x > 32767.0f ? 32767.0f : x < -32768.0f ? -32768.0f : x);
+      v->held = (float)(int16_t)(s & mask);
+    }
+    int32_t sample = (int32_t)v->held * v->gain_lp >> 16;
+    v->gain_lp += (gain - v->gain_lp) >> 4;
+    int16_t warped = g_ws.Transform((int16_t)sample);
+    buf[i] = Mix((int16_t)sample, warped, sig) * (1.0f / 32768.0f);
+  }
+}
+
+}
