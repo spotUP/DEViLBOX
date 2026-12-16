@@ -88,4 +88,9 @@ describe('format subsong sources', () => {
     expect(src('components/sidfactory2/SF2View.tsx')).not.toMatch(/Song \{currentSong/);
     expect(src('components/tracker/MaxTraxView.tsx')).not.toMatch(/setScoreIndex|label: `Score/);
   });
+
+  it('MusicLine shows no channel count of its own (the FT2 panel owns Channels)', () => {
+    const src = readFileSync(resolve(__dirname, '../../../components/musicline/MusicLineView.tsx'), 'utf8');
+    expect(src).not.toMatch(/channels ·/);
+  });
 });

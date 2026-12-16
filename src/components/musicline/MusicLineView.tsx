@@ -44,7 +44,7 @@ export const MusicLineView: React.FC = () => {
             per-channel
           </span>
           <span className="text-xs text-ft2-textDim ml-auto mr-2">
-            {channelTrackTables?.length ?? 0} channels · {patternCount} parts
+            {patternCount} parts
           </span>
           <button data-ui="button"
             className={`px-2 py-0.5 text-xs rounded border ${
