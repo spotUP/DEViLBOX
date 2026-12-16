@@ -388,11 +388,9 @@ const SF2SIDMonitor: React.FC<{
           const gate = ctrl & 1;
           return (
             <>
-              <span className="text-[8px] px-1 rounded font-bold"
-                style={{
-                  background: gate ? accentColor + '30' : 'var(--color-bg-tertiary)',
-                  color: gate ? accentColor : 'var(--color-text-secondary)',
-                }}>
+              <span
+                className={`text-[8px] px-1 rounded font-bold ${gate ? '' : 'bg-dark-bgTertiary text-text-secondary'}`}
+                style={gate ? { background: accentColor + '30', color: accentColor } : undefined}>
                 {gate ? 'GATE' : 'off'}
               </span>
               <span className="text-[9px] font-bold" style={{ color: accentColor }}>{getActiveWaveforms(ctrl)}</span>

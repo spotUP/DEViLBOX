@@ -34,6 +34,8 @@ import { getPresetCategories, getPresetsByCategory, type GTSIDPreset } from '@/c
 import { Oscilloscope } from '@/components/visualization/Oscilloscope';
 import { VerticalResizeHandle } from '@components/ui/VerticalResizeHandle';
 import { useUIStore } from '@stores/useUIStore';
+import { SIDRegisterMonitor } from '@components/instruments/sid/SIDRegisterMonitor';
+import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import {
   DAW_BOTTOM_PANEL_DEFAULT_HEIGHT, ORDER_MATRIX_DEFAULT_HEIGHT, ORDER_MATRIX_MIN_HEIGHT, PATTERN_EDITOR_MIN_HEIGHT,
 } from '@/lib/tracker/orderMatrixHeight';
@@ -971,9 +973,7 @@ const DAWBottomPanel: React.FC = () => {
           </div>
         )}
         {dawBottomPanel === 'monitor' && (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: DAW_CSS.textMuted }}>
-            <span style={{ fontSize: 11, fontFamily: 'monospace', opacity: 0.5 }}>SID Monitor</span>
-          </div>
+          <DAWSidMonitor />
         )}
         {dawBottomPanel === 'clips' && (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: DAW_CSS.textMuted }}>
@@ -983,6 +983,21 @@ const DAWBottomPanel: React.FC = () => {
         {dawBottomPanel === 'scope' && <Oscilloscope width="auto" height={180} />}
       </div>
     </div>
+  );
+};
+
+const DAWSidMonitor: React.FC = () => {
+  const sidRegisters = useGTUltraStore((s) => s.sidRegisters);
+  const sidCount = useGTUltraStore((s) => s.sidCount);
+  const refresh = useGTUltraStore((s) => s.refreshSidRegisters);
+  const { accent, panelBg, panelStyle } = useInstrumentColors('#44ff88', { dim: '#1a3328' });
+  return (
+    <SIDRegisterMonitor
+      getSidRegisters={(i) => sidRegisters[i] ?? null}
+      getSidCount={() => sidCount ?? 1}
+      refreshSidRegisters={refresh}
+      accentColor={accent} panelBg={panelBg} panelStyle={panelStyle} active
+    />
   );
 };
 
