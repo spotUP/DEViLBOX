@@ -14,16 +14,16 @@ import type { SynthType } from '@typedefs/instrument';
 
 export interface ChannelTypeBadge {
   label: string;       // Short label: FM, PSG, PCM, WAV, NOI, OP, ANY
-  cssColor: string;    // CSS color for DOM
+  className: string;   // Tailwind token classes (literal, for purge)
 }
 
-const BADGE_FM:    ChannelTypeBadge = { label: 'FM',  cssColor: '#60a5fa' };
-const BADGE_PSG:   ChannelTypeBadge = { label: 'PSG', cssColor: '#f87171' };
-const BADGE_NOISE: ChannelTypeBadge = { label: 'NOI', cssColor: '#9ca3af' };
-const BADGE_WAVE:  ChannelTypeBadge = { label: 'WAV', cssColor: '#fbbf24' };
-const BADGE_PCM:   ChannelTypeBadge = { label: 'PCM', cssColor: '#34d399' };
-const BADGE_OP:    ChannelTypeBadge = { label: 'OP',  cssColor: '#22d3ee' };
-const BADGE_ANY:   ChannelTypeBadge = { label: 'ANY', cssColor: '#a78bfa' };
+const BADGE_FM:    ChannelTypeBadge = { label: 'FM',  className: 'text-accent-primary bg-accent-primary/10 border-accent-primary/30' };
+const BADGE_PSG:   ChannelTypeBadge = { label: 'PSG', className: 'text-accent-error bg-accent-error/10 border-accent-error/30' };
+const BADGE_NOISE: ChannelTypeBadge = { label: 'NOI', className: 'text-text-muted bg-dark-bgTertiary border-dark-borderLight' };
+const BADGE_WAVE:  ChannelTypeBadge = { label: 'WAV', className: 'text-accent-warning bg-accent-warning/10 border-accent-warning/30' };
+const BADGE_PCM:   ChannelTypeBadge = { label: 'PCM', className: 'text-accent-success bg-accent-success/10 border-accent-success/30' };
+const BADGE_OP:    ChannelTypeBadge = { label: 'OP',  className: 'text-accent-secondary bg-accent-secondary/10 border-accent-secondary/30' };
+const BADGE_ANY:   ChannelTypeBadge = { label: 'ANY', className: 'text-accent-highlight bg-accent-highlight/10 border-accent-highlight/30' };
 
 export const CHAN_TYPE_BADGES: Record<number, ChannelTypeBadge> = {
   [DivChanType.FM]:    BADGE_FM,

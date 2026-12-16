@@ -784,10 +784,10 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                   if (isSamplePlayer(instrument.synthType)) return null;
                   return (
                     <span
-                      className="instrument-badge block truncate text-[10px] px-1.5 py-0.5 rounded font-bold border"
+                      className={`instrument-badge block truncate text-[10px] px-1.5 py-0.5 rounded font-bold border ${isSelected ? '' : badge.className}`}
                       style={isSelected
                         ? { backgroundColor: 'transparent', color: 'var(--ft2-bg)', borderColor: 'var(--ft2-bg)' }
-                        : { backgroundColor: `${badge.cssColor}20`, color: badge.cssColor, borderColor: `${badge.cssColor}40` }
+                        : undefined
                       }
                     >
                       {badge.label}
@@ -1028,12 +1028,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                       const badge = getSynthBadge(instrument.synthType);
                       return (
                         <span
-                          className="block truncate text-[10px] px-1.5 py-0.5 rounded font-bold border"
-                          style={{
-                            backgroundColor: `${badge.cssColor}20`,
-                            color: badge.cssColor,
-                            borderColor: `${badge.cssColor}40`,
-                          }}
+                          className={`block truncate text-[10px] px-1.5 py-0.5 rounded font-bold border ${badge.className}`}
                         >
                           {badge.label}
                         </span>
