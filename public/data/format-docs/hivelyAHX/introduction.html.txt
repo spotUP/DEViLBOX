@@ -1,29 +1,12 @@
-HivelyTracker v1.9 from IRIS & Up Rough!
+Introduction (adapted for DEViLBOX)
 
-Introduction
+AHX is a tracker format created in the mid 1990s by Dexter and Pink of Abyss, designed for a very SID-like sound on the Amiga. HivelyTracker is a later editor for AHX that also defines its own formats, HVL (song) and instruments. DEViLBOX opens both AHX and HVL songs.
 
-HivelyTracker is a tracker program based upon the AHX format created in the mid '90s
-by Dexter and Pink of Abyss. The format was relatively popular, and many songs were
-created and used in scene productions and games. AHX was designed to create a very
-SID-like sound on the Amiga.
+HVL improves on AHX in several ways:
 
-Once I had upgraded to an AmigaOne XE running OS4, I wanted to use it to create AHX
-tunes, but unfortunately, the AHX tracker was too heavily reliant on the classic
-Amiga hardware to run directly without using UAE. I decided to try and write my own
-editor for the AHX format, and that eventually evolved into HivelyTracker.
-
-HivelyTracker can import and export modules and instruments in the AHX format, but it
-also improves on AHX in several ways and therefore has its own instrument and module
-formats. HivelyTracker offers the following features over AHX:
-
-* Multichannel (4 to 16 channels)
-
+* Multichannel (4 to 16 channels; AHX is always 4)
 * Per-channel stereo panning
-
 * Two commands per note instead of one
-
 * Ring modulation
 
-* A more feature rich editor
-
-Back to index
+In DEViLBOX a song with 4 or fewer channels is labelled AHX in the Hively view and a song with more channels is labelled HVL. The editor features of the original HivelyTracker (tabs, preferences window, Autogain button, skins) are not available in DEViLBOX. Unconfirmed: whether DEViLBOX exposes per-channel panning edits for HVL songs outside the 7xx and 9xx commands.

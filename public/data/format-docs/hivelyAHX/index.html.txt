@@ -1,34 +1,15 @@
-HivelyTracker v1.9 from IRIS & Up Rough!
+HivelyTracker and AHX (adapted for DEViLBOX)
 
-Credits
+These pages come from the HivelyTracker v1.9 manual by Xeron/IRIS. DEViLBOX does not contain HivelyTracker itself: it loads and saves AHX and HVL songs and edits them in its own Hively view. Parts of the original manual that describe the original program (buttons, windows, keys) are marked "not available in DEViLBOX".
 
-HivelyTracker was coded by Xeron/IRIS (pete@gordon.plus)
+Credits (original program)
 
-68k and AROS ports done by BuZz (buzz@exotica.org.uk)
-
-OS X port done by Deltafire
-
-Haiku port done by Pulkomandy
-
-GUI design and skins by Spot/Up Rough
-
-The included tunes were created by Xeron/IRIS, Varthall/Up Rough, Oxide/Sonik and Syphus
-
-Many thanks to pieknyman, passing_by, kode54, pachuco for helping to improve the replayer accuracy! You all rule!
-
-HivelyTracker is based upon the AHX module format by Dexter/Abyss and Pink/Abyss
-
-Large parts of "ahxplay.library" by Ilkka Lehtoranta and Per Johansson were referenced for the replayer
-Thanks to everyone who contributed patches, you're all credited in the ChangeLog!
+HivelyTracker was coded by Xeron/IRIS. 68k and AROS ports by BuZz, OS X port by Deltafire, Haiku port by Pulkomandy. GUI design and skins by Spot/Up Rough. It is based upon the AHX module format by Dexter/Abyss and Pink/Abyss. Many thanks to pieknyman, passing_by, kode54 and pachuco for replayer accuracy, and to Ilkka Lehtoranta and Per Johansson for "ahxplay.library".
 
 Contents
 
 * Introduction
-
-* Getting started
-
-* Command reference
-
-* Keyboard reference
-
-* Mixing notes
+* Getting started (what the DEViLBOX Hively view offers)
+* Command reference (track and instrument performance list commands, kept as is)
+* Keyboard reference (original keys, not available in DEViLBOX)
+* Mixing notes (general audio background; Mix Gain and Autogain are original-program features)

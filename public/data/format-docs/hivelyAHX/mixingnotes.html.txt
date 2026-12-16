@@ -1,4 +1,6 @@
-Mixing Notes
+Mixing Notes (adapted for DEViLBOX)
+
+Sections 1 to 3 are general digital audio background. Mix Gain, Autogain and the Stereo Separation preference described in sections 4 and 5 are settings of the original HivelyTracker. The HVL file stores a default stereo separation and a mix gain value; DEViLBOX replays the song with its own mixer. Unconfirmed: whether DEViLBOX applies the stored mix gain or offers an Autogain function.
 
 I have decided to include a very full description of sound, sound reproduction,
 how sound is generated digitally, and how digital audio is mixed, so that people

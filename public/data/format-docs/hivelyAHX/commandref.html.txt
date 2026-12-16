@@ -1,4 +1,6 @@
-Command Reference
+Command Reference (adapted for DEViLBOX)
+
+The command lists below are file-format facts and apply to AHX and HVL songs loaded in DEViLBOX. Command 7 and 9, and E-commands marked HivelyTracker only, exist in HVL songs. Whether DEViLBOX replays every command exactly is unconfirmed; command 8 (external timing) is not used.
 
 Track commands
 
