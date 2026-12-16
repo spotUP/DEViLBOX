@@ -24,7 +24,7 @@ import { Monitor, Cpu } from 'lucide-react';
 import { renderAllSections } from './VisualSynthEditorContent';
 
 // Import hardware UI components (lightweight, always needed for detection)
-import { HardwareUIWrapper, hasHardwareUI } from '../hardware/HardwareUIWrapper';
+import { HardwareUIWrapper, hasHardwareUI, hardwareUIIsDefault } from '../hardware/HardwareUIWrapper';
 
 // Extracted sub-modules
 import { SynthTypeDispatcher, type EditorMode } from './SynthTypeDispatcher';
@@ -332,7 +332,7 @@ export const UnifiedInstrumentEditor: React.FC<UnifiedInstrumentEditorProps> = (
   const [isBaking, setIsBaking] = useState(false);
   // Default to hardware UI if available, otherwise simple UI
   const [uiMode, setUIMode] = useState<'simple' | 'hardware'>(() =>
-    hasHardwareUI(instrument.synthType) ? 'hardware' : 'simple'
+    hardwareUIIsDefault(instrument.synthType) ? 'hardware' : 'simple'
   );
   // Custom (purpose-built) vs Generic (auto-generated VSTBridge) UI for WASM synths with custom editors
   const [vstUiMode, setVstUiMode] = useState<'custom' | 'generic'>('custom');

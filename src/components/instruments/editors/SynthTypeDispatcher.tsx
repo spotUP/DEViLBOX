@@ -2972,13 +2972,38 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onUnbake={handleUnbake}
           isBaked={isBaked}
           isBaking={isBaking}
+          customHeaderControls={
+            <Button
+              variant="default"
+              size="sm"
+              data-ui="button"
+              aria-pressed={uiMode === 'hardware'}
+              className={`flex items-center gap-1 px-2 py-1 rounded text-xs uppercase transition-colors ${
+                uiMode === 'hardware' ? 'bg-accent-primary text-text-inverse' : 'bg-dark-bgHover text-text-secondary hover:bg-dark-bgHover'
+              }`}
+              onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
+              title={uiMode === 'hardware' ? 'Switch to Simple Controls' : 'Switch to Hardware UI'}
+            >
+              {uiMode === 'hardware' ? <Cpu size={14} /> : <Monitor size={14} />}
+              <span className="hidden sm:inline">{uiMode === 'hardware' ? 'Hardware UI' : 'Simple UI'}</span>
+            </Button>
+          }
         />
         <div className="synth-editor-content overflow-y-auto">
           <Suspense fallback={<LoadingControls />}>
-            <Fm1DubControls
-              config={{ ...DEFAULT_FM1DUB, ...(instrument.fm1dub || {}) }}
-              onChange={handleFm1DubChange}
-            />
+            {uiMode === 'hardware' ? (
+              <HardwareUIWrapper
+                synthType={instrument.synthType}
+                parameters={(instrument.parameters || {}) as Record<string, number>}
+                onParamChange={() => undefined}
+                instrumentId={instrument.id}
+              />
+            ) : (
+              <Fm1DubControls
+                config={{ ...DEFAULT_FM1DUB, ...(instrument.fm1dub || {}) }}
+                onChange={handleFm1DubChange}
+              />
+            )}
           </Suspense>
         </div>
       </div>
@@ -3002,13 +3027,38 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onUnbake={handleUnbake}
           isBaked={isBaked}
           isBaking={isBaking}
+          customHeaderControls={
+            <Button
+              variant="default"
+              size="sm"
+              data-ui="button"
+              aria-pressed={uiMode === 'hardware'}
+              className={`flex items-center gap-1 px-2 py-1 rounded text-xs uppercase transition-colors ${
+                uiMode === 'hardware' ? 'bg-accent-primary text-text-inverse' : 'bg-dark-bgHover text-text-secondary hover:bg-dark-bgHover'
+              }`}
+              onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
+              title={uiMode === 'hardware' ? 'Switch to Simple Controls' : 'Switch to Hardware UI'}
+            >
+              {uiMode === 'hardware' ? <Cpu size={14} /> : <Monitor size={14} />}
+              <span className="hidden sm:inline">{uiMode === 'hardware' ? 'Hardware UI' : 'Simple UI'}</span>
+            </Button>
+          }
         />
         <div className="synth-editor-content overflow-y-auto">
           <Suspense fallback={<LoadingControls />}>
-            <ChordismControls
-              config={{ ...DEFAULT_CHORDISM, ...(instrument.chordism || {}) }}
-              onChange={handleChordismChange}
-            />
+            {uiMode === 'hardware' ? (
+              <HardwareUIWrapper
+                synthType={instrument.synthType}
+                parameters={(instrument.parameters || {}) as Record<string, number>}
+                onParamChange={() => undefined}
+                instrumentId={instrument.id}
+              />
+            ) : (
+              <ChordismControls
+                config={{ ...DEFAULT_CHORDISM, ...(instrument.chordism || {}) }}
+                onChange={handleChordismChange}
+              />
+            )}
           </Suspense>
         </div>
       </div>

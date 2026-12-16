@@ -16,7 +16,7 @@ import { applySynthTypeDefaults } from '@stores/instrument/synthTypeDefaults';
 import { SYNTH_INFO, ALL_SYNTH_TYPES, getSynthInfo, getInstrumentSynthInfo } from '@constants/synthCategories';
 import { UnifiedInstrumentEditor } from './editors';
 import { TestKeyboard, CategorizedSynthSelector } from './shared';
-import { hasBuiltInInput, hasHardwareUI } from './hardware/HardwareUIWrapper';
+import { hasBuiltInInput, hardwareUIIsDefault } from './hardware/HardwareUIWrapper';
 import { SavePresetDialog } from './presets';
 import { InstrumentList } from './InstrumentList';
 import * as LucideIcons from 'lucide-react';
@@ -211,7 +211,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
   // Handle pop-out: if hardware UI → pop out just the HW canvas, otherwise full editor
   const handlePopOut = () => {
     const inst = isCreating ? tempInstrument : currentInstrument;
-    const isHW = inst && hasHardwareUI(inst.synthType);
+    const isHW = inst && hardwareUIIsDefault(inst.synthType);
 
     if (isHW) {
       // Pop out just the hardware UI (compact canvas window)
