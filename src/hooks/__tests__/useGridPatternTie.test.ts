@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
+import { renderHook, act } from '@testing-library/react';
+import { useTrackerStore } from '@stores/useTrackerStore';
 import type { TrackerCell } from '@typedefs/tracker';
-import { trackerCellsToGrid, gridToTrackerCells } from '../useGridPattern';
+import { trackerCellsToGrid, gridToTrackerCells, useGridPattern } from '../useGridPattern';
 import { stringNoteToXM } from '@/lib/xmConversions';
 import { td3StepFlags, TD3_FLAG_TIE } from '@engine/td3Step';
 
@@ -44,5 +46,22 @@ describe('useGridPattern pitch', () => {
     const grid = trackerCellsToGrid(notes.map((n) => cell(n)), 3, notes.length);
     expect(grid.steps.map((s) => [s.noteIndex, s.octaveShift])).toEqual([[11, -1], [0, 0], [6, 0], [11, 0], [0, 1], [10, 1]]);
     expect(gridToTrackerCells(grid).map((c) => c.note)).toEqual(notes);
+  });
+});
+
+describe('useGridPattern toggleTie', () => {
+  it('writes command 5 on the previous row (any free column), toggles it off, ignores step 0', () => {
+    const C3 = stringNoteToXM('C-3');
+    useTrackerStore.getState().setCell(0, 0, { note: C3, instrument: 1, flag1: 1 });
+    const { result } = renderHook(() => useGridPattern(0));
+    const rows = () => useTrackerStore.getState().patterns[useTrackerStore.getState().currentPatternIndex].channels[0].rows;
+    act(() => result.current.toggleTie(0));
+    expect(td3StepFlags(rows()[0].flag1, rows()[0].flag2, rows()[0].flag3, rows()[0].flag4).tie).toBe(false);
+    act(() => result.current.toggleTie(1));
+    expect(rows()[0].flag1).toBe(1); // accent kept
+    expect(td3StepFlags(rows()[0].flag1, rows()[0].flag2, rows()[0].flag3, rows()[0].flag4).tie).toBe(true);
+    expect(result.current.gridPattern.steps[1].tie).toBe(true);
+    act(() => result.current.toggleTie(1));
+    expect(td3StepFlags(rows()[0].flag1, rows()[0].flag2, rows()[0].flag3, rows()[0].flag4).tie).toBe(false);
   });
 });

@@ -48,6 +48,7 @@ export const GridSequencer: React.FC<GridSequencerProps> = ({ channelIndex }) =>
     setNote,
     toggleAccent,
     toggleSlide,
+    toggleTie,
     toggleMute,
     toggleHammer,
     setOctaveShift,
@@ -380,6 +381,9 @@ export const GridSequencer: React.FC<GridSequencerProps> = ({ channelIndex }) =>
         } else if (e.key === 's' || e.key === 'S') {
           e.preventDefault();
           toggleSlide(stepIndex);
+        } else if (e.key === 't' || e.key === 'T') {
+          e.preventDefault();
+          toggleTie(stepIndex);
         } else if (e.key === 'm' || e.key === 'M') {
           e.preventDefault();
           toggleMute(stepIndex);  // TT-303 mute
@@ -409,7 +413,7 @@ export const GridSequencer: React.FC<GridSequencerProps> = ({ channelIndex }) =>
         }
       }
     },
-    [focusedCell, handleNoteClick, maxSteps, toggleAccent, toggleSlide, toggleMute, toggleHammer, setOctaveShift, setVelocity]
+    [focusedCell, handleNoteClick, maxSteps, toggleAccent, toggleSlide, toggleTie, toggleMute, toggleHammer, setOctaveShift, setVelocity]
   );
 
   return (
@@ -567,6 +571,7 @@ export const GridSequencer: React.FC<GridSequencerProps> = ({ channelIndex }) =>
             <span>Enter: toggle</span>
             <span>A: accent</span>
             <span>S: slide</span>
+            <span>T: tie</span>
             <span>M: mute</span>
             <span>H: hammer</span>
             <span>O: octave</span>

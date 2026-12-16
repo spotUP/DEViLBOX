@@ -242,6 +242,17 @@ export function useGridPattern(channelIndex: number) {
     [channelIndex, cells, setCell]
   );
 
+  // Tie at step i = the previous row carries command 5 (the held note runs into step i). Step 0 has no previous row.
+  const toggleTie = useCallback(
+    (stepIndex: number) => {
+      if (stepIndex < 1 || stepIndex >= cells.length) return;
+      const prev = cells[stepIndex - 1];
+      const free = TD3_FLAG_KEYS.find((k) => !prev?.[k]) ?? 'flag4';
+      setCell(channelIndex, stepIndex - 1, td3FlagToggle(prev, TD3_FLAG_TIE, free));
+    },
+    [channelIndex, cells, setCell]
+  );
+
   // Toggle octave shift at step
   const setOctaveShift = useCallback(
     (stepIndex: number, shift: number) => {
@@ -318,6 +329,7 @@ export function useGridPattern(channelIndex: number) {
     setNote,
     toggleAccent,
     toggleSlide,
+    toggleTie,
     toggleMute,
     toggleHammer,
     setOctaveShift,
