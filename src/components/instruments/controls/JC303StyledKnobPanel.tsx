@@ -267,6 +267,17 @@ const DB303DiagnosticsOverlay: React.FC<{ instrumentId: number }> = ({ instrumen
 
 type TB303Tab = 'osc' | 'mojo' | 'lfo' | 'devilfish' | 'fx';
 
+// Panel size follows its content: the classic row ends at x 735 (Level knob 670 + 65), mirrored by
+// the 40 px left margin. Every tab row is laid out to fit inside it (px-6 padding).
+const PANEL_WIDTH = 775;
+const TAB_CONTENT_TOP = 324;
+// Two rows of md knobs plus padding; the tips bar sits below this band, never over it.
+const TAB_CONTENT_HEIGHT = 212;
+const TIPS_BAR_HEIGHT = 28;
+export const JC303_PANEL_HEIGHT = TAB_CONTENT_TOP + TAB_CONTENT_HEIGHT + TIPS_BAR_HEIGHT;
+// Tailwind shadow classes stay on the element; format looks drop them (--ft-soft-shadow, treatment-tokens.css).
+const SOFT_SHADOW = 'var(--ft-soft-shadow, var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow))';
+
 export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
   config: rawConfig,
   onChange,
@@ -293,7 +304,6 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
     slide: { ...DEFAULT_TB303.slide, ...rawConfig.slide },
   };
 
-  const containerRef = useRef<HTMLDivElement>(null);
   const [activeTab, setActiveTabRaw] = useState<TB303Tab>('osc');
 
   // Clamp tab if isBuzz3o3 hides LFO/FX
@@ -331,21 +341,6 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
     const interval = setInterval(() => cycleTip(1), 12000);
     return () => clearInterval(interval);
   }, [cycleTip]);
-
-  // Track container width for responsive layout
-  const [containerWidth, setContainerWidth] = useState(1200);
-
-  useLayoutEffect(() => {
-    const updateWidth = () => {
-      if (containerRef.current?.parentElement) {
-        const parentWidth = containerRef.current.parentElement.clientWidth - 32;
-        setContainerWidth(Math.min(1200, Math.max(1000, parentWidth)));
-      }
-    };
-    updateWidth();
-    window.addEventListener('resize', updateWidth);
-    return () => window.removeEventListener('resize', updateWidth);
-  }, []);
 
   // Update helpers - all receiving 0-1 from knobs
   const updateFilter = (key: string, value: number) => {
@@ -449,7 +444,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
     ] : []),
   ];
 
-  const totalHeight = 480;
+  const totalHeight = JC303_PANEL_HEIGHT;
 
   const shadowClasses: Record<string, string> = {
     osc: 'shadow-accent-highlight/30',
@@ -461,14 +456,13 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
 
   return (
     <div
-      ref={containerRef}
-      className="w-full overflow-hidden flex items-start justify-center py-2 select-none"
+      className="w-full overflow-x-auto overflow-y-hidden py-2 select-none"
       style={{ minHeight: `${totalHeight + 16}px` }}
     >
       <div
         className="relative mx-auto bg-[#1a1a1a] rounded-xl shadow-lg border-b-4 border-r-2 border-dark-border/40 overflow-hidden"
         style={{
-          width: `${containerWidth}px`, height: `${totalHeight}px`,
+          width: `${PANEL_WIDTH}px`, height: `${totalHeight}px`, boxShadow: SOFT_SHADOW,
           background: 'linear-gradient(180deg, #252525 0%, #1a1a1a 100%)',
         }}
       >
@@ -507,6 +501,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
             <button
               key={t.id}
               onClick={() => setActiveTab(t.id)}
+              style={effectiveTab === t.id ? { boxShadow: SOFT_SHADOW } : undefined}
               className={clsx(
                 "relative px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-full border transition-all duration-200",
                 effectiveTab === t.id
@@ -521,7 +516,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
                     "absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full border border-dark-border/50 transition-all duration-300",
                     t.ledOn ? t.bgClass : "bg-dark-bgActive"
                   )}
-                  style={t.ledOn ? { boxShadow: `0 0 6px ${t.color}` } : undefined}
+                  style={t.ledOn ? { boxShadow: `var(--ft-soft-shadow, 0 0 6px ${t.color})` } : undefined}
                 />
               )}
             </button>
@@ -533,7 +528,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
         </div>
 
         {/* --- TAB CONTENT --- */}
-        <div style={{ position: 'absolute', left: 0, right: 0, top: 324, bottom: 0, zIndex: 5 }}>
+        <div style={{ position: 'absolute', left: 0, right: 0, top: TAB_CONTENT_TOP, height: TAB_CONTENT_HEIGHT, zIndex: 5 }}>
 
           {/* OSC Tab — Oscillator controls */}
           {effectiveTab === 'osc' && (
@@ -562,19 +557,21 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
                 <div style={{ width: '65px' }}><Knob disabled={off('duffingAmount')} paramKey={pk('duffingAmount')} value={config.devilFish?.duffingAmount ?? 0} min={-1} max={1} defaultValue={0} bipolar onChange={(v) => updateDevilFish('duffingAmount', v)} label="Tension" size="md" color="#ff9900" formatValue={v => Math.round(v * 100) + '%'} /></div>
                 <div style={{ width: '65px' }}><Knob disabled={off('lpBpMix')} paramKey={pk('lpBpMix')} value={config.devilFish?.lpBpMix ?? 0} min={0} max={1} defaultValue={0} onChange={(v) => updateDevilFish('lpBpMix', v)} label="LP/BP" size="md" color="#ff9900" formatValue={v => v < 0.05 ? 'LP' : v > 0.95 ? 'BP' : 'Mix'} /></div>
                 <div style={{ width: '65px' }}><Knob disabled={off('stageNLAmount')} paramKey={pk('stageNLAmount')} value={config.devilFish?.stageNLAmount ?? 0} min={0} max={1} defaultValue={0} onChange={(v) => updateDevilFish('stageNLAmount', v)} label="StgNL" size="md" color="#ff9900" formatValue={v => Math.round(v * 100) + '%'} /></div>
-                <div className="w-px h-14 bg-dark-bgHover flex-shrink-0" />
-                <div className="flex flex-col gap-1">
-                  <label className="text-[8px] font-bold text-accent-warning/70">FILTER</label>
-                  <CustomSelect disabled={off()} value={String(config.devilFish?.filterSelect ?? 1)} onChange={(v) => updateDevilFish('filterSelect', parseInt(v))} className="bg-[#111] text-[10px] text-accent-warning border border-accent-warning/20 rounded px-1 py-1 outline-none focus:border-accent-warning" options={[{ value: '0', label: 'DiodeLadder' }, { value: '5', label: 'MissThang-20' }]} />
-                </div>
-                <label className="flex items-center gap-1 cursor-pointer flex-shrink-0">
-                  <Toggle disabled={off()} label="Korg Filter On" value={config.devilFish?.korgEnabled ?? false} onChange={(v) => updateDevilFish('korgEnabled', v)} size="sm" hideLabel />
-                  <span className="text-[8px] text-accent-warning/70 font-bold">KORG</span>
-                </label>
               </div>
+              <div className="flex items-center gap-3">
+                <div className="flex flex-col gap-1.5 flex-shrink-0">
+                  <div className="flex flex-col gap-1">
+                    <label className="text-[8px] font-bold text-accent-warning/70">FILTER</label>
+                    <CustomSelect disabled={off()} value={String(config.devilFish?.filterSelect ?? 1)} onChange={(v) => updateDevilFish('filterSelect', parseInt(v))} className="bg-[#111] text-[10px] text-accent-warning border border-accent-warning/20 rounded px-1 py-1 outline-none focus:border-accent-warning" options={[{ value: '0', label: 'DiodeLadder' }, { value: '5', label: 'MissThang-20' }]} />
+                  </div>
+                  <label className="flex items-center gap-1 cursor-pointer flex-shrink-0">
+                    <Toggle disabled={off()} label="Korg Filter On" value={config.devilFish?.korgEnabled ?? false} onChange={(v) => updateDevilFish('korgEnabled', v)} size="sm" hideLabel />
+                    <span className="text-[8px] text-accent-warning/70 font-bold">KORG</span>
+                  </label>
+                </div>
               {config.devilFish?.korgEnabled && (
-                <div className="flex items-center gap-3">
-                  <span className="text-[8px] font-bold text-accent-warning/40 tracking-wider flex-shrink-0">KORG</span>
+                <>
+                  <div className="w-px h-14 bg-dark-bgHover flex-shrink-0" />
                   <div style={{ width: '60px' }}><Knob disabled={off('korgBite')} paramKey={pk('korgBite')} value={config.devilFish?.korgBite ?? 0} min={0} max={1} defaultValue={0} onChange={(v) => updateDevilFish('korgBite', v)} label="Bite" color="#ff9900" formatValue={v => Math.round(v * 100) + '%'} /></div>
                   <div style={{ width: '60px' }}><Knob disabled={off('korgClip')} paramKey={pk('korgClip')} value={config.devilFish?.korgClip ?? 0} min={0} max={1} defaultValue={0} onChange={(v) => updateDevilFish('korgClip', v)} label="Clip" color="#ff9900" formatValue={v => Math.round(v * 100) + '%'} /></div>
                   <div style={{ width: '60px' }}><Knob disabled={off('korgCrossmod')} paramKey={pk('korgCrossmod')} value={config.devilFish?.korgCrossmod ?? 0} min={0} max={1} defaultValue={0} onChange={(v) => updateDevilFish('korgCrossmod', v)} label="Xmod" color="#ff9900" formatValue={v => Math.round(v * 100) + '%'} /></div>
@@ -583,14 +580,16 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
                   <div style={{ width: '60px' }}><Knob disabled={off()} value={config.devilFish?.korgStiffness ?? 0} min={0} max={1} defaultValue={0} onChange={(v) => updateDevilFish('korgStiffness', v)} label="Stiff" color="#ff9900" formatValue={v => Math.round(v * 100) + '%'} /></div>
                   <div style={{ width: '60px' }}><Knob disabled={off()} value={config.devilFish?.korgWarmth ?? 0} min={0} max={1} defaultValue={0} onChange={(v) => updateDevilFish('korgWarmth', v)} label="Warm" color="#ff9900" formatValue={v => Math.round(v * 100) + '%'} /></div>
                   <div style={{ width: '60px' }}><Knob disabled={off()} value={config.devilFish?.korgFilterFm ?? 0} min={0} max={1} defaultValue={0} onChange={(v) => updateDevilFish('korgFilterFm', v)} label="FiltFM" color="#ff9900" formatValue={v => Math.round(v * 100) + '%'} /></div>
-                </div>
+                </>
               )}
+              </div>
             </div>
           )}
 
           {/* LFO Tab — Modulation */}
           {effectiveTab === 'lfo' && !isBuzz3o3 && (
-            <div className="flex items-center gap-3 h-full px-6">
+            <div className="flex flex-col gap-2 h-full overflow-y-auto px-6 py-2">
+              <div className="flex items-center gap-3 flex-shrink-0">
               {/* Enable toggle */}
               <label className="flex flex-col items-center gap-1 cursor-pointer flex-shrink-0">
                 <span className="text-[9px] font-bold text-accent-secondary/60 tracking-wider">ON</span>
@@ -602,19 +601,21 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
                 <span className="text-[9px] font-bold text-accent-secondary/60 tracking-wider">WAVE</span>
                 <div className="flex gap-1.5 items-center">
                   {[0, 1, 2, 3, 4, 5].map(w => (
-                    <button key={w} disabled={off()} onClick={() => updateLfo({ enabled: true, waveform: w })} className={clsx("w-10 h-8 text-[10px] font-bold rounded-md border-2 transition-all", config.lfo?.waveform === w ? "bg-accent-secondary text-text-inverse border-accent-secondary shadow-[0_0_8px_rgba(168,85,247,0.4)]" : "bg-dark-bg/50 text-accent-secondary/50 border-accent-secondary/25 hover:border-accent-secondary/50 hover:text-accent-secondary")}>
+                    <button key={w} disabled={off()} onClick={() => updateLfo({ enabled: true, waveform: w })} style={config.lfo?.waveform === w ? { boxShadow: 'var(--ft-soft-shadow, 0 0 8px rgba(168,85,247,0.4))' } : undefined} className={clsx("w-10 h-8 text-[10px] font-bold rounded-md border-2 transition-all", config.lfo?.waveform === w ? "bg-accent-secondary text-text-inverse border-accent-secondary" : "bg-dark-bg/50 text-accent-secondary/50 border-accent-secondary/25 hover:border-accent-secondary/50 hover:text-accent-secondary")}>
                       {['TRI', 'SAW', 'SAW▼', 'SQR', 'S&H', 'NSE'][w]}
                     </button>
                   ))}
                 </div>
               </div>
-              <div className="w-px h-14 bg-dark-bgHover flex-shrink-0" />
+              </div>
+              <div className="flex items-center gap-3 flex-shrink-0">
               <div style={{ width: '65px' }}><Knob disabled={off('lfoRate')} paramKey={pk('lfoRate')} value={config.lfo?.rate ?? 0} min={0} max={1} defaultValue={0} onChange={(v) => updateLfo({ enabled: true, rate: v })} label="Rate" size="md" color="#a855f7" formatValue={v => { const r = LFO_RATE_MIN * Math.pow(LFO_RATE_MAX/LFO_RATE_MIN, v); return r >= 10 ? r.toFixed(1) + 'Hz' : r.toFixed(2) + 'Hz'; }} /></div>
               <div style={{ width: '65px' }}><Knob disabled={off('lfoContour')} paramKey={pk('lfoContour')} value={config.lfo?.contour ?? 0} min={-1} max={1} defaultValue={0} bipolar onChange={(v) => updateLfo({ enabled: true, contour: v })} label="Contour" size="md" color="#a855f7" formatValue={v => Math.round(v * 100) + '%'} /></div>
               <div style={{ width: '65px' }}><Knob disabled={off('lfoPwmDepth')} paramKey={pk('lfoPwmDepth')} value={config.lfo?.pwmDepth ?? 0} min={0} max={1} defaultValue={0} onChange={(v) => updateLfo({ enabled: true, pwmDepth: v })} label="PWM Mod" size="md" color="#a855f7" formatValue={v => Math.round(v * 100) + '%'} /></div>
               <div style={{ width: '65px' }}><Knob disabled={off('lfoPitchDepth')} paramKey={pk('lfoPitchDepth')} value={config.lfo?.pitchDepth ?? 0} min={0} max={1} defaultValue={0} onChange={(v) => updateLfo({ enabled: true, pitchDepth: v })} label="Pitch" size="md" color="#a855f7" formatValue={v => '+' + Math.round(v * 12) + ' semi'} /></div>
               <div style={{ width: '65px' }}><Knob disabled={off('lfoFilterDepth')} paramKey={pk('lfoFilterDepth')} value={config.lfo?.filterDepth ?? 0} min={0} max={1} defaultValue={0} onChange={(v) => updateLfo({ enabled: true, filterDepth: v })} label="Filter" size="md" color="#a855f7" formatValue={v => '+' + (v * 2).toFixed(1) + ' oct'} /></div>
               <div style={{ width: '65px' }}><Knob disabled={off('lfoStiffDepth')} paramKey={pk('lfoStiffDepth')} value={config.lfo?.stiffDepth ?? 0} min={0} max={1} defaultValue={0} onChange={(v) => updateLfo({ enabled: true, stiffDepth: v })} label="Tension" size="md" color="#a855f7" formatValue={v => Math.round(v * 100) + '%'} /></div>
+              </div>
             </div>
           )}
 
@@ -649,10 +650,11 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
                 <div style={{ width: '65px' }}><Knob disabled={off()} value={config.devilFish?.accentAttack ?? 0} min={0} max={1} defaultValue={0} onChange={(v) => updateDevilFish('accentAttack', v)} label="Acc Atk" size="md" color="#ff3333" formatValue={v => (0.3 * Math.pow(100, v)).toFixed(1) + ' ms'} /></div>
                 <div style={{ width: '65px' }}><Knob disabled={off('normalDecay')} paramKey={pk('normalDecay')} value={config.devilFish?.normalDecay ?? 0.5} min={0} max={1} defaultValue={0.5} onChange={(v) => updateDevilFish('normalDecay', v)} label="N.Dec" size="md" color="#ff3333" formatValue={v => Math.round(DECAY_MIN * Math.pow(DECAY_MAX / DECAY_MIN, v)) + ' ms'} /></div>
                 <div style={{ width: '65px' }}><Knob disabled={off('accentDecay')} paramKey={pk('accentDecay')} value={config.devilFish?.accentDecay ?? 0.5} min={0} max={1} defaultValue={0.5} onChange={(v) => updateDevilFish('accentDecay', v)} label="Acc Dec" size="md" color="#ff3333" formatValue={v => Math.round(DECAY_MIN * Math.pow(DECAY_MAX / DECAY_MIN, v)) + ' ms'} /></div>
-                <div style={{ width: '65px' }}><Knob disabled={off('accentSoftAttack')} paramKey={pk('accentSoftAttack')} value={config.devilFish?.accentSoftAttack ?? 0.5} min={0} max={1} defaultValue={0.5} onChange={(v) => updateDevilFish('accentSoftAttack', v)} label="Acc Soft" size="md" color="#ff3333" formatValue={v => Math.round(v * 100) + '%'} /></div>
               </div>
-              {/* Row 2: VEG, Ensemble, Controls */}
+              {/* Row 2: Accent soft attack, VEG, Ensemble, Controls */}
               <div className="flex items-center gap-3 flex-shrink-0">
+                <div style={{ width: '65px' }}><Knob disabled={off('accentSoftAttack')} paramKey={pk('accentSoftAttack')} value={config.devilFish?.accentSoftAttack ?? 0.5} min={0} max={1} defaultValue={0.5} onChange={(v) => updateDevilFish('accentSoftAttack', v)} label="Acc Soft" size="md" color="#ff3333" formatValue={v => Math.round(v * 100) + '%'} /></div>
+                <div className="w-px h-14 bg-dark-bgHover flex-shrink-0" />
                 <div style={{ width: '65px' }}><Knob disabled={off()} value={config.devilFish?.vegDecay ?? 0.5} min={0} max={1} defaultValue={0.5} onChange={(v) => updateDevilFish('vegDecay', v)} label="VEG Dec" size="md" color="#ff3333" formatValue={v => Math.round(16 + v * 2984) + ' ms'} /></div>
                 <div style={{ width: '65px' }}><Knob disabled={off()} value={config.devilFish?.vegSustain ?? 0} min={0} max={1} defaultValue={0} onChange={(v) => updateDevilFish('vegSustain', v)} label="VEG Sus" size="md" color="#ff3333" formatValue={v => Math.round(v * 100) + '%'} /></div>
                 <div style={{ width: '65px' }}><Knob disabled={off('ensembleAmount')} paramKey={pk('ensembleAmount')} value={config.devilFish?.ensembleAmount ?? 0} min={0} max={1} defaultValue={0} onChange={(v) => updateDevilFish('ensembleAmount', v)} label="Ensem" size="md" color="#ff3333" formatValue={v => Math.round(v * 100) + '%'} /></div>
@@ -826,7 +828,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
         )}
 
         {/* Quick Tips Bar */}
-        <div className="absolute bottom-0 left-0 right-0 flex items-center gap-2 px-4 py-1.5 bg-dark-bg/50 border-t border-dark-borderLight/5" style={{ zIndex: 2 }}>
+        <div className="absolute bottom-0 left-0 right-0 flex items-center gap-2 px-4 bg-dark-bg/50 border-t border-dark-borderLight/5" style={{ zIndex: 2, height: TIPS_BAR_HEIGHT }}>
           <Lightbulb size={12} className="text-accent-warning/70 flex-shrink-0" />
           <button onClick={() => cycleTip(-1)} className="text-text-muted hover:text-text-secondary text-[10px] flex-shrink-0 px-0.5">&lsaquo;</button>
           <span

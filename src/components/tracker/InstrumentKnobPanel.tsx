@@ -17,7 +17,7 @@ import { ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Plus } from 'lucide-
 import { Button } from '@components/ui/Button';
 import { Badge } from '@components/ui/Badge';
 import { themeHue } from '@components/ui/controlColor';
-import { JC303StyledKnobPanel } from '@components/instruments/controls/JC303StyledKnobPanel';
+import { JC303StyledKnobPanel, JC303_PANEL_HEIGHT } from '@components/instruments/controls/JC303StyledKnobPanel';
 import { ScrollLockContainer } from '@components/ui/ScrollLockContainer';
 import { Knob } from '@components/controls/Knob';
 import { resolveParamKey } from '@components/controls/resolveParamKey';
@@ -46,7 +46,8 @@ const SC_TYPES: SynthType[] = ['SuperCollider'];
 // Height constants
 const COLLAPSED_HEIGHT = 40;
 const SECTION_HEADER_HEIGHT = 24;
-const TB303_EXPANDED_HEIGHT = 512;
+// Panel height plus its py-2 wrapper and the section header.
+const TB303_EXPANDED_HEIGHT = JC303_PANEL_HEIGHT + 32;
 
 // ─── Tabbed FX Pane ──────────────────────────────────────────────────────────
 // Shows one effect at a time with tab buttons when there are multiple effects
