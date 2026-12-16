@@ -4,7 +4,7 @@
  */
 
 import type { Pattern, TrackerCell } from '@typedefs/tracker';
-import { cellHasTd3Flag } from '@engine/td3Step';
+import { cellHasTd3Flag, TD3_FLAG_TIE } from '@engine/td3Step';
 
 interface Db303Step {
   index: number;
@@ -15,7 +15,15 @@ interface Db303Step {
   slide: boolean;
   mute: boolean;      // Muted step (no sound)
   hammer: boolean;    // Hammer-on (legato without pitch glide)
+  tie: boolean;       // DEViLBOX extension: this step's note holds through the next step
 }
+
+/*
+ * Tie: the db303 step XML has no tie field. Its native hold is a slide into a gated step of the
+ * same pitch (no retrigger, no glide distance), so the exporter writes that and marks the step
+ * with an extra tie="true" attribute, which db303.pages.dev ignores. The importer reads only the
+ * attribute, so a real slide to the same pitch in an existing file stays a slide.
+ */
 
 /**
  * Parse db303 pattern XML string into Pattern format
@@ -63,8 +71,9 @@ export function parseDb303Pattern(xmlString: string, patternName: string = 'DB30
     const slide = stepNode.getAttribute('slide') === 'true';
     const mute = stepNode.getAttribute('mute') === 'true';
     const hammer = stepNode.getAttribute('hammer') === 'true';
+    const tie = stepNode.getAttribute('tie') === 'true';
 
-    steps.push({ index, key, octave, gate, accent, slide, mute, hammer });
+    steps.push({ index, key, octave, gate, accent, slide, mute, hammer, tie });
   });
 
   // Sort by index to ensure correct order
@@ -78,9 +87,25 @@ export function parseDb303Pattern(xmlString: string, patternName: string = 'DB30
   // We insert note-off (value 97) on REST steps to match this behavior.
   const rows: TrackerCell[] = [];
   let lastGatedStep = -1; // Track if we need to release on REST
-  
+  let holdStart = -1; // Row of the held note while a tie chain runs
+
   for (let i = 0; i < numSteps; i++) {
     const step = stepMap.get(i);
+    const prev = stepMap.get(i - 1);
+    if (step && step.gate && holdStart >= 0 && prev?.tie && prev.gate) {
+      // Held step: empty row, carrying tie while the chain goes on. Its slide (into the next note)
+      // belongs on the held note's first row, where the replayer keeps it armed until the hold ends.
+      if (!step.tie && step.slide) rows[holdStart].flag2 = 2;
+      rows.push({
+        note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0,
+        flag1: step.accent ? 1 : undefined,
+        flag3: step.mute ? 3 : step.tie ? TD3_FLAG_TIE : undefined,
+        flag4: step.hammer ? 4 : undefined,
+      });
+      if (!step.tie) holdStart = -1;
+      continue;
+    }
+    holdStart = -1;
     if (step) {
       // Convert db303 format to tracker note format
       // db303: rootNote (MIDI note) + key (0-11) + octave (-2 to +2) * 12
@@ -109,7 +134,9 @@ export function parseDb303Pattern(xmlString: string, patternName: string = 'DB30
         // else: leave as 0 (empty) if we're already silent
       }
 
-      rows.push({
+      const tie = step.tie && step.gate;
+      if (tie) holdStart = rows.length;
+      const cell: TrackerCell = {
         note,
         instrument: step.gate ? instrumentId : 0, // Only set instrument on gated notes
         volume: 0,
@@ -120,10 +147,16 @@ export function parseDb303Pattern(xmlString: string, patternName: string = 'DB30
         // DB303 flags: 1=accent, 2=slide, 3=mute, 4=hammer
         // One column per command, so every combination survives.
         flag1: step.accent ? 1 : undefined,
-        flag2: step.slide ? 2 : undefined,
+        flag2: step.slide && !tie ? 2 : undefined, // a tied step's slide is the native hold, not a glide
         flag3: step.mute ? 3 : undefined,
         flag4: step.hammer ? 4 : undefined,
-      });
+      };
+      if (tie) {
+        // Mute's column first (mute + tie is rare); slide's column last, as the hold's end may still set it.
+        const free = (['flag3', 'flag4', 'flag1'] as const).find((k) => cell[k] === undefined);
+        if (free) cell[free] = TD3_FLAG_TIE;
+      }
+      rows.push(cell);
     } else {
       // Empty step
       rows.push({
@@ -193,9 +226,22 @@ export function convertToDb303Pattern(
   
   lines.push(`<db303-pattern version="1.0" numSteps="${numSteps}" tempo="${Math.round(tempo)}"${swingStr} rootNote="${rootNote}">`);
 
+  // The held note of a running tie chain: its step position and its own slide (applied when the hold ends)
+  let held: { key: number; octave: number; slide: boolean } | null = null;
+
   // Convert each row to a step
   for (let i = 0; i < numSteps; i++) {
     const cell = channel?.rows[i];
+    const prevTie = held !== null && cellHasTd3Flag(channel.rows[i - 1], TD3_FLAG_TIE);
+    if (held && prevTie) {
+      // Held row: the same pitch again, gated, slid into from the step before (db303's native hold).
+      const tie = cellHasTd3Flag(cell, TD3_FLAG_TIE);
+      const slide = tie || held.slide;
+      lines.push(`  <step index="${i}" key="${held.key}" octave="${held.octave}" gate="true" accent="${cellHasTd3Flag(cell, 1)}" slide="${slide}" mute="${cellHasTd3Flag(cell, 3)}" hammer="${cellHasTd3Flag(cell, 4)}"${tie ? ' tie="true"' : ''}/>`);
+      if (!tie) held = null;
+      continue;
+    }
+    held = null;
     if (!cell) {
       // Empty step
       lines.push(`  <step index="${i}" key="0" octave="0" gate="false" accent="false" slide="false" mute="false" hammer="false"/>`);
@@ -227,7 +273,10 @@ export function convertToDb303Pattern(
       octave = Math.max(-1, Math.min(1, octave));
     }
 
-    lines.push(`  <step index="${i}" key="${key}" octave="${octave}" gate="${gate}" accent="${accent}" slide="${slide}" mute="${mute}" hammer="${hammer}"/>`);
+    const tie = hasNote && cellHasTd3Flag(cell, TD3_FLAG_TIE);
+    if (tie) held = { key, octave, slide };
+
+    lines.push(`  <step index="${i}" key="${key}" octave="${octave}" gate="${gate}" accent="${accent}" slide="${slide || tie}" mute="${mute}" hammer="${hammer}"${tie ? ' tie="true"' : ''}/>`);
   }
 
   lines.push('</db303-pattern>');

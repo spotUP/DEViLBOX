@@ -4,6 +4,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { parseDb303Pattern, convertToDb303Pattern, createEmptyDb303Pattern } from '../Db303PatternConverter';
+import type { TrackerCell } from '@typedefs/tracker';
 
 // Sample DB303 pattern XML (matches the default pattern format)
 const sampleXml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -199,5 +200,34 @@ describe('DB303 Pattern Converter', () => {
       // Should contain: key="5" octave="0" (F is 5 semitones above C)
       expect(xml).toContain('key="5" octave="0"');
     });
+  });
+});
+
+/** TD-3 tie (row command 5): db303 holds a note by sliding into a gated step of the same pitch; tie="true" marks it for re-import. */
+describe('DB303 tie round trip', () => {
+  const cell = (c: Partial<TrackerCell>): TrackerCell => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0, ...c });
+  // C held over three rows (first row slides, so the hold glides into D), then D.
+  const rows = [cell({ note: 37, instrument: 1, flag2: 2, flag3: 5 }), cell({ flag3: 5 }), cell({}), cell({ note: 39, instrument: 1 })];
+  const pattern = { ...createEmptyDb303Pattern(4), length: 4 };
+  pattern.channels[0].rows = rows;
+
+  it('exports the hold as db303 slides into the same pitch, marked tie', () => {
+    const steps = convertToDb303Pattern(pattern).split('\n').filter((l) => l.includes('<step'));
+    expect(steps[0]).toContain('key="0" octave="0" gate="true" accent="false" slide="true" mute="false" hammer="false" tie="true"');
+    expect(steps[1]).toContain('key="0" octave="0" gate="true" accent="false" slide="true" mute="false" hammer="false" tie="true"');
+    expect(steps[2], 'last held step carries the held note\'s own slide into D').toContain('key="0" octave="0" gate="true" accent="false" slide="true" mute="false" hammer="false"/>');
+    expect(steps[3]).toContain('key="2" octave="0" gate="true" accent="false" slide="false"');
+  });
+
+  it('imports it back to the same rows', () => {
+    const back = parseDb303Pattern(convertToDb303Pattern(pattern), 'Tie', 1).pattern.channels[0].rows;
+    const pick = (r: TrackerCell) => ({ note: r.note, flag1: r.flag1, flag2: r.flag2, flag3: r.flag3, flag4: r.flag4 });
+    expect(back.map(pick)).toEqual(rows.map(pick));
+  });
+
+  it('leaves a plain slide to the same pitch a slide', () => {
+    const xml = `<db303-pattern numSteps="2"><step index="0" key="0" octave="0" gate="true" slide="true"/><step index="1" key="0" octave="0" gate="true" slide="false"/></db303-pattern>`;
+    const r = parseDb303Pattern(xml).pattern.channels[0].rows;
+    expect([r[0].flag2, r[0].flag3, r[1].note]).toEqual([2, undefined, 37]);
   });
 });
