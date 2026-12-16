@@ -1,3 +1,36 @@
+=============================================================================
+Scream Tracker 2 (.stm) in DEViLBOX
+=============================================================================
+
+This is the file format list entry for STM. Scream Tracker 2's own screens and
+keys are not part of DEViLBOX. How DEViLBOX handles the format:
+
+- Load: open or drop a .stm file (DOS Scream Tracker 2 and the converters
+  that write "BMOD2STM", "WUZAMOD!" and "SWavePro"). The version byte must be
+  2.x; if the native reader rejects a file, the general module player is used.
+- Grid: 4 channels, 64 rows, the 64 or 128 entry order list (the version
+  decides) as song positions. Notes, the 31 sample slots, a volume column
+  (0-64) and one effect per cell are shown in the XM-style grid.
+- Effects: Axx set speed (also sets tempo; the tempo is converted from the
+  packed value), Bxx position jump and Cxx pattern break, Dxx volume slide,
+  Exx pitch slide down, Fxx pitch slide up, Gxx tone portamento, Hxx vibrato, Ixx tremor,
+  Jxx arpeggio. K to O are unused and ignored. A parameter of 0 does nothing,
+  because Scream Tracker 2 has no effect memory.
+- Playback: through the general module player (libopenmpt); the grid is the
+  editable view of the same data.
+- Instruments: samples show as sample instruments with loop, volume and the
+  playback rate (stored in the file); edit them in the instrument editor.
+- Save: the STM exporter writes back the module that was loaded, same
+  length, byte-exact where nothing was edited. Each edited cell is written
+  into its 4 bytes. Warnings, and no write, for notes typed on rows the module
+  has no place for, and for a pattern used at several song positions edited
+  differently at two of them (the later one is kept). A new STM from scratch
+  and changed pattern or order lengths are not supported; the Bxx jump is
+  moved to the last row by the importer, so how an edited Bxx or Axx tempo
+  round-trips is unverified.
+- Not in DEViLBOX: Scream Tracker 2 screens, sample disk handling and setup.
+
+
 STM Format
 Intel byte order
 

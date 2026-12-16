@@ -1,3 +1,39 @@
+StoneTracker (.spm + .sps) in DEViLBOX
+======================================
+
+This is the original StoneTracker 1.26 guide (AmigaGuide). It describes the
+Amiga program: its screens, requesters, disk handling, installation, hardware
+needs and keys. Those parts do not apply in DEViLBOX, which has no StoneTracker
+editor. What DEViLBOX does with the format:
+
+- Load: a StoneTracker tune is two files, SPM.<name> (or <name>.spm) for the
+  song and SPS.<name> for the sample bank. Open or drop the song; DEViLBOX
+  finds the other half next to it. Without the .sps bank the song has no
+  sound (unverified how a missing half is reported).
+- Playback: the authors' own StonePlayer replayer runs on an emulated 68020
+  with Paula and CIA timing in the browser, so playback follows the original
+  player.
+- Grid: the grid shows song 1 only. Each StoneTracker track is a column; a
+  grid pattern is made for each distinct combination of track patterns.
+  Notes (1-36) show an octave above their stored number. The first two
+  effects of each row that have a Protracker meaning are shown (00-0D and 0F
+  as they are, 10-1E as E-commands); the other effects of the row (up to
+  seven, eight on the control track) stay in the file and the engine still
+  plays them. Other songs in the file and the control track are not shown
+  (unverified for the control track).
+- Instruments: one information entry for the engine; the sounds are the
+  samples of the .sps bank and are not edited in DEViLBOX.
+- Save: the StoneTracker exporter writes back the .spm that was loaded. An
+  edited note, sample or shown effect is written into its word. A note or
+  effect on a row without a word for it makes a new word, so the module grows
+  and header offsets move; an edit that cannot be placed is reported as a
+  warning and not saved. A track pattern played from several positions
+  changes everywhere it is played. The .sps sample bank is saved unchanged.
+- Not in DEViLBOX: creating a new StoneTracker song, editing samples, the
+  original editor's sample sampler, MIDI, and the other items described
+  below from the Amiga program.
+
+
 @(c) "Copyright © 1995 E.MARTY & M.LAVAIRE"
 @$VER: StoneTracker.Guide 39.8 (18 dec 95)
 
