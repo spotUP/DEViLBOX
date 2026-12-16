@@ -1,0 +1,9 @@
+AMB-1 Ambient Machine engine, vendored unchanged.
+Repository: https://github.com/charlesvestal/fm1-amb (MPL-2.0, by Charles Vestal; see LICENSE, LICENSING.md)
+Commit: 9157f7687812ac7128564d96264036e701131587
+Files: amb.c, amb.h (app/dsp/), amb_api.c (web/app/, upstream's own wasm API, kept as a reference, not compiled),
+build.sh, LICENSE, LICENSING.md.
+fastmath.h: https://github.com/charlesvestal/fm1-base include/fastmath.h (MPL-2.0), commit
+97bb325e54d1f5a2187228956a350a2416f1c9f7, the base submodule fm1-amb pins.
+DEViLBOX's wrapper is ../src/fm1amb_shim.c: it includes amb.c as one translation unit and adds the instrument
+exports; amb.c itself is not edited.
