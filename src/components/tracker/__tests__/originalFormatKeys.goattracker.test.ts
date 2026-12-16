@@ -13,6 +13,9 @@ vi.mock('@/components/gtultra/GTBlockOperations', () => ({
   gtCopy: gt.gtCopy, gtPaste: gt.gtPaste, gtDelete: gt.gtDelete, gtTranspose: gt.gtTranspose,
   gtInsertRow: gt.gtInsertRow, gtDeleteRow: gt.gtDeleteRow, gtInterpolate: gt.gtInterpolate,
 }));
+vi.mock('tone', async (orig) => ({ ...(await orig<object>()), getContext: () => ({ rawContext: { state: 'running', resume: vi.fn() } }) }));
+const routing = vi.hoisted(() => ({ registerLoadedSongEngine: vi.fn() }));
+vi.mock('@engine/replayer/NativeEngineRouting', () => routing);
 const scheme = vi.hoisted(() => ({ id: 'goattracker' }));
 vi.mock('@hooks/useEffectiveKeyScheme', () => ({ getEffectiveKeyScheme: () => scheme.id }));
 
@@ -36,13 +39,17 @@ describe('GoatTracker original keys', () => {
     });
   });
 
-  it('F1 plays from the song start, F2 from the pattern start; Shift/Ctrl turns follow on', () => {
+  it('F1 plays from the song start, F2 from the pattern start; Shift/Ctrl turns follow on', async () => {
+    // Playing at position 4 of subsong 2: F1 restarts that subsong at order position 0, row 0
+    useGTUltraStore.setState({ playing: true, currentSong: 2 });
     expect(handleOriginalFormatKey(key('F1'), null)).toBe(true);
-    expect(gt.play).toHaveBeenLastCalledWith(0, 0, 0);
+    await vi.waitFor(() => expect(gt.play).toHaveBeenLastCalledWith(2, 0, 0));
+    // Through the shared start path (gtUltraPlay), as the toolbar Play: engine registered, context resumed
+    expect(routing.registerLoadedSongEngine).toHaveBeenCalled();
     expect(useGTUltraStore.getState().followPlay).toBe(false);
     expect(useGTUltraStore.getState().playing).toBe(true);
     handleOriginalFormatKey(key('F2', { shiftKey: true }), null);
-    expect(gt.play).toHaveBeenLastCalledWith(0, 4, 0);
+    await vi.waitFor(() => expect(gt.play).toHaveBeenLastCalledWith(2, 4, 0));
     expect(useGTUltraStore.getState().followPlay).toBe(true);
   });
 

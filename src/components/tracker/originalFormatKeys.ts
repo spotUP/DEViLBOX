@@ -23,6 +23,7 @@ import { insertKlysStep, deleteKlysStep } from '@/components/klystrack/klysEdit'
 // The shared canvas undo stack (formatKeyboard.ts uses it for Ctrl+Z / Ctrl+Shift+Z in every canvas mode).
 import { redoHively, insertHivelyRow, deleteHivelyRow, copyHivelyTrack, pasteHivelyTrack } from '@/components/hively/hivelyEdit';
 import { useGTUltraStore } from '@/stores/useGTUltraStore';
+import { gtUltraPlay, gtUltraStop } from '@/engine/gtultra/gtUltraTransport';
 import { gtCopy, gtPaste, gtDelete, gtTranspose, gtInsertRow, gtDeleteRow } from '@/components/gtultra/GTBlockOperations';
 import type { FormatKeyHost } from './formatKeyboard';
 
@@ -201,8 +202,8 @@ function gtPlay(fromPos: number, follow: boolean): void {
   const gt = useGTUltraStore.getState();
   if (!gt.engine) return;
   gt.setFollowPlay(follow);
-  gt.engine.play(gt.currentSong, fromPos, 0);
-  gt.setPlaying(true);
+  // The shared start path: resumes the audio context and resets the grid's playback clock, as the toolbar Play does
+  void gtUltraPlay(fromPos);
 }
 
 /** The GoatTracker 2 keys (gfkeys.c, gpattern.c). Same contract as klystrackKey; acts on the GT store. */
@@ -222,8 +223,7 @@ function goattrackerKey(e: KeyboardEvent, _host: FormatKeyHost | null, dryRun: b
     case 'F4': return act(() => {
       const s = gt();
       if (shiftOrCtrl) { s.toggleChannelMute(s.cursor.channel); return; }
-      s.engine?.stop();
-      s.setPlaying(false);
+      gtUltraStop();
     });
     case ' ':
       // Plain Space toggles record mode (gpattern.c); Shift/Ctrl+Space (play from position) is not mapped.

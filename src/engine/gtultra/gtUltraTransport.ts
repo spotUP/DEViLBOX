@@ -15,7 +15,8 @@ export function gtUltraOwnsTransport(editorMode: string | undefined): boolean {
   return editorMode === 'goattracker' && !!useGTUltraStore.getState().engine;
 }
 
-export async function gtUltraPlay(): Promise<boolean> {
+/** Start the current subsong at order position `fromPos` (0 = song start). The one start path: toolbar, transport, original GT keys. */
+export async function gtUltraPlay(fromPos = 0): Promise<boolean> {
   const gtStore = useGTUltraStore.getState();
   const gtEngine = gtStore.engine;
   if (!gtEngine) return false;
@@ -25,7 +26,7 @@ export async function gtUltraPlay(): Promise<boolean> {
   // The engine isolates voices (master effects aimed at channels); lazy import keeps the store graph acyclic
   const { registerLoadedSongEngine } = await import('@engine/replayer/NativeEngineRouting');
   registerLoadedSongEngine(gtEngine);
-  gtEngine.play();
+  gtEngine.play(gtStore.currentSong, fromPos, 0);
   gtStore.setPlaying(true);
   setFormatPlaybackPlaying(true);
   return true;
