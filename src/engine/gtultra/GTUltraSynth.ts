@@ -1,7 +1,7 @@
 import { useGTUltraStore } from '../../stores/useGTUltraStore';
 import type { DevilboxSynth } from '../../types/synth';
 import * as Tone from 'tone';
-import { noteToMidi } from '@/utils/audio-context';
+import { noteToFrequency, noteToMidi } from '@/utils/audio-context';
 
 // startGTUltraEngine reads the instrument store: loaded on demand so this synth (reached from InstrumentFactory) stays out of the store import cycle.
 const startGTUltraEngine = () => import('./startGTUltraEngine').then((m) => m.startGTUltraEngine());
@@ -48,6 +48,8 @@ export class GTUltraSynth implements DevilboxSynth {
 
   private _instrumentIndex = 1;
   private _lastChannel = -1;
+  /** The last key as ToneEngine sent it: setFrequency bends relative to its frequency (the channel base pitch). */
+  private _note: string | number = 60;
 
   /** Round-robin counter shared across all instances */
   private static _channelAlloc = 0;
@@ -73,6 +75,7 @@ export class GTUltraSynth implements DevilboxSynth {
 
     // TD-3 over MIDI on a SID 303 set: accent plays the set's accent slot (+1 of a normal slot), a key pressed while
     // another is held glides on the held note's channel (gt_play_test_note_slide: no gate-off, no new attack).
+    this._note = note;
     const first = sid303FirstSlot?.(this._instrumentIndex);
     const instrument = first !== undefined && accent && (this._instrumentIndex - first) % 2 === 0 ? this._instrumentIndex + 1 : this._instrumentIndex;
     // A legato key on any GT instrument reuses the held note's channel: the caller does not release that note.
@@ -85,9 +88,18 @@ export class GTUltraSynth implements DevilboxSynth {
     const channel = GTUltraSynth._channelAlloc % numChannels;
     GTUltraSynth._channelAlloc++;
     this._lastChannel = channel;
+    engine.setVoiceBend(channel, 1);   // a bend left on this round-robin voice by an earlier note's pitch effect
 
     // The channel is chosen here, not in the worklet, so a queued noteOff hits the channel of its noteOn
     engine.jamNoteOn(channel, toGTNote(note), instrument, time);
+  }
+
+  /** Tracker pitch effects (0xy/1xx/2xx/3xx/4xy, ToneEngine.applySynthFrequency): the jam voice at `hz` as a multiple of
+   *  the last note's pitch, no retrigger. The effect processor sends the note's own pitch back at a new note. */
+  setFrequency(hz: number): void {
+    const engine = useGTUltraStore.getState().engine;
+    if (!engine || this._lastChannel < 0 || !(hz > 0)) return;
+    engine.setVoiceBend(this._lastChannel, hz / noteToFrequency(this._note));
   }
 
   triggerRelease(_note?: string | number, time?: number): void {

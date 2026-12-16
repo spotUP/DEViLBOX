@@ -401,6 +401,13 @@ class GTUltraProcessor extends AudioWorkletProcessor {
         break;
       }
 
+      case 'voiceBend': {
+        // Tracker pitch effects on one jam voice: frequency register times msg.mul, no retrigger
+        if (!this.ready || !this.module._gt_set_voice_bend) return;
+        this.module._gt_set_voice_bend(msg.channel, msg.mul);
+        break;
+      }
+
       case 'liveTune': {
         // SID 303 Tone knob: whole-chip pitch offset in cents
         if (!this.ready || !this.module._gt_set_live_tune) return;

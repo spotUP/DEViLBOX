@@ -351,6 +351,11 @@ export class GTUltraEngine {
     this.post({ type: 'liveSelfOsc', sid, level, wave });
   }
 
+  /** Tracker pitch effects on jam voice `channel` (gt_set_voice_bend): its frequency at `mul` times the played note, no retrigger. */
+  setVoiceBend(channel: number, mul: number): void {
+    this.post({ type: 'voiceBend', channel, mul });
+  }
+
   /** Drop jam notes already sent ahead that have not keyed yet. */
   cancelJamNotes(): void {
     this.post({ type: 'cancelNotes' });

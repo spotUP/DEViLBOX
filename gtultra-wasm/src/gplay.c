@@ -1393,6 +1393,8 @@ void playroutine(GTOBJECT *gt)
 				{
 					/* SID 303 Tone knob: whole-chip pitch offset, 16.16 multiplier (gt_set_live_tune) */
 					unsigned long long tuned = ((unsigned long long)cptr->freq * (unsigned int)gtLiveTuneMul[sidIndex] + 0x8000u) >> 16;
+					/* DEViLBOX tracker pitch effects on a jam voice, 16.16 (gt_set_voice_bend) */
+					tuned = (tuned * (unsigned int)gtVoiceBendMul[c] + 0x8000u) >> 16;
 					if (tuned > 0xffff) tuned = 0xffff;
 					gt->sidreg[sidIndex][0x0 + 7 * (c % 3)] = tuned & 0xff;
 					gt->sidreg[sidIndex][0x1 + 7 * (c % 3)] = tuned >> 8;
@@ -1928,6 +1930,7 @@ void gtKnobCommand(int sid, int ptr)
 }
 unsigned char gtLiveFilterType[4];
 int gtLiveTuneMul[4] = {65536, 65536, 65536, 65536};
+int gtVoiceBendMul[MAX_PLAY_CH] = {65536, 65536, 65536, 65536, 65536, 65536, 65536, 65536, 65536, 65536, 65536, 65536};
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>

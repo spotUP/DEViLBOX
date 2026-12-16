@@ -1315,6 +1315,7 @@ static void resetLiveFilterOffsets(void) {
     memset(gtLiveResonanceOffset, 0, sizeof gtLiveResonanceOffset);
     memset(gtLiveFilterType, 0, sizeof gtLiveFilterType);
     memset(gtKnobZone, 0, sizeof gtKnobZone);
+    for (int i = 0; i < MAX_PLAY_CH; i++) gtVoiceBendMul[i] = 65536;
     for (int i = 0; i < 4; i++) { gtLiveTuneMul[i] = 65536; gtEnvInstr[i] = -1; gtEnvFrame[i] = 0; gtEnvChain[i] = gtEnvChainPrev[i] = 0; }
     rebuildCutoffMaps();
     for (int i = 0; i < 6; i++) sid3host_set_live_filter(i, 0, 0, -1, 0);
@@ -1387,6 +1388,15 @@ void gt_set_live_tune(int sid, int cents) {
     if (sid < 0 || sid > 3) return;
     if (cents < -100) cents = -100; else if (cents > 100) cents = 100;
     gtLiveTuneMul[sid] = (int)(65536.0 * pow(2.0, cents / 1200.0) + 0.5);
+}
+
+/* Tracker pitch effects on a jam voice (GTUltraSynth.setFrequency): voice `channel`'s frequency register at `mul`
+ * times what the player computes, no retrigger, until set back to 1. */
+EMSCRIPTEN_KEEPALIVE
+void gt_set_voice_bend(int channel, float mul) {
+    if (channel < 0 || channel >= MAX_PLAY_CH || !(mul > 0.0f)) return;
+    double m = 65536.0 * mul + 0.5;
+    gtVoiceBendMul[channel] = m > 2147483647.0 ? 2147483647 : (int)m;
 }
 
 EMSCRIPTEN_KEEPALIVE

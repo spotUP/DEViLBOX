@@ -36,12 +36,31 @@ async function engine() {
     press: c('gt_play_test_note', null, ['number', 'number', 'number']),
     slide: c('gt_play_test_note_slide', null, ['number', 'number', 'number']),
     release: c('gt_release_note', null, ['number']),
+    bend: c('gt_set_voice_bend', null, ['number', 'number']),
     edges: () => edges,
     gateOff: () => gateOffFrames,
   };
 }
 
 describe('GoatTracker jam legato', () => {
+  it('gt_set_voice_bend scales the held voice frequency with no new attack (tracker pitch effects)', async () => {
+    const e = await engine();
+    for (let i = 0; i < 5; i++) e.frame();
+    e.press(0, LOW, 1);
+    for (let i = 0; i < 10; i++) e.frame();
+    const base = e.freq();
+    e.bend(0, 0.5);
+    e.frame(); e.frame();
+    expect(e.freq() / base).toBeCloseTo(0.5, 2);
+    expect(e.edges()).toBe(1);
+    e.bend(1, 0.5); // another voice: this one keeps its pitch
+    e.frame();
+    expect(e.freq() / base).toBeCloseTo(0.5, 2);
+    e.bend(0, 1);
+    e.frame(); e.frame();
+    expect(e.freq()).toBe(base);
+  });
+
   it('glides to a key pressed while the first is held, with no new attack', async () => {
     const e = await engine();
     for (let i = 0; i < 5; i++) e.frame();
