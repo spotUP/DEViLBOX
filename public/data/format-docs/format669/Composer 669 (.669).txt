@@ -1,3 +1,7 @@
+# Composer 669 in DEViLBOX
+
+DEViLBOX loads .669 modules into the normal tracker pattern grid and can write a .669 file back with the export entry in the hamburger menu. These files have no note-off byte, so the grid has no note-off value for them. The file format description below is the reference for what the loader reads.
+
 Extension:	.669
 Version:	1.0
 Created by:	???

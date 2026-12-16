@@ -1,14 +1,11 @@
-Short:    Musiceditor with realtime synthesized effects
-Author:   Petter A. Urkedal
-Uploader: ki9656@unidhp.uni.c.dk (Mikael Lund)
-Type:     mus/edit
+# AProSys in DEViLBOX
 
-AProSys Music-Editor. Sound format with a lot of realtime synthesized effects.
-©1989,1990 by Petter A. Urkedal.
+AProSys is an Amiga music editor with realtime synthesized effects, written by Petter A. Urkedal (1989, 1990). It was distributed on Aminet as a music editor together with an Eagleplayer replay routine and a few example modules. Its songs are not tracker modules: the sound comes from vibrators, an envelope table and a waveform generator rather than from fixed samples alone.
 
-As you can see this editor is pretty old, but it can still make some quite
-cool tunes. An eagleplayer + some modules are included for your convenience.
-So just go ahead all of you SID-lovers - Lets see some nontracker music
-around! And remember: Upload your stuff to Aminet...!
+## Opening AProSys songs in DEViLBOX
 
-Mikael Lund signing off...
+DEViLBOX recognises AProSys songs by the file name (aps.name or name.aps) and the ADRVPACK header. Load the file through the hamburger menu or by dropping it on the page. The song is shown as a four channel pattern grid. See the AProSys manual in this Help window for the song model and the sound parameters.
+
+## What is not part of DEViLBOX
+
+The original AProSys program (its Sios user interface, mouse menus, sample loading and the Eagleplayer installation) is not part of DEViLBOX, and neither are the Aminet upload instructions that came with the archive.
