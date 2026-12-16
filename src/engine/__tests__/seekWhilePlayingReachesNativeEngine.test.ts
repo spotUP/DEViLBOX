@@ -15,6 +15,10 @@ const h = vi.hoisted(() => ({
   seqSeek: vi.fn(),
   seams: { running: false, withoutStartAt: [] as string[] },
   warning: vi.fn(),
+  mptSeek: vi.fn(),
+}));
+vi.mock('@engine/libopenmpt/LibopenmptEngine', () => ({
+  LibopenmptEngine: { hasInstance: () => true, getInstance: () => ({ seekTo: h.mptSeek }) },
 }));
 
 vi.mock('tone', async (orig) => {
@@ -44,7 +48,7 @@ vi.mock('../replayer/NativeEngineRouting', async (orig) => ({
 }));
 
 /** The replayer's engine-state flags seekTo dispatches on. */
-interface EngineFlags { playing: boolean; useWasmSequencer: boolean }
+interface EngineFlags { playing: boolean; useWasmSequencer: boolean; useLibopenmptPlayback: boolean }
 
 const song = (): TrackerSong => ({
   name: 'x', format: 'XM', instruments: [], numChannels: 4, initialSpeed: 6, initialBPM: 125, restartPosition: 0,
@@ -96,5 +100,21 @@ describe('seek while playing reaches the native engine', () => {
     expect(play).not.toHaveBeenCalled();
     expect(r.getCurrentPosition()).toBe(0);
     expect(h.warning).toHaveBeenCalledWith(expect.stringContaining('Klystrack'));
+  });
+
+  // e49e90065d: a held Position arrow steps from what the UI shows. The libopenmpt seek went through a dynamic
+  // import and never reported the new position, so steps stalled or got lost.
+  it('repeated libopenmpt seeks while playing land in the same call and each reports its position at once', async () => {
+    const r = playingReplayer({ useLibopenmptPlayback: true });
+    r.seekTo(1, 0); // the first seek may warm the engine module cache
+    await vi.dynamicImportSettled();
+    h.mptSeek.mockClear();
+    const reported: number[] = [];
+    r.onRowChange = (_row, _pat, pos) => { reported.push(pos); };
+    r.seekTo(2, 0);
+    r.seekTo(3, 0);
+    expect(h.mptSeek.mock.calls).toEqual([[2, 0], [3, 0]]);
+    expect(reported).toEqual([2, 3]);
+    expect(r.getCurrentPosition()).toBe(3);
   });
 });
