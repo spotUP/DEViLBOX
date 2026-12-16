@@ -61,6 +61,9 @@ const NATIVE_AUDITION_SYNTHS = new Set([
   'HippelStSynth',
   // Medley plays on nuade; a key starts the instrument on a parked second medley player (nuade-wasm patch 0002).
   'MedleySynth',
+  // Ron Klaren plays on RonKlarenEngine; a key runs the instrument through the song's own track routine (rk_key),
+  // so the keyboard sounds like the pattern. The parser's PCM is one waveform loop with no envelope or vibrato.
+  'RonKlarenWasmSynth',
 ]);
 
 /**

@@ -659,7 +659,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
         id,
         name: '',
         type: 'synth' as const,
-        synthType: 'RonKlarenSynth' as const,
+        synthType: 'RonKlarenWasmSynth' as const,
         ronKlaren: rkConfig,
         effects: [],
         volume: 0,
@@ -682,7 +682,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
       // Attach RonKlaren config to all instruments (sample or synthesis)
       const rkConfig = buildRonKlarenConfig(instr, pcm);
       samplerInstr.ronKlaren = rkConfig;
-      samplerInstr.synthType = 'RonKlarenSynth' as const;
+      samplerInstr.synthType = 'RonKlarenWasmSynth' as const;
       instrumentConfigs.push(samplerInstr);
     } else {
       const rkConfig = buildRonKlarenConfig(instr, undefined);
@@ -690,7 +690,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
         id,
         name: '',
         type: 'synth' as const,
-        synthType: 'RonKlarenSynth' as const,
+        synthType: 'RonKlarenWasmSynth' as const,
         ronKlaren: rkConfig,
         effects: [],
         volume: 0,
@@ -705,7 +705,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
       id: 0,
       name: 'Empty',
       type: 'synth' as const,
-      synthType: 'RonKlarenSynth' as const,
+      synthType: 'RonKlarenWasmSynth' as const,
       effects: [],
       volume: 0,
       pan: 0,
@@ -835,7 +835,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
       for (let rep = Math.max(1, entry.repeatTimes); rep > 0; rep--) decoded.rows.forEach((row, ri) => {
         // A note on an instrument whose ADSR points are all 0 (instrument 0 in every module) is a rest: it shows empty.
         const silent = instruments[row.instrNum]?.adsr.every((a) => a.point === 0) ?? false;
-        const cell: TrackerCell = { note: row.hasNote && !silent ? rkNoteToXM(row.noteIdx) : 0, instrument: row.instrNum, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
+        const cell: TrackerCell = { note: row.hasNote && !silent ? rkNoteToXM(row.noteIdx) : 0, instrument: silent ? 0 : row.instrNum + 1, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
         const src: Array<{ typ: number; at: number }> = [];
         for (const arg of decoded.args[ri]) {
           if (trackStart >= 0 && addCellEffect(cell, arg.typ, arg.val)) src.push({ typ: arg.typ, at: trackStart + arg.at });
@@ -988,7 +988,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
       const fx = effectEditPatches(cell, was, effectSourceMap[pattern][channel][row] ?? []);
       const patches = fx.refusal ? [] : fx.patches;
       const instrAt = instrSourceMap[pattern]?.[channel]?.[row] ?? -1;
-      if (instrAt >= 0 && cell.instrument !== was.instrument && cell.instrument >= 0 && cell.instrument <= 255) patches.push([instrAt, cell.instrument]);
+      if (instrAt >= 0 && cell.instrument !== was.instrument && cell.instrument >= 1 && cell.instrument <= 256) patches.push([instrAt, cell.instrument - 1]);
       // A track played under a transpose stores the grid note minus that transpose: write the note byte here (the wait byte stays),
       // as the generic cell encoder knows no transpose.
       const transpose = transposeMap[pattern]?.[channel]?.[row] ?? 0;

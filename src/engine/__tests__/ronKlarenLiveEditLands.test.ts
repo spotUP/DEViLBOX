@@ -90,8 +90,8 @@ describe('Ron Klaren live edit', () => {
           const probe = layout.effectPatches!(p, r, ch, { ...cell, instrument: cell.instrument + 1 }).patches;
           const at = probe.length > 0 ? probe[probe.length - 1][0] : -1;
           const got = at >= 0 ? mod._rk_get_cell(handle, at) : -1;
-          if (got >= 0 && (got >> 8) === cell.instrument && !seen.has(at) && (p > 0 || r > 0)
-            && cell.instrument + 1 < instruments && getCellFileOffset(layout, p, r, ch) >= 0) found = { p, r, ch, at, old: cell.instrument };
+          if (got >= 0 && (got >> 8) === cell.instrument - 1 && !seen.has(at) && (p > 0 || r > 0)
+            && cell.instrument < instruments && getCellFileOffset(layout, p, r, ch) >= 0) found = { p, r, ch, at, old: cell.instrument };
           seen.add(at);
         });
       }
@@ -116,7 +116,7 @@ describe('Ron Klaren live edit', () => {
     };
     await edit(players[1], { ...row, instrument: old + 1 });
     await edit(players[2], { ...row, note: row.note + 2 });
-    expect((players[1].proc.module as RkModule)._rk_get_cell(players[1].proc.handle as number, at) >> 8).toBe(old + 1);
+    expect((players[1].proc.module as RkModule)._rk_get_cell(players[1].proc.handle as number, at) >> 8).toBe(old); // cell is 1-based, the byte 0-based
 
     // First block where the edited channel departs from the untouched song; the other channels never do.
     const first = [-1, -1];
