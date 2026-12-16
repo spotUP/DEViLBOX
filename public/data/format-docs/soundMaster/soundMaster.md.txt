@@ -1,11 +1,22 @@
-# Sound Master (sm.*, sm1.*, sm2.*, sm3.*, smpro.*; .sm, .sm3, .smpro)
-Status: derived from source, not an original document.
-Sources read: src/lib/import/formatRegistryData.ts:999-1010; src/lib/import/formats/SoundMasterParser.ts:1-120 (detector); src/lib/import/formats/SoundMasterModule.ts:1-140 (decoder types, layout comment); src/lib/import/formats/soundMasterGrid.ts:1-40 (walk + row codec comment); src/lib/import/formats/soundMasterEffectGlyphs.ts (grep of ids); thoughts/shared/research/2026-10-06_sound-master-format.md:27-168 (derived from the player 68k code inside the modules and UADE "Sound Master_v1.asm").
-Confidence: high for detection, both song layouts and the row encoding (research note, decoder and grid codec agree and were verified byte-exact on three modules per the research note); partial for instrument envelope/vibrato/table semantics (field names only, behaviour not traced); low for sound effects and fade entry (not modelled).
+# Sound Master (sm.*, sm1.*, sm2.*, sm3.*, smpro.*; .sm, .sm3, .smpro) in DEViLBOX
+
+Sound Master is an Amiga music format in which the module is its own replayer: a 68k player is stored in front of the song data. There is no original manual here; this document is derived from the player code and from the DEViLBOX decoder, and keeps the format facts. Features of the original editor are not described by these sources and are not available in DEViLBOX.
+
+## Working with Sound Master in DEViLBOX
+
+- Load a Sound Master module like any other song (drop it on the app or use the file dialog). DEViLBOX decodes the module and shows it in the tracker grid with four channels, one per Amiga voice.
+- Edits to grid cells are written back into the module when you export: the Sound Master exporter re-encodes the module the song was loaded from, byte-exact where nothing was edited. Export needs the original module, so a Sound Master song cannot be exported from a song that was not loaded from one. The Sound Master format is registered as an editable format with a new-song template (a Sound Master II v3 module).
+- A note that falls outside the player's period table at its transpose cannot be written; the exporter lists these cells as warnings instead of writing them.
+- Not editable in DEViLBOX: envelope, vibrato, arpeggio and wave table contents. They are kept byte-exact and play, but there is no editor for them. Each instrument is shown as a sampler instrument of the sample it starts with.
+- Not available in DEViLBOX: subsongs (one song only), the sound effects entry and the fade entry of the player.
+- The grid shows the pitch as ProTracker names; period 856 is C-1 and period 428 is C-2. The sampler rate used for the samples is 8287 Hz (period 428 at C-2). Channels are panned left, right, right, left.
+- Hold, legato and raw-note rows are shown with private effect ids (see section 4) so that they survive an edit and export.
+
+Status of the facts below: high confidence for detection, both song layouts and the row encoding (checked byte-exact on three modules); partial for instrument envelope, vibrato and table meaning (field names only); low for sound effects and the fade entry.
 
 ## 1. Identification
-- Prefixes `sm.`, `sm1.`, `sm2.`, `sm3.`, `smpro.` (formatRegistryData.ts:1004); the detector instead requires the file name to END in `.sm`, `.sm1`, `.sm2`, `.sm3` or `.smpro` when a name is given (SoundMasterParser.ts `isSoundMasterFormat`). See Conflicts.
-- Binary check (SoundMasterParser.ts:12-22, port of UADE `Sound Master_v1.asm` DTP_Check2):
+- Prefixes `sm.`, `sm1.`, `sm2.`, `sm3.`, `smpro.`; the detector instead requires the file name to END in `.sm`, `.sm1`, `.sm2`, `.sm3` or `.smpro` when a name is given. See Conflicts.
+- Binary check:
   1. u16 @0 = $6000 (BRA.W), u16 @2 = D2: non-zero, < $8000, even.
   2. u16 @4 = $6000, u16 @6 = D3: non-zero, < $8000, even.
   3. u16 @8 = $6000.
@@ -13,12 +24,12 @@ Confidence: high for detection, both song layouts and the row encoding (research
   5. From there scan forward for $4E75 (RTS); rtsEnd = byte after it.
   6. If long @(rtsEnd-8) = $177C0000, checkOff = rtsEnd-6, else rtsEnd.
   7. Long @(checkOff-6) must be $00BFE001 (CIA-A PRA address).
-- The module is its own replayer: BRA.W jump table (init, play, fade, ...), 68k player, variables (A3 = target of the `LEA $xxxx(PC),A3` every entry starts with), then the song (SoundMasterModule.ts:1-10).
+- The module is its own replayer: BRA.W jump table (init, play, fade, ...), 68k player, variables (A3 = target of the `LEA $xxxx(PC),A3` every entry starts with), then the song.
 
 ## 2. File layout (big-endian)
-Every table address is taken from the player instruction that reads it (displacements found by surrounding instruction words); a module whose code lacks them is refused (SoundMasterModule.ts:22-26, `disp`). Two layouts:
+Every table address is taken from the player instruction that reads it (displacements found by surrounding instruction words); a module whose code lacks them is refused. Two layouts:
 
-### 'offsets' layout (Sound Master 1.x .sm, Sound Master II v3 .sm3) (research note :47-65)
+### 'offsets' layout (Sound Master 1.x .sm, Sound Master II v3 .sm3)
 | Where | Size | Field |
 |---|---|---|
 | [0, H) | - | jump table, player, variables (voice structs $36/$34 bytes at A3) |
@@ -37,7 +48,7 @@ Every table address is taken from the player instruction that reads it (displace
 | D+patterns | patternLength each | patterns, rows of [note, info] |
 | D+sample table | 10 per slot | u32 offset from sample data (signed; negative = built-in wave in the player), u16 length (words), u16 loop start (bytes), u16 loop length (words) |
 
-### 'fixed' layout (Sound Master II v1 .smpro) (research note :70-81)
+### 'fixed' layout (Sound Master II v1 .smpro)
 | Where (from A3) | Field |
 |---|---|
 | A3+$D9 / $DB / $DD / $DE / $DF / $E0 / $E1 | volume, current speed, speed, pattern length, start, end, filter |
@@ -50,14 +61,14 @@ Every table address is taken from the player instruction that reads it (displace
 | + patterns | 32 x u32 sample offset, 32 x u16 length, 32 x u16 loop start, 32 x u16 loop length |
 | + $140 | sample data to end of file |
 
-## 3. Song structure (research note :83-93; soundMasterGrid.ts:4-14)
+## 3. Song structure
 - 4 voices, always in step: every voice reads row r on tick 0 of the row.
 - A position plays blocks first, first+1, ... until the block number (a byte) equals last. A block gives each voice a pattern and that pattern's transpose.
 - After the last block, the position advances; position+1 == end goes back to the start position, resets speed and fade.
-- Position volume byte: 0..$7F sets every voice's volume; bit 7 starts a fade (bit 6 in/out, bit 5 from 0/64, bits 0-4 speed). Voice offset byte: added to instrument number; bit 7 keeps the voice out of the fade (SoundMasterModule.ts SmPosition).
+- Position volume byte: 0..$7F sets every voice's volume; bit 7 starts a fade (bit 6 in/out, bit 5 from 0/64, bits 0-4 speed). Voice offset byte: added to instrument number; bit 7 keeps the voice out of the fade.
 - No subsongs modelled. One song, speed from header.
 
-## 4. Row encoding: 2 bytes [note, info] (research note :95-112)
+## 4. Row encoding: 2 bytes [note, info]
 | note | Meaning |
 |---|---|
 | 0 | no note; envelope falls to sustain level |
@@ -72,26 +83,24 @@ Every table address is taken from the player instruction that reads it (displace
 | else | instrument = (info + voice position offset) & 63 |
 | bit 7 | the note is not transposed |
 
-DEViLBOX private effect ids for grid display: hold $74, legato $75, rawNote $78 (soundMasterEffectGlyphs.ts:21-28; $76/$77 retired).
+DEViLBOX private effect ids for grid display: hold $74, legato $75, rawNote $78.
 
-## 5. Instruments and samples (research note :61-65, :77)
+## 5. Instruments and samples
 16-byte instrument ('offsets'): +0 sample (bit 7: start at loop), +1 attack speed, +2 attack level, +3 decay speed, +4 sustain level, +5 vibrato delay, +6 vibrato depth, +7 vibrato speed/step nibbles, +9 wave/arp table start, +10 table end (0 = no table), +11 table loop point, +12 the note arpeggio $81 plays, +13 finetune (added to the note).
 14-byte instrument ('fixed'): same, with vibrato delay at +8 and finetune at +13.
 - Arpeggio table: bytes added to the note per tick ($80 = no change, $81 = instrument byte-12 note).
 - Wave table: sample per tick (bit 7 = retrigger).
-- DEViLBOX shows each instrument as a sampler of the sample it starts with; envelope, vibrato and tables are kept byte-exact, not editable (research note :164-165).
-
+- 
 ## 6. Playback timing
-- One play call per 50 Hz interrupt (VBlank); a row lasts `speed` calls (soundMasterGrid.ts:10-11).
-- Pitch index = (note + block transpose + position transpose + instrument finetune) & 63. II v1 table: index 0 = period 3424. 1.x / II v3 subtract 18 and use the first of 46 periods when the result is past the end. Both tables put period 856 at index 24, shown as ProTracker C-1 (grid note 13) (research note :109-112).
-- DEViLBOX sampler rate 8287 Hz = period 428 at C-2 (SoundMasterParser.ts SAMPLE_RATE); panning L R R L.
+- One play call per 50 Hz interrupt (VBlank); a row lasts `speed` calls.
+- Pitch index = (note + block transpose + position transpose + instrument finetune) & 63. II v1 table: index 0 = period 3424. 1.x / II v3 subtract 18 and use the first of 46 periods when the result is past the end. Both tables put period 856 at index 24, shown as ProTracker C-1 (grid note 13).
+- DEViLBOX sampler rate 8287 Hz = period 428 at C-2; panning L R R L.
 
 ## 7. Unknowns
 - 'offsets' instrument bytes +8, +14, +15; 'fixed' byte +5 (vibrato delay moved to +8): not described by the sources.
 - Exact envelope/vibrato/portamento arithmetic per tick: not traced.
-- Sound effects entry (+$C, 1.x only) and the fade entry: not modelled (research note :167-168).
+- Sound effects entry (+$C, 1.x only) and the fade entry: not modelled.
 - Whether II v1 mid-song speed rows ($FD) exist in real files: no corpus module has one.
 
-## Conflicts
-- Registry declares `sm.` style PREFIXES (formatRegistryData.ts:1004, also UADE eagleplayer.conf) but the detector checks file name ENDINGS `.sm`, `.sm1`... (SoundMasterParser.ts ext check). A file named `sm.song` with a name passed would fail the native detector. Comment says real reference files use extensions.
-- Grid naming: comment in soundMasterGrid.ts calls index 24 "C-1 = 13" in ProTracker naming, while SAMPLE_RATE comment calls period 428 "C-2". Both are consistent with ProTracker (856 = C-1, 428 = C-2); not a real conflict, noted for octave audits.
+## Naming note
+- Detection by file name: the registry lists prefixes (`sm.`), but the native detector checks name endings (`.sm`, `.sm1`, `.sm2`, `.sm3`, `.smpro`) when a name is given. Use the extension form.

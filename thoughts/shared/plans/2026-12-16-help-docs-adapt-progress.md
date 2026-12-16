@@ -201,8 +201,8 @@ Tick each doc with its commit hash.
 - [x] sonixMusicDriver/Sonix.doc.txt (sonixMusicDriver) rewritten 8215 -> 5589 bytes (batch 26); unverified: editor control labels, export menu
 - [x] soundFactory/Kurzinfo.doc.txt (soundFactory) rewritten 2381 -> 3058 bytes (batch 27); unverified: PROFITEAM version == .psf "Sound Factory Pro", editor labels only checked in source
 - [x] soundFactory/snr.doc.txt (soundFactory) rewritten 109 -> 570 bytes (batch 27); original-only utility
-- [ ] soundMaster/soundMaster.md.txt (soundMaster)
-- [ ] soundMon/BPSoundMon.doc.txt (soundMon)
+- [x] soundMaster/soundMaster.md.txt (soundMaster) rewritten 8015 -> 8161 bytes (batch 28); unverified: export needs original module (from exporter source), no UI control names claimed
+- [x] soundMon/BPSoundMon.doc.txt (soundMon) rewritten 13550 -> 7627 bytes (batch 28); unverified: SoundMon FX (Averaging etc.) not found as named controls, Morph Rate mapping
 - [ ] soundPlayer/soundPlayer.md.txt (soundPlayer)
 - [ ] soundProgrammingLanguage/soundProgrammingLanguage.md.txt (soundProgrammingLanguage)
 - [ ] soundfx/SoundFX v1.3 (.sfx).txt (soundfx)
