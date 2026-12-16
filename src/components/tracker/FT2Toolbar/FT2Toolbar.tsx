@@ -676,7 +676,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
                 </div>
                 <div className="ft2-section ft2-col-3">
                   <FT2NumericInput
-                    label="Length"
+                    label="Rows"
                     value={patternLength}
                     onChange={handleLengthChange}
                     min={1}
