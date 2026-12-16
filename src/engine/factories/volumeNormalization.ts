@@ -36,6 +36,7 @@ export const VOLUME_NORMALIZATION_OFFSETS: Record<string, number> = {
   'MdaEPiano': 6,        // Initial estimate — Rhodes is naturally quiet
   'MdaJX10': 4,          // Initial estimate
   'Braids': -4,         // Measured 2026-12-15 (braids_host_test.cc, A4, velocity 100, volume 0.8) after the per-model trim in braids_synth.c: median peak -5.2, median RMS -12.6 dBFS over 50 models
+  'Fm1Dub': 0,           // Estimate, not measured: engine master already at its own unity mix
   'Chordism': 4,         // Estimate, not measured: phase 1a smoke run gave Init -19.4 dBFS RMS (other presets -28 to -39) against Braids' -12.6 - 4
   'MdaDX10': 4,          // Initial estimate
   'RaffoSynth': 4,       // Minimoog clone

@@ -148,6 +148,16 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
     icon: 'Waves',
     color: 'text-accent-highlight',
   },
+  Fm1Dub: {
+    type: 'Fm1Dub',
+    categories: ['juce-synths'],
+    name: 'DUB-1 Dub Techno Machine',
+    shortName: 'DUB-1',
+    description: 'Dub techno voices: chord stab, four pings, bass and drum kit, each with its own echo, plate, cloud and duck; eight piece sounds',
+    bestFor: ['Dub Techno', 'Chord Stabs', 'Bass', 'Drums'],
+    icon: 'Music',
+    color: 'text-accent-highlight',
+  },
   Chordism: {
     type: 'Chordism',
     categories: ['juce-synths'],

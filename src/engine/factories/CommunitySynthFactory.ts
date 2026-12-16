@@ -42,6 +42,7 @@ import { MdaJX10Synth } from '../mda-jx10/MdaJX10Synth';
 import { MdaDX10Synth } from '../mda-dx10/MdaDX10Synth';
 import { BraidsSynth } from '../braids/BraidsSynth';
 import { ChordismSynth } from '../chordism/ChordismSynth';
+import { Fm1DubSynth } from '../fm1dub/Fm1DubSynth';
 import { AMSynthSynth } from '../amsynth/AMSynthSynth';
 import { RaffoSynthEngine } from '../raffo/RaffoSynth';
 import { CalfMonoSynthImpl } from '../calf-mono/CalfMonoSynth';
@@ -927,6 +928,13 @@ export function createBraids(config: InstrumentConfig): Tone.ToneAudioNode {
 export function createChordism(config: InstrumentConfig): Tone.ToneAudioNode {
   const synth = new ChordismSynth(config.chordism || {});
   synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('Chordism', config.volume));
+  return synth as unknown as Tone.ToneAudioNode;
+}
+
+/** Create a DUB-1 Dub Techno Machine voice (fm1-dub engine in WASM; its echo, plate and cloud are its own) */
+export function createFm1Dub(config: InstrumentConfig): Tone.ToneAudioNode {
+  const synth = new Fm1DubSynth(config.fm1dub || {});
+  synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('Fm1Dub', config.volume));
   return synth as unknown as Tone.ToneAudioNode;
 }
 

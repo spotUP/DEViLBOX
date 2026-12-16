@@ -26,6 +26,7 @@ import { DEFAULT_MDA_JX10 } from '@engine/mda-jx10/MdaJX10Synth';
 import { DEFAULT_MDA_DX10 } from '@engine/mda-dx10/MdaDX10Synth';
 import { DEFAULT_BRAIDS } from '@engine/braids/BraidsSynth';
 import { DEFAULT_CHORDISM } from '@engine/chordism/chordismParams';
+import { DEFAULT_FM1DUB } from '@engine/fm1dub/fm1dubParams';
 import { DEFAULT_AMSYNTH } from '@engine/amsynth/AMSynthSynth';
 import { DEFAULT_RAFFO } from '@engine/raffo/RaffoSynth';
 import { DEFAULT_CALF_MONO } from '@engine/calf-mono/CalfMonoSynth';
@@ -99,6 +100,9 @@ const MdaDX10Controls = lazy(() =>
 );
 const BraidsControls = lazy(() =>
   import('@components/instruments/controls/BraidsControls').then(m => ({ default: m.BraidsControls }))
+);
+const Fm1DubControls = lazy(() =>
+  import('@components/instruments/controls/Fm1DubControls').then(m => ({ default: m.Fm1DubControls }))
 );
 const ChordismControls = lazy(() =>
   import('@components/instruments/controls/ChordismControls').then(m => ({ default: m.ChordismControls }))
@@ -397,6 +401,10 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
       return <MdaDX10Controls config={cfg} onChange={(u) => onUpdate({ mdaDX10: { ...cfg, ...u } })} />;
     }
 
+    if (synthType === 'Fm1Dub') {
+      const cfg = { ...DEFAULT_FM1DUB, ...(instrument.fm1dub || {}) };
+      return <Fm1DubControls config={cfg} onChange={(u) => onUpdate({ fm1dub: { ...cfg, ...u } })} />;
+    }
     if (synthType === 'Chordism') {
       const cfg = { ...DEFAULT_CHORDISM, ...(instrument.chordism || {}) };
       return <ChordismControls config={cfg} onChange={(u) => onUpdate({ chordism: { ...cfg, ...u } })} />;

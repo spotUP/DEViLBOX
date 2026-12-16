@@ -320,6 +320,7 @@ export interface InstrumentConfig {
   mdaJX10?: import('../../engine/mda-jx10/MdaJX10Synth').MdaJX10Config;
   mdaDX10?: import('../../engine/mda-dx10/MdaDX10Synth').MdaDX10Config;
   braids?: import('../../engine/braids/BraidsSynth').BraidsConfig;
+  fm1dub?: import('../../engine/fm1dub/fm1dubParams').Fm1DubConfig;
   chordism?: import('../../engine/chordism/chordismParams').ChordismConfig;
   amsynth?: import('../../engine/amsynth/AMSynthSynth').AMSynthConfig;
   raffo?: import('../../engine/raffo/RaffoSynth').RaffoSynthConfig;

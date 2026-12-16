@@ -1,0 +1,7 @@
+DUB-1 Dub Techno Machine engine, vendored unchanged.
+Repository: https://github.com/sbegueria/fm1-dub (GPL-3.0-only, by sbegueria, a fork of AMB-1 by Charles Vestal; see LICENSE, LICENSING.md)
+Commit: d6a40fdb2285069521ea5cda0a9e8c1b08286b55
+Files: amb.c, amb.h, fastmath.h, amb_api.c (upstream's own wasm API, kept as a reference, not compiled), build.sh,
+LICENSE, LICENSING.md.
+DEViLBOX's wrapper is ../src/fm1dub_shim.c: it includes amb.c as one translation unit and adds the note-on and
+generator exports; amb.c itself is not edited.

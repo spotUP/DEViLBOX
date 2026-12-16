@@ -1,0 +1,332 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* DEViLBOX wrapper around DUB-1 (upstream/amb.c, sbegueria/fm1-dub). One translation unit: this file includes amb.c,
+ * so the note-on exports below can call the engine's own static voice functions (stab_fire, bell_voice, drum_fire,
+ * the bass's state) without a line of amb.c changed.
+ *
+ * Two uses, one module each (the engine's state is static: one engine per module instance):
+ *  - an instrument (the worklet): the sequencer never plays; tracker notes fire one voice (the chord stab, a ping
+ *    loop, the bass, a drum piece or the whole kit) through the engine's own render, its echo, plate, cloud and duck
+ *    included: those are the instrument's effect section.
+ *  - the song generator (main thread): a piece plays in Song mode with MIDI out on; en_midi_out is the event tap
+ *    that records every note the arrangement plays, stamped with its 44.1 kHz sample, for the tracker to quantize.
+ *
+ * The engine runs at EN_SR (44.1 kHz); the instrument output is resampled to the context rate with 4-point Hermite
+ * interpolation (as chordism_shim.c). */
+#include <stddef.h>
+#include <string.h>
+#include "amb.c"
+
+#define FBLK 128
+#define FULL_SCALE 8388608.0f                    /* en_render's int32 at gain_q12 4096 */
+
+static int created;
+static int16_t shadow[P_NPARAMS];                /* what was last set, per parameter */
+static float step, frac;
+static float wl[4], wr[4];
+static float bl[FBLK], br[FBLK];
+static int bpos, blen;
+static int32_t ibuf[2 * FBLK];
+static int sets_since_drain;
+
+/* ---------------------------------------------------------------- the event tap (generator) --- */
+enum { EV_CHORD, EV_PING, EV_BASS_ON, EV_BASS_OFF, EV_DRUM, EV_CHORD_OFF };
+#define GEN_MAX 32768
+static int gen_on;
+static uint32_t gen_t;                           /* engine samples rendered since the song started */
+static int gen_n;
+static uint32_t gen_time[GEN_MAX];
+static uint8_t gen_kind[GEN_MAX], gen_note[GEN_MAX], gen_vel[GEN_MAX], gen_arg[GEN_MAX];
+static uint32_t gen_last_chord = 0xFFFFFFFFu;
+
+static void gen_push(int kind, int note, int vel, int arg)
+{
+    if (gen_n >= GEN_MAX) return;
+    gen_time[gen_n] = gen_t;
+    gen_kind[gen_n] = (uint8_t)kind;
+    gen_note[gen_n] = (uint8_t)note;
+    gen_vel[gen_n] = (uint8_t)(vel < 0 ? 0 : vel > 127 ? 127 : vel);
+    gen_arg[gen_n] = (uint8_t)arg;
+    gen_n++;
+}
+
+void en_midi_out(uint32_t st, uint32_t d1, uint32_t d2)
+{
+    int i;
+    if (!gen_on) return;
+    switch (st) {
+    case 0x90:                                   /* four note-ons a stab: one chord event, its voiced root */
+        if (gen_last_chord != gen_t) { gen_push(EV_CHORD, root_note, (int)d2, 0); gen_last_chord = gen_t; }
+        break;
+    case 0x80:
+        if (gen_n && gen_kind[gen_n - 1] != EV_CHORD_OFF) gen_push(EV_CHORD_OFF, 0, 0, 0);
+        break;
+    case 0x91:                                   /* the ping's loop: the voice bell_voice just took */
+        for (i = 0; i < NBELL; i++)
+            if (bell[i].on && bell[i].note == d1) { gen_push(EV_PING, (int)d1, (int)d2, bell[i].loop); break; }
+        break;
+    case 0x92: gen_push(EV_BASS_ON, (int)d1, (int)d2, 0); break;
+    case 0x82: gen_push(EV_BASS_OFF, (int)d1, 0, 0); break;
+    case 0x99:
+        for (i = 0; i < EN_NDRUM; i++)
+            if (DRUM_GM[i] == d1) { gen_push(EV_DRUM, (int)d1, (int)d2, i); break; }
+        break;
+    default: break;
+    }
+}
+
+/* the command queue drains at the start of a render: drain with an empty render every few posts */
+static void drain_now(void) { en_render(ibuf, 0, 4096); sets_since_drain = 0; }
+
+static void post_set(int p, int v)
+{
+    if (++sets_since_drain >= 32) drain_now();
+    en_set(p, v);
+}
+
+/* ---------------------------------------------------------------- parameters and pieces --- */
+int fm1dub_num_params(void) { return P_NPARAMS; }
+const char *fm1dub_param_name(int i) { return (unsigned)i < P_NPARAMS ? en_param_info(i)->name : ""; }
+int fm1dub_param_min(int i) { return (unsigned)i < P_NPARAMS ? en_param_info(i)->lo : 0; }
+int fm1dub_param_max(int i) { return (unsigned)i < P_NPARAMS ? en_param_info(i)->hi : 0; }
+int fm1dub_param_default(int i) { return (unsigned)i < P_NPARAMS ? en_param_info(i)->def : 0; }
+static char text_buf[16];
+const char *fm1dub_param_text(int i, int v)
+{
+    memset(text_buf, 0, sizeof(text_buf));
+    if ((unsigned)i < P_NPARAMS) en_param_text(i, v, text_buf);
+    return text_buf;
+}
+int fm1dub_num_pieces(void) { return EN_NPIECES; }
+const char *fm1dub_piece_name(int i) { return en_piece_name(i); }
+static int16_t piece_par[P_NPARAMS];
+static uint16_t piece_pool;
+int fm1dub_piece_param(int i, int p)
+{
+    en_piece(i, piece_par, &piece_pool);
+    return (unsigned)p < P_NPARAMS ? piece_par[p] : 0;
+}
+int fm1dub_piece_pool(int i) { en_piece(i, piece_par, &piece_pool); return piece_pool; }
+int fm1dub_param_index(int which)                /* the params the host needs by meaning: 0 tempo, 1 root, 2 mode, 3 song
+                                                  * mode, 4 intro, 5 main, 6 outro */
+{
+    static const int IDX[] = {P_TEMPO, P_ROOT, P_MODE, P_SMODE, P_SMODE + 1, P_SMODE + 2, P_SMODE + 3};
+    return (unsigned)which < 7u ? IDX[which] : -1;
+}
+
+void fm1dub_set_param(int index, int value)
+{
+    if ((unsigned)index >= P_NPARAMS) return;
+    if (value < en_param_info(index)->lo) value = en_param_info(index)->lo;
+    if (value > en_param_info(index)->hi) value = en_param_info(index)->hi;
+    shadow[index] = (int16_t)value;
+    post_set(index, value);
+}
+int fm1dub_get_param(int index) { return (unsigned)index < P_NPARAMS ? shadow[index] : 0; }
+void fm1dub_set_pool(int p) { en_pool((uint32_t)p); drain_now(); }
+
+/* ---------------------------------------------------------------- the instrument --- */
+int fm1dub_create(float sample_rate)
+{
+    int i;
+    if (created) return -1;
+    en_init();
+    for (i = 0; i < P_NPARAMS; i++) shadow[i] = en_param_info(i)->def;
+    step = (float)EN_SR / (sample_rate > 8000.0f ? sample_rate : 48000.0f);
+    frac = 0.0f;
+    memset(wl, 0, sizeof(wl));
+    memset(wr, 0, sizeof(wr));
+    bpos = blen = 0;
+    created = 1;
+    return 0;
+}
+
+void fm1dub_destroy(void) { if (created) { en_panic(); drain_now(); } created = 0; }
+
+enum { VO_CHORD, VO_PING1, VO_PING2, VO_PING3, VO_PING4, VO_BASS, VO_KICK, VO_SHAKER, VO_OPEN_HAT, VO_RIM, VO_CLAP,
+       VO_KIT, VO_N };
+
+/* a tracker note to one voice; vel 0..127 */
+void fm1dub_note_on(int voice, int note, int velocity)
+{
+    const float vel = (float)(velocity < 1 ? 1 : velocity > 127 ? 127 : velocity) * (1.0f / 127.0f);
+    int i;
+    drain_now();                                 /* the params set before this note: in force */
+    switch (voice) {
+    case VO_CHORD: {                             /* the degree the note is in the key, voiced by the engine, moved to
+                                                  * the note's octave */
+        int shift;
+        deg = en_deg_of(pool, note - par[P_ROOT]);
+        chord_slot = -1;
+        root_note = note;
+        voice_chord();
+        shift = note - root_note;
+        shift = shift >= 0 ? (shift + 6) / 12 * 12 : -((-shift + 5) / 12 * 12);
+        for (i = 0; i < EN_NPAD; i++) {
+            int n = stab[i].note + shift;
+            stab[i].note = (uint8_t)(n < 0 ? 0 : n > 127 ? 127 : n);
+        }
+        stab_fire(vel, 0);
+        break;
+    }
+    case VO_PING1: case VO_PING2: case VO_PING3: case VO_PING4:
+        bell_voice(voice - VO_PING1, note, vel, 0);
+        break;
+    case VO_BASS: {
+        int bv = (unsigned)par[P_BVOICE] < EN_NBV ? par[P_BVOICE] : 0;
+        if (bass.env < 0.05f) bass.note = (float)note;
+        bass.target = (float)note;
+        bass.gate = (int32_t)(EN_SR * 60);       /* held till the note-off */
+        bass.vel = vel;
+        bass_bite = 1.0f;
+        if (BV_PATCH[bv]) fm_note(&bfm, BV_PATCH[bv], mtof(bass.note), 1.0f, fm_q(P_BFRAT), 1.0f);
+        bass.midi_note = (uint8_t)note;
+        hit(2, vel);
+        break;
+    }
+    case VO_KIT:                                 /* General MIDI: 36 kick, 42 shaker, 46 open hat, 37 rim, 39 clap */
+        for (i = 0; i < EN_NDRUM; i++)
+            if (DRUM_GM[i] == note) { drum_fire(i, vel); break; }
+        break;
+    default:
+        if (voice >= VO_KICK && voice <= VO_CLAP) drum_fire(voice - VO_KICK, vel);
+        break;
+    }
+}
+
+void fm1dub_note_off(int voice, int note)
+{
+    if (voice == VO_BASS && bass.midi_note == note && bass.gate > 1) bass.gate = 1;
+}
+
+void fm1dub_all_notes_off(void) { en_panic(); drain_now(); }
+
+static void refill(void)
+{
+    int i;
+    en_render(ibuf, FBLK, 4096);
+    for (i = 0; i < FBLK; i++) {
+        bl[i] = (float)ibuf[2 * i] * (1.0f / FULL_SCALE);
+        br[i] = (float)ibuf[2 * i + 1] * (1.0f / FULL_SCALE);
+    }
+    bpos = 0;
+    blen = FBLK;
+    sets_since_drain = 0;
+}
+
+static float hermite(const float *y, float t)
+{
+    float c1 = 0.5f * (y[2] - y[0]);
+    float c2 = y[0] - 2.5f * y[1] + 2.0f * y[2] - 0.5f * y[3];
+    float c3 = 0.5f * (y[3] - y[0]) + 1.5f * (y[1] - y[2]);
+    return ((c3 * t + c2) * t + c1) * t + y[1];
+}
+
+/* shortcut: Hermite without a lowpass, so a context rate under 44.1 kHz aliases; add a decimating filter if one is
+ * ever used (browsers run 44.1 / 48 kHz) */
+void fm1dub_process(float *outL, float *outR, int n)
+{
+    int i;
+    if (!created) { memset(outL, 0, sizeof(float) * (size_t)n); memset(outR, 0, sizeof(float) * (size_t)n); return; }
+    for (i = 0; i < n; i++) {
+        while (frac >= 1.0f) {
+            if (bpos >= blen) refill();
+            wl[0] = wl[1]; wl[1] = wl[2]; wl[2] = wl[3]; wl[3] = bl[bpos];
+            wr[0] = wr[1]; wr[1] = wr[2]; wr[2] = wr[3]; wr[3] = br[bpos];
+            bpos++;
+            frac -= 1.0f;
+        }
+        outL[i] = hermite(wl, frac);
+        outR[i] = hermite(wr, frac);
+        frac += step;
+    }
+}
+
+/* ---------------------------------------------------------------- the song generator --- */
+/* a piece in Song mode (intro, main, outro), seeded, MIDI out on: fm1dub_gen_step renders it in pieces (the host
+ * yields between them) and returns 1 once the song has ended or max_bars have passed */
+static uint32_t gen_end;
+int fm1dub_gen_start(int piece, int seed, int max_bars)
+{
+    int p;
+    if (!created) fm1dub_create(44100.0f);
+    en_panic();
+    drain_now();
+    en_piece(piece, piece_par, &piece_pool);
+    for (p = 0; p < P_NPARAMS; p++) fm1dub_set_param(p, piece_par[p]);
+    fm1dub_set_param(P_SMODE, 1);
+    fm1dub_set_param(P_MIDI, 1);
+    en_pool(piece_pool);
+    drain_now();
+    en_seed((uint32_t)seed);
+    en_regrow();
+    drain_now();
+    gen_n = 0;
+    gen_t = 0;
+    gen_last_chord = 0xFFFFFFFFu;
+    gen_end = (uint32_t)((float)max_bars * 4.0f * 60.0f / (float)(piece_par[P_TEMPO] > 0 ? piece_par[P_TEMPO] : 120)
+                         * EN_SR);
+    gen_on = 1;
+    en_play(1);
+    drain_now();
+    return 0;
+}
+
+int fm1dub_gen_step(int frames)
+{
+    while (frames > 0 && gen_on) {
+        en_render(ibuf, 32, 4096);
+        gen_t += 32;
+        frames -= 32;
+        if (gen_t > 4410u && (!en_playing || song_ph == EN_SG_END || gen_t >= gen_end)) gen_on = 0;
+    }
+    return gen_on ? 0 : 1;
+}
+
+int fm1dub_gen_count(void) { return gen_n; }
+int fm1dub_gen_time(int i) { return (unsigned)i < (unsigned)gen_n ? (int)gen_time[i] : 0; }
+int fm1dub_gen_kind(int i) { return (unsigned)i < (unsigned)gen_n ? gen_kind[i] : 0; }
+int fm1dub_gen_note(int i) { return (unsigned)i < (unsigned)gen_n ? gen_note[i] : 0; }
+int fm1dub_gen_vel(int i) { return (unsigned)i < (unsigned)gen_n ? gen_vel[i] : 0; }
+int fm1dub_gen_arg(int i) { return (unsigned)i < (unsigned)gen_n ? gen_arg[i] : 0; }
+int fm1dub_gen_samples(void) { return (int)gen_t; }
+
+#ifdef FM1DUB_NATIVE_TEST
+#include <stdio.h>
+#include <math.h>
+static double rms(int frames)
+{
+    static float l[4096], r[4096];
+    double s = 0;
+    int done = 0;
+    while (done < frames) {
+        int k = frames - done > 4096 ? 4096 : frames - done, i;
+        fm1dub_process(l, r, k);
+        for (i = 0; i < k; i++) s += (double)l[i] * l[i] + (double)r[i] * r[i];
+        done += k;
+    }
+    return sqrt(s / (2.0 * frames));
+}
+int main(void)
+{
+    int v, c[6] = {0}, i;
+    fm1dub_create(48000.0f);
+    printf("params %d pieces %d p0 %s tempo idx %d\n", fm1dub_num_params(), fm1dub_num_pieces(), fm1dub_param_name(0),
+           P_TEMPO);
+    printf("idle rms %.5f\n", rms(48000));
+    for (v = 0; v < VO_N; v++) {
+        rms(96000);
+        fm1dub_note_on(v, v == VO_BASS ? 36 : v == VO_KIT ? 36 : 60, 110);
+        printf("voice %d rms %.5f\n", v, rms(24000));
+        fm1dub_note_off(v, v == VO_BASS ? 36 : 60);
+    }
+    fm1dub_destroy();
+    fm1dub_gen_start(0, 1234, 48);
+    while (!fm1dub_gen_step(44100)) {}
+    for (i = 0; i < gen_n; i++) c[gen_kind[i]]++;
+    printf("gen %d events, %.1f s; chord %d ping %d bass %d/%d drum %d\n", gen_n, gen_t / 44100.0, c[0], c[1], c[2],
+           c[3], c[4]);
+    for (i = 0; i < 12 && i < gen_n; i++)
+        printf("  t %u kind %d note %d vel %d arg %d\n", gen_time[i], gen_kind[i], gen_note[i], gen_vel[i], gen_arg[i]);
+    return 0;
+}
+#endif
