@@ -22,6 +22,7 @@ import { resolveColor } from '@components/ui/controlColor';
 import { useHiDpiCanvas, prepareHiDpiCanvas } from '@/hooks/useHiDpiCanvas';
 import { useGTUltraStore } from '@/stores/useGTUltraStore';
 import { GTToolbar } from '../GTToolbar';
+import { TutorialHelpButton } from '@components/tour/TutorialHelpButton';
 import { DAW_CSS, DAW_CH_CSS } from './dawColors';
 import { GT_FIRSTNOTE, GT_LASTNOTE, GT_REST } from '../gtuAdapter';
 import {
@@ -73,8 +74,12 @@ export const GTDAWView: React.FC = () => {
             {/* Left: Arrangement + Piano Roll stacked */}
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
               {/* A height stored by a taller view shrinks here (down to the minimum) before the piano roll loses its room. */}
-              <div ref={arrangementRef} style={{ height: arrangementH, flexShrink: 1, minHeight: ORDER_MATRIX_MIN_HEIGHT }}>
+              <div ref={arrangementRef} style={{ position: 'relative', height: arrangementH, flexShrink: 1, minHeight: ORDER_MATRIX_MIN_HEIGHT }}>
                 <DAWArrangement />
+                {/* The arrangement is the order list drawn as blocks: same tutorial step as the order matrix. */}
+                <div style={{ position: 'absolute', top: 2, right: 2 }}>
+                  <TutorialHelpButton tutorialId="gt-ultra" panel="orders" label="arrangement" />
+                </div>
               </div>
               <VerticalResizeHandle
                 height={arrangementH}

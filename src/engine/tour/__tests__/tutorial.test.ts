@@ -4,9 +4,12 @@
  */
 import { describe, it, expect } from 'vitest';
 import { gateState, resolveHelpStep, flattenTutorial, stepDone } from '../tutorial';
-import { GT_ULTRA_TUTORIAL, GT_TUTORIAL_BASS, countNotes, type GTTutorialSnapshot } from '../tutorials/gtUltraTutorial';
+import {
+  GT_ULTRA_TUTORIAL, GT_TUTORIAL_BASS, GT_TUTORIAL_LEAD, GT_TUTORIAL_SNARE, GT_TUTORIAL_CHORD,
+  countNotes, highestOrderPattern, type GTTutorialInstrument, type GTTutorialSnapshot,
+} from '../tutorials/gtUltraTutorial';
 
-const blank = { ad: 0, sr: 0, firstwave: 0, gatetimer: 2, wavePtr: 0, pulsePtr: 0, filterPtr: 0, speedPtr: 0 };
+const blank = { ad: 0, sr: 0, firstwave: 0, gatetimer: 2, vibdelay: 0, wavePtr: 0, pulsePtr: 0, filterPtr: 0, speedPtr: 0 };
 
 function snap(patch: Partial<GTTutorialSnapshot> = {}): GTTutorialSnapshot {
   return {
@@ -125,7 +128,76 @@ describe('GT Ultra action checks', () => {
     expect(stepDone(step('gt-2-wave'), at(0x21))).toBe(false);
     expect(stepDone(step('gt-2-wave'), at(0x41))).toBe(true);
   });
-  it('text-only steps have no gate', () => {
-    expect(stepDone(step('gt-3-plan'), snap())).toBeNull();
+  it('reading steps have no gate', () => {
+    for (const id of ['gt-3-plan', 'gt-3-share', 'gt-4-wavetable', 'gt-6-table', 'gt-6-model', 'gt-9-levels', 'gt-9-space', 'gt-10-save', 'gt-10-player']) {
+      expect(stepDone(step(id), snap()), id).toBeNull();
+    }
+  });
+});
+
+/** Five instrument slots, one of them patched. */
+function withInstrument(slot: number, patch: Partial<GTTutorialInstrument>, extra: Partial<GTTutorialSnapshot> = {}) {
+  const instruments = [blank, blank, blank, blank, blank].map((b, n) => (n === slot ? { ...b, ...patch } : b));
+  return snap({ instruments, ...extra });
+}
+const table = (left: number[], right: number[]) => ({ left, right });
+/** Pattern 0 with one command on row 0. */
+const commandPattern = (command: number, data: number) => {
+  const d = new Array(32).fill(0); d[2] = command; d[3] = data;
+  return new Map([[0, { length: 8, data: d }]]);
+};
+
+// Each "after" state holds the bytes the step's Show Me writes (gtUltraTutorialRuntime.ts).
+describe('GT Ultra chapters 4 to 8: gate false before, true after Show Me', () => {
+  it('snare: instrument 3 wave program starts with noise on an absolute note', () => {
+    expect(stepDone(step('gt-4-snare'), withInstrument(GT_TUTORIAL_SNARE, {}))).toBe(false);
+    // Noise on a relative note is not a drum yet.
+    expect(stepDone(step('gt-4-snare'), withInstrument(GT_TUTORIAL_SNARE, { wavePtr: 1 }, {
+      tables: { wave: table([0x81, 0xFF], [0x00, 0x00]) },
+    }))).toBe(false);
+    expect(stepDone(step('gt-4-snare'), withInstrument(GT_TUTORIAL_SNARE, { wavePtr: 1 }, {
+      tables: { wave: table([0x81, 0x41, 0x41, 0x80, 0x80, 0xFF], [0xD0, 0xAA, 0xA4, 0xD4, 0xD1, 0x00]) },
+    }))).toBe(true);
+  });
+  it('arpeggio: instrument 4 wave program has three different notes', () => {
+    expect(stepDone(step('gt-5-arpeggio'), withInstrument(GT_TUTORIAL_CHORD, { wavePtr: 1 }, {
+      tables: { wave: table([0x41, 0xFF], [0x00, 0x00]) },
+    }))).toBe(false);
+    expect(stepDone(step('gt-5-arpeggio'), withInstrument(GT_TUTORIAL_CHORD, { wavePtr: 1 }, {
+      tables: { wave: table([0x41, 0x00, 0x00, 0x00, 0x00, 0xFF], [0x00, 0x04, 0x07, 0x0C, 0x00, 0x02]) },
+    }))).toBe(true);
+  });
+  it('vibrato: instrument 1 needs a speed pointer and a vibrato delay', () => {
+    expect(stepDone(step('gt-5-vibrato'), withInstrument(GT_TUTORIAL_LEAD, {}))).toBe(false);
+    expect(stepDone(step('gt-5-vibrato'), withInstrument(GT_TUTORIAL_LEAD, { speedPtr: 1 }))).toBe(false);
+    expect(stepDone(step('gt-5-vibrato'), withInstrument(GT_TUTORIAL_LEAD, { speedPtr: 1, vibdelay: 0x10 }))).toBe(true);
+  });
+  it('filter: the bass has a filter program', () => {
+    expect(stepDone(step('gt-6-shared'), withInstrument(GT_TUTORIAL_BASS, {}))).toBe(false);
+    expect(stepDone(step('gt-6-shared'), withInstrument(GT_TUTORIAL_BASS, { filterPtr: 1 }))).toBe(true);
+  });
+  it('orders: a channel plays two patterns', () => {
+    const s = snap();
+    expect(stepDone(step('gt-7-orders'), s)).toBe(false);
+    expect(highestOrderPattern(s)).toBe(2);
+    expect(stepDone(step('gt-7-orders'), snap({ orders: [[0, 3, 0xFF], [1, 0xFF], [2, 0xFF]] }))).toBe(true);
+  });
+  it('reuse: an order list holds a transpose or a repeat before its end mark', () => {
+    expect(stepDone(step('gt-7-reuse'), snap())).toBe(false);
+    // The restart byte after the end mark is not an entry.
+    expect(stepDone(step('gt-7-reuse'), snap({ orders: [[0, 0xFF, 0xF5]] }))).toBe(false);
+    expect(stepDone(step('gt-7-reuse'), snap({ orders: [[0, 0xFF], [0xF0, 1, 0xF5, 1, 0xFF], [2, 0xFF]] }))).toBe(true);
+  });
+  it('tempo: a pattern sets a tempo of 3 or more with command F', () => {
+    expect(stepDone(step('gt-8-tempo'), snap())).toBe(false);
+    // F00 and F01 restart funk tempo, they do not set one.
+    expect(stepDone(step('gt-8-tempo'), snap({ patterns: commandPattern(0x0F, 0x01) }))).toBe(false);
+    expect(stepDone(step('gt-8-tempo'), snap({ patterns: commandPattern(0x0F, 0x06) }))).toBe(true);
+    expect(stepDone(step('gt-8-tempo'), snap({ patterns: commandPattern(0x0F, 0x86) }))).toBe(true);
+  });
+  it('funk tempo: command E points at a filled speed table row', () => {
+    const speed = (left: number[]) => ({ wave: table([0], [0]), speed: table(left, [0x06, 0]) });
+    expect(stepDone(step('gt-8-funk'), snap({ patterns: commandPattern(0x0E, 0x01), tables: speed([0, 0]) }))).toBe(false);
+    expect(stepDone(step('gt-8-funk'), snap({ patterns: commandPattern(0x0E, 0x01), tables: speed([0x09, 0]) }))).toBe(true);
   });
 });

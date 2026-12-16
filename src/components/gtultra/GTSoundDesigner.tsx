@@ -23,7 +23,10 @@ import {
   presetTablePrograms,
   type GTSIDPreset,
 } from '@/constants/gtultraPresets';
-import { ATTACK_MS, DECAY_MS, WAVEFORMS, getCommandInfo, noteToString } from '@/lib/gtultra/GTVisualMapping';
+import {
+  ATTACK_MS, DECAY_MS, WAVEFORMS, getCommandInfo, noteToString,
+  GT_GATETIMER_NO_GATEOFF, GT_GATETIMER_NO_HARDRESTART,
+} from '@/lib/gtultra/GTVisualMapping';
 import {
   decodeWaveProgram, encodeWaveSequence,
   decodePulseSequence, encodePulseSequence,
@@ -657,8 +660,10 @@ export const GTSoundDesigner: React.FC<GTSoundDesignerProps> = ({ bytesPanel }) 
           <Knob label="Vibrato Delay" value={inst.vibdelay} min={0} max={255} step={1} size="xs"
             formatValue={(v) => `${Math.round(v)} frames`} onChange={(v) => adapter.writeInstrument({ vibdelay: Math.round(v) })} />
           <div className="flex flex-col gap-1">
-            <InlineToggle label="Hard Restart" value={(gatetimer & 0x40) === 0} onChange={(on) => writeGateTimer(0x40, on ? 0 : 0x40)} />
-            <InlineToggle label="Gate Off Before Note" value={(gatetimer & 0x80) === 0} onChange={(on) => writeGateTimer(0x80, on ? 0 : 0x80)} />
+            <InlineToggle label="Hard Restart" value={(gatetimer & GT_GATETIMER_NO_HARDRESTART) === 0}
+              onChange={(on) => writeGateTimer(GT_GATETIMER_NO_HARDRESTART, on ? 0 : GT_GATETIMER_NO_HARDRESTART)} />
+            <InlineToggle label="Gate Off Before Note" value={(gatetimer & GT_GATETIMER_NO_GATEOFF) === 0}
+              onChange={(on) => writeGateTimer(GT_GATETIMER_NO_GATEOFF, on ? 0 : GT_GATETIMER_NO_GATEOFF)} />
           </div>
         </div>
       </Section>

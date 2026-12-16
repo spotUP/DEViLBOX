@@ -5,8 +5,10 @@
  * Facts come from public/data/format-docs/goattracker/GoatTracker-2.77-readme.txt and
  * the GT Ultra code under src/components/gtultra; do not add behaviour that is not there.
  *
- * Chapters 1 and 2 are wired (action gates + Show Me). Chapters 3 to 10 are text only:
- * see thoughts/shared/plans/2026-12-16-format-tutorial-pilot.md, section Progress.
+ * Steps that ask for an action have a gate read from store state and a Show Me. Reading steps
+ * (chapter 3, 9 and 10, the table explanations, the SID model) have neither: there is no
+ * store state that shows the reader is done. See
+ * thoughts/shared/plans/2026-12-16-format-tutorial-pilot.md, section Progress.
  */
 import { GT_FIRSTNOTE, GT_LASTNOTE } from '@/components/gtultra/gtuAdapter';
 import type { Tutorial } from '../tutorial';
@@ -16,6 +18,7 @@ export interface GTTutorialInstrument {
   sr: number;
   firstwave: number;
   gatetimer: number;
+  vibdelay: number;
   wavePtr: number;
   pulsePtr: number;
   filterPtr: number;
@@ -45,14 +48,60 @@ export type GTTutorialPanel = 'pattern' | 'orders' | 'instrument' | 'tables' | '
 
 export type GTShowMe =
   | 'newSong' | 'recordOn' | 'leadNotes' | 'play' | 'stop'
-  | 'studioView' | 'selectBass' | 'bassEnvelope' | 'bassWave' | 'bassPulse' | 'bassNotes';
+  | 'studioView' | 'selectBass' | 'bassEnvelope' | 'bassWave' | 'bassPulse' | 'bassNotes'
+  | 'snare' | 'chord' | 'leadVibrato' | 'bassFilter' | 'newPattern' | 'transpose' | 'tempo' | 'funkTempo';
 
 /** Instrument slot the tutorial builds the bass in. Slot 1 is the template's Sawtooth. */
 export const GT_TUTORIAL_BASS = 2;
 export const GT_TUTORIAL_MIN_NOTES = 4;
+/** Slots of the later chapters: lead (template sawtooth), snare, chord. */
+export const GT_TUTORIAL_LEAD = 1;
+export const GT_TUTORIAL_SNARE = 3;
+export const GT_TUTORIAL_CHORD = 4;
+/** Pattern commands the tempo chapter checks. */
+export const GT_CMD_FUNKTEMPO = 0x0E;
+export const GT_CMD_TEMPO = 0x0F;
 
 /** Order bytes from here up are commands (repeat, transpose, end), not pattern numbers. */
 const ORDER_COMMAND = 0xD0;
+const ORDER_END = 0xFF;
+
+/** Order bytes of a channel before its end mark. */
+function orderEntries(s: GTTutorialSnapshot, channel: number): number[] {
+  const o = s.orders[channel];
+  const out: number[] = [];
+  for (let i = 0; o && i < o.length && o[i] !== ORDER_END; i++) out.push(o[i]);
+  return out;
+}
+
+/** Highest pattern number in any order list, -1 when there is none. */
+export function highestOrderPattern(s: GTTutorialSnapshot): number {
+  let max = -1;
+  s.orders.forEach((_, ch) => { for (const b of orderEntries(s, ch)) if (b < ORDER_COMMAND) max = Math.max(max, b); });
+  return max;
+}
+
+/** Wave program rows of an instrument, through its FF row. */
+function waveProgram(s: GTTutorialSnapshot, instrument: number): Array<[number, number]> {
+  const ptr = s.instruments[instrument]?.wavePtr ?? 0;
+  const t = s.tables.wave;
+  const rows: Array<[number, number]> = [];
+  for (let i = ptr - 1; ptr > 0 && t && i < t.left.length; i++) {
+    if (t.left[i] === 0xFF) break;
+    rows.push([t.left[i], t.right[i]]);
+  }
+  return rows;
+}
+
+/** True when some pattern in use has a row with this command and data that passes `ok`. */
+function hasCommand(s: GTTutorialSnapshot, command: number, ok: (data: number) => boolean): boolean {
+  for (const [, p] of s.patterns) {
+    for (let row = 0; row < p.length; row++) {
+      if (p.data[row * 4 + 2] === command && ok(p.data[row * 4 + 3])) return true;
+    }
+  }
+  return false;
+}
 
 /** Pattern at the first order position of a channel, -1 when it is a command. */
 export function firstPatternOf(s: GTTutorialSnapshot, channel: number): number {
@@ -76,6 +125,9 @@ const isGT = (s: GTTutorialSnapshot) => s.editorMode === 'goattracker';
 const bass = (s: GTTutorialSnapshot) => s.instruments[GT_TUTORIAL_BASS];
 const selected = (s: GTTutorialSnapshot) => s.instruments[s.currentInstrument];
 const PULSE_BIT = 0x40;
+const NOISE_BIT = 0x80;
+/** Wave table right byte from here up is an absolute note. */
+const WAVE_ABSOLUTE = 0x81;
 
 export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
   id: 'gt-ultra',
@@ -278,7 +330,7 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
       ],
     },
 
-    // ── 3 to 10 ── text only (no gates, no Show Me) ───────────────────────────
+    // ── 3 to 10 ── action steps wired; reading steps have no gate ─────────────
     {
       id: 'gt-voice-plan',
       title: '3. Plan the three voices',
@@ -326,13 +378,20 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
           id: 'gt-4-snare',
           title: 'A snare',
           narration:
-            'A drum is a wave program with absolute notes, so it sounds the same on every pattern note. This snare is from the GoatTracker manual: 81 D0, 41 AA, 41 A4, 80 D4, 80 D1, then FF 00. One tick of noise for the hit, two ticks of pulse for the body, two ticks of noise with the gate off for the tail. Give the instrument a pulse width of 800.',
+            'A drum is a wave program with absolute notes, so it sounds the same on every pattern note. Build it in instrument 3. This snare is from the GoatTracker manual: 81 D0, 41 AA, 41 A4, 80 D4, 80 D1, then FF 00. One tick of noise for the hit, two ticks of pulse for the body, two ticks of noise with the gate off for the tail. Give the instrument a pulse width of 800.',
           tips: [
             'Left 81 is noise with the gate on. Left 80 is noise with the gate off: the release runs while the noise still sounds.',
             'A kick uses the same idea: one bright first tick, then a pulse or triangle on absolute notes that fall quickly.',
             'Drums want a fast envelope: Attack 0 and a short decay or release. Sustain sets how loud the drum is in the mix.',
             'After noise, the test bit matters. A first frame of 09 resets the oscillator so the noise generator cannot lock up silent.',
           ],
+          goal: 'Instrument 3 has a wave program that starts with noise on an absolute note.',
+          panel: 'instrument',
+          done: (s) => {
+            const first = waveProgram(s, GT_TUTORIAL_SNARE)[0];
+            return !!first && (first[0] & NOISE_BIT) !== 0 && first[1] >= WAVE_ABSOLUTE;
+          },
+          showMe: 'snare',
         },
       ],
     },
@@ -344,27 +403,33 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
           id: 'gt-5-arpeggio',
           title: 'Chords on one voice',
           narration:
-            'An arpeggio plays the notes of a chord one after the other, fast enough to hear a chord. In GoatTracker it is a wave program. The chord buttons under Wave Program build one for you. By hand, a major chord is: 41 00, 00 04, 00 07, 00 0C, 00 00, then a jump back to the second row. The left byte 00 keeps the waveform, the right byte steps through the chord.',
+            'An arpeggio plays the notes of a chord one after the other, fast enough to hear a chord. In GoatTracker it is a wave program. Build it in instrument 4. The chord buttons under Wave Program build one for you. By hand, a major chord is: 41 00, 00 04, 00 07, 00 0C, 00 00, then a jump back to the second row. The left byte 00 keeps the waveform, the right byte steps through the chord.',
           tips: [
             'A minor chord with two ticks per note: 21 00, 02 03, 02 07, 02 00, then a jump to the second row. The 02 rows wait.',
             'One instrument is one chord shape. Make a major and a minor instrument, or change the wave program from the pattern with command 8 and the table row as data.',
             'Fast arpeggios sound like a chord, slow ones like a melody. One tick per note is the classic C64 sound.',
           ],
+          goal: 'Instrument 4 has a wave program with three different notes.',
           panel: 'instrument',
+          done: (s) => new Set(waveProgram(s, GT_TUTORIAL_CHORD).map(([, r]) => r).filter((r) => r < 0x80)).size >= 3,
+          showMe: 'chord',
         },
         {
           id: 'gt-5-vibrato',
           title: 'Vibrato from the speed table',
           narration:
-            'Open the Speed tab. For vibrato a speed table row is two bytes: left is the speed, right is the depth. A lead vibrato is 03 40. The speed pointer of the instrument holds the row number: switch Show bytes on in the sound designer to see it. Vibrato Delay in the Timing box is the number of ticks before the vibrato starts, so the note can settle first.',
+            'Open the Speed tab. For vibrato a speed table row is two bytes: left is the speed, right is the depth. A lead vibrato is 03 40. The speed pointer of the instrument holds the row number: switch Show bytes on in the sound designer to see it. Vibrato Delay in the Timing box is the number of ticks before the vibrato starts, so the note can settle first. Give instrument 1, the lead, a vibrato row and a vibrato delay.',
           tips: [
             'Vibrato Delay 0 switches instrument vibrato off.',
             'Pattern command 4 with a speed table row as data adds vibrato to single notes.',
             'The speed table is shared by vibrato, portamento and funk tempo. It has no jumps: every row stands alone.',
             'Commands 1 and 2 slide the pitch up and down, command 3 slides to the note on the row. Their data is a speed table row too, read as one 16 bit speed.',
           ],
+          goal: 'Instrument 1 has a speed pointer and a vibrato delay.',
           panel: 'tables',
           onScreen: (s) => s.activeTable === 3,
+          done: (s) => { const i = s.instruments[GT_TUTORIAL_LEAD]; return !!i && i.speedPtr > 0 && i.vibdelay > 0; },
+          showMe: 'leadVibrato',
         },
       ],
     },
@@ -376,14 +441,17 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
           id: 'gt-6-shared',
           title: 'One filter for the whole chip',
           narration:
-            'The SID has one filter. Each voice is either routed through it or not, and all routed voices get the same cutoff, the same resonance and the same mode. So the filter is a song decision, not an instrument decision. Give it to one voice at a time: usually the bass, sometimes the lead.',
+            'The SID has one filter. Each voice is either routed through it or not, and all routed voices get the same cutoff, the same resonance and the same mode. So the filter is a song decision, not an instrument decision. Give it to one voice at a time: usually the bass, sometimes the lead. Give instrument 2, the bass, a filter program.',
           tips: [
             'In the Filter box of the sound designer choose the mode, set Resonance, switch the voices on, and draw the cutoff curve.',
             'An instrument with filter pointer 00 leaves the filter alone. Only one channel at a time should play instruments that drive the filter, or they fight over it.',
             'From the pattern: command B sets resonance in the first digit and the voice mask in the second, command C sets the cutoff, command A starts a filter table program.',
           ],
+          goal: 'Instrument 2 has a filter program.',
           panel: 'instrument',
           onScreen: (s) => (selected(s)?.filterPtr ?? 0) !== 0,
+          done: (s) => (bass(s)?.filterPtr ?? 0) > 0,
+          showMe: 'bassFilter',
         },
         {
           id: 'gt-6-table',
@@ -425,17 +493,24 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
             'Shift F5 and Shift F6 copy and paste an order entry.',
             'An order list holds at most 254 entries before its end mark.',
           ],
+          goal: 'One channel plays two patterns or more.',
           panel: 'orders',
+          done: (s) => s.orders.some((_, ch) => orderEntries(s, ch).filter((b) => b < ORDER_COMMAND).length >= 2),
+          showMe: 'newPattern',
         },
         {
           id: 'gt-7-reuse',
           title: 'Reuse patterns',
           narration:
-            'An order list can also hold two commands: transpose and repeat. Transpose shifts every pattern after it up or down by semitones, so one bass pattern can follow the chords of the whole song. Repeat plays the next pattern up to 16 times. Both save memory, and memory is what a C64 song is short of.',
+            'An order list can also hold two commands: transpose and repeat. Transpose shifts every pattern after it up or down by semitones, so one bass pattern can follow the chords of the whole song. Repeat plays the next pattern up to 16 times. Both save memory, and memory is what a C64 song is short of. Put a transpose or a repeat in an order list.',
           tips: [
             'Drums use absolute notes in the wave table, so a transpose on their channel does not detune them.',
             'Build the song in blocks of patterns of the same length per channel. It keeps the three order lists easy to read.',
           ],
+          goal: 'An order list holds a transpose or a repeat.',
+          panel: 'orders',
+          done: (s) => s.orders.some((_, ch) => orderEntries(s, ch).some((b) => b >= ORDER_COMMAND)),
+          showMe: 'transpose',
         },
       ],
     },
@@ -447,14 +522,17 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
           id: 'gt-8-tempo',
           title: 'Tempo is ticks per row',
           narration:
-            'The tempo is the number of ticks one row lasts. A lower number is faster. Pattern command F sets it. Data 03 to 7F sets the tempo of all channels. Data 83 to FF sets only the current channel, to the value minus 80. The toolbar shows the tempo that is in effect.',
+            'The tempo is the number of ticks one row lasts. A lower number is faster. Pattern command F sets it. Data 03 to 7F sets the tempo of all channels. Data 83 to FF sets only the current channel, to the value minus 80. The toolbar shows the tempo that is in effect. Enter F06 on row 00 of channel 1: command F, data 06.',
           tips: [
             'On a PAL machine a tick is one fiftieth of a second. Tempo 6 with four rows per beat is 125 beats per minute.',
             'Tempo 3 is the fastest that works with the default gate timer of 2. The gate timer must stay below the tempo.',
             'The tables run per tick, not per row. A faster tempo does not speed up arpeggios or sweeps.',
           ],
+          goal: 'A pattern sets a tempo with command F.',
           panel: 'song',
           onScreen: (s) => isGT(s) && s.viewMode === 'pro',
+          done: (s) => hasCommand(s, GT_CMD_TEMPO, (d) => (d & 0x7F) >= 3),
+          showMe: 'tempo',
         },
         {
           id: 'gt-8-funk',
@@ -465,6 +543,9 @@ export const GT_ULTRA_TUTORIAL: Tutorial<GTTutorialSnapshot, GTShowMe> = {
             'The two values add up to the length of a pair of rows. 09 06 has the same overall speed as tempo 7 and a half.',
             'Keep the gate timer below the smaller of the two tempos.',
           ],
+          goal: 'A pattern starts funk tempo with command E on a filled speed table row.',
+          done: (s) => hasCommand(s, GT_CMD_FUNKTEMPO, (d) => d > 0 && (s.tables.speed?.left[d - 1] ?? 0) !== 0),
+          showMe: 'funkTempo',
         },
       ],
     },

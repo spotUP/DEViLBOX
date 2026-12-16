@@ -56,6 +56,14 @@ export function encodeSR(sustain: number, release: number): number {
   return ((sustain & 0x0F) << 4) | (release & 0x0F);
 }
 
+/**
+ * Gate timer flag bits, as the player core reads them (gtultra-wasm/src/gplay.c, initnote and
+ * the pattern note path): $40 set = no gate off before the note (legato, which also skips the
+ * hard restart); $80 set = gate off still happens but the hard restart ADSR write is skipped.
+ */
+export const GT_GATETIMER_NO_GATEOFF = 0x40;
+export const GT_GATETIMER_NO_HARDRESTART = 0x80;
+
 /** Get attack time label */
 export function attackLabel(value: number): string {
   const ms = ATTACK_MS[value & 0x0F];

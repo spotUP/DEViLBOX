@@ -166,24 +166,43 @@ choice (not built: one tutorial exists).
 - [x] Chapter 1 First notes: wired (5 gated steps, each with Show Me)
 - [x] Chapter 2 A bass instrument: wired (6 gated steps with Show Me; pulse bytes and
       timing are reading steps)
-- [ ] Chapter 3 Plan three voices: text only, NOT WIRED
-- [ ] Chapter 4 Drums from the wave table: text only, NOT WIRED
-- [ ] Chapter 5 Lead: text only, NOT WIRED
-- [ ] Chapter 6 Filter: text only, NOT WIRED
-- [ ] Chapter 7 Arrange: text only, NOT WIRED
-- [ ] Chapter 8 Tempo: text only, NOT WIRED
-- [ ] Chapter 9 Mix with three voices: text only, NOT WIRED
-- [ ] Chapter 10 Save and export: text only, NOT WIRED
-- [ ] "?" button in the GT Ultra DAW view: not added
+- [x] Chapter 3 Plan three voices: reading only (gt-3-plan, gt-3-share). No store
+      state records a voice plan, so there is nothing to gate on.
+- [x] Chapter 4 Drums: gt-4-snare gated (instrument 3, first wave row has the noise
+      bit and an absolute note >= $81). gt-4-wavetable is reading: activeTable
+      defaults to 0 (wave), so a gate on it would be done on entry.
+- [x] Chapter 5 Lead: gt-5-arpeggio gated (instrument 4 wave program has 3 or more
+      distinct relative notes); gt-5-vibrato gated (instrument 1 speedPtr > 0 and
+      vibdelay > 0).
+- [x] Chapter 6 Filter: gt-6-shared gated (bass filterPtr > 0). gt-6-table and
+      gt-6-model are reading (same activeTable reason; the SID model choice has no
+      tutorial-relevant state).
+- [x] Chapter 7 Arrange: gt-7-orders gated (a channel has 2+ pattern entries before
+      the end mark); gt-7-reuse gated (an order byte >= $D0, repeat or transpose,
+      before the end mark). Show Me uses engine.insertOrder.
+- [x] Chapter 8 Tempo: gt-8-tempo gated (command F with tempo >= 3); gt-8-funk gated
+      (command E pointing at a non-zero speed table row).
+- [x] Chapter 9 Mix: reading only. No mix-balance state exists to gate on.
+- [x] Chapter 10 Save and export: reading only. No store records "saved" or
+      "exported" (the export dialog keeps no state in the stores).
+- [x] "?" button in the GT Ultra DAW view: arrangement panel, maps to panel "orders"
+      (`GTDAWView.tsx`)
+- Gate tests: `src/engine/tour/__tests__/tutorial.test.ts`, false before and true
+  after Show Me for every gated step of chapters 4-8 (23 tests in the file).
 - [ ] Narration audio: not rendered (by decision 4); `tools/render-tour-narration.ts`
       does not read tutorial steps yet
 - [ ] Browser check by the owner (see the OWNER-TEST row in thoughts/spot/todos.md)
 
 ## Open points found while reading the code
 
-- `GTSoundDesigner` Timing section: "Hard Restart" is tied to gate timer bit $40 and
-  "Gate Off Before Note" to bit $80. The GoatTracker readme reads the other way round
-  ($80 disables hard restart, $40 disables the gate off). Not verified against the
-  player core; the tutorial text names the two toggles and does not name bits.
+- FIXED 2026-12-16: `GTSoundDesigner` Timing section had the gate timer bits swapped.
+  Player core agrees with the readme: gtultra-wasm/src/gplay.c:186 skips the gate off
+  when bit $40 is set, and the nested check at :190 skips the hard restart ADSR write
+  when bit $80 is set (same pair at :1291/:1294; gsong.c:792 names $80 "No
+  hardrestart"). Constants `GT_GATETIMER_NO_GATEOFF`/`GT_GATETIMER_NO_HARDRESTART` in
+  GTVisualMapping.ts; regression test gtGateTimerBits.test.ts reads gplay.c.
+- OPEN: `src/components/instruments/controls/GTUltraControls.tsx:147-148, 266-270`
+  label bit $40 as "Hard Restart" and bit $80 as "Immediate". Labels wrong; not
+  changed in this task.
 - The side panel is a fixed 320 px column on the right and covers that part of the
   editor while open.
