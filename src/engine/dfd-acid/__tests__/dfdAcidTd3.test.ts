@@ -14,14 +14,14 @@ describe('DFD Acid TD-3 step commands', () => {
   it('a plain step gates the old note off first, so Engine::liveNote retriggers instead of sliding', () => {
     const { synth, sent } = withPort();
     synth.triggerAttack('C3', 1, 1);
-    expect(sent).toEqual([{ type: 'noteOff', note: -1, time: 1 }, { type: 'noteOn', note: 48, velocity: DFD_ACID_ACCENT_VELOCITY - 1, time: 1 }]);
+    expect(sent).toEqual([{ type: 'noteOff', note: -1, time: 1 }, { type: 'noteOn', note: 48, velocity: DFD_ACID_ACCENT_VELOCITY - 1, time: 1, hammer: false }]);
   });
 
-  it('slide and hammer stay legato (no gate-off), accent crosses the engine threshold', () => {
+  it('slide and hammer stay legato (no gate-off), only hammer asks for no glide, accent crosses the engine threshold', () => {
     const { synth, sent } = withPort();
     synth.triggerAttack('C3', 1, 0.5, true, true);
     synth.triggerAttack('D3', 2, 0.5, false, false, true);
-    expect(sent).toEqual([{ type: 'noteOn', note: 48, velocity: 127, time: 1 }, { type: 'noteOn', note: 50, velocity: 63, time: 2 }]);
+    expect(sent).toEqual([{ type: 'noteOn', note: 48, velocity: 127, time: 1, hammer: false }, { type: 'noteOn', note: 50, velocity: 63, time: 2, hammer: true }]);
   });
 
   it('every 303 synth type slides on overlapping keys', () => {

@@ -35,7 +35,8 @@ void dfd_acid_process(Engine* e, float* l, float* r, int n) {
   }
 }
 
-void dfd_acid_note_on(Engine* e, int note, int vel) { if (e) e->liveNote(note, vel); }
+// hammer != 0: TT-303 hammer, legato without glide (a plain legato note slides)
+void dfd_acid_note_on(Engine* e, int note, int vel, int hammer) { if (e) e->liveNote(note, vel, hammer != 0); }
 void dfd_acid_note_off(Engine* e, int note) { if (e) e->liveOff(note); }
 void dfd_acid_all_notes_off(Engine* e) { if (e) e->releaseAll(); }
 

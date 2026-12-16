@@ -136,11 +136,12 @@ export class DfdAcidSynth implements DevilboxSynth {
       return this;
     }
     // Engine::liveNote slides whenever the gate is still up, so a retrigger gates the old note off first.
-    // shortcut: hammer is legato with the engine's glide (no glide-free legato in dfd_acid.h), upgrade there.
-    if (td3Articulation(slide, hammer) === Td3Articulation.Retrigger) {
+    // A hammer note stays legato but lands on its pitch at once (dfd_acid.h noteOn hammer path).
+    const articulation = td3Articulation(slide, hammer);
+    if (articulation === Td3Articulation.Retrigger) {
       this._worklet.port.postMessage({ type: 'noteOff', note: -1, time });
     }
-    this._worklet.port.postMessage({ type: 'noteOn', note, velocity: vel, time });
+    this._worklet.port.postMessage({ type: 'noteOn', note, velocity: vel, time, hammer: articulation === Td3Articulation.Hammer });
     return this;
   }
 

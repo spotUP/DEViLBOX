@@ -249,11 +249,12 @@ struct Engine {
 
   // ---------------------------------------------------------------- notes
   void midi(uint8_t st, uint8_t d1, uint8_t d2) { if (midiOut && nev < NEV) { ev[nev].at = procAt; ev[nev].st = st; ev[nev].d1 = d1; ev[nev].d2 = d2; nev++; } }
-  void noteOn(const Step& s, bool slideIn) {
+  void noteOn(const Step& s, bool slideIn, bool hammer = false) {   // DEViLBOX: hammer arg added (see below)
     const int n = clampi(s.note + (int)params[P_TRANSPOSE] + (int)params[P_OCT] * 12, 0, 127);
     const bool acc = (s.flags & ST_ACC) != 0;
     logT = 8.78135971f + ((float)n + params[P_TUNE] - 69.f) / 12.f; freqTarget = exp2f_(logT);   // log2(440) + semitones / 12
     if (!slideIn || !gateOn) { logF = logT; freq = freqTarget; meg = 1; vca = vca * 0.25f; pEnv = 1; }   // a new note: the filter envelope restarts
+    else if (hammer) { logF = logT; freq = freqTarget; }   // DEViLBOX: TT-303 hammer = legato (no envelope restart) without the glide
     accNow = acc ? 1.f : 0.f; velNow = s.vel / 127.f;
     if (acc) accCap = accCap + (1.f - accCap) * 0.55f;                                       // consecutive accents climb, like the original's capacitor
     gateOn = true; vcaTarget = 1;
@@ -267,7 +268,7 @@ struct Engine {
   void noteOffNow() { gateOn = false; vcaTarget = 0; if (hwNote >= 0) { midi(0x80 | (midiCh & 15), (uint8_t)hwNote, 0); hwNote = -1; } }
   void releaseAll() { noteOffNow(); nHits = 0; gateOff = -1; midi(0xB0 | (midiCh & 15), 123, 0); }
   // a key or pad played live (not the sequencer)
-  void liveNote(int note, int vel) { Step s; s.note = (int8_t)clampi(note, 0, 127); s.flags = ST_ON | (vel >= 112 ? ST_ACC : 0); s.vel = (uint8_t)clampi(vel, 1, 127); noteOn(s, gateOn); gateOff = -1; }
+  void liveNote(int note, int vel, bool hammer = false) { Step s; s.note = (int8_t)clampi(note, 0, 127); s.flags = ST_ON | (vel >= 112 ? ST_ACC : 0); s.vel = (uint8_t)clampi(vel, 1, 127); noteOn(s, gateOn, hammer); gateOff = -1; }   // DEViLBOX: hammer arg
   void liveOff(int note) { if (note == noteNow || note < 0) noteOffNow(); }
 
   // step k starts: decide what plays, queue its hits (ratchets), set the gate end
