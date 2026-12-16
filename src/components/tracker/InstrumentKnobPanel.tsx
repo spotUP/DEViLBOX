@@ -537,6 +537,10 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
         pointerEvents: knobPanelCollapsed ? 'none' : 'auto',
         display: 'flex',
         flexDirection: 'column',
+        // .tb303-knob-panel is a flex row (index.css); without these the wrapper takes its
+        // max-content width and long text or wide synth UIs push the panel screens wide.
+        width: '100%',
+        minWidth: 0,
         ...(isTB303Height ? { height: `${TB303_EXPANDED_HEIGHT}px` } : {}),
       }}>
         {/* Horizontal layout — synth controls, inst FX, master FX side by side */}
@@ -544,7 +548,7 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
           {/* Synth controls — takes more space */}
           <div className="flex-[2] min-w-0 flex flex-col">
             <SectionHeader label={synthType === 'TB303' ? 'TB-303' : (targetInstrument ? getInstrumentSynthInfo(targetInstrument).name : 'Synth')} color={themeHue(getSynthColor(synthType))} actions={<FormatDocsHelp />} />
-            <div className={isTB303Height ? 'flex-1 min-h-0 overflow-auto' : ''}>
+            <div className={isTB303Height ? 'flex-1 min-h-0 overflow-auto' : 'overflow-x-auto'}>
               {isTB303 && targetInstrument.tb303 ? (
                 <ScrollLockContainer className="w-full">
                   <JC303StyledKnobPanel
