@@ -168,6 +168,31 @@ export const TB303_PRESETS: InstrumentPreset['config'][] = [
     volume: 0,
     pan: 0,
   },
+  {
+    type: 'synth' as const,
+    name: '303 Bite',
+    synthType: 'TB303',
+    tb303: {
+      volume: 1.0,
+      oscillator: { type: 'sawtooth' },
+      filter: { cutoff: 0.3, resonance: 0.85 },        // Low cutoff + high reso: each note snaps open
+      filterEnvelope: { envMod: 0.85, decay: 0.25 },   // Short decay = plucky, biting attack
+      accent: { amount: 0.9 },
+      slide: { time: 0.12, mode: 'exponential' },
+      devilFish: {
+        ...DF_DEFAULTS,
+        normalDecay: 0.25,        // Match filterEnvelope.decay
+        softAttack: 0.05,         // Faster attack than stock 3 ms for a harder transient
+        filterInputDrive: 0.45,   // Grit into the filter
+        diodeCharacter: 1,        // Full diode nonlinearity (Bite knob)
+        stageNLAmount: 0.35,      // Per-stage distortion adds edge harmonics
+        duffingAmount: 0.15,      // Edgier resonance (Tension)
+      },
+    },
+    effects: [],
+    volume: -3,                   // Drive + stage NL run hotter than the clean presets
+    pan: 0,
+  },
 
   // === DEVIL FISH MOD PRESETS ===
   {
