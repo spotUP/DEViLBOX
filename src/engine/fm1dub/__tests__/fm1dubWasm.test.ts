@@ -42,4 +42,40 @@ describe('DUB-1 wasm parameter table', () => {
     for (const k of [FM1DUB_EV.chord, FM1DUB_EV.ping, FM1DUB_EV.bassOn, FM1DUB_EV.drum]) expect(kinds.has(k)).toBe(true);
     for (let i = 1; i < song.events.length; i++) expect(song.events[i].time).toBeGreaterThanOrEqual(song.events[i - 1].time);
   });
+
+  it('taps the song faders: the intro brings parts in from 0', async () => {
+    const d = await load();
+    const song = await d.generate(0, 1, 16);
+    const faders = song.events.filter(e => e.kind === FM1DUB_EV.fader);
+    expect(faders.length).toBeGreaterThan(0);
+    for (const f of faders) {
+      expect(f.note).toBeLessThan(6);
+      expect(f.vel).toBeLessThanOrEqual(127);
+    }
+  });
+
+  it('ducks an engine under a kick another engine plays (fm1dub_duck)', async () => {
+    type M = {
+      _fm1dub_create(sr: number): number; _fm1dub_note_on(v: number, n: number, vel: number): void;
+      _fm1dub_process(l: number, r: number, n: number): void; _fm1dub_duck(x: number): void;
+      _malloc(n: number): number; HEAPF32: Float32Array;
+    };
+    const factory = new Function(`${fs.readFileSync(path.join(dir, 'Fm1Dub.js'), 'utf8')}\nreturn createFm1Dub;`)() as
+      (o: { wasmBinary: Uint8Array }) => Promise<M>;
+    const wasmBinary = fs.readFileSync(path.join(dir, 'Fm1Dub.wasm'));
+    const rmsAfter = async (duck: boolean) => {
+      const m = await factory({ wasmBinary });
+      expect(m._fm1dub_create(44100)).toBe(0);
+      const l = m._malloc(4800 * 4), r = m._malloc(4800 * 4);
+      m._fm1dub_note_on(0, 60, 110);
+      m._fm1dub_process(l, r, 4800);
+      if (duck) m._fm1dub_duck(1);
+      m._fm1dub_process(l, r, 2400);
+      const out = new Float32Array(m.HEAPF32.buffer, l, 2400);
+      return Math.sqrt(out.reduce((s, x) => s + x * x, 0) / out.length);
+    };
+    const plain = await rmsAfter(false);
+    expect(plain).toBeGreaterThan(0);
+    expect(await rmsAfter(true)).toBeLessThan(plain * 0.95);
+  });
 });

@@ -21,6 +21,7 @@ set(EXPORTED_FUNCTIONS
   "_fm1dub_all_notes_off"
   "_fm1dub_create"
   "_fm1dub_destroy"
+  "_fm1dub_duck"
   "_fm1dub_gen_arg"
   "_fm1dub_gen_count"
   "_fm1dub_gen_kind"

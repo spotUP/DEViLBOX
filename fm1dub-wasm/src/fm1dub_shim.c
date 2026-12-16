@@ -29,7 +29,9 @@ static int32_t ibuf[2 * FBLK];
 static int sets_since_drain;
 
 /* ---------------------------------------------------------------- the event tap (generator) --- */
-enum { EV_CHORD, EV_PING, EV_BASS_ON, EV_BASS_OFF, EV_DRUM, EV_CHORD_OFF };
+/* EV_FADER: a song fader move (note = part 0..5: chord, pings, bass, kick, hats+rim+clap, noise; vel = its gain
+ * 0..127), sampled every 32 frames and pushed when the 7-bit level changes */
+enum { EV_CHORD, EV_PING, EV_BASS_ON, EV_BASS_OFF, EV_DRUM, EV_CHORD_OFF, EV_FADER };
 #define GEN_MAX 32768
 static int gen_on;
 static uint32_t gen_t;                           /* engine samples rendered since the song started */
@@ -37,6 +39,7 @@ static int gen_n;
 static uint32_t gen_time[GEN_MAX];
 static uint8_t gen_kind[GEN_MAX], gen_note[GEN_MAX], gen_vel[GEN_MAX], gen_arg[GEN_MAX];
 static uint32_t gen_last_chord = 0xFFFFFFFFu;
+static int gen_fd_last[EN_NPART];
 
 static void gen_push(int kind, int note, int vel, int arg)
 {
@@ -263,6 +266,7 @@ int fm1dub_gen_start(int piece, int seed, int max_bars)
     gen_n = 0;
     gen_t = 0;
     gen_last_chord = 0xFFFFFFFFu;
+    for (p = 0; p < EN_NPART; p++) gen_fd_last[p] = -1;
     gen_end = (uint32_t)((float)max_bars * 4.0f * 60.0f / (float)(piece_par[P_TEMPO] > 0 ? piece_par[P_TEMPO] : 120)
                          * EN_SR);
     gen_on = 1;
@@ -273,13 +277,26 @@ int fm1dub_gen_start(int piece, int seed, int max_bars)
 
 int fm1dub_gen_step(int frames)
 {
+    int i;
     while (frames > 0 && gen_on) {
         en_render(ibuf, 32, 4096);
         gen_t += 32;
         frames -= 32;
+        for (i = 0; i < EN_NPART; i++) {
+            const int q = (int)(fd_g[i] * 127.0f + 0.5f);
+            if (q != gen_fd_last[i]) { gen_push(EV_FADER, i, q, 0); gen_fd_last[i] = q; }
+        }
         if (gen_t > 4410u && (!en_playing || song_ph == EN_SG_END || gen_t >= gen_end)) gen_on = 0;
     }
     return gen_on ? 0 : 1;
+}
+
+/* a kick heard by another DUB-1 instance: what the kick's drum_fire does to this engine's duck (amb.c sets
+ * duck_x = duck_xb = 1 on a kick), so a song's chord, pings and bass duck under its kick lane */
+void fm1dub_duck(float x)
+{
+    if (x > duck_x) duck_x = x;
+    if (x > duck_xb) duck_xb = x;
 }
 
 int fm1dub_gen_count(void) { return gen_n; }
@@ -308,7 +325,7 @@ static double rms(int frames)
 }
 int main(void)
 {
-    int v, c[6] = {0}, i;
+    int v, c[7] = {0}, i;
     fm1dub_create(48000.0f);
     printf("params %d pieces %d p0 %s tempo idx %d\n", fm1dub_num_params(), fm1dub_num_pieces(), fm1dub_param_name(0),
            P_TEMPO);
@@ -319,12 +336,18 @@ int main(void)
         printf("voice %d rms %.5f\n", v, rms(24000));
         fm1dub_note_off(v, v == VO_BASS ? 36 : 60);
     }
+    rms(96000);
+    fm1dub_note_on(VO_CHORD, 60, 110);
+    rms(4800);
+    printf("chord rms %.5f", rms(2400));
+    fm1dub_duck(1.0f);
+    printf(", ducked by another instance's kick %.5f\n", rms(2400));
     fm1dub_destroy();
     fm1dub_gen_start(0, 1234, 48);
     while (!fm1dub_gen_step(44100)) {}
     for (i = 0; i < gen_n; i++) c[gen_kind[i]]++;
-    printf("gen %d events, %.1f s; chord %d ping %d bass %d/%d drum %d\n", gen_n, gen_t / 44100.0, c[0], c[1], c[2],
-           c[3], c[4]);
+    printf("gen %d events, %.1f s; chord %d ping %d bass %d/%d drum %d fader %d\n", gen_n, gen_t / 44100.0, c[0], c[1],
+           c[2], c[3], c[4], c[6]);
     for (i = 0; i < 12 && i < gen_n; i++)
         printf("  t %u kind %d note %d vel %d arg %d\n", gen_time[i], gen_kind[i], gen_note[i], gen_vel[i], gen_arg[i]);
     return 0;

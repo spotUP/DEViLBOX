@@ -21,7 +21,7 @@ export interface Fm1DubPiece {
 }
 
 /** Event kinds captured by the shim's en_midi_out tap */
-export const FM1DUB_EV = { chord: 0, ping: 1, bassOn: 2, bassOff: 3, drum: 4, chordOff: 5 } as const;
+export const FM1DUB_EV = { chord: 0, ping: 1, bassOn: 2, bassOff: 3, drum: 4, chordOff: 5, fader: 6 } as const;
 
 export interface Fm1DubEvent {
   /** Engine sample frame at 44100 Hz */
@@ -29,7 +29,8 @@ export interface Fm1DubEvent {
   kind: number;
   note: number;
   vel: number;
-  /** Ping: bell loop 0..3. Drum: drum index 0..4 (kick, shaker, open hat, rim, clap) */
+  /** Ping: bell loop 0..3. Drum: drum index 0..4 (kick, shaker, open hat, rim, clap). Fader: unused (the part is
+   * `note`, 0..5 chord, pings, bass, kick, hats+rim+clap, noise; its gain 0..127 is `vel`) */
   arg: number;
 }
 

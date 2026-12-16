@@ -5,8 +5,19 @@
  * through the Function constructor. The engine state in Fm1Dub.wasm is static, so every node calls the
  * factory and gets its own module instance (one module per instrument). The instrument plays one voice
  * (setVoice: 0 chord, 1-4 ping loops, 5 bass, 6-10 drum pieces, 11 drum kit).
+ *
+ * The kick's sidechain duck: in amb.c a kick sets the engine's duck, which pulls the chord, pings and bass down.
+ * With one engine per instrument the chord's engine never sees the kick, so a kick keyed here is forwarded to
+ * every other DUB-1 engine in this context (the processors share one AudioWorkletGlobalScope). Each instance keeps
+ * its own output, so the channel strips still mute and mix every lane on its own.
  */
 import { TimedEventQueue } from '../shared/timedEventQueue.js';
+
+const VOICE_KICK = 6;
+const VOICE_KIT = 11;
+const KIT_KICK_NOTE = 36;
+/** Live DUB-1 processors in this AudioWorkletGlobalScope */
+const engines = new Set();
 
 class Fm1DubProcessor extends AudioWorkletProcessor {
   constructor() {
@@ -113,6 +124,7 @@ class Fm1DubProcessor extends AudioWorkletProcessor {
       this.outputPtrR = this.module._malloc(this.bufferSize * 4);
       this.updateBufferViews();
       this.initialized = true;
+      engines.add(this);
       this.port.postMessage({ type: 'ready' });
     } catch (error) {
       console.error('[DUB-1 Worklet] Init error:', error);
@@ -132,6 +144,7 @@ class Fm1DubProcessor extends AudioWorkletProcessor {
   }
 
   cleanup() {
+    engines.delete(this);
     if (this.module) {
       if (this.initialized) this.module._fm1dub_destroy();
       if (this.outputPtrL) this.module._free(this.outputPtrL);
@@ -147,7 +160,13 @@ class Fm1DubProcessor extends AudioWorkletProcessor {
 
   applyNoteEvent(ev) {
     switch (ev.type) {
-      case 'noteOn': this.module._fm1dub_note_on(this.voice, ev.note, ev.velocity); break;
+      case 'noteOn':
+        this.module._fm1dub_note_on(this.voice, ev.note, ev.velocity);
+        if (this.voice === VOICE_KICK || (this.voice === VOICE_KIT && ev.note === KIT_KICK_NOTE)) {
+          // The peers render this quantum before or after this one: the duck lands within 128 frames
+          for (const peer of engines) if (peer !== this && peer.initialized) peer.module._fm1dub_duck(1);
+        }
+        break;
       case 'noteOff': this.module._fm1dub_note_off(this.voice, ev.note); break;
       case 'allNotesOff': this.module._fm1dub_all_notes_off(); break;
     }
