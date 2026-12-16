@@ -53,6 +53,11 @@ export interface GTUltraCallbacks {
 /** Load address and zero page for the relocator; omitted = $1000 / $FC. */
 export type GtExportAddresses = { loadAddress?: number; zeroPage?: number };
 
+/** Knob envelope of one flat SID 303 slot, as gt_set_live_envelope takes it. */
+export interface Sid303LiveEnvelopeMessage {
+  on: boolean; accent: boolean; depth: number; accentDepth: number; decayFrames: number; accentDecayFrames: number; fm: number;
+}
+
 export class GTUltraEngine {
   private context: AudioContext;
   private workletNode: AudioWorkletNode | null = null;
@@ -315,6 +320,15 @@ export class GTUltraEngine {
    */
   setLiveFilterOffset(sid: number, cutoffOffset: number, resonanceOffset: number, record: boolean, voice = -1): void {
     this.post({ type: 'liveFilterOffset', sid, cutoffOffset, resonanceOffset, record, voice });
+  }
+
+  /**
+   * Flat SID 303 set (gt_set_live_envelope): the 303 filter envelope of instrument slot `instr`, run by the player
+   * per frame over the slot's one-row filter program. Depths in cutoff registers, decays in frames; command A on
+   * the channel switches `accent` live. on = false hands the slot back to its filter table.
+   */
+  setLiveEnvelope(instr: number, env: Sid303LiveEnvelopeMessage): void {
+    this.post({ type: 'liveEnvelope', instr, ...env });
   }
 
   /** SID 303 Tone knob (gt_set_live_tune): offset every voice on SID chip `sid` by `cents` at the frequency register. */

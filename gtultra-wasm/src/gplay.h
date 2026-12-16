@@ -92,6 +92,13 @@ typedef struct
  * cutoff = song register remapped through an octave-shift table, resonance = nibble
  * offset, filter type = mode bits forced in $D418 (0 = the song's own type). */
 extern unsigned char gtLiveCutoffMap[4][256];
+typedef struct { unsigned char on, accent; int depth, accentDepth, decayFrames, accentDecayFrames, fm; } GtLiveEnv;
+extern GtLiveEnv gtLiveEnv[];
+extern int gtEnvInstr[4];
+extern int gtEnvFrame[4];
+extern int gtEnvAccent[4];
+int gtLiveEnvelopeOffset(int sid);
+int gtEnvAccentFlag(int sid, int data);
 extern int gtLiveResonanceOffset[4];
 extern unsigned char gtLiveFilterType[4];
 /* SID 303 Tone knob, per SID chip: frequency register multiplier, 16.16 (65536 = the song's pitch). */

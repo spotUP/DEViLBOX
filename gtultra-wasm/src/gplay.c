@@ -499,7 +499,8 @@ void playroutine(GTOBJECT *gt)
 				/* SID 303 voice knobs: live shift over whatever the song's filter programs play (gt_set_live_filter_offset) */
 				int res = (gt->filterInfo[i].filterctrl >> 4) + gtLiveResonanceOffset[i];
 				unsigned char type = gt->filterInfo[i].filtertype;
-				gt->sidreg[i][0x16] = gtLiveCutoffMap[i][gt->filterInfo[i].filtercutoff];
+				int cut = gt->filterInfo[i].filtercutoff + gtLiveEnvelopeOffset(i);
+				gt->sidreg[i][0x16] = gtLiveCutoffMap[i][cut < 0 ? 0 : cut > 255 ? 255 : cut];
 				gt->sidreg[i][0x17] = (unsigned char)(((res < 0 ? 0 : res > 15 ? 15 : res) << 4) | (gt->filterInfo[i].filterctrl & 0x0f));
 				if (gtLiveFilterType[i]) type = (unsigned char)((type & ~0x70) | gtLiveFilterType[i]);
 				/* lift past nibble 15 (set already at full resonance): the extra knob travel is the squelch, not dead */
@@ -627,6 +628,11 @@ void playroutine(GTOBJECT *gt)
 					}
 					if (iptr->ptr[FTBL])
 					{
+						/* flat SID 303 set: the chip runs the knob envelope from this note; slot parity = accent (normal, accent, held, accent held) */
+						int envInstr = cptr->instr;
+						gtEnvInstr[sidIndex] = (envInstr > 0 && envInstr < MAX_INSTR && gtLiveEnv[envInstr].on) ? envInstr : -1;
+						gtEnvFrame[sidIndex] = 0;
+						gtEnvAccent[sidIndex] = gtEnvInstr[sidIndex] >= 0 ? gtLiveEnv[envInstr].accent : 0;
 						//	int i = c / 3;	// 0-3	// JP - Removed and replaced with sidIndex 22Aug2022
 						gt->filterInfo[sidIndex].filterptr = iptr->ptr[FTBL];
 						gt->filterInfo[sidIndex].filtertime = 0;
@@ -734,6 +740,8 @@ void playroutine(GTOBJECT *gt)
 				break;
 
 			case CMD_SETFILTERPTR:
+				/* flat SID 303 set: command A is the accent flag of the live envelope, not a filter program pointer */
+				if (gtEnvInstr[sidIndex] >= 0) { gtEnvAccent[sidIndex] = gtEnvAccentFlag(sidIndex, cptr->newcmddata); gtEnvFrame[sidIndex] = 0; break; }
 				gt->filterInfo[sidIndex].filterptr = cptr->newcmddata;
 				gt->filterInfo[sidIndex].filtertime = 0;
 				if (gt->filterInfo[sidIndex].filterptr)
@@ -998,6 +1006,7 @@ void playroutine(GTOBJECT *gt)
 							break;
 
 						case CMD_SETFILTERPTR:
+							if (gtEnvInstr[sidIndex] >= 0) { gtEnvAccent[sidIndex] = gtEnvAccentFlag(sidIndex, param); gtEnvFrame[sidIndex] = 0; break; }
 							gt->filterInfo[sidIndex].filterptr = param;
 							gt->filterInfo[sidIndex].filtertime = 0;
 							if (gt->filterInfo[sidIndex].filterptr)
@@ -1750,6 +1759,46 @@ unsigned char gtLiveCutoffMap[4][256] = {
 #undef GT_ID16
 };
 int gtLiveResonanceOffset[4];
+/* Flat SID 303 sets: the 303 filter envelope from the knobs, per instrument slot; the slot's filter table holds one flat row */
+GtLiveEnv gtLiveEnv[MAX_INSTR];
+int gtEnvInstr[4] = {-1, -1, -1, -1};
+int gtEnvFrame[4];
+int gtEnvAccent[4];
+#define GT_ENV_FM_FRAMES 30
+
+/* Same law as sid303CutoffCurve (src/lib/gtultra/sid303.ts) as an offset over the base: peak, knee at a third at 52 %, linear to 0 */
+static int gtEnvCurve(int depth, int frames, int accentDepth, int f)
+{
+	if (frames < 1) frames = 1;
+	int knee = (frames + 1) / 3; if (knee < 1) knee = 1;
+	int kneeValue = (depth * 52 + 50) / 100;
+	if (f >= frames) return 0;
+	if (f <= knee) return depth + ((kneeValue - depth) * f + accentDepth * (knee - f)) / knee;
+	return kneeValue - kneeValue * (f - knee) / (frames - knee);
+}
+
+/* Command A on a flat set: 00 and the set's normal filter program = accent off, any other pointer = accent on
+ * (slots run normal, accent, normal held, accent held, so an accent slot's normal slot is the one before it) */
+int gtEnvAccentFlag(int sid, int data)
+{
+	int ins = gtEnvInstr[sid];
+	if (!data || ins < 0) return 0;
+	int normal = gtLiveEnv[ins].accent && ins > 1 ? ins - 1 : ins;
+	return data != instr[normal].ptr[FTBL];
+}
+
+int gtLiveEnvelopeOffset(int sid)
+{
+	int ins = gtEnvInstr[sid];
+	if (ins < 0 || sid_engine == 2 || !gtLiveEnv[ins].on) return 0;
+	const GtLiveEnv *e = &gtLiveEnv[ins];
+	int f = gtEnvFrame[sid];
+	int acc = gtEnvAccent[sid];
+	int off = gtEnvCurve(e->depth, acc && e->accentDecayFrames > 0 ? e->accentDecayFrames : e->decayFrames, acc ? e->accentDepth : 0, f);
+	if (e->fm > 0 && f < GT_ENV_FM_FRAMES) off += e->fm * (GT_ENV_FM_FRAMES - f) / GT_ENV_FM_FRAMES;
+	if (f < 0x7fff) gtEnvFrame[sid] = f + 1;
+	return off;
+}
 unsigned char gtLiveFilterType[4];
 int gtLiveTuneMul[4] = {65536, 65536, 65536, 65536};
 
@@ -1760,6 +1809,15 @@ int gtLiveTuneMul[4] = {65536, 65536, 65536, 65536};
 EMSCRIPTEN_KEEPALIVE int gt_get_play_row(void) { return gtObject.chn[0].playrow; }
 EMSCRIPTEN_KEEPALIVE int gt_get_play_pos(void) { return gtObject.chn[0].playsongptr; }
 // SID 303 fake self-oscillation level 0..15 and waveform bits on SID chip `sid` (gtSelfOscFrame)
+// Flat SID 303 knob envelope for instrument slot `instr`: depth/accent in cutoff registers, decays in frames, fm = note-start raise fading over 30 frames
+EMSCRIPTEN_KEEPALIVE void gt_set_live_envelope(int instr, int on, int accent, int depth, int accentDepth, int decayFrames, int accentDecayFrames, int fm)
+{
+	if (instr < 1 || instr >= MAX_INSTR) return;
+	GtLiveEnv *e = &gtLiveEnv[instr];
+	e->on = on ? 1 : 0; e->accent = accent ? 1 : 0;
+	e->depth = depth; e->accentDepth = accentDepth; e->decayFrames = decayFrames; e->accentDecayFrames = accentDecayFrames; e->fm = fm;
+	if (!on) for (int s = 0; s < 4; s++) if (gtEnvInstr[s] == instr) gtEnvInstr[s] = -1;
+}
 EMSCRIPTEN_KEEPALIVE void gt_set_live_self_osc(int sid, int level, int wave)
 {
 	if (sid < 0 || sid > 3) return;

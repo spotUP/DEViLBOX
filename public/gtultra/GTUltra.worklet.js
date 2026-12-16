@@ -396,6 +396,13 @@ class GTUltraProcessor extends AudioWorkletProcessor {
         break;
       }
 
+      case 'liveEnvelope': {
+        // Flat SID 303 set: the knob filter envelope of one instrument slot, run by the player per frame
+        if (!this.ready || !this.module._gt_set_live_envelope) return;
+        this.module._gt_set_live_envelope(msg.instr, msg.on ? 1 : 0, msg.accent ? 1 : 0, msg.depth, msg.accentDepth, msg.decayFrames, msg.accentDecayFrames, msg.fm);
+        break;
+      }
+
       case 'liveSelfOsc': {
         // SID 303 fake self-oscillation: free voice at the cutoff
         if (!this.ready || !this.module._gt_set_live_self_osc) return;

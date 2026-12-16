@@ -16,7 +16,7 @@ import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { GTUltraEngine } from './GTUltraEngine';
 import { mirrorGTInstrument } from '@/lib/gtultra/gtDesignerAdapter';
-import { upgradeSid303Instruments } from '@/lib/gtultra/sid303';
+import { syncSid303LiveEnvelopes, upgradeSid303Instruments } from '@/lib/gtultra/sid303';
 import { resetSid303VoiceKnobs } from '@/lib/gtultra/sid303KnobAdapter';
 import { getGTUltraASIDBridge } from './GTUltraASIDBridge';
 import { followSIDHardware } from '@/lib/sid/followSIDHardware';
@@ -32,6 +32,7 @@ function populateInstrumentStore(): void {
   setTimeout(() => {
     // SID 303 sets saved by an older compiler (gate timer other than SID303_GATETIMER) get the current patch; old kit drums get the hard restart.
     upgradeSid303Instruments();
+    syncSid303LiveEnvelopes(); // flat sets: the player runs their knob envelope
     const gtStore = useGTUltraStore.getState();
     const instruments = gtStore.buildInstrumentConfigs();
     if (instruments.length > 0) {

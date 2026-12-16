@@ -94,6 +94,13 @@ export function applyDevilFish(patch: Sid303Patch, cfg: Sid303Config, df: DevilF
   return { ...patch, voices };
 }
 
+/** Flat set: the Devil Fish filter knobs run in the player envelope (sid303LiveEnvelope); only Soft Attack stays, on the normal voices. */
+export function withDevilFishAttack(patch: Sid303Patch, df: DevilFishConfig): Sid303Patch {
+  const attack = devilFishAttackNibble(df.softAttack) << 4;
+  const voices = patch.voices.map((v, i) => (i % 2 ? v : { ...v, ad: attack | (v.ad & 0x0f) })) as Sid303Patch['voices'];
+  return { ...patch, voices };
+}
+
 const hex2 = (v: number) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).toUpperCase().padStart(2, '0');
 /** Devil Fish knobs as the name of the third instrument: "303D aassttffv" (accent decay, sweep, soft attack, filter modulation, speed). */
 // Accent Soft Attack: one trailing hex digit, left off when absent, so older names read back unchanged (15 characters at most).

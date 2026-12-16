@@ -25,7 +25,7 @@
  */
 import { createGoatTrackerAdapter, writeGTInstrumentName } from './gtDesignerAdapter';
 import { useGTUltraStore, isGTInstrumentEmpty } from '@/stores/useGTUltraStore';
-import { applyDevilFish, devilFishAccentSmoothMs, devilFishName, parseDevilFishName, type DevilFishConfig } from './sid303DevilFish';
+import { applyDevilFish, withDevilFishAttack, devilFishFmRegisters, devilFishAccentSmoothMs, devilFishName, parseDevilFishName, type DevilFishConfig } from './sid303DevilFish';
 import { acidName, applyAcid, parseAcidName, type AcidConfig } from './sid303AcidModes';
 
 /** All values 0..1, same normalisation as the DB303 knobs. */
@@ -57,6 +57,31 @@ export interface Sid303Config {
   /** DevilSID (engine 2) Filter Drive (0..1, absent = 0): register DRIVE_IN, the floor the Resonance drive zone climbs
    *  from (sid3host.c updateFilter). Other engines ignore it. */
   filterInputDrive?: number;
+  /** Flat set (name prefix 303F): the filter table holds one row (routing, low pass, base cutoff) and the player runs
+   *  the 303 envelope from the knobs (gt_set_live_envelope), so Env Mod, Decay and Accent act mid-note and pattern
+   *  command A is the accent flag. Absent = the envelope baked into table programs (303L, the older demos). */
+  flat?: boolean;
+}
+
+/** Knob envelope a flat set hands the player, in cutoff registers and frames (gtultra-wasm/src/gplay.c gtLiveEnvelopeOffset). */
+export interface Sid303LiveEnvelope { depth: number; accentDepth: number; decayFrames: number; accentDecayFrames: number; fm: number }
+
+/**
+ * The live envelope of `cfg`, or null when the set stays baked: not flat, DevilSID (the chip runs its own envelope),
+ * or an acid envelope other than fall (rise, riseFall and wah are table shapes the player law does not have).
+ * Devil Fish: Accent Decay is the accent notes' decay, Accent Sweep adds to the accent peak, Filter FM is the note-start raise.
+ */
+export function sid303LiveEnvelope(cfg: Sid303Config, fps = 50, engine = 0): Sid303LiveEnvelope | null {
+  if (!cfg.flat || engine === 2 || (cfg.acid && cfg.acid.envelope !== 'fall')) return null;
+  const df = cfg.devilFish;
+  const frames = (ms: number) => Math.max(1, Math.round((ms * fps) / 1000));
+  return {
+    depth: sid303DepthRegisters(cfg.envMod),
+    accentDepth: sid303DepthRegisters(cfg.accent) + (df ? sid303DepthRegisters(df.accentSweep) : 0),
+    decayFrames: frames(sid303DecayMs(cfg.decay)),
+    accentDecayFrames: df ? frames(sid303DecayMs(df.accentDecay)) : 0,
+    fm: df ? devilFishFmRegisters(df.filterFm) : 0,
+  };
 }
 
 export type DevilsidFilterType = 0 | 1 | 2 | 3;
@@ -221,9 +246,11 @@ export function compileSid303(cfg: Sid303Config, model: SidChipModel, voiceMask 
   const base = sid303BaseRegister(cfg.cutoff);
   const decayMs = sid303DecayMs(cfg.decay);
   const hw = engine === 2;
-  const normalDepth = hw ? 0 : sid303DepthRegisters(cfg.envMod);
+  // Flat set: one row each (the player runs the envelope); the accent slot keeps its own row so command A has a pointer to name
+  const live = sid303LiveEnvelope(cfg, fps, engine);
+  const normalDepth = hw || live ? 0 : sid303DepthRegisters(cfg.envMod);
   const normalFilter = filterProgram(base, normalDepth, decayMs, cfg.resonance, voiceMask, fps);
-  const accentFilter = hw ? normalFilter : filterProgram(base, normalDepth, decayMs, cfg.resonance, voiceMask, fps, sid303DepthRegisters(cfg.accent));
+  const accentFilter = hw ? normalFilter : filterProgram(base, normalDepth, decayMs, cfg.resonance, voiceMask, fps, live ? 0 : sid303DepthRegisters(cfg.accent));
   // Gate Length full (LMan): no gate-off row, the gate stays up into the next note. Below full: wave-table delay before a gate-off row.
   const gateFrames = Math.max(1, Math.min(15, Math.round(1 + cfg.gateLength * 14)));
   // Measured by trace (sid303Lman.test.ts): a delay row of N keeps the gate open N + 2 frames.
@@ -265,7 +292,8 @@ export function compileSid303(cfg: Sid303Config, model: SidChipModel, voiceMask 
     }
     patch.devil = { writes, flags: [...DEVILSID_SLOT_FLAGS] };
   }
-  const shaped = cfg.devilFish ? applyDevilFish(patch, cfg, cfg.devilFish, fps) : patch;
+  // Flat Devil Fish: the filter knobs live in the player envelope; only Soft Attack stays in the instrument
+  const shaped = !cfg.devilFish ? patch : live ? withDevilFishAttack(patch, cfg.devilFish) : applyDevilFish(patch, cfg, cfg.devilFish, fps);
   return withAccentVolume(cfg.acid ? applyAcid(shaped, cfg, cfg.acid, fps) : shaped, accentVolumeSteps(cfg));
 }
 
@@ -386,7 +414,7 @@ export function sid303Names(cfg: Sid303Config, voice: number): [string, string, 
   // trailing hex digits on name 2. Both left off at 0. Names hold at most 15 characters (writeGTInstrumentName).
   const kt = trackingSteps(cfg), drive = cfg.filterInputDrive ? hex2(cfg.filterInputDrive) : '';
   const tail1 = kt ? av.toString(16).toUpperCase() + kt.toString(16).toUpperCase() : av ? av.toString(16).toUpperCase() : '';
-  return [`303L ${k.slice(0, 4).join('')}${tail1}`, `303M ${k.slice(4).join('')}${wv}${ft}${drive}`, cfg.devilFish ? devilFishName(cfg.devilFish) : '303L Slide', cfg.acid ? acidName(cfg.acid) : '303M Slide'];
+  return [`${cfg.flat ? '303F' : '303L'} ${k.slice(0, 4).join('')}${tail1}`, `303M ${k.slice(4).join('')}${wv}${ft}${drive}`, cfg.devilFish ? devilFishName(cfg.devilFish) : '303L Slide', cfg.acid ? acidName(cfg.acid) : '303M Slide'];
 }
 
 /** Knobs of a pre-LMan set in the LMan law: same base cutoff and decay time, default envelope and accent depths. */
@@ -405,16 +433,17 @@ function fromLegacyKnobs(old: Sid303Config, model: SidChipModel): Sid303Config {
 /** Knob values of the SID 303 whose first instrument is `firstSlot`, read back from the instrument names; undefined if it is not one. */
 export function getSid303(firstSlot: number): { cfg: Sid303Config; voice: number; legacy: boolean } | undefined {
   const { instrumentData: data, sidModel } = useGTUltraStore.getState();
-  const a = /^303(L?) ([0-9A-F]{8})([0-9A-E]?)([0-9A-F]?)$/.exec(data[firstSlot]?.name ?? '');
+  const a = /^303([LF]?) ([0-9A-F]{8})([0-9A-E]?)([0-9A-F]?)$/.exec(data[firstSlot]?.name ?? '');
   const b = /^303([AM]) ([0-9A-F]{6})([0-9A-F])([0-2]?)([0-9A-F]{2})?$/.exec(data[firstSlot + 1]?.name ?? '');
   const legacy = a?.[1] === '' && b?.[1] === 'A';
-  if (!a || !b || (!legacy && !(a[1] === 'L' && b[1] === 'M'))) return undefined;
+  if (!a || !b || (!legacy && !((a[1] === 'L' || a[1] === 'F') && b[1] === 'M'))) return undefined;
   const bytes = (a[2] + b[2]).match(/../g)!.map(h => parseInt(h, 16) / 255);
   const cfg: Sid303Config = { ...DEFAULT_SID303, devilFish: parseDevilFishName(data[firstSlot + 2]?.name), acid: parseAcidName(data[firstSlot + 3]?.name) };
   KNOB_KEYS.forEach((key, i) => { cfg[key] = bytes[i]; });
   const wv = parseInt(b[3], 16);
   cfg.waveform = wv & 4 ? 'square' : 'saw';
   if (wv & 8) cfg.original = true;
+  if (a[1] === 'F') cfg.flat = true;
   if (a[3] && a[3] !== '0') cfg.accentVolume = parseInt(a[3], 16) / 14;
   if (a[4]) cfg.filterTracking = parseInt(a[4], 16) / 15;
   if (b[5]) cfg.filterInputDrive = parseInt(b[5], 16) / 255;
@@ -543,6 +572,7 @@ export function installSid303(firstSlot: number, cfg: Sid303Config, voice = 0): 
   // DevilSID: the voice-page writes go into the song patch (saved in .sng block 0x9e), the slot flags mark the 303 notes.
   // shortcut: leaving DevilSID clears the slot flags but keeps the voice-page writes; the chip ignores them on other engines.
   if (engine) {
+    pushSid303LiveEnvelope(firstSlot, cfg);
     for (const [addr, value] of patch.devil?.writes ?? []) engine.devilsidPatchSet(addr, value);
     for (let i = 0; i < 4; i++) engine.devilsidSetInstrFlags(firstSlot + i, patch.devil?.flags[i] ?? 0);
   }
@@ -551,6 +581,42 @@ export function installSid303(firstSlot: number, cfg: Sid303Config, voice = 0): 
     if (accentWavePtr && accent.wavePtr !== accentWavePtr) remapAccentCommands(accentWavePtr, accent.wavePtr, SID303_ACCENT_VOLUME_COMMAND);
   }
   return speedPtr;
+}
+
+/** Hand the player the knob envelope of the set at `firstSlot` (off for a baked set), slot parity = accent. Knob turns land mid-note. */
+export function pushSid303LiveEnvelope(firstSlot: number, cfg: Sid303Config): void {
+  const { chipEngine, engine } = useGTUltraStore.getState();
+  if (!engine) return;
+  const live = sid303LiveEnvelope(cfg, 50, chipEngine === 'devilsid' ? 2 : 0);
+  for (let i = 0; i < 4; i++) {
+    engine.setLiveEnvelope(firstSlot + i, live
+      ? { on: true, accent: (i & 1) === 1, ...live }
+      : { on: false, accent: false, depth: 0, accentDepth: 0, decayFrames: 1, accentDecayFrames: 0, fm: 0 });
+  }
+}
+
+/** After a song load or engine change: every flat set in the song hands the player its knob envelope. */
+export function syncSid303LiveEnvelopes(): void {
+  for (let s = 1; s + 3 <= 63; s++) {
+    const set = getSid303(s);
+    if (set) { pushSid303LiveEnvelope(s, set.cfg); s += 3; }
+  }
+}
+
+/**
+ * Run `build` with every flat set baked back into table programs, then flat again: stock players (.sid/.prg/.bin
+ * export) have no live envelope. installSid303 moves the pattern accent commands to the baked accent program and back.
+ */
+export async function withSid303Baked<T>(build: () => Promise<T>): Promise<T> {
+  const flat: Array<{ slot: number; cfg: Sid303Config; voice: number }> = [];
+  for (let s = 1; s + 3 <= 63; s++) {
+    const set = getSid303(s);
+    if (!set) continue;
+    if (set.cfg.flat) flat.push({ slot: s, cfg: set.cfg, voice: set.voice });
+    s += 3;
+  }
+  for (const f of flat) installSid303(f.slot, { ...f.cfg, flat: false }, f.voice);
+  try { return await build(); } finally { for (const f of flat) installSid303(f.slot, f.cfg, f.voice); }
 }
 
 /** One GoatTracker instrument from a compiled voice (tables where free), named. */

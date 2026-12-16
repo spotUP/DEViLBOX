@@ -10,6 +10,7 @@ import { buildC64Prg } from './c64Prg';
 import { furnaceToGoatTracker } from './goatSong';
 import { c64Message } from './psidPrg';
 import { romScrollText } from '../romScrollText';
+import { withSid303Baked } from '../../gtultra/sid303';
 import type { DeepSIDFileInfo } from '../../sid/composerApi';
 
 /** One SID chip and nothing else: the GT2 playroutine drives one 6581/8580. */
@@ -78,7 +79,8 @@ export function engineSng(engine: GTUltraEngine): Promise<Uint8Array> {
 /** The GoatTracker Ultra engine's own player build of the song (relocated .prg, .sid or raw .bin) at the given addresses. */
 export function enginePlayerFile(engine: GTUltraEngine, format: GtExportFormat, opts: GtExportAddresses): Promise<Uint8Array> {
   const key = format === 'prg' ? 'onPrgData' : format === 'sid' ? 'onSidData' : 'onBinData';
-  return new Promise((resolve, reject) => {
+  // Flat SID 303 sets run their filter envelope in the editor's player only: bake the knobs into table programs for stock players
+  return withSid303Baked(() => new Promise<Uint8Array>((resolve, reject) => {
     const prev = engine.callbacks[key];
     const done = (fn: () => void): void => {
       clearTimeout(timer);
@@ -88,7 +90,7 @@ export function enginePlayerFile(engine: GTUltraEngine, format: GtExportFormat, 
     const timer = setTimeout(() => done(() => reject(new Error('The GoatTracker engine did not answer.'))), 5000);
     engine.callbacks[key] = (d) => done(() => (d ? resolve(new Uint8Array(d)) : reject(new Error(`The GoatTracker engine could not build the .${format}.`))));
     if (format === 'prg') engine.exportPrg(opts); else if (format === 'sid') engine.exportSid(opts); else engine.exportBin(opts);
-  });
+  }));
 }
 
 /** Commodore 64 program from a GoatTracker Ultra song: its own .sng, no conversion. Tick rate from the song's settings block. */

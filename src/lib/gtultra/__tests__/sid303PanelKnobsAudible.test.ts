@@ -9,6 +9,7 @@ import { join } from 'node:path';
 
 vi.mock('@engine/ToneEngine', () => import('@/test/mocks/silentToneEngine'));
 import type { TB303Config } from '@typedefs/instrument';
+import type { Sid303LiveEnvelopeMessage } from '@engine/gtultra/GTUltraEngine';
 import { useGTUltraStore, chipEngineFromId } from '@/stores/useGTUltraStore';
 import { getSid303, installSid303 } from '../sid303';
 import {
@@ -81,6 +82,8 @@ async function render(id: number, knob?: string): Promise<Float32Array> {
     setLiveFilterOffset: (sid: number, cut: number, res: number, rec: boolean, voice = -1) => n('gt_set_live_filter_offset', 5)(sid, cut, res, rec ? 1 : 0, voice),
     setLiveTune: n('gt_set_live_tune', 2), setLiveSelfOsc: n('gt_set_live_self_osc', 3),
     devilsidPatchSet: n('gt_devilsid_patch_set', 2), devilsidSetInstrFlags: n('gt_devilsid_set_instr_flags', 2),
+    setLiveEnvelope: (instr: number, e: Sid303LiveEnvelopeMessage) =>
+      n('gt_set_live_envelope', 8)(instr, e.on ? 1 : 0, e.accent ? 1 : 0, e.depth, e.accentDepth, e.decayFrames, e.accentDecayFrames, e.fm),
   };
   const engine = new Proxy(calls, { get: (t, k: string) => t[k] ?? (() => { throw new Error(`stand-in engine: no ${k}`); }) });
 

@@ -1175,7 +1175,7 @@ int gt_live_filter(int firstInstr, int cutoffDelta, int resonance, int record) {
             if (resonance >= 0)
                 f->filterctrl = (unsigned char)(((resonance & 15) << 4) | (f->filterctrl & 0x0f));
         }
-        if (!record) continue;
+        if (!record || gtEnvInstr[sid] >= 0) continue;   /* flat SID 303 set: no absolute filter commands, they would fight the knob */
         if (resonance >= 0) { int p = recordFilterCommand(c, CMD_SETFILTERCTRL, f->filterctrl); if (p >= 0) recordedPattern = p; }
         else { int p = recordFilterCommand(c, CMD_SETFILTERCUTOFF, f->filtercutoff); if (p >= 0) recordedPattern = p; }
     }
@@ -1274,7 +1274,7 @@ static void resetLiveFilterOffsets(void) {
     memset(gtLiveResonanceOffset, 0, sizeof gtLiveResonanceOffset);
     memset(gtLiveFilterType, 0, sizeof gtLiveFilterType);
     memset(gtKnobZone, 0, sizeof gtKnobZone);
-    for (int i = 0; i < 4; i++) gtLiveTuneMul[i] = 65536;
+    for (int i = 0; i < 4; i++) { gtLiveTuneMul[i] = 65536; gtEnvInstr[i] = -1; gtEnvFrame[i] = 0; }
     rebuildCutoffMaps();
     for (int i = 0; i < 6; i++) sid3host_set_live_filter(i, 0, 0, -1, 0);
 }
@@ -1315,7 +1315,9 @@ int gt_set_live_filter_offset(int sid, int cutoffKnob, int resonanceKnob, int re
         gtKnobZone[ch] = zone; gtKnobCut[ch] = cutoffKnob; gtKnobRes[ch] = resonanceKnob;
     }
     int recordedPattern = -1;
-    if (record && gtObject.songinit == PLAY_PLAYING && (cutDelta || resDelta)) {
+    /* A flat SID 303 set plays its base from the one-row filter program at every note: an absolute C/B command
+     * would fight the knob, so knob moves on a flat set are not written as filter commands. */
+    if (record && gtObject.songinit == PLAY_PLAYING && (cutDelta || resDelta) && gtEnvInstr[sid] < 0) {
         FILTERINFO *f = &gtObject.filterInfo[sid];
         int res = (f->filterctrl >> 4) + resDelta;
         unsigned char newCut = (unsigned char)shiftCutoffRegister(f->filtercutoff, cutDelta);

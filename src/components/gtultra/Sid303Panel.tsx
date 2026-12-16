@@ -60,7 +60,7 @@ export const Sid303Panel: React.FC<{ slot: number }> = ({ slot }) => {
     const free = findFreeSid303Slot();
     const freeKit = findFreeSid303Slot(SID_DRUM_KIT_SIZE);
     const create = () => {
-      const made = createSid303(DEFAULT_SID303, 0);
+      const made = createSid303({ ...DEFAULT_SID303, flat: true }, 0);
       if (!made) return;
       if (made.slot !== slot) useGTUltraStore.getState().setCurrentInstrument(made.slot);
     };
