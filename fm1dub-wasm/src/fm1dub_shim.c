@@ -31,7 +31,9 @@ static int sets_since_drain;
 /* ---------------------------------------------------------------- the event tap (generator) --- */
 /* EV_FADER: a song fader move (note = part 0..5: chord, pings, bass, kick, hats+rim+clap, noise; vel = its gain
  * 0..127), sampled every 32 frames and pushed when the 7-bit level changes */
-enum { EV_CHORD, EV_PING, EV_BASS_ON, EV_BASS_OFF, EV_DRUM, EV_CHORD_OFF, EV_FADER };
+/* EV_FILTER: the Song-mode chord filter offset moved (vel = 64 + its offset in P_CCUT steps of 0.055 octave: the
+ * arc's 1.6 * arcm plus the intro's song_co, the two terms of the chord's fc that only Song mode moves) */
+enum { EV_CHORD, EV_PING, EV_BASS_ON, EV_BASS_OFF, EV_DRUM, EV_CHORD_OFF, EV_FADER, EV_FILTER };
 #define GEN_MAX 32768
 static int gen_on;
 static uint32_t gen_t;                           /* engine samples rendered since the song started */
@@ -110,10 +112,10 @@ int fm1dub_piece_param(int i, int p)
 }
 int fm1dub_piece_pool(int i) { en_piece(i, piece_par, &piece_pool); return piece_pool; }
 int fm1dub_param_index(int which)                /* the params the host needs by meaning: 0 tempo, 1 root, 2 mode, 3 song
-                                                  * mode, 4 intro, 5 main, 6 outro */
+                                                  * mode, 4 intro, 5 main, 6 outro, 7 chord cutoff knob */
 {
-    static const int IDX[] = {P_TEMPO, P_ROOT, P_MODE, P_SMODE, P_SMODE + 1, P_SMODE + 2, P_SMODE + 3};
-    return (unsigned)which < 7u ? IDX[which] : -1;
+    static const int IDX[] = {P_TEMPO, P_ROOT, P_MODE, P_SMODE, P_SMODE + 1, P_SMODE + 2, P_SMODE + 3, P_CCUT};
+    return (unsigned)which < 8u ? IDX[which] : -1;
 }
 
 void fm1dub_set_param(int index, int value)
@@ -248,6 +250,7 @@ void fm1dub_process(float *outL, float *outR, int n)
 /* a piece in Song mode (intro, main, outro), seeded, MIDI out on: fm1dub_gen_step renders it in pieces (the host
  * yields between them) and returns 1 once the song has ended or max_bars have passed */
 static uint32_t gen_end;
+static int gen_filt_last;
 int fm1dub_gen_start(int piece, int seed, int max_bars)
 {
     int p;
@@ -267,6 +270,7 @@ int fm1dub_gen_start(int piece, int seed, int max_bars)
     gen_t = 0;
     gen_last_chord = 0xFFFFFFFFu;
     for (p = 0; p < EN_NPART; p++) gen_fd_last[p] = -1;
+    gen_filt_last = -1;
     gen_end = (uint32_t)((float)max_bars * 4.0f * 60.0f / (float)(piece_par[P_TEMPO] > 0 ? piece_par[P_TEMPO] : 120)
                          * EN_SR);
     gen_on = 1;
@@ -285,6 +289,11 @@ int fm1dub_gen_step(int frames)
         for (i = 0; i < EN_NPART; i++) {
             const int q = (int)(fd_g[i] * 127.0f + 0.5f);
             if (q != gen_fd_last[i]) { gen_push(EV_FADER, i, q, 0); gen_fd_last[i] = q; }
+        }
+        {
+            const float o = (1.6f * arcm + song_co) / 0.055f;
+            const int q = 64 + (int)(o < 0.0f ? o - 0.5f : o + 0.5f);
+            if (q != gen_filt_last) { gen_push(EV_FILTER, 0, q, 0); gen_filt_last = q; }
         }
         if (gen_t > 4410u && (!en_playing || song_ph == EN_SG_END || gen_t >= gen_end)) gen_on = 0;
     }

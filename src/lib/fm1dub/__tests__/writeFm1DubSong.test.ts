@@ -5,9 +5,10 @@ import { FM1DUB_EV, type Fm1DubEvent, type Fm1DubWasmData } from '@/engine/fm1du
 // 120 BPM: one 16th-note row is 5512.5 frames, one tick (speed 6) 918.75
 const ROW = 5512.5;
 const data = {
-  params: [], paramText: () => '', generate: async () => ({ events: [], frames: 0 }),
-  pieces: [{ name: 'Test', params: [120], pool: 0 }],
-  index: { tempo: 0, root: 0, mode: 0, songMode: 0, intro: 0, main: 0, outro: 0 },
+  params: [{ name: 'Tempo', min: 40, max: 200, def: 120 }, { name: 'Chord Cutoff', min: -50, max: 50, def: 0 }],
+  paramText: () => '', generate: async () => ({ events: [], frames: 0 }),
+  pieces: [{ name: 'Test', params: [120, 10], pool: 0 }],
+  index: { tempo: 0, root: 0, mode: 0, songMode: 0, intro: 0, main: 0, outro: 0, chordCutoff: 1 },
 } as unknown as Fm1DubWasmData;
 const ev = (time: number, kind: number, note: number, vel: number, arg = 0): Fm1DubEvent => ({ time, kind, note, vel, arg });
 const cell = (song: ReturnType<typeof fm1DubSongToTracker>, lane: number, row: number) =>
@@ -41,5 +42,32 @@ describe('fm1DubSongToTracker', () => {
     const song = fm1DubSongToTracker(data, 0, { frames: 10 * ROW, events: [ev(70 * ROW, FM1DUB_EV.drum, 36, 100, 0)] }, 't');
     expect(song.patterns).toHaveLength(2);
     expect(cell(song, 6, 70).note).toBeGreaterThan(0);
+  });
+
+  it('puts a second note of one lane in one row on an extra channel of that lane', () => {
+    const song = fm1DubSongToTracker(data, 0, {
+      frames: 64 * ROW,
+      events: [ev(ROW, FM1DUB_EV.chord, 60, 127), ev(ROW * 1.5, FM1DUB_EV.chord, 63, 127), ev(ROW * 4, FM1DUB_EV.chordOff, 0, 0)],
+    }, 't');
+    const extra = song.patterns[0]!.channels.findIndex((c) => c.name === 'Chord 2');
+    expect(extra).toBe(11);
+    expect(cell(song, 0, 1).note).toBeGreaterThan(0);
+    expect(cell(song, extra, 1)).toMatchObject({ effTyp: 0xe, eff: 0xd3 });
+    expect(cell(song, extra, 1).note).toBe(cell(song, 0, 1).note + 3);
+    expect(cell(song, 0, 4).note).toBe(97);
+    expect(cell(song, extra, 4).note).toBe(97);
+  });
+
+  it('writes the Song-mode filter sweep as a Chord Cutoff lane on the chord channels', () => {
+    const song = fm1DubSongToTracker(data, 0, {
+      frames: 64 * ROW,
+      events: [ev(32, FM1DUB_EV.filter, 0, 64 - 18), ev(ROW * 8, FM1DUB_EV.filter, 0, 64 + 5), ev(ROW, FM1DUB_EV.chord, 60, 127)],
+    }, 't');
+    const curves = song.extras?.automation ?? [];
+    expect(curves).toHaveLength(1);
+    expect(curves[0]).toMatchObject({ channelIndex: 0, parameter: 'fm1dub.1', mode: 'steps', patternId: 'fm1dub-0' });
+    // the piece's own +10, -18 then +5 steps, on the -50..+50 knob
+    expect(curves[0]!.points).toEqual([{ row: 0, value: 0.42 }, { row: 8, value: 0.65 }]);
+    expect(song.patterns[0]!.channels[0]!.instrumentId).toBe(1);
   });
 });

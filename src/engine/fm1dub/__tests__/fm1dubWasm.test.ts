@@ -20,6 +20,7 @@ describe('DUB-1 wasm parameter table', () => {
       expect(p.def).toBeLessThanOrEqual(p.max);
     }
     expect(d.params[d.index.tempo].name).toBe('Tempo');
+    expect(d.params[d.index.chordCutoff]).toMatchObject({ min: -50, max: 50 });
   });
 
   it('reads 8 pieces whose values sit inside the ranges', async () => {
@@ -39,7 +40,9 @@ describe('DUB-1 wasm parameter table', () => {
     const song = await d.generate(0, 1, 16);
     expect(song.frames).toBeGreaterThan(0);
     const kinds = new Set(song.events.map(e => e.kind));
-    for (const k of [FM1DUB_EV.chord, FM1DUB_EV.ping, FM1DUB_EV.bassOn, FM1DUB_EV.drum]) expect(kinds.has(k)).toBe(true);
+    for (const k of [FM1DUB_EV.chord, FM1DUB_EV.ping, FM1DUB_EV.bassOn, FM1DUB_EV.drum, FM1DUB_EV.filter]) expect(kinds.has(k)).toBe(true);
+    // the Song-mode chord filter moves (the intro opens it from an octave under)
+    expect(new Set(song.events.filter(e => e.kind === FM1DUB_EV.filter).map(e => e.vel)).size).toBeGreaterThan(1);
     for (let i = 1; i < song.events.length; i++) expect(song.events[i].time).toBeGreaterThanOrEqual(song.events[i - 1].time);
   });
 

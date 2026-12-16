@@ -135,13 +135,19 @@ export class Fm1DubSynth implements DevilboxSynth {
     return this;
   }
 
-  /** `param` is the engine parameter index as a string */
+  /** `param` is the engine parameter index as a string; `value` is normalized 0..1 (an automation lane), scaled to
+   * the parameter's integer range as the knob path (parameterRouter routeParamTableKnob) does */
   set(param: string, value: number): void {
     const index = Number(param);
     if (!Number.isInteger(index) || index < 0) return;
-    const next = [...this.config.params];
-    next[index] = value;
-    this.applyConfig({ params: next });
+    void import('./fm1dubWasm').then((m) => m.loadFm1DubWasmData()).then((d) => {
+      const def = d.params[index];
+      if (!def) return;
+      const n = Math.max(0, Math.min(1, value));
+      const next = [...this.config.params];
+      next[index] = Math.round(def.min + n * (def.max - def.min));
+      this.applyConfig({ params: next });
+    });
   }
 
   get(param: string): number | undefined {

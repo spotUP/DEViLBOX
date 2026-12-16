@@ -15,15 +15,25 @@
  * The sidechain duck: each instrument runs its own engine (one per channel, for the channel strips), and the
  * worklet forwards every kick to the other DUB-1 engines, so the chord, pings and bass duck as in one engine.
  *
+ * Two notes of one lane inside one row (a chord restruck within a sixteenth, a ping and its echo-loop retrigger):
+ * the later note goes to an extra channel of that lane ("Chord 2"), made only when a row needs it, with its own
+ * EDx delay. Both notes start at their own tick and the earlier one keeps ringing, as in the machine, where each
+ * voice rings on in the engine; an EDx-delayed copy on the next free row would move the note in time, and keeping
+ * one cell would drop a note. Note-offs go to every channel of the lane that has a note sounding.
+ *
+ * The Song-mode filter sweep: the chord filter's Song-mode terms (the arc, 1.6 x arcm, and the intro's opening,
+ * song_co) are tapped as an offset in steps of the Chord Cutoff knob (P_CCUT, 0.055 octave a step, the piece's
+ * own value + the offset) and written as a step automation lane `fm1dub.<P_CCUT index>` on each chord channel.
+ *
  * Not written:
- * - The Song-mode filter sweep (amb.c `arc`): it moves the chord filter, the reverb send, density and the cloud
- *   together and no instrument parameter or effect column reaches it.
- * - The noise part's fader: the crackle has no lane.
- * - Two notes of one lane inside one row: one cell holds one note, so the later one is kept.
+ * - The arc's other targets (reverb send, cloud density, wind): no instrument knob is the arc's own term there.
+ * - The noise part's fader: the crackle sounds only while the sequencer plays (cr_gate follows en_playing), so a
+ *   tracker instrument has no noise voice to fade; it needs a noise voice in the engine shim.
  */
 
 import type { InstrumentConfig } from '@typedefs/instrument';
 import type { ChannelData, Pattern, TrackerCell } from '@typedefs/tracker';
+import type { AutomationCurve } from '@typedefs/automation';
 import type { SongToApply } from '@/lib/song/applySong';
 import { openSavedSong } from '@/lib/song/openSong';
 import { midiToXMNote } from '@/lib/xmConversions';
@@ -75,9 +85,12 @@ export function fm1DubSongToTracker(data: Fm1DubWasmData, piece: number, song: F
   const nearest = (time: number) => Math.round(time / rowFrames);
   const lastRow = events.reduce((m, e) => Math.max(m, e.kind === FM1DUB_EV.fader ? 0 : place(e.time).row), 0);
   const totalRows = Math.max(ROWS, Math.ceil(Math.max(nearest(song.frames), lastRow + 1) / ROWS) * ROWS);
-  const lanes: TrackerCell[][] = LANES.map(() => Array.from({ length: totalRows }, emptyCell));
-  /** Each lane's note velocity (0..127) per row, -1 where the row has no note */
-  const noteVel: number[][] = LANES.map(() => new Array<number>(totalRows).fill(-1));
+  /** One tracker channel: a lane, or a lane's extra channel for a second note in one row */
+  interface Chan { lane: number; cells: TrackerCell[]; noteVel: number[]; sounding: boolean }
+  const newChan = (lane: number): Chan =>
+    ({ lane, cells: Array.from({ length: totalRows }, emptyCell), noteVel: new Array<number>(totalRows).fill(-1), sounding: false });
+  const chans: Chan[] = LANES.map((_, l) => newChan(l));
+  const laneChans = (lane: number) => chans.filter((c) => c.lane === lane);
 
   // The part faders per row: a move lands on its nearest row, the last move of a row wins, 1 until the first move
   const fader: number[][] = PART_LANES.map(() => new Array<number>(totalRows).fill(-1));
@@ -89,24 +102,33 @@ export function fm1DubSongToTracker(data: Fm1DubWasmData, piece: number, song: F
   const laneVol = (lane: number, row: number, vel: number) =>
     vol(vel * (LANE_PART[lane]! >= 0 ? fader[LANE_PART[lane]!]![row]! : 1));
 
-  const put = (lane: number, row: number, cell: Partial<TrackerCell>) => {
+  const put = (c: Chan, row: number, cell: Partial<TrackerCell>) => {
     if (row < 0 || row >= totalRows) return;
-    lanes[lane]![row] = { ...emptyCell(), ...cell };
-    noteVel[lane]![row] = -1;
+    c.cells[row] = { ...emptyCell(), ...cell };
+    c.noteVel[row] = -1;
   };
+  /** A lane's note into its first channel with no note on that row (a new channel if all have one) */
   const putNote = (lane: number, time: number, note: number, instrument: number, vel: number) => {
     const { row, tick } = place(time);
-    if (row < 0 || row >= totalRows) return;
-    put(lane, row, { note: midiToXMNote(note), instrument, volume: laneVol(lane, row, vel),
+    if (row < 0 || row >= totalRows) return undefined;
+    let c = laneChans(lane).find((ch) => ch.noteVel[row]! < 0);
+    if (!c) chans.push(c = newChan(lane));
+    put(c, row, { note: midiToXMNote(note), instrument, volume: laneVol(lane, row, vel),
       ...(tick > 0 ? { effTyp: EFFECT_E, eff: NOTE_DELAY | tick } : {}) });
-    noteVel[lane]![row] = vel;
-    return row;
+    c.noteVel[row] = vel;
+    c.sounding = true;
+    return { c, row };
+  };
+  const putOff = (c: Chan, row: number) => {
+    if (c.sounding && row < totalRows && c.cells[row]?.note === 0) { put(c, row, { note: NOTE_OFF }); c.sounding = false; }
   };
 
   // Bass offs come doubled (one at the gate end, one on the next on's row): keep only the off that ends the note
   // sounding; an on written later on the same row overwrites an off there, and an off on the on's own row is skipped.
   let bassNote = -1;
-  let bassOnRow = -1;
+  let bassOn: { c: Chan; row: number } | undefined;
+  /** The Song-mode chord filter offset in Chord Cutoff steps per row (-Infinity until the first tap) */
+  const filter = new Array<number>(totalRows).fill(-Infinity);
   for (const e of events) {
     const row = nearest(e.time);
     switch (e.kind) {
@@ -114,7 +136,7 @@ export function fm1DubSongToTracker(data: Fm1DubWasmData, piece: number, song: F
         putNote(LANE.chord, e.time, e.note, INST.chord, e.vel);
         break;
       case FM1DUB_EV.chordOff:
-        if (lanes[LANE.chord]![row]?.note === 0) put(LANE.chord, row, { note: NOTE_OFF });
+        for (const c of laneChans(LANE.chord)) putOff(c, row);
         break;
       case FM1DUB_EV.ping: {
         const loop = Math.max(0, Math.min(3, e.arg));
@@ -122,13 +144,13 @@ export function fm1DubSongToTracker(data: Fm1DubWasmData, piece: number, song: F
         break;
       }
       case FM1DUB_EV.bassOn:
-        bassOnRow = putNote(LANE.bass, e.time, e.note, INST.bass, e.vel) ?? -1;
+        bassOn = putNote(LANE.bass, e.time, e.note, INST.bass, e.vel);
         bassNote = e.note;
         break;
       case FM1DUB_EV.bassOff:
-        if (e.note === bassNote && row !== bassOnRow && lanes[LANE.bass]![row]?.note === 0) {
-          put(LANE.bass, row, { note: NOTE_OFF });
-          bassNote = -1;
+        if (bassOn && e.note === bassNote && row !== bassOn.row) {
+          putOff(bassOn.c, row);
+          if (!bassOn.c.sounding) bassNote = -1;
         }
         break;
       case FM1DUB_EV.drum: {
@@ -136,28 +158,58 @@ export function fm1DubSongToTracker(data: Fm1DubWasmData, piece: number, song: F
         putNote(LANE.drum0 + d, e.time, FM1DUB_KIT_NOTES[d]!, INST.kit, e.vel);
         break;
       }
+      case FM1DUB_EV.filter:
+        if (row < totalRows) filter[row] = e.vel - 64;
+        break;
     }
   }
 
-  // A fader move between notes: the lane's last velocity at the new fader level, on the row it moves
-  lanes.forEach((cells, l) => {
-    const part = LANE_PART[l]!;
-    if (part < 0) return;
+  // A fader move between notes: the channel's last velocity at the new fader level, on the row it moves
+  for (const c of chans) {
+    const part = LANE_PART[c.lane]!;
+    if (part < 0) continue;
     let vel = -1;
     for (let r = 0; r < totalRows; r++) {
-      if (noteVel[l]![r]! >= 0) { vel = noteVel[l]![r]!; continue; }
-      if (vel >= 0 && r > 0 && fader[part]![r] !== fader[part]![r - 1]) cells[r] = { ...cells[r]!, volume: laneVol(l, r, vel) };
+      if (c.noteVel[r]! >= 0) { vel = c.noteVel[r]!; continue; }
+      if (vel >= 0 && r > 0 && fader[part]![r] !== fader[part]![r - 1]) c.cells[r] = { ...c.cells[r]!, volume: laneVol(c.lane, r, vel) };
     }
-  });
+  }
 
   const patterns: Pattern[] = [];
   for (let start = 0, n = 0; start < totalRows; start += ROWS, n++) {
-    const channels: ChannelData[] = LANES.map((laneName, l) => ({
-      id: `fm1dub-${l}`, name: laneName, rows: lanes[l]!.slice(start, start + ROWS), muted: false, solo: false,
-      collapsed: false, volume: 100, pan: 0, instrumentId: null, color: null,
-      channelMeta: { importedFromMOD: false, alwaysShow: true },
-    }));
+    const channels: ChannelData[] = chans.map((c, i) => {
+      const extra = laneChans(c.lane).indexOf(c);
+      return {
+        id: `fm1dub-${i}`, name: extra ? `${LANES[c.lane]} ${extra + 1}` : LANES[c.lane]!, rows: c.cells.slice(start, start + ROWS),
+        muted: false, solo: false, collapsed: false, volume: 100, pan: 0,
+        // the chord channels name their instrument: the filter lane reaches the synth through the channel's instrument
+        instrumentId: c.lane === LANE.chord ? INST.chord : null, color: null,
+        channelMeta: { importedFromMOD: false, alwaysShow: true },
+      };
+    });
     patterns.push({ id: `fm1dub-${n}`, name: `${name} ${String(n).padStart(2, '0')}`, length: ROWS, channels });
+  }
+
+  // The filter sweep: the piece's Chord Cutoff + the Song-mode offset, normalized to the knob's range, per pattern
+  const automation: AutomationCurve[] = [];
+  const cut = data.index.chordCutoff;
+  const def = data.params[cut];
+  if (def && def.max > def.min && filter.some((f) => f > -Infinity)) {
+    const own = data.pieces[piece]!.params[cut] ?? def.def;
+    const norm = (q: number) => (Math.max(def.min, Math.min(def.max, own + q)) - def.min) / (def.max - def.min);
+    for (let r = 0, q = 0; r < totalRows; r++) filter[r] = q = filter[r]! > -Infinity ? filter[r]! : q;
+    patterns.forEach((pat, n) => {
+      const points: AutomationCurve['points'] = [];
+      for (let r = 0; r < ROWS; r++) {
+        const at = n * ROWS + r;
+        if (r === 0 || filter[at] !== filter[at - 1]) points.push({ row: r, value: norm(filter[at]!) });
+      }
+      chans.forEach((c, i) => {
+        if (c.lane !== LANE.chord) return;
+        automation.push({ id: `fm1dub-filter-${n}-${i}`, patternId: pat.id, channelIndex: i, parameter: `fm1dub.${cut}`,
+          mode: 'steps', interpolation: 'linear', points, enabled: true });
+      });
+    });
   }
 
   const instruments = [
@@ -170,6 +222,7 @@ export function fm1DubSongToTracker(data: Fm1DubWasmData, piece: number, song: F
   return {
     instruments, patterns, order: patterns.map((_, i) => i), bpm, speed: SPEED,
     metadata: { name }, originalModuleData: null, engine: {},
+    ...(automation.length ? { extras: { automation } } : {}),
   };
 }
 

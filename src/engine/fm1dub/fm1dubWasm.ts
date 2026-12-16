@@ -21,7 +21,7 @@ export interface Fm1DubPiece {
 }
 
 /** Event kinds captured by the shim's en_midi_out tap */
-export const FM1DUB_EV = { chord: 0, ping: 1, bassOn: 2, bassOff: 3, drum: 4, chordOff: 5, fader: 6 } as const;
+export const FM1DUB_EV = { chord: 0, ping: 1, bassOn: 2, bassOff: 3, drum: 4, chordOff: 5, fader: 6, filter: 7 } as const;
 
 export interface Fm1DubEvent {
   /** Engine sample frame at 44100 Hz */
@@ -30,7 +30,8 @@ export interface Fm1DubEvent {
   note: number;
   vel: number;
   /** Ping: bell loop 0..3. Drum: drum index 0..4 (kick, shaker, open hat, rim, clap). Fader: unused (the part is
-   * `note`, 0..5 chord, pings, bass, kick, hats+rim+clap, noise; its gain 0..127 is `vel`) */
+   * `note`, 0..5 chord, pings, bass, kick, hats+rim+clap, noise; its gain 0..127 is `vel`). Filter: `vel` is 64 + the Song-mode chord filter offset in
+   * chord-cutoff knob steps */
   arg: number;
 }
 
@@ -43,7 +44,11 @@ export interface Fm1DubSong {
 export interface Fm1DubWasmData {
   params: Fm1DubWasmParam[];
   pieces: Fm1DubPiece[];
-  index: { tempo: number; root: number; mode: number; songMode: number; intro: number; main: number; outro: number };
+  index: {
+    tempo: number; root: number; mode: number; songMode: number; intro: number; main: number; outro: number;
+    /** The chord's cutoff knob around the piece's own (P_CCUT), what the Song-mode filter sweep moves */
+    chordCutoff: number;
+  };
   paramText(i: number, v: number): string;
   /** Runs one piece in song mode; yields to the caller every chunk so a UI thread stays responsive */
   generate(piece: number, seed: number, maxBars: number): Promise<Fm1DubSong>;
@@ -105,7 +110,7 @@ export async function readFm1DubWasmData(jsCode: string, wasmBinary: ArrayBuffer
     pieces.push({ name: m.UTF8ToString(m._fm1dub_piece_name(p)), params: values, pool: m._fm1dub_piece_pool(p) });
   }
   const ix = (w: number) => m._fm1dub_param_index(w);
-  const index = { tempo: ix(0), root: ix(1), mode: ix(2), songMode: ix(3), intro: ix(4), main: ix(5), outro: ix(6) };
+  const index = { tempo: ix(0), root: ix(1), mode: ix(2), songMode: ix(3), intro: ix(4), main: ix(5), outro: ix(6), chordCutoff: ix(7) };
 
   let busy = false;
   const generate = async (piece: number, seed: number, maxBars: number): Promise<Fm1DubSong> => {
