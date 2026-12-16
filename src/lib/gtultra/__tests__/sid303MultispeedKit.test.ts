@@ -78,6 +78,25 @@ describe('SID drum kit at player speed 4x', () => {
     for (let s = slot; s < back.length; s++) if (at1[s]) expect(waveTimeline(back[s].wavePtr, 30), back[s].name).toEqual(at1[s]);
   });
 
+  // SID303-KICK-LONGER-TAIL (owner: "Longer, louder low tail"): same click and 123/98/73/49 Hz drop, then the 49 Hz
+  // body at sustain E with the gate held 12 frames (240 ms) from the hit and release 8 set from the table before the
+  // gate-off. Was decay 9 / sustain 0: the body was below -6 dB of the hit 40 ms in and the kick sounded high.
+  it.each([1, 2, 4])('kick at %dx: sustain E body, gate off 12 frames after the hit, release 8', (mul) => {
+    createSidDrumKit();
+    setGTSpeedMultiplier(mul);
+    const data = useGTUltraStore.getState().instrumentData;
+    const kick = data.find(i => i.name === 'SID Kick')!;
+    expect([kick.ad, kick.sr, kick.gatetimer]).toEqual([0x06, 0xe0, sidDrumGatetimer(mul)]);
+    const t = waveTimeline(kick.wavePtr, 20 * mul);
+    const notes = [0, 1, 2, 3, 4].map(f => Number(t[f * mul].split(':')[1]));
+    expect(notes.slice(1).map(n => Math.round(440 * 2 ** ((n - 57) / 12)))).toEqual([123, 98, 73, 49]);
+    expect(t.findIndex(x => x.startsWith('10:'))).toBe(12 * mul);
+    expect(t.slice(mul, 12 * mul).every(x => x.startsWith('11:'))).toBe(true);
+    const { left, right } = useGTUltraStore.getState().tableData.wave;
+    const f6 = [...left].findIndex((l, i) => i >= kick.wavePtr - 1 && l === 0xf6);
+    expect(right[f6]).toBe(0xe8);
+  });
+
   it('filter modulation keeps its total change and 50 Hz timing', () => {
     const kick = { left: [0x90, 0x00, 0x05, 0xff], right: [0x23, 48, 0xf8, 0] };
     const clap = { left: [0x90, 0x02, 0xff], right: [0x40, 0xfe, 0] };

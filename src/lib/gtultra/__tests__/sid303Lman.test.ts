@@ -192,12 +192,12 @@ describe('LMan replication (8580, 50 Hz trace)', () => {
     for (let i = k; i < k + 5; i++) expect(f[i + 1].cut).toBeLessThan(f[i].cut);
     expect(f[k].resRoute).toBe(0x23);
     // SID-KICK-PLUCK: one boom, no closing pluck. The pitch never climbs back to the played note after the drop
-    // (a $00 note byte on the delay row did that), and the envelope is one decay (sustain 0) that the gate-off keeps.
+    // (a $00 note byte on the delay row did that).
     for (let i = k + 1; i < Math.min(k + 20, f.length - 1); i++) expect(f[i + 1].freq[1]).toBeLessThanOrEqual(f[i].freq[1]);
-    // Decay/release 9 (was 7: 36% after 50 ms, the kick half as loud as the 303 over 120 ms).
-    // Release 9 runs from the wave table (gate held, decay 9 = the same curve), so the note-init frame writes SR $00:
-    // a release period on that frame wrapped the attack counter and made the hit 1.7 frames late against the 303.
-    expect([f[k].ad[1], f[k].sr[1]]).toEqual([0x09, 0x00]);
+    // SID303-KICK-LONGER-TAIL: decay 6 to sustain E holds the 49 Hz body; release 8 comes from the wave table before
+    // the gate-off, so the note-init frame writes release 0: a release period on that frame wrapped the attack counter
+    // and made the hit 1.7 frames late against the 303.
+    expect([f[k].ad[1], f[k].sr[1]]).toEqual([0x06, 0xe0]);
     const hats = onsets(f, 2);
     console.log('hats', hats.map((h) => f.slice(h - 1, h + 5).map((x) => `${hex(x.ctl[2])}/${hex(x.ad[2])}${hex(x.sr[2])}`).join(' ')).join(' | '));
     expect(hats.map((h) => f[h - 1].ctl[2])).toEqual([0x08, 0x08, 0x08]); // every hat starts from the test bit

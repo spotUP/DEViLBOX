@@ -909,12 +909,14 @@ function authoredSidDrumKit(): SidDrumVoice[] {
   const KEEP = 0x80; // wave-table note byte: no pitch change
   return [
     // Kick: noise click, then a triangle drop B-2, G-2, D-2 to G-1 (his digi kicks: about 125 -> 50 Hz in 4-5 frames),
-    // one decay from the hit (sustain 0, decay 9, release 9 so the gate-off does not cut it; decay 7 fell to
-    // 36% in 50 ms and the kick sounded half as loud as the 303 over 120 ms, measured on the stems). Low pass, resonance 2,
+    // then the G-1 (49 Hz) body held at sustain E (decay 6: 0.167 hit, 0.146 body) for 12 frames from the hit, gate off,
+    // release 8: the body stays above -20 dB of the hit for 300 ms and is down to -26 dB 420 ms after the hit, before the
+    // next kick at the acid song's speed 6 (4 rows = 480 ms). Was decay 9 from the hit, sustain 0: the body started at
+    // 0.10 and was below -6 dB after 40 ms, so the kick sounded high. Low pass, resonance 2,
     // voices 1+2, cutoff 48 falling 8 per frame to 8 (only when the song keeps the kit's filter rows).
     {
-      name: 'SID Kick', ad: 0x09, sr: 0x09, firstwave: 0x08,
-      wave: rows([[0x81, absNote('G7')], [0x11, absNote('B2')], [0x11, absNote('G2')], [0x11, absNote('D2')], [0x11, absNote('G1')], [0x05, KEEP], [0x10, KEEP], [0xff, 0x00]]),
+      name: 'SID Kick', ad: 0x06, sr: 0xe8, firstwave: 0x08,
+      wave: rows([[0x81, absNote('G7')], [0x11, absNote('B2')], [0x11, absNote('G2')], [0x11, absNote('D2')], [0x11, absNote('G1')], [0x06, KEEP], [0x10, KEEP], [0xff, 0x00]]),
       filter: rows([[0x90, 0x23], [0x00, 48], [0x05, 0xf8], [0xff, 0x00]]), pulse: null,
     },
     // Hats: high noise, one short gate, unfiltered. Closed (release 2), Tick (release 0), Open (gate 3 frames, release 6).
