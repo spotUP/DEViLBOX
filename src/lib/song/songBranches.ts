@@ -302,7 +302,7 @@ async function checkModlandFileWithPatternHash(file: File, patternHash: string |
  * Load a song file (replaces entire project).
  */
 /** TD-3 file to tracker patterns: one per non-empty record, each tagged with its source slot (td3Slot). */
-export async function td3FileToPatterns(td3File: TD3File, instrumentId: number, instrumentIndex: number): Promise<Pattern[]> {
+export async function td3FileToPatterns(td3File: TD3File, instrumentId: number): Promise<Pattern[]> {
   const { td3StepsToTrackerCells } = await import('@/midi/sysex/TD3PatternTranslator');
   // Filter out empty TD3 patterns (all rests / no notes) — the TD-3 often
   // stores unused initialization patterns at the start of the file.
@@ -330,7 +330,8 @@ export async function td3FileToPatterns(td3File: TD3File, instrumentId: number, 
         color: '#ec4899',
         rows: cells.slice(0, patternLength).map(cell => ({
           ...cell,
-          instrument: cell.note ? instrumentIndex : 0
+          // A cell names its instrument by id (the replayer's instrumentMap key), never by list position.
+          instrument: cell.note ? instrumentId : 0
         }))
       }]
     };
@@ -584,17 +585,16 @@ export async function loadSongFile(file: File, options: FileLoadOptions, preRead
         tb303Instrument = createDefaultTB303Instrument();
         if (addInstrument(tb303Instrument) === undefined) return { success: false, error: 'No free instrument slot for the TB-303' };
       }
+    } else if (replaceSong) {
+      // A replaced song holds only the TB-303, as instrument 1. The store still holds the
+      // outgoing song here, so the factory's next free id would be 2+ and match no cell.
+      tb303Instrument = { ...createDefaultTB303Instrument(), id: 1 };
     } else {
       tb303Instrument = createDefaultTB303Instrument();
-      if (!replaceSong && addInstrument(tb303Instrument) === undefined) return { success: false, error: 'No free instrument slot for the TB-303' };
+      if (addInstrument(tb303Instrument) === undefined) return { success: false, error: 'No free instrument slot for the TB-303' };
     }
 
-    // Convert to tracker patterns. A replaced song holds only the TB-303.
-    const instrumentIndex = replaceSong
-      ? 1
-      : useInstrumentStore.getState().instruments.findIndex(i => i.id === tb303Instrument.id) + 1;
-
-    const importedPatterns = await td3FileToPatterns(td3File, tb303Instrument.id, instrumentIndex);
+    const importedPatterns = await td3FileToPatterns(td3File, tb303Instrument.id);
     if (importedPatterns.length === 0) {
       return { success: false, error: 'All TD-3 patterns are empty (no notes)' };
     }

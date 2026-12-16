@@ -332,8 +332,8 @@ export const TD3PatternDialog: React.FC<TD3PatternDialogProps> = ({ isOpen, onCl
       tb303Instrument = newInst;
     }
     
-    // Get instrument index (1-based for tracker)
-    const instrumentIndex = instruments.findIndex(i => i.id === tb303Instrument!.id) + 1;
+    // A cell names its instrument by id, never by list position (the list above predates the add).
+    const instrumentId = tb303Instrument.id;
 
     const cells = td3StepsToTrackerCells(receivedPattern.steps, baseOctave);
     const stepsToImport = Math.min(receivedPattern.activeSteps, cells.length);
@@ -343,7 +343,7 @@ export const TD3PatternDialog: React.FC<TD3PatternDialogProps> = ({ isOpen, onCl
       const cell = cells[i];
       setCell(selectedChannel, i, {
         note: cell.note,
-        instrument: cell.note ? instrumentIndex : undefined, // Set instrument for notes
+        instrument: cell.note ? instrumentId : undefined, // Set instrument for notes
         flag1: cell.flag1,
         flag2: cell.flag2,
       });

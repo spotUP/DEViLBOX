@@ -56,7 +56,7 @@ describe('native export picks the song\'s own format', () => {
     src.set(cleared, 32);
     src.set(rec, 32 + 114);
     src.set(rec, 32 + 228);
-    const patterns = await td3FileToPatterns(await parseTD3File(src.slice().buffer), 1, 1); // the import's pattern builder
+    const patterns = await td3FileToPatterns(await parseTD3File(src.slice().buffer), 1); // the import's pattern builder
     expect(patterns.map((p) => p.td3Slot)).toEqual([1, 2]); // the empty slot 0 was skipped
     const edited = patterns.map((p, i) => i === 1
       ? { ...p, channels: [{ ...p.channels[0], rows: p.channels[0].rows.map((r, ri) => ri === 0 ? { ...r, note: r.note === 49 ? 50 : 49, instrument: 1 } : r) }] }
