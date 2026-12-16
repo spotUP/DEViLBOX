@@ -36,7 +36,7 @@ vi.mock('../ToneEngine', () => {
 vi.mock('../furnace-dispatch', () => ({ FurnaceDispatchSynth: class {} }));
 vi.mock('@/stores/useNotificationStore', () => ({ notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() } }));
 
-interface HybridRow { processHybridRow(chIndex: number, ch: unknown, row: TrackerCell, time: number): void; triggerNote(): void; song: unknown }
+interface HybridRow { processHybridRow(chIndex: number, ch: unknown, row: TrackerCell, time: number): void; triggerNote(): void; stopChannel(): void; song: unknown }
 
 function playSecondNote(row: Partial<TrackerCell>, previousSlideFlag = false, synthType = 'WobbleBass') {
   const replayer = new TrackerReplayer() as unknown as HybridRow;
@@ -84,5 +84,52 @@ describe('a new synth note on a channel that is already playing', () => {
     expect(trigger, 'the new note was triggered').toHaveBeenCalledTimes(1);
     expect(engine.triggerNoteCut).not.toHaveBeenCalled();
     expect(engine.triggerNoteRelease).not.toHaveBeenCalled();
+  });
+});
+
+/** Owner 2026-12-16: TD-3 tie (row command 5) holds the note of its row through the next row (TT-303 "note held"). */
+describe('a 303 tie', () => {
+  beforeEach(() => { engine.triggerNoteCut.mockClear(); engine.triggerNoteRelease.mockClear(); });
+
+  function playRows(rows: Partial<TrackerCell>[]) {
+    const replayer = new TrackerReplayer() as unknown as HybridRow;
+    replayer.song = {};
+    replayer.triggerNote = vi.fn();
+    replayer.stopChannel = vi.fn();
+    const ch = { instrument: { id: 1, synthType: 'TB303' }, lastPlayedNoteName: null, previousSlideFlag: false, volume: 64, gainNode: { gain: { setValueAtTime() {} } } };
+    rows.forEach((row, i) => replayer.processHybridRow(0, ch, { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, ...row } as TrackerCell, i));
+    return { trigger: replayer.triggerNote as ReturnType<typeof vi.fn>, stop: replayer.stopChannel as ReturnType<typeof vi.fn> };
+  }
+
+  it.each([['flag1', 'flag1'], ['flag4', 'flag2']])('in %s holds the note through a noted row (column %s)', (tieCol, slideCol) => {
+    const { trigger } = playRows([{ note: 49, [tieCol]: 5 }, { note: 56, [slideCol]: 0 }]);
+    expect(trigger, 'only the tied note was triggered').toHaveBeenCalledTimes(1);
+    expect(engine.triggerNoteCut).not.toHaveBeenCalled();
+    expect(engine.triggerNoteRelease).not.toHaveBeenCalled();
+  });
+
+  it('holds the note through a note-off row', () => {
+    const { trigger, stop } = playRows([{ note: 49, flag3: 5 }, { note: 97 }]);
+    expect(trigger).toHaveBeenCalledTimes(1);
+    expect(stop).not.toHaveBeenCalled();
+  });
+
+  it('holds through empty rows carrying 5 (importer form), then the next note retriggers', () => {
+    const { trigger, stop } = playRows([{ note: 49, flag3: 5 }, { flag3: 5 }, {}, { note: 97 }, { note: 51 }]);
+    expect(trigger).toHaveBeenCalledTimes(2);
+    expect(stop, 'only the note-off after the hold stops the channel').toHaveBeenCalledTimes(1);
+  });
+
+  it('applies the held note\'s slide at the end of the hold: the next note glides in', () => {
+    const { trigger } = playRows([{ note: 49, flag2: 2, flag3: 5 }, { flag3: 5 }, {}, { note: 51 }]);
+    expect(trigger).toHaveBeenCalledTimes(2);
+    expect(trigger.mock.calls[1][5], 'slideActive on the note after the hold').toBe(true);
+    expect(engine.triggerNoteCut).not.toHaveBeenCalled();
+    expect(engine.triggerNoteRelease).not.toHaveBeenCalled();
+  });
+
+  it('lasts one row: the row after the held row triggers again', () => {
+    const { trigger } = playRows([{ note: 49, flag1: 5 }, { note: 49 }, { note: 51 }]);
+    expect(trigger).toHaveBeenCalledTimes(2);
   });
 });

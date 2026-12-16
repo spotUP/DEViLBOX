@@ -227,6 +227,7 @@ export interface ChannelState {
 
   // TB-303 specific state
   previousSlideFlag: boolean;    // Previous row's slide flag (for proper 303 slide semantics)
+  previousTieFlag?: boolean;     // Previous row's TD-3 tie: this row's note and note-off are skipped, the held note sounds on
   lastPlayedNoteName: string | null; // Last triggered note name for same-pitch slide detection
   xmNote: number;                // Original XM note number (for synth instruments, avoids period conversion)
 
@@ -1699,8 +1700,11 @@ export class TrackerReplayer {
   private processHybridRow(chIndex: number, ch: ChannelState, row: TrackerCell, time: number): void {
     if (!this.song) return;
 
-    // TB-303 flag columns: 0=none, 1=accent, 2=slide, 3=mute, 4=hammer
-    const { accent, slide, mute, hammer } = td3StepFlags(row.flag1, row.flag2, row.flag3, row.flag4);
+    // TB-303 flag columns: 0=none, 1=accent, 2=slide, 3=mute, 4=hammer, 5=tie
+    const { accent, slide, mute, hammer, tie } = td3StepFlags(row.flag1, row.flag2, row.flag3, row.flag4);
+    // Tie reads the PREVIOUS row's flag, as slide does: the held note goes on through this row.
+    const tiedFromPrevious = ch.previousTieFlag === true;
+    ch.previousTieFlag = tie;
 
     // Mute: silence this channel (TT-303 extension)
     if (mute) {
@@ -1762,6 +1766,13 @@ export class TrackerReplayer {
     const rawPeriod = row.period;
     const prob = row.probability;
     const probabilitySkip = prob !== undefined && prob > 0 && prob < 100 && Math.random() * 100 >= prob;
+
+    // A tied row holds the previous note: no note-off, no new note, no pitch change.
+    // The held note's own slide stays armed until the hold ends, so it glides into the next real note.
+    if (tiedFromPrevious && (noteValue === 97 || isPitchedNote(noteValue))) {
+      if (slide || hammer) ch.previousSlideFlag = true;
+      return;
+    }
 
     // Note-off
     if (noteValue === 97) {

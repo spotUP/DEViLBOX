@@ -230,7 +230,7 @@ export const useEffectInput = (refs: TrackerInputRefs) => {
         }
       }
 
-      // ---------- FLAG COLUMNS: 'A' for accent, 'S' for slide, 'M' for mute, 'H' for hammer, '0'/'.' to clear ----------
+      // ---------- FLAG COLUMNS: 'A' for accent, 'S' for slide, 'M' for mute, 'H' for hammer, 'T' for tie, '0'/'.' to clear ----------
       if (cursorRef.current.columnType === 'flag1' || cursorRef.current.columnType === 'flag2' || cursorRef.current.columnType === 'flag3' || cursorRef.current.columnType === 'flag4') {
         const flagField = cursorRef.current.columnType;
 
@@ -255,6 +255,12 @@ export const useEffectInput = (refs: TrackerInputRefs) => {
         if (keyLower === 'h') {
           e.preventDefault();
           setCell(cursorRef.current.channelIndex, cursorRef.current.rowIndex, { [flagField]: 4 });
+          applyEntryAdvance(cursorRef.current.columnType, cursorRef.current.digitIndex);
+          return true;
+        }
+        if (keyLower === 't') {
+          e.preventDefault();
+          setCell(cursorRef.current.channelIndex, cursorRef.current.rowIndex, { [flagField]: 5 });
           applyEntryAdvance(cursorRef.current.columnType, cursorRef.current.digitIndex);
           return true;
         }

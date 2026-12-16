@@ -1112,6 +1112,7 @@ export class TrackerGLRenderer {
               else if (flagVal === 2) { flagStr = 'S'; fc = colors.flagSlide; }
               else if (flagVal === 3) { flagStr = 'M'; fc = colors.flagMute; }
               else if (flagVal === 4) { flagStr = 'H'; fc = colors.flagHammer; }
+              else if (flagVal === 5) { flagStr = 'T'; fc = colors.accent; }
               if (flagVal || !ui.blankEmpty) {
                 this.setTmpColor(lerpWhiteRGBA(fc, flagVal ? glow : 0), cellAlpha);
                 this.addGlyphString(flagStr, fx, gy, atlas, this.tmpColor, !!flagVal && bold);

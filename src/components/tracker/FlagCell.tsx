@@ -1,12 +1,12 @@
 /**
  * FlagCell - Flexible cell for TB-303/TT-303 articulation flags
- * Values: 0=empty, 1=accent, 2=slide, 3=mute, 4=hammer
+ * Values: 0=empty, 1=accent, 2=slide, 3=mute, 4=hammer, 5=tie
  */
 
 import React from 'react';
 
 interface FlagCellProps {
-  value?: number; // 0=empty, 1=accent, 2=slide, 3=mute, 4=hammer
+  value?: number; // 0=empty, 1=accent, 2=slide, 3=mute, 4=hammer, 5=tie
   isActive: boolean;
 }
 
@@ -16,7 +16,7 @@ export const FlagCell: React.FC<FlagCellProps> = ({ value, isActive }) => {
 
   let displayText = '.';
   let valueClasses = 'text-text-muted/40';
-  let title = 'Empty (A=accent, S=slide, M=mute, H=hammer)';
+  let title = 'Empty (A=accent, S=slide, M=mute, H=hammer, T=tie)';
 
   if (value === 1) {
     // Accent
@@ -38,6 +38,11 @@ export const FlagCell: React.FC<FlagCellProps> = ({ value, isActive }) => {
     displayText = 'H';
     valueClasses = 'text-accent-highlight bg-accent-highlight/20';
     title = 'Hammer ON (TT-303: legato without glide)';
+  } else if (value === 5) {
+    // Tie (TT-303 note held)
+    displayText = 'T';
+    valueClasses = 'text-accent-secondary bg-accent-secondary/20';
+    title = 'Tie ON (TT-303: note held through the next step)';
   }
 
   return (

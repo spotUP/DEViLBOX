@@ -2,10 +2,11 @@
  * TD-3 / TB-303 step commands, shared by every 303-class synth.
  *
  * The tracker's four flag columns (flag1..flag4, each any command) carry the Behringer TD-3 (and TT-303) per-step commands:
- * 0 = none, 1 = accent, 2 = slide, 3 = mute, 4 = hammer. TrackerReplayer parses them with
+ * 0 = none, 1 = accent, 2 = slide, 3 = mute, 4 = hammer, 5 = tie. TrackerReplayer parses them with
  * td3StepFlags, handles mute itself (channel gain to zero), releases the previous note on a
  * non-slide row and calls ToneEngine.triggerNoteAttack with accent, slide (the PREVIOUS row's
- * slide flag, which is what makes this note glide) and hammer.
+ * slide flag, which is what makes this note glide) and hammer. Tie, like slide, acts on the NEXT
+ * row: that row's note and note-off are skipped, so the tied note sounds on with no new trigger.
  *
  * A synth honours the commands by mapping them as DB303 does:
  *  - accent: velocity at or above the engine's accent threshold, plain notes below it;
@@ -19,6 +20,7 @@ export interface Td3StepFlags {
   slide: boolean;
   mute: boolean;
   hammer: boolean;
+  tie: boolean;
 }
 
 export const TD3_FLAG_ACCENT = 1;
@@ -65,7 +67,7 @@ export function td3FlagToggle(cell: Partial<Record<Td3FlagKey, number>> | undefi
 /** Decode the tracker flag columns of one row (pass flag1..flag4). */
 export function td3StepFlags(...flags: Array<number | undefined>): Td3StepFlags {
   const has = (f: number) => flags.includes(f);
-  return { accent: has(TD3_FLAG_ACCENT), slide: has(TD3_FLAG_SLIDE), mute: has(TD3_FLAG_MUTE), hammer: has(TD3_FLAG_HAMMER) };
+  return { accent: has(TD3_FLAG_ACCENT), slide: has(TD3_FLAG_SLIDE), mute: has(TD3_FLAG_MUTE), hammer: has(TD3_FLAG_HAMMER), tie: has(TD3_FLAG_TIE) };
 }
 
 /** How a note joins the one before it. Values match the bass303_synth_note_on `mode` argument. */
