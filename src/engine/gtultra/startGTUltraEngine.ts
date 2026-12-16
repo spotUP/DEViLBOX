@@ -164,7 +164,7 @@ async function setup(): Promise<GTUltraEngine | null> {
         author: info.author || '',
       });
     },
-    onSongLoaded: (ok, channelCount, chipEngine) => {
+    onSongLoaded: (ok, channelCount, chipEngine, multiplier) => {
       if (!ok) {
         console.error('[GTUltra] Song load failed in WASM engine');
         return;
@@ -177,7 +177,7 @@ async function setup(): Promise<GTUltraEngine | null> {
       resetSid303VoiceKnobs();
       chipTagPending = true;
       // gt_load_sng already set the engine from the song (gsong.c block 0x9d); only mirror it, no round trip
-      useGTUltraStore.setState({ chipEngine: chipEngineFromId(chipEngine ?? 0) });
+      useGTUltraStore.setState({ chipEngine: chipEngineFromId(chipEngine ?? 0), multiplier: multiplier ?? 1 });
       store.refreshSongInfo();
       store.refreshAllOrders();
       store.refreshAllInstruments();

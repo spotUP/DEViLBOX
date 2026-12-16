@@ -539,6 +539,14 @@ void gt_new_song(void) {
 
 /* --- Playback --- */
 
+/* Player calls per second: frame rate x speed multiplier (0 = 25 Hz), as gsound.c sound_init. */
+static void gt_update_framerate(void) {
+    if (editorInfo.multiplier)
+        framerate = (editorInfo.ntsc ? NTSCFRAMERATE : PALFRAMERATE) * editorInfo.multiplier;
+    else
+        framerate = (editorInfo.ntsc ? NTSCFRAMERATE : PALFRAMERATE) / 2;
+}
+
 EMSCRIPTEN_KEEPALIVE
 void gt_play(int songNum, int fromPos, int fromRow) {
     (void)fromRow;
@@ -552,10 +560,7 @@ void gt_play(int songNum, int fromPos, int fromRow) {
      * from the WASM bridge, so framerate stays at its static initializer (50).
      * Songs with multiplier > 1 need proportionally higher tick rates, and
      * multiplier 0 is the half-speed (25 Hz) setting (gsound.c sound_init). */
-    if (editorInfo.multiplier)
-        framerate = (editorInfo.ntsc ? NTSCFRAMERATE : PALFRAMERATE) * editorInfo.multiplier;
-    else
-        framerate = (editorInfo.ntsc ? NTSCFRAMERATE : PALFRAMERATE) / 2;
+    gt_update_framerate();
 
     /* Sync SID count from song metadata (6ch = dual SID, 9ch = triple, etc.) */
     gt_sid_count = (editorInfo.maxSIDChannels + 2) / 3;
@@ -1119,7 +1124,20 @@ void gt_set_tempo(int tempo) {
 
 EMSCRIPTEN_KEEPALIVE
 void gt_set_multiplier(int mul) {
-    editorInfo.multiplier = mul;
+    if (mul < 0 || mul > 16) return;
+    unsigned was = editorInfo.multiplier ? editorInfo.multiplier * 2 : 1, now = mul ? (unsigned)mul * 2 : 1; /* half-steps: 0 = 25 Hz */
+    editorInfo.multiplier = (unsigned)mul;
+    gt_update_framerate();
+    /* A running song keeps its tempo in rows per second: ticks per row (tempo + 1) scale with the player rate.
+     * Tempo 0/1 is funktempo, which reads the funk table. */
+    for (int c = 0; c < MAX_CHN; c++) {
+        unsigned char *t = &gtObject.chn[c].tempo;
+        if (*t >= 2) { unsigned v = ((*t + 1u) * now + was / 2) / was; *t = (unsigned char)(v > 128 ? 127 : v < 3 ? 2 : v - 1); }
+    }
+    for (int i = 0; i < 2; i++) {
+        unsigned v = ((gtObject.funktable[i] + 1u) * now + was / 2) / was;
+        gtObject.funktable[i] = (unsigned char)(v > 128 ? 127 : v < 1 ? 0 : v - 1);
+    }
 }
 
 /* --- Jam mode --- */

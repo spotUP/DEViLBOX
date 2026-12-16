@@ -28,6 +28,8 @@ export interface KnobBakeSong {
   flatSets: KnobBakeSet[];
   /** Chip model the song plays on (envelope shape). Absent = 8580. */
   model?: SidChipModel;
+  /** Player calls per second (50 x speed multiplier). Absent = 50. */
+  fps?: number;
 }
 export interface KnobBakeCell { pattern: number; row: number; command: number; data: number }
 export interface KnobBakePlan {
@@ -97,8 +99,8 @@ export function planKnobBake(song: KnobBakeSong): KnobBakePlan {
   for (const s of song.flatSets) for (let n = 0; n < 4; n++) setOf.set(s.slot + n, s);
   const defaults = new Map<KnobBakeSet, number[]>();
   for (const s of song.flatSets) {
-    const rows = sid303KnobRows(s.cfg, 1 << s.voice);
-    if (!rows || !sid303LiveEnvelope({ ...s.cfg, flat: true })) continue;
+    const rows = sid303KnobRows(s.cfg, 1 << s.voice, song.fps);
+    if (!rows || !sid303LiveEnvelope({ ...s.cfg, flat: true }, song.fps)) continue;
     const k = rows.right.slice(0, KNOBS);
     // The set's own flat row as installed (cutoff, resonance, type, routing) wins over the model-1 compile.
     const p = song.filterPtrs[s.slot] ?? 0;

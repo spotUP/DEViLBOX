@@ -12,6 +12,13 @@ import { useUIStore } from '../../stores/useUIStore';
 import { getGTUltraASIDBridge } from '../../engine/gtultra/GTUltraASIDBridge';
 import { SIDHardwareToggle } from '../common/SIDHardwareToggle';
 import { withKey } from './gtKeyTable';
+import { setGTSpeedMultiplier } from '@/lib/gtultra/sid303';
+
+const SPEED_OPTIONS = [
+  { value: '1', label: '1x (50 Hz)' },
+  { value: '2', label: '2x (100 Hz)' },
+  { value: '4', label: '4x (200 Hz)' },
+];
 import { AUTO_ADVANCE_LABEL } from './GTKeyboardHandler';
 
 const BTN = 'px-2 py-0.5 text-[10px] font-mono border cursor-pointer transition-colors';
@@ -61,6 +68,7 @@ export const GTToolbar: React.FC<{ width?: number; height?: number }> = () => {
   const followPlay = useGTUltraStore((s) => s.followPlay);
   const setSidCount = useGTUltraStore((s) => s.setSidCount);
   const setSidModel = useGTUltraStore((s) => s.setSidModel);
+  const multiplier = useGTUltraStore((s) => s.multiplier);
   const setFollowPlay = useGTUltraStore((s) => s.setFollowPlay);
   const recordMode = useGTUltraStore((s) => s.recordMode);
   const setRecordMode = useGTUltraStore((s) => s.setRecordMode);
@@ -133,6 +141,13 @@ export const GTToolbar: React.FC<{ width?: number; height?: number }> = () => {
         ]}
       />
       </span>
+      <CustomSelect value={String(multiplier)} onChange={(v) => setGTSpeedMultiplier(Number(v))} className={SEL}
+        title="Player speed: player calls per frame. The song keeps its tempo; SID 303 envelopes and slides get finer steps"
+        options={[
+          ...(SPEED_OPTIONS.some((o) => o.value === String(multiplier)) ? [] : [{ value: String(multiplier), label: multiplier ? `${multiplier}x (${multiplier * 50} Hz)` : 'Half (25 Hz)' }]),
+          ...SPEED_OPTIONS,
+        ]}
+      />
 
       <button
         onClick={() => setSidCount(sidCount === 1 ? 2 : 1)}

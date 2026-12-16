@@ -621,7 +621,13 @@ export const SID303_ORIGINAL_GATETIMER = 0x83;
  *  re-attacks and an accent's higher sustain is reached (a sustain raised during a held gate decays the note to zero).
  *  Release rate 0 then attack 0 also avoids the SID ADSR delay bug. Command 3 rows skip it: slides stay legato. */
 export const SID303_ACCENT_VOLUME_GATETIMER = 0x01;
-export const sid303Gatetimer = (cfg: Sid303Config) => (cfg.original ? SID303_ORIGINAL_GATETIMER : accentVolumeSteps(cfg) ? SID303_ACCENT_VOLUME_GATETIMER : SID303_GATETIMER);
+/** The gatetimer's frame count (low 6 bits) scales with the speed multiplier, so the gate-off / hard restart keeps its time. */
+export const sid303Gatetimer = (cfg: Sid303Config, multiplier = 1) => {
+  const g = cfg.original ? SID303_ORIGINAL_GATETIMER : accentVolumeSteps(cfg) ? SID303_ACCENT_VOLUME_GATETIMER : SID303_GATETIMER;
+  return (g & 0xc0) | Math.min(0x3f, (g & 0x3f) * Math.max(1, multiplier));
+};
+/** Player calls per second of the song: 50 Hz PAL frame x speed multiplier (0 = 25 Hz). SID 303 programs step at this rate. */
+export const sid303Fps = (multiplier = useGTUltraStore.getState().multiplier) => (multiplier ? 50 * multiplier : 25);
 /** Gatetimer of drum kits saved before the hard restart (no gate-off, no hard restart). */
 const OLD_GATETIMER = 0x41;
 /** Drum kit gatetimer: hard restart (ADSR $0F00, gate off) two frames before every hit. Without it each hit starts
@@ -636,13 +642,13 @@ export const SID_DRUM_GATETIMER = 0x02;
 export function installSid303(firstSlot: number, cfg: Sid303Config, voice = 0): number {
   const voiceMask = 1 << voice;
   const names = sid303Names(cfg, voice);
-  const { sidModel, chipEngine, engine } = useGTUltraStore.getState();
-  const patch = compileSid303(cfg, sidModel as SidChipModel, voiceMask, 50, chipEngine === 'devilsid' ? 2 : 0);
+  const { sidModel, chipEngine, engine, multiplier } = useGTUltraStore.getState();
+  const patch = compileSid303(cfg, sidModel as SidChipModel, voiceMask, sid303Fps(), chipEngine === 'devilsid' ? 2 : 0);
   let speedPtr = useGTUltraStore.getState().instrumentData[firstSlot]?.speedPtr ?? 0;
   const before = getSid303(firstSlot) ? useGTUltraStore.getState().instrumentData[firstSlot + 1] : undefined;
   const accentPtr = before?.filterPtr ?? 0, accentWavePtr = before?.wavePtr ?? 0;
   patch.voices.forEach((v, i) => {
-    const a = writeGTVoice(firstSlot + i, v, patch.pulse, names[i], sid303Gatetimer(cfg));
+    const a = writeGTVoice(firstSlot + i, v, patch.pulse, names[i], sid303Gatetimer(cfg, multiplier));
     if (i === 0) {
       if (!speedPtr) {
         const t = a.readTable('speed');
@@ -680,7 +686,7 @@ export function installSid303(firstSlot: number, cfg: Sid303Config, voice = 0): 
 export function pushSid303LiveEnvelope(firstSlot: number, cfg: Sid303Config): void {
   const { chipEngine, engine } = useGTUltraStore.getState();
   if (!engine) return;
-  const live = sid303LiveEnvelope(cfg, 50, chipEngine === 'devilsid' ? 2 : 0);
+  const live = sid303LiveEnvelope(cfg, sid303Fps(), chipEngine === 'devilsid' ? 2 : 0);
   for (let i = 0; i < 4; i++) {
     engine.setLiveEnvelope(firstSlot + i, live
       ? { on: true, accent: (i & 1) === 1, ...live }
@@ -716,7 +722,7 @@ export function retimeSid303Slides(): void {
   for (let s = 1; s + 3 <= 63; s++) {
     const set = getSid303(s);
     if (!set) continue;
-    for (let n = 0; n < 4; n++) slideFrames.set(s + n, sid303SlideFrames(set.cfg.slideTime, 50));
+    for (let n = 0; n < 4; n++) slideFrames.set(s + n, sid303SlideFrames(set.cfg.slideTime, sid303Fps()));
     s += 3;
   }
   if (!slideFrames.size) return;
@@ -728,6 +734,43 @@ export function retimeSid303Slides(): void {
   for (const row of plan.owned) slideRows.add(row);
   if (plan.rows.length) writeTableRows(3, plan.rows);
   if (plan.cells.length) writePatternCells(plan.cells);
+}
+
+/** Tempo command F data at another speed multiplier: ticks per row scale with the player rate, so rows keep their time.
+ *  Data 0..2 is funktempo / stop (no tick count), $80 = this channel only. */
+export function scaleGTTempo(data: number, from: number, to: number): number {
+  const ticks = data & 0x7f;
+  if (ticks < 3) return data;
+  const was = from ? from * 2 : 1, now = to ? to * 2 : 1; // half-steps: multiplier 0 = 25 Hz
+  return (data & 0x80) | Math.max(3, Math.min(0x7f, Math.round((ticks * now) / was)));
+}
+
+/** GoatTracker command F: set tempo. */
+const GT_SET_TEMPO = 0x0f;
+
+/**
+ * Set the song's speed multiplier (player calls per frame). Every tempo command is rescaled so the song keeps its
+ * speed, and every SID 303 set recompiles at the new rate: finer filter envelope and slide steps at 2x / 4x.
+ * The engine keeps a running song's tempo (gt_set_multiplier); the .sng and the .sid export carry the multiplier.
+ * shortcut: funktempo rows in the speed table (command E) and knob commands B typed before the change keep their tick counts.
+ */
+export function setGTSpeedMultiplier(multiplier: number): void {
+  const st = useGTUltraStore.getState();
+  const from = st.multiplier;
+  if (multiplier === from) return;
+  st.engine?.setMultiplier(multiplier);
+  useGTUltraStore.setState({ multiplier });
+  const cells: KnobBakeCell[] = [];
+  for (const [p, { length, data }] of st.patternData) for (let r = 0; r < length; r++) {
+    if (data[r * 4 + 2] !== GT_SET_TEMPO) continue;
+    const d = scaleGTTempo(data[r * 4 + 3], from, multiplier);
+    if (d !== data[r * 4 + 3]) cells.push({ pattern: p, row: r, command: GT_SET_TEMPO, data: d });
+  }
+  if (cells.length) writePatternCells(cells);
+  for (let s = 1; s + 3 <= 63; s++) {
+    const set = getSid303(s);
+    if (set) { installSid303(s, set.cfg, set.voice); s += 3; }
+  }
 }
 
 /**
@@ -746,7 +789,7 @@ export async function withSid303Baked<T>(build: () => Promise<T>): Promise<T> {
   const st = useGTUltraStore.getState();
   const plan = flat.length ? planKnobBake({
     orders: st.orderData, patterns: st.patternData, filterLeft: st.tableData.filter.left, filterRight: st.tableData.filter.right,
-    filterPtrs: st.instrumentData.map((i) => i?.filterPtr ?? 0), flatSets: flat, model: st.sidModel,
+    filterPtrs: st.instrumentData.map((i) => i?.filterPtr ?? 0), flatSets: flat, model: st.sidModel, fps: sid303Fps(),
   }) : null;
   for (const f of flat) installSid303(f.slot, { ...f.cfg, flat: false }, f.voice);
   let undo: (() => void) | undefined;
@@ -950,8 +993,9 @@ export function upgradeSid303Instruments(): number[] {
   for (let s = 1; s + 3 <= 63; s++) {
     const known = getSid303(s);
     if (!known) continue;
-    const want = compileSid303(known.cfg, useGTUltraStore.getState().sidModel as SidChipModel).voices;
-    if (known.legacy || want.some((v, i) => data[s + i]?.gatetimer !== sid303Gatetimer(known.cfg) || data[s + i]?.firstwave !== v.firstwave)) {
+    const { sidModel, multiplier } = useGTUltraStore.getState();
+    const want = compileSid303(known.cfg, sidModel as SidChipModel, 1, sid303Fps()).voices;
+    if (known.legacy || want.some((v, i) => data[s + i]?.gatetimer !== sid303Gatetimer(known.cfg, multiplier) || data[s + i]?.firstwave !== v.firstwave)) {
       const old = sid303Names({ ...OLD_DEFAULT_SID303, waveform: known.cfg.waveform }, known.voice);
       const untouched = data[s].name === old[0] && data[s + 1].name === old[1];
       installSid303(s, untouched ? { ...DEFAULT_SID303, waveform: known.cfg.waveform } : known.cfg, known.voice);

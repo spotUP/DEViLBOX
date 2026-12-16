@@ -10,7 +10,7 @@ import { Button } from '@components/ui/Button';
 import { Modal } from '@components/ui/Modal';
 import { ModalHeader } from '@components/ui/ModalHeader';
 import { useGTUltraStore } from '@stores/useGTUltraStore';
-import { DEFAULT_SID303, createSid303, createSidDrumKit, findFreeSid303Slot, SID_DRUM_KIT_SIZE, getSid303, installSid303, setSid303Knob, sid303KnobsFromCommands, type Sid303Config, type Sid303KnobKey } from '@/lib/gtultra/sid303';
+import { DEFAULT_SID303, createSid303, createSidDrumKit, findFreeSid303Slot, SID_DRUM_KIT_SIZE, getSid303, installSid303, setSid303Knob, sid303KnobsFromCommands, sid303Fps, type Sid303Config, type Sid303KnobKey } from '@/lib/gtultra/sid303';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Toggle } from '@components/controls/Toggle';
 import { ACID_ENVELOPES, ACID_MODES, ACID_PASS_BANDS, DEFAULT_ACID, type AcidConfig, type AcidKnobKey } from '@/lib/gtultra/sid303AcidModes';
@@ -39,9 +39,10 @@ export const Sid303Panel: React.FC<{ slot: number }> = ({ slot }) => {
   const known = getSid303(slot);
   // During playback the knobs follow command B: the knob values it holds on the chip this set plays on (instruments slot..slot+3).
   const knobCommands = useGTUltraStore((s) => s.sid303KnobCommands);
+  const multiplier = useGTUltraStore((s) => s.multiplier);
   const chip = knobCommands ? [0, 1, 2, 3].find((c) => knobCommands[c * 10] >= slot && knobCommands[c * 10] <= slot + 3) : undefined;
   const ownCfg = known?.cfg ?? DEFAULT_SID303, voice = known?.voice ?? 0;
-  const cfg = knobCommands && chip !== undefined ? sid303KnobsFromCommands(ownCfg, knobCommands.subarray(chip * 10 + 1, chip * 10 + 10)) : ownCfg;
+  const cfg = knobCommands && chip !== undefined ? sid303KnobsFromCommands(ownCfg, knobCommands.subarray(chip * 10 + 1, chip * 10 + 10), sid303Fps(multiplier)) : ownCfg;
   const speedPtr = known ? instrumentData[slot]?.speedPtr ?? 0 : -1;
   const accentPtr = known ? instrumentData[slot + 1]?.filterPtr ?? 0 : 0;
   const accentWavePtr = known ? instrumentData[slot + 1]?.wavePtr ?? 0 : 0;

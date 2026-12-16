@@ -162,7 +162,9 @@ class GTUltraProcessor extends AudioWorkletProcessor {
         const channelCount = this._getChannelCount();
         // The song's sound engine (gsong.c block 0x9d) so the UI shows what the song plays on
         const engine = this.module._gt_get_engine ? this.module._gt_get_engine() : 0;
-        this.port.postMessage({ type: 'songLoaded', ok: ok !== 0, channelCount, engine });
+        // Player calls per frame (GTUltra .sng block 0x1f; 0 = 25 Hz) so SID 303 programs compile for that rate
+        const multiplier = this.module._gt_debug_multiplier ? this.module._gt_debug_multiplier() : 1;
+        this.port.postMessage({ type: 'songLoaded', ok: ok !== 0, channelCount, engine, multiplier });
         break;
       }
 
@@ -246,6 +248,12 @@ class GTUltraProcessor extends AudioWorkletProcessor {
       case 'setSidModel': {
         if (!this.ready) return;
         this._setSidModel(0, msg.model);
+        break;
+      }
+
+      case 'setMultiplier': {
+        if (!this.ready) return;
+        this.module._gt_set_multiplier(msg.multiplier);
         break;
       }
 

@@ -121,6 +121,8 @@ export interface GTUltraState {
 
   // SID configuration
   sidModel: GTSidModel;
+  /** Player calls per frame (GoatTracker speed multiplier): 1, 2, 4 ...; 0 = 25 Hz. Saved in the .sng, used by the .sid export. */
+  multiplier: number;
   sidCount: 1 | 2;
   chipEngine: GTChipEngine;
 
@@ -313,6 +315,7 @@ export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
 
   // SID config
   sidModel: 0,
+  multiplier: 1,
   sidCount: 1,
   chipEngine: 'sid',
 

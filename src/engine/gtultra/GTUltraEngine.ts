@@ -37,7 +37,7 @@ export interface GTUltraSongInfo {
 export interface GTUltraCallbacks {
   onReady?: () => void;
   onError?: (error: string) => void;
-  onSongLoaded?: (ok: boolean, channelCount?: number, chipEngine?: number) => void;
+  onSongLoaded?: (ok: boolean, channelCount?: number, chipEngine?: number, multiplier?: number) => void;
   onPosition?: (pos: GTUltraPosition) => void;
   onAsidWrite?: (chip: number, reg: number, value: number, tick: number, tableType?: 'wave' | 'pulse' | 'filter', tableIndex?: number) => void;
   onPatternData?: (pattern: number, length: number, data: Uint8Array) => void;
@@ -169,7 +169,7 @@ export class GTUltraEngine {
       case 'songLoaded': {
         const n = msg.channelCount as number | undefined;
         if (msg.ok && n) useOscilloscopeStore.getState().setChipInfo(n, 0, Array.from({ length: n }, (_, i) => `CH${i + 1}`));
-        this.callbacks.onSongLoaded?.(msg.ok as boolean, msg.channelCount as number | undefined, msg.engine as number | undefined);
+        this.callbacks.onSongLoaded?.(msg.ok as boolean, msg.channelCount as number | undefined, msg.engine as number | undefined, msg.multiplier as number | undefined);
         break;
       }
       case 'position':
@@ -378,6 +378,11 @@ export class GTUltraEngine {
 
   setSidModel(model: number): void {
     this.post({ type: 'setSidModel', model });
+  }
+
+  /** Player calls per frame: 1, 2, 4 ... (0 = 25 Hz); a running song keeps its row speed (gt_set_multiplier). */
+  setMultiplier(multiplier: number): void {
+    this.post({ type: 'setMultiplier', multiplier });
   }
 
   /** Sound chip core for the whole song: 0 = SID (reSID), 1 = SID3, 2 = DevilSID (gt_set_engine). */
