@@ -29,6 +29,8 @@ interface JC303StyledKnobPanelProps {
   waveformSwitch?: boolean;
   /** Resonance double-click value; DB303 0. Hosts whose resonance knob is centered (SID 303 voice: 0.5 = the song as written) pass 0.5. */
   resonanceDefault?: number;
+  /** Panel title for hosts that are not DB303 (e.g. "SID 303 (DevilSID)"); hides the DB-303/JC-303 engine pick, which does not apply there. */
+  title?: string;
 }
 
 // Calibration constants from db303 source truth
@@ -276,6 +278,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
   paramKeys,
   resonanceDefault = 0,
   waveformSwitch,
+  title,
 }) => {
   const off = (key?: string) => !!enabledParams && (!key || !enabledParams.has(key));
   const pk = (key: string) => paramKeys?.[key] ?? key;
@@ -789,15 +792,14 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
           <div className="flex items-center gap-2">
             <div className="bg-accent-primary p-1 rounded"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="black" strokeWidth="3"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" /></svg></div>
             <div className="flex flex-col -space-y-1">
-              <span className="text-text-primary font-black italic text-xl tracking-tighter">DB-303</span>
-              <span className="text-[8px] text-text-muted font-bold uppercase tracking-widest">TB-303 WASM Engine</span>
+              <span className="text-text-primary font-black italic text-xl tracking-tighter">{title ?? ((config.engineType ?? 'db303') === 'jc303' ? 'JC-303' : 'DB-303')}</span>
             </div>
           </div>
           <div className="h-8 w-px bg-dark-bgHover"></div>
-          <div className="flex flex-col">
+          {!title && <div className="flex flex-col">
             <label className="text-[8px] font-bold text-text-muted mb-1">ENGINE</label>
             <CustomSelect disabled={off()} value={config.engineType ?? 'db303'} onChange={(v) => onChange({ engineType: v as 'jc303' | 'db303' })} className="bg-[#111] text-[10px] text-accent-primary border border-dark-borderLight/5 rounded px-2 py-1 outline-none focus:border-accent-primary transition-colors" options={[{ value: 'db303', label: 'DB-303' }, { value: 'jc303', label: 'JC-303' }]} />
-          </div>
+          </div>}
           <div className="flex flex-col">
             <label className="text-[8px] font-bold text-text-muted mb-1">PRESET</label>
             <CustomSelect value="" onChange={(v) => { const p = TB303_PRESETS.find(pr => pr.name === v); if (p) { if (onPresetLoad) { onPresetLoad(p); } else if (p.tb303) { onChange(p.tb303 as Partial<TB303Config>); } } }} className="bg-[#111] text-[10px] text-accent-primary border border-dark-borderLight/5 rounded px-2 py-1 outline-none focus:border-accent-primary transition-colors max-w-[160px]" placeholder="Load Preset..." options={TB303_PRESETS.map((p) => ({ value: p.name ?? '', label: `${p.name ?? ''}${p.effects?.length ? ` [${p.effects.length} FX]` : ''}` }))} />

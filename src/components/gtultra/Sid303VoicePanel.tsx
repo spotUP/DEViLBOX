@@ -23,6 +23,8 @@ const FILTER_TYPE_OPTIONS = [
   { value: '2', label: 'Transistor Ladder' }, { value: '3', label: 'Diode Ladder' },
 ];
 
+const CHIP_ENGINE_OPTIONS: { value: GTChipEngine; label: string }[] = [{ value: 'sid', label: 'SID' }, { value: 'sid3', label: 'SID3' }, { value: 'devilsid', label: 'DevilSID' }];
+
 export const Sid303VoicePanel: React.FC = () => {
   const sidCount = useGTUltraStore((s) => s.sidCount);
   const chipEngine = useGTUltraStore((s) => s.chipEngine);
@@ -52,7 +54,7 @@ export const Sid303VoicePanel: React.FC = () => {
       <div className="flex items-center gap-2 text-[10px] font-mono text-text-muted">
         <span>{chipEngine !== 'sid' && 'SID3 and DevilSID: every voice has its own filter; the knobs move the chosen voice only. '}Voice knobs: Cutoff and Resonance shift every SID 303 on this SID chip live (center = the song as written; Cutoff = up to 3 octaves each way). Resonance above 70 %: band pass squelch, above 90 %: scream (quieter), live only. Above 95 %: fake self-oscillation, a triangle on a free voice of this chip that follows the cutoff, ring-modulated grit above 97.5 %; off when the song uses all three voices of the chip (no voice is taken from the song). The other lit knobs change every SID 303 on this chip from the next note.</span>
         <CustomSelect value={chipEngine} onChange={(v) => { void setSid303ChipEngine(v as GTChipEngine).catch((e: unknown) => notify.error(`Engine switch not saved: ${e instanceof Error ? e.message : String(e)}`)); }} title="Sound chip core for this song"
-          options={[{ value: 'sid', label: 'SID' }, { value: 'sid3', label: 'SID3' }, { value: 'devilsid', label: 'DevilSID' }]} />
+          options={CHIP_ENGINE_OPTIONS} />
         {chipEngine === 'devilsid' && chipSet && (
           <CustomSelect value={String(chipSet.filterType ?? DEVILSID_DEFAULT_FILTER_TYPE)} title="DevilSID filter of the SID 303 sets on this voice"
             onChange={(v) => setSid303FilterType(sid, voice, Number(v) as DevilsidFilterType)} options={FILTER_TYPE_OPTIONS} />
@@ -66,7 +68,8 @@ export const Sid303VoicePanel: React.FC = () => {
       </div>
       {/* key remounts the live-subscribed knobs per chip and after a song load re-centers them */}
       <JC303StyledKnobPanel key={`${sid}-${voice}-${resets}`} config={config} onChange={onPanelChange}
-        enabledParams={SID303_VOICE_PANEL_PARAMS} paramKeys={SID303_VOICE_PARAM_KEYS} waveformSwitch resonanceDefault={0.5} />
+        enabledParams={SID303_VOICE_PANEL_PARAMS} paramKeys={SID303_VOICE_PARAM_KEYS} waveformSwitch resonanceDefault={0.5}
+        title={`SID 303 (${CHIP_ENGINE_OPTIONS.find((o) => o.value === chipEngine)?.label ?? chipEngine})`} />
     </div>
   );
 };
