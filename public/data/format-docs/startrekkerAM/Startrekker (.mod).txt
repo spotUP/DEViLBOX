@@ -1,3 +1,21 @@
+StarTrekker AM (.mod + .nt) in DEViLBOX
+======================================
+
+StarTrekker is an Amiga tracker by Bjorn Wessen (Exolon of FairLight). The AM version adds synthesised instruments: a normal `FLT4` / `FLT8` module plus a companion file `<name>.nt` ("ST1.2 ModuleINFO" header, then up to 31 instrument blocks of 120 bytes; a block starting with "AM" is an AM synthesis instrument). The original editor is not described here and is not available in DEViLBOX; the format notes further down are third-party texts kept as written (they cover the FLT4/FLT8 module layout, not the .nt bank).
+
+Working with StarTrekker AM in DEViLBOX
+---------------------------------------
+
+- Load the module together with its `.nt` companion (select both files in the file dialog, or drop both, or load a folder holding both). The companion marks it as StarTrekker AM: `<name>.mod.nt` next to a `.mod`, or a `.nt` next to an `.adsc` module. A `.adsc` without a `.nt` is treated as Audio Sculpture (UADE), and a plain `.mod` without its bank is a normal MOD.
+- The module opens in the tracker view with the usual 4 channels (FLT8: 8 channels, paired patterns as described below). Playback uses the StarTrekker AM engine, a C/WASM port of the original replayer.
+- AM instruments get their own editor in the instrument view: every parameter word of the instrument's .nt block has a control (waveform choices Sine, Sawtooth, Square, Noise, plus envelope and modulation parameters). Edits apply to the keyboard voice and, while a native StarTrekker song plays, to the playing song. Sample instruments use the normal sample editor.
+- Export (hamburger menu, export dialog) writes the `.mod` and the `.nt` bank as two files. If the loaded module is kept, it is returned with the .nt rebuilt from the instrument settings; otherwise the module is built from the pattern data. Exact byte equality of an unedited round trip is unverified here.
+- Not available in DEViLBOX: the original program's own screens and disk handling.
+- Unverified: how FLT8 songs are shown when the .nt bank is missing, and the exact set of .nt parameters the editor exposes beyond the ones named above.
+
+Format notes (third-party text, unchanged)
+------------------------------------------
+
 Amiga "StarTrekker" MOD format, by Bjorn Wessen  (aka "Star Tracker" in english)
 
 "FLT4" sig version = same as "M.K." Amiga NoiseTracker files.

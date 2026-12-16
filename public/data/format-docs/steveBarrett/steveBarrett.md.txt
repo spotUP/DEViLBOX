@@ -1,7 +1,16 @@
-# Steve Barrett (sb.*)
+# Steve Barrett (sb.*) in DEViLBOX
 
-Status: derived from source, not an original document.
-Sources read: src/lib/import/formatRegistryData.ts:1448; src/lib/import/formats/SteveBarrettParser.ts:1-75; third-party/nuade/players/stevebarrett/sbr_internal.h:1-40, 100-110; sbr_module.c:1-45, 300-396, 398-433, 548-560, 607-690 (comments); stevebarrett.c:1-30, 160-200 (comments); third-party/nuade/include/nuade/players/stevebarrett.h:26-27.
+Steve Barrett is the music driver of a handful of Amiga games (Advanced Ski Simulator, Artificial Dreams, Dragonscape, Kelly X, Chronicles of Omega, Street Fighter): a 68000 program holding the driver, the song tables and a chain of 8SVX samples, named `sb.*`. There is no original manual here. This document is derived from the replayer code and the DEViLBOX decoder (src/lib/import/formats/SteveBarrettParser.ts, third-party/nuade/players/stevebarrett) and keeps the format facts. The original editor is not described by these sources and is not available in DEViLBOX.
+
+## Working with Steve Barrett in DEViLBOX
+
+- Load an `sb.*` file with the file dialog or by dropping it on the app. The file name prefix routes it (`sb.`); the byte check in section 1 decides. Only the 6 known game builds play on the native engine; other modules fall back to UADE (the engine choice is per format in the settings).
+- The song opens in the tracker view as a row-step reading of song 1: the voice lists and played patterns appear as carrier rows, with notes, commands and envelope prefixes in the cells. The nuade engine port of the original driver plays it.
+- Steve Barrett is a registered editable format. Export (hamburger menu, export dialog) writes the module the song was loaded from, same length, byte-exact where nothing was edited: each edited note goes into the note byte that played it, each edited effect into its event's command or envelope byte. Export needs the original module. Warnings are reported, and nothing is written, for: a note where no event plays, a removed note, a note whose byte would leave 0..$79, an added or removed command or envelope (the event would change length), a command changed to one of another length, a chord arpeggio the chord table cannot play, and two different edits of one shared byte (a pattern played several times).
+- Not available in DEViLBOX: creating a new Steve Barrett song, restructuring events or lists, editing the wave and envelope records, and switching to songs other than song 1 in the grid (unverified how other songs are handled at import).
+
+Status of the facts below: derived from source, not an original document.
+Sources read: src/lib/import/formatRegistryData.ts:1448; src/lib/import/formats/SteveBarrettParser.ts; src/lib/export/SteveBarrettExporter.ts; src/engine/uade/encoders/SteveBarrettEncoder.ts; third-party/nuade/players/stevebarrett/sbr_internal.h:1-40, 100-110; sbr_module.c:1-45, 300-396, 398-433, 548-560, 607-690 (comments); stevebarrett.c:1-30, 160-200 (comments); third-party/nuade/include/nuade/players/stevebarrett.h:26-27.
 Confidence: high for the event byte grammar, list grammar and build model; partial for wave/envelope record fields (sizes known, field meanings not read); only 6 builds are playable.
 
 ## 1. Identification

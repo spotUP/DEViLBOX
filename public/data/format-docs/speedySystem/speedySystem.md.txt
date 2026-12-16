@@ -1,7 +1,17 @@
-# Speedy System (.ss, ss.*)
+# Speedy System (.ss, ss.*) in DEViLBOX
 
-Status: derived from source, not an original document.
-Sources read: src/lib/import/formatRegistryData.ts:827; src/lib/import/formats/SpeedySystemParser.ts:1-200; src/engine/uade/encoders/SpeedySystemEncoder.ts:1-40; third-party/nuade/players/speedysystem/ss_internal.h:1-80, speedysystem.c:1-25, speedysystem_nuade.c:1-50; third-party/nuade/include/nuade/players/speedysystem.h:22-25; src/lib/import/formats/SpeedyA1SystemParser.ts:1-30 (sibling only).
+Speedy System is an Amiga 4-voice music format (`.ss` / `ss.*`). There is no original manual here. This document is derived from the replayer code and the DEViLBOX decoder (src/lib/import/formats/SpeedySystemParser.ts, third-party/nuade/players/speedysystem) and keeps the format facts. The original editor is not described by these sources and is not available in DEViLBOX.
+
+## Working with Speedy System in DEViLBOX
+
+- Load a `.ss` or `ss.*` file with the file dialog or by dropping it on the app. Detection is by the `SPEEDY-SYSTEM` magic in section 1.
+- The song opens in the tracker view: 4 channels, one display pattern per song position (16 rows each), ending at the first position where voice 0 holds an end cell. Playback uses the nuade engine port of the original driver; UADE is the alternative (the engine choice is per format in the settings).
+- Speedy System is a registered editable format. You can edit the cells in the grid. Export (hamburger menu, export dialog) writes the module the song was loaded from with each edited pattern repacked over its slot; a pattern that grew past its slot is appended at the end of the file and every pointer to it is rewritten. Export needs the original module.
+- Not available in DEViLBOX: creating a new Speedy System song, and editing the sample envelope separately from the cell delay nibbles (the envelope is only set by those nibbles). Whether the exporter reports warnings for unrepresentable edits is unverified here.
+- The shared detector also accepts Speedy A1 System (`.sas`) files, which have their own parser and are not covered by this document.
+
+Status of the facts below: derived from source, not an original document.
+Sources read: src/lib/import/formatRegistryData.ts:827; src/lib/import/formats/SpeedySystemParser.ts:1-200; src/engine/uade/encoders/SpeedySystemEncoder.ts:1-40; src/lib/export/SpeedySystemExporter.ts; third-party/nuade/players/speedysystem/ss_internal.h:1-80, speedysystem.c:1-25, speedysystem_nuade.c:1-50; third-party/nuade/include/nuade/players/speedysystem.h:22-25.
 Confidence: high for layout, cell encoding and envelope (replayer header and encoder agree); partial for effect semantics beyond 0x50/0x51.
 
 ## 1. Identification
