@@ -54,7 +54,6 @@ export const Sid303VoicePanel: React.FC = () => {
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-2 text-[10px] font-mono text-text-muted">
-        <span>{chipEngine !== 'sid' && 'SID3 and DevilSID: every voice has its own filter; the knobs move the chosen voice only. '}Voice knobs: Cutoff and Resonance shift every SID 303 on this SID chip live (center = the song as written; Cutoff = up to 3 octaves each way). Resonance above 70 %: band pass squelch, above 90 %: scream (quieter), live only. Above 95 %: fake self-oscillation, a triangle on a free voice of this chip that follows the cutoff, ring-modulated grit above 97.5 %; off when the song uses all three voices of the chip (no voice is taken from the song). The other lit knobs change every SID 303 on this chip from the next note.</span>
         <CustomSelect value={chipEngine} onChange={(v) => { void setSid303ChipEngine(v as GTChipEngine).catch((e: unknown) => notify.error(`Engine switch not saved: ${e instanceof Error ? e.message : String(e)}`)); }} title="Sound chip core for this song"
           options={CHIP_ENGINE_OPTIONS} />
         {chipEngine === 'devilsid' && chipSet && (
