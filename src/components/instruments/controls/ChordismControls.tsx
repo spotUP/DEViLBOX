@@ -1,6 +1,8 @@
 /**
  * ChordismControls.tsx - Chordism chord synth: factory presets plus every engine parameter.
  * Parameter table, groups and choice labels: src/engine/chordism/chordismParams.ts.
+ * Each section's plots (chord, waveforms, stereo place, filter, envelopes, LFOs) are drawn from the same values the
+ * knobs hold, by the engine's own laws: src/components/instruments/curves/chordismCurves.ts.
  */
 
 import React, { useRef, useEffect, useCallback, useState } from 'react';
@@ -11,6 +13,9 @@ import { loadChordismWasmData, type ChordismPreset } from '@/engine/chordism/cho
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
+import { resolveColor } from '@components/ui/controlColor';
+import { CurveCanvas } from '../curves/CurveCanvas';
+import { chordismPlots } from '../curves/chordismCurves';
 
 export interface ChordismControlsProps {
   config: Partial<ChordismConfig>;
@@ -42,6 +47,10 @@ const SECTIONS: { title: string; groups: ChordismGroup[] }[] = [
 ];
 
 const INDEXED = CHORDISM_PARAMS.map((def, index) => ({ def, index }));
+const INDEX_OF = new Map(CHORDISM_PARAMS.map((def, index) => [def.key, index]));
+/** The four voices' colours: theme hues (decorative voice palette). */
+const VOICE_HUES = ['cyan', 'violet', 'amber', 'pink'] as const;
+const noMarkerValue = () => 0;
 const SELECT_CLASS = 'bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs px-2 py-1';
 
 const formatFor = (d: ChordismParamDef) => (v: number): string => {
@@ -80,6 +89,11 @@ export const ChordismControls: React.FC<ChordismControlsProps> = ({ config, onCh
 
   const params = config.params ?? DEFAULT_CHORDISM.params;
   const valueAt = (i: number) => params[i] ?? CHORDISM_PARAMS[i].def;
+
+  const plots = chordismPlots(
+    (key) => valueAt(INDEX_OF.get(key) ?? 0),
+    VOICE_HUES.map((hue) => resolveColor(`var(--hue-${hue})`)),
+  );
 
   const control = ({ def, index }: { def: ChordismParamDef; index: number }) => {
     const value = valueAt(index);
@@ -157,6 +171,23 @@ export const ChordismControls: React.FC<ChordismControlsProps> = ({ config, onCh
         {SECTIONS.map(({ title, groups }) => (
           <div key={title}>
             <h3 className="text-[10px] font-mono text-text-muted mb-2 border-b border-dark-border pb-1">{title}</h3>
+            {groups.map((group) => {
+              const list = plots[group];
+              return list && (
+                <div key={group} className="grid gap-2 mb-2" style={{ gridTemplateColumns: `repeat(${list.length}, minmax(0, 1fr))` }}>
+                  {list.map((plot) => (
+                    <CurveCanvas
+                      key={plot.curve.label}
+                      curve={plot.curve}
+                      series={plot.series}
+                      readout={plot.readout}
+                      accent={plot.series[0]?.color ?? ''}
+                      get={noMarkerValue}
+                    />
+                  ))}
+                </div>
+              );
+            })}
             <div className="flex flex-wrap items-end gap-3">
               {INDEXED.filter(({ def }) => groups.includes(def.group)).map(control)}
             </div>
