@@ -5,6 +5,7 @@ import type { TB303Config } from '@typedefs/instrument';
 import { DEFAULT_TB303 } from '@typedefs/instrument';
 import { TB303_PRESETS, matchTB303Preset } from '@constants/tb303Presets';
 import { Knob } from '@components/controls/Knob';
+import { tb303KnobTone } from './TB303ClassicKnobs';
 // Toggle import removed — no longer used in reference-matching layout
 import { getToneEngine } from '@engine/ToneEngine';
 import { useMIDIStore } from '@stores';
@@ -478,24 +479,24 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
         </div>
 
         {/* --- ROW 1: CLASSIC Controls (Always Visible) --- */}
-        <div style={style(40, 145, 65, 80)}><Knob disabled={off('tuning')} paramKey={pk('tuning')} value={config.tuning ?? 0.5} min={0} max={1} defaultValue={0.5} bipolar onChange={updateTuning} label="Tone" size="md" color="#ffcc00" formatValue={v => (v - 0.5 > 0 ? '+' : '') + Math.round((v - 0.5) * 100) + 'c'} /></div>
+        <div style={style(40, 145, 65, 80)}><Knob disabled={off('tuning')} paramKey={pk('tuning')} value={config.tuning ?? 0.5} min={0} max={1} defaultValue={0.5} bipolar onChange={updateTuning} label="Tone" size="md" tone={tb303KnobTone('tuning')} formatValue={v => (v - 0.5 > 0 ? '+' : '') + Math.round((v - 0.5) * 100) + 'c'} /></div>
         <div style={style(145, 145, 65, 100)}>
-          <Knob disabled={off('cutoff')} paramKey={pk('cutoff')} value={config.filter.cutoff} min={0} max={1} defaultValue={0.5} onChange={(v) => updateFilter('cutoff', v)} label="Cutoff" size="md" color="#ffcc00" formatValue={v => Math.round(CUTOFF_MIN * Math.pow(CUTOFF_MAX / CUTOFF_MIN, v)) + ' Hz'} />
+          <Knob disabled={off('cutoff')} paramKey={pk('cutoff')} value={config.filter.cutoff} min={0} max={1} defaultValue={0.5} onChange={(v) => updateFilter('cutoff', v)} label="Cutoff" size="md" tone={tb303KnobTone('cutoff')} formatValue={v => Math.round(CUTOFF_MIN * Math.pow(CUTOFF_MAX / CUTOFF_MIN, v)) + ' Hz'} />
           <label className="flex items-center gap-1 justify-center mt-1 cursor-pointer">
             <Toggle disabled={off()} label="Wide Cutoff" value={config.devilFish?.extendedCutoff || false} onChange={(v) => updateDevilFish('extendedCutoff', v)} size="sm" hideLabel />
             <span className="text-[8px] text-text-secondary uppercase">Wide</span>
           </label>
         </div>
-        <div style={style(250, 145, 65, 80)}><Knob disabled={off('resonance')} paramKey={pk('resonance')} value={config.filter.resonance} min={0} max={1} defaultValue={resonanceDefault} onChange={(v) => updateFilter('resonance', v)} label="Reso" size="md" color="#ffcc00" formatValue={v => Math.round(v * 100) + '%'} /></div>
+        <div style={style(250, 145, 65, 80)}><Knob disabled={off('resonance')} paramKey={pk('resonance')} value={config.filter.resonance} min={0} max={1} defaultValue={resonanceDefault} onChange={(v) => updateFilter('resonance', v)} label="Reso" size="md" tone={tb303KnobTone('resonance')} formatValue={v => Math.round(v * 100) + '%'} /></div>
         <div style={style(355, 145, 65, 100)}>
-          <Knob disabled={off('envMod')} paramKey={pk('envMod')} value={config.filterEnvelope.envMod} min={0} max={1} defaultValue={0.5} onChange={(v) => updateFilterEnvelope('envMod', v)} label="EnvMod" size="md" color="#ffcc00" formatValue={v => Math.round(v * 100) + '%'} />
+          <Knob disabled={off('envMod')} paramKey={pk('envMod')} value={config.filterEnvelope.envMod} min={0} max={1} defaultValue={0.5} onChange={(v) => updateFilterEnvelope('envMod', v)} label="EnvMod" size="md" tone={tb303KnobTone('envMod')} formatValue={v => Math.round(v * 100) + '%'} />
           <label className="flex items-center gap-1 justify-center mt-1 cursor-pointer">
             <Toggle disabled={off()} label="Wide Envelope Modulation" value={config.devilFish?.extendedEnvMod || false} onChange={(v) => updateDevilFish('extendedEnvMod', v)} size="sm" hideLabel />
             <span className="text-[8px] text-text-secondary uppercase">Wide</span>
           </label>
         </div>
-        <div style={style(460, 145, 65, 80)}><Knob disabled={off('decay')} paramKey={pk('decay')} value={config.filterEnvelope.decay} min={0} max={1} defaultValue={0.5} onChange={(v) => updateFilterEnvelope('decay', v)} label="Decay" size="md" color="#ffcc00" formatValue={v => Math.round(DECAY_MIN * Math.pow(DECAY_MAX / DECAY_MIN, v)) + ' ms'} /></div>
-        <div style={style(565, 145, 65, 80)}><Knob disabled={off('accent')} paramKey={pk('accent')} value={config.accent.amount} min={0} max={1} defaultValue={0.5} onChange={(v) => updateAccent('amount', v)} label="Accent" size="md" color="#ffcc00" formatValue={v => Math.round(v * 100) + '%'} /></div>
+        <div style={style(460, 145, 65, 80)}><Knob disabled={off('decay')} paramKey={pk('decay')} value={config.filterEnvelope.decay} min={0} max={1} defaultValue={0.5} onChange={(v) => updateFilterEnvelope('decay', v)} label="Decay" size="md" tone={tb303KnobTone('decay')} formatValue={v => Math.round(DECAY_MIN * Math.pow(DECAY_MAX / DECAY_MIN, v)) + ' ms'} /></div>
+        <div style={style(565, 145, 65, 80)}><Knob disabled={off('accent')} paramKey={pk('accent')} value={config.accent.amount} min={0} max={1} defaultValue={0.5} onChange={(v) => updateAccent('amount', v)} label="Accent" size="md" tone={tb303KnobTone('accent')} formatValue={v => Math.round(v * 100) + '%'} /></div>
         <div style={style(670, 145, 65, 80)}><Knob disabled={off('volume')} paramKey={pk('volume')} value={config.volume ?? 0.75} min={0} max={1} defaultValue={0.75} onChange={(v) => onChange({ volume: v })} label="Level" size="md" color="#00ffff" formatValue={v => Math.round(v * 100) + '%'} /></div>
 
         {/* --- TAB BAR --- */}
@@ -633,8 +634,8 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
                 </label>
                 <div className="w-px h-14 bg-dark-bgHover flex-shrink-0" />
                 <div style={{ width: '65px' }}><Knob disabled={off('filterFmDepth')} paramKey={pk('filterFmDepth')} value={config.devilFish?.filterFmDepth ?? 0} min={0} max={1} defaultValue={0} onChange={(v) => updateDevilFish('filterFmDepth', v)} label="Filt FM" size="md" color="#ff3333" formatValue={v => Math.round(v * 100) + '%'} /></div>
-                <div style={{ width: '65px' }}><Knob disabled={off('filterTracking')} paramKey={pk('filterTracking')} value={config.devilFish?.filterTracking ?? 0} min={0} max={1} defaultValue={0} onChange={(v) => updateDevilFish('filterTracking', v)} label="Filt Trk" size="md" color="#ff3333" formatValue={v => Math.round(v * 100) + '%'} /></div>
-                <div style={{ width: '65px' }}><Knob disabled={off('slideTime')} paramKey={pk('slideTime')} value={config.slide?.time ?? 0.17} min={0} max={1} defaultValue={0.17} onChange={updateSlide} label="Slide" size="md" color="#ff3333" formatValue={v => Math.round(SLIDE_MIN * Math.pow(SLIDE_MAX / SLIDE_MIN, v)) + ' ms'} /></div>
+                <div style={{ width: '65px' }}><Knob disabled={off('filterTracking')} paramKey={pk('filterTracking')} value={config.devilFish?.filterTracking ?? 0} min={0} max={1} defaultValue={0} onChange={(v) => updateDevilFish('filterTracking', v)} label="Filt Trk" size="md" tone={tb303KnobTone('filterTracking')} formatValue={v => Math.round(v * 100) + '%'} /></div>
+                <div style={{ width: '65px' }}><Knob disabled={off('slideTime')} paramKey={pk('slideTime')} value={config.slide?.time ?? 0.17} min={0} max={1} defaultValue={0.17} onChange={updateSlide} label="Slide" size="md" tone={tb303KnobTone('slideTime')} formatValue={v => Math.round(SLIDE_MIN * Math.pow(SLIDE_MAX / SLIDE_MIN, v)) + ' ms'} /></div>
                 <div className="flex flex-col items-center gap-1 flex-shrink-0">
                   <span className="text-[8px] font-bold text-accent-error/60">SLIDE</span>
                   <div className="flex gap-1">
@@ -649,10 +650,10 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
                   </div>
                 </div>
                 <div className="w-px h-14 bg-dark-bgHover flex-shrink-0" />
-                <div style={{ width: '65px' }}><Knob disabled={off('softAttack')} paramKey={pk('softAttack')} value={config.devilFish?.softAttack ?? 0} min={0} max={1} defaultValue={0} onChange={(v) => updateDevilFish('softAttack', v)} label="S.Atk" size="md" color="#ff3333" formatValue={v => (0.3 * Math.pow(100, v)).toFixed(1) + ' ms'} /></div>
+                <div style={{ width: '65px' }}><Knob disabled={off('softAttack')} paramKey={pk('softAttack')} value={config.devilFish?.softAttack ?? 0} min={0} max={1} defaultValue={0} onChange={(v) => updateDevilFish('softAttack', v)} label="S.Atk" size="md" tone={tb303KnobTone('softAttack')} formatValue={v => (0.3 * Math.pow(100, v)).toFixed(1) + ' ms'} /></div>
                 <div style={{ width: '65px' }}><Knob disabled={off()} value={config.devilFish?.accentAttack ?? 0} min={0} max={1} defaultValue={0} onChange={(v) => updateDevilFish('accentAttack', v)} label="Acc Atk" size="md" color="#ff3333" formatValue={v => (0.3 * Math.pow(100, v)).toFixed(1) + ' ms'} /></div>
-                <div style={{ width: '65px' }}><Knob disabled={off('normalDecay')} paramKey={pk('normalDecay')} value={config.devilFish?.normalDecay ?? 0.5} min={0} max={1} defaultValue={0.5} onChange={(v) => updateDevilFish('normalDecay', v)} label="N.Dec" size="md" color="#ff3333" formatValue={v => Math.round(DECAY_MIN * Math.pow(DECAY_MAX / DECAY_MIN, v)) + ' ms'} /></div>
-                <div style={{ width: '65px' }}><Knob disabled={off('accentDecay')} paramKey={pk('accentDecay')} value={config.devilFish?.accentDecay ?? 0.5} min={0} max={1} defaultValue={0.5} onChange={(v) => updateDevilFish('accentDecay', v)} label="Acc Dec" size="md" color="#ff3333" formatValue={v => Math.round(DECAY_MIN * Math.pow(DECAY_MAX / DECAY_MIN, v)) + ' ms'} /></div>
+                <div style={{ width: '65px' }}><Knob disabled={off('normalDecay')} paramKey={pk('normalDecay')} value={config.devilFish?.normalDecay ?? 0.5} min={0} max={1} defaultValue={0.5} onChange={(v) => updateDevilFish('normalDecay', v)} label="N.Dec" size="md" tone={tb303KnobTone('normalDecay')} formatValue={v => Math.round(DECAY_MIN * Math.pow(DECAY_MAX / DECAY_MIN, v)) + ' ms'} /></div>
+                <div style={{ width: '65px' }}><Knob disabled={off('accentDecay')} paramKey={pk('accentDecay')} value={config.devilFish?.accentDecay ?? 0.5} min={0} max={1} defaultValue={0.5} onChange={(v) => updateDevilFish('accentDecay', v)} label="Acc Dec" size="md" tone={tb303KnobTone('accentDecay')} formatValue={v => Math.round(DECAY_MIN * Math.pow(DECAY_MAX / DECAY_MIN, v)) + ' ms'} /></div>
               </div>
               {/* Row 2: Accent soft attack, VEG, Ensemble, Controls */}
               <div className="flex items-center gap-3 flex-shrink-0">

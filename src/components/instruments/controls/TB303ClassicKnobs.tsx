@@ -6,6 +6,19 @@
  */
 import React from 'react';
 import { Knob } from '@components/controls/Knob';
+import type { ControlTone } from '@components/ui/controlColor';
+
+/**
+ * The knobs a player turns live on a 303: the six front-panel knobs plus the Devil Fish performance knobs
+ * (owner 2026-12-16). Every 303 editor draws them in the highlight tone; keys are the TB303 param keys.
+ */
+export const TB303_LIVE_KNOB_KEYS: ReadonlySet<string> = new Set([
+  'tuning', 'cutoff', 'resonance', 'envMod', 'decay', 'accent',
+  'slideTime', 'softAttack', 'normalDecay', 'accentDecay', 'filterTracking',
+]);
+
+/** The tone a 303 knob draws with: highlight for a live knob, else none (the knob keeps its own colour). */
+export const tb303KnobTone = (key: string): ControlTone | undefined => (TB303_LIVE_KNOB_KEYS.has(key) ? 'highlight' : undefined);
 
 export type TB303KnobKey = 'tuning' | 'cutoff' | 'resonance' | 'envMod' | 'decay' | 'accent' | 'volume';
 
@@ -48,7 +61,7 @@ export const TB303ClassicKnobs: React.FC<TB303ClassicKnobsProps> = ({ adapter, s
       if (!b) return null;
       const knob = (
         <Knob paramKey={b.paramKey} value={b.value} min={0} max={1} defaultValue={spec.defaultValue} bipolar={spec.bipolar}
-          onChange={b.onChange} label={spec.label} size={size} color={spec.color} formatValue={b.formatValue} step={b.step} />
+          onChange={b.onChange} label={spec.label} size={size} color={spec.color} tone={tb303KnobTone(spec.key)} formatValue={b.formatValue} step={b.step} />
       );
       return <React.Fragment key={spec.key}>{place ? place(spec.key, knob) : knob}</React.Fragment>;
     })}

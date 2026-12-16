@@ -4,6 +4,7 @@
  */
 import React from 'react';
 import { Knob } from '@components/controls/Knob';
+import { tb303KnobTone } from '@components/instruments/controls/TB303ClassicKnobs';
 import { Button } from '@components/ui/Button';
 import { useGTUltraStore } from '@stores/useGTUltraStore';
 import { DEFAULT_SID303, createSid303, createSidDrumKit, findFreeSid303Slot, SID_DRUM_KIT_SIZE, getSid303, installSid303, setSid303Knob, type Sid303Config, type Sid303KnobKey } from '@/lib/gtultra/sid303';
@@ -90,7 +91,7 @@ export const Sid303Panel: React.FC<{ slot: number }> = ({ slot }) => {
       <div className="flex flex-wrap items-end gap-4">
         {KNOBS.map(([key, label]) => (
           <Knob key={key} label={fish && key === 'decay' ? 'Normal Decay' : label} size="md" min={0} max={1} value={cfg[key] ?? 0}
-            paramKey={`sid303.${key}`} onChange={(v) => setSid303Knob(slot, key, v)} />
+            tone={tb303KnobTone(key)} paramKey={`sid303.${key}`} onChange={(v) => setSid303Knob(slot, key, v)} />
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono text-text-secondary">
@@ -120,7 +121,7 @@ export const Sid303Panel: React.FC<{ slot: number }> = ({ slot }) => {
         <>
           <div className="flex flex-wrap items-end gap-4">
             {DEVILFISH_KNOBS.map(([key, label]) => (
-              <Knob key={key} label={label} size="md" min={0} max={1} value={fish[key]} onChange={(v) => setDevilFish({ [key]: v })} />
+              <Knob key={key} label={label} size="md" min={0} max={1} value={fish[key]} tone={tb303KnobTone(key)} onChange={(v) => setDevilFish({ [key]: v })} />
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono text-text-secondary">
