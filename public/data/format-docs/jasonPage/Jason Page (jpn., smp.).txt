@@ -1,3 +1,35 @@
+=============================================================================
+Jason Page (jpn.*, jpnd.*, jp.* with smp.*) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: name the song file with the prefix jpn., jpnd. or jp. The samples
+  are in a separate smp.* file. Which name and folder DEViLBOX looks in for
+  the smp.* file is unverified. Three variants are recognized by their
+  bytes: old, new and raw binary.
+- Play: nuade (DEViLBOX's own build of the Jason Page replayer) plays it by
+  default; its measured match with UADE is 0.96. UADE can be chosen as the
+  engine for this format in the engine settings.
+- Grid: one row per sequencer step, four voices, read from subsong 0's own
+  track lists and pattern bytes. The grid is built for the new variant
+  only; what the grid shows for old and raw binary files is unverified.
+  Each track-list entry carries a transpose for its pattern; how the grid
+  shows it is unverified.
+- Edit: notes can be edited. A note is one byte in a pattern, and a
+  pattern played from several track entries changes at every one of them.
+  An edit the pattern has no byte for is refused with a warning. Editing
+  durations, instruments or the track lists is unverified.
+- Save: Export writes the song file it was loaded from, with each edited
+  note byte changed in place. Unedited, the file is byte-identical to the
+  source. The smp.* file is not written.
+- New song: there is no Jason Page template; a song needs a loaded module.
+
+The original format description follows, unchanged.
+
+
+
+
 JASON PAGE (NEW) FORMAT (*.JPN)
 Decoded by Martin Bazley, Friday 24th December 2010
 

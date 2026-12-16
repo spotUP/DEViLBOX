@@ -1,3 +1,25 @@
+=============================================================================
+FastTracker II (.xm) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: open a file ending in .xm with the normal file load. DEViLBOX's own
+  XM parser reads it; if it fails, the OpenMPT soundlib reads the file.
+- Play: libopenmpt plays the song, so the commands below act as libopenmpt
+  implements FastTracker II.
+- Grid: each channel has a note column and two effect columns. Type the
+  command digit and its two-digit hex parameter (xx) in an effect column.
+- Edit: cells can be edited in the grid, also while the song plays.
+- Save: the Export dialog has "XM Module (.xm)".
+- Limits: the list below is the FastTracker II command set. How DEViLBOX
+  shows the volume column commands in the two effect columns is unverified.
+
+The original list follows, unchanged.
+
+
+
+
 0xx Arppegio
 1xx Portamento up
 2xx Portamento down

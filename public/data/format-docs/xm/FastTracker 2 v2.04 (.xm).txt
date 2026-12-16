@@ -1,3 +1,34 @@
+=============================================================================
+FastTracker II (.xm) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: open a file ending in .xm with the normal file load. DEViLBOX's own
+  XM parser reads it, keeping what a plain conversion loses: instrument
+  envelopes, auto-vibrato, fadeout and multi-sample keymaps. If that parser
+  fails, the OpenMPT soundlib reads the file instead.
+- Play: libopenmpt plays the song. The file's bytes go to it together with
+  the parsed song, so playback follows FastTracker II rules as libopenmpt
+  implements them.
+- Grid: one column per channel with a note column and two effect columns.
+  Cells hold note, instrument, volume and effect as in the format below.
+- Edit: cells can be edited in the grid, also while the song plays, and
+  notes can be typed on empty rows. Instruments are sample instruments.
+  Whether every XM instrument field (envelope points, auto-vibrato, keymap)
+  can be edited in the instrument editor is unverified.
+- Save: the Export dialog has "XM Module (.xm)", which writes a FastTracker
+  II XM file of the current song.
+- Limits: this file describes the XM data layout. The original FastTracker
+  II program (its screens, keys, disk menu) is not part of DEViLBOX; see the
+  manual in this folder only for what commands and settings mean.
+
+This file is the XM format description by Mr.H of Triton (1994), kept as
+it was written.
+
+
+
+
        The XM module format description for XM files version $0104.
 
        By Mr.H of Triton in 1994.

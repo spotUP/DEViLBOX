@@ -1,4 +1,6 @@
+Introduction to trackers (adapted for DEViLBOX)
 
+This page explains trackers in general and how klystrack songs are built. Klystrack songs (.kt) play on the native klystrack engine in DEViLBOX. The klystrack view shows the sequence matrix, where each channel places its own one-channel patterns, and the pattern grid. The glossary below still applies; where it mentions keys or windows of the original program, use the DEViLBOX klystrack view and instrument panel instead.
 
 # Tracker... what's that? #
 

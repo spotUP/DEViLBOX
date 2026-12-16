@@ -1,4 +1,43 @@
-04-01-1989 02:30:and some seconds  The Web Inc. (TKR) 
+=============================================================================
+Zound Monitor (sng.*) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: name the file with the prefix sng. (for example sng.mysong). The
+  .sng extension is also used by GoatTracker, so the prefix is the name
+  form this format is registered under. The file has no magic bytes;
+  DEViLBOX recognizes it by its structure and the Amiga device paths at the
+  end of the file.
+- Samples: Zound Monitor keeps its samples in separate files; the module
+  only holds their file names. DEViLBOX loads them as companion files of
+  the module. Which file names and folders it searches is unverified.
+- Play: UADE plays the module by default. nuade (DEViLBOX's own build of
+  the replayer) can be chosen as the engine for this format in the engine
+  settings; it is not the default because its measured match with UADE
+  (0.93) is below the 0.95 needed.
+- Grid: four voices, one pattern per table position, 32 rows per part. The
+  table assigns each voice its own part, so the four parts of a position
+  are shown side by side. Cells hold note (three octaves, 1 to 36, plus
+  note off), sample (1 to 15), effect and parameter. Whether the table's
+  per-voice volume, instrument add and note add are applied to the cells or
+  kept outside them is unverified.
+- Edit: cells can be edited in the grid. A part used at several table
+  positions is stored once; whether an edit changes it at every position is
+  unverified.
+- Save: Export writes a .sng file: header, sample table, table, parts and
+  the device paths. The samples are not written into it (as in the
+  original). An unedited export equals the source file byte for byte, and a
+  note edit changes exactly one cell word (tested).
+- New song: a Zound Monitor template exists, so a new song can be started
+  in this format.
+
+The original information file follows, unchanged.
+
+
+
+
+04-01-1989 02:30:and some seconds  The Web Inc. (TKR)
 Welcomes you to this infofile, (it's just a little note 
 to get you started with this proggie.) 
 It is about the zoundmonitor from Activas Washing Corp.
