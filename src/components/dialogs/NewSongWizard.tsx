@@ -27,11 +27,9 @@ export const NewSongWizard: React.FC = () => {
     close,
     step,
     startMode,
-    setStartMode,
     selection,
     setSelection,
     withPresetInstruments,
-    setWithPresetInstruments,
     selectedPreset,
     starterInstruments,
     stepCount,
@@ -40,6 +38,8 @@ export const NewSongWizard: React.FC = () => {
     handleBack,
     handleCancel,
     handleFinish,
+    chooseStartMode,
+    chooseInstruments,
   } = useNewSongWizard();
 
   useModalClose({ isOpen, onClose: close });
@@ -71,7 +71,7 @@ export const NewSongWizard: React.FC = () => {
           {step === 1 && (
             <StepStart
               startMode={startMode}
-              onSelectMode={setStartMode}
+              onSelectMode={chooseStartMode}
             />
           )}
           {step === 2 && (
@@ -85,7 +85,7 @@ export const NewSongWizard: React.FC = () => {
               presetName={selectedPreset?.name ?? ''}
               instruments={starterInstruments.map((i) => i.name ?? '')}
               withInstruments={withPresetInstruments}
-              onToggle={setWithPresetInstruments}
+              onToggle={chooseInstruments}
             />
           )}
         </div>
@@ -131,6 +131,20 @@ export const NewSongWizard: React.FC = () => {
   );
 };
 
+/* ─────────────────────────── Choice cards ─────────────────────────── */
+
+/**
+ * A large choice card (steps 1 and 3). Button's base classes are single-line
+ * (whitespace-nowrap) and .btn drops the border style, so the card turns
+ * wrapping back on and sets border-solid for its selected outline to show.
+ */
+const choiceCardClass = (active: boolean, layout: string) =>
+  `${layout} h-auto min-w-0 whitespace-normal rounded-lg border-2 border-solid transition-colors ${
+    active
+      ? 'border-accent-primary bg-accent-primary/10 text-text-primary'
+      : 'border-dark-border bg-dark-bg text-text-muted hover:border-dark-borderLight hover:bg-dark-bgHover hover:text-text-primary'
+  }`;
+
 /* ─────────────────────────── Step 1: Start From ─────────────────────────── */
 
 interface StepStartProps {
@@ -145,15 +159,12 @@ const StepStart: React.FC<StepStartProps> = ({ startMode, onSelectMode }) => (
     <div className="grid grid-cols-2 gap-4">
       <Button variant="default" size="sm"
         onClick={() => onSelectMode('empty')}
-        className={`flex flex-col items-center gap-3 p-6 rounded-lg border-2 transition-all ${
-          startMode === 'empty'
-            ? 'border-accent-primary bg-accent-primary/10 text-text-primary'
-            : 'border-dark-border bg-dark-bg text-text-muted hover:border-dark-borderLight hover:text-text-primary'
-        }`}
+        aria-pressed={startMode === 'empty'}
+        className={choiceCardClass(startMode === 'empty', 'flex flex-col items-center gap-3 p-6')}
       >
         <Music2 size={28} className={startMode === 'empty' ? 'text-accent-primary' : ''} />
         <div className="text-center">
-          <div className="text-sm font-semibold">Empty Song</div>
+          <div className="text-sm">Empty Song</div>
           <div className="text-xs text-text-muted mt-1">
             4 blank channels, default BPM
           </div>
@@ -162,15 +173,12 @@ const StepStart: React.FC<StepStartProps> = ({ startMode, onSelectMode }) => (
 
       <Button variant="default" size="sm"
         onClick={() => onSelectMode('browse')}
-        className={`flex flex-col items-center gap-3 p-6 rounded-lg border-2 transition-all ${
-          startMode === 'browse'
-            ? 'border-accent-primary bg-accent-primary/10 text-text-primary'
-            : 'border-dark-border bg-dark-bg text-text-muted hover:border-dark-borderLight hover:text-text-primary'
-        }`}
+        aria-pressed={startMode === 'browse'}
+        className={choiceCardClass(startMode === 'browse', 'flex flex-col items-center gap-3 p-6')}
       >
         <Cpu size={28} className={startMode === 'browse' ? 'text-accent-primary' : ''} />
         <div className="text-center">
-          <div className="text-sm font-semibold">Song Format or System</div>
+          <div className="text-sm">Song Format or System</div>
           <div className="text-xs text-text-muted mt-1">
             A song in a tracker format, or hardware-specific channels
           </div>
@@ -392,15 +400,12 @@ const StepInstruments: React.FC<StepInstrumentsProps> = ({
     <div className="grid grid-cols-2 gap-4">
       <Button variant="default" size="sm"
         onClick={() => onToggle(true)}
-        className={`flex flex-col items-start gap-2 p-4 rounded-lg border-2 transition-all ${
-          withInstruments
-            ? 'border-accent-primary bg-accent-primary/10'
-            : 'border-dark-border bg-dark-bg hover:border-dark-borderLight'
-        }`}
+        aria-pressed={withInstruments}
+        className={choiceCardClass(withInstruments, 'flex flex-col items-start gap-2 p-4 text-left')}
       >
         <div className="flex items-center gap-2">
           {withInstruments && <Check size={14} className="text-accent-primary" />}
-          <span className="text-sm font-semibold text-text-primary">Load Preset Instruments</span>
+          <span className="text-sm text-text-primary">Load Preset Instruments</span>
         </div>
         <span className="text-xs text-text-muted">
           Add {instruments.length} named instruments ready to use
@@ -409,15 +414,12 @@ const StepInstruments: React.FC<StepInstrumentsProps> = ({
 
       <Button variant="default" size="sm"
         onClick={() => onToggle(false)}
-        className={`flex flex-col items-start gap-2 p-4 rounded-lg border-2 transition-all ${
-          !withInstruments
-            ? 'border-accent-primary bg-accent-primary/10'
-            : 'border-dark-border bg-dark-bg hover:border-dark-borderLight'
-        }`}
+        aria-pressed={!withInstruments}
+        className={choiceCardClass(!withInstruments, 'flex flex-col items-start gap-2 p-4 text-left')}
       >
         <div className="flex items-center gap-2">
           {!withInstruments && <Check size={14} className="text-accent-primary" />}
-          <span className="text-sm font-semibold text-text-primary">Start Empty</span>
+          <span className="text-sm text-text-primary">Start Empty</span>
         </div>
         <span className="text-xs text-text-muted">No instruments — add your own</span>
       </Button>

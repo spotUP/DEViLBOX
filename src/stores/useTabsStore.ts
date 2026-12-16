@@ -4,7 +4,7 @@
 
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
-import { useTrackerStore } from './useTrackerStore';
+import { useTrackerStore, createEmptyPattern } from './useTrackerStore';
 import { useInstrumentStore } from './useInstrumentStore';
 import { useProjectStore } from './useProjectStore';
 import { savedSongToApply, type SavedSongFields } from '@/lib/song/savedSong';
@@ -82,31 +82,8 @@ const getInitialState = (): TabState => {
   return {
     song: {
     patternOrder: [0],
-    patterns: [{
-      id: `pattern-${Date.now()}`,
-      name: 'Untitled Pattern',
-      length: 64,
-      channels: Array.from({ length: 4 }, (_, i) => ({
-        id: `channel-${i}`,
-        name: `Channel ${i + 1}`,
-        rows: Array.from({ length: 64 }, () => ({
-          note: 0,
-          instrument: 0,
-          volume: 0,
-          effTyp: 0,
-          eff: 0,
-          effTyp2: 0,
-          eff2: 0,
-        })),
-        muted: false,
-        solo: false,
-        collapsed: false,
-        volume: 80,
-        pan: 0,
-        instrumentId: null,
-        color: null,
-      })),
-    }],
+    // The one blank pattern every new song starts with (two effect columns per channel).
+    patterns: [createEmptyPattern()],
     instruments: [],
     automation: [],
     metadata: {

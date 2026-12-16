@@ -2477,7 +2477,8 @@ export const useTrackerStore = create<TrackerStore>()(
                     furnaceType: chDef.type,
                     hardwareName: chDef.name,
                     shortName: chDef.shortName,
-                    systemId: preset.fileID
+                    systemId: preset.fileID,
+                    effectCols: neighbourEffectCols(pattern),
                   }
                 });
               }

@@ -133,6 +133,19 @@ export function useNewSongWizard() {
     finish('browse', withPresetInstruments);
   }, [finish, withPresetInstruments]);
 
+  /** Step 1 card click: selects the start mode and moves on at once (Next stays for the keyboard). */
+  const chooseStartMode = useCallback((mode: StartMode) => {
+    setStartMode(mode);
+    if (mode === 'empty') finish('empty', false);
+    else setStep(2);
+  }, [finish]);
+
+  /** Step 3 card click: picks with or without starter instruments and finishes. */
+  const chooseInstruments = useCallback((load: boolean) => {
+    setWithPresetInstruments(load);
+    finish('browse', load);
+  }, [finish]);
+
   // ── Return ─────────────────────────────────────────────────────────────────
 
   return {
@@ -165,5 +178,7 @@ export function useNewSongWizard() {
     handleBack,
     handleCancel,
     handleFinish,
+    chooseStartMode,
+    chooseInstruments,
   };
 }
