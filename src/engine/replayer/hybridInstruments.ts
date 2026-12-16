@@ -58,8 +58,11 @@ export function isReplacedInstrument(inst: InstrumentConfig, furnaceSequencer: b
  * Synths whose note velocity carries the tracker note volume: SoundFont and SFZ players, whose
  * instrument files map velocity to a level curve, filter and sample layers. A lane gain would
  * skip all three (every General MIDI chord then played at full velocity).
+ * DUB-1 (Fm1Dub): each instrument is a whole engine whose echo, plate and cloud ring on past the
+ * note; a lane gain stepped at each note-on jumps that tail and clicks. The velocity scales only
+ * the new voice, as in the machine.
  */
-export const NOTE_VELOCITY_VOLUME_SYNTH_TYPES: ReadonlySet<string> = new Set(['FluidSynth', 'Sfizz']);
+export const NOTE_VELOCITY_VOLUME_SYNTH_TYPES: ReadonlySet<string> = new Set(['FluidSynth', 'Sfizz', 'Fm1Dub']);
 
 export function noteVolumeIsVelocity(synthType: string | undefined): boolean {
   return synthType !== undefined && NOTE_VELOCITY_VOLUME_SYNTH_TYPES.has(synthType);

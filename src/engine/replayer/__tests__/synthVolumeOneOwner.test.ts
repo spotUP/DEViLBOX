@@ -119,3 +119,20 @@ describe('a SoundFont note volume rides the note velocity', () => {
     expect(g[1]).toBeCloseTo(1, 6);
   });
 });
+
+/**
+ * A DUB-1 instrument is a whole engine: its echo, plate and cloud ring on past each note. Its volume
+ * column went to the lane as a gain stepped at every note-on, so each new note jumped the ringing tail
+ * of the notes before it (a generated dub song clicked on every trigger: in the native engine a ping
+ * lane stepped 0.017-0.027 per sample at note-on, against at most 0.012 in the sound itself).
+ */
+describe('a DUB-1 note volume rides the note velocity', () => {
+  it('keeps the lane at unity on every note row whatever the note volumes', () => {
+    const g = rowGains([note(INST, 0, 0, 0x50), note(INST, 0, 0, 0x30), note(INST, 0, 0, 0x20)], 64, 'Fm1Dub');
+    expect(g).toEqual([1, 1, 1]);
+  });
+
+  it('sends the volume column as the note velocity', () => {
+    expect(synthNoteVelocity(32, 0, !noteVolumeIsVelocity('Fm1Dub'))).toBe(0.5);
+  });
+});
