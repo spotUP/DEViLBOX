@@ -2237,6 +2237,10 @@
   text-align: center;
   min-width: 44px;
   white-space: nowrap;
+  /* The group stretches the box to the arrow column; centre the text in it whatever the look's font metrics. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .ft2-numeric-value-clickable {
