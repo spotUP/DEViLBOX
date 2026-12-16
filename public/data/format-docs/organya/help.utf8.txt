@@ -1,0 +1,63 @@
+Organya 2 (Twei) Ver 2.1.1 - quick help, adapted for DEViLBOX
+
+This file is adapted from the Japanese help of the Windows editor Organya Twei. Basic use is the same as Organya 1 by Pixel. Twei added a resizable window, coloured notes, the "Drum" spelling fix, previously unreleased drum sounds, and further features the author wanted for himself. The extra drum sounds were made for the author's own game.
+
+How DEViLBOX relates to this document
+DEViLBOX loads and plays Organya (.org) files and shows them in the pattern grid. The Windows editor's own windows, menus and mouse tools described below are not part of DEViLBOX; they are kept here so the format's behaviour and limits are documented.
+
+Save format (2.0.0 and later)
+A song that uses the drum sounds added in Organya 2 cannot be read by Organya 1. A song that does not select the new drums can still be read by Organya 1.
+
+Track names
+Melody tracks 0 to 7 are shown as 1 to 8. Drum tracks 8 to 15 are shown as Q, W, E, R, T, Y, U, I. In DEViLBOX the 16 tracks are the 16 grid channels in file order.
+
+Export to standard MIDI (2.1.0 and later, original editor only; not in DEViLBOX)
+The editor's export was a bonus feature with rough edges. Its rules, as a record of how Organya maps to MIDI:
+- General MIDI. No GM System On message is written. Extra control change events are avoided so that MSGS also works.
+- The first bar is unused (reserved for control changes), so bar numbers in a MIDI sequencer are one higher than in Organya. Bar 0 runs at a fast tempo to shorten the silence.
+- Each Organya track becomes a MIDI channel.
+- Melody: the instrument number becomes the program change (selectable at export). Instrument change by RPN is not used. The frequency offset is carried over (Organya base 1,000, MIDI base 16,384). Pan is written as a control change only when it changes from the previous note. Volume becomes velocity. Dummy notes without a pitch are skipped. With the pipi flag the note length is 2/3.
+- Drums: MIDI channel 10; the eight drum tracks are merged into that one channel. Pan is ignored. Drum sounds are mapped to similar General MIDI drums; toms and crash cymbals vary the note number by pitch.
+- The export asks for a repeat count (a large value gives a huge file) and writes title and author into the conductor track. The result is expected to be touched up in a MIDI sequencer.
+
+Volume operation (2.1.0 and later, original editor only)
+Draws a smooth curve for a fade over a selected range, either on existing notes (ignores real note lengths) or by adding dummy notes automatically (respects note lengths). Used for fade in and fade out. In DEViLBOX, edit the volume column of the events directly.
+
+Editor display options (original editor only)
+- Emphasise note heads when zoomed out (heads grow up to 16 dots).
+- Shift each track's notes by about one dot vertically so overlapping notes of different tracks stay visible.
+
+Keyboard in the original editor (2.0.7 and later)
+Z X C V B N M , . / play a piano octave and S F G J K L : ] play the black keys. Tab raises one octave, Shift lowers one octave. Polyphony on this keyboard is limited and a note may occasionally hang.
+
+Other shortcut keys of the original editor
+1 to 8: select melody track. Q to I: select drum track. Shift plus these keys: mute that track. F5 or numeric 0: play and stop. Alt+Right: play. Alt+Left or Home: rewind and stop. Arrow keys and mouse wheel: scroll. Tab plus left-drag: select a range; Tab plus right click: clear the selection. Numeric keys 1 to 6 select 1, 2, 3, 4, 8 or 16 tracks from the left (Ctrl: all tracks); numeric 7, 8, 9 and plus copy the selection 1, 2, 3 or 4 times.
+
+Functions of the original editor
+- Stretch by n: multiplies the spacing and length of notes; use it when a triplet is needed mid-song. Loop points are not adjusted.
+- Shrink by 1/n: the reverse; notes not on a multiple of n are deleted.
+- "Always target the current track": changing the track makes the selection the current track, and "all tracks" means all melody tracks (current track 1 to 8) or all drum tracks (current track Q to I).
+- Open with the editor's own dialog: a larger file dialog that remembers its size.
+- WAV export was never finished.
+
+Limits of the original editor
+- On multi-monitor systems the staff is drawn only within the main monitor's size until the window is enlarged and the program restarted.
+- File names are limited to ASCII and Shift_JIS characters.
+
+Version history
+2.1.1 (2014-10-19): fixed recent-file entry 0, minor fixes.
+2.1.0 (2014-05-31): insert and delete, MIDI export, volume operation, track swap, zoom.
+2.0.8b (2011-10-17): drum sounds added.
+2.0.8a (2010-12-01): sound stops fully on stop; numeric keys select and copy bars.
+2.0.8 (2010-09-28): Windows 7 x64 tuning, menu changes, drum volume fix.
+2.0.7 (2010-08-14): drawing speed-up, piano keyboard Z X C V B.
+2.0.6 (2008-05-13): bug fixes, mute melody or drums only.
+2.0.5 (2005-02-24): dialog redesign, always target current track, recent files, ghost of all tracks, file name argument loads automatically.
+2.0.4 (2005-02-13): note drawing changed, default pan per track.
+2.0.3 (2005-02-13): odd time signatures.
+2.0.2 (2005-02-11): undo and redo, range selection operations.
+2.0.0 (2004-02-06): first Twei release.
+Distribution: http://www5b.biglobe.ne.jp/~kiss-me/aji/index.html
+
+Appendix: help file of Organya 1.3.4 (differs slightly)
+The original manual by Amaya of Studio Pixel describes Organya as a composing tool that does not use a MIDI sound source, successor to PiyoPiyo, with richer expression. It is mainly an in-house tool. Early version notes: 1.0 (1999-11-03) slows down with many notes; 1.1 (1999-11-10) continuous copy problem; 1.2 (1999-11-16) mute could not be released during playback and there was no PiPi; 1.3 (2000-11-25) track 6 mute bug; 1.3.1 (2001) a message after Delete; 1.3.4 (2003-03-23) the minimum wait value is 1.

@@ -160,14 +160,14 @@ Tick each doc with its commit hash.
 - [x] octamed_mmd1/mmd1_r1.txt (octamed_mmd1) no change: pure file spec, grep for menu/click/press/install found no program instructions
 - [x] octamed_mmd1/mmd3_r6.txt (octamed_mmd1) no change: pure file spec, grep for menu/click/press/install found no program instructions
 - [x] octamed_mmd1/octamed4.00-effects.txt (octamed_mmd1) rewritten for DEViLBOX (batch 19: header, Play Panel/Block Editor mentions marked not available, MIDI commands reference only)
-- [ ] oktalyzer/Oktalyzer (.okta).txt (oktalyzer)
-- [ ] organya/Orgena.txt (organya)
-- [ ] organya/Orgena.utf8.txt (organya)
-- [ ] organya/README.md.txt (organya)
-- [ ] organya/help.txt (organya)
-- [ ] organya/help.utf8.txt (organya)
-- [ ] paulRobotham/paulRobotham.md.txt (paulRobotham)
-- [ ] paulShields/paulShields.md.txt (paulShields)
+- [x] oktalyzer/Oktalyzer (.okta).txt (oktalyzer) no change: pure file spec, grep for menu/click/press/install/load/save found no program instructions
+- [x] organya/Orgena.txt (organya) no change: pure file spec (Shift_JIS Japanese), no program instructions
+- [x] organya/Orgena.utf8.txt (organya) no change: pure file spec (UTF-8 twin of Orgena.txt)
+- [x] organya/README.md.txt (organya) rewritten for DEViLBOX (batch 20): Windows requirements and usage cut, DEViLBOX load/grid/export added
+- [x] organya/help.txt (organya) rewritten in English for DEViLBOX (batch 20): Windows editor features marked not part of DEViLBOX, MIDI export mapping and history kept
+- [x] organya/help.utf8.txt (organya) rewritten in English for DEViLBOX (batch 20), same text as help.txt
+- [x] paulRobotham/paulRobotham.md.txt (paulRobotham) no change: derived from DEViLBOX source
+- [x] paulShields/paulShields.md.txt (paulShields) no change: derived from DEViLBOX source
 - [ ] paulSummers/paulSummers.md.txt (paulSummers)
 - [ ] piyoPiyo/piyoPiyo.md.txt (piyoPiyo)
 - [ ] plm/Disorder Tracker 2 (.plm).txt (plm)
