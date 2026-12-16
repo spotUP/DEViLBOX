@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { parseModuleToSong } from '@lib/import/parseModuleToSong';
 import { exportNativeSong } from '@/lib/export/nativeExportRouter';
 import { useFormatStore } from '@/stores/useFormatStore';
+import { WASM_ENGINES, playsOnDedicatedEngine } from '@/engine/replayer/wasmEngineRegistry';
 
 const openBlank = () =>
   parseModuleToSong(new File([new Uint8Array(readFileSync('public/templates/maxtrax.mxtx'))], 'maxtrax.mxtx'));
@@ -14,10 +15,19 @@ const openBlank = () =>
 afterEach(() => useFormatStore.getState().setMaxTraxData(null));
 
 describe('MaxTrax instrument round trip', () => {
+  it('lists only the bank instruments, and the engine still plays the song', async () => {
+    const song = await openBlank();
+    // no 'MaxTrax Engine' handle: it showed as an extra instrument that played nothing
+    expect(song.instruments.filter((i) => i.synthType === 'MaxTraxSynth')).toEqual([]);
+    expect(song.instruments.every((i) => i.type === 'sample')).toBe(true);
+    expect(song.instruments.map((i) => i.id)).toEqual(song.instruments.map((_, n) => n + 1));
+    // MaxTraxEngine starts from the song's file data, not from an instrument
+    expect(playsOnDedicatedEngine(song)).toBe(true);
+    expect(WASM_ENGINES.find((d) => d.fileDataKey === 'maxTraxFileData')?.synthType).toBe('MaxTraxSynth');
+  });
+
   it('every sample instrument typed on the blank survives export and reopen', async () => {
     const song = await openBlank();
-    // the engine instrument keeps an id the instrument store keeps (1-128), not one it renumbers onto a patch's id
-    expect(song.instruments.every((i) => i.id >= 1 && i.id <= 128)).toBe(true);
     const ids = song.instruments.filter((i) => i.type === 'sample').map((i) => i.id).reverse();
     expect(ids.length).toBeGreaterThan(1);
     ids.forEach((id, n) => {

@@ -158,12 +158,8 @@ export function parseMaxTraxFile(buffer: ArrayBuffer, filename: string): Tracker
     instruments.push({ id: 1, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0 } as InstrumentConfig);
   }
 
-  // MaxTraxSynth control instrument — gives NativeEngineRouting a handle to wire the WASM engine. It takes the highest
-  // free id in the store's 1-128 range: the store renumbers anything above 128 to the lowest free id, which is patch
-  // 0's id (1), so a note typed with it came back as another instrument.
-  let engineId = 128;
-  while (instruments.some((i) => i.id === engineId)) engineId--;
-  instruments.push({ id: engineId, name: 'MaxTrax Engine', type: 'synth' as const, synthType: 'MaxTraxSynth' as const, effects: [], volume: 0, pan: 0 } as InstrumentConfig);
+  // No MaxTraxSynth handle instrument: NativeEngineRouting starts and routes MaxTraxEngine from maxTraxFileData,
+  // and a handle showed up as an unplayable third instrument (MAXTRAX-ENGINE-INSTR128).
   const patchToId = maxTraxPatchIds(data).toId;
   const patchAtEvent = patchAtEvents(score);
 
