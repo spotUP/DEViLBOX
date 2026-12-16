@@ -160,6 +160,15 @@ static int nz_held;
 static uint32_t nz_six;                          /* sixteenths since the note-on */
 static float nz_left;                            /* samples till the next sixteenth */
 
+/* The machine's chord stab and pings are struck and ring out (the firmware's note-off is MIDI out only), so the
+ * engine has no note-off for them. A tracker OFF must stop the note: the chord's note-off fades the stab's envelope
+ * and its smoothed level over REL_S (refill steps them every REL_BLK frames), a ping's sets the
+ * matching bell's decay to REL_S. The echo and plate keep their tails, as a held note's would. */
+#define REL_S 0.04f
+#define REL_BLK 16
+static int chord_note = -1;                      /* the MIDI note of the stab now sounding */
+static int chord_rel;                            /* the stab released: refill fades st_env */
+
 /* a tracker note to one voice; vel 0..127 */
 void fm1dub_note_on(int voice, int note, int velocity)
 {
@@ -172,6 +181,8 @@ void fm1dub_note_on(int voice, int note, int velocity)
         int shift;
         deg = en_deg_of(pool, note - par[P_ROOT]);
         chord_slot = -1;
+        chord_note = note;
+        chord_rel = 0;
         root_note = note;
         voice_chord();
         shift = note - root_note;
@@ -219,9 +230,17 @@ void fm1dub_note_off(int voice, int note)
 {
     if (voice == VO_BASS && bass.midi_note == note && bass.gate > 1) bass.gate = 1;
     if (voice == VO_NOISE) nz_held = 0;
+    if (voice == VO_CHORD && note == chord_note) { chord_rel = 1; chord_note = -1; }
+    if (voice >= VO_PING1 && voice <= VO_PING4) {
+        const float rel = fm_expf(-6.9f / (REL_S * EN_SR));
+        int i;
+        for (i = 0; i < NBELL; i++)
+            if (bell[i].on && bell[i].note == note && bell[i].loop == voice - VO_PING1 && bell[i].adec > rel)
+                bell[i].adec = rel;
+    }
 }
 
-void fm1dub_all_notes_off(void) { nz_held = 0; en_panic(); drain_now(); }
+void fm1dub_all_notes_off(void) { nz_held = 0; chord_rel = 0; chord_note = -1; en_panic(); drain_now(); }
 
 static void refill(void)
 {
@@ -240,6 +259,13 @@ static void refill(void)
         /* render_crackle eases cr_gate toward en_playing (0) by k first: start it where that lands on the ease to 1 */
         k = fm_minf((float)n / (0.5f * EN_SR), 1.0f);
         if (k < 1.0f) cr_gate = (cr_gate + (1.0f - cr_gate) * k) / (1.0f - k);
+    }
+    if (chord_rel) {                             /* the released stab: its envelope down by REL_S, a short step at a time */
+        if (n > REL_BLK) n = REL_BLK;
+        const float k = fm_expf(-6.9f * (float)n / (REL_S * EN_SR));
+        st_env *= k;
+        st_amp *= k;                             /* (the smoothed level too: a Pad's slow swell would hold it up) */
+        if (st_env < 1e-5f && st_amp < 1e-5f) { st_env = st_amp = 0.0f; chord_rel = 0; }
     }
     en_render(ibuf, n, 4096);
     for (i = 0; i < n; i++) {

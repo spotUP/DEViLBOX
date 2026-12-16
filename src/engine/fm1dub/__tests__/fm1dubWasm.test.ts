@@ -91,6 +91,36 @@ describe('DUB-1 wasm parameter table', () => {
     expect(new Set(noise.map(e => e.vel)).size).toBeGreaterThan(1);
   });
 
+  // A tracker OFF must stop the chord stab and the pings (the engine has no note-off of its own for them)
+  it.each([['chord', 0, 60], ['ping 1', 1, 72], ['bass', 5, 36]])('fades the %s within 0.1 s of its note-off', async (_n, voice, note) => {
+    type M = {
+      _fm1dub_create(sr: number): number; _fm1dub_note_on(v: number, n: number, vel: number): void;
+      _fm1dub_note_off(v: number, n: number): void; _fm1dub_process(l: number, r: number, n: number): void;
+      _malloc(n: number): number; HEAPF32: Float32Array; _fm1dub_num_params(): number;
+      _fm1dub_param_name(i: number): number; _fm1dub_set_param(i: number, v: number): void; UTF8ToString(p: number): string;
+    };
+    const factory = new Function(`${fs.readFileSync(path.join(dir, 'Fm1Dub.js'), 'utf8')}\nreturn createFm1Dub;`)() as
+      (o: { wasmBinary: Uint8Array }) => Promise<M>;
+    const wasmBinary = fs.readFileSync(path.join(dir, 'Fm1Dub.wasm'));
+    const rmsAfter = async (off: boolean) => {
+      const m = await factory({ wasmBinary });
+      expect(m._fm1dub_create(44100)).toBe(0);
+      for (let i = 0; i < m._fm1dub_num_params(); i++)   // the echo, plate and cloud off: only the dry voice measured
+        if (['Echo', 'Reverb', 'Cloud'].includes(m.UTF8ToString(m._fm1dub_param_name(i)))) m._fm1dub_set_param(i, 0);
+      const l = m._malloc(4410 * 4), r = m._malloc(4410 * 4);
+      m._fm1dub_note_on(voice, note, 110);
+      m._fm1dub_process(l, r, 2205);
+      if (off) m._fm1dub_note_off(voice, note);
+      m._fm1dub_process(l, r, 4410); // the release
+      m._fm1dub_process(l, r, 4410);
+      const out = new Float32Array(m.HEAPF32.buffer, l, 4410);
+      return Math.sqrt(out.reduce((s, x) => s + x * x, 0) / out.length);
+    };
+    const held = await rmsAfter(false);
+    expect(held).toBeGreaterThan(0);
+    expect(await rmsAfter(true)).toBeLessThan(held * 0.3);
+  });
+
   it('ducks an engine under a kick another engine plays (fm1dub_duck)', async () => {
     type M = {
       _fm1dub_create(sr: number): number; _fm1dub_note_on(v: number, n: number, vel: number): void;
