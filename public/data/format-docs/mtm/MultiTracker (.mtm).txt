@@ -1,3 +1,33 @@
+=============================================================================
+MultiTracker (.mtm) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: open a file ending in .mtm with the normal file load. DEViLBOX's
+  own MultiTracker parser reads it when the file starts with "MTM". If
+  that parser fails, libopenmpt reads the file instead.
+- Play: libopenmpt plays the module.
+- Grid: one column per channel (up to 32), 64 rows per pattern. Cells hold
+  note, instrument and one effect with ProTracker effect meanings. There
+  is no volume column, as in the format. Effects that MultiTracker does
+  not support (8xx panning and some Exx sub-commands) are shown empty,
+  following OpenMPT's MTM loader.
+- Edit: cells can be edited in the grid. Whether edits are heard live
+  while the song plays is unverified.
+- Save: the Export dialog's "Native Format (with edits)" writes the module
+  it was loaded from with each edited cell's three bytes put back in place.
+  The file keeps its length and is byte-exact where nothing was edited.
+  MultiTracker shares tracks between patterns, so the exporter warns when
+  a shared track was edited differently in two places (the later one is
+  saved) and when notes were typed on rows the module has no place for
+  (those are not saved).
+- Limits: a song that did not come from an MTM file cannot be saved as
+  MTM. The MultiTracker editor itself is not part of DEViLBOX.
+
+The text below is the original MultiTracker module format summary, kept as
+it was written; it describes the file layout, not DEViLBOX.
+
 The following is a summary of the MultiTracker Module (MTM) fromat.  It is
 intended for programmers who wish to support the format in any manner.  Note
 that all effects are defined as the current Protracker effects standard. A

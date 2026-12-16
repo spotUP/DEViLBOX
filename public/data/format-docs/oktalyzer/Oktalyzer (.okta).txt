@@ -1,3 +1,36 @@
+=============================================================================
+Oktalyzer (.okt, .okta, okt.*) in DEViLBOX
+=============================================================================
+
+How DEViLBOX handles the format:
+
+- Load: open a file ending in .okt or .okta, or named with the Amiga
+  prefix okt., with the normal file load. DEViLBOX's own Oktalyzer parser
+  reads it (the "OKTASONG" header and its chunks). If the Oktalyzer engine
+  setting is changed to UADE, UADE loads it instead.
+- Play: DEViLBOX's own Oktalyzer replayer (WASM) plays the whole song. The
+  nuade player can be chosen instead in the engine settings.
+- Grid: four to eight channels, as set by the file's channel modes (eight
+  when that chunk is missing). Rows per pattern come from each pattern.
+  Cells hold note, sample and one effect. Only the commands that have a
+  ProTracker counterpart are shown: speed, position jump, set volume,
+  portamento up and down, tone portamento, volume slide and note cut.
+  There is no volume column.
+- Edit: cells can be edited in the grid; edits are sent to the Oktalyzer
+  replayer while it plays. Commands the grid cannot show (arpeggio, filter
+  and the other Oktalyzer-only commands) are kept in the file when the
+  note in the same cell is edited.
+- Save: the Export dialog's "Native Format (with edits)" writes an .okt
+  file. A song loaded from an Oktalyzer file is saved as that file with
+  the edited cells written in place, byte-exact when unedited. Any other
+  song is built as a new 8-channel Oktalyzer file with sample instruments
+  only (other instruments are silent).
+- Limits: the Oktalyzer program itself is not part of DEViLBOX. Commands
+  that are not shown in the grid cannot be entered there.
+
+The text below is the original Oktalyzer format description, kept as it
+was written; it describes the file layout, not DEViLBOX.
+
 From: Harald Zappe <zappe@gaea.sietec.de>
 Date: Wed, 6 Apr 94 19:48:56 +0200
 Subject: oktafmt.txt (? final)
