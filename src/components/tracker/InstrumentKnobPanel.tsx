@@ -472,6 +472,7 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
       </Button>
       <Button variant="compact" onClick={toggleKnobPanelCollapsed} title="Collapse synth panel">
         <ChevronUp size={9} />
+        Collapse Synth
       </Button>
     </div>
   ), [toggleKnobPanelCollapsed]);
@@ -520,12 +521,13 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
           so it never draws over the panel content (owner 2026-12-13). */}
       {knobPanelCollapsed && (
         <div className="absolute top-1 right-1 z-20 flex items-center gap-1">
-          <Button variant="default" size="sm"
-            className="p-2 text-text-secondary hover:text-text-primary bg-dark-bg/50 hover:bg-dark-bg/80 rounded-bl-lg"
+          <Button variant="primary" size="sm"
+            className="font-mono text-[10px]"
             onClick={toggleKnobPanelCollapsed}
             title="Expand synth panel"
           >
-            <ChevronDown size={16} />
+            <ChevronDown size={14} />
+            Expand Synth
           </Button>
         </div>
       )}
