@@ -1134,7 +1134,14 @@ void gt_jam_note_on(int channel, int note, int instrNum) {
 EMSCRIPTEN_KEEPALIVE
 void gt_jam_note_off(int channel) {
     if (channel < 0 || channel >= MAX_CHN) return;
-    gtObject.chn[channel].gate = 0;
+    // GoatTracker's key-off (gate 0xfe): the ADSR release plays out. gate = 0 also masked
+    // the waveform bits, cutting the note dead instead of letting it fade.
+    // Same as releasenote() on the raw channel gt_jam_note_on wrote (releasenote remaps by song).
+    CHN *c = &gtObject.chn[channel];
+    c->jamHeld = 0;
+    if (c->newnote) { c->releasePending = 1; return; }
+    c->gate = 0xfe;
+    c->requestKeyOff = 0xfe;
 }
 
 /* --- SID 303 live filter knobs ---
