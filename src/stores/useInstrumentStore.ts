@@ -533,7 +533,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
         }).catch(() => { /* ignore if store not ready */ });
       }
       // Auto-enable 303 flag columns when selecting a TB-303/Buzz3o3 instrument
-      if (inst.synthType === 'TB303' || inst.synthType === 'Buzz3o3') {
+      if (inst.synthType === 'TB303' || inst.synthType === 'Buzz3o3' || inst.gtUltra?.sid303) {
         import('./useEditorStore').then(({ useEditorStore }) => {
           const vis = useEditorStore.getState().columnVisibility;
           if (!vis.flag1 || !vis.flag2) {

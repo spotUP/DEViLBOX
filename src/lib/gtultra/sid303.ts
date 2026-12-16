@@ -27,6 +27,7 @@ import { createGoatTrackerAdapter, writeGTInstrumentName } from './gtDesignerAda
 import { planKnobBake, placeKnobPrograms, type KnobBakeCell, type KnobBakePlan } from './sid303KnobExport';
 import { useGTUltraStore, isGTInstrumentEmpty, takePatternEdit } from '@/stores/useGTUltraStore';
 import { useSettingsStore } from '@/stores/useSettingsStore';
+import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { sidModelIndexFor } from '@/lib/sid/SIDHeaderParser';
 import { planSid303Slides, sid303SlideFrames } from './sid303Slides';
 import { applyDevilFish, withDevilFishAttack, devilFishFmRegisters, devilFishAccentSmoothMs, devilFishName, parseDevilFishName, type DevilFishConfig } from './sid303DevilFish';
@@ -690,7 +691,27 @@ export function installSid303(firstSlot: number, cfg: Sid303Config, voice = 0): 
     if (accentWavePtr && accent.wavePtr !== accentWavePtr) remapAccentCommands(accentWavePtr, accent.wavePtr, SID303_ACCENT_VOLUME_COMMAND);
   }
   retimeSid303Slides();
+  // A standalone SID 303 (synth browser pick) keeps its knobs in the instrument, so the song saves them.
+  const owner = useInstrumentStore.getState().instruments.find(i => i.id === firstSlot && i.gtUltra?.sid303);
+  if (owner?.gtUltra) useInstrumentStore.getState().updateInstrument(firstSlot, { gtUltra: { ...owner.gtUltra, sid303: cfg } });
   return speedPtr;
+}
+
+/**
+ * Install each standalone SID 303 instrument (picked from the synth browser: GTUltraSynth with gtUltra.sid303)
+ * into GoatTracker slots id..id+3 of the running engine. Sets already there are left alone.
+ */
+export function installStandaloneSid303s(): void {
+  const { instrumentData, engine } = useGTUltraStore.getState();
+  if (!engine) return;
+  for (const inst of useInstrumentStore.getState().instruments) {
+    const knobs = inst.synthType === 'GTUltraSynth' ? inst.gtUltra?.sid303 : undefined;
+    if (!knobs || inst.id < 1 || inst.id + 3 > 63 || getSid303(inst.id)) continue;
+    // shortcut: the set needs GT slots id..id+3 empty; in a GoatTracker song that already uses them it is not installed. Upgrade: allocate a free run and map the instrument to it.
+    if (![0, 1, 2, 3].every(n => instrumentData[inst.id + n] && isGTInstrumentEmpty(instrumentData[inst.id + n]))) continue;
+    if (!songHasSid303()) startOn8580();
+    installSid303(inst.id, { ...DEFAULT_SID303, ...knobs }, 0);
+  }
 }
 
 /** Hand the player the knob envelope of the set at `firstSlot` (off for a baked set), slot parity = accent. Knob turns land mid-note. */

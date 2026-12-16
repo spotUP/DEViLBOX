@@ -3,6 +3,8 @@
  * Amiga tracker synth formats (SoundMon, SidMon, Fred, TFMX, etc.)
  */
 
+import type { Sid303Config } from '@/lib/gtultra/sid303';
+
 /**
  * ChiptuneModule Configuration
  * Uses libopenmpt WASM for sample-accurate MOD/XM/IT/S3M playback
@@ -731,6 +733,8 @@ export interface GTUltraConfig {
   pulsePtr: number;     // Index into global pulse table (0-255)
   filterPtr: number;    // Index into global filter table (0-255)
   speedPtr: number;     // Index into global speed table (0-255)
+  /** A standalone SID 303 (synth browser pick): its knobs over DEFAULT_SID303. The engine installs the set in GT slots id..id+3. */
+  sid303?: Partial<Sid303Config>;
 }
 
 // ── SID Factory II Configuration ─────────────────────────────────────────────

@@ -88,7 +88,11 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
   instrumentId: _instrumentId,
   onChange,
 }) => {
-  const [activeTab, setActiveTab] = useState<GTTab>('designer');
+  const [activeTab, setActiveTab] = useState<GTTab>(_config.sid303 ? 'sid303' : 'designer');
+  const standaloneSid303 = !!_config.sid303;
+  useEffect(() => {
+    if (standaloneSid303) void import('@engine/gtultra/startGTUltraEngine').then((m) => m.ensureStandaloneSid303s());
+  }, [standaloneSid303]);
   const sid303Slot = useGTUltraStore((s) => s.currentInstrument);
   const [showEffectRef, setShowEffectRef] = useState(false);
   const [showTableRef, setShowTableRef] = useState(false);

@@ -38,6 +38,12 @@ export function mirrorGTInstrument(id: number, addMissing: boolean): void {
   const list = useInstrumentStore.getState();
   const existing = list.instruments.find(i => i.id === id);
   const cfg = gtInstrumentConfig(id, view);
+  // Slots of a standalone SID 303 (gtUltra.sid303 on the instrument at its first slot) stay one instrument with its own name and knobs.
+  const owner = list.instruments.find(i => i.synthType === 'GTUltraSynth' && i.gtUltra?.sid303 && id >= i.id && id <= i.id + 3);
+  if (owner) {
+    if (owner.id === id) list.updateInstrument(id, { gtUltra: { ...cfg.gtUltra, sid303: owner.gtUltra?.sid303 } });
+    return;
+  }
   if (existing?.synthType === 'GTUltraSynth') list.updateInstrument(id, { name: cfg.name, gtUltra: cfg.gtUltra });
   else if (!existing && addMissing && !isGTInstrumentEmpty(view)) list.addInstrument(cfg);
 }

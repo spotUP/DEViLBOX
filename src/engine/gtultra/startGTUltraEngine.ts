@@ -17,7 +17,7 @@ import { useProjectStore } from '@/stores/useProjectStore';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { GTUltraEngine } from './GTUltraEngine';
 import { mirrorGTInstrument } from '@/lib/gtultra/gtDesignerAdapter';
-import { receiveGTPatternData, syncSid303LiveEnvelopes, upgradeSid303Instruments } from '@/lib/gtultra/sid303';
+import { receiveGTPatternData, syncSid303LiveEnvelopes, upgradeSid303Instruments, installStandaloneSid303s } from '@/lib/gtultra/sid303';
 import { resetSid303VoiceKnobs } from '@/lib/gtultra/sid303KnobAdapter';
 import { getGTUltraASIDBridge } from './GTUltraASIDBridge';
 import { followSIDHardware } from '@/lib/sid/followSIDHardware';
@@ -62,6 +62,12 @@ export function startGTUltraEngine(): Promise<GTUltraEngine | null> {
   return starting;
 }
 
+/** Install the standalone SID 303 instruments now, or start the engine, whose bring-up installs them. */
+export function ensureStandaloneSid303s(): void {
+  if (useGTUltraStore.getState().engine) installStandaloneSid303s();
+  else void startGTUltraEngine();
+}
+
 /** Dispose the engine started by startGTUltraEngine. */
 export function stopGTUltraEngine(): void {
   generation++;
@@ -98,12 +104,14 @@ async function setup(): Promise<GTUltraEngine | null> {
       store.refreshAllOrders();
       // The user's GT Ultra instruments go in first, so the read-back below returns them
       for (const inst of useInstrumentStore.getState().instruments) {
-        if (inst.synthType === 'GTUltraSynth' && inst.gtUltra && inst.id >= 1 && inst.id <= 63) {
+        if (inst.synthType === 'GTUltraSynth' && inst.gtUltra && !inst.gtUltra.sid303 && inst.id >= 1 && inst.id <= 63) {
           gtEngine!.pushInstrument(inst.id, inst.gtUltra);
         }
       }
       store.refreshAllInstruments();
       store.refreshAllTables();
+      // Standalone SID 303s compile into their slots once the read-back has filled the store (same wait as populateInstrumentStore).
+      setTimeout(() => { if (!disposed()) installStandaloneSid303s(); }, 500);
       // Don't populate instruments here — wait for onSongLoaded when data is ready
     },
     onPosition: (() => {

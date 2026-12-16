@@ -1,4 +1,5 @@
 import type { SynthInfo } from './types';
+import { DEFAULT_GTULTRA } from '@typedefs/instrument/defaults';
 
 export const amigaSynthEntries: Record<string, SynthInfo> = {
   HivelySynth: {
@@ -280,6 +281,18 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
     bestFor: ['C64', 'SID', 'Chiptune', 'Tracker'],
     icon: 'Cpu',
     color: 'text-green-400',
+  },
+  // A variant key: the GT Ultra engine with the SID 303 set (gtUltra.sid303), usable in a song of any format.
+  Sid303: {
+    type: 'GTUltraSynth',
+    categories: ['chiptune-computer', 'bass'],
+    name: 'SID 303',
+    shortName: 'SID303',
+    description: 'TB-303 acid bass on one C64 SID voice (GoatTracker Ultra engine): slide, accent and TD-3 step flags',
+    bestFor: ['Acid', 'Bass', 'C64', 'SID'],
+    icon: 'Cpu',
+    color: 'text-green-400',
+    defaultConfig: { gtUltra: { ...DEFAULT_GTULTRA, name: 'SID 303', sid303: { flat: true } } },
   },
   SF2Synth: {
     type: 'SF2Synth',

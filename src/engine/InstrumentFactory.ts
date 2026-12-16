@@ -735,6 +735,8 @@ export class InstrumentFactory {
         const gtSynth = new GTUltraSynth();
         // No push here: the engine holds the instrument (the store pushes edits); a push per new voice wrote stale store copies over it.
         gtSynth.setInstrumentIndex(config.id);
+        // A standalone SID 303 compiles its four GT slots from gtUltra.sid303 (on demand: the engine module reads the stores).
+        if (config.gtUltra?.sid303) void import('./gtultra/startGTUltraEngine').then((m) => m.ensureStandaloneSid303s());
         instrument = gtSynth;
         break;
       }

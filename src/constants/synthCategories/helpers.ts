@@ -47,8 +47,9 @@ const AHX_INFO: Pick<SynthInfo, 'name' | 'shortName' | 'description'> = {
 };
 
 /** The synth info an instrument is shown with: its synthType's, or its variant's (Audio Sculpture on the StarTrekker AM engine, AHX on the HivelyTracker engine). */
-export function getInstrumentSynthInfo(instrument: Pick<InstrumentConfig, 'synthType' | 'startrekkerAM' | 'hively'>): SynthInfo {
+export function getInstrumentSynthInfo(instrument: Pick<InstrumentConfig, 'synthType' | 'startrekkerAM' | 'hively' | 'gtUltra'>): SynthInfo {
   const info = getSynthInfo(instrument.synthType);
+  if (instrument.synthType === 'GTUltraSynth' && instrument.gtUltra?.sid303) return SYNTH_INFO.Sid303 ?? info;
   if (instrument.synthType === 'StartrekkerAMSynth' && instrument.startrekkerAM?.variant === 'audioSculpture') return { ...info, ...AUDIO_SCULPTURE_INFO };
   if (instrument.synthType === 'HivelySynth' && instrument.hively?.format === 'AHX') return { ...info, ...AHX_INFO };
   return info;
@@ -66,8 +67,9 @@ export function catalogSynthConfig(key: SynthType): Partial<InstrumentConfig> & 
 }
 
 /** True when `instrument` is what picking catalog `key` produces (variant marker included). */
-export function catalogKeyMatches(key: SynthType, instrument: Pick<InstrumentConfig, 'synthType' | 'xrns'>): boolean {
+export function catalogKeyMatches(key: SynthType, instrument: Pick<InstrumentConfig, 'synthType' | 'xrns' | 'gtUltra'>): boolean {
   if (catalogSynthConfig(key).synthType !== instrument.synthType) return false;
+  if (SYNTH_INFO[key]?.defaultConfig?.gtUltra?.sid303 && !instrument.gtUltra?.sid303) return false;
   const variant = SYNTH_INFO[key]?.defaultConfig?.xrns?.synthType;
   return !variant || instrument.xrns?.synthType === variant;
 }
