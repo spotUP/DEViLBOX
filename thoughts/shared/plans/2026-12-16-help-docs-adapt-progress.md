@@ -193,9 +193,9 @@ Tick each doc with its commit hash.
 - [x] sidMon1/Info-SIDMonFinal.txt (sidMon1) no change: ASCII banner only
 - [x] sidMon1/SIDMonFinal.doc.txt (sidMon1) rewritten for DEViLBOX (batch 22); unverified: pattern S/X command letters in grid, sample/loop tools
 - [x] sidMon1/SidMon.doc.txt (sidMon1) rewritten for DEViLBOX (batch 22), hidden playroutine save marked not available
-- [ ] sidfactory2/SIDFactoryII-user-manual.txt (sidfactory2)
+- [x] sidfactory2/SIDFactoryII-user-manual.txt (sidfactory2) rewritten for DEViLBOX (batch 23); unverified: exporter writes only .sf2, no table editor windows
 - [x] sidmon1/a002_sidmon1.txt (sidmon1) no change: pure file spec / ripping notes (same directory as sidMon1 on case-insensitive disks)
-- [ ] sonicArranger/ReadMe.txt (sonicArranger)
+- [x] sonicArranger/ReadMe.txt (sonicArranger) no change: copyright notice and author ID list only
 - [ ] sonicArranger/SonicArrangerEng.doc.txt (sonicArranger)
 - [ ] sonicArranger/SonicArrangerGer.doc.txt (sonicArranger)
 - [ ] sonixMusicDriver/Sonix.doc.txt (sonixMusicDriver)
