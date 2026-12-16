@@ -10,6 +10,7 @@
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
+import { useTransportStore } from '@/stores/useTransportStore';
 import { DEFAULT_KWASUB, type KWasubConfig } from './kwasubParams';
 
 const toMidi = (frequency: number | string): number =>
@@ -24,6 +25,8 @@ export class KWasubSynth implements DevilboxSynth {
   private isInitialized = false;
   private disposed = false;
   private pendingNotes: Array<{ note: number; velocity: number }> = [];
+  private currentNote = 60;
+  private unsubBpm: (() => void) | null = null;
 
   private static isWorkletLoaded = false;
   private static workletLoadPromise: Promise<void> | null = null;
@@ -33,6 +36,10 @@ export class KWasubSynth implements DevilboxSynth {
   constructor(config: Partial<KWasubConfig> = {}) {
     this.output = getDevilboxAudioContext().createGain();
     this.config = { ...DEFAULT_KWASUB, ...config, params: [...(config.params ?? [])] };
+    // Host tempo drives the firmware's synced LFOs and delay: follow live changes, as DubBus/PatternScheduler do
+    this.unsubBpm = useTransportStore.subscribe((state, prev) => {
+      if (state.bpm !== prev.bpm) this.sendBpm(state.bpm);
+    });
     this._initPromise = this.initialize();
   }
 
@@ -78,6 +85,7 @@ export class KWasubSynth implements DevilboxSynth {
         this.isInitialized = true;
         const port = this._worklet?.port;
         port?.postMessage({ type: 'loadPreset', preset: this.config.preset });
+        this.sendBpm(useTransportStore.getState().bpm);
         if (this.config.params.length) port?.postMessage({ type: 'setParams', values: this.config.params });
         for (const { note, velocity } of this.pendingNotes) port?.postMessage({ type: 'noteOn', note, velocity });
         this.pendingNotes = [];
@@ -93,6 +101,22 @@ export class KWasubSynth implements DevilboxSynth {
     try {
       connectKeepalive(this._worklet, rawContext);
     } catch { /* keepalive failed */ }
+  }
+
+  private sendBpm(bpm: number): void {
+    if (this._worklet && this.isInitialized) this._worklet.port.postMessage({ type: 'setBpm', bpm });
+  }
+
+  /** value -1..1 over the firmware's 14-bit bend word (centre 8192) */
+  pitchBend(value: number): void {
+    const v14 = Math.round(8192 + Math.max(-1, Math.min(1, value)) * 8191);
+    if (this._worklet && this.isInitialized) this._worklet.port.postMessage({ type: 'pitchBend', value: v14 });
+  }
+
+  /** Tracker slides/arpeggio: bend relative to the last note (the firmware's bend range is +-2 semitones, as DX7Synth) */
+  setFrequency(hz: number): void {
+    if (hz <= 0) return;
+    this.pitchBend((12 * Math.log2(hz / (440 * Math.pow(2, (this.currentNote - 69) / 12)))) / 2);
   }
 
   applyConfig(config: Partial<KWasubConfig>): void {
@@ -114,6 +138,7 @@ export class KWasubSynth implements DevilboxSynth {
   // `time` (AudioContext seconds) travels with the note: the worklet holds a note sent ahead until its frame
   triggerAttack(frequency: number | string, time?: number, velocity?: number): this {
     const note = toMidi(frequency);
+    this.currentNote = note;
     const vel = Math.round((velocity ?? 0.8) * 127);
     if (!this.isInitialized || !this._worklet) {
       this.pendingNotes.push({ note, velocity: vel });
@@ -157,6 +182,8 @@ export class KWasubSynth implements DevilboxSynth {
 
   dispose(): void {
     this.disposed = true;
+    this.unsubBpm?.();
+    this.unsubBpm = null;
     if (this._worklet) {
       this._worklet.port.postMessage({ type: 'dispose' });
       this._worklet.disconnect();
