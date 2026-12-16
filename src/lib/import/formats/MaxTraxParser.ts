@@ -32,17 +32,15 @@ function maxTraxDisplayScoreIndex(data: MaxTraxData): number {
 }
 
 /**
- * Instrument ids of the bank: a patch is instrument patch + 1; a patch outside the bank shows the first instrument.
- * `toPatch` is the inverse for a bank instrument, null for anything else (the engine instrument, 0).
+ * Instrument ids of the bank: the bank's patches in file order become instruments 1..N (MAXTRAX-NEWSONG: ids were
+ * patch + 1, so the blank's patches 6 and 11 listed as instruments 7 and 12). A patch outside the bank shows the
+ * first instrument. `toPatch` is the inverse for a bank instrument, null for anything else (the engine instrument, 0).
  */
 function maxTraxPatchIds(data: MaxTraxData) {
-  const sampleIds = decodeMaxTraxSamples(data).map((s) => s.number + 1);
-  const firstId = sampleIds[0] ?? 1;
-  const ids = new Set(sampleIds);
+  const patches = decodeMaxTraxSamples(data).map((s) => s.number);
   return {
-    sampleIds,
-    toId: (patch: number) => (ids.has(patch + 1) ? patch + 1 : firstId),
-    toPatch: (id: number) => (ids.has(id) ? id - 1 : null),
+    toId: (patch: number) => patches.indexOf(patch) + 1 || 1,
+    toPatch: (id: number) => (id >= 1 && id <= patches.length ? patches[id - 1] : null),
   };
 }
 
@@ -144,8 +142,8 @@ export function parseMaxTraxFile(buffer: ArrayBuffer, filename: string): Tracker
   // with its first-octave PCM. Built BEFORE placing notes so cells map to valid IDs.
   const samples = decodeMaxTraxSamples(data);
   const instruments: InstrumentConfig[] = [];
-  for (const smp of samples) {
-    const id = smp.number + 1;
+  for (const [i, smp] of samples.entries()) {
+    const id = i + 1; // maxTraxPatchIds: bank order, not patch number
     const loopStart = smp.attackLen;
     const loopEnd = smp.sustainLen > 0 ? smp.attackLen + smp.sustainLen : 0;
     instruments.push(createSamplerInstrument(

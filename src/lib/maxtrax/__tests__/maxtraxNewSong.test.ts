@@ -28,6 +28,11 @@ describe('MaxTrax New Song and native export', () => {
     expect(Buffer.from(out!.data)).toEqual(readFileSync('public/data/songs/maxtrax/contraptionzack-march.mxtx'));
   });
 
+  it('the blank lists its bank instruments as 1, 2 (MAXTRAX-NEWSONG: not patch + 1 = 7, 12)', async () => {
+    const song = await open('templates/maxtrax.mxtx');
+    expect(song.instruments.filter((i) => i.type === 'sample').map((i) => i.id)).toEqual([1, 2]);
+  });
+
   it('an edited note in a real song survives export and reopen', async () => {
     const song = await open('data/songs/maxtrax/contraptionzack-march.mxtx');
     const cell = song.patterns[0].channels[0].rows.find((r) => r.note > 0 && r.note < 97)!;
@@ -97,13 +102,13 @@ describe('MaxTrax New Song and native export', () => {
     const at = score.events.findIndex((e) => e.command === 37);
     expect(patchAtEvents(score)[at]).toBe(6);
     const reopened = await parseModuleToSong(new File([new Uint8Array(out!.data)], out!.filename));
-    expect(noteCells(reopened).map((r) => r.instrument)).toEqual([7]);
+    expect(noteCells(reopened).map((r) => r.instrument)).toEqual([1]); // patch 6 = bank instrument 1;
   });
 
   it('a note shows the patch of its channel: channel n starts on patch n (max.asm InitMusic)', async () => {
     // contraptionzack-march has no program change; its notes sit on MIDI channels 6 and 11, the bank's samples 6 and 11.
     const song = await open('data/songs/maxtrax/contraptionzack-march.mxtx');
     const ids = new Set(noteCells(song).map((r) => r.instrument));
-    expect([...ids].sort((a, b) => a - b)).toEqual([7, 12]);
+    expect([...ids].sort((a, b) => a - b)).toEqual([1, 2]); // patches 6, 11 = bank instruments 1, 2;
   });
 });
