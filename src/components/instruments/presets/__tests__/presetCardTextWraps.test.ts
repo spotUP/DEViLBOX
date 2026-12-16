@@ -14,4 +14,9 @@ describe('preset card names', () => {
       expect(l).not.toContain('truncate');
     }
   });
+
+  it('stack the factory card name above its type: the Button is a row flexbox by default', () => {
+    // Side by side, a wide bitmap theme font (Topaz) pushes both past the card edge.
+    expect(src).toContain('text-left whitespace-normal flex-col min-w-0 overflow-hidden');
+  });
 });

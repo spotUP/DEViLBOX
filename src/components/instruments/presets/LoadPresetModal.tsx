@@ -591,25 +591,25 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                       onClick={() => coarsePointer ? handleLoadPreset(preset) : handleFactoryPresetClick(preset)}
                       onDoubleClick={() => handleLoadPreset(preset)}
                       className={`
-                        p-3 rounded border-2 text-left whitespace-normal transition-all group
+                        p-3 rounded border-2 text-left whitespace-normal flex-col min-w-0 overflow-hidden transition-all group
                         ${isSelected
                           ? 'bg-ft2-cursor text-ft2-bg border-ft2-cursor shadow-[0_0_20px_rgba(255,255,255,0.1)]'
                           : 'bg-ft2-header border-ft2-border hover:border-ft2-highlight hover:bg-ft2-bg'
                         }
                       `}
                     >
-                      <div className="flex items-center gap-2 mb-1">
-                        <IconComponent size={14} className={isSelected ? 'text-ft2-bg' : synthInfo.color} />
+                      <div className="flex items-center gap-2 mb-1 w-full min-w-0">
+                        <IconComponent size={14} className={`shrink-0 ${isSelected ? 'text-ft2-bg' : synthInfo.color}`} />
                         <span title={preset.name} className={`font-bold text-sm min-w-0 break-words line-clamp-2 ${isSelected ? 'text-ft2-bg' : 'text-ft2-text'}`}>
                           {preset.name}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between">
-                        <span className={`text-[10px] font-mono uppercase ${isSelected ? 'text-ft2-bg/80' : 'text-ft2-textDim'}`}>
+                      <div className="flex items-center justify-between gap-1 w-full min-w-0">
+                        <span className={`text-[10px] font-mono uppercase min-w-0 truncate ${isSelected ? 'text-ft2-bg/80' : 'text-ft2-textDim'}`}>
                           {preset.synthType}
                         </span>
                         {preset.effects && preset.effects.length > 0 && (
-                          <span className={`text-[9px] px-1.5 font-bold rounded ${isSelected ? 'bg-ft2-bg/20 text-ft2-bg' : 'bg-accent-success/20 text-accent-success'}`}>
+                          <span className={`text-[9px] px-1.5 font-bold rounded shrink-0 ${isSelected ? 'bg-ft2-bg/20 text-ft2-bg' : 'bg-accent-success/20 text-accent-success'}`}>
                             {preset.effects.length} FX
                           </span>
                         )}
@@ -646,7 +646,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                       onClick={() => coarsePointer ? handleLoadUserPreset(preset.id, preset.config) : handleUserPresetClick(preset.id, preset.config)}
                       onDoubleClick={() => handleLoadUserPreset(preset.id, preset.config)}
                       className={`
-                        p-3 rounded border-2 text-left transition-all group cursor-pointer relative
+                        p-3 rounded border-2 text-left min-w-0 overflow-hidden transition-all group cursor-pointer relative
                         ${isSelected
                           ? 'bg-accent-warning text-text-inverse border-accent-warning shadow-[0_0_20px_rgba(245,158,11,0.2)]'
                           : 'bg-ft2-header border-ft2-border hover:border-accent-warning/50 hover:bg-ft2-bg'
@@ -664,17 +664,17 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                         <Trash2 size={12} />
                       </Button>
 
-                      <div className="flex items-center gap-2 mb-1">
-                        <IconComponent size={14} className={isSelected ? 'text-text-inverse' : synthInfo.color} />
+                      <div className="flex items-center gap-2 mb-1 min-w-0">
+                        <IconComponent size={14} className={`shrink-0 ${isSelected ? 'text-text-inverse' : synthInfo.color}`} />
                         <span title={preset.name} className={`font-bold text-sm min-w-0 break-words line-clamp-2 ${isSelected ? 'text-text-inverse' : 'text-ft2-text'}`}>
                           {preset.name}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between mb-1">
-                        <span className={`text-[10px] font-mono uppercase ${isSelected ? 'text-text-inverse/70' : 'text-ft2-textDim'}`}>
+                      <div className="flex items-center justify-between gap-1 mb-1 min-w-0">
+                        <span className={`text-[10px] font-mono uppercase min-w-0 truncate ${isSelected ? 'text-text-inverse/70' : 'text-ft2-textDim'}`}>
                           {preset.synthType}
                         </span>
-                        <span className={`text-[9px] px-1.5 font-bold rounded ${isSelected ? 'bg-dark-bg/10 text-text-inverse/70' : 'bg-accent-warning/10 text-accent-warning'}`}>
+                        <span className={`text-[9px] px-1.5 font-bold rounded shrink-0 ${isSelected ? 'bg-dark-bg/10 text-text-inverse/70' : 'bg-accent-warning/10 text-accent-warning'}`}>
                           {preset.category}
                         </span>
                       </div>
