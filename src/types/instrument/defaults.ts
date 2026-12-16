@@ -323,6 +323,7 @@ export interface InstrumentConfig {
   lace?: import('../../engine/lace/LaceSynth').LaceConfig;
   tulle?: import('../../engine/tulle/TulleSynth').TulleConfig;
   fm1dub?: import('../../engine/fm1dub/fm1dubParams').Fm1DubConfig;
+  dubplate?: import('../../engine/dubplate/dubplateParams').DubplateConfig;
   fm1amb?: import('../../engine/fm1amb/fm1ambParams').Fm1AmbConfig;
   chordism?: import('../../engine/chordism/chordismParams').ChordismConfig;
   monk?: import('../../engine/monk/monkParams').MonkConfig;

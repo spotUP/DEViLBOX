@@ -188,6 +188,16 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
     icon: 'Music',
     color: 'text-accent-highlight',
   },
+  Dubplate: {
+    type: 'Dubplate',
+    categories: ['open-firmware'],
+    name: 'DUBPLATE',
+    shortName: 'DUBPLATE',
+    description: 'Dub techno engine: pad, drone bass, acid line, pluck, arpeggio and a six-piece drum kit with echo and reverb; 110 piece sounds in 11 styles',
+    bestFor: ['Dub Techno', 'Acid', 'Pads', 'Drums'],
+    icon: 'Music',
+    color: 'text-accent-highlight',
+  },
   Chordism: {
     type: 'Chordism',
     categories: ['open-firmware'],

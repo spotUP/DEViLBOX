@@ -341,10 +341,12 @@ function routeSid303Parameter(key: string, value: number): void {
  */
 function routeParamTableKnob(param: string, normalized: number, instrumentId?: number): void {
   const dot = param.indexOf('.');
-  const configKey = param.slice(0, dot) as 'fm1dub' | 'fm1amb' | 'chordism' | 'monk';
+  const configKey = param.slice(0, dot) as 'fm1dub' | 'dubplate' | 'fm1amb' | 'chordism' | 'monk';
   const field = param.slice(dot + 1);
   const ranges = configKey === 'fm1dub'
     ? import('@/engine/fm1dub/fm1dubWasm').then(m => m.loadFm1DubWasmData()).then(d => ({ index: Number(field), defs: d.params }))
+    : configKey === 'dubplate'
+    ? import('@/engine/dubplate/dubplateWasm').then(m => m.loadDubplateWasmData()).then(d => ({ index: Number(field), defs: d.params }))
     : configKey === 'fm1amb'
     ? import('@/engine/fm1amb/fm1ambWasm').then(m => m.loadFm1AmbWasmData()).then(d => ({ index: Number(field), defs: d.params }))
     : configKey === 'monk'
@@ -1072,7 +1074,7 @@ export function routeParameterToEngine(
   }
 
   // DUB-1, Chordism and Monk knobs: `fm1dub.<index>` / `chordism.<key>` / `monk.<key>` into the engine's integer param table.
-  if (param.startsWith('fm1dub.') || param.startsWith('fm1amb.') || param.startsWith('chordism.') || param.startsWith('monk.')) {
+  if (param.startsWith('fm1dub.') || param.startsWith('dubplate.') || param.startsWith('fm1amb.') || param.startsWith('chordism.') || param.startsWith('monk.')) {
     routeParamTableKnob(param, normalizedValue, instrumentId);
     return;
   }

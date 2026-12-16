@@ -44,6 +44,9 @@ export const VOLUME_NORMALIZATION_OFFSETS: Record<string, number> = {
   // Measured 2026-12-16 (fm1dub-wasm/test/fm1dub_host_test.c, 48 kHz, velocity 100, first 0.4 s): chord stab peak -11.3 / RMS -29.9 dBFS,
   // bass -16.5 / -19.6, kick and drum kit -9.5 / -20.4. +8 puts the loudest peak at -1.5 dBFS; Braids' RMS target (-16.6) would clip the kick.
   'Fm1Dub': 8,
+  // Measured 2026-12-16 (dubplate-wasm shim built natively, 48 kHz, piece HEAVY / H01, one held note): RMS pad -15.0 dBFS,
+  // bass -5.8, acid -6.0, arp -19.2, kick -17.3. -8 brings the bass and acid lines near Tulle's -16.5 RMS.
+  'Dubplate': -8,
   // Measured 2026-12-16 (fm1amb-wasm/test/fm1amb_host_test.c, 48 kHz, velocity 100, seconds 2-20 of each piece): loudest peak -1.9 dBFS
   // (Voices), others -7.6 to -10.8; RMS -12.9 to -27.6 dBFS. 0 keeps the loudest piece's peak near DUB-1's -1.5 dBFS.
   'Fm1Amb': 0,

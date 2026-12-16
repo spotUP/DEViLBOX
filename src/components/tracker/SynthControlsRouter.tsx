@@ -30,6 +30,7 @@ import { DEFAULT_TULLE } from '@engine/tulle/TulleSynth';
 import { DEFAULT_CHORDISM } from '@engine/chordism/chordismParams';
 import { DEFAULT_MONK } from '@engine/monk/monkParams';
 import { DEFAULT_FM1DUB } from '@engine/fm1dub/fm1dubParams';
+import { DEFAULT_DUBPLATE } from '@engine/dubplate/dubplateParams';
 import { DEFAULT_FM1AMB } from '@engine/fm1amb/fm1ambParams';
 import { DEFAULT_AMSYNTH } from '@engine/amsynth/AMSynthSynth';
 import { DEFAULT_RAFFO } from '@engine/raffo/RaffoSynth';
@@ -113,6 +114,9 @@ const TulleControls = lazy(() =>
 );
 const Fm1DubControls = lazy(() =>
   import('@components/instruments/controls/Fm1DubControls').then(m => ({ default: m.Fm1DubControls }))
+);
+const DubplateControls = lazy(() =>
+  import('@components/instruments/controls/DubplateControls').then(m => ({ default: m.DubplateControls }))
 );
 const Fm1AmbControls = lazy(() =>
   import('@components/instruments/controls/Fm1AmbControls').then(m => ({ default: m.Fm1AmbControls }))
@@ -425,6 +429,10 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
     if (synthType === 'Fm1Dub') {
       const cfg = { ...DEFAULT_FM1DUB, ...(instrument.fm1dub || {}) };
       return <Fm1DubControls config={cfg} onChange={(u) => onUpdate({ fm1dub: { ...cfg, ...u } })} />;
+    }
+    if (synthType === 'Dubplate') {
+      const cfg = { ...DEFAULT_DUBPLATE, ...(instrument.dubplate || {}) };
+      return <DubplateControls config={cfg} onChange={(u) => onUpdate({ dubplate: { ...cfg, ...u } })} />;
     }
     if (synthType === 'Monk') {
       const cfg = { ...DEFAULT_MONK, ...(instrument.monk || {}) };

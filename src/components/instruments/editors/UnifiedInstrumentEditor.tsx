@@ -202,6 +202,7 @@ export function getEditorMode(
   if (synthType === 'Chordism') return 'chordism';
   if (synthType === 'Monk') return 'monk';
   if (synthType === 'Fm1Dub') return 'fm1dub';
+  if (synthType === 'Dubplate') return 'dubplate';
   if (synthType === 'Fm1Amb') return 'fm1amb';
   // Zynthian synths with dedicated editors — must be above SYNTH_REGISTRY catch-all
   if (synthType === 'Monique') return 'moniqueSynth';

@@ -103,6 +103,7 @@ import {
   createChordism,
   createMonk,
   createFm1Dub,
+  createDubplate,
   createFm1Amb,
   createAmsynth,
   createRaffoSynth,
@@ -442,6 +443,9 @@ export class InstrumentFactory {
         break;
       case 'Fm1Dub':
         instrument = createFm1Dub(config);
+        break;
+      case 'Dubplate':
+        instrument = createDubplate(config);
         break;
       case 'Fm1Amb':
         instrument = createFm1Amb(config);

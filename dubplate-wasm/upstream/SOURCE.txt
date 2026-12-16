@@ -1,0 +1,10 @@
+DUBPLATE engine, vendored unchanged.
+
+Repository: https://github.com/KyleWerle/DUBPLATE (GPL-3.0-only, by Kyle Werle; see LICENSE, LICENSING.md)
+Commit: 0ca0c68d1998a89cd3c2f04946dd521c47f170bd
+Files: firmware/src/dsp/* (amb.c, amb.h and the files they include)
+
+Lineage: DUBPLATE is a fork of DARK-1 (Polystellarflow), itself after PERF-1 (deamonSLINKY), HYP-1 (RedtailWorks)
+and AMB-1 (Charles Vestal). FM engine: Melodee by Kerem Kilic (after Dexed/MSFA).
+
+DEViLBOX's wrapper is ../src/dubplate_shim.c: it includes amb.c as one translation unit; amb.c itself is not edited.

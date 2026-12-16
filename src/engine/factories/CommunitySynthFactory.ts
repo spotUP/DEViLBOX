@@ -46,6 +46,7 @@ import { TulleSynth } from '../tulle/TulleSynth';
 import { ChordismSynth } from '../chordism/ChordismSynth';
 import { MonkSynth } from '../monk/MonkSynth';
 import { Fm1DubSynth } from '../fm1dub/Fm1DubSynth';
+import { DubplateSynth } from '../dubplate/DubplateSynth';
 import { Fm1AmbSynth } from '../fm1amb/Fm1AmbSynth';
 import { AMSynthSynth } from '../amsynth/AMSynthSynth';
 import { RaffoSynthEngine } from '../raffo/RaffoSynth';
@@ -966,6 +967,13 @@ export function createMonk(config: InstrumentConfig): Tone.ToneAudioNode {
 export function createFm1Dub(config: InstrumentConfig): Tone.ToneAudioNode {
   const synth = new Fm1DubSynth(config.fm1dub || {});
   synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('Fm1Dub', config.volume));
+  return synth as unknown as Tone.ToneAudioNode;
+}
+
+/** Create a DUBPLATE voice (KyleWerle/DUBPLATE engine in WASM; its echo and reverb are its own) */
+export function createDubplate(config: InstrumentConfig): Tone.ToneAudioNode {
+  const synth = new DubplateSynth(config.dubplate || {});
+  synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('Dubplate', config.volume));
   return synth as unknown as Tone.ToneAudioNode;
 }
 
