@@ -14,6 +14,7 @@
  * interpolation (as chordism_shim.c). */
 #include <stddef.h>
 #include <string.h>
+#include <math.h>
 #include "amb.c"
 
 #define FBLK 128
@@ -169,6 +170,24 @@ static float nz_left;                            /* samples till the next sixtee
 static int chord_note = -1;                      /* the MIDI note of the stab now sounding */
 static int chord_rel;                            /* the stab released: refill fades st_env */
 
+/* A drum struck again while it still sounds: drum_fire starts the hit's attack from 0 (att = 0), a step from the old
+ * hit's level to silence, heard as a click when a tracker or the keyboard strikes the kick faster than it dies (the
+ * firmware's own sequencer never strikes a lane that soon). The new hit's attack starts at the old hit's level
+ * instead, and rises from there as before. The kick, the hats and the rim (amp x att); not the clap, whose bursts
+ * restart by design. */
+static void drum_restrike(int d, float vel)
+{
+    drum_t *v = &drum[d];
+    const float was = v->on && d <= 3 ? v->amp * v->att : 0.0f;
+    float a;
+    drum_fire(d, vel);
+    if (was <= 0.0f) return;
+    a = fm_minf(was / v->amp, 1.0f);
+    v->att = a;
+    if (d == 0 && v->mph[3] > 0.0f)              /* (the kick's Soft zone: att = smoothstep(mph[2]); its inverse) */
+        v->mph[2] = 0.5f - sinf(asinf(1.0f - 2.0f * a) / 3.0f);
+}
+
 /* a tracker note to one voice; vel 0..127 */
 void fm1dub_note_on(int voice, int note, int velocity)
 {
@@ -218,10 +237,10 @@ void fm1dub_note_on(int voice, int note, int velocity)
         break;
     case VO_KIT:                                 /* General MIDI: 36 kick, 42 shaker, 46 open hat, 37 rim, 39 clap */
         for (i = 0; i < EN_NDRUM; i++)
-            if (DRUM_GM[i] == note) { drum_fire(i, vel); break; }
+            if (DRUM_GM[i] == note) { drum_restrike(i, vel); break; }
         break;
     default:
-        if (voice >= VO_KICK && voice <= VO_CLAP) drum_fire(voice - VO_KICK, vel);
+        if (voice >= VO_KICK && voice <= VO_CLAP) drum_restrike(voice - VO_KICK, vel);
         break;
     }
 }
