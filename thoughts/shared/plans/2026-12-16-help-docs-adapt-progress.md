@@ -20,11 +20,11 @@ Tick each doc with its commit hash.
 - [x] ansiMusic/tutor.txt (ansiMusic) rewritten: PLAY.EXE editor and ANSIAUTO removed, DEViLBOX load/grid/export (channel 0 as one ESC[MF string) added, sound codes marked unconfirmed
 - [x] artOfNoise/Art Of Noise (.aon).txt (artOfNoise) no change: pure file spec, grep for menu/click/press/install/load/save found no program instructions
 - [x] chuckBiscuits/chuckBiscuits.md.txt (chuckBiscuits) no change: derived from DEViLBOX source
-- [ ] deltaMusic1/DeltaMusic.doc.txt (deltaMusic1)
-- [ ] deltaMusic2/DeltaMusicII.doc.txt (deltaMusic2)
+- [x] deltaMusic1/DeltaMusic.doc.txt (deltaMusic1) rewritten for DEViLBOX 1279d3b06f
+- [x] deltaMusic2/DeltaMusicII.doc.txt (deltaMusic2) rewritten for DEViLBOX 1279d3b06f
 - [x] digiBooster/DIGI Booster v1.6 (.digi).txt (digiBooster) no change: pure file spec, grep for menu/click/press/install/load/save found no program instructions
 - [x] digiBoosterPro/DigiBoosterPro.txt (digiBoosterPro) no change: pure file spec, grep for menu/click/press/install/load/save found no program instructions
-- [ ] digiBoosterPro/DigiBooster_E.guide.txt (digiBoosterPro)
+- [x] digiBoosterPro/DigiBooster_E.guide.txt (digiBoosterPro) rewritten for DEViLBOX 1279d3b06f
 - [ ] digitalMugician/DigitalMugician-manual-1990-OCR.txt (digitalMugician)
 - [x] digitalSonixChrome/digitalSonixChrome.md.txt (digitalSonixChrome) no change: derived from DEViLBOX source
 - [x] digitalSymphony/digital_symphony.txt (digitalSymphony) no change: pure file spec, grep for menu/click/press/install/load/save found no program instructions
