@@ -137,9 +137,11 @@ export const NewSongWizard: React.FC = () => {
  * A large choice card (steps 1 and 3). Button's base classes are single-line
  * (whitespace-nowrap) and .btn drops the border style, so the card turns
  * wrapping back on and sets border-solid for its selected outline to show.
+ * The wrap needs `!`: Tailwind emits whitespace-nowrap after whitespace-normal,
+ * so a plain whitespace-normal next to Button's base class loses.
  */
 const choiceCardClass = (active: boolean, layout: string) =>
-  `${layout} h-auto min-w-0 whitespace-normal rounded-lg border-2 border-solid transition-colors ${
+  `${layout} h-auto min-w-0 !whitespace-normal break-words rounded-lg border-2 border-solid transition-colors ${
     active
       ? 'border-accent-primary bg-accent-primary/10 text-text-primary'
       : 'border-dark-border bg-dark-bg text-text-muted hover:border-dark-borderLight hover:bg-dark-bgHover hover:text-text-primary'
