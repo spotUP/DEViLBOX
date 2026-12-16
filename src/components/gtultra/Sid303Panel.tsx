@@ -2,10 +2,13 @@
  * SID 303 — minimal knob panel over src/lib/gtultra/sid303.ts.
  * Follow-up: replace with the DB303 panel through its adapter once that refactor lands.
  */
-import React from 'react';
+import React, { useState } from 'react';
+import { HelpCircle } from 'lucide-react';
 import { Knob } from '@components/controls/Knob';
 import { tb303KnobTone } from '@components/instruments/controls/TB303ClassicKnobs';
 import { Button } from '@components/ui/Button';
+import { Modal } from '@components/ui/Modal';
+import { ModalHeader } from '@components/ui/ModalHeader';
 import { useGTUltraStore } from '@stores/useGTUltraStore';
 import { DEFAULT_SID303, createSid303, createSidDrumKit, findFreeSid303Slot, SID_DRUM_KIT_SIZE, getSid303, installSid303, setSid303Knob, sid303KnobsFromCommands, type Sid303Config, type Sid303KnobKey } from '@/lib/gtultra/sid303';
 import { CustomSelect } from '@components/common/CustomSelect';
@@ -56,6 +59,7 @@ export const Sid303Panel: React.FC<{ slot: number }> = ({ slot }) => {
   const acid = cfg.acid;
   // A mode is a starting point: it sets the 303 knobs and the acid shaping; the selector shows it while both still match.
   const acidMode = ACID_MODES.find((m) => acid && JSON.stringify(m.acid) === JSON.stringify(acid))?.name ?? '';
+  const [helpOpen, setHelpOpen] = useState(false);
   const hex = (n: number) => n.toString(16).toUpperCase().padStart(2, '0');
   // re-render when patterns change so the free-slot search stays current
   useGTUltraStore((s) => s.patternData);
@@ -92,6 +96,35 @@ export const Sid303Panel: React.FC<{ slot: number }> = ({ slot }) => {
   }
   return (
     <div className="p-4 flex flex-col gap-4">
+      <div className="flex justify-end">
+        <Button variant="ghost" size="sm" icon={<HelpCircle size={12} />} onClick={() => setHelpOpen(true)}>Help</Button>
+      </div>
+      <Modal isOpen={helpOpen} onClose={() => setHelpOpen(false)} size="lg">
+        <ModalHeader title="SID 303 Help" onClose={() => setHelpOpen(false)} />
+        <div className="p-4 flex flex-col gap-3 text-[10px] font-mono text-text-secondary leading-relaxed">
+          <div>{cfg.original
+          ? 'The gate drops half a step before each note (tempo 3 or more) and stays up into a slid note. A note typed with no instrument slides from the note before it. Gate Length is not used.'
+          : 'Off: the gate follows the Gate Length knob, and slides use the held instruments.'}</div>
+          {fish && <div className="flex flex-col gap-1">
+            <div>Devil Fish on the SID: accents get their own decay and a cutoff sweep that rises before it falls; Soft Attack slows normal notes only.</div>
+            <div>Filter Modulation moves the cutoff once per player frame (25 Hz), not at audio rate. Overdrive, Filter Tracking and Muffler are not possible on one SID voice and are left out.</div>
+          </div>}
+          {acid && <div className="flex flex-col gap-1">
+            <div>Scream on the SID: Band Pass output, a narrow pulse and a rising cutoff. Band Pass is 6 to 12 dB quieter than Low Pass; Low Pass + Band Pass keeps the bass.</div>
+            <div>A scream needs a long note: tie steps with the slide instruments. The emulated 8580 filter does not self-oscillate or overdrive, so resonance alone cannot scream.</div>
+          </div>}
+          <div className="flex flex-col gap-1">
+        <div>Instrument {hex(slot)}: normal note. {hex(slot + 1)}: accent. {hex(slot + 2)} and {hex(slot + 3)}: the same two, held for a slide into the next note.</div>
+        <div>{speedPtr > 0
+          ? `Slide: put command 3${hex(speedPtr)} on the note the slide lands on.`
+          : 'Slide is off: the speed table is full.'}</div>
+        {(cfg.accentVolume ?? 0) > 0
+          ? accentWavePtr > 0 && <div>Accent as an effect: put command 8{hex(accentWavePtr)} on a note of instrument {hex(slot)}. Accent Volume needs command 8, not A: command A only moves the filter, and a row holds one command. Command 8 runs the accent wave program, which sets the accent filter and the full sustain. Normal notes sustain lower by the knob amount. On a slide row the 3 command stays, and the accent is not heard there.</div>
+          : accentPtr > 0 && <div>Accent as an effect: put command A{hex(accentPtr)} on a note of instrument {hex(slot)}. A row holds one command: on a slide row the 3 command stays, and the accent is not heard there.</div>}
+        <div>The SID has one filter per chip: play the SID 303 on channel {voice + 1} only.</div>
+      </div>
+        </div>
+      </Modal>
       <div className="flex flex-wrap items-end gap-4">
         {KNOBS.map(([key, label]) => (
           <Knob key={key} label={fish && key === 'decay' ? 'Normal Decay' : label} size="md" min={0} max={1} value={cfg[key] ?? 0}
@@ -112,9 +145,6 @@ export const Sid303Panel: React.FC<{ slot: number }> = ({ slot }) => {
       <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono text-text-secondary">
         <Toggle label="Original 303 Gate and Slide" size="sm" value={!!cfg.original}
           onChange={(on) => { const now = getSid303(slot); if (now) installSid303(slot, { ...now.cfg, original: on || undefined }, now.voice); }} />
-        <span className="text-text-muted">{cfg.original
-          ? 'The gate drops half a step before each note (tempo 3 or more) and stays up into a slid note. A note typed with no instrument slides from the note before it. Gate Length is not used.'
-          : 'Off: the gate follows the Gate Length knob, and slides use the held instruments.'}</span>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono text-text-secondary">
         <span>Mode</span>
@@ -141,10 +171,6 @@ export const Sid303Panel: React.FC<{ slot: number }> = ({ slot }) => {
               <Button key={preset.name} size="sm" variant="default"
                 onClick={() => write({ cfg: { ...ownCfg, ...preset.knobs, devilFish: preset.devilFish }, voice })}>{preset.name}</Button>
             ))}
-          </div>
-          <div className="text-[10px] font-mono text-text-muted leading-relaxed">
-            <div>Devil Fish on the SID: accents get their own decay and a cutoff sweep that rises before it falls; Soft Attack slows normal notes only.</div>
-            <div>Filter Modulation moves the cutoff once per player frame (25 Hz), not at audio rate. Overdrive, Filter Tracking and Muffler are not possible on one SID voice and are left out.</div>
           </div>
         </>
       )}
@@ -179,22 +205,8 @@ export const Sid303Panel: React.FC<{ slot: number }> = ({ slot }) => {
             <Button size="sm" variant={acid.accentOnly ? 'primary' : 'default'} onClick={() => setAcid({ accentOnly: !acid.accentOnly })}>Rise On Accents Only</Button>
             <Button size="sm" variant={acid.sawPulse ? 'primary' : 'default'} onClick={() => setAcid({ sawPulse: !acid.sawPulse })}>Sawtooth + Pulse</Button>
           </div>
-          <div className="text-[10px] font-mono text-text-muted leading-relaxed">
-            <div>Scream on the SID: Band Pass output, a narrow pulse and a rising cutoff. Band Pass is 6 to 12 dB quieter than Low Pass; Low Pass + Band Pass keeps the bass.</div>
-            <div>A scream needs a long note: tie steps with the slide instruments. The emulated 8580 filter does not self-oscillate or overdrive, so resonance alone cannot scream.</div>
-          </div>
         </>
       )}
-      <div className="text-[10px] font-mono text-text-muted leading-relaxed">
-        <div>Instrument {hex(slot)}: normal note. {hex(slot + 1)}: accent. {hex(slot + 2)} and {hex(slot + 3)}: the same two, held for a slide into the next note.</div>
-        <div>{speedPtr > 0
-          ? `Slide: put command 3${hex(speedPtr)} on the note the slide lands on.`
-          : 'Slide is off: the speed table is full.'}</div>
-        {(cfg.accentVolume ?? 0) > 0
-          ? accentWavePtr > 0 && <div>Accent as an effect: put command 8{hex(accentWavePtr)} on a note of instrument {hex(slot)}. Accent Volume needs command 8, not A: command A only moves the filter, and a row holds one command. Command 8 runs the accent wave program, which sets the accent filter and the full sustain. Normal notes sustain lower by the knob amount. On a slide row the 3 command stays, and the accent is not heard there.</div>
-          : accentPtr > 0 && <div>Accent as an effect: put command A{hex(accentPtr)} on a note of instrument {hex(slot)}. A row holds one command: on a slide row the 3 command stays, and the accent is not heard there.</div>}
-        <div>The SID has one filter per chip: play the SID 303 on channel {voice + 1} only.</div>
-      </div>
     </div>
   );
 };
