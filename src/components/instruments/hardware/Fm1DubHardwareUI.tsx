@@ -23,48 +23,72 @@ const BUTTON_LABEL: Partial<Record<Fm1DubButton, string>> = {
   FX: 'Effects', SEL: 'Select', ENV: 'Envelope', LFO: 'LFO', EDIT: 'Edit', GLO: 'Global', HOME: 'Home', SAVE: 'Save',
   ARP: 'Arpeggio', SEQ: 'Sequence', PLAY: 'Play', REC: 'Record', 'OCT-': 'Octave Down', 'OCT+': 'Octave Up',
 };
-const ENCODERS: Array<[role: number, label: string]> = [
-  [FM1DUB_ENC.select, 'Select'], [FM1DUB_ENC.preset, 'Presets'], [FM1DUB_ENC.algorithm, 'Algorithm'],
-  [FM1DUB_ENC.k1, 'Knob 1'], [FM1DUB_ENC.k2, 'Knob 2'], [FM1DUB_ENC.k3, 'Knob 3'], [FM1DUB_ENC.k4, 'Knob 4'],
+// upstream web/emu/index.html: the panel is an SVG picture in a 1000 x 640 box, its colours the FM-1's own.
+// MASTER is left out: the sound is the fm1dub engine's, its level the instrument's volume.
+const BODY = '#3a3d42', TRAY = '#26282c', KEY_W = '#d9dadc', KEY_B = '#c9cacd', KNOB = '#1f2124', BTNC = '#2e3135', LABEL = '#e8e8ea';
+const LIT = '#f28a5a', LIT_TEXT = '#2a140a', LATCHED = '#6fc3ff', LIT_KEY_W = '#f6b48e', LIT_KEY_B = '#4cc3b6';
+const FONT = "'Barlow Semi Condensed', 'Arial Narrow', Arial, sans-serif";
+interface Box { x: number; y: number; w: number; h: number }
+interface KnobDef { role: number; label: string; name: string; x: number; y: number; r: number }
+const KNOBS: KnobDef[] = [
+  { role: FM1DUB_ENC.select, label: 'SELECT', name: 'Select', x: 215, y: 100, r: 24 },
+  { role: FM1DUB_ENC.preset, label: 'PRESETS', name: 'Presets', x: 105, y: 205, r: 24 },
+  { role: FM1DUB_ENC.algorithm, label: 'ALGORITHM', name: 'Algorithm', x: 215, y: 205, r: 24 },
+  ...[FM1DUB_ENC.k1, FM1DUB_ENC.k2, FM1DUB_ENC.k3, FM1DUB_ENC.k4].map((role, i) => (
+    { role, label: `KNOB${i + 1}`, name: `Knob ${i + 1}`, x: 610 + i * 104, y: 100, r: 22 })),
 ];
-// upstream keybed: key i is pitch class (5+i)%12; white keys by index, black keys after a white one
+const BUTTONS: Array<{ b: Fm1DubButton; box: Box; two?: string }> = [
+  { b: 'OCT-', box: { x: 72, y: 268, w: 82, h: 38 } }, { b: 'OCT+', box: { x: 170, y: 268, w: 82, h: 38 } },
+  ...ROW1.map((b, i) => ({ b, box: { x: 582 + i * 63, y: 174, w: 54, h: 48 } })),
+  ...ROW2.map((b, i) => ({ b, box: { x: 582 + i * 63, y: 236, w: 54, h: 48 }, two: b === 'PLAY' ? 'STOP' : undefined })),
+];
+// upstream keybed: key i is pitch class (5+i)%12; 16 white keys in a row, the black ones in a row above
 const WHITE_K = [0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26];
 const BLACK_K = [1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25];
 const BLACK_AFTER = [0, 1, 2, 4, 5, 7, 8, 9, 11, 12, 14];
+const KEYBED: Box = { x: 36, y: 340, w: 928, h: 270 };
+const PITCH = (KEYBED.w - 24) / 16, KW = PITCH * 0.78;
+const KEYS: Array<{ k: number; white: boolean; box: Box }> = [
+  ...WHITE_K.map((k, i) => ({ k, white: true, box: { x: KEYBED.x + 12 + i * PITCH + (PITCH - KW) / 2, y: KEYBED.y + KEYBED.h * 0.43, w: KW, h: KEYBED.h * 0.52 } })),
+  ...BLACK_K.map((k, i) => ({ k, white: false, box: { x: KEYBED.x + 12 + (BLACK_AFTER[i] + 1) * PITCH - KW / 2, y: KEYBED.y + KEYBED.h * 0.06, w: KW, h: KEYBED.h * 0.33 } })),
+];
 const DRAG_PX = 7;   // upstream: 7 px of drag a detent
 
 const bit = (b: Fm1DubButton) => 1 << FM1DUB_BUTTONS.indexOf(b);
+/** a key face's fill: upstream's .lit .keyface colours, from the firmware's lights only (no pointer needed) */
+export const fm1DubKeyFill = (white: boolean, lit: boolean) => (lit ? (white ? LIT_KEY_W : LIT_KEY_B) : (white ? KEY_W : KEY_B));
+/** an HTML hit target over a part of the SVG picture, in percent of the 1000 x 640 box */
+const at = (b: Box): React.CSSProperties => ({ left: `${b.x / 10}%`, top: `${b.y / 6.4}%`, width: `${b.w / 10}%`, height: `${b.h / 6.4}%` });
+const SvgText: React.FC<{ x: number; y: number; size: number; fill?: string; children: string }> = ({ x, y, size, fill = LABEL, children }) => (
+  <text x={x} y={y} textAnchor="middle" fontFamily={FONT} fontSize={size} fontWeight={600} fill={fill} letterSpacing=".05em" pointerEvents="none">{children}</text>
+);
 
-/** a relative encoder: drag, wheel or arrows turn it by detents */
-const Encoder: React.FC<{ label: string; onTurn: (n: number) => void }> = ({ label, onTurn }) => {
-  const [angle, setAngle] = useState(0);
-  const turn = useCallback((n: number) => { if (n) { onTurn(n); setAngle(a => a + 18 * n); } }, [onTurn]);
+/** a relative encoder's touch target: drag, wheel or arrows turn it by detents */
+const EncoderHit: React.FC<{ def: KnobDef; onTurn: (n: number) => void }> = ({ def, onTurn }) => {
   const onPointerDown = (e: React.PointerEvent) => {
+    e.preventDefault();
     let last = e.clientY;
     const move = (ev: PointerEvent) => {
       const n = Math.trunc((last - ev.clientY) / DRAG_PX);
-      if (n) { last -= n * DRAG_PX; turn(n); }
+      if (n) { last -= n * DRAG_PX; onTurn(n); }
     };
     const up = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); };
     document.addEventListener('pointermove', move);
     document.addEventListener('pointerup', up);
   };
+  const r = def.r + 14;
   return (
-    <div className="flex flex-col items-center gap-1">
-      <div
-        role="slider" aria-label={label} tabIndex={0}
-        className="w-10 h-10 rounded-full bg-dark-bgTertiary border border-dark-borderLight cursor-ns-resize focus:outline-none focus:ring-1 focus:ring-accent-primary relative"
-        onPointerDown={onPointerDown}
-        onWheel={(e) => turn(Math.abs(e.deltaY) >= 50 ? -Math.sign(e.deltaY) : 0)}
-        onKeyDown={(e) => {
-          const n = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5 }[e.key];
-          if (n) { e.preventDefault(); turn(n); }
-        }}
-      >
-        <span className="absolute left-1/2 top-1 w-0.5 h-3 bg-accent-primary origin-[50%_16px]" style={{ transform: `translateX(-50%) rotate(${angle}deg)` }} />
-      </div>
-      <span className="text-[10px] font-mono text-text-secondary">{label}</span>
-    </div>
+    <div
+      role="slider" aria-label={def.name} tabIndex={0}
+      className="absolute rounded-full cursor-ns-resize touch-none focus:outline-none focus-visible:ring-1 focus-visible:ring-accent-primary"
+      style={at({ x: def.x - r, y: def.y - r, w: 2 * r, h: 2 * r })}
+      onPointerDown={onPointerDown}
+      onWheel={(e) => { if (Math.abs(e.deltaY) >= 50) onTurn(-Math.sign(e.deltaY)); }}
+      onKeyDown={(e) => {
+        const n = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5 }[e.key];
+        if (n) { e.preventDefault(); onTurn(n); }
+      }}
+    />
   );
 };
 
@@ -75,6 +99,8 @@ export const Fm1DubHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrume
   const latchedRef = useRef(0);
   const keysRef = useRef(0);
   const [lit, setLit] = useState({ buttons: 0, keys: 0 });
+  const [held, setHeld] = useState({ buttons: 0, latched: 0, keys: 0 });
+  const [angles, setAngles] = useState<number[]>(() => KNOBS.map(() => 0));
   const [cpu, setCpu] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [sets, setSets] = useState<Fm1DubReadySet[]>([]);
@@ -129,15 +155,24 @@ export const Fm1DubHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrume
     return () => { alive = false; cancelAnimationFrame(raf); uiRef.current = null; };
   }, [pushStore, writeStore]);
 
-  const sendButtons = () => uiRef.current?.buttons(heldRef.current | latchedRef.current);
+  const sendButtons = () => {
+    uiRef.current?.buttons(heldRef.current | latchedRef.current);
+    setHeld(h => ({ ...h, buttons: heldRef.current, latched: latchedRef.current }));
+  };
   const buttonDown = (b: Fm1DubButton, e: React.PointerEvent) => {
     if (e.shiftKey || e.button === 2) latchedRef.current ^= bit(b);   // upstream: shift- or right-click latches
     else heldRef.current |= bit(b);
     sendButtons();
   };
-  const buttonUp = (b: Fm1DubButton) => { heldRef.current &= ~bit(b); sendButtons(); };
-  const keyDown = (k: number) => { keysRef.current |= 1 << k; uiRef.current?.keys(keysRef.current); };
-  const keyUp = (k: number) => { keysRef.current &= ~(1 << k); uiRef.current?.keys(keysRef.current); };
+  const buttonUp = (b: Fm1DubButton) => { if (heldRef.current & bit(b)) { heldRef.current &= ~bit(b); sendButtons(); } };
+  const sendKeys = () => { uiRef.current?.keys(keysRef.current); setHeld(h => ({ ...h, keys: keysRef.current })); };
+  const keyDown = (k: number) => { keysRef.current |= 1 << k; sendKeys(); };
+  const keyUp = (k: number) => { if (keysRef.current & (1 << k)) { keysRef.current &= ~(1 << k); sendKeys(); } };
+  const turn = (i: number, n: number) => {
+    if (!n) return;
+    uiRef.current?.enc(KNOBS[i].role, n);
+    setAngles(a => a.map((v, j) => (j === i ? (v + n * 18) % 360 : v)));
+  };
 
   const loadSet = () => {
     const ui = uiRef.current;
@@ -157,50 +192,70 @@ export const Fm1DubHardwareUI: React.FC<{ instrumentId?: number }> = ({ instrume
     ui.changed();
   };
 
-  const panelButton = (b: Fm1DubButton) => (
-    <Button
-      key={b} variant={lit.buttons & bit(b) ? 'primary' : 'default'} aria-pressed={!!(lit.buttons & bit(b))}
-      className="w-16 h-10 text-[10px] font-mono"
-      onPointerDown={(e: React.PointerEvent) => buttonDown(b, e)} onPointerUp={() => buttonUp(b)} onPointerLeave={() => buttonUp(b)}
-      onContextMenu={(e: React.MouseEvent) => e.preventDefault()}
-    >{BUTTON_LABEL[b]}</Button>
-  );
-
   if (error) return <div className="p-4 text-[10px] font-mono text-accent-error">DUB-1 screen did not start: {error}</div>;
 
   return (
     <div className="flex flex-wrap gap-4 p-3 bg-dark-bg text-text-primary">
-      <div className="flex flex-col gap-3 p-4 rounded-2xl bg-dark-bgSecondary border border-dark-border">
-        <div className="flex gap-6 items-start">
-          <div className="grid grid-cols-2 gap-3">
-            {ENCODERS.slice(0, 3).map(([role, label]) => <Encoder key={label} label={label} onTurn={n => uiRef.current?.enc(role, n)} />)}
-          </div>
+      <div className="flex flex-col gap-2 flex-1 min-w-[520px] max-w-[1040px]">
+        <div className="relative w-full select-none" style={{ aspectRatio: '1000 / 640' }}>
+          <svg viewBox="0 0 1000 640" aria-hidden="true" focusable="false" className="absolute inset-0 w-full h-full pointer-events-none">
+            <rect x={4} y={4} width={992} height={632} rx={44} fill={BODY} />
+            {KNOBS.map((k, i) => (
+              <g key={k.label}>
+                <circle cx={k.x} cy={k.y} r={k.r + 5} fill={TRAY} />
+                <circle cx={k.x} cy={k.y} r={k.r} fill={KNOB} stroke="#44474c" strokeWidth={2} />
+                <line x1={k.x} y1={k.y - k.r + 5} x2={k.x} y2={k.y - k.r + 15} stroke={LABEL} strokeWidth={3} strokeLinecap="round"
+                  transform={`rotate(${angles[i]} ${k.x} ${k.y})`} />
+                <SvgText x={k.x} y={k.y - k.r - 12} size={17}>{k.label}</SvgText>
+              </g>
+            ))}
+            <rect x={58} y={258} width={210} height={58} rx={14} fill={TRAY} />
+            <rect x={300} y={44} width={236} height={236} rx={26} fill="#111214" />
+            <rect x={568} y={160} width={400} height={140} rx={18} fill={TRAY} />
+            {BUTTONS.map(({ b, box, two }) => {
+              const on = !!(lit.buttons & bit(b)), isHeld = !!(held.buttons & bit(b)), isLatched = !!(held.latched & bit(b));
+              const ink = on ? LIT_TEXT : LABEL;
+              return (
+                <g key={b}>
+                  <rect x={box.x} y={box.y} width={box.w} height={box.h} rx={9} fill={on ? LIT : BTNC}
+                    stroke={isLatched ? LATCHED : isHeld ? LIT : '#4a4d52'} strokeWidth={isLatched || isHeld ? 3 : 1.5} />
+                  {two
+                    ? <><SvgText x={box.x + box.w / 2} y={box.y + box.h / 2 - 1} size={12} fill={ink}>{b}</SvgText>
+                        <SvgText x={box.x + box.w / 2} y={box.y + box.h / 2 + 12} size={12} fill={ink}>{two}</SvgText></>
+                    : <SvgText x={box.x + box.w / 2} y={box.y + box.h / 2 + 5} size={15} fill={ink}>{b}</SvgText>}
+                </g>
+              );
+            })}
+            <rect x={KEYBED.x} y={KEYBED.y} width={KEYBED.w} height={KEYBED.h} rx={18} fill={TRAY} />
+            {KEYS.map(({ k, white, box }) => (
+              <rect key={k} data-testid={`fm1dub-key-${k}`} x={box.x} y={box.y} width={box.w} height={box.h} rx={KW / 2}
+                fill={fm1DubKeyFill(white, !!(lit.keys & (1 << k)))}
+                stroke={held.keys & (1 << k) ? LIT : 'none'} strokeWidth={3} />
+            ))}
+          </svg>
           <canvas
             ref={canvasRef} width={FM1DUB_SCREEN} height={FM1DUB_SCREEN} data-testid="fm1dub-screen"
             aria-label="The FM-1's screen: the DUB-1 firmware's own pages."
-            className="border border-dark-borderLight rounded" style={{ imageRendering: 'pixelated' }}
+            className="absolute rounded-sm" style={{ left: '31.8%', top: '9.6875%', width: '20%', height: '31.25%', imageRendering: 'pixelated', background: '#000' }}
           />
-          <div className="flex flex-col gap-3">
-            <div className="flex gap-3">
-              {ENCODERS.slice(3).map(([role, label]) => <Encoder key={label} label={label} onTurn={n => uiRef.current?.enc(role, n)} />)}
-            </div>
-            <div className="grid grid-cols-6 gap-1 p-2 rounded bg-dark-bgTertiary">{ROW1.map(panelButton)}{ROW2.map(panelButton)}</div>
-            <div className="flex gap-1">{panelButton('OCT-')}{panelButton('OCT+')}</div>
+          {KNOBS.map((k, i) => <EncoderHit key={k.label} def={k} onTurn={n => turn(i, n)} />)}
+          {BUTTONS.map(({ b, box }) => (
+            <div
+              key={b} role="button" tabIndex={0} aria-label={BUTTON_LABEL[b]} aria-pressed={!!(lit.buttons & bit(b))}
+              className="absolute rounded-xl cursor-pointer touch-none focus:outline-none focus-visible:ring-1 focus-visible:ring-accent-primary" style={at(box)}
+              onPointerDown={(e) => buttonDown(b, e)} onPointerUp={() => buttonUp(b)} onPointerLeave={() => buttonUp(b)}
+              onContextMenu={(e) => e.preventDefault()}
+            />
+          ))}
+          <div role="group" aria-label="Keys">
+            {KEYS.map(({ k, box }) => (
+              <div
+                key={k} role="button" aria-label={`Key ${k + 1}`} aria-pressed={!!(lit.keys & (1 << k))}
+                className="absolute rounded-xl cursor-pointer touch-none" style={at(box)}
+                onPointerDown={() => keyDown(k)} onPointerUp={() => keyUp(k)} onPointerLeave={() => keyUp(k)}
+              />
+            ))}
           </div>
-        </div>
-        <div className="relative h-24 select-none" aria-label="Keys">
-          {WHITE_K.map((k, i) => (
-            <div key={k} role="button" aria-label={`Key ${k + 1}`} aria-pressed={!!(lit.keys & (1 << k))}
-              className={`absolute top-0 h-24 border border-dark-border rounded-b ${lit.keys & (1 << k) ? 'bg-accent-primary/40' : 'bg-text-primary'}`}
-              style={{ left: `${(i * 100) / 16}%`, width: `${100 / 16}%` }}
-              onPointerDown={() => keyDown(k)} onPointerUp={() => keyUp(k)} onPointerLeave={() => keyUp(k)} />
-          ))}
-          {BLACK_K.map((k, i) => (
-            <div key={k} role="button" aria-label={`Key ${k + 1}`} aria-pressed={!!(lit.keys & (1 << k))}
-              className={`absolute top-0 h-14 z-10 rounded-b ${lit.keys & (1 << k) ? 'bg-accent-primary' : 'bg-dark-bg'}`}
-              style={{ left: `${((BLACK_AFTER[i] + 0.68) * 100) / 16}%`, width: `${(0.64 * 100) / 16}%` }}
-              onPointerDown={() => keyDown(k)} onPointerUp={() => keyUp(k)} onPointerLeave={() => keyUp(k)} />
-          ))}
         </div>
         <div className="flex items-center gap-3 text-[10px] font-mono text-text-secondary">
           <span>DUB-1 uses {cpu}% of this computer&apos;s time</span>
