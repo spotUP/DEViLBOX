@@ -35,18 +35,18 @@ Tick each doc with its commit hash.
 - [x] dtm_pt/digital-tracker.txt (dtm_pt) no change: pure file spec, grep for menu/click/press/install found no program instructions
 - [x] earAche/EarAche.doc.txt (earAche) rewritten for DEViLBOX
 - [x] earAche/EarAcheTips.doc.txt (earAche) rewritten for DEViLBOX
-- [ ] faceTheMusic/INHALT.txt (faceTheMusic)
-- [ ] faceTheMusic/NEUHEITEN.txt (faceTheMusic)
+- [x] faceTheMusic/INHALT.txt (faceTheMusic) no change: registration card, MAXON support address and copyright only, no UI content
+- [x] faceTheMusic/NEUHEITEN.txt (faceTheMusic) rewritten for DEViLBOX (PlayFTM and disks not available, SEL effects skipped by parser) 7b94a8ef36
 - [x] far/Farandole Composer (.far).txt (far) no change: pure file spec, grep for menu/click/press/install/load/save found no program instructions
 - [x] fcBsi/FutureComposerBSI.readme.txt (fcBsi) rewritten (shell startup removed, DEViLBOX load/export) 38b0580183
 - [x] forgottenWorlds/forgottenWorlds.md.txt (forgottenWorlds) no change: derived from DEViLBOX source
 - [x] format669/Composer 669 (.669).txt (format669) pure format spec kept, DEViLBOX intro added 38b0580183
-- [ ] fredEditor/FredEditor.doc.txt (fredEditor)
+- [x] fredEditor/FredEditor.doc.txt (fredEditor) rewritten for DEViLBOX (menus and hotkeys not available, instrument tabs mapped) 7b94a8ef36
 - [x] fredEditor/README.TXT (fredEditor) rewritten (jump table kept, assembler usage marked not part of DEViLBOX)
-- [ ] furnace/1-intro_README.md.txt (furnace)
-- [ ] furnace/1-intro_concepts.md.txt (furnace)
+- [x] furnace/1-intro_README.md.txt (furnace) rewritten for DEViLBOX (hosts Furnace engine, own windows not exposed) 7b94a8ef36
+- [x] furnace/1-intro_concepts.md.txt (furnace) rewritten for DEViLBOX (order matrix, toolbar speed and Hz) 7b94a8ef36
 - [ ] furnace/1-intro_faq.md.txt (furnace)
-- [ ] furnace/1-intro_glossary.md.txt (furnace)
+- [x] furnace/1-intro_glossary.md.txt (furnace) no change: chip and audio terminology only, no program instructions
 - [ ] furnace/1-intro_quickstart.md.txt (furnace)
 - [ ] furnace/2-interface_README.md.txt (furnace)
 - [ ] furnace/2-interface_components.md.txt (furnace)
