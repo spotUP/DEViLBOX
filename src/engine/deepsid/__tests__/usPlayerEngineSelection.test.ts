@@ -20,6 +20,7 @@ describe('USBSID-Player engine', () => {
 
   it('follows the SID Hardware Output transport', () => {
     expect(usPlayerEmulatorFor('webusb')).toBe('usplayer');
+    expect(usPlayerEmulatorFor('webusb', 'webserial')).toBe('usplayer-serial');
     expect(usPlayerEmulatorFor('asid')).toBe('usplayer-asid');
     expect(usPlayerEmulatorFor('off')).toBe('usplayer-audio');
   });

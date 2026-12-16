@@ -6,13 +6,15 @@
  * this class only maps the C64SIDEngine engine interface onto USPlayerAdapter.
  *
  * The SID Hardware Output transport picks where the player writes:
- *   webusb    -> USBSID-Pico over WebUSB (their driver, falls back to WebSerial)
+ *   webusb    -> USBSID-Pico over the chosen USB transport (WebUSB or Web Serial)
  *   asid      -> ASID over Web MIDI
  *   off       -> software reSIDfp in an AudioWorklet
  */
 
 import { getSIDHardwareManager } from '@/lib/sid/SIDHardwareManager';
 import { getASIDDeviceManager } from '@lib/sid/ASIDDeviceManager';
+import { getUSBTransportKind } from '@lib/sid/USBSIDPico';
+import type { USBTransportKind } from '@lib/sid/USBSIDTransport';
 import type { C64SIDMetadata } from '../../C64SIDEngine';
 
 export type USPlayerEmulator = 'usplayer' | 'usplayer-serial' | 'usplayer-asid' | 'usplayer-audio';
@@ -21,9 +23,9 @@ export type SIDHardwareTransport = 'off' | 'asid' | 'webusb';
 const ADAPTER_URL = '/usbsid-player/usplayer-adapter.js';
 
 /** Map the SID Hardware Output transport onto a USPlayerAdapter emulator id. */
-export function usPlayerEmulatorFor(mode: SIDHardwareTransport): USPlayerEmulator {
+export function usPlayerEmulatorFor(mode: SIDHardwareTransport, usbKind: USBTransportKind = 'webusb'): USPlayerEmulator {
   switch (mode) {
-    case 'webusb': return 'usplayer';
+    case 'webusb': return usbKind === 'webserial' ? 'usplayer-serial' : 'usplayer';
     case 'asid': return 'usplayer-asid';
     default: return 'usplayer-audio';
   }
@@ -90,7 +92,7 @@ export class USPlayerEngine {
     // Our WebUSB bridge and their driver cannot both claim the board's interface.
     // Awaited: close() must release the interface before their driver claims it.
     if (this.config.mode === 'webusb') await getSIDHardwareManager().deactivate();
-    this.adapter = new mod.USPlayerAdapter(usPlayerEmulatorFor(this.config.mode));
+    this.adapter = new mod.USPlayerAdapter(usPlayerEmulatorFor(this.config.mode, getUSBTransportKind()));
     this.adapter.setHost({
       log: (line) => console.log('[USBSID-Player]', line),
       status: (line) => console.log('[USBSID-Player] status:', line),
