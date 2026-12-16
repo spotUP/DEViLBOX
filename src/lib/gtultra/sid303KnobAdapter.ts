@@ -186,6 +186,14 @@ export async function setSid303ChipEngine(chip: GTChipEngine): Promise<void> {
 }
 
 const PASS_BAND_MIX: Record<AcidPassBand, number> = { low: 0, lowBand: 0.5, band: 1 };
+/**
+ * The DB303 panel's Decay / Normal Decay / Accent Decay knobs (and the DB303 presets) use 200 * 10^v ms; a SID 303 set
+ * uses sid303DecayMs = 20 * 100^v ms. Same milliseconds at set = (1 + panel) / 2. Without this a preset's 0.057
+ * Accent Decay (228 ms) played as 26 ms and its Decay as a third of its time, so notes sounded cut off.
+ * shortcut: set values under 0.5 (20..200 ms, below the panel's range) show as panel 0.
+ */
+export const panelDecayToSid303 = (v: number) => (1 + v) / 2;
+export const sid303DecayToPanel = (v: number) => Math.max(0, 2 * v - 1);
 const passBandOf = (mix: number): AcidPassBand => (mix < 1 / 3 ? 'low' : mix < 2 / 3 ? 'lowBand' : 'band');
 
 /**
@@ -199,11 +207,11 @@ export function sid303VoicePanelConfig(k: Sid303VoiceKnobs, set?: Sid303Config):
   return {
     ...base,
     oscillator: { ...base.oscillator, waveformBlend: set.waveform === 'square' ? 1 : 0, pulseWidth: 1 - acid.pulseWidth },
-    filterEnvelope: { ...base.filterEnvelope, envMod: set.envMod, decay: set.decay },
+    filterEnvelope: { ...base.filterEnvelope, envMod: set.envMod, decay: sid303DecayToPanel(set.decay) },
     accent: { ...base.accent, amount: set.accent },
     slide: { ...base.slide, time: set.slideTime },
     devilFish: {
-      ...DEFAULT_TB303.devilFish, normalDecay: set.decay, accentDecay: df.accentDecay, softAttack: df.softAttack, filterFmDepth: df.filterFm,
+      ...DEFAULT_TB303.devilFish, normalDecay: sid303DecayToPanel(set.decay), accentDecay: sid303DecayToPanel(df.accentDecay), softAttack: df.softAttack, filterFmDepth: df.filterFm,
       lpBpMix: PASS_BAND_MIX[acid.passBand], accentSweepEnabled: df.accentSweep > 0, sweepSpeed: df.sweepSpeed,
       filterTracking: set.filterTracking ?? 0, filterInputDrive: set.filterInputDrive ?? 0,
       enabled: !!set.devilFish, accentSoftAttack: df.accentSoftAttack ?? 0.5,
@@ -237,7 +245,7 @@ function setEdits(cur: TB303Config, u: Partial<TB303Config>): SetEdit[] {
   if (changed(fe?.envMod, cur.filterEnvelope.envMod)) out.push({ knob: 'envMod', value: fe.envMod });
   // Decay sends filterEnvelope.decay and devilFish.normalDecay together; Normal Decay is the same knob on a 303.
   const decay = changed(fe?.decay, cur.filterEnvelope.decay) ? fe.decay : changed(df?.normalDecay, curDf?.normalDecay) ? df.normalDecay : undefined;
-  if (decay !== undefined) out.push({ knob: 'decay', value: decay });
+  if (decay !== undefined) out.push({ knob: 'decay', value: panelDecayToSid303(decay) });
   if (changed(u.accent?.amount, cur.accent.amount)) out.push({ knob: 'accent', value: u.accent.amount });
   if (changed(u.slide?.time, cur.slide?.time)) out.push({ knob: 'slideTime', value: u.slide.time });
   const blend = u.oscillator?.waveformBlend;
@@ -246,7 +254,7 @@ function setEdits(cur: TB303Config, u: Partial<TB303Config>): SetEdit[] {
   if (changed(df?.lpBpMix, curDf?.lpBpMix)) acid({ passBand: passBandOf(df.lpBpMix) });
   if (changed(df?.filterFmDepth, curDf?.filterFmDepth)) fish({ filterFm: df.filterFmDepth });
   if (changed(df?.softAttack, curDf?.softAttack)) fish({ softAttack: df.softAttack });
-  if (changed(df?.accentDecay, curDf?.accentDecay)) fish({ accentDecay: df.accentDecay });
+  if (changed(df?.accentDecay, curDf?.accentDecay)) fish({ accentDecay: panelDecayToSid303(df.accentDecay) });
   if (changed(df?.accentSoftAttack, curDf?.accentSoftAttack)) fish({ accentSoftAttack: df.accentSoftAttack });
   if (changed(df?.accentSweepEnabled, curDf?.accentSweepEnabled)) {
     const on = df.accentSweepEnabled;
