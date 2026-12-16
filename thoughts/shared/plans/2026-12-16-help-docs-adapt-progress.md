@@ -69,16 +69,16 @@ Tick each doc with its commit hash.
 - [x] gdm/General Digital Music (.gdm).txt (gdm) no change: pure file spec, grep for menu/click/press/install found no program instructions
 - [x] glueMon/glueMon.md.txt (glueMon) no change: derived from DEViLBOX source
 - [x] gmc/Formats.guide.txt (gmc) no change: pure file spec, grep for menu/click/press/install found no program instructions
-- [ ] graoumfTracker2_gt2/Graoumf Tracker (.gt2, .gtk).txt (graoumfTracker2_gt2)
-- [ ] graoumfTracker2_gt2/graoumf-effects.txt (graoumfTracker2_gt2)
-- [ ] graoumfTracker2_gt2/graoumf.txt (graoumfTracker2_gt2)
-- [ ] graoumfTracker2_gtk4/Graoumf Tracker (.gt2, .gtk).txt (graoumfTracker2_gtk4)
-- [ ] graoumfTracker2_gtk4/graoumf-effects.txt (graoumfTracker2_gtk4)
-- [ ] graoumfTracker2_gtk4/graoumf.txt (graoumfTracker2_gtk4)
-- [ ] graoumfTracker2_gtk5/Graoumf Tracker (.gt2, .gtk).txt (graoumfTracker2_gtk5)
-- [ ] graoumfTracker2_gtk5/graoumf-effects.txt (graoumfTracker2_gtk5)
-- [ ] graoumfTracker2_gtk5/graoumf.txt (graoumfTracker2_gtk5)
-- [ ] hippelCoSo/a004_hippelcoso.txt (hippelCoSo)
+- [x] graoumfTracker2_gt2/Graoumf Tracker (.gt2, .gtk).txt (graoumfTracker2_gt2) no change: pure file spec / effect reference, grep for menu/click/press/install found no program instructions
+- [x] graoumfTracker2_gt2/graoumf-effects.txt (graoumfTracker2_gt2) no change: pure file spec / effect reference, grep for menu/click/press/install found no program instructions
+- [x] graoumfTracker2_gt2/graoumf.txt (graoumfTracker2_gt2) no change: pure file spec / effect reference, grep for menu/click/press/install found no program instructions
+- [x] graoumfTracker2_gtk4/Graoumf Tracker (.gt2, .gtk).txt (graoumfTracker2_gtk4) no change: pure file spec / effect reference, grep for menu/click/press/install found no program instructions
+- [x] graoumfTracker2_gtk4/graoumf-effects.txt (graoumfTracker2_gtk4) no change: pure file spec / effect reference, grep for menu/click/press/install found no program instructions
+- [x] graoumfTracker2_gtk4/graoumf.txt (graoumfTracker2_gtk4) no change: pure file spec / effect reference, grep for menu/click/press/install found no program instructions
+- [x] graoumfTracker2_gtk5/Graoumf Tracker (.gt2, .gtk).txt (graoumfTracker2_gtk5) no change: pure file spec / effect reference, grep for menu/click/press/install found no program instructions
+- [x] graoumfTracker2_gtk5/graoumf-effects.txt (graoumfTracker2_gtk5) no change: pure file spec / effect reference, grep for menu/click/press/install found no program instructions
+- [x] graoumfTracker2_gtk5/graoumf.txt (graoumfTracker2_gtk5) no change: pure file spec / effect reference, grep for menu/click/press/install found no program instructions
+- [x] hippelCoSo/a004_hippelcoso.txt (hippelCoSo) no change: pure file spec, grep for menu/click/press/install found no program instructions
 - [ ] hivelyAHX/Abyss' Highest eXperience (.ahx).txt (hivelyAHX)
 - [ ] hivelyAHX/commandref.html.txt (hivelyAHX)
 - [ ] hivelyAHX/getstarted.html.txt (hivelyAHX)
