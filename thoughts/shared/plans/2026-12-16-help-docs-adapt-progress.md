@@ -197,7 +197,7 @@ Tick each doc with its commit hash.
 - [x] sidmon1/a002_sidmon1.txt (sidmon1) no change: pure file spec / ripping notes (same directory as sidMon1 on case-insensitive disks)
 - [x] sonicArranger/ReadMe.txt (sonicArranger) no change: copyright notice and author ID list only
 - [x] sonicArranger/SonicArrangerEng.doc.txt (sonicArranger) rewritten 78781 -> 17851 bytes
-- [ ] sonicArranger/SonicArrangerGer.doc.txt (sonicArranger)
+- [x] sonicArranger/SonicArrangerGer.doc.txt (sonicArranger) rewritten 92692 -> 19600 bytes (approx)
 - [ ] sonixMusicDriver/Sonix.doc.txt (sonixMusicDriver)
 - [ ] soundFactory/Kurzinfo.doc.txt (soundFactory)
 - [ ] soundFactory/snr.doc.txt (soundFactory)
