@@ -345,9 +345,10 @@ export function reportEnginePosition(
   songPos?: number,
   channelRows?: number[],
   channelPositions?: number[],
+  channelRowsAt?: (nowMs: number) => number[],
 ): void {
   if (!_runningEngineKeys.has(key)) return;
-  useWasmPositionStore.getState().setPosition(row, songPos, channelRows, channelPositions);
+  useWasmPositionStore.getState().setPosition(row, songPos, channelRows, channelPositions, channelRowsAt);
   _engineRowListener?.(row, songPos);
 }
 
@@ -832,10 +833,18 @@ export async function startNativeEngines(
         // cell at that offset. Layout and step list are read live: a matrix edit re-projects them.
         if (desc.key === 'TFMXModule') {
           const tfmx = instance as unknown as import('@/engine/tfmx/TFMXEngine').TFMXEngine;
-          const { tfmxGridPositionAt, tfmxChannelRowsAt, createTfmxTrackRows } = await import('@/engine/tfmx/tfmxPlayPosition');
+          const { tfmxGridPositionAt, tfmxChannelRowsAt, createTfmxTrackRows, createTfmxRowTimeline, tfmxTicksPassed } = await import('@/engine/tfmx/tfmxPlayPosition');
+          const { displayRingTime } = await import('@/engine/audioLatency');
+          const { getDevilboxAudioContext } = await import('@/utils/audio-context');
           // The step start (first report of a new step) only clocks the time model, used when the decoder reports no track positions.
           let stepStart = { step: -1, ms: 0 };
           const trackRows = createTfmxTrackRows();
+          // The columns on the audio clock: each frame reads the rows of its own audio time (the house display clock).
+          // shortcut: no output-latency hold, the columns lead the ear by the output latency as the reported pattern does; delay both together if that lead shows
+          const timeline = createTfmxRowTimeline();
+          const audioContext = getDevilboxAudioContext();
+          let lastTick: { at: number; phase: number } | null = null;
+          const rowsAtFrame = (nowMs: number): number[] => timeline.rowsAt(displayRingTime(audioContext, nowMs));
           const { useFormatStore } = await import('@stores/useFormatStore');
           const { useTrackerStore } = await import('@stores/useTrackerStore');
           trackSubscription(tfmx.onPositionUpdate((u) => {
@@ -850,10 +859,17 @@ export async function startNativeEngines(
             const runs = tfmxNative.gridChannelRuns?.[at.pattern];
             const jiffiesPerTick = tfmxNative.gridJiffiesPerTick?.[at.pattern];
             // Columns follow the decoder's own track positions; the parser's time model only without them (a decoder build before tfmx_module_track_positions).
-            const channelRows = u.tracks
-              ? trackRows(layout, tfmxNative, at.pattern, patterns[at.pattern]?.length ?? 0, u.tracks, ms)
+            const tickNow = u.audioTime !== undefined && u.tickPhase !== undefined && u.tickSec ? { at: u.audioTime, phase: u.tickPhase } : null;
+            const ticksPassed = tickNow && lastTick ? tfmxTicksPassed(tickNow.at - lastTick.at, u.tickSec!, lastTick.phase, tickNow.phase) : 0;
+            lastTick = tickNow;
+            const rowsAt = u.tracks ? trackRows(layout, tfmxNative, at.pattern, patterns[at.pattern]?.length ?? 0, u.tracks, u.tickPhase ?? 0, ticksPassed) : undefined;
+            const channelRows = rowsAt
+              ? rowsAt(0)
               : runs && jiffiesPerTick ? tfmxChannelRowsAt(runs, (ms - stepStart.ms) / 20 / jiffiesPerTick, tfmxNative.gridRowTicks[at.pattern]) : undefined;
-            reportEnginePosition(desc.key, at.row, at.pattern, channelRows);
+            // Without the tick clock (a decoder build before tfmx_module_tick_clock) the display runs the reports on its own clock.
+            const onAudioClock = rowsAt !== undefined && tickNow !== null;
+            if (onAudioClock) timeline.push(u.audioTime!, u.tickPhase ?? 0, u.tickSec!, rowsAt);
+            reportEnginePosition(desc.key, at.row, at.pattern, channelRows, undefined, onAudioClock ? rowsAtFrame : undefined);
           }));
         }
 

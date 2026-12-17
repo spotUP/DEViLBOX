@@ -894,4 +894,15 @@ int TFMXDecoder::getTrackPositions(int& step, int* out, int maxTracks) {
     return n;
 }
 
+// run() processes a pattern tick when admin.count runs out, then reloads it with admin.speed:
+// a tick is speed+1 calls, and speed-count of them have passed since the last one.
+bool TFMXDecoder::getTickClock(int& runsInto, int& runsPerTick) {
+    if (!admin.initialized || admin.speed < 0) return false;
+    runsPerTick = admin.speed + 1;
+    runsInto = admin.speed - admin.count;
+    if (runsInto < 0) runsInto = 0;
+    if (runsInto >= runsPerTick) runsInto = runsPerTick - 1;
+    return true;
+}
+
 }  // namespace

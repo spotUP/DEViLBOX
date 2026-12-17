@@ -83,6 +83,7 @@ class DecoderProxy {
     /** DEViLBOX extension: forward to the underlying decoder. */
     bool getPlayPosition(int& step, udword& offset, int& wait);
     int getTrackPositions(int& step, int* out, int maxTracks);
+    bool getTickClock(int& runsInto, int& runsPerTick);
     bool walkEnable(bool on);
     int walkCount();
     const int* walkData();

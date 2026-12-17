@@ -490,7 +490,18 @@ class TFMXProcessor extends AudioWorkletProcessor {
           const count = this.wasm._tfmx_module_track_positions(this.ctx, this._tracksPtr);
           if (count > 0) tracks = Array.from(new Int32Array(this.wasm.HEAPU8.buffer, this._tracksPtr, 1 + 2 * count));
         }
-        this.port.postMessage({ type: 'modulePosition', samplesRendered, elapsedMs, songEnd: songEnd !== 0, step, patternOffset, wait, tracks });
+        // The decoder's pattern tick clock: how far the running tick has played (0..1) and its length.
+        // The columns run on it between reports, stamped with the audio time of the last sample rendered.
+        let tickPhase, tickSec;
+        if (tracks && this.wasm._tfmx_module_tick_clock) {
+          if (!this._tickPtr) this._tickPtr = this.wasm._malloc(8);
+          if (this.wasm._tfmx_module_tick_clock(this.ctx, this._tickPtr)) {
+            const tick = new Int32Array(this.wasm.HEAPU8.buffer, this._tickPtr, 2);
+            tickPhase = tick[0] / 65536;
+            tickSec = tick[1] / 256 / sampleRate;
+          }
+        }
+        this.port.postMessage({ type: 'modulePosition', samplesRendered, elapsedMs, songEnd: songEnd !== 0, step, patternOffset, wait, tracks, tickPhase, tickSec, audioTime: currentTime + numSamples / sampleRate });
 
         // If song ended, notify main thread (even with loop_mode=1, some songs don't loop)
         if (songEnd !== 0) {

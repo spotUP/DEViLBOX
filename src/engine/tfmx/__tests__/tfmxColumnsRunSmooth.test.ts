@@ -1,0 +1,100 @@
+/**
+ * TFMX follow: every grid column runs smoothly on the audio clock.
+ *
+ * Owner report (2026-12-17, turrican 2 level 0-intro): "they jitter a lot". The part of the running
+ * pattern tick was guessed from the arrival time of the position reports and a 20 ms jiffy (the song
+ * ticks every 81 ms, the guess said 100), and the display ran the reports on the frame clock. Measured
+ * over 60 s at 20 ms frames: 30 to 124 back-steps and 8 to 45 stopped frames per column.
+ *
+ * The real decoder (public/tfmx/TFMX.wasm) plays here, reporting as the worklet does (every 1024
+ * samples, with the decoder's tick clock); display frames read createTfmxRowTimeline at their own audio
+ * time. A column may jump back only where its track loops or the pattern changes.
+ */
+import { describe, it, expect, vi } from 'vitest';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+vi.mock('@/engine/ToneEngine', () => {
+  const engine = { releaseAll: vi.fn(), disposeAllInstruments: vi.fn(), preloadInstruments: vi.fn(async () => {}), invalidateInstrument: vi.fn(), setBPM: vi.fn(), ensureInstrumentReady: vi.fn() };
+  return { getToneEngine: () => engine };
+});
+vi.mock('@/stores/useNotificationStore', () => ({ notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() } }));
+vi.mock('@/lib/modland/ModlandDetector', () => ({ checkModlandFile: vi.fn(async () => ({ found: true })), markKnownSource: vi.fn(), isKnownSource: () => true }));
+vi.mock('@stores/useInstrumentTypeStore', () => ({ useInstrumentTypeStore: { getState: () => ({ resetClassified: () => {}, classifyInstruments: () => {} }) } }));
+vi.mock('@/lib/songdb', () => ({ computeSongDBHash: () => '', lookupSongDB: async () => null }));
+
+import { parseModuleToSong } from '@/lib/import/parseModuleToSong';
+import { loadTfmxWalkModule } from '@/engine/__tests__/helpers/tfmxWalkHost';
+import { createTfmxTrackRows, createTfmxRowTimeline, tfmxTicksPassed } from '@/engine/tfmx/tfmxPlayPosition';
+
+const ROOT = resolve(import.meta.dirname, '../../../..');
+const CACHE = `${ROOT}/server/data/modland-cache/files/pub__modules__TFMX__Chris Huelsbeck__`;
+const SONGS: [string, string, string][] = [
+  ['turrican_bonus', `${ROOT}/public/data/songs/tfmx/mdat.turrican_bonus`, `${ROOT}/public/data/songs/tfmx/smpl.turrican_bonus`],
+  ['hbtitle', `${ROOT}/public/data/songs/tfmx/mdat.hbtitle`, `${ROOT}/public/data/songs/tfmx/smpl.hbtitle`],
+  // The owner's song, from the local modland cache (not in the repository).
+  ['turrican 2 level 0-intro', `${CACHE}mdat.turrican 2 level 0-intro`, `${CACHE}smpl.turrican 2 level 0-intro`],
+];
+const SECONDS = 60;
+const RATE = 44100;
+
+describe.each(SONGS)('TFMX columns run smoothly: %s', (name, mdatPath, smplPath) => {
+  it.skipIf(!existsSync(mdatPath))('no column steps back, stops or lurches between display frames', async () => {
+    const mdat = readFileSync(mdatPath), smpl = readFileSync(smplPath);
+    const buffer = (b: Buffer) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
+    const song = await parseModuleToSong(new File([mdat], 'mdat.x'), undefined, undefined, undefined, new Map([['smpl.x', buffer(smpl)]]));
+    const native = song.tfmxNative!, layout = song.uadePatternLayout!;
+    const host = await loadTfmxWalkModule();
+    const session = host.open(new Uint8Array(mdat), native.activeSubsong ?? 0, new Uint8Array(smpl));
+    const trackRows = createTfmxTrackRows();
+    let lastPhase = -1;
+    const reports: { at: number; phase: number; tickSec: number; pattern: number; rows: ReturnType<typeof trackRows> }[] = [];
+    for (let samples = 1024; samples <= SECONDS * RATE; samples += 1024) {
+      session.render(1024);
+      const tracks = session.tracks()!;
+      const clock = session.tickClock();
+      expect(clock, 'the decoder reports its tick clock').not.toBeNull();
+      const pattern = native.gridSteps.indexOf(tracks[0]);
+      const passed = lastPhase < 0 ? 0 : tfmxTicksPassed(1024, clock![1], lastPhase, clock![0]);
+      lastPhase = clock![0];
+      if (pattern < 0) continue;
+      reports.push({ phase: clock![0], at: samples / RATE, tickSec: clock![1] / RATE, pattern, rows: trackRows(layout, native, pattern, song.patterns[pattern].length, tracks, clock![0], passed) });
+    }
+
+    for (const frameSec of [0.02, 1 / 60]) {
+      const timeline = createTfmxRowTimeline();
+      const n = layout.numChannels;
+      const back = new Array<number>(n).fill(0), stopped = new Array<number>(n).fill(0), lurch = new Array<number>(n).fill(0), frames = new Array<number>(n).fill(0);
+      let next = 0, pattern = -1, previous: number[] | null = null, step: number[] = [];
+      const still: number[] = [], moving: boolean[] = [];
+      for (let t = reports[0].at; t < SECONDS; t += frameSec) {
+        // Reports arrive about as they are rendered: one render block ahead of the frame.
+        let shown = pattern;
+        for (; next < reports.length && reports[next].at <= t + 1024 / RATE; next++) timeline.push(reports[next].at, reports[next].phase, reports[next].tickSec, reports[next].rows);
+        for (let i = next - 1; i >= 0; i--) if (reports[i].at <= t) { shown = reports[i].pattern; break; }
+        const rows = timeline.rowsAt(t);
+        if (previous && shown === pattern) rows.forEach((row, ch) => {
+          const d = row - previous![ch];
+          if (d < -1.5) { step[ch] = NaN; return; }   // the track looped
+          frames[ch]++;
+          if (d < -0.001) back[ch]++;
+          // A stutter: the column stops and moves again within three frames (a column its track has left rests longer).
+          if (d === 0) still[ch] = (still[ch] ?? 0) + 1;
+          else { if (d > 0.01 && still[ch] > 0 && still[ch] <= 3 && moving[ch]) stopped[ch]++; still[ch] = 0; moving[ch] = d > 0.01; }
+          if (!Number.isNaN(step[ch]) && step[ch] !== undefined) lurch[ch] += Math.abs(d - step[ch]);
+          step[ch] = d;
+        });
+        else step = [];
+        previous = rows; pattern = shown;
+      }
+      const meanLurch = lurch.map((sum, ch) => +(sum / Math.max(1, frames[ch])).toFixed(3));
+      console.log(`${name} @${(frameSec * 1000).toFixed(1)} ms: back ${back} stopped ${stopped} lurch ${meanLurch}`);
+      expect(Math.max(...back), `back-steps per column ${back}`).toBeLessThanOrEqual(BACK);
+      expect(Math.max(...stopped), `stopped frames per column ${stopped}`).toBeLessThanOrEqual(STOPPED);
+      expect(Math.max(...meanLurch), `mean row-speed change per frame ${meanLurch}`).toBeLessThanOrEqual(LURCH);
+    }
+  }, 120000);
+});
+// Before the decoder's tick clock (60 s, 20 ms frames): 30 to 145 back-steps per column. Row speed still changes where rows differ in length.
+// hbtitle has 20 ms ticks, shorter than one 23.2 ms report: 1 stutter in 60 s at 60 fps is left there (485 before).
+const BACK = 0, STOPPED = 2, LURCH = 0.6;

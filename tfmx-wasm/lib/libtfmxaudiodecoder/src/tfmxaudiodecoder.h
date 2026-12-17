@@ -99,6 +99,10 @@ extern "C" {
     int tfmxdec_get_play_position(void* decoder, int32_t* step, uint32_t* offset, int32_t* wait);
     /* DEViLBOX extension: every track's pattern position (Decoder::getTrackPositions); returns the track count. */
     int tfmxdec_get_track_positions(void* decoder, int32_t* step, int32_t* out, int maxTracks);
+    /* DEViLBOX extension: the pattern tick clock at the last sample rendered. out[0] = how far the running pattern
+     * tick has played, 0..65535 (65536 = the whole tick); out[1] = one pattern tick in output samples, times 256.
+     * Returns 0 when the decoder does not report it. */
+    int tfmxdec_get_tick_clock(void* decoder, int32_t* out);
 
     /* DEViLBOX extension: the walk (see Decoder.h). Enable clears the record;
      * count is in records of 10 int32; data points at the first. Hippel

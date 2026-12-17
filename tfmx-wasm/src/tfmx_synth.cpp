@@ -714,6 +714,14 @@ int tfmx_module_track_positions(void* /*ctx*/, int32_t* out) {
   return tfmxdec_get_track_positions(p.decoder, &out[0], &out[1], 8);
 }
 
+/** DEViLBOX extension: the pattern tick clock (tfmxdec_get_tick_clock; out must hold 2 int32). */
+EMSCRIPTEN_KEEPALIVE
+int tfmx_module_tick_clock(void* /*ctx*/, int32_t* out) {
+  TFMXPlayer& p = gPlayers[0];
+  if (!p.decoder) return 0;
+  return tfmxdec_get_tick_clock(p.decoder, out);
+}
+
 /**
  * DEViLBOX extension: the module player's walk (every track-step load and
  * pattern row read, per voice, with the tick it happened on; Hippel TFMX 4V

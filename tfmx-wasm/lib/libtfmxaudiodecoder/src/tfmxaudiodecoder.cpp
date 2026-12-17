@@ -198,6 +198,20 @@ int tfmxdec_get_track_positions(void* decoder, int32_t* step, int32_t* out, int 
     return n;
 }
 
+int tfmxdec_get_tick_clock(void* decoder, int32_t* out) {
+    TFMX_DECLARE_DECODER;
+    int into = 0, per = 0;
+    const double perRun = p->mixer.samplesPerRun();
+    if (!p->dec.getTickClock(into, per) || per <= 0 || perRun <= 0) return 0;
+    double sinceRun = perRun - p->mixer.samplesToNextRun();
+    if (sinceRun < 0) sinceRun = 0;
+    double phase = (into + sinceRun / perRun) / per;
+    if (phase > 1) phase = 1;
+    out[0] = (int32_t)(phase * 65535.0);
+    out[1] = (int32_t)(perRun * per * 256.0);
+    return 1;
+}
+
 int tfmxdec_walk_enable(void* decoder, int on) {
     TFMX_DECLARE_DECODER;
     return p->dec.walkEnable(on != 0) ? 1 : 0;

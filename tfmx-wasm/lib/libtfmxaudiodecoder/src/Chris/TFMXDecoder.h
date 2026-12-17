@@ -72,6 +72,7 @@ class TFMXDecoder : public Decoder {
      *  pattern command the first playing voice is on (same contract as Hippel). */
     bool getPlayPosition(int& step, udword& offset, int& wait) override;
     int getTrackPositions(int& step, int* out, int maxTracks) override;
+    bool getTickClock(int& runsInto, int& runsPerTick) override;
 
  private:
     bool previewOnly = false;

@@ -48,6 +48,10 @@ class LamePaulaMixer
      */
     void setScopeCapture(sword* buf, udword capacity);
 
+    /** DEViLBOX extension: output samples until the next Decoder::run(), and the samples between two runs. */
+    udword samplesToNextRun() const { return toFill; }
+    double samplesPerRun() const { return samples + samplesPnt / 65536.0; }
+
  protected:
     void initVoice(ubyte num);
     void initMixTables();

@@ -88,8 +88,12 @@ function rowAtTick(rowTicks: readonly number[], row: number, local: number): num
  * Column rows from the decoder's own track positions (TFMXModulePosition.tracks: flat
  * [step, offset0, wait0, ...]), one call per position report at audio time `ms`. A column shows the
  * command its track is on: the row of that command's file offset, plus the ticks of its wait already
- * played (the wait counts down from the value it had when the track came to the command), plus the
- * part of the running tick. So a column moves exactly when its track does, loops when its track loops,
+ * played (the wait counts down from the value it had when the track came to the command), plus
+ * `tickPhase`, the part of the running tick the decoder has played (tfmx_module_tick_clock, 0..1).
+ * The phase is the decoder's: guessed here from report times and a 20 ms jiffy it ran a sawtooth
+ * (turrican 2 level 0-intro ticks every 81 ms, the guess said 100) and the columns stepped back.
+ * Returns the rows `aheadTicks` pattern ticks after the report (0: at the report), for the frames
+ * between two reports. So a column moves exactly when its track does, loops when its track loops,
  * and no column runs on a clock of its own (the parser's time model drifted from the decoder, kept
  * running past track loops, and held columns still while their tracks played on).
  *
@@ -105,15 +109,20 @@ export function createTfmxTrackRows(): (
   /** Rows of the grid pattern (the tracker pattern's length). */
   rowCount: number,
   tracks: readonly number[],
-  ms: number,
-) => number[] {
+  tickPhase: number,
+  /** Pattern ticks begun since the report before (tfmxTicksPassed). A tick can be shorter than the report interval (speed 0: 20 ms against 23), so a report can miss the first tick of a command. */
+  ticksPassed: number,
+) => TfmxRowsAt {
   let cells = new Map<number, [number, number]>();
   let cellsOf: { layout: unknown; pattern: number; rowCount: number } | null = null;
   let step = -1;
   let rows: number[] = [];
-  // Per track: the command it is on, its wait when it came there (top), and when the wait last changed.
-  const seen: { offset: number; wait: number; top: number; ms: number }[] = [];
-  return (layout, grid, pattern, rowCount, tracks, ms) => {
+  // Per track: the command it is on and its wait when it came there (top).
+  const seen: { offset: number; wait: number; top: number }[] = [];
+  let last: { rowsAt: TfmxRowsAt; phase: number } | null = null;
+  return (layout, grid, pattern, rowCount, tracks, tickPhase, ticksPassed) => {
+    // A new tick: the columns stand where the display ran the last report to (the start of this tick), so a column its track has left rests there and does not step back to where the last report saw it.
+    if (last && ticksPassed > 0) rows = last.rowsAt(ticksPassed - last.phase);
     if (!cellsOf || cellsOf.layout !== layout || cellsOf.pattern !== pattern || cellsOf.rowCount !== rowCount) {
       cells = new Map();
       for (let ch = 0; ch < layout.numChannels; ch++) {
@@ -130,29 +139,74 @@ export function createTfmxTrackRows(): (
     }
     const rowTicks = grid.gridRowTicks[pattern];
     const runs = grid.gridChannelRuns?.[pattern];
-    const tickMs = 20 * (grid.gridJiffiesPerTick?.[pattern] || 1);
-    const owner: (number | undefined)[] = [];
-    const other: (number | undefined)[] = [];
+    // Per playing track: its column, whether it owns the column, the command's row, and the pattern tick it is at (-1: the pattern has no tick table).
+    const playing: [ch: number, owns: boolean, cellRow: number, tick: number][] = [];
     for (let t = 0; 2 + 2 * t < tracks.length; t++) {
       const offset = tracks[1 + 2 * t], wait = tracks[2 + 2 * t];
       let at = seen[t];
       // A new command, or the same one read again (a loop onto itself starts its wait again).
-      if (!at || at.offset !== offset || wait > at.wait) at = seen[t] = { offset, wait, top: wait, ms };
-      else if (wait !== at.wait) { at.wait = wait; at.ms = ms; }
+      // A new command: the track waited out the old one (its wait, then the tick that reads on); the ticks passed beyond that it has played of this one.
+      if (!at || at.offset !== offset || wait > at.wait) at = seen[t] = { offset, wait, top: wait + (at && at.offset >= 0 ? Math.max(0, ticksPassed - at.wait - 1) : 0) };
+      else at.wait = wait;
       const cell = offset >= 0 ? cells.get(offset) : undefined;
       if (!cell) continue;
       const [ch, cellRow] = cell;
-      const row = rowTicks && rowTicks[cellRow] !== undefined
-        ? rowAtTick(rowTicks, cellRow, rowTicks[cellRow] + (at.top - wait) + Math.min(1, (ms - at.ms) / tickMs))
-        : cellRow;
       const owned = runs?.[ch];
       let owns = !owned || owned.length === 0;
       for (let i = 1; !owns && owned && i < owned.length; i += 2) owns = owned[i] === cellRow;
-      const into = owns ? owner : other;
-      into[ch] = Math.max(into[ch] ?? -1, row);
+      playing.push([ch, owns, cellRow, rowTicks && rowTicks[cellRow] !== undefined ? rowTicks[cellRow] + (at.top - wait) + tickPhase : -1]);
     }
-    rows = rows.map((row, ch) => owner[ch] ?? other[ch] ?? row);
-    return rows;
+    const held = rows;
+    const rowsAt: TfmxRowsAt = (aheadTicks) => {
+      const owner: (number | undefined)[] = [];
+      const other: (number | undefined)[] = [];
+      for (const [ch, owns, cellRow, tick] of playing) {
+        const into = owns ? owner : other;
+        into[ch] = Math.max(into[ch] ?? -1, tick >= 0 && rowTicks ? rowAtTick(rowTicks, cellRow, tick + aheadTicks) : cellRow);
+      }
+      return held.map((row, ch) => owner[ch] ?? other[ch] ?? row);
+    };
+    rows = rowsAt(0);
+    last = { rowsAt, phase: tickPhase };
+    return rowsAt;
+  };
+}
+
+/** Pattern ticks begun between two position reports `dtSec` apart, from the decoder's tick clock (phase 0..1 at each report, tick length). */
+export function tfmxTicksPassed(dtSec: number, tickSec: number, phaseBefore: number, phaseNow: number): number {
+  return Math.max(0, Math.round(dtSec / tickSec + phaseBefore - phaseNow));
+}
+
+/** Column rows `aheadTicks` pattern ticks after one position report (createTfmxTrackRows). */
+export type TfmxRowsAt = (aheadTicks: number) => number[];
+
+/**
+ * The column rows on the audio clock. Position reports come every 1024 samples and reach the display
+ * in bursts, one or two per frame; drawn as they arrive, a column moved 0, 1 or 2 reports per frame.
+ * Each report is kept with the audio time it belongs to (`at`, seconds), its tick phase and tick
+ * length; a frame reads the rows at its own audio time `t` from the report of the tick `t` is in: the
+ * next report, run back, once its tick has begun (a report run on past its tick end overshoots a track
+ * that changes column there); else the last report at or before `t`, run on by the time since (at most
+ * `maxAheadSec`, so a stopped song holds). Times going back (a new context) start over.
+ */
+export function createTfmxRowTimeline(maxAheadSec = 0.05): {
+  push(at: number, tickPhase: number, tickSec: number, rows: TfmxRowsAt): void;
+  /** Empty before the first report. */
+  rowsAt(t: number): number[];
+} {
+  let queue: { at: number; phase: number; tickSec: number; rows: TfmxRowsAt }[] = [];
+  return {
+    push(at, phase, tickSec, rows) {
+      if (queue.length > 0 && at < queue[queue.length - 1].at) queue = [];
+      queue.push({ at, phase, tickSec, rows });
+      if (queue.length > 256) queue.shift();
+    },
+    rowsAt(t) {
+      while (queue.length > 1 && queue[1].at <= t) queue.shift();
+      const r = queue[0], next = queue[1];
+      if (next && t >= next.at - next.phase * next.tickSec) return next.rows((t - next.at) / next.tickSec);
+      return r ? r.rows(Math.min(Math.max(0, t - r.at), maxAheadSec) / r.tickSec) : [];
+    },
   };
 }
 

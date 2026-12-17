@@ -63,6 +63,9 @@ public:
     /** DEViLBOX extension: every track's pattern position, out[2t] = mdat offset of the command track t is on
      *  (-1: the track plays no pattern), out[2t+1] = ticks it still waits there. Returns the track count, 0 for none. */
     virtual int getTrackPositions(int& /*step*/, int* /*out*/, int /*maxTracks*/) { return 0; }
+    /** DEViLBOX extension: the pattern tick clock. A pattern tick (one count of a track's wait) takes runsPerTick
+     *  run() calls; runsInto of them have passed since the tick the track positions belong to. false: not reported. */
+    virtual bool getTickClock(int& /*runsInto*/, int& /*runsPerTick*/) { return false; }
 
     /**
      * DEViLBOX extension: the walk. While on, a decoder that supports it

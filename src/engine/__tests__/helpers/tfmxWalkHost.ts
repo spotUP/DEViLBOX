@@ -30,6 +30,7 @@ interface TfmxWasm {
   _tfmx_module_walk_data(ctx: number): number;
   _tfmx_module_position(ctx: number, out: number): number;
   _tfmx_module_track_positions?(ctx: number, out: number): number;
+  _tfmx_module_tick_clock?(ctx: number, out: number): number;
 }
 
 /** A song loaded in the decoder with its walk on. */
@@ -43,6 +44,8 @@ export interface TfmxWalkSession {
   position(): [number, number, number] | null;
   /** Every track's position (tfmx_module_track_positions): [step, offset0, wait0, offset1, wait1, ...]; null when the decoder reports none. */
   tracks(): number[] | null;
+  /** The pattern tick clock (tfmx_module_tick_clock): [how far the running tick has played 0..1, one tick in output samples]; null when the decoder reports none. */
+  tickClock(): [number, number] | null;
   /** The walk records from record `from` on. */
   records(from?: number): HippelWalkRecord[];
 }
@@ -100,6 +103,11 @@ export async function loadTfmxWalkModule(): Promise<TfmxWalkHost> {
       tracks() {
         const n = w._tfmx_module_track_positions?.(ctx, pos) ?? 0;
         return n > 0 ? Array.from(new Int32Array(w.HEAPU8.buffer, pos, 1 + 2 * n)) : null;
+      },
+      tickClock() {
+        if (!w._tfmx_module_tick_clock?.(ctx, pos)) return null;
+        const v = new Int32Array(w.HEAPU8.buffer, pos, 2);
+        return [v[0] / 65536, v[1] / 256];
       },
       records(from = 0) {
         const count = w._tfmx_module_walk_count(ctx);

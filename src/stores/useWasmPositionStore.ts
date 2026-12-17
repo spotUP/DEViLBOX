@@ -22,11 +22,13 @@ interface WasmPositionState {
   channelRows: number[];
   /** Per-channel song positions (MusicLine — channels advance independently) */
   channelPositions: number[];
+  /** Per-channel rows at a frame's performance.now() (TFMX: the columns on the audio clock); read it in place of channelRows when set. */
+  channelRowsAt?: (nowMs: number) => number[];
   /**
    * Set the position an engine reports from its own playback. From the first
    * such report until clear(), the engine owns the position.
    */
-  setPosition: (row: number, songPos?: number, channelRows?: number[], channelPositions?: number[]) => void;
+  setPosition: (row: number, songPos?: number, channelRows?: number[], channelPositions?: number[], channelRowsAt?: (nowMs: number) => number[]) => void;
   /**
    * Set the position the tracker scheduler computes for a song an engine
    * plays (notes suppressed). Ignored while an engine reports its own: the
@@ -41,7 +43,7 @@ interface WasmPositionState {
 
 // rAF-throttled position updates — WASM engines fire onPositionUpdate at audio
 // callback rate (potentially 100s/sec). We coalesce into one store write per frame.
-type PendingPos = { row: number; songPos?: number; channelRows?: number[]; channelPositions?: number[] };
+type PendingPos = { row: number; songPos?: number; channelRows?: number[]; channelPositions?: number[]; channelRowsAt?: (nowMs: number) => number[] };
 let _pendingPos: PendingPos | null = null;
 let _posRaf = 0;
 /** An engine has reported its own position since the last clear(). */
@@ -53,9 +55,9 @@ export const useWasmPositionStore = create<WasmPositionState>()((set, _get) => (
   songPos: 0,
   channelRows: [],
   channelPositions: [],
-  setPosition: (row: number, songPos?: number, channelRows?: number[], channelPositions?: number[]) => {
+  setPosition: (row, songPos, channelRows, channelPositions, channelRowsAt) => {
     _engineOwned = true;
-    queuePosition(set, { row, songPos, channelRows, channelPositions });
+    queuePosition(set, { row, songPos, channelRows, channelPositions, channelRowsAt });
   },
   setSchedulerPosition: (row: number, songPos?: number) => {
     if (_engineOwned) return;
@@ -66,7 +68,7 @@ export const useWasmPositionStore = create<WasmPositionState>()((set, _get) => (
     if (_posRaf) { cancelAnimationFrame(_posRaf); _posRaf = 0; }
     _pendingPos = null;
     _engineOwned = false;
-    set({ active: false, row: 0, songPos: 0, channelRows: [], channelPositions: [] });
+    set({ active: false, row: 0, songPos: 0, channelRows: [], channelPositions: [], channelRowsAt: undefined });
   },
 }));
 
@@ -77,6 +79,7 @@ function positionState(p: PendingPos): Partial<WasmPositionState> {
     ...(p.songPos !== undefined ? { songPos: p.songPos } : {}),
     ...(p.channelRows ? { channelRows: p.channelRows } : {}),
     ...(p.channelPositions ? { channelPositions: p.channelPositions } : {}),
+    ...(p.channelRowsAt ? { channelRowsAt: p.channelRowsAt } : {}),
   };
 }
 

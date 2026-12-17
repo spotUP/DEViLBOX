@@ -2931,8 +2931,11 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       if (!wasmPos.active) wasmPatternRef.current = null;
       // A scratch pauses the WASM engines, so their position freezes; the
       // scratch clock is the play head while it runs, whatever engine plays.
+      // The engine's own rows for this frame (TFMX: the decoder's tick clock on the audio clock); without them the reports run on the frame clock.
+      const frameRows = wasmPos.active ? wasmPos.channelRowsAt?.(performance.now()) : undefined;
       const channelRows = wasmPos.active && wasmPos.channelRows.length > 0 && useFormatStore.getState().tfmxNative
-        ? (getEffectiveSmoothScrolling() ? wasmChannelRowsClockRef.current(wasmPos.channelRows, performance.now()) : wasmPos.channelRows.map(Math.floor)) : undefined;
+        ? (!getEffectiveSmoothScrolling() ? (frameRows?.length ? frameRows : wasmPos.channelRows).map(Math.floor)
+          : frameRows?.length ? frameRows : wasmChannelRowsClockRef.current(wasmPos.channelRows, performance.now())) : undefined;
       const scratch = getTrackerScratchController();
       const scratchState = scratch.isActive && useEditorStore.getState().followPlayback
         ? scratch.getScratchDisplayState(rowHeightRef.current) : null;

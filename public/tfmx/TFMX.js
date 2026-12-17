@@ -3068,7 +3068,7 @@ var stringToUTF8Array = (str, heap, outIdx, maxBytesToWrite) => {
   
       // Only cache full string reads (when maxBytesToRead is omitted).
       // We use `== null` here since its shorter than `=== undefined`
-      var useCache = maxBytesToRead == null && ptr >= 65536 && ptr < 88641;
+      var useCache = maxBytesToRead == null && ptr >= 65536 && ptr < 88657;
       if (useCache) {
         var rtn = UTF8ToString_cache[ptr];
         if (rtn != null) {
@@ -3857,6 +3857,7 @@ var _tfmx_init,
   _tfmx_module_channel_levels,
   _tfmx_module_position,
   _tfmx_module_track_positions,
+  _tfmx_module_tick_clock,
   _tfmx_module_walk_enable,
   _tfmx_module_walk_run,
   _tfmx_module_walk_count,
@@ -3908,6 +3909,7 @@ function assignWasmExports(wasmExports) {
   _tfmx_module_channel_levels = Module['_tfmx_module_channel_levels'] = wasmExports['tfmx_module_channel_levels'];
   _tfmx_module_position = Module['_tfmx_module_position'] = wasmExports['tfmx_module_position'];
   _tfmx_module_track_positions = Module['_tfmx_module_track_positions'] = wasmExports['tfmx_module_track_positions'];
+  _tfmx_module_tick_clock = Module['_tfmx_module_tick_clock'] = wasmExports['tfmx_module_tick_clock'];
   _tfmx_module_walk_enable = Module['_tfmx_module_walk_enable'] = wasmExports['tfmx_module_walk_enable'];
   _tfmx_module_walk_run = Module['_tfmx_module_walk_run'] = wasmExports['tfmx_module_walk_run'];
   _tfmx_module_walk_count = Module['_tfmx_module_walk_count'] = wasmExports['tfmx_module_walk_count'];

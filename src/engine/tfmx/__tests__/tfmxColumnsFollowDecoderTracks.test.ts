@@ -24,7 +24,7 @@ vi.mock('@/lib/songdb', () => ({ computeSongDBHash: () => '', lookupSongDB: asyn
 
 import { parseModuleToSong } from '@/lib/import/parseModuleToSong';
 import { loadTfmxWalkModule } from '@/engine/__tests__/helpers/tfmxWalkHost';
-import { createTfmxTrackRows } from '@/engine/tfmx/tfmxPlayPosition';
+import { createTfmxTrackRows, tfmxTicksPassed } from '@/engine/tfmx/tfmxPlayPosition';
 
 const SONGS = resolve(import.meta.dirname, '../../../../public/data/songs/tfmx');
 const SECONDS = 120;
@@ -40,6 +40,7 @@ describe.each(['turrican_bonus', 'hbtitle'])('TFMX columns follow the decoder tr
     const trackRows = createTfmxTrackRows();
 
     // Per track: the command it is on and the wait it had when it came there (the test's own count).
+    let lastPhase = -1;
     const came: { offset: number; top: number }[] = [];
     let checked = 0, moved = 0;
     const wrong: string[] = [];
@@ -52,7 +53,10 @@ describe.each(['turrican_bonus', 'hbtitle'])('TFMX columns follow the decoder tr
       if (pattern < 0) { previous = null; continue; }
       const length = song.patterns[pattern].length;
       const ticks = native.gridRowTicks[pattern];
-      const rows = trackRows(layout, native, pattern, length, tracks!, samples / 44.1);
+      const clock = session.tickClock()!;
+      const passed = lastPhase < 0 ? 0 : tfmxTicksPassed(1024, clock[1], lastPhase, clock[0]);
+      lastPhase = clock[0];
+      const rows = trackRows(layout, native, pattern, length, tracks!, clock[0], passed)(0);
       expect(rows).toHaveLength(layout.numChannels);
 
       // Where the decoder is: per column, the [row, ticks played] of every track with a command there.

@@ -98,6 +98,10 @@ int DecoderProxy::getTrackPositions(int& step, int* out, int maxTracks) {
     return pDecoder ? pDecoder->getTrackPositions(step, out, maxTracks) : 0;
 }
 
+bool DecoderProxy::getTickClock(int& runsInto, int& runsPerTick) {
+    return pDecoder ? pDecoder->getTickClock(runsInto, runsPerTick) : false;
+}
+
 bool DecoderProxy::walkEnable(bool on) {
     return pDecoder ? pDecoder->walkEnable(on) : false;
 }

@@ -109,3 +109,27 @@ Still unverified:
   fails on the old model).
 - Audible chord burst: not reproduced, not measured.
 - UADE-route TFMX still uses the parser time model.
+
+## Jitter after 2ee6cfd9c9 (a33690, 2026-12-17)
+
+Owner test of 2ee6cfd9c9 on "turrican 2 level 0-intro": "they jitter a lot".
+
+**Invariant broken:** each column's row is a smooth function of audio time.
+
+**Root cause** (`src/engine/tfmx/tfmxPlayPosition.ts`, `createTfmxTrackRows`, old lines 133 and 146): the row inside a pattern tick came from two guesses. The tick length was taken as `20 * gridJiffiesPerTick` ms (100 ms on this song; the decoder's real tick is about 81 ms) and the phase inside the tick was the wall time since the report in which the track's wait counter changed. Reports arrive every 1024 samples (23.2 ms) and are coalesced by requestAnimationFrame, so that phase was off by up to one report and the row jumped back at each tick. The display (`PatternEditorCanvas.tsx`, `createChannelRowsClock`) then extrapolated those rows on frame time, which added a second error.
+
+**Fix:** the decoder now reports its own tick clock. `TFMXDecoder::getTickClock` gives runs into the tick and runs per tick (`admin.speed - admin.count`, `admin.speed + 1`); `tfmx_module_tick_clock` adds the mixer's sample position inside the run and returns the phase (0..65535) and the tick length in output samples * 256. The worklet posts phase, tick length and the audio time of the block end. `createTfmxTrackRows` returns a function of "ticks ahead" in place of fixed rows, and `createTfmxRowTimeline` evaluates it at the audio time on screen (`displayRingTime`) each frame. A report is run on only to the start of the next report's tick; a column its track has left rests at that point. `tfmxTicksPassed` counts ticks between reports, so a song whose tick is shorter than one report (hbtitle, 20 ms) still gets the right wait counter.
+
+**Numbers** (offline, real wasm, 60 s, per column; `tfmxColumnsRunSmooth.test.ts`):
+
+| Song | Frame | Back-steps before | after | Stutter frames before | after | Mean row-speed change before | after |
+|---|---|---|---|---|---|---|---|
+| turrican 2 level 0-intro | 20 ms | 94,81,95,30,56,61,124 | 0 all | 26,35,20,8,18,22,45 | 0 all | 0.11 to 0.29 | 0.05 to 0.20 |
+| turrican 2 level 0-intro | 16.7 ms | 255,215,243,78,139,166,331 | 0 all | - | 0 all | - | 0.05 to 0.17 |
+| turrican_bonus | 20 ms | 97,100,145,132 | 0 all | 37,38,24,47 | 0 all | 0.31 to 0.41 | 0.21 to 0.33 |
+| hbtitle | 20 ms | 0,0,1,0 | 0 all | 295,242,172,321 | 0 all | 0.35 to 0.88 | 0.08 to 0.47 |
+| hbtitle | 16.7 ms | - | 0 all | 573,485,328,609 | 0,1,0,0 | - | 0.07 to 0.39 |
+
+The "before" stutter column counts every stopped frame, the "after" column counts a stop followed by motion within 3 frames; a column whose track ended rests for good and is not a stutter.
+
+**Left:** row speed still changes where grid rows have unequal tick lengths (zero-length rows exist); that is the data, not the clock. One stutter in 60 s on hbtitle at 60 fps. Not run in a browser (devilbox MCP was disconnected): the mapping of the worklet's `currentTime` to `displayRingTime` in real Chrome is unverified, and the timeline holds no output-latency term. "Several chords triggered" was not measured; the follow code only reads decoder state and cannot trigger notes, so it would be a separate playback issue.
