@@ -91,6 +91,20 @@ describe('theme dark / light mode', () => {
     expect(kept).toBeGreaterThan(10);
   });
 
+  // Owner 2026-12-17: light mode turned mid-grey looks with white text, and ProTracker's black grid, light.
+  it('keeps ProTracker 2.3 and every theme that is not clearly dark as designed in light mode', () => {
+    const pt = resolveTheme(modernTheme, modernTheme, { formatThemesEnabled: true, activeFormatKeys: ['mod'] }, pt23LookRegistry());
+    expect(themeInMode(pt, 'light')).toBe(pt);
+    let kept = 0;
+    for (const theme of themes) {
+      if (linearToLab(parse(theme.colors.bg).rgb)[0] <= flipLightness(0.88)) continue; // a clearly dark panel (0.31) may flip
+      kept++;
+      expect(themeInMode(theme, 'light'), theme.id).toBe(theme);
+    }
+    expect(kept).toBeGreaterThan(100);
+    expect(themeInMode(modernTheme, 'light')).not.toBe(modernTheme);
+  });
+
   it('returns one stable object per theme and mode', () => {
     expect(themeInMode(modernTheme, 'light')).toBe(themeInMode(modernTheme, 'light'));
   });

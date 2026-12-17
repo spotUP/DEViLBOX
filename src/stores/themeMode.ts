@@ -85,18 +85,27 @@ const modeOf = (text: string, surface: string): 'dark' | 'light' => (lighter(tex
 export interface ModeFlips { chrome: boolean; grid: boolean }
 
 /**
- * A region not in `mode` yet. For `dark` only a light surface flips: dark text on a mid-grey panel
- * (ProTracker 2.3, #888888) is how those editors look in the dark and is never inverted.
+ * The mirror of LIGHT_SURFACE_MIN (0.31): a panel at or below it mirrors to a light surface. Over the 223 themes
+ * the dark-chrome cluster ends at 0.306 and the designed mid-grey and coloured panels start at 0.315.
  */
-const outOfMode = (text: string, surface: string, mode: 'dark' | 'light'): boolean =>
-  modeOf(text, surface) !== mode && (mode === 'light' || lightnessOf(surface) >= LIGHT_SURFACE_MIN);
+const DARK_PANEL_MAX = flipLightness(LIGHT_SURFACE_MIN);
+
+/**
+ * A region not in `mode` yet. For `dark` only a light surface flips: dark text on a mid-grey panel
+ * (ProTracker 2.3, #888888) is how those editors look in the dark and is never inverted. For `light`
+ * only a clearly dark theme flips (its main panel `bg` at or below DARK_PANEL_MAX): mid-grey and
+ * coloured panels, and the black grid they frame, are kept as designed.
+ */
+const outOfMode = (text: string, surface: string, mode: 'dark' | 'light', panel: string): boolean =>
+  modeOf(text, surface) !== mode &&
+  (mode === 'light' ? lightnessOf(panel) <= DARK_PANEL_MAX : lightnessOf(surface) >= LIGHT_SURFACE_MIN);
 
 /** Which regions of `colors` are not in `mode` yet. */
 export function modeFlips(colors: ThemeColors, mode: ThemeMode): ModeFlips {
   if (mode === 'original') return { chrome: false, grid: false };
   return {
-    chrome: outOfMode(colors.text, colors.bg, mode),
-    grid: outOfMode(colors.trackerNote ?? colors.cellNote, colors.trackerRowEven, mode),
+    chrome: outOfMode(colors.text, colors.bg, mode, colors.bg),
+    grid: outOfMode(colors.trackerNote ?? colors.cellNote, colors.trackerRowEven, mode, colors.bg),
   };
 }
 
