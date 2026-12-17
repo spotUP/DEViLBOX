@@ -7,6 +7,7 @@
 
 import React, { useRef, useEffect, useLayoutEffect, useCallback, useState, useMemo } from 'react';
 import { patternEdgeFadeStyle } from './patternEdgeFade';
+import { edgeFadeColor } from '@stores/themeMode';
 import { useTrackerStore, useCursorStore, useTransportStore, useThemeStore, useEditorStore } from '@stores';
 import { formatThemeActive } from '@stores/useThemeStore';
 import { gridRowUnits } from '@stores/formatTheme';
@@ -374,7 +375,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   // True while the pattern-grid worker loads; shows "starting" instead of a blank grid.
   const [workerStarting, setWorkerStarting] = useState(false);
   // Grid background of the frame the worker drew last; unset until the first frame.
-  const [drawnGridBg, setDrawnGridBg] = useState<string>();
+  const [drawnEdgeFade, setDrawnEdgeFade] = useState<string>();
   // Main-thread Canvas2D renderer ref (iOS fallback)
   const mainThreadRendererRef = useRef<TrackerCanvas2DRenderer | null>(null);
   const mainThreadRafRef = useRef<number>(0);
@@ -488,13 +489,13 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
 
   const trackerVisualBg = useSettingsStore(s => s.trackerVisualBg);
   const channelColorBlend = useSettingsStore(s => s.channelColorBlend);
-  const storeGridBg = useThemeStore(s => s.getCurrentTheme().colors.trackerRowEven);
+  const storeEdgeFade = useThemeStore(s => { const c = s.getCurrentTheme().colors; return edgeFadeColor(c.trackerRowEven, c.bg); });
   const edgeFadeStyle = patternEdgeFadeStyle(
     useSettingsStore(s => s.patternEdgeFade),
     useSettingsStore(s => s.patternEdgeFadeAmount),
     // The worker grid takes a new look one or more frames after the theme store does: the overlay follows the
     // drawn frame, so both change in the same frame. The main-thread fallback draws straight from the store.
-    webglUnsupported ? storeGridBg : drawnGridBg,
+    webglUnsupported ? storeEdgeFade : drawnEdgeFade,
   );
   // FT2 frames the pattern view in red while record (edit) mode is active.
   const recordMode = useEditorStore(s => s.recordMode);
@@ -2157,7 +2158,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       onMessage: (msg) => {
         if (msg.type === 'drawn') {
           releaseGrid();
-          setDrawnGridBg(msg.bg);
+          // The store has the look of this frame already (it leads the worker): its chrome sets how dark a light grid fades.
+          setDrawnEdgeFade(edgeFadeColor(msg.bg, useThemeStore.getState().getCurrentTheme().colors.bg));
           // The box follows the bitmap, never ahead of it (see the 'drawn' reply).
           canvas.style.width = `${msg.w}px`;
           canvas.style.height = `${msg.h}px`;

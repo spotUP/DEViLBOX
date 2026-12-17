@@ -281,10 +281,10 @@ function loadThemeFont(t: ThemeSnapshot | null): void {
   });
 }
 
-/** CSS size and grid background of the last drawn frame, reported to the main thread (see the 'drawn' reply). */
+/** CSS size and theme of the last drawn frame (a look change can keep the grid background and move the chrome), reported to the main thread (see the 'drawn' reply). */
 let drawnW = -1;
 let drawnH = -1;
-let drawnBg = '';
+let drawnTheme: ThemeSnapshot | null = null;
 
 function renderFrame(): void {
   if (!renderer || !theme) return;
@@ -323,8 +323,8 @@ function renderFrame(): void {
     fade: tween.fade,
   };
   renderer.render(lastPicture);
-  if (width !== drawnW || height !== drawnH || theme.bg !== drawnBg) {
-    drawnW = width; drawnH = height; drawnBg = theme.bg;
+  if (width !== drawnW || height !== drawnH || theme !== drawnTheme) {
+    drawnW = width; drawnH = height; drawnTheme = theme;
     (self as unknown as Worker).postMessage({ type: 'drawn', w: width, h: height, bg: theme.bg } satisfies TrackerWorkerReply);
   }
 }

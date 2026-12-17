@@ -4,7 +4,7 @@ import { CONTRAST_RULES, MUTED_CONTRAST, dividerReads } from '../themeContrast';
 import { hardcoreThemes, modernTheme, type Theme } from '../useThemeStore';
 import { formatThemeRegistry, pt23LookRegistry, resolveTheme, themeInMode } from '../formatTheme';
 import { linearToLab, parse } from '../instrumentCategoryColors';
-import { colorsInMode, flipColor, flipLightness, isGreyPanel, isMidPanel, modeFlips } from '../themeMode';
+import { colorsInMode, edgeFadeColor, flipColor, flipLightness, isGreyPanel, isMidPanel, modeFlips } from '../themeMode';
 
 /**
  * Dark and light variants of every theme (owner 2026-12-17): the generated
@@ -209,5 +209,34 @@ describe('mode derivation', () => {
     expect(lightness(light.trackerRowEven)).toBeGreaterThan(lightness(light.cellNote));
     expect(light.pianoKeyColors).toBe(modernTheme.colors.pianoKeyColors);
     expect(light.fontFamily).toBe(modernTheme.colors.fontFamily);
+  });
+});
+
+describe('pattern grid edge fade colour', () => {
+  it('fades a light grid to a shade darker than both grid and chrome, in every look and mode, and a dark grid to itself', () => {
+    let lightGrids = 0;
+    let darkGrids = 0;
+    for (const theme of themes) {
+      for (const mode of ['original', ...MODES] as const) {
+        const { trackerRowEven: grid, bg } = themeInMode(theme, mode).colors;
+        const fade = edgeFadeColor(grid, bg);
+        if (L(grid) < 0.3) {
+          darkGrids++;
+          expect(fade, `${theme.name} ${mode}`).toBe(grid);
+        } else if (L(grid) > 0.5) {
+          lightGrids++;
+          expect(L(fade), `${theme.name} ${mode}`).toBeLessThan(L(grid) - 0.05);
+          if (L(bg) > 0.5) expect(L(fade), `${theme.name} ${mode} chrome`).toBeLessThan(L(bg) - 0.05);
+          expect(L(fade), `${theme.name} ${mode} white`).toBeLessThan(0.9);
+        }
+      }
+    }
+    expect(lightGrids).toBeGreaterThan(themes.length / 2);
+    expect(darkGrids).toBeGreaterThan(themes.length / 2);
+  });
+
+  it('keeps a light grid on dark chrome a shade of the grid, and passes a non-colour through', () => {
+    expect(L(edgeFadeColor('#ffffff', '#101010'))).toBeGreaterThan(0.8);
+    expect(edgeFadeColor('transparent', '#ffffff')).toBe('transparent');
   });
 });

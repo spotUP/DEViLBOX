@@ -162,6 +162,23 @@ export function isGreyPanel(panel: string): boolean {
   return Math.hypot(a, b) <= GREY_CHROMA_MAX && isMidPanel(panel);
 }
 
+/** How far below the darker of grid and chrome the edge fade of a light grid sits (OKLab lightness). */
+const EDGE_FADE_DROP = 0.12;
+
+/**
+ * The colour the pattern grid's top and bottom edges fade to. A dark grid fades to its own background. Any other
+ * grid would fade to white or near it, so it fades to the grid's hue at a lightness below both the grid and the
+ * chrome around it (a dark chrome does not count: the fade stays a shade of the grid).
+ */
+export function edgeFadeColor(gridBg: string, chromeBg: string): string {
+  if (!COLOR.test(gridBg.trim())) return gridBg;
+  const grid = lightnessOf(gridBg);
+  if (grid <= DARK_PANEL_MAX) return gridBg;
+  const chrome = COLOR.test(chromeBg.trim()) ? lightnessOf(chromeBg) : 1;
+  const target = Math.max(0, Math.min(grid, chrome > DARK_PANEL_MAX ? chrome : 1) - EDGE_FADE_DROP);
+  return recolor(gridBg, () => target);
+}
+
 /**
  * A mid-tone panel, grey or coloured (Impulse Tracker 2 #a58669, Commodore 64 #6c5eb5): neither a dark nor a
  * light surface. The rule of the dark variant; `isGreyPanel` only names its neutral part.
