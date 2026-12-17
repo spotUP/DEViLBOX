@@ -98,6 +98,7 @@ import { parseMusicLineInstrument } from '@lib/import/formats/MusicLineParser';
 import { SYSTEM_PRESETS } from '@constants/systemPresets';
 import { instrumentDisplayName } from '@/lib/instruments/instrumentDisplayName';
 import { useInstrumentColorTable } from '@hooks/useInstrumentCategoryColor';
+import { instrumentChipProps } from './instrumentChip';
 
 interface InstrumentListProps {
   /** Optional: Compact mode for sidebar */
@@ -772,7 +773,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                     began at a different x and the column read as noise.
                     Asked for 2026-09-22. */}
                 <span className="min-w-0">
-                  <span className={`instrument-badge block truncate text-[10px] px-1.5 py-0.5 rounded font-bold border ${isSelected ? 'bg-transparent text-ft2-bg border-ft2-bg/60' : 'bg-ft2-header text-ft2-textDim border-ft2-border'}`}>
+                  <span {...instrumentChipProps(isSelected ? undefined : instrumentColors[instrument.id]?.[0], isSelected ? 'bg-transparent text-ft2-bg border-ft2-bg/60' : 'bg-ft2-header text-ft2-textDim border-ft2-border')}>
                     {instrument.metadata?.displayType || synthInfo?.shortName || instrument.synthType}
                   </span>
                 </span>
@@ -785,13 +786,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                   // synth type badge already says it.
                   if (isSamplePlayer(instrument.synthType)) return null;
                   return (
-                    <span
-                      className={`instrument-badge block truncate text-[10px] px-1.5 py-0.5 rounded font-bold border ${isSelected ? '' : badge.className}`}
-                      style={isSelected
-                        ? { backgroundColor: 'transparent', color: 'var(--ft2-bg)', borderColor: 'var(--ft2-bg)' }
-                        : undefined
-                      }
-                    >
+                    <span {...instrumentChipProps(isSelected ? undefined : instrumentColors[instrument.id]?.[0], isSelected ? 'bg-transparent text-ft2-bg border-ft2-bg/60' : badge.className)}>
                       {badge.label}
                     </span>
                   );
@@ -1017,7 +1012,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                 {/* Synth type badge (non-compact only) */}
                 {!compact && (
                   <span className="min-w-0">
-                    <span className="block truncate text-[10px] px-1.5 py-0.5 rounded font-bold font-mono border bg-dark-bgSecondary text-text-muted border-dark-border">
+                    <span {...instrumentChipProps(instrumentColors[instrument.id]?.[0], 'bg-dark-bgSecondary text-text-muted border-dark-border')}>
                       {instrument.metadata?.displayType || synthInfo?.shortName || instrument.synthType}
                     </span>
                   </span>
@@ -1029,9 +1024,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                     {!isSamplePlayer(instrument.synthType) && (() => {
                       const badge = getSynthBadge(instrument.synthType);
                       return (
-                        <span
-                          className={`block truncate text-[10px] px-1.5 py-0.5 rounded font-bold border ${badge.className}`}
-                        >
+                        <span {...instrumentChipProps(instrumentColors[instrument.id]?.[0], badge.className)}>
                           {badge.label}
                         </span>
                       );

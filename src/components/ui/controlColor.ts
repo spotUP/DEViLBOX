@@ -263,6 +263,16 @@ export type HueName = keyof typeof HUE_BASE;
 const HUE_THEME_MIX = 0.35;
 /** The badge look: a wash of the hue behind a label in the hue, with an edge. */
 export const BADGE_ALPHA = { bg: 0.15, border: 0.4 } as const;
+
+const pct = (alpha: number) => `${alpha * 100}%`;
+
+/** The badge colouring for `color`: a wash of the colour, the label in the colour, an edge. */
+export const badgeColorStyle = (color: string): { color: string; backgroundColor: string; borderColor: string } => ({
+  color,
+  // A themed hue is washed with its wash variant (themeHueWashes); any other colour with itself.
+  backgroundColor: `color-mix(in srgb, ${color.replace(/^var\((--hue-[a-z]+)\)$/, 'var($1-wash)')} ${pct(BADGE_ALPHA.bg)}, transparent)`,
+  borderColor: `color-mix(in srgb, ${color} ${pct(BADGE_ALPHA.border)}, transparent)`,
+});
 /** WCAG AA for small text. */
 const AA = 4.5;
 
