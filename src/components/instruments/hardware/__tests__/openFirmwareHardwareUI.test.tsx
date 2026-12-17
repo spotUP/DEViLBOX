@@ -63,7 +63,7 @@ import { fireParamLiveSubscribers } from '@/midi/performance/parameterRouter';
 import { DEFAULT_BRAIDS } from '@/engine/braids/BraidsSynth';
 import { DEFAULT_PLAITS, PLAITS_ENGINE_NAMES } from '@/engine/plaits/PlaitsSynth';
 import { DEFAULT_ELEMENTS, ELEMENTS_MODEL_NAMES } from '@/engine/elements/ElementsSynth';
-import { DEFAULT_RINGS, RINGS_FX_NAMES, RINGS_MODEL_NAMES } from '@/engine/rings/RingsSynth';
+import { DEFAULT_RINGS, RINGS_FX_NAMES, RINGS_MODEL_NAMES, RINGS_SOURCE_NAMES } from '@/engine/rings/RingsSynth';
 import { DEFAULT_LACE } from '@/engine/lace/LaceSynth';
 import { DEFAULT_TULLE, TULLE_SAMPLE_NAMES } from '@/engine/tulle/TulleSynth';
 import { TULLE_PRESETS } from '@/engine/tulle/tullePresets';
@@ -316,18 +316,37 @@ describe('open-firmware hardware UIs', () => {
     expect(el().model).toBe(2);
   });
 
-  it('Rings: faceplate knob, Polyphony and Resonator buttons write instrument.rings; effect list only on Disastrous Peace', () => {
+  it('Rings: knobs, buttons, attenuverters and jacks of the drawn panel write instrument.rings', () => {
     mount('Rings', { rings: DEFAULT_RINGS });
     const rg = () => useInstrumentStore.getState().instruments[0].rings!;
     fireEvent.keyDown(screen.getByRole('slider', { name: 'Structure' }), { key: 'ArrowUp' });
     expect(rg().structure).toBeGreaterThan(DEFAULT_RINGS.structure);
     fireEvent.click(screen.getByRole('button', { name: 'Polyphony' }));
-    expect(rg().polyphony).toBe(1);
-    expect(screen.queryByRole('radio', { name: RINGS_FX_NAMES[1] })).toBeNull();
-    fireEvent.click(screen.getByRole('radio', { name: RINGS_MODEL_NAMES[6] }));
-    expect(rg().model).toBe(6);
-    fireEvent.click(screen.getByRole('radio', { name: RINGS_FX_NAMES[1] }));
-    expect(rg().fx).toBe(1);
+    expect(rg().polyphony).toBe((DEFAULT_RINGS.polyphony + 1) % 3);
+    fireEvent.click(screen.getByRole('button', { name: 'Resonator' }));
+    expect(rg().model).toBe((DEFAULT_RINGS.model + 1) % 3);
+    expect(rg().fx).toBe(DEFAULT_RINGS.fx);
+    for (const name of ['Brightness', 'Frequency', 'Damping', 'Structure', 'Position']) {
+      expect(screen.getByRole('slider', { name }), name).toBeTruthy();
+      expect(screen.getByRole('slider', { name: `${name} Attenuverter` }), name).toBeTruthy();
+      expect(screen.getByRole('button', { name: `${name} Jack` }), name).toBeTruthy();
+    }
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Damping Attenuverter' }), { key: 'ArrowUp' });
+    expect(rg().dampingAmount).toBeGreaterThan(DEFAULT_RINGS.dampingAmount);
+    fireEvent.click(screen.getByRole('button', { name: 'Brightness Jack' }));
+    expect(rg().brightnessSource).toBe((DEFAULT_RINGS.brightnessSource + 1) % RINGS_SOURCE_NAMES.length);
+    for (const [name, key] of [['Strum Jack', 'strumPatched'], ['Volt per Octave Jack', 'notePatched'], ['Even Jack', 'evenPatched']] as const) {
+      fireEvent.click(screen.getByRole('button', { name }));
+      expect(rg()[key], name).toBe(DEFAULT_RINGS[key] >= 0.5 ? 0 : 1);
+    }
+  });
+
+  it('Rings: in Disastrous Peace the Resonator button steps the effect', () => {
+    mount('Rings', { rings: { ...DEFAULT_RINGS, model: RINGS_MODEL_NAMES.length - 1 } });
+    const rg = () => useInstrumentStore.getState().instruments[0].rings!;
+    fireEvent.click(screen.getByRole('button', { name: 'Resonator' }));
+    expect(rg().model).toBe(RINGS_MODEL_NAMES.length - 1);
+    expect(rg().fx).toBe((DEFAULT_RINGS.fx + 1) % RINGS_FX_NAMES.length);
   });
 
   it('Lace: a panel knob writes instrument.lace, and the panel shows the upstream preset by name', () => {

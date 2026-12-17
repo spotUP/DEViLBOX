@@ -397,7 +397,7 @@ function routeElementsKnob(field: string, normalized: number, instrumentId?: num
 }
 
 function routeRingsKnob(field: string, normalized: number, instrumentId?: number): void {
-  void import('@/engine/rings/RingsSynth').then(({ RINGS_CONFIG_KEYS, DEFAULT_RINGS, RINGS_MODEL_NAMES, RINGS_POLYPHONY_NAMES, RINGS_FX_NAMES }) => {
+  void import('@/engine/rings/RingsSynth').then(({ RINGS_CONFIG_KEYS, DEFAULT_RINGS, RINGS_STEPPED_MAX }) => {
     const key = RINGS_CONFIG_KEYS.find(k => k === field);
     if (!key) return;
     const store = useInstrumentStore.getState();
@@ -406,8 +406,8 @@ function routeRingsKnob(field: string, normalized: number, instrumentId?: number
     if (!instrument || id === null || id === undefined) return;
     const pending = _pendingConfigUpdates.get(id)?.rings as Record<string, number> | undefined;
     const n = Math.min(1, Math.max(0, normalized));
-    const steps = key === 'model' ? RINGS_MODEL_NAMES.length : key === 'polyphony' ? RINGS_POLYPHONY_NAMES.length : key === 'fx' ? RINGS_FX_NAMES.length : 0;
-    const value = steps ? Math.round(n * (steps - 1)) : n;
+    const steps = RINGS_STEPPED_MAX[key];
+    const value = steps === undefined ? n : Math.round(n * steps);
     scheduleConfigUpdate(id, { rings: { ...DEFAULT_RINGS, ...instrument.rings, ...pending, [key]: value } });
   });
 }

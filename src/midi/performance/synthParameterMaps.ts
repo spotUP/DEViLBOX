@@ -13,7 +13,7 @@ import { DUB_MOVE_TABLE } from '@/engine/dub/moveTable';
 import { BRAIDS_SETTINGS, DEFAULT_BRAIDS } from '@/engine/braids/BraidsSynth';
 import { PLAITS_ENGINE_NAMES, PLAITS_OCTAVE_NAMES, PLAITS_SOURCE_NAMES } from '@/engine/plaits/PlaitsSynth';
 import { ELEMENTS_MODEL_NAMES } from '@/engine/elements/ElementsSynth';
-import { RINGS_MODEL_NAMES, RINGS_POLYPHONY_NAMES, RINGS_FX_NAMES } from '@/engine/rings/RingsSynth';
+import { RINGS_MODEL_NAMES, RINGS_POLYPHONY_NAMES, RINGS_FX_NAMES, RINGS_SOURCE_NAMES } from '@/engine/rings/RingsSynth';
 import {
   TR808_NKS_PARAMETERS, TR909_NKS_PARAMETERS,
   MAMECMI_NKS_PARAMETERS, MAME_PCM_NKS_PARAMETERS,
@@ -1236,7 +1236,7 @@ export const RINGS_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'rings.damping', name: 'Damping', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 0, index: 3, ccNumber: 73, isAutomatable: true },
   { id: 'rings.position', name: 'Position', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.3, page: 0, index: 4, isAutomatable: true },
   { id: 'rings.frequency', name: 'Frequency', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 0, index: 5, isAutomatable: true },
-  { id: 'rings.polyphony', name: 'Polyphony', section: NKSSection.SYNTHESIS, type: NKSParameterType.SELECTOR, min: 0, max: 2, defaultValue: 0, valueStrings: [...RINGS_POLYPHONY_NAMES], page: 0, index: 6, isAutomatable: true },
+  { id: 'rings.polyphony', name: 'Polyphony', section: NKSSection.SYNTHESIS, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 0, valueStrings: [...RINGS_POLYPHONY_NAMES], page: 0, index: 6, isAutomatable: true },
   { id: 'rings.volume', name: 'Volume', section: NKSSection.OUTPUT, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.8, page: 0, index: 7, isAutomatable: true },
   { id: 'rings.fx', name: 'Disastrous Peace Effect', section: NKSSection.EFFECTS, type: NKSParameterType.SELECTOR, min: 0, max: 5, defaultValue: 0, valueStrings: [...RINGS_FX_NAMES], page: 1, index: 0, isAutomatable: true },
 ];
@@ -1265,6 +1265,21 @@ export const PLAITS_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'plaits.timbreSource', name: 'Timbre Jack Source', section: NKSSection.MODULATION, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 0, valueStrings: [...PLAITS_SOURCE_NAMES], page: 2, index: 3, isAutomatable: true },
   { id: 'plaits.morphSource', name: 'Morph Jack Source', section: NKSSection.MODULATION, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 0, valueStrings: [...PLAITS_SOURCE_NAMES], page: 2, index: 4, isAutomatable: true },
   { id: 'plaits.lfoRate', name: 'Low Frequency Oscillator Rate', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 2, index: 5, isAutomatable: true },
+  { id: 'rings.frequencyAmount', name: 'Frequency Amount', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 1, index: 1, isAutomatable: true },
+  { id: 'rings.structureAmount', name: 'Structure Amount', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 1, index: 2, isAutomatable: true },
+  { id: 'rings.brightnessAmount', name: 'Brightness Amount', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 1, index: 3, isAutomatable: true },
+  { id: 'rings.dampingAmount', name: 'Damping Amount', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 1, index: 4, isAutomatable: true },
+  { id: 'rings.positionAmount', name: 'Position Amount', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 1, index: 5, isAutomatable: true },
+  { id: 'rings.lfoRate', name: 'Oscillator Rate', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.4, page: 1, index: 6, isAutomatable: true },
+  { id: 'rings.modulationDepth', name: 'Modulation Depth', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 1, page: 1, index: 7, isAutomatable: true },
+  { id: 'rings.frequencySource', name: 'Frequency Jack Source', section: NKSSection.MODULATION, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 0, valueStrings: [...RINGS_SOURCE_NAMES], page: 2, index: 0, isAutomatable: true },
+  { id: 'rings.structureSource', name: 'Structure Jack Source', section: NKSSection.MODULATION, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 0, valueStrings: [...RINGS_SOURCE_NAMES], page: 2, index: 1, isAutomatable: true },
+  { id: 'rings.brightnessSource', name: 'Brightness Jack Source', section: NKSSection.MODULATION, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 0, valueStrings: [...RINGS_SOURCE_NAMES], page: 2, index: 2, isAutomatable: true },
+  { id: 'rings.dampingSource', name: 'Damping Jack Source', section: NKSSection.MODULATION, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 0, valueStrings: [...RINGS_SOURCE_NAMES], page: 2, index: 3, isAutomatable: true },
+  { id: 'rings.positionSource', name: 'Position Jack Source', section: NKSSection.MODULATION, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 0, valueStrings: [...RINGS_SOURCE_NAMES], page: 2, index: 4, isAutomatable: true },
+  { id: 'rings.strumPatched', name: 'Strum Jack Patched', section: NKSSection.SYNTHESIS, type: NKSParameterType.BOOLEAN, min: 0, max: 1, defaultValue: 1, page: 2, index: 5, isAutomatable: true },
+  { id: 'rings.notePatched', name: 'Volt per Octave Jack Patched', section: NKSSection.SYNTHESIS, type: NKSParameterType.BOOLEAN, min: 0, max: 1, defaultValue: 1, page: 2, index: 6, isAutomatable: true },
+  { id: 'rings.evenPatched', name: 'Even Jack Patched', section: NKSSection.SYNTHESIS, type: NKSParameterType.BOOLEAN, min: 0, max: 1, defaultValue: 1, page: 2, index: 7, isAutomatable: true },
   { id: 'plaits.modulationDepth', name: 'Modulation Depth', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 2, index: 6, ccNumber: 1, isAutomatable: true },
 ];
 

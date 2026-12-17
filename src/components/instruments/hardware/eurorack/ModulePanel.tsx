@@ -88,10 +88,12 @@ export const Jack: React.FC<JackProps> = ({ cx, cy, label, patched, cableColor =
   </g>
 );
 
-/** A panel LED; `color` undefined = off. */
-export const Led: React.FC<{ cx: number; cy: number; r?: number; color?: string }> = ({ cx, cy, r = 4.5, color }) => (
+/** A panel LED; `color` undefined = off. `pulse` fades the lit colour in and out (a firmware "breathing" LED). */
+export const Led: React.FC<{ cx: number; cy: number; r?: number; color?: string; pulse?: boolean }> = ({ cx, cy, r = 4.5, color, pulse = false }) => (
   <>
-    <circle cx={cx} cy={cy} r={r} fill={color ?? '#6d6f75'} stroke="#55575c" />
+    <circle cx={cx} cy={cy} r={r} fill={color ?? '#6d6f75'} stroke="#55575c">
+      {color && pulse && <animate attributeName="fill" values={`${color};#6d6f75;${color}`} dur="1.2s" repeatCount="indefinite" />}
+    </circle>
     {color && <circle cx={cx} cy={cy} r={r + 3} fill={color} opacity={0.25} />}
   </>
 );
