@@ -2829,6 +2829,9 @@ export const useTrackerStore = create<TrackerStore>()(
           if (replayer?.isPlaying()) {
             // ONLY seek if the replayer isn't already at this position.
             if (replayer.getCurrentPosition() !== positionIndex) {
+              // Play Pattern loops the position the user is on: move the loop first, or the loop
+              // guard seeks playback straight back and the position snaps back to the old one.
+              if (replayer.isPatternLoopActive()) replayer.setPatternLoop(positionIndex, positionIndex);
               // Maintain current row when jumping positions manually
               const currentRow = useTransportStore.getState().currentRow;
               replayer.seekTo(positionIndex, currentRow);

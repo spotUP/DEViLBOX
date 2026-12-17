@@ -1340,6 +1340,11 @@ export class TrackerReplayer {
     this.slipRestartCue = getCuePos;
   }
 
+  /** Play Pattern (or a DJ pattern loop) is holding playback inside a song-position range. */
+  isPatternLoopActive(): boolean {
+    return this.patternLoopActive;
+  }
+
   /** Clear pattern loop */
   clearPatternLoop(): void {
     // No-op when no loop is set. Callers clear unconditionally on every

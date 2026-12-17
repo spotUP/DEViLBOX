@@ -39,7 +39,7 @@ describe('createHoldRepeater', () => {
     const { step, r } = make(HOLD_TIMINGS.pt2);
     r.start(1, true);
     expect(step).toHaveBeenLastCalledWith(1, true);
-    vi.advanceTimersByTime(HOLD_TIMINGS.pt2.intervalMs);
+    vi.advanceTimersByTime(HOLD_TIMINGS.pt2.delayMs);
     expect(step).toHaveBeenCalledTimes(2);
     r.stop();
   });
@@ -61,6 +61,21 @@ describe('createHoldRepeater', () => {
     vi.advanceTimersByTime(400);
     expect(step).toHaveBeenCalledTimes(3);
     r.stop();
+  });
+});
+
+describe('one click is one step', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it.each(['pt2', 'ft2', 'modern'] as const)('a 200 ms click steps once in %s style', (style) => {
+    const step = vi.fn<HoldStep>();
+    const r = createHoldRepeater({ current: step }, { current: HOLD_TIMINGS[style] });
+    r.start(1, false);
+    vi.advanceTimersByTime(200);
+    r.stop();
+    vi.advanceTimersByTime(1000);
+    expect(step).toHaveBeenCalledTimes(1);
   });
 });
 

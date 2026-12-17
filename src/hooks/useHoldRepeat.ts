@@ -35,8 +35,10 @@ export interface HoldTiming {
 const VBLANK_MS = 1000 / 60;
 
 export const HOLD_TIMINGS: Record<HoldStyle, HoldTiming> = {
-  // pt2_mouse.c:4238-4620 repeatCounter >= 4 (most arrows); no buttonWaiting delay on GUI buttons.
-  pt2: { delayMs: 4 * VBLANK_MS, intervalMs: 4 * VBLANK_MS, rmb: 'big' },
+  // pt2_mouse.c:4238-4620 repeatCounter >= 4 (most arrows). PT2 has no first-repeat delay, but a
+  // 67 ms one makes an ordinary mouse click (~80-150 ms down) step twice; one click must be one step,
+  // so the first repeat waits PT2's own quarter-second buttonWaiting (pt2_mouse.c:2119-2128).
+  pt2: { delayMs: 15 * VBLANK_MS, intervalMs: 4 * VBLANK_MS, rmb: 'big' },
   // ft2_pushbuttons.h:364 BUTTON_DOWN_DELAY 25, arrow delayFrames 4, ft2_pushbuttons.c:602 RMB >> 1.
   ft2: { delayMs: 25 * VBLANK_MS, intervalMs: 4 * VBLANK_MS, rmb: 'fast' },
   modern: { delayMs: 400, intervalMs: 80, rmb: 'big', accelerateAfterMs: 1200, fastIntervalMs: 25 },
