@@ -53,6 +53,8 @@ interface FaderProps {
 
   /** Token for the filled-track color (design tokens only). */
   color?: 'accent-primary' | 'accent-secondary' | 'accent-success' | 'accent-warning' | 'accent-error' | 'accent-highlight';
+  /** Decorative fill colour (a channel colour) over the token; undefined keeps the token. */
+  fillColor?: string;
   /**
    * The same colour vocabulary the other controls take.
    *
@@ -108,7 +110,7 @@ const COLOR_FILL: Record<NonNullable<FaderProps['color']>, string> = {
 
 export const Fader: React.FC<FaderProps> = React.memo(({
   value, min = 0, max = 1, onChange,
-  size = 'md', color, tone, fillHeight: fillHeightProp = false, orientation = 'vertical', length, fillWidth = false,
+  size = 'md', color, fillColor, tone, fillHeight: fillHeightProp = false, orientation = 'vertical', length, fillWidth = false,
   label, title, disabled = false,
   formatValue,
   paramKey, imperativeSubscribe,
@@ -284,8 +286,8 @@ export const Fader: React.FC<FaderProps> = React.memo(({
         {/* Fill: the value. Grows up from the bottom (rightwards when horizontal). */}
         <div
           ref={fillRef}
-          className={`absolute ${horizontal ? 'top-0 bottom-0 left-0' : 'bottom-0 left-0 right-0'} ${COLOR_FILL[fillToken]} transition-none pointer-events-none`}
-          style={horizontal ? { width: '0%' } : { height: '0%' }}
+          className={`absolute ${horizontal ? 'top-0 bottom-0 left-0' : 'bottom-0 left-0 right-0'} ${fillColor ? '' : COLOR_FILL[fillToken]} transition-none pointer-events-none`}
+          style={horizontal ? { width: '0%', backgroundColor: fillColor } : { height: '0%', backgroundColor: fillColor }}
         />
       </div>
       {readoutText && (

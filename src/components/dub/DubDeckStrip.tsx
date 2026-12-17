@@ -22,6 +22,7 @@ import { anySendAudible } from '@/lib/dub/sendAudibility';
 import { useDrumPadStore } from '@/stores/useDrumPadStore';
 import { useMixerStore } from '@/stores/useMixerStore';
 import { useTrackerStore } from '@/stores/useTrackerStore';
+import { useChannelColorOf } from '@/hooks/useChannelColorOf';
 import { resolveChannelNames } from '@/lib/tracker/channelNames';
 import { useUIStore } from '@/stores/useUIStore';
 import { Button } from '@components/ui/Button';
@@ -394,6 +395,7 @@ export const DubDeckStrip: React.FC = () => {
   const setChannelDubSweepAmount = useMixerStore(s => s.setChannelDubSweepAmount);
   const patternIdx = useTrackerStore(s => s.currentPatternIndex);
   const pattern = useTrackerStore(s => s.patterns[patternIdx]);
+  const { colorOf: channelColorOf } = useChannelColorOf();
 
   // Click-flash per channel (kept for visual feedback on Echo Throw fire).
   const [flashedChannel, setFlashedChannel] = useState<number | null>(null);
@@ -1483,6 +1485,7 @@ export const DubDeckStrip: React.FC = () => {
                 size="md"
                 fillHeight
                 color="accent-primary"
+                fillColor={channelColorOf(i, pattern?.channels[i]?.color)}
                 onChange={(v) => {
                   // A hand on the fader aims the op panel at that channel.
                   // This is how the desk answers "which channel" — the same
