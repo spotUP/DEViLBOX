@@ -77,7 +77,7 @@ export const BraidsFaceplate: React.FC<BraidsFaceplateProps> = ({ config, onChan
     <React.Fragment key={key}>
       <EurorackKnob cx={cx} cy={cy} radius={radius} value={config[key]} onChange={(v) => onChange(key, v)} label={label}
         paramKey={`braids.${key}`} defaultValue={DEFAULT_BRAIDS[key]} formatValue={fmt} variant={variant} />
-      <PanelLabel x={cx} y={cy + radius + 14} text={label} size={radius > 15 ? 8 : 7} />
+      <PanelLabel x={cx} y={cy + radius + 14} text={label} />
     </React.Fragment>
   );
   const cvJack = (key: Key, label: string, cx: number, cy: number) => {
@@ -97,20 +97,20 @@ export const BraidsFaceplate: React.FC<BraidsFaceplateProps> = ({ config, onChan
 
   return (
     <div className="braids-panel flex items-start gap-3 p-3 h-full overflow-auto font-mono text-text-primary">
-      <ModulePanel width={PANEL_W} height={PANEL_H} title="Braids" credit="Macro oscillator - design Emilie Gillet, Mutable Instruments (MIT)">
+      <ModulePanel width={PANEL_W} height={PANEL_H} title="Braids" credit={"Macro oscillator - design Emilie Gillet\nMutable Instruments (MIT)"}>
         <g role="img" aria-label={`Display ${page.code}: ${display.trim()}`}>
           <title>{`${page.label}: ${page.text(value)}`}</title>
           <rect x={30} y={62} width={150} height={48} rx={4} fill="#1a0b08" stroke={PANEL_INK} strokeWidth={1} />
           <text x={105} y={98} fontSize={30} textAnchor="middle" fill={DISPLAY_INK} fontFamily="monospace" letterSpacing={4}
             style={{ pointerEvents: 'none', whiteSpace: 'pre' }} data-testid="braids-display">{display}</text>
         </g>
-        <PanelLabel x={105} y={126} text={page.code} size={8} />
+        <PanelLabel x={105} y={126} text={page.code} />
 
         <EurorackKnob cx={262} cy={86} radius={20} value={value} onChange={setPage} label={`Encoder (${page.label})`}
           paramKey={`braids.${page.key}`} formatValue={(v) => page.text(v)} steps={page.steps} />
         <PushButton cx={262} cy={136} label="Encoder Click" detail="Next menu page"
           onClick={() => setPageIndex((pageIndex + 1) % BRAIDS_PAGES.length)} />
-        <PanelLabel x={262} y={160} text="Page" size={7} />
+        <PanelLabel x={262} y={160} text="Page" />
 
         {pot('fine', 'Fine', 60, 210, 15, braidsFineLabel)}
         {pot('coarse', 'Coarse', 170, 210, 26, braidsCoarseLabel)}
@@ -119,19 +119,19 @@ export const BraidsFaceplate: React.FC<BraidsFaceplateProps> = ({ config, onChan
         {pot('timbreAmount', 'Modulation', 170, 320, 15, amount, 'trimmer')}
         {pot('color', 'Color', 280, 320, 26, pct)}
 
-        <PanelLabel x={jackX[0]} y={jackY - 22} text="Trig" size={7} />
+        <PanelLabel x={jackX[0]} y={jackY - 22} text="Trigger" />
         <Jack cx={jackX[0]} cy={jackY} label="Trigger Jack" patched cableColor={NOTE_CABLE} detail="Note on (click to strike)"
           onClick={() => { if (onGate) { onGate(true); window.setTimeout(() => onGate(false), 300); } }} />
-        <PanelLabel x={jackX[1]} y={jackY - 22} text="V/Oct" size={7} />
+        <PanelLabel x={jackX[1]} y={jackY - 22} text="V/Oct" />
         <Jack cx={jackX[1]} cy={jackY} label="Volt per Octave Jack" patched cableColor={NOTE_CABLE} detail="Note pitch" />
-        <PanelLabel x={jackX[2]} y={jackY - 22} text="FM" size={7} />
+        <PanelLabel x={jackX[2]} y={jackY - 22} text="FM" />
         {cvJack('fmSource', 'FM', jackX[2], jackY)}
-        <PanelLabel x={jackX[3]} y={jackY - 22} text="Timbre" size={7} />
+        <PanelLabel x={jackX[3]} y={jackY - 22} text="Timbre" />
         {cvJack('timbreSource', 'Timbre', jackX[3], jackY)}
-        <PanelLabel x={jackX[4]} y={jackY - 22} text="Color" size={7} />
+        <PanelLabel x={jackX[4]} y={jackY - 22} text="Color" />
         {cvJack('colorSource', 'Color', jackX[4], jackY)}
         <rect x={jackX[5] - 24} y={jackY - 34} width={48} height={58} rx={4} fill={PANEL_INK} />
-        <PanelLabel x={jackX[5]} y={jackY - 22} text="Out" size={7} inverse />
+        <PanelLabel x={jackX[5]} y={jackY - 22} text="Out" inverse />
         <Jack cx={jackX[5]} cy={jackY} label="Output Jack" patched cableColor={OUT_CABLE} detail="Main output" />
       </ModulePanel>
 

@@ -36,42 +36,51 @@ const namesFor = (key: Key, config: LaceConfig): readonly string[] | undefined =
   return NAMES[key];
 };
 
-const PANEL_W = 760;
-const PANEL_H = 840;
-const STEP = 60;
+const STEP = 92; // knob pitch: room for an 11 px value readout up to ~90 px wide ("Character Amount")
+const SECTION_GAP = 26;
+const MARGIN = 60;
+const FIRST_ROW_Y = 112;
+const ROW_PITCH = 112;
 const NOTE_CABLE = '#c94a4a';
 const OUT_CABLE = '#e8e6e0';
 const PLAY_NOTE = 'C3';
 
-/** One row of sections: section title, then its knobs (key, label). */
+/** One section: title, then its knobs (key, label). A row holds at most nine knobs so the panel stays near square. */
 type Section = readonly [string, readonly (readonly [Key, string])[]];
-const ROWS: readonly (readonly [number, readonly Section[]])[] = [
-  [96, [
+const ROWS: readonly (readonly Section[])[] = [
+  [
     ['Resonator', [['material', 'Material'], ['bright', 'Brightness'], ['damp', 'Damping'], ['position', 'Position']]],
     ['Exciter', [['exciter', 'Exciter'], ['stretch', 'Stretch'], ['spread', 'Spread'], ['hardness', 'Hardness']]],
-  ]],
-  [210, [
+  ],
+  [
     ['Filter', [['filterType', 'Type'], ['cutoff', 'Cutoff'], ['resonance', 'Resonance'], ['keytrack', 'Key Tracking'], ['lowCut', 'Low Cut']]],
+    ['Character', [['charType', 'Type'], ['charAmount', 'Amount'], ['charTone', 'Tone'], ['charMix', 'Mix']]],
+  ],
+  [
     ['Filter Envelope', [['filterEnv', 'Amount'], ['filterAttack', 'Attack'], ['filterDecay', 'Decay'], ['filterSustain', 'Sustain'], ['filterRelease', 'Release']]],
-  ]],
-  [324, [
     ['Amp Envelope', [['attack', 'Attack'], ['decay', 'Decay'], ['sustain', 'Sustain'], ['release', 'Release']]],
+  ],
+  [
     ['Voice', [['mode', 'Mode'], ['octave', 'Octave'], ['glide', 'Glide'], ['pan', 'Pan'], ['volume', 'Volume']]],
     ['Sends', [['delaySend', 'Delay'], ['reverbSend', 'Reverb']]],
-  ]],
-  [438, [
-    ['LFO', [['lfoType', 'Type'], ['lfoTarget', 'Target'], ['lfoControl', 'Control'], ['lfoShape', 'Shape'], ['lfoRate', 'Rate'], ['lfoAmount', 'Amount'], ['lfoFade', 'Fade'], ['lfoVolume', 'Tremolo']]],
-    ['Character', [['charType', 'Type'], ['charAmount', 'Amount'], ['charTone', 'Tone'], ['charMix', 'Mix']]],
-  ]],
-  [552, [
-    ['Modulation Envelope 1', [['menv1Target', 'Target'], ['menv1Attack', 'Attack'], ['menv1Decay', 'Decay'], ['menv1Sustain', 'Sustain'], ['menv1Release', 'Release'], ['menv1Amount', 'Amount'], ['menv1Loop', 'Loop']]],
     ['Pitch Wheel', [['bendRange', 'Bend Range']]],
-  ]],
-  [666, [
+  ],
+  [
+    ['LFO', [['lfoType', 'Type'], ['lfoTarget', 'Target'], ['lfoControl', 'Control'], ['lfoShape', 'Shape'], ['lfoRate', 'Rate'], ['lfoAmount', 'Amount'], ['lfoFade', 'Fade'], ['lfoVolume', 'Tremolo']]],
+  ],
+  [
+    ['Modulation Envelope 1', [['menv1Target', 'Target'], ['menv1Attack', 'Attack'], ['menv1Decay', 'Decay'], ['menv1Sustain', 'Sustain'], ['menv1Release', 'Release'], ['menv1Amount', 'Amount'], ['menv1Loop', 'Loop']]],
+  ],
+  [
     ['Modulation Envelope 2', [['menv2Target', 'Target'], ['menv2Attack', 'Attack'], ['menv2Decay', 'Decay'], ['menv2Sustain', 'Sustain'], ['menv2Release', 'Release'], ['menv2Amount', 'Amount'], ['menv2Loop', 'Loop']]],
-  ]],
+  ],
 ];
-const BOTTOM_Y = 780;
+/** Centre-to-centre span of a row, first knob to last. */
+const rowSpan = (sections: readonly Section[]) =>
+  sections.reduce((w, [, knobs]) => w + (knobs.length - 1) * STEP, 0) + (sections.length - 1) * (STEP + SECTION_GAP);
+const PANEL_W = 2 * MARGIN + Math.max(...ROWS.map(rowSpan));
+const BOTTOM_Y = FIRST_ROW_Y + ROWS.length * ROW_PITCH - 6;
+const PANEL_H = BOTTOM_Y + 56;
 
 export interface LaceFaceplateProps {
   config: LaceConfig;
@@ -102,8 +111,8 @@ export const LaceFaceplate: React.FC<LaceFaceplateProps> = ({ config, onChange, 
           paramKey={`lace.${key}`} defaultValue={max === undefined ? DEFAULT_LACE[key] : DEFAULT_LACE[key] / max}
           formatValue={(v) => (names && max !== undefined ? names[Math.round(v * max)] ?? '' : pct(v))}
           variant={max === undefined ? undefined : 'trimmer'} />
-        <PanelLabel x={cx} y={cy + 32} text={label} size={7} />
-        {names && <PanelLabel x={cx} y={cy + 42} text={names[Math.round(config[key])] ?? ''} size={7} />}
+        <PanelLabel x={cx} y={cy + 34} text={label} />
+        {names && <PanelLabel x={cx} y={cy + 48} text={names[Math.round(config[key])] ?? ''} />}
       </React.Fragment>
     );
   };
@@ -112,40 +121,41 @@ export const LaceFaceplate: React.FC<LaceFaceplateProps> = ({ config, onChange, 
   return (
     <div className="lace-panel flex items-start gap-3 p-3 h-full overflow-auto font-mono text-text-primary">
       <ModulePanel width={PANEL_W} height={PANEL_H} title="Lace" credit="Modal resonator from LOOM-8 - Charles Vestal (MPL-2.0)">
-        {ROWS.map(([y, sections]) => {
-          x0 = 48;
+        {ROWS.map((sections, row) => {
+          const y = FIRST_ROW_Y + row * ROW_PITCH;
+          x0 = MARGIN;
           return sections.map(([title, knobs]) => {
             const start = x0;
-            x0 += knobs.length * STEP + 22;
+            x0 += knobs.length * STEP + SECTION_GAP;
             const centre = start + ((knobs.length - 1) * STEP) / 2;
             return (
               <React.Fragment key={title}>
-                <PanelLabel x={centre} y={y - 34} text={title} size={8} />
-                <line x1={start - 18} y1={y - 28} x2={start + (knobs.length - 1) * STEP + 18} y2={y - 28} stroke={PANEL_INK} strokeWidth={0.6} opacity={0.5} />
+                <PanelLabel x={centre} y={y - 38} text={title} size="section" />
+                <line x1={start - 36} y1={y - 31} x2={start + (knobs.length - 1) * STEP + 36} y2={y - 31} stroke={PANEL_INK} strokeWidth={0.6} opacity={0.5} />
                 {knobs.map(([key, label], i) => knob(key, label, start + i * STEP, y))}
               </React.Fragment>
             );
           });
         })}
 
-        <PushButton cx={48} cy={BOTTOM_Y} label="Play" detail="Hold to play a note"
+        <PushButton cx={MARGIN} cy={BOTTOM_Y} label="Play" detail="Hold to play a note"
           onPress={() => { pressed.current = true; gate(true); }} onRelease={() => gate(false)}
           // Keyboard activation has no press and release: play a short note. The click that ends a pointer press plays nothing more.
           onClick={() => {
             if (pressed.current) { pressed.current = false; return; }
             if (onGate) { onGate(true); window.setTimeout(() => onGate(false), 300); }
           }} />
-        <PanelLabel x={48} y={BOTTOM_Y + 26} text="Play" size={7} />
-        <PanelLabel x={130} y={BOTTOM_Y - 20} text="Pitch" size={7} />
-        <Jack cx={130} cy={BOTTOM_Y} label="Pitch Jack" patched cableColor={NOTE_CABLE} detail="Note pitch from the keyboard and pattern" />
-        <PanelLabel x={194} y={BOTTOM_Y - 20} text="Gate" size={7} />
-        <Jack cx={194} cy={BOTTOM_Y} label="Gate Jack" patched cableColor={NOTE_CABLE} detail="Note on and off, velocity sets strike strength" />
+        <PanelLabel x={MARGIN} y={BOTTOM_Y + 28} text="Play" />
+        <PanelLabel x={MARGIN + 82} y={BOTTOM_Y - 20} text="Pitch" />
+        <Jack cx={MARGIN + 82} cy={BOTTOM_Y} label="Pitch Jack" patched cableColor={NOTE_CABLE} detail="Note pitch from the keyboard and pattern" />
+        <PanelLabel x={MARGIN + 146} y={BOTTOM_Y - 20} text="Gate" />
+        <Jack cx={MARGIN + 146} cy={BOTTOM_Y} label="Gate Jack" patched cableColor={NOTE_CABLE} detail="Note on and off, velocity sets strike strength" />
 
-        <rect x={PANEL_W - 160} y={BOTTOM_Y - 32} width={124} height={56} rx={4} fill={PANEL_INK} />
-        <PanelLabel x={PANEL_W - 130} y={BOTTOM_Y - 20} text="Out Left" size={7} inverse />
-        <Jack cx={PANEL_W - 130} cy={BOTTOM_Y} label="Left Output Jack" patched cableColor={OUT_CABLE} detail="Main output" />
-        <PanelLabel x={PANEL_W - 66} y={BOTTOM_Y - 20} text="Out Right" size={7} inverse />
-        <Jack cx={PANEL_W - 66} cy={BOTTOM_Y} label="Right Output Jack" patched cableColor={OUT_CABLE} detail="Main output, right side" />
+        <rect x={PANEL_W - 168} y={BOTTOM_Y - 32} width={132} height={56} rx={4} fill={PANEL_INK} />
+        <PanelLabel x={PANEL_W - 135} y={BOTTOM_Y - 20} text="Out Left" inverse />
+        <Jack cx={PANEL_W - 135} cy={BOTTOM_Y} label="Left Output Jack" patched cableColor={OUT_CABLE} detail="Main output" />
+        <PanelLabel x={PANEL_W - 67} y={BOTTOM_Y - 20} text="Out Right" inverse />
+        <Jack cx={PANEL_W - 67} cy={BOTTOM_Y} label="Right Output Jack" patched cableColor={OUT_CABLE} detail="Main output, right side" />
       </ModulePanel>
 
       <div className="flex flex-col gap-2 w-56 shrink-0 p-2 bg-dark-bgSecondary border border-dark-border rounded">

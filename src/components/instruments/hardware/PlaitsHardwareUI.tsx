@@ -95,12 +95,12 @@ export const PlaitsFaceplate: React.FC<PlaitsFaceplateProps> = ({ config, onChan
 
   return (
     <div className="plaits-panel flex items-start gap-3 p-3 h-full overflow-auto font-mono text-text-primary">
-      <ModulePanel width={PANEL_W} height={PANEL_H} title="Plaits" credit="Macro Oscillator 2 - design Emilie Gillet, Mutable Instruments (MIT)">
-        <PanelLabel x={104} y={52} text="Engine" size={7} />
-        <PanelLabel x={152} y={52} text="Bank" size={7} />
-        <PushButton cx={104} cy={68} label="Engine" detail="Next engine in this bank"
+      <ModulePanel width={PANEL_W} height={PANEL_H} title="Plaits" credit={"Macro Oscillator 2\ndesign Emilie Gillet\nMutable Instruments (MIT)"}>
+        <PanelLabel x={104} y={54} text="Engine" />
+        <PanelLabel x={152} y={54} text="Bank" />
+        <PushButton cx={104} cy={72} label="Engine" detail="Next engine in this bank"
           onClick={() => onChange('engine', bank * ROWS + ((row + 1) % ROWS))} />
-        <PushButton cx={152} cy={68} label="Bank" detail={`Same row in the next bank (now: ${PLAITS_BANK_NAMES[bank]})`}
+        <PushButton cx={152} cy={72} label="Bank" detail={`Same row in the next bank (now: ${PLAITS_BANK_NAMES[bank]})`}
           onClick={() => onChange('engine', ((bank + 1) % PLAITS_BANK_NAMES.length) * ROWS + row)} />
 
         <g role="radiogroup" aria-label="Engine">
@@ -131,15 +131,15 @@ export const PlaitsFaceplate: React.FC<PlaitsFaceplateProps> = ({ config, onChan
         {pot('timbreAmount', 'Timbre Amount', 64, 310, 9, plaitsAmountLabel, 'trimmer')}
         {pot('fmAmount', 'FM Amount', 128, 310, 9, plaitsAmountLabel, 'trimmer')}
         {pot('morphAmount', 'Morph Amount', 192, 310, 9, plaitsAmountLabel, 'trimmer')}
-        <PanelLabel x={64} y={334} text="Timbre" size={7} />
-        <PanelLabel x={128} y={334} text={'Frequency\nModulation'} size={7} />
-        <PanelLabel x={192} y={334} text="Morph" size={7} />
+        <PanelLabel x={64} y={334} text="Timbre" />
+        <PanelLabel x={128} y={334} text={'Frequency\nModulation'} />
+        <PanelLabel x={192} y={334} text="Morph" />
 
         {CV_JACKS.map(({ key, label }, i) => {
           const src = source(key);
           return (
             <React.Fragment key={key}>
-              <PanelLabel x={JACK_X[i]} y={372} text={label} size={7} />
+              <PanelLabel x={JACK_X[i]} y={372} text={label} />
               <Jack cx={JACK_X[i]} cy={392} label={`${label} Jack`} patched={src > 0} cableColor={CABLE[src]}
                 detail={`${PLAITS_SOURCE_NAMES[src]} (click for the next source)`}
                 onClick={() => onChange(key, (src + 1) % PLAITS_SOURCE_NAMES.length)} />
@@ -148,11 +148,11 @@ export const PlaitsFaceplate: React.FC<PlaitsFaceplateProps> = ({ config, onChan
         })}
 
         <rect x={154} y={430} width={92} height={52} rx={4} fill={PANEL_INK} />
-        <PanelLabel x={JACK_X[0]} y={442} text="Trigger" size={7} />
-        <PanelLabel x={JACK_X[1]} y={442} text="Level" size={7} />
-        <PanelLabel x={JACK_X[2]} y={442} text="V/Oct" size={7} />
-        <PanelLabel x={JACK_X[3]} y={442} text="Out" size={7} inverse />
-        <PanelLabel x={JACK_X[4]} y={442} text="Aux" size={7} inverse />
+        <PanelLabel x={JACK_X[0]} y={442} text="Trigger" />
+        <PanelLabel x={JACK_X[1]} y={442} text="Level" />
+        <PanelLabel x={JACK_X[2]} y={442} text="V/Oct" />
+        <PanelLabel x={JACK_X[3]} y={442} text="Out" inverse />
+        <PanelLabel x={JACK_X[4]} y={442} text="Aux" inverse />
         {gate('triggerPatched', 'Trigger', JACK_X[0], 'Each note strikes the engine', 'Unpatched: the engine drones, no internal envelope')}
         {gate('levelPatched', 'Level', JACK_X[1], 'Note velocity and gate open the low pass gate', 'Unpatched: the internal envelope opens the low pass gate')}
         <Jack cx={JACK_X[2]} cy={462} label="Volt per Octave Jack" patched cableColor={NOTE_CABLE} detail="The played note" />

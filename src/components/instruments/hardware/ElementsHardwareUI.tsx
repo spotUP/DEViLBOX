@@ -110,24 +110,24 @@ export const ElementsFaceplate: React.FC<ElementsFaceplateProps> = ({ config, on
   return (
     <div className="elements-panel flex items-start gap-3 p-3 h-full overflow-auto font-mono text-text-primary">
       <ModulePanel width={PANEL_W} height={PANEL_H} title="Elements" credit="Modal synthesizer - design Emilie Gillet, Mutable Instruments (MIT)">
-        <PanelLabel x={190} y={52} text="Exciter" size={9} />
-        <PanelLabel x={520} y={52} text="Resonator" size={9} />
+        <PanelLabel x={190} y={52} text="Exciter" size="section" />
+        <PanelLabel x={520} y={52} text="Resonator" size="section" />
         <line x1={362} y1={62} x2={362} y2={430} stroke={PANEL_INK} strokeWidth={0.6} opacity={0.5} />
 
         {POTS.map(([key, label, cx, cy, radius, fmt]) => (
           <React.Fragment key={key}>
             {pot(key, label, cx, cy, radius, fmt)}
-            <PanelLabel x={cx} y={cy + radius + 14} text={label} size={radius > 20 ? 8 : 7} />
+            <PanelLabel x={cx} y={cy + radius + 14} text={label} />
           </React.Fragment>
         ))}
         {pot('fmAmount', 'FM Amount', 566, 100, 10, fmAmountLabel, 'trimmer')}
-        <PanelLabel x={566} y={126} text={'Frequency\nModulation'} size={7} />
+        <PanelLabel x={566} y={126} text={'Frequency\nModulation'} />
 
         {/* The exciter light sits between the exciter pots, the resonator light among the resonator pots. */}
         <Led cx={62} cy={188} color={leds && leds.exciter > 0.05 ? LED_GREEN : undefined} />
-        <PanelLabel x={62} y={206} text="Exciter Level" size={7} />
+        <PanelLabel x={62} y={206} text="Exciter Level" />
         <Led cx={670} cy={268} color={leds && leds.resonator > 0.05 ? LED_RED : undefined} />
-        <PanelLabel x={670} y={286} text="Resonator Level" size={7} />
+        <PanelLabel x={670} y={286} text="Resonator Level" />
 
         <PushButton cx={660} cy={96} label="Play" detail="Hold to play a note"
           onPress={() => { pressed.current = true; gate(true); }} onRelease={() => gate(false)}
@@ -153,33 +153,33 @@ export const ElementsFaceplate: React.FC<ElementsFaceplateProps> = ({ config, on
             );
           })}
         </g>
-        <PanelLabel x={660} y={158} text="Model" size={7} />
+        <PanelLabel x={660} y={158} text="Model" />
 
         {CV_COLUMNS.map(([amountKey, sourceKey, label, x]) => (
           <React.Fragment key={amountKey}>
             {pot(amountKey, `${label} Amount`, x, TRIM_Y, 10, elementsAmountLabel, 'trimmer')}
-            <PanelLabel x={x} y={TRIM_Y + 24} text={label.replace(' ', '\n')} size={7} />
+            <PanelLabel x={x} y={TRIM_Y + 24} text={label.replace(' ', '\n')} />
             {cvJack(sourceKey, label, x, CV_Y + 12)}
           </React.Fragment>
         ))}
 
-        <PanelLabel x={62} y={BOTTOM_Y - 20} text="Volt per Octave" size={7} />
+        <PanelLabel x={62} y={BOTTOM_Y - 33} text={'Volt per\nOctave'} />
         <Jack cx={62} cy={BOTTOM_Y} label="Volt per Octave Jack" patched cableColor={NOTE_CABLE} detail="Note pitch" />
-        <PanelLabel x={126} y={BOTTOM_Y - 20} text={'Frequency\nModulation'} size={7} />
+        <PanelLabel x={126} y={BOTTOM_Y - 33} text={'Frequency\nModulation'} />
         {cvJack('fmSource', 'FM', 126, BOTTOM_Y)}
-        <PanelLabel x={190} y={BOTTOM_Y - 20} text="Gate" size={7} />
+        <PanelLabel x={190} y={BOTTOM_Y - 20} text="Gate" />
         <Jack cx={190} cy={BOTTOM_Y} label="Gate Jack" patched cableColor={NOTE_CABLE} detail="Note on and off" />
-        <PanelLabel x={254} y={BOTTOM_Y - 20} text="Strength" size={7} />
+        <PanelLabel x={254} y={BOTTOM_Y - 20} text="Strength" />
         {cvJack('strengthSource', 'Strength', 254, BOTTOM_Y)}
-        <PanelLabel x={318} y={BOTTOM_Y - 20} text={'External\nBlow In'} size={7} />
+        <PanelLabel x={318} y={BOTTOM_Y - 33} text={'External\nBlow In'} />
         <Jack cx={318} cy={BOTTOM_Y} label="External Blow Input Jack" patched={false} cableColor={CABLE[0]} detail="External audio into the blow path: no audio input here" />
-        <PanelLabel x={407} y={BOTTOM_Y - 20} text={'External\nStrike In'} size={7} />
+        <PanelLabel x={407} y={BOTTOM_Y - 33} text={'External\nStrike In'} />
         <Jack cx={407} cy={BOTTOM_Y} label="External Strike Input Jack" patched={false} cableColor={CABLE[0]} detail="External audio into the resonator: no audio input here" />
 
         <rect x={569} y={BOTTOM_Y - 32} width={124} height={56} rx={4} fill={PANEL_INK} />
-        <PanelLabel x={599} y={BOTTOM_Y - 20} text="Out Left" size={7} inverse />
+        <PanelLabel x={599} y={BOTTOM_Y - 20} text="Out Left" inverse />
         <Jack cx={599} cy={BOTTOM_Y} label="Left Output Jack" patched cableColor={OUT_CABLE} detail="Main output" />
-        <PanelLabel x={663} y={BOTTOM_Y - 20} text="Out Right" size={7} inverse />
+        <PanelLabel x={663} y={BOTTOM_Y - 20} text="Out Right" inverse />
         <Jack cx={663} cy={BOTTOM_Y} label="Right Output Jack" patched cableColor={OUT_CABLE} detail="Auxiliary output (the far side of the stereo field)" />
       </ModulePanel>
 

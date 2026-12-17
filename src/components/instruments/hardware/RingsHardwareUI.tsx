@@ -31,11 +31,11 @@ const DISASTROUS_PEACE = RINGS_MODEL_NAMES.length - 1;
 
 /** The CV jack row, left to right as printed on the module. */
 const CV_ROW: { name: string; amount: RingsParamKey; source: RingsParamKey; cx: number; fmt: (v: number) => string }[] = [
-  { name: 'Brightness', amount: 'brightnessAmount', source: 'brightnessSource', cx: 38, fmt: ringsAmountLabel },
-  { name: 'Frequency', amount: 'frequencyAmount', source: 'frequencySource', cx: 94, fmt: ringsFrequencyAmountLabel },
-  { name: 'Damping', amount: 'dampingAmount', source: 'dampingSource', cx: 150, fmt: ringsAmountLabel },
-  { name: 'Structure', amount: 'structureAmount', source: 'structureSource', cx: 206, fmt: ringsAmountLabel },
-  { name: 'Position', amount: 'positionAmount', source: 'positionSource', cx: 262, fmt: ringsAmountLabel },
+  { name: 'Brightness', amount: 'brightnessAmount', source: 'brightnessSource', cx: 41, fmt: ringsAmountLabel },
+  { name: 'Frequency', amount: 'frequencyAmount', source: 'frequencySource', cx: 103, fmt: ringsFrequencyAmountLabel },
+  { name: 'Damping', amount: 'dampingAmount', source: 'dampingSource', cx: 165, fmt: ringsAmountLabel },
+  { name: 'Structure', amount: 'structureAmount', source: 'structureSource', cx: 227, fmt: ringsAmountLabel },
+  { name: 'Position', amount: 'positionAmount', source: 'positionSource', cx: 289, fmt: ringsAmountLabel },
 ];
 
 export interface RingsFaceplateProps {
@@ -58,7 +58,7 @@ export const RingsFaceplate: React.FC<RingsFaceplateProps> = ({ config, onChange
       label={label} defaultValue={DEFAULT_RINGS[key]} paramKey={`rings.${key}`} formatValue={fmt} />
   );
   const gateJack = (key: RingsParamKey, label: string, cx: number, on: string, off: string) => (
-    <Jack cx={cx} cy={468} label={label} patched={config[key] >= 0.5} cableColor={NOTE_CABLE}
+    <Jack cx={cx} cy={470} label={label} patched={config[key] >= 0.5} cableColor={NOTE_CABLE}
       detail={`${config[key] >= 0.5 ? on : off} (click to ${config[key] >= 0.5 ? 'unplug' : 'plug in'})`}
       onClick={() => onChange(key, config[key] >= 0.5 ? 0 : 1)} />
   );
@@ -69,40 +69,40 @@ export const RingsFaceplate: React.FC<RingsFaceplateProps> = ({ config, onChange
 
   return (
     <div className="rings-panel flex items-start gap-3 p-3 h-full overflow-auto font-mono text-text-primary">
-      <ModulePanel width={300} height={540} title="Rings" credit="Mutable Instruments Rings by Emilie Gillet (MIT)">
-        <PanelLabel x={205} y={36} text="Resonator" size={9} />
+      <ModulePanel width={330} height={540} title="Rings" credit={"Mutable Instruments Rings\nby Emilie Gillet (MIT)"}>
+        <PanelLabel x={226} y={36} text="Resonator" size="section" />
 
-        <PushButton cx={52} cy={76} label="Polyphony" detail={`${RINGS_POLYPHONY_NAMES[poly]} (click for the next)`}
+        <PushButton cx={57} cy={76} label="Polyphony" detail={`${RINGS_POLYPHONY_NAMES[poly]} (click for the next)`}
           onClick={() => onChange('polyphony', nextPolyphony)} />
         {/* ui.cc: 1 voice green, 2 yellow, 4 red; 3 voices = red with green breathing over it */}
-        <Led cx={82} cy={76} color={poly === 3 ? LED_COLOURS[2] : LED_COLOURS[poly]} />
-        {poly === 3 && <Led cx={82} cy={76} color={LED_COLOURS[0]} pulse />}
-        <PanelLabel x={67} y={100} text="Polyphony" size={7} />
+        <Led cx={90} cy={76} color={poly === 3 ? LED_COLOURS[2] : LED_COLOURS[poly]} />
+        {poly === 3 && <Led cx={90} cy={76} color={LED_COLOURS[0]} pulse />}
+        <PanelLabel x={74} y={100} text="Polyphony" />
 
-        <PushButton cx={218} cy={76} label="Resonator" detail={`${easterEgg ? RINGS_FX_NAMES[fx] : RINGS_MODEL_NAMES[model]} (click for the next)`}
+        <PushButton cx={240} cy={76} label="Resonator" detail={`${easterEgg ? RINGS_FX_NAMES[fx] : RINGS_MODEL_NAMES[model]} (click for the next)`}
           onClick={() => onChange(easterEgg ? 'fx' : 'model', nextModel)} />
         {/* ui.cc: bonus-bank models (and effects 3..5) breathe in the same colours */}
-        <Led cx={248} cy={76} color={LED_COLOURS[shown % 3]} pulse={shown >= 3} />
-        <PanelLabel x={233} y={100} text="Resonator" size={7} />
+        <Led cx={273} cy={76} color={LED_COLOURS[shown % 3]} pulse={shown >= 3} />
+        <PanelLabel x={256} y={100} text="Resonator" />
 
-        {pot('frequency', 'Frequency', 85, 155, 30, ringsFrequencyLabel)}
-        {pot('structure', 'Structure', 215, 155, 30)}
-        <PanelLabel x={85} y={204} text="Frequency" />
-        <PanelLabel x={215} y={204} text="Structure" />
+        {pot('frequency', 'Frequency', 94, 155, 30, ringsFrequencyLabel)}
+        {pot('structure', 'Structure', 236, 155, 30)}
+        <PanelLabel x={94} y={204} text="Frequency" />
+        <PanelLabel x={236} y={204} text="Structure" />
 
-        {pot('brightness', 'Brightness', 60, 252, 22)}
-        {pot('damping', 'Damping', 150, 252, 22)}
-        {pot('position', 'Position', 240, 252, 22)}
-        <PanelLabel x={60} y={291} text="Brightness" />
-        <PanelLabel x={150} y={291} text="Damping" />
-        <PanelLabel x={240} y={291} text="Position" />
+        {pot('brightness', 'Brightness', 66, 252, 22)}
+        {pot('damping', 'Damping', 165, 252, 22)}
+        {pot('position', 'Position', 264, 252, 22)}
+        <PanelLabel x={66} y={291} text="Brightness" />
+        <PanelLabel x={165} y={291} text="Damping" />
+        <PanelLabel x={264} y={291} text="Position" />
 
         {CV_ROW.map((row) => {
           const src = Math.max(0, Math.min(RINGS_SOURCE_NAMES.length - 1, Math.round(config[row.source])));
           return (
             <React.Fragment key={row.name}>
               {pot(row.amount, `${row.name} Attenuverter`, row.cx, 332, 9, row.fmt, 'trimmer')}
-              <PanelLabel x={row.cx} y={362} text={row.name} size={6.5} />
+              <PanelLabel x={row.cx} y={362} text={row.name} />
               <Jack cx={row.cx} cy={388} label={`${row.name} Jack`} patched={src > 0} cableColor={CABLE[src]}
                 detail={`${RINGS_SOURCE_NAMES[src]} (click for the next source)`}
                 onClick={() => onChange(row.source, (src + 1) % RINGS_SOURCE_NAMES.length)} />
@@ -110,17 +110,17 @@ export const RingsFaceplate: React.FC<RingsFaceplateProps> = ({ config, onChange
           );
         })}
 
-        <rect x={12} y={424} width={276} height={78} rx={4} fill={PANEL_INK} />
-        <PanelLabel x={38} y={442} text="Strum" size={6.5} inverse />
-        <PanelLabel x={94} y={442} text="Volt per Octave" size={6.5} inverse />
-        <PanelLabel x={150} y={442} text="In" size={6.5} inverse />
-        <PanelLabel x={206} y={442} text="Odd" size={6.5} inverse />
-        <PanelLabel x={262} y={442} text="Even" size={6.5} inverse />
-        {gateJack('strumPatched', 'Strum Jack', 38, 'Each note strums', 'Unpatched: a strum on each pitch change')}
-        {gateJack('notePatched', 'Volt per Octave Jack', 94, 'Notes set the pitch', 'Unpatched: the Frequency knob alone sets the pitch')}
-        <Jack cx={150} cy={468} label="In Jack" patched={false} detail="Unpatched: the module excites itself on each strum" />
-        <Jack cx={206} cy={468} label="Odd Jack" patched cableColor={CABLE[0]} detail="Left output" />
-        {gateJack('evenPatched', 'Even Jack', 262, 'Right output: even partials or strings', 'Unpatched: odd and even mixed on both sides')}
+        <rect x={13} y={424} width={304} height={78} rx={4} fill={PANEL_INK} />
+        <PanelLabel x={41} y={438} text="Strum" inverse />
+        <PanelLabel x={103} y={438} text={"Volt per\nOctave"} inverse />
+        <PanelLabel x={165} y={438} text="In" inverse />
+        <PanelLabel x={227} y={438} text="Odd" inverse />
+        <PanelLabel x={289} y={438} text="Even" inverse />
+        {gateJack('strumPatched', 'Strum Jack', 41, 'Each note strums', 'Unpatched: a strum on each pitch change')}
+        {gateJack('notePatched', 'Volt per Octave Jack', 103, 'Notes set the pitch', 'Unpatched: the Frequency knob alone sets the pitch')}
+        <Jack cx={165} cy={470} label="In Jack" patched={false} detail="Unpatched: the module excites itself on each strum" />
+        <Jack cx={227} cy={470} label="Odd Jack" patched cableColor={CABLE[0]} detail="Left output" />
+        {gateJack('evenPatched', 'Even Jack', 289, 'Right output: even partials or strings', 'Unpatched: odd and even mixed on both sides')}
       </ModulePanel>
 
       <div className="flex flex-col gap-2 w-64 shrink-0 p-2 bg-dark-bgSecondary border border-dark-border rounded">

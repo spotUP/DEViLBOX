@@ -1,11 +1,25 @@
 /**
  * ModulePanel.tsx - parts of a drawn Eurorack front panel: the plate with its screws, jacks, LEDs, push buttons
  * and legends. Original drawings (no maker artwork). The colours are panel art, so they are literal, not tokens.
- * A panel is one SVG in module proportions (1 HP = 5.08 mm, 3 U = 128.5 mm); it shrinks to the height it gets.
+ * A panel is one SVG in module proportions (1 HP = 5.08 mm, 3 U = 128.5 mm). It always renders 1:1 (one viewBox
+ * unit = one CSS pixel) and never shrinks: a host smaller than the panel scrolls. So PANEL_TEXT sizes are screen pixels.
  */
 import React from 'react';
 
 export const PANEL_INK = '#2a2b2f';
+
+/** The panel type scale, in viewBox units = screen pixels. Nothing printed on a panel is smaller than `label`. */
+export const PANEL_TEXT = { title: 24, section: 13, label: 11 } as const;
+export type PanelTextSize = 'section' | 'label';
+const LINE = 1.15;
+
+/** Lines of `text` (split on `\n`) as tspans; `lift` moves the block up so its last line sits on `y`. */
+const lines = (text: string, x: number, size: number, lift = false) => {
+  const all = text.split('\n');
+  return all.map((line, i) => (
+    <tspan key={`${i}-${line}`} x={x} dy={i === 0 ? (lift ? -(all.length - 1) * size * LINE : 0) : size * LINE}>{line}</tspan>
+  ));
+};
 
 export interface ModulePanelProps {
   /** viewBox size; keep width / height near HP * 5.08 / 128.5 */
@@ -13,7 +27,7 @@ export interface ModulePanelProps {
   height: number;
   title: string;
   subtitle?: string;
-  /** small print at the bottom, e.g. the design credit */
+  /** small print at the bottom, e.g. the design credit; `\n` breaks the line (the last line sits on the bottom edge) */
   credit?: string;
   children: React.ReactNode;
 }
@@ -24,8 +38,8 @@ export const ModulePanel: React.FC<ModulePanelProps> = ({ width, height, title, 
     role="group"
     aria-label={`${title} front panel`}
     className="shrink-0 select-none font-sans"
-    // max-height takes hold only where the host gives a fixed height (the tracker's panel box)
-    style={{ height, maxHeight: '100%', minHeight: 360, aspectRatio: `${width} / ${height}` }}
+    width={width}
+    height={height}
   >
     <rect x={0.5} y={0.5} width={width - 1} height={height - 1} rx={3} fill="#dcdde0" stroke="#9a9ca2" />
     {[[14, 12], [width - 14, 12], [14, height - 12], [width - 14, height - 12]].map(([x, y]) => (
@@ -34,17 +48,22 @@ export const ModulePanel: React.FC<ModulePanelProps> = ({ width, height, title, 
         <rect x={-3.5} y={-0.75} width={7} height={1.5} fill="#5f6166" />
       </g>
     ))}
-    <text x={30} y={38} fontSize={22} fill={PANEL_INK}>{title}</text>
-    {subtitle && <text x={31} y={52} fontSize={8} fill={PANEL_INK} opacity={0.7}>{subtitle}</text>}
+    <text x={30} y={40} fontSize={PANEL_TEXT.title} fill={PANEL_INK}>{title}</text>
+    {subtitle && <text x={31} y={56} fontSize={PANEL_TEXT.label} fill={PANEL_INK} opacity={0.75}>{subtitle}</text>}
     {children}
-    {credit && <text x={width / 2} y={height - 9} fontSize={6.5} textAnchor="middle" fill={PANEL_INK} opacity={0.7}>{credit}</text>}
+    {credit && (
+      <text x={width / 2} y={height - 10} fontSize={PANEL_TEXT.label} textAnchor="middle" fill={PANEL_INK} opacity={0.75}>
+        {lines(credit, width / 2, PANEL_TEXT.label, true)}
+      </text>
+    )}
   </svg>
 );
 
-/** A printed legend; `\n` breaks the line. */
-export const PanelLabel: React.FC<{ x: number; y: number; text: string; size?: number; inverse?: boolean }> = ({ x, y, text, size = 8, inverse = false }) => (
-  <text x={x} y={y} fontSize={size} textAnchor="middle" fill={inverse ? '#f3f1ec' : PANEL_INK} style={{ pointerEvents: 'none' }}>
-    {text.split('\n').map((line, i) => <tspan key={line} x={x} dy={i === 0 ? 0 : size * 1.1}>{line}</tspan>)}
+/** A printed legend; `\n` breaks the line. `size` is a step of PANEL_TEXT, never a number. */
+export const PanelLabel: React.FC<{ x: number; y: number; text: string; size?: PanelTextSize; inverse?: boolean }> = ({ x, y, text, size = 'label', inverse = false }) => (
+  <text x={x} y={y} fontSize={PANEL_TEXT[size]} textAnchor="middle" fill={inverse ? '#f3f1ec' : PANEL_INK}
+    fontWeight={size === 'section' ? 500 : undefined} style={{ pointerEvents: 'none' }}>
+    {lines(text, x, PANEL_TEXT[size])}
   </text>
 );
 
