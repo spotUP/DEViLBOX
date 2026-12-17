@@ -7,6 +7,7 @@
 
 import React, { useMemo } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { twMerge } from 'tailwind-merge';
 import { DropdownButton, type MenuItemType } from './ContextMenu';
 
 /* ── Public types ───────────────────────────────────────────────────────── */
@@ -107,7 +108,8 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
     <DropdownButton
       dataUi="select"
       items={menuItems}
-      className={className ?? defaultClassName}
+      // A caller className replaces the look but keeps the inset: native <select> had its own padding, the button has none.
+      className={className ? twMerge('pl-2 pr-1.5', className) : defaultClassName}
       style={style}
       disabled={disabled}
       zIndex={zIndex}
