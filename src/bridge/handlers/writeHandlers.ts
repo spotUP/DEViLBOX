@@ -1881,7 +1881,9 @@ export function addMasterEffect(params: Record<string, unknown>): Record<string,
 /** Update a master effect parameter */
 export function updateMasterEffect(params: Record<string, unknown>): Record<string, unknown> {
   const effectId = params.effectId as string;
-  const updates = params.updates as Record<string, unknown>;
+  const updates = { ...(params.updates as Record<string, unknown>) };
+  // JSON has no undefined: a null role means "whole mix", and every consumer tests `channelRole !== undefined`.
+  if (updates.channelRole === null) updates.channelRole = undefined;
   useAudioStore.getState().updateMasterEffect(effectId, updates as never);
   return { ok: true, effectId };
 }

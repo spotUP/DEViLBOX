@@ -12,6 +12,8 @@ import type { EffectConfig } from '@typedefs/instrument';
 import { useAudioStore } from '@stores/useAudioStore';
 import { useFormatStore } from '@stores/useFormatStore';
 import { useTransportStore } from '@stores/useTransportStore';
+import { useAutomationStore } from '@stores/useAutomationStore';
+import { parseMasterFxParam } from '@/engine/automation/MasterFxAutomationParams';
 import { classifyLoadedSong, onSongChange } from '@/engine/tone/sidechainKey';
 import { planAutoFx, type AutoFxEffect } from '@/lib/autoFx/autoFxPlan';
 import { loadedSongFamily } from '@/lib/autoFx/loadedSongFamily';
@@ -20,6 +22,8 @@ interface AutoFxSnapshot {
   masterEffects: EffectConfig[];
   presetGainCompensationDb: number;
   masterLimiterEnabled: boolean;
+  /** Global lane curve id -> its master effect parameter before Auto (absent in snapshots saved before 2026-12-17). */
+  laneBindings?: Record<string, string>;
 }
 
 interface AutoFxStore {
@@ -41,6 +45,11 @@ const withIds = (chain: AutoFxEffect[]): EffectConfig[] =>
 
 const copyChain = (chain: ReadonlyArray<EffectConfig>): EffectConfig[] =>
   chain.map((e) => ({ ...e, parameters: { ...e.parameters } }));
+
+const masterFxLaneBindings = (): Record<string, string> =>
+  Object.fromEntries(useAutomationStore.getState().curves
+    .filter((c) => c.channelIndex === -1 && parseMasterFxParam(c.parameter))
+    .map((c) => [c.id, c.parameter]));
 
 /** Analyse the loaded song and set the chains that changed. */
 export async function applyAutoFx(): Promise<void> {
@@ -125,6 +134,7 @@ export const useAutoFxStore = create<AutoFxStore>()(
               masterEffects: copyChain(audio.masterEffects),
               presetGainCompensationDb: audio.presetGainCompensationDb,
               masterLimiterEnabled: audio.masterLimiterEnabled,
+              laneBindings: masterFxLaneBindings(),
             },
           });
           appliedKey = null;
@@ -137,9 +147,20 @@ export const useAutoFxStore = create<AutoFxStore>()(
         const saved = get().saved;
         set({ enabled: false, saved: null });
         if (!saved) return;
+        // Lanes the plan D6 rebind moved into the auto chain go back to the
+        // exact effect they drove, not the first one of its type.
+        const userIds = new Set(saved.masterEffects.map((e) => e.id));
+        const automation = useAutomationStore.getState();
+        const moved = automation.curves.flatMap((c) => {
+          const was = saved.laneBindings?.[c.id];
+          const now = parseMasterFxParam(c.parameter);
+          return was !== undefined && was !== c.parameter && now !== null && !userIds.has(now.effectId)
+            ? [{ id: c.id, parameter: was }] : [];
+        });
         const audio = useAudioStore.getState();
         audio.setMasterEffects(copyChain(saved.masterEffects), saved.presetGainCompensationDb);
         audio.setMasterLimiterEnabled(saved.masterLimiterEnabled);
+        for (const c of moved) automation.updateCurve(c.id, { parameter: c.parameter });
       },
     }),
     { name: 'devilbox-auto-fx', version: 1 },
