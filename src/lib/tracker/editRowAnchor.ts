@@ -87,13 +87,24 @@ export const GLOW_TRAIL_ROWS = 3;
  * Note glow (0..1) of a row `behind` rows above the bar row. The bar row is
  * white; a row that left the bar fades from 1 to 0 over `GLOW_TRAIL_ROWS`
  * rows of play time, following `dwell` so the fade runs every frame, not per row.
- * `lookLightsBar`: the look sets a current-row text colour (TrackerGLRenderer `cursorRowText`).
+ * The same in every look: TrackerGLRenderer lifts a look's own row text colour toward white by this.
  */
-export function noteGlow(behind: number, dwell: number, lookLightsBar = false): number {
+export function noteGlow(behind: number, dwell: number): number {
   if (behind < 0) return 0;
   if (behind === 0) return 1;
-  // A look with its own current-row text colour draws the bar row in that colour, not white, so a white
-  // trail would light each note only after it left the bar. That colour is the flash; no trail.
-  if (lookLightsBar) return 0;
   return Math.max(0, 1 - (behind - 1 + dwell) / GLOW_TRAIL_ROWS);
+}
+
+type RGBA = [number, number, number, number];
+
+/**
+ * Text colour of a cell lit by note glow `t` (0 = own colour, 1 = white). A format look's row text
+ * colour (`cursorRowText` on the bar row, its `grad` elsewhere) replaces the cell colour first, so a lit
+ * note on the bar is white in every look and unlit cells keep the look's colour.
+ */
+export function glowTextColor(cell: RGBA, rowText: RGBA | null, t: number): RGBA {
+  const c = rowText ?? cell;
+  if (t <= 0) return c;
+  if (t >= 1) return [1, 1, 1, c[3]];
+  return [c[0] + (1 - c[0]) * t, c[1] + (1 - c[1]) * t, c[2] + (1 - c[2]) * t, c[3]];
 }

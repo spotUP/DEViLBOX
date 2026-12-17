@@ -11,7 +11,7 @@
  */
 
 import { getColumnField } from '@/lib/tracker/noteColumns';
-import { barDwell, noteGlow } from '@/lib/tracker/editRowAnchor';
+import { barDwell, glowTextColor, noteGlow } from '@/lib/tracker/editRowAnchor';
 import { buildGlyphAtlas, glyphX, parseColor, parseRgba, type GlyphAtlas, type GlyphInfo } from './glyph-atlas';
 import { SUN_EFFECT_GLYPH } from '@/lib/import/formats/sunEffectGlyphs';
 import { SNX_EFFECT_GLYPH } from '@/lib/import/formats/sonixEffectGlyphs';
@@ -207,15 +207,6 @@ const PROB_COLORS: [number, number, number, number][] = [
   parseColor('#facc15'),  // 50-74
   parseColor('#4ade80'),  // 75-99
 ];
-
-/** Lerp an RGBA color toward white by factor t (0 = original, 1 = white). */
-function lerpWhiteRGBA(
-  c: [number, number, number, number], t: number,
-): [number, number, number, number] {
-  if (t <= 0) return c;
-  if (t >= 1) return [1, 1, 1, c[3]];
-  return [c[0] + (1 - c[0]) * t, c[1] + (1 - c[1]) * t, c[2] + (1 - c[2]) * t, c[3]];
-}
 
 // ─── Instance data arrays (pre-allocated, grown as needed) ───────────────────
 
@@ -837,7 +828,7 @@ export class TrackerGLRenderer {
       // Line number — use pre-computed hex/dec tables
       // Glow trails behind the playhead: active row = white, rows above fade out
       let behind = isPlaying && !isGhostRow ? barRow - i : -1;
-      let glow = noteGlow(behind, dwell, !!colors.cursorRowText);
+      let glow = noteGlow(behind, dwell);
       let bold = behind === 0 && !theme.font; // bold on the exact active row; a bitmap font has no bold
       // Card `grad`: text colour by distance from the current row, the middle entry on it, clamped at both ends.
       const grad = this.rowGrad;
@@ -853,7 +844,7 @@ export class TrackerGLRenderer {
         lineNumStr = numbers === 'hex4' ? rowNum.toString(16).toUpperCase().padStart(4, '0')
           : (numbers === 'hex2' ? HEX_TABLE : numbers === 'dec3' ? DEC3_TABLE : DEC_TABLE)[rowNum & 0xFF];
       }
-      const lnColor = lerpWhiteRGBA(isHL ? colors.lineNumberHighlight : colors.lineNumber, glow);
+      const lnColor = this.lit(isHL ? colors.lineNumberHighlight : colors.lineNumber, glow);
       this.setTmpColor(lnColor, ghostAlpha);
       this.addGlyphString(lineNumStr, 4, y + (rowH - atlas.glyphLogicalHeight) / 2,
         atlas, this.tmpColor, bold);
@@ -880,7 +871,7 @@ export class TrackerGLRenderer {
         // shared one the highlight hopped between the row in the bar and its neighbour.
         const chBar = columnBarRow(playRow, chPlayRow, barRow);
         behind = isPlaying && !isGhostRow ? chBar - i : -1;
-        glow = noteGlow(behind, chPlayRow >= 0 && (smoothOffset !== 0 || chFrac !== 0) ? barDwell(chFrac, true) : dwell, !!colors.cursorRowText);
+        glow = noteGlow(behind, chPlayRow >= 0 && (smoothOffset !== 0 || chFrac !== 0) ? barDwell(chFrac, true) : dwell);
         bold = behind === 0 && !theme.font;
         this.rowText = i === chBar && !isGhostRow ? colors.cursorRowText
           : grad ? grad[Math.max(0, Math.min(grad.length - 1, i - chBar + (grad.length >> 1)))] : null;
@@ -910,7 +901,7 @@ export class TrackerGLRenderer {
           const x = colX + Math.floor((chW - noteWidth) / 2);
           const shownNote = previewNote ?? cell.note ?? 0;
           const noteHas = shownNote !== 0;
-          const nc = lerpWhiteRGBA(instPair && shownNote !== 97 ? instPair[0] : noteHas ? colors.textNote : colors.textMuted, noteHas ? glow : 0);
+          const nc = this.lit(instPair && shownNote !== 97 ? instPair[0] : noteHas ? colors.textNote : colors.textMuted, noteHas ? glow : 0);
           if (previewNote !== null && noteHas) this.setTmpColor(colors.accent, 0.6 * cellAlpha);
           else this.setTmpColor(nc, noteHas || !instPair ? cellAlpha : cellAlpha * EMPTY_INSTRUMENT_ALPHA);
           this.addGlyphString(noteGlyphs(noteTable, shownNote, ui.noteDisplayOffset), x, gy, atlas, this.tmpColor, noteHas && bold);
@@ -938,7 +929,7 @@ export class TrackerGLRenderer {
             const baseColor: [number, number, number, number] = instPair
               ? instPair[col.instrument && !isEmpty ? 1 : 0]
               : isEmpty ? col.emptyColor : col.color;
-            this.setTmpColor(lerpWhiteRGBA(baseColor, isEmpty ? 0 : glow), instPair && isEmpty ? cellAlpha * EMPTY_INSTRUMENT_ALPHA : cellAlpha);
+            this.setTmpColor(this.lit(baseColor, isEmpty ? 0 : glow), instPair && isEmpty ? cellAlpha * EMPTY_INSTRUMENT_ALPHA : cellAlpha);
 
             let str: string;
             if (col.type === 'note') {
@@ -987,7 +978,7 @@ export class TrackerGLRenderer {
             const pair = nc === 0 ? instPair : this.instColors?.get(inst) ?? null;
             if (!ui.blankEmpty || cellNote !== 0) {
               const noteHas = cellNote !== 0;
-              const noteColor = lerpWhiteRGBA(
+              const noteColor = this.lit(
                 cellNote === 97 ? colors.textEffect
                 : pair ? pair[0]
                 : cellNote === 0 ? colors.textMuted
@@ -1000,10 +991,10 @@ export class TrackerGLRenderer {
             let px = ncX + noteWidth + 4;
 
             if (inst !== 0) {
-              this.setTmpColor(lerpWhiteRGBA(pair ? pair[1] : colors.textInstrument, glow), cellAlpha);
+              this.setTmpColor(this.lit(pair ? pair[1] : colors.textInstrument, glow), cellAlpha);
               this.addGlyphString(HEX_TABLE[inst & 0xFF], px, gy, atlas, this.tmpColor, bold);
             } else if (!ui.blankEmpty) {
-              this.setTmpColor(lerpWhiteRGBA(pair ? pair[0] : colors.textMuted, 0), pair ? cellAlpha * EMPTY_INSTRUMENT_ALPHA : cellAlpha);
+              this.setTmpColor(this.lit(pair ? pair[0] : colors.textMuted, 0), pair ? cellAlpha * EMPTY_INSTRUMENT_ALPHA : cellAlpha);
               this.addGlyphString('..', px, gy, atlas, this.tmpColor, false);
             }
             px += CHAR_WIDTH * 2 + 4;
@@ -1014,20 +1005,20 @@ export class TrackerGLRenderer {
             if (nc > 0 && chData.noteColDelay === true) {
               const delay = getColumnField(cell, nc, 'delay') ?? 0;
               if (delay !== 0) {
-                this.setTmpColor(lerpWhiteRGBA(pair ? pair[0] : colors.textEffect, glow), cellAlpha);
+                this.setTmpColor(this.lit(pair ? pair[0] : colors.textEffect, glow), cellAlpha);
                 this.addGlyphString(HEX_TABLE[delay & 0xFF], px, gy, atlas, this.tmpColor, bold);
               } else if (!ui.blankEmpty) {
-                this.setTmpColor(lerpWhiteRGBA(pair ? pair[0] : colors.textMuted, 0), pair ? cellAlpha * EMPTY_INSTRUMENT_ALPHA : cellAlpha);
+                this.setTmpColor(this.lit(pair ? pair[0] : colors.textMuted, 0), pair ? cellAlpha * EMPTY_INSTRUMENT_ALPHA : cellAlpha);
                 this.addGlyphString('..', px, gy, atlas, this.tmpColor, false);
               }
               continue;
             }
             const hasVol = chData.volumeHex === true ? vol !== 0 : vol >= 0x10 && vol <= 0x50;
             if (hasVol) {
-              this.setTmpColor(lerpWhiteRGBA(pair ? pair[0] : colors.textVolume, glow), cellAlpha);
+              this.setTmpColor(this.lit(pair ? pair[0] : colors.textVolume, glow), cellAlpha);
               this.addGlyphString(HEX_TABLE[vol & 0xFF], px, gy, atlas, this.tmpColor, bold);
             } else if (!ui.blankEmpty) {
-              this.setTmpColor(lerpWhiteRGBA(pair ? pair[0] : colors.textMuted, 0), pair ? cellAlpha * EMPTY_INSTRUMENT_ALPHA : cellAlpha);
+              this.setTmpColor(this.lit(pair ? pair[0] : colors.textMuted, 0), pair ? cellAlpha * EMPTY_INSTRUMENT_ALPHA : cellAlpha);
               this.addGlyphString('..', px, gy, atlas, this.tmpColor, false);
             }
           }
@@ -1048,8 +1039,8 @@ export class TrackerGLRenderer {
             const hasEff = colEffTyp !== 0 || colEff !== 0;
             if (hasEff) {
               // Commands take the row's instrument colour like the note (letter and parameter alike).
-              this.setTmpColor(lerpWhiteRGBA(instPair ? instPair[0] : colors.textEffect, glow), cellAlpha);
-              this.setTmpColor(lerpWhiteRGBA(instPair ? instPair[0] : colors.textEffectParam, glow), cellAlpha, this.tmpColor2);
+              this.setTmpColor(this.lit(instPair ? instPair[0] : colors.textEffect, glow), cellAlpha);
+              this.setTmpColor(this.lit(instPair ? instPair[0] : colors.textEffectParam, glow), cellAlpha, this.tmpColor2);
               // Symphonie DSP effects: effTyp 0x50-0x54 → type letter + value
               let effStr: string;
               if (effectNotation === 'furnace') {
@@ -1123,7 +1114,7 @@ export class TrackerGLRenderer {
               const paramDigits = effectNotation !== 'furnace' && colEffTyp >= 0x30 && colEffTyp <= 0x3F ? 1 : 2;
               this.addGlyphString(effStr, px, gy, atlas, this.tmpColor, bold, this.tmpColor2, effStr.length - paramDigits);
             } else if (!ui.blankEmpty) {
-              this.setTmpColor(lerpWhiteRGBA(instPair ? instPair[0] : colors.textMuted, 0), instPair ? cellAlpha * EMPTY_INSTRUMENT_ALPHA : cellAlpha);
+              this.setTmpColor(this.lit(instPair ? instPair[0] : colors.textMuted, 0), instPair ? cellAlpha * EMPTY_INSTRUMENT_ALPHA : cellAlpha);
               this.addGlyphString(emptyEffectText(effectNotation), px, gy, atlas, this.tmpColor, false);
             }
             px += effCellW;
@@ -1141,7 +1132,7 @@ export class TrackerGLRenderer {
               else if (flagVal === 4) { flagStr = 'H'; fc = colors.flagHammer; }
               else if (flagVal === 5) { flagStr = 'T'; fc = colors.accent; }
               if (flagVal || !ui.blankEmpty) {
-                this.setTmpColor(lerpWhiteRGBA(fc, flagVal ? glow : 0), cellAlpha);
+                this.setTmpColor(this.lit(fc, flagVal ? glow : 0), cellAlpha);
                 this.addGlyphString(flagStr, fx, gy, atlas, this.tmpColor, !!flagVal && bold);
               }
             };
@@ -1156,7 +1147,7 @@ export class TrackerGLRenderer {
             const p = Math.min(99, Math.max(0, cell.probability));
             const pc = p >= 75 ? PROB_COLORS[3] : p >= 50 ? PROB_COLORS[2] : p >= 25 ? PROB_COLORS[1] : PROB_COLORS[0];
             const probStr = ui.useHex ? HEX_TABLE[p] : DEC_TABLE[p];
-            this.setTmpColor(lerpWhiteRGBA(pc, glow), cellAlpha);
+            this.setTmpColor(this.lit(pc, glow), cellAlpha);
             this.addGlyphString(probStr, px, gy, atlas, this.tmpColor, bold);
           }
 
@@ -1165,7 +1156,7 @@ export class TrackerGLRenderer {
             const ox = px + (showProb ? CHAR_WIDTH * 2 + 4 : 0);
             const has = cell.ornament >= 0;
             if (has || !ui.blankEmpty) {
-              this.setTmpColor(lerpWhiteRGBA(colors.textMuted, has ? glow : 0), cellAlpha);
+              this.setTmpColor(this.lit(colors.textMuted, has ? glow : 0), cellAlpha);
               this.addGlyphString(has ? HEX_TABLE[cell.ornament & 15][1] : '.', ox, gy, atlas, this.tmpColor, has && bold);
             }
           }
@@ -1258,9 +1249,13 @@ export class TrackerGLRenderer {
     this.glyphCount++;
   }
 
+  /** Cell text colour `c` in the current row's look colour, lit by note glow `t` (see glowTextColor). */
+  private lit(c: [number,number,number,number], t: number): [number,number,number,number] {
+    return glowTextColor(c, this.rowText, t);
+  }
+
   /** Set tmpColor to base color × alpha multiplier (avoids allocating new arrays) */
-  private setTmpColor(base: [number,number,number,number], alphaMul: number, out = this.tmpColor): void {
-    const c = this.rowText ?? base; // current-row text colour of a format theme wins over the cell colour
+  private setTmpColor(c: [number,number,number,number], alphaMul: number, out = this.tmpColor): void {
     out[0] = c[0];
     out[1] = c[1];
     out[2] = c[2];

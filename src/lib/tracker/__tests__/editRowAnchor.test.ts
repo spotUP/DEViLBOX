@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { barDwell, columnBarRow, editBarRow, editRowTop, editRowWindow, noteGlow } from '../editRowAnchor';
+import { barDwell, columnBarRow, editBarRow, editRowTop, editRowWindow, glowTextColor, noteGlow } from '../editRowAnchor';
 
 const ROW_H = 24;
 const centred = (h: number, rowH: number) => Math.floor(h / 2) - rowH / 2;
@@ -62,10 +62,21 @@ describe('note glow trail', () => {
     expect(noteGlow(3, 0.999)).toBeCloseTo(0, 2);
     expect(noteGlow(4, 0.5)).toBe(0);
   });
-  it('a look with its own bar-row text lights the note on the bar, never after it left', () => {
-    // Bar row: the renderer draws it in cursorRowText, so the only light is there.
-    expect(noteGlow(0, 0, true)).toBe(1);
-    for (const behind of [1, 2, 3]) for (const dwell of [0, 0.5, 0.99]) expect(noteGlow(behind, dwell, true)).toBe(0);
+  it('a lit note is white on the bar and fades above it, with and without a look bar-row colour', () => {
+    const note: [number, number, number, number] = [0.2, 0.4, 0.6, 1];
+    const lookBarText: [number, number, number, number] = [0, 0, 0, 1]; // PT2.3-style black bar text
+    for (const rowText of [null, lookBarText]) {
+      // On the bar row: full white the moment the note sits there, not one row later.
+      expect(noteGlow(0, 0)).toBe(1);
+      expect(glowTextColor(note, rowText, noteGlow(0, 0))).toEqual([1, 1, 1, 1]);
+      // Above the bar: fading from white, ending in the row's own colour.
+      const g = [noteGlow(1, 0.5), noteGlow(2, 0.5), noteGlow(4, 0)];
+      expect(g[0]).toBeGreaterThan(g[1]);
+      expect(g[1]).toBeGreaterThan(0);
+      expect(glowTextColor(note, rowText, g[2])).toEqual(rowText ?? note);
+    }
+    // Unlit cell (empty) on the bar keeps the look's bar text colour.
+    expect(glowTextColor(note, lookBarText, 0)).toEqual(lookBarText);
   });
   it('dwell restarts where the bar changes rows', () => {
     expect(barDwell(0.25, false)).toBe(0.25);
