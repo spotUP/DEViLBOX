@@ -1,15 +1,17 @@
 /**
  * VibeHostSynth - one generic host for VIBE SDK firmwares (built with the VIBE FM SDK).
- * The firmware wasm comes from public/vibe/fw/<firmwareId>/firmware.wasm (tools/vibe-build-firmwares.ts);
+ * The firmware wasm comes from public/vibe/fw/<firmwareId>/ (built-in, tools/vibe-build-firmwares.ts) or
+ * public/vibe/hub/<firmwareId>/ (hub firmwares, manifest.json); vibeFirmwareUrl picks the path.
  * public/vibe/VibeHost.worklet.js runs it through VibeCore. Plan: thoughts/shared/plans/2026-12-17-vibe-host.md.
  * Integration pattern: LaceSynth.
  */
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
+import { vibeFirmwareUrl } from './vibeFirmwareParams';
 
 export interface VibeHostConfig {
-  /** Directory under public/vibe/fw/. */
+  /** Firmware id: a built-in under public/vibe/fw/ or a hub firmware under public/vibe/hub/. */
   firmwareId: string;
   /** Param values by param index (param_info order). Missing = firmware default. */
   params: Record<number, number>;
@@ -53,6 +55,8 @@ export class VibeHostSynth implements DevilboxSynth {
   private _saveWaiters: ((files: Record<string, Uint8Array>) => void)[] = [];
   private static workletLoadPromise: Promise<void> | null = null;
   private static wasmCache = new Map<string, Promise<ArrayBuffer>>();
+  /** Bumped per firmware load, so a slow load for a firmware the user already left is dropped. */
+  private _loadGen = 0;
 
   constructor(config: Partial<VibeHostConfig> = {}) {
     this.config = { ...DEFAULT_VIBE_HOST, ...config };
@@ -61,6 +65,7 @@ export class VibeHostSynth implements DevilboxSynth {
   }
 
   private async init(): Promise<void> {
+    const gen = ++this._loadGen;
     try {
       const ctx = getDevilboxAudioContext();
       const baseUrl = import.meta.env.BASE_URL || '/';
@@ -69,13 +74,16 @@ export class VibeHostSynth implements DevilboxSynth {
       const id = this.config.firmwareId;
       let wasm = VibeHostSynth.wasmCache.get(id);
       if (!wasm) {
-        wasm = fetch(`${baseUrl}vibe/fw/${id}/firmware.wasm`).then((r) => {
+        wasm = fetch(vibeFirmwareUrl(id)).then((r) => {
           if (!r.ok) throw new Error(`VIBE firmware ${id}: HTTP ${r.status}`);
           return r.arrayBuffer();
         });
         VibeHostSynth.wasmCache.set(id, wasm);
+        wasm.catch(() => VibeHostSynth.wasmCache.delete(id));
       }
-      const wasmBinary = (await wasm).slice(0);
+      const buf = await wasm;
+      if (gen !== this._loadGen) return;
+      const wasmBinary = buf.slice(0);
       this._worklet = new AudioWorkletNode(ctx, 'vibe-host-processor', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
       this._worklet.port.onmessage = (e: MessageEvent) => this.onMessage(e.data);
       const files: Record<string, Uint8Array> = {};
@@ -116,11 +124,27 @@ export class VibeHostSynth implements DevilboxSynth {
 
   applyConfig(config: Partial<VibeHostConfig>): void {
     const prev = this.config.params;
+    const prevFirmware = this.config.firmwareId;
     this.config = { ...this.config, ...config };
+    if (this.config.firmwareId !== prevFirmware) { this.reloadFirmware(); return; }
     if (!this._ready || !config.params) return;
     for (const [i, v] of Object.entries(config.params)) {
       if (prev[Number(i)] !== v) this.post({ type: 'setParam', index: Number(i), value: v });
     }
+  }
+
+  /** Swaps the firmware: drops the running worklet and boots the new firmware with the current params and store. */
+  private reloadFirmware(): void {
+    this.stopWorklet();
+    this._ready = false;
+    this._params = [];
+    void this.init();
+  }
+
+  private stopWorklet(): void {
+    this.post({ type: 'dispose' });
+    this._worklet?.disconnect();
+    this._worklet = null;
   }
 
   /** Panel input: button, encoder, pad, key, touch (VIBE_EVENT types). */
@@ -166,9 +190,8 @@ export class VibeHostSynth implements DevilboxSynth {
   }
 
   dispose(): void {
-    this.post({ type: 'dispose' });
-    this._worklet?.disconnect();
-    this._worklet = null;
+    this._loadGen++;
+    this.stopWorklet();
     this.output.disconnect();
   }
 }

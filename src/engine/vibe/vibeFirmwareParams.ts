@@ -1,20 +1,73 @@
 /**
- * vibeFirmwareParams.ts - the firmware's param_info table, read from public/vibe/fw/<id>/params.json
- * (written by tools/vibe-build-firmwares.ts from the firmware itself). Single source for the VIBE host
- * editor, faceplate and MIDI routes, so they work before the synth exists.
+ * vibeFirmwareParams.ts - the VIBE firmware list and each firmware's param_info table. Built-in firmwares
+ * (public/vibe/fw/<id>/, tools/vibe-build-firmwares.ts) carry a params.json; hub firmwares
+ * (public/vibe/hub/<id>/firmware.wasm + manifest.json) report theirs at runtime through VibeCore, the module the
+ * worklet runs. Single source for the VIBE host editor, faceplate, synth loader and MIDI routes.
  */
 import { useEffect, useState } from 'react';
 import type { VibeParamInfo } from './VibeHostSynth';
+
+export interface VibeFirmwareEntry {
+  id: string; name: string; author: string; licence: string; sourceUrl: string;
+  /** true: built from source into public/vibe/fw/ (ships); false: hub binary in public/vibe/hub/ */
+  builtin: boolean;
+}
+
+// shortcut: one built-in firmware, written here; read an index from tools/vibe-build-firmwares.ts once it builds more
+const BUILTIN: VibeFirmwareEntry[] = [{
+  id: 'obervave', name: 'OBERVAVE', author: 'zvenson', licence: 'GPL-3.0', builtin: true,
+  sourceUrl: 'https://github.com/Vibe-FM-SDK/vibe-fm-sdk/tree/bf4b58f8d85a8ead9baae9d456412a438deaa630/firmwares/obervave-src',
+}];
+
+const baseUrl = () => import.meta.env.BASE_URL || '/';
+const isBuiltin = (id: string) => BUILTIN.some((f) => f.id === id);
+
+/** URL of the firmware's wasm. */
+export function vibeFirmwareUrl(id: string): string {
+  return `${baseUrl()}vibe/${isBuiltin(id) ? 'fw' : 'hub'}/${id}/firmware.wasm`;
+}
+
+let listPromise: Promise<VibeFirmwareEntry[]> | null = null;
+/** Built-ins, then every hub firmware in the manifest (empty hub when the manifest is missing). */
+export function loadVibeFirmwareList(): Promise<VibeFirmwareEntry[]> {
+  listPromise ??= fetch(`${baseUrl()}vibe/hub/manifest.json`)
+    .then((r) => (r.ok ? (r.json() as Promise<Omit<VibeFirmwareEntry, 'builtin'>[]>) : []))
+    .catch(() => [])
+    .then((hub) => [...BUILTIN, ...hub.filter((f) => !isBuiltin(f.id)).map((f) => ({
+      id: f.id, name: f.name, author: f.author, licence: f.licence, sourceUrl: f.sourceUrl, builtin: false,
+    }))]);
+  return listPromise;
+}
+
+export function useVibeFirmwareList(): VibeFirmwareEntry[] {
+  const [list, setList] = useState<VibeFirmwareEntry[]>(BUILTIN);
+  useEffect(() => {
+    let live = true;
+    void loadVibeFirmwareList().then((l) => { if (live) setList(l); });
+    return () => { live = false; };
+  }, []);
+  return list;
+}
+
+interface VibeCoreModule { VibeCore: { create(wasm: ArrayBuffer): Promise<{ params(): VibeParamInfo[] }> } }
+
+/** The param table the firmware itself reports (param_info), from one instance on the main thread. */
+async function paramsFromFirmware(id: string): Promise<VibeParamInfo[]> {
+  const r = await fetch(vibeFirmwareUrl(id));
+  if (!r.ok) return [];
+  const mod = (await import(/* @vite-ignore */ `${baseUrl()}vibe/vibeCore.js`)) as VibeCoreModule;
+  return (await mod.VibeCore.create(await r.arrayBuffer())).params();
+}
 
 const cache = new Map<string, Promise<VibeParamInfo[]>>();
 
 export function loadVibeFirmwareParams(firmwareId: string): Promise<VibeParamInfo[]> {
   let p = cache.get(firmwareId);
   if (!p) {
-    const baseUrl = import.meta.env.BASE_URL || '/';
-    p = fetch(`${baseUrl}vibe/fw/${firmwareId}/params.json`)
-      .then((r) => (r.ok ? (r.json() as Promise<VibeParamInfo[]>) : []))
-      .catch(() => { cache.delete(firmwareId); return []; });
+    p = (isBuiltin(firmwareId)
+      ? fetch(`${baseUrl()}vibe/fw/${firmwareId}/params.json`).then((r) => (r.ok ? (r.json() as Promise<VibeParamInfo[]>) : []))
+      : paramsFromFirmware(firmwareId))
+      .catch((err: unknown) => { console.error(`[VIBE] params of ${firmwareId}:`, err); cache.delete(firmwareId); return []; });
     cache.set(firmwareId, p);
   }
   return p;
@@ -24,6 +77,7 @@ export function useVibeFirmwareParams(firmwareId: string): VibeParamInfo[] {
   const [params, setParams] = useState<VibeParamInfo[]>([]);
   useEffect(() => {
     let live = true;
+    setParams([]);
     void loadVibeFirmwareParams(firmwareId).then((p) => { if (live) setParams(p); });
     return () => { live = false; };
   }, [firmwareId]);
