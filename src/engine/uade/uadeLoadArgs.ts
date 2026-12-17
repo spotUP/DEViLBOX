@@ -17,12 +17,13 @@ export type UadeLoadArgs = [fileName: string, subsong: number, pinSubsong: boole
  * The load arguments. A grid decoded per subsong (uadeEditableSubsongs.orders) shows one subsong: UADE plays exactly that
  * one, never the first-audible probe's pick; its UADE number counts from the player's lowest (`first`; Hippel ST's is 1). A
  * command-stream file whose parser drew one tune (fileSubsongs, e.g. Rob Hubbard) is played on that tune too.
+ * A parser that names the player's lowest subsong (`first`) drew the grid for one tune too (CustomMade reopens per tune).
  */
 export function uadeEditableLoadArgs(song: UadeLoadSong): UadeLoadArgs {
   const first = song.uadeEditableSubsongs?.first ?? 0;
   const tune = song.fileSubsongs;
   const subsong = tune ? first + (tune.engineFirst ?? 0) + tune.current : first + (song.uadeEditableCurrentSubsong ?? 0);
-  return [song.uadeEditableFileName || 'module.mod', subsong, !!song.uadeEditableSubsongs?.orders || !!tune, song.uadeCompanionFiles ?? undefined];
+  return [song.uadeEditableFileName || 'module.mod', subsong, !!song.uadeEditableSubsongs?.orders || song.uadeEditableSubsongs?.first !== undefined || !!tune, song.uadeCompanionFiles ?? undefined];
 }
 
 /**

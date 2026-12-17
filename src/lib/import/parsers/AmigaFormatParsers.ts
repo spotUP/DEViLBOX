@@ -2309,7 +2309,7 @@ export async function tryRouteFormat(
   if (matchesExt(filename, ['cm', 'rk', 'rkb'])) {
     const { isCustomMadeFormat, parseCustomMadeFile } = await import('@lib/import/formats/CustomMadeParser');
     return withNativeThenUADE('customMade', ctx,
-      async (buf: Uint8Array | ArrayBuffer, name: string) => { if (isCustomMadeFormat(buf as ArrayBuffer, name)) return await parseCustomMadeFile(buf as ArrayBuffer, name); return null; },
+      async (buf: Uint8Array | ArrayBuffer, name: string) => { if (isCustomMadeFormat(buf as ArrayBuffer, name)) return await parseCustomMadeFile(buf as ArrayBuffer, name, ctx.subsong); return null; },
       'CustomMadeParser', { injectUADE: true });
   }
 

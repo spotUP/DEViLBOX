@@ -11,6 +11,7 @@
  *   - and UADE retriggers no sample on a tick the grid has no step for.
  * Not compared: volume (envelope) and the periods between steps (arpeggio table, portamento slide, vibrato).
  *
+ * Every tune (SongsTab entry) of every song is compared, UADE on that subsong.
  * Songs: public/data/songs/custommade, plus the Battle Squadron set from the local modland cache when it is there
  * (the owner's failing song "battle squadron ingame unused" lives only there). CM_SONGS=a,b picks songs; CM_TABLE=<file>
  * gets the result rows.
@@ -39,12 +40,14 @@ interface Tick { per?: number; lch?: number; lcl?: number; len?: number; trigger
 describe('CustomMade grid is tick-exact against the UADE replayer', () => {
   for (const path of SONGS) {
     const name = path.split('/').pop()!.replace(/^pub__.*__/, '');
-    it(name, { timeout: 900000 }, async () => {
-      const bytes = new Uint8Array(readFileSync(path));
-      const grid = decodeCustomMadeGrid(bytes)!;
+    const bytes = new Uint8Array(readFileSync(path));
+    // Every tune of the module (SongsTab entries); UADE numbers them from 1.
+    for (let sub = 0; sub < (decodeCustomMadeGrid(bytes)?.subsongs || 1); sub++) it(`${name} tune ${sub + 1}`, { timeout: 900000 }, async () => {
+      const grid = decodeCustomMadeGrid(bytes, sub)!;
       expect(grid).not.toBeNull();
       const mod = await openUade();
-      const session = new PaulaSession(mod, bytes, name, { logBeforeLoad: false });
+      expect(mod._uade_wasm_get_subsong_max).toBeDefined();
+      const session = new PaulaSession(mod, bytes, name, { logBeforeLoad: false, subsong: sub + 1 });
       const ticks: Tick[][] = [[], [], [], []];
       let tick = 0;
       let last = -1;
@@ -65,7 +68,9 @@ describe('CustomMade grid is tick-exact against the UADE replayer', () => {
         }
       }
       session.close();
-      const compared = Math.min(tick, grid.passTicks);
+      // `tick` is the index of the last tick seen. A short tune reports song end right after its last tick, so no
+      // later write closes that tick: the ticks seen are 0..tick.
+      const compared = last < 0 ? 0 : Math.min(tick + 1, grid.passTicks);
       // CM_DUMP=voice:from:to prints the player's ticks beside the grid steps (debug aid).
       if (process.env.CM_DUMP) {
         const [dv, from, to] = process.env.CM_DUMP.split(':').map(Number);
@@ -109,7 +114,7 @@ describe('CustomMade grid is tick-exact against the UADE replayer', () => {
         }
         ticks[v].forEach((u, t) => { if (u?.trigger && t < compared && !stepTicks.has(t)) bad.push(`voice ${v} tick ${t}: player retriggers, grid has no step`); });
       }
-      const row = `${name} | pass ticks ${grid.passTicks} | ticks compared ${compared} | note steps ${notes} | 81 steps ${steps81} | instruments ${grid.instruments.length} | mismatches ${bad.length}`;
+      const row = `${name} | tune ${sub + 1} | pass ticks ${grid.passTicks} | ticks compared ${compared} | note steps ${notes} | 81 steps ${steps81} | instruments ${grid.instruments.length} | mismatches ${bad.length}`;
       console.log(row + (bad.length ? '\n  ' + bad.slice(0, 12).join('\n  ') : ''));
       if (process.env.CM_TABLE) appendFileSync(process.env.CM_TABLE, row + '\n' + bad.slice(0, 12).map((b) => '  ' + b + '\n').join(''));
       expect(compared).toBe(grid.passTicks);

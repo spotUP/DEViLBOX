@@ -171,10 +171,12 @@ export function isCustomMadeFormat(buffer: ArrayBuffer, filename?: string): bool
  *
  * @param buffer   Raw file bytes (ArrayBuffer)
  * @param filename Original filename (used to derive module name)
+ * @param subsong  The tune to draw, 0-based (SongsTab entry; the player's and UADE's number is one higher)
  */
 export async function parseCustomMadeFile(
   buffer: ArrayBuffer,
   filename: string,
+  subsong = 0,
 ): Promise<TrackerSong> {
   if (!isCustomMadeFormat(buffer, filename)) {
     throw new Error('Not a Custom Made module');
@@ -229,7 +231,11 @@ export async function parseCustomMadeFile(
 
   // ── Note grid and instrument list decoded from the module's own replayer data ──
 
-  const grid = isDelitracker ? null : decodeCustomMadeGrid(buf);
+  // A tune past the SongsTab end has no data: the first tune is drawn (the player masks the number, it never checks it).
+  const first = isDelitracker ? null : decodeCustomMadeGrid(buf);
+  const tune = first && subsong > 0 && subsong < first.subsongs ? subsong : 0;
+  const grid = tune > 0 ? decodeCustomMadeGrid(buf, tune) ?? first : first;
+  const shown = grid === first ? 0 : tune;
   // One instrument per SamplesInfo entry, in table order, so a cell's `82 nn` number names the entry the player uses.
   // The wave is the entry's own sample (address, length in words); a one-shot entry does not loop (player sets length 1).
   for (const [i, ins] of (grid?.instruments ?? []).entries()) {
@@ -323,6 +329,10 @@ export async function parseCustomMadeFile(
     uadePlayerTickGrid: grid ? true : undefined,
     // The player restarts the song one tick after the pass ends (UADE log: hiscore, viking_child).
     uadePassTicks: grid ? grid.passTicks + 1 : undefined,
+    // One tune per SongsTab entry; the player plays the one asked for and restarts it at its end (SongEndTest), it never
+    // runs on into the next. The grid is this tune's, so a switch reopens the file (rebuild) and UADE is pinned to it;
+    // UADE numbers the tunes from 1 (SubSongRange).
+    ...(grid && grid.subsongs > 1 ? { uadeEditableSubsongs: { count: grid.subsongs, speeds: Array<number>(grid.subsongs).fill(4), start: shown, first: 1, rebuild: true } as { count: number; speeds: number[]; start: number; first: number } } : {}),
     uadePatternLayout: {
       formatId: 'customMade',
       patternDataFileOffset: 0,
@@ -347,7 +357,7 @@ export async function parseCustomMadeFile(
       propagateSharedCells: true,
       encodeOverStored: true,
       encodeCell: (_cell: TrackerCell, stored?: Uint8Array) => stored ?? new Uint8Array(1),
-      insertNote: (bytes: Uint8Array, pattern: number, row: number, channel: number, cell: TrackerCell) => insertCustomMadeNote(bytes, channel, pattern * 64 + row, cell.note),
+      insertNote: (bytes: Uint8Array, pattern: number, row: number, channel: number, cell: TrackerCell) => insertCustomMadeNote(bytes, channel, pattern * 64 + row, cell.note, shown),
       // Note, command argument and $82 instrument bytes are written back; a byte the step does not hold is refused (stream length).
       effectPatches: (pattern: number, row: number, channel: number, cell: TrackerCell) => {
         const ev = eventAt(pattern, row, channel);
@@ -399,6 +409,8 @@ export interface CustomMadeGrid {
   entries: Array<{ at: number; track: number }>;
   /** SamplesInfo entries in table order (instrument n = entry n-1): sample file offset, length in words, one-shot flag. */
   instruments: Array<{ sample: number; words: number; oneShot: boolean }>;
+  /** SongsTab entries (16 bytes each) up to the first long `xxDFF0A0` (CustomMade_v1.asm Find / NoMore). */
+  subsongs: number;
 }
 
 const MAX_GRID_ROWS = 64 * 256;
@@ -408,8 +420,11 @@ function s16(buf: Uint8Array, off: number): number {
   return v < 0x8000 ? v : v - 0x10000;
 }
 
-/** Subsong 1 of a cm./rk. module as per-voice note events, or null when the replayer tables are not found. */
-export function decodeCustomMadeGrid(buf: Uint8Array): CustomMadeGrid | null {
+/**
+ * One subsong (0-based; InitSound takes SongsTab + (SndNum-1)*16) of a cm./rk. module as per-voice note events, or null
+ * when the replayer tables are not found or the module has no such subsong.
+ */
+export function decodeCustomMadeGrid(buf: Uint8Array, subsong = 0): CustomMadeGrid | null {
   const len = buf.length;
   let origin: number | null = null;
   let songsTab = -1;
@@ -453,6 +468,11 @@ export function decodeCustomMadeGrid(buf: Uint8Array): CustomMadeGrid | null {
   if (origin === null || songsTab < 0 || periodTab < 0) return null;
   songsTab += ptoff;
   if (songsTab < 0 || songsTab + 16 > len) return null;
+  let subsongs = 0;
+  while (songsTab + subsongs * 16 + 4 <= len && (u32BE(buf, songsTab + subsongs * 16) & 0xFFFFFF) !== 0xDFF0A0 && subsongs < 15) subsongs++;
+  if (subsong < 0 || subsong >= Math.max(1, subsongs)) return null;
+  songsTab += subsong * 16;
+  if (songsTab + 16 > len) return null;
   const base = origin;
 
   const fileOff = (ptr: number) => ptr - base;
@@ -551,6 +571,7 @@ export function decodeCustomMadeGrid(buf: Uint8Array): CustomMadeGrid | null {
     base,
     entries,
     instruments,
+    subsongs,
   };
 }
 
@@ -586,8 +607,8 @@ function customMadeTrackEnd(buf: Uint8Array, start: number): number {
  * behind it. The track grows by two bytes, so it is copied to the end of the module (pointers are absolute, nothing behind it moves) and
  * every voice-list entry that played the old track points at the copy. Returns null when the row has no covering event to cut.
  */
-export function insertCustomMadeNote(bytes: Uint8Array, channel: number, row: number, note: number): Uint8Array | null {
-  const grid = decodeCustomMadeGrid(bytes);
+export function insertCustomMadeNote(bytes: Uint8Array, channel: number, row: number, note: number, subsong = 0): Uint8Array | null {
+  const grid = decodeCustomMadeGrid(bytes, subsong);
   const ch = grid?.channels[channel];
   if (!grid || !ch || row >= ch.rows) return null;
   let r0 = row;
