@@ -930,10 +930,10 @@ function App() {
 
   if (!initialized) {
     return (
-      <div className="h-screen flex items-center justify-center bg-dark-bg text-text-primary">
-        <div className="panel p-8">
+      <div className="h-screen flex items-center justify-center" style={{ background: '#0a0a0b', color: '#00d4aa', fontFamily: 'system-ui, sans-serif' }}>
+        <div className="p-8">
           <div className="flex items-center gap-3">
-            {/* Default boot spinner (index.html), never themed */}
+            {/* Default boot spinner (index.html), never themed: fixed colours, no theme classes */}
             <div className="loading-spinner" />
             <span>Initializing audio engine...</span>
           </div>
