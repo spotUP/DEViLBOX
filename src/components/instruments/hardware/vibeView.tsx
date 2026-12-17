@@ -14,7 +14,7 @@ export const VIBE_VIEW_SYNTHS: ReadonlySet<SynthType> = new Set<SynthType>([
 ]);
 /** Eurorack modules: their own faceplate, not the FM-1 device panel, so only Editor and Faceplate (shown as 'full') */
 // eslint-disable-next-line react-refresh/only-export-components
-export const MODULE_VIEW_SYNTHS: ReadonlySet<SynthType> = new Set<SynthType>(['Plaits', 'Elements', 'Rings', 'Braids', 'Lace', 'VibeHost']);
+export const MODULE_VIEW_SYNTHS: ReadonlySet<SynthType> = new Set<SynthType>(['Plaits', 'Elements', 'Rings', 'Braids', 'Lace']);
 const MODULE_VIEWS: Array<{ value: VibeView; label: string }> = [
   { value: 'editor', label: 'Editor' }, { value: 'full', label: 'Faceplate' },
 ];

@@ -64,6 +64,12 @@ export interface VibePanelProps {
   /** one bit a key: the firmware's key lights */
   litKeys: number;
   onKey: (key: number, on: boolean) => void;
+  /** the RETURN key; absent: drawn, does nothing */
+  back?: VibeButton;
+  /** the 16 pads, played (color / lit / dim are the pad's light); absent: drawn, do nothing */
+  pads?: VibeButton[];
+  /** a knob pushed (a click with no turn): knob index, pressed */
+  onPush?: (knob: number, down: boolean) => void;
 }
 
 const KNOB_AT: Array<{ x: number; y: number; r: number; jog?: boolean }> = [
@@ -124,7 +130,7 @@ export const vibePanelScale = (width: number, height: number, deviceW = 1600, de
   Math.max(0, height > 0 ? Math.min(width / deviceW, height / deviceH) : width / deviceW);
 
 /** a relative encoder: drag, wheel or arrows turn it by detents */
-const Encoder: React.FC<{ at: typeof KNOB_AT[number]; name: string; angle: number; paramKey?: string; onTurn: (n: number) => void }> = ({ at, name, angle, paramKey, onTurn }) => {
+const Encoder: React.FC<{ at: typeof KNOB_AT[number]; name: string; angle: number; paramKey?: string; onTurn: (n: number) => void; onPush?: (down: boolean) => void }> = ({ at, name, angle, paramKey, onTurn, onPush }) => {
   const wrapRef = useRef<HTMLDivElement>(null);
   // MIDI CC on the knob's parameter: point the cap at the value straight in the DOM, no React render.
   // shortcut: the next drag goes on from the dragged angle, not the MIDI one; fine for an endless encoder.
@@ -135,11 +141,16 @@ const Encoder: React.FC<{ at: typeof KNOB_AT[number]; name: string; angle: numbe
   const onPointerDown = (e: React.PointerEvent) => {
     e.preventDefault();
     let last = e.clientY;
+    let turned = false;
     const move = (ev: PointerEvent) => {
       const n = Math.trunc((last - ev.clientY) / DRAG_PX);
-      if (n) { last -= n * DRAG_PX; onTurn(n); }
+      if (n) { last -= n * DRAG_PX; turned = true; onTurn(n); }
     };
-    const up = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); };
+    const up = () => {
+      document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up);
+      // a click with no turn pushes the knob (the player's .knobwrap.push)
+      if (!turned && onPush) { onPush(true); onPush(false); }
+    };
     document.addEventListener('pointermove', move);
     document.addEventListener('pointerup', up);
   };
@@ -161,7 +172,7 @@ const Encoder: React.FC<{ at: typeof KNOB_AT[number]; name: string; angle: numbe
   );
 };
 
-export const VibePanel: React.FC<VibePanelProps> = ({ wordmark, screen, knobs, onTurn, home, shift, fRow, kRow, transport, litKeys, onKey }) => {
+export const VibePanel: React.FC<VibePanelProps> = ({ wordmark, screen, knobs, onTurn, home, shift, fRow, kRow, transport, litKeys, onKey, back, pads, onPush }) => {
   const fitRef = useRef<HTMLDivElement>(null);
   const [angles, setAngles] = useState<number[]>(() => KNOB_AT.map(() => 0));
   const [heldKeys, setHeldKeys] = useState(0);
@@ -240,11 +251,11 @@ export const VibePanel: React.FC<VibePanelProps> = ({ wordmark, screen, knobs, o
                 <div className="kring" /><div className="knob"><div className="cap" /></div>
               </div>
               <div className="print small" style={{ left: L.vol[0], top: L.vol[1] + (rack ? 38 : 42) }}>VOLUME</div>
-              <button type="button" className="btn round" style={at([L.round[0], L.round[1], 50, 50])} aria-label="Return (not used)" disabled><Icon>{ICON.return}</Icon></button>
+              {button(back ?? { name: 'Return (not used)' }, 'btn round', at([L.round[0], L.round[1], 50, 50]), <Icon>{ICON.return}</Icon>)}
               {button(home, 'btn round', at([L.round[0], L.round[1] + L.round[2], 50, 50]), <Icon>{ICON.home}</Icon>)}
               {button(shift, 'btn round small', at([L.round[0], L.round[1] + 2 * L.round[2], 50, 50]), 'SHIFT')}
 
-              {knobAt.map((k, i) => <Encoder key={i} at={k} name={knobs[i].name} paramKey={knobs[i].paramKey} angle={angles[i]} onTurn={n => turn(i, n)} />)}
+              {knobAt.map((k, i) => <Encoder key={i} at={k} name={knobs[i].name} paramKey={knobs[i].paramKey} angle={angles[i]} onTurn={n => turn(i, n)} onPush={onPush && (d => onPush(i, d))} />)}
               {knobAt.map((k, i) => (i > VIBE_KNOB.jog
                 ? <div key={i} className="print name left" style={rack ? { left: k.x + 56, top: k.y - 46 } : { left: k.x + 58, top: k.y - 8 }}>{knobs[i].label}</div>
                 : <div key={i} className={`print ${k.jog ? '' : 'name'}`} style={{ left: k.x, top: rack ? (k.jog ? 196 : 152) : k.jog ? 210 : 168 }}>{knobs[i].label}</div>))}
@@ -254,11 +265,12 @@ export const VibePanel: React.FC<VibePanelProps> = ({ wordmark, screen, knobs, o
               {fRow.map((b, i) => button(b, 'btn', at(L.f(i)), lab(b)))}
               {kRow.map((b, i) => button({ dim: K_DIM, ...b }, 'btn', at(L.k(i)), lab(b)))}
 
-              {!rack && Array.from({ length: 16 }, (_, i) => (
-                <div key={i} className="pad" aria-hidden="true" style={{ left: 1200 + (i % 4) * 92, top: 40 + Math.floor(i / 4) * 92, width: 82, height: 82 }}>
-                  <span className="pn">{i + 1}</span>
-                </div>
-              ))}
+              {!rack && Array.from({ length: 16 }, (_, i) => {
+                const box = { left: 1200 + (i % 4) * 92, top: 40 + Math.floor(i / 4) * 92, width: 82, height: 82 };
+                return pads?.[i]
+                  ? button(pads[i], 'pad live', { ...box, '--c': pads[i].color ?? '#888', '--l': pads[i].lit ? 1 : pads[i].dim ?? 0 } as React.CSSProperties, <span className="pn">{i + 1}</span>)
+                  : <div key={i} className="pad" aria-hidden="true" style={box}><span className="pn">{i + 1}</span></div>;
+              })}
 
               <div className="playpanel" style={at(L.play)}><span>PLAY</span></div>
               {/* the Rack view has no keys, so no octave keys either (vibe.css .device.boxview .btn.oct) */}

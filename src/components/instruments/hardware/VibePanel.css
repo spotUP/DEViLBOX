@@ -121,3 +121,11 @@
 .vibe-panel .device.dispview .screen { left: 0; top: 0; transform-origin: 0 0; transform: scale(calc(362 / 354)); image-rendering: pixelated; }
 .vibe-panel .biglabels { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; font: 10px var(--mono); color: #8A93A6; }
 .vibe-panel .biglabels b { color: #E6EAF2; margin-right: 4px; }
+
+/* played pads (the pads prop): lit in the firmware's colours, as the player draws them */
+.vibe-panel .pad.live {
+  border: 0; padding: 0; cursor: pointer; touch-action: none; --c: #888; --l: 0;
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--c) calc(var(--l) * 100%), #3a3c42) 0%, color-mix(in srgb, var(--c) calc(var(--l) * 70%), #2a2c31) 75%);
+  box-shadow: 0 0 calc(var(--l) * 42px) color-mix(in srgb, var(--c) calc(var(--l) * 85%), transparent), 0 4px 0 #141518, 0 6px 10px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+.vibe-panel .pad.live.down { transform: translateY(3px); }
