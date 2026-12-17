@@ -5389,6 +5389,24 @@ export const CARD_LOGOS: Readonly<Record<string, readonly string[]>> = {
   "impulse-tracker-2": [
     "ms-dos.svg"
   ],
+  "openmpt": [
+    "windows.svg"
+  ],
+  "furnace": [
+    "furnace.png"
+  ],
+  "goattracker-2": [
+    "goattracker-2.png"
+  ],
+  "sid-factory-ii": [
+    "sid-factory-2.png"
+  ],
+  "hivelytracker": [
+    "hivelytracker.png"
+  ],
+  "klystrack": [
+    "klystrack.png"
+  ],
   "scream-tracker-3": [
     "ms-dos.svg"
   ],
@@ -5466,6 +5484,15 @@ export const CARD_LOGOS: Readonly<Record<string, readonly string[]>> = {
   "sidmon-final-hard-disk-patched": [
     "commodore-amiga.svg",
     "amiga-checkmark.svg"
+  ],
+  "jeskola-buzz": [
+    "windows.svg"
+  ],
+  "psycle": [
+    "windows.svg"
+  ],
+  "cheesecutter": [
+    "cheesecutter.png"
   ],
   "sid-wizard": [
     "commodore-64.svg"

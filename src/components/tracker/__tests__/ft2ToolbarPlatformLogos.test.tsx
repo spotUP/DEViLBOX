@@ -3,10 +3,11 @@
  * not in the top bar, and not at all in the default look (owner 2026-12-17).
  */
 import { describe, it, expect, afterEach } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { render, cleanup } from '@testing-library/react';
 import { useThemeStore } from '@stores/useThemeStore';
 import { PlatformLogos } from '../FT2Toolbar/PlatformLogos';
+import { CARD_LOGOS } from '@generated/formatThemePalettes';
 
 const logosFor = (state: Partial<ReturnType<typeof useThemeStore.getState>>): string[] => {
   useThemeStore.setState({ currentThemeId: 'modern', formatThemesEnabled: true, defaultThemeOnly: false, ...state });
@@ -30,6 +31,17 @@ describe('FT2 toolbar platform logos', () => {
     expect(logosFor({ activeFormatKeys: null })).toEqual([]);
     cleanup();
     expect(logosFor({ activeFormatKeys: ['mod'], formatThemesEnabled: false })).toEqual([]);
+  });
+
+  it('keeps the logos off the panel edges', () => {
+    useThemeStore.setState({ currentThemeId: 'modern', formatThemesEnabled: true, defaultThemeOnly: false, activeFormatKeys: ['mod'] });
+    const { container } = render(<PlatformLogos rows={2} />);
+    expect(container.querySelector('.ft2-logos > div')?.className).toMatch(/\bp-2\b/);
+  });
+
+  it('ships a file for every card logo', () => {
+    const files = new Set(Object.values(CARD_LOGOS).flat());
+    expect([...files].filter((file) => !existsSync(`public/images/platform-logos/${file}`))).toEqual([]);
   });
 
   it('is rendered by the FT2 toolbar and no longer by the top bar', () => {
