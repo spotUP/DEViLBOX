@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { contrastRatio } from '@/components/ui/controlColor';
 import { CONTRAST_RULES, MUTED_CONTRAST, dividerReads } from '../themeContrast';
 import { hardcoreThemes, modernTheme, type Theme } from '../useThemeStore';
-import { formatThemeRegistry, resolveTheme, themeInMode } from '../formatTheme';
+import { formatThemeRegistry, pt23LookRegistry, resolveTheme, themeInMode } from '../formatTheme';
+import { linearToLab, parse } from '../instrumentCategoryColors';
 import { colorsInMode, flipColor, flipLightness, modeFlips } from '../themeMode';
 
 /**
@@ -64,12 +65,30 @@ describe('theme dark / light mode', () => {
     for (const theme of themes) {
       expect(themeInMode(theme, 'original')).toBe(theme);
       const flips = MODES.map((mode) => modeFlips(theme.colors, mode));
-      // Each region is native to exactly one of the two modes.
-      expect(flips[0].chrome).not.toBe(flips[1].chrome);
-      expect(flips[0].grid).not.toBe(flips[1].grid);
+      // Each region is native to at least one of the two modes (a mid-grey panel under dark text to both).
+      expect(flips[0].chrome && flips[1].chrome).toBe(false);
+      expect(flips[0].grid && flips[1].grid).toBe(false);
       for (const [i, mode] of MODES.entries()) if (!flips[i].chrome && !flips[i].grid) expect(themeInMode(theme, mode)).toBe(theme);
     }
     expect(themeInMode(modernTheme, 'dark')).toBe(modernTheme);
+  });
+
+  // Owner 2026-12-17: "the protracker dark theme has regressions since we added dark/light mode".
+  it('keeps ProTracker 2.3 and every mid-grey editor look as designed in dark mode', () => {
+    const pt = resolveTheme(modernTheme, modernTheme, { formatThemesEnabled: true, activeFormatKeys: ['mod'] }, pt23LookRegistry());
+    const dark = themeInMode(pt, 'dark');
+    expect(dark).toBe(pt);
+    // Pre-variant values (a00b04401b^): grey panel, black text, black grid.
+    expect([dark.colors.bg, dark.colors.text, dark.colors.trackerRowEven]).toEqual(['#888888', '#000000', '#000000']);
+    let kept = 0;
+    for (const theme of themes) {
+      const midGreyDarkText = lightness(theme.colors.text) < lightness(theme.colors.bg) && linearToLab(parse(theme.colors.bg).rgb)[0] < 0.88; // OKLab L below a light surface
+      if (!midGreyDarkText) continue;
+      kept++;
+      expect(themeInMode(theme, 'dark').colors.bg, theme.id).toBe(theme.colors.bg);
+      expect(themeInMode(theme, 'dark').colors.text, theme.id).toBe(theme.colors.text);
+    }
+    expect(kept).toBeGreaterThan(10);
   });
 
   it('returns one stable object per theme and mode', () => {

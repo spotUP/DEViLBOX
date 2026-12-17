@@ -14,8 +14,10 @@ import type { ThemeColors } from './useThemeStore';
  *  2. `readableColors` (the app's one contrast pass) fits what the mirror left unreadable.
  *
  * A theme has two regions with their own native mode, chrome (panels, text,
- * accents) and pattern grid (rows, cells): a look with light panels around a
- * black grid (ProTracker 2.3) only gets its panels flipped for `dark`.
+ * accents) and pattern grid (rows, cells): a look with white panels around a
+ * black grid (FamiTracker) only gets its panels flipped for `dark`. Mid-grey
+ * panels under dark text (ProTracker 2.3 and the other Amiga editors) are
+ * already a dark-mode look and stay as designed (owner 2026-12-17).
  */
 export type ThemeMode = 'original' | 'dark' | 'light';
 export const THEME_MODES: readonly { value: ThemeMode; label: string }[] = [
@@ -82,12 +84,19 @@ const modeOf = (text: string, surface: string): 'dark' | 'light' => (lighter(tex
 
 export interface ModeFlips { chrome: boolean; grid: boolean }
 
+/**
+ * A region not in `mode` yet. For `dark` only a light surface flips: dark text on a mid-grey panel
+ * (ProTracker 2.3, #888888) is how those editors look in the dark and is never inverted.
+ */
+const outOfMode = (text: string, surface: string, mode: 'dark' | 'light'): boolean =>
+  modeOf(text, surface) !== mode && (mode === 'light' || lightnessOf(surface) >= LIGHT_SURFACE_MIN);
+
 /** Which regions of `colors` are not in `mode` yet. */
 export function modeFlips(colors: ThemeColors, mode: ThemeMode): ModeFlips {
   if (mode === 'original') return { chrome: false, grid: false };
   return {
-    chrome: modeOf(colors.text, colors.bg) !== mode,
-    grid: modeOf(colors.trackerNote ?? colors.cellNote, colors.trackerRowEven) !== mode,
+    chrome: outOfMode(colors.text, colors.bg, mode),
+    grid: outOfMode(colors.trackerNote ?? colors.cellNote, colors.trackerRowEven, mode),
   };
 }
 
