@@ -11,7 +11,7 @@
  */
 
 import { getColumnField } from '@/lib/tracker/noteColumns';
-import { barDwell, glowTextColor, noteGlow } from '@/lib/tracker/editRowAnchor';
+import { glowTextColor, noteGlow } from '@/lib/tracker/editRowAnchor';
 import { buildGlyphAtlas, glyphX, parseColor, parseRgba, type GlyphAtlas, type GlyphInfo } from './glyph-atlas';
 import { SUN_EFFECT_GLYPH } from '@/lib/import/formats/sunEffectGlyphs';
 import { SNX_EFFECT_GLYPH } from '@/lib/import/formats/sonixEffectGlyphs';
@@ -826,8 +826,10 @@ export class TrackerGLRenderer {
       const isHL = rowNum % hlInterval === 0 || isHL2b;
 
       // Line number — use pre-computed hex/dec tables
-      // Glow trails behind the playhead: active row = white, rows above fade out
-      let behind = isPlaying && !isGhostRow ? barRow - i : -1;
+      // Glow trails behind the HEARD row (currentRow), not the bar row: the bar takes the next row half a
+      // row before it sounds when scrolling smoothly. Active row = white, rows above fade out.
+      const heardBehind = isPlaying && !isGhostRow ? currentRow - i : -1;
+      let behind = heardBehind;
       let glow = noteGlow(behind, dwell);
       let bold = behind === 0 && !theme.font; // bold on the exact active row; a bitmap font has no bold
       // Card `grad`: text colour by distance from the current row, the middle entry on it, clamped at both ends.
@@ -870,8 +872,9 @@ export class TrackerGLRenderer {
         // The column slides by its own fraction, so its bar row comes from that fraction too: on the
         // shared one the highlight hopped between the row in the bar and its neighbour.
         const chBar = columnBarRow(playRow, chPlayRow, barRow);
-        behind = isPlaying && !isGhostRow ? chBar - i : -1;
-        glow = noteGlow(behind, chPlayRow >= 0 && (smoothOffset !== 0 || chFrac !== 0) ? barDwell(chFrac, true) : dwell);
+        // A column on its own row clock shows its heard cell at currentRow too, and fades on its own fraction.
+        behind = heardBehind;
+        glow = noteGlow(behind, chPlayRow >= 0 && (smoothOffset !== 0 || chFrac !== 0) ? chFrac : dwell);
         bold = behind === 0 && !theme.font;
         this.rowText = i === chBar && !isGhostRow ? colors.cursorRowText
           : grad ? grad[Math.max(0, Math.min(grad.length - 1, i - chBar + (grad.length >> 1)))] : null;

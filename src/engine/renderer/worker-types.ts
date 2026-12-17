@@ -244,7 +244,7 @@ export type TrackerWorkerMsg =
       type: 'playback';
       row: number;
       smoothOffset: number;
-      /** barDwell(): 0..1 through the bar row's stay, drives the note-glow fade. */
+      /** glowDwell(): 0..1 through the heard (play) row, drives the note-glow fade. */
       dwell?: number;
       patternIndex: number;
       isPlaying: boolean;
@@ -475,7 +475,7 @@ export interface TrackerRenderInput {
   scrollX: number;
   cursor: CursorSnapshot;
   selection: SelectionSnapshot | null;
-  playback: { row: number; smoothOffset: number; patternIndex: number; isPlaying: boolean; songPosition?: number; channelRows?: number[]; /** barDwell(): 0..1 through the bar row's stay, drives the note-glow fade. */ dwell?: number };
+  playback: { row: number; smoothOffset: number; patternIndex: number; isPlaying: boolean; songPosition?: number; channelRows?: number[]; /** glowDwell(): 0..1 through the heard (play) row, drives the note-glow fade. */ dwell?: number };
   theme: ThemeSnapshot;
   ui: UIStateSnapshot;
   layout: ChannelLayoutSnapshot;

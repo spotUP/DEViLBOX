@@ -41,7 +41,7 @@ import { AutomationParameterPicker } from '../automation/AutomationParameterPick
 import { MacroLanes } from './MacroLanes';
 import { useUIStore } from '@stores/useUIStore';
 import { useAutomationStore } from '@stores/useAutomationStore';
-import { barDwell, editRowBand, editRowTop, editRowWindow } from '@/lib/tracker/editRowAnchor';
+import { glowDwell, editRowBand, editRowTop, editRowWindow } from '@/lib/tracker/editRowAnchor';
 import { usePatternEditor, AUTOMATION_LANE_WIDTH } from '@hooks/views/usePatternEditor';
 import { COLLAPSED_CHANNEL_PAD, laneReserveWidth, laneChannelMask } from '@hooks/views/automationLaneReserve';
 import { ChannelVUMeter } from './ChannelVUMeter';
@@ -2642,7 +2642,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           startRow: cs.selection.startRow, endRow: cs.selection.endRow,
           columnTypes: cs.selection.columnTypes,
         } : null,
-        playback: { row: playRow, smoothOffset, patternIndex: playPatIdx, isPlaying, dwell: barDwell(rowProgress, smoothOffset !== 0 || getEffectiveSmoothScrolling()) },
+        playback: { row: playRow, smoothOffset, patternIndex: playPatIdx, isPlaying, dwell: glowDwell(rowProgress) },
         theme: cachedTheme,
         ui: cachedUI,
         layout: { offsets: channelOffsetsRef.current, widths: channelWidthsRef.current, totalWidth: totalChannelsWidth },
@@ -2864,7 +2864,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
               type: 'playback',
               row: newRow,
               smoothOffset,
-              dwell: barDwell(rowProgress, smoothOffset !== 0 || getEffectiveSmoothScrolling()),
+              dwell: glowDwell(rowProgress),
               patternIndex: 0,
               isPlaying: newPlaying,
             });
@@ -3021,7 +3021,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           type:         'playback',
           row:          currentRow,
           smoothOffset, // Send the accurately computed offset
-          dwell:        barDwell(rowProgress, smoothOffset !== 0 || getEffectiveSmoothScrolling()),
+          dwell:        glowDwell(rowProgress),
           patternIndex: activePatternIdx,
           isPlaying:    effectiveIsPlaying,
           channelRows,

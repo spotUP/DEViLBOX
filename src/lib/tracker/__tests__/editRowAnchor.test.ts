@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { barDwell, columnBarRow, editBarRow, editRowTop, editRowWindow, glowTextColor, noteGlow } from '../editRowAnchor';
+import { columnBarRow, editBarRow, glowDwell, editRowTop, editRowWindow, glowTextColor, noteGlow } from '../editRowAnchor';
 
 const ROW_H = 24;
 const centred = (h: number, rowH: number) => Math.floor(h / 2) - rowH / 2;
@@ -78,11 +78,28 @@ describe('note glow trail', () => {
     // Unlit cell (empty) on the bar keeps the look's bar text colour.
     expect(glowTextColor(note, lookBarText, 0)).toEqual(lookBarText);
   });
-  it('dwell restarts where the bar changes rows', () => {
-    expect(barDwell(0.25, false)).toBe(0.25);
-    expect(barDwell(0, true)).toBe(0.5);
-    expect(barDwell(0.5, true)).toBe(0); // editBarRow rounds 0.5 up: bar row just changed
-    expect(barDwell(0.75, true)).toBe(0.25);
+  it('the glow lights a row on the frame its notes are heard, not when the bar takes it (smooth scroll)', () => {
+    // Speed 6 at 125 BPM: a row lasts 6 x 20 ms. Row 17 is heard from t=0; row 18 from t=120 ms.
+    const rowSec = 0.12;
+    const rowH = 24;
+    let firstLitMs = -1;
+    for (let ms = 0; ms < 240; ms++) {
+      const progress = (ms / 1000) / rowSec;
+      const playRow = 17 + Math.floor(progress);
+      const p = progress - Math.floor(progress);
+      // TrackerGLRenderer: glow behind = playRow - i, dwell = glowDwell(progress).
+      const glow18 = noteGlow(playRow - 18, glowDwell(p));
+      if (glow18 === 1 && firstLitMs < 0) firstLitMs = ms;
+      // The bar row hands over half a row earlier: lighting it was the 60 ms early flash.
+      if (ms === 60) expect(editBarRow(17, p * rowH, rowH)).toBe(18);
+    }
+    expect(firstLitMs).toBe(120);
+  });
+  it('glow dwell is the play row progress, clamped', () => {
+    expect(glowDwell(0)).toBe(0);
+    expect(glowDwell(0.25)).toBe(0.25);
+    expect(glowDwell(0.75)).toBe(0.75);
+    expect(glowDwell(-0.1)).toBe(0);
   });
 });
 

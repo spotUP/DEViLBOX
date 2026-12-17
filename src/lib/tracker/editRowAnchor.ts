@@ -70,22 +70,20 @@ export function editRowBand(
 }
 
 /**
- * How far (0..1) the current bar row is through its stay in the edit bar.
- * Stepped scrolling: the play row enters the bar at progress 0. Sub-row
- * scrolling: `editBarRow` hands the bar to the next row at progress 0.5, so
- * the stay starts half a row earlier.
+ * How far (0..1) the HEARD row (the play row) is through its time, the note-glow clock. The glow lights the
+ * play row, never `editBarRow`: with sub-row scrolling the bar hands over to the next row at progress 0.5,
+ * half a row before that row's notes sound (60 ms at speed 6 / 125 BPM), so a glow on the bar row fired early.
  */
-export function barDwell(rowProgress: number, smooth: boolean): number {
-  const p = Math.min(Math.max(rowProgress, 0), 1);
-  return smooth ? (p + 0.5) % 1 : p % 1;
+export function glowDwell(rowProgress: number): number {
+  return Math.min(Math.max(rowProgress, 0), 1) % 1;
 }
 
 /** Rows the note glow takes to fade out after leaving the edit bar. */
 export const GLOW_TRAIL_ROWS = 3;
 
 /**
- * Note glow (0..1) of a row `behind` rows above the bar row. The bar row is
- * white; a row that left the bar fades from 1 to 0 over `GLOW_TRAIL_ROWS`
+ * Note glow (0..1) of a row `behind` rows above the play row (the row heard now). The play row is
+ * white from the moment it sounds; a row that has played fades from 1 to 0 over `GLOW_TRAIL_ROWS`
  * rows of play time, following `dwell` so the fade runs every frame, not per row.
  * The same in every look: TrackerGLRenderer lifts a look's own row text colour toward white by this.
  */
