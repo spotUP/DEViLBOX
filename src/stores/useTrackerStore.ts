@@ -314,6 +314,18 @@ export function layoutEditRefusal(pattern: number, channel: number, row: number,
   return exportedEditRefusal(fmt.uadeVariableLayout?.formatId, original, after, pattern, channel, row);
 }
 
+/**
+ * Cells that carry TD-3 step commands show the four flag columns: the cursor only steps into
+ * visible columns, so flags written while hidden (a loaded song, the Acid Generator) were unreachable.
+ */
+function showTd3FlagColumnsFor(patterns: Pattern[]): void {
+  const hasFlags = patterns.some((p) => p.channels.some((c) => c.rows.some((r) => r.flag1 || r.flag2 || r.flag3 || r.flag4)));
+  const vis = useEditorStore.getState().columnVisibility;
+  if (hasFlags && !(vis.flag1 && vis.flag2 && vis.flag3 && vis.flag4)) {
+    useEditorStore.getState().setColumnVisibility({ flag1: true, flag2: true, flag3: true, flag4: true });
+  }
+}
+
 /** The toast for a refused byte-exact edit, in a sentence. */
 function refusalNotice(reason: string, count = 1): string {
   return `${reason[0].toUpperCase()}${reason.slice(1)}: ${count === 1 ? 'the edit was' : `${count} edits were`} not written.`;
@@ -2299,6 +2311,8 @@ export const useTrackerStore = create<TrackerStore>()(
       const beforePattern = get().patterns[patternIndex];
       get().setOverlayChannelRows(channelIndex, rows);
       if (beforePattern) refuseUnstorableCells(patternIndex, beforePattern);
+      const after = get().patterns[patternIndex];
+      if (after) showTd3FlagColumnsFor([after]);
     },
 
     setOverlayChannelRows: (channelIndex, rows) =>
@@ -2581,13 +2595,7 @@ export const useTrackerStore = create<TrackerStore>()(
         // begins at row 0 rather than the previous song's leftover row.
         useTransportStore.getState().setCurrentRow(0);
         useMixerStore.getState().resetMuteState(Math.max(...patterns.map((p) => p.channels.length)));
-        // A song that carries TD-3 step commands shows the four flag columns:
-        // the cursor only steps into visible columns, so hidden flags are unreachable.
-        const hasFlags = patterns.some((p) => p.channels.some((c) => c.rows.some((r) => r.flag1 || r.flag2 || r.flag3 || r.flag4)));
-        const vis = useEditorStore.getState().columnVisibility;
-        if (hasFlags && !(vis.flag1 && vis.flag2 && vis.flag3 && vis.flag4)) {
-          useEditorStore.getState().setColumnVisibility({ flag1: true, flag2: true, flag3: true, flag4: true });
-        }
+        showTd3FlagColumnsFor(patterns);
         // Auto-name channels after the import chain settles. Fires on
         // every loadPatterns call but is safely idempotent — the helper
         // skips names that are neither placeholders nor role words, so user renames and

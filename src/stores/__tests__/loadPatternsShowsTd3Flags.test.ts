@@ -11,6 +11,7 @@ import { useEditorStore } from '@/stores/useEditorStore';
 import { channelColumns } from '@/stores/useCursorStore';
 import { parseTD3File, TD3_FILE_BASE_OCTAVE } from '@/lib/import/TD3PatternLoader';
 import { td3StepsToTrackerCells } from '@/midi/sysex/TD3PatternTranslator';
+import { generateAcidPattern } from '@/lib/generators/acidPatternGenerator';
 import type { Pattern } from '@/types/tracker';
 
 const hideFlags = () => useEditorStore.getState().setColumnVisibility({ flag1: false, flag2: false, flag3: false, flag4: false });
@@ -24,6 +25,15 @@ describe('loadPatterns and the TD-3 flag columns', () => {
     const td3 = (await parseTD3File(new Uint8Array(bytes).buffer)).patterns[0];
     const pattern = patternOf(td3StepsToTrackerCells(td3.steps, TD3_FILE_BASE_OCTAVE));
     useTrackerStore.getState().loadPatterns([pattern]);
+    const cols = channelColumns(useTrackerStore.getState().patterns[0], 0).map((c) => c.type);
+    expect(cols).toEqual(expect.arrayContaining(['flag1', 'flag2', 'flag3', 'flag4']));
+  });
+
+  it('an Acid Generator fill (setChannelRows) makes the cursor reach flag1-flag4', () => {
+    useTrackerStore.getState().loadPatterns([patternOf(Array.from({ length: 16 }, () => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 })))]);
+    hideFlags();
+    const rows = generateAcidPattern({ patternLength: 16, density: 100, accentsDensity: 100, slidesDensity: 100, instrumentId: 1 });
+    useTrackerStore.getState().setChannelRows(0, rows);
     const cols = channelColumns(useTrackerStore.getState().patterns[0], 0).map((c) => c.type);
     expect(cols).toEqual(expect.arrayContaining(['flag1', 'flag2', 'flag3', 'flag4']));
   });

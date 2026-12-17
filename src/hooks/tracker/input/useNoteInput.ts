@@ -244,7 +244,7 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
       // Auto-enable 303 flag columns when entering notes with a TB-303/Buzz3o3 instrument
       if (currentInstrumentId !== null) {
         const inst = instruments.find((i) => i.id === currentInstrumentId);
-        if (inst && (inst.synthType === 'TB303' || inst.synthType === 'Buzz3o3')) {
+        if (inst && isTd3LegatoSynth(inst.synthType)) {
           const vis = useEditorStore.getState().columnVisibility;
           if (!vis.flag1 || !vis.flag2 || !vis.flag3 || !vis.flag4) {
             setColumnVisibility({ flag1: true, flag2: true, flag3: true, flag4: true });

@@ -4,6 +4,7 @@
 
 import React, { useState, useMemo, useCallback } from 'react';
 import { generateAcidPattern, ALL_SCALES, getScaleName, type AcidPatternParams, type Scale } from '@lib/generators/acidPatternGenerator';
+import { isTd3LegatoSynth } from '@engine/td3Step';
 import { useModalClose } from '@hooks/useDialogKeyboard';
 import { useTrackerStore, useInstrumentStore } from '@stores';
 import { Wand2, X, RefreshCw, AlertTriangle } from 'lucide-react';
@@ -44,7 +45,7 @@ export const AcidPatternGeneratorDialog: React.FC<AcidPatternGeneratorDialogProp
 
   // Default instrument selection: prefer existing 303, otherwise offer to create one
   const existing303 = useMemo(
-    () => instruments.find((inst) => inst.synthType === 'TB303' || inst.synthType === 'Buzz3o3'),
+    () => instruments.find((inst) => isTd3LegatoSynth(inst.synthType)),
     [instruments]
   );
   const [selectedInstrumentId, setSelectedInstrumentId] = useState<number>(
