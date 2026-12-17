@@ -37,6 +37,8 @@ describe('FT2 toolbar platform logos', () => {
     useThemeStore.setState({ currentThemeId: 'modern', formatThemesEnabled: true, defaultThemeOnly: false, activeFormatKeys: ['mod'] });
     const { container } = render(<PlatformLogos rows={2} />);
     expect(container.querySelector('.ft2-logos > div')?.className).toMatch(/\bp-2\b/);
+    // Shrunk img boxes are wider than the glyph; object-right keeps the ink on the right edge.
+    expect(container.querySelector('.ft2-logos img')?.className).toMatch(/\bobject-right\b/);
   });
 
   it('ships a file for every card logo', () => {
