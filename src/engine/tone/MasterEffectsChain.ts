@@ -215,6 +215,27 @@ export async function wireMasterSidechain(node: Tone.ToneAudioNode, sourceChanne
  * Rebuild entire master effects chain from config array (now async for neural effects)
  * Called when effects are added, removed, or reordered
  */
+const READY_FLAGS = ['isWasmReady', 'isReady', '_wasmReady'] as const;
+const READY_TIMEOUT_MS = 2000;
+
+function isEffectReady(node: unknown): boolean {
+  const n = node as Record<string, unknown>;
+  return READY_FLAGS.every((flag) => !(flag in n) || n[flag] === true);
+}
+
+/**
+ * Resolve once every node's worklet reports ready, the rebuild is superseded, or
+ * READY_TIMEOUT_MS passes (a failed worklet stays on passthrough, as before).
+ * shortcut: polls the effects' own ready flags every 10 ms; a shared ready
+ * promise on every effect class would replace the poll.
+ */
+export async function waitForEffectsReady(nodes: readonly unknown[], superseded: () => boolean): Promise<void> {
+  const deadline = Date.now() + READY_TIMEOUT_MS;
+  while (!nodes.every(isEffectReady) && !superseded() && Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 10));
+  }
+}
+
 export async function rebuildMasterEffects(ctx: MasterEffectsContext, effects: EffectConfig[]): Promise<void> {
   // Version guard: taken before the first await, so every call - the fast path
   // included - supersedes a rebuild still in flight. Otherwise a fast path
@@ -362,6 +383,11 @@ export async function rebuildMasterEffects(ctx: MasterEffectsContext, effects: E
       console.warn(`[ToneEngine] Failed to create effect ${config.type}, skipping:`, error);
     }
   }
+
+  // WASM effects pass audio through dry until their worklet posts 'ready'. Keep
+  // the old chain live until the new one processes, or every rebuild (play start,
+  // preset switch) plays a loud, unprocessed burst.
+  await waitForEffectsReady(successNodes, () => myVersion !== ctx.masterEffectsRebuildVersion);
 
   // Last await of the rebuild: it must sit before the final version check, so
   // check, teardown and connect run in one synchronous block. After the check a
