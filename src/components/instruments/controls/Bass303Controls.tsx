@@ -8,6 +8,7 @@ import React, { useRef, useEffect, useCallback } from 'react';
 import type { Bass303Config } from '@/engine/bass303/Bass303Synth';
 import { DEFAULT_BASS303, BASS303_WAVE_NAMES, BASS303_DRIVE_TYPE_NAMES } from '@/engine/bass303/Bass303Synth';
 import { BASS303_PRESETS, bass303FromUpstream, bass303PresetIndex } from '@/engine/bass303/bass303Presets';
+import { ParamSection } from '../shared/ParamSection';
 import { Knob } from '@components/controls/Knob';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { resolveColor } from '@components/ui/controlColor';
@@ -56,10 +57,6 @@ export const Bass303Controls: React.FC<Bass303ControlsProps> = ({ config, onChan
   const merged: Bass303Config = { ...DEFAULT_BASS303, ...config };
   const plots = bass303Plots(key => merged[key as keyof Bass303Config], HUES.map(hue => resolveColor(`var(--hue-${hue})`)));
 
-  const heading = (title: string) => (
-    <h3 className="text-[10px] font-mono text-text-muted mb-2 border-b border-dark-border pb-1">{title}</h3>
-  );
-
   return (
     <div className="p-4 space-y-4 text-xs">
       <div className="flex flex-wrap items-end gap-4">
@@ -86,8 +83,7 @@ export const Bass303Controls: React.FC<Bass303ControlsProps> = ({ config, onChan
         {SECTIONS.map(({ title, group, knobs }) => {
           const list = plots[group];
           return (
-            <div key={group}>
-              {heading(title)}
+            <ParamSection key={group} title={title} className="break-inside-avoid mb-3">
               <div className="grid gap-2 mb-2" style={{ gridTemplateColumns: `repeat(${list.length}, minmax(0, 1fr))` }}>
                 {list.map((plot) => (
                   <CurveCanvas
@@ -114,7 +110,7 @@ export const Bass303Controls: React.FC<Bass303ControlsProps> = ({ config, onChan
                   />
                 ))}
               </div>
-            </div>
+            </ParamSection>
           );
         })}
       </div>

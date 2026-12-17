@@ -8,6 +8,7 @@
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { DEFAULT_FM1DUB, FM1DUB_SECTIONS, FM1DUB_VOICES, type Fm1DubConfig } from '@/engine/fm1dub/fm1dubParams';
 import { loadFm1DubWasmData, type Fm1DubWasmData } from '@/engine/fm1dub/fm1dubWasm';
+import { ParamSection } from '../shared/ParamSection';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
@@ -133,8 +134,7 @@ export const Fm1DubControls: React.FC<Fm1DubControlsProps> = ({ config, onChange
       {data && (
         <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))' }}>
           {FM1DUB_SECTIONS.map(([from, to, title]) => (
-            <div key={title}>
-              <h3 className="text-[10px] font-mono text-text-muted mb-2 border-b border-dark-border pb-1">{title}</h3>
+            <ParamSection key={title} title={title} className="break-inside-avoid mb-3">
               {plots[title] && (
                 <div className="grid gap-2 mb-2" style={{ gridTemplateColumns: `repeat(${plots[title].length}, minmax(0, 1fr))` }}>
                   {plots[title].map((plot) => (
@@ -152,7 +152,7 @@ export const Fm1DubControls: React.FC<Fm1DubControlsProps> = ({ config, onChange
               <div className="flex flex-wrap items-end gap-3">
                 {Array.from({ length: Math.min(to, data.params.length) - from }, (_, k) => control(from + k))}
               </div>
-            </div>
+            </ParamSection>
           ))}
         </div>
       )}

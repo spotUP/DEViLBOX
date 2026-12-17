@@ -7,6 +7,7 @@ import React, { useRef, useEffect, useCallback } from 'react';
 import type { CalfMonoConfig } from '@/engine/calf-mono/CalfMonoSynth';
 import { DEFAULT_CALF_MONO } from '@/engine/calf-mono/CalfMonoSynth';
 import { CustomSelect } from '@components/common/CustomSelect';
+import { ParamSection } from '../shared/ParamSection';
 import { Knob } from '@components/controls/Knob';
 
 import { Button } from '../../ui/Button';
@@ -71,10 +72,9 @@ const Tog: React.FC<{
 );
 
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
-  <div>
-    <h3 className="text-text-muted font-semibold mb-2 border-b border-dark-border pb-1">{title}</h3>
+  <ParamSection title={title} className="break-inside-avoid mb-3">
     {children}
-  </div>
+  </ParamSection>
 );
 
 /* --- Main component ------------------------------------------------------ */

@@ -8,6 +8,7 @@
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { DEFAULT_DUBPLATE, DUBPLATE_SECTIONS, DUBPLATE_VOICES, type DubplateConfig } from '@/engine/dubplate/dubplateParams';
 import { loadDubplateWasmData, type DubplateWasmData } from '@/engine/dubplate/dubplateWasm';
+import { ParamSection } from '../shared/ParamSection';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
@@ -123,12 +124,11 @@ export const DubplateControls: React.FC<DubplateControlsProps> = ({ config, onCh
       {data && (
         <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))' }}>
           {DUBPLATE_SECTIONS.map(([from, to, title]) => (
-            <div key={title}>
-              <h3 className="text-[10px] font-mono text-text-muted mb-2 border-b border-dark-border pb-1">{title}</h3>
+            <ParamSection key={title} title={title} className="break-inside-avoid mb-3">
               <div className="flex flex-wrap items-end gap-3">
                 {Array.from({ length: Math.min(to, data.params.length) - from }, (_, k) => control(from + k))}
               </div>
-            </div>
+            </ParamSection>
           ))}
         </div>
       )}

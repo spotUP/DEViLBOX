@@ -10,6 +10,7 @@ import {
   CHORDISM_PARAMS, DEFAULT_CHORDISM, type ChordismConfig, type ChordismGroup, type ChordismParamDef,
 } from '@/engine/chordism/chordismParams';
 import { loadChordismWasmData, type ChordismPreset } from '@/engine/chordism/chordismPresets';
+import { ParamSection } from '../shared/ParamSection';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
@@ -169,8 +170,7 @@ export const ChordismControls: React.FC<ChordismControlsProps> = ({ config, onCh
       </div>
       <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))' }}>
         {SECTIONS.map(({ title, groups }) => (
-          <div key={title}>
-            <h3 className="text-[10px] font-mono text-text-muted mb-2 border-b border-dark-border pb-1">{title}</h3>
+          <ParamSection key={title} title={title} className="break-inside-avoid mb-3">
             {groups.map((group) => {
               const list = plots[group];
               return list && (
@@ -191,7 +191,7 @@ export const ChordismControls: React.FC<ChordismControlsProps> = ({ config, onCh
             <div className="flex flex-wrap items-end gap-3">
               {INDEXED.filter(({ def }) => groups.includes(def.group)).map(control)}
             </div>
-          </div>
+          </ParamSection>
         ))}
       </div>
     </div>

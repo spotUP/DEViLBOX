@@ -5,6 +5,7 @@
 import React, { useRef, useEffect, useCallback } from 'react';
 import { DEFAULT_ATEK303, ATEK303_PARAMS, atek303Param, type Atek303Config } from '@/engine/atek303/atek303Params';
 import { ATEK303_PRESETS } from '@/engine/atek303/atek303Presets';
+import { ParamSection } from '../shared/ParamSection';
 import { Knob } from '@components/controls/Knob';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { resolveColor } from '@components/ui/controlColor';
@@ -62,8 +63,7 @@ export const Atek303Controls: React.FC<Atek303ControlsProps> = ({ config, onChan
       </div>
       <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))' }}>
         {ATEK303_SECTIONS.map(({ title, group, keys }) => (
-          <div key={group}>
-            <h3 className="text-[10px] font-mono text-text-muted mb-2 border-b border-dark-border pb-1">{title}</h3>
+          <ParamSection key={group} title={title} className="break-inside-avoid mb-3">
             <div className="grid gap-2 mb-2" style={{ gridTemplateColumns: `repeat(${plots[group].length}, minmax(0, 1fr))` }}>
               {plots[group].map((plot) => (
                 <CurveCanvas key={plot.curve.label} curve={plot.curve} series={plot.series} readout={plot.readout}
@@ -92,7 +92,7 @@ export const Atek303Controls: React.FC<Atek303ControlsProps> = ({ config, onChan
                 );
               })}
             </div>
-          </div>
+          </ParamSection>
         ))}
       </div>
     </div>

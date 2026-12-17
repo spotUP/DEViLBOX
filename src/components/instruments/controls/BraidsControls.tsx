@@ -8,6 +8,7 @@ import type { BraidsConfig } from '@/engine/braids/BraidsSynth';
 import {
   DEFAULT_BRAIDS, BRAIDS_MODEL_NAMES, BRAIDS_NUM_CANE, BRAIDS_NUM_LOOM, BRAIDS_SETTINGS, braidsSettingLabel,
 } from '@/engine/braids/BraidsSynth';
+import { ParamSection } from '../shared/ParamSection';
 import { Knob } from '@components/controls/Knob';
 import { CustomSelect } from '@components/common/CustomSelect';
 
@@ -69,37 +70,33 @@ export const BraidsControls: React.FC<BraidsControlsProps> = ({ config, onChange
 
   return (
     <div className="p-4 space-y-4 text-xs">
-      <div>
-        <h3 className="text-[10px] font-mono text-text-muted mb-2 border-b border-dark-border pb-1">Model</h3>
+      <ParamSection title="Model" className="break-inside-avoid mb-3">
         <CustomSelect
           value={String(model)}
           onChange={(v) => updateParam('model', Number(v))}
           options={MODEL_OPTIONS}
           className="bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs px-2 py-1"
         />
-      </div>
-      <div>
-        <h3 className="text-[10px] font-mono text-text-muted mb-2 border-b border-dark-border pb-1">Tone</h3>
+      </ParamSection>
+      <ParamSection title="Tone" className="break-inside-avoid mb-3">
         <div className="flex flex-wrap gap-3">
           {knob('timbre', 'Timbre')}
           {knob('color', 'Color')}
           {thirdLabel && knob('damp', thirdLabel)}
           {knob('volume', 'Volume')}
         </div>
-      </div>
-      <div>
-        <h3 className="text-[10px] font-mono text-text-muted mb-2 border-b border-dark-border pb-1">Envelope</h3>
+      </ParamSection>
+      <ParamSection title="Envelope" className="break-inside-avoid mb-3">
         <div className="flex flex-wrap gap-3">
           {ENVELOPE.map(({ key, label }) => knob(key, label))}
         </div>
-      </div>
+      </ParamSection>
       {SETTING_SECTIONS.map(({ title, settings }) => (
-        <div key={title}>
-          <h3 className="text-[10px] font-mono text-text-muted mb-2 border-b border-dark-border pb-1">{title}</h3>
+        <ParamSection key={title} title={title} className="break-inside-avoid mb-3">
           <div className="flex flex-wrap gap-3">
             {settings.map(({ key, label, values }) => knob(key, label, values))}
           </div>
-        </div>
+        </ParamSection>
       ))}
     </div>
   );

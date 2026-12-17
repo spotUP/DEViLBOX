@@ -50,7 +50,7 @@ describe('Fm1AmbControls draws plots that follow their knobs', () => {
     expect(readFm1AmbWasmData).toBeDefined();
     const params = (glide: number) => Array.from({ length: 28 }, (_, i) => (i === FM1AMB_CP.GLIDE ? glide : i === FM1AMB_CP.TEMPO ? 72 : 50));
     const { container, rerender } = render(<Fm1AmbControls config={{ params: params(0), followBpm: true }} onChange={() => {}} />);
-    await findByText(container, 'Pulse', { selector: 'h3' });
+    await findByText(container, 'Pulse', { selector: 'span' });
     await waitFor(() => expect(strokes.length).toBeGreaterThan(0));
     const before = strokes.map((s) => s.join(','));
     expect(before.length, 'the plots were drawn at all').toBeGreaterThan(0);

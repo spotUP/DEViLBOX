@@ -5,6 +5,7 @@
 import React, { useRef, useEffect, useCallback } from 'react';
 import { DEFAULT_DFD_ACID, DFD_ACID_CHOICES, dfdAcidParam, type DfdAcidConfig } from '@/engine/dfd-acid/dfdAcidParams';
 import { DFD_ACID_PRESETS, DFD_ACID_SOUND_KEYS, dfdAcidFromPreset } from '@/engine/dfd-acid/dfdAcidPresets';
+import { ParamSection } from '../shared/ParamSection';
 import { Knob } from '@components/controls/Knob';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { resolveColor } from '@components/ui/controlColor';
@@ -66,8 +67,7 @@ export const DfdAcidControls: React.FC<DfdAcidControlsProps> = ({ config, onChan
       </div>
       <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))' }}>
         {DFD_ACID_SECTIONS.map(({ title, group, keys }) => (
-          <div key={group}>
-            <h3 className="text-[10px] font-mono text-text-muted mb-2 border-b border-dark-border pb-1">{title}</h3>
+          <ParamSection key={group} title={title} className="break-inside-avoid mb-3">
             <div className="grid gap-2 mb-2" style={{ gridTemplateColumns: `repeat(${plots[group].length}, minmax(0, 1fr))` }}>
               {plots[group].map((plot) => (
                 <CurveCanvas key={plot.curve.label} curve={plot.curve} series={plot.series} readout={plot.readout}
@@ -96,7 +96,7 @@ export const DfdAcidControls: React.FC<DfdAcidControlsProps> = ({ config, onChan
                 );
               })}
             </div>
-          </div>
+          </ParamSection>
         ))}
       </div>
     </div>

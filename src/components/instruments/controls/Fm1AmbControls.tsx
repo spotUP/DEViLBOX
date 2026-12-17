@@ -8,6 +8,7 @@
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { DEFAULT_FM1AMB, FM1AMB_SECTIONS, type Fm1AmbConfig } from '@/engine/fm1amb/fm1ambParams';
 import { loadFm1AmbWasmData, type Fm1AmbWasmData } from '@/engine/fm1amb/fm1ambWasm';
+import { ParamSection } from '../shared/ParamSection';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
@@ -143,8 +144,7 @@ export const Fm1AmbControls: React.FC<Fm1AmbControlsProps> = ({ config, onChange
       {data && (
         <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))' }}>
           {FM1AMB_SECTIONS.map(([from, to, title]) => (
-            <div key={title}>
-              <h3 className="text-[10px] font-mono text-text-muted mb-2 border-b border-dark-border pb-1">{title}</h3>
+            <ParamSection key={title} title={title} className="break-inside-avoid mb-3">
               {plots[title] && (
                 <div className="grid gap-2 mb-2" style={{ gridTemplateColumns: `repeat(${plots[title].length}, minmax(0, 1fr))` }}>
                   {plots[title].map((plot) => (
@@ -162,7 +162,7 @@ export const Fm1AmbControls: React.FC<Fm1AmbControlsProps> = ({ config, onChange
               <div className="flex flex-wrap items-end gap-3">
                 {Array.from({ length: Math.min(to, data.params.length) - from }, (_, k) => control(from + k))}
               </div>
-            </div>
+            </ParamSection>
           ))}
         </div>
       )}
