@@ -185,6 +185,7 @@ import {
   getInstrumentEffectAnalysers,
 } from './tone/InstrumentEffectsChain';
 import { connectAudio } from './tone/connectAudio';
+import { StereoSeparationNode } from './StereoSeparationNode';
 import { xmNoteToNoteName } from './replayer/PeriodTables';
 
 // Module-level frequency cache: avoids creating transient Tone.Frequency objects on every call.
@@ -298,6 +299,10 @@ export class ToneEngine {
   private _synthPitchRate = 1;
   public masterEffectsInput: Tone.Gain; // Merge point for master effects (both paths feed in here)
   public blepInput: Tone.Gain; // BLEP insertion point — isolates BLEP routing from effects chain rebuilds
+  /** Stereo separation of everything that merges at masterEffectsInput (masterEffectsInput -> masterSeparation ->
+   *  scratchLiveGate): native engines, tracker samples, channel strips and the synth bus all pass it, so the
+   *  setting reaches every playback engine. Driven by the tracker replayer (setMasterStereoSeparation). */
+  private masterSeparation: StereoSeparationNode;
   /** Live-song gate: masterEffectsInput -> scratchLiveGate -> masterChainInput. Closed while a tracker scratch holds the record. */
   private scratchLiveGate: Tone.Gain;
   /** Master FX chain input, after the scratch gate. Scratch playback and live mic/line input join here. */
@@ -579,6 +584,7 @@ export class ToneEngine {
 
     // Master effects merge point — both tracker and synth audio meet here
     this.masterEffectsInput = new Tone.Gain(1);
+    this.masterSeparation = new StereoSeparationNode();
     this.scratchLiveGate = new Tone.Gain(1);
     this.masterChainInput = new Tone.Gain(1);
 
@@ -613,7 +619,8 @@ export class ToneEngine {
     // The master FX chain hangs off masterChainInput; every song source still merges at
     // masterEffectsInput, so one gate between them silences the whole song during a scratch.
     this.masterInput.connect(this.masterEffectsInput);
-    this.masterEffectsInput.connect(this.scratchLiveGate);
+    this.masterEffectsInput.connect(this.masterSeparation.inputTone);
+    this.masterSeparation.outputTone.connect(this.scratchLiveGate);
     this.scratchLiveGate.connect(this.masterChainInput);
     this.masterChainInput.connect(this.blepInput);
     // blepInput → safetyLimiter is handled by reconnectBlepChain (via BlepManager)
@@ -5580,6 +5587,7 @@ export class ToneEngine {
     this.synthBusPitchShift.dispose();
     this.synthBus.dispose();
     this.masterEffectsInput.dispose();
+    this.masterSeparation.dispose();
     this.scratchLiveGate.dispose();
     this.masterChainInput.dispose();
     this.blepInput.dispose();
@@ -5850,6 +5858,11 @@ export class ToneEngine {
    * Open or close the live-song gate (tracker scratch). Closed, nothing that merges at
    * masterEffectsInput reaches the master; scratch playback and live input join after it.
    */
+  /** Stereo separation of the whole song mix, 0-200 (100 = identity); see masterSeparation. */
+  setMasterStereoSeparation(percent: number): void {
+    this.masterSeparation.setSeparation(percent);
+  }
+
   setScratchLiveGate(open: boolean, rampSec = 0.005): void {
     const g = this.scratchLiveGate.gain;
     const now = Tone.getContext().rawContext.currentTime;

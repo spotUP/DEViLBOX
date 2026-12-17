@@ -2331,8 +2331,25 @@ export class TrackerReplayer {
   private refreshSeparationNode(): number {
     const nodeSep = resolveTrackerNodeSeparation(this.stereoMode, this.stereoSeparation,
       this.modplugSeparation, this.useLibopenmptPlayback, this.routedNativeEngines.size);
-    this.separationNode.setSeparation(nodeSep);
+    this.applyNodeSeparation(nodeSep);
     return nodeSep;
+  }
+
+  /**
+   * A DJ deck's mix is all in its own node. The tracker's is not: channel strips, the synth
+   * bus and per-channel native lanes go to ToneEngine's master without passing this node, so
+   * the tracker applies the value at ToneEngine's master stage (which everything passes) and
+   * keeps its own node at identity, so nothing is separated twice.
+   */
+  private applyNodeSeparation(nodeSep: number): void {
+    if (this.isDJDeck) {
+      this.separationNode.setSeparation(nodeSep);
+      return;
+    }
+    this.separationNode.setSeparation(100);
+    try {
+      getToneEngine().setMasterStereoSeparation(nodeSep);
+    } catch { /* no ToneEngine yet (same guard as the constructor's connect) */ }
   }
 
   getStereoSeparation(): number {
@@ -2372,7 +2389,7 @@ export class TrackerReplayer {
   setModplugSeparation(percent: number): void {
     this.modplugSeparation = Math.max(0, Math.min(200, percent));
     if (this.stereoMode === 'modplug') {
-      this.separationNode.setSeparation(this.modplugSeparation);
+      this.refreshSeparationNode();
     }
   }
 
