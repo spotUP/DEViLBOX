@@ -200,6 +200,7 @@ export function toColumnSpec(col: ColumnDef): ColumnSpec {
     // A format palette, when active, owns the column text colour (same roles as the standard grid).
     color: parseColorToRgba(formatColumnColor(useThemeStore.getState().getCurrentTheme(), col) ?? col.color),
     emptyColor: parseColorToRgba(col.emptyColor),
+    ...(col.key === 'instrument' ? { instrument: true as const } : {}),
     ...(col.type === 'note' && col.noteBase !== undefined ? { noteBase: col.noteBase, noteMin: col.noteMin, noteCount: col.noteCount, noteText: noteTextTable(col.formatter) } : {}),
   };
 }

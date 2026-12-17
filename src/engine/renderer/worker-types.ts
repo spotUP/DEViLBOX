@@ -163,6 +163,8 @@ export interface ColumnSpec {
   emptyValue: number;
   color: [number, number, number, number];
   emptyColor: [number, number, number, number];
+  /** The instrument-number column (ColumnDef key 'instrument'): drawn in the darker digits shade under Instrument Colors. */
+  instrument?: true;
   /** type 'note': the value meaning C-0 on the column's own scale (ColumnDef.noteBase); absent = grid note values. */
   noteBase?: number;
   /** type 'note': the column's pitch range in semitones above C-0 (ColumnDef.noteMin / noteCount). */

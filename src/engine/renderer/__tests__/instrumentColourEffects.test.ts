@@ -17,7 +17,8 @@ vi.mock('../glyph-atlas', async (importOriginal) => {
   };
 });
 
-import { TrackerGLRenderer, EMPTY_INSTRUMENT_ALPHA } from '../TrackerGLRenderer';
+import { TrackerGLRenderer } from '../TrackerGLRenderer';
+import { EMPTY_INSTRUMENT_ALPHA } from '../channelOverlayStyle';
 import type { TrackerRenderInput, ThemeSnapshot, CellSnapshot } from '../worker-types';
 
 type Glyph = { str: string; color: number[]; tail: number[] };
@@ -134,5 +135,50 @@ describe('instrument colours in the effect columns', () => {
   it('keeps the themed effect colour with the setting off', () => {
     const a10 = glyphs(theme).find((x) => x.str === 'A10');
     expect(rgb(a10)).toEqual([0, 0, 255]);
+  });
+});
+
+describe('instrument colours in a format-layout grid (data-driven columns, Musicline class)', () => {
+  const W: Color = [1, 1, 1, 1];
+  const hex = (instrument?: true) => ({ charWidth: 2, type: 'hex' as const, hexDigits: 2, emptyValue: 0, color: W, emptyColor: W, ...(instrument ? { instrument } : {}) });
+  const cols = [hex(), hex(true), hex()]; // value, instrument, effect
+  const fmtRows: CellSnapshot[] = [
+    { ...empty, instrument: 1, params: [0x31, 1, 0x42] },
+    { ...empty, params: [0, 0, 0x53] }, // carries instrument 1
+    ...Array.from({ length: 62 }, () => ({ ...empty, params: [0, 0, 0] })),
+  ];
+
+  function fmtGlyphs(look: ThemeSnapshot): Glyph[] {
+    const canvas = { getContext: () => stubGl(), width: 0, height: 0 } as unknown as OffscreenCanvas;
+    const out: Glyph[] = [];
+    const proto = TrackerGLRenderer.prototype as unknown as GlyphInternals;
+    const real = proto.addGlyphString;
+    proto.addGlyphString = function (str, x, y, atlas, color, bold, tail = color, tailFrom) {
+      out.push({ str, color: [...color], tail: [...tail] });
+      return real.call(this, str, x, y, atlas, color, bold, tail, tailFrom);
+    };
+    try {
+      const r = new TrackerGLRenderer(canvas);
+      r.resize(800, 2000, 1);
+      const inp = input(look, fmtRows);
+      r.render({ ...inp, ui: { ...inp.ui, columns: cols } });
+    } finally {
+      proto.addGlyphString = real;
+    }
+    return out;
+  }
+
+  it('paints values and effects in the instrument colour, the instrument column in the digits shade', () => {
+    const g = fmtGlyphs(coloured);
+    expect(rgb(g.find((x) => x.str === '31'))).toEqual(GREEN);
+    expect(rgb(g.find((x) => x.str === '42'))).toEqual(GREEN);
+    expect(rgb(g.find((x) => x.str === '01'))).toEqual([255, 0, 255]);
+    expect(rgb(g.find((x) => x.str === '53'))).toEqual(GREEN); // carried down
+    const dim = g.find((x) => rgb(x)?.join() === GREEN.join() && x.color[3] < 1);
+    expect(dim!.color[3]).toBeCloseTo(EMPTY_INSTRUMENT_ALPHA);
+  });
+
+  it('keeps the column colours with the setting off', () => {
+    expect(rgb(fmtGlyphs(theme).find((x) => x.str === '31'))).toEqual([255, 255, 255]);
   });
 });

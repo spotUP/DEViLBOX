@@ -119,12 +119,12 @@ function atLightness(L: number, hue: number, maxC: number): { hex: string; chrom
   return { hex: lchToHex(Math.max(0, Math.min(1, L)), 0, 0) ?? '#808080', chroma: 0 };
 }
 
-/** PT2.3FC instrument digits: the same hue at about 60% brightness (OKLab L x 0.7), moved toward the rows, but never
- * below the contrast floor. On a light theme "toward the rows" is lighter: the digits stay the quieter column. */
-function digitsOf(L: number, dir: number, hue: number, maxC: number, worst: (hex: string) => number): string {
-  const goal = dir > 0 ? L * 0.7 : L + (1 - L) * 0.3;
+/** PT2.3FC instrument digits: the same hue at about 60% brightness (OKLab L x 0.7), never below the contrast floor.
+ * Always darker: on a dark theme that is the quieter PT2.3FC column; on a light theme it moves away from the rows
+ * (lighter digits there washed into the background). */
+function digitsOf(L: number, hue: number, maxC: number, worst: (hex: string) => number): string {
   let hex = atLightness(L, hue, maxC).hex;
-  for (let d = L - dir * 0.02; dir > 0 ? d >= goal : d <= goal; d -= dir * 0.02) {
+  for (let d = L - 0.02; d >= L * 0.7; d -= 0.02) {
     const next = atLightness(d, hue, maxC).hex;
     if (worst(next) < CONTRAST_FLOOR) break;
     hex = next;
@@ -163,7 +163,7 @@ function fitHueL(hue: number, maxC: number, theme: Theme, only?: number): { pair
         const own = lab(hex);
         // 1 = clear of everything; below 1 = the share of the required distance it keeps.
         const score = Math.min(1, ...s.avoid.map((a) => dist(own, a) / MIN_AVOID_DISTANCE), dist(own, textLab) / MIN_TEXT_DISTANCE);
-        if (!best || score > best.score) best = { pair: [hex, digitsOf(L, dir, h, maxC, worst)], L, score };
+        if (!best || score > best.score) best = { pair: [hex, digitsOf(L, h, maxC, worst)], L, score };
         if (score >= 1) return best;
       }
     }

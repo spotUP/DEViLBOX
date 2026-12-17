@@ -45,7 +45,7 @@ import type {
 import {
   CHANNEL_COLOR_TINT_ALPHA, CHANNEL_STRIPE_ALPHA, CURSOR_CHANNEL_TINT_ALPHA,
   MUTED_OVERLAY_ALPHA, MUTED_TEXT_ALPHA, isStripedChannel,
-  PART_HOLD_TINT_ALPHA, PART_ONSET_TINT_ALPHA,
+  PART_HOLD_TINT_ALPHA, PART_ONSET_TINT_ALPHA, EMPTY_INSTRUMENT_ALPHA, carriedInstrument,
 } from './channelOverlayStyle';
 import { hasTd3FlagColumns, td3FlagBlockWidth, TD3_FLAG_KEYS } from '../td3Step';
 
@@ -235,7 +235,6 @@ const CHANNEL_STRIPE_COLOR: [number, number, number, number] = [0, 0, 0, CHANNEL
 const MUTED_OVERLAY_COLOR: [number, number, number, number] = [0, 0, 0, MUTED_OVERLAY_ALPHA];
 
 /** Empty note / instrument dashes in an instrument's colour are drawn at this alpha, so notes stand out from the run under them. */
-export const EMPTY_INSTRUMENT_ALPHA = 0.35; // PT2.3FC draws empty cells at about 30-40% of the instrument colour
 
 export class TrackerGLRenderer {
   private readonly gl: WebGL2RenderingContext;
@@ -316,9 +315,6 @@ export class TrackerGLRenderer {
   private rowGrad: [number, number, number, number][] | null = null;
   // Per-instrument colours (theme.instrumentColors parsed): id -> [note text, instrument digits]
   private instColors: Map<number, [[number, number, number, number], [number, number, number, number]]> | null = null;
-  // Instrument sounding on each row of a channel: the last instrument number at or above it.
-  // shortcut: starts at none on row 0, so dashes before a pattern's first instrument stay themed; carry it across the order list if that is wanted.
-  private readonly carried = new WeakMap<object, Uint16Array>();
   private caretX0 = 0;
   private caretX1 = -1;
   private caretY0 = 0;
@@ -879,7 +875,7 @@ export class TrackerGLRenderer {
         if (!cell) continue;
         const chDy = chPlayRow >= 0 ? smoothOffset - (chPlayRow - chWhole) * rowH : 0;
         // PT2.3 FC rule: note, instrument digits and empty dashes take the colour of the instrument sounding on the row.
-        const instPair = this.instColors?.get(cell.instrument || this.carriedInstrument(chData.rows, cellRow)) ?? null;
+        const instPair = this.instColors?.get(cell.instrument || carriedInstrument(chData.rows, cellRow)) ?? null;
 
         // Combined alpha: ghost dimming × mute/solo dimming
         const chDimmed = isChannelDimmed(!!chData.muted, !!chData.solo, anySolo);
@@ -928,8 +924,11 @@ export class TrackerGLRenderer {
             const col = chColumns[ci];
             const val = cell.params[ci] ?? col.emptyValue;
             const isEmpty = val === col.emptyValue;
-            const baseColor: [number, number, number, number] = isEmpty ? col.emptyColor : col.color;
-            this.setTmpColor(lerpWhiteRGBA(baseColor, isEmpty ? 0 : glow), cellAlpha);
+            // PT2.3FC rule as in the fixed-column path: instrument digits darker, every other column at full colour.
+            const baseColor: [number, number, number, number] = instPair
+              ? instPair[col.instrument && !isEmpty ? 1 : 0]
+              : isEmpty ? col.emptyColor : col.color;
+            this.setTmpColor(lerpWhiteRGBA(baseColor, isEmpty ? 0 : glow), instPair && isEmpty ? cellAlpha * EMPTY_INSTRUMENT_ALPHA : cellAlpha);
 
             let str: string;
             if (col.type === 'note') {
@@ -1015,10 +1014,10 @@ export class TrackerGLRenderer {
             }
             const hasVol = chData.volumeHex === true ? vol !== 0 : vol >= 0x10 && vol <= 0x50;
             if (hasVol) {
-              this.setTmpColor(lerpWhiteRGBA(colors.textVolume, glow), cellAlpha);
+              this.setTmpColor(lerpWhiteRGBA(pair ? pair[0] : colors.textVolume, glow), cellAlpha);
               this.addGlyphString(HEX_TABLE[vol & 0xFF], px, gy, atlas, this.tmpColor, bold);
             } else if (!ui.blankEmpty) {
-              this.setTmpColor(lerpWhiteRGBA(colors.textMuted, 0), cellAlpha);
+              this.setTmpColor(lerpWhiteRGBA(pair ? pair[0] : colors.textMuted, 0), pair ? cellAlpha * EMPTY_INSTRUMENT_ALPHA : cellAlpha);
               this.addGlyphString('..', px, gy, atlas, this.tmpColor, false);
             }
           }
@@ -1247,18 +1246,6 @@ export class TrackerGLRenderer {
     this.glyphData[off+10] = color[2];
     this.glyphData[off+11] = color[3];
     this.glyphCount++;
-  }
-
-  /** Instrument number in force at `row`: the last one set at or above it in `rows` (0 = none yet). */
-  private carriedInstrument(rows: readonly { instrument?: number | null }[], row: number): number {
-    if (!this.instColors) return 0;
-    let table = this.carried.get(rows);
-    if (!table) {
-      table = new Uint16Array(rows.length);
-      for (let r = 0, last = 0; r < rows.length; r++) table[r] = last = rows[r]?.instrument || last;
-      this.carried.set(rows, table);
-    }
-    return table[row] ?? 0;
   }
 
   /** Set tmpColor to base color × alpha multiplier (avoids allocating new arrays) */

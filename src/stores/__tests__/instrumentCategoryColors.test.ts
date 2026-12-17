@@ -131,6 +131,15 @@ describe('instrument category colours', () => {
     const lum = (hex: string) => contrastRatio(hex, '#000000');
     for (const [text, digits] of Object.values(themeCategoryColors(modernTheme))) expect(lum(digits)).toBeLessThan(lum(text));
   });
+
+  it('moves instrument digits away from light rows, never toward them (Musicline)', () => {
+    const theme = resolveTheme(modernTheme, modernTheme, { formatThemesEnabled: true, activeFormatKeys: ['musicline'] }, formatThemeRegistry);
+    const rows = theme.colors.trackerRowEven;
+    expect(contrastRatio(rows, '#000000')).toBeGreaterThan(contrastRatio(rows, '#ffffff'));
+    for (const [text, digits] of Object.values(themeCategoryColors(theme))) {
+      expect(contrastRatio(digits, rows)).toBeGreaterThanOrEqual(contrastRatio(text, rows));
+    }
+  });
 });
 
 describe('Instrument Colors setting', () => {

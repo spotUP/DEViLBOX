@@ -23,3 +23,21 @@ export const PART_ONSET_TINT_ALPHA = 0.075;
 
 /** Whether channel `ch` (0-based) carries the stripe. */
 export const isStripedChannel = (ch: number): boolean => ch % 2 === 1;
+
+/** Instrument Colors: empty cells draw at this share of the carried instrument colour (PT2.3FC: about 30-40%). */
+export const EMPTY_INSTRUMENT_ALPHA = 0.35;
+
+const carriedTables = new WeakMap<object, Uint16Array>();
+/**
+ * Instrument number in force at `row`: the last one set at or above it in `rows` (0 = none yet).
+ * shortcut: starts at none on row 0, so dashes before a pattern's first instrument stay themed; carry it across the order list if that is wanted.
+ */
+export function carriedInstrument(rows: readonly ({ instrument?: number | null } | undefined)[], row: number): number {
+  let table = carriedTables.get(rows);
+  if (!table) {
+    table = new Uint16Array(rows.length);
+    for (let r = 0, last = 0; r < rows.length; r++) table[r] = last = rows[r]?.instrument || last;
+    carriedTables.set(rows, table);
+  }
+  return table[row] ?? 0;
+}

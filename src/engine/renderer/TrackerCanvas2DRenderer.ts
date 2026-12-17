@@ -33,7 +33,7 @@ import { emptyEffectText, furnaceEffectText } from '@/lib/tracker/effectNotation
 import { anySoloActive, isChannelDimmed } from '@/lib/tracker/channelDim';
 import {
   CHANNEL_COLOR_TINT_ALPHA, CHANNEL_STRIPE_ALPHA, CURSOR_CHANNEL_TINT_ALPHA,
-  MUTED_OVERLAY_ALPHA, MUTED_TEXT_ALPHA, isStripedChannel,
+  MUTED_OVERLAY_ALPHA, MUTED_TEXT_ALPHA, isStripedChannel, EMPTY_INSTRUMENT_ALPHA, carriedInstrument,
 } from './channelOverlayStyle';
 import { formatNoteText, noteValueToPitch, pitchName } from '@/lib/tracker/noteValue';
 import { hasTd3FlagColumns } from '../td3Step';
@@ -316,10 +316,18 @@ export class TrackerCanvas2DRenderer {
       for (let r = startRow; r < endRow; r++) {
         // Unreachable rows (past D00 break) render at reduced alpha
         const isPastBreak = r >= breakRow;
-        if (!isDimmed) ctx.globalAlpha = isPastBreak ? 0.25 : 1;
+        const rowAlpha = isDimmed ? MUTED_TEXT_ALPHA : isPastBreak ? 0.25 : 1;
+        ctx.globalAlpha = rowAlpha;
         const y   = (r - scrollRow) * rowH + rowH / 2;
         const cell = chan.rows[r];
         const isPlayRow = isPlaying && r === playRow;
+        // Instrument Colors, the WebGL renderer's rule: [full, digits] of the instrument sounding on the row.
+        const pair = !isPlayRow && cell ? theme.instrumentColors?.[cell.instrument || carriedInstrument(chan.rows, r)] : undefined;
+        /** Instrument colour (digits shade when `digits`) or `fallback`; empty cells at EMPTY_INSTRUMENT_ALPHA. */
+        const tint = (fallback: string, empty: boolean, digits = false): void => {
+          ctx.fillStyle = pair ? pair[digits && !empty ? 1 : 0] : fallback;
+          ctx.globalAlpha = pair && empty ? rowAlpha * EMPTY_INSTRUMENT_ALPHA : rowAlpha;
+        };
 
         // Voice to Notes ghost note for this cell (null = no preview here)
         const previewNote = preview && ch === preview.channelIndex
@@ -355,6 +363,8 @@ export class TrackerCanvas2DRenderer {
             }
             if (isPlayRow) {
               ctx.fillStyle = '#ffffff';
+            } else if (pair) {
+              tint('', isEmpty, col.instrument);
             } else if (isEmpty) {
               const [r, g, b, a] = col.emptyColor;
               ctx.fillStyle = `rgba(${Math.round(r*255)},${Math.round(g*255)},${Math.round(b*255)},${a})`;
@@ -385,14 +395,15 @@ export class TrackerCanvas2DRenderer {
               ctx.fillText(noteText, ncX, y);
               ctx.globalAlpha = keepAlpha;
             } else {
-              ctx.fillStyle = isPlayRow ? theme.textNoteActive
-                : noteVal === 0 ? theme.textMuted : theme.textNote;
+              if (isPlayRow) ctx.fillStyle = theme.textNoteActive;
+              else tint(noteVal === 0 ? theme.textMuted : theme.textNote, noteVal === 0);
               ctx.fillText(noteText, ncX, y);
             }
 
             const inst = nc === 0 ? (cell?.instrument ?? 0)
               : (cell ? getColumnField(cell, nc, 'instrument') ?? 0 : 0);
-            ctx.fillStyle = isPlayRow ? '#ffffff' : inst === 0 ? theme.textMuted : theme.textInstrument;
+            if (isPlayRow) ctx.fillStyle = '#ffffff';
+            else tint(inst === 0 ? theme.textMuted : theme.textInstrument, inst === 0, true);
             ctx.fillText(inst === 0 ? '··' : hex2(inst), ncX + cw * 3 + 2, y);
 
             if (!showVolume) continue;
@@ -401,7 +412,9 @@ export class TrackerCanvas2DRenderer {
             const showDelay = nc > 0 && chan.noteColDelay === true;
             const delay = (cell ? getColumnField(cell, nc, 'delay') ?? 0 : 0);
             const sub = showDelay ? delay : vol;
-            ctx.fillStyle = isPlayRow ? '#ffffff' : sub === 0 ? theme.textMuted : showDelay ? theme.textEffect : theme.textVolume;
+            if (isPlayRow) ctx.fillStyle = '#ffffff';
+            else if (showDelay) { ctx.globalAlpha = rowAlpha; ctx.fillStyle = sub === 0 ? theme.textMuted : theme.textEffect; }
+            else tint(sub === 0 ? theme.textMuted : theme.textVolume, sub === 0);
             ctx.fillText(sub === 0 ? '··' : hex2(sub), ncX + cw * 5 + 4, y);
           }
 
@@ -409,7 +422,8 @@ export class TrackerCanvas2DRenderer {
           const effBaseX = chanX + 2 + totalNoteCols * NOTE_COL_GROUP_W;
           const eff  = cell?.effTyp ?? 0;
           const effp = cell?.eff    ?? 0;
-          ctx.fillStyle = isPlayRow ? '#ffffff' : eff === 0 && effp === 0 ? theme.textMuted : theme.textEffect;
+          if (isPlayRow) ctx.fillStyle = '#ffffff';
+          else tint(eff === 0 && effp === 0 ? theme.textMuted : theme.textEffect, eff === 0 && effp === 0);
           const effStr = eff === 0 && effp === 0
             ? emptyEffectText(chan.effectNotation, '·')
             : chan.effectNotation === 'furnace'
@@ -417,7 +431,7 @@ export class TrackerCanvas2DRenderer {
             // SunTronic (0x40..0x4F) / SNX (0x60..0x62) / Sound Player (0x63..0x69) / Fred Editor (0x70..0x73) / Sound Master (0x74..0x78) private control effects
             : `${SUN_EFFECT_GLYPH[eff] ?? SNX_EFFECT_GLYPH[eff] ?? SPL_EFFECT_GLYPH[eff] ?? FRED_EFFECT_GLYPH[eff] ?? SM_EFFECT_GLYPH[eff] ?? AST_EFFECT_GLYPH[eff] ?? AVP_EFFECT_GLYPH[eff] ?? DW_EFFECT_GLYPH[eff] ?? TW_EFFECT_GLYPH[eff] ?? JX_EFFECT_GLYPH[eff] ?? BD_EFFECT_GLYPH[eff] ?? SF_EFFECT_GLYPH[eff] ?? RH_EFFECT_GLYPH[eff] ?? FP_EFFECT_GLYPH[eff] ?? MA_EFFECT_GLYPH[eff] ?? BTH_EFFECT_GLYPH[eff] ?? CS_EFFECT_GLYPH[eff] ?? DL_EFFECT_GLYPH[eff] ?? EFFECT_CHARS_2D[eff] ?? '?'}${hex2(effp)}`;
           // Format-theme parameter colour: the two parameter digits draw apart from the command
-          if (theme.textEffectParam && !isPlayRow && (eff !== 0 || effp !== 0)) {
+          if (theme.textEffectParam && !pair && !isPlayRow && (eff !== 0 || effp !== 0)) {
             ctx.fillText(effStr.slice(0, -2), effBaseX, y);
             ctx.fillStyle = theme.textEffectParam;
             ctx.fillText(effStr.slice(-2), effBaseX + cw * (effStr.length - 2), y);
