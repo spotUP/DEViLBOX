@@ -1598,7 +1598,9 @@ export const DubDeckStrip: React.FC = () => {
           rendered outside the card's own border. Cards size to their content;
           the fader still fills the card because the CARD stretches its two
           columns. */}
-      <div className="flex items-start gap-2 overflow-x-auto pt-1.5">
+      {/* scrollbar-hidden: a horizontal scrollbar track adds height in flow, so
+          the deck grew whenever the row overflowed (DUB-DECK-PT-3). */}
+      <div className="flex items-start gap-2 overflow-x-auto scrollbar-hidden pt-1.5">
         {/* Master send — scales all channel sends at once */}
         <div
           className={

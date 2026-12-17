@@ -37,3 +37,29 @@ describe('the dub deck buttons are design-system Buttons', () => {
     expect(pressed.length).toBe(toggles.length);
   });
 });
+
+/**
+ * DUB-DECK-PT-3 (owner 2026-12-17): "something appears from time to time and
+ * stays a second". A move that drives the echo rate breaks the bus preset match
+ * for its length; the preset picker's label and Delete button changed width, the
+ * wrapping header re-wrapped and the deck grew. Limit: source contract only,
+ * happy-dom does no layout, so this cannot measure a height.
+ */
+describe('nothing in the deck changes size on a timer', () => {
+  const BAR = readFileSync(join(process.cwd(), 'src/components/dub/DubBusPresetBar.tsx'), 'utf-8');
+  const SHAPED = readFileSync(join(process.cwd(), 'src/components/dub/ControllerShapedDeck.tsx'), 'utf-8');
+
+  it('gives the bus preset picker a fixed width and an always-mounted Delete', () => {
+    expect(BAR).toMatch(/<CustomSelect\s+className="w-\d+ shrink-0 overflow-hidden"/);
+    expect(BAR).not.toMatch(/\{userMatch && \(/);
+    expect(BAR).toContain("className={userMatch ? undefined : 'invisible'}");
+  });
+
+  it('lets no horizontal scroller in the deck draw a scrollbar track', () => {
+    for (const src of [DECK, SHAPED]) {
+      const scrollers = src.match(/className="[^"]*overflow-x-auto[^"]*"/g) ?? [];
+      expect(scrollers.length).toBeGreaterThan(0);
+      for (const s of scrollers) expect(s).toContain('scrollbar-hidden');
+    }
+  });
+});

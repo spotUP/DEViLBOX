@@ -64,8 +64,13 @@ export const DubBusPresetBar: React.FC = () => {
   return (
     <div className="flex items-center gap-2 text-[11px] font-mono text-text-secondary">
       <span className="w-24 shrink-0">Bus preset</span>
+      {/* Fixed width, never content-sized: a move that drives the echo rate
+          (delay preset, skank echo throw) breaks the preset match for its
+          length, so the label flips to "Custom (edited)" and back. In the
+          deck's wrapping header a width change re-wrapped the row and pushed
+          the deck up for a second (DUB-DECK-PT-3). */}
       <CustomSelect
-        className="flex-1"
+        className="w-44 shrink-0 overflow-hidden"
         value={value}
         placeholder="Custom (edited)"
         title="Set the whole bus: echo, spring, filters, character, room, siren voice and levels"
@@ -84,12 +89,19 @@ export const DubBusPresetBar: React.FC = () => {
         <Save size={12} />
         Save
       </Button>
-      {userMatch && (
-        <Button variant="danger" size="sm" onClick={onDelete} title={`Delete "${userMatch.name}"`}>
-          <Trash2 size={12} />
-          Delete
-        </Button>
-      )}
+      {/* Always mounted, hidden without a user preset: its slot never opens or closes. */}
+      <Button
+        variant="danger"
+        size="sm"
+        onClick={onDelete}
+        disabled={!userMatch}
+        aria-hidden={!userMatch}
+        className={userMatch ? undefined : 'invisible'}
+        title={userMatch ? `Delete "${userMatch.name}"` : undefined}
+      >
+        <Trash2 size={12} />
+        Delete
+      </Button>
       {saving && (
         <Modal isOpen onClose={() => setSaving(false)} size="sm" theme="modern" onConfirm={onSave} confirmDisabled={!name.trim()}>
           <ModalHeader title="Save Bus Preset" icon={<Save size={18} />} onClose={() => setSaving(false)} theme="modern" />

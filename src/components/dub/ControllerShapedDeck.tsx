@@ -679,7 +679,8 @@ export const ControllerShapedDeck: React.FC<ControllerShapedDeckProps> = ({
           different height because each sized to whatever it happened to hold.
           Two grids give each block its own row tracks, which is also what the
           device is: a wide left block and a narrow one beside it. */}
-      <div className="overflow-x-auto">
+      {/* scrollbar-hidden: a horizontal scrollbar track adds height in flow. */}
+      <div className="overflow-x-auto scrollbar-hidden">
         <div className="flex items-start gap-3" style={{ minWidth: `${layout.width * 2.1}rem` }}>
           {/* LEFT: encoders, the three button rows, the nine fader columns,
               the mute row. Row heights are declared, not inferred: the three
