@@ -46,6 +46,13 @@ interface ParseOptions {
  * is used for formats supported by multiple engines (MOD, HVL, MED, FC, etc.).
  */
 export async function parseModuleToSong(file: File, requestedSubsong?: number, preScannedMeta?: UADEMetadata, midiOptions?: ParseOptions['midiOptions'], companionFiles?: Map<string, ArrayBuffer>, uadeEngine?: UADEEngine): Promise<TrackerSong> {
+  // Amiga prefix name ("mod.Electro Lisa_col"): UADE's catch-all takes it before the native MOD parser,
+  // so a real ProTracker file named that way lost its PSKc colours. Name it by extension when the MOD parser accepts it.
+  const prefixed = /^(.*\/)?mod\.(.+)$/i.exec(file.name);
+  if (prefixed) {
+    const { isMODFormat } = await import('./formats/MODParser');
+    if (isMODFormat(await file.arrayBuffer())) file = new File([file], `${prefixed[1] ?? ''}${prefixed[2]}.mod`);
+  }
   const filename = file.name.toLowerCase();
   // Absent: the format picks (a command-stream file opens on its first tune that sounds); UADE counts from 0.
   const subsong = requestedSubsong ?? 0;
