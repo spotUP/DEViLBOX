@@ -10,11 +10,11 @@ import type { SynthType } from '@typedefs/instrument';
 /** the synths with the player's views: Editor is their knob panel, Full / Rack / Display the hardware panel (one list) */
 // eslint-disable-next-line react-refresh/only-export-components
 export const VIBE_VIEW_SYNTHS: ReadonlySet<SynthType> = new Set<SynthType>([
-  'Fm1Amb', 'Fm1Dub', 'KWasub', 'Chordism', 'Monk', 'Braids', 'Plaits', 'Elements', 'Rings', 'Lace', 'Tulle', 'Bass303', 'DfdAcid', 'MiniTone303', 'Atek303',
+  'Fm1Amb', 'Fm1Dub', 'KWasub', 'Chordism', 'Monk', 'Braids', 'Plaits', 'Elements', 'Rings', 'Lace', 'VibeHost', 'Tulle', 'Bass303', 'DfdAcid', 'MiniTone303', 'Atek303',
 ]);
 /** Eurorack modules: their own faceplate, not the FM-1 device panel, so only Editor and Faceplate (shown as 'full') */
 // eslint-disable-next-line react-refresh/only-export-components
-export const MODULE_VIEW_SYNTHS: ReadonlySet<SynthType> = new Set<SynthType>(['Plaits', 'Elements', 'Rings', 'Braids', 'Lace']);
+export const MODULE_VIEW_SYNTHS: ReadonlySet<SynthType> = new Set<SynthType>(['Plaits', 'Elements', 'Rings', 'Braids', 'Lace', 'VibeHost']);
 const MODULE_VIEWS: Array<{ value: VibeView; label: string }> = [
   { value: 'editor', label: 'Editor' }, { value: 'full', label: 'Faceplate' },
 ];

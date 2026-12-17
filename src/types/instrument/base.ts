@@ -207,6 +207,7 @@ export type SynthType =
   | 'Plaits'           // Mutable Instruments Plaits macro-oscillator - 24 engines (upstream C++, WASM)
   | 'Elements'         // Mutable Instruments Elements modal synthesis voice (upstream C++, WASM)
   | 'Rings'            // Mutable Instruments Rings resonator, notes strum the internal exciter (upstream C++, WASM)
+  | 'VibeHost'         // VIBE FM SDK firmware host (obervave first; firmware wasm + its own screen and panel)
   | 'Lace'             // Lace modal resonator - 12 modes, 9 materials, mallet/noise/bow exciter (LOOM-8 port, WASM)
   | 'Tulle'            // Tulle grain synth - grains of a 17-sample factory bank (LOOM-8 port, WASM)
   | 'Bass303'          // Bass303 acid voice - Open303 TB-303 model (fm1-loom port, WASM)

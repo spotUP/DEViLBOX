@@ -29,6 +29,7 @@ import { DEFAULT_PLAITS } from '@engine/plaits/PlaitsSynth';
 import { DEFAULT_ELEMENTS } from '@engine/elements/ElementsSynth';
 import { DEFAULT_RINGS } from '@engine/rings/RingsSynth';
 import { DEFAULT_LACE } from '@engine/lace/LaceSynth';
+import { DEFAULT_VIBE_HOST } from '@engine/vibe/VibeHostSynth';
 import { DEFAULT_TULLE } from '@engine/tulle/TulleSynth';
 import { DEFAULT_BASS303 } from '@engine/bass303/Bass303Synth';
 import { DEFAULT_DFD_ACID } from '@/engine/dfd-acid/dfdAcidParams';
@@ -125,6 +126,9 @@ const PlaitsControls = lazy(() =>
 );
 const BraidsControls = lazy(() =>
   import('@components/instruments/controls/BraidsControls').then(m => ({ default: m.BraidsControls }))
+);
+const VibeHostControls = lazy(() =>
+  import('@components/instruments/controls/VibeHostControls').then(m => ({ default: m.VibeHostControls }))
 );
 const LaceControls = lazy(() =>
   import('@components/instruments/controls/LaceControls').then(m => ({ default: m.LaceControls }))
@@ -504,6 +508,12 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
     if (synthType === 'Braids') {
       const cfg = { ...DEFAULT_BRAIDS, ...(instrument.braids || {}) };
       return <BraidsControls config={cfg} onChange={(u) => onUpdate({ braids: { ...cfg, ...u } })} />;
+    }
+
+    // ── VIBE FM firmware host ───────────────────────────
+    if (synthType === 'VibeHost') {
+      const cfg = { ...DEFAULT_VIBE_HOST, ...(instrument.vibeHost || {}) };
+      return <VibeHostControls config={cfg} onChange={(u) => onUpdate({ vibeHost: { ...cfg, ...u } })} />;
     }
 
     // ── Lace (modal resonator) ───────────────────────────

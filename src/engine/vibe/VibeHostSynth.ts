@@ -142,18 +142,19 @@ export class VibeHostSynth implements DevilboxSynth {
     return out;
   }
 
-  triggerAttack(frequency: number | string, _time?: number, velocity?: number): this {
+  // `time` (AudioContext seconds) travels with the note: the worklet holds a note sent ahead until its frame
+  triggerAttack(frequency: number | string, time?: number, velocity?: number): this {
     const note = typeof frequency === 'string' ? noteToMidi(frequency) : Math.round(69 + 12 * Math.log2(frequency / 440));
     const vel = Math.max(1, Math.min(127, Math.round((velocity ?? 0.8) * 127)));
-    if (this._ready) this.post({ type: 'noteOn', note, velocity: vel });
+    if (this._ready) this.post({ type: 'noteOn', note, velocity: vel, time });
     else this._pending.push({ note, velocity: vel });
     return this;
   }
 
-  triggerRelease(frequency?: number | string, _time?: number): this {
-    if (frequency === undefined) { this.post({ type: 'allNotesOff' }); this._pending = []; return this; }
+  triggerRelease(frequency?: number | string, time?: number): this {
+    if (frequency === undefined) { this.post({ type: 'allNotesOff', time }); this._pending = []; return this; }
     const note = typeof frequency === 'string' ? noteToMidi(frequency) : Math.round(69 + 12 * Math.log2(frequency / 440));
-    this.post({ type: 'noteOff', note });
+    this.post({ type: 'noteOff', note, time });
     return this;
   }
 

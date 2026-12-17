@@ -326,6 +326,7 @@ export interface InstrumentConfig {
   elements?: import('../../engine/elements/ElementsSynth').ElementsConfig;
   rings?: import('../../engine/rings/RingsSynth').RingsConfig;
   lace?: import('../../engine/lace/LaceSynth').LaceConfig;
+  vibeHost?: import('../../engine/vibe/VibeHostSynth').VibeHostConfig;
   tulle?: import('../../engine/tulle/TulleSynth').TulleConfig;
   bass303?: import('../../engine/bass303/Bass303Synth').Bass303Config;
   dfdAcid?: import('../../engine/dfd-acid/dfdAcidParams').DfdAcidConfig;

@@ -188,6 +188,16 @@ export const pluginSynthEntries: Record<string, SynthInfo> = {
     icon: 'Bell',
     color: 'text-accent-highlight',
   },
+  VibeHost: {
+    type: 'VibeHost',
+    categories: ['open-firmware'],
+    name: 'VIBE FM (Firmware Host)',
+    shortName: 'VIBE FM',
+    description: 'Runs VIBE FM SDK firmwares with their own screen, encoders, buttons, pads and keys - starts with OBERVAVE, a four-track Oberheim-style polysynth',
+    bestFor: ['Pads', 'Leads', 'Poly', 'Sequenced'],
+    icon: 'Cpu',
+    color: 'text-accent-highlight',
+  },
   Tulle: {
     type: 'Tulle',
     categories: ['open-firmware'],

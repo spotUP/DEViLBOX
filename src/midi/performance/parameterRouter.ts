@@ -397,6 +397,27 @@ function routeBraidsKnob(field: string, normalized: number, instrumentId?: numbe
   });
 }
 
+/**
+ * A VIBE host knob (`vibeHost.p<index>`): index into the firmware's param_info table; the value is written through
+ * the store in the param's own range (min..max, snapped to its steps) and the synth follows the store, like routeLaceKnob.
+ */
+function routeVibeHostKnob(field: string, normalized: number, instrumentId?: number): void {
+  const index = /^p(\d+)$/.exec(field)?.[1];
+  if (index === undefined) return;
+  const store = useInstrumentStore.getState();
+  const id = instrumentId ?? store.currentInstrumentId;
+  const instrument = store.instruments.find(i => i.id === id);
+  if (!instrument || id === null || id === undefined) return;
+  void Promise.all([import('@/engine/vibe/VibeHostSynth'), import('@/engine/vibe/vibeFirmwareParams')]).then(
+    async ([{ DEFAULT_VIBE_HOST }, { loadVibeFirmwareParams, vibeParamFromNormalized }]) => {
+      const config = { ...DEFAULT_VIBE_HOST, ...instrument.vibeHost };
+      const info = (await loadVibeFirmwareParams(config.firmwareId)).find(p => p.index === Number(index));
+      if (!info) return;
+      const pending = _pendingConfigUpdates.get(id)?.vibeHost as typeof config | undefined;
+      const params = { ...config.params, ...pending?.params, [info.index]: vibeParamFromNormalized(info, normalized) };
+      scheduleConfigUpdate(id, { vibeHost: { ...config, ...pending, params } });
+    });
+}
 
 /**
  * A Lace knob (`lace.<key>`): the config holds 0..1 for every knob and an index for the stepped keys (LACE_STEPPED_MAX),
@@ -1238,7 +1259,10 @@ export function routeParameterToEngine(
     return;
   }
 
-
+  if (param.startsWith('vibeHost.')) {
+    routeVibeHostKnob(param.slice(9), normalizedValue, instrumentId);
+    return;
+  }
   if (param.startsWith('lace.')) {
     routeLaceKnob(param.slice(5), normalizedValue, instrumentId);
     return;

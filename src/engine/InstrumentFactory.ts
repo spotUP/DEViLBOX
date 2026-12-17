@@ -102,6 +102,7 @@ import {
   createElements,
   createRings,
   createLace,
+  createVibeHost,
   createTulle,
   createBass303,
   createDfdAcid,
@@ -484,6 +485,9 @@ export class InstrumentFactory {
         break;
       case 'Lace':
         instrument = createLace(config);
+        break;
+      case 'VibeHost':
+        instrument = createVibeHost(config);
         break;
       case 'Tulle':
         instrument = createTulle(config);

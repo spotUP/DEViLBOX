@@ -39,6 +39,7 @@ export const VOLUME_NORMALIZATION_OFFSETS: Record<string, number> = {
   'Elements': -3.3,     // Measured 2026-12-17 (elements_host_test.cc, A4, velocity 100, volume 0.8, modal): RMS -21.6 dBFS vs Braids -20.9 in its host test; string -12.9, strings -21.1
   'Rings': 6,           // Measured 2026-12-17 (rings_host_test.cc, A4, velocity 100, volume 0.8, modal): RMS -31.0 dBFS vs Braids -20.9; other models -19.6 to -43.1 (FM voice quietest)
   'Braids': -4,         // Measured 2026-12-15 (braids_host_test.cc, A4, velocity 100, volume 0.8) after the per-model trim in braids_synth.c: median peak -5.2, median RMS -12.6 dBFS over 50 models
+  'VibeHost': 0,        // Estimate, not measured: firmware output level depends on the firmware
   'Lace': 0,            // Estimate, not measured: modal bank output level not yet run through a host test
   // Measured 2026-12-16 (Tulle.wasm in node, 48 kHz, A4, velocity 100, seconds 0.5-4, the 9 upstream presets with
   // their filter and sends): median RMS -14.4 dBFS (range -20.1 to -7.4), peaks -4.4 to +7.5 (Vinyl Dust crackle).

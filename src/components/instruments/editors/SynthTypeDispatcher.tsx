@@ -61,6 +61,7 @@ import { DEFAULT_PLAITS, type PlaitsConfig } from '@engine/plaits/PlaitsSynth';
 import { DEFAULT_ELEMENTS, type ElementsConfig } from '@engine/elements/ElementsSynth';
 import { DEFAULT_RINGS, type RingsConfig } from '@engine/rings/RingsSynth';
 import { DEFAULT_LACE, type LaceConfig } from '@engine/lace/LaceSynth';
+import { DEFAULT_VIBE_HOST, type VibeHostConfig } from '@engine/vibe/VibeHostSynth';
 import { DEFAULT_TULLE, type TulleConfig } from '@engine/tulle/TulleSynth';
 import { DEFAULT_BASS303, type Bass303Config } from '@engine/bass303/Bass303Synth';
 import { DEFAULT_DFD_ACID, type DfdAcidConfig } from '@/engine/dfd-acid/dfdAcidParams';
@@ -151,6 +152,7 @@ const BraidsControls = lazy(() => import('../controls/BraidsControls').then(m =>
 const PlaitsControls = lazy(() => import('../controls/PlaitsControls').then(m => ({ default: m.PlaitsControls })));
 const ElementsControls = lazy(() => import('../controls/ElementsControls').then(m => ({ default: m.ElementsControls })));
 const RingsControls = lazy(() => import('../controls/RingsControls').then(m => ({ default: m.RingsControls })));
+const VibeHostControls = lazy(() => import('../controls/VibeHostControls').then(m => ({ default: m.VibeHostControls })));
 const LaceControls = lazy(() => import('../controls/LaceControls').then(m => ({ default: m.LaceControls })));
 const TulleControls = lazy(() => import('../controls/TulleControls').then(m => ({ default: m.TulleControls })));
 const Bass303Controls = lazy(() => import('../controls/Bass303Controls').then(m => ({ default: m.Bass303Controls })));
@@ -270,7 +272,7 @@ const WavetableListEditor = lazy(() => import('./WavetableEditor').then(m => ({ 
 
 
 // Types
-export type EditorMode = 'generic' | 'layout' | 'tb303' | 'furnace' | 'buzzmachine' | 'sample' | 'dubsiren' | 'spacelaser' | 'granular' | 'v2' | 'sam' | 'narrator' | 'pinktrombone' | 'dectalk' | 'synare' | 'rebirth303' | 'rebirth808' | 'rebirth909' | 'geonkick' | 'mame' | 'mamechip' | 'dexed' | 'obxd' | 'mdaEPiano' | 'mdaJX10' | 'mdaDX10' | 'braids' | 'plaits' | 'elements' | 'rings' | 'lace' | 'tulle' | 'bass303' | 'dfdAcid' | 'miniTone303' | 'atek303' | 'chordism' | 'monk' | 'fm1dub' | 'dubplate' | 'kwasub' | 'loafbreaker' | 'fm1amb' | 'toneAM' | 'raffo' | 'calfMono' | 'setbfree' | 'synthv1' | 'moniqueSynth' | 'vl1Synth' | 'talNoizeMaker' | 'aeolus' | 'fluidsynth' | 'sfizz' | 'zynaddsubfx' | 'wam' | 'tonewheelOrgan' | 'melodica' | 'vital' | 'odin2' | 'surge' | 'vstbridge' | 'harmonicsynth' | 'uproughsoftsynth' | 'modular' | 'sunvox-modular' | 'hively' | 'gtultra' | 'jamcracker' | 'sidfactory2' | 'soundmon' | 'medley' | 'sidmon' | 'digmug' | 'fc' | 'deltamusic1' | 'deltamusic2' | 'fred' | 'tfmx' | 'octamed' | 'sidmon1' | 'hippelcoso' | 'hippelst' | 'robhubbard' | 'steveturner' | 'davidwhittaker' | 'sonic-arranger' | 'jxs' | 'instereo2' | 'musicline' | 'supercollider' | 'wobblebass' | 'startrekker-am' | 'futureplayer' | 'symphonie' | 'xrns-synth' | 'sunvox-synth' | 'opl3' | 'ronklaren' | 'cheesecutter' | 'pretracker' | 'sawteeth' | 'fmplayer' | 'eupmini' | 'cinter4' | 'klystrack' | 'sonix' | 'wasm-param' | 'wasm-info';
+export type EditorMode = 'generic' | 'layout' | 'tb303' | 'furnace' | 'buzzmachine' | 'sample' | 'dubsiren' | 'spacelaser' | 'granular' | 'v2' | 'sam' | 'narrator' | 'pinktrombone' | 'dectalk' | 'synare' | 'rebirth303' | 'rebirth808' | 'rebirth909' | 'geonkick' | 'mame' | 'mamechip' | 'dexed' | 'obxd' | 'mdaEPiano' | 'mdaJX10' | 'mdaDX10' | 'braids' | 'plaits' | 'elements' | 'rings' | 'lace' | 'vibeHost' | 'tulle' | 'bass303' | 'dfdAcid' | 'miniTone303' | 'atek303' | 'chordism' | 'monk' | 'fm1dub' | 'dubplate' | 'kwasub' | 'loafbreaker' | 'fm1amb' | 'toneAM' | 'raffo' | 'calfMono' | 'setbfree' | 'synthv1' | 'moniqueSynth' | 'vl1Synth' | 'talNoizeMaker' | 'aeolus' | 'fluidsynth' | 'sfizz' | 'zynaddsubfx' | 'wam' | 'tonewheelOrgan' | 'melodica' | 'vital' | 'odin2' | 'surge' | 'vstbridge' | 'harmonicsynth' | 'uproughsoftsynth' | 'modular' | 'sunvox-modular' | 'hively' | 'gtultra' | 'jamcracker' | 'sidfactory2' | 'soundmon' | 'medley' | 'sidmon' | 'digmug' | 'fc' | 'deltamusic1' | 'deltamusic2' | 'fred' | 'tfmx' | 'octamed' | 'sidmon1' | 'hippelcoso' | 'hippelst' | 'robhubbard' | 'steveturner' | 'davidwhittaker' | 'sonic-arranger' | 'jxs' | 'instereo2' | 'musicline' | 'supercollider' | 'wobblebass' | 'startrekker-am' | 'futureplayer' | 'symphonie' | 'xrns-synth' | 'sunvox-synth' | 'opl3' | 'ronklaren' | 'cheesecutter' | 'pretracker' | 'sawteeth' | 'fmplayer' | 'eupmini' | 'cinter4' | 'klystrack' | 'sonix' | 'wasm-param' | 'wasm-info';
 
 export interface SynthTypeDispatcherProps {
   editorMode: EditorMode;
@@ -709,6 +711,11 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   const handleRingsChange = useCallback((updates: Partial<RingsConfig>) => {
     handleChange({ rings: { ...DEFAULT_RINGS, ...instrument.rings, ...updates } });
   }, [instrument.rings, handleChange]);
+
+  // Handle VIBE host config updates
+  const handleVibeHostChange = useCallback((updates: Partial<VibeHostConfig>) => {
+    handleChange({ vibeHost: { ...DEFAULT_VIBE_HOST, ...instrument.vibeHost, ...updates } });
+  }, [instrument.vibeHost, handleChange]);
 
   // Handle Lace config updates
   const handleLaceChange = useCallback((updates: Partial<LaceConfig>) => {
@@ -3384,6 +3391,39 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
               <RingsControls
                 config={{ ...DEFAULT_RINGS, ...(instrument.rings || {}) }}
                 onChange={handleRingsChange}
+              />
+            </OpenFirmwareView>
+          </Suspense>
+        </div>
+      </div>
+    );
+  }
+
+  // ============================================================================
+  // VIBE FM firmware host
+  // ============================================================================
+  if (editorMode === 'vibeHost') {
+    return (
+      <div className="synth-editor-container bg-dark-bg">
+        <EditorHeader
+          instrument={instrument}
+          onChange={handleChange}
+          vizMode={vizMode}
+          onVizModeChange={setVizMode}
+          showHelpButton={false}
+          onBake={handleBake}
+          onBakePro={handleBakePro}
+          onUnbake={handleUnbake}
+          isBaked={isBaked}
+          isBaking={isBaking}
+          customHeaderControls={hardwareToggle}
+        />
+        <div className={`synth-editor-content overflow-y-auto${vibeHardware ? ' synth-editor-content--no-columns' : ''}`}>
+          <Suspense fallback={<LoadingControls />}>
+            <OpenFirmwareView instrument={instrument}>
+              <VibeHostControls
+                config={{ ...DEFAULT_VIBE_HOST, ...(instrument.vibeHost || {}) }}
+                onChange={handleVibeHostChange}
               />
             </OpenFirmwareView>
           </Suspense>

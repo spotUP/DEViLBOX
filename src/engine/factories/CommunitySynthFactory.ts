@@ -45,6 +45,7 @@ import { PlaitsSynth } from '../plaits/PlaitsSynth';
 import { ElementsSynth } from '../elements/ElementsSynth';
 import { RingsSynth } from '../rings/RingsSynth';
 import { LaceSynth } from '../lace/LaceSynth';
+import { VibeHostSynth } from '../vibe/VibeHostSynth';
 import { TulleSynth } from '../tulle/TulleSynth';
 import { Bass303Synth } from '../bass303/Bass303Synth';
 import { DfdAcidSynth } from '../dfd-acid/DfdAcidSynth';
@@ -890,6 +891,15 @@ export function createPlaits(config: InstrumentConfig): Tone.ToneAudioNode {
 export function createLace(config: InstrumentConfig): Tone.ToneAudioNode {
   const synth = new LaceSynth(config.lace || {});
   synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('Lace', config.volume));
+  return synth as unknown as Tone.ToneAudioNode;
+}
+
+/**
+ * Create a VIBE FM SDK firmware host (firmware wasm in an AudioWorklet)
+ */
+export function createVibeHost(config: InstrumentConfig): Tone.ToneAudioNode {
+  const synth = new VibeHostSynth(config.vibeHost || {});
+  synth.output.gain.value = Tone.dbToGain(getNormalizedVolume('VibeHost', config.volume));
   return synth as unknown as Tone.ToneAudioNode;
 }
 

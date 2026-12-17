@@ -4,16 +4,20 @@
  * VibeCore renders at the firmware rate (48 kHz) and resamples to the context rate.
  *
  * Messages in:  init {wasmBinary, sampleRate, files}, noteOn {note, velocity}, noteOff {note}, allNotesOff,
+ *               (note messages may carry `time`, AudioContext seconds: held in a TimedEventQueue until their frame)
  *               setParam {index, value}, event {eventType, id, down, value}, frame, save, dispose.
  * Messages out: ready {params}, error {message}, frame {screen, leds, labels, changed}, saved {files}, log {text}.
  */
 import { VibeCore } from './vibeCore.js';
+import { TimedEventQueue } from '../shared/timedEventQueue.js';
 
 class VibeHostProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
     this.core = null;
     this.alive = true;
+    // Notes sent ahead with a `time` wait here for their frame (see shared/timedEventQueue.js)
+    this.noteEvents = new TimedEventQueue();
     this.port.onmessage = (e) => this.onMessage(e.data);
   }
 
@@ -35,11 +39,15 @@ class VibeHostProcessor extends AudioWorkletProcessor {
     if (msg.type === 'dispose') { this.alive = false; this.core = null; return; }
     const core = this.core;
     if (!core) return;
-    // shortcut: note messages apply at the next block, not at msg.time; upgrade to TimedEventQueue for tracker timing.
     switch (msg.type) {
-      case 'noteOn': core.noteOn(msg.note, msg.velocity); break;
-      case 'noteOff': core.noteOff(msg.note); break;
-      case 'allNotesOff': core.allNotesOff(); break;
+      case 'noteOn':
+      case 'noteOff':
+        if (this.noteEvents.push(msg, currentTime)) this.applyNoteEvent(msg);
+        break;
+      case 'allNotesOff':
+        this.noteEvents.cancelFrom(msg.time ?? currentTime);
+        if (this.noteEvents.push(msg, currentTime)) this.applyNoteEvent(msg);
+        break;
       case 'setParam': core.paramSet(msg.index, msg.value); break;
       case 'event': core.event(msg.eventType, msg.id, msg.down ? 1 : 0, msg.value || 0, 0); break;
       case 'frame': {
@@ -57,13 +65,30 @@ class VibeHostProcessor extends AudioWorkletProcessor {
     }
   }
 
+  applyNoteEvent(ev) {
+    const core = this.core;
+    if (!core) return;
+    if (ev.type === 'noteOn') core.noteOn(ev.note, ev.velocity);
+    else if (ev.type === 'noteOff') core.noteOff(ev.note);
+    else if (ev.type === 'allNotesOff') core.allNotesOff();
+  }
+
   process(_inputs, outputs) {
     if (!this.alive) return false;
     const out = outputs[0];
     if (!this.core || !out || out.length === 0) return true;
     const l = out[0];
     const r = out[1] || out[0];
-    this.core.render(l, r, l.length);
+    // Render in segments so a queued note keys the firmware at its own frame, not at the block start
+    const n = l.length;
+    for (let done = 0; done < n;) {
+      const now = currentTime + done / sampleRate;
+      this.noteEvents.drain(now, (ev) => this.applyNoteEvent(ev));
+      const off = this.noteEvents.nextOffset(now, n - done, sampleRate);
+      const len = off > 0 ? off : n - done;
+      this.core.render(l.subarray(done, done + len), r === l ? l.subarray(done, done + len) : r.subarray(done, done + len), len);
+      done += len;
+    }
     return true;
   }
 }

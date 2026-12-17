@@ -202,6 +202,7 @@ export function getEditorMode(
   if (synthType === 'Rings') return 'rings';
   if (synthType === 'Lace') return 'lace';
   if (synthType === 'Tulle') return 'tulle';
+  if (synthType === 'VibeHost') return 'vibeHost';
   if (synthType === 'Bass303') return 'bass303';
   if (synthType === 'DfdAcid') return 'dfdAcid';
   if (synthType === 'MiniTone303') return 'miniTone303';

@@ -49,6 +49,7 @@ import { PlaitsHardwareUI } from './PlaitsHardwareUI';
 import { ElementsHardwareUI } from './ElementsHardwareUI';
 import { RingsHardwareUI } from './RingsHardwareUI';
 import { LaceHardwareUI } from './LaceHardwareUI';
+import { VibeHostHardwareUI } from './VibeHostHardwareUI';
 import { TulleHardwareUI } from './TulleHardwareUI';
 import { Bass303HardwareUI } from './Bass303HardwareUI';
 import { DfdAcidHardwareUI } from './DfdAcidHardwareUI';
@@ -126,6 +127,7 @@ const DEDICATED_UI_MAP: Partial<Record<SynthType, React.ComponentType<HWComponen
   Elements: ElementsHardwareUI as unknown as React.ComponentType<HWComponentProps>,
   Rings: RingsHardwareUI as unknown as React.ComponentType<HWComponentProps>,
   Lace: LaceHardwareUI as unknown as React.ComponentType<HWComponentProps>,
+  VibeHost: VibeHostHardwareUI as unknown as React.ComponentType<HWComponentProps>,
   Tulle: TulleHardwareUI as unknown as React.ComponentType<HWComponentProps>,
   Bass303: Bass303HardwareUI as unknown as React.ComponentType<HWComponentProps>,
   DfdAcid: DfdAcidHardwareUI as unknown as React.ComponentType<HWComponentProps>,
