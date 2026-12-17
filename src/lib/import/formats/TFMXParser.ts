@@ -47,7 +47,7 @@ import type { Pattern, TrackerCell, InstrumentConfig } from '@/types';
 import type { TFMXConfig, UADEChipRamInfo } from '@/types/instrument';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import type { TFMXNativeData, TFMXTrackstepEntry, TFMXPatternCommand, TFMXCommandType, TFMXVoiceAssignment, TFMXMacro, TFMXMacroCommand } from '@/types/tfmxNative';
-import { TFMX_STOP_EFFTYP, tfmxCommandEffTyp } from '@/types/tfmxNative';
+import { TFMX_STOP_EFFTYP, TFMX_NOTE_EFFTYP, TFMX_MACRO_EFFTYP, TFMX_VOLUME_EFFTYP, TFMX_KEYUP_EFFTYP, tfmxCommandEffTyp } from '@/types/tfmxNative';
 import { encodeTFMXCell } from '@/engine/uade/encoders/TFMXEncoder';
 import { tfmxColumnRuns } from '@/engine/tfmx/tfmxPlayPosition';
 
@@ -197,6 +197,9 @@ interface TFMXStackEntry {
   fileOffset: number;
   cell: TrackerCell;
   slots: [number, number];
+  /** Effect columns that show a command the row's note column has no room for: a second note's
+   *  [note, macro, volume], or a key-up's one column. Empty for the primary command. */
+  shown: number[];
   primary: boolean;
 }
 
@@ -220,6 +223,17 @@ function stackTFMXCommands(cmds: readonly DecodedTFMXCommand[]): { cell: Tracker
   let used = 0;
   const entries = cmds.map((cmd, i): TFMXStackEntry => {
     const slots: [number, number] = [-1, -1];
+    // The row has one note column. Every other note or key-up of the stack shows in effect columns, raw from its bytes.
+    const shown: number[] = [];
+    const note = cmd.cell.note;
+    const extra: Array<[number, number]> = i === primary ? []
+      : note >= 1 && note <= 96 ? [[TFMX_NOTE_EFFTYP, note - 13], [TFMX_MACRO_EFFTYP, Math.max(0, cmd.cell.instrument - 1)], [TFMX_VOLUME_EFFTYP, cmd.cell.volume >> 2]]
+      : note === 97 ? [[TFMX_KEYUP_EFFTYP, 0]] : [];
+    for (const [typ, par] of extra) {
+      if (used >= EFFECT_SLOTS.length) break;
+      Object.assign(cell, { [EFFECT_SLOTS[used][0]]: typ, [EFFECT_SLOTS[used][1]]: par });
+      shown.push(used++);
+    }
     for (let pair = 0; pair < 2; pair++) {
       const typ = cmd.cell[EFFECT_SLOTS[pair][0]] ?? 0, par = cmd.cell[EFFECT_SLOTS[pair][1]] ?? 0;
       // shortcut: a cell has 8 effect columns; effects past them are not shown (their bytes stay), widen the cell if a module stacks more
@@ -227,7 +241,7 @@ function stackTFMXCommands(cmds: readonly DecodedTFMXCommand[]): { cell: Tracker
       Object.assign(cell, { [EFFECT_SLOTS[used][0]]: typ, [EFFECT_SLOTS[used][1]]: par });
       slots[pair] = used++;
     }
-    return { fileOffset: cmd.fileOffset, cell: cmd.cell, slots, primary: i === primary };
+    return { fileOffset: cmd.fileOffset, cell: cmd.cell, slots, shown, primary: i === primary };
   });
   return { cell, entries, used };
 }
@@ -997,6 +1011,40 @@ export function parseTFMXFile(
     } as InstrumentConfig);
   }
 
+  // The 4 bytes of one command of a stacked row, from the row's cell. A command the edit did not touch keeps its
+  // stored bytes; the cell view does not invert them.
+  const stackEntryBytes = (entry: TFMXStackEntry, cell: TrackerCell, channel: number): { bytes: Uint8Array; same: boolean } => {
+    const view: TrackerCell = { ...entry.cell };
+    const at = (slot: number, typ: number): number | null => (cell[EFFECT_SLOTS[slot][0]] ?? 0) === typ ? cell[EFFECT_SLOTS[slot][1]] ?? 0 : null;
+    if (entry.primary) { view.note = cell.note; view.instrument = cell.instrument; view.volume = cell.volume; }
+    else if (entry.shown.length === 3) {
+      // A second note: its columns cleared or retyped as another command take the note away.
+      const note = at(entry.shown[0], TFMX_NOTE_EFFTYP), macro = at(entry.shown[1], TFMX_MACRO_EFFTYP), volume = at(entry.shown[2], TFMX_VOLUME_EFFTYP);
+      view.note = note === null ? 0 : tfmxNoteToXM(note);
+      view.instrument = note === null ? 0 : (macro ?? 0) + 1;
+      view.volume = note === null ? 0 : Math.min(15, volume ?? 0) * 4;
+    } else if (entry.shown.length === 1 && at(entry.shown[0], TFMX_KEYUP_EFFTYP) === null) {
+      // A key-up retyped: the command the column now holds.
+      view.note = 0;
+      view.effTyp = cell[EFFECT_SLOTS[entry.shown[0]][0]] ?? 0; view.eff = cell[EFFECT_SLOTS[entry.shown[0]][1]] ?? 0;
+    }
+    entry.slots.forEach((slot, pair) => {
+      if (slot >= 0) Object.assign(view, { [EFFECT_SLOTS[pair][0]]: cell[EFFECT_SLOTS[slot][0]] ?? 0, [EFFECT_SLOTS[pair][1]]: cell[EFFECT_SLOTS[slot][1]] ?? 0 });
+    });
+    const same = STACK_FIELDS.every((k) => (view[k] ?? 0) === (entry.cell[k] ?? 0));
+    return { bytes: same ? buf.subarray(entry.fileOffset, entry.fileOffset + 4) : tfmxSetCommandVoice(encodeTFMXCell(view), channel, sevenVoice), same };
+  };
+  // The bytes of every command word of a stacked row, by file offset. A word the row runs twice (a loop within the tick,
+  // mdat.rocknroll) has two entries: the edited one wins.
+  const stackWrites = (stack: readonly TFMXStackEntry[], cell: TrackerCell, channel: number): Map<number, Uint8Array> => {
+    const writes = new Map<number, Uint8Array>();
+    for (const entry of stack) {
+      const { bytes, same } = stackEntryBytes(entry, cell, channel);
+      if (!same || !writes.has(entry.fileOffset)) writes.set(entry.fileOffset, bytes);
+    }
+    return writes;
+  };
+
   // 10. Build uadePatternLayout for chip RAM editing
   const uadePatternLayout: UADEPatternLayout = {
     formatId: 'tfmx',
@@ -1015,22 +1063,18 @@ export function parseTFMXFile(
         return channel === undefined ? bytes : tfmxSetCommandVoice(bytes, channel, sevenVoice);
       }
       // A stacked row (several commands of one voice on one tick): each command gets back its own part of the
-      // row. A command the edit did not touch keeps its stored bytes; the cell view does not invert them.
+      // row. This writes the commands stored back to back from the row's first one; extraCellRuns writes the rest.
+      const writes = stackWrites(stack, cell, channel);
       const out: number[] = [];
-      for (let i = 0; i < stack.length; i++) {
-        const entry = stack[i];
-        // shortcut: only the commands stored back to back from the row's first one are written (one track's run);
-        // a second track stacked in the same voice and tick is not editable here, give each command its own write if that is needed
-        if (entry.fileOffset !== stack[0].fileOffset + 4 * i) break;
-        const view: TrackerCell = { ...entry.cell };
-        if (entry.primary) { view.note = cell.note; view.instrument = cell.instrument; view.volume = cell.volume; }
-        entry.slots.forEach((slot, pair) => {
-          if (slot >= 0) Object.assign(view, { [EFFECT_SLOTS[pair][0]]: cell[EFFECT_SLOTS[slot][0]] ?? 0, [EFFECT_SLOTS[pair][1]]: cell[EFFECT_SLOTS[slot][1]] ?? 0 });
-        });
-        const same = STACK_FIELDS.every((k) => (view[k] ?? 0) === (entry.cell[k] ?? 0));
-        out.push(...(same ? buf.subarray(entry.fileOffset, entry.fileOffset + 4) : tfmxSetCommandVoice(encodeTFMXCell(view), channel, sevenVoice)));
-      }
+      for (let at = stack[0].fileOffset; writes.has(at); at += 4) out.push(...writes.get(at)!);
       return Uint8Array.from(out);
+    },
+    extraCellRuns: (pattern, row, channel, cell) => {
+      const stack = gridStacks[pattern]?.get(row * NUM_CHANNELS + channel) ?? [];
+      if (!stack.length) return [];
+      const writes = stackWrites(stack, cell, channel);
+      for (let at = stack[0].fileOffset; writes.delete(at); at += 4);
+      return [...writes].map(([offset, bytes]) => ({ offset, bytes }));
     },
     decodeCell: (raw: Uint8Array): TrackerCell => {
       const b0 = raw[0], b1 = raw[1], b2 = raw[2], b3 = raw[3];

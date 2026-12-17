@@ -144,6 +144,9 @@ export interface UADEPatternLayout {
   /** A note on a row the layout has no byte for, put in by growing the module: the new module bytes, or null when the row takes no note. */
   insertNote?: (bytes: Uint8Array, pattern: number, row: number, channel: number, cell: TrackerCell) => Uint8Array | null;
   /** `refusal`: why part of the edit has no byte to write (it would change the stream length); the store shows it and keeps the old cell. */
+  /** Byte runs a cell owns away from its `getCellFileOffset` word (TFMX: commands of a second track stacked on the
+   *  same voice and tick). Written after the `encodeCell` bytes by every writer of the cell. */
+  extraCellRuns?: (pattern: number, row: number, channel: number, cell: TrackerCell) => Array<{ offset: number; bytes: Uint8Array }>;
   effectPatches?: (pattern: number, row: number, channel: number, cell: TrackerCell) => { patches: Array<[number, number]>; noteUnchanged: boolean; refusal?: string | null };
   writeCell?: (pattern: number, row: number, channel: number, cell: TrackerCell) => Array<{ offset: number; bytes: Uint8Array }>;
   /**

@@ -265,6 +265,14 @@ export const TFMX_FADE_EFFTYP = 31;
 /** Grid effTyp for TFMX FD (FLAG): base-36 'G'; the raw nibble 0x0D is the F0 END code. */
 export const TFMX_FLAG_EFFTYP = 16;
 
+/** Grid effTyps of a note the row's one note column has no room for (a second note of the same voice on the same
+ *  tick), raw from its bytes: base-36 'K' the note index (byte 0 & $3F), 'M' the macro (byte 1), 'L' the volume
+ *  (byte 2 high nibble). A second key-up shows as 'U'. */
+export const TFMX_NOTE_EFFTYP = 20;
+export const TFMX_VOLUME_EFFTYP = 21;
+export const TFMX_MACRO_EFFTYP = 22;
+export const TFMX_KEYUP_EFFTYP = 30;
+
 /** Grid effTyp of a TFMX pattern command byte (F0-FF) shown as its raw nibble, with the colliding ones moved to their own codes. */
 export function tfmxCommandEffTyp(b0: number): number {
   switch (b0) {

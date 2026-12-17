@@ -7,7 +7,7 @@
 
 import type { ColumnDef, FormatCell, FormatChannel } from '@/components/shared/format-editor-types';
 import type { TFMXNativeData, TFMXPatternCommand, TFMXTrackstepEntry } from '@/types/tfmxNative';
-import { TFMX_NOP_EFFTYP, TFMX_STOP_EFFTYP, TFMX_FADE_EFFTYP, TFMX_FLAG_EFFTYP } from '@/types/tfmxNative';
+import { TFMX_NOP_EFFTYP, TFMX_STOP_EFFTYP, TFMX_FADE_EFFTYP, TFMX_FLAG_EFFTYP, TFMX_NOTE_EFFTYP, TFMX_MACRO_EFFTYP, TFMX_VOLUME_EFFTYP, TFMX_KEYUP_EFFTYP } from '@/types/tfmxNative';
 import { headerChars } from '@/lib/tracker/caretGeometry';
 import type { EffectCellDescription } from '@/utils/effectCellDescription';
 
@@ -391,6 +391,10 @@ export function tfmxDescribeCell(cell: object | undefined, slot: number): Effect
   const hex = (v: number) => v.toString(16).toUpperCase().padStart(2, '0');
   const command = `${typ.toString(16).toUpperCase()}${hex(val)}`;
   const hasNote = (c.note ?? 0) > 0 && c.note !== 97;
+  if (typ === TFMX_NOTE_EFFTYP) return { command: `K${hex(val)}`, name: 'Second note', meaning: 'A second note of this voice on the same tick.', value: `Note index ${val}` };
+  if (typ === TFMX_MACRO_EFFTYP) return { command: `M${hex(val)}`, name: 'Second note macro', meaning: 'The macro of the second note.', value: `Macro ${val}` };
+  if (typ === TFMX_VOLUME_EFFTYP) return { command: `L${hex(val)}`, name: 'Second note volume', meaning: 'The relative volume of the second note.', value: `Volume ${val}` };
+  if (typ === TFMX_KEYUP_EFFTYP) return { command: `U${hex(val)}`, name: 'Key-up (F5)', meaning: 'A key-up of this voice on the same tick as the row\'s note.', value: 'None' };
   if (hasNote && slot === 0 && typ === 0x0F) return { command, name: 'Note with wait ($80-$BF)', meaning: 'Plays the note, then waits before the next pattern step.', value: `Wait ${val} jiffies` };
   if (hasNote && slot === 0 && typ === 0x03) return { command, name: 'Portamento note ($C0-$EF)', meaning: 'Slides from the current pitch to this note.', value: `Speed ${val}` };
   if (hasNote && slot === 1 && typ === 0x0E) return { command, name: 'Note with detune', meaning: 'Plays the note detuned; no wait.', value: `Detune ${val}` };

@@ -95,6 +95,7 @@ export async function writeCellToChipRam(
         for (let i = 0; i < encoded.length && offset + i < buf.length; i++) {
           buf[offset + i] = encoded[i];
         }
+        for (const run of layout.extraCellRuns?.(patternIdx, row, channel, cell) ?? []) if (run.offset + run.bytes.length <= buf.length) buf.set(run.bytes, run.offset);
       }
     } catch { /* TFMX not active */ }
   }

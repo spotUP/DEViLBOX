@@ -78,6 +78,7 @@ export function writeEditedTFMXCells(
       continue;
     }
     out.set(bytes, at);
+    for (const run of layout.extraCellRuns?.(pattern, row, channel, cell) ?? []) if (run.offset + run.bytes.length <= out.length) out.set(run.bytes, run.offset);
   }
 }
 

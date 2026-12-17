@@ -23,6 +23,10 @@ export function editChangesTfmxTicks(song: TrackerSong, edits: readonly LiveCell
     if (at + encoded.length > bytes.length) return false;
     let before = 0, after = 0;
     for (let i = 0; i + 4 <= encoded.length; i += 4) { after += tfmxCommandTicks(encoded, i); before += tfmxCommandTicks(bytes, at + i); }
+    for (const run of layout.extraCellRuns?.(pattern, row, channel, cell) ?? []) {
+      if (run.offset + 4 > bytes.length) continue;
+      after += tfmxCommandTicks(run.bytes, 0); before += tfmxCommandTicks(bytes, run.offset);
+    }
     return after !== before;
   });
 }
