@@ -148,7 +148,7 @@ export class LeslieEffect extends Tone.ToneAudioNode {
           this.sendParam(PARAM_HORN_DEPTH, this._options.hornDepth);
           this.sendParam(PARAM_DRUM_DEPTH, this._options.drumDepth);
           this.sendParam(PARAM_DOPPLER, this._options.doppler);
-          this.sendParam(PARAM_MIX, 1.0);
+          this.sendParam(PARAM_MIX, this._options.mix); // the saved mix, the same value setMix sends live
           this.sendParam(PARAM_WIDTH, this._options.width);
           this.sendParam(PARAM_ACCELERATION, this._options.acceleration);
           for (const { paramId, value } of this.pendingParams) {

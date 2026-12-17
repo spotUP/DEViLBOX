@@ -124,7 +124,7 @@ export class SpringReverbEffect extends Tone.ToneAudioNode {
           this.sendParam(PARAM_DECAY, this._options.decay);
           this.sendParam(PARAM_DAMPING, this._options.damping);
           this.sendParam(PARAM_TENSION, this._options.tension);
-          this.sendParam(PARAM_MIX, 1.0); // WASM always 100% wet
+          this.sendParam(PARAM_MIX, this._options.mix); // the saved mix, the same value setMix sends live
           this.sendParam(PARAM_DRIP, this._options.drip);
           this.sendParam(PARAM_DIFFUSION, this._options.diffusion);
           for (const { paramId, value } of this.pendingParams) {

@@ -152,7 +152,7 @@ export class MVerbEffect extends Tone.ToneAudioNode {
           this.sendParam(PARAM_PREDELAY, this._options.predelay);
           this.sendParam(PARAM_SIZE, this._options.size);
           this.sendParam(PARAM_GAIN, this._options.gain);
-          this.sendParam(PARAM_MIX, 1.0);
+          this.sendParam(PARAM_MIX, this._options.mix); // the saved mix, the same value setMix sends live
           this.sendParam(PARAM_EARLYMIX, this._options.earlyMix);
           for (const { paramId, value } of this.pendingParams) {
             this.sendParam(paramId, value);
