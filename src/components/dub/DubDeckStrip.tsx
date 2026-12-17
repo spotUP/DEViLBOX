@@ -2287,7 +2287,9 @@ export const DubDeckStrip: React.FC = () => {
           toggledMoves={toggledMoves}
           activeRatePreset={activeRatePreset}
           channelStrip={channelStrip}
-          renderChannelStrip={renderChannelCard}
+          // The panel has a fader column per hardware channel (8); a column past
+          // the song's channels stays empty instead of drawing a dead strip.
+          renderChannelStrip={(id, widthClass) => (id < visibleChannelCount ? renderChannelCard(id, widthClass) : null)}
           renderMasterStrip={renderMasterStrip}
           api={deckApi}
         />
