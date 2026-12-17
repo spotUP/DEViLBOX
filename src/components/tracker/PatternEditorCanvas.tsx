@@ -1537,6 +1537,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
 
   // Theme — only needed for the 'ready' init message
   const currentThemeId = useThemeStore((state) => state.currentThemeId);
+  const themeMode = useThemeStore((state) => state.themeMode); // Settings > Theme mode swaps the resolved colours
   const getCurrentTheme = useThemeStore((state) => state.getCurrentTheme);
   const formatThemeKeys = useThemeStore((state) => (formatThemeActive(state) ? state.activeFormatKeys : null));
   const instrumentColorsKey = useInstrumentColorsKey(); // repost the theme when an instrument's colour changes
@@ -1599,7 +1600,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     bridgeRef.current?.post({ type: 'theme', theme: snapshotTheme() });
     if (isFormatMode) requestLayoutPost(); // format columns take their colours from the format palette
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentThemeId, formatThemeKeys, instrumentColorsKey]);
+  }, [currentThemeId, themeMode, formatThemeKeys, instrumentColorsKey]);
 
   // Center current channel on mobile
   useEffect(() => {

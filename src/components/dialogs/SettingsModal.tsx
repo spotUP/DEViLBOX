@@ -40,6 +40,7 @@ import { SIDStereoSettings } from '@components/dialogs/SIDStereoSettings';
 import { filterSettingsEntries, SETTINGS_SEARCH_INDEX } from '@/lib/settingsSearch';
 
 import { Button } from '../ui/Button';
+import { THEME_MODES, type ThemeMode } from '@stores/themeMode';
 /** Normalize any CSS color to #RRGGBB for <input type="color"> */
 function normalizeToHex6(color: string | undefined): string {
   if (!color) return 'var(--color-bg)';
@@ -164,6 +165,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                       value={s.hardcoreMode ? s.previousThemeId : s.currentThemeId}
                       onChange={(v) => s.setTheme(v)}
                       options={themes.map((theme) => ({ value: theme.id, label: theme.name }))}
+                      className="bg-ft2-bg border border-ft2-border text-ft2-text text-xs font-mono px-2 py-1"
+                    />
+                  </div>
+
+                  {/* "As designed" leaves every theme's own colours untouched; Dark and Light
+                      generate the other variant of a theme that is not in that mode. */}
+                  <div className="flex items-center justify-between">
+                    <label className="text-ft2-text text-xs font-mono">Theme mode:</label>
+                    <CustomSelect
+                      value={s.themeMode}
+                      onChange={(v) => s.setThemeMode(v as ThemeMode)}
+                      options={THEME_MODES.map((mode) => ({ value: mode.value, label: mode.label }))}
                       className="bg-ft2-bg border border-ft2-border text-ft2-text text-xs font-mono px-2 py-1"
                     />
                   </div>
