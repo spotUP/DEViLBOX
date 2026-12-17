@@ -378,6 +378,27 @@ function routePlaitsKnob(field: string, normalized: number, instrumentId?: numbe
   });
 }
 /**
+ * A Braids knob (`braids.<key>`): the config holds 0..1 for every knob and setting and an index for the stepped keys
+ * (BRAIDS_STEPPED_MAX), so the value is written through the store only (the synth follows the store), like routePlaitsKnob.
+ */
+function routeBraidsKnob(field: string, normalized: number, instrumentId?: number): void {
+  void import('@/engine/braids/BraidsSynth').then(({ BRAIDS_CONFIG_KEYS, DEFAULT_BRAIDS, BRAIDS_STEPPED_MAX }) => {
+    const key = BRAIDS_CONFIG_KEYS.find(k => k === field);
+    if (!key) return;
+    const store = useInstrumentStore.getState();
+    const id = instrumentId ?? store.currentInstrumentId;
+    const instrument = store.instruments.find(i => i.id === id);
+    if (!instrument || id === null || id === undefined) return;
+    const pending = _pendingConfigUpdates.get(id)?.braids as Record<string, number> | undefined;
+    const n = Math.min(1, Math.max(0, normalized));
+    const steps = BRAIDS_STEPPED_MAX[key];
+    const value = steps === undefined ? n : Math.round(n * steps);
+    scheduleConfigUpdate(id, { braids: { ...DEFAULT_BRAIDS, ...instrument.braids, ...pending, [key]: value } });
+  });
+}
+
+
+/**
  * An Elements or Rings knob (`elements.<key>`, `rings.<key>`): the config holds 0..1 for every knob and an index for
  * the discrete selectors, so the value is written through the store only (the synth follows the store), like routePlaitsKnob.
  */
@@ -1197,6 +1218,7 @@ export function routeParameterToEngine(
     return;
   }
 
+
   if (param.startsWith('elements.')) {
 
     routeElementsKnob(param.slice(9), normalizedValue, instrumentId);
@@ -1214,6 +1236,11 @@ export function routeParameterToEngine(
 
   }
 
+
+  if (param.startsWith('braids.')) {
+    routeBraidsKnob(param.slice(7), normalizedValue, instrumentId);
+    return;
+  }
 
   if (param.startsWith('plaits.')) {
     routePlaitsKnob(param.slice(7), normalizedValue, instrumentId);

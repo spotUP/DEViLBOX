@@ -60,7 +60,7 @@ import { CHORDISM_HW_PAGES } from '../ChordismHardwareUI';
 import { vibePanelScale } from '../VibePanel';
 import { VIBE_VIEWS, VibeViewSelect, getVibeView, setVibeView } from '../vibeView';
 import { fireParamLiveSubscribers } from '@/midi/performance/parameterRouter';
-import { DEFAULT_BRAIDS } from '@/engine/braids/BraidsSynth';
+import { BRAIDS_MODEL_CODES, DEFAULT_BRAIDS } from '@/engine/braids/BraidsSynth';
 import { DEFAULT_PLAITS, PLAITS_ENGINE_NAMES } from '@/engine/plaits/PlaitsSynth';
 import { DEFAULT_ELEMENTS, ELEMENTS_MODEL_NAMES } from '@/engine/elements/ElementsSynth';
 import { DEFAULT_RINGS, RINGS_FX_NAMES, RINGS_MODEL_NAMES, RINGS_SOURCE_NAMES } from '@/engine/rings/RingsSynth';
@@ -197,7 +197,6 @@ describe('open-firmware hardware UIs', () => {
       ['Fm1Dub', { fm1dub: DEFAULT_FM1DUB }, 'DUB-1Dub Techno Machine'],
       ['KWasub', { kwasub: DEFAULT_KWASUB }, 'K-WASUBBass Synthesizer'],
       ['Chordism', { chordism: DEFAULT_CHORDISM }, 'CHORDISMChord Synth'],
-      ['Braids', { braids: DEFAULT_BRAIDS }, 'BRAIDSMacro Oscillator'],
       ['Lace', { lace: DEFAULT_LACE }, 'LACEModal Resonator'],
       ['Tulle', { tulle: DEFAULT_TULLE }, 'TULLEGrain Synth'],
       ['Bass303', { bass303: DEFAULT_BASS303 }, 'BASS303Acid Synth'],
@@ -214,7 +213,7 @@ describe('open-firmware hardware UIs', () => {
   it('every open-firmware synth draws the Full, Rack and Display views, and the Editor view leaves the panel as Full', async () => {
     const cases: [SynthType, Partial<InstrumentConfig>][] = [
       ['Fm1Dub', { fm1dub: DEFAULT_FM1DUB }], ['KWasub', { kwasub: DEFAULT_KWASUB }], ['Chordism', { chordism: DEFAULT_CHORDISM }],
-      ['Braids', { braids: DEFAULT_BRAIDS }], ['Lace', { lace: DEFAULT_LACE }], ['Tulle', { tulle: DEFAULT_TULLE }], ['Bass303', { bass303: DEFAULT_BASS303 }],
+      ['Lace', { lace: DEFAULT_LACE }], ['Tulle', { tulle: DEFAULT_TULLE }], ['Bass303', { bass303: DEFAULT_BASS303 }],
       ['Monk', { monk: DEFAULT_MONK }],
     ];
     for (const [type, extra] of cases) {
@@ -262,15 +261,28 @@ describe('open-firmware hardware UIs', () => {
     expect(localStorage.getItem('devilbox.vibe.view')).toBe('rack');   // Display lies over the last stored view
   });
 
-  it('Braids: a panel knob writes instrument.braids, and the ALGO keys step the model', () => {
+  it('Braids: the display shows the model code, the encoder steps the model, every pot and jack writes instrument.braids', () => {
     mount('Braids', { braids: DEFAULT_BRAIDS });
     const braids = () => useInstrumentStore.getState().instruments[0].braids!;
-    fireEvent.keyDown(screen.getByRole('slider', { name: 'Knob 2' }), { key: 'ArrowUp' });
-    expect(braids().timbre).toBeCloseTo(DEFAULT_BRAIDS.timbre + 0.01);
-    fireEvent.pointerDown(screen.getByRole('button', { name: 'Algorithm Up' }));
+    const display = () => screen.getByTestId('braids-display').textContent!.trim();
+    expect(display()).toBe(BRAIDS_MODEL_CODES[DEFAULT_BRAIDS.model]);
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Encoder (Model)' }), { key: 'ArrowUp' });
     expect(braids().model).toBe(DEFAULT_BRAIDS.model + 1);
-    fireEvent.pointerDown(screen.getByRole('button', { name: 'Envelope' }));
-    expect(screen.getByTestId('fm1-screen').textContent).toContain('Attack');
+    expect(display()).toBe(BRAIDS_MODEL_CODES[DEFAULT_BRAIDS.model + 1]);
+    for (const [name, key] of [['Fine', 'fine'], ['Coarse', 'coarse'], ['FM', 'fmAmount'], ['Timbre', 'timbre'],
+      ['Modulation', 'timbreAmount'], ['Color', 'color']] as const) {
+      fireEvent.keyDown(screen.getByRole('slider', { name }), { key: 'ArrowUp' });
+      expect(braids()[key], name).toBeGreaterThan(DEFAULT_BRAIDS[key]);
+    }
+    for (const [name, key] of [['FM Jack', 'fmSource'], ['Timbre Jack', 'timbreSource'], ['Color Jack', 'colorSource']] as const) {
+      fireEvent.click(screen.getByRole('button', { name }));
+      expect(braids()[key], name).toBe(1);
+    }
+    // encoder click steps the menu page: META, then the settings
+    fireEvent.click(screen.getByRole('button', { name: 'Encoder Click' }));
+    expect(display()).toBe('OFF');
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Encoder (Meta Mode)' }), { key: 'ArrowUp' });
+    expect(braids().meta).toBe(1);
   });
 
   it('Plaits: a faceplate knob writes instrument.plaits, Engine and Bank step the engine', () => {
@@ -431,7 +443,7 @@ describe('open-firmware hardware UIs', () => {
   // sent as a MIDI number played 53 Hz for F3 (21 semitones low). Decode what reaches the synth as the synth does.
   it('every FM-1 panel key reaches the synth at the pitch the tracker sends for the same note', async () => {
     const cases: [SynthType, Partial<InstrumentConfig>][] = [
-      ['Chordism', { chordism: DEFAULT_CHORDISM }], ['Braids', { braids: DEFAULT_BRAIDS }], ['Lace', { lace: DEFAULT_LACE }],
+      ['Chordism', { chordism: DEFAULT_CHORDISM }], ['Lace', { lace: DEFAULT_LACE }],
       ['Monk', { monk: DEFAULT_MONK }],   // AMB-1 shares this FM1Panel key path; its panel waits on WASM data the test has not
     ];
     const got: Array<{ on: boolean; f: number | string }> = [];

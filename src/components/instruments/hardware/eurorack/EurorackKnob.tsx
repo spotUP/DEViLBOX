@@ -22,6 +22,8 @@ export interface EurorackKnobProps {
   formatValue?: (value: number) => string;
   /** 'cap' = the big pale knob, 'trimmer' = the small dark attenuverter shaft */
   variant?: 'cap' | 'trimmer';
+  /** Stepped knob (an encoder, a model switch): the arrow keys move one of this many steps. */
+  steps?: number;
 }
 
 const SWEEP = 300;
@@ -30,7 +32,7 @@ const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 const DRAG_PIXELS = 200;
 
 export const EurorackKnob: React.FC<EurorackKnobProps> = ({
-  cx, cy, radius, value, onChange, label, paramKey, defaultValue, formatValue, variant = 'cap',
+  cx, cy, radius, value, onChange, label, paramKey, defaultValue, formatValue, variant = 'cap', steps,
 }) => {
   const pointerRef = useKnobImperative<SVGGElement>({ paramKey, toRotation });
   const valueRef = useRef(value);
@@ -62,7 +64,7 @@ export const EurorackKnob: React.FC<EurorackKnobProps> = ({
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    const step = e.shiftKey ? 0.1 : 0.01;
+    const step = steps ? 1 / steps : e.shiftKey ? 0.1 : 0.01;
     if (e.key === 'ArrowUp' || e.key === 'ArrowRight') write(valueRef.current + step);
     else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') write(valueRef.current - step);
     else if (e.key === 'Home') write(0);

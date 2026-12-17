@@ -10,7 +10,7 @@ import { NKSParameterType, NKSSection } from './types';
 import type { SynthType } from '@typedefs/instrument';
 import { UADE_PARAMETER_MAP } from './uadeParameterMaps';
 import { DUB_MOVE_TABLE } from '@/engine/dub/moveTable';
-import { BRAIDS_SETTINGS, DEFAULT_BRAIDS } from '@/engine/braids/BraidsSynth';
+import { BRAIDS_MODEL_NAMES, BRAIDS_SETTINGS, BRAIDS_SOURCE_NAMES, DEFAULT_BRAIDS } from '@/engine/braids/BraidsSynth';
 import { PLAITS_ENGINE_NAMES, PLAITS_OCTAVE_NAMES, PLAITS_SOURCE_NAMES } from '@/engine/plaits/PlaitsSynth';
 import { ELEMENTS_MODEL_NAMES, ELEMENTS_SOURCE_NAMES } from '@/engine/elements/ElementsSynth';
 import { RINGS_MODEL_NAMES, RINGS_POLYPHONY_NAMES, RINGS_FX_NAMES, RINGS_SOURCE_NAMES } from '@/engine/rings/RingsSynth';
@@ -1327,6 +1327,18 @@ export const BRAIDS_NKS_PARAMETERS: NKSParameter[] = [
     type: NKSParameterType.SELECTOR, min: 0, max: 1, defaultValue: DEFAULT_BRAIDS[key], valueStrings: values,
     page: 1 + Math.floor(i / 8), index: i % 8, isAutomatable: true,
   })),
+  // Panel pots, attenuverters, jack sources and META (thoughts/shared/research/braids-parameter-audit-2026-12-17.md).
+  { id: 'braids.coarse', name: 'Coarse', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 3, index: 0, isAutomatable: true },
+  { id: 'braids.fine', name: 'Fine', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 3, index: 1, isAutomatable: true },
+  { id: 'braids.fmAmount', name: 'FM Amount', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 3, index: 2, isAutomatable: true },
+  { id: 'braids.timbreAmount', name: 'Timbre Amount', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 3, index: 3, isAutomatable: true },
+  { id: 'braids.lfoRate', name: 'LFO Rate', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 3, index: 4, isAutomatable: true },
+  { id: 'braids.modulationDepth', name: 'Modulation Depth', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 3, index: 5, ccNumber: 1, isAutomatable: true },
+  { id: 'braids.model', name: 'Model', section: NKSSection.SYNTHESIS, type: NKSParameterType.SELECTOR, min: 0, max: BRAIDS_MODEL_NAMES.length - 1, defaultValue: 0, valueStrings: [...BRAIDS_MODEL_NAMES], page: 3, index: 6, isAutomatable: true },
+  { id: 'braids.meta', name: 'Meta Mode', section: NKSSection.MODULATION, type: NKSParameterType.BOOLEAN, min: 0, max: 1, defaultValue: 0, page: 3, index: 7, isAutomatable: true },
+  { id: 'braids.fmSource', name: 'FM Jack Source', section: NKSSection.MODULATION, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 0, valueStrings: [...BRAIDS_SOURCE_NAMES], page: 4, index: 0, isAutomatable: true },
+  { id: 'braids.timbreSource', name: 'Timbre Jack Source', section: NKSSection.MODULATION, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 0, valueStrings: [...BRAIDS_SOURCE_NAMES], page: 4, index: 1, isAutomatable: true },
+  { id: 'braids.colorSource', name: 'Color Jack Source', section: NKSSection.MODULATION, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 0, valueStrings: [...BRAIDS_SOURCE_NAMES], page: 4, index: 2, isAutomatable: true },
 ];
 
 // ============================================================================

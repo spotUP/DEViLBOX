@@ -51,6 +51,18 @@ enum {
     BP_DRIFT,      /* DRFT 0..4 */
     BP_SIGNATURE,  /* SIGN 0..4 */
     BP_TRIG_DELAY, /* TDLY 0..6: none, 125 us .. 4 ms */
+    /* Panel pots and CV jacks (Braids front panel). Coarse, Fine and both attenuverters are 0..1 with 0.5 = zero. */
+    BP_COARSE,     /* COARSE pot: +/-24 semitones (range unverified, firmware ui.cc/cv_scaler absent) */
+    BP_FINE,       /* FINE pot: +/-1 semitone */
+    BP_FM_ATT,     /* FM attenuverter on the FM jack */
+    BP_TIMBRE_ATT, /* MODULATION attenuverter on the TIMBRE jack */
+    /* What is patched into each CV jack, raw index: 0 unpatched, 1 velocity, 2 low frequency oscillator, 3 random per note */
+    BP_FM_SRC,
+    BP_TIMBRE_SRC,
+    BP_COLOR_SRC,
+    BP_LFO_RATE,   /* 0..1: shared LFO, 0.05 Hz * 2^(rate * 10) */
+    BP_MOD_DEPTH,  /* 0..1: shared depth of every jack source */
+    BP_META,       /* META 0/1, raw: the FM jack selects the model instead of modulating pitch */
     BP_NUM
 };
 #define NLOOM (NCANE + NVOILE)
@@ -70,19 +82,46 @@ typedef struct {
     int family;        /* -1 none yet, 0 cane, 1 voile, 2 upstream */
     int note, held, stage, pos;
     float level, vel;
+    float rnd;         /* -1..+1, new on every note: the random-per-note jack source */
     uint32_t age;
 } bvoice_t;
 
 typedef struct {
     float p[BP_NUM];
     bvoice_t vc[NV];
-    uint32_t clock;
+    uint32_t clock, rng;
+    float lfo;         /* shared LFO phase 0..1 */
 } braids_t;
 
 /* setting defaults from upstream settings.cc: 16 bit, 96K, AD decay 5, octave 0, trigger delay 125 us */
 static const float DEFAULTS[BP_NUM] = {0.0f, 0.5f, 0.5f, 0.5f, 0.0f, 0.5f, 1.0f, 0.3f, 0.8f,
-    1.0f, 1.0f, 0.0f, 5.0f / 15.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f / 6.0f};
-static const int SETTING_MAX[BP_NUM] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 6, 15, 15, 15, 15, 15, 1, 3, 4, 48, 11, 1, 4, 4, 6};
+    1.0f, 1.0f, 0.0f, 5.0f / 15.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f / 6.0f,
+    0.5f, 0.5f, 0.5f, 0.5f, 0.0f, 0.0f, 0.0f, 0.5f, 0.5f, 0.0f};
+static const int SETTING_MAX[BP_NUM] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 6, 15, 15, 15, 15, 15, 1, 3, 4, 48, 11, 1, 4, 4, 6,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+
+/* One CV jack source, -1..+1 (velocity 0..1), scaled by the shared depth (same sources as the Elements bridge). */
+static float source(const braids_t *s, const bvoice_t *b, int index)
+{
+    int src = (int)(s->p[index] + 0.5f);
+    float v = 0.0f;
+    if (src == 1) v = b->vel;
+    else if (src == 2) v = s->lfo < 0.5f ? 4.0f * s->lfo - 1.0f : 3.0f - 4.0f * s->lfo;
+    else if (src == 3) v = b->rnd;
+    return v * s->p[BP_MOD_DEPTH];
+}
+
+/* attenuverter pot: bipolar, quadratic, zero at noon (Mutable cv_scaler convention) */
+static float attenuverter(float pot)
+{
+    float x = pot * 2.0f - 1.0f;
+    return x < 0.0f ? -x * x : x * x;
+}
+
+/* FM jack through its attenuverter, -1..+1 */
+static float fm_cv(const braids_t *s, const bvoice_t *b) { return attenuverter(s->p[BP_FM_ATT]) * source(s, b, BP_FM_SRC); }
+
+static float clamp01(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 
 /* knob 0..1 to the upstream setting value */
 static int setting(const braids_t *s, int i)
@@ -102,10 +141,18 @@ static void mod_advance(braids_t *s, bvoice_t *b, int samples)
 {
     int q[8] = {setting(s, BP_AD_ATTACK), setting(s, BP_AD_DECAY), setting(s, BP_AD_FM), setting(s, BP_SCALE),
                 setting(s, BP_ROOT), setting(s, BP_DRIFT), setting(s, BP_FLATTEN), setting(s, BP_OCTAVE)};
-    int note = setting(s, BP_PITCH_RANGE) == 3 ? 69 : b->note;
+    int fixed = setting(s, BP_PITCH_RANGE) == 3;
+    /* Coarse and Fine sum into the V/OCT input ahead of the quantizer; FM adds after it (META off).
+     * shortcut: full FM source at full attenuverter is +/-12 semitones, not the hardware's volt range. */
+    float pots = (s->p[BP_COARSE] - 0.5f) * 48.0f + (s->p[BP_FINE] - 0.5f) * 2.0f;
+    int note128 = fixed ? 69 << 7 : (int)(((float)b->note + pots) * 128.0f);
+    int fm = fixed || (int)(s->p[BP_META] + 0.5f) ? 0 : (int)(fm_cv(s, b) * 12.0f * 128.0f);
+    if (note128 < 0) note128 = 0;
+    if (note128 > 16383) note128 = 16383;
     b->tick += (float)samples * (4000.0f / braids_sr);
     while (b->tick >= 1.0f) {
-        b->ad = bmod_tick(b->mod, note << 7, q, &b->pitch);
+        b->ad = bmod_tick(b->mod, note128, q, &b->pitch);
+        b->pitch += fm;
         b->tick -= 1.0f;
     }
 }
@@ -132,9 +179,11 @@ static const float MODEL_TRIM_DB[] = {
 };
 #define NTRIM ((int)(sizeof(MODEL_TRIM_DB) / sizeof(MODEL_TRIM_DB[0])))
 
-static int model_index(const braids_t *s)
+/* META: the FM jack (through its attenuverter) moves the model index over the whole model list */
+static int model_index(const braids_t *s, const bvoice_t *b)
 {
-    int m = (int)(s->p[BP_MODEL] + 0.5f);
+    float meta = (int)(s->p[BP_META] + 0.5f) ? fm_cv(s, b) * (float)(BRAIDS_NMODELS - 1) : 0.0f;
+    int m = (int)(s->p[BP_MODEL] + meta + 0.5f);
     return m < 0 ? 0 : m >= BRAIDS_NMODELS ? BRAIDS_NMODELS - 1 : m;
 }
 
@@ -145,12 +194,14 @@ static float knob_sec(float k) { return 0.001f * exp2f(k * 13.0f); }
 
 static void voice_config(braids_t *s, bvoice_t *b)
 {
-    int m = model_index(s);
+    int m = model_index(s, b);
     int fam;
+    float timbre = clamp01(s->p[BP_TIMBRE] + attenuverter(s->p[BP_TIMBRE_ATT]) * source(s, b, BP_TIMBRE_SRC));
+    float color = clamp01(s->p[BP_COLOR] + source(s, b, BP_COLOR_SRC));  /* COLOR jack has no attenuverter */
     if (m >= NLOOM) {
         b->family = 2;
-        bm_config(b->bm, m - NLOOM, (float)b->pitch * (1.0f / 128.0f), ad_mod(s, b, s->p[BP_TIMBRE], BP_AD_TIMBRE),
-                  ad_mod(s, b, s->p[BP_COLOR], BP_AD_COLOR));
+        bm_config(b->bm, m - NLOOM, (float)b->pitch * (1.0f / 128.0f), ad_mod(s, b, timbre, BP_AD_TIMBRE),
+                  ad_mod(s, b, color, BP_AD_COLOR));
         return;
     }
     fam = m >= NCANE;
@@ -160,8 +211,8 @@ static void voice_config(braids_t *s, bvoice_t *b)
     }
     b->v.c.ek[0] = (float)(fam ? m - NCANE : m);
     b->v.c.freq = 440.0f * exp2f(((float)b->pitch * (1.0f / 128.0f) - 69.0f) * (1.0f / 12.0f));
-    b->v.c.e[1] = ad_mod(s, b, s->p[BP_TIMBRE], BP_AD_TIMBRE);
-    b->v.c.e[2] = ad_mod(s, b, s->p[BP_COLOR], BP_AD_COLOR);
+    b->v.c.e[1] = ad_mod(s, b, timbre, BP_AD_TIMBRE);
+    b->v.c.e[2] = ad_mod(s, b, color, BP_AD_COLOR);
     b->v.c.e[3] = s->p[BP_DAMP];
 }
 
@@ -225,6 +276,9 @@ void braids_note_on(void *h, int note, int velocity)
             if (s->vc[i].age < b->age) b = &s->vc[i];
     }
     b->note = note;
+    b->vel = (float)velocity * (1.0f / 127.0f);  /* before the strike: velocity can be a jack source */
+    s->rng = s->rng * 1664525u + 1013904223u;
+    b->rnd = (float)(s->rng >> 8) * (2.0f / 16777216.0f) - 1.0f;
     b->tick = 1.0f;                              /* first control tick on the strike */
     b->delay = setting(s, BP_TRIG_DELAY) ? (int)(125e-6f * (float)(1 << (setting(s, BP_TRIG_DELAY) - 1)) * braids_sr) : 0;
     if (!b->delay) voice_strike(s, b);
@@ -317,6 +371,8 @@ void braids_process(void *h, float *outL, float *outR, int n)
     int i, k;
     if (!s) return;
     memset(outL, 0, sizeof(float) * (size_t)n);
+    s->lfo += 0.05f * exp2f(s->p[BP_LFO_RATE] * 10.0f) * (float)n / braids_sr;
+    s->lfo -= (float)(int)s->lfo;
     for (i = 0; i < NV; i++) {
         bvoice_t *b = &s->vc[i];
         int done = 0;
@@ -329,7 +385,7 @@ void braids_process(void *h, float *outL, float *outR, int n)
         }
         while (done < n && b->stage != EV_OFF) {
             int m = n - done;
-            int mi = model_index(s);
+            int mi = model_index(s, b);
             float g = b->vel * s->p[BP_VOLUME] * model_trim(mi);
             if (b->family == 2 || mi >= NLOOM) {
                 if (m > SUB) m = SUB;

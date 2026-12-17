@@ -37,6 +37,16 @@ export const BraidsParam = {
   DRIFT: 22,
   SIGNATURE: 23,
   TRIG_DELAY: 24,
+  COARSE: 25,
+  FINE: 26,
+  FM_AMOUNT: 27,
+  TIMBRE_AMOUNT: 28,
+  FM_SOURCE: 29,
+  TIMBRE_SOURCE: 30,
+  COLOR_SOURCE: 31,
+  LFO_RATE: 32,
+  MODULATION_DEPTH: 33,
+  META: 34,
 } as const;
 
 /**
@@ -87,9 +97,24 @@ export interface BraidsConfig {
   drift: number;      // DRFT: oscillator drift
   signature: number;  // SIGN: waveshaper imperfection
   trigDelay: number;  // TDLY: trigger delay
+  // Front panel pots and CV jacks (braids_synth.c BP_COARSE..BP_META)
+  coarse: number;          // 0..1, 0.5 = 0: COARSE pot, +/-24 semitones
+  fine: number;            // 0..1, 0.5 = 0: FINE pot, +/-1 semitone
+  fmAmount: number;        // 0..1, 0.5 = 0: FM attenuverter
+  timbreAmount: number;    // 0..1, 0.5 = 0: MODULATION attenuverter on the TIMBRE jack
+  fmSource: number;        // index into BRAIDS_SOURCE_NAMES: what is patched into the FM jack
+  timbreSource: number;    // TIMBRE jack source
+  colorSource: number;     // COLOR jack source
+  lfoRate: number;         // 0..1: shared LFO source, 0.05 Hz * 2^(rate * 10)
+  modulationDepth: number; // 0..1: depth of every jack source
+  meta: number;            // META 0/1: FM jack selects the model
 }
 
-type SettingKey = Exclude<keyof BraidsConfig, 'model' | 'timbre' | 'color' | 'damp' | 'attack' | 'decay' | 'sustain' | 'release' | 'volume'>;
+/** What a CV jack carries (same sources as Elements). */
+export { ELEMENTS_SOURCE_NAMES as BRAIDS_SOURCE_NAMES } from '@/engine/elements/ElementsSynth';
+
+type SettingKey = Exclude<keyof BraidsConfig, 'model' | 'timbre' | 'color' | 'damp' | 'attack' | 'decay' | 'sustain' | 'release' | 'volume'
+  | 'coarse' | 'fine' | 'fmAmount' | 'timbreAmount' | 'fmSource' | 'timbreSource' | 'colorSource' | 'lfoRate' | 'modulationDepth' | 'meta'>;
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const OFF_ON = ['Off', 'On'];
@@ -108,8 +133,8 @@ const SCALE_NAMES = [
 
 /**
  * Upstream Braids settings with their value names (settings.cc). Single source for the knobs and the NKS map;
- * a setting with n names has n steps over 0..1. META, TSRC and BRIG are hardware-only (FM CV input, gate jack,
- * display) and are left out.
+ * a setting with n names has n steps over 0..1. META is the `meta` panel key; TSRC, BRIG, CAL and MARQ have no
+ * DEViLBOX counterpart (see thoughts/shared/research/braids-parameter-audit-2026-12-17.md).
  */
 export const BRAIDS_SETTINGS: { key: SettingKey; label: string; values: string[] }[] = [
   { key: 'bits', label: 'Bit Depth', values: ['2 bit', '3 bit', '4 bit', '6 bit', '8 bit', '12 bit', '16 bit'] },
@@ -162,6 +187,16 @@ export const DEFAULT_BRAIDS: BraidsConfig = {
   drift: 0,
   signature: 0,
   trigDelay: 1 / 6,
+  coarse: 0.5,
+  fine: 0.5,
+  fmAmount: 0.5,
+  timbreAmount: 0.5,
+  fmSource: 0,
+  timbreSource: 0,
+  colorSource: 0,
+  lfoRate: 0.5,
+  modulationDepth: 0.5,
+  meta: 0,
 };
 
 /** Index order = BraidsParam */
@@ -169,7 +204,37 @@ export const BRAIDS_CONFIG_KEYS: (keyof BraidsConfig)[] = [
   'model', 'timbre', 'color', 'damp', 'attack', 'decay', 'sustain', 'release', 'volume',
   'bits', 'rate', 'adAttack', 'adDecay', 'adFm', 'adTimbre', 'adColor', 'adVca',
   'pitchRange', 'octave', 'scale', 'root', 'flatten', 'drift', 'signature', 'trigDelay',
+  'coarse', 'fine', 'fmAmount', 'timbreAmount', 'fmSource', 'timbreSource', 'colorSource', 'lfoRate', 'modulationDepth', 'meta',
 ];
+
+/** The keys that hold an index, with their highest value; every other key is 0..1. */
+export const BRAIDS_STEPPED_MAX: Partial<Record<keyof BraidsConfig, number>> = {
+  model: BRAIDS_MODEL_NAMES.length - 1,
+  fmSource: 3,
+  timbreSource: 3,
+  colorSource: 3,
+  meta: 1,
+};
+
+/** Upstream 4-character display code per model (braids/settings.cc algo_values), BRAIDS_MODEL_NAMES order. */
+export const BRAIDS_MODEL_CODES = [
+  'PLUK', 'BOWD', 'BLOW', 'FLUT', 'BELL', 'DRUM', 'VOSM', 'VOWL', 'CHOR', 'WHSP',
+  'CSAW', '/\\-_', '//-_', 'FOLD', 'uuuu', 'SUB-', 'SUB/', 'SYN-', 'SYN/', '//x3', '-_x3', '/\\x3', 'SIx3', 'RING',
+  '////', '//uu', 'TOY*', 'ZLPF', 'ZPKF', 'ZBPF', 'ZHPF', 'VFOF', 'HARM', 'FM', 'FBFM', 'WTFM', 'KICK', 'CYMB', 'SNAR',
+  'WTBL', 'WMAP', 'WLIN', 'WTx4', 'NOIS', 'TWNQ', 'CLKN', 'CLOU', 'PRTC', 'QPSK', '????',
+];
+
+/** Coarse knob text: semitones from the played note. */
+export const braidsCoarseLabel = (v: number): string => {
+  const st = Math.round((v - 0.5) * 48);
+  return st > 0 ? `+${st} st` : `${st} st`;
+};
+
+/** Fine knob text: cents. */
+export const braidsFineLabel = (v: number): string => {
+  const ct = Math.round((v - 0.5) * 200);
+  return ct > 0 ? `+${ct} ct` : `${ct} ct`;
+};
 
 const toMidi = (frequency: number | string): number =>
   typeof frequency === 'string' ? noteToMidi(frequency) : Math.round(12 * Math.log2(frequency / 440) + 69);

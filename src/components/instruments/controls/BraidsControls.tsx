@@ -7,10 +7,12 @@ import React, { useRef, useEffect, useCallback } from 'react';
 import type { BraidsConfig } from '@/engine/braids/BraidsSynth';
 import {
   DEFAULT_BRAIDS, BRAIDS_MODEL_NAMES, BRAIDS_NUM_CANE, BRAIDS_NUM_LOOM, BRAIDS_SETTINGS, braidsSettingLabel,
+  BRAIDS_SOURCE_NAMES, braidsCoarseLabel, braidsFineLabel,
 } from '@/engine/braids/BraidsSynth';
 import { ParamSection } from '../shared/ParamSection';
 import { Knob } from '@components/controls/Knob';
 import { CustomSelect } from '@components/common/CustomSelect';
+import { Toggle } from '@components/controls/Toggle';
 
 export interface BraidsControlsProps {
   config: Partial<BraidsConfig>;
@@ -23,6 +25,12 @@ const MODEL_OPTIONS = [
   { label: 'Voices', options: BRAIDS_MODEL_NAMES.slice(BRAIDS_NUM_CANE, BRAIDS_NUM_LOOM).map((n, i) => modelOption(n, i + BRAIDS_NUM_CANE)) },
   { label: 'Oscillators', options: BRAIDS_MODEL_NAMES.slice(BRAIDS_NUM_LOOM).map((n, i) => modelOption(n, i + BRAIDS_NUM_LOOM)) },
 ];
+
+const SOURCE_OPTIONS = BRAIDS_SOURCE_NAMES.map((label, i) => ({ value: String(i), label }));
+const JACKS = [['fmSource', 'FM Jack'], ['timbreSource', 'Timbre Jack'], ['colorSource', 'Color Jack']] as const;
+const SELECT = 'bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs px-2 py-1';
+// Attenuverter: 0.5 is zero, the ends are full inverted / full positive.
+const fmtAmount = (v: number) => `${Math.round((v - 0.5) * 200)}%`;
 
 const fmtPct = (v: number) => `${Math.round(v * 100)}%`;
 
@@ -85,6 +93,29 @@ export const BraidsControls: React.FC<BraidsControlsProps> = ({ config, onChange
           {thirdLabel && knob('damp', thirdLabel)}
           {knob('volume', 'Volume')}
         </div>
+      </ParamSection>
+      <ParamSection title="Panel Pitch" className="break-inside-avoid mb-3">
+        <div className="flex flex-wrap gap-3">
+          <Knob value={merged.coarse} min={0} max={1} onChange={(v) => updateParam('coarse', v)} label="Coarse" paramKey="braids.coarse" formatValue={braidsCoarseLabel} />
+          <Knob value={merged.fine} min={0} max={1} onChange={(v) => updateParam('fine', v)} label="Fine" paramKey="braids.fine" formatValue={braidsFineLabel} />
+        </div>
+      </ParamSection>
+      <ParamSection title="Modulation" className="break-inside-avoid mb-3">
+        <div className="flex flex-wrap gap-3 mb-2">
+          <Knob value={merged.fmAmount} min={0} max={1} onChange={(v) => updateParam('fmAmount', v)} label="FM Amount" paramKey="braids.fmAmount" formatValue={fmtAmount} />
+          <Knob value={merged.timbreAmount} min={0} max={1} onChange={(v) => updateParam('timbreAmount', v)} label="Timbre Amount" paramKey="braids.timbreAmount" formatValue={fmtAmount} />
+          {knob('lfoRate', 'LFO Rate')}
+          {knob('modulationDepth', 'Modulation Depth')}
+        </div>
+        <div className="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1 mb-2 max-w-md text-[10px] font-mono text-text-secondary">
+          {JACKS.map(([key, label]) => (
+            <React.Fragment key={key}>
+              <span>{label}</span>
+              <CustomSelect value={String(Math.round(merged[key]))} onChange={(v) => updateParam(key, Number(v))} options={SOURCE_OPTIONS} className={SELECT} />
+            </React.Fragment>
+          ))}
+        </div>
+        <Toggle label="Meta Mode (FM Jack Selects Model)" value={merged.meta >= 0.5} onChange={(on) => updateParam('meta', on ? 1 : 0)} />
       </ParamSection>
       <ParamSection title="Envelope" className="break-inside-avoid mb-3">
         <div className="flex flex-wrap gap-3">
