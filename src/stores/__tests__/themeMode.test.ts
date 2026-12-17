@@ -4,7 +4,7 @@ import { CONTRAST_RULES, MUTED_CONTRAST, dividerReads } from '../themeContrast';
 import { hardcoreThemes, modernTheme, type Theme } from '../useThemeStore';
 import { formatThemeRegistry, pt23LookRegistry, resolveTheme, themeInMode } from '../formatTheme';
 import { linearToLab, parse } from '../instrumentCategoryColors';
-import { colorsInMode, edgeFadeColor, flipColor, flipLightness, isGreyPanel, isMidPanel, modeFlips } from '../themeMode';
+import { colorsInMode, edgeFade, flipColor, flipLightness, isGreyPanel, isMidPanel, modeFlips } from '../themeMode';
 
 /**
  * Dark and light variants of every theme (owner 2026-12-17): the generated
@@ -212,22 +212,42 @@ describe('mode derivation', () => {
   });
 });
 
-describe('pattern grid edge fade colour', () => {
-  it('fades a light grid to a shade darker than both grid and chrome, in every look and mode, and a dark grid to itself', () => {
+/** Relative luminance of `color` after the sRGB multiply blend with the grey `shade` (the overlay at full strength). */
+const shadedLuminance = (color: string, shade: string): number => {
+  const k = parseInt(shade.slice(1, 3), 16) / 255;
+  const [r, g, b] = parse(color).rgb.map((lin) => {
+    const v = (lin <= 0.0031308 ? 12.92 * lin : 1.055 * lin ** (1 / 2.4) - 0.055) * k;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const shadedL = (color: string, shade: string) => Math.cbrt(shadedLuminance(color, shade));
+
+describe('pattern grid edge fade', () => {
+  it('shades a light grid darker than both grid and chrome with text contrast kept, in every look and mode, and fades a dark grid to itself', () => {
     let lightGrids = 0;
     let darkGrids = 0;
     for (const theme of themes) {
       for (const mode of ['original', ...MODES] as const) {
-        const { trackerRowEven: grid, bg } = themeInMode(theme, mode).colors;
-        const fade = edgeFadeColor(grid, bg);
+        const { trackerRowEven: grid, bg, cellNote } = themeInMode(theme, mode).colors;
+        const fade = edgeFade(grid, bg);
         if (L(grid) < 0.3) {
           darkGrids++;
-          expect(fade, `${theme.name} ${mode}`).toBe(grid);
+          expect(fade, `${theme.name} ${mode}`).toEqual({ color: grid, blend: 'normal' });
         } else if (L(grid) > 0.5) {
           lightGrids++;
-          expect(L(fade), `${theme.name} ${mode}`).toBeLessThan(L(grid) - 0.05);
-          if (L(bg) > 0.5) expect(L(fade), `${theme.name} ${mode} chrome`).toBeLessThan(L(bg) - 0.05);
-          expect(L(fade), `${theme.name} ${mode} white`).toBeLessThan(0.9);
+          expect(fade.blend, `${theme.name} ${mode}`).toBe('multiply');
+          const edge = shadedL(grid, fade.color);
+          expect(edge, `${theme.name} ${mode}`).toBeLessThan(L(grid) - 0.05);
+          if (L(bg) > 0.5) expect(edge, `${theme.name} ${mode} chrome`).toBeLessThan(L(bg) - 0.05);
+          expect(edge, `${theme.name} ${mode} white`).toBeLessThan(0.9);
+          // Shadow, not fog: the note text keeps its luminance ratio to its row all the way to the edge (fog takes it to 1;
+          // the sRGB curve is no pure power, so a multiply moves it a little).
+          const ratio = (shade: string) => {
+            const [a, b] = [shadedLuminance(cellNote, shade), shadedLuminance(grid, shade)];
+            return Math.min(a, b) / Math.max(a, b);
+          };
+          expect(Math.abs(ratio(fade.color) - ratio('#ffffff')), `${theme.name} ${mode} contrast`).toBeLessThan(0.1);
         }
       }
     }
@@ -236,7 +256,7 @@ describe('pattern grid edge fade colour', () => {
   });
 
   it('keeps a light grid on dark chrome a shade of the grid, and passes a non-colour through', () => {
-    expect(L(edgeFadeColor('#ffffff', '#101010'))).toBeGreaterThan(0.8);
-    expect(edgeFadeColor('transparent', '#ffffff')).toBe('transparent');
+    expect(shadedL('#ffffff', edgeFade('#ffffff', '#101010').color)).toBeGreaterThan(0.6);
+    expect(edgeFade('transparent', '#ffffff')).toEqual({ color: 'transparent', blend: 'normal' });
   });
 });
