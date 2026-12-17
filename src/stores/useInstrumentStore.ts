@@ -483,6 +483,363 @@ const WASM_FORMAT_CONFIG_KEYS = new Set([
   'sonicArranger', 'hippelCoso', 'hippelSt', 'robHubbard', 'davidWhittaker', 'octamed', 'sidmon1', 'futurePlayer', 'steveTurner',
 ]);
 
+/** Result of routeEngineUpdate: 'done' = live engine handled it, no rebuild; 'continue' = engine updated live
+ *  but updateInstrument still runs its invalidation/replayer-sync step; null = no live route (rebuild or no-op). */
+type EngineRoute = 'done' | 'continue' | null;
+
+/**
+ * The per-synth live engine update, shared by updateInstrument and updateInstrumentRealtime so the two
+ * chains cannot drift apart (TR-909 and DrumMachine knobs were dead because only one chain had a branch).
+ * `inst` is the instrument with `updates` applied; `prev` is the instrument before them.
+ */
+function routeEngineUpdate(
+  engine: ReturnType<typeof getToneEngine>,
+  id: number,
+  inst: InstrumentConfig,
+  updates: DeepPartial<InstrumentConfig>,
+  prev: InstrumentConfig | undefined,
+): EngineRoute {
+  if ((inst.synthType === 'TB303' || inst.synthType === 'Buzz3o3' || inst.synthType === 'Buzz3o3DF') && inst.tb303 && updates.tb303) {
+    engine.updateTB303Parameters(id, inst.tb303);
+    return 'done'; // Handled
+  }
+  
+  if (inst.synthType === 'DubSiren' && inst.dubSiren && updates.dubSiren) {
+    engine.updateDubSirenParameters(id, inst.dubSiren);
+    return 'done'; // Handled
+  }
+
+  if (inst.synthType === 'SpaceLaser' && inst.spaceLaser && updates.spaceLaser) {
+    engine.updateSpaceLaserParameters(id, inst.spaceLaser);
+    return 'done'; // Handled
+  }
+
+  if (inst.synthType === 'V2' && inst.v2 && updates.v2) {
+    // V2 uses binary patches — applyConfig converts config→bytes→loadPatch.
+    // updateV2Parameters calls setParameter() which is a no-op for V2.
+    engine.updateComplexSynthParameters(id, inst.v2);
+    return 'done'; // Handled
+  }
+
+  // V2 Speech mode - uses applyConfig pattern
+  if ((inst.synthType === 'V2' || inst.synthType === 'V2Speech') && inst.v2Speech && updates.v2Speech) {
+    engine.updateComplexSynthParameters(id, inst.v2Speech);
+    return 'done'; // Handled
+  }
+
+  // SAM Speech synth - uses applyConfig pattern
+  if (inst.synthType === 'Sam' && inst.sam && updates.sam) {
+    engine.updateComplexSynthParameters(id, inst.sam);
+    return 'done'; // Handled
+  }
+
+  if (inst.synthType === 'Narrator' && inst.narrator && updates.narrator) {
+    engine.updateComplexSynthParameters(id, inst.narrator);
+    return 'done'; // Handled
+  }
+
+  if (inst.synthType === 'Synare' && inst.synare && updates.synare) {
+    engine.updateSynareParameters(id, inst.synare);
+    return 'done'; // Handled
+  }
+
+  if (inst.synthType === 'UpRoughSoftsynth' && inst.upRoughSoftsynth && updates.upRoughSoftsynth) {
+    engine.updateUpRoughSoftsynthParameters(id, inst.upRoughSoftsynth);
+    return 'done'; // Handled
+  }
+
+  if (inst.synthType === 'HarmonicSynth' && inst.harmonicSynth && updates.harmonicSynth) {
+    engine.updateHarmonicSynthParameters(id, inst.harmonicSynth);
+    return 'done'; // Handled
+  }
+
+  // Cinter4 — re-render the voice's PCM live when its 12 params change
+  // (applyConfig swaps the buffer into any held note). Sample fallback
+  // stays in sync via the store update above.
+  if (inst.synthType === 'Cinter4Synth' && updates.parameters) {
+    engine.updateComplexSynthParameters(id, inst);
+    return 'done'; // Handled
+  }
+
+  // Sonix — re-render the audition voice live when params change. Mirrors
+  // Cinter4 (also a mono Paula voice): updateComplexSynthParameters applyConfigs
+  // EVERY instance for this id (shared + all per-channel voices), so cached voices
+  // don't get stuck on old params. applyConfig also pushes to the live WASM song.
+  if (inst.synthType === 'SonixSynth' && updates.parameters) {
+    engine.updateComplexSynthParameters(id, inst);
+    return 'done'; // Handled
+  }
+
+  // Furnace instruments - re-encode and re-upload when parameters change
+  if (inst.synthType?.startsWith('Furnace') && inst.furnace && updates.furnace) {
+    engine.updateFurnaceInstrument(id, inst);
+    return 'done'; // Handled
+  }
+
+  if (inst.synthType.startsWith('Buzz') && inst.buzzmachine && updates.buzzmachine) {
+    engine.updateBuzzmachineParameters(id, inst.buzzmachine);
+    return 'done'; // Handled
+  }
+
+  if (inst.synthType === 'WAM' && inst.wam && updates.wam) {
+    engine.updateWAMParameters(id, inst.wam);
+    return 'done'; // Handled
+  }
+
+  // Demoscene WASM synths — use applyConfig pattern
+  if (inst.synthType === 'TunefishSynth' && inst.tunefish && updates.tunefish) {
+    engine.updateComplexSynthParameters(id, inst.tunefish);
+    return 'done'; // Handled
+  }
+
+  if (inst.synthType === 'OidosSynth' && inst.oidos && updates.oidos) {
+    engine.updateComplexSynthParameters(id, inst.oidos);
+    return 'done'; // Handled
+  }
+
+  if (inst.wavesabre && updates.wavesabre) {
+    // WaveSabre variants — extract the sub-config for the active variant
+    const variant = inst.wavesabre.slaughter ? inst.wavesabre.slaughter
+      : inst.wavesabre.falcon ? inst.wavesabre.falcon : null;
+    if (variant) {
+      engine.updateComplexSynthParameters(id, variant);
+      return 'done'; // Handled
+    }
+  }
+
+  // Retromulator WASM synths
+  if (inst.synthType === 'ReRebirth303' && inst.rebirth303 && updates.rebirth303) {
+    engine.updateComplexSynthParameters(id, inst.rebirth303);
+    return 'continue'; // Live, but updateInstrument still syncs the replayer
+  }
+  if (inst.synthType === 'ReRebirth808' && inst.rebirth808 && updates.rebirth808) {
+    engine.updateComplexSynthParameters(id, inst.rebirth808);
+    return 'continue'; // Live, but updateInstrument still syncs the replayer
+  }
+  if (inst.synthType === 'ReRebirth909' && inst.rebirth909 && updates.rebirth909) {
+    engine.updateComplexSynthParameters(id, inst.rebirth909);
+    return 'continue'; // Live, but updateInstrument still syncs the replayer
+  }
+  if (inst.synthType === 'OpenWurli' && inst.openWurli && updates.openWurli) {
+    engine.updateComplexSynthParameters(id, inst.openWurli);
+    return 'done'; // Handled
+  }
+
+  if (inst.synthType === 'OPL3' && inst.opl3 && updates.opl3) {
+    engine.updateComplexSynthParameters(id, inst.opl3);
+    return 'done'; // Handled
+  }
+
+  if (inst.synthType === 'DX7' && updates.dx7) {
+    const dx7Updates = updates.dx7 as Record<string, unknown>;
+    // Every DX7 instance of this instrument: the shared one plus one per tracker channel.
+    const dx7Synths = engine.instancesOf(id).filter((s) => !!(s as { loadSysex?: unknown })?.loadSysex) as unknown as DX7LiveSynth[];
+    for (const synth of dx7Synths) {
+      if (dx7Updates.vcedPreset && synth?.loadVcedPreset) {
+        synth.loadVcedPreset(dx7Updates.vcedPreset as string);
+      }
+      if (typeof dx7Updates.sysex === 'string' && synth?.loadVoiceSysex) {
+        synth.loadVoiceSysex(dx7SysexFromBase64(dx7Updates.sysex));
+      }
+      if (dx7Updates.vced && typeof dx7Updates.vced === 'object' && synth?.setVcedParam) {
+        // Only the keys that differ from the edits already sent: the editor hands back every edit made on this
+        // voice, and sending them all again per knob tick would be one parameter change per edited key.
+        const sent = (prev?.dx7 as { vced?: Record<string, number> } | undefined)?.vced ?? {};
+        for (const [paramStr, value] of Object.entries(dx7Updates.vced as Record<string, number>)) {
+          const paramNum = parseInt(paramStr, 10);
+          if (!isNaN(paramNum) && sent[paramStr] !== value) synth.setVcedParam(paramNum, Math.round(value));
+        }
+      }
+      if (dx7Updates.libraryBank && synth?.loadLibraryBank) {
+        synth.loadLibraryBank(dx7Updates.libraryBank as string, (dx7Updates.program as number) ?? 0);
+      } else if (dx7Updates.bank !== undefined && synth?.loadPatchBank) {
+        const manifest = synth.constructor.getPatchManifest?.();
+        const bankIdx = dx7Updates.bank as number;
+        const program = (dx7Updates.program as number) ?? 0;
+        if (manifest?.banks?.[bankIdx]) {
+          synth.loadPatchBank(manifest.banks[bankIdx].file, program);
+        }
+      } else if (dx7Updates.program !== undefined && synth?.selectVoice) {
+        synth.selectVoice(dx7Updates.program as number);
+      }
+    }
+    // NEVER invalidate DX7 — all changes go through SysEx, not synth recreation
+    return 'done'; // Handled
+  }
+
+  // Zynthian WASM synths — all use DevilboxSynth.applyConfig() pattern
+  const zynthianConfigMap: Record<string, string> = {
+    MdaEPiano: 'mdaEPiano', MdaJX10: 'mdaJX10', MdaDX10: 'mdaDX10', Braids: 'braids', Lace: 'lace', Tulle: 'tulle', Bass303: 'bass303', DfdAcid: 'dfdAcid', MiniTone303: 'miniTone303', Atek303: 'atek303', Chordism: 'chordism', Monk: 'monk', Fm1Amb: 'fm1amb', Fm1Dub: 'fm1dub', Dubplate: 'dubplate', KWasub: 'kwasub', LoafBreaker: 'loafbreaker',
+    Amsynth: 'amsynth', RaffoSynth: 'raffo', CalfMono: 'calfMono',
+    SetBfree: 'setbfree', SynthV1: 'synthv1', Monique: 'monique', VL1: 'vl1',
+    TalNoizeMaker: 'talNoizeMaker', Aeolus: 'aeolus', FluidSynth: 'fluidsynth',
+    Sfizz: 'sfizz', ZynAddSubFX: 'zynaddsubfx',
+  };
+  const zynthConfigKey = zynthianConfigMap[inst.synthType];
+  if (zynthConfigKey) {
+    // ZynAddSubFX XML presets require synth recreation (native XML loading)
+    if (zynthConfigKey === 'zynaddsubfx' && (updates as Record<string, unknown>).zynaddsubfxXmlPreset) {
+      engine.invalidateInstrument(id);
+      return 'done';
+    }
+    // Native patch presets — load on running synth if possible, else recreate
+    const nativePatchKeyMap: Record<string, string> = {
+      synthv1NativePatch: 'loadNativePreset',
+      calfMonoNativePatch: 'loadNativePreset',
+      talNativePatch: 'loadNativePreset',
+      raffoNativePatch: 'loadNativePreset',
+      setbfreeNativePatch: 'loadNativePreset',
+    };
+    for (const [patchKey, method] of Object.entries(nativePatchKeyMap)) {
+      const patchName = (updates as Record<string, unknown>)[patchKey] as string | undefined;
+      if (patchName) {
+        // Load on EVERY running instance: a per-channel native synth has one per tracker channel plus the
+        // shared keyboard one, and the one that sounds is not necessarily the first in the map.
+        let loaded = false;
+        for (const synth of engine.instancesOf(id) as unknown as Array<Record<string, unknown>>) {
+          const load = synth?.[method];
+          if (typeof load === 'function') {
+            console.log(`[InstrumentStore] Native patch: calling ${method}('${patchName}') on ${inst.synthType} id=${id}, isInitialized=${synth.isInitialized}`);
+            load.call(synth, patchName);
+            loaded = true;
+          }
+        }
+        if (!loaded) {
+          console.log(`[InstrumentStore] Native patch: synth not found for id=${id}, invalidating`);
+          engine.invalidateInstrument(id);
+        }
+        return 'done';
+      }
+    }
+    const synthConfig = (inst as unknown as Record<string, unknown>)[zynthConfigKey];
+    if (synthConfig && (updates as Record<string, unknown>)[zynthConfigKey]) {
+      engine.updateComplexSynthParameters(id, synthConfig);
+      return 'done'; // Handled
+    }
+  }
+
+  // TR-909 panel knobs: per-trigger params, handed to the running instrument (no recreation).
+  if (inst.synthType === 'TR909' && updates.tr909) {
+    engine.updateComplexSynthParameters(id, inst.tr909);
+    return 'done'; // Handled
+  }
+
+  // PinkTrombone speech synth — uses applyConfig pattern
+  if (inst.synthType === 'PinkTrombone' && inst.pinkTrombone && updates.pinkTrombone) {
+    engine.updateComplexSynthParameters(id, inst.pinkTrombone);
+    return 'done'; // Handled
+  }
+
+  // DECtalk speech synth — uses applyConfig pattern
+  if (inst.synthType === 'DECtalk' && inst.dectalk && updates.dectalk) {
+    engine.updateComplexSynthParameters(id, inst.dectalk);
+    return 'done'; // Handled
+  }
+
+  if (inst.synthType === 'HivelySynth' && inst.hively) {
+    const instrument = engine.getInstrument(id, inst);
+    const hively = instrument as unknown as { setInstrument?: (config: unknown) => Promise<unknown> } | null;
+    if (hively && typeof hively.setInstrument === 'function') {
+      hively.setInstrument(inst.hively).catch(() => {});
+    }
+    return 'done';
+  }
+
+  // WASM singleton engines (Hively, JamCracker, FC, etc.) run autonomously
+  // in their worklet — config changes are UI-only state (volume, phase, etc.)
+  // and must NOT trigger invalidateInstrument which would kill the audio.
+  const wasmSynthTypes = [
+    'JamCrackerSynth', 'MaxTraxSynth', 'FCSynth', 'SoundMonSynth', 'SidMonSynth',
+    'DigMugSynth', 'DeltaMusic1Synth', 'DeltaMusic2Synth', 'FredSynth', 'TFMXSynth',
+    'SonicArrangerSynth', 'HippelCoSoSynth', 'RobHubbardSynth', 'HippelStSynth', 'DavidWhittakerSynth',
+    'OctaMEDSynth', 'SidMon1Synth', 'MusicLineSynth', 'KlysSynth', 'JxsSynth', 'ProTrekkrSynth', 'FuturePlayerSynth', 'SteveTurnerSynth', 'JxsWasmSynth', 'DavidWhittakerWasmSynth', 'FutureComposerWasmSynth',
+  ];
+  if (wasmSynthTypes.includes(inst.synthType)) {
+    // A format-block edit (editor, MCP, undo) re-uploads that block to every running voice of this
+    // instrument; synths without updateConfig ignore it. shortcut: the editor's updateAmigaSynth also
+    // pushes, so an editor edit is uploaded twice; drop that push once every handleChange goes through here.
+    const upd = updates as Record<string, unknown>;
+    for (const key of Object.keys(upd)) {
+      const block = (inst as unknown as Record<string, unknown>)[key];
+      if (WASM_FORMAT_CONFIG_KEYS.has(key) && block) engine.updateNativeSynthConfig(id, block);
+    }
+    // ProTrekkr synth parameters: into the playing replayer (heard from the next note); a later
+    // Play and the export rebuild the module with them (ProTrekkrExporter writes instrument.parameters).
+    if (inst.synthType === 'ProTrekkrSynth' && upd.parameters && inst.parameters) {
+      const params = inst.parameters as Record<string, unknown>;
+      markInstrumentEdited();
+      void import('@engine/protrekkr/ProTrekkrEngine').then(({ ProTrekkrEngine }) => {
+        if (ProTrekkrEngine.hasInstance()) ProTrekkrEngine.getInstance().setInstrumentParams(id - 1, params);
+      });
+    }
+    return 'done'; // Handled — WASM engine runs independently, no invalidation needed
+  }
+
+  // Complex factory synths with applyConfig methods — update in-place
+  // to avoid killing active voices. applyConfig covers the most common
+  // real-time parameters (filter, envelope, osc levels, LFO rate).
+  const complexFactorySynths = [
+    'SuperSaw', 'Organ', 'ChipSynth', 'PWMSynth',
+    'StringMachine', 'FormantSynth', 'WobbleBass',
+  ];
+  if (complexFactorySynths.includes(inst.synthType)) {
+    const configKey = inst.synthType === 'WobbleBass' ? 'wobbleBass'
+      : inst.synthType === 'SuperSaw' ? 'superSaw'
+      : inst.synthType === 'FormantSynth' ? 'formantSynth'
+      : inst.synthType === 'StringMachine' ? 'stringMachine'
+      : inst.synthType === 'PWMSynth' ? 'pwmSynth'
+      : inst.synthType === 'ChipSynth' ? 'chipSynth'
+      : inst.synthType === 'Organ' ? 'organ'
+      : null;
+    const synthConfig = configKey ? (inst as unknown as Record<string, unknown>)[configKey] : null;
+    if (synthConfig) {
+      engine.updateComplexSynthParameters(id, synthConfig);
+      return 'done'; // Handled — no invalidation needed
+    }
+  }
+
+  // Standard Tone.js synths: update in-place instead of recreating
+  const toneJsSynthTypes = ['Synth', 'FMSynth', 'ToneAM', 'MonoSynth', 'DuoSynth', 'PluckSynth',
+    'MembraneSynth', 'MetalSynth', 'NoiseSynth'];
+  if (toneJsSynthTypes.includes(inst.synthType) &&
+      touchesToneVoice(updates)) {
+    engine.updateToneJsSynthInPlace(id, inst);
+    return 'done'; // Handled — no invalidation needed
+  }
+  // SuperCollider: a param-value change goes to every running node (set() also updates the voice's config);
+  // a new SynthDef, source or param list still rebuilds through invalidation.
+  if (inst.synthType === 'SuperCollider' && inst.superCollider && prev?.superCollider && updates.superCollider) {
+    const next = inst.superCollider;
+    const old = prev.superCollider;
+    const sameDef = next.synthDefName === old.synthDefName && next.source === old.source && next.binary === old.binary
+      && next.params.length === old.params.length && next.params.every((p, i) => p.name === old.params[i]?.name);
+    if (sameDef) {
+      for (const synth of engine.instancesOf(id) as unknown as Array<{ set?: (param: string, value: number) => void }>) {
+        next.params.forEach((p, i) => { if (p.value !== old.params[i].value) synth?.set?.(p.name, p.value); });
+      }
+      return 'done';
+    }
+  }
+
+  return null;
+}
+
+/** Edits that updateInstrumentRealtime hands to updateInstrument because only it does their work:
+ *  sample-edit propagation, native preset preprocessing, and XML preset rebuild. */
+const REALTIME_FORWARD_KEYS = [
+  'sample', 'zynaddsubfxXmlPreset',
+  'synthv1NativePatch', 'calfMonoNativePatch', 'talNativePatch', 'raffoNativePatch', 'setbfreeNativePatch',
+];
+/** Edits whose synth is rebuilt from the config (invalidateInstrument) when routeEngineUpdate has no live route:
+ *  realtime edits with them go through updateInstrument. The generic voice blocks cover Sampler, Player,
+ *  PolySynth and the other non-Tone.js synths. Not mame, gtUltra or parameters: those panels push to the
+ *  running synth themselves, and a rebuild per knob tick would cut the sound. */
+const REALTIME_REBUILD_KEYS = [
+  'drumMachine', 'polySynth', 'wavetable', 'granular', 'superCollider',
+  'oscillator', 'envelope', 'filter', 'filterEnvelope', 'pitchEnvelope',
+];
+
+
 /** A GT Ultra instrument added to the list goes into the shared SID engine once, here (GTUltraSynth never pushes). */
 function pushNewGTUltraInstrument(inst: InstrumentConfig | undefined): void {
   if (inst?.synthType !== 'GTUltraSynth' || !inst.gtUltra || inst.id < 1 || inst.id > 63) return;
@@ -778,340 +1135,8 @@ export const useInstrumentStore = create<InstrumentStore>()(
               if (otherKeys.length === 0) return; // Handled
             }
 
-            if ((updatedInstrument.synthType === 'TB303' || updatedInstrument.synthType === 'Buzz3o3' || updatedInstrument.synthType === 'Buzz3o3DF') && updatedInstrument.tb303 && updates.tb303) {
-              engine.updateTB303Parameters(id, updatedInstrument.tb303);
-              return; // Handled
-            }
-            
-            if (updatedInstrument.synthType === 'DubSiren' && updatedInstrument.dubSiren && updates.dubSiren) {
-              engine.updateDubSirenParameters(id, updatedInstrument.dubSiren);
-              return; // Handled
-            }
-
-            if (updatedInstrument.synthType === 'SpaceLaser' && updatedInstrument.spaceLaser && updates.spaceLaser) {
-              engine.updateSpaceLaserParameters(id, updatedInstrument.spaceLaser);
-              return; // Handled
-            }
-
-            if (updatedInstrument.synthType === 'V2' && updatedInstrument.v2 && updates.v2) {
-              // V2 uses binary patches — applyConfig converts config→bytes→loadPatch.
-              // updateV2Parameters calls setParameter() which is a no-op for V2.
-              engine.updateComplexSynthParameters(id, updatedInstrument.v2);
-              return; // Handled
-            }
-
-            // V2 Speech mode - uses applyConfig pattern
-            if ((updatedInstrument.synthType === 'V2' || updatedInstrument.synthType === 'V2Speech') && updatedInstrument.v2Speech && updates.v2Speech) {
-              engine.updateComplexSynthParameters(id, updatedInstrument.v2Speech);
-              return; // Handled
-            }
-
-            // SAM Speech synth - uses applyConfig pattern
-            if (updatedInstrument.synthType === 'Sam' && updatedInstrument.sam && updates.sam) {
-              engine.updateComplexSynthParameters(id, updatedInstrument.sam);
-              return; // Handled
-            }
-
-            if (updatedInstrument.synthType === 'Narrator' && updatedInstrument.narrator && updates.narrator) {
-              engine.updateComplexSynthParameters(id, updatedInstrument.narrator);
-              return; // Handled
-            }
-
-            if (updatedInstrument.synthType === 'Synare' && updatedInstrument.synare && updates.synare) {
-              engine.updateSynareParameters(id, updatedInstrument.synare);
-              return; // Handled
-            }
-
-            if (updatedInstrument.synthType === 'UpRoughSoftsynth' && updatedInstrument.upRoughSoftsynth && updates.upRoughSoftsynth) {
-              engine.updateUpRoughSoftsynthParameters(id, updatedInstrument.upRoughSoftsynth);
-              return; // Handled
-            }
-
-            if (updatedInstrument.synthType === 'HarmonicSynth' && updatedInstrument.harmonicSynth && updates.harmonicSynth) {
-              engine.updateHarmonicSynthParameters(id, updatedInstrument.harmonicSynth);
-              return; // Handled
-            }
-
-            // Cinter4 — re-render the voice's PCM live when its 12 params change
-            // (applyConfig swaps the buffer into any held note). Sample fallback
-            // stays in sync via the store update above.
-            if (updatedInstrument.synthType === 'Cinter4Synth' && updates.parameters) {
-              engine.updateComplexSynthParameters(id, updatedInstrument);
-              return; // Handled
-            }
-
-            // Sonix — re-render the audition voice live when params change. Mirrors
-            // Cinter4 (also a mono Paula voice): updateComplexSynthParameters applyConfigs
-            // EVERY instance for this id (shared + all per-channel voices), so cached voices
-            // don't get stuck on old params. applyConfig also pushes to the live WASM song.
-            if (updatedInstrument.synthType === 'SonixSynth' && updates.parameters) {
-              engine.updateComplexSynthParameters(id, updatedInstrument);
-              return; // Handled
-            }
-
-            // Furnace instruments - re-encode and re-upload when parameters change
-            if (updatedInstrument.synthType?.startsWith('Furnace') && updatedInstrument.furnace && updates.furnace) {
-              engine.updateFurnaceInstrument(id, updatedInstrument);
-              return; // Handled
-            }
-
-            if (updatedInstrument.synthType === 'Buzz3o3' && updatedInstrument.tb303 && updates.tb303) {
-              // Sync TB303 config back to Buzz parameters
-              const tb303 = updatedInstrument.tb303;
-              const currentBuzz = updatedInstrument.buzzmachine || { machineType: 'OomekAggressor', parameters: {} };
-              const newParams = { ...currentBuzz.parameters };
-              
-              // Mapping (same as UnifiedInstrumentEditor)
-              newParams[0] = tb303.oscillator.type === 'square' ? 1 : 0;
-              newParams[1] = Math.round((Math.log2(tb303.filter.cutoff / 200) / Math.log2(5000 / 200)) * 240);
-              newParams[2] = Math.round((tb303.filter.resonance / 100) * 128);
-              newParams[3] = Math.round((tb303.filterEnvelope.envMod / 100) * 128);
-              newParams[4] = Math.round((Math.log2(tb303.filterEnvelope.decay / 30) / Math.log2(3000 / 30)) * 128);
-              newParams[5] = Math.round((tb303.accent.amount / 100) * 128);
-              newParams[6] = Math.round((tb303.tuning || 0) + 100);
-
-              // Update store with synced parameters
-              set((state) => {
-                const inst = state.instruments.find(i => i.id === id);
-                if (inst) inst.buzzmachine = { ...currentBuzz, parameters: newParams };
-              });
-
-              // Apply to engine
-              engine.updateBuzzmachineParameters(id, { ...currentBuzz, parameters: newParams });
-              return; // Handled
-            }
-
-            if (updatedInstrument.synthType.startsWith('Buzz') && updatedInstrument.buzzmachine && updates.buzzmachine) {
-              engine.updateBuzzmachineParameters(id, updatedInstrument.buzzmachine);
-              return; // Handled
-            }
-
-            if ((updatedInstrument.synthType === 'Furnace' || updatedInstrument.synthType.startsWith('Furnace')) && updatedInstrument.furnace && updates.furnace) {
-              engine.updateFurnaceParameters(id, updatedInstrument.furnace);
-              return; // Handled
-            }
-
-            if (updatedInstrument.synthType === 'WAM' && updatedInstrument.wam && updates.wam) {
-              engine.updateWAMParameters(id, updatedInstrument.wam);
-              return; // Handled
-            }
-
-            // Demoscene WASM synths — use applyConfig pattern
-            if (updatedInstrument.synthType === 'TunefishSynth' && updatedInstrument.tunefish && updates.tunefish) {
-              engine.updateComplexSynthParameters(id, updatedInstrument.tunefish);
-              return; // Handled
-            }
-
-            if (updatedInstrument.synthType === 'OidosSynth' && updatedInstrument.oidos && updates.oidos) {
-              engine.updateComplexSynthParameters(id, updatedInstrument.oidos);
-              return; // Handled
-            }
-
-            if (updatedInstrument.wavesabre && updates.wavesabre) {
-              // WaveSabre variants — extract the sub-config for the active variant
-              const variant = updatedInstrument.wavesabre.slaughter ? updatedInstrument.wavesabre.slaughter
-                : updatedInstrument.wavesabre.falcon ? updatedInstrument.wavesabre.falcon : null;
-              if (variant) {
-                engine.updateComplexSynthParameters(id, variant);
-                return; // Handled
-              }
-            }
-
-            // Retromulator WASM synths
-            if (updatedInstrument.synthType === 'ReRebirth303' && updatedInstrument.rebirth303 && updates.rebirth303) {
-              engine.updateComplexSynthParameters(id, updatedInstrument.rebirth303);
-            }
-            if (updatedInstrument.synthType === 'ReRebirth808' && updatedInstrument.rebirth808 && updates.rebirth808) {
-              engine.updateComplexSynthParameters(id, updatedInstrument.rebirth808);
-            }
-            if (updatedInstrument.synthType === 'ReRebirth909' && updatedInstrument.rebirth909 && updates.rebirth909) {
-              engine.updateComplexSynthParameters(id, updatedInstrument.rebirth909);
-            }
-            if (updatedInstrument.synthType === 'OpenWurli' && updatedInstrument.openWurli && updates.openWurli) {
-              engine.updateComplexSynthParameters(id, updatedInstrument.openWurli);
-              return; // Handled
-            }
-
-            if (updatedInstrument.synthType === 'OPL3' && updatedInstrument.opl3 && updates.opl3) {
-              engine.updateComplexSynthParameters(id, updatedInstrument.opl3);
-              return; // Handled
-            }
-
-            if (updatedInstrument.synthType === 'DX7' && updates.dx7) {
-              const dx7Updates = updates.dx7 as Record<string, unknown>;
-              // Every DX7 instance of this instrument: the shared one plus one per tracker channel.
-              const dx7Synths = engine.instancesOf(id).filter((s) => !!(s as { loadSysex?: unknown })?.loadSysex) as unknown as DX7LiveSynth[];
-              for (const synth of dx7Synths) {
-                if (dx7Updates.vcedPreset && synth?.loadVcedPreset) {
-                  synth.loadVcedPreset(dx7Updates.vcedPreset as string);
-                }
-                if (typeof dx7Updates.sysex === 'string' && synth?.loadVoiceSysex) {
-                  synth.loadVoiceSysex(dx7SysexFromBase64(dx7Updates.sysex));
-                }
-                if (dx7Updates.vced && typeof dx7Updates.vced === 'object' && synth?.setVcedParam) {
-                  // Only the keys that differ from the edits already sent: the editor hands back every edit made on this
-                  // voice, and sending them all again per knob tick would be one parameter change per edited key.
-                  const sent = (currentInstrument?.dx7 as { vced?: Record<string, number> } | undefined)?.vced ?? {};
-                  for (const [paramStr, value] of Object.entries(dx7Updates.vced as Record<string, number>)) {
-                    const paramNum = parseInt(paramStr, 10);
-                    if (!isNaN(paramNum) && sent[paramStr] !== value) synth.setVcedParam(paramNum, Math.round(value));
-                  }
-                }
-                if (dx7Updates.libraryBank && synth?.loadLibraryBank) {
-                  synth.loadLibraryBank(dx7Updates.libraryBank as string, (dx7Updates.program as number) ?? 0);
-                } else if (dx7Updates.bank !== undefined && synth?.loadPatchBank) {
-                  const manifest = synth.constructor.getPatchManifest?.();
-                  const bankIdx = dx7Updates.bank as number;
-                  const program = (dx7Updates.program as number) ?? 0;
-                  if (manifest?.banks?.[bankIdx]) {
-                    synth.loadPatchBank(manifest.banks[bankIdx].file, program);
-                  }
-                } else if (dx7Updates.program !== undefined && synth?.selectVoice) {
-                  synth.selectVoice(dx7Updates.program as number);
-                }
-              }
-              // NEVER invalidate DX7 — all changes go through SysEx, not synth recreation
-              return; // Handled
-            }
-
-            // Zynthian WASM synths — all use DevilboxSynth.applyConfig() pattern
-            const zynthianConfigMap: Record<string, string> = {
-              MdaEPiano: 'mdaEPiano', MdaJX10: 'mdaJX10', MdaDX10: 'mdaDX10', Braids: 'braids', Lace: 'lace', Tulle: 'tulle', Bass303: 'bass303', DfdAcid: 'dfdAcid', MiniTone303: 'miniTone303', Atek303: 'atek303', Chordism: 'chordism', Monk: 'monk', Fm1Amb: 'fm1amb', Fm1Dub: 'fm1dub', Dubplate: 'dubplate', KWasub: 'kwasub', LoafBreaker: 'loafbreaker',
-              Amsynth: 'amsynth', RaffoSynth: 'raffo', CalfMono: 'calfMono',
-              SetBfree: 'setbfree', SynthV1: 'synthv1', Monique: 'monique', VL1: 'vl1',
-              TalNoizeMaker: 'talNoizeMaker', Aeolus: 'aeolus', FluidSynth: 'fluidsynth',
-              Sfizz: 'sfizz', ZynAddSubFX: 'zynaddsubfx',
-            };
-            const zynthConfigKey = zynthianConfigMap[updatedInstrument.synthType];
-            if (zynthConfigKey) {
-              // ZynAddSubFX XML presets require synth recreation (native XML loading)
-              if (zynthConfigKey === 'zynaddsubfx' && (updates as any).zynaddsubfxXmlPreset) {
-                engine.invalidateInstrument(id);
-                return;
-              }
-              // Native patch presets — load on running synth if possible, else recreate
-              const nativePatchKeyMap: Record<string, string> = {
-                synthv1NativePatch: 'loadNativePreset',
-                calfMonoNativePatch: 'loadNativePreset',
-                talNativePatch: 'loadNativePreset',
-                raffoNativePatch: 'loadNativePreset',
-                setbfreeNativePatch: 'loadNativePreset',
-              };
-              for (const [patchKey, method] of Object.entries(nativePatchKeyMap)) {
-                const patchName = (updates as any)[patchKey];
-                if (patchName) {
-                  // Load on EVERY running instance: a per-channel native synth has one per tracker channel plus the
-                  // shared keyboard one, and the one that sounds is not necessarily the first in the map.
-                  let loaded = false;
-                  for (const synth of engine.instancesOf(id) as unknown as Array<Record<string, unknown>>) {
-                    const load = synth?.[method];
-                    if (typeof load === 'function') {
-                      console.log(`[InstrumentStore] Native patch: calling ${method}('${patchName}') on ${updatedInstrument.synthType} id=${id}, isInitialized=${synth.isInitialized}`);
-                      load.call(synth, patchName);
-                      loaded = true;
-                    }
-                  }
-                  if (!loaded) {
-                    console.log(`[InstrumentStore] Native patch: synth not found for id=${id}, invalidating`);
-                    engine.invalidateInstrument(id);
-                  }
-                  return;
-                }
-              }
-              const synthConfig = (updatedInstrument as any)[zynthConfigKey];
-              if (synthConfig && (updates as any)[zynthConfigKey]) {
-                engine.updateComplexSynthParameters(id, synthConfig);
-                return; // Handled
-              }
-            }
-
-            // TR-909 panel knobs: per-trigger params, handed to the running instrument (no recreation).
-            if (updatedInstrument.synthType === 'TR909' && updates.tr909) {
-              engine.updateComplexSynthParameters(id, updatedInstrument.tr909);
-              return; // Handled
-            }
-
-            // PinkTrombone speech synth — uses applyConfig pattern
-            if (updatedInstrument.synthType === 'PinkTrombone' && updatedInstrument.pinkTrombone && updates.pinkTrombone) {
-              engine.updateComplexSynthParameters(id, updatedInstrument.pinkTrombone);
-              return; // Handled
-            }
-
-            // DECtalk speech synth — uses applyConfig pattern
-            if (updatedInstrument.synthType === 'DECtalk' && updatedInstrument.dectalk && updates.dectalk) {
-              engine.updateComplexSynthParameters(id, updatedInstrument.dectalk);
-              return; // Handled
-            }
-
-            if (updatedInstrument.synthType === 'HivelySynth' && updatedInstrument.hively) {
-              const instrument = engine.getInstrument(id, updatedInstrument);
-              if (instrument && typeof (instrument as any).setInstrument === 'function') {
-                (instrument as any).setInstrument(updatedInstrument.hively).catch(() => {});
-              }
-              return;
-            }
-
-            // WASM singleton engines (Hively, JamCracker, FC, etc.) run autonomously
-            // in their worklet — config changes are UI-only state (volume, phase, etc.)
-            // and must NOT trigger invalidateInstrument which would kill the audio.
-            const wasmSynthTypes = [
-              'JamCrackerSynth', 'MaxTraxSynth', 'FCSynth', 'SoundMonSynth', 'SidMonSynth',
-              'DigMugSynth', 'DeltaMusic1Synth', 'DeltaMusic2Synth', 'FredSynth', 'TFMXSynth',
-              'SonicArrangerSynth', 'HippelCoSoSynth', 'RobHubbardSynth', 'HippelStSynth', 'DavidWhittakerSynth',
-              'OctaMEDSynth', 'SidMon1Synth', 'MusicLineSynth', 'KlysSynth', 'JxsSynth', 'ProTrekkrSynth', 'FuturePlayerSynth', 'SteveTurnerSynth', 'JxsWasmSynth', 'DavidWhittakerWasmSynth', 'FutureComposerWasmSynth',
-            ];
-            if (wasmSynthTypes.includes(updatedInstrument.synthType)) {
-              // A format-block edit (editor, MCP, undo) re-uploads that block to every running voice of this
-              // instrument; synths without updateConfig ignore it. shortcut: the editor's updateAmigaSynth also
-              // pushes, so an editor edit is uploaded twice; drop that push once every handleChange goes through here.
-              const upd = updates as Record<string, unknown>;
-              for (const key of Object.keys(upd)) {
-                const block = (updatedInstrument as unknown as Record<string, unknown>)[key];
-                if (WASM_FORMAT_CONFIG_KEYS.has(key) && block) engine.updateNativeSynthConfig(id, block);
-              }
-              // ProTrekkr synth parameters: into the playing replayer (heard from the next note); a later
-              // Play and the export rebuild the module with them (ProTrekkrExporter writes instrument.parameters).
-              if (updatedInstrument.synthType === 'ProTrekkrSynth' && upd.parameters && updatedInstrument.parameters) {
-                const params = updatedInstrument.parameters as Record<string, unknown>;
-                markInstrumentEdited();
-                void import('@engine/protrekkr/ProTrekkrEngine').then(({ ProTrekkrEngine }) => {
-                  if (ProTrekkrEngine.hasInstance()) ProTrekkrEngine.getInstance().setInstrumentParams(id - 1, params);
-                });
-              }
-              return; // Handled — WASM engine runs independently, no invalidation needed
-            }
-
-            // Complex factory synths with applyConfig methods — update in-place
-            // to avoid killing active voices. applyConfig covers the most common
-            // real-time parameters (filter, envelope, osc levels, LFO rate).
-            const complexFactorySynths = [
-              'SuperSaw', 'Organ', 'ChipSynth', 'PWMSynth',
-              'StringMachine', 'FormantSynth', 'WobbleBass',
-            ];
-            if (complexFactorySynths.includes(updatedInstrument.synthType)) {
-              const configKey = updatedInstrument.synthType === 'WobbleBass' ? 'wobbleBass'
-                : updatedInstrument.synthType === 'SuperSaw' ? 'superSaw'
-                : updatedInstrument.synthType === 'FormantSynth' ? 'formantSynth'
-                : updatedInstrument.synthType === 'StringMachine' ? 'stringMachine'
-                : updatedInstrument.synthType === 'PWMSynth' ? 'pwmSynth'
-                : updatedInstrument.synthType === 'ChipSynth' ? 'chipSynth'
-                : updatedInstrument.synthType === 'Organ' ? 'organ'
-                : null;
-              const synthConfig = configKey ? (updatedInstrument as any)[configKey] : null;
-              if (synthConfig) {
-                engine.updateComplexSynthParameters(id, synthConfig);
-                return; // Handled — no invalidation needed
-              }
-            }
-
-            // Standard Tone.js synths: update in-place instead of recreating
-            const toneJsSynthTypes = ['Synth', 'FMSynth', 'ToneAM', 'MonoSynth', 'DuoSynth', 'PluckSynth',
-              'MembraneSynth', 'MetalSynth', 'NoiseSynth'];
-            if (toneJsSynthTypes.includes(updatedInstrument.synthType) &&
-                touchesToneVoice(updates)) {
-              engine.updateToneJsSynthInPlace(id, updatedInstrument);
-              return; // Handled — no invalidation needed
-            }
+            const route = routeEngineUpdate(engine, id, updatedInstrument, updates, currentInstrument);
+            if (route === 'done') return; // Handled
           }
         } catch (error) {
           // Fall through to full invalidation if update failed or was skipped
@@ -1176,25 +1201,9 @@ export const useInstrumentStore = create<InstrumentStore>()(
       const current = get().instruments.find((inst) => inst.id === id);
       if (!current) return;
       if (updates.name && updates.name !== current.name) updates = { ...updates, name: capName(updates.name) };
-      // A sample edit (loop on, loop moved, data replaced) is no knob drag: the engine's Players and
-      // the song players only hear it through updateInstrument's sample-edit path. The instrument
-      // editor sends every edit here, so without this a loop set in the sample editor stayed silent.
-      if (updates.sample) {
-        batch.flush();
-        get().updateInstrument(id, updates);
-        return;
-      }
-      // ProTrekkr synth parameters reach the playing replayer only through updateInstrument's push
-      // (setInstrumentParams); the tracker knob panel sends every edit here, so without this the
-      // store changed and the sound did not.
-      if (current.synthType === 'ProTrekkrSynth' && updates.parameters) {
-        batch.flush();
-        get().updateInstrument(id, updates);
-        return;
-      }
-      // DrumMachine (808/909 Tone.js kit) is rebuilt from drumMachine on every change; only
-      // updateInstrument invalidates it, so knobs sent here alone changed the store, not the sound.
-      if (current.synthType === 'DrumMachine' && updates.drumMachine) {
+      // A sample edit, a native preset or an XML preset is no knob drag: only updateInstrument does
+      // its work (sample-edit propagation, preset preprocessing, rebuild).
+      if (REALTIME_FORWARD_KEYS.some((k) => k in updates)) {
         batch.flush();
         get().updateInstrument(id, updates);
         return;
@@ -1233,139 +1242,16 @@ export const useInstrumentStore = create<InstrumentStore>()(
           }
         }
 
-        // TB303 / Buzz3o3
-        if ((mergedInst.synthType === 'TB303' || mergedInst.synthType === 'Buzz3o3' || mergedInst.synthType === 'Buzz3o3DF') && mergedInst.tb303 && updates.tb303) {
-          engine.updateTB303Parameters(id, mergedInst.tb303);
-        }
-        // DubSiren
-        else if (mergedInst.synthType === 'DubSiren' && mergedInst.dubSiren && updates.dubSiren) {
-          engine.updateDubSirenParameters(id, mergedInst.dubSiren);
-        }
-        // SpaceLaser
-        else if (mergedInst.synthType === 'SpaceLaser' && mergedInst.spaceLaser && updates.spaceLaser) {
-          engine.updateSpaceLaserParameters(id, mergedInst.spaceLaser);
-        }
-        // V2
-        else if (mergedInst.synthType === 'V2' && mergedInst.v2 && updates.v2) {
-          engine.updateComplexSynthParameters(id, mergedInst.v2);
-        }
-        // V2Speech
-        else if ((mergedInst.synthType === 'V2' || mergedInst.synthType === 'V2Speech') && mergedInst.v2Speech && updates.v2Speech) {
-          engine.updateComplexSynthParameters(id, mergedInst.v2Speech);
-        }
-        // Sam
-        else if (mergedInst.synthType === 'Sam' && mergedInst.sam && updates.sam) {
-          engine.updateComplexSynthParameters(id, mergedInst.sam);
-        }
-        else if (mergedInst.synthType === 'Narrator' && mergedInst.narrator && updates.narrator) {
-          engine.updateComplexSynthParameters(id, mergedInst.narrator);
-        }
-        // Synare
-        else if (mergedInst.synthType === 'Synare' && mergedInst.synare && updates.synare) {
-          engine.updateSynareParameters(id, mergedInst.synare);
-        }
-        // UpRoughSoftsynth
-        else if (mergedInst.synthType === 'UpRoughSoftsynth' && mergedInst.upRoughSoftsynth && updates.upRoughSoftsynth) {
-          engine.updateUpRoughSoftsynthParameters(id, mergedInst.upRoughSoftsynth);
-        }
-        // HarmonicSynth
-        else if (mergedInst.synthType === 'HarmonicSynth' && mergedInst.harmonicSynth && updates.harmonicSynth) {
-          engine.updateHarmonicSynthParameters(id, mergedInst.harmonicSynth);
-        }
-        // Cinter4 — re-render the voice's PCM when the 12 params change (preset
-        // load or knob). Cinter params live in `parameters`, not a sub-config,
-        // so this is keyed off updates.parameters. applyConfig re-renders the
-        // buffer (and swaps it into a held looping note).
-        else if (mergedInst.synthType === 'Cinter4Synth' && updates.parameters) {
-          engine.updateComplexSynthParameters(id, mergedInst);
-        }
-        // Sonix — same as Cinter4: re-render the audition voice (all instances) live.
-        else if (mergedInst.synthType === 'SonixSynth' && updates.parameters) {
-          engine.updateComplexSynthParameters(id, mergedInst);
-        }
-        // Furnace
-        else if (mergedInst.synthType?.startsWith('Furnace') && mergedInst.furnace && updates.furnace) {
-          engine.updateFurnaceInstrument(id, mergedInst);
-        }
-        // Buzzmachine
-        else if (mergedInst.synthType?.startsWith('Buzz') && mergedInst.buzzmachine && updates.buzzmachine) {
-          engine.updateBuzzmachineParameters(id, mergedInst.buzzmachine);
-        }
-        // WAM
-        else if (mergedInst.synthType === 'WAM' && mergedInst.wam && updates.wam) {
-          engine.updateWAMParameters(id, mergedInst.wam);
-        }
-        // Demoscene WASM synths
-        else if (mergedInst.synthType === 'TunefishSynth' && mergedInst.tunefish && updates.tunefish) {
-          engine.updateComplexSynthParameters(id, mergedInst.tunefish);
-        }
-        else if (mergedInst.synthType === 'OidosSynth' && mergedInst.oidos && updates.oidos) {
-          engine.updateComplexSynthParameters(id, mergedInst.oidos);
-        }
-        else if (mergedInst.wavesabre && updates.wavesabre) {
-          const variant = mergedInst.wavesabre.slaughter ? mergedInst.wavesabre.slaughter
-            : mergedInst.wavesabre.falcon ? mergedInst.wavesabre.falcon : null;
-          if (variant) engine.updateComplexSynthParameters(id, variant);
-        }
-        // TR-909 panel knobs: per-trigger params, handed to the running kit (same as updateInstrument).
-        else if (mergedInst.synthType === 'TR909' && updates.tr909) {
-          engine.updateComplexSynthParameters(id, mergedInst.tr909);
-        }
-        // Retromulator
-        else if (mergedInst.synthType === 'ReRebirth303' && mergedInst.rebirth303 && updates.rebirth303) {
-          engine.updateComplexSynthParameters(id, mergedInst.rebirth303);
-        }
-        else if (mergedInst.synthType === 'ReRebirth808' && mergedInst.rebirth808 && updates.rebirth808) {
-          engine.updateComplexSynthParameters(id, mergedInst.rebirth808);
-        }
-        else if (mergedInst.synthType === 'ReRebirth909' && mergedInst.rebirth909 && updates.rebirth909) {
-          engine.updateComplexSynthParameters(id, mergedInst.rebirth909);
-        }
-        else if (mergedInst.synthType === 'OpenWurli' && mergedInst.openWurli && updates.openWurli) {
-          engine.updateComplexSynthParameters(id, mergedInst.openWurli);
-        }
-        else if (mergedInst.synthType === 'OPL3' && mergedInst.opl3 && updates.opl3) {
-          engine.updateComplexSynthParameters(id, mergedInst.opl3);
-        }
-        // Zynthian synths
-        else {
-          const zynthianConfigMap: Record<string, string> = {
-            MdaEPiano: 'mdaEPiano', MdaJX10: 'mdaJX10', MdaDX10: 'mdaDX10', Braids: 'braids', Lace: 'lace', Tulle: 'tulle', Bass303: 'bass303', DfdAcid: 'dfdAcid', MiniTone303: 'miniTone303', Atek303: 'atek303', Chordism: 'chordism', Monk: 'monk', Fm1Amb: 'fm1amb', Fm1Dub: 'fm1dub', Dubplate: 'dubplate', KWasub: 'kwasub', LoafBreaker: 'loafbreaker',
-            Amsynth: 'amsynth', RaffoSynth: 'raffo', CalfMono: 'calfMono',
-            SetBfree: 'setbfree', SynthV1: 'synthv1', Monique: 'monique', VL1: 'vl1',
-            TalNoizeMaker: 'talNoizeMaker', Aeolus: 'aeolus', FluidSynth: 'fluidsynth',
-            Sfizz: 'sfizz',
-          };
-          const zynthConfigKey = zynthianConfigMap[mergedInst.synthType];
-          if (zynthConfigKey) {
-            const synthConfig = (mergedInst as any)[zynthConfigKey];
-            if (synthConfig && (updates as any)[zynthConfigKey]) {
-              engine.updateComplexSynthParameters(id, synthConfig);
-            }
+        const route = routeEngineUpdate(engine, id, mergedInst, updates, current);
+        if (route === null) {
+          // No live route and the synth is rebuilt from this config: only updateInstrument invalidates it.
+          if (REALTIME_REBUILD_KEYS.some((k) => k in updates)) {
+            batch.flush();
+            get().updateInstrument(id, updates);
+            return;
           }
-          // PinkTrombone / DECtalk
-          else if (mergedInst.synthType === 'PinkTrombone' && mergedInst.pinkTrombone && updates.pinkTrombone) {
-            engine.updateComplexSynthParameters(id, mergedInst.pinkTrombone);
-          }
-          else if (mergedInst.synthType === 'DECtalk' && mergedInst.dectalk && updates.dectalk) {
-            engine.updateComplexSynthParameters(id, mergedInst.dectalk);
-          }
-          // Complex factory synths
-          else {
-            const configKeyMap: Record<string, string> = {
-              WobbleBass: 'wobbleBass', SuperSaw: 'superSaw', FormantSynth: 'formantSynth',
-              StringMachine: 'stringMachine', PWMSynth: 'pwmSynth', ChipSynth: 'chipSynth', Organ: 'organ',
-            };
-            const configKey = configKeyMap[mergedInst.synthType];
-            const synthConfig = configKey ? (mergedInst as any)[configKey] : null;
-            if (synthConfig) {
-              engine.updateComplexSynthParameters(id, synthConfig);
-            }
-            // Tone.js synths
-            else if (touchesToneVoice(updates)) {
-              engine.updateToneJsSynthInPlace(id, mergedInst);
-            }
-          }
+          // Other Tone.js voice knobs (lfo, modulation, ...): in place (volume-only for types without Tone options).
+          if (touchesToneVoice(updates)) engine.updateToneJsSynthInPlace(id, mergedInst);
         }
       } catch {
         // Engine not ready — store write still happens below
