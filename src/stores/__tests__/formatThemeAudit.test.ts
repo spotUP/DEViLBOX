@@ -4,7 +4,7 @@
  * AUDIT_OUT=<file> writes the per-look table (markdown) for
  * thoughts/shared/design/editor-palettes/format-theme-audit-2026-12-16.md; a rerun shows what remains.
  */
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { contrastRatio } from '@components/ui/controlColor';
 import { BEVEL_MIN_EDGE, brightest, CHROME_FLOOR, formatThemeRegistry, PANEL_FLOOR, resolveTheme, surfaceStep, tonalBevel } from '../formatTheme';
@@ -68,7 +68,11 @@ describe('format theme audit', () => {
 
   it('writes the table when AUDIT_OUT is set', () => {
     if (!process.env.AUDIT_OUT) return;
-    const table = ['| theme | flags | fixed |', '|---|---|---|', ...rows.map(([s, f]) => `| ${s} | ${f.join(', ') || '-'} | ${f.length ? 'no' : 'yes'} |`)];
+    // A "no <key>" flag is key presence only. The note column says when the owner closed the card as it is, so a rerun does not list it as open.
+    const cards: { name: string; noshot?: string; why?: string; device?: string }[] = JSON.parse(readFileSync('thoughts/shared/design/editor-palettes/palettes.json', 'utf8')).cards;
+    const slugOf = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const note = new Map(cards.map((c) => [slugOf(c.name), c.noshot?.startsWith('owner') || /accepted as final/.test(c.why ?? '') ? 'owner accepted' : c.device ? 'device look, hand-picked' : '']));
+    const table = ['| theme | flags | fixed | note |', '|---|---|---|---|', ...rows.map(([s, f]) => `| ${s} | ${f.join(', ') || '-'} | ${f.length ? 'no' : 'yes'} | ${f.length ? note.get(s) ?? '' : ''} |`)];
     writeFileSync(process.env.AUDIT_OUT, `${table.join('\n')}\n`);
   });
 

@@ -2741,6 +2741,7 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "btnBg": "#496ddb",
       "btnBorder": "#496d92",
       "btnText": "#ffffff",
+      "labelText": "#b6b6db",
       "scope": "#24ff49",
       "sideBg": "#000024",
       "sideText": "#b6b6db"
@@ -2770,7 +2771,9 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "headText": "#ffffff"
     },
     "structure": {
-      "font": "zx"
+      "font": "zx",
+      "labelText": "#00d7d7",
+      "sideBg": "#000000"
     },
     "formats": [
       "fur.chip50",
@@ -2821,7 +2824,12 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "headText": "#9d9d9d"
     },
     "structure": {
-      "font": "atari8"
+      "font": "atari8",
+      "btnBg": "#494949",
+      "btnBorder": "#9d9d9d",
+      "btnText": "#9d9d9d",
+      "labelText": "#9d9d9d",
+      "sideBg": "#1c1c1c"
     },
     "formats": [
       "fur.chip41",
@@ -2847,7 +2855,12 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "headText": "#ffffff"
     },
     "structure": {
-      "font": "atarist"
+      "font": "atarist",
+      "btnBg": "#49496d",
+      "btnBorder": "#6d9292",
+      "btnText": "#dbdbff",
+      "labelText": "#dbdbff",
+      "sideBg": "#1c1c1c"
     },
     "formats": []
   },
@@ -3094,6 +3107,10 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
         "#ffffff",
         "#000000"
       ],
+      "btnBg": "#1a34ff",
+      "btnBorder": "#000000",
+      "btnText": "#ffffff",
+      "labelText": "#000000",
       "sideBg": "#1a34ff"
     },
     "formats": [
@@ -3195,6 +3212,10 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     },
     "structure": {
       "font": "pet",
+      "btnBg": "#000000",
+      "btnBorder": "#63925f",
+      "btnText": "#9ec898",
+      "labelText": "#1a3a1a",
       "sideBg": "#000000"
     },
     "formats": [
