@@ -21,7 +21,7 @@ import { getSendBusManager } from '../engine/SendBusManager';
 import { getChannelRoutedEffectsManager } from '../engine/tone/ChannelRoutedEffects';
 import { getActiveDubBus } from '../engine/dub/DubBus';
 import { dubSendBaselines } from '@/lib/dub/channelSendBaseline';
-import { clampChannelShapeValue, isChannelShapeKind, type ChannelShapeKind } from '@/lib/dub/channelShape';
+import { CHANNEL_SHAPES, channelShapeNormFromValue, channelShapeValueFromNorm, clampChannelShapeValue, isChannelShapeKind, type ChannelShapeKind } from '@/lib/dub/channelShape';
 import { migrateMixerChannelShape } from '@/lib/persistence/migrations';
 import { isChannelSilenced } from '@/lib/tracker/channelDim';
 
@@ -857,7 +857,7 @@ function defaultChannels(count = 16): MixerChannelState[] {
     dubSend: 0,               // dub bus send (0 = off)
     dubRole: null,            // auto — use classifier
     dubShape: 'off',
-    dubShapeValue: 0,
+    dubShapeValue: CHANNEL_SHAPES.off.defaultValue,
     dubReverbSend: 0,
     dubSweepAmount: 0,
     dubSweepRateHz: 0.8,
@@ -1340,7 +1340,13 @@ export const useMixerStore = create<MixerStore>()(
     setChannelDubShape(ch: number, kind: ChannelShapeKind, value?: number, opts?: DubWriteOrigin): void {
       const cur = get().channels[ch];
       if (!cur || !isChannelShapeKind(kind)) return;
-      const next = clampChannelShapeValue(kind, value ?? (kind === cur.dubShape ? cur.dubShapeValue : undefined));
+      // Off holds the amount (0..1) the knob shows while Off: an effect set Off
+      // leaves its position there, and the next effect chosen from Off starts at it.
+      const carried = kind === cur.dubShape ? cur.dubShapeValue
+        : kind === 'off' ? channelShapeNormFromValue(cur.dubShape, cur.dubShapeValue)
+        : cur.dubShape === 'off' ? channelShapeValueFromNorm(kind, cur.dubShapeValue)
+        : undefined;
+      const next = clampChannelShapeValue(kind, value ?? carried);
       // A lane replays its step every tick; an unchanged slot is not a write.
       if (kind === cur.dubShape && next === cur.dubShapeValue) return;
       set((state) => {

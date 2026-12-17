@@ -80,7 +80,7 @@ describe('a dub persona shapes the channel its rule names, and lets go', () => {
     const t = await setup();
     // The user's own slot on the drums, and nothing on the bass.
     t.useMixerStore.getState().setChannelDubShape(1, 'hpf', 300);
-    t.useMixerStore.getState().setChannelDubShape(0, 'off');
+    t.useMixerStore.getState().setChannelDubShape(0, 'off', 0);
 
     const choice = t.autoDub.chooseMove(ctxFor('perry', t.getPersona, { bar: 3, barPos: 0.7, isNewBar: false }), () => 0.01);
     expect(choice?.moveId).toBe('channelShape');
@@ -115,7 +115,7 @@ describe('a dub persona shapes the channel its rule names, and lets go', () => {
 
   it('tubby sweeps a Low Pass on the bass at the phrase end and lands back where the bass was', async () => {
     const t = await setup();
-    t.useMixerStore.getState().setChannelDubShape(0, 'off');
+    t.useMixerStore.getState().setChannelDubShape(0, 'off', 0);
     t.useMixerStore.getState().setChannelDubShape(1, 'off');
 
     const choice = t.autoDub.chooseMove(ctxFor('tubby', t.getPersona, { bar: 7, barPos: 0, isNewBar: true }), () => 0.01);

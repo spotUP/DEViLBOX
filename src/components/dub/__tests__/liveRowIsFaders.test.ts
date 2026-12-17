@@ -13,11 +13,11 @@ describe('the live row is horizontal Faders', () => {
     expect(ROW).not.toContain('type="range"');
     expect((ROW.match(/<Fader\s+orientation="horizontal"/g) ?? []).length).toBe(5);
   });
-  it('wires the store setters and keeps INTENSITY gated on Auto Dub', () => {
+  it('wires the store setters and keeps INTENSITY usable with Auto Dub off', () => {
     expect(ROW).toContain('onChange={(v) => setDubBus({ returnGain: v })}');
     expect(ROW).toContain('onChange={(v) => setDubBus({ echoIntensity: v })}');
     expect(ROW).toContain('onChange={setAutoDubIntensity}');
-    expect(ROW).toContain('disabled={!autoDubEnabled}');
+    expect(ROW).not.toContain('disabled={!autoDubEnabled}');
   });
   it('stretches the four live sliders to their slot so each readout sits against its own slider', () => {
     // A fixed length={96} left the spare width between INTENSITY's fader and

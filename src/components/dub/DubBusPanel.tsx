@@ -371,7 +371,6 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
             max={800}
             step={5}
             onChange={(v) => patch({ echoRateMs: v })}
-            disabled={dubBus.echoSyncDivision !== 'off'}
             format={(v) =>
               dubBus.echoSyncDivision === 'off' ? `${Math.round(v)} ms` : 'synced'
             }
@@ -384,7 +383,6 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
             step={10}
             onChange={(v) => patch({ echoFeedbackHpfHz: v })}
             format={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)} kHz` : `${Math.round(v)} Hz`}
-            disabled={dubBus.echoEngine !== 'spaceEcho'}
           />
           <Slider
             label="Feedback Low Pass"
@@ -394,7 +392,6 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
             step={100}
             onChange={(v) => patch({ echoFeedbackLpfHz: v })}
             format={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)} kHz` : `${Math.round(v)} Hz`}
-            disabled={dubBus.echoEngine !== 'spaceEcho'}
           />
           <Slider
             label="Sidechain duck"
@@ -619,7 +616,6 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
             step={10}
             onChange={(v) => patch({ returnEqFreq: v })}
             format={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)} Hz`}
-            disabled={!dubBus.returnEqEnabled}
           />
           <Slider
             label="Mid gain"
@@ -629,7 +625,6 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
             step={0.5}
             onChange={(v) => patch({ returnEqGain: v })}
             format={(v) => `${v >= 0 ? '+' : ''}${v.toFixed(1)} dB`}
-            disabled={!dubBus.returnEqEnabled}
           />
           <Slider
             label="Mid Q"
@@ -639,7 +634,6 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
             step={0.1}
             onChange={(v) => patch({ returnEqQ: v })}
             format={(v) => v.toFixed(1)}
-            disabled={!dubBus.returnEqEnabled}
           />
           <Slider
             label="Low shelf freq"
@@ -649,7 +643,6 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
             step={5}
             onChange={(v) => patch({ returnEqB1Freq: v })}
             format={(v) => `${Math.round(v)} Hz`}
-            disabled={!dubBus.returnEqEnabled}
           />
           <Slider
             label="Low shelf gain"
@@ -659,7 +652,6 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
             step={0.5}
             onChange={(v) => patch({ returnEqB1Gain: v })}
             format={(v) => `${v >= 0 ? '+' : ''}${v.toFixed(1)} dB`}
-            disabled={!dubBus.returnEqEnabled}
           />
           <Slider
             label="Upper mid freq"
@@ -669,7 +661,6 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
             step={50}
             onChange={(v) => patch({ returnEqB3Freq: v })}
             format={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)} Hz`}
-            disabled={!dubBus.returnEqEnabled}
           />
           <Slider
             label="Upper mid gain"
@@ -679,7 +670,6 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
             step={0.5}
             onChange={(v) => patch({ returnEqB3Gain: v })}
             format={(v) => `${v >= 0 ? '+' : ''}${v.toFixed(1)} dB`}
-            disabled={!dubBus.returnEqEnabled}
           />
           <Slider
             label="High shelf freq"
@@ -689,7 +679,6 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
             step={100}
             onChange={(v) => patch({ returnEqB4Freq: v })}
             format={(v) => `${(v / 1000).toFixed(1)}k`}
-            disabled={!dubBus.returnEqEnabled}
           />
           <Slider
             label="High shelf gain"
@@ -699,7 +688,6 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
             step={0.5}
             onChange={(v) => patch({ returnEqB4Gain: v })}
             format={(v) => `${v >= 0 ? '+' : ''}${v.toFixed(1)} dB`}
-            disabled={!dubBus.returnEqEnabled}
           />
           </Section>
 
@@ -733,7 +721,6 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
               step={0.05}
               onChange={(v) => patch({ sweepRateHz: v })}
               format={(v) => `${v.toFixed(2)} Hz`}
-              disabled={dubBus.sweepAmount === 0}
             />
             <Slider
               label="Sweep depth"
@@ -743,7 +730,6 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
               step={0.1}
               onChange={(v) => patch({ sweepDepthMs: v })}
               format={(v) => `${v.toFixed(1)} ms`}
-              disabled={dubBus.sweepAmount === 0}
             />
             <Slider
               label="Sweep feedback"
@@ -753,7 +739,6 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
               step={0.01}
               onChange={(v) => patch({ sweepFeedback: v })}
               format={(v) => `${Math.round(v * 100)}%`}
-              disabled={dubBus.sweepAmount === 0}
             />
             </>
           ) : (
@@ -766,7 +751,6 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
               step={0.01}
               onChange={(v) => patch({ phaserRate: v })}
               format={(v) => `${v.toFixed(2)} Hz`}
-              disabled={dubBus.sweepAmount === 0}
             />
             <Slider
               label="Phaser depth"
@@ -776,7 +760,6 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
               step={0.01}
               onChange={(v) => patch({ phaserDepth: v })}
               format={(v) => `${Math.round(v * 100)}%`}
-              disabled={dubBus.sweepAmount === 0}
             />
             <Slider
               label="Phaser stages"
@@ -786,7 +769,6 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
               step={2}
               onChange={(v) => patch({ phaserStages: v })}
               format={(v) => `${v} stages`}
-              disabled={dubBus.sweepAmount === 0}
             />
             <Slider
               label="Phaser feedback"
@@ -796,7 +778,6 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
               step={0.01}
               onChange={(v) => patch({ phaserFeedback: v })}
               format={(v) => `${Math.round(v * 100)}%`}
-              disabled={dubBus.sweepAmount === 0}
             />
             </>
           )}
@@ -816,7 +797,6 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
             step={0.1}
             onChange={(v) => patch({ postEchoSatDrive: v })}
             format={(v) => `${v.toFixed(1)}×`}
-            disabled={!dubBus.postEchoSatEnabled}
           />
           </Section>
 
@@ -834,7 +814,6 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
             step={1}
             onChange={(v) => patch({ ringModFreq: v })}
             format={(v) => `${Math.round(v)} Hz`}
-            disabled={!dubBus.ringModEnabled}
           />
           <Slider
             label="Mix"
@@ -844,7 +823,6 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
             step={0.01}
             onChange={(v) => patch({ ringModMix: v })}
             format={(v) => `${Math.round(v * 100)}%`}
-            disabled={!dubBus.ringModEnabled}
           />
           <Slider
             label="Amount"
@@ -854,7 +832,6 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
             step={0.01}
             onChange={(v) => patch({ ringModAmount: v })}
             format={(v) => `${Math.round(v * 100)}%`}
-            disabled={!dubBus.ringModEnabled}
           />
           </Section>
 
@@ -872,7 +849,6 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
             step={1}
             onChange={(v) => patch({ lofiBits: v })}
             format={(v) => `${v} bit`}
-            disabled={!dubBus.lofiEnabled}
           />
           </Section>
 
@@ -900,7 +876,6 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
             step={0.01}
             onChange={(v) => patch({ clubSimMix: v })}
             format={(v) => `${Math.round(v * 100)}%`}
-            disabled={!dubBus.clubSimEnabled}
           />
           </Section>
 
@@ -923,7 +898,6 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
             step={10}
             onChange={(v) => patch({ extFeedbackEqFreq: v })}
             format={(v) => `${Math.round(v)} Hz`}
-            disabled={dubBus.extFeedbackGain === 0}
           />
           <Slider
             label="Feedback EQ gain"
@@ -933,7 +907,6 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
             step={0.5}
             onChange={(v) => patch({ extFeedbackEqGain: v })}
             format={(v) => `${v > 0 ? '+' : ''}${v.toFixed(1)} dB`}
-            disabled={dubBus.extFeedbackGain === 0}
           />
           <Slider
             label="Feedback EQ Q"
@@ -943,7 +916,6 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
             step={0.1}
             onChange={(v) => patch({ extFeedbackEqQ: v })}
             format={(v) => v.toFixed(1)}
-            disabled={dubBus.extFeedbackGain === 0}
           />
           </Section>
 

@@ -213,8 +213,7 @@ export const AutoDubPanel: React.FC<AutoDubPanelProps> = ({ busEnabled, open: op
           type="range" min={0} max={1} step={0.01}
           value={intensity}
           onChange={(e) => setIntensity(Number(e.target.value))}
-          className="flex-1 accent-accent-primary disabled:opacity-50"
-          disabled={!enabled}
+          className="flex-1 accent-accent-primary"
           title={`${(intensity * 100).toFixed(0)}%`}
         />
         <span className="w-8 text-right text-text-secondary text-xs">{(intensity * 100).toFixed(0)}%</span>

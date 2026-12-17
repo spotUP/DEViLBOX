@@ -1411,7 +1411,7 @@ export const DubDeckStrip: React.FC = () => {
               {/* Per-channel sound-shaping slot on the send */}
               <ChannelShapeSelect channel={i} disabled={!busEnabled} />
               </div>
-              {/* Shaping parameter (when the slot is on) + reverb send + sweep */}
+              {/* Shaping parameter (Amount while Off) + reverb send + sweep */}
               {(() => {
                 const reverbSend = ch?.dubReverbSend ?? 0;
                 const sweepAmt = ch?.dubSweepAmount ?? 0;
@@ -2051,11 +2051,10 @@ export const DubDeckStrip: React.FC = () => {
           >
             Microphone
           </Button>
-          {/* Always mounted, greyed while the mic is off, so switching it on does not reflow the row. */}
+          {/* Always mounted and usable: the gain set while the mic is off is the gain it opens at. */}
           <Fader
             orientation="horizontal" size="sm" length={64}
             min={0} max={1.5} value={micGain}
-            disabled={!micActive}
             onChange={(g) => {
               setMicGain(g);
               micTapRef.current?.setGain(g);
@@ -2128,10 +2127,7 @@ export const DubDeckStrip: React.FC = () => {
                 orientation="horizontal" size="sm" fillWidth
                 value={autoDubIntensity}
                 onChange={setAutoDubIntensity}
-                disabled={!autoDubEnabled}
-                title={autoDubEnabled
-                  ? `Auto Dub intensity: ${(autoDubIntensity * 100).toFixed(0)}% — how often the performer fires`
-                  : 'Auto Dub intensity — switch AUTO DUB on to use'}
+                title={`Auto Dub intensity: ${(autoDubIntensity * 100).toFixed(0)}% — how often the performer fires`}
               />
             </div>
             <span className="text-text-secondary text-[9px] font-mono tabular-nums w-7 text-right shrink-0">
@@ -2523,7 +2519,7 @@ export const DubDeckStrip: React.FC = () => {
                 value={liveSweepRateHz}
                 onChange={(v) => setDubBus({ sweepRateHz: Math.round(v * 20) / 20, characterPreset: 'custom' })}
                 formatValue={(v) => `${v.toFixed(2)} Hz`}
-                disabled={!busEnabled || liveSweepAmount === 0}
+                disabled={!busEnabled}
                 title="Sweep LFO rate"
               />
               <Button

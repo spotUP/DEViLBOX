@@ -198,8 +198,8 @@ describe('DubDeckStrip — the live sliders', () => {
     expect(row).toContain('liveEchoIntensity');
   });
 
-  it('greys intensity out when the performer is switched off', () => {
-    expect(LIVE_ROW![0]).toMatch(/disabled=\{!autoDubEnabled\}/);
+  it('keeps intensity usable with the performer off (owner 2026-12-18: "a knob is a knob")', () => {
+    expect(LIVE_ROW![0]).not.toMatch(/disabled=\{!autoDubEnabled\}/);
   });
 
   it('wraps rather than squashing its sliders into stubs on a narrow deck, and caps them on a wide one', () => {

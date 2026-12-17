@@ -21,7 +21,7 @@ const fire = (ch: number, effect: 'hpf' | 'lpf', hz: number) =>
 
 describe('a channel filter move shows on the strip control', () => {
   beforeEach(() => {
-    useMixerStore.getState().setChannelDubShape(0, 'off');
+    useMixerStore.getState().setChannelDubShape(0, 'off', 0);
     useMixerStore.getState().setChannelDubShape(1, 'hpf', 300);
   });
 

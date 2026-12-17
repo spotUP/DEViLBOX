@@ -30,7 +30,7 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { loadDubBus, makeDubBusRig, toDb, releaseDubBusRigClock } from '@/test/audio/dubBusRig';
 import { realDelay, audioLoadsSettled } from '@/test/audio/realWebAudio';
-import type { ChannelShapeKind } from '@/lib/dub/channelShape';
+import { CHANNEL_SHAPES, type ChannelShapeKind } from '@/lib/dub/channelShape';
 
 let bus: import('@/engine/dub/DubBus').DubBus | null = null;
 vi.mock('@/hooks/drumpad/useMIDIPadRouting', () => ({
@@ -124,7 +124,7 @@ async function render(opts: { shape: ChannelShapeKind; measure: Measure; returnG
   store.setChannelDubSend(0, 1);
   store.setChannelDubSend(1, 1);
   await realDelay(300);
-  store.setChannelDubShape(0, opts.shape);
+  store.setChannelDubShape(0, opts.shape, CHANNEL_SHAPES[opts.shape].defaultValue);
   // The swap runs inside a 6 ms duck on the rig's audio-locked clock; land it,
   // then wait for a worklet effect's module, WASM and 'ready'.
   vi.advanceTimersByTime(20);

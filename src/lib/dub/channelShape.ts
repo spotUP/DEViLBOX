@@ -35,7 +35,9 @@ export interface ChannelShapeParamSpec {
 export const CHANNEL_SHAPE_KINDS: readonly ChannelShapeKind[] = ['off', 'hpf', 'lpf', 'ringMod', 'lofi', 'wobble', 'saturation'];
 
 export const CHANNEL_SHAPES: Readonly<Record<ChannelShapeKind, ChannelShapeParamSpec>> = {
-  off:        { label: 'Off',        paramLabel: '',        unit: '',   min: 0,   max: 1,    defaultValue: 0,   logarithmic: false },
+  // Off keeps the knob: its value is the amount (0..1 across the range) the
+  // next chosen effect starts at, and what an effect leaves behind when set Off.
+  off:        { label: 'Off',        paramLabel: 'Amount',  unit: '',   min: 0,   max: 1,    defaultValue: 0.5, logarithmic: false },
   hpf:        { label: 'High Pass',  paramLabel: 'Cutoff',  unit: 'Hz', min: 40,  max: 8000, defaultValue: 200, logarithmic: true },
   lpf:        { label: 'Low Pass',   paramLabel: 'Cutoff',  unit: 'Hz', min: 40,  max: 8000, defaultValue: 800, logarithmic: true },
   // The bus ring modulator's carrier range and default (DubBusSettings.ringModFreq).
@@ -110,7 +112,8 @@ export function decodeChannelShapeLane(lane: number): { kind: ChannelShapeKind; 
   const i = Math.min(SHAPE_BANDS - 1, Math.floor(x + 1e-9));
   const kind = CHANNEL_SHAPE_KINDS[i];
   const norm = Math.max(0, Math.min(1, (x - i) / BAND_FILL));
-  return { kind, value: kind === 'off' ? 0 : channelShapeValueFromNorm(kind, norm) };
+  // Off carries its Amount (0..1, linear) like any kind's parameter.
+  return { kind, value: channelShapeValueFromNorm(kind, norm) };
 }
 
 /**
