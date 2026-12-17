@@ -116,6 +116,16 @@ Gist: **never** capture `config` direct in `useCallback`; mirror in `useRef`, re
 
 Every knob in app must use `@components/controls/Knob` and pass right `paramKey` prop when value can be driven by MIDI CC — see `docs/CONTROL_PATTERNS.md` for imperative fast-path, `parameterRouter` table, knob perf invariant (no CSS transition, no idle drop-shadow, `React.memo`-skip on subscribed value, rAF-batched store write).
 
+### Synth / firmware ports — full port or not done (HARD, owner 2026-12-17)
+
+Any port of an open-firmware or hardware synth (Mutable, FM-1, 303 clones, and the like):
+
+1. Load skill `synth-port` before the first edit, and give it to every port agent's brief.
+2. Write the control inventory first: `thoughts/shared/research/<name>-parameter-audit-<date>.md`, from `thoughts/shared/research/_template-parameter-audit.md`. One row per knob, attenuverter, button, switch, LED, jack/CV input, gate, shift setting, alternate mode and menu page. Read the firmware `ui.cc`, switch handling, settings and CV scaling, not only the DSP.
+3. Every row gets an editor control, a faceplate control and a MIDI route, or a written not-applicable reason.
+4. The faceplate is a drawn front panel built from `hardware/eurorack/` (`ModulePanel`, `Jack`, `Led`, `PushButton`, `EurorackKnob`). Never a knob grid. Gate test: `hardware/__tests__/modulePortGate.test.tsx` (add the synth to `MODULE_VIEW_SYNTHS`).
+5. Report "N of M controls exposed" plus the not-applicable list. A missing row means the port is not done. Never call a missing control a follow-up.
+
 ## Synth implementation references
 
 Big impl guide live in `docs/`:
