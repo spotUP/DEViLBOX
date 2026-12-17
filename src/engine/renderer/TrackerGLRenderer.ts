@@ -234,6 +234,9 @@ const GLYPH_CAPACITY = 65536;
 const CHANNEL_STRIPE_COLOR: [number, number, number, number] = [0, 0, 0, CHANNEL_STRIPE_ALPHA];
 const MUTED_OVERLAY_COLOR: [number, number, number, number] = [0, 0, 0, MUTED_OVERLAY_ALPHA];
 
+/** Empty note / instrument dashes in an instrument's colour are drawn at this alpha, so notes stand out from the run under them. */
+const EMPTY_INSTRUMENT_ALPHA = 0.5;
+
 export class TrackerGLRenderer {
   private readonly gl: WebGL2RenderingContext;
   private readonly rectProg: WebGLProgram;
@@ -311,6 +314,11 @@ export class TrackerGLRenderer {
   // Format-theme text overrides for this frame: current-row text colour, and the caret rect whose glyphs take cursorText
   private rowText: [number, number, number, number] | null = null;
   private rowGrad: [number, number, number, number][] | null = null;
+  // Per-instrument colours (theme.instrumentColors parsed): id -> [note text, instrument digits]
+  private instColors: Map<number, [[number, number, number, number], [number, number, number, number]]> | null = null;
+  // Instrument sounding on each row of a channel: the last instrument number at or above it.
+  // shortcut: starts at none on row 0, so dashes before a pattern's first instrument stay themed; carry it across the order list if that is wanted.
+  private readonly carried = new WeakMap<object, Uint16Array>();
   private caretX0 = 0;
   private caretX1 = -1;
   private caretY0 = 0;
@@ -502,6 +510,9 @@ export class TrackerGLRenderer {
       this.colors.lineNumberHighlight = parseColor(theme.lineNumberHighlight);
       this.colors.lineNumberBg        = theme.lineNumberBg ? parseColor(theme.lineNumberBg) : null;
       this.rowGrad                    = theme.rowGrad?.length ? theme.rowGrad.map(parseColor) : null;
+      this.instColors                 = theme.instrumentColors
+        ? new Map(Object.entries(theme.instrumentColors).map(([id, [text, digits]]) => [Number(id), [parseColor(text), parseColor(digits)]]))
+        : null;
       this.colors.selection           = parseRgba(theme.selection);
       this.colors.bookmark            = parseColor(theme.bookmark || '#f59e0b');
       this.colors.accent              = parseColor(theme.accent);
@@ -863,9 +874,12 @@ export class TrackerGLRenderer {
         // The row may be fractional: whole rows pick the cell, the fraction slides the text, so the
         // column scrolls smoothly on its own clock (the shared smoothOffset is undone for it).
         const chWhole = Math.floor(chPlayRow);
-        const cell = chData.rows[chPlayRow >= 0 ? rowIndex + chWhole - playRow : rowIndex];
+        const cellRow = chPlayRow >= 0 ? rowIndex + chWhole - playRow : rowIndex;
+        const cell = chData.rows[cellRow];
         if (!cell) continue;
         const chDy = chPlayRow >= 0 ? smoothOffset - (chPlayRow - chWhole) * rowH : 0;
+        // PT2.3 FC rule: note, instrument digits and empty dashes take the colour of the instrument sounding on the row.
+        const instPair = this.instColors?.get(cell.instrument || this.carriedInstrument(chData.rows, cellRow)) ?? null;
 
         // Combined alpha: ghost dimming × mute/solo dimming
         const chDimmed = isChannelDimmed(!!chData.muted, !!chData.solo, anySolo);
@@ -890,9 +904,9 @@ export class TrackerGLRenderer {
           const x = colX + Math.floor((chW - noteWidth) / 2);
           const shownNote = previewNote ?? cell.note ?? 0;
           const noteHas = shownNote !== 0;
-          const nc = lerpWhiteRGBA(noteHas ? colors.textNote : colors.textMuted, noteHas ? glow : 0);
+          const nc = lerpWhiteRGBA(instPair && shownNote !== 97 ? instPair[0] : noteHas ? colors.textNote : colors.textMuted, noteHas ? glow : 0);
           if (previewNote !== null && noteHas) this.setTmpColor(colors.accent, 0.6 * cellAlpha);
-          else this.setTmpColor(nc, cellAlpha);
+          else this.setTmpColor(nc, noteHas || !instPair ? cellAlpha : cellAlpha * EMPTY_INSTRUMENT_ALPHA);
           this.addGlyphString(noteGlyphs(noteTable, shownNote, ui.noteDisplayOffset), x, gy, atlas, this.tmpColor, noteHas && bold);
           continue;
         }
@@ -958,26 +972,29 @@ export class TrackerGLRenderer {
             const cellNote = isPreviewNc ? previewNote
               : nc === 0 ? (cell.note ?? 0)
               : (getColumnField(cell, nc, 'note') ?? 0);
+            const inst = nc === 0 ? (cell.instrument ?? 0)
+              : (getColumnField(cell, nc, 'instrument') ?? 0);
+            // Extra note columns carry no instrument down the rows: coloured only where they name one.
+            const pair = nc === 0 ? instPair : this.instColors?.get(inst) ?? null;
             if (!ui.blankEmpty || cellNote !== 0) {
               const noteHas = cellNote !== 0;
               const noteColor = lerpWhiteRGBA(
-                cellNote === 0 ? colors.textMuted
-                : cellNote === 97 ? colors.textEffect
+                cellNote === 97 ? colors.textEffect
+                : pair ? pair[0]
+                : cellNote === 0 ? colors.textMuted
                 : colors.textNote, noteHas ? glow : 0);
               if (isPreviewNc && noteHas) this.setTmpColor(colors.accent, 0.6 * cellAlpha);
-              else this.setTmpColor(noteColor, cellAlpha);
+              else this.setTmpColor(noteColor, noteHas || !pair ? cellAlpha : cellAlpha * EMPTY_INSTRUMENT_ALPHA);
               this.addGlyphString(noteGlyphs(noteTable, cellNote, ui.noteDisplayOffset), ncX, gy, atlas, this.tmpColor, noteHas && bold);
             }
 
             let px = ncX + noteWidth + 4;
 
-            const inst = nc === 0 ? (cell.instrument ?? 0)
-              : (getColumnField(cell, nc, 'instrument') ?? 0);
             if (inst !== 0) {
-              this.setTmpColor(lerpWhiteRGBA(colors.textInstrument, glow), cellAlpha);
+              this.setTmpColor(lerpWhiteRGBA(pair ? pair[1] : colors.textInstrument, glow), cellAlpha);
               this.addGlyphString(HEX_TABLE[inst & 0xFF], px, gy, atlas, this.tmpColor, bold);
             } else if (!ui.blankEmpty) {
-              this.setTmpColor(lerpWhiteRGBA(colors.textMuted, 0), cellAlpha);
+              this.setTmpColor(lerpWhiteRGBA(pair ? pair[0] : colors.textMuted, 0), pair ? cellAlpha * EMPTY_INSTRUMENT_ALPHA : cellAlpha);
               this.addGlyphString('..', px, gy, atlas, this.tmpColor, false);
             }
             px += CHAR_WIDTH * 2 + 4;
@@ -1229,6 +1246,18 @@ export class TrackerGLRenderer {
     this.glyphData[off+10] = color[2];
     this.glyphData[off+11] = color[3];
     this.glyphCount++;
+  }
+
+  /** Instrument number in force at `row`: the last one set at or above it in `rows` (0 = none yet). */
+  private carriedInstrument(rows: readonly { instrument?: number | null }[], row: number): number {
+    if (!this.instColors) return 0;
+    let table = this.carried.get(rows);
+    if (!table) {
+      table = new Uint16Array(rows.length);
+      for (let r = 0, last = 0; r < rows.length; r++) table[r] = last = rows[r]?.instrument || last;
+      this.carried.set(rows, table);
+    }
+    return table[row] ?? 0;
   }
 
   /** Set tmpColor to base color × alpha multiplier (avoids allocating new arrays) */

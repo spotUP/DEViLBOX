@@ -29,6 +29,7 @@ export interface ThemeSnapshot {
   textVolume: string;
   textEffect: string;
   // Format-theme palette roles; unset = the colour used before them (see formatTheme.ts themeSnapshot)
+  instrumentColors?: Record<number, [string, string]>; // instrument id -> [note text, instrument digits]; unset = themed (hooks/useInstrumentCategoryColor)
   cursorBg?: string;          // caret + field outline; else accent
   cursorText?: string;        // glyphs under the caret; else the cell's own colour
   cursorRowText?: string;     // all text on the current row; else each cell's own colour

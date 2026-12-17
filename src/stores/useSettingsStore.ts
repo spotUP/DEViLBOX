@@ -62,6 +62,7 @@ interface SettingsStore {
   showUnusedChannels: boolean;    // Show channels that hold no data in any pattern (default: hidden, never deleted)
   trackerVisualMode: number; // Current visualizer mode index (0-5)
   channelColorBlend: number; // Channel color background tint opacity (0-100, default 8)
+  instrumentColors: boolean; // Pattern notes, instrument digits and list numbers take the instrument's colour
   vjPatternOverlay: boolean; // Show pattern data overlay on VJ view
   vuMeterMode: 'trigger' | 'realtime'; // VU meter mode: trigger=note-on, realtime=continuous audio levels
   vuMeterStyle: 'segments' | 'fill'; // VU meter style: segments=LED bars, fill=solid background
@@ -115,6 +116,7 @@ interface SettingsStore {
   setShowUnusedChannels: (enabled: boolean) => void;
   setTrackerVisualMode: (mode: number) => void;
   setChannelColorBlend: (blend: number) => void;
+  setInstrumentColors: (on: boolean) => void;
   setVjPatternOverlay: (enabled: boolean) => void;
   setVuMeterMode: (mode: 'trigger' | 'realtime') => void;
   setVuMeterStyle: (style: 'segments' | 'fill') => void;
@@ -208,6 +210,7 @@ export const useSettingsStore = create<SettingsStore>()(
       showUnusedChannels: false,
       trackerVisualMode: 0,    // Default: spectrum bars
       channelColorBlend: 8,    // Default: 8% opacity for channel color tint
+      instrumentColors: true,
       vjPatternOverlay: true, // Default: on — pattern data visible in VJ view
       vuMeterMode: 'trigger' as const,  // Default: trigger-based VU (note-on)
       vuMeterStyle: 'segments' as const,  // Default: LED segment style
@@ -376,6 +379,11 @@ export const useSettingsStore = create<SettingsStore>()(
       setTrackerVisualMode: (trackerVisualMode) =>
         set((state) => {
           state.trackerVisualMode = trackerVisualMode;
+        }),
+
+      setInstrumentColors: (instrumentColors) =>
+        set((state) => {
+          state.instrumentColors = instrumentColors;
         }),
 
       setChannelColorBlend: (channelColorBlend) =>
@@ -559,6 +567,7 @@ export const useSettingsStore = create<SettingsStore>()(
         showUnusedChannels: state.showUnusedChannels,
         trackerVisualMode: state.trackerVisualMode,
         channelColorBlend: state.channelColorBlend,
+        instrumentColors: state.instrumentColors,
         vjPatternOverlay: state.vjPatternOverlay,
         vuMeterMode: state.vuMeterMode,
         vuMeterStyle: state.vuMeterStyle,

@@ -97,6 +97,7 @@ import { exportMusicLineInstrument } from '@lib/export/MusicLineExporter';
 import { parseMusicLineInstrument } from '@lib/import/formats/MusicLineParser';
 import { SYSTEM_PRESETS } from '@constants/systemPresets';
 import { instrumentDisplayName } from '@/lib/instruments/instrumentDisplayName';
+import { useInstrumentColorTable } from '@hooks/useInstrumentCategoryColor';
 
 interface InstrumentListProps {
   /** Optional: Compact mode for sidebar */
@@ -151,6 +152,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
     updateInstrument: state.updateInstrument,
   })));
 
+  const instrumentColors = useInstrumentColorTable();
   const { useHexNumbers, activeSystemPreset, showNewInstrumentBrowser, setShowNewInstrumentBrowser } = useUIStore(useShallow(s => ({
     useHexNumbers: s.useHexNumbers,
     activeSystemPreset: s.activeSystemPreset,
@@ -714,7 +716,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                 )}
 
                 {/* ID */}
-                <span className={`font-mono text-xs font-bold ${isSelected ? 'text-ft2-bg' : 'text-ft2-highlight'}`}>
+                <span className={`font-mono text-xs font-bold ${isSelected ? 'text-ft2-bg' : 'text-ft2-highlight'}`} style={isSelected ? undefined : { color: instrumentColors[instrument.id]?.[1] }}>
                   {useHexNumbers
                     ? displayNum.toString(16).toUpperCase().padStart(2, '0')
                     : displayNum.toString(10).padStart(2, '0')

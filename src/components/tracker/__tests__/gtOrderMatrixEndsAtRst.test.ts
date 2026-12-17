@@ -41,6 +41,6 @@ describe('GoatTracker order matrix', () => {
   it('takes the shared order matrix height and is clipped to its box', () => {
     const view = readFileSync(resolve(__dirname, '../../gtultra/GTUltraView.tsx'), 'utf8');
     expect(view).toMatch(/\{ height: orderMatrixHeight, flexShrink: 0, overflow: 'hidden' \}/);
-    expect(view).toMatch(/<div style=\{\{ flex: '2 1 0', minHeight: 0, overflow: 'hidden' \}\}>\s*<PatternEditorCanvas\s*formatColumns=\{GTU_COLUMNS\}/);
+    expect(view).toMatch(/<div style=\{\{ flex: '2 1 0', minHeight: 0, overflow: 'hidden' \}\}[^>]*>\s*<PatternEditorCanvas\s*formatColumns=\{GTU_COLUMNS\}/);
   });
 });

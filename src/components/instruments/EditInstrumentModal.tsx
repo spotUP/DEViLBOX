@@ -30,6 +30,8 @@ import { CollapsedPanelStrip } from '@components/ui/CollapsedPanelStrip';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 import { ToneEngine } from '@engine/ToneEngine';
 import { instrumentDisplayName } from '@/lib/instruments/instrumentDisplayName';
+import { useInstrumentColorTable } from '@hooks/useInstrumentCategoryColor';
+import { ChannelColorPicker } from '@components/tracker/ChannelColorPicker';
 import { measureInstrumentEditorFirstPaint } from '@/lib/perf/instrumentEditorOpenMarks';
 import { InstrumentEffectsModal } from '@components/effects/InstrumentEffectsModal';
 
@@ -66,6 +68,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
   const createInstrument = useInstrumentStore((state) => state.createInstrument);
   const updateInstrument = useInstrumentStore((state) => state.updateInstrument);
   const updateInstrumentRealtime = useInstrumentStore((state) => state.updateInstrumentRealtime);
+  const instrumentColors = useInstrumentColorTable();
   const setPreviewInstrument = useInstrumentStore((state) => state.setPreviewInstrument);
   const setCurrentInstrument = useInstrumentStore((state) => state.setCurrentInstrument);
 
@@ -486,7 +489,13 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
                         </span>
                       </div>
                       <p className="text-xs text-text-muted">
-                        {synthInfo?.name || currentInstrument.synthType} <span className="opacity-50">|</span> ID: {currentInstrument.id.toString(16).toUpperCase().padStart(2, '0')}
+                        {synthInfo?.name || currentInstrument.synthType} <span className="opacity-50">|</span> ID: <span style={{ color: instrumentColors[currentInstrument.id]?.[1] }}>{currentInstrument.id.toString(16).toUpperCase().padStart(2, '0')}</span>
+                        <ChannelColorPicker
+                          title="Instrument Color"
+                          resetLabel="Reset to category colour"
+                          currentColor={currentInstrument.color ?? null}
+                          onColorSelect={(color) => updateInstrument(currentInstrument.id, { color: color ?? undefined })}
+                        />
                       </p>
                     </div>
 

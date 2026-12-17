@@ -444,6 +444,8 @@ export interface InstrumentConfig {
   uadeChipRam?: UADEChipRamInfo;  // present when loaded via UADE native parser
   /** User-assigned instrument role — overrides CED neural + spectral auto-detection. */
   manualInstrumentType?: string;
+  /** User-picked tracker colour (hex); unset = the theme's colour for the instrument's category. See stores/instrumentCategoryColors. */
+  color?: string;
   /** Bridge slot ID for AU/Kontakt instruments — assigned when plugin is loaded into the native bridge. */
   bridgeSlotId?: number;
   /** AU plugin name to load in the bridge (e.g. "ABL3", "Kontakt") */

@@ -12,11 +12,16 @@ import { Button } from '../ui/Button';
 interface ChannelColorPickerProps {
   currentColor: string | null;
   onColorSelect: (color: string | null) => void;
+  title?: string;
+  /** With it, "no colour" is a labelled action under the swatches instead of the X swatch. */
+  resetLabel?: string;
 }
 
 export const ChannelColorPicker: React.FC<ChannelColorPickerProps> = ({
   currentColor,
   onColorSelect,
+  title = 'Channel Color',
+  resetLabel,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [popupPosition, setPopupPosition] = useState({ top: 0, left: 0 });
@@ -92,9 +97,9 @@ export const ChannelColorPicker: React.FC<ChannelColorPickerProps> = ({
         minWidth: '140px',
       }}
     >
-      <div className="text-xs text-text-muted mb-2 px-1">Channel Color</div>
+      <div className="text-xs text-text-muted mb-2 px-1">{title}</div>
       <div className="grid grid-cols-4 gap-1">
-        {CHANNEL_COLORS.map((color, idx) => (
+        {CHANNEL_COLORS.filter((color) => color !== null || !resetLabel).map((color, idx) => (
           <Button variant="default" size="sm"
             key={idx}
             type="button"
@@ -115,6 +120,11 @@ export const ChannelColorPicker: React.FC<ChannelColorPickerProps> = ({
           </Button>
         ))}
       </div>
+      {resetLabel && (
+        <Button variant="ghost" size="sm" type="button" className="mt-2 w-full text-[10px] font-mono" onClick={(e) => handleColorClick(null, e)}>
+          {resetLabel}
+        </Button>
+      )}
     </div>
   ) : null;
 
@@ -130,7 +140,7 @@ export const ChannelColorPicker: React.FC<ChannelColorPickerProps> = ({
             : 'text-text-muted hover:text-text-primary hover:bg-dark-bgHover'
         }`}
         style={currentColor ? { color: currentColor } : undefined}
-        title="Channel Color"
+        title={title}
       >
         <Palette size={12} />
       </button>

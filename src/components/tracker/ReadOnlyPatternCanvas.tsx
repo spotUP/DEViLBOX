@@ -19,7 +19,8 @@ import type {
   ChannelLayoutSnapshot,
 } from '@engine/renderer/worker-types';
 import { useThemeStore } from '@stores';
-import { themeSnapshot, gridRowUnits } from '@stores/formatTheme';
+import { gridRowUnits } from '@stores/formatTheme';
+import { gridThemeSnapshot } from '@hooks/useInstrumentCategoryColor';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { fitAndStretchChannelWidths } from './channelLayout';
 import { ChannelVUMeters, type ChannelMeterFeed } from './ChannelVUMeters';
@@ -120,7 +121,7 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
 
   // ── Snapshot helpers ─────────────────────────────────────────────────────
 
-  const snapshotTheme = useCallback((): ThemeSnapshot => themeSnapshot(getCurrentTheme()), [getCurrentTheme]);
+  const snapshotTheme = useCallback((): ThemeSnapshot => gridThemeSnapshot(getCurrentTheme()), [getCurrentTheme]);
 
   const snapshotPattern = useCallback((p: Pattern | null, nc: number, rn?: readonly number[]): PatternSnapshot | null => {
     if (!p) return null;

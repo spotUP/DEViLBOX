@@ -170,6 +170,8 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
   const setTrackerVisualMode = useSettingsStore((s) => s.setTrackerVisualMode);
   const channelColorBlend = useSettingsStore((s) => s.channelColorBlend);
   const setChannelColorBlend = useSettingsStore((s) => s.setChannelColorBlend);
+  const instrumentColors = useSettingsStore((s) => s.instrumentColors);
+  const setInstrumentColors = useSettingsStore((s) => s.setInstrumentColors);
   const sidEngine = useSettingsStore((s) => s.sidEngine);
   const setSidEngine = useSettingsStore((s) => s.setSidEngine);
   const asidEnabled = useSettingsStore((s) => s.asidEnabled);
@@ -365,7 +367,7 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
     trackerVisualBg, setTrackerVisualBg, trackerVisualMode, setTrackerVisualMode,
     fitAllChannelsTracker, setFitAllChannelsTracker, fitAllChannelsDeck, setFitAllChannelsDeck,
     showUnusedChannels, setShowUnusedChannels,
-    channelColorBlend, setChannelColorBlend,
+    channelColorBlend, setChannelColorBlend, instrumentColors, setInstrumentColors,
     sidEngine, setSidEngine,
     asidEnabled, setAsidEnabled, asidDeviceId, setAsidDeviceId,
     asidDeviceAddress, setAsidDeviceAddress,

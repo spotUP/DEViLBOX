@@ -1,0 +1,44 @@
+/**
+ * Store glue for the tracker's per-instrument colours (resolver: stores/instrumentCategoryColors).
+ * One table, id -> [text, digits], read by the pattern grid workers and the DOM surfaces.
+ */
+import { useInstrumentStore } from '@stores/useInstrumentStore';
+import { useInstrumentTypeStore } from '@stores/useInstrumentTypeStore';
+import { useSettingsStore } from '@stores/useSettingsStore';
+import { useThemeStore, type Theme } from '@stores/useThemeStore';
+import { themeSnapshot } from '@stores/formatTheme';
+import { instrumentColor, type ColourPair } from '@stores/instrumentCategoryColors';
+import type { ThemeSnapshot } from '@engine/renderer/worker-types';
+
+export type InstrumentColorTable = Record<number, ColourPair>;
+
+/** Every coloured instrument's pair in `theme`; undefined when the setting is off. */
+export function instrumentColorTable(theme: Theme): InstrumentColorTable | undefined {
+  if (!useSettingsStore.getState().instrumentColors) return undefined;
+  const results = useInstrumentTypeStore.getState().results;
+  const table: InstrumentColorTable = {};
+  for (const inst of useInstrumentStore.getState().instruments) {
+    // results is a Map in the app; tests mock the store with a plain object
+    const pair = instrumentColor(inst, theme, results instanceof Map ? results.get(inst.id)?.instrumentType : undefined);
+    if (pair) table[inst.id] = pair;
+  }
+  return table;
+}
+
+/** The grid workers' theme with the instrument colours in it. */
+export const gridThemeSnapshot = (theme: Theme): ThemeSnapshot => ({ ...themeSnapshot(theme), instrumentColors: instrumentColorTable(theme) });
+
+/** Changes exactly when the colour table can change (not on knob moves), for effect deps. */
+export function useInstrumentColorsKey(): string {
+  const on = useSettingsStore((s) => s.instrumentColors);
+  const instruments = useInstrumentStore((s) => s.instruments.map((i) => `${i.id}:${i.color ?? ''}:${i.manualInstrumentType ?? ''}:${i.synthType}`).join('|'));
+  const types = useInstrumentTypeStore((s) => (s.results instanceof Map ? [...s.results].map(([id, r]) => `${id}:${r.instrumentType}`).join('|') : ''));
+  const theme = useThemeStore((s) => { const c = s.getCurrentTheme().colors; return [c.trackerRowEven, c.trackerRowOdd, c.trackerRowHighlight, c.trackerRowCurrent, c.trackerCursorBg, c.accent, c.accentGlow, c.trackerNote, c.textSecondary].join(); });
+  return `${on}/${theme}/${instruments}/${types}`;
+}
+
+/** The colour table for DOM surfaces; empty when the setting is off. */
+export function useInstrumentColorTable(): InstrumentColorTable {
+  useInstrumentColorsKey();
+  return instrumentColorTable(useThemeStore.getState().getCurrentTheme()) ?? {};
+}

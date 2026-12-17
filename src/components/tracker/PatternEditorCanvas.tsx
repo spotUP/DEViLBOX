@@ -8,7 +8,8 @@
 import React, { useRef, useEffect, useLayoutEffect, useCallback, useState, useMemo } from 'react';
 import { useTrackerStore, useCursorStore, useTransportStore, useThemeStore, useEditorStore } from '@stores';
 import { formatThemeActive } from '@stores/useThemeStore';
-import { themeSnapshot, gridRowUnits } from '@stores/formatTheme';
+import { gridRowUnits } from '@stores/formatTheme';
+import { gridThemeSnapshot, useInstrumentColorsKey, useInstrumentColorTable } from '@hooks/useInstrumentCategoryColor';
 import { useSongLoadStore } from '@stores/useSongLoadStore';
 import { useMixerStore } from '@stores/useMixerStore';
 import { useVoicePreviewStore } from '@stores/useVoicePreviewStore';
@@ -1531,6 +1532,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const currentThemeId = useThemeStore((state) => state.currentThemeId);
   const getCurrentTheme = useThemeStore((state) => state.getCurrentTheme);
   const formatThemeKeys = useThemeStore((state) => (formatThemeActive(state) ? state.activeFormatKeys : null));
+  const instrumentColorsKey = useInstrumentColorsKey(); // repost the theme when an instrument's colour changes
+  const instrumentColors = useInstrumentColorTable();
 
   // Visual Parameter Editor state
   const [parameterEditorState, setParameterEditorState] = useState<{
@@ -1577,7 +1580,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     bridgeRef.current?.post({ type: 'theme', theme: snapshotTheme() });
     if (isFormatMode) requestLayoutPost(); // format columns take their colours from the format palette
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentThemeId, formatThemeKeys]);
+  }, [currentThemeId, formatThemeKeys, instrumentColorsKey]);
 
   // Center current channel on mobile
   useEffect(() => {
@@ -1639,7 +1642,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   }, [activeChannelIndex, isMobile, allChannelsFit, pattern, channelOffsets, channelWidths, totalChannelsWidth, dimensions.width]);
 
   // Snapshot helpers — produce serializable snapshots from stores for the worker
-  const snapshotTheme = useCallback((): ThemeSnapshot => themeSnapshot(getCurrentTheme()), [getCurrentTheme]);
+  const snapshotTheme = useCallback((): ThemeSnapshot => gridThemeSnapshot(getCurrentTheme()), [getCurrentTheme]);
 
   const snapshotUI = useCallback((): UIStateSnapshot => {
     const ui = useUIStore.getState();
@@ -3401,7 +3404,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                       const accentColor = channel?.color || 'var(--color-accent)';
                       // Stack box-shadows: left stripe (existing) + bottom border when active
                       const shadowParts: string[] = [];
-                      if (channel?.color) shadowParts.push(`inset 2px 0 0 ${channel.color}`);
+                      const stripe = channel?.color ?? instrumentColors[channel?.instrumentId ?? -1]?.[0]; // own colour, else its instrument's
+                      if (stripe) shadowParts.push(`inset 2px 0 0 ${stripe}`);
                       if (isActive && channel) shadowParts.push(`inset 0 -3px 0 ${accentColor}`);
 
                       return (
@@ -3622,7 +3626,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                     const accentColor = channel.color || 'var(--color-accent)';
                     // Stack box-shadows: left stripe (existing) + bottom border when active
                     const shadowParts: string[] = [];
-                    if (channel.color) shadowParts.push(`inset 2px 0 0 ${channel.color}`);
+                    const stripe = channel.color ?? instrumentColors[channel.instrumentId ?? -1]?.[0]; // own colour, else its instrument's
+                    if (stripe) shadowParts.push(`inset 2px 0 0 ${stripe}`);
                     if (isActive) shadowParts.push(`inset 0 -3px 0 ${accentColor}`);
 
                     return (
