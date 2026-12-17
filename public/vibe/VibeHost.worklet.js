@@ -3,9 +3,9 @@
  * All firmware access goes through VibeCore (public/vibe/vibeCore.js), shared with the build script and tests.
  * VibeCore renders at the firmware rate (48 kHz) and resamples to the context rate.
  *
- * Messages in:  init {wasmBinary, sampleRate, files}, noteOn {note, velocity}, noteOff {note}, allNotesOff,
+ * Messages in:  init {wasmBinary, sampleRate, files, noteInput}, noteOn {note, velocity}, noteOff {note}, allNotesOff,
  *               (note messages may carry `time`, AudioContext seconds: held in a TimedEventQueue until their frame)
- *               setParam {index, value}, event {eventType, id, down, value}, midi {bytes: [status, d1, d2]}, transport {playing, bpm, fromTop}, cvin {volts}, frame, save, dispose,
+ *               setParam {index, value}, event {eventType, id, down, value}, midi {bytes: [status, d1, d2]}, transport {playing, bpm, fromTop}, frame, save, dispose,
  *               media {files: {name, bytes}[]} (files for the firmware's media source).
  * Messages out: ready {params}, error {message}, frame {screen, leds, labels, changed}, saved {files}, log {text},
  *               request {what} (vibe_host_request id, or 'media' / 'media-add': the firmware wants files).
@@ -33,6 +33,7 @@ class VibeHostProcessor extends AudioWorkletProcessor {
           outRate: msg.sampleRate,
           log: (text) => this.port.postMessage({ type: 'log', text }),
           onRequest: (what) => this.port.postMessage({ type: 'request', what }),
+          noteInput: msg.noteInput,
         });
         this.port.postMessage({ type: 'ready', params: this.core.params() });
       } catch (err) {
@@ -64,11 +65,10 @@ class VibeHostProcessor extends AudioWorkletProcessor {
       case 'frame': {
         const screen = core.screen();
         this.port.postMessage({
-          type: 'frame', screen, leds: core.leds(), labels: core.labels(), link: core.link(), rear: core.rear(), changed: core.changed(),
+          type: 'frame', screen, leds: core.leds(), labels: core.labels(), link: core.link(), changed: core.changed(),
         }, [screen.buffer]);
         break;
       }
-      case 'cvin': core.cvIn(msg.volts); break;
       case 'midi': core.midi(msg.bytes[0], msg.bytes[1], msg.bytes[2]); break;
       case 'transport': core.transport(msg.playing, msg.bpm, msg.fromTop); break;
       case 'media': for (const f of msg.files) core.addMedia(f.name, f.bytes); break;

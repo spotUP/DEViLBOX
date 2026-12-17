@@ -23,6 +23,8 @@ export const VIBE_PAD_COUNT = 16;
 export const VIBE_KEY_COUNT = 25;
 /** the rate every firmware runs at here; the core resamples to the context rate (plan section 7: 44.1 kHz) */
 export const VIBE_RATE = 48000;
+/** MIDI note to keybed key: key 0 = note 48 (C3), 25 keys; notes outside fold in by octaves */
+export function keyOf(note) { let k = note - 48; while (k < 0) k += 12; while (k >= VIBE_KEY_COUNT) k -= 12; return k; }
 /** vibe.h vibe_request() ids */
 export const VIBE_REQ = { FIRMWARE_MENU: 1, AUDIO_INPUT: 2, RESTART: 3, SPOTIFY: 4, STREAM_OFF: 5 };
 /** VIBE_EV_MEDIA (12) and its id VIBE_MEDIA_EV_SOURCES (0) */
@@ -52,7 +54,7 @@ export class VibeCore {
   /**
    * @param {WebAssembly.Module | BufferSource} wasm
    * @param {{ files?: Map<string, Uint8Array>, log?: (s: string) => void, outRate?: number,
-   *   onRequest?: (what: number | 'media' | 'media-add') => void }} [opts]
+   *   onRequest?: (what: number | 'media' | 'media-add') => void, noteInput?: 'midi' | 'keys' }} [opts]
    */
   static async create(wasm, opts = {}) {
     const core = new VibeCore(opts);
@@ -70,8 +72,10 @@ export class VibeCore {
     return core;
   }
 
-  constructor({ files, log, outRate, onRequest } = {}) {
+  constructor({ files, log, outRate, onRequest, noteInput } = {}) {
     this.onRequest = onRequest ?? (() => {});
+    // 'keys': a keybed-only firmware (no MIDI note handling); notes go in as VIBE_EV_KEY (src/engine/vibe/vibeFirmwareFlags.json)
+    this.noteInput = noteInput ?? 'midi';
     /** @type {Map<string, Uint8Array>} media files by name, under MEDIA_SOURCE */
     this.media = new Map();
     this.mediaAsked = false;
@@ -197,9 +201,16 @@ export class VibeCore {
   event(type, id, down, value = 0, midi = 0) { this.x.vibe_wasm_event(type, id, down ? 1 : 0, value, midi); }
   /** a MIDI message of up to three bytes */
   midi(b0, b1 = 0, b2 = 0) { if (b0 >= 0xF8) { this.realtime(b0); return; } this.event(VIBE_EV.MIDI, 0, 1, 0, (b0 & 255) | (b1 & 255) << 8 | (b2 & 255) << 16); }
-  noteOn(note, velocity) { this.midi(0x90, note, Math.max(1, Math.min(127, Math.round(velocity)))); }
-  noteOff(note) { this.midi(0x80, note, 0); }
-  allNotesOff() { this.midi(0xB0, 123, 0); }
+  noteOn(note, velocity) {
+    const v = Math.max(1, Math.min(127, Math.round(velocity)));
+    if (this.noteInput === 'keys') this.event(VIBE_EV.KEY, keyOf(note), 1, v / 127);
+    else this.midi(0x90, note, v);
+  }
+  noteOff(note) { if (this.noteInput === 'keys') this.event(VIBE_EV.KEY, keyOf(note), 0); else this.midi(0x80, note, 0); }
+  allNotesOff() {
+    if (this.noteInput === 'keys') for (let k = 0; k < VIBE_KEY_COUNT; k++) this.event(VIBE_EV.KEY, k, 0);
+    else this.midi(0xB0, 123, 0);
+  }
   /** VIBE_EV_TRANSPORT when they change, tempo before play (vibe.h); bpm 0 = the firmware's own tempo again */
   transport(playing, bpm, fromTop = false) {
     const t = this.tr;
@@ -324,10 +335,6 @@ export class VibeCore {
       buttonLevel: take(Float32Array, bb), ring: take(Float32Array, eb), ringBipolar: take(Float32Array, eb),
     };
   }
-  /** SDK 2 rear panel (struct vibe_rear): [cv_out, gate_out, cv_in, in_mode 1, in_mode 2, in_link]; null before SDK 2 */
-  rear() { const p = this.x.vibe_wasm_rear?.(); return p ? Array.from(new Float32Array(this.x.memory.buffer, p, 6)) : null; }
-  /** the voltage at CV IN, -5..+5 V, read by vibe_cv_in() */
-  cvIn(volts) { const p = this.x.vibe_wasm_rear?.(); if (p) new Float32Array(this.x.memory.buffer, p, 6)[2] = Math.max(-5, Math.min(5, volts)); }
   /** SDK 24 Link state (encoder names and values for the page shown), 192 bytes; null on firmwares built before Link */
   link() { const p = this.x.vibe_wasm_link?.(); return p ? this.u8.slice(p, p + 192) : null; }
   /** the button labels the firmware prints, 8 characters each */
