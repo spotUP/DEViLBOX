@@ -1891,15 +1891,14 @@ export const DubDeckStrip: React.FC = () => {
         </button>
         {/* Unified style — sets both engineer bus character AND AutoDub persona. */}
         <span className="text-text-muted ml-2">STYLE</span>
-        <select
-          className="bg-dark-bgTertiary border border-dark-border rounded px-1.5 py-1 text-text-primary text-xs font-mono focus:ring-1 focus:ring-accent-primary"
+        <CustomSelect
+          className="bg-dark-bgTertiary border border-dark-border rounded py-1 text-text-primary text-xs font-mono"
           value={currentStyle.id}
-          onChange={(e) => applyStyle(e.target.value)}
+          onChange={applyStyle}
+          options={DUB_STYLES.map(s => ({ value: s.id, label: s.label }))}
           title="Dub style — sets the engineer sound coloring (bus EQ, echo, spring) AND the AutoDub performance persona simultaneously."
           disabled={!busEnabled}
-        >
-          {DUB_STYLES.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
-        </select>
+        />
         <button data-ui="button"
           className="px-2 py-1 rounded border bg-dark-bgTertiary border-dark-border text-text-muted hover:text-accent-primary hover:border-accent-primary transition-colors disabled:opacity-40"
           onClick={auditionCurrentStyle}
@@ -1907,20 +1906,21 @@ export const DubDeckStrip: React.FC = () => {
           title={`Audition ${currentStyle.label} — apply channel sends + fire the signature move`}
         >▶</button>
         <span className="text-text-muted ml-2">ECHO</span>
-        <select
-          className="bg-dark-bgTertiary border border-dark-border rounded px-1.5 py-1 text-text-primary text-xs font-mono focus:ring-1 focus:ring-accent-primary"
+        <CustomSelect
+          className="bg-dark-bgTertiary border border-dark-border rounded py-1 text-text-primary text-xs font-mono"
           value={dubBusSettings.echoEngine}
-          onChange={(e) => setDubBus({ echoEngine: e.target.value as typeof dubBusSettings.echoEngine, characterPreset: dubBusSettings.characterPreset })}
+          onChange={(v) => setDubBus({ echoEngine: v as typeof dubBusSettings.echoEngine, characterPreset: dubBusSettings.characterPreset })}
+          options={[
+            { value: 'spaceEcho', label: 'Space Echo' },
+            { value: 're201', label: 'RE-201 Tape' },
+            { value: 'anotherDelay', label: 'AnotherDelay' },
+            { value: 'reTapeEcho', label: 'BBD Echo' },
+            { value: 'tapeEcho2', label: 'Tape Echo 2' },
+            { value: 'tapeDelay', label: 'Tape Echo (Loop Wear)' },
+          ]}
           title="Echo engine — swaps the delay effect in the dub bus chain"
           disabled={!busEnabled}
-        >
-          <option value="spaceEcho">Space Echo</option>
-          <option value="re201">RE-201 Tape</option>
-          <option value="anotherDelay">AnotherDelay</option>
-          <option value="reTapeEcho">BBD Echo</option>
-          <option value="tapeEcho2">Tape Echo 2</option>
-          <option value="tapeDelay">Tape Echo (Loop Wear)</option>
-        </select>
+        />
         {/* A/B compare — swaps live settings with the snapshot captured
             the last time a character preset was loaded. Disabled until
             the first preset load. Like a hardware desk compare button. */}

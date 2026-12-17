@@ -14,6 +14,7 @@ import {
 } from '@/midi/kk/KKLightGuide';
 import { getKKDawSurface } from '@/midi/kk/KKDawSurface';
 import { Button } from '../ui/Button';
+import { CustomSelect } from '@components/common/CustomSelect';
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
@@ -101,29 +102,23 @@ export const KKLightGuidePanel: React.FC = () => {
             {/* Root note */}
             <div className="flex-1">
               <label className="text-[10px] font-mono text-text-muted uppercase tracking-widest block mb-1">Root</label>
-              <select
-                value={cfg.root}
-                onChange={e => update({ root: parseInt(e.target.value) })}
-                className="w-full bg-dark-bgTertiary border border-dark-borderLight rounded px-2 py-1 text-[11px] text-text-primary font-mono focus:outline-none"
-              >
-                {NOTE_NAMES.map((n, i) => (
-                  <option key={i} value={i}>{n}</option>
-                ))}
-              </select>
+              <CustomSelect
+                value={String(cfg.root)}
+                onChange={v => update({ root: parseInt(v) })}
+                options={NOTE_NAMES.map((n, i) => ({ value: String(i), label: n }))}
+                className="w-full bg-dark-bgTertiary border border-dark-borderLight rounded py-1 text-[11px] text-text-primary font-mono"
+              />
             </div>
 
             {/* Scale type */}
             <div className="flex-2 min-w-0">
               <label className="text-[10px] font-mono text-text-muted uppercase tracking-widest block mb-1">Scale</label>
-              <select
+              <CustomSelect
                 value={cfg.scale}
-                onChange={e => update({ scale: e.target.value })}
-                className="w-full bg-dark-bgTertiary border border-dark-borderLight rounded px-2 py-1 text-[11px] text-text-primary font-mono focus:outline-none"
-              >
-                {SCALE_NAMES.map(s => (
-                  <option key={s} value={s}>{SCALE_DISPLAY[s] ?? s}</option>
-                ))}
-              </select>
+                onChange={v => update({ scale: v })}
+                options={SCALE_NAMES.map(s => ({ value: s, label: SCALE_DISPLAY[s] ?? s }))}
+                className="w-full bg-dark-bgTertiary border border-dark-borderLight rounded py-1 text-[11px] text-text-primary font-mono"
+              />
             </div>
           </div>
 

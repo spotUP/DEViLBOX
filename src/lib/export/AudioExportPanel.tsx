@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useTrackerStore, useProjectStore, useTransportStore, notify } from '@stores';
 import { exportAudio } from './audioExportService';
+import { CustomSelect } from '@components/common/CustomSelect';
 
 type AudioExportScope = 'pattern' | 'song';
 type AudioExportFormat = 'wav' | 'mp3' | 'flac' | 'ogg';
@@ -235,18 +236,13 @@ export const AudioExportPanel: React.FC<AudioExportPanelProps> = ({
             <label className="block text-xs font-mono text-text-muted mb-1">
               Pattern to Render
             </label>
-            <select
-              value={selectedPatternIndex}
-              onChange={(e) => setSelectedPatternIndex(Number(e.target.value))}
-              className="input w-full"
+            <CustomSelect
+              value={String(selectedPatternIndex)}
+              onChange={(v) => setSelectedPatternIndex(Number(v))}
+              options={patterns.map((pattern, index) => ({ value: String(index), label: `${index.toString().padStart(2, '0')} - ${pattern.name}` }))}
+              className="w-full"
               disabled={isRendering}
-            >
-              {patterns.map((pattern, index) => (
-                <option key={pattern.id} value={index}>
-                  {index.toString().padStart(2, '0')} - {pattern.name}
-                </option>
-              ))}
-            </select>
+            />
           </div>
         )}
 

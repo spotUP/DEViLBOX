@@ -21,6 +21,7 @@ import { Button } from '@components/ui/Button';
 import { notify } from '@stores/useNotificationStore';
 import { useIsCoarsePointer } from '@hooks/useBreakpoint';
 import { useKontaktStore } from '@stores/useKontaktStore';
+import { CustomSelect } from '@components/common/CustomSelect';
 
 
 const HELM_CATEGORIES = ['Arp', 'Bass', 'Chip', 'Harsh', 'Keys', 'Lead', 'Pad', 'Percussion', 'SFX'] as const;
@@ -354,8 +355,7 @@ export const NKSLibraryBrowser: React.FC<NKSLibraryBrowserProps> = ({ onLoadPres
     void loadDevilboxPresets(product.id, '', searchInput);
   }, [loadDevilboxPresets, searchInput, setSelectedDevilboxSynth, setSelectedProduct]);
 
-  const handleCategoryChange = useCallback((event: React.ChangeEvent<HTMLSelectElement>) => {
-    const category = event.target.value;
+  const handleCategoryChange = useCallback((category: string) => {
     setDevilboxCategory(category);
     if (selectedDevilboxSynth) {
       void loadDevilboxPresets(selectedDevilboxSynth, category, searchInput);
@@ -477,38 +477,30 @@ export const NKSLibraryBrowser: React.FC<NKSLibraryBrowserProps> = ({ onLoadPres
             />
 
             {isHelmSelected && (
-              <select
+              <CustomSelect
                 value={devilboxCategory}
                 onChange={handleCategoryChange}
-                className="bg-dark-bgTertiary border border-dark-borderLight rounded px-1 py-0.5 text-[10px] text-text-secondary font-mono focus:outline-none"
-              >
-                <option value="">All Categories</option>
-                {HELM_CATEGORIES.map((category) => (
-                  <option key={category} value={category}>{category}</option>
-                ))}
-              </select>
+                options={[{ value: '', label: 'All Categories' }, ...HELM_CATEGORIES.map((category) => ({ value: category, label: category }))]}
+                className="bg-dark-bgTertiary border border-dark-borderLight rounded py-0.5 text-[10px] text-text-secondary font-mono"
+              />
             )}
 
             {!selectedDevilboxSynth && types.length > 0 && (
-              <select
+              <CustomSelect
                 value={filterType}
-                onChange={(event) => setFilterType(event.target.value)}
-                className="bg-dark-bgTertiary border border-dark-borderLight rounded px-1 py-0.5 text-[10px] text-text-secondary font-mono focus:outline-none"
-              >
-                <option value="">All Types</option>
-                {types.map((type) => <option key={type} value={type}>{type}</option>)}
-              </select>
+                onChange={setFilterType}
+                options={[{ value: '', label: 'All Types' }, ...types.map((type) => ({ value: type, label: type }))]}
+                className="bg-dark-bgTertiary border border-dark-borderLight rounded py-0.5 text-[10px] text-text-secondary font-mono"
+              />
             )}
 
             {!selectedDevilboxSynth && characters.length > 0 && (
-              <select
+              <CustomSelect
                 value={filterCharacter}
-                onChange={(event) => setFilterCharacter(event.target.value)}
-                className="bg-dark-bgTertiary border border-dark-borderLight rounded px-1 py-0.5 text-[10px] text-text-secondary font-mono focus:outline-none"
-              >
-                <option value="">All Characters</option>
-                {characters.map((character) => <option key={character} value={character}>{character}</option>)}
-              </select>
+                onChange={setFilterCharacter}
+                options={[{ value: '', label: 'All Characters' }, ...characters.map((character) => ({ value: character, label: character }))]}
+                className="bg-dark-bgTertiary border border-dark-borderLight rounded py-0.5 text-[10px] text-text-secondary font-mono"
+              />
             )}
 
             {hasFilters && (

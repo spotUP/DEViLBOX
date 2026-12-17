@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTrackerStore, useTransportStore, notify } from '@stores';
 import { exportMidiFile } from './moduleExportService';
+import { CustomSelect } from '@components/common/CustomSelect';
 
 interface MidiExportPanelProps {
   handlerRef: React.MutableRefObject<(() => Promise<false | void>) | null>;
@@ -96,17 +97,12 @@ export const MidiExportPanel: React.FC<MidiExportPanelProps> = ({
             <label className="block text-xs font-mono text-text-muted mb-1">
               Pattern to Export
             </label>
-            <select
-              value={selectedPatternIndex}
-              onChange={(e) => setSelectedPatternIndex(Number(e.target.value))}
-              className="input w-full"
-            >
-              {patterns.map((pattern, index) => (
-                <option key={pattern.id} value={index}>
-                  {index.toString().padStart(2, '0')} - {pattern.name}
-                </option>
-              ))}
-            </select>
+            <CustomSelect
+              value={String(selectedPatternIndex)}
+              onChange={(v) => setSelectedPatternIndex(Number(v))}
+              options={patterns.map((pattern, index) => ({ value: String(index), label: `${index.toString().padStart(2, '0')} - ${pattern.name}` }))}
+              className="w-full"
+            />
           </div>
         )}
 

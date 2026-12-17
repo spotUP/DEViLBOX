@@ -122,6 +122,7 @@ import { DJTrackEditModal } from './DJTrackEditModal';
 import { DJModlandBrowser } from './DJModlandBrowser';
 import { getStemStatus, subscribeStemStatus, type StemJobStatus } from '@/engine/dj/DJStemQueue';
 import { hashFile, getCachedAudioByFilename } from '@/engine/dj/DJAudioCache';
+import { CustomSelect } from '@components/common/CustomSelect';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -779,24 +780,21 @@ const ModalTrackRow: React.FC<ModalTrackRowProps> = React.memo(({
 
       {/* Actions (visible on hover) */}
       <span className={`flex items-center gap-2 shrink-0 justify-end transition-opacity ${isHovered || isFocused ? 'w-72 opacity-100' : 'w-0 opacity-0 overflow-hidden pointer-events-none'}`}>
-        <select
-          value={track.masterFxPreset || ''}
-          onClick={(e) => e.stopPropagation()}
-          onChange={(e) => { e.stopPropagation(); onSetFxPreset(index, e.target.value || undefined); }}
-          className="text-[18px] bg-transparent border border-dark-border/50 rounded text-text-secondary hover:text-text-primary px-2 max-w-[96px] cursor-pointer"
-          title="Per-song master FX preset"
-        >
-          {/* Empty value + explicit "None" so selecting it reads as
-              "remove FX from this track" rather than an ambiguous blank. */}
-          <option value="">— None —</option>
-          {MASTER_FX_GROUPS.map(({ category, presets }) => (
-            <optgroup key={category} label={category}>
-              {presets.map((p) => (
-                <option key={p.name} value={p.name}>{p.name}</option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
+        <span onClick={(e) => e.stopPropagation()} className="contents">
+          <CustomSelect
+            value={track.masterFxPreset || ''}
+            onChange={(v) => onSetFxPreset(index, v || undefined)}
+            options={[
+            { value: '', label: '— None —' },
+            ...MASTER_FX_GROUPS.map(({ category, presets }) => ({
+              label: category,
+              options: presets.map((p) => ({ value: p.name, label: p.name })),
+            })),
+          ]}
+            className="text-[18px] bg-transparent border border-dark-border/50 rounded text-text-secondary hover:text-text-primary max-w-[96px] cursor-pointer"
+            title="Per-song master FX preset"
+          />
+        </span>
         <Button
           variant="ghost"
           size="sm"

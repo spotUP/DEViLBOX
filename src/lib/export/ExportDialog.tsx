@@ -812,33 +812,23 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                       <label className="block text-xs font-mono text-text-muted mb-1">
                         Pattern
                       </label>
-                      <select
-                        value={ex.selectedPatternIndex}
-                        onChange={(e) => ex.setSelectedPatternIndex(Number(e.target.value))}
-                        className="input w-full"
-                      >
-                        {ex.patterns.map((pattern, index) => (
-                          <option key={pattern.id} value={index}>
-                            {index.toString().padStart(2, '0')} - {pattern.name}
-                          </option>
-                        ))}
-                      </select>
+                      <CustomSelect
+                        value={String(ex.selectedPatternIndex)}
+                        onChange={(v) => ex.setSelectedPatternIndex(Number(v))}
+                        options={ex.patterns.map((pattern, index) => ({ value: String(index), label: `${index.toString().padStart(2, '0')} - ${pattern.name}` }))}
+                        className="w-full"
+                      />
                     </div>
                     <div>
                       <label className="block text-xs font-mono text-text-muted mb-1">
                         Instrument
                       </label>
-                      <select
-                        value={ex.selectedInstrumentId}
-                        onChange={(e) => ex.setSelectedInstrumentId(Number(e.target.value))}
-                        className="input w-full"
-                      >
-                        {ex.instruments.map((instrument) => (
-                          <option key={instrument.id} value={instrument.id}>
-                            {instrument.id.toString(16).toUpperCase().padStart(2, '0')} - {instrument.name}
-                          </option>
-                        ))}
-                      </select>
+                      <CustomSelect
+                        value={String(ex.selectedInstrumentId)}
+                        onChange={(v) => ex.setSelectedInstrumentId(Number(v))}
+                        options={ex.instruments.map((instrument) => ({ value: String(instrument.id), label: `${instrument.id.toString(16).toUpperCase().padStart(2, '0')} - ${instrument.name}` }))}
+                        className="w-full"
+                      />
                     </div>
                   </div>
                 </div>
@@ -853,17 +843,12 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                     <label className="block text-xs font-mono text-text-muted mb-1">
                       Select Instrument
                     </label>
-                    <select
-                      value={ex.selectedInstrumentId}
-                      onChange={(e) => ex.setSelectedInstrumentId(Number(e.target.value))}
-                      className="input w-full"
-                    >
-                      {ex.instruments.map((instrument) => (
-                        <option key={instrument.id} value={instrument.id}>
-                          {instrument.id.toString(16).toUpperCase().padStart(2, '0')} - {instrument.name}
-                        </option>
-                      ))}
-                    </select>
+                    <CustomSelect
+                      value={String(ex.selectedInstrumentId)}
+                      onChange={(v) => ex.setSelectedInstrumentId(Number(v))}
+                      options={ex.instruments.map((instrument) => ({ value: String(instrument.id), label: `${instrument.id.toString(16).toUpperCase().padStart(2, '0')} - ${instrument.name}` }))}
+                      className="w-full"
+                    />
                   </div>
                 </div>
               )}

@@ -302,24 +302,21 @@ const SortableTrackRow: React.FC<SortableTrackRowProps> = React.memo(({
           title={isPreviewing ? 'Stop preview' : 'Preview track'}
         >{isPreviewing ? '■' : '▸'}</button>
         {/* FX preset selector — sources the full master FX_PRESETS library */}
-        <select
-          value={track.masterFxPreset || ''}
-          onClick={(e) => e.stopPropagation()}
-          onChange={(e) => { e.stopPropagation(); onSetFxPreset(index, e.target.value || undefined); }}
-          className="text-[9px] bg-transparent border border-dark-border/50 rounded text-text-muted/60 hover:text-text-muted px-0.5 max-w-[48px] cursor-pointer"
-          title="Per-song master FX preset"
-        >
-          {/* Empty value + explicit "None" so selecting it reads as
-              "remove FX from this track" rather than an ambiguous blank. */}
-          <option value="">— None —</option>
-          {MASTER_FX_GROUPS.map(({ category, presets }) => (
-            <optgroup key={category} label={category}>
-              {presets.map((p) => (
-                <option key={p.name} value={p.name}>{p.name}</option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
+        <span onClick={(e) => e.stopPropagation()} className="contents">
+          <CustomSelect
+            value={track.masterFxPreset || ''}
+            onChange={(v) => onSetFxPreset(index, v || undefined)}
+            options={[
+            { value: '', label: '— None —' },
+            ...MASTER_FX_GROUPS.map(({ category, presets }) => ({
+              label: category,
+              options: presets.map((p) => ({ value: p.name, label: p.name })),
+            })),
+          ]}
+            className="text-[9px] bg-transparent border border-dark-border/50 rounded text-text-muted/60 hover:text-text-muted max-w-[48px] cursor-pointer"
+            title="Per-song master FX preset"
+          />
+        </span>
         <button
           onClick={(e) => { e.stopPropagation(); onLoadToDeck(track, 'A', index); }}
           className="px-1 text-xs font-mono font-bold text-text-secondary hover:text-text-primary transition-colors"

@@ -22,6 +22,7 @@ import { useLiveDubParam } from '@/hooks/useLiveDubParam';
 import { TAPE_ECHO_PRESETS } from '@constants/tapeEchoPresets';
 import { DubBusPresetBar } from './DubBusPresetBar';
 import { SIREN_VOICE_OPTIONS } from './sirenVoiceOptions';
+import { CustomSelect } from '@components/common/CustomSelect';
 
 
 const Slider: React.FC<{
@@ -60,13 +61,12 @@ const Choice = <V extends string>({ label, value, options, onChange }: {
 }) => (
   <label className="flex items-center gap-3 text-[11px] font-mono text-text-secondary">
     <span className="w-24 shrink-0">{label}</span>
-    <select
+    <CustomSelect
       value={value}
-      onChange={(e) => onChange(e.target.value as V)}
-      className="flex-1 bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary px-2 py-0.5 text-[11px] font-mono"
-    >
-      {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-    </select>
+      onChange={(v) => onChange(v as V)}
+      options={options.map((o) => ({ value: o.value, label: o.label }))}
+      className="flex-1 bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary py-0.5 text-[11px] font-mono"
+    />
   </label>
 );
 
