@@ -832,9 +832,10 @@ export async function startNativeEngines(
         // cell at that offset. Layout and step list are read live: a matrix edit re-projects them.
         if (desc.key === 'TFMXModule') {
           const tfmx = instance as unknown as import('@/engine/tfmx/TFMXEngine').TFMXEngine;
-          const { tfmxGridPositionAt, tfmxChannelRowsAt } = await import('@/engine/tfmx/tfmxPlayPosition');
-          // shortcut: the step start is the first report of a new step (reports come every 1024 samples, about 1 jiffy late); per-voice decoder positions from the WASM would remove the lag
+          const { tfmxGridPositionAt, tfmxChannelRowsAt, createTfmxTrackRows } = await import('@/engine/tfmx/tfmxPlayPosition');
+          // The step start (first report of a new step) only clocks the time model, used when the decoder reports no track positions.
           let stepStart = { step: -1, ms: 0 };
+          const trackRows = createTfmxTrackRows();
           const { useFormatStore } = await import('@stores/useFormatStore');
           const { useTrackerStore } = await import('@stores/useTrackerStore');
           trackSubscription(tfmx.onPositionUpdate((u) => {
@@ -848,7 +849,10 @@ export async function startNativeEngines(
             if (u.step !== stepStart.step) stepStart = { step: u.step, ms };
             const runs = tfmxNative.gridChannelRuns?.[at.pattern];
             const jiffiesPerTick = tfmxNative.gridJiffiesPerTick?.[at.pattern];
-            const channelRows = runs && jiffiesPerTick ? tfmxChannelRowsAt(runs, (ms - stepStart.ms) / 20 / jiffiesPerTick, tfmxNative.gridRowTicks[at.pattern]) : undefined;
+            // Columns follow the decoder's own track positions; the parser's time model only without them (a decoder build before tfmx_module_track_positions).
+            const channelRows = u.tracks
+              ? trackRows(layout, tfmxNative, at.pattern, patterns[at.pattern]?.length ?? 0, u.tracks, ms)
+              : runs && jiffiesPerTick ? tfmxChannelRowsAt(runs, (ms - stepStart.ms) / 20 / jiffiesPerTick, tfmxNative.gridRowTicks[at.pattern]) : undefined;
             reportEnginePosition(desc.key, at.row, at.pattern, channelRows);
           }));
         }

@@ -3856,6 +3856,7 @@ var _tfmx_init,
   _tfmx_module_channel_note_starts,
   _tfmx_module_channel_levels,
   _tfmx_module_position,
+  _tfmx_module_track_positions,
   _tfmx_module_walk_enable,
   _tfmx_module_walk_run,
   _tfmx_module_walk_count,
@@ -3906,6 +3907,7 @@ function assignWasmExports(wasmExports) {
   _tfmx_module_channel_note_starts = Module['_tfmx_module_channel_note_starts'] = wasmExports['tfmx_module_channel_note_starts'];
   _tfmx_module_channel_levels = Module['_tfmx_module_channel_levels'] = wasmExports['tfmx_module_channel_levels'];
   _tfmx_module_position = Module['_tfmx_module_position'] = wasmExports['tfmx_module_position'];
+  _tfmx_module_track_positions = Module['_tfmx_module_track_positions'] = wasmExports['tfmx_module_track_positions'];
   _tfmx_module_walk_enable = Module['_tfmx_module_walk_enable'] = wasmExports['tfmx_module_walk_enable'];
   _tfmx_module_walk_run = Module['_tfmx_module_walk_run'] = wasmExports['tfmx_module_walk_run'];
   _tfmx_module_walk_count = Module['_tfmx_module_walk_count'] = wasmExports['tfmx_module_walk_count'];

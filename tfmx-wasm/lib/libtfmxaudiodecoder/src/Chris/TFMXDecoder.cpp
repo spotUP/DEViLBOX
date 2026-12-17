@@ -877,4 +877,21 @@ bool TFMXDecoder::getPlayPosition(int& step, udword& offset, int& wait) {
     return false;
 }
 
+// Same position as getPlayPosition, for every track: a column of the grid follows the track
+// that plays in it, not a time model of the first one.
+int TFMXDecoder::getTrackPositions(int& step, int* out, int maxTracks) {
+    if (!admin.initialized) return 0;
+    const int n = sequencer.tracks < maxTracks ? sequencer.tracks : maxTracks;
+    step = sequencer.step.current;
+    for (int t = 0; t < n; t++) {
+        const Track& tr = track[t];
+        const uword cmdIdx = tr.pattern.step > 0 ? tr.pattern.step - 1 : 0;
+        const udword abs = tr.pattern.offset + ((udword)cmdIdx << 2);
+        const bool plays = tr.PT < 0x90 && abs >= offsets.header;  // 0x80-0x8f: goes on with its pattern of the step before
+        out[2 * t] = plays ? (int)(abs - offsets.header) : -1;
+        out[2 * t + 1] = plays ? tr.pattern.wait : -1;
+    }
+    return n;
+}
+
 }  // namespace

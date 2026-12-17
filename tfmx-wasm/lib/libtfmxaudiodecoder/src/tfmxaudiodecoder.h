@@ -97,6 +97,8 @@ extern "C" {
      * the module-file offset of its next pattern byte. Returns 0 when the
      * decoder cannot report one. */
     int tfmxdec_get_play_position(void* decoder, int32_t* step, uint32_t* offset, int32_t* wait);
+    /* DEViLBOX extension: every track's pattern position (Decoder::getTrackPositions); returns the track count. */
+    int tfmxdec_get_track_positions(void* decoder, int32_t* step, int32_t* out, int maxTracks);
 
     /* DEViLBOX extension: the walk (see Decoder.h). Enable clears the record;
      * count is in records of 10 int32; data points at the first. Hippel

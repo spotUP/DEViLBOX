@@ -60,6 +60,9 @@ public:
      * next pattern byte the voice reads. False when the decoder cannot say.
      */
     virtual bool getPlayPosition(int& /*step*/, udword& /*offset*/, int& /*wait*/) { return false; }
+    /** DEViLBOX extension: every track's pattern position, out[2t] = mdat offset of the command track t is on
+     *  (-1: the track plays no pattern), out[2t+1] = ticks it still waits there. Returns the track count, 0 for none. */
+    virtual int getTrackPositions(int& /*step*/, int* /*out*/, int /*maxTracks*/) { return 0; }
 
     /**
      * DEViLBOX extension: the walk. While on, a decoder that supports it

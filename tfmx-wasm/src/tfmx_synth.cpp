@@ -703,6 +703,18 @@ int tfmx_module_position(void* /*ctx*/, int32_t* out) {
 }
 
 /**
+ * DEViLBOX extension: where every track of the module player reads. out[0] = trackstep, then per
+ * track the mdat offset of its pattern command (-1: no pattern) and the ticks it still waits there
+ * (out must hold 17 int32). Returns the track count, 0 when the decoder does not report tracks.
+ */
+EMSCRIPTEN_KEEPALIVE
+int tfmx_module_track_positions(void* /*ctx*/, int32_t* out) {
+  TFMXPlayer& p = gPlayers[0];
+  if (!p.decoder) return 0;
+  return tfmxdec_get_track_positions(p.decoder, &out[0], &out[1], 8);
+}
+
+/**
  * DEViLBOX extension: the module player's walk (every track-step load and
  * pattern row read, per voice, with the tick it happened on; Hippel TFMX 4V
  * and 7V). tfmx_module_walk_enable(1) clears the record and restarts the tick

@@ -94,6 +94,10 @@ bool DecoderProxy::getPlayPosition(int& step, udword& offset, int& wait) {
     return pDecoder ? pDecoder->getPlayPosition(step, offset, wait) : false;
 }
 
+int DecoderProxy::getTrackPositions(int& step, int* out, int maxTracks) {
+    return pDecoder ? pDecoder->getTrackPositions(step, out, maxTracks) : 0;
+}
+
 bool DecoderProxy::walkEnable(bool on) {
     return pDecoder ? pDecoder->walkEnable(on) : false;
 }

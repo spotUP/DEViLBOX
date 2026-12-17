@@ -482,7 +482,15 @@ class TFMXProcessor extends AudioWorkletProcessor {
             wait = pos[2];
           }
         }
-        this.port.postMessage({ type: 'modulePosition', samplesRendered, elapsedMs, songEnd: songEnd !== 0, step, patternOffset, wait });
+        // Every track's command and wait (TFMX decoder; others return 0): [step, offset0, wait0, ...].
+        // The grid columns follow these, so no column runs on a guessed clock.
+        let tracks;
+        if (this.wasm._tfmx_module_track_positions) {
+          if (!this._tracksPtr) this._tracksPtr = this.wasm._malloc(68);
+          const count = this.wasm._tfmx_module_track_positions(this.ctx, this._tracksPtr);
+          if (count > 0) tracks = Array.from(new Int32Array(this.wasm.HEAPU8.buffer, this._tracksPtr, 1 + 2 * count));
+        }
+        this.port.postMessage({ type: 'modulePosition', samplesRendered, elapsedMs, songEnd: songEnd !== 0, step, patternOffset, wait, tracks });
 
         // If song ended, notify main thread (even with loop_mode=1, some songs don't loop)
         if (songEnd !== 0) {

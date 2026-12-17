@@ -39,6 +39,8 @@ export interface TFMXModulePosition {
   patternOffset?: number;
   /** TFMX decoder: ticks the playing command still waits (Note+wait ee, F3 bb count down); Hippel COSO: steps of the playing event still to come; -1 otherwise. */
   wait?: number;
+  /** TFMX decoder: every track's place, flat [step, offset0, wait0, offset1, wait1, ...]: the mdat offset of the command the track is on (-1: the track plays nothing) and the ticks it still waits there. Absent for Hippel. */
+  tracks?: number[];
 }
 
 /** Channel VU feed: the worklet's per-channel note starts (Paula DMA-on) and levels. */
@@ -156,7 +158,7 @@ export class TFMXEngine extends WASMChannelOutputsEngine {
 
         case 'modulePosition':
           for (const cb of this._positionCallbacks) {
-            cb({ samplesRendered: data.samplesRendered, elapsedMs: data.elapsedMs, songEnd: data.songEnd, step: data.step, patternOffset: data.patternOffset, wait: data.wait });
+            cb({ samplesRendered: data.samplesRendered, elapsedMs: data.elapsedMs, songEnd: data.songEnd, step: data.step, patternOffset: data.patternOffset, wait: data.wait, tracks: data.tracks });
           }
           break;
 

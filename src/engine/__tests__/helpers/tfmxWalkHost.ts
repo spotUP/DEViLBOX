@@ -29,6 +29,7 @@ interface TfmxWasm {
   _tfmx_module_walk_count(ctx: number): number;
   _tfmx_module_walk_data(ctx: number): number;
   _tfmx_module_position(ctx: number, out: number): number;
+  _tfmx_module_track_positions?(ctx: number, out: number): number;
 }
 
 /** A song loaded in the decoder with its walk on. */
@@ -38,14 +39,17 @@ export interface TfmxWalkSession {
   render(samples: number): void;
   /** Run the sequencer `ticks` ticks without audio. */
   run(ticks: number): void;
-  /** The decoder's play position, [step from the subsong's first, file offset of voice 0's next pattern byte]; null when none. */
-  position(): [number, number] | null;
+  /** The decoder's play position, [step from the subsong's first, file offset of voice 0's next pattern byte, ticks it still waits there]; null when none. */
+  position(): [number, number, number] | null;
+  /** Every track's position (tfmx_module_track_positions): [step, offset0, wait0, offset1, wait1, ...]; null when the decoder reports none. */
+  tracks(): number[] | null;
   /** The walk records from record `from` on. */
   records(from?: number): HippelWalkRecord[];
 }
 
 export interface TfmxWalkHost {
-  open(bytes: Uint8Array, subsong: number): TfmxWalkSession;
+  /** `smpl`: the sample file of a two-file module (mdat + smpl). */
+  open(bytes: Uint8Array, subsong: number, smpl?: Uint8Array): TfmxWalkSession;
   songs(bytes: Uint8Array): number;
   /** Run `ticks` ticks of subsong `subsong` with the walk on; the records, and the voices the decoder plays. */
   walk(bytes: Uint8Array, subsong: number, ticks: number): { records: HippelWalkRecord[]; voices: number };
@@ -62,23 +66,26 @@ export async function loadTfmxWalkModule(): Promise<TfmxWalkHost> {
   try { w = await factory({ wasmBinary: readFileSync(join(root, 'public/tfmx/TFMX.wasm')) }); }
   finally { Object.defineProperty(process, 'versions', versions); }
   const ctx = w._tfmx_init(44100);
-  const load = (bytes: Uint8Array, subsong: number): number => {
+  const load = (bytes: Uint8Array, subsong: number, smpl?: Uint8Array): number => {
     const p = w._malloc(bytes.length);
     w.HEAPU8.set(bytes, p);
-    const r = w._tfmx_load_module(ctx, p, bytes.length, 0, 0, subsong);
+    const sp = smpl ? w._malloc(smpl.length) : 0;
+    if (smpl) w.HEAPU8.set(smpl, sp);
+    const r = w._tfmx_load_module(ctx, p, bytes.length, sp, smpl?.length ?? 0, subsong);
     w._free(p);
+    if (sp) w._free(sp);
     if (r !== 0) throw new Error(`TFMX decoder refused the song (${r})`);
     return r;
   };
-  const openSession = (bytes: Uint8Array, subsong: number): TfmxWalkSession => {
-    load(bytes, subsong);
+  const openSession = (bytes: Uint8Array, subsong: number, smpl?: Uint8Array): TfmxWalkSession => {
+    load(bytes, subsong, smpl);
     const voices = w._tfmx_module_voices(ctx);
     w._tfmx_module_walk_enable(ctx, 1);
     // The module renders the worklet's 128-sample blocks; larger calls overrun its buffers.
     const n = 128;
     const l = w._malloc(n * 4);
     const r = w._malloc(n * 4);
-    const pos = w._malloc(8);
+    const pos = w._malloc(17 * 4);
     return {
       voices,
       render(samples) {
@@ -87,8 +94,12 @@ export async function loadTfmxWalkModule(): Promise<TfmxWalkHost> {
       run(ticks) { w._tfmx_module_walk_run(ctx, ticks); },
       position() {
         if (!w._tfmx_module_position(ctx, pos)) return null;
-        const v = new Int32Array(w.HEAPU8.buffer, pos, 2);
-        return [v[0], v[1]];
+        const v = new Int32Array(w.HEAPU8.buffer, pos, 3);
+        return [v[0], v[1], v[2]];
+      },
+      tracks() {
+        const n = w._tfmx_module_track_positions?.(ctx, pos) ?? 0;
+        return n > 0 ? Array.from(new Int32Array(w.HEAPU8.buffer, pos, 1 + 2 * n)) : null;
       },
       records(from = 0) {
         const count = w._tfmx_module_walk_count(ctx);

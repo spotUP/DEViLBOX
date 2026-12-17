@@ -190,6 +190,14 @@ int tfmxdec_get_play_position(void* decoder, int32_t* step, uint32_t* offset, in
     return 1;
 }
 
+int tfmxdec_get_track_positions(void* decoder, int32_t* step, int32_t* out, int maxTracks) {
+    TFMX_DECLARE_DECODER;
+    int s = 0;
+    const int n = p->dec.getTrackPositions(s, out, maxTracks);
+    if (n > 0) *step = s;
+    return n;
+}
+
 int tfmxdec_walk_enable(void* decoder, int on) {
     TFMX_DECLARE_DECODER;
     return p->dec.walkEnable(on != 0) ? 1 : 0;

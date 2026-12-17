@@ -72,12 +72,88 @@ export function tfmxChannelRowsAt(runs: readonly (readonly number[])[], tick: nu
     for (let i = 0; i + 1 < r.length && r[i] <= tick; i += 2) { runTick = r[i]; row = r[i + 1]; }
     if (!rowTicks || rowTicks[row] === undefined) return row;
     // Pattern tick the column is on: its command's tick plus the decoder ticks since it read it.
-    const local = rowTicks[row] + (tick - runTick);
-    let at = row;
-    while (at + 1 < rowTicks.length && rowTicks[at + 1] <= local) at++;
-    const span = at + 1 < rowTicks.length ? rowTicks[at + 1] - rowTicks[at] : 0;
-    return span > 0 ? at + Math.min(1, (local - rowTicks[at]) / span) : at;
+    return rowAtTick(rowTicks, row, rowTicks[row] + (tick - runTick));
   });
+}
+
+/** The fractional row of pattern tick `local`, at or after `row` (rows are pattern ticks; one tick can hold several rows). */
+function rowAtTick(rowTicks: readonly number[], row: number, local: number): number {
+  let at = row;
+  while (at + 1 < rowTicks.length && rowTicks[at + 1] <= local) at++;
+  const span = at + 1 < rowTicks.length ? rowTicks[at + 1] - rowTicks[at] : 0;
+  return span > 0 ? at + Math.min(1, (local - rowTicks[at]) / span) : at;
+}
+
+/**
+ * Column rows from the decoder's own track positions (TFMXModulePosition.tracks: flat
+ * [step, offset0, wait0, ...]), one call per position report at audio time `ms`. A column shows the
+ * command its track is on: the row of that command's file offset, plus the ticks of its wait already
+ * played (the wait counts down from the value it had when the track came to the command), plus the
+ * part of the running tick. So a column moves exactly when its track does, loops when its track loops,
+ * and no column runs on a clock of its own (the parser's time model drifted from the decoder, kept
+ * running past track loops, and held columns still while their tracks played on).
+ *
+ * Several tracks can show commands in one column (a column is a Paula voice): the column's owner track
+ * (the rows of its TFMXNativeData.gridChannelRuns, tfmxColumnRuns) drives it; another track only while
+ * no owner command plays. A column no track is in (idle, or a track held over from the step before,
+ * whose pattern this step's grid does not show) stays on its row, and rests on row 0 in a new step.
+ */
+export function createTfmxTrackRows(): (
+  layout: Pick<UADEPatternLayout, 'getCellFileOffset' | 'numChannels'>,
+  grid: Pick<TFMXNativeData, 'gridRowTicks' | 'gridChannelRuns' | 'gridJiffiesPerTick'>,
+  pattern: number,
+  /** Rows of the grid pattern (the tracker pattern's length). */
+  rowCount: number,
+  tracks: readonly number[],
+  ms: number,
+) => number[] {
+  let cells = new Map<number, [number, number]>();
+  let cellsOf: { layout: unknown; pattern: number; rowCount: number } | null = null;
+  let step = -1;
+  let rows: number[] = [];
+  // Per track: the command it is on, its wait when it came there (top), and when the wait last changed.
+  const seen: { offset: number; wait: number; top: number; ms: number }[] = [];
+  return (layout, grid, pattern, rowCount, tracks, ms) => {
+    if (!cellsOf || cellsOf.layout !== layout || cellsOf.pattern !== pattern || cellsOf.rowCount !== rowCount) {
+      cells = new Map();
+      for (let ch = 0; ch < layout.numChannels; ch++) {
+        for (let row = 0; row < rowCount; row++) {
+          const offset = layout.getCellFileOffset?.(pattern, row, ch) ?? -1;
+          if (offset >= 0 && !cells.has(offset)) cells.set(offset, [ch, row]);
+        }
+      }
+      cellsOf = { layout, pattern, rowCount };
+    }
+    if (tracks[0] !== step || rows.length !== layout.numChannels) {
+      step = tracks[0];
+      rows = new Array<number>(layout.numChannels).fill(0);
+    }
+    const rowTicks = grid.gridRowTicks[pattern];
+    const runs = grid.gridChannelRuns?.[pattern];
+    const tickMs = 20 * (grid.gridJiffiesPerTick?.[pattern] || 1);
+    const owner: (number | undefined)[] = [];
+    const other: (number | undefined)[] = [];
+    for (let t = 0; 2 + 2 * t < tracks.length; t++) {
+      const offset = tracks[1 + 2 * t], wait = tracks[2 + 2 * t];
+      let at = seen[t];
+      // A new command, or the same one read again (a loop onto itself starts its wait again).
+      if (!at || at.offset !== offset || wait > at.wait) at = seen[t] = { offset, wait, top: wait, ms };
+      else if (wait !== at.wait) { at.wait = wait; at.ms = ms; }
+      const cell = offset >= 0 ? cells.get(offset) : undefined;
+      if (!cell) continue;
+      const [ch, cellRow] = cell;
+      const row = rowTicks && rowTicks[cellRow] !== undefined
+        ? rowAtTick(rowTicks, cellRow, rowTicks[cellRow] + (at.top - wait) + Math.min(1, (ms - at.ms) / tickMs))
+        : cellRow;
+      const owned = runs?.[ch];
+      let owns = !owned || owned.length === 0;
+      for (let i = 1; !owns && owned && i < owned.length; i += 2) owns = owned[i] === cellRow;
+      const into = owns ? owner : other;
+      into[ch] = Math.max(into[ch] ?? -1, row);
+    }
+    rows = rows.map((row, ch) => owner[ch] ?? other[ch] ?? row);
+    return rows;
+  };
 }
 
 /**
