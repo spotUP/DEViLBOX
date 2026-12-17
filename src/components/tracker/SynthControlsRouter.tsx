@@ -58,6 +58,7 @@ import { deepMerge } from '@lib/migration';
 import { pushGTUltraInstrument } from '@stores/useGTUltraStore';
 import { songHasSid303 } from '@/lib/gtultra/sid303';
 import { Sid303VoicePanel } from '@/components/gtultra/Sid303VoicePanel';
+import { isPT2Sample } from '@components/instruments/hardware/isPT2Sample';
 import { WASM_FORMAT_DESCRIPTORS } from '@components/instruments/controls/WasmParamEditor';
 import { isMAMEChipType } from '@constants/chipParameters';
 import { SYNTH_REGISTRY } from '@engine/vstbridge/synth-registry';
@@ -285,6 +286,9 @@ const SymphonieControls = lazy(() =>
 const FuturePlayerControls = lazy(() =>
   import('@components/instruments/controls/FuturePlayerControls').then(m => ({ default: m.FuturePlayerControls }))
 );
+const PT2Hardware = lazy(() =>
+  import('@components/instruments/hardware/PT2Hardware').then(m => ({ default: m.PT2Hardware }))
+);
 const UpRoughSoftsynthControls = lazy(() =>
   import('@components/instruments/controls/UpRoughSoftsynthControls').then(m => ({ default: m.UpRoughSoftsynthControls }))
 );
@@ -381,6 +385,11 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
   }, [instrument.parameters, onUpdate]);
 
   const content = (() => {
+    // ── MOD sample: the ProTracker 2 sampler screen, as in the instrument editor ──
+    if (synthType === 'Sampler' && isPT2Sample(instrument)) {
+      return <PT2Hardware instrument={instrument} onChange={onUpdate} />;
+    }
+
     // ── WobbleBass ──────────────────────────────────────────
     if (synthType === 'WobbleBass') {
       const cfg = deepMerge(DEFAULT_WOBBLE_BASS, instrument.wobbleBass || {});

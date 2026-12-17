@@ -210,6 +210,7 @@ import { FurnaceSaveInstrumentButtons } from '../controls/FurnaceSaveInstrumentB
 import { Button } from '../../ui/Button';
 import { VibeViewSelect, useVibeView, useVibePanelShown } from '../hardware/vibeView';
 import { OpenFirmwareView } from '../hardware/OpenFirmwareView';
+import { isPT2Sample } from '../hardware/isPT2Sample';
 const KlysControls = lazy(() => import('../controls/KlysControls').then(m => ({ default: m.KlysControls })));
 const SonixControls = lazy(() => import('../controls/SonixControls').then(m => ({ default: m.SonixControls })));
 const GTUltraControls = lazy(() => import('../controls/GTUltraControls').then(m => ({ default: m.GTUltraControls })));
@@ -1143,10 +1144,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         <div className="synth-editor-content synth-editor-content--no-columns overflow-y-auto p-4">
           {uiMode === 'hardware' ? (
             /* Detect bit depth: use PT2 for 8-bit, FT2 for 16-bit/default */
-            (instrument.metadata?.modPlayback?.usePeriodPlayback &&
-             !instrument.metadata?.originalEnvelope &&
-             !instrument.metadata?.panningEnvelope &&
-             !instrument.metadata?.autoVibrato) ? (
+            isPT2Sample(instrument) ? (
               <Suspense fallback={<LoadingControls />}><PT2Hardware instrument={instrument} onChange={handleChange} /></Suspense>
             ) : (
               <Suspense fallback={<LoadingControls />}><FT2Hardware instrument={instrument} onChange={handleChange} /></Suspense>

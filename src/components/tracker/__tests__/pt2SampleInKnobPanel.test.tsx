@@ -1,0 +1,28 @@
+// Regression: PT-EXPANDED-SAMPLE-EDITOR. Expanding the tracker synth panel on a MOD sample showed the generic
+// Sampler layout (DOMSynthPanel) instead of the ProTracker 2 sampler screen the instrument editor shows.
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { render, screen, cleanup } from '@testing-library/react';
+import { SynthControlsRouter } from '@components/tracker/SynthControlsRouter';
+import type { InstrumentConfig } from '@/types';
+
+vi.mock('@components/instruments/hardware/PT2Hardware', () => ({
+  PT2Hardware: () => <div data-testid="pt2-sampler" />,
+}));
+
+afterEach(cleanup);
+
+const sampler = (metadata: InstrumentConfig['metadata']) =>
+  ({ id: 1, name: 'bass', type: 'sample', synthType: 'Sampler', effects: [], volume: 0, pan: 0, metadata }) as unknown as InstrumentConfig;
+
+describe('MOD sample in the tracker synth panel', () => {
+  it('renders the ProTracker 2 sampler screen for a period-playback sample', async () => {
+    render(<SynthControlsRouter instrument={sampler({ modPlayback: { usePeriodPlayback: true } } as InstrumentConfig['metadata'])} onUpdate={vi.fn()} />);
+    expect(await screen.findByTestId('pt2-sampler')).toBeTruthy();
+  });
+
+  it('keeps the generic Sampler panel for a non-MOD sample', async () => {
+    render(<SynthControlsRouter instrument={sampler(undefined)} onUpdate={vi.fn()} />);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByTestId('pt2-sampler')).toBeNull();
+  });
+});
