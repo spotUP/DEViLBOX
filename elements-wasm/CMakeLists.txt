@@ -32,6 +32,7 @@ set(EXPORTED_FUNCTIONS
   "_elements_note_on"
   "_elements_note_off"
   "_elements_all_notes_off"
+  "_elements_get_led"
   "_elements_set_param"
   "_elements_get_param"
   "_elements_get_num_params"

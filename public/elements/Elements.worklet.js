@@ -23,6 +23,8 @@ class ElementsProcessor extends AudioWorkletProcessor {
     this.bufferSize = 128;
     this.lastHeapBuffer = null;
     this.initializing = false;
+    this.ledCountdown = 0;
+    this.lastLeds = '';
 
     this.port.onmessage = (event) => {
       this.handleMessage(event.data);
@@ -272,6 +274,19 @@ class ElementsProcessor extends AudioWorkletProcessor {
     // Copy from WASM heap to AudioWorklet output
     outputL.set(this.outputBufferL.subarray(0, numSamples));
     outputR.set(this.outputBufferR.subarray(0, numSamples));
+
+    // Panel lights for the faceplate: about 20 reports a second, only when a light changed
+    this.ledCountdown -= numSamples;
+    if (this.ledCountdown <= 0) {
+      this.ledCountdown = sampleRate / 20;
+      const led = (which) => Math.round(this.module._elements_get_led(this.engine, which) * 16) / 16;
+      const leds = { type: 'leds', gate: led(0), exciter: led(1), resonator: led(2) };
+      const key = `${leds.gate},${leds.exciter},${leds.resonator}`;
+      if (key !== this.lastLeds) {
+        this.lastLeds = key;
+        this.port.postMessage(leds);
+      }
+    }
 
     return true;
   }

@@ -98,8 +98,10 @@ export const Led: React.FC<{ cx: number; cy: number; r?: number; color?: string;
   </>
 );
 
-/** A small round tactile switch. */
-export const PushButton: React.FC<{ cx: number; cy: number; label: string; detail?: string; onClick: () => void }> = ({ cx, cy, label, detail, onClick }) => (
+/** A small round tactile switch. `onPress` / `onRelease` are for a button that is held (a gate), beside the click. */
+export const PushButton: React.FC<{
+  cx: number; cy: number; label: string; detail?: string; onClick: () => void; onPress?: () => void; onRelease?: () => void;
+}> = ({ cx, cy, label, detail, onClick, onPress, onRelease }) => (
   <g
     transform={`translate(${cx} ${cy})`}
     role="button"
@@ -107,6 +109,9 @@ export const PushButton: React.FC<{ cx: number; cy: number; label: string; detai
     aria-label={label}
     onClick={onClick}
     onKeyDown={activate(onClick)}
+    onPointerDown={onPress}
+    onPointerUp={onRelease}
+    onPointerLeave={onRelease}
     className="group text-accent-primary focus:outline-none"
     style={{ cursor: 'pointer' }}
   >

@@ -382,7 +382,7 @@ function routePlaitsKnob(field: string, normalized: number, instrumentId?: numbe
  * the discrete selectors, so the value is written through the store only (the synth follows the store), like routePlaitsKnob.
  */
 function routeElementsKnob(field: string, normalized: number, instrumentId?: number): void {
-  void import('@/engine/elements/ElementsSynth').then(({ ELEMENTS_CONFIG_KEYS, DEFAULT_ELEMENTS, ELEMENTS_MODEL_NAMES }) => {
+  void import('@/engine/elements/ElementsSynth').then(({ ELEMENTS_CONFIG_KEYS, DEFAULT_ELEMENTS, ELEMENTS_STEPPED_MAX }) => {
     const key = ELEMENTS_CONFIG_KEYS.find(k => k === field);
     if (!key) return;
     const store = useInstrumentStore.getState();
@@ -391,7 +391,8 @@ function routeElementsKnob(field: string, normalized: number, instrumentId?: num
     if (!instrument || id === null || id === undefined) return;
     const pending = _pendingConfigUpdates.get(id)?.elements as Record<string, number> | undefined;
     const n = Math.min(1, Math.max(0, normalized));
-    const value = key === 'model' ? Math.round(n * (ELEMENTS_MODEL_NAMES.length - 1)) : n;
+    const steps = ELEMENTS_STEPPED_MAX[key];
+    const value = steps === undefined ? n : Math.round(n * steps);
     scheduleConfigUpdate(id, { elements: { ...DEFAULT_ELEMENTS, ...instrument.elements, ...pending, [key]: value } });
   });
 }

@@ -305,8 +305,34 @@ describe('open-firmware hardware UIs', () => {
     expect(screen.getByTitle('Frequency Range')).toBeTruthy();
   });
 
-  it('Elements: a faceplate knob writes instrument.elements, Model steps the resonator model', () => {
-    mount('Elements', { elements: DEFAULT_ELEMENTS });
+  it('Elements: Play held gates one note; the click that ends the press starts no second note', async () => {
+    const { ElementsFaceplate } = await import('../ElementsHardwareUI');
+    const gates: boolean[] = [];
+    render(<ElementsFaceplate config={DEFAULT_ELEMENTS} onChange={() => undefined} onGate={(on) => gates.push(on)} />);
+    const play = screen.getByRole('button', { name: 'Play' });
+    fireEvent.pointerDown(play);
+    fireEvent.pointerUp(play);
+    fireEvent.click(play);
+    expect(gates).toEqual([true, false]);
+  });
+
+  it('Elements: every pot, attenuverter and jack of the drawn panel writes instrument.elements', () => {
+    const { container } = mount('Elements', { elements: DEFAULT_ELEMENTS });
+    expect(container.querySelector('svg'), 'a drawn panel').toBeTruthy();
+    const columns = ['Bow Timbre', 'Flow', 'Blow Timbre', 'Mallet', 'Strike Timbre', 'Geometry', 'Brightness', 'Damping', 'Position', 'Space'];
+    for (const name of ['Contour', 'Bow', 'Blow', 'Strike', 'Coarse', 'Fine', 'FM Amount', ...columns, ...columns.map((c) => `${c} Amount`)]) {
+      expect(screen.getByRole('slider', { name }), name).toBeTruthy();
+    }
+    for (const name of [...columns, 'FM', 'Strength']) {
+      expect(screen.getByRole('button', { name: `${name} Jack` }), name).toBeTruthy();
+    }
+    expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Damping Jack' }));
+    expect(useInstrumentStore.getState().instruments[0].elements!.dampingSource).toBe(DEFAULT_ELEMENTS.dampingSource + 1);
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Space Amount' }), { key: 'ArrowUp' });
+    expect(useInstrumentStore.getState().instruments[0].elements!.spaceAmount).toBeGreaterThan(DEFAULT_ELEMENTS.spaceAmount);
+    fireEvent.click(screen.getByRole('button', { name: 'Ominous Voice' }));
+    expect(useInstrumentStore.getState().instruments[0].elements!.easterEgg).toBe(1);
     const el = () => useInstrumentStore.getState().instruments[0].elements!;
     fireEvent.keyDown(screen.getByRole('slider', { name: 'Geometry' }), { key: 'ArrowUp' });
     expect(el().geometry).toBeGreaterThan(DEFAULT_ELEMENTS.geometry);

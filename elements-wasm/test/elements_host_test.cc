@@ -3,7 +3,7 @@
  * Build + run (from elements-wasm/):
  *   c++ -O2 -DTEST -include cstdio -Isrc -Iupstream test/elements_host_test.cc upstream/elements/dsp/*.cc \
  *       upstream/elements/resources.cc upstream/stmlib/dsp/*.cc upstream/stmlib/utils/*.cc -o <scratch>/t
- * A4 (MIDI 69) at velocity 100, held 0.40 s at 48 kHz, defaults otherwise. Prints peak and RMS (dBFS)
+ * A4 (MIDI 69) at velocity 100, held 0.40 s at 48 kHz, defaults otherwise (String: GEOMETRY 0.25). Prints peak and RMS (dBFS)
  * over the 0.40 s for volumeNormalization (compare with braids_host_test), and the strongest spectral
  * peak between 400 and 480 Hz (16384-point Hann FFT) relative to the strongest peak overall. */
 #include <math.h>
@@ -42,6 +42,9 @@ int main()
     for (int mode = 0; mode < elements_get_num_engines(); ++mode) {
         void *h = elements_create(sr);
         elements_set_param(h, P_MODEL, (float)mode);
+        // String model: GEOMETRY is the dispersion control (string.h set_dispersion), harmonic only in
+        // its 0.24..0.26 dead zone. At the 0.4 default the partials are stretched and A4 reads 481.6 Hz.
+        if (mode == 1) elements_set_param(h, P_GEOMETRY, 0.25f);
         elements_note_on(h, 69, 100);
         int got = 0;
         while (got < total) {

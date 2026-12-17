@@ -12,7 +12,7 @@ import { UADE_PARAMETER_MAP } from './uadeParameterMaps';
 import { DUB_MOVE_TABLE } from '@/engine/dub/moveTable';
 import { BRAIDS_SETTINGS, DEFAULT_BRAIDS } from '@/engine/braids/BraidsSynth';
 import { PLAITS_ENGINE_NAMES, PLAITS_OCTAVE_NAMES, PLAITS_SOURCE_NAMES } from '@/engine/plaits/PlaitsSynth';
-import { ELEMENTS_MODEL_NAMES } from '@/engine/elements/ElementsSynth';
+import { ELEMENTS_MODEL_NAMES, ELEMENTS_SOURCE_NAMES } from '@/engine/elements/ElementsSynth';
 import { RINGS_MODEL_NAMES, RINGS_POLYPHONY_NAMES, RINGS_FX_NAMES, RINGS_SOURCE_NAMES } from '@/engine/rings/RingsSynth';
 import {
   TR808_NKS_PARAMETERS, TR909_NKS_PARAMETERS,
@@ -1226,6 +1226,32 @@ export const ELEMENTS_NKS_PARAMETERS: NKSParameter[] = [
   { id: 'elements.strikeTimbre', name: 'Strike Timbre', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 1, index: 7, isAutomatable: true },
   { id: 'elements.coarse', name: 'Coarse', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 2, index: 0, isAutomatable: true },
   { id: 'elements.fine', name: 'Fine', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 2, index: 1, isAutomatable: true },
+  { id: 'elements.fmAmount', name: 'FM Amount', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 2, index: 2, isAutomatable: true },
+  { id: 'elements.lfoRate', name: 'Low Frequency Oscillator Rate', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 2, index: 3, isAutomatable: true },
+  { id: 'elements.modulationDepth', name: 'Modulation Depth', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 2, index: 4, ccNumber: 1, isAutomatable: true },
+  { id: 'elements.easterEgg', name: 'Ominous Voice', section: NKSSection.MODULATION, type: NKSParameterType.SELECTOR, min: 0, max: 1, defaultValue: 0, valueStrings: ['Off', 'On'], page: 2, index: 5, isAutomatable: true },
+  { id: 'elements.bowTimbreAmount', name: 'Bow Timbre Amount', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 3, index: 0, isAutomatable: true },
+  { id: 'elements.flowAmount', name: 'Flow Amount', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 3, index: 1, isAutomatable: true },
+  { id: 'elements.blowTimbreAmount', name: 'Blow Timbre Amount', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 3, index: 2, isAutomatable: true },
+  { id: 'elements.malletAmount', name: 'Mallet Amount', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 3, index: 3, isAutomatable: true },
+  { id: 'elements.strikeTimbreAmount', name: 'Strike Timbre Amount', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 3, index: 4, isAutomatable: true },
+  { id: 'elements.geometryAmount', name: 'Geometry Amount', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 3, index: 5, isAutomatable: true },
+  { id: 'elements.brightnessAmount', name: 'Brightness Amount', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 3, index: 6, isAutomatable: true },
+  { id: 'elements.dampingAmount', name: 'Damping Amount', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 3, index: 7, isAutomatable: true },
+  { id: 'elements.positionAmount', name: 'Position Amount', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 4, index: 0, isAutomatable: true },
+  { id: 'elements.spaceAmount', name: 'Space Amount', section: NKSSection.MODULATION, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, page: 4, index: 1, isAutomatable: true },
+  { id: 'elements.fmSource', name: 'FM Jack Source', section: NKSSection.MODULATION, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 0, valueStrings: [...ELEMENTS_SOURCE_NAMES], page: 4, index: 2, isAutomatable: true },
+  { id: 'elements.strengthSource', name: 'Strength Jack Source', section: NKSSection.MODULATION, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 1, valueStrings: [...ELEMENTS_SOURCE_NAMES], page: 4, index: 3, isAutomatable: true },
+  { id: 'elements.bowTimbreSource', name: 'Bow Timbre Jack Source', section: NKSSection.MODULATION, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 0, valueStrings: [...ELEMENTS_SOURCE_NAMES], page: 4, index: 4, isAutomatable: true },
+  { id: 'elements.flowSource', name: 'Flow Jack Source', section: NKSSection.MODULATION, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 0, valueStrings: [...ELEMENTS_SOURCE_NAMES], page: 4, index: 5, isAutomatable: true },
+  { id: 'elements.blowTimbreSource', name: 'Blow Timbre Jack Source', section: NKSSection.MODULATION, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 0, valueStrings: [...ELEMENTS_SOURCE_NAMES], page: 4, index: 6, isAutomatable: true },
+  { id: 'elements.malletSource', name: 'Mallet Jack Source', section: NKSSection.MODULATION, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 0, valueStrings: [...ELEMENTS_SOURCE_NAMES], page: 4, index: 7, isAutomatable: true },
+  { id: 'elements.strikeTimbreSource', name: 'Strike Timbre Jack Source', section: NKSSection.MODULATION, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 0, valueStrings: [...ELEMENTS_SOURCE_NAMES], page: 5, index: 0, isAutomatable: true },
+  { id: 'elements.geometrySource', name: 'Geometry Jack Source', section: NKSSection.MODULATION, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 0, valueStrings: [...ELEMENTS_SOURCE_NAMES], page: 5, index: 1, isAutomatable: true },
+  { id: 'elements.brightnessSource', name: 'Brightness Jack Source', section: NKSSection.MODULATION, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 0, valueStrings: [...ELEMENTS_SOURCE_NAMES], page: 5, index: 2, isAutomatable: true },
+  { id: 'elements.dampingSource', name: 'Damping Jack Source', section: NKSSection.MODULATION, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 0, valueStrings: [...ELEMENTS_SOURCE_NAMES], page: 5, index: 3, isAutomatable: true },
+  { id: 'elements.positionSource', name: 'Position Jack Source', section: NKSSection.MODULATION, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 0, valueStrings: [...ELEMENTS_SOURCE_NAMES], page: 5, index: 4, isAutomatable: true },
+  { id: 'elements.spaceSource', name: 'Space Jack Source', section: NKSSection.MODULATION, type: NKSParameterType.SELECTOR, min: 0, max: 3, defaultValue: 0, valueStrings: [...ELEMENTS_SOURCE_NAMES], page: 5, index: 5, isAutomatable: true },
 ];
 
 // RINGS (resonator (ids match the rings controls and faceplate paramKey)
