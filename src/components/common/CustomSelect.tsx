@@ -45,6 +45,8 @@ export interface CustomSelectProps {
   title?: string;
   /** Custom z-index for dropdown menu (default: 100) */
   zIndex?: number;
+  /** Inline label shown before the value inside the trigger, e.g. "View" renders "View: Full" */
+  prefix?: string;
 }
 
 /* ── Helpers ────────────────────────────────────────────────────────────── */
@@ -77,6 +79,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
   disabled = false,
   title,
   zIndex,
+  prefix,
 }) => {
   const menuItems = useMemo<MenuItemType[]>(() => {
     const toItems = (opts: SelectOptions, path: string): MenuItemType[] => opts.map((opt, i) => {
@@ -115,6 +118,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
       zIndex={zIndex}
     >
       <span className="inline-flex items-center gap-1 whitespace-nowrap" title={title}>
+        {prefix && <span className="text-text-muted">{prefix}:</span>}
         {selectedLabel}
         <ChevronDown size={12} className="text-text-secondary shrink-0" aria-hidden />
       </span>
