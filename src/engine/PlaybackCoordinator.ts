@@ -22,6 +22,9 @@
 import { outputLatencySec } from './audioLatency';
 import { probeRowQueued } from './avSyncProbe';
 
+/** A row reported less than this ahead of its audio (no lookahead: plain engine songs) reaches the row listeners at once. */
+const ROW_CHANGE_HOLD_MIN_SEC = 0.005;
+
 export interface DisplayState {
   time: number;      // Web Audio time when this state becomes active
   row: number;       // Pattern row
@@ -370,7 +373,17 @@ export class PlaybackCoordinator {
     const rowDuration = (2.5 / ctx.bpm) * ctx.speed;
     this.stateRing.queue(time, row, patternNum, position, 0, rowDuration);
     if (this.onRowChange) {
-      this.onRowChange(row, patternNum, position);
+      // A hybrid engine reports a row its lookahead (HYBRID_LOOKAHEAD_SEC) before the row leaves it. The
+      // row listeners (the pattern editor's position store) show the row on arrival, so hold the call
+      // until the row's audio leaves the engine; otherwise the grid runs one lead ahead of the sound.
+      const leadSec = noteTime != null && ctx.audioContext ? noteTime - ctx.audioContext.currentTime : 0;
+      if (leadSec > ROW_CHANGE_HOLD_MIN_SEC) {
+        setTimeout(() => {
+          if (this.stateRing.playing) this.onRowChange?.(row, patternNum, position);
+        }, leadSec * 1000);
+      } else {
+        this.onRowChange(row, patternNum, position);
+      }
     }
     if (fireHybrid && ctx.fireHybridNotes) {
       ctx.fireHybridNotes(noteTime ?? time);
