@@ -17,7 +17,6 @@ import { KeyboardShortcutSheet } from '@components/tracker/KeyboardShortcutSheet
 import { MacroSlotsPanel } from '@components/tracker/MacroSlotsPanel';
 import { BG_MODES, getBgModeLabel } from '@/components/tracker/TrackerVisualBackground';
 import { getASIDDeviceManager } from '@lib/sid/ASIDDeviceManager';
-import { getActiveC64SidEngine } from '@engine/replayer/NativeEngineRouting';
 import { useModalClose } from '@hooks/useDialogKeyboard';
 import { KKLightGuidePanel } from '@components/midi/KKLightGuidePanel';
 import { MIDIToolbarDropdown } from '@components/midi/MIDIToolbarDropdown';
@@ -413,7 +412,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                   <div className="flex items-center justify-between">
                     <div className="flex flex-col">
                       <label className="text-ft2-text text-xs font-mono">Sample Interpolation:</label>
-                      <span className="text-[9px] text-ft2-textDim font-mono">Linear (clean) vs None (crunchy)</span>
+                      <span className="text-[9px] text-ft2-textDim font-mono">On: smooth (clean). Off: none (crunchy). Reaches libopenmpt playback only</span>
                     </div>
                     <Toggle label="" value={s.linearInterpolation} onChange={s.setLinearInterpolation} size="sm" />
                   </div>
@@ -510,10 +509,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                     <Toggle
                       value={s.headphonesMode}
                       label=""
-                      onChange={(enabled) => {
-                        s.setHeadphonesMode(enabled);
-                        try { getActiveC64SidEngine()?.setHeadphones(enabled); } catch { /* ok */ }
-                      }}
+                      onChange={s.setHeadphonesMode}
                     />
                   </div>
                 </div>
@@ -933,7 +929,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
               {/* SID Engine */}
               <SettingsSection id="sid-engine">
                 <h3 className="text-ft2-highlight text-xs font-bold mb-3 tracking-wide">SID PLAYER ENGINE</h3>
-                <p className="text-ft2-textDim text-[9px] font-mono mb-2">Choose emulation engine for C64 SID music (.sid files).</p>
+                <p className="text-ft2-textDim text-[9px] font-mono mb-2">Choose emulation engine for C64 SID music (.sid files). A playing tune starts again from its beginning on the new engine.</p>
                 <div className="space-y-2">
                   {Object.values(SID_ENGINES).map((engine) => (
                     <label key={engine.id}

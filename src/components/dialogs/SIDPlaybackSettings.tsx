@@ -61,7 +61,7 @@ export const SIDPlaybackSettings: React.FC = () => {
             : clockSpeed === 'PAL'
               ? 'European PAL timing (985248 Hz CPU). Most C64 music is composed for PAL.'
               : 'American NTSC timing (1022727 Hz CPU). Slightly faster playback.'}
-          {' '}Takes effect from the next play, and the next DJ deck load renders the tune on it.
+          {' '}A playing tune starts again from its beginning on the new clock. A DJ deck plays a tune rendered at load, so a deck picks it up at its next load.
         </p>
       </div>
 
@@ -79,7 +79,7 @@ export const SIDPlaybackSettings: React.FC = () => {
             { value: '16384', label: '16384 samples (~372 ms)' },
           ]}
         />
-        <p className={hintClass}>Smaller buffers reduce latency but may cause audio glitches on slower devices. Takes effect from the next play.</p>
+        <p className={hintClass}>Smaller buffers reduce latency but may cause audio glitches on slower devices. A playing tune starts again from its beginning with the new buffer.</p>
       </div>
     </div>
   );

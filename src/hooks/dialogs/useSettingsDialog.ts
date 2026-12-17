@@ -15,8 +15,6 @@ import { useEditorStore } from '@stores/useEditorStore';
 import { useAudioStore } from '@stores/useAudioStore';
 import { useDJStore } from '@stores/useDJStore';
 import { useModlandContributionModal } from '@stores/useModlandContributionModal';
-import { getTrackerReplayer } from '@engine/TrackerReplayer';
-import { getDJEngineIfActive } from '@engine/dj/DJEngine';
 import { BG_MODES, getBgModeLabel } from '@/components/tracker/TrackerVisualBackground';
 import { getASIDDeviceManager, isASIDSupported } from '@lib/sid/ASIDDeviceManager';
 
@@ -290,36 +288,10 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
     }
   }, []);
 
-  const setStereoMode = useCallback((mode: 'pt2' | 'modplug') => {
-    setStereoSeparationMode(mode);
-    getTrackerReplayer().setStereoSeparationMode(mode);
-    const djEng = getDJEngineIfActive();
-    if (djEng) {
-      djEng.deckA.replayer.setStereoSeparationMode(mode);
-      djEng.deckB.replayer.setStereoSeparationMode(mode);
-    }
-  }, [setStereoSeparationMode]);
-
-  const setStereoSeparationValue = useCallback((v: number) => {
-    setStereoSeparation(v);
-    // The replayer's StereoSeparationNode applies it to every engine routed through it.
-    getTrackerReplayer().setStereoSeparation(v);
-    const djEng = getDJEngineIfActive();
-    if (djEng) {
-      djEng.deckA.replayer.setStereoSeparation(v);
-      djEng.deckB.replayer.setStereoSeparation(v);
-    }
-  }, [setStereoSeparation]);
-
-  const setModplugSeparationValue = useCallback((v: number) => {
-    setModplugSeparation(v);
-    getTrackerReplayer().setModplugSeparation(v);
-    const djEng = getDJEngineIfActive();
-    if (djEng) {
-      djEng.deckA.replayer.setModplugSeparation(v);
-      djEng.deckB.replayer.setModplugSeparation(v);
-    }
-  }, [setModplugSeparation]);
+  // The store is the one source; settingsLiveApply pushes these into the tracker replayer and the DJ decks.
+  const setStereoMode = setStereoSeparationMode;
+  const setStereoSeparationValue = setStereoSeparation;
+  const setModplugSeparationValue = setModplugSeparation;
 
   const handleClearState = useCallback(() => {
     navigator.serviceWorker

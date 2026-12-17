@@ -14,6 +14,9 @@ import type { PlaybackCoordinator } from '@engine/PlaybackCoordinator';
 import type { TrackerSong } from '@engine/TrackerReplayer';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { resolvePremixedSeparation } from '@engine/stereoSeparationPolicy';
+
+/** Settings > Sample Interpolation as a libopenmpt filter length: on = libopenmpt's own default resampler, off = 1 (no interpolation). */
+export const interpolationFilterFor = (smooth: boolean): number => (smooth ? 0 : 1);
 import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
 import { registerDubOutputBase } from '../tone/dubOutputBase';
 import { ChannelMeterFeed } from '../tone/channelMeterFeed';
@@ -170,10 +173,10 @@ export class LibopenmptEngine {
     registerDubOutputBase(this.workletNode, LibopenmptEngine.DUB_OUTPUT_BASE);
     this.workletNode.port.onmessage = this.handleMessage.bind(this);
 
-    // Configure: repeat forever, 100% stereo separation, sinc interpolation
+    // Configure: repeat forever, 100% stereo separation, interpolation from Settings > Sample Interpolation
     this.workletNode.port.postMessage({
       cmd: 'config',
-      val: { repeatCount: -1, stereoSeparation: 100, interpolationFilter: 0 },
+      val: { repeatCount: -1, stereoSeparation: 100, interpolationFilter: interpolationFilterFor(useSettingsStore.getState().linearInterpolation) },
     });
 
     this.workletNode.connect(this.gainNode);
@@ -589,6 +592,12 @@ export class LibopenmptEngine {
       cmd: 'config',
       val: { stereoSeparation: percent },
     });
+  }
+
+  /** Set the resampler (libopenmpt INTERPOLATIONFILTER_LENGTH); the worklet applies it to the playing module and keeps it for the next. */
+  setInterpolationFilter(length: number): void {
+    if (!this.workletNode) return;
+    this.workletNode.port.postMessage({ cmd: 'config', val: { interpolationFilter: length } });
   }
 
   isPlaying(): boolean {

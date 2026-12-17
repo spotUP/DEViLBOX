@@ -34,6 +34,7 @@ import { useScreenWakeLock } from './hooks/useScreenWakeLock';
 import { setupCloudSyncSubscribers } from './lib/cloudSyncSubscribers';
 import { setupInstrumentSelectionSync } from './midi/instrumentSelectionWiring';
 import { getToneEngine } from '@engine/ToneEngine';
+import { installSettingsLiveApply } from '@engine/settingsLiveApply';
 import { beginStartupSequence, closeStartDialog, openStartDialog } from '@lib/startup/startupSequence';
 import type { EffectConfig } from './types/instrument';
 import { Zap, Music, Sliders, Download, List } from 'lucide-react';
@@ -510,6 +511,9 @@ function App() {
 
     return () => { unsubscribe?.(); };
   }, [asidEnabled]);
+
+  // Settings a running engine holds a copy of (separation, headphones, interpolation, SID emulator) follow the store live.
+  useEffect(() => installSettingsLiveApply(), []);
 
   // Sync BLEP setting with ToneEngine
   const useBLEP = useSettingsStore(state => state.useBLEP);

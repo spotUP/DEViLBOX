@@ -58,7 +58,8 @@ const STEREO_OPTIONS = [
 export const SIDStereoSettings: React.FC<SIDStereoSettingsProps> = ({ className }) => {
   const [voices, setVoices] = useState<VoicePan[]>(makeVoices);
   const [stereoMode, setStereoMode] = useState('none');
-  const [headphones, setHeadphones] = useState(false);
+  const headphones = useSettingsStore(s => s.headphonesMode);
+  const setHeadphones = useSettingsStore(s => s.setHeadphonesMode);
   const [reverb, setReverb] = useState(0);
   // Per-voice taps exist only on jsSID and feed only the Dub bus send path.
   const sidEngine = useSettingsStore(s => s.sidEngine);
@@ -113,7 +114,6 @@ export const SIDStereoSettings: React.FC<SIDStereoSettingsProps> = ({ className 
             checked={headphones}
             onChange={e => {
               setHeadphones(e.target.checked);
-              try { getActiveC64SidEngine()?.setHeadphones(e.target.checked); } catch { /* ok */ }
             }}
             className="accent-accent-primary"
           />
