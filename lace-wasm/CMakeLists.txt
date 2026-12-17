@@ -32,6 +32,7 @@ set(EXPORTED_FUNCTIONS
   "_lace_get_num_params"
   "_lace_get_num_materials"
   "_lace_get_active_voices"
+  "_lace_set_bend"
   "_malloc"
   "_free"
 )

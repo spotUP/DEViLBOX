@@ -12,7 +12,8 @@ import * as Tone from 'tone';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import {
   DEFAULT_LACE, LACE_EXCITER_NAMES, LACE_FILTER_TYPE_NAMES, LACE_MATERIAL_NAMES, LACE_MODE_NAMES, LACE_OCTAVE_NAMES,
-  LACE_STEPPED_MAX, type LaceConfig,
+  LACE_STEPPED_MAX, LACE_LFO_TYPE_NAMES, LACE_LFO_TARGET_NAMES, LACE_LFO_CONTROL_NAMES, LACE_LFO_SHAPE_NAMES,
+  LACE_WOBBLE_SHAPE_NAMES, LACE_MENV_TARGET_NAMES, LACE_CHAR_TYPE_NAMES, LACE_BEND_NAMES, LACE_LOOP_NAMES, type LaceConfig,
 } from '@/engine/lace/LaceSynth';
 import { LACE_PRESETS, laceFromUpstream, lacePresetIndex } from '@/engine/lace/lacePresets';
 import { getToneEngine } from '../../../engine/ToneEngine';
@@ -24,11 +25,19 @@ type Key = keyof LaceConfig;
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const NAMES: Partial<Record<Key, readonly string[]>> = {
   material: LACE_MATERIAL_NAMES, exciter: LACE_EXCITER_NAMES, filterType: LACE_FILTER_TYPE_NAMES,
-  mode: LACE_MODE_NAMES, octave: LACE_OCTAVE_NAMES,
+  mode: LACE_MODE_NAMES, octave: LACE_OCTAVE_NAMES, lfoType: LACE_LFO_TYPE_NAMES, lfoTarget: LACE_LFO_TARGET_NAMES,
+  lfoShape: LACE_LFO_SHAPE_NAMES, menv1Target: LACE_MENV_TARGET_NAMES, menv1Loop: LACE_LOOP_NAMES,
+  menv2Target: LACE_MENV_TARGET_NAMES, menv2Loop: LACE_LOOP_NAMES, charType: LACE_CHAR_TYPE_NAMES, bendRange: LACE_BEND_NAMES,
+};
+/** lfoControl names follow the LFO target module, lfoShape names follow the LFO type (wobble has its own set). */
+const namesFor = (key: Key, config: LaceConfig): readonly string[] | undefined => {
+  if (key === 'lfoControl') return LACE_LFO_CONTROL_NAMES[Math.round(config.lfoTarget) & 3];
+  if (key === 'lfoShape' && Math.round(config.lfoType) === 2) return LACE_WOBBLE_SHAPE_NAMES;
+  return NAMES[key];
 };
 
 const PANEL_W = 760;
-const PANEL_H = 500;
+const PANEL_H = 840;
 const STEP = 60;
 const NOTE_CABLE = '#c94a4a';
 const OUT_CABLE = '#e8e6e0';
@@ -50,8 +59,19 @@ const ROWS: readonly (readonly [number, readonly Section[]])[] = [
     ['Voice', [['mode', 'Mode'], ['octave', 'Octave'], ['glide', 'Glide'], ['pan', 'Pan'], ['volume', 'Volume']]],
     ['Sends', [['delaySend', 'Delay'], ['reverbSend', 'Reverb']]],
   ]],
+  [438, [
+    ['LFO', [['lfoType', 'Type'], ['lfoTarget', 'Target'], ['lfoControl', 'Control'], ['lfoShape', 'Shape'], ['lfoRate', 'Rate'], ['lfoAmount', 'Amount'], ['lfoFade', 'Fade'], ['lfoVolume', 'Tremolo']]],
+    ['Character', [['charType', 'Type'], ['charAmount', 'Amount'], ['charTone', 'Tone'], ['charMix', 'Mix']]],
+  ]],
+  [552, [
+    ['Modulation Envelope 1', [['menv1Target', 'Target'], ['menv1Attack', 'Attack'], ['menv1Decay', 'Decay'], ['menv1Sustain', 'Sustain'], ['menv1Release', 'Release'], ['menv1Amount', 'Amount'], ['menv1Loop', 'Loop']]],
+    ['Pitch Wheel', [['bendRange', 'Bend Range']]],
+  ]],
+  [666, [
+    ['Modulation Envelope 2', [['menv2Target', 'Target'], ['menv2Attack', 'Attack'], ['menv2Decay', 'Decay'], ['menv2Sustain', 'Sustain'], ['menv2Release', 'Release'], ['menv2Amount', 'Amount'], ['menv2Loop', 'Loop']]],
+  ]],
 ];
-const BOTTOM_Y = 440;
+const BOTTOM_Y = 780;
 
 export interface LaceFaceplateProps {
   config: LaceConfig;
@@ -72,7 +92,7 @@ export const LaceFaceplate: React.FC<LaceFaceplateProps> = ({ config, onChange, 
 
   const knob = (key: Key, label: string, cx: number, cy: number) => {
     const max = LACE_STEPPED_MAX[key];
-    const names = NAMES[key];
+    const names = namesFor(key, config);
     // Stepped keys hold an index; the knob turns over 0..1 and lands on the nearest step.
     const value = max === undefined ? config[key] : config[key] / max;
     return (

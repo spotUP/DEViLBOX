@@ -43,7 +43,24 @@ enum {
     LP_OCTAVE,     /* 0..4: TP_OCT, 2 = no shift */
     LP_LOWCUT,     /* 0..1: TP_HPF / 127, 0 off */
     LP_MODE,       /* 0..3: TP_MODE poly mono legato retrig */
-    LP_GLIDE,      /* 0..1: TP_PORTA / 127 (mono modes) */
+    LP_GLIDE,      /* 0..1: TP_PORTA / 127, every mode (synth.c note_on: a new voice glides from the last key) */
+    /* the track LFO (synth.c 4496-4600, NOLFO): upstream overloads its knobs per type; here each meaning has its own
+     * param: LP_LFADE is wobble's control knob and drift's shape knob (fade_secs), LP_LVOL wobble's dest byte */
+    LP_LTYPE,      /* 0..3: off wave wobble drift (pump not ported: it ducks on other tracks' hits) */
+    LP_LRATE,      /* 0..1: rate byte / 127, efx_lfo_hz */
+    LP_LAMT,       /* 0..1: amount byte / 127, 64 none (wave, wobble: bipolar) */
+    LP_LDEST,      /* 0..7: synth env filter voice, then the same four free running (no retrigger) */
+    LP_LCTRL,      /* 0..6: the control within the module */
+    LP_LSHAPE,     /* 0..4: wave square sine up down random; wobble sine saw exp square blip */
+    LP_LFADE,      /* 0..1: fade byte / 127, 64 none, below fades in, above fades out */
+    LP_LVOL,       /* 0..1: wobble's volume byte / 127, 64 none */
+    LP_ME1TARGET,  /* 0..13: off pitch bright damp position stretch spread hardness cutoff res fenv ktrk pan lowcut */
+    LP_ME1A, LP_ME1D, LP_ME1S, LP_ME1R, LP_ME1AMT, LP_ME1LOOP,
+    LP_ME2TARGET,
+    LP_ME2A, LP_ME2D, LP_ME2S, LP_ME2R, LP_ME2AMT, LP_ME2LOOP,
+    LP_CTYPE,      /* 0..7: character off drive fold crush ring tilt tape sampler (char_prep, synth.c 4885) */
+    LP_CAMT, LP_CTONE, LP_CMIX,
+    LP_BEND,       /* 0..8: pitch-bend range in semitones, 8 = 12 */
     LP_NUM
 };
 #define NV CN_SLOTS
@@ -55,6 +72,12 @@ typedef struct {
     int note, held, stage, pos, fstage;
     float level, flevel, pitch;                  /* pitch: the gliding key (synth.c v->pitch) */
     uint32_t age;
+    float q[LP_NUM];                             /* the params after LFO, mod envelopes and bend, once per chunk */
+    float cents, lg, tsec;                       /* pitch offset, LFO gain (wobble), seconds since the strike */
+    int mst[2];                                  /* the mod envelopes' stages and levels */
+    float mlv[2];
+    float cx[8], cz[8], cin[3];                  /* the character stage: coefficients, states, cached inputs */
+    int ctype, cin_type;
 } lvoice_t;
 
 typedef struct {
@@ -65,6 +88,8 @@ typedef struct {
     float fc[NV][8];                             /* their coefficients a1 a2 a3 b1 b2 b3 kq, hpk (synth.c v->a1..b3) */
     float hp[NV][4];                             /* the low cut's states, L 0..1, R 2..3 (synth.c v->hp) */
     int stack[16], ns;                           /* mono modes: the held keys, newest last (synth.c 4119) */
+    float lfo_ph, lfo_sh, lfo_sm, bend, last_pitch;
+    uint32_t rng;
 } lace_t;
 
 /* the two sends, as the LOOM-8 default project sets them (app/project.c), same as tulle_synth.c: FX I the delay at
@@ -98,28 +123,38 @@ static const float DEFAULTS[LP_NUM] = {0.0f, 64.0f / 127.0f, 50.0f / 127.0f, 30.
                                        /* synth.c tp_info defaults: lp24, fenv 64, fenv A0 D60 S0 R40, ktrk 64, pan 64,
                                         * octave 2, hpf 0, poly, porta 0 */
                                        0.0f, 64.0f / 127.0f, 0.0f, 60.0f / 127.0f, 0.0f, 40.0f / 127.0f, 64.0f / 127.0f,
-                                       64.0f / 127.0f, 2.0f, 0.0f, 0.0f, 0.0f};
+                                       64.0f / 127.0f, 2.0f, 0.0f, 0.0f, 0.0f,
+                                       /* NOLFO: off, rate 3, amount 64, filter cutoff, shape sine; fade, volume none */
+                                       0.0f, 3.0f / 127.0f, 64.0f / 127.0f, 2.0f, 0.0f, 1.0f, 64.0f / 127.0f, 64.0f / 127.0f,
+                                       /* NOMENV: off, A0 D64 S0 R64, amount 64, no loop */
+                                       0.0f, 0.0f, 64.0f / 127.0f, 0.0f, 64.0f / 127.0f, 64.0f / 127.0f, 0.0f,
+                                       0.0f, 0.0f, 64.0f / 127.0f, 0.0f, 64.0f / 127.0f, 64.0f / 127.0f, 0.0f,
+                                       /* character off, amount 64, tone 64, mix 127; bend 2 */
+                                       0.0f, 64.0f / 127.0f, 64.0f / 127.0f, 1.0f, 2.0f};
 
 static int pint(lace_t *s, int k, int hi)
 {
     int v = (int)(s->p[k] + 0.5f);
     return v < 0 ? 0 : v > hi ? hi : v;
 }
-static float key_of(lace_t *s, lvoice_t *b) { return b->pitch + 12.0f * (float)(pint(s, LP_OCTAVE, 4) - 2); }
+static float key_of(lace_t *s, lvoice_t *b)
+{
+    return b->pitch + 12.0f * (float)(pint(s, LP_OCTAVE, 4) - 2) + b->cents * 0.01f;
+}
 
 static float knob_sec(float k) { return 0.001f * exp2f(13.0f * k); }   /* 1 ms .. 8 s, as braids_synth.c */
 
 static void voice_config(lace_t *s, lvoice_t *b)
 {
     cfg_t *c = &b->v.c;
-    c->ek[0] = s->p[LP_MATERIAL];
-    c->e[1] = s->p[LP_BRIGHT];
-    c->e[2] = s->p[LP_DAMP];
-    c->e[3] = s->p[LP_POSITION];
-    c->ex[10] = (float)(int)(s->p[LP_EXCITER] + 0.5f);
-    c->ex[11] = s->p[LP_STRETCH] * 127.0f;
-    c->ex[12] = s->p[LP_SPREAD] * 127.0f;
-    c->ex[13] = s->p[LP_HARDNESS] * 127.0f;
+    c->ek[0] = (float)(int)(b->q[LP_MATERIAL] + 0.5f);
+    c->e[1] = b->q[LP_BRIGHT];
+    c->e[2] = b->q[LP_DAMP];
+    c->e[3] = b->q[LP_POSITION];
+    c->ex[10] = (float)(int)(b->q[LP_EXCITER] + 0.5f);
+    c->ex[11] = b->q[LP_STRETCH] * 127.0f;
+    c->ex[12] = b->q[LP_SPREAD] * 127.0f;
+    c->ex[13] = b->q[LP_HARDNESS] * 127.0f;
     c->freq = 440.0f * exp2f((key_of(s, b) - 69.0f) * (1.0f / 12.0f));
 }
 
@@ -130,6 +165,7 @@ void *lace_create(float sample_rate)
     if (!s) return 0;
     braids_sr = sample_rate > 0.0f ? sample_rate : 48000.0f;
     memcpy(s->p, DEFAULTS, sizeof(DEFAULTS));
+    s->rng = 0x2545F491u;
     fx_start();                                  /* (after braids_sr: the effects read it) */
     for (i = 0; i < NV; i++) {
         s->vc[i].v.tws = (uint8_t)i;
@@ -142,11 +178,37 @@ void lace_destroy(void *h) { free(h); }
 
 void lace_note_off(void *h, int note);
 
+static int lfo_type(lace_t *s) { return pint(s, LP_LTYPE, 3); }
+enum { LF_OFF, LF_WAVE, LF_WOBBLE, LF_DRIFT };
+
+/* synth.c note_on: the LFO restarts its phase when its raw dest byte is under 4 (a retriggering module; wobble's
+ * dest byte is its volume) */
+static void lfo_note(lace_t *s)
+{
+    int t = lfo_type(s);
+    float raw = t == LF_WOBBLE ? s->p[LP_LVOL] * 127.0f : s->p[LP_LDEST];
+    if (t != LF_OFF && raw < 3.5f) { s->lfo_ph = 0.0f; s->lfo_sm = s->lfo_sh; }
+}
+
 static void strike(lace_t *s, lvoice_t *b, int note, int velocity)
 {
     int i = (int)(b - s->vc);
+    float ms = s->p[LP_GLIDE] * 127.0f;
     b->note = note;
-    b->pitch = (float)note;
+    /* synth.c note_on: with porta on, every new voice glides from the last key played, in every mode */
+    b->pitch = ms * ms * 0.125f > 0.5f && s->last_pitch > 0.0f ? s->last_pitch : (float)note;
+    s->last_pitch = (float)note;
+    memcpy(b->q, s->p, sizeof b->q);
+    b->cents = 0.0f;
+    b->lg = 1.0f;
+    b->tsec = 0.0f;
+    b->mst[0] = b->mst[1] = EV_ATTACK;
+    b->mlv[0] = b->mlv[1] = 0.0f;
+    memset(b->cz, 0, sizeof b->cz);
+    memset(b->cin, 0, sizeof b->cin);
+    b->ctype = -1;
+    b->cin_type = -1;
+    lfo_note(s);
     voice_config(s, b);
     b->v.vel = (float)velocity * (1.0f / 127.0f);
     b->v.amp.stage = 1;
@@ -191,9 +253,13 @@ void lace_note_on(void *h, int note, int velocity)
         b->held = 1;
         b->v.vel = (float)velocity * (1.0f / 127.0f);
         b->age = ++s->clock;
+        s->last_pitch = (float)note;
         if (mode == 2 && b->stage != EV_RELEASE) return;
+        lfo_note(s);
+        b->tsec = 0.0f;
         b->stage = EV_ATTACK;
         b->fstage = EV_ATTACK;
+        b->mst[0] = b->mst[1] = EV_ATTACK;
         if (mode == 3) { b->level = 0.0f; b->flevel = 0.0f; }
         return;
     }
@@ -214,6 +280,8 @@ static void release(lvoice_t *b)
     b->held = 0;
     if (b->stage != EV_OFF) b->stage = EV_RELEASE;
     if (b->fstage != EV_OFF) b->fstage = EV_RELEASE;
+    if (b->mst[0] != EV_OFF) b->mst[0] = EV_RELEASE;
+    if (b->mst[1] != EV_OFF) b->mst[1] = EV_RELEASE;
 }
 
 void lace_note_off(void *h, int note)
@@ -242,7 +310,14 @@ void lace_all_notes_off(void *h)
         s->vc[i].fstage = EV_OFF;
         s->vc[i].level = 0.0f;
         s->vc[i].flevel = 0.0f;
+        s->vc[i].mst[0] = s->vc[i].mst[1] = EV_OFF;
     }
+}
+
+void lace_set_bend(void *h, float amount)
+{
+    lace_t *s = (lace_t *)h;
+    if (s) s->bend = amount < -1.0f ? -1.0f : amount > 1.0f ? 1.0f : amount;
 }
 
 void lace_set_param(void *h, int index, float value)
@@ -306,11 +381,11 @@ static void flt_coefs(lace_t *s, int i)
 {
     const float hk = 1.41421356f;
     lvoice_t *b = &s->vc[i];
-    float *c = s->fc[i], g, hz, hv = s->p[LP_LOWCUT] * 127.0f;
-    float fenv_oct = (s->p[LP_FENV] * 127.0f - 64.0f) * (6.0f / 64.0f) * (0.5f + 0.5f * b->v.vel);
-    float cut_oct = s->p[LP_CUTOFF] * 127.0f * (8.64385619f / 127.0f)
-                    + s->p[LP_KEYTRACK] * (key_of(s, b) - 60.0f) * (1.0f / 12.0f) + b->flevel * fenv_oct;
-    float res = fm_clampf(s->p[LP_RESONANCE], 0.0f, 1.0f), kq = 2.0f * fm_exp2f(-res * 4.3f);   /* Q 0.5 .. 10 */
+    float *c = s->fc[i], g, hz, hv = b->q[LP_LOWCUT] * 127.0f;
+    float fenv_oct = (b->q[LP_FENV] * 127.0f - 64.0f) * (6.0f / 64.0f) * (0.5f + 0.5f * b->v.vel);
+    float cut_oct = b->q[LP_CUTOFF] * 127.0f * (8.64385619f / 127.0f)
+                    + b->q[LP_KEYTRACK] * (key_of(s, b) - 60.0f) * (1.0f / 12.0f) + b->flevel * fenv_oct;
+    float res = fm_clampf(b->q[LP_RESONANCE], 0.0f, 1.0f), kq = 2.0f * fm_exp2f(-res * 4.3f);   /* Q 0.5 .. 10 */
     c[7] = hv > 0.5f ? 1.0f - expf(-2.0f * FM_PI * 20.0f * exp2f(hv * (6.64f / 127.0f)) * INV_SR) : 0.0f;
     hz = 50.0f * fm_exp2f(cut_oct);
     hz = hz > 20000.0f ? 20000.0f : hz < 50.0f ? 50.0f : hz;
@@ -390,35 +465,201 @@ static void flt_loop(int t, const float *c, float *f, float *x, int k)
     f[3] = fm_flush(f3);
 }
 
+/* ---- modulation, once per SY_CHUNK per voice (synth.c's control rate) ---- */
+#define LACE_BPM 120.0f   /* shortcut: no host tempo reaches the wrapper; synced LFO rates assume 120 BPM until one does */
+
+/* synth.c fade_secs: under 64 fade in over (64-v)*3/64 s, over 64 fade out over (127-v)*3/63 s (at least 0.05) */
+static float lfo_env(float byte, float tsec)
+{
+    float in = byte < 64.0f ? (64.0f - byte) * 3.0f / 64.0f : 0.0f;
+    float out = byte > 64.0f ? fm_maxf((127.0f - byte) * 3.0f / 63.0f, 0.05f) : 0.0f;
+    return in > 0.0f ? fm_minf(tsec / in, 1.0f) : out > 0.0f ? fm_maxf(1.0f - tsec / out, 0.0f) : 1.0f;
+}
+
+static void lfo_advance(lace_t *s, int n)
+{
+    float dph;
+    if (lfo_type(s) == LF_OFF) return;
+    dph = efx_lfo_hz((int)(s->p[LP_LRATE] * 127.0f + 0.5f), LACE_BPM) * (float)n / braids_sr;
+    s->lfo_ph += dph;
+    if (s->lfo_ph >= 1.0f) { s->lfo_ph -= (float)(int)s->lfo_ph; s->lfo_sh = frand(&s->rng); }
+    if (lfo_type(s) == LF_DRIFT) s->lfo_sm += (s->lfo_sh - s->lfo_sm) * fm_minf(4.0f * dph, 1.0f);
+}
+
+/* synth.c lfo_wave_value (wave) and lfo_wave_trem (wobble) */
+static float lfo_wave(lace_t *s, int shape)
+{
+    float ph = s->lfo_ph;
+    if (shape == 4) return s->lfo_sh;
+    switch (shape & 3) {
+    case 0: return ph < 0.5f ? 1.0f : -1.0f;
+    case 2: return 2.0f * ph - 1.0f;
+    case 3: return 1.0f - 2.0f * ph;
+    default: return sinf(2.0f * FM_PI * ph);
+    }
+}
+static float lfo_trem(lace_t *s, int shape)
+{
+    float ph = s->lfo_ph;
+    switch (shape) {
+    case 1: return 1.0f - 2.0f * ph;
+    case 2: return 2.0f * exp2f(-8.0f * ph) - 1.0f;
+    case 3: return ph < 0.5f ? 1.0f : -1.0f;
+    case 4: return ph < 0.08f ? 1.0f : -1.0f;
+    default: return sinf(2.0f * FM_PI * ph);
+    }
+}
+
+/* add a byte offset to a param (material in its raw steps 0..NLACE-1, the rest as byte/127) */
+static void q_add(lvoice_t *b, int k, float byte)
+{
+    if (k == LP_MATERIAL) b->q[k] = fm_clampf(b->q[k] + byte * (float)(NLACE - 1) / 127.0f, 0.0f, (float)(NLACE - 1));
+    else b->q[k] = fm_clampf(b->q[k] + byte * (1.0f / 127.0f), 0.0f, 1.0f);
+}
+
+/* the LFO's targets [module][control] (synth.c lfo targets); -1 pitch, -2 none */
+static const int LFO_TGT[4][7] = {
+    {LP_MATERIAL, LP_BRIGHT, LP_DAMP, LP_POSITION, LP_STRETCH, LP_SPREAD, LP_HARDNESS},
+    {LP_ATTACK, LP_DECAY, LP_SUSTAIN, LP_RELEASE, -2, -2, -2},
+    {LP_CUTOFF, LP_RESONANCE, LP_FENV, LP_KEYTRACK, LP_LOWCUT, -2, -2},
+    {LP_VOLUME, -1, LP_PAN, LP_CAMT, -2, -2, -2},
+};
+/* the mod envelopes' targets 1..13 (lace's valid list); -1 pitch */
+static const int ME_TGT[14] = {-2, -1, LP_BRIGHT, LP_DAMP, LP_POSITION, LP_STRETCH, LP_SPREAD, LP_HARDNESS,
+                               LP_CUTOFF, LP_RESONANCE, LP_FENV, LP_KEYTRACK, LP_PAN, LP_LOWCUT};
+
+static void mod_to(lvoice_t *b, int k, float byte)
+{
+    if (k == -1) b->cents += byte * (1200.0f / 127.0f);
+    else if (k >= 0) q_add(b, k, byte);
+}
+
+/* synth.c me_coef: v 0..1 a time knob, 1 ms * 2^(v*13.29) */
+static float me_coef(float v, float k)
+{
+    return exp2f(-k * 1.4427f * (float)SY_CHUNK / (0.001f * exp2f(v * 13.2877f) * braids_sr));
+}
+
+static void menv_step(lace_t *s, lvoice_t *b, int e)
+{
+    const float *m = &s->p[e ? LP_ME2TARGET : LP_ME1TARGET];
+    int tgt = (int)(m[0] + 0.5f), *st = &b->mst[e];
+    float *lv = &b->mlv[e];
+    switch (*st) {
+    case EV_ATTACK:
+        *lv += 1.0f - me_coef(m[1], 1.0f);
+        if (*lv >= 1.0f) { *lv = 1.0f; *st = EV_DECAY; }
+        break;
+    case EV_DECAY:
+        *lv = m[3] + (*lv - m[3]) * me_coef(m[2], 6.9f);
+        if (*lv <= m[3] + 1e-4f) *st = EV_SUSTAIN;
+        break;
+    case EV_SUSTAIN:
+        *lv = m[3];
+        if (m[6] > 0.5f && b->held) *st = EV_ATTACK;   /* loop: back to the attack while held */
+        break;
+    case EV_RELEASE:
+        *lv *= me_coef(m[4], 6.9f);
+        if (*lv < 1e-4f) { *lv = 0.0f; *st = EV_OFF; }
+        break;
+    default: break;
+    }
+    if (tgt > 0 && tgt < 14) mod_to(b, ME_TGT[tgt], *lv * (m[5] * 127.0f - 64.0f) / 63.0f * 127.0f);
+}
+
+static void voice_mod(lace_t *s, lvoice_t *b)
+{
+    int t = lfo_type(s), semi = pint(s, LP_BEND, 8);
+    memcpy(b->q, s->p, sizeof b->q);
+    b->cents = s->bend * (float)(semi >= 8 ? 12 : semi) * 100.0f;
+    b->lg = 1.0f;
+    if (t == LF_WAVE || t == LF_DRIFT) {
+        int dm = pint(s, LP_LDEST, 7) & 3, k = LFO_TGT[dm][pint(s, LP_LCTRL, 6)];
+        float amt = s->p[LP_LAMT] * 127.0f, val;
+        if (t == LF_WAVE) val = lfo_wave(s, pint(s, LP_LSHAPE, 4)) * (amt - 64.0f) * (127.0f / 63.0f);
+        else val = (0.5f + 0.5f * s->lfo_sm) * amt * lfo_env(s->p[LP_LFADE] * 127.0f, b->tsec);
+        mod_to(b, k, val);
+    } else if (t == LF_WOBBLE) {
+        float lenv = lfo_env(s->p[LP_LFADE] * 127.0f, b->tsec), w = lfo_trem(s, pint(s, LP_LSHAPE, 4));
+        float vib = (s->p[LP_LAMT] * 127.0f - 64.0f) * 100.0f / 63.0f, vol = (s->p[LP_LVOL] * 127.0f - 64.0f) / 63.0f;
+        float gain = vol >= 0.0f ? 1.0f - vol * (0.5f - 0.5f * w) : 1.0f + vol * (0.5f + 0.5f * w);
+        b->cents += w * vib * lenv;
+        b->lg = 1.0f - (1.0f - gain) * lenv;
+    }
+    menv_step(s, b, 0);
+    menv_step(s, b, 1);
+}
+
+/* synth.c char_prep: the character stage's coefficients, after the filter */
+static const int CHAR_EF[8] = {EF_OFF, EF_DRIVE, EF_FOLD, EF_CRUSH, EF_RING, EF_TILT, EF_TAPE, EF_SAMPLER};
+
+static int char_prep(lace_t *s, lvoice_t *b)
+{
+    int type = CHAR_EF[pint(s, LP_CTYPE, 7)];
+    float a = b->q[LP_CAMT], t = b->q[LP_CTONE], f = b->v.c.freq;
+    if (type != b->ctype) { memset(b->cz, 0, sizeof b->cz); b->ctype = type; b->cin_type = -1; }
+    if (type == EF_OFF) return type;
+    if (type == EF_TAPE) {                       /* the tape's wow, two slow sines on the pitch */
+        b->cz[4] += 0.55f * (float)SY_CHUNK / braids_sr;
+        b->cz[5] += 6.1f * (float)SY_CHUNK / braids_sr;
+        b->cz[4] -= (float)(int)b->cz[4];
+        b->cz[5] -= (float)(int)b->cz[5];
+    }
+    {
+        int ran = b->cz[6] != 0.0f;
+        if (type == EF_RING) a = efx_ring_glide(a, b->cin[0], &b->cz[6]);
+        if (type != b->cin_type || a != b->cin[0] || t != b->cin[1] || f != b->cin[2]) {
+            float was[3] = {b->cx[0], b->cx[1], b->cx[7]};
+            efx_char_coefs(type, a, t, f, b->cx);
+            b->cx[7] = b->q[LP_CMIX];
+            if (type == EF_RING) { efx_ring_from(b->cx, b->cz, ran ? was : 0, SY_CHUNK); efx_ring_norm(b->cz); }
+            b->cin_type = type;
+            b->cin[0] = a;
+            b->cin[1] = t;
+            b->cin[2] = f;
+        }
+    }
+    b->cx[7] = b->q[LP_CMIX];
+    return type;
+}
+
 static void process_block(lace_t *s, float *outL, float *outR, int n)
 {
     float bl[SUB], br[SUB];
     const float g1 = s->p[LP_DELAY_SEND], g2 = s->p[LP_REVERB_SEND];
-    /* synth.c's equal-power pan, scaled by sqrt2 so the centre stays at unity (the port's level before the pan) */
-    const float pan = fm_clampf((s->p[LP_PAN] * 127.0f - 64.0f) * (1.0f / 64.0f), -1.0f, 1.0f);
-    const float pl = cosf((pan + 1.0f) * FM_PI * 0.25f) * 1.41421356f, pr = sinf((pan + 1.0f) * FM_PI * 0.25f) * 1.41421356f;
-    const int ft = pint(s, LP_FTYPE, 5), mono_mode = pint(s, LP_MODE, 3) != 0;
+    const int ft = pint(s, LP_FTYPE, 5);
     float ms = s->p[LP_GLIDE] * 127.0f;
     float gk;
     int i, k;
     ms = ms * ms * 0.125f;                       /* synth.c porta_ms: 0 .. 2 s */
-    gk = mono_mode && ms > 0.5f ? 1.0f - expf(-(float)SY_CHUNK * 1000.0f / (ms * braids_sr)) : 1.0f;
+    gk = ms > 0.5f ? 1.0f - expf(-(float)SY_CHUNK * 1000.0f / (ms * braids_sr)) : 1.0f;
     memset(outL, 0, sizeof(float) * (size_t)n);
     memset(outR, 0, sizeof(float) * (size_t)n);
     memset(snd, 0, sizeof snd);
+    lfo_advance(s, n);
     for (i = 0; i < NV; i++) {
         lvoice_t *b = &s->vc[i];
         int done = 0;
         while (done < n && b->stage != EV_OFF) {
-            int m = n - done;
-            /* (1 - 0.6 res): synth.c's resonance make-up */
-            float g = b->v.vel * s->p[LP_VOLUME] * (1.0f - 0.6f * s->p[LP_RESONANCE]);
-            if (b->pos == 0) {                   /* control rate: glide, knobs into the engine, prep */
+            int m = n - done, ct;
+            float g, pan, pl, pr;
+            if (b->pos == 0) {                   /* control rate: modulation, glide, knobs into the engine, prep */
+                voice_mod(s, b);
+                if (b->ctype == EF_TAPE)         /* synth.c: tape wow cents += x[3] * mix * (sin + 0.25 sin) */
+                    b->cents += b->cx[3] * b->cx[7] * (sinf(2.0f * FM_PI * b->cz[4]) + 0.25f * sinf(2.0f * FM_PI * b->cz[5]));
                 b->pitch += gk * ((float)b->note - b->pitch);
                 voice_config(s, b);
                 lc_prep(&b->v);
                 flt_coefs(s, i);
+                char_prep(s, b);
             }
+            ct = b->ctype;
+            /* (1 - 0.6 res): synth.c's resonance make-up; lg the wobble's tremolo */
+            g = b->v.vel * b->q[LP_VOLUME] * (1.0f - 0.6f * b->q[LP_RESONANCE]) * b->lg;
+            /* synth.c's equal-power pan, scaled by sqrt2 so the centre stays at unity (the port's level before the pan) */
+            pan = fm_clampf((b->q[LP_PAN] * 127.0f - 64.0f) * (1.0f / 64.0f), -1.0f, 1.0f);
+            pl = cosf((pan + 1.0f) * FM_PI * 0.25f) * 1.41421356f;
+            pr = sinf((pan + 1.0f) * FM_PI * 0.25f) * 1.41421356f;
             if (m > SUB) m = SUB;
             if (m > SY_CHUNK - b->pos) m = SY_CHUNK - b->pos;
             lc_run(&b->v, bl, br, m);
@@ -428,10 +669,12 @@ static void process_block(lace_t *s, float *outL, float *outR, int n)
             }
             flt_loop(ft, s->fc[i], s->flt[i], bl, m);
             flt_loop(ft, s->fc[i], s->flt[i] + 4, br, m);
+            if (ct > EF_OFF) efx_char_stage(b->cx, b->cz, ct, 1, bl, br, m);
+            b->tsec += (float)m / braids_sr;
             for (k = 0; k < m; k++) {
-                float e = env_step(&b->stage, &b->level, &s->p[LP_ATTACK]) * g;
+                float e = env_step(&b->stage, &b->level, &b->q[LP_ATTACK]) * g;
                 float ol = bl[k] * e * pl, orr = br[k] * e * pr, mono = (ol + orr) * 0.5f;
-                env_step(&b->fstage, &b->flevel, &s->p[LP_FATTACK]);
+                env_step(&b->fstage, &b->flevel, &b->q[LP_FATTACK]);
                 outL[done + k] += ol;
                 outR[done + k] += orr;
                 snd[0][done + k] += mono * g1;   /* synth.c: the sends post amp and pan, mono */

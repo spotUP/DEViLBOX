@@ -45,6 +45,9 @@ class LaceProcessor extends AudioWorkletProcessor {
           this.module._lace_set_param(this.engine, data.index, data.value);
         }
         break;
+      case 'bend':
+        if (this.engine) this.module._lace_set_bend(this.engine, data.value);
+        break;
       case 'allNotesOff':
         // Cancels the notes scheduled at or after it: on Stop the replayer has already sent the coming rows
         if (this.engine) {
