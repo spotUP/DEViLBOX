@@ -192,8 +192,9 @@ export function routeTrackerPitchWheel(pitchBend: number): void {
   }
 }
 
-/** Synths that take raw MIDI (VibeHostSynth.midiIn: the firmware reads its own CCs, as on the hub page) get every CC
- *  of the MIDI target instrument as well; the knob-bank routing below still runs. */
+/** Synths that take raw MIDI (VibeHostSynth.midiIn: the firmware reads its own MIDI, as on the hub page) get every CC,
+ *  aftertouch, program change, clock and START / CONTINUE / STOP of the MIDI target instrument; CCs still reach the
+ *  knob-bank routing below. */
 function forwardRawMidi(status: number, d1: number, d2: number): void {
   const target = getMidiTargetInstrument();
   if (!target) return;
@@ -468,6 +469,13 @@ export const useMIDIStore = create<MIDIStore>()(
 
               // Update activity timestamp
               store.updateActivity();
+
+              // Aftertouch (poly A0, channel D0), program change, clock and START / CONTINUE / STOP go to raw-MIDI synths only
+              const st = message.data[0] ?? 0, kind = st & 0xF0;
+              if (kind === 0xA0 || kind === 0xC0 || kind === 0xD0 || [0xF8, 0xFA, 0xFB, 0xFC].includes(st)) {
+                forwardRawMidi(st, message.data[1] ?? 0, message.data[2] ?? 0);
+                return;
+              }
 
               // Handle Note On messages
               if (message.type === 'noteOn' && message.note !== undefined && message.velocity !== undefined) {

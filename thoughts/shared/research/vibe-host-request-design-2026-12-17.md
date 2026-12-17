@@ -34,7 +34,16 @@ VibeHostSynth.input. The worklet has one stereo input; VibeCore resamples contex
 - Notes: triggerAttack/Release -> worklet noteOn/noteOff -> VibeCore.midi(0x90/0x80): already wired.
 - Pitch bend: useMIDIStore routeTrackerPitchWheel -> pitchWheel.applyPitchWheel -> VibeHostSynth.pitchBend(-1..1) -> 0xE0.
 - CC: useMIDIStore forwards every CC of the MIDI target instrument to synths with midiIn() (VibeHostSynth) before the knob-bank routing.
-- Not wired: aftertouch, program change, MIDI clock into VIBE_EV_TRANSPORT.
+- Aftertouch (poly A0, channel D0) and program change go raw as VIBE_EV_MIDI (vibe.h: "other MIDI - bend,
+  aftertouch, CCs - still comes as VIBE_EV_MIDI"); useMIDIStore forwards them to raw-MIDI synths only.
+- MIDI clock / START / CONTINUE / STOP: VibeCore.realtime turns them into VIBE_EV_TRANSPORT (PLAY id 0, TEMPO id 1,
+  tempo before play) and fills the vibe_wasm_transport table every block (has, playing, bpm, 4/4, beat, bar start).
+  No clock for a second: tempo 0 and stop, so the firmware's own tempo and clock out come back (SDK 27 rule).
+  VIBE_EV_CLOCK (7) is the CLK IN jack, not MIDI clock; not used.
+- Tracker play / stop / BPM is the host transport too (VibeHostSynth subscribes to useTransportStore, one
+  subscription, also covers patch 1 of vibe-silent-firmwares-2026-12-17.md). Stop sends tempo 0.
+  Shortcut: a play from mid-song starts the firmware beat at 0.
+- Proof: monodrone (silent on notes alone) renders RMS 0.0499 after a tracker play through VibeCore.transport, in node.
 
 ## Check (tools/vibe-hub-check.ts)
 Input firmwares get a 220 Hz sine; every firmware sees test.wav in `files`. vox and valve pass. sampler (input on, needs record)

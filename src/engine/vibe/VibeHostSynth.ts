@@ -9,6 +9,7 @@ import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
 import { vibeFirmwareUrl } from './vibeFirmwareParams';
+import { useTransportStore } from '@/stores/useTransportStore';
 
 export interface VibeHostConfig {
   /** Firmware id: a built-in under public/vibe/fw/ or a hub firmware under public/vibe/hub/. */
@@ -34,7 +35,7 @@ export interface VibeFrame {
 }
 
 /** VIBE ABI event types (vibe_sdk.h). */
-export const VIBE_EVENT = { PAD: 1, KEY: 2, BUTTON: 3, ENCODER: 4, TOUCH: 16, FADER: 17, SAVE: 18 } as const;
+export const VIBE_EVENT = { PAD: 1, KEY: 2, BUTTON: 3, ENCODER: 4, TRANSPORT: 8, TOUCH: 16, FADER: 17, SAVE: 18 } as const;
 
 /** What the firmware asked the host for (vibe_host_request, media ops): drives VibeHostIoBar. */
 export interface VibeHostRequests {
@@ -74,6 +75,10 @@ export class VibeHostSynth implements DevilboxSynth {
   private static wasmCache = new Map<string, Promise<ArrayBuffer>>();
   /** Bumped per firmware load, so a slow load for a firmware the user already left is dropped. */
   private _loadGen = 0;
+  /** The tracker is the host transport (a DAW to the plugin): play / stop and its BPM reach VIBE_EV_TRANSPORT. */
+  private _unsubTransport = useTransportStore.subscribe((s, prev) => {
+    if (s.isPlaying !== prev.isPlaying || (s.isPlaying && s.bpm !== prev.bpm)) this.sendTransport(!prev.isPlaying);
+  });
 
   constructor(config: Partial<VibeHostConfig> = {}) {
     this.config = { ...DEFAULT_VIBE_HOST, ...config };
@@ -123,6 +128,7 @@ export class VibeHostSynth implements DevilboxSynth {
       for (const [i, v] of Object.entries(this.config.params)) this.post({ type: 'setParam', index: Number(i), value: v });
       for (const n of this._pending) this.post({ type: 'noteOn', ...n });
       this._pending = [];
+      if (useTransportStore.getState().isPlaying) this.sendTransport(true);
     } else if (msg.type === 'frame') {
       const f = msg as unknown as VibeFrame;
       this._frameWaiters.splice(0).forEach((w) => w(f));
@@ -151,7 +157,14 @@ export class VibeHostSynth implements DevilboxSynth {
     return () => { this._requestListeners.delete(listener); };
   }
 
-  /** Raw MIDI to the firmware as VIBE_EV_MIDI (CCs, bend, aftertouch), the way the hub page forwards Web MIDI. */
+  // shortcut: a play from mid-song starts the firmware's position at beat 0; pass the song position when a firmware needs it
+  private sendTransport(fromTop: boolean): void {
+    const { isPlaying, bpm } = useTransportStore.getState();
+    if (this._ready) this.post({ type: 'transport', playing: isPlaying, bpm: isPlaying ? bpm : 0, fromTop: isPlaying && fromTop });
+  }
+
+  /** Raw MIDI to the firmware as VIBE_EV_MIDI (CCs, bend, aftertouch, program change), the way the hub page forwards
+   *  Web MIDI; clock, START, CONTINUE and STOP become the firmware's transport (VibeCore.realtime). */
   midiIn(status: number, d1: number, d2: number): void {
     if (this._ready) this.post({ type: 'midi', bytes: [status, d1, d2] });
   }
@@ -246,6 +259,7 @@ export class VibeHostSynth implements DevilboxSynth {
 
   dispose(): void {
     this._loadGen++;
+    this._unsubTransport();
     this.stopWorklet();
     this.output.disconnect();
   }

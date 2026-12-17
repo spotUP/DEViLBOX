@@ -14,6 +14,8 @@ interface Core {
   request(what: number): void; addMedia(name: string, bytes: Uint8Array): void;
   mediaOp(op: number, path: string, dp: number, len: number): number;
   feedInput(a: Float32Array, b: Float32Array | undefined, n: number): void; fillInput(frames: number): void;
+  midi(b0: number, b1?: number, b2?: number): void; transport(playing: boolean, bpm: number, fromTop?: boolean): void;
+  fillTransport(frames: number): void;
 }
 const root = resolve(__dirname, '../../../..');
 const load = async () => (await import(/* @vite-ignore */ pathToFileURL(resolve(root, 'public/vibe/vibeCore.js')).href)) as {
@@ -73,5 +75,54 @@ describe('vibe_host_request and media ops', () => {
     expect(io[0]).toBe(1024 - 384);
     expect(io[127]).toBe(1024 - 384 + 127);
     expect(io[768]).toBe(-(1024 - 384));
+  });
+});
+
+describe('MIDI into the firmware (every message type, as on the hub page)', () => {
+  const MIDI = 5, TRANSPORT = 8, PLAY = 0, TEMPO = 1, TABLE = 8192;
+  async function midiCore() {
+    const f = await fakeCore();
+    Object.assign(f.core, {
+      tr: { playing: false, bpm: 0, beat: 0, clockAt: -1, clockBpm: 0, ticks: 0 }, frames: 0,
+      x: { memory: f.core.x.memory, vibe_wasm_transport: () => TABLE },
+    });
+    return f;
+  }
+
+  it('aftertouch (poly, channel) and program change reach vibe_wasm_event as VIBE_EV_MIDI', async () => {
+    const { core, events } = await midiCore();
+    core.midi(0xA3, 60, 90); core.midi(0xD3, 77); core.midi(0xC3, 5);
+    expect(events).toEqual([
+      [MIDI, 0, 1, 0, 0xA3 | 60 << 8 | 90 << 16],
+      [MIDI, 0, 1, 0, 0xD3 | 77 << 8],
+      [MIDI, 0, 1, 0, 0xC3 | 5 << 8],
+    ]);
+  });
+
+  it('clock, START, STOP, CONTINUE drive VIBE_EV_TRANSPORT and the vibe_wasm_transport table', async () => {
+    const { core, events } = await midiCore();
+    const dv = () => new DataView(core.x.memory.buffer);
+    core.midi(0xFA);
+    expect(events).toEqual([[TRANSPORT, PLAY, 1]]);
+    // 24 clocks per beat, 1000 frames apart at 48 kHz = 120 BPM; tempo goes in after one beat of clocks
+    for (let i = 0; i < 24; i++) { core.midi(0xF8); core.fillTransport(1000); }
+    expect(events[1]).toEqual([TRANSPORT, TEMPO, 1, 120]);
+    expect(dv().getInt32(TABLE, true)).toBe(1);
+    expect(dv().getInt32(TABLE + 4, true)).toBe(1);
+    expect(dv().getFloat32(TABLE + 8, true)).toBe(120);
+    core.midi(0xFC);
+    expect(events[2]).toEqual([TRANSPORT, PLAY, 0]);
+    core.midi(0xFB);
+    expect(events[3]).toEqual([TRANSPORT, PLAY, 1]);
+    // no clock for more than a second: the firmware gets its own tempo back
+    core.fillTransport(48001); core.fillTransport(1);
+    expect(events.slice(4)).toEqual([[TRANSPORT, TEMPO, 1, 0], [TRANSPORT, PLAY, 0]]);
+    expect(dv().getInt32(TABLE, true)).toBe(0);
+  });
+
+  it('the tracker transport sends tempo before play, and stop hands the tempo back', async () => {
+    const { core, events } = await midiCore();
+    core.transport(true, 125, true); core.transport(true, 125); core.transport(false, 0);
+    expect(events).toEqual([[TRANSPORT, TEMPO, 1, 125], [TRANSPORT, PLAY, 1], [TRANSPORT, TEMPO, 1, 0], [TRANSPORT, PLAY, 0]]);
   });
 });

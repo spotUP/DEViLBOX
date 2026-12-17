@@ -6,6 +6,7 @@
  * Media (vibe.h "media (SDK 13)"): ops 6-9 and 15 serve one read-only source, MEDIA_SOURCE, holding the files the user
  * loaded (addMedia); writing (10-12), drops (13) and the device, scale and key ops (14, 16-18) answer -1 (older host).
  * vibe_host_request: VIBE_REQ_AUDIO_INPUT switches IN 1 / IN 2 on (feedInput fills them); every request goes to onRequest.
+ * Transport: transport() (the tracker) and MIDI clock / START / CONTINUE / STOP send VIBE_EV_TRANSPORT and fill vibe_wasm_transport.
  * Design: thoughts/shared/research/vibe-host-request-design-2026-12-17.md.
  */
 
@@ -89,6 +90,9 @@ export class VibeCore {
     this.bufR = new Float32Array(VIBE_MAX_BLOCK + 2);
     this.have = 0;
     this.pos = 0;
+    // host transport (VIBE_EV_TRANSPORT, vibe_wasm_transport): the tracker's play / BPM or a MIDI clock, last writer wins
+    this.tr = { playing: false, bpm: 0, beat: 0, clockAt: -1, clockBpm: 0, ticks: 0 };
+    this.frames = 0;
   }
 
   get u8() { return new Uint8Array(this.x.memory.buffer); }
@@ -192,16 +196,53 @@ export class VibeCore {
 
   event(type, id, down, value = 0, midi = 0) { this.x.vibe_wasm_event(type, id, down ? 1 : 0, value, midi); }
   /** a MIDI message of up to three bytes */
-  midi(b0, b1 = 0, b2 = 0) { this.event(VIBE_EV.MIDI, 0, 1, 0, (b0 & 255) | (b1 & 255) << 8 | (b2 & 255) << 16); }
+  midi(b0, b1 = 0, b2 = 0) { if (b0 >= 0xF8) { this.realtime(b0); return; } this.event(VIBE_EV.MIDI, 0, 1, 0, (b0 & 255) | (b1 & 255) << 8 | (b2 & 255) << 16); }
   noteOn(note, velocity) { this.midi(0x90, note, Math.max(1, Math.min(127, Math.round(velocity)))); }
   noteOff(note) { this.midi(0x80, note, 0); }
   allNotesOff() { this.midi(0xB0, 123, 0); }
+  /** VIBE_EV_TRANSPORT when they change, tempo before play (vibe.h); bpm 0 = the firmware's own tempo again */
+  transport(playing, bpm, fromTop = false) {
+    const t = this.tr;
+    if (fromTop) t.beat = 0;
+    if (bpm !== t.bpm) { t.bpm = bpm; this.event(VIBE_EV.TRANSPORT, 1, 1, bpm); }
+    if (playing !== t.playing) { t.playing = playing; this.event(VIBE_EV.TRANSPORT, 0, playing ? 1 : 0); }
+  }
+  /** MIDI clock (F8, 24 a quarter: tempo once a quarter), START (FA, from the top), CONTINUE (FB), STOP (FC), as the hub page */
+  realtime(b) {
+    const t = this.tr;
+    if (b === 0xF8) {
+      const d = t.clockAt >= 0 ? this.frames - t.clockAt : 0;
+      if (d > 0) { const bpm = VIBE_RATE * 60 / (24 * d); t.clockBpm = t.clockBpm ? t.clockBpm * 0.9 + bpm * 0.1 : bpm; }
+      t.clockAt = this.frames;
+      if (++t.ticks % 24 === 0 && t.clockBpm) this.transport(t.playing, Math.round(t.clockBpm * 10) / 10);
+    } else if (b === 0xFA || b === 0xFB) this.transport(true, t.bpm, b === 0xFA);
+    else if (b === 0xFC) this.transport(false, t.bpm);
+  }
+  /** before each block: a clock gone for a second gives the tempo back; vibe_transport_info (64 bytes) gets the position */
+  fillTransport(frames) {
+    const t = this.tr;
+    if (t.clockAt >= 0 && this.frames - t.clockAt > VIBE_RATE) {
+      t.clockAt = -1; t.clockBpm = 0; t.ticks = 0;
+      this.transport(false, 0);
+    }
+    const p = this.x.vibe_wasm_transport?.();
+    if (p) {
+      const dv = this.dv, on = t.bpm > 0;
+      dv.setInt32(p, on ? 1 : 0, true); dv.setInt32(p + 4, on && t.playing ? 1 : 0, true); dv.setFloat32(p + 8, t.bpm, true);
+      dv.setInt32(p + 12, 4, true); dv.setInt32(p + 16, 4, true);
+      dv.setFloat64(p + 24, t.beat, true); dv.setFloat64(p + 32, Math.floor(t.beat / 4) * 4, true);
+      dv.setInt32(p + 40, 0, true);
+    }
+    if (t.playing) t.beat += frames * t.bpm / 60 / VIBE_RATE;
+    this.frames += frames;
+  }
   /** before the instrument is saved: the firmware writes its state into the store */
   save() { this.event(VIBE_EV.SAVE, 0, 1); return this.files; }
 
   /** one firmware block of `frames` (<= 256) into bufL/bufR from index `at` */
   pull(at, frames) {
     if (this.inputOn) this.fillInput(frames);
+    this.fillTransport(frames);
     this.x.vibe_wasm_audio(frames, this.inputOn ? 3 : 0);
     const io = new Float32Array(this.x.memory.buffer, this.ioPtr, VIBE_MAX_BLOCK * 4);
     this.bufL.set(io.subarray(VIBE_MAX_BLOCK, VIBE_MAX_BLOCK + frames), at);

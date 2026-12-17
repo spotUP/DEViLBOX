@@ -5,7 +5,7 @@
  *
  * Messages in:  init {wasmBinary, sampleRate, files}, noteOn {note, velocity}, noteOff {note}, allNotesOff,
  *               (note messages may carry `time`, AudioContext seconds: held in a TimedEventQueue until their frame)
- *               setParam {index, value}, event {eventType, id, down, value}, midi {bytes: [status, d1, d2]}, frame, save, dispose,
+ *               setParam {index, value}, event {eventType, id, down, value}, midi {bytes: [status, d1, d2]}, transport {playing, bpm, fromTop}, frame, save, dispose,
  *               media {files: {name, bytes}[]} (files for the firmware's media source).
  * Messages out: ready {params}, error {message}, frame {screen, leds, labels, changed}, saved {files}, log {text},
  *               request {what} (vibe_host_request id, or 'media' / 'media-add': the firmware wants files).
@@ -69,6 +69,7 @@ class VibeHostProcessor extends AudioWorkletProcessor {
         break;
       }
       case 'midi': core.midi(msg.bytes[0], msg.bytes[1], msg.bytes[2]); break;
+      case 'transport': core.transport(msg.playing, msg.bpm, msg.fromTop); break;
       case 'media': for (const f of msg.files) core.addMedia(f.name, f.bytes); break;
       case 'save': {
         const files = await core.save();
