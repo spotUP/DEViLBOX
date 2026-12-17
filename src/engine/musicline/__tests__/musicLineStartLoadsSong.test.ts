@@ -31,6 +31,7 @@ describe('a MusicLine song starts', () => {
     const engine = Object.create(MusicLineEngine.prototype) as MusicLineEngineType;
     const fields = engine as unknown as Record<string, unknown>;
     fields._initPromise = Promise.resolve();
+    fields._loadChain = Promise.resolve();
     fields.workletNode = {
       port: {
         postMessage(msg: { type: string; buffer: ArrayBuffer }) {
@@ -47,4 +48,39 @@ describe('a MusicLine song starts', () => {
     expect(Object.prototype.toString.call(posted[0])).toBe('[object ArrayBuffer]');
     expect(new Uint8Array(posted[0]!)).toEqual(file);
   }, 60_000);
+
+  it('posts play only after every pending load is acknowledged (first Play after a song load)', async () => {
+    const { MusicLineEngine } = await import('../MusicLineEngine');
+    const engine = Object.create(MusicLineEngine.prototype) as MusicLineEngineType;
+    const fields = engine as unknown as Record<string, unknown>;
+    fields._initPromise = Promise.resolve();
+    fields._loadChain = Promise.resolve();
+    fields._transportGen = 0;
+    const sent: string[] = [];
+    fields.workletNode = { port: { postMessage(msg: { type: string }) { sent.push(msg.type); } } };
+    const ack = () => {
+      sent.push('loaded');
+      (fields._resolveLoad as (info: { title: string; author: string; subsongs: number }) => void)({ title: '', author: '', subsongs: 1 });
+    };
+    const flush = () => new Promise((r) => setTimeout(r, 0));
+
+    // The replayer's pre-init load and the native start's load overlap; Play comes right after the second.
+    const preInit = engine.loadSong(new Uint8Array(8));
+    const start = engine.loadSong(new Uint8Array(8));
+    engine.play();
+    await flush();
+    expect(sent).toEqual(['load']);        // the second load waits for the first ack, play for both
+    ack(); await preInit; await flush();
+    expect(sent).toEqual(['load', 'loaded', 'load']);
+    ack(); await start; await flush();
+    expect(sent).toEqual(['load', 'loaded', 'load', 'loaded', 'play']);
+
+    // A stop before the pending load lands cancels the queued play.
+    sent.length = 0;
+    const again = engine.loadSong(new Uint8Array(8));
+    engine.play();
+    engine.stop();
+    await flush(); ack(); await again; await flush();
+    expect(sent).toEqual(['stop', 'load', 'loaded']);   // no 'play'
+  });
 });

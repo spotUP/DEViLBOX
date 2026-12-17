@@ -56,6 +56,10 @@ export class MusicLineEngine extends WASMSingletonBase {
   private _positionCallbacks: Set<PositionCallback> = new Set();
   private _endedCallbacks: Set<() => void> = new Set();
   private _playing = false;
+  /** Every loadSong in call order: a load waits for the one before it to be acknowledged, and play() for the last. */
+  private _loadChain: Promise<unknown> = Promise.resolve();
+  /** Bumped by every play/pause/stop: a play still waiting for a load is dropped once a later transport call came. */
+  private _transportGen = 0;
 
   private _patternCallbacks: Map<string, (data: any) => void> = new Map();
   private _requestId = 0;
@@ -194,7 +198,15 @@ export class MusicLineEngine extends WASMSingletonBase {
    * Load a .ml song from binary data. The native start path (engineLoadArgs) hands an owned ArrayBuffer, like
    * every registry engine gets; the synth and pre-init paths hand a Uint8Array view. Both are copied, then transferred.
    */
-  async loadSong(data: ArrayBuffer | Uint8Array): Promise<MusicLineSongInfo> {
+  loadSong(data: ArrayBuffer | Uint8Array): Promise<MusicLineSongInfo> {
+    // Loads overlap on a first Play (replayer pre-init + the native start): each 'loaded' must answer its own load,
+    // and a load the worklet takes after 'play' stops the song (its loadSong sets playing = false).
+    const load = this._loadChain.catch(() => {}).then(() => this._postLoad(data));
+    this._loadChain = load;
+    return load;
+  }
+
+  private async _postLoad(data: ArrayBuffer | Uint8Array): Promise<MusicLineSongInfo> {
     await this._initPromise;
     if (!this.workletNode) throw new Error('MusicLineEngine not initialized');
 
@@ -253,17 +265,23 @@ export class MusicLineEngine extends WASMSingletonBase {
 
   play(): void {
     this._playing = true;
-    this.workletNode?.port.postMessage({ type: 'play' });
+    const gen = ++this._transportGen;
+    // Only after every load called so far is acknowledged: a 'play' ahead of a pending load is undone by it.
+    void this._loadChain.catch(() => {}).then(() => {
+      if (gen === this._transportGen) this.workletNode?.port.postMessage({ type: 'play' });
+    });
   }
 
   /** Halts output but keeps the song loaded, so resume() (play) continues from here. */
   pause(): void {
     this._playing = false;
+    this._transportGen++;
     this.workletNode?.port.postMessage({ type: 'pause' });
   }
 
   stop(): void {
     this._playing = false;
+    this._transportGen++;
     this.workletNode?.port.postMessage({ type: 'stop' });
   }
 
