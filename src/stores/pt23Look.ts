@@ -9,6 +9,7 @@
  * thoughts/shared/design/editor-palettes/pt23-app-gap.md.
  */
 import type { FormatThemeDescriptor, FormatThemeRegistry } from './formatTheme'; // type only: formatTheme imports this module
+import { FORMAT_REGISTRY, type FormatFamily } from '@/lib/import/formatRegistryData';
 
 const PLATFORM = 'protracker-2-3';
 /** The layout card's own platform, beside the plain ProTracker 2.3 card (slug of the card name). */
@@ -88,14 +89,30 @@ function layoutLook(base: FormatThemeDescriptor | undefined, scopeTrace: string 
   };
 }
 
-/** The registry with the flag on: every format of the ProTracker 2.3 card (and of each derivative) gets its layout card. */
+/** Families of FORMAT_REGISTRY that are Amiga formats. */
+const AMIGA_FAMILIES: ReadonlySet<FormatFamily> = new Set<FormatFamily>(['amiga-native', 'uade-only']);
+
+/**
+ * The registry with the flag on: every format of the ProTracker 2.3 card (and of each derivative) gets its layout card.
+ * Every other Amiga format (FORMAT_REGISTRY family) with no look of its own gets the ProTracker layout too, and one
+ * whose look names no font gets the PT2 font; a look with its own font keeps it (owner 2026-12-17).
+ */
 export function pt23LookFormats(registry: FormatThemeRegistry): FormatThemeRegistry {
-  if (!registry.platforms[PT23_LAYOUT]) return registry;
-  return {
-    ...registry,
-    formats: Object.fromEntries(Object.entries(registry.formats).map(([key, f]) => {
-      const layout = f.platform ? LAYOUTS[f.platform] : undefined;
-      return [key, layout && registry.platforms[layout] ? { ...f, platform: layout } : f];
-    })),
-  };
+  const layoutLook = registry.platforms[PT23_LAYOUT];
+  if (!layoutLook) return registry;
+  const formats: Record<string, FormatThemeDescriptor> = Object.fromEntries(Object.entries(registry.formats).map(([key, f]) => {
+    const layout = f.platform ? LAYOUTS[f.platform] : undefined;
+    return [key, layout && registry.platforms[layout] ? { ...f, platform: layout } : f];
+  }));
+  const hasFont = (d: FormatThemeDescriptor | undefined) => !!(d?.layers?.font || d?.colors?.monoFontFamily);
+  for (const def of FORMAT_REGISTRY) {
+    if (!AMIGA_FAMILIES.has(def.family)) continue;
+    const key = def.key.toLowerCase();
+    const f = formats[key];
+    if (!f) formats[key] = { platform: PT23_LAYOUT };
+    else if (!hasFont(f) && !hasFont(f.platform ? registry.platforms[f.platform] : undefined)) {
+      formats[key] = { ...f, colors: { ...f.colors, fontFamily: layoutLook.colors?.fontFamily }, layers: { ...f.layers, font: layoutLook.layers?.font } };
+    }
+  }
+  return { ...registry, formats };
 }
