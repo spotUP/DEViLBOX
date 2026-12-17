@@ -191,7 +191,7 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
       style={{ maxHeight: 'calc(var(--app-vh) - 280px)', gridTemplateColumns: 'repeat(3, 1fr)' }}>
 
       {/* ADSR */}
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+      <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accentColor} label="ADSR Envelope" />
         <EnvelopeVisualization
           mode="sid"
@@ -217,7 +217,7 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
       </div>
 
       {/* Column 1: Waveform */}
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+      <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accentColor} label="Waveform" />
         <div className="flex flex-wrap gap-1.5 mb-2">
           {WAVEFORM_BITS.map(({ bit, label }) => {
@@ -249,7 +249,7 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
 
       {/* Column 2: Timing + Panning */}
       <div className="flex flex-col gap-3">
-        <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+        <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <SectionLabel color={accentColor} label="Timing" />
           <div className="flex flex-col gap-2">
             <NumBox label="Gate Timer" value={gateTimerValue} min={0} max={63} hex
@@ -271,7 +271,7 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
           </div>
         </div>
 
-        <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+        <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <SectionLabel color={accentColor} label="Panning" />
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-2">
@@ -291,7 +291,7 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
 
       {/* Column 3: Table Pointers + Effects */}
       <div className="flex flex-col gap-3">
-        <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+        <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <SectionLabel color={accentColor} label="Table Pointers" />
           <div className="flex flex-col gap-2">
             <NumBox label="Wave Table" value={config.wavePtr} min={0} max={255} hex color={accentColor} borderColor={dimColor} background="#0a0f0c" onValueChange={(v) => onChange({ wavePtr: v })} />
@@ -302,7 +302,7 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
           <div className="text-[8px] text-text-secondary mt-1.5 opacity-60">0 = disabled. Edit in Tables tab.</div>
         </div>
 
-        <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+        <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <Button variant="ghost" size="sm" className="text-[10px] uppercase tracking-widest w-full text-left text-accent-primary" style={{ opacity: 0.7 }} onClick={() => setShowEffectRef(!showEffectRef)}>
             {showEffectRef ? '[-]' : '[+]'} Pattern Effects
           </Button>

@@ -62,7 +62,7 @@ export const SAMControls: React.FC<SAMControlsProps> = ({
     <ScrollLockContainer>
       <div className="synth-controls-flow grid grid-cols-4 gap-2 p-2 h-full overflow-y-auto scrollbar-modern">
       {/* Speech Text Section */}
-      <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
+      <div className={`p-2 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <MessageSquare size={16} className="text-accent-warning" />
@@ -113,7 +113,7 @@ export const SAMControls: React.FC<SAMControlsProps> = ({
       {/* Main Parameters Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* XY Pad for Mouth/Throat */}
-        <div className={`p-2 rounded-lg border ${panelBg} flex flex-col items-center`} style={panelStyle}>
+        <div className={`p-2 rounded-lg border ${panelBg} flex flex-col items-center break-inside-avoid`} style={panelStyle}>
           <div className="flex items-center gap-2 mb-2 w-full">
             <Activity size={16} className="text-accent-warning" />
             <h3 className="font-bold text-accent-warning uppercase tracking-tight">VOCAL CHARACTER</h3>
@@ -188,7 +188,7 @@ export const SAMControls: React.FC<SAMControlsProps> = ({
         </div>
 
         {/* Knobs for Speed/Pitch */}
-        <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
+        <div className={`p-2 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
           <div className="flex items-center gap-2 mb-2">
             <Zap size={16} className="text-accent-warning" />
             <h3 className="font-bold text-accent-warning uppercase tracking-tight">PERFORMANCE</h3>
@@ -215,7 +215,7 @@ export const SAMControls: React.FC<SAMControlsProps> = ({
       </div>
 
       {/* Phoneme Cheat Sheet */}
-      <div className={`rounded-xl border ${panelBg} overflow-hidden transition-all`} style={panelStyle}>
+      <div className={`rounded-xl border ${panelBg} overflow-hidden transition-all break-inside-avoid`} style={panelStyle}>
         <Button variant="default" size="sm" 
           onClick={() => setShowPhonemes(!showPhonemes)}
           className="w-full p-3 flex items-center justify-between hover:bg-dark-bgHover transition-colors"

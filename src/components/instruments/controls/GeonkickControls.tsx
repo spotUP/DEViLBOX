@@ -569,7 +569,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
         {activeTab === 'kick' && (
           <div className="p-3 flex flex-col gap-3">
             {/* Kick globals */}
-            <div className={`p-3 rounded-lg border ${panelBg}`} style={panelStyle}>
+            <div className={`p-3 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
               <div className="text-[10px] font-bold uppercase tracking-wider text-text-muted mb-2">
                 Kick Globals
               </div>
@@ -611,7 +611,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
             </div>
 
             {/* Filter */}
-            <div className={`p-3 rounded-lg border ${panelBg}`} style={panelStyle}>
+            <div className={`p-3 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
               <div className="flex items-center justify-between mb-2">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
                   Kick Filter
@@ -684,7 +684,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
             </div>
 
             {/* Distortion */}
-            <div className={`p-3 rounded-lg border ${panelBg}`} style={panelStyle}>
+            <div className={`p-3 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
               <div className="flex items-center justify-between mb-2">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
                   Distortion
@@ -756,7 +756,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
             </div>
 
             {/* Per-osc controls */}
-            <div className={`p-3 rounded-lg border ${panelBg}`} style={panelStyle}>
+            <div className={`p-3 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
               <div className="flex items-center justify-between mb-3">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
                   Oscillator {selectedOsc}
@@ -869,7 +869,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
             </div>
 
             {/* Per-osc filter */}
-            <div className={`p-3 rounded-lg border ${panelBg}`} style={panelStyle}>
+            <div className={`p-3 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
               <div className="flex items-center justify-between mb-2">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
                   Osc {selectedOsc} Filter

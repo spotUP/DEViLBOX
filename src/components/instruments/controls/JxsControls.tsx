@@ -284,7 +284,7 @@ const EnvelopeBlock: React.FC<SectionProps & { kind: EnvelopeKind; title: string
     [inst, src, speedKey, loopKey],
   );
   return (
-    <div className="flex flex-col gap-2 border border-dark-border rounded p-2 bg-dark-bgSecondary">
+    <div className="flex flex-col gap-2 border border-dark-border rounded p-2 bg-dark-bgSecondary break-inside-avoid">
       <SectionLabel label={title} color={color} />
       <div className="flex gap-4 flex-wrap items-center">
         <NumBox label="Source Wave" value={src} min={0} max={JXS_WAVES} onValueChange={(v) => edit({ [waveKey]: v })} />
@@ -402,7 +402,7 @@ const EffectsSection: React.FC<SectionProps> = ({ inst, color, edit }) => (
       const def = JXS_EFFECT_TYPES.find((t) => t.type === slot.type);
       const set = (p: Partial<JxsSlot>): void => edit({ slots: { [k]: p } });
       return (
-        <div key={k} className="flex flex-col gap-1 border border-dark-border rounded p-2 bg-dark-bgSecondary" data-testid={`jxs-slot-${k}`}>
+        <div key={k} className="flex flex-col gap-1 border border-dark-border rounded p-2 bg-dark-bgSecondary break-inside-avoid" data-testid={`jxs-slot-${k}`}>
           <div className="flex items-center gap-2">
             <span className="text-[10px] font-bold text-text-secondary w-14">Slot {k + 1}</span>
             <CustomSelect

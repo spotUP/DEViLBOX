@@ -67,7 +67,7 @@ export const RonKlarenControls: React.FC<RonKlarenControlsProps> = ({
   // -- MAIN TAB ---
   const renderMain = () => (
     <div className="flex flex-col gap-3 p-3 flex-1 min-w-[280px]">
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+      <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="Oscillator / Phase" />
         <div className="flex flex-wrap gap-4">
           <Knob value={config.phaseSpeed} min={0} max={255} step={1}
@@ -97,7 +97,7 @@ export const RonKlarenControls: React.FC<RonKlarenControlsProps> = ({
         </div>
       </div>
 
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+      <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="Vibrato" />
         <div className="flex gap-4">
           <Knob value={config.vibratoDelay} min={0} max={255} step={1}
@@ -117,7 +117,7 @@ export const RonKlarenControls: React.FC<RonKlarenControlsProps> = ({
   // -- ADSR TAB ---
   const renderAdsr = () => (
     <div className="flex flex-col gap-3 p-3 flex-1 min-w-[280px]">
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+      <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="4-Point Envelope" />
         <div className="grid grid-cols-4 gap-4">
           {config.adsr.map((entry, i) => (
@@ -145,7 +145,7 @@ export const RonKlarenControls: React.FC<RonKlarenControlsProps> = ({
 
   const renderWaveform = () => (
     <div className="flex flex-col gap-3 p-3 flex-1 min-w-[280px]">
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+      <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="Waveform Data (read-only)" />
         <WaveformLineCanvas data={waveData ?? []} width={480} height={96} color={accent} maxSamples={waveData?.length ?? 480} />
         <div className="mt-2 text-[10px] font-mono" style={{ color: 'var(--color-text-secondary)' }}>

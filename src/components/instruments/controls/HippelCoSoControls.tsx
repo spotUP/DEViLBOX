@@ -287,7 +287,7 @@ export const HippelCoSoControls: React.FC<HippelCoSoControlsProps> = ({
   const renderMain = () => (
     <div className="flex flex-col gap-3 p-3 overflow-y-auto" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
       {/* Timing */}
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+      <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="Timing" />
         <div className="flex gap-4">
           <Knob
@@ -302,7 +302,7 @@ export const HippelCoSoControls: React.FC<HippelCoSoControlsProps> = ({
       </div>
 
       {/* Vibrato */}
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+      <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="Vibrato" />
         <div className="flex gap-4">
           <Knob
@@ -339,7 +339,7 @@ export const HippelCoSoControls: React.FC<HippelCoSoControlsProps> = ({
     <div className="flex flex-col gap-3 p-3 overflow-y-auto" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
 
       {/* Frequency Sequence — relative pitch offsets (semitones) */}
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+      <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="Frequency Sequence" />
         <SequenceEditor
           label="fseq"
@@ -359,7 +359,7 @@ export const HippelCoSoControls: React.FC<HippelCoSoControlsProps> = ({
       </div>
 
       {/* Volume Sequence — 0-63 volume levels */}
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+      <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="Volume Sequence" />
         <SequenceEditor
           label="vseq"

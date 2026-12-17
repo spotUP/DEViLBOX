@@ -95,7 +95,7 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
   return (
     <div className="flex flex-col gap-3 p-3 synth-controls-flow overflow-y-auto">
       {/* Oscillator */}
-      <div className={`p-3 rounded-lg border ${panelBg}`} style={panelStyle}>
+      <div className={`p-3 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-3">
           <Speaker size={14} className={'text-accent-primary'} />
           <h3 className={`text-sm font-bold text-accent-primary`}>OSCILLATOR</h3>
@@ -107,7 +107,7 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
       </div>
 
       {/* LFO */}
-      <div className={`p-3 rounded-lg border ${panelBg}`} style={panelStyle}>
+      <div className={`p-3 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
             <Activity size={14} className={'text-accent-primary'} />
@@ -126,7 +126,7 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
       </div>
 
       {/* Delay */}
-      <div className={`p-3 rounded-lg border ${panelBg}`} style={panelStyle}>
+      <div className={`p-3 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
             <Repeat size={14} className={'text-accent-primary'} />
@@ -160,7 +160,7 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
       {/* Filter + Reverb side by side */}
       <div className="grid grid-cols-2 gap-3">
         {/* Filter */}
-        <div className={`p-3 rounded-lg border ${panelBg}`} style={panelStyle}>
+        <div className={`p-3 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               <Filter size={14} className={'text-accent-primary'} />
@@ -194,7 +194,7 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
         </div>
 
         {/* Reverb */}
-        <div className={`p-3 rounded-lg border ${panelBg}`} style={panelStyle}>
+        <div className={`p-3 rounded-lg border ${panelBg} break-inside-avoid`} style={panelStyle}>
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               <Waves size={14} className={'text-accent-primary'} />

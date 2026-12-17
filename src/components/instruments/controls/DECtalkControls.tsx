@@ -76,7 +76,7 @@ export const DECtalkControls: React.FC<DECtalkControlsProps> = ({
       <div className="max-w-3xl mx-auto space-y-4">
 
         {/* Text input + Speak */}
-        <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+        <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <div className="flex items-center gap-2 mb-2">
             <span className="text-xs font-bold uppercase tracking-wider" style={{ color: accentColor }}>
               DECtalk Text-to-Speech
@@ -102,7 +102,7 @@ export const DECtalkControls: React.FC<DECtalkControlsProps> = ({
         </div>
 
         {/* Voice selector */}
-        <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+        <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <div className="flex items-center gap-2 mb-2">
             <span className="text-xs font-bold uppercase tracking-wider" style={{ color: accentColor }}>
               Voice
@@ -126,7 +126,7 @@ export const DECtalkControls: React.FC<DECtalkControlsProps> = ({
         </div>
 
         {/* Rate + Pitch */}
-        <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+        <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <div className="flex items-center gap-2 mb-3">
             <span className="text-xs font-bold uppercase tracking-wider" style={{ color: accentColor }}>
               Parameters
@@ -152,7 +152,7 @@ export const DECtalkControls: React.FC<DECtalkControlsProps> = ({
         </div>
 
         {/* Quick phrases */}
-        <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+        <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <div className="flex items-center gap-2 mb-2">
             <span className="text-xs font-bold uppercase tracking-wider" style={{ color: accentColor }}>
               Quick Phrases

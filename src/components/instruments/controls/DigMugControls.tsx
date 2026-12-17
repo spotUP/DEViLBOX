@@ -153,7 +153,7 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
   // -- MAIN TAB ---
   const renderMain = () => (
     <div className="flex flex-col gap-3 p-3 overflow-y-auto" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+      <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="Wavetable Slots (4 waves)" />
         <div className="grid grid-cols-4 gap-2 mb-3">
           {([0, 1, 2, 3] as const).map((slot) => {
@@ -194,7 +194,7 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
           <span>W1</span><span>W2</span><span>W3</span><span>W4</span>
         </div>
       </div>
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+      <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="Volume & Vibrato" />
         <div className="flex gap-4">
           <Knob value={config.volume} min={0} max={64} step={1}
@@ -426,7 +426,7 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
   const renderSample = () => (
     <div className="flex flex-col gap-3 p-3 overflow-y-auto" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
       {hasWaveform && (
-        <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+        <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <div className="flex items-center justify-between mb-2">
             <SectionLabel color={accent} label="Synth Waveform — click + drag to draw" />
             <div className="flex gap-1">
@@ -456,7 +456,7 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
       )}
 
       {hasPcm && (
-        <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+        <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <div className="flex items-center justify-between mb-2">
             <SectionLabel color={accent} label="PCM Sample (read-only)" />
             <span className="text-[9px] font-mono text-text-muted">
@@ -507,7 +507,7 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
       )}
 
       {!hasWaveform && !hasPcm && (
-        <div className={`rounded-lg border p-6 ${panelBg} text-center text-xs font-mono text-text-muted`} style={panelStyle}>
+        <div className={`rounded-lg border p-6 ${panelBg} text-center text-xs font-mono text-text-muted break-inside-avoid`} style={panelStyle}>
           No sample data on this instrument.
         </div>
       )}

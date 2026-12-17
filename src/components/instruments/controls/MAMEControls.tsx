@@ -91,7 +91,7 @@ export const MAMEControls: React.FC<MAMEControlsProps> = ({
   return (
     <div className="space-y-6">
       {/* Header Info */}
-      <div className={`flex items-center justify-between p-3 rounded border ${panelBg}`} style={panelStyle}>
+      <div className={`flex items-center justify-between p-3 rounded border ${panelBg} break-inside-avoid`} style={panelStyle}>
         <div className="flex items-center gap-3">
           <div className="p-2 bg-accent-primary/20 rounded">
             <Cpu style={{ color: accentColor }} size={20} />
@@ -116,7 +116,7 @@ export const MAMEControls: React.FC<MAMEControlsProps> = ({
 
       {/* ROM Management Section */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className={`p-4 border rounded ${panelBg}`} style={panelStyle}>
+        <div className={`p-4 border rounded ${panelBg} break-inside-avoid`} style={panelStyle}>
           <div className="flex items-center justify-between mb-1 text-text-secondary">
             <div className="flex items-center gap-2">
               <HardDrive size={16} />
@@ -154,7 +154,7 @@ export const MAMEControls: React.FC<MAMEControlsProps> = ({
         </div>
 
         {/* Status / Activity */}
-        <div className={`p-4 border rounded ${panelBg}`} style={panelStyle}>
+        <div className={`p-4 border rounded ${panelBg} break-inside-avoid`} style={panelStyle}>
           <div className="flex items-center gap-2 mb-3 text-text-secondary">
             <Activity size={16} />
             <span className="text-xs font-bold uppercase">Status</span>

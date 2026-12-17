@@ -484,19 +484,19 @@ export const MusicLineControls: React.FC<MusicLineControlsProps> = ({ instrument
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 items-start">
         <div className="flex flex-col gap-3 min-w-0">
-          <section className="rounded-lg border border-dark-border bg-dark-bgSecondary p-3">
+          <section className="rounded-lg border border-dark-border bg-dark-bgSecondary p-3 break-inside-avoid">
             <SectionLabel label="Instrument Info" color={colors.accent} />
             <InfoSection waveformType={waveformType} volume={volume} loopDef={loopDef} freq={freq} />
           </section>
 
           {/* The arpeggio table keeps its own scroll area inside the single view */}
-          <section className="rounded-lg border border-dark-border bg-dark-bgSecondary p-3 flex flex-col">
+          <section className="rounded-lg border border-dark-border bg-dark-bgSecondary p-3 break-inside-avoid flex flex-col">
             <SectionLabel label="Arpeggio Table" color={colors.accent} />
             <ArpPanel instIdx={mlInstIdx} />
           </section>
         </div>
 
-        <section className="rounded-lg border border-dark-border bg-dark-bgSecondary p-3 min-w-0">
+        <section className="rounded-lg border border-dark-border bg-dark-bgSecondary p-3 break-inside-avoid min-w-0">
           <SectionLabel label="Effects" color={colors.accent} />
           <EffectsSection
             fields={fields}

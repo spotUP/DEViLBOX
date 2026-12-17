@@ -62,7 +62,7 @@ const StopBank: React.FC<{
   config: Required<AeolusConfig>;
   onUpdate: (key: keyof AeolusConfig, value: number) => void;
 }> = ({ title, stops, config, onUpdate }) => (
-  <div className="p-3 rounded-xl border bg-dark-bgTertiary border-accent-warning/20">
+  <div className="p-3 rounded-xl border bg-dark-bgTertiary border-accent-warning/20 break-inside-avoid">
     <h3 className="font-bold uppercase tracking-tight text-sm mb-2 text-accent-warning">{title}</h3>
     <div className="flex flex-wrap gap-2">
       {stops.map(s => (
@@ -90,7 +90,7 @@ export const AeolusControls: React.FC<AeolusControlsProps> = ({ config, onChange
       <StopBank title="Pedal" stops={PEDAL_STOPS} config={merged} onUpdate={updateParam} />
 
       {/* Couplers */}
-      <div className="p-3 rounded-xl border bg-dark-bgTertiary border-accent-warning/20">
+      <div className="p-3 rounded-xl border bg-dark-bgTertiary border-accent-warning/20 break-inside-avoid">
         <h3 className="font-bold uppercase tracking-tight text-sm mb-2 text-accent-warning">Couplers</h3>
         <div className="flex flex-wrap gap-2">
           <StopToggle label="Swell→Great" active={merged.couplerSwellGreat === 1}
@@ -105,7 +105,7 @@ export const AeolusControls: React.FC<AeolusControlsProps> = ({ config, onChange
       </div>
 
       {/* Tremulant */}
-      <div className="p-3 rounded-xl border bg-dark-bgTertiary border-accent-warning/20">
+      <div className="p-3 rounded-xl border bg-dark-bgTertiary border-accent-warning/20 break-inside-avoid">
         <h3 className="font-bold uppercase tracking-tight text-sm mb-2 text-accent-warning">Tremulant</h3>
         <div className="flex flex-wrap gap-4 items-center justify-center">
           <StopToggle label="Enable" active={merged.tremulantOn === 1}
@@ -118,7 +118,7 @@ export const AeolusControls: React.FC<AeolusControlsProps> = ({ config, onChange
       </div>
 
       {/* Reverb */}
-      <div className="p-3 rounded-xl border bg-dark-bgTertiary border-accent-warning/20">
+      <div className="p-3 rounded-xl border bg-dark-bgTertiary border-accent-warning/20 break-inside-avoid">
         <h3 className="font-bold uppercase tracking-tight text-sm mb-2 text-accent-warning">Reverb</h3>
         <div className="flex flex-wrap gap-4 justify-center">
           <Knob label="Amount" value={merged.reverbAmount ?? 0.3} min={0} max={1} defaultValue={0.3}
@@ -129,7 +129,7 @@ export const AeolusControls: React.FC<AeolusControlsProps> = ({ config, onChange
       </div>
 
       {/* Master */}
-      <div className="p-3 rounded-xl border bg-dark-bgTertiary border-accent-warning/20">
+      <div className="p-3 rounded-xl border bg-dark-bgTertiary border-accent-warning/20 break-inside-avoid">
         <h3 className="font-bold uppercase tracking-tight text-sm mb-2 text-accent-warning">Master</h3>
         <div className="flex flex-wrap gap-4 justify-center">
           <Knob label="Volume" value={merged.volume ?? 0.8} min={0} max={1} defaultValue={0.8}

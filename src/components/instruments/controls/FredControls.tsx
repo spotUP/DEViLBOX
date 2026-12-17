@@ -134,7 +134,7 @@ export const FredControls: React.FC<FredControlsProps> = ({ config, onChange, ua
   // -- ENVELOPE TAB --
   const renderEnvelope = () => (
     <div className="flex flex-col gap-3 p-3 overflow-y-auto" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+      <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="Envelope" />
         <div className="mb-3">
           <EnvelopeVisualization
@@ -191,7 +191,7 @@ export const FredControls: React.FC<FredControlsProps> = ({ config, onChange, ua
           </div>
         </div>
       </div>
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+      <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="Relative Tuning" />
         <div className="flex items-center gap-4">
           <Knob value={config.relative} min={256} max={4096} step={1}
@@ -209,7 +209,7 @@ export const FredControls: React.FC<FredControlsProps> = ({ config, onChange, ua
   // -- PWM TAB --
   const renderPWM = () => (
     <div className="flex flex-col gap-3 p-3 overflow-y-auto" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+      <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="Pulse Width Range" />
         <div className="flex items-center gap-4">
           <Knob value={config.pulsePosL} min={0} max={64} step={1}
@@ -230,7 +230,7 @@ export const FredControls: React.FC<FredControlsProps> = ({ config, onChange, ua
           </div>
         </div>
       </div>
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+      <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="PWM Modulation" />
         <div className="flex flex-wrap gap-3">
           <Knob value={config.pulseSpeed} min={1} max={255} step={1}
@@ -270,7 +270,7 @@ export const FredControls: React.FC<FredControlsProps> = ({ config, onChange, ua
 
   const renderArpeggio = () => (
     <div className="flex flex-col gap-3 p-3" style={{ height: 'calc(var(--app-vh) - 280px)' }}>
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+      <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="Arpeggio Settings" />
         <div className="flex gap-4 mb-3">
           <NumBox label="Active Steps" value={config.arpeggioLimit} min={0} max={16}
@@ -303,7 +303,7 @@ export const FredControls: React.FC<FredControlsProps> = ({ config, onChange, ua
   // -- VIBRATO TAB --
   const renderVibrato = () => (
     <div className="flex flex-col gap-3 p-3 overflow-y-auto" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+      <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="Vibrato" />
         <div className="flex gap-4">
           <Knob value={config.vibratoDelay} min={0} max={255} step={1}

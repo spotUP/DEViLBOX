@@ -214,7 +214,7 @@ export const Cinter4Controls: React.FC<Cinter4ControlsProps> = ({ instrument }) 
     <div className="flex flex-col gap-3 p-3 overflow-y-auto synth-controls-flow"
       style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
       {/* Live voice waveform — reshapes as params change */}
-      <div className={`rounded-lg border p-3 flex flex-col ${panelBg}`}
+      <div className={`rounded-lg border p-3 flex flex-col ${panelBg} break-inside-avoid`}
         style={{ ...panelStyle, minHeight: PANEL_MIN_H }}>
         <SectionLabel color={accent} label="Waveform" />
         <div className="flex-1 flex items-center">
@@ -223,7 +223,7 @@ export const Cinter4Controls: React.FC<Cinter4ControlsProps> = ({ instrument }) 
       </div>
 
       {SECTIONS.map((sec) => (
-        <div key={sec.label} className={`rounded-lg border p-3 flex flex-col ${panelBg}`}
+        <div key={sec.label} className={`rounded-lg border p-3 flex flex-col ${panelBg} break-inside-avoid`}
           style={{ ...panelStyle, minHeight: PANEL_MIN_H }}>
           <SectionLabel color={accent} label={sec.label} />
           <div className="flex-1 flex items-center gap-3 flex-wrap">
@@ -233,7 +233,7 @@ export const Cinter4Controls: React.FC<Cinter4ControlsProps> = ({ instrument }) 
       ))}
 
       {/* Voice struct fields — sample length, loop length, and synth version. */}
-      <div className={`rounded-lg border p-3 flex flex-col ${panelBg}`}
+      <div className={`rounded-lg border p-3 flex flex-col ${panelBg} break-inside-avoid`}
         style={{ ...panelStyle, minHeight: PANEL_MIN_H }}>
         <SectionLabel color={accent} label="Voice" />
         <div className="flex-1 flex items-center gap-3 flex-wrap">
@@ -272,7 +272,7 @@ export const Cinter4Controls: React.FC<Cinter4ControlsProps> = ({ instrument }) 
         </div>
       </div>
 
-      <div className={`rounded-lg border p-3 flex items-center justify-between gap-3 ${panelBg}`}
+      <div className={`rounded-lg border p-3 flex items-center justify-between gap-3 ${panelBg} break-inside-avoid`}
         style={{ ...panelStyle }}>
         <SectionLabel color={accent} label="Instrument Size" />
         <div className="flex items-baseline gap-2 font-mono">

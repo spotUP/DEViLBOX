@@ -160,7 +160,7 @@ export const PreTrackerControls: React.FC<PreTrackerControlsProps> = ({
         </div>
 
         {/* Oscillator */}
-        <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+        <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <SectionLabel color={accentColor} label="Oscillator" />
           <div className="flex items-center gap-3 flex-wrap">
             <div className="flex gap-1">
@@ -218,7 +218,7 @@ export const PreTrackerControls: React.FC<PreTrackerControlsProps> = ({
         </div>
 
         {/* Volume Envelope */}
-        <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+        <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <SectionLabel color={accentColor} label="Volume Envelope" />
           <div className="flex items-center gap-3">
             <Knob value={wave.volAttack} min={0} max={255} step={1}
@@ -258,7 +258,7 @@ export const PreTrackerControls: React.FC<PreTrackerControlsProps> = ({
         </div>
 
         {/* Filter */}
-        <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+        <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <SectionLabel color={accentColor} label="Filter" />
           <div className="flex items-center gap-3 flex-wrap">
             <div className="flex gap-1">
@@ -294,7 +294,7 @@ export const PreTrackerControls: React.FC<PreTrackerControlsProps> = ({
         </div>
 
         {/* Pitch */}
-        <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+        <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <SectionLabel color={accentColor} label="Pitch" />
           <div className="flex items-center gap-3">
             <Knob value={wave.pitchRamp} min={0} max={255} step={1}
@@ -305,7 +305,7 @@ export const PreTrackerControls: React.FC<PreTrackerControlsProps> = ({
         </div>
 
         {/* Chords */}
-        <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+        <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <SectionLabel color={accentColor} label="Chords" />
           <div className="flex items-center gap-3">
             <Knob value={wave.chordNote1} min={0} max={60} step={1}
@@ -328,7 +328,7 @@ export const PreTrackerControls: React.FC<PreTrackerControlsProps> = ({
         </div>
 
         {/* Loop & Sample */}
-        <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+        <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <SectionLabel color={accentColor} label="Loop & Sample" />
           <div className="grid grid-cols-3 gap-2">
             <NumberBox label="Loop Start" value={wave.loopStart} min={0} max={65535} onValueChange={(v) => updateWave('loopStart', v)} width="56px" />
@@ -351,7 +351,7 @@ export const PreTrackerControls: React.FC<PreTrackerControlsProps> = ({
         </div>
 
         {/* Modulation */}
-        <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+        <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <SectionLabel color={accentColor} label="Modulation" />
           <div className="flex items-center gap-3">
             <Knob value={wave.modWetness} min={0} max={255} step={1}
@@ -400,7 +400,7 @@ export const PreTrackerControls: React.FC<PreTrackerControlsProps> = ({
         </div>
 
         {/* ADSR Envelope */}
-        <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+        <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <SectionLabel color={accentColor} label="ADSR Envelope" />
           <div className="flex items-center gap-3">
             <Knob value={inst.adsrAttack} min={0} max={255} step={1}
@@ -440,7 +440,7 @@ export const PreTrackerControls: React.FC<PreTrackerControlsProps> = ({
         </div>
 
         {/* Vibrato */}
-        <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+        <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <SectionLabel color={accentColor} label="Vibrato" />
           <div className="flex items-center gap-3">
             <Knob value={inst.vibratoDelay} min={0} max={255} step={1}
@@ -459,7 +459,7 @@ export const PreTrackerControls: React.FC<PreTrackerControlsProps> = ({
         </div>
 
         {/* Pattern Steps */}
-        <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+        <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <SectionLabel color={accentColor} label="Instrument Sequence" />
           <NumberBox label="Steps" value={inst.patternSteps} min={0} max={255} onValueChange={(v) => updateInst('patternSteps', v)} />
         </div>
@@ -551,7 +551,7 @@ export const PreTrackerControls: React.FC<PreTrackerControlsProps> = ({
   // ── INFO TAB ──
   const renderInfoTab = () => (
     <div className="flex flex-col gap-3 p-3">
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+      <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accentColor} label="Song Info" />
         <div className="grid grid-cols-2 gap-2 text-xs font-mono">
           <span className="text-text-secondary">Title:</span>
@@ -573,7 +573,7 @@ export const PreTrackerControls: React.FC<PreTrackerControlsProps> = ({
 
       {/* Subsong selector (v1.5 files with multiple subsongs) */}
       {config.subsongCount > 1 && (
-        <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+        <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <SectionLabel color={accentColor} label="Subsong" />
           <div className="flex items-center gap-2 flex-wrap">
             {Array.from({ length: config.subsongCount }, (_, i) => (
@@ -592,7 +592,7 @@ export const PreTrackerControls: React.FC<PreTrackerControlsProps> = ({
       )}
 
       {/* Effect reference */}
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+      <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accentColor} label="Pattern Effects" />
         <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-[10px] font-mono" style={{ color: 'var(--color-text-muted)' }}>
           {[
@@ -608,7 +608,7 @@ export const PreTrackerControls: React.FC<PreTrackerControlsProps> = ({
         </div>
       </div>
 
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+      <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accentColor} label="Inst. Commands" />
         <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-[10px] font-mono" style={{ color: 'var(--color-text-muted)' }}>
           {[

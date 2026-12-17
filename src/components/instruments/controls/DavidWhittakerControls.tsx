@@ -78,7 +78,7 @@ export const DavidWhittakerControls: React.FC<DavidWhittakerControlsProps> = ({
     return (
       <div className="flex flex-col gap-3 p-3 overflow-y-auto" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
         {/* Volume & Tuning */}
-        <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+        <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <SectionLabel color={accent} label="Volume & Tuning" />
           <div className="flex items-start gap-3">
             <Knob
@@ -112,7 +112,7 @@ export const DavidWhittakerControls: React.FC<DavidWhittakerControlsProps> = ({
         </div>
 
         {/* Vibrato */}
-        <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+        <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <SectionLabel color={accent} label="Vibrato" />
           <div className="flex gap-4">
             <Knob
@@ -144,7 +144,7 @@ export const DavidWhittakerControls: React.FC<DavidWhittakerControlsProps> = ({
       <div className="flex flex-col gap-3 p-3 overflow-y-auto" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
 
         {/* Volume Sequence — 0-64 volume levels */}
-        <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+        <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <SectionLabel color={accent} label="Volume Sequence" />
           <SequenceEditor
             label="volseq"
@@ -162,7 +162,7 @@ export const DavidWhittakerControls: React.FC<DavidWhittakerControlsProps> = ({
         </div>
 
         {/* Frequency Sequence — semitone offsets */}
-        <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+        <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <SectionLabel color={accent} label="Frequency Sequence" />
           <SequenceEditor
             label="frqseq"

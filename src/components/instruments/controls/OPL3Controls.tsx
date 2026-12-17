@@ -75,7 +75,7 @@ export const OPL3Controls: React.FC<OPL3ControlsProps> = ({ config }) => {
       </div>
 
       {/* Operator 1 — Modulator */}
-      <div className="border border-dark-border rounded p-3 space-y-2">
+      <div className="border border-dark-border rounded p-3 space-y-2 break-inside-avoid">
         <h3 className="text-accent-warning font-semibold text-[11px] border-b border-dark-border pb-1">
           Operator 1 — Modulator
         </h3>
@@ -95,7 +95,7 @@ export const OPL3Controls: React.FC<OPL3ControlsProps> = ({ config }) => {
       </div>
 
       {/* Operator 2 — Carrier */}
-      <div className="border border-dark-border rounded p-3 space-y-2">
+      <div className="border border-dark-border rounded p-3 space-y-2 break-inside-avoid">
         <h3 className="text-accent-success font-semibold text-[11px] border-b border-dark-border pb-1">
           Operator 2 — Carrier
         </h3>

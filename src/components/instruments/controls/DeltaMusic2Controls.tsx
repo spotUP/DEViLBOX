@@ -182,7 +182,7 @@ export const DeltaMusic2Controls: React.FC<DeltaMusic2ControlsProps> = ({
 
   const renderEnvelope = () => (
     <div className="flex flex-col gap-3 p-3 overflow-y-auto" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+      <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="Volume Table (5 entries)" />
         <div className="text-[10px] text-text-muted mb-2">
           Each entry: Speed (step rate), Level (0-255), Sustain (ticks at this level).
@@ -224,7 +224,7 @@ export const DeltaMusic2Controls: React.FC<DeltaMusic2ControlsProps> = ({
     <div className="flex flex-col gap-3 p-3 overflow-y-auto" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
 
       {/* Vibrato table */}
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+      <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="Vibrato Table (5 entries)" />
         <div className="text-[10px] text-text-muted mb-2">
           Each entry: Speed (LFO rate), Delay (ticks before start), Sustain (ticks at this vibrato).
@@ -259,7 +259,7 @@ export const DeltaMusic2Controls: React.FC<DeltaMusic2ControlsProps> = ({
       </div>
 
       {/* Pitch bend */}
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+      <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="Pitch Bend" />
         <div className="flex items-center gap-4">
           <Knob
@@ -289,7 +289,7 @@ export const DeltaMusic2Controls: React.FC<DeltaMusic2ControlsProps> = ({
 
     return (
       <div className="flex flex-col gap-3 p-3 overflow-y-auto" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
-        <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+        <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <SectionLabel color={accent} label="Wavetable Sequence (48 bytes)" />
           <div className="grid grid-cols-8 gap-1">
             {Array.from(table).map((entry, idx) => {
@@ -524,7 +524,7 @@ export const DeltaMusic2Controls: React.FC<DeltaMusic2ControlsProps> = ({
     }
     return (
       <div className="flex flex-col gap-3 p-3 overflow-y-auto" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
-        <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+        <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <SectionLabel color={accent} label="Oscillator Waveform (click + drag to draw)" />
           <div className="text-[10px] text-text-muted mb-2">
             {config.waveformPCM.length} bytes — signed 8-bit PCM. This is the

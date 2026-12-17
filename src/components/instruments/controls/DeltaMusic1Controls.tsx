@@ -221,7 +221,7 @@ export const DeltaMusic1Controls: React.FC<DeltaMusic1ControlsProps> = ({
     <div className="flex flex-col gap-3 p-3 overflow-y-auto" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
 
       {/* Volume */}
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+      <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="Volume" />
         <div className="flex items-center gap-4">
           <Knob
@@ -235,7 +235,7 @@ export const DeltaMusic1Controls: React.FC<DeltaMusic1ControlsProps> = ({
       </div>
 
       {/* ADSR Envelope */}
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+      <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="Volume Envelope" />
 
         {/* Attack */}
@@ -330,7 +330,7 @@ export const DeltaMusic1Controls: React.FC<DeltaMusic1ControlsProps> = ({
     <div className="flex flex-col gap-3 p-3 overflow-y-auto" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
 
       {/* Vibrato */}
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+      <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="Vibrato" />
         <div className="flex gap-4">
           <Knob
@@ -356,7 +356,7 @@ export const DeltaMusic1Controls: React.FC<DeltaMusic1ControlsProps> = ({
       </div>
 
       {/* Bend Rate */}
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+      <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="Pitch Bend" />
         <div className="flex items-center gap-4">
           <Knob
@@ -370,7 +370,7 @@ export const DeltaMusic1Controls: React.FC<DeltaMusic1ControlsProps> = ({
       </div>
 
       {/* Portamento */}
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+      <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
         <SectionLabel color={accent} label="Portamento" />
         <div className="flex items-center gap-4">
           <Knob
@@ -385,7 +385,7 @@ export const DeltaMusic1Controls: React.FC<DeltaMusic1ControlsProps> = ({
 
       {/* Table Delay (synth instruments only) */}
       {!config.isSample && (
-        <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+        <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <SectionLabel color={accent} label="Synth Table Delay" />
           <div className="flex items-center gap-4">
             <Knob
@@ -572,7 +572,7 @@ export const DeltaMusic1Controls: React.FC<DeltaMusic1ControlsProps> = ({
     }
     return (
       <div className="flex flex-col gap-3 p-3 overflow-y-auto" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
-        <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
+        <div className={`rounded-lg border p-3 ${panelBg} break-inside-avoid`} style={panelStyle}>
           <SectionLabel color={accent} label="Raw Sample Data (read-only preview)" />
           <div className="text-[10px] text-text-muted mb-2">
             {sd.length.toLocaleString()} bytes — signed 8-bit PCM from the DM1 sample pool.
