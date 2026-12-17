@@ -76,9 +76,9 @@ export const GTOrderList: React.FC<{
       if (isCursor) {
         // Highlight active channel column
         const activeX = 30 + channelCol * colW;
-        ctx.fillStyle = 'rgba(255,255,255,0.08)';
+        ctx.fillStyle = resolveColor('var(--color-bg-hover)');
         ctx.fillRect(activeX - 2, y, colW, ROW_H);
-        ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+        ctx.strokeStyle = resolveColor('var(--color-text-muted)');
         ctx.lineWidth = 1;
         ctx.strokeRect(0.5, y + 0.5, width - 1, ROW_H - 1);
       }

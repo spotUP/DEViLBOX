@@ -40,9 +40,9 @@ function getCanvasColors() {
   return {
     bg: getCssVar('--color-bg', '#0a0a0f'),
     spectrumBars: `rgba(99,102,241,0.25)`, // accent-primary at 25% opacity
-    grid: `rgba(255,255,255,0.06)`,
-    gridLabel: `rgba(255,255,255,0.25)`,
-    zeroLine: `rgba(255,255,255,0.15)`,
+    grid: getCssVar('--color-border', 'rgba(255,255,255,0.06)'),
+    gridLabel: getCssVar('--color-text-muted', 'rgba(255,255,255,0.25)'),
+    zeroLine: getCssVar('--color-border-light', 'rgba(255,255,255,0.15)'),
     curve: getCssVar('--color-accent', 'rgba(59,130,246,0.9)'),
     curveFill: `rgba(59,130,246,0.08)`,
     pointActive: getCssVar('--color-accent', '#3b82f6'),

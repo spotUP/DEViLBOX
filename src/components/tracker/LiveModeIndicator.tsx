@@ -103,7 +103,7 @@ export const LiveModeToggle: React.FC<{ className?: string }> = ({ className = '
       <span
         className={`
           absolute top-1 w-4 h-4 rounded-full transition-transform duration-200
-          ${isLiveMode ? 'bg-white translate-x-7' : 'bg-ft2-text translate-x-1'}
+          ${isLiveMode ? 'bg-text-inverse translate-x-7' : 'bg-ft2-text translate-x-1'}
         `}
       />
     </Button>

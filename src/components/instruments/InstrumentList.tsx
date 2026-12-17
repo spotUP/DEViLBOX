@@ -728,7 +728,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                   <span
                     className="absolute inset-0 pointer-events-none"
                     style={{
-                      background: 'rgba(255,255,255,0.18)',
+                      background: 'color-mix(in srgb, var(--color-text) 18%, transparent)',
                       animation: 'ft2-select-flash 380ms cubic-bezier(0.4,0,0.2,1) forwards',
                     }}
                   />

@@ -104,15 +104,15 @@ export const ChannelLevelsCompact: React.FC<ChannelLevelsCompactProps> = ({
 
           for (let i = 0; i < numChannels; i++) {
             const y = startY + i * (barHeight + 3);
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+            ctx.fillStyle = resolveColor('var(--color-text-muted)');
             ctx.font = '9px monospace';
             ctx.textAlign = 'left';
             ctx.fillText(`${i + 1}`, 4, y + barHeight - 1);
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+            ctx.fillStyle = resolveColor('var(--color-bg-tertiary)');
             ctx.fillRect(20, y, barMaxWidth, barHeight);
           }
 
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+          ctx.fillStyle = resolveColor('var(--color-text-muted)');
           ctx.font = '10px sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText('Channel Levels', actualWidth / 2, height - 3);
@@ -226,8 +226,8 @@ export const ChannelLevelsCompact: React.FC<ChannelLevelsCompactProps> = ({
         gradientCacheRef.current = { gradient: barGradient, width: barMaxWidth };
       }
 
-      const labelColor = 'rgba(255, 255, 255, 0.4)';
-      const bgBarColor = 'rgba(255, 255, 255, 0.1)';
+      const labelColor = resolveColor('var(--color-text-muted)');
+      const bgBarColor = resolveColor('var(--color-bg-tertiary)');
       const peakColor = resolveColor('var(--color-error)');
 
       ctx.font = '9px monospace';
@@ -257,7 +257,7 @@ export const ChannelLevelsCompact: React.FC<ChannelLevelsCompactProps> = ({
         }
       }
 
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+      ctx.fillStyle = resolveColor('var(--color-text-muted)');
       ctx.font = '10px sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('Channel Levels', actualWidth / 2, h - 3);

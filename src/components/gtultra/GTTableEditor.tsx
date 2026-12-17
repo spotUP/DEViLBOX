@@ -132,13 +132,13 @@ export const GTTableEditor: React.FC<{ width: number; height: number }> = ({ wid
       const isCursor = idx === tableCursor;
 
       if (isCursor) {
-        ctx.fillStyle = 'rgba(255,255,255,0.08)';
+        ctx.fillStyle = resolveColor('var(--color-bg-hover)');
         ctx.fillRect(0, y, width, ROW_H);
         // Highlight active column
         const colX = (activeCol === 0 ? COL_X.left : COL_X.right) - 4;
-        ctx.fillStyle = 'rgba(255,255,255,0.1)';
+        ctx.fillStyle = resolveColor('var(--color-bg-active)');
         ctx.fillRect(colX, y, 32, ROW_H);
-        ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+        ctx.strokeStyle = resolveColor('var(--color-text-muted)');
         ctx.lineWidth = 1;
         ctx.strokeRect(0.5, y + 0.5, width - 1, ROW_H - 1);
       }

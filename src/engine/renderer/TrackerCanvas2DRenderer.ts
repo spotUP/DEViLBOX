@@ -322,6 +322,7 @@ export class TrackerCanvas2DRenderer {
         const y   = (r - scrollRow) * rowH + rowH / 2;
         const cell = chan.rows[r];
         const isPlayRow = isPlaying && r === playRow;
+        const playText = theme.cursorRowText ?? theme.textNoteActive; // the look's current-row text, as in TrackerGLRenderer
         // Instrument Colors, the WebGL renderer's rule: [full, digits] of the instrument sounding on the row.
         const pair = !isPlayRow && cell ? theme.instrumentColors?.[cell.instrument || carriedInstrument(chan.rows, r)] : undefined;
         /** Instrument colour (digits shade when `digits`) or `fallback`; empty cells at EMPTY_INSTRUMENT_ALPHA. */
@@ -363,7 +364,7 @@ export class TrackerCanvas2DRenderer {
               }
             }
             if (isPlayRow) {
-              ctx.fillStyle = '#ffffff';
+              ctx.fillStyle = playText;
             } else if (pair) {
               tint('', isEmpty, col.instrument);
             } else if (isEmpty) {
@@ -396,14 +397,14 @@ export class TrackerCanvas2DRenderer {
               ctx.fillText(noteText, ncX, y);
               ctx.globalAlpha = keepAlpha;
             } else {
-              if (isPlayRow) ctx.fillStyle = theme.textNoteActive;
+              if (isPlayRow) ctx.fillStyle = playText;
               else tint(noteVal === 0 ? theme.textMuted : theme.textNote, noteVal === 0);
               ctx.fillText(noteText, ncX, y);
             }
 
             const inst = nc === 0 ? (cell?.instrument ?? 0)
               : (cell ? getColumnField(cell, nc, 'instrument') ?? 0 : 0);
-            if (isPlayRow) ctx.fillStyle = '#ffffff';
+            if (isPlayRow) ctx.fillStyle = playText;
             else tint(inst === 0 ? theme.textMuted : theme.textInstrument, inst === 0, true);
             ctx.fillText(inst === 0 ? '··' : hex2(inst), ncX + cw * 3 + 2, y);
 
@@ -413,9 +414,8 @@ export class TrackerCanvas2DRenderer {
             const showDelay = nc > 0 && chan.noteColDelay === true;
             const delay = (cell ? getColumnField(cell, nc, 'delay') ?? 0 : 0);
             const sub = showDelay ? delay : vol;
-            if (isPlayRow) ctx.fillStyle = '#ffffff';
-            else if (showDelay) { ctx.globalAlpha = rowAlpha; ctx.fillStyle = sub === 0 ? theme.textMuted : theme.textEffect; }
-            else tint(sub === 0 ? theme.textMuted : theme.textVolume, sub === 0);
+            if (isPlayRow) ctx.fillStyle = playText;
+            else tint(sub === 0 ? theme.textMuted : showDelay ? theme.textEffect : theme.textVolume, sub === 0);
             ctx.fillText(sub === 0 ? '··' : hex2(sub), ncX + cw * 5 + 4, y);
           }
 
@@ -423,7 +423,7 @@ export class TrackerCanvas2DRenderer {
           const effBaseX = chanX + 2 + totalNoteCols * NOTE_COL_GROUP_W;
           const eff  = cell?.effTyp ?? 0;
           const effp = cell?.eff    ?? 0;
-          if (isPlayRow) ctx.fillStyle = '#ffffff';
+          if (isPlayRow) ctx.fillStyle = playText;
           else tint(eff === 0 && effp === 0 ? theme.textMuted : theme.textEffect, eff === 0 && effp === 0);
           const effStr = eff === 0 && effp === 0
             ? emptyEffectText(chan.effectNotation, '·')
